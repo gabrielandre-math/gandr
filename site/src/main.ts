@@ -1229,47 +1229,52 @@ function montarFerramentas() {
 
 // ------------------------------------------------------------------ desempenho
 
-// benchmarks/comparar.py --rodadas 7, 16/12/2026, Gandr da main (compilação nativa ligada, o padrão):
-// [programa, Python (ms), Gandr (ms)], menor tempo de 7 execuções, em ordem de Gandr / Python.
-const MEDIDAS: [string, number, number][] = [
-  ['laco_enquanto', 798, 18],
-  ['laco_numerico', 681, 20],
-  ['fibonacci', 103, 12],
-  ['ordenacao', 523, 330],
-  ['poo_metodos', 155, 151],
-  ['poo_campos', 142, 187],
-  ['funcoes', 167, 248],
-  ['textos', 124, 208],
-  ['dicionarios', 375, 801],
-  ['coletor', 247, 657],
-  ['estruturas', 145, 524],
+// benchmarks/comparar.py --rodadas 5, 17/12/2026, Gandr da main (registradores, valores de 16 bytes e
+// compilação nativa ligada, o padrão), Python 3.13 e OpenJDK 21 (o tempo do Java conta subir a JVM):
+// [programa, Python (ms), Java (ms), Gandr (ms)], menor tempo de 5 execuções, em ordem de Gandr / Python.
+const MEDIDAS: [string, number, number, number][] = [
+  ['laco_numerico', 956, 51, 26],
+  ['laco_enquanto', 895, 58, 25],
+  ['fibonacci', 130, 44, 14],
+  ['ordenacao', 645, 143, 353],
+  ['estruturas', 643, 146, 452],
+  ['poo_metodos', 202, 56, 174],
+  ['poo_campos', 209, 62, 252],
+  ['funcoes', 192, 136, 239],
+  ['dicionarios', 559, 245, 757],
+  ['textos', 155, 384, 224],
+  ['coletor', 301, 104, 461],
 ];
 
-// A corrida: cada barra cresce no tempo real que o programa levou. O Gandr e o
-// Python saem juntos, e cada barra para quando o seu programa termina.
+// A corrida: cada barra cresce no tempo real que o programa levou. Gandr, Python
+// e Java saem juntos, e cada barra para quando o seu programa termina.
 function montarDesempenho() {
-  const max = Math.max(...MEDIDAS.map((m) => Math.max(m[1], m[2])));
+  const max = Math.max(...MEDIDAS.map((m) => Math.max(m[1], m[2], m[3])));
   const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
   const vezes = (a: number, b: number) => {
     const r = a / b;
     return r >= 10 ? String(Math.floor(r)) : r.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   };
-  const comparar = (py: number, g: number) => {
-    if (Math.abs(py - g) / Math.max(py, g) < 0.05) return '<span class="barra-lento">empate</span>';
-    return g < py ? `<strong>${vezes(py, g)}x mais rápido</strong>` : `<span class="barra-lento">${vezes(g, py)}x mais lento</span>`;
+  const comparar = (outra: string, t: number, g: number) => {
+    if (Math.abs(t - g) / Math.max(t, g) < 0.05) return `<span class="barra-lento">empata com o ${outra}</span>`;
+    return g < t
+      ? `<strong>${vezes(t, g)}x</strong> mais rápido que o ${outra}`
+      : `<span class="barra-lento">${vezes(g, t)}x mais lento que o ${outra}</span>`;
   };
-  const final = (py: number, g: number) =>
-    `<span class="sr">Python </span>${fmt(py)} / <span class="sr">Gandr </span>${fmt(g)} ms ${comparar(py, g)}`;
+  const final = (py: number, jv: number, g: number) =>
+    `<span class="barra-ms"><span class="sr">Python </span>${fmt(py)} / <span class="sr">Java </span>${fmt(jv)} / <span class="sr">Gandr </span>${fmt(g)} ms</span>` +
+    `<span>${comparar('Python', py, g)}</span><span>${comparar('Java', jv, g)}</span>`;
   const caixa = $('.barras');
   caixa.innerHTML = MEDIDAS.map(
-    ([nome, py, g]) => `
+    ([nome, py, jv, g]) => `
     <div class="barra" role="row">
       <span class="barra-nome" role="rowheader">${nome}</span>
       <span class="barra-trilhos" role="cell" aria-hidden="true">
         <span class="barra-antes" style="width:${((py / max) * 100).toFixed(2)}%"></span>
+        <span class="barra-java" style="width:${((jv / max) * 100).toFixed(2)}%"></span>
         <span class="barra-depois" style="width:${((g / max) * 100).toFixed(2)}%"></span>
       </span>
-      <span class="barra-valores" role="cell">${final(py, g)}</span>
+      <span class="barra-valores" role="cell">${final(py, jv, g)}</span>
     </div>`,
   ).join('');
 
@@ -1277,35 +1282,39 @@ function montarDesempenho() {
   const botao = $('.corrida-repetir') as HTMLButtonElement;
   const linhas = $$('.barra', caixa).map((el, i) => ({
     py: MEDIDAS[i][1],
-    g: MEDIDAS[i][2],
+    jv: MEDIDAS[i][2],
+    g: MEDIDAS[i][3],
     antes: $('.barra-antes', el),
+    java: $('.barra-java', el),
     depois: $('.barra-depois', el),
     valores: $('.barra-valores', el),
     estado: 'fim',
   }));
-  const estadoEm = (t: number, py: number, g: number) => {
-    if (t >= py && t >= g) return 'fim';
-    if (t >= g) return 'g';
-    if (t >= py) return 'py';
-    return 'rodando';
+  // quem já terminou mostra o tempo; quem não terminou aparece como rodando
+  const parcial = (t: number, py: number, jv: number, g: number) => {
+    const corredores: [string, number][] = [
+      ['Gandr', g],
+      ['Java', jv],
+      ['Python', py],
+    ];
+    const prontos = corredores.filter(([, ms]) => t >= ms).sort((x, y) => x[1] - y[1]);
+    const rodando = corredores.filter(([, ms]) => t < ms).map(([n]) => n);
+    if (!rodando.length) return 'fim';
+    const lista = rodando.length === 1 ? rodando[0] : `${rodando.slice(0, -1).join(', ')} e ${rodando[rodando.length - 1]}`;
+    const fim = rodando.length === 3 ? 'os três rodando...' : `${lista} rodando...`;
+    return [...prontos.map(([n, ms]) => `${n} ${fmt(ms)} ms`), fim].join(', ');
   };
   const mostrar = (t: number) => {
     relogio.textContent = `${fmt(Math.min(t, max))} ms`;
     for (const l of linhas) {
       gsap.set(l.antes, { scaleX: Math.min(t, l.py) / l.py });
+      gsap.set(l.java, { scaleX: Math.min(t, l.jv) / l.jv });
       gsap.set(l.depois, { scaleX: Math.min(t, l.g) / l.g });
-      const e = estadoEm(t, l.py, l.g);
+      const e = parcial(t, l.py, l.jv, l.g);
       if (e === l.estado) continue;
       l.estado = e;
       l.valores.classList.toggle('rodando', e !== 'fim');
-      l.valores.innerHTML =
-        e === 'fim'
-          ? final(l.py, l.g)
-          : e === 'g'
-            ? `Gandr ${fmt(l.g)} ms, Python rodando...`
-            : e === 'py'
-              ? `Python ${fmt(l.py)} ms, Gandr rodando...`
-              : 'os dois rodando...';
+      l.valores.innerHTML = e === 'fim' ? final(l.py, l.jv, l.g) : e;
     }
   };
 
@@ -1339,12 +1348,12 @@ function montarDesempenho() {
   }
 
   if (movimentoReduzido) return;
-  // o 44 grande conta a partir de 1
+  // o 35 grande conta a partir de 1
   const valor = $('.medida-grande .medida-valor');
   const texto = valor.firstChild as Text;
   const obj = { v: 1 };
   gsap.to(obj, {
-    v: 44,
+    v: 35,
     duration: 1.4,
     ease: 'power2.out',
     scrollTrigger: { trigger: valor, start: 'top 85%' },

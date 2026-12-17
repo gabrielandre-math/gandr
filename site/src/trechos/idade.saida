@@ -1,7 +1,7 @@
 erro[E2001]: o operador `+` não funciona entre texto e inteiro
  --> idade.gandr:2:9
   |
-2 | escreva("Idade: " + idade)
+2 | escreva("Idade: " + idade);
   |         ^^^^^^^^^   ----- isto é inteiro
   |         |
   |         isto é texto

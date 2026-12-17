@@ -14,3 +14,13 @@ Certo:
         obter saldoAtual: real { retorna isto.saldo }
     }
     escreva(c.saldoAtual)
+
+Numa propriedade com `privado definir;`, todos leem e só a classe altera; fora dela, mudar o valor dá este erro. Uma classe aninhada `privado` só pode ser usada dentro da classe de fora, e um método público não pode devolver nem receber um tipo aninhado privado.
+
+Errado:
+    classe Lista { privado classe No { } }
+    var n = novo Lista.No();
+
+Certo:
+    classe Lista { público classe No { } }
+    var n = novo Lista.No();
