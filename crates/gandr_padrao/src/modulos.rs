@@ -296,7 +296,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
         "refletir" => |vm, a| Ok(vm.refletir(a.first().unwrap_or(&Valor::Nulo))),
         "conjunto" => |vm, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             conjunto_com(vm, itens)
         },
         "aleatório.embaralhar" => |vm, a| {

@@ -10,10 +10,13 @@ pub mod coletor;
 pub mod desenho;
 pub mod dispersao;
 pub mod fina;
+pub mod lista;
 pub mod memoria;
 pub mod nativo;
+pub mod rapida;
 pub use fina::Fina;
 pub use gandr_bytecode::Txt;
+pub use lista::Lista;
 pub use nativo::ValorNativo;
 pub mod desestruturar;
 pub mod exatos;
@@ -2719,7 +2722,7 @@ pub fn aritmetica(op: Op, a: &Valor, b: &Valor) -> Resultado<Valor> {
         (Op::Mul, Inteiro(x), Inteiro(y)) => Inteiro(x.checked_mul(*y).ok_or_else(estouro)?),
         (Op::Soma, Texto(x), Texto(y)) => Valor::texto_concatenado(x, y),
         (Op::Soma, Vetor(x), Vetor(y)) => {
-            let mut v = x.borrow().clone();
+            let mut v = x.borrow().to_vec();
             v.extend(y.borrow().iter().cloned());
             Valor::vetor(v)
         }

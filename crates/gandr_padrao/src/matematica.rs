@@ -9,7 +9,7 @@ use gandr_vm::{estouro, exibir_real, ErroExec, FnNativa, Resultado, Valor};
 /// Os números de um ponto ou vetor (vetor ou tupla de inteiros e reais).
 fn numeros(v: &Valor, o_que: &str) -> Resultado<Vec<f64>> {
     let itens: Vec<Valor> = match v {
-        Valor::Vetor(x) => x.borrow().clone(),
+        Valor::Vetor(x) => x.borrow().to_vec(),
         Valor::Tupla(t) => t.to_vec(),
         v => {
             return Err(tipo_errado(
@@ -308,7 +308,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::vetor(saida))
         },
         "matemática.permutações" => |_, a| {
-            let mut itens = vetor(a, 0)?.borrow().clone();
+            let mut itens = vetor(a, 0)?.borrow().to_vec();
             if itens.len() > 9 {
                 return Err(invalida(format!(
                     "um vetor com {} elementos tem permutações demais para listar (o limite é 9 elementos)",

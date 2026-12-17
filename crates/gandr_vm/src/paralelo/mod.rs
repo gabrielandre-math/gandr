@@ -864,7 +864,7 @@ fn itens(vm: &mut Vm, colecao: &Valor) -> Resultado<Itens> {
             let fim = if inclusivo { b.saturating_add(1) } else { b };
             return Ok(Itens::Faixa(a, fim.max(a)));
         }
-        Valor::Vetor(v) => v.borrow().clone(),
+        Valor::Vetor(v) => v.borrow().to_vec(),
         Valor::Texto(t) => gandr_diagnosticos::grafemas::grafemas(t)
             .into_iter()
             .map(crate::valor_de_grafema)
