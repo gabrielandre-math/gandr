@@ -27,15 +27,15 @@ pub enum Val {
 
 /// Onde procurar os nomes: as variáveis do quadro e as globais, e o montão.
 pub struct Escopo<'a> {
-    pub locais: &'a [(std::rc::Rc<str>, Visto)],
-    pub globais: &'a [(std::rc::Rc<str>, Visto)],
+    pub locais: &'a [(gandr_vm::Txt, Visto)],
+    pub globais: &'a [(gandr_vm::Txt, Visto)],
     pub montao: &'a HashMap<u64, Caixa>,
 }
 
 impl Escopo<'_> {
     fn nome(&self, n: &str) -> Option<Val> {
         let alvo = gandr_diagnosticos::sem_acentos(n);
-        let achar = |lista: &[(std::rc::Rc<str>, Visto)]| {
+        let achar = |lista: &[(gandr_vm::Txt, Visto)]| {
             lista
                 .iter()
                 .rev()
@@ -555,21 +555,20 @@ fn aritmetica(op: &str, a: &Val, b: &Val) -> Result<Val, String> {
 #[cfg(test)]
 mod testes {
     use super::*;
-    use std::rc::Rc;
 
     #[test]
     fn expressoes() {
         let locais = vec![
             (
-                Rc::from("i"),
+                gandr_vm::Txt::from("i"),
                 Visto::Simples {
                     texto: "3".into(),
                     tipo: "inteiro",
                 },
             ),
-            (Rc::from("v"), Visto::Ref(1)),
+            (gandr_vm::Txt::from("v"), Visto::Ref(1)),
             (
-                Rc::from("nome"),
+                gandr_vm::Txt::from("nome"),
                 Visto::Simples {
                     texto: "\"Ana\"".into(),
                     tipo: "texto",

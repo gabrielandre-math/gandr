@@ -5,6 +5,7 @@
 //! (cada linha que o aluno escreveu), a cada chamada de função e a cada
 //! retorno. Sem observador, o único custo é um teste por instrução.
 
+use crate::{Fina, Txt};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -56,7 +57,7 @@ pub struct Alteracao {
     /// Quadro da pilha, contado de baixo (0 é o programa principal); `None`
     /// para uma variável global.
     pub quadro: Option<usize>,
-    pub nome: Rc<str>,
+    pub nome: Txt,
     pub valor: Valor,
 }
 
@@ -111,10 +112,10 @@ pub enum Caixa {
     Conjunto(Vec<Visto>),
     Dicionario(Vec<(Visto, Visto)>),
     Objeto {
-        classe: Rc<str>,
-        campos: Vec<(Rc<str>, Visto)>,
+        classe: Txt,
+        campos: Vec<(Txt, Visto)>,
     },
-    Funcao(Rc<str>),
+    Funcao(Txt),
 }
 
 impl Caixa {
@@ -133,11 +134,11 @@ impl Caixa {
 /// Um quadro da pilha de chamadas.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QuadroVisto {
-    pub funcao: Rc<str>,
+    pub funcao: Txt,
     /// Onde a função está agora (no quadro mais alto, a instrução atual;
     /// nos outros, a chamada que ainda não voltou).
     pub trecho: Span,
-    pub variaveis: Vec<(Rc<str>, Visto)>,
+    pub variaveis: Vec<(Txt, Visto)>,
 }
 
 /// A memória do programa num instante.
@@ -145,14 +146,14 @@ pub struct QuadroVisto {
 pub struct Retrato {
     /// Do mais externo (o programa principal) ao mais interno.
     pub quadros: Vec<QuadroVisto>,
-    pub globais: Vec<(Rc<str>, Visto)>,
+    pub globais: Vec<(Txt, Visto)>,
     /// Objetos alcançáveis pelas variáveis, em ordem de identificador.
     pub montao: Vec<(u64, Caixa)>,
     /// Classes do montão marcadas com `@visualizar`, com a forma e os campos.
-    pub visualizar: Vec<(Rc<str>, Rc<Visualizar>)>,
+    pub visualizar: Vec<(Txt, Rc<Visualizar>)>,
     /// Destaques guardados por `destacar`: o objeto da estrutura, o rótulo e
     /// o valor destacado.
-    pub destaques: Vec<(u64, Rc<str>, Visto)>,
+    pub destaques: Vec<(u64, Txt, Visto)>,
 }
 
 /// Dá números pequenos e estáveis aos objetos entre um retrato e outro.
@@ -176,7 +177,7 @@ pub struct Numeracao {
 #[allow(dead_code)] // os campos só seguram o endereço; ninguém os lê
 enum Preso {
     Coletavel(crate::coletor::Fraca),
-    Tupla(std::rc::Weak<[Valor]>),
+    Tupla(crate::fina::FinaFraca<Valor>),
     Funcao(std::rc::Weak<crate::valor::Closure>),
 }
 
@@ -216,7 +217,7 @@ impl Numeracao {
         if let Some(f) = crate::coletor::Fraca::de(v) {
             self.presos.push(Preso::Coletavel(f));
         } else if let Valor::Tupla(t) = v {
-            self.presos.push(Preso::Tupla(Rc::downgrade(t)));
+            self.presos.push(Preso::Tupla(Fina::rebaixar(t)));
         } else if let Valor::Funcao(f) = v {
             self.presos.push(Preso::Funcao(Rc::downgrade(f)));
         }
@@ -240,7 +241,7 @@ impl Vm {
     }
 
     /// Nomes das funções na pilha, da mais externa à mais interna.
-    pub fn funcoes_na_pilha(&self) -> Vec<Rc<str>> {
+    pub fn funcoes_na_pilha(&self) -> Vec<Txt> {
         self.quadros
             .iter()
             .map(|q| q.closure.proto.nome.clone())
@@ -363,7 +364,7 @@ impl Vm {
         &self,
         mut pendentes: Vec<(u64, Valor)>,
         numeracao: &mut Numeracao,
-        visualizar: &mut Vec<(Rc<str>, Rc<Visualizar>)>,
+        visualizar: &mut Vec<(Txt, Rc<Visualizar>)>,
     ) -> Vec<(u64, Caixa)> {
         let mut montao = Vec::new();
         let mut vistos: HashMap<u64, ()> = HashMap::new();
@@ -405,7 +406,7 @@ impl Vm {
                 Valor::Objeto(o) => {
                     crate::desenho::anotar_forma(&o.classe, visualizar);
                     let campos = o.campos.borrow();
-                    let nomes: Vec<Rc<str>> = match o.variante {
+                    let nomes: Vec<Txt> = match o.variante {
                         Some(i) => o
                             .classe
                             .variantes
@@ -416,7 +417,7 @@ impl Vm {
                     };
                     let classe = match o.variante {
                         Some(i) => match o.classe.variantes.get(i as usize) {
-                            Some((n, _)) => Rc::from(format!("{}.{}", o.classe.nome, n)),
+                            Some((n, _)) => Txt::from(format!("{}.{}", o.classe.nome, n)),
                             None => o.classe.nome.clone(),
                         },
                         None => o.classe.nome.clone(),
@@ -430,7 +431,7 @@ impl Vm {
                                 let nome = nomes
                                     .get(i)
                                     .cloned()
-                                    .unwrap_or_else(|| Rc::from(i.to_string()));
+                                    .unwrap_or_else(|| Txt::from(i.to_string()));
                                 (nome, self.ver(e, numeracao, &mut pendentes))
                             })
                             .collect(),
@@ -439,7 +440,7 @@ impl Vm {
                 Valor::Funcao(c) => Caixa::Funcao(c.proto.nome.clone()),
                 Valor::Memo(m) => match &m.funcao {
                     Valor::Funcao(c) => Caixa::Funcao(c.proto.nome.clone()),
-                    _ => Caixa::Funcao(Rc::from("função")),
+                    _ => Caixa::Funcao(Txt::from("função")),
                 },
                 _ => continue,
             };
@@ -450,7 +451,7 @@ impl Vm {
     }
 
     /// Os destaques de `destacar` cujas estruturas aparecem no retrato.
-    fn destaques_vistos(&self, numeracao: &Numeracao) -> Vec<(u64, Rc<str>, Visto)> {
+    fn destaques_vistos(&self, numeracao: &Numeracao) -> Vec<(u64, Txt, Visto)> {
         let mut r = Vec::new();
         for (estrutura, rotulo, valor) in &self.destaques {
             let Some(id) = numero_de(estrutura, numeracao) else {
@@ -483,7 +484,7 @@ impl Vm {
         let v = desembrulhar(v);
         let end = match &v {
             Valor::Vetor(x) => Some(endereco(x)),
-            Valor::Tupla(x) => Some(endereco(x)),
+            Valor::Tupla(x) => Some(Fina::endereco(x)),
             Valor::Conjunto(x) => Some(endereco(x)),
             Valor::Dicionario(x) => Some(endereco(x)),
             Valor::Objeto(x) => Some(endereco(x)),
@@ -516,7 +517,7 @@ impl Vm {
 pub(crate) fn endereco_de(v: &Valor) -> Option<usize> {
     match v {
         Valor::Vetor(x) => Some(endereco(x)),
-        Valor::Tupla(x) => Some(endereco(x)),
+        Valor::Tupla(x) => Some(Fina::endereco(x)),
         Valor::Conjunto(x) => Some(endereco(x)),
         Valor::Dicionario(x) => Some(endereco(x)),
         Valor::Objeto(x) => Some(endereco(x)),

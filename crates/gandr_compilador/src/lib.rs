@@ -5,7 +5,7 @@
 //! refere, quais variáveis são capturadas por funções internas, a ordem dos
 //! argumentos de cada chamada, o método escolhido e onde inteiro vira real.
 
-use gandr_bytecode::{Captura, Constante, Op, Proto};
+use gandr_bytecode::{Captura, Constante, Op, Proto, Txt};
 use gandr_diagnosticos::Span;
 use gandr_semantica::{externo, Analise, FonteArg, Ref, Tipo, NATIVAS};
 use gandr_sintaxe::ast::*;
@@ -47,7 +47,7 @@ impl EstadoFuncao {
     fn novo(nome: &str) -> Self {
         EstadoFuncao {
             proto: Proto {
-                nome: Rc::from(nome),
+                nome: Txt::from(nome),
                 ..Default::default()
             },
             slots: HashMap::new(),
@@ -118,7 +118,7 @@ impl<'a> Compilador<'a> {
         let p = &mut self.f().proto;
         let s = p.nlocais;
         p.nlocais += 1;
-        p.nomes_locais.push(Rc::from(nome));
+        p.nomes_locais.push(Txt::from(nome));
         p.vida.push((u32::MAX, u32::MAX));
         s
     }
@@ -352,7 +352,7 @@ impl<'a> Compilador<'a> {
         match t {
             Tipo::Inteiro => self.constante(Constante::Inteiro(0), span),
             Tipo::Real => self.constante(Constante::Real(0.0), span),
-            Tipo::Texto => self.constante(Constante::Texto(Rc::from("")), span),
+            Tipo::Texto => self.constante(Constante::Texto(Txt::from("")), span),
             Tipo::Caractere => self.constante(Constante::Caractere(' '), span),
             Tipo::Logico => {
                 self.emitir(Op::Falso, span);
@@ -1002,10 +1002,10 @@ impl<'a> Compilador<'a> {
         let span = f.span;
         self.marcar(span);
         self.emitir(Op::Nativa(externo::indice_chamar()), span);
-        self.constante(Constante::Texto(Rc::from(biblioteca)), span);
-        self.constante(Constante::Texto(Rc::from(nome)), span);
+        self.constante(Constante::Texto(Txt::from(biblioteca)), span);
+        self.constante(Constante::Texto(Txt::from(nome)), span);
         let assinatura = externo::assinatura_c(f);
-        self.constante(Constante::Texto(Rc::from(assinatura.as_str())), span);
+        self.constante(Constante::Texto(Txt::from(assinatura.as_str())), span);
         for p in &f.params {
             let s = self.slot_de(&p.decl);
             self.emitir(Op::CarregaLocal(s), p.decl.span);
@@ -1024,10 +1024,10 @@ impl<'a> Compilador<'a> {
     /// símbolos agora, para os erros apontarem para a declaração.
     fn carregar_externo(&mut self, e: &Externo, span: Span) {
         self.emitir(Op::Nativa(externo::indice_carregar()), span);
-        self.constante(Constante::Texto(Rc::from(e.biblioteca.as_str())), span);
+        self.constante(Constante::Texto(Txt::from(e.biblioteca.as_str())), span);
         for f in &e.funcoes {
             let nome = f.nome.as_ref().map(|d| d.nome.as_str()).unwrap_or("");
-            self.constante(Constante::Texto(Rc::from(nome)), span);
+            self.constante(Constante::Texto(Txt::from(nome)), span);
         }
         self.emitir(Op::NovoVetor(e.funcoes.len() as u32), span);
         self.emitir(Op::Chama(2), span);
@@ -1038,7 +1038,7 @@ impl<'a> Compilador<'a> {
         let c = self
             .f()
             .proto
-            .constante(Constante::Texto(Rc::from("construtor")));
+            .constante(Constante::Texto(Txt::from("construtor")));
         self.emitir(Op::ChamaSuper(c, 0), span);
         self.emitir(Op::Pop, span);
     }
@@ -1084,7 +1084,7 @@ impl<'a> Compilador<'a> {
         match &e.tipo {
             ExprK::Inteiro(n) => self.constante(Constante::Inteiro(*n), span),
             ExprK::Real(r) => self.constante(Constante::Real(*r), span),
-            ExprK::Texto(t) => self.constante(Constante::Texto(t.clone()), span),
+            ExprK::Texto(t) => self.constante(Constante::Texto(Txt::from(t)), span),
             ExprK::Caractere(c) => self.constante(Constante::Caractere(*c), span),
             ExprK::Regex { padrao, opcoes } => {
                 // o mesmo que `regex(padrão, opções)`
@@ -1093,14 +1093,14 @@ impl<'a> Compilador<'a> {
                     .position(|n| n.nome == "regex")
                     .expect("nativa regex") as u32;
                 self.emitir(Op::Nativa(i), span);
-                self.constante(Constante::Texto(padrao.clone()), span);
-                self.constante(Constante::Texto(opcoes.clone()), span);
+                self.constante(Constante::Texto(Txt::from(padrao)), span);
+                self.constante(Constante::Texto(Txt::from(opcoes)), span);
                 self.emitir(Op::Chama(2), span);
             }
             ExprK::Grande(n) => {
                 // o mesmo que `inteiroGrande("123")`
                 self.emitir(Op::Nativa(indice_nativa("inteiroGrande")), span);
-                self.constante(Constante::Texto(n.clone()), span);
+                self.constante(Constante::Texto(Txt::from(n)), span);
                 self.emitir(Op::Chama(1), span);
             }
             ExprK::Logico(b) => {
@@ -1109,7 +1109,7 @@ impl<'a> Compilador<'a> {
             ExprK::ImportarDinamico(_) => {
                 // a verificação já trocou o nome escrito pela chave do módulo
                 let chave = self.a.importacoes_dinamicas.get(&e.id).cloned();
-                self.constante(Constante::Texto(Rc::from(chave.unwrap_or_default())), span);
+                self.constante(Constante::Texto(Txt::from(chave.unwrap_or_default())), span);
                 self.emitir(Op::ImportarModulo, span);
             }
             ExprK::Nulo => {
@@ -1119,7 +1119,7 @@ impl<'a> Compilador<'a> {
                 for p in partes {
                     match p {
                         ParteInterp::Texto(t) => {
-                            self.constante(Constante::Texto(Rc::from(t.as_str())), span)
+                            self.constante(Constante::Texto(Txt::from(t.as_str())), span)
                         }
                         ParteInterp::Expr { expr, casas } => {
                             self.expr(expr);
@@ -1272,7 +1272,7 @@ impl<'a> Compilador<'a> {
                     // `ajuda(Classe)`: o verificador já montou o texto (tipos e documentação).
                     let t: Rc<str> = format!("{}{t}", gandr_semantica::ajuda::MARCA).into();
                     self.expr(funcao);
-                    self.constante(Constante::Texto(t), span);
+                    self.constante(Constante::Texto(Txt::from(t)), span);
                     self.emitir(Op::Chama(1), span);
                     return;
                 }
