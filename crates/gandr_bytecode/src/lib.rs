@@ -14,12 +14,15 @@ use std::rc::Rc;
 pub mod rapido;
 pub mod registros;
 pub mod serial;
+pub mod txt;
+
+pub use txt::Txt;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constante {
     Inteiro(i64),
     Real(f64),
-    Texto(Rc<str>),
+    Texto(Txt),
     Caractere(char),
 }
 
@@ -185,7 +188,7 @@ pub enum Op {
 /// Descrição de uma classe para `DefineClasse`.
 #[derive(Debug, Default)]
 pub struct ClasseDesc {
-    pub nome: Rc<str>,
+    pub nome: Txt,
     pub global: u32,
     /// 0 classe, 1 interface, 2 registro, 3 enumeração, 4 mescla.
     pub tipo: u8,
@@ -193,21 +196,21 @@ pub struct ClasseDesc {
     pub interfaces: Vec<u32>,
     pub mesclas: Vec<u32>,
     /// Campos de instância declarados na própria classe.
-    pub campos: Vec<Rc<str>>,
-    pub estaticos: Vec<Rc<str>>,
-    pub variantes: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    pub campos: Vec<Txt>,
+    pub estaticos: Vec<Txt>,
+    pub variantes: Vec<(Txt, Vec<Txt>)>,
     pub abstrata: bool,
     pub eh_erro: bool,
-    pub decoradores: Vec<Rc<str>>,
-    pub decoradores_membros: Vec<(Rc<str>, Vec<Rc<str>>)>,
+    pub decoradores: Vec<Txt>,
+    pub decoradores_membros: Vec<(Txt, Vec<Txt>)>,
     /// Métodos na ordem das closures na pilha: (nome, estático).
-    pub metodos: Vec<(Rc<str>, bool)>,
+    pub metodos: Vec<(Txt, bool)>,
     /// Há uma closure que dá os valores iniciais dos campos (vem antes dos métodos).
     pub tem_iniciar: bool,
     /// Membros declarados na própria classe que não são públicos:
     /// (nome, 1 protegido ou 2 privado). A máquina confere quando o valor
     /// tem tipo `qualquer` e o verificador não pôde conferir.
-    pub restritos: Vec<(Rc<str>, u8)>,
+    pub restritos: Vec<(Txt, u8)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -219,7 +222,7 @@ pub struct Captura {
 
 #[derive(Debug, Default)]
 pub struct Proto {
-    pub nome: Rc<str>,
+    pub nome: Txt,
     pub aridade: u16,
     /// Parâmetros iniciais sem valor padrão.
     pub obrigatorios: u16,
@@ -232,7 +235,7 @@ pub struct Proto {
     pub protos: Vec<Rc<Proto>>,
     pub capturas: Vec<Captura>,
     /// Nomes das posições locais (para o desmontador e mensagens).
-    pub nomes_locais: Vec<Rc<str>>,
+    pub nomes_locais: Vec<Txt>,
     /// Classes criadas por `DefineClasse`.
     pub classes: Vec<Rc<ClasseDesc>>,
     /// Para cada instrução: o trecho da instrução do programa que começa nela

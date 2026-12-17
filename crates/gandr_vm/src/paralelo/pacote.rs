@@ -13,6 +13,7 @@
 use crate::extra::Extra;
 use crate::valor::{ClasseRt, Closure, Dic, Memo};
 use crate::{Celula, ErroExec, Resultado, Valor, Vm};
+use crate::{Fina, Txt};
 use gandr_bytecode::{Op, Proto};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -148,8 +149,8 @@ fn texto(t: &str) -> Arc<str> {
     Arc::from(t)
 }
 
-fn rc_texto(t: &Arc<str>) -> Rc<str> {
-    Rc::from(&**t)
+fn rc_texto(t: &Arc<str>) -> Txt {
+    Txt::from(&**t)
 }
 
 /// Endereço de um `Rc` (a identidade do valor).
@@ -242,10 +243,10 @@ impl<'a> Codificador<'a> {
             Valor::Caractere(c) => Ref::Caractere(*c),
             Valor::Texto(t) => Ref::Texto(texto(t)),
             Valor::Nativa(i) => Ref::Nativa(*i),
-            Valor::Intervalo(a, b, i) => Ref::Intervalo(*a, *b, *i),
+            Valor::Intervalo(f) => Ref::Intervalo(f.0, f.1, f.2),
             Valor::Vetor(r) => self.no(ptr(r), v),
             Valor::Dicionario(r) | Valor::Conjunto(r) => self.no(ptr(r), v),
-            Valor::Tupla(t) => self.no(Rc::as_ptr(t) as *const Valor as usize, v),
+            Valor::Tupla(t) => self.no(Fina::endereco(t), v),
             Valor::Funcao(c) => self.no(ptr(c), v),
             Valor::Celula(c) => self.no(ptr(c), v),
             Valor::Objeto(o) => self.no(ptr(o), v),
@@ -269,7 +270,7 @@ impl<'a> Codificador<'a> {
         Ok(r)
     }
 
-    fn mapa(&mut self, m: &HashMap<Rc<str>, Valor>) -> Resultado<Vec<(Arc<str>, Ref)>> {
+    fn mapa(&mut self, m: &HashMap<Txt, Valor>) -> Resultado<Vec<(Arc<str>, Ref)>> {
         let mut r = Vec::with_capacity(m.len());
         for (k, v) in m {
             r.push((texto(k), self.referencia(v)?));
@@ -385,7 +386,7 @@ impl<'a> Codificador<'a> {
                 None => None,
             });
         }
-        let nomes = |v: &[Rc<str>]| v.iter().map(|n| texto(n)).collect::<Vec<_>>();
+        let nomes = |v: &[Txt]| v.iter().map(|n| texto(n)).collect::<Vec<_>>();
         Ok(No::Classe(Box::new(ClasseEnviada {
             nome: texto(&c.nome),
             global: c.global,
@@ -535,7 +536,7 @@ impl Decodificador<'_> {
             Ref::Caractere(c) => Valor::Caractere(*c),
             Ref::Texto(t) => Valor::Texto(rc_texto(t)),
             Ref::Nativa(i) => Valor::Nativa(*i),
-            Ref::Intervalo(a, b, i) => Valor::Intervalo(*a, *b, *i),
+            Ref::Intervalo(a, b, i) => Valor::intervalo(*a, *b, *i),
             Ref::No(i) => self.valores[*i as usize].clone().unwrap_or(Valor::Nulo),
         }
     }
@@ -621,7 +622,7 @@ impl Decodificador<'_> {
         Ok(p)
     }
 
-    fn mapa(&self, v: &[(Arc<str>, Ref)]) -> HashMap<Rc<str>, Valor> {
+    fn mapa(&self, v: &[(Arc<str>, Ref)]) -> HashMap<Txt, Valor> {
         v.iter()
             .map(|(k, x)| (rc_texto(k), self.valor(x)))
             .collect()

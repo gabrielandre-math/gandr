@@ -16,7 +16,6 @@ use gandr_vm::{ErroExec, FnNativa, Resultado, Valor, ValorNativo, Vm};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::rc::Rc;
 
 // ----- cores -------------------------------------------------------------------------
 
@@ -181,7 +180,7 @@ impl ValorNativo for CorV {
 }
 
 pub(crate) fn valor_cor(c: Rgba) -> Valor {
-    Valor::Nativo(Rc::new(CorV(c)))
+    Valor::nativo(CorV(c))
 }
 
 /// Luminância (0,299 R + 0,587 G + 0,114 B), de 0 a 255.
@@ -939,7 +938,7 @@ impl ValorNativo for ImagemV {
 }
 
 pub(crate) fn valor_imagem(img: Img) -> Valor {
-    Valor::Nativo(Rc::new(ImagemV(RefCell::new(img))))
+    Valor::nativo(ImagemV(RefCell::new(img)))
 }
 
 fn com_img<R>(a: &[Valor], f: impl FnOnce(&Img) -> Resultado<R>) -> Resultado<R> {

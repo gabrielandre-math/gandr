@@ -28,6 +28,7 @@
 //! custo total fica proporcional ao trabalho do programa.
 
 use crate::valor::{Closure, Dic, Iterador, Memo, Objeto, Valor};
+use crate::Txt;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -177,7 +178,7 @@ pub struct Coleta {
     /// Valores que o aluno enxerga (objetos e coleções) liberados: o nome
     /// (a classe, ou "vetor", "dicionário", "conjunto") e o endereço, que o
     /// painel de memória usa para achar o número que tinha dado ao valor.
-    pub valores: Vec<(Rc<str>, usize)>,
+    pub valores: Vec<(Txt, usize)>,
 }
 
 fn endereco(v: &Valor) -> usize {
@@ -264,7 +265,7 @@ fn contagem(v: &Valor) -> usize {
         Valor::Objeto(x) => Rc::strong_count(x),
         Valor::Celula(x) => Rc::strong_count(x),
         Valor::Funcao(x) => Rc::strong_count(x),
-        Valor::Tupla(x) => Rc::strong_count(x),
+        Valor::Tupla(x) => crate::Fina::contagem(x),
         Valor::Iter(x) => Rc::strong_count(x),
         Valor::Memo(x) => Rc::strong_count(x),
         _ => usize::MAX,
@@ -440,7 +441,7 @@ pub(crate) fn coletar() -> Coleta {
             continue;
         }
         coleta.liberados += 1;
-        let nome: Option<Rc<str>> = match v {
+        let nome: Option<Txt> = match v {
             Valor::Objeto(o) => Some(o.classe.nome.clone()),
             Valor::Vetor(_) => Some("vetor".into()),
             Valor::Dicionario(_) => Some("dicionário".into()),

@@ -16,7 +16,6 @@ use std::any::Any;
 use std::cell::RefCell;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
-use std::rc::Rc;
 
 type Ponto = (f64, f64);
 
@@ -1751,7 +1750,7 @@ impl ValorNativo for FiguraV {
 }
 
 fn valor_fig(f: Fig) -> Valor {
-    Valor::Nativo(Rc::new(FiguraV(RefCell::new(f))))
+    Valor::nativo(FiguraV(RefCell::new(f)))
 }
 
 fn numeros(v: Option<&Valor>, o_que: &str) -> Resultado<Vec<f64>> {
@@ -1840,19 +1839,17 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         "gráfico.Tartaruga" => |_, a| {
             let l = tamanho(a, 0, 400.0, "a largura")?;
             let h = tamanho(a, 1, 400.0, "a altura")?;
-            Ok(Valor::Nativo(Rc::new(TartarugaV(RefCell::new(
-                Tart::nova(l, h),
-            )))))
+            Ok(Valor::nativo(TartarugaV(RefCell::new(Tart::nova(l, h)))))
         },
         "gráfico.Tela" => |_, a| {
             let l = tamanho(a, 0, 400.0, "a largura")?;
             let h = tamanho(a, 1, 300.0, "a altura")?;
             let fundo = cor_arg(a, 2, [255, 255, 255, 255])?;
-            Ok(Valor::Nativo(Rc::new(TelaV(RefCell::new(Desenho::novo(
+            Ok(Valor::nativo(TelaV(RefCell::new(Desenho::novo(
                 l,
                 h,
                 Some(fundo),
-            ))))))
+            )))))
         },
         "gráfico.barras" => |_, a| {
             let (rot, vals) = rotulos_valores(a)?;

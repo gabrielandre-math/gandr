@@ -96,7 +96,7 @@ pub fn novo_passo(a: Valor, b: Valor, inclusivo: bool, k: Valor) -> Resultado<Va
                 ))
         }
         (Valor::Inteiro(a), Valor::Inteiro(b), Valor::Inteiro(1)) => {
-            Ok(Valor::Intervalo(a, b, inclusivo))
+            Ok(Valor::intervalo(a, b, inclusivo))
         }
         (Valor::Inteiro(inicio), Valor::Inteiro(fim), Valor::Inteiro(passo)) => {
             Ok(Valor::Extra(Rc::new(Extra::Passo(Passo {
