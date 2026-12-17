@@ -229,6 +229,30 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
     await espera(30);
   };
   const ferramenta = (forma) => doc.querySelector(`.uml-ferramenta[data-peca="${forma}"]`);
+  // a pinça do trackpad no WebKit do macOS (gesto com a escala acumulada) e o Ctrl com a roda
+  {
+    const zoomTela = () => parseInt(doc.querySelector('.uml-zoom .zoom-valor')?.textContent || '0', 10);
+    const gesto = (tipo, scale) => {
+      const e = new w.Event(tipo, { bubbles: true, cancelable: true });
+      Object.assign(e, { scale, clientX: 300, clientY: 200 });
+      lousa().dispatchEvent(e);
+      return e;
+    };
+    const z0 = zoomTela();
+    const ini = gesto('gesturestart', 1);
+    gesto('gesturechange', 1.5);
+    gesto('gesturechange', 2);
+    await espera(30);
+    confere(ini.defaultPrevented && zoomTela() === z0 * 2, 'pinça do macOS amplia o editor UML pela escala do gesto', { z0, z: zoomTela() });
+    gesto('gesturechange', 1);
+    gesto('gestureend', 1);
+    await espera(30);
+    confere(zoomTela() === z0, 'pinça do macOS volta ao zoom de partida', zoomTela());
+    lousa().dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 300, clientY: 200, bubbles: true, cancelable: true }));
+    await espera(30);
+    confere(zoomTela() > z0, 'o Ctrl com a roda continua ampliando o editor UML', zoomTela());
+    await tecla('0');
+  }
   const elementos = () => [...doc.querySelectorAll('.uml-conteudo > g[data-id]')];
   const elemento = (id) => doc.querySelector(`.uml-conteudo > g[data-id="${id}"]`);
   // o que ficou gravado no projeto (o editor grava 350 ms depois da última mudança)
