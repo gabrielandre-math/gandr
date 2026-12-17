@@ -118,27 +118,35 @@ for (const a of $$<HTMLAnchorElement>('a[href^="#"]')) {
     const alvo = id === '#' ? null : document.querySelector(id);
     if (!alvo) return;
     e.preventDefault();
-    if (lenis) lenis.scrollTo(alvo as HTMLElement, { offset: id === '#inicio' ? -200 : -24, duration: 1.3 });
+    if (lenis) lenis.scrollTo(alvo as HTMLElement, { offset: id === '#inicio' ? -200 : -88, duration: 1.3 });
     else alvo.scrollIntoView();
     if (id === '#conteudo') (alvo as HTMLElement).focus?.();
   });
 }
 
-// topo: fundo depois de rolar, some ao descer, volta ao subir
+// topo: largo e transparente no alto da página; ao rolar, vira uma barra
+// flutuante menor. O link da seção que está na tela fica marcado.
 {
   const topo = $('#topo');
-  let ultimo = 0;
-  ScrollTrigger.create({
-    start: 0,
-    end: 'max',
-    onUpdate: (st) => {
-      const y = st.scroll();
-      topo.classList.toggle('rolado', y > 12);
-      const desce = y > ultimo;
-      topo.classList.toggle('escondido', desce && y > 640);
-      ultimo = y;
-    },
-  });
+  const marcarTopo = () => topo.classList.toggle('min', window.scrollY > 24);
+  ScrollTrigger.create({ start: 0, end: 'max', onUpdate: marcarTopo });
+  marcarTopo();
+
+  const linksDoTopo = $$<HTMLAnchorElement>('.topo-nav a[href^="#"]');
+  for (const a of linksDoTopo) {
+    const secao = document.querySelector<HTMLElement>(a.getAttribute('href')!);
+    if (!secao) continue;
+    ScrollTrigger.create({
+      trigger: secao,
+      start: 'top 45%',
+      end: 'bottom 45%',
+      onToggle: (st) => {
+        a.classList.toggle('on', st.isActive);
+        if (st.isActive) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      },
+    });
+  }
 }
 
 // ------------------------------------------------------------------ texto que entra

@@ -253,6 +253,9 @@ pub struct Pedido {
     pub provedor: String,
     pub endereco: String,
     pub modelo: String,
+    /// O esforço de raciocínio (`baixo`, `medio`, `alto`, `desligado`); vazio
+    /// ou fora de [`esforcos`] fica com o padrão do modelo.
+    pub esforco: String,
     pub arquivo: String,
     pub codigo: String,
     pub erro: Option<ErroDoPedido>,
@@ -328,6 +331,7 @@ impl Pedido {
             provedor: texto_de(&j, "provedor"),
             endereco: texto_de(&j, "endereco"),
             modelo: texto_de(&j, "modelo"),
+            esforco: texto_de(&j, "esforco"),
             arquivo: texto_de(&j, "arquivo"),
             codigo: texto_de(&j, "codigo"),
             erro,
@@ -668,6 +672,72 @@ fn chave_do(p: &Provedor) -> (Option<&'static str>, &'static str) {
     }
 }
 
+/// Os esforços de raciocínio que o modelo aceita e o padrão, ou `None` quando
+/// o modelo não tem esse ajuste. Os modelos de raciocínio da OpenAI (pela
+/// chave ou pelo plano do ChatGPT) escolhem entre baixo, médio e alto; os
+/// modelos Claude com pensamento estendido podem pensar ou não antes de
+/// responder. A tela mostra a mesma lista (web/ui/src/ia.ts).
+pub fn esforcos(
+    provedor_id: &str,
+    modelo: &str,
+) -> Option<(&'static [&'static str], &'static str)> {
+    let prov = provedor(provedor_id)?;
+    let m = modelo.trim().to_lowercase();
+    match prov.protocolo {
+        Protocolo::ChatGpt | Protocolo::OpenAi
+            if prov.protocolo == Protocolo::ChatGpt || prov.id == "openai" =>
+        {
+            let raciocina = (m.starts_with("gpt-5") && !m.contains("chat"))
+                || ["o1", "o3", "o4"]
+                    .iter()
+                    .any(|o| m == *o || m.starts_with(&format!("{o}-")));
+            raciocina.then_some((&["baixo", "medio", "alto"][..], "medio"))
+        }
+        Protocolo::Anthropic => {
+            let antigo = [
+                "claude-2",
+                "claude-instant",
+                "claude-3-5",
+                "claude-3-opus",
+                "claude-3-sonnet",
+                "claude-3-haiku",
+            ]
+            .iter()
+            .any(|a| m.starts_with(a));
+            (m.starts_with("claude-") && !antigo)
+                .then_some((&["desligado", "baixo", "medio", "alto"][..], "desligado"))
+        }
+        _ => None,
+    }
+}
+
+/// O esforço do pedido, quando o modelo aceita e não é o desligado.
+fn esforco_valido(p: &Pedido) -> Option<&'static str> {
+    let (opcoes, _) = esforcos(&p.provedor, &p.modelo)?;
+    opcoes
+        .iter()
+        .copied()
+        .find(|o| *o == p.esforco.trim() && *o != "desligado")
+}
+
+/// O nome do esforço na API da OpenAI.
+fn esforco_openai(e: &str) -> &'static str {
+    match e {
+        "baixo" => "low",
+        "alto" => "high",
+        _ => "medium",
+    }
+}
+
+/// Quantos tokens o Claude pode pensar antes de responder.
+fn orcamento_de_pensar(e: &str) -> u32 {
+    match e {
+        "baixo" => 1024,
+        "alto" => 12_000,
+        _ => 4096,
+    }
+}
+
 /// O pedido de resposta para o provedor do pedido.
 pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
     so_por_http(&p.provedor)?;
@@ -700,51 +770,61 @@ pub fn requisicao(p: &Pedido) -> Result<Requisicao, ErroDaIa> {
         ),
         Protocolo::Anthropic => {
             cabecalhos.push(("anthropic-version".into(), "2023-06-01".into()));
-            (
-                format!("{url}/v1/messages"),
-                Json::objeto()
-                    .com("model", modelo)
-                    .com(
-                        "max_tokens",
-                        if p.tipo == TipoDePedido::Exercicio {
-                            8000
-                        } else {
-                            1200
-                        },
-                    )
-                    .com("temperature", 0.2)
-                    .com("system", sistema)
-                    .com(
-                        "messages",
-                        vec![Json::objeto().com("role", "user").com("content", usuario)],
-                    ),
-            )
+            let resposta: u32 = if p.tipo == TipoDePedido::Exercicio {
+                8000
+            } else {
+                1200
+            };
+            let pensar = esforco_valido(p).map(orcamento_de_pensar);
+            let mut corpo = Json::objeto()
+                .com("model", modelo)
+                .com("max_tokens", resposta + pensar.unwrap_or(0))
+                .com("system", sistema)
+                .com(
+                    "messages",
+                    vec![Json::objeto().com("role", "user").com("content", usuario)],
+                );
+            match pensar {
+                // com o pensamento estendido a API não aceita outra temperatura
+                Some(orcamento) => corpo.inserir(
+                    "thinking",
+                    Json::objeto()
+                        .com("type", "enabled")
+                        .com("budget_tokens", orcamento),
+                ),
+                None => corpo.inserir("temperature", 0.2),
+            }
+            (format!("{url}/v1/messages"), corpo)
         }
         Protocolo::ChatGpt => {
             cabecalhos.push(("accept".into(), "text/event-stream".into()));
-            (
-                format!("{url}/responses"),
-                Json::objeto()
-                    .com("model", modelo)
-                    .com("instructions", sistema)
-                    .com(
-                        "input",
-                        vec![Json::objeto().com("role", "user").com("content", usuario)],
-                    )
-                    .com("store", false)
-                    .com("stream", true),
-            )
+            let mut corpo = Json::objeto()
+                .com("model", modelo)
+                .com("instructions", sistema)
+                .com(
+                    "input",
+                    vec![Json::objeto().com("role", "user").com("content", usuario)],
+                )
+                .com("store", false)
+                .com("stream", true);
+            if let Some(e) = esforco_valido(p) {
+                corpo.inserir("reasoning", Json::objeto().com("effort", esforco_openai(e)));
+            }
+            (format!("{url}/responses"), corpo)
         }
-        Protocolo::OpenAi | Protocolo::ClaudeCode => (
-            format!("{url}/chat/completions"),
-            Json::objeto().com("model", modelo).com(
+        Protocolo::OpenAi | Protocolo::ClaudeCode => {
+            let mut corpo = Json::objeto().com("model", modelo).com(
                 "messages",
                 vec![
                     Json::objeto().com("role", "system").com("content", sistema),
                     Json::objeto().com("role", "user").com("content", usuario),
                 ],
-            ),
-        ),
+            );
+            if let Some(e) = esforco_valido(p) {
+                corpo.inserir("reasoning_effort", esforco_openai(e));
+            }
+            (format!("{url}/chat/completions"), corpo)
+        }
     };
     if p.tipo == TipoDePedido::Exercicio && prov.protocolo == Protocolo::Ollama {
         // o Ollama garante JSON válido com `format`
@@ -1989,6 +2069,68 @@ mod testes {
         assert_eq!(e.obter("pronto").and_then(Json::logico), Some(false));
         let e = estado_do_claude_code(Some(r#"{"loggedIn":false}"#));
         assert!(texto_de(&e, "nota").contains("/login"));
+    }
+
+    #[test]
+    fn esforco_so_nos_modelos_que_aceitam() {
+        assert_eq!(esforcos("chatgpt", "gpt-5.5").map(|e| e.1), Some("medio"));
+        assert_eq!(esforcos("openai", "o4-mini").map(|e| e.0.len()), Some(3));
+        assert!(esforcos("openai", "gpt-4o").is_none());
+        assert!(esforcos("openai", "gpt-5-chat-latest").is_none());
+        assert!(
+            esforcos("groq", "gpt-5").is_none(),
+            "outros provedores no formato da OpenAI ficam sem"
+        );
+        assert_eq!(
+            esforcos("anthropic", "claude-sonnet-4-5").map(|e| e.1),
+            Some("desligado")
+        );
+        assert!(esforcos("anthropic", "claude-3-5-haiku-latest").is_none());
+        assert!(esforcos("ollama", "qwen2.5-coder:7b").is_none());
+        assert!(esforcos("claude-plano", "sonnet").is_none());
+
+        let corpo = |provedor: &str, modelo: &str, esforco: &str| {
+            let mut p = pedido(provedor, "erro", "medio");
+            p.modelo = modelo.into();
+            p.esforco = esforco.into();
+            Json::ler(&requisicao(&p).unwrap().corpo).unwrap()
+        };
+        let c = corpo("chatgpt", "gpt-5.5", "alto");
+        assert_eq!(
+            c.obter("reasoning")
+                .and_then(|r| r.obter("effort"))
+                .and_then(Json::texto),
+            Some("high")
+        );
+        let c = corpo("openai", "gpt-5.5", "baixo");
+        assert_eq!(
+            c.obter("reasoning_effort").and_then(Json::texto),
+            Some("low")
+        );
+        let c = corpo("openai", "gpt-4o", "alto");
+        assert!(
+            c.obter("reasoning_effort").is_none(),
+            "modelo sem raciocínio não leva o campo"
+        );
+        let c = corpo("anthropic", "claude-sonnet-4-5", "medio");
+        assert_eq!(
+            c.obter("thinking")
+                .and_then(|t| t.obter("budget_tokens"))
+                .and_then(Json::numero),
+            Some(4096.0)
+        );
+        assert_eq!(c.obter("max_tokens").and_then(Json::numero), Some(5296.0));
+        assert!(
+            c.obter("temperature").is_none(),
+            "pensando, a API não aceita outra temperatura"
+        );
+        let c = corpo("anthropic", "claude-sonnet-4-5", "desligado");
+        assert!(c.obter("thinking").is_none() && c.obter("temperature").is_some());
+        let c = corpo("chatgpt", "gpt-5.5", "maximo");
+        assert!(
+            c.obter("reasoning").is_none(),
+            "esforço fora da lista fica com o padrão do modelo"
+        );
     }
 
     #[test]

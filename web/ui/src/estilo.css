@@ -951,6 +951,35 @@ kbd,
   display: inline-flex;
   color: var(--texto-3);
 }
+.seletor-compacto {
+  height: 24px;
+  gap: 6px;
+  padding: 0 6px 0 8px;
+  border-radius: 6px 8px 8px 6px;
+  font: 500 11.5px var(--mono);
+  color: var(--texto-2);
+}
+.seletor[data-disabled] {
+  opacity: 0.55;
+}
+.menu-nota {
+  margin-left: auto;
+  padding-left: 14px;
+  font-size: 11.5px;
+  color: var(--texto-3);
+}
+.linha-modelo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.linha-modelo .seletor {
+  min-width: 240px;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
 
 /* ===== área do editor ====================================================================== */
 
@@ -6188,6 +6217,19 @@ textarea.insp-entrada {
   border-top: 1px solid var(--borda);
   font-size: 11.5px;
   color: var(--texto-3);
+}
+.resposta-ia-ajustes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.resposta-ia-falha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-bottom: 4px;
 }
 .nota-pref {
   margin: 8px 0 0;
