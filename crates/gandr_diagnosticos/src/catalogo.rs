@@ -288,6 +288,9 @@ catalogo! {
     "E2104", "nenhuma versão serve",
     "O método (ou construtor) tem várias versões, e nenhuma recebe esses argumentos: a quantidade ou algum tipo não bate. A mensagem lista as versões que existem.\n\nErrado:\n    classe Forma {\n        área(): real { retorna 0.0; }\n        área(escala: real): real { retorna escala; }\n    }\n    novo Forma().área(\"grande\");\n\nCerto:\n    novo Forma().área(2.0);";
 
+    "E2105", "constante fora da faixa do tipo",
+    "Os tipos com tamanho (`int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint`, `float` e `double`) são apelidos de `inteiro` e `real` com a faixa do C#: `byte` vai de 0 a 255, `sbyte` de -128 a 127, `short` de -32768 a 32767, `ushort` de 0 a 65535, `int` de -2147483648 a 2147483647, `uint` de 0 a 4294967295 e `float` até cerca de 3.4e38. `long` e `double` têm a mesma faixa de `inteiro` e `real`.\n\nUma constante escrita no programa que não cabe no tipo do lugar onde é guardada (variável, parâmetro, campo, retorno ou elemento de vetor) é um erro antes de rodar, como o CS0031 do C#.\n\nErrado:\n    var nota: byte = 300;\n\nCerto:\n    var nota: short = 300;";
+
     "E2130", "função proibida no exercício",
     "O exercício pede que a solução seja escrita sem esta função (ou método), para treinar a lógica que ela esconde. O corretor procura chamadas e métodos com este nome na resposta. Sem desconto definido pelo professor, a nota é zero; com desconto (`desconto_funcao_proibida` no exercicio.toml), a nota perde esse valor.\n\nReescreva a parte que usa a função com laços, comparações e variáveis.";
 
@@ -410,6 +413,9 @@ catalogo! {
 
     "E3024", "limite de tempo atingido",
     "O programa rodou por mais tempo do que o limite configurado (no corretor, `limite_tempo_ms` do exercicio.toml). Pode ser um laço que nunca termina, um algoritmo lento demais para o tamanho da entrada ou uma espera longa com `tempo.dormir`.\n\nConfira a condição de parada dos laços, troque o algoritmo por um mais eficiente (por exemplo, busca binária no lugar de busca linear) e tire as esperas que o exercício não pede.";
+
+    "E3026", "estouro de tipo com tamanho",
+    "Um valor calculado ao rodar não coube no tipo com tamanho do lugar onde ia ser guardado: um `byte` que passou de 255, um `int` que passou de 2147483647, um `float` que passou de 3.4e38. O Gandr confere a faixa antes de guardar e para, como o C# faz dentro de um bloco `checked`. Sem `checked`, o C# daria a volta na faixa e guardaria outro número em silêncio (255 + 1 vira 0 num `byte`); a mensagem mostra esse número.\n\nO Gandr confere variáveis, parâmetros, campos, retornos, elementos guardados por índice e os métodos `adicionar`, `empilhar` e `inserir` de vetores. Um valor que já vem de um lugar com o mesmo tipo, ou com um tipo menor (um `byte` guardado num `int`), não é conferido de novo.\n\nErrado:\n    var b: byte = 250;\n    para (var k = 0; k < 10; k++) { b++; }\n\nCerto:\n    var b: int = 250;\n    para (var k = 0; k < 10; k++) { b++; }";
 
     "E3030", "a entrada acabou",
     "O programa pediu mais dados com leia() do que foram digitados ou fornecidos no arquivo de entrada.";
@@ -542,6 +548,9 @@ catalogo! {
 
     "W0113", "divisão inteira com a barra invertida",
     "Como em C# e Java, `/` entre dois inteiros já é a divisão inteira: corta a parte fracionária em direção a zero (7 / 2 é 3 e -7 / 2 é -3). Basta um dos lados ser real para o resultado ser real (7.0 / 2 é 3.5). A `\\` é a forma antiga da divisão inteira, herdada da Delégua e do VisuAlg; ela ainda funciona, mas vai sair da linguagem.\n\nAntes:\n    var meio = (início + fim) \\ 2\n\nAgora:\n    var meio = (início + fim) / 2\n\nPara o resultado real, converta um dos lados:\n    var média = real(soma) / quantidade";
+
+    "W0114", "real com mais casas do que o float guarda",
+    "Um `float` do C# e do Java guarda cerca de 7 dígitos significativos. O Gandr guarda o `float` com a precisão do `real` (só a faixa é conferida), mas o programa traduzido para C# ou Java perde as últimas casas, e o resultado pode mudar. O aviso mostra o número que o C# guardaria.\n\nPara manter todas as casas, use `double` ou `real`.\n\nAntes:\n    var pi: float = 3.14159265;\n\nDepois:\n    var pi: double = 3.14159265;";
 
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode ter casas decimais (7 / 2 escreve 3.5). No Gandr, como em C# e Java, `/` entre dois inteiros é a divisão inteira (7 / 2 é 3) e basta um lado real para o resultado ser real. Por isso a tradução converte um lado com `real(...)`.\n\nDelégua:\n    escreva(7 / 2)\n\nGandr:\n    escreva(real(7) / 2)\n\nPara a divisão inteira, escreva só `/` entre inteiros:\n    escreva(7 / 2)";

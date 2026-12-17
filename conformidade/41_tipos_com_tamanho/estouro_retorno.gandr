@@ -1,0 +1,5 @@
+função dobro(x: int): int {
+    retorna x * 2;
+}
+escreva(dobro(1000000000));
+escreva(dobro(2000000000));

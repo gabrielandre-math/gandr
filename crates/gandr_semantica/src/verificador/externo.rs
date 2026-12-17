@@ -21,6 +21,7 @@ impl Verificador<'_> {
                         .map(TipoC::tipo)
                         .unwrap_or(Tipo::Erro),
                     opcional: false,
+                    faixa: None,
                 })
                 .collect();
             let retorno = match &f.retorno {

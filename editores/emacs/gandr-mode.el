@@ -88,7 +88,8 @@
 (defconst gandr--tipos
   '("inteiro" "inteiroGrande" "longo" "real" "número" "numero" "decimal"
     "lógico" "logico" "caractere" "texto" "vetor" "dicionário" "dicionario"
-    "conjunto" "intervalo" "qualquer" "vazio" "nunca" "tarefa")
+    "conjunto" "intervalo" "qualquer" "vazio" "nunca" "tarefa"
+    "int" "long" "short" "byte" "sbyte" "ushort" "uint" "float" "double")
   "Tipos da linguagem.")
 
 (defconst gandr--funcoes

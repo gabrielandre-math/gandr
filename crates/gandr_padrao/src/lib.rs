@@ -23,6 +23,7 @@ mod imagens;
 mod matematica;
 mod modulos;
 mod nativos;
+mod numeros;
 mod png;
 mod rede;
 /// O motor de expressões regulares (fica em `gandr_diagnosticos`, onde o
@@ -59,6 +60,7 @@ pub fn nativas() -> Vec<(&'static str, FnNativa)> {
                     .or_else(|| ensino::nativa(n.nome))
                     .or_else(|| nativa_nova(n.nome))
                     .or_else(|| exatos::nativa(n.nome))
+                    .or_else(|| numeros::nativa(n.nome))
                     .unwrap_or_else(|| panic!("nativa sem implementação: {}", n.nome)),
             )
         })

@@ -464,7 +464,7 @@
         },
         {
           "name": "support.type.primitive.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca|int|long|short|byte|sbyte|ushort|uint|float|double)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.other.reserved.gandr",

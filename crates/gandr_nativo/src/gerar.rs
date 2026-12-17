@@ -22,6 +22,7 @@ use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
 use gandr_bytecode::{Constante, Op, Proto};
+use gandr_diagnosticos::numeros::{Largura, FLOAT_MAXIMO};
 use std::collections::{BTreeMap, HashMap};
 
 /// Posições dos campos do [`Ctx`](crate::Ctx) (em bytes).
@@ -964,6 +965,28 @@ impl Gerador<'_, '_> {
                     let r = self.b.ins().fcvt_from_sint(types::F64, x);
                     self.por(h - 1, T::Real, r);
                 }
+            }
+            Op::ConfereFaixa(l, _) => {
+                // A análise só aceita um número solto do tipo certo; fora da
+                // faixa, o interpretador refaz a instrução e dá o erro.
+                let l = Largura::do_codigo(l).expect("largura conferida na análise");
+                let (x, _) = self.ler(e, h - 1);
+                let fora = match l.faixa() {
+                    Some((a, b)) => {
+                        let menor = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, x, a);
+                        let maior = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, x, b);
+                        self.b.ins().bor(menor, maior)
+                    }
+                    None => {
+                        let abs = self.b.ins().fabs(x);
+                        let max = self.b.ins().f64const(FLOAT_MAXIMO);
+                        let inf = self.b.ins().f64const(f64::INFINITY);
+                        let acima = self.b.ins().fcmp(FloatCC::GreaterThan, abs, max);
+                        let finito = self.b.ins().fcmp(FloatCC::LessThan, abs, inf);
+                        self.b.ins().band(acima, finito)
+                    }
+                };
+                self.se_erro(fora);
             }
             _ => unreachable!("instrução sem código nativo: {op:?}"),
         }

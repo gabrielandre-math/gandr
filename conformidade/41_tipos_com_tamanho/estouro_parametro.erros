@@ -1,0 +1,13 @@
+erro[E3026]: estouro: 300 não cabe em byte (0 a 255)
+ --> estouro_parametro.gandr:1:15
+  |
+1 | função pintar(nivel: byte) {
+  |               ^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em pintar (estouro_parametro.gandr:1:15)
+      em principal (estouro_parametro.gandr:6:1)
+  = explicação: byte é um inteiro de 8 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria 44 em silêncio
+  = sugestão: use um tipo maior (short, int ou inteiro) ou confira o valor antes de guardar
+  = saiba mais: gandr explicar E3026
+

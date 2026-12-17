@@ -2375,6 +2375,13 @@ impl Vm {
                         *self.pilha.last_mut().unwrap() = Valor::Real(r);
                     }
                 }
+                Op::ConfereFaixa(l, p) => {
+                    if let Some(v) = self.pilha.last() {
+                        if let Err(e) = conferir_faixa(v, l, p) {
+                            erro!(e);
+                        }
+                    }
+                }
                 Op::Desembrulhar => {
                     if matches!(self.pilha.last(), Some(Valor::Nulo)) {
                         erro!(ErroExec::novo("E3010", "o valor é nulo")
@@ -2616,6 +2623,32 @@ fn texto_constante(proto: &Proto, c: u32) -> Txt {
 impl ErroExec {
     pub fn new_tipo(msg: impl Into<String>) -> Self {
         ErroExec::novo("E3011", msg)
+    }
+}
+
+/// Confere se o valor cabe no tipo com tamanho (`byte`, `int`, `float`...).
+/// `profundidade` diz quantos níveis de vetor percorrer até os elementos.
+pub fn conferir_faixa(v: &Valor, largura: u8, profundidade: u8) -> Result<(), ErroExec> {
+    use gandr_diagnosticos::numeros::{estouro_inteiro, estouro_real, Largura};
+    let Some(l) = Largura::do_codigo(largura) else {
+        return Ok(());
+    };
+    match v {
+        Valor::Vetor(itens) if profundidade > 0 => {
+            for item in itens.borrow().iter() {
+                conferir_faixa(item, largura, profundidade - 1)?;
+            }
+            Ok(())
+        }
+        Valor::Inteiro(n) if profundidade == 0 && !l.eh_real() && !l.cabe_inteiro(*n) => {
+            let (m, ex, su) = estouro_inteiro(l, *n);
+            Err(ErroExec::novo("E3026", m).explicando(ex).sugerindo(su))
+        }
+        Valor::Real(x) if profundidade == 0 && l.eh_real() && !l.cabe_real(*x) => {
+            let (m, ex, su) = estouro_real(*x);
+            Err(ErroExec::novo("E3026", m).explicando(ex).sugerindo(su))
+        }
+        _ => Ok(()),
     }
 }
 

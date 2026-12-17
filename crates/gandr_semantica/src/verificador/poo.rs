@@ -170,6 +170,7 @@ pub(super) fn sig_subst(s: &Assinatura, m: &HashMap<u32, Tipo>) -> Assinatura {
                 nome: p.nome.clone(),
                 tipo: subst(&p.tipo, m),
                 opcional: p.opcional,
+                faixa: p.faixa,
             })
             .collect(),
         retorno: subst(&s.retorno, m),
@@ -282,6 +283,7 @@ fn param(nome: &str, tipo: Tipo, opcional: bool) -> ParamSig {
         nome: nome.into(),
         tipo,
         opcional,
+        faixa: None,
     }
 }
 
@@ -1603,6 +1605,9 @@ impl<'c> Verificador<'c> {
                     self.erro(d);
                 } else {
                     self.coagir(v, &tv, &t);
+                    if let Some(f) = super::faixas::faixa_de_ast(ta) {
+                        self.conferir_faixa(v, f);
+                    }
                 }
                 t
             }
@@ -1649,6 +1654,10 @@ impl<'c> Verificador<'c> {
                 .sugerindo("use outro nome; a classe filha já tem os campos da mãe");
             self.erro(d);
             return;
+        }
+        if let Some(f) = tipo.and_then(super::faixas::faixa_de_ast) {
+            self.a.faixas_decl.insert(decl.id, f);
+            self.ctx.faixas_campo.insert((idx, decl.nome.clone()), f);
         }
         let campo = InfoCampo {
             nome: decl.nome.clone(),

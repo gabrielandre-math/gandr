@@ -200,6 +200,33 @@ static TIPOS: &[TipoAjuda] = &[
     TipoAjuda { nome: "decimal", outras: &[], receptor: None,
         explicacao: "Número exato com até 28 dígitos, bom para dinheiro: 0.1 + 0.2 dá exatamente 0.3. Mistura com inteiro, mas não com real; crie com decimal(\"19.90\"). As casas aparecem como foram escritas e a divisão arredonda a 28 dígitos. Também é a função que converte.",
         exemplo: "var preço = decimal(\"19.90\");\nescreva(preço * 3);   // 59.70" },
+    TipoAjuda { nome: "int", outras: &[], receptor: Some(Receptor::Inteiro),
+        explicacao: "Inteiro de 32 bits do C# e do Java, de -2147483648 a 2147483647. No Gandr é um inteiro conferido: uma constante fora da faixa é erro de compilação (E2105) e um valor calculado que não cabe para o programa (E3026), como o C# num bloco `checked`. int.máximo e int.mínimo dão os limites; int(x) converte.",
+        exemplo: "var idade: int = 20;\nescreva(int.máximo);   // 2147483647" },
+    TipoAjuda { nome: "long", outras: &[], receptor: Some(Receptor::Inteiro),
+        explicacao: "Inteiro de 64 bits do C# e do Java: o próprio inteiro do Gandr, com a mesma faixa e o mesmo erro de estouro (E3001).",
+        exemplo: "var populacao: long = 8000000000;" },
+    TipoAjuda { nome: "short", outras: &[], receptor: Some(Receptor::Inteiro),
+        explicacao: "Inteiro de 16 bits do C# e do Java, de -32768 a 32767. Guardar um valor fora da faixa para o programa com E3026.",
+        exemplo: "var ano: short = 2026;\nano += 1;" },
+    TipoAjuda { nome: "byte", outras: &[], receptor: Some(Receptor::Inteiro),
+        explicacao: "Inteiro de 8 bits sem sinal do C#, de 0 a 255 (no Java o byte vai de -128 a 127; o tradutor para Java usa short). Bom para cores e bytes de arquivos. Guardar 256 para o programa com E3026 em vez de virar 0.",
+        exemplo: "var vermelho: byte = 255;\nvar pixels: byte[] = [0, 128, 255];" },
+    TipoAjuda { nome: "sbyte", outras: &[], receptor: Some(Receptor::Inteiro),
+        explicacao: "Inteiro de 8 bits com sinal do C#, de -128 a 127 (o byte do Java).",
+        exemplo: "var ajuste: sbyte = -5;" },
+    TipoAjuda { nome: "ushort", outras: &[], receptor: Some(Receptor::Inteiro),
+        explicacao: "Inteiro de 16 bits sem sinal do C#, de 0 a 65535.",
+        exemplo: "var porta: ushort = 8080;" },
+    TipoAjuda { nome: "uint", outras: &[], receptor: Some(Receptor::Inteiro),
+        explicacao: "Inteiro de 32 bits sem sinal do C#, de 0 a 4294967295. Um valor negativo para o programa com E3026.",
+        exemplo: "var visitas: uint = 0;\nvisitas++;" },
+    TipoAjuda { nome: "float", outras: &[], receptor: Some(Receptor::Real),
+        explicacao: "Real de 32 bits do C# e do Java, até cerca de 3.4e38 com uns 7 dígitos. O Gandr guarda o valor com a precisão do real, avisa (W0114) quando um literal tem mais casas do que o float guarda e para com E3026 quando o valor passa da faixa.",
+        exemplo: "var altura: float = 1.75;\nescreva(float.máximo);" },
+    TipoAjuda { nome: "double", outras: &[], receptor: Some(Receptor::Real),
+        explicacao: "Real de 64 bits do C# e do Java: o próprio real do Gandr.",
+        exemplo: "var media: double = 7.5;" },
     TipoAjuda { nome: "lógico", outras: &["logico"], receptor: None,
         explicacao: "verdadeiro ou falso. Condições de `se` e `enquanto` precisam ser lógicas.",
         exemplo: "var aprovado: lógico = nota >= 7;" },
@@ -252,7 +279,16 @@ fn recuar(texto: &str, espacos: usize) -> String {
 }
 
 fn receptor_por_nome(nome: &str) -> Option<Receptor> {
-    Receptor::TODOS.into_iter().find(|r| igual(r.nome(), nome))
+    Receptor::TODOS
+        .into_iter()
+        .find(|r| igual(r.nome(), nome))
+        // os apelidos (`byte`, `float`...) têm os métodos do tipo que representam
+        .or_else(|| {
+            TIPOS
+                .iter()
+                .find(|t| igual(t.nome, nome) || t.outras.iter().any(|o| igual(o, nome)))
+                .and_then(|t| t.receptor)
+        })
 }
 
 fn texto_palavra(p: &PalavraChave) -> String {

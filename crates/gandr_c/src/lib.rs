@@ -463,6 +463,7 @@ impl<'a> Gerador<'a> {
             ref t => self.tipo_c(t, f.span),
         };
         let mut params = Vec::new();
+        let mut com_faixa = Vec::new();
         for p in &f.params {
             if p.variadico {
                 self.fora(p.decl.span, "parâmetro com `...`");
@@ -471,6 +472,11 @@ impl<'a> Gerador<'a> {
             let tc = self.tipo_c(&t, p.decl.span);
             let n = self.declarar_local(&p.decl);
             params.push(format!("{} {n}", junto(&tc)));
+            if let Some(&fx) = self.a.faixas_decl.get(&p.decl.id) {
+                if fx.profundidade == 0 && !p.variadico {
+                    com_faixa.push((n, fx, p.decl.span));
+                }
+            }
         }
         let params = if params.is_empty() {
             "void".to_string()
@@ -481,6 +487,13 @@ impl<'a> Gerador<'a> {
         let _ = writeln!(self.prototipos, "{cabeca};");
         self.retorno = Some(ret);
         self.nivel = 1;
+        // parâmetros de tipo com tamanho: o valor que chega é conferido
+        for (n, fx, span) in com_faixa {
+            let x = self.com_faixa(fx, &n, span);
+            if x != n {
+                self.linha(&format!("{n} = {x};"));
+            }
+        }
         match &f.corpo {
             CorpoFuncao::Bloco(b) => self.instrucoes(&b.instrucoes),
             CorpoFuncao::Expr(e) => {

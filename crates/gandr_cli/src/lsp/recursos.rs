@@ -168,7 +168,31 @@ fn descrever(est: &Estado, alvo: &Alvo) -> Option<String> {
             let ini = d.inteiro.inicio.saturating_sub(m.base) as usize;
             let fim = (d.inteiro.fim.saturating_sub(m.base) as usize).min(texto.len());
             let trecho = texto.get(ini..fim).unwrap_or("");
-            let tipo = tipo_util(&d.tipo);
+            // tipo com tamanho (`byte`, `float[]`...): mostra o nome escrito
+            let faixa = d
+                .faixa
+                .or_else(|| {
+                    let classe = d.classe.as_deref()?;
+                    let id = est.an.ctx.classes.iter().position(|c| c.nome == classe)?;
+                    est.an
+                        .ctx
+                        .faixas_campo
+                        .get(&(id as u32, d.nome.clone()))
+                        .copied()
+                })
+                .filter(|_| {
+                    matches!(
+                        d.especie,
+                        Especie::Variavel
+                            | Especie::Constante
+                            | Especie::Parametro
+                            | Especie::Campo
+                    )
+                });
+            let tipo = match faixa {
+                Some(f) => Some(f.escrita()),
+                None => tipo_util(&d.tipo),
+            };
             let cab = match d.especie {
                 Especie::Variavel | Especie::Constante | Especie::Parametro => {
                     let palavra = match d.especie {
@@ -209,6 +233,24 @@ fn descrever(est: &Estado, alvo: &Alvo) -> Option<String> {
                 Especie::Modulo => format!("módulo {}", d.nome),
             };
             let mut s = bloco_codigo(&cab);
+            if let Some(f) = faixa {
+                let l = f.largura;
+                s.push_str(&format!(
+                    "\n\n`{}`: {} de {} bits, {}. {}",
+                    l.nome(),
+                    if l.eh_real() { "real" } else { "inteiro" },
+                    l.bits(),
+                    l.faixa_escrita(),
+                    if l.confere() {
+                        format!(
+                            "Guardado como `{}`; um valor fora da faixa para o programa com E3026.",
+                            l.tipo_gandr()
+                        )
+                    } else {
+                        format!("O mesmo que `{}`.", l.tipo_gandr())
+                    }
+                ));
+            }
             if let Some(doc) = comentario_doc(texto, ini) {
                 s.push_str("\n\n");
                 s.push_str(&doc);
@@ -1030,6 +1072,24 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
             if vistos.insert(t.to_string()) {
                 let j = item(t, 25, Some("tipo".into()), None);
                 v.push(c::ordenado(j, c::DO_ARQUIVO, 0));
+            }
+        }
+        // tipos com tamanho do C#: logo depois dos tipos do Gandr
+        for l in gandr_diagnosticos::numeros::LARGURAS {
+            if vistos.insert(l.nome().to_string()) {
+                let j = item(
+                    l.nome(),
+                    25,
+                    Some(format!("tipo com tamanho: {}", l.tipo_gandr())),
+                    Some(format!(
+                        "`{}` do C#: {} bits, {}. No Gandr é um `{}` conferido: guardar um valor fora da faixa para o programa com E3026.",
+                        l.nome(),
+                        l.bits(),
+                        l.faixa_escrita(),
+                        l.tipo_gandr()
+                    )),
+                );
+                v.push(c::ordenado(j, c::DO_ARQUIVO, 1));
             }
         }
     }

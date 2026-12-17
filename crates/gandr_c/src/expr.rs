@@ -2,6 +2,7 @@
 //! passam pelas funções do apoio que conferem estouro e divisão por zero.
 
 use super::*;
+use gandr_diagnosticos::numeros::{Faixa, Largura};
 use gandr_semantica::{Receptor, METODOS, NATIVAS};
 
 impl Gerador<'_> {
@@ -9,11 +10,37 @@ impl Gerador<'_> {
         if self.a.para_grande.contains(&e.id) || self.a.para_decimal.contains(&e.id) {
             self.fora(e.span, "inteiroGrande e decimal");
         }
-        let x = self.expr_k(e);
+        let mut x = self.expr_k(e);
         if self.a.para_real.contains(&e.id) && self.a.tipos.get(&e.id) == Some(&Tipo::Inteiro) {
-            return format!("(double)({x})");
+            x = format!("(double)({x})");
         }
-        x
+        match self.a.faixas_valor.get(&e.id) {
+            Some(&f) => self.com_faixa(f, &x, e.span),
+            None => x,
+        }
+    }
+
+    /// `x` conferido contra a faixa de um tipo com tamanho (`byte`, `int`,
+    /// `float`...): o programa para com E3026 quando o valor não cabe.
+    pub(crate) fn com_faixa(&mut self, f: Faixa, x: &str, span: Span) -> String {
+        if !f.largura.confere() {
+            return x.to_string();
+        }
+        let onde = self.onde(span);
+        let nome = f.largura.nome();
+        let (lo, hi) = f.largura.faixa().unwrap_or((i64::MIN, i64::MAX));
+        if f.profundidade > 0 {
+            let real = i32::from(f.largura.eh_real());
+            return format!(
+                "gd_faixa_v({x}, {}, {real}, INT64_C({lo}), INT64_C({hi}), \"{nome}\", {onde})",
+                f.profundidade
+            );
+        }
+        if f.largura.eh_real() {
+            format!("gd_faixa_f({x}, {onde})")
+        } else {
+            format!("gd_faixa_i({x}, INT64_C({lo}), INT64_C({hi}), \"{nome}\", {onde})")
+        }
     }
 
     /// O valor de `e` já como real, se for inteiro.
@@ -264,6 +291,7 @@ impl Gerador<'_> {
             "matemática.infinito" => "INFINITY".into(),
             "inteiro.máximo" => "INT64_MAX".into(),
             "inteiro.mínimo" => "INT64_MIN".into(),
+            n if limite_c(n).is_some() => limite_c(n).unwrap(),
             _ => {
                 self.biblioteca_fora(span, nome);
                 "0".into()
@@ -595,6 +623,35 @@ impl Gerador<'_> {
                 }
                 None => "0".into(),
             },
+            n if Largura::do_nome(n).is_some() => {
+                let l = Largura::do_nome(n).unwrap();
+                let x = match (um(&pos), l.eh_real()) {
+                    (Some((x, Tipo::Inteiro, _)), false) => x,
+                    (Some((x, Tipo::Real, _)), false) => {
+                        format!("gd_real_para_inteiro({x}, {onde})")
+                    }
+                    (Some((x, Tipo::Caractere, _)), false) => format!("(int64_t)({x})"),
+                    (Some((x, Tipo::Texto, _)), false) => {
+                        format!("gd_inteiro_de_texto({x}, {onde})")
+                    }
+                    (Some((x, Tipo::Inteiro, _)), true) => format!("(double)({x})"),
+                    (Some((x, Tipo::Real, _)), true) => x,
+                    (Some((x, Tipo::Texto, _)), true) => format!("gd_real_de_texto({x}, {onde})"),
+                    (Some((_, t, s)), _) => {
+                        self.tipo_fora(s, &t);
+                        "0".into()
+                    }
+                    (None, _) => "0".into(),
+                };
+                self.com_faixa(
+                    Faixa {
+                        largura: l,
+                        profundidade: 0,
+                    },
+                    &x,
+                    span,
+                )
+            }
             "real" => match um(&pos) {
                 Some((x, Tipo::Inteiro, _)) => format!("(double)({x})"),
                 Some((x, Tipo::Real, _)) => x,
@@ -864,4 +921,26 @@ fn profundidade(t: &Tipo) -> usize {
         Tipo::Vetor(el) => 1 + profundidade(el),
         _ => 0,
     }
+}
+
+/// `int.máximo`, `byte.mínimo`, `float.máximo`... como constante de C.
+fn limite_c(nome: &str) -> Option<String> {
+    let (tipo, campo) = nome.split_once('.')?;
+    let l = Largura::do_nome(tipo)?;
+    let maximo = match campo {
+        "máximo" => true,
+        "mínimo" => false,
+        _ => return None,
+    };
+    Some(match l.faixa() {
+        Some((a, b)) => format!("INT64_C({})", if maximo { b } else { a }),
+        None => match (l, maximo) {
+            (Largura::Float, true) => "3.4028234663852886e38".into(),
+            (Largura::Float, false) => "(-3.4028234663852886e38)".into(),
+            (Largura::Double, true) => "1.7976931348623157e308".into(),
+            (Largura::Double, false) => "(-1.7976931348623157e308)".into(),
+            (_, true) => "INT64_MAX".into(),
+            (_, false) => "INT64_MIN".into(),
+        },
+    })
 }

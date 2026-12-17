@@ -1,0 +1,3 @@
+var pi: float = 3.14159265358979;
+var meio: float = 0.5;
+escreva(pi, meio);

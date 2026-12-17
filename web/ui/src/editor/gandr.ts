@@ -33,7 +33,7 @@ const PALAVRAS_ESCRITAS = [
   'então', 'fimse', 'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
 ];
 const LITERAIS_ESCRITOS = ['verdadeiro', 'falso', 'nulo'];
-const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'lógico', 'caractere', 'vazio', 'qualquer', 'número'];
+const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'lógico', 'caractere', 'vazio', 'qualquer', 'número', 'int', 'long', 'short', 'byte', 'sbyte', 'ushort', 'uint', 'float', 'double'];
 
 export const interpolacao = Tag.define();
 
