@@ -39,11 +39,10 @@ impl HashRapido {
 impl Hasher for HashRapido {
     #[inline]
     fn write(&mut self, bytes: &[u8]) {
-        let mut pedacos = bytes.chunks_exact(8);
-        for p in &mut pedacos {
-            self.somar(u64::from_le_bytes(p.try_into().expect("8 bytes")));
+        let (pedacos, resto) = bytes.as_chunks::<8>();
+        for p in pedacos {
+            self.somar(u64::from_le_bytes(*p));
         }
-        let resto = pedacos.remainder();
         if !resto.is_empty() {
             let mut b = [0u8; 8];
             b[..resto.len()].copy_from_slice(resto);
