@@ -201,7 +201,7 @@ impl<'a> Emissor<'a> {
             }
             ExprK::Chamada { funcao, args } => self.chamada(e, funcao, args),
             ExprK::Membro { objeto, nome, .. } => self.membro(e, objeto, nome),
-            ExprK::Indice(obj, i) => self.indice(obj, i),
+            ExprK::Indice(obj, i) => self.indice(e, obj, i),
             ExprK::Fatia {
                 objeto,
                 inicio,
@@ -1488,7 +1488,7 @@ impl<'a> Emissor<'a> {
         }
     }
 
-    fn indice(&mut self, obj: &Expr, i: &Expr) -> Cod {
+    fn indice(&mut self, e: &Expr, obj: &Expr, i: &Expr) -> Cod {
         let java = self.java();
         // `operador []` de uma classe
         if let Some(c) = self.classe_de(obj) {
@@ -1530,6 +1530,13 @@ impl<'a> Emissor<'a> {
                 // olha o que ele é na hora
                 let k = self.ecx(i);
                 if java {
+                    // um objeto da biblioteca (a linha de uma tabela) tem o tipo
+                    // do resultado conhecido: o valor sai convertido
+                    let te = self.tipo(e);
+                    if !te.eh_aberto() && !matches!(te, Tipo::Vazio) {
+                        let tc = self.tjc(&te);
+                        return Cod::prim(format!("(({tc}) Gandr.emValor({o}, {k}))")).caixa();
+                    }
                     Cod::prim(format!("Gandr.emValor({o}, {k})"))
                 } else {
                     Cod::prim(format!("Gandr.EmValor({o}, {k})"))

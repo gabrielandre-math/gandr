@@ -284,7 +284,8 @@ antes de traduzir.
   traduzido.
 - **Biblioteca no Java.** O `Gandr.java` leva junto os módulos `rede`,
   `arquivos`, `sistema`, `tempo`, `estatística`, `cripto`, `brasil`, a
-  `matemática.fração` e o `formatos` inteiro (JSON, CSV, YAML e TOML), com as
+  `matemática.fração`, o `formatos` inteiro (JSON, CSV, YAML e TOML) e o
+  `dados` (tabela, série e agrupamento, com o mesmo desenho das tabelas), com as
   mesmas mensagens de erro. No Python e no JavaScript esses módulos ainda dão
   E4002.
 
