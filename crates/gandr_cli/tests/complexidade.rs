@@ -91,7 +91,7 @@ fn palpite_pela_leitura_dos_lacos() {
     let ins = palpite("ordenarPorInsercao");
     assert_eq!(ins.notacao, "O(n²)");
     assert_eq!(ins.motivo, "um laço dentro de outro");
-    assert_eq!(ins.linhas, vec![31, 34]);
+    assert_eq!(ins.linhas, vec![33, 36]);
     assert_eq!(palpite("intercalar").notacao, "O(n)");
     let ms = palpite("ordenarPorIntercalacao");
     assert_eq!(ms.notacao, "O(n log n)", "{ms:?}");
