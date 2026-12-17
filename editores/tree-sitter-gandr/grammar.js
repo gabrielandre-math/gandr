@@ -139,6 +139,7 @@ const CONTEXTUAIS = [
   'de', 'cada', 'passo', 'como', 'tudo', 'final', 'obter', 'definir',
   'tipo', 'chamar', 'nível', 'nivel', 'substituir', 'medir', 'contar',
   'operações', 'operacoes', 'dicas', 'formas', 'paradigma', 'externo',
+  'quando',
 ];
 
 // Todas as palavras reservadas: depois de um ponto elas valem como nome de
@@ -678,6 +679,7 @@ module.exports = grammar({
     _senao_tente: ($) => seq(P.senao(), $.bloco),
 
     // pegue (erro: ErroDeValor) { ... }
+    // pegue (erro: ErroDeRede) quando erro.codigo >= 500 { ... }
     clausula_pegue: ($) => seq(
       P.pegue(),
       optional(seq(
@@ -686,6 +688,7 @@ module.exports = grammar({
         optional(seq(':', sep1(field('tipo', $._tipo), '|'))),
         ')',
       )),
+      optional(seq('quando', field('filtro', $._expressao))),
       field('corpo', $.bloco),
     ),
 

@@ -344,3 +344,18 @@ fn hover_mostra_o_tipo_do_objeto_da_biblioteca() {
     let s = r.escrever();
     assert!(s.contains("Arquivo"), "{s}");
 }
+
+#[test]
+fn quando_depois_do_pegue() {
+    let v = completar(
+        &[],
+        "p.gandr",
+        "tente {\n    escreva(1);\n} pegue (erro: ErroDeValor) q‸ {\n}\n",
+    );
+    assert_eq!(em_ordem(&v)[0], "quando");
+    let v = completar(&[], "p.gandr", "tente {\n} pegue q‸ {\n}\n");
+    assert_eq!(em_ordem(&v)[0], "quando");
+    // fora do `pegue`, `quando` não aparece na frente
+    let v = completar(&[], "p.gandr", "var quantos = 1;\nescreva(q‸);\n");
+    assert!(!em_ordem(&v).first().is_some_and(|r| r == "quando"));
+}

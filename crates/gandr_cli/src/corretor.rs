@@ -402,6 +402,9 @@ impl Achador {
             } => {
                 self.bloco(corpo);
                 for p in pegues {
+                    if let Some(f) = &p.filtro {
+                        self.expr(f);
+                    }
                     self.bloco(&p.corpo);
                 }
                 if let Some(b) = senao {

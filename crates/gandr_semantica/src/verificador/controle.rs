@@ -61,8 +61,10 @@ impl<'c> Verificador<'c> {
                 self.erro(d);
             }
         }
-        for &(c, _) in &classes {
-            vistos.push((c, p.span));
+        if p.filtro.is_none() {
+            for &(c, _) in &classes {
+                vistos.push((c, p.span));
+            }
         }
         let globais: Vec<u32> = classes
             .iter()

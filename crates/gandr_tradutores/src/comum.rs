@@ -593,6 +593,9 @@ impl Escopos<'_> {
                     if let Some(d) = &p.decl {
                         self.declarar(d);
                     }
+                    if let Some(f) = &p.filtro {
+                        self.expr(f);
+                    }
                     self.bloco(&p.corpo);
                     self.sair_bloco();
                 }

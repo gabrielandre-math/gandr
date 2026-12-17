@@ -291,11 +291,18 @@ impl<'a> Parser<'a> {
                 } else {
                     (None, None, Vec::new())
                 };
+                let filtro = if self.eh_palavra("quando") {
+                    self.pular();
+                    Some(self.condicao()?)
+                } else {
+                    None
+                };
                 let corpo = self.bloco()?;
                 pegues.push(Pegue {
                     decl,
                     tipo,
                     outros_tipos,
+                    filtro,
                     corpo,
                     span: self.desde(ini),
                 });

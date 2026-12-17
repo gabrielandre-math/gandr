@@ -365,6 +365,10 @@ fn instr(i: &Instr, s: &mut Vec<&'static str>) {
             bloco(corpo, s);
             for p in pegues {
                 s.push("pegue");
+                if let Some(f) = &p.filtro {
+                    s.push("quando");
+                    expr(f, s);
+                }
                 bloco(&p.corpo, s);
             }
             if let Some(b) = senao {

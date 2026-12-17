@@ -419,6 +419,26 @@
           }
         },
         {
+          "comment": "filtro do pegue: pegue (erro: Tipo) quando cond",
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(pegue|pegar)\\s+(quando)(?![\\p{L}\\p{M}\\p{N}_])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.gandr"
+            },
+            "2": {
+              "name": "keyword.control.gandr"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(quando)(?![\\p{L}\\p{M}\\p{N}_])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.gandr"
+            }
+          }
+        },
+        {
           "name": "keyword.control.gandr",
           "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:se|senão|senao|então|entao|fimse|enquanto|fimenquanto|fazer|faça|faca|repita|repetir|até|ate|para|fimpara|cada|passo|escolha|escolher|fimescolha|caso|padrão|padrao|outrocaso|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao|aguardar|produzir|tarefa|paralelo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
