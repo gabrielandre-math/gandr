@@ -8,7 +8,7 @@ import * as Switch from '@radix-ui/react-switch';
 import * as Radio from '@radix-ui/react-radio-group';
 import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Keyboard, MessageCircleQuestion } from 'lucide-react';
+import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion } from 'lucide-react';
 import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
@@ -620,6 +620,7 @@ function GrupoIa() {
 const SECOES_PREF = [
   { id: 'secaoAparencia', nome: 'Aparência', icone: <Palette size={15} /> },
   { id: 'secaoEditor', nome: 'Editor', icone: <SquareCode size={15} /> },
+  { id: 'secaoTrechos', nome: 'Trechos', icone: <Braces size={15} /> },
   { id: 'secaoDigitar', nome: 'Ao digitar', icone: <Keyboard size={15} /> },
   { id: 'secaoIa', nome: 'Ajuda da IA', icone: <MessageCircleQuestion size={15} /> },
 ];
@@ -781,6 +782,9 @@ function DialogoPreferencias() {
         </Chave>
       </div>
       </Secao>
+      <Secao id="secaoTrechos" titulo="Trechos" resumo="Seus atalhos: o gatilho aparece no autocompletar e vira código com campos.">
+        <GrupoTrechos />
+      </Secao>
       <Secao id="secaoDigitar" titulo="Ao digitar" resumo="Animação das letras e som de teclado, com cinco sons para escolher.">
         <GrupoDigitacao />
       </Secao>
@@ -794,6 +798,35 @@ function DialogoPreferencias() {
         <Botao variante="primario" onClick={fechar}>Pronto</Botao>
       </footer>
     </Janela>
+  );
+}
+
+// ----- trechos do usuário -------------------------------------------------------------------
+
+/** Trechos próprios: o gatilho aparece no autocompletar; ${1:nome} marca um campo e $0 o fim. */
+function GrupoTrechos() {
+  const trechos = useEstado((s) => s.preferencias.trechos);
+  const mudar = (k: number, m: Partial<(typeof trechos)[number]>) => c.mudarPreferencias({ trechos: trechos.map((t, i) => (i === k ? { ...t, ...m } : t)) });
+  return (
+    <div className="grupo-pref" id="grupoTrechos">
+      <p className="nota nota-pref">
+        Escreva o gatilho no código e escolha o trecho na lista. Use <code>{'${1:nome}'}</code> para um campo que você preenche e passa com Tab, e <code>$0</code> para onde o cursor termina.
+      </p>
+      {trechos.map((t, k) => (
+        <div className="trecho-pref" key={k}>
+          <div className="linha-trecho-pref">
+            <input className="campo campo-mono" aria-label="Gatilho" placeholder="gatilho" spellCheck={false} autoComplete="off" value={t.gatilho}
+              onChange={(e) => mudar(k, { gatilho: e.target.value })} />
+            <input className="campo" aria-label="Descrição" placeholder="descrição" autoComplete="off" value={t.descricao || ''}
+              onChange={(e) => mudar(k, { descricao: e.target.value })} />
+            <BotaoIcone rotulo="Apagar o trecho" onClick={() => c.mudarPreferencias({ trechos: trechos.filter((_, i) => i !== k) })}><Trash2 size={14} /></BotaoIcone>
+          </div>
+          <textarea className="campo campo-mono" aria-label="Corpo do trecho" rows={3} spellCheck={false} value={t.corpo}
+            onChange={(e) => mudar(k, { corpo: e.target.value })} />
+        </div>
+      ))}
+      <Botao variante="fantasma" id="btNovoTrecho" onClick={() => c.mudarPreferencias({ trechos: [...trechos, { gatilho: '', corpo: '', descricao: '' }] })}>Novo trecho</Botao>
+    </div>
   );
 }
 
