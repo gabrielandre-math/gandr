@@ -24,6 +24,7 @@ use crate::rastreio::{
     explicar_entre, fatos_entre, frase_da_linha, localizar, ColetaGravada, Instante,
 };
 use crate::{nova_vm, Projeto};
+use gandr_vm::diario::{Diario, Registrado};
 
 /// Um passo da execução, sem a memória.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +45,9 @@ pub struct Reexecucao {
     /// Variáveis mudadas pelo depurador: depois do passo `k` (contado de 0),
     /// a mudança é aplicada de novo.
     pub alteracoes: Vec<(usize, Alteracao)>,
+    /// Respostas do disco e dos programas externos da primeira execução,
+    /// repetidas nas seguintes (que assim não gravam os arquivos de novo).
+    pub diario: Rc<RefCell<Diario>>,
 }
 
 impl Reexecucao {
@@ -51,7 +55,7 @@ impl Reexecucao {
     pub(crate) fn maquina(&self, p: &Projeto, saida: Rc<RefCell<String>>) -> Vm {
         let mut captura = Captura::com_entrada(&self.entrada);
         captura.saida = saida;
-        let mut vm = nova_vm(Box::new(captura));
+        let mut vm = nova_vm(Box::new(Registrado::novo(captura, self.diario.clone())));
         vm.aleatorio = self.semente | 1;
         vm.argumentos = self.argumentos.clone();
         vm.limite_passos = self.limite_instrucoes;
@@ -266,6 +270,7 @@ pub fn gravar<P: Deref<Target = Projeto>>(p: P, entrada: &str, opcoes: &OpcoesVi
         argumentos: opcoes.argumentos.clone(),
         limite_instrucoes: opcoes.limite_instrucoes,
         alteracoes: Vec::new(),
+        diario: Diario::novo(),
     };
     let saida = Rc::new(RefCell::new(String::new()));
     let dados = Rc::new(RefCell::new(Gravacao {

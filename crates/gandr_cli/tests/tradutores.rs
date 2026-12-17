@@ -748,3 +748,62 @@ escreva(rede.servirHttp({porta}, tratar, 2));
     assert!(r[1].contains("X-Gandr: sim\r\n"), "{}", r[1]);
     assert!(r[1].ends_with("não achei /falta"), "{}", r[1]);
 }
+
+/// `arquivos` e `sistema` no Java com o disco e os programas de verdade
+/// (o corretor roda isolado, com arquivos em memória).
+#[test]
+fn java_arquivos_e_sistema_de_verdade() {
+    if !tem_interpretador("javac") || !tem_interpretador("java") || !cfg!(unix) {
+        eprintln!("aviso: o JDK não está instalado; arquivos e sistema no Java não foram testados");
+        return;
+    }
+    let (pasta, apoio) = preparar_java(
+        "disco",
+        r#"importar arquivos;
+importar sistema;
+arquivos.criarPasta("dados/sub");
+arquivos.escrever("dados/a.txt", "linha 1\r\nlinha 2\n");
+arquivos.acrescentar("dados/a.txt", "ção");
+escreva(arquivos.linhas("dados/a.txt"), arquivos.tamanho("dados/a.txt"));
+escreva(arquivos.listar("dados"), arquivos.éPasta("dados/sub"), arquivos.éArquivo("dados/a.txt"));
+tendo arquivos.abrir("dados/b.txt", "e") como f {
+    f.escreverLinha("um");
+    f.escrever(2);
+    f.escrever("três");
+}
+tendo arquivos.abrir("dados/b.txt") como f {
+    escreva(f.lerLinha(), f.lerTudo(), f.terminou());
+}
+arquivos.copiar("dados/b.txt", "dados/sub/c.txt");
+arquivos.mover("dados/sub/c.txt", "dados/d.txt");
+escreva(arquivos.listar("dados"), arquivos.ler("dados/d.txt"));
+tente {
+    arquivos.apagar("dados");
+} pegue (erro: ErroDeArquivo) {
+    escreva(erro.mensagem);
+}
+arquivos.remover("dados/a.txt");
+escreva(arquivos.existe("dados/a.txt"), arquivos.nome(arquivos.absoluto("dados/d.txt")));
+var r = sistema.executar("sh", ["-c", "echo oi; echo ruim >&2; exit 3"]);
+escreva(r["código"], r["saída"], r["erro"]);
+tente {
+    sistema.executar("programa-que-nao-existe-mesmo");
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}
+escreva(sistema.variável("PATH") != nulo, sistema.argumentos(), sistema.argumento("nome", "ninguém"));
+"#,
+    );
+    assert_eq!(
+        rodar_java_em(&pasta, &apoio, "", false).unwrap(),
+        "[\"linha 1\", \"linha 2\", \"ção\"] 22\n\
+         [\"a.txt\", \"sub\"] verdadeiro verdadeiro\n\
+         um 2três verdadeiro\n\
+         [\"a.txt\", \"b.txt\", \"d.txt\", \"sub\"] um\n2três\n\
+         não consegui usar o arquivo \"dados\": a pasta não está vazia\n\
+         falso d.txt\n\
+         3 oi\n ruim\n\n\
+         não consegui executar \"programa-que-nao-existe-mesmo\": o programa não foi encontrado\n\
+         verdadeiro [] ninguém\n"
+    );
+}

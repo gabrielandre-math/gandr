@@ -1,0 +1,35 @@
+["a", "x.txt"] ["b", "y.txt"] []
+["a", "x.txt"]
+listar inexistente não consegui usar o arquivo "nada": o arquivo não existe
+["um", "dois", "", "três"] 5
+verdadeiro verdadeiro falso verdadeiro
+verdadeiro falso falso
+um dois  falso
+três verdadeiro nulo
+escrever em leitura o arquivo "gandr_completo/x.txt" foi aberto para ler, não para escrever
+<arquivo "gandr_completo/novo.txt" fechado> verdadeiro
+ler depois de fechar o arquivo "gandr_completo/novo.txt" já foi fechado
+escrever depois de fechar o arquivo "gandr_completo/novo.txt" já foi fechado
+1
+[1, 2]
+
+ler em escrita o arquivo "gandr_completo/novo.txt" foi aberto para escrever, não para ler
+0
+modo modo de abertura desconhecido: "z"
+abrir inexistente não consegui usar o arquivo "gandr_completo/nada.txt": o arquivo não existe
+apagar pasta cheia não consegui usar o arquivo "gandr_completo/a": a pasta não está vazia
+apagar pasta vazia ok
+apagar de novo não consegui usar o arquivo "gandr_completo/a": o arquivo não existe
+remover inexistente não consegui usar o arquivo "gandr_completo/nada.txt": o arquivo não existe
+copiar inexistente não consegui usar o arquivo "gandr_completo/nada.txt": o arquivo não existe
+mover inexistente não consegui usar o arquivo "gandr_completo/nada.txt": o arquivo não existe
+["novo.txt", "z.txt"]
+/b/c a/b a/
+parte errada a parte 2 do caminho precisa ser texto, mas recebeu inteiro
+vetor errado as partes do caminho são textos, mas recebeu inteiro
+b   b.txt
+ gz 
+.bashrc a.tar arq
+ /  . a
+verdadeiro /y verdadeiro
+falso

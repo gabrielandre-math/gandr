@@ -359,7 +359,7 @@ impl<A: Ambiente> Ambiente for Isolado<A> {
         {
             return Err(erro_arquivo(
                 caminho,
-                &std::io::Error::other("a pasta não está vazia"),
+                &std::io::Error::from(std::io::ErrorKind::DirectoryNotEmpty),
             ));
         }
         if self.pastas.remove(&base) {
