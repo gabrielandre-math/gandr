@@ -514,6 +514,17 @@ struct Verificador<'c> {
     alvo_extensao: Option<Tipo>,
     /// Comentários de documentação (`///`) do programa, para a `ajuda`.
     docs: Vec<gandr_sintaxe::ast::Documentacao>,
+    /// Argumentos `...lista` já conferidos por uma assinatura (pelo id do valor).
+    espalhos_tratados: HashSet<Id>,
+}
+
+/// Nome curto de um argumento espalhado, para as mensagens.
+fn nome_do_valor(e: &Expr) -> String {
+    match &e.tipo {
+        ExprK::Nome(n) => n.clone(),
+        ExprK::Membro { nome, .. } => nome.clone(),
+        _ => "lista".into(),
+    }
 }
 
 /// Verifica um programa inteiro.
@@ -554,6 +565,7 @@ pub fn verificar(programa: &Programa, ctx: &mut Contexto) -> Analise {
         modulos_importados: HashSet::new(),
         alvo_extensao: None,
         docs,
+        espalhos_tratados: HashSet::new(),
     };
     v.a.nivel = v.nivel;
     v.importacoes(&programa.instrucoes);
@@ -2655,7 +2667,11 @@ impl<'c> Verificador<'c> {
                     }
                 }
             }
-            ExprK::Chamada { funcao, args } => self.chamada(e, funcao, args, esperado),
+            ExprK::Chamada { funcao, args } => {
+                let t = self.chamada(e, funcao, args, esperado);
+                self.conferir_espalhos(args);
+                t
+            }
             ExprK::Membro {
                 objeto,
                 nome,
@@ -2860,7 +2876,11 @@ impl<'c> Verificador<'c> {
                 span_classe,
                 tipos,
                 args,
-            } => self.expr_novo(e, classe, *span_classe, tipos, args),
+            } => {
+                let t = self.expr_novo(e, classe, *span_classe, tipos, args);
+                self.conferir_espalhos(args);
+                t
+            }
             ExprK::Super { span_nome, .. } => {
                 let d = Diagnostico::erro("E2036", "`super.metodo` precisa ser chamado")
                     .em(*span_nome, "falta (...)");
@@ -3544,6 +3564,26 @@ impl<'c> Verificador<'c> {
                     let inst = self.instanciar_sig(&sig, &mut ligados);
                     return self.verificar_args(e, &inst, args, nome);
                 }
+                if let Some(a) = args.iter().find(|a| a.espalhar.is_some()) {
+                    // máximo(...v): o mesmo que máximo(v), com os itens soltos
+                    if args.len() > 1 {
+                        let d = Diagnostico::erro(
+                            "E2007",
+                            format!("`{nome}(...lista)` recebe só a lista espalhada"),
+                        )
+                        .em(a.espalhar.unwrap().juntar(a.valor.span), "aqui")
+                        .sugerindo(format!(
+                            "junte os valores numa lista só: `{nome}(...[a, b].concatenar(lista))`"
+                        ));
+                        self.erro(d);
+                        for a in args {
+                            self.espalhos_tratados.insert(a.valor.id);
+                            self.valor(&a.valor, None);
+                        }
+                        return Tipo::Erro;
+                    }
+                    self.espalhos_tratados.insert(a.valor.id);
+                }
                 if args.len() == 1 && args[0].nome.is_none() {
                     let t = self.valor(&args[0].valor, None);
                     self.a.args.insert(e.id, vec![FonteArg::Arg(0)]);
@@ -3847,7 +3887,44 @@ impl<'c> Verificador<'c> {
         let mut erro = false;
         let mut por_param: Vec<Option<usize>> = vec![None; n];
         let mut posicional = 0usize;
+        let mut espalho: Option<usize> = None;
         for (i, a) in args.iter().enumerate() {
+            if let Some(ret) = a.espalhar {
+                if visto_nomeado {
+                    let d = Diagnostico::erro(
+                        "E2007",
+                        "argumento sem nome depois de argumento com nome",
+                    )
+                    .em(
+                        ret.juntar(a.valor.span),
+                        "a lista espalhada precisa vir antes dos que têm nome",
+                    );
+                    self.erro(d);
+                    self.espalhos_tratados.insert(a.valor.id);
+                    self.valor(&a.valor, None);
+                    erro = true;
+                    continue;
+                }
+                if !self.espalho_cabe(a, ret, sig, posicional, &extras, espalho, nome_funcao) {
+                    erro = true;
+                    continue;
+                }
+                espalho = Some(i);
+                extras.push(i);
+                continue;
+            }
+            if let (Some(k), None) = (espalho, &a.nome) {
+                let d = Diagnostico::erro(
+                    "E2007",
+                    format!("argumento depois de `...{}`", nome_do_valor(&args[k].valor)),
+                )
+                .em(a.valor.span, "sobra depois da lista espalhada")
+                .explicando("a lista espalhada preenche o parâmetro com `...` até o fim; o que vem depois só entra com nome");
+                self.erro(d);
+                self.valor(&a.valor, None);
+                erro = true;
+                continue;
+            }
             match &a.nome {
                 None => {
                     if visto_nomeado {
@@ -3941,6 +4018,11 @@ impl<'c> Verificador<'c> {
             let tipo = sig.params[v].tipo.clone();
             let faixa = sig.params[v].faixa;
             for i in &extras {
+                if Some(*i) == espalho {
+                    let lista = Tipo::Vetor(Box::new(tipo.clone()));
+                    self.argumento(&args[*i].valor, &lista, &sig.params[v].nome, nome_funcao);
+                    continue;
+                }
                 self.argumento(&args[*i].valor, &tipo, &sig.params[v].nome, nome_funcao);
                 if let Some(f) = faixa {
                     self.conferir_constantes(&args[*i].valor, f);
@@ -4023,6 +4105,113 @@ impl<'c> Verificador<'c> {
             .args
             .insert(e.id, ordem.into_iter().flatten().collect());
         sig.retorno.clone()
+    }
+
+    /// `f(...lista)`: confere se a lista espalhada cai inteira no parâmetro com `...`.
+    #[allow(clippy::too_many_arguments)]
+    fn espalho_cabe(
+        &mut self,
+        a: &Arg,
+        ret: Span,
+        sig: &Assinatura,
+        posicional: usize,
+        extras: &[usize],
+        anterior: Option<usize>,
+        nome_funcao: &str,
+    ) -> bool {
+        let lista = nome_do_valor(&a.valor);
+        let falha = |d: Diagnostico| d.em(ret.juntar(a.valor.span), "aqui");
+        let d = if a.nome.is_some() {
+            Some(
+                falha(Diagnostico::erro("E2007", "um argumento com nome não pode ser espalhado"))
+                    .explicando("`...` passa os itens de uma lista para o parâmetro que recebe vários valores, que não tem nome na chamada"),
+            )
+        } else if anterior.is_some() {
+            Some(falha(Diagnostico::erro(
+                "E2007",
+                "só uma lista pode ser espalhada por chamada",
+            )))
+        } else {
+            match sig.variadico {
+                None => {
+                    let d = falha(Diagnostico::erro(
+                        "E2007",
+                        format!("`{nome_funcao}` não tem parâmetro com `...` para receber `...{lista}`"),
+                    ))
+                    .explicando("`...` numa chamada só serve para o parâmetro que recebe vários valores, como `função soma(...numeros: inteiro[])`");
+                    let um_vetor = matches!(sig.params.as_slice(), [p] if matches!(self.res(&p.tipo), Tipo::Vetor(_)));
+                    Some(if um_vetor {
+                        d.sugerindo(format!(
+                            "passe a lista sem as reticências: `{nome_funcao}({lista})`"
+                        ))
+                    } else {
+                        let nomes: Vec<&str> = sig
+                            .params
+                            .iter()
+                            .map(|p| p.nome.as_str())
+                            .filter(|n| !n.starts_with('#'))
+                            .collect();
+                        if nomes.is_empty() {
+                            d
+                        } else {
+                            d.com_nota(format!(
+                                "`{nome_funcao}` recebe {}, um valor cada",
+                                nomes.join(", ")
+                            ))
+                        }
+                    })
+                }
+                Some(v) if posicional < v => {
+                    let faltam: Vec<String> = sig.params[posicional..v]
+                        .iter()
+                        .map(|p| format!("`{}`", p.nome))
+                        .collect();
+                    Some(
+                        falha(Diagnostico::erro(
+                            "E2007",
+                            format!("`...{lista}` chegou antes de {}", faltam.join(", ")),
+                        ))
+                        .explicando("a lista espalhada vai para o parâmetro com `...`; os parâmetros antes dele recebem um valor cada"),
+                    )
+                }
+                Some(v) if !extras.is_empty() => {
+                    let p = &sig.params[v].nome;
+                    Some(
+                        falha(Diagnostico::erro(
+                            "E2007",
+                            format!("`...{lista}` precisa receber `{p}` inteiro, sem valores soltos antes"),
+                        ))
+                        .explicando("como no `params` do C#, a lista espalhada toma o lugar de todos os valores do parâmetro com `...`")
+                        .sugerindo(format!("junte antes numa lista só: `...[a, b].concatenar({lista})`")),
+                    )
+                }
+                Some(_) => None,
+            }
+        };
+        self.espalhos_tratados.insert(a.valor.id);
+        match d {
+            Some(d) => {
+                self.erro(d);
+                self.valor(&a.valor, None);
+                false
+            }
+            None => true,
+        }
+    }
+
+    /// Reticências que nenhuma assinatura aceitou (chamada de valor dinâmico,
+    /// de módulo de fora, de objeto chamável...).
+    fn conferir_espalhos(&mut self, args: &[Arg]) {
+        for a in args {
+            if let Some(ret) = a.espalhar {
+                if !self.espalhos_tratados.remove(&a.valor.id) {
+                    let d = Diagnostico::erro("E2007", "aqui não dá para espalhar uma lista")
+                        .em(ret, "`...` sem parâmetro variádico para receber")
+                        .explicando("`...lista` só vale numa chamada a função ou método cuja assinatura tem um parâmetro com `...`");
+                    self.erro(d);
+                }
+            }
+        }
     }
 
     fn argumento(&mut self, valor: &Expr, tipo: &Tipo, nome_param: &str, nome_funcao: &str) {

@@ -37,7 +37,7 @@ pub mod valor;
 pub use ambiente::{Arquivos, Isolado};
 pub use coletor::Coleta;
 use gandr_bytecode::rapido::{Ins, Rapido};
-use gandr_bytecode::{Constante, Op, Proto};
+use gandr_bytecode::{Constante, Op, Proto, ESPALHADA};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
     Alteracao, Caixa, Contadores, Controle, Numeracao, Observador, QuadroVisto, Retrato, Visto,
@@ -513,6 +513,9 @@ pub struct Vm {
     pub aleatorio: u64,
     span_atual: Span,
     tratadores: Vec<Tratador>,
+    /// Itens que `Op::Espalha` pôs na pilha, um por chamada `f(...lista)` em
+    /// andamento: (altura da pilha antes dos itens, quantidade).
+    espalhos: Vec<(usize, usize)>,
     /// Argumentos da linha de comando (para `sistema.argumentos`).
     pub argumentos: Vec<String>,
     /// O programa pode chamar funções de bibliotecas nativas (`externo`):
@@ -630,6 +633,7 @@ impl Vm {
             aleatorio: semente | 1,
             span_atual: Span::default(),
             tratadores: Vec::new(),
+            espalhos: Vec::new(),
             argumentos: Vec::new(),
             permitir_ffi: false,
             inicio: relogio::Instante::now(),
@@ -826,6 +830,7 @@ impl Vm {
         }
         self.criar_embutidas();
         self.pilha.clear();
+        self.espalhos.clear();
         self.quadros.clear();
         self.tratadores.clear();
         self.iniciar_limites();
@@ -970,6 +975,17 @@ impl Vm {
 
     /// Junta num vetor os argumentos a partir do parâmetro variádico (o último)
     /// e devolve a nova quantidade de argumentos na pilha.
+    /// Quantos argumentos uma chamada leva: a contagem fixa e, com o bit
+    /// `ESPALHADA`, os itens da lista que `Op::Espalha` acabou de pôr na pilha.
+    #[inline]
+    fn contagem(&mut self, n: u8) -> usize {
+        if n & ESPALHADA == 0 {
+            return n as usize;
+        }
+        let (_, itens) = self.espalhos.pop().unwrap_or((0, 0));
+        (n & !ESPALHADA) as usize + itens
+    }
+
     fn juntar_variadicos(&mut self, p: &Proto, nargs: usize) -> Resultado<usize> {
         let fixos = p.aridade as usize - 1;
         if nargs < p.obrigatorios as usize {
@@ -1031,6 +1047,9 @@ impl Vm {
                         let v = self.valor_do_erro(&e);
                         self.quadros.truncate(t.quadro + 1);
                         self.pilha.truncate(t.pilha);
+                        while self.espalhos.last().is_some_and(|&(h, _)| h >= t.pilha) {
+                            self.espalhos.pop();
+                        }
                         self.pilha.push(v);
                         self.quadros[t.quadro].ip = t.ip;
                         continue;
@@ -1625,6 +1644,19 @@ impl Vm {
                 }
             };
             match op {
+                Op::Espalha => {
+                    let v = self.pilha.pop().unwrap_or(Valor::Nulo);
+                    let Valor::Vetor(vet) = v else {
+                        erro!(ErroExec::new_tipo(format!(
+                            "`...` espalha um vetor, mas recebeu {}",
+                            v.nome_tipo()
+                        )));
+                    };
+                    let altura = self.pilha.len();
+                    let itens = vet.borrow();
+                    self.pilha.extend(itens.iter().cloned());
+                    self.espalhos.push((altura, itens.len()));
+                }
                 Op::Const(i) => {
                     let v = match &proto.constantes[i as usize] {
                         Constante::Inteiro(n) => Valor::Inteiro(*n),
@@ -2072,7 +2104,7 @@ impl Vm {
                     }
                 }
                 Op::Chama(n) => {
-                    let n = n as usize;
+                    let n = self.contagem(n);
                     // o caso comum, uma função Gandr, sem clonar o valor inteiro
                     if let Valor::Funcao(c) = &self.pilha[self.pilha.len() - n - 1] {
                         let c = c.clone();
@@ -2135,7 +2167,7 @@ impl Vm {
                     }
                 }
                 Op::ChamaMetodo(m, n) => {
-                    let n = n as usize;
+                    let n = self.contagem(n);
                     let inicio = self.pilha.len() - n - 1;
                     let receptor = &self.pilha[inicio];
                     let mut idx = m as usize;
@@ -2440,25 +2472,27 @@ impl Vm {
                 }
                 Op::ChamaMetodoNome(c, n) => {
                     let nome = texto_constante(&proto, c);
+                    let n = self.contagem(n);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
                     if dinamico(&proto, ip) {
-                        let alvo = &self.pilha[self.pilha.len() - n as usize - 1];
+                        let alvo = &self.pilha[self.pilha.len() - n - 1];
                         tentar!(self.conferir_visibilidade(alvo, &nome, proto.classe));
                     }
-                    tentar!(self.chamar_metodo_nome(&nome, n as usize));
+                    tentar!(self.chamar_metodo_nome(&nome, n));
                     restaurar!();
                 }
                 Op::ChamaSuper(c, n) => {
                     let nome = texto_constante(&proto, c);
+                    let n = self.contagem(n);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
-                    tentar!(self.chamar_super(&nome, n as usize));
+                    tentar!(self.chamar_super(&nome, n));
                     restaurar!();
                 }
                 Op::ChamaConstrutor(c, n) => {
                     let nome = texto_constante(&proto, c);
-                    let n = n as usize;
+                    let n = self.contagem(n);
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
                     match self.pilha[self.pilha.len() - n - 1].clone() {

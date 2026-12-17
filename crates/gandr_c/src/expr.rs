@@ -480,6 +480,9 @@ impl Gerador<'_> {
     // ----- chamadas -----------------------------------------------------------------
 
     fn chamada(&mut self, e: &Expr, funcao: &Expr, args: &[Arg]) -> String {
+        if let Some(r) = args.iter().find_map(|a| a.espalhar) {
+            return self.fora_valor(r, "argumento espalhado (`...v`)");
+        }
         if let Some(&m) = self.a.metodos.get(&e.id) {
             let ExprK::Membro { objeto, .. } = &funcao.tipo else {
                 self.fora(e.span, "esta chamada");

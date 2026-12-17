@@ -42,6 +42,9 @@ impl<'a> Emissor<'a> {
 
     /// Um argumento para um parâmetro do apoio (sempre em caixa: o apoio é genérico).
     pub(crate) fn arg_apoio(&mut self, x: &Expr) -> String {
+        if let Some(&qualquer) = self.espalhados.get(&x.id) {
+            return self.espalhar_apoio(x, qualquer);
+        }
         // uma classe usada como valor (como em `afirmar.lança(f, ErroDeSaldo)`)
         if self.java() {
             if let ExprK::Nome(n) = &x.tipo {
@@ -61,6 +64,26 @@ impl<'a> Emissor<'a> {
             return format!("(({tc}) {c})");
         }
         c
+    }
+
+    /// `...lista` num parâmetro variádico do apoio: o vetor do Java
+    /// (`lista.toArray(new Long[0])`) ou o do C# (`lista.ToArray()`).
+    fn espalhar_apoio(&mut self, x: &Expr, qualquer: bool) -> String {
+        let c = self.exp(x, P_PRIM);
+        if !self.java() {
+            return format!("{c}.ToArray()");
+        }
+        if qualquer {
+            return format!("{c}.toArray()");
+        }
+        let el = match self.tipo(x) {
+            Tipo::Vetor(t) => *t,
+            _ => Tipo::Qualquer,
+        };
+        let t = self.tjc(&el);
+        // sem os genéricos: `new List<Long>[0]` não existe no Java
+        let t = t.split('<').next().unwrap_or("Object").to_string();
+        format!("{c}.toArray(new {t}[0])")
     }
 
     /// Os argumentos, com `null` no lugar dos ausentes do meio e sem os do fim.
@@ -129,6 +152,16 @@ impl<'a> Emissor<'a> {
         };
         let mut partes = Vec::new();
         for x in v.iter().flatten() {
+            if self.espalhados.contains_key(&x.id) {
+                // `escreva(...lista)`: cada item, com o separador entre eles
+                let l = self.exp(x, P_PRIM);
+                partes.push(Cod::prim(if java {
+                    format!("{l}.stream().map(Gandr::texto).collect(Collectors.joining({sep}))")
+                } else {
+                    format!("string.Join({sep}, {l}.Select(Gandr.Texto))")
+                }));
+                continue;
+            }
             let c = self.como_texto(x);
             partes.push(c);
         }

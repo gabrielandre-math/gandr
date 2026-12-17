@@ -2157,6 +2157,7 @@ impl<'a> Parser<'a> {
                 args: vec![Arg {
                     nome: None,
                     valor: lambda,
+                    espalhar: None,
                 }],
             },
             span,
@@ -2204,10 +2205,12 @@ impl<'a> Parser<'a> {
             Arg {
                 nome: None,
                 valor: lista,
+                espalhar: None,
             },
             Arg {
                 nome: None,
                 valor: bloco,
+                espalhar: None,
             },
         ];
         if let Some(t) = tamanho {
@@ -2217,6 +2220,7 @@ impl<'a> Parser<'a> {
             args.push(Arg {
                 nome: None,
                 valor: f,
+                espalhar: None,
             });
         }
         let funcao = self.expr(ExprK::Nome("contarOperações".into()), span_nome);
@@ -2955,6 +2959,16 @@ impl<'a> Parser<'a> {
         ))
     }
 
+    /// `...` antes de um argumento: `f(...lista)`. O verificador confere
+    /// onde pode aparecer; aqui só guarda a posição.
+    pub(crate) fn reticencias_do_argumento(&mut self) -> Option<Span> {
+        if self.eh(&Tk::Reticencias) {
+            Some(self.pular())
+        } else {
+            None
+        }
+    }
+
     fn argumentos(&mut self) -> R<Vec<Arg>> {
         let lista = self.abrir();
         let abre = self.pular();
@@ -2969,8 +2983,13 @@ impl<'a> Parser<'a> {
                 }
                 _ => None,
             };
+            let espalhar = self.reticencias_do_argumento();
             let valor = self.expressao()?;
-            args.push(Arg { nome, valor });
+            args.push(Arg {
+                nome,
+                valor,
+                espalhar,
+            });
             if !self.veio(&Tk::Virgula) {
                 break;
             }
@@ -3378,6 +3397,33 @@ mod testes {
         ok("var quando = 3; escreva(quando);");
         // o filtro é condição: `=` ali é engano de `==`
         assert!(!codigos("tente { } pegue quando x = 1 { }").is_empty());
+    }
+
+    #[test]
+    fn argumentos_espalhados() {
+        let p = ok("f(1, ...v, fim: 2); novo C(...[1]);");
+        match &p.instrucoes[0].tipo {
+            InstrK::Expr(Expr {
+                tipo: ExprK::Chamada { args, .. },
+                ..
+            }) => {
+                let marcas: Vec<bool> = args.iter().map(|a| a.espalhar.is_some()).collect();
+                assert_eq!(marcas, [false, true, false]);
+                // o trecho das reticências fica guardado para as mensagens
+                let r = args[1].espalhar.unwrap();
+                assert_eq!(r.fim - r.inicio, 3);
+            }
+            outro => panic!("{outro:?}"),
+        }
+        match &p.instrucoes[1].tipo {
+            InstrK::Expr(Expr {
+                tipo: ExprK::Novo { args, .. },
+                ..
+            }) => assert!(args[0].espalhar.is_some()),
+            outro => panic!("{outro:?}"),
+        }
+        // `...` sozinho, sem o valor, é erro de sintaxe
+        assert!(!codigos("f(...);").is_empty());
     }
 
     #[test]
