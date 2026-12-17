@@ -1862,6 +1862,10 @@ fn rodar(d: &Rc<RefCell<Depuracao>>, esc: &Saida, l: &Lancamento) -> i32 {
         esc: esc.clone(),
         entrada: l.entrada.lines().map(String::from).collect(),
     };
+    // O voltar no tempo reexecuta o programa: o diário guarda as respostas
+    // do disco desta execução para a reexecução não gravar de novo.
+    let diario = gandr_vm::diario::Diario::novo();
+    let ambiente = gandr_vm::diario::Registrado::novo(ambiente, diario.clone());
     let mut vm = crate::nova_vm(Box::new(ambiente));
     vm.nomes_globais = l.projeto.nomes_globais.clone();
     vm.argumentos = l.argumentos.clone();
@@ -1874,6 +1878,7 @@ fn rodar(d: &Rc<RefCell<Depuracao>>, esc: &Saida, l: &Lancamento) -> i32 {
             argumentos: l.argumentos.clone(),
             limite_instrucoes: None,
             alteracoes: Vec::new(),
+            diario,
         },
     ));
     if l.parar_na_entrada {

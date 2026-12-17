@@ -2279,11 +2279,17 @@ public final class Gandr {
             }
             s.append(texto(valores[i]));
         }
+        // isolado, como no corretor e no editor web, o erro sai junto com a saída
+        if (ISOLADO) {
+            System.out.println(s);
+            return;
+        }
+        System.out.flush();
         System.err.println(s);
     }
 
     public static String sistema_variável(String nome) {
-        return System.getenv(nome);
+        return ISOLADO ? null : System.getenv(nome);
     }
 
     // texto
@@ -4090,6 +4096,7 @@ public final class Gandr {
      * tipo que o valor tem agora escolhe a função `tipo_método` daqui.
      */
     public static Object metodoAberto(Object alvo, String nome, Object... args) {
+        if (args == null) args = new Object[] { null };
         if (alvo == null) throw new ErroDeNulo("chamada de `" + nome + "` num valor nulo");
         String quero = tipoDe(alvo) + "_" + nome;
         for (Method m : Gandr.class.getMethods()) {
@@ -5660,6 +5667,688 @@ public final class Gandr {
             }
         }
         return atendidas;
+    }
+
+    // arquivos
+
+    /** Arquivos em memória do ambiente isolado: caminho como foi escrito e conteúdo. */
+    private static final Map<String, String> MEMORIA = new HashMap<>();
+    /** Pastas criadas com `arquivos.criarPasta` no ambiente isolado. */
+    private static final Set<String> PASTAS = new HashSet<>();
+    /** Marca dos arquivos binários guardados em memória (um caractere por byte depois dela). */
+    private static final int MARCA_BINARIO = 0x10FFFE;
+
+    /** O erro E3060 de um arquivo que não pôde ser usado. */
+    static ErroDeArquivo erroArquivo(String caminho, String motivo) {
+        return new ErroDeArquivo("não consegui usar o arquivo \"" + caminho + "\": " + motivo);
+    }
+
+    static ErroDeArquivo naoExiste(String caminho) {
+        return erroArquivo(caminho, "o arquivo não existe");
+    }
+
+    /** O motivo de uma falha do disco, com as mesmas palavras da máquina do Gandr. */
+    static String motivoDisco(java.io.IOException e) {
+        if (e instanceof java.nio.file.NoSuchFileException || e instanceof java.io.FileNotFoundException) {
+            return "o arquivo não existe";
+        }
+        if (e instanceof java.nio.file.AccessDeniedException) return "sem permissão";
+        if (e instanceof java.nio.file.FileAlreadyExistsException) return "já existe";
+        if (e instanceof java.nio.file.DirectoryNotEmptyException) return "a pasta não está vazia";
+        if (e instanceof java.nio.file.NotDirectoryException) return "uma parte do caminho não é uma pasta";
+        if (e instanceof java.nio.charset.CharacterCodingException) return "o conteúdo não é texto válido (UTF-8)";
+        String m = e instanceof java.nio.file.FileSystemException f && f.getReason() != null
+            ? f.getReason() : String.valueOf(e.getMessage());
+        String l = m.toLowerCase(Locale.ROOT);
+        if (l.contains("is a directory")) return "é uma pasta, não um arquivo";
+        if (l.contains("not a directory")) return "uma parte do caminho não é uma pasta";
+        if (l.contains("permission denied") || l.contains("operation not permitted")) return "sem permissão";
+        if (l.contains("no space left")) return "o disco está cheio";
+        if (l.contains("read-only file system")) return "o disco só permite leitura";
+        if (l.contains("file name too long") || l.contains("invalid argument")) return "o caminho é inválido";
+        if (l.contains("directory not empty")) return "a pasta não está vazia";
+        if (l.contains("no such file")) return "o arquivo não existe";
+        return "erro do sistema operacional";
+    }
+
+    static java.nio.file.Path caminhoDisco(String c) {
+        try {
+            return java.nio.file.Path.of(c);
+        } catch (java.nio.file.InvalidPathException e) {
+            throw erroArquivo(c, "o caminho é inválido");
+        }
+    }
+
+    /** Pasta dos arquivos em memória: sem "./" no começo nem "/" no fim; a atual é o texto vazio. */
+    static String pastaEmMemoria(String pasta) {
+        int fim = pasta.length();
+        while (fim > 0 && pasta.charAt(fim - 1) == '/') fim--;
+        String p = pasta.substring(0, fim);
+        if (p.startsWith("./")) p = p.substring(2);
+        return p.equals(".") ? "" : p;
+    }
+
+    /** Ordem de pontos de código, como a ordem dos textos no Rust. */
+    static int compararCodigos(String a, String b) {
+        int i = 0, j = 0;
+        while (i < a.length() && j < b.length()) {
+            int x = a.codePointAt(i), y = b.codePointAt(j);
+            if (x != y) return Integer.compare(x, y);
+            i += Character.charCount(x);
+            j += Character.charCount(y);
+        }
+        return Integer.compare(a.length() - i, b.length() - j);
+    }
+
+    static String lerArquivo(String c) {
+        if (ISOLADO) {
+            String t = MEMORIA.get(c);
+            if (t == null) throw naoExiste(c);
+            return t;
+        }
+        try {
+            byte[] b = java.nio.file.Files.readAllBytes(caminhoDisco(c));
+            java.nio.charset.CharsetDecoder d = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+            return d.decode(java.nio.ByteBuffer.wrap(b)).toString();
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static void gravarArquivo(String c, String t, boolean acrescentar) {
+        if (ISOLADO) {
+            MEMORIA.put(c, (acrescentar ? MEMORIA.getOrDefault(c, "") : "") + t);
+            return;
+        }
+        try {
+            java.nio.file.Path p = caminhoDisco(c);
+            byte[] b = t.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (acrescentar) {
+                java.nio.file.Files.write(p, b, java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND, java.nio.file.StandardOpenOption.WRITE);
+            } else {
+                java.nio.file.Files.write(p, b);
+            }
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static boolean existeArquivo(String c) {
+        if (ISOLADO) return MEMORIA.containsKey(c);
+        try {
+            return java.nio.file.Files.exists(java.nio.file.Path.of(c));
+        } catch (java.nio.file.InvalidPathException e) {
+            return false;
+        }
+    }
+
+    static void removerArquivo(String c) {
+        if (ISOLADO) {
+            if (MEMORIA.remove(c) == null) throw naoExiste(c);
+            return;
+        }
+        java.nio.file.Path p = caminhoDisco(c);
+        if (java.nio.file.Files.isDirectory(p, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw erroArquivo(c, "é uma pasta, não um arquivo");
+        }
+        try {
+            java.nio.file.Files.delete(p);
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static List<String> listarPasta(String pasta) {
+        List<String> nomes = new ArrayList<>();
+        if (ISOLADO) {
+            String base = pastaEmMemoria(pasta);
+            boolean existe = base.isEmpty() || PASTAS.contains(base);
+            List<String> todos = new ArrayList<>(MEMORIA.keySet());
+            todos.addAll(PASTAS);
+            for (String caminho : todos) {
+                String c = caminho.startsWith("./") ? caminho.substring(2) : caminho;
+                String resto = null;
+                if (base.isEmpty()) {
+                    resto = c;
+                } else if (c.startsWith(base) && c.startsWith("/", base.length())) {
+                    resto = c.substring(base.length() + 1);
+                }
+                if (resto != null) {
+                    int barra = resto.indexOf('/');
+                    String nome = barra < 0 ? resto : resto.substring(0, barra);
+                    if (!nome.isEmpty() && !nomes.contains(nome)) nomes.add(nome);
+                }
+            }
+            if (nomes.isEmpty() && !existe) throw naoExiste(pasta);
+        } else {
+            try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(caminhoDisco(pasta))) {
+                s.forEach(p -> nomes.add(p.getFileName().toString()));
+            } catch (java.io.IOException e) {
+                throw erroArquivo(pasta, motivoDisco(e));
+            } catch (java.io.UncheckedIOException e) {
+                throw erroArquivo(pasta, motivoDisco(e.getCause()));
+            }
+        }
+        nomes.sort(Gandr::compararCodigos);
+        return nomes;
+    }
+
+    static void apagarCaminho(String c) {
+        if (ISOLADO) {
+            if (MEMORIA.containsKey(c)) {
+                removerArquivo(c);
+                return;
+            }
+            String base = pastaEmMemoria(c);
+            String prefixo = base + "/";
+            for (String k : MEMORIA.keySet()) {
+                if (k.startsWith(prefixo)) throw erroArquivo(c, "a pasta não está vazia");
+            }
+            for (String k : PASTAS) {
+                if (k.startsWith(prefixo)) throw erroArquivo(c, "a pasta não está vazia");
+            }
+            if (PASTAS.remove(base)) return;
+            removerArquivo(c);
+            return;
+        }
+        try {
+            java.nio.file.Files.delete(caminhoDisco(c));
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static boolean ePasta(String c) {
+        if (ISOLADO) {
+            String base = pastaEmMemoria(c);
+            if (base.isEmpty()) return true;
+            if (PASTAS.contains(base)) return true;
+            String prefixo = base + "/";
+            for (String k : MEMORIA.keySet()) {
+                if (k.startsWith(prefixo)) return true;
+            }
+            return false;
+        }
+        try {
+            return java.nio.file.Files.isDirectory(java.nio.file.Path.of(c));
+        } catch (java.nio.file.InvalidPathException e) {
+            return false;
+        }
+    }
+
+    static boolean eArquivo(String c) {
+        if (ISOLADO) return MEMORIA.containsKey(c);
+        try {
+            return java.nio.file.Files.isRegularFile(java.nio.file.Path.of(c));
+        } catch (java.nio.file.InvalidPathException e) {
+            return false;
+        }
+    }
+
+    static void criarPasta(String c) {
+        if (ISOLADO) {
+            StringBuilder atual = new StringBuilder();
+            for (String parte : pastaEmMemoria(c).split("/")) {
+                if (parte.isEmpty()) continue;
+                if (atual.length() > 0) atual.append('/');
+                atual.append(parte);
+                PASTAS.add(atual.toString());
+            }
+            return;
+        }
+        try {
+            java.nio.file.Files.createDirectories(caminhoDisco(c));
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static long tamanhoArquivo(String c) {
+        if (ISOLADO) {
+            String t = lerArquivo(c);
+            if (!t.isEmpty() && t.codePointAt(0) == MARCA_BINARIO) return t.codePointCount(0, t.length()) - 1;
+            return t.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        }
+        try {
+            return java.nio.file.Files.size(caminhoDisco(c));
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static void copiarArquivo(String de, String para) {
+        if (ISOLADO) {
+            gravarArquivo(para, lerArquivo(de), false);
+            return;
+        }
+        java.nio.file.Path o = caminhoDisco(de);
+        if (java.nio.file.Files.isDirectory(o)) throw erroArquivo(de, "o caminho é inválido");
+        try {
+            java.nio.file.Files.copy(o, caminhoDisco(para), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.io.IOException e) {
+            throw erroArquivo(de, motivoDisco(e));
+        }
+    }
+
+    static void moverArquivo(String de, String para) {
+        if (ISOLADO) {
+            String t = lerArquivo(de);
+            removerArquivo(de);
+            gravarArquivo(para, t, false);
+            return;
+        }
+        try {
+            java.nio.file.Files.move(caminhoDisco(de), caminhoDisco(para),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.io.IOException e) {
+            throw erroArquivo(de, motivoDisco(e));
+        }
+    }
+
+    static String pastaAtual() {
+        return ISOLADO ? "/" : System.getProperty("user.dir");
+    }
+
+    /** As linhas de um texto como no Rust: sem a quebra, sem o `\r` do fim e sem a linha vazia do fim. */
+    static List<String> linhasDe(String t) {
+        List<String> r = new ArrayList<>();
+        int i = 0;
+        while (i < t.length()) {
+            int n = t.indexOf('\n', i);
+            int fim = n < 0 ? t.length() : n;
+            String linha = t.substring(i, fim);
+            if (n >= 0 && linha.endsWith("\r")) linha = linha.substring(0, linha.length() - 1);
+            r.add(linha);
+            i = n < 0 ? t.length() : n + 1;
+        }
+        return r;
+    }
+
+    public static String arquivos_ler(String c) {
+        return lerArquivo(c);
+    }
+
+    public static List<String> arquivos_linhas(String c) {
+        return linhasDe(lerArquivo(c));
+    }
+
+    public static void arquivos_escrever(String c, String t) {
+        gravarArquivo(c, t, false);
+    }
+
+    public static void arquivos_acrescentar(String c, String t) {
+        gravarArquivo(c, t, true);
+    }
+
+    public static boolean arquivos_existe(String c) {
+        return existeArquivo(c);
+    }
+
+    public static void arquivos_remover(String c) {
+        removerArquivo(c);
+    }
+
+    public static void arquivos_apagar(String c) {
+        apagarCaminho(c);
+    }
+
+    public static List<String> arquivos_listar(Object... a) {
+        Object p = argumento(a, 0);
+        return listarPasta(p == null ? "." : textoArg(p));
+    }
+
+    /** Um arquivo aberto com `arquivos.abrir`. */
+    static final class Arquivo implements Nativo {
+        final String caminho;
+        final char modo;
+        String conteudo = "";
+        int pos;
+        boolean aberto = true;
+
+        Arquivo(String caminho, char modo) {
+            this.caminho = caminho;
+            this.modo = modo;
+        }
+
+        public String tipoGandr() {
+            return "arquivo";
+        }
+
+        @Override
+        public String toString() {
+            return "<arquivo \"" + caminho + "\"" + (aberto ? "" : " fechado") + ">";
+        }
+
+        ErroDeArquivo fechado() {
+            return new ErroDeArquivo("o arquivo \"" + caminho + "\" já foi fechado");
+        }
+
+        void paraLer() {
+            if (!aberto) throw fechado();
+            if (modo != 'l') {
+                throw new ErroDeArquivo("o arquivo \"" + caminho + "\" foi aberto para escrever, não para ler");
+            }
+        }
+
+        void escrever(String t) {
+            if (!aberto) throw fechado();
+            if (modo == 'l') {
+                throw new ErroDeArquivo("o arquivo \"" + caminho + "\" foi aberto para ler, não para escrever");
+            }
+            gravarArquivo(caminho, t, true);
+        }
+    }
+
+    public static Object arquivos_abrir(Object... a) {
+        String c = textoArg(argumento(a, 0));
+        Object m = argumento(a, 1);
+        String modo = m == null ? "l" : textoArg(m);
+        char k = switch (modo) {
+            case "l", "ler", "r" -> 'l';
+            case "e", "escrever", "w" -> 'e';
+            case "a", "acrescentar" -> 'a';
+            default -> throw new ErroAritmético("modo de abertura desconhecido: " + aspas(modo));
+        };
+        Arquivo f = new Arquivo(c, k);
+        if (k == 'l') {
+            f.conteudo = lerArquivo(c);
+        } else {
+            gravarArquivo(c, "", k == 'a');
+        }
+        return f;
+    }
+
+    static Arquivo arquivoDe(Object f) {
+        if (f instanceof Arquivo x) return x;
+        throw new ErroDeTipo("esperava um arquivo, mas recebeu " + tipoDe(f));
+    }
+
+    public static String arquivo_lerTudo(Object f, Object... a) {
+        Arquivo x = arquivoDe(f);
+        x.paraLer();
+        String r = x.conteudo.substring(x.pos);
+        x.pos = x.conteudo.length();
+        return r;
+    }
+
+    public static String arquivo_lerLinha(Object f, Object... a) {
+        Arquivo x = arquivoDe(f);
+        x.paraLer();
+        if (x.pos >= x.conteudo.length()) return null;
+        int n = x.conteudo.indexOf('\n', x.pos);
+        int fim = n < 0 ? x.conteudo.length() : n;
+        String linha = x.conteudo.substring(x.pos, fim);
+        if (linha.endsWith("\r")) linha = linha.substring(0, linha.length() - 1);
+        x.pos = n < 0 ? x.conteudo.length() : n + 1;
+        return linha;
+    }
+
+    public static List<String> arquivo_linhas(Object f, Object... a) {
+        Arquivo x = arquivoDe(f);
+        x.paraLer();
+        List<String> r = linhasDe(x.conteudo.substring(x.pos));
+        x.pos = x.conteudo.length();
+        return r;
+    }
+
+    public static boolean arquivo_terminou(Object f, Object... a) {
+        Arquivo x = arquivoDe(f);
+        x.paraLer();
+        return x.pos >= x.conteudo.length();
+    }
+
+    public static void arquivo_escrever(Object f, Object... a) {
+        Object v = argumento(a, 0);
+        arquivoDe(f).escrever(a.length == 0 ? "" : v instanceof String s ? s : texto(v));
+    }
+
+    public static void arquivo_escreverLinha(Object f, Object... a) {
+        Object v = argumento(a, 0);
+        arquivoDe(f).escrever((v == null ? "" : v instanceof String s ? s : texto(v)) + "\n");
+    }
+
+    public static void arquivo_finalizar(Object f, Object... a) {
+        Arquivo x = arquivoDe(f);
+        x.aberto = false;
+        x.conteudo = "";
+    }
+
+    public static void arquivo_fechar(Object f, Object... a) {
+        arquivo_finalizar(f);
+    }
+
+    public static boolean arquivo_fechado(Object f, Object... a) {
+        return !arquivoDe(f).aberto;
+    }
+
+    public static String arquivo_caminho(Object f, Object... a) {
+        return arquivoDe(f).caminho;
+    }
+
+    /** Junta as partes como o `PathBuf::push` do Rust: uma parte que começa com "/" recomeça o caminho. */
+    public static String arquivos_caminho(Object... partes) {
+        StringBuilder p = new StringBuilder();
+        for (int i = 0; i < partes.length; i++) {
+            Object x = partes[i];
+            if (x instanceof String t) {
+                juntarCaminho(p, t);
+            } else if (x instanceof List<?> l) {
+                for (Object y : l) {
+                    if (!(y instanceof String t)) {
+                        throw new ErroDeTipo("as partes do caminho são textos, mas recebeu " + tipoDe(y));
+                    }
+                    juntarCaminho(p, t);
+                }
+            } else {
+                throw new ErroDeTipo("a parte " + (i + 1) + " do caminho precisa ser texto, mas recebeu " + tipoDe(x));
+            }
+        }
+        return p.toString();
+    }
+
+    static void juntarCaminho(StringBuilder p, String t) {
+        if (t.startsWith("/")) {
+            p.setLength(0);
+            p.append(t);
+            return;
+        }
+        if (p.length() > 0 && p.charAt(p.length() - 1) != '/') p.append('/');
+        p.append(t);
+    }
+
+    /** Os componentes "normais" do caminho, como o `components()` do Rust (sem "." no meio nem barras repetidas). */
+    static String[] partesDe(String c) {
+        List<String> r = new ArrayList<>();
+        String[] ps = c.split("/", -1);
+        for (int i = 0; i < ps.length; i++) {
+            String s = ps[i];
+            if (s.isEmpty()) continue;
+            if (s.equals(".") && !(i == 0 && !c.startsWith("/"))) continue;
+            r.add(s);
+        }
+        return r.toArray(new String[0]);
+    }
+
+    /** O último componente que é um nome (não "..", "." nem a raiz), como o `file_name()` do Rust. */
+    static String nomeDoArquivo(String c) {
+        String[] ps = partesDe(c);
+        if (ps.length == 0) return null;
+        String u = ps[ps.length - 1];
+        return u.equals("..") || u.equals(".") ? null : u;
+    }
+
+    public static String arquivos_nome(String c) {
+        String n = nomeDoArquivo(c);
+        return n == null ? "" : n;
+    }
+
+    public static String arquivos_extensão(String c) {
+        String n = nomeDoArquivo(c);
+        if (n == null) return "";
+        int i = n.lastIndexOf('.');
+        return i <= 0 ? "" : n.substring(i + 1);
+    }
+
+    public static String arquivos_semExtensão(String c) {
+        String n = nomeDoArquivo(c);
+        if (n == null) return "";
+        int i = n.lastIndexOf('.');
+        return i <= 0 ? n : n.substring(0, i);
+    }
+
+    /** A pasta, como o `parent()` do Rust: o caminho sem o último componente. */
+    public static String arquivos_pasta(String c) {
+        boolean raiz = c.startsWith("/");
+        String[] ps = partesDe(c);
+        if (ps.length == 0) return "";
+        StringBuilder s = new StringBuilder(raiz ? "/" : "");
+        for (int i = 0; i < ps.length - 1; i++) {
+            if (i > 0) s.append('/');
+            s.append(ps[i]);
+        }
+        return s.toString();
+    }
+
+    public static String arquivos_absoluto(String c) {
+        String abs = c.startsWith("/") ? c : pastaAtual() + "/" + c;
+        List<String> limpo = new ArrayList<>();
+        for (String s : abs.split("/")) {
+            if (s.isEmpty() || s.equals(".")) continue;
+            if (s.equals("..")) {
+                if (!limpo.isEmpty()) limpo.remove(limpo.size() - 1);
+            } else {
+                limpo.add(s);
+            }
+        }
+        return "/" + String.join("/", limpo);
+    }
+
+    public static boolean arquivos_éPasta(String c) {
+        return ePasta(c);
+    }
+
+    public static boolean arquivos_éArquivo(String c) {
+        return eArquivo(c);
+    }
+
+    public static void arquivos_criarPasta(String c) {
+        criarPasta(c);
+    }
+
+    public static long arquivos_tamanho(String c) {
+        return tamanhoArquivo(c);
+    }
+
+    public static void arquivos_copiar(String de, String para) {
+        copiarArquivo(de, para);
+    }
+
+    public static void arquivos_mover(String de, String para) {
+        moverArquivo(de, para);
+    }
+
+    public static String arquivos_pastaAtual() {
+        return pastaAtual();
+    }
+
+    // sistema
+
+    public static Map<String, Object> sistema_executar(String comando, Object... a) {
+        if (ISOLADO) throw bloqueado("programas externos");
+        List<String> cmd = new ArrayList<>();
+        cmd.add(comando);
+        Object args = argumento(a, 0);
+        if (args != null) {
+            for (Object x : (List<?>) args) {
+                if (!(x instanceof String t)) {
+                    throw new ErroDeTipo("os argumentos do processo são textos, mas recebeu " + tipoDe(x));
+                }
+                cmd.add(t);
+            }
+        }
+        System.out.flush();
+        try {
+            Process p = new ProcessBuilder(cmd).start();
+            p.getOutputStream().close();
+            java.util.concurrent.CompletableFuture<byte[]> erro = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                try {
+                    return p.getErrorStream().readAllBytes();
+                } catch (java.io.IOException e) {
+                    return new byte[0];
+                }
+            });
+            byte[] saida = p.getInputStream().readAllBytes();
+            int codigo = p.waitFor();
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("código", (long) codigo);
+            d.put("saída", new String(saida, java.nio.charset.StandardCharsets.UTF_8));
+            d.put("erro", new String(erro.join(), java.nio.charset.StandardCharsets.UTF_8));
+            return d;
+        } catch (java.io.IOException e) {
+            String m = String.valueOf(e.getMessage());
+            String motivo = m.contains("error=2,") || m.contains("No such file")
+                ? "o programa não foi encontrado"
+                : m.contains("error=13,") ? "sem permissão" : "erro do sistema operacional";
+            throw new Erro("não consegui executar \"" + comando + "\": " + motivo);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Erro("não consegui executar \"" + comando + "\": a operação foi interrompida");
+        }
+    }
+
+    public static String sistema_arquitetura() {
+        String a = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        return switch (a) {
+            case "amd64", "x86_64" -> "x86_64";
+            case "x86", "i386", "i486", "i586", "i686" -> "x86";
+            case "arm64", "aarch64" -> "aarch64";
+            default -> a;
+        };
+    }
+
+    /** `--nome=valor`, `--nome valor` e `--opção` (que vale "verdadeiro"); o último repetido vale. */
+    static Map<String, String> argumentosNomeados() {
+        Map<String, String> r = new LinkedHashMap<>();
+        List<String> a = ARGUMENTOS;
+        for (int i = 0; i < a.size(); i++) {
+            String x = a.get(i);
+            if (!x.startsWith("--") || x.length() == 2) continue;
+            String s = x.substring(2);
+            int igual = s.indexOf('=');
+            if (igual >= 0) {
+                r.put(s.substring(0, igual), s.substring(igual + 1));
+            } else if (i + 1 < a.size() && !a.get(i + 1).startsWith("--")) {
+                r.put(s, a.get(++i));
+            } else {
+                r.put(s, "verdadeiro");
+            }
+        }
+        return r;
+    }
+
+    public static Map<String, String> sistema_argumentosNomeados() {
+        return argumentosNomeados();
+    }
+
+    public static String sistema_argumento(String nome, Object... a) {
+        int i = 0;
+        while (i < nome.length() && nome.charAt(i) == '-') i++;
+        String v = argumentosNomeados().get(nome.substring(i));
+        if (v != null) return v;
+        Object padrao = argumento(a, 0);
+        return padrao == null ? null : textoArg(padrao);
+    }
+
+    public static Map<String, String> sistema_variáveis() {
+        Map<String, String> r = new LinkedHashMap<>();
+        if (ISOLADO) return r;
+        List<String> nomes = new ArrayList<>(System.getenv().keySet());
+        nomes.sort(Gandr::compararCodigos);
+        for (String n : nomes) r.put(n, System.getenv(n));
+        return r;
     }
 
     public static String tipoDe(Object v) {
