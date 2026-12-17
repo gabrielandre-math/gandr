@@ -103,6 +103,13 @@ fn teste_json(r: &ResultadoTeste, mapa: &Mapa) -> Json {
         .com("codigo", r.codigo)
         .com("saida", r.saida.as_str())
         .com("duracao_ms", r.duracao.as_secs_f64() * 1000.0);
+    if let Some(t) = r.local {
+        let (arquivo, linha, _) = mapa.local(t.inicio);
+        let linha = mapa
+            .texto_de(arquivo)
+            .map_or(linha, |x| modulo::linha_da_declaracao(x, linha, &r.nome));
+        j = j.com("local_arquivo", arquivo).com("local_linha", linha);
+    }
     if let Some(t) = r.trecho {
         let (arquivo, linha, coluna) = mapa.local(t.inicio);
         j = j

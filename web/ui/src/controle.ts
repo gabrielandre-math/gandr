@@ -2277,6 +2277,98 @@ export async function rodarTestesDoProjeto(soEste: boolean, filtro: string) {
   }
 }
 
+/** Linha do filtro que escolhe um teste pelo nome completo. */
+function filtroExato(nome: string) {
+  return `=${nome.replace(/[\r\n]+/g, ' ')}`;
+}
+
+/** Recalcula as contagens de um resultado depois de juntar testes. */
+function recontarTestes(r: any) {
+  let passou = 0, falhou = 0, pulado = 0, comErro = 0;
+  for (const a of r.arquivos) {
+    for (const t of a.testes) {
+      if (t.situacao === 'passou') passou++;
+      else if (t.situacao === 'falhou') falhou++;
+      else pulado++;
+    }
+    if (!a.compilou || a.erro) comErro++;
+  }
+  return { ...r, passou, falhou, pulado, com_erro: comErro };
+}
+
+/** Testes que falharam no último resultado (arquivo e nome completo). */
+export function testesQueFalharam(): { arquivo: string; nome_completo: string }[] {
+  const r = ler().testesResultado;
+  if (!r) return [];
+  return r.arquivos.flatMap((a: any) => a.testes.filter((t: any) => t.situacao === 'falhou').map((t: any) => ({ arquivo: a.arquivo, nome_completo: t.nome_completo })));
+}
+
+/**
+ * Roda só os testes escolhidos (pelo nome completo) e troca, no resultado que
+ * já está na tela, apenas esses testes: a árvore fica como estava.
+ */
+export async function rodarTestesEscolhidos(escolhidos: { arquivo: string; nome_completo: string }[]) {
+  if (ler().rodando || !escolhidos.length) return;
+  salvarAgora();
+  const p = atual();
+  if (!p) return;
+  mostrarAba('Testes');
+  const arquivos = [...new Set(escolhidos.map((e) => e.arquivo))];
+  const filtro = escolhidos.map((e) => filtroExato(e.nome_completo)).join('\n');
+  const n = escolhidos.length;
+  definirRodando(true, n === 1 ? 'Rodando 1 teste...' : `Rodando ${n} testes...`);
+  definir({ testesRodandoNomes: escolhidos.map((e) => `${e.arquivo}\u0000${e.nome_completo}`) });
+  const inicio = performance.now();
+  try {
+    const novos: any[] = [];
+    for (const arq of arquivos) {
+      const r = await execucao.chamar('testarProjeto', GP().paraVm(p), arq, filtro, 0);
+      novos.push(...r.arquivos);
+    }
+    const antigo = ler().testesResultado ?? { arquivos: [] };
+    const juntos = antigo.arquivos.map((a: any) => {
+      const novo = novos.find((x) => x.arquivo === a.arquivo);
+      if (!novo) return a;
+      if (!novo.compilou || novo.erro) return { ...novo, testes: a.testes };
+      const porNome = new Map(novo.testes.map((t: any) => [t.nome_completo, t]));
+      const testes = a.testes.map((t: any) => porNome.get(t.nome_completo) ?? t);
+      for (const t of novo.testes) if (!a.testes.some((v: any) => v.nome_completo === t.nome_completo)) testes.push(t);
+      return { ...a, compilou: true, erro: null, diagnosticos: novo.diagnosticos, testes };
+    });
+    for (const a of novos) if (!juntos.some((x: any) => x.arquivo === a.arquivo)) juntos.push(a);
+    const r = recontarTestes({ ...antigo, arquivos: juntos });
+    const daVez = novos.flatMap((a) => a.testes);
+    const falhas = daVez.filter((t) => t.situacao === 'falhou').length;
+    const ok = !r.falhou && !r.com_erro;
+    const ms = Math.round(performance.now() - inicio);
+    definir({
+      testesResultado: r,
+      testesTexto: `${plural(daVez.length - falhas, 'passou', 'passaram')} de ${plural(daVez.length, 'teste repetido', 'testes repetidos')}${falhas ? `, ${plural(falhas, 'falhou', 'falharam')}` : ''}. No total, ${r.passou} de ${r.passou + r.falhou + r.pulado} passam.`,
+      testesTom: ok ? 'tudo-certo' : 'falhou',
+      testesRodandoNomes: [],
+    });
+    definirRodando(false, `Testes repetidos: ${daVez.length - falhas} passaram, ${falhas} falharam (${ms} ms).`, falhas ? 'ruim' : 'bom');
+  } catch (e) {
+    const texto = (e as ErroParado).parado ? 'Testes interrompidos.' : `Falha: ${(e as Error).message}`;
+    definir({ testesTexto: texto, testesTom: '', testesRodandoNomes: [] });
+    definirRodando(false, texto);
+  }
+}
+
+/** Repete só os testes que falharam na última vez. */
+export function repetirFalhas() {
+  const f = testesQueFalharam();
+  if (!f.length) return aviso('Nenhum teste falhou na última vez.');
+  return rodarTestesEscolhidos(f);
+}
+
+/** Vai para onde o teste está escrito (ou para a linha da falha). */
+export function irParaTeste(t: any, arquivo: string) {
+  const linha = t.local_linha || t.linha;
+  if (!linha) return abrirAba(t.local_arquivo || arquivo);
+  irPara(linha, 1, undefined, t.local_linha ? t.local_arquivo : t.arquivo || arquivo);
+}
+
 export function criarArquivoDeTeste() {
   if (projetoExercicio) return;
   const base = projeto.principal.replace(/\.gandr$/, '');

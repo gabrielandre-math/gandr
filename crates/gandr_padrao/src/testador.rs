@@ -95,6 +95,8 @@ pub struct ResultadoTeste {
     pub duracao: Duration,
     /// O que o teste escreveu (só no modo coleta com saída capturada).
     pub saida: String,
+    /// Onde o teste está escrito (início do corpo), para a IDE ir até ele.
+    pub local: Option<Span>,
 }
 
 impl ResultadoTeste {
@@ -351,12 +353,27 @@ fn chave_filtro(t: &str) -> String {
     sem_acentos(t).to_lowercase()
 }
 
+/// O filtro tem uma ou mais linhas, e o teste roda se alguma aceitar o nome
+/// completo: uma linha que começa com `=` exige o nome inteiro (é assim que a
+/// IDE repete só os testes que falharam); as outras bastam estar contidas.
+fn filtro_aceita(filtro: &str, nome: &str) -> bool {
+    let nome = chave_filtro(nome);
+    filtro
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .any(|l| match l.strip_prefix('=') {
+            Some(exato) => chave_filtro(exato.trim()) == nome,
+            None => nome.contains(&chave_filtro(l)),
+        })
+}
+
 fn decidir(t: &TesteDecl, ctx: &Execucao) -> Decisao {
     let filtro = com_estado(|e| e.cfg.filtro.clone());
     if let Some(f) = filtro {
         let mut partes = ctx.caminho.clone();
         partes.push(t.nome.clone());
-        if !chave_filtro(&partes.join(" > ")).contains(&chave_filtro(&f)) {
+        if !filtro_aceita(&f, &partes.join(" > ")) {
             return Decisao::Omitir;
         }
     }
@@ -480,6 +497,7 @@ fn executar_grupo(vm: &mut Vm, g: GrupoDecl, ctx: &mut Execucao, mostrar_nome: b
                     pulado(&t.nome, &ctx.caminho)
                 } else if let Some(m) = &falha_antes {
                     ResultadoTeste {
+                        local: None,
                         grupos: ctx.caminho.clone(),
                         nome: t.nome.clone(),
                         situacao: Situacao::Falhou,
@@ -492,7 +510,7 @@ fn executar_grupo(vm: &mut Vm, g: GrupoDecl, ctx: &mut Execucao, mostrar_nome: b
                 } else {
                     rodar_teste(vm, &t, ctx)
                 };
-                anotar(vm, r);
+                anotar(vm, com_local(r, &t));
             }
             ItemDecl::Grupo(s) => executar_grupo(vm, s, ctx, true, false),
         }
@@ -503,6 +521,7 @@ fn executar_grupo(vm: &mut Vm, g: GrupoDecl, ctx: &mut Execucao, mostrar_nome: b
             preparar_limite(vm);
             if let Err(e) = vm.chamar(h, &[]) {
                 let r = ResultadoTeste {
+                    local: None,
                     grupos: ctx.caminho.clone(),
                     nome: "depoisDeTodos".to_string(),
                     situacao: Situacao::Falhou,
@@ -528,6 +547,7 @@ fn executar_grupo(vm: &mut Vm, g: GrupoDecl, ctx: &mut Execucao, mostrar_nome: b
 
 fn pulado(nome: &str, caminho: &[String]) -> ResultadoTeste {
     ResultadoTeste {
+        local: None,
         grupos: caminho.to_vec(),
         nome: nome.to_string(),
         situacao: Situacao::Pulado,
@@ -537,6 +557,29 @@ fn pulado(nome: &str, caminho: &[String]) -> ResultadoTeste {
         duracao: Duration::ZERO,
         saida: String::new(),
     }
+}
+
+/// A linha onde o teste é declarado: sobe do início do corpo até três linhas
+/// procurando o nome do teste (sem os argumentos de `teste.cada`).
+pub fn linha_da_declaracao(texto: &str, linha_corpo: usize, nome: &str) -> usize {
+    let linhas: Vec<&str> = texto.lines().collect();
+    let curto = nome.rsplit_once(" (").map_or(nome, |(a, _)| a);
+    for l in (linha_corpo.saturating_sub(3).max(1)..=linha_corpo).rev() {
+        if let Some(t) = linhas.get(l - 1) {
+            if t.contains(nome) || (!curto.is_empty() && t.contains(curto)) {
+                return l;
+            }
+        }
+    }
+    linha_corpo
+}
+
+/// Põe no resultado onde o teste está escrito: a primeira linha do corpo.
+fn com_local(mut r: ResultadoTeste, t: &TesteDecl) -> ResultadoTeste {
+    if let Valor::Funcao(c) = &t.corpo {
+        r.local = c.proto.marcas.iter().flatten().next().copied();
+    }
+    r
 }
 
 /// Guarda o resultado e, no modo imediato, escreve a linha dele.
@@ -588,6 +631,7 @@ fn saida_desde(inicio: Option<usize>) -> String {
 fn rodar_teste(vm: &mut Vm, t: &TesteDecl, ctx: &Execucao) -> ResultadoTeste {
     if let Some(m) = &t.falha {
         return ResultadoTeste {
+            local: None,
             grupos: ctx.caminho.clone(),
             nome: t.nome.clone(),
             situacao: Situacao::Falhou,
@@ -643,6 +687,7 @@ fn rodar_teste(vm: &mut Vm, t: &TesteDecl, ctx: &Execucao) -> ResultadoTeste {
     let saida = saida_desde(inicio_saida);
     match erro {
         None => ResultadoTeste {
+            local: None,
             grupos: ctx.caminho.clone(),
             nome: t.nome.clone(),
             situacao: Situacao::Passou,
@@ -653,6 +698,7 @@ fn rodar_teste(vm: &mut Vm, t: &TesteDecl, ctx: &Execucao) -> ResultadoTeste {
             saida,
         },
         Some(e) => ResultadoTeste {
+            local: None,
             grupos: ctx.caminho.clone(),
             nome: t.nome.clone(),
             situacao: Situacao::Falhou,
@@ -737,7 +783,7 @@ fn declarar_teste(vm: &mut Vm, t: TesteDecl) -> Resultado<Valor> {
             Decisao::Pular => pulado(&t.nome, &[]),
             Decisao::Rodar => rodar_teste(vm, &t, &ctx),
         };
-        anotar(vm, r);
+        anotar(vm, com_local(r, &t));
     }
     Ok(Valor::Nulo)
 }
@@ -1475,6 +1521,7 @@ mod testes {
 
     fn resultado(situacao: Situacao) -> ResultadoTeste {
         ResultadoTeste {
+            local: None,
             grupos: vec!["g".into()],
             nome: "t".into(),
             situacao,
@@ -1525,6 +1572,26 @@ mod testes {
         );
         let c = comparar_saidas("1\n9\n", "1\n");
         assert_eq!(descrever_diferenca(&c), "linha 2 a mais na saída: \"9\"");
+    }
+
+    #[test]
+    fn declaracao_acima_do_corpo() {
+        let t = "grupo(\"g\", função() {\n    teste(\"um\", função() {\n        x();\n";
+        assert_eq!(linha_da_declaracao(t, 3, "um"), 2);
+        assert_eq!(linha_da_declaracao(t, 3, "outro"), 3);
+        assert_eq!(linha_da_declaracao("teste(\"v\", f)\n", 1, "v (3, 6)"), 1);
+    }
+
+    #[test]
+    fn filtro_com_linhas_e_nome_exato() {
+        assert!(filtro_aceita("soma", "Contas > soma grande"));
+        assert!(!filtro_aceita("=Contas > soma", "Contas > soma grande"));
+        assert!(filtro_aceita(
+            "=contas > SOMA grande",
+            "Contas > soma grande"
+        ));
+        assert!(filtro_aceita("=a\n=Contas > divisão", "Contas > divisao"));
+        assert!(!filtro_aceita("=a\n=b", "Contas > divisao"));
     }
 
     #[test]

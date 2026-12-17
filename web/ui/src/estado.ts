@@ -450,6 +450,8 @@ export interface Estado {
   testesResultado: any | null;
   testesTexto: string;
   testesTom: '' | 'tudo-certo' | 'falhou';
+  /** Testes que estão rodando agora (arquivo, NUL e nome completo). */
+  testesRodandoNomes: string[];
 
   exercicio: DadosExercicio | null;
   exResultados: ResultadoTesteExercicio[] | null;
@@ -588,6 +590,7 @@ export const useEstado = create<Estado>(() => ({
   testesResultado: null,
   testesTexto: '',
   testesTom: '',
+  testesRodandoNomes: [],
   exercicio: null,
   exResultados: null,
   exRodando: false,

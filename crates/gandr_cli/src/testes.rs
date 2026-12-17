@@ -72,6 +72,8 @@ pub struct TesteRodado {
     pub resultado: ResultadoTeste,
     /// Arquivo e linha da falha, se ela tem posição.
     pub local: Option<(String, usize)>,
+    /// Arquivo e linha onde o teste está escrito (início do corpo).
+    pub declaracao: Option<(String, usize)>,
 }
 
 /// Os testes de um arquivo.
@@ -336,13 +338,21 @@ pub fn testar_arquivo(
             if estourou.get() && r.codigo == Some("E3022") {
                 r.mensagem = Some(mensagem_de_tempo(opcoes.limite_tempo));
             }
-            let local = r.trecho.map(|s| {
+            let onde = |s| {
                 let (m, linha, _) = localizar(&projeto, s);
                 (projeto.modulos[m].fonte.nome.clone(), linha)
+            };
+            let local = r.trecho.map(onde);
+            let declaracao = r.local.map(|s| {
+                let (m, linha, _) = localizar(&projeto, s);
+                let f = &projeto.modulos[m].fonte;
+                let linha = gandr_padrao::testador::linha_da_declaracao(&f.texto, linha, &r.nome);
+                (f.nome.clone(), linha)
             });
             TesteRodado {
                 resultado: r,
                 local,
+                declaracao,
             }
         })
         .collect();
@@ -784,6 +794,8 @@ pub fn formato_json(arquivos: &[ResultadoArquivo], total: Duration) -> String {
                         .com("codigo", r.codigo)
                         .com("arquivo", t.local.as_ref().map(|l| l.0.clone()))
                         .com("linha", t.local.as_ref().map(|l| l.1))
+                        .com("local_arquivo", t.declaracao.as_ref().map(|l| l.0.clone()))
+                        .com("local_linha", t.declaracao.as_ref().map(|l| l.1))
                         .com("duracao_ms", ms(r.duracao))
                         .com("saida", r.saida.as_str())
                 })
