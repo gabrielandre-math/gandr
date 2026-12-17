@@ -1,118 +1,385 @@
-(* Gramática do Gandr, fase 1 (níveis algoritmos1 e algoritmos2).
-   Esta é a gramática que o parser de crates/gandr_sintaxe aceita hoje.
-   A gramática completa, com classes, módulos e exceções, está na seção 15
-   de docs/especificacao.md e entra aqui à medida que as fases avançam.
+(* Gramática formal do Gandr (EBNF, ISO 14977).
 
-   Notação: { x } repete zero ou mais vezes, [ x ] é opcional,
-   "x" é texto literal, MAIÚSCULAS são tokens do analisador léxico.
-   A precedência das expressões vai da menor (atribuição) para a maior
-   (pós-fixos), como na tabela da seção 2.5 da especificação. *)
+   Gerada por editores/gerar-ebnf.js a partir da gramática tree-sitter de
+   editores/tree-sitter-gandr, que é conferida contra os programas de
+   conformidade/ (o mesmo corpus que testa o parser de crates/gandr_sintaxe).
+   Não edite à mão: mude grammar.js, rode "npx tree-sitter generate" e
+   "node editores/gerar-ebnf.js".
 
-programa        = { NOVA_LINHA } { diretiva } { declaracao } FIM ;
-diretiva        = "#" "nível" IDENT NOVA_LINHA ;      (* algoritmos1 | algoritmos2 | poo | estruturas | completo *)
+   Notação: a , b em sequência é escrito "a b"; { x } repete zero ou mais
+   vezes; [ x ] é opcional; ( a | b ) agrupa alternativas; "x" é texto
+   literal; ? /regex/ ? é um token descrito por expressão regular (sintaxe do
+   JavaScript, \p{L} é qualquer letra).
 
-declaracao      = decl_var | decl_funcao | instrucao ;
+   Fim de instrução: a regra "fim" aceita ";" e, só no editor, a quebra de
+   linha (fim_automatico), para o realce não quebrar enquanto se digita. O
+   compilador exige o ";" no fim de cada instrução simples, como em C# e
+   Java; sem ele, o erro é E1011 (gandr migrar põe os que faltam).
 
-decl_var        = ( "var" | "variável" | "const" | "constante" | "fixo" )
-                  alvo_decl [ ":" tipo ] [ "=" expressao ] fim ;
-alvo_decl       = IDENT { "," IDENT }
-                | "(" alvo_decl { "," alvo_decl } ")" ;
+   Precedência: as alternativas de expressao_binaria, expressao_unaria e
+   companhia trazem o nível como comentário. Do mais fraco ao mais forte:
+     seta, atribuicao, ternario, coalescencia, ou, e, nao, comparacao, 
+     bit_ou, bit_xou, bit_e, deslocamento, intervalo, aditiva, 
+     multiplicativa, unaria, potencia, posfixa, primaria
 
-decl_funcao     = "função" IDENT "(" [ params ] ")" [ ":" tipo ] bloco ;
-params          = param { "," param } ;
-param           = IDENT [ ":" tipo ] [ "=" expressao ] ;
+   Espaços e comentários (// linha, /* bloco */, /// e /** */ de
+   documentação) podem aparecer entre quaisquer dois tokens.
+   Palavras reservadas: identificador não casa com nenhuma delas; acentos
+   são opcionais na escrita (funcao e função são a mesma palavra). *)
 
-instrucao       = se | enquanto | fazer | repita | para | escolha | rotulado
-                | "retorna" [ expressao ] fim
-                | "produzir" expressao fim
-                | "sustar" [ IDENT ] fim
-                | ( "continua" | "continuar" ) [ IDENT ] fim
-                | "asserção" expressao [ "," expressao ] fim
-                | instrucao_expr fim
+programa = { diretiva } { instrucao | substituicao } ;
+diretiva = "#" ( "nível" | "nivel" | "paradigma" | "dicas" | "formas" ) [ valor_diretiva [
+           identificador { [ "," ] identificador } ] ] fim ;
+valor_diretiva = ? /[\p{L}_][\p{L}\p{M}\p{N}_]*(-[\p{L}\p{M}\p{N}_]+)*/ ? ;
+substituicao = "substituir" ( declaracao_funcao | declaracao_variavel fim ) ;
+fim = ";" | fim_automatico ;   (* o compilador exige ";" *)
+instrucao = instrucao_composta | instrucao_simples fim | ";" ;
+instrucao_composta = declaracao_funcao
+                | declaracao_classe
+                | declaracao_interface
+                | declaracao_mescla
+                | declaracao_registro
+                | declaracao_enumeracao
+                | declaracao_extensao
+                | declaracao_externa
+                | exportacao_composta
+                | instrucao_se
+                | instrucao_enquanto
+                | instrucao_para
+                | instrucao_para_cada
+                | instrucao_para_c
+                | instrucao_escolha
+                | instrucao_tente
+                | instrucao_tendo
+                | contar_operacoes
+                | laco_rotulado
                 | bloco ;
+instrucao_simples = declaracao_variavel
+                | exportacao_simples
+                | importacao
+                | declaracao_modulo
+                | apelido_tipo
+                | instrucao_fazer
+                | instrucao_repita
+                | laco_rotulado_simples
+                | instrucao_retorna
+                | instrucao_produzir
+                | instrucao_sustar
+                | instrucao_continua
+                | instrucao_assercao
+                | instrucao_falhar
+                | atribuicao
+                | incremento
+                | instrucao_expressao ;
+bloco = "{" { instrucao } "}" ;
+bloco_palavras = instrucao { instrucao } ;
+declaracao_variavel = ( "var" | "variável" | "variavel" | "const" | "constante" | "fixo" ) padrao {
+                  "," padrao } [ ":" tipo ] [ ( "=" | "<-" ) valor_atribuido { "," valor_atribuido }
+                  ] ;
+padrao = nome | padrao_tupla | padrao_vetor | padrao_registro ;
+padrao_laco = identificador | padrao_tupla | padrao_vetor | padrao_registro ;
+padrao_tupla = "(" [ ( nome | padrao_tupla ) { "," ( nome | padrao_tupla ) } [ "," ] ] ")" ;
+padrao_vetor = "[" ( padrao | padrao_resto ) { "," ( padrao | padrao_resto ) } [ "," ] "]" ;
+padrao_tupla_caso = "(" [ padrao_caso { "," padrao_caso } [ "," ] ] ")" ;
+padrao_vetor_caso = "[" [ ( padrao_caso | padrao_resto ) { "," ( padrao_caso | padrao_resto ) } [
+                  "," ] ] "]" ;
+padrao_resto = "..." [ nome ] ;
+padrao_registro = "{" campo_padrao_registro { "," campo_padrao_registro } [ "," ] "}" ;
+campo_padrao_registro = nome [ ":" padrao ] ;
+padrao_caso = padrao_caso_simples | padrao_alternativas ;
+padrao_alternativas = padrao_caso_simples ( "|" padrao_caso_simples ) { "|" padrao_caso_simples } ;
+                  (* precedência 0, à esquerda *)
+padrao_caso_simples = nome
+                | nome_pontuado
+                | padrao_tupla_caso
+                | padrao_vetor_caso
+                | padrao_construtor
+                | padrao_tipo
+                | padrao_intervalo
+                | literal_padrao ;
+literal_padrao = inteiro
+               | real
+               | texto
+               | texto_cru
+               | caractere
+               | verdadeiro
+               | falso
+               | nulo
+               | numero_negativo ;
+numero_negativo = "-" ( inteiro | real ) ;
+padrao_intervalo = limite_intervalo ( ".." | "..=" ) limite_intervalo ;   (* atribuicao *)
+limite_intervalo = inteiro | real | caractere | texto | numero_negativo | nome | nome_pontuado ;
+padrao_construtor = ( nome | nome_pontuado ) "(" [ ( padrao_caso | campo_padrao ) { "," (
+                  padrao_caso | campo_padrao ) } [ "," ] ] ")" ;
+campo_padrao = nome ":" padrao_caso ;
+padrao_tipo = ( nome | nome_pontuado ) nome ;
+atribuicao = expressao { "," expressao } ( "=" | "<-" | "+=" | "-=" | "*=" | "/=" | "\=" | "%=" |
+             "**=" | "&=" | "|=" | "^=" | "<<=" | ">>=" | "??=" ) valor_atribuido { ","
+             valor_atribuido } ;   (* atribuicao, à direita *)
+incremento = expressao ( "++" | "--" ) ;
+instrucao_expressao = expressao ;
+instrucao_se = "se" ( expressao | casamento_var ) ( bloco [ clausula_senao ] | ( "então" | "entao" )
+               [ bloco_palavras ] [ senao_palavras ] "fimse" ) ;
+clausula_senao = ( "senão" | "senao" ) ( instrucao_se | bloco ) ;
+senao_palavras = ( "senão" | "senao" ) [ bloco_palavras ] ;
+instrucao_enquanto = "enquanto" ( expressao | casamento_var ) ( bloco | ( "fazer" | "faça" | "faca"
+                  ) [ bloco_palavras ] "fimenquanto" ) ;
+casamento_var = ( "var" | "variável" | "variavel" ) padrao_caso "=" expressao ;
+instrucao_fazer = ( "fazer" | "faça" | "faca" ) bloco "enquanto" expressao ;
+instrucao_repita = ( "repita" | "repetir" ) ( bloco ( "até" | "ate" ) expressao | bloco_palavras (
+                  "até" | "ate" ) expressao ) ;
+instrucao_para = "para" identificador "de" expressao ( "até" | "ate" ) expressao [ "passo" expressao
+                 ] ( bloco | ( "fazer" | "faça" | "faca" ) [ bloco_palavras ] "fimpara" ) ;
+instrucao_para_cada = "para" ( "cada" padrao_laco ( "em" | "de" ) | padrao_laco "em" ) expressao (
+                  bloco | ( "fazer" | "faça" | "faca" ) [ bloco_palavras ] "fimpara" ) ;
+instrucao_para_c = "para" "(" [ declaracao_variavel | atribuicao | incremento | expressao ] ";" [
+                  expressao ] ";" [ atribuicao | incremento | expressao ] ")" ( bloco | ( "fazer" |
+                  "faça" | "faca" ) [ bloco_palavras ] "fimpara" ) ;
+laco_rotulado = nome ":" ( instrucao_enquanto | instrucao_para | instrucao_para_cada |
+                instrucao_para_c ) ;
+laco_rotulado_simples = nome ":" ( instrucao_fazer | instrucao_repita ) ;
+instrucao_escolha = ( "escolha" | "escolher" ) expressao ( "{" { caso | caso_padrao } "}" | { caso |
+                  caso_padrao } "fimescolha" ) ;
+caso = "caso" padrao_caso { "," padrao_caso } ( [ "se" expressao ] ":" | fim ) { instrucao } ;
+caso_padrao = ( "padrão" | "padrao" | "outrocaso" ) ( ":" | fim ) { instrucao } ;
+instrucao_retorna = ( "retorna" | "retornar" ) [ valor_atribuido ] ;
+instrucao_produzir = "produzir" expressao ;
+instrucao_sustar = "sustar" [ expressao | nome expressao ] ;
+instrucao_continua = ( "continua" | "continuar" ) [ nome ] ;
+instrucao_assercao = ( "asserção" | "assercao" ) expressao [ "," expressao ] ;
+instrucao_falhar = "falhar" expressao ;
+instrucao_tente = ( "tente" | "tentar" ) bloco { clausula_pegue } [ senao_tente ] [
+                  clausula_finalmente ] ;
+senao_tente = ( "senão" | "senao" ) bloco ;
+clausula_pegue = ( "pegue" | "pegar" ) [ "(" nome [ ":" tipo { "|" tipo } ] ")" ] [ "quando"
+                 expressao ] bloco ;
+clausula_finalmente = "finalmente" bloco ;
+instrucao_tendo = "tendo" [ nome "=" ] expressao "como" nome bloco ;
+contar_operacoes = "contar" ( "operações" | "operacoes" ) [ "(" expressao ")" ] "para" nome "em"
+                  expressao bloco ;
+apelido_tipo = "tipo" nome "=" tipo ;
+declaracao_modulo = ( "módulo" | "modulo" ) nome ;
+importacao = "importar" ( nome_modulo [ "como" nome ] | "{" [ item_importacao { "," item_importacao
+             } [ "," ] ] "}" "de" nome_modulo | "tudo" "como" nome "de" nome_modulo ) ;
+item_importacao = nome [ "como" nome ] ;
+nome_modulo = texto | nome_pontuado | identificador ;
+exportacao_composta = { decorador } "exportar" ( declaracao_funcao | declaracao_classe |
+                  declaracao_interface | declaracao_mescla | declaracao_registro |
+                  declaracao_enumeracao | declaracao_extensao ) ;
+exportacao_simples = "exportar" ( declaracao_variavel | "{" [ item_importacao { "," item_importacao
+                  } [ "," ] ] "}" [ "de" nome_modulo ] ) ;
+decorador = "@" ( nome | nome_pontuado ) [ argumentos_decorador ] ;
+argumentos_decorador = "(" [ ( expressao | argumento_nomeado | argumento_igual ) { "," ( expressao |
+                  argumento_nomeado | argumento_igual ) } [ "," ] ] ")" ;
+argumento_igual = nome "=" expressao ;
+declaracao_funcao = { decorador } ( "função" | "funcao" ) nome [ parametros_genericos ] parametros [
+                  ":" tipo ] bloco ;
+declaracao_externa = "externo" texto "{" { assinatura_externa [ separador_membro ] } "}" ;
+assinatura_externa = ( "função" | "funcao" ) nome parametros [ ":" tipo ] ;
+parametros = "(" [ parametro { "," parametro } [ "," ] ] ")" ;
+parametro = [ "..." ] nome [ ":" tipo ] [ "=" expressao ] ;
+parametros_genericos = "<" parametro_generico { "," parametro_generico } ">" ;
+parametro_generico = nome [ ":" tipo { "+" tipo } ] ;
+declaracao_classe = { decorador } { "abstrato" | "abstrata" | "estático" | "estatico" |
+                  "estrangeira" } "classe" { "abstrato" | "abstrata" | "final" } nome [
+                  parametros_genericos ] { clausula_classe } corpo_classe ;
+declaracao_interface = { decorador } "interface" nome [ parametros_genericos ] { clausula_classe }
+                  corpo_classe ;
+declaracao_mescla = { decorador } "mescla" nome [ parametros_genericos ] { clausula_classe }
+                  corpo_classe ;
+declaracao_registro = { decorador } "registro" nome [ parametros_genericos ] { clausula_classe }
+                  corpo_classe ;
+declaracao_enumeracao = { decorador } ( "enumeração" | "enumeracao" ) nome [ parametros_genericos ]
+                  { clausula_classe } corpo_enumeracao ;
+declaracao_extensao = ( "extensão" | "extensao" ) tipo corpo_classe ;
+clausula_classe = clausula_herda | clausula_implementa | clausula_mescla ;
+clausula_herda = "herda" tipo { "," tipo } ;
+clausula_implementa = "implementa" tipo { "," tipo } ;
+clausula_mescla = "mescla" tipo { "," tipo } ;
+corpo_classe = "{" { membro [ separador_membro ] } "}" ;
+corpo_enumeracao = "{" { ( variante | membro ) [ separador_membro ] } "}" ;
+separador_membro = "," | ";" | fim_automatico ;
+variante = nome_membro [ parametros ] ;
+membro = classe_aninhada
+       | interface_aninhada
+       | registro_aninhado
+       | enumeracao_aninhada
+       | campo
+       | metodo
+       | construtor
+       | definicao_operador
+       | acessor
+       | bloco_membros ;
+modificadores = ( decorador | visibilidade | modificador ) { ( decorador | visibilidade |
+                modificador ) } ;
+visibilidade = "público" | "publico" | "privado" | "protegido" ;
+modificador = "estático" | "estatico"
+            | "abstrato" | "abstrata"
+            | "final"
+            | "padrão" | "padrao" | "outrocaso" ;
+classe_aninhada = [ modificadores ] "classe" { "abstrato" | "abstrata" | "final" } nome [
+                  parametros_genericos ] { clausula_classe } corpo_classe ;
+interface_aninhada = [ modificadores ] "interface" nome [ parametros_genericos ] { clausula_classe }
+                  corpo_classe ;
+registro_aninhado = [ modificadores ] "registro" nome [ parametros_genericos ] { clausula_classe }
+                  corpo_classe ;
+enumeracao_aninhada = [ modificadores ] ( "enumeração" | "enumeracao" ) nome [ parametros_genericos
+                  ] { clausula_classe } corpo_enumeracao ;
+bloco_membros = modificadores "{" { membro [ separador_membro ] } "}" ;
+nome_membro = nome | "contém" | "contem" ;
+campo = [ modificadores ] [ "var" | "variável" | "variavel" | "const" | "constante" | "fixo" ]
+        nome_membro ( ":" tipo [ acessores_automaticos ] [ "=" expressao ] | "=" expressao ) ;
+acessores_automaticos = "{" "obter" ";" [ [ visibilidade ] "definir" ";" ] "}" ;
+metodo = [ modificadores ] nome_membro [ parametros_genericos ] parametros [ ":" tipo ] [ bloco ] ;
+construtor = [ modificadores ] "construtor" parametros bloco ;
+definicao_operador = [ modificadores ] "operador" ( "==" | "+" | "-" | "*" | "/" | "\" | "%" | "**"
+                  | "<" | "[" "]" | "[" "]" "=" | "chamar" ) parametros [ ":" tipo ] [ bloco ] ;
+acessor = [ modificadores ] ( "obter" | "definir" ) nome [ parametros ] [ ":" tipo ] bloco ;
+tipo = tipo_simples | tipo_vetor | tipo_opcional | tipo_tupla | tipo_funcao ;
+tipo_simples = ( nome | nome_pontuado ) [ argumentos_tipo ] ;   (* precedência 0, à direita *)
+argumentos_tipo = "<" tipo { "," tipo } ">" ;
+tipo_vetor = tipo "[" "]" ;
+tipo_opcional = tipo "?" ;
+tipo_tupla = "(" [ tipo { "," tipo } [ "," ] ] ")" ;
+tipo_funcao = "(" [ tipo { "," tipo } [ "," ] ] ")" "=>" tipo   (* precedência 0, à direita *)
+            | ( "função" | "funcao" ) "(" [ tipo { "," tipo } [ "," ] ] ")" [ ":" tipo ] ;
+              (* precedência 0, à direita *)
+nome_pontuado = nome ( "." nome ) { "." nome } ;   (* precedência 0, à esquerda *)
+expressao = funcao_seta
+          | expressao_ternaria
+          | expressao_binaria
+          | intervalo
+          | expressao_unaria
+          | teste_tipo
+          | posfixa ;
+expressao_ternaria = expressao "?" expressao ":" expressao ;   (* ternario, à direita *)
+expressao_binaria = expressao ( "??" | "?:" ) expressao   (* coalescencia, à direita *)
+                | expressao "ou" expressao   (* ou, à esquerda *)
+                | expressao "e" expressao   (* e, à esquerda *)
+                | expressao ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "em" | "contém" | "contem" | (
+                  "não" | "nao" ) "em" | ( "não" | "nao" ) ( "contém" | "contem" ) ) expressao
+                  (* comparacao, à esquerda *)
+                | expressao "|" expressao   (* bit_ou, à esquerda *)
+                | expressao "^" expressao   (* bit_xou, à esquerda *)
+                | expressao "&" expressao   (* bit_e, à esquerda *)
+                | expressao ( "<<" | ">>" ) expressao   (* deslocamento, à esquerda *)
+                | expressao ( "+" | "-" ) expressao   (* aditiva, à esquerda *)
+                | expressao ( "*" | "/" | "\" | "%" ) expressao   (* multiplicativa, à esquerda *)
+                | expressao "**" expressao ;   (* potencia, à direita *)
+intervalo = expressao ( ".." | "..=" ) expressao [ "passo" expressao ] ;
+            (* intervalo, à esquerda *)
+expressao_unaria = ( "não" | "nao" ) expressao   (* nao *)
+                | ( "-" | "+" | "~" | "!" ) expressao ;   (* unaria *)
+teste_tipo = expressao [ "não" | "nao" ] "é" tipo ;   (* comparacao, à esquerda *)
+posfixa = chamada | acesso_membro | acesso_indice | fatia | desembrulhar | primaria ;
+chamada = posfixa argumentos ;   (* posfixa *)
+argumentos = "(" [ ( expressao | argumento_espalhado | argumento_nomeado | laco_valor ) { "," (
+             expressao | argumento_espalhado | argumento_nomeado | laco_valor ) } [ "," ] ] ")" ;
+argumento_espalhado = "..." expressao ;
+argumento_nomeado = nome ":" expressao ;
+acesso_membro = posfixa ( "." | "?." ) ( nome | "var" | "variável" | "variavel" | "const" |
+                "constante" | "fixo" | "função" | "funcao" | "retorna" | "retornar" | "se" | "senão"
+                | "senao" | "enquanto" | "fazer" | "faça" | "faca" | "repita" | "repetir" | "até" |
+                "ate" | "para" | "em" | "escolha" | "escolher" | "caso" | "padrão" | "padrao" |
+                "sustar" | "continua" | "continuar" | "verdadeiro" | "falso" | "nulo" | "e" | "ou" |
+                "não" | "nao" | "contém" | "contem" | "asserção" | "assercao" | "classe" |
+                "interface" | "enumeração" | "enumeracao" | "registro" | "extensão" | "extensao" |
+                "mescla" | "novo" | "isto" | "super" | "herda" | "implementa" | "construtor" |
+                "público" | "publico" | "privado" | "protegido" | "estático" | "estatico" |
+                "abstrata" | "abstrato" | "operador" | "estrangeira" | "tente" | "tentar" | "pegue"
+                | "pegar" | "finalmente" | "falhar" | "tendo" | "importar" | "exportar" | "é" |
+                "módulo" | "modulo" | "assíncrona" | "assincrona" | "aguardar" | "produzir" |
+                "tarefa" | "então" | "entao" | "fimse" | "fimpara" | "fimenquanto" | "fimescolha" |
+                "outrocaso" | inteiro ) ;   (* posfixa *)
+acesso_indice = posfixa "[" expressao "]" ;   (* posfixa *)
+fatia = posfixa "[" [ expressao ] ":" [ expressao ] [ ":" [ expressao ] ] "]" ;   (* posfixa *)
+desembrulhar = posfixa "!" ;   (* posfixa *)
+primaria = inteiro
+         | real
+         | texto
+         | texto_multilinha
+         | texto_cru
+         | caractere
+         | verdadeiro
+         | falso
+         | nulo
+         | isto
+         | super
+         | nome_expressao
+         | expressao_parentizada
+         | tupla
+         | vetor
+         | dicionario
+         | conjunto
+         | funcao_anonima
+         | tipo_de
+         | se_expressao
+         | expressao_medir
+         | importacao_dinamica
+         | expressao_novo
+         | regex
+         | compreensao_vetor
+         | compreensao_dicionario
+         | compreensao_conjunto ;
+nome_expressao = nome ;
+expressao_parentizada = "(" expressao ")" ;
+tupla = "(" expressao "," [ expressao { "," expressao } [ "," ] ] ")" ;
+vetor = "[" [ expressao { "," expressao } [ "," ] ] "]" ;
+dicionario = "{" ( ":" | [ par { "," par } [ "," ] ] ) "}" ;
+par = expressao ":" expressao ;
+conjunto = "#" "{" [ expressao { "," expressao } [ "," ] ] "}" ;
+funcao_seta = ( nome | parametros [ ":" tipo ] ) "=>" ( bloco | expressao ) ;
+              (* seta, à direita *)
+funcao_anonima = ( "função" | "funcao" ) [ parametros_genericos ] parametros [ ":" tipo ] bloco ;
+tipo_de = "tipo" "de" expressao ;   (* unaria *)
+se_expressao = "se" expressao bloco_valor ( "senão" | "senao" ) ( bloco_valor | se_expressao ) ;
+bloco_valor = "{" expressao "}" ;
+laco_valor = ( instrucao_para | instrucao_para_cada | instrucao_para_c | instrucao_enquanto |
+             instrucao_fazer | instrucao_repita ) [ ( "senão" | "senao" ) bloco_valor ] ;
+laco_valor_rotulado = nome ":" ( instrucao_para | instrucao_para_cada | instrucao_para_c |
+                  instrucao_enquanto | instrucao_fazer | instrucao_repita ) [ ( "senão" | "senao" )
+                  bloco_valor ] ;   (* precedência 0, à direita *)
+valor_atribuido = expressao | laco_valor | laco_valor_rotulado ;
+expressao_medir = "medir" bloco ;   (* atribuicao *)
+importacao_dinamica = "importar" "(" expressao ")" ;
+compreensao_vetor = "[" expressao clausula_compreensao { clausula_compreensao } "]" ;
+compreensao_dicionario = "{" expressao ":" expressao clausula_compreensao { clausula_compreensao }
+                  "}" ;
+compreensao_conjunto = "#" "{" expressao clausula_compreensao { clausula_compreensao } "}" ;
+clausula_compreensao = clausula_para | clausula_se ;
+clausula_para = "para" "cada" padrao_laco "em" expressao ;
+clausula_se = "se" expressao ;
+expressao_novo = "novo" ( nome | nome_pontuado ) [ argumentos_tipo ] argumentos ;
+isto = "isto" ;
+super = "super" ;
+verdadeiro = "verdadeiro" ;
+falso = "falso" ;
+nulo = "nulo" ;
+inteiro = ? /0[xX][0-9a-fA-F_]+/ ? | ? /0[bB][01_]+/ ? | ? /0[oO][0-7_]+/ ? | ? /[0-9][0-9_]*g?/ ? ;
+real = ? /[0-9][0-9_]*\.[0-9][0-9_]*([eE][+-]?[0-9]+)?/ ? | ? /[0-9][0-9_]*[eE][+-]?[0-9]+/ ? ;
+texto = '"' { conteudo_texto_duplo | sequencia_escape | interpolacao } '"'
+      | "'" { conteudo_texto_simples | sequencia_escape | interpolacao } "'" ;
+sequencia_escape = "\" ( ? /u\{[0-9a-fA-F]+\}/ ? | ? /x[0-9a-fA-F]{2}/ ? | ? /[^\n]/ ? ) ;
+regex = "r/" padrao_regex "/" [ opcoes_regex ] ;
+padrao_regex = ( ? /[^\/\\\[\n]/ ? | ? /\\[^\n]/ ? | "[" { ? /[^\]\\\n]/ ? | ? /\\[^\n]/ ? } "]" ) {
+               ( ? /[^\/\\\[\n]/ ? | ? /\\[^\n]/ ? | "[" { ? /[^\]\\\n]/ ? | ? /\\[^\n]/ ? } "]" ) }
+               ;
+opcoes_regex = ? /[a-zA-Z]+/ ? ;
+interpolacao = "${" expressao [ formato ] "}" ;
+formato = ? /:\.[0-9]+/ ? ;
+texto_cru = 'c"' ? /[^"\n]*/ ? '"' ;
+caractere = "`" ( ? /[^`\\\n]/ ? | ? /\\u\{[0-9a-fA-F]+\}/ ? | ? /\\x[0-9a-fA-F]{2}/ ? |
+            ? /\\[^\n]/ ? ) "`" ;
+nome = identificador
+     | "de" | "cada" | "passo" | "como" | "tudo" | "final" | "obter" | "definir" | "tipo" | "chamar"
+       | "nível" | "nivel" | "substituir" | "medir" | "contar" | "operações" | "operacoes" | "dicas"
+       | "formas" | "paradigma" | "externo" | "quando" ;
+identificador = ? /[\p{L}_][\p{L}\p{M}\p{N}_]*/ ? ;
 
-instrucao_expr  = expressao
-                | alvos ( "=" | "<-" ) expressao { "," expressao }   (* a, b = b, a *)
-                | alvo OP_ATRIB expressao
-                | alvo ( "++" | "--" ) ;
-alvos           = alvo { "," alvo } ;
-alvo            = IDENT | posfixa "[" expressao "]" | posfixa "." IDENT ;
-OP_ATRIB        = "+=" | "-=" | "*=" | "/=" | "\=" | "%=" | "**=" ;
-
-se              = "se" expressao bloco [ "senão" ( se | bloco ) ]
-                | "se" expressao "então" { declaracao } [ "senão" { declaracao } ] "fimse" ;
-enquanto        = "enquanto" expressao corpo_laco("fimenquanto") ;
-fazer           = ( "fazer" | "faça" ) bloco "enquanto" expressao fim ;
-repita          = "repita" bloco "até" expressao fim
-                | "repita" NOVA_LINHA { declaracao } "até" expressao fim ;
-para            = "para" IDENT "de" expressao "até" expressao [ "passo" expressao ] corpo_para
-                | "para" [ "cada" ] padrao_laco "em" expressao corpo_para
-                | "para" "(" [ decl_var_curta | instrucao_expr ] ";" [ expressao ] ";"
-                  [ instrucao_expr ] ")" corpo_para ;
-corpo_para      = corpo_laco("fimpara") ;
-(* blocos no estilo do VisuAlg: a palavra que fecha faz o papel da "}" *)
-corpo_laco(f)   = bloco | "faça" { declaracao } f ;
-padrao_laco     = IDENT | "(" IDENT { "," IDENT } ")" ;
-decl_var_curta  = "var" IDENT [ ":" tipo ] "=" expressao ;
-escolha         = "escolha" expressao "{" { "caso" expressao { "," expressao } ":" corpo_caso }
-                  [ "padrão" ":" corpo_caso ] "}"
-                | "escolha" expressao NOVA_LINHA { "caso" expressao { "," expressao } [ ":" ] corpo_caso }
-                  [ ( "padrão" | "outrocaso" ) [ ":" ] corpo_caso ] "fimescolha" ;
-corpo_caso      = bloco | { declaracao } ;
-rotulado        = IDENT ":" ( enquanto | para | fazer | repita ) ;
-bloco           = "{" { declaracao } "}" ;
-
-tipo            = tipo_base { "[]" } [ "?" ]
-                | "(" tipo ")"                                  (* agrupamento *)
-                | "(" tipo "," [ tipo { "," tipo } ] ")" { "[]" } [ "?" ]   (* tupla *)
-                | "(" [ tipo { "," tipo } ] ")" "=>" tipo       (* função *)
-                | "função" "(" [ tipo { "," tipo } ] ")" [ ":" tipo ] ;
-tipo_base       = IDENT [ "<" tipo { "," tipo } ">" ] ;
-                  (* inteiro, real, texto, caractere, lógico, qualquer, vazio,
-                     dicionário<K, V>, intervalo *)
-
-expressao       = ternario ;
-ternario        = coalescencia [ "?" expressao ":" expressao ] ;
-coalescencia    = ou [ ( "??" | "?:" ) coalescencia ] ;
-ou              = e { "ou" e } ;
-e               = nao { "e" nao } ;
-nao             = "não" nao | comparacao ;
-comparacao      = bit_ou { OP_COMP bit_ou } ;               (* encadeável: 0 <= i < n *)
-OP_COMP         = "==" | "!=" | "<" | "<=" | ">" | ">=" | "em" | "não" "em" ;
-bit_ou          = bit_xou { "|" bit_xou } ;
-bit_xou         = bit_e { "^" bit_e } ;
-bit_e           = deslocamento { "&" deslocamento } ;
-deslocamento    = intervalo { ( "<<" | ">>" ) intervalo } ;
-intervalo       = aditiva [ ( ".." | "..=" ) aditiva ] ;
-aditiva         = multiplicativa { ( "+" | "-" ) multiplicativa } ;
-multiplicativa  = unaria { ( "*" | "/" | "\" | "%" ) unaria } ;
-unaria          = ( "-" | "+" | "~" ) unaria | potencia ;
-potencia        = posfixa [ "**" unaria ] ;                  (* direita: -2 ** 2 = -4 *)
-posfixa         = primaria { "(" [ args ] ")"
-                           | "." ( IDENT | INTEIRO )
-                           | "[" expressao "]"
-                           | "[" [ expressao ] ":" [ expressao ] [ ":" [ expressao ] ] "]"
-                           | "!" } ;
-args            = arg { "," arg } ;
-arg             = [ IDENT ":" ] expressao ;                  (* argumento nomeado: casas: 2 *)
-
-primaria        = INTEIRO | REAL | TEXTO | TEXTO_INTERPOLADO | CARACTERE
-                | "verdadeiro" | "falso" | "nulo" | IDENT
-                | "(" expressao ")"
-                | "(" expressao "," [ expressao { "," expressao } ] ")"     (* tupla *)
-                | "[" [ expressao { "," expressao } [ "," ] ] "]"
-                | "{" ":" "}"
-                | "{" expressao ":" expressao { "," expressao ":" expressao } [ "," ] "}"
-                | lambda
-                | "função" "(" [ params ] ")" [ ":" tipo ] bloco
-                | "tipo" "de" unaria
-                | se_valor ;
-se_valor        = "se" expressao bloco_valor "senão" ( bloco_valor | se_valor ) ;
-bloco_valor     = "{" expressao "}" ;
-lambda          = ( IDENT | "(" [ params ] ")" [ ":" tipo ] ) "=>" ( expressao | bloco ) ;
-
-fim             = ";" ;   (* obrigatório, como em C# e Java; sem ele, E1011 *)
-
-(* Continuação de linha: dentro de ( ), [ ] e { } de expressão, as quebras
-   de linha são ignoradas; uma linha que termina em operador binário ou em
-   vírgula continua na seguinte. *)
+(* Tokens do analisador externo (editores/tree-sitter-gandr/src/scanner.c). *)
+fim_automatico = ? quebra de linha que encerra a instrução (só no editor) ? ;
+comentario = ? "//" até o fim da linha, ou "/*" até o "*/" correspondente (aninhável) ? ;
+conteudo_texto_duplo = ? caracteres de um texto entre aspas duplas, até \, ${ ou " ? ;
+conteudo_texto_simples = ? caracteres de um texto entre aspas simples, até \, ${ ou ' ? ;
+texto_multilinha = ? três aspas duplas ou três aspas simples, o texto e as mesmas três aspas ? ;
+sentinela_erro = ? nunca aparece no código ? ;
