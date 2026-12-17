@@ -1,7 +1,7 @@
-var t = leia().minúsculo().semAcentos();
+var t = leia().minusculo().semAcentos();
 var vogais = 0;
 para cada c em t {
-    se "aeiou".contém(texto(c)) {
+    se "aeiou".contem(texto(c)) {
         vogais += 1;
     }
 }

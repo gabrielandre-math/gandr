@@ -34,48 +34,48 @@ macro_rules! palavras {
 }
 
 palavras! {
-    "var" ["variável"] => "Declara uma variável. O tipo pode ser escrito ou deduzido do valor.",
+    "var" ["variavel"] => "Declara uma variável. O tipo pode ser escrito ou deduzido do valor.",
         "var idade: inteiro = 20;\nvar nome = \"Ana\";";
     "const" ["constante", "fixo"] => "Declara uma constante: o valor não pode mudar depois.",
         "const PI = 3.14159;";
     "função" ["funcao"] => "Declara uma função (com nome) ou cria uma função anônima.",
-        "função dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\nvar triplo = (x) => x * 3;";
+        "funcao dobro(x: inteiro): inteiro {\n    retorna x * 2;\n}\nvar triplo = (x) => x * 3;";
     "retorna" ["retornar"] => "Termina a função e devolve um valor para quem chamou.",
-        "função maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a; }\n    retorna b;\n}";
-    "produzir" => "Num gerador, entrega um item e pausa a função até `para cada` pedir o próximo. A função devolve `Iterável<T>`.",
-        "função pares(n: inteiro): Iterável<inteiro> {\n    para i de 0 até n { produzir i * 2; }\n}\npara cada p em pares(3) { escreva(p); }";
-    "se" => "Executa o bloco só se a condição for verdadeira. Pode ter `senão` e `senão se`.",
-        "se nota >= 7 {\n    escreva(\"aprovado\");\n} senão {\n    escreva(\"reprovado\");\n}";
+        "funcao maior(a: inteiro, b: inteiro): inteiro {\n    se a > b { retorna a; }\n    retorna b;\n}";
+    "produzir" => "Num gerador, entrega um item e pausa a função até `para cada` pedir o próximo. A função devolve `Iteravel<T>`.",
+        "funcao pares(n: inteiro): Iteravel<inteiro> {\n    para i de 0 ate n { produzir i * 2; }\n}\npara cada p em pares(3) { escreva(p); }";
+    "se" => "Executa o bloco só se a condição for verdadeira. Pode ter `senao` e `senao se`.",
+        "se nota >= 7 {\n    escreva(\"aprovado\");\n} senao {\n    escreva(\"reprovado\");\n}";
     "senão" ["senao"] => "Parte do `se` que executa quando a condição é falsa.",
-        "se x > 0 { escreva(\"positivo\"); } senão se x < 0 { escreva(\"negativo\"); } senão { escreva(\"zero\"); }";
+        "se x > 0 { escreva(\"positivo\"); } senao se x < 0 { escreva(\"negativo\"); } senao { escreva(\"zero\"); }";
     "então" ["entao"] => "Abre o bloco do `se` no estilo do VisuAlg, fechado com `fimse` (as chaves também valem).",
-        "se nota >= 7 então\n    escreva(\"aprovado\");\nsenão\n    escreva(\"reprovado\");\nfimse";
-    "fimse" => "Fecha o `se ... então` no estilo do VisuAlg.",
-        "se x > 0 então\n    escreva(\"positivo\");\nfimse";
-    "fimpara" => "Fecha o `para ... faça` no estilo do VisuAlg.",
-        "para i de 1 até 3 faça\n    escreva(i);\nfimpara";
-    "fimenquanto" => "Fecha o `enquanto ... faça` no estilo do VisuAlg.",
-        "var i = 0;\nenquanto i < 3 faça\n    i += 1;\nfimenquanto";
+        "se nota >= 7 entao\n    escreva(\"aprovado\");\nsenao\n    escreva(\"reprovado\");\nfimse";
+    "fimse" => "Fecha o `se ... entao` no estilo do VisuAlg.",
+        "se x > 0 entao\n    escreva(\"positivo\");\nfimse";
+    "fimpara" => "Fecha o `para ... faca` no estilo do VisuAlg.",
+        "para i de 1 ate 3 faca\n    escreva(i);\nfimpara";
+    "fimenquanto" => "Fecha o `enquanto ... faca` no estilo do VisuAlg.",
+        "var i = 0;\nenquanto i < 3 faca\n    i += 1;\nfimenquanto";
     "fimescolha" => "Fecha o `escolha` no estilo do VisuAlg, sem chaves.",
         "escolha dia\n    caso 1\n        escreva(\"domingo\");\n    outrocaso\n        escreva(\"outro dia\");\nfimescolha";
     "enquanto" => "Repete o bloco enquanto a condição for verdadeira (testa antes de cada volta).",
         "var i = 0;\nenquanto i < 3 {\n    escreva(i);\n    i += 1;\n}";
     "fazer" ["faça", "faca"] => "Repete o bloco e testa a condição no fim: o bloco roda pelo menos uma vez. Depois de `para` e `enquanto`, abre o corpo no estilo do VisuAlg (`para i de 1 até 3 faça ... fimpara`).",
         "var x = 0;\nfazer {\n    x = leia.inteiro(\"valor: \");\n} enquanto x < 0;";
-    "repita" ["repetir"] => "Repete o bloco até a condição ficar verdadeira (testa no fim). Sem chaves, como no VisuAlg: `repita ... até condição`.",
-        "var i = 0;\nrepita {\n    i += 1;\n} até i == 5;";
+    "repita" ["repetir"] => "Repete o bloco até a condição ficar verdadeira (testa no fim). Sem chaves, como no VisuAlg: `repita ... ate condicao`.",
+        "var i = 0;\nrepita {\n    i += 1;\n} ate i == 5;";
     "até" ["ate"] => "Fim do `para i de A até B` (incluído) e condição de parada do `repita`.",
-        "para i de 1 até 10 { escreva(i); }";
+        "para i de 1 ate 10 { escreva(i); }";
     "para" => "Repete para cada número de um intervalo ou para cada elemento de uma coleção.",
-        "para i de 1 até 10 passo 2 { escreva(i); }\npara cada nome em nomes { escreva(nome); }";
-    "cada" => "Usado em `para cada x em coleção`: percorre os elementos.",
+        "para i de 1 ate 10 passo 2 { escreva(i); }\npara cada nome em nomes { escreva(nome); }";
+    "cada" => "Usado em `para cada x em colecao`: percorre os elementos.",
         "para cada (chave, valor) em notas { escreva(chave, valor); }";
     "em" => "Percorre uma coleção no `para` e testa pertinência numa expressão.",
         "para x em [1, 2, 3] { escreva(x); }\nse 3 em v { escreva(\"tem 3\"); }";
-    "de" => "Começo do `para i de A até B` e origem do `importar { ... } de módulo`.",
-        "para i de 0 até 9 { }\nimportar { raiz } de matemática;";
+    "de" => "Começo do `para i de A ate B` e origem do `importar { ... } de modulo`.",
+        "para i de 0 ate 9 { }\nimportar { raiz } de matematica;";
     "passo" => "Quanto o `para` soma ao contador a cada volta (1 se omitido; pode ser negativo).",
-        "para i de 10 até 0 passo -2 { escreva(i); }";
+        "para i de 10 ate 0 passo -2 { escreva(i); }";
     "escolha" ["escolher"] => "Compara um valor com vários casos e executa o primeiro que casar.",
         "escolha dia {\n    caso 1, 7: escreva(\"fim de semana\");\n    caso 2..=6: escreva(\"dia útil\");\n    padrão: escreva(\"inválido\");\n}";
     "caso" => "Um ramo do `escolha`: valores, intervalos ou variantes de enumeração.",
@@ -85,7 +85,7 @@ palavras! {
     "sustar" => "Sai do laço imediatamente (o `break` de outras linguagens).",
         "para cada x em v {\n    se x < 0 { sustar; }\n}";
     "continua" ["continuar"] => "Pula o resto desta volta do laço e vai para a próxima.",
-        "para i de 1 até 10 {\n    se i % 2 == 0 { continua; }\n    escreva(i);\n}";
+        "para i de 1 ate 10 {\n    se i % 2 == 0 { continua; }\n    escreva(i);\n}";
     "verdadeiro" => "Valor lógico verdadeiro.", "var pronto = verdadeiro;";
     "falso" => "Valor lógico falso.", "var pronto = falso;";
     "nulo" => "Ausência de valor. Só cabe em tipos opcionais (`T?`).",
@@ -95,11 +95,11 @@ palavras! {
     "ou" => "Ou lógico: verdadeiro se algum lado for verdadeiro.",
         "se dia == 1 ou dia == 7 { escreva(\"fim de semana\"); }";
     "não" ["nao"] => "Negação lógica. Também forma `não em`, `não contém` e `não é`.",
-        "se não lista.vazio() { escreva(lista[0]); }";
+        "se nao lista.vazio() { escreva(lista[0]); }";
     "contém" ["contem"] => "Testa se uma coleção ou texto contém um elemento.",
-        "se nomes contém \"Ana\" { escreva(\"achei\"); }";
-    "é" => "Testa o tipo de um valor (`x é Tipo`, `x não é Tipo`).",
-        "se forma é Círculo { escreva(forma.raio); }";
+        "se nomes contem \"Ana\" { escreva(\"achei\"); }";
+    "é" => "Testa o tipo de um valor (`x é Tipo`, `x nao é Tipo`).",
+        "se forma é Circulo { escreva(forma.raio); }";
     "tipo de" => "Devolve o nome do tipo de um valor, como texto.",
         "escreva(tipo de 3.5);   // real";
     "asserção" ["assercao"] => "Para o programa com erro se a condição for falsa.",
@@ -107,7 +107,7 @@ palavras! {
     "classe" => "Declara uma classe: campos (dados) e métodos (comportamento).",
         "classe Conta {\n    privado saldo: real = 0;\n    depositar(valor: real) { isto.saldo += valor; }\n}";
     "interface" => "Declara um contrato: métodos que as classes que a implementam precisam ter.",
-        "interface Forma {\n    área(): real;\n}";
+        "interface Forma {\n    area(): real;\n}";
     "registro" => "Classe só de dados, imutável, com igualdade por valor.",
         "registro Ponto { x: real, y: real }\nvar p = novo Ponto(1, 2);";
     "enumeração" ["enumeracao"] => "Tipo com um conjunto fixo de variantes, que podem carregar dados.",
@@ -115,7 +115,7 @@ palavras! {
     "mescla" => "Grupo de métodos que várias classes podem incluir (`classe A mescla M`).",
         "mescla Saudável {\n    saudar() { escreva(\"olá\"); }\n}";
     "extensão" ["extensao"] => "Acrescenta métodos a um tipo que já existe.",
-        "extensão texto {\n    gritar(): texto { retorna isto.maiúsculo() + \"!\"; }\n}";
+        "extensão texto {\n    gritar(): texto { retorna isto.maiusculo() + \"!\"; }\n}";
     "novo" => "Cria um objeto de uma classe, chamando o construtor.",
         "var c = novo Conta(\"Ana\");";
     "isto" => "Dentro de um método, o objeto cujo método está rodando.",
@@ -125,16 +125,16 @@ palavras! {
     "herda" => "Diz de qual classe mãe a classe herda campos e métodos.",
         "classe Cachorro herda Animal { }";
     "implementa" => "Diz quais interfaces a classe cumpre.",
-        "classe Quadrado implementa Forma {\n    lado: real = 1;\n    área(): real { retorna isto.lado * isto.lado; }\n}";
+        "classe Quadrado implementa Forma {\n    lado: real = 1;\n    area(): real { retorna isto.lado * isto.lado; }\n}";
     "construtor" => "Método que prepara um objeto novo; roda no `novo`.",
         "classe Conta {\n    titular: texto;\n    construtor(titular: texto) { isto.titular = titular; }\n}";
     "público" ["publico"] => "Membro visível em qualquer lugar (é o padrão).", "classe Conta {\n    público titular: texto = \"\";\n}";
     "privado" => "Membro visível só dentro da própria classe.", "classe Conta {\n    privado saldo: real = 0;\n}";
-    "protegido" => "Membro visível na classe e nas classes filhas.", "classe Conta {\n    protegido nível: inteiro = 1;\n}";
+    "protegido" => "Membro visível na classe e nas classes filhas.", "classe Conta {\n    protegido nivel: inteiro = 1;\n}";
     "estático" ["estatico"] => "Membro da classe, não de cada objeto.",
-        "classe Conta {\n    estático total: inteiro = 0;\n}\nescreva(Conta.total);";
+        "classe Conta {\n    estatico total: inteiro = 0;\n}\nescreva(Conta.total);";
     "abstrata" ["abstrato"] => "Classe que não pode ser criada com `novo`, ou método sem corpo que as filhas precisam escrever.",
-        "classe abstrata Forma {\n    abstrato área(): real;\n}";
+        "classe abstrata Forma {\n    abstrato area(): real;\n}";
     "final" => "Classe que não pode ter filhas, ou método que as filhas não podem redefinir.",
         "classe final Moeda { }";
     "operador" => "Redefine um operador para objetos da classe.",
@@ -153,15 +153,15 @@ palavras! {
     "tendo" => "Usa um recurso e chama `finalizar()` dele no fim, mesmo com erro.",
         "tendo novo Conexão(\"banco\") como c {\n    c.enviar(\"olá\");\n}   // c.finalizar() roda no fim";
     "como" => "Dá outro nome numa importação ou no `tendo`.",
-        "importar tudo como m de matemática;";
+        "importar tudo como m de matematica;";
     "importar" => "Traz nomes de outro arquivo ou de um módulo padrão.",
-        "importar { raiz, pi } de matemática;\nimportar \"geometria.gandr\";";
+        "importar { raiz, pi } de matematica;\nimportar \"geometria.gandr\";";
     "exportar" => "Torna uma declaração visível para quem importar o arquivo.",
         "exportar função área(r: real): real { retorna 3.14 * r * r; }";
     "tudo" => "Importa todos os nomes exportados por um módulo.",
         "importar tudo como g de geometria;";
-    "medir" => "Roda o bloco e devolve um registro `Medição` com o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms).",
-        "var r = medir {\n    v.ordenar();\n};\nescreva(r.comparações, r.trocas, r.passos);";
+    "medir" => "Roda o bloco e devolve um registro `Medicao` com o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms).",
+        "var r = medir {\n    v.ordenar();\n};\nescreva(r.comparacoes, r.trocas, r.passos);";
     "contar operações" ["contar"] => "Roda o bloco para cada tamanho, escreve a tabela n x operações com um gráfico de barras e estima a ordem de crescimento.",
         "contar operações(n) para n em [100, 1000, 10000] {\n    buscaLinear(gerarVetor(n), -1);\n}";
     "#nível" ["nivel", "nível"] => "Diretiva do topo do arquivo: escolhe o nível da disciplina (algoritmos1, algoritmos2, poo, estruturas, completo).",
@@ -174,7 +174,7 @@ palavras! {
         "@pura\nfunção dobro(x: inteiro): inteiro { retorna x * 2; }";
     "@complexidade" => "Decorador de função ou método: anota a complexidade (notação O entre aspas), que aparece na `ajuda` da função.",
         "@complexidade(\"O(n)\")\nfunção soma(v: inteiro[]): inteiro { retorna v.somar(); }";
-    "@visualizar" ["visualizar"] => "Decorador de classe: diz como `desenhar`, `memória()`, o passo a passo e o painel Memória desenham os objetos da classe (pilha, fila, deque, lista, lista_dupla, árvore, heap, tabela_hash, grafo, união_busca, matriz ou nó). As opções nomeadas trocam os nomes dos campos.",
+    "@visualizar" ["visualizar"] => "Decorador de classe: diz como `desenhar`, `memoria()`, o passo a passo e o painel Memória desenham os objetos da classe (pilha, fila, deque, lista, lista_dupla, árvore, heap, tabela_hash, grafo, união_busca, matriz ou nó). As opções nomeadas trocam os nomes dos campos.",
         "@visualizar(como: \"lista\", inicio: \"primeiro\")\nclasse Lista {\n    primeiro: Nó? = nulo;\n}";
     "@limiteTempo" ["limiteTempo"] => "Decorador de teste: no `gandr testar`, o teste falha se o corpo levar mais do que o limite (\"2s\", \"500ms\" ou um número de segundos).",
         "@teste\n@limiteTempo(\"1s\")\nfunção ordena() { afirmar.igual(ordenado([2, 1]), [1, 2]); }";
@@ -195,16 +195,16 @@ static TIPOS: &[TipoAjuda] = &[
         exemplo: "var idade: inteiro = 20;\nvar n = inteiro(\"42\");" },
     TipoAjuda { nome: "real", outras: &["número", "numero"], receptor: Some(Receptor::Real),
         explicacao: "Número com parte fracionária (ponto flutuante de 64 bits). Com um lado real, `/` dá real; entre dois inteiros é a divisão inteira, como em C# e Java. Também é a função que converte para real.",
-        exemplo: "var média: real = 7.5;\nescreva(10 / 4);   // 2.5" },
+        exemplo: "var media: real = 7.5;\nescreva(10 / 4);   // 2.5" },
     TipoAjuda { nome: "inteiroGrande", outras: &["longo", "inteirogrande"], receptor: None,
         explicacao: "Inteiro sem limite de tamanho; o literal leva o sufixo g (10g). Mistura com inteiro (que vira inteiroGrande), mas não com real. `/` e `%` ficam inteiros. `longo` é apelido. Também é a função que converte.",
         exemplo: "var f: inteiroGrande = 1;\npara i em 1..=30 { f = f * i; }\nescreva(f, 2g ** 100);" },
     TipoAjuda { nome: "decimal", outras: &[], receptor: None,
         explicacao: "Número exato com até 28 dígitos, bom para dinheiro: 0.1 + 0.2 dá exatamente 0.3. Mistura com inteiro, mas não com real; crie com decimal(\"19.90\"). As casas aparecem como foram escritas e a divisão arredonda a 28 dígitos. Também é a função que converte.",
-        exemplo: "var preço = decimal(\"19.90\");\nescreva(preço * 3);   // 59.70" },
+        exemplo: "var preco = decimal(\"19.90\");\nescreva(preco * 3);   // 59.70" },
     TipoAjuda { nome: "int", outras: &[], receptor: Some(Receptor::Inteiro),
         explicacao: "Inteiro de 32 bits do C# e do Java, de -2147483648 a 2147483647. No Gandr é um inteiro conferido: uma constante fora da faixa é erro de compilação (E2105) e um valor calculado que não cabe para o programa (E3026), como o C# num bloco `checked`. int.máximo e int.mínimo dão os limites; int(x) converte.",
-        exemplo: "var idade: int = 20;\nescreva(int.máximo);   // 2147483647" },
+        exemplo: "var idade: int = 20;\nescreva(int.maximo);   // 2147483647" },
     TipoAjuda { nome: "long", outras: &[], receptor: Some(Receptor::Inteiro),
         explicacao: "Inteiro de 64 bits do C# e do Java: o próprio inteiro do Gandr, com a mesma faixa e o mesmo erro de estouro (E3001).",
         exemplo: "var populacao: long = 8000000000;" },
@@ -225,19 +225,19 @@ static TIPOS: &[TipoAjuda] = &[
         exemplo: "var visitas: uint = 0;\nvisitas++;" },
     TipoAjuda { nome: "float", outras: &[], receptor: Some(Receptor::Real),
         explicacao: "Real de 32 bits do C# e do Java, até cerca de 3.4e38 com uns 7 dígitos. O Gandr guarda o valor com a precisão do real, avisa (W0114) quando um literal tem mais casas do que o float guarda e para com E3026 quando o valor passa da faixa.",
-        exemplo: "var altura: float = 1.75;\nescreva(float.máximo);" },
+        exemplo: "var altura: float = 1.75;\nescreva(float.maximo);" },
     TipoAjuda { nome: "double", outras: &[], receptor: Some(Receptor::Real),
         explicacao: "Real de 64 bits do C# e do Java: o próprio real do Gandr.",
         exemplo: "var media: double = 7.5;" },
     TipoAjuda { nome: "lógico", outras: &["logico"], receptor: None,
         explicacao: "verdadeiro ou falso. Condições de `se` e `enquanto` precisam ser lógicas.",
-        exemplo: "var aprovado: lógico = nota >= 7;" },
+        exemplo: "var aprovado: logico = nota >= 7;" },
     TipoAjuda { nome: "caractere", outras: &[], receptor: Some(Receptor::Caractere),
         explicacao: "Um único símbolo, escrito entre crases.",
-        exemplo: "var letra: caractere = `a`;\nescreva(letra.maiúsculo());" },
+        exemplo: "var letra: caractere = `a`;\nescreva(letra.maiusculo());" },
     TipoAjuda { nome: "texto", outras: &[], receptor: Some(Receptor::Texto),
         explicacao: "Sequência de caracteres, imutável, entre aspas. Aceita interpolação: \"Olá, ${nome}\". Também é a função que converte qualquer valor em texto.",
-        exemplo: "var nome = \"Ana\";\nescreva(nome.maiúsculo(), nome.tamanho());" },
+        exemplo: "var nome = \"Ana\";\nescreva(nome.maiusculo(), nome.tamanho());" },
     TipoAjuda { nome: "vetor", outras: &[], receptor: Some(Receptor::Vetor),
         explicacao: "Lista de elementos do mesmo tipo, com posições a partir de 0. Escrito `T[]` nas anotações. Também é a função vetor(tamanho, valor).",
         exemplo: "var v: inteiro[] = [5, 3, 8];\nv.adicionar(1);\nescreva(v[0], v.tamanho());" },
@@ -258,7 +258,7 @@ static TIPOS: &[TipoAjuda] = &[
         exemplo: "var x: qualquer = 3;\nx = \"agora texto\";" },
     TipoAjuda { nome: "vazio", outras: &[], receptor: None,
         explicacao: "Tipo de retorno de uma função que não devolve valor.",
-        exemplo: "função saudar(): vazio { escreva(\"oi\"); }" },
+        exemplo: "funcao saudar(): vazio { escreva(\"oi\"); }" },
 ];
 
 fn igual(a: &str, b: &str) -> bool {
@@ -367,7 +367,7 @@ fn texto_metodo(i: usize) -> String {
 fn descricao_modulo(nome: &str) -> Option<&'static str> {
     Some(match nome {
         "rede" => "Cliente HTTP (http feito pelo próprio Gandr, https pelo programa curl), conexões TCP e um servidor HTTP mínimo. O corretor, os testes e o editor web recusam a rede (E3064).",
-        "estatística" => "Estatística descritiva, correlação, regressão linear e as distribuições normal, binomial e de Poisson. As funções amostrais dividem por n - 1; passe população: verdadeiro para dividir por n.",
+        "estatistica" => "Estatística descritiva, correlação, regressão linear e as distribuições normal, binomial e de Poisson. As funções amostrais dividem por n - 1; passe população: verdadeiro para dividir por n.",
         "cripto" => "Resumos (md5, sha1, sha256, sha512), HMAC, PBKDF2, AES-256-GCM, base64 e hexadecimal, feitos à mão. As cifras clássicas (César, Vigenère, Atbash, transposição, XOR, menino do Acre) e o RSA de brinquedo são didáticos: servem para aprender, nunca para proteger segredos.",
         "brasil" => "Documentos (CPF, CNPJ, também o alfanumérico, CNH, PIS, título, RENAVAM, processo), CEP, telefone, placas, boleto, moeda em real, números por extenso, estados e regiões, feriados nacionais e dias úteis.",
         _ => return None,
@@ -418,27 +418,27 @@ fn texto_classe_embutida(nome: &str) -> Option<String> {
     let (n, desc, campos): (&str, &str, &[&str]) = match sem_acentos(nome).to_lowercase().as_str()
     {
         "medicao" => (
-            "Medição",
+            "Medicao",
             "Registro devolvido por `medir { }`. Os contadores são inteiros e `tempo` é em milissegundos (real).",
             gandr_diagnosticos::CAMPOS_MEDICAO,
         ),
         "reflexao" => (
-            "Reflexão",
+            "Reflexao",
             "Registro devolvido por `refletir(valor)`, com a descrição da classe.",
             gandr_diagnosticos::CAMPOS_REFLEXAO,
         ),
         "comparavel" => (
-            "Comparável",
+            "Comparavel",
             "Interface embutida: quem a implementa escreve comparar(outro): inteiro e pode ser ordenado.",
             &["comparar"],
         ),
         "iterador" => (
             "Iterador",
-            "Interface embutida: temPróximo(): lógico e próximo(): T. Usada pelo `para cada`.",
-            &["temPróximo", "próximo"],
+            "Interface embutida: temProximo(): logico e proximo(): T. Usada pelo `para cada`.",
+            &["temProximo", "proximo"],
         ),
         "iteravel" => (
-            "Iterável",
+            "Iteravel",
             "Interface embutida: iterador(): Iterador<T>. Objetos iteráveis podem ir num `para cada`.",
             &["iterador"],
         ),
@@ -651,7 +651,7 @@ pub fn do_programa(nome: &str, ctx: &Contexto, docs: &[Documentacao]) -> Option<
         .classes
         .iter()
         .rev()
-        .find(|c| !c.embutida && c.nome == nome)
+        .find(|c| !c.embutida && sem_acentos(&c.nome) == sem_acentos(nome))
     {
         let mut s = format!("{} ({}", info.nome, info.tipo.nome());
         if info.abstrata && info.tipo == TipoClasse::Classe {
@@ -762,7 +762,7 @@ pub fn do_programa(nome: &str, ctx: &Contexto, docs: &[Documentacao]) -> Option<
         .iter()
         .enumerate()
         .rev()
-        .find(|(_, g)| g.nome == nome && g.assinatura.is_some())?;
+        .find(|(_, g)| sem_acentos(&g.nome) == sem_acentos(nome) && g.assinatura.is_some())?;
     let sig = g.assinatura.as_ref()?;
     let ps: Vec<String> = sig
         .params
@@ -818,7 +818,7 @@ mod testes {
         assert!(explicar("matemática").unwrap().contains("módulo padrão"));
         assert!(explicar("matemática.raiz").unwrap().contains("importar"));
         assert!(explicar("ErroDeValor").unwrap().contains("Herda de Erro"));
-        assert!(explicar("Medição").unwrap().contains("comparações"));
+        assert!(explicar("Medição").unwrap().contains("comparacoes"));
         assert!(explicar("#dicas").unwrap().contains("desligar"));
     }
 

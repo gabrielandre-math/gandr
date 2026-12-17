@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 interface Comparador {
     comparar(a: inteiro, b: inteiro): inteiro;
     nome(): texto;

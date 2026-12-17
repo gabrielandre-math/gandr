@@ -1,5 +1,5 @@
-#nível poo
-exportar enumeração Cor {
+#nivel poo
+exportar enumeracao Cor {
     Vermelho, Verde, Azul
     nome(): texto {
         escolha isto {
@@ -10,4 +10,4 @@ exportar enumeração Cor {
     }
 }
 exportar registro Pixel { x: inteiro, y: inteiro, cor: Cor; }
-exportar interface Pintável { pintar(): texto; }
+exportar interface Pintavel { pintar(): texto; }

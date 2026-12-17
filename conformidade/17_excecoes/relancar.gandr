@@ -1,5 +1,5 @@
-#nível poo
-função processar() {
+#nivel poo
+funcao processar() {
     tente {
         falhar novo ErroDeChave("sem chave");
     } pegue (erro) {

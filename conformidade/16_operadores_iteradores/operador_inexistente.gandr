@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Peso {
     kg: real;
     construtor(k: real) { isto.kg = k; }

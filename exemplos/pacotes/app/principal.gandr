@@ -1,10 +1,10 @@
 // Usa o pacote `boletim`, declarado no pacote.toml desta pasta.
 // Rode com `gandr principal.gandr` dentro de exemplos/pacotes/app.
-importar { média, situação } de "boletim";
+importar { media, situacao } de "boletim";
 importar { conceito } de "boletim/conceitos";
 
 var turma = {"Ana": [9.0, 8.5, 10.0], "Bruno": [6.0, 5.5, 4.0], "Carla": [3.0, 4.0, 2.5]};
 para nome em turma.chaves() {
-    var m = média(turma[nome]);
-    escreva("${nome}: média ${formatar(m, casas: 1)}, ${situação(m)}, conceito ${conceito(m)}");
+    var m = media(turma[nome]);
+    escreva("${nome}: média ${formatar(m, casas: 1)}, ${situacao(m)}, conceito ${conceito(m)}");
 }

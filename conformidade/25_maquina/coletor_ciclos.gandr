@@ -6,26 +6,26 @@ classe No {
     construtor(nome: texto) { isto.nome = nome; }
 }
 
-função par() {
+funcao par() {
     var a = novo No("a");
     var b = novo No("b");
     a.outro = b;
     b.outro = a;
 }
 
-função vetor_que_contem_a_si() {
+funcao vetor_que_contem_a_si() {
     var v: qualquer[] = [1, 2];
     v.adicionar(v);
 }
 
-função dicionario_ciclico() {
-    var d: dicionário<texto, qualquer> = {"x": 1};
+funcao dicionario_ciclico() {
+    var d: dicionario<texto, qualquer> = {"x": 1};
     d["eu"] = d;
 }
 
-função contador(): função(): inteiro {
+funcao contador(): funcao(): inteiro {
     var n = 0;
-    função passo(): inteiro {
+    funcao passo(): inteiro {
         n += 1;
         retorna n;
     }

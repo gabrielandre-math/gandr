@@ -33,14 +33,14 @@ classe Pilha<T> {
         se isto.itens.vazio() {
             falhar ErroDeValor("pilha vazia");
         }
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     topo(): T {
-        retorna isto.itens.último();
+        retorna isto.itens.ultimo();
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }
@@ -69,14 +69,14 @@ c b
 Cada abertura é empilhada; cada fechamento precisa casar com o topo.
 
 ```gandr
-função balanceado(expr: texto): lógico {
+funcao balanceado(expr: texto): logico {
     var pilha: caractere[] = [];
     var pares = {`)`: `(`, `]`: `[`, `}`: `{`};
     para cada c em expr {
         se c == `(` ou c == `[` ou c == `{` {
             pilha.adicionar(c);
-        } senão se pares.contém(c) {
-            se pilha.vazio() ou pilha.removerÚltimo() != pares[c] {
+        } senao se pares.contem(c) {
+            se pilha.vazio() ou pilha.removerUltimo() != pares[c] {
                 retorna falso;
             }
         }
@@ -102,24 +102,24 @@ Na notação pós-fixa (polonesa reversa), o operador vem depois dos operandos:
 `3 4 + 2 *` é `(3 + 4) * 2`. Uma pilha avalia a expressão numa passada:
 
 ```gandr
-função avaliar(expr: texto): real {
+funcao avaliar(expr: texto): real {
     var pilha: real[] = [];
-    para cada símbolo em expr.dividir(" ") {
-        escolha símbolo {
+    para cada simbolo em expr.dividir(" ") {
+        escolha simbolo {
             caso "+", "-", "*", "/": {
-                var b = pilha.removerÚltimo();
-                var a = pilha.removerÚltimo();
-                escolha símbolo {
+                var b = pilha.removerUltimo();
+                var a = pilha.removerUltimo();
+                escolha simbolo {
                     caso "+": pilha.adicionar(a + b);
                     caso "-": pilha.adicionar(a - b);
                     caso "*": pilha.adicionar(a * b);
-                    padrão: pilha.adicionar(a / b);
+                    padrao: pilha.adicionar(a / b);
                 }
             }
-            padrão: pilha.adicionar(real(símbolo));
+            padrao: pilha.adicionar(real(simbolo));
         }
     }
-    retorna pilha.removerÚltimo();
+    retorna pilha.removerUltimo();
 }
 
 escreva(avaliar("3 4 + 2 *"));
@@ -140,7 +140,7 @@ Uma fila feita com vetor, removendo do começo (`remover(0)`), funciona mas
 custa O(n) a cada saída, porque todos os elementos andam uma posição. Duas
 formas de fazer melhor:
 
-- **fila circular**: um vetor de tamanho fixo e dois índices, `início` e
+- **fila circular**: um vetor de tamanho fixo e dois índices, `inicio` e
   `fim`, que dão a volta quando chegam ao fim do vetor;
 - **fila ligada**: nós com referências para a cabeça (de onde sai) e a cauda
   (onde entra).
@@ -148,7 +148,7 @@ formas de fazer melhor:
 ```gandr
 classe FilaCircular {
     itens: inteiro[];
-    início: inteiro = 0;
+    inicio: inteiro = 0;
     quantidade: inteiro = 0;
 
     construtor(capacidade: inteiro) {
@@ -159,7 +159,7 @@ classe FilaCircular {
         se isto.quantidade == tamanho(isto.itens) {
             falhar ErroDeValor("fila cheia");
         }
-        var fim = (isto.início + isto.quantidade) % tamanho(isto.itens);
+        var fim = (isto.inicio + isto.quantidade) % tamanho(isto.itens);
         isto.itens[fim] = x;
         isto.quantidade += 1;
     }
@@ -168,8 +168,8 @@ classe FilaCircular {
         se isto.quantidade == 0 {
             falhar ErroDeValor("fila vazia");
         }
-        var x = isto.itens[isto.início];
-        isto.início = (isto.início + 1) % tamanho(isto.itens);
+        var x = isto.itens[isto.inicio];
+        isto.inicio = (isto.inicio + 1) % tamanho(isto.itens);
         isto.quantidade -= 1;
         retorna x;
     }
@@ -182,7 +182,7 @@ f.entrar(3);
 escreva(f.sair(), f.sair());
 f.entrar(4);
 f.entrar(5);
-escreva(f.itens, "início:", f.início);
+escreva(f.itens, "início:", f.inicio);
 escreva(f.sair(), f.sair(), f.sair());
 tente {
     f.sair();
@@ -207,12 +207,12 @@ tinham ficado livres. As duas operações custam O(1).
 var fila: texto[] = [];
 var eventos = ["chega Ana", "chega Bia", "atende", "chega Caio", "atende", "atende", "atende"];
 para cada ev em eventos {
-    se ev.começaCom("chega") {
+    se ev.comecaCom("chega") {
         fila.adicionar(ev.fatiar(6, tamanho(ev)));
         escreva(ev, "| fila:", fila);
-    } senão se fila.vazio() {
+    } senao se fila.vazio() {
         escreva("ninguém para atender");
-    } senão {
+    } senao {
         escreva("atendendo", fila.remover(0), "| fila:", fila);
     }
 }
@@ -230,13 +230,13 @@ ninguém para atender
 
 ## 25.4 As estruturas prontas
 
-Em `#nível estruturas`, o módulo `estruturas` oferece `Pilha`, `Fila`,
+Em `#nivel estruturas`, o módulo `estruturas` oferece `Pilha`, `Fila`,
 `Deque` (fila com as duas pontas) e `FilaCircular`, todas genéricas,
 percorríveis com `para cada` e desenháveis. Tirar de uma estrutura vazia é o
 erro E3009, com explicação:
 
 ```gandr
-#nível estruturas
+#nivel estruturas
 importar { Pilha, Fila, Deque } de estruturas;
 
 var p = novo Pilha<inteiro>();
@@ -254,10 +254,10 @@ escreva(f.desenfileirar(), f.tamanho());
 
 var d = novo Deque<inteiro>();
 d.inserirNoFim(2);
-d.inserirNoInício(1);
+d.inserirNoInicio(1);
 d.inserirNoFim(3);
 escreva(d);
-escreva(d.removerDoInício(), d.removerDoFim(), d);
+escreva(d.removerDoInicio(), d.removerDoFim(), d);
 ```
 
 ```saida
@@ -278,7 +278,7 @@ Deque[1, 2, 3]
 ```
 
 ```gandr erro
-#nível estruturas
+#nivel estruturas
 importar { Pilha } de estruturas;
 
 var p = novo Pilha<inteiro>();
@@ -306,19 +306,19 @@ erro[E3009]: ErroDeEstrutura: desempilhar de uma pilha vazia
 uma pilha para os restos.
 
 ```gandr
-função converter(n: inteiro, base: inteiro): texto {
-    var dígitos = "0123456789ABCDEF";
+funcao converter(n: inteiro, base: inteiro): texto {
+    var digitos = "0123456789ABCDEF";
     var pilha: caractere[] = [];
     se n == 0 {
         retorna "0";
     }
     enquanto n > 0 {
-        pilha.adicionar(dígitos[n % base]);
+        pilha.adicionar(digitos[n % base]);
         n = n / base;
     }
     var r = "";
-    enquanto não pilha.vazio() {
-        r += texto(pilha.removerÚltimo());
+    enquanto nao pilha.vazio() {
+        r += texto(pilha.removerUltimo());
     }
     retorna r;
 }

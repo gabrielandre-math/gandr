@@ -10,25 +10,25 @@ fica num **nó** separado, que guarda o valor e uma referência para o próximo
 nó. O último aponta para `nulo`.
 
 ```gandr diagrama=memoria
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-var a = novo Nó(1);
-var b = novo Nó(2);
-var c = novo Nó(3);
-a.próximo = b;
-b.próximo = c;
+var a = novo No(1);
+var b = novo No(2);
+var c = novo No(3);
+a.proximo = b;
+b.proximo = c;
 
-var atual: Nó? = a;
-enquanto var nó = atual {
-    escreva(nó.valor, fim: " -> ");
-    atual = nó.próximo;
+var atual: No? = a;
+enquanto var no = atual {
+    escreva(no.valor, fim: " -> ");
+    atual = no.proximo;
 }
 escreva("nulo");
 ```
@@ -37,7 +37,7 @@ escreva("nulo");
 1 -> 2 -> 3 -> nulo
 ```
 
-`enquanto var nó = atual` repete enquanto `atual` não é nulo e já dá o nó sem
+`enquanto var no = atual` repete enquanto `atual` não é nulo e já dá o nó sem
 `?` dentro do bloco.
 
 ## Uma classe Lista
@@ -46,9 +46,9 @@ A lista guarda só a referência para o primeiro nó, a cabeça. Inserir no
 início é trocar a cabeça; inserir no fim exige andar até o último.
 
 ```gandr diagrama=classes
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -56,47 +56,47 @@ classe Nó {
 }
 
 classe Lista {
-    privado cabeça: Nó? = nulo;
+    privado cabeca: No? = nulo;
     tamanho: inteiro = 0;
 
-    inserirNoInício(x: inteiro) {
-        var n = novo Nó(x);
-        n.próximo = isto.cabeça;
-        isto.cabeça = n;
+    inserirNoInicio(x: inteiro) {
+        var n = novo No(x);
+        n.proximo = isto.cabeca;
+        isto.cabeca = n;
         isto.tamanho += 1;
     }
 
     inserirNoFim(x: inteiro) {
-        var n = novo Nó(x);
-        se var c = isto.cabeça {
+        var n = novo No(x);
+        se var c = isto.cabeca {
             var atual = c;
-            enquanto var próx = atual.próximo {
-                atual = próx;
+            enquanto var prox = atual.proximo {
+                atual = prox;
             }
-            atual.próximo = n;
-        } senão {
-            isto.cabeça = n;
+            atual.proximo = n;
+        } senao {
+            isto.cabeca = n;
         }
         isto.tamanho += 1;
     }
 
-    contém(x: inteiro): lógico {
-        var atual = isto.cabeça;
-        enquanto var nó = atual {
-            se nó.valor == x {
+    contem(x: inteiro): logico {
+        var atual = isto.cabeca;
+        enquanto var no = atual {
+            se no.valor == x {
                 retorna verdadeiro;
             }
-            atual = nó.próximo;
+            atual = no.proximo;
         }
         retorna falso;
     }
 
     paraTexto(): texto {
         var partes: texto[] = [];
-        var atual = isto.cabeça;
-        enquanto var nó = atual {
-            partes.adicionar(texto(nó.valor));
-            atual = nó.próximo;
+        var atual = isto.cabeca;
+        enquanto var no = atual {
+            partes.adicionar(texto(no.valor));
+            atual = no.proximo;
         }
         retorna "[" + partes.juntar(" -> ") + "]";
     }
@@ -105,8 +105,8 @@ classe Lista {
 var l = novo Lista();
 l.inserirNoFim(2);
 l.inserirNoFim(3);
-l.inserirNoInício(1);
-escreva(l, l.tamanho, l.contém(3), l.contém(9));
+l.inserirNoInicio(1);
+escreva(l, l.tamanho, l.contem(3), l.contem(9));
 ```
 
 ```saida
@@ -124,20 +124,20 @@ escreva(l, l.tamanho, l.contém(3), l.contém(9));
 
 ## Erros comuns
 
-Ler um campo de um `Nó?` sem conferir se é nulo:
+Ler um campo de um `No?` sem conferir se é nulo:
 
 ```gandr erro
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-var a = novo Nó(1);
-escreva(a.próximo.valor);
+var a = novo No(1);
+escreva(a.proximo.valor);
 ```
 
 ```erro

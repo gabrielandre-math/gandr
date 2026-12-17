@@ -13,7 +13,7 @@ pedaço menor dele. Toda recursão precisa de duas partes:
    direção ao caso base.
 
 ```gandr
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     se n <= 1 {
         retorna 1;          // caso base
     }
@@ -37,7 +37,7 @@ Fibonacci chama a si mesmo duas vezes. O desenho mostra cada chamada como um
 nó: dá para ver que `fib(2)` é calculado várias vezes.
 
 ```gandr diagrama=chamadas
-função fib(n: inteiro): inteiro {
+funcao fib(n: inteiro): inteiro {
     se n < 2 {
         retorna n;
     }
@@ -57,7 +57,7 @@ milhões. Guardar os resultados já calculados resolve: o decorador
 
 ```gandr
 @memorizar
-função fib(n: inteiro): inteiro {
+funcao fib(n: inteiro): inteiro {
     se n < 2 {
         retorna n;
     }
@@ -77,21 +77,21 @@ Muitos problemas ficam curtos com recursão: o problema de tamanho n vira o
 primeiro item mais o problema de tamanho n - 1.
 
 ```gandr
-função deTrásParaFrente(t: texto): texto {
+funcao deTrasParaFrente(t: texto): texto {
     se tamanho(t) <= 1 {
         retorna t;
     }
-    retorna deTrásParaFrente(t.fatiar(1, tamanho(t))) + texto(t[0]);
+    retorna deTrasParaFrente(t.fatiar(1, tamanho(t))) + texto(t[0]);
 }
 
-função somarTodos(v: inteiro[], i: inteiro = 0): inteiro {
+funcao somarTodos(v: inteiro[], i: inteiro = 0): inteiro {
     se i == tamanho(v) {
         retorna 0;
     }
     retorna v[i] + somarTodos(v, i + 1);
 }
 
-escreva(deTrásParaFrente("recursão"));
+escreva(deTrasParaFrente("recursão"));
 escreva(somarTodos([4, 8, 15, 16, 23, 42]));
 ```
 
@@ -105,16 +105,16 @@ oãsrucer
 O exemplo clássico em que a recursão é a solução mais natural:
 
 ```gandr
-função hanói(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
+funcao hanoi(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
     se n == 0 {
         retorna;
     }
-    hanói(n - 1, origem, auxiliar, destino);
+    hanoi(n - 1, origem, auxiliar, destino);
     escreva("disco", n, "de", origem, "para", destino);
-    hanói(n - 1, auxiliar, destino, origem);
+    hanoi(n - 1, auxiliar, destino, origem);
 }
 
-hanói(3, "A", "C", "B");
+hanoi(3, "A", "C", "B");
 ```
 
 ```saida
@@ -134,7 +134,7 @@ para. O gandr. interrompe quando a pilha de chamadas fica funda demais e
 mostra onde:
 
 ```gandr erro
-função contagem(n: inteiro): inteiro {
+funcao contagem(n: inteiro): inteiro {
     retorna contagem(n - 1);
 }
 

@@ -7,6 +7,6 @@ tente {
 } pegue (erro: Erro) {
     escreva(erro.mensagem);
 }
-escreva(sistema.arquitetura().tamanho() > 0, sistema.variáveis().tamanho());
+escreva(sistema.arquitetura().tamanho() > 0, sistema.variaveis().tamanho());
 escreva(sistema.argumentosNomeados(), sistema.argumento("modo"), sistema.argumento("modo", "normal"));
 sistema.escreverErro("isto vai para a saída de erro");

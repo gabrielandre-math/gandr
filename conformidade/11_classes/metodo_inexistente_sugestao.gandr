@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Pilha {
     privado itens: inteiro[] = [];
     empilhar(x: inteiro) { isto.itens.adicionar(x); }

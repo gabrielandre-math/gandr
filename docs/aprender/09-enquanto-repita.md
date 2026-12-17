@@ -33,16 +33,16 @@ o laço acima nunca terminaria.
 
 ## Estilo enquanto ... faça ... fimenquanto
 
-Com palavras, `faça` abre o corpo e `fimenquanto` fecha. `faca` sem cedilha
+Com palavras, `faca` abre o corpo e `fimenquanto` fecha. `faca` sem cedilha
 também vale.
 
 ```gandr
 var n = 37;
 var passos = 0;
-enquanto n != 1 faça
+enquanto n != 1 faca
     se n % 2 == 0 {
         n = n / 2;
-    } senão {
+    } senao {
         n = 3 * n + 1;
     }
     passos += 1;
@@ -69,7 +69,7 @@ enquanto nota >= 0 {
 }
 se quantidade > 0 {
     escreva("média de", quantidade, "notas:", formatar(soma / quantidade, casas: 2));
-} senão {
+} senao {
     escreva("nenhuma nota");
 }
 ```
@@ -98,7 +98,7 @@ var palpite = 0;
 repita
     palpite = leia.inteiro();
     tentativas += 1;
-até palpite == segredo;
+ate palpite == segredo;
 escreva("acertou em", tentativas, "tentativas");
 ```
 
@@ -112,11 +112,11 @@ escreva("acertou em", tentativas, "tentativas");
 acertou em 3 tentativas
 ```
 
-A mesma ideia com chaves: `repita { ... } até condição`.
+A mesma ideia com chaves: `repita { ... } ate condicao`.
 
 ## fazer ... enquanto
 
-`fazer { } enquanto condição` também testa no fim, mas continua **enquanto**
+`fazer { } enquanto condicao` também testa no fim, mas continua **enquanto**
 a condição vale. É o `do while` de C e Java. Serve bem para validar uma
 resposta:
 
@@ -147,7 +147,7 @@ idade aceita: 42
 | Laço | Testa | Roda no mínimo | Para quando |
 |---|---|---|---|
 | `enquanto` | antes | 0 vezes | a condição fica falsa |
-| `repita ... até` | depois | 1 vez | a condição fica verdadeira |
+| `repita ... ate` | depois | 1 vez | a condição fica verdadeira |
 | `fazer ... enquanto` | depois | 1 vez | a condição fica falsa |
 | `para` | antes | 0 vezes | acabam os valores |
 
@@ -163,7 +163,7 @@ Misturar as palavras de fechamento é apontado com a palavra que faltou:
 
 ```gandr erro
 var i = 0;
-enquanto i < 3 faça
+enquanto i < 3 faca
     i += 1;
 fimpara
 ```

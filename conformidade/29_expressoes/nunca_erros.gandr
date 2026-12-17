@@ -1,8 +1,8 @@
-função f(): nunca {
+funcao f(): nunca {
     escreva("oi");
 }
-função g(): nunca {
+funcao g(): nunca {
     retorna;
 }
 var x: nunca = 1;
-função h(n: nunca) { }
+funcao h(n: nunca) { }

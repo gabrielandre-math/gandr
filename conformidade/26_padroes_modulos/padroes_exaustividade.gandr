@@ -1,11 +1,11 @@
 // exaustividade: casos que faltam e casos que nunca são alcançados
-enumeração Sinal {
+enumeracao Sinal {
     Verde
     Amarelo
     Vermelho(segundos: inteiro)
 }
 
-função acao(s: Sinal): texto {
+funcao acao(s: Sinal): texto {
     escolha s {
         caso Verde:
             retorna "siga";

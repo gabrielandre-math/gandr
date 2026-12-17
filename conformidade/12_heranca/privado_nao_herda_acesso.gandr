@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Base {
     privado x: inteiro = 1;
 }

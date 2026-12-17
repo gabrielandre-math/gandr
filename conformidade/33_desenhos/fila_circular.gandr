@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // A fila circular tem desenho próprio: os lugares do vetor, a frente e o fim,
 // e a volta do último lugar para o primeiro.
 importar { FilaCircular } de estruturas;

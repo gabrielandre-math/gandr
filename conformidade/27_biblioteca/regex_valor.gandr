@@ -1,6 +1,6 @@
 // O valor regex, com opções i (maiúsculas), m (linhas) e s (ponto pega quebra).
 var re = regex("^(\\w+): (\\d+)$", "m");
-escreva(re, re.padrão(), re.opções());
+escreva(re, re.padrao(), re.opcoes());
 var texto_alvo = "ana: 7\nbia: 9\ncaio: x";
 para c em re.buscarTodos(texto_alvo) {
     escreva(c.grupo(1), "tirou", inteiro(c.grupo(2)!));

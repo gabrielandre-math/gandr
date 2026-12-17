@@ -1,10 +1,10 @@
-erro[E2034]: o método `número` é final e não pode ser redefinido
+erro[E2034]: o método `numero` é final e não pode ser redefinido
  --> metodo_final.gandr:7:5
   |
-3 |     final número(): texto { retorna "001"; }
+3 |     final numero(): texto { retorna "001"; }
   |           ------ declarado final aqui
 ...
-7 |     número(): texto { retorna "999"; }
+7 |     numero(): texto { retorna "999"; }
   |     ^^^^^^ redefinição
   |
   = saiba mais: gandr explicar E2034

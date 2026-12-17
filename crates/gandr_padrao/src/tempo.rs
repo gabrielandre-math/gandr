@@ -454,7 +454,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .sugerindo("formatos aceitos: \"15/12/2026\", \"15/12/2026 14:30\" e \"2026-12-15T14:30:00-03:00\"")
             })
         },
-        "tempo.duração" => |_, a| {
+        "tempo.duracao" => |_, a| {
             let mut ms: f64 = 0.0;
             for (i, fator) in [86_400_000.0, 3_600_000.0, 60_000.0, 1000.0, 1.0]
                 .iter()
@@ -469,14 +469,14 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(valor(DuracaoV(ms.round() as i64)))
         },
-        "tempo.cronômetro" => |_, _| {
+        "tempo.cronometro" => |_, _| {
             Ok(valor(CronometroV(RefCell::new(EstadoCronometro {
                 inicio: Some(Instante::now()),
                 acumulado_us: 0,
             }))))
         },
         "tempo.fusos" => |_, _| Ok(Valor::vetor(FUSOS.iter().map(|f| v_texto(f.0)).collect())),
-        "tempo.nomeDoMês" => |_, a| {
+        "tempo.nomeDoMes" => |_, a| {
             let m = int(a, 0)?;
             if !(1..=12).contains(&m) {
                 return Err(invalida(format!("mês {m} não existe (vai de 1 a 12)")));
@@ -494,8 +494,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "tempo.meses" => |_, _| Ok(Valor::vetor(MESES.iter().map(v_texto).collect())),
         "tempo.diasDaSemana" => |_, _| Ok(Valor::vetor(DIAS.iter().map(v_texto).collect())),
-        "tempo.éBissexto" => |_, a| Ok(Valor::Logico(bissexto(int(a, 0)?))),
-        "tempo.diasNoMês" => |_, a| {
+        "tempo.eBissexto" => |_, a| Ok(Valor::Logico(bissexto(int(a, 0)?))),
+        "tempo.diasNoMes" => |_, a| {
             let (ano, m) = (int(a, 0)?, int(a, 1)?);
             if !(1..=12).contains(&m) {
                 return Err(invalida(format!("mês {m} não existe (vai de 1 a 12)")));
@@ -510,7 +510,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
     use Receptor::*;
     Some(match (rec, nome) {
         (Data, "ano") => |_, a| Ok(Valor::Inteiro(campos(&data_arg(a, 0)?).ano)),
-        (Data, "mês") => |_, a| Ok(Valor::Inteiro(campos(&data_arg(a, 0)?).mes)),
+        (Data, "mes") => |_, a| Ok(Valor::Inteiro(campos(&data_arg(a, 0)?).mes)),
         (Data, "dia") => |_, a| Ok(Valor::Inteiro(campos(&data_arg(a, 0)?).dia)),
         (Data, "hora") => |_, a| Ok(Valor::Inteiro(campos(&data_arg(a, 0)?).hora)),
         (Data, "minuto") => |_, a| Ok(Valor::Inteiro(campos(&data_arg(a, 0)?).minuto)),
@@ -524,9 +524,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             ))
         },
         (Data, "nomeDoDia") => |_, a| Ok(v_texto(DIAS[campos(&data_arg(a, 0)?).semana as usize])),
-        (Data, "nomeDoMês") => {
-            |_, a| Ok(v_texto(MESES[campos(&data_arg(a, 0)?).mes as usize - 1]))
-        }
+        (Data, "nomeDoMes") => |_, a| Ok(v_texto(MESES[campos(&data_arg(a, 0)?).mes as usize - 1])),
         (Data, "fuso") => |_, a| Ok(v_texto(texto_fuso(data_arg(a, 0)?.fuso_min))),
         (Data, "noFuso") => |_, a| {
             let d = data_arg(a, 0)?;
@@ -583,7 +581,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 data_arg(a, 0)?.ms.cmp(&data_arg(a, 1)?.ms) as i64
             ))
         },
-        (Data, "éBissexto") => |_, a| Ok(Valor::Logico(bissexto(campos(&data_arg(a, 0)?).ano))),
+        (Data, "eBissexto") => |_, a| Ok(Valor::Logico(bissexto(campos(&data_arg(a, 0)?).ano))),
         // ----- duração -----
         (Duracao, "emDias") => |_, a| Ok(Valor::Real(duracao_arg(a, 0)? as f64 / 86_400_000.0)),
         (Duracao, "emHoras") => |_, a| Ok(Valor::Real(duracao_arg(a, 0)? as f64 / 3_600_000.0)),

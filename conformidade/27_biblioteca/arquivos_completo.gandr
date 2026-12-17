@@ -19,8 +19,8 @@ escreva(arquivos.listar("gandr_completo"), arquivos.listar("gandr_completo/a"), 
 escreva(arquivos.listar("./gandr_completo/"));
 provar("listar inexistente", () => { arquivos.listar("nada"); });
 escreva(arquivos.linhas("gandr_completo/x.txt"), arquivos.tamanho("gandr_completo/a/y.txt"));
-escreva(arquivos.éPasta("gandr_completo"), arquivos.éPasta("gandr_completo/a/b"), arquivos.éPasta("gandr_completo/x.txt"), arquivos.éPasta("."));
-escreva(arquivos.éArquivo("gandr_completo/x.txt"), arquivos.éArquivo("gandr_completo"), arquivos.existe("gandr_completo/nada"));
+escreva(arquivos.ePasta("gandr_completo"), arquivos.ePasta("gandr_completo/a/b"), arquivos.ePasta("gandr_completo/x.txt"), arquivos.ePasta("."));
+escreva(arquivos.eArquivo("gandr_completo/x.txt"), arquivos.eArquivo("gandr_completo"), arquivos.existe("gandr_completo/nada"));
 
 tendo arquivos.abrir("gandr_completo/x.txt") como f {
     escreva(f.lerLinha(), f.lerLinha(), f.lerLinha(), f.terminou());
@@ -62,8 +62,8 @@ escreva(arquivos.caminho("a", "/b", "c"), arquivos.caminho("a/", "b"), arquivos.
 provar("parte errada", () => { arquivos.caminho("a", 3); });
 provar("vetor errado", () => { arquivos.caminho(["a", 1]); });
 escreva(arquivos.nome("a/b/."), arquivos.nome(".."), arquivos.nome("/"), arquivos.nome("a//b.txt"));
-escreva(arquivos.extensão(".bashrc"), arquivos.extensão("a.tar.gz"), arquivos.extensão("arq."));
-escreva(arquivos.semExtensão(".bashrc"), arquivos.semExtensão("a.tar.gz"), arquivos.semExtensão("arq."));
+escreva(arquivos.extensao(".bashrc"), arquivos.extensao("a.tar.gz"), arquivos.extensao("arq."));
+escreva(arquivos.semExtensao(".bashrc"), arquivos.semExtensao("a.tar.gz"), arquivos.semExtensao("arq."));
 escreva(arquivos.pasta("a"), arquivos.pasta("/a"), arquivos.pasta("/"), arquivos.pasta("./a"), arquivos.pasta("a/b/"));
 var aqui = arquivos.pastaAtual();
 escreva(arquivos.absoluto("a/../b/./c") == arquivos.caminho(aqui, "b", "c"), arquivos.absoluto("/x/../../y"), arquivos.absoluto(".") == aqui);

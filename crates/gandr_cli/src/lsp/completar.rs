@@ -321,16 +321,16 @@ pub fn tipo_esperado(
     }
 
     // condições
-    for kw in ["se", "enquanto", "não", "e", "ou"] {
+    for kw in ["se", "enquanto", "nao", "e", "ou"] {
         if termina_com_palavra(t, kw) {
-            return Some("lógico".into());
+            return Some("logico".into());
         }
     }
-    if termina_com_palavra(t, "até") {
+    if termina_com_palavra(t, "ate") {
         if linha.starts_with("para") {
             return Some("inteiro".into());
         }
-        return Some("lógico".into());
+        return Some("logico".into());
     }
 
     // comparação: o tipo do outro lado
@@ -401,7 +401,7 @@ fn tipo_do_item(j: &Json) -> Option<String> {
     let k = j.obter("kind").and_then(Json::inteiro)?;
     let r = j.obter("label").and_then(Json::texto)?;
     match r {
-        "verdadeiro" | "falso" if k == 14 => return Some("lógico".into()),
+        "verdadeiro" | "falso" if k == 14 => return Some("logico".into()),
         "nulo" if k == 14 => return Some("nulo".into()),
         _ => {}
     }

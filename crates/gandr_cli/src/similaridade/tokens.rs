@@ -44,7 +44,7 @@ fn normalizar(tk: &Tk) -> Option<String> {
         Tk::Texto(_) | Tk::TextoInterpolado(_) => "\"\"".into(),
         Tk::Caractere(_) => "'".into(),
         Tk::Regex(..) => "r//".into(),
-        Tk::Verdadeiro | Tk::Falso => "lógico".into(),
+        Tk::Verdadeiro | Tk::Falso => "logico".into(),
         Tk::Para | Tk::Enquanto | Tk::Repita | Tk::Fazer => "laço".into(),
         Tk::Var | Tk::Const => "var".into(),
         Tk::Reservada(p) => gandr_diagnosticos::sem_acentos(p),

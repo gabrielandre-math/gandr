@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 // Versões de um método pelo número e pelos tipos dos parâmetros, como em C# e Java.
 classe Calculadora {
     somar(a: inteiro, b: inteiro): inteiro {
@@ -19,7 +19,7 @@ classe Calculadora {
     descrever(x: real): texto {
         retorna "real ${x}";
     }
-    descrever(x: lógico): texto {
+    descrever(x: logico): texto {
         retorna "lógico ${x}";
     }
 }

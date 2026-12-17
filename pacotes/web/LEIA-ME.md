@@ -25,17 +25,17 @@ Depois, `gandr pacote instalar` na pasta do projeto.
 ## Primeiro exemplo
 
 ```gandr
-importar { Aplicação, Requisição, Resposta, html, json, textoSimples } de "web";
+importar { Aplicacao, Requisicao, Resposta, html, json, textoSimples } de "web";
 
-var app = novo Aplicação();
+var app = novo Aplicacao();
 
 app.obter("/", req => textoSimples("Olá, mundo!"));
 
-app.obter("/olá/:nome", função(req: Requisição): Resposta {
-    retorna html("<h1>Olá, ${req.parâmetro("nome")}!</h1>");
+app.obter("/olá/:nome", funcao(req: Requisicao): Resposta {
+    retorna html("<h1>Olá, ${req.parametro("nome")}!</h1>");
 });
 
-app.obter("/api/soma", função(req: Requisição): Resposta {
+app.obter("/api/soma", funcao(req: Requisicao): Resposta {
     var a = inteiro(req.valorDaConsulta("a", "0"));
     var b = inteiro(req.valorDaConsulta("b", "0"));
     retorna json({"a": a, "b": b, "soma": a + b});
@@ -56,12 +56,12 @@ para. Com `app.ouvir(8080, 10)` ele para sozinho depois de dez requisições.
 | `app.atualizar(molde, tratador)` | PUT |
 | `app.modificar(molde, tratador)` | PATCH |
 | `app.remover(molde, tratador)` | DELETE |
-| `app.rota(método, molde, tratador)` | qualquer outro |
+| `app.rota(metodo, molde, tratador)` | qualquer outro |
 
-O tratador é uma função `função(Requisição): Resposta`. No molde, um pedaço
+O tratador é uma função `funcao(Requisicao): Resposta`. No molde, um pedaço
 que começa com `:` é um parâmetro (`/alunos/:id` casa com `/alunos/7` e
-`req.parâmetro("id")` dá `"7"`), e um `*` no fim pega o resto do caminho
-(`/arquivos/*` com `/arquivos/a/b.txt` dá `req.parâmetro("*") == "a/b.txt"`).
+`req.parametro("id")` dá `"7"`), e um `*` no fim pega o resto do caminho
+(`/arquivos/*` com `/arquivos/a/b.txt` dá `req.parametro("*") == "a/b.txt"`).
 As rotas são testadas na ordem em que foram declaradas. Um caminho que casa
 com uma rota de outro método dá 405; um que não casa com nada dá 404, com a
 página de `app.nãoEncontrado` (que pode ser trocada).
@@ -77,15 +77,15 @@ app.obter("/", inicio)
 
 | Campo ou método | O que é |
 |---|---|
-| `req.método`, `req.caminho` | `"GET"`, `"/alunos/7"` |
-| `req.parâmetro(nome, seAusente)` | parâmetro da rota |
+| `req.metodo`, `req.caminho` | `"GET"`, `"/alunos/7"` |
+| `req.parametro(nome, seAusente)` | parâmetro da rota |
 | `req.valorDaConsulta(nome, seAusente)` e `req.consulta` | o que vem depois do `?` |
-| `req.cabeçalho(nome, seAusente)` e `req.cabeçalhos` | cabeçalhos (nome sem diferença de maiúsculas) |
+| `req.cabecalho(nome, seAusente)` e `req.cabecalhos` | cabeçalhos (nome sem diferença de maiúsculas) |
 | `req.corpo` | o corpo, em texto |
 | `req.formulário()` | os campos de um formulário HTML (`application/x-www-form-urlencoded`) |
 | `req.json()` | o corpo lido como JSON |
 | `req.cookies` | os cookies que o navegador mandou |
-| `req.sessão` | os dados da sessão do visitante (veja Sessões) |
+| `req.sessao` | os dados da sessão do visitante (veja Sessões) |
 | `req.dados` | um dicionário livre para os intermediários passarem dados às rotas |
 
 ## A resposta
@@ -95,11 +95,11 @@ app.obter("/", inicio)
 | `textoSimples(t, estado = 200)` | texto simples |
 | `html(t, estado = 200)` | página HTML |
 | `json(valor, estado = 200)` | JSON de um dicionário, vetor ou outro valor |
-| `redirecionar(endereço, estado = 303)` | manda o navegador para outro endereço |
+| `redirecionar(endereco, estado = 303)` | manda o navegador para outro endereço |
 | `páginaDeErro(estado, mensagem)` | página de erro simples, em HTML |
 | `novo Resposta(corpo, estado)` | qualquer outra |
 
-`resposta.comCabeçalho(nome, valor)` acrescenta um cabeçalho e
+`resposta.comCabecalho(nome, valor)` acrescenta um cabeçalho e
 `resposta.definirCookie(nome, valor, idadeMáxima)` pede ao navegador que
 guarde um cookie (um por resposta). Um erro não tratado dentro de uma rota
 vira a página 500 com a mensagem do erro, e o servidor continua de pé.
@@ -120,8 +120,8 @@ vira a página 500 com a mensagem do erro, e o servidor continua de pé.
 ```gandr
 importar { modelo } de "web/modelos";
 
-var página = "<ul>{{# alunos }}<li>{{ nome }}: {{ nota }}</li>{{/ alunos }}</ul>";
-escreva(modelo(página, {"alunos": [{"nome": "Ana", "nota": 9.5}]}));
+var pagina = "<ul>{{# alunos }}<li>{{ nome }}: {{ nota }}</li>{{/ alunos }}</ul>";
+escreva(modelo(pagina, {"alunos": [{"nome": "Ana", "nota": 9.5}]}));
 // <ul><li>Ana: 9.5</li></ul>
 ```
 
@@ -132,7 +132,7 @@ o próprio programa montou.
 ## Arquivos estáticos
 
 ```gandr
-app.servirEstáticos("/estatico", "publico");
+app.servirEstaticos("/estatico", "publico");
 ```
 
 responde `/estatico/estilo.css` com o arquivo `publico/estilo.css`. A pasta é
@@ -147,16 +147,16 @@ Um intermediário recebe a requisição e uma função que chama o próximo da
 fila (ou a rota, no fim dela):
 
 ```gandr
-app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-    var r = próximo();                  // roda o resto da fila
-    retorna r.comCabeçalho("X-Feito-Com", "Gandr");
+app.usar(funcao(req: Requisicao, proximo: funcao(): Resposta): Resposta {
+    var r = proximo();                  // roda o resto da fila
+    retorna r.comCabecalho("X-Feito-Com", "Gandr");
 });
 
-app.usar(função(req: Requisição, próximo: função(): Resposta): Resposta {
-    se req.caminho.começaCom("/admin") e req.sessão.obter("usuário", nulo) == nulo {
+app.usar(funcao(req: Requisicao, proximo: funcao(): Resposta): Resposta {
+    se req.caminho.comecaCom("/admin") e req.sessao.obter("usuário", nulo) == nulo {
         retorna redirecionar("/entrar");  // responde sem chamar o próximo
     }
-    retorna próximo();
+    retorna proximo();
 });
 ```
 
@@ -166,15 +166,15 @@ escreve uma linha por requisição (método, caminho e estado).
 ## Sessões
 
 ```gandr
-app.usarSessões();
-app.obter("/visitas", função(req: Requisição): Resposta {
-    var n: inteiro = req.sessão.obter("n", 0);
-    req.sessão["n"] = n + 1;
+app.usarSessoes();
+app.obter("/visitas", funcao(req: Requisicao): Resposta {
+    var n: inteiro = req.sessao.obter("n", 0);
+    req.sessao["n"] = n + 1;
     retorna textoSimples("visita número ${n + 1}");
 });
 ```
 
-`req.sessão` é um dicionário que fica na memória do servidor, um por
+`req.sessao` é um dicionário que fica na memória do servidor, um por
 visitante. Na primeira resposta em que algo é guardado na sessão, o
 visitante recebe o cookie `gandr_sessao` com um identificador de 16 bytes
 aleatórios seguros. As sessões somem quando o servidor para; para guardar
@@ -182,13 +182,13 @@ dados de verdade, use arquivos (`arquivos`, `formatos.json`) ou um banco.
 
 ## Testar sem rede
 
-`app.simular(método, endereço, corpo, cabeçalhos)` passa pelas mesmas
+`app.simular(metodo, endereco, corpo, cabecalhos)` passa pelas mesmas
 sessões, intermediários e rotas que uma requisição de verdade, sem abrir
 porta nenhuma:
 
 ```gandr
 var r = app.simular("POST", "/notas", "aluno=Ana&nota=9.5");
-escreva(r.estado, r.cabeçalhos, r.texto());
+escreva(r.estado, r.cabecalhos, r.texto());
 ```
 
 É assim que os testes deste pacote rodam (`gandr testar` nesta pasta) e que

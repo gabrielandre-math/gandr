@@ -1,4 +1,4 @@
-#nível completo
+#nivel completo
 // importar("nome") carrega o módulo só quando a expressão é avaliada
 escreva("antes da importação");
 var m = importar("_modulos/saudacao");
@@ -8,11 +8,11 @@ escreva(m.saudar("Ana"));
 var de_novo = importar("_modulos/saudacao");
 escreva(de_novo.SAUDACAO);
 
-função quando_precisar(usar: lógico) {
+funcao quando_precisar(usar: logico) {
     se usar {
         var f = importar("_modulos/formas_base");
-        escreva(f.área(1.5));
-    } senão {
+        escreva(f.area(1.5));
+    } senao {
         escreva("não importou");
     }
 }

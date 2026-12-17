@@ -640,7 +640,7 @@ impl<'a> Emissor<'a> {
             .em(span, "sem tradução fiel")
             .explicando(format!("`{nome}` {motivo}"))
             .sugerindo(
-                "tire esta parte antes de traduzir, ou use `--forçar` para traduzir com um comentário no lugar",
+                "tire esta parte antes de traduzir, ou use `--forcar` para traduzir com um comentário no lugar",
             );
         self.diags.push(d);
         format!("sem tradução: {nome}")
@@ -1092,7 +1092,7 @@ impl<'a> Emissor<'a> {
             .explicando(format!(
                 "o módulo `{nome}` da biblioteca do Gandr não tem equivalente no apoio da tradução"
             ))
-            .sugerindo("escreva as classes e funções que o programa usa no próprio programa, ou use `--forçar` para traduzir com um comentário no lugar");
+            .sugerindo("escreva as classes e funções que o programa usa no próprio programa, ou use `--forcar` para traduzir com um comentário no lugar");
             self.diags.push(d);
             return;
         }

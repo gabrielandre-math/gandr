@@ -1,4 +1,4 @@
-#nível algoritmos1
+#nivel algoritmos1
 
 var m = [[1, 2], [3, 4]];
 var dobro = (x: inteiro) => x * 2;

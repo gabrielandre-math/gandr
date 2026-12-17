@@ -58,7 +58,7 @@ programa (as linhas que `leia()` lê), escreva na linha do dape, por exemplo:
 ## Opções
 
 `M-x customize-group RET gandr`: `gandr-executavel`, `gandr-nivel` (nível para
-arquivos sem `#nível`), `gandr-dicas` (dicas D0xxx do servidor de linguagem) e
+arquivos sem `#nivel`), `gandr-dicas` (dicas D0xxx do servidor de linguagem) e
 `gandr-recuo` (colunas por nível, 4).
 
 ## Publicar (não feito)

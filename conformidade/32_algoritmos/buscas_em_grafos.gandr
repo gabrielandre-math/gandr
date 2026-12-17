@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // BFS e DFS, caminho com menos arestas, componentes conexos e ciclos.
 importar { Grafo } de estruturas;
 importar tudo como alg de algoritmos;
@@ -13,11 +13,11 @@ escreva(alg.caminhoEmLargura(g, "A", "E"), alg.caminhoEmLargura(g, "A", "G"), al
 escreva(alg.componentesConexos(g));
 escreva(alg.temCiclo(g));
 
-var árvore = novo Grafo<inteiro>();
-árvore.adicionarAresta(1, 2);
-árvore.adicionarAresta(2, 3);
-árvore.adicionarAresta(2, 4);
-escreva(alg.temCiclo(árvore), alg.buscaEmProfundidade(árvore, 1));
+var arvore = novo Grafo<inteiro>();
+arvore.adicionarAresta(1, 2);
+arvore.adicionarAresta(2, 3);
+arvore.adicionarAresta(2, 4);
+escreva(alg.temCiclo(arvore), alg.buscaEmProfundidade(arvore, 1));
 
 var d = novo Grafo<texto>(dirigido: verdadeiro);
 d.adicionarAresta("x", "y");

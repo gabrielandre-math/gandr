@@ -46,12 +46,12 @@ classe Vaca herda Animal {
 }
 
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     var a: Animal = novo Cachorro(p[1]);
     se p[0] == "gato" {
         a = novo Gato(p[1]);
-    } senão se p[0] == "vaca" {
+    } senao se p[0] == "vaca" {
         a = novo Vaca(p[1]);
     }
     escreva(a.falar());

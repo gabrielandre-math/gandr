@@ -12,11 +12,11 @@ nele. As operações da matemática estão prontas.
 
 ```gandr
 var c = conjunto([3, 1, 3, 2, 1]);
-escreva(c, tamanho(c), c.contém(2));
+escreva(c, tamanho(c), c.contem(2));
 
 var a = conjunto([1, 2, 3]);
 var b = conjunto([2, 3, 4]);
-escreva(a.união(b), a.interseção(b), a.diferença(b));
+escreva(a.uniao(b), a.intersecao(b), a.diferenca(b));
 ```
 
 ```saida
@@ -56,11 +56,11 @@ escreva(aluno, aluno.0, aluno.segundo);
 uma função devolver mais de um valor.
 
 ```gandr
-função divisão(a: inteiro, b: inteiro): (inteiro, inteiro) {
+funcao divisao(a: inteiro, b: inteiro): (inteiro, inteiro) {
     retorna (a / b, a % b);
 }
 
-var (q, r) = divisão(17, 5);
+var (q, r) = divisao(17, 5);
 escreva("17 = 5 *", q, "+", r);
 
 var (nome, idade, nota) = ("Bia", 22, 9.0);
@@ -78,16 +78,16 @@ O `escolha` também compara com padrões: tuplas, vetores, intervalos e
 guardas com `se`. Os nomes dentro do padrão recebem os valores que casaram.
 
 ```gandr
-função descrever(ponto: (inteiro, inteiro)): texto {
+funcao descrever(ponto: (inteiro, inteiro)): texto {
     escolha ponto {
         caso (0, 0): retorna "origem";
         caso (0, y): retorna "no eixo y, altura " + texto(y);
         caso (x, 0): retorna "no eixo x, em " + texto(x);
-        padrão: retorna "fora dos eixos";
+        padrao: retorna "fora dos eixos";
     }
 }
 
-função resumir(v: inteiro[]): texto {
+funcao resumir(v: inteiro[]): texto {
     escolha v {
         caso []: retorna "vazio";
         caso [x]: retorna "só o " + texto(x);

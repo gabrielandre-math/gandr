@@ -1,6 +1,6 @@
-#nível algoritmos2
+#nivel algoritmos2
 
-função soma(v: inteiro[]): inteiro {
+funcao soma(v: inteiro[]): inteiro {
     se tamanho(v) == 0 { retorna 0; }
     retorna v[0] + soma(v.fatiar(1));
 }

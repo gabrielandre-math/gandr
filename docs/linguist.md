@@ -84,7 +84,7 @@ classificador bayesiano do Linguist. Sugestão, todos de `exemplos/`:
 | `algoritmos.gandr` | `exemplos/algoritmos.gandr` | funções com tipos, vetores, laços |
 | `banco.gandr` | `exemplos/poo/banco.gandr` | classes, herança, `tente ... pegue` |
 | `zoologico.gandr` | `exemplos/poo/zoologico.gandr` | interfaces, classes abstratas, mesclas, genéricos |
-| `arvore_avl.gandr` | `exemplos/estruturas/07_arvore_avl.gandr` | diretiva `#nível`, estruturas encadeadas, recursão |
+| `arvore_avl.gandr` | `exemplos/estruturas/07_arvore_avl.gandr` | diretiva `#nivel`, estruturas encadeadas, recursão |
 | `calculadora.teste.gandr` | `exemplos/testes/calculadora.teste.gandr` | testes com `grupo`, `teste` e `afirmar` |
 
 O Linguist pede que as amostras tenham licença que permita a redistribuição;

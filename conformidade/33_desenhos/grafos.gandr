@@ -1,19 +1,19 @@
 // Grafos: dirigido, não dirigido (aresta nos dois sentidos) e com pesos.
 @visualizar(como: "grafo")
 classe Grafo {
-    adjacência: dicionário<texto, texto[]> = {};
-    dirigido: lógico = verdadeiro;
+    adjacencia: dicionario<texto, texto[]> = {};
+    dirigido: logico = verdadeiro;
 
     ligar(a: texto, b: texto) {
-        se não isto.adjacência.contém(a) {
-            isto.adjacência[a] = [];
+        se nao isto.adjacencia.contem(a) {
+            isto.adjacencia[a] = [];
         }
-        se não isto.adjacência.contém(b) {
-            isto.adjacência[b] = [];
+        se nao isto.adjacencia.contem(b) {
+            isto.adjacencia[b] = [];
         }
-        isto.adjacência[a].adicionar(b);
-        se não isto.dirigido {
-            isto.adjacência[b].adicionar(a);
+        isto.adjacencia[a].adicionar(b);
+        se nao isto.dirigido {
+            isto.adjacencia[b].adicionar(a);
         }
     }
 }
@@ -39,7 +39,7 @@ desenhar(ciclo);
 // desenho vê que toda aresta tem a volta e trata o grafo como não dirigido.
 @visualizar(como: "grafo", adjacencia: "vizinhos")
 classe Mapa {
-    vizinhos: dicionário<texto, (texto, inteiro)[]> = {};
+    vizinhos: dicionario<texto, (texto, inteiro)[]> = {};
 }
 
 var m = novo Mapa();
@@ -53,7 +53,7 @@ desenhar(m);
 
 // Muitos vértices: só a lista de adjacência.
 var grande = novo Grafo();
-para i de 1 até 5 {
+para i de 1 ate 5 {
     grande.ligar("v${i}", "v${(i % 5) + 1}");
     grande.ligar("v${i}", "v${((i + 1) % 5) + 1}");
 }

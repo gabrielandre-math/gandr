@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Um ciclo de peso negativo não tem caminho mínimo (E3081).
 importar { Grafo } de estruturas;
 importar { bellmanFord } de algoritmos;

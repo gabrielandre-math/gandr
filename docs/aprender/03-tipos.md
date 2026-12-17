@@ -15,7 +15,7 @@ confere os tipos antes de rodar: somar um texto com um número sem converter
 | `real` | `3.5`, `0.1`, `2e3` | medidas, médias, dinheiro aproximado |
 | `texto` | `"gandr"`, `'olá'` | nomes, frases, linhas lidas |
 | `caractere` | `` `a` ``, `` `7` `` | uma letra só, entre crases |
-| `lógico` | `verdadeiro`, `falso` | respostas de sim ou não |
+| `logico` | `verdadeiro`, `falso` | respostas de sim ou não |
 | `nulo` | `nulo` | ausência de valor, só em tipos opcionais |
 
 `tipo de` mostra o tipo de qualquer valor:
@@ -39,14 +39,14 @@ lógico
 ## inteiro e real
 
 `inteiro` guarda números sem parte decimal, com 64 bits (até
-`inteiro.máximo`, perto de 9,2 quintilhões). `real` é ponto flutuante de 64
+`inteiro.maximo`, perto de 9,2 quintilhões). `real` é ponto flutuante de 64
 bits, o `double` de C e Java. Uma conta que mistura os dois dá `real`.
 
 ```gandr
-var preço = 2.5;
+var preco = 2.5;
 var quantidade = 4;
-escreva(preço * quantidade, 1 + 2.5);
-escreva(inteiro.máximo);
+escreva(preco * quantidade, 1 + 2.5);
+escreva(inteiro.maximo);
 ```
 
 ```saida

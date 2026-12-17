@@ -1,6 +1,6 @@
-#nível poo
+#nivel poo
 classe Conversor {
-    estático paraVetor<T>(x: T, vezes: inteiro): T[] {
+    estatico paraVetor<T>(x: T, vezes: inteiro): T[] {
         var r: T[] = [];
         para i em 0..vezes { r.adicionar(x); }
         retorna r;

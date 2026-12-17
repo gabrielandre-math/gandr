@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Fila de prioridade: sai primeiro a menor prioridade (ou a maior, com "máximo").
 importar { FilaDePrioridade } de estruturas;
 
@@ -9,7 +9,7 @@ pronto.enfileirar("fratura", 2);
 pronto.enfileirar("dor de cabeça", 3);
 escreva(pronto, pronto.tamanho());
 escreva(pronto.frente(), pronto.prioridadeDaFrente());
-enquanto não pronto.vazio() { escreva(pronto.desenfileirar()); }
+enquanto nao pronto.vazio() { escreva(pronto.desenfileirar()); }
 
 var lances = novo FilaDePrioridade<texto>("máximo");
 lances.enfileirar("Ana", 150);

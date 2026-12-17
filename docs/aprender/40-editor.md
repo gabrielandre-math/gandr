@@ -66,7 +66,7 @@ escreva(a, b, c);
 var n = 7;
 se n % 2 == 0 {
     escreva(n, "é par");
-} senão {
+} senao {
     escreva(n, "é ímpar");
 }
 ```

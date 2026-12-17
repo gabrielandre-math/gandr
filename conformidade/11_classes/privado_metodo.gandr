@@ -1,8 +1,8 @@
-#nível poo
+#nivel poo
 classe Calculadora {
-    privado validar(x: inteiro): lógico { retorna x >= 0; }
+    privado validar(x: inteiro): logico { retorna x >= 0; }
     raizInteira(x: inteiro): inteiro {
-        se não isto.validar(x) { retorna -1; }
+        se nao isto.validar(x) { retorna -1; }
         var r = 0;
         enquanto (r + 1) * (r + 1) <= x { r += 1; }
         retorna r;

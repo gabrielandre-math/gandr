@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Mensagem {
     texto(): texto { retorna "olá"; }
 }

@@ -1,5 +1,5 @@
-#nível poo
-função primeiro<T>(v: T[]): T? {
+#nivel poo
+funcao primeiro<T>(v: T[]): T? {
     se v.vazio() { retorna nulo; }
     retorna v[0];
 }

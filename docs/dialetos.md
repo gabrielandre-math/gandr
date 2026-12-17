@@ -87,14 +87,14 @@ para i em intervalo(1, 4):
 |---|---|
 | `x = 1` (primeira vez) | `var x = 1` |
 | `imprima(a, b)`, `escreva(...)` | `escreva(a, b)` |
-| `se c:` / `senao se c:` / `senaose c:` / `senao:` | `se c { } senão se c { } senão { }` |
+| `se c:` / `senao se c:` / `senaose c:` / `senao:` | `se c { } senao se c { } senao { }` |
 | `enquanto c:` | `enquanto c { }` |
 | `para x em lista:` / `para cada x em lista:` | `para cada x em lista { }` |
-| `para i de 1 ate 10 passo 2:` | `para i de 1 até 10 passo 2 { }` |
-| `para i em intervalo(1, 10):` (o fim fica de fora) | `para i de 1 até 9 { }` |
+| `para i de 1 ate 10 passo 2:` | `para i de 1 ate 10 passo 2 { }` |
+| `para i em intervalo(1, 10):` (o fim fica de fora) | `para i de 1 ate 9 { }` |
 | `fazer:` ... `enquanto c` | laço que roda ao menos uma vez |
-| `escolha x:` / `caso 1:` / `padrao:` | `escolha x { caso 1: ... padrão: ... }` |
-| `funcao f(a, b):` | `função f(a, b) { }` |
+| `escolha x:` / `caso 1:` / `padrao:` | `escolha x { caso 1: ... padrao: ... }` |
+| `funcao f(a, b):` | `funcao f(a, b) { }` |
 | `classe Gato(Animal):` com `construtor` | `classe Gato herda Animal { }` |
 | `tente:` / `pegue erro:` / `finalmente:` | `tente { } pegue erro { }` |
 | `a se c senao b` | valor condicional |
@@ -128,20 +128,20 @@ escreva "Média: {soma / notas.tamanho}"
 | `var x := 5` / `x := 6` | `var x = 5` / `x = 6` |
 | `a, b := b, a` | troca com variáveis temporárias |
 | `escreva a, b` / `imprima a` | `escreva(a, b)` |
-| `se c então ... senãose ... senão ... fim` | `se c { } senão se { } senão { }` |
-| `escolha x caso 1 => ... caso _ => ... fim` | `escolha x { caso 1: ... padrão: ... }` |
-| `para i de 1 até 10 passo 2 faça ... fim` | `para i de 1 até 10 passo 2 { }` |
-| `para x em lista faça ... fim` | `para cada x em lista { }` |
-| `enquanto c faça ... fim` | `enquanto c { }` |
+| `se c entao ... senãose ... senao ... fim` | `se c { } senao se { } senao { }` |
+| `escolha x caso 1 => ... caso _ => ... fim` | `escolha x { caso 1: ... padrao: ... }` |
+| `para i de 1 ate 10 passo 2 faca ... fim` | `para i de 1 ate 10 passo 2 { }` |
+| `para x em lista faca ... fim` | `para cada x em lista { }` |
+| `enquanto c faca ... fim` | `enquanto c { }` |
 | `dobro(x: Inteiro) = x * 2` | função que retorna `x * 2` |
 | último valor do bloco de uma função | `retorna` |
 | `tipo Ponto x: Real; y: Real fim` | classe com construtor nos campos |
 | `lista[1]` (começa em 1) | `lista[0]` |
 | `"{x}"` | `"${x}"` |
 | `div`, `mod`, `^`, `<>` | `/` (entre inteiros), `%`, `**`, `!=` |
-| `lista.tamanho`, `.cabeça`, `.cauda`, `.último`, `.inverta`, `.ordene` | funções e métodos do Gandr |
-| `texto.maiúsculo`, `.minúsculo`, `.inteiro`, `.real` | idem |
-| `contém`, `junte`, `divida`, `pegue`, `descarte`, `posição` | `inclui`, `juntar`, `dividir`, `fatiar`, `índice + 1` |
+| `lista.tamanho`, `.cabeca`, `.cauda`, `.ultimo`, `.inverta`, `.ordene` | funções e métodos do Gandr |
+| `texto.maiusculo`, `.minusculo`, `.inteiro`, `.real` | idem |
+| `contem`, `junte`, `divida`, `pegue`, `descarte`, `posicao` | `inclui`, `juntar`, `dividir`, `fatiar`, `indice + 1` |
 | `leia_inteiro`, `leia_real`, `leia_texto` | `leia` convertido |
 
 Fica de fora: funções anônimas (`x => x * 2`), o operador `::`,
@@ -171,14 +171,14 @@ fimPrincipal
 | `a <- 1;` ou `a = 1;` | `a = 1` |
 | `escreva(...)` / `escreval(...)` | sem e com quebra de linha |
 | `leia(a, b);` | `leia` para cada variável |
-| `se c entao ... senao ... fimSe` | `se c { } senão { }` |
+| `se c entao ... senao ... fimSe` | `se c { } senao { }` |
 | `enquanto c faca ... fimEnquanto` | `enquanto c { }` |
-| `para i de 1 ate 10 passo 1 faca ... fimPara` | `para i de 1 até 10 { }` |
+| `para i de 1 ate 10 passo 1 faca ... fimPara` | `para i de 1 ate 10 { }` |
 | `repita ... ate c` | laço até `c` ficar verdadeiro |
 | `escolha x caso 1: ... outroCaso: ... fimEscolha` | `escolha x { }` |
-| `funcao tipo nome(tipo a) ... fimFuncao` | `função nome(a: tipo): tipo { }` |
+| `funcao tipo nome(tipo a) ... fimFuncao` | `funcao nome(a: tipo): tipo { }` |
 | `procedimento nome(...) ... fimProcedimento` | função sem retorno |
-| `==` ou `=`, `!=` ou `<>`, `&&`, `\|\|`, `!` | `==`, `!=`, `e`, `ou`, `não` |
+| `==` ou `=`, `!=` ou `<>`, `&&`, `\|\|`, `!` | `==`, `!=`, `e`, `ou`, `nao` |
 | `interrompa`, `limpaTela` | `pare`, limpar a tela |
 
 As palavras-chave não diferenciam maiúsculas (`fimPara` e `fimpara`); os
@@ -209,12 +209,12 @@ fim;
 | Mapler | Gandr |
 |---|---|
 | `variaveis a: inteiro; v: vetor[1..3] de real;` | variáveis globais (o vetor começa em 1) |
-| `cadeia`, `caractere`, `logico` | `texto`, `texto`, `lógico` |
+| `cadeia`, `caractere`, `logico` | `texto`, `texto`, `logico` |
 | `inicio ... fim` | programa principal |
 | `escrever a, b;` / `ler a;` | `escreva` com quebra de linha / `leia` |
-| `se c entao ... senao ... fim se;` | `se c { } senão { }` |
+| `se c entao ... senao ... fim se;` | `se c { } senao { }` |
 | `enquanto c faca ... fim enquanto;` | `enquanto c { }` |
-| `para i de 1 ate 10 passo 1 faca ... fim para;` | `para i de 1 até 10 { }` |
+| `para i de 1 ate 10 passo 1 faca ... fim para;` | `para i de 1 ate 10 { }` |
 | `repita ... ate c;` | laço até `c` ficar verdadeiro |
 | `nome: modulo;` e `modulo nome; inicio ... fim;` | função sem parâmetros |
 | `nome;` | chamada do módulo |
@@ -244,9 +244,9 @@ fim
 | `inicio ... fim` | programa principal |
 | `[variavel] inteiro x <- 3, y` / `constante real PI <- 3.14` | `var` / `const` |
 | `ler a` / `escrever a, b` | `leia` / `escreva` com quebra de linha |
-| `se c entao ... senao ... fimse` | `se c { } senão { }` |
+| `se c entao ... senao ... fimse` | `se c { } senao { }` |
 | `enquanto c faz ... fimenquanto` | `enquanto c { }` |
-| `para i de 1 ate 10 passo 1 ... proximo` | `para i de 1 até 10 { }` |
+| `para i de 1 ate 10 passo 1 ... proximo` | `para i de 1 ate 10 { }` |
 | `repete ... ate c` | laço até `c` ficar verdadeiro |
 | `escolhe x caso 1: ... defeito: ... fimescolhe` | `escolha x { }` |
 | `=/=` ou `<>`, `xou` | `!=`, `xou` |
@@ -276,11 +276,11 @@ BIRL
 | `CE QUER VER ESSA PORRA? (...)` | `printf` | `escreva` |
 | `QUE QUE CE QUER MONSTRAO? (...)` | `scanf` | `leia` |
 | `ELE QUE A GENTE QUER? (c)` | `if` | `se` |
-| `QUE NAO VAI DAR O QUE? (c)` | `else if` | `senão se` |
-| `NAO VAI DAR NAO` | `else` | `senão` |
+| `QUE NAO VAI DAR O QUE? (c)` | `else if` | `senao se` |
+| `NAO VAI DAR NAO` | `else` | `senao` |
 | `NEGATIVA BAMBAM (c)` | `while` | `enquanto` |
 | `MAIS QUERO MAIS (i = 0; i < n; i++)` | `for` | `para` |
-| `OH O HOME AI PO (TIPO f(TIPO a))` | função | `função` |
+| `OH O HOME AI PO (TIPO f(TIPO a))` | função | `funcao` |
 | `AJUDA O MALUCO TA DOENTE f(...)` | chamada | chamada |
 | `BORA CUMPADE x` | `return` | `retorna` |
 | `SAI FILHO` | `break` | `pare` |
@@ -313,13 +313,13 @@ fim
 | `local x = 1` / `local a, b = 1, 2` | `var` |
 | `x = 1` sem `local` (primeira vez) | `var x = 1`, visível nas funções |
 | `imprima(a, b)` | `escreva(a, b)` |
-| `se c entao ... senaose c entao ... senao ... fim` | `se c { } senão se c { } senão { }` |
+| `se c entao ... senaose c entao ... senao ... fim` | `se c { } senao se c { } senao { }` |
 | `enquanto c faca ... fim` (ou `inicio`) | `enquanto c { }` |
-| `para i = 1, 10, 2 faca ... fim` | `para i de 1 até 10 passo 2 { }` |
+| `para i = 1, 10, 2 faca ... fim` | `para i de 1 ate 10 passo 2 { }` |
 | `para cada x em lista inicio ... fim` | `para cada x em lista { }` |
 | `repita ... ate c` | laço até `c` ficar verdadeiro |
 | `escolha x caso 1 entao ... padrao entao ... fim` | `escolha x { }` |
-| `funcao f(a) ... fim`, `local funcao` | `função f(a) { }` |
+| `funcao f(a) ... fim`, `local funcao` | `funcao f(a) { }` |
 | `retorne`, `quebre`, `continue` | `retorna`, `pare`, `continue` |
 | `a .. b` | `texto(a) + texto(b)` |
 | `#x` | `tamanho(x)` |
@@ -352,22 +352,22 @@ fim
 |---|---|
 | `seja x = 1` / `x = 2` | `var x = 1` / `x = 2` |
 | `seja dobro(n) = n * 2` | função que retorna `n * 2` |
-| `seja f(n) = faça ... fim` | função com bloco |
+| `seja f(n) = faca ... fim` | função com bloco |
 | `exiba(a, b)` | `escreva(a, b)` |
-| `se c então faça ... fim senão faça ... fim` | `se c { } senão { }` |
-| `se c então ... senão se c então ... senão ... fim` | idem, sem `faça` |
-| `enquanto c faça ... fim` | `enquanto c { }` |
-| `para cada i em 1 até 3 faça ... fim` | `para i de 1 até 3 { }` |
-| `para cada x em lista faça ... fim` | `para cada x em lista { }` |
+| `se c entao faca ... fim senao faca ... fim` | `se c { } senao { }` |
+| `se c entao ... senao se c entao ... senao ... fim` | idem, sem `faca` |
+| `enquanto c faca ... fim` | `enquanto c { }` |
+| `para cada i em 1 ate 3 faca ... fim` | `para i de 1 ate 3 { }` |
+| `para cada x em lista faca ... fim` | `para cada x em lista { }` |
 | `retorna x` | `retorna x` |
-| `x é 2`, `x não é 2` | `x == 2`, `x != 2` |
+| `x é 2`, `x nao é 2` | `x == 2`, `x != 2` |
 | `lista tem x` | `x em lista` |
-| `Matemática.raiz`, `.potência`, `.absoluto`, `.arredondar`, `.mínimo`, `.máximo` | funções do Gandr |
+| `Matemática.raiz`, `.potencia`, `.absoluto`, `.arredondar`, `.minimo`, `.maximo` | funções do Gandr |
 | `Lista.tamanho(l)`, `Texto.tamanho(t)` | `tamanho(...)` |
 
 Fica de fora: as outras funções das bibliotecas (`Data`, `Saída` e o resto
 de `Lista` e `Texto` dão E1506 com o nome da função) e o intervalo com
-`até` fora do `para cada`.
+`ate` fora do `para cada`.
 
 ## Guarani
 

@@ -20,12 +20,12 @@ Com `@visualizar(como: "árvore")` e os campos `raiz`, `valor`, `esquerda` e
 `direita`, `desenhar` mostra a árvore de cima para baixo:
 
 ```gandr
-classe Nó {
+classe No {
     valor: texto;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
-    construtor(valor: texto, esquerda: Nó? = nulo, direita: Nó? = nulo) {
+    construtor(valor: texto, esquerda: No? = nulo, direita: No? = nulo) {
         isto.valor = valor;
         isto.esquerda = esquerda;
         isto.direita = direita;
@@ -33,39 +33,39 @@ classe Nó {
 }
 
 @visualizar(como: "árvore")
-classe Árvore {
-    raiz: Nó? = nulo;
+classe Arvore {
+    raiz: No? = nulo;
 }
 
 // a expressão (2 + 3) * 4
-var t = novo Árvore();
-t.raiz = novo Nó("*", novo Nó("+", novo Nó("2"), novo Nó("3")), novo Nó("4"));
+var t = novo Arvore();
+t.raiz = novo No("*", novo No("+", novo No("2"), novo No("3")), novo No("4"));
 desenhar(t);
 
-função préOrdem(n: Nó?): texto {
-    se var nó = n {
-        retorna nó.valor + " " + préOrdem(nó.esquerda) + préOrdem(nó.direita);
+funcao preOrdem(n: No?): texto {
+    se var no = n {
+        retorna no.valor + " " + preOrdem(no.esquerda) + preOrdem(no.direita);
     }
     retorna "";
 }
 
-função emOrdem(n: Nó?): texto {
-    se var nó = n {
-        retorna emOrdem(nó.esquerda) + nó.valor + " " + emOrdem(nó.direita);
+funcao emOrdem(n: No?): texto {
+    se var no = n {
+        retorna emOrdem(no.esquerda) + no.valor + " " + emOrdem(no.direita);
     }
     retorna "";
 }
 
-função pósOrdem(n: Nó?): texto {
-    se var nó = n {
-        retorna pósOrdem(nó.esquerda) + pósOrdem(nó.direita) + nó.valor + " ";
+funcao posOrdem(n: No?): texto {
+    se var no = n {
+        retorna posOrdem(no.esquerda) + posOrdem(no.direita) + no.valor + " ";
     }
     retorna "";
 }
 
-escreva("pré-ordem: ", préOrdem(t.raiz));
+escreva("pré-ordem: ", preOrdem(t.raiz));
 escreva("em ordem:  ", emOrdem(t.raiz));
-escreva("pós-ordem: ", pósOrdem(t.raiz));
+escreva("pós-ordem: ", posOrdem(t.raiz));
 ```
 
 ```saida
@@ -87,42 +87,42 @@ notação pós-fixa do capítulo 25.
 O percurso **por níveis** (em largura) usa uma fila:
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
-    construtor(valor: inteiro, esquerda: Nó? = nulo, direita: Nó? = nulo) {
+    construtor(valor: inteiro, esquerda: No? = nulo, direita: No? = nulo) {
         isto.valor = valor;
         isto.esquerda = esquerda;
         isto.direita = direita;
     }
 }
 
-função porNíveis(raiz: Nó) {
-    var fila: Nó[] = [raiz];
-    enquanto não fila.vazio() {
-        var nó = fila.remover(0);
-        escreva(nó.valor, fim: " ");
-        se var esq = nó.esquerda {
+funcao porNiveis(raiz: No) {
+    var fila: No[] = [raiz];
+    enquanto nao fila.vazio() {
+        var no = fila.remover(0);
+        escreva(no.valor, fim: " ");
+        se var esq = no.esquerda {
             fila.adicionar(esq);
         }
-        se var dir = nó.direita {
+        se var dir = no.direita {
             fila.adicionar(dir);
         }
     }
     escreva();
 }
 
-função altura(n: Nó?): inteiro {
-    se var nó = n {
-        retorna 1 + máximo(altura(nó.esquerda), altura(nó.direita));
+funcao altura(n: No?): inteiro {
+    se var no = n {
+        retorna 1 + maximo(altura(no.esquerda), altura(no.direita));
     }
     retorna 0;
 }
 
-var topo = novo Nó(1, novo Nó(2, novo Nó(4), novo Nó(5)), novo Nó(3, nulo, novo Nó(6)));
-porNíveis(topo);
+var topo = novo No(1, novo No(2, novo No(4), novo No(5)), novo No(3, nulo, novo No(6)));
+porNiveis(topo);
 escreva("altura:", altura(topo));
 ```
 
@@ -139,10 +139,10 @@ desce por um caminho só, descartando uma subárvore a cada passo, como a busca
 binária faz com o vetor.
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -151,31 +151,31 @@ classe Nó {
 
 @visualizar(como: "árvore")
 classe ABB {
-    raiz: Nó? = nulo;
+    raiz: No? = nulo;
 
     inserir(x: inteiro) {
         isto.raiz = isto.inserirEm(isto.raiz, x);
     }
 
-    privado inserirEm(n: Nó?, x: inteiro): Nó {
-        se var nó = n {
-            se x < nó.valor {
-                nó.esquerda = isto.inserirEm(nó.esquerda, x);
-            } senão se x > nó.valor {
-                nó.direita = isto.inserirEm(nó.direita, x);
+    privado inserirEm(n: No?, x: inteiro): No {
+        se var no = n {
+            se x < no.valor {
+                no.esquerda = isto.inserirEm(no.esquerda, x);
+            } senao se x > no.valor {
+                no.direita = isto.inserirEm(no.direita, x);
             }
-            retorna nó;
+            retorna no;
         }
-        retorna novo Nó(x);
+        retorna novo No(x);
     }
 
-    contém(x: inteiro): lógico {
+    contem(x: inteiro): logico {
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor {
+        enquanto var no = atual {
+            se x == no.valor {
                 retorna verdadeiro;
             }
-            atual = se x < nó.valor { nó.esquerda } senão { nó.direita };
+            atual = se x < no.valor { no.esquerda } senao { no.direita };
         }
         retorna falso;
     }
@@ -186,11 +186,11 @@ classe ABB {
         retorna r;
     }
 
-    privado coletar(n: Nó?, r: inteiro[]) {
-        se var nó = n {
-            isto.coletar(nó.esquerda, r);
-            r.adicionar(nó.valor);
-            isto.coletar(nó.direita, r);
+    privado coletar(n: No?, r: inteiro[]) {
+        se var no = n {
+            isto.coletar(no.esquerda, r);
+            r.adicionar(no.valor);
+            isto.coletar(no.direita, r);
         }
     }
 }
@@ -200,7 +200,7 @@ para cada x em [50, 30, 70, 20, 40, 60, 80, 35] {
     abb.inserir(x);
 }
 desenhar(abb);
-escreva(abb.contém(35), abb.contém(55));
+escreva(abb.contem(35), abb.contem(55));
 escreva(abb.emOrdem());
 ```
 
@@ -224,41 +224,41 @@ O `emOrdem` acima monta o vetor inteiro antes de devolver. Com um gerador
 parar no meio sem visitar o resto da árvore:
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-função emOrdem(n: Nó?): Iterável<inteiro> {
-    se var nó = n {
-        para cada x em emOrdem(nó.esquerda) { produzir x; }
-        produzir nó.valor;
-        para cada x em emOrdem(nó.direita) { produzir x; }
+funcao emOrdem(n: No?): Iteravel<inteiro> {
+    se var no = n {
+        para cada x em emOrdem(no.esquerda) { produzir x; }
+        produzir no.valor;
+        para cada x em emOrdem(no.direita) { produzir x; }
     }
 }
 
-var árvore: Nó? = nulo;
+var arvore: No? = nulo;
 para cada x em [50, 30, 70, 20, 40, 60, 80, 35] {
-    árvore = inserir(árvore, x);
+    arvore = inserir(arvore, x);
 }
-para cada x em emOrdem(árvore) {
+para cada x em emOrdem(arvore) {
     se x > 50 { sustar; }
     escreva(x, fim: " ");
 }
@@ -276,59 +276,59 @@ com dois filhos é trocado pelo **sucessor** (o menor valor da subárvore
 direita), que depois é removido de lá:
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-função remover(n: Nó?, x: inteiro): Nó? {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = remover(nó.esquerda, x);
-        } senão se x > nó.valor {
-            nó.direita = remover(nó.direita, x);
-        } senão {
-            se nó.esquerda == nulo {
-                retorna nó.direita;
+funcao remover(n: No?, x: inteiro): No? {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = remover(no.esquerda, x);
+        } senao se x > no.valor {
+            no.direita = remover(no.direita, x);
+        } senao {
+            se no.esquerda == nulo {
+                retorna no.direita;
             }
-            se nó.direita == nulo {
-                retorna nó.esquerda;
+            se no.direita == nulo {
+                retorna no.esquerda;
             }
-            var sucessor = nó.direita!;
+            var sucessor = no.direita!;
             enquanto var menor = sucessor.esquerda {
                 sucessor = menor;
             }
-            nó.valor = sucessor.valor;
-            nó.direita = remover(nó.direita, sucessor.valor);
+            no.valor = sucessor.valor;
+            no.direita = remover(no.direita, sucessor.valor);
         }
-        retorna nó;
+        retorna no;
     }
     retorna nulo;
 }
 
 @visualizar(como: "árvore")
-classe Árvore {
-    raiz: Nó? = nulo;
+classe Arvore {
+    raiz: No? = nulo;
 }
 
-var t = novo Árvore();
+var t = novo Arvore();
 para cada x em [50, 30, 70, 20, 40, 60, 80] {
     t.raiz = inserir(t.raiz, x);
 }
@@ -352,42 +352,42 @@ Busca, inserção e remoção numa ABB custam O(altura). Numa árvore
 cria uma árvore que é, na prática, uma lista, com altura n:
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função inserir(n: Nó?, x: inteiro): Nó {
-    se var nó = n {
-        se x < nó.valor {
-            nó.esquerda = inserir(nó.esquerda, x);
-        } senão {
-            nó.direita = inserir(nó.direita, x);
+funcao inserir(n: No?, x: inteiro): No {
+    se var no = n {
+        se x < no.valor {
+            no.esquerda = inserir(no.esquerda, x);
+        } senao {
+            no.direita = inserir(no.direita, x);
         }
-        retorna nó;
+        retorna no;
     }
-    retorna novo Nó(x);
+    retorna novo No(x);
 }
 
-função altura(n: Nó?): inteiro {
-    se var nó = n {
-        retorna 1 + máximo(altura(nó.esquerda), altura(nó.direita));
+funcao altura(n: No?): inteiro {
+    se var no = n {
+        retorna 1 + maximo(altura(no.esquerda), altura(no.direita));
     }
     retorna 0;
 }
 
-var ordenada: Nó? = nulo;
-para i de 1 até 100 {
+var ordenada: No? = nulo;
+para i de 1 ate 100 {
     ordenada = inserir(ordenada, i);
 }
-var misturada: Nó? = nulo;
+var misturada: No? = nulo;
 var x = 1;
-para i de 1 até 100 {
+para i de 1 ate 100 {
     x = (x * 37) % 101;
     misturada = inserir(misturada, x);
 }
@@ -405,11 +405,11 @@ inserção, elas fazem **rotações** que mantêm a altura em O(log n). O módul
 `estruturas` tem as duas, e `desenhar` mostra as rotações acontecendo:
 
 ```gandr
-#nível estruturas
-importar { ÁrvoreAVL } de estruturas;
+#nivel estruturas
+importar { ArvoreAVL } de estruturas;
 
-var avl = novo ÁrvoreAVL<inteiro>();
-para i de 1 até 7 {
+var avl = novo ArvoreAVL<inteiro>();
+para i de 1 ate 7 {
     avl.inserir(i);
 }
 desenhar(avl);
@@ -433,36 +433,36 @@ ficaram numa árvore perfeita de altura 3.
 **R26.1** Conte as folhas de uma árvore e some os valores dos nós.
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
-    construtor(valor: inteiro, esquerda: Nó? = nulo, direita: Nó? = nulo) {
+    construtor(valor: inteiro, esquerda: No? = nulo, direita: No? = nulo) {
         isto.valor = valor;
         isto.esquerda = esquerda;
         isto.direita = direita;
     }
 }
 
-função folhas(n: Nó?): inteiro {
-    se var nó = n {
-        se nó.esquerda == nulo e nó.direita == nulo {
+funcao folhas(n: No?): inteiro {
+    se var no = n {
+        se no.esquerda == nulo e no.direita == nulo {
             retorna 1;
         }
-        retorna folhas(nó.esquerda) + folhas(nó.direita);
+        retorna folhas(no.esquerda) + folhas(no.direita);
     }
     retorna 0;
 }
 
-função soma(n: Nó?): inteiro {
-    se var nó = n {
-        retorna nó.valor + soma(nó.esquerda) + soma(nó.direita);
+funcao soma(n: No?): inteiro {
+    se var no = n {
+        retorna no.valor + soma(no.esquerda) + soma(no.direita);
     }
     retorna 0;
 }
 
-var topo = novo Nó(8, novo Nó(3, novo Nó(1), novo Nó(6)), novo Nó(10, nulo, novo Nó(14)));
+var topo = novo No(8, novo No(3, novo No(1), novo No(6)), novo No(10, nulo, novo No(14)));
 escreva("folhas:", folhas(topo), "soma:", soma(topo));
 ```
 

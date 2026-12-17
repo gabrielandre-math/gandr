@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Conta {
     saldo: real = 0;
 }

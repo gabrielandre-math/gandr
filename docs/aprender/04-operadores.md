@@ -64,7 +64,7 @@ escreva(10 - 4 - 3);
 
 ## Comparações
 
-`==`, `!=`, `<`, `<=`, `>` e `>=` devolvem `lógico`. Textos são comparados
+`==`, `!=`, `<`, `<=`, `>` e `>=` devolvem `logico`. Textos são comparados
 em ordem alfabética, com maiúsculas antes de minúsculas. As comparações podem
 ser encadeadas como na matemática: `0 <= nota <= 10` quer dizer
 `0 <= nota e nota <= 10`.
@@ -84,7 +84,7 @@ verdadeiro
 
 ## Lógicos
 
-`e`, `ou` e `não` trabalham com `lógico`. Os dois primeiros só avaliam o lado
+`e`, `ou` e `nao` trabalham com `logico`. Os dois primeiros só avaliam o lado
 direito quando precisam: em `x != 0 e 10 / x > 2`, a divisão nem acontece
 quando `x` é zero.
 
@@ -93,7 +93,7 @@ var idade = 20;
 var temIngresso = falso;
 escreva(idade >= 18 e temIngresso);
 escreva(idade >= 18 ou temIngresso);
-escreva(não temIngresso);
+escreva(nao temIngresso);
 
 var x = 0;
 escreva(x != 0 e 10 / x > 2);
@@ -142,7 +142,7 @@ erro[E3002]: divisão por zero
   = saiba mais: gandr explicar E3002
 ```
 
-`e` e `ou` não funcionam com números, só com `lógico`:
+`e` e `ou` não funcionam com números, só com `logico`:
 
 ```gandr erro
 escreva(1 e 2);

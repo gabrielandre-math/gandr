@@ -1,12 +1,12 @@
-para i de 1 até 5 {
+para i de 1 ate 5 {
     escreva(i, fim: " ");
 }
 escreva();
-para i de 10 até 1 passo -3 {
+para i de 10 ate 1 passo -3 {
     escreva(i, fim: " ");
 }
 escreva();
-para i de 5 até 1 {
+para i de 5 ate 1 {
     escreva("não roda");
 }
 escreva("fim");

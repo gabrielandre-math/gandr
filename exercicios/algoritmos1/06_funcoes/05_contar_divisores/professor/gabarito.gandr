@@ -1,6 +1,6 @@
-função divisores(n: inteiro): inteiro {
+funcao divisores(n: inteiro): inteiro {
     var c = 0;
-    para d de 1 até n {
+    para d de 1 ate n {
         se n % d == 0 {
             c += 1;
         }
@@ -8,9 +8,9 @@ função divisores(n: inteiro): inteiro {
     retorna c;
 }
 
-função somaDosDivisoresPróprios(n: inteiro): inteiro {
+funcao somaDosDivisoresProprios(n: inteiro): inteiro {
     var s = 0;
-    para d de 1 até n - 1 {
+    para d de 1 ate n - 1 {
         se n % d == 0 {
             s += d;
         }
@@ -20,8 +20,8 @@ função somaDosDivisoresPróprios(n: inteiro): inteiro {
 
 var n = leia.inteiro();
 escreva(divisores(n));
-se somaDosDivisoresPróprios(n) == n {
+se somaDosDivisoresProprios(n) == n {
     escreva("perfeito");
-} senão {
+} senao {
     escreva("não perfeito");
 }

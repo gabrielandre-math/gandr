@@ -1,9 +1,9 @@
-função éPar(n: inteiro): lógico {
+funcao ePar(n: inteiro): logico {
     se n == 0 { retorna verdadeiro; }
-    retorna éÍmpar(n - 1);
+    retorna eImpar(n - 1);
 }
-função éÍmpar(n: inteiro): lógico {
+funcao eImpar(n: inteiro): logico {
     se n == 0 { retorna falso; }
-    retorna éPar(n - 1);
+    retorna ePar(n - 1);
 }
-escreva(éPar(10), éÍmpar(7), éPar(3));
+escreva(ePar(10), eImpar(7), ePar(3));

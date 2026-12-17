@@ -36,14 +36,14 @@
   },
   "classe estática": {
     "prefix": [
-      "classe estática",
+      "classe estatica",
       "estatica"
     ],
     "body": [
-      "estático classe ${1:Util} {",
-      "\testático ${2:total}: ${3:inteiro} { obter; privado definir; } = ${4:0};",
+      "estatico classe ${1:Util} {",
+      "\testatico ${2:total}: ${3:inteiro} { obter; privado definir; } = ${4:0};",
       "",
-      "\testático ${5:contar}() {",
+      "\testatico ${5:contar}() {",
       "\t\t${1:Util}.${2:total} += 1;",
       "\t}",
       "}"
@@ -118,12 +118,9 @@
     "description": "Declara um registro"
   },
   "enumeração": {
-    "prefix": [
-      "enumeração",
-      "enumeracao"
-    ],
+    "prefix": "enumeracao",
     "body": [
-      "enumeração ${1:Cor} {",
+      "enumeracao ${1:Cor} {",
       "\t${2:Vermelho}, ${3:Verde}, ${4:Azul}",
       "}"
     ],
@@ -145,13 +142,13 @@
   "Pegue com filtro": {
     "prefix": "peguequando",
     "body": [
-      "pegue (${1:erro}: ${2:Erro}) quando ${3:condição} {",
+      "pegue (${1:erro}: ${2:Erro}) quando ${3:condicao} {",
       "\t${0}",
       "}"
     ],
     "description": "Pegue que só trata o erro quando a condição for verdadeira",
     "contexto": [
-      "var condição = verdadeiro;",
+      "var condicao = verdadeiro;",
       "tente {",
       "\tescreva(1);",
       "}"
@@ -160,8 +157,8 @@
   "gerador": {
     "prefix": "gerador",
     "body": [
-      "função ${1:pares}(${2:n}: ${3:inteiro}): Iterável<${4:inteiro}> {",
-      "\tpara i de 0 até ${2:n} {",
+      "funcao ${1:pares}(${2:n}: ${3:inteiro}): Iteravel<${4:inteiro}> {",
+      "\tpara i de 0 ate ${2:n} {",
       "\t\tproduzir ${0:i};",
       "\t}",
       "}"

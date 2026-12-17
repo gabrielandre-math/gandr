@@ -1,12 +1,12 @@
-#nível poo
+#nivel poo
 var a = #{1, 2, 3, 4};
 var b = #{3, 4, 5};
-escreva(a.união(b));
-escreva(a.interseção(b));
-escreva(a.diferença(b));
-escreva(a.diferençaSimétrica(b));
-escreva(#{3, 4}.éSubconjunto(a));
+escreva(a.uniao(b));
+escreva(a.intersecao(b));
+escreva(a.diferenca(b));
+escreva(a.diferencaSimetrica(b));
+escreva(#{3, 4}.eSubconjunto(a));
 a.adicionar(10);
 a.remover(1);
 escreva(a);
-escreva(a.contém(10));
+escreva(a.contem(10));

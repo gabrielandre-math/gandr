@@ -1,38 +1,38 @@
 // espera: saída diferente da esperada em 1 teste
 classe Editor {
-    conteúdo: texto = "";
+    conteudo: texto = "";
     privado passado: texto[] = [];
     privado futuro: texto[] = [];
 
     privado editar(novoTexto: texto) {
-        isto.passado.adicionar(isto.conteúdo);
-        isto.conteúdo = novoTexto;
+        isto.passado.adicionar(isto.conteudo);
+        isto.conteudo = novoTexto;
     }
 
     escrever(p: texto) {
-        isto.editar(se isto.conteúdo == "" { p } senão { isto.conteúdo + " " + p });
+        isto.editar(se isto.conteudo == "" { p } senao { isto.conteudo + " " + p });
     }
 
     apagar() {
-        se isto.conteúdo == "" {
+        se isto.conteudo == "" {
             retorna;
         }
-        var palavras = isto.conteúdo.dividir(" ");
-        palavras.removerÚltimo();
+        var palavras = isto.conteudo.dividir(" ");
+        palavras.removerUltimo();
         isto.editar(palavras.juntar(" "));
     }
 
     desfazer() {
-        se não isto.passado.vazio() {
-            isto.futuro.adicionar(isto.conteúdo);
-            isto.conteúdo = isto.passado.removerÚltimo();
+        se nao isto.passado.vazio() {
+            isto.futuro.adicionar(isto.conteudo);
+            isto.conteudo = isto.passado.removerUltimo();
         }
     }
 
     refazer() {
-        se não isto.futuro.vazio() {
-            isto.passado.adicionar(isto.conteúdo);
-            isto.conteúdo = isto.futuro.removerÚltimo();
+        se nao isto.futuro.vazio() {
+            isto.passado.adicionar(isto.conteudo);
+            isto.conteudo = isto.futuro.removerUltimo();
         }
     }
 }
@@ -46,7 +46,7 @@ enquanto linha != "fim" {
         caso "apaga": ed.apagar();
         caso "desfaz": ed.desfazer();
         caso "refaz": ed.refazer();
-        padrão: escreva("[${ed.conteúdo}]");
+        padrao: escreva("[${ed.conteudo}]");
     }
     linha = leia();
 }

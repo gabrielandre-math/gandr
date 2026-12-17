@@ -2,9 +2,9 @@
 // laço termina sem `sustar`.
 var v = [3, 8, 12, 5, 20];
 
-var achou = para cada x em v { se x > 10 { sustar x; } } senão { -1 };
+var achou = para cada x em v { se x > 10 { sustar x; } } senao { -1 };
 escreva(achou);
-var nada = para cada x em v { se x > 100 { sustar x; } } senão { -1 };
+var nada = para cada x em v { se x > 100 { sustar x; } } senao { -1 };
 escreva(nada);
 escreva(achou + 1);
 
@@ -18,14 +18,14 @@ var i = 0;
 var primeiro_par = enquanto i < 10 {
     i += 1;
     se i % 2 == 0 e i > 3 { sustar i; }
-} senão { 0 };
+} senao { 0 };
 escreva(primeiro_par);
 var q = fazer {
     sustar "de dentro";
-} enquanto falso senão { "do senão" };
+} enquanto falso senao { "do senão" };
 escreva(q);
 var n = 0;
-var w = repita { n += 1; } até n == 3 senão { n * 100 };
+var w = repita { n += 1; } ate n == 3 senao { n * 100 };
 escreva(w);
 
 // rótulo: sai do laço de fora com o valor
@@ -33,27 +33,27 @@ var par = externo: para cada a em [1, 2, 3] {
     para cada b em [4, 5, 6] {
         se a * b == 10 { sustar externo (a, b); }
     }
-} senão { (0, 0) };
+} senao { (0, 0) };
 escreva(par);
 
 // `retorna` com um laço como valor
-função posição(xs: inteiro[], alvo: inteiro): inteiro {
-    retorna para cada k em 0..tamanho(xs) { se xs[k] == alvo { sustar k; } } senão { -1 };
+funcao posicao(xs: inteiro[], alvo: inteiro): inteiro {
+    retorna para cada k em 0..tamanho(xs) { se xs[k] == alvo { sustar k; } } senao { -1 };
 }
-escreva(posição(v, 5), posição(v, 7));
+escreva(posicao(v, 5), posicao(v, 7));
 
 // `sustar` sem valor: o valor é nulo e o `senão` não roda
-var parou = para cada x em v { se x == 8 { sustar; } } senão { 0 };
+var parou = para cada x em v { se x == 8 { sustar; } } senao { 0 };
 escreva(parou);
 
 // dentro de uma expressão maior
-escreva("primeiro acima de 4: " + texto(para cada x em v { se x > 4 { sustar x; } } senão { 0 }));
+escreva("primeiro acima de 4: " + texto(para cada x em v { se x > 4 { sustar x; } } senao { 0 }));
 
 // o `senão` só roda quando o laço acaba sem `sustar`
-função aviso(): inteiro {
+funcao aviso(): inteiro {
     escreva("rodou o senão");
     retorna 0;
 }
-var r1 = para cada x em v { se x == 12 { sustar x; } } senão { aviso() };
-var r2 = para cada x em v { se x == 99 { sustar x; } } senão { aviso() };
+var r1 = para cada x em v { se x == 12 { sustar x; } } senao { aviso() };
+var r2 = para cada x em v { se x == 99 { sustar x; } } senao { aviso() };
 escreva(r1, r2);

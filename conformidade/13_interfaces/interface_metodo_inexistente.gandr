@@ -1,8 +1,8 @@
-#nível poo
+#nivel poo
 interface Animal { som(): texto; }
-classe Cão implementa Animal {
+classe Cao implementa Animal {
     som(): texto { retorna "au"; }
     buscar(): texto { retorna "bolinha"; }
 }
-var a: Animal = novo Cão();
+var a: Animal = novo Cao();
 escreva(a.buscar());

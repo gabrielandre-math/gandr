@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 importar arquivos;
 tente {
     escreva(arquivos.ler("nao/existe/mesmo.txt"));

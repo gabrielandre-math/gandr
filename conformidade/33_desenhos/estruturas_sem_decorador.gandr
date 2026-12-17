@@ -23,7 +23,7 @@ classe ArvoreBusca {
                     retorna;
                 }
                 atual = atual.esquerda!;
-            } senão {
+            } senao {
                 se atual.direita == nulo {
                     atual.direita = novo No(v);
                     retorna;

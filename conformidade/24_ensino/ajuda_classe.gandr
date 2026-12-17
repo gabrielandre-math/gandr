@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 /// Uma conta bancária simples.
 /// O saldo nunca fica negativo.
 classe Conta {
@@ -11,12 +11,12 @@ classe Conta {
     saldoAtual(): real { retorna isto.saldo; }
 }
 
-classe Poupança herda Conta {
+classe Poupanca herda Conta {
     taxa: real = 0.005;
 }
 
 /// Soma os elementos do vetor.
-função total(v: real[]): real {
+funcao total(v: real[]): real {
     retorna v.somar();
 }
 

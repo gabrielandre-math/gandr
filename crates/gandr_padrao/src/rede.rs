@@ -403,7 +403,7 @@ impl ValorNativo for RespostaV {
             "ok" => Valor::Logico((200..300).contains(&self.estado)),
             "url" => v_texto(&self.url),
             "corpo" => v_texto(self.texto()),
-            "cabeçalhos" => novo_dic(
+            "cabecalhos" => novo_dic(
                 self.cabecalhos
                     .iter()
                     .map(|(k, v)| (k.to_ascii_lowercase(), v_texto(v)))
@@ -1179,6 +1179,7 @@ fn montar_resposta(v: &Valor) -> Resultado<Vec<u8>> {
             }
             cabecalhos = cabecalhos_de(
                 obter_do_dic(&d, "cabeçalhos")
+                    .or_else(|| obter_do_dic(&d, "cabecalhos"))
                     .as_ref()
                     .filter(|x| !matches!(x, Valor::Nulo)),
             )?;
@@ -1312,7 +1313,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         "rede.atualizar" => |vm, a| requisicao(vm, "PUT", a, true),
         "rede.modificar" => |vm, a| requisicao(vm, "PATCH", a, true),
         "rede.remover" => |vm, a| requisicao(vm, "DELETE", a, false),
-        "rede.requisição" => |vm, a| {
+        "rede.requisicao" => |vm, a| {
             let metodo = texto(a, 0)?.to_string();
             requisicao(vm, &metodo, &a[1.min(a.len())..], true)
         },
@@ -1367,7 +1368,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "rede.codificarUrl" => |_, a| Ok(v_texto(codificar(&texto(a, 0)?))),
         "rede.decodificarUrl" => |_, a| Ok(v_texto(decodificar(&texto(a, 0)?))),
-        "rede.codificarFormulário" => |_, a| {
+        "rede.codificarFormulario" => |_, a| {
             let d = crate::dic(a, 0)?;
             let partes: Vec<String> = d
                 .borrow()
@@ -1384,8 +1385,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(v_texto(partes.join("&")))
         },
         "rede.mensagemDoEstado" => |_, a| Ok(v_texto(mensagem_do_estado(int(a, 0)?))),
-        "rede.disponível" => |vm, _| Ok(Valor::Logico(vm.ambiente.rede_permitida())),
-        "rede.httpsDisponível" => |vm, _| Ok(Valor::Logico(curl_existe(vm))),
+        "rede.disponivel" => |vm, _| Ok(Valor::Logico(vm.ambiente.rede_permitida())),
+        "rede.httpsDisponivel" => |vm, _| Ok(Valor::Logico(curl_existe(vm))),
         _ => return None,
     })
 }
@@ -1399,7 +1400,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let t = com::<RespostaV, _>(a, 0, "uma resposta", |r| Ok(r.texto()))?;
             Ok(crate::formatos::para_valor(crate::formatos::ler_json(&t)?))
         },
-        (Receptor::Resposta, "cabeçalho") => |_, a| {
+        (Receptor::Resposta, "cabecalho") => |_, a| {
             let nome = texto(a, 1)?;
             com::<RespostaV, _>(a, 0, "uma resposta", |r| {
                 Ok(r.cabecalho(&nome).map(v_texto).unwrap_or(Valor::Nulo))
@@ -1488,7 +1489,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         (Receptor::ClienteHttp, "atualizar") => |vm, a| pelo_cliente(vm, "PUT", a, true),
         (Receptor::ClienteHttp, "modificar") => |vm, a| pelo_cliente(vm, "PATCH", a, true),
         (Receptor::ClienteHttp, "remover") => |vm, a| pelo_cliente(vm, "DELETE", a, false),
-        (Receptor::ClienteHttp, "cabeçalho") => |_, a| {
+        (Receptor::ClienteHttp, "cabecalho") => |_, a| {
             let k = texto(a, 1)?.to_string();
             let v = texto(a, 2)?.to_string();
             com::<ClienteV, _>(a, 0, "um cliente HTTP", |c| {

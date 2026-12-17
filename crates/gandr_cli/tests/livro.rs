@@ -119,6 +119,48 @@ fn casos<'a>(arquivo: &str, bs: &'a [Bloco]) -> Vec<Caso<'a>> {
     r
 }
 
+/// Blocos de saída a regravar com `GANDR_ATUALIZAR=1`: arquivo, linha da cerca e texto novo.
+static TROCAS: std::sync::Mutex<Vec<(String, usize, String)>> = std::sync::Mutex::new(Vec::new());
+
+fn atualizar(arquivo: &str, linha: usize, novo: &str) -> bool {
+    if std::env::var_os("GANDR_ATUALIZAR").is_none() {
+        return false;
+    }
+    TROCAS
+        .lock()
+        .unwrap()
+        .push((arquivo.to_string(), linha, normalizar(novo)));
+    true
+}
+
+/// Regrava os blocos guardados em `TROCAS`, de baixo para cima em cada arquivo.
+fn regravar(pasta: &Path) {
+    let mut trocas = std::mem::take(&mut *TROCAS.lock().unwrap());
+    trocas.sort_by(|a, b| (&a.0, std::cmp::Reverse(a.1)).cmp(&(&b.0, std::cmp::Reverse(b.1))));
+    for (arquivo, linha, novo) in trocas {
+        let caminho = pasta.join(&arquivo);
+        let md = std::fs::read_to_string(&caminho).unwrap();
+        let mut linhas: Vec<String> = md.lines().map(String::from).collect();
+        let cerca = linhas[linha - 1].trim_start();
+        let n = cerca.chars().take_while(|c| *c == '`').count();
+        let cerca = "`".repeat(n);
+        let fim = (linha..linhas.len())
+            .find(|&i| linhas[i].trim() == cerca)
+            .expect("bloco fechado");
+        let novas: Vec<String> = if novo.is_empty() {
+            Vec::new()
+        } else {
+            novo.lines().map(String::from).collect()
+        };
+        linhas.splice(linha..fim, novas);
+        let mut texto = linhas.join("\n");
+        if md.ends_with('\n') {
+            texto.push('\n');
+        }
+        std::fs::write(&caminho, texto).unwrap();
+    }
+}
+
 fn rodar(c: &Caso, pasta: &Path) -> Result<(), String> {
     let atributos: Vec<&str> = c.programa.info.split_whitespace().skip(1).collect();
     if let Some(caminho) = atributos.iter().find_map(|a| a.strip_prefix("arquivo=")) {
@@ -161,7 +203,7 @@ fn rodar(c: &Caso, pasta: &Path) -> Result<(), String> {
         });
     }
     if let Some(s) = c.saida {
-        if normalizar(&s.texto) != normalizar(&out) {
+        if normalizar(&s.texto) != normalizar(&out) && !atualizar(&c.arquivo, s.linha, &out) {
             return Err(format!(
                 "a saída mudou.\n--- no livro (linha {}):\n{}\n--- agora:\n{}",
                 s.linha, s.texto, out
@@ -169,7 +211,7 @@ fn rodar(c: &Caso, pasta: &Path) -> Result<(), String> {
         }
     }
     if let Some(e) = c.erro {
-        if normalizar(&e.texto) != normalizar(&err) {
+        if normalizar(&e.texto) != normalizar(&err) && !atualizar(&c.arquivo, e.linha, &err) {
             return Err(format!(
                 "a mensagem de erro mudou.\n--- no livro (linha {}):\n{}\n--- agora:\n{}",
                 e.linha, e.texto, err
@@ -209,6 +251,7 @@ fn todo_codigo_do_livro_roda() {
         }
     }
     let _ = std::fs::remove_dir_all(&tmp);
+    regravar(&pasta_livro);
     assert!(
         falhas.is_empty(),
         "{} de {total} blocos do livro falharam:\n\n{}",

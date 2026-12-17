@@ -1,8 +1,8 @@
 // aluno: Elaine Rocha
-importar aleatório;
+importar aleatorio;
 var n = leia.inteiro();
 var maior = leia.inteiro();
-para i de 2 até n {
+para i de 2 ate n {
     var x = leia.inteiro();
     se x > maior { maior = x; }
 }

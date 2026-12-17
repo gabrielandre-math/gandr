@@ -1,13 +1,13 @@
-importar { Aplicação, Requisição, Resposta, json } de "web";
+importar { Aplicacao, Requisicao, Resposta, json } de "web";
 
-var notas: dicionário<texto, real> = {:};
-var app = novo Aplicação();
-app.enviar("/notas", função(req: Requisição): Resposta {
-    var f = req.formulário();
+var notas: dicionario<texto, real> = {:};
+var app = novo Aplicacao();
+app.enviar("/notas", funcao(req: Requisicao): Resposta {
+    var f = req.formulario();
     notas[f["aluno"]] = real(f["nota"]);
     retorna json({"guardadas": notas.tamanho()}, 201);
 });
-app.enviar("/api/notas", função(req: Requisição): Resposta {
+app.enviar("/api/notas", funcao(req: Requisicao): Resposta {
     var d: qualquer = req.json();
     notas[d["aluno"]] = d["nota"];
     retorna json(notas);
@@ -17,5 +17,5 @@ app.obter("/api/notas", req => json(notas));
 escreva(app.simular("POST", "/notas", "aluno=Ana+Souza&nota=9.5").corpo);
 escreva(app.simular("POST", "/api/notas", "{\"aluno\": \"Bruno\", \"nota\": 7.0}").corpo);
 var r = app.simular("GET", "/api/notas");
-escreva(r.estado, r.cabeçalhos["Content-Type"]);
+escreva(r.estado, r.cabecalhos["Content-Type"]);
 escreva(r.corpo);

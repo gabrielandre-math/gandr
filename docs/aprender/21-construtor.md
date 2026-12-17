@@ -10,7 +10,7 @@ receber os valores obrigatórios e de recusar os inválidos, para que nunca
 exista um objeto em estado errado.
 
 ```gandr
-classe Fração {
+classe Fracao {
     num: inteiro;
     den: inteiro;
 
@@ -26,8 +26,8 @@ classe Fração {
         isto.den = den / a;
     }
 
-    somar(outra: Fração): Fração {
-        retorna novo Fração(isto.num * outra.den + outra.num * isto.den, isto.den * outra.den);
+    somar(outra: Fracao): Fracao {
+        retorna novo Fracao(isto.num * outra.den + outra.num * isto.den, isto.den * outra.den);
     }
 
     paraTexto(): texto {
@@ -35,16 +35,16 @@ classe Fração {
     }
 }
 
-var meio = novo Fração(1, 2);
-var terço = novo Fração(1, 3);
-escreva(meio.somar(terço), novo Fração(6, 8), novo Fração(5));
+var meio = novo Fracao(1, 2);
+var terco = novo Fracao(1, 3);
+escreva(meio.somar(terco), novo Fracao(6, 8), novo Fracao(5));
 ```
 
 ```saida
 5/6 3/4 5/1
 ```
 
-O construtor simplifica a fração na criação, então todo objeto `Fração` já
+O construtor simplifica a fração na criação, então todo objeto `Fracao` já
 está na forma reduzida. O `den: inteiro = 1` deixa criar uma fração inteira
 só com o numerador.
 
@@ -90,7 +90,7 @@ Quando o construtor falha, o objeto não chega a existir. Quem criou pode
 tratar o erro com `tente`.
 
 ```gandr
-classe Relógio {
+classe Relogio {
     horas: inteiro;
     minutos: inteiro;
 
@@ -104,7 +104,7 @@ classe Relógio {
 }
 
 tente {
-    var r = novo Relógio(25, 0);
+    var r = novo Relogio(25, 0);
     escreva(r.horas);
 } pegue (erro) {
     escreva(erro.mensagem);

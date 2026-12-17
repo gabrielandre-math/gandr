@@ -7,27 +7,27 @@
 // intermediários e sessões que uma requisição de verdade. É assim que ele
 // roda nos testes e no editor web, onde a rede não está disponível.
 importar sistema;
-importar { criarAplicação } de "tarefas";
+importar { criarAplicacao } de "tarefas";
 
-var app = criarAplicação("Ana");
+var app = criarAplicacao("Ana");
 var porta = sistema.argumento("porta") ?? "";
 
 se porta != "" {
     app.registrar = verdadeiro;
-    var máximo = inteiro(sistema.argumento("maximo") ?? "-1");
+    var maximo = inteiro(sistema.argumento("maximo") ?? "-1");
     escreva("Servindo em http://127.0.0.1:${porta} (Ctrl+C para parar)");
-    app.ouvir(inteiro(porta), máximo);
-} senão {
+    app.ouvir(inteiro(porta), maximo);
+} senao {
     var r = app.simular("GET", "/api/tarefas");
     escreva(r, r.corpo);
     r = app.simular("POST", "/api/tarefas", "{\"título\": \"revisar o trabalho\"}");
     escreva(r, r.corpo);
     r = app.simular("POST", "/tarefas", "t%C3%ADtulo=comprar+caf%C3%A9");
-    escreva(r, "vai para", r.cabeçalhos["Location"]);
-    var cookie = r.cabeçalhos["Set-Cookie"].partição(";").0;
+    escreva(r, "vai para", r.cabecalhos["Location"]);
+    var cookie = r.cabecalhos["Set-Cookie"].particao(";").0;
     r = app.simular("GET", "/", "", {"Cookie": cookie});
     para linha em r.texto().linhas() {
-        se linha.contém("aviso") ou linha.contém("pendente") {
+        se linha.contem("aviso") ou linha.contem("pendente") {
             escreva(linha.aparar());
         }
     }

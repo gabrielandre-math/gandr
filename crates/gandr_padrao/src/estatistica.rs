@@ -545,9 +545,9 @@ fn histograma(v: &[f64], classes: Option<i64>, largura: i64) -> Resultado<String
 
 pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
     Some(match nome {
-        "estatística.média" => |_, a| Ok(Valor::Real(media(&dados(a, 0, 1, "média")?))),
-        "estatística.médiaPonderada" => |_, a| {
-            let v = dados(a, 0, 1, "médiaPonderada")?;
+        "estatistica.media" => |_, a| Ok(Valor::Real(media(&dados(a, 0, 1, "media")?))),
+        "estatistica.mediaPonderada" => |_, a| {
+            let v = dados(a, 0, 1, "mediaPonderada")?;
             let p = numeros(a, 1, "os pesos")?;
             if p.len() != v.len() {
                 return Err(invalida(format!(
@@ -564,8 +564,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 v.iter().zip(&p).map(|(x, w)| x * w).sum::<f64>() / total,
             ))
         },
-        "estatística.médiaGeométrica" => |_, a| {
-            let v = dados(a, 0, 1, "médiaGeométrica")?;
+        "estatistica.mediaGeometrica" => |_, a| {
+            let v = dados(a, 0, 1, "mediaGeometrica")?;
             if v.iter().any(|x| *x <= 0.0) {
                 return Err(invalida(
                     "a média geométrica só vale para valores positivos",
@@ -575,8 +575,8 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 (v.iter().map(|x| x.ln()).sum::<f64>() / v.len() as f64).exp(),
             ))
         },
-        "estatística.médiaHarmônica" => |_, a| {
-            let v = dados(a, 0, 1, "médiaHarmônica")?;
+        "estatistica.mediaHarmonica" => |_, a| {
+            let v = dados(a, 0, 1, "mediaHarmonica")?;
             if v.iter().any(|x| *x <= 0.0) {
                 return Err(invalida("a média harmônica só vale para valores positivos"));
             }
@@ -584,11 +584,11 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 v.len() as f64 / v.iter().map(|x| 1.0 / x).sum::<f64>(),
             ))
         },
-        "estatística.mediana" => |_, a| Ok(Valor::Real(mediana(&dados(a, 0, 1, "mediana")?))),
-        "estatística.moda" => |_, a| {
+        "estatistica.mediana" => |_, a| Ok(Valor::Real(mediana(&dados(a, 0, 1, "mediana")?))),
+        "estatistica.moda" => |_, a| {
             let v = itens_quaisquer(a, 0)?;
             if v.is_empty() {
-                return Err(vazia("estatística.moda"));
+                return Err(vazia("estatistica.moda"));
             }
             let c = contagens(&v);
             let maior = c.iter().map(|(_, n)| *n).max().unwrap_or(0);
@@ -599,34 +599,34 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        "estatística.amplitude" => |_, a| {
+        "estatistica.amplitude" => |_, a| {
             let s = ordenados(&dados(a, 0, 1, "amplitude")?);
             Ok(Valor::Real(s[s.len() - 1] - s[0]))
         },
-        "estatística.mínimo" => |_, a| Ok(Valor::Real(ordenados(&dados(a, 0, 1, "mínimo")?)[0])),
-        "estatística.máximo" => |_, a| {
-            let s = ordenados(&dados(a, 0, 1, "máximo")?);
+        "estatistica.minimo" => |_, a| Ok(Valor::Real(ordenados(&dados(a, 0, 1, "minimo")?)[0])),
+        "estatistica.maximo" => |_, a| {
+            let s = ordenados(&dados(a, 0, 1, "maximo")?);
             Ok(Valor::Real(s[s.len() - 1]))
         },
-        "estatística.soma" => |_, a| Ok(Valor::Real(numeros(a, 0, "os valores")?.iter().sum())),
-        "estatística.variância" => |_, a| {
-            let v = dados(a, 0, 1, "variância")?;
-            variancia(&v, populacao(a, 1)?, "variância").map(Valor::Real)
+        "estatistica.soma" => |_, a| Ok(Valor::Real(numeros(a, 0, "os valores")?.iter().sum())),
+        "estatistica.variancia" => |_, a| {
+            let v = dados(a, 0, 1, "variancia")?;
+            variancia(&v, populacao(a, 1)?, "variancia").map(Valor::Real)
         },
-        "estatística.desvioPadrão" => |_, a| {
-            let v = dados(a, 0, 1, "desvioPadrão")?;
-            variancia(&v, populacao(a, 1)?, "desvioPadrão").map(|x| Valor::Real(x.sqrt()))
+        "estatistica.desvioPadrao" => |_, a| {
+            let v = dados(a, 0, 1, "desvioPadrao")?;
+            variancia(&v, populacao(a, 1)?, "desvioPadrao").map(|x| Valor::Real(x.sqrt()))
         },
-        "estatística.variânciaPopulacional" => |_, a| {
-            let v = dados(a, 0, 1, "variânciaPopulacional")?;
-            variancia(&v, true, "variânciaPopulacional").map(Valor::Real)
+        "estatistica.varianciaPopulacional" => |_, a| {
+            let v = dados(a, 0, 1, "varianciaPopulacional")?;
+            variancia(&v, true, "varianciaPopulacional").map(Valor::Real)
         },
-        "estatística.desvioPadrãoPopulacional" => |_, a| {
-            let v = dados(a, 0, 1, "desvioPadrãoPopulacional")?;
-            variancia(&v, true, "desvioPadrãoPopulacional").map(|x| Valor::Real(x.sqrt()))
+        "estatistica.desvioPadraoPopulacional" => |_, a| {
+            let v = dados(a, 0, 1, "desvioPadraoPopulacional")?;
+            variancia(&v, true, "desvioPadraoPopulacional").map(|x| Valor::Real(x.sqrt()))
         },
-        "estatística.coeficienteDeVariação" => |_, a| {
-            let v = dados(a, 0, 2, "coeficienteDeVariação")?;
+        "estatistica.coeficienteDeVariacao" => |_, a| {
+            let v = dados(a, 0, 2, "coeficienteDeVariacao")?;
             let m = media(&v);
             if m == 0.0 {
                 return Err(invalida(
@@ -634,16 +634,16 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 ));
             }
             Ok(Valor::Real(
-                variancia(&v, false, "coeficienteDeVariação")?.sqrt() / m,
+                variancia(&v, false, "coeficienteDeVariacao")?.sqrt() / m,
             ))
         },
-        "estatística.erroPadrão" => |_, a| {
-            let v = dados(a, 0, 2, "erroPadrão")?;
+        "estatistica.erroPadrao" => |_, a| {
+            let v = dados(a, 0, 2, "erroPadrao")?;
             Ok(Valor::Real(
-                (variancia(&v, false, "erroPadrão")? / v.len() as f64).sqrt(),
+                (variancia(&v, false, "erroPadrao")? / v.len() as f64).sqrt(),
             ))
         },
-        "estatística.percentil" => |_, a| {
+        "estatistica.percentil" => |_, a| {
             let v = dados(a, 0, 1, "percentil")?;
             let p = real(a, 1)?;
             if !(0.0..=100.0).contains(&p) {
@@ -654,18 +654,18 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real(percentil(&ordenados(&v), p)))
         },
-        "estatística.quartis" => |_, a| {
+        "estatistica.quartis" => |_, a| {
             let s = ordenados(&dados(a, 0, 1, "quartis")?);
             Ok(reais([25.0, 50.0, 75.0].map(|p| percentil(&s, p))))
         },
-        "estatística.intervaloInterquartil" => |_, a| {
+        "estatistica.intervaloInterquartil" => |_, a| {
             let s = ordenados(&dados(a, 0, 1, "intervaloInterquartil")?);
             Ok(Valor::Real(percentil(&s, 75.0) - percentil(&s, 25.0)))
         },
-        "estatística.discrepantes" => |_, a| {
+        "estatistica.discrepantes" => |_, a| {
             let v = itens(a, 0, "os valores")?;
             if v.is_empty() {
-                return Err(vazia("estatística.discrepantes"));
+                return Err(vazia("estatistica.discrepantes"));
             }
             let s = ordenados(&v.iter().map(num).collect::<Vec<_>>());
             let (q1, q3) = (percentil(&s, 25.0), percentil(&s, 75.0));
@@ -677,7 +677,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     .collect(),
             ))
         },
-        "estatística.resumo" => |_, a| {
+        "estatistica.resumo" => |_, a| {
             let v = dados(a, 0, 1, "resumo")?;
             let s = ordenados(&v);
             let dp = if v.len() > 1 {
@@ -696,7 +696,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 ("desvioPadrão", dp),
             ]))
         },
-        "estatística.assimetria" => |_, a| {
+        "estatistica.assimetria" => |_, a| {
             let v = dados(a, 0, 3, "assimetria")?;
             let n = v.len() as f64;
             let s = variancia(&v, false, "assimetria")?.sqrt();
@@ -709,7 +709,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let soma: f64 = v.iter().map(|x| ((x - m) / s).powi(3)).sum();
             Ok(Valor::Real(n / ((n - 1.0) * (n - 2.0)) * soma))
         },
-        "estatística.curtose" => |_, a| {
+        "estatistica.curtose" => |_, a| {
             let v = dados(a, 0, 4, "curtose")?;
             let n = v.len() as f64;
             let s = variancia(&v, false, "curtose")?.sqrt();
@@ -725,22 +725,22 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                     - 3.0 * (n - 1.0) * (n - 1.0) / ((n - 2.0) * (n - 3.0)),
             ))
         },
-        "estatística.covariância" => |_, a| {
+        "estatistica.covariancia" => |_, a| {
             let pop = populacao(a, 2)?;
-            let (x, y) = par(a, if pop { 1 } else { 2 }, "covariância")?;
+            let (x, y) = par(a, if pop { 1 } else { 2 }, "covariancia")?;
             Ok(Valor::Real(covariancia(&x, &y, pop)))
         },
-        "estatística.correlação" => |_, a| {
-            let (x, y) = par(a, 2, "correlação")?;
+        "estatistica.correlacao" => |_, a| {
+            let (x, y) = par(a, 2, "correlacao")?;
             pearson(&x, &y).map(Valor::Real)
         },
-        "estatística.spearman" => |_, a| {
+        "estatistica.spearman" => |_, a| {
             let (x, y) = par(a, 2, "spearman")?;
             pearson(&postos(&x), &postos(&y)).map(Valor::Real)
         },
-        "estatística.postos" => |_, a| Ok(reais(postos(&numeros(a, 0, "os valores")?))),
-        "estatística.regressão" => |_, a| {
-            let (x, y) = par(a, 2, "regressão")?;
+        "estatistica.postos" => |_, a| Ok(reais(postos(&numeros(a, 0, "os valores")?))),
+        "estatistica.regressao" => |_, a| {
+            let (x, y) = par(a, 2, "regressao")?;
             let (b, c, r2) = regressao(&x, &y)?;
             Ok(dicionario(vec![
                 ("inclinação", Valor::Real(b)),
@@ -748,24 +748,24 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 ("r2", Valor::Real(r2)),
             ]))
         },
-        "estatística.inclinação" => |_, a| {
-            let (x, y) = par(a, 2, "inclinação")?;
+        "estatistica.inclinacao" => |_, a| {
+            let (x, y) = par(a, 2, "inclinacao")?;
             Ok(Valor::Real(regressao(&x, &y)?.0))
         },
-        "estatística.intercepto" => |_, a| {
+        "estatistica.intercepto" => |_, a| {
             let (x, y) = par(a, 2, "intercepto")?;
             Ok(Valor::Real(regressao(&x, &y)?.1))
         },
-        "estatística.determinação" => |_, a| {
-            let (x, y) = par(a, 2, "determinação")?;
+        "estatistica.determinacao" => |_, a| {
+            let (x, y) = par(a, 2, "determinacao")?;
             Ok(Valor::Real(regressao(&x, &y)?.2))
         },
-        "estatística.prever" => |_, a| {
+        "estatistica.prever" => |_, a| {
             let (x, y) = par(a, 2, "prever")?;
             let (b, c, _) = regressao(&x, &y)?;
             Ok(Valor::Real(c + b * real(a, 2)?))
         },
-        "estatística.zEscore" => |_, a| {
+        "estatistica.zEscore" => |_, a| {
             let d = real(a, 2)?;
             if d <= 0.0 {
                 return Err(invalida(format!(
@@ -775,7 +775,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Real((real(a, 0)? - real(a, 1)?) / d))
         },
-        "estatística.zEscores" | "estatística.padronizar" => |_, a| {
+        "estatistica.zEscores" | "estatistica.padronizar" => |_, a| {
             let v = dados(a, 0, 2, "zEscores")?;
             let m = media(&v);
             let s = variancia(&v, false, "zEscores")?.sqrt();
@@ -786,7 +786,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(reais(v.iter().map(|x| (x - m) / s)))
         },
-        "estatística.normalizar" => |_, a| {
+        "estatistica.normalizar" => |_, a| {
             let v = numeros(a, 0, "os valores")?;
             if v.is_empty() {
                 return Ok(Valor::vetor(Vec::new()));
@@ -801,15 +801,15 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
                 }
             })))
         },
-        "estatística.normal" => |_, a| {
+        "estatistica.normal" => |_, a| {
             let (m, s) = media_desvio(a, 1)?;
             Ok(Valor::Real(normal_densidade((real(a, 0)? - m) / s) / s))
         },
-        "estatística.normalAcumulada" => |_, a| {
+        "estatistica.normalAcumulada" => |_, a| {
             let (m, s) = media_desvio(a, 1)?;
             Ok(Valor::Real(normal_acumulada((real(a, 0)? - m) / s)))
         },
-        "estatística.normalInversa" => |_, a| {
+        "estatistica.normalInversa" => |_, a| {
             let p = real(a, 0)?;
             if !(p > 0.0 && p < 1.0) {
                 return Err(invalida(format!(
@@ -820,7 +820,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let (m, s) = media_desvio(a, 1)?;
             Ok(Valor::Real(m + s * normal_inversa(p)))
         },
-        "estatística.binomial" => |_, a| {
+        "estatistica.binomial" => |_, a| {
             let (k, n, p) = (int(a, 0)?, int(a, 1)?, prob(real(a, 2)?)?);
             if n < 0 {
                 return Err(invalida("o número de tentativas não pode ser negativo"));
@@ -828,7 +828,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             limite_contagem(n, "número de tentativas")?;
             Ok(Valor::Real(binomial(k, n, p)))
         },
-        "estatística.binomialAcumulada" => |_, a| {
+        "estatistica.binomialAcumulada" => |_, a| {
             let (k, n, p) = (int(a, 0)?, int(a, 1)?, prob(real(a, 2)?)?);
             if n < 0 {
                 return Err(invalida("o número de tentativas não pode ser negativo"));
@@ -837,7 +837,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let s: f64 = (0..=k.min(n)).map(|i| binomial(i, n, p)).sum();
             Ok(Valor::Real(s.min(1.0)))
         },
-        "estatística.poisson" => |_, a| {
+        "estatistica.poisson" => |_, a| {
             let (k, l) = (int(a, 0)?, real(a, 1)?);
             if l < 0.0 {
                 return Err(invalida("a média lambda não pode ser negativa"));
@@ -845,7 +845,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             limite_contagem(k, "k")?;
             Ok(Valor::Real(poisson(k, l)))
         },
-        "estatística.poissonAcumulada" => |_, a| {
+        "estatistica.poissonAcumulada" => |_, a| {
             let (k, l) = (int(a, 0)?, real(a, 1)?);
             if l < 0.0 {
                 return Err(invalida("a média lambda não pode ser negativa"));
@@ -854,7 +854,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             let s: f64 = (0..=k).map(|i| poisson(i, l)).sum();
             Ok(Valor::Real(s.min(1.0)))
         },
-        "estatística.frequências" => |_, a| {
+        "estatistica.frequencias" => |_, a| {
             let v = itens_quaisquer(a, 0)?;
             let mut d = Dic::default();
             for (x, c) in contagens(&v) {
@@ -864,14 +864,14 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Dicionario(Rc::new(RefCell::new(d))))
         },
-        "estatística.tabelaDeFrequências" => |_, a| {
+        "estatistica.tabelaDeFrequencias" => |_, a| {
             let v = itens_quaisquer(a, 0)?;
             if v.is_empty() {
-                return Err(vazia("estatística.tabelaDeFrequências"));
+                return Err(vazia("estatistica.tabelaDeFrequencias"));
             }
             Ok(v_texto(tabela_frequencias(&v)))
         },
-        "estatística.histograma" => |_, a| {
+        "estatistica.histograma" => |_, a| {
             let v = dados(a, 0, 1, "histograma")?;
             let classes = arg(a, 1).map(|_| int(a, 1)).transpose()?;
             let largura = arg(a, 2).map(|_| int(a, 2)).transpose()?.unwrap_or(40);

@@ -1,8 +1,8 @@
 // `se ... então ... senão ... fimse` e `escolha ... fimescolha`, como no VisuAlg.
-função classificar(nota: real): texto {
-    se nota >= 7 então
+funcao classificar(nota: real): texto {
+    se nota >= 7 entao
         retorna "aprovado";
-    senão
+    senao
         se nota >= 5 entao
             retorna "recuperação";
         fimse

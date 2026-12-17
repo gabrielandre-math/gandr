@@ -122,7 +122,7 @@ impl<'a> Emissor<'a> {
                 ));
             }
             TipoClasse::Extensao => {
-                let cod = self.ainda_nao("a `extensão`", c.span);
+                let cod = self.ainda_nao("a `extensao`", c.span);
                 self.linha(format!("// {}", cod.s));
             }
         }
@@ -277,12 +277,12 @@ impl<'a> Emissor<'a> {
                         nome: c.nome.nome.as_str().into(),
                         args: Vec::new(),
                     }),
-                    "dispersão",
+                    "dispersao",
                     None,
                 )
                 .is_some_and(|f| f.params.len() <= 1);
             let hash = if dispersao {
-                let m = self.nome_metodo_chamado("dispersão");
+                let m = self.nome_metodo_chamado("dispersao");
                 if java {
                     format!("Long.hashCode(this.{m}())")
                 } else {
@@ -613,7 +613,7 @@ impl<'a> Emissor<'a> {
                 continue;
             };
             match n.as_str() {
-                "Iterador" if nome == "próximo" && !argumentos.is_empty() => ret = true,
+                "Iterador" if nome == "proximo" && !argumentos.is_empty() => ret = true,
                 _ => {}
             }
             let Some(info) = self.classes.get(n.as_str()) else {

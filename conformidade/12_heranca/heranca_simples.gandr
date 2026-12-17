@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Animal {
     nome: texto;
     construtor(nome: texto) { isto.nome = nome; }

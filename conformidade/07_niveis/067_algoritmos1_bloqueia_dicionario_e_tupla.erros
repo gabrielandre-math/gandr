@@ -1,10 +1,10 @@
-erro[E2050]: dicionário não faz parte de Algoritmos 1
+erro[E2050]: dicionario não faz parte de Algoritmos 1
  --> 067_algoritmos1_bloqueia_dicionario_e_tupla.gandr:3:14
   |
 3 | var idades = {"Ana": 20};
   |              ^^^^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; dicionário existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; dicionario existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 erro[E2050]: tupla não faz parte de Algoritmos 1
@@ -13,6 +13,6 @@ erro[E2050]: tupla não faz parte de Algoritmos 1
 4 | var par = (1, 2);
   |           ^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; tupla existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; tupla existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 

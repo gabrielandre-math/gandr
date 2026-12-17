@@ -10,6 +10,6 @@ enquanto d * d <= n e primo {
 }
 se primo {
     escreva("primo");
-} senão {
+} senao {
     escreva("não primo");
 }

@@ -1,5 +1,5 @@
 // Padrão Comando: cada ação vira um objeto, o que permite desfazer.
-#nível poo
+#nivel poo
 
 classe Editor {
     texto_: texto = "";
@@ -21,17 +21,17 @@ classe Escrever implementa Comando {
     }
 }
 
-classe Histórico {
+classe Historico {
     privado feitos: Comando[] = [];
     rodar(c: Comando) { c.executar(); isto.feitos.adicionar(c); }
     voltar() {
         se isto.feitos.vazio() { escreva("nada para desfazer"); retorna; }
-        isto.feitos.removerÚltimo().desfazer();
+        isto.feitos.removerUltimo().desfazer();
     }
 }
 
 var ed = novo Editor();
-var h = novo Histórico();
+var h = novo Historico();
 h.rodar(novo Escrever(ed, "Olá"));
 h.rodar(novo Escrever(ed, ", mundo"));
 escreva(ed.texto_);

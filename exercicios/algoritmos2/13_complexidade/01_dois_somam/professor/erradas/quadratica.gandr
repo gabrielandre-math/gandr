@@ -9,4 +9,4 @@ para i em 0..tamanho(v) {
         }
     }
 }
-escreva(se achou { "sim" } senão { "não" });
+escreva(se achou { "sim" } senao { "não" });

@@ -1,4 +1,4 @@
-#nível completo
+#nivel completo
 // Membros privados e protegidos lidos por um valor `qualquer` são conferidos
 // durante a execução.
 classe Conta {

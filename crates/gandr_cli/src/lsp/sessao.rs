@@ -238,7 +238,7 @@ mod testes {
             depois_de(texto, "nome."),
         );
         let v = rotulos(&r);
-        assert!(v.contains(&"maiúsculo".to_string()), "{v:?}");
+        assert!(v.contains(&"maiusculo".to_string()), "{v:?}");
         let r = consultar(
             &arqs,
             "p.gandr",

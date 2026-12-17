@@ -1,4 +1,4 @@
-função f(): inteiro {
+funcao f(): inteiro {
     var r = medir {
         retorna 1;
     };

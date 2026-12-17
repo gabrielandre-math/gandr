@@ -33,7 +33,7 @@ impl Compilador<'_> {
                 self.expr(iteravel);
                 if self.a.para_chaves.contains(&iteravel.id) {
                     let m = gandr_semantica::metodo_por_nome(Receptor::Dicionario, "chaves")
-                        .expect("dicionário.chaves") as u32;
+                        .expect("dicionario.chaves") as u32;
                     self.emitir(Op::ChamaMetodo(m, 0), iteravel.span);
                 }
                 self.emitir(Op::IterInicio(it), iteravel.span);

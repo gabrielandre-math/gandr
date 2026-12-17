@@ -1,5 +1,5 @@
 // Quatro algoritmos clássicos para a aba Big O da IDE.
-#nível algoritmos2
+#nivel algoritmos2
 // Abra o arquivo, vá na aba Big O, escolha uma função e clique em Medir:
 // a IDE roda a função com vetores de 10 a 100.000 inteiros (aleatório,
 // já ordenado e invertido) e conta as comparações, atribuições e acessos.
@@ -7,30 +7,30 @@
 // que n a inserção ganha da intercalação e quanto cada uma cresce.
 
 // Olha um por um até achar. Pior caso: o alvo não está no vetor.
-função buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
-    para i de 0 até tamanho(v) - 1 {
+funcao buscaLinear(v: inteiro[], alvo: inteiro): inteiro {
+    para i de 0 ate tamanho(v) - 1 {
         se v[i] == alvo { retorna i; }
     }
     retorna -1;
 }
 
 // Descarta metade do intervalo a cada volta. Supõe o vetor ordenado.
-função buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
+funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var inicio = 0;
     var fim = tamanho(v) - 1;
     enquanto inicio <= fim {
         var meio = (inicio + fim) / 2;
         se v[meio] == alvo { retorna meio; }
-        senão se v[meio] < alvo { inicio = meio + 1; }
-        senão { fim = meio - 1; }
+        senao se v[meio] < alvo { inicio = meio + 1; }
+        senao { fim = meio - 1; }
     }
     retorna -1;
 }
 
 // Cada valor anda para a esquerda até achar o seu lugar.
 // Num vetor já ordenado ninguém anda: o laço de dentro para na primeira comparação.
-função ordenarPorInsercao(v: inteiro[]) {
-    para i de 1 até tamanho(v) - 1 {
+funcao ordenarPorInsercao(v: inteiro[]) {
+    para i de 1 ate tamanho(v) - 1 {
         var chave = v[i];
         var j = i - 1;
         enquanto j >= 0 e v[j] > chave {
@@ -42,7 +42,7 @@ função ordenarPorInsercao(v: inteiro[]) {
 }
 
 // Junta as duas metades já ordenadas v[ini..meio] e v[meio+1..fim].
-função intercalar(v: inteiro[], aux: inteiro[], ini: inteiro, meio: inteiro, fim: inteiro) {
+funcao intercalar(v: inteiro[], aux: inteiro[], ini: inteiro, meio: inteiro, fim: inteiro) {
     var i = ini;
     var j = meio + 1;
     var k = ini;
@@ -50,7 +50,7 @@ função intercalar(v: inteiro[], aux: inteiro[], ini: inteiro, meio: inteiro, f
         se v[i] <= v[j] {
             aux[k] = v[i];
             i += 1;
-        } senão {
+        } senao {
             aux[k] = v[j];
             j += 1;
         }
@@ -66,12 +66,12 @@ função intercalar(v: inteiro[], aux: inteiro[], ini: inteiro, meio: inteiro, f
         j += 1;
         k += 1;
     }
-    para t de ini até fim {
+    para t de ini ate fim {
         v[t] = aux[t];
     }
 }
 
-função ordenarIntervalo(v: inteiro[], aux: inteiro[], ini: inteiro, fim: inteiro) {
+funcao ordenarIntervalo(v: inteiro[], aux: inteiro[], ini: inteiro, fim: inteiro) {
     se ini >= fim { retorna; }
     var meio = (ini + fim) / 2;
     ordenarIntervalo(v, aux, ini, meio);
@@ -80,7 +80,7 @@ função ordenarIntervalo(v: inteiro[], aux: inteiro[], ini: inteiro, fim: intei
 }
 
 // Merge sort: ordena cada metade e intercala.
-função ordenarPorIntercalacao(v: inteiro[]) {
+funcao ordenarPorIntercalacao(v: inteiro[]) {
     var aux = vetor(tamanho(v), 0);
     ordenarIntervalo(v, aux, 0, tamanho(v) - 1);
 }

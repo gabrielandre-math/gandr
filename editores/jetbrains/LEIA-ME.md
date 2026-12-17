@@ -9,7 +9,7 @@ outras IDEs da plataforma IntelliJ, a partir da versão 2024.3.
 | Ícone dos arquivos `.gandr` | `src/main/resources/icons/`, desenhado a partir de `assets/marca.png` (claro e escuro, 16 e 32 pixels) |
 | Servidor de linguagem | `gandr lsp` pelo [LSP4IJ](https://github.com/redhat-developer/lsp4ij): diagnósticos, autocompletar, ir para a definição, referências, renomear, formatação, dicas no texto, lentes e realce semântico |
 | Configuração de execução | tipo **Gandr** em Executar > Editar configurações: executar, executar passo a passo ou testar; o menu de contexto de um arquivo `.gandr` cria a configuração (testar, para `*.teste.gandr`) |
-| Configurações | Configurações > Ferramentas > Gandr: caminho do executável e nível para arquivos sem `#nível` |
+| Configurações | Configurações > Ferramentas > Gandr: caminho do executável e nível para arquivos sem `#nivel` |
 
 ## Estrutura
 

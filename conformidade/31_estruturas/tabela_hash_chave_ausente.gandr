@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Chave que não existe é o erro E3008, com a sugestão de `obterOu`.
 importar { TabelaHash } de estruturas;
 

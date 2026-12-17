@@ -1,15 +1,15 @@
-#nível estruturas
+#nivel estruturas
 // Rubro-negra: P é preto e V é vermelho; `válida` confere as quatro regras.
-importar { ÁrvoreRubroNegra } de estruturas;
+importar { ArvoreRubroNegra } de estruturas;
 
-var rb = novo ÁrvoreRubroNegra<inteiro>();
+var rb = novo ArvoreRubroNegra<inteiro>();
 para x em [10, 20, 30, 15, 25, 5, 1] {
     rb.inserir(x);
     escreva(rb);
 }
-escreva(rb.válida(), rb.alturaNegra(), rb.altura(), rb.rotações);
+escreva(rb.valida(), rb.alturaNegra(), rb.altura(), rb.rotacoes);
 escreva(rb.corDe(20), rb.corDe(10), rb.corDe(42), rb.raiz!.cor);
-escreva(rb.emOrdem(), rb.contém(25), rb.mínimo(), rb.máximo(), rb.tamanho());
-var crescente = novo ÁrvoreRubroNegra<inteiro>();
+escreva(rb.emOrdem(), rb.contem(25), rb.minimo(), rb.maximo(), rb.tamanho());
+var crescente = novo ArvoreRubroNegra<inteiro>();
 para x em 1..16 { crescente.inserir(x); }
-escreva(crescente.altura(), crescente.válida(), crescente.alturaNegra());
+escreva(crescente.altura(), crescente.valida(), crescente.alturaNegra());

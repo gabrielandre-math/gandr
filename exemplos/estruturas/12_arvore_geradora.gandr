@@ -1,9 +1,9 @@
-#nível estruturas
+#nivel estruturas
 // Aula 12: árvore geradora mínima.
 // Ligar todas as cidades com o menor custo total de cabos. Prim cresce uma
 // árvore a partir de um vértice; Kruskal aceita as arestas mais baratas que
 // não formam ciclo, decidido por uma união-busca.
-importar { Grafo, UniãoBusca } de estruturas;
+importar { Grafo, UniaoBusca } de estruturas;
 importar tudo como alg de algoritmos;
 
 var cabos = novo Grafo<texto>();
@@ -20,7 +20,7 @@ var k = alg.kruskal(cabos);
 escreva("Kruskal:", k, "custo", alg.pesoTotal(k));
 
 // a união-busca por dentro
-var u = novo UniãoBusca(5);
+var u = novo UniaoBusca(5);
 u.unir(0, 1);
 u.unir(2, 3);
 u.unir(1, 3);

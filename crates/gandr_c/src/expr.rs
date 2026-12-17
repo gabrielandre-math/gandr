@@ -286,11 +286,11 @@ impl Gerador<'_> {
     fn constante_nativa(&mut self, i: u32, span: Span) -> String {
         let nome = NATIVAS[i as usize].nome;
         match nome {
-            "matemática.pi" => format!("{:?}", std::f64::consts::PI),
-            "matemática.e" => format!("{:?}", std::f64::consts::E),
-            "matemática.infinito" => "INFINITY".into(),
-            "inteiro.máximo" => "INT64_MAX".into(),
-            "inteiro.mínimo" => "INT64_MIN".into(),
+            "matematica.pi" => format!("{:?}", std::f64::consts::PI),
+            "matematica.e" => format!("{:?}", std::f64::consts::E),
+            "matematica.infinito" => "INFINITY".into(),
+            "inteiro.maximo" => "INT64_MAX".into(),
+            "inteiro.minimo" => "INT64_MIN".into(),
             n if limite_c(n).is_some() => limite_c(n).unwrap(),
             _ => {
                 self.biblioteca_fora(span, nome);
@@ -380,7 +380,7 @@ impl Gerador<'_> {
             OpCmp::Maior => ">",
             OpCmp::MaiorIgual => ">=",
             _ => {
-                self.fora(span, "`em` e `contém`");
+                self.fora(span, "`em` e `contem`");
                 return "false".into();
             }
         };
@@ -466,7 +466,7 @@ impl Gerador<'_> {
             _ => format!("{x} == x"),
         };
         let mut f = String::new();
-        let _ = writeln!(f, "/* vetor.contém(x) */");
+        let _ = writeln!(f, "/* vetor.contem(x) */");
         let _ = writeln!(f, "static bool {nome}(gd_vetor *v, {} x) {{", junto(&tc));
         let _ = writeln!(f, "    int64_t i;");
         let _ = writeln!(f, "    for (i = 0; i < v->n; i++)");
@@ -665,7 +665,7 @@ impl Gerador<'_> {
                 }
                 None => "0.0".into(),
             },
-            "absoluto" | "matemática.absoluto" => match um(&pos) {
+            "absoluto" | "matematica.absoluto" => match um(&pos) {
                 Some((x, Tipo::Inteiro, _)) if nome == "absoluto" => {
                     format!("gd_abs_i({x}, {onde})")
                 }
@@ -673,17 +673,17 @@ impl Gerador<'_> {
                 Some((x, _, _)) => format!("fabs({x})"),
                 None => "0".into(),
             },
-            "raiz" | "matemática.raiz" => match um(&pos) {
+            "raiz" | "matematica.raiz" => match um(&pos) {
                 Some((x, t, _)) => format!("gd_raiz({}, {onde})", como_real(&x, &t)),
                 None => "0".into(),
             },
-            "potência" | "matemática.potência" if pos.len() == 2 => format!(
+            "potencia" | "matematica.potencia" if pos.len() == 2 => format!(
                 "pow({}, {})",
                 como_real(&pos[0].0, &pos[0].1),
                 como_real(&pos[1].0, &pos[1].1)
             ),
-            "máximo" | "mínimo" if pos.len() == 2 && nomeados.is_empty() => {
-                let f = if nome == "máximo" {
+            "maximo" | "minimo" if pos.len() == 2 && nomeados.is_empty() => {
+                let f = if nome == "maximo" {
                     "gd_maior"
                 } else {
                     "gd_menor"
@@ -702,18 +702,18 @@ impl Gerador<'_> {
                     }
                 }
             }
-            "matemática.seno"
-            | "matemática.cosseno"
-            | "matemática.tangente"
-            | "matemática.log"
-            | "matemática.log10"
-            | "matemática.exp" => {
+            "matematica.seno"
+            | "matematica.cosseno"
+            | "matematica.tangente"
+            | "matematica.log"
+            | "matematica.log10"
+            | "matematica.exp" => {
                 let f = match nome {
-                    "matemática.seno" => "sin",
-                    "matemática.cosseno" => "cos",
-                    "matemática.tangente" => "tan",
-                    "matemática.log" => "log",
-                    "matemática.log10" => "log10",
+                    "matematica.seno" => "sin",
+                    "matematica.cosseno" => "cos",
+                    "matematica.tangente" => "tan",
+                    "matematica.log" => "log",
+                    "matematica.log10" => "log10",
                     _ => "exp",
                 };
                 match um(&pos) {
@@ -721,8 +721,8 @@ impl Gerador<'_> {
                     None => "0".into(),
                 }
             }
-            "matemática.piso" | "matemática.teto" => {
-                let f = if nome == "matemática.piso" {
+            "matematica.piso" | "matematica.teto" => {
+                let f = if nome == "matematica.piso" {
                     "floor"
                 } else {
                     "ceil"
@@ -825,10 +825,10 @@ impl Gerador<'_> {
                     campo.unwrap()
                 )
             }
-            (Receptor::Vetor, "removerÚltimo", 0) if campo.is_some() => {
+            (Receptor::Vetor, "removerUltimo", 0) if campo.is_some() => {
                 format!("gd_vetor_remover_ultimo({o}, {onde}).{}", campo.unwrap())
             }
-            (Receptor::Vetor, "último", 0) if campo.is_some() => {
+            (Receptor::Vetor, "ultimo", 0) if campo.is_some() => {
                 format!("gd_vetor_ultimo({o}, {onde})->{}", campo.unwrap())
             }
             (Receptor::Vetor, "primeiro", 0) if campo.is_some() => {
@@ -837,22 +837,22 @@ impl Gerador<'_> {
             (Receptor::Vetor, "trocar", 2) => {
                 format!("gd_vetor_trocar({o}, {}, {}, {onde})", pos[0].0, pos[1].0)
             }
-            (Receptor::Inteiro, "éPar", 0) => format!("(({o}) % 2 == 0)"),
-            (Receptor::Inteiro, "éÍmpar", 0) => format!("(({o}) % 2 != 0)"),
+            (Receptor::Inteiro, "ePar", 0) => format!("(({o}) % 2 == 0)"),
+            (Receptor::Inteiro, "eImpar", 0) => format!("(({o}) % 2 != 0)"),
             (Receptor::Inteiro, "absoluto", 0) => format!("gd_abs_i({o}, {onde})"),
             (Receptor::Real, "absoluto", 0) => format!("fabs({o})"),
-            (Receptor::Caractere, "código", 0) => format!("(int64_t)({o})"),
+            (Receptor::Caractere, "codigo", 0) => format!("(int64_t)({o})"),
             (Receptor::Texto, "repetir", 1) => {
                 format!("gd_texto_repetir({o}, {}, {onde})", pos[0].0)
             }
-            (Receptor::Texto, "maiúsculo", 0) => format!("gd_texto_caixa({o}, true)"),
-            (Receptor::Texto, "minúsculo", 0) => format!("gd_texto_caixa({o}, false)"),
-            (Receptor::Texto, "contém" | "inclui", 1) if pos[0].1 == Tipo::Texto => {
+            (Receptor::Texto, "maiusculo", 0) => format!("gd_texto_caixa({o}, true)"),
+            (Receptor::Texto, "minusculo", 0) => format!("gd_texto_caixa({o}, false)"),
+            (Receptor::Texto, "contem" | "inclui", 1) if pos[0].1 == Tipo::Texto => {
                 format!("(strstr({o}, {}) != NULL)", pos[0].0)
             }
-            (Receptor::Texto, "começaCom", 1) => format!("gd_texto_comeca({o}, {})", pos[0].0),
+            (Receptor::Texto, "comecaCom", 1) => format!("gd_texto_comeca({o}, {})", pos[0].0),
             (Receptor::Texto, "terminaCom", 1) => format!("gd_texto_termina({o}, {})", pos[0].0),
-            (Receptor::Vetor, "contém" | "inclui", 1) if campo.is_some() => {
+            (Receptor::Vetor, "contem" | "inclui", 1) if campo.is_some() => {
                 let el = match &to {
                     Tipo::Vetor(el) => (**el).clone(),
                     _ => Tipo::Erro,
@@ -931,8 +931,8 @@ fn limite_c(nome: &str) -> Option<String> {
     let (tipo, campo) = nome.split_once('.')?;
     let l = Largura::do_nome(tipo)?;
     let maximo = match campo {
-        "máximo" => true,
-        "mínimo" => false,
+        "maximo" => true,
+        "minimo" => false,
         _ => return None,
     };
     Some(match l.faixa() {

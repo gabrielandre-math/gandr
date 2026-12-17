@@ -1,6 +1,6 @@
-#nível poo
+#nivel poo
 classe Caixa { }
-função maior<T: Comparável<T>>(a: T, b: T): T {
+funcao maior<T: Comparavel<T>>(a: T, b: T): T {
     se a > b { retorna a; }
     retorna b;
 }

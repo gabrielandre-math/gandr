@@ -1,27 +1,27 @@
 // Listas ligadas: simples, com nomes próprios, circular e dupla.
-classe Nó {
+classe No {
     valor: inteiro;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
     construtor(v: inteiro) { isto.valor = v; }
 }
 
 @visualizar(como: "lista")
 classe Lista {
-    cabeça: Nó? = nulo;
-    inserirNoInício(v: inteiro) {
-        var n = novo Nó(v);
-        n.próximo = isto.cabeça;
-        isto.cabeça = n;
+    cabeca: No? = nulo;
+    inserirNoInicio(v: inteiro) {
+        var n = novo No(v);
+        n.proximo = isto.cabeca;
+        isto.cabeca = n;
     }
 }
 
 var l = novo Lista();
 desenhar(l);
 para x em [3, 2, 1] {
-    l.inserirNoInício(x);
+    l.inserirNoInicio(x);
 }
 desenhar(l);
-destacar(l, "atual", l.cabeça!.próximo);
+destacar(l, "atual", l.cabeca!.proximo);
 desenhar(l);
 
 // Outros nomes de campos, ditos nas opções.
@@ -43,33 +43,33 @@ desenhar(enc);
 
 // Uma lista circular não trava o desenho: a seta volta ao começo.
 var c = novo Lista();
-var a = novo Nó(1);
-var b = novo Nó(2);
-var z = novo Nó(3);
-a.próximo = b;
-b.próximo = z;
-z.próximo = a;
-c.cabeça = a;
+var a = novo No(1);
+var b = novo No(2);
+var z = novo No(3);
+a.proximo = b;
+b.proximo = z;
+z.proximo = a;
+c.cabeca = a;
 desenhar(c);
 
 // Lista dupla, com cabeça e cauda.
-classe NóDuplo {
+classe NoDuplo {
     valor: inteiro;
-    próximo: NóDuplo? = nulo;
-    anterior: NóDuplo? = nulo;
+    proximo: NoDuplo? = nulo;
+    anterior: NoDuplo? = nulo;
     construtor(v: inteiro) { isto.valor = v; }
 }
 
 @visualizar(como: "lista_dupla")
 classe ListaDupla {
-    cabeça: NóDuplo? = nulo;
-    cauda: NóDuplo? = nulo;
+    cabeca: NoDuplo? = nulo;
+    cauda: NoDuplo? = nulo;
     inserirNoFim(v: inteiro) {
-        var n = novo NóDuplo(v);
+        var n = novo NoDuplo(v);
         se isto.cauda == nulo {
-            isto.cabeça = n;
-        } senão {
-            isto.cauda!.próximo = n;
+            isto.cabeca = n;
+        } senao {
+            isto.cauda!.proximo = n;
             n.anterior = isto.cauda;
         }
         isto.cauda = n;
@@ -84,18 +84,18 @@ desenhar(ld);
 
 // A classe do nó também pode dizer os nomes dos seus campos.
 @visualizar(como: "nó", valor: "dado", proximo: "prox")
-classe Célula {
+classe Celula {
     dado: inteiro = 0;
-    prox: Célula? = nulo;
+    prox: Celula? = nulo;
 }
 
 @visualizar(como: "lista")
-classe ListaDeCélulas {
-    cabeça: Célula? = nulo;
+classe ListaDeCelulas {
+    cabeca: Celula? = nulo;
 }
 
-var lc = novo ListaDeCélulas();
-lc.cabeça = novo Célula();
-lc.cabeça!.prox = novo Célula();
-lc.cabeça!.prox!.dado = 9;
+var lc = novo ListaDeCelulas();
+lc.cabeca = novo Celula();
+lc.cabeca!.prox = novo Celula();
+lc.cabeca!.prox!.dado = 9;
 desenhar(lc);

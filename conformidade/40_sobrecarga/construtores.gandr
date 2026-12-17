@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Tempo {
     horas: inteiro = 0;
     minutos: inteiro = 0;

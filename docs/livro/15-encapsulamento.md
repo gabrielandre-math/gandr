@@ -276,11 +276,11 @@ dentro, também podem ser privados.
 
 ## Exercícios resolvidos
 
-**R15.1** Uma classe `Relógio` que guarda horas e minutos, aceita só valores
+**R15.1** Uma classe `Relogio` que guarda horas e minutos, aceita só valores
 válidos e avança minuto a minuto.
 
 ```gandr
-classe Relógio {
+classe Relogio {
     privado horas: inteiro = 0;
     privado minutos: inteiro = 0;
 
@@ -292,7 +292,7 @@ classe Relógio {
         isto.minutos = minutos;
     }
 
-    avançar(minutos: inteiro) {
+    avancar(minutos: inteiro) {
         var total = (isto.horas * 60 + isto.minutos + minutos) % (24 * 60);
         isto.horas = total / 60;
         isto.minutos = total % 60;
@@ -311,12 +311,12 @@ classe Relógio {
     }
 }
 
-var r = novo Relógio(23, 45);
-r.avançar(30);
+var r = novo Relogio(23, 45);
+r.avancar(30);
 escreva(r);
 tente {
-    var inválido = novo Relógio(25, 0);
-    escreva(inválido);
+    var invalido = novo Relogio(25, 0);
+    escreva(invalido);
 } pegue (erro) {
     escreva(erro.mensagem);
 }
@@ -342,11 +342,11 @@ classe PilhaDeTextos {
         se isto.itens.vazio() {
             falhar ErroDeValor("pilha vazia");
         }
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     obter topo: texto {
-        retorna isto.itens.último();
+        retorna isto.itens.ultimo();
     }
 
     obter tamanho: inteiro {
@@ -373,7 +373,7 @@ c b 1
    juros do mês.
 2. Crie `Data` com campos privados e um construtor que recusa datas
    inválidas (inclusive 29 de fevereiro em ano não bissexto).
-3. Transforme a `Fração` do capítulo 14 num registro, com um método
+3. Transforme a `Fracao` do capítulo 14 num registro, com um método
    `simplificada()` que devolve outro registro.
 4. Crie `Senha` que guarda o texto privado e só oferece `confere(tentativa)`.
 5. Crie `Inventário` com um dicionário privado de produtos e quantidades e

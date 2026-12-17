@@ -249,10 +249,10 @@ pub(super) fn chave_receptor(t: &Tipo) -> Option<String> {
         Tipo::Texto => "texto".into(),
         Tipo::Inteiro => "inteiro".into(),
         Tipo::Real => "real".into(),
-        Tipo::Logico => "lógico".into(),
+        Tipo::Logico => "logico".into(),
         Tipo::Caractere => "caractere".into(),
         Tipo::Vetor(_) => "vetor".into(),
-        Tipo::Dicionario(..) => "dicionário".into(),
+        Tipo::Dicionario(..) => "dicionario".into(),
         Tipo::Conjunto(_) => "conjunto".into(),
         Tipo::Tupla(_) => "tupla".into(),
         Tipo::Objeto(r) => format!("#{}", r.id),
@@ -448,7 +448,7 @@ impl Contexto {
         }
         // Comparável<T>
         let (g, t) = self.novo_generico("T");
-        let mut info = self.info_embutida("Comparável", TipoClasse::Interface, COMPARAVEL);
+        let mut info = self.info_embutida("Comparavel", TipoClasse::Interface, COMPARAVEL);
         info.genericos = vec![g];
         info.metodos.push(Self::metodo_embutido(
             "comparar",
@@ -462,13 +462,13 @@ impl Contexto {
         let mut info = self.info_embutida("Iterador", TipoClasse::Interface, ITERADOR);
         info.genericos = vec![g];
         info.metodos.push(Self::metodo_embutido(
-            "temPróximo",
+            "temProximo",
             sig(vec![], Tipo::Logico),
             ITERADOR,
             true,
         ));
         info.metodos.push(Self::metodo_embutido(
-            "próximo",
+            "proximo",
             sig(vec![], t),
             ITERADOR,
             true,
@@ -476,7 +476,7 @@ impl Contexto {
         self.classes.push(info);
         // Iterável<T>
         let (g, t) = self.novo_generico("T");
-        let mut info = self.info_embutida("Iterável", TipoClasse::Interface, ITERAVEL);
+        let mut info = self.info_embutida("Iteravel", TipoClasse::Interface, ITERAVEL);
         info.genericos = vec![g];
         let it = Tipo::Objeto(RefClasse {
             id: ITERADOR,
@@ -491,14 +491,14 @@ impl Contexto {
         ));
         self.classes.push(info);
         // Reflexão
-        let mut info = self.info_embutida("Reflexão", TipoClasse::Registro, REFLEXAO);
+        let mut info = self.info_embutida("Reflexao", TipoClasse::Registro, REFLEXAO);
         let textos = Tipo::vetor(Tipo::Texto);
         let campos = [
             ("nome", Tipo::Texto),
             ("tipo", Tipo::Texto),
             ("pai", Tipo::opcional(Tipo::Texto)),
             ("campos", textos.clone()),
-            ("métodos", textos.clone()),
+            ("metodos", textos.clone()),
             ("decoradores", textos.clone()),
             (
                 "decoradoresDe",
@@ -527,7 +527,7 @@ impl Contexto {
         ));
         self.classes.push(info);
         // Medição (resultado de `medir { }`)
-        let mut info = self.info_embutida("Medição", TipoClasse::Registro, MEDICAO);
+        let mut info = self.info_embutida("Medicao", TipoClasse::Registro, MEDICAO);
         let mut params = Vec::new();
         for c in CAMPOS_MEDICAO {
             let t = if *c == "tempo" {
@@ -728,7 +728,7 @@ impl<'c> Verificador<'c> {
                             format!("a restrição de `{}` precisa ser uma interface", p.nome),
                         )
                         .em(r.span(), format!("isto é {rt}"))
-                        .sugerindo("por exemplo `<T: Comparável>`");
+                        .sugerindo("por exemplo `<T: Comparavel>`");
                         self.erro(d);
                         continue;
                     }
@@ -871,7 +871,7 @@ impl<'c> Verificador<'c> {
                         "deixe `{nome}` {}, ou a classe aninhada {}",
                         vt.nome(),
                         if vis == Visibilidade::Publico {
-                            "pública"
+                            "publica"
                         } else {
                             "protegida"
                         }
@@ -912,7 +912,7 @@ impl<'c> Verificador<'c> {
                 .explicando(
                     "uma classe estática não cria objetos; prepare os campos com valores iniciais",
                 )
-                .sugerindo("tire o construtor, ou tire `estático` da classe");
+                .sugerindo("tire o construtor, ou tire `estatico` da classe");
                 self.erro(d);
             }
         }
@@ -1802,7 +1802,7 @@ impl<'c> Verificador<'c> {
             .explicando(if info.tipo == TipoClasse::Interface {
                 "interfaces só declaram métodos; os campos ficam nas classes que as implementam"
             } else {
-                "os dados de uma enumeração ficam nas variantes: `Círculo(raio: real)`"
+                "os dados de uma enumeração ficam nas variantes: `Circulo(raio: real)`"
             });
             self.erro(d);
             return;
@@ -2000,7 +2000,7 @@ impl<'c> Verificador<'c> {
             && !(info.estatica && tipo == TipoMetodo::Construtor)
         {
             let d = Diagnostico::erro("E1010", format!("`{nome}` não pode ser estático"))
-                .em(span, "estático");
+                .em(span, "estatico");
             self.erro(d);
         }
         match tipo {
@@ -2857,7 +2857,7 @@ impl<'c> Verificador<'c> {
                         format!("o `escolha` não cobre: {}", faltam.join(", ")),
                     )
                     .em(span, "variantes sem caso")
-                    .sugerindo("acrescente os casos que faltam ou um `padrão { }`");
+                    .sugerindo("acrescente os casos que faltam ou um `padrao { }`");
                     self.erro(d);
                 }
             }
@@ -3005,7 +3005,7 @@ impl<'c> Verificador<'c> {
                 }
                 FormaImportacao::Nomes(nomes) => {
                     for (n, s, d) in nomes {
-                        match exportados.iter().find(|(e, _)| e == n) {
+                        match super::modulos::achar_exportado(&exportados, n) {
                             Some((_, g)) => {
                                 self.ctx.por_nome.insert(d.nome.clone(), *g);
                                 self.globais_usadas.insert(*g);
@@ -3054,12 +3054,12 @@ impl<'c> Verificador<'c> {
         )
         .em(span, format!("recurso de {}", Nivel::Estruturas.disciplina()))
         .explicando(format!(
-            "o arquivo declara `#nível {}`; o módulo `{modulo}` existe no Gandr e entra na disciplina de {}, depois que a turma já implementou essas estruturas à mão",
+            "o arquivo declara `#nivel {}`; o módulo `{modulo}` existe no Gandr e entra na disciplina de {}, depois que a turma já implementou essas estruturas à mão",
             n.nome(),
             Nivel::Estruturas.disciplina()
         ))
         .sugerindo(format!(
-            "escreva a sua própria classe (é o exercício deste nível) ou declare `#nível {}` no topo do arquivo",
+            "escreva a sua própria classe (é o exercício deste nível) ou declare `#nivel {}` no topo do arquivo",
             Nivel::Estruturas.nome()
         ));
         self.erro(d);
@@ -3068,13 +3068,13 @@ impl<'c> Verificador<'c> {
     pub(super) fn exigir_importacao(&mut self, canon: &str, span: Span) {
         if matches!(
             canon,
-            "matemática"
+            "matematica"
                 | "tempo"
                 | "arquivos"
                 | "sistema"
                 | "formatos"
                 | "rede"
-                | "estatística"
+                | "estatistica"
                 | "cripto"
                 | "brasil"
         ) && !self.espacos_importados.contains(canon)
@@ -3097,7 +3097,12 @@ impl<'c> Verificador<'c> {
         }
         let chave = self.modulos_apelido.get(m)?.clone();
         let exportados = self.ctx.modulos.get(&chave).cloned().unwrap_or_default();
-        match exportados.iter().find(|(e, _)| e == nome) {
+        match exportados.iter().find(|(e, _)| e == nome).or_else(|| {
+            let alvo = gandr_diagnosticos::sem_acentos(nome);
+            exportados
+                .iter()
+                .find(|(e, _)| gandr_diagnosticos::sem_acentos(e) == alvo)
+        }) {
             Some((_, g)) => {
                 self.globais_usadas.insert(*g);
                 Some(Some(*g))

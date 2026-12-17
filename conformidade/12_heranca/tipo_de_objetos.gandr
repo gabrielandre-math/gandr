@@ -1,5 +1,5 @@
-#nível poo
+#nivel poo
 classe Fruta { }
-classe Maçã herda Fruta { }
-var frutas: Fruta[] = [novo Fruta(), novo Maçã()];
+classe Maca herda Fruta { }
+var frutas: Fruta[] = [novo Fruta(), novo Maca()];
 para f em frutas { escreva(tipo de f); }

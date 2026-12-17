@@ -11,11 +11,11 @@ var media: double = 7.5;
 escreva(idade, populacao, ano, vermelho, ajuste, porta, visitas, altura, media);
 
 // os limites, como int.MaxValue no C#
-escreva(int.máximo, int.mínimo);
-escreva(short.máximo, short.mínimo, byte.máximo, byte.mínimo);
-escreva(sbyte.máximo, sbyte.mínimo, ushort.máximo, uint.máximo);
-escreva(long.máximo, long.mínimo);
-escreva(float.máximo, double.máximo);
+escreva(int.maximo, int.minimo);
+escreva(short.maximo, short.minimo, byte.maximo, byte.minimo);
+escreva(sbyte.maximo, sbyte.minimo, ushort.maximo, uint.maximo);
+escreva(long.maximo, long.minimo);
+escreva(float.maximo, double.maximo);
 
 // conversões: convertem como inteiro(x) e real(x)
 escreva(int(3.9), byte(250.7), short("123"), float(2), double(1));
@@ -36,12 +36,12 @@ grade[1][0] = 300;
 escreva(grade);
 
 // parâmetros e retorno
-função somaCurta(a: short, b: short): short {
+funcao somaCurta(a: short, b: short): short {
     retorna a + b;
 }
 escreva(somaCurta(1000, 2000));
 
-função media2(a: float, b: float): float {
+funcao media2(a: float, b: float): float {
     retorna (a + b) / 2;
 }
 escreva(media2(1.5, 2.5));

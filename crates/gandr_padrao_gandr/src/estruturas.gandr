@@ -1,4 +1,4 @@
-#nível completo
+#nivel completo
 // Módulo `estruturas` da biblioteca padrão do Gandr.
 //
 // Todas as estruturas são genéricas (`Pilha<inteiro>`, `Fila<texto>`...),
@@ -19,7 +19,7 @@
 /// vem antes, zero se são iguais e positivo se `a` vem depois. Serve para
 /// números, textos e objetos de classes que implementam `Comparável`.
 @complexidade("O(1)")
-exportar função compararNatural<T>(a: T, b: T): inteiro {
+exportar funcao compararNatural<T>(a: T, b: T): inteiro {
     var x: qualquer = a;
     var y: qualquer = b;
     se x < y { retorna -1; }
@@ -31,23 +31,23 @@ exportar função compararNatural<T>(a: T, b: T): inteiro {
 /// para funcionar em `para x em estrutura`.
 exportar classe IteradorDeVetor<T> implementa Iterador<T> {
     privado itens: T[];
-    privado posição: inteiro = 0;
+    privado posicao: inteiro = 0;
 
     construtor(itens: T[]) { isto.itens = itens; }
 
     /// Ainda há elementos?
     @complexidade("O(1)")
-    temPróximo(): lógico { retorna isto.posição < isto.itens.tamanho(); }
+    temProximo(): logico { retorna isto.posicao < isto.itens.tamanho(); }
 
     /// O próximo elemento.
     @complexidade("O(1)")
-    próximo(): T {
-        isto.posição += 1;
-        retorna isto.itens[isto.posição - 1];
+    proximo(): T {
+        isto.posicao += 1;
+        retorna isto.itens[isto.posicao - 1];
     }
 }
 
-função juntarTextos<T>(itens: T[], separador: texto): texto {
+funcao juntarTextos<T>(itens: T[], separador: texto): texto {
     var r = "";
     para (i, x) em itens.enumerar() {
         se i > 0 { r += separador; }
@@ -56,27 +56,27 @@ função juntarTextos<T>(itens: T[], separador: texto): texto {
     retorna r;
 }
 
-função maiorDe(a: inteiro, b: inteiro): inteiro { retorna a > b ? a : b; }
+funcao maiorDe(a: inteiro, b: inteiro): inteiro { retorna a > b ? a : b; }
 
-função erroVazia(mensagem: texto, estrutura: texto, sugestão: texto): ErroDeEstrutura {
+funcao erroVazia(mensagem: texto, estrutura: texto, sugestao: texto): ErroDeEstrutura {
     retorna novo ErroDeEstrutura(
         mensagem,
         "E3009",
         "${estrutura} não tem nenhum elemento agora; tirar ou consultar um elemento de uma estrutura vazia é o erro de subfluxo (underflow)",
-        sugestão
+        sugestao
     );
 }
 
-função erroPosição(posição: inteiro, tamanho: inteiro): ErroDeEstrutura {
+funcao erroPosicao(posicao: inteiro, tamanho: inteiro): ErroDeEstrutura {
     retorna novo ErroDeEstrutura(
-        "posição ${posição} fora da lista, que tem ${tamanho} elementos",
+        "posição ${posicao} fora da lista, que tem ${tamanho} elementos",
         "E3007",
         "as posições de uma lista com ${tamanho} elementos vão de 0 a ${tamanho - 1}; numa lista ligada, chegar à posição i exige andar i nós a partir da cabeça",
         "confira a posição com `tamanho()` antes"
     );
 }
 
-função erroChave<K>(chave: K, onde: texto): ErroDeEstrutura {
+funcao erroChave<K>(chave: K, onde: texto): ErroDeEstrutura {
     retorna novo ErroDeEstrutura(
         "${onde} não tem `${chave}`",
         "E3008",
@@ -91,7 +91,7 @@ função erroChave<K>(chave: K, onde: texto): ErroDeEstrutura {
 /// elementos ficam num vetor, com o topo no fim, então empilhar e desempilhar
 /// não movem os outros elementos.
 @visualizar(como: "pilha")
-exportar classe Pilha<T> implementa Iterável<T> {
+exportar classe Pilha<T> implementa Iteravel<T> {
     /// Os elementos, da base ao topo (o topo é o último).
     itens: T[] = [];
 
@@ -105,7 +105,7 @@ exportar classe Pilha<T> implementa Iterável<T> {
         se isto.itens.vazio() {
             falhar erroVazia("desempilhar de uma pilha vazia", "a pilha", "confira com `vazio()` antes de desempilhar");
         }
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     /// O elemento do topo, sem tirar. Pilha vazia é erro (E3009).
@@ -123,11 +123,11 @@ exportar classe Pilha<T> implementa Iterável<T> {
 
     /// A pilha está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.itens.vazio(); }
+    vazio(): logico { retorna isto.itens.vazio(); }
 
     /// A pilha tem `x`? Procura do topo para a base.
     @complexidade("O(n)")
-    contém(x: T): lógico { retorna isto.itens.contém(x); }
+    contem(x: T): logico { retorna isto.itens.contem(x); }
 
     /// Tira todos os elementos.
     @complexidade("O(1)")
@@ -151,7 +151,7 @@ exportar classe Pilha<T> implementa Iterável<T> {
 /// os outros, por isso desenfileirar custa O(n). A `FilaCircular` faz as
 /// duas operações em O(1) com capacidade fixa.
 @visualizar(como: "fila")
-exportar classe Fila<T> implementa Iterável<T> {
+exportar classe Fila<T> implementa Iteravel<T> {
     /// Os elementos, da frente ao fim (a frente é o primeiro).
     itens: T[] = [];
 
@@ -183,11 +183,11 @@ exportar classe Fila<T> implementa Iterável<T> {
 
     /// A fila está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.itens.vazio(); }
+    vazio(): logico { retorna isto.itens.vazio(); }
 
     /// A fila tem `x`?
     @complexidade("O(n)")
-    contém(x: T): lógico { retorna isto.itens.contém(x); }
+    contem(x: T): logico { retorna isto.itens.contem(x); }
 
     /// Tira todos os elementos.
     @complexidade("O(1)")
@@ -210,13 +210,13 @@ exportar classe Fila<T> implementa Iterável<T> {
 /// elementos ficam num vetor; as operações no fim são O(1) e as do início
 /// deslocam os outros elementos, O(n).
 @visualizar(como: "deque")
-exportar classe Deque<T> implementa Iterável<T> {
+exportar classe Deque<T> implementa Iteravel<T> {
     /// Os elementos, do início ao fim.
     itens: T[] = [];
 
     /// Coloca `x` no início.
     @complexidade("O(n)")
-    inserirNoInício(x: T) { isto.itens.inserir(0, x); }
+    inserirNoInicio(x: T) { isto.itens.inserir(0, x); }
 
     /// Coloca `x` no fim.
     @complexidade("O(1)")
@@ -224,7 +224,7 @@ exportar classe Deque<T> implementa Iterável<T> {
 
     /// Tira e devolve o primeiro elemento. Deque vazio é erro (E3009).
     @complexidade("O(n)")
-    removerDoInício(): T {
+    removerDoInicio(): T {
         se isto.itens.vazio() {
             falhar erroVazia("remover do início de um deque vazio", "o deque", "confira com `vazio()` antes de remover");
         }
@@ -237,7 +237,7 @@ exportar classe Deque<T> implementa Iterável<T> {
         se isto.itens.vazio() {
             falhar erroVazia("remover do fim de um deque vazio", "o deque", "confira com `vazio()` antes de remover");
         }
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     /// O primeiro elemento, sem tirar. Deque vazio é erro (E3009).
@@ -251,7 +251,7 @@ exportar classe Deque<T> implementa Iterável<T> {
 
     /// O último elemento, sem tirar. Deque vazio é erro (E3009).
     @complexidade("O(1)")
-    último(): T {
+    ultimo(): T {
         se isto.itens.vazio() {
             falhar erroVazia("consultar o fim de um deque vazio", "o deque", "confira com `vazio()` antes");
         }
@@ -264,11 +264,11 @@ exportar classe Deque<T> implementa Iterável<T> {
 
     /// O deque está vazio?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.itens.vazio(); }
+    vazio(): logico { retorna isto.itens.vazio(); }
 
     /// O deque tem `x`?
     @complexidade("O(n)")
-    contém(x: T): lógico { retorna isto.itens.contém(x); }
+    contem(x: T): logico { retorna isto.itens.contem(x); }
 
     /// Tira todos os elementos.
     @complexidade("O(1)")
@@ -292,11 +292,11 @@ exportar classe Deque<T> implementa Iterável<T> {
 /// Enfileirar e desenfileirar são O(1) e nada é deslocado. Enfileirar numa
 /// fila cheia é erro (E3080).
 @visualizar(como: "fila_circular")
-exportar classe FilaCircular<T> implementa Iterável<T> {
+exportar classe FilaCircular<T> implementa Iteravel<T> {
     /// O vetor de tamanho fixo; os lugares livres guardam `nulo`.
     itens: (T?)[] = [];
     /// Posição da frente no vetor.
-    início: inteiro = 0;
+    inicio: inteiro = 0;
     /// Quantidade de elementos guardados.
     quantidade: inteiro = 0;
 
@@ -319,7 +319,7 @@ exportar classe FilaCircular<T> implementa Iterável<T> {
                 "confira com `cheia()` antes, ou use `Fila`, que cresce"
             );
         }
-        var fim = (isto.início + isto.quantidade) % isto.capacidade();
+        var fim = (isto.inicio + isto.quantidade) % isto.capacidade();
         isto.itens[fim] = x;
         isto.quantidade += 1;
     }
@@ -330,9 +330,9 @@ exportar classe FilaCircular<T> implementa Iterável<T> {
         se isto.quantidade == 0 {
             falhar erroVazia("desenfileirar de uma fila circular vazia", "a fila", "confira com `vazio()` antes de desenfileirar");
         }
-        var x = isto.itens[isto.início]!;
-        isto.itens[isto.início] = nulo;
-        isto.início = (isto.início + 1) % isto.capacidade();
+        var x = isto.itens[isto.inicio]!;
+        isto.itens[isto.inicio] = nulo;
+        isto.inicio = (isto.inicio + 1) % isto.capacidade();
         isto.quantidade -= 1;
         retorna x;
     }
@@ -343,7 +343,7 @@ exportar classe FilaCircular<T> implementa Iterável<T> {
         se isto.quantidade == 0 {
             falhar erroVazia("consultar a frente de uma fila circular vazia", "a fila", "confira com `vazio()` antes");
         }
-        retorna isto.itens[isto.início]!;
+        retorna isto.itens[isto.inicio]!;
     }
 
     /// Quantos elementos cabem.
@@ -352,7 +352,7 @@ exportar classe FilaCircular<T> implementa Iterável<T> {
 
     /// Todos os lugares estão ocupados?
     @complexidade("O(1)")
-    cheia(): lógico { retorna isto.quantidade == isto.itens.tamanho(); }
+    cheia(): logico { retorna isto.quantidade == isto.itens.tamanho(); }
 
     /// Quantidade de elementos.
     @complexidade("O(1)")
@@ -360,14 +360,14 @@ exportar classe FilaCircular<T> implementa Iterável<T> {
 
     /// A fila está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.quantidade == 0; }
+    vazio(): logico { retorna isto.quantidade == 0; }
 
     /// Os elementos da frente ao fim, na ordem em que vão sair.
     @complexidade("O(n)")
     paraVetor(): T[] {
         var r: T[] = [];
         para i em 0..isto.quantidade {
-            r.adicionar(isto.itens[(isto.início + i) % isto.capacidade()]!);
+            r.adicionar(isto.itens[(isto.inicio + i) % isto.capacidade()]!);
         }
         retorna r;
     }
@@ -385,35 +385,35 @@ exportar classe FilaCircular<T> implementa Iterável<T> {
 
 /// Nó de uma lista ligada simples: um valor e a referência ao próximo nó.
 @visualizar(como: "nó")
-exportar classe NóDeLista<T> {
+exportar classe NoDeLista<T> {
     valor: T;
-    próximo: NóDeLista<T>? = nulo;
+    proximo: NoDeLista<T>? = nulo;
     construtor(valor: T) { isto.valor = valor; }
 }
 
 /// Percorre uma lista ligada seguindo os `próximo`, a partir de um nó.
 exportar classe IteradorDeLista<T> implementa Iterador<T> {
-    privado atual: NóDeLista<T>?;
+    privado atual: NoDeLista<T>?;
     privado restantes: inteiro;
 
     /// Começa em `início` e anda no máximo `quantidade` nós (para a lista
     /// circular não dar voltas sem fim).
-    construtor(início: NóDeLista<T>?, quantidade: inteiro) {
-        isto.atual = início;
+    construtor(inicio: NoDeLista<T>?, quantidade: inteiro) {
+        isto.atual = inicio;
         isto.restantes = quantidade;
     }
 
     /// Ainda há nós?
     @complexidade("O(1)")
-    temPróximo(): lógico { retorna isto.atual != nulo e isto.restantes > 0; }
+    temProximo(): logico { retorna isto.atual != nulo e isto.restantes > 0; }
 
     /// O valor do nó atual; anda para o próximo.
     @complexidade("O(1)")
-    próximo(): T {
-        var nó = isto.atual!;
-        isto.atual = nó.próximo;
+    proximo(): T {
+        var no = isto.atual!;
+        isto.atual = no.proximo;
         isto.restantes -= 1;
-        retorna nó.valor;
+        retorna no.valor;
     }
 }
 
@@ -421,33 +421,33 @@ exportar classe IteradorDeLista<T> implementa Iterador<T> {
 /// `cabeça`. Inserir e remover no início são O(1); chegar à posição i exige
 /// andar i nós. A lista guarda também a `cauda`, para inserir no fim em O(1).
 @visualizar(como: "lista")
-exportar classe ListaLigada<T> implementa Iterável<T> {
+exportar classe ListaLigada<T> implementa Iteravel<T> {
     /// O primeiro nó, ou `nulo` se a lista está vazia.
-    cabeça: NóDeLista<T>? = nulo;
+    cabeca: NoDeLista<T>? = nulo;
     /// O último nó.
-    cauda: NóDeLista<T>? = nulo;
+    cauda: NoDeLista<T>? = nulo;
     privado quantidade: inteiro = 0;
 
     /// Coloca `x` antes do primeiro nó.
     @complexidade("O(1)")
-    inserirNoInício(x: T) {
-        var nó = novo NóDeLista<T>(x);
-        nó.próximo = isto.cabeça;
-        isto.cabeça = nó;
-        se isto.cauda == nulo { isto.cauda = nó; }
+    inserirNoInicio(x: T) {
+        var no = novo NoDeLista<T>(x);
+        no.proximo = isto.cabeca;
+        isto.cabeca = no;
+        se isto.cauda == nulo { isto.cauda = no; }
         isto.quantidade += 1;
     }
 
     /// Coloca `x` depois do último nó (usa a `cauda`, sem percorrer).
     @complexidade("O(1)")
     inserirNoFim(x: T) {
-        var nó = novo NóDeLista<T>(x);
+        var no = novo NoDeLista<T>(x);
         se var c = isto.cauda {
-            c.próximo = nó;
-        } senão {
-            isto.cabeça = nó;
+            c.proximo = no;
+        } senao {
+            isto.cabeca = no;
         }
-        isto.cauda = nó;
+        isto.cauda = no;
         isto.quantidade += 1;
     }
 
@@ -457,31 +457,31 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
 
     /// Coloca `x` na posição `posição` (0 é o início, `tamanho()` é o fim).
     @complexidade("O(n)")
-    inserirEm(posição: inteiro, x: T) {
-        se posição < 0 ou posição > isto.quantidade {
-            falhar erroPosição(posição, isto.quantidade);
+    inserirEm(posicao: inteiro, x: T) {
+        se posicao < 0 ou posicao > isto.quantidade {
+            falhar erroPosicao(posicao, isto.quantidade);
         }
-        se posição == 0 {
-            isto.inserirNoInício(x);
+        se posicao == 0 {
+            isto.inserirNoInicio(x);
             retorna;
         }
-        se posição == isto.quantidade {
+        se posicao == isto.quantidade {
             isto.inserirNoFim(x);
             retorna;
         }
-        var anterior = isto.nóEm(posição - 1);
-        var nó = novo NóDeLista<T>(x);
-        nó.próximo = anterior.próximo;
-        anterior.próximo = nó;
+        var anterior = isto.noEm(posicao - 1);
+        var no = novo NoDeLista<T>(x);
+        no.proximo = anterior.proximo;
+        anterior.proximo = no;
         isto.quantidade += 1;
     }
 
     /// Tira e devolve o primeiro valor. Lista vazia é erro (E3009).
     @complexidade("O(1)")
-    removerDoInício(): T {
-        se var c = isto.cabeça {
-            isto.cabeça = c.próximo;
-            se isto.cabeça == nulo { isto.cauda = nulo; }
+    removerDoInicio(): T {
+        se var c = isto.cabeca {
+            isto.cabeca = c.proximo;
+            se isto.cabeca == nulo { isto.cauda = nulo; }
             isto.quantidade -= 1;
             retorna c.valor;
         }
@@ -495,34 +495,34 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
         se isto.quantidade == 0 {
             falhar erroVazia("remover de uma lista vazia", "a lista", "confira com `vazio()` antes de remover");
         }
-        se isto.quantidade == 1 { retorna isto.removerDoInício(); }
-        var penúltimo = isto.nóEm(isto.quantidade - 2);
-        var último = penúltimo.próximo!;
-        penúltimo.próximo = nulo;
-        isto.cauda = penúltimo;
+        se isto.quantidade == 1 { retorna isto.removerDoInicio(); }
+        var penultimo = isto.noEm(isto.quantidade - 2);
+        var ultimo = penultimo.proximo!;
+        penultimo.proximo = nulo;
+        isto.cauda = penultimo;
         isto.quantidade -= 1;
-        retorna último.valor;
+        retorna ultimo.valor;
     }
 
     /// Tira e devolve o valor da posição `posição`.
     @complexidade("O(n)")
-    removerEm(posição: inteiro): T {
-        se posição < 0 ou posição >= isto.quantidade {
-            falhar erroPosição(posição, isto.quantidade);
+    removerEm(posicao: inteiro): T {
+        se posicao < 0 ou posicao >= isto.quantidade {
+            falhar erroPosicao(posicao, isto.quantidade);
         }
-        se posição == 0 { retorna isto.removerDoInício(); }
-        var anterior = isto.nóEm(posição - 1);
-        var nó = anterior.próximo!;
-        anterior.próximo = nó.próximo;
-        se nó.próximo == nulo { isto.cauda = anterior; }
+        se posicao == 0 { retorna isto.removerDoInicio(); }
+        var anterior = isto.noEm(posicao - 1);
+        var no = anterior.proximo!;
+        anterior.proximo = no.proximo;
+        se no.proximo == nulo { isto.cauda = anterior; }
         isto.quantidade -= 1;
-        retorna nó.valor;
+        retorna no.valor;
     }
 
     /// Tira a primeira ocorrência de `x`; diz se achou.
     @complexidade("O(n)")
-    remover(x: T): lógico {
-        var i = isto.índiceDe(x);
+    remover(x: T): logico {
+        var i = isto.indiceDe(x);
         se i < 0 { retorna falso; }
         isto.removerEm(i);
         retorna verdadeiro;
@@ -530,38 +530,38 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
 
     /// O valor da posição `posição` (anda desde a cabeça).
     @complexidade("O(n)")
-    obter(posição: inteiro): T {
-        se posição < 0 ou posição >= isto.quantidade {
-            falhar erroPosição(posição, isto.quantidade);
+    obter(posicao: inteiro): T {
+        se posicao < 0 ou posicao >= isto.quantidade {
+            falhar erroPosicao(posicao, isto.quantidade);
         }
-        retorna isto.nóEm(posição).valor;
+        retorna isto.noEm(posicao).valor;
     }
 
     /// Troca o valor da posição `posição`.
     @complexidade("O(n)")
-    definir(posição: inteiro, x: T) {
-        se posição < 0 ou posição >= isto.quantidade {
-            falhar erroPosição(posição, isto.quantidade);
+    definir(posicao: inteiro, x: T) {
+        se posicao < 0 ou posicao >= isto.quantidade {
+            falhar erroPosicao(posicao, isto.quantidade);
         }
-        isto.nóEm(posição).valor = x;
+        isto.noEm(posicao).valor = x;
     }
 
     /// `lista[i]` lê a posição i.
     @complexidade("O(n)")
-    operador [](posição: inteiro): T { retorna isto.obter(posição); }
+    operador [](posicao: inteiro): T { retorna isto.obter(posicao); }
 
     /// `lista[i] = x` troca o valor da posição i.
     @complexidade("O(n)")
-    operador []=(posição: inteiro, x: T) { isto.definir(posição, x); }
+    operador []=(posicao: inteiro, x: T) { isto.definir(posicao, x); }
 
     /// Posição da primeira ocorrência de `x`, ou -1.
     @complexidade("O(n)")
-    índiceDe(x: T): inteiro {
-        var atual = isto.cabeça;
+    indiceDe(x: T): inteiro {
+        var atual = isto.cabeca;
         var i = 0;
-        enquanto var nó = atual {
-            se nó.valor == x { retorna i; }
-            atual = nó.próximo;
+        enquanto var no = atual {
+            se no.valor == x { retorna i; }
+            atual = no.proximo;
             i += 1;
         }
         retorna -1;
@@ -569,18 +569,18 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
 
     /// A lista tem `x`?
     @complexidade("O(n)")
-    contém(x: T): lógico { retorna isto.índiceDe(x) >= 0; }
+    contem(x: T): logico { retorna isto.indiceDe(x) >= 0; }
 
     /// O primeiro valor. Lista vazia é erro (E3009).
     @complexidade("O(1)")
     primeiro(): T {
-        se var c = isto.cabeça { retorna c.valor; }
+        se var c = isto.cabeca { retorna c.valor; }
         falhar erroVazia("consultar o primeiro de uma lista vazia", "a lista", "confira com `vazio()` antes");
     }
 
     /// O último valor (pela `cauda`). Lista vazia é erro (E3009).
     @complexidade("O(1)")
-    último(): T {
+    ultimo(): T {
         se var c = isto.cauda { retorna c.valor; }
         falhar erroVazia("consultar o último de uma lista vazia", "a lista", "confira com `vazio()` antes");
     }
@@ -588,16 +588,16 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
     /// Inverte a lista no lugar, virando o `próximo` de cada nó.
     @complexidade("O(n)")
     inverter() {
-        var anterior: NóDeLista<T>? = nulo;
-        var atual = isto.cabeça;
-        isto.cauda = isto.cabeça;
-        enquanto var nó = atual {
-            var seguinte = nó.próximo;
-            nó.próximo = anterior;
-            anterior = nó;
+        var anterior: NoDeLista<T>? = nulo;
+        var atual = isto.cabeca;
+        isto.cauda = isto.cabeca;
+        enquanto var no = atual {
+            var seguinte = no.proximo;
+            no.proximo = anterior;
+            anterior = no;
             atual = seguinte;
         }
-        isto.cabeça = anterior;
+        isto.cabeca = anterior;
     }
 
     /// Quantidade de elementos (guardada, sem percorrer).
@@ -606,12 +606,12 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
 
     /// A lista está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.cabeça == nulo; }
+    vazio(): logico { retorna isto.cabeca == nulo; }
 
     /// Tira todos os elementos.
     @complexidade("O(1)")
     limpar() {
-        isto.cabeça = nulo;
+        isto.cabeca = nulo;
         isto.cauda = nulo;
         isto.quantidade = 0;
     }
@@ -626,7 +626,7 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
 
     /// Percorre da cabeça à cauda, seguindo os `próximo`.
     @complexidade("O(1)")
-    iterador(): Iterador<T> { retorna novo IteradorDeLista<T>(isto.cabeça, isto.quantidade); }
+    iterador(): Iterador<T> { retorna novo IteradorDeLista<T>(isto.cabeca, isto.quantidade); }
 
     /// `1 -> 2 -> 3 -> nulo`.
     @complexidade("O(n)")
@@ -636,20 +636,20 @@ exportar classe ListaLigada<T> implementa Iterável<T> {
         retorna r + "nulo";
     }
 
-    privado nóEm(posição: inteiro): NóDeLista<T> {
-        var nó = isto.cabeça!;
-        para _ em 0..posição { nó = nó.próximo!; }
-        retorna nó;
+    privado noEm(posicao: inteiro): NoDeLista<T> {
+        var no = isto.cabeca!;
+        para _ em 0..posicao { no = no.proximo!; }
+        retorna no;
     }
 }
 
 /// Nó de uma lista duplamente ligada: o valor e as referências ao próximo e
 /// ao anterior.
 @visualizar(como: "nó")
-exportar classe NóDuplo<T> {
+exportar classe NoDuplo<T> {
     valor: T;
-    próximo: NóDuplo<T>? = nulo;
-    anterior: NóDuplo<T>? = nulo;
+    proximo: NoDuplo<T>? = nulo;
+    anterior: NoDuplo<T>? = nulo;
     construtor(valor: T) { isto.valor = valor; }
 }
 
@@ -657,30 +657,30 @@ exportar classe NóDuplo<T> {
 /// lista guarda a `cabeça` e a `cauda`. Inserir e remover nas duas pontas
 /// são O(1), e dá para percorrer nos dois sentidos.
 @visualizar(como: "lista_dupla")
-exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
+exportar classe ListaDuplamenteLigada<T> implementa Iteravel<T> {
     /// O primeiro nó, ou `nulo`.
-    cabeça: NóDuplo<T>? = nulo;
+    cabeca: NoDuplo<T>? = nulo;
     /// O último nó, ou `nulo`.
-    cauda: NóDuplo<T>? = nulo;
+    cauda: NoDuplo<T>? = nulo;
     privado quantidade: inteiro = 0;
 
     /// Coloca `x` antes do primeiro nó.
     @complexidade("O(1)")
-    inserirNoInício(x: T) {
-        var nó = novo NóDuplo<T>(x);
-        nó.próximo = isto.cabeça;
-        se var c = isto.cabeça { c.anterior = nó; } senão { isto.cauda = nó; }
-        isto.cabeça = nó;
+    inserirNoInicio(x: T) {
+        var no = novo NoDuplo<T>(x);
+        no.proximo = isto.cabeca;
+        se var c = isto.cabeca { c.anterior = no; } senao { isto.cauda = no; }
+        isto.cabeca = no;
         isto.quantidade += 1;
     }
 
     /// Coloca `x` depois do último nó.
     @complexidade("O(1)")
     inserirNoFim(x: T) {
-        var nó = novo NóDuplo<T>(x);
-        nó.anterior = isto.cauda;
-        se var c = isto.cauda { c.próximo = nó; } senão { isto.cabeça = nó; }
-        isto.cauda = nó;
+        var no = novo NoDuplo<T>(x);
+        no.anterior = isto.cauda;
+        se var c = isto.cauda { c.proximo = no; } senao { isto.cabeca = no; }
+        isto.cauda = no;
         isto.quantidade += 1;
     }
 
@@ -691,32 +691,32 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
     /// Coloca `x` na posição `posição` (0 é o início, `tamanho()` é o fim).
     /// Anda a partir da ponta mais perto.
     @complexidade("O(n)")
-    inserirEm(posição: inteiro, x: T) {
-        se posição < 0 ou posição > isto.quantidade {
-            falhar erroPosição(posição, isto.quantidade);
+    inserirEm(posicao: inteiro, x: T) {
+        se posicao < 0 ou posicao > isto.quantidade {
+            falhar erroPosicao(posicao, isto.quantidade);
         }
-        se posição == 0 {
-            isto.inserirNoInício(x);
+        se posicao == 0 {
+            isto.inserirNoInicio(x);
             retorna;
         }
-        se posição == isto.quantidade {
+        se posicao == isto.quantidade {
             isto.inserirNoFim(x);
             retorna;
         }
-        var depois = isto.nóEm(posição);
+        var depois = isto.noEm(posicao);
         var antes = depois.anterior!;
-        var nó = novo NóDuplo<T>(x);
-        nó.anterior = antes;
-        nó.próximo = depois;
-        antes.próximo = nó;
-        depois.anterior = nó;
+        var no = novo NoDuplo<T>(x);
+        no.anterior = antes;
+        no.proximo = depois;
+        antes.proximo = no;
+        depois.anterior = no;
         isto.quantidade += 1;
     }
 
     /// Tira e devolve o primeiro valor. Lista vazia é erro (E3009).
     @complexidade("O(1)")
-    removerDoInício(): T {
-        se var c = isto.cabeça {
+    removerDoInicio(): T {
+        se var c = isto.cabeca {
             isto.desligar(c);
             retorna c.valor;
         }
@@ -735,50 +735,50 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
 
     /// Tira e devolve o valor da posição `posição`.
     @complexidade("O(n)")
-    removerEm(posição: inteiro): T {
-        se posição < 0 ou posição >= isto.quantidade {
-            falhar erroPosição(posição, isto.quantidade);
+    removerEm(posicao: inteiro): T {
+        se posicao < 0 ou posicao >= isto.quantidade {
+            falhar erroPosicao(posicao, isto.quantidade);
         }
-        var nó = isto.nóEm(posição);
-        isto.desligar(nó);
-        retorna nó.valor;
+        var no = isto.noEm(posicao);
+        isto.desligar(no);
+        retorna no.valor;
     }
 
     /// Tira a primeira ocorrência de `x`; diz se achou.
     @complexidade("O(n)")
-    remover(x: T): lógico {
-        var atual = isto.cabeça;
-        enquanto var nó = atual {
-            se nó.valor == x {
-                isto.desligar(nó);
+    remover(x: T): logico {
+        var atual = isto.cabeca;
+        enquanto var no = atual {
+            se no.valor == x {
+                isto.desligar(no);
                 retorna verdadeiro;
             }
-            atual = nó.próximo;
+            atual = no.proximo;
         }
         retorna falso;
     }
 
     /// O valor da posição `posição`.
     @complexidade("O(n)")
-    obter(posição: inteiro): T {
-        se posição < 0 ou posição >= isto.quantidade {
-            falhar erroPosição(posição, isto.quantidade);
+    obter(posicao: inteiro): T {
+        se posicao < 0 ou posicao >= isto.quantidade {
+            falhar erroPosicao(posicao, isto.quantidade);
         }
-        retorna isto.nóEm(posição).valor;
+        retorna isto.noEm(posicao).valor;
     }
 
     /// `lista[i]` lê a posição i.
     @complexidade("O(n)")
-    operador [](posição: inteiro): T { retorna isto.obter(posição); }
+    operador [](posicao: inteiro): T { retorna isto.obter(posicao); }
 
     /// Posição da primeira ocorrência de `x`, ou -1.
     @complexidade("O(n)")
-    índiceDe(x: T): inteiro {
-        var atual = isto.cabeça;
+    indiceDe(x: T): inteiro {
+        var atual = isto.cabeca;
         var i = 0;
-        enquanto var nó = atual {
-            se nó.valor == x { retorna i; }
-            atual = nó.próximo;
+        enquanto var no = atual {
+            se no.valor == x { retorna i; }
+            atual = no.proximo;
             i += 1;
         }
         retorna -1;
@@ -786,18 +786,18 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
 
     /// A lista tem `x`?
     @complexidade("O(n)")
-    contém(x: T): lógico { retorna isto.índiceDe(x) >= 0; }
+    contem(x: T): logico { retorna isto.indiceDe(x) >= 0; }
 
     /// O primeiro valor. Lista vazia é erro (E3009).
     @complexidade("O(1)")
     primeiro(): T {
-        se var c = isto.cabeça { retorna c.valor; }
+        se var c = isto.cabeca { retorna c.valor; }
         falhar erroVazia("consultar o primeiro de uma lista vazia", "a lista", "confira com `vazio()` antes");
     }
 
     /// O último valor. Lista vazia é erro (E3009).
     @complexidade("O(1)")
-    último(): T {
+    ultimo(): T {
         se var c = isto.cauda { retorna c.valor; }
         falhar erroVazia("consultar o último de uma lista vazia", "a lista", "confira com `vazio()` antes");
     }
@@ -808,12 +808,12 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
 
     /// A lista está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.cabeça == nulo; }
+    vazio(): logico { retorna isto.cabeca == nulo; }
 
     /// Tira todos os elementos.
     @complexidade("O(1)")
     limpar() {
-        isto.cabeça = nulo;
+        isto.cabeca = nulo;
         isto.cauda = nulo;
         isto.quantidade = 0;
     }
@@ -822,10 +822,10 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
     @complexidade("O(n)")
     paraVetor(): T[] {
         var r: T[] = [];
-        var atual = isto.cabeça;
-        enquanto var nó = atual {
-            r.adicionar(nó.valor);
-            atual = nó.próximo;
+        var atual = isto.cabeca;
+        enquanto var no = atual {
+            r.adicionar(no.valor);
+            atual = no.proximo;
         }
         retorna r;
     }
@@ -835,9 +835,9 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
     paraVetorInvertido(): T[] {
         var r: T[] = [];
         var atual = isto.cauda;
-        enquanto var nó = atual {
-            r.adicionar(nó.valor);
-            atual = nó.anterior;
+        enquanto var no = atual {
+            r.adicionar(no.valor);
+            atual = no.anterior;
         }
         retorna r;
     }
@@ -849,26 +849,26 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
     /// `1 <-> 2 <-> 3`.
     @complexidade("O(n)")
     paraTexto(): texto {
-        se isto.cabeça == nulo { retorna "(lista vazia)"; }
+        se isto.cabeca == nulo { retorna "(lista vazia)"; }
         retorna juntarTextos(isto.paraVetor(), " <-> ");
     }
 
-    privado nóEm(posição: inteiro): NóDuplo<T> {
-        se posição < isto.quantidade / 2 {
-            var nó = isto.cabeça!;
-            para _ em 0..posição { nó = nó.próximo!; }
-            retorna nó;
+    privado noEm(posicao: inteiro): NoDuplo<T> {
+        se posicao < isto.quantidade / 2 {
+            var no = isto.cabeca!;
+            para _ em 0..posicao { no = no.proximo!; }
+            retorna no;
         }
-        var nó = isto.cauda!;
-        para _ em 0..(isto.quantidade - 1 - posição) { nó = nó.anterior!; }
-        retorna nó;
+        var no = isto.cauda!;
+        para _ em 0..(isto.quantidade - 1 - posicao) { no = no.anterior!; }
+        retorna no;
     }
 
-    privado desligar(nó: NóDuplo<T>) {
-        se var a = nó.anterior { a.próximo = nó.próximo; } senão { isto.cabeça = nó.próximo; }
-        se var p = nó.próximo { p.anterior = nó.anterior; } senão { isto.cauda = nó.anterior; }
-        nó.próximo = nulo;
-        nó.anterior = nulo;
+    privado desligar(no: NoDuplo<T>) {
+        se var a = no.anterior { a.proximo = no.proximo; } senao { isto.cabeca = no.proximo; }
+        se var p = no.proximo { p.anterior = no.anterior; } senao { isto.cauda = no.anterior; }
+        no.proximo = nulo;
+        no.anterior = nulo;
         isto.quantidade -= 1;
     }
 }
@@ -877,25 +877,25 @@ exportar classe ListaDuplamenteLigada<T> implementa Iterável<T> {
 /// volta para a `cabeça`. Serve para rodízios (a vez passa de um em um e
 /// volta ao primeiro), como no problema de Josefo.
 @visualizar(como: "lista")
-exportar classe ListaCircular<T> implementa Iterável<T> {
+exportar classe ListaCircular<T> implementa Iteravel<T> {
     /// O primeiro nó, ou `nulo`.
-    cabeça: NóDeLista<T>? = nulo;
+    cabeca: NoDeLista<T>? = nulo;
     /// O último nó (o `próximo` dele é a cabeça).
-    cauda: NóDeLista<T>? = nulo;
+    cauda: NoDeLista<T>? = nulo;
     privado quantidade: inteiro = 0;
 
     /// Coloca `x` depois do último nó, antes de voltar à cabeça.
     @complexidade("O(1)")
     inserirNoFim(x: T) {
-        var nó = novo NóDeLista<T>(x);
+        var no = novo NoDeLista<T>(x);
         se var c = isto.cauda {
-            c.próximo = nó;
-            nó.próximo = isto.cabeça;
-        } senão {
-            isto.cabeça = nó;
-            nó.próximo = nó;
+            c.proximo = no;
+            no.proximo = isto.cabeca;
+        } senao {
+            isto.cabeca = no;
+            no.proximo = no;
         }
-        isto.cauda = nó;
+        isto.cauda = no;
         isto.quantidade += 1;
     }
 
@@ -906,28 +906,28 @@ exportar classe ListaCircular<T> implementa Iterável<T> {
     /// Coloca `x` como nova cabeça: entra depois da cauda (como no fim) e a
     /// cabeça passa a ser ele, sem percorrer a lista.
     @complexidade("O(1)")
-    inserirNoInício(x: T) {
+    inserirNoInicio(x: T) {
         var antiga = isto.cauda;
         isto.inserirNoFim(x);
         se var a = antiga {
-            isto.cabeça = isto.cauda;
+            isto.cabeca = isto.cauda;
             isto.cauda = a;
         }
     }
 
     /// Tira e devolve o valor da cabeça. Lista vazia é erro (E3009).
     @complexidade("O(1)")
-    removerDoInício(): T {
+    removerDoInicio(): T {
         se isto.quantidade == 0 {
             falhar erroVazia("remover de uma lista circular vazia", "a lista", "confira com `vazio()` antes de remover");
         }
-        var c = isto.cabeça!;
+        var c = isto.cabeca!;
         se isto.quantidade == 1 {
-            isto.cabeça = nulo;
+            isto.cabeca = nulo;
             isto.cauda = nulo;
-        } senão {
-            isto.cabeça = c.próximo;
-            isto.cauda!.próximo = isto.cabeça;
+        } senao {
+            isto.cabeca = c.proximo;
+            isto.cauda!.proximo = isto.cabeca;
         }
         isto.quantidade -= 1;
         retorna c.valor;
@@ -937,21 +937,21 @@ exportar classe ListaCircular<T> implementa Iterável<T> {
     @complexidade("O(1)")
     girar() {
         se isto.quantidade > 1 {
-            isto.cauda = isto.cabeça;
-            isto.cabeça = isto.cabeça!.próximo;
+            isto.cauda = isto.cabeca;
+            isto.cabeca = isto.cabeca!.proximo;
         }
     }
 
     /// O valor da cabeça. Lista vazia é erro (E3009).
     @complexidade("O(1)")
     primeiro(): T {
-        se var c = isto.cabeça { retorna c.valor; }
+        se var c = isto.cabeca { retorna c.valor; }
         falhar erroVazia("consultar o primeiro de uma lista circular vazia", "a lista", "confira com `vazio()` antes");
     }
 
     /// A lista tem `x`? Dá uma volta completa no máximo.
     @complexidade("O(n)")
-    contém(x: T): lógico {
+    contem(x: T): logico {
         para v em isto {
             se v == x { retorna verdadeiro; }
         }
@@ -964,7 +964,7 @@ exportar classe ListaCircular<T> implementa Iterável<T> {
 
     /// A lista está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.quantidade == 0; }
+    vazio(): logico { retorna isto.quantidade == 0; }
 
     /// Os valores de uma volta, a partir da cabeça.
     @complexidade("O(n)")
@@ -976,12 +976,12 @@ exportar classe ListaCircular<T> implementa Iterável<T> {
 
     /// Uma volta, a partir da cabeça.
     @complexidade("O(1)")
-    iterador(): Iterador<T> { retorna novo IteradorDeLista<T>(isto.cabeça, isto.quantidade); }
+    iterador(): Iterador<T> { retorna novo IteradorDeLista<T>(isto.cabeca, isto.quantidade); }
 
     /// `1 -> 2 -> 3 -> (volta ao 1)`.
     @complexidade("O(n)")
     paraTexto(): texto {
-        se var c = isto.cabeça {
+        se var c = isto.cabeca {
             retorna "${juntarTextos(isto.paraVetor(), " -> ")} -> (volta ao ${c.valor})";
         }
         retorna "(lista circular vazia)";
@@ -997,17 +997,17 @@ exportar classe ListaCircular<T> implementa Iterável<T> {
 /// o menor (heap mínimo) ou o maior (heap máximo). Com um comparador, a
 /// ordem é a dele: `novo Heap<Tarefa>(comparador: (a: Tarefa, b: Tarefa) => a.prazo - b.prazo)`.
 @visualizar(como: "heap")
-exportar classe Heap<T> implementa Iterável<T> {
+exportar classe Heap<T> implementa Iteravel<T> {
     /// Os elementos na ordem do vetor (a árvore implícita, nível a nível).
     itens: T[] = [];
     /// "mínimo" ou "máximo".
     tipo: texto;
-    privado comparador: (função(T, T): inteiro)?;
+    privado comparador: (funcao(T, T): inteiro)?;
 
     /// Heap vazio. `tipo` é "mínimo" (o padrão) ou "máximo"; `comparador`
     /// devolve negativo quando o primeiro argumento vem antes.
-    construtor(tipo: texto = "mínimo", comparador: (função(T, T): inteiro)? = nulo) {
-        var t = tipo.semAcentos().minúsculo();
+    construtor(tipo: texto = "mínimo", comparador: (funcao(T, T): inteiro)? = nulo) {
+        var t = tipo.semAcentos().minusculo();
         se t != "minimo" e t != "maximo" {
             falhar ErroDeValor("o tipo do heap é \"mínimo\" ou \"máximo\", mas veio \"${tipo}\"");
         }
@@ -1030,9 +1030,9 @@ exportar classe Heap<T> implementa Iterável<T> {
             falhar erroVazia("remover o topo de um heap vazio", "o heap", "confira com `vazio()` antes de remover");
         }
         var topo = isto.itens[0];
-        var último = isto.itens.removerÚltimo();
-        se não isto.itens.vazio() {
-            isto.itens[0] = último;
+        var ultimo = isto.itens.removerUltimo();
+        se nao isto.itens.vazio() {
+            isto.itens[0] = ultimo;
             isto.descer(0);
         }
         retorna topo;
@@ -1053,7 +1053,7 @@ exportar classe Heap<T> implementa Iterável<T> {
     @complexidade("O(n)")
     construir(v: T[]) {
         isto.itens = v.copiar();
-        para i de isto.itens.tamanho() / 2 - 1 até 0 passo -1 {
+        para i de isto.itens.tamanho() / 2 - 1 ate 0 passo -1 {
             isto.descer(i);
         }
     }
@@ -1064,11 +1064,11 @@ exportar classe Heap<T> implementa Iterável<T> {
 
     /// O heap está vazio?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.itens.vazio(); }
+    vazio(): logico { retorna isto.itens.vazio(); }
 
     /// O heap tem `x`? O heap não ajuda na busca: percorre o vetor.
     @complexidade("O(n)")
-    contém(x: T): lógico { retorna isto.itens.contém(x); }
+    contem(x: T): logico { retorna isto.itens.contem(x); }
 
     /// Cópia do vetor (na ordem do heap, não ordenada).
     @complexidade("O(n)")
@@ -1077,10 +1077,10 @@ exportar classe Heap<T> implementa Iterável<T> {
     /// Os elementos na ordem em que sairiam (ordenados), sem mudar o heap.
     @complexidade("O(n log n)")
     emOrdem(): T[] {
-        var cópia = novo Heap<T>(isto.tipo, isto.comparador);
-        cópia.itens = isto.itens.copiar();
+        var copia = novo Heap<T>(isto.tipo, isto.comparador);
+        copia.itens = isto.itens.copiar();
         var r: T[] = [];
-        enquanto não cópia.vazio() { r.adicionar(cópia.removerTopo()); }
+        enquanto nao copia.vazio() { r.adicionar(copia.removerTopo()); }
         retorna r;
     }
 
@@ -1093,24 +1093,24 @@ exportar classe Heap<T> implementa Iterável<T> {
     paraTexto(): texto { retorna "Heap[${juntarTextos(isto.itens, ", ")}]"; }
 
     /// `a` deve ficar acima de `b`?
-    protegido vemAntes(a: T, b: T): lógico {
+    protegido vemAntes(a: T, b: T): logico {
         var c = 0;
-        se var f = isto.comparador { c = f(a, b); } senão { c = compararNatural(a, b); }
+        se var f = isto.comparador { c = f(a, b); } senao { c = compararNatural(a, b); }
         retorna isto.tipo == "mínimo" ? c < 0 : c > 0;
     }
 
-    privado subir(posição: inteiro) {
-        var i = posição;
+    privado subir(posicao: inteiro) {
+        var i = posicao;
         enquanto i > 0 {
             var pai = (i - 1) / 2;
-            se não isto.vemAntes(isto.itens[i], isto.itens[pai]) { sustar; }
+            se nao isto.vemAntes(isto.itens[i], isto.itens[pai]) { sustar; }
             isto.itens.trocar(i, pai);
             i = pai;
         }
     }
 
-    privado descer(posição: inteiro) {
-        var i = posição;
+    privado descer(posicao: inteiro) {
+        var i = posicao;
         var n = isto.itens.tamanho();
         enquanto verdadeiro {
             var esquerdo = 2 * i + 1;
@@ -1182,10 +1182,10 @@ exportar classe FilaDePrioridade<T> herda Heap<(T, real)> {
 
 /// Nó de árvore binária: um valor e os filhos da esquerda e da direita.
 @visualizar(como: "nó")
-exportar classe NóBinário<T> {
+exportar classe NoBinario<T> {
     valor: T;
-    esquerda: NóBinário<T>? = nulo;
-    direita: NóBinário<T>? = nulo;
+    esquerda: NoBinario<T>? = nulo;
+    direita: NoBinario<T>? = nulo;
     construtor(valor: T) { isto.valor = valor; }
 }
 
@@ -1195,36 +1195,36 @@ exportar classe NóBinário<T> {
 /// altura e as folhas. A altura conta níveis: a árvore vazia tem altura 0 e
 /// a que só tem a raiz, altura 1.
 @visualizar(como: "árvore")
-exportar classe ÁrvoreBinária<T> implementa Iterável<T> {
+exportar classe ArvoreBinaria<T> implementa Iteravel<T> {
     /// A raiz, ou `nulo` se a árvore está vazia.
-    raiz: NóBinário<T>? = nulo;
+    raiz: NoBinario<T>? = nulo;
     protegido quantidade: inteiro = 0;
 
     /// Coloca `x` no primeiro lugar livre, procurando nível a nível.
     @complexidade("O(n)")
     inserir(x: T) {
-        var nó = novo NóBinário<T>(x);
+        var no = novo NoBinario<T>(x);
         isto.quantidade += 1;
         se var r = isto.raiz {
-            var fila: NóBinário<T>[] = [r];
-            enquanto não fila.vazio() {
+            var fila: NoBinario<T>[] = [r];
+            enquanto nao fila.vazio() {
                 var atual = fila.removerPrimeiro();
-                se var esq = atual.esquerda { fila.adicionar(esq); } senão {
-                    atual.esquerda = nó;
+                se var esq = atual.esquerda { fila.adicionar(esq); } senao {
+                    atual.esquerda = no;
                     retorna;
                 }
-                se var dir = atual.direita { fila.adicionar(dir); } senão {
-                    atual.direita = nó;
+                se var dir = atual.direita { fila.adicionar(dir); } senao {
+                    atual.direita = no;
                     retorna;
                 }
             }
         }
-        isto.raiz = nó;
+        isto.raiz = no;
     }
 
     /// A árvore tem `x`? Sem ordem, é preciso olhar todos os nós.
     @complexidade("O(n)")
-    contém(x: T): lógico { retorna isto.emLargura().contém(x); }
+    contem(x: T): logico { retorna isto.emLargura().contem(x); }
 
     /// Raiz, depois a subárvore da esquerda, depois a da direita.
     @complexidade("O(n)")
@@ -1244,9 +1244,9 @@ exportar classe ÁrvoreBinária<T> implementa Iterável<T> {
 
     /// Subárvore da esquerda, depois a da direita, por último a raiz.
     @complexidade("O(n)")
-    pósOrdem(): T[] {
+    posOrdem(): T[] {
         var r: T[] = [];
-        isto.visitarPós(isto.raiz, r);
+        isto.visitarPos(isto.raiz, r);
         retorna r;
     }
 
@@ -1255,12 +1255,12 @@ exportar classe ÁrvoreBinária<T> implementa Iterável<T> {
     emLargura(): T[] {
         var r: T[] = [];
         se var raiz = isto.raiz {
-            var fila: NóBinário<T>[] = [raiz];
-            enquanto não fila.vazio() {
-                var nó = fila.removerPrimeiro();
-                r.adicionar(nó.valor);
-                se var esq = nó.esquerda { fila.adicionar(esq); }
-                se var dir = nó.direita { fila.adicionar(dir); }
+            var fila: NoBinario<T>[] = [raiz];
+            enquanto nao fila.vazio() {
+                var no = fila.removerPrimeiro();
+                r.adicionar(no.valor);
+                se var esq = no.esquerda { fila.adicionar(esq); }
+                se var dir = no.direita { fila.adicionar(dir); }
             }
         }
         retorna r;
@@ -1284,7 +1284,7 @@ exportar classe ÁrvoreBinária<T> implementa Iterável<T> {
 
     /// A árvore está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.raiz == nulo; }
+    vazio(): logico { retorna isto.raiz == nulo; }
 
     /// Tira todos os nós.
     @complexidade("O(1)")
@@ -1295,7 +1295,7 @@ exportar classe ÁrvoreBinária<T> implementa Iterável<T> {
 
     /// A forma da árvore: `4(2(1, 3), 6(-, 7))`, com `-` para filho vazio.
     @complexidade("O(n)")
-    emParênteses(): texto { retorna isto.parênteses(isto.raiz); }
+    emParenteses(): texto { retorna isto.parenteses(isto.raiz); }
 
     /// Percorre em ordem.
     @complexidade("O(n)")
@@ -1303,55 +1303,55 @@ exportar classe ÁrvoreBinária<T> implementa Iterável<T> {
 
     /// `ÁrvoreBinária(4(2, 6))`, com a forma da árvore.
     @complexidade("O(n)")
-    paraTexto(): texto { retorna "ÁrvoreBinária(${isto.emParênteses()})"; }
+    paraTexto(): texto { retorna "ArvoreBinaria(${isto.emParenteses()})"; }
 
-    protegido visitarPre(n: NóBinário<T>?, r: T[]) {
-        se var nó = n {
-            r.adicionar(nó.valor);
-            isto.visitarPre(nó.esquerda, r);
-            isto.visitarPre(nó.direita, r);
+    protegido visitarPre(n: NoBinario<T>?, r: T[]) {
+        se var no = n {
+            r.adicionar(no.valor);
+            isto.visitarPre(no.esquerda, r);
+            isto.visitarPre(no.direita, r);
         }
     }
 
-    protegido visitarEm(n: NóBinário<T>?, r: T[]) {
-        se var nó = n {
-            isto.visitarEm(nó.esquerda, r);
-            r.adicionar(nó.valor);
-            isto.visitarEm(nó.direita, r);
+    protegido visitarEm(n: NoBinario<T>?, r: T[]) {
+        se var no = n {
+            isto.visitarEm(no.esquerda, r);
+            r.adicionar(no.valor);
+            isto.visitarEm(no.direita, r);
         }
     }
 
-    protegido visitarPós(n: NóBinário<T>?, r: T[]) {
-        se var nó = n {
-            isto.visitarPós(nó.esquerda, r);
-            isto.visitarPós(nó.direita, r);
-            r.adicionar(nó.valor);
+    protegido visitarPos(n: NoBinario<T>?, r: T[]) {
+        se var no = n {
+            isto.visitarPos(no.esquerda, r);
+            isto.visitarPos(no.direita, r);
+            r.adicionar(no.valor);
         }
     }
 
-    protegido juntarFolhas(n: NóBinário<T>?, r: T[]) {
-        se var nó = n {
-            se nó.esquerda == nulo e nó.direita == nulo {
-                r.adicionar(nó.valor);
+    protegido juntarFolhas(n: NoBinario<T>?, r: T[]) {
+        se var no = n {
+            se no.esquerda == nulo e no.direita == nulo {
+                r.adicionar(no.valor);
             }
-            isto.juntarFolhas(nó.esquerda, r);
-            isto.juntarFolhas(nó.direita, r);
+            isto.juntarFolhas(no.esquerda, r);
+            isto.juntarFolhas(no.direita, r);
         }
     }
 
-    protegido alturaDe(n: NóBinário<T>?): inteiro {
-        se var nó = n {
-            retorna 1 + maiorDe(isto.alturaDe(nó.esquerda), isto.alturaDe(nó.direita));
+    protegido alturaDe(n: NoBinario<T>?): inteiro {
+        se var no = n {
+            retorna 1 + maiorDe(isto.alturaDe(no.esquerda), isto.alturaDe(no.direita));
         }
         retorna 0;
     }
 
-    protegido parênteses(n: NóBinário<T>?): texto {
-        se var nó = n {
-            se nó.esquerda == nulo e nó.direita == nulo { retorna texto(nó.valor); }
-            var esq = nó.esquerda == nulo ? "-" : isto.parênteses(nó.esquerda);
-            var dir = nó.direita == nulo ? "-" : isto.parênteses(nó.direita);
-            retorna "${nó.valor}(${esq}, ${dir})";
+    protegido parenteses(n: NoBinario<T>?): texto {
+        se var no = n {
+            se no.esquerda == nulo e no.direita == nulo { retorna texto(no.valor); }
+            var esq = no.esquerda == nulo ? "-" : isto.parenteses(no.esquerda);
+            var dir = no.direita == nulo ? "-" : isto.parenteses(no.direita);
+            retorna "${no.valor}(${esq}, ${dir})";
         }
         retorna "";
     }
@@ -1364,14 +1364,14 @@ exportar classe ÁrvoreBinária<T> implementa Iterável<T> {
 /// já em ordem viram uma lista). Valores repetidos são ignorados. Percorrer
 /// em ordem dá os valores ordenados.
 @visualizar(como: "árvore")
-exportar classe ÁrvoreBináriaDeBusca<T: Comparável<T>> herda ÁrvoreBinária<T> {
+exportar classe ArvoreBinariaDeBusca<T: Comparavel<T>> herda ArvoreBinaria<T> {
     /// Desce comparando com cada nó e coloca `x` no lugar vazio onde a busca
     /// termina. Se `x` já está na árvore, nada muda.
     @complexidade("O(h)")
     @sobrescreve
     inserir(x: T) {
         se isto.raiz == nulo {
-            isto.raiz = novo NóBinário<T>(x);
+            isto.raiz = novo NoBinario<T>(x);
             isto.quantidade += 1;
             retorna;
         }
@@ -1379,13 +1379,13 @@ exportar classe ÁrvoreBináriaDeBusca<T: Comparável<T>> herda ÁrvoreBinária<
         enquanto verdadeiro {
             se x == atual.valor { retorna; }
             se x < atual.valor {
-                se var esq = atual.esquerda { atual = esq; } senão {
-                    atual.esquerda = novo NóBinário<T>(x);
+                se var esq = atual.esquerda { atual = esq; } senao {
+                    atual.esquerda = novo NoBinario<T>(x);
                     sustar;
                 }
-            } senão {
-                se var dir = atual.direita { atual = dir; } senão {
-                    atual.direita = novo NóBinário<T>(x);
+            } senao {
+                se var dir = atual.direita { atual = dir; } senao {
+                    atual.direita = novo NoBinario<T>(x);
                     sustar;
                 }
             }
@@ -1396,15 +1396,15 @@ exportar classe ÁrvoreBináriaDeBusca<T: Comparável<T>> herda ÁrvoreBinária<
     /// A árvore tem `x`? Desce pela esquerda ou pela direita em cada nó.
     @complexidade("O(h)")
     @sobrescreve
-    contém(x: T): lógico { retorna isto.buscar(x) != nulo; }
+    contem(x: T): logico { retorna isto.buscar(x) != nulo; }
 
     /// O nó com o valor `x`, ou `nulo`.
     @complexidade("O(h)")
-    buscar(x: T): NóBinário<T>? {
+    buscar(x: T): NoBinario<T>? {
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor { retorna nó; }
-            atual = x < nó.valor ? nó.esquerda : nó.direita;
+        enquanto var no = atual {
+            se x == no.valor { retorna no; }
+            atual = x < no.valor ? no.esquerda : no.direita;
         }
         retorna nulo;
     }
@@ -1413,7 +1413,7 @@ exportar classe ÁrvoreBináriaDeBusca<T: Comparável<T>> herda ÁrvoreBinária<
     /// com o sucessor (o menor da subárvore da direita), que é removido no
     /// lugar dele.
     @complexidade("O(h)")
-    remover(x: T): lógico {
+    remover(x: T): logico {
         var antes = isto.quantidade;
         isto.raiz = isto.removerDe(isto.raiz, x);
         retorna isto.quantidade < antes;
@@ -1421,22 +1421,22 @@ exportar classe ÁrvoreBináriaDeBusca<T: Comparável<T>> herda ÁrvoreBinária<
 
     /// O menor valor (o nó mais à esquerda). Árvore vazia é erro (E3009).
     @complexidade("O(h)")
-    mínimo(): T {
+    minimo(): T {
         se var r = isto.raiz {
-            var nó = r;
-            enquanto var esq = nó.esquerda { nó = esq; }
-            retorna nó.valor;
+            var no = r;
+            enquanto var esq = no.esquerda { no = esq; }
+            retorna no.valor;
         }
         falhar erroVazia("pedir o mínimo de uma árvore vazia", "a árvore", "confira com `vazio()` antes");
     }
 
     /// O maior valor (o nó mais à direita). Árvore vazia é erro (E3009).
     @complexidade("O(h)")
-    máximo(): T {
+    maximo(): T {
         se var r = isto.raiz {
-            var nó = r;
-            enquanto var dir = nó.direita { nó = dir; }
-            retorna nó.valor;
+            var no = r;
+            enquanto var dir = no.direita { no = dir; }
+            retorna no.valor;
         }
         falhar erroVazia("pedir o máximo de uma árvore vazia", "a árvore", "confira com `vazio()` antes");
     }
@@ -1444,39 +1444,39 @@ exportar classe ÁrvoreBináriaDeBusca<T: Comparável<T>> herda ÁrvoreBinária<
     /// `ÁrvoreBináriaDeBusca(4(2, 6))`, com a forma da árvore.
     @complexidade("O(n)")
     @sobrescreve
-    paraTexto(): texto { retorna "ÁrvoreBináriaDeBusca(${isto.emParênteses()})"; }
+    paraTexto(): texto { retorna "ArvoreBinariaDeBusca(${isto.emParenteses()})"; }
 
-    privado removerDe(n: NóBinário<T>?, x: T): NóBinário<T>? {
+    privado removerDe(n: NoBinario<T>?, x: T): NoBinario<T>? {
         se n == nulo { retorna nulo; }
-        var nó = n!;
-        se x < nó.valor {
-            nó.esquerda = isto.removerDe(nó.esquerda, x);
-        } senão se nó.valor < x {
-            nó.direita = isto.removerDe(nó.direita, x);
-        } senão {
-            se nó.esquerda == nulo {
+        var no = n!;
+        se x < no.valor {
+            no.esquerda = isto.removerDe(no.esquerda, x);
+        } senao se no.valor < x {
+            no.direita = isto.removerDe(no.direita, x);
+        } senao {
+            se no.esquerda == nulo {
                 isto.quantidade -= 1;
-                retorna nó.direita;
+                retorna no.direita;
             }
-            se nó.direita == nulo {
+            se no.direita == nulo {
                 isto.quantidade -= 1;
-                retorna nó.esquerda;
+                retorna no.esquerda;
             }
-            var sucessor = nó.direita!;
+            var sucessor = no.direita!;
             enquanto var esq = sucessor.esquerda { sucessor = esq; }
-            nó.valor = sucessor.valor;
-            nó.direita = isto.removerDe(nó.direita, sucessor.valor);
+            no.valor = sucessor.valor;
+            no.direita = isto.removerDe(no.direita, sucessor.valor);
         }
-        retorna nó;
+        retorna no;
     }
 }
 
 /// Nó de árvore AVL: guarda a altura da subárvore (1 numa folha).
 @visualizar(como: "nó")
-exportar classe NóAVL<T> {
+exportar classe NoAVL<T> {
     valor: T;
-    esquerda: NóAVL<T>? = nulo;
-    direita: NóAVL<T>? = nulo;
+    esquerda: NoAVL<T>? = nulo;
+    direita: NoAVL<T>? = nulo;
     /// Altura da subárvore deste nó (uma folha tem altura 1).
     altura: inteiro = 1;
     construtor(valor: T) { isto.valor = valor; }
@@ -1489,11 +1489,11 @@ exportar classe NóAVL<T> {
 /// buscar, inserir e remover são O(log n) sempre. `rotações` conta quantas
 /// rotações já foram feitas.
 @visualizar(como: "árvore", rotulo: "altura")
-exportar classe ÁrvoreAVL<T: Comparável<T>> implementa Iterável<T> {
+exportar classe ArvoreAVL<T: Comparavel<T>> implementa Iteravel<T> {
     /// A raiz, ou `nulo`.
-    raiz: NóAVL<T>? = nulo;
+    raiz: NoAVL<T>? = nulo;
     /// Quantas rotações as inserções e remoções já fizeram.
-    rotações: inteiro = 0;
+    rotacoes: inteiro = 0;
     privado quantidade: inteiro = 0;
 
     /// Insere `x` como numa ABB e, na volta da recursão, atualiza as alturas
@@ -1503,7 +1503,7 @@ exportar classe ÁrvoreAVL<T: Comparável<T>> implementa Iterável<T> {
 
     /// Tira `x`; diz se achou. Reequilibra na volta da recursão.
     @complexidade("O(log n)")
-    remover(x: T): lógico {
+    remover(x: T): logico {
         var antes = isto.quantidade;
         isto.raiz = isto.removerDe(isto.raiz, x);
         retorna isto.quantidade < antes;
@@ -1511,29 +1511,29 @@ exportar classe ÁrvoreAVL<T: Comparável<T>> implementa Iterável<T> {
 
     /// A árvore tem `x`?
     @complexidade("O(log n)")
-    contém(x: T): lógico {
+    contem(x: T): logico {
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor { retorna verdadeiro; }
-            atual = x < nó.valor ? nó.esquerda : nó.direita;
+        enquanto var no = atual {
+            se x == no.valor { retorna verdadeiro; }
+            atual = x < no.valor ? no.esquerda : no.direita;
         }
         retorna falso;
     }
 
     /// O menor valor. Árvore vazia é erro (E3009).
     @complexidade("O(log n)")
-    mínimo(): T {
-        se var r = isto.raiz { retorna isto.menorNó(r).valor; }
+    minimo(): T {
+        se var r = isto.raiz { retorna isto.menorNo(r).valor; }
         falhar erroVazia("pedir o mínimo de uma árvore vazia", "a árvore", "confira com `vazio()` antes");
     }
 
     /// O maior valor. Árvore vazia é erro (E3009).
     @complexidade("O(log n)")
-    máximo(): T {
+    maximo(): T {
         se var r = isto.raiz {
-            var nó = r;
-            enquanto var dir = nó.direita { nó = dir; }
-            retorna nó.valor;
+            var no = r;
+            enquanto var dir = no.direita { no = dir; }
+            retorna no.valor;
         }
         falhar erroVazia("pedir o máximo de uma árvore vazia", "a árvore", "confira com `vazio()` antes");
     }
@@ -1543,16 +1543,16 @@ exportar classe ÁrvoreAVL<T: Comparável<T>> implementa Iterável<T> {
     @complexidade("O(log n)")
     fatorDeBalanceamento(x: T): inteiro {
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor { retorna isto.fator(nó); }
-            atual = x < nó.valor ? nó.esquerda : nó.direita;
+        enquanto var no = atual {
+            se x == no.valor { retorna isto.fator(no); }
+            atual = x < no.valor ? no.esquerda : no.direita;
         }
         retorna 0;
     }
 
     /// Todos os nós têm fator de balanceamento entre -1 e 1?
     @complexidade("O(n)")
-    estáBalanceada(): lógico { retorna isto.conferir(isto.raiz); }
+    estaBalanceada(): logico { retorna isto.conferir(isto.raiz); }
 
     /// Raiz, esquerda, direita.
     @complexidade("O(n)")
@@ -1580,11 +1580,11 @@ exportar classe ÁrvoreAVL<T: Comparável<T>> implementa Iterável<T> {
 
     /// A árvore está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.raiz == nulo; }
+    vazio(): logico { retorna isto.raiz == nulo; }
 
     /// A forma da árvore: `4(2(1, 3), 6)`, com `-` para filho vazio.
     @complexidade("O(n)")
-    emParênteses(): texto { retorna isto.parênteses(isto.raiz); }
+    emParenteses(): texto { retorna isto.parenteses(isto.raiz); }
 
     /// Percorre em ordem crescente.
     @complexidade("O(n)")
@@ -1592,131 +1592,131 @@ exportar classe ÁrvoreAVL<T: Comparável<T>> implementa Iterável<T> {
 
     /// `ÁrvoreAVL(4(2, 6))`, com a forma da árvore.
     @complexidade("O(n)")
-    paraTexto(): texto { retorna "ÁrvoreAVL(${isto.emParênteses()})"; }
+    paraTexto(): texto { retorna "ArvoreAVL(${isto.emParenteses()})"; }
 
-    privado alt(n: NóAVL<T>?): inteiro { retorna n == nulo ? 0 : n!.altura; }
+    privado alt(n: NoAVL<T>?): inteiro { retorna n == nulo ? 0 : n!.altura; }
 
-    privado atualizar(nó: NóAVL<T>) {
-        nó.altura = 1 + maiorDe(isto.alt(nó.esquerda), isto.alt(nó.direita));
+    privado atualizar(no: NoAVL<T>) {
+        no.altura = 1 + maiorDe(isto.alt(no.esquerda), isto.alt(no.direita));
     }
 
-    privado fator(nó: NóAVL<T>): inteiro { retorna isto.alt(nó.esquerda) - isto.alt(nó.direita); }
+    privado fator(no: NoAVL<T>): inteiro { retorna isto.alt(no.esquerda) - isto.alt(no.direita); }
 
     //      y              x
     //     / \            / \
     //    x   C   ->     A   y
     //   / \                / \
     //  A   B              B   C
-    privado girarDireita(y: NóAVL<T>): NóAVL<T> {
+    privado girarDireita(y: NoAVL<T>): NoAVL<T> {
         var x = y.esquerda!;
         y.esquerda = x.direita;
         x.direita = y;
         isto.atualizar(y);
         isto.atualizar(x);
-        isto.rotações += 1;
+        isto.rotacoes += 1;
         retorna x;
     }
 
-    privado girarEsquerda(x: NóAVL<T>): NóAVL<T> {
+    privado girarEsquerda(x: NoAVL<T>): NoAVL<T> {
         var y = x.direita!;
         x.direita = y.esquerda;
         y.esquerda = x;
         isto.atualizar(x);
         isto.atualizar(y);
-        isto.rotações += 1;
+        isto.rotacoes += 1;
         retorna y;
     }
 
-    privado equilibrar(nó: NóAVL<T>): NóAVL<T> {
-        isto.atualizar(nó);
-        var f = isto.fator(nó);
+    privado equilibrar(no: NoAVL<T>): NoAVL<T> {
+        isto.atualizar(no);
+        var f = isto.fator(no);
         se f > 1 {
             // pesado à esquerda; caso esquerda-direita vira esquerda-esquerda
-            se isto.fator(nó.esquerda!) < 0 { nó.esquerda = isto.girarEsquerda(nó.esquerda!); }
-            retorna isto.girarDireita(nó);
+            se isto.fator(no.esquerda!) < 0 { no.esquerda = isto.girarEsquerda(no.esquerda!); }
+            retorna isto.girarDireita(no);
         }
         se f < -1 {
-            se isto.fator(nó.direita!) > 0 { nó.direita = isto.girarDireita(nó.direita!); }
-            retorna isto.girarEsquerda(nó);
+            se isto.fator(no.direita!) > 0 { no.direita = isto.girarDireita(no.direita!); }
+            retorna isto.girarEsquerda(no);
         }
-        retorna nó;
+        retorna no;
     }
 
-    privado inserirEm(n: NóAVL<T>?, x: T): NóAVL<T> {
+    privado inserirEm(n: NoAVL<T>?, x: T): NoAVL<T> {
         se n == nulo {
             isto.quantidade += 1;
-            retorna novo NóAVL<T>(x);
+            retorna novo NoAVL<T>(x);
         }
-        var nó = n!;
-        se x < nó.valor {
-            nó.esquerda = isto.inserirEm(nó.esquerda, x);
-        } senão se nó.valor < x {
-            nó.direita = isto.inserirEm(nó.direita, x);
-        } senão {
-            retorna nó;
+        var no = n!;
+        se x < no.valor {
+            no.esquerda = isto.inserirEm(no.esquerda, x);
+        } senao se no.valor < x {
+            no.direita = isto.inserirEm(no.direita, x);
+        } senao {
+            retorna no;
         }
-        retorna isto.equilibrar(nó);
+        retorna isto.equilibrar(no);
     }
 
-    privado menorNó(n: NóAVL<T>): NóAVL<T> {
-        var nó = n;
-        enquanto var esq = nó.esquerda { nó = esq; }
-        retorna nó;
+    privado menorNo(n: NoAVL<T>): NoAVL<T> {
+        var no = n;
+        enquanto var esq = no.esquerda { no = esq; }
+        retorna no;
     }
 
-    privado removerDe(n: NóAVL<T>?, x: T): NóAVL<T>? {
+    privado removerDe(n: NoAVL<T>?, x: T): NoAVL<T>? {
         se n == nulo { retorna nulo; }
-        var nó = n!;
-        se x < nó.valor {
-            nó.esquerda = isto.removerDe(nó.esquerda, x);
-        } senão se nó.valor < x {
-            nó.direita = isto.removerDe(nó.direita, x);
-        } senão {
-            se nó.esquerda == nulo {
+        var no = n!;
+        se x < no.valor {
+            no.esquerda = isto.removerDe(no.esquerda, x);
+        } senao se no.valor < x {
+            no.direita = isto.removerDe(no.direita, x);
+        } senao {
+            se no.esquerda == nulo {
                 isto.quantidade -= 1;
-                retorna nó.direita;
+                retorna no.direita;
             }
-            se nó.direita == nulo {
+            se no.direita == nulo {
                 isto.quantidade -= 1;
-                retorna nó.esquerda;
+                retorna no.esquerda;
             }
-            var sucessor = isto.menorNó(nó.direita!);
-            nó.valor = sucessor.valor;
-            nó.direita = isto.removerDe(nó.direita, sucessor.valor);
+            var sucessor = isto.menorNo(no.direita!);
+            no.valor = sucessor.valor;
+            no.direita = isto.removerDe(no.direita, sucessor.valor);
         }
-        retorna isto.equilibrar(nó);
+        retorna isto.equilibrar(no);
     }
 
-    privado conferir(n: NóAVL<T>?): lógico {
-        se var nó = n {
-            var f = isto.fator(nó);
-            retorna -1 <= f e f <= 1 e isto.conferir(nó.esquerda) e isto.conferir(nó.direita);
+    privado conferir(n: NoAVL<T>?): logico {
+        se var no = n {
+            var f = isto.fator(no);
+            retorna -1 <= f e f <= 1 e isto.conferir(no.esquerda) e isto.conferir(no.direita);
         }
         retorna verdadeiro;
     }
 
-    privado visitarPre(n: NóAVL<T>?, r: T[]) {
-        se var nó = n {
-            r.adicionar(nó.valor);
-            isto.visitarPre(nó.esquerda, r);
-            isto.visitarPre(nó.direita, r);
+    privado visitarPre(n: NoAVL<T>?, r: T[]) {
+        se var no = n {
+            r.adicionar(no.valor);
+            isto.visitarPre(no.esquerda, r);
+            isto.visitarPre(no.direita, r);
         }
     }
 
-    privado visitarEm(n: NóAVL<T>?, r: T[]) {
-        se var nó = n {
-            isto.visitarEm(nó.esquerda, r);
-            r.adicionar(nó.valor);
-            isto.visitarEm(nó.direita, r);
+    privado visitarEm(n: NoAVL<T>?, r: T[]) {
+        se var no = n {
+            isto.visitarEm(no.esquerda, r);
+            r.adicionar(no.valor);
+            isto.visitarEm(no.direita, r);
         }
     }
 
-    privado parênteses(n: NóAVL<T>?): texto {
-        se var nó = n {
-            se nó.esquerda == nulo e nó.direita == nulo { retorna texto(nó.valor); }
-            var esq = nó.esquerda == nulo ? "-" : isto.parênteses(nó.esquerda);
-            var dir = nó.direita == nulo ? "-" : isto.parênteses(nó.direita);
-            retorna "${nó.valor}(${esq}, ${dir})";
+    privado parenteses(n: NoAVL<T>?): texto {
+        se var no = n {
+            se no.esquerda == nulo e no.direita == nulo { retorna texto(no.valor); }
+            var esq = no.esquerda == nulo ? "-" : isto.parenteses(no.esquerda);
+            var dir = no.direita == nulo ? "-" : isto.parenteses(no.direita);
+            retorna "${no.valor}(${esq}, ${dir})";
         }
         retorna "";
     }
@@ -1725,13 +1725,13 @@ exportar classe ÁrvoreAVL<T: Comparável<T>> implementa Iterável<T> {
 /// Nó de árvore rubro-negra: além dos filhos, conhece o pai e tem uma cor,
 /// "vermelho" ou "preto".
 @visualizar(como: "nó")
-exportar classe NóRubroNegro<T> {
+exportar classe NoRubroNegro<T> {
     valor: T;
     /// "vermelho" ou "preto".
     cor: texto = "vermelho";
-    esquerda: NóRubroNegro<T>? = nulo;
-    direita: NóRubroNegro<T>? = nulo;
-    pai: NóRubroNegro<T>? = nulo;
+    esquerda: NoRubroNegro<T>? = nulo;
+    direita: NoRubroNegro<T>? = nulo;
+    pai: NoRubroNegro<T>? = nulo;
     construtor(valor: T) { isto.valor = valor; }
 }
 
@@ -1743,29 +1743,29 @@ exportar classe NóRubroNegro<T> {
 /// O(log n). A inserção entra vermelha e conserta as regras com recolorações
 /// e rotações, de baixo para cima.
 @visualizar(como: "árvore", rotulo: "cor")
-exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
+exportar classe ArvoreRubroNegra<T: Comparavel<T>> implementa Iteravel<T> {
     /// A raiz (sempre preta), ou `nulo`.
-    raiz: NóRubroNegro<T>? = nulo;
+    raiz: NoRubroNegro<T>? = nulo;
     /// Quantas rotações as inserções já fizeram.
-    rotações: inteiro = 0;
+    rotacoes: inteiro = 0;
     privado quantidade: inteiro = 0;
 
     /// Insere `x` como numa ABB, pinta de vermelho e conserta as regras.
     /// Repetidos são ignorados.
     @complexidade("O(log n)")
     inserir(x: T) {
-        var pai: NóRubroNegro<T>? = nulo;
+        var pai: NoRubroNegro<T>? = nulo;
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor { retorna; }
-            pai = nó;
-            atual = x < nó.valor ? nó.esquerda : nó.direita;
+        enquanto var no = atual {
+            se x == no.valor { retorna; }
+            pai = no;
+            atual = x < no.valor ? no.esquerda : no.direita;
         }
-        var novo_ = novo NóRubroNegro<T>(x);
+        var novo_ = novo NoRubroNegro<T>(x);
         novo_.pai = pai;
         se var p = pai {
-            se x < p.valor { p.esquerda = novo_; } senão { p.direita = novo_; }
-        } senão {
+            se x < p.valor { p.esquerda = novo_; } senao { p.direita = novo_; }
+        } senao {
             isto.raiz = novo_;
         }
         isto.quantidade += 1;
@@ -1774,11 +1774,11 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
 
     /// A árvore tem `x`?
     @complexidade("O(log n)")
-    contém(x: T): lógico {
+    contem(x: T): logico {
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor { retorna verdadeiro; }
-            atual = x < nó.valor ? nó.esquerda : nó.direita;
+        enquanto var no = atual {
+            se x == no.valor { retorna verdadeiro; }
+            atual = x < no.valor ? no.esquerda : no.direita;
         }
         retorna falso;
     }
@@ -1787,31 +1787,31 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
     @complexidade("O(log n)")
     corDe(x: T): texto? {
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor { retorna nó.cor; }
-            atual = x < nó.valor ? nó.esquerda : nó.direita;
+        enquanto var no = atual {
+            se x == no.valor { retorna no.cor; }
+            atual = x < no.valor ? no.esquerda : no.direita;
         }
         retorna nulo;
     }
 
     /// O menor valor. Árvore vazia é erro (E3009).
     @complexidade("O(log n)")
-    mínimo(): T {
+    minimo(): T {
         se var r = isto.raiz {
-            var nó = r;
-            enquanto var esq = nó.esquerda { nó = esq; }
-            retorna nó.valor;
+            var no = r;
+            enquanto var esq = no.esquerda { no = esq; }
+            retorna no.valor;
         }
         falhar erroVazia("pedir o mínimo de uma árvore vazia", "a árvore", "confira com `vazio()` antes");
     }
 
     /// O maior valor. Árvore vazia é erro (E3009).
     @complexidade("O(log n)")
-    máximo(): T {
+    maximo(): T {
         se var r = isto.raiz {
-            var nó = r;
-            enquanto var dir = nó.direita { nó = dir; }
-            retorna nó.valor;
+            var no = r;
+            enquanto var dir = no.direita { no = dir; }
+            retorna no.valor;
         }
         falhar erroVazia("pedir o máximo de uma árvore vazia", "a árvore", "confira com `vazio()` antes");
     }
@@ -1823,7 +1823,7 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
 
     /// A árvore cumpre as quatro regras e a ordem de busca?
     @complexidade("O(n)")
-    válida(): lógico {
+    valida(): logico {
         se var r = isto.raiz {
             se r.cor != "preto" { retorna falso; }
         }
@@ -1856,11 +1856,11 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
 
     /// A árvore está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.raiz == nulo; }
+    vazio(): logico { retorna isto.raiz == nulo; }
 
     /// A forma da árvore com as cores: `10P(5V, 15V)` (P preto, V vermelho).
     @complexidade("O(n)")
-    emParênteses(): texto { retorna isto.parênteses(isto.raiz); }
+    emParenteses(): texto { retorna isto.parenteses(isto.raiz); }
 
     /// Percorre em ordem crescente.
     @complexidade("O(n)")
@@ -1868,24 +1868,24 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
 
     /// `ÁrvoreRubroNegra(10P(5V, 15V))`.
     @complexidade("O(n)")
-    paraTexto(): texto { retorna "ÁrvoreRubroNegra(${isto.emParênteses()})"; }
+    paraTexto(): texto { retorna "ArvoreRubroNegra(${isto.emParenteses()})"; }
 
-    privado éVermelho(n: NóRubroNegro<T>?): lógico { retorna n != nulo e n!.cor == "vermelho"; }
+    privado eVermelho(n: NoRubroNegro<T>?): logico { retorna n != nulo e n!.cor == "vermelho"; }
 
-    privado consertar(inserido: NóRubroNegro<T>) {
+    privado consertar(inserido: NoRubroNegro<T>) {
         var z = inserido;
-        enquanto isto.éVermelho(z.pai) {
+        enquanto isto.eVermelho(z.pai) {
             var pai = z.pai!;
-            var avô = pai.pai!;
-            se mesmo(pai, avô.esquerda) {
-                var tio = avô.direita;
-                se isto.éVermelho(tio) {
+            var avo = pai.pai!;
+            se mesmo(pai, avo.esquerda) {
+                var tio = avo.direita;
+                se isto.eVermelho(tio) {
                     // caso 1: tio vermelho, recolore e sobe
                     pai.cor = "preto";
                     tio!.cor = "preto";
-                    avô.cor = "vermelho";
-                    z = avô;
-                } senão {
+                    avo.cor = "vermelho";
+                    z = avo;
+                } senao {
                     se mesmo(z, pai.direita) {
                         // caso 2: z é filho de dentro; uma rotação o leva para fora
                         z = pai;
@@ -1896,14 +1896,14 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
                     z.pai!.pai!.cor = "vermelho";
                     isto.girarDireita(z.pai!.pai!);
                 }
-            } senão {
-                var tio = avô.esquerda;
-                se isto.éVermelho(tio) {
+            } senao {
+                var tio = avo.esquerda;
+                se isto.eVermelho(tio) {
                     pai.cor = "preto";
                     tio!.cor = "preto";
-                    avô.cor = "vermelho";
-                    z = avô;
-                } senão {
+                    avo.cor = "vermelho";
+                    z = avo;
+                } senao {
                     se mesmo(z, pai.esquerda) {
                         z = pai;
                         isto.girarDireita(z);
@@ -1917,86 +1917,86 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
         isto.raiz!.cor = "preto";
     }
 
-    privado girarEsquerda(x: NóRubroNegro<T>) {
+    privado girarEsquerda(x: NoRubroNegro<T>) {
         var y = x.direita!;
         x.direita = y.esquerda;
         se var b = y.esquerda { b.pai = x; }
         y.pai = x.pai;
         se var p = x.pai {
-            se mesmo(x, p.esquerda) { p.esquerda = y; } senão { p.direita = y; }
-        } senão {
+            se mesmo(x, p.esquerda) { p.esquerda = y; } senao { p.direita = y; }
+        } senao {
             isto.raiz = y;
         }
         y.esquerda = x;
         x.pai = y;
-        isto.rotações += 1;
+        isto.rotacoes += 1;
     }
 
-    privado girarDireita(y: NóRubroNegro<T>) {
+    privado girarDireita(y: NoRubroNegro<T>) {
         var x = y.esquerda!;
         y.esquerda = x.direita;
         se var b = x.direita { b.pai = y; }
         x.pai = y.pai;
         se var p = y.pai {
-            se mesmo(y, p.esquerda) { p.esquerda = x; } senão { p.direita = x; }
-        } senão {
+            se mesmo(y, p.esquerda) { p.esquerda = x; } senao { p.direita = x; }
+        } senao {
             isto.raiz = x;
         }
         x.direita = y;
         y.pai = x;
-        isto.rotações += 1;
+        isto.rotacoes += 1;
     }
 
-    privado negros(n: NóRubroNegro<T>?): inteiro {
-        se var nó = n {
-            var esq = isto.negros(nó.esquerda);
-            var dir = isto.negros(nó.direita);
+    privado negros(n: NoRubroNegro<T>?): inteiro {
+        se var no = n {
+            var esq = isto.negros(no.esquerda);
+            var dir = isto.negros(no.direita);
             se esq < 0 ou esq != dir { retorna -1; }
-            retorna esq + (nó.cor == "preto" ? 1 : 0);
+            retorna esq + (no.cor == "preto" ? 1 : 0);
         }
         retorna 0;
     }
 
-    privado semVermelhoSeguido(n: NóRubroNegro<T>?): lógico {
-        se var nó = n {
-            se nó.cor == "vermelho" e (isto.éVermelho(nó.esquerda) ou isto.éVermelho(nó.direita)) {
+    privado semVermelhoSeguido(n: NoRubroNegro<T>?): logico {
+        se var no = n {
+            se no.cor == "vermelho" e (isto.eVermelho(no.esquerda) ou isto.eVermelho(no.direita)) {
                 retorna falso;
             }
-            retorna isto.semVermelhoSeguido(nó.esquerda) e isto.semVermelhoSeguido(nó.direita);
+            retorna isto.semVermelhoSeguido(no.esquerda) e isto.semVermelhoSeguido(no.direita);
         }
         retorna verdadeiro;
     }
 
-    privado alturaDe(n: NóRubroNegro<T>?): inteiro {
-        se var nó = n {
-            retorna 1 + maiorDe(isto.alturaDe(nó.esquerda), isto.alturaDe(nó.direita));
+    privado alturaDe(n: NoRubroNegro<T>?): inteiro {
+        se var no = n {
+            retorna 1 + maiorDe(isto.alturaDe(no.esquerda), isto.alturaDe(no.direita));
         }
         retorna 0;
     }
 
-    privado visitarPre(n: NóRubroNegro<T>?, r: T[]) {
-        se var nó = n {
-            r.adicionar(nó.valor);
-            isto.visitarPre(nó.esquerda, r);
-            isto.visitarPre(nó.direita, r);
+    privado visitarPre(n: NoRubroNegro<T>?, r: T[]) {
+        se var no = n {
+            r.adicionar(no.valor);
+            isto.visitarPre(no.esquerda, r);
+            isto.visitarPre(no.direita, r);
         }
     }
 
-    privado visitarEm(n: NóRubroNegro<T>?, r: T[]) {
-        se var nó = n {
-            isto.visitarEm(nó.esquerda, r);
-            r.adicionar(nó.valor);
-            isto.visitarEm(nó.direita, r);
+    privado visitarEm(n: NoRubroNegro<T>?, r: T[]) {
+        se var no = n {
+            isto.visitarEm(no.esquerda, r);
+            r.adicionar(no.valor);
+            isto.visitarEm(no.direita, r);
         }
     }
 
-    privado parênteses(n: NóRubroNegro<T>?): texto {
-        se var nó = n {
-            var rótulo = "${nó.valor}${nó.cor == "preto" ? "P" : "V"}";
-            se nó.esquerda == nulo e nó.direita == nulo { retorna rótulo; }
-            var esq = nó.esquerda == nulo ? "-" : isto.parênteses(nó.esquerda);
-            var dir = nó.direita == nulo ? "-" : isto.parênteses(nó.direita);
-            retorna "${rótulo}(${esq}, ${dir})";
+    privado parenteses(n: NoRubroNegro<T>?): texto {
+        se var no = n {
+            var rotulo = "${no.valor}${no.cor == "preto" ? "P" : "V"}";
+            se no.esquerda == nulo e no.direita == nulo { retorna rotulo; }
+            var esq = no.esquerda == nulo ? "-" : isto.parenteses(no.esquerda);
+            var dir = no.direita == nulo ? "-" : isto.parenteses(no.direita);
+            retorna "${rotulo}(${esq}, ${dir})";
         }
         retorna "";
     }
@@ -2006,13 +2006,13 @@ exportar classe ÁrvoreRubroNegra<T: Comparável<T>> implementa Iterável<T> {
 /// mais que o número de chaves (o filho i guarda as chaves entre a chave
 /// i - 1 e a chave i).
 @visualizar(como: "nó")
-exportar classe NóB<T> {
+exportar classe NoB<T> {
     chaves: T[] = [];
-    filhos: NóB<T>[] = [];
+    filhos: NoB<T>[] = [];
 
     /// O nó não tem filhos?
     @complexidade("O(1)")
-    folha(): lógico { retorna isto.filhos.vazio(); }
+    folha(): logico { retorna isto.filhos.vazio(); }
 }
 
 /// Árvore B de ordem m (m ≥ 3): cada nó tem no máximo m filhos e m - 1
@@ -2022,9 +2022,9 @@ exportar classe NóB<T> {
 /// bancos de dados e sistemas de arquivos, porque cada nó cabe numa página do
 /// disco. Esta versão insere e busca; repetidos são ignorados.
 @visualizar(como: "árvore", valor: "chaves")
-exportar classe ÁrvoreB<T: Comparável<T>> implementa Iterável<T> {
+exportar classe ArvoreB<T: Comparavel<T>> implementa Iteravel<T> {
     /// A raiz (um nó sem chaves na árvore vazia).
-    raiz: NóB<T>;
+    raiz: NoB<T>;
     /// Máximo de filhos por nó.
     ordem: inteiro;
     privado quantidade: inteiro = 0;
@@ -2035,17 +2035,17 @@ exportar classe ÁrvoreB<T: Comparável<T>> implementa Iterável<T> {
             falhar ErroDeValor("a ordem de uma árvore B precisa ser pelo menos 3, mas é ${ordem}");
         }
         isto.ordem = ordem;
-        isto.raiz = novo NóB<T>();
+        isto.raiz = novo NoB<T>();
     }
 
     /// Desce até a folha onde `x` deve ficar e o insere em ordem; nós que
     /// passam de `ordem - 1` chaves se dividem no caminho de volta.
     @complexidade("O(log n)")
     inserir(x: T) {
-        se isto.contém(x) { retorna; }
+        se isto.contem(x) { retorna; }
         isto.quantidade += 1;
         se var (meio, direito) = isto.inserirEm(isto.raiz, x) {
-            var nova = novo NóB<T>();
+            var nova = novo NoB<T>();
             nova.chaves = [meio];
             nova.filhos = [isto.raiz, direito];
             isto.raiz = nova;
@@ -2055,14 +2055,14 @@ exportar classe ÁrvoreB<T: Comparável<T>> implementa Iterável<T> {
     /// A árvore tem `x`? Em cada nó, procura entre as chaves e desce pelo
     /// filho certo.
     @complexidade("O(log n)")
-    contém(x: T): lógico {
-        var nó = isto.raiz;
+    contem(x: T): logico {
+        var no = isto.raiz;
         enquanto verdadeiro {
             var i = 0;
-            enquanto i < nó.chaves.tamanho() e nó.chaves[i] < x { i += 1; }
-            se i < nó.chaves.tamanho() e nó.chaves[i] == x { retorna verdadeiro; }
-            se nó.folha() { retorna falso; }
-            nó = nó.filhos[i];
+            enquanto i < no.chaves.tamanho() e no.chaves[i] < x { i += 1; }
+            se i < no.chaves.tamanho() e no.chaves[i] == x { retorna verdadeiro; }
+            se no.folha() { retorna falso; }
+            no = no.filhos[i];
         }
         retorna falso;
     }
@@ -2080,9 +2080,9 @@ exportar classe ÁrvoreB<T: Comparável<T>> implementa Iterável<T> {
     altura(): inteiro {
         se isto.quantidade == 0 { retorna 0; }
         var h = 1;
-        var nó = isto.raiz;
-        enquanto não nó.folha() {
-            nó = nó.filhos[0];
+        var no = isto.raiz;
+        enquanto nao no.folha() {
+            no = no.filhos[0];
             h += 1;
         }
         retorna h;
@@ -2094,11 +2094,11 @@ exportar classe ÁrvoreB<T: Comparável<T>> implementa Iterável<T> {
 
     /// A árvore está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.quantidade == 0; }
+    vazio(): logico { retorna isto.quantidade == 0; }
 
     /// A forma da árvore: `[3, 6]([1, 2], [4, 5], [7])`.
     @complexidade("O(n)")
-    emParênteses(): texto { retorna isto.parênteses(isto.raiz); }
+    emParenteses(): texto { retorna isto.parenteses(isto.raiz); }
 
     /// Percorre as chaves em ordem crescente.
     @complexidade("O(n)")
@@ -2106,45 +2106,45 @@ exportar classe ÁrvoreB<T: Comparável<T>> implementa Iterável<T> {
 
     /// `ÁrvoreB(ordem 3: [3]([1, 2], [4]))`.
     @complexidade("O(n)")
-    paraTexto(): texto { retorna "ÁrvoreB(ordem ${isto.ordem}: ${isto.emParênteses()})"; }
+    paraTexto(): texto { retorna "ArvoreB(ordem ${isto.ordem}: ${isto.emParenteses()})"; }
 
     // Devolve (chave do meio, nó da direita) quando o nó se dividiu.
-    privado inserirEm(nó: NóB<T>, x: T): (T, NóB<T>)? {
+    privado inserirEm(no: NoB<T>, x: T): (T, NoB<T>)? {
         var i = 0;
-        enquanto i < nó.chaves.tamanho() e nó.chaves[i] < x { i += 1; }
-        se nó.folha() {
-            nó.chaves.inserir(i, x);
-        } senão se var (meio, direito) = isto.inserirEm(nó.filhos[i], x) {
-            nó.chaves.inserir(i, meio);
-            nó.filhos.inserir(i + 1, direito);
+        enquanto i < no.chaves.tamanho() e no.chaves[i] < x { i += 1; }
+        se no.folha() {
+            no.chaves.inserir(i, x);
+        } senao se var (meio, direito) = isto.inserirEm(no.filhos[i], x) {
+            no.chaves.inserir(i, meio);
+            no.filhos.inserir(i + 1, direito);
         }
-        se nó.chaves.tamanho() < isto.ordem { retorna nulo; }
+        se no.chaves.tamanho() < isto.ordem { retorna nulo; }
         // nó cheio demais: divide ao meio e devolve a chave do meio para o pai
-        var m = nó.chaves.tamanho() / 2;
-        var meio = nó.chaves[m];
-        var direito = novo NóB<T>();
-        direito.chaves = nó.chaves.fatiar(m + 1);
-        nó.chaves = nó.chaves.fatiar(0, m);
-        se não nó.folha() {
-            direito.filhos = nó.filhos.fatiar(m + 1);
-            nó.filhos = nó.filhos.fatiar(0, m + 1);
+        var m = no.chaves.tamanho() / 2;
+        var meio = no.chaves[m];
+        var direito = novo NoB<T>();
+        direito.chaves = no.chaves.fatiar(m + 1);
+        no.chaves = no.chaves.fatiar(0, m);
+        se nao no.folha() {
+            direito.filhos = no.filhos.fatiar(m + 1);
+            no.filhos = no.filhos.fatiar(0, m + 1);
         }
         retorna (meio, direito);
     }
 
-    privado visitar(nó: NóB<T>, r: T[]) {
-        para (i, chave) em nó.chaves.enumerar() {
-            se não nó.folha() { isto.visitar(nó.filhos[i], r); }
+    privado visitar(no: NoB<T>, r: T[]) {
+        para (i, chave) em no.chaves.enumerar() {
+            se nao no.folha() { isto.visitar(no.filhos[i], r); }
             r.adicionar(chave);
         }
-        se não nó.folha() { isto.visitar(nó.filhos[nó.filhos.tamanho() - 1], r); }
+        se nao no.folha() { isto.visitar(no.filhos[no.filhos.tamanho() - 1], r); }
     }
 
-    privado parênteses(nó: NóB<T>): texto {
-        var s = "[${juntarTextos(nó.chaves, ", ")}]";
-        se nó.folha() { retorna s; }
+    privado parenteses(no: NoB<T>): texto {
+        var s = "[${juntarTextos(no.chaves, ", ")}]";
+        se no.folha() { retorna s; }
         var partes: texto[] = [];
-        para f em nó.filhos { partes.adicionar(isto.parênteses(f)); }
+        para f em no.filhos { partes.adicionar(isto.parenteses(f)); }
         retorna "${s}(${juntarTextos(partes, ", ")})";
     }
 }
@@ -2152,17 +2152,17 @@ exportar classe ÁrvoreB<T: Comparável<T>> implementa Iterável<T> {
 /// Nó de trie: uma letra, os filhos (um por letra seguinte) e se uma
 /// palavra termina aqui.
 @visualizar(como: "nó")
-exportar classe NóTrie {
+exportar classe NoTrie {
     /// A letra deste nó ("" na raiz).
     valor: texto;
-    filhos: NóTrie[] = [];
+    filhos: NoTrie[] = [];
     /// Uma palavra inserida termina neste nó?
-    fim: lógico = falso;
+    fim: logico = falso;
     construtor(valor: texto) { isto.valor = valor; }
 
     /// O filho com a letra `letra`, ou `nulo`.
     @complexidade("O(k)")
-    filho(letra: texto): NóTrie? {
+    filho(letra: texto): NoTrie? {
         para f em isto.filhos {
             se f.valor == letra { retorna f; }
         }
@@ -2177,55 +2177,55 @@ exportar classe NóTrie {
 /// (autocompletar). Cada nó guarda os filhos num vetor pequeno, procurado
 /// letra a letra (k é o tamanho do alfabeto).
 @visualizar(como: "árvore", rotulo: "fim")
-exportar classe Trie implementa Iterável<texto> {
+exportar classe Trie implementa Iteravel<texto> {
     /// A raiz, sem letra.
-    raiz: NóTrie = novo NóTrie("");
+    raiz: NoTrie = novo NoTrie("");
     privado quantidade: inteiro = 0;
 
     /// Guarda `palavra`, criando os nós que faltam.
     @complexidade("O(m · k)")
     inserir(palavra: texto) {
-        var nó = isto.raiz;
+        var no = isto.raiz;
         para c em palavra {
             var letra = texto(c);
-            se var f = nó.filho(letra) { nó = f; } senão {
-                var novo_ = novo NóTrie(letra);
-                nó.filhos.adicionar(novo_);
-                nó = novo_;
+            se var f = no.filho(letra) { no = f; } senao {
+                var novo_ = novo NoTrie(letra);
+                no.filhos.adicionar(novo_);
+                no = novo_;
             }
         }
-        se não nó.fim {
-            nó.fim = verdadeiro;
+        se nao no.fim {
+            no.fim = verdadeiro;
             isto.quantidade += 1;
         }
     }
 
     /// A palavra foi inserida?
     @complexidade("O(m · k)")
-    contém(palavra: texto): lógico {
-        se var nó = isto.nóDe(palavra) { retorna nó.fim; }
+    contem(palavra: texto): logico {
+        se var no = isto.noDe(palavra) { retorna no.fim; }
         retorna falso;
     }
 
     /// Alguma palavra começa com `prefixo`?
     @complexidade("O(m · k)")
-    temPrefixo(prefixo: texto): lógico { retorna isto.nóDe(prefixo) != nulo; }
+    temPrefixo(prefixo: texto): logico { retorna isto.noDe(prefixo) != nulo; }
 
     /// As palavras que começam com `prefixo`, em ordem alfabética.
     @complexidade("O(m · k + r)")
     comPrefixo(prefixo: texto): texto[] {
         var r: texto[] = [];
-        se var nó = isto.nóDe(prefixo) { isto.juntar(nó, prefixo, r); }
+        se var no = isto.noDe(prefixo) { isto.juntar(no, prefixo, r); }
         retorna ordenado(r);
     }
 
     /// Tira `palavra`; diz se ela estava na trie. Os nós ficam (só deixam de
     /// marcar o fim da palavra).
     @complexidade("O(m · k)")
-    remover(palavra: texto): lógico {
-        se var nó = isto.nóDe(palavra) {
-            se nó.fim {
-                nó.fim = falso;
+    remover(palavra: texto): logico {
+        se var no = isto.noDe(palavra) {
+            se no.fim {
+                no.fim = falso;
                 isto.quantidade -= 1;
                 retorna verdadeiro;
             }
@@ -2243,7 +2243,7 @@ exportar classe Trie implementa Iterável<texto> {
 
     /// A trie está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.quantidade == 0; }
+    vazio(): logico { retorna isto.quantidade == 0; }
 
     /// Percorre as palavras em ordem alfabética.
     @complexidade("O(n)")
@@ -2253,17 +2253,17 @@ exportar classe Trie implementa Iterável<texto> {
     @complexidade("O(n)")
     paraTexto(): texto { retorna "Trie[${juntarTextos(isto.palavras(), ", ")}]"; }
 
-    privado nóDe(prefixo: texto): NóTrie? {
-        var nó = isto.raiz;
+    privado noDe(prefixo: texto): NoTrie? {
+        var no = isto.raiz;
         para c em prefixo {
-            se var f = nó.filho(texto(c)) { nó = f; } senão { retorna nulo; }
+            se var f = no.filho(texto(c)) { no = f; } senao { retorna nulo; }
         }
-        retorna nó;
+        retorna no;
     }
 
-    privado juntar(nó: NóTrie, prefixo: texto, r: texto[]) {
-        se nó.fim { r.adicionar(prefixo); }
-        para f em nó.filhos { isto.juntar(f, prefixo + f.valor, r); }
+    privado juntar(no: NoTrie, prefixo: texto, r: texto[]) {
+        se no.fim { r.adicionar(prefixo); }
+        para f em no.filhos { isto.juntar(f, prefixo + f.valor, r); }
     }
 }
 
@@ -2271,7 +2271,7 @@ exportar classe Trie implementa Iterável<texto> {
 
 // Espalhamento polinomial dos bytes do texto da chave: h = h * 31 + byte,
 // reduzido pela capacidade a cada passo para não estourar.
-função espalhar<K>(chave: K, capacidade: inteiro): inteiro {
+funcao espalhar<K>(chave: K, capacidade: inteiro): inteiro {
     var h = 0;
     para b em texto(chave).bytes() {
         h = (h * 31 + b) % capacidade;
@@ -2287,19 +2287,19 @@ função espalhar<K>(chave: K, capacidade: inteiro): inteiro {
 /// (pares por balde) passa de 0,75, a tabela dobra de tamanho e reespalha
 /// tudo.
 @visualizar(como: "tabela_hash")
-exportar classe TabelaHash<K, V> implementa Iterável<K> {
+exportar classe TabelaHash<K, V> implementa Iteravel<K> {
     /// Os baldes; cada um é um vetor de pares (chave, valor).
     baldes: (K, V)[][] = [];
     privado quantidade: inteiro = 0;
     /// Quantas vezes uma chave caiu num balde que já tinha outra.
-    colisões: inteiro = 0;
+    colisoes: inteiro = 0;
 
     /// Tabela vazia com `capacidade` baldes (8 se omitida).
     construtor(capacidade: inteiro = 8) {
         se capacidade < 1 {
             falhar ErroDeValor("a capacidade de uma tabela hash precisa ser positiva, mas é ${capacidade}");
         }
-        para i de 1 até capacidade { isto.baldes.adicionar([]); }
+        para i de 1 ate capacidade { isto.baldes.adicionar([]); }
     }
 
     /// Associa `valor` a `chave` (troca o valor se a chave já existe). Custa O(1) em média e O(n) no pior caso.
@@ -2312,7 +2312,7 @@ exportar classe TabelaHash<K, V> implementa Iterável<K> {
                 retorna;
             }
         }
-        se não balde.vazio() { isto.colisões += 1; }
+        se nao balde.vazio() { isto.colisoes += 1; }
         balde.adicionar((chave, valor));
         isto.quantidade += 1;
         se isto.fatorDeCarga() > 0.75 { isto.redimensionar(isto.baldes.tamanho() * 2); }
@@ -2346,7 +2346,7 @@ exportar classe TabelaHash<K, V> implementa Iterável<K> {
 
     /// A tabela tem `chave`? Custa O(1) em média e O(n) no pior caso.
     @complexidade("O(1)")
-    contém(chave: K): lógico {
+    contem(chave: K): logico {
         para par em isto.baldes[espalhar(chave, isto.baldes.tamanho())] {
             se par.0 == chave { retorna verdadeiro; }
         }
@@ -2355,7 +2355,7 @@ exportar classe TabelaHash<K, V> implementa Iterável<K> {
 
     /// Tira `chave` (e seu valor); diz se ela estava na tabela. Custa O(1) em média e O(n) no pior caso.
     @complexidade("O(1)")
-    remover(chave: K): lógico {
+    remover(chave: K): logico {
         var balde = isto.baldes[espalhar(chave, isto.baldes.tamanho())];
         para (i, par) em balde.enumerar() {
             se par.0 == chave {
@@ -2405,7 +2405,7 @@ exportar classe TabelaHash<K, V> implementa Iterável<K> {
 
     /// A tabela está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.quantidade == 0; }
+    vazio(): logico { retorna isto.quantidade == 0; }
 
     /// Percorre as chaves, balde a balde.
     @complexidade("O(n)")
@@ -2424,7 +2424,7 @@ exportar classe TabelaHash<K, V> implementa Iterável<K> {
     privado redimensionar(capacidade: inteiro) {
         var antigos = isto.baldes;
         isto.baldes = [];
-        para i de 1 até capacidade { isto.baldes.adicionar([]); }
+        para i de 1 ate capacidade { isto.baldes.adicionar([]); }
         para balde em antigos {
             para par em balde { isto.baldes[espalhar(par.0, capacidade)].adicionar(par); }
         }
@@ -2438,14 +2438,14 @@ exportar classe TabelaHash<K, V> implementa Iterável<K> {
 /// Buscar, inserir e remover custam O(1) em média enquanto a tabela está
 /// folgada; ela dobra de tamanho quando passa de metade cheia.
 @visualizar(como: "tabela_hash")
-exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
+exportar classe TabelaHashAberta<K, V> implementa Iteravel<K> {
     /// Os baldes; cada um tem nenhum ou um par (chave, valor).
     baldes: (K, V)[][] = [];
     /// `removidos[i]` diz se o balde i tem uma lápide.
-    removidos: lógico[] = [];
+    removidos: logico[] = [];
     privado quantidade: inteiro = 0;
     /// Quantos baldes ocupados as sondagens já pularam.
-    colisões: inteiro = 0;
+    colisoes: inteiro = 0;
 
     /// Tabela vazia com `capacidade` baldes (8 se omitida).
     construtor(capacidade: inteiro = 8) {
@@ -2458,7 +2458,7 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
     /// Associa `valor` a `chave`, sondando a partir do balde da chave. Custa O(1) em média e O(n) no pior caso.
     @complexidade("O(1)")
     inserir(chave: K, valor: V) {
-        var i = isto.posiçãoDe(chave);
+        var i = isto.posicaoDe(chave);
         se i >= 0 {
             isto.baldes[i][0] = (chave, valor);
             retorna;
@@ -2468,8 +2468,8 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
         }
         var n = isto.baldes.tamanho();
         var p = espalhar(chave, n);
-        enquanto não isto.baldes[p].vazio() {
-            isto.colisões += 1;
+        enquanto nao isto.baldes[p].vazio() {
+            isto.colisoes += 1;
             p = (p + 1) % n;
         }
         isto.baldes[p].adicionar((chave, valor));
@@ -2480,7 +2480,7 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
     /// O valor de `chave`. Chave ausente é erro (E3008). Custa O(1) em média e O(n) no pior caso.
     @complexidade("O(1)")
     obter(chave: K): V {
-        var i = isto.posiçãoDe(chave);
+        var i = isto.posicaoDe(chave);
         se i < 0 { falhar erroChave(chave, "a tabela hash"); }
         retorna isto.baldes[i][0].1;
     }
@@ -2488,7 +2488,7 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
     /// O valor de `chave`, ou `seAusente` se ela não está na tabela. Custa O(1) em média e O(n) no pior caso.
     @complexidade("O(1)")
     obterOu(chave: K, seAusente: V): V {
-        var i = isto.posiçãoDe(chave);
+        var i = isto.posicaoDe(chave);
         retorna i < 0 ? seAusente : isto.baldes[i][0].1;
     }
 
@@ -2502,12 +2502,12 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
 
     /// A tabela tem `chave`? Custa O(1) em média e O(n) no pior caso.
     @complexidade("O(1)")
-    contém(chave: K): lógico { retorna isto.posiçãoDe(chave) >= 0; }
+    contem(chave: K): logico { retorna isto.posicaoDe(chave) >= 0; }
 
     /// Tira `chave`, deixando uma lápide no balde; diz se ela estava na tabela. Custa O(1) em média e O(n) no pior caso.
     @complexidade("O(1)")
-    remover(chave: K): lógico {
-        var i = isto.posiçãoDe(chave);
+    remover(chave: K): logico {
+        var i = isto.posicaoDe(chave);
         se i < 0 { retorna falso; }
         isto.baldes[i] = [];
         isto.removidos[i] = verdadeiro;
@@ -2549,7 +2549,7 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
 
     /// A tabela está vazia?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.quantidade == 0; }
+    vazio(): logico { retorna isto.quantidade == 0; }
 
     /// Percorre as chaves, na ordem dos baldes.
     @complexidade("O(n)")
@@ -2561,11 +2561,11 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
     paraTexto(): texto {
         var partes: texto[] = [];
         para (i, balde) em isto.baldes.enumerar() {
-            se não balde.vazio() {
+            se nao balde.vazio() {
                 partes.adicionar("${i}: ${balde[0].0}=${balde[0].1}");
-            } senão se isto.removidos[i] {
+            } senao se isto.removidos[i] {
                 partes.adicionar("${i}: x");
-            } senão {
+            } senao {
                 partes.adicionar("${i}: -");
             }
         }
@@ -2574,13 +2574,13 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
 
     // Posição do balde com `chave`, ou -1. A sondagem só para num balde
     // vazio sem lápide.
-    privado posiçãoDe(chave: K): inteiro {
+    privado posicaoDe(chave: K): inteiro {
         var n = isto.baldes.tamanho();
         var p = espalhar(chave, n);
-        para passo de 1 até n {
+        para passo de 1 ate n {
             se isto.baldes[p].vazio() {
-                se não isto.removidos[p] { retorna -1; }
-            } senão se isto.baldes[p][0].0 == chave {
+                se nao isto.removidos[p] { retorna -1; }
+            } senao se isto.baldes[p][0].0 == chave {
                 retorna p;
             }
             p = (p + 1) % n;
@@ -2591,7 +2591,7 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
     privado preparar(capacidade: inteiro) {
         isto.baldes = [];
         isto.removidos = [];
-        para i de 1 até capacidade {
+        para i de 1 ate capacidade {
             isto.baldes.adicionar([]);
             isto.removidos.adicionar(falso);
         }
@@ -2604,7 +2604,7 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
         para balde em antigos {
             para par em balde {
                 var p = espalhar(par.0, capacidade);
-                enquanto não isto.baldes[p].vazio() { p = (p + 1) % capacidade; }
+                enquanto nao isto.baldes[p].vazio() { p = (p + 1) % capacidade; }
                 isto.baldes[p].adicionar(par);
                 isto.quantidade += 1;
             }
@@ -2622,17 +2622,17 @@ exportar classe TabelaHashAberta<K, V> implementa Iterável<K> {
 @visualizar(como: "grafo")
 exportar classe Grafo<V> {
     /// Para cada vértice, os pares (vizinho, peso).
-    adjacência: dicionário<V, (V, real)[]> = {};
+    adjacencia: dicionario<V, (V, real)[]> = {};
     /// As arestas têm sentido?
-    dirigido: lógico;
+    dirigido: logico;
 
     /// Grafo vazio; não dirigido, a não ser que `dirigido` seja verdadeiro.
-    construtor(dirigido: lógico = falso) { isto.dirigido = dirigido; }
+    construtor(dirigido: logico = falso) { isto.dirigido = dirigido; }
 
     /// Acrescenta o vértice `v` (sem efeito se ele já existe).
     @complexidade("O(1)")
-    adicionarVértice(v: V) {
-        se não isto.adjacência.contém(v) { isto.adjacência[v] = []; }
+    adicionarVertice(v: V) {
+        se nao isto.adjacencia.contem(v) { isto.adjacencia[v] = []; }
     }
 
     /// Acrescenta a aresta de `u` a `v` com o peso dado (e de `v` a `u`, se o
@@ -2640,38 +2640,38 @@ exportar classe Grafo<V> {
     /// existe, o peso é trocado.
     @complexidade("O(grau)")
     adicionarAresta(u: V, v: V, peso: real = 1) {
-        isto.adicionarVértice(u);
-        isto.adicionarVértice(v);
+        isto.adicionarVertice(u);
+        isto.adicionarVertice(v);
         isto.ligar(u, v, peso);
-        se não isto.dirigido e u != v { isto.ligar(v, u, peso); }
+        se nao isto.dirigido e u != v { isto.ligar(v, u, peso); }
     }
 
     /// Tira a aresta de `u` a `v` (nos dois sentidos, se não dirigido); diz se
     /// ela existia.
     @complexidade("O(grau)")
-    removerAresta(u: V, v: V): lógico {
+    removerAresta(u: V, v: V): logico {
         var achou = isto.desligar(u, v);
-        se achou e não isto.dirigido { isto.desligar(v, u); }
+        se achou e nao isto.dirigido { isto.desligar(v, u); }
         retorna achou;
     }
 
     /// Tira o vértice `v` e todas as arestas que tocam nele.
     @complexidade("O(V + E)")
-    removerVértice(v: V) {
-        se não isto.adjacência.contém(v) { retorna; }
-        isto.adjacência.remover(v);
-        para u em isto.adjacência.chaves() { isto.desligar(u, v); }
+    removerVertice(v: V) {
+        se nao isto.adjacencia.contem(v) { retorna; }
+        isto.adjacencia.remover(v);
+        para u em isto.adjacencia.chaves() { isto.desligar(u, v); }
     }
 
     /// O grafo tem o vértice `v`?
     @complexidade("O(1)")
-    temVértice(v: V): lógico { retorna isto.adjacência.contém(v); }
+    temVertice(v: V): logico { retorna isto.adjacencia.contem(v); }
 
     /// Existe aresta de `u` a `v`?
     @complexidade("O(grau)")
-    temAresta(u: V, v: V): lógico {
-        se não isto.adjacência.contém(u) { retorna falso; }
-        para (w, p) em isto.adjacência[u] {
+    temAresta(u: V, v: V): logico {
+        se nao isto.adjacencia.contem(u) { retorna falso; }
+        para (w, p) em isto.adjacencia[u] {
             se w == v { retorna verdadeiro; }
         }
         retorna falso;
@@ -2680,8 +2680,8 @@ exportar classe Grafo<V> {
     /// O peso da aresta de `u` a `v`. Aresta ausente é erro (E3008).
     @complexidade("O(grau)")
     peso(u: V, v: V): real {
-        se isto.adjacência.contém(u) {
-            para (w, p) em isto.adjacência[u] {
+        se isto.adjacencia.contem(u) {
+            para (w, p) em isto.adjacencia[u] {
                 se w == v { retorna p; }
             }
         }
@@ -2695,7 +2695,7 @@ exportar classe Grafo<V> {
 
     /// Os vértices, na ordem em que entraram.
     @complexidade("O(V)")
-    vértices(): V[] { retorna isto.adjacência.chaves(); }
+    vertices(): V[] { retorna isto.adjacencia.chaves(); }
 
     /// Os vizinhos de `v` (para onde saem arestas), na ordem em que entraram.
     /// Vértice ausente é erro (E3008).
@@ -2709,8 +2709,8 @@ exportar classe Grafo<V> {
     /// Os pares (vizinho, peso) das arestas que saem de `v`.
     @complexidade("O(grau)")
     arestasDe(v: V): (V, real)[] {
-        se não isto.adjacência.contém(v) { falhar erroChave(v, "o grafo"); }
-        retorna isto.adjacência[v].copiar();
+        se nao isto.adjacencia.contem(v) { falhar erroChave(v, "o grafo"); }
+        retorna isto.adjacencia[v].copiar();
     }
 
     /// Todas as arestas como trios (origem, destino, peso). Num grafo não
@@ -2719,9 +2719,9 @@ exportar classe Grafo<V> {
     arestas(): (V, V, real)[] {
         var r: (V, V, real)[] = [];
         var vistos: V[] = [];
-        para (u, lista) em isto.adjacência.itens() {
+        para (u, lista) em isto.adjacencia.itens() {
             para (w, p) em lista {
-                se isto.dirigido ou não vistos.contém(w) ou u == w { r.adicionar((u, w, p)); }
+                se isto.dirigido ou nao vistos.contem(w) ou u == w { r.adicionar((u, w, p)); }
             }
             vistos.adicionar(u);
         }
@@ -2736,7 +2736,7 @@ exportar classe Grafo<V> {
     @complexidade("O(V + E)")
     grauDeEntrada(v: V): inteiro {
         var n = 0;
-        para (u, lista) em isto.adjacência.itens() {
+        para (u, lista) em isto.adjacencia.itens() {
             para (w, p) em lista {
                 se w == v { n += 1; }
             }
@@ -2746,24 +2746,24 @@ exportar classe Grafo<V> {
 
     /// Quantidade de vértices.
     @complexidade("O(1)")
-    númeroDeVértices(): inteiro { retorna isto.adjacência.tamanho(); }
+    numeroDeVertices(): inteiro { retorna isto.adjacencia.tamanho(); }
 
     /// Quantidade de arestas (cada aresta não dirigida conta uma vez).
     @complexidade("O(V + E)")
-    númeroDeArestas(): inteiro { retorna isto.arestas().tamanho(); }
+    numeroDeArestas(): inteiro { retorna isto.arestas().tamanho(); }
 
     /// Quantidade de vértices.
     @complexidade("O(1)")
-    tamanho(): inteiro { retorna isto.adjacência.tamanho(); }
+    tamanho(): inteiro { retorna isto.adjacencia.tamanho(); }
 
     /// O grafo não tem vértices?
     @complexidade("O(1)")
-    vazio(): lógico { retorna isto.adjacência.tamanho() == 0; }
+    vazio(): logico { retorna isto.adjacencia.tamanho() == 0; }
 
     /// Alguma aresta tem peso diferente de 1?
     @complexidade("O(V + E)")
-    ponderado(): lógico {
-        para (u, lista) em isto.adjacência.itens() {
+    ponderado(): logico {
+        para (u, lista) em isto.adjacencia.itens() {
             para (w, p) em lista {
                 se p != 1 { retorna verdadeiro; }
             }
@@ -2777,7 +2777,7 @@ exportar classe Grafo<V> {
     paraTexto(): texto {
         var comPeso = isto.ponderado();
         var partes: texto[] = [];
-        para (u, lista) em isto.adjacência.itens() {
+        para (u, lista) em isto.adjacencia.itens() {
             var viz: texto[] = [];
             para (w, p) em lista { viz.adicionar(comPeso ? "${w} (${p})" : texto(w)); }
             partes.adicionar("${u}: [${juntarTextos(viz, ", ")}]");
@@ -2787,7 +2787,7 @@ exportar classe Grafo<V> {
     }
 
     privado ligar(u: V, v: V, peso: real) {
-        var lista = isto.adjacência[u];
+        var lista = isto.adjacencia[u];
         para (i, par) em lista.enumerar() {
             se par.0 == v {
                 lista[i] = (v, peso);
@@ -2797,9 +2797,9 @@ exportar classe Grafo<V> {
         lista.adicionar((v, peso));
     }
 
-    privado desligar(u: V, v: V): lógico {
-        se não isto.adjacência.contém(u) { retorna falso; }
-        var lista = isto.adjacência[u];
+    privado desligar(u: V, v: V): logico {
+        se nao isto.adjacencia.contem(u) { retorna falso; }
+        var lista = isto.adjacencia[u];
         para (i, par) em lista.enumerar() {
             se par.0 == v {
                 lista.remover(i);
@@ -2820,17 +2820,17 @@ exportar classe GrafoMatriz {
     /// A matriz de pesos (0 é ausência de aresta).
     dados: real[][] = [];
     /// O nome de cada vértice, na ordem das linhas.
-    rótulos: texto[];
+    rotulos: texto[];
     /// As arestas têm sentido?
-    dirigido: lógico;
+    dirigido: logico;
 
     /// Grafo sem arestas com os vértices dados.
-    construtor(rótulos: texto[], dirigido: lógico = falso) {
-        isto.rótulos = rótulos.copiar();
+    construtor(rotulos: texto[], dirigido: logico = falso) {
+        isto.rotulos = rotulos.copiar();
         isto.dirigido = dirigido;
-        para i de 1 até rótulos.tamanho() {
+        para i de 1 ate rotulos.tamanho() {
             var linha: real[] = [];
-            para j de 1 até rótulos.tamanho() { linha.adicionar(0.0); }
+            para j de 1 ate rotulos.tamanho() { linha.adicionar(0.0); }
             isto.dados.adicionar(linha);
         }
     }
@@ -2838,9 +2838,9 @@ exportar classe GrafoMatriz {
     /// A posição (linha) do vértice com o rótulo dado. Rótulo ausente é erro
     /// (E3008).
     @complexidade("O(V)")
-    índiceDe(rótulo: texto): inteiro {
-        se var i = isto.rótulos.índice(rótulo) { retorna i; }
-        falhar erroChave(rótulo, "o grafo");
+    indiceDe(rotulo: texto): inteiro {
+        se var i = isto.rotulos.indice(rotulo) { retorna i; }
+        falhar erroChave(rotulo, "o grafo");
     }
 
     /// Acrescenta a aresta de `u` a `v` (e de `v` a `u`, se não dirigido).
@@ -2850,37 +2850,37 @@ exportar classe GrafoMatriz {
         se peso == 0 {
             falhar ErroDeValor("numa matriz de adjacência o peso 0 quer dizer \"sem aresta\"; use outro peso");
         }
-        var i = isto.índiceDe(u);
-        var j = isto.índiceDe(v);
+        var i = isto.indiceDe(u);
+        var j = isto.indiceDe(v);
         isto.dados[i][j] = peso;
-        se não isto.dirigido { isto.dados[j][i] = peso; }
+        se nao isto.dirigido { isto.dados[j][i] = peso; }
     }
 
     /// Tira a aresta de `u` a `v`; diz se ela existia.
     @complexidade("O(V)")
-    removerAresta(u: texto, v: texto): lógico {
-        var i = isto.índiceDe(u);
-        var j = isto.índiceDe(v);
+    removerAresta(u: texto, v: texto): logico {
+        var i = isto.indiceDe(u);
+        var j = isto.indiceDe(v);
         var existia = isto.dados[i][j] != 0;
         isto.dados[i][j] = 0;
-        se não isto.dirigido { isto.dados[j][i] = 0; }
+        se nao isto.dirigido { isto.dados[j][i] = 0; }
         retorna existia;
     }
 
     /// Existe aresta de `u` a `v`? (Com os índices, é um acesso só.)
     @complexidade("O(V)")
-    temAresta(u: texto, v: texto): lógico { retorna isto.dados[isto.índiceDe(u)][isto.índiceDe(v)] != 0; }
+    temAresta(u: texto, v: texto): logico { retorna isto.dados[isto.indiceDe(u)][isto.indiceDe(v)] != 0; }
 
     /// O peso da aresta de `u` a `v` (0 se não existe).
     @complexidade("O(V)")
-    peso(u: texto, v: texto): real { retorna isto.dados[isto.índiceDe(u)][isto.índiceDe(v)]; }
+    peso(u: texto, v: texto): real { retorna isto.dados[isto.indiceDe(u)][isto.indiceDe(v)]; }
 
     /// Os vizinhos de `v`: percorre a linha inteira.
     @complexidade("O(V)")
     vizinhos(v: texto): texto[] {
         var r: texto[] = [];
-        para (j, p) em isto.dados[isto.índiceDe(v)].enumerar() {
-            se p != 0 { r.adicionar(isto.rótulos[j]); }
+        para (j, p) em isto.dados[isto.indiceDe(v)].enumerar() {
+            se p != 0 { r.adicionar(isto.rotulos[j]); }
         }
         retorna r;
     }
@@ -2891,14 +2891,14 @@ exportar classe GrafoMatriz {
 
     /// Os rótulos dos vértices.
     @complexidade("O(V)")
-    vértices(): texto[] { retorna isto.rótulos.copiar(); }
+    vertices(): texto[] { retorna isto.rotulos.copiar(); }
 
     /// Quantidade de arestas (cada aresta não dirigida conta uma vez).
     @complexidade("O(V²)")
-    númeroDeArestas(): inteiro {
+    numeroDeArestas(): inteiro {
         var n = 0;
-        para i de 0 até isto.rótulos.tamanho() - 1 {
-            para j de 0 até isto.rótulos.tamanho() - 1 {
+        para i de 0 ate isto.rotulos.tamanho() - 1 {
+            para j de 0 ate isto.rotulos.tamanho() - 1 {
                 se isto.dados[i][j] != 0 e (isto.dirigido ou i <= j) { n += 1; }
             }
         }
@@ -2907,16 +2907,16 @@ exportar classe GrafoMatriz {
 
     /// Quantidade de vértices.
     @complexidade("O(1)")
-    tamanho(): inteiro { retorna isto.rótulos.tamanho(); }
+    tamanho(): inteiro { retorna isto.rotulos.tamanho(); }
 
     /// Uma cópia do grafo como lista de adjacência (`Grafo<texto>`).
     @complexidade("O(V²)")
     paraGrafo(): Grafo<texto> {
         var g = novo Grafo<texto>(isto.dirigido);
-        para r em isto.rótulos { g.adicionarVértice(r); }
-        para i de 0 até isto.rótulos.tamanho() - 1 {
-            para j de 0 até isto.rótulos.tamanho() - 1 {
-                se isto.dados[i][j] != 0 { g.adicionarAresta(isto.rótulos[i], isto.rótulos[j], isto.dados[i][j]); }
+        para r em isto.rotulos { g.adicionarVertice(r); }
+        para i de 0 ate isto.rotulos.tamanho() - 1 {
+            para j de 0 ate isto.rotulos.tamanho() - 1 {
+                se isto.dados[i][j] != 0 { g.adicionarAresta(isto.rotulos[i], isto.rotulos[j], isto.dados[i][j]); }
             }
         }
         retorna g;
@@ -2926,20 +2926,20 @@ exportar classe GrafoMatriz {
     @complexidade("O(V²)")
     paraTexto(): texto {
         var largura = 1;
-        para r em isto.rótulos { largura = maiorDe(largura, r.tamanho()); }
+        para r em isto.rotulos { largura = maiorDe(largura, r.tamanho()); }
         para linha em isto.dados {
-            para p em linha { largura = maiorDe(largura, isto.célula(p).tamanho()); }
+            para p em linha { largura = maiorDe(largura, isto.celula(p).tamanho()); }
         }
         var s = " ".repetir(largura);
-        para r em isto.rótulos { s += " " + isto.alinhar(r, largura); }
+        para r em isto.rotulos { s += " " + isto.alinhar(r, largura); }
         para (i, linha) em isto.dados.enumerar() {
-            s += "\n" + isto.alinhar(isto.rótulos[i], largura);
-            para p em linha { s += " " + isto.alinhar(isto.célula(p), largura); }
+            s += "\n" + isto.alinhar(isto.rotulos[i], largura);
+            para p em linha { s += " " + isto.alinhar(isto.celula(p), largura); }
         }
         retorna s;
     }
 
-    privado célula(p: real): texto {
+    privado celula(p: real): texto {
         se p == inteiro(p) { retorna texto(inteiro(p)); }
         retorna texto(p);
     }
@@ -2956,7 +2956,7 @@ exportar classe GrafoMatriz {
 /// posto). Com as duas técnicas, cada operação custa O(α(n)), na prática
 /// constante. É o que o algoritmo de Kruskal usa para detectar ciclos.
 @visualizar(como: "união_busca")
-exportar classe UniãoBusca {
+exportar classe UniaoBusca {
     /// `pai[i]` é o pai de i na árvore do seu conjunto (a raiz é pai de si).
     pai: inteiro[] = [];
     /// Limite superior da altura de cada árvore (só vale nas raízes).
@@ -2968,7 +2968,7 @@ exportar classe UniãoBusca {
         se n < 0 {
             falhar ErroDeValor("a quantidade de elementos não pode ser negativa, mas é ${n}");
         }
-        para i de 0 até n - 1 {
+        para i de 0 ate n - 1 {
             isto.pai.adicionar(i);
             isto.posto.adicionar(0);
         }
@@ -2983,24 +2983,24 @@ exportar classe UniãoBusca {
         enquanto isto.pai[raiz] != raiz { raiz = isto.pai[raiz]; }
         var atual = x;
         enquanto isto.pai[atual] != raiz {
-            var próximo = isto.pai[atual];
+            var proximo = isto.pai[atual];
             isto.pai[atual] = raiz;
-            atual = próximo;
+            atual = proximo;
         }
         retorna raiz;
     }
 
     /// Junta os conjuntos de `a` e `b`; diz se eram diferentes.
     @complexidade("O(α(n))")
-    unir(a: inteiro, b: inteiro): lógico {
+    unir(a: inteiro, b: inteiro): logico {
         var ra = isto.encontrar(a);
         var rb = isto.encontrar(b);
         se ra == rb { retorna falso; }
         se isto.posto[ra] < isto.posto[rb] {
             isto.pai[ra] = rb;
-        } senão se isto.posto[ra] > isto.posto[rb] {
+        } senao se isto.posto[ra] > isto.posto[rb] {
             isto.pai[rb] = ra;
-        } senão {
+        } senao {
             isto.pai[rb] = ra;
             isto.posto[ra] += 1;
         }
@@ -3010,7 +3010,7 @@ exportar classe UniãoBusca {
 
     /// `a` e `b` estão no mesmo conjunto?
     @complexidade("O(α(n))")
-    conectados(a: inteiro, b: inteiro): lógico { retorna isto.encontrar(a) == isto.encontrar(b); }
+    conectados(a: inteiro, b: inteiro): logico { retorna isto.encontrar(a) == isto.encontrar(b); }
 
     /// Quantos conjuntos há agora.
     @complexidade("O(1)")
@@ -3019,8 +3019,8 @@ exportar classe UniãoBusca {
     /// Os conjuntos, cada um em ordem crescente, ordenados pelo menor elemento.
     @complexidade("O(n α(n))")
     conjuntos(): inteiro[][] {
-        var porRaiz: dicionário<inteiro, inteiro[]> = {};
-        para i de 0 até isto.pai.tamanho() - 1 {
+        var porRaiz: dicionario<inteiro, inteiro[]> = {};
+        para i de 0 ate isto.pai.tamanho() - 1 {
             porRaiz.definirSeAusente(isto.encontrar(i), []).adicionar(i);
         }
         retorna porRaiz.valores();
@@ -3056,7 +3056,7 @@ exportar classe UniãoBusca {
 /// árvore AVL. Adicionar, remover e testar pertinência custam O(log n), e
 /// percorrer dá os valores em ordem.
 @visualizar(como: "árvore", rotulo: "altura")
-exportar classe ConjuntoOrdenado<T: Comparável<T>> herda ÁrvoreAVL<T> {
+exportar classe ConjuntoOrdenado<T: Comparavel<T>> herda ArvoreAVL<T> {
     /// Coloca `x` no conjunto (sem efeito se ele já está).
     @complexidade("O(log n)")
     adicionar(x: T) { isto.inserir(x); }
@@ -3067,7 +3067,7 @@ exportar classe ConjuntoOrdenado<T: Comparável<T>> herda ÁrvoreAVL<T> {
 
     /// Os valores que estão em `isto` ou em `outro`.
     @complexidade("O(m log(n + m))")
-    união(outro: ConjuntoOrdenado<T>): ConjuntoOrdenado<T> {
+    uniao(outro: ConjuntoOrdenado<T>): ConjuntoOrdenado<T> {
         var r = novo ConjuntoOrdenado<T>();
         para x em isto.emOrdem() { r.inserir(x); }
         para x em outro.emOrdem() { r.inserir(x); }
@@ -3076,20 +3076,20 @@ exportar classe ConjuntoOrdenado<T: Comparável<T>> herda ÁrvoreAVL<T> {
 
     /// Os valores que estão nos dois.
     @complexidade("O(n log m)")
-    interseção(outro: ConjuntoOrdenado<T>): ConjuntoOrdenado<T> {
+    intersecao(outro: ConjuntoOrdenado<T>): ConjuntoOrdenado<T> {
         var r = novo ConjuntoOrdenado<T>();
         para x em isto.emOrdem() {
-            se outro.contém(x) { r.inserir(x); }
+            se outro.contem(x) { r.inserir(x); }
         }
         retorna r;
     }
 
     /// Os valores de `isto` que não estão em `outro`.
     @complexidade("O(n log m)")
-    diferença(outro: ConjuntoOrdenado<T>): ConjuntoOrdenado<T> {
+    diferenca(outro: ConjuntoOrdenado<T>): ConjuntoOrdenado<T> {
         var r = novo ConjuntoOrdenado<T>();
         para x em isto.emOrdem() {
-            se não outro.contém(x) { r.inserir(x); }
+            se nao outro.contem(x) { r.inserir(x); }
         }
         retorna r;
     }
@@ -3108,16 +3108,16 @@ exportar classe ConjuntoOrdenado<T: Comparável<T>> herda ÁrvoreAVL<T> {
 /// o erro. Trate com `pegue (erro: ErroDeEstrutura)`.
 exportar classe ErroDeEstrutura herda Erro {
     /// Código do catálogo de erros, como "E3009" (coleção vazia).
-    código: texto;
+    codigo: texto;
     /// Por que a operação não pode ser feita.
-    explicação: texto;
+    explicacao: texto;
     /// O que fazer para evitar o erro.
-    sugestão: texto;
+    sugestao: texto;
 
-    construtor(mensagem: texto, código: texto, explicação: texto, sugestão: texto) {
+    construtor(mensagem: texto, codigo: texto, explicacao: texto, sugestao: texto) {
         super.construtor(mensagem);
-        isto.código = código;
-        isto.explicação = explicação;
-        isto.sugestão = sugestão;
+        isto.codigo = codigo;
+        isto.explicacao = explicacao;
+        isto.sugestao = sugestao;
     }
 }

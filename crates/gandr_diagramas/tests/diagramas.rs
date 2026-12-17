@@ -190,7 +190,7 @@ fn banco_tem_heranca_composicao_e_membros_marcados() {
         "+reais(valor: real) Dinheiro$",
         "+operador +(o: Dinheiro) Dinheiro",
         "+obter saldo: Dinheiro",
-        "class Poupanca[\"Poupança\"]",
+        "class Poupanca[\"Poupanca\"]",
         "Conta <|-- ContaCorrente",
         "Conta <|-- Poupanca",
         "ErroDeValor <|-- SaldoInsuficiente",
@@ -206,7 +206,7 @@ fn banco_tem_heranca_composicao_e_membros_marcados() {
         "{static} -total: inteiro",
         "{abstract} +limiteDeSaque(): Dinheiro",
         "class \"Dinheiro\" as Dinheiro <<registro>>",
-        "interface \"Comparável<Dinheiro>\" as Comparavel_Dinheiro_",
+        "interface \"Comparavel<Dinheiro>\" as Comparavel_Dinheiro_",
         "Conta <|-- ContaCorrente",
     ] {
         assert!(u.contains(esperado), "faltou {esperado:?} em\n{u}");
@@ -232,7 +232,7 @@ fn biblioteca_tem_enumeracao_interface_e_agregacao() {
         "<<interface>>",
         "Emprestavel <|.. Item",
         "Item <|-- Livro",
-        "Item *-- \"1\" Situacao : situação",
+        "Item *-- \"1\" Situacao : situacao",
         "Biblioteca o-- \"*\" Item : acervo",
     ] {
         assert!(m.contains(esperado), "faltou {esperado:?} em\n{m}");
@@ -276,7 +276,7 @@ fn padroes_de_projeto() {
     let est = exemplo("exemplos/poo/padroes/estrategia.gandr");
     let m = diagrama_classes(&est, Formato::Mermaid);
     assert!(
-        m.contains("Carrinho --> \"1\" EstrategiaDeFrete : estratégia"),
+        m.contains("Carrinho --> \"1\" EstrategiaDeFrete : estrategia"),
         "{m}"
     );
 

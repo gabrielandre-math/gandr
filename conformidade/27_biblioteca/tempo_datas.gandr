@@ -2,8 +2,8 @@
 importar tempo;
 var d = tempo.criarData(2026, 12, 15, 9, 5, 30);
 escreva(d);
-escreva(d.ano(), d.mês(), d.dia(), d.hora(), d.minuto(), d.segundo(), d.diaDaSemana(), d.diaDoAno());
-escreva(d.nomeDoDia(), d.nomeDoMês(), d.fuso(), d.timestamp());
+escreva(d.ano(), d.mes(), d.dia(), d.hora(), d.minuto(), d.segundo(), d.diaDaSemana(), d.diaDoAno());
+escreva(d.nomeDoDia(), d.nomeDoMes(), d.fuso(), d.timestamp());
 escreva(d.porExtenso());
 escreva(d.paraISO(), d.noFuso("UTC").paraISO(), d.noFuso("Manaus").formatar("hh:mi"));
 escreva(d.noFuso("UTC+05:30").formatar("dd/mm hh:mi"), d.noFuso(-2).fuso());
@@ -14,7 +14,7 @@ escreva(tempo.lerData("01/03/2024 08:00").subtrair(tempo.lerData("28/02/2024")))
 escreva(d.somarDias(17).porExtenso(), d.somarMeses(-12).formatar("dd/mm/aaaa"));
 escreva(tempo.criarData(2024, 1, 31).somarMeses(1).formatar("dd/mm/aaaa"));
 escreva(d.comparar(lida), d.comparar(d.somarDias(1)), d < d.somarDias(1));
-escreva(tempo.nomeDoMês(3), tempo.nomeDoDia(0), tempo.éBissexto(2024), tempo.éBissexto(1900), tempo.diasNoMês(2024, 2));
+escreva(tempo.nomeDoMes(3), tempo.nomeDoDia(0), tempo.eBissexto(2024), tempo.eBissexto(1900), tempo.diasNoMes(2024, 2));
 escreva(tempo.meses().tamanho(), tempo.diasDaSemana()[6], tempo.fusos().tamanho() > 3);
 var agora = tempo.dataHora();
 escreva(agora.ano() >= 2026, agora.fuso(), tempo.dataHora("UTC").fuso());

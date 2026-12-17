@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Temperatura {
     privado _celsius: real = 0;
     obter celsius: real { retorna isto._celsius; }

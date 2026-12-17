@@ -1,4 +1,4 @@
 escreva(dobro(4));
-função dobro(x: inteiro): inteiro {
+funcao dobro(x: inteiro): inteiro {
     retorna x * 2;
 }

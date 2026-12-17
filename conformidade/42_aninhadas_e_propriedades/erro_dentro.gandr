@@ -1,7 +1,7 @@
-#nível poo
+#nivel poo
 // Uma classe de erro dentro da classe que a lança.
 classe Banco {
-    público classe SaldoInsuficiente herda Erro {
+    publico classe SaldoInsuficiente herda Erro {
         falta: real;
         construtor(falta: real) {
             super.construtor("faltam ${falta}");

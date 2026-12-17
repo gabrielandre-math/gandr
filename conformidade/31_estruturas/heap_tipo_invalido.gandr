@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // O tipo do heap é "mínimo" ou "máximo".
 importar { Heap } de estruturas;
 

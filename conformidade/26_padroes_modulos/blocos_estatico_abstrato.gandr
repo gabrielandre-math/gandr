@@ -1,33 +1,33 @@
 // blocos estático { } e abstrato { } dão o modificador a todos os membros de dentro
-classe Matemática {
-    estático {
+classe Matematica {
+    estatico {
         PI2: real = 6.28;
         dobro(x: inteiro): inteiro { retorna x * 2; }
         triplo(x: inteiro): inteiro { retorna x * 3; }
     }
 }
-escreva(Matemática.dobro(4), Matemática.triplo(2), Matemática.PI2);
+escreva(Matematica.dobro(4), Matematica.triplo(2), Matematica.PI2);
 
 abstrata classe Forma {
     abstrato {
-        área(): real;
+        area(): real;
         nome(): texto;
     }
-    descrever(): texto { retorna "${isto.nome()} com área ${isto.área()}"; }
+    descrever(): texto { retorna "${isto.nome()} com área ${isto.area()}"; }
 }
 classe Quadrado herda Forma {
     lado: real;
     construtor(l: real) { isto.lado = l; }
-    área(): real { retorna isto.lado * isto.lado; }
+    area(): real { retorna isto.lado * isto.lado; }
     nome(): texto { retorna "quadrado"; }
 }
 escreva(novo Quadrado(2.0).descrever());
 
 classe Contador {
-    privado estático {
+    privado estatico {
         total: inteiro = 0;
     }
-    estático {
+    estatico {
         incrementar() { Contador.total += 1; }
         valor(): inteiro { retorna Contador.total; }
     }

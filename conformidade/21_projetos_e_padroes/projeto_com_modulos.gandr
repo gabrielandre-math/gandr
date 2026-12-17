@@ -1,5 +1,5 @@
 // Projeto com módulos: rode com `gandr executar exemplos/poo/escola/principal.gandr`.
-#nível poo
+#nivel poo
 importar { Professor } de "_escola/modelos/pessoa";
 importar { Turma } de "_escola/turma";
 importar formatos;
@@ -12,7 +12,7 @@ var i = 0;
 para estudante em turma {
     para n em notas[i] {
         tente {
-            estudante.lançar(n);
+            estudante.lancar(n);
         } pegue (erro: ErroDeValor) {
             escreva("Nota ignorada para ${estudante.nome}: ${erro.mensagem}");
         }
@@ -20,8 +20,8 @@ para estudante em turma {
     i += 1;
 }
 
-escreva("Turma ${turma.código} com ${turma.professor}");
+escreva("Turma ${turma.codigo} com ${turma.professor}");
 para estudante em turma {
-    escreva("  ${estudante}: média ${estudante.média()}");
+    escreva("  ${estudante}: média ${estudante.media()}");
 }
 escreva(formatos.json(["Ana", "Bruno", "Carla"]));

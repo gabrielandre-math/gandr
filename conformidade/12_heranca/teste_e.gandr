@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Animal { }
 classe Ave herda Animal { }
 classe Pinguim herda Ave { }

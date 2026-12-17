@@ -2,11 +2,11 @@ var b: byte = 300;
 var s: sbyte = -129;
 var u: uint = -1;
 var f: float = 1e39;
-função cor(c: byte) {
+funcao cor(c: byte) {
     escreva(c);
 }
 cor(256);
 var v: short[] = [1, 40000];
-var i: int = int.máximo + 0;
+var i: int = int.maximo + 0;
 escreva(int(5000000000));
 escreva(b, s, u, f, v, i);

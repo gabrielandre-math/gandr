@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe ErroDeRede herda Erro {
     codigo: inteiro;
     construtor(codigo: inteiro, texto: texto) {
@@ -40,19 +40,19 @@ tente {
     escreva("subiu de novo: ${erro.mensagem}");
 }
 
-função dividir(a: inteiro, b: inteiro): inteiro {
+funcao dividir(a: inteiro, b: inteiro): inteiro {
     retorna a / b;
 }
 var zeros = 0;
 para d em [2, 0, 0, 5] {
     tente {
         escreva(dividir(10, d));
-    } pegue (erro: ErroAritmético) quando zeros == 0 {
+    } pegue (erro: ErroAritmetico) quando zeros == 0 {
         zeros += 1;
         escreva("primeiro zero");
-    } pegue (erro: ErroAritmético | ErroDeValor) {
+    } pegue (erro: ErroAritmetico | ErroDeValor) {
         escreva("outro zero");
-    } senão {
+    } senao {
         escreva("sem erro");
     } finalmente {
         escreva("fim de ${d}");

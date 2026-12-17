@@ -1,4 +1,4 @@
-exportar função fatorial(n: inteiro): inteiro {
+exportar funcao fatorial(n: inteiro): inteiro {
     se n <= 1 {
         retorna 1;
     }

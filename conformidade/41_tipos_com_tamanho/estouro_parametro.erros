@@ -1,7 +1,7 @@
 erro[E3026]: estouro: 300 não cabe em byte (0 a 255)
  --> estouro_parametro.gandr:1:15
   |
-1 | função pintar(nivel: byte) {
+1 | funcao pintar(nivel: byte) {
   |               ^^^^^ o erro aconteceu aqui
   |
   = pilha de chamadas (a mais recente primeiro):

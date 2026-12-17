@@ -3,7 +3,7 @@
 /// Soma os elementos do vetor.
 @pura
 @complexidade("O(n)")
-função somar_tudo(v: inteiro[]): inteiro {
+funcao somar_tudo(v: inteiro[]): inteiro {
     var total = 0;
     para cada x em v {
         total += x;
@@ -13,13 +13,13 @@ função somar_tudo(v: inteiro[]): inteiro {
 
 @teste
 @limiteTempo("1,5s")
-função soma_pequena() {
+funcao soma_pequena() {
     afirmar.igual(somar_tudo([1, 2, 3]), 6);
 }
 
 @teste
 @limiteTempo(0.25)
-função soma_vazia() {
+funcao soma_vazia() {
     afirmar.igual(somar_tudo([]), 0);
 }
 

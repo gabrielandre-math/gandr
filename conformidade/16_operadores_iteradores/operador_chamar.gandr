@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Multiplicador {
     fator: inteiro;
     construtor(f: inteiro) { isto.fator = f; }

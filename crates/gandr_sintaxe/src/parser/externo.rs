@@ -66,7 +66,7 @@ impl<'a> Parser<'a> {
             self.diags.push(
                 Diagnostico::erro(
                     "E1001",
-                    format!("esperava `função`, mas encontrei {achado}"),
+                    format!("esperava `funcao`, mas encontrei {achado}"),
                 )
                 .em(s, "dentro de `externo` só vão declarações de funções")
                 .sugerindo("escreva uma função por linha, sem corpo: função cos(x: real): real"),

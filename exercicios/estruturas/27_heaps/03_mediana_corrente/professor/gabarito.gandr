@@ -6,12 +6,12 @@ var r: texto[] = [];
 para cada x em leia().dividir(" ").mapear(s => inteiro(s)) {
     se baixo.vazio() ou x <= baixo.topo() {
         baixo.inserir(x);
-    } senão {
+    } senao {
         cima.inserir(x);
     }
     se baixo.tamanho() > cima.tamanho() + 1 {
         cima.inserir(baixo.removerTopo());
-    } senão se cima.tamanho() > baixo.tamanho() {
+    } senao se cima.tamanho() > baixo.tamanho() {
         baixo.inserir(cima.removerTopo());
     }
     r.adicionar(texto(baixo.topo()));

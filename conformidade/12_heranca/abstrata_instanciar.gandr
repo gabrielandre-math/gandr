@@ -1,6 +1,6 @@
-#nível poo
+#nivel poo
 classe abstrata Forma {
-    abstrato área(): real;
+    abstrato area(): real;
 }
 var f = novo Forma();
 escreva(f);

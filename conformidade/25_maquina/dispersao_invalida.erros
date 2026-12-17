@@ -1,10 +1,10 @@
-erro[E3014]: `dispersão()` de Aluno devolveu texto e devia devolver inteiro
+erro[E3014]: `dispersao()` de Aluno devolveu texto e devia devolver inteiro
  --> dispersao_invalida.gandr:8:13
   |
 8 | var turma = conjunto([novo Aluno("Ana")]);
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
-  = explicação: conjuntos e dicionários usam o inteiro de `dispersão()` para achar o objeto e o `operador ==` para confirmar
+  = explicação: conjuntos e dicionários usam o inteiro de `dispersao()` para achar o objeto e o `operador ==` para confirmar
   = sugestão: devolva um inteiro calculado com os mesmos campos que o `operador ==` compara
   = saiba mais: gandr explicar E3014
 

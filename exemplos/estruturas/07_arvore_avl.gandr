@@ -1,24 +1,24 @@
-#nível estruturas
+#nivel estruturas
 // Aula 7: árvore AVL.
 // A AVL é uma ABB que confere o fator de balanceamento (altura da esquerda
 // menos a da direita) e gira os nós quando ele sai de -1 a 1. Cada nó mostra a
 // sua altura nos desenhos (`rotulo: "altura"`).
-importar { ÁrvoreAVL, ÁrvoreBináriaDeBusca, ÁrvoreRubroNegra } de estruturas;
+importar { ArvoreAVL, ArvoreBinariaDeBusca, ArvoreRubroNegra } de estruturas;
 
-var avl = novo ÁrvoreAVL<inteiro>();
+var avl = novo ArvoreAVL<inteiro>();
 para x em [10, 20, 30, 40, 50, 60, 70] {
     avl.inserir(x);
-    escreva("inseriu", x, "->", avl, "| rotações:", avl.rotações);
+    escreva("inseriu", x, "->", avl, "| rotações:", avl.rotacoes);
 }
 desenhar(avl);
-escreva("altura da AVL:", avl.altura(), "| balanceada?", avl.estáBalanceada());
+escreva("altura da AVL:", avl.altura(), "| balanceada?", avl.estaBalanceada());
 
 // a mesma sequência numa ABB comum
-var abb = novo ÁrvoreBináriaDeBusca<inteiro>();
+var abb = novo ArvoreBinariaDeBusca<inteiro>();
 para x em [10, 20, 30, 40, 50, 60, 70] { abb.inserir(x); }
 escreva("altura da ABB:", abb.altura());
 
 // a rubro-negra equilibra com cores em vez de alturas
-var rb = novo ÁrvoreRubroNegra<inteiro>();
+var rb = novo ArvoreRubroNegra<inteiro>();
 para x em [10, 20, 30, 40, 50, 60, 70] { rb.inserir(x); }
-escreva(rb, "| válida?", rb.válida(), "| altura negra:", rb.alturaNegra());
+escreva(rb, "| válida?", rb.valida(), "| altura negra:", rb.alturaNegra());

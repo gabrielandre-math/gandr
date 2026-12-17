@@ -9,4 +9,4 @@ se n != nulo {
 var m = inteiro.de("abc") ?? -1;
 escreva(m);
 var v = [1, 2, 3];
-escreva(v.índice(2) ?? -1, v.índice(9) ?? -1);
+escreva(v.indice(2) ?? -1, v.indice(9) ?? -1);

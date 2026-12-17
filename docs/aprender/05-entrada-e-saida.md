@@ -50,13 +50,13 @@ quantidade: 3 soma: 24.5
 
 ## Interpolação
 
-Dentro de um texto, `${expressão}` é trocado pelo valor da expressão. É o
+Dentro de um texto, `${expressao}` é trocado pelo valor da expressão. É o
 jeito mais legível de montar frases.
 
 ```gandr
 var produto = "caderno";
-var preço = 12.5;
-escreva("O ${produto} custa R$ ${preço}");
+var preco = 12.5;
+escreva("O ${produto} custa R$ ${preco}");
 escreva("Dois mais dois é ${2 + 2}");
 ```
 
@@ -73,9 +73,9 @@ texto, e o método `"...".formatar(...)` aceita larguras para montar tabelas:
 casas.
 
 ```gandr
-var média = 23.0 / 3;
-escreva("média: ${média:.2}");
-escreva(formatar(média, casas: 1));
+var media = 23.0 / 3;
+escreva("média: ${media:.2}");
+escreva(formatar(media, casas: 1));
 
 escreva("{:<10}{:>8}".formatar("produto", "preço"));
 escreva("{:<10}{:>8.2}".formatar("arroz", 23.9));

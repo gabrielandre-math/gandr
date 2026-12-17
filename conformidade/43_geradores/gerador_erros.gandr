@@ -1,13 +1,13 @@
-#nível poo
-função a(): inteiro {
+#nivel poo
+funcao a(): inteiro {
     produzir 1;
 }
 
-função b(): Iterável<texto> {
+funcao b(): Iteravel<texto> {
     produzir 2;
 }
 
-função c(): Iterável<inteiro> {
+funcao c(): Iteravel<inteiro> {
     produzir 1;
     retorna 5;
 }

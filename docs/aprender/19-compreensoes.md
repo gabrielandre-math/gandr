@@ -50,7 +50,7 @@ escreva(aprovadas, arredondadas);
 
 ```gandr
 var nomes = ["ana", "bruno", "carla", "davi"];
-var iniciais = [n[0].maiúsculo() para cada n em nomes];
+var iniciais = [n[0].maiusculo() para cada n em nomes];
 var longos = [n para cada n em nomes se tamanho(n) > 4];
 escreva(iniciais.juntar(""), longos);
 ```

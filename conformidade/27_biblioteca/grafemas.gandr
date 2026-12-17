@@ -10,7 +10,7 @@ escreva(t.fatiar(1, 4), t.fatiar(-2));
 escreva(t.inverter(), inverter("ae\u{301}"));
 escreva(t.caracteres());
 escreva(t.grafemas(), t.escalares().tamanho());
-escreva(t.encontrar("b"), t.encontrarÚltimo("c"));
+escreva(t.encontrar("b"), t.encontrarUltimo("c"));
 escreva("👍🏽,🇧🇷".dividir(","), "ab👍🏽".dividir(""));
 para letra em "x🇧🇷y" {
     escreva(letra);

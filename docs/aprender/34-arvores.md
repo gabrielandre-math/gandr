@@ -10,12 +10,12 @@ Uma árvore binária é feita de nós com até dois filhos, `esquerda` e
 expressão como `(2 + 3) * 4` vira uma árvore naturalmente.
 
 ```gandr
-classe Nó {
+classe No {
     valor: texto;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
-    construtor(valor: texto, esquerda: Nó? = nulo, direita: Nó? = nulo) {
+    construtor(valor: texto, esquerda: No? = nulo, direita: No? = nulo) {
         isto.valor = valor;
         isto.esquerda = esquerda;
         isto.direita = direita;
@@ -23,12 +23,12 @@ classe Nó {
 }
 
 @visualizar(como: "árvore")
-classe Árvore {
-    raiz: Nó? = nulo;
+classe Arvore {
+    raiz: No? = nulo;
 }
 
-var t = novo Árvore();
-t.raiz = novo Nó("*", novo Nó("+", novo Nó("2"), novo Nó("3")), novo Nó("4"));
+var t = novo Arvore();
+t.raiz = novo No("*", novo No("+", novo No("2"), novo No("3")), novo No("4"));
 desenhar(t);
 ```
 
@@ -49,43 +49,43 @@ Visitar todos os nós é recursivo: trate o nó e chame a mesma função nos doi
 filhos. A ordem em que o nó é tratado dá nome ao percurso.
 
 ```gandr
-classe Nó {
+classe No {
     valor: texto;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
-    construtor(valor: texto, esquerda: Nó? = nulo, direita: Nó? = nulo) {
+    construtor(valor: texto, esquerda: No? = nulo, direita: No? = nulo) {
         isto.valor = valor;
         isto.esquerda = esquerda;
         isto.direita = direita;
     }
 }
 
-função préOrdem(n: Nó?): texto {
-    se var nó = n {
-        retorna nó.valor + " " + préOrdem(nó.esquerda) + préOrdem(nó.direita);
+funcao preOrdem(n: No?): texto {
+    se var no = n {
+        retorna no.valor + " " + preOrdem(no.esquerda) + preOrdem(no.direita);
     }
     retorna "";
 }
 
-função emOrdem(n: Nó?): texto {
-    se var nó = n {
-        retorna emOrdem(nó.esquerda) + nó.valor + " " + emOrdem(nó.direita);
+funcao emOrdem(n: No?): texto {
+    se var no = n {
+        retorna emOrdem(no.esquerda) + no.valor + " " + emOrdem(no.direita);
     }
     retorna "";
 }
 
-função pósOrdem(n: Nó?): texto {
-    se var nó = n {
-        retorna pósOrdem(nó.esquerda) + pósOrdem(nó.direita) + nó.valor + " ";
+funcao posOrdem(n: No?): texto {
+    se var no = n {
+        retorna posOrdem(no.esquerda) + posOrdem(no.direita) + no.valor + " ";
     }
     retorna "";
 }
 
-var expr = novo Nó("*", novo Nó("+", novo Nó("2"), novo Nó("3")), novo Nó("4"));
-escreva("pré-ordem: ", préOrdem(expr));
+var expr = novo No("*", novo No("+", novo No("2"), novo No("3")), novo No("4"));
+escreva("pré-ordem: ", preOrdem(expr));
 escreva("em ordem:  ", emOrdem(expr));
-escreva("pós-ordem: ", pósOrdem(expr));
+escreva("pós-ordem: ", posOrdem(expr));
 ```
 
 ```saida
@@ -107,10 +107,10 @@ direita é maior. Para procurar, basta descer comparando: metade da árvore é
 descartada a cada passo, quando ela está equilibrada.
 
 ```gandr
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
@@ -119,31 +119,31 @@ classe Nó {
 
 @visualizar(como: "árvore")
 classe ABB {
-    raiz: Nó? = nulo;
+    raiz: No? = nulo;
 
     inserir(x: inteiro) {
         isto.raiz = isto.inserirEm(isto.raiz, x);
     }
 
-    privado inserirEm(n: Nó?, x: inteiro): Nó {
-        se var nó = n {
-            se x < nó.valor {
-                nó.esquerda = isto.inserirEm(nó.esquerda, x);
-            } senão se x > nó.valor {
-                nó.direita = isto.inserirEm(nó.direita, x);
+    privado inserirEm(n: No?, x: inteiro): No {
+        se var no = n {
+            se x < no.valor {
+                no.esquerda = isto.inserirEm(no.esquerda, x);
+            } senao se x > no.valor {
+                no.direita = isto.inserirEm(no.direita, x);
             }
-            retorna nó;
+            retorna no;
         }
-        retorna novo Nó(x);
+        retorna novo No(x);
     }
 
-    contém(x: inteiro): lógico {
+    contem(x: inteiro): logico {
         var atual = isto.raiz;
-        enquanto var nó = atual {
-            se x == nó.valor {
+        enquanto var no = atual {
+            se x == no.valor {
                 retorna verdadeiro;
             }
-            atual = se x < nó.valor { nó.esquerda } senão { nó.direita };
+            atual = se x < no.valor { no.esquerda } senao { no.direita };
         }
         retorna falso;
     }
@@ -154,7 +154,7 @@ para cada x em [50, 30, 70, 20, 40, 60, 80] {
     a.inserir(x);
 }
 desenhar(a);
-escreva(a.contém(60), a.contém(65));
+escreva(a.contem(60), a.contem(65));
 ```
 
 ```saida
@@ -171,21 +171,21 @@ verdadeiro falso
 Esquecer o caso do nó nulo faz a recursão ler campo de nada:
 
 ```gandr erro
-classe Nó {
+classe No {
     valor: inteiro;
-    esquerda: Nó? = nulo;
-    direita: Nó? = nulo;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
 
     construtor(valor: inteiro) {
         isto.valor = valor;
     }
 }
 
-função total(n: Nó?): inteiro {
+funcao total(n: No?): inteiro {
     retorna n.valor + total(n.esquerda) + total(n.direita);
 }
 
-escreva(total(novo Nó(1)));
+escreva(total(novo No(1)));
 ```
 
 ```erro

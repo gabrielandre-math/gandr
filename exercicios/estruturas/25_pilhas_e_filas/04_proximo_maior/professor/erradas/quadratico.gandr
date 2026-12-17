@@ -7,14 +7,14 @@ classe Pilha {
     }
 
     desempilhar(): inteiro {
-        retorna isto.itens.removerÚltimo();
+        retorna isto.itens.removerUltimo();
     }
 
     topo(): inteiro {
         retorna isto.itens[tamanho(isto.itens) - 1];
     }
 
-    vazia(): lógico {
+    vazia(): logico {
         retorna isto.itens.vazio();
     }
 }

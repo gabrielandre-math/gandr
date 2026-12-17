@@ -232,29 +232,29 @@ impl<'a> Emissor<'a> {
         };
         match nome {
             "escreva" => return Some(self.escreva(v, args)),
-            "matemática.raiz" | "raiz" => return um(self, &m("sqrt")),
-            "matemática.seno" => return um(self, &m("sin")),
-            "matemática.cosseno" => return um(self, &m("cos")),
-            "matemática.tangente" => return um(self, &m("tan")),
-            "matemática.arcoSeno" => return um(self, &m("asin")),
-            "matemática.arcoCosseno" => return um(self, &m("acos")),
-            "matemática.arcoTangente" => return um(self, &m("atan")),
-            "matemática.exp" => return um(self, &m("exp")),
-            "matemática.log10" => return um(self, &m("log10")),
-            "matemática.radianos" if java => return um(self, "Math.toRadians"),
-            "matemática.graus" if java => return um(self, "Math.toDegrees"),
-            "matemática.arcoTangente2" => {
+            "matematica.raiz" | "raiz" => return um(self, &m("sqrt")),
+            "matematica.seno" => return um(self, &m("sin")),
+            "matematica.cosseno" => return um(self, &m("cos")),
+            "matematica.tangente" => return um(self, &m("tan")),
+            "matematica.arcoSeno" => return um(self, &m("asin")),
+            "matematica.arcoCosseno" => return um(self, &m("acos")),
+            "matematica.arcoTangente" => return um(self, &m("atan")),
+            "matematica.exp" => return um(self, &m("exp")),
+            "matematica.log10" => return um(self, &m("log10")),
+            "matematica.radianos" if java => return um(self, "Math.toRadians"),
+            "matematica.graus" if java => return um(self, "Math.toDegrees"),
+            "matematica.arcoTangente2" => {
                 let a = self.para(a0?, &Tipo::Real);
                 let b = self.para(a1?, &Tipo::Real);
                 return Some(Cod::prim(format!("{}({a}, {b})", m("atan2"))));
             }
-            "absoluto" | "matemática.absoluto"
+            "absoluto" | "matematica.absoluto"
                 if matches!(self.tipo(a0?), Tipo::Inteiro | Tipo::Real) =>
             {
                 let a = self.e(a0?);
                 return Some(Cod::prim(format!("{}({a})", m("abs"))));
             }
-            "absoluto" | "matemática.absoluto" if matches!(self.tipo(a0?), Tipo::Grande) => {
+            "absoluto" | "matematica.absoluto" if matches!(self.tipo(a0?), Tipo::Grande) => {
                 let a = self.exp(a0?, super::P_PRIM);
                 return Some(Cod::prim(if self.java() {
                     format!("{a}.abs()")
@@ -278,7 +278,7 @@ impl<'a> Emissor<'a> {
             "tamanho" => {
                 return Some(self.chamar_apoio("tamanho", None, v));
             }
-            "potência" | "matemática.potência" => {
+            "potencia" | "matematica.potencia" => {
                 let ta = self.tipo(a0?);
                 let tb = self.tipo(a1?);
                 let reais = self.a.para_real.contains(&a0?.id)
@@ -325,7 +325,7 @@ impl<'a> Emissor<'a> {
         let f = match (rec, nome) {
             ("vetor", "somar") if self.eh_real_vetor(objeto) => "vetor_somarReais".to_string(),
             ("vetor", "somar") if self.eh_grande_vetor(objeto) => "somarGrandes".to_string(),
-            ("vetor", "média") if self.eh_real_vetor(objeto) => "vetor_médiaReais".to_string(),
+            ("vetor", "media") if self.eh_real_vetor(objeto) => "vetor_mediaReais".to_string(),
             _ => funcao_metodo(chave),
         };
         Some(self.chamar_apoio(&f, Some(obj), v))
@@ -336,9 +336,9 @@ impl<'a> Emissor<'a> {
     pub fn nativa_valor(&mut self, nome: &str) -> Option<Cod> {
         let java = self.java();
         match nome {
-            "matemática.pi" => return Some(Cod::prim("Math.PI")),
-            "matemática.e" => return Some(Cod::prim("Math.E")),
-            "matemática.infinito" => {
+            "matematica.pi" => return Some(Cod::prim("Math.PI")),
+            "matematica.e" => return Some(Cod::prim("Math.E")),
+            "matematica.infinito" => {
                 return Some(Cod::prim(if java {
                     "Double.POSITIVE_INFINITY"
                 } else {
@@ -366,12 +366,12 @@ const ERROS_JAVA: &[&str] = &[
     "Erro",
     "ErroDeValor",
     "ErroDeTipo",
-    "ErroDeÍndice",
+    "ErroDeIndice",
     "ErroDeChave",
-    "ErroDeConversão",
-    "ErroAritmético",
+    "ErroDeConversao",
+    "ErroAritmetico",
     "ErroDeNulo",
     "ErroDeArquivo",
-    "ErroDeAsserção",
-    "ErroNãoImplementado",
+    "ErroDeAssercao",
+    "ErroNaoImplementado",
 ];

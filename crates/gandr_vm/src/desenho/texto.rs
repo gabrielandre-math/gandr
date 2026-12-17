@@ -215,7 +215,7 @@ fn pilha(itens: &[Elemento]) -> String {
 
 fn fila(itens: &[Elemento], deque: bool) -> String {
     let (frente, fim) = if deque {
-        ("início", "fim")
+        ("inicio", "fim")
     } else {
         ("frente", "fim")
     };

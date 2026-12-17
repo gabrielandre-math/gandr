@@ -1,7 +1,7 @@
-#nível poo
-classe Nó {
+#nivel poo
+classe No {
     valor: inteiro = 0;
-    próximo: Nó? = nulo;
+    proximo: No? = nulo;
 }
-var n = novo Nó();
-escreva(n.próximo!.valor);
+var n = novo No();
+escreva(n.proximo!.valor);

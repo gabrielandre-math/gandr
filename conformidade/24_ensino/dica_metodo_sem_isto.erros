@@ -5,6 +5,6 @@ dica[D0007]: o método `paraFahrenheit` não usa `isto`
   |     ^^^^^^^^^^^^^^ não lê nem muda nada do objeto
   |
   = explicação: um método que não usa o objeto não precisa de um objeto para ser chamado
-  = sugestão: marque-o como `estático` e chame com Termômetro.paraFahrenheit(...), ou mova-o para uma função fora da classe
+  = sugestão: marque-o como `estatico` e chame com Termometro.paraFahrenheit(...), ou mova-o para uma função fora da classe
   = saiba mais: gandr explicar D0007
 

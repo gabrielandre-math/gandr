@@ -126,7 +126,7 @@ classe Peixe herda Animal {
 para cada a em [novo Gato(), novo Peixe()] {
     se a é Gato {
         escreva("gato:", a.ronronar());
-    } senão {
+    } senao {
         escreva("não é gato:", tipo de a);
     }
 }
@@ -158,17 +158,17 @@ classe Dinheiro {
         retorna novo Dinheiro(0, isto.centavos + outro.centavos);
     }
 
-    operador ==(outro: Dinheiro): lógico {
+    operador ==(outro: Dinheiro): logico {
         retorna isto.centavos == outro.centavos;
     }
 
-    operador <(outro: Dinheiro): lógico {
+    operador <(outro: Dinheiro): logico {
         retorna isto.centavos < outro.centavos;
     }
 
     paraTexto(): texto {
         var c = isto.centavos % 100;
-        var resto = se c < 10 { "0" + texto(c) } senão { texto(c) };
+        var resto = se c < 10 { "0" + texto(c) } senao { texto(c) };
         retorna "R$ ${isto.centavos / 100},${resto}";
     }
 }
@@ -198,7 +198,7 @@ parâmetros sejam diferentes. Os construtores também: é assim que se cria um
 quadrado com um lado só e um retângulo com dois, como em C# e Java.
 
 ```gandr
-classe Retângulo {
+classe Retangulo {
     largura: real;
     altura: real;
 
@@ -212,23 +212,23 @@ classe Retângulo {
         isto.altura = altura;
     }
 
-    área(): real {
+    area(): real {
         retorna isto.largura * isto.altura;
     }
 
-    escalar(fator: real): Retângulo {
-        retorna novo Retângulo(isto.largura * fator, isto.altura * fator);
+    escalar(fator: real): Retangulo {
+        retorna novo Retangulo(isto.largura * fator, isto.altura * fator);
     }
 
-    escalar(fx: real, fy: real): Retângulo {
-        retorna novo Retângulo(isto.largura * fx, isto.altura * fy);
+    escalar(fx: real, fy: real): Retangulo {
+        retorna novo Retangulo(isto.largura * fx, isto.altura * fy);
     }
 }
 
-var q = novo Retângulo(3.0);
-var r = novo Retângulo(2.0, 5.0);
-escreva(q.área(), r.área());
-escreva(q.escalar(2.0).área(), r.escalar(2.0, 0.5).área());
+var q = novo Retangulo(3.0);
+var r = novo Retangulo(2.0, 5.0);
+escreva(q.area(), r.area());
+escreva(q.escalar(2.0).area(), r.escalar(2.0, 0.5).area());
 ```
 
 ```saida
@@ -280,14 +280,14 @@ parâmetro.
 
 ```gandr
 var dobro = (x: inteiro) => x * 2;
-var éPar = (x: inteiro) => x % 2 == 0;
+var ePar = (x: inteiro) => x % 2 == 0;
 
-var números = [1, 2, 3, 4, 5, 6];
-escreva(números.mapear(dobro));
-escreva(números.filtrar(éPar));
-escreva(reduzir(números, (a: inteiro, b: inteiro) => a + b, 0));
+var numeros = [1, 2, 3, 4, 5, 6];
+escreva(numeros.mapear(dobro));
+escreva(numeros.filtrar(ePar));
+escreva(reduzir(numeros, (a: inteiro, b: inteiro) => a + b, 0));
 
-função aplicarDuasVezes(f: função(inteiro): inteiro, x: inteiro): inteiro {
+funcao aplicarDuasVezes(f: funcao(inteiro): inteiro, x: inteiro): inteiro {
     retorna f(f(x));
 }
 
@@ -306,15 +306,15 @@ escreva(aplicarDuasVezes((x: inteiro) => x + 10, 5));
 - `(x: inteiro) => x * 2` é uma **função anônima** (ou lambda).
 - `mapear` aplica a função a cada elemento; `filtrar` fica com os elementos
   para os quais ela dá verdadeiro; `reduzir` combina todos num valor só.
-- O tipo de uma função se escreve `função(inteiro): inteiro`.
+- O tipo de uma função se escreve `funcao(inteiro): inteiro`.
 
 Uma função criada dentro de outra se lembra das variáveis de onde nasceu,
 mesmo depois que a de fora terminou. Isso se chama **fechamento**:
 
 ```gandr
-função criarContador(): função(): inteiro {
+funcao criarContador(): funcao(): inteiro {
     var n = 0;
-    retorna função(): inteiro {
+    retorna funcao(): inteiro {
         n += 1;
         retorna n;
     };
@@ -365,10 +365,10 @@ escreva(aprovados);
 var porTurma = alunos.agruparPor(a => a.turma);
 para cada turma em porTurma.chaves() {
     var notas = porTurma[turma].mapear(a => a.nota);
-    escreva(turma, notas.média());
+    escreva(turma, notas.media());
 }
 
-escreva(alunos.máximoPor(a => a.nota).nome);
+escreva(alunos.maximoPor(a => a.nota).nome);
 escreva(alunos.contarQuando(a => a.nota < 7), "abaixo de 7");
 escreva(alunos.mapear(a => a.turma).distintos());
 ```
@@ -392,11 +392,11 @@ Ana
 | `Distinct`, `DistinctBy` | `distinct` | `distintos`, `distintosPor` |
 | `Take`, `Skip` | `limit`, `skip` | `pegar`, `pular` |
 | `TakeWhile`, `SkipWhile` | `takeWhile`, `dropWhile` | `pegarEnquanto`, `pularEnquanto` |
-| `MaxBy`, `MinBy` | `max`, `min` com comparador | `máximoPor`, `mínimoPor` |
+| `MaxBy`, `MinBy` | `max`, `min` com comparador | `maximoPor`, `minimoPor` |
 | `Count(f)` | `filter(f).count()` | `contarQuando` |
 | `Any`, `All` | `anyMatch`, `allMatch` | `algum`, `todos` |
-| `Union`, `Intersect`, `Except` | sem equivalente direto | `união`, `interseção`, `exceto` |
-| `ToDictionary` | `toMap` | `paraDicionário` |
+| `Union`, `Intersect`, `Except` | sem equivalente direto | `uniao`, `intersecao`, `exceto` |
+| `ToDictionary` | `toMap` | `paraDicionario` |
 | `Aggregate` | `reduce` | `reduzir` |
 
 `ordenadoPor` devolve uma cópia ordenada; `ordenarPor` ordena o próprio vetor.
@@ -410,7 +410,7 @@ clique.
 somada por polimorfismo.
 
 ```gandr
-classe abstrata Funcionário {
+classe abstrata Funcionario {
     nome: texto;
 
     construtor(nome: texto) {
@@ -420,16 +420,16 @@ classe abstrata Funcionário {
     abstrato pagamento(): real;
 }
 
-classe Mensalista herda Funcionário {
-    salário: real = 0;
+classe Mensalista herda Funcionario {
+    salario: real = 0;
 
     @sobrescreve
     pagamento(): real {
-        retorna isto.salário;
+        retorna isto.salario;
     }
 }
 
-classe Horista herda Funcionário {
+classe Horista herda Funcionario {
     horas: inteiro = 0;
     valorHora: real = 0;
 
@@ -440,11 +440,11 @@ classe Horista herda Funcionário {
 }
 
 var ana = novo Mensalista("Ana");
-ana.salário = 4500;
+ana.salario = 4500;
 var beto = novo Horista("Beto");
 beto.horas = 120;
 beto.valorHora = 25;
-var folha: Funcionário[] = [ana, beto];
+var folha: Funcionario[] = [ana, beto];
 var total = 0.0;
 para cada f em folha {
     escreva("{:<5} {:>9.2}".formatar(f.nome, f.pagamento()));
@@ -463,21 +463,21 @@ total   7500,00
 funções.
 
 ```gandr
-tipo Operação = função(real, real): real;
+tipo Operacao = funcao(real, real): real;
 
-var operações: dicionário<texto, Operação> = {
+var operacoes: dicionario<texto, Operacao> = {
     "+": (a: real, b: real) => a + b,
     "-": (a: real, b: real) => a - b,
     "*": (a: real, b: real) => a * b,
     "/": (a: real, b: real) => a / b,
 };
 
-para cada expressão em ["6 * 7", "10 - 4", "9 / 2", "2 ^ 3"] {
-    var p = expressão.dividir(" ");
-    se operações.contém(p[1]) {
-        escreva(expressão, "=", operações[p[1]](real(p[0]), real(p[2])));
-    } senão {
-        escreva(expressão, ": operação desconhecida");
+para cada expressao em ["6 * 7", "10 - 4", "9 / 2", "2 ^ 3"] {
+    var p = expressao.dividir(" ");
+    se operacoes.contem(p[1]) {
+        escreva(expressao, "=", operacoes[p[1]](real(p[0]), real(p[2])));
+    } senao {
+        escreva(expressao, ": operação desconhecida");
     }
 }
 ```
@@ -489,12 +489,12 @@ para cada expressão em ["6 * 7", "10 - 4", "9 / 2", "2 ^ 3"] {
 2 ^ 3 : operação desconhecida
 ```
 
-`tipo Operação = ...` dá um nome a um tipo, o que deixa declarações longas
+`tipo Operacao = ...` dá um nome a um tipo, o que deixa declarações longas
 mais legíveis.
 
 ## Exercícios propostos
 
-1. Crie a hierarquia `Forma` com `área()` e mostre a forma de maior área de
+1. Crie a hierarquia `Forma` com `area()` e mostre a forma de maior área de
    um vetor.
 2. Crie a classe `Vetor2D` com `+`, `-`, `*` (por um número) e `==`.
 3. Crie `Pessoa` com `operador <` pela idade e ordene um vetor de pessoas.

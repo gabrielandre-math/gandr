@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 classe Conta {
     somar(a: inteiro, b: real): real {
         retorna a + b;

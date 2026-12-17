@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Aula 10: grafos e buscas.
 // Um grafo guarda vértices e arestas. A busca em largura (fila) visita por
 // camadas e acha o caminho com menos arestas; a busca em profundidade
@@ -6,15 +6,15 @@
 importar { Grafo, GrafoMatriz } de estruturas;
 importar tudo como alg de algoritmos;
 
-var metrô = novo Grafo<texto>();
+var metro = novo Grafo<texto>();
 para (a, b) em [("Sé", "Liberdade"), ("Sé", "República"), ("República", "Luz"), ("Luz", "Tiradentes"), ("Liberdade", "Paraíso"), ("Paraíso", "Ana Rosa")] {
-    metrô.adicionarAresta(a, b);
+    metro.adicionarAresta(a, b);
 }
-escreva(metrô);
-desenhar(metrô);
-escreva("largura a partir da Sé:", alg.buscaEmLargura(metrô, "Sé"));
-escreva("profundidade a partir da Sé:", alg.buscaEmProfundidade(metrô, "Sé"));
-escreva("menos paradas de Ana Rosa a Luz:", alg.caminhoEmLargura(metrô, "Ana Rosa", "Luz"));
+escreva(metro);
+desenhar(metro);
+escreva("largura a partir da Sé:", alg.buscaEmLargura(metro, "Sé"));
+escreva("profundidade a partir da Sé:", alg.buscaEmProfundidade(metro, "Sé"));
+escreva("menos paradas de Ana Rosa a Luz:", alg.caminhoEmLargura(metro, "Ana Rosa", "Luz"));
 
 // dependências entre disciplinas: ordem topológica
 var grade = novo Grafo<texto>(dirigido: verdadeiro);
@@ -22,7 +22,7 @@ grade.adicionarAresta("Algoritmos 1", "Algoritmos 2");
 grade.adicionarAresta("Algoritmos 2", "POO");
 grade.adicionarAresta("Algoritmos 2", "Estruturas de Dados");
 grade.adicionarAresta("POO", "Estruturas de Dados");
-escreva("ordem para cursar:", alg.ordenaçãoTopológica(grade));
+escreva("ordem para cursar:", alg.ordenacaoTopologica(grade));
 escreva("tem ciclo?", alg.temCiclo(grade));
 
 // a mesma ideia em matriz de adjacência

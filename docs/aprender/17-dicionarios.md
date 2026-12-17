@@ -30,11 +30,11 @@ o valor. O dicionário guarda a ordem em que as chaves entraram.
 ## Consultando sem erro
 
 Ler uma chave que não existe para o programa. Há duas formas de se prevenir:
-perguntar antes com `em` (ou `contém`), ou usar `obter` com um valor padrão.
+perguntar antes com `em` (ou `contem`), ou usar `obter` com um valor padrão.
 
 ```gandr
 var estoque = {"caneta": 10, "caderno": 4};
-escreva("lápis" em estoque, estoque.contém("caneta"));
+escreva("lápis" em estoque, estoque.contem("caneta"));
 escreva(estoque.obter("lápis", 0));
 ```
 
@@ -49,15 +49,15 @@ falso verdadeiro
 devolvem vetores.
 
 ```gandr
-var preços = {"arroz": 23.9, "feijão": 8.5, "café": 17.25};
-para cada (produto, preço) em preços {
-    escreva("{:<8}{:>7.2}".formatar(produto, preço));
+var precos = {"arroz": 23.9, "feijão": 8.5, "café": 17.25};
+para cada (produto, preco) em precos {
+    escreva("{:<8}{:>7.2}".formatar(produto, preco));
 }
-escreva(preços.chaves());
-escreva("total:", formatar(somar(preços.valores()), casas: 2));
+escreva(precos.chaves());
+escreva("total:", formatar(somar(precos.valores()), casas: 2));
 
-preços.remover("café");
-escreva(preços);
+precos.remover("café");
+escreva(precos);
 ```
 
 ```saida
@@ -72,11 +72,11 @@ total: 49,65
 ## Contando ocorrências
 
 É o uso mais comum. Um dicionário vazio precisa do tipo,
-`dicionário<texto, inteiro>`, pelo mesmo motivo do vetor vazio.
+`dicionario<texto, inteiro>`, pelo mesmo motivo do vetor vazio.
 
 ```gandr
 var frase = "o gato e o rato e o pato";
-var contagem: dicionário<texto, inteiro> = {};
+var contagem: dicionario<texto, inteiro> = {};
 para cada palavra em frase.dividir(" ") {
     contagem[palavra] = contagem.obter(palavra, 0) + 1;
 }
@@ -93,9 +93,9 @@ O valor pode ser um vetor. Assim se agrupam itens por uma característica.
 
 ```gandr
 var alunos = [("Ana", "Noite"), ("Bia", "Manhã"), ("Caio", "Noite"), ("Davi", "Manhã")];
-var porTurno: dicionário<texto, texto[]> = {};
+var porTurno: dicionario<texto, texto[]> = {};
 para cada (nome, turno) em alunos {
-    se não (turno em porTurno) {
+    se nao (turno em porTurno) {
         porTurno[turno] = [];
     }
     porTurno[turno].adicionar(nome);

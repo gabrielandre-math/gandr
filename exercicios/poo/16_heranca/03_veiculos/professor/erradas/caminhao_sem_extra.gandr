@@ -1,5 +1,5 @@
 // espera: saída diferente da esperada, na linha 3: esperava "QWE4R56: 35,00", veio "QWE4R56: 10,00"
-classe Veículo {
+classe Veiculo {
     placa: texto;
     eixos: inteiro;
 
@@ -13,7 +13,7 @@ classe Veículo {
     }
 }
 
-classe Moto herda Veículo {
+classe Moto herda Veiculo {
     construtor(placa: texto) {
         super.construtor(placa, 2);
     }
@@ -24,7 +24,7 @@ classe Moto herda Veículo {
     }
 }
 
-classe Caminhão herda Veículo {
+classe Caminhao herda Veiculo {
     construtor(placa: texto, eixos: inteiro) {
         super.construtor(placa, eixos);
     }
@@ -37,13 +37,13 @@ classe Caminhão herda Veículo {
 
 var n = leia.inteiro();
 var total = 0.0;
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
-    var v = novo Veículo(p[1], inteiro(p[2]));
+    var v = novo Veiculo(p[1], inteiro(p[2]));
     se p[0] == "moto" {
         v = novo Moto(p[1]);
-    } senão se p[0] == "caminhão" {
-        v = novo Caminhão(p[1], inteiro(p[2]));
+    } senao se p[0] == "caminhão" {
+        v = novo Caminhao(p[1], inteiro(p[2]));
     }
     escreva("${v.placa}: ${v.tarifa():.2}");
     total += v.tarifa();

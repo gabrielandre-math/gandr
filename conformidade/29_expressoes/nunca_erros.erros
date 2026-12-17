@@ -38,7 +38,7 @@ erro[E2064]: `nunca` só serve como tipo de retorno de função
 erro[E2064]: `nunca` só serve como tipo de retorno de função
  --> nunca_erros.gandr:8:13
   |
-8 | função h(n: nunca) { }
+8 | funcao h(n: nunca) { }
   |             ^^^^^ aqui não cabe `nunca`
   |
   = explicação: `nunca` diz que a função não volta: ela sempre falha ou fica num laço sem fim; nenhum valor tem esse tipo

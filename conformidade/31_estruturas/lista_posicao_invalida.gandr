@@ -1,4 +1,4 @@
-#nível estruturas
+#nivel estruturas
 // Posição fora da lista é o erro E3007.
 importar { ListaLigada } de estruturas;
 

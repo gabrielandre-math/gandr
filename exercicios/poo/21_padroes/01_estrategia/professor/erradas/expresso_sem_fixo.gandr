@@ -3,7 +3,7 @@ interface Frete {
     custo(peso: real): real;
 }
 
-classe Econômico implementa Frete {
+classe Economico implementa Frete {
     custo(peso: real): real {
         retorna 2 * peso;
     }
@@ -34,12 +34,12 @@ classe Pedido {
 }
 
 var n = leia.inteiro();
-para i de 1 até n {
+para i de 1 ate n {
     var p = leia().dividir(" ");
     var f: Frete = novo Retirada();
     se p[0] == "econômico" {
-        f = novo Econômico();
-    } senão se p[0] == "expresso" {
+        f = novo Economico();
+    } senao se p[0] == "expresso" {
         f = novo Expresso();
     }
     escreva("${novo Pedido(f).total(real(p[1]), real(p[2])):.2}");

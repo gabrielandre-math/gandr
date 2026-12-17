@@ -1,5 +1,5 @@
 // padrões de tupla e de vetor, com `...resto`
-função total(v: vetor<inteiro>): inteiro {
+funcao total(v: vetor<inteiro>): inteiro {
     escolha v {
         caso []:
             retorna 0;
@@ -9,7 +9,7 @@ função total(v: vetor<inteiro>): inteiro {
 }
 escreva(total([1, 2, 3, 4]));
 
-função pontas(v: vetor<inteiro>): texto {
+funcao pontas(v: vetor<inteiro>): texto {
     escolha v {
         caso []:
             retorna "vazio";
@@ -17,8 +17,8 @@ função pontas(v: vetor<inteiro>): texto {
             retorna "só ${x}";
         caso [a, b]:
             retorna "${a} e ${b}";
-        caso [primeiro, ...meio, último]:
-            retorna "${primeiro} até ${último}, com ${meio.tamanho()} no meio";
+        caso [primeiro, ...meio, ultimo]:
+            retorna "${primeiro} até ${ultimo}, com ${meio.tamanho()} no meio";
     }
 }
 escreva(pontas([]));
@@ -26,7 +26,7 @@ escreva(pontas([7]));
 escreva(pontas([1, 2]));
 escreva(pontas([1, 2, 3, 4, 5]));
 
-função ponto(p: (inteiro, inteiro)): texto {
+funcao ponto(p: (inteiro, inteiro)): texto {
     escolha p {
         caso (0, 0):
             retorna "origem";
@@ -44,7 +44,7 @@ escreva(ponto((3, 3)));
 escreva(ponto((1, 2)));
 
 // aninhados: vetor de tuplas
-função primeiro_nome(pessoas: vetor<(texto, inteiro)>): texto {
+funcao primeiro_nome(pessoas: vetor<(texto, inteiro)>): texto {
     escolha pessoas {
         caso [(nome, idade), ..._] se idade >= 18:
             retorna "${nome} (adulto)";

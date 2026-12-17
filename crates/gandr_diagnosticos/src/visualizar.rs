@@ -114,27 +114,27 @@ pub const FORMAS: &[Forma] = &[
             op("inicio", "início", true, Papel::Inteiro),
             op("quantidade", "quantidade", true, Papel::Inteiro),
         ],
-        descricao: "vetor de capacidade fixa `itens`, com a frente em `início` e `quantidade` lugares ocupados que dão a volta no fim",
+        descricao: "vetor de capacidade fixa `itens`, com a frente em `inicio` e `quantidade` lugares ocupados que dão a volta no fim",
     },
     Forma {
         nome: "lista",
         opcoes: &[
-            op("inicio", "cabeça", true, Papel::No),
+            op("inicio", "cabeca", true, Papel::No),
             op("valor", "valor", true, Papel::ValorDoNo),
             op("proximo", "próximo", true, Papel::LigacaoDoNo),
         ],
-        descricao: "nós em caixas ligadas por setas, a partir de `cabeça`",
+        descricao: "nós em caixas ligadas por setas, a partir de `cabeca`",
     },
     Forma {
         nome: "lista_dupla",
         opcoes: &[
-            op("inicio", "cabeça", true, Papel::No),
+            op("inicio", "cabeca", true, Papel::No),
             op("fim", "cauda", false, Papel::No),
             op("valor", "valor", true, Papel::ValorDoNo),
             op("proximo", "próximo", true, Papel::LigacaoDoNo),
             op("anterior", "anterior", true, Papel::LigacaoDoNo),
         ],
-        descricao: "nós com setas para os dois lados, de `cabeça` a `cauda`",
+        descricao: "nós com setas para os dois lados, de `cabeca` a `cauda`",
     },
     Forma {
         nome: "árvore",
@@ -164,7 +164,7 @@ pub const FORMAS: &[Forma] = &[
             op("adjacencia", "adjacência", true, Papel::Dicionario),
             op("dirigido", "dirigido", false, Papel::Logico),
         ],
-        descricao: "vértices e arestas a partir do dicionário `adjacência` (com pesos em pares (vizinho, peso))",
+        descricao: "vértices e arestas a partir do dicionário `adjacencia` (com pesos em pares (vizinho, peso))",
     },
     Forma {
         nome: "união_busca",
@@ -448,7 +448,7 @@ impl Visualizar {
     pub fn campo(&self, opcao: &str) -> Option<&str> {
         self.campos
             .iter()
-            .find(|(o, _)| *o == opcao)
+            .find(|(o, _)| crate::sem_acentos(o) == crate::sem_acentos(opcao))
             .map(|(_, c)| c.as_str())
     }
 }

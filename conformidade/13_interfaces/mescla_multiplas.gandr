@@ -1,13 +1,13 @@
-#nível poo
-mescla Nomeável {
+#nivel poo
+mescla Nomeavel {
     nome: texto = "sem nome";
     renomear(n: texto) { isto.nome = n; }
 }
-mescla Contável {
+mescla Contavel {
     vezes: inteiro = 0;
     contar(): inteiro { isto.vezes += 1; retorna isto.vezes; }
 }
-classe Item mescla Nomeável, Contável { }
+classe Item mescla Nomeavel, Contavel { }
 var i = novo Item();
 i.renomear("caneta");
 i.contar();

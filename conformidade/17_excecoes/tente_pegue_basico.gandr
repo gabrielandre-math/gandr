@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 tente {
     escreva("antes");
     falhar novo Erro("algo deu errado");

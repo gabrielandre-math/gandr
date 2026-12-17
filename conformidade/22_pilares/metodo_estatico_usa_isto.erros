@@ -1,7 +1,7 @@
 erro[E2041]: métodos estáticos não têm `isto`
  --> metodo_estatico_usa_isto.gandr:4:37
   |
-4 |     estático f(): inteiro { retorna isto.valor; }
+4 |     estatico f(): inteiro { retorna isto.valor; }
   |                                     ^^^^ aqui não há objeto
   |
   = explicação: `isto` é o objeto cujo método está rodando

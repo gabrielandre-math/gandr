@@ -1,30 +1,30 @@
-#nível estruturas
+#nivel estruturas
 // Aula 4: recursão.
 // Uma função recursiva resolve o caso pequeno direto e reduz o caso grande a
 // casos menores. A memorização guarda resultados para não recalcular.
 importar tudo como alg de algoritmos;
 
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     se n <= 1 { retorna 1; }
     retorna n * fatorial(n - 1);
 }
 escreva("10! =", fatorial(10));
 
 // torres de Hanói: 2ⁿ - 1 movimentos
-função hanói(n: inteiro, origem: texto, destino: texto, auxiliar: texto): inteiro {
+funcao hanoi(n: inteiro, origem: texto, destino: texto, auxiliar: texto): inteiro {
     se n == 0 { retorna 0; }
-    var a = hanói(n - 1, origem, auxiliar, destino);
-    var b = hanói(n - 1, auxiliar, destino, origem);
+    var a = hanoi(n - 1, origem, auxiliar, destino);
+    var b = hanoi(n - 1, auxiliar, destino, origem);
     retorna a + 1 + b;
 }
-escreva("Hanói com 10 discos:", hanói(10, "A", "C", "B"), "movimentos");
+escreva("Hanói com 10 discos:", hanoi(10, "A", "C", "B"), "movimentos");
 
 // Fibonacci ingênuo contra memorizado
-var ingênuo = medir { alg.fibonacciIngênuo(20); };
+var ingenuo = medir { alg.fibonacciIngenuo(20); };
 var memo = medir { alg.fibonacci(20); };
 escreva("fib(20) =", alg.fibonacci(20));
-escreva("chamadas sem memória:", ingênuo.chamadas, "| com memória:", memo.chamadas);
+escreva("chamadas sem memória:", ingenuo.chamadas, "| com memória:", memo.chamadas);
 
 // backtracking: tenta, e volta atrás quando não dá
 escreva("soluções das 6 rainhas:", alg.nRainhas(6));
-escreva("permutações de abc:", alg.permutações(["a", "b", "c"]).tamanho());
+escreva("permutações de abc:", alg.permutacoes(["a", "b", "c"]).tamanho());

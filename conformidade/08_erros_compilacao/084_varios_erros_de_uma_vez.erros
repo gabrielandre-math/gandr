@@ -18,11 +18,11 @@ erro[E2101]: `c` não foi definido
   = sugestão: você quis dizer `b`?
   = saiba mais: gandr explicar E2101
 
-erro[E2001]: o operador `+` não funciona entre inteiro e lógico
+erro[E2001]: o operador `+` não funciona entre inteiro e logico
  --> 084_varios_erros_de_uma_vez.gandr:3:9
   |
 3 | var d = 1 + verdadeiro;
-  |         ^   ---------- isto é lógico
+  |         ^   ---------- isto é logico
   |         |
   |         isto é inteiro
   |

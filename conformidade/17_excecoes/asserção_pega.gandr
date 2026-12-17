@@ -1,6 +1,6 @@
-#nível poo
+#nivel poo
 tente {
-    asserção 1 + 1 == 3, "a matemática quebrou";
-} pegue (erro: ErroDeAsserção) {
+    assercao 1 + 1 == 3, "a matemática quebrou";
+} pegue (erro: ErroDeAssercao) {
     escreva(erro.mensagem);
 }

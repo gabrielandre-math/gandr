@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 importar formatos;
 registro Aluno { nome: texto, nota: real; }
 escreva(formatos.json([1, 2, 3]));

@@ -7,23 +7,23 @@ classe Pilha<T> {
     tamanho(): inteiro { retorna isto.itens.tamanho(); }
 }
 
-grupo("Pilha", função() {
+grupo("Pilha", funcao() {
     var p = novo Pilha<inteiro>();
-    antesDeCada(função() { p = novo Pilha<inteiro>(); });
+    antesDeCada(funcao() { p = novo Pilha<inteiro>(); });
 
-    teste("empilhar aumenta o tamanho", função() {
+    teste("empilhar aumenta o tamanho", funcao() {
         p.empilhar(1);
         afirmar.igual(p.tamanho(), 1);
     });
 
-    teste.parametrizado("soma", [(1, 2, 3), (2, 2, 4)], função(a, b, esperado) {
+    teste.parametrizado("soma", [(1, 2, 3), (2, 2, 4)], funcao(a, b, esperado) {
         afirmar.igual(a + b, esperado);
     });
 });
 
 @teste
-função testeRaiz() {
-    afirmar.aproximado(raiz(2), 1.41421, tolerância: 1e-5);
+funcao testeRaiz() {
+    afirmar.aproximado(raiz(2), 1.41421, tolerancia: 1e-5);
 }
 
 escreva("funções com @teste só rodam em `gandr testar`");

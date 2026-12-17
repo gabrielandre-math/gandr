@@ -9,9 +9,9 @@ classe Ponto {
 var v = [1, 2, 3];
 var p = novo Ponto(1, 2);
 var q = p;
-função dobrar(n: inteiro): inteiro {
+funcao dobrar(n: inteiro): inteiro {
     var r = n * 2;
-    memória();
+    memoria();
     retorna r;
 }
 escreva(dobrar(4), v, q.x);

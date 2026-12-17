@@ -6,7 +6,7 @@ var c = clonar(a);
 c[1] = 0;
 escreva(a, c);
 escreva(a == [99, 2, 3], mesmo(a, b), mesmo(a, c));
-função zerar(v: inteiro[]) {
+funcao zerar(v: inteiro[]) {
     para i em 0..tamanho(v) { v[i] = 0; }
 }
 zerar(a);

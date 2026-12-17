@@ -12,6 +12,6 @@ if x > 1 {
 function dobro(n: inteiro): inteiro {
     retorna n * 2
 }
-função metade(n: inteiro): real {
+funcao metade(n: inteiro): real {
     return n / 2
 }

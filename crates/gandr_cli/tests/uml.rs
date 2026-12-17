@@ -157,11 +157,11 @@ fn estados_do_livro_na_biblioteca() {
     let d = gerar("biblioteca.gandr", Tipo::Estados, None);
     let l = ligacoes(&d);
     assert!(
-        tem(&l, "emprestarPara", "transicao", "Disponível", "Emprestado"),
+        tem(&l, "emprestarPara", "transicao", "Disponivel", "Emprestado"),
         "{l:#?}"
     );
     assert!(d.nos.iter().any(|n| n.forma == "inicial"));
-    assert!(uml::estados_mermaid(&d).contains("Disponível --> Emprestado : emprestarPara"));
+    assert!(uml::estados_mermaid(&d).contains("Disponivel --> Emprestado : emprestarPara"));
     let t = gerar("biblioteca.gandr", Tipo::Tempo, None);
     assert!(t
         .nos
@@ -173,7 +173,7 @@ fn estados_do_livro_na_biblioteca() {
 fn objetos_e_comunicacao_do_banco() {
     let o = gerar("banco.gandr", Tipo::Objetos, None);
     let nomes: Vec<&str> = o.nos.iter().map(|n| n.nome.as_str()).collect();
-    assert!(nomes.contains(&"ana: ContaCorrente") && nomes.contains(&"bia: Poupança"));
+    assert!(nomes.contains(&"ana: ContaCorrente") && nomes.contains(&"bia: Poupanca"));
     let ana = o
         .nos
         .iter()
@@ -233,7 +233,7 @@ fn diagramas_estaticos_do_banco() {
     assert!(tem(&l, "", "heranca", "ContaCorrente", "Conta"), "{l:#?}");
     assert!(l
         .iter()
-        .any(|(_, t, a, b)| t == "realizacao" && a == "Dinheiro" && b.starts_with("Comparável")));
+        .any(|(_, t, a, b)| t == "realizacao" && a == "Dinheiro" && b.starts_with("Comparavel")));
     let conta = c.nos.iter().find(|n| n.nome == "Conta").unwrap();
     assert!(conta.italico, "classe abstrata em itálico");
     let p = gerar("banco.gandr", Tipo::Pacotes, None);

@@ -136,7 +136,7 @@ impl fmt::Display for Tipo {
         match self {
             Tipo::Inteiro => write!(f, "inteiro"),
             Tipo::Real => write!(f, "real"),
-            Tipo::Logico => write!(f, "lógico"),
+            Tipo::Logico => write!(f, "logico"),
             Tipo::Caractere => write!(f, "caractere"),
             Tipo::Texto => write!(f, "texto"),
             Tipo::Vazio => write!(f, "vazio"),
@@ -153,9 +153,9 @@ impl fmt::Display for Tipo {
             },
             Tipo::Dicionario(k, v) => {
                 if matches!(**k, Tipo::Var(_)) && matches!(**v, Tipo::Var(_)) {
-                    write!(f, "dicionário")
+                    write!(f, "dicionario")
                 } else {
-                    write!(f, "dicionário<{k}, {v}>")
+                    write!(f, "dicionario<{k}, {v}>")
                 }
             }
             Tipo::Tupla(v) => {

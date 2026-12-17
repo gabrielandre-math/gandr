@@ -461,7 +461,7 @@ pub const REFERENCIA_GANDR: &str = r#"Resumo do Gandr (linguagem de ensino com p
 - Funções: função somar(a: inteiro, b: inteiro): inteiro { retorna a + b }. Funções anônimas: (x: inteiro) => x * 2.
 - Classes: classe Conta { privado saldo: real = 0; construtor(titular: texto) { isto.titular = titular } depositar(v: real) { isto.saldo += v } }. Criar objeto exige novo: var c = novo Conta("Ana"). Herança com herda, interfaces com implementa, classe abstrata com métodos abstrato, sobrescrita marcada com @sobrescreve, chamada da mãe com super. Só existem as propriedades declaradas.
 - registro Ponto { x: real, y: real } cria valores com Ponto(x: 1, y: 2); enumeração Cor { Vermelho, Verde }.
-- Vetores: [1, 2, 3], índice a partir de 0, v.tamanho(), v.adicionar(x). Textos: t.tamanho(), t.maiúsculo().
+- Vetores: [1, 2, 3], índice a partir de 0, v.tamanho(), v.adicionar(x). Textos: t.tamanho(), t.maiusculo().
 - Erros: tente { ... } pegue (erro: ErroDeValor) { ... } finalmente { ... }; falhar ErroDeValor("mensagem").
 - Os diagnósticos têm código: E para erro, W para aviso e D para dica didática (por exemplo E2001). O comando gandr explicar CÓDIGO mostra a explicação longa."#;
 
@@ -1407,45 +1407,9 @@ pub fn sem_conexao(provedor_id: &str, endereco: &str, demorou: bool) -> ErroDaIa
 // ===== língua e nível ==============================================================================
 
 const PALAVRAS_PT: &[&str] = &[
-    "o",
-    "a",
-    "os",
-    "as",
-    "de",
-    "do",
-    "da",
-    "dos",
-    "das",
-    "que",
-    "não",
-    "nao",
-    "um",
-    "uma",
-    "para",
-    "com",
-    "por",
-    "se",
-    "na",
-    "no",
-    "nas",
-    "nos",
-    "é",
-    "e",
-    "em",
-    "ao",
-    "isso",
-    "você",
-    "voce",
-    "linha",
-    "variável",
-    "valor",
-    "função",
-    "quando",
-    "como",
-    "mas",
-    "porque",
-    "está",
-    "esta",
+    "o", "a", "os", "as", "de", "do", "da", "dos", "das", "que", "nao", "nao", "um", "uma", "para",
+    "com", "por", "se", "na", "no", "nas", "nos", "é", "e", "em", "ao", "isso", "você", "voce",
+    "linha", "variavel", "valor", "funcao", "quando", "como", "mas", "porque", "está", "esta",
 ];
 const PALAVRAS_EN: &[&str] = &[
     "the", "is", "are", "of", "and", "to", "in", "that", "this", "it", "you", "your", "with",

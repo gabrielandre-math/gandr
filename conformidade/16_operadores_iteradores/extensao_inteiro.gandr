@@ -1,5 +1,5 @@
-#nível poo
-extensão inteiro {
+#nivel poo
+extensao inteiro {
     vezes(f: () => vazio) {
         para i em 0..isto { f(); }
     }
@@ -9,5 +9,5 @@ extensão inteiro {
         retorna r;
     }
 }
-3.vezes(função() { escreva("oi"); });
+3.vezes(funcao() { escreva("oi"); });
 escreva(5.fatorial());

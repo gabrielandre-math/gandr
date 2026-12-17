@@ -1,4 +1,4 @@
-#nível poo
+#nivel poo
 mescla Voo { voar(): texto { retorna "voa"; } }
 var v = novo Voo();
 escreva(v);

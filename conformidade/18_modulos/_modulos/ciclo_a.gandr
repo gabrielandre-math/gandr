@@ -1,3 +1,3 @@
-#nível poo
+#nivel poo
 importar { b } de "ciclo_b";
-exportar função a(): inteiro { retorna b() + 1; }
+exportar funcao a(): inteiro { retorna b() + 1; }
