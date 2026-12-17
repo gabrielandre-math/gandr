@@ -181,3 +181,28 @@ fn formatos_por_nome() {
     assert_eq!(Formato::de_nome("png"), None);
     assert_eq!(Formato::Svg.extensao(), "svg");
 }
+
+#[test]
+fn classes_aninhadas_estaticas_e_propriedades() {
+    let fonte = "classe Fila {\n\
+         \x20   privado classe No { valor: inteiro = 0; }\n\
+         \x20   público enumeração Estado { Vazia, Cheia }\n\
+         \x20   tamanho: inteiro { obter; privado definir; } = 0;\n\
+         \x20   nome: texto { obter; } = \"f\";\n\
+         }\n\
+         estático classe Util { estático dobro(x: inteiro): inteiro { retorna x * 2; } }\n";
+    let m = classes(fonte);
+    assert!(m.contains("class Fila_No[\"Fila.No\"]"), "{m}");
+    assert!(m.contains("Fila -- Fila_No : «aninhada»"), "{m}");
+    assert!(m.contains("Fila -- Fila_Estado : «aninhada»"), "{m}");
+    assert!(
+        m.contains("+tamanho: inteiro [obter, definir privado]"),
+        "{m}"
+    );
+    assert!(m.contains("+nome: texto [obter]"), "{m}");
+    assert!(m.contains("<<estática>>"), "{m}");
+    let p = diagrama_classes(&programa(fonte), Formato::PlantUml);
+    assert!(p.contains("Fila +-- Fila_No"), "{p}");
+    let s = diagrama_classes(&programa(fonte), Formato::Svg);
+    assert!(s.contains("url(#contencao)"), "{s}");
+}

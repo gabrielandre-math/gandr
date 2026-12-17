@@ -210,6 +210,7 @@ export const LIGACOES: Record<string, TipoLigacao[]> = {
     { id: 'associacao_dirigida', rotulo: 'Associação dirigida' },
     { id: 'agregacao', rotulo: 'Agregação' },
     { id: 'composicao', rotulo: 'Composição' },
+    { id: 'aninhamento', rotulo: 'Aninhamento' },
     { id: 'heranca', rotulo: 'Herança' },
     { id: 'realizacao', rotulo: 'Realização' },
     { id: 'dependencia', rotulo: 'Dependência' },

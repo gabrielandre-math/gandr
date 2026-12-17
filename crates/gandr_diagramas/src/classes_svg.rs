@@ -313,6 +313,7 @@ pub fn desenhar(m: &Modelo) -> String {
         let inicio = match r.tipo {
             TipoRelacao::Composicao => " marker-start=\"url(#losango-cheio)\"",
             TipoRelacao::Agregacao => " marker-start=\"url(#losango-vazio)\"",
+            TipoRelacao::Aninhamento => " marker-start=\"url(#contencao)\"",
             _ => "",
         };
         let fim = if r.tipo == TipoRelacao::Associacao {

@@ -1,0 +1,17 @@
+#nível poo
+// Uma classe estática não cria objetos nem entra numa hierarquia.
+interface Nomeado { nome(): texto; }
+
+estático classe Util {
+    construtor() { }
+    estático dobro(x: inteiro): inteiro { retorna x * 2; }
+}
+
+estático classe Rotulo implementa Nomeado {
+    nome(): texto { retorna "r"; }
+}
+
+classe Filha herda Util { }
+
+var u = novo Util();
+escreva(Util.dobro(2));

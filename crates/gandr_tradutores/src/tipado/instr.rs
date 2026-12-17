@@ -831,7 +831,7 @@ impl<'a> Emissor<'a> {
             ExprK::Nome(_) => true,
             ExprK::Membro { objeto, nome, .. } => {
                 // propriedade com acessor não aceita `++`
-                match self.classe_de(objeto) {
+                match self.classe_ou_estatica(objeto) {
                     Some(c) => self.propriedade(&c, nome).is_none() && !self.eh_registro(&c),
                     None => !matches!(self.tipo(objeto), Tipo::Classe(_)) || true,
                 }
@@ -1304,7 +1304,7 @@ impl<'a> Emissor<'a> {
                 }
             }
             ExprK::Membro { objeto, nome, .. } => {
-                if let Some(c) = self.classe_de(objeto) {
+                if let Some(c) = self.classe_ou_estatica(objeto) {
                     if let Some((_, true)) = self.propriedade(&c, nome) {
                         let o = self.exp(objeto, P_PRIM);
                         let m = self.acessor(nome, true);
@@ -1313,6 +1313,14 @@ impl<'a> Emissor<'a> {
                         } else {
                             self.linha(format!("{o}.{m} = {valor};"));
                         }
+                        return;
+                    }
+                    // `{ obter; }` só se escreve no construtor: o campo por trás
+                    // no Java, a própria propriedade no C#
+                    if !java && self.propriedade_automatica(&c, nome) {
+                        let o = self.exp(objeto, P_PRIM);
+                        let m = self.acessor(nome, false);
+                        self.linha(format!("{o}.{m} = {valor};"));
                         return;
                     }
                 }

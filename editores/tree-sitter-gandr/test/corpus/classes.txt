@@ -375,3 +375,62 @@ classe Aluno {
         (identificador)
         (parametros)
         (bloco)))))
+
+======================================================================
+Classes aninhadas, estáticas e propriedades automáticas
+======================================================================
+
+estático classe Util {
+}
+
+classe Mapa {
+    privado estático classe No {
+        valor: inteiro;
+    }
+    público enumeração Cor { Vermelho, Azul }
+    saldo: real { obter; privado definir; } = 0.0;
+    nome: texto { obter; }
+}
+
+----------------------------------------------------------------------
+
+(programa
+  (declaracao_classe
+    (modificador)
+    (identificador)
+    (corpo_classe))
+  (declaracao_classe
+    (identificador)
+    (corpo_classe
+      (declaracao_classe
+        (visibilidade)
+        (modificador)
+        (identificador)
+        (corpo_classe
+          (campo
+            (identificador)
+            (tipo_simples
+              (identificador)))))
+      (declaracao_enumeracao
+        (visibilidade)
+        (identificador)
+        (corpo_enumeracao
+          (variante
+            (identificador))
+          (variante
+            (identificador))))
+      (campo
+        (identificador)
+        (tipo_simples
+          (identificador))
+        (acessores_automaticos
+          (acessor_automatico)
+          (visibilidade)
+          (acessor_automatico))
+        (real))
+      (campo
+        (identificador)
+        (tipo_simples
+          (identificador))
+        (acessores_automaticos
+          (acessor_automatico))))))

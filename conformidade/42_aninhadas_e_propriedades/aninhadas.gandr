@@ -1,0 +1,59 @@
+#nível poo
+// Tipos dentro de uma classe, usados pelo caminho.
+classe Fila {
+    privado classe No {
+        valor: inteiro;
+        proximo: No? = nulo;
+        construtor(valor: inteiro) { isto.valor = valor; }
+    }
+
+    privado primeiro: No? = nulo;
+    privado ultimo: No? = nulo;
+    tamanho: inteiro { obter; privado definir; } = 0;
+
+    entrar(v: inteiro) {
+        var n = novo No(v);
+        se isto.ultimo == nulo {
+            isto.primeiro = n;
+        } senão {
+            isto.ultimo!.proximo = n;
+        }
+        isto.ultimo = n;
+        isto.tamanho += 1;
+    }
+
+    sair(): inteiro {
+        var n = isto.primeiro!;
+        isto.primeiro = n.proximo;
+        se isto.primeiro == nulo { isto.ultimo = nulo; }
+        isto.tamanho -= 1;
+        retorna n.valor;
+    }
+}
+
+classe Tabuleiro {
+    público enumeração Peca { X, O, Vazio }
+    público registro Casa { linha: inteiro, coluna: inteiro; }
+    público interface Jogador { jogar(): Tabuleiro.Casa; }
+
+    privado casas: Peca[] = [Peca.Vazio, Peca.Vazio, Peca.Vazio];
+
+    marcar(c: Casa, p: Peca) { isto.casas[c.coluna] = p; }
+    pecaEm(c: Casa): Peca { retorna isto.casas[c.coluna]; }
+}
+
+classe Sempre implementa Tabuleiro.Jogador {
+    jogar(): Tabuleiro.Casa { retorna Tabuleiro.Casa(0, 2); }
+}
+
+var f = novo Fila();
+f.entrar(10);
+f.entrar(20);
+f.entrar(30);
+escreva(f.sair(), f.tamanho);
+
+var t = novo Tabuleiro();
+var c = novo Sempre().jogar();
+t.marcar(c, Tabuleiro.Peca.X);
+escreva(t.pecaEm(c), t.pecaEm(Tabuleiro.Casa(0, 0)));
+escreva(c);

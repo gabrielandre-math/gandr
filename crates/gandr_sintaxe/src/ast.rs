@@ -685,6 +685,36 @@ pub struct Classe {
     pub variantes: Vec<Variante>,
     pub decoradores: Vec<Decorador>,
     pub span: Span,
+    /// `estático classe Util { ... }`: só membros estáticos, sem objetos.
+    pub estatica: bool,
+    /// Nome completo da classe que a contém (`Lista` em `Lista.No`). O nome
+    /// da classe aninhada já vem completo (`Lista.No`).
+    pub externa: Option<String>,
+    /// Visibilidade de uma classe aninhada (`privado classe No`).
+    pub visibilidade: Visibilidade,
+}
+
+impl Classe {
+    /// Nome sem o caminho das classes externas (`No` em `Lista.No`).
+    pub fn nome_curto(&self) -> &str {
+        match &self.externa {
+            Some(e) => self
+                .nome
+                .nome
+                .strip_prefix(e.as_str())
+                .and_then(|r| r.strip_prefix('.'))
+                .unwrap_or(&self.nome.nome),
+            None => &self.nome.nome,
+        }
+    }
+}
+
+/// `nome: tipo { obter; privado definir; }`: propriedade automática. O campo
+/// guarda o valor; `definir` diz quem pode alterá-lo (`None`: só o construtor).
+#[derive(Debug, Clone)]
+pub struct Acessores {
+    pub definir: Option<Visibilidade>,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -723,6 +753,8 @@ pub struct Membro {
     pub decoradores: Vec<Decorador>,
     pub k: MembroK,
     pub span: Span,
+    /// `{ obter; definir; }` depois do tipo de um campo.
+    pub acessores: Option<Acessores>,
 }
 
 impl Membro {

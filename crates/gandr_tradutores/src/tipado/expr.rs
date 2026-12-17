@@ -464,12 +464,7 @@ impl<'a> Emissor<'a> {
         let ExprK::Membro { objeto, nome, .. } = &e.tipo else {
             return None;
         };
-        let ExprK::Nome(n) = &objeto.tipo else {
-            return None;
-        };
-        if matches!(self.a.refs.get(&objeto.id), Some(Ref::Local(_))) {
-            return None;
-        }
+        let n = self.classe_escrita(objeto)?;
         let info = self.classes.get(n.as_str())?;
         if info.classe.tipo != TipoClasse::Enumeracao
             || !info.classe.variantes.iter().any(|v| v.nome.nome == *nome)
@@ -477,6 +472,23 @@ impl<'a> Emissor<'a> {
             return None;
         }
         Some((n.clone(), nome.clone()))
+    }
+
+    /// O nome completo da classe escrita em `e`: `Mapa` ou `Mapa.Direcao`
+    /// (classe aninhada lida pela de fora).
+    pub fn classe_escrita(&self, e: &Expr) -> Option<String> {
+        if matches!(self.a.refs.get(&e.id), Some(Ref::Local(_))) {
+            return None;
+        }
+        match &e.tipo {
+            ExprK::Nome(n) => Some(n.clone()),
+            ExprK::Membro { objeto, nome, .. } => {
+                let dona = self.classe_escrita(objeto)?;
+                let n = format!("{dona}.{nome}");
+                self.classes.contains_key(n.as_str()).then_some(n)
+            }
+            _ => None,
+        }
     }
 
     pub fn variante_tem_dados(&self, en: &str, var: &str) -> bool {
@@ -1299,6 +1311,13 @@ impl<'a> Emissor<'a> {
             let mut obter = false;
             let mut definir = false;
             for m in &i.classe.membros {
+                // campo com `{ obter; definir; }`: propriedade automática
+                if let MembroK::Campo { decl, .. } = &m.k {
+                    if decl.nome == nome {
+                        let a = m.acessores.as_ref()?;
+                        return Some((true, a.definir.is_some()));
+                    }
+                }
                 if let MembroK::Metodo { tipo, funcao, .. } = &m.k {
                     if funcao.nome.as_ref().is_some_and(|n| n.nome == nome) {
                         match tipo {
@@ -1315,6 +1334,42 @@ impl<'a> Emissor<'a> {
             atual = i.classe.pai.as_ref().and_then(nome_tipo_ast);
         }
         None
+    }
+
+    /// O membro é um campo com `{ obter; ... }` em alguma classe da cadeia.
+    pub fn propriedade_automatica(&self, classe: &str, nome: &str) -> bool {
+        let mut atual = Some(classe.to_string());
+        let mut voltas = 0;
+        while let Some(c) = atual {
+            voltas += 1;
+            if voltas > 32 {
+                break;
+            }
+            let Some(i) = self.classes.get(&c) else {
+                return false;
+            };
+            for m in &i.classe.membros {
+                if let MembroK::Campo { decl, .. } = &m.k {
+                    if decl.nome == nome {
+                        return m.acessores.is_some();
+                    }
+                }
+            }
+            atual = i.classe.pai.as_ref().and_then(nome_tipo_ast);
+        }
+        false
+    }
+
+    /// A classe de um objeto ou de uma classe escrita (`Contador.total`).
+    pub fn classe_ou_estatica(&self, e: &Expr) -> Option<String> {
+        match self.tipo(e) {
+            Tipo::Objeto(c) | Tipo::Classe(c) => {
+                let n = c.nome.to_string();
+                let n = n.split('<').next().unwrap_or(&n).to_string();
+                self.classes.contains_key(&n).then_some(n)
+            }
+            _ => None,
+        }
     }
 
     /// Nome do método que lê (`getTemperatura`) ou escreve uma propriedade.
@@ -2271,6 +2326,16 @@ impl<'a> Emissor<'a> {
                         return self.novo_(e, &format!("{m}.{nome}"), &[], args);
                     }
                 }
+            }
+        }
+        // registro ou erro aninhado: `Tabuleiro.Casa(1, 1)`
+        if let (Some(Ref::Global(_)), ExprK::Membro { .. }, Tipo::Classe(r)) = (
+            self.a.refs.get(&funcao.id).copied(),
+            &funcao.tipo,
+            self.tipo(funcao),
+        ) {
+            if self.classes.contains_key(r.nome.as_ref()) {
+                return self.novo_(e, &r.nome, &[], args);
             }
         }
         // método da biblioteca (`v.adicionar(x)`)
