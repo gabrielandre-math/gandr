@@ -3964,6 +3964,9 @@ public final class Gandr {
     }
 
     private static RuntimeException semMembro(Object alvo, String nome) {
+        if (alvo instanceof Nativo n) {
+            return new ErroDeTipo(n.tipoGandr() + " não tem o método `" + nomeDoMembro(nome) + "`");
+        }
         return new Erro(alvo.getClass().getSimpleName() + " não tem o membro `" + nomeDoMembro(nome) + "`");
     }
 
@@ -4298,8 +4301,1370 @@ public final class Gandr {
     }
 
     /** O nome do tipo de um valor, como `tipoDe` do Gandr. */
+    // ----- ambiente ------------------------------------------------------------------
+
+    /**
+     * Isolado como no corretor, nos testes e no editor web do Gandr: com a
+     * variável de ambiente GANDR_ISOLADO=1 (ou -Dgandr.isolado=true), os
+     * arquivos ficam só em memória, a rede, os programas externos e as
+     * variáveis do sistema são recusados e os bytes "aleatórios" do `cripto`
+     * saem de uma semente fixa.
+     */
+    public static final boolean ISOLADO = "1".equals(System.getenv("GANDR_ISOLADO"))
+        || Boolean.getBoolean("gandr.isolado");
+    static final long SEMENTE_ISOLADA = 0x5EED6A4D2026L;
+    private static long bytesSorteados = 0;
+    private static java.security.SecureRandom seguro;
+
+    /** O erro E3064 de um recurso que o ambiente isolado não deixa usar. */
+    static Erro bloqueado(String recurso) {
+        return new Erro("este ambiente não deixa usar " + recurso);
+    }
+
+    /** `n` bytes do gerador seguro (ou da semente fixa, no ambiente isolado). */
+    static byte[] bytesAleatorios(int n) {
+        byte[] r = new byte[n];
+        if (!ISOLADO) {
+            if (seguro == null) seguro = new java.security.SecureRandom();
+            seguro.nextBytes(r);
+            return r;
+        }
+        int i = 0;
+        while (i < n) {
+            bytesSorteados++;
+            long z = SEMENTE_ISOLADA + bytesSorteados * 0x9E3779B97F4A7C15L;
+            z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+            z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+            z ^= z >>> 31;
+            for (int k = 0; k < 8 && i < n; k++) r[i++] = (byte) (z >>> (8 * k));
+        }
+        return r;
+    }
+
+    /** Um argumento opcional de uma função com vários (`null` se ficou de fora). */
+    static Object argumento(Object[] a, int i) {
+        return i < a.length ? a[i] : null;
+    }
+
+    static long inteiroArg(Object v) {
+        if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            return ((Number) v).longValue();
+        }
+        if (v == null) throw new ErroDeTipo("faltou um argumento inteiro");
+        throw new ErroDeTipo("esperava inteiro, mas recebeu " + tipoDe(v));
+    }
+
+    static String textoArg(Object v) {
+        if (v instanceof String s) return s;
+        if (v instanceof Character c) return c.toString();
+        if (v == null) throw new ErroDeTipo("faltou um argumento texto");
+        throw new ErroDeTipo("esperava texto, mas recebeu " + tipoDe(v));
+    }
+
+    static String minusculoAscii(String t) {
+        StringBuilder r = new StringBuilder(t.length());
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            r.append(c >= 'A' && c <= 'Z' ? (char) (c + 32) : c);
+        }
+        return r.toString();
+    }
+
+    static String maiusculoAscii(String t) {
+        StringBuilder r = new StringBuilder(t.length());
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            r.append(c >= 'a' && c <= 'z' ? (char) (c - 32) : c);
+        }
+        return r.toString();
+    }
+
+    /** Bytes em UTF-8 lidos como texto, com U+FFFD no que não for UTF-8. */
+    static String utf8(byte[] b, int de, int ate) {
+        return new String(b, de, ate - de, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    static byte[] utf8(String t) {
+        return t.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    // ----- rede ----------------------------------------------------------------------
+
+    static final long TEMPO_PADRAO_REDE = 30_000;
+    static final long REDIRECIONAMENTOS_PADRAO = 5;
+    static final int MAIOR_RESPOSTA = 64 << 20;
+
+    static final class Url {
+        String esquema = "", host = "", caminho = "/", consulta = "", fragmento = "";
+        int porta;
+
+        Url copia() {
+            Url u = new Url();
+            u.esquema = esquema;
+            u.host = host;
+            u.caminho = caminho;
+            u.consulta = consulta;
+            u.fragmento = fragmento;
+            u.porta = porta;
+            return u;
+        }
+
+        String alvo() {
+            return consulta.isEmpty() ? caminho : caminho + "?" + consulta;
+        }
+
+        boolean portaPadrao() {
+            return (esquema.equals("http") && porta == 80) || (esquema.equals("https") && porta == 443);
+        }
+
+        String hostCabecalho() {
+            String h = host.contains(":") ? "[" + host + "]" : host;
+            return portaPadrao() ? h : h + ":" + porta;
+        }
+
+        @Override
+        public String toString() {
+            return esquema + "://" + hostCabecalho() + alvo();
+        }
+    }
+
+    static Erro erroRede(String oQue, String motivo) {
+        return new Erro(oQue + ": " + motivo);
+    }
+
+    static Erro erroUrl(String url, String motivo) {
+        return new Erro("a URL " + aspas(url) + " não é válida: " + motivo);
+    }
+
+    /** O motivo de uma falha de rede, em português, como na máquina do Gandr. */
+    static String motivoRede(Throwable e) {
+        String m = e.getMessage() == null ? "" : e.getMessage();
+        String ml = minusculoAscii(m);
+        if (e instanceof java.net.SocketTimeoutException) return "o tempo limite acabou antes da resposta";
+        if (e instanceof java.net.ConnectException && ml.contains("timed out")) {
+            return "o tempo limite acabou antes da resposta";
+        }
+        if (e instanceof java.net.ConnectException) return "a conexão foi recusada (não há servidor ouvindo nessa porta)";
+        if (e instanceof java.net.BindException) {
+            if (ml.contains("permission")) return "o sistema não deu permissão (portas abaixo de 1024 pedem administrador)";
+            if (ml.contains("assign")) return "o endereço não existe nesta máquina";
+            return "a porta já está em uso por outro programa";
+        }
+        if (e instanceof javax.net.ssl.SSLException) return "a conexão segura (TLS) falhou ou o certificado não é válido";
+        if (e instanceof java.io.EOFException) return "a conexão terminou antes do esperado";
+        if (e instanceof java.net.UnknownHostException) return "não encontrei o endereço do servidor \"" + m + "\"";
+        if (ml.contains("connection reset")) return "o outro lado fechou a conexão de repente";
+        if (ml.contains("broken pipe")) return "o outro lado já fechou a conexão";
+        if (ml.contains("socket closed") || ml.contains("not connected")) return "a conexão não está aberta";
+        if (ml.contains("permission denied")) return "o sistema não deu permissão (portas abaixo de 1024 pedem administrador)";
+        return m.isEmpty() ? e.getClass().getSimpleName() : m;
+    }
+
+    static Url analisarUrl(String t) {
+        t = t.strip();
+        int sep = t.indexOf("://");
+        if (sep < 0) throw erroUrl(t, "falta o esquema (http:// ou https://)");
+        String esquema = minusculoAscii(t.substring(0, sep));
+        String resto = t.substring(sep + 3);
+        if (!esquema.equals("http") && !esquema.equals("https")) {
+            throw erroUrl(t, "o esquema " + aspas(esquema) + " não é suportado (só http e https)");
+        }
+        String fragmento = "";
+        int h = resto.indexOf('#');
+        if (h >= 0) {
+            fragmento = resto.substring(h + 1);
+            resto = resto.substring(0, h);
+        }
+        int fim = resto.length();
+        for (int i = 0; i < resto.length(); i++) {
+            char c = resto.charAt(i);
+            if (c == '/' || c == '?') {
+                fim = i;
+                break;
+            }
+        }
+        String autoridade = resto.substring(0, fim);
+        String alvo = resto.substring(fim);
+        int arroba = autoridade.lastIndexOf('@');
+        if (arroba >= 0) autoridade = autoridade.substring(arroba + 1);
+        String host;
+        String porta = null;
+        if (autoridade.startsWith("[")) {
+            int f = autoridade.indexOf(']');
+            if (f < 0) throw erroUrl(t, "falta o ] do endereço IPv6");
+            host = autoridade.substring(1, f);
+            String depois = autoridade.substring(f + 1);
+            if (depois.startsWith(":")) porta = depois.substring(1);
+        } else {
+            int dp = autoridade.lastIndexOf(':');
+            if (dp >= 0) {
+                host = autoridade.substring(0, dp);
+                porta = autoridade.substring(dp + 1);
+            } else {
+                host = autoridade;
+            }
+        }
+        if (host.isEmpty()) throw erroUrl(t, "falta o nome do servidor");
+        int p;
+        if (porta != null && !porta.isEmpty()) {
+            String digitos = porta.startsWith("+") ? porta.substring(1) : porta;
+            boolean ok = !digitos.isEmpty() && digitos.length() <= 5;
+            for (int i = 0; ok && i < digitos.length(); i++) ok = digitos.charAt(i) >= '0' && digitos.charAt(i) <= '9';
+            p = ok ? Integer.parseInt(digitos) : -1;
+            if (p < 0 || p > 65535) throw erroUrl(t, "a porta " + aspas(porta) + " não é um número de 0 a 65535");
+        } else {
+            p = esquema.equals("https") ? 443 : 80;
+        }
+        Url u = new Url();
+        u.esquema = esquema;
+        u.host = minusculoAscii(host);
+        u.porta = p;
+        int q = alvo.indexOf('?');
+        String caminho = q >= 0 ? alvo.substring(0, q) : alvo;
+        u.consulta = q >= 0 ? alvo.substring(q + 1) : "";
+        u.caminho = caminho.isEmpty() ? "/" : caminho;
+        u.fragmento = fragmento;
+        return u;
+    }
+
+    /** O `Location` de um redirecionamento, em relação à URL atual. */
+    static Url resolverUrl(Url base, String destino) {
+        if (destino.contains("://")) return analisarUrl(destino);
+        if (destino.startsWith("//")) return analisarUrl(base.esquema + "://" + destino.substring(2));
+        Url u = base.copia();
+        u.fragmento = "";
+        int q = destino.indexOf('?');
+        String c = q >= 0 ? destino.substring(0, q) : destino;
+        String consulta = q >= 0 ? destino.substring(q + 1) : "";
+        if (c.isEmpty()) {
+            u.consulta = consulta;
+            return u;
+        }
+        if (c.startsWith("/")) {
+            u.caminho = c;
+        } else {
+            int i = base.caminho.lastIndexOf('/');
+            u.caminho = (i >= 0 ? base.caminho.substring(0, i + 1) : "/") + c;
+        }
+        u.consulta = consulta;
+        return u;
+    }
+
+    static String codificarUrl(String t) {
+        StringBuilder s = new StringBuilder();
+        for (byte b : utf8(t)) {
+            int c = b & 0xff;
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
+                || c == '.' || c == '~') {
+                s.append((char) c);
+            } else {
+                s.append('%').append(String.format("%02X", c));
+            }
+        }
+        return s.toString();
+    }
+
+    private static int hexa(int c) {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    }
+
+    static String decodificarUrl(String t) {
+        byte[] b = utf8(t);
+        java.io.ByteArrayOutputStream v = new java.io.ByteArrayOutputStream(b.length);
+        for (int i = 0; i < b.length; i++) {
+            int c = b[i] & 0xff;
+            if (c == '+') {
+                v.write(' ');
+            } else if (c == '%' && i + 2 < b.length) {
+                int a = b[i + 1] & 0xff, z = b[i + 2] & 0xff;
+                int x;
+                if (a == '+') x = hexa(z);
+                else x = hexa(a) < 0 || hexa(z) < 0 ? -1 : hexa(a) * 16 + hexa(z);
+                if (x >= 0) {
+                    v.write(x);
+                    i += 2;
+                } else {
+                    v.write('%');
+                }
+            } else {
+                v.write(c);
+            }
+        }
+        byte[] r = v.toByteArray();
+        return utf8(r, 0, r.length);
+    }
+
+    static Map<String, Object> parametrosUrl(String consulta) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        for (String p : consulta.split("&", -1)) {
+            if (p.isEmpty()) continue;
+            int i = p.indexOf('=');
+            String k = i >= 0 ? p.substring(0, i) : p;
+            String v = i >= 0 ? p.substring(i + 1) : "";
+            d.put(decodificarUrl(k), decodificarUrl(v));
+        }
+        return d;
+    }
+
+    /** O texto de um valor num cabeçalho ou formulário (texto sem aspas). */
+    static String comoTexto(Object v) {
+        return v instanceof String s ? s : texto(v);
+    }
+
+    static List<String[]> cabecalhosDe(Object v) {
+        List<String[]> r = new ArrayList<>();
+        if (v == null) return r;
+        if (v instanceof Map<?, ?> m) {
+            for (Map.Entry<?, ?> e : m.entrySet()) r.add(new String[] {comoTexto(e.getKey()), comoTexto(e.getValue())});
+            return r;
+        }
+        throw new ErroDeTipo("os cabeçalhos vão num dicionário, como {\"Accept\": \"application/json\"}, mas recebeu "
+            + tipoDe(v));
+    }
+
+    /** O corpo e o tipo dele: texto vai como está, dicionário e vetor em JSON. */
+    static Object[] corpoDe(Object v) {
+        if (v == null) return null;
+        if (v instanceof String s) return new Object[] {utf8(s), "text/plain; charset=utf-8"};
+        if (v instanceof Map<?, ?> || v instanceof List<?>) return new Object[] {utf8(formatos_json(v)), "application/json"};
+        return new Object[] {utf8(texto(v)), "text/plain; charset=utf-8"};
+    }
+
+    static boolean temCabecalho(List<String[]> cs, String nome) {
+        for (String[] c : cs) if (c[0].equalsIgnoreCase(nome)) return true;
+        return false;
+    }
+
+    static String razaoIngles(long c) {
+        return switch ((int) c) {
+            case 100 -> "Continue";
+            case 200 -> "OK";
+            case 201 -> "Created";
+            case 202 -> "Accepted";
+            case 204 -> "No Content";
+            case 301 -> "Moved Permanently";
+            case 302 -> "Found";
+            case 303 -> "See Other";
+            case 304 -> "Not Modified";
+            case 307 -> "Temporary Redirect";
+            case 308 -> "Permanent Redirect";
+            case 400 -> "Bad Request";
+            case 401 -> "Unauthorized";
+            case 403 -> "Forbidden";
+            case 404 -> "Not Found";
+            case 405 -> "Method Not Allowed";
+            case 409 -> "Conflict";
+            case 410 -> "Gone";
+            case 413 -> "Payload Too Large";
+            case 415 -> "Unsupported Media Type";
+            case 418 -> "I'm a teapot";
+            case 422 -> "Unprocessable Content";
+            case 429 -> "Too Many Requests";
+            case 500 -> "Internal Server Error";
+            case 501 -> "Not Implemented";
+            case 502 -> "Bad Gateway";
+            case 503 -> "Service Unavailable";
+            case 504 -> "Gateway Timeout";
+            default -> "Unknown";
+        };
+    }
+
+    public static String rede_mensagemDoEstado(long c) {
+        if (c == 100) return "continue";
+        if (c == 101) return "trocando de protocolo";
+        if (c == 200) return "ok";
+        if (c == 201) return "criado";
+        if (c == 202) return "aceito";
+        if (c == 204) return "sem conteúdo";
+        if (c == 206) return "conteúdo parcial";
+        if (c == 301) return "movido permanentemente";
+        if (c == 302) return "encontrado em outro lugar";
+        if (c == 303) return "veja outro endereço";
+        if (c == 304) return "não modificado";
+        if (c == 307) return "redirecionamento temporário";
+        if (c == 308) return "redirecionamento permanente";
+        if (c == 400) return "requisição inválida";
+        if (c == 401) return "não autenticado";
+        if (c == 403) return "proibido";
+        if (c == 404) return "não encontrado";
+        if (c == 405) return "método não permitido";
+        if (c == 406) return "formato não aceito";
+        if (c == 408) return "tempo da requisição esgotado";
+        if (c == 409) return "conflito";
+        if (c == 410) return "removido";
+        if (c == 411) return "falta o tamanho do corpo";
+        if (c == 413) return "corpo grande demais";
+        if (c == 414) return "URL grande demais";
+        if (c == 415) return "tipo de conteúdo não suportado";
+        if (c == 418) return "sou um bule de chá";
+        if (c == 422) return "conteúdo não processável";
+        if (c == 429) return "requisições demais";
+        if (c == 500) return "erro interno do servidor";
+        if (c == 501) return "não implementado";
+        if (c == 502) return "resposta inválida de outro servidor";
+        if (c == 503) return "serviço indisponível";
+        if (c == 504) return "tempo esgotado esperando outro servidor";
+        if (c >= 100 && c < 200) return "informativo";
+        if (c >= 200 && c < 300) return "sucesso";
+        if (c >= 300 && c < 400) return "redirecionamento";
+        if (c >= 400 && c < 500) return "erro do cliente";
+        if (c >= 500 && c < 600) return "erro do servidor";
+        return "código desconhecido";
+    }
+
+    /** A resposta de uma requisição: `r.estado`, `r.corpo`, `r.json()`. */
+    static final class Resposta implements Nativo {
+        public final long estado;
+        public final String url;
+        final List<String[]> cabecalhos;
+        final byte[] bytes;
+
+        Resposta(long estado, List<String[]> cabecalhos, byte[] bytes, String url) {
+            this.estado = estado;
+            this.cabecalhos = cabecalhos;
+            this.bytes = bytes;
+            this.url = url;
+        }
+
+        public String tipoGandr() {
+            return "resposta";
+        }
+
+        public String mensagem() {
+            return rede_mensagemDoEstado(estado);
+        }
+
+        public boolean ok() {
+            return estado >= 200 && estado < 300;
+        }
+
+        public String corpo() {
+            return utf8(bytes, 0, bytes.length);
+        }
+
+        public Map<String, Object> cabeçalhos() {
+            Map<String, Object> d = new LinkedHashMap<>();
+            for (String[] c : cabecalhos) d.put(minusculoAscii(c[0]), c[1]);
+            return d;
+        }
+
+        String cabecalho(String nome) {
+            for (int i = cabecalhos.size() - 1; i >= 0; i--) {
+                if (cabecalhos.get(i)[0].equalsIgnoreCase(nome)) return cabecalhos.get(i)[1];
+            }
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            return "<resposta " + estado + " (" + mensagem() + ")>";
+        }
+    }
+
+    private static Resposta resposta(Object r) {
+        if (r instanceof Resposta x) return x;
+        throw new ErroDeTipo("esperava uma resposta, mas recebeu " + tipoDe(r));
+    }
+
+    public static String resposta_texto(Object r) {
+        return resposta(r).corpo();
+    }
+
+    public static Object resposta_json(Object r) {
+        return formatos_lerJson(resposta(r).corpo());
+    }
+
+    public static Object resposta_cabeçalho(Object r, Object nome) {
+        return resposta(r).cabecalho(textoArg(nome));
+    }
+
+    /** "endereço:porta", como a máquina do Gandr mostra (IPv6 entre colchetes). */
+    static String enderecoSocket(java.net.InetAddress a, int porta) {
+        if (a == null) return "";
+        String h = a.getHostAddress();
+        int pct = h.indexOf('%');
+        if (pct >= 0) h = h.substring(0, pct);
+        if (a instanceof java.net.Inet6Address) return "[" + ipv6Curto(h) + "]:" + porta;
+        return h + ":" + porta;
+    }
+
+    /** "0:0:0:0:0:0:0:1" vira "::1": a maior sequência de zeros some. */
+    static String ipv6Curto(String h) {
+        String[] g = h.split(":");
+        if (g.length != 8) return h;
+        for (int i = 0; i < 8; i++) g[i] = Long.toHexString(Long.parseLong(g[i], 16));
+        int melhor = -1, tamanho = 0;
+        for (int i = 0; i < 8;) {
+            if (!g[i].equals("0")) {
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j < 8 && g[j].equals("0")) j++;
+            if (j - i > tamanho && j - i > 1) {
+                melhor = i;
+                tamanho = j - i;
+            }
+            i = j;
+        }
+        if (melhor < 0) return String.join(":", g);
+        String antes = String.join(":", java.util.Arrays.copyOfRange(g, 0, melhor));
+        String depois = String.join(":", java.util.Arrays.copyOfRange(g, melhor + tamanho, 8));
+        return antes + "::" + depois;
+    }
+
+    /** Conecta a `host:porta`, com tempo limite para conectar. */
+    static java.net.Socket conectarTcp(String host, int porta, long tempoMs) {
+        if (ISOLADO) throw bloqueado("a rede");
+        String oQue = "não consegui conectar a " + host + ":" + porta;
+        java.net.InetAddress[] enderecos;
+        try {
+            enderecos = java.net.InetAddress.getAllByName(host);
+        } catch (java.net.UnknownHostException e) {
+            throw erroRede(oQue, "não encontrei o endereço do servidor \"" + host + "\"");
+        }
+        java.io.IOException ultimo = null;
+        for (java.net.InetAddress e : enderecos) {
+            java.net.Socket s = new java.net.Socket();
+            try {
+                s.connect(new java.net.InetSocketAddress(e, porta), (int) Math.max(1, Math.min(tempoMs, Integer.MAX_VALUE)));
+                s.setTcpNoDelay(true);
+                return s;
+            } catch (java.io.IOException x) {
+                ultimo = x;
+                try {
+                    s.close();
+                } catch (java.io.IOException ignorado) {
+                }
+            }
+        }
+        if (ultimo == null) throw erroRede(oQue, "não encontrei o endereço do servidor \"" + host + "\"");
+        throw erroRede(oQue, motivoRede(ultimo));
+    }
+
+    private static int achar(byte[] dados, int de, int ate, byte[] alvo) {
+        fora:
+        for (int i = de; i + alvo.length <= ate; i++) {
+            for (int k = 0; k < alvo.length; k++) if (dados[i + k] != alvo[k]) continue fora;
+            return i;
+        }
+        return -1;
+    }
+
+    private static final byte[] CRLF = {'\r', '\n'};
+    private static final byte[] FIM_CABECALHO = {'\r', '\n', '\r', '\n'};
+
+    /** A primeira linha e os cabeçalhos de um bloco "linha\r\nk: v\r\n...". */
+    static Object[] lerCabecalhos(String bloco) {
+        String[] linhas = bloco.split("\n", -1);
+        String primeira = linhas[0].endsWith("\r") ? linhas[0].substring(0, linhas[0].length() - 1) : linhas[0];
+        List<String[]> cs = new ArrayList<>();
+        for (int i = 1; i < linhas.length; i++) {
+            String l = linhas[i];
+            while (l.endsWith("\r")) l = l.substring(0, l.length() - 1);
+            int dp = l.indexOf(':');
+            if (dp < 0) continue;
+            cs.add(new String[] {l.substring(0, dp).strip(), l.substring(dp + 1).strip()});
+        }
+        return new Object[] {primeira, cs};
+    }
+
+    /** O corpo em pedaços desfeito; `null` se ainda falta chegar o fim. */
+    static byte[] desfazerPedacos(byte[] d, int de, int ate, Url url) {
+        java.io.ByteArrayOutputStream corpo = new java.io.ByteArrayOutputStream();
+        int i = de;
+        while (true) {
+            int fim = achar(d, i, ate, CRLF);
+            if (fim < 0) return null;
+            String linha = utf8(d, i, fim);
+            int pv = linha.indexOf(';');
+            String txt = (pv >= 0 ? linha.substring(0, pv) : linha).strip();
+            int tamanho;
+            try {
+                if (txt.isEmpty() || txt.startsWith("-")) throw new NumberFormatException();
+                tamanho = Integer.parseInt(txt, 16);
+            } catch (NumberFormatException e) {
+                throw erroRede("a resposta de " + url + " não é HTTP válido", "tamanho de pedaço inválido: " + aspas(txt));
+            }
+            i = fim + 2;
+            if (tamanho == 0) return achar(d, i, ate, CRLF) >= 0 ? corpo.toByteArray() : null;
+            if (ate < i + tamanho + 2) return null;
+            corpo.write(d, i, tamanho);
+            i += tamanho + 2;
+        }
+    }
+
+    static Erro erroIo(Url url, long tempoMs, java.io.IOException e) {
+        String motivo = e instanceof java.net.SocketTimeoutException
+            ? "o tempo limite de " + tempoMs + " ms acabou antes da resposta" : motivoRede(e);
+        return erroRede("a requisição para " + url + " falhou", motivo);
+    }
+
+    /** Uma requisição HTTP/1.1, sem seguir redirecionamentos (https com o TLS do Java). */
+    static Resposta httpUmaVez(Url url, String metodo, Object[] corpo, List<String[]> cabecalhos, long tempoMs) {
+        java.net.Socket s = conectarTcp(url.host, url.porta, tempoMs);
+        try {
+            s.setSoTimeout((int) Math.max(1, Math.min(tempoMs, Integer.MAX_VALUE)));
+            if (url.esquema.equals("https")) {
+                javax.net.ssl.SSLSocket t = (javax.net.ssl.SSLSocket) ((javax.net.ssl.SSLSocketFactory)
+                    javax.net.ssl.SSLSocketFactory.getDefault()).createSocket(s, url.host, url.porta, true);
+                javax.net.ssl.SSLParameters p = t.getSSLParameters();
+                p.setEndpointIdentificationAlgorithm("HTTPS");
+                t.setSSLParameters(p);
+                t.startHandshake();
+                s = t;
+            }
+            StringBuilder req = new StringBuilder();
+            req.append(metodo).append(' ').append(url.alvo()).append(" HTTP/1.1\r\nHost: ").append(url.hostCabecalho())
+                .append("\r\n");
+            if (!temCabecalho(cabecalhos, "user-agent")) req.append("User-Agent: gandr\r\n");
+            if (!temCabecalho(cabecalhos, "accept")) req.append("Accept: */*\r\n");
+            req.append("Connection: close\r\n");
+            for (String[] c : cabecalhos) {
+                if (c[0].contains("\r") || c[0].contains("\n") || c[0].contains(":") || c[1].contains("\r")
+                    || c[1].contains("\n")) {
+                    throw erroRede("cabeçalho inválido", aspas(c[0]) + " não pode ter quebra de linha nem dois-pontos no nome");
+                }
+                req.append(c[0]).append(": ").append(c[1]).append("\r\n");
+            }
+            if (corpo != null) {
+                if (!temCabecalho(cabecalhos, "content-type")) req.append("Content-Type: ").append(corpo[1]).append("\r\n");
+                req.append("Content-Length: ").append(((byte[]) corpo[0]).length).append("\r\n");
+            } else if (metodo.equals("POST") || metodo.equals("PUT") || metodo.equals("PATCH")) {
+                req.append("Content-Length: 0\r\n");
+            }
+            req.append("\r\n");
+            java.io.OutputStream out = s.getOutputStream();
+            out.write(utf8(req.toString()));
+            if (corpo != null) out.write((byte[]) corpo[0]);
+            out.flush();
+            java.io.InputStream in = s.getInputStream();
+            byte[] dados = new byte[16 * 1024];
+            int n = 0;
+            byte[] buf = new byte[16 * 1024];
+            int inicio = -1;
+            long estado = 0;
+            List<String[]> cs = null;
+            while (true) {
+                int lidos = in.read(buf);
+                boolean fechou = lidos < 0;
+                if (lidos > 0) {
+                    if (n + lidos > dados.length) dados = java.util.Arrays.copyOf(dados, Math.max(dados.length * 2, n + lidos));
+                    System.arraycopy(buf, 0, dados, n, lidos);
+                    n += lidos;
+                }
+                if (n > MAIOR_RESPOSTA) throw erroRede("a resposta de " + url + " é grande demais", "passou de 64 MiB");
+                if (cs == null) {
+                    int fim = achar(dados, 0, n, FIM_CABECALHO);
+                    if (fim >= 0) {
+                        Object[] lc = lerCabecalhos(utf8(dados, 0, fim));
+                        String linha = (String) lc[0];
+                        String[] partes = linha.strip().split("\\s+");
+                        if (!partes[0].startsWith("HTTP/")) {
+                            throw erroRede("a resposta de " + url + " não é HTTP válido", "a primeira linha é " + aspas(linha));
+                        }
+                        try {
+                            estado = Long.parseLong(partes.length > 1 ? partes[1] : "");
+                        } catch (NumberFormatException e) {
+                            throw erroRede("a resposta de " + url + " não é HTTP válido", "sem código de estado em " + aspas(linha));
+                        }
+                        if (estado >= 100 && estado < 200) {
+                            System.arraycopy(dados, fim + 4, dados, 0, n - fim - 4);
+                            n -= fim + 4;
+                            continue;
+                        }
+                        @SuppressWarnings("unchecked")
+                        List<String[]> lista = (List<String[]>) lc[1];
+                        cs = lista;
+                        inicio = fim + 4;
+                    }
+                }
+                if (cs != null) {
+                    boolean semCorpo = metodo.equals("HEAD") || estado == 204 || estado == 304;
+                    boolean pedacos = false;
+                    Integer tamanho = null;
+                    for (String[] c : cs) {
+                        if (c[0].equalsIgnoreCase("transfer-encoding") && minusculoAscii(c[1]).contains("chunked")) pedacos = true;
+                        if (tamanho == null && c[0].equalsIgnoreCase("content-length")) {
+                            try {
+                                tamanho = Integer.parseInt(c[1]);
+                                if (tamanho < 0) tamanho = null;
+                            } catch (NumberFormatException e) {
+                                tamanho = null;
+                            }
+                        }
+                    }
+                    byte[] c = null;
+                    if (semCorpo) {
+                        c = new byte[0];
+                    } else if (pedacos) {
+                        c = desfazerPedacos(dados, inicio, n, url);
+                        if (c == null && fechou) {
+                            throw erroRede("a resposta de " + url + " não é HTTP válido", "a conexão fechou no meio de um pedaço");
+                        }
+                    } else if (tamanho != null) {
+                        if (n - inicio >= tamanho) {
+                            c = java.util.Arrays.copyOfRange(dados, inicio, inicio + tamanho);
+                        } else if (fechou) {
+                            throw erroRede("a resposta de " + url + " não é HTTP válido",
+                                "chegaram " + (n - inicio) + " dos " + tamanho + " bytes anunciados");
+                        }
+                    } else if (fechou) {
+                        c = java.util.Arrays.copyOfRange(dados, inicio, n);
+                    }
+                    if (c != null) return new Resposta(estado, cs, c, url.toString());
+                } else if (fechou) {
+                    throw erroRede("a resposta de " + url + " não é HTTP válido", "a conexão fechou antes do fim dos cabeçalhos");
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw erroIo(url, tempoMs, e);
+        } finally {
+            try {
+                s.close();
+            } catch (java.io.IOException ignorado) {
+            }
+        }
+    }
+
+    static Resposta executarRequisicao(String metodo, String endereco, Object[] corpo, List<String[]> cabecalhos,
+                                       long tempoMs, long redirecionamentos) {
+        metodo = maiusculoAscii(metodo);
+        boolean valido = !metodo.isEmpty();
+        for (int i = 0; valido && i < metodo.length(); i++) {
+            char c = metodo.charAt(i);
+            valido = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+        if (!valido) {
+            throw erroRede("método HTTP inválido", aspas(metodo) + " não é um método (use GET, POST, PUT, PATCH ou DELETE)");
+        }
+        Url url = analisarUrl(endereco);
+        if (ISOLADO) throw bloqueado("a rede");
+        long seguidos = 0;
+        while (true) {
+            Resposta r = httpUmaVez(url, metodo, corpo, cabecalhos, tempoMs);
+            String destino = r.cabecalho("location");
+            boolean redireciona = (r.estado == 301 || r.estado == 302 || r.estado == 303 || r.estado == 307
+                || r.estado == 308) && destino != null;
+            if (!redireciona || redirecionamentos == 0) return r;
+            if (seguidos >= redirecionamentos) {
+                throw erroRede("a requisição para " + endereco + " falhou",
+                    "redirecionamentos demais (mais de " + redirecionamentos + ")");
+            }
+            seguidos++;
+            Url novo = resolverUrl(url, destino);
+            if (r.estado == 303 || ((r.estado == 301 || r.estado == 302) && metodo.equals("POST"))) {
+                metodo = "GET";
+                corpo = null;
+            }
+            url = novo;
+        }
+    }
+
+    static long tempoDe(Object v, long padrao) {
+        if (v == null) return padrao;
+        long n = inteiroArg(v);
+        if (n <= 0) throw new ErroAritmético("o tempo limite precisa ser positivo (em milissegundos), mas é " + n);
+        return n;
+    }
+
+    static long redirecionamentosDe(Object v) {
+        if (v == null) return REDIRECIONAMENTOS_PADRAO;
+        long n = inteiroArg(v);
+        if (n < 0 || n > 50) throw new ErroAritmético("redirecionamentos vai de 0 a 50, mas é " + n);
+        return n;
+    }
+
+    static Resposta requisicao(String metodo, Object[] a, boolean comCorpo) {
+        String url = textoArg(argumento(a, 0));
+        int d = comCorpo ? 1 : 0;
+        Object[] corpo = comCorpo ? corpoDe(argumento(a, 1)) : null;
+        List<String[]> cs = cabecalhosDe(argumento(a, 1 + d));
+        long tempo = tempoDe(argumento(a, 2 + d), TEMPO_PADRAO_REDE);
+        long redir = redirecionamentosDe(argumento(a, 3 + d));
+        return executarRequisicao(metodo, url, corpo, cs, tempo, redir);
+    }
+
+    public static Object rede_obter(Object... a) {
+        return requisicao("GET", a, false);
+    }
+
+    public static Object rede_enviar(Object... a) {
+        return requisicao("POST", a, true);
+    }
+
+    public static Object rede_atualizar(Object... a) {
+        return requisicao("PUT", a, true);
+    }
+
+    public static Object rede_modificar(Object... a) {
+        return requisicao("PATCH", a, true);
+    }
+
+    public static Object rede_remover(Object... a) {
+        return requisicao("DELETE", a, false);
+    }
+
+    public static Object rede_requisição(Object... a) {
+        String metodo = textoArg(argumento(a, 0));
+        return requisicao(metodo, java.util.Arrays.copyOfRange(a, Math.min(1, a.length), a.length), true);
+    }
+
+    /** O texto de uma URL, para outros módulos (o `brasil` consulta o ViaCEP). */
+    static Resposta obterTexto(String url) {
+        List<String[]> cs = new ArrayList<>();
+        cs.add(new String[] {"Accept", "application/json"});
+        return executarRequisicao("GET", url, null, cs, TEMPO_PADRAO_REDE, REDIRECIONAMENTOS_PADRAO);
+    }
+
+    public static Map<String, Object> rede_analisarUrl(String t) {
+        Url u = analisarUrl(t);
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("esquema", u.esquema);
+        d.put("host", u.host);
+        d.put("porta", (long) u.porta);
+        d.put("caminho", u.caminho);
+        d.put("consulta", u.consulta);
+        d.put("fragmento", u.fragmento);
+        d.put("parâmetros", parametrosUrl(u.consulta));
+        return d;
+    }
+
+    public static String rede_codificarUrl(String t) {
+        return codificarUrl(t);
+    }
+
+    public static String rede_decodificarUrl(String t) {
+        return decodificarUrl(t);
+    }
+
+    public static String rede_codificarFormulário(Map<?, ?> d) {
+        StringJoiner j = new StringJoiner("&");
+        for (Map.Entry<?, ?> e : d.entrySet()) {
+            j.add(codificarUrl(comoTexto(e.getKey())) + "=" + codificarUrl(comoTexto(e.getValue())));
+        }
+        return j.toString();
+    }
+
+    public static boolean rede_disponível() {
+        return !ISOLADO;
+    }
+
+    /** O https usa o TLS do próprio Java: está disponível onde a rede estiver. */
+    public static boolean rede_httpsDisponível() {
+        return !ISOLADO;
+    }
+
+    // ----- cliente com URL base ----------------------------------------------------
+
+    static final class ClienteHttp implements Nativo {
+        final String base;
+        final List<String[]> cabecalhos;
+        final long tempoMs;
+
+        ClienteHttp(String base, List<String[]> cabecalhos, long tempoMs) {
+            this.base = base;
+            this.cabecalhos = cabecalhos;
+            this.tempoMs = tempoMs;
+        }
+
+        public String tipoGandr() {
+            return "clienteHttp";
+        }
+
+        @Override
+        public String toString() {
+            return "<clienteHttp \"" + base + "\">";
+        }
+    }
+
+    public static Object rede_cliente(Object... a) {
+        String base = "";
+        if (argumento(a, 0) != null) {
+            base = textoArg(a[0]);
+            while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        }
+        if (!base.isEmpty()) analisarUrl(base);
+        return new ClienteHttp(base, cabecalhosDe(argumento(a, 1)), tempoDe(argumento(a, 2), TEMPO_PADRAO_REDE));
+    }
+
+    static String juntarUrl(String base, String caminho) {
+        if (caminho.contains("://") || base.isEmpty()) return caminho;
+        if (caminho.isEmpty()) return base;
+        boolean b = base.endsWith("/"), c = caminho.startsWith("/");
+        if (b && c) return base + caminho.substring(1);
+        if (!b && !c) return base + "/" + caminho;
+        return base + caminho;
+    }
+
+    private static ClienteHttp clienteHttp(Object c) {
+        if (c instanceof ClienteHttp x) return x;
+        throw new ErroDeTipo("esperava um cliente HTTP, mas recebeu " + tipoDe(c));
+    }
+
+    static Resposta peloCliente(String metodo, Object c, Object[] a, boolean comCorpo) {
+        ClienteHttp cl = clienteHttp(c);
+        String caminho = argumento(a, 0) == null ? "" : textoArg(a[0]);
+        int d = comCorpo ? 1 : 0;
+        Object[] corpo = comCorpo ? corpoDe(argumento(a, 1)) : null;
+        List<String[]> extras = cabecalhosDe(argumento(a, 1 + d));
+        List<String[]> cs = new ArrayList<>();
+        for (String[] x : cl.cabecalhos) if (!temCabecalho(extras, x[0])) cs.add(x);
+        cs.addAll(extras);
+        return executarRequisicao(metodo, juntarUrl(cl.base, caminho), corpo, cs, cl.tempoMs, REDIRECIONAMENTOS_PADRAO);
+    }
+
+    public static Object clienteHttp_obter(Object c, Object... a) {
+        return peloCliente("GET", c, a, false);
+    }
+
+    public static Object clienteHttp_enviar(Object c, Object... a) {
+        return peloCliente("POST", c, a, true);
+    }
+
+    public static Object clienteHttp_atualizar(Object c, Object... a) {
+        return peloCliente("PUT", c, a, true);
+    }
+
+    public static Object clienteHttp_modificar(Object c, Object... a) {
+        return peloCliente("PATCH", c, a, true);
+    }
+
+    public static Object clienteHttp_remover(Object c, Object... a) {
+        return peloCliente("DELETE", c, a, false);
+    }
+
+    public static void clienteHttp_cabeçalho(Object c, Object k, Object v) {
+        ClienteHttp cl = clienteHttp(c);
+        String nome = textoArg(k);
+        String valor = textoArg(v);
+        cl.cabecalhos.removeIf(x -> x[0].equalsIgnoreCase(nome));
+        cl.cabecalhos.add(new String[] {nome, valor});
+    }
+
+    // ----- conexão TCP -------------------------------------------------------------
+
+    static final class Conexao implements Nativo {
+        java.net.Socket s;
+        final String remoto, local;
+        byte[] buffer = new byte[0];
+        boolean terminou;
+
+        Conexao(java.net.Socket s) {
+            this.s = s;
+            this.remoto = enderecoSocket(s.getInetAddress(), s.getPort());
+            this.local = enderecoSocket(s.getLocalAddress(), s.getLocalPort());
+        }
+
+        public String tipoGandr() {
+            return "conexão";
+        }
+
+        @Override
+        public String toString() {
+            return "<conexão com " + remoto + (s != null ? "" : " fechada") + ">";
+        }
+
+        java.net.Socket aberta() {
+            if (s == null) throw new ErroAritmético("a conexão com " + remoto + " já foi fechada");
+            return s;
+        }
+
+        Erro erro(String oQue, java.io.IOException e) {
+            return erroRede("não consegui " + oQue + " (conexão com " + remoto + ")", motivoRede(e));
+        }
+
+        /** Lê mais um pouco para o buffer; falso se o outro lado fechou. */
+        boolean encher() {
+            if (terminou) return false;
+            byte[] buf = new byte[8192];
+            int n;
+            try {
+                n = aberta().getInputStream().read(buf);
+            } catch (java.io.IOException e) {
+                throw erro("ler", e);
+            }
+            if (n < 0) {
+                terminou = true;
+                return false;
+            }
+            byte[] b = java.util.Arrays.copyOf(buffer, buffer.length + n);
+            System.arraycopy(buf, 0, b, buffer.length, n);
+            buffer = b;
+            return true;
+        }
+
+        /** Tira até `n` bytes do buffer sem cortar um caractere ao meio (salvo no fim). */
+        String tirar(int n) {
+            int fim = Math.min(n, buffer.length);
+            if (!terminou && fim > 0) {
+                int i = fim - 1;
+                while (i > 0 && (buffer[i] & 0xC0) == 0x80 && fim - i < 4) i--;
+                int lider = buffer[i] & 0xff;
+                int precisa = lider >= 0xF0 ? 4 : lider >= 0xE0 ? 3 : lider >= 0xC0 ? 2 : 1;
+                if (i > 0 && fim - i < precisa) fim = i;
+            }
+            String t = utf8(buffer, 0, fim);
+            buffer = java.util.Arrays.copyOfRange(buffer, fim, buffer.length);
+            return t;
+        }
+    }
+
+    private static Conexao conexao(Object c) {
+        if (c instanceof Conexao x) return x;
+        throw new ErroDeTipo("esperava uma conexão, mas recebeu " + tipoDe(c));
+    }
+
+    public static Object rede_conectar(Object... a) {
+        String host = textoArg(argumento(a, 0));
+        long porta = inteiroArg(argumento(a, 1));
+        if (porta < 0 || porta > 65535) throw new ErroAritmético("a porta vai de 0 a 65535, mas é " + porta);
+        Object t = argumento(a, 2);
+        long tempo = tempoDe(t, TEMPO_PADRAO_REDE);
+        java.net.Socket s = conectarTcp(host, (int) porta, tempo);
+        if (t != null) {
+            try {
+                s.setSoTimeout((int) Math.min(tempo, Integer.MAX_VALUE));
+            } catch (java.io.IOException ignorado) {
+            }
+        }
+        return new Conexao(s);
+    }
+
+    private static void escreverConexao(Object c, Object t, boolean quebra) {
+        Conexao e = conexao(c);
+        String s = t == null ? "" : comoTexto(t);
+        if (quebra) s += "\n";
+        try {
+            java.io.OutputStream out = e.aberta().getOutputStream();
+            out.write(utf8(s));
+            out.flush();
+        } catch (java.io.IOException x) {
+            throw e.erro("escrever", x);
+        }
+    }
+
+    public static void conexão_escrever(Object c, Object... a) {
+        escreverConexao(c, argumento(a, 0), false);
+    }
+
+    public static void conexão_escreverLinha(Object c, Object... a) {
+        escreverConexao(c, argumento(a, 0), true);
+    }
+
+    public static String conexão_ler(Object c, Object... a) {
+        Conexao e = conexao(c);
+        int maximo = argumento(a, 0) == null ? 4096 : (int) Math.max(1, Math.min(inteiroArg(a[0]), Integer.MAX_VALUE));
+        if (e.buffer.length == 0) e.encher();
+        return e.tirar(maximo);
+    }
+
+    public static String conexão_lerLinha(Object c) {
+        Conexao e = conexao(c);
+        while (true) {
+            for (int i = 0; i < e.buffer.length; i++) {
+                if (e.buffer[i] == '\n') {
+                    String t = utf8(e.buffer, 0, i);
+                    e.buffer = java.util.Arrays.copyOfRange(e.buffer, i + 1, e.buffer.length);
+                    return t.endsWith("\r") ? t.substring(0, t.length() - 1) : t;
+                }
+            }
+            if (!e.encher()) {
+                if (e.buffer.length == 0) return null;
+                String t = utf8(e.buffer, 0, e.buffer.length);
+                e.buffer = new byte[0];
+                return t;
+            }
+        }
+    }
+
+    public static String conexão_lerTudo(Object c) {
+        Conexao e = conexao(c);
+        while (e.encher()) {
+            if (e.buffer.length > MAIOR_RESPOSTA) throw erroRede("a conexão mandou dados demais", "passou de 64 MiB");
+        }
+        return e.tirar(e.buffer.length);
+    }
+
+    public static void conexão_tempoLimite(Object c, Object... a) {
+        Conexao e = conexao(c);
+        Object t = argumento(a, 0);
+        long ms = t == null ? 0 : tempoDe(t, 0);
+        try {
+            e.aberta().setSoTimeout((int) Math.min(ms, Integer.MAX_VALUE));
+        } catch (java.io.IOException x) {
+            throw e.erro("mudar o tempo limite", x);
+        }
+    }
+
+    public static String conexão_remoto(Object c) {
+        return conexao(c).remoto;
+    }
+
+    public static String conexão_local(Object c) {
+        return conexao(c).local;
+    }
+
+    public static void conexão_fechar(Object c) {
+        Conexao e = conexao(c);
+        if (e.s != null) {
+            try {
+                e.s.close();
+            } catch (java.io.IOException ignorado) {
+            }
+            e.s = null;
+        }
+    }
+
+    public static void conexão_finalizar(Object c) {
+        conexão_fechar(c);
+    }
+
+    public static boolean conexão_fechada(Object c) {
+        return conexao(c).s == null;
+    }
+
+    // ----- servidor TCP e HTTP ---------------------------------------------------------
+
+    static final class Servidor implements Nativo {
+        java.net.ServerSocket s;
+        final int porta;
+
+        Servidor(java.net.ServerSocket s) {
+            this.s = s;
+            this.porta = s.getLocalPort();
+        }
+
+        public String tipoGandr() {
+            return "servidor";
+        }
+
+        @Override
+        public String toString() {
+            return "<servidor na porta " + porta + (s != null ? "" : " fechado") + ">";
+        }
+
+        java.net.Socket aceitar() {
+            if (s == null) throw new ErroAritmético("o servidor da porta " + porta + " já foi fechado");
+            try {
+                java.net.Socket c = s.accept();
+                c.setTcpNoDelay(true);
+                return c;
+            } catch (java.io.IOException e) {
+                throw erroRede("não consegui aceitar a conexão", motivoRede(e));
+            }
+        }
+    }
+
+    private static Servidor servidor(Object c) {
+        if (c instanceof Servidor x) return x;
+        throw new ErroDeTipo("esperava um servidor, mas recebeu " + tipoDe(c));
+    }
+
+    static Servidor ouvirTcp(String endereco, long porta) {
+        if (porta < 0 || porta > 65535) throw new ErroAritmético("a porta vai de 0 a 65535, mas é " + porta);
+        if (ISOLADO) throw bloqueado("a rede");
+        try {
+            java.net.ServerSocket s = new java.net.ServerSocket();
+            s.setReuseAddress(true);
+            s.bind(new java.net.InetSocketAddress(endereco, (int) porta));
+            return new Servidor(s);
+        } catch (java.io.IOException e) {
+            throw erroRede("não consegui ouvir a porta " + porta, motivoRede(e));
+        }
+    }
+
+    public static Object rede_ouvir(Object... a) {
+        long porta = inteiroArg(argumento(a, 0));
+        String endereco = argumento(a, 1) == null ? "127.0.0.1" : textoArg(a[1]);
+        return ouvirTcp(endereco, porta);
+    }
+
+    public static Object servidor_aceitar(Object s) {
+        return new Conexao(servidor(s).aceitar());
+    }
+
+    public static long servidor_porta(Object s) {
+        return servidor(s).porta;
+    }
+
+    public static void servidor_fechar(Object s) {
+        Servidor x = servidor(s);
+        if (x.s != null) {
+            try {
+                x.s.close();
+            } catch (java.io.IOException ignorado) {
+            }
+            x.s = null;
+        }
+    }
+
+    public static void servidor_finalizar(Object s) {
+        servidor_fechar(s);
+    }
+
+    /** Uma requisição HTTP inteira: [linha, cabeçalhos, corpo], ou `null`. */
+    static Object[] lerRequisicao(java.io.InputStream in) throws java.io.IOException {
+        byte[] dados = new byte[8192];
+        int n = 0;
+        byte[] buf = new byte[8192];
+        while (true) {
+            int fim = achar(dados, 0, n, FIM_CABECALHO);
+            if (fim >= 0) {
+                Object[] lc = lerCabecalhos(utf8(dados, 0, fim));
+                @SuppressWarnings("unchecked")
+                List<String[]> cs = (List<String[]>) lc[1];
+                int tamanho = 0;
+                for (String[] c : cs) {
+                    if (c[0].equalsIgnoreCase("content-length")) {
+                        try {
+                            tamanho = Math.max(0, Math.min(Integer.parseInt(c[1]), MAIOR_RESPOSTA));
+                        } catch (NumberFormatException e) {
+                            tamanho = 0;
+                        }
+                        break;
+                    }
+                }
+                while (n < fim + 4 + tamanho) {
+                    int l = in.read(buf);
+                    if (l < 0) break;
+                    if (n + l > dados.length) dados = java.util.Arrays.copyOf(dados, Math.max(dados.length * 2, n + l));
+                    System.arraycopy(buf, 0, dados, n, l);
+                    n += l;
+                }
+                byte[] corpo = java.util.Arrays.copyOfRange(dados, fim + 4, Math.min(n, fim + 4 + tamanho));
+                return new Object[] {lc[0], cs, corpo};
+            }
+            int l = in.read(buf);
+            if (l < 0) return null;
+            if (n + l > dados.length) dados = java.util.Arrays.copyOf(dados, Math.max(dados.length * 2, n + l));
+            System.arraycopy(buf, 0, dados, n, l);
+            n += l;
+            if (n > MAIOR_RESPOSTA) return null;
+        }
+    }
+
+    /** A resposta HTTP para o que o tratador devolveu. */
+    static byte[] montarResposta(Object v) {
+        long estado = 200;
+        List<String[]> cabecalhos = new ArrayList<>();
+        Object corpoV = v;
+        if (v instanceof Map<?, ?> d && (d.get("estado") != null || d.get("corpo") != null)) {
+            Object e = d.get("estado");
+            if (e != null) {
+                if (!(e instanceof Long n) || n < 100 || n >= 1000) {
+                    throw new ErroDeTipo("o \"estado\" da resposta é um inteiro de 100 a 999, mas recebeu " + tipoDe(e));
+                }
+                estado = n;
+            }
+            cabecalhos = cabecalhosDe(d.get("cabeçalhos"));
+            corpoV = d.get("corpo");
+        }
+        Object[] corpo;
+        if (corpoV == null) {
+            if (estado == 200) estado = 204;
+            corpo = null;
+        } else {
+            corpo = corpoDe(corpoV);
+        }
+        StringBuilder s = new StringBuilder("HTTP/1.1 " + estado + " " + razaoIngles(estado)
+            + "\r\nServer: gandr\r\nConnection: close\r\n");
+        byte[] bytes = corpo == null ? new byte[0] : (byte[]) corpo[0];
+        String tipo = corpo == null ? "" : (String) corpo[1];
+        if (!tipo.isEmpty() && !temCabecalho(cabecalhos, "content-type")) s.append("Content-Type: ").append(tipo).append("\r\n");
+        for (String[] c : cabecalhos) {
+            if (c[0].contains("\r") || c[0].contains("\n") || c[1].contains("\r") || c[1].contains("\n")) {
+                throw new ErroAritmético("o cabeçalho " + aspas(c[0]) + " da resposta tem quebra de linha");
+            }
+            if (!c[0].equalsIgnoreCase("content-length") && !c[0].equalsIgnoreCase("connection")) {
+                s.append(c[0]).append(": ").append(c[1]).append("\r\n");
+            }
+        }
+        s.append("Content-Length: ").append(bytes.length).append("\r\n\r\n");
+        byte[] cab = utf8(s.toString());
+        byte[] r = java.util.Arrays.copyOf(cab, cab.length + bytes.length);
+        System.arraycopy(bytes, 0, r, cab.length, bytes.length);
+        return r;
+    }
+
+    public static long rede_servirHttp(Object portaOuServidor, Function<Map<String, Object>, Object> tratador,
+                                       Object... a) {
+        Long maximo = argumento(a, 0) == null ? null : Math.max(0, inteiroArg(a[0]));
+        Servidor srv;
+        if (portaOuServidor instanceof Long || portaOuServidor instanceof Integer) {
+            String endereco = argumento(a, 1) == null ? "127.0.0.1" : textoArg(a[1]);
+            srv = ouvirTcp(endereco, inteiroArg(portaOuServidor));
+        } else if (portaOuServidor instanceof Servidor s) {
+            srv = s;
+        } else {
+            throw new ErroDeTipo("esperava uma porta ou um servidor de rede.ouvir, mas recebeu " + tipoDe(portaOuServidor));
+        }
+        long atendidas = 0;
+        while (maximo == null || atendidas < maximo) {
+            java.net.Socket con = srv.aceitar();
+            try {
+                con.setSoTimeout((int) TEMPO_PADRAO_REDE);
+                String remoto = enderecoSocket(con.getInetAddress(), con.getPort());
+                Object[] req;
+                try {
+                    req = lerRequisicao(con.getInputStream());
+                } catch (java.io.IOException e) {
+                    req = null;
+                }
+                if (req == null) continue;
+                String[] partes = ((String) req[0]).strip().split("\\s+");
+                String metodo = partes.length > 0 ? partes[0] : "";
+                String alvo = partes.length > 1 ? partes[1] : "/";
+                int q = alvo.indexOf('?');
+                String caminho = q >= 0 ? alvo.substring(0, q) : alvo;
+                String consulta = q >= 0 ? alvo.substring(q + 1) : "";
+                @SuppressWarnings("unchecked")
+                List<String[]> cs = (List<String[]>) req[1];
+                Map<String, Object> cab = new LinkedHashMap<>();
+                for (String[] c : cs) cab.put(minusculoAscii(c[0]), c[1]);
+                byte[] corpo = (byte[]) req[2];
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("método", metodo);
+                d.put("caminho", decodificarUrl(caminho.replace("+", "%2B")));
+                d.put("consulta", consulta);
+                d.put("parâmetros", parametrosUrl(consulta));
+                d.put("cabeçalhos", cab);
+                d.put("corpo", utf8(corpo, 0, corpo.length));
+                d.put("remoto", remoto);
+                atendidas++;
+                byte[] bytes;
+                try {
+                    bytes = montarResposta(tratador.apply(d));
+                } catch (RuntimeException e) {
+                    try {
+                        con.getOutputStream().write(utf8(
+                            "HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"));
+                    } catch (java.io.IOException ignorado) {
+                    }
+                    throw e;
+                }
+                try {
+                    con.getOutputStream().write(bytes);
+                    con.getOutputStream().flush();
+                } catch (java.io.IOException ignorado) {
+                }
+            } catch (java.io.IOException ignorado) {
+            } finally {
+                try {
+                    con.close();
+                } catch (java.io.IOException ignorado) {
+                }
+            }
+        }
+        return atendidas;
+    }
+
     public static String tipoDe(Object v) {
         if (v == null) return "nulo";
+        if (v instanceof Nativo n) return n.tipoGandr();
         if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) return "inteiro";
         if (v instanceof Double || v instanceof Float) return "real";
         if (v instanceof String) return "texto";
@@ -4439,6 +5804,11 @@ record Tupla6<A, B, C, D, E, F>(A item1, B item2, C item3, D item4, E item5, F i
 
 /** Funções de três e quatro parâmetros (o Java só tem até `BiFunction`). */
 @FunctionalInterface
+/** Um valor da biblioteca com nome de tipo do Gandr (`resposta`, `conexão`). */
+interface Nativo {
+    String tipoGandr();
+}
+
 interface Funcao3<A, B, C, R> {
     R apply(A a, B b, C c);
 }
