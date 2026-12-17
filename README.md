@@ -20,15 +20,17 @@
 </p>
 
 <p align="center">
+  <a href="#começar">Começar</a> ·
+  <a href="#desempenho">Desempenho</a> ·
+  <a href="#recursos">Recursos</a> ·
   <a href="docs/especificacao.md">Especificação</a> ·
-  <a href="exemplos">Exemplos</a> ·
-  <a href="#roteiro">Roteiro</a> ·
-  <a href="#como-contribuir">Como contribuir</a>
+  <a href="docs/livro/LEIA-ME.md">Livro</a> ·
+  <a href="#roteiro">Roteiro</a>
 </p>
 
-## Introdução
+## O que é
 
-O Gandr é uma linguagem de programação com sintaxe em português, verificação de tipos antes da execução e mensagens de erro escritas para quem está aprendendo. Ele é implementado do zero em Rust, sem nenhuma biblioteca externa, e roda os programas numa máquina virtual de bytecode própria.
+O Gandr é uma linguagem de programação com sintaxe em português, verificação de tipos antes da execução e mensagens de erro escritas para quem está aprendendo. É implementada do zero em Rust e roda os programas numa máquina virtual própria, que compila as partes quentes para código de máquina.
 
 ```gandr
 #nível algoritmos1
@@ -44,19 +46,81 @@ escreva("Média: ${formatar(real(soma) / n, casas: 2)}");
 
 O programa acima roda como está na versão atual. Se o aluno digitar `8,5` onde se espera um inteiro, o Gandr diz que aquilo não é um número inteiro e pede de novo, em vez de encerrar com um erro.
 
-## Motivação
+Três ideias guiam o projeto:
 
-Quem ensina programação em português hoje escolhe entre linguagens didáticas que param no primeiro semestre e linguagens profissionais que mostram mensagens em inglês a um aluno que ainda está aprendendo o que é uma variável. O Gandr quer acompanhar o aluno do primeiro `escreva` até a lista ligada, sem trocar de linguagem no meio do caminho.
+- **A linguagem não é o obstáculo.** Palavras-chave, mensagens, documentação e formato de números seguem o português do Brasil, e o caminho até C# e Java fica curto: tipos, classes e tradução para Java.
+- **O erro é a hora de ensinar.** Cada mensagem diz o que aconteceu, onde, por que e como corrigir, com um código que leva a uma explicação longa.
+- **O professor decide o que a turma usa.** Um arquivo declara a disciplina (`#nível algoritmos1`), e o compilador recusa o que ainda não foi ensinado, dizendo em que momento do curso aquilo aparece.
 
-Para isso, três ideias guiam o projeto:
+| | |
+|---|---|
+| **702** programas de conformidade | cada um com a saída ou as mensagens de erro exatas |
+| **189** códigos de diagnóstico | erros, avisos e dicas, com `gandr explicar` |
+| **29** capítulos de livro-texto | Algoritmos 1 e 2, POO e Estruturas de Dados, com 319 exemplos testados |
+| **120** exercícios | no formato do corretor, com gabarito e respostas erradas típicas |
+| **14** diagramas da UML 2.5 | gerados do código ou de uma execução |
+| **13** linguagens de entrada | Gandr, VisuAlg, Portugol Studio, Delégua e mais nove dialetos |
 
-- **A linguagem não deve ser o obstáculo.** Palavras-chave, mensagens, documentação e formatação de números seguem o português do Brasil.
-- **O erro é o momento de ensinar.** Cada mensagem diz o que aconteceu, onde, por que e como corrigir, com um código que leva a uma explicação mais longa.
-- **O professor decide o que a turma usa.** Um arquivo declara a disciplina em que está, e o compilador recusa o que ainda não foi ensinado, explicando em que momento do curso aquele recurso aparece.
+## Começar
+
+Os executáveis para Linux, macOS e Windows saem na página de lançamentos de cada versão, com as notas de [`CHANGELOG.md`](CHANGELOG.md). Para usar a main, compile com o [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável:
+
+```sh
+git clone https://github.com/gabrielandre-math/gandr.git
+cd gandr
+cargo build --release
+./target/release/gandr exemplos/ola.gandr
+```
+
+Para ter o comando `gandr` no sistema:
+
+```sh
+cargo install --path crates/gandr_cli
+gandr exemplos/notas.gandr
+```
+
+A linguagem não depende de bibliotecas externas. A única é o Cranelift, que gera o código de máquina e fica no crate opcional `gandr_nativo` (`cargo build --release -p gandr_cli --no-default-features` compila sem ele). O editor no navegador fica em [`web/`](web/LEIA-ME.md) e o app de computador em [`desktop/`](desktop/LEIA-ME.md).
+
+## Desempenho
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/graficos/desempenho-escuro.svg">
+    <img src="assets/graficos/desempenho-claro.svg" alt="Tempo dos 11 programas de benchmarks no Python 3.13, no Java 21 e no Gandr, em milissegundos" width="880">
+  </picture>
+</p>
+
+Os 11 programas de [`benchmarks/`](benchmarks) têm o mesmo algoritmo e a mesma saída no Gandr, no Python e no Java, e o tempo conta abrir e compilar o programa (no Java, subir a JVM). Menor tempo de 5 rodadas, em 17/12/2026, Linux x64 com Intel Xeon 2,1 GHz.
+
+| | Gandr | Python 3.13 | Java 21 |
+|---|---:|---:|---:|
+| laço `enquanto` de 10 milhões de voltas | **25 ms** | 895 ms | 58 ms |
+| `fibonacci(30)` recursivo | **14 ms** | 130 ms | 44 ms |
+| ordenação | 353 ms | 645 ms | **143 ms** |
+| objetos com campos | 252 ms | 209 ms | **62 ms** |
+
+O Gandr ganha do Python em 6 dos 11 programas e do Java em 4 (os dois laços, `fibonacci` e `textos`). Por dentro, a máquina usa registradores nos laços numéricos, valores de 16 bytes, caches de campos e métodos, e o Cranelift transforma as funções e os laços quentes em código de máquina com os mesmos resultados, erros e contadores do interpretador. Nos outros sete o Java ainda leva de 1,8 a 4,4 vezes menos: os laços que percorrem vetores de objetos e chamam métodos continuam no interpretador, e é por aí que segue o trabalho. `tarefa` e `paralelo para cada` usam todos os núcleos (2,6 a 2,8 vezes mais rápido com 4). Método, histórico e todas as tabelas em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md); para reproduzir, `python3 benchmarks/comparar.py --rodadas 5`.
+
+## Comparação
+
+| | Gandr | VisuAlg 3.0 | Portugol Studio | Python 3.13 |
+|---|---|---|---|---|
+| Palavras-chave e mensagens em português | sim | sim | sim | não |
+| Depurador passo a passo com as variáveis | sim | sim | sim | com o pdb |
+| Teste de mesa que o aluno preenche e o editor confere | sim | não | não | não |
+| Classes e herança | sim | não | não | sim |
+| Listas e dicionários que crescem | sim | vetores de 1 e 2 dimensões | vetores e matrizes | sim |
+| Testes automáticos sem instalar nada | `gandr testar` | não | não | `unittest` |
+| Diagramas UML gerados do código | os 14 da UML 2.5 | não | não | não |
+| Gera um executável | sim | exporta para Pascal | não | com ferramenta de fora |
+| Abre programas do VisuAlg e do Portugol Studio | sim | só os dele | só os dele | não |
+| Corretor de exercícios para a turma | `gandr corrigir` | não | não | não |
+| Sistemas | Windows, macOS, Linux e navegador | Windows (Linux pelo Wine) | Windows, macOS e Linux | Windows, macOS e Linux |
 
 ## Recursos
 
-O que já funciona na versão atual:
+<details>
+<summary><b>Linguagem</b></summary>
 
 - **Mensagens de erro com código, trecho, explicação e sugestão.** Cada erro tem um código fixo (`E2001`, `E3007`...) e `gandr explicar E2001` mostra a explicação longa, com exemplo do erro e da correção. São 189 códigos catalogados, entre erros, avisos e dicas.
 - **Níveis por disciplina.** Um arquivo com `#nível algoritmos1` recusa recursão, dicionários e funções anônimas, e diz em que disciplina cada um deles entra.
@@ -70,11 +134,14 @@ O que já funciona na versão atual:
 - **Controle de fluxo completo.** `se` como valor, `escolha`, `enquanto`, `fazer ... enquanto`, `repita ... até`, `para de ... até ... passo`, `para cada`, `para` no estilo C, rótulos, `sustar` e `continua`, intervalos com passo (`10..1 passo -1`) e laços como valor (`sustar valor` com `senão`).
 - **Coleções de verdade.** Vetores, matrizes, dicionários, tuplas e intervalos, com fatias (`v[i:j:k]`), compreensões (`[x * x para cada x em v se x > 0]`), desestruturação de tupla, vetor (`var [a, ...resto] = v`) e registro (`var {nome} = p`) e atribuição múltipla.
 - **Funções** com parâmetros padrão, nomeados e variádicos (`...valores: real[]`), funções anônimas, fechamentos e recursão.
-- **Máquina virtual de bytecode** sem dependências externas, com superinstruções e caches inline que não mudam a contagem de passos, e **compilação nativa** das partes quentes: no `gandr executar`, as funções numéricas chamadas muitas vezes e os laços que dão muitas voltas viram código de máquina (Cranelift) com os mesmos resultados, erros e contadores do interpretador. Um laço de 10 milhões de iterações roda em cerca de 20 ms, umas 30 vezes mais rápido que o Python 3.13, e o `fibonacci` recursivo dos benchmarks em 16 ms, 5 vezes mais rápido (build de release, Linux x86-64); `--sem-nativo` roda tudo no interpretador e `gandr medir-desempenho` mede os programas de [`benchmarks/`](benchmarks/RESULTADOS.md).
+- **Máquina virtual de bytecode** sem dependências externas, com superinstruções e caches inline que não mudam a contagem de passos, e **compilação nativa** das partes quentes: no `gandr executar`, as funções numéricas chamadas muitas vezes e os laços que dão muitas voltas viram código de máquina (Cranelift) com os mesmos resultados, erros e contadores do interpretador. Um laço de 10 milhões de iterações roda em cerca de 25 ms, umas 35 vezes mais rápido que o Python 3.13 e o dobro da velocidade do Java 21, e o `fibonacci` recursivo dos benchmarks em 14 ms, contra 130 ms no Python e 44 ms no Java (build de release, Linux x86-64, o Java contando subir a JVM). Por dentro, a máquina usa registradores nos laços numéricos e valores de 16 bytes; nos 11 programas de [`benchmarks/`](benchmarks/RESULTADOS.md) o Gandr ganha do Python em 6 e do Java em 4 (`fibonacci`, os dois laços e `textos`); `--sem-nativo` roda tudo no interpretador e `gandr medir-desempenho` mede os programas de [`benchmarks/`](benchmarks/RESULTADOS.md).
 - **Todos os núcleos do processador:** `var t = tarefa calcular(v)` roda a função em outro núcleo e `aguardar t` devolve o resultado; `paralelo para cada x em v { ... }` divide as voltas entre os núcleos. Cada núcleo trabalha com cópias, a saída sai na ordem do laço comum e o compilador recusa o corpo que grava fora dele. Num processador de 4 núcleos, os programas de [`benchmarks/_paralelo/`](benchmarks/RESULTADOS.md) rodam 2,6 a 2,8 vezes mais rápido que num só (especificação, seção 6.1).
 - **Saída para ferramentas.** `gandr verificar --json` entrega os diagnósticos em JSON para editores e corretores automáticos.
 
-Orientação a objetos completa, no nível `poo`:
+</details>
+
+<details>
+<summary><b>Orientação a objetos, no nível <code>poo</code></b></summary>
 
 - **Classes** com `novo`, construtores, `isto`, campos com valor inicial, membros `estático`, visibilidade `público`, `privado` e `protegido`, e propriedades com `obter` e `definir`.
 - **Herança** simples com `herda`, `super.construtor(...)` e `super.método(...)`, classes e métodos `abstrato` e `final`, e `@sobrescreve` obrigatório ao redefinir um método.
@@ -93,7 +160,10 @@ Orientação a objetos completa, no nível `poo`:
 
 A pasta [`exemplos/poo`](exemplos/poo) tem projetos completos (biblioteca, banco, zoológico e uma escola dividida em módulos), oito padrões de projeto (estratégia, observador, fábrica, decorador, singleton, adaptador, comando e método template) e um exemplo para cada princípio SOLID.
 
-Ensino e editores (fase 3):
+</details>
+
+<details>
+<summary><b>Ensino: memória, complexidade, diagramas, editores</b></summary>
 
 - **Memória visível e volta no tempo.** `gandr executar --passo-a-passo` mostra, a cada linha, a pilha com as variáveis, as globais e os objetos do montão com setas, e deixa voltar e avançar. `gandr rastrear` escreve a explicação de cada passo em texto ("linha 5: a variável `i` passou de 2 para 3"), ou o rastro inteiro em JSON para editores. Dentro do programa, `memória()` escreve o estado atual e `pausar()` é um ponto de parada.
 - **Medição de complexidade.** `medir { ... }` devolve comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo do bloco; `contar operações(n) para n em [100, 1000, 10000] { ... }` escreve a tabela, um gráfico em texto e a ordem de crescimento estimada; `complexidade(f)` devolve só a estimativa.
@@ -107,14 +177,20 @@ Ensino e editores (fase 3):
 - **Ajuda e dicas.** `ajuda("vetor.ordenar")` ou `gandr ajuda texto.dividir` explicam palavras-chave, tipos, funções, métodos, módulos e as classes do próprio programa. Dicas pedagógicas (`D0002` a `D0011`) apontam troca sem variável auxiliar, laço que não muda a condição, recursão sem caso base e outros vícios comuns, sem impedir a execução; `#dicas desligar D0003` desliga uma delas.
 - **Dialetos.** Programas de VisuAlg (`.alg`), Portugol Studio (`.por`), Delégua (`.delegua`, `.egua`), Pituguês (`.pitu`), Potigol (`.poti`), Calango (`.calango`), Mapler (`.mapler`), Portugol IPT (`.ipt`), BIRL (`.birl`), Prisma (`.prisma`), Tenda (`.tenda`) e Guarani (`.guarani`) rodam direto com `gandr programa.alg` e herdam as mensagens, o depurador, o visualizador e o corretor; `gandr traduzir` converte o arquivo para Gandr, e `--de <dialeto>` ou a diretiva `#dialeto nome` escolhem o dialeto de um arquivo com outra extensão. Veja [`docs/dialetos.md`](docs/dialetos.md).
 
-Estruturas de Dados, pacotes e tradução (fase 4):
+</details>
+
+<details>
+<summary><b>Estruturas de Dados, pacotes e tradução</b></summary>
 
 - **Módulos `estruturas` e `algoritmos`.** A partir de `#nível estruturas`, `importar { Pilha, Fila } de estruturas` traz pilhas, filas, listas ligadas, heaps, árvores (de busca, AVL, rubro-negra, B), trie, tabelas hash, grafos e união-busca, e `importar tudo como alg de algoritmos` traz ordenações, buscas, BFS, DFS, caminhos mínimos, árvores geradoras, programação dinâmica e backtracking. Os dois são escritos em Gandr legível (`gandr fonte estruturas.Pilha`), com `@complexidade` em cada operação; `medir` conta o trabalho deles como o do código do aluno, e `alg.mostrarPassos(verdadeiro)` desenha cada passo. O curso em [`exemplos/estruturas`](exemplos/estruturas) tem doze aulas.
 - **Desenhos das estruturas.** Uma classe marcada com `@visualizar(como: "lista")` (ou pilha, fila, deque, lista dupla, árvore, heap, tabela hash, grafo, união-busca, matriz) aparece desenhada: `desenhar(valor)` escreve caixas e setas em texto, `desenhar(valor, formato: "svg")` devolve o SVG, `destacar(v, "atual", nó)` e o método `destaques()` pintam elementos, e os desenhos entram em `memória()`, no passo a passo, no rastro JSON, no depurador e no painel Memória do editor web. Vetores, matrizes e dicionários também se desenham, e listas circulares não travam o desenho.
 - **Pacotes.** O `pacote.toml` declara as dependências (versões semânticas, pastas ou repositórios Git), `gandr pacote instalar` resolve as versões com retrocesso e grava a `pacote.trava` com a soma SHA-256 de cada pacote, e o programa usa `importar { x } de "pacote"`. O registro é uma pasta ou um repositório Git de índice; publicar num registro remoto só prepara os arquivos do pedido de junção. Veja [`docs/pacotes.md`](docs/pacotes.md).
 - **Tradução para Python, JavaScript e Java.** `gandr traduzir programa.gandr --para python` (ou `javascript`, ou `java`) gera código equivalente, com um módulo de apoio que tem a biblioteca do Gandr com os mesmos nomes; 316 dos 317 programas de conformidade traduzidos dão a mesma saída em Python e em JavaScript. No Java o código sai com tipos, classes, `record` e `enum`, e leva junto os módulos `estruturas` e `algoritmos`; 320 dos 321 programas traduzidos dão a mesma saída com `javac` e `java`. O editor web mostra a tradução no botão Ver em Python/JS.
 
-Alcance (fase 5):
+</details>
+
+<details>
+<summary><b>Para a turma: compilação, turmas, livro e mais editores</b></summary>
 
 - **Executável, C e bibliotecas nativas.** `gandr compilar programa.gandr` gera um executável autocontido (o runtime com o bytecode anexado), também para outro sistema com `--runtime`; `--para c` traduz um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos) para C legível, com uma função de C por função do Gandr; e blocos `externo "m" { função cos(x: real): real }` chamam a libc, a libm ou uma biblioteca sua sem libffi, só com permissão (`--permitir-ffi`). Guia em [`docs/compilacao.md`](docs/compilacao.md).
 - **Turmas do próprio Gandr.** `gandr turmas servir --config turmas.toml` abre a plataforma de turmas: professor e alunos entram com e-mail e senha (Argon2id, sessão em cookie `HttpOnly`, convites por link), com os dados num SQLite que não sai da faculdade. `gandr turmas professor` cria a primeira conta. O professor cria turmas, passa um código de 6 letras ou importa o CSV da secretaria e publica atividades: um exercício com prazo, nota máxima, limite de tentativas e desconto para entrega atrasada, ou uma prova com janela de horário. O aluno abre a atividade no editor web, clica em Entregar e o corretor dá a nota na hora, pelos testes ocultos. O painel da turma mostra as notas de cada aluno, onde a turma trava, dicas para quem travou, exercícios novos conferidos pelo corretor e provas com relatório de respostas parecidas ([`docs/painel-do-professor.md`](docs/painel-do-professor.md)). Guia em [`docs/turmas.md`](docs/turmas.md).
@@ -122,7 +198,9 @@ Alcance (fase 5):
 - **Livro-texto e banco de exercícios.** [`docs/livro`](docs/livro/LEIA-ME.md) é um livro em português para as quatro disciplinas (Algoritmos 1 e 2, POO e Estruturas de Dados), com 29 capítulos e 8 apêndices; cada exemplo do livro roda nos testes, e `gandr livro` mostra e busca os capítulos no terminal. [`exercicios/`](exercicios/LEIA-ME.md) tem 120 exercícios no formato do corretor, cada um com gabarito e respostas erradas típicas que os testes corrigem a cada mudança.
 - **Framework web.** O pacote [`pacotes/web`](pacotes/web/LEIA-ME.md), escrito em Gandr sobre `rede.servirHttp`, tem rotas com parâmetros, respostas em texto, HTML e JSON, modelos de página, arquivos estáticos, intermediários, formulários e sessões; [`exemplos/web`](exemplos/web) é uma lista de tarefas completa.
 - **Mais editores e dialetos.** Além do VS Code, há pacotes para Neovim, Helix, Zed, as IDEs da JetBrains, Sublime Text e Emacs, com a gramática tree-sitter completa ([`editores/`](editores/LEIA-ME.md)); e nove dialetos novos (Pituguês, Potigol, Calango, Mapler, Portugol IPT, BIRL, Prisma, Tenda e Guarani) rodam e se traduzem para Gandr.
-- **Máquina mais rápida.** Superinstruções num código rápido derivado do bytecode e caches inline de campos e métodos deixam os programas de [`benchmarks/`](benchmarks/RESULTADOS.md) de 1,2 a 3,7 vezes mais rápidos, com a mesma saída e a mesma contagem de passos; o executável de `gandr compilar` usa o mesmo caminho.
+- **Máquina mais rápida.** Superinstruções num código rápido derivado do bytecode e caches inline de campos e métodos deixam os programas de [`benchmarks/`](benchmarks/RESULTADOS.md) de 1,2 a 3,7 vezes mais rápidos, com a mesma saída e a mesma contagem de passos; o executável de `gandr compilar` usa o mesmo caminho. Depois vieram a máquina de registradores e os valores de 16 bytes ([Desempenho](#desempenho)).
+
+</details>
 
 ## Exemplos
 
@@ -284,23 +362,6 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 
 Sem a diretiva, o arquivo não tem restrição de nível.
 
-## Instalação
-
-Quando uma versão recebe a etiqueta, o fluxo de lançamento publica os executáveis para Linux, macOS e Windows na página de lançamentos do repositório, com as notas da versão (as mesmas de [`CHANGELOG.md`](CHANGELOG.md)). Para usar a versão da main, compile a partir do código. Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável. A linguagem não tem dependências externas; a única é o Cranelift (gerador de código de máquina, baixado pelo Cargo), usado só pelo crate opcional `gandr_nativo` da compilação nativa. `cargo build --release -p gandr_cli --no-default-features` compila sem ele.
-
-```sh
-git clone https://github.com/gabrielandre-math/gandr.git
-cd gandr
-cargo build --release
-./target/release/gandr exemplos/ola.gandr
-```
-
-Para instalar o comando `gandr` no seu sistema:
-
-```sh
-cargo install --path crates/gandr_cli
-gandr exemplos/notas.gandr
-```
 
 ## Linha de comando
 
@@ -367,6 +428,7 @@ Comandos do modo interativo: `:tipo expr` mostra o tipo sem executar, `:memória
 
 Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para erro de compilação e `2` para erro de execução.
 
+
 ## Roteiro
 
 | Fase | Conteúdo | Estado |
@@ -378,6 +440,9 @@ Os códigos de saída seguem a convenção usual: `0` para sucesso, `1` para err
 | 4. Estruturas de Dados | módulos `estruturas` e `algoritmos` escritos em Gandr, desenhos das estruturas (`@visualizar`, `desenhar`, `destacar`, `gandr desenhar`) ligados ao passo a passo dos algoritmos, módulos `rede`, `estatística`, `cripto`, `brasil`, `dados`, `imagens` e `gráfico`, pacotes com `pacote.toml` e trava, tradução para Python e JavaScript | concluída |
 | 5. Alcance | executável autocontido, back-end C e blocos `externo` (FFI), plataforma de turmas própria, similaridade de respostas, `gandr-script.js`, pacotes para mais seis editores, nove dialetos novos, máquina virtual mais rápida, livro-texto, banco de exercícios e framework web | em andamento: o que está na coluna ao lado já entrou; veja abaixo o que ficou de fora |
 
+<details>
+<summary><b>O que cada fase entregou</b></summary>
+
 A fase 1 atingiu o critério de pronto do plano: os programas de conformidade passam, inclusive os que comparam as mensagens de erro, e o laço de 10^7 iterações roda em 0,53 s. A árvore sintática concreta, que tinha ficado pendente, já existe: guarda o texto inteiro, com espaços e comentários, e é dela que o formatador tira os comentários e o servidor de linguagem tira as dobras e a seleção por intervalo (`gandr cst programa.gandr` mostra a árvore).
 
 A fase 2 trouxe a orientação a objetos inteira, que antes estava dividida com a fase 4: genéricos, mesclas, extensões, sobrecarga de operadores e reflexão já fazem parte do nível `poo`. São 348 programas de conformidade, cada um com a saída ou as mensagens de erro exatas. Os binários prontos são gerados pelo fluxo de lançamento quando uma versão recebe uma etiqueta `v*`.
@@ -388,16 +453,21 @@ A fase 4 trouxe a disciplina de Estruturas de Dados: os módulos `estruturas` e 
 
 A fase 5 levou o Gandr para fora do terminal do aluno: `gandr compilar` gera um executável autocontido (o runtime com o bytecode serializado anexado) e, com `--para c`, C legível para um subconjunto da linguagem; blocos `externo` chamam bibliotecas em C sem libffi, só com permissão; `gandr turmas servir` é a plataforma de turmas do próprio Gandr, com contas, atividades, notas e o painel do professor; `gandr similaridade` aponta respostas parecidas; há pacotes para mais seis editores, nove dialetos novos, uma máquina virtual de 1,2 a 3,7 vezes mais rápida nos programas de [`benchmarks/`](benchmarks/RESULTADOS.md), o livro-texto em [`docs/livro`](docs/livro/LEIA-ME.md), 120 exercícios em [`exercicios/`](exercicios/LEIA-ME.md) e o pacote [`web`](pacotes/web/LEIA-ME.md). Hoje a suíte tem 702 programas de conformidade (639 em Gandr e 63 nos dialetos), `cargo test --workspace` roda 618 testes em Rust (a suíte de conformidade inteira conta como um deles, e o livro roda os seus 319 exemplos num só teste), o editor web passa nas suas 453 verificações e roda 609 programas de conformidade pelo `.wasm`, o `gandr-script.js` passa nas suas 26, e o catálogo tem 189 códigos.
 
-Onde a implementação ainda difere da especificação:
+</details>
+
+<details>
+<summary><b>Onde a implementação ainda difere da especificação</b></summary>
 
 - Parâmetros sem tipo são aceitos como `qualquer` nos níveis de Algoritmos; a partir de `poo` o tipo passa a ser obrigatório, como a especificação manda.
 - Métodos de classe não podem ser `@memorizar`, porque o resultado pode depender do estado do objeto; o decorador vale para funções.
 - No editor web, `importar` funciona entre os arquivos do projeto aberto, mas o módulo `arquivos` não lê o disco no navegador.
 - Os módulos `estruturas` e `algoritmos` já existem, com um curso de exemplo em [`exemplos/estruturas`](exemplos/estruturas), e as estruturas se desenham com `desenhar` (`@visualizar`). No rastro do passo a passo valem só os destaques de `destacar`, porque o rastro não roda o método `destaques()`.
-- A compilação nativa do `gandr executar` cobre inteiros, reais, lógicos, variáveis locais e globais desses tipos, leitura e gravação por posição em vetores desses tipos dentro dos laços, aritmética, comparações, `se`, `enquanto`, `para`, chamadas entre funções do usuário sem capturas, métodos e leituras de campo de objetos (com a classe conferida a cada leitura) e as funções passadas a `mapear`, `filtrar` e `reduzir`. Textos, o resto dos vetores, dicionários, fechamentos com capturas, o resto da biblioteca e `escreva` ficam no interpretador: um laço que usa um deles sai do código nativo nesse ponto e volta ao interpretador. Com o observador ligado (rastreio, depurador, linha do tempo, teste de mesa), limite de passos ou de tempo, tudo roda no interpretador. `tarefa` e `paralelo para cada` usam todos os núcleos no `gandr` do terminal; no editor web, no app, no depurador, no modo prova e com limites, rodam num núcleo só, com a mesma saída. O editor web (WASM), o app de desktop e o executável de `gandr compilar` ainda usam só o interpretador, e o back-end C cobre só um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos).
+- A compilação nativa do `gandr executar` cobre inteiros, reais, lógicos, variáveis locais e globais desses tipos, leitura e gravação por posição em vetores desses tipos dentro dos laços, aritmética, comparações, `se`, `enquanto`, `para`, chamadas entre funções do usuário sem capturas, métodos e leituras de campo de objetos (com a classe conferida a cada leitura) e as funções passadas a `mapear`, `filtrar` e `reduzir`. Textos, o resto dos vetores, dicionários, fechamentos com capturas, o resto da biblioteca e `escreva` ficam no interpretador: um laço que usa um deles sai do código nativo nesse ponto e volta ao interpretador. Com o observador ligado (rastreio, depurador, linha do tempo, teste de mesa), limite de passos ou de tempo, tudo roda no interpretador. `tarefa` e `paralelo para cada` usam todos os núcleos no `gandr` do terminal e no app de computador; no editor web, no depurador, no modo prova e com limites, rodam num núcleo só, com a mesma saída. O editor web (WASM) e o executável de `gandr compilar` ainda usam só o interpretador, e o back-end C cobre só um subconjunto (tipos básicos, controle de fluxo, funções, vetores e textos).
 - A plataforma de turmas ainda não manda e-mail (os links de convite e de senha saem na tela ou no terminal do servidor) nem faz cópia de segurança sozinha; isso entra na fase 5 dela, em [`docs/turmas.md`](docs/turmas.md).
 - O plugin da JetBrains não foi compilado aqui (precisa do Gradle e do SDK da plataforma), e nenhum pacote de editor foi publicado; os comandos de publicação estão em [`editores/LEIA-ME.md`](editores/LEIA-ME.md).
 - O registro padrão de pacotes (um repositório GitHub de índice) ainda não foi criado: por enquanto valem registros locais (`GANDR_REGISTRO`), dependências de caminho e Git. Registros remotos são lidos com o `git` do sistema, e o editor web ainda não resolve pacotes.
+
+</details>
 
 ## Documentação
 
@@ -421,7 +491,8 @@ Onde a implementação ainda difere da especificação:
 - [Conformidade](conformidade): 702 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
 - `gandr explicar --todos`: o catálogo de erros, direto no terminal.
 
-### Como o projeto é organizado
+<details>
+<summary><b>Como o projeto é organizado</b></summary>
 
 ```
 gandr/
@@ -453,6 +524,8 @@ gandr/
 ```
 
 Um programa passa por texto, tokens, árvore sintática, árvore verificada (com tipos e escopos resolvidos), bytecode e execução na máquina virtual. Cada etapa produz diagnósticos no mesmo formato, e a execução só começa quando não há erros. Como o projeto não usa bibliotecas externas, a compilação é rápida e o mesmo código roda no navegador via WebAssembly. Só o app de computador usa bibliotecas de terceiros (o Tauri, e para a ajuda da IA o reqwest e o keyring), e por isso fica num workspace à parte.
+
+</details>
 
 ## Como contribuir
 

@@ -33,6 +33,18 @@ Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto
 - `produzir` no editor: realce e objetos de texto em todos os editores, completar e ajuda da palavra, o trecho `gerador`, e `yield` escrito por engano sugere `produzir`.
 - Tipos com tamanho no editor: o hover mostra o tipo escrito e a faixa (`var cor: byte`, 0 a 255), o completar depois de `:` lista os nove tipos com bits e faixa, a lâmpada troca o tipo de uma constante fora da faixa pelo maior seguinte (e `float` por `double` no W0114), e o realce conhece os nomes no editor web, VS Code, Neovim, Helix, Zed, Sublime, Emacs e tree-sitter.
 
+### Desempenho
+
+- **Máquina de registradores:** os laços que só escrevem números em variáveis locais leem e escrevem direto nos registradores, sem passar pela pilha, e o caminho rápido para antes do próximo evento (limite, observador, ponto de parada), então os contadores de passos continuam exatos.
+- **Valores de 16 bytes**, antes 24: texto e tupla guardam o tamanho junto com a contagem num ponteiro só. Pilha, vetores e tuplas copiam um terço a menos de memória.
+- **Coleções e objetos mais baratos:** vetor com folga na frente (tirar o primeiro não copia o vetor, e a contagem do livro continua igual), dispersão rápida nos dicionários e nos membros das classes, molde dos campos iniciais na criação de objetos e coletor que lê os filhos de cada objeto uma vez só. `estruturas` caiu de 2059 para 452 ms.
+- **No app**, o código nativo e todos os núcleos ligam como no terminal: `fibonacci` foi de 280 para 10 ms.
+- **Comparação com o Java:** `benchmarks/comparacao/java/` tem os 11 programas em Java, e `comparar.py` mostra a coluna dele quando acha `java` e `javac`. Na medição de 17/12 o Gandr ganha do Python em 6 dos 11 e do Java 21 em 4 (`fibonacci`, os dois laços e `textos`); nos outros sete o Java leva de 1,8 a 4,4 vezes menos. Números em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md).
+
+### Site
+
+- A seção de desempenho mostra a medição de 17/12 com o Python e o Java na mesma corrida.
+
 ## 1.0.0 (17 de dezembro de 2026)
 
 A versão 1.0 fecha a fase 3 do roteiro, que o plano marcou como a 1.0, e traz junto tudo o que entrou depois da 0.2.0: as ferramentas de ensino, a IDE, o editor no navegador, as Estruturas de Dados, a plataforma de turmas, a compilação nativa e o site. A 0.2.0 tinha só a linguagem e o terminal (`executar`, `verificar`, `repl` e `explicar`).
