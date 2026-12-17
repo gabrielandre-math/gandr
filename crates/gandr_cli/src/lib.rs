@@ -260,6 +260,24 @@ pub struct Modulo {
     pub nivel_proprio: Option<pacote::NivelProprio>,
 }
 
+impl Modulo {
+    /// Os nomes das classes declaradas no topo do arquivo (exportadas ou não).
+    pub(crate) fn classes_declaradas(&self) -> Vec<String> {
+        use gandr_sintaxe::ast::InstrK;
+        let mut nomes = Vec::new();
+        for i in &self.arvore.instrucoes {
+            let mut tipo = &i.tipo;
+            if let InstrK::Exportar(dentro) = tipo {
+                tipo = &dentro.tipo;
+            }
+            if let InstrK::Classe(c) = tipo {
+                nomes.push(c.nome.nome.clone());
+            }
+        }
+        nomes
+    }
+}
+
 /// Programa de um ou mais arquivos, pronto para rodar (dependências primeiro).
 pub struct Projeto {
     pub modulos: Vec<Modulo>,

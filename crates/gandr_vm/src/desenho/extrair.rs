@@ -41,7 +41,7 @@ pub fn desenhos_do_retrato(r: &Retrato) -> Vec<Desenho> {
 
 /// O desenho do objeto `id` do retrato (uma estrutura marcada, um vetor, uma
 /// tupla, um conjunto ou um dicionário).
-pub(crate) fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
+pub fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
     let mut ctx = Ctx {
         montao: mapa_montao(r),
         formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
