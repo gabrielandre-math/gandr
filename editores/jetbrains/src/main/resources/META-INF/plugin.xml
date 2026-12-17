@@ -10,11 +10,12 @@
           Portugol (<code>.por</code>) e Delégua (<code>.delegua</code>), pela mesma gramática TextMate
           da extensão do VS Code.</li>
       <li>Servidor de linguagem (<code>gandr lsp</code>, pelo LSP4IJ): erros com explicação, autocompletar,
-          ir para a definição, referências, renomear, formatação, dicas no texto e realce semântico.</li>
+          correções e refatorações no Alt+Enter, renomear, ir para a definição, referências, formatação,
+          dicas no texto e realce semântico.</li>
       <li>Configuração de execução: executar, executar passo a passo e rodar os testes.</li>
       <li>Ícone próprio para os arquivos <code>.gandr</code>.</li>
     </ul>
-    <p>Precisa do executável <code>gandr</code> instalado (configurável em Configurações &gt; Ferramentas &gt; Gandr).</p>
+    <p>Funciona no Rider, no IntelliJ IDEA e nas outras IDEs da JetBrains. Precisa do executável <code>gandr</code> instalado (configurável em Configurações &gt; Ferramentas &gt; Gandr).</p>
     ]]></description>
 
     <change-notes><![CDATA[
