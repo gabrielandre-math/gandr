@@ -111,6 +111,118 @@ pub(crate) fn extremo_com_chave(
     Ok(melhor)
 }
 
+/// Conjunto de valores para `distintos`, `união`, `interseção` e `exceto`:
+/// usa o hash quando o valor tem chave e a igualdade da linguagem quando não tem.
+#[derive(Default)]
+struct Vistos {
+    chaves: std::collections::HashSet<Chave>,
+    soltos: Vec<Valor>,
+}
+
+impl Vistos {
+    fn de(vm: &mut Vm, itens: &[Valor]) -> Resultado<Vistos> {
+        let mut v = Vistos::default();
+        for x in itens {
+            v.marcar(vm, x)?;
+        }
+        Ok(v)
+    }
+
+    fn tem(&self, vm: &mut Vm, x: &Valor) -> Resultado<bool> {
+        if let Some(k) = Chave::de(x) {
+            return Ok(self.chaves.contains(&k));
+        }
+        for y in &self.soltos {
+            if vm.igual_valores(y, x)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Marca `x` e diz se ele é novo.
+    fn marcar(&mut self, vm: &mut Vm, x: &Valor) -> Resultado<bool> {
+        if let Some(k) = Chave::de(x) {
+            return Ok(self.chaves.insert(k));
+        }
+        if self.tem(vm, x)? {
+            return Ok(false);
+        }
+        self.soltos.push(x.clone());
+        Ok(true)
+    }
+}
+
+/// Os itens sem repetição (pela chave, quando há uma), na ordem em que aparecem.
+fn distintos(vm: &mut Vm, itens: Vec<Valor>, chave: Option<&Valor>) -> Resultado<Vec<Valor>> {
+    let mut vistos = Vistos::default();
+    let mut r = Vec::new();
+    for x in itens {
+        let k = match chave {
+            Some(f) => vm.chamar(f, std::slice::from_ref(&x))?,
+            None => x.clone(),
+        };
+        if vistos.marcar(vm, &k)? {
+            r.push(x);
+        }
+    }
+    Ok(r)
+}
+
+/// `interseção` (`manter` verdadeiro) e `exceto` (falso), sem repetição.
+fn filtrar_por_outro(vm: &mut Vm, a: &[Valor], manter: bool) -> Resultado<Valor> {
+    let itens = vetor(a, 0)?.borrow().to_vec();
+    let outro = vetor(a, 1)?.borrow().to_vec();
+    let b = Vistos::de(vm, &outro)?;
+    let mut vistos = Vistos::default();
+    let mut r = Vec::new();
+    for x in itens {
+        if b.tem(vm, &x)? == manter && vistos.marcar(vm, &x)? {
+            r.push(x);
+        }
+    }
+    Ok(Valor::vetor(r))
+}
+
+/// `ordenadoPor` e `ordenadoPorDecrescente`: cópia ordenada, estável.
+fn ordenado_por(vm: &mut Vm, a: &[Valor], decrescente: bool) -> Resultado<Valor> {
+    let mut itens = vetor(a, 0)?.borrow().to_vec();
+    let f = funcao(a, 1);
+    if decrescente {
+        // inverte, ordena de forma estável e inverte de novo: os iguais
+        // mantêm a ordem original, como no OrderByDescending
+        itens.reverse();
+        ordenar_com_chave(vm, &mut itens, &f)?;
+        itens.reverse();
+    } else {
+        ordenar_com_chave(vm, &mut itens, &f)?;
+    }
+    Ok(Valor::vetor(itens))
+}
+
+/// Quantos itens do começo passam no teste (para `pegarEnquanto` e `pularEnquanto`).
+fn prefixo(vm: &mut Vm, itens: &[Valor], f: &Valor) -> Resultado<usize> {
+    let mut n = 0;
+    for x in itens {
+        if !chamar_bool(vm, f, x)? {
+            break;
+        }
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Quantidade de `pegar` e `pular`: negativa é erro, maior que o vetor vale o vetor todo.
+fn quantidade(a: &[Valor], tamanho: usize, nome: &str) -> Resultado<usize> {
+    let n = int(a, 1)?;
+    if n < 0 {
+        return Err(invalida(format!(
+            "{nome}: a quantidade não pode ser negativa, mas é {n}"
+        )));
+    }
+    Ok((n as usize).min(tamanho))
+}
+
 fn novo_dic(d: Dic) -> Valor {
     Valor::Dicionario(Rc::new(RefCell::new(d)))
 }
@@ -285,7 +397,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             None => Err(ErroExec::novo("E3010", "inverter de um valor nulo")),
         },
         "filtrarPor" => |vm, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let f = funcao(a, 1);
             let mut r = Vec::new();
             for x in itens {
@@ -296,7 +408,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             Ok(Valor::vetor(r))
         },
         "todosEmCondição" => |vm, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let f = funcao(a, 1);
             for x in &itens {
                 if !chamar_bool(vm, &f, x)? {
@@ -307,7 +419,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "incluído" => |vm, a| {
             let x = funcao(a, 1);
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             for y in &itens {
                 if vm.igual_valores(y, &x)? {
                     return Ok(Valor::Logico(true));
@@ -450,7 +562,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             Ok(Valor::Nulo)
         },
         (Vetor, "buscaBinária") => |vm, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let x = funcao(a, 1);
             let (mut lo, mut hi) = (0usize, itens.len());
             while lo < hi {
@@ -463,8 +575,8 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::Nulo)
         },
-        (Vetor, "únicos") => |vm, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+        (Vetor, "únicos") | (Vetor, "distintos") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let mut r: Vec<Valor> = Vec::new();
             let mut vistos = std::collections::HashSet::new();
             for x in itens {
@@ -490,8 +602,115 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             }
             Ok(Valor::vetor(r))
         },
-        (Vetor, "agrupar") => |vm, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+        (Vetor, "distintosPor") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let f = funcao(a, 1);
+            Ok(Valor::vetor(distintos(vm, itens, Some(&f))?))
+        },
+        (Vetor, "união") => |vm, a| {
+            let mut itens = vetor(a, 0)?.borrow().to_vec();
+            itens.extend(vetor(a, 1)?.borrow().iter().cloned());
+            Ok(Valor::vetor(distintos(vm, itens, None)?))
+        },
+        (Vetor, "interseção") => |vm, a| filtrar_por_outro(vm, a, true),
+        (Vetor, "exceto") => |vm, a| filtrar_por_outro(vm, a, false),
+        (Vetor, "ordenadoPor") => |vm, a| ordenado_por(vm, a, false),
+        (Vetor, "ordenadoPorDecrescente") => |vm, a| ordenado_por(vm, a, true),
+        (Vetor, "pegar") => |_, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let n = quantidade(a, itens.len(), "pegar")?;
+            Ok(Valor::vetor(itens[..n].to_vec()))
+        },
+        (Vetor, "pular") => |_, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let n = quantidade(a, itens.len(), "pular")?;
+            Ok(Valor::vetor(itens[n..].to_vec()))
+        },
+        (Vetor, "pegarEnquanto") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let n = prefixo(vm, &itens, &funcao(a, 1))?;
+            Ok(Valor::vetor(itens[..n].to_vec()))
+        },
+        (Vetor, "pularEnquanto") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let n = prefixo(vm, &itens, &funcao(a, 1))?;
+            Ok(Valor::vetor(itens[n..].to_vec()))
+        },
+        (Vetor, "máximoPor") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            extremo_com_chave(vm, &itens, &funcao(a, 1), true)
+        },
+        (Vetor, "mínimoPor") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            extremo_com_chave(vm, &itens, &funcao(a, 1), false)
+        },
+        (Vetor, "contarQuando") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let f = funcao(a, 1);
+            let mut n = 0;
+            for x in &itens {
+                if chamar_bool(vm, &f, x)? {
+                    n += 1;
+                }
+            }
+            Ok(Valor::Inteiro(n))
+        },
+        (Vetor, "achatar") => |_, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let mut r = Vec::new();
+            for x in itens {
+                match x {
+                    Valor::Vetor(v) => r.extend(v.borrow().iter().cloned()),
+                    outro => r.push(outro),
+                }
+            }
+            Ok(Valor::vetor(r))
+        },
+        (Vetor, "mapearEAchatar") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let f = funcao(a, 1);
+            let mut r = Vec::new();
+            for x in &itens {
+                match vm.chamar(&f, std::slice::from_ref(x))? {
+                    Valor::Vetor(v) => r.extend(v.borrow().iter().cloned()),
+                    outro => {
+                        return Err(tipo_errado(
+                            "mapearEAchatar: a função precisa devolver um vetor",
+                            &outro,
+                        ));
+                    }
+                }
+            }
+            Ok(Valor::vetor(r))
+        },
+        (Vetor, "paraDicionário") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
+            let fk = funcao(a, 1);
+            let fv = funcao(a, 2);
+            let mut d = Dic::default();
+            for x in itens {
+                let k = vm.chamar(&fk, std::slice::from_ref(&x))?;
+                let c = chave_de(&k)?;
+                if d.contem(&c) {
+                    return Err(ErroExec::novo(
+                        "E3012",
+                        format!(
+                            "paraDicionário: a chave `{}` aparece mais de uma vez",
+                            vm.exibir(&k)
+                        ),
+                    )
+                    .sugerindo("para juntar os itens de mesma chave, use `agruparPor`"));
+                }
+                let v = match fv {
+                    Valor::Nulo => x,
+                    _ => vm.chamar(&fv, std::slice::from_ref(&x))?,
+                };
+                d.inserir(c, k, v);
+            }
+            Ok(novo_dic(d))
+        },
+        (Vetor, "agrupar") | (Vetor, "agruparPor") => |vm, a| {
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let f = funcao(a, 1);
             let mut d = Dic::default();
             for x in itens {
@@ -505,14 +724,14 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             Ok(novo_dic(d))
         },
         (Vetor, "janelas") => |_, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let k = positivo(int(a, 1)?, "o tamanho da janela")?;
             Ok(Valor::vetor(
                 itens.windows(k).map(|w| Valor::vetor(w.to_vec())).collect(),
             ))
         },
         (Vetor, "pedaços") => |_, a| {
-            let itens = vetor(a, 0)?.borrow().clone();
+            let itens = vetor(a, 0)?.borrow().to_vec();
             let k = positivo(int(a, 1)?, "o tamanho do pedaço")?;
             Ok(Valor::vetor(
                 itens.chunks(k).map(|w| Valor::vetor(w.to_vec())).collect(),

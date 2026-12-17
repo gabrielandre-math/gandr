@@ -301,6 +301,13 @@ pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
                 ));
             }
         }
+    } else if let Some(resto) = sug.strip_prefix("em Gandr este método se chama ") {
+        if let Some(alvo) = entre_crases(resto) {
+            v.push((
+                format!("Trocar por `{alvo}`"),
+                vec![trocar(alvo.to_string())],
+            ));
+        }
     } else if sug == "para comparar use ==" && atual == "=" {
         v.push(("Trocar `=` por `==`".into(), vec![trocar("==".into())]));
     } else if let Some(real) = sug.strip_prefix("use um real: ") {
@@ -1289,6 +1296,12 @@ mod testes {
                 "tamanh",
                 "você quis dizer `vetor.tamanho`?",
                 "v.tamanho()",
+            ),
+            (
+                "v.Where(x => x > 1)",
+                "Where",
+                "em Gandr este método se chama `filtrar`",
+                "v.filtrar(x => x > 1)",
             ),
             (
                 "escreva(raiz(2));",

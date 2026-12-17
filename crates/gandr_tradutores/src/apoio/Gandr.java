@@ -8076,6 +8076,149 @@ public final class Gandr {
         return d;
     }
 
+    public static <T, K> Map<K, List<T>> vetor_agruparPor(List<T> v, Function<? super T, ? extends K> chave) {
+        return vetor_agrupar(v, chave);
+    }
+
+    public static <T> List<T> vetor_distintos(List<T> v) {
+        return vetor_únicos(v);
+    }
+
+    public static <T> List<T> vetor_distintosPor(List<T> v, Function<? super T, ?> chave) {
+        List<T> r = new ArrayList<>();
+        List<Object> vistos = new ArrayList<>();
+        for (T x : v) {
+            Object k = chave.apply(x);
+            if (!vetor_inclui(vistos, k)) {
+                vistos.add(k);
+                r.add(x);
+            }
+        }
+        return r;
+    }
+
+    public static <T> List<T> vetor_união(List<T> v, List<? extends T> outro) {
+        List<T> r = new ArrayList<>(v);
+        r.addAll(outro);
+        return vetor_únicos(r);
+    }
+
+    public static <T> List<T> vetor_interseção(List<T> v, List<?> outro) {
+        List<T> r = new ArrayList<>();
+        for (T x : v) {
+            if (vetor_inclui(outro, x)) {
+                r.add(x);
+            }
+        }
+        return vetor_únicos(r);
+    }
+
+    public static <T> List<T> vetor_exceto(List<T> v, List<?> outro) {
+        List<T> r = new ArrayList<>();
+        for (T x : v) {
+            if (!vetor_inclui(outro, x)) {
+                r.add(x);
+            }
+        }
+        return vetor_únicos(r);
+    }
+
+    public static <T> List<T> vetor_ordenadoPor(List<T> v, Function<? super T, ?> chave) {
+        return ordenado(v, chave);
+    }
+
+    public static <T> List<T> vetor_ordenadoPorDecrescente(List<T> v, Function<? super T, ?> chave) {
+        List<T> r = new ArrayList<>(v);
+        r.sort((a, b) -> ORDEM.compare(chave.apply(b), chave.apply(a)));
+        return r;
+    }
+
+    private static int quantidade(long n, int tamanho, String nome) {
+        if (n < 0) {
+            throw new ErroDeValor(nome + ": a quantidade não pode ser negativa, mas é " + n);
+        }
+        return (int) Math.min(n, tamanho);
+    }
+
+    public static <T> List<T> vetor_pegar(List<T> v, long n) {
+        return new ArrayList<>(v.subList(0, quantidade(n, v.size(), "pegar")));
+    }
+
+    public static <T> List<T> vetor_pular(List<T> v, long n) {
+        return new ArrayList<>(v.subList(quantidade(n, v.size(), "pular"), v.size()));
+    }
+
+    private static <T> int prefixo(List<T> v, Function<? super T, Boolean> f) {
+        int n = 0;
+        while (n < v.size() && f.apply(v.get(n))) {
+            n++;
+        }
+        return n;
+    }
+
+    public static <T> List<T> vetor_pegarEnquanto(List<T> v, Function<? super T, Boolean> f) {
+        return new ArrayList<>(v.subList(0, prefixo(v, f)));
+    }
+
+    public static <T> List<T> vetor_pularEnquanto(List<T> v, Function<? super T, Boolean> f) {
+        return new ArrayList<>(v.subList(prefixo(v, f), v.size()));
+    }
+
+    public static <T> T vetor_máximoPor(List<T> v, Function<? super T, ?> chave) {
+        return extremoPorChave(v, chave, true);
+    }
+
+    public static <T> T vetor_mínimoPor(List<T> v, Function<? super T, ?> chave) {
+        return extremoPorChave(v, chave, false);
+    }
+
+    public static <T> long vetor_contarQuando(List<T> v, Function<? super T, Boolean> f) {
+        long n = 0;
+        for (T x : v) {
+            if (f.apply(x)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    public static List<Object> vetor_achatar(List<?> v) {
+        List<Object> r = new ArrayList<>();
+        for (Object x : v) {
+            if (x instanceof List<?> l) {
+                r.addAll(l);
+            } else {
+                r.add(x);
+            }
+        }
+        return r;
+    }
+
+    public static <T, U> List<U> vetor_mapearEAchatar(List<T> v, Function<? super T, ? extends List<? extends U>> f) {
+        List<U> r = new ArrayList<>();
+        for (T x : v) {
+            r.addAll(f.apply(x));
+        }
+        return r;
+    }
+
+    public static <T, K> Map<K, T> vetor_paraDicionário(List<T> v, Function<? super T, ? extends K> chave) {
+        return vetor_paraDicionário(v, chave, x -> x);
+    }
+
+    public static <T, K, V> Map<K, V> vetor_paraDicionário(
+            List<T> v, Function<? super T, ? extends K> chave, Function<? super T, ? extends V> valor) {
+        Map<K, V> d = new LinkedHashMap<>();
+        for (T x : v) {
+            K k = chave.apply(x);
+            if (d.containsKey(k)) {
+                throw new ErroDeValor("paraDicionário: a chave `" + texto(k) + "` aparece mais de uma vez");
+            }
+            d.put(k, valor.apply(x));
+        }
+        return d;
+    }
+
     public static <T> List<List<T>> vetor_janelas(List<T> v, long n) {
         List<List<T>> r = new ArrayList<>();
         for (int i = 0; i + n <= v.size(); i++) {
