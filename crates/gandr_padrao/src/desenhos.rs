@@ -2,7 +2,7 @@
 //! e `destacar(estrutura, rótulo, valor)`. O motor do desenho está em
 //! `gandr_vm::desenho`.
 
-use std::rc::Rc;
+use gandr_vm::Txt;
 
 use gandr_diagnosticos::sem_acentos;
 use gandr_vm::{ErroExec, FnNativa, Valor};
@@ -44,10 +44,10 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "destacar" => |vm, a| {
             let estrutura = a.first().cloned().unwrap_or(Valor::Nulo);
-            let rotulo: Rc<str> = match a.get(1) {
+            let rotulo: Txt = match a.get(1) {
                 Some(Valor::Texto(t)) => t.clone(),
-                Some(outro) => Rc::from(vm.exibir(outro)),
-                None => Rc::from("destaque"),
+                Some(outro) => Txt::from(vm.exibir(outro)),
+                None => Txt::from("destaque"),
             };
             let valor = a.get(2).cloned().unwrap_or(Valor::Nulo);
             if !gandr_vm::desenho::desenhavel(&estrutura) {
