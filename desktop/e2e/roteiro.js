@@ -373,6 +373,26 @@
     confere($('#bigoNotas') && $('#bigoNotas').textContent.includes('vetor()'), 'a nota diz que vetor() é da biblioteca e não conta');
     $('#bigoFuncoes').scrollIntoView({ block: 'center' });
     await capturar('19-bigo-merge-sort');
+
+    // 11. Big O, comparar funções: as quatro que dá para medir no mesmo
+    // gráfico, com a análise (expoente, R², cruzamento e projeção).
+    $('.painel-bigo').scrollTop = 0;
+    $('#bigoModo-comparar').click();
+    await esperar(() => $('#btCompararBigO') && !$('#btCompararBigO').disabled, 15000, 'o botão de comparar');
+    confere(document.querySelectorAll('#bigoEscolha input:checked').length === 4, 'as quatro funções que dá para medir vêm marcadas');
+    $('#btCompararBigO').click();
+    await esperar(() => $('#bigoConclusoes') && !$('#btCompararBigO').disabled, 240000, 'a comparação das quatro funções');
+    confere(document.querySelectorAll('.bigo-grafico path.bigo-linha').length === 4, 'o gráfico tem uma curva por função');
+    confere(document.querySelectorAll('.bigo-grafico .bigo-marca').length >= 1, 'o gráfico marca onde a inserção e a intercalação se cruzam');
+    const conclusoes = $('#bigoConclusoes').textContent;
+    confere(/Até n ≈ \d+, ordenarPorInsercao faz menos operações que ordenarPorIntercalacao/.test(conclusoes), 'a conclusão diz até onde a inserção ganha', conclusoes.slice(0, 200));
+    await capturar('20-bigo-comparar-claro');
+    $('#btTema').click();
+    await capturar('21-bigo-comparar-escuro');
+    $('#bigoAnalise').scrollIntoView({ block: 'start' });
+    await capturar('22-bigo-analise-escuro');
+    $('#btTema').click();
+    $('#bigoModo-uma').click();
   } catch (e) {
     confere(false, 'o roteiro parou', e && e.message ? e.message : String(e));
     linhas.push(`saída: ${JSON.stringify(saida())}`);

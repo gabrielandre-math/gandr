@@ -63,6 +63,8 @@ jobs:
         run: node web/testes/aprender.mjs
       - name: Ajuda da IA e modo prova
         run: node web/testes/ia.mjs
+      - name: Big O, análise e comparar funções
+        run: node web/testes/bigo.mjs
       - name: Animação e som ao digitar
         run: node web/testes/digitacao.mjs
       - name: Editor com o servidor de linguagem
