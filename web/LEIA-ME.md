@@ -36,8 +36,12 @@ O que o editor faz:
   atribuições e acessos, mostra o gráfico em escala logarítmica, a ordem
   ajustada de cada caso e as operações de cada função chamada, e põe ao lado o
   palpite pela leitura dos laços. Para outros tipos de parâmetro o aluno
-  escreve `entradaNome(n, ordem)`, que devolve a entrada de tamanho n. As
-  operações são `complexidadeFuncoes` e `complexidadeMedir`;
+  escreve `entradaNome(n, ordem)`, que devolve a entrada de tamanho n. Em
+  Comparar funções, até seis funções são medidas com a mesma entrada e
+  desenhadas no mesmo gráfico, com a análise: expoente k (inclinação na
+  escala logarítmica), R² da ordem ajustada, quanto as operações crescem
+  quando n cresce 10 vezes, onde as curvas se cruzam e a projeção para
+  n = 1 milhão. As operações são `complexidadeFuncoes` e `complexidadeMedir`;
 - desenha as estruturas de dados: `desenhar(valor)` vira uma figura na Saída e
   as classes com `@visualizar` aparecem desenhadas no painel Memória a cada
   passo (veja Desenhos das estruturas);
