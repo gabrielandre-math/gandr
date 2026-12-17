@@ -437,8 +437,8 @@
 
           <div class="desempenho-grade">
             <div class="medida medida-grande" data-surgir>
-              <span class="medida-valor">44<small>x</small></span>
-              <span class="medida-rotulo">mais rápido que o Python 3.13 num laço <code>enquanto</code> de 10 milhões de voltas: 18 ms contra 798 ms, com a mesma saída e a mesma contagem de passos do interpretador</span>
+              <span class="medida-valor">35<small>x</small></span>
+              <span class="medida-rotulo">mais rápido que o Python 3.13 num laço <code>enquanto</code> de 10 milhões de voltas: 25 ms contra 895 ms (o Java 21 leva 58 ms), com a mesma saída e a mesma contagem de passos do interpretador</span>
             </div>
             <div class="medida" data-surgir>
               <span class="medida-valor">3<small> ms</small></span>
@@ -449,15 +449,15 @@
               <span class="medida-rotulo">o executável inteiro, com compilação nativa, servidor de linguagem, depurador, corretor e 12 dialetos</span>
             </div>
             <div class="medida" data-surgir>
-              <span class="medida-valor">12<small> ms</small></span>
-              <span class="medida-rotulo">para o Fibonacci recursivo de 30, que leva 103 ms no Python 3.13 e 226 ms no interpretador do próprio Gandr</span>
+              <span class="medida-valor">14<small> ms</small></span>
+              <span class="medida-rotulo">para o Fibonacci recursivo de 30, que leva 130 ms no Python 3.13 e 44 ms no Java 21, contando subir a JVM</span>
             </div>
           </div>
 
           <div class="grafico" data-surgir>
             <div class="grafico-cabeca">
-              <h3>Os 11 programas de <code>benchmarks/</code> no Gandr e no Python 3.13, com o mesmo algoritmo e a mesma saída, no tempo que cada um levou</h3>
-              <p class="grafico-legenda"><span class="leg leg-antes"></span>Python <span class="leg leg-depois"></span>Gandr</p>
+              <h3>Os 11 programas de <code>benchmarks/</code> no Gandr, no Python 3.13 e no Java 21, com o mesmo algoritmo e a mesma saída, no tempo que cada um levou</h3>
+              <p class="grafico-legenda"><span class="leg leg-antes"></span>Python <span class="leg leg-java"></span>Java <span class="leg leg-depois"></span>Gandr</p>
             </div>
             <div class="corrida-barra">
               <span class="corrida-relogio" aria-hidden="true">0 ms</span>
@@ -466,18 +466,18 @@
                 Rodar de novo
               </button>
             </div>
-            <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, Python e Gandr"></div>
+            <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, Python, Java e Gandr"></div>
             <p class="nota">
-              Onde o trecho que mais roda é numérico, a compilação nativa deixa o Gandr de 8 a 44 vezes mais rápido que o
-              Python, e na ordenação ele ganha por 1,6 vez. Nos métodos de objeto os dois empatam. Com campos de objeto,
-              funções passadas a <code>mapear</code> e <code>filtrar</code>, textos, dicionários e o coletor de memória, o
-              Python ainda vence, de 1,3 a 3,6 vezes.
+              O Gandr ganha do Python em 6 dos 11 programas: de 34 a 36 vezes nos laços, 9 vezes no Fibonacci e de 1,2 a
+              1,8 vez na ordenação, nas estruturas e nos métodos de objeto. Do Java ele ganha em 4: os dois laços, o
+              Fibonacci e os textos. Nos outros sete o Java leva de 1,8 a 4,4 vezes menos, porque os laços que percorrem
+              vetores de objetos, leem campos e chamam métodos ainda rodam no interpretador e não viram código nativo.
             </p>
             <p class="nota nota-metodo">
-              Linux x64, Intel Xeon 2,1 GHz com 4 núcleos, Python 3.13.18 e o Gandr da main de 16/12/2026. Menor tempo de
-              7 execuções, cada uma num processo novo, contando abrir e compilar o programa; a saída das duas linguagens é
-              conferida com o arquivo <code>.saida</code>. Para reproduzir:
-              <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/comparar.py">benchmarks/comparar.py --rodadas 7</a>.
+              Linux x64, Intel Xeon 2,1 GHz com 4 núcleos, Python 3.13.18, OpenJDK 21 e o Gandr da main de 17/12/2026.
+              Menor tempo de 5 execuções, cada uma num processo novo, contando abrir e compilar o programa (no Java, subir a
+              JVM); a saída das três linguagens é conferida com o arquivo <code>.saida</code>. Para reproduzir:
+              <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/comparar.py">benchmarks/comparar.py --rodadas 5</a>.
               Histórico e método em
               <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">benchmarks/RESULTADOS.md</a>.
             </p>
@@ -642,8 +642,8 @@
             <li data-surgir>
               <span class="roteiro-estado">próximo passo</span>
               <div>
-                <h3>Máquina de registradores</h3>
-                <p>Com campos de objeto, dicionários, textos e o coletor de memória, o Python ainda é mais rápido. A próxima etapa de desempenho troca a máquina virtual por uma de registradores, com valores compactos.</p>
+                <h3>Objetos no código nativo</h3>
+                <p>A máquina de registradores e os valores de 16 bytes já estão na main. Falta compilar para código nativo o laço que percorre um vetor de objetos, lê e escreve campos e chama métodos, contando os mesmos eventos do coletor. É aí que o Java ainda vence.</p>
               </div>
             </li>
           </ol>

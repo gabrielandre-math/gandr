@@ -1,7 +1,7 @@
 erro[E2031]: `saldo` é protegido em `Conta`
   --> conta.gandr:31:11
    |
-31 | escreva(p.saldo)
+31 | escreva(p.saldo);
    |           ^^^^^ membro protegido
    |
    = explicação: só `Conta` e as classes que herdam dela podem usá-lo
