@@ -334,7 +334,7 @@ variam alguns ms entre rodadas; o tempo deles é quase todo abrir e
 compilar o programa.
 
 O Gandr ganha do Java em `fibonacci`, nos dois laços e em `textos`, e do
-Python em 6 dos 11. Onde perde, o tempo vai para as coleções e os objetos
+Python em 5 dos 11. Onde perde, o tempo vai para as coleções e os objetos
 fora do código nativo:
 
 - `estruturas` usa `removerPrimeiro` num vetor, que copia o vetor inteiro a
