@@ -7,7 +7,7 @@
 import { EditorState, StateEffect, StateField, RangeSet, RangeSetBuilder, type Extension, type Text } from '@codemirror/state';
 import {
   EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
-  rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, gutter, GutterMarker, type ViewUpdate, type DecorationSet,
+  rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, gutter, GutterMarker, showPanel, type Panel, type ViewUpdate, type DecorationSet,
 } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { indentOnInput, bracketMatching, foldGutter, foldKeymap, indentUnit } from '@codemirror/language';
@@ -66,28 +66,71 @@ const campoPasso = StateField.define<{ linha: number | null; deco: DecorationSet
 
 // ----- linhas marcadas para parar (o "continuar até a próxima parada") ---------------------
 
+/**
+ * O que uma parada pede além da linha: só parar quando a condição der
+ * verdadeiro, só a partir de certa passagem (`3`, `>= 3`, `== 3`, `% 2`) ou,
+ * com mensagem de registro, escrever a mensagem e seguir sem parar.
+ */
+export interface OpcoesParada {
+  condicao?: string;
+  contagem?: string;
+  registro?: string;
+}
+
+function limpar(op: OpcoesParada): OpcoesParada {
+  const r: OpcoesParada = {};
+  for (const k of ['condicao', 'contagem', 'registro'] as const) {
+    const v = op[k]?.trim();
+    if (v) r[k] = v;
+  }
+  return r;
+}
+
+/** Texto curto que explica a parada, para o título da marca. */
+function descreverParada(op: OpcoesParada): string {
+  const partes: string[] = [];
+  if (op.condicao) partes.push(`quando ${op.condicao}`);
+  if (op.contagem) partes.push(`na passagem ${op.contagem}`);
+  if (op.registro) return `Registra "${op.registro}"${partes.length ? ` ${partes.join(', ')}` : ''} sem parar. Botão direito edita.`;
+  return partes.length ? `Para ${partes.join(', ')}. Botão direito edita.` : 'Para aqui. Botão direito põe condição, contagem ou registro.';
+}
+
 class MarcaParada extends GutterMarker {
+  constructor(readonly op: OpcoesParada) {
+    super();
+  }
+  eq(o: GutterMarker) {
+    return o instanceof MarcaParada && o.op.condicao === this.op.condicao && o.op.contagem === this.op.contagem && o.op.registro === this.op.registro;
+  }
   toDOM() {
     const s = document.createElement('span');
-    s.className = 'cm-parada-marca';
+    s.className = 'cm-parada-marca' + (this.op.registro ? ' registro' : this.op.condicao || this.op.contagem ? ' condicional' : '');
+    s.title = descreverParada(this.op);
     return s;
   }
 }
-const marcaParada = new MarcaParada();
+const marcaParada = new MarcaParada({});
 /** Liga ou desliga a parada da linha que começa nesta posição. */
 const alternarParadaEfeito = StateEffect.define<number>();
+/** Põe (ou troca) a parada da linha que começa em `pos`; `op` nulo tira. */
+const definirParadaEfeito = StateEffect.define<{ pos: number; op: OpcoesParada | null }>();
 
-const campoParadas = StateField.define<RangeSet<GutterMarker>>({
+const campoParadas = StateField.define<RangeSet<MarcaParada>>({
   create: () => RangeSet.empty,
   update(set, tr) {
     let r = set.map(tr.changes);
     for (const e of tr.effects) {
-      if (!e.is(alternarParadaEfeito)) continue;
-      let tem = false;
-      r.between(e.value, e.value, (de) => {
-        if (de === e.value) tem = true;
-      });
-      r = tem ? r.update({ filter: (de) => de !== e.value }) : r.update({ add: [marcaParada.range(e.value)] });
+      if (e.is(alternarParadaEfeito)) {
+        let tem = false;
+        r.between(e.value, e.value, (de) => {
+          if (de === e.value) tem = true;
+        });
+        r = tem ? r.update({ filter: (de) => de !== e.value }) : r.update({ add: [marcaParada.range(e.value)] });
+      } else if (e.is(definirParadaEfeito)) {
+        const { pos, op } = e.value;
+        r = r.update({ filter: (de) => de !== pos });
+        if (op) r = r.update({ add: [new MarcaParada(limpar(op)).range(pos)] });
+      }
     }
     return r;
   },
@@ -97,13 +140,105 @@ function alternarNaLinha(v: EditorView, inicio: number) {
   v.dispatch({ effects: alternarParadaEfeito.of(v.state.doc.lineAt(inicio).from) });
 }
 
+/** As opções da parada da linha que começa em `pos` (nulo: a linha não tem parada). */
+function opcoesNaLinha(estado: EditorState, pos: number): OpcoesParada | null {
+  let achado: OpcoesParada | null = null;
+  estado.field(campoParadas, false)?.between(pos, pos, (de, _ate, m) => {
+    if (de === pos) achado = m.op;
+  });
+  return achado;
+}
+
+// o editor de uma parada: um painel embaixo, como o de renomear
+const editarParadaEfeito = StateEffect.define<number | null>();
+const campoEditarParada = StateField.define<number | null>({
+  create: () => null,
+  update(v, tr) {
+    for (const e of tr.effects) if (e.is(editarParadaEfeito)) return e.value;
+    return v === null ? null : tr.changes.mapPos(v);
+  },
+  provide: (f) => showPanel.from(f, (pos) => (pos === null ? null : (view) => painelParada(view, pos))),
+});
+
+function painelParada(view: EditorView, pos: number): Panel {
+  const linha = view.state.doc.lineAt(pos).number;
+  const op = opcoesNaLinha(view.state, view.state.doc.line(linha).from) ?? {};
+  const dom = document.createElement('form');
+  dom.className = 'sem-renomear editar-parada';
+  const titulo = document.createElement('span');
+  titulo.className = 'editar-parada-titulo';
+  titulo.textContent = `Parada da linha ${linha}`;
+  const campo = (rotulo: string, valor: string | undefined, dica: string) => {
+    const l = document.createElement('label');
+    l.textContent = rotulo;
+    const c = document.createElement('input');
+    c.value = valor ?? '';
+    c.placeholder = dica;
+    c.spellcheck = false;
+    c.setAttribute('autocapitalize', 'off');
+    l.append(c);
+    return { l, c };
+  };
+  const cond = campo('Condição', op.condicao, 'i == 3 e total > 10');
+  const cont = campo('Passagem', op.contagem, '3, >= 3 ou % 2');
+  const reg = campo('Registro', op.registro, 'i = {i}');
+  cont.c.style.minWidth = '90px';
+  cont.c.style.width = '90px';
+  const dica = document.createElement('span');
+  dica.className = 'sem-renomear-dica';
+  dica.textContent = 'Com registro, escreve a mensagem e não para. Enter guarda, Esc fecha.';
+  const tirar = document.createElement('button');
+  tirar.type = 'button';
+  tirar.className = 'editar-parada-tirar';
+  tirar.textContent = 'Tirar parada';
+  dom.append(titulo, cond.l, cont.l, reg.l, tirar, dica);
+  const fechar = () => {
+    view.dispatch({ effects: editarParadaEfeito.of(null) });
+    view.focus();
+  };
+  const inicio = () => view.state.doc.lineAt(view.state.field(campoEditarParada) ?? pos).from;
+  dom.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      fechar();
+    }
+  });
+  tirar.addEventListener('click', () => {
+    view.dispatch({ effects: [definirParadaEfeito.of({ pos: inicio(), op: null }), editarParadaEfeito.of(null)] });
+    view.focus();
+  });
+  dom.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const novo = { condicao: cond.c.value, contagem: cont.c.value, registro: reg.c.value };
+    const contagem = novo.contagem.trim();
+    if (contagem && !/^(>=|==|>|=|%)?\s*\d+$/.test(contagem)) {
+      dica.className = 'sem-renomear-erro';
+      dica.textContent = 'A passagem é um número, ou >= 3, == 3, > 3 ou % 2.';
+      return;
+    }
+    view.dispatch({ effects: [definirParadaEfeito.of({ pos: inicio(), op: novo }), editarParadaEfeito.of(null)] });
+    view.focus();
+  });
+  return {
+    dom,
+    top: false,
+    mount: () => cond.c.focus(),
+  };
+}
+
 const calhaParadas = gutter({
   class: 'cm-paradas',
   markers: (v) => v.state.field(campoParadas),
   initialSpacer: () => marcaParada,
   domEventHandlers: {
-    mousedown(v, linha) {
+    mousedown(v, linha, ev) {
+      if ((ev as MouseEvent).button !== 0) return false;
       alternarNaLinha(v, linha.from);
+      return true;
+    },
+    contextmenu(v, linha, ev) {
+      ev.preventDefault();
+      v.dispatch({ effects: editarParadaEfeito.of(linha.from) });
       return true;
     },
   },
@@ -111,11 +246,16 @@ const calhaParadas = gutter({
 
 /** As linhas (a partir de 1) marcadas para parar neste estado do editor. */
 export function paradasDe(estado: EditorState): number[] {
-  const linhas = new Set<number>();
+  return paradasComOpcoesDe(estado).map((p) => p.linha);
+}
+
+/** As paradas deste estado do editor, com a linha (a partir de 1) e as opções. */
+export function paradasComOpcoesDe(estado: EditorState): ({ linha: number } & OpcoesParada)[] {
+  const porLinha = new Map<number, OpcoesParada>();
   const it = estado.field(campoParadas, false)?.iter();
   if (!it) return [];
-  for (; it.value; it.next()) linhas.add(estado.doc.lineAt(it.from).number);
-  return [...linhas].sort((a, b) => a - b);
+  for (; it.value; it.next()) porLinha.set(estado.doc.lineAt(it.from).number, it.value.op);
+  return [...porLinha].sort((a, b) => a[0] - b[0]).map(([linha, op]) => ({ linha, ...op }));
 }
 
 /** Liga ou desliga a parada da linha (sem linha: a do cursor). */
@@ -124,6 +264,14 @@ export function alternarParada(linha?: number) {
   const doc = view.state.doc;
   const pos = linha ? doc.line(Math.max(1, Math.min(linha, doc.lines))).from : view.state.selection.main.head;
   alternarNaLinha(view, pos);
+}
+
+/** Abre o editor da parada da linha (sem linha: a do cursor): condição, passagem e registro. */
+export function editarParada(linha?: number) {
+  if (!view) return;
+  const doc = view.state.doc;
+  const pos = linha ? doc.line(Math.max(1, Math.min(linha, doc.lines))).from : doc.lineAt(view.state.selection.main.head).from;
+  view.dispatch({ effects: editarParadaEfeito.of(pos) });
 }
 
 // ----- mensagem no fim da linha -----------------------------------------------------------
@@ -291,7 +439,11 @@ function extensoes(): Extension[] {
     campoPasso,
     campoMarcas,
     campoParadas,
-    keymap.of([{ key: 'F9', run: (v) => { alternarNaLinha(v, v.state.selection.main.head); return true; } }]),
+    campoEditarParada,
+    keymap.of([
+      { key: 'F9', run: (v) => { alternarNaLinha(v, v.state.selection.main.head); return true; } },
+      { key: 'Shift-F9', run: (v) => { v.dispatch({ effects: editarParadaEfeito.of(v.state.doc.lineAt(v.state.selection.main.head).from) }); return true; } },
+    ]),
     regua,
     explicarNaSelecao({ aoFlutuar: (f) => ganchos?.aoFlutuar?.(f), aoEsc: () => ganchos?.aoEsc?.() ?? false }),
     digitacao(),
@@ -527,4 +679,4 @@ export { ligarDicasNoCodigo, ligarMudarAssinatura, type ModoAcoes } from './recu
 export type { Flutuante } from './selecao';
 export { definirTrechos } from './semantica';
 
-export { ligarSemantica, mudancasDe, type Semantica, type TrocaLsp, type IntervaloLsp } from './semantica';
+export { ligarSemantica, definirAvaliador, mudancasDe, type Semantica, type TrocaLsp, type IntervaloLsp } from './semantica';

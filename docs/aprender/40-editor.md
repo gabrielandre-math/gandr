@@ -18,10 +18,17 @@ Explicar.
 
 ## Passo a passo
 
-`F8` avança uma instrução e `F9` volta. A linha atual fica marcada, as
+As setas avançam e voltam um passo. A linha atual fica marcada, as
 variáveis aparecem no painel ao lado e o teste de mesa monta a tabela com o
 valor de cada variável a cada passo. A linha do tempo embaixo deixa pular
 para qualquer momento da execução.
+
+`F9` marca uma parada na linha do cursor (ou clique ao lado do número) e `F8`
+vai até a próxima; `Shift+F8` volta. Com o botão direito na marca, ou
+`Shift+F9`, a parada ganha uma condição (`i == 3`), a passagem em que vale
+(`>= 3`) ou uma mensagem de registro (`i = {i}`), que escreve sem parar. Em
+Observar, no painel de memória, as expressões que você escrever mostram o
+valor a cada passo, e o mouse parado num nome mostra o valor dele.
 
 ## Memória
 

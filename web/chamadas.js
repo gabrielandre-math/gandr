@@ -67,9 +67,17 @@
     // o quadro com todos os fluxogramas: tenho são as chaves dos desenhos
     // que a página já tem (o svg delas não volta)
     viagemFluxos: (passo, tenho) => chamada('viagem_fluxos', [(tenho || []).join('\n')], [n(passo)]),
-    // próxima parada (linha marcada ou pausar()); alvos: [{linha, arquivo}]
+    // próxima parada (linha marcada ou pausar()); alvos: [{linha, arquivo,
+    // condicao?, contagem?, registro?}]; volta também as mensagens dos
+    // pontos de registro do caminho
     viagemProcurar: (de, paraTras, alvos) =>
-      chamada('viagem_procurar', [(alvos || []).map((a) => `${a.linha}\t${a.arquivo}`).join('\n')], [n(de), paraTras ? 1 : 0]),
+      chamada(
+        'viagem_procurar',
+        [(alvos || []).map((a) => [a.linha, a.arquivo, a.condicao, a.contagem, a.registro].map((x) => String(x ?? '').replace(/[\t\n]/g, ' ')).join('\t')).join('\n')],
+        [n(de), paraTras ? 1 : 0],
+      ),
+    // o valor de expressões no passo (observação e valor sob o mouse)
+    viagemAvaliar: (passo, expressoes) => chamada('viagem_avaliar', [(expressoes || []).map((e) => String(e).replace(/\n/g, ' ')).join('\n')], [n(passo)]),
     viagemFechar: () => chamada('viagem_fechar', []),
     // `leia` interativo. opcoes: { respostas (linhas já respondidas), pedirLinha
     // (quem responde aos pedidos; sem ela o programa não pergunta), semente,

@@ -45,7 +45,8 @@
 //! | `viagem_csv` | (nada) |
 //! | `viagem_fluxo` | função (vazia: a que está rodando), chave do desenho que a página já tem, passo (`f64`) |
 //! | `viagem_fluxos` | chaves dos desenhos que a página já tem (uma por linha), passo (`f64`) |
-//! | `viagem_procurar` | linhas marcadas (`linha\tarquivo` por linha), passo de partida (`f64`), para trás (`f64`, 1 = sim) |
+//! | `viagem_procurar` | linhas marcadas (`linha\tarquivo`, e opcionais `\tcondição\tcontagem\tregistro`, por linha), passo de partida (`f64`), para trás (`f64`, 1 = sim) |
+//! | `viagem_avaliar` | expressões (uma por linha), passo (`f64`) |
 //! | `viagem_fechar` | (nada; responde `{}`) |
 //! | `arvore_chamadas` | projeto, entrada, máximo de chamadas (`f64`) |
 //! | `complexidade_funcoes` | projeto |
@@ -471,6 +472,13 @@ pub unsafe extern "C" fn viagem_procurar(a: *const u8, an: usize, de: f64, tras:
         tras >= 1.0,
         &texto(a, an),
     ))
+}
+
+/// # Safety
+/// `(e, en)` precisa apontar para `en` bytes válidos.
+#[no_mangle]
+pub unsafe extern "C" fn viagem_avaliar(e: *const u8, en: usize, passo: f64) -> *mut u8 {
+    responder_json(crate::viagem_avaliar(indice(passo), &texto(e, en)))
 }
 
 #[no_mangle]
