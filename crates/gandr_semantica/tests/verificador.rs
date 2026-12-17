@@ -290,3 +290,67 @@ fn limites_dos_tipos_com_tamanho() {
     );
     tem("var x: Byte = 1;\nescreva(x);", "E2013");
 }
+
+#[test]
+fn objetos_da_biblioteca_tem_tipo() {
+    use gandr_semantica::nativas::Receptor;
+    let abrir = "importar arquivos;\nvar f = arquivos.abrir(\"a.txt\");\nescreva(f);";
+    assert_eq!(tipo_global(abrir, "f"), Tipo::Nativo(Receptor::Arquivo));
+    let r = "var r = regex(\"\\\\d+\");\nescreva(r);";
+    assert_eq!(tipo_global(r, "r"), Tipo::Nativo(Receptor::Regex));
+    let lit = "var r = r/\\d+/;\nescreva(r);";
+    assert_eq!(tipo_global(lit, "r"), Tipo::Nativo(Receptor::Regex));
+    let m = "var m = \"a1\".buscar(\"\\\\d\");\nescreva(m);";
+    assert_eq!(
+        tipo_global(m, "m"),
+        Tipo::Opcional(Box::new(Tipo::Nativo(Receptor::Correspondencia)))
+    );
+    // a anotação aceita o nome do objeto, com ou sem acento
+    sem_erros("importar arquivos;\nvar f: Arquivo = arquivos.abrir(\"a.txt\");\nf.fechar();");
+    sem_erros("importar tempo;\nvar d: Duração = tempo.duração(horas: 1);\nescreva(d);");
+}
+
+#[test]
+fn metodos_da_biblioteca_sao_conferidos() {
+    let base = "importar arquivos;\nvar f = arquivos.abrir(\"a.txt\", \"e\");\n";
+    // aridade
+    tem(&format!("{base}f.escrever(1, 2);"), "E2006");
+    // método que não existe
+    tem(&format!("{base}f.escreve(1);"), "E2009");
+    // o retorno tem tipo: lerLinha devolve texto
+    tem(&format!("{base}var n: inteiro = f.lerTudo();"), "E2003");
+    // tendo aceita objetos com finalizar()
+    sem_erros("importar arquivos;\ntendo arquivos.abrir(\"a.txt\") como f {\n    escreva(f.lerTudo());\n}");
+    // um objeto sem finalizar() não serve ao tendo
+    tem(
+        "var r = regex(\"a\");\ntendo r como x {\n    escreva(x);\n}",
+        "E2009",
+    );
+}
+
+#[test]
+fn correspondencia_pode_ser_nula() {
+    let m = "var m = \"a1\".buscar(\"\\\\d\");\n";
+    tem(&format!("{m}escreva(m.texto());"), "E2009");
+    sem_erros(&format!("{m}escreva(m!.texto());"));
+    sem_erros(&format!("{m}se m != nulo {{\n    escreva(m.texto());\n}}"));
+}
+
+#[test]
+fn tabela_series_campos_e_comparacoes() {
+    let t = "importar dados;\nvar t = dados.tabela({\"a\": [1, 2]});\n";
+    sem_erros(&format!(
+        "{t}var s = t[\"a\"];\nescreva(s.soma(), t[0][\"a\"], t[[\"a\"]]);\nt[\"b\"] = [3, 4];\npara cada linha em t {{\n    escreva(linha[\"a\"]);\n}}"
+    ));
+    tem(&format!("{t}t[0] = [1];"), "E2012");
+    tem("var r = regex(\"a\");\nescreva(r[0]);", "E2012");
+    // campos da resposta
+    sem_erros("importar rede;\nfunção f(r: Resposta): inteiro {\n    se r.ok {\n        escreva(r.corpo);\n    }\n    retornar r.estado;\n}\nescreva(f);");
+    tem(
+        "importar rede;\nfunção f(r: Resposta): texto {\n    retornar r.estado;\n}\nescreva(f);",
+        "E2004",
+    );
+    // datas, durações e frações se comparam entre si
+    sem_erros("importar tempo;\nvar a = tempo.duração(horas: 1);\nvar b = tempo.duração(horas: 2);\nescreva(a < b);");
+    tem("importar tempo;\nvar a = tempo.duração(horas: 1);\nvar b = tempo.dataHora();\nescreva(a < b);", "E2005");
+}

@@ -292,7 +292,7 @@ tendo rede.ouvir({porta}) como srv {{
     escreva(srv.porta());
     var c = srv.aceitar();
     var pedido = c.lerLinha();
-    c.escreverLinha("recebi " + pedido);
+    c.escreverLinha("recebi " + (pedido ?? ""));
     c.fechar();
     escreva(pedido, c.fechada());
 }}
