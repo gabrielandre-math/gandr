@@ -51,6 +51,25 @@ impl Emissor<'_> {
     }
 
     pub fn ex(&mut self, e: &Expr) -> (String, u8) {
+        let (s, p) = self.ex_com_real(e);
+        match self.a.faixas_valor.get(&e.id).copied() {
+            Some(f) => (self.com_faixa(f, s), P_PRIM),
+            None => (s, p),
+        }
+    }
+
+    /// `gandr.confere_faixa("byte", v)`: o apoio confere a faixa do tipo com
+    /// tamanho antes de guardar, como a máquina do Gandr (erro E3026).
+    pub fn com_faixa(&self, f: gandr_diagnosticos::numeros::Faixa, s: String) -> String {
+        let nome = f.largura.nome();
+        if f.profundidade == 0 {
+            format!("gandr.confere_faixa(\"{nome}\", {s})")
+        } else {
+            format!("gandr.confere_faixa(\"{nome}\", {s}, {})", f.profundidade)
+        }
+    }
+
+    fn ex_com_real(&mut self, e: &Expr) -> (String, u8) {
         let (s, p) = self.ex_cru(e);
         if self.a.para_real.contains(&e.id) && matches!(self.tipo(e), Tipo::Inteiro | Tipo::Grande)
         {
@@ -389,6 +408,17 @@ impl Emissor<'_> {
     /// Uma função da biblioteca usada como valor ou chamada.
     fn nativa_valor(&mut self, i: u32, span: gandr_diagnosticos::Span) -> String {
         let nome = NATIVAS[i as usize].nome;
+        if let Some(v) = self.limite_de_tipo(nome) {
+            return v;
+        }
+        if gandr_diagnosticos::numeros::Largura::do_nome(nome).is_some() {
+            // `byte(x)` como valor: uma função que converte e confere
+            return if self.py {
+                format!("(lambda v: gandr.com_tamanho(\"{nome}\", v))")
+            } else {
+                format!("((v) => gandr.com_tamanho(\"{nome}\", v))")
+            };
+        }
         if let Some((_, motivo)) = SEM_TRADUCAO.iter().find(|(n, _)| *n == nome) {
             let c = self.sem_traducao(nome, motivo, span);
             return format!("gandr.sem_tradução({})", literal_texto(&c));
@@ -1042,6 +1072,7 @@ impl Emissor<'_> {
                 },
             };
             let simples = f.params.iter().all(|p| p.padrao.is_none() && !p.variadico)
+                && !self.tem_param_com_faixa(f)
                 && !self.n.globais.get(&f.id).is_some_and(|v| !v.is_empty())
                 && !self.n.nao_locais.get(&f.id).is_some_and(|v| !v.is_empty());
             if let (Some(e), true) = (expr, simples) {
@@ -1061,7 +1092,9 @@ impl Emissor<'_> {
         }
         let ps = params.join(", ");
         match &f.corpo {
-            CorpoFuncao::Expr(e) if f.params.iter().all(|p| p.padrao.is_none()) => {
+            CorpoFuncao::Expr(e)
+                if f.params.iter().all(|p| p.padrao.is_none()) && !self.tem_param_com_faixa(f) =>
+            {
                 self.funcoes.push(f.id);
                 let s = self.exp(e, P_LAMBDA);
                 self.funcoes.pop();
@@ -1438,8 +1471,48 @@ impl Emissor<'_> {
         pos
     }
 
+    /// `int.máximo`, `byte.mínimo`...: o número escrito direto.
+    fn limite_de_tipo(&self, nome: &str) -> Option<String> {
+        use gandr_diagnosticos::numeros::Largura;
+        let (tipo, ponta) = nome.split_once('.')?;
+        let l = Largura::do_nome(tipo)?;
+        let maximo = match ponta {
+            "máximo" => true,
+            "mínimo" => false,
+            _ => return None,
+        };
+        Some(match l {
+            Largura::Float | Largura::Double => {
+                let x = match (l, maximo) {
+                    (Largura::Float, true) => f32::MAX as f64,
+                    (Largura::Float, false) => f32::MIN as f64,
+                    (_, true) => f64::MAX,
+                    _ => f64::MIN,
+                };
+                literal_real(x, self.py)
+            }
+            _ => {
+                let n = match (l.faixa(), maximo) {
+                    (Some((_, b)), true) => b,
+                    (Some((a, _)), false) => a,
+                    (None, true) => i64::MAX,
+                    (None, false) => i64::MIN,
+                };
+                if self.py {
+                    n.to_string()
+                } else {
+                    format!("{n}n")
+                }
+            }
+        })
+    }
+
     fn chamada_nativa(&mut self, e: &Expr, i: u32, args: &[Arg]) -> (String, u8) {
         let def = &NATIVAS[i as usize];
+        if gandr_diagnosticos::numeros::Largura::do_nome(def.nome).is_some() && args.len() == 1 {
+            let v = self.e(&args[0].valor);
+            return (format!("gandr.com_tamanho(\"{}\", {v})", def.nome), P_PRIM);
+        }
         let f = self.nativa_valor(i, e.span);
         let a = self.argumentos_nativa(e.id, args, def.assinatura, def.variadico);
         (format!("{f}({})", a.join(", ")), P_PRIM)

@@ -83,6 +83,8 @@ pub struct InfoDecl {
     pub classe: Option<String>,
     /// Membro estático.
     pub estatico: bool,
+    /// Tipo com tamanho declarado (`byte`, `float[]`...), se houver.
+    pub faixa: Option<gandr_diagnosticos::numeros::Faixa>,
 }
 
 #[derive(Debug, Default)]
@@ -295,6 +297,7 @@ impl Coletor<'_> {
                 modulo: self.modulo,
                 classe,
                 estatico,
+                faixa: self.a.faixas_decl.get(&d.id).copied(),
             },
         );
     }

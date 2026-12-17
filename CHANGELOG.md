@@ -8,10 +8,12 @@ Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto
 
 - **Ponto e vírgula obrigatório** no fim das instruções, como em C# e Java. Sem ele o erro é E1011, e a lâmpada do editor põe o `;` no lugar. `gandr migrar` acrescenta os que faltam em todos os arquivos de uma vez (`--verificar` para a CI, `--mostrar` para ver antes). O modo interativo continua aceitando sem.
 - **Sobrecarga de métodos e construtores.** Uma classe pode ter várias versões de um método, de um método estático ou do construtor, com tipos de parâmetro diferentes. A versão é escolhida na verificação pela que pede menos conversões, como em C#; a chamada ambígua dá E2103, a que nenhuma versão aceita dá E2104, e duas versões com os mesmos tipos dão E2102. `@sobrescreve` sobrescreve a versão de mesmos tipos, e as interfaces podem exigir várias versões.
+- **Tipos com tamanho de C#**: `int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint`, `float` e `double` como apelidos de `inteiro` e `real` que conferem a faixa. Constante fora da faixa é E2105 (como o CS0031 do C#); valor calculado que não cabe ao ser guardado é E3026, com o número que o C# guardaria em silêncio; literal `float` com casas demais é o aviso W0114. Conversões `byte(x)` e as outras, e os limites `byte.máximo`, `int.mínimo`. A máquina, o nativo, o C, o Python e o JavaScript param do mesmo jeito.
 
 ### IDE
 
 - A ajuda de assinatura mostra todas as versões de um método ou construtor sobrecarregado e destaca a que serve para o que já foi digitado; o completar mostra um item por nome com a contagem de versões; ir para a definição e ir para a implementação levam à versão escolhida.
+- Tipos com tamanho no editor: o hover mostra o tipo escrito e a faixa (`var cor: byte`, 0 a 255), o completar depois de `:` lista os nove tipos com bits e faixa, a lâmpada troca o tipo de uma constante fora da faixa pelo maior seguinte (e `float` por `double` no W0114), e o realce conhece os nomes no editor web, VS Code, Neovim, Helix, Zed, Sublime, Emacs e tree-sitter.
 
 ## 1.0.0 (17 de dezembro de 2026)
 

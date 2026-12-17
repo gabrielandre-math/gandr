@@ -11,6 +11,7 @@
 //! (numa função, que precisa ser coberta inteira).
 
 use gandr_bytecode::{Constante, Op, Proto};
+use gandr_diagnosticos::numeros::Largura;
 use std::collections::{BTreeSet, HashMap};
 
 /// Tipo de um valor no código nativo.
@@ -642,6 +643,18 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                         e.pilha[n - 1] = T::Real;
                     }
                     T::Real => {}
+                    _ => nao!(),
+                }
+                segue!()
+            }
+            Op::ConfereFaixa(l, p) => {
+                // Só a conferência de um número solto; vetores ficam com o
+                // interpretador.
+                let Some(l) = Largura::do_codigo(l) else {
+                    nao!()
+                };
+                match (topo(&e, 0), l.eh_real()) {
+                    (T::Int, false) | (T::Real, true) if p == 0 => {}
                     _ => nao!(),
                 }
                 segue!()

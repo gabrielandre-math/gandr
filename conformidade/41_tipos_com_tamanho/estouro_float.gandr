@@ -1,0 +1,5 @@
+var f: float = 1e30;
+f = f * 1e5;
+escreva(f);
+f = f * 1e5;
+escreva(f);

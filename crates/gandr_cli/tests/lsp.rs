@@ -1120,3 +1120,37 @@ fn assinatura_mostra_todas_as_versoes() {
         "{k:?}"
     );
 }
+
+#[test]
+fn tipos_com_tamanho_no_hover_e_no_completar() {
+    let dir = pasta("tamanho", &[]);
+    let uri = uri_de(&dir.join("principal.gandr"));
+    let texto = "var cor: byte = 200;\nvar media: float = 1.5;\nvar maior = int.máximo;\nescreva(cor, media, maior);\n";
+    let mut c = Conversa::nova(Json::objeto());
+    c.abrir(&uri, texto);
+    let cor = c.em("textDocument/hover", &uri, 0, 5);
+    let media = c.em("textDocument/hover", &uri, 1, 5);
+    let limite = c.em("textDocument/hover", &uri, 2, 17);
+    c.mudar(&uri, 2, &format!("{texto}var n: by\n"));
+    let tipos = c.em("textDocument/completion", &uri, 4, 9);
+    c.mudar(&uri, 3, &format!("{texto}cor.\n"));
+    let metodos = c.em("textDocument/completion", &uri, 4, 4);
+    let (_, r) = c.terminar();
+    let valor = |id| texto_de(r.resultado(id), &["contents", "value"]);
+    let h = valor(cor);
+    assert!(
+        h.contains("var cor: byte") && h.contains("0 a 255") && h.contains("E3026"),
+        "{h}"
+    );
+    let h = valor(media);
+    assert!(
+        h.contains("var media: float") && h.contains("32 bits"),
+        "{h}"
+    );
+    let h = valor(limite);
+    assert!(h.contains("2147483647"), "{h}");
+    let t = rotulos(r.resultado(tipos));
+    assert!(t.contains(&"byte".into()), "{t:?}");
+    let m = rotulos(r.resultado(metodos));
+    assert!(m.contains(&"éPar".into()), "{m:?}");
+}

@@ -31,6 +31,7 @@ impl<'c> Verificador<'c> {
     pub(super) fn abrir_implicita(&mut self, paralelo: bool) {
         self.funcoes.push(CtxFuncao {
             retorno: Tipo::Vazio,
+            faixa_retorno: None,
             declarado: false,
             teve_retorno: false,
             decl: None,

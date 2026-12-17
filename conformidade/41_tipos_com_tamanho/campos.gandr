@@ -1,0 +1,16 @@
+#nível poo
+// Campos de classe com tipo de tamanho.
+classe Pixel {
+    r: byte = 0;
+    g: byte = 0;
+    b: byte = 0;
+
+    clarear(n: int) {
+        isto.r = isto.r + n;
+        isto.g = isto.g + n;
+        isto.b = isto.b + n;
+    }
+}
+var p = novo Pixel();
+p.clarear(200);
+escreva(p.r, p.g, p.b);

@@ -1,0 +1,4 @@
+var b: byte = 255;
+escreva("antes", b);
+b++;
+escreva("depois", b);

@@ -1,0 +1,6 @@
+função pintar(nivel: byte) {
+    escreva("nível", nivel);
+}
+var n = 100;
+pintar(n);
+pintar(n * 3);

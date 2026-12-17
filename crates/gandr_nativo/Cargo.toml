@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 gandr_bytecode = { path = "../gandr_bytecode" }
+gandr_diagnosticos = { path = "../gandr_diagnosticos" }
 gandr_vm = { path = "../gandr_vm" }
 cranelift-codegen = "0.138"
 cranelift-frontend = "0.138"
