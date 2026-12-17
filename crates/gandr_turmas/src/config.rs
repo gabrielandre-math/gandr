@@ -506,9 +506,11 @@ dados = "dados"
 # fuso das datas nos e-mails (padrão o de Brasília)
 # fuso = "-03:00"
 
+# exercícios oferecidos; o caminho é a partir deste arquivo. O soma vem no
+# repositório do Gandr: com o turmas.toml na raiz do repositório, já sobe.
 [[exercicio]]
 id = "soma"
-arquivo = "exercicios/soma/exercicio.toml"
+arquivo = "exemplos/exercicios/soma/exercicio.toml"
 
 # IA do painel para criar exercícios (opcional). Pela chave de API do provedor,
 # lida de uma variável de ambiente, ou por um Ollama da faculdade. A entrada

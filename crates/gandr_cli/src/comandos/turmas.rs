@@ -30,8 +30,10 @@ senha, o professor publica atividades com prazo e nota, o aluno entrega pelo
 editor web e o professor acompanha a turma pelo painel. Guia
 passo a passo em docs/turmas.md.
 
-  gandr turmas exemplo
-      escreve na tela um turmas.toml comentado (gandr turmas exemplo > turmas.toml)
+  gandr turmas exemplo [--endereco http://localhost:8080]
+      escreve na tela um turmas.toml comentado (gandr turmas exemplo > turmas.toml);
+      com --endereco, já sai com esse endereço público (e, para localhost,
+      escutando na mesma porta), bom para testar no próprio computador
   gandr turmas servir --config turmas.toml [--escutar 127.0.0.1:8080]
       sobe o servidor; em produção ele fica atrás de um proxy reverso com
       HTTPS (nginx ou Caddy), no endereço público dito em `endereco`
@@ -55,10 +57,22 @@ passo a passo em docs/turmas.md.
 
 pub fn cmd_turmas(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
-        Some("exemplo") => {
-            print!("{}", gandr_turmas::config::EXEMPLO);
-            ExitCode::SUCCESS
-        }
+        Some("exemplo") => match valor_de(&args[1..], &["--endereco"]) {
+            None => {
+                print!("{}", gandr_turmas::config::EXEMPLO);
+                ExitCode::SUCCESS
+            }
+            Some(e) => match exemplo_com_endereco(&e) {
+                Ok(texto) => {
+                    print!("{texto}");
+                    ExitCode::SUCCESS
+                }
+                Err(m) => {
+                    eprintln!("erro: {m}");
+                    ExitCode::from(64)
+                }
+            },
+        },
         Some("servir") => cmd_servir(&args[1..]),
         Some("professor") => cmd_professor(&args[1..]),
         Some("senha") => cmd_senha(&args[1..]),
@@ -273,6 +287,37 @@ fn cmd_conta(args: &[String]) -> ExitCode {
         conta.email
     );
     ExitCode::SUCCESS
+}
+
+/// O `turmas.toml` de exemplo com outro endereço público. Num endereço do
+/// próprio computador (`localhost` ou `127.0.0.1`), o servidor escuta na
+/// mesma porta, para o link que ele mostra abrir sem proxy no meio.
+fn exemplo_com_endereco(endereco: &str) -> Result<String, String> {
+    let endereco = endereco.trim().trim_end_matches('/');
+    let resto = endereco
+        .strip_prefix("http://")
+        .or_else(|| endereco.strip_prefix("https://"))
+        .ok_or_else(|| format!("o --endereco começa com http:// ou https://, como http://localhost:8080, não {endereco:?}"))?;
+    if resto.is_empty() || resto.contains(['/', '"', ' ', '\\']) {
+        return Err(format!(
+            "o --endereco é só o começo do link, como http://localhost:8080, não {endereco:?}"
+        ));
+    }
+    let mut texto = gandr_turmas::config::EXEMPLO.replacen(
+        "endereco = \"https://gandr.escola.edu.br\"",
+        &format!("endereco = \"{endereco}\""),
+        1,
+    );
+    if let Some((maquina, porta)) = resto.rsplit_once(':') {
+        if matches!(maquina, "localhost" | "127.0.0.1") && porta.parse::<u16>().is_ok() {
+            texto = texto.replacen(
+                "escutar = \"127.0.0.1:8080\"",
+                &format!("escutar = \"127.0.0.1:{porta}\""),
+                1,
+            );
+        }
+    }
+    Ok(texto)
 }
 
 fn cmd_senha(args: &[String]) -> ExitCode {

@@ -31,6 +31,14 @@ está pronto:
    gandr turmas exemplo > turmas.toml
    ```
 
+   Para testar no próprio computador, gere o arquivo na raiz do repositório
+   já com o endereço local. Ele sobe como está, com o exercício soma de
+   `exemplos/exercicios`:
+
+   ```sh
+   gandr turmas exemplo --endereco http://localhost:8080 > turmas.toml
+   ```
+
 3. Crie a conta do primeiro professor. O comando mostra um link de primeiro
    acesso, que vale por 24 horas e uma vez só; quem abre o link escolhe a
    senha e já entra:
