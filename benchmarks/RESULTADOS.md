@@ -425,6 +425,51 @@ passo para passar o Java nesses programas: compilar o iterador de vetor, as
 variáveis com objetos e os campos dentro do laço, contando os mesmos eventos
 do coletor que o interpretador conta.
 
+## Laços com objetos em código nativo (17/12/2026)
+
+O laço que percorre um vetor de objetos agora vira código nativo inteiro:
+
+- **Iterador de vetor:** `para cada p em ps` cria o iterador e anda nele
+  sem voltar ao interpretador, também quando o laço de dentro recomeça.
+- **Variáveis com objetos:** a variável do laço guarda o objeto; o objeto
+  que sai dela conta para o coletor como no interpretador.
+- **Escrita de campos:** `p.x = p.x + 1` escreve no campo quando ele tem o
+  mesmo tipo de antes; se não tiver, o laço volta ao interpretador antes da
+  instrução.
+- **Métodos de várias classes:** num vetor que mistura classes (até 4), cada
+  classe tem a sua versão compilada do método, e o código escolhe pela classe
+  do objeto.
+
+Saída, rastro e contadores (`--medir`) ficaram iguais nos 11 programas.
+Mesma máquina, menor tempo de 5 rodadas, em ms:
+
+| programa | Gandr antes | Gandr agora | Python | Java |
+|---|---:|---:|---:|---:|
+| coletor | 329 | 329 | 189 | 58 |
+| dicionarios | 588 | 576 | 301 | 151 |
+| estruturas | 300 | 311 | 121 | 94 |
+| fibonacci | 10 | 10 | 84 | 37 |
+| funcoes | 183 | 180 | 130 | 106 |
+| laco_enquanto | 15 | 16 | 635 | 40 |
+| laco_numerico | 17 | 16 | 552 | 42 |
+| ordenacao | 256 | 260 | 416 | 97 |
+| poo_campos | 149 | 59 | 114 | 40 |
+| poo_metodos | 124 | 31 | 120 | 39 |
+| textos | 170 | 163 | 100 | 223 |
+
+`poo_campos` ficou 2,5 vezes mais rápido e `poo_metodos` 4 vezes. O Gandr
+agora passa o Java em `poo_metodos` (31 contra 39 ms) e em 5 dos 11
+programas; em `poo_campos` o Java ainda leva 1,5 vez menos. Contra o Python,
+o Gandr ganha em 6 dos 11.
+
+Nos outros cinco (`coletor`, `dicionarios`, `estruturas`, `funcoes`,
+`ordenacao`) o tempo não está num laço de objetos: está em criar e soltar
+objetos (o coletor conta cada um), nos dicionários e nas funções da
+biblioteca `estruturas`, e em `mapear`, `filtrar` e `reduzir`, que chamam a
+função passada uma vez por elemento a partir do interpretador. Passar o Java
+ali pede outra frente: criar objetos e chamar essas funções da biblioteca
+dentro do código nativo.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
