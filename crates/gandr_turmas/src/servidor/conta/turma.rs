@@ -7,6 +7,10 @@
 //!   e as chaves do app quando quem pede é professor dela;
 //! - `GET turmas/{id}/atividades`: as atividades; para o aluno, com o que
 //!   ele já fez e quantas tentativas restam;
+//! - `GET turmas/{id}/minhas`: as minhas notas com a média, as minhas
+//!   entregas e as dicas do professor;
+//! - `GET turmas/{id}/entregas/{n}`: uma entrega minha, com o código;
+//! - `GET prazos`: as atividades abertas das turmas em que sou aluno;
 //! - `POST turma/entrar` `{codigo}`: entra como aluno pelo código;
 //! - `POST convite/usar` `{codigo}`: usa um convite de turma já tendo conta.
 //!
@@ -33,7 +37,7 @@
 //! - `POST turmas/{id}/chave-app` e `POST turmas/{id}/chave-app/apagar` `{id}`;
 //! - `GET turmas/{id}/catalogo`: os exercícios que a turma pode usar;
 //! - `POST turmas/{id}/atividades` `{tipo, exercicio | questoes, titulo, abre,
-//!   prazo, nota_maxima, tentativas, aceita_atraso, desconto}`: publica uma
+//!   prazo, nota_maxima, peso, tentativas, aceita_atraso, desconto}`: publica uma
 //!   atividade; na prova, `{questoes, inicio, fim, aleatoria,
 //!   bloquear_colar}` criam a prova junto;
 //! - `POST turmas/{id}/atividades/{n}/editar` (mesmos campos) e
@@ -102,6 +106,25 @@ impl Servidor {
                     "atividades",
                     self.atividades_json(b, &turma, &papel, &conta, agora),
                 ))
+            }
+            ("GET", ["turmas", id, "minhas"]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.turma_de(b, &conta, id)?;
+                ok(self.n_minhas(b, id, conta.id))
+            }
+            ("GET", ["turmas", id, "entregas", n]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.turma_de(b, &conta, id)?;
+                let usuario = t::usuario_da_conta(conta.id);
+                n.parse::<i64>()
+                    .ok()
+                    .and_then(|n| b.entrega_com_codigo(id, n, Some(&usuario)))
+                    .ok_or_else(|| falha(404, "entrega não encontrada"))
+                    .and_then(ok)
+            }
+            ("GET", ["prazos"]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                ok(self.n_prazos(b, conta.id))
             }
             ("GET", ["turmas", id, "catalogo"]) => {
                 let (_, conta) = self.exigir_sessao(p)?;
@@ -182,6 +205,43 @@ impl Servidor {
                 ok(Json::objeto().com("turma", turma))
             }
             _ => Err(falha(404, "rota desconhecida")),
+        }
+    }
+
+    /// As rotas de turma que o painel também atende (atividades e alunos),
+    /// para o professor que entrou pela sessão ou pela chave do app. `usuario`
+    /// é `conta:{id}` do professor.
+    pub(in crate::servidor) fn turma_pelo_painel(
+        &self,
+        p: &Pedido,
+        rota: &str,
+        turma: &str,
+        usuario: &str,
+    ) -> Result<Resposta, Falha> {
+        let b = self.banco_das_contas()?;
+        let agora = tempo::agora();
+        let conta = usuario
+            .strip_prefix("conta:")
+            .and_then(|n| n.parse::<i64>().ok())
+            .and_then(|id| b.conta(id))
+            .ok_or_else(|| falha(403, "esta chave não é de uma conta de professor"))?;
+        let turma = self.turma_do_professor(b, &conta, turma)?;
+        let ok = |j: Json| Ok(Resposta::json(200, j.escrever()));
+        match (p.metodo.as_str(), rota) {
+            ("GET", "detalhes") => ok(self.detalhes(b, &turma, "professor", &conta, agora)),
+            ("GET", "atividades") => ok(Json::objeto().com(
+                "atividades",
+                self.atividades_json(b, &turma, "professor", &conta, agora),
+            )),
+            ("GET", "catalogo") => ok(Json::objeto()
+                .com("exercicios", self.exercicios_visiveis(&turma.id))
+                .com("pasta", pasta_da_turma(&turma.id))),
+            ("POST", acao) if acao.starts_with("atividades") || acao.starts_with("alunos/") => {
+                let j = corpo(p)?;
+                self.acao_do_professor(b, &turma, &conta, acao, &j, agora)
+                    .and_then(ok)
+            }
+            _ => Err(falha(404, "rota do painel desconhecida")),
         }
     }
 
@@ -493,15 +553,7 @@ impl Servidor {
         b.atividades_da_turma(&turma.id)
             .iter()
             .map(|a| {
-                let mut j = a.json().com(
-                    "momento",
-                    match a.momento(agora) {
-                        crate::atividades::Momento::AntesDeAbrir => "antes",
-                        crate::atividades::Momento::NoPrazo => "no_prazo",
-                        crate::atividades::Momento::Atrasada => "atrasada",
-                        crate::atividades::Momento::Encerrada => "encerrada",
-                    },
-                );
+                let mut j = a.json().com("momento", crate::notas::momento(a, agora));
                 if let Some(e) = a.exercicio() {
                     j.inserir(
                         "titulo_do_exercicio",
@@ -561,6 +613,7 @@ impl Servidor {
                 .and_then(Json::logico)
                 .unwrap_or(base.aceita_atraso),
             desconto: numero(j, "desconto").unwrap_or(base.desconto),
+            peso: j.obter("peso").and_then(Json::numero).unwrap_or(base.peso),
             ..base
         }
     }
@@ -662,6 +715,7 @@ impl Servidor {
             tentativas: 0,
             aceita_atraso: false,
             desconto: 0,
+            peso: 1.0,
             criada: agora,
         };
         let a = self.dados_da_atividade(j, base);

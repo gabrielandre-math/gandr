@@ -2,12 +2,13 @@
 // de entrada, da lista de alunos (com importação de planilha), dos convites,
 // dos outros professores, das chaves do app e dos dados da turma; o aluno vê
 // a turma em que está e as atividades para fazer.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   conta,
   data,
   dataHora,
+  type ChamarTurma,
   type ChaveDoApp,
   type CodigoDaTurma,
   type Conta,
@@ -17,6 +18,7 @@ import {
 } from './api';
 import { BotaoCopiar, Erro, Secao, useEnvio } from './comum';
 import { AtividadesDoAluno, AtividadesDoProfessor } from './Atividades';
+import { AreaDoAluno } from './Aluno';
 import { Interruptor, quando } from '../painel/comum';
 
 export function Fato({ rotulo, valor }: { rotulo: string; valor: ReactNode }) {
@@ -72,6 +74,7 @@ function DoAluno({ t }: { t: DetalhesDaTurma }) {
         <Fato rotulo="Turma criada em" valor={data(t.criada)} />
       </div>
       <AtividadesDoAluno t={t} />
+      <AreaDoAluno id={t.id} />
     </>
   );
 }
@@ -83,6 +86,7 @@ function DoProfessor({ t, recarregar, voltar }: { t: DetalhesDaTurma; recarregar
   const alunos = membros.filter((m) => m.papel === 'aluno');
   const professores = membros.filter((m) => m.papel === 'professor');
   const arquivada = !!t.arquivada;
+  const chamar = useMemo<ChamarTurma>(() => (metodo, rota, corpo) => conta(metodo, `turmas/${encodeURIComponent(t.id)}/${rota}`, corpo), [t.id]);
   return (
     <>
       <div className="tm-fatos">
@@ -91,9 +95,15 @@ function DoProfessor({ t, recarregar, voltar }: { t: DetalhesDaTurma; recarregar
         <Fato rotulo="Professores" valor={String(professores.length)} />
         <Fato rotulo="Criada em" valor={data(t.criada)} />
       </div>
-      <AtividadesDoProfessor t={t} recarregar={recarregar} />
+      <AtividadesDoProfessor
+        atividades={t.atividades ?? []}
+        arquivada={arquivada}
+        chamar={chamar}
+        recarregar={recarregar}
+        linkDoPainel={`painel.html?turma=${encodeURIComponent(t.id)}`}
+      />
       {!arquivada && <CodigoDeEntrada id={t.id} codigo={t.codigo ?? null} />}
-      <Alunos id={t.id} alunos={alunos} arquivada={arquivada} recarregar={recarregar} />
+      <Alunos chamar={chamar} alunos={alunos} arquivada={arquivada} recarregar={recarregar} />
       {(t.convites?.length ?? 0) > 0 && (
         <Secao titulo="Convites abertos" texto="Quem ainda não abriu o link. Um convite novo para o mesmo e-mail troca o anterior.">
           <table className="tm-tabela">
@@ -183,7 +193,8 @@ function CodigoDeEntrada({ id, codigo: inicial }: { id: string; codigo: CodigoDa
   );
 }
 
-function Alunos({ id, alunos, arquivada, recarregar }: { id: string; alunos: Membro[]; arquivada: boolean; recarregar: () => void }) {
+/** A lista de alunos. Serve à página da turma e ao painel, pelo `chamar`. */
+export function Alunos({ chamar, alunos, arquivada, recarregar }: { chamar: ChamarTurma; alunos: Membro[]; arquivada: boolean; recarregar: () => void }) {
   const [importar, setImportar] = useState(false);
   const [link, setLink] = useState<{ nome: string; link: string; expira: number } | null>(null);
   const [erro, setErro] = useState('');
@@ -192,7 +203,7 @@ function Alunos({ id, alunos, arquivada, recarregar }: { id: string; alunos: Mem
   const lista = termo ? alunos.filter((a) => `${a.nome} ${a.email} ${a.matricula ?? ''}`.toLowerCase().includes(termo)) : alunos;
   const linkDeSenha = (m: Membro) => {
     setErro('');
-    conta<{ nome: string; link: string; expira: number }>('POST', `turmas/${id}/alunos/senha`, { conta: m.conta }).then(setLink, (e: Error) => setErro(e.message));
+    chamar<{ nome: string; link: string; expira: number }>('POST', 'alunos/senha', { conta: m.conta }).then(setLink, (e: Error) => setErro(e.message));
   };
   return (
     <Secao
@@ -206,7 +217,7 @@ function Alunos({ id, alunos, arquivada, recarregar }: { id: string; alunos: Mem
         )
       }
     >
-      <AnimatePresence>{importar && <ImportarLista id={id} importou={recarregar} />}</AnimatePresence>
+      <AnimatePresence>{importar && <ImportarLista chamar={chamar} importou={recarregar} />}</AnimatePresence>
       <AnimatePresence>
         {link && (
           <motion.div className="tm-link" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -246,7 +257,7 @@ function Alunos({ id, alunos, arquivada, recarregar }: { id: string; alunos: Mem
               </thead>
               <tbody>
                 {lista.map((m) => (
-                  <LinhaDoAluno key={m.conta} id={id} m={m} arquivada={arquivada} senha={() => linkDeSenha(m)} recarregar={recarregar} />
+                  <LinhaDoAluno key={m.conta} chamar={chamar} m={m} arquivada={arquivada} senha={() => linkDeSenha(m)} recarregar={recarregar} />
                 ))}
               </tbody>
             </table>
@@ -258,7 +269,7 @@ function Alunos({ id, alunos, arquivada, recarregar }: { id: string; alunos: Mem
   );
 }
 
-function LinhaDoAluno({ id, m, arquivada, senha, recarregar }: { id: string; m: Membro; arquivada: boolean; senha: () => void; recarregar: () => void }) {
+function LinhaDoAluno({ chamar, m, arquivada, senha, recarregar }: { chamar: ChamarTurma; m: Membro; arquivada: boolean; senha: () => void; recarregar: () => void }) {
   const [matricula, setMatricula] = useState(m.matricula ?? '');
   const [salvo, setSalvo] = useState(m.matricula ?? '');
   const [confirmar, setConfirmar] = useState(false);
@@ -266,13 +277,13 @@ function LinhaDoAluno({ id, m, arquivada, senha, recarregar }: { id: string; m: 
   const salvar = () => {
     if (matricula.trim() === salvo) return;
     setErro('');
-    conta('POST', `turmas/${id}/alunos/matricula`, { conta: m.conta, matricula: matricula.trim() }).then(
+    chamar('POST', 'alunos/matricula', { conta: m.conta, matricula: matricula.trim() }).then(
       () => setSalvo(matricula.trim()),
       (e: Error) => setErro(e.message),
     );
   };
   const remover = () =>
-    conta('POST', `turmas/${id}/alunos/remover`, { conta: m.conta }).then(recarregar, (e: Error) => {
+    chamar('POST', 'alunos/remover', { conta: m.conta }).then(recarregar, (e: Error) => {
       setErro(e.message);
       setConfirmar(false);
     });
@@ -331,7 +342,7 @@ const SITUACAO: Record<Importacao['pessoas'][number]['situacao'], string> = {
   ja_estava: 'Já estava na turma',
 };
 
-function ImportarLista({ id, importou }: { id: string; importou: () => void }) {
+function ImportarLista({ chamar, importou }: { chamar: ChamarTurma; importou: () => void }) {
   const [csv, setCsv] = useState('');
   const [arquivo, setArquivo] = useState('');
   const [r, setR] = useState<Importacao | null>(null);
@@ -356,7 +367,7 @@ function ImportarLista({ id, importou }: { id: string; importou: () => void }) {
         {!r ? (
           <form
             onSubmit={enviar(async () => {
-              setR(await conta<Importacao>('POST', `turmas/${id}/alunos/importar`, { csv }));
+              setR(await chamar<Importacao>('POST', 'alunos/importar', { csv }));
               importou();
             })}
           >

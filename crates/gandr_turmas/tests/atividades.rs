@@ -3,7 +3,9 @@
 //! editor com `?atividade=ID`, entrega e a nota fica guardada com as regras da
 //! atividade (tentativas, prazo, atraso com desconto). O professor abre como
 //! aluno sem guardar nada, o painel entra pela sessão da conta e quem não está
-//! na turma fica de fora.
+//! na turma fica de fora. O livro de notas pesa as atividades, aceita nota à
+//! mão com motivo, sai em CSV, `.xlsx`, PDF e backup, e o aluno vê as notas,
+//! as entregas e as dicas dele.
 
 use gandr_turmas::banco::Banco;
 use gandr_turmas::http::{Pedido, Resposta};
@@ -145,6 +147,12 @@ impl Navegador {
         self.bruto(s, metodo, &format!("conta/api/{rota}"), corpo)
     }
 
+    /// Um pedido com corpo JSON a qualquer rota.
+    fn bruto_json(&mut self, s: &Servidor, metodo: &str, rota: &str, corpo: Json) -> (u16, Json) {
+        let corpo = Some(("application/json", corpo.escrever().into_bytes()));
+        self.bruto(s, metodo, rota, corpo)
+    }
+
     /// Entrega um código na atividade (`questao` na prova).
     fn entregar(&mut self, s: &Servidor, atividade: i64, extra: &str, codigo: &str) -> (u16, Json) {
         self.bruto(
@@ -153,6 +161,23 @@ impl Navegador {
             &format!("atividade/api/entregar?atividade={atividade}{extra}"),
             Some(("text/plain; charset=utf-8", codigo.as_bytes().to_vec())),
         )
+    }
+
+    /// Um `GET` que devolve a resposta inteira (para os arquivos).
+    fn baixar(&mut self, s: &Servidor, rota: &str) -> Resposta {
+        let (caminho, consulta) = rota.split_once('?').unwrap_or((rota, ""));
+        let mut cabecalhos = vec![("origin".to_string(), ENDERECO.to_string())];
+        if let Some(c) = &self.cookie {
+            cabecalhos.push(("cookie".into(), c.clone()));
+        }
+        s.atender(&Pedido {
+            metodo: "GET".into(),
+            caminho: format!("/{caminho}"),
+            consulta: consulta.into(),
+            cabecalhos,
+            corpo: Vec::new(),
+            remoto: Some("203.0.113.7".into()),
+        })
     }
 
     fn guardar(&mut self, r: &Resposta) {
@@ -728,4 +753,258 @@ fn prova_vale_a_ultima_entrega_de_cada_questao() {
     );
     assert_eq!(st, 200, "{}", j.escrever());
     assert!(j.escrever().contains("Prova 1"));
+}
+
+fn contem(bytes: &[u8], trecho: &str) -> bool {
+    bytes.windows(trecho.len()).any(|w| w == trecho.as_bytes())
+}
+
+#[test]
+fn livro_de_notas_com_peso_nota_a_mao_e_area_do_aluno() {
+    let mut c = cena("livro");
+    let soma = c.publicar_ok(
+        Json::objeto()
+            .com("tipo", "exercicio")
+            .com("exercicio", "soma")
+            .com("nota_maxima", 10.0)
+            .com("peso", 2.0),
+    );
+    let dobro = c.publicar_ok(
+        Json::objeto()
+            .com("tipo", "exercicio")
+            .com("exercicio", "dobro")
+            .com("nota_maxima", 10.0),
+    );
+    // peso fora do intervalo não passa
+    let (st, _) = c.publicar(
+        Json::objeto()
+            .com("tipo", "exercicio")
+            .com("exercicio", "dobro")
+            .com("peso", 500.0),
+    );
+    assert_eq!(st, 400);
+
+    let (st, _) = c.bruno.entregar(&c.s, soma, "", "escreva(1); // errado");
+    assert_eq!(st, 200);
+    let (st, e) = c.bruno.entregar(&c.s, soma, "", "certo");
+    assert_eq!(st, 200, "{}", e.escrever());
+    let (st, _) = c.bruno.entregar(&c.s, dobro, "", "quase");
+    assert_eq!(st, 200);
+
+    let painel = |r: &str| format!("painel/api/{r}?turma={}", c.turma);
+    let (st, livro) = c.ana.bruto(&c.s, "GET", &painel("notas"), None);
+    assert_eq!(st, 200, "{}", livro.escrever());
+    let alunos = livro.obter("alunos").and_then(Json::lista).unwrap();
+    assert_eq!(alunos.len(), 1);
+    let bruno = inteiro(&alunos[0], &["conta"]);
+    // soma 10 com peso 2, dobro 2,5 com peso 1: (2 x 1 + 1 x 0,25) / 3 x 10
+    assert_eq!(numero(&alunos[0], &["media"]), 7.5);
+    let linha = livro.obter("celulas").and_then(Json::lista).unwrap()[0]
+        .lista()
+        .unwrap()
+        .to_vec();
+    assert_eq!(numero(&linha[0], &["nota"]), 10.0);
+    assert_eq!(inteiro(&linha[0], &["tentativas"]), 2);
+    let melhor = inteiro(&linha[0], &["entrega"]);
+    assert_eq!(numero(&linha[1], &["nota"]), 2.5);
+    let ativs = livro.obter("atividades").and_then(Json::lista).unwrap();
+    assert_eq!(numero(&ativs[0], &["peso"]), 2.0);
+    assert_eq!(numero(&livro, &["media"]), 7.5);
+
+    // a melhor entrega abre com o código (para o teste de mesa)
+    let (st, e) = c.ana.bruto(
+        &c.s,
+        "GET",
+        &format!("painel/api/entrega?turma={}&id={melhor}", c.turma),
+        None,
+    );
+    assert_eq!(st, 200);
+    assert_eq!(texto(&e, &["codigo"]), "certo");
+
+    // nota à mão: o motivo é obrigatório, a nota fica entre 0 e a máxima
+    let nota = |n: Json, motivo: &str| {
+        Json::objeto()
+            .com("atividade", dobro)
+            .com("conta", bruno)
+            .com("nota", n)
+            .com("motivo", motivo)
+    };
+    let (st, _) = c
+        .ana
+        .bruto_json(&c.s, "POST", &painel("nota"), nota(Json::from(6.0), ""));
+    assert_eq!(st, 400);
+    let (st, _) = c.ana.bruto_json(
+        &c.s,
+        "POST",
+        &painel("nota"),
+        nota(Json::from(11.0), "revisão"),
+    );
+    assert_eq!(st, 400);
+    let (st, _) = c.bruno.bruto_json(
+        &c.s,
+        "POST",
+        &painel("nota"),
+        nota(Json::from(10.0), "eu mesmo"),
+    );
+    assert_eq!(st, 403);
+    let (st, livro) = c.ana.bruto_json(
+        &c.s,
+        "POST",
+        &painel("nota"),
+        nota(Json::from(6.0), "explicou o código na revisão"),
+    );
+    assert_eq!(st, 200, "{}", livro.escrever());
+    let alunos = livro.obter("alunos").and_then(Json::lista).unwrap();
+    assert_eq!(numero(&alunos[0], &["media"]), 8.67);
+    let h = livro.obter("alteracoes").and_then(Json::lista).unwrap();
+    assert_eq!(h.len(), 1);
+    assert_eq!(numero(&h[0], &["antes"]), 2.5);
+    assert_eq!(numero(&h[0], &["depois"]), 6.0);
+    assert_eq!(texto(&h[0], &["autor"]), "Ana Lima");
+
+    // exportação
+    let r = c.ana.baixar(&c.s, &painel("notas.csv"));
+    assert_eq!(r.status, 200);
+    assert!(r.cabecalho("Content-Type").unwrap().starts_with("text/csv"));
+    assert!(r
+        .cabecalho("Content-Disposition")
+        .unwrap()
+        .contains("notas-algoritmos-1.csv"));
+    let csv = r.corpo_texto();
+    assert!(
+        csv.contains("Bruno Rocha;bruno@aluno.br;;10;6;8,67"),
+        "{csv}"
+    );
+    let r = c.ana.baixar(&c.s, &painel("notas.xlsx"));
+    assert_eq!(r.status, 200);
+    assert!(r.corpo.starts_with(b"PK"));
+    assert!(contem(&r.corpo, "xl/worksheets/sheet1.xml"));
+    let r = c.ana.baixar(&c.s, &painel("notas.pdf"));
+    assert_eq!(r.status, 200);
+    assert!(r.corpo.starts_with(b"%PDF-1.4"));
+    assert!(contem(&r.corpo, "/MediaBox [0 0 842 595]"));
+    assert!(contem(&r.corpo, "6*"));
+    let r = c.ana.baixar(&c.s, &painel("backup"));
+    assert_eq!(r.status, 200);
+    assert!(r.corpo.starts_with(b"PK"));
+    for nome in ["turma.json", "entregas.json", "notas.xlsx", "LEIA-ME.txt"] {
+        assert!(contem(&r.corpo, nome), "falta {nome} no backup");
+    }
+    assert!(contem(&r.corpo, "explicou o c"));
+    // o aluno não exporta
+    assert_eq!(c.bruno.baixar(&c.s, &painel("notas.csv")).status, 403);
+    assert_eq!(c.bruno.baixar(&c.s, &painel("backup")).status, 403);
+
+    // as atividades e os alunos também pelo painel
+    let (st, j) = c.ana.bruto(&c.s, "GET", &painel("atividades"), None);
+    assert_eq!(st, 200);
+    assert_eq!(
+        j.obter("atividades").and_then(Json::lista).unwrap().len(),
+        2
+    );
+    let (st, j) = c.ana.bruto_json(
+        &c.s,
+        "POST",
+        &format!("painel/api/atividades/{dobro}/editar?turma={}", c.turma),
+        Json::objeto().com("peso", 0.0),
+    );
+    assert_eq!(st, 200, "{}", j.escrever());
+    let (_, livro) = c.ana.bruto(&c.s, "GET", &painel("notas"), None);
+    let alunos = livro.obter("alunos").and_then(Json::lista).unwrap();
+    assert_eq!(numero(&alunos[0], &["media"]), 10.0);
+    let (st, j) = c.ana.bruto(&c.s, "GET", &painel("detalhes"), None);
+    assert_eq!(st, 200);
+    assert_eq!(j.obter("membros").and_then(Json::lista).unwrap().len(), 2);
+    let (st, _) = c.ana.bruto_json(
+        &c.s,
+        "POST",
+        &painel("alunos/matricula"),
+        Json::objeto()
+            .com("conta", bruno)
+            .com("matricula", "2026A11"),
+    );
+    assert_eq!(st, 200);
+
+    // dica para o aluno
+    let (st, j) = c.ana.bruto_json(
+        &c.s,
+        "POST",
+        &painel("dica"),
+        Json::objeto()
+            .com("exercicio", "dobro")
+            .com("texto", "Leia a entrada antes de multiplicar.")
+            .com(
+                "usuarios",
+                Json::Lista(vec![Json::from(format!("conta:{bruno}"))]),
+            ),
+    );
+    assert_eq!(st, 200, "{}", j.escrever());
+
+    // a área do aluno
+    let (st, m) = c
+        .bruno
+        .conta(&c.s, "GET", &format!("turmas/{}/minhas", c.turma), None);
+    assert_eq!(st, 200, "{}", m.escrever());
+    assert_eq!(numero(&m, &["media"]), 10.0);
+    let notas = m.obter("notas").and_then(Json::lista).unwrap();
+    assert_eq!(notas.len(), 2);
+    assert_eq!(numero(&notas[1], &["nota"]), 6.0);
+    assert_eq!(
+        texto(&notas[1], &["motivo"]),
+        "explicou o código na revisão"
+    );
+    assert_eq!(valor(&notas[1], &["na_media"]).logico(), Some(false));
+    let entregas = m.obter("entregas").and_then(Json::lista).unwrap();
+    assert_eq!(entregas.len(), 3);
+    assert!(entregas[0].obter("codigo").is_none());
+    assert_eq!(texto(&entregas[0], &["titulo_do_exercicio"]), "Dobro");
+    let dicas = m.obter("dicas").and_then(Json::lista).unwrap();
+    assert_eq!(dicas.len(), 1);
+    assert_eq!(
+        texto(&dicas[0], &["texto"]),
+        "Leia a entrada antes de multiplicar."
+    );
+    let (st, e) = c.bruno.conta(
+        &c.s,
+        "GET",
+        &format!("turmas/{}/entregas/{melhor}", c.turma),
+        None,
+    );
+    assert_eq!(st, 200);
+    assert_eq!(texto(&e, &["codigo"]), "certo");
+    // a entrega de outro não abre: a professora não tem entregas
+    let (st, _) = c.ana.conta(
+        &c.s,
+        "GET",
+        &format!("turmas/{}/entregas/{melhor}", c.turma),
+        None,
+    );
+    assert_eq!(st, 404);
+    let (st, p) = c.bruno.conta(&c.s, "GET", "prazos", None);
+    assert_eq!(st, 200);
+    let prazos = p.obter("prazos").and_then(Json::lista).unwrap();
+    assert_eq!(prazos.len(), 2);
+    assert_eq!(texto(&prazos[0], &["turma_titulo"]), "Algoritmos 1");
+    assert_eq!(texto(&prazos[0], &["turma"]), c.turma);
+    // a professora não tem prazos de aluno
+    let (_, p) = c.ana.conta(&c.s, "GET", "prazos", None);
+    assert_eq!(p.obter("prazos").and_then(Json::lista).unwrap().len(), 0);
+
+    // apagar a atividade apaga as notas à mão dela
+    let (st, _) = c.ana.conta(
+        &c.s,
+        "POST",
+        &format!("turmas/{}/atividades/{dobro}/apagar", c.turma),
+        Some(Json::objeto()),
+    );
+    assert_eq!(st, 200);
+    let (_, livro) = c.ana.bruto(&c.s, "GET", &painel("notas"), None);
+    assert_eq!(
+        livro
+            .obter("alteracoes")
+            .and_then(Json::lista)
+            .unwrap()
+            .len(),
+        0
+    );
 }
