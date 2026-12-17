@@ -231,8 +231,12 @@ pub struct NaFila {
 }
 
 impl Banco {
-    /// Põe uma mensagem na fila.
+    /// Põe uma mensagem na fila. Endereços de domínio `.invalid` (como as
+    /// contas da demonstração) não entram: devolve 0.
     pub fn enfileirar_email(&self, m: &Mensagem, agora: i64) -> Result<i64, String> {
+        if m.para.trim().to_lowercase().ends_with(".invalid") {
+            return Ok(0);
+        }
         let c = self.c();
         c.execute(
             "INSERT INTO email (para, assunto, corpo, tipo, criado, tentativas, proxima)
@@ -475,6 +479,19 @@ mod testes {
         let conf = configuracao_do_curl(&tls, "ana@escola.br", None);
         assert!(conf.contains("smtps://smtp.escola.br:465"));
         assert!(!conf.contains("ssl-reqd"));
+    }
+
+    #[test]
+    fn dominio_invalid_nao_entra_na_fila() {
+        let b = Banco::em_memoria().unwrap();
+        let m = Mensagem {
+            para: "ana.souza@demonstracao.invalid".into(),
+            assunto: "a".into(),
+            corpo: "b".into(),
+            tipo: "prazo".into(),
+        };
+        assert_eq!(b.enfileirar_email(&m, 100).unwrap(), 0);
+        assert!(b.emails_na_vez(100, 10).unwrap().is_empty());
     }
 
     #[test]
