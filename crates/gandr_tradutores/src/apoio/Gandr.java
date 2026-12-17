@@ -4168,6 +4168,1350 @@ public final class Gandr {
     }
 
 
+    // ----- imagens -------------------------------------------------------------------
+
+    static final int PRETO_PX = px(0, 0, 0, 255);
+    static final int BRANCO_PX = px(255, 255, 255, 255);
+    static final String[] NOMES_CORES = {"preto", "branco", "vermelho", "verde", "azul", "amarelo", "ciano", "magenta",
+        "laranja", "roxo", "rosa", "marrom", "cinza", "cinzaClaro", "cinzaEscuro", "verdeEscuro", "verdeClaro",
+        "vermelhoEscuro", "azulEscuro", "azulClaro", "azulMarinho", "violeta", "anil", "lilás", "turquesa", "dourado",
+        "prata", "bege", "creme", "vinho", "oliva", "salmão", "transparente"};
+    static final int[] VALORES_CORES = {px(0, 0, 0, 255), px(255, 255, 255, 255), px(255, 0, 0, 255), px(0, 255, 0, 255),
+        px(0, 0, 255, 255), px(255, 255, 0, 255), px(0, 255, 255, 255), px(255, 0, 255, 255), px(255, 165, 0, 255),
+        px(128, 0, 128, 255), px(255, 192, 203, 255), px(139, 69, 19, 255), px(128, 128, 128, 255),
+        px(211, 211, 211, 255), px(64, 64, 64, 255), px(0, 100, 0, 255), px(144, 238, 144, 255), px(139, 0, 0, 255),
+        px(0, 0, 139, 255), px(173, 216, 230, 255), px(0, 0, 128, 255), px(238, 130, 238, 255), px(75, 0, 130, 255),
+        px(200, 162, 200, 255), px(64, 224, 208, 255), px(255, 215, 0, 255), px(192, 192, 192, 255),
+        px(245, 245, 220, 255), px(255, 253, 208, 255), px(128, 0, 32, 255), px(128, 128, 0, 255),
+        px(250, 128, 114, 255), px(0, 0, 0, 0)};
+
+    static int px(int r, int g, int b, int a) {
+        return (r << 24) | (g << 16) | (b << 8) | a;
+    }
+
+    static int pxR(int c) {
+        return c >>> 24;
+    }
+
+    static int pxG(int c) {
+        return (c >>> 16) & 255;
+    }
+
+    static int pxB(int c) {
+        return (c >>> 8) & 255;
+    }
+
+    static int pxA(int c) {
+        return c & 255;
+    }
+
+    static int canal255(double v) {
+        return (int) Math.max(0, Math.min(255, arredondarLonge(v)));
+    }
+
+    static String normalizarNomeCor(String n) {
+        String s = texto_semAcentos(n);
+        StringBuilder r = new StringBuilder();
+        s.codePoints().forEach(c -> {
+            if (!Character.isWhitespace(c) && c != '_' && c != '-') {
+                r.append(new String(Character.toChars(c)).toLowerCase(Locale.ROOT));
+            }
+        });
+        return r.toString();
+    }
+
+    static Integer corPorNome(String n) {
+        String alvo = normalizarNomeCor(n);
+        for (int i = 0; i < NOMES_CORES.length; i++) {
+            if (normalizarNomeCor(NOMES_CORES[i]).equals(alvo)) return VALORES_CORES[i];
+        }
+        return null;
+    }
+
+    static Integer corHex(String t) {
+        if (!t.startsWith("#")) return null;
+        String h = t.substring(1);
+        for (int i = 0; i < h.length(); i++) {
+            if (Character.digit(h.charAt(i), 16) < 0) return null;
+        }
+        try {
+            return switch (h.length()) {
+                case 3 -> px(Integer.parseInt(h.substring(0, 1), 16) * 17, Integer.parseInt(h.substring(1, 2), 16) * 17,
+                    Integer.parseInt(h.substring(2, 3), 16) * 17, 255);
+                case 6 -> px(Integer.parseInt(h.substring(0, 2), 16), Integer.parseInt(h.substring(2, 4), 16),
+                    Integer.parseInt(h.substring(4, 6), 16), 255);
+                case 8 -> px(Integer.parseInt(h.substring(0, 2), 16), Integer.parseInt(h.substring(2, 4), 16),
+                    Integer.parseInt(h.substring(4, 6), 16), Integer.parseInt(h.substring(6, 8), 16));
+                default -> null;
+            };
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    static Integer canalCor(Object v) {
+        if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
+            return (int) Math.max(0, Math.min(255, ((Number) v).longValue()));
+        }
+        if (v instanceof Double d && Double.isFinite(d)) return canal255(d);
+        return null;
+    }
+
+    static ErroDeTipo erroCor(Object v) {
+        return new ErroDeTipo(exibir(v, true, new IdentityHashMap<>()) + " não é uma cor");
+    }
+
+    /** Uma cor de um valor: nome, "#rrggbb", tupla ou vetor (r, g, b[, a]), número (cinza) ou cor. */
+    static int corDe(Object v) {
+        if (v instanceof String t) {
+            Integer c = corPorNome(t);
+            if (c == null) c = corHex(t);
+            if (c == null) throw erroCor(v);
+            return c;
+        }
+        if (v instanceof Number && !(v instanceof BigInteger) && !(v instanceof BigDecimal)) {
+            Integer g = canalCor(v);
+            if (g == null) throw erroCor(v);
+            return px(g, g, g, 255);
+        }
+        if (v instanceof Tupla t) return canaisCor(t.itens(), v);
+        if (v instanceof List<?> l) return canaisCor(new ArrayList<>(l), v);
+        if (v instanceof Cor c) return c.c;
+        throw erroCor(v);
+    }
+
+    static int canaisCor(List<?> itens, Object v) {
+        if (itens.size() != 3 && itens.size() != 4) throw erroCor(v);
+        int[] c = {0, 0, 0, 255};
+        for (int i = 0; i < itens.size(); i++) {
+            Integer k = canalCor(itens.get(i));
+            if (k == null) throw erroCor(v);
+            c[i] = k;
+        }
+        return px(c[0], c[1], c[2], c[3]);
+    }
+
+    static int corArg(Object[] a, int i, int padrao) {
+        Object v = argumento(a, i);
+        return v == null ? padrao : corDe(v);
+    }
+
+    /** Uma cor de `imagens.cor`. */
+    static final class Cor implements Nativo {
+        final int c;
+
+        Cor(int c) {
+            this.c = c;
+        }
+
+        public String tipoGandr() {
+            return "cor";
+        }
+
+        @Override
+        public String toString() {
+            if (pxA(c) == 255) return "rgb(" + pxR(c) + ", " + pxG(c) + ", " + pxB(c) + ")";
+            return "rgba(" + pxR(c) + ", " + pxG(c) + ", " + pxB(c) + ", " + pxA(c) + ")";
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Cor x && x.c == c;
+        }
+
+        @Override
+        public int hashCode() {
+            return c;
+        }
+    }
+
+    static int luminancia(int c) {
+        return (int) arredondarLonge(0.299 * pxR(c) + 0.587 * pxG(c) + 0.114 * pxB(c));
+    }
+
+    static int misturarCor(int a, int b, double t) {
+        double k = Math.max(0, Math.min(1, t));
+        int[] r = new int[4];
+        for (int i = 0; i < 4; i++) {
+            int x = (a >>> (24 - 8 * i)) & 255, y = (b >>> (24 - 8 * i)) & 255;
+            r[i] = (int) arredondarLonge(x + (y - x) * k);
+        }
+        return px(r[0], r[1], r[2], r[3]);
+    }
+
+    /** `topo` sobre `fundo`, pela transparência de `topo`. */
+    static int comporCor(int fundo, int topo) {
+        if (pxA(topo) == 255) return topo;
+        if (pxA(topo) == 0) return fundo;
+        double at = pxA(topo) / 255.0, af = pxA(fundo) / 255.0;
+        double ar = at + af * (1.0 - at);
+        int[] r = new int[3];
+        for (int i = 0; i < 3; i++) {
+            int t = (topo >>> (24 - 8 * i)) & 255, f = (fundo >>> (24 - 8 * i)) & 255;
+            r[i] = (int) arredondarLonge((t * at + f * af * (1.0 - at)) / ar);
+        }
+        return px(r[0], r[1], r[2], (int) arredondarLonge(ar * 255.0));
+    }
+
+    static String hexDe(int c) {
+        return String.format("#%02x%02x%02x", pxR(c), pxG(c), pxB(c));
+    }
+
+    static Erro erroImagem(String m) {
+        return new Erro(m);
+    }
+
+    /** A imagem: pixels RGBA, linha por linha. */
+    static final class Imagem implements Nativo {
+        int l;
+        int a;
+        int[] px;
+        String formato = "nova";
+        int maximo = 255;
+
+        Imagem(int l, int a, int[] px) {
+            this.l = l;
+            this.a = a;
+            this.px = px;
+        }
+
+        static Imagem nova(long l, long a, int cor) {
+            if (l <= 0 || a <= 0 || l * a > GandrPng.MAIOR_IMAGEM || l > GandrPng.MAIOR_IMAGEM || a > GandrPng.MAIOR_IMAGEM) {
+                throw erroImagem("tamanho de imagem impossível: " + l + " x " + a
+                    + " (os dois lados precisam ser maiores que zero)");
+            }
+            int[] p = new int[(int) (l * a)];
+            Arrays.fill(p, cor);
+            return new Imagem((int) l, (int) a, p);
+        }
+
+        public String tipoGandr() {
+            return "imagem";
+        }
+
+        @Override
+        public String toString() {
+            return "<imagem " + l + "x" + a + ">";
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Imagem x && x.l == l && x.a == a && Arrays.equals(x.px, px);
+        }
+
+        @Override
+        public int hashCode() {
+            return Arrays.hashCode(px) * 31 + l;
+        }
+
+        Imagem comPixels(int nl, int na, int[] p) {
+            Imagem r = new Imagem(nl, na, p);
+            r.formato = formato;
+            r.maximo = maximo;
+            return r;
+        }
+
+        Imagem copia() {
+            return comPixels(l, a, px.clone());
+        }
+
+        int get(int x, int y) {
+            return px[y * l + x];
+        }
+
+        boolean dentro(long x, long y) {
+            return x >= 0 && y >= 0 && x < l && y < a;
+        }
+
+        void pintar(long x, long y, int c) {
+            if (dentro(x, y)) px[(int) y * l + (int) x] = c;
+        }
+
+        void misturar(long x, long y, int c) {
+            if (dentro(x, y)) {
+                int i = (int) y * l + (int) x;
+                px[i] = comporCor(px[i], c);
+            }
+        }
+
+        Imagem mapear(java.util.function.IntUnaryOperator f) {
+            int[] p = new int[px.length];
+            for (int i = 0; i < p.length; i++) p[i] = f.applyAsInt(px[i]);
+            return comPixels(l, a, p);
+        }
+
+        int borda(long x, long y) {
+            int xx = (int) Math.max(0, Math.min(l - 1, x));
+            int yy = (int) Math.max(0, Math.min(a - 1, y));
+            return get(xx, yy);
+        }
+
+        Imagem convoluir(double[][] k) {
+            int kh = k.length, kw = k[0].length;
+            int[] p = new int[px.length];
+            for (int y = 0; y < a; y++) {
+                for (int x = 0; x < l; x++) {
+                    double s0 = 0, s1 = 0, s2 = 0;
+                    for (int j = 0; j < kh; j++) {
+                        for (int i = 0; i < kw; i++) {
+                            int c = borda(x + i - kw / 2, y + j - kh / 2);
+                            double peso = k[j][i];
+                            s0 += peso * pxR(c);
+                            s1 += peso * pxG(c);
+                            s2 += peso * pxB(c);
+                        }
+                    }
+                    p[y * l + x] = px(canal255(s0), canal255(s1), canal255(s2), pxA(get(x, y)));
+                }
+            }
+            return comPixels(l, a, p);
+        }
+
+        Imagem sobel() {
+            double[] lum = new double[px.length];
+            for (int i = 0; i < px.length; i++) lum[i] = luminancia(px[i]);
+            int[] p = new int[px.length];
+            for (int y = 0; y < a; y++) {
+                for (int x = 0; x < l; x++) {
+                    double gx = -g(lum, x - 1, y - 1) - 2.0 * g(lum, x - 1, y) - g(lum, x - 1, y + 1)
+                        + g(lum, x + 1, y - 1) + 2.0 * g(lum, x + 1, y) + g(lum, x + 1, y + 1);
+                    double gy = -g(lum, x - 1, y - 1) - 2.0 * g(lum, x, y - 1) - g(lum, x + 1, y - 1)
+                        + g(lum, x - 1, y + 1) + 2.0 * g(lum, x, y + 1) + g(lum, x + 1, y + 1);
+                    int v = canal255(Math.sqrt(gx * gx + gy * gy));
+                    p[y * l + x] = px(v, v, v, 255);
+                }
+            }
+            return comPixels(l, a, p);
+        }
+
+        private double g(double[] lum, int x, int y) {
+            int xx = Math.max(0, Math.min(l - 1, x));
+            int yy = Math.max(0, Math.min(a - 1, y));
+            return lum[yy * l + xx];
+        }
+
+        Imagem redimensionar(long nl, long na, boolean bilinear) {
+            Imagem r = nova(nl, na, PRETO_PX);
+            r.formato = formato;
+            r.maximo = maximo;
+            double fx = (double) l / nl, fy = (double) a / na;
+            for (int y = 0; y < na; y++) {
+                for (int x = 0; x < nl; x++) {
+                    int c;
+                    if (bilinear) {
+                        double sx = Math.max(0.0, (x + 0.5) * fx - 0.5);
+                        double sy = Math.max(0.0, (y + 0.5) * fy - 0.5);
+                        long x0 = (long) Math.floor(sx), y0 = (long) Math.floor(sy);
+                        double tx = sx - x0, ty = sy - y0;
+                        int p00 = borda(x0, y0), p10 = borda(x0 + 1, y0), p01 = borda(x0, y0 + 1), p11 = borda(x0 + 1, y0 + 1);
+                        int[] k = new int[4];
+                        for (int i = 0; i < 4; i++) {
+                            int d = 24 - 8 * i;
+                            double v = ((p00 >>> d) & 255) * (1.0 - tx) * (1.0 - ty) + ((p10 >>> d) & 255) * tx * (1.0 - ty)
+                                + ((p01 >>> d) & 255) * (1.0 - tx) * ty + ((p11 >>> d) & 255) * tx * ty;
+                            k[i] = canal255(v);
+                        }
+                        c = px(k[0], k[1], k[2], k[3]);
+                    } else {
+                        int sx = (int) Math.min((long) ((x + 0.5) * fx), l - 1);
+                        int sy = (int) Math.min((long) ((y + 0.5) * fy), a - 1);
+                        c = get(sx, sy);
+                    }
+                    r.px[(int) (y * nl + x)] = c;
+                }
+            }
+            return r;
+        }
+
+        void linha(long x0, long y0, long x1, long y1, int c) {
+            long dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+            long sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+            long x = x0, y = y0, erro = dx + dy;
+            while (true) {
+                pintar(x, y, c);
+                if (x == x1 && y == y1) break;
+                long e2 = 2 * erro;
+                if (e2 >= dy) {
+                    erro += dy;
+                    x += sx;
+                }
+                if (e2 <= dx) {
+                    erro += dx;
+                    y += sy;
+                }
+            }
+        }
+
+        void circulo(long cx, long cy, long r, int c, boolean cheio) {
+            if (r < 0) return;
+            long x = r, y = 0, d = 1 - r;
+            while (x >= y) {
+                long[][] pares = {{x, y}, {y, x}};
+                for (long[] p : pares) {
+                    long pa = p[0], pb = p[1];
+                    if (cheio) {
+                        for (long xx = cx - pa; xx <= cx + pa; xx++) {
+                            pintar(xx, cy + pb, c);
+                            pintar(xx, cy - pb, c);
+                        }
+                    } else {
+                        pintar(cx + pa, cy + pb, c);
+                        pintar(cx - pa, cy + pb, c);
+                        pintar(cx + pa, cy - pb, c);
+                        pintar(cx - pa, cy - pb, c);
+                    }
+                }
+                y++;
+                if (d < 0) {
+                    d += 2 * y + 1;
+                } else {
+                    x--;
+                    d += 2 * (y - x) + 1;
+                }
+            }
+        }
+
+        void balde(long x, long y, int c) {
+            if (!dentro(x, y)) return;
+            int alvo = get((int) x, (int) y);
+            if (alvo == c) return;
+            ArrayDeque<int[]> fila = new ArrayDeque<>();
+            fila.add(new int[] {(int) x, (int) y});
+            px[(int) y * l + (int) x] = c;
+            int[][] viz = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            while (!fila.isEmpty()) {
+                int[] p = fila.poll();
+                for (int[] v : viz) {
+                    int nx = p[0] + v[0], ny = p[1] + v[1];
+                    if (nx >= 0 && ny >= 0 && nx < l && ny < a && px[ny * l + nx] == alvo) {
+                        px[ny * l + nx] = c;
+                        fila.add(new int[] {nx, ny});
+                    }
+                }
+            }
+        }
+
+        /** Preenche um polígono (par-ímpar, amostra no centro do pixel), compondo. */
+        void poligono(double[][] pts, int c) {
+            if (pts.length < 3) return;
+            double mn = Double.POSITIVE_INFINITY, mx = Double.NEGATIVE_INFINITY;
+            for (double[] p : pts) {
+                mn = Math.min(mn, p[1]);
+                mx = Math.max(mx, p[1]);
+            }
+            long ymin = (long) Math.max(0.0, Math.floor(mn));
+            long ymax = (long) Math.min((double) a, Math.ceil(mx));
+            double[] xs = new double[pts.length];
+            for (long y = ymin; y < ymax; y++) {
+                double yc = y + 0.5;
+                int n = 0;
+                for (int i = 0; i < pts.length; i++) {
+                    double[] pa = pts[i], pb = pts[(i + 1) % pts.length];
+                    if ((pa[1] <= yc) != (pb[1] <= yc)) {
+                        xs[n++] = pa[0] + (yc - pa[1]) / (pb[1] - pa[1]) * (pb[0] - pa[0]);
+                    }
+                }
+                Arrays.sort(xs, 0, n);
+                for (int k = 0; k + 1 < n; k += 2) {
+                    long ini = (long) Math.max(0.0, Math.ceil(xs[k] - 0.5));
+                    long fim = (long) Math.min(l - 1.0, Math.floor(xs[k + 1] - 0.5));
+                    for (long x = ini; x <= fim; x++) misturar(x, y, c);
+                }
+            }
+        }
+
+        void linhaGrossa(double ax, double ay, double bx, double by, double largura, int c) {
+            double dx = bx - ax, dy = by - ay;
+            double n = Math.sqrt(dx * dx + dy * dy);
+            double m = Math.max(largura / 2.0, 0.5);
+            if (n < 1e-9) {
+                disco(ax, ay, m, c);
+                return;
+            }
+            double qx = -dy / n * m, qy = dx / n * m;
+            poligono(new double[][] {{ax + qx, ay + qy}, {bx + qx, by + qy}, {bx - qx, by - qy}, {ax - qx, ay - qy}}, c);
+        }
+
+        void disco(double cx, double cy, double r, int c) {
+            double[][] pts = new double[32][];
+            for (int i = 0; i < 32; i++) {
+                double t = i / 32.0 * (2 * Math.PI);
+                pts[i] = new double[] {cx + r * Math.cos(t), cy + r * Math.sin(t)};
+            }
+            poligono(pts, c);
+        }
+
+        byte[] rgba() {
+            byte[] b = new byte[px.length * 4];
+            for (int i = 0; i < px.length; i++) {
+                b[4 * i] = (byte) pxR(px[i]);
+                b[4 * i + 1] = (byte) pxG(px[i]);
+                b[4 * i + 2] = (byte) pxB(px[i]);
+                b[4 * i + 3] = (byte) pxA(px[i]);
+            }
+            return b;
+        }
+
+        byte[] png() {
+            return GandrPng.codificar(l, a, rgba());
+        }
+
+        String svg() {
+            int escala = Math.max(1, Math.min(16, 256 / Math.max(l, a)));
+            int sl = l * escala, sa = a * escala;
+            return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + sl + "\" height=\"" + sa + "\" viewBox=\"0 0 "
+                + sl + " " + sa + "\"><image width=\"" + sl + "\" height=\"" + sa
+                + "\" style=\"image-rendering:pixelated\" href=\"data:image/png;base64," + GandrPng.base64(png())
+                + "\"/></svg>";
+        }
+    }
+
+    // Netpbm
+
+    static final class LeitorPbm {
+        final byte[] b;
+        int pos;
+
+        LeitorPbm(byte[] b, int pos) {
+            this.b = b;
+            this.pos = pos;
+        }
+
+        static boolean espaco(int c) {
+            return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x0C;
+        }
+
+        void espacos() {
+            while (pos < b.length) {
+                if (b[pos] == '#') {
+                    while (pos < b.length && b[pos] != '\n') pos++;
+                } else if (espaco(b[pos])) {
+                    pos++;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        long numero(String oQue) throws GandrPng.Falha {
+            espacos();
+            int ini = pos;
+            while (pos < b.length && b[pos] >= '0' && b[pos] <= '9') pos++;
+            if (ini == pos) {
+                if (pos >= b.length) throw new GandrPng.Falha("o texto acabou antes de " + oQue);
+                throw new GandrPng.Falha("esperava um número (" + oQue + "), mas achou \"" + caractereDe(b, pos) + "\"");
+            }
+            try {
+                long v = Long.parseLong(new String(b, ini, pos - ini, StandardCharsets.US_ASCII));
+                if (v > 0xFFFFFFFFL) throw new NumberFormatException();
+                return v;
+            } catch (NumberFormatException e) {
+                throw new GandrPng.Falha("número grande demais (" + oQue + ")");
+            }
+        }
+
+        int bit() throws GandrPng.Falha {
+            espacos();
+            if (pos >= b.length) throw new GandrPng.Falha("faltam pixels: o texto acabou antes");
+            if (b[pos] == '0') {
+                pos++;
+                return 0;
+            }
+            if (b[pos] == '1') {
+                pos++;
+                return 1;
+            }
+            throw new GandrPng.Falha("esperava 0 ou 1, mas achou \"" + caractereDe(b, pos) + "\"");
+        }
+    }
+
+    /** O byte como caractere, como o `as char` do Rust (Latin-1). */
+    static String caractereDe(byte[] b, int pos) {
+        return String.valueOf((char) (b[pos] & 0xFF));
+    }
+
+    static Imagem lerNetpbm(byte[] b) throws GandrPng.Falha {
+        if (b.length < 2 || b[0] != 'P' || b[1] < '1' || b[1] > '6') {
+            throw new GandrPng.Falha("o começo não é P1, P2, P3, P4, P5 nem P6 (nem a assinatura do PNG)");
+        }
+        int tipo = b[1] - '0';
+        LeitorPbm r = new LeitorPbm(b, 2);
+        long l = r.numero("a largura");
+        long a = r.numero("a altura");
+        long maximo = tipo == 1 || tipo == 4 ? 1 : r.numero("o valor máximo");
+        if (maximo == 0 || maximo > 65535) throw new GandrPng.Falha("valor máximo " + maximo + " fora de 1 a 65535");
+        if (l == 0 || a == 0 || l * a > GandrPng.MAIOR_IMAGEM) {
+            throw new GandrPng.Falha("tamanho de imagem impossível: " + l + " x " + a);
+        }
+        String formato = tipo == 1 || tipo == 4 ? "pbm" : tipo == 2 || tipo == 5 ? "pgm" : "ppm";
+        int canais = tipo == 3 || tipo == 6 ? 3 : 1;
+        int n = (int) (l * a);
+        int[] px = new int[n];
+        if (tipo <= 3) {
+            for (int p = 0; p < n; p++) {
+                if (tipo == 1) {
+                    px[p] = r.bit() == 1 ? PRETO_PX : BRANCO_PX;
+                } else if (tipo == 2) {
+                    int g = escalaPbm(r.numero("um pixel"), maximo);
+                    px[p] = px(g, g, g, 255);
+                } else {
+                    int x = escalaPbm(r.numero("um pixel"), maximo);
+                    int y = escalaPbm(r.numero("um pixel"), maximo);
+                    int z = escalaPbm(r.numero("um pixel"), maximo);
+                    px[p] = px(x, y, z, 255);
+                }
+            }
+        } else {
+            if (r.pos >= b.length || !LeitorPbm.espaco(b[r.pos])) {
+                throw new GandrPng.Falha("falta o espaço entre o cabeçalho e os pixels");
+            }
+            int base = r.pos + 1;
+            int resta = b.length - base;
+            if (tipo == 4) {
+                int porLinha = (int) ((l + 7) / 8);
+                if (resta < (long) porLinha * a) throw new GandrPng.Falha("faltam pixels: o arquivo acabou antes");
+                for (int y = 0; y < a; y++) {
+                    for (int x = 0; x < l; x++) {
+                        int byt = b[base + y * porLinha + x / 8] & 0xFF;
+                        px[y * (int) l + x] = (byt & (0x80 >> (x % 8))) != 0 ? PRETO_PX : BRANCO_PX;
+                    }
+                }
+            } else {
+                int largo = maximo > 255 ? 2 : 1;
+                if (resta < (long) n * canais * largo) throw new GandrPng.Falha("faltam pixels: o arquivo acabou antes");
+                for (int p = 0; p < n; p++) {
+                    if (canais == 1) {
+                        int g = escalaPbm(amostraPbm(b, base, p, largo), maximo);
+                        px[p] = px(g, g, g, 255);
+                    } else {
+                        px[p] = px(escalaPbm(amostraPbm(b, base, 3 * p, largo), maximo),
+                            escalaPbm(amostraPbm(b, base, 3 * p + 1, largo), maximo),
+                            escalaPbm(amostraPbm(b, base, 3 * p + 2, largo), maximo), 255);
+                    }
+                }
+            }
+        }
+        Imagem img = new Imagem((int) l, (int) a, px);
+        img.formato = formato;
+        img.maximo = (int) maximo;
+        return img;
+    }
+
+    static long amostraPbm(byte[] b, int base, int i, int largo) {
+        if (largo == 2) return ((b[base + 2 * i] & 0xFF) << 8) | (b[base + 2 * i + 1] & 0xFF);
+        return b[base + i] & 0xFF;
+    }
+
+    static int escalaPbm(long v, long maximo) throws GandrPng.Falha {
+        if (v > maximo) throw new GandrPng.Falha("valor " + v + " passa do máximo " + maximo);
+        return (int) ((v * 255 + maximo / 2) / maximo);
+    }
+
+    static void linhasDe70(List<String> valores, StringBuilder s) {
+        StringBuilder linha = new StringBuilder();
+        for (String v : valores) {
+            if (linha.length() > 0 && linha.length() + 1 + v.length() > 70) {
+                s.append(linha).append('\n');
+                linha.setLength(0);
+            }
+            if (linha.length() > 0) linha.append(' ');
+            linha.append(v);
+        }
+        if (linha.length() > 0) s.append(linha).append('\n');
+    }
+
+    static String netpbmTexto(Imagem img, String formato) {
+        String magico = formato.equals("pbm") ? "P1" : formato.equals("pgm") ? "P2" : "P3";
+        String max = formato.equals("pbm") ? "" : "\n255";
+        StringBuilder s = new StringBuilder(magico + "\n" + img.l + " " + img.a + max + "\n");
+        for (int y = 0; y < img.a; y++) {
+            List<String> linha = new ArrayList<>();
+            for (int x = 0; x < img.l; x++) {
+                int c = img.get(x, y);
+                switch (formato) {
+                    case "pbm" -> linha.add(luminancia(c) < 128 ? "1" : "0");
+                    case "pgm" -> linha.add(String.valueOf(luminancia(c)));
+                    default -> {
+                        linha.add(String.valueOf(pxR(c)));
+                        linha.add(String.valueOf(pxG(c)));
+                        linha.add(String.valueOf(pxB(c)));
+                    }
+                }
+            }
+            linhasDe70(linha, s);
+        }
+        return s.toString();
+    }
+
+    static byte[] netpbmBinario(Imagem img, String formato) {
+        String magico = formato.equals("pbm") ? "P4" : formato.equals("pgm") ? "P5" : "P6";
+        String cab = magico + "\n" + img.l + " " + img.a + "\n" + (formato.equals("pbm") ? "" : "255\n");
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        b.writeBytes(cab.getBytes(StandardCharsets.UTF_8));
+        for (int y = 0; y < img.a; y++) {
+            switch (formato) {
+                case "pbm" -> {
+                    for (int x0 = 0; x0 < img.l; x0 += 8) {
+                        int byt = 0;
+                        for (int i = 0; i < 8 && x0 + i < img.l; i++) {
+                            if (luminancia(img.get(x0 + i, y)) < 128) byt |= 0x80 >> i;
+                        }
+                        b.write(byt);
+                    }
+                }
+                case "pgm" -> {
+                    for (int x = 0; x < img.l; x++) b.write(luminancia(img.get(x, y)));
+                }
+                default -> {
+                    for (int x = 0; x < img.l; x++) {
+                        int c = img.get(x, y);
+                        b.write(pxR(c));
+                        b.write(pxG(c));
+                        b.write(pxB(c));
+                    }
+                }
+            }
+        }
+        return b.toByteArray();
+    }
+
+    static Imagem lerBytesImagem(byte[] b) {
+        if (b.length >= 8 && Arrays.equals(Arrays.copyOf(b, 8), GandrPng.ASSINATURA)) {
+            GandrPng p;
+            try {
+                p = GandrPng.decodificar(b);
+            } catch (GandrPng.Falha e) {
+                throw erroImagem("PNG inválido: " + e.getMessage());
+            }
+            int[] px = new int[p.largura * p.altura];
+            for (int i = 0; i < px.length; i++) {
+                px[i] = px(p.rgba[4 * i] & 0xFF, p.rgba[4 * i + 1] & 0xFF, p.rgba[4 * i + 2] & 0xFF, p.rgba[4 * i + 3] & 0xFF);
+            }
+            Imagem img = new Imagem(p.largura, p.altura, px);
+            img.formato = "png";
+            return img;
+        }
+        if (b.length == 0 || b[0] != 'P') {
+            throw erroImagem("o conteúdo não é uma imagem PNG nem Netpbm (PBM, PGM ou PPM)");
+        }
+        try {
+            return lerNetpbm(b);
+        } catch (GandrPng.Falha e) {
+            throw erroImagem("Netpbm inválido: " + e.getMessage());
+        }
+    }
+
+    /** Os bytes de um arquivo (no ambiente isolado, como a máquina do Gandr os guarda em memória). */
+    static byte[] lerBytes(String c) {
+        if (ISOLADO) {
+            String t = MEMORIA.get(c);
+            if (t == null) throw naoExiste(c);
+            if (!t.isEmpty() && t.codePointAt(0) == MARCA_BINARIO) {
+                int[] cps = t.codePoints().skip(1).toArray();
+                byte[] r = new byte[cps.length];
+                for (int i = 0; i < cps.length; i++) r[i] = (byte) cps[i];
+                return r;
+            }
+            return t.getBytes(StandardCharsets.UTF_8);
+        }
+        try {
+            return java.nio.file.Files.readAllBytes(caminhoDisco(c));
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static void gravarBytes(String c, byte[] b) {
+        if (ISOLADO) {
+            String texto = null;
+            try {
+                texto = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(b)).toString();
+            } catch (java.nio.charset.CharacterCodingException e) {
+                texto = null;
+            }
+            if (texto == null || (!texto.isEmpty() && texto.codePointAt(0) == MARCA_BINARIO)) {
+                StringBuilder s = new StringBuilder();
+                s.appendCodePoint(MARCA_BINARIO);
+                for (byte x : b) s.append((char) (x & 0xFF));
+                texto = s.toString();
+            }
+            MEMORIA.put(c, texto);
+            return;
+        }
+        try {
+            java.nio.file.Files.write(caminhoDisco(c), b);
+        } catch (java.io.IOException e) {
+            throw erroArquivo(c, motivoDisco(e));
+        }
+    }
+
+    static void salvarImagem(Imagem img, String caminho, boolean binario) {
+        int p = caminho.lastIndexOf('.');
+        String ext = p < 0 ? "" : caminho.substring(p + 1).toLowerCase(Locale.ROOT);
+        switch (ext) {
+            case "png" -> gravarBytes(caminho, img.png());
+            case "ppm", "pgm", "pbm" -> {
+                if (binario) {
+                    gravarBytes(caminho, netpbmBinario(img, ext));
+                } else {
+                    gravarArquivo(caminho, netpbmTexto(img, ext), false);
+                }
+            }
+            default -> throw erroImagem("não sei gravar imagens com a extensão \"" + ext + "\"");
+        }
+    }
+
+    static String textoTerminal(Imagem img, long colunas) {
+        int l = (int) Math.min(img.l, Math.max(colunas, 1));
+        int a = (int) Math.max(1, arredondarLonge((double) img.a * l / img.l));
+        Imagem r;
+        try {
+            r = img.redimensionar(l, a, false);
+        } catch (Erro e) {
+            r = img;
+        }
+        StringBuilder s = new StringBuilder();
+        for (int y = 0; y < r.a; y += 2) {
+            long anterior = Long.MIN_VALUE;
+            for (int x = 0; x < r.l; x++) {
+                int cima = comporCor(BRANCO_PX, r.get(x, y));
+                int baixo = y + 1 < r.a ? comporCor(BRANCO_PX, r.get(x, y + 1)) : BRANCO_PX;
+                long par = ((long) cima << 32) | (baixo & 0xFFFFFFFFL);
+                if (par != anterior) {
+                    s.append("\u001b[38;2;").append(pxR(cima)).append(';').append(pxG(cima)).append(';').append(pxB(cima))
+                        .append("m\u001b[48;2;").append(pxR(baixo)).append(';').append(pxG(baixo)).append(';')
+                        .append(pxB(baixo)).append('m');
+                    anterior = par;
+                }
+                s.append('▀');
+            }
+            s.append("\u001b[0m\n");
+        }
+        return s.toString();
+    }
+
+    static Imagem imgArg(Object v) {
+        if (v instanceof Imagem i) return i;
+        throw new ErroDeTipo("esperava imagem, mas recebeu " + tipoDe(v));
+    }
+
+    static Cor corArgV(Object v) {
+        if (v instanceof Cor c) return c;
+        throw new ErroDeTipo("esperava cor, mas recebeu " + tipoDe(v));
+    }
+
+    static long tamanhoArg(Object[] a, int i, String oQue) {
+        long n = inteiroArg(argumento(a, i));
+        if (n <= 0) throw erroImagem(oQue + " precisa ser maior que zero (recebeu " + n + ")");
+        return n;
+    }
+
+    static int[] pixelArg(Imagem img, Object[] a, int i) {
+        long x = inteiroArg(argumento(a, i)), y = inteiroArg(argumento(a, i + 1));
+        if (!img.dentro(x, y)) {
+            throw new ErroDeÍndice("o pixel (" + x + ", " + y + ") está fora da imagem de " + img.l + " x " + img.a
+                + " (x de 0 a " + (img.l - 1) + ", y de 0 a " + (img.a - 1) + ")");
+        }
+        return new int[] {(int) x, (int) y};
+    }
+
+    static boolean logicoArgImg(Object[] a, int i) {
+        return Boolean.TRUE.equals(argumento(a, i));
+    }
+
+    static double realArgImg(Object[] a, int i) {
+        Object v = argumento(a, i);
+        if (v instanceof Long || v instanceof Integer || v instanceof Double) return ((Number) v).doubleValue();
+        if (v == null) throw new ErroDeTipo("faltou um argumento real");
+        throw new ErroDeTipo("esperava real, mas recebeu " + tipoDe(v));
+    }
+
+    static List<?> itensDe(Object v) {
+        if (v instanceof Tupla t) return t.itens();
+        if (v instanceof List<?> l) return l;
+        return null;
+    }
+
+    static long[][] pontosPoligono(Object v) {
+        List<?> lista = itensDe(v);
+        Erro ruim = erroImagem("os pontos do polígono são um vetor de pares (x, y)");
+        if (lista == null || lista.size() < 2) throw ruim;
+        long[][] r = new long[lista.size()][];
+        for (int i = 0; i < r.length; i++) {
+            List<?> p = itensDe(lista.get(i));
+            if (p == null || p.size() != 2 || !(p.get(0) instanceof Long x) || !(p.get(1) instanceof Long y)) throw ruim;
+            r[i] = new long[] {x, y};
+        }
+        return r;
+    }
+
+    static double[][] nucleoDe(Object v) {
+        Erro ruim = erroImagem("o núcleo precisa ser uma matriz de números com lados ímpares (3 x 3, 5 x 5...)");
+        if (!(v instanceof List<?> linhas)) throw ruim;
+        double[][] k = new double[linhas.size()][];
+        for (int j = 0; j < k.length; j++) {
+            if (!(linhas.get(j) instanceof List<?> l)) throw ruim;
+            k[j] = new double[l.size()];
+            for (int i = 0; i < l.size(); i++) {
+                Object x = l.get(i);
+                if (x instanceof Long || x instanceof Integer || x instanceof Double) {
+                    k[j][i] = ((Number) x).doubleValue();
+                } else {
+                    throw ruim;
+                }
+            }
+        }
+        int w = k.length == 0 ? 0 : k[0].length;
+        if (k.length % 2 == 0 || w % 2 == 0) throw ruim;
+        for (double[] l : k) {
+            if (l.length != w) throw ruim;
+        }
+        return k;
+    }
+
+    static double[][] nucleoPronto(String nome) {
+        double[][] m;
+        double f = 1.0;
+        switch (normalizarNomeCor(nome)) {
+            case "desfoque" -> {
+                m = new double[][] {{1, 1, 1}, {1, 1, 1}, {1, 1, 1}};
+                f = 1.0 / 9.0;
+            }
+            case "gaussiano" -> {
+                m = new double[][] {{1, 2, 1}, {2, 4, 2}, {1, 2, 1}};
+                f = 1.0 / 16.0;
+            }
+            case "nitidez" -> m = new double[][] {{0, -1, 0}, {-1, 5, -1}, {0, -1, 0}};
+            case "bordas" -> m = new double[][] {{-1, -1, -1}, {-1, 8, -1}, {-1, -1, -1}};
+            case "sobelx" -> m = new double[][] {{-1, 0, 1}, {-2, 0, 2}, {-1, 0, 1}};
+            case "sobely" -> m = new double[][] {{-1, -2, -1}, {0, 0, 0}, {1, 2, 1}};
+            case "relevo" -> m = new double[][] {{-2, -1, 0}, {-1, 1, 1}, {0, 1, 2}};
+            default -> {
+                return null;
+            }
+        }
+        for (double[] l : m) {
+            for (int i = 0; i < l.length; i++) l[i] *= f;
+        }
+        return m;
+    }
+
+    static Imagem deMatriz(Object v) {
+        if (!(v instanceof List<?> linhas)) throw erroImagem("imagens.deMatriz recebe um vetor de linhas");
+        List<Integer> px = new ArrayList<>();
+        int l = -1;
+        for (int y = 0; y < linhas.size(); y++) {
+            if (!(linhas.get(y) instanceof List<?> linha)) throw erroImagem("a linha " + y + " da matriz não é um vetor");
+            if (l < 0) l = linha.size();
+            if (l != linha.size()) {
+                throw erroImagem("a linha " + y + " da matriz tem " + linha.size() + " elementos, mas a primeira tem " + l);
+            }
+            for (Object x : linha) px.add(corDe(x));
+        }
+        Imagem img = Imagem.nova(Math.max(l, 0), linhas.size(), PRETO_PX);
+        for (int i = 0; i < px.size(); i++) img.px[i] = px.get(i);
+        return img;
+    }
+
+    public static Object imagens_Imagem(Object... a) {
+        long l = tamanhoArg(a, 0, "a largura");
+        long h = tamanhoArg(a, 1, "a altura");
+        return Imagem.nova(l, h, corArg(a, 2, PRETO_PX));
+    }
+
+    public static Object imagens_ler(Object... a) {
+        return lerBytesImagem(lerBytes(textoArg(argumento(a, 0))));
+    }
+
+    public static Object imagens_deTexto(Object... a) {
+        return lerBytesImagem(textoArg(argumento(a, 0)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static Object imagens_deMatriz(Object... a) {
+        return deMatriz(argumento(a, 0));
+    }
+
+    public static Object imagens_cor(Object... a) {
+        if (argumento(a, 1) == null) return new Cor(corDe(argumento(a, 0)));
+        int[] c = new int[4];
+        c[3] = 255;
+        for (int i = 0; i < 4; i++) {
+            if (i == 3 && argumento(a, 3) == null) break;
+            long v = inteiroArg(argumento(a, i));
+            if (v < 0 || v > 255) throw erroImagem("os canais de uma cor vão de 0 a 255 (recebeu " + v + ")");
+            c[i] = (int) v;
+        }
+        return new Cor(px(c[0], c[1], c[2], c[3]));
+    }
+
+    public static List<String> imagens_cores(Object... a) {
+        return new ArrayList<>(Arrays.asList(NOMES_CORES));
+    }
+
+    public static List<List<Double>> imagens_núcleo(Object... a) {
+        String n = textoArg(argumento(a, 0));
+        double[][] k = nucleoPronto(n);
+        if (k == null) throw erroImagem("não conheço o núcleo \"" + n + "\"");
+        List<List<Double>> r = new ArrayList<>();
+        for (double[] l : k) {
+            List<Double> x = new ArrayList<>();
+            for (double v : l) x.add(v);
+            r.add(x);
+        }
+        return r;
+    }
+
+    public static Object imagem_largura(Object t, Object... a) {
+        return (long) imgArg(t).l;
+    }
+
+    public static Object imagem_altura(Object t, Object... a) {
+        return (long) imgArg(t).a;
+    }
+
+    public static Object imagem_formato(Object t, Object... a) {
+        return imgArg(t).formato;
+    }
+
+    public static Object imagem_valorMáximo(Object t, Object... a) {
+        return (long) imgArg(t).maximo;
+    }
+
+    public static Object imagem_obter(Object t, Object... a) {
+        Imagem i = imgArg(t);
+        int[] p = pixelArg(i, a, 0);
+        return new Cor(i.get(p[0], p[1]));
+    }
+
+    public static Object imagem_definir(Object t, Object... a) {
+        int c = corDe(argumento(a, 2));
+        Imagem i = imgArg(t);
+        int[] p = pixelArg(i, a, 0);
+        i.px[p[1] * i.l + p[0]] = c;
+        return null;
+    }
+
+    public static Object imagem_pixels(Object t, Object... a) {
+        Imagem i = imgArg(t);
+        List<Object> r = new ArrayList<>();
+        for (int y = 0; y < i.a; y++) {
+            List<Object> l = new ArrayList<>();
+            for (int x = 0; x < i.l; x++) l.add(new Cor(i.get(x, y)));
+            r.add(l);
+        }
+        return r;
+    }
+
+    public static Object imagem_cinzas(Object t, Object... a) {
+        Imagem i = imgArg(t);
+        List<Object> r = new ArrayList<>();
+        for (int y = 0; y < i.a; y++) {
+            List<Object> l = new ArrayList<>();
+            for (int x = 0; x < i.l; x++) l.add((long) luminancia(i.get(x, y)));
+            r.add(l);
+        }
+        return r;
+    }
+
+    public static Object imagem_copiar(Object t, Object... a) {
+        return imgArg(t).copia();
+    }
+
+    public static Object imagem_tonsDeCinza(Object t, Object... a) {
+        return imgArg(t).mapear(c -> {
+            int g = luminancia(c);
+            return px(g, g, g, pxA(c));
+        });
+    }
+
+    public static Object imagem_negativo(Object t, Object... a) {
+        return imgArg(t).mapear(c -> px(255 - pxR(c), 255 - pxG(c), 255 - pxB(c), pxA(c)));
+    }
+
+    public static Object imagem_brilho(Object t, Object... a) {
+        long d = inteiroArg(argumento(a, 0));
+        Imagem i = imgArg(t);
+        return i.mapear(c -> px((int) Math.max(0, Math.min(255, pxR(c) + d)), (int) Math.max(0, Math.min(255, pxG(c) + d)),
+            (int) Math.max(0, Math.min(255, pxB(c) + d)), pxA(c)));
+    }
+
+    public static Object imagem_contraste(Object t, Object... a) {
+        double k = realArgImg(a, 0);
+        Imagem i = imgArg(t);
+        return i.mapear(c -> px(canal255((pxR(c) - 128.0) * k + 128.0), canal255((pxG(c) - 128.0) * k + 128.0),
+            canal255((pxB(c) - 128.0) * k + 128.0), pxA(c)));
+    }
+
+    public static Object imagem_limiarizar(Object t, Object... a) {
+        long lim = argumento(a, 0) == null ? 128 : inteiroArg(a[0]);
+        Imagem i = imgArg(t);
+        return i.mapear(c -> luminancia(c) > lim ? BRANCO_PX : PRETO_PX);
+    }
+
+    public static Object imagem_espelharHorizontal(Object t, Object... a) {
+        Imagem i = imgArg(t);
+        int[] p = new int[i.px.length];
+        for (int y = 0; y < i.a; y++) {
+            for (int x = 0; x < i.l; x++) p[y * i.l + x] = i.get(i.l - 1 - x, y);
+        }
+        return i.comPixels(i.l, i.a, p);
+    }
+
+    public static Object imagem_espelharVertical(Object t, Object... a) {
+        Imagem i = imgArg(t);
+        int[] p = new int[i.px.length];
+        for (int y = 0; y < i.a; y++) {
+            for (int x = 0; x < i.l; x++) p[y * i.l + x] = i.get(x, i.a - 1 - y);
+        }
+        return i.comPixels(i.l, i.a, p);
+    }
+
+    public static Object imagem_girar90(Object t, Object... a) {
+        long vezes = argumento(a, 0) == null ? 1 : inteiroArg(a[0]);
+        Imagem r = imgArg(t).copia();
+        for (long k = 0; k < Math.floorMod(vezes, 4L); k++) {
+            int[] p = new int[r.px.length];
+            int nl = r.a;
+            for (int y = 0; y < r.a; y++) {
+                for (int x = 0; x < r.l; x++) p[x * nl + (r.a - 1 - y)] = r.get(x, y);
+            }
+            r = r.comPixels(r.a, r.l, p);
+        }
+        return r;
+    }
+
+    public static Object imagem_recortar(Object t, Object... a) {
+        long x = inteiroArg(argumento(a, 0)), y = inteiroArg(argumento(a, 1));
+        long l = tamanhoArg(a, 2, "a largura"), h = tamanhoArg(a, 3, "a altura");
+        Imagem i = imgArg(t);
+        long x0 = Math.max(x, 0), y0 = Math.max(y, 0);
+        long x1 = Math.min(Math.max(x + l, 0), i.l), y1 = Math.min(Math.max(y + h, 0), i.a);
+        if (x0 >= x1 || y0 >= y1) {
+            throw new ErroDeÍndice("o recorte começando em (" + x + ", " + y + ") fica fora da imagem de " + i.l + " x " + i.a);
+        }
+        int nl = (int) (x1 - x0), na = (int) (y1 - y0);
+        int[] p = new int[nl * na];
+        for (int yy = 0; yy < na; yy++) {
+            for (int xx = 0; xx < nl; xx++) p[yy * nl + xx] = i.get((int) x0 + xx, (int) y0 + yy);
+        }
+        return i.comPixels(nl, na, p);
+    }
+
+    public static Object imagem_redimensionar(Object t, Object... a) {
+        long l = tamanhoArg(a, 0, "a largura"), h = tamanhoArg(a, 1, "a altura");
+        boolean bilinear = false;
+        if (argumento(a, 2) != null) {
+            String m = normalizarNomeCor(textoArg(a[2]));
+            switch (m) {
+                case "vizinho", "vizinhomaisproximo" -> bilinear = false;
+                case "bilinear" -> bilinear = true;
+                default -> throw erroImagem("modo de redimensionar desconhecido: \"" + m + "\"");
+            }
+        }
+        return imgArg(t).redimensionar(l, h, bilinear);
+    }
+
+    public static Object imagem_convoluir(Object t, Object... a) {
+        double[][] k = nucleoDe(argumento(a, 0));
+        return imgArg(t).convoluir(k);
+    }
+
+    public static Object imagem_desfocar(Object t, Object... a) {
+        return imgArg(t).convoluir(nucleoPronto("gaussiano"));
+    }
+
+    public static Object imagem_nitidez(Object t, Object... a) {
+        return imgArg(t).convoluir(nucleoPronto("nitidez"));
+    }
+
+    public static Object imagem_bordas(Object t, Object... a) {
+        return imgArg(t).sobel();
+    }
+
+    public static Object imagem_histograma(Object t, Object... a) {
+        int canal = 3;
+        if (argumento(a, 0) != null) {
+            String c = normalizarNomeCor(textoArg(a[0]));
+            canal = switch (c) {
+                case "cinza" -> 3;
+                case "vermelho", "r" -> 0;
+                case "verde", "g" -> 1;
+                case "azul", "b" -> 2;
+                default -> throw erroImagem("canal desconhecido: \"" + c + "\"");
+            };
+        }
+        Imagem i = imgArg(t);
+        long[] h = new long[256];
+        for (int c : i.px) h[canal == 3 ? luminancia(c) : (c >>> (24 - 8 * canal)) & 255]++;
+        List<Long> r = new ArrayList<>();
+        for (long n : h) r.add(n);
+        return r;
+    }
+
+    public static Object imagem_linha(Object t, Object... a) {
+        long[] p = new long[4];
+        for (int k = 0; k < 4; k++) p[k] = inteiroArg(argumento(a, k));
+        int c = corDe(argumento(a, 4));
+        long esp = argumento(a, 5) == null ? 1 : inteiroArg(a[5]);
+        Imagem i = imgArg(t);
+        if (esp > 1) {
+            i.linhaGrossa(p[0] + 0.5, p[1] + 0.5, p[2] + 0.5, p[3] + 0.5, esp, c);
+        } else {
+            i.linha(p[0], p[1], p[2], p[3], c);
+        }
+        return null;
+    }
+
+    public static Object imagem_polígono(Object t, Object... a) {
+        long[][] pts = pontosPoligono(argumento(a, 0));
+        int c = corDe(argumento(a, 1));
+        boolean cheio = logicoArgImg(a, 2);
+        Imagem i = imgArg(t);
+        Imagem m = Imagem.nova(i.l, i.a, 0);
+        int marca = BRANCO_PX;
+        if (cheio) {
+            double[][] centros = new double[pts.length][];
+            for (int k = 0; k < pts.length; k++) centros[k] = new double[] {pts[k][0] + 0.5, pts[k][1] + 0.5};
+            m.poligono(centros, marca);
+        }
+        for (int k = 0; k < pts.length; k++) {
+            long[] p = pts[k], q = pts[(k + 1) % pts.length];
+            m.linha(p[0], p[1], q[0], q[1], marca);
+        }
+        for (int k = 0; k < i.px.length; k++) {
+            if (pxA(m.px[k]) > 0) i.px[k] = comporCor(i.px[k], c);
+        }
+        return null;
+    }
+
+    public static Object imagem_retângulo(Object t, Object... a) {
+        long x = inteiroArg(argumento(a, 0)), y = inteiroArg(argumento(a, 1));
+        long l = inteiroArg(argumento(a, 2)), h = inteiroArg(argumento(a, 3));
+        int c = corDe(argumento(a, 4));
+        boolean cheio = logicoArgImg(a, 5);
+        Imagem i = imgArg(t);
+        if (l > 0 && h > 0) {
+            if (cheio) {
+                for (long yy = y; yy < y + h; yy++) {
+                    for (long xx = x; xx < x + l; xx++) i.pintar(xx, yy, c);
+                }
+            } else {
+                long x1 = x + l - 1, y1 = y + h - 1;
+                i.linha(x, y, x1, y, c);
+                i.linha(x, y1, x1, y1, c);
+                i.linha(x, y, x, y1, c);
+                i.linha(x1, y, x1, y1, c);
+            }
+        }
+        return null;
+    }
+
+    public static Object imagem_círculo(Object t, Object... a) {
+        long cx = inteiroArg(argumento(a, 0)), cy = inteiroArg(argumento(a, 1)), r = inteiroArg(argumento(a, 2));
+        int c = corDe(argumento(a, 3));
+        imgArg(t).circulo(cx, cy, r, c, logicoArgImg(a, 4));
+        return null;
+    }
+
+    public static Object imagem_preencher(Object t, Object... a) {
+        long x = inteiroArg(argumento(a, 0)), y = inteiroArg(argumento(a, 1));
+        int c = corDe(argumento(a, 2));
+        imgArg(t).balde(x, y, c);
+        return null;
+    }
+
+    public static Object imagem_salvar(Object t, Object... a) {
+        String caminho = textoArg(argumento(a, 0));
+        salvarImagem(imgArg(t), caminho, logicoArgImg(a, 1));
+        return null;
+    }
+
+    public static Object imagem_paraTexto(Object t, Object... a) {
+        String f = argumento(a, 0) == null ? "ppm" : textoArg(a[0]).toLowerCase(Locale.ROOT);
+        if (!f.equals("ppm") && !f.equals("pgm") && !f.equals("pbm")) {
+            throw erroImagem("formato Netpbm desconhecido: \"" + f + "\"");
+        }
+        return netpbmTexto(imgArg(t), f);
+    }
+
+    public static Object imagem_paraSvg(Object t, Object... a) {
+        return imgArg(t).svg();
+    }
+
+    public static Object imagem_mostrar(Object t, Object... a) {
+        long colunas = Math.max(1, argumento(a, 0) == null ? 64 : inteiroArg(a[0]));
+        String s = textoTerminal(imgArg(t), colunas);
+        if (!s.isEmpty()) {
+            System.out.print(s);
+            System.out.flush();
+        }
+        return null;
+    }
+
+    static double fatorCor(Object[] a, int i, double padrao) {
+        return argumento(a, i) == null ? padrao : realArgImg(a, i);
+    }
+
+    public static Object cor_vermelho(Object t, Object... a) {
+        return (long) pxR(corArgV(t).c);
+    }
+
+    public static Object cor_verde(Object t, Object... a) {
+        return (long) pxG(corArgV(t).c);
+    }
+
+    public static Object cor_azul(Object t, Object... a) {
+        return (long) pxB(corArgV(t).c);
+    }
+
+    public static Object cor_alfa(Object t, Object... a) {
+        return (long) pxA(corArgV(t).c);
+    }
+
+    public static Object cor_cinza(Object t, Object... a) {
+        return (long) luminancia(corArgV(t).c);
+    }
+
+    public static Object cor_paraHex(Object t, Object... a) {
+        int c = corArgV(t).c;
+        String s = hexDe(c);
+        return pxA(c) != 255 ? s + String.format("%02x", pxA(c)) : s;
+    }
+
+    public static Object cor_paraTupla(Object t, Object... a) {
+        int c = corArgV(t).c;
+        return tupla((long) pxR(c), (long) pxG(c), (long) pxB(c), (long) pxA(c));
+    }
+
+    public static Object cor_nome(Object t, Object... a) {
+        int c = corArgV(t).c;
+        for (int i = 0; i < NOMES_CORES.length; i++) {
+            if (VALORES_CORES[i] == c) return NOMES_CORES[i];
+        }
+        return null;
+    }
+
+    public static Object cor_misturar(Object t, Object... a) {
+        int outra = corDe(argumento(a, 0));
+        double k = fatorCor(a, 1, 0.5);
+        return new Cor(misturarCor(corArgV(t).c, outra, k));
+    }
+
+    public static Object cor_clarear(Object t, Object... a) {
+        double k = fatorCor(a, 0, 0.2);
+        int c = corArgV(t).c;
+        return new Cor(misturarCor(c, px(255, 255, 255, pxA(c)), k));
+    }
+
+    public static Object cor_escurecer(Object t, Object... a) {
+        double k = fatorCor(a, 0, 0.2);
+        int c = corArgV(t).c;
+        return new Cor(misturarCor(c, px(0, 0, 0, pxA(c)), k));
+    }
+
     public static String tempo_data() {
         return formatarData(new Data(System.currentTimeMillis(), 0), "dd/mm/aaaa");
     }
@@ -14206,5 +15550,796 @@ class ErroNãoImplementado extends Erro {
 
     public ErroNãoImplementado() {
         super();
+    }
+}
+
+final class GandrPng {
+    static final int MAIOR_IMAGEM = 1 << 26;
+    static final byte[] ASSINATURA = {(byte) 137, 80, 78, 71, 13, 10, 26, 10};
+    static final int[] TABELA_CRC = new int[256];
+
+    static {
+        for (int n = 0; n < 256; n++) {
+            int c = n;
+            for (int k = 0; k < 8; k++) {
+                c = (c & 1) != 0 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+            }
+            TABELA_CRC[n] = c;
+        }
+    }
+
+    static final class Falha extends Exception {
+        Falha(String m) {
+            super(m);
+        }
+    }
+
+    final int largura;
+    final int altura;
+    final byte[] rgba;
+    final int tipoCor;
+
+    GandrPng(int largura, int altura, byte[] rgba, int tipoCor) {
+        this.largura = largura;
+        this.altura = altura;
+        this.rgba = rgba;
+        this.tipoCor = tipoCor;
+    }
+
+    static int crc32(byte[] d, int ini, int fim) {
+        int c = 0xFFFFFFFF;
+        for (int i = ini; i < fim; i++) {
+            c = TABELA_CRC[(c ^ d[i]) & 0xFF] ^ (c >>> 8);
+        }
+        return c ^ 0xFFFFFFFF;
+    }
+
+    static int adler32(byte[] d, int n) {
+        long a = 1, b = 0;
+        for (int ini = 0; ini < n; ini += 5552) {
+            int fim = Math.min(n, ini + 5552);
+            for (int i = ini; i < fim; i++) {
+                a += d[i] & 0xFF;
+                b += a;
+            }
+            a %= 65521;
+            b %= 65521;
+        }
+        return (int) ((b << 16) | a);
+    }
+
+    static final class Bytes {
+        byte[] v = new byte[64];
+        int n;
+
+        void push(int b) {
+            if (n == v.length) {
+                v = Arrays.copyOf(v, v.length * 2);
+            }
+            v[n++] = (byte) b;
+        }
+
+        void push(byte[] d, int ini, int len) {
+            while (n + len > v.length) {
+                v = Arrays.copyOf(v, v.length * 2);
+            }
+            System.arraycopy(d, ini, v, n, len);
+            n += len;
+        }
+
+        void be32(int x) {
+            push(x >>> 24);
+            push(x >>> 16);
+            push(x >>> 8);
+            push(x);
+        }
+
+        byte[] paraArray() {
+            return Arrays.copyOf(v, n);
+        }
+    }
+
+    static final class Bits {
+        final byte[] d;
+        final int fimDados;
+        int pos;
+        long buf;
+        int n;
+
+        Bits(byte[] d, int ini, int fim) {
+            this.d = d;
+            this.pos = ini;
+            this.fimDados = fim;
+        }
+
+        int ler(int k) throws Falha {
+            while (n < k) {
+                if (pos >= fimDados) {
+                    throw new Falha("os dados comprimidos acabaram antes do fim");
+                }
+                buf |= ((long) (d[pos++] & 0xFF)) << n;
+                n += 8;
+            }
+            int r = (int) (buf & ((1L << k) - 1));
+            buf >>>= k;
+            n -= k;
+            return r;
+        }
+
+        void alinhar() {
+            int sobra = n % 8;
+            buf >>>= sobra;
+            n -= sobra;
+        }
+    }
+
+    static final class Huffman {
+        final int[] contagem = new int[16];
+        final int[] simbolos;
+
+        Huffman(int[] comp, int ini, int fim) throws Falha {
+            for (int i = ini; i < fim; i++) {
+                contagem[comp[i]]++;
+            }
+            int sobra = 1;
+            for (int c = 1; c < 16; c++) {
+                sobra = (sobra << 1) - contagem[c];
+                if (sobra < 0) {
+                    throw new Falha("tabela de Huffman com códigos demais");
+                }
+            }
+            int[] desl = new int[16];
+            for (int i = 1; i < 15; i++) {
+                desl[i + 1] = desl[i] + contagem[i];
+            }
+            simbolos = new int[fim - ini];
+            for (int s = 0; s < fim - ini; s++) {
+                int c = comp[ini + s];
+                if (c != 0) {
+                    simbolos[desl[c]++] = s;
+                }
+            }
+            contagem[0] = 0;
+        }
+
+        int decodificar(Bits b) throws Falha {
+            int codigo = 0, primeiro = 0, indice = 0;
+            for (int comp = 1; comp < 16; comp++) {
+                codigo |= b.ler(1);
+                int n = contagem[comp];
+                if (codigo - n < primeiro) {
+                    int i = indice + codigo - primeiro;
+                    if (i < 0 || i >= simbolos.length) {
+                        throw new Falha("código de Huffman inválido");
+                    }
+                    return simbolos[i];
+                }
+                indice += n;
+                primeiro += n;
+                primeiro <<= 1;
+                codigo <<= 1;
+            }
+            throw new Falha("código de Huffman inválido");
+        }
+    }
+
+    static final int[] BASE_COMP = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+    static final int[] EXTRA_COMP = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+    static final int[] BASE_DIST = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+    static final int[] EXTRA_DIST = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+    static final int[] ORDEM_COMPRIMENTOS = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+
+    static void blocoHuffman(Bits b, Bytes saida, Huffman lit, Huffman dist, long limite) throws Falha {
+        while (true) {
+            int s = lit.decodificar(b);
+            if (s < 256) {
+                saida.push(s);
+            } else if (s == 256) {
+                return;
+            } else {
+                int i = s - 257;
+                if (i >= 29) {
+                    throw new Falha("comprimento inválido");
+                }
+                int comp = BASE_COMP[i] + b.ler(EXTRA_COMP[i]);
+                int d = dist.decodificar(b);
+                if (d >= 30) {
+                    throw new Falha("distância inválida");
+                }
+                int distancia = BASE_DIST[d] + b.ler(EXTRA_DIST[d]);
+                if (distancia > saida.n) {
+                    throw new Falha("distância antes do começo dos dados");
+                }
+                int ini = saida.n - distancia;
+                for (int k = 0; k < comp; k++) {
+                    saida.push(saida.v[ini + k]);
+                }
+            }
+            if (saida.n > limite) {
+                throw new Falha("os dados descomprimidos passam do tamanho esperado");
+            }
+        }
+    }
+
+    static byte[] inflar(byte[] d, int ini, int fimDados, long limite) throws Falha {
+        Bits b = new Bits(d, ini, fimDados);
+        Bytes saida = new Bytes();
+        while (true) {
+            boolean fim = b.ler(1) == 1;
+            int tipo = b.ler(2);
+            if (tipo == 0) {
+                b.alinhar();
+                int len = b.ler(16);
+                int nlen = b.ler(16);
+                if (len != (~nlen & 0xFFFF)) {
+                    throw new Falha("bloco armazenado com tamanho corrompido");
+                }
+                if (b.pos + len > fimDados) {
+                    throw new Falha("os dados comprimidos acabaram antes do fim");
+                }
+                saida.push(d, b.pos, len);
+                b.pos += len;
+            } else if (tipo == 1) {
+                int[] l = new int[288];
+                for (int i = 0; i < 288; i++) {
+                    l[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+                }
+                int[] dd = new int[30];
+                Arrays.fill(dd, 5);
+                blocoHuffman(b, saida, new Huffman(l, 0, 288), new Huffman(dd, 0, 30), limite);
+            } else if (tipo == 2) {
+                int nlit = b.ler(5) + 257;
+                int ndist = b.ler(5) + 1;
+                int ncod = b.ler(4) + 4;
+                if (nlit > 286 || ndist > 30) {
+                    throw new Falha("bloco dinâmico com códigos demais");
+                }
+                int[] compCod = new int[19];
+                for (int k = 0; k < ncod; k++) {
+                    compCod[ORDEM_COMPRIMENTOS[k]] = b.ler(3);
+                }
+                Huffman cod = new Huffman(compCod, 0, 19);
+                int total = nlit + ndist;
+                int[] comps = new int[total + 140];
+                int n = 0;
+                while (n < total) {
+                    int s = cod.decodificar(b);
+                    if (s <= 15) {
+                        comps[n++] = s;
+                    } else if (s == 16) {
+                        if (n == 0) {
+                            throw new Falha("repetição sem comprimento anterior");
+                        }
+                        int ultimo = comps[n - 1];
+                        int r = 3 + b.ler(2);
+                        for (int k = 0; k < r; k++) {
+                            comps[n++] = ultimo;
+                        }
+                    } else if (s == 17) {
+                        n += 3 + b.ler(3);
+                    } else {
+                        n += 11 + b.ler(7);
+                    }
+                }
+                if (n > total) {
+                    throw new Falha("comprimentos demais no bloco dinâmico");
+                }
+                if (comps[256] == 0) {
+                    throw new Falha("bloco dinâmico sem o código de fim");
+                }
+                blocoHuffman(b, saida, new Huffman(comps, 0, nlit), new Huffman(comps, nlit, total), limite);
+            } else {
+                throw new Falha("tipo de bloco deflate inválido");
+            }
+            if (saida.n > limite) {
+                throw new Falha("os dados descomprimidos passam do tamanho esperado");
+            }
+            if (fim) {
+                return saida.paraArray();
+            }
+        }
+    }
+
+    static byte[] inflarZlib(byte[] d, long limite) throws Falha {
+        if (d.length < 6) {
+            throw new Falha("dados zlib curtos demais");
+        }
+        int cmf = d[0] & 0xFF, flg = d[1] & 0xFF;
+        if ((cmf & 0x0F) != 8 || (cmf >> 4) > 7) {
+            throw new Falha("os dados não usam deflate");
+        }
+        if (((cmf << 8) | flg) % 31 != 0) {
+            throw new Falha("cabeçalho zlib corrompido");
+        }
+        if ((flg & 0x20) != 0) {
+            throw new Falha("dicionário zlib predefinido não é aceito");
+        }
+        byte[] saida = inflar(d, 2, d.length, limite);
+        int n = d.length;
+        int esperado = ((d[n - 4] & 0xFF) << 24) | ((d[n - 3] & 0xFF) << 16) | ((d[n - 2] & 0xFF) << 8) | (d[n - 1] & 0xFF);
+        if (adler32(saida, saida.length) != esperado) {
+            throw new Falha("a soma Adler-32 não confere: os dados estão corrompidos");
+        }
+        return saida;
+    }
+
+    static final class Escritor {
+        final Bytes saida = new Bytes();
+        long buf;
+        int n;
+
+        void bits(int v, int k) {
+            buf |= ((long) v & 0xFFFFFFFFL) << n;
+            n += k;
+            while (n >= 8) {
+                saida.push((int) buf);
+                buf >>>= 8;
+                n -= 8;
+            }
+        }
+
+        void codigo(int c, int k) {
+            int r = 0;
+            for (int i = 0; i < k; i++) {
+                r |= ((c >> i) & 1) << (k - 1 - i);
+            }
+            bits(r, k);
+        }
+
+        byte[] terminar() {
+            if (n > 0) {
+                saida.push((int) buf);
+            }
+            return saida.paraArray();
+        }
+    }
+
+    static void literalFixo(Escritor e, int s) {
+        if (s <= 143) {
+            e.codigo(0x30 + s, 8);
+        } else if (s <= 255) {
+            e.codigo(0x190 + s - 144, 9);
+        } else if (s <= 279) {
+            e.codigo(s - 256, 7);
+        } else {
+            e.codigo(0xC0 + s - 280, 8);
+        }
+    }
+
+    static int indiceBase(int[] base, int v) {
+        for (int i = base.length - 1; i >= 0; i--) {
+            if (base[i] <= v) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    static byte[] deflateFixo(byte[] d, int len) {
+        final int JANELA = 32 * 1024, BITS = 15, CADEIA = 64;
+        int[] cabeca = new int[1 << BITS];
+        Arrays.fill(cabeca, -1);
+        int[] anterior = new int[Math.max(len, 1)];
+        Escritor e = new Escritor();
+        e.bits(1, 1);
+        e.bits(1, 2);
+        int i = 0;
+        while (i < len) {
+            int melhorN = 0, melhorD = 0;
+            if (i + 2 < len) {
+                int cand = cabeca[disp(d, i, BITS)];
+                int voltas = 0;
+                while (cand != -1 && i - cand <= JANELA && voltas < CADEIA) {
+                    int max = Math.min(len - i, 258);
+                    int n = 0;
+                    while (n < max && d[cand + n] == d[i + n]) {
+                        n++;
+                    }
+                    if (n > melhorN) {
+                        melhorN = n;
+                        melhorD = i - cand;
+                        if (n == max) {
+                            break;
+                        }
+                    }
+                    cand = anterior[cand];
+                    voltas++;
+                }
+            }
+            if (melhorN >= 3) {
+                for (int k = 0; k < melhorN; k++) {
+                    int j = i + k;
+                    if (j + 2 < len) {
+                        int h = disp(d, j, BITS);
+                        anterior[j] = cabeca[h];
+                        cabeca[h] = j;
+                    }
+                }
+                int c = indiceBase(BASE_COMP, melhorN);
+                literalFixo(e, 257 + c);
+                e.bits(melhorN - BASE_COMP[c], EXTRA_COMP[c]);
+                int jd = indiceBase(BASE_DIST, melhorD);
+                e.codigo(jd, 5);
+                e.bits(melhorD - BASE_DIST[jd], EXTRA_DIST[jd]);
+                i += melhorN;
+            } else {
+                if (i + 2 < len) {
+                    int h = disp(d, i, BITS);
+                    anterior[i] = cabeca[h];
+                    cabeca[h] = i;
+                }
+                literalFixo(e, d[i] & 0xFF);
+                i++;
+            }
+        }
+        literalFixo(e, 256);
+        return e.terminar();
+    }
+
+    static int disp(byte[] d, int i, int bits) {
+        int v = ((d[i] & 0xFF) << 16) | ((d[i + 1] & 0xFF) << 8) | (d[i + 2] & 0xFF);
+        return (int) ((((long) v * 2654435761L) & 0xFFFFFFFFL) >>> (32 - bits));
+    }
+
+    static byte[] deflateArmazenado(byte[] d, int len) {
+        Bytes s = new Bytes();
+        if (len == 0) {
+            s.push(1);
+            s.push(0);
+            s.push(0);
+            s.push(0xFF);
+            s.push(0xFF);
+            return s.paraArray();
+        }
+        for (int ini = 0; ini < len; ini += 65535) {
+            int t = Math.min(65535, len - ini);
+            s.push(ini + t >= len ? 1 : 0);
+            s.push(t);
+            s.push(t >>> 8);
+            s.push(~t);
+            s.push(~t >>> 8);
+            s.push(d, ini, t);
+        }
+        return s.paraArray();
+    }
+
+    static byte[] deflateZlib(byte[] d, int len) {
+        byte[] fixo = deflateFixo(d, len);
+        byte[] corpo = fixo.length <= len + 5 ? fixo : deflateArmazenado(d, len);
+        Bytes s = new Bytes();
+        s.push(0x78);
+        s.push(0x01);
+        s.push(corpo, 0, corpo.length);
+        s.be32(adler32(d, len));
+        return s.paraArray();
+    }
+
+    static int paeth(int a, int b, int c) {
+        int p = a + b - c;
+        int pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        if (pa <= pb && pa <= pc) {
+            return a;
+        }
+        return pb <= pc ? b : c;
+    }
+
+    static byte[] desfiltrar(byte[] dados, int base, int linhas, int bl, int bpp) throws Falha {
+        byte[] r = new byte[linhas * bl];
+        for (int y = 0; y < linhas; y++) {
+            int ini = base + y * (bl + 1);
+            if (ini >= dados.length) {
+                throw new Falha("faltam linhas na imagem");
+            }
+            int filtro = dados[ini] & 0xFF;
+            if (ini + 1 + bl > dados.length) {
+                throw new Falha("faltam bytes numa linha da imagem");
+            }
+            for (int x = 0; x < bl; x++) {
+                int a = x >= bpp ? r[y * bl + x - bpp] & 0xFF : 0;
+                int b = y > 0 ? r[(y - 1) * bl + x] & 0xFF : 0;
+                int c = x >= bpp && y > 0 ? r[(y - 1) * bl + x - bpp] & 0xFF : 0;
+                int v = dados[ini + 1 + x] & 0xFF;
+                int s;
+                switch (filtro) {
+                    case 0 -> s = v;
+                    case 1 -> s = v + a;
+                    case 2 -> s = v + b;
+                    case 3 -> s = v + (a + b) / 2;
+                    case 4 -> s = v + paeth(a, b, c);
+                    default -> throw new Falha("filtro de linha desconhecido (" + filtro + ")");
+                }
+                r[y * bl + x] = (byte) s;
+            }
+        }
+        return r;
+    }
+
+    static int canais(int tipo) {
+        return switch (tipo) {
+            case 0, 3 -> 1;
+            case 4 -> 2;
+            case 2 -> 3;
+            default -> 4;
+        };
+    }
+
+    static int amostra(byte[] linha, int i, int bits) {
+        if (bits == 16) {
+            return ((linha[2 * i] & 0xFF) << 8) | (linha[2 * i + 1] & 0xFF);
+        }
+        if (bits == 8) {
+            return linha[i] & 0xFF;
+        }
+        int porByte = 8 / bits;
+        int b = linha[i / porByte] & 0xFF;
+        int desl = 8 - bits * (i % porByte + 1);
+        return (b >> desl) & ((1 << bits) - 1);
+    }
+
+    static int oito(int v, int bits) {
+        if (bits == 16) {
+            return v >> 8;
+        }
+        if (bits == 8) {
+            return v;
+        }
+        return v * 255 / ((1 << bits) - 1);
+    }
+
+    static int be32(byte[] b, int p) {
+        return ((b[p] & 0xFF) << 24) | ((b[p + 1] & 0xFF) << 16) | ((b[p + 2] & 0xFF) << 8) | (b[p + 3] & 0xFF);
+    }
+
+    static final int[][] ADAM7 = {{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4}, {0, 2, 2, 4}, {1, 0, 2, 2}, {0, 1, 1, 2}};
+
+    static GandrPng decodificar(byte[] b) throws Falha {
+        if (b.length < 8 || !Arrays.equals(Arrays.copyOf(b, 8), ASSINATURA)) {
+            throw new Falha("o arquivo não começa com a assinatura do PNG");
+        }
+        int pos = 8;
+        boolean temCab = false, entrelacado = false, terminou = false;
+        int largura = 0, altura = 0, bits = 0, tipoCor = 0;
+        byte[] paleta = new byte[0];
+        byte[] alfaPaleta = new byte[0];
+        int[] transparente = null;
+        Bytes idat = new Bytes();
+        while ((long) pos + 12 <= b.length) {
+            long len = be32(b, pos) & 0xFFFFFFFFL;
+            String nome = new String(b, pos + 4, 4, java.nio.charset.StandardCharsets.UTF_8);
+            long fimL = pos + 12 + len;
+            if (fimL > b.length) {
+                throw new Falha("o pedaço " + nome + " passa do fim do arquivo");
+            }
+            int fim = (int) fimL;
+            int ini = pos + 8;
+            int l = (int) len;
+            if (crc32(b, pos + 4, pos + 8 + l) != be32(b, fim - 4)) {
+                throw new Falha("o CRC do pedaço " + nome + " não confere: o arquivo está corrompido");
+            }
+            switch (nome) {
+                case "IHDR" -> {
+                    if (l != 13) {
+                        throw new Falha("pedaço IHDR com tamanho errado");
+                    }
+                    long lg = be32(b, ini) & 0xFFFFFFFFL;
+                    long al = be32(b, ini + 4) & 0xFFFFFFFFL;
+                    int bt = b[ini + 8] & 0xFF, tc = b[ini + 9] & 0xFF;
+                    boolean valido = (tc == 0 && (bt == 1 || bt == 2 || bt == 4 || bt == 8 || bt == 16))
+                            || (tc == 3 && (bt == 1 || bt == 2 || bt == 4 || bt == 8))
+                            || ((tc == 2 || tc == 4 || tc == 6) && (bt == 8 || bt == 16));
+                    if (!valido) {
+                        throw new Falha("combinação de tipo de cor " + tc + " e " + bt + " bits não existe no PNG");
+                    }
+                    if (b[ini + 10] != 0 || b[ini + 11] != 0 || (b[ini + 12] & 0xFF) > 1) {
+                        throw new Falha("método de compressão, filtro ou entrelaçamento desconhecido");
+                    }
+                    if (lg == 0 || al == 0 || lg * al > MAIOR_IMAGEM) {
+                        throw new Falha("tamanho de imagem não aceito (" + lg + " x " + al + ")");
+                    }
+                    temCab = true;
+                    largura = (int) lg;
+                    altura = (int) al;
+                    bits = bt;
+                    tipoCor = tc;
+                    entrelacado = b[ini + 12] == 1;
+                }
+                case "PLTE" -> paleta = Arrays.copyOfRange(b, ini, ini + l / 3 * 3);
+                case "tRNS" -> {
+                    if (!temCab) {
+                        throw new Falha("pedaço tRNS antes do IHDR");
+                    }
+                    if (tipoCor == 3) {
+                        alfaPaleta = Arrays.copyOfRange(b, ini, ini + l);
+                    } else if (tipoCor == 0 && l >= 2) {
+                        transparente = new int[] {((b[ini] & 0xFF) << 8) | (b[ini + 1] & 0xFF), 0, 0};
+                    } else if (tipoCor == 2 && l >= 6) {
+                        transparente = new int[] {((b[ini] & 0xFF) << 8) | (b[ini + 1] & 0xFF), ((b[ini + 2] & 0xFF) << 8) | (b[ini + 3] & 0xFF), ((b[ini + 4] & 0xFF) << 8) | (b[ini + 5] & 0xFF)};
+                    }
+                }
+                case "IDAT" -> idat.push(b, ini, l);
+                case "IEND" -> terminou = true;
+                default -> {
+                    if (b[pos + 4] >= 'A' && b[pos + 4] <= 'Z') {
+                        throw new Falha("pedaço obrigatório desconhecido: " + nome);
+                    }
+                }
+            }
+            if (terminou) {
+                break;
+            }
+            pos = fim;
+        }
+        if (!temCab) {
+            throw new Falha("o arquivo não tem o pedaço IHDR");
+        }
+        if (!terminou) {
+            throw new Falha("o arquivo acaba sem o pedaço IEND");
+        }
+        if (tipoCor == 3 && paleta.length == 0) {
+            throw new Falha("imagem com paleta sem o pedaço PLTE");
+        }
+        int[][] passos = entrelacado ? ADAM7 : new int[][] {{0, 0, 1, 1}};
+        int nc = canais(tipoCor);
+        int bpp = Math.max(1, (nc * bits + 7) / 8);
+        long esperado = 0;
+        for (int[] p : passos) {
+            long l = (largura + p[2] - 1 - p[0]) / p[2];
+            long a = (altura + p[3] - 1 - p[1]) / p[3];
+            if (l > 0 && a > 0) {
+                esperado += a * ((l * nc * bits + 7) / 8 + 1);
+            }
+        }
+        byte[] bruto = inflarZlib(idat.paraArray(), esperado);
+        if (bruto.length < esperado) {
+            throw new Falha("faltam dados de pixels na imagem");
+        }
+        byte[] rgba = new byte[largura * altura * 4];
+        int ini = 0;
+        for (int[] p : passos) {
+            int l = (largura + p[2] - 1 - p[0]) / p[2];
+            int a = (altura + p[3] - 1 - p[1]) / p[3];
+            if (l == 0 || a == 0) {
+                continue;
+            }
+            int bl = (l * nc * bits + 7) / 8;
+            byte[] linhas = desfiltrar(bruto, ini, a, bl, bpp);
+            ini += a * (bl + 1);
+            byte[] linha = new byte[bl];
+            for (int y = 0; y < a; y++) {
+                System.arraycopy(linhas, y * bl, linha, 0, bl);
+                for (int x = 0; x < l; x++) {
+                    int px = p[0] + x * p[2], py = p[1] + y * p[3];
+                    int k = (py * largura + px) * 4;
+                    int r, g, bb, al;
+                    switch (tipoCor) {
+                        case 0 -> {
+                            int v = amostra(linha, x, bits);
+                            r = g = bb = oito(v, bits);
+                            al = transparente != null && transparente[0] == v ? 0 : 255;
+                        }
+                        case 2 -> {
+                            int s0 = amostra(linha, x * 3, bits), s1 = amostra(linha, x * 3 + 1, bits), s2 = amostra(linha, x * 3 + 2, bits);
+                            al = transparente != null && transparente[0] == s0 && transparente[1] == s1 && transparente[2] == s2 ? 0 : 255;
+                            r = oito(s0, bits);
+                            g = oito(s1, bits);
+                            bb = oito(s2, bits);
+                        }
+                        case 3 -> {
+                            int i = amostra(linha, x, bits);
+                            if (i * 3 + 2 >= paleta.length) {
+                                throw new Falha("índice " + i + " fora da paleta");
+                            }
+                            r = paleta[i * 3] & 0xFF;
+                            g = paleta[i * 3 + 1] & 0xFF;
+                            bb = paleta[i * 3 + 2] & 0xFF;
+                            al = i < alfaPaleta.length ? alfaPaleta[i] & 0xFF : 255;
+                        }
+                        case 4 -> {
+                            r = g = bb = oito(amostra(linha, x * 2, bits), bits);
+                            al = oito(amostra(linha, x * 2 + 1, bits), bits);
+                        }
+                        default -> {
+                            r = oito(amostra(linha, x * 4, bits), bits);
+                            g = oito(amostra(linha, x * 4 + 1, bits), bits);
+                            bb = oito(amostra(linha, x * 4 + 2, bits), bits);
+                            al = oito(amostra(linha, x * 4 + 3, bits), bits);
+                        }
+                    }
+                    rgba[k] = (byte) r;
+                    rgba[k + 1] = (byte) g;
+                    rgba[k + 2] = (byte) bb;
+                    rgba[k + 3] = (byte) al;
+                }
+            }
+        }
+        return new GandrPng(largura, altura, rgba, tipoCor);
+    }
+
+    static void pedaco(Bytes s, String tipo, byte[] dados) {
+        s.be32(dados.length);
+        int ini = s.n;
+        for (int i = 0; i < 4; i++) {
+            s.push(tipo.charAt(i));
+        }
+        s.push(dados, 0, dados.length);
+        s.be32(crc32(s.v, ini, s.n));
+    }
+
+    static byte[] filtrar(byte[] linhas, int altura, int bl, int bpp) {
+        Bytes r = new Bytes();
+        byte[] cand = new byte[bl];
+        byte[] melhor = new byte[bl];
+        for (int y = 0; y < altura; y++) {
+            int base = y * bl;
+            int melhorFiltro = 0;
+            long melhorSoma = Long.MAX_VALUE;
+            for (int f = 0; f < 5; f++) {
+                long soma = 0;
+                for (int x = 0; x < bl; x++) {
+                    int v = linhas[base + x] & 0xFF;
+                    int a = x >= bpp ? linhas[base + x - bpp] & 0xFF : 0;
+                    int b = y > 0 ? linhas[base - bl + x] & 0xFF : 0;
+                    int c = x >= bpp && y > 0 ? linhas[base - bl + x - bpp] & 0xFF : 0;
+                    int s = switch (f) {
+                        case 0 -> v;
+                        case 1 -> v - a;
+                        case 2 -> v - b;
+                        case 3 -> v - (a + b) / 2;
+                        default -> v - paeth(a, b, c);
+                    };
+                    cand[x] = (byte) s;
+                    soma += Math.abs((int) cand[x]);
+                }
+                if (soma < melhorSoma) {
+                    melhorSoma = soma;
+                    melhorFiltro = f;
+                    System.arraycopy(cand, 0, melhor, 0, bl);
+                }
+            }
+            r.push(melhorFiltro);
+            r.push(melhor, 0, bl);
+        }
+        return r.paraArray();
+    }
+
+    static byte[] codificar(int largura, int altura, byte[] rgba) {
+        boolean opaca = true;
+        for (int i = 3; i < rgba.length; i += 4) {
+            if ((rgba[i] & 0xFF) != 255) {
+                opaca = false;
+                break;
+            }
+        }
+        int canais = opaca ? 3 : 4;
+        byte[] linhas;
+        if (opaca) {
+            linhas = new byte[largura * altura * 3];
+            for (int i = 0, j = 0; i < rgba.length; i += 4) {
+                linhas[j++] = rgba[i];
+                linhas[j++] = rgba[i + 1];
+                linhas[j++] = rgba[i + 2];
+            }
+        } else {
+            linhas = rgba.clone();
+        }
+        byte[] filtrado = filtrar(linhas, altura, largura * canais, canais);
+        Bytes s = new Bytes();
+        s.push(ASSINATURA, 0, 8);
+        Bytes ihdr = new Bytes();
+        ihdr.be32(largura);
+        ihdr.be32(altura);
+        ihdr.push(8);
+        ihdr.push(opaca ? 2 : 6);
+        ihdr.push(0);
+        ihdr.push(0);
+        ihdr.push(0);
+        pedaco(s, "IHDR", ihdr.paraArray());
+        pedaco(s, "IDAT", deflateZlib(filtrado, filtrado.length));
+        pedaco(s, "IEND", new byte[0]);
+        return s.paraArray();
+    }
+
+    static String base64(byte[] d) {
+        return Base64.getEncoder().encodeToString(d);
     }
 }
