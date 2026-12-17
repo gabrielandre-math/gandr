@@ -147,15 +147,18 @@ pub struct Ctx {
     /// ([`anotar_solto`]): o coletor fica sabendo deles só se a execução
     /// der certo. `eventos` conta todos, repetidos inclusive.
     pub eventos: u64,
-    /// Tamanho de `soltos` (lido pelo código para desfazer uma chamada).
-    pub nsoltos: u64,
     pub soltos: Vec<usize>,
-    /// Iteradores que um laço criou (`para cada` que recomeça): vivos até a
-    /// volta ao interpretador, que fica com uma referência ao último.
-    pub iters: Vec<Rc<RefCell<Iterador>>>,
 }
 
 static SEM_PARADA: u8 = 0;
+
+thread_local! {
+    /// Iteradores que um laço criou (`para cada` que recomeça): vivos até a
+    /// volta ao interpretador, que fica com uma referência ao último. Fora
+    /// do `Ctx` para ele continuar pequeno (vai e volta por valor a cada
+    /// chamada nativa).
+    static ITERS: RefCell<Vec<Rc<RefCell<Iterador>>>> = const { RefCell::new(Vec::new()) };
+}
 
 /// Funções nativas aninhadas além dos quadros do interpretador: protege a
 /// pilha do Rust (o interpretador guarda os quadros no montão).
@@ -181,9 +184,7 @@ impl Ctx {
             acessos: 0,
             tmp: 0,
             eventos: 0,
-            nsoltos: 0,
             soltos: Vec::new(),
-            iters: Vec::new(),
         }
     }
 
@@ -206,7 +207,6 @@ impl Ctx {
         }
         gandr_vm::coletor::contar_eventos(self.eventos - self.soltos.len() as u64);
         self.soltos.clear();
-        self.nsoltos = 0;
         self.eventos = 0;
     }
 
@@ -320,18 +320,22 @@ pub(crate) extern "C" fn anotar_solto(ctx: *mut Ctx, obj: u64) {
     let p = obj as usize;
     if !ctx.soltos.iter().rev().take(8).any(|&q| q == p) {
         ctx.soltos.push(p);
-        ctx.nsoltos = ctx.soltos.len() as u64;
     }
 }
 
 /// Desfaz o que uma chamada que desistiu anotou para o coletor (o laço sai
 /// antes dela e o interpretador a refaz).
+/// Quantos objetos `soltos` tem agora (para [`voltar_eventos`]).
+pub(crate) extern "C" fn quantos_soltos(ctx: *const Ctx) -> u64 {
+    // SAFETY: `ctx` é o contexto da execução em andamento.
+    unsafe { (&*ctx).soltos.len() as u64 }
+}
+
 pub(crate) extern "C" fn voltar_eventos(ctx: *mut Ctx, eventos: u64, nsoltos: u64) {
     // SAFETY: `ctx` é o da execução em andamento.
     let ctx = unsafe { &mut *ctx };
     ctx.eventos = eventos;
     ctx.soltos.truncate(nsoltos as usize);
-    ctx.nsoltos = ctx.soltos.len() as u64;
 }
 
 /// Número de série da classe do objeto.
@@ -406,18 +410,21 @@ pub(crate) extern "C" fn iter_novo(
         Rc::increment_strong_count(vet);
         (Rc::from_raw(vet), &mut *ctx)
     };
-    if let Some(r) = ctx.iters.iter().find(|r| Rc::as_ptr(r) as u64 == velho) {
-        if Rc::strong_count(r) == 1 {
-            if let Ok(mut it) = r.try_borrow_mut() {
-                *it = Iterador::Vetor(v, 0);
-                return velho;
+    let _ = ctx;
+    ITERS.with_borrow_mut(|iters| {
+        if let Some(r) = iters.iter().find(|r| Rc::as_ptr(r) as u64 == velho) {
+            if Rc::strong_count(r) == 1 {
+                if let Ok(mut it) = r.try_borrow_mut() {
+                    *it = Iterador::Vetor(v, 0);
+                    return velho;
+                }
             }
         }
-    }
-    let r = Rc::new(RefCell::new(Iterador::Vetor(v, 0)));
-    let p = Rc::as_ptr(&r) as u64;
-    ctx.iters.push(r);
-    p
+        let r = Rc::new(RefCell::new(Iterador::Vetor(v, 0)));
+        let p = Rc::as_ptr(&r) as u64;
+        iters.push(r);
+        p
+    })
 }
 
 /// Escreve um inteiro, real ou lógico (`tipo` 0, 1, 2) no campo `k` de um
@@ -1461,6 +1468,7 @@ impl Acelerador for Nativo {
         let mut ctx = Ctx::novo(vm);
         let s = codigo(&mut ctx, buf.as_mut_ptr());
         let Some(saida) = r.saidas.get(s as usize) else {
+            ITERS.with_borrow_mut(Vec::clear);
             self.rascunho = buf;
             return Resposta::Nunca;
         };
@@ -1504,6 +1512,7 @@ impl Acelerador for Nativo {
             };
             vm.pilha.push(v);
         }
+        ITERS.with_borrow_mut(Vec::clear);
         ctx.somar_em(vm);
         let ip = saida.ip;
         // laços que saem logo para o interpretador não compensam a troca
