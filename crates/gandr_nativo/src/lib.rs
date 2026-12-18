@@ -38,8 +38,8 @@ use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
 use gandr_bytecode::Proto;
 use gandr_vm::acelerador::{Acelerador, Resposta, Seguidas};
-use gandr_vm::valor::{ClasseRt, Closure, Iterador, Objeto, Valor};
-use gandr_vm::Vm;
+use gandr_vm::valor::{Chave, ClasseRt, Closure, Dic, Iterador, Objeto, Valor};
+use gandr_vm::{Txt, Vm};
 use gerar::{tipo_cl, Modo, Saida};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -408,6 +408,152 @@ pub(crate) extern "C" fn ler_elemento(
     1
 }
 
+/// A chave de dicionário de um inteiro (`tipo` 0) ou de um texto
+/// emprestado (`tipo` 1, o endereço do texto), sem contar referência: não
+/// pode ser solta.
+fn chave_emprestada(k: u64, tipo: u32) -> std::mem::ManuallyDrop<Chave> {
+    std::mem::ManuallyDrop::new(match tipo {
+        0 => Chave::Inteiro(k as i64),
+        // SAFETY: o texto é de uma variável ou de um vetor de textos que o
+        // laço não troca, vivo enquanto o código nativo roda.
+        _ => Chave::Texto(std::mem::ManuallyDrop::into_inner(unsafe {
+            Txt::emprestado(k as usize)
+        })),
+    })
+}
+
+/// Atalho das chaves de texto: o mesmo texto (o mesmo bloco) no mesmo
+/// dicionário costuma voltar muitas vezes num laço (como na contagem de
+/// palavras). Cada vaga guarda dicionário, endereço do texto e posição da
+/// entrada; a posição só vale se a entrada ainda tiver aquele mesmo bloco
+/// como chave (conferido a cada uso), então nada precisa ser limpo.
+type Vagas = [(usize, u64, u32); 64];
+
+thread_local! {
+    static ATALHO_TEXTO: RefCell<Vagas> = const { RefCell::new([(0, 0, 0); 64]) };
+}
+
+fn vaga(d: usize, k: u64) -> usize {
+    ((k >> 4) ^ (d >> 4) as u64) as usize & 63
+}
+
+/// A posição da chave de texto `k` em `d`, pelo atalho ou pelo índice.
+fn posicao_texto(d: &Dic, end: usize, k: u64) -> Option<usize> {
+    let (dd, kk, pos) = ATALHO_TEXTO.with_borrow(|v| v[vaga(end, k)]);
+    if dd == end && kk == k {
+        if let Some((Valor::Texto(t), _)) = d.entradas.get(pos as usize) {
+            if Txt::endereco(t) as u64 == k {
+                return Some(pos as usize);
+            }
+        }
+    }
+    let pos = d.posicao(&chave_emprestada(k, 1))?;
+    anotar_texto(end, k, pos);
+    Some(pos)
+}
+
+fn anotar_texto(end: usize, k: u64, pos: usize) {
+    if let Ok(p) = u32::try_from(pos) {
+        ATALHO_TEXTO.with_borrow_mut(|v| v[vaga(end, k)] = (end, k, p));
+    }
+}
+
+/// Os bits de um valor do tipo `el`, se ele for desse tipo.
+fn bits_de(v: &Valor, el: u32) -> Option<u64> {
+    Some(match (v, el) {
+        (Valor::Inteiro(n), 0) => *n as u64,
+        (Valor::Real(x), 1) => x.to_bits(),
+        (Valor::Logico(b), 2) => *b as u64,
+        _ => return None,
+    })
+}
+
+/// O valor do tipo `el` com estes bits.
+fn valor_de(x: u64, el: u32) -> Valor {
+    match el {
+        0 => Valor::Inteiro(x as i64),
+        1 => Valor::Real(f64::from_bits(x)),
+        _ => Valor::Logico(x as u8 != 0),
+    }
+}
+
+/// Lê `d[k]` para o código nativo de um laço. Com `padrao` (o
+/// `d.obter(k, padrao)`), a chave ausente dá o padrão; sem ele, não dá
+/// (zero: o interpretador refaz e dá o erro). Um valor de outro tipo também
+/// não dá.
+pub(crate) extern "C" fn dic_ler(
+    ctx: *mut Ctx,
+    d: *const RefCell<Dic>,
+    k: u64,
+    tipo_chave: u32,
+    el: u32,
+    padrao: u64,
+    tem_padrao: u32,
+) -> u32 {
+    // SAFETY: `d` é o dicionário de uma variável que o laço não troca, vivo
+    // enquanto o código nativo roda. `ctx` é o do laço.
+    let end = d as usize;
+    let (d, ctx) = unsafe { (&*d, &mut *ctx) };
+    let Ok(d) = d.try_borrow() else {
+        return 0;
+    };
+    let achado = if tipo_chave == 1 {
+        posicao_texto(&d, end, k).map(|p| &d.entradas[p].1)
+    } else {
+        d.obter(&chave_emprestada(k, 0))
+    };
+    ctx.tmp = match achado {
+        Some(v) => match bits_de(v, el) {
+            Some(b) => b,
+            None => return 0,
+        },
+        None if tem_padrao != 0 => padrao,
+        None => return 0,
+    };
+    1
+}
+
+/// Escreve `d[k] = x` para o código nativo de um laço (`x` com os bits do
+/// tipo `el`). A chave nova entra com uma referência a mais do texto.
+pub(crate) extern "C" fn dic_guardar(
+    d: *const RefCell<Dic>,
+    k: u64,
+    tipo_chave: u32,
+    x: u64,
+    el: u32,
+) -> u32 {
+    let end = d as usize;
+    // SAFETY: como em `dic_ler`.
+    let d = unsafe { &*d };
+    let Ok(mut d) = d.try_borrow_mut() else {
+        return 0;
+    };
+    let v = valor_de(x, el);
+    if tipo_chave == 1 {
+        if let Some(p) = posicao_texto(&d, end, k) {
+            d.entradas[p].1 = v;
+            return 1;
+        }
+    }
+    let c = chave_emprestada(k, tipo_chave);
+    if tipo_chave == 0 {
+        if let Some(lugar) = d.valor_mut(&c) {
+            *lugar = v;
+            return 1;
+        }
+    }
+    let chave = match &*c {
+        Chave::Texto(t) => Valor::Texto(t.clone()),
+        _ => Valor::Inteiro(k as i64),
+    };
+    let pos = d.len();
+    d.inserir(Chave::clone(&c), chave, v);
+    if tipo_chave == 1 {
+        anotar_texto(end, k, pos);
+    }
+    1
+}
+
 /// Escreve `vet[k] = x` para o código nativo de um laço (`x` com os bits do
 /// tipo `tipo`): devolve 1, ou 0 sem escrever nada se a posição não existe.
 pub(crate) extern "C" fn guardar_elemento(
@@ -668,6 +814,9 @@ pub(crate) struct Disposicao {
     pub etiqueta_int: u8,
     pub etiqueta_real: u8,
     pub etiqueta_bool: u8,
+    pub etiqueta_txt: u8,
+    /// Dentro de um `Valor::Texto`: onde fica o endereço do texto.
+    pub ofs_txt: i32,
 }
 
 fn etiqueta(v: &Valor) -> u8 {
@@ -694,6 +843,17 @@ pub(crate) fn disposicao() -> &'static Disposicao {
         let palavras: [usize; 3] = unsafe { std::mem::transmute_copy(&v) };
         let achar = |x: usize| 8 * palavras.iter().position(|&w| w == x).expect("Vec") as i32;
         let (buf, ini) = gandr_vm::Lista::DISPOSICAO;
+        let texto = Valor::texto("a");
+        let Valor::Texto(t) = &texto else {
+            unreachable!()
+        };
+        // SAFETY: um `Valor` são duas palavras; só se procura qual tem o
+        // endereço do texto.
+        let duas: [usize; 2] = unsafe { std::mem::transmute_copy(&texto) };
+        let ofs_txt = 8 * duas
+            .iter()
+            .position(|&w| w == Txt::endereco(t))
+            .expect("Valor::Texto") as i32;
         Disposicao {
             vet_buf: dentro + buf as i32,
             vet_ini: dentro + ini as i32,
@@ -703,6 +863,8 @@ pub(crate) fn disposicao() -> &'static Disposicao {
             etiqueta_int: etiqueta(&Valor::Inteiro(0)),
             etiqueta_real: etiqueta(&Valor::Real(0.0)),
             etiqueta_bool: etiqueta(&Valor::Logico(false)),
+            etiqueta_txt: etiqueta(&texto),
+            ofs_txt,
         }
     })
 }
@@ -879,7 +1041,9 @@ fn tipo_de_lista(itens: &gandr_vm::Lista, i: usize) -> T {
 fn confere(t: T, v: &Valor, serial: u64) -> bool {
     match t {
         T::Indef => true,
-        T::Vet(..) | T::VetObj(..) => matches!(v, Valor::Vetor(_)),
+        T::Vet(..) | T::VetObj(..) | T::VetTxt(_) => matches!(v, Valor::Vetor(_)),
+        T::Dic(..) => matches!(v, Valor::Dicionario(_)),
+        T::Txt => matches!(v, Valor::Texto(_)),
         T::Obj(_) => {
             matches!(v, Valor::Objeto(o) if o.variante.is_none() && o.classe.serial == serial)
         }
@@ -901,6 +1065,8 @@ fn codificar(v: &Valor) -> u64 {
         Valor::Vetor(vet) => Rc::as_ptr(vet) as u64,
         Valor::Objeto(o) => Rc::as_ptr(o) as u64,
         Valor::Iter(it) => Rc::as_ptr(it) as u64,
+        Valor::Dicionario(d) => Rc::as_ptr(d) as u64,
+        Valor::Texto(t) => Txt::endereco(t) as u64,
         _ => 0,
     }
 }
@@ -923,6 +1089,9 @@ fn decodificar(x: u64, t: T) -> Valor {
             Rc::increment_strong_count(p);
             Valor::Iter(Rc::from_raw(p))
         },
+        // SAFETY: um texto no código é o de uma variável ou de um vetor de
+        // textos que o laço não troca, vivo até aqui.
+        T::Txt => Valor::Texto(Txt::clone(&*unsafe { Txt::emprestado(x as usize) })),
         _ => Valor::Nulo,
     }
 }
@@ -1141,6 +1310,9 @@ impl Contexto for Sessao<'_> {
         self.vm
             .metodo_embutido(4, m)
             .is_some_and(|n| n == "adicionar")
+    }
+    fn obter_de_dicionario(&self, m: u32) -> bool {
+        self.vm.metodo_embutido(5, m).is_some_and(|n| n == "obter")
     }
     fn tipo_global(&mut self, g: u32) -> T {
         match self.vm.globais.get(g as usize) {
@@ -1623,11 +1795,29 @@ impl Nativo {
         match v {
             Valor::Objeto(o) => self.forma(o, 0).map_or(T::Indef, T::Obj),
             Valor::Vetor(vet) => match tipo_de_variavel(v, i) {
-                T::Indef => self
-                    .mascara(vet)
-                    .map_or(T::Indef, |m| T::VetObj(i as u32, m)),
+                T::Indef => match self.mascara(vet) {
+                    Some(m) => T::VetObj(i as u32, m),
+                    None if vet
+                        .try_borrow()
+                        .is_ok_and(|itens| itens.iter().all(|x| matches!(x, Valor::Texto(_)))) =>
+                    {
+                        T::VetTxt(i as u32)
+                    }
+                    None => T::Indef,
+                },
                 t => t,
             },
+            Valor::Texto(_) => T::Txt,
+            Valor::Dicionario(d) => {
+                let Ok(d) = d.try_borrow() else {
+                    return T::Indef;
+                };
+                match d.entradas.first().map(|(_, v)| Elem::de(tipo_de(v))) {
+                    None => T::Dic(i as u32, Elem::Int),
+                    Some(Some(el)) => T::Dic(i as u32, el),
+                    Some(None) => T::Indef,
+                }
+            }
             Valor::Iter(it) => {
                 let Ok(it) = it.try_borrow() else {
                     return T::Indef;
@@ -2137,10 +2327,12 @@ impl Acelerador for Nativo {
         for (d, &t) in saida.pilha.iter().enumerate() {
             let v = match t {
                 T::Func(g) => vm.globais[g as usize].clone(),
-                T::Vet(i, _) | T::VetObj(i, _) if (i as usize) < r.nlocais => {
+                T::Vet(i, _) | T::VetObj(i, _) | T::Dic(i, _) | T::VetTxt(i)
+                    if (i as usize) < r.nlocais =>
+                {
                     vm.pilha[base + i as usize].clone()
                 }
-                T::Vet(i, _) | T::VetObj(i, _) => {
+                T::Vet(i, _) | T::VetObj(i, _) | T::Dic(i, _) | T::VetTxt(i) => {
                     vm.globais[r.globais[i as usize - r.nlocais] as usize].clone()
                 }
                 _ => decodificar(buf[nvars + d], t),
