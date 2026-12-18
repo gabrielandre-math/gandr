@@ -508,6 +508,63 @@ criando e soltando objetos e chaves, num custo espalhado por ele, e
 `funcoes` ainda paga a closure com captura, que não vai para o código
 nativo.
 
+## Comparação com o VisuAlg 3.0.7 (17/12/2026)
+
+Os três programas de `benchmarks/visualg/` (`laco.alg`, `fibonacci.alg` e
+`ordenacao.alg`) rodam no VisuAlg 3.0.7.0 e no Gandr sem mudar nada: o
+Gandr executa o arquivo `.alg` direto, com `gandr arquivo.alg`.
+
+Windows 11 Pro 10.0.26300, Intel Core i5-14600KF (6 núcleos P e 8 E, 20
+threads), Gandr 1.0.0 em b558587 compilado com `cargo build --release`
+(Rust 1.100.1, toolchain `stable-x86_64-pc-windows-gnu`). Os dois presos
+nos núcleos P (processadores lógicos 0 a 11, máscara `0xFFF`) e com
+prioridade alta. Mediana de 5 rodadas válidas no VisuAlg e de 21 no Gandr:
+
+| programa | saída | VisuAlg (s) | Gandr (ms) | Gandr `--sem-nativo` (ms) | VisuAlg / Gandr |
+|---|---|---:|---:|---:|---:|
+| laço `para` de 1 milhão de voltas | `0` | 39,6 | 11,6 | 65,2 | 3.410 |
+| Fibonacci recursivo de 25 | `75025` | 24,2 | 9,1 | 19,9 | 2.660 |
+| ordenação rápida de 10 mil inteiros | `verdadeiro 0 492 999` | 30,4 | 20,3 | 24,2 | 1.500 |
+| programa vazio | | | 7,6 | 7,6 | |
+
+Contra o Gandr só no interpretador (`--sem-nativo`), a razão fica entre
+610 e 1.260. Faixa das rodadas do VisuAlg: laço de 38,3 a 44,5 s,
+Fibonacci de 23,2 a 42,3 s e ordenação de 28,1 a 36,5 s.
+
+Como foi medido:
+
+- **VisuAlg:** `benchmarks/visualg/medir-visualg.ps1` abre o arquivo no
+  VisuAlg, envia F9 e conta do F9 que fez a CPU do processo reagir até o
+  último instante de atividade antes de 1,5 s de CPU parada. Não conta abrir
+  o VisuAlg. Se a CPU não reage em 5 s, o F9 é reenviado; rodadas com menos
+  de 0,3 s de CPU são descartadas, porque o programa não chegou a rodar (1
+  de 16 tentativas). O tempo de CPU ficou de 2% a 10% abaixo do tempo de
+  parede.
+- **Gandr:** tempo do processo inteiro, medido de fora, contando os 7,6 ms
+  de abrir o processo. Por isso as razões da tabela ficam abaixo da
+  diferença real no trabalho de cada programa.
+- **Núcleos P:** sem fixar núcleos, o VisuAlg variou até o dobro entre
+  rodadas do mesmo programa (Fibonacci com mediana de 67,6 s e faixa de 57,1
+  a 84,6 s), por cair nos núcleos E. O Gandr deu os mesmos tempos com e sem
+  fixar.
+- **Tamanhos:** Fibonacci de 25 e 10 mil elementos, menores que os de
+  `benchmarks/`, para o VisuAlg terminar em segundos. O gerador da ordenação
+  é `x <- (x * 75 + 74) mod 65537`, porque o inteiro do VisuAlg tem 32
+  bits. O `escreval` do laço fica depois do `fimpara`.
+- **Saídas:** as do Gandr conferem com a tabela; no VisuAlg foi conferida a
+  do Fibonacci (75025).
+
+Para reproduzir no Windows (o PowerShell bloqueia scripts por padrão, e o
+`-ExecutionPolicy Bypass` vale só para esse processo):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks\visualg\medir-visualg.ps1 -VisuAlg C:\caminho\visualg30.exe
+```
+
+O script grava `resultados-visualg-nucleosP.csv` na pasta dele. A máscara
+`0xFFF` vale para o i5-14600KF; em outro processador, passe `-Afinidade`
+com os núcleos P dele, ou `-Afinidade 0` para deixar o Windows escolher.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
