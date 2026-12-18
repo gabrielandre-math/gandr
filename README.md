@@ -143,7 +143,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 5 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 ```
 
@@ -180,16 +180,16 @@ A lista completa, com o que ainda falta, está em [`docs/recursos.md`](docs/recu
   </picture>
 </p>
 
-Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens. O Gandr é o mais rápido nos laços e no Fibonacci, ganha do Python em 6 dos 11 e do Java em 4. Nos programas com muitos objetos o Java ainda é mais rápido, e é nisso que o trabalho continua.
+Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens. O Gandr é o mais rápido nos laços, no Fibonacci e nos métodos de objeto, ganha do Python em 6 dos 11 e do Java em 5. Onde o programa cria muitos objetos ou usa dicionários, o Java ainda é mais rápido, e é nisso que o trabalho continua.
 
 | | Gandr | Python 3.13 | Java 21 |
 |---|---:|---:|---:|
-| laço `enquanto` de 10 milhões de voltas | **25 ms** | 895 ms | 58 ms |
-| `fibonacci(30)` recursivo | **14 ms** | 130 ms | 44 ms |
-| ordenação | 353 ms | 645 ms | **143 ms** |
-| objetos com campos | 252 ms | 209 ms | **62 ms** |
+| laço `enquanto` de 10 milhões de voltas | **22 ms** | 770 ms | 42 ms |
+| `fibonacci(30)` recursivo | **11 ms** | 103 ms | 38 ms |
+| métodos de objeto | **37 ms** | 143 ms | 40 ms |
+| dicionários | 671 ms | 368 ms | **154 ms** |
 
-Medido em 17/12/2026 num Linux x64 (Intel Xeon 2,1 GHz), menor tempo de 5 rodadas, contando abrir o programa (no Java, a JVM). Detalhes e como repetir a medição em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md).
+Medido em 18/12/2026 num Linux x64 (Intel Xeon 2,1 GHz), menor tempo de 5 rodadas, contando abrir o programa (no Java, a JVM). Detalhes e como repetir a medição em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md).
 
 ## Comparação
 
