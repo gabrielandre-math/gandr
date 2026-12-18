@@ -157,9 +157,9 @@
         <div class="largura">
           <p class="ideia-texto" data-palavras>
             No primeiro período, o aluno estuda o que é uma variável, quando um laço termina e o que acontece na
-            memória quando um objeto é criado. No Gandr as palavras-chave e as mensagens de erro estão em português,
-            sem ponto e vírgula. Quando chega a C# e Java, ele já conhece laço, função, classe e herança, e aprende a
-            sintaxe nova.
+            memória quando um objeto é criado. No Gandr as palavras-chave e as mensagens de erro estão em português, e
+            cada instrução termina com ponto e vírgula, como em C# e Java. Quando chega a essas linguagens, ele já conhece
+            laço, função, classe e herança, e só aprende a sintaxe nova.
           </p>
         </div>
       </section>
@@ -437,19 +437,19 @@
           <div class="desempenho-grade">
             <div class="medida medida-grande" data-surgir>
               <span class="medida-valor">35<small>x</small></span>
-              <span class="medida-rotulo">mais rápido que o Python 3.13 num laço <code>enquanto</code> de 10 milhões de voltas: 25 ms contra 895 ms (o Java 21 leva 58 ms), com a mesma saída e a mesma contagem de passos do interpretador</span>
+              <span class="medida-rotulo">mais rápido que o Python 3.13 num laço <code>enquanto</code> de 10 milhões de voltas: 22 ms contra 770 ms (o Java 21 leva 42 ms), com a mesma saída e a mesma contagem de passos do interpretador</span>
             </div>
             <div class="medida" data-surgir>
               <span class="medida-valor">3<small> ms</small></span>
               <span class="medida-rotulo">para abrir, verificar e rodar um <code>escreva("olá")</code></span>
             </div>
             <div class="medida" data-surgir>
-              <span class="medida-valor">18,5<small> MB</small></span>
+              <span class="medida-valor">24<small> MB</small></span>
               <span class="medida-rotulo">o executável inteiro, com compilação nativa, servidor de linguagem, depurador, corretor e 12 dialetos</span>
             </div>
             <div class="medida" data-surgir>
-              <span class="medida-valor">14<small> ms</small></span>
-              <span class="medida-rotulo">para o Fibonacci recursivo de 30, que leva 130 ms no Python 3.13 e 44 ms no Java 21, contando subir a JVM</span>
+              <span class="medida-valor">11<small> ms</small></span>
+              <span class="medida-rotulo">para o Fibonacci recursivo de 30, que leva 103 ms no Python 3.13 e 38 ms no Java 21, contando subir a JVM</span>
             </div>
           </div>
 
@@ -467,13 +467,14 @@
             </div>
             <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, Python, Java e Gandr"></div>
             <p class="nota">
-              O Gandr ganha do Python em 6 dos 11 programas: de 34 a 36 vezes nos laços, 9 vezes no Fibonacci e de 1,2 a
-              1,8 vez na ordenação, nas estruturas e nos métodos de objeto. Do Java ele ganha em 4: os dois laços, o
-              Fibonacci e os textos. Nos outros sete o Java leva de 1,8 a 4,4 vezes menos, porque os laços que percorrem
-              vetores de objetos, leem campos e chamam métodos ainda rodam no interpretador e não viram código nativo.
+              O Gandr ganha do Python em 6 dos 11 programas: de 32 a 35 vezes nos laços, 9 vezes no Fibonacci e de 1,7 a
+              3,9 vezes na ordenação e nos dois programas de objetos. Do Java ele ganha em 5: os dois laços, o Fibonacci,
+              os métodos de objeto e os textos. Nos outros seis o Java leva de 1,3 a 6,1 vezes menos: criar e soltar
+              objetos, os dicionários e a biblioteca <code>estruturas</code> ainda passam pelo interpretador, e a função
+              anônima que captura variáveis, usada em <code>funcoes</code>, ainda não vira código nativo.
             </p>
             <p class="nota nota-metodo">
-              Linux x64, Intel Xeon 2,1 GHz com 4 núcleos, Python 3.13.18, OpenJDK 21 e o Gandr da main de 17/12/2026.
+              Linux x64, Intel Xeon 2,1 GHz com 4 núcleos, Python 3.13.18, OpenJDK 21 e o Gandr da main de 18/12/2026.
               Menor tempo de 5 execuções, cada uma num processo novo, contando abrir e compilar o programa (no Java, subir a
               JVM); a saída das três linguagens é conferida com o arquivo <code>.saida</code>. Para reproduzir:
               <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/comparar.py">benchmarks/comparar.py --rodadas 5</a>.

@@ -16,7 +16,7 @@ export type Classe =
   | 'tip' // tipo embutido
   | 'fun' // nome chamado como função
   | 'cls' // nome com inicial maiúscula
-  | 'dir' // #nível
+  | 'dir' // #nivel
   | 'pon' // pontuação e operadores
   | 'nom'; // demais nomes e espaços
 
