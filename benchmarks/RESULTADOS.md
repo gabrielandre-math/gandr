@@ -470,6 +470,51 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Ordenação, funções, dicionários, textos e objetos (18/12/2026)
+
+Cinco frentes, um commit cada, na main:
+
+- **Ordenação** (9ff19b8): `ordenar` com função de comparação chama a
+  função compilada direto, sem voltar ao interpretador a cada comparação.
+- **Funções** (b6008d0): closures que capturam variáveis vão para o
+  código nativo.
+- **Dicionários** (f8f2610): ler, escrever e `obter` com chaves inteiras
+  ou de texto viram código nativo nos laços; a chave de texto é procurada
+  uma vez e guardada.
+- **Textos** (070e87e): o texto cresce no lugar em `s = s + x`;
+  interpolação, `juntar`, `maiusculo` e `minusculo` montam o texto direto;
+  no código nativo, caracteres, interpolação, `maiusculo`, `comecaCom`,
+  `terminaCom`, `contem` e `adicionar` em vetor de textos.
+- **Objetos** (835b94a): `x == nulo` não procura mais o `operador ==` da
+  classe; a memória dos campos de um objeto que sai serve ao próximo; `novo`
+  num laço reaproveita o construtor achado.
+
+Saída e contadores de `--medir` iguais aos de antes nos 11 programas.
+Medição com `comparar.py --rodadas 5`, mesma máquina; "antes" é a coluna
+"agora" da seção seguinte:
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) | agora / Python | agora / Java |
+|---|---:|---:|---:|---:|---:|---:|
+| coletor | 401 | 338 | 195 | 77 | 1,73 | 4,41 |
+| dicionarios | 671 | 182 | 362 | 186 | 0,50 | 0,98 |
+| estruturas | 395 | 356 | 145 | 118 | 2,45 | 3,00 |
+| fibonacci | 11 | 13 | 101 | 42 | 0,13 | 0,30 |
+| funcoes | 171 | 71 | 149 | 120 | 0,48 | 0,59 |
+| laco_enquanto | 22 | 18 | 702 | 49 | 0,03 | 0,36 |
+| laco_numerico | 21 | 19 | 578 | 49 | 0,03 | 0,38 |
+| ordenacao | 284 | 90 | 442 | 107 | 0,20 | 0,84 |
+| poo_campos | 54 | 50 | 139 | 48 | 0,36 | 1,04 |
+| poo_metodos | 37 | 31 | 145 | 44 | 0,21 | 0,70 |
+| textos | 190 | 77 | 115 | 266 | 0,67 | 0,29 |
+
+O Gandr passa o Python em 9 dos 11 e o Java em 8 (em `dicionarios` por
+2%). Em `poo_campos` fica 4% atrás do Java, dentro da variação entre
+rodadas. Java e Python seguem na frente em `coletor` e `estruturas`: o
+primeiro gasta o tempo criando objetos ligados em ciclo e no coletor de
+ciclos, e o segundo nas funções genéricas da biblioteca `estruturas`
+(campos que guardam vetores e objetos que podem ser nulos), que ainda
+rodam no interpretador.
+
 ## Campos, vetores e `mapear` sem passar pela máquina (18/12/2026)
 
 Três mudanças no código nativo:
