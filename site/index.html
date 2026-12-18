@@ -156,8 +156,7 @@
       <section class="ideia" aria-label="Por que o Gandr existe">
         <div class="largura">
           <p class="ideia-texto" data-palavras>
-            Em Gandr, o aluno escreve <code>classe Poupanca herda Conta</code> e o diagrama de classes aparece ao lado. No semestre
-            seguinte, em Java, a mesma linha é <code>class Poupanca extends Conta</code>.
+            Uma linguagem de programação em português, feita pras aulas de algoritmos e POO.
           </p>
         </div>
       </section>
@@ -167,7 +166,7 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">1.0 Linguagem</p>
-            <h2 class="secao-titulo" data-dividir>Três conceitos, <span class="apagado">com o código e a saída de cada um.</span></h2>
+            <h2 class="secao-titulo" data-dividir>Três exemplos <span class="apagado">com código e saída.</span></h2>
             <p class="secao-sub" data-surgir>
               Todos os trechos desta página rodam no Gandr 1.0.0, e as saídas são as que o programa escreve.
             </p>
@@ -180,9 +179,9 @@
               <p class="passo-num">1.1</p>
               <h3>Classe abstrata e polimorfismo</h3>
               <p>
-                <code>Animal</code> é abstrata e obriga cada filha a dizer o próprio <code>som</code>. O laço chama
-                <code>falar()</code> num vetor de <code>Animal</code>, e cada objeto responde do seu jeito.
-                <code>@sobrescreve</code> é obrigatória: se o nome estiver errado, o erro sai antes de rodar.
+                <code>Animal</code> é abstrata, e cada classe filha define o seu <code>som</code>. O laço chama
+                <code>falar()</code> em cada item do vetor. <code>@sobrescreve</code> é obrigatória: se o nome do método
+                estiver errado, o erro aparece antes de rodar.
               </p>
               <p class="passo-detalhe">No nível <code>poo</code> há interfaces, classes abstratas, genéricos, exceções e casamento de padrões.</p>
             </li>
@@ -230,11 +229,11 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">2.0 Diagramas</p>
-            <h2 class="secao-titulo" id="oficina-titulo" data-dividir>Do código ao diagrama, <span class="apagado">sem desenhar uma caixa à mão.</span></h2>
+            <h2 class="secao-titulo" id="oficina-titulo" data-dividir>Diagramas gerados <span class="apagado">a partir do código.</span></h2>
             <p class="secao-sub" data-surgir>
-              Os desenhos abaixo saem do trecho ao lado: <code>gandr diagrama</code> para classes, sequência e fluxograma,
-              <code>gandr rastrear</code> para o teste de mesa e <code>contar operacoes</code> para o Big O. Na IDE, ficam nas
-              abas Diagramas, Fluxo, Teste de mesa e Big O.
+              Cada desenho foi gerado pelo Gandr a partir do código ao lado: <code>gandr diagrama</code> para classes,
+              sequência e fluxograma, <code>gandr rastrear</code> para o teste de mesa e <code>contar operacoes</code> para o
+              Big O. Na IDE, eles ficam nas abas Diagramas, Fluxo, Teste de mesa e Big O.
             </p>
           </div>
         </div>
@@ -243,23 +242,23 @@
             <ol class="oficina-capitulos">
               <li class="capitulo" data-cap="0">
                 <button type="button"><span class="cap-num">2.1</span><span class="cap-nome">Diagrama de classes</span></button>
-                <p>Cada classe vira uma caixa e cada campo ou método vira uma linha, com <code>+</code> para público e <code>#</code> para protegido. <code>herda</code> vira a seta de triângulo vazado.</p>
+                <p>Cada classe vira uma caixa com os seus campos e métodos. <code>+</code> é público e <code>#</code> é protegido. A herança é a seta com o triângulo.</p>
               </li>
               <li class="capitulo" data-cap="1">
                 <button type="button"><span class="cap-num">2.2</span><span class="cap-nome">Diagrama de sequência</span></button>
-                <p>O Gandr roda o programa e anota quem chamou quem. O construtor da <code>Poupanca</code> chama o da <code>Conta</code>, e <code>extrato</code> devolve o texto que vai para a tela.</p>
+                <p>Mostra as chamadas na ordem em que o programa faz. O construtor da <code>Poupanca</code> chama o da <code>Conta</code>.</p>
               </li>
               <li class="capitulo" data-cap="2">
                 <button type="button"><span class="cap-num">2.3</span><span class="cap-nome">Fluxograma</span></button>
-                <p>Cada <code>se</code> e cada <code>enquanto</code> vira um losango. A caixa acesa segue a busca pelo 23 no vetor, volta por volta.</p>
+                <p>Cada <code>se</code> e cada <code>enquanto</code> vira um losango. A caixa acesa mostra a busca pelo 23 no vetor.</p>
               </li>
               <li class="capitulo" data-cap="3">
                 <button type="button"><span class="cap-num">2.4</span><span class="cap-nome">Teste de mesa</span></button>
-                <p>Cada linha executada vira uma linha da tabela, com o valor novo da variável que mudou. Na IDE, o aluno preenche a tabela e o editor confere.</p>
+                <p>Cada linha executada entra na tabela com o valor novo da variável. Na IDE, o aluno preenche a tabela e o editor confere.</p>
               </li>
               <li class="capitulo" data-cap="4">
                 <button type="button"><span class="cap-num">2.5</span><span class="cap-nome">Big O</span></button>
-                <p>A inserção roda com 100, 200, 400 e 800 elementos. Com o vetor invertido, as operações quadruplicam quando o tamanho dobra. Com ele já ordenado, só dobram.</p>
+                <p>Ordenação por inserção com 100 a 800 elementos. Com o vetor invertido, as operações ficam 4 vezes maiores quando o tamanho dobra. Com o vetor ordenado, 2 vezes.</p>
               </li>
             </ol>
             <div class="oficina-cenas">
@@ -484,7 +483,7 @@
             </div>
 
             <p class="contra-conta" aria-hidden="true">
-              Enquanto o VisuAlg roda uma vez, o Gandr roda o mesmo programa <strong class="contra-vezes">3.410</strong> vezes.
+              Neste programa, o Gandr é <strong class="contra-vezes">3.410</strong> vezes mais rápido.
             </p>
           </div>
         </div>
@@ -506,7 +505,7 @@
           <div class="contra-notas">
             <p class="nota">
               Dos 9 a 20 milissegundos do Gandr, uns 7,6 ms são para abrir o processo. Sem gerar código de máquina, só no
-              interpretador, ele ainda roda de 610 a 1.260 vezes mais rápido que o VisuAlg.
+              interpretador, ele roda de 610 a 1.260 vezes mais rápido que o VisuAlg.
             </p>
             <details class="metodo">
               <summary>Como medimos</summary>
@@ -526,10 +525,10 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">7.0 Linguagens do mercado</p>
-            <h2 class="secao-titulo" data-dividir>Comparação com linguagens do mercado. <span class="apagado">Onde o Gandr ganha e onde ainda perde.</span></h2>
+            <h2 class="secao-titulo" data-dividir>Comparação com linguagens do mercado: <span class="apagado">Python e Java.</span></h2>
             <p class="secao-sub" data-surgir>
               Onze programas com o mesmo algoritmo e a mesma saída nas três linguagens, contando abrir e compilar cada um. O
-              Gandr inteiro cabe num executável de 24 MB, escrito em Rust, que roda um <code>escreva("olá")</code> em 3 ms.
+              executável do Gandr, escrito em Rust, tem 24 MB e roda um <code>escreva("olá")</code> em 3 ms.
             </p>
           </div>
 
