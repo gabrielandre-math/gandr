@@ -258,3 +258,139 @@ export function svgFluxoBusca(mmd: string): string {
     <defs><marker id="seta-fluxo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-ponta" /></marker></defs>
     ${partes.join('')}</svg>`;
 }
+
+// ---------------------------------------------------------------- sequência
+
+export interface MensagemSeq {
+  de: string;
+  para: string;
+  texto: string;
+  retorno: boolean;
+}
+
+interface Participante {
+  id: string;
+  nome: string;
+  criado: boolean;
+}
+
+type PassoSeq = { tipo: 'msg'; m: MensagemSeq } | { tipo: 'ativa' | 'desativa'; id: string };
+
+/** Lê um sequenceDiagram do Mermaid como o Gandr escreve. */
+export function lerSequencia(mmd: string): { participantes: Participante[]; passos: PassoSeq[] } {
+  const participantes: Participante[] = [];
+  const passos: PassoSeq[] = [];
+  for (const bruta of mmd.split('\n')) {
+    const l = bruta.trim();
+    let m = /^(create )?participant (\w+) as (.+)$/.exec(l);
+    if (m) {
+      participantes.push({ id: m[2], nome: m[3], criado: !!m[1] });
+      continue;
+    }
+    m = /^(\w+)(-->>|->>)(\w+): (.*)$/.exec(l);
+    if (m) {
+      passos.push({ tipo: 'msg', m: { de: m[1], para: m[3], texto: m[4], retorno: m[2] === '-->>' } });
+      continue;
+    }
+    m = /^(activate|deactivate) (\w+)$/.exec(l);
+    if (m) passos.push({ tipo: m[1] === 'activate' ? 'ativa' : 'desativa', id: m[2] });
+  }
+  return { participantes, passos };
+}
+
+/**
+ * SVG do diagrama de sequência. Cada mensagem tem data-msg (na ordem do
+ * arquivo) e cada barra de ativação data-ativa com a mensagem que a abriu.
+ * O participante criado durante a execução nasce na altura da mensagem que o
+ * cria, como na UML.
+ */
+export function svgSequencia(mmd: string): string {
+  const { participantes, passos } = lerSequencia(mmd);
+  const largura = 560;
+  const colX = new Map<string, number>();
+  participantes.forEach((p, i) => colX.set(p.id, 110 + i * 300));
+  const cabH = 40;
+  const topo = 24;
+  const topoCriado = new Map<string, number>();
+  const pilhas = new Map<string, { y: number; msg: number }[]>();
+  const barras: { id: string; y0: number; y1: number; nivel: number; msg: number }[] = [];
+  const msgs: { m: MensagemSeq; y: number; i: number }[] = [];
+  let y = topo + cabH + 26;
+  let ultima = -1;
+  const criados = new Set<number>();
+  for (const passo of passos) {
+    if (passo.tipo === 'msg') {
+      const p = participantes.find((k) => k.id === passo.m.para);
+      const propria = passo.m.de === passo.m.para;
+      y += propria ? 30 : 44;
+      ultima = msgs.length;
+      msgs.push({ m: passo.m, y, i: ultima });
+      if (p?.criado && !topoCriado.has(p.id)) {
+        topoCriado.set(p.id, y - cabH / 2);
+        criados.add(ultima);
+        y += cabH / 2;
+      }
+      if (propria) y += 18;
+    } else if (passo.tipo === 'ativa') {
+      const pilha = pilhas.get(passo.id) ?? [];
+      const base = msgs[ultima]?.y ?? y;
+      const caixa = topoCriado.has(passo.id) ? topoCriado.get(passo.id)! + cabH : 0;
+      const ehPropria = msgs[ultima]?.m.de === msgs[ultima]?.m.para;
+      pilha.push({ y: Math.max(ehPropria ? base + 18 : base, caixa), msg: ultima });
+      pilhas.set(passo.id, pilha);
+    } else {
+      const pilha = pilhas.get(passo.id) ?? [];
+      const ab = pilha.pop();
+      if (!ab) continue;
+      const fim = Math.max(ab.y + 22, y + 10);
+      barras.push({ id: passo.id, y0: ab.y, y1: fim, nivel: pilha.length, msg: ab.msg });
+      y = fim;
+    }
+  }
+  const altura = y + 40;
+  const partes: string[] = [];
+  for (const p of participantes) {
+    const x = colX.get(p.id)!;
+    const yc = topoCriado.get(p.id) ?? topo;
+    const w = Math.max(120, p.nome.length * 8.6 + 32);
+    partes.push(`<g class="s-part" data-part="${p.id}">
+      <rect class="d-caixa" x="${x - w / 2}" y="${yc}" width="${w}" height="${cabH}" rx="8" />
+      <text class="d-nome s-nome" x="${x}" y="${yc + 25}" text-anchor="middle">${escapar(p.nome)}</text>
+      <path class="s-vida" pathLength="1" d="M${x} ${yc + cabH} V${altura - 16}" />
+    </g>`);
+  }
+  for (const b of barras) {
+    const x = colX.get(b.id)! - 6 + b.nivel * 8;
+    partes.push(`<rect class="s-ativa" data-ativa="${b.msg}" x="${x}" y="${b.y0}" width="12" height="${b.y1 - b.y0}" rx="2" />`);
+  }
+  for (const { m, y: ym, i } of msgs) {
+    const x1 = colX.get(m.de)!;
+    const x2 = colX.get(m.para)!;
+    const texto = escapar(m.texto);
+    if (m.de === m.para) {
+      const x = x1 + 6;
+      partes.push(`<g class="s-msg" data-msg="${i}">
+        <path class="d-traco" pathLength="1" d="M${x} ${ym} h34 v18 h-26" marker-end="url(#seta-seq)" />
+        <text class="s-texto" x="${x + 42}" y="${ym + 13}">${texto}</text>
+      </g>`);
+      continue;
+    }
+    const dir = x2 > x1 ? 1 : -1;
+    const ini = x1 + dir * 6;
+    const alvo = participantes.find((k) => k.id === m.para)!;
+    const meiaCaixa = criados.has(i) ? Math.max(120, alvo.nome.length * 8.6 + 32) / 2 : 6;
+    const fim = x2 - dir * meiaCaixa;
+    partes.push(`<g class="s-msg${m.retorno ? ' s-retorno' : ''}" data-msg="${i}">
+      <path class="d-traco${m.retorno ? ' s-tracejado' : ''}" pathLength="1" d="M${ini} ${ym} H${fim}" marker-end="url(#seta-seq${m.retorno ? '-aberta' : ''})" />
+      <text class="s-texto" x="${(ini + fim) / 2}" y="${ym - 8}" text-anchor="middle">${texto}</text>
+    </g>`);
+  }
+  return `<svg class="diagrama diagrama-sequencia" viewBox="0 0 ${largura} ${altura}" role="img" aria-label="Diagrama de sequência: ${participantes
+    .map((p) => p.nome)
+    .join(', ')}">
+    <defs>
+      <marker id="seta-seq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-ponta" /></marker>
+      <marker id="seta-seq-aberta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" class="s-ponta-aberta" /></marker>
+    </defs>
+    ${partes.join('')}</svg>`;
+}

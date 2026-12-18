@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant v0 as :programa
+    create participant v1 as p: Poupanca
+    v0->>v1: Poupanca(Ana, 0.01)
+    activate v1
+    v1->>v1: Poupanca(Ana)
+    activate v1
+    deactivate v1
+    deactivate v1
+    v0->>v1: depositar(150.0)
+    activate v1
+    deactivate v1
+    v0->>v1: renderJuros()
+    activate v1
+    deactivate v1
+    v0->>v1: extrato()
+    activate v1
+    v1-->>v0: Ana: R$ 151,50
+    deactivate v1

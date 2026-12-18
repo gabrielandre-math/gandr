@@ -6,7 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 
 import { blocoHtml, escapar, htmlComCursor, tokenizar, type Linguagem } from './realce';
-import { lerClasses, svgClasses, svgFluxoBusca, type ClasseUml } from './diagramas';
+import { lerClasses, svgClasses, svgFluxoBusca, svgSequencia, type ClasseUml } from './diagramas';
 import { aquecer, classes as classesDoGandr, executar as executarNoGandr, formatarDiagnosticos, parar } from './motor';
 
 import heroCodigo from './trechos/hero/conta.gandr?raw';
@@ -20,6 +20,10 @@ import buscaCs from './trechos/Busca.cs?raw';
 import buscaJava from './trechos/Busca.java?raw';
 import contaGandr from './trechos/conta.gandr?raw';
 import contaClasses from './trechos/conta.classes.mmd?raw';
+import contaSequencia from './trechos/conta.sequencia.mmd?raw';
+import insercaoGandr from './trechos/insercao.gandr?raw';
+import insercaoSaida from './trechos/insercao.saida?raw';
+import exemploAnimaisSaida from './trechos/exemplos/animais.saida?raw';
 import contaCs from './trechos/Conta.cs?raw';
 import contaJava from './trechos/Main.java?raw';
 import pilhaGandr from './trechos/pilha.gandr?raw';
@@ -54,6 +58,8 @@ const TRECHOS: Record<string, string> = {
   'conta.gandr': contaGandr,
   'pilha.gandr': pilhaGandr,
   'idade.gandr': idadeGandr,
+  'animais.gandr': exemploAnimais,
+  'insercao.gandr': insercaoGandr,
 };
 
 const linhasDe = (s: string) => s.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
@@ -224,8 +230,15 @@ function prepararEntradas() {
 
   // parágrafo da ideia: as palavras acendem conforme a rolagem
   for (const el of $$('[data-palavras]')) {
-    const palavras = (el.textContent ?? '').trim().split(/\s+/);
-    el.innerHTML = palavras.map((p) => `<span class="pal-luz">${escapar(p)}</span>`).join(' ');
+    // cada palavra vira um pedaço que acende; um <code> acende inteiro
+    el.innerHTML = Array.from(el.childNodes)
+      .map((n) =>
+        n.nodeType === Node.TEXT_NODE
+          ? (n.textContent ?? '').replace(/\s+/g, ' ').replace(/\S+/g, (p) => `<span class="pal-luz">${escapar(p)}</span>`)
+          : `<span class="pal-luz">${(n as Element).outerHTML}</span>`,
+      )
+      .join('')
+      .trim();
     gsap.to($$('.pal-luz', el), {
       opacity: 1,
       ease: 'none',
@@ -794,6 +807,450 @@ function iniciarHeroi() {
 
 // ------------------------------------------------------------------ história: busca, classes, pilha, erro
 
+const LINHAS_FLUXO: Record<string, number[]> = {
+  n0: [1],
+  n1: [2, 3],
+  n2: [4],
+  n3: [5],
+  n4: [6],
+  n5: [6],
+  n6: [7],
+  n7: [7],
+  n8: [8],
+  n9: [10],
+  n10: [13],
+};
+const EXECUCAO_BUSCA: [string, string][] = [
+  ['n0', 'v = [2, 5, 8, 12, 16, 23, 38], alvo = 23'],
+  ['n1', 'inicio = 0, fim = 6'],
+  ['n2', '0 <= 6, sim'],
+  ['n3', 'meio = 3'],
+  ['n4', 'v[3] é 12, não é 23'],
+  ['n6', '12 < 23, sim'],
+  ['n7', 'inicio = 4'],
+  ['n2', '4 <= 6, sim'],
+  ['n3', 'meio = 5'],
+  ['n4', 'v[5] é 23'],
+  ['n5', 'retorna 5'],
+  ['n10', 'saída: 5'],
+];
+
+
+// ------------------------------------------------------------------ do código ao diagrama
+
+/** Acende as linhas pelo número que o editor mostra (data-n) e rola até elas. */
+function marcar(pre: HTMLElement, linhas: number[]) {
+  let primeira: HTMLElement | null = null;
+  for (const ln of $$('.ln', pre)) {
+    const acesa = linhas.includes(Number(ln.dataset.n));
+    ln.classList.toggle('atual', acesa);
+    if (acesa && !primeira) primeira = ln;
+  }
+  if (primeira && pre.scrollHeight > pre.clientHeight) {
+    const alvo = primeira.offsetTop - pre.clientHeight / 2 + primeira.offsetHeight;
+    pre.scrollTo({ top: Math.max(0, alvo), behavior: movimentoReduzido ? 'auto' : 'smooth' });
+  }
+}
+
+/** Um pedaço do código voa da linha até a parte do diagrama que ele vira. */
+function voar(origem: Element | null, destino: Element | null) {
+  if (!origem || !destino || movimentoReduzido) return;
+  const a = origem.getBoundingClientRect();
+  const b = destino.getBoundingClientRect();
+  if (!a.width || !b.width) return;
+  const voo = document.createElement('span');
+  voo.className = 'voo';
+  voo.textContent = (origem.textContent ?? '').trim().replace(/\s*\{$/, '').replace(/;$/, '');
+  voo.style.left = `${a.left + 52}px`;
+  voo.style.top = `${a.top}px`;
+  document.body.append(voo);
+  const dx = b.left - a.left - 52;
+  const dy = b.top - a.top + (b.height - a.height) / 2;
+  gsap
+    .timeline({ onComplete: () => voo.remove() })
+    .fromTo(voo, { autoAlpha: 0, scale: 0.96 }, { autoAlpha: 1, scale: 1, duration: 0.12 })
+    .to(voo, { x: dx, y: dy, duration: 0.55, ease: 'power3.inOut' })
+    .to(voo, { autoAlpha: 0, duration: 0.18 }, '-=0.12');
+}
+
+const numBR = (n: number) => n.toLocaleString('pt-BR');
+
+/** Linhas do teste de mesa a partir do que `gandr rastrear` escreveu. */
+function lerRastro(texto: string) {
+  const linhas: { linha: number; nome: string; valor: string; frase: string }[] = [];
+  for (const l of linhasDe(texto)) {
+    const m = /^\d+\. linha (\d+): (.*)$/.exec(l);
+    if (!m) continue;
+    const criou = /^criou a variável `(\w+)` com (.+)$/.exec(m[2]);
+    const mudou = /^a variável `(\w+)` passou de .+ para (.+)$/.exec(m[2]);
+    const v = criou ?? mudou;
+    if (v) linhas.push({ linha: Number(m[1]), nome: v[1], valor: v[2], frase: `linha ${m[1]}: ${m[2]}` });
+  }
+  return linhas;
+}
+
+/** As duas tabelas de `contar operacoes`: tamanho, operações e a ordem estimada. */
+function lerContagens(texto: string) {
+  const series: { pontos: [number, number][]; ordem: string }[] = [];
+  let atual: { pontos: [number, number][]; ordem: string } | null = null;
+  for (const l of linhasDe(texto)) {
+    if (l.startsWith('contar operações')) {
+      atual = { pontos: [], ordem: '' };
+      series.push(atual);
+      continue;
+    }
+    const p = /^\s*(\d+)\s+(\d+)\s/.exec(l);
+    if (p && atual) atual.pontos.push([Number(p[1]), Number(p[2])]);
+    const o = /^ordem de crescimento estimada: (.*)$/.exec(l);
+    if (o && atual) atual.ordem = o[1];
+  }
+  return series;
+}
+
+function svgBigO(texto: string): string {
+  const series = lerContagens(texto);
+  const W = 560;
+  const H = 420;
+  const m = { e: 84, d: 28, t: 28, b: 56 };
+  const maxN = Math.max(...series.flatMap((s) => s.pontos.map((p) => p[0])));
+  const maxV = Math.max(...series.flatMap((s) => s.pontos.map((p) => p[1])));
+  const topoV = Math.ceil(maxV / 500000) * 500000;
+  const x = (n: number) => m.e + (n / maxN) * (W - m.e - m.d);
+  const y = (v: number) => H - m.b - (v / topoV) * (H - m.t - m.b);
+  const partes: string[] = [];
+  for (let v = 0; v <= topoV; v += 500000) {
+    partes.push(`<g class="b-grade"><line x1="${m.e}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}" /><text x="${m.e - 10}" y="${y(v) + 4}" text-anchor="end">${numBR(v)}</text></g>`);
+  }
+  for (const n of series[0]?.pontos.map((p) => p[0]) ?? []) {
+    partes.push(`<text class="b-eixo" x="${x(n)}" y="${H - m.b + 22}" text-anchor="middle">${n}</text>`);
+  }
+  partes.push(`<text class="b-eixo b-titulo-eixo" x="${W - m.d}" y="${H - 8}" text-anchor="end">elementos no vetor</text>`);
+  series.forEach((s, k) => {
+    const d = s.pontos.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join(' ');
+    const ultimo = s.pontos[s.pontos.length - 1];
+    const rotulo = k === 0 ? 'vetor invertido' : 'vetor ordenado';
+    partes.push(`<g class="b-serie b-serie-${k}" data-serie="${k}">
+      <path class="b-linha" pathLength="1" d="${d}" />
+      ${s.pontos
+        .map(
+          (p, i) =>
+            `<g class="b-ponto" data-i="${i}"><circle cx="${x(p[0])}" cy="${y(p[1])}" r="4.5" />${
+              k === 0 && i >= 2 ? `<text class="b-valor" x="${x(p[0]) - 10}" y="${y(p[1]) - 12}" text-anchor="end">${numBR(p[1])}</text>` : ''
+            }</g>`,
+        )
+        .join('')}
+      <text class="b-ordem" x="${x(ultimo[0]) - 8}" y="${y(ultimo[1]) - 30}" text-anchor="end">${rotulo}: ${escapar(s.ordem)}</text>
+    </g>`);
+  });
+  // quanto as operações crescem quando o tamanho dobra (último trecho de cada série)
+  const dobra = series.map((s) => {
+    const [a, b] = s.pontos.slice(-2);
+    return (b[1] / a[1]).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  });
+  partes.push(`<g class="b-dobra">
+    <text class="b-dobra-titulo" x="${m.e + 14}" y="${m.t + 18}">de 400 para 800 elementos</text>
+    <text class="b-dobra-0" x="${m.e + 14}" y="${m.t + 42}">invertido: ×${dobra[0]}</text>
+    <text class="b-dobra-1" x="${m.e + 14}" y="${m.t + 62}">ordenado: ×${dobra[1] ?? ''}</text>
+  </g>`);
+  return `<svg class="diagrama diagrama-bigo" viewBox="0 0 ${W} ${H}" role="img" aria-label="Operações da inserção: ${series
+    .map((s, k) => `${k === 0 ? 'vetor invertido' : 'vetor ordenado'}, ${s.ordem}`)
+    .join('; ')}">${partes.join('')}</svg>`;
+}
+
+function montarOficina() {
+  const secao = document.querySelector<HTMLElement>('.oficina');
+  if (!secao) return;
+  const cenas = $$('.cena', secao);
+  const capitulos = $$('.capitulo', secao);
+  const desenho = (nome: string) => $(`[data-desenho="${nome}"]`, secao);
+  const codigoDe = (i: number) => $('pre', cenas[i]);
+
+  desenho('classes').innerHTML = svgClasses(lerClasses(contaClasses), 380);
+  desenho('sequencia').innerHTML = svgSequencia(contaSequencia) + '<p class="figura-legenda"></p>';
+  desenho('fluxo').innerHTML = svgFluxoBusca(buscaFluxo) + '<p class="figura-legenda"></p>';
+  desenho('bigo').innerHTML = svgBigO(insercaoSaida);
+
+  const rastro = lerRastro(arquivoDoComando('2-rastrear.resultado'));
+  const nomes = [...new Set(rastro.map((r) => r.nome))];
+  desenho('mesa').innerHTML = `
+    <div class="mesa">
+      <table class="mesa-tabela">
+        <thead><tr><th>linha</th>${nomes.map((n) => `<th><code>${escapar(n)}</code></th>`).join('')}</tr></thead>
+        <tbody>${(() => {
+          const valores: Record<string, string> = {};
+          return rastro
+            .map((r) => {
+              valores[r.nome] = r.valor;
+              return `<tr><td>${r.linha}</td>${nomes
+                .map((n) => `<td class="${n === r.nome ? 'mudou' : ''}">${escapar(valores[n] ?? '')}</td>`)
+                .join('')}</tr>`;
+            })
+            .join('');
+        })()}</tbody>
+      </table>
+      <p class="mesa-frase"><span class="mesa-cmd">$ gandr rastrear soma.gandr</span><span class="mesa-texto"></span></p>
+    </div>`;
+
+  // ---- uma linha do tempo por cena
+  const ordemClasses: [string, number][] = [
+    ['Conta', 3],
+    ['Conta.a0', 4],
+    ['Conta.a1', 5],
+    ['Conta.m0', 7],
+    ['Conta.m1', 11],
+    ['Conta.m2', 16],
+    ['heranca', 21],
+    ['Poupanca', 21],
+    ['Poupanca.a0', 22],
+    ['Poupanca.m0', 24],
+    ['Poupanca.m1', 29],
+  ];
+  const linhaDoCodigo = (pre: HTMLElement, n: number) => $(`.ln[data-n="${n}"]`, pre);
+
+  const linhas: (() => gsap.core.Timeline)[] = [
+    // classes
+    () => {
+      const f = desenho('classes');
+      const pre = codigoDe(0);
+      const tl = gsap.timeline({ paused: true });
+      tl.set($$('[data-parte]', f), { autoAlpha: 0 }, 0);
+      tl.call(() => marcar(pre, []), undefined, 0);
+      let t = 0.2;
+      for (const [nome, n] of ordemClasses) {
+        const els = $$(`[data-parte="${nome}"]`, f);
+        if (!els.length) continue;
+        tl.call(
+          () => {
+            marcar(pre, [n]);
+            if (nome !== 'heranca') voar(linhaDoCodigo(pre, n), nome.includes('.') ? els[0] : $('.d-nome', els[0]));
+          },
+          undefined,
+          t,
+        );
+        const chega = t + 0.5;
+        if (nome === 'heranca') {
+          tl.set(els, { autoAlpha: 1 }, chega);
+          tl.fromTo($$('.d-traco', els[0]), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: 'power2.inOut' }, chega);
+          tl.fromTo($$('.d-seta-oca, .d-rotulo', els[0]), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, chega + 0.45);
+          t += 0.5;
+        } else if (!nome.includes('.')) {
+          tl.fromTo(els, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, chega);
+          t += 0.75;
+        } else {
+          tl.fromTo(els, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, chega);
+          t += 0.55;
+        }
+      }
+      tl.call(() => marcar(pre, []), undefined, t + 0.8);
+      return tl;
+    },
+    // sequência
+    () => {
+      const f = desenho('sequencia');
+      const pre = codigoDe(1);
+      const legenda = $('.figura-legenda', f);
+      const tl = gsap.timeline({ paused: true });
+      const linhasMsg = [34, 25, 35, 36, 37, 37];
+      const textos = [
+        'novo Poupanca("Ana", 0.01) cria o objeto p',
+        'super.construtor(titular) roda o construtor da Conta',
+        'p.depositar(150.0)',
+        'p.renderJuros()',
+        'p.extrato lê a propriedade',
+        'a propriedade devolve "Ana: R$ 151,50"',
+      ];
+      const parts = $$('.s-part', f);
+      tl.call(() => {
+        marcar(pre, []);
+        legenda.textContent = '';
+      }, undefined, 0);
+      tl.set([...$$('.s-msg', f), ...$$('.s-ativa', f), parts[1]], { autoAlpha: 0 }, 0);
+      tl.fromTo(parts[0], { autoAlpha: 0, y: -10 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' }, 0.1);
+      tl.fromTo($('.s-vida', parts[0]), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut' }, 0.3);
+      linhasMsg.forEach((n, i) => {
+        const t = 0.9 + i * 1.05;
+        const msg = $(`[data-msg="${i}"]`, f);
+        if (!msg) return;
+        tl.call(() => {
+          marcar(pre, [n]);
+          legenda.textContent = textos[i];
+        }, undefined, t);
+        tl.set(msg, { autoAlpha: 1 }, t);
+        tl.fromTo($('.d-traco', msg), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out' }, t);
+        tl.fromTo($('.s-texto', msg), { autoAlpha: 0, y: 4 }, { autoAlpha: 1, y: 0, duration: 0.3 }, t + 0.25);
+        if (i === 0) {
+          tl.fromTo(parts[1], { autoAlpha: 0, scale: 0.9, transformOrigin: '50% 0%' }, { autoAlpha: 1, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, t + 0.4);
+          tl.fromTo($('.s-vida', parts[1]), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, ease: 'power2.inOut' }, t + 0.6);
+        }
+        const barras = $$(`[data-ativa="${i}"]`, f);
+        if (barras.length) {
+          tl.fromTo(barras, { autoAlpha: 0, scaleY: 0, transformOrigin: '50% 0%' }, { autoAlpha: 1, scaleY: 1, duration: 0.45, ease: 'power2.out' }, t + 0.45);
+        }
+      });
+      return tl;
+    },
+    // fluxograma
+    () => {
+      const f = desenho('fluxo');
+      const pre = codigoDe(2);
+      const legenda = $('.figura-legenda', f);
+      const nos = $$('.d-no', f);
+      const tl = gsap.timeline({ paused: true });
+      tl.call(() => {
+        nos.forEach((n) => n.classList.remove('aceso'));
+        marcar(pre, []);
+        legenda.textContent = '';
+      }, undefined, 0);
+      tl.fromTo(nos, { autoAlpha: 0, scale: 0.92, transformOrigin: '50% 50%' }, { autoAlpha: 1, scale: 1, stagger: 0.06, duration: 0.4, ease: 'back.out(1.6)' }, 0);
+      tl.fromTo($$('.d-traco', f), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, stagger: 0.06, duration: 0.45, ease: 'power2.inOut' }, 0.15);
+      tl.fromTo($$('.d-rotulo', f), { autoAlpha: 0 }, { autoAlpha: 1, stagger: 0.05, duration: 0.3 }, 0.5);
+      EXECUCAO_BUSCA.forEach(([no, texto], k) => {
+        tl.call(
+          () => {
+            nos.forEach((n) => n.classList.toggle('aceso', n.dataset.no === no));
+            marcar(pre, LINHAS_FLUXO[no] ?? []);
+            legenda.textContent = texto;
+          },
+          undefined,
+          1.6 + k * 0.8,
+        );
+      });
+      return tl;
+    },
+    // teste de mesa
+    () => {
+      const f = desenho('mesa');
+      const pre = codigoDe(3);
+      const linhasTab = $$('tbody tr', f);
+      const frase = $('.mesa-texto', f);
+      const tl = gsap.timeline({ paused: true });
+      tl.set(linhasTab, { autoAlpha: 0 }, 0);
+      tl.call(() => {
+        marcar(pre, []);
+        frase.textContent = '';
+      }, undefined, 0);
+      rastro.forEach((r, i) => {
+        const t = 0.4 + i * 0.75;
+        tl.call(() => {
+          marcar(pre, [r.linha]);
+          frase.textContent = r.frase.replace(/`/g, '');
+        }, undefined, t);
+        tl.fromTo(linhasTab[i], { autoAlpha: 0, y: -8 }, { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power2.out' }, t);
+        tl.fromTo($('.mudou', linhasTab[i]), { backgroundColor: 'rgba(52, 194, 127, 0.45)' }, { backgroundColor: 'rgba(52, 194, 127, 0)', duration: 0.9 }, t + 0.1);
+      });
+      tl.call(() => {
+        marcar(pre, [5]);
+        frase.textContent = 'o programa terminou';
+      }, undefined, 0.4 + rastro.length * 0.75);
+      return tl;
+    },
+    // Big O
+    () => {
+      const f = desenho('bigo');
+      const pre = codigoDe(4);
+      const tl = gsap.timeline({ paused: true });
+      tl.call(() => marcar(pre, []), undefined, 0);
+      tl.fromTo($$('.b-grade, .b-eixo', f), { autoAlpha: 0 }, { autoAlpha: 1, stagger: 0.03, duration: 0.3 }, 0);
+      const series = $$('.b-serie', f);
+      series.forEach((s, k) => {
+        const t0 = 0.6 + k * 3;
+        tl.call(() => marcar(pre, k === 0 ? [18, 19, 20] : [21, 22, 23]), undefined, t0);
+        tl.set(s, { autoAlpha: 1 }, t0);
+        tl.fromTo($('.b-linha', s), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 2, ease: 'power1.inOut' }, t0);
+        $$('.b-ponto', s).forEach((p, i) => {
+          tl.fromTo(p, { autoAlpha: 0, scale: 0.4, transformOrigin: '50% 50%' }, { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' }, t0 + i * 0.62);
+        });
+        tl.fromTo($('.b-ordem', s), { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.4 }, t0 + 2.1);
+      });
+      tl.fromTo($$('.b-dobra text', f), { autoAlpha: 0, x: -6 }, { autoAlpha: 1, x: 0, stagger: 0.15, duration: 0.4 }, 6.8);
+      tl.set(series, { autoAlpha: 0 }, 0);
+      return tl;
+    },
+  ];
+
+  const tls = linhas.map((f) => f());
+
+  if (movimentoReduzido) {
+    secao.classList.add('oficina-empilhada');
+    cenas.forEach((c, i) => {
+      capitulos[i].append(c);
+      c.classList.add('ativa');
+      tls[i].progress(1, false);
+    });
+    return;
+  }
+
+  const mm = gsap.matchMedia();
+  mm.add('(min-width: 1081px)', () => {
+    let ativa = -1;
+    const barras = capitulos.map((c) => {
+      const b = document.createElement('span');
+      b.className = 'cap-barra';
+      b.innerHTML = '<i></i>';
+      $('button', c).append(b);
+      return $('i', b);
+    });
+    const ativar = (i: number) => {
+      if (i === ativa) return;
+      const anterior = cenas[ativa];
+      ativa = i;
+      capitulos.forEach((c, k) => c.classList.toggle('ativo', k === i));
+      tls.forEach((tl, k) => k !== i && tl.pause());
+      if (anterior) gsap.to(anterior, { autoAlpha: 0, y: -14, duration: 0.3, ease: 'power2.in', onComplete: () => anterior.classList.remove('ativa') });
+      const c = cenas[i];
+      c.classList.add('ativa');
+      gsap.fromTo(c, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power3.out', delay: anterior ? 0.15 : 0 });
+      tls[i].restart(true);
+    };
+    const n = cenas.length;
+    const st = ScrollTrigger.create({
+      trigger: $('.oficina-palco', secao),
+      start: 'top top',
+      end: () => `+=${innerHeight * (n - 0.4)}`,
+      pin: true,
+      onUpdate: (self) => {
+        const pos = self.progress * n;
+        const i = Math.min(n - 1, Math.floor(pos));
+        barras.forEach((b, k) => gsap.set(b, { scaleX: k < i ? 1 : k === i ? Math.min(1, pos - i) : 0 }));
+        ativar(i);
+      },
+    });
+    capitulos.forEach((c, i) => {
+      $('button', c).addEventListener('click', () => {
+        const alvo = st.start + ((i + 0.05) / n) * (st.end - st.start);
+        if (lenis) lenis.scrollTo(alvo, { duration: 1.1 });
+        else scrollTo({ top: alvo, behavior: 'smooth' });
+      });
+    });
+    ativar(0);
+    return () => {
+      barras.forEach((b) => b.parentElement?.remove());
+      cenas.forEach((c) => {
+        c.classList.remove('ativa');
+        gsap.set(c, { clearProps: 'all' });
+      });
+      capitulos.forEach((c) => c.classList.remove('ativo'));
+      tls.forEach((tl) => tl.pause());
+    };
+  });
+  mm.add('(max-width: 1080px)', () => {
+    secao.classList.add('oficina-empilhada');
+    cenas.forEach((c, i) => {
+      capitulos[i].append(c);
+      c.classList.add('ativa');
+      ScrollTrigger.create({ trigger: c, start: 'top 70%', once: true, onEnter: () => tls[i].restart(true) });
+    });
+    return () => {
+      secao.classList.remove('oficina-empilhada');
+      const lugar = $('.oficina-cenas', secao);
+      cenas.forEach((c) => {
+        lugar.append(c);
+        c.classList.remove('ativa');
+      });
+    };
+  });
+}
+
 function realcarLinhas(pre: HTMLElement, linhas: number[]) {
   $$('.ln', pre).forEach((ln, i) => ln.classList.toggle('atual', linhas.includes(i + 1)));
 }
@@ -801,18 +1258,21 @@ function realcarLinhas(pre: HTMLElement, linhas: number[]) {
 function montarHistoria() {
   // código de cada painel
   for (const pre of $$('pre[data-trecho]')) {
-    let codigo = TRECHOS[pre.dataset.trecho!] ?? '';
-    if (pre.dataset.ate) codigo = linhasDe(codigo).slice(0, Number(pre.dataset.ate)).join('\n');
+    let codigo = TRECHOS[pre.dataset.trecho!] ?? arquivoDoComando(pre.dataset.trecho!);
+    const de = Number(pre.dataset.de ?? 1);
+    const ate = pre.dataset.ate ? Number(pre.dataset.ate) : undefined;
+    if (de > 1 || ate) codigo = linhasDe(codigo).slice(de - 1, ate).join('\n');
     pre.innerHTML = blocoHtml(codigo, (pre.dataset.ling as Linguagem) ?? 'gandr');
+    if (de > 1) $$('.ln', pre).forEach((ln, i) => (ln.dataset.n = String(i + de)));
   }
 
   const figura = (nome: string) => $(`[data-figura="${nome}"]`);
   const codigoDoPainel = (i: number) => $(`[data-painel="${i}"] pre`);
 
-  // fluxograma da busca, com a execução para alvo 23
-  figura('fluxo').innerHTML = svgFluxoBusca(buscaFluxo) + '<p class="figura-legenda"></p>';
-  // classes
-  figura('classes').innerHTML = svgClasses(lerClasses(contaClasses), 380);
+  // saída do polimorfismo
+  figura('saida').innerHTML = `<pre class="terminal">${linhasDe(exemploAnimaisSaida)
+    .map((l) => `<span class="tl">${escapar(l)}</span>`)
+    .join('\n')}</pre>`;
   // pilha
   figura('pilha').innerHTML = `
     <div class="pilha">
@@ -825,94 +1285,27 @@ function montarHistoria() {
   // erro
   figura('erro').innerHTML = `<pre class="terminal">${colorirDiagnostico(idadeSaida)}</pre>`;
 
-  const linhasFluxo: Record<string, number[]> = {
-    n0: [1],
-    n1: [2, 3],
-    n2: [4],
-    n3: [5],
-    n4: [6],
-    n5: [6],
-    n6: [7],
-    n7: [7],
-    n8: [8],
-    n9: [10],
-    n10: [13],
-  };
-  const execucao: [string, string][] = [
-    ['n0', 'v = [2, 5, 8, 12, 16, 23, 38], alvo = 23'],
-    ['n1', 'inicio = 0, fim = 6'],
-    ['n2', '0 <= 6, sim'],
-    ['n3', 'meio = 3'],
-    ['n4', 'v[3] é 12, não é 23'],
-    ['n6', '12 < 23, sim'],
-    ['n7', 'inicio = 4'],
-    ['n2', '4 <= 6, sim'],
-    ['n3', 'meio = 5'],
-    ['n4', 'v[5] é 23'],
-    ['n5', 'retorna 5'],
-    ['n10', 'saída: 5'],
-  ];
-
   const linhaTempo: Record<string, () => gsap.core.Timeline> = {
-    fluxo: () => {
-      const f = figura('fluxo');
+    saida: () => {
+      const f = figura('saida');
       const pre = codigoDoPainel(0);
-      const legenda = $('.figura-legenda', f);
-      const nos = $$('.d-no', f);
-      const arestas = $$('.d-aresta', f);
       const tl = gsap.timeline({ paused: true });
-      tl.call(() => {
-        nos.forEach((n) => n.classList.remove('aceso'));
-        realcarLinhas(pre, []);
-        legenda.textContent = '';
-      });
-      tl.fromTo(nos, { autoAlpha: 0, scale: 0.92, transformOrigin: '50% 50%' }, { autoAlpha: 1, scale: 1, stagger: 0.06, duration: 0.4, ease: 'back.out(1.6)' }, 0);
-      tl.fromTo($$('.d-traco', f), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, stagger: 0.06, duration: 0.45, ease: 'power2.inOut' }, 0.15);
-      tl.fromTo($$('.d-rotulo', f), { autoAlpha: 0 }, { autoAlpha: 1, stagger: 0.05, duration: 0.3 }, 0.5);
-      tl.set(arestas, { autoAlpha: 1 }, 0);
-      const rodada = gsap.timeline({ repeat: -1, repeatDelay: 1.4 });
-      execucao.forEach(([no, texto], k) => {
-        rodada.call(
-          () => {
-            nos.forEach((n) => n.classList.toggle('aceso', n.dataset.no === no));
-            realcarLinhas(pre, linhasFluxo[no] ?? []);
-            legenda.textContent = texto;
-          },
-          undefined,
-          k * 0.9,
-        );
-      });
-      rodada.to({}, { duration: 0.9 });
-      tl.add(rodada, '+=0.3');
-      return tl;
-    },
-    classes: () => {
-      const f = figura('classes');
-      const tl = gsap.timeline({ paused: true });
-      const ordem = ['Conta', 'Conta.a0', 'Conta.a1', 'Conta.m0', 'Conta.m1', 'Conta.m2', 'heranca', 'Poupanca', 'Poupanca.a0', 'Poupanca.m0', 'Poupanca.m1'];
-      gsap.set($$('[data-parte]', f), { autoAlpha: 0 });
-      let t = 0;
-      for (const nome of ordem) {
-        const els = $$(`[data-parte="${nome}"]`, f);
-        if (!els.length) continue;
-        if (nome === 'heranca') {
-          tl.set(els, { autoAlpha: 1 }, t);
-          tl.fromTo($$('.d-traco', els[0]), { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.6, ease: 'power2.inOut' }, t);
-          tl.fromTo($$('.d-seta-oca, .d-rotulo', els[0]), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, t + 0.45);
-          t += 0.6;
-        } else if (!nome.includes('.')) {
-          tl.fromTo(els, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power3.out' }, t);
-          t += 0.3;
-        } else {
-          tl.fromTo(els, { autoAlpha: 0, x: -8 }, { autoAlpha: 1, x: 0, duration: 0.4, ease: 'power3.out' }, t);
-          t += 0.14;
-        }
-      }
+      tl.set($$('.tl', f), { autoAlpha: 0 }, 0);
+      const marcas: [number[], number][] = [
+        [[3, 4, 10], 0.2],
+        [[17, 18, 19], 0.9],
+        [[22, 23, 24], 1.5],
+        [[27], 2.1],
+        [[28, 29], 2.7],
+      ];
+      for (const [linhas, t] of marcas) tl.call(() => realcarLinhas(pre, linhas), undefined, t);
+      tl.to($$('.tl', f), { autoAlpha: 1, stagger: 0.45, duration: 0.3 }, 2.9);
+      tl.call(() => realcarLinhas(pre, []), undefined, 4.2);
       return tl;
     },
     pilha: () => {
       const f = figura('pilha');
-      const pre = codigoDoPainel(2);
+      const pre = codigoDoPainel(1);
       const rotulo = $('.pilha-rotulo', f);
       const itens = $$('.pilha-item', f);
       const term = $('.terminal', f);
@@ -952,7 +1345,7 @@ function montarHistoria() {
     },
     erro: () => {
       const f = figura('erro');
-      const pre = codigoDoPainel(3);
+      const pre = codigoDoPainel(2);
       const tl = gsap.timeline({ paused: true });
       tl.call(() => $$('.ln', pre).forEach((ln) => ln.classList.remove('com-erro')));
       tl.fromTo($$('.tl', f), { autoAlpha: 0, x: -6 }, { autoAlpha: 1, x: 0, stagger: 0.07, duration: 0.35, ease: 'power2.out' }, 0.1);
@@ -968,12 +1361,11 @@ function montarHistoria() {
     // estado final de cada figura, sem animação, cada painel ao lado do seu texto
     passos.forEach((passo, i) => passo.append(paineis[i]));
     paineis.forEach((p) => p.classList.add('ativo'));
-    $('.figura-legenda', figura('fluxo')).textContent = 'saída: 5';
     const itens = $$('.pilha-item', figura('pilha'));
     itens[3].style.display = 'none';
     itens[2].classList.add('topo-pilha');
     $('.pilha-rotulo', figura('pilha')).textContent = 'desenhar(p)';
-    $$('.ln', codigoDoPainel(3))[1]?.classList.add('com-erro');
+    $$('.ln', codigoDoPainel(2))[1]?.classList.add('com-erro');
     return;
   }
 
@@ -1490,6 +1882,7 @@ function montarComparacao() {
 // ------------------------------------------------------------------ início
 
 montarHistoria();
+montarOficina();
 montarLado();
 montarFerramentas();
 montarComandos();
