@@ -152,6 +152,9 @@ pub trait Contexto {
     fn metodo(&mut self, classe: u32, nome: &str, args: &[T]) -> Option<(usize, T)>;
     /// `CHAMA_METODO m` num vetor é o `adicionar` da biblioteca?
     fn adicionar_em_vetor(&self, m: u32) -> bool;
+    /// A captura `k` da função em análise: tipo, endereço do valor dentro da
+    /// célula e a etiqueta dele na memória (só números e lógicos).
+    fn captura(&self, k: u32) -> Option<(T, usize, u8)>;
 }
 
 /// Resultado da análise.
@@ -179,6 +182,11 @@ pub struct Analise {
     pub despachos: HashMap<usize, (Vec<(u64, usize, Vec<T>)>, T)>,
     /// `v.adicionar(x)` num vetor de elementos do tipo de `x`.
     pub adicoes: BTreeSet<usize>,
+    /// Leituras e escritas de capturas: tipo, endereço e etiqueta.
+    pub capturas: HashMap<usize, (T, usize, u8)>,
+    /// A função (ou uma que ela chama) escreve em capturas: desfaz as
+    /// escritas quando falha.
+    pub escreve: bool,
     /// Para cada escrita de campo: posição e tipo do campo.
     pub guardas: HashMap<usize, (u32, T)>,
     /// Para cada `ITER_PROXIMO`: o tipo dos elementos (0 inteiro, 1 real,
@@ -430,6 +438,26 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             }
             Op::Nulo => {
                 e.pilha.push(T::Nulo);
+                segue!()
+            }
+            Op::CarregaCaptura(k) if self.funcao => {
+                let Some(c) = self.ctx.captura(k as u32) else {
+                    nao!()
+                };
+                e.pilha.push(c.0);
+                self.a.capturas.insert(ip, c);
+                segue!()
+            }
+            Op::GuardaCaptura(k) if self.funcao => {
+                let Some(c) = self.ctx.captura(k as u32) else {
+                    nao!()
+                };
+                if topo(&e, 0) != c.0 {
+                    nao!();
+                }
+                e.pilha.pop();
+                self.a.capturas.insert(ip, c);
+                self.a.escreve = true;
                 segue!()
             }
             Op::CarregaLocal(i) => {
@@ -888,7 +916,9 @@ pub fn custo(op: &Op) -> [u64; 5] {
         Op::Igual | Op::Diferente | Op::Menor | Op::MenorIgual | Op::Maior | Op::MaiorIgual => {
             [1, 1, 0, 0, 0]
         }
-        Op::GuardaLocal(_) | Op::GuardaGlobal(_) | Op::GuardaNome(_) => [1, 0, 1, 0, 0],
+        Op::GuardaLocal(_) | Op::GuardaGlobal(_) | Op::GuardaNome(_) | Op::GuardaCaptura(_) => {
+            [1, 0, 1, 0, 0]
+        }
         Op::Indice => [1, 0, 0, 0, 1],
         Op::GuardaIndice => [1, 0, 1, 0, 1],
         _ => [1, 0, 0, 0, 0],

@@ -815,6 +815,21 @@ impl gandr_vm::acelerador::Seguidas for Percurso<'_> {
         }
         Ok(())
     }
+
+    fn lote(&mut self) -> Option<gandr_vm::acelerador::Lote<'_>> {
+        use gandr_vm::acelerador::ModoLote;
+        Some(gandr_vm::acelerador::Lote {
+            itens: self.itens,
+            i: &mut self.i,
+            modo: match self.modo {
+                Modo::Mapear => ModoLote::Mapear,
+                Modo::Filtrar => ModoLote::Filtrar,
+                Modo::Reduzir => ModoLote::Reduzir,
+            },
+            r: &mut self.r,
+            acc: &mut self.acc,
+        })
+    }
 }
 
 fn percorrer(

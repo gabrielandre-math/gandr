@@ -56,6 +56,32 @@ pub trait Seguidas {
     fn proximos(&mut self, args: &mut Vec<Valor>) -> bool;
     /// Recebe o resultado da chamada feita com os últimos argumentos.
     fn receber(&mut self, v: Valor) -> Resultado<()>;
+    /// Para quem percorre um vetor: os itens e o estado, para quem chama
+    /// fazer o laço sem passar por `proximos` e `receber` a cada item.
+    fn lote(&mut self) -> Option<Lote<'_>> {
+        None
+    }
+}
+
+/// O que fazer com o resultado de cada chamada num [`Lote`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ModoLote {
+    /// Guarda o resultado.
+    Mapear,
+    /// Guarda o item quando o resultado é verdadeiro.
+    Filtrar,
+    /// O resultado vira o acumulador, primeiro argumento da próxima chamada.
+    Reduzir,
+}
+
+/// Estado de um percurso: chamar com `itens[*i]` (depois de `acc` no modo
+/// reduzir) e avançar `i`.
+pub struct Lote<'a> {
+    pub itens: &'a [Valor],
+    pub i: &'a mut usize,
+    pub modo: ModoLote,
+    pub r: &'a mut Vec<Valor>,
+    pub acc: &'a mut Option<Valor>,
 }
 
 /// Quem executa em código de máquina as partes quentes do programa.
