@@ -37,7 +37,7 @@ use cranelift_frontend::FunctionBuilderContext;
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
 use gandr_bytecode::Proto;
-use gandr_vm::acelerador::{Acelerador, Resposta};
+use gandr_vm::acelerador::{Acelerador, Resposta, Seguidas};
 use gandr_vm::valor::{ClasseRt, Closure, Iterador, Objeto, Valor};
 use gandr_vm::Vm;
 use gerar::{tipo_cl, Modo, Saida};
@@ -165,6 +165,57 @@ thread_local! {
 const PROFUNDIDADE_NATIVA: usize = 20_000;
 
 impl Ctx {
+    /// Um estado sem execução, que [`Ctx::preparar`] completa só quando o
+    /// código nativo vai mesmo rodar.
+    fn vazio() -> Ctx {
+        Ctx {
+            passos: 0,
+            comparacoes: 0,
+            atribuicoes: 0,
+            chamadas: 0,
+            prof: 0,
+            limite: 0,
+            parada: &SEM_PARADA as *const u8,
+            erro: 0,
+            acessos: 0,
+            tmp: 0,
+            eventos: 0,
+            soltos: Vec::new(),
+        }
+    }
+
+    fn contagem(&self) -> [u64; 5] {
+        [
+            self.passos,
+            self.comparacoes,
+            self.atribuicoes,
+            self.chamadas,
+            self.acessos,
+        ]
+    }
+
+    fn restaurar(&mut self, c: [u64; 5]) {
+        [
+            self.passos,
+            self.comparacoes,
+            self.atribuicoes,
+            self.chamadas,
+            self.acessos,
+        ] = c;
+        self.soltos.clear();
+        self.eventos = 0;
+        self.erro = 0;
+    }
+
+    fn preparar(&mut self, vm: &Vm) {
+        let prof = vm.profundidade();
+        self.prof = prof as i64;
+        self.limite = vm.limite_chamadas.min(prof + PROFUNDIDADE_NATIVA) as i64;
+        if let Some(p) = &vm.parada {
+            self.parada = p.as_ptr() as *const u8;
+        }
+    }
+
     fn novo(vm: &Vm) -> Ctx {
         let prof = vm.profundidade();
         let limite = vm.limite_chamadas.min(prof + PROFUNDIDADE_NATIVA);
@@ -323,14 +374,69 @@ pub(crate) extern "C" fn anotar_solto(ctx: *mut Ctx, obj: u64) {
     }
 }
 
-/// Desfaz o que uma chamada que desistiu anotou para o coletor (o laço sai
-/// antes dela e o interpretador a refaz).
+/// Onde ficam, na memória, as partes de vetores, objetos e valores que o
+/// código nativo lê sem chamar a máquina. Medido uma vez, com valores de
+/// prova: `Valor` tem a etiqueta num byte no começo (`repr(u8)`), o lógico
+/// logo depois e os outros dados a partir do byte 8.
+pub(crate) struct Disposicao {
+    /// De um `RefCell<Lista>` até o `Vec` dos elementos e até `ini`.
+    pub vet_buf: i32,
+    pub vet_ini: i32,
+    /// De um `Objeto` até o `Vec` dos campos.
+    pub obj_campos: i32,
+    /// Dentro de um `Vec<Valor>`: o endereço dos dados e o tamanho.
+    pub vec_ptr: i32,
+    pub vec_len: i32,
+    pub etiqueta_int: u8,
+    pub etiqueta_real: u8,
+    pub etiqueta_bool: u8,
+}
+
+fn etiqueta(v: &Valor) -> u8 {
+    // SAFETY: `Valor` é `repr(u8)`: o primeiro byte é a etiqueta.
+    unsafe { *(v as *const Valor).cast::<u8>() }
+}
+
+pub(crate) fn disposicao() -> &'static Disposicao {
+    static D: std::sync::OnceLock<Disposicao> = std::sync::OnceLock::new();
+    D.get_or_init(|| {
+        let longe = |a: *const u8, b: *const u8| (b as usize - a as usize) as i32;
+        let lista = RefCell::new(gandr_vm::Lista::new());
+        let dentro = longe((&lista as *const RefCell<_>).cast(), lista.as_ptr().cast());
+        let campos = RefCell::new(Vec::<Valor>::new());
+        let campos_dentro = longe(
+            (&campos as *const RefCell<_>).cast(),
+            campos.as_ptr().cast(),
+        );
+        let mut v: Vec<Valor> = Vec::with_capacity(3);
+        v.push(Valor::Nulo);
+        assert_eq!(std::mem::size_of::<Vec<Valor>>(), 24);
+        // SAFETY: um `Vec` são três palavras (endereço, capacidade, tamanho,
+        // em ordem que o Rust escolhe); só se procura qual é qual.
+        let palavras: [usize; 3] = unsafe { std::mem::transmute_copy(&v) };
+        let achar = |x: usize| 8 * palavras.iter().position(|&w| w == x).expect("Vec") as i32;
+        let (buf, ini) = gandr_vm::Lista::DISPOSICAO;
+        Disposicao {
+            vet_buf: dentro + buf as i32,
+            vet_ini: dentro + ini as i32,
+            obj_campos: std::mem::offset_of!(Objeto, campos) as i32 + campos_dentro,
+            vec_ptr: achar(v.as_ptr() as usize),
+            vec_len: achar(1),
+            etiqueta_int: etiqueta(&Valor::Inteiro(0)),
+            etiqueta_real: etiqueta(&Valor::Real(0.0)),
+            etiqueta_bool: etiqueta(&Valor::Logico(false)),
+        }
+    })
+}
+
 /// Quantos objetos `soltos` tem agora (para [`voltar_eventos`]).
 pub(crate) extern "C" fn quantos_soltos(ctx: *const Ctx) -> u64 {
     // SAFETY: `ctx` é o contexto da execução em andamento.
     unsafe { (&*ctx).soltos.len() as u64 }
 }
 
+/// Desfaz o que uma chamada que desistiu anotou para o coletor (o laço sai
+/// antes dela e o interpretador a refaz).
 pub(crate) extern "C" fn voltar_eventos(ctx: *mut Ctx, eventos: u64, nsoltos: u64) {
     // SAFETY: `ctx` é o da execução em andamento.
     let ctx = unsafe { &mut *ctx };
@@ -554,6 +660,32 @@ fn funcao_da_global(vm: &Vm, g: u32) -> Option<&Rc<Closure>> {
 
 /// As globais de que um código depende ainda guardam as mesmas funções?
 /// A mesma resposta, para quem devolve um valor com o `Feito`.
+/// Roda `codigo` com `args` e o estado `ctx` já preparado. `Err(true)`:
+/// um campo tinha tipo diferente do esperado; `Err(false)`: outro erro.
+fn rodar(codigo: Codigo, retorno: T, args: &[Valor], ctx: &mut Ctx) -> Result<Valor, bool> {
+    // até 3 argumentos (o caso comum das funções passadas a `mapear`,
+    // `filtrar` e `reduzir`), sem zerar os 17 lugares
+    let mut pequeno = [0u64; 4];
+    let mut grande;
+    let buf: &mut [u64] = if args.len() < pequeno.len() {
+        &mut pequeno
+    } else {
+        grande = [0u64; 17];
+        &mut grande
+    };
+    for (i, v) in args.iter().enumerate() {
+        buf[i] = codificar(v);
+    }
+    if codigo(ctx, buf.as_mut_ptr()) != 0 {
+        return Err(ctx.erro & 2 != 0);
+    }
+    Ok(decodificar(buf[0], retorno))
+}
+
+/// O código de uma função para certos tipos, o tipo do retorno e as
+/// globais de que ele depende.
+type Resolvido = (Codigo, T, Rc<[(u32, usize)]>);
+
 fn sem_valor<V>(r: Resposta<()>) -> Resposta<V> {
     match r {
         Resposta::Feito(()) | Resposta::Depois => Resposta::Depois,
@@ -961,7 +1093,33 @@ impl Nativo {
         vm: &Vm,
         funcao: &Rc<Closure>,
         args: &[Valor],
-    ) -> Resposta<(Valor, Ctx)> {
+        ctx: &mut Ctx,
+    ) -> Resposta<Valor> {
+        let (codigo, retorno, _) = match self.resolver(vm, funcao, args) {
+            Resposta::Feito(x) => x,
+            Resposta::Depois => return Resposta::Depois,
+            Resposta::Nunca => return Resposta::Nunca,
+        };
+        ctx.preparar(vm);
+        std::mem::swap(&mut ctx.soltos, &mut self.soltos);
+        match rodar(codigo, retorno, args, ctx) {
+            Ok(v) => Resposta::Feito(v),
+            Err(campo) => {
+                self.devolver(ctx);
+                // um campo com tipo diferente do esperado: o interpretador faz
+                // esta chamada, e a função ainda pode servir para outros objetos
+                if campo {
+                    sem_valor(self.desistir(&funcao.proto))
+                } else {
+                    Resposta::Nunca
+                }
+            }
+        }
+    }
+
+    /// O código nativo de `funcao` para os tipos de `args` (compilado na
+    /// primeira vez), o tipo do retorno e as globais de que ele depende.
+    fn resolver(&mut self, vm: &Vm, funcao: &Rc<Closure>, args: &[Valor]) -> Resposta<Resolvido> {
         let proto = &funcao.proto;
         if !funcao.capturas.is_empty() || proto.variadico || args.len() != proto.aridade as usize {
             return Resposta::Nunca;
@@ -975,8 +1133,8 @@ impl Nativo {
             .iter()
             .flatten()
             .find(|(k, ..)| *k == chave_atalho);
-        let (codigo, retorno, valem) = match achado {
-            Some((_, c, r, d)) => (*c, *r, d.is_empty() || dependencias_valem(vm, d)),
+        let (codigo, retorno, deps) = match achado {
+            Some((_, c, r, d)) => (*c, *r, d.clone()),
             None => {
                 if !self.atalhos.contains_key(&chave_atalho) {
                     let mut tipos_args = Vec::with_capacity(args.len());
@@ -1008,11 +1166,7 @@ impl Nativo {
                     );
                 }
                 let a = &self.atalhos[&chave_atalho];
-                let r = (
-                    a.codigo,
-                    a.retorno,
-                    a.deps.is_empty() || dependencias_valem(vm, &a.deps),
-                );
+                let r = (a.codigo, a.retorno, a.deps.clone());
                 let d = a.deps.clone();
                 let lugar = self.proximo_ultimo;
                 self.ultimo[lugar] = Some((chave_atalho, r.0, r.1, d));
@@ -1020,35 +1174,10 @@ impl Nativo {
                 r
             }
         };
-        if !valem {
+        if !deps.is_empty() && !dependencias_valem(vm, &deps) {
             return Resposta::Depois;
         }
-        // até 3 argumentos (o caso comum das funções passadas a `mapear`,
-        // `filtrar` e `reduzir`), sem zerar os 17 lugares
-        let mut pequeno = [0u64; 4];
-        let mut grande;
-        let buf: &mut [u64] = if args.len() < pequeno.len() {
-            &mut pequeno
-        } else {
-            grande = [0u64; 17];
-            &mut grande
-        };
-        for (i, v) in args.iter().enumerate() {
-            buf[i] = codificar(v);
-        }
-        let mut ctx = Ctx::novo(vm);
-        ctx.soltos = std::mem::take(&mut self.soltos);
-        if codigo(&mut ctx, buf.as_mut_ptr()) != 0 {
-            let campo = ctx.erro & 2 != 0;
-            self.devolver(ctx);
-            // um campo com tipo diferente do esperado: o interpretador faz
-            // esta chamada, e a função ainda pode servir para outros objetos
-            if campo {
-                return sem_valor(self.desistir(proto));
-            }
-            return Resposta::Nunca;
-        }
-        Resposta::Feito((decodificar(buf[0], retorno), ctx))
+        Resposta::Feito((codigo, retorno, deps))
     }
 
     /// Número da classe do objeto na lista de [`Forma`]s, que entra nela na
@@ -1138,9 +1267,9 @@ impl Nativo {
     }
 
     /// Guarda a lista de objetos soltos do `ctx` para a próxima execução.
-    fn devolver(&mut self, mut ctx: Ctx) {
+    fn devolver(&mut self, ctx: &mut Ctx) {
         ctx.soltos.clear();
-        self.soltos = ctx.soltos;
+        std::mem::swap(&mut self.soltos, &mut ctx.soltos);
     }
 
     fn desistir(&mut self, proto: &Rc<Proto>) -> Resposta<()> {
@@ -1331,13 +1460,14 @@ impl Drop for Nativo {
 impl Acelerador for Nativo {
     fn chamada(&mut self, vm: &mut Vm, funcao: &Rc<Closure>, nargs: usize) -> Resposta<()> {
         let n = vm.pilha.len();
-        match self.executar_funcao(vm, funcao, &vm.pilha[n - nargs..]) {
-            Resposta::Feito((v, mut ctx)) => {
+        let mut ctx = Ctx::vazio();
+        match self.executar_funcao(vm, funcao, &vm.pilha[n - nargs..], &mut ctx) {
+            Resposta::Feito(v) => {
                 ctx.aplicar_eventos();
                 soltar_desde(vm, n - nargs - 1);
                 vm.pilha.push(v);
                 ctx.somar_em(vm);
-                self.devolver(ctx);
+                self.devolver(&mut ctx);
                 Resposta::Feito(())
             }
             Resposta::Depois => Resposta::Depois,
@@ -1351,8 +1481,9 @@ impl Acelerador for Nativo {
         funcao: &Rc<Closure>,
         args: &[Valor],
     ) -> Resposta<Valor> {
-        match self.executar_funcao(vm, funcao, args) {
-            Resposta::Feito((v, mut ctx)) => {
+        let mut ctx = Ctx::vazio();
+        match self.executar_funcao(vm, funcao, args, &mut ctx) {
+            Resposta::Feito(v) => {
                 ctx.aplicar_eventos();
                 // o quadro do interpretador soltaria as cópias dos argumentos
                 for a in args {
@@ -1361,7 +1492,7 @@ impl Acelerador for Nativo {
                     }
                 }
                 ctx.somar_em(vm);
-                self.devolver(ctx);
+                self.devolver(&mut ctx);
                 Resposta::Feito(v)
             }
             Resposta::Depois => Resposta::Depois,
@@ -1369,15 +1500,86 @@ impl Acelerador for Nativo {
         }
     }
 
+    fn seguidas(
+        &mut self,
+        vm: &mut Vm,
+        funcao: &Rc<Closure>,
+        s: &mut dyn Seguidas,
+        args: &mut Vec<Valor>,
+    ) -> gandr_vm::Resultado<Resposta<()>> {
+        let (mut codigo, mut retorno, mut deps) = match self.resolver(vm, funcao, args) {
+            Resposta::Feito(x) => x,
+            Resposta::Depois => return Ok(Resposta::Depois),
+            Resposta::Nunca => return Ok(Resposta::Nunca),
+        };
+        let mut tipos = tipos_dos_argumentos(args);
+        let mut ctx = Ctx::vazio();
+        ctx.preparar(vm);
+        std::mem::swap(&mut ctx.soltos, &mut self.soltos);
+        let r = loop {
+            // os tipos mudaram, ou uma global de que o código depende
+            let t = tipos_dos_argumentos(args);
+            if t.is_none() || t != tipos || (!deps.is_empty() && !dependencias_valem(vm, &deps)) {
+                match self.resolver(vm, funcao, args) {
+                    Resposta::Feito(x) => (codigo, retorno, deps) = x,
+                    Resposta::Depois => break Ok(Resposta::Depois),
+                    Resposta::Nunca => break Ok(Resposta::Nunca),
+                }
+                tipos = t;
+            }
+            let antes = ctx.contagem();
+            let v = match rodar(codigo, retorno, args, &mut ctx) {
+                Ok(v) => v,
+                Err(campo) => {
+                    // o interpretador refaz esta chamada do começo
+                    ctx.restaurar(antes);
+                    break Ok(if campo {
+                        sem_valor(self.desistir(&funcao.proto))
+                    } else {
+                        Resposta::Nunca
+                    });
+                }
+            };
+            if ctx.eventos != 0 {
+                ctx.aplicar_eventos();
+            }
+            if args
+                .iter()
+                .all(|a| matches!(a, Valor::Inteiro(_) | Valor::Real(_) | Valor::Logico(_)))
+            {
+                // só números e lógicos: nada a soltar
+                // SAFETY: esses valores não têm destrutor.
+                unsafe { args.set_len(0) };
+            } else {
+                // o quadro do interpretador soltaria as cópias dos argumentos
+                for a in args.drain(..) {
+                    if a.pode_ter_ciclo() {
+                        gandr_vm::memoria::soltar(a);
+                    }
+                }
+            }
+            if let Err(e) = s.receber(v) {
+                break Err(e);
+            }
+            if !s.proximos(args) {
+                break Ok(Resposta::Feito(()));
+            }
+        };
+        ctx.somar_em(vm);
+        self.devolver(&mut ctx);
+        r
+    }
+
     fn chamada_metodo(&mut self, vm: &mut Vm, funcao: &Rc<Closure>, nargs: usize) -> Resposta<()> {
         let n = vm.pilha.len();
-        match self.executar_funcao(vm, funcao, &vm.pilha[n - nargs - 1..]) {
-            Resposta::Feito((v, mut ctx)) => {
+        let mut ctx = Ctx::vazio();
+        match self.executar_funcao(vm, funcao, &vm.pilha[n - nargs - 1..], &mut ctx) {
+            Resposta::Feito(v) => {
                 ctx.aplicar_eventos();
                 soltar_desde(vm, n - nargs - 1);
                 vm.pilha.push(v);
                 ctx.somar_em(vm);
-                self.devolver(ctx);
+                self.devolver(&mut ctx);
                 Resposta::Feito(())
             }
             Resposta::Depois => Resposta::Depois,

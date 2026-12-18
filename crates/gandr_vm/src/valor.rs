@@ -233,6 +233,7 @@ pub struct Closure {
 }
 
 #[derive(Debug, Clone)]
+#[repr(u8)]
 pub enum Valor {
     Nulo,
     /// Argumento não informado (só existe durante a entrada numa função).
