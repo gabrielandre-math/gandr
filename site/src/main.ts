@@ -1757,7 +1757,7 @@ function montarContra() {
     valorG.textContent = `${num(g, 1)} ms`;
     valorV.textContent = progresso >= 1 ? `${num(v / 1000, 1)} s` : 'rodando';
     secao.classList.toggle('contra-fim', progresso >= 1);
-    vezes.textContent = Math.round(progresso * razao).toLocaleString('pt-BR');
+    vezes.textContent = razao.toLocaleString('pt-BR');
   };
 
   for (const aba of abas) {
