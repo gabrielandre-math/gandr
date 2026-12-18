@@ -138,7 +138,7 @@ numeros.empilhar("dez");
 erro[E2002]: o parâmetro `x` de `empilhar` espera inteiro, mas recebeu texto
   --> programa.gandr:10:18
    |
-10 | números.empilhar("dez");
+10 | numeros.empilhar("dez");
    |                  ^^^^^ isto é texto
    |
    = sugestão: para converter texto em número use inteiro(valor)

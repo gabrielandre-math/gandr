@@ -225,14 +225,14 @@ escreva(novo Circulo().raio);
 ```
 
 ```erro
-erro[E2033]: a classe `Círculo` não implementa: `desenhar` (de Desenhável)
+erro[E2033]: a classe `Circulo` não implementa: `desenhar` (de Desenhavel)
  --> programa.gandr:5:8
   |
-5 | classe Círculo implementa Desenhável {
+5 | classe Circulo implementa Desenhavel {
   |        ^^^^^^^ métodos sem implementação
   |
   = explicação: uma classe concreta precisa implementar os métodos abstratos herdados e os das interfaces
-  = sugestão: implemente os métodos, ou declare `classe abstrata Círculo`
+  = sugestão: implemente os métodos, ou declare `classe abstrata Circulo`
   = saiba mais: gandr explicar E2033
 
 1 erro encontrado; o programa não foi executado.

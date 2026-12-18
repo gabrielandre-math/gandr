@@ -332,7 +332,7 @@
     // O(n), e a tela mostra que o palpite pela leitura dos laços discorda) e
     // o merge sort com as operações de cada função.
     const exemplo = await (await fetch('exemplos/complexidade/buscas_e_ordenacoes.gandr')).text();
-    confere(exemplo.includes('função ordenarPorInsercao'), 'o exemplo de buscas e ordenações veio com o app');
+    confere(exemplo.includes('funcao ordenarPorInsercao'), 'o exemplo de buscas e ordenações veio com o app');
     trocarCodigo(exemplo);
     $('#abaComplexidade').click();
     const escolherFuncao = async (nome) => {

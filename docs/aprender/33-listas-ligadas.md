@@ -141,11 +141,11 @@ escreva(a.proximo.valor);
 ```
 
 ```erro
-erro[E2009]: o valor pode ser nulo (Nó?)
+erro[E2009]: o valor pode ser nulo (No?)
   --> programa.gandr:11:9
    |
-11 | escreva(a.próximo.valor);
-   |         ^^^^^^^^^ isto é Nó?
+11 | escreva(a.proximo.valor);
+   |         ^^^^^^^^^ isto é No?
    |
    = explicação: antes de ler `.valor`, é preciso saber que o valor não é nulo
    = sugestão: confira com `se x != nulo { ... }`, use `x?.valor` ou desembrulhe com `x!.valor`

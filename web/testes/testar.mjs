@@ -182,7 +182,7 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   confere(obj.passos.some((x) => Object.values(x.montao).some((c) => c.classe === 'Conta' && c.campos.saldo)), 'objeto com campos no montão', obj.passos.at(-1));
 
   const dic = g.rastrear('var d = {"a": 1};\nd["b"] = 2;\nescreva(d);\n', '', 0);
-  confere(dic.passos.some((x) => Object.values(x.montao).some((c) => c.tipo === 'dicionário' && c.entradas.length === 2)), 'dicionário com entradas');
+  confere(dic.passos.some((x) => Object.values(x.montao).some((c) => c.tipo === 'dicionario' && c.entradas.length === 2)), 'dicionário com entradas');
 
   const curto = g.rastrear('var i = 0;\nenquanto i < 1000 { i += 1; }\n', '', 50);
   igual(curto.passos.length, 50, 'máximo de passos respeitado');
