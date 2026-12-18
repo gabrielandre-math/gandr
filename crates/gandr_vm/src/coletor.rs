@@ -473,7 +473,7 @@ pub(crate) fn coletar() -> Coleta {
     // milhões. Sem isso, encher um vetor grande (que entra na lista a cada
     // `adicionar`) disparava uma coleta inteira a cada dez mil itens, e o
     // tempo crescia com o quadrado do tamanho.
-    LIMITE.with(|l| l.set(LIMITE_INICIAL.max(n).max(olhados / 4)));
+    LIMITE.with(|l| l.set(LIMITE_INICIAL.max(n).max(olhados)));
     SOLTANDO.with(|s| s.set(true));
     drop(nos);
     crate::memoria::soltar_todos(sacola);
