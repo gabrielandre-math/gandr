@@ -422,7 +422,17 @@ impl Vm {
             self.pilha.push(obj);
             return Ok(());
         }
-        match c.metodo(construtor).cloned() {
+        let metodo = match &self.ultimo_construtor {
+            Some((s, nome, m)) if *s == c.serial && *nome == construtor => m.clone(),
+            _ => {
+                let m = c.metodo(construtor).cloned();
+                if construtor == "construtor" {
+                    self.ultimo_construtor = Some((c.serial, "construtor", m.clone()));
+                }
+                m
+            }
+        };
+        match metodo {
             Some(Valor::Funcao(f)) => {
                 self.pilha.push(Valor::Funcao(f.clone()));
                 self.pilha.push(obj.clone());
@@ -451,7 +461,7 @@ impl Vm {
 
     /// Cria o objeto e roda os valores iniciais dos campos.
     pub fn instanciar(&mut self, c: &Rc<ClasseRt>) -> Resultado<Valor> {
-        let campos = vec![Valor::Nulo; c.campos.len()];
+        let campos = crate::valor::campos_novos(c.campos.len());
         let obj = self.novo_objeto(c, None, campos);
         if c.eh_erro {
             if let Valor::Objeto(o) = &obj {
@@ -926,8 +936,9 @@ impl Vm {
 
     /// Igualdade com `operador ==` quando a classe o define.
     pub fn igual_valores(&mut self, a: &Valor, b: &Valor) -> Resultado<bool> {
-        if let Some(f) = self.operador(a, "operador ==") {
-            if matches!(b, Valor::Objeto(_)) {
+        // o `operador ==` só vale entre dois objetos (e procurá-lo custa)
+        if let (Valor::Objeto(_), Valor::Objeto(_)) = (a, b) {
+            if let Some(f) = self.operador(a, "operador ==") {
                 let r = self.chamar(&f, &[a.clone(), b.clone()])?;
                 return Ok(matches!(r, Valor::Logico(true)));
             }

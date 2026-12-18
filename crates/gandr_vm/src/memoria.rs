@@ -82,6 +82,28 @@ thread_local! {
 
 /// Solta valores sem recursão: se já há um laço de liberação nesta linha, os
 /// valores entram na fila dele; senão, este passa a ser o laço.
+/// Como [`soltar_todos`], mas deixa o vetor vazio com a memória dele, para
+/// ser reaproveitado (os campos de um objeto que sai).
+pub(crate) fn soltar_todos_de(valores: &mut Vec<Valor>) {
+    let ativo = LIBERANDO.try_with(|l| l.get()).unwrap_or(true);
+    if ativo {
+        let na_fila = FILA
+            .try_with(|f| match f.try_borrow_mut() {
+                Ok(mut f) => {
+                    f.extend(valores.drain(..));
+                    true
+                }
+                Err(_) => false,
+            })
+            .unwrap_or(false);
+        if !na_fila {
+            valores.clear();
+        }
+        return;
+    }
+    soltar_todos(std::mem::take(valores));
+}
+
 pub(crate) fn soltar_todos(valores: Vec<Valor>) {
     if valores.is_empty() {
         return;

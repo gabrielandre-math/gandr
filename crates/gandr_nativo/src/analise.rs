@@ -902,7 +902,9 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             }
             Op::Igual | Op::Diferente => {
                 let (a, b) = (topo(&e, 1), topo(&e, 0));
-                let ok = (a.numero() && b.numero()) || (a == T::Bool && b == T::Bool);
+                // um objeto no código nunca é nulo: `o == nulo` é falso
+                let nulo = (a.objeto() && b == T::Nulo) || (a == T::Nulo && b.objeto());
+                let ok = (a.numero() && b.numero()) || (a == T::Bool && b == T::Bool) || nulo;
                 if !ok {
                     nao!();
                 }

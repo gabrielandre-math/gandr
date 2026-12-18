@@ -817,3 +817,23 @@ fn textos_nos_lacos() {
     );
     assert!(r.erro.is_none());
 }
+
+#[test]
+fn objeto_comparado_com_nulo() {
+    // um objeto no código nativo nunca é nulo; os objetos que saem deixam a
+    // memória dos campos para os próximos
+    let r = conferir(
+        "classe P { x: inteiro; construtor(x: inteiro) { isto.x = x; } }
+        var a: P? = novo P(1);
+        var n = 0;
+        var m = 0;
+        para i de 0 ate 3000 {
+            se a == nulo { n += 1; }
+            se nulo != a { m += 1; }
+        }
+        var t = 0;
+        para i de 0 ate 2000 { var q = novo P(i); t = t + q.x; }
+        escreva(n, m, t);",
+    );
+    assert!(r.erro.is_none());
+}
