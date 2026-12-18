@@ -106,7 +106,7 @@ impl T {
     }
     /// Pode ser argumento de uma função compilada?
     pub fn argumento(self) -> bool {
-        matches!(self, T::Int | T::Real | T::Bool | T::Obj(_))
+        matches!(self, T::Int | T::Real | T::Bool | T::Obj(_) | T::Vet(..))
     }
     pub fn numero(self) -> bool {
         matches!(self, T::Int | T::Real)
@@ -150,6 +150,8 @@ pub trait Contexto {
     /// Devolve o identificador da função (o endereço do protótipo) e o tipo
     /// do resultado.
     fn metodo(&mut self, classe: u32, nome: &str, args: &[T]) -> Option<(usize, T)>;
+    /// `CHAMA_METODO m` num vetor é o `adicionar` da biblioteca?
+    fn adicionar_em_vetor(&self, m: u32) -> bool;
 }
 
 /// Resultado da análise.
@@ -175,6 +177,8 @@ pub struct Analise {
     /// argumentos) e o tipo do resultado, o mesmo em todas.
     #[allow(clippy::type_complexity)]
     pub despachos: HashMap<usize, (Vec<(u64, usize, Vec<T>)>, T)>,
+    /// `v.adicionar(x)` num vetor de elementos do tipo de `x`.
+    pub adicoes: BTreeSet<usize>,
     /// Para cada escrita de campo: posição e tipo do campo.
     pub guardas: HashMap<usize, (u32, T)>,
     /// Para cada `ITER_PROXIMO`: o tipo dos elementos (0 inteiro, 1 real,
@@ -611,6 +615,38 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 let fim = e.clone();
                 e.pilha.push(el);
                 Ok(Some(vec![(d as usize, fim), (prox, e)]))
+            }
+            Op::ChamaMetodo(m, 1)
+                if !self.funcao
+                    && e.pilha.len() >= 2
+                    && matches!(topo(&e, 1), T::Vet(..))
+                    && self.ctx.adicionar_em_vetor(m) =>
+            {
+                let T::Vet(_, el) = topo(&e, 1) else { nao!() };
+                if Elem::de(topo(&e, 0)) != Some(el) {
+                    nao!();
+                }
+                e.pilha.pop();
+                self.a.adicoes.insert(ip);
+                segue!()
+            }
+            Op::ChamaMetodoNome(c, 1)
+                if !self.funcao
+                    && e.pilha.len() >= 2
+                    && matches!(topo(&e, 1), T::Vet(..))
+                    && matches!(
+                        self.proto.constantes.get(c as usize),
+                        Some(Constante::Texto(nome)) if &**nome == "adicionar"
+                    ) =>
+            {
+                // `v.adicionar(x)` devolve o próprio vetor
+                let T::Vet(_, el) = topo(&e, 1) else { nao!() };
+                if Elem::de(topo(&e, 0)) != Some(el) {
+                    nao!();
+                }
+                e.pilha.pop();
+                self.a.adicoes.insert(ip);
+                segue!()
             }
             Op::ChamaMetodoNome(c, n) => {
                 let n = n as usize;
