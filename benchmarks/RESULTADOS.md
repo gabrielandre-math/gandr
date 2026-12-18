@@ -470,6 +470,44 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Campos, vetores e `mapear` sem passar pela máquina (18/12/2026)
+
+Três mudanças no código nativo:
+
+- Ler e escrever um campo de objeto ou um elemento de vetor de inteiro,
+  real ou lógico virou uma leitura direta da memória, sem chamar a máquina.
+  Quando o tipo ou a posição não batem, o código volta ao caminho antigo.
+- `mapear`, `filtrar` e `reduzir` usam `Vm::chamar_seguidas`: com a função
+  já em código nativo, as chamadas seguem uma atrás da outra sem consultar
+  a máquina a cada uma.
+- O estado de cada chamada nativa deixou de ser copiado na volta.
+
+Saída e contadores de `--medir` iguais aos de antes nos 11 programas.
+Medição na mesma máquina e na mesma hora, antes (main em 85e2104) e
+depois, 5 rodadas (a máquina estava mais lenta que na seção anterior, por
+isso os números absolutos subiram para todos, Python e Java inclusive):
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) | agora / Python | agora / Java |
+|---|---:|---:|---:|---:|---:|---:|
+| coletor | 405 | 401 | 246 | 65 | 1,63 | 6,14 |
+| dicionarios | 703 | 671 | 368 | 154 | 1,83 | 4,37 |
+| estruturas | 369 | 395 | 141 | 108 | 2,79 | 3,67 |
+| fibonacci | 13 | 11 | 103 | 38 | 0,11 | 0,30 |
+| funcoes | 209 | 171 | 146 | 111 | 1,17 | 1,54 |
+| laco_enquanto | 20 | 22 | 770 | 42 | 0,03 | 0,54 |
+| laco_numerico | 21 | 21 | 677 | 40 | 0,03 | 0,51 |
+| ordenacao | 312 | 284 | 495 | 115 | 0,57 | 2,47 |
+| poo_campos | 77 | 54 | 139 | 41 | 0,38 | 1,29 |
+| poo_metodos | 45 | 37 | 143 | 40 | 0,26 | 0,93 |
+| textos | 199 | 190 | 111 | 254 | 1,71 | 0,75 |
+
+`poo_campos` ficou 30% mais rápido, `funcoes` 18%, `ordenacao` 9% e
+`poo_metodos` 18%. Java segue na frente nos mesmos 6: `coletor`,
+`dicionarios` e `estruturas` passam quase todo o tempo no interpretador
+criando e soltando objetos e chaves, num custo espalhado por ele, e
+`funcoes` ainda paga a closure com captura, que não vai para o código
+nativo.
+
 ## Histórico da máquina virtual
 
 Medido com `gandr medir-desempenho --rodadas 5` (compilação em modo
