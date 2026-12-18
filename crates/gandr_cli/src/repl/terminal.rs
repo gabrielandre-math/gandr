@@ -153,6 +153,9 @@ impl Drop for ModoCru {
             Salvo::Stty(s) => {
                 let _ = stty(&[s]);
             }
+            // No Windows `Salvo` não tem variantes; `&Salvo` ainda exige um braço.
+            #[cfg(not(unix))]
+            _ => {}
         }
     }
 }
