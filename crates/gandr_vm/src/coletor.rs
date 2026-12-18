@@ -194,9 +194,10 @@ fn endereco(v: &Valor) -> usize {
     v.endereco().unwrap_or(0)
 }
 
-/// Os filhos de `v` que podem estar em ciclos. `None`: não deu para olhar
-/// dentro agora (alguém está mudando o valor); ele conta como vivo.
-fn filhos(v: &Valor, saida: &mut Vec<Valor>) -> bool {
+/// Os filhos de `v` que podem estar em ciclos, passados um a um a `por`.
+/// `false`: não deu para olhar dentro agora (alguém está mudando o valor);
+/// ele conta como vivo.
+fn filhos(v: &Valor, por: &mut dyn FnMut(&Valor)) -> bool {
     fn no(x: &Valor) -> bool {
         matches!(
             x,
@@ -215,7 +216,7 @@ fn filhos(v: &Valor, saida: &mut Vec<Valor>) -> bool {
     let mut por = |x: &Valor| {
         olhados += 1;
         if no(x) {
-            saida.push(x.clone());
+            por(x);
         }
     };
     match v {
@@ -366,7 +367,9 @@ impl std::hash::Hasher for HashEndereco {
 }
 
 /// Coleta os ciclos que os candidatos alcançam. Devolve o que foi feito.
-pub(crate) fn coletar() -> Coleta {
+/// `valores`: anotar o nome e o endereço de cada liberado (só o painel de
+/// memória usa).
+pub(crate) fn coletar(valores: bool) -> Coleta {
     EVENTOS.with(|e| e.set(0));
     COLETAS.with(|c| c.set(c.get() + 1));
     let fracas: Vec<Fraca> = CANDIDATOS
@@ -376,56 +379,82 @@ pub(crate) fn coletar() -> Coleta {
                 .unwrap_or_default()
         })
         .unwrap_or_default();
-    // Os nós: uma referência forte a cada valor alcançado, sem repetição.
-    // Os endereços dos filhos de cada nó ficam guardados em seguida numa
-    // lista só (`filhos_de[comeco[i]..comeco[i + 1]]`), olhados uma vez.
+    // Os nós: uma referência forte a cada valor alcançado, sem repetição,
+    // numerados na ordem em que aparecem. O número de um objeto fica nele
+    // mesmo (`Objeto::no`); o dos outros valores, num índice pelo endereço.
+    // Os números dos filhos de cada nó ficam numa lista só
+    // (`alvos[faixa[i].0..faixa[i].1]`), olhados uma vez.
     let mut nos: Vec<Valor> = Vec::new();
     let mut indice: HashMap<usize, usize, DispersaoEndereco> = HashMap::default();
     let mut opacos: Vec<bool> = Vec::new();
-    let mut comeco: Vec<usize> = vec![0];
-    let mut filhos_de: Vec<usize> = Vec::new();
-    let mut fila: Vec<Valor> = Vec::new();
-    let mut fs = Vec::new();
+    let mut faixa: Vec<(u32, u32)> = Vec::new();
+    let mut alvos: Vec<usize> = Vec::new();
+    let mut abertos: Vec<usize> = Vec::new();
     OLHADOS.with(|o| o.set(0));
+    fn descobrir(
+        v: &Valor,
+        nos: &mut Vec<Valor>,
+        indice: &mut HashMap<usize, usize, DispersaoEndereco>,
+        abertos: &mut Vec<usize>,
+    ) -> usize {
+        let i = nos.len();
+        if let Valor::Objeto(o) = v {
+            let k = o.no.get();
+            if k != 0 {
+                return k as usize - 1;
+            }
+            o.no.set(i as u32 + 1);
+        } else {
+            match indice.entry(endereco(v)) {
+                std::collections::hash_map::Entry::Occupied(e) => return *e.get(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    e.insert(i);
+                }
+            }
+        }
+        nos.push(v.clone());
+        abertos.push(i);
+        i
+    }
     for f in fracas {
         if let Some(v) = f.subir() {
             if let Valor::Objeto(o) = &v {
                 o.na_lista.set(false);
             }
-            fila.push(v);
+            descobrir(&v, &mut nos, &mut indice, &mut abertos);
         }
-        while let Some(v) = fila.pop() {
-            let e = endereco(&v);
-            if indice.contains_key(&e) {
-                continue;
+        while let Some(i) = abertos.pop() {
+            let v = nos[i].clone();
+            let ini = alvos.len() as u32;
+            let ok = filhos(&v, &mut |x| {
+                let j = descobrir(x, &mut nos, &mut indice, &mut abertos);
+                alvos.push(j);
+            });
+            if faixa.len() < nos.len() {
+                faixa.resize(nos.len(), (0, 0));
+                opacos.resize(nos.len(), false);
             }
-            indice.insert(e, nos.len());
-            opacos.push(!filhos(&v, &mut fs));
-            filhos_de.extend(fs.iter().map(endereco));
-            comeco.push(filhos_de.len());
-            nos.push(v);
-            fila.append(&mut fs);
+            faixa[i] = (ini, alvos.len() as u32);
+            opacos[i] = !ok;
         }
     }
-    drop(fila);
-    drop(fs);
+    drop(indice);
+    for v in &nos {
+        if let Valor::Objeto(o) = v {
+            o.no.set(0);
+        }
+    }
     let olhados = OLHADOS.with(|o| o.replace(0));
     let n = nos.len();
     if n == 0 {
         return Coleta::default();
     }
+    faixa.resize(n, (0, 0));
+    opacos.resize(n, false);
     // Referências internas: quantas setas de dentro do pedaço chegam em cada nó.
     let mut internas = vec![0usize; n];
-    let alvos: Vec<usize> = filhos_de
-        .iter()
-        .map(|e| indice.get(e).copied().unwrap_or(usize::MAX))
-        .collect();
-    drop(filhos_de);
-    drop(indice);
     for &a in &alvos {
-        if a != usize::MAX {
-            internas[a] += 1;
-        }
+        internas[a] += 1;
     }
     // Vivos: segurados de fora (a lista `nos` segura uma referência a cada um)
     // e tudo o que eles alcançam.
@@ -439,8 +468,9 @@ pub(crate) fn coletar() -> Coleta {
         }
     }
     while let Some(i) = pendentes.pop() {
-        for &a in &alvos[comeco[i]..comeco[i + 1]] {
-            if a != usize::MAX && !vivo[a] {
+        let (ini, fim) = faixa[i];
+        for &a in &alvos[ini as usize..fim as usize] {
+            if !vivo[a] {
                 vivo[a] = true;
                 pendentes.push(a);
             }
@@ -456,6 +486,10 @@ pub(crate) fn coletar() -> Coleta {
             continue;
         }
         coleta.liberados += 1;
+        if !valores {
+            esvaziar(v, &mut sacola);
+            continue;
+        }
         let nome: Option<Txt> = match v {
             Valor::Objeto(o) => Some(o.classe.nome.clone()),
             Valor::Vetor(_) => Some("vetor".into()),
@@ -491,7 +525,7 @@ mod testes {
     fn o_limite_acompanha_o_custo_de_olhar_dentro_dos_vetores() {
         let v = Valor::vetor((0..400_000).map(Valor::Inteiro).collect());
         candidato(&v);
-        let c = coletar();
+        let c = coletar(true);
         assert_eq!(c.liberados, 0);
         assert!(
             LIMITE.with(|l| l.get()) >= 100_000,
@@ -503,7 +537,7 @@ mod testes {
         for _ in 0..200_000 {
             candidato(&v);
             if hora_de_coletar() {
-                coletar();
+                coletar(true);
                 coletas += 1;
             }
         }
