@@ -566,6 +566,9 @@ pub struct Vm {
     /// caminho lento (coletor, limites, observador, limite de passos). Zero
     /// obriga a próxima instrução a passar por ele e a recalcular.
     proximo_evento: u64,
+    /// O construtor da última classe construída (série da classe, nome
+    /// procurado e o método), para `novo` num laço não procurar de novo.
+    ultimo_construtor: Option<(u64, &'static str, Option<Valor>)>,
     /// Executa só o bytecode original, instrução por instrução, sem
     /// superinstruções nem caches inline: os testes comparam as duas formas
     /// para conferir que o código rápido dá exatamente o mesmo resultado.
@@ -662,6 +665,7 @@ impl Vm {
             inicio_limites: relogio::Instante::now(),
             dormido: std::time::Duration::ZERO,
             proximo_evento: 0,
+            ultimo_construtor: None,
             modo_referencia: false,
             incremento_passos: 0,
             acelerador: None,
