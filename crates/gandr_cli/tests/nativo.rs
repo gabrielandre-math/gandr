@@ -714,3 +714,45 @@ fn funcoes_que_recebem_vetor_e_escrevem_nele() {
     );
     assert!(r.erro.is_none());
 }
+
+#[test]
+fn closures_que_capturam_variaveis() {
+    // a closure lê e escreve nas variáveis capturadas; quando falha depois
+    // de escrever, as células voltam ao que eram e o interpretador refaz a
+    // chamada (também quando quem falha é a função que chamou a closure)
+    let r = conferir(
+        "funcao contador(): () => inteiro {
+            var n = 0;
+            retorna () => { n += 1; retorna n; };
+        }
+        var c = contador();
+        var s = 0;
+        para i de 1 ate 1000 { s += c(); }
+        escreva(s, c());
+        funcao criar(): (inteiro) => inteiro {
+            var n = 0;
+            var x = 1.5;
+            var b = falso;
+            retorna (k: inteiro) => {
+                n += 1;
+                x = x + 0.5;
+                b = !b;
+                se b { retorna n + 10 / (k % 3); }
+                retorna n;
+            };
+        }
+        var d = criar();
+        funcao f(k: inteiro): inteiro {
+            var r = d(k);
+            retorna r + 100 / (k % 5);
+        }
+        var t = 0;
+        var erros = 0;
+        para k de 1 ate 300 {
+            tente { t += d(k); } pegue (falha) { erros += 1; }
+            tente { t += f(k); } pegue (falha) { erros += 1; }
+        }
+        escreva(t, erros, d(1), c());",
+    );
+    assert!(r.erro.is_none());
+}
