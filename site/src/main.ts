@@ -1753,7 +1753,8 @@ function montarContra() {
     const t = progresso * v;
     tempo.innerHTML = `${num(t / 1000, 1)}<small> s</small>`;
     gsap.set(fioV, { scaleX: progresso });
-    gsap.set(fioG, { scaleX: Math.min(1, t / g) });
+    // a barra do Gandr tem o tamanho do tempo dele perto do VisuAlg, com um mínimo para aparecer
+    gsap.set(fioG, { width: `${((g / v) * 100).toFixed(3)}%`, scaleX: Math.min(1, t / g) });
     valorG.textContent = `${num(g, 1)} ms`;
     valorV.textContent = progresso >= 1 ? `${num(v / 1000, 1)} s` : 'rodando';
     secao.classList.toggle('contra-fim', progresso >= 1);
