@@ -1,6 +1,6 @@
 """Gera os gráficos de desempenho do README em assets/graficos/.
 
-Os números vêm da tabela "Ordenação, funções, dicionários, textos e objetos (18/12/2026)" de
+Os números vêm da tabela "Campos de objeto no código nativo (18/12/2026)" (e a anterior) de
 RESULTADOS.md (menor tempo de 5 rodadas, em ms). Uso: python3 benchmarks/graficos.py
 """
 
@@ -13,7 +13,7 @@ MEDIDAS = [
     ("fibonacci", 101, 42, 13),
     ("ordenacao", 442, 107, 90),
     ("poo_metodos", 145, 44, 31),
-    ("poo_campos", 139, 48, 50),
+    ("poo_campos", 139, 48, 29),
     ("funcoes", 149, 120, 71),
     ("dicionarios", 362, 186, 182),
     ("textos", 115, 266, 77),

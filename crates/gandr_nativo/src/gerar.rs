@@ -37,6 +37,9 @@ pub const OFS_ERRO: i32 = 56;
 pub const OFS_ACESSOS: i32 = 64;
 pub const OFS_TMP: i32 = 72;
 pub const OFS_EVENTOS: i32 = 80;
+/// Bit do número de série que pede o campo pela função (a classe do campo é
+/// uma enumeração, cujos objetos são variantes).
+pub const SEM_ATALHO: u64 = 1 << 63;
 
 /// Posição de cada contador no [`Ctx`](crate::Ctx), na ordem de
 /// [`custo`]: passos, comparações, atribuições, chamadas, acessos.
@@ -131,6 +134,8 @@ struct Gerador<'a, 'b> {
     sig_guardar: Option<SigRef>,
     sig_campo: Option<SigRef>,
     sig_evento: Option<SigRef>,
+    /// `lugar_rapido` sem tipo de elemento procura um objeto, não um texto.
+    quer_objeto: bool,
     chamadas: &'a HashMap<usize, Vec<FuncRef>>,
     saidas: Vec<Saida>,
     nvars: usize,
@@ -199,6 +204,7 @@ pub fn gerar(
         sig_guardar: None,
         sig_campo: None,
         sig_evento: None,
+        quer_objeto: false,
         chamadas,
         saidas: Vec::new(),
         nvars: an.entrada.len(),
@@ -542,6 +548,7 @@ impl Gerador<'_, '_> {
             Some(Elem::Int) => d.etiqueta_int,
             Some(Elem::Real) => d.etiqueta_real,
             Some(Elem::Bool) => d.etiqueta_bool,
+            None if self.quer_objeto => d.etiqueta_obj,
             None => d.etiqueta_txt,
         };
         let outro = self.b.ins().icmp_imm_u(IntCC::NotEqual, etq, quer as i64);
@@ -600,7 +607,35 @@ impl Gerador<'_, '_> {
             self.b.switch_to_block(lento);
             fim
         });
-        let bits = self.ler_campo_lento(obj, k, t, serial);
+        // objeto: direto da memória quando a classe confere (o número de
+        // série de quem não é variante de enumeração)
+        let fim = match (fim, t) {
+            (None, T::Obj(_)) if serial & SEM_ATALHO == 0 => {
+                let fim = self.b.create_block();
+                self.b.append_block_param(fim, types::I64);
+                let lento = self.b.create_block();
+                let d = crate::disposicao();
+                let fl = MemFlagsData::trusted();
+                let vec = self.b.ins().iadd_imm_s(obj, d.obj_campos as i64);
+                let kk = self.b.ins().iconst(types::I64, k as i64);
+                self.quer_objeto = true;
+                let lugar = self.lugar_rapido(vec, None, kk, None, lento);
+                self.quer_objeto = false;
+                let rc = self.b.ins().load(types::I64, fl, lugar, 8);
+                let o = self.b.ins().iadd_imm_s(rc, d.rc_valor as i64);
+                let cl = self.b.ins().load(types::I64, fl, o, d.obj_classe);
+                let s = self.b.ins().load(types::I64, fl, cl, d.classe_serial);
+                let outra = self.b.ins().icmp_imm_u(IntCC::NotEqual, s, serial as i64);
+                let certo = self.b.create_block();
+                self.b.ins().brif(outra, lento, &[], certo, &[]);
+                self.b.switch_to_block(certo);
+                self.b.ins().jump(fim, &[o.into()]);
+                self.b.switch_to_block(lento);
+                Some(fim)
+            }
+            (f, _) => f,
+        };
+        let bits = self.ler_campo_lento(obj, k, t, serial & !SEM_ATALHO);
         let bits = match fim {
             Some(fim) => {
                 self.b.ins().jump(fim, &[bits.into()]);
@@ -653,6 +688,35 @@ impl Gerador<'_, '_> {
         let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
         self.se_erro(falhou);
         self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP)
+    }
+
+    /// Anota, para o coletor, o objeto que saiu de uma variável: quem já
+    /// está na lista de candidatos só conta (sem chamar a função).
+    fn anotar(&mut self, obj: Value) {
+        let d = crate::disposicao();
+        let fl = MemFlagsData::trusted();
+        let marca = self.b.ins().load(types::I8, fl, obj, d.obj_na_lista);
+        let lento = self.b.create_block();
+        let conta = self.b.create_block();
+        let fim = self.b.create_block();
+        self.b.ins().brif(marca, conta, &[], lento, &[]);
+        self.b.switch_to_block(conta);
+        let n = self
+            .b
+            .ins()
+            .load(types::I64, self.flags, self.ctx, OFS_EVENTOS);
+        let n = self.b.ins().iadd_imm_s(n, 1);
+        self.b.ins().store(self.flags, n, self.ctx, OFS_EVENTOS);
+        self.b.ins().jump(fim, &[]);
+        self.b.switch_to_block(lento);
+        self.rust(
+            crate::anotar_solto as *const () as usize,
+            &[types::I64; 2],
+            None,
+            &[self.ctx, obj],
+        );
+        self.b.ins().jump(fim, &[]);
+        self.b.switch_to_block(fim);
     }
 
     /// Anota, para o coletor, os objetos passados a uma função que voltou:
@@ -1008,12 +1072,7 @@ impl Gerador<'_, '_> {
                 if t.objeto() {
                     // o objeto que sai da variável conta para o coletor
                     let (velho, _) = self.ler_var(e, i as usize);
-                    self.rust(
-                        crate::anotar_solto as *const () as usize,
-                        &[types::I64; 2],
-                        None,
-                        &[self.ctx, velho],
-                    );
+                    self.anotar(velho);
                 }
                 self.por_var(i as usize, t, v);
             }

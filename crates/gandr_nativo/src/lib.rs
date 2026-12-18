@@ -817,6 +817,14 @@ pub(crate) struct Disposicao {
     pub etiqueta_txt: u8,
     /// Dentro de um `Valor::Texto`: onde fica o endereço do texto.
     pub ofs_txt: i32,
+    pub etiqueta_obj: u8,
+    /// Do endereço guardado num `Rc` até o valor dentro dele.
+    pub rc_valor: i32,
+    /// De um `Objeto` até o `Rc` da classe e até a marca da lista do coletor.
+    pub obj_classe: i32,
+    pub obj_na_lista: i32,
+    /// Do endereço guardado no `Rc` da classe até o número de série.
+    pub classe_serial: i32,
 }
 
 fn etiqueta(v: &Valor) -> u8 {
@@ -854,6 +862,15 @@ pub(crate) fn disposicao() -> &'static Disposicao {
             .iter()
             .position(|&w| w == Txt::endereco(t))
             .expect("Valor::Texto") as i32;
+        // `Valor` é `repr(u8)`: o `Rc` de um objeto fica no byte 8, e o
+        // `Rc` guarda o endereço da caixa (as duas contagens antes do valor)
+        let caixa = Rc::new(0u64);
+        // SAFETY: um `Rc` é um endereço só.
+        let cru: usize = unsafe { std::mem::transmute_copy(&caixa) };
+        let rc_valor = (Rc::as_ptr(&caixa) as usize - cru) as i32;
+        assert!(std::mem::align_of::<Objeto>() <= 8);
+        assert!(std::mem::align_of::<gandr_vm::ClasseRt>() <= 8);
+        let etiqueta_obj = gandr_vm::Valor::ETIQUETA_OBJETO;
         Disposicao {
             vet_buf: dentro + buf as i32,
             vet_ini: dentro + ini as i32,
@@ -865,6 +882,11 @@ pub(crate) fn disposicao() -> &'static Disposicao {
             etiqueta_bool: etiqueta(&Valor::Logico(false)),
             etiqueta_txt: etiqueta(&texto),
             ofs_txt,
+            etiqueta_obj,
+            rc_valor,
+            obj_classe: std::mem::offset_of!(Objeto, classe) as i32,
+            obj_na_lista: Objeto::DESLOCAMENTO_NA_LISTA as i32,
+            classe_serial: rc_valor + std::mem::offset_of!(gandr_vm::ClasseRt, serial) as i32,
         }
     })
 }
@@ -1504,7 +1526,16 @@ impl Contexto for Sessao<'_> {
         let t = *f.campos.get(k)?;
         let serial = match t {
             T::Int | T::Real | T::Bool => 0,
-            T::Obj(o) => self.nat.formas[o as usize].serial,
+            T::Obj(o) => {
+                let f = &self.nat.formas[o as usize];
+                let enumeracao = f.classe.upgrade().is_none_or(|c| c.tipo == 3);
+                f.serial
+                    | if enumeracao {
+                        crate::gerar::SEM_ATALHO
+                    } else {
+                        0
+                    }
+            }
             _ => return None,
         };
         Some((k as u32, t, serial))
