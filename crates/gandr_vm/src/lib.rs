@@ -702,6 +702,20 @@ impl Vm {
     /// limite de passos, o contador dele ou o observador (o testador muda o
     /// limite a cada teste), então a próxima instrução recalcula.
     #[inline]
+    /// Nome do método embutido que `CHAMA_METODO m` roda num receptor do
+    /// tipo de código `receptor` (o de [`receptor_de`]), se existe.
+    pub fn metodo_embutido(&self, receptor: u8, m: u32) -> Option<&'static str> {
+        let d = self.metodos.get(m as usize)?;
+        let i = if d.receptor == receptor {
+            m as usize
+        } else {
+            *self
+                .metodos_por_nome
+                .get(&(receptor, sem_acentos(d.nome)))?
+        };
+        Some(self.metodos[i].nome)
+    }
+
     fn invalidar_eventos(&mut self) {
         self.proximo_evento = 0;
     }

@@ -92,11 +92,23 @@ fn tipos_dos_argumentos(args: &[Valor]) -> Option<Tipos> {
                 nobj += 1;
                 0
             }
+            Valor::Vetor(vet) => 4 + elem_do_vetor(vet)? as u64,
             _ => return None,
         };
-        k |= t << (2 * i);
+        k |= t << (3 * i);
     }
     Some((k, classes))
+}
+
+/// Tipo dos elementos de um vetor que entra numa função nativa, pelo
+/// primeiro (o vazio conta como de inteiros). Os outros são conferidos a
+/// cada leitura e escrita.
+fn elem_do_vetor(vet: &RefCell<gandr_vm::Lista>) -> Option<Elem> {
+    let v = vet.try_borrow().ok()?;
+    match v.first() {
+        None => Some(Elem::Int),
+        Some(x) => Elem::de(tipo_de(x)),
+    }
 }
 
 /// Uma classe que o código nativo conhece: os objetos dela entram como
@@ -322,6 +334,174 @@ pub(crate) extern "C" fn guardar_elemento(
     let velho = std::mem::replace(lugar, novo);
     drop(v);
     drop(velho);
+    1
+}
+
+/// Escritas em vetores feitas por funções nativas. Uma função que desiste
+/// é refeita do começo pelo interpretador, então o que ela escreveu nos
+/// vetores precisa voltar ao que era. Cada chamada que entra no código
+/// nativo vinda do interpretador (ou de um laço) abre um marco com os
+/// vetores que ela recebe, os únicos que o código dela alcança; cada escrita
+/// anota o endereço e os bits velhos. Com escritas demais, o marco troca a
+/// lista por uma cópia dos vetores como estavam na entrada.
+struct Escritas {
+    anotadas: Vec<(usize, u64)>,
+    marcos: Vec<Marco>,
+    /// O marco de cima já tem as cópias: nada a anotar.
+    copiado: bool,
+}
+
+struct Marco {
+    inicio: usize,
+    vetores: Vec<*const RefCell<gandr_vm::Lista>>,
+    copias: Option<Vec<Vec<Valor>>>,
+}
+
+/// Anotações de um marco antes de trocar pelas cópias (16 bytes cada).
+const MAX_ANOTADAS: usize = 1 << 16;
+
+thread_local! {
+    static ESCRITAS: RefCell<Escritas> = const {
+        RefCell::new(Escritas { anotadas: Vec::new(), marcos: Vec::new(), copiado: false })
+    };
+}
+
+pub(crate) extern "C" fn escritas_abrir() {
+    ESCRITAS.with_borrow_mut(|e| {
+        let inicio = e.anotadas.len();
+        e.marcos.push(Marco {
+            inicio,
+            vetores: Vec::new(),
+            copias: None,
+        });
+        e.copiado = false;
+    });
+}
+
+pub(crate) extern "C" fn escritas_vetor(vet: *const RefCell<gandr_vm::Lista>) {
+    ESCRITAS.with_borrow_mut(|e| {
+        if let Some(m) = e.marcos.last_mut() {
+            if !m.vetores.contains(&vet) {
+                m.vetores.push(vet);
+            }
+        }
+    });
+}
+
+/// Fecha o marco de cima; com `falhou`, desfaz as escritas dele.
+pub(crate) extern "C" fn escritas_fechar(falhou: u64) {
+    ESCRITAS.with_borrow_mut(|e| {
+        let Some(m) = e.marcos.pop() else { return };
+        if falhou != 0 {
+            match &m.copias {
+                Some(copias) => {
+                    for (&vet, copia) in m.vetores.iter().zip(copias) {
+                        // SAFETY: o vetor veio de um argumento que segue vivo
+                        // na pilha de quem chamou até o fim da chamada.
+                        let mut v = unsafe { &*vet }.borrow_mut();
+                        for (lugar, x) in v.as_mut_slice().iter_mut().zip(copia) {
+                            *lugar = x.clone();
+                        }
+                    }
+                }
+                None => {
+                    for &(end, bits) in e.anotadas[m.inicio..].iter().rev() {
+                        // SAFETY: o endereço é de um elemento de um vetor do
+                        // marco, que não mudou de tamanho desde a escrita.
+                        unsafe { std::ptr::write(end as *mut u64, bits) };
+                    }
+                }
+            }
+        }
+        e.anotadas.truncate(m.inicio);
+        e.copiado = e.marcos.last().is_some_and(|m| m.copias.is_some());
+    });
+}
+
+/// Anota uma escrita: os bits velhos `bits` no endereço `end` (o do dado do
+/// elemento, ou o do próprio elemento para lógicos). Devolve 0 quando não
+/// dá para guardar (sem marco, ou cópia impossível): a função desiste.
+pub(crate) extern "C" fn escritas_anotar(end: u64, bits: u64) -> u32 {
+    ESCRITAS.with_borrow_mut(|e| {
+        if e.copiado {
+            return 1;
+        }
+        let Some(m) = e.marcos.last() else { return 0 };
+        e.anotadas.push((end as usize, bits));
+        if e.anotadas.len() - m.inicio > MAX_ANOTADAS {
+            return copiar_marco(e) as u32;
+        }
+        1
+    })
+}
+
+/// Troca as anotações do marco de cima por cópias dos vetores como estavam
+/// na entrada (os de agora com as anotações desfeitas).
+fn copiar_marco(e: &mut Escritas) -> bool {
+    let Some(m) = e.marcos.last() else {
+        return false;
+    };
+    let mut copias = Vec::with_capacity(m.vetores.len());
+    let mut faixas = Vec::with_capacity(m.vetores.len());
+    for &vet in &m.vetores {
+        // SAFETY: como em `escritas_fechar`.
+        let Ok(v) = unsafe { &*vet }.try_borrow() else {
+            return false;
+        };
+        if !v
+            .as_slice()
+            .iter()
+            .all(|x| matches!(x, Valor::Inteiro(_) | Valor::Real(_) | Valor::Logico(_)))
+        {
+            return false;
+        }
+        let s = v.as_slice();
+        faixas.push((s.as_ptr() as usize, s.len()));
+        copias.push(s.to_vec());
+    }
+    let tam = std::mem::size_of::<Valor>();
+    for &(end, bits) in e.anotadas[m.inicio..].iter().rev() {
+        let Some(j) = faixas
+            .iter()
+            .position(|&(b, n)| end >= b && end < b + n * tam)
+        else {
+            return false;
+        };
+        let lugar = &mut copias[j][(end - faixas[j].0) / tam];
+        *lugar = match lugar {
+            Valor::Inteiro(_) => Valor::Inteiro(bits as i64),
+            Valor::Real(_) => Valor::Real(f64::from_bits(bits)),
+            // o lógico anota a palavra inteira, com a etiqueta no primeiro byte
+            _ => Valor::Logico((bits >> 8) & 0xff != 0),
+        };
+    }
+    let inicio = m.inicio;
+    e.anotadas.truncate(inicio);
+    if let Some(m) = e.marcos.last_mut() {
+        m.copias = Some(copias);
+    }
+    e.copiado = true;
+    true
+}
+
+/// `vet.adicionar(x)` para o código nativo de um laço: devolve 1, ou 0 sem
+/// mexer em nada se o vetor está emprestado.
+pub(crate) extern "C" fn adicionar_elemento(
+    vet: *const RefCell<gandr_vm::Lista>,
+    _k: i64,
+    x: u64,
+    tipo: u32,
+) -> u32 {
+    // SAFETY: como em `ler_elemento`.
+    let vet = unsafe { &*vet };
+    let Ok(mut v) = vet.try_borrow_mut() else {
+        return 0;
+    };
+    v.push(match tipo {
+        0 => Valor::Inteiro(x as i64),
+        1 => Valor::Real(f64::from_bits(x)),
+        _ => Valor::Logico(x != 0),
+    });
     1
 }
 
@@ -673,10 +853,24 @@ fn rodar(codigo: Codigo, retorno: T, args: &[Valor], ctx: &mut Ctx) -> Result<Va
         grande = [0u64; 17];
         &mut grande
     };
+    let mut vetores = false;
     for (i, v) in args.iter().enumerate() {
         buf[i] = codificar(v);
+        vetores |= matches!(v, Valor::Vetor(_));
     }
-    if codigo(ctx, buf.as_mut_ptr()) != 0 {
+    if vetores {
+        escritas_abrir();
+        for v in args {
+            if let Valor::Vetor(vet) = v {
+                escritas_vetor(Rc::as_ptr(vet));
+            }
+        }
+    }
+    let falhou = codigo(ctx, buf.as_mut_ptr()) != 0;
+    if vetores {
+        escritas_fechar(falhou as u64);
+    }
+    if falhou {
         return Err(ctx.erro & 2 != 0);
     }
     Ok(decodificar(buf[0], retorno))
@@ -789,6 +983,11 @@ struct Sessao<'a> {
 }
 
 impl Contexto for Sessao<'_> {
+    fn adicionar_em_vetor(&self, m: u32) -> bool {
+        self.vm
+            .metodo_embutido(4, m)
+            .is_some_and(|n| n == "adicionar")
+    }
     fn tipo_global(&mut self, g: u32) -> T {
         match self.vm.globais.get(g as usize) {
             Some(v) => self.nat.tipo_regiao(v, 0),
@@ -920,6 +1119,16 @@ impl Nativo {
         proto: &Rc<Proto>,
         args: &[T],
     ) -> Option<(FuncId, T, Deps)> {
+        // um vetor entra como a variável do parâmetro dele
+        let args: Vec<T> = args
+            .iter()
+            .enumerate()
+            .map(|(i, &t)| match t {
+                T::Vet(_, el) => T::Vet(i as u32, el),
+                t => t,
+            })
+            .collect();
+        let args = &args[..];
         let chave = (Rc::as_ptr(proto) as usize, args.to_vec());
         match self.funcoes.get(&chave) {
             Some(EstadoFuncao::Pronta(f)) => return Some((f.id, f.retorno, f.deps.clone())),
@@ -1138,10 +1347,14 @@ impl Nativo {
             None => {
                 if !self.atalhos.contains_key(&chave_atalho) {
                     let mut tipos_args = Vec::with_capacity(args.len());
-                    for v in args {
+                    for (i, v) in args.iter().enumerate() {
                         let t = match v {
                             Valor::Objeto(o) => match self.forma(o, 0) {
                                 Some(k) => T::Obj(k),
+                                None => return sem_valor(self.desistir(proto)),
+                            },
+                            Valor::Vetor(vet) => match elem_do_vetor(vet) {
+                                Some(el) => T::Vet(i as u32, el),
                                 None => return sem_valor(self.desistir(proto)),
                             },
                             v => tipo_de(v),

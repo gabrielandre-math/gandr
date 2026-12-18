@@ -660,3 +660,57 @@ fn objetos_com_erro_ou_tipo_trocado_no_meio() {
         escreva(s);",
     );
 }
+
+#[test]
+fn funcoes_que_recebem_vetor_e_escrevem_nele() {
+    // `adicionar` no laço e uma ordenação recursiva com o vetor de parâmetro
+    conferir(
+        "funcao gerar(n: inteiro): inteiro[] {
+            var v: inteiro[] = [];
+            var x = 7;
+            para i de 1 ate n { x = (x * 1103515245 + 12345) % 2147483648; v.adicionar(x % 1000); }
+            retorna v;
+        }
+        funcao rapida(v: inteiro[], ini: inteiro, fim: inteiro): vazio {
+            var i = ini;
+            var j = fim;
+            var pivo = v[(ini + fim) / 2];
+            enquanto i <= j {
+                enquanto v[i] < pivo { i += 1; }
+                enquanto v[j] > pivo { j -= 1; }
+                se i <= j { var t = v[i]; v[i] = v[j]; v[j] = t; i += 1; j -= 1; }
+            }
+            se ini < j { rapida(v, ini, j); }
+            se i < fim { rapida(v, i, fim); }
+        }
+        var a = gerar(3000);
+        rapida(a, 0, 2999);
+        escreva(a[0], a[1500], a[2999]);",
+    );
+    // a função desiste depois de escrever: o vetor volta ao que era e o
+    // interpretador refaz a chamada (com poucas escritas e com muitas)
+    let r = conferir(
+        "funcao g(v: inteiro[], k: inteiro): inteiro {
+            v[0] = v[0] + 1;
+            retorna v[k];
+        }
+        funcao h(v: inteiro[], n: inteiro, k: inteiro): inteiro {
+            para i de 0 ate n - 1 { v[i] = v[i] + 1; }
+            retorna v[k];
+        }
+        var b = [1, 2, 3];
+        var t = 0;
+        var erros = 0;
+        para k de 1 ate 300 {
+            tente { t += g(b, k % 4); } pegue (falha) { erros += 1; }
+        }
+        escreva(t, erros, b);
+        var a: inteiro[] = [];
+        para i de 1 ate 80000 { a.adicionar(i); }
+        para k de 1 ate 4 {
+            tente { t += h(a, 70000, 80000 + k % 2); } pegue (falha) { erros += 1; }
+        }
+        escreva(t, erros, a[0], a[69999], a[70000]);",
+    );
+    assert!(r.erro.is_none());
+}
