@@ -1,0 +1,14 @@
+contar operações (comparações + atribuições + acessos)
+    n  operações
+  100      35344  █
+  200     140694  ███
+  400     561394  ██████████
+  800    2242794  ████████████████████████████████████████
+ordem de crescimento estimada: O(n²), quadrática
+contar operações (comparações + atribuições + acessos)
+    n  operações
+  100        892  █████
+  200       1792  ██████████
+  400       3592  ████████████████████
+  800       7192  ████████████████████████████████████████
+ordem de crescimento estimada: O(n), linear

@@ -1,0 +1,22 @@
+funcao insercao(v: inteiro[]) {
+    para i em 1..tamanho(v) {
+        var chave = v[i];
+        var j = i - 1;
+        enquanto j >= 0 e v[j] > chave {
+            v[j + 1] = v[j];
+            j -= 1;
+        }
+        v[j + 1] = chave;
+    }
+}
+
+var tamanhos = [100, 200, 400, 800];
+var invertidos = {n: [n - i para cada i em 0..n] para cada n em tamanhos};
+var ordenados = {n: [i para cada i em 0..n] para cada n em tamanhos};
+
+contar operacoes(n) para n em tamanhos {
+    insercao(invertidos[n]);
+}
+contar operacoes(n) para n em tamanhos {
+    insercao(ordenados[n]);
+}

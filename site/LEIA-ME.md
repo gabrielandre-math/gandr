@@ -25,7 +25,7 @@ Para a prévia do link (WhatsApp, LinkedIn) mostrar a imagem, monte com o endere
 ## De onde vem cada coisa
 
 - `src/trechos/`: os programas mostrados na página. Cada `.gandr` tem ao lado a saída real (`.saida`) e, quando há
-  diagrama, o Mermaid que `gandr diagrama` gera (`.classes.mmd`, `.fluxo.mmd`). O script `verificar-trechos.mjs`
+  diagrama, o Mermaid que `gandr diagrama` gera (`.classes.mmd`, `.fluxo.mmd`, `.sequencia.mmd`). O script `verificar-trechos.mjs`
   roda tudo de novo e acusa qualquer diferença. `Busca.java` e `Main.java` foram compilados com `javac` e dão a mesma
   saída; os arquivos C# não foram compilados aqui.
 - `src/trechos/corretor.saida`: saída de `gandr corrigir exemplos/exercicios/soma`, com a linha do caminho das notas
@@ -39,10 +39,14 @@ Para a prévia do link (WhatsApp, LinkedIn) mostrar a imagem, monte com o endere
   feito com `python3 scripts/subconjunto-fonte.py` (precisa de fonttools e brotli).
 - `public/`: favicon, ícone da tela inicial e `og.png`, gerados por `python3 scripts/gerar-icones.py` (Pillow e
   fonttools).
-- Seção 5.0 (VisuAlg): os números são os de `benchmarks/visualg` (seção "Comparação com o VisuAlg 3.0.7" de
+- Seção 2.0 (Diagramas): classes e sequência de `conta.gandr` (`conta.classes.mmd`, `conta.sequencia.mmd`), fluxograma
+  de `busca.gandr`, teste de mesa lido de `comandos/2-rastrear.resultado` e Big O lido de `insercao.saida` (as duas
+  tabelas de `contar operacoes`). O desenho de cada um sai desses arquivos em `src/diagramas.ts` e em `montarOficina`
+  (`src/main.ts`); a seção fica presa na tela e a rolagem passa pelas cinco cenas.
+- Seção 6.0 (VisuAlg): os números são os de `benchmarks/visualg` (seção "Comparação com o VisuAlg 3.0.7" de
   `benchmarks/RESULTADOS.md`). Estão em `CONTRA` (`src/main.ts`) e na tabela da seção; ao medir de novo, trocar os dois.
   A rolagem anda o relógio do VisuAlg de 0 ao fim, com a seção presa na tela.
-- Seção 6.0 (Python e Java): `python3 benchmarks/comparar.py --rodadas 5` de 18/12/2026 num Xeon 2,1 GHz com 4 núcleos
+- Seção 7.0 (Linguagens do mercado): `python3 benchmarks/comparar.py --rodadas 5` de 18/12/2026 num Xeon 2,1 GHz com 4 núcleos
   (Linux x64, Python 3.13.18, OpenJDK 21). Os valores estão em `MEDIDAS` (`src/main.ts`), no placar e nas notas da
   seção; ao medir de novo, trocar os três. O tempo do `escreva("olá")` é o menor de 7 execuções e o tamanho é o do
   executável de `cargo build --release` depois de `strip`. A corrida do gráfico anda em tempo real, na mesma escala.

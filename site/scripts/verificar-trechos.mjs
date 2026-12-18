@@ -67,7 +67,7 @@ for (const arq of arquivos(trechos)) {
     conferidos++;
     if (obtido !== esperado) falhou(arq, esperado, obtido);
   }
-  const diag = /^(.*)\.(classes|fluxo)\.mmd$/.exec(nome);
+  const diag = /^(.*)\.(classes|fluxo|sequencia)\.mmd$/.exec(nome);
   if (diag) {
     const fonte = `${diag[1]}.gandr`;
     const args = ['diagrama', diag[2], fonte];
