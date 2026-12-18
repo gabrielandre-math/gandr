@@ -1506,61 +1506,270 @@ section[id] {
   overflow: auto;
 }
 
-/* ------------------------------------------------------------------ desempenho */
+/* ------------------------------------------------------------------ desempenho: VisuAlg */
 
-.desempenho {
+.contra {
+  border-top: 1px solid var(--linha);
+  background: var(--fundo-2);
+}
+.contra-palco {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: clamp(72px, 9vw, 120px) 0;
+  overflow: hidden;
+}
+.contra-grade {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'cabeca relogio'
+    'pista pista'
+    'conta conta';
+  column-gap: 48px;
+  row-gap: clamp(40px, 6vh, 72px);
+  align-items: end;
+}
+.contra-cabeca {
+  grid-area: cabeca;
+  max-width: 640px;
+}
+.contra-cabeca .secao-titulo code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  letter-spacing: -0.04em;
+}
+.contra-programas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin-top: 34px;
+}
+.contra-programas button {
+  padding: 0 0 7px;
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  background: none;
+  color: var(--texto-3);
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.contra-programas button:hover {
+  color: var(--texto-2);
+}
+.contra-programas button[aria-selected='true'] {
+  color: var(--texto);
+  border-bottom-color: var(--verde);
+}
+.contra-programas button:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.contra-relogio {
+  grid-area: relogio;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.contra-tempo {
+  font-size: clamp(88px, 14vw, 216px);
+  line-height: 0.82;
+  font-weight: 560;
+  letter-spacing: -0.065em;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto);
+}
+.contra-tempo small {
+  font-size: 0.32em;
+  letter-spacing: -0.02em;
+  color: var(--texto-3);
+}
+.contra-legenda {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.pista {
+  grid-area: pista;
+  border-top: 1px solid var(--linha);
+}
+.raia {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 24px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--linha);
+}
+.raia-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 520;
+}
+.raia-trilho {
+  position: relative;
+  height: 12px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, var(--linha-forte) 0 1px, transparent 1px 10%) left / 100% 100% no-repeat,
+    var(--sup-3);
+  overflow: hidden;
+}
+.raia-fio {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  border-radius: 0 999px 999px 0;
+  background: var(--texto-3);
+}
+.raia-gandr .raia-fio {
+  background: var(--verde);
+}
+.raia-valor {
+  justify-self: end;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-2);
+}
+.raia-gandr .raia-valor {
+  color: var(--verde);
+}
+.raia-visualg .raia-valor {
+  font-style: italic;
+}
+.contra-fim .raia-visualg .raia-valor {
+  font-style: normal;
+  color: var(--texto);
+}
+.contra-conta {
+  grid-area: conta;
+  margin: 0;
+  max-width: 760px;
+  font-size: clamp(22px, 2.6vw, 34px);
+  line-height: 1.22;
+  letter-spacing: -0.025em;
+  color: var(--texto-2);
+}
+.contra-vezes {
+  font-weight: 600;
+  color: var(--verde);
+  font-variant-numeric: tabular-nums;
+}
+.contra-resumo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 48px;
+  padding-bottom: clamp(80px, 10vw, 130px);
+}
+.contra-notas .nota {
+  margin-top: 0;
+}
+
+/* ------------------------------------------------------------------ desempenho: Python e Java */
+
+.placar-secao {
   padding: clamp(80px, 10vw, 140px) 0;
   border-top: 1px solid var(--linha);
 }
-.desempenho-grade {
+.placar {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  grid-template-rows: auto auto;
+  grid-template-columns: 1.15fr 1.15fr 1fr;
   border-top: 1px solid var(--linha);
   border-bottom: 1px solid var(--linha);
 }
-.medida {
-  padding: 34px 28px 34px 0;
+.placar-item {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 34px 28px 34px 0;
 }
-.medida + .medida {
+.placar-item + .placar-item {
   padding-left: 28px;
   border-left: 1px solid var(--linha);
 }
-.medida-grande {
-  grid-row: span 2;
-  padding-right: 40px;
-  justify-content: space-between;
-}
-.medida:nth-child(4) {
-  grid-column: 2 / span 2;
-  border-top: 1px solid var(--linha);
-}
-.medida-valor {
-  font-size: clamp(40px, 5vw, 66px);
+.placar-valor {
+  font-size: clamp(64px, 8.4vw, 124px);
+  line-height: 0.9;
   font-weight: 560;
-  letter-spacing: -0.05em;
-  line-height: 1;
-}
-.medida-grande .medida-valor {
-  font-size: clamp(80px, 12vw, 168px);
+  letter-spacing: -0.06em;
   color: var(--verde);
+  font-variant-numeric: tabular-nums;
 }
-.medida-valor small {
-  font-size: 0.42em;
+.placar-valor small {
+  font-size: 0.34em;
   letter-spacing: -0.02em;
   color: var(--texto-2);
-  margin-left: 0.08em;
 }
-.medida-grande .medida-valor small {
-  color: inherit;
+.placar-item.placar-perda {
+  padding-right: 24px;
+  align-self: stretch;
+  background: var(--sup-2);
+  border-radius: 14px 14px 2px 2px;
 }
-.medida-rotulo {
+.placar-perda .placar-valor {
+  font-size: clamp(44px, 5vw, 72px);
+  color: var(--erro);
+}
+.placar-rotulo {
   font-size: 14.5px;
   color: var(--texto-2);
-  max-width: 340px;
+  max-width: 330px;
+}
+
+/* bloco "como medimos" */
+.metodo {
+  margin-top: 14px;
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.metodo summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--texto-2);
+  cursor: pointer;
+  list-style: none;
+}
+.metodo summary::-webkit-details-marker {
+  display: none;
+}
+.metodo summary::after {
+  content: '+';
+  font-size: 14px;
+  line-height: 1;
+  transition: transform 0.25s var(--curva);
+}
+.metodo[open] summary::after {
+  transform: rotate(45deg);
+}
+.metodo summary:hover {
+  color: var(--texto);
+}
+.metodo summary:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.metodo p {
+  margin: 10px 0 0;
+  max-width: 760px;
+  line-height: 1.6;
+}
+.metodo a {
+  color: var(--texto-2);
 }
 .grafico {
   margin-top: clamp(56px, 7vw, 88px);
@@ -2110,24 +2319,43 @@ section[id] {
   .tela {
     width: 100%;
   }
-  .desempenho-grade {
-    grid-template-columns: 1fr 1fr;
+  .contra-palco {
+    min-height: 0;
   }
-  .medida-grande {
+  .contra-grade {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'cabeca'
+      'relogio'
+      'pista'
+      'conta';
+  }
+  .contra-relogio {
+    align-items: flex-start;
+  }
+  .raia {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 16px;
+  }
+  .raia-trilho {
     grid-column: 1 / -1;
-    grid-row: auto;
-    border-bottom: 1px solid var(--linha);
+    grid-row: 2;
   }
-  .medida + .medida {
+  .contra-resumo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .placar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .placar-item + .placar-item {
     padding-left: 0;
     border-left: 0;
+    border-top: 1px solid var(--linha);
   }
-  .medida:nth-child(3) {
-    padding-left: 24px;
-    border-left: 1px solid var(--linha);
-  }
-  .medida:nth-child(4) {
-    grid-column: 1 / -1;
+  .placar-item.placar-perda {
+    padding-left: 20px;
+    margin-bottom: 1px;
   }
   .barra {
     grid-template-columns: 110px minmax(0, 1fr);
