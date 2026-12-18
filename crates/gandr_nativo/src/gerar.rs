@@ -406,9 +406,110 @@ impl Gerador<'_, '_> {
         self.b.inst_results(inst)[0]
     }
 
+    /// Endereço do elemento `k` de um `Vec<Valor>` em `vec` (pulando `ini`
+    /// casas, se houver) quando a posição existe e o valor tem a etiqueta do
+    /// tipo `el`; senão desvia para `lento`.
+    fn lugar_rapido(
+        &mut self,
+        vec: Value,
+        ini: Option<Value>,
+        k: Value,
+        el: Elem,
+        lento: Block,
+    ) -> Value {
+        let d = crate::disposicao();
+        let fl = MemFlagsData::trusted();
+        let len = self.b.ins().load(types::I64, fl, vec, d.vec_len);
+        let (idx, lim) = match ini {
+            Some(ini) => (self.b.ins().iadd(k, ini), self.b.ins().isub(len, ini)),
+            None => (k, len),
+        };
+        let fora = self.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, k, lim);
+        let segue = self.b.create_block();
+        self.b.ins().brif(fora, lento, &[], segue, &[]);
+        self.b.switch_to_block(segue);
+        let dados = self.b.ins().load(types::I64, fl, vec, d.vec_ptr);
+        let desl = self.b.ins().ishl_imm_u(idx, 4);
+        let lugar = self.b.ins().iadd(dados, desl);
+        let etq = self.b.ins().load(types::I8, fl, lugar, 0);
+        let quer = match el {
+            Elem::Int => d.etiqueta_int,
+            Elem::Real => d.etiqueta_real,
+            Elem::Bool => d.etiqueta_bool,
+        };
+        let outro = self.b.ins().icmp_imm_u(IntCC::NotEqual, etq, quer as i64);
+        let certo = self.b.create_block();
+        self.b.ins().brif(outro, lento, &[], certo, &[]);
+        self.b.switch_to_block(certo);
+        lugar
+    }
+
+    /// Bits do valor no endereço `lugar` (já conferido como do tipo `el`).
+    fn ler_lugar(&mut self, lugar: Value, el: Elem) -> Value {
+        let fl = MemFlagsData::trusted();
+        match el {
+            Elem::Bool => {
+                let b = self.b.ins().load(types::I8, fl, lugar, 1);
+                self.b.ins().uextend(types::I64, b)
+            }
+            _ => self.b.ins().load(types::I64, fl, lugar, 8),
+        }
+    }
+
+    fn guardar_lugar(&mut self, lugar: Value, el: Elem, bits: Value) {
+        let fl = MemFlagsData::trusted();
+        match el {
+            Elem::Bool => {
+                let b = self.b.ins().ireduce(types::I8, bits);
+                self.b.ins().store(fl, b, lugar, 1);
+            }
+            _ => {
+                self.b.ins().store(fl, bits, lugar, 8);
+            }
+        }
+    }
+
     /// Lê o campo `k` do objeto `obj` com [`crate::ler_campo`], que confere o
     /// tipo; num tipo diferente a função desiste (bit 2 da marca de erro).
     fn ler_campo(&mut self, obj: Value, k: u32, t: T, serial: u64) -> Value {
+        let el = match t {
+            T::Int => Some(Elem::Int),
+            T::Real => Some(Elem::Real),
+            T::Bool => Some(Elem::Bool),
+            _ => None,
+        };
+        // números e lógicos: direto da memória, e pela função só se o campo
+        // não tiver o tipo esperado
+        let fim = el.map(|el| {
+            let fim = self.b.create_block();
+            self.b.append_block_param(fim, types::I64);
+            let lento = self.b.create_block();
+            let d = crate::disposicao();
+            let vec = self.b.ins().iadd_imm_s(obj, d.obj_campos as i64);
+            let k = self.b.ins().iconst(types::I64, k as i64);
+            let lugar = self.lugar_rapido(vec, None, k, el, lento);
+            let bits = self.ler_lugar(lugar, el);
+            self.b.ins().jump(fim, &[bits.into()]);
+            self.b.switch_to_block(lento);
+            fim
+        });
+        let bits = self.ler_campo_lento(obj, k, t, serial);
+        let bits = match fim {
+            Some(fim) => {
+                self.b.ins().jump(fim, &[bits.into()]);
+                self.b.switch_to_block(fim);
+                self.b.block_params(fim)[0]
+            }
+            None => bits,
+        };
+        match t {
+            T::Real => self.b.ins().bitcast(types::F64, MemFlagsData::new(), bits),
+            T::Bool => self.b.ins().ireduce(types::I8, bits),
+            _ => bits,
+        }
+    }
+
+    fn ler_campo_lento(&mut self, obj: Value, k: u32, t: T, serial: u64) -> Value {
         let sig = match self.sig_campo {
             Some(s) => s,
             None => {
@@ -444,12 +545,7 @@ impl Gerador<'_, '_> {
         let ok = self.b.inst_results(inst)[0];
         let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
         self.se_erro(falhou);
-        let bits = self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP);
-        match t {
-            T::Real => self.b.ins().bitcast(types::F64, MemFlagsData::new(), bits),
-            T::Bool => self.b.ins().ireduce(types::I8, bits),
-            _ => bits,
-        }
+        self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP)
     }
 
     /// Anota, para o coletor, os objetos passados a uma função que voltou:
@@ -747,7 +843,16 @@ impl Gerador<'_, '_> {
                     T::Real => (1, self.b.ins().bitcast(types::I64, MemFlagsData::new(), v)),
                     _ => (2, self.b.ins().uextend(types::I64, v)),
                 };
+                let el = [Elem::Int, Elem::Real, Elem::Bool][tipo as usize];
                 let k = self.b.ins().iconst(types::I64, k as i64);
+                let fim = self.b.create_block();
+                let lento = self.b.create_block();
+                let d = crate::disposicao();
+                let vec = self.b.ins().iadd_imm_s(obj, d.obj_campos as i64);
+                let lugar = self.lugar_rapido(vec, None, k, el, lento);
+                self.guardar_lugar(lugar, el, bits);
+                self.b.ins().jump(fim, &[]);
+                self.b.switch_to_block(lento);
                 let tipo = self.b.ins().iconst(types::I32, tipo);
                 let ok = self.rust(
                     crate::guardar_campo as *const () as usize,
@@ -757,6 +862,8 @@ impl Gerador<'_, '_> {
                 );
                 let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
                 self.se_erro(falhou);
+                self.b.ins().jump(fim, &[]);
+                self.b.switch_to_block(fim);
             }
             Op::IterInicio(slot) => {
                 let s = slot as usize;
@@ -844,11 +951,25 @@ impl Gerador<'_, '_> {
                 let T::Vet(_, el) = tv else {
                     unreachable!("índice fora de um vetor")
                 };
+                let fim = self.b.create_block();
+                self.b.append_block_param(fim, types::I64);
+                let lento = self.b.create_block();
+                let d = crate::disposicao();
+                let fl = MemFlagsData::trusted();
+                let vec = self.b.ins().iadd_imm_s(vet, d.vet_buf as i64);
+                let ini = self.b.ins().load(types::I64, fl, vet, d.vet_ini);
+                let lugar = self.lugar_rapido(vec, Some(ini), k, el, lento);
+                let bits = self.ler_lugar(lugar, el);
+                self.b.ins().jump(fim, &[bits.into()]);
+                self.b.switch_to_block(lento);
                 let tipo = self.b.ins().iconst(types::I32, el as i64);
                 let ok = self.ajudante(true, &[self.ctx, vet, k, tipo]);
                 let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
                 self.se_erro(falhou);
                 let bits = self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP);
+                self.b.ins().jump(fim, &[bits.into()]);
+                self.b.switch_to_block(fim);
+                let bits = self.b.block_params(fim)[0];
                 let v = match el {
                     Elem::Int => bits,
                     Elem::Real => self.b.ins().bitcast(types::F64, MemFlagsData::new(), bits),
@@ -866,10 +987,23 @@ impl Gerador<'_, '_> {
                     Elem::Real => self.b.ins().bitcast(types::I64, MemFlagsData::new(), v),
                     Elem::Bool => self.b.ins().uextend(types::I64, v),
                 };
+                let fim = self.b.create_block();
+                let lento = self.b.create_block();
+                let d = crate::disposicao();
+                let fl = MemFlagsData::trusted();
+                let vec = self.b.ins().iadd_imm_s(vet, d.vet_buf as i64);
+                let ini = self.b.ins().load(types::I64, fl, vet, d.vet_ini);
+                // o valor velho do mesmo tipo: troca só os dados
+                let lugar = self.lugar_rapido(vec, Some(ini), k, el, lento);
+                self.guardar_lugar(lugar, el, bits);
+                self.b.ins().jump(fim, &[]);
+                self.b.switch_to_block(lento);
                 let tipo = self.b.ins().iconst(types::I32, el as i64);
                 let ok = self.ajudante(false, &[vet, k, bits, tipo]);
                 let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
                 self.se_erro(falhou);
+                self.b.ins().jump(fim, &[]);
+                self.b.switch_to_block(fim);
             }
             Op::Soma | Op::Sub | Op::Mul => {
                 let (x, tx) = self.ler(e, h - 2);
