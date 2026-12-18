@@ -470,6 +470,57 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Objetos criados e soltos mais rápido (18/12/2026)
+
+Rodada sobre os dois programas que ainda perdiam, `coletor` e `estruturas`:
+
+- **Coletor de ciclos**: cada objeto guarda o próprio número durante a
+  coleta, sem tabela de endereços; os filhos de cada nó são olhados uma vez
+  só, e o nome de cada objeto liberado só é anotado quando o painel de
+  memória está olhando.
+- **`novo` sem quadro de chamada**: quando o construtor só guarda argumentos
+  e constantes nos campos (`isto.valor = v`), a máquina faz as mesmas
+  guardas direto, com os mesmos contadores e as mesmas solturas que a volta
+  do construtor faria. Os campos iniciais saem do molde sem cópia extra.
+- **Volta de função**: só os valores que podem estar num ciclo passam pela
+  soltura que avisa o coletor; números e textos saem direto.
+
+Saída e contadores de `--medir` iguais aos de antes nos 11 programas.
+Medição com `comparar.py --rodadas 5`, com a máquina mais carregada que na
+seção seguinte (carga média perto de 6 em 4 núcleos); "antes" é a coluna
+"agora" da seção seguinte:
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) | agora / Python | agora / Java |
+|---|---:|---:|---:|---:|---:|---:|
+| coletor | 338 | 238 | 220 | 68 | 1,08 | 3,48 |
+| dicionarios | 182 | 154 | 334 | 174 | 0,46 | 0,89 |
+| estruturas | 356 | 302 | 118 | 131 | 2,57 | 2,30 |
+| fibonacci | 13 | 13 | 97 | 39 | 0,13 | 0,32 |
+| funcoes | 71 | 74 | 128 | 120 | 0,57 | 0,61 |
+| laco_enquanto | 18 | 17 | 742 | 45 | 0,02 | 0,38 |
+| laco_numerico | 19 | 16 | 628 | 47 | 0,03 | 0,35 |
+| ordenacao | 90 | 86 | 428 | 107 | 0,20 | 0,80 |
+| poo_campos | 29 | 27 | 107 | 41 | 0,25 | 0,65 |
+| poo_metodos | 31 | 32 | 114 | 40 | 0,28 | 0,81 |
+| textos | 77 | 71 | 113 | 251 | 0,63 | 0,28 |
+
+No Callgrind, o `coletor` com 200 rodadas caiu de 792 para 583 milhões de
+instruções (26% a menos). O Gandr continua na frente do Python e do Java
+em 9 dos 11. Os dois que faltam:
+
+- **coletor** ficou 30% mais rápido e está a cerca de 8% do Python (em
+  algumas rodadas passa, em outras não). O Java não dá para alcançar com o
+  modelo atual: cada objeto é contado por referência e o coletor de ciclos
+  percorre os candidatos, e o número de liberados que o programa escreve
+  depende de quando cada coleta roda. Um coletor que percorre a memória,
+  como o do Java, mudaria essa saída.
+- **estruturas** quase não mudou: o tempo está nos métodos da biblioteca
+  `estruturas` (pilha, heap, árvore AVL), que ainda rodam no interpretador
+  porque leem campos que guardam vetores, usam valores que podem ser nulos
+  e chamam funções genéricas. Levar esses métodos ao código nativo pede um
+  tipo novo no compilador nativo (vetor lido de um campo) e escrita em
+  objetos com contagem de referência dentro dele.
+
 ## Campos de objeto no código nativo (18/12/2026)
 
 Ler um campo que guarda outro objeto (`p.pos.x`) virou leitura direta da
