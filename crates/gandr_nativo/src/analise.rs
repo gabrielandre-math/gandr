@@ -46,6 +46,15 @@ pub enum T {
     IterVet(Elem),
     /// Num laço: o iterador sobre um vetor de objetos (máscara das classes).
     IterObj(u32),
+    /// Num laço: o dicionário guardado na variável, com o tipo que se espera
+    /// dos valores (cada leitura confere e sai se for outro). As chaves são
+    /// inteiros ou textos.
+    Dic(u32, Elem),
+    /// Num laço: o vetor de textos guardado na variável.
+    VetTxt(u32),
+    /// Num laço: um texto emprestado (de um vetor de textos que o laço não
+    /// troca, ou da própria variável na entrada), sem contar referência.
+    Txt,
     /// Tipo desconhecido ou que depende do caminho: não pode ser lido.
     Indef,
 }
@@ -79,7 +88,17 @@ impl Elem {
 impl T {
     /// Pode ser lida de uma variável (as guardáveis e os vetores)?
     pub fn legivel(self) -> bool {
-        self.guardavel() || matches!(self, T::Vet(..) | T::Obj(_) | T::Mix(_) | T::VetObj(..))
+        self.guardavel()
+            || matches!(
+                self,
+                T::Vet(..)
+                    | T::Obj(_)
+                    | T::Mix(_)
+                    | T::VetObj(..)
+                    | T::Dic(..)
+                    | T::VetTxt(_)
+                    | T::Txt
+            )
     }
     /// Objeto (de uma classe ou de uma entre algumas)?
     pub fn objeto(self) -> bool {
@@ -135,6 +154,10 @@ pub trait Contexto {
     /// A global guarda uma função sem capturas? Devolve um identificador
     /// estável dela (o endereço da closure).
     fn funcao_global(&self, g: u32) -> Option<usize>;
+    /// O método embutido `m` de dicionário é `obter`?
+    fn obter_de_dicionario(&self, _m: u32) -> bool {
+        false
+    }
     /// A global já existe (escrever nela não aumenta a lista de globais)?
     fn global_existe(&self, g: u32) -> bool;
     /// Compila a função da global `g` para estes tipos de argumentos;
@@ -262,6 +285,8 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         let t = match self.ctx.tipo_global(g) {
             T::Vet(_, el) => T::Vet(i as u32, el),
             T::VetObj(_, m) => T::VetObj(i as u32, m),
+            T::Dic(_, el) => T::Dic(i as u32, el),
+            T::VetTxt(_) => T::VetTxt(i as u32),
             t => t,
         };
         self.a.entrada.push(t);
@@ -473,7 +498,8 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 let vt = self.var(&e, i as usize).0;
                 // num laço, um objeto pode trocar por outro numa local que já
                 // guarda objeto (o código anota o que sai, para o coletor)
-                let objeto = !self.funcao && t.objeto() && vt.objeto();
+                let objeto =
+                    !self.funcao && (t.objeto() && vt.objeto() || t == T::Txt && vt == T::Txt);
                 if !(t.guardavel() || objeto) || i as usize >= self.nlocais {
                     nao!();
                 }
@@ -658,6 +684,21 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 self.a.adicoes.insert(ip);
                 segue!()
             }
+            Op::ChamaMetodo(m, 2)
+                if !self.funcao
+                    && e.pilha.len() >= 3
+                    && matches!(topo(&e, 2), T::Dic(..))
+                    && self.ctx.obter_de_dicionario(m) =>
+            {
+                // `d.obter(k, padrao)`: o padrão tem o tipo dos valores
+                let T::Dic(_, el) = topo(&e, 2) else { nao!() };
+                if !matches!(topo(&e, 1), T::Int | T::Txt) || Elem::de(topo(&e, 0)) != Some(el) {
+                    nao!();
+                }
+                e.pilha.truncate(e.pilha.len() - 3);
+                e.pilha.push(el.tipo());
+                segue!()
+            }
             Op::ChamaMetodoNome(c, 1)
                 if !self.funcao
                     && e.pilha.len() >= 2
@@ -709,17 +750,23 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 segue!()
             }
             Op::Indice => {
-                let (T::Vet(_, el), T::Int) = (topo(&e, 1), topo(&e, 0)) else {
-                    nao!()
+                let r = match (topo(&e, 1), topo(&e, 0)) {
+                    (T::Vet(_, el), T::Int) => el.tipo(),
+                    (T::VetTxt(_), T::Int) => T::Txt,
+                    (T::Dic(_, el), T::Int | T::Txt) => el.tipo(),
+                    _ => nao!(),
                 };
                 e.pilha.truncate(e.pilha.len() - 2);
-                e.pilha.push(el.tipo());
+                e.pilha.push(r);
                 segue!()
             }
             Op::GuardaIndice => {
-                let (T::Vet(..), T::Int) = (topo(&e, 2), topo(&e, 1)) else {
+                if !matches!(
+                    (topo(&e, 2), topo(&e, 1)),
+                    (T::Vet(..), T::Int) | (T::Dic(..), T::Int | T::Txt)
+                ) {
                     nao!()
-                };
+                }
                 if Elem::de(topo(&e, 0)).is_none() {
                     nao!();
                 }

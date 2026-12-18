@@ -103,6 +103,29 @@ impl Txt {
     pub fn contagem(t: &Txt) -> usize {
         t.cabeca().contagem.get()
     }
+
+    /// O endereço do bloco, como número (para o código nativo guardar o
+    /// texto num registrador sem mexer na contagem).
+    #[inline]
+    pub fn endereco(t: &Txt) -> usize {
+        t.p.as_ptr() as usize
+    }
+
+    /// O texto de um endereço dado por [`Txt::endereco`], sem contar mais
+    /// uma referência (por isso não é solto no fim).
+    ///
+    /// # Safety
+    ///
+    /// `e` tem de ser o endereço de um `Txt` que continua vivo enquanto o
+    /// emprestado é usado.
+    #[inline]
+    pub unsafe fn emprestado(e: usize) -> std::mem::ManuallyDrop<Txt> {
+        std::mem::ManuallyDrop::new(Txt {
+            // SAFETY: `e` veio de um `NonNull` (ver acima).
+            p: unsafe { NonNull::new_unchecked(e as *mut Cabeca) },
+            _rc: PhantomData,
+        })
+    }
 }
 
 impl Clone for Txt {

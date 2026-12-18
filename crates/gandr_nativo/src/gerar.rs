@@ -53,9 +53,15 @@ pub fn tipo_cl(t: T) -> Type {
     match t {
         T::Int => types::I64,
         T::Real => types::F64,
-        T::Vet(..) | T::Obj(_) | T::Mix(_) | T::VetObj(..) | T::IterVet(_) | T::IterObj(_) => {
-            types::I64
-        }
+        T::Vet(..)
+        | T::Obj(_)
+        | T::Mix(_)
+        | T::VetObj(..)
+        | T::IterVet(_)
+        | T::IterObj(_)
+        | T::Dic(..)
+        | T::VetTxt(_)
+        | T::Txt => types::I64,
         _ => types::I8,
     }
 }
@@ -230,8 +236,17 @@ pub fn gerar(
             g.buf = Some(buf);
             for i in 0..g.nvars {
                 let t = an.entrada[i];
-                if matches!(t, T::Int | T::Real | T::Bool | T::Vet(..) | T::VetObj(..))
-                    || t.objeto()
+                if matches!(
+                    t,
+                    T::Int
+                        | T::Real
+                        | T::Bool
+                        | T::Vet(..)
+                        | T::VetObj(..)
+                        | T::Dic(..)
+                        | T::VetTxt(_)
+                        | T::Txt
+                ) || t.objeto()
                     || t.iterador()
                 {
                     let v = g.b.ins().load(tipo_cl(t), flags, buf, (8 * i) as i32);
@@ -447,12 +462,59 @@ impl Gerador<'_, '_> {
     /// Endereço do elemento `k` de um `Vec<Valor>` em `vec` (pulando `ini`
     /// casas, se houver) quando a posição existe e o valor tem a etiqueta do
     /// tipo `el`; senão desvia para `lento`.
+    /// Os bits (64) de um inteiro, real ou lógico.
+    fn bits(&mut self, v: Value, t: T) -> Value {
+        match t {
+            T::Real => self.b.ins().bitcast(types::I64, MemFlagsData::new(), v),
+            T::Bool => self.b.ins().uextend(types::I64, v),
+            _ => v,
+        }
+    }
+
+    /// `d[k]` (ou `d.obter(k, padrao)`) pelo [`crate::dic_ler`]; quando não
+    /// dá, sai antes da instrução.
+    fn dic_ler(
+        &mut self,
+        dic: Value,
+        k: Value,
+        tk: T,
+        el: Elem,
+        padrao: Value,
+        tem: bool,
+    ) -> Value {
+        let tc = self.b.ins().iconst(types::I32, (tk == T::Txt) as i64);
+        let te = self.b.ins().iconst(types::I32, el as i64);
+        let tp = self.b.ins().iconst(types::I32, tem as i64);
+        let ok = self.rust(
+            crate::dic_ler as *const () as usize,
+            &[
+                types::I64,
+                types::I64,
+                types::I64,
+                types::I32,
+                types::I32,
+                types::I64,
+                types::I32,
+            ],
+            Some(types::I32),
+            &[self.ctx, dic, k, tc, te, padrao, tp],
+        );
+        let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+        self.se_erro(falhou);
+        let bits = self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP);
+        match el {
+            Elem::Int => bits,
+            Elem::Real => self.b.ins().bitcast(types::F64, MemFlagsData::new(), bits),
+            Elem::Bool => self.b.ins().ireduce(types::I8, bits),
+        }
+    }
+
     fn lugar_rapido(
         &mut self,
         vec: Value,
         ini: Option<Value>,
         k: Value,
-        el: Elem,
+        el: Option<Elem>,
         lento: Block,
     ) -> Value {
         let d = crate::disposicao();
@@ -471,9 +533,10 @@ impl Gerador<'_, '_> {
         let lugar = self.b.ins().iadd(dados, desl);
         let etq = self.b.ins().load(types::I8, fl, lugar, 0);
         let quer = match el {
-            Elem::Int => d.etiqueta_int,
-            Elem::Real => d.etiqueta_real,
-            Elem::Bool => d.etiqueta_bool,
+            Some(Elem::Int) => d.etiqueta_int,
+            Some(Elem::Real) => d.etiqueta_real,
+            Some(Elem::Bool) => d.etiqueta_bool,
+            None => d.etiqueta_txt,
         };
         let outro = self.b.ins().icmp_imm_u(IntCC::NotEqual, etq, quer as i64);
         let certo = self.b.create_block();
@@ -525,7 +588,7 @@ impl Gerador<'_, '_> {
             let d = crate::disposicao();
             let vec = self.b.ins().iadd_imm_s(obj, d.obj_campos as i64);
             let k = self.b.ins().iconst(types::I64, k as i64);
-            let lugar = self.lugar_rapido(vec, None, k, el, lento);
+            let lugar = self.lugar_rapido(vec, None, k, Some(el), lento);
             let bits = self.ler_lugar(lugar, el);
             self.b.ins().jump(fim, &[bits.into()]);
             self.b.switch_to_block(lento);
@@ -766,7 +829,7 @@ impl Gerador<'_, '_> {
         // sem a variável declarada, nenhum estado a lê com esse tipo (ela
         // vira Indef logo depois, ao juntar caminhos): só o tipo e os bits
         // de uma mista importam
-        let guarda = t.guardavel() || t.objeto() || t.iterador();
+        let guarda = t.guardavel() || t.objeto() || t.iterador() || t == T::Txt;
         if let (true, Some(&var)) = (guarda, self.vars.get(&(i, chave(t)))) {
             self.b.def_var(var, v);
         }
@@ -785,7 +848,16 @@ impl Gerador<'_, '_> {
     fn ler(&mut self, e: &Estado, d: usize) -> (Value, T) {
         let t = e.pilha[d];
         match t {
-            T::Int | T::Real | T::Bool | T::Vet(..) | T::Obj(_) | T::Mix(_) | T::VetObj(..) => {
+            T::Int
+            | T::Real
+            | T::Bool
+            | T::Vet(..)
+            | T::Obj(_)
+            | T::Mix(_)
+            | T::VetObj(..)
+            | T::Dic(..)
+            | T::VetTxt(_)
+            | T::Txt => {
                 let v = self.b.use_var(self.pilha[&(d, t)]);
                 (v, t)
             }
@@ -821,7 +893,7 @@ impl Gerador<'_, '_> {
                 continue;
             }
             vars.push((i, t));
-            if matches!(t, T::Int | T::Real | T::Bool) || t.objeto() || t.iterador() {
+            if matches!(t, T::Int | T::Real | T::Bool | T::Txt) || t.objeto() || t.iterador() {
                 let (v, _) = self.ler_var(e, i);
                 self.b.ins().store(self.flags, v, buf, (8 * i) as i32);
             } else if let (T::Indef, Some(&(tag, bits))) = (t, self.mistas.get(&i)) {
@@ -835,7 +907,7 @@ impl Gerador<'_, '_> {
         }
         for d in 0..e.pilha.len() {
             let t = e.pilha[d];
-            if matches!(t, T::Int | T::Real | T::Bool) || t.objeto() {
+            if matches!(t, T::Int | T::Real | T::Bool | T::Txt) || t.objeto() {
                 let (v, _) = self.ler(e, d);
                 self.b
                     .ins()
@@ -942,7 +1014,7 @@ impl Gerador<'_, '_> {
                 let lento = self.b.create_block();
                 let d = crate::disposicao();
                 let vec = self.b.ins().iadd_imm_s(obj, d.obj_campos as i64);
-                let lugar = self.lugar_rapido(vec, None, k, el, lento);
+                let lugar = self.lugar_rapido(vec, None, k, Some(el), lento);
                 self.guardar_lugar(lugar, el, bits);
                 self.b.ins().jump(fim, &[]);
                 self.b.switch_to_block(lento);
@@ -1038,6 +1110,63 @@ impl Gerador<'_, '_> {
                 self.por(h, ta, a);
                 self.por(h + 1, tb, b);
             }
+            Op::Indice if matches!(e.pilha[h - 2], T::Dic(..)) => {
+                let (dic, tv) = self.ler(e, h - 2);
+                let (k, tk) = self.ler(e, h - 1);
+                let T::Dic(_, el) = tv else { unreachable!() };
+                let zero = self.b.ins().iconst(types::I64, 0);
+                let v = self.dic_ler(dic, k, tk, el, zero, false);
+                self.por(h - 2, el.tipo(), v);
+            }
+            Op::ChamaMetodo(_, 2) if matches!(e.pilha[h - 3], T::Dic(..)) => {
+                let (dic, tv) = self.ler(e, h - 3);
+                let (k, tk) = self.ler(e, h - 2);
+                let (p, tp) = self.ler(e, h - 1);
+                let T::Dic(_, el) = tv else { unreachable!() };
+                let padrao = self.bits(p, tp);
+                let v = self.dic_ler(dic, k, tk, el, padrao, true);
+                self.por(h - 3, el.tipo(), v);
+            }
+            Op::Indice if matches!(e.pilha[h - 2], T::VetTxt(_)) => {
+                let (vet, _) = self.ler(e, h - 2);
+                let (k, _) = self.ler(e, h - 1);
+                let fim = self.b.create_block();
+                self.b.append_block_param(fim, types::I64);
+                let lento = self.b.create_block();
+                let d = crate::disposicao();
+                let fl = MemFlagsData::trusted();
+                let vec = self.b.ins().iadd_imm_s(vet, d.vet_buf as i64);
+                let ini = self.b.ins().load(types::I64, fl, vet, d.vet_ini);
+                let lugar = self.lugar_rapido(vec, Some(ini), k, None, lento);
+                let t = self.b.ins().load(types::I64, fl, lugar, d.ofs_txt);
+                self.b.ins().jump(fim, &[t.into()]);
+                // fora do vetor ou outra coisa: o interpretador refaz
+                self.b.switch_to_block(lento);
+                let sim = self.b.ins().iconst(types::I8, 1);
+                self.se_erro(sim);
+                let zero = self.b.ins().iconst(types::I64, 0);
+                self.b.ins().jump(fim, &[zero.into()]);
+                self.b.switch_to_block(fim);
+                let t = self.b.block_params(fim)[0];
+                self.por(h - 2, T::Txt, t);
+            }
+            Op::GuardaIndice if matches!(e.pilha[h - 3], T::Dic(..)) => {
+                let (dic, _) = self.ler(e, h - 3);
+                let (k, tk) = self.ler(e, h - 2);
+                let (v, tv) = self.ler(e, h - 1);
+                let el = Elem::de(tv).expect("valor que não cabe num registrador");
+                let bits = self.bits(v, tv);
+                let tc = self.b.ins().iconst(types::I32, (tk == T::Txt) as i64);
+                let te = self.b.ins().iconst(types::I32, el as i64);
+                let ok = self.rust(
+                    crate::dic_guardar as *const () as usize,
+                    &[types::I64, types::I64, types::I32, types::I64, types::I32],
+                    Some(types::I32),
+                    &[dic, k, tc, bits, te],
+                );
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
+            }
             Op::Indice => {
                 let (vet, tv) = self.ler(e, h - 2);
                 let (k, _) = self.ler(e, h - 1);
@@ -1051,7 +1180,7 @@ impl Gerador<'_, '_> {
                 let fl = MemFlagsData::trusted();
                 let vec = self.b.ins().iadd_imm_s(vet, d.vet_buf as i64);
                 let ini = self.b.ins().load(types::I64, fl, vet, d.vet_ini);
-                let lugar = self.lugar_rapido(vec, Some(ini), k, el, lento);
+                let lugar = self.lugar_rapido(vec, Some(ini), k, Some(el), lento);
                 let bits = self.ler_lugar(lugar, el);
                 self.b.ins().jump(fim, &[bits.into()]);
                 self.b.switch_to_block(lento);
@@ -1087,7 +1216,7 @@ impl Gerador<'_, '_> {
                 let vec = self.b.ins().iadd_imm_s(vet, d.vet_buf as i64);
                 let ini = self.b.ins().load(types::I64, fl, vet, d.vet_ini);
                 // o valor velho do mesmo tipo: troca só os dados
-                let lugar = self.lugar_rapido(vec, Some(ini), k, el, lento);
+                let lugar = self.lugar_rapido(vec, Some(ini), k, Some(el), lento);
                 if matches!(self.modo, Modo::Funcao { .. }) {
                     // anota o que havia, para desfazer se a função desistir
                     let o = if el == Elem::Bool { 0 } else { 8 };
