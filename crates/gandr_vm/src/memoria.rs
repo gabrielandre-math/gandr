@@ -159,6 +159,20 @@ fn unico(v: &Valor) -> bool {
 
 /// Tira os filhos de um valor que só esta referência segura e os põe na
 /// fila; o valor em si sai vazio, sem descer pela estrutura.
+/// Valor que não segura outros: soltá-lo é só liberar a memória dele.
+fn simples(v: &Valor) -> bool {
+    matches!(
+        v,
+        Valor::Nulo
+            | Valor::Ausente
+            | Valor::Logico(_)
+            | Valor::Inteiro(_)
+            | Valor::Real(_)
+            | Valor::Caractere(_)
+            | Valor::Texto(_)
+    )
+}
+
 fn desmontar(v: Valor) {
     use std::rc::Rc;
     if !unico(&v) {
@@ -168,7 +182,12 @@ fn desmontar(v: Valor) {
     }
     let filhos: Vec<Valor> = match &v {
         Valor::Vetor(x) if Rc::strong_count(x) == 1 => match x.try_borrow_mut() {
-            Ok(mut b) => std::mem::take(&mut *b).into_vec(),
+            Ok(mut b) => {
+                // números, textos e afins saem daqui mesmo, sem passar pela fila
+                let mut itens = std::mem::take(&mut *b).into_vec();
+                itens.retain(|x| !simples(x));
+                itens
+            }
             Err(_) => Vec::new(),
         },
         Valor::Dicionario(x) | Valor::Conjunto(x) if Rc::strong_count(x) == 1 => {
