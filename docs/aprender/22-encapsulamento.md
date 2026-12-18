@@ -183,13 +183,13 @@ c.area = 10;
 ```
 
 ```erro
-erro[E2008]: `área` só pode ser lido
+erro[E2008]: `area` só pode ser lido
   --> programa.gandr:10:3
    |
-10 | c.área = 10;
+10 | c.area = 10;
    |   ^^^^ tem `obter` mas não tem `definir`
    |
-   = sugestão: acrescente `definir área(valor: Tipo) { ... }` na classe
+   = sugestão: acrescente `definir area(valor: Tipo) { ... }` na classe
    = saiba mais: gandr explicar E2008
 
 1 erro encontrado; o programa não foi executado.

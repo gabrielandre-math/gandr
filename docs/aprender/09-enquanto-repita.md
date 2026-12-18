@@ -172,7 +172,7 @@ fimpara
 erro[E1002]: esperava `fimenquanto`, mas encontrei `fimpara`
  --> programa.gandr:4:1
   |
-2 | enquanto i < 3 faça
+2 | enquanto i < 3 faca
   | -------- `enquanto` aberto aqui
 ...
 4 | fimpara
