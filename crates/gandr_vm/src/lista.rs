@@ -23,6 +23,13 @@ pub struct Lista {
 }
 
 impl Lista {
+    /// Onde ficam `buf` e `ini` dentro da lista, para o código nativo ler e
+    /// escrever elementos sem passar pela máquina.
+    pub const DISPOSICAO: (usize, usize) = (
+        std::mem::offset_of!(Lista, buf),
+        std::mem::offset_of!(Lista, ini),
+    );
+
     pub const fn new() -> Lista {
         Lista {
             buf: Vec::new(),

@@ -28,7 +28,7 @@
 //!   executa essa instrução e dá o erro.
 
 use crate::valor::{Closure, Valor};
-use crate::Vm;
+use crate::{memoria, Resultado, Vm};
 use gandr_bytecode::Op;
 use std::rc::Rc;
 
@@ -45,6 +45,17 @@ pub enum Resposta<T> {
     /// Não executou e não vai executar: não pergunte mais por esta função
     /// ou por este laço.
     Nunca,
+}
+
+/// Quem dá os argumentos e recebe os resultados de chamadas seguidas da
+/// mesma função ([`Vm::chamar_seguidas`], usado por `mapear`, `filtrar` e
+/// `reduzir`).
+pub trait Seguidas {
+    /// Põe em `args` (vazio) os argumentos da próxima chamada; `false`
+    /// quando não há mais chamadas.
+    fn proximos(&mut self, args: &mut Vec<Valor>) -> bool;
+    /// Recebe o resultado da chamada feita com os últimos argumentos.
+    fn receber(&mut self, v: Valor) -> Resultado<()>;
 }
 
 /// Quem executa em código de máquina as partes quentes do programa.
@@ -66,6 +77,23 @@ pub trait Acelerador {
     ) -> Resposta<Valor> {
         let _ = (vm, funcao, args);
         Resposta::Nunca
+    }
+
+    /// Chamadas seguidas de `funcao`: `args` tem os argumentos da primeira.
+    /// Executa uma depois da outra, como [`Acelerador::chamada_direta`],
+    /// pedindo os próximos argumentos a `s` e entregando os resultados a
+    /// ele. Com `Feito`, `s` não tem mais chamadas; com `Depois` ou `Nunca`,
+    /// `args` tem os argumentos de uma chamada que não foi feita. Os
+    /// contadores das chamadas feitas já estão somados na máquina.
+    fn seguidas(
+        &mut self,
+        vm: &mut Vm,
+        funcao: &Rc<Closure>,
+        s: &mut dyn Seguidas,
+        args: &mut Vec<Valor>,
+    ) -> Resultado<Resposta<()>> {
+        let _ = (vm, funcao, s, args);
+        Ok(Resposta::Nunca)
     }
 
     /// Uma chamada de método `alvo.m(args)` que o interpretador resolveu
@@ -91,6 +119,49 @@ pub trait Acelerador {
 }
 
 impl Vm {
+    /// Chama `f` uma vez para cada grupo de argumentos que `s` der, como
+    /// [`Vm::chamar`] faria uma chamada por vez, mas sem passar pela
+    /// consulta ao acelerador a cada chamada quando a função já roda em
+    /// código nativo.
+    pub fn chamar_seguidas(&mut self, f: &Valor, s: &mut dyn Seguidas) -> Resultado<()> {
+        let mut args = Vec::new();
+        if !s.proximos(&mut args) {
+            return Ok(());
+        }
+        loop {
+            if let Valor::Funcao(c) = f {
+                if self.acelerador.is_some()
+                    && self.pode_acelerar()
+                    && !matches!(c.proto.codigo.first(), Some(Op::Gerador))
+                {
+                    let r = c.proto.rapido();
+                    let k = r.chamadas.get();
+                    let _marca = memoria::MarcaPilha::nova();
+                    if k >= self.limiar_acelerador
+                        && k != u32::MAX
+                        && memoria::pilha_usada() <= self.limite_pilha_rust
+                    {
+                        let mut a = self.acelerador.take().expect("acelerador");
+                        let resposta = a.seguidas(self, c, s, &mut args);
+                        self.acelerador = Some(a);
+                        self.invalidar_eventos();
+                        match resposta? {
+                            Resposta::Feito(()) => return Ok(()),
+                            Resposta::Depois => {}
+                            Resposta::Nunca => r.chamadas.set(u32::MAX),
+                        }
+                    }
+                }
+            }
+            let v = self.chamar(f, &args)?;
+            s.receber(v)?;
+            args.clear();
+            if !s.proximos(&mut args) {
+                return Ok(());
+            }
+        }
+    }
+
     /// O acelerador pode ser consultado agora?
     #[inline]
     fn pode_acelerar(&self) -> bool {

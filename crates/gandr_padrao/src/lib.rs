@@ -769,33 +769,89 @@ fn extremos(vm: &mut Vm, args: &[Valor], maior: bool) -> Resultado<Valor> {
     extremo(vm, args, maior, nome)
 }
 
-fn mapear(vm: &mut Vm, v: &Rc<RefCell<Lista>>, f: &Valor) -> Resultado<Valor> {
-    let itens = v.borrow().clone();
-    let mut r = Vec::with_capacity(itens.len());
-    for x in &itens {
-        r.push(vm.chamar(f, std::slice::from_ref(x))?);
+/// `mapear`, `filtrar` e `reduzir` sobre os itens de um vetor, com as
+/// chamadas seguidas de [`Vm::chamar_seguidas`].
+struct Percurso<'a> {
+    itens: &'a [Valor],
+    i: usize,
+    modo: Modo,
+    r: Vec<Valor>,
+    acc: Option<Valor>,
+}
+
+#[derive(Clone, Copy)]
+enum Modo {
+    Mapear,
+    Filtrar,
+    Reduzir,
+}
+
+impl gandr_vm::acelerador::Seguidas for Percurso<'_> {
+    fn proximos(&mut self, args: &mut Vec<Valor>) -> bool {
+        let Some(x) = self.itens.get(self.i) else {
+            return false;
+        };
+        self.i += 1;
+        if let Modo::Reduzir = self.modo {
+            args.push(self.acc.take().unwrap_or(Valor::Nulo));
+        }
+        args.push(match x {
+            Valor::Inteiro(n) => Valor::Inteiro(*n),
+            Valor::Real(n) => Valor::Real(*n),
+            x => x.clone(),
+        });
+        true
     }
-    Ok(Valor::vetor(r))
+
+    fn receber(&mut self, v: Valor) -> Resultado<()> {
+        match self.modo {
+            Modo::Mapear => self.r.push(v),
+            Modo::Filtrar => {
+                if logico(v)? {
+                    self.r.push(self.itens[self.i - 1].clone());
+                }
+            }
+            Modo::Reduzir => self.acc = Some(v),
+        }
+        Ok(())
+    }
+}
+
+fn percorrer(
+    vm: &mut Vm,
+    v: &Rc<RefCell<Lista>>,
+    f: &Valor,
+    modo: Modo,
+    acc: Option<Valor>,
+) -> Resultado<(Vec<Valor>, Option<Valor>)> {
+    let itens = v.borrow().to_vec();
+    let r = match modo {
+        Modo::Mapear => Vec::with_capacity(itens.len()),
+        _ => Vec::new(),
+    };
+    let mut p = Percurso {
+        itens: &itens,
+        i: 0,
+        modo,
+        r,
+        acc,
+    };
+    vm.chamar_seguidas(f, &mut p)?;
+    Ok((p.r, p.acc))
+}
+
+fn mapear(vm: &mut Vm, v: &Rc<RefCell<Lista>>, f: &Valor) -> Resultado<Valor> {
+    Ok(Valor::vetor(percorrer(vm, v, f, Modo::Mapear, None)?.0))
 }
 
 fn filtrar(vm: &mut Vm, v: &Rc<RefCell<Lista>>, f: &Valor) -> Resultado<Valor> {
-    let itens = v.borrow().clone();
-    let mut r = Vec::new();
-    for x in itens {
-        if chamar_bool(vm, f, &x)? {
-            r.push(x);
-        }
-    }
-    Ok(Valor::vetor(r))
+    Ok(Valor::vetor(percorrer(vm, v, f, Modo::Filtrar, None)?.0))
 }
 
 fn reduzir(vm: &mut Vm, v: &Rc<RefCell<Lista>>, f: &Valor, inicial: Valor) -> Resultado<Valor> {
-    let itens = v.borrow().clone();
-    let mut acc = inicial;
-    for x in itens {
-        acc = vm.chamar(f, &[acc, x])?;
-    }
-    Ok(acc)
+    Ok(percorrer(vm, v, f, Modo::Reduzir, Some(inicial))?
+        .1
+        .unwrap_or(Valor::Nulo))
 }
 
 // ----- métodos ------------------------------------------------------------------------
