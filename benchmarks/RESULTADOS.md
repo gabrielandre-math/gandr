@@ -470,6 +470,33 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Campos de objeto no código nativo (18/12/2026)
+
+Ler um campo que guarda outro objeto (`p.pos.x`) virou leitura direta da
+memória, com a classe conferida pelo número de série, e o objeto que sai da
+variável de um `para cada` só soma na conta do coletor quando já está na
+lista dele, sem chamar função. Saída e contadores de `--medir` iguais nos 11
+programas.
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) |
+|---|---:|---:|---:|---:|
+| poo_campos | 50 | 29 | 139 | 48 |
+
+Com isso o Gandr passa o Python e o Java em 9 dos 11. Os dois que faltam,
+`coletor` e `estruturas`, não passam com ajustes pequenos:
+
+- **coletor** cria 900 mil objetos ligados em ciclo. Cada `novo` volta ao
+  interpretador, e o tempo restante fica no coletor de ciclos e em soltar a
+  memória objeto por objeto, porque os valores do Gandr são contados por
+  referência. A JVM cria e descarta esses objetos de uma vez só, com o
+  coletor por gerações. Passar o Java pede outro jeito de guardar objetos
+  (um coletor que percorre a memória em vez de contar referências) e
+  `novo` compilado para código nativo.
+- **estruturas** passa quase todo o tempo nos métodos genéricos da
+  biblioteca (`Pilha`, `Fila`, `Heap`, `ArvoreAVL`, `TabelaHash`), que
+  rodam no interpretador: o código nativo ainda não lê campos que guardam
+  vetores nem escreve em vetores dentro de métodos.
+
 ## Ordenação, funções, dicionários, textos e objetos (18/12/2026)
 
 Cinco frentes, um commit cada, na main:
