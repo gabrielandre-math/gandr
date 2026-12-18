@@ -261,10 +261,32 @@ pub fn nome_gandr(nome: &str) -> String {
             .any(|c| gandr_diagnosticos::sem_acentos(c) == base)
         || base.starts_with("_g_");
     if colide {
-        format!("{nome}_")
+        let novo = format!("{base}_");
+        RENOMEADOS.with(|r| {
+            let mut r = r.borrow_mut();
+            if !r.iter().any(|(de, _)| de == nome) {
+                r.push((nome.to_string(), novo.clone()));
+            }
+        });
+        novo
     } else {
-        nome.to_string()
+        base
     }
+}
+
+thread_local! {
+    /// Nomes do programa original que `nome_gandr` trocou nesta tradução.
+    static RENOMEADOS: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Começa a anotar os nomes trocados por `nome_gandr`.
+pub(crate) fn limpar_renomeados() {
+    RENOMEADOS.with(|r| r.borrow_mut().clear());
+}
+
+/// Os nomes trocados desde `limpar_renomeados`: (nome original, nome no Gandr).
+pub(crate) fn tirar_renomeados() -> Vec<(String, String)> {
+    RENOMEADOS.with(|r| std::mem::take(&mut *r.borrow_mut()))
 }
 
 #[cfg(test)]
