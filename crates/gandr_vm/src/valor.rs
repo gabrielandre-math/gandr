@@ -974,18 +974,46 @@ fn exibir_em(
 /// `false`, sem escrever, para os outros valores.
 pub fn exibir_simples_em(s: &mut String, v: &Valor) -> bool {
     match v {
-        Valor::Nulo
-        | Valor::Ausente
-        | Valor::Logico(_)
-        | Valor::Inteiro(_)
-        | Valor::Real(_)
-        | Valor::Caractere(_)
-        | Valor::Texto(_) => {
+        Valor::Texto(t) => {
+            s.push_str(t);
+            true
+        }
+        Valor::Inteiro(n) => {
+            escrever_inteiro(s, *n);
+            true
+        }
+        Valor::Caractere(c) => {
+            s.push(*c);
+            true
+        }
+        Valor::Nulo | Valor::Ausente | Valor::Logico(_) | Valor::Real(_) => {
             exibir_dentro(s, v, false, &[], &mut Vec::new(), &mut |_| None);
             true
         }
         _ => false,
     }
+}
+
+/// Os algarismos de `n` no fim de `s`, sem passar pela formatação do Rust
+/// (o mesmo texto que `{n}`).
+#[inline]
+pub fn escrever_inteiro(s: &mut String, n: i64) {
+    let mut b = [0u8; 20];
+    let mut i = b.len();
+    let mut m = n.unsigned_abs();
+    loop {
+        i -= 1;
+        b[i] = b'0' + (m % 10) as u8;
+        m /= 10;
+        if m == 0 {
+            break;
+        }
+    }
+    if n < 0 {
+        s.push('-');
+    }
+    // SAFETY: só algarismos ASCII.
+    s.push_str(unsafe { std::str::from_utf8_unchecked(&b[i..]) });
 }
 
 fn exibir_dentro(
@@ -999,9 +1027,7 @@ fn exibir_dentro(
     match v {
         Valor::Nulo | Valor::Ausente => s.push_str("nulo"),
         Valor::Logico(b) => s.push_str(if *b { "verdadeiro" } else { "falso" }),
-        Valor::Inteiro(n) => {
-            let _ = write!(s, "{n}");
-        }
+        Valor::Inteiro(n) => escrever_inteiro(s, *n),
         Valor::Real(r) => s.push_str(&exibir_real(*r)),
         Valor::Caractere(c) => {
             if dentro {

@@ -15,13 +15,13 @@
 use crate::analise::{custo, Analise, Elem, Estado, T};
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{
-    types, AbiParam, Block, FuncRef, Function, InstBuilder, MemFlagsData, SigRef, Signature, Type,
-    Value,
+    types, AbiParam, Block, FuncRef, Function, InstBuilder, MemFlagsData, SigRef, Signature,
+    StackSlotData, StackSlotKind, Type, Value,
 };
 use cranelift_codegen::isa::CallConv;
 use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Variable};
-use gandr_bytecode::{Constante, Op, Proto};
+use gandr_bytecode::{Constante, Op, Proto, Txt};
 use gandr_diagnosticos::numeros::{Largura, FLOAT_MAXIMO};
 use std::collections::{BTreeMap, HashMap};
 
@@ -61,7 +61,11 @@ pub fn tipo_cl(t: T) -> Type {
         | T::IterObj(_)
         | T::Dic(..)
         | T::VetTxt(_)
-        | T::Txt => types::I64,
+        | T::Txt
+        | T::Car
+        | T::TxtNovo
+        | T::IterTxt
+        | T::IterCar => types::I64,
         _ => types::I8,
     }
 }
@@ -187,7 +191,8 @@ pub fn gerar(
                     op,
                     Op::GuardaIndice | Op::GuardaNome(_) | Op::IterProximo(..) | Op::IterInicio(_)
                 ) && an.estados[ip].is_some()
-            }) || !an.adicoes.is_empty()),
+            }) || !an.adicoes.is_empty()
+                || an.textos_novos),
         mistas: HashMap::new(),
         conv: cfg.default_call_conv,
         sig_ler: None,
@@ -246,6 +251,7 @@ pub fn gerar(
                         | T::Dic(..)
                         | T::VetTxt(_)
                         | T::Txt
+                        | T::Car
                 ) || t.objeto()
                     || t.iterador()
                 {
@@ -857,7 +863,9 @@ impl Gerador<'_, '_> {
             | T::VetObj(..)
             | T::Dic(..)
             | T::VetTxt(_)
-            | T::Txt => {
+            | T::Txt
+            | T::TxtNovo
+            | T::Car => {
                 let v = self.b.use_var(self.pilha[&(d, t)]);
                 (v, t)
             }
@@ -893,7 +901,10 @@ impl Gerador<'_, '_> {
                 continue;
             }
             vars.push((i, t));
-            if matches!(t, T::Int | T::Real | T::Bool | T::Txt) || t.objeto() || t.iterador() {
+            if matches!(t, T::Int | T::Real | T::Bool | T::Txt | T::Car)
+                || t.objeto()
+                || t.iterador()
+            {
                 let (v, _) = self.ler_var(e, i);
                 self.b.ins().store(self.flags, v, buf, (8 * i) as i32);
             } else if let (T::Indef, Some(&(tag, bits))) = (t, self.mistas.get(&i)) {
@@ -907,7 +918,8 @@ impl Gerador<'_, '_> {
         }
         for d in 0..e.pilha.len() {
             let t = e.pilha[d];
-            if matches!(t, T::Int | T::Real | T::Bool | T::Txt) || t.objeto() {
+            if matches!(t, T::Int | T::Real | T::Bool | T::Txt | T::TxtNovo | T::Car) || t.objeto()
+            {
                 let (v, _) = self.ler(e, d);
                 self.b
                     .ins()
@@ -945,6 +957,12 @@ impl Gerador<'_, '_> {
                 let v = match self.proto.constantes[k as usize] {
                     Constante::Inteiro(n) => (self.b.ins().iconst(types::I64, n), T::Int),
                     Constante::Real(x) => (self.b.ins().f64const(x), T::Real),
+                    // o texto mora nas constantes da função, vivas enquanto
+                    // o código dela roda
+                    Constante::Texto(ref t) => (
+                        self.b.ins().iconst(types::I64, Txt::endereco(t) as i64),
+                        T::Txt,
+                    ),
                     _ => unreachable!(),
                 };
                 self.por(h, v.1, v.0);
@@ -1029,6 +1047,78 @@ impl Gerador<'_, '_> {
                 self.se_erro(falhou);
                 self.b.ins().jump(fim, &[]);
                 self.b.switch_to_block(fim);
+            }
+            Op::Interpolar(n) => {
+                let n = n as usize;
+                let area = self.b.create_sized_stack_slot(StackSlotData::new(
+                    StackSlotKind::ExplicitSlot,
+                    (16 * n) as u32,
+                    3,
+                ));
+                for k in 0..n {
+                    let (v, t) = self.ler(e, h - n + k);
+                    let tipo = match t {
+                        T::Int => 0,
+                        T::Txt => 1,
+                        T::TxtNovo => 2,
+                        _ => 3,
+                    };
+                    let tv = self.b.ins().iconst(types::I64, tipo);
+                    self.b
+                        .ins()
+                        .stack_store(types::I64, v, area, (16 * k) as i32);
+                    self.b
+                        .ins()
+                        .stack_store(types::I64, tv, area, (16 * k + 8) as i32);
+                }
+                let p = self.b.ins().stack_addr(types::I64, area, 0);
+                let nv = self.b.ins().iconst(types::I64, n as i64);
+                let r = self.rust(
+                    crate::interpolar_nativo as *const () as usize,
+                    &[types::I64, types::I64],
+                    Some(types::I64),
+                    &[p, nv],
+                );
+                self.por(h - n, T::TxtNovo, r);
+            }
+            Op::ChamaMetodo(_, 0) if self.an.metodos_texto.contains_key(&ip) => {
+                let (t, tt) = self.ler(e, h - 1);
+                let modo = self.an.metodos_texto[&ip];
+                let dono = self.b.ins().iconst(types::I64, (tt == T::TxtNovo) as i64);
+                let modo = self.b.ins().iconst(types::I64, modo as i64);
+                let r = self.rust(
+                    crate::texto_caixa as *const () as usize,
+                    &[types::I64; 3],
+                    Some(types::I64),
+                    &[t, dono, modo],
+                );
+                self.por(h - 1, T::TxtNovo, r);
+            }
+            Op::ChamaMetodo(_, 1) if self.an.metodos_texto.contains_key(&ip) => {
+                let (a, ta) = self.ler(e, h - 2);
+                let (b, tb) = self.ler(e, h - 1);
+                let modo = self.an.metodos_texto[&ip];
+                let da = self.b.ins().iconst(types::I64, (ta == T::TxtNovo) as i64);
+                let db = self.b.ins().iconst(types::I64, (tb == T::TxtNovo) as i64);
+                let modo = self.b.ins().iconst(types::I64, modo as i64);
+                let r = self.rust(
+                    crate::texto_teste as *const () as usize,
+                    &[types::I64; 5],
+                    Some(types::I8),
+                    &[a, da, b, db, modo],
+                );
+                self.por(h - 2, T::Bool, r);
+            }
+            Op::Em => {
+                let (c, _) = self.ler(e, h - 2);
+                let (t, _) = self.ler(e, h - 1);
+                let r = self.rust(
+                    crate::texto_tem_car as *const () as usize,
+                    &[types::I64, types::I64],
+                    Some(types::I8),
+                    &[t, c],
+                );
+                self.por(h - 2, T::Bool, r);
             }
             Op::IterInicio(slot) => {
                 let s = slot as usize;
@@ -1396,6 +1486,23 @@ impl Gerador<'_, '_> {
                 let (k, t, serial) = self.an.campos[&ip];
                 let v = self.ler_campo(obj, k, t, serial);
                 self.por(h - 1, t, v);
+            }
+            Op::ChamaMetodoNome(..) | Op::ChamaMetodo(..)
+                if self.an.adicoes.contains(&ip)
+                    && matches!(e.pilha[h - 1], T::Txt | T::TxtNovo) =>
+            {
+                let (vet, tv) = self.ler(e, h - 2);
+                let (v, tx) = self.ler(e, h - 1);
+                let dono = self.b.ins().iconst(types::I64, (tx == T::TxtNovo) as i64);
+                let ok = self.rust(
+                    crate::adicionar_texto as *const () as usize,
+                    &[types::I64; 3],
+                    Some(types::I32),
+                    &[vet, v, dono],
+                );
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
+                self.por(h - 2, tv, vet);
             }
             Op::ChamaMetodoNome(..) | Op::ChamaMetodo(..) if self.an.adicoes.contains(&ip) => {
                 let (vet, tv) = self.ler(e, h - 2);
