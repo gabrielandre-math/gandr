@@ -482,6 +482,36 @@
               <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">benchmarks/RESULTADOS.md</a>.
             </p>
           </div>
+
+          <div class="grafico" data-surgir>
+            <div class="grafico-cabeca">
+              <h3>O mesmo arquivo <code>.alg</code> no VisuAlg 3.0.7 e no Gandr</h3>
+            </div>
+            <div class="visualg-janela">
+              <table class="tabela tabela-visualg">
+                <caption class="visualmente-oculto">Tempo de três programas do VisuAlg no VisuAlg 3.0.7 e no Gandr</caption>
+                <thead>
+                  <tr><th scope="col">Programa</th><th scope="col">VisuAlg 3.0.7</th><th scope="col" class="tab-gandr">Gandr</th><th scope="col">Gandr só no interpretador</th><th scope="col">VisuAlg / Gandr</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">Laço <code>para</code> de 1 milhão de voltas</th><td class="num">39,6 s</td><td class="tab-gandr num">11,6 ms</td><td class="num">65,2 ms</td><td class="num">3.410x</td></tr>
+                  <tr><th scope="row">Fibonacci recursivo de 25</th><td class="num">24,2 s</td><td class="tab-gandr num">9,1 ms</td><td class="num">19,9 ms</td><td class="num">2.660x</td></tr>
+                  <tr><th scope="row">Ordenação rápida de 10 mil inteiros</th><td class="num">30,4 s</td><td class="tab-gandr num">20,3 ms</td><td class="num">24,2 ms</td><td class="num">1.500x</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="nota">
+              O VisuAlg leva de 24 a 40 segundos em cada programa; o Gandr leva de 9 a 20 milissegundos, dos quais uns 7,6 ms
+              são para abrir o processo. Sem compilar nada para código de máquina, só no interpretador, o Gandr ainda roda de
+              610 a 1.260 vezes mais rápido.
+            </p>
+            <p class="nota nota-metodo">
+              Windows 11, Intel Core i5-14600KF, VisuAlg 3.0.7.0 e o Gandr 1.0.0 (commit b558587). Os dois rodam o mesmo arquivo
+              <code>.alg</code>, presos nos núcleos de desempenho do processador. Mediana de 5 rodadas no VisuAlg, do F9 ao fim
+              da execução, e de 21 no Gandr, cada uma num processo novo, contando abrir o programa. Para reproduzir:
+              <a href="https://github.com/gabrielandre-math/gandr/tree/main/benchmarks/visualg">benchmarks/visualg</a>.
+            </p>
+          </div>
         </div>
       </section>
 
