@@ -102,10 +102,10 @@ escreva(Ola);
 ```
 
 ```erro
-erro[E2101]: `Olá` não foi definido
+erro[E2101]: `Ola` não foi definido
  --> programa.gandr:1:9
   |
-1 | escreva(Olá);
+1 | escreva(Ola);
   |         ^^^ nome desconhecido
   |
   = saiba mais: gandr explicar E2101

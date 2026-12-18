@@ -32,7 +32,7 @@ escreva(buscaLinear(v, 88), buscaLinear(v, 5));
 Só funciona em vetor ordenado, e é muito mais rápida: compara com o meio e
 descarta a metade onde o alvo não pode estar.
 
-```gandr diagrama=fluxo:buscaBinária
+```gandr diagrama=fluxo:buscaBinaria
 funcao buscaBinaria(v: inteiro[], alvo: inteiro): inteiro {
     var ini, fim = 0, tamanho(v) - 1;
     enquanto ini <= fim {

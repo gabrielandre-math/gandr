@@ -145,7 +145,7 @@ escreva(contagem(3));
 dica[D0006]: a recursão em `contagem` não tem caso base
  --> programa.gandr:2:13
   |
-1 | função contagem(n: inteiro): inteiro {
+1 | funcao contagem(n: inteiro): inteiro {
   |        -------- não há `se` que pare a recursão
 2 |     retorna contagem(n - 1);
   |             ^^^^^^^^^^^^^^^ chama a si mesma sempre

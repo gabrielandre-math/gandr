@@ -57,7 +57,7 @@ para i em 0..4 {
 ```
 
 ```saida
-busca falhou: ErroDeÍndice
+busca falhou: ErroDeIndice
 conta falhou: divisão por zero
 busca falhou: ErroDeChave
 tudo certo

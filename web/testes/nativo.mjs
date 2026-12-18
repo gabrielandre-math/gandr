@@ -158,7 +158,7 @@ await igualNosDois('verificarProjeto', ['{'], 'projeto ilegível');
   const alvo = JSON.stringify(r);
   confere(alvo.includes('"util.gandr"') && !alvo.includes('file://'), 'servidor de linguagem no app: a definição aponta para util.gandr', alvo.slice(0, 300));
   const itens = ((await n.lsp(lspProj, 'p.gandr', 'textDocument/completion', { position: { line: 2, character: 2 } })).resultado?.items || []).map((i) => i.label);
-  confere(itens.includes('maiúsculo'), 'servidor de linguagem no app: métodos de texto depois do ponto', itens.slice(0, 20));
+  confere(itens.includes('maiusculo'), 'servidor de linguagem no app: métodos de texto depois do ponto', itens.slice(0, 20));
 }
 
 // linha do tempo aos pedaços: a gravação fica em cada transporte

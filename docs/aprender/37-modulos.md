@@ -103,7 +103,7 @@ erro[E2039]: `geometria.gandr` não exporta `PI_APROX`
 1 | importar { PI_APROX } de "geometria.gandr";
   |            ^^^^^^^^ nome não exportado
   |
-  = nota: o módulo exporta: áreaDoCírculo
+  = nota: o módulo exporta: areaDoCirculo
   = saiba mais: gandr explicar E2039
 
 erro[E2101]: `PI_APROX` não foi definido
