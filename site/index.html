@@ -46,10 +46,10 @@
         <a class="logo" href="#inicio" aria-label="gandr, início">gandr<span class="logo-ponto" aria-hidden="true"></span></a>
         <nav class="topo-nav" aria-label="Seções">
           <a href="#linguagem">Linguagem</a>
+          <a href="#diagramas">Diagramas</a>
           <a href="#lado">C# e Java</a>
-          <a href="#ferramentas">Ferramentas</a>
           <a href="#desempenho">Desempenho</a>
-          <a href="#comparacao">Recursos</a>
+          <a href="#mercado">Mercado</a>
         </nav>
         <div class="topo-acoes">
           <button class="tema" type="button" aria-label="Trocar entre tema claro e escuro">
@@ -156,8 +156,8 @@
       <section class="ideia" aria-label="Por que o Gandr existe">
         <div class="largura">
           <p class="ideia-texto" data-palavras>
-            O Gandr é uma linguagem em português para as primeiras disciplinas de programação. A sintaxe é a mesma família de
-            C# e Java, então a troca de linguagem no meio do curso pesa menos.
+            Em Gandr, o aluno escreve <code>classe Poupanca herda Conta</code> e o diagrama de classes aparece ao lado. No semestre
+            seguinte, em Java, a mesma linha é <code>class Poupanca extends Conta</code>.
           </p>
         </div>
       </section>
@@ -167,10 +167,9 @@
         <div class="largura">
           <div class="secao-cabeca">
             <p class="secao-indice">1.0 Linguagem</p>
-            <h2 class="secao-titulo" data-dividir>O código, o diagrama e a saída <span class="apagado">de cada conceito.</span></h2>
+            <h2 class="secao-titulo" data-dividir>Três conceitos, <span class="apagado">com o código e a saída de cada um.</span></h2>
             <p class="secao-sub" data-surgir>
-              Todos os trechos desta página rodam no Gandr 1.0.0. O conteúdo dos diagramas é o que
-              <code>gandr diagrama</code> gera para cada trecho, e as saídas são as que o programa escreve.
+              Todos os trechos desta página rodam no Gandr 1.0.0, e as saídas são as que o programa escreve.
             </p>
           </div>
         </div>
@@ -179,26 +178,16 @@
           <ol class="historia-passos">
             <li class="passo" data-passo="0">
               <p class="passo-num">1.1</p>
-              <h3>Busca binária e o fluxograma dela</h3>
+              <h3>Classe abstrata e polimorfismo</h3>
               <p>
-                A busca binária corta o vetor ao meio a cada volta do <code>enquanto</code>. O comando
-                <code>gandr diagrama fluxo</code> monta o fluxograma da função a partir do código, com cada decisão no
-                lugar em que ela acontece.
-              </p>
-              <p class="passo-detalhe">Fluxograma, classes e árvore de chamadas saem em Mermaid, SVG ou PlantUML, e os 14 diagramas da UML 2.5 em SVG.</p>
-            </li>
-            <li class="passo" data-passo="1">
-              <p class="passo-num">1.2</p>
-              <h3>Classe, herança e o diagrama ao lado</h3>
-              <p>
-                <code>Poupanca herda Conta</code>. O campo protegido aparece com <code>#</code> e os públicos com
-                <code>+</code>, como no diagrama de classes da UML. Construtor, propriedade com <code>obter</code> e
-                <code>super.construtor</code> funcionam do jeito que o aluno vai encontrar em C# e Java.
+                <code>Animal</code> é abstrata e obriga cada filha a dizer o próprio <code>som</code>. O laço chama
+                <code>falar()</code> num vetor de <code>Animal</code>, e cada objeto responde do seu jeito.
+                <code>@sobrescreve</code> é obrigatória: se o nome estiver errado, o erro sai antes de rodar.
               </p>
               <p class="passo-detalhe">No nível <code>poo</code> há interfaces, classes abstratas, genéricos, exceções e casamento de padrões.</p>
             </li>
-            <li class="passo" data-passo="2">
-              <p class="passo-num">1.3</p>
+            <li class="passo" data-passo="1">
+              <p class="passo-num">1.2</p>
               <h3>A pilha desenhada a cada operação</h3>
               <p>
                 <code>importar { Pilha } de estruturas</code> traz uma pilha escrita em Gandr, que o aluno lê com <code>gandr fonte estruturas.Pilha</code>. Depois de quatro
@@ -207,8 +196,8 @@
               </p>
               <p class="passo-detalhe">O módulo tem filas, listas ligadas, heaps, árvores AVL, rubro-negra e B, tabelas hash e grafos.</p>
             </li>
-            <li class="passo" data-passo="3">
-              <p class="passo-num">1.4</p>
+            <li class="passo" data-passo="2">
+              <p class="passo-num">1.3</p>
               <h3>Erro de tipo antes de rodar</h3>
               <p>
                 O Gandr confere os tipos antes da execução. Aqui ele aponta as duas partes da soma, diz o tipo de cada uma
@@ -221,20 +210,79 @@
 
           <div class="historia-visual">
             <div class="painel" data-painel="0">
-              <div class="painel-codigo"><div class="painel-arquivo">busca.gandr</div><pre class="codigo" data-trecho="busca.gandr" data-ling="gandr"></pre></div>
-              <div class="painel-figura" data-figura="fluxo"></div>
+              <div class="painel-codigo"><div class="painel-arquivo">animais.gandr</div><pre class="codigo" data-trecho="animais.gandr" data-ling="gandr"></pre></div>
+              <div class="painel-figura painel-terminal" data-figura="saida"></div>
             </div>
             <div class="painel" data-painel="1">
-              <div class="painel-codigo"><div class="painel-arquivo">conta.gandr</div><pre class="codigo" data-trecho="conta.gandr" data-ling="gandr" data-ate="32"></pre></div>
-              <div class="painel-figura" data-figura="classes"></div>
-            </div>
-            <div class="painel" data-painel="2">
               <div class="painel-codigo"><div class="painel-arquivo">pilha.gandr</div><pre class="codigo" data-trecho="pilha.gandr" data-ling="gandr"></pre></div>
               <div class="painel-figura painel-pilha" data-figura="pilha"></div>
             </div>
-            <div class="painel" data-painel="3">
+            <div class="painel" data-painel="2">
               <div class="painel-codigo"><div class="painel-arquivo">idade.gandr</div><pre class="codigo" data-trecho="idade.gandr" data-ling="gandr"></pre></div>
               <div class="painel-figura painel-terminal" data-figura="erro"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Do código ao diagrama -->
+      <section class="oficina" id="diagramas" aria-labelledby="oficina-titulo">
+        <div class="largura">
+          <div class="secao-cabeca">
+            <p class="secao-indice">2.0 Diagramas</p>
+            <h2 class="secao-titulo" id="oficina-titulo" data-dividir>Do código ao diagrama, <span class="apagado">sem desenhar uma caixa à mão.</span></h2>
+            <p class="secao-sub" data-surgir>
+              Os desenhos abaixo saem do trecho ao lado: <code>gandr diagrama</code> para classes, sequência e fluxograma,
+              <code>gandr rastrear</code> para o teste de mesa e <code>contar operacoes</code> para o Big O. Na IDE, ficam nas
+              abas Diagramas, Fluxo, Teste de mesa e Big O.
+            </p>
+          </div>
+        </div>
+        <div class="oficina-palco">
+          <div class="largura oficina-grade">
+            <ol class="oficina-capitulos">
+              <li class="capitulo" data-cap="0">
+                <button type="button"><span class="cap-num">2.1</span><span class="cap-nome">Diagrama de classes</span></button>
+                <p>Cada classe vira uma caixa e cada campo ou método vira uma linha, com <code>+</code> para público e <code>#</code> para protegido. <code>herda</code> vira a seta de triângulo vazado.</p>
+              </li>
+              <li class="capitulo" data-cap="1">
+                <button type="button"><span class="cap-num">2.2</span><span class="cap-nome">Diagrama de sequência</span></button>
+                <p>O Gandr roda o programa e anota quem chamou quem. O construtor da <code>Poupanca</code> chama o da <code>Conta</code>, e <code>extrato</code> devolve o texto que vai para a tela.</p>
+              </li>
+              <li class="capitulo" data-cap="2">
+                <button type="button"><span class="cap-num">2.3</span><span class="cap-nome">Fluxograma</span></button>
+                <p>Cada <code>se</code> e cada <code>enquanto</code> vira um losango. A caixa acesa segue a busca pelo 23 no vetor, volta por volta.</p>
+              </li>
+              <li class="capitulo" data-cap="3">
+                <button type="button"><span class="cap-num">2.4</span><span class="cap-nome">Teste de mesa</span></button>
+                <p>Cada linha executada vira uma linha da tabela, com o valor novo da variável que mudou. Na IDE, o aluno preenche a tabela e o editor confere.</p>
+              </li>
+              <li class="capitulo" data-cap="4">
+                <button type="button"><span class="cap-num">2.5</span><span class="cap-nome">Big O</span></button>
+                <p>A inserção roda com 100, 200, 400 e 800 elementos. Com o vetor invertido, as operações quadruplicam quando o tamanho dobra. Com ele já ordenado, só dobram.</p>
+              </li>
+            </ol>
+            <div class="oficina-cenas">
+              <div class="cena" data-cena="0">
+                <div class="cena-codigo"><div class="painel-arquivo">conta.gandr</div><pre class="codigo" data-trecho="conta.gandr" data-ate="32"></pre></div>
+                <div class="cena-figura" data-desenho="classes"></div>
+              </div>
+              <div class="cena" data-cena="1">
+                <div class="cena-codigo"><div class="painel-arquivo">conta.gandr</div><pre class="codigo" data-trecho="conta.gandr" data-de="21"></pre></div>
+                <div class="cena-figura" data-desenho="sequencia"></div>
+              </div>
+              <div class="cena" data-cena="2">
+                <div class="cena-codigo"><div class="painel-arquivo">busca.gandr</div><pre class="codigo" data-trecho="busca.gandr"></pre></div>
+                <div class="cena-figura" data-desenho="fluxo"></div>
+              </div>
+              <div class="cena" data-cena="3">
+                <div class="cena-codigo"><div class="painel-arquivo">soma.gandr</div><pre class="codigo" data-trecho="soma.gandr"></pre></div>
+                <div class="cena-figura cena-mesa" data-desenho="mesa"></div>
+              </div>
+              <div class="cena" data-cena="4">
+                <div class="cena-codigo"><div class="painel-arquivo">insercao.gandr</div><pre class="codigo" data-trecho="insercao.gandr"></pre></div>
+                <div class="cena-figura cena-bigo" data-desenho="bigo"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -244,7 +292,7 @@
       <section class="lado" id="lado">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">2.0 Transição</p>
+            <p class="secao-indice">3.0 Transição</p>
             <h2 class="secao-titulo" data-dividir>O mesmo programa em Gandr, <span class="apagado">C# e Java.</span></h2>
             <p class="secao-sub" data-surgir>
               <code>enquanto</code> vira <code>while</code>, <code>classe</code> vira <code>class</code> e
@@ -288,7 +336,7 @@
       <section class="ferramentas" id="ferramentas">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">3.0 Ferramentas</p>
+            <p class="secao-indice">4.0 Ferramentas</p>
             <h2 class="secao-titulo" data-dividir>IDE de mesa e editor no navegador, <span class="apagado">com teste de mesa, memória, fluxo, Big O e UML.</span></h2>
             <p class="secao-sub" data-surgir>
               O aplicativo de mesa e o editor no navegador rodam o mesmo Gandr. No navegador, o compilador inteiro roda
@@ -334,8 +382,8 @@
       <section class="comandos" id="terminal">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">4.0 Terminal</p>
-            <h2 class="secao-titulo" data-dividir>Rodar, testar, formatar e traduzir, <span class="apagado">com o mesmo executável.</span></h2>
+            <p class="secao-indice">5.0 Terminal</p>
+            <h2 class="secao-titulo" data-dividir>Rodar, rastrear, testar e traduzir, <span class="apagado">com o mesmo executável.</span></h2>
             <p class="secao-sub" data-surgir>
               O <code>gandr</code> do terminal tem os comandos que um curso usa do primeiro programa à entrega do trabalho.
               Cada saída abaixo foi gravada rodando o comando, e um script do site roda tudo de novo para conferir.
@@ -408,7 +456,7 @@
         <div class="contra-palco">
           <div class="largura contra-grade">
             <div class="contra-cabeca">
-              <p class="secao-indice">5.0 Desempenho</p>
+              <p class="secao-indice">6.0 Desempenho</p>
               <h2 class="secao-titulo" id="contra-titulo" data-dividir>O mesmo arquivo <code>.alg</code> <span class="apagado">no VisuAlg e no Gandr.</span></h2>
               <div class="contra-programas" role="tablist" aria-label="Programa medido">
                 <button type="button" role="tab" aria-selected="true" data-contra="0">Laço de 1 milhão de voltas</button>
@@ -474,11 +522,11 @@
       </section>
 
       <!-- Python e Java -->
-      <section class="placar-secao" id="python-java">
+      <section class="placar-secao" id="mercado">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">6.0 Python e Java</p>
-            <h2 class="secao-titulo" data-dividir>Onde o Gandr ganha <span class="apagado">e onde ainda perde.</span></h2>
+            <p class="secao-indice">7.0 Linguagens do mercado</p>
+            <h2 class="secao-titulo" data-dividir>Comparação com linguagens do mercado. <span class="apagado">Onde o Gandr ganha e onde ainda perde.</span></h2>
             <p class="secao-sub" data-surgir>
               Onze programas com o mesmo algoritmo e a mesma saída nas três linguagens, contando abrir e compilar cada um. O
               Gandr inteiro cabe num executável de 24 MB, escrito em Rust, que roda um <code>escreva("olá")</code> em 3 ms.
@@ -535,7 +583,7 @@
       <section class="comparacao" id="comparacao">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">7.0 Recursos</p>
+            <p class="secao-indice">8.0 Recursos</p>
             <h2 class="secao-titulo" data-dividir>Gandr, VisuAlg, Portugol Studio e Python, <span class="apagado">lado a lado.</span></h2>
             <p class="secao-sub" data-surgir>
               O que cada ferramenta das primeiras aulas tem hoje, do teste de mesa ao executável.
@@ -585,7 +633,7 @@
       <section class="roteiro" id="roteiro">
         <div class="largura">
           <div class="secao-cabeca">
-            <p class="secao-indice">8.0 Roteiro</p>
+            <p class="secao-indice">9.0 Roteiro</p>
             <h2 class="secao-titulo" data-dividir>Pronto na versão atual <span class="apagado">e o próximo passo.</span></h2>
           </div>
           <ol class="roteiro-lista">
