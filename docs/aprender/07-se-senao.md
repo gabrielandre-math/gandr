@@ -183,7 +183,7 @@ escreva("fim");
 erro[E1002]: faltou `fimse` para fechar o `se`
  --> programa.gandr:5:1
   |
-2 | se x > 1 então
+2 | se x > 1 entao
   | -- `se` aberto aqui
 ...
 5 | 

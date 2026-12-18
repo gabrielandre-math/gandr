@@ -85,8 +85,8 @@ para cada f em formas {
 ```
 
 ```saida
-Círculo(raio: 1.0) -> 3.14159
-Retângulo(largura: 2.0, altura: 3.0) -> 6.0
+Circulo(raio: 1.0) -> 3.14159
+Retangulo(largura: 2.0, altura: 3.0) -> 6.0
 Ponto -> 0.0
 ```
 
@@ -142,17 +142,17 @@ aviso[W0105]: o `escolha` não cobre: Amarelo
 4 |     escolha s {
   |     ^^^^^^^^^^^ variantes sem caso
   |
-  = sugestão: acrescente os casos que faltam ou um `padrão { }`
+  = sugestão: acrescente os casos que faltam ou um `padrao { }`
   = saiba mais: gandr explicar W0105
 
-erro[E2017]: a função `ação` pode terminar sem devolver texto
+erro[E2017]: a função `acao` pode terminar sem devolver texto
  --> programa.gandr:8:1
   |
 8 | }
   | ^ a função pode chegar aqui sem `retorna`
   |
   = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
-  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = sugestão: acrescente um `retorna` no fim ou um `senao` que também retorne
   = saiba mais: gandr explicar E2017
 
 1 erro encontrado; o programa não foi executado.

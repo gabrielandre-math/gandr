@@ -37,7 +37,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 6 |     retorna n + soma(n - 1);
   |                 ^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 1 erro encontrado; o programa não foi executado.
@@ -79,7 +79,7 @@ erro[E2050]: classe não faz parte de Algoritmos 2
 2 | classe Ponto {
   |        ^^^^^ recurso de Programação Orientada a Objetos
   |
-  = explicação: o arquivo declara `#nível algoritmos2`; classe existe no Gandr e faz parte de Programação Orientada a Objetos
+  = explicação: o arquivo declara `#nivel algoritmos2`; classe existe no Gandr e faz parte de Programação Orientada a Objetos
   = saiba mais: gandr explicar E2050
 
 erro[E2050]: `novo` não faz parte de Algoritmos 2
@@ -88,7 +88,7 @@ erro[E2050]: `novo` não faz parte de Algoritmos 2
 6 | escreva(novo Ponto().x);
   |              ^^^^^ recurso de Programação Orientada a Objetos
   |
-  = explicação: o arquivo declara `#nível algoritmos2`; `novo` existe no Gandr e faz parte de Programação Orientada a Objetos
+  = explicação: o arquivo declara `#nivel algoritmos2`; `novo` existe no Gandr e faz parte de Programação Orientada a Objetos
   = saiba mais: gandr explicar E2050
 
 2 erros encontrados; o programa não foi executado.

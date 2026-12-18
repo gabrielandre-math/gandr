@@ -189,31 +189,31 @@ escreva(total(novo No(1)));
 ```
 
 ```erro
-erro[E2009]: o valor pode ser nulo (Nó?)
+erro[E2009]: o valor pode ser nulo (No?)
   --> programa.gandr:12:13
    |
 12 |     retorna n.valor + total(n.esquerda) + total(n.direita);
-   |             ^ isto é Nó?
+   |             ^ isto é No?
    |
    = explicação: antes de ler `.valor`, é preciso saber que o valor não é nulo
    = sugestão: confira com `se x != nulo { ... }`, use `x?.valor` ou desembrulhe com `x!.valor`
    = saiba mais: gandr explicar E2009
 
-erro[E2009]: o valor pode ser nulo (Nó?)
+erro[E2009]: o valor pode ser nulo (No?)
   --> programa.gandr:12:29
    |
 12 |     retorna n.valor + total(n.esquerda) + total(n.direita);
-   |                             ^ isto é Nó?
+   |                             ^ isto é No?
    |
    = explicação: antes de ler `.esquerda`, é preciso saber que o valor não é nulo
    = sugestão: confira com `se x != nulo { ... }`, use `x?.esquerda` ou desembrulhe com `x!.esquerda`
    = saiba mais: gandr explicar E2009
 
-erro[E2009]: o valor pode ser nulo (Nó?)
+erro[E2009]: o valor pode ser nulo (No?)
   --> programa.gandr:12:49
    |
 12 |     retorna n.valor + total(n.esquerda) + total(n.direita);
-   |                                                 ^ isto é Nó?
+   |                                                 ^ isto é No?
    |
    = explicação: antes de ler `.direita`, é preciso saber que o valor não é nulo
    = sugestão: confira com `se x != nulo { ... }`, use `x?.direita` ou desembrulhe com `x!.direita`

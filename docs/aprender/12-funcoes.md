@@ -215,7 +215,7 @@ erro[E2017]: a função `classificar` pode terminar sem devolver texto
   | ^ a função pode chegar aqui sem `retorna`
   |
   = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
-  = sugestão: acrescente um `retorna` no fim ou um `senão` que também retorne
+  = sugestão: acrescente um `retorna` no fim ou um `senao` que também retorne
   = saiba mais: gandr explicar E2017
 
 1 erro encontrado; o programa não foi executado.
@@ -232,10 +232,10 @@ escreva(area(3));
 ```
 
 ```erro
-erro[E2006]: `área` precisa de 2 argumentos, mas recebeu 1
+erro[E2006]: `area` precisa de 2 argumentos, mas recebeu 1
  --> programa.gandr:5:9
   |
-5 | escreva(área(3));
+5 | escreva(area(3));
   |         ^^^^^^^ falta `altura`
   |
   = saiba mais: gandr explicar E2006
