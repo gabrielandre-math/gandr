@@ -393,7 +393,7 @@ fn emitir(
     let cabecalho = if em.s.precisa_nivel_livre() {
         Vec::new()
     } else {
-        vec![format!("#nível {nivel}")]
+        vec![format!("#nivel {nivel}")]
     };
     let (codigo, mapa_linhas) = em.s.concluir(&cabecalho, &comentario_inicial(d, nome));
     if diags.iter().any(|x| x.eh_erro()) {
