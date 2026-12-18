@@ -134,6 +134,7 @@ impl Vm {
             variante,
             campos: RefCell::new(campos),
             na_lista: std::cell::Cell::new(false),
+            no: std::cell::Cell::new(0),
         }))
     }
 
@@ -359,6 +360,7 @@ impl Vm {
             vtabela,
             posicao_metodo,
             molde: Default::default(),
+            simples: Default::default(),
         };
         Ok(Valor::Classe(Rc::new(classe)))
     }
@@ -407,9 +409,94 @@ impl Vm {
                 c.nome
             )));
         }
+        if c.tipo == 0 && construtor == "construtor" {
+            if let Some(s) = construtor_simples(&c) {
+                if s.aridade == n + 1
+                    && self.observador.is_none()
+                    && !self.modo_referencia
+                    && self.limite_passos.is_none()
+                {
+                    let obj = match self.instanciar_molde(&c) {
+                        Some(o) => o,
+                        None => self.instanciar(&c)?,
+                    };
+                    if self.cabe(s.instrucoes) && self.quadros.len() < self.limite_chamadas {
+                        self.construir_simples(&s, inicio, obj);
+                        return Ok(());
+                    }
+                    return self.construir_resto(c, n, construtor, inicio, obj);
+                }
+            }
+        }
+        let obj = self.instanciar(&c)?;
+        self.construir_resto(c, n, construtor, inicio, obj)
+    }
+
+    /// O caminho do molde de [`Vm::instanciar`] sem passos extras: só para
+    /// quem já conferiu que ninguém olha a execução.
+    fn instanciar_molde(&mut self, c: &Rc<ClasseRt>) -> Option<Valor> {
+        if c.eh_erro || c.iniciares.is_empty() {
+            return None;
+        }
+        let molde = c.molde.borrow();
+        let crate::valor::Molde::Pronto(m) = &*molde else {
+            return None;
+        };
+        let n = self.contadores.passos;
+        if (n | 0x3FF) < n + m.contadores.passos || m.campos.len() != c.campos.len() {
+            return None;
+        }
+        let obj = self.novo_objeto(c, None, crate::valor::campos_copiados(&m.campos));
+        self.somar_contadores(&m.contadores);
+        if m.eventos > 0 {
+            crate::coletor::candidato(&obj);
+            crate::coletor::contar_eventos(m.eventos as u64 - 1);
+        }
+        Some(obj)
+    }
+
+    /// O mesmo que entrar no construtor simples, rodar e voltar: os mesmos
+    /// campos, contadores e solturas, sem o quadro de chamada.
+    fn construir_simples(
+        &mut self,
+        s: &crate::valor::ConstrutorSimples,
+        inicio: usize,
+        obj: Valor,
+    ) {
+        use crate::valor::FonteCampo;
+        self.contadores.chamadas += 1;
+        self.contar_passos(s.instrucoes);
+        self.contadores.atribuicoes += s.guardas.len() as u64;
+        if let Valor::Objeto(o) = &obj {
+            for (fonte, i) in &s.guardas {
+                let v = match fonte {
+                    FonteCampo::Local(0) => obj.clone(),
+                    FonteCampo::Local(k) => self.pilha[inicio + k].clone(),
+                    FonteCampo::Valor(v) => v.clone(),
+                };
+                let velho = std::mem::replace(&mut o.campos.borrow_mut()[*i], v);
+                drop(velho);
+            }
+        }
+        // a volta solta o objeto (que o quadro ainda segura) e os argumentos
+        crate::memoria::soltar(obj.clone());
+        for v in self.pilha.drain(inicio + 1..) {
+            crate::memoria::soltar(v);
+        }
+        self.pilha.pop();
+        self.pilha.push(obj);
+    }
+
+    fn construir_resto(
+        &mut self,
+        c: Rc<ClasseRt>,
+        n: usize,
+        construtor: &str,
+        inicio: usize,
+        obj: Valor,
+    ) -> Resultado<()> {
         let args = self.pilha.split_off(inicio + 1);
         self.pilha.pop();
-        let obj = self.instanciar(&c)?;
         if c.tipo == 2 {
             if let Valor::Objeto(o) = &obj {
                 let mut campos = o.campos.borrow_mut();
@@ -1241,6 +1328,7 @@ pub(crate) fn classe_vazia(
         vtabela: Vec::new(),
         posicao_metodo: HashMap::new(),
         molde: Default::default(),
+        simples: Default::default(),
     }
 }
 
@@ -1286,4 +1374,79 @@ fn codigo_constante(p: &gandr_bytecode::Proto) -> bool {
         }
     }
     i + 1 == cod.len() && matches!(cod[i], Op::RetornaNulo)
+}
+
+/// O construtor da classe, se ele só guarda argumentos e constantes nos
+/// campos do próprio objeto (guardas fixas, sem `definir`, sem padrões).
+fn construtor_simples(c: &Rc<ClasseRt>) -> Option<Rc<crate::valor::ConstrutorSimples>> {
+    if let Some(r) = &*c.simples.borrow() {
+        return r.clone();
+    }
+    let r = analisar_construtor(c).map(Rc::new);
+    *c.simples.borrow_mut() = Some(r.clone());
+    r
+}
+
+fn analisar_construtor(c: &Rc<ClasseRt>) -> Option<crate::valor::ConstrutorSimples> {
+    use crate::valor::FonteCampo;
+    use gandr_bytecode::{Constante, Op};
+    if c.abstrata || c.eh_erro {
+        return None;
+    }
+    let f = match c.metodo("construtor") {
+        Some(Valor::Funcao(f)) if f.capturas.is_empty() => f.clone(),
+        _ => return None,
+    };
+    let p = &f.proto;
+    let aridade = p.aridade as usize;
+    if p.variadico
+        || p.obrigatorios as usize != aridade
+        || (p.nlocais as usize) > aridade
+        || !p.dinamicos.is_empty()
+        || aridade == 0
+    {
+        return None;
+    }
+    let cod = &p.codigo;
+    let mut guardas = Vec::new();
+    let mut i = 0;
+    while i + 2 < cod.len() {
+        if !matches!(cod[i], Op::CarregaLocal(0)) {
+            return None;
+        }
+        let fonte = match cod[i + 1] {
+            Op::CarregaLocal(k) if (k as usize) < aridade => FonteCampo::Local(k as usize),
+            Op::Nulo => FonteCampo::Valor(Valor::Nulo),
+            Op::Verdadeiro => FonteCampo::Valor(Valor::Logico(true)),
+            Op::Falso => FonteCampo::Valor(Valor::Logico(false)),
+            Op::Const(k) => match p.constantes.get(k as usize)? {
+                Constante::Inteiro(n) => FonteCampo::Valor(Valor::Inteiro(*n)),
+                Constante::Real(r) => FonteCampo::Valor(Valor::Real(*r)),
+                Constante::Caractere(x) => FonteCampo::Valor(Valor::Caractere(*x)),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let nome = match cod[i + 2] {
+            Op::GuardaNome(k) => match p.constantes.get(k as usize)? {
+                Constante::Texto(t) => t.clone(),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        if c.definir.contains_key(&*nome) {
+            return None;
+        }
+        let campo = c.indice.get(&*nome).copied()?;
+        guardas.push((fonte, campo));
+        i += 3;
+    }
+    if i + 1 != cod.len() || !matches!(cod[i], Op::RetornaNulo) {
+        return None;
+    }
+    Some(crate::valor::ConstrutorSimples {
+        aridade,
+        instrucoes: cod.len() as u64,
+        guardas,
+    })
 }

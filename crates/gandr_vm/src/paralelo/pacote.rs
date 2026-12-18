@@ -721,6 +721,7 @@ impl Decodificador<'_> {
                     vtabela,
                     posicao_metodo,
                     molde: Default::default(),
+                    simples: Default::default(),
                 };
                 if self.modo.lembrar_origem {
                     self.caches.origem.insert(rt.serial, c.serial);
