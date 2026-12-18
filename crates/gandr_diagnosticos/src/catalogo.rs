@@ -585,6 +585,9 @@ catalogo! {
     "W0159", "finalmente ainda não existe no Gandr",
     "O Gandr ainda não tem o bloco `finalmente`. O tradutor colocou o conteúdo dele logo depois do `tente`, o que dá o mesmo resultado quando nenhum `retorna` ou erro novo sai do meio do `tente` ou do `pegue`.";
 
+    "W0160", "nome do programa trocado na tradução",
+    "O programa original usa como nome de variável, função ou registro uma palavra que o Gandr já usa (como `funcao`, `escreva` ou `tamanho`). O tradutor acrescentou `_` ao fim desse nome, só nele, para o programa traduzido compilar. Ao migrar, escolha um nome que diga o que a variável guarda.\n\nVisuAlg:\n    var funcao: inteiro\n\nGandr:\n    var funcao_: inteiro = 0";
+
     "W0401", "nível ignorado na tradução",
     "A diretiva `#nivel` limita os recursos que o aluno pode usar no Gandr, mas Python e JavaScript não têm nada parecido. A tradução sai com todos os recursos liberados, e a diretiva vira só um comentário no topo do arquivo traduzido.";
 

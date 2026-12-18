@@ -10,7 +10,7 @@
 //!
 //! Os arquivos listados em `pendentes.txt` ainda não passam e são pulados.
 //!
-//! Programas que sorteiam números rodam com a semente fixa (`aleatório.semente`), para que a
+//! Programas que sorteiam números rodam com a semente fixa (`aleatorio.semente`), para que a
 //! saída seja sempre a mesma.
 //!
 //! Para regravar as saídas depois de uma mudança intencional:
@@ -41,7 +41,7 @@ fn pendentes() -> HashSet<String> {
 
 /// Fixa a semente do sorteio logo depois das importações.
 fn com_semente(codigo: &str) -> String {
-    if !codigo.contains("importar aleatório") {
+    if !codigo.contains("importar aleatorio") {
         return codigo.to_string();
     }
     let linhas: Vec<&str> = codigo.lines().collect();
@@ -52,7 +52,7 @@ fn com_semente(codigo: &str) -> String {
     let mut s = String::new();
     for (i, l) in linhas.iter().enumerate() {
         if i == pos {
-            s.push_str("aleatório.semente(2026);\n");
+            s.push_str("aleatorio.semente(2026);\n");
         }
         s.push_str(l);
         s.push('\n');

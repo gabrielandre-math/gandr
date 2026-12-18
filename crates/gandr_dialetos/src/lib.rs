@@ -297,11 +297,22 @@ pub fn codigo_das_auxiliares() -> String {
 /// Uma diretiva `#dialeto nome` na primeira linha é tirada antes da análise
 /// (a linha fica em branco, para as posições dos erros não mudarem).
 pub fn traduzir(d: Dialeto, nome: &str, texto: &str) -> Traducao {
+    saida::limpar_renomeados();
     let mut t = traduzir_sem_ponto_e_virgula(d, nome, texto);
     // os tradutores escrevem uma instrução por linha; o `;` de cada uma entra
-    // aqui, de uma vez, sem mudar o número de linhas (o mapa continua valendo)
+    // aqui, de uma vez, sem mudar o número de linhas (o mapa continua valendo),
+    // e as palavras do Gandr saem na forma oficial, sem acento
     if !t.codigo.is_empty() {
-        t.codigo = gandr_sintaxe::com_pontos_e_virgulas(&t.codigo);
+        t.codigo =
+            gandr_sintaxe::migrar::sem_acento(&gandr_sintaxe::com_pontos_e_virgulas(&t.codigo));
+    }
+    for (de, para) in saida::tirar_renomeados() {
+        if t.codigo.contains(&para) {
+            t.diagnosticos.push(Diagnostico::aviso(
+                "W0160",
+                format!("`{de}` é uma palavra do Gandr; no código traduzido o nome virou `{para}`"),
+            ));
+        }
     }
     t
 }
