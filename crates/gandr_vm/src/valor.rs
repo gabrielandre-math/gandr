@@ -55,6 +55,28 @@ pub struct ClasseRt {
     /// Os campos de um objeto novo depois dos `iniciares`, quando eles só
     /// guardam constantes (veja [`Molde`]).
     pub molde: RefCell<Molde>,
+    /// O construtor, quando ele só guarda argumentos e constantes nos
+    /// campos (veja `Vm::construir_com`): `None` enquanto ninguém olhou.
+    pub simples: RefCell<Option<Option<Rc<ConstrutorSimples>>>>,
+}
+
+/// De onde vem o valor que um construtor simples guarda num campo.
+#[derive(Debug)]
+pub enum FonteCampo {
+    /// Um argumento (0 é o próprio objeto).
+    Local(usize),
+    Valor(Valor),
+}
+
+/// Um construtor que só faz `isto.campo = argumento ou constante`.
+#[derive(Debug)]
+pub struct ConstrutorSimples {
+    /// Quantos valores ele recebe, contando o objeto.
+    pub aridade: usize,
+    /// O tamanho do código (as instruções que ele conta).
+    pub instrucoes: u64,
+    /// Cada guarda, na ordem: a fonte e a posição do campo.
+    pub guardas: Vec<(FonteCampo, usize)>,
 }
 
 /// Valores iniciais dos campos já calculados. Quando todos os `iniciares` da
@@ -170,6 +192,9 @@ pub struct Objeto {
     pub campos: RefCell<Vec<Valor>>,
     /// Já está na lista de candidatos do coletor de ciclos (não entra duas vezes).
     pub(crate) na_lista: std::cell::Cell<bool>,
+    /// Durante uma coleta: o número do objeto entre os nós percorridos,
+    /// mais um (zero fora dela).
+    pub(crate) no: std::cell::Cell<u32>,
 }
 
 impl Objeto {
@@ -221,6 +246,22 @@ pub fn campos_novos(n: usize) -> Vec<Valor> {
         }
     }
     vec![Valor::Nulo; n]
+}
+
+/// Campos novos com os valores de `molde` (um vetor da sobra, se houver).
+pub fn campos_copiados(molde: &[Valor]) -> Vec<Valor> {
+    let n = molde.len();
+    if (1..=CAMPOS_MAX).contains(&n) {
+        let v = CAMPOS_LIVRES
+            .try_with(|l| l.try_borrow_mut().ok().and_then(|mut l| l[n].pop()))
+            .ok()
+            .flatten();
+        if let Some(mut v) = v {
+            v.extend_from_slice(molde);
+            return v;
+        }
+    }
+    molde.to_vec()
 }
 
 fn devolver_campos(mut v: Vec<Valor>) {

@@ -727,7 +727,12 @@ impl Vm {
     /// Roda o coletor de ciclos agora (também roda sozinho quando a lista de
     /// candidatos passa do limite) e avisa o observador do que foi liberado.
     pub fn coletar_ciclos(&mut self) -> Coleta {
-        let c = coletor::coletar();
+        self.coletar_ciclos_com(true)
+    }
+
+    /// A coleta da hora certa: os nomes dos liberados só com alguém olhando.
+    fn coletar_ciclos_com(&mut self, valores: bool) -> Coleta {
+        let c = coletor::coletar(valores);
         self.ciclos_liberados += c.liberados as u64;
         if c.liberados > 0 {
             if let Some(mut obs) = self.observador.take() {
@@ -1580,7 +1585,8 @@ impl Vm {
                 if self.contadores.passos & 0x3FF == 0 {
                     if coletor::hora_de_coletar() {
                         salvar!();
-                        self.coletar_ciclos();
+                        let olhando = self.observador.is_some();
+                        self.coletar_ciclos_com(olhando);
                     }
                     if self.limite_memoria.is_some() || self.limite_tempo.is_some() {
                         if let Err(e) = self.vigiar_limites() {
@@ -2334,8 +2340,11 @@ impl Vm {
                         Valor::Nulo
                     };
                     if self.pilha[base - 1..].iter().any(Valor::pode_ter_ciclo) {
+                        // só os que podem ter ciclo mudam algo na soltura
                         for v in self.pilha.drain(base - 1..) {
-                            memoria::soltar(v);
+                            if v.pode_ter_ciclo() {
+                                memoria::soltar(v);
+                            }
                         }
                     } else {
                         self.pilha.truncate(base - 1);
@@ -2768,7 +2777,7 @@ impl Drop for Vm {
         memoria::soltar_todos(std::mem::take(&mut self.globais));
         memoria::soltar_todos(std::mem::take(&mut self.pilha));
         if coletor::candidatos_pendentes() > 0 {
-            coletor::coletar();
+            coletor::coletar(false);
         }
     }
 }
