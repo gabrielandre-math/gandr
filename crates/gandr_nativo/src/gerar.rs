@@ -205,6 +205,9 @@ pub fn gerar(
     }
     match modo {
         Modo::Funcao { .. } => {
+            if an.escreve {
+                g.rust(crate::celulas_abrir as *const () as usize, &[], None, &[]);
+            }
             // chamadas demais?
             let prof = g.b.ins().load(types::I64, flags, ctx, OFS_PROF);
             let lim = g.b.ins().load(types::I64, flags, ctx, OFS_LIMITE);
@@ -279,6 +282,15 @@ pub fn gerar(
     g.b.ins().store(flags, marca, ctx, OFS_ERRO);
     match modo {
         Modo::Funcao { retorno } => {
+            if an.escreve {
+                let um = g.b.ins().iconst(types::I64, 1);
+                g.rust(
+                    crate::celulas_fechar as *const () as usize,
+                    &[types::I64],
+                    None,
+                    &[um],
+                );
+            }
             let z = g.zero(retorno);
             g.b.ins().return_(&[z]);
         }
@@ -343,6 +355,32 @@ impl Gerador<'_, '_> {
             T::Bool | T::Nulo | T::Func(_) | T::Indef => self.b.ins().iconst(types::I8, 0),
             _ => self.b.ins().iconst(types::I64, 0),
         }
+    }
+
+    /// O endereço do valor da captura usada em `ip`, depois de conferir que
+    /// ele ainda tem o tipo de quando o código foi gerado (se não tem, a
+    /// função falha como numa leitura de campo, com o bit 2).
+    fn captura_conferida(&mut self, ip: usize) -> (T, Value) {
+        let (t, end, etiqueta) = self.an.capturas[&ip];
+        let end = self.b.ins().iconst(types::I64, end as i64);
+        let tag = self.b.ins().load(types::I8, self.flags, end, 0);
+        let mudou = self
+            .b
+            .ins()
+            .icmp_imm_u(IntCC::NotEqual, tag, etiqueta as i64);
+        let falha = self.b.create_block();
+        let segue = self.b.create_block();
+        self.b.ins().brif(mudou, falha, &[], segue, &[]);
+        self.b.switch_to_block(falha);
+        let marca = self
+            .b
+            .ins()
+            .load(types::I64, self.flags, self.ctx, OFS_ERRO);
+        let marca = self.b.ins().bor_imm_u(marca, 2);
+        self.b.ins().store(self.flags, marca, self.ctx, OFS_ERRO);
+        self.b.ins().jump(self.erro, &[]);
+        self.b.switch_to_block(segue);
+        (t, end)
     }
 
     /// Quando `cond` é verdadeira: numa função, desvia para o bloco de erro;
@@ -847,6 +885,30 @@ impl Gerador<'_, '_> {
                 self.por(h, T::Bool, v);
             }
             Op::Nulo => {}
+            Op::CarregaCaptura(_) => {
+                let (t, end) = self.captura_conferida(ip);
+                let v = match t {
+                    T::Bool => self.b.ins().load(types::I8, self.flags, end, 1),
+                    _ => self.b.ins().load(tipo_cl(t), self.flags, end, 8),
+                };
+                self.por(h, t, v);
+            }
+            Op::GuardaCaptura(_) => {
+                let (t, end) = self.captura_conferida(ip);
+                let (v, _) = self.ler(e, h - 1);
+                // os bits velhos, para desfazer se a função falhar
+                let ofs = if t == T::Bool { 0 } else { 8 };
+                let lugar = self.b.ins().iadd_imm_s(end, ofs);
+                let velho = self.b.ins().load(types::I64, self.flags, lugar, 0);
+                self.rust(
+                    crate::celulas_anotar as *const () as usize,
+                    &[types::I64; 2],
+                    None,
+                    &[lugar, velho],
+                );
+                let ofs = if t == T::Bool { 1 } else { 8 };
+                self.b.ins().store(self.flags, v, end, ofs);
+            }
             Op::CarregaLocal(i) => {
                 let (v, t) = self.ler_var(e, i as usize);
                 self.por(h, t, v);
@@ -1299,6 +1361,15 @@ impl Gerador<'_, '_> {
                     self.zero(retorno)
                 };
                 self.gravar_contadores();
+                if self.an.escreve {
+                    let z = self.b.ins().iconst(types::I64, 0);
+                    self.rust(
+                        crate::celulas_fechar as *const () as usize,
+                        &[types::I64],
+                        None,
+                        &[z],
+                    );
+                }
                 let prof = self.prof.expect("função sem profundidade");
                 self.b.ins().store(self.flags, prof, self.ctx, OFS_PROF);
                 self.b.ins().return_(&[v]);

@@ -100,6 +100,104 @@ fn tipos_dos_argumentos(args: &[Valor]) -> Option<Tipos> {
     Some((k, classes))
 }
 
+/// Até 3 argumentos só de números e lógicos: o tipo de cada um.
+type Padrao = (usize, [u8; 3]);
+
+fn etiqueta_escalar(v: &Valor) -> u8 {
+    match v {
+        Valor::Inteiro(_) => 1,
+        Valor::Real(_) => 2,
+        Valor::Logico(_) => 3,
+        _ => 0,
+    }
+}
+
+fn padrao_escalar(args: &[Valor]) -> Option<Padrao> {
+    if args.len() > 3 {
+        return None;
+    }
+    let mut p = [0u8; 3];
+    for (e, a) in p.iter_mut().zip(args) {
+        *e = etiqueta_escalar(a);
+        if *e == 0 {
+            return None;
+        }
+    }
+    Some((args.len(), p))
+}
+
+/// Percorre o resto do lote chamando o código direto enquanto os argumentos
+/// seguem o mesmo padrão. `true` quando acabou; `false` quando o resto fica
+/// com o caminho geral (padrão diferente, falha ou resultado não lógico no
+/// filtrar), que refaz o item atual do começo.
+fn lote_escalar(
+    ctx: &mut Ctx,
+    codigo: Codigo,
+    retorno: T,
+    p: &Padrao,
+    l: gandr_vm::acelerador::Lote<'_>,
+) -> bool {
+    use gandr_vm::acelerador::ModoLote;
+    let reduzir = l.modo == ModoLote::Reduzir;
+    if p.0 != 1 + reduzir as usize {
+        return false;
+    }
+    let mut buf = [0u64; 4];
+    loop {
+        let Some(x) = l.itens.get(*l.i) else {
+            return true;
+        };
+        if reduzir {
+            match l.acc {
+                Some(a) if etiqueta_escalar(a) == p.1[0] => buf[0] = codificar(a),
+                _ => return false,
+            }
+            if etiqueta_escalar(x) != p.1[1] {
+                return false;
+            }
+            buf[1] = codificar(x);
+        } else {
+            if etiqueta_escalar(x) != p.1[0] {
+                return false;
+            }
+            buf[0] = codificar(x);
+        }
+        let antes = ctx.contagem();
+        if codigo(ctx, buf.as_mut_ptr()) != 0 {
+            ctx.restaurar(antes);
+            return false;
+        }
+        let v = decodificar(buf[0], retorno);
+        match l.modo {
+            ModoLote::Mapear => l.r.push(v),
+            ModoLote::Filtrar => match v {
+                Valor::Logico(b) => {
+                    if b {
+                        l.r.push(x.clone());
+                    }
+                }
+                _ => {
+                    ctx.restaurar(antes);
+                    return false;
+                }
+            },
+            ModoLote::Reduzir => *l.acc = Some(v),
+        }
+        if ctx.eventos != 0 {
+            ctx.aplicar_eventos();
+        }
+        *l.i += 1;
+    }
+}
+
+fn mesmo_padrao(p: &Padrao, args: &[Valor]) -> bool {
+    args.len() == p.0
+        && args
+            .iter()
+            .zip(&p.1)
+            .all(|(a, &e)| etiqueta_escalar(a) == e)
+}
+
 /// Tipo dos elementos de um vetor que entra numa função nativa, pelo
 /// primeiro (o vazio conta como de inteiros). Os outros são conferidos a
 /// cada leitura e escrita.
@@ -833,9 +931,59 @@ fn decodificar(x: u64, t: T) -> Valor {
 /// protótipo), se ela pode ser chamada pelo código nativo.
 fn funcao_da_global(vm: &Vm, g: u32) -> Option<&Rc<Closure>> {
     match vm.globais.get(g as usize) {
-        Some(Valor::Funcao(c)) if c.capturas.is_empty() && !c.proto.variadico => Some(c),
+        Some(Valor::Funcao(c)) if !c.proto.variadico => Some(c),
         _ => None,
     }
+}
+
+/// Quem identifica o código de uma função: o protótipo, ou a própria
+/// closure quando ela captura variáveis (o código lê as células dela).
+fn identidade(c: &Rc<Closure>) -> usize {
+    if c.capturas.is_empty() {
+        Rc::as_ptr(&c.proto) as usize
+    } else {
+        Rc::as_ptr(c) as usize
+    }
+}
+
+/// Endereço e bits velhos de cada escrita, e onde começa cada função aberta.
+type Celulas = (Vec<(usize, u64)>, Vec<usize>);
+
+thread_local! {
+    /// Escritas em capturas das funções em código nativo, para desfazer
+    /// quando a função falha (o interpretador refaz a chamada): endereço e
+    /// bits velhos, e onde começa cada função aberta.
+    static CELULAS: RefCell<Celulas> = const { RefCell::new((Vec::new(), Vec::new())) };
+}
+
+pub(crate) extern "C" fn celulas_abrir() {
+    CELULAS.with_borrow_mut(|(log, marcos)| marcos.push(log.len()));
+}
+
+pub(crate) extern "C" fn celulas_anotar(end: u64, bits: u64) {
+    CELULAS.with_borrow_mut(|(log, marcos)| {
+        let m = marcos.last().copied().unwrap_or(0);
+        // basta a primeira escrita em cada célula
+        if !log[m..].iter().any(|&(e, _)| e == end as usize) {
+            log.push((end as usize, bits));
+        }
+    });
+}
+
+pub(crate) extern "C" fn celulas_fechar(falhou: u64) {
+    CELULAS.with_borrow_mut(|(log, marcos)| {
+        let m = marcos.pop().unwrap_or(0);
+        if falhou != 0 {
+            for &(end, bits) in log[m..].iter().rev() {
+                // SAFETY: o endereço é o do valor de uma célula que a closure
+                // (guardada viva pelo acelerador) segura.
+                unsafe { std::ptr::write(end as *mut u64, bits) };
+            }
+            log.truncate(m);
+        } else if marcos.is_empty() {
+            log.clear();
+        }
+    });
 }
 
 /// As globais de que um código depende ainda guardam as mesmas funções?
@@ -889,13 +1037,14 @@ fn sem_valor<V>(r: Resposta<()>) -> Resposta<V> {
 
 fn dependencias_valem(vm: &Vm, deps: &[(u32, usize)]) -> bool {
     deps.iter()
-        .all(|&(g, p)| funcao_da_global(vm, g).is_some_and(|c| Rc::as_ptr(&c.proto) as usize == p))
+        .all(|&(g, p)| funcao_da_global(vm, g).is_some_and(|c| identidade(c) == p))
 }
 
 struct Pronta {
     id: FuncId,
     retorno: T,
     deps: Vec<(u32, usize)>,
+    escreve: bool,
     porta: Option<FuncId>,
     codigo: Option<Codigo>,
 }
@@ -966,6 +1115,7 @@ pub struct Nativo {
     falhas_laco: Mapa<(usize, usize), u32>,
     rascunho: Vec<u64>,
     vivos: Vec<Rc<Proto>>,
+    vivas: Vec<Rc<Closure>>,
     pendente: bool,
     nomes: u64,
     formas: Vec<Forma>,
@@ -980,6 +1130,10 @@ struct Sessao<'a> {
     ids: HashMap<(u32, Vec<T>), FuncId>,
     /// Métodos compilados, pelo endereço do protótipo e os tipos.
     ids_metodos: HashMap<(usize, Vec<T>), FuncId>,
+    /// A closure em análise, quando ela captura variáveis.
+    capturas: Option<Rc<Closure>>,
+    /// Alguma função chamada escreve em capturas.
+    escreve: bool,
 }
 
 impl Contexto for Sessao<'_> {
@@ -998,15 +1152,30 @@ impl Contexto for Sessao<'_> {
         self.nat.formas[forma as usize].serial
     }
     fn funcao_global(&self, g: u32) -> Option<usize> {
-        funcao_da_global(self.vm, g).map(|c| Rc::as_ptr(&c.proto) as usize)
+        funcao_da_global(self.vm, g).map(identidade)
+    }
+    fn captura(&self, k: u32) -> Option<(T, usize, u8)> {
+        let c = self.capturas.as_ref()?.capturas.get(k as usize)?;
+        let t = match &*c.try_borrow().ok()? {
+            Valor::Inteiro(_) => T::Int,
+            Valor::Real(_) => T::Real,
+            Valor::Logico(_) => T::Bool,
+            _ => return None,
+        };
+        let end = c.as_ptr() as usize;
+        // SAFETY: `end` aponta para um `Valor` vivo; a etiqueta é o 1º byte.
+        let etiqueta = unsafe { *(end as *const u8) };
+        Some((t, end, etiqueta))
     }
     fn global_existe(&self, g: u32) -> bool {
         (g as usize) < self.vm.globais.len()
     }
     fn chamar(&mut self, g: u32, args: &[T]) -> Option<T> {
-        let proto = funcao_da_global(self.vm, g)?.proto.clone();
-        let (id, r, deps) = self.nat.compilar_funcao(self.vm, &proto, args)?;
-        self.deps.push((g, Rc::as_ptr(&proto) as usize));
+        let f = funcao_da_global(self.vm, g)?.clone();
+        let cap = (!f.capturas.is_empty()).then_some(&f);
+        let (id, r, deps, escreve) = self.nat.compilar_funcao(self.vm, &f.proto, cap, args)?;
+        self.escreve |= escreve;
+        self.deps.push((g, identidade(&f)));
         self.deps.extend(deps);
         self.ids.insert((g, args.to_vec()), id);
         Some(r)
@@ -1036,7 +1205,8 @@ impl Contexto for Sessao<'_> {
             }
             _ => return None,
         };
-        let (id, r, deps) = self.nat.compilar_funcao(self.vm, &proto, args)?;
+        let (id, r, deps, escreve) = self.nat.compilar_funcao(self.vm, &proto, None, args)?;
+        self.escreve |= escreve;
         let p = Rc::as_ptr(&proto) as usize;
         self.deps.extend(deps);
         self.ids_metodos.insert((p, args.to_vec()), id);
@@ -1069,6 +1239,7 @@ impl Nativo {
             falhas_laco: Mapa::default(),
             rascunho: Vec::new(),
             vivos: Vec::new(),
+            vivas: Vec::new(),
             pendente: false,
             nomes: 0,
             formas: Vec::new(),
@@ -1117,8 +1288,9 @@ impl Nativo {
         &mut self,
         vm: &Vm,
         proto: &Rc<Proto>,
+        capturas: Option<&Rc<Closure>>,
         args: &[T],
-    ) -> Option<(FuncId, T, Deps)> {
+    ) -> Option<(FuncId, T, Deps, bool)> {
         // um vetor entra como a variável do parâmetro dele
         let args: Vec<T> = args
             .iter()
@@ -1129,13 +1301,23 @@ impl Nativo {
             })
             .collect();
         let args = &args[..];
-        let chave = (Rc::as_ptr(proto) as usize, args.to_vec());
+        let chave = (
+            capturas.map_or(Rc::as_ptr(proto) as usize, identidade),
+            args.to_vec(),
+        );
         match self.funcoes.get(&chave) {
-            Some(EstadoFuncao::Pronta(f)) => return Some((f.id, f.retorno, f.deps.clone())),
+            Some(EstadoFuncao::Pronta(f)) => {
+                return Some((f.id, f.retorno, f.deps.clone(), f.escreve))
+            }
             Some(EstadoFuncao::Falhou) => return None,
             Some(EstadoFuncao::Compilando { id, retorno }) => {
                 // só a recursão direta usa o tipo suposto
-                return (self.compilando.last() == Some(&chave)).then_some((*id, *retorno, vec![]));
+                return (self.compilando.last() == Some(&chave)).then_some((
+                    *id,
+                    *retorno,
+                    vec![],
+                    false,
+                ));
             }
             None => {}
         }
@@ -1161,11 +1343,14 @@ impl Nativo {
                 deps: Vec::new(),
                 ids: HashMap::new(),
                 ids_metodos: HashMap::new(),
+                capturas: capturas.cloned(),
+                escreve: false,
             };
             let mut an = Analisador::novo(proto, &mut s, true, locais.clone());
             let ok = an.analisar(0, Some(retorno));
-            let analise = std::mem::take(&mut an.a);
+            let mut analise = std::mem::take(&mut an.a);
             drop(an);
+            analise.escreve |= s.escreve;
             let (deps, ids, ids_metodos) = (s.deps, s.ids, s.ids_metodos);
             if ok.is_err() {
                 continue;
@@ -1215,19 +1400,24 @@ impl Nativo {
             let mut deps = deps;
             deps.sort_unstable();
             deps.dedup();
-            feito = Some((id, retorno, deps));
+            feito = Some((id, retorno, deps, analise.escreve));
             break;
         }
         self.compilando.pop();
         match &feito {
-            Some((id, retorno, deps)) => {
+            Some((id, retorno, deps, escreve)) => {
                 self.vivos.push(proto.clone());
+                if let Some(c) = capturas {
+                    // o endereço da closure identifica o código: fica viva
+                    self.vivas.push(c.clone());
+                }
                 self.funcoes.insert(
                     chave,
                     EstadoFuncao::Pronta(Pronta {
                         id: *id,
                         retorno: *retorno,
                         deps: deps.clone(),
+                        escreve: *escreve,
                         porta: None,
                         codigo: None,
                     }),
@@ -1361,7 +1551,8 @@ impl Nativo {
                         };
                         tipos_args.push(t);
                     }
-                    let Some((_, retorno, deps)) = self.compilar_funcao(vm, proto, &tipos_args)
+                    let Some((_, retorno, deps, _)) =
+                        self.compilar_funcao(vm, proto, None, &tipos_args)
                     else {
                         return sem_valor(self.desistir(proto));
                     };
@@ -1514,6 +1705,8 @@ impl Nativo {
             deps: Vec::new(),
             ids: HashMap::new(),
             ids_metodos: HashMap::new(),
+            capturas: None,
+            escreve: false,
         };
         let mut an = Analisador::novo(proto, &mut s, false, locais);
         let ok = an.analisar(alvo, None);
@@ -1726,22 +1919,45 @@ impl Acelerador for Nativo {
             Resposta::Nunca => return Ok(Resposta::Nunca),
         };
         let mut tipos = tipos_dos_argumentos(args);
+        let mut padrao = padrao_escalar(args);
         let mut ctx = Ctx::vazio();
         ctx.preparar(vm);
         std::mem::swap(&mut ctx.soltos, &mut self.soltos);
         let r = loop {
-            // os tipos mudaram, ou uma global de que o código depende
-            let t = tipos_dos_argumentos(args);
-            if t.is_none() || t != tipos || (!deps.is_empty() && !dependencias_valem(vm, &deps)) {
+            // os tipos mudaram (as globais de que o código depende não mudam
+            // aqui: nem a biblioteca nem o código nativo escrevem nelas)
+            let mesmo = match &padrao {
+                Some(p) => mesmo_padrao(p, args),
+                None => {
+                    let t = tipos_dos_argumentos(args);
+                    t.is_some() && t == tipos
+                }
+            };
+            if !mesmo || (!deps.is_empty() && !dependencias_valem(vm, &deps)) {
                 match self.resolver(vm, funcao, args) {
                     Resposta::Feito(x) => (codigo, retorno, deps) = x,
                     Resposta::Depois => break Ok(Resposta::Depois),
                     Resposta::Nunca => break Ok(Resposta::Nunca),
                 }
-                tipos = t;
+                tipos = tipos_dos_argumentos(args);
+                padrao = padrao_escalar(args);
             }
             let antes = ctx.contagem();
-            let v = match rodar(codigo, retorno, args, &mut ctx) {
+            let res = if padrao.is_some() {
+                // só números e lógicos: direto, sem passar por `rodar`
+                let mut buf = [0u64; 4];
+                for (b, a) in buf.iter_mut().zip(args.iter()) {
+                    *b = codificar(a);
+                }
+                if codigo(&mut ctx, buf.as_mut_ptr()) != 0 {
+                    Err(ctx.erro & 2 != 0)
+                } else {
+                    Ok(decodificar(buf[0], retorno))
+                }
+            } else {
+                rodar(codigo, retorno, args, &mut ctx)
+            };
+            let v = match res {
                 Ok(v) => v,
                 Err(campo) => {
                     // o interpretador refaz esta chamada do começo
@@ -1756,10 +1972,7 @@ impl Acelerador for Nativo {
             if ctx.eventos != 0 {
                 ctx.aplicar_eventos();
             }
-            if args
-                .iter()
-                .all(|a| matches!(a, Valor::Inteiro(_) | Valor::Real(_) | Valor::Logico(_)))
-            {
+            if padrao.is_some() {
                 // só números e lógicos: nada a soltar
                 // SAFETY: esses valores não têm destrutor.
                 unsafe { args.set_len(0) };
@@ -1773,6 +1986,13 @@ impl Acelerador for Nativo {
             }
             if let Err(e) = s.receber(v) {
                 break Err(e);
+            }
+            if let Some(p) = &padrao {
+                if let Some(l) = s.lote() {
+                    if lote_escalar(&mut ctx, codigo, retorno, p, l) {
+                        break Ok(Resposta::Feito(()));
+                    }
+                }
             }
             if !s.proximos(args) {
                 break Ok(Resposta::Feito(()));
