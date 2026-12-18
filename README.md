@@ -180,13 +180,14 @@ A lista completa, com o que ainda falta, está em [`docs/recursos.md`](docs/recu
   </picture>
 </p>
 
-Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens. O Gandr ganha do Python em 9 dos 11 e do Java em 8: laços, Fibonacci, ordenação, funções, métodos de objeto, dicionários e textos. O Java ainda é mais rápido onde o programa cria e solta muitos objetos (`coletor` e `estruturas`), e empata nos campos de objeto; é nisso que o trabalho continua.
+Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens. O Gandr ganha do Python e do Java em 9 dos 11: laços, Fibonacci, ordenação, funções, métodos e campos de objeto, dicionários e textos. Python e Java ainda são mais rápidos onde o programa cria e solta muitos objetos (`coletor` e `estruturas`).
 
 | | Gandr | Python 3.13 | Java 21 |
 |---|---:|---:|---:|
 | laço `enquanto` de 10 milhões de voltas | **18 ms** | 702 ms | 49 ms |
 | `fibonacci(30)` recursivo | **13 ms** | 101 ms | 42 ms |
 | métodos de objeto | **31 ms** | 145 ms | 44 ms |
+| campos de objeto | **29 ms** | 139 ms | 48 ms |
 | dicionários | **182 ms** | 362 ms | 186 ms |
 | textos | **77 ms** | 115 ms | 266 ms |
 

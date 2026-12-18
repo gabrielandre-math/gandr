@@ -172,6 +172,12 @@ pub struct Objeto {
     pub(crate) na_lista: std::cell::Cell<bool>,
 }
 
+impl Objeto {
+    /// Onde fica, dentro do objeto, a marca de quem já está na lista de
+    /// candidatos do coletor (o código nativo lê direto).
+    pub const DESLOCAMENTO_NA_LISTA: usize = std::mem::offset_of!(Objeto, na_lista);
+}
+
 impl std::fmt::Debug for Objeto {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "<{} #{}>", self.classe.nome, self.id)
@@ -277,6 +283,12 @@ pub struct Memo {
 pub struct Closure {
     pub proto: Rc<Proto>,
     pub capturas: Vec<Celula>,
+}
+
+impl Valor {
+    /// Etiqueta (o primeiro byte, pelo `repr(u8)`) de `Valor::Objeto`: a
+    /// posição dele na lista abaixo.
+    pub const ETIQUETA_OBJETO: u8 = 15;
 }
 
 #[derive(Debug, Clone)]
