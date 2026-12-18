@@ -789,3 +789,31 @@ fn dicionarios_nos_lacos() {
     );
     assert!(r.erro.is_none());
 }
+
+#[test]
+fn textos_nos_lacos() {
+    // textos montados por interpolação vão para um vetor; maiúsculo,
+    // minúsculo, começaCom, terminaCom e contém sobre textos emprestados e
+    // novos; caracteres de um texto com `em`; e texto acentuado
+    let r = conferir(
+        "var vs: texto[] = [];
+        para i de 1 ate 3000 { vs.adicionar(\"item ${i} ${'x'} ${\"fim\"}\"); }
+        var a = 0;
+        var b = 0;
+        var c = 0;
+        para cada p em vs {
+            se p.maiusculo().comecaCom(\"ITEM 1\") { a += 1; }
+            se \"n${p}\".minusculo().terminaCom(\"9 x fim\") { b += 1; }
+            se p.contem(\"77\") { c += 1; }
+        }
+        var acento: texto[] = [\"ação\", \"pé\", \"não\"];
+        var d = 0;
+        para cada p em acento { se p.maiusculo().contem(\"Ã\") { d += 1; } }
+        var vogais = 0;
+        para cada ch em \"programacao em gandr\" { se ch em \"aeiou\" { vogais += 1; } }
+        var s = \"\";
+        para i de 0 ate 2000 { s = s + \"ab\"; }
+        escreva(tamanho(vs), vs[41], a, b, c, d, vogais, tamanho(s));",
+    );
+    assert!(r.erro.is_none());
+}

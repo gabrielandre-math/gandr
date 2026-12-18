@@ -55,6 +55,17 @@ pub enum T {
     /// Num laço: um texto emprestado (de um vetor de textos que o laço não
     /// troca, ou da própria variável na entrada), sem contar referência.
     Txt,
+    /// Num laço: um caractere (o código do caractere em 64 bits).
+    Car,
+    /// Num laço: um texto novo, só da pilha (o código é o dono dele): sai
+    /// dela para um vetor, para uma chamada que o consome ou, numa saída,
+    /// para o interpretador.
+    TxtNovo,
+    /// Num laço: o iterador de `para cada` sobre um vetor de textos.
+    IterTxt,
+    /// Num laço: o iterador de `para cada` sobre um texto, já separado em
+    /// caracteres pelo interpretador.
+    IterCar,
     /// Tipo desconhecido ou que depende do caminho: não pode ser lido.
     Indef,
 }
@@ -105,7 +116,10 @@ impl T {
         matches!(self, T::Obj(_) | T::Mix(_))
     }
     pub fn iterador(self) -> bool {
-        matches!(self, T::IterVet(_) | T::IterObj(_))
+        matches!(
+            self,
+            T::IterVet(_) | T::IterObj(_) | T::IterCar | T::IterTxt
+        )
     }
     /// Classes possíveis de um objeto, em bits (zero se não cabe).
     pub fn mascara(self) -> u32 {
@@ -132,7 +146,7 @@ impl T {
     }
     /// Pode ficar numa variável?
     pub fn guardavel(self) -> bool {
-        matches!(self, T::Int | T::Real | T::Bool | T::Nulo)
+        matches!(self, T::Int | T::Real | T::Bool | T::Nulo | T::Car)
     }
 }
 
@@ -155,6 +169,11 @@ pub trait Contexto {
     /// estável dela (o endereço da closure).
     fn funcao_global(&self, g: u32) -> Option<usize>;
     /// O método embutido `m` de dicionário é `obter`?
+    /// `CHAMA_METODO m` num texto: 1 maiúsculo, 2 minúsculo, 3 começaCom,
+    /// 4 terminaCom, 5 contém (0: nenhum destes).
+    fn metodo_texto(&self, _m: u32) -> u8 {
+        0
+    }
     fn obter_de_dicionario(&self, _m: u32) -> bool {
         false
     }
@@ -205,6 +224,12 @@ pub struct Analise {
     pub despachos: HashMap<usize, (Vec<(u64, usize, Vec<T>)>, T)>,
     /// `v.adicionar(x)` num vetor de elementos do tipo de `x`.
     pub adicoes: BTreeSet<usize>,
+    /// Há textos novos na pilha em algum ponto (o código sai antes da
+    /// instrução que falha, devolvendo-os ao interpretador).
+    pub textos_novos: bool,
+    /// `CHAMA_METODO` de texto que o código faz: o modo (ver
+    /// [`Contexto::metodo_texto`]).
+    pub metodos_texto: HashMap<usize, u8>,
     /// Leituras e escritas de capturas: tipo, endereço e etiqueta.
     pub capturas: HashMap<usize, (T, usize, u8)>,
     /// A função (ou uma que ela chama) escreve em capturas: desfaz as
@@ -452,6 +477,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 let t = match self.proto.constantes.get(k as usize) {
                     Some(Constante::Inteiro(_)) => T::Int,
                     Some(Constante::Real(_)) => T::Real,
+                    Some(Constante::Texto(_)) if !self.funcao => T::Txt,
                     _ => nao!(),
                 };
                 e.pilha.push(t);
@@ -548,7 +574,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             Op::Pop => {
                 // descartar um objeto conta para o coletor no interpretador
                 let t = topo(&e, 0);
-                if t.objeto() || matches!(t, T::VetObj(..)) {
+                if t.objeto() || matches!(t, T::VetObj(..) | T::TxtNovo) {
                     nao!();
                 }
                 e.pilha.pop();
@@ -635,10 +661,61 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 self.a.guardas.insert(ip, (k, t));
                 segue!()
             }
+            Op::Interpolar(n)
+                if !self.funcao
+                    && e.pilha.len() >= n as usize
+                    && (0..n as usize)
+                        .all(|k| matches!(topo(&e, k), T::Int | T::Car | T::Txt | T::TxtNovo)) =>
+            {
+                e.pilha.truncate(e.pilha.len() - n as usize);
+                e.pilha.push(T::TxtNovo);
+                self.a.textos_novos = true;
+                segue!()
+            }
+            Op::ChamaMetodo(m, 0)
+                if !self.funcao
+                    && matches!(topo(&e, 0), T::Txt | T::TxtNovo)
+                    && matches!(self.ctx.metodo_texto(m), 1 | 2) =>
+            {
+                e.pilha.pop();
+                e.pilha.push(T::TxtNovo);
+                self.a.textos_novos = true;
+                self.a.metodos_texto.insert(ip, self.ctx.metodo_texto(m));
+                segue!()
+            }
+            Op::ChamaMetodo(m, 1)
+                if !self.funcao
+                    && e.pilha.len() >= 2
+                    && matches!(topo(&e, 1), T::Txt | T::TxtNovo)
+                    && matches!(topo(&e, 0), T::Txt | T::TxtNovo)
+                    && matches!(self.ctx.metodo_texto(m), 3..=5) =>
+            {
+                e.pilha.truncate(e.pilha.len() - 2);
+                e.pilha.push(T::Bool);
+                self.a.metodos_texto.insert(ip, self.ctx.metodo_texto(m));
+                segue!()
+            }
+            Op::ChamaMetodo(m, 1)
+                if !self.funcao
+                    && e.pilha.len() >= 2
+                    && matches!(topo(&e, 1), T::VetTxt(_))
+                    && matches!(topo(&e, 0), T::Txt | T::TxtNovo)
+                    && self.ctx.adicionar_em_vetor(m) =>
+            {
+                e.pilha.pop();
+                self.a.adicoes.insert(ip);
+                segue!()
+            }
+            Op::Em if e.pilha.len() >= 2 && topo(&e, 1) == T::Car && topo(&e, 0) == T::Txt => {
+                e.pilha.truncate(e.pilha.len() - 2);
+                e.pilha.push(T::Bool);
+                segue!()
+            }
             Op::IterInicio(slot) => {
                 let s = slot as usize;
                 let novo = match topo(&e, 0) {
                     T::Vet(_, el) => T::IterVet(el),
+                    T::VetTxt(_) => T::IterTxt,
                     T::VetObj(_, m) => T::IterObj(m),
                     _ => nao!(),
                 };
@@ -656,6 +733,8 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 }
                 let (el, tipo, seriais) = match self.var(&e, slot as usize).0 {
                     T::IterVet(el) => (el.tipo(), el as u32, vec![]),
+                    T::IterCar => (T::Car, 4, vec![]),
+                    T::IterTxt => (T::Txt, 5, vec![]),
                     T::IterObj(m) => {
                         let seriais = (0..32)
                             .filter(|k| m & (1 << k) != 0)
@@ -740,11 +819,17 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             }
             Op::Dup => {
                 let t = topo(&e, 0);
+                if t == T::TxtNovo {
+                    nao!();
+                }
                 e.pilha.push(t);
                 segue!()
             }
             Op::Dup2 => {
                 let (a, b) = (topo(&e, 1), topo(&e, 0));
+                if a == T::TxtNovo || b == T::TxtNovo {
+                    nao!();
+                }
                 e.pilha.push(a);
                 e.pilha.push(b);
                 segue!()
