@@ -1327,17 +1327,86 @@ function montarDesempenho() {
     botao.addEventListener('click', correr);
   }
 
-  if (movimentoReduzido) return;
-  // o 35 grande conta a partir de 1
-  const valor = $('.medida-grande .medida-valor');
-  const texto = valor.firstChild as Text;
-  const obj = { v: 1 };
-  gsap.to(obj, {
-    v: 35,
-    duration: 1.4,
-    ease: 'power2.out',
-    scrollTrigger: { trigger: valor, start: 'top 85%' },
-    onUpdate: () => (texto.data = String(Math.round(obj.v))),
+}
+
+// ------------------------------------------------------------------ VisuAlg
+
+// benchmarks/visualg (RESULTADOS.md, 17/12/2026): [VisuAlg (ms), Gandr (ms), VisuAlg / Gandr como na tabela].
+const CONTRA: [number, number, number][] = [
+  [39600, 11.6, 3410],
+  [24200, 9.1, 2660],
+  [30400, 20.3, 1500],
+];
+
+// A seção fica presa na tela e a rolagem anda o relógio do VisuAlg de 0 ao fim.
+// A raia do Gandr termina no primeiro pixel; o contador diz quantas vezes ele
+// rodaria o mesmo programa no tempo que já passou.
+function montarContra() {
+  const secao = document.querySelector<HTMLElement>('.contra');
+  if (!secao) return;
+  const tempo = $('.contra-tempo', secao);
+  const fioG = $('.raia-gandr .raia-fio', secao);
+  const fioV = $('.raia-visualg .raia-fio', secao);
+  const valorG = $('.raia-gandr .raia-valor', secao);
+  const valorV = $('.raia-visualg .raia-valor', secao);
+  const vezes = $('.contra-vezes', secao);
+  const abas = $$<HTMLButtonElement>('[data-contra]', secao);
+  const num = (n: number, casas: number) =>
+    n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  let atual = 0;
+  let progresso = 1;
+
+  const mostrar = () => {
+    const [v, g, razao] = CONTRA[atual];
+    const t = progresso * v;
+    tempo.innerHTML = `${num(t / 1000, 1)}<small> s</small>`;
+    gsap.set(fioV, { scaleX: progresso });
+    gsap.set(fioG, { scaleX: Math.min(1, t / g) });
+    valorG.textContent = `${num(g, 1)} ms`;
+    valorV.textContent = progresso >= 1 ? `${num(v / 1000, 1)} s` : 'rodando';
+    secao.classList.toggle('contra-fim', progresso >= 1);
+    vezes.textContent = Math.round(progresso * razao).toLocaleString('pt-BR');
+  };
+
+  for (const aba of abas) {
+    aba.addEventListener('click', () => {
+      atual = Number(aba.dataset.contra);
+      for (const b of abas) b.setAttribute('aria-selected', String(b === aba));
+      mostrar();
+    });
+  }
+
+  if (movimentoReduzido) {
+    mostrar();
+    return;
+  }
+  progresso = 0;
+  mostrar();
+  const mm = gsap.matchMedia();
+  mm.add('(min-width: 861px)', () => {
+    ScrollTrigger.create({
+      trigger: $('.contra-palco', secao),
+      start: 'top top',
+      end: '+=160%',
+      pin: true,
+      scrub: 0.4,
+      onUpdate: (st) => {
+        progresso = st.progress;
+        mostrar();
+      },
+    });
+  });
+  mm.add('(max-width: 860px)', () => {
+    ScrollTrigger.create({
+      trigger: $('.pista', secao),
+      start: 'top 85%',
+      end: 'top 25%',
+      scrub: 0.4,
+      onUpdate: (st) => {
+        progresso = st.progress;
+        mostrar();
+      },
+    });
   });
 }
 
@@ -1424,6 +1493,7 @@ montarHistoria();
 montarLado();
 montarFerramentas();
 montarComandos();
+montarContra();
 montarDesempenho();
 montarComparacao();
 prepararEntradas();

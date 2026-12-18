@@ -1,4 +1,0 @@
-var nomes=["Ana","Bia"];
-para cada n em nomes{
-escreva( "Olá, "+n );
-}
