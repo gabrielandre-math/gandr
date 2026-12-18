@@ -8,17 +8,17 @@ from pathlib import Path
 
 # programa, Python, Java, Gandr (ms), em ordem de Gandr / Python
 MEDIDAS = [
-    ("laco_enquanto", 702, 49, 18),
-    ("laco_numerico", 578, 49, 19),
-    ("fibonacci", 101, 42, 13),
-    ("ordenacao", 442, 107, 90),
-    ("poo_metodos", 145, 44, 31),
-    ("poo_campos", 139, 48, 29),
-    ("funcoes", 149, 120, 71),
-    ("dicionarios", 362, 186, 182),
-    ("textos", 115, 266, 77),
-    ("coletor", 195, 77, 338),
-    ("estruturas", 145, 118, 356),
+    ("laco_enquanto", 742, 45, 17),
+    ("laco_numerico", 628, 47, 16),
+    ("fibonacci", 97, 39, 13),
+    ("ordenacao", 428, 107, 86),
+    ("poo_campos", 107, 41, 27),
+    ("poo_metodos", 114, 40, 32),
+    ("dicionarios", 334, 174, 154),
+    ("funcoes", 128, 120, 74),
+    ("textos", 113, 251, 71),
+    ("coletor", 220, 68, 238),
+    ("estruturas", 118, 131, 302),
 ]
 
 TEMAS = {
