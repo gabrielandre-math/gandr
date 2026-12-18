@@ -391,6 +391,16 @@ impl Dic {
         self.indice.contains_key(k)
     }
 
+    /// A posição da entrada da chave `k` em `entradas`.
+    pub fn posicao(&self, k: &Chave) -> Option<usize> {
+        self.indice.get(k).copied()
+    }
+
+    /// O lugar do valor da chave `k`, para trocar sem montar outra chave.
+    pub fn valor_mut(&mut self, k: &Chave) -> Option<&mut Valor> {
+        self.indice.get(k).map(|i| &mut self.entradas[*i].1)
+    }
+
     pub fn inserir(&mut self, k: Chave, chave: Valor, valor: Valor) {
         match self.indice.get(&k) {
             Some(i) => self.entradas[*i].1 = valor,
