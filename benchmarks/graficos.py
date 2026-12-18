@@ -1,6 +1,6 @@
 """Gera os gráficos de desempenho do README em assets/graficos/.
 
-Os números vêm da tabela "Coleções e objetos mais baratos (17/12/2026)" de
+Os números vêm da tabela "Coleções e objetos mais baratos (18/12/2026)" de
 RESULTADOS.md (menor tempo de 5 rodadas, em ms). Uso: python3 benchmarks/graficos.py
 """
 
@@ -8,17 +8,17 @@ from pathlib import Path
 
 # programa, Python, Java, Gandr (ms), em ordem de Gandr / Python
 MEDIDAS = [
-    ("laco_numerico", 956, 51, 26),
-    ("laco_enquanto", 895, 58, 25),
-    ("fibonacci", 130, 44, 14),
-    ("ordenacao", 645, 143, 353),
-    ("estruturas", 643, 146, 452),
-    ("poo_metodos", 202, 56, 174),
-    ("poo_campos", 209, 62, 252),
-    ("funcoes", 192, 136, 239),
-    ("dicionarios", 559, 245, 757),
-    ("textos", 155, 384, 224),
-    ("coletor", 301, 104, 461),
+    ("laco_enquanto", 770, 42, 22),
+    ("laco_numerico", 677, 40, 21),
+    ("fibonacci", 103, 38, 11),
+    ("poo_metodos", 143, 40, 37),
+    ("poo_campos", 139, 41, 54),
+    ("ordenacao", 495, 115, 284),
+    ("funcoes", 146, 111, 171),
+    ("coletor", 246, 65, 401),
+    ("textos", 111, 254, 190),
+    ("dicionarios", 368, 154, 671),
+    ("estruturas", 141, 108, 395),
 ]
 
 TEMAS = {

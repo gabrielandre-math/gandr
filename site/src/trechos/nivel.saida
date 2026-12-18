@@ -4,7 +4,7 @@ erro[E2050]: recursão não faz parte de Algoritmos 1
 5 |     retorna n * fatorial(n - 1);
   |                 ^^^^^^^^ recurso de Algoritmos 2
   |
-  = explicação: o arquivo declara `#nível algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
+  = explicação: o arquivo declara `#nivel algoritmos1`; recursão existe no Gandr e faz parte de Algoritmos 2
   = saiba mais: gandr explicar E2050
 
 1 erro encontrado; o programa não foi executado.
