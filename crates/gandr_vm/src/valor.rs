@@ -121,10 +121,15 @@ impl ClasseRt {
     /// Método de instância pelo nome; aceita o nome com ou sem acento.
     pub fn metodo(&self, nome: &str) -> Option<&Valor> {
         self.metodos.get(nome).or_else(|| {
+            // sem acentos, um nome ASCII fica igual: se ele não achou pelo
+            // nome, só um nome acentuado pode ser o mesmo
+            let todos_ascii = nome.is_ascii();
             let alvo = gandr_diagnosticos::sem_acentos(nome);
             self.metodos
                 .iter()
-                .find(|(k, _)| gandr_diagnosticos::sem_acentos(k) == alvo)
+                .find(|(k, _)| {
+                    !(todos_ascii && k.is_ascii()) && gandr_diagnosticos::sem_acentos(k) == alvo
+                })
                 .map(|(_, v)| v)
         })
     }
@@ -177,10 +182,52 @@ impl std::fmt::Debug for Objeto {
 /// ligada longa não estoura a pilha do Rust ao ser liberada.
 impl Drop for Objeto {
     fn drop(&mut self) {
-        let campos = std::mem::take(self.campos.get_mut());
+        let mut campos = std::mem::take(self.campos.get_mut());
         if campos.iter().any(|c| c.endereco().is_some()) {
-            crate::memoria::soltar_todos(campos);
+            crate::memoria::soltar_todos_de(&mut campos);
         }
+        devolver_campos(campos);
+    }
+}
+
+/// Até quantos campos a memória dos objetos que saem é guardada para os
+/// próximos (por número de campos), e quantos vetores de cada tamanho.
+const CAMPOS_MAX: usize = 8;
+const LIVRES_MAX: usize = 4096;
+
+thread_local! {
+    static CAMPOS_LIVRES: RefCell<[Vec<Vec<Valor>>; CAMPOS_MAX + 1]> =
+        RefCell::new(Default::default());
+}
+
+/// Os campos de um objeto novo (todos nulos), com a memória de um objeto
+/// que já saiu quando há: criar e soltar objetos num laço deixa de pedir e
+/// devolver memória ao sistema a cada volta.
+pub fn campos_novos(n: usize) -> Vec<Valor> {
+    if (1..=CAMPOS_MAX).contains(&n) {
+        let v = CAMPOS_LIVRES
+            .try_with(|l| l.try_borrow_mut().ok().and_then(|mut l| l[n].pop()))
+            .ok()
+            .flatten();
+        if let Some(mut v) = v {
+            v.resize(n, Valor::Nulo);
+            return v;
+        }
+    }
+    vec![Valor::Nulo; n]
+}
+
+fn devolver_campos(mut v: Vec<Valor>) {
+    v.clear();
+    let c = v.capacity();
+    if (1..=CAMPOS_MAX).contains(&c) {
+        let _ = CAMPOS_LIVRES.try_with(|l| {
+            if let Ok(mut l) = l.try_borrow_mut() {
+                if l[c].len() < LIVRES_MAX {
+                    l[c].push(v);
+                }
+            }
+        });
     }
 }
 

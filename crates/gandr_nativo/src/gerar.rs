@@ -1418,7 +1418,9 @@ impl Gerador<'_, '_> {
                 let (x, tx) = self.ler(e, h - 2);
                 let (y, ty) = self.ler(e, h - 1);
                 let igual = op == Op::Igual;
-                let r = if (tx == T::Int && ty == T::Int) || (tx == T::Bool && ty == T::Bool) {
+                let r = if tx == T::Nulo || ty == T::Nulo {
+                    self.b.ins().iconst(types::I8, (!igual) as i64)
+                } else if (tx == T::Int && ty == T::Int) || (tx == T::Bool && ty == T::Bool) {
                     let cc = if igual { IntCC::Equal } else { IntCC::NotEqual };
                     self.b.ins().icmp(cc, x, y)
                 } else {
