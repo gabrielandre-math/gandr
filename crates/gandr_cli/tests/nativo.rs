@@ -756,3 +756,36 @@ fn closures_que_capturam_variaveis() {
     );
     assert!(r.erro.is_none());
 }
+
+#[test]
+fn dicionarios_nos_lacos() {
+    // leitura, escrita e `obter` com chaves inteiras e de texto (vindas de
+    // um vetor de textos); a chave ausente e o valor de outro tipo saem
+    // para o interpretador no meio do laço
+    let r = conferir(
+        "var q: dicionario<inteiro, inteiro> = {};
+        para i de 0 ate 3000 { q[i] = i * i; }
+        var s = 0;
+        para i de 0 ate 3000 { s = s + q[i] % 1000; }
+        var m: dicionario<inteiro, real> = {};
+        para i de 0 ate 500 { m[i % 50] = m.obter(i % 50, 0.5) + 1.25; }
+        var c: dicionario<texto, inteiro> = {};
+        var ps = [\"sol\", \"mar\", \"ceu\", \"rio\"];
+        var p = \"\";
+        para i de 0 ate 4000 {
+            p = ps[(i * 7 + i / 3) % 4];
+            c[p] = c.obter(p, 0) + 1;
+        }
+        var erros = 0;
+        var t = 0;
+        tente {
+            para i de 0 ate 5000 { t = t + q[i]; }
+        } pegue (falha) { erros += 1; }
+        var x: dicionario<inteiro, qualquer> = {};
+        para i de 0 ate 300 {
+            se i == 200 { x[i] = \"texto\"; } senao { x[i] = i; }
+        }
+        escreva(s, tamanho(q), m[3], c[\"sol\"], c[\"rio\"], p, t, erros, tamanho(x), x[200]);",
+    );
+    assert!(r.erro.is_none());
+}
