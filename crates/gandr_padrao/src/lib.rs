@@ -881,8 +881,22 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             ))
         },
         (Texto, "vazio") => |_, a| Ok(Valor::Logico(texto(a, 0)?.is_empty())),
-        (Texto, "maiusculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_uppercase())),
-        (Texto, "minusculo") => |_, a| Ok(v_texto(texto(a, 0)?.to_lowercase())),
+        (Texto, "maiusculo") => |_, a| {
+            let t = texto(a, 0)?;
+            Ok(if t.is_ascii() {
+                Valor::Texto(Txt::de_ascii(&t, |b| b.to_ascii_uppercase()))
+            } else {
+                v_texto(t.to_uppercase())
+            })
+        },
+        (Texto, "minusculo") => |_, a| {
+            let t = texto(a, 0)?;
+            Ok(if t.is_ascii() {
+                Valor::Texto(Txt::de_ascii(&t, |b| b.to_ascii_lowercase()))
+            } else {
+                v_texto(t.to_lowercase())
+            })
+        },
         (Texto, "aparar") => |_, a| Ok(v_texto(texto(a, 0)?.trim())),
         (Texto, "dividir") => |_, a| {
             let t = texto(a, 0)?;
@@ -1134,6 +1148,20 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 None => ", ".into(),
             };
             let v = vetor(a, 0)?;
+            // só números, textos e afins: direto do vetor, sem copiá-lo
+            {
+                let itens = v.borrow();
+                let mut s = String::with_capacity(itens.len() * (sep.len() + 8));
+                let simples = itens.iter().enumerate().all(|(i, x)| {
+                    if i > 0 {
+                        s.push_str(&sep);
+                    }
+                    gandr_vm::valor::exibir_simples_em(&mut s, x)
+                });
+                if simples {
+                    return Ok(v_texto(s));
+                }
+            }
             let itens = v.borrow().clone();
             let mut s = String::new();
             for (i, x) in itens.iter().enumerate() {

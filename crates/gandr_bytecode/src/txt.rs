@@ -7,7 +7,7 @@
 //! contagem, comparar e espalhar olham o texto, e o tipo não atravessa
 //! threads.
 
-use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
+use std::alloc::{alloc, dealloc, handle_alloc_error, realloc, Layout};
 use std::borrow::Borrow;
 use std::cell::Cell;
 use std::fmt;
@@ -21,6 +21,8 @@ use std::rc::Rc;
 struct Cabeca {
     contagem: Cell<usize>,
     tamanho: usize,
+    /// Quantos bytes cabem no bloco (só cresce em [`Txt::acrescentar`]).
+    capacidade: usize,
 }
 
 /// Texto imutável compartilhado, num ponteiro só.
@@ -60,6 +62,7 @@ impl Txt {
             p.write(Cabeca {
                 contagem: Cell::new(1),
                 tamanho: n,
+                capacidade: n,
             });
             let mut d = (p as *mut u8).add(inicio);
             for parte in partes {
@@ -97,6 +100,92 @@ impl Txt {
     #[inline]
     pub fn ptr_eq(a: &Txt, b: &Txt) -> bool {
         a.p == b.p
+    }
+
+    /// Um texto novo com os bytes de `s` (só ASCII) trocados por `f`, que
+    /// leva ASCII em ASCII (`maiúsculo` e `minúsculo` de texto ASCII), numa
+    /// cópia só.
+    pub fn de_ascii(s: &str, f: fn(u8) -> u8) -> Txt {
+        assert!(s.is_ascii());
+        let t = Txt::novo(s);
+        let inicio = std::mem::size_of::<Cabeca>();
+        // SAFETY: o bloco é novo e só deste `Txt`; os bytes ASCII trocados
+        // por ASCII continuam UTF-8 (conferido abaixo nos testes).
+        unsafe {
+            let b = std::slice::from_raw_parts_mut((t.p.as_ptr() as *mut u8).add(inicio), s.len());
+            for x in b.iter_mut() {
+                *x = f(*x);
+            }
+            debug_assert!(b.is_ascii());
+        }
+        t
+    }
+
+    /// Põe `s` no fim do texto sem copiar o que já estava, quando este é o
+    /// único `Txt` do bloco (ninguém mais vê a mudança). O bloco cresce
+    /// dobrando, como um `String`, e `s = s + x` num laço deixa de copiar o
+    /// texto inteiro a cada volta. Devolve falso, sem mudar nada, quando o
+    /// bloco é compartilhado.
+    pub fn acrescentar(t: &mut Txt, s: &str) -> bool {
+        let c = t.cabeca();
+        if c.contagem.get() != 1 {
+            return false;
+        }
+        let (n, cap) = (c.tamanho, c.capacidade);
+        let total = n.checked_add(s.len()).expect("texto grande demais");
+        if total > cap {
+            let nova = total.max(cap.saturating_mul(2)).max(16);
+            let (velha, _) = forma(cap);
+            let (l, _) = forma(nova);
+            // SAFETY: o bloco veio de `alloc`/`realloc` com a forma `velha`
+            // (mesmo alinhamento), e `l.size()` é maior que zero.
+            let p = unsafe { realloc(t.p.as_ptr() as *mut u8, velha, l.size()) } as *mut Cabeca;
+            if p.is_null() {
+                handle_alloc_error(l);
+            }
+            // SAFETY: `realloc` manteve a cabeça e os bytes.
+            unsafe {
+                (*p).capacidade = nova;
+                t.p = NonNull::new_unchecked(p);
+            }
+        }
+        let inicio = std::mem::size_of::<Cabeca>();
+        // SAFETY: o bloco é só deste `Txt`, cabem `total` bytes depois da
+        // cabeça, e texto UTF-8 seguido de texto UTF-8 é UTF-8.
+        unsafe {
+            let p = t.p.as_ptr();
+            let d = (p as *mut u8).add(inicio + n);
+            std::ptr::copy_nonoverlapping(s.as_ptr(), d, s.len());
+            (*p).tamanho = total;
+        }
+        true
+    }
+
+    /// Troca no lugar os bytes de um texto ASCII por `f` (que leva ASCII em
+    /// ASCII), quando este é o único `Txt` do bloco. Devolve falso, sem
+    /// mudar nada, quando o bloco é compartilhado ou o texto não é ASCII.
+    pub fn ascii_no_lugar(t: &mut Txt, f: fn(u8) -> u8) -> bool {
+        if t.cabeca().contagem.get() != 1 || !t.as_str().is_ascii() {
+            return false;
+        }
+        let n = t.cabeca().tamanho;
+        let inicio = std::mem::size_of::<Cabeca>();
+        // SAFETY: o bloco é só deste `Txt`; ASCII trocado por ASCII segue
+        // UTF-8.
+        unsafe {
+            let b = std::slice::from_raw_parts_mut((t.p.as_ptr() as *mut u8).add(inicio), n);
+            for x in b.iter_mut() {
+                *x = f(*x);
+            }
+        }
+        true
+    }
+
+    /// Entrega o bloco como número, sem soltar: o dono passa a ser quem
+    /// guarda o endereço (que volta a ser `Txt` por
+    /// `ManuallyDrop::into_inner(Txt::emprestado(e))`).
+    pub fn em_endereco(t: Txt) -> usize {
+        Txt::endereco(&std::mem::ManuallyDrop::new(t))
     }
 
     /// Quantos `Txt` seguram este bloco.
@@ -151,7 +240,7 @@ impl Drop for Txt {
         let n = c.get() - 1;
         c.set(n);
         if n == 0 {
-            let (l, _) = forma(self.cabeca().tamanho);
+            let (l, _) = forma(self.cabeca().capacidade);
             // SAFETY: era a última referência; o bloco veio de `alloc(l)`.
             unsafe { dealloc(self.p.as_ptr() as *mut u8, l) }
         }
@@ -376,6 +465,21 @@ mod testes {
         assert_eq!(Txt::default().len(), 0);
         let (a, b) = (Txt::from("a"), Txt::from("b"));
         assert!(a < b);
+    }
+
+    #[test]
+    fn acrescenta_no_lugar_so_sem_outros_donos() {
+        let mut a = Txt::from("ab");
+        for i in 0..100 {
+            assert!(Txt::acrescentar(&mut a, &i.to_string()));
+        }
+        let esperado: String = std::iter::once("ab".to_string())
+            .chain((0..100).map(|i| i.to_string()))
+            .collect();
+        assert_eq!(&*a, esperado);
+        let b = a.clone();
+        assert!(!Txt::acrescentar(&mut a, "x"));
+        assert_eq!(a, b);
     }
 
     #[test]

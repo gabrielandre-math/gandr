@@ -910,9 +910,39 @@ pub(crate) extern "C" fn proximo_iter(
     let Ok(mut it) = it.try_borrow_mut() else {
         return 0;
     };
+    if let (Iterador::Lista(v, i), 4) = (&mut *it, tipo) {
+        return match v.get(*i) {
+            None => {
+                *i += 1;
+                2
+            }
+            Some(Valor::Caractere(c)) => {
+                ctx.tmp = *c as u64;
+                *i += 1;
+                1
+            }
+            _ => 0,
+        };
+    }
     let Iterador::Vetor(v, i) = &mut *it else {
         return 0;
     };
+    if tipo == 5 {
+        let Ok(v2) = v.try_borrow() else {
+            return 0;
+        };
+        let r = match v2.get(*i) {
+            None => 2,
+            Some(Valor::Texto(t)) => {
+                ctx.tmp = Txt::endereco(t) as u64;
+                1
+            }
+            _ => return 0,
+        };
+        drop(v2);
+        *i += 1;
+        return r;
+    }
     let bits = {
         let Ok(v) = v.try_borrow() else {
             return 0;
@@ -941,6 +971,93 @@ pub(crate) extern "C" fn proximo_iter(
         }
         None => 2,
     }
+}
+
+/// `c em t`: o texto `t` (endereço de um [`Txt`] vivo) tem o caractere `c`?
+pub(crate) extern "C" fn texto_tem_car(t: u64, c: u64) -> u8 {
+    // SAFETY: o texto é o de uma constante ou variável viva enquanto o
+    // código roda.
+    let t = unsafe { Txt::emprestado(t as usize) };
+    char::from_u32(c as u32).is_some_and(|c| t.contains(c)) as u8
+}
+
+/// Um texto que o código nativo segura: emprestado (`dono` 0) ou dele
+/// (`dono` 1, solto aqui quando sai de vez).
+fn texto_de(x: u64, dono: u64) -> Txt {
+    // SAFETY: emprestado, é o de uma variável, constante ou vetor vivo; dono,
+    // veio de `Txt::em_endereco` e só o código o tem.
+    let t = unsafe { Txt::emprestado(x as usize) };
+    if dono != 0 {
+        std::mem::ManuallyDrop::into_inner(t)
+    } else {
+        Txt::clone(&t)
+    }
+}
+
+/// `INTERPOLAR n` com partes que o código tem: `partes` traz `n` pares
+/// (bits, tipo), tipo 0 inteiro, 1 texto emprestado, 2 texto dele, 3
+/// caractere. Devolve o texto novo (dono: o código).
+pub(crate) extern "C" fn interpolar_nativo(partes: *const u64, n: u64) -> u64 {
+    // SAFETY: o código guardou `2 n` números numa área da sua pilha.
+    let p = unsafe { std::slice::from_raw_parts(partes, 2 * n as usize) };
+    let mut s = String::with_capacity(32);
+    for par in p.chunks_exact(2) {
+        match par[1] {
+            0 => gandr_vm::valor::escrever_inteiro(&mut s, par[0] as i64),
+            3 => s.push(char::from_u32(par[0] as u32).unwrap_or('\0')),
+            d => s.push_str(&texto_de(par[0], (d == 2) as u64)),
+        }
+    }
+    Txt::em_endereco(Txt::novo(&s)) as u64
+}
+
+/// `t.maiusculo()` (`modo` 1) ou `t.minusculo()` (2) para o código nativo;
+/// um texto dele ASCII e sem outros donos troca no lugar.
+pub(crate) extern "C" fn texto_caixa(t: u64, dono: u64, modo: u64) -> u64 {
+    let f: fn(u8) -> u8 = if modo == 1 {
+        |b| b.to_ascii_uppercase()
+    } else {
+        |b| b.to_ascii_lowercase()
+    };
+    let mut t = texto_de(t, dono);
+    if dono != 0 && Txt::ascii_no_lugar(&mut t, f) {
+        return Txt::em_endereco(t) as u64;
+    }
+    let novo = if t.is_ascii() {
+        Txt::de_ascii(&t, f)
+    } else if modo == 1 {
+        Txt::novo(&t.to_uppercase())
+    } else {
+        Txt::novo(&t.to_lowercase())
+    };
+    Txt::em_endereco(novo) as u64
+}
+
+/// `a.comecaCom(b)` (`modo` 3), `terminaCom` (4) e `contem` (5) para o
+/// código nativo; solta os textos que são dele.
+pub(crate) extern "C" fn texto_teste(a: u64, da: u64, b: u64, db: u64, modo: u64) -> u8 {
+    let (a, b) = (texto_de(a, da), texto_de(b, db));
+    (match modo {
+        3 => a.starts_with(&*b),
+        4 => a.ends_with(&*b),
+        _ => a.contains(&*b),
+    }) as u8
+}
+
+/// `vet.adicionar(t)` de um texto para o código nativo: 1, ou 0 sem mexer em
+/// nada (nem no texto) se o vetor está emprestado.
+pub(crate) extern "C" fn adicionar_texto(
+    vet: *const RefCell<gandr_vm::Lista>,
+    t: u64,
+    dono: u64,
+) -> u32 {
+    // SAFETY: como em `ler_elemento`.
+    let vet = unsafe { &*vet };
+    let Ok(mut v) = vet.try_borrow_mut() else {
+        return 0;
+    };
+    v.push(Valor::Texto(texto_de(t, dono)));
+    1
 }
 
 /// `ITER_INICIO` sobre um vetor: o iterador novo (o endereço). O último que
@@ -1003,6 +1120,7 @@ fn tipo_de(v: &Valor) -> T {
         Valor::Real(_) => T::Real,
         Valor::Logico(_) => T::Bool,
         Valor::Nulo => T::Nulo,
+        Valor::Caractere(_) => T::Car,
         _ => T::Indef,
     }
 }
@@ -1047,10 +1165,16 @@ fn confere(t: T, v: &Valor, serial: u64) -> bool {
         T::Obj(_) => {
             matches!(v, Valor::Objeto(o) if o.variante.is_none() && o.classe.serial == serial)
         }
-        T::IterVet(_) | T::IterObj(_) => match v {
+        T::IterVet(_) | T::IterObj(_) | T::IterTxt => match v {
             Valor::Iter(it) => it
                 .try_borrow()
                 .is_ok_and(|it| matches!(*it, Iterador::Vetor(..))),
+            _ => false,
+        },
+        T::IterCar => match v {
+            Valor::Iter(it) => it
+                .try_borrow()
+                .is_ok_and(|it| matches!(*it, Iterador::Lista(..))),
             _ => false,
         },
         _ => t == tipo_de(v),
@@ -1067,6 +1191,7 @@ fn codificar(v: &Valor) -> u64 {
         Valor::Iter(it) => Rc::as_ptr(it) as u64,
         Valor::Dicionario(d) => Rc::as_ptr(d) as u64,
         Valor::Texto(t) => Txt::endereco(t) as u64,
+        Valor::Caractere(c) => *c as u64,
         _ => 0,
     }
 }
@@ -1084,7 +1209,8 @@ fn decodificar(x: u64, t: T) -> Valor {
             Rc::increment_strong_count(p);
             Valor::Objeto(Rc::from_raw(p))
         },
-        T::IterVet(_) | T::IterObj(_) => unsafe {
+        T::Car => Valor::Caractere(char::from_u32(x as u32).unwrap_or('\0')),
+        T::IterVet(_) | T::IterObj(_) | T::IterCar | T::IterTxt => unsafe {
             let p = x as *const RefCell<Iterador>;
             Rc::increment_strong_count(p);
             Valor::Iter(Rc::from_raw(p))
@@ -1092,6 +1218,11 @@ fn decodificar(x: u64, t: T) -> Valor {
         // SAFETY: um texto no código é o de uma variável ou de um vetor de
         // textos que o laço não troca, vivo até aqui.
         T::Txt => Valor::Texto(Txt::clone(&*unsafe { Txt::emprestado(x as usize) })),
+        // SAFETY: um texto novo no código veio de `Txt::em_endereco` e é só
+        // dele: passa ao interpretador.
+        T::TxtNovo => Valor::Texto(std::mem::ManuallyDrop::into_inner(unsafe {
+            Txt::emprestado(x as usize)
+        })),
         _ => Valor::Nulo,
     }
 }
@@ -1313,6 +1444,16 @@ impl Contexto for Sessao<'_> {
     }
     fn obter_de_dicionario(&self, m: u32) -> bool {
         self.vm.metodo_embutido(5, m).is_some_and(|n| n == "obter")
+    }
+    fn metodo_texto(&self, m: u32) -> u8 {
+        match self.vm.metodo_embutido(0, m) {
+            Some("maiusculo") => 1,
+            Some("minusculo") => 2,
+            Some("comecaCom") => 3,
+            Some("terminaCom") => 4,
+            Some("contem" | "inclui") => 5,
+            _ => 0,
+        }
     }
     fn tipo_global(&mut self, g: u32) -> T {
         match self.vm.globais.get(g as usize) {
@@ -1822,15 +1963,29 @@ impl Nativo {
                 let Ok(it) = it.try_borrow() else {
                     return T::Indef;
                 };
-                let Iterador::Vetor(vet, _) = &*it else {
-                    return T::Indef;
+                let vet = match &*it {
+                    Iterador::Vetor(vet, _) => vet,
+                    Iterador::Lista(itens, k) => {
+                        return match itens.get(*k) {
+                            Some(Valor::Caractere(_)) => T::IterCar,
+                            _ => T::Indef,
+                        }
+                    }
+                    _ => return T::Indef,
                 };
                 let t = match vet.try_borrow() {
+                    Ok(itens)
+                        if !itens.is_empty()
+                            && itens.iter().all(|x| matches!(x, Valor::Texto(_))) =>
+                    {
+                        T::VetTxt(i as u32)
+                    }
                     Ok(itens) => tipo_de_lista(&itens, i),
                     Err(_) => return T::Indef,
                 };
                 match t {
                     T::Vet(_, el) => T::IterVet(el),
+                    T::VetTxt(_) => T::IterTxt,
                     _ => self.mascara(vet).map_or(T::Indef, T::IterObj),
                 }
             }

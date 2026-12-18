@@ -1795,7 +1795,40 @@ impl Vm {
                 | Op::DeslEsq
                 | Op::DeslDir => {
                     let b = self.pop();
-                    let a = self.pop();
+                    let mut a = self.pop();
+                    // `s = s + x` com textos: quando a próxima instrução
+                    // guarda o resultado na mesma variável de onde `a` veio,
+                    // a variável solta o texto antes da hora e ele cresce no
+                    // lugar, sem copiar tudo de novo (o interpretador faz
+                    // as mesmas contas; só a cópia some).
+                    if op == Op::Soma && self.observador.is_none() {
+                        if let (Valor::Texto(x), Valor::Texto(y)) = (&mut a, &b) {
+                            if ip < rapido_len {
+                                // SAFETY: a mesma conta da leitura acima, com
+                                // a posição conferida aqui.
+                                let prox = unsafe { *rapido_ptr.add(ip) };
+                                let lugar = match prox {
+                                    Ins::Op(Op::GuardaLocal(i)) => {
+                                        self.pilha.get_mut(base + i as usize)
+                                    }
+                                    Ins::Op(Op::GuardaGlobal(i)) => {
+                                        self.globais.get_mut(i as usize)
+                                    }
+                                    _ => None,
+                                };
+                                if let Some(l) = lugar {
+                                    if matches!(l, Valor::Texto(t) if Txt::ptr_eq(t, x)) {
+                                        rapido::largar(std::mem::replace(l, Valor::Nulo));
+                                    }
+                                }
+                                if Txt::acrescentar(x, y) {
+                                    rapido::largar(b);
+                                    self.pilha.push(a);
+                                    continue;
+                                }
+                            }
+                        }
+                    }
                     // caminhos rápidos para inteiros e reais
                     if let (Valor::Inteiro(x), Valor::Inteiro(y)) = (&a, &b) {
                         if let Some(r) = rapido::conta_inteiros(op, *x, *y) {
@@ -2224,16 +2257,47 @@ impl Vm {
                             }
                         }
                     }
-                    let args = self.pilha.split_off(inicio);
-                    salvar!();
-                    self.span_atual = proto.spans[ip - 1];
                     let g = self.metodos[idx].f;
-                    let r = g(self, &args);
-                    self.invalidar_eventos();
-                    let r = tentar!(r);
-                    self.pilha.push(r);
-                    for a in args {
-                        memoria::soltar(a);
+                    let total = n + 1;
+                    if total <= 4 {
+                        // até quatro valores: os argumentos saem da pilha
+                        // para um vetor fixo na pilha do Rust, sem alocar
+                        let mut buf: [std::mem::MaybeUninit<Valor>; 4] =
+                            [const { std::mem::MaybeUninit::uninit() }; 4];
+                        // SAFETY: os `total` valores do topo passam para
+                        // `buf` (a pilha encolhe sem soltá-los) e são soltos
+                        // uma vez cada, logo depois da chamada.
+                        let r = unsafe {
+                            std::ptr::copy_nonoverlapping(
+                                self.pilha.as_ptr().add(inicio),
+                                buf.as_mut_ptr() as *mut Valor,
+                                total,
+                            );
+                            self.pilha.set_len(inicio);
+                            salvar!();
+                            self.span_atual = proto.spans[ip - 1];
+                            let args =
+                                std::slice::from_raw_parts(buf.as_ptr() as *const Valor, total);
+                            let r = g(self, args);
+                            for a in &buf[..total] {
+                                memoria::soltar(a.assume_init_read());
+                            }
+                            r
+                        };
+                        self.invalidar_eventos();
+                        let r = tentar!(r);
+                        self.pilha.push(r);
+                    } else {
+                        let args = self.pilha.split_off(inicio);
+                        salvar!();
+                        self.span_atual = proto.spans[ip - 1];
+                        let r = g(self, &args);
+                        self.invalidar_eventos();
+                        let r = tentar!(r);
+                        self.pilha.push(r);
+                        for a in args {
+                            memoria::soltar(a);
+                        }
                     }
                 }
                 Op::Closure(p) => {
@@ -2307,6 +2371,15 @@ impl Vm {
                     let v = self.pop();
                     let it = match v {
                         Valor::Vetor(v) => Iterador::Vetor(v, 0),
+                        // Texto só com ASCII e sem "\r" (o par "\r\n" é um
+                        // grafema só): cada byte é um caractere, sem a
+                        // análise de grafemas.
+                        Valor::Texto(t) if t.is_ascii() && !t.as_bytes().contains(&b'\r') => {
+                            Iterador::Lista(
+                                t.bytes().map(|b| Valor::Caractere(b as char)).collect(),
+                                0,
+                            )
+                        }
                         Valor::Texto(t) => Iterador::Lista(
                             gandr_diagnosticos::grafemas::grafemas(&t)
                                 .into_iter()
@@ -2417,12 +2490,23 @@ impl Vm {
                     self.pilha[s] = novo;
                 }
                 Op::Interpolar(n) => {
-                    let partes = self.pilha.split_off(self.pilha.len() - n as usize);
-                    let mut s = String::new();
-                    salvar!();
-                    for p in &partes {
-                        if !valor::exibir_simples_em(&mut s, p) {
-                            s.push_str(&tentar!(self.exibir_r(p)));
+                    let ini = self.pilha.len() - n as usize;
+                    let mut s = String::with_capacity(64);
+                    let simples = self.pilha[ini..]
+                        .iter()
+                        .all(|p| valor::exibir_simples_em(&mut s, p));
+                    if !simples {
+                        s.clear();
+                        let partes = self.pilha.split_off(ini);
+                        salvar!();
+                        for p in &partes {
+                            if !valor::exibir_simples_em(&mut s, p) {
+                                s.push_str(&tentar!(self.exibir_r(p)));
+                            }
+                        }
+                    } else {
+                        for v in self.pilha.drain(ini..) {
+                            rapido::largar(v);
                         }
                     }
                     self.pilha.push(Valor::texto(&s));
