@@ -1794,6 +1794,15 @@ section[id] {
 .tab-nao {
   color: var(--texto-3);
 }
+.visualg-janela {
+  overflow-x: auto;
+}
+.tabela .num {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .tabela-recolhida .tab-extra {
   display: none;
 }
