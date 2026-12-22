@@ -659,6 +659,8 @@ enum Anotacao {
     Inclusao { vet: usize },
     /// O último elemento saiu: os bits e o tipo dele.
     Remocao { vet: usize, bits: u64, el: u8 },
+    /// O primeiro elemento saiu: os bits e o tipo dele.
+    RemocaoInicio { vet: usize, bits: u64, el: u8 },
     /// Dois elementos trocaram de lugar.
     Troca { vet: usize, i: usize, j: usize },
     /// O campo `k` do objeto `obj` tinha `velho` (que fica vivo aqui até o
@@ -676,6 +678,7 @@ impl Anotacao {
             Anotacao::Escrita { vet, .. }
             | Anotacao::Inclusao { vet }
             | Anotacao::Remocao { vet, .. }
+            | Anotacao::RemocaoInicio { vet, .. }
             | Anotacao::Troca { vet, .. } => vet,
             Anotacao::Campo { obj, k, velho } => {
                 // SAFETY: o objeto segue vivo (desfeito na ordem contrária, o
@@ -710,6 +713,7 @@ impl Anotacao {
                 v.pop();
             }
             Anotacao::Remocao { bits, el, .. } => v.push(valor_de_bits(bits, el as u32)),
+            Anotacao::RemocaoInicio { bits, el, .. } => v.insert(0, valor_de_bits(bits, el as u32)),
             Anotacao::Troca { i, j, .. } => {
                 if i < v.len() && j < v.len() {
                     v.swap(i, j);
@@ -738,6 +742,9 @@ fn valor_de_bits(x: u64, tipo: u32) -> Valor {
 
 struct Marco {
     inicio: usize,
+    /// Há anotações com valores (campos e objetos novos): o fecho as tira
+    /// da lista antes de soltar.
+    valores: bool,
     vetores: Vec<*const RefCell<gandr_vm::Lista>>,
     copias: Option<Vec<Vec<Valor>>>,
 }
@@ -756,6 +763,7 @@ pub(crate) extern "C" fn escritas_abrir() {
         let inicio = e.anotadas.len();
         e.marcos.push(Marco {
             inicio,
+            valores: false,
             vetores: Vec::new(),
             copias: None,
         });
@@ -779,7 +787,13 @@ pub(crate) extern "C" fn escritas_fechar(falhou: u64) {
     // pode rodar código da máquina, fora do empréstimo
     let Some((m, anotadas)) = ESCRITAS.with_borrow_mut(|e| {
         let m = e.marcos.pop()?;
-        let anotadas: Vec<Anotacao> = e.anotadas.drain(m.inicio..).collect();
+        // o caso comum: deu certo e só há escritas em vetores (nada a soltar)
+        let anotadas: Vec<Anotacao> = if falhou == 0 && !m.valores {
+            e.anotadas.truncate(m.inicio);
+            Vec::new()
+        } else {
+            e.anotadas.drain(m.inicio..).collect()
+        };
         e.copiado = e.marcos.last().is_some_and(|m| m.copias.is_some());
         Some((m, anotadas))
     }) else {
@@ -837,7 +851,14 @@ fn anotar(a: Anotacao) -> Result<(), Anotacao> {
                 a => Err(a),
             };
         }
+        let valores = matches!(a, Anotacao::Campo { .. } | Anotacao::Novo { .. });
         e.anotadas.push(a);
+        if valores {
+            if let Some(m) = e.marcos.last_mut() {
+                m.valores = true;
+            }
+        }
+        let m = e.marcos.last().expect("marco");
         if e.anotadas.len() - m.inicio > MAX_ANOTADAS && !copiar_marco(e) {
             // a mudança ainda não foi feita: sai da lista, e a função desiste
             return Err(e.anotadas.pop().expect("anotação recém-posta"));
@@ -848,11 +869,24 @@ fn anotar(a: Anotacao) -> Result<(), Anotacao> {
 
 /// Anota uma escrita em `vet[k]`: os bits velhos `bits` na palavra `ofs`.
 pub(crate) extern "C" fn escritas_anotar(vet: u64, k: u64, ofs: u64, bits: u64) -> u32 {
-    anotar_mudanca(Anotacao::Escrita {
-        vet: vet as usize,
-        k: k as usize,
-        ofs: ofs as u8,
-        bits,
+    // o caminho de cada escrita num vetor: curto
+    ESCRITAS.with_borrow_mut(|e| {
+        let Some(m) = e.marcos.last() else { return 0 };
+        if e.copiado {
+            return m.vetores.iter().any(|&p| p as u64 == vet) as u32;
+        }
+        let inicio = m.inicio;
+        e.anotadas.push(Anotacao::Escrita {
+            vet: vet as usize,
+            k: k as usize,
+            ofs: ofs as u8,
+            bits,
+        });
+        if e.anotadas.len() - inicio > MAX_ANOTADAS && !copiar_marco(e) {
+            e.anotadas.pop();
+            return 0;
+        }
+        1
     })
 }
 
@@ -1092,6 +1126,27 @@ pub(crate) extern "C" fn vetor_metodo(
             }
             v.push(valor_de_bits(a, el));
             0
+        }
+        6 => {
+            let Ok(mut v) = cel.try_borrow_mut() else {
+                return 0;
+            };
+            let bits = match (v.first(), el) {
+                (Some(Valor::Inteiro(n)), 0) => *n as u64,
+                (Some(Valor::Real(x)), 1) => x.to_bits(),
+                (Some(Valor::Logico(x)), 2) => *x as u64,
+                _ => return 0,
+            };
+            if anotar_mudanca(Anotacao::RemocaoInicio {
+                vet: end,
+                bits,
+                el: el as u8,
+            }) == 0
+            {
+                return 0;
+            }
+            v.remove(0);
+            bits
         }
         4 => {
             let Ok(mut v) = cel.try_borrow_mut() else {
@@ -1894,6 +1949,8 @@ struct Sessao<'a> {
     escreve: bool,
     /// Alguma função chamada muda vetores, campos ou cria objetos.
     efeitos: bool,
+    /// A última compilada por `chamar` ou `metodo` muda.
+    ultima_efeitos: bool,
 }
 
 impl Contexto for Sessao<'_> {
@@ -1909,6 +1966,7 @@ impl Contexto for Sessao<'_> {
             Some("adicionar") => 3,
             Some("removerUltimo") => 4,
             Some("trocar") => 5,
+            Some("removerPrimeiro") => 6,
             _ => 0,
         }
     }
@@ -1958,11 +2016,15 @@ impl Contexto for Sessao<'_> {
         let cap = (!f.capturas.is_empty()).then_some(&f);
         let (id, r, deps, escreve) = self.nat.compilar_funcao(self.vm, &f.proto, cap, args)?;
         self.escreve |= escreve;
-        self.efeitos |= self.nat.com_efeitos.contains(&id);
+        self.ultima_efeitos = self.nat.com_efeitos.contains(&id);
+        self.efeitos |= self.ultima_efeitos;
         self.deps.push((g, identidade(&f)));
         self.deps.extend(deps);
         self.ids.insert((g, args.to_vec()), id);
         Some(r)
+    }
+    fn efeitos_da_ultima(&self) -> bool {
+        self.ultima_efeitos
     }
     fn classe_global(&mut self, g: u32) -> Option<(u32, usize, usize)> {
         let Some(Valor::Classe(c)) = self.vm.globais.get(g as usize) else {
@@ -2009,7 +2071,8 @@ impl Contexto for Sessao<'_> {
         };
         let (id, r, deps, escreve) = self.nat.compilar_funcao(self.vm, &proto, None, args)?;
         self.escreve |= escreve;
-        self.efeitos |= self.nat.com_efeitos.contains(&id);
+        self.ultima_efeitos = self.nat.com_efeitos.contains(&id);
+        self.efeitos |= self.ultima_efeitos;
         let p = Rc::as_ptr(&proto) as usize;
         self.deps.extend(deps);
         self.ids_metodos.insert((p, args.to_vec()), id);
@@ -2163,6 +2226,7 @@ impl Nativo {
                 capturas: capturas.cloned(),
                 escreve: false,
                 efeitos: false,
+                ultima_efeitos: false,
             };
             let mut an = Analisador::novo(proto, &mut s, true, locais.clone());
             let ok = an.analisar(0, Some(retorno));
@@ -2583,6 +2647,7 @@ impl Nativo {
             capturas: None,
             escreve: false,
             efeitos: false,
+            ultima_efeitos: false,
         };
         let mut an = Analisador::novo(proto, &mut s, false, locais);
         let ok = an.analisar(alvo, None);
