@@ -120,6 +120,17 @@ impl Vm {
             .unwrap_or_else(|| self.embutidas[ERRO].clone())
     }
 
+    /// O número do último objeto criado (o próximo é este mais um).
+    pub fn ultimo_id(&self) -> u64 {
+        self.proximo_id
+    }
+
+    /// Conta `n` objetos criados fora da máquina (pelo código nativo), com os
+    /// números seguintes ao último.
+    pub fn avancar_ids(&mut self, n: u64) {
+        self.proximo_id += n;
+    }
+
     pub fn novo_objeto(
         &mut self,
         classe: &Rc<ClasseRt>,
@@ -594,9 +605,18 @@ impl Vm {
         }
         let antes = self.contadores;
         let (eventos_antes, coletas_antes) = crate::coletor::marca_eventos();
-        for f in c.iniciares.clone() {
-            self.chamar(&f, std::slice::from_ref(&obj))?;
+        // sem o acelerador: o caminho existe para a conferência do coletor
+        // cair dentro dos iniciares, e o código nativo não para nela
+        let acelerador = if livre { self.acelerador.take() } else { None };
+        let r = c
+            .iniciares
+            .clone()
+            .iter()
+            .try_for_each(|f| self.chamar(f, std::slice::from_ref(&obj)).map(drop));
+        if acelerador.is_some() {
+            self.acelerador = acelerador;
         }
+        r?;
         let (eventos_depois, coletas_depois) = crate::coletor::marca_eventos();
         // uma coleta no meio zera a conta: a medida não serve, fica para o próximo
         if livre
@@ -1374,6 +1394,45 @@ fn codigo_constante(p: &gandr_bytecode::Proto) -> bool {
         }
     }
     i + 1 == cod.len() && matches!(cod[i], Op::RetornaNulo)
+}
+
+/// Para o código nativo: o construtor simples da classe (ver
+/// [`crate::valor::ConstrutorSimples`]) e os campos iniciais já medidos (o
+/// molde), quando a classe tem os dois. Com eles, `novo` vira uma cópia do
+/// molde mais as guardas, com os mesmos contadores do interpretador.
+pub fn novo_simples(
+    c: &Rc<ClasseRt>,
+) -> Option<(
+    Rc<crate::valor::ConstrutorSimples>,
+    Rc<crate::valor::MoldeCampos>,
+)> {
+    if c.tipo != 0 || c.abstrata || c.eh_erro {
+        return None;
+    }
+    let s = construtor_simples(c)?;
+    let m = match &*c.molde.borrow() {
+        crate::valor::Molde::Pronto(m) => m.clone(),
+        _ if c.iniciares.is_empty() => Rc::new(crate::valor::MoldeCampos {
+            campos: vec![Valor::Nulo; c.campos.len()],
+            contadores: Default::default(),
+            eventos: 0,
+        }),
+        _ => return None,
+    };
+    (m.campos.len() == c.campos.len()).then_some((s, m))
+}
+
+/// Para o código nativo: um objeto comum novo, com o número `id` (que a
+/// máquina avança depois com [`Vm::avancar_ids`]).
+pub fn objeto_novo(classe: &Rc<ClasseRt>, id: u64, campos: Vec<Valor>) -> Rc<Objeto> {
+    Rc::new(Objeto {
+        classe: classe.clone(),
+        id,
+        variante: None,
+        campos: RefCell::new(campos),
+        na_lista: std::cell::Cell::new(false),
+        no: std::cell::Cell::new(0),
+    })
 }
 
 /// O construtor da classe, se ele só guarda argumentos e constantes nos
