@@ -110,7 +110,7 @@ var l = novo Lista();
 para i de 1 ate 5 {
     l.inserir(i * i);
 }
-escreva(l.soma(), l.tamanho(), l, l == l);
+escreva(l.soma(), l.tamanho(), l == l);
 var i: Forma = novo Circulo(2.0);
 escreva(i.area(), i.descrever());
 var contas: Transformacao[] = [novo Soma(), novo Produto()];
