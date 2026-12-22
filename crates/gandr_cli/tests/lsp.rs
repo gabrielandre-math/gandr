@@ -195,11 +195,9 @@ fn pasta(nome: &str, arquivos: &[(&str, &str)]) -> PathBuf {
     for (n, t) in arquivos {
         std::fs::write(dir.join(n), t).unwrap();
     }
-    if cfg!(target_os = "macos") {
-        // `/var` é um atalho para `/private/var`, e o servidor responde com o caminho real
-        return dir.canonicalize().unwrap();
-    }
-    dir
+    // o servidor responde com o caminho real: no macOS `/var` é um atalho para
+    // `/private/var`, e no Windows a pasta temporária vem com o nome curto
+    gandr_pacotes::caminho_real(&dir).unwrap()
 }
 
 fn uri_de(p: &std::path::Path) -> String {

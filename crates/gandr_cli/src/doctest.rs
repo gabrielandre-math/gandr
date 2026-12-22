@@ -220,7 +220,7 @@ pub fn testar_arquivo(caminho: &Path, opcoes: &OpcoesTestes) -> ResultadoArquivo
             duracao: inicio.elapsed(),
         };
     };
-    let abs = std::fs::canonicalize(caminho).unwrap_or_else(|_| caminho.to_path_buf());
+    let abs = gandr_pacotes::caminho_real(caminho).unwrap_or_else(|_| caminho.to_path_buf());
     let limite = opcoes.passos_por_teste.unwrap_or(10_000_000);
     let exemplos = extrair(&texto);
     // o que o arquivo escreve sozinho, para separar do que o exemplo escreve

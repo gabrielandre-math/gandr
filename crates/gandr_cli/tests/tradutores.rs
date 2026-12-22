@@ -59,7 +59,8 @@ fn tem_interpretador(cmd: &str) -> bool {
 /// Roda `cmd arquivo` na pasta, com `entrada` na entrada padrão e um limite de tempo.
 fn rodar(cmd: &str, pasta: &Path, arquivo: &str, entrada: &str) -> Result<String, String> {
     let mut c = Command::new(cmd);
-    c.arg(arquivo).current_dir(pasta);
+    // o Python do Windows escreve fora do UTF-8 quando a saída não é a tela
+    c.arg(arquivo).current_dir(pasta).env("PYTHONUTF8", "1");
     rodar_comando(c, entrada)
 }
 

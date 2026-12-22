@@ -34,7 +34,7 @@ fn exemplo_professor_senha_e_servidor() {
         .join("../../exemplos/exercicios/soma/exercicio.toml");
     let toml = exemplo.replace(
         "exemplos/exercicios/soma/exercicio.toml",
-        &soma.display().to_string(),
+        &soma.display().to_string().replace('\\', "/"),
     );
     let config = p.join("turmas.toml");
     std::fs::write(&config, toml).unwrap();
@@ -294,7 +294,11 @@ fn demonstracao_roda_de_novo_sem_duplicar_e_apaga() {
     let exercicios = repo.join("exemplos/exercicios");
     let toml = String::from_utf8(exemplo.stdout).unwrap().replace(
         "exemplos/exercicios/soma/exercicio.toml",
-        &exercicios.join("soma/exercicio.toml").display().to_string(),
+        &exercicios
+            .join("soma/exercicio.toml")
+            .display()
+            .to_string()
+            .replace('\\', "/"),
     );
     let config = p.join("turmas.toml");
     std::fs::write(&config, toml).unwrap();

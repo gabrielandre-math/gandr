@@ -27,7 +27,11 @@ public final class Gandr {
     /** O nome de uma classe como no Gandr: a aninhada leva o nome da de fora (Mapa.Ponto). */
     static String nomeDe(Class<?> k) {
         String n = k.getSimpleName();
-        for (Class<?> f = k.getEnclosingClass(); f != null && f.getEnclosingClass() != null; f = f.getEnclosingClass()) {
+        Class<?> fora = k.getEnclosingClass();
+        if (fora != null && fora.isSealed() && fora.isAssignableFrom(k)) {
+            return n; // variante de enumeração: só o nome dela (Circulo)
+        }
+        for (Class<?> f = fora; f != null && f.getEnclosingClass() != null; f = f.getEnclosingClass()) {
             n = f.getSimpleName() + "." + n;
         }
         return n;

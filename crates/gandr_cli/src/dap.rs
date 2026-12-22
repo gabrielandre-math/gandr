@@ -268,7 +268,7 @@ pub fn contagem_vale(c: &str, acertos: u64) -> Result<bool, String> {
 }
 
 fn canonico(p: &Path) -> PathBuf {
-    std::fs::canonicalize(p).unwrap_or_else(|_| crate::normalizar(p))
+    gandr_pacotes::caminho_real(p).unwrap_or_else(|_| crate::normalizar(p))
 }
 
 // ----- parada ---------------------------------------------------------------------------

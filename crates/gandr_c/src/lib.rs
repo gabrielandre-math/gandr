@@ -468,7 +468,7 @@ impl<'a> Gerador<'a> {
         self.corpos.push_str(&despachos);
         let exibidor = self.exibidor_de_objetos();
         self.corpos.push_str(&exibidor);
-        let _ = writeln!(self.corpos, "int main(void) {{");
+        let _ = writeln!(self.corpos, "int main(void) {{\n    gd_comecar();");
         self.corpos.push_str(&corpo);
         let _ = writeln!(self.corpos, "    return 0;\n}}");
         self.structs = self.declaracoes_de_classes();
