@@ -178,13 +178,14 @@ escreva(a && falso)
 ```
 
 ```erro
-erro[E1003]: esperava uma expressão, mas encontrei `&`
- --> programa.gandr:2:12
+erro[E1024]: `&&` não existe no Gandr
+ --> programa.gandr:2:11
   |
 2 | escreva(a && falso)
-  |            ^ esperava um valor aqui
+  |           ^^ use `e`
   |
-  = saiba mais: gandr explicar E1003
+  = sugestão: em Gandr é a palavra `e`: `x > 0 e x < 10`
+  = saiba mais: gandr explicar E1024
 
 1 erro encontrado; o programa não foi executado.
 ```
