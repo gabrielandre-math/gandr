@@ -98,6 +98,10 @@ do dividendo, por isso `-7 / 2` é `-3` e `-7 % 2` é `-1`. Programas antigos
 que usam `\` para a divisão inteira ainda funcionam, com o aviso W0113
 sugerindo `/`.
 
+Guardar a divisão numa variável `real` não traz as casas de volta: em
+`var media: real = 7 / 2;` a conta dá `3` e só depois vira `3.0`. O Gandr
+roda o programa e mostra o aviso W0116 com a correção.
+
 O resto é muito usado: `n % 2 == 0` diz se `n` é par, `n % 10` é o último
 algarismo de `n` e `n / 10` é `n` sem o último algarismo.
 

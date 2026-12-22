@@ -561,6 +561,9 @@ catalogo! {
     "W0115", "atribuição que não muda nada",
     "Os dois lados da atribuição são a mesma variável, então ela continua com o valor que tinha. O caso mais comum é o construtor em que o parâmetro tem o nome do campo: dentro do método, o nome sozinho é o parâmetro, e o campo só é alcançado com `isto`.\n\nErrado:\n    classe Conta {\n        privado saldo: real = 0;\n        construtor(saldo: real) {\n            saldo = saldo;\n        }\n    }\n\nCerto:\n    classe Conta {\n        privado saldo: real = 0;\n        construtor(saldo: real) {\n            isto.saldo = saldo;\n        }\n    }";
 
+    "W0116", "divisão inteira num lugar real",
+    "Como em C# e Java, `/` entre dois inteiros é a divisão inteira: 7 / 2 é 3. Guardar o resultado numa variável `real` não traz as casas de volta, porque a conversão acontece depois da conta: `var m: real = 7 / 2;` guarda 3.0. O mesmo vale para `25 / 100 * preco`, que é sempre zero.\n\nPara manter as casas, um dos lados da divisão precisa ser real.\n\nErrado:\n    var soma = 7 + 8;\n    var media: real = soma / 2;\n\nCerto:\n    var soma = 7 + 8;\n    var media: real = real(soma) / 2;\n\nSe a divisão inteira é o que você quer, guarde o resultado antes numa variável inteira.";
+
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode ter casas decimais (7 / 2 escreve 3.5). No Gandr, como em C# e Java, `/` entre dois inteiros é a divisão inteira (7 / 2 é 3) e basta um lado real para o resultado ser real. Por isso a tradução converte um lado com `real(...)`.\n\nDelégua:\n    escreva(7 / 2)\n\nGandr:\n    escreva(real(7) / 2)\n\nPara a divisão inteira, escreva só `/` entre inteiros:\n    escreva(7 / 2)";
 

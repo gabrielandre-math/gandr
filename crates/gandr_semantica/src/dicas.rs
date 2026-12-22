@@ -527,6 +527,14 @@ impl Dicas<'_> {
         }
         self.bloco(&p.instrucoes, None);
         self.leitura_antes(&p.instrucoes, &[]);
+        for i in &p.instrucoes {
+            // `exportar` guarda a declaração dentro dele
+            let i = match &i.tipo {
+                InstrK::Exportar(x) => x,
+                _ => i,
+            };
+            cada_expr_instr(i, true, &mut |e| self.divisao_cortada(e));
+        }
     }
 
     /// Dicas que olham uma sequência de instruções e o que há dentro dela.
@@ -798,6 +806,100 @@ impl Dicas<'_> {
             d.sugerindo("confira o nome de um dos lados, ou apague a linha")
         };
         self.dica(d);
+    }
+
+    /// A divisão entre inteiros, com resto possível, cujo resultado chega
+    /// inteiro ao valor de `e`.
+    fn divisao_inteira<'e>(&self, e: &'e Expr) -> Option<&'e Expr> {
+        let inteiro = |x: &Expr| self.a.tipos.get(&x.id) == Some(&Tipo::Inteiro);
+        match &e.tipo {
+            ExprK::Binaria(OpBin::Div, x, y) if inteiro(x) && inteiro(y) => {
+                match (&x.tipo, &y.tipo) {
+                    (ExprK::Inteiro(a), ExprK::Inteiro(b)) if *b != 0 && a % b == 0 => None,
+                    _ => Some(e),
+                }
+            }
+            ExprK::Binaria(OpBin::Soma | OpBin::Sub | OpBin::Mul, x, y) => {
+                self.divisao_inteira(x).or_else(|| self.divisao_inteira(y))
+            }
+            ExprK::Unaria(_, x) => self.divisao_inteira(x),
+            ExprK::Ternario(_, x, y) => self.divisao_inteira(x).or_else(|| self.divisao_inteira(y)),
+            _ => None,
+        }
+    }
+
+    // W0116: a divisão inteira corta as casas de um valor que o programa quer real.
+    fn divisao_cortada(&mut self, e: &Expr) {
+        let real = |x: &Expr| self.a.tipos.get(&x.id) == Some(&Tipo::Real);
+        let inteiro = |x: &Expr| self.a.tipos.get(&x.id) == Some(&Tipo::Inteiro);
+        // valor inteiro guardado num lugar real (ou decimal)
+        let mut suspeitas: Vec<&Expr> = Vec::new();
+        if self.a.para_real.contains(&e.id) || self.a.para_decimal.contains(&e.id) {
+            suspeitas.push(e);
+        }
+        match &e.tipo {
+            // `a / b * 2.5`: o lado inteiro já perdeu as casas
+            ExprK::Binaria(OpBin::Soma | OpBin::Sub | OpBin::Mul | OpBin::Div, x, y) => {
+                if real(y) && inteiro(x) {
+                    suspeitas.push(x);
+                } else if real(x) && inteiro(y) {
+                    suspeitas.push(y);
+                } else if let ExprK::Binaria(OpBin::Mul, d, _) = &e.tipo {
+                    // `25 / 100 * x` é sempre zero
+                    if let ExprK::Binaria(OpBin::Div, a, b) = &d.tipo {
+                        if let (ExprK::Inteiro(a), ExprK::Inteiro(b)) = (&a.tipo, &b.tipo) {
+                            if *a != 0 && *b != 0 && a / b == 0 {
+                                suspeitas.push(d);
+                            }
+                        }
+                    }
+                }
+            }
+            ExprK::Comparacao(x, resto) => {
+                let lados = std::iter::once(&**x).chain(resto.iter().map(|(_, y, _)| y));
+                let lados: Vec<&Expr> = lados.collect();
+                if lados.iter().any(|l| real(l)) {
+                    suspeitas.extend(lados.into_iter().filter(|l| inteiro(l)));
+                }
+            }
+            _ => {}
+        }
+        for s in suspeitas {
+            let Some(d) = self.divisao_inteira(s) else {
+                continue;
+            };
+            let ExprK::Binaria(_, x, y) = &d.tipo else {
+                continue;
+            };
+            let conta = match (&x.tipo, &y.tipo) {
+                (ExprK::Inteiro(a), ExprK::Inteiro(b)) if *b != 0 => {
+                    format!("{a} / {b} é {}", a / b)
+                }
+                _ => "7 / 2 é 3".to_string(),
+            };
+            let sugestao = match (&x.tipo, &y.tipo) {
+                (ExprK::Inteiro(n), _) | (_, ExprK::Inteiro(n)) => {
+                    format!("escreva `{n}.0` no lugar de `{n}`, para a divisão ser real")
+                }
+                (ExprK::Nome(a), ExprK::Nome(b)) => {
+                    format!("converta um dos lados: `real({a}) / {b}`")
+                }
+                _ => "converta um dos lados com `real(...)` antes de dividir".to_string(),
+            };
+            let aviso = Diagnostico::aviso("W0116", "a divisão entre inteiros corta as casas decimais")
+                .em(d.span, "os dois lados são inteiros")
+                .explicando(format!(
+                    "como em C# e Java, `/` entre inteiros dá inteiro ({conta}); a conversão para real só acontece depois, com as casas já perdidas"
+                ))
+                .sugerindo(sugestao);
+            if !self
+                .saida
+                .iter()
+                .any(|v| v.codigo == "W0116" && v.rotulos.first().map(|r| r.span) == Some(d.span))
+            {
+                self.dica(aviso);
+            }
+        }
     }
 
     // D0003: `a = b` seguido de `b = a` (a troca perde o valor de `a`).
