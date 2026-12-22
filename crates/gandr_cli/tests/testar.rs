@@ -391,3 +391,86 @@ função apertado() {
     assert!(m.contains("mais que o limite de 1 ms"), "{m}");
     let _ = std::fs::remove_dir_all(&p);
 }
+
+/// Os testes coletados seguram funções que capturam objetos: o coletor dos
+/// objetos, rodando entre um teste e outro, precisa enxergá-los.
+#[test]
+fn testes_coletados_seguram_os_objetos_capturados() {
+    let p = pasta_com(
+        "monte",
+        &[(
+            "monte.teste.gandr",
+            r#"importar { teste, grupo, afirmar } de testes;
+classe Caixa {
+    valor: inteiro;
+    construtor(v: inteiro) { isto.valor = v; }
+}
+função montar() {
+    var c = novo Caixa(42);
+    var args = [novo Caixa(7)];
+    grupo("capturas", função() {
+        teste("cria lixo", função() {
+            var s = 0;
+            para i de 1 até 20000 {
+                var x = novo Caixa(i);
+                s = s + x.valor;
+            }
+            afirmar.igual(s, 200010000);
+        });
+        teste("usa a captura", função() {
+            afirmar.igual(c.valor + args[0].valor, 49);
+        });
+    });
+}
+montar();
+"#,
+        )],
+    );
+    gandr_vm::monte::coletar_sempre(true);
+    let r = testes::testar_arquivo(&p.join("monte.teste.gandr"), &OpcoesTestes::default(), None);
+    gandr_vm::monte::coletar_sempre(false);
+    assert!(r.erro.is_none(), "{:?}", r.erro);
+    assert_eq!(r.testes.len(), 2);
+    for t in &r.testes {
+        assert_eq!(
+            t.resultado.situacao,
+            Situacao::Passou,
+            "{}",
+            t.resultado.nome
+        );
+    }
+}
+
+/// Os testes registrados guardam funções da máquina que os registrou; se ela
+/// acaba antes de rodá-los, eles somem junto (outra máquina não os marca nem
+/// os chama).
+#[test]
+fn testes_de_maquina_que_acabou_somem() {
+    use gandr_padrao::testador::{self, Configuracao};
+    let prog = "importar { teste, afirmar } de testes;
+classe Caixa { v: inteiro; construtor(v: inteiro) { isto.v = v; } }
+var c = novo Caixa(3);
+teste(\"caixa\", funcao() { afirmar.igual(c.v, 3); });
+";
+    let c = gandr_cli::compilar(prog).unwrap_or_else(|d| panic!("{d:?}"));
+    let mut a = gandr_cli::nova_vm(Box::new(gandr_vm::Captura::default()));
+    testador::configurar(Configuracao {
+        coletar: true,
+        ..Default::default()
+    });
+    gandr_cli::executar(&mut a, &c).unwrap();
+    drop(a);
+    gandr_vm::monte::coletar_sempre(true);
+    let mut b = gandr_cli::nova_vm(Box::new(gandr_vm::Captura::default()));
+    let lixo = gandr_cli::compilar(
+        "classe L { n: inteiro; construtor(n: inteiro) { isto.n = n; } }
+var s = 0;
+para i de 1 ate 3000 { var l = novo L(i); s = s + l.n; }",
+    )
+    .unwrap();
+    gandr_cli::executar(&mut b, &lixo).unwrap();
+    testador::executar_coletados(&mut b);
+    gandr_vm::monte::coletar_sempre(false);
+    assert!(testador::resultados().is_empty());
+    testador::reiniciar();
+}

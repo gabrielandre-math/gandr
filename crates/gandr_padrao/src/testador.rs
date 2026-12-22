@@ -136,6 +136,8 @@ struct Estado {
     resultados: Vec<ResultadoTeste>,
     /// Profundidade de grupos em execução (para recuar a saída do modo imediato).
     recuo: usize,
+    /// O monte da máquina dona das funções e dos argumentos guardados.
+    dono: Option<u64>,
 }
 
 impl Default for Estado {
@@ -146,6 +148,7 @@ impl Default for Estado {
             topo: GrupoDecl::novo(""),
             resultados: Vec::new(),
             recuo: 0,
+            dono: None,
         }
     }
 }
@@ -156,35 +159,38 @@ thread_local! {
 
 /// Os testes registrados seguram funções e argumentos do programa: o
 /// coletor dos objetos os marca.
-fn marcar_testes(m: &mut gandr_vm::monte::Marcador) {
-    fn grupo(g: &GrupoDecl, m: &mut gandr_vm::monte::Marcador) {
-        for v in g
-            .antes_todos
+/// Os valores do programa que um grupo de testes segura (funções dos
+/// testes e dos ganchos, argumentos).
+fn valores_do_grupo(g: &GrupoDecl, r: &mut Vec<Valor>) {
+    r.extend(
+        g.antes_todos
             .iter()
             .chain(&g.depois_todos)
             .chain(&g.antes_cada)
             .chain(&g.depois_cada)
-        {
-            m.valor(v);
-        }
-        for i in &g.itens {
-            match i {
-                ItemDecl::Teste(t) => {
-                    m.valor(&t.corpo);
-                    for a in &t.args {
-                        m.valor(a);
-                    }
-                }
-                ItemDecl::Grupo(g) => grupo(g, m),
+            .cloned(),
+    );
+    for i in &g.itens {
+        match i {
+            ItemDecl::Teste(t) => {
+                r.push(t.corpo.clone());
+                r.extend(t.args.iter().cloned());
             }
+            ItemDecl::Grupo(g) => valores_do_grupo(g, r),
         }
     }
+}
+
+fn marcar_testes(m: &mut gandr_vm::monte::Marcador) {
+    let mut vs = Vec::new();
     let ok = ESTADO
         .try_with(|e| match e.try_borrow() {
+            // os valores são de outra máquina: quem coleta é só a dona
+            Ok(e) if e.dono != Some(m.monte()) => true,
             Ok(e) => {
-                grupo(&e.topo, m);
+                valores_do_grupo(&e.topo, &mut vs);
                 for g in &e.pilha {
-                    grupo(g, m);
+                    valores_do_grupo(g, &mut vs);
                 }
                 true
             }
@@ -193,6 +199,9 @@ fn marcar_testes(m: &mut gandr_vm::monte::Marcador) {
         .unwrap_or(true);
     if !ok {
         m.falhou = true;
+    }
+    for v in &vs {
+        m.valor(v);
     }
 }
 
@@ -203,8 +212,10 @@ fn com_estado<R>(f: impl FnOnce(&mut Estado) -> R) -> R {
 /// Recomeça do zero com a configuração dada (chame antes de rodar cada arquivo).
 pub fn configurar(cfg: Configuracao) {
     gandr_vm::monte::registrar_raizes(marcar_testes);
+    gandr_vm::monte::ao_fim_do_monte(largar_testes);
     com_estado(|e| {
         *e = Estado::default();
+        e.dono = gandr_vm::monte::monte_atual();
         if cfg.coletar {
             e.pilha.push(GrupoDecl::novo(""));
         }
@@ -220,11 +231,37 @@ pub fn reiniciar() {
 /// Chamada a cada máquina virtual nova: um programa que usa o módulo testes
 /// começa sem os resultados de outro que rodou antes na mesma linha de
 /// execução. No modo coleta (`gandr testar`, corretor) quem configurou manda.
-pub fn nova_execucao() {
+pub fn nova_execucao(monte: u64) {
     gandr_vm::monte::registrar_raizes(marcar_testes);
+    gandr_vm::monte::ao_fim_do_monte(largar_testes);
     if !com_estado(|e| e.cfg.coletar) {
         reiniciar();
     }
+    com_estado(|e| e.dono = Some(monte));
+}
+
+/// A máquina dona dos testes acabou: as funções e os argumentos deles
+/// deixam de existir (os resultados ficam).
+fn largar_testes(monte: u64) {
+    let _ = ESTADO.try_with(|e| {
+        if let Ok(mut e) = e.try_borrow_mut() {
+            if e.dono == Some(monte) {
+                e.dono = None;
+                largar_grupo(&mut e.topo);
+                for g in &mut e.pilha {
+                    largar_grupo(g);
+                }
+            }
+        }
+    });
+}
+
+fn largar_grupo(g: &mut GrupoDecl) {
+    g.itens.clear();
+    g.antes_todos.clear();
+    g.depois_todos.clear();
+    g.antes_cada.clear();
+    g.depois_cada.clear();
 }
 
 /// Registra um teste na raiz (usado para as funções marcadas com `@teste`).
@@ -256,6 +293,11 @@ pub fn executar_coletados(vm: &mut Vm) {
         r
     });
     if let Some(raiz) = raiz {
+        // o grupo saiu do estado: os testes que ainda vão rodar seguram
+        // funções e argumentos que o coletor dos objetos precisa ver
+        let mut vs = Vec::new();
+        valores_do_grupo(&raiz, &mut vs);
+        let _segura = gandr_vm::monte::Segura::novo(vs);
         let foco = tem_apenas_grupo(&raiz);
         let mut ctx = Execucao {
             caminho: Vec::new(),
@@ -912,6 +954,9 @@ fn grupo(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
         }
     });
     if let Some(g) = raiz {
+        let mut vs = Vec::new();
+        valores_do_grupo(&g, &mut vs);
+        let _segura = gandr_vm::monte::Segura::novo(vs);
         // topo do arquivo no modo imediato: roda o grupo agora
         let (antes, depois) =
             com_estado(|e| (e.topo.antes_cada.clone(), e.topo.depois_cada.clone()));

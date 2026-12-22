@@ -361,6 +361,12 @@ impl Coletor {
 }
 
 impl Observador for Coletor {
+    fn valores(&self) -> Vec<Valor> {
+        self.pilha
+            .iter()
+            .filter_map(|q| q.receptor.clone().map(Valor::Objeto))
+            .collect()
+    }
     fn passo(&mut self, _vm: &Vm, _t: Span) -> Controle {
         Controle::Continuar
     }

@@ -9,7 +9,7 @@
 
 use crate::valor::{ClasseRt, Iterador, Molde, Objeto, Valor};
 use crate::Txt;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::ptr::NonNull;
 use std::rc::Rc;
@@ -81,6 +81,45 @@ pub(crate) fn marcar_extras(m: &mut Marcador) {
     for f in fs {
         f(m);
     }
+    let seguros = SEGUROS.with_borrow(|s| s.clone());
+    for (_, vs) in seguros {
+        for v in vs.iter() {
+            m.valor(v);
+        }
+    }
+}
+
+thread_local! {
+    static SEGUROS: std::cell::RefCell<Vec<(u64, Rc<Vec<Valor>>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static PROXIMO_SEGURO: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Segura valores do programa que o código de fora guarda enquanto chama a
+/// máquina (os testes que ainda vão rodar, por exemplo): enquanto a guarda
+/// existir, o coletor dos objetos os marca.
+pub struct Segura(u64);
+
+impl Segura {
+    pub fn novo(valores: Vec<Valor>) -> Segura {
+        let id = PROXIMO_SEGURO.with(|p| {
+            let id = p.get() + 1;
+            p.set(id);
+            id
+        });
+        SEGUROS.with_borrow_mut(|s| s.push((id, Rc::new(valores))));
+        Segura(id)
+    }
+}
+
+impl Drop for Segura {
+    fn drop(&mut self) {
+        let _ = SEGUROS.try_with(|s| {
+            if let Ok(mut s) = s.try_borrow_mut() {
+                s.retain(|(id, _)| *id != self.0);
+            }
+        });
+    }
 }
 
 /// Objetos novos que disparam a primeira coleta.
@@ -90,6 +129,8 @@ pub const LIMITE_INICIAL: usize = 10_000;
 /// O código nativo cria objetos por um ponteiro compartilhado, então o
 /// estado fica em células.
 pub struct Monte {
+    /// Número desta máquina entre as da linha de execução.
+    id: u64,
     objetos: std::cell::RefCell<Vec<NonNull<Objeto>>>,
     /// Lugares de objetos varridos, para os próximos (a memória fica com o
     /// monte até a máquina acabar).
@@ -101,12 +142,49 @@ pub struct Monte {
 
 impl Default for Monte {
     fn default() -> Self {
+        let id = PROXIMO_MONTE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        MONTES_VIVOS.with_borrow_mut(|v| v.push(id));
         Monte {
+            id,
             objetos: Default::default(),
             livres: Default::default(),
             novos: Cell::new(0),
             limite: Cell::new(LIMITE_INICIAL),
         }
+    }
+}
+
+static PROXIMO_MONTE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+static PROXIMA_COLETA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+thread_local! {
+    /// Os montes vivos nesta linha, do mais antigo ao mais novo.
+    static MONTES_VIVOS: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
+    /// Quem guarda valores fora da máquina e precisa largá-los quando ela
+    /// acaba (o testador, por exemplo).
+    static AO_FIM: RefCell<Vec<fn(u64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// O monte da máquina mais nova ainda viva nesta linha de execução (quem
+/// guarda valores do programa que roda agora anota de quem eles são).
+pub fn monte_atual() -> Option<u64> {
+    MONTES_VIVOS.with_borrow(|v| v.last().copied())
+}
+
+/// `f` é chamada com o número do monte quando a máquina dele acaba: os
+/// valores dela que alguém guardou deixam de existir.
+pub fn ao_fim_do_monte(f: fn(u64)) {
+    AO_FIM.with_borrow_mut(|r| {
+        if !r.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {
+            r.push(f);
+        }
+    });
+}
+
+impl Monte {
+    /// O número deste monte (o de [`monte_atual`]).
+    pub fn id(&self) -> u64 {
+        self.id
     }
 }
 
@@ -116,11 +194,21 @@ impl std::fmt::Debug for Monte {
     }
 }
 
+static SEMPRE_LIGADO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Liga ou desliga a coleta em todo ponto seguro, em todas as linhas de
+/// execução (os testes usam para achar raízes esquecidas).
+pub fn coletar_sempre(sim: bool) {
+    SEMPRE_LIGADO.store(sim, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Coletar a cada ponto seguro (para os testes acharem raízes esquecidas).
 fn sempre() -> bool {
     use std::sync::OnceLock;
     static S: OnceLock<bool> = OnceLock::new();
-    *S.get_or_init(|| std::env::var_os("GANDR_MONTE_SEMPRE").is_some())
+    *S.get_or_init(|| {
+        std::env::var_os("GANDR_MONTE_SEMPRE").is_some_and(|v| !v.is_empty() && v != "0")
+    }) || SEMPRE_LIGADO.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 impl Monte {
@@ -159,11 +247,8 @@ impl Monte {
         self.novos.set(0);
         let mut objetos = self.objetos.borrow_mut();
         if marcador.falhou {
-            // alguém estava mudando uma coleção: nada sai desta vez
-            for p in objetos.iter() {
-                // SAFETY: todo ponteiro da lista é de um objeto vivo.
-                unsafe { p.as_ref() }.marca.set(false);
-            }
+            // alguém estava mudando uma coleção: nada sai desta vez (as
+            // marcas desta coleta não valem para a próxima)
             return (0, Vec::new());
         }
         let mut lixo = Vec::new();
@@ -172,7 +257,7 @@ impl Monte {
         for &p in objetos.iter() {
             // SAFETY: todo ponteiro da lista é de um objeto vivo.
             let o = unsafe { p.as_ref() };
-            if o.marca.replace(false) {
+            if o.marca.get() == marcador.epoca {
                 vivos.push(p);
             } else {
                 if nomes {
@@ -198,6 +283,12 @@ impl Monte {
 
 impl Drop for Monte {
     fn drop(&mut self) {
+        let id = self.id;
+        let _ = MONTES_VIVOS.try_with(|v| v.borrow_mut().retain(|m| *m != id));
+        let fins = AO_FIM.try_with(|r| r.borrow().clone()).unwrap_or_default();
+        for f in fins {
+            f(id);
+        }
         for p in std::mem::take(self.objetos.get_mut()) {
             // SAFETY: a máquina acabou; o objeto era só deste monte.
             unsafe { drop(Box::from_raw(p.as_ptr())) };
@@ -210,8 +301,11 @@ impl Drop for Monte {
 }
 
 /// Marca os objetos alcançados a partir das raízes.
-#[derive(Default)]
 pub struct Marcador {
+    /// O número desta coleta (o que fica na marca dos objetos alcançados).
+    epoca: u32,
+    /// O monte sendo coletado.
+    monte: u64,
     pendentes: Vec<Valor>,
     vistos: HashSet<usize>,
     classes: Vec<Rc<ClasseRt>>,
@@ -220,12 +314,34 @@ pub struct Marcador {
 }
 
 impl Marcador {
+    /// Uma coleta nova do monte `monte`.
+    pub fn novo(monte: &Monte) -> Marcador {
+        let mut epoca = PROXIMA_COLETA.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if epoca == 0 {
+            // a volta do contador: 0 é a marca de quem nunca foi alcançado
+            epoca = PROXIMA_COLETA.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        Marcador {
+            epoca,
+            monte: monte.id,
+            pendentes: Vec::new(),
+            vistos: HashSet::new(),
+            classes: Vec::new(),
+            falhou: false,
+        }
+    }
+
+    /// O número do monte sendo coletado.
+    pub fn monte(&self) -> u64 {
+        self.monte
+    }
+
     /// Uma raiz (ou um valor alcançado).
     #[inline]
     pub fn valor(&mut self, v: &Valor) {
         match v {
             Valor::Objeto(g) => {
-                if !g.marca.replace(true) {
+                if g.marca.replace(self.epoca) != self.epoca {
                     self.pendentes.push(v.clone());
                 }
             }
@@ -392,13 +508,15 @@ impl Marcador {
             },
             Valor::Memo(m) => {
                 self.valor(&m.funcao);
-                match m.cache.try_borrow() {
-                    Ok(b) => {
-                        for e in b.values() {
+                match (m.cache.try_borrow(), m.presos.try_borrow()) {
+                    (Ok(b), Ok(p)) => {
+                        let vs: Vec<Valor> = b.values().chain(p.iter()).cloned().collect();
+                        drop((b, p));
+                        for e in &vs {
                             self.valor(e);
                         }
                     }
-                    Err(_) => self.falhou = true,
+                    _ => self.falhou = true,
                 }
             }
             Valor::Nativo(n) => {

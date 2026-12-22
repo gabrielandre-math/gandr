@@ -121,6 +121,7 @@ type ProtoEmCache = (Rc<Proto>, Arc<ProtoEnviado>, Rc<[u32]>);
 /// O que cada máquina lembra entre um pacote e outro: o bytecode já gravado
 /// ou já lido e as classes já vistas.
 #[derive(Default)]
+
 pub(crate) struct Caches {
     /// Proto local (pelo endereço) -> bytecode gravado e globais que ele lê.
     enviados: HashMap<usize, ProtoEmCache>,
@@ -130,6 +131,17 @@ pub(crate) struct Caches {
     classes: HashMap<u64, Rc<ClasseRt>>,
     /// Numa máquina de núcleo: série local -> série da classe original.
     pub(crate) origem: HashMap<u64, u64>,
+}
+
+impl Caches {
+    /// As classes guardadas (os valores delas, como as variantes sem campos,
+    /// são objetos do monte desta máquina).
+    pub(crate) fn valores(&self) -> Vec<Valor> {
+        self.classes
+            .values()
+            .map(|c| Valor::Classe(c.clone()))
+            .collect()
+    }
 }
 
 fn erro_copia(nome: &str) -> ErroExec {
@@ -635,6 +647,7 @@ impl Decodificador<'_> {
             No::Memo(f) => Valor::Memo(Rc::new(Memo {
                 funcao: self.valor(f),
                 cache: RefCell::new(Default::default()),
+                presos: RefCell::new(Vec::new()),
             })),
             No::Extra(e) => Valor::Extra(Rc::new(e.clone())),
             No::Funcao { proto, capturas } => {

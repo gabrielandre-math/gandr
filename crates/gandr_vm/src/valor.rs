@@ -190,8 +190,10 @@ pub struct Objeto {
     pub id: u64,
     pub variante: Option<u16>,
     pub campos: RefCell<Vec<Valor>>,
-    /// Alcançado na coleta em andamento (falso fora dela).
-    pub marca: std::cell::Cell<bool>,
+    /// Número da última coleta que alcançou o objeto: vivo na coleta em
+    /// andamento quando é o número dela. Uma coleta de outra máquina da
+    /// mesma linha que passe por ele não o deixa marcado para esta.
+    pub marca: std::cell::Cell<u32>,
 }
 
 impl Objeto {}
@@ -269,6 +271,10 @@ impl Objeto {
 pub struct Memo {
     pub funcao: Valor,
     pub cache: RefCell<crate::rapida::MapaRapido<Chave, Valor>>,
+    /// Objetos que entraram nas chaves pelo endereço: ficam vivos com a
+    /// memória, para um objeto novo no mesmo lugar não achar o resultado
+    /// de outro.
+    pub presos: RefCell<Vec<Valor>>,
 }
 
 #[derive(Debug)]
