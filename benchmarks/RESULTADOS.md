@@ -470,6 +470,57 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Biblioteca `estruturas` e `novo` no código nativo (22/12/2026)
+
+Rodada para passar o Python e o Java nos dois que ainda perdiam:
+
+- **Métodos da biblioteca `estruturas` no nativo**: o compilador nativo
+  passou a ler vetores guardados em campos, a lidar com valores que podem
+  ser nulos (nós da árvore AVL), a guardar em campos de objetos e a chamar
+  `tamanho`, `vazio`, `adicionar`, `removerUltimo`, `removerPrimeiro` e
+  `trocar` direto. Cada escrita entra num diário e é desfeita se a função
+  precisar voltar ao interpretador, então contadores e saída continuam
+  iguais.
+- **`novo` dentro de laços nativos**: objetos com construtor simples são
+  criados no código nativo, com os mesmos números e contadores. O laço
+  pausa a cada 4096 objetos novos para o coletor de ciclos rodar.
+- **Marcos de escrita só onde há efeito**: chamadas feitas de um laço
+  nativo só abrem o diário quando a função chamada mexe em algo fora dela.
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) | agora / Python | agora / Java |
+|---|---:|---:|---:|---:|---:|---:|
+| coletor | 238 | 163 | 202 | 69 | 0,81 | 2,37 |
+| estruturas | 302 | 93 | 122 | 101 | 0,76 | 0,92 |
+
+Todos os 11 (`comparar.py --rodadas 5`, carga média perto de 1):
+
+| programa | Gandr (ms) | Python (ms) | Java (ms) | Gandr / Python | Gandr / Java |
+|---|---:|---:|---:|---:|---:|
+| coletor | 163 | 202 | 69 | 0,81 | 2,37 |
+| dicionarios | 154 | 309 | 194 | 0,50 | 0,79 |
+| estruturas | 93 | 122 | 101 | 0,76 | 0,92 |
+| fibonacci | 10 | 86 | 37 | 0,12 | 0,28 |
+| funcoes | 57 | 136 | 142 | 0,42 | 0,40 |
+| laco_enquanto | 15 | 722 | 40 | 0,02 | 0,38 |
+| laco_numerico | 16 | 584 | 46 | 0,03 | 0,36 |
+| ordenacao | 83 | 413 | 94 | 0,20 | 0,88 |
+| poo_campos | 25 | 114 | 47 | 0,22 | 0,52 |
+| poo_metodos | 33 | 130 | 46 | 0,26 | 0,72 |
+| textos | 68 | 98 | 267 | 0,69 | 0,25 |
+
+O Gandr fica na frente do Python nos 11 e na frente do Java em 10. O que
+falta é o `coletor` contra o Java:
+
+- O Java leva 69 ms, dos quais uns 35 ms são subir a JVM. O resto é um
+  coletor que percorre a memória e aloca em blocos contíguos. No Gandr
+  cada objeto é contado por referência e o coletor de ciclos percorre os
+  candidatos; trocar isso por um coletor que percorre a memória mexe no
+  modelo de valores da máquina inteira e não entrou nesta rodada.
+- O número de liberados que o `coletor` escreve mudou de 1300 para 4000,
+  porque o laço nativo agora pausa para coletar em outro momento. Com
+  `--sem-nativo` ele continua 1300. O resto da saída e os contadores de
+  `--medir` são iguais nos 11 programas.
+
 ## Objetos criados e soltos mais rápido (18/12/2026)
 
 Rodada sobre os dois programas que ainda perdiam, `coletor` e `estruturas`:
