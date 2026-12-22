@@ -66,9 +66,20 @@ pub enum T {
     /// Num laço: o iterador de `para cada` sobre um texto, já separado em
     /// caracteres pelo interpretador.
     IterCar,
+    /// Numa função: um objeto comum da classe `u32` ou nulo (o endereço, ou
+    /// zero). Usar como objeto confere antes que não é nulo; se for, a
+    /// função desiste e o interpretador dá o erro.
+    ObjN(u32),
+    /// Numa função: a classe guardada na global (só na pilha, antes de
+    /// `CHAMA`, que cria o objeto pelo construtor simples dela).
+    Classe(u32),
     /// Tipo desconhecido ou que depende do caminho: não pode ser lido.
     Indef,
 }
+
+/// Número de variável de um [`T::Vet`] lido de um campo (só na pilha de uma
+/// função; nunca vai para uma variável).
+pub const VET_CAMPO: u32 = u32::MAX;
 
 /// Tipo dos elementos de um vetor no código nativo.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -104,6 +115,7 @@ impl T {
                 self,
                 T::Vet(..)
                     | T::Obj(_)
+                    | T::ObjN(_)
                     | T::Mix(_)
                     | T::VetObj(..)
                     | T::Dic(..)
@@ -139,7 +151,17 @@ impl T {
     }
     /// Pode ser argumento de uma função compilada?
     pub fn argumento(self) -> bool {
-        matches!(self, T::Int | T::Real | T::Bool | T::Obj(_) | T::Vet(..))
+        matches!(
+            self,
+            T::Int | T::Real | T::Bool | T::Obj(_) | T::ObjN(_) | T::Nulo | T::Vet(..)
+        )
+    }
+    /// Classe de um objeto que pode ser nulo (ou não).
+    pub fn classe_ou_nulo(self) -> Option<u32> {
+        match self {
+            T::Obj(k) | T::ObjN(k) => Some(k),
+            _ => None,
+        }
     }
     pub fn numero(self) -> bool {
         matches!(self, T::Int | T::Real)
@@ -177,6 +199,11 @@ pub trait Contexto {
     fn obter_de_dicionario(&self, _m: u32) -> bool {
         false
     }
+    /// `CHAMA_METODO m` num vetor: 1 tamanho, 2 vazio, 3 adicionar, 4
+    /// removerUltimo, 5 trocar (0: nenhum destes).
+    fn metodo_vetor(&self, _m: u32) -> u8 {
+        0
+    }
     /// A global já existe (escrever nela não aumenta a lista de globais)?
     fn global_existe(&self, g: u32) -> bool;
     /// Compila a função da global `g` para estes tipos de argumentos;
@@ -187,6 +214,14 @@ pub trait Contexto {
     /// (inteiro, real, lógico ou objeto), que a leitura confere, e o número
     /// de série da classe do objeto esperado (zero para os outros tipos).
     fn campo(&mut self, classe: u32, nome: &str) -> Option<(u32, T, u64)>;
+    /// A global guarda uma classe com construtor simples e molde (ver
+    /// `gandr_vm::poo::novo_simples`)? Devolve o número dela na lista de
+    /// classes e quantos argumentos o construtor recebe.
+    /// O terceiro valor é o endereço da classe (viva enquanto a global a
+    /// guarda, o que a entrada do código confere).
+    fn classe_global(&mut self, _g: u32) -> Option<(u32, usize, usize)> {
+        None
+    }
     /// Compila o método `nome` da classe `classe` (uma função Gandr sem
     /// capturas) para estes tipos de argumentos, com o receptor primeiro.
     /// Devolve o identificador da função (o endereço do protótipo) e o tipo
@@ -242,6 +277,19 @@ pub struct Analise {
     pub iters: HashMap<usize, (u32, Vec<u64>)>,
     /// Tipo devolvido (função).
     pub retorno: Option<T>,
+    /// Numa função: instruções sem tradução. Se a execução chega a uma, a
+    /// função desiste e o interpretador a refaz do começo.
+    pub desistencias: BTreeSet<usize>,
+    /// `CHAMA_METODO` de vetor numa função (ver [`Contexto::metodo_vetor`]).
+    pub metodos_vetor: HashMap<usize, u8>,
+    /// `E_TIPO`: o resultado quando o tipo já é sabido; `None` para um
+    /// objeto que pode ser nulo (o código confere o endereço).
+    pub tipos_eh: HashMap<usize, Option<bool>>,
+    /// A função (ou uma que ela chama) muda algo fora dela: vetor, campo ou
+    /// objeto novo. Um laço que a chama não pode ser refeito do começo.
+    pub efeitos: bool,
+    /// `CHAMA` de uma classe: global e tipos dos argumentos.
+    pub novos: HashMap<usize, (u32, Vec<T>, usize)>,
     /// Maior altura da pilha de operandos.
     pub altura: usize,
     /// Variáveis que chegam a uma saída escritas num caminho e não noutro,
@@ -269,6 +317,18 @@ pub struct Analisador<'a, C: Contexto> {
 fn juntar_tipo(a: T, b: T, mix: bool) -> T {
     if a == b {
         return a;
+    }
+    // numa função, objeto e nulo da mesma classe viram objeto que pode ser nulo
+    if !mix {
+        match (a, b) {
+            (T::Nulo, x) | (x, T::Nulo) if x.classe_ou_nulo().is_some() => {
+                return T::ObjN(x.classe_ou_nulo().unwrap())
+            }
+            (x, y) if x.classe_ou_nulo().is_some() && x.classe_ou_nulo() == y.classe_ou_nulo() => {
+                return T::ObjN(x.classe_ou_nulo().unwrap())
+            }
+            _ => {}
+        }
     }
     if mix {
         let m = a.mascara() | b.mascara();
@@ -393,9 +453,10 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             match self.passo(ip, e, retorno_suposto)? {
                 None => {
                     if self.funcao {
-                        return Err(());
+                        self.a.desistencias.insert(ip);
+                    } else {
+                        self.a.saidas.insert(ip);
                     }
-                    self.a.saidas.insert(ip);
                     self.a.inicios.insert(ip);
                 }
                 Some(sucessores) => {
@@ -477,7 +538,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 let t = match self.proto.constantes.get(k as usize) {
                     Some(Constante::Inteiro(_)) => T::Int,
                     Some(Constante::Real(_)) => T::Real,
-                    Some(Constante::Texto(_)) if !self.funcao => T::Txt,
+                    Some(Constante::Texto(_)) => T::Txt,
                     _ => nao!(),
                 };
                 e.pilha.push(t);
@@ -526,6 +587,23 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 // guarda objeto (o código anota o que sai, para o coletor)
                 let objeto =
                     !self.funcao && (t.objeto() && vt.objeto() || t == T::Txt && vt == T::Txt);
+                // numa função, uma local (não parâmetro) que guarda objeto ou
+                // nulo de uma classe só
+                let mesma = |x: T| x == T::Nulo || x.classe_ou_nulo().is_some();
+                let cls = t.classe_ou_nulo().or(vt.classe_ou_nulo());
+                let objeto_funcao = self.funcao
+                    && i as usize >= self.proto.aridade as usize
+                    && (i as usize) < self.nlocais
+                    && mesma(t)
+                    && mesma(vt)
+                    && (t != T::Nulo || vt != T::Nulo)
+                    && t.classe_ou_nulo().is_none_or(|k| Some(k) == cls)
+                    && vt.classe_ou_nulo().is_none_or(|k| Some(k) == cls);
+                if objeto_funcao {
+                    e.pilha.pop();
+                    self.por(&mut e, i as usize, (t, true));
+                    segue!()
+                }
                 if !(t.guardavel() || objeto) || i as usize >= self.nlocais {
                     nao!();
                 }
@@ -541,6 +619,10 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             Op::CarregaGlobal(g) => {
                 if self.ctx.funcao_global(g).is_some() {
                     e.pilha.push(T::Func(g));
+                    segue!()
+                }
+                if self.funcao && self.ctx.classe_global(g).is_some() {
+                    e.pilha.push(T::Classe(g));
                     segue!()
                 }
                 if self.funcao {
@@ -581,7 +663,11 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 segue!()
             }
             Op::ObtemNome(c) => {
-                let T::Obj(classe) = topo(&e, 0) else { nao!() };
+                let classe = match topo(&e, 0) {
+                    T::Obj(k) => k,
+                    T::ObjN(k) if self.funcao => k,
+                    _ => nao!(),
+                };
                 if self.dinamico(ip) {
                     nao!();
                 }
@@ -590,6 +676,18 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 };
                 let Some((k, t, serial)) = self.ctx.campo(classe, nome) else {
                     nao!()
+                };
+                // vetor, texto e nulo de campo: só numa função (que não troca
+                // o campo, então o vetor e o texto ficam emprestados)
+                if matches!(t, T::Vet(..) | T::Txt | T::Nulo) && !self.funcao {
+                    nao!();
+                }
+                // numa função, um campo de objeto pode estar nulo; um campo que
+                // estava nulo guarda, se algo, objeto da mesma classe
+                let (t, serial) = match t {
+                    T::Obj(o) if self.funcao => (T::ObjN(o), serial),
+                    T::Nulo => (T::ObjN(classe), self.ctx.serial(classe)),
+                    t => (t, serial),
                 };
                 let n = e.pilha.len();
                 e.pilha[n - 1] = t;
@@ -640,6 +738,29 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 self.a.despachos.insert(ip, (alvos, r));
                 segue!()
             }
+            Op::GuardaNome(c) if self.funcao => {
+                // numa função: qualquer número, lógico, objeto ou nulo, com o
+                // valor velho anotado (para desfazer se a função desistir)
+                let Some(classe) = topo(&e, 1).classe_ou_nulo() else {
+                    nao!()
+                };
+                let t = topo(&e, 0);
+                let ok = matches!(t, T::Int | T::Real | T::Bool | T::Nulo)
+                    || t.classe_ou_nulo().is_some();
+                if self.dinamico(ip) || !ok {
+                    nao!();
+                }
+                let Some(Constante::Texto(nome)) = self.proto.constantes.get(c as usize) else {
+                    nao!()
+                };
+                let Some((k, _, _)) = self.ctx.campo(classe, nome) else {
+                    nao!()
+                };
+                e.pilha.truncate(e.pilha.len() - 2);
+                self.a.guardas.insert(ip, (k, t));
+                self.a.efeitos = true;
+                segue!()
+            }
             Op::GuardaNome(c) => {
                 // só um inteiro, real ou lógico num campo do mesmo tipo: o
                 // valor velho sai sem efeito para o coletor
@@ -659,6 +780,60 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 }
                 e.pilha.truncate(e.pilha.len() - 2);
                 self.a.guardas.insert(ip, (k, t));
+                segue!()
+            }
+            Op::Desembrulhar if self.funcao && topo(&e, 0).classe_ou_nulo().is_some() => {
+                let k = topo(&e, 0).classe_ou_nulo().unwrap();
+                let n = e.pilha.len();
+                e.pilha[n - 1] = T::Obj(k);
+                segue!()
+            }
+            Op::EhTipo(k) => {
+                let r = match (topo(&e, 0), k) {
+                    (T::Int, _) => k == 0,
+                    (T::Real, _) => k == 1,
+                    (T::Txt, _) => k == 2,
+                    (T::Bool, _) => k == 3,
+                    (T::Car, _) => k == 4,
+                    (T::Vet(..), _) => k == 5,
+                    (T::Nulo, _) => k == 9,
+                    (T::Obj(_), _) => false,
+                    (T::ObjN(_), 9) => {
+                        e.pilha.pop();
+                        e.pilha.push(T::Bool);
+                        self.a.tipos_eh.insert(ip, None);
+                        segue!()
+                    }
+                    (T::ObjN(_), _) => false,
+                    _ => nao!(),
+                };
+                e.pilha.pop();
+                e.pilha.push(T::Bool);
+                self.a.tipos_eh.insert(ip, Some(r));
+                segue!()
+            }
+            Op::ChamaMetodo(m, n)
+                if self.funcao
+                    && e.pilha.len() > n as usize
+                    && matches!(topo(&e, n as usize), T::Vet(..))
+                    && self.ctx.metodo_vetor(m) != 0 =>
+            {
+                let codigo = self.ctx.metodo_vetor(m);
+                let T::Vet(_, el) = topo(&e, n as usize) else {
+                    nao!()
+                };
+                let r = match (codigo, n) {
+                    (1, 0) => T::Int,
+                    (2, 0) => T::Bool,
+                    (3, 1) if Elem::de(topo(&e, 0)) == Some(el) => topo(&e, 1),
+                    (4, 0) => el.tipo(),
+                    (5, 2) if topo(&e, 0) == T::Int && topo(&e, 1) == T::Int => T::Nulo,
+                    _ => nao!(),
+                };
+                e.pilha.truncate(e.pilha.len() - n as usize - 1);
+                e.pilha.push(r);
+                self.a.efeitos |= codigo >= 3;
+                self.a.metodos_vetor.insert(ip, codigo);
                 segue!()
             }
             Op::Interpolar(n)
@@ -801,8 +976,14 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 if e.pilha.len() < n + 1 || self.dinamico(ip) {
                     nao!();
                 }
-                let T::Obj(classe) = topo(&e, n) else { nao!() };
-                let args: Vec<T> = e.pilha[e.pilha.len() - n - 1..].to_vec();
+                let classe = match topo(&e, n) {
+                    T::Obj(k) => k,
+                    // o código confere que não é nulo antes de chamar
+                    T::ObjN(k) if self.funcao => k,
+                    _ => nao!(),
+                };
+                let mut args: Vec<T> = e.pilha[e.pilha.len() - n - 1..].to_vec();
+                args[0] = T::Obj(classe);
                 if !args.iter().all(|t| t.argumento()) {
                     nao!();
                 }
@@ -855,6 +1036,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 if Elem::de(topo(&e, 0)).is_none() {
                     nao!();
                 }
+                self.a.efeitos |= self.funcao;
                 e.pilha.truncate(e.pilha.len() - 3);
                 segue!()
             }
@@ -903,8 +1085,14 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             Op::Igual | Op::Diferente => {
                 let (a, b) = (topo(&e, 1), topo(&e, 0));
                 // um objeto no código nunca é nulo: `o == nulo` é falso
-                let nulo = (a.objeto() && b == T::Nulo) || (a == T::Nulo && b.objeto());
-                let ok = (a.numero() && b.numero()) || (a == T::Bool && b == T::Bool) || nulo;
+                let nulo = (a.objeto() && b == T::Nulo)
+                    || (a == T::Nulo && b.objeto())
+                    || (matches!(a, T::ObjN(_)) && b == T::Nulo)
+                    || (a == T::Nulo && matches!(b, T::ObjN(_)));
+                let ok = (a.numero() && b.numero())
+                    || (a == T::Bool && b == T::Bool)
+                    || nulo
+                    || (a == T::Txt && b == T::Txt);
                 if !ok {
                     nao!();
                 }
@@ -942,6 +1130,24 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 if e.pilha.len() < n + 1 {
                     nao!();
                 }
+                if let T::Classe(g) = topo(&e, n) {
+                    let args: Vec<T> = e.pilha[e.pilha.len() - n..].to_vec();
+                    let Some((k, aridade, ptr)) = self.ctx.classe_global(g) else {
+                        nao!()
+                    };
+                    let ok = |t: &T| {
+                        matches!(t, T::Int | T::Real | T::Bool | T::Nulo)
+                            || t.classe_ou_nulo().is_some()
+                    };
+                    if aridade != n || !args.iter().all(ok) {
+                        nao!();
+                    }
+                    e.pilha.truncate(e.pilha.len() - n - 1);
+                    e.pilha.push(T::Obj(k));
+                    self.a.novos.insert(ip, (g, args, ptr));
+                    self.a.efeitos = true;
+                    segue!()
+                }
                 let T::Func(g) = topo(&e, n) else { nao!() };
                 let args: Vec<T> = e.pilha[e.pilha.len() - n..].to_vec();
                 if !args.iter().all(|t| t.argumento()) {
@@ -964,10 +1170,15 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 } else {
                     T::Nulo
                 };
-                if !t.guardavel() || Some(t) != retorno_suposto {
+                // um objeto que pode ser nulo aceita objeto e nulo da classe
+                let cabe = match retorno_suposto {
+                    Some(T::ObjN(k)) => t == T::Nulo || t.classe_ou_nulo() == Some(k),
+                    r => t.guardavel() && Some(t) == r,
+                };
+                if !cabe {
                     return Err(());
                 }
-                self.a.retorno = Some(t);
+                self.a.retorno = retorno_suposto;
                 Ok(Some(vec![]))
             }
             Op::SePadrao(slot, d) => {
