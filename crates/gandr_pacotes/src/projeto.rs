@@ -114,7 +114,7 @@ pub fn relativo(de: &Path, para: &Path) -> String {
 }
 
 fn absoluto(p: &Path) -> PathBuf {
-    let p = std::fs::canonicalize(p).unwrap_or_else(|_| {
+    let p = crate::caminho_real(p).unwrap_or_else(|_| {
         std::env::current_dir()
             .map(|d| d.join(p))
             .unwrap_or_else(|_| p.to_path_buf())

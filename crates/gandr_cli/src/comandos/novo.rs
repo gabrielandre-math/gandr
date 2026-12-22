@@ -52,7 +52,7 @@ pub fn modelo_turma() -> Vec<(String, &'static str)> {
 }
 
 fn nome_da_pasta(p: &Path) -> String {
-    std::fs::canonicalize(p)
+    gandr_pacotes::caminho_real(p)
         .ok()
         .as_deref()
         .unwrap_or(p)

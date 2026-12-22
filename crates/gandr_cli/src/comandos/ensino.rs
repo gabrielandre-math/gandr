@@ -143,7 +143,7 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
         .first()
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let base = std::fs::canonicalize(&base).unwrap_or(base);
+    let base = gandr_pacotes::caminho_real(&base).unwrap_or(base);
     let pacote = match gandr_cli::pacote::achar(&base, &gandr_cli::ler_do_disco) {
         Ok(p) => p,
         Err((arquivo, erro)) => {
@@ -160,7 +160,7 @@ pub fn cmd_testar(args: &[String]) -> ExitCode {
             for pasta in &config.pastas {
                 let c = p.pasta.join(pasta);
                 if c.exists() {
-                    let c = std::fs::canonicalize(&c).unwrap_or(c);
+                    let c = gandr_pacotes::caminho_real(&c).unwrap_or(c);
                     let visivel = caminho_visivel(&c);
                     alvos.push(if visivel.is_empty() {
                         ".".to_string()
@@ -572,7 +572,7 @@ pub fn cmd_corrigir(args: &[String]) -> ExitCode {
     let destino = valor_de(args, &["--saida", "--saída"])
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let absoluta = std::fs::canonicalize(&pasta).unwrap_or_else(|_| pasta.clone());
+            let absoluta = gandr_pacotes::caminho_real(&pasta).unwrap_or_else(|_| pasta.clone());
             absoluta
                 .parent()
                 .map(|p| p.join("correcao"))

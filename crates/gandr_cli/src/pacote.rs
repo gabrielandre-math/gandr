@@ -213,7 +213,7 @@ pub fn achar(
     } else {
         inicio
     };
-    let absoluto = std::fs::canonicalize(&inicio).unwrap_or(inicio);
+    let absoluto = gandr_pacotes::caminho_real(&inicio).unwrap_or(inicio);
     let mut pasta: Option<&Path> = Some(&absoluto);
     while let Some(p) = pasta {
         let arq = p.join("pacote.toml");
