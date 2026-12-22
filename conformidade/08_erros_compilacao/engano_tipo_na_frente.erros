@@ -1,0 +1,99 @@
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_tipo_na_frente.gandr:2:1
+  |
+2 | inteiro x = 5;
+  | ^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var x: inteiro = 5;`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_tipo_na_frente.gandr:3:1
+  |
+3 | int[] v = [1, 2];
+  | ^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var v: inteiro[] = [1, 2];`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_tipo_na_frente.gandr:4:1
+  |
+4 | Conta c = new Conta(3);
+  | ^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var c: Conta = novo Conta(3);`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_tipo_na_frente.gandr:5:1
+  |
+5 | inteiro total;
+  | ^^^^^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var total: inteiro;`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_tipo_na_frente.gandr:6:11
+  |
+6 | constante real PI = 3.14;
+  |           ^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `constante PI: real = 3.14;`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: falta `:` entre o nome e o tipo
+ --> engano_tipo_na_frente.gandr:7:7
+  |
+7 | var y int = 5;
+  |       ^^^ o tipo vem depois de `:`
+  |
+  = sugestão: escreva `var y: inteiro = ...;`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_tipo_na_frente.gandr:8:1
+  |
+8 | int soma(int a, int b) {
+  | ^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `funcao soma(a: inteiro, b: inteiro): inteiro { ... }`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_tipo_na_frente.gandr:9:5
+  |
+9 |     int c = a + b;
+  |     ^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var c: inteiro = a + b;`
+  = saiba mais: gandr explicar E1025
+
+erro[E1024]: `return` não é palavra do Gandr
+  --> engano_tipo_na_frente.gandr:10:5
+   |
+10 |     return c;
+   |     ^^^^^^ use `retorna`
+   |
+   = sugestão: em Gandr a função devolve o valor com `retorna`: `retorna x * 2`
+   = saiba mais: gandr explicar E1024
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+  --> engano_tipo_na_frente.gandr:12:1
+   |
+12 | void ola() {
+   | ^^^^^^^^ o tipo está na frente do nome
+   |
+   = sugestão: escreva `funcao ola() { ... }`
+   = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+  --> engano_tipo_na_frente.gandr:15:14
+   |
+15 | funcao dobro(inteiro n): inteiro {
+   |              ^^^^^^^^^ o tipo está na frente do nome
+   |
+   = sugestão: escreva o parâmetro como `n: inteiro`
+   = saiba mais: gandr explicar E1025
+

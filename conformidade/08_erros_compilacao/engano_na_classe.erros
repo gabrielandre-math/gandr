@@ -1,0 +1,54 @@
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_na_classe.gandr:3:13
+  |
+3 |     privado real saldo;
+  |             ^^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `saldo: real;`
+  = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> engano_na_classe.gandr:4:16
+  |
+4 |     construtor(real saldo) {
+  |                ^^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva o parâmetro como `saldo: real`
+  = saiba mais: gandr explicar E1025
+
+erro[E1024]: dentro da classe o método não leva `funcao`
+ --> engano_na_classe.gandr:7:5
+  |
+7 |     funcao sacar(v: real) {
+  |     ^^^^^^ tire esta palavra
+  |
+  = sugestão: o método começa pelo nome: `sacar(...) { ... }`
+  = saiba mais: gandr explicar E1024
+
+erro[E1024]: dentro da classe o método não leva `metodo`
+  --> engano_na_classe.gandr:10:5
+   |
+10 |     metodo ver(): real {
+   |     ^^^^^^ tire esta palavra
+   |
+   = sugestão: o método começa pelo nome: `ver(...) { ... }`
+   = saiba mais: gandr explicar E1024
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+  --> engano_na_classe.gandr:13:5
+   |
+13 |     inteiro somar(int a, int b) {
+   |     ^^^^^^^^^^^^^ o tipo está na frente do nome
+   |
+   = sugestão: escreva `somar(a: inteiro, b: inteiro): inteiro { ... }`
+   = saiba mais: gandr explicar E1025
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+  --> engano_na_classe.gandr:16:5
+   |
+16 |     void nada() {
+   |     ^^^^^^^^^ o tipo está na frente do nome
+   |
+   = sugestão: escreva `nada() { ... }`
+   = saiba mais: gandr explicar E1025
+

@@ -6,15 +6,15 @@ impl Parser<'_> {
     /// A instrução começou com uma palavra de outra linguagem (`while`,
     /// `return`, `quebrar`...) e não pôde ser lida: troca os erros dela por
     /// um só, que diz a palavra do Gandr.
-    pub(super) fn palavra_de_outra_linguagem(&mut self, primeiro: usize, ndiags: usize) {
+    pub(super) fn palavra_de_outra_linguagem(&mut self, primeiro: usize, ndiags: usize) -> bool {
         let Tk::Nome(n) = &self.tokens[primeiro].tk else {
-            return;
+            return false;
         };
         let Some(e) = crate::estrangeiras::estrangeira(n) else {
-            return;
+            return false;
         };
         let Some(gandr) = e.gandr.filter(|_| e.controle) else {
-            return;
+            return false;
         };
         self.diags.truncate(ndiags);
         self.diags.push(
@@ -22,6 +22,7 @@ impl Parser<'_> {
                 .em(self.tokens[primeiro].span, format!("use `{gandr}`"))
                 .sugerindo(e.sugestao),
         );
+        true
     }
 }
 

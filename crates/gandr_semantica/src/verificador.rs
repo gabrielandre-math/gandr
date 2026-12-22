@@ -279,6 +279,41 @@ impl Contexto {
     }
 }
 
+/// Texto comparado com número: quase sempre um valor lido com `leia()`.
+fn sugestao_texto_e_numero(d: Diagnostico, a: &Tipo, b: &Tipo) -> Diagnostico {
+    let numero = match (a, b) {
+        (Tipo::Texto, n) | (n, Tipo::Texto) if n.eh_numerico() => n,
+        _ => return d,
+    };
+    if d.sugestao.is_some() {
+        return d;
+    }
+    let tipo = if *numero == Tipo::Inteiro {
+        "inteiro"
+    } else {
+        "real"
+    };
+    d.sugerindo(format!(
+        "se o texto veio do teclado, leia já o número com `leia.{tipo}(...)`; para converter um texto use {tipo}(valor)"
+    ))
+}
+
+/// `var n: inteiro = leia()` com o valor direto do teclado: a correção é ler já
+/// o número, e não converter o texto depois.
+fn sugestao_leitura(mut d: Diagnostico, valor: &Expr, para: &Tipo) -> Diagnostico {
+    let leitura = matches!(&valor.tipo, ExprK::Chamada { funcao, .. }
+        if matches!(&funcao.tipo, ExprK::Nome(n) if n == "leia"));
+    let metodo = match para {
+        Tipo::Inteiro => "leia.inteiro",
+        Tipo::Real => "leia.real",
+        _ => return d,
+    };
+    if leitura {
+        d.sugestao = Some(format!("para ler um número do teclado use `{metodo}(...)`"));
+    }
+    d
+}
+
 fn ler_nativa(idx: usize) -> SigNativa {
     let n = &NATIVAS[idx];
     if let Some(t) = n.assinatura.strip_prefix(':') {
@@ -1724,6 +1759,7 @@ impl<'c> Verificador<'c> {
                         .em(e.span, format!("este valor é {vr}"))
                         .tambem(anotacao.unwrap().span(), format!("a variável é {ar}"));
                     d = self.sugestao_conversao(d, &vr, &ar);
+                    d = sugestao_leitura(d, e, &ar);
                     self.erro(d);
                 } else {
                     self.coagir(e, &v, &a);
@@ -1937,6 +1973,7 @@ impl<'c> Verificador<'c> {
                 .em(valor.span, format!("este valor é {}", self.res(&tv)))
                 .tambem(alvo.span, format!("isto é {ar}"));
             d = self.sugestao_conversao(d, &rr, &ar);
+            d = sugestao_leitura(d, valor, &ar);
             self.erro(d);
         } else if op.is_none() {
             self.coagir(valor, &tv, &ta);
@@ -3415,7 +3452,8 @@ impl<'c> Verificador<'c> {
                     ) {
                         d = d.sugerindo("caracteres usam crase: `a`; textos usam aspas: \"a\"");
                     }
-                    let d = exatos::explicar_comparacao(d, &a, &b);
+                    let mut d = exatos::explicar_comparacao(d, &a, &b);
+                    d = sugestao_texto_e_numero(d, &a, &b);
                     self.erro(d);
                 } else if a == Tipo::Real || b == Tipo::Real {
                     let d = Diagnostico::dica("D0001", "comparação exata de reais")
@@ -3440,7 +3478,7 @@ impl<'c> Verificador<'c> {
                         .tambem(sb, format!("isto é {b}"))
                         .explicando("<, <=, > e >= comparam números entre si, textos entre si, caracteres entre si e tuplas elemento a elemento");
                     let d = exatos::explicar_comparacao(d, &a, &b);
-                    self.erro(d);
+                    self.erro(sugestao_texto_e_numero(d, &a, &b));
                 }
             }
             OpCmp::Em | OpCmp::NaoEm | OpCmp::Contem | OpCmp::NaoContem => {
