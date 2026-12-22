@@ -70,25 +70,25 @@
 <text x="320.2" y="396.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">194</text>
 <rect x="132" y="400" width="144.6" height="9" rx="2" fill="#34c27f"/>
 <text x="282.6" y="408.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">154</text>
-<text x="118" y="442.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">textos</text>
-<rect x="132" y="422" width="92.0" height="9" rx="2" fill="#4a4843"/>
-<text x="230.0" y="430.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">98</text>
-<rect x="132" y="434" width="250.7" height="9" rx="2" fill="#8f8c84"/>
-<text x="388.7" y="442.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">267</text>
-<rect x="132" y="446" width="63.9" height="9" rx="2" fill="#34c27f"/>
-<text x="201.9" y="454.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">68</text>
-<text x="118" y="488.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">estruturas</text>
-<rect x="132" y="468" width="114.6" height="9" rx="2" fill="#4a4843"/>
-<text x="252.6" y="476.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">122</text>
-<rect x="132" y="480" width="94.8" height="9" rx="2" fill="#8f8c84"/>
-<text x="232.8" y="488.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">101</text>
-<rect x="132" y="492" width="87.3" height="9" rx="2" fill="#34c27f"/>
-<text x="225.3" y="500.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">93</text>
-<text x="118" y="534.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">coletor</text>
-<rect x="132" y="514" width="189.7" height="9" rx="2" fill="#4a4843"/>
-<text x="327.7" y="522.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">202</text>
-<rect x="132" y="526" width="64.8" height="9" rx="2" fill="#8f8c84"/>
-<text x="202.8" y="534.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">69</text>
-<rect x="132" y="538" width="153.1" height="9" rx="2" fill="#34c27f"/>
-<text x="291.1" y="546.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">163</text>
+<text x="118" y="442.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">coletor</text>
+<rect x="132" y="422" width="182.2" height="9" rx="2" fill="#4a4843"/>
+<text x="320.2" y="430.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">194</text>
+<rect x="132" y="434" width="66.7" height="9" rx="2" fill="#8f8c84"/>
+<text x="204.7" y="442.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">71</text>
+<rect x="132" y="446" width="115.5" height="9" rx="2" fill="#34c27f"/>
+<text x="253.5" y="454.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">123</text>
+<text x="118" y="488.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">textos</text>
+<rect x="132" y="468" width="92.0" height="9" rx="2" fill="#4a4843"/>
+<text x="230.0" y="476.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">98</text>
+<rect x="132" y="480" width="250.7" height="9" rx="2" fill="#8f8c84"/>
+<text x="388.7" y="488.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">267</text>
+<rect x="132" y="492" width="63.9" height="9" rx="2" fill="#34c27f"/>
+<text x="201.9" y="500.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">68</text>
+<text x="118" y="534.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">estruturas</text>
+<rect x="132" y="514" width="114.6" height="9" rx="2" fill="#4a4843"/>
+<text x="252.6" y="522.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">122</text>
+<rect x="132" y="526" width="94.8" height="9" rx="2" fill="#8f8c84"/>
+<text x="232.8" y="534.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">101</text>
+<rect x="132" y="538" width="87.3" height="9" rx="2" fill="#34c27f"/>
+<text x="225.3" y="546.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">93</text>
 </svg>

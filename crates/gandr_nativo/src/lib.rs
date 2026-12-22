@@ -271,6 +271,12 @@ pub struct Ctx {
     /// Num laço: objetos criados (com os eventos que a volta do construtor
     /// contaria) e valores tirados de campos, vivos até o fim do laço.
     pub vivos: Vec<(Valor, u64)>,
+    /// O construtor simples e o molde da última classe criada com `novo`.
+    novo_cache: Option<(
+        *const ClasseRt,
+        Rc<gandr_vm::valor::ConstrutorSimples>,
+        Rc<gandr_vm::valor::MoldeCampos>,
+    )>,
 }
 
 // as posições que o código gerado usa
@@ -319,6 +325,7 @@ impl Ctx {
             pausa: 0,
             soltos: Vec::new(),
             vivos: Vec::new(),
+            novo_cache: None,
         }
     }
 
@@ -387,6 +394,7 @@ impl Ctx {
             pausa: 0,
             soltos: Vec::new(),
             vivos: Vec::new(),
+            novo_cache: None,
         }
     }
 
@@ -1011,13 +1019,20 @@ pub(crate) extern "C" fn novo_nativo(
         Rc::increment_strong_count(classe);
         Rc::from_raw(classe)
     };
-    let Some((s, m)) = gandr_vm::poo::novo_simples(&c) else {
-        return 0;
+    let (s, m) = match &ctx.novo_cache {
+        Some((p, s, m)) if *p == classe => (s.clone(), m.clone()),
+        _ => {
+            let Some((s, m)) = gandr_vm::poo::novo_simples(&c) else {
+                return 0;
+            };
+            ctx.novo_cache = Some((classe, s.clone(), m.clone()));
+            (s, m)
+        }
     };
     if s.aridade != n as usize + 1 {
         return 0;
     }
-    let mut campos = gandr_vm::valor::campos_copiados(&m.campos);
+    let mut campos = m.campos.clone();
     let mut a_si_mesmo = Vec::new();
     for (fonte, i) in &s.guardas {
         campos[*i] = match fonte {
@@ -1032,7 +1047,7 @@ pub(crate) extern "C" fn novo_nativo(
         };
     }
     ctx.ids += 1;
-    let obj = gandr_vm::poo::objeto_novo(&c, ctx.id_base + ctx.ids, campos);
+    let obj = gandr_vm::poo::objeto_novo_com(c, ctx.id_base + ctx.ids, campos);
     if !a_si_mesmo.is_empty() {
         let mut cs = obj.campos.borrow_mut();
         for i in a_si_mesmo {
@@ -1925,6 +1940,9 @@ pub struct Nativo {
     /// Compilações de laço que não deram, por laço.
     falhas_laco: Mapa<(usize, usize), u32>,
     rascunho: Vec<u64>,
+    /// A memória da lista de objetos novos de um laço, guardada entre
+    /// as entradas.
+    vivos_guardados: Vec<(Valor, u64)>,
     vivos: Vec<Rc<Proto>>,
     vivas: Vec<Rc<Closure>>,
     pendente: bool,
@@ -2107,6 +2125,7 @@ impl Nativo {
             falhas: Mapa::default(),
             falhas_laco: Mapa::default(),
             rascunho: Vec::new(),
+            vivos_guardados: Vec::new(),
             vivos: Vec::new(),
             vivas: Vec::new(),
             pendente: false,
@@ -3043,6 +3062,7 @@ impl Acelerador for Nativo {
             }
         }
         let mut ctx = Ctx::novo(vm);
+        ctx.vivos = std::mem::take(&mut self.vivos_guardados);
         let s = codigo(&mut ctx, buf.as_mut_ptr());
         let Some(saida) = r.saidas.get(s as usize) else {
             ITERS.with_borrow_mut(Vec::clear);
@@ -3093,7 +3113,9 @@ impl Acelerador for Nativo {
         }
         ITERS.with_borrow_mut(Vec::clear);
         ctx.somar_em(vm);
-        drop(std::mem::take(&mut ctx.vivos));
+        let mut vivos = std::mem::take(&mut ctx.vivos);
+        vivos.clear();
+        self.vivos_guardados = vivos;
         if ctx.pausa != 0 {
             vm.coletar_se_for_hora();
         }
