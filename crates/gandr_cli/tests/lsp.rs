@@ -195,6 +195,10 @@ fn pasta(nome: &str, arquivos: &[(&str, &str)]) -> PathBuf {
     for (n, t) in arquivos {
         std::fs::write(dir.join(n), t).unwrap();
     }
+    if cfg!(target_os = "macos") {
+        // `/var` é um atalho para `/private/var`, e o servidor responde com o caminho real
+        return dir.canonicalize().unwrap();
+    }
     dir
 }
 
