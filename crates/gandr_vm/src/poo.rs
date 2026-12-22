@@ -1435,6 +1435,18 @@ pub fn objeto_novo(classe: &Rc<ClasseRt>, id: u64, campos: Vec<Valor>) -> Rc<Obj
     })
 }
 
+/// Como [`objeto_novo`], ficando com a referência à classe.
+pub fn objeto_novo_com(classe: Rc<ClasseRt>, id: u64, campos: Vec<Valor>) -> Rc<Objeto> {
+    Rc::new(Objeto {
+        classe,
+        id,
+        variante: None,
+        campos: RefCell::new(campos),
+        na_lista: std::cell::Cell::new(false),
+        no: std::cell::Cell::new(0),
+    })
+}
+
 /// O construtor da classe, se ele só guarda argumentos e constantes nos
 /// campos do próprio objeto (guardas fixas, sem `definir`, sem padrões).
 fn construtor_simples(c: &Rc<ClasseRt>) -> Option<Rc<crate::valor::ConstrutorSimples>> {

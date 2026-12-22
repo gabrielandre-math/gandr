@@ -331,6 +331,31 @@ fn esvaziar(v: &Valor, sacola: &mut Vec<Valor>) {
     }
 }
 
+/// Como [`esvaziar`], mas um campo de objeto que aponta para outro objeto
+/// do lixo sai na hora (a lista dos nós ainda segura o alvo, então nada é
+/// liberado aqui): só o resto passa pela sacola.
+fn esvaziar_lixo(v: &Valor, vivo: &[bool], sacola: &mut Vec<Valor>) {
+    let Valor::Objeto(o) = v else {
+        esvaziar(v, sacola);
+        return;
+    };
+    if let Ok(mut b) = o.campos.try_borrow_mut() {
+        for c in b.iter_mut() {
+            let velho = std::mem::replace(c, Valor::Nulo);
+            if let Valor::Objeto(f) = &velho {
+                let k = f.no.get();
+                if k != 0 && !vivo[k as usize - 1] {
+                    drop(velho);
+                    continue;
+                }
+            }
+            if velho.endereco().is_some() {
+                sacola.push(velho);
+            }
+        }
+    }
+}
+
 /// Dispersão dos endereços no índice do coletor: o índice só serve para
 /// achar um nó pelo endereço (nunca é percorrido), então a função não muda
 /// o resultado; é bem mais barata que a SipHash padrão.
@@ -390,6 +415,7 @@ pub(crate) fn coletar(valores: bool) -> Coleta {
     let mut faixa: Vec<(u32, u32)> = Vec::new();
     let mut alvos: Vec<usize> = Vec::new();
     let mut abertos: Vec<usize> = Vec::new();
+    let mut olhados_aqui = 0usize;
     OLHADOS.with(|o| o.set(0));
     fn descobrir(
         v: &Valor,
@@ -424,12 +450,50 @@ pub(crate) fn coletar(valores: bool) -> Coleta {
             descobrir(&v, &mut nos, &mut indice, &mut abertos);
         }
         while let Some(i) = abertos.pop() {
-            let v = nos[i].clone();
             let ini = alvos.len() as u32;
-            let ok = filhos(&v, &mut |x| {
-                let j = descobrir(x, &mut nos, &mut indice, &mut abertos);
-                alvos.push(j);
-            });
+            // Objetos (o caso comum) sem passar pela função genérica.
+            let ok = if let Valor::Objeto(o) = &nos[i] {
+                let o = o.clone();
+                let r = match o.campos.try_borrow() {
+                    Ok(cs) => {
+                        olhados_aqui += cs.len();
+                        for x in cs.iter() {
+                            match x {
+                                Valor::Objeto(f) => {
+                                    let k = f.no.get();
+                                    let j = if k != 0 {
+                                        k as usize - 1
+                                    } else {
+                                        descobrir(x, &mut nos, &mut indice, &mut abertos)
+                                    };
+                                    alvos.push(j);
+                                }
+                                Valor::Vetor(_)
+                                | Valor::Dicionario(_)
+                                | Valor::Conjunto(_)
+                                | Valor::Celula(_)
+                                | Valor::Funcao(_)
+                                | Valor::Tupla(_)
+                                | Valor::Iter(_)
+                                | Valor::Memo(_) => {
+                                    let j = descobrir(x, &mut nos, &mut indice, &mut abertos);
+                                    alvos.push(j);
+                                }
+                                _ => {}
+                            }
+                        }
+                        true
+                    }
+                    Err(_) => false,
+                };
+                r
+            } else {
+                let v = nos[i].clone();
+                filhos(&v, &mut |x| {
+                    let j = descobrir(x, &mut nos, &mut indice, &mut abertos);
+                    alvos.push(j);
+                })
+            };
             if faixa.len() < nos.len() {
                 faixa.resize(nos.len(), (0, 0));
                 opacos.resize(nos.len(), false);
@@ -439,16 +503,13 @@ pub(crate) fn coletar(valores: bool) -> Coleta {
         }
     }
     drop(indice);
-    for v in &nos {
-        if let Valor::Objeto(o) = v {
-            o.no.set(0);
-        }
-    }
-    let olhados = OLHADOS.with(|o| o.replace(0));
+    let olhados = OLHADOS.with(|o| o.replace(0)) + olhados_aqui;
     let n = nos.len();
     if n == 0 {
         return Coleta::default();
     }
+    // Os números ficam nos objetos até o lixo ser esvaziado (`esvaziar_lixo`
+    // os usa) e saem antes de qualquer soltura.
     faixa.resize(n, (0, 0));
     opacos.resize(n, false);
     // Referências internas: quantas setas de dentro do pedaço chegam em cada nó.
@@ -487,7 +548,7 @@ pub(crate) fn coletar(valores: bool) -> Coleta {
         }
         coleta.liberados += 1;
         if !valores {
-            esvaziar(v, &mut sacola);
+            esvaziar_lixo(v, &vivo, &mut sacola);
             continue;
         }
         let nome: Option<Txt> = match v {
@@ -500,13 +561,18 @@ pub(crate) fn coletar(valores: bool) -> Coleta {
         if let Some(nome) = nome {
             coleta.valores.push((nome, endereco(v)));
         }
-        esvaziar(v, &mut sacola);
+        esvaziar_lixo(v, &vivo, &mut sacola);
     }
     // O próximo limite acompanha o custo do que foi percorrido: um vetor de
     // dez milhões de números é um nó só, mas olhar dentro dele custa dez
     // milhões. Sem isso, encher um vetor grande (que entra na lista a cada
     // `adicionar`) disparava uma coleta inteira a cada dez mil itens, e o
     // tempo crescia com o quadrado do tamanho.
+    for v in &nos {
+        if let Valor::Objeto(o) = v {
+            o.no.set(0);
+        }
+    }
     LIMITE.with(|l| l.set(LIMITE_INICIAL.max(n).max(olhados)));
     SOLTANDO.with(|s| s.set(true));
     drop(nos);
