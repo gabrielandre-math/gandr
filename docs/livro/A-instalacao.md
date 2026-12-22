@@ -5,10 +5,13 @@
 
 ## A.1 Instalar
 
-Ainda não há instaladores prontos para todas as plataformas, então o Gandr é
-compilado a partir do código-fonte. Você precisa do Rust estável (instalado
-com o `rustup`, a partir do site oficial da linguagem Rust); o projeto não tem
-nenhuma outra dependência.
+O jeito mais rápido é baixar o pacote do seu sistema (Linux, macOS ou Windows)
+na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases),
+descompactar e rodar o `gandr` que vem dentro.
+
+Para compilar a partir do código-fonte, você precisa do Rust estável
+(instalado com o `rustup`, a partir do site oficial da linguagem Rust). O
+próprio `cargo` baixa o resto, e a primeira compilação leva alguns minutos:
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git
