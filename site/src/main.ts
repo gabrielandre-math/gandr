@@ -1601,21 +1601,21 @@ function montarFerramentas() {
 
 // ------------------------------------------------------------------ desempenho
 
-// benchmarks/comparar.py --rodadas 5, 18/12/2026, Gandr da main (registradores, valores de 16 bytes e
+// benchmarks/comparar.py --rodadas 5, 22/12/2026, Gandr da main (registradores, valores de 16 bytes e
 // compilação nativa ligada, o padrão), Python 3.13 e OpenJDK 21 (o tempo do Java conta subir a JVM):
 // [programa, Python (ms), Java (ms), Gandr (ms)], menor tempo de 5 execuções, em ordem de Gandr / Python.
 const MEDIDAS: [string, number, number, number][] = [
-  ['laco_enquanto', 742, 45, 17],
-  ['laco_numerico', 628, 47, 16],
-  ['fibonacci', 97, 39, 13],
-  ['ordenacao', 428, 107, 86],
-  ['poo_campos', 107, 41, 27],
-  ['poo_metodos', 114, 40, 32],
-  ['dicionarios', 334, 174, 154],
-  ['funcoes', 128, 120, 74],
-  ['textos', 113, 251, 71],
-  ['coletor', 220, 68, 238],
-  ['estruturas', 118, 131, 302],
+  ['laco_enquanto', 722, 40, 15],
+  ['laco_numerico', 584, 46, 16],
+  ['fibonacci', 86, 37, 10],
+  ['ordenacao', 413, 94, 83],
+  ['poo_campos', 114, 47, 25],
+  ['poo_metodos', 130, 46, 33],
+  ['funcoes', 136, 142, 57],
+  ['dicionarios', 309, 194, 154],
+  ['textos', 98, 267, 68],
+  ['estruturas', 122, 101, 93],
+  ['coletor', 202, 69, 163],
 ];
 
 // A corrida: cada barra cresce no tempo real que o programa levou. Gandr, Python
