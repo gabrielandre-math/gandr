@@ -37,6 +37,9 @@ pub const OFS_ERRO: i32 = 56;
 pub const OFS_ACESSOS: i32 = 64;
 pub const OFS_TMP: i32 = 72;
 pub const OFS_EVENTOS: i32 = 80;
+pub const OFS_TROCAS: i32 = 88;
+pub const OFS_ALOCACOES: i32 = 96;
+pub const OFS_IDS: i32 = 104;
 /// Bit do número de série que pede o campo pela função (a classe do campo é
 /// uma enumeração, cujos objetos são variantes).
 pub const SEM_ATALHO: u64 = 1 << 63;
@@ -58,6 +61,7 @@ pub fn tipo_cl(t: T) -> Type {
         T::Real => types::F64,
         T::Vet(..)
         | T::Obj(_)
+        | T::ObjN(_)
         | T::Mix(_)
         | T::VetObj(..)
         | T::IterVet(_)
@@ -77,7 +81,7 @@ pub fn tipo_cl(t: T) -> Type {
 /// (de qualquer classe) usam a mesma, e todos os iteradores também, para o
 /// valor de entrada seguir valendo quando o tipo junta classes no caminho.
 fn chave(t: T) -> T {
-    if t.objeto() {
+    if t.objeto() || matches!(t, T::ObjN(_)) {
         T::Obj(u32::MAX)
     } else if t.iterador() {
         T::IterObj(u32::MAX)
@@ -197,7 +201,8 @@ pub fn gerar(
                     Op::GuardaIndice | Op::GuardaNome(_) | Op::IterProximo(..) | Op::IterInicio(_)
                 ) && an.estados[ip].is_some()
             }) || !an.adicoes.is_empty()
-                || an.textos_novos),
+                || an.textos_novos
+                || an.efeitos),
         mistas: HashMap::new(),
         conv: cfg.default_call_conv,
         sig_ler: None,
@@ -236,7 +241,7 @@ pub fn gerar(
             g.conferir_parada();
             for (i, &v) in params[1..].iter().enumerate() {
                 let t = an.entrada[i];
-                if t.guardavel() || matches!(t, T::Obj(_) | T::Vet(..)) {
+                if t.guardavel() || matches!(t, T::Obj(_) | T::ObjN(_) | T::Vet(..)) {
                     let var = g.vars[&(i, chave(t))];
                     g.b.def_var(var, v);
                 }
@@ -292,6 +297,13 @@ pub fn gerar(
             continue;
         }
         depois_de_saida = false;
+        if an.desistencias.contains(&ip) {
+            // sem tradução: a função desiste e o interpretador refaz
+            g.b.ins().jump(g.erro, &[]);
+            aberto = false;
+            depois_de_saida = true;
+            continue;
+        }
         if an.saidas.contains(&ip) {
             g.saida(ip, est);
             aberto = false;
@@ -379,7 +391,9 @@ impl Gerador<'_, '_> {
     fn zero(&mut self, t: T) -> Value {
         match t {
             T::Real => self.b.ins().f64const(0.0),
-            T::Bool | T::Nulo | T::Func(_) | T::Indef => self.b.ins().iconst(types::I8, 0),
+            T::Bool | T::Nulo | T::Func(_) | T::Classe(_) | T::Indef => {
+                self.b.ins().iconst(types::I8, 0)
+            }
             _ => self.b.ins().iconst(types::I64, 0),
         }
     }
@@ -671,6 +685,10 @@ impl Gerador<'_, '_> {
             T::Int => 0,
             T::Real => 1,
             T::Bool => 2,
+            T::Vet(..) => 4,
+            T::Txt => 5,
+            T::Nulo => 6,
+            T::ObjN(_) => 7,
             _ => 3,
         };
         let fp = self
@@ -770,13 +788,16 @@ impl Gerador<'_, '_> {
     /// `tipos` são os dos argumentos depois do `ctx`: os vetores que a
     /// função recebe abrem um marco de escritas (ver [`crate::escritas_abrir`]).
     fn chamar_salvo(&mut self, f: FuncRef, args: &[Value], tipos: &[T]) -> Value {
-        const OFS: [i32; 7] = [
+        const OFS: [i32; 10] = [
             OFS_PASSOS,
             OFS_COMPARACOES,
             OFS_ATRIBUICOES,
             OFS_CHAMADAS,
             OFS_ACESSOS,
             OFS_PROF,
+            OFS_TROCAS,
+            OFS_ALOCACOES,
+            OFS_IDS,
             OFS_EVENTOS,
         ];
         let salvo: Option<Vec<Value>> = self.sai_no_erro.then(|| {
@@ -793,7 +814,10 @@ impl Gerador<'_, '_> {
             v.push(n);
             v
         });
-        let vets: Vec<Value> = if matches!(self.modo, Modo::Funcao { .. }) {
+        // de um laço, a chamada abre um marco de escritas (a função pode mudar
+        // os vetores que recebe e os dos campos dos objetos que recebe)
+        let regiao = !matches!(self.modo, Modo::Funcao { .. });
+        let vets: Vec<Value> = if !regiao {
             Vec::new()
         } else {
             args[1..]
@@ -803,7 +827,7 @@ impl Gerador<'_, '_> {
                 .map(|(&v, _)| v)
                 .collect()
         };
-        if !vets.is_empty() {
+        if regiao {
             self.rust(crate::escritas_abrir as *const () as usize, &[], None, &[]);
             for v in vets.iter().copied() {
                 self.rust(
@@ -820,7 +844,7 @@ impl Gerador<'_, '_> {
             .b
             .ins()
             .load(types::I64, self.flags, self.ctx, OFS_ERRO);
-        if !vets.is_empty() {
+        if regiao {
             self.rust(
                 crate::escritas_fechar as *const () as usize,
                 &[types::I64],
@@ -834,7 +858,7 @@ impl Gerador<'_, '_> {
                 let falha = self.b.create_block();
                 self.b.ins().brif(marca, falha, &[], segue, &[]);
                 self.b.switch_to_block(falha);
-                for (&v, &o) in salvo.iter().zip(&OFS[..6]) {
+                for (&v, &o) in salvo.iter().zip(&OFS[..9]) {
                     self.b.ins().store(self.flags, v, self.ctx, o);
                 }
                 let z = self.b.ins().iconst(types::I64, 0);
@@ -843,7 +867,7 @@ impl Gerador<'_, '_> {
                     crate::voltar_eventos as *const () as usize,
                     &[types::I64; 3],
                     None,
-                    &[self.ctx, salvo[6], salvo[7]],
+                    &[self.ctx, salvo[9], salvo[10]],
                 );
                 self.sair_antes();
                 self.b.switch_to_block(segue);
@@ -899,7 +923,8 @@ impl Gerador<'_, '_> {
         // sem a variável declarada, nenhum estado a lê com esse tipo (ela
         // vira Indef logo depois, ao juntar caminhos): só o tipo e os bits
         // de uma mista importam
-        let guarda = t.guardavel() || t.objeto() || t.iterador() || t == T::Txt;
+        let guarda =
+            t.guardavel() || t.objeto() || t.iterador() || t == T::Txt || matches!(t, T::ObjN(_));
         if let (true, Some(&var)) = (guarda, self.vars.get(&(i, chave(t)))) {
             self.b.def_var(var, v);
         }
@@ -923,6 +948,7 @@ impl Gerador<'_, '_> {
             | T::Bool
             | T::Vet(..)
             | T::Obj(_)
+            | T::ObjN(_)
             | T::Mix(_)
             | T::VetObj(..)
             | T::Dic(..)
@@ -940,6 +966,28 @@ impl Gerador<'_, '_> {
     fn por(&mut self, d: usize, t: T, v: Value) {
         if let Some(&var) = self.pilha.get(&(d, t)) {
             self.b.def_var(var, v);
+        }
+    }
+
+    /// O objeto na pilha em `d`; se ele pode ser nulo, confere antes (nulo:
+    /// a função desiste e o interpretador dá o erro).
+    fn objeto_nao_nulo(&mut self, e: &Estado, d: usize) -> Value {
+        let (v, t) = self.ler(e, d);
+        if matches!(t, T::ObjN(_)) {
+            let nulo = self.b.ins().icmp_imm_u(IntCC::Equal, v, 0);
+            self.se_erro(nulo);
+        }
+        v
+    }
+
+    /// Um valor para as funções de [`crate::valor_com_tipo`]: o tipo e os bits.
+    fn com_tipo(&mut self, v: Value, t: T) -> (i64, Value) {
+        match t {
+            T::Int => (0, v),
+            T::Real => (1, self.b.ins().bitcast(types::I64, MemFlagsData::new(), v)),
+            T::Bool => (2, self.b.ins().uextend(types::I64, v)),
+            T::Obj(_) | T::ObjN(_) => (3, v),
+            _ => (4, self.b.ins().iconst(types::I64, 0)),
         }
     }
 
@@ -1067,6 +1115,17 @@ impl Gerador<'_, '_> {
                 let (v, t) = self.ler_var(e, i as usize);
                 self.por(h, t, v);
             }
+            Op::GuardaLocal(i) if matches!(self.modo, Modo::Funcao { .. }) => {
+                let (v, t) = self.ler(e, h - 1);
+                if t == T::Nulo {
+                    // a variável de objeto (se houver) passa a valer nulo
+                    if let Some(&var) = self.vars.get(&(i as usize, T::Obj(u32::MAX))) {
+                        let z = self.b.ins().iconst(types::I64, 0);
+                        self.b.def_var(var, z);
+                    }
+                }
+                self.por_var(i as usize, t, v);
+            }
             Op::GuardaLocal(i) => {
                 let (v, t) = self.ler(e, h - 1);
                 if t.objeto() {
@@ -1075,6 +1134,22 @@ impl Gerador<'_, '_> {
                     self.anotar(velho);
                 }
                 self.por_var(i as usize, t, v);
+            }
+            Op::GuardaNome(_) if matches!(self.modo, Modo::Funcao { .. }) => {
+                let obj = self.objeto_nao_nulo(e, h - 2);
+                let (v, t) = self.ler(e, h - 1);
+                let (k, _) = self.an.guardas[&ip];
+                let (tipo, bits) = self.com_tipo(v, t);
+                let k = self.b.ins().iconst(types::I64, k as i64);
+                let tipo = self.b.ins().iconst(types::I32, tipo);
+                let ok = self.rust(
+                    crate::campo_guardar as *const () as usize,
+                    &[types::I64, types::I64, types::I64, types::I32],
+                    Some(types::I32),
+                    &[obj, k, bits, tipo],
+                );
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
             }
             Op::GuardaNome(_) => {
                 let (obj, _) = self.ler(e, h - 2);
@@ -1231,7 +1306,7 @@ impl Gerador<'_, '_> {
                 return false;
             }
             Op::CarregaGlobal(g) => {
-                if let T::Func(_) = self.an.estados[prox]
+                if let T::Func(_) | T::Classe(_) = self.an.estados[prox]
                     .as_ref()
                     .map(|s| s.pilha[h])
                     .unwrap_or(T::Indef)
@@ -1371,11 +1446,12 @@ impl Gerador<'_, '_> {
                     let o = if el == Elem::Bool { 0 } else { 8 };
                     let end = self.b.ins().iadd_imm_s(lugar, o);
                     let velho = self.b.ins().load(types::I64, fl, end, 0);
+                    let ofs = self.b.ins().iconst(types::I64, o);
                     let ok = self.rust(
                         crate::escritas_anotar as *const () as usize,
-                        &[types::I64, types::I64],
+                        &[types::I64; 4],
                         Some(types::I32),
-                        &[end, velho],
+                        &[vet, k, ofs, velho],
                     );
                     let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
                     self.se_erro(falhou);
@@ -1468,6 +1544,71 @@ impl Gerador<'_, '_> {
                 };
                 self.por(h - 1, t, r);
             }
+            Op::EhTipo(_) => {
+                let v = match self.an.tipos_eh[&ip] {
+                    Some(r) => self.b.ins().iconst(types::I8, r as i64),
+                    None => {
+                        let (p, _) = self.ler(e, h - 1);
+                        self.b.ins().icmp_imm_u(IntCC::Equal, p, 0)
+                    }
+                };
+                self.por(h - 1, T::Bool, v);
+            }
+            Op::Desembrulhar => {
+                let obj = self.objeto_nao_nulo(e, h - 1);
+                let k = e.pilha[h - 1].classe_ou_nulo().expect("objeto");
+                self.por(h - 1, T::Obj(k), obj);
+            }
+            Op::ChamaMetodo(_, n) if self.an.metodos_vetor.contains_key(&ip) => {
+                let n = n as usize;
+                let codigo = self.an.metodos_vetor[&ip];
+                let (vet, tv) = self.ler(e, h - n - 1);
+                let T::Vet(_, el) = tv else { unreachable!() };
+                let mut ab = [self.b.ins().iconst(types::I64, 0); 2];
+                for (k, d) in (h - n..h).enumerate() {
+                    let (v, t) = self.ler(e, d);
+                    ab[k] = match t {
+                        T::Real => self.b.ins().bitcast(types::I64, MemFlagsData::new(), v),
+                        T::Bool => self.b.ins().uextend(types::I64, v),
+                        _ => v,
+                    };
+                }
+                let cod = self.b.ins().iconst(types::I32, codigo as i64);
+                let tel = self.b.ins().iconst(types::I32, el as i64);
+                let ok = self.rust(
+                    crate::vetor_metodo as *const () as usize,
+                    &[
+                        types::I64,
+                        types::I64,
+                        types::I32,
+                        types::I64,
+                        types::I64,
+                        types::I32,
+                    ],
+                    Some(types::I32),
+                    &[self.ctx, vet, cod, ab[0], ab[1], tel],
+                );
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
+                let r = self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP);
+                match codigo {
+                    1 => self.por(h - n - 1, T::Int, r),
+                    2 => {
+                        let b = self.b.ins().ireduce(types::I8, r);
+                        self.por(h - n - 1, T::Bool, b)
+                    }
+                    3 => self.por(h - n - 1, tv, vet),
+                    4 => {
+                        let v = match el {
+                            Elem::Int => r,
+                            Elem::Real => self.b.ins().bitcast(types::F64, MemFlagsData::new(), r),
+                            Elem::Bool => self.b.ins().ireduce(types::I8, r),
+                        };
+                        self.por(h - n - 1, el.tipo(), v)
+                    }
+                    _ => {}
+                }
+            }
             Op::Nao => {
                 let (x, _) = self.ler(e, h - 1);
                 let r = self.b.ins().bxor_imm_u(x, 1);
@@ -1477,7 +1618,26 @@ impl Gerador<'_, '_> {
                 let (x, tx) = self.ler(e, h - 2);
                 let (y, ty) = self.ler(e, h - 1);
                 let igual = op == Op::Igual;
-                let r = if tx == T::Nulo || ty == T::Nulo {
+                let r = if tx == T::Txt && ty == T::Txt {
+                    let zero = self.b.ins().iconst(types::I64, 0);
+                    let modo = self.b.ins().iconst(types::I64, 6);
+                    let r = self.rust(
+                        crate::texto_teste as *const () as usize,
+                        &[types::I64; 5],
+                        Some(types::I8),
+                        &[x, zero, y, zero, modo],
+                    );
+                    if igual {
+                        r
+                    } else {
+                        self.b.ins().bxor_imm_u(r, 1)
+                    }
+                } else if matches!(tx, T::ObjN(_)) || matches!(ty, T::ObjN(_)) {
+                    // objeto que pode ser nulo contra nulo: o endereço é zero?
+                    let p = if matches!(tx, T::ObjN(_)) { x } else { y };
+                    let cc = if igual { IntCC::Equal } else { IntCC::NotEqual };
+                    self.b.ins().icmp_imm_u(cc, p, 0)
+                } else if tx == T::Nulo || ty == T::Nulo {
                     self.b.ins().iconst(types::I8, (!igual) as i64)
                 } else if (tx == T::Int && ty == T::Int) || (tx == T::Bool && ty == T::Bool) {
                     let cc = if igual { IntCC::Equal } else { IntCC::NotEqual };
@@ -1543,10 +1703,12 @@ impl Gerador<'_, '_> {
                 return false;
             }
             Op::ObtemNome(_) => {
-                let (obj, _) = self.ler(e, h - 1);
+                let obj = self.objeto_nao_nulo(e, h - 1);
                 let (k, t, serial) = self.an.campos[&ip];
                 let v = self.ler_campo(obj, k, t, serial);
-                self.por(h - 1, t, v);
+                if t != T::Nulo {
+                    self.por(h - 1, t, v);
+                }
             }
             Op::ChamaMetodoNome(..) | Op::ChamaMetodo(..)
                 if self.an.adicoes.contains(&ip)
@@ -1626,7 +1788,9 @@ impl Gerador<'_, '_> {
                 let n = n as usize + 1;
                 let (_, tipos, r) = self.an.metodos[&ip].clone();
                 let mut args = vec![self.ctx];
-                for d in h - n..h {
+                let receptor = self.objeto_nao_nulo(e, h - n);
+                args.push(receptor);
+                for d in h - n + 1..h {
                     let (v, _) = self.ler(e, d);
                     args.push(v);
                 }
@@ -1634,6 +1798,42 @@ impl Gerador<'_, '_> {
                 let res = self.chamar_salvo(f, &args, &tipos);
                 self.eventos(e, h - n, h);
                 self.por(h - n, r, res);
+            }
+            Op::Chama(n) if self.an.novos.contains_key(&ip) => {
+                let n = n as usize;
+                let classe = self.an.novos[&ip].2;
+                let area = self.b.create_sized_stack_slot(StackSlotData::new(
+                    StackSlotKind::ExplicitSlot,
+                    (16 * n.max(1)) as u32,
+                    3,
+                ));
+                for k in 0..n {
+                    let (v, t) = self.ler(e, h - n + k);
+                    let (tipo, bits) = self.com_tipo(v, t);
+                    let tipo = self.b.ins().iconst(types::I64, tipo);
+                    self.b
+                        .ins()
+                        .stack_store(types::I64, bits, area, (16 * k) as i32);
+                    self.b
+                        .ins()
+                        .stack_store(types::I64, tipo, area, (16 * k + 8) as i32);
+                }
+                let end = self.b.ins().stack_addr(types::I64, area, 0);
+                let c = self.b.ins().iconst(types::I64, classe as i64);
+                let nn = self.b.ins().iconst(types::I64, n as i64);
+                let p = self.rust(
+                    crate::novo_nativo as *const () as usize,
+                    &[types::I64; 4],
+                    Some(types::I64),
+                    &[self.ctx, c, end, nn],
+                );
+                let falhou = self.b.ins().icmp_imm_u(IntCC::Equal, p, 0);
+                self.se_erro(falhou);
+                let k = match self.an.estados[prox].as_ref().map(|s| s.pilha[h - n - 1]) {
+                    Some(t) => t,
+                    None => T::Indef,
+                };
+                self.por(h - n - 1, k, p);
             }
             Op::Chama(n) => {
                 let n = n as usize;
@@ -1652,7 +1852,15 @@ impl Gerador<'_, '_> {
                 let Modo::Funcao { retorno } = self.modo else {
                     unreachable!()
                 };
-                let v = if op == Op::Retorna && matches!(retorno, T::Int | T::Real | T::Bool) {
+                let devolve = match retorno {
+                    T::Int | T::Real | T::Bool => true,
+                    T::ObjN(_) => e
+                        .pilha
+                        .get(h.wrapping_sub(1))
+                        .is_some_and(|&t| t != T::Nulo),
+                    _ => false,
+                };
+                let v = if op == Op::Retorna && devolve {
                     self.ler(e, h - 1).0
                 } else {
                     self.zero(retorno)
