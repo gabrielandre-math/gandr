@@ -156,12 +156,28 @@ fn executavel_roda_sem_o_gandr() {
     let erro = texto(&s.stderr);
     assert!(erro.contains("E3007"), "{erro}");
     assert!(erro.contains("prog.gandr:6:9"), "{erro}");
-    // um byte trocado na carga é percebido
+    // um byte trocado na carga é percebido. A carga termina no trailer
+    // `GANDREXE`, que no macOS fica antes da assinatura e não no fim do arquivo.
     let mut b = std::fs::read(&movido).unwrap();
-    let n = b.len();
-    b[n - 100] ^= 0x40;
-    std::fs::write(&movido, &b).unwrap();
-    let s = Command::new(&movido).env("NO_COLOR", "1").output().unwrap();
+    let trailer = b.windows(8).rposition(|j| j == b"GANDREXE").unwrap();
+    b[trailer - 36] ^= 0x40;
+    // num arquivo novo: o macOS guarda a assinatura do que já rodou
+    let estragado = longe.join(format!("estragado{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(&movido, &estragado).unwrap();
+    std::fs::write(&estragado, &b).unwrap();
+    if cfg!(target_os = "macos") {
+        // o sistema mata um executável alterado depois de assinado
+        let s = Command::new("codesign")
+            .args(["-s", "-", "-f"])
+            .arg(&estragado)
+            .output()
+            .unwrap();
+        assert!(s.status.success(), "{}", texto(&s.stderr));
+    }
+    let s = Command::new(&estragado)
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
     assert_eq!(s.status.code(), Some(70));
     assert!(texto(&s.stderr).contains("E4110"), "{}", texto(&s.stderr));
     let _ = std::fs::remove_dir_all(&pasta);
