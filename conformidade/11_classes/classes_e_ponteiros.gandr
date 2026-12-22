@@ -1,0 +1,121 @@
+// Herança, interfaces, membros estáticos, propriedades e objetos ligados. Este
+// programa também é traduzido para C e comparado (tests/compilacao_c.rs).
+interface Forma {
+    area(): real;
+    descrever(): texto {
+        retorna "área ${isto.area():.2}";
+    }
+}
+interface Transformacao {
+    aplicar(f: Forma, fator: real, vezes: inteiro): real;
+}
+classe Soma implementa Transformacao {
+    aplicar(f: Forma, fator: real, vezes: inteiro): real {
+        retorna f.area() + fator * vezes;
+    }
+}
+classe Produto implementa Transformacao {
+    aplicar(f: Forma, fator: real, vezes: inteiro): real {
+        retorna f.area() * fator * vezes;
+    }
+}
+abstrata classe Base implementa Forma {
+    protegido nome: texto;
+    estatico criadas: inteiro = 0;
+    construtor(nome: texto) {
+        isto.nome = nome;
+        Base.criadas += 1;
+    }
+    abstrato area(): real;
+    paraTexto(): texto {
+        retorna "${isto.nome} (${isto.area():.1})";
+    }
+    estatico total(): inteiro {
+        retorna Base.criadas;
+    }
+}
+classe Retangulo herda Base {
+    privado largura: real;
+    privado altura: real;
+    construtor(largura: real, altura: real) {
+        super.construtor("retângulo");
+        isto.largura = largura;
+        isto.altura = altura;
+    }
+    @sobrescreve
+    area(): real {
+        retorna isto.largura * isto.altura;
+    }
+    obter perimetro(): real {
+        retorna 2 * (isto.largura + isto.altura);
+    }
+    definir lado(v: real) {
+        isto.largura = v;
+        isto.altura = v;
+    }
+}
+classe Circulo herda Base {
+    privado raio: real;
+    construtor(raio: real) {
+        super.construtor("círculo");
+        isto.raio = raio;
+    }
+    @sobrescreve
+    area(): real {
+        retorna 3.14 * isto.raio ** 2;
+    }
+    @sobrescreve
+    descrever(): texto {
+        retorna "redondo, " + super.descrever();
+    }
+}
+classe No {
+    publico valor: inteiro;
+    publico proximo: No? = nulo;
+    construtor(valor: inteiro) {
+        isto.valor = valor;
+    }
+}
+classe Lista {
+    privado inicio: No? = nulo;
+    privado n: inteiro = 0;
+    inserir(v: inteiro) {
+        var novoNo = novo No(v);
+        novoNo.proximo = isto.inicio;
+        isto.inicio = novoNo;
+        isto.n++;
+    }
+    soma(): inteiro {
+        var s = 0;
+        var atual = isto.inicio;
+        enquanto atual != nulo {
+            s += atual.valor;
+            atual = atual.proximo;
+        }
+        retorna s;
+    }
+    tamanho(): inteiro { retorna isto.n; }
+}
+var formas: Base[] = [novo Retangulo(3, 4), novo Circulo(1.0)];
+para cada f em formas {
+    escreva(f, f.descrever());
+    se f é Retangulo {
+        escreva("perímetro", f.perimetro);
+        f.lado = 2.5;
+        escreva(f.area());
+    }
+}
+escreva(Base.total(), tipo de formas[1], formas);
+var l = novo Lista();
+para i de 1 ate 5 {
+    l.inserir(i * i);
+}
+escreva(l.soma(), l.tamanho(), l, l == l);
+var i: Forma = novo Circulo(2.0);
+escreva(i.area(), i.descrever());
+var contas: Transformacao[] = [novo Soma(), novo Produto()];
+para cada c em contas {
+    escreva(tipo de c, c.aplicar(i, 2, 3));
+}
+var nenhum: No? = nulo;
+escreva(nenhum, nenhum == nulo);
