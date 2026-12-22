@@ -470,6 +470,42 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Memória dos objetos pequenos (22/12/2026)
+
+Rodada sobre o `coletor`, o único programa em que o Java ainda vence:
+
+- **Blocos pequenos guardados por linha de execução**: o alocador da
+  máquina guarda os blocos de até 520 bytes que saem (objetos, campos,
+  vetores curtos) numa lista por linha e entrega o próximo pedido do mesmo
+  tamanho dali, sem ir ao alocador do sistema. Os tamanhos seguem os do
+  sistema (24, 40, 56... bytes), então nada é desperdiçado, e cada lista
+  guarda no máximo 2 MB.
+- **Coleta de ciclos mais curta**: o lixo é esvaziado sem passar pela
+  sacola os campos que apontam para outro lixo, e o código nativo guarda
+  o construtor da última classe criada e a lista de objetos novos entre as
+  entradas do laço.
+
+Saída e contadores de `--medir` iguais nos 11 programas (o `coletor`
+continua escrevendo 4000 liberados). A máquina da medição mudou desde a
+seção seguinte e ficou mais instável, então "antes" e "agora" são a main
+anterior e a nova rodadas alternadas, menor tempo de 21 execuções; Python e
+Java de `comparar.py --rodadas 15` na mesma máquina:
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) | agora / Python | agora / Java |
+|---|---:|---:|---:|---:|---:|---:|
+| coletor | 169 | 123 | 194 | 71 | 0,63 | 1,73 |
+
+Nos outros 10 a diferença ficou dentro do ruído da máquina (textos e
+dicionários 3% a 6% mais rápidos, os demais iguais).
+
+O Java continua na frente no `coletor`. O que falta é o modelo de memória:
+no Gandr cada objeto é contado por referência e o lixo em ciclo passa pelo
+coletor de ciclos, que percorre os candidatos e solta um por um. O Java
+aloca em blocos contíguos e o coletor dele só olha os objetos vivos; o
+lixo sai de graça. Trocar a contagem de referências por um coletor que
+percorre a memória mexe em todos os valores da máquina, no código nativo e
+no painel de memória, e não entrou nesta rodada.
+
 ## Biblioteca `estruturas` e `novo` no código nativo (22/12/2026)
 
 Rodada para passar o Python e o Java nos dois que ainda perdiam:
