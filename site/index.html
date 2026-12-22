@@ -535,16 +535,16 @@
 
           <div class="placar" data-surgir>
             <div class="placar-item">
-              <span class="placar-valor"><span data-contar="9">9</span><small> de 11</small></span>
-              <span class="placar-rotulo">mais rápido que o Python 3.13, com 43 e 39 vezes nos dois laços e 7,5 vezes no Fibonacci</span>
+              <span class="placar-valor"><span data-contar="11">11</span><small> de 11</small></span>
+              <span class="placar-rotulo">mais rápido que o Python 3.13, com 48 e 37 vezes nos dois laços e 8,6 vezes no Fibonacci</span>
             </div>
             <div class="placar-item">
-              <span class="placar-valor"><span data-contar="9">9</span><small> de 11</small></span>
-              <span class="placar-rotulo">mais rápido que o Java 21: os dois laços, o Fibonacci, a ordenação, as funções, os métodos e os campos de objeto, os dicionários e os textos</span>
+              <span class="placar-valor"><span data-contar="10">10</span><small> de 11</small></span>
+              <span class="placar-rotulo">mais rápido que o Java 21: todos menos o <code>coletor</code>, inclusive a biblioteca <code>estruturas</code> e os dicionários</span>
             </div>
             <div class="placar-item placar-perda">
-              <span class="placar-valor">3,5<small>x</small></span>
-              <span class="placar-rotulo">a maior perda. No <code>coletor</code>, que cria e solta objetos sem parar, o Java termina 3,5 vezes antes</span>
+              <span class="placar-valor">2,4<small>x</small></span>
+              <span class="placar-rotulo">a única perda. No <code>coletor</code>, que cria e solta objetos sem parar, o Java termina 2,4 vezes antes</span>
             </div>
           </div>
 
@@ -562,13 +562,13 @@
             </div>
             <div class="barras" role="table" aria-label="Tempo mínimo em milissegundos, Python, Java e Gandr"></div>
             <p class="nota">
-              Nos seis programas em que perde, o Java leva de 1,3 a 6,1 vezes menos. São os que criam e soltam muitos
-              objetos, usam dicionários ou a biblioteca <code>estruturas</code>, partes que ainda passam pelo interpretador.
+              O único programa em que o Java vence é o <code>coletor</code>: ele cria e solta objetos sem parar, e o
+              coletor do Java percorre a memória e aloca em blocos, enquanto o Gandr conta referências.
             </p>
             <details class="metodo">
               <summary>Como medimos</summary>
               <p>
-                Linux x64, Intel Xeon 2,1 GHz com 4 núcleos, Python 3.13.18, OpenJDK 21 e o Gandr da main de 18/12/2026.
+                Linux x64, Intel Xeon 2,1 GHz com 4 núcleos, Python 3.13.18, OpenJDK 21 e o Gandr da main de 22/12/2026.
                 Menor tempo de 5 execuções, cada uma num processo novo, contando abrir e compilar o programa (no Java, subir a
                 JVM); a saída das três linguagens é conferida com o arquivo <code>.saida</code>. Para reproduzir:
                 <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/comparar.py">benchmarks/comparar.py --rodadas 5</a>.
@@ -661,8 +661,8 @@
             <li data-surgir>
               <span class="roteiro-estado">próximo passo</span>
               <div>
-                <h3>Coleções no código nativo</h3>
-                <p>Laços com objetos, campos e métodos já viram código de máquina. Falta o mesmo para criar e soltar objetos, para os dicionários e para a biblioteca <code>estruturas</code>, os programas em que o Java ainda vence.</p>
+                <h3>Coletor que percorre a memória</h3>
+                <p>Laços, objetos, dicionários e a biblioteca <code>estruturas</code> já passam o Java. Falta o <code>coletor</code>, que pede trocar a contagem de referências por um coletor que percorre a memória.</p>
               </div>
             </li>
           </ol>
