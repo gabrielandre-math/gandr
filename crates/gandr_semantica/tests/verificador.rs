@@ -52,7 +52,7 @@ var soma = 0;
 para i de 1 até n {
     soma += leia.inteiro("Número ${i}: ");
 }
-escreva("Média: ${formatar(soma / n, casas: 2)}");
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}");
 "#,
     );
 }

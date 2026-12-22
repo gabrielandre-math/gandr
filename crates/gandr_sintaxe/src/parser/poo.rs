@@ -857,6 +857,8 @@ impl<'a> Parser<'a> {
                 _ => {}
             }
             let pos = self.pos;
+            let ndiags = self.diags.len();
+            let salvo_nl = self.ignora_nl;
             let marca = self.abrir();
             let antes = membros.len();
             let no = match self.membro(tipo, vis, membros) {
@@ -868,10 +870,14 @@ impl<'a> Parser<'a> {
                     _ => TipoSintaxe::Membro,
                 },
                 Err(()) => {
-                    if self.pos == pos {
-                        self.pos += 1;
+                    let conhecido = self.engano_no_membro(pos, ndiags);
+                    if !(conhecido && self.seguir_depois_do_engano(pos)) {
+                        if self.pos == pos {
+                            self.pos += 1;
+                        }
+                        self.sincronizar();
                     }
-                    self.sincronizar();
+                    self.ignora_nl = salvo_nl;
                     TipoSintaxe::Erro
                 }
             };

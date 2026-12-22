@@ -7,6 +7,15 @@ erro[E1024]: `while` não é palavra do Gandr
   = sugestão: em Gandr o laço com condição é `enquanto`: `enquanto x < 10 { ... }`
   = saiba mais: gandr explicar E1024
 
+erro[E1011]: falta `;` no fim da instrução
+ --> palavras_estrangeiras_sintaxe.gandr:4:10
+  |
+4 |     x += 1
+  |          ^ a instrução termina aqui
+  |
+  = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+  = saiba mais: gandr explicar E1011
+
 erro[E1024]: `for` não é palavra do Gandr
  --> palavras_estrangeiras_sintaxe.gandr:6:1
   |
@@ -15,6 +24,15 @@ erro[E1024]: `for` não é palavra do Gandr
   |
   = sugestão: em Gandr o laço contado é `para`: `para i de 1 ate 10 { ... }` ou `para cada x em v { ... }`
   = saiba mais: gandr explicar E1024
+
+erro[E1011]: falta `;` no fim da instrução
+ --> palavras_estrangeiras_sintaxe.gandr:7:14
+  |
+7 |     escreva(i)
+  |              ^ a instrução termina aqui
+  |
+  = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+  = saiba mais: gandr explicar E1011
 
 erro[E1024]: `if` não é palavra do Gandr
  --> palavras_estrangeiras_sintaxe.gandr:9:1
@@ -25,6 +43,15 @@ erro[E1024]: `if` não é palavra do Gandr
   = sugestão: em Gandr a condição é `se`: `se x > 0 { ... } senao { ... }`
   = saiba mais: gandr explicar E1024
 
+erro[E1011]: falta `;` no fim da instrução
+  --> palavras_estrangeiras_sintaxe.gandr:10:14
+   |
+10 |     escreva(x)
+   |              ^ a instrução termina aqui
+   |
+   = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+   = saiba mais: gandr explicar E1011
+
 erro[E1024]: `function` não é palavra do Gandr
   --> palavras_estrangeiras_sintaxe.gandr:12:1
    |
@@ -33,6 +60,15 @@ erro[E1024]: `function` não é palavra do Gandr
    |
    = sugestão: em Gandr a função é declarada com `funcao`: `funcao dobro(x: inteiro): inteiro { retorna x * 2 }`
    = saiba mais: gandr explicar E1024
+
+erro[E1011]: falta `;` no fim da instrução
+  --> palavras_estrangeiras_sintaxe.gandr:13:17
+   |
+13 |     retorna n * 2
+   |                 ^ a instrução termina aqui
+   |
+   = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+   = saiba mais: gandr explicar E1011
 
 erro[E1024]: `return` não é palavra do Gandr
   --> palavras_estrangeiras_sintaxe.gandr:16:5

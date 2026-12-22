@@ -109,6 +109,37 @@ erro[E2101]: `nomee` não foi definido
 1 erro encontrado; o programa não foi executado.
 ```
 
+**Escrever como em C, C# ou Java.** O tipo na frente do nome, `new`, `&&` e
+a vírgula nas casas decimais têm mensagem própria, com a linha já corrigida:
+
+```gandr erro
+inteiro idade = 20;
+var altura = 1,75;
+```
+
+```erro
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> programa.gandr:1:1
+  |
+1 | inteiro idade = 20;
+  | ^^^^^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var idade: inteiro = 20;`
+  = saiba mais: gandr explicar E1025
+
+erro[E1026]: número com vírgula no lugar do ponto
+ --> programa.gandr:2:14
+  |
+2 | var altura = 1,75;
+  |              ^^^^ o Gandr lê aqui dois números
+  |
+  = explicação: no código, a vírgula separa valores; as casas decimais vêm depois de um ponto
+  = sugestão: escreva `1.75`
+  = saiba mais: gandr explicar E1026
+
+2 erros encontrados; o programa não foi executado.
+```
+
 **Usar uma variável antes de declará-la.** Toda variável nasce com `var` (ou
 `const`):
 

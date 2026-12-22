@@ -1,0 +1,72 @@
+erro[E1024]: `&&` não existe no Gandr
+ --> engano_operadores.gandr:3:10
+  |
+3 | se x > 0 && x < 10 {
+  |          ^^ use `e`
+  |
+  = sugestão: em Gandr é a palavra `e`: `x > 0 e x < 10`
+  = saiba mais: gandr explicar E1024
+
+erro[E1024]: `||` não existe no Gandr
+ --> engano_operadores.gandr:6:17
+  |
+6 | enquanto (x < 0 || x > 10) {
+  |                 ^^ use `ou`
+  |
+  = sugestão: em Gandr é a palavra `ou`: `x < 0 ou x > 10`
+  = saiba mais: gandr explicar E1024
+
+erro[E1024]: `and` não é palavra do Gandr
+ --> engano_operadores.gandr:9:10
+  |
+9 | se x > 0 and x < 10 {
+  |          ^^^ use `e`
+  |
+  = sugestão: em Gandr o "e" lógico é a palavra `e`: `x > 0 e x < 10`
+  = saiba mais: gandr explicar E1024
+
+erro[E1024]: `nova` não é palavra do Gandr
+  --> engano_operadores.gandr:12:9
+   |
+12 | var c = nova Conta(3);
+   |         ^^^^ use `novo`
+   |
+   = sugestão: em Gandr o objeto é criado com `novo`: `novo Conta(...)`
+   = saiba mais: gandr explicar E1024
+
+erro[E1024]: `Var` não é palavra do Gandr
+  --> engano_operadores.gandr:13:1
+   |
+13 | Var z = 1;
+   | ^^^ use `var`
+   |
+   = sugestão: o Gandr diferencia maiúsculas de minúsculas, e as palavras da linguagem são em minúsculas
+   = saiba mais: gandr explicar E1024
+
+erro[E1024]: `Se` não é palavra do Gandr
+  --> engano_operadores.gandr:14:1
+   |
+14 | Se x > 1 {
+   | ^^ use `se`
+   |
+   = sugestão: o Gandr diferencia maiúsculas de minúsculas, e as palavras da linguagem são em minúsculas
+   = saiba mais: gandr explicar E1024
+
+erro[E1024]: `Senao` não é palavra do Gandr
+  --> engano_operadores.gandr:16:3
+   |
+16 | } Senao {
+   |   ^^^^^ use `senao`
+   |
+   = sugestão: o Gandr diferencia maiúsculas de minúsculas, e as palavras da linguagem são em minúsculas
+   = saiba mais: gandr explicar E1024
+
+erro[E1001]: esperava `{` para abrir o bloco, mas encontrei `:`
+  --> engano_operadores.gandr:19:9
+   |
+19 | se x > 1:
+   |         ^ esperava `{` para abrir o bloco aqui
+   |
+   = sugestão: o bloco do Gandr fica entre chaves: troque `:` por `{` e feche com `}`
+   = saiba mais: gandr explicar E1001
+
