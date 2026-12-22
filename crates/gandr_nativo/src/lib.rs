@@ -30,7 +30,7 @@ pub mod analise;
 type Deps = Vec<(u32, usize)>;
 pub mod gerar;
 
-use analise::{Analisador, Contexto, Elem, T};
+use analise::{Analisador, Contexto, Elem, T, VET_CAMPO};
 use cranelift_codegen::ir::{AbiParam, Signature};
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::FunctionBuilderContext;
@@ -257,6 +257,13 @@ pub struct Ctx {
     /// ([`anotar_solto`]): o coletor fica sabendo deles só se a execução
     /// der certo. `eventos` conta todos, repetidos inclusive.
     pub eventos: u64,
+    /// Trocas de elementos (`vetor.trocar`), que o interpretador conta.
+    pub trocas: u64,
+    /// Objetos criados (`novo` numa função) e quantos números de objeto
+    /// eles usaram, depois do último da máquina (`id_base`).
+    pub alocacoes: u64,
+    pub ids: u64,
+    pub id_base: u64,
     pub soltos: Vec<usize>,
 }
 
@@ -290,27 +297,37 @@ impl Ctx {
             acessos: 0,
             tmp: 0,
             eventos: 0,
+            trocas: 0,
+            alocacoes: 0,
+            ids: 0,
+            id_base: 0,
             soltos: Vec::new(),
         }
     }
 
-    fn contagem(&self) -> [u64; 5] {
+    fn contagem(&self) -> [u64; 8] {
         [
             self.passos,
             self.comparacoes,
             self.atribuicoes,
             self.chamadas,
             self.acessos,
+            self.trocas,
+            self.alocacoes,
+            self.ids,
         ]
     }
 
-    fn restaurar(&mut self, c: [u64; 5]) {
+    fn restaurar(&mut self, c: [u64; 8]) {
         [
             self.passos,
             self.comparacoes,
             self.atribuicoes,
             self.chamadas,
             self.acessos,
+            self.trocas,
+            self.alocacoes,
+            self.ids,
         ] = c;
         self.soltos.clear();
         self.eventos = 0;
@@ -318,6 +335,7 @@ impl Ctx {
     }
 
     fn preparar(&mut self, vm: &Vm) {
+        self.id_base = vm.ultimo_id();
         let prof = vm.profundidade();
         self.prof = prof as i64;
         self.limite = vm.limite_chamadas.min(prof + PROFUNDIDADE_NATIVA) as i64;
@@ -345,6 +363,10 @@ impl Ctx {
             acessos: 0,
             tmp: 0,
             eventos: 0,
+            trocas: 0,
+            alocacoes: 0,
+            ids: 0,
+            id_base: vm.ultimo_id(),
             soltos: Vec::new(),
         }
     }
@@ -377,6 +399,9 @@ impl Ctx {
         vm.contadores.atribuicoes += self.atribuicoes;
         vm.contadores.chamadas += self.chamadas;
         vm.contadores.acessos += self.acessos;
+        vm.contadores.trocas += self.trocas;
+        vm.contadores.alocacoes += self.alocacoes;
+        vm.avancar_ids(self.ids);
     }
 }
 
@@ -589,10 +614,101 @@ pub(crate) extern "C" fn guardar_elemento(
 /// anota o endereço e os bits velhos. Com escritas demais, o marco troca a
 /// lista por uma cópia dos vetores como estavam na entrada.
 struct Escritas {
-    anotadas: Vec<(usize, u64)>,
+    anotadas: Vec<Anotacao>,
     marcos: Vec<Marco>,
     /// O marco de cima já tem as cópias: nada a anotar.
     copiado: bool,
+}
+
+/// Uma mudança num vetor, com o que desfaz.
+enum Anotacao {
+    /// `vet[k]` tinha os bits `bits` na palavra `ofs` (0 para lógicos, que
+    /// anotam a palavra inteira, 8 para os outros).
+    Escrita {
+        vet: usize,
+        k: usize,
+        ofs: u8,
+        bits: u64,
+    },
+    /// Um elemento entrou no fim.
+    Inclusao { vet: usize },
+    /// O último elemento saiu: os bits e o tipo dele.
+    Remocao { vet: usize, bits: u64, el: u8 },
+    /// Dois elementos trocaram de lugar.
+    Troca { vet: usize, i: usize, j: usize },
+    /// O campo `k` do objeto `obj` tinha `velho` (que fica vivo aqui até o
+    /// fim da chamada: o código pode ainda ter o endereço dele).
+    Campo { obj: usize, k: usize, velho: Valor },
+    /// Um objeto criado pelo código, vivo aqui até o fim da chamada; no fim,
+    /// conta `eventos` para o coletor, como a volta do construtor contaria.
+    Novo { obj: Rc<Objeto>, eventos: u64 },
+}
+
+impl Anotacao {
+    /// Desfaz a mudança (a função desistiu).
+    fn desfazer(self) {
+        let vet = match self {
+            Anotacao::Escrita { vet, .. }
+            | Anotacao::Inclusao { vet }
+            | Anotacao::Remocao { vet, .. }
+            | Anotacao::Troca { vet, .. } => vet,
+            Anotacao::Campo { obj, k, velho } => {
+                // SAFETY: o objeto segue vivo (desfeito na ordem contrária, o
+                // que o segurava ainda está nas anotações ou no programa).
+                let o = unsafe { &*(obj as *const Objeto) };
+                if let Ok(mut c) = o.campos.try_borrow_mut() {
+                    if let Some(lugar) = c.get_mut(k) {
+                        let agora = std::mem::replace(lugar, velho);
+                        drop(c);
+                        drop(agora);
+                    }
+                }
+                return;
+            }
+            Anotacao::Novo { .. } => return,
+        };
+        // SAFETY: o vetor é de um argumento ou de um campo de um argumento da
+        // chamada que abriu o marco, vivo até o fim dela.
+        let vet = unsafe { &*(vet as *const RefCell<gandr_vm::Lista>) };
+        let Ok(mut v) = vet.try_borrow_mut() else {
+            return;
+        };
+        match self {
+            Anotacao::Escrita { k, ofs, bits, .. } => {
+                if let Some(lugar) = v.get_mut(k) {
+                    let end = (lugar as *mut Valor as usize) + ofs as usize;
+                    // SAFETY: o elemento tem o mesmo tipo de quando foi escrito.
+                    unsafe { std::ptr::write(end as *mut u64, bits) };
+                }
+            }
+            Anotacao::Inclusao { .. } => {
+                v.pop();
+            }
+            Anotacao::Remocao { bits, el, .. } => v.push(valor_de_bits(bits, el as u32)),
+            Anotacao::Troca { i, j, .. } => {
+                if i < v.len() && j < v.len() {
+                    v.swap(i, j);
+                }
+            }
+            Anotacao::Campo { .. } | Anotacao::Novo { .. } => {}
+        }
+    }
+
+    /// A chamada deu certo: o que fica para depois dela.
+    fn confirmar(self) {
+        if let Anotacao::Novo { obj, eventos } = self {
+            gandr_vm::coletor::objeto_solto(&obj);
+            gandr_vm::coletor::contar_eventos(eventos.saturating_sub(1));
+        }
+    }
+}
+
+fn valor_de_bits(x: u64, tipo: u32) -> Valor {
+    match tipo {
+        0 => Valor::Inteiro(x as i64),
+        1 => Valor::Real(f64::from_bits(x)),
+        _ => Valor::Logico(x != 0),
+    }
 }
 
 struct Marco {
@@ -601,7 +717,7 @@ struct Marco {
     copias: Option<Vec<Vec<Valor>>>,
 }
 
-/// Anotações de um marco antes de trocar pelas cópias (16 bytes cada).
+/// Anotações de um marco antes de trocar pelas cópias.
 const MAX_ANOTADAS: usize = 1 << 16;
 
 thread_local! {
@@ -634,59 +750,95 @@ pub(crate) extern "C" fn escritas_vetor(vet: *const RefCell<gandr_vm::Lista>) {
 
 /// Fecha o marco de cima; com `falhou`, desfaz as escritas dele.
 pub(crate) extern "C" fn escritas_fechar(falhou: u64) {
-    ESCRITAS.with_borrow_mut(|e| {
-        let Some(m) = e.marcos.pop() else { return };
-        if falhou != 0 {
-            match &m.copias {
-                Some(copias) => {
-                    for (&vet, copia) in m.vetores.iter().zip(copias) {
-                        // SAFETY: o vetor veio de um argumento que segue vivo
-                        // na pilha de quem chamou até o fim da chamada.
-                        let mut v = unsafe { &*vet }.borrow_mut();
-                        for (lugar, x) in v.as_mut_slice().iter_mut().zip(copia) {
-                            *lugar = x.clone();
-                        }
-                    }
-                }
-                None => {
-                    for &(end, bits) in e.anotadas[m.inicio..].iter().rev() {
-                        // SAFETY: o endereço é de um elemento de um vetor do
-                        // marco, que não mudou de tamanho desde a escrita.
-                        unsafe { std::ptr::write(end as *mut u64, bits) };
-                    }
+    // as anotações saem daqui antes de desfazer ou confirmar: soltar valores
+    // pode rodar código da máquina, fora do empréstimo
+    let Some((m, anotadas)) = ESCRITAS.with_borrow_mut(|e| {
+        let m = e.marcos.pop()?;
+        let anotadas: Vec<Anotacao> = e.anotadas.drain(m.inicio..).collect();
+        e.copiado = e.marcos.last().is_some_and(|m| m.copias.is_some());
+        Some((m, anotadas))
+    }) else {
+        return;
+    };
+    if falhou == 0 {
+        for a in anotadas {
+            a.confirmar();
+        }
+        return;
+    }
+    match &m.copias {
+        Some(copias) => {
+            for (&vet, copia) in m.vetores.iter().zip(copias) {
+                // SAFETY: o vetor veio de um argumento que segue vivo
+                // na pilha de quem chamou até o fim da chamada.
+                let mut v = unsafe { &*vet }.borrow_mut();
+                for (lugar, x) in v.as_mut_slice().iter_mut().zip(copia) {
+                    *lugar = x.clone();
                 }
             }
         }
-        e.anotadas.truncate(m.inicio);
-        e.copiado = e.marcos.last().is_some_and(|m| m.copias.is_some());
-    });
+        None => {
+            for a in anotadas.into_iter().rev() {
+                a.desfazer();
+            }
+        }
+    }
 }
 
-/// Anota uma escrita: os bits velhos `bits` no endereço `end` (o do dado do
-/// elemento, ou o do próprio elemento para lógicos). Devolve 0 quando não
-/// dá para guardar (sem marco, ou cópia impossível): a função desiste.
-pub(crate) extern "C" fn escritas_anotar(end: u64, bits: u64) -> u32 {
+/// Anota uma mudança. Devolve 0 quando não dá para guardar (sem marco, ou
+/// cópia impossível): a função desiste.
+fn anotar_mudanca(a: Anotacao) -> u32 {
+    match anotar(a) {
+        Ok(()) => 1,
+        Err(a) => {
+            drop(a);
+            0
+        }
+    }
+}
+
+/// Como [`anotar_mudanca`], devolvendo a anotação que não coube.
+fn anotar(a: Anotacao) -> Result<(), Anotacao> {
     ESCRITAS.with_borrow_mut(|e| {
+        let Some(m) = e.marcos.last() else {
+            return Err(a);
+        };
         if e.copiado {
-            return 1;
+            // as cópias desfazem só escritas nos vetores do marco
+            return match a {
+                Anotacao::Escrita { vet, .. } if m.vetores.iter().any(|&p| p as usize == vet) => {
+                    Ok(())
+                }
+                a => Err(a),
+            };
         }
-        let Some(m) = e.marcos.last() else { return 0 };
-        e.anotadas.push((end as usize, bits));
-        if e.anotadas.len() - m.inicio > MAX_ANOTADAS {
-            return copiar_marco(e) as u32;
+        e.anotadas.push(a);
+        if e.anotadas.len() - m.inicio > MAX_ANOTADAS && !copiar_marco(e) {
+            // a mudança ainda não foi feita: sai da lista, e a função desiste
+            return Err(e.anotadas.pop().expect("anotação recém-posta"));
         }
-        1
+        Ok(())
+    })
+}
+
+/// Anota uma escrita em `vet[k]`: os bits velhos `bits` na palavra `ofs`.
+pub(crate) extern "C" fn escritas_anotar(vet: u64, k: u64, ofs: u64, bits: u64) -> u32 {
+    anotar_mudanca(Anotacao::Escrita {
+        vet: vet as usize,
+        k: k as usize,
+        ofs: ofs as u8,
+        bits,
     })
 }
 
 /// Troca as anotações do marco de cima por cópias dos vetores como estavam
-/// na entrada (os de agora com as anotações desfeitas).
+/// na entrada (os de agora com as anotações desfeitas). Só com escritas em
+/// vetores do marco.
 fn copiar_marco(e: &mut Escritas) -> bool {
     let Some(m) = e.marcos.last() else {
         return false;
     };
     let mut copias = Vec::with_capacity(m.vetores.len());
-    let mut faixas = Vec::with_capacity(m.vetores.len());
     for &vet in &m.vetores {
         // SAFETY: como em `escritas_fechar`.
         let Ok(v) = unsafe { &*vet }.try_borrow() else {
@@ -699,19 +851,18 @@ fn copiar_marco(e: &mut Escritas) -> bool {
         {
             return false;
         }
-        let s = v.as_slice();
-        faixas.push((s.as_ptr() as usize, s.len()));
-        copias.push(s.to_vec());
+        copias.push(v.as_slice().to_vec());
     }
-    let tam = std::mem::size_of::<Valor>();
-    for &(end, bits) in e.anotadas[m.inicio..].iter().rev() {
-        let Some(j) = faixas
-            .iter()
-            .position(|&(b, n)| end >= b && end < b + n * tam)
-        else {
+    for a in e.anotadas[m.inicio..].iter().rev() {
+        let &Anotacao::Escrita { vet, k, bits, .. } = a else {
             return false;
         };
-        let lugar = &mut copias[j][(end - faixas[j].0) / tam];
+        let Some(j) = m.vetores.iter().position(|&p| p as usize == vet) else {
+            return false;
+        };
+        let Some(lugar) = copias[j].get_mut(k) else {
+            return false;
+        };
         *lugar = match lugar {
             Valor::Inteiro(_) => Valor::Inteiro(bits as i64),
             Valor::Real(_) => Valor::Real(f64::from_bits(bits)),
@@ -726,6 +877,201 @@ fn copiar_marco(e: &mut Escritas) -> bool {
     }
     e.copiado = true;
     true
+}
+
+/// Um valor que o código nativo passa com o tipo ao lado: 0 inteiro, 1 real,
+/// 2 lógico, 3 objeto (o endereço, ou zero para nulo), 4 nulo.
+fn valor_com_tipo(x: u64, tipo: u32) -> Valor {
+    match tipo {
+        0..=2 => valor_de_bits(x, tipo),
+        3 if x != 0 => {
+            let p = x as *const Objeto;
+            // SAFETY: o objeto é de um argumento, de um campo ou criado pela
+            // chamada, vivo até aqui; a contagem sobe antes de montar o `Rc`.
+            unsafe {
+                Rc::increment_strong_count(p);
+                Valor::Objeto(Rc::from_raw(p))
+            }
+        }
+        _ => Valor::Nulo,
+    }
+}
+
+/// `obj.campo k = x` numa função nativa (`x` com o tipo como em
+/// [`valor_com_tipo`]): o valor velho fica anotado, para desfazer se a função
+/// desistir. Devolve 1, ou 0 sem mudar nada.
+pub(crate) extern "C" fn campo_guardar(obj: *const Objeto, k: u64, x: u64, tipo: u32) -> u32 {
+    // SAFETY: o objeto é de um argumento, de um campo ou criado pela chamada.
+    let o = unsafe { &*obj };
+    let Ok(mut c) = o.campos.try_borrow_mut() else {
+        return 0;
+    };
+    let Some(lugar) = c.get_mut(k as usize) else {
+        return 0;
+    };
+    let velho = std::mem::replace(lugar, valor_com_tipo(x, tipo));
+    drop(c);
+    match anotar(Anotacao::Campo {
+        obj: obj as usize,
+        k: k as usize,
+        velho,
+    }) {
+        Ok(()) => 1,
+        Err(Anotacao::Campo { velho, .. }) => {
+            let novo = o
+                .campos
+                .try_borrow_mut()
+                .ok()
+                .map(|mut c| std::mem::replace(&mut c[k as usize], velho));
+            drop(novo);
+            0
+        }
+        Err(_) => 0,
+    }
+}
+
+/// `novo Classe(args)` numa função nativa, para uma classe com construtor
+/// simples e molde (ver `gandr_vm::poo::novo_simples`): os argumentos vêm em
+/// `n` pares (bits, tipo). Soma os contadores que o interpretador somaria e
+/// devolve o endereço do objeto, vivo nas anotações até o fim da chamada (0:
+/// não deu, e a função desiste).
+pub(crate) extern "C" fn novo_nativo(
+    ctx: *mut Ctx,
+    classe: *const ClasseRt,
+    args: *const u64,
+    n: u64,
+) -> u64 {
+    // SAFETY: `ctx` é o da execução; a classe é a da global conferida na
+    // entrada (viva); `args` tem `2 n` números na pilha do código.
+    let (ctx, args) = unsafe { (&mut *ctx, std::slice::from_raw_parts(args, 2 * n as usize)) };
+    let c = unsafe {
+        Rc::increment_strong_count(classe);
+        Rc::from_raw(classe)
+    };
+    let Some((s, m)) = gandr_vm::poo::novo_simples(&c) else {
+        return 0;
+    };
+    if s.aridade != n as usize + 1 {
+        return 0;
+    }
+    let mut campos = m.campos.clone();
+    let mut a_si_mesmo = Vec::new();
+    for (fonte, i) in &s.guardas {
+        campos[*i] = match fonte {
+            gandr_vm::valor::FonteCampo::Local(0) => {
+                a_si_mesmo.push(*i);
+                Valor::Nulo
+            }
+            gandr_vm::valor::FonteCampo::Local(j) => {
+                valor_com_tipo(args[2 * (j - 1)], args[2 * (j - 1) + 1] as u32)
+            }
+            gandr_vm::valor::FonteCampo::Valor(v) => v.clone(),
+        };
+    }
+    ctx.ids += 1;
+    let obj = gandr_vm::poo::objeto_novo(&c, ctx.id_base + ctx.ids, campos);
+    if !a_si_mesmo.is_empty() {
+        let mut cs = obj.campos.borrow_mut();
+        for i in a_si_mesmo {
+            cs[i] = Valor::Objeto(obj.clone());
+        }
+    }
+    let mc = &m.contadores;
+    ctx.passos += mc.passos + s.instrucoes;
+    ctx.comparacoes += mc.comparacoes;
+    ctx.atribuicoes += mc.atribuicoes + s.guardas.len() as u64;
+    ctx.acessos += mc.acessos;
+    ctx.chamadas += mc.chamadas + 1;
+    ctx.trocas += mc.trocas;
+    ctx.alocacoes += mc.alocacoes + 1;
+    let p = Rc::as_ptr(&obj) as u64;
+    let eventos = m.eventos as u64 + 1;
+    if anotar_mudanca(Anotacao::Novo { obj, eventos }) == 0 {
+        return 0;
+    }
+    p
+}
+
+/// Os métodos de vetor que as funções nativas fazem, com as mudanças
+/// anotadas (para desfazer se a função desistir): `codigo` 1 `tamanho`, 2
+/// `vazio`, 3 `adicionar(a)`, 4 `removerUltimo()`, 5 `trocar(a, b)`; `el` é o
+/// tipo dos elementos. Devolve 1 e o resultado em `ctx.tmp`, ou 0 sem mexer
+/// em nada (o interpretador refaz a chamada e dá o erro, se houver).
+pub(crate) extern "C" fn vetor_metodo(
+    ctx: *mut Ctx,
+    vet: *const RefCell<gandr_vm::Lista>,
+    codigo: u32,
+    a: u64,
+    b: u64,
+    el: u32,
+) -> u32 {
+    // SAFETY: `ctx` é o da execução; o vetor é de um campo de um argumento,
+    // vivo enquanto o código roda.
+    let (ctx, cel) = unsafe { (&mut *ctx, &*vet) };
+    let end = vet as usize;
+    let r = match codigo {
+        1 | 2 => {
+            let Ok(v) = cel.try_borrow() else { return 0 };
+            if codigo == 1 {
+                v.len() as u64
+            } else {
+                v.is_empty() as u64
+            }
+        }
+        3 => {
+            let Ok(mut v) = cel.try_borrow_mut() else {
+                return 0;
+            };
+            if anotar_mudanca(Anotacao::Inclusao { vet: end }) == 0 {
+                return 0;
+            }
+            v.push(valor_de_bits(a, el));
+            0
+        }
+        4 => {
+            let Ok(mut v) = cel.try_borrow_mut() else {
+                return 0;
+            };
+            let bits = match (v.last(), el) {
+                (Some(Valor::Inteiro(n)), 0) => *n as u64,
+                (Some(Valor::Real(x)), 1) => x.to_bits(),
+                (Some(Valor::Logico(x)), 2) => *x as u64,
+                _ => return 0,
+            };
+            if anotar_mudanca(Anotacao::Remocao {
+                vet: end,
+                bits,
+                el: el as u8,
+            }) == 0
+            {
+                return 0;
+            }
+            v.pop();
+            bits
+        }
+        5 => {
+            let Ok(mut v) = cel.try_borrow_mut() else {
+                return 0;
+            };
+            let n = v.len();
+            let (i, j) = (a as i64, b as i64);
+            if i < 0 || j < 0 || i as usize >= n || j as usize >= n {
+                return 0;
+            }
+            let (i, j) = (i as usize, j as usize);
+            if anotar_mudanca(Anotacao::Troca { vet: end, i, j }) == 0 {
+                return 0;
+            }
+            v.swap(i, j);
+            ctx.trocas += 1;
+            ctx.acessos += 4;
+            ctx.atribuicoes += 2;
+            0
+        }
+        _ => return 0,
+    };
+    ctx.tmp = r;
+    1
 }
 
 /// `vet.adicionar(x)` para o código nativo de um laço: devolve 1, ou 0 sem
@@ -769,6 +1115,12 @@ pub(crate) extern "C" fn ler_campo(
             (Valor::Real(x), 1) => x.to_bits(),
             (Valor::Logico(b), 2) => *b as u64,
             (Valor::Objeto(f), 3) if f.variante.is_none() && f.classe.serial == serial => {
+                Rc::as_ptr(f) as u64
+            }
+            (Valor::Vetor(v), 4) => Rc::as_ptr(v) as u64,
+            (Valor::Texto(t), 5) => Txt::endereco(t) as u64,
+            (Valor::Nulo, 6 | 7) => 0,
+            (Valor::Objeto(f), 7) if f.variante.is_none() && f.classe.serial == serial => {
                 Rc::as_ptr(f) as u64
             }
             _ => return None,
@@ -1062,6 +1414,7 @@ pub(crate) extern "C" fn texto_teste(a: u64, da: u64, b: u64, db: u64, modo: u64
     (match modo {
         3 => a.starts_with(&*b),
         4 => a.ends_with(&*b),
+        6 => *a == *b,
         _ => a.contains(&*b),
     }) as u8
 }
@@ -1231,6 +1584,14 @@ fn decodificar(x: u64, t: T) -> Valor {
             Rc::increment_strong_count(p);
             Valor::Objeto(Rc::from_raw(p))
         },
+        T::ObjN(_) if x == 0 => Valor::Nulo,
+        // SAFETY: como acima; o objeto continua vivo até aqui (as anotações
+        // da chamada seguram os que ela criou ou tirou de campos).
+        T::ObjN(_) => unsafe {
+            let p = x as *const Objeto;
+            Rc::increment_strong_count(p);
+            Valor::Objeto(Rc::from_raw(p))
+        },
         T::Car => Valor::Caractere(char::from_u32(x as u32).unwrap_or('\0')),
         T::IterVet(_) | T::IterObj(_) | T::IterCar | T::IterTxt => unsafe {
             let p = x as *const RefCell<Iterador>;
@@ -1328,8 +1689,9 @@ fn rodar(codigo: Codigo, retorno: T, args: &[Valor], ctx: &mut Ctx) -> Result<Va
         buf[i] = codificar(v);
         vetores |= matches!(v, Valor::Vetor(_));
     }
+    // o marco cobre também os vetores dos campos que a função muda
+    escritas_abrir();
     if vetores {
-        escritas_abrir();
         for v in args {
             if let Valor::Vetor(vet) = v {
                 escritas_vetor(Rc::as_ptr(vet));
@@ -1337,13 +1699,14 @@ fn rodar(codigo: Codigo, retorno: T, args: &[Valor], ctx: &mut Ctx) -> Result<Va
         }
     }
     let falhou = codigo(ctx, buf.as_mut_ptr()) != 0;
-    if vetores {
-        escritas_fechar(falhou as u64);
+    // o resultado sai antes de fechar o marco: um objeto criado pela chamada
+    // só fica vivo nas anotações até aqui
+    let r = (!falhou).then(|| decodificar(buf[0], retorno));
+    escritas_fechar(falhou as u64);
+    match r {
+        Some(v) => Ok(v),
+        None => Err(ctx.erro & 2 != 0),
     }
-    if falhou {
-        return Err(ctx.erro & 2 != 0);
-    }
-    Ok(decodificar(buf[0], retorno))
 }
 
 /// O código de uma função para certos tipos, o tipo do retorno e as
@@ -1358,8 +1721,14 @@ fn sem_valor<V>(r: Resposta<()>) -> Resposta<V> {
 }
 
 fn dependencias_valem(vm: &Vm, deps: &[(u32, usize)]) -> bool {
-    deps.iter()
-        .all(|&(g, p)| funcao_da_global(vm, g).is_some_and(|c| identidade(c) == p))
+    deps.iter().all(|&(g, p)| {
+        if p & 1 == 1 {
+            // uma classe (o endereço com o bit de baixo ligado)
+            matches!(vm.globais.get(g as usize), Some(Valor::Classe(c)) if Rc::as_ptr(c) as usize | 1 == p)
+        } else {
+            funcao_da_global(vm, g).is_some_and(|c| identidade(c) == p)
+        }
+    })
 }
 
 struct Pronta {
@@ -1442,6 +1811,8 @@ pub struct Nativo {
     nomes: u64,
     formas: Vec<Forma>,
     forma_de_serial: Mapa<u64, u32>,
+    /// Funções compiladas que mudam algo fora delas (ver `Analise::efeitos`).
+    com_efeitos: std::collections::HashSet<FuncId>,
 }
 
 /// O que a análise vê do programa enquanto compila.
@@ -1456,6 +1827,8 @@ struct Sessao<'a> {
     capturas: Option<Rc<Closure>>,
     /// Alguma função chamada escreve em capturas.
     escreve: bool,
+    /// Alguma função chamada muda vetores, campos ou cria objetos.
+    efeitos: bool,
 }
 
 impl Contexto for Sessao<'_> {
@@ -1463,6 +1836,16 @@ impl Contexto for Sessao<'_> {
         self.vm
             .metodo_embutido(4, m)
             .is_some_and(|n| n == "adicionar")
+    }
+    fn metodo_vetor(&self, m: u32) -> u8 {
+        match self.vm.metodo_embutido(4, m) {
+            Some("tamanho") => 1,
+            Some("vazio") => 2,
+            Some("adicionar") => 3,
+            Some("removerUltimo") => 4,
+            Some("trocar") => 5,
+            _ => 0,
+        }
     }
     fn obter_de_dicionario(&self, m: u32) -> bool {
         self.vm.metodo_embutido(5, m).is_some_and(|n| n == "obter")
@@ -1510,10 +1893,20 @@ impl Contexto for Sessao<'_> {
         let cap = (!f.capturas.is_empty()).then_some(&f);
         let (id, r, deps, escreve) = self.nat.compilar_funcao(self.vm, &f.proto, cap, args)?;
         self.escreve |= escreve;
+        self.efeitos |= self.nat.com_efeitos.contains(&id);
         self.deps.push((g, identidade(&f)));
         self.deps.extend(deps);
         self.ids.insert((g, args.to_vec()), id);
         Some(r)
+    }
+    fn classe_global(&mut self, g: u32) -> Option<(u32, usize, usize)> {
+        let Some(Valor::Classe(c)) = self.vm.globais.get(g as usize) else {
+            return None;
+        };
+        let (s, m) = gandr_vm::poo::novo_simples(c)?;
+        let k = self.nat.forma_de_classe(c, &m.campos);
+        self.deps.push((g, Rc::as_ptr(c) as usize | 1));
+        Some((k, s.aridade - 1, Rc::as_ptr(c) as usize))
     }
     fn campo(&mut self, classe: u32, nome: &str) -> Option<(u32, T, u64)> {
         let f = self.nat.formas.get(classe as usize)?;
@@ -1525,7 +1918,7 @@ impl Contexto for Sessao<'_> {
         let k = *c.indice.get(nome)?;
         let t = *f.campos.get(k)?;
         let serial = match t {
-            T::Int | T::Real | T::Bool => 0,
+            T::Int | T::Real | T::Bool | T::Vet(..) | T::Txt | T::Nulo => 0,
             T::Obj(o) => {
                 let f = &self.nat.formas[o as usize];
                 let enumeracao = f.classe.upgrade().is_none_or(|c| c.tipo == 3);
@@ -1551,6 +1944,7 @@ impl Contexto for Sessao<'_> {
         };
         let (id, r, deps, escreve) = self.nat.compilar_funcao(self.vm, &proto, None, args)?;
         self.escreve |= escreve;
+        self.efeitos |= self.nat.com_efeitos.contains(&id);
         let p = Rc::as_ptr(&proto) as usize;
         self.deps.extend(deps);
         self.ids_metodos.insert((p, args.to_vec()), id);
@@ -1588,6 +1982,7 @@ impl Nativo {
             nomes: 0,
             formas: Vec::new(),
             forma_de_serial: Mapa::default(),
+            com_efeitos: Default::default(),
         })
     }
 
@@ -1673,7 +2068,17 @@ impl Nativo {
         locais.resize(nlocais, T::Nulo);
         self.compilando.push(chave.clone());
         let mut feito = None;
-        for retorno in [T::Int, T::Real, T::Bool, T::Nulo] {
+        // os retornos que se tenta: números, lógico, nulo e objeto (que pode
+        // ser nulo) das classes dos argumentos, dos últimos para o primeiro
+        let mut tentativas = vec![T::Int, T::Real, T::Bool, T::Nulo];
+        for t in args.iter().rev() {
+            if let Some(k) = t.classe_ou_nulo() {
+                if !tentativas.contains(&T::ObjN(k)) {
+                    tentativas.push(T::ObjN(k));
+                }
+            }
+        }
+        for retorno in tentativas {
             let sig = self.assinatura_funcao(args, retorno);
             let nome = self.nome();
             let Ok(id) = self.modulo.declare_function(&nome, Linkage::Local, &sig) else {
@@ -1689,12 +2094,14 @@ impl Nativo {
                 ids_metodos: HashMap::new(),
                 capturas: capturas.cloned(),
                 escreve: false,
+                efeitos: false,
             };
             let mut an = Analisador::novo(proto, &mut s, true, locais.clone());
             let ok = an.analisar(0, Some(retorno));
             let mut analise = std::mem::take(&mut an.a);
             drop(an);
             analise.escreve |= s.escreve;
+            analise.efeitos |= s.efeitos;
             let (deps, ids, ids_metodos) = (s.deps, s.ids, s.ids_metodos);
             if ok.is_err() {
                 continue;
@@ -1744,6 +2151,9 @@ impl Nativo {
             let mut deps = deps;
             deps.sort_unstable();
             deps.dedup();
+            if analise.efeitos {
+                self.com_efeitos.insert(id);
+            }
             feito = Some((id, retorno, deps, analise.escreve));
             break;
         }
@@ -1928,6 +2338,22 @@ impl Nativo {
         Resposta::Feito((codigo, retorno, deps))
     }
 
+    /// Número da classe `c` na lista de [`Forma`]s; uma classe nova entra
+    /// com os tipos dos campos iniciais `campos`.
+    fn forma_de_classe(&mut self, c: &Rc<ClasseRt>, campos: &[Valor]) -> u32 {
+        if let Some(&k) = self.forma_de_serial.get(&c.serial) {
+            return k;
+        }
+        let k = self.formas.len() as u32;
+        self.forma_de_serial.insert(c.serial, k);
+        self.formas.push(Forma {
+            classe: Rc::downgrade(c),
+            serial: c.serial,
+            campos: campos.iter().map(tipo_de).collect(),
+        });
+        k
+    }
+
     /// Número da classe do objeto na lista de [`Forma`]s, que entra nela na
     /// primeira vez com os tipos dos campos deste objeto (e as classes dos
     /// objetos nos campos, até alguns níveis). `None` para uma variante.
@@ -1953,6 +2379,11 @@ impl Nativo {
         for v in campos.iter() {
             tipos.push(match v {
                 Valor::Objeto(f) if fundo < 4 => self.forma(f, fundo + 1).map_or(T::Indef, T::Obj),
+                // um vetor ou texto num campo: só as funções leem (emprestado)
+                Valor::Vetor(vet) => {
+                    elem_do_vetor(vet).map_or(T::Indef, |el| T::Vet(VET_CAMPO, el))
+                }
+                Valor::Texto(_) => T::Txt,
                 v => tipo_de(v),
             });
         }
@@ -2083,11 +2514,13 @@ impl Nativo {
             ids_metodos: HashMap::new(),
             capturas: None,
             escreve: false,
+            efeitos: false,
         };
         let mut an = Analisador::novo(proto, &mut s, false, locais);
         let ok = an.analisar(alvo, None);
-        let analise = std::mem::take(&mut an.a);
+        let mut analise = std::mem::take(&mut an.a);
         drop(an);
+        analise.efeitos |= s.efeitos;
         let (mut deps, ids, ids_metodos) = (s.deps, s.ids, s.ids_metodos);
         if std::env::var_os("GANDR_NATIVO_DEPURAR").is_some() {
             let r = if ok.is_ok() {
