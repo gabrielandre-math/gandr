@@ -34,7 +34,7 @@ fn somar(n: isize) {
     let _ = EM_USO.try_with(|c| c.set(c.get().wrapping_add(n)));
 }
 
-// Blocos pequenos (até 512 bytes) guardados por linha de execução depois de
+// Blocos pequenos (até 520 bytes) guardados por linha de execução depois de
 // soltos, um monte por tamanho de 16 em 16 bytes: criar e soltar objetos num
 // laço passa a pegar e devolver blocos de uma lista local, sem ir ao
 // alocador do sistema. Cada bloco vem do sistema com o tamanho cheio da
@@ -54,22 +54,30 @@ thread_local! {
     };
 }
 
+/// Tamanho dos blocos da classe `c`: 24, 40, 56... (o alocador do sistema
+/// põe 8 bytes de cabeça e arredonda para 16, então esses tamanhos não
+/// desperdiçam nada).
+#[inline]
+const fn tamanho_da_classe(c: usize) -> usize {
+    24 + 16 * c
+}
+
 #[inline]
 fn classe(layout: &Layout) -> Option<usize> {
     let n = layout.size();
-    if n == 0 || n > 16 * CLASSES || layout.align() > 16 {
+    if n == 0 || n > tamanho_da_classe(CLASSES - 1) || layout.align() > 16 {
         return None;
     }
-    Some((n - 1) >> 4)
+    Some(n.saturating_sub(9) >> 4)
 }
 
 #[inline]
 fn layout_da_classe(c: usize) -> Layout {
-    // tamanho múltiplo de 16 e alinhamento 16: sempre válido
-    unsafe { Layout::from_size_align_unchecked((c + 1) << 4, 16) }
+    // alinhamento 16, que o sistema dá a qualquer bloco: sempre válido
+    unsafe { Layout::from_size_align_unchecked(tamanho_da_classe(c), 16) }
 }
 
-#[inline]
+#[inline(never)]
 unsafe fn pegar(c: usize) -> *mut u8 {
     let p = MONTES
         .try_with(|m| {
@@ -89,13 +97,13 @@ unsafe fn pegar(c: usize) -> *mut u8 {
     }
 }
 
-#[inline]
+#[inline(never)]
 unsafe fn guardar(c: usize, p: *mut u8) {
     let guardou = MONTES
         .try_with(|m| {
             let m = &m[c];
             let n = m.n.get();
-            if n >= GUARDA_BYTES / ((c as u32 + 1) << 4) {
+            if n >= GUARDA_BYTES / tamanho_da_classe(c) as u32 {
                 return false;
             }
             *(p as *mut *mut u8) = m.cabeca.get();
@@ -160,7 +168,7 @@ unsafe impl GlobalAlloc for Contador {
             (Some(a), Some(b)) if a == b => ptr,
             _ => {
                 let de = velho.map_or(layout, layout_da_classe);
-                let para = nova.map_or(novo, |c| (c + 1) << 4);
+                let para = nova.map_or(novo, tamanho_da_classe);
                 System.realloc(ptr, de, para)
             }
         };
