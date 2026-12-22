@@ -34,6 +34,11 @@ pub trait Observador {
     fn retorno(&mut self, _vm: &Vm, _valor: &Valor) {}
     /// O coletor de ciclos liberou valores que só seguravam uns aos outros.
     fn coleta(&mut self, _vm: &Vm, _coleta: &crate::Coleta) {}
+    /// Valores do programa que o observador guarda entre um passo e outro
+    /// (o coletor dos objetos os marca).
+    fn valores(&self) -> Vec<Valor> {
+        Vec::new()
+    }
     /// O programa chamou `desenhar(valor)` (o desenho em texto já foi escrito).
     fn desenho(&mut self, _vm: &Vm, _desenho: &crate::desenho::Desenho) {}
     /// O programa chamou `pausar()`.
@@ -200,7 +205,15 @@ impl Numeracao {
 
     /// `criacao` é o número de criação de um objeto de classe.
     fn id(&mut self, endereco: usize, v: &Valor, criacao: Option<u64>) -> u64 {
-        if let Some(id) = self.ids.get(&endereco) {
+        // Um objeto de classe é achado pelo número de criação: o monte
+        // reaproveita o lugar de um objeto varrido para o próximo, e o
+        // endereço passa a ser do objeto novo.
+        if let Some(c) = criacao {
+            if let Some(&n) = self.objetos.get(&c) {
+                self.ids.insert(endereco, n);
+                return n;
+            }
+        } else if let Some(id) = self.ids.get(&endereco) {
             return *id;
         }
         let n = match criacao.and_then(|c| self.objetos.get(&c)) {

@@ -453,6 +453,13 @@ impl Trabalhador {
     }
 
     fn rodar(&mut self, t: Trabalho) -> Saida {
+        // as classes guardadas e a função do último pedaço ficam fora da
+        // máquina: o coletor dos objetos precisa enxergá-las
+        let mut seguros = self.caches.valores();
+        if let Some((_, f)) = &self.base {
+            seguros.push(f.clone());
+        }
+        let _segura = crate::monte::Segura::novo(seguros);
         let fim = match t {
             Trabalho::Tarefa {
                 pacote,
@@ -525,6 +532,15 @@ impl Trabalhador {
             },
             Fatia::Faixa(..) => None,
         };
+        // os itens ficam com o Rust enquanto cada um roda
+        let _segura = crate::monte::Segura::novo(
+            lista
+                .iter()
+                .map(|v| Valor::Vetor(v.clone()))
+                .chain(std::iter::once(f.clone()))
+                .chain(self.caches.valores())
+                .collect(),
+        );
         let total = match (&itens, &lista) {
             (Fatia::Faixa(a, b), _) => (*b - *a) as usize,
             (_, Some(v)) => v.borrow().len(),
@@ -827,6 +843,9 @@ pub fn nativa_tarefa(vm: &mut Vm, args: &[Valor]) -> Resultado<Valor> {
     } else {
         // na própria máquina, agora, sobre as cópias e com a saída guardada
         let (raizes, originais) = vm.desempacotar_aqui(&pacote)?;
+        // as globais de fora ficam com o Rust enquanto a tarefa roda
+        let _segura =
+            crate::monte::Segura::novo(originais.iter().chain(raizes.iter()).cloned().collect());
         let segmentos: Rc<RefCell<Segmentos>> = Rc::default();
         let ambiente = std::mem::replace(
             &mut vm.ambiente,
@@ -1054,6 +1073,9 @@ fn paralelo_aqui(vm: &mut Vm, f: Valor, itens: Itens) -> Resultado<Valor> {
     drop(lista);
     let pacote = vm.empacotar(&raizes)?;
     let (copias, originais) = vm.desempacotar_aqui(&pacote)?;
+    // as cópias dos itens e as globais de fora ficam com o Rust
+    let _segura =
+        crate::monte::Segura::novo(originais.iter().chain(copias.iter()).cloned().collect());
     let f = copias[0].clone();
     let r = (|| {
         match (faixa, copias.get(1)) {

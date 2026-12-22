@@ -144,7 +144,7 @@ impl Vm {
             id: self.proximo_id,
             variante,
             campos: RefCell::new(campos),
-            marca: std::cell::Cell::new(false),
+            marca: std::cell::Cell::new(0),
         }))
     }
 
@@ -1160,6 +1160,9 @@ impl Vm {
         let r = self.chamar(&m.funcao, &args)?;
         if let Some(k) = chave {
             m.cache.borrow_mut().insert(k, r.clone());
+            m.presos
+                .borrow_mut()
+                .extend(args.into_iter().filter(|a| matches!(a, Valor::Objeto(_))));
         }
         Ok(r)
     }
@@ -1359,6 +1362,7 @@ pub(crate) fn memorizar(f: Valor) -> Valor {
     Valor::Memo(Rc::new(Memo {
         funcao: f,
         cache: RefCell::new(Default::default()),
+        presos: RefCell::new(Vec::new()),
     }))
 }
 
@@ -1438,7 +1442,7 @@ pub fn objeto_novo_com(
         id,
         variante: None,
         campos: RefCell::new(campos),
-        marca: std::cell::Cell::new(false),
+        marca: std::cell::Cell::new(0),
     })
 }
 

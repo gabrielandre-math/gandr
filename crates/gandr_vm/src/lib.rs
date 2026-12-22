@@ -757,7 +757,7 @@ impl Vm {
 
     /// Marca o que as raízes da máquina alcançam e varre o resto do monte.
     fn coletar_objetos(&mut self, valores: bool) -> Coleta {
-        let mut m = monte::Marcador::default();
+        let mut m = monte::Marcador::novo(&self.monte);
         self.marcar_raizes(&mut m);
         m.concluir();
         let vivos = self.monte.tamanho();
@@ -810,6 +810,11 @@ impl Vm {
         if let Some(p) = &self.paralelo {
             for t in p.pendentes() {
                 m.valor(&Valor::Nativo(t.clone()));
+            }
+        }
+        if let Some(o) = &self.observador {
+            for v in o.valores() {
+                m.valor(&v);
             }
         }
         monte::marcar_extras(m);

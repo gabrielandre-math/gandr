@@ -310,3 +310,48 @@ escreva(d.tamanho(), d[novo Chave(89)], d.obter(novo Chave(0), -1));
     r.expect("devia rodar");
     assert_eq!(s, "300\n150 150 verdadeiro falso\n89 178 -1\n");
 }
+
+/// Duas máquinas na mesma linha (o terminal e o programa no editor web):
+/// a coleta de uma passa pelos objetos da outra que alguém segura, e isso
+/// não pode deixá-los marcados para a coleta da dona.
+#[test]
+fn coleta_de_outra_maquina_nao_vale_para_a_dona() {
+    let prog = "classe Caixa { v: inteiro; construtor(v: inteiro) { isto.v = v; } }
+classe Par { c: Caixa; construtor(c: Caixa) { isto.c = c; } }
+var p = novo Par(novo Caixa(7));
+funcao ler(): inteiro {
+    p.c = novo Caixa(8);
+    var s = 0;
+    para i de 1 ate 5000 { var g = novo Caixa(-1); s = s + g.v; }
+    retorna p.c.v + s + 5000;
+}
+";
+    let (mut a, _, c) = preparar(prog);
+    executar(&mut a, &c).unwrap();
+    let global = |vm: &Vm, nome: &str| {
+        let i = vm
+            .nomes_globais
+            .iter()
+            .position(|n| n.as_deref() == Some(nome))
+            .unwrap();
+        vm.globais[i].clone()
+    };
+    let p = global(&a, "p");
+    let ler = global(&a, "ler");
+    gandr_vm::monte::coletar_sempre(true);
+    {
+        let _segura = gandr_vm::monte::Segura::novo(vec![p]);
+        let (s, r) = rodar_com(
+            "classe L { n: inteiro; construtor(n: inteiro) { isto.n = n; } }
+var s = 0;
+para i de 1 ate 3000 { var l = novo L(i); s = s + l.n; }
+escreva(s);",
+            |_| {},
+        );
+        r.unwrap();
+        assert_eq!(s, "4501500\n");
+    }
+    let v = a.chamar(&ler, &[]);
+    gandr_vm::monte::coletar_sempre(false);
+    assert!(matches!(v, Ok(gandr_vm::Valor::Inteiro(8))), "{v:?}");
+}

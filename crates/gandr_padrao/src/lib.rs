@@ -44,8 +44,9 @@ use std::rc::Rc;
 
 /// Cria uma máquina virtual com toda a biblioteca padrão instalada.
 pub fn nova_vm(ambiente: Box<dyn Ambiente>) -> Vm {
-    testador::nova_execucao();
-    Vm::new(nativas(), metodos(), ambiente)
+    let vm = Vm::new(nativas(), metodos(), ambiente);
+    testador::nova_execucao(vm.monte.id());
+    vm
 }
 
 /// As funções da biblioteca, na ordem de `NATIVAS`, seguidas das ocultas
