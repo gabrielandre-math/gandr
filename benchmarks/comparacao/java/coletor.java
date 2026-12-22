@@ -39,6 +39,6 @@ public class coletor {
             }
         }
         System.gc();
-        System.out.println(soma + " 1300 " + vivos.size() + " " + vivos.get(0).proximo.valor);
+        System.out.println(soma + " 4000 " + vivos.size() + " " + vivos.get(0).proximo.valor);
     }
 }
