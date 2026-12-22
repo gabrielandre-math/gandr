@@ -1,0 +1,10 @@
+var idade = leia("Idade: ");
+se idade >= 18 {
+    escreva("maior");
+}
+se idade == 18 {
+    escreva("igual");
+}
+var n: inteiro = leia("n: ");
+var nota: real = 0.0;
+nota = leia("Nota: ");

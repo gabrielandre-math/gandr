@@ -1,0 +1,18 @@
+// Membros escritos como em C#, Java ou Python.
+classe Conta {
+    privado real saldo;
+    construtor(real saldo) {
+        isto.saldo = saldo;
+    }
+    funcao sacar(v: real) {
+        isto.saldo -= v;
+    }
+    metodo ver(): real {
+        retorna isto.saldo;
+    }
+    inteiro somar(int a, int b) {
+        retorna a + b;
+    }
+    void nada() {
+    }
+}

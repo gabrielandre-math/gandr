@@ -1,0 +1,64 @@
+erro[E2005]: o operador `>=` não compara texto com inteiro
+ --> leia_comparado_com_numero.gandr:2:4
+  |
+2 | se idade >= 18 {
+  |    ^^^^^    -- isto é inteiro
+  |    |
+  |    isto é texto
+  |
+  = explicação: <, <=, > e >= comparam números entre si, textos entre si, caracteres entre si e tuplas elemento a elemento
+  = sugestão: se o texto veio do teclado, leia já o número com `leia.inteiro(...)`; para converter um texto use inteiro(valor)
+  = saiba mais: gandr explicar E2005
+
+erro[E2005]: comparação entre tipos diferentes: texto e inteiro
+ --> leia_comparado_com_numero.gandr:5:4
+  |
+5 | se idade == 18 {
+  |    ^^^^^    -- isto é inteiro
+  |    |
+  |    isto é texto
+  |
+  = explicação: o resultado seria sempre o mesmo, o que quase sempre indica um engano
+  = sugestão: converta antes: inteiro(t) ou texto(n)
+  = saiba mais: gandr explicar E2005
+
+aviso[W0101]: a variável `n` nunca é usada
+ --> leia_comparado_com_numero.gandr:8:5
+  |
+8 | var n: inteiro = leia("n: ");
+  |     ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[E2003]: tipo incompatível na atribuição
+ --> leia_comparado_com_numero.gandr:8:18
+  |
+8 | var n: inteiro = leia("n: ");
+  |        -------   ^^^^^^^^^^^ este valor é texto
+  |        |
+  |        a variável é inteiro
+  |
+  = sugestão: para ler um número do teclado use `leia.inteiro(...)`
+  = saiba mais: gandr explicar E2003
+
+aviso[W0101]: a variável `nota` nunca é usada
+ --> leia_comparado_com_numero.gandr:9:5
+  |
+9 | var nota: real = 0.0;
+  |     ^^^^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[E2003]: tipo incompatível na atribuição
+  --> leia_comparado_com_numero.gandr:10:8
+   |
+10 | nota = leia("Nota: ");
+   | ----   ^^^^^^^^^^^^^^ este valor é texto
+   | |
+   | isto é real
+   |
+   = sugestão: para ler um número do teclado use `leia.real(...)`
+   = saiba mais: gandr explicar E2003
+

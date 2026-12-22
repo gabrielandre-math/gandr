@@ -1,0 +1,5 @@
+algoritmo "media"
+var x: inteiro
+inicio
+   leia(x)
+fimalgoritmo

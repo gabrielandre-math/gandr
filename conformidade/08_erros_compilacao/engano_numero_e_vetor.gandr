@@ -1,0 +1,4 @@
+// Vírgula decimal e vetor com tamanho no tipo.
+var altura = 1,75;
+var notas: real[5];
+inteiro idades[10];
