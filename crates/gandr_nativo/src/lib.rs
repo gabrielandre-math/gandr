@@ -3058,7 +3058,7 @@ impl Acelerador for Nativo {
         for &(i, t) in &saida.vars {
             // variável mista: o tipo da última escrita (0: não foi escrita)
             let t = match t {
-                T::Indef => match buf[tipos + i] {
+                T::Indef => match buf.get(tipos + i).copied().unwrap_or(0) {
                     1 => T::Int,
                     2 => T::Real,
                     3 => T::Bool,
