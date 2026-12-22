@@ -1178,6 +1178,8 @@ pub(crate) fn nome_principal(caminho: &str, classes: &HashSet<String>) -> String
             "Intervalo",
             "Ref",
             "Tupla",
+            "Iterador",
+            "Iteravel",
             "Object",
             "String",
             "Math",

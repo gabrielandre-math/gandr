@@ -589,7 +589,7 @@ pub fn depurar_texto(
             Box::new(EscritorDeCanal(tx_respostas)),
         )
     });
-    let caminho = std::fs::canonicalize(programa).unwrap_or_else(|_| programa.to_path_buf());
+    let caminho = gandr_pacotes::caminho_real(programa).unwrap_or_else(|_| programa.to_path_buf());
     let linhas_do_arquivo = std::fs::read_to_string(&caminho)
         .unwrap_or_default()
         .lines()
