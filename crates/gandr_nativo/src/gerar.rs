@@ -818,6 +818,9 @@ impl Gerador<'_, '_> {
         // de um laço, a chamada abre um marco de escritas (a função pode mudar
         // os vetores que recebe e os dos campos dos objetos que recebe)
         let regiao = !matches!(self.modo, Modo::Funcao { .. });
+        let com_efeito = self
+            .atual
+            .is_some_and(|(ip, _)| self.an.chamadas_com_efeito.contains(&ip));
         let vets: Vec<Value> = if !regiao {
             Vec::new()
         } else {
@@ -828,7 +831,8 @@ impl Gerador<'_, '_> {
                 .map(|(&v, _)| v)
                 .collect()
         };
-        if regiao {
+        let marco = regiao && (com_efeito || !vets.is_empty());
+        if marco {
             self.rust(crate::escritas_abrir as *const () as usize, &[], None, &[]);
             for v in vets.iter().copied() {
                 self.rust(
@@ -845,7 +849,7 @@ impl Gerador<'_, '_> {
             .b
             .ins()
             .load(types::I64, self.flags, self.ctx, OFS_ERRO);
-        if regiao {
+        if marco {
             self.rust(
                 crate::escritas_fechar as *const () as usize,
                 &[types::I64],
@@ -1630,7 +1634,7 @@ impl Gerador<'_, '_> {
                         self.por(h - n - 1, T::Bool, b)
                     }
                     3 => self.por(h - n - 1, tv, vet),
-                    4 => {
+                    4 | 6 => {
                         let v = match el {
                             Elem::Int => r,
                             Elem::Real => self.b.ins().bitcast(types::F64, MemFlagsData::new(), r),
