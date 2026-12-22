@@ -161,7 +161,7 @@ pub fn caminho_visivel(p: &Path) -> String {
 }
 
 fn absoluto(p: &Path) -> PathBuf {
-    std::fs::canonicalize(p).unwrap_or_else(|_| {
+    gandr_pacotes::caminho_real(p).unwrap_or_else(|_| {
         std::env::current_dir()
             .map(|d| d.join(p))
             .unwrap_or_else(|_| p.to_path_buf())

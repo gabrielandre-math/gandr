@@ -14,8 +14,18 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+/// Os caminhos saem sempre com `/`, também no Windows (que aceita as duas
+/// barras): o mesmo programa dá a mesma saída em qualquer sistema.
 fn texto_de(p: &Path) -> String {
-    p.to_string_lossy().into_owned()
+    com_barras(p.to_string_lossy().into_owned())
+}
+
+fn com_barras(c: String) -> String {
+    if cfg!(windows) {
+        c.replace('\\', "/")
+    } else {
+        c
+    }
 }
 
 fn com_arquivo<R>(a: &[Valor], f: impl FnOnce(&mut EstadoArquivo) -> Resultado<R>) -> Resultado<R> {
@@ -268,7 +278,7 @@ pub(crate) fn nativa(nome: &str) -> Option<FnNativa> {
             vm.ambiente.mover_arquivo(&de, &para)?;
             Ok(Valor::Nulo)
         },
-        "arquivos.pastaAtual" => |vm, _| Ok(v_texto(vm.ambiente.pasta_atual()?)),
+        "arquivos.pastaAtual" => |vm, _| Ok(v_texto(com_barras(vm.ambiente.pasta_atual()?))),
         // ----- sistema -----
         "sistema.executar" => |vm, a| {
             let cmd = texto(a, 0)?;

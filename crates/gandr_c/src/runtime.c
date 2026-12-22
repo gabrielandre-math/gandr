@@ -20,6 +20,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
+#endif
+
 /* nem todo programa usa todas as funções de apoio */
 #if defined(__GNUC__) || defined(__clang__)
 #define GD_APOIO static __attribute__((unused))
@@ -43,6 +49,15 @@ struct gd_vetor {
     int64_t n, cap;
     gd_cel *d;
 };
+
+/* No Windows, a saída sai em UTF-8 e sem trocar \n por \r\n, como no Gandr. */
+GD_APOIO void gd_comecar(void) {
+#ifdef _WIN32
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+    SetConsoleOutputCP(65001);
+#endif
+}
 
 /* ----- erros ----- */
 

@@ -1049,7 +1049,8 @@ mod testes {
             "[servidor]\nendereco = \"https://gandr.exemplo.edu\"\ndados = \"{}\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
             dados.display(),
             raiz.join("exemplos/exercicios/soma/exercicio.toml").display()
-        );
+        )
+        .replace('\\', "/");
         Config::de_texto(&toml, &raiz).unwrap()
     }
 
