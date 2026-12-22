@@ -2,7 +2,9 @@
 
 Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto do lançamento no GitHub quando a etiqueta é enviada.
 
-## Próxima versão
+## 1.0.0 (dezembro de 2026)
+
+A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do Windows, e nenhum pacote saiu. A versão publicada junta o que já estava pronto naquele dia e o que entrou até 22 de dezembro, que vem primeiro nesta lista.
 
 ### Linguagem
 
@@ -48,8 +50,6 @@ Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto
 ### Site
 
 - A seção de desempenho mostra a medição de 17/12 com o Python e o Java na mesma corrida.
-
-## 1.0.0 (17 de dezembro de 2026)
 
 A versão 1.0 fecha a fase 3 do roteiro, que o plano marcou como a 1.0, e traz junto tudo o que entrou depois da 0.2.0: as ferramentas de ensino, a IDE, o editor no navegador, as Estruturas de Dados, a plataforma de turmas, a compilação nativa e o site. A 0.2.0 tinha só a linguagem e o terminal (`executar`, `verificar`, `repl` e `explicar`).
 
