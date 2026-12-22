@@ -494,8 +494,10 @@ impl<'a, C: Contexto> Analisador<'a, C> {
         // voltar para o interpretador
         // (a não ser que seja mista: escrita só com inteiro, real ou lógico,
         // e o código guarda o tipo da última escrita)
-        for &s in &self.a.saidas {
-            let e = self.a.estados[s].as_ref().unwrap();
+        // Toda instrução pode sair (as saídas por erro saem antes da
+        // instrução que falhou), então vale o estado de cada uma, não só o
+        // das saídas do laço.
+        for e in self.a.estados.iter().flatten() {
             for i in 0..self.a.entrada.len() {
                 let (t, d) = self.var(e, i);
                 if d && t == T::Indef {
