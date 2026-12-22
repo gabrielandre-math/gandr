@@ -470,6 +470,40 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Objetos num monte com coletor que marca e varre (22/12/2026)
+
+Os objetos do programa deixaram a contagem de referências. Cada máquina
+guarda os seus num monte; quando ela já criou objetos novos demais desde a
+última coleta, num ponto seguro (entre instruções, sem função da
+biblioteca chamando de volta o programa) ela marca o que a pilha, as
+globais, as classes, as coleções e os testes registrados alcançam e varre
+o resto, ciclos inclusive. Os lugares varridos voltam para os próximos
+objetos, sem ir ao alocador. As coleções continuam com contagem de
+referências, e o coletor de ciclos delas fica só com elas. No código
+nativo, um objeto é o endereço dele: criar, guardar num campo e soltar não
+mexem em contagem nenhuma, e o laço sai a cada 16 mil objetos novos para a
+coleta rodar.
+
+Para achar raízes esquecidas, `GANDR_MONTE_SEMPRE=1` coleta em todo ponto
+seguro; a bateria inteira de testes passou assim também.
+
+Saída e contadores de `--medir` iguais nos 11 programas, menos o número de
+liberados que o `coletor` escreve, que passa a 12006 com o código nativo
+(4000 com `--sem-nativo`). "Antes" é a main anterior rodada alternada com a
+nova, menor tempo de 21 execuções; Python e Java de `comparar.py
+--rodadas 15` na mesma máquina:
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) | agora / Python | agora / Java |
+|---|---:|---:|---:|---:|---:|---:|
+| coletor | 163 | 57 | 191 | 70 | 0,30 | 0,81 |
+
+Os outros 10 ficaram iguais ou mais rápidos (`poo_metodos` 31 para 28 ms,
+`estruturas` 98 para 88). Com isso o Gandr passa o Python nos 11 e o Java
+também no `coletor`. Nesta máquina, que ficou mais instável depois de
+reiniciar, `dicionarios` empata com o Java tanto na main anterior quanto na
+nova (entre 169 e 201 ms contra 172 a 181); na medição de referência de
+22/12, antes do reinício, o Gandr fazia 154 contra 194.
+
 ## Memória dos objetos pequenos (22/12/2026)
 
 Rodada sobre o `coletor`, o único programa em que o Java ainda vence:

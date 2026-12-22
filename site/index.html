@@ -539,12 +539,12 @@
               <span class="placar-rotulo">mais rápido que o Python 3.13, com 48 e 37 vezes nos dois laços e 8,6 vezes no Fibonacci</span>
             </div>
             <div class="placar-item">
-              <span class="placar-valor"><span data-contar="10">10</span><small> de 11</small></span>
-              <span class="placar-rotulo">mais rápido que o Java 21: todos menos o <code>coletor</code>, inclusive a biblioteca <code>estruturas</code> e os dicionários</span>
+              <span class="placar-valor"><span data-contar="11">11</span><small> de 11</small></span>
+              <span class="placar-rotulo">mais rápido que o Java 21, inclusive o <code>coletor</code> e a biblioteca <code>estruturas</code>; nos dicionários a vantagem depende da máquina</span>
             </div>
-            <div class="placar-item placar-perda">
-              <span class="placar-valor">1,7<small>x</small></span>
-              <span class="placar-rotulo">a única perda. No <code>coletor</code>, que cria e solta objetos sem parar, o Java termina 1,7 vez antes</span>
+            <div class="placar-item">
+              <span class="placar-valor">1,2<small>x</small></span>
+              <span class="placar-rotulo">no <code>coletor</code>, que cria e solta objetos sem parar, o Gandr termina 1,2 vez antes do Java</span>
             </div>
           </div>
 
@@ -659,10 +659,10 @@
               </div>
             </li>
             <li data-surgir>
-              <span class="roteiro-estado">próximo passo</span>
+              <span class="roteiro-estado roteiro-pronto">pronto</span>
               <div>
                 <h3>Coletor que percorre a memória</h3>
-                <p>Laços, objetos, dicionários e a biblioteca <code>estruturas</code> já passam o Java. Falta o <code>coletor</code>, que pede trocar a contagem de referências por um coletor que percorre a memória.</p>
+                <p>Os objetos ficam num monte, e um coletor marca o que o programa alcança e varre o resto, ciclos inclusive. O <code>coletor</code> caiu de 163 para 57 ms e passou o Java (70 ms).</p>
               </div>
             </li>
           </ol>

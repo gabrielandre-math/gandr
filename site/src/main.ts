@@ -1611,9 +1611,9 @@ const MEDIDAS: [string, number, number, number][] = [
   ['ordenacao', 413, 94, 83],
   ['poo_campos', 114, 47, 25],
   ['poo_metodos', 130, 46, 33],
+  ['coletor', 191, 70, 57],
   ['funcoes', 136, 142, 57],
   ['dicionarios', 309, 194, 154],
-  ['coletor', 194, 71, 123],
   ['textos', 98, 267, 68],
   ['estruturas', 122, 101, 93],
 ];
