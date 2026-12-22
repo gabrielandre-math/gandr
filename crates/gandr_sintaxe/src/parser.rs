@@ -13,6 +13,7 @@ use crate::token::{fase_da_reservada, ParteTexto, Tk, Token};
 use gandr_diagnosticos::{Diagnostico, Span};
 use std::rc::Rc;
 
+mod enganos;
 mod estrangeiras;
 mod externo;
 mod formas;
@@ -639,10 +640,14 @@ impl<'a> Parser<'a> {
         let i = match self.instrucao() {
             Ok(i) => i,
             Err(()) => {
-                self.palavra_de_outra_linguagem(primeiro, ndiags);
+                let conhecido = self.palavra_de_outra_linguagem(primeiro, ndiags)
+                    || self.engano_na_instrucao(primeiro, ndiags);
                 self.ignora_nl = salvo_nl;
                 self.seta_e_atribuicao = false;
-                self.sincronizar();
+                if !(conhecido && self.seguir_depois_do_engano(primeiro)) {
+                    self.sincronizar();
+                }
+                self.ignora_nl = salvo_nl;
                 Instr {
                     tipo: InstrK::Invalida,
                     span: self.desde(inicio),

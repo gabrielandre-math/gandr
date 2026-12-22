@@ -1,0 +1,28 @@
+erro[E1026]: número com vírgula no lugar do ponto
+ --> engano_numero_e_vetor.gandr:2:14
+  |
+2 | var altura = 1,75;
+  |              ^^^^ o Gandr lê aqui dois números
+  |
+  = explicação: no código, a vírgula separa valores; as casas decimais vêm depois de um ponto
+  = sugestão: escreva `1.75`
+  = saiba mais: gandr explicar E1026
+
+erro[E1027]: o tamanho do vetor não faz parte do tipo
+ --> engano_numero_e_vetor.gandr:3:16
+  |
+3 | var notas: real[5];
+  |                ^^^ o tamanho não vai aqui
+  |
+  = sugestão: crie o vetor já com os elementos: `var notas = vetor(5, 0.0);`
+  = saiba mais: gandr explicar E1027
+
+erro[E1027]: o tamanho do vetor não faz parte do tipo
+ --> engano_numero_e_vetor.gandr:4:15
+  |
+4 | inteiro idades[10];
+  |               ^^^^ o tamanho não vai aqui
+  |
+  = sugestão: crie o vetor já com os elementos: `var idades = vetor(10, 0);`
+  = saiba mais: gandr explicar E1027
+

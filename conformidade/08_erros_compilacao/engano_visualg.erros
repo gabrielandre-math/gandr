@@ -1,0 +1,9 @@
+erro[E1024]: isto é um programa do VisuAlg
+ --> engano_visualg.gandr:1:1
+  |
+1 | algoritmo "media"
+  | ^^^^^^^^^ começa com `algoritmo`
+  |
+  = sugestão: salve o arquivo com a extensão .alg: o Gandr abre e roda programas do VisuAlg direto
+  = saiba mais: gandr explicar E1024
+

@@ -1,0 +1,17 @@
+// Declarações, funções e parâmetros na ordem de C, C# e Java.
+inteiro x = 5;
+int[] v = [1, 2];
+Conta c = new Conta(3);
+inteiro total;
+constante real PI = 3.14;
+var y int = 5;
+int soma(int a, int b) {
+    int c = a + b;
+    return c;
+}
+void ola() {
+    escreva("a");
+}
+funcao dobro(inteiro n): inteiro {
+    retorna n * 2;
+}
