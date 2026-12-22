@@ -29,6 +29,8 @@ pub fn procurar(programa: &Programa, a: &Analise) -> Vec<Diagnostico> {
     let mut d = Dicas {
         a,
         saida: Vec::new(),
+        campos: HashMap::new(),
+        classe: None,
     };
     d.programa(programa);
     d.saida
@@ -37,6 +39,10 @@ pub fn procurar(programa: &Programa, a: &Analise) -> Vec<Diagnostico> {
 struct Dicas<'a> {
     a: &'a Analise,
     saida: Vec<Diagnostico>,
+    /// Classe mãe e campos de cada classe do programa.
+    campos: HashMap<String, (Option<String>, HashSet<String>)>,
+    /// Classe cujos métodos estão sendo lidos.
+    classe: Option<String>,
 }
 
 // ----- percursos ---------------------------------------------------------------------
@@ -473,6 +479,16 @@ impl Dicas<'_> {
         let classes: Vec<&Classe> = todas_classes(&p.instrucoes);
         let mut filhas: HashSet<String> = HashSet::new();
         for c in &classes {
+            let pai = match &c.pai {
+                Some(TipoAst::Nome { nome, .. }) => Some(nome.clone()),
+                _ => None,
+            };
+            let campos = c.membros.iter().filter_map(|m| match &m.k {
+                MembroK::Campo { decl, .. } if !m.estatico => Some(decl.nome.clone()),
+                _ => None,
+            });
+            self.campos
+                .insert(c.nome.nome.clone(), (pai, campos.collect()));
             for t in c.pai.iter().chain(&c.mesclas).chain(&c.interfaces) {
                 if let TipoAst::Nome { nome, .. } = t {
                     filhas.insert(nome.clone());
@@ -528,12 +544,14 @@ impl Dicas<'_> {
                     continue;
                 }
                 InstrK::Classe(c) => {
+                    let de_fora = self.classe.replace(c.nome.nome.clone());
                     for m in &c.membros {
                         if let MembroK::Metodo { funcao, .. } = &m.k {
                             self.bloco(corpo(funcao), Some(funcao));
                             self.leitura_antes(corpo(funcao), &funcao.params);
                         }
                     }
+                    self.classe = de_fora;
                     continue;
                 }
                 InstrK::Exportar(x) => {
@@ -541,6 +559,12 @@ impl Dicas<'_> {
                     continue;
                 }
                 InstrK::Var { alvo, .. } => self.uma_letra(alvo),
+                InstrK::Atribuicao {
+                    alvo,
+                    op: None,
+                    valor,
+                    ..
+                } => self.em_si_mesma(i, alvo, valor),
                 InstrK::Enquanto { cond, corpo, .. } => self.laco(i, cond, &corpo.instrucoes, true),
                 InstrK::Repita { cond, corpo, .. } => self.laco(i, cond, &corpo.instrucoes, false),
                 InstrK::Fazer { cond, corpo, .. } => {
@@ -742,6 +766,38 @@ impl Dicas<'_> {
                 }
             }
         }
+    }
+
+    // W0115: `x = x`, quase sempre um campo com o mesmo nome do parâmetro.
+    fn em_si_mesma(&mut self, i: &Instr, alvo: &Expr, valor: &Expr) {
+        let (ExprK::Nome(n), ExprK::Nome(m)) = (&alvo.tipo, &valor.tipo) else {
+            return;
+        };
+        if n != m {
+            return;
+        }
+        let mut classe = self.classe.as_ref();
+        let mut vistas = 0;
+        let mut tem_campo = false;
+        while let Some((pai, campos)) = classe.and_then(|c| self.campos.get(c)) {
+            tem_campo |= campos.contains(n);
+            vistas += 1;
+            if tem_campo || vistas > self.campos.len() {
+                break;
+            }
+            classe = pai.as_ref();
+        }
+        let d = Diagnostico::aviso("W0115", format!("`{n} = {n}` não muda nada"))
+            .em(i.span, format!("os dois lados são a mesma variável `{n}`"));
+        let d = if tem_campo {
+            d.explicando(format!(
+                "dentro do método, `{n}` sozinho é o parâmetro ou a variável local; o campo do objeto continua com o valor de antes"
+            ))
+            .sugerindo(format!("para guardar no campo, escreva `isto.{n} = {n}`"))
+        } else {
+            d.sugerindo("confira o nome de um dos lados, ou apague a linha")
+        };
+        self.dica(d);
     }
 
     // D0003: `a = b` seguido de `b = a` (a troca perde o valor de `a`).

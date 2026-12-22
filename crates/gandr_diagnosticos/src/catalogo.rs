@@ -558,6 +558,9 @@ catalogo! {
     "W0114", "real com mais casas do que o float guarda",
     "Um `float` do C# e do Java guarda cerca de 7 dígitos significativos. O Gandr guarda o `float` com a precisão do `real` (só a faixa é conferida), mas o programa traduzido para C# ou Java perde as últimas casas, e o resultado pode mudar. O aviso mostra o número que o C# guardaria.\n\nPara manter todas as casas, use `double` ou `real`.\n\nAntes:\n    var pi: float = 3.14159265;\n\nDepois:\n    var pi: double = 3.14159265;";
 
+    "W0115", "atribuição que não muda nada",
+    "Os dois lados da atribuição são a mesma variável, então ela continua com o valor que tinha. O caso mais comum é o construtor em que o parâmetro tem o nome do campo: dentro do método, o nome sozinho é o parâmetro, e o campo só é alcançado com `isto`.\n\nErrado:\n    classe Conta {\n        privado saldo: real = 0;\n        construtor(saldo: real) {\n            saldo = saldo;\n        }\n    }\n\nCerto:\n    classe Conta {\n        privado saldo: real = 0;\n        construtor(saldo: real) {\n            isto.saldo = saldo;\n        }\n    }";
+
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode ter casas decimais (7 / 2 escreve 3.5). No Gandr, como em C# e Java, `/` entre dois inteiros é a divisão inteira (7 / 2 é 3) e basta um lado real para o resultado ser real. Por isso a tradução converte um lado com `real(...)`.\n\nDelégua:\n    escreva(7 / 2)\n\nGandr:\n    escreva(real(7) / 2)\n\nPara a divisão inteira, escreva só `/` entre inteiros:\n    escreva(7 / 2)";
 
