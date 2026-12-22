@@ -1495,7 +1495,7 @@ pub(crate) extern "C" fn interpolar_nativo(partes: *const u64, n: u64) -> u64 {
     // SAFETY: o código guardou `2 n` números numa área da sua pilha.
     let p = unsafe { std::slice::from_raw_parts(partes, 2 * n as usize) };
     let mut s = String::with_capacity(32);
-    for par in p.chunks_exact(2) {
+    for par in p.as_chunks::<2>().0 {
         match par[1] {
             0 => gandr_vm::valor::escrever_inteiro(&mut s, par[0] as i64),
             3 => s.push(char::from_u32(par[0] as u32).unwrap_or('\0')),
