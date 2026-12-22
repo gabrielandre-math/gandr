@@ -92,7 +92,10 @@ pub fn medir(caminho: &Path, rodadas: usize) -> Medida {
             return m;
         }
     };
-    let esperada = std::fs::read_to_string(caminho.with_extension("saida")).ok();
+    let esperada = std::fs::read_to_string(caminho.with_extension("saida"))
+        .ok()
+        // o git no Windows pode trocar as quebras de linha do arquivo
+        .map(|t| t.replace("\r\n", "\n"));
     for _ in 0..rodadas.max(1) {
         let captura = Captura::default();
         let saida = captura.saida.clone();

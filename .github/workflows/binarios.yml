@@ -49,7 +49,7 @@ jobs:
           rustup default stable
           rustup target add ${{ matrix.alvo }}
       - name: Testes
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
       - name: Compilar
         run: cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
       - name: Empacotar (Linux e macOS)
