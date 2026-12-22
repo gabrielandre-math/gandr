@@ -1222,7 +1222,8 @@ mod testes {
             "[servidor]\nendereco = \"https://gandr.exemplo.edu\"\ndados = \"{}\"\n\n[[exercicio]]\nid = \"soma\"\narquivo = \"{}\"\n",
             std::env::temp_dir().join("gandr-sem-dados").display(),
             raiz.join("exercicios/algoritmos1/05_lacos/01_soma_1_a_n/exercicio.toml").display()
-        );
+        )
+        .replace('\\', "/");
         let ex = ExerciciosDoGandr::ler(&Config::de_texto(&toml, &raiz).unwrap()).unwrap();
         let a = "var n = leia.inteiro();\nvar total = 0;\npara i de 1 até n {\n    total += i;\n}\nescreva(total);\n";
         let b = "var n = leia.inteiro();\nvar acumulado = 0;\npara k de 1 até n {\n    acumulado += k;\n}\nescreva(acumulado);\n";
