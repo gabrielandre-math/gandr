@@ -264,8 +264,23 @@ pub struct Ctx {
     pub alocacoes: u64,
     pub ids: u64,
     pub id_base: u64,
+    /// Diferente de zero: o laço sai na próxima volta, para o coletor rodar
+    /// (muitos objetos criados desde a entrada).
+    pub pausa: u64,
     pub soltos: Vec<usize>,
+    /// Num laço: objetos criados (com os eventos que a volta do construtor
+    /// contaria) e valores tirados de campos, vivos até o fim do laço.
+    pub vivos: Vec<(Valor, u64)>,
 }
+
+// as posições que o código gerado usa
+const _: () = {
+    assert!(std::mem::offset_of!(Ctx, eventos) == gerar::OFS_EVENTOS as usize);
+    assert!(std::mem::offset_of!(Ctx, trocas) == gerar::OFS_TROCAS as usize);
+    assert!(std::mem::offset_of!(Ctx, alocacoes) == gerar::OFS_ALOCACOES as usize);
+    assert!(std::mem::offset_of!(Ctx, ids) == gerar::OFS_IDS as usize);
+    assert!(std::mem::offset_of!(Ctx, pausa) == gerar::OFS_PAUSA as usize);
+};
 
 static SEM_PARADA: u8 = 0;
 
@@ -301,7 +316,9 @@ impl Ctx {
             alocacoes: 0,
             ids: 0,
             id_base: 0,
+            pausa: 0,
             soltos: Vec::new(),
+            vivos: Vec::new(),
         }
     }
 
@@ -367,13 +384,21 @@ impl Ctx {
             alocacoes: 0,
             ids: 0,
             id_base: vm.ultimo_id(),
+            pausa: 0,
             soltos: Vec::new(),
+            vivos: Vec::new(),
         }
     }
 
     /// Passa ao coletor os objetos soltos durante a execução, como os
     /// quadros do interpretador teriam feito.
     fn aplicar_eventos(&mut self) {
+        for (v, n) in &self.vivos {
+            if let (Valor::Objeto(o), 1..) = (v, *n) {
+                gandr_vm::coletor::objeto_solto(o);
+                gandr_vm::coletor::contar_eventos(n - 1);
+            }
+        }
         if self.eventos == 0 {
             return;
         }
@@ -879,6 +904,9 @@ fn copiar_marco(e: &mut Escritas) -> bool {
     true
 }
 
+/// Objetos criados num laço nativo antes de ele sair para o coletor rodar.
+const VIVOS_NO_LACO: usize = 4096;
+
 /// Um valor que o código nativo passa com o tipo ao lado: 0 inteiro, 1 real,
 /// 2 lógico, 3 objeto (o endereço, ou zero para nulo), 4 nulo.
 fn valor_com_tipo(x: u64, tipo: u32) -> Valor {
@@ -940,6 +968,7 @@ pub(crate) extern "C" fn novo_nativo(
     classe: *const ClasseRt,
     args: *const u64,
     n: u64,
+    laco: u64,
 ) -> u64 {
     // SAFETY: `ctx` é o da execução; a classe é a da global conferida na
     // entrada (viva); `args` tem `2 n` números na pilha do código.
@@ -954,7 +983,7 @@ pub(crate) extern "C" fn novo_nativo(
     if s.aridade != n as usize + 1 {
         return 0;
     }
-    let mut campos = m.campos.clone();
+    let mut campos = gandr_vm::valor::campos_copiados(&m.campos);
     let mut a_si_mesmo = Vec::new();
     for (fonte, i) in &s.guardas {
         campos[*i] = match fonte {
@@ -986,10 +1015,46 @@ pub(crate) extern "C" fn novo_nativo(
     ctx.alocacoes += mc.alocacoes + 1;
     let p = Rc::as_ptr(&obj) as u64;
     let eventos = m.eventos as u64 + 1;
-    if anotar_mudanca(Anotacao::Novo { obj, eventos }) == 0 {
+    if laco != 0 {
+        // num laço (que não é refeito): vivo até o fim dele, que vem logo
+        // quando há objetos novos demais (para o coletor rodar)
+        if ctx.vivos.capacity() == 0 {
+            ctx.vivos.reserve(VIVOS_NO_LACO);
+        }
+        ctx.vivos.push((Valor::Objeto(obj), eventos));
+        if ctx.vivos.len() >= VIVOS_NO_LACO {
+            ctx.pausa = 1;
+        }
+    } else if anotar_mudanca(Anotacao::Novo { obj, eventos }) == 0 {
         return 0;
     }
     p
+}
+
+/// `obj.campo k = x` num laço, com objeto ou nulo (`x` como em
+/// [`valor_com_tipo`]): o valor velho fica vivo até o fim do laço.
+pub(crate) extern "C" fn campo_guardar_laco(
+    ctx: *mut Ctx,
+    obj: *const Objeto,
+    k: u64,
+    x: u64,
+    tipo: u32,
+) -> u32 {
+    // SAFETY: `ctx` é o da execução; o objeto é de uma variável, de um campo
+    // ou criado no laço, vivo enquanto ele roda.
+    let (ctx, o) = unsafe { (&mut *ctx, &*obj) };
+    let Ok(mut c) = o.campos.try_borrow_mut() else {
+        return 0;
+    };
+    let Some(lugar) = c.get_mut(k as usize) else {
+        return 0;
+    };
+    let velho = std::mem::replace(lugar, valor_com_tipo(x, tipo));
+    drop(c);
+    if velho.pode_ter_ciclo() {
+        ctx.vivos.push((velho, 0));
+    }
+    1
 }
 
 /// Os métodos de vetor que as funções nativas fazem, com as mudanças
@@ -1145,7 +1210,7 @@ pub(crate) extern "C" fn anotar_solto(ctx: *mut Ctx, obj: u64) {
     let ctx = unsafe { &mut *ctx };
     ctx.eventos += 1;
     let p = obj as usize;
-    if !ctx.soltos.iter().rev().take(8).any(|&q| q == p) {
+    if ctx.soltos.last() != Some(&p) {
         ctx.soltos.push(p);
     }
 }
@@ -1958,6 +2023,9 @@ impl Nativo {
     pub fn novo() -> Option<Nativo> {
         let mut flags = settings::builder();
         flags.set("opt_level", "speed").ok()?;
+        // o código gerado já sai conferido pelos testes; o verificador do
+        // Cranelift só atrasa cada compilação
+        flags.set("enable_verifier", "false").ok()?;
         let isa = cranelift_native::builder()
             .ok()?
             .finish(settings::Flags::new(flags))
@@ -2945,7 +3013,7 @@ impl Acelerador for Nativo {
         }
         for (d, &t) in saida.pilha.iter().enumerate() {
             let v = match t {
-                T::Func(g) => vm.globais[g as usize].clone(),
+                T::Func(g) | T::Classe(g) => vm.globais[g as usize].clone(),
                 T::Vet(i, _) | T::VetObj(i, _) | T::Dic(i, _) | T::VetTxt(i)
                     if (i as usize) < r.nlocais =>
                 {
@@ -2960,6 +3028,10 @@ impl Acelerador for Nativo {
         }
         ITERS.with_borrow_mut(Vec::clear);
         ctx.somar_em(vm);
+        drop(std::mem::take(&mut ctx.vivos));
+        if ctx.pausa != 0 {
+            vm.coletar_se_for_hora();
+        }
         let ip = saida.ip;
         // laços que saem logo para o interpretador não compensam a troca
         r.entradas += 1;

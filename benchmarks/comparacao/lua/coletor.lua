@@ -30,4 +30,4 @@ for rodada = 1, 1000 do
   if rodada % 250 == 0 then vivos[#vivos + 1] = primeiro end
 end
 collectgarbage("collect")
-escreva(soma, 1300, #vivos, vivos[1].proximo.valor)
+escreva(soma, 4000, #vivos, vivos[1].proximo.valor)

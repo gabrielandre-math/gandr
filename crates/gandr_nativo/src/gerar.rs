@@ -40,6 +40,7 @@ pub const OFS_EVENTOS: i32 = 80;
 pub const OFS_TROCAS: i32 = 88;
 pub const OFS_ALOCACOES: i32 = 96;
 pub const OFS_IDS: i32 = 104;
+pub const OFS_PAUSA: i32 = 120;
 /// Bit do número de série que pede o campo pela função (a classe do campo é
 /// uma enumeração, cujos objetos são variantes).
 pub const SEM_ATALHO: u64 = 1 << 63;
@@ -1030,7 +1031,10 @@ impl Gerador<'_, '_> {
         }
         for d in 0..e.pilha.len() {
             let t = e.pilha[d];
-            if matches!(t, T::Int | T::Real | T::Bool | T::Txt | T::TxtNovo | T::Car) || t.objeto()
+            if matches!(
+                t,
+                T::Int | T::Real | T::Bool | T::Txt | T::TxtNovo | T::Car | T::ObjN(_)
+            ) || t.objeto()
             {
                 let (v, _) = self.ler(e, d);
                 self.b
@@ -1051,6 +1055,15 @@ impl Gerador<'_, '_> {
     fn salto(&mut self, ip: usize, d: usize) {
         if d <= ip {
             self.conferir_parada();
+            // um laço que cria objetos sai de vez em quando para o coletor
+            if matches!(self.modo, Modo::Regiao) && !self.an.novos.is_empty() {
+                let p = self
+                    .b
+                    .ins()
+                    .load(types::I64, self.flags, self.ctx, OFS_PAUSA);
+                let sim = self.b.ins().icmp_imm_u(IntCC::NotEqual, p, 0);
+                self.se_erro(sim);
+            }
         }
     }
 
@@ -1147,6 +1160,25 @@ impl Gerador<'_, '_> {
                     &[types::I64, types::I64, types::I64, types::I32],
                     Some(types::I32),
                     &[obj, k, bits, tipo],
+                );
+                let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
+                self.se_erro(falhou);
+            }
+            Op::GuardaNome(_) if matches!(self.an.guardas.get(&ip), Some((_, t)) if t.objeto() || *t == T::Nulo) =>
+            {
+                // num laço: objeto ou nulo num campo, com o valor velho vivo
+                // até o fim do laço
+                let (obj, _) = self.ler(e, h - 2);
+                let (v, t) = self.ler(e, h - 1);
+                let (k, _) = self.an.guardas[&ip];
+                let (tipo, bits) = self.com_tipo(v, t);
+                let k = self.b.ins().iconst(types::I64, k as i64);
+                let tipo = self.b.ins().iconst(types::I32, tipo);
+                let ok = self.rust(
+                    crate::campo_guardar_laco as *const () as usize,
+                    &[types::I64, types::I64, types::I64, types::I64, types::I32],
+                    Some(types::I32),
+                    &[self.ctx, obj, k, bits, tipo],
                 );
                 let falhou = self.b.ins().icmp_imm_s(IntCC::Equal, ok, 0);
                 self.se_erro(falhou);
@@ -1821,11 +1853,13 @@ impl Gerador<'_, '_> {
                 let end = self.b.ins().stack_addr(types::I64, area, 0);
                 let c = self.b.ins().iconst(types::I64, classe as i64);
                 let nn = self.b.ins().iconst(types::I64, n as i64);
+                let laco = matches!(self.modo, Modo::Regiao) as i64;
+                let laco = self.b.ins().iconst(types::I64, laco);
                 let p = self.rust(
                     crate::novo_nativo as *const () as usize,
-                    &[types::I64; 4],
+                    &[types::I64; 5],
                     Some(types::I64),
-                    &[self.ctx, c, end, nn],
+                    &[self.ctx, c, end, nn, laco],
                 );
                 let falhou = self.b.ins().icmp_imm_u(IntCC::Equal, p, 0);
                 self.se_erro(falhou);
