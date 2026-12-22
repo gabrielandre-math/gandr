@@ -24,9 +24,13 @@
 //!   `raiz`, `potência`, `máximo` e `mínimo` de dois números, algumas
 //!   funções de `matemática` e alguns métodos de vetores e textos.
 //!
-//! O resto (classes, registros, dicionários, funções anônimas, exceções,
+//! - classes e interfaces, com herança, métodos redefinidos, membros
+//!   estáticos e propriedades (veja [`classes`]).
+//!
+//! O resto (classes genéricas, registros, dicionários, funções anônimas, exceções,
 //! módulos...) dá o erro E4101, E4102 ou E4103 apontando onde está.
 
+mod classes;
 mod expr;
 mod instr;
 
@@ -103,6 +107,21 @@ struct Gerador<'a> {
     /// Tipo de retorno da função atual (no `main`, nenhum).
     retorno: Option<Tipo>,
     inicio_linhas: Vec<usize>,
+    /// Classes do programa com tradução, pelo nome no Gandr.
+    classes: HashMap<String, classes::ClasseC>,
+    /// Nomes delas na ordem do programa.
+    ordem_classes: Vec<String>,
+    /// Funções geradas para as classes (escolha do método pela classe do
+    /// objeto, criação e teste de tipo), pela classe e pelo papel.
+    despachos: HashMap<(String, String), String>,
+    corpos_despacho: String,
+    /// Tipo que cada método devolve, pela função.
+    retornos: HashMap<Id, Tipo>,
+    /// Tipo escrito de cada parâmetro de método (a análise só guarda os dos
+    /// métodos com corpo).
+    params_ast: HashMap<Id, Tipo>,
+    /// Declarações das classes (`enum`, `typedef` e `struct`).
+    structs: String,
 }
 
 /// Palavras do C e nomes do apoio que um nome do programa não pode usar.
@@ -145,6 +164,13 @@ impl<'a> Gerador<'a> {
             rotulos: Vec::new(),
             retorno: None,
             inicio_linhas,
+            classes: HashMap::new(),
+            ordem_classes: Vec::new(),
+            despachos: HashMap::new(),
+            corpos_despacho: String::new(),
+            retornos: HashMap::new(),
+            params_ast: HashMap::new(),
+            structs: String::new(),
         }
     }
 
@@ -157,7 +183,7 @@ impl<'a> Gerador<'a> {
             format!("{o_que} não está no subconjunto do back-end C"),
         )
         .em(span, "sem tradução para C")
-        .explicando("o back-end C traduz um subconjunto do Gandr: tipos básicos, textos, vetores, funções do topo, recursão e as estruturas de controle; a lista completa está em docs/compilacao.md")
+        .explicando("o back-end C traduz um subconjunto do Gandr: tipos básicos, textos, vetores, classes, funções do topo, recursão e as estruturas de controle; a lista completa está em docs/compilacao.md")
         .sugerindo("para o programa inteiro, gere o executável com gandr compilar (sem --para c)");
         self.erros.push(d);
     }
@@ -169,7 +195,7 @@ impl<'a> Gerador<'a> {
             format!("o tipo `{t}` não está no subconjunto do back-end C"),
         )
         .em(span, "este valor não tem representação no C gerado")
-        .explicando("o C gerado conhece inteiro (int64_t), real (double), lógico (bool), caractere, texto (char * em UTF-8) e vetores desses tipos")
+        .explicando("o C gerado conhece inteiro (int64_t), real (double), lógico (bool), caractere, texto (char * em UTF-8), objetos das classes do programa e vetores desses tipos")
         .sugerindo("para o programa inteiro, gere o executável com gandr compilar (sem --para c)");
         self.erros.push(d);
     }
@@ -249,22 +275,7 @@ impl<'a> Gerador<'a> {
 
     /// Nome do programa como identificador de C (sem acentos, sem colidir).
     fn nome_c(&mut self, nome: &str, global: bool) -> String {
-        let mut base: String = sem_acentos(nome)
-            .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || c == '_' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        if base.is_empty() || base.starts_with(|c: char| c.is_ascii_digit()) {
-            base.insert(0, '_');
-        }
-        if base.starts_with("gd_") || RESERVADOS.contains(&base.as_str()) {
-            base.push('_');
-        }
+        let base = identificador(nome);
         let mut n = base.clone();
         let mut i = 2;
         while self.usados.contains(&n) || self.nomes_globais.contains(&n) {
@@ -288,7 +299,12 @@ impl<'a> Gerador<'a> {
     // ----- tipos --------------------------------------------------------------------
 
     fn tipo_decl(&self, d: &Decl) -> Tipo {
-        self.a.tipos_decl.get(&d.id).cloned().unwrap_or(Tipo::Erro)
+        self.a
+            .tipos_decl
+            .get(&d.id)
+            .or(self.params_ast.get(&d.id))
+            .cloned()
+            .unwrap_or(Tipo::Erro)
     }
 
     fn tipo_expr(&self, e: &Expr) -> Tipo {
@@ -297,6 +313,18 @@ impl<'a> Gerador<'a> {
 
     /// O tipo em C, ou erro E4102 em `span`.
     fn tipo_c(&mut self, t: &Tipo, span: Span) -> String {
+        if let Some(c) = self.classe_de(t) {
+            return format!("{} *", self.classes[c].c);
+        }
+        // um vetor de objetos precisa que a classe dos itens tenha tradução
+        let mut dentro = t;
+        while let Tipo::Vetor(el) = dentro {
+            dentro = el;
+        }
+        if classes::eh_objeto(dentro) && self.classe_de(dentro).is_none() {
+            self.tipo_fora(span, dentro);
+            return "void *".into();
+        }
         match tipo_c(t) {
             Some(s) => s.to_string(),
             None => {
@@ -321,6 +349,7 @@ impl<'a> Gerador<'a> {
                 let f = self.exibidor_vetor(el);
                 format!("{f}({x})")
             }
+            t if classes::eh_objeto(t) => format!("gd_exibir_objeto({x})"),
             _ => format!("\"?\" /* {x} */"),
         }
     }
@@ -367,6 +396,7 @@ impl<'a> Gerador<'a> {
             Tipo::Caractere => "' '".into(),
             Tipo::Texto => "\"\"".into(),
             Tipo::Vetor(el) if celula(el).is_some() => "gd_vetor_novo(0)".into(),
+            t if self.classe_de(t).is_some() => "NULL".into(),
             t => {
                 self.tipo_fora(span, t);
                 "0".into()
@@ -377,7 +407,8 @@ impl<'a> Gerador<'a> {
     // ----- o programa ---------------------------------------------------------------
 
     fn programa(&mut self, instrs: &[Instr]) {
-        // primeiro os nomes do topo: funções e variáveis
+        // primeiro os nomes do topo: classes, funções e variáveis
+        self.registrar_classes(instrs);
         for i in instrs {
             match &i.tipo {
                 InstrK::Funcao(f) => {
@@ -416,8 +447,9 @@ impl<'a> Gerador<'a> {
         for g in ordem {
             let nome = self.funcoes[&g].nome.clone();
             let f = self.funcoes[&g].funcao.clone();
-            self.funcao(&nome, &f);
+            self.funcao(&nome, &f, None);
         }
+        self.gerar_classes();
         // o topo, em main
         self.usados.clear();
         self.saida.clear();
@@ -432,39 +464,45 @@ impl<'a> Gerador<'a> {
         }
         self.nivel = 0;
         let corpo = std::mem::take(&mut self.saida);
+        let despachos = std::mem::take(&mut self.corpos_despacho);
+        self.corpos.push_str(&despachos);
+        let exibidor = self.exibidor_de_objetos();
+        self.corpos.push_str(&exibidor);
         let _ = writeln!(self.corpos, "int main(void) {{");
         self.corpos.push_str(&corpo);
         let _ = writeln!(self.corpos, "    return 0;\n}}");
+        self.structs = self.declaracoes_de_classes();
     }
 
-    fn funcao(&mut self, nome: &str, f: &Funcao) {
+    /// Uma função do topo, ou um método da classe `metodo` (com `isto` no
+    /// primeiro parâmetro).
+    fn funcao(&mut self, nome: &str, f: &Funcao, metodo: Option<&str>) {
         self.usados.clear();
         self.saida.clear();
         self.ultima_linha = 0;
         self.rotulos.clear();
-        let Some(Tipo::Funcao(_, ret)) = f
-            .nome
-            .as_ref()
-            .and_then(|d| self.a.tipos_decl.get(&d.id))
-            .cloned()
-        else {
+        let Some(ret) = self.tipo_retorno(f) else {
             self.fora(f.span, "esta função");
             return;
         };
         if !f.genericos.is_empty() {
             self.fora(f.span, "função genérica");
         }
-        if !f.decoradores.is_empty() {
+        if metodo.is_none() && !f.decoradores.is_empty() {
             self.fora(f.span, "função com decoradores");
         }
-        let ret = *ret;
         let ret_c = match ret {
             Tipo::Vazio | Tipo::Nunca => "void".to_string(),
             ref t => self.tipo_c(t, f.span),
         };
         let mut params = Vec::new();
         let mut com_faixa = Vec::new();
-        for p in &f.params {
+        for (i, p) in f.params.iter().enumerate() {
+            if let (0, Some(classe)) = (i, metodo) {
+                let n = self.declarar_local(&p.decl);
+                params.push(format!("{} *{n}", self.classes[classe].c));
+                continue;
+            }
             if p.variadico {
                 self.fora(p.decl.span, "parâmetro com `...`");
             }
@@ -484,9 +522,14 @@ impl<'a> Gerador<'a> {
             params.join(", ")
         };
         let cabeca = format!("static {} {nome}({params})", junto(&ret_c));
-        let _ = writeln!(self.prototipos, "{cabeca};");
+        // um método que o programa não chama não dá aviso no compilador de C
+        let _ = match metodo {
+            Some(_) => writeln!(self.prototipos, "GD_APOIO {};", &cabeca["static ".len()..]),
+            None => writeln!(self.prototipos, "{cabeca};"),
+        };
         self.retorno = Some(ret);
         self.nivel = 1;
+        self.super_implicito(f);
         // parâmetros de tipo com tamanho: o valor que chega é conferido
         for (n, fx, span) in com_faixa {
             let x = self.com_faixa(fx, &n, span);
@@ -508,7 +551,9 @@ impl<'a> Gerador<'a> {
             }
         }
         self.nivel = 0;
-        let (l, _) = self.linha_coluna(f.span.inicio);
+        // a linha do nome: antes dela pode haver um `@sobrescreve`
+        let inicio = f.nome.as_ref().map_or(f.span, |d| d.span).inicio;
+        let (l, _) = self.linha_coluna(inicio);
         let corpo = std::mem::take(&mut self.saida);
         let _ = writeln!(
             self.corpos,
@@ -541,6 +586,10 @@ impl<'a> Gerador<'a> {
         );
         s.push_str(APOIO);
         s.push('\n');
+        if !self.structs.is_empty() {
+            s.push_str(&self.structs);
+            s.push('\n');
+        }
         for f in self.ordem_apoio.iter().map(|c| &self.exibidores[c]) {
             s.push_str(f);
             s.push('\n');
@@ -595,8 +644,31 @@ fn celula(t: &Tipo) -> Option<char> {
         Tipo::Caractere => 'c',
         Tipo::Texto => 't',
         Tipo::Vetor(el) if celula(el).is_some() => 'v',
+        t if classes::eh_objeto(t) => 'o',
         _ => return None,
     })
+}
+
+/// Um nome do Gandr como identificador de C: sem acentos e fora das palavras
+/// do C.
+fn identificador(nome: &str) -> String {
+    let mut base: String = sem_acentos(nome)
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if base.is_empty() || base.starts_with(|c: char| c.is_ascii_digit()) {
+        base.insert(0, '_');
+    }
+    if base.to_lowercase().starts_with("gd_") || RESERVADOS.contains(&base.as_str()) {
+        base.push('_');
+    }
+    base
 }
 
 fn chave_tipo(t: &Tipo) -> String {

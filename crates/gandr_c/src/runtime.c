@@ -37,6 +37,7 @@ typedef union {
     gd_car c;
     gd_texto t;
     gd_vetor *v;
+    void *o;
 } gd_cel;
 struct gd_vetor {
     int64_t n, cap;
@@ -71,6 +72,34 @@ GD_APOIO void *gd_aumentar(void *p, size_t n) {
     }
     return q;
 }
+
+/* ----- objetos ----- */
+
+/* o começo de todo objeto: a classe dele e a ordem de criação */
+typedef struct {
+    int classe;
+    int64_t numero;
+} gd_objeto;
+
+GD_APOIO void *gd_objeto_novo(size_t tamanho, int classe) {
+    static int64_t criados = 0;
+    gd_objeto *o = gd_memoria(tamanho);
+    memset(o, 0, tamanho);
+    o->classe = classe;
+    o->numero = ++criados;
+    return o;
+}
+
+/* o próprio objeto, ou o erro de usar `nome` num valor nulo */
+GD_APOIO void *gd_objeto_vivo(const void *x, const char *nome, const char *onde) {
+    if (!x) {
+        if (nome) gd_falhar("E3010", onde, "o valor é nulo; não dá para usar `%s`", nome);
+        gd_falhar("E3010", onde, "o valor é nulo");
+    }
+    return (void *)x;
+}
+
+#define GD_OBJ(classe, x, nome, onde) ((classe *)gd_objeto_vivo((x), (nome), (onde)))
 
 /* ----- inteiros (com a conferência de estouro do Gandr) ----- */
 
