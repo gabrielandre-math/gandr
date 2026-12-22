@@ -213,69 +213,23 @@ impl std::fmt::Debug for Objeto {
 /// ligada longa não estoura a pilha do Rust ao ser liberada.
 impl Drop for Objeto {
     fn drop(&mut self) {
-        let mut campos = std::mem::take(self.campos.get_mut());
+        let campos = self.campos.get_mut();
         if campos.iter().any(|c| c.endereco().is_some()) {
-            crate::memoria::soltar_todos_de(&mut campos);
+            crate::memoria::soltar_todos_de(campos);
         }
-        devolver_campos(campos);
     }
 }
 
-/// Até quantos campos a memória dos objetos que saem é guardada para os
-/// próximos (por número de campos), e quantos vetores de cada tamanho.
-const CAMPOS_MAX: usize = 8;
-const LIVRES_MAX: usize = 4096;
-
-thread_local! {
-    static CAMPOS_LIVRES: RefCell<[Vec<Vec<Valor>>; CAMPOS_MAX + 1]> =
-        RefCell::new(Default::default());
-}
-
-/// Os campos de um objeto novo (todos nulos), com a memória de um objeto
-/// que já saiu quando há: criar e soltar objetos num laço deixa de pedir e
-/// devolver memória ao sistema a cada volta.
+/// Os campos de um objeto novo (todos nulos). Os blocos pequenos de memória
+/// já são guardados pelo alocador da máquina ([`crate::memoria`]), então
+/// criar e soltar objetos num laço não vai ao sistema.
 pub fn campos_novos(n: usize) -> Vec<Valor> {
-    if (1..=CAMPOS_MAX).contains(&n) {
-        let v = CAMPOS_LIVRES
-            .try_with(|l| l.try_borrow_mut().ok().and_then(|mut l| l[n].pop()))
-            .ok()
-            .flatten();
-        if let Some(mut v) = v {
-            v.resize(n, Valor::Nulo);
-            return v;
-        }
-    }
     vec![Valor::Nulo; n]
 }
 
-/// Campos novos com os valores de `molde` (um vetor da sobra, se houver).
+/// Campos novos com os valores de `molde`.
 pub fn campos_copiados(molde: &[Valor]) -> Vec<Valor> {
-    let n = molde.len();
-    if (1..=CAMPOS_MAX).contains(&n) {
-        let v = CAMPOS_LIVRES
-            .try_with(|l| l.try_borrow_mut().ok().and_then(|mut l| l[n].pop()))
-            .ok()
-            .flatten();
-        if let Some(mut v) = v {
-            v.extend_from_slice(molde);
-            return v;
-        }
-    }
     molde.to_vec()
-}
-
-fn devolver_campos(mut v: Vec<Valor>) {
-    v.clear();
-    let c = v.capacity();
-    if (1..=CAMPOS_MAX).contains(&c) {
-        let _ = CAMPOS_LIVRES.try_with(|l| {
-            if let Ok(mut l) = l.try_borrow_mut() {
-                if l[c].len() < LIVRES_MAX {
-                    l[c].push(v);
-                }
-            }
-        });
-    }
 }
 
 impl Objeto {

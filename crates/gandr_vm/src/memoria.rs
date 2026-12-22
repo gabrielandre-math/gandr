@@ -1,9 +1,10 @@
 //! Memória da máquina: quanto o programa ocupa, liberação sem recursão e o
 //! orçamento da pilha do Rust.
 //!
-//! - **Contagem de bytes.** Esta crate instala um alocador global que só
+//! - **Contagem de bytes.** Esta crate instala um alocador global que
 //!   conta os bytes em uso por linha de execução (um `Cell` local à linha,
-//!   sem trava) e repassa o trabalho ao alocador do sistema. A máquina lê a
+//!   sem trava) e repassa o trabalho ao alocador do sistema, guardando os
+//!   blocos pequenos soltos numa lista por linha para o próximo pedido. A máquina lê a
 //!   contagem para aplicar o limite de memória (`Vm::limite_memoria`). Como os
 //!   valores do Gandr usam `Rc` e nunca mudam de linha, a conta de uma linha é
 //!   a memória dos programas que ela executa.
@@ -33,9 +34,88 @@ fn somar(n: isize) {
     let _ = EM_USO.try_with(|c| c.set(c.get().wrapping_add(n)));
 }
 
+// Blocos pequenos (até 512 bytes) guardados por linha de execução depois de
+// soltos, um monte por tamanho de 16 em 16 bytes: criar e soltar objetos num
+// laço passa a pegar e devolver blocos de uma lista local, sem ir ao
+// alocador do sistema. Cada bloco vem do sistema com o tamanho cheio da
+// classe (e alinhamento 16), então qualquer linha pode guardá-lo ou
+// devolvê-lo ao sistema. Cada monte guarda no máximo 2 MB.
+const CLASSES: usize = 8;
+const GUARDA_BYTES: u32 = 2 << 20;
+
+struct Monte {
+    cabeca: Cell<*mut u8>,
+    n: Cell<u32>,
+}
+
+thread_local! {
+    static MONTES: [Monte; CLASSES] = const {
+        [const { Monte { cabeca: Cell::new(std::ptr::null_mut()), n: Cell::new(0) } }; CLASSES]
+    };
+}
+
+#[inline]
+fn classe(layout: &Layout) -> Option<usize> {
+    let n = layout.size();
+    if n == 0 || n > 16 * CLASSES || layout.align() > 16 {
+        return None;
+    }
+    Some((n - 1) >> 4)
+}
+
+#[inline]
+fn layout_da_classe(c: usize) -> Layout {
+    // tamanho múltiplo de 16 e alinhamento 16: sempre válido
+    unsafe { Layout::from_size_align_unchecked((c + 1) << 4, 16) }
+}
+
+#[inline]
+unsafe fn pegar(c: usize) -> *mut u8 {
+    let p = MONTES
+        .try_with(|m| {
+            let m = &m[c];
+            let p = m.cabeca.get();
+            if !p.is_null() {
+                m.cabeca.set(*(p as *mut *mut u8));
+                m.n.set(m.n.get() - 1);
+            }
+            p
+        })
+        .unwrap_or(std::ptr::null_mut());
+    if p.is_null() {
+        System.alloc(layout_da_classe(c))
+    } else {
+        p
+    }
+}
+
+#[inline]
+unsafe fn guardar(c: usize, p: *mut u8) {
+    let guardou = MONTES
+        .try_with(|m| {
+            let m = &m[c];
+            let n = m.n.get();
+            if n >= GUARDA_BYTES / ((c as u32 + 1) << 4) {
+                return false;
+            }
+            *(p as *mut *mut u8) = m.cabeca.get();
+            m.cabeca.set(p);
+            m.n.set(n + 1);
+            true
+        })
+        .unwrap_or(false);
+    if !guardou {
+        System.dealloc(p, layout_da_classe(c));
+    }
+}
+
 unsafe impl GlobalAlloc for Contador {
+    #[inline]
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let p = System.alloc(layout);
+        let p = match classe(&layout) {
+            Some(c) => pegar(c),
+            None => System.alloc(layout),
+        };
         if !p.is_null() {
             somar(layout.size() as isize);
         }
@@ -43,20 +123,47 @@ unsafe impl GlobalAlloc for Contador {
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        let p = System.alloc_zeroed(layout);
+        let p = match classe(&layout) {
+            Some(c) => {
+                let p = pegar(c);
+                if !p.is_null() {
+                    std::ptr::write_bytes(p, 0, layout.size());
+                }
+                p
+            }
+            None => System.alloc_zeroed(layout),
+        };
         if !p.is_null() {
             somar(layout.size() as isize);
         }
         p
     }
 
+    #[inline]
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        System.dealloc(ptr, layout);
+        match classe(&layout) {
+            Some(c) => guardar(c, ptr),
+            None => System.dealloc(ptr, layout),
+        }
         somar(-(layout.size() as isize));
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, novo: usize) -> *mut u8 {
-        let p = System.realloc(ptr, layout, novo);
+        // Um bloco pequeno é um bloco do sistema com o tamanho da classe:
+        // o `realloc` do sistema serve, com os tamanhos arredondados (e
+        // pode crescer o bloco no lugar).
+        let velho = classe(&layout);
+        let nova = Layout::from_size_align(novo, layout.align())
+            .ok()
+            .and_then(|l| classe(&l));
+        let p = match (velho, nova) {
+            (Some(a), Some(b)) if a == b => ptr,
+            _ => {
+                let de = velho.map_or(layout, layout_da_classe);
+                let para = nova.map_or(novo, |c| (c + 1) << 4);
+                System.realloc(ptr, de, para)
+            }
+        };
         if !p.is_null() {
             somar(novo as isize - layout.size() as isize);
         }
