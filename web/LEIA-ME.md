@@ -126,6 +126,21 @@ Numa hospedagem, os cabeçalhos são `Cross-Origin-Opener-Policy: same-origin`
 e `Cross-Origin-Embedder-Policy: require-corp`. Sem eles tudo funciona, só o
 `leia` interativo usa o modo de reexecução.
 
+### GitHub Pages
+
+O fluxo "Editor na web" (`.github/workflows/paginas.yml`) monta o editor, roda
+os testes do `.wasm` e publica em
+`https://gabrielandre-math.github.io/gandr/editor/`. Ele só roda à mão, pela aba
+Actions; nenhum envio para a main publica nada. Antes da primeira vez, em
+Settings > Pages, escolha "GitHub Actions" em Source. Para ver antes a mesma
+pasta que seria publicada:
+
+```sh
+sh web/montar.sh
+sh web/pagina.sh
+python3 web/servir.py 8000 web/pagina
+```
+
 ## Testes
 
 ```sh
