@@ -367,7 +367,9 @@ fn rodar_java_em(
     }
     let sep = if cfg!(windows) { ";" } else { ":" };
     let mut java = Command::new("java");
-    java.arg("-cp")
+    // no Windows, a saída que não é a tela sai na página de código do sistema
+    java.arg("-Dstdout.encoding=UTF-8")
+        .arg("-cp")
         .arg(format!(
             "{}{sep}{}",
             pasta.join("out").display(),

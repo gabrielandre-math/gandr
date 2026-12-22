@@ -152,9 +152,14 @@ pub fn achar_arquivos(alvos: &[String]) -> Vec<PathBuf> {
 /// Caminho para mostrar: relativo à pasta atual, se estiver dentro dela.
 pub fn caminho_visivel(p: &Path) -> String {
     let atual = std::env::current_dir().ok();
-    let rel = atual
+    // a pasta atual pode vir por um atalho ou, no Windows, com o nome curto
+    let real = atual
         .as_ref()
-        .and_then(|a| p.strip_prefix(a).ok())
+        .and_then(|a| gandr_pacotes::caminho_real(a).ok());
+    let rel = atual
+        .iter()
+        .chain(&real)
+        .find_map(|a| p.strip_prefix(a).ok())
         .unwrap_or(p);
     let s = rel.to_string_lossy().replace('\\', "/");
     s.strip_prefix("./").map(str::to_string).unwrap_or(s)
