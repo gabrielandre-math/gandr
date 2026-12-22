@@ -72,6 +72,26 @@ static int64_t fatorial(int64_t n) {
 }
 ```
 
+Uma classe vira uma `struct`, e o método, uma função que recebe o objeto. O polimorfismo fica à vista: quando uma filha redefine o método, a chamada passa por uma função que olha a classe do objeto.
+
+```c
+struct Circulo {
+    Forma mae;
+    double raio;
+};
+
+/* chama o `area` da classe do objeto */
+static double Forma_area_do_objeto(Forma *isto) {
+    switch (((gd_objeto *)isto)->classe) {
+    case GD_Retangulo:
+        return Retangulo_area((Retangulo *)isto);
+    case GD_Circulo:
+        return Circulo_area((Circulo *)isto);
+    }
+    /* ... */
+}
+```
+
 ### O subconjunto
 
 | Recurso | Em C |
@@ -93,21 +113,27 @@ static int64_t fatorial(int64_t n) {
 | `matematica`: `pi`, `e`, `infinito`, `seno`, `cosseno`, `tangente`, `log`, `log10`, `exp`, `piso`, `teto` | `math.h` |
 | métodos de vetor: `tamanho`, `vazio`, `adicionar`, `removerUltimo`, `primeiro`, `ultimo`, `trocar`, `contem` | apoio em C |
 | métodos de texto: `tamanho`, `vazio`, `repetir`, `maiusculo`, `minusculo`, `contem`, `comecaCom`, `terminaCom` | apoio em C |
+| classes, `construtor`, `isto`, `novo`, visibilidade | uma `struct` por classe, e cada método uma função com `isto` no primeiro parâmetro |
+| `herda`, `super`, `abstrata`, `interface` | a `struct` da filha começa com a da mãe; a chamada de um método redefinido passa por uma função com um `switch` na classe do objeto |
+| membros `estatico`, `obter`, `definir`, sobrecarga | variáveis globais e funções com o nome da classe na frente |
+| objetos opcionais (`No?`), `nulo`, `!`, `??`, `é`, `==` entre objetos | ponteiros, com E3010 ao usar um objeto nulo |
+| `escreva` de um objeto | o `paraTexto` da classe, ou `<Conta #1>` |
+| `falhar ErroDeValor("...")` | E3050, que termina o programa |
 | `==` entre vetores, `tipo de` em tipos básicos | comparação item a item gerada; o nome do tipo |
 
 Os erros de execução saem como na máquina virtual: `erro[E3007]: ...` com o arquivo, a linha e a coluna, e o programa termina com o código 2.
 
 O que fica de fora dá um diagnóstico com código e o trecho, e nenhum arquivo é gravado:
 
-- **E4101**, construção fora do subconjunto: classes, registros, enumerações e interfaces, dicionários, conjuntos, tuplas, opcionais e `nulo`, funções anônimas e funções guardadas em variáveis, funções dentro de funções, genéricos, decoradores, exceções (`tente`, `falhar`), módulos do programa e pacotes (os módulos padrão podem ser importados), `externo`, fatias, compreensões e laços como valor;
-- **E4102**, tipo sem representação em C (`qualquer`, `inteiro?`, `dicionario<...>`, tuplas, funções, objetos);
+- **E4101**, construção fora do subconjunto: classes genéricas, de erro ou com `mescla`, operadores redefinidos, registros, enumerações, dicionários, conjuntos, tuplas, opcionais que não são objetos, funções anônimas e funções guardadas em variáveis, funções dentro de funções, genéricos, decoradores, exceções (`tente`), módulos do programa e pacotes (os módulos padrão podem ser importados), `externo`, fatias, compreensões e laços como valor;
+- **E4102**, tipo sem representação em C (`qualquer`, `inteiro?`, `dicionario<...>`, tuplas, funções);
 - **E4103**, função ou método da biblioteca que ainda não tem versão no apoio em C.
 
 Nesses casos, `gandr compilar programa.gandr` (sem `--para c`) gera o executável com a linguagem inteira.
 
-Diferenças conhecidas, todas documentadas no próprio apoio: textos e vetores nunca são liberados (o C gerado serve para programas que rodam e terminam); `tamanho` de um texto conta códigos Unicode, não grafemas, então uma letra com acento combinante conta como duas; `maiusculo` e `minusculo` tratam as letras ASCII e as acentuadas do Latin-1 (o português inteiro), não todo o Unicode; a mensagem de `afirme` só é calculada quando a asserção falha.
+Diferenças conhecidas, todas documentadas no próprio apoio: textos, vetores e objetos nunca são liberados (o C gerado serve para programas que rodam e terminam); `tamanho` de um texto conta códigos Unicode, não grafemas, então uma letra com acento combinante conta como duas; `maiusculo` e `minusculo` tratam as letras ASCII e as acentuadas do Latin-1 (o português inteiro), não todo o Unicode; a mensagem de `afirme` só é calculada quando a asserção falha.
 
-O teste `conformidade_no_subconjunto_compila_e_roda_igual` traduz todos os programas da conformidade que não terminam em erro, compila os que cabem no subconjunto com o `cc` do sistema, roda cada um com o `.entrada` e compara a saída com o `.saida`. Sem compilador de C, a compilação é pulada com um aviso e só a tradução é conferida. Hoje 56 programas cabem no subconjunto e dão a mesma saída.
+O teste `conformidade_no_subconjunto_compila_e_roda_igual` traduz todos os programas da conformidade que não terminam em erro, compila os que cabem no subconjunto com o `cc` do sistema, roda cada um com o `.entrada` e compara a saída com o `.saida`. Sem compilador de C, a compilação é pulada com um aviso e só a tradução é conferida. Hoje 118 programas cabem no subconjunto e dão a mesma saída.
 
 ## Bibliotecas nativas (`externo`)
 

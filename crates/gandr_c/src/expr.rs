@@ -79,7 +79,15 @@ impl Gerador<'_> {
                 }
             }
             ExprK::Logico(b) => if *b { "true" } else { "false" }.into(),
-            ExprK::Nome(_) => self.nome(e),
+            ExprK::Nome(_) => {
+                let x = self.nome(e);
+                let t = self.tipo_expr(e);
+                if classes::eh_objeto(&t) {
+                    let de = self.tipo_da_variavel(e);
+                    return self.como_classe(x, &de, &t);
+                }
+                x
+            }
             ExprK::Interpolacao(partes) => {
                 let mut itens = Vec::new();
                 for p in partes {
@@ -196,12 +204,10 @@ impl Gerador<'_> {
                 format!("({c} ? {a} : {b})")
             }
             ExprK::Chamada { funcao, args } => self.chamada(e, funcao, args),
-            ExprK::Membro { .. } => match self.a.refs.get(&e.id) {
+            ExprK::Membro { objeto, nome, .. } => match self.a.refs.get(&e.id) {
                 Some(Ref::Nativa(i)) => self.constante_nativa(*i, span),
-                _ => {
-                    self.fora(span, "acesso a campo ou propriedade");
-                    "0".into()
-                }
+                Some(_) => self.fora_valor(span, "acesso a nome de módulo"),
+                None => self.membro(e, objeto, nome),
             },
             ExprK::Indice(obj, idx) => {
                 let to = self.tipo_expr(obj);
@@ -210,7 +216,8 @@ impl Gerador<'_> {
                 let onde = self.onde(span);
                 match &to {
                     Tipo::Vetor(el) if celula(el).is_some() => {
-                        format!("gd_vetor_pos({o}, {i}, {onde})->{}", celula(el).unwrap())
+                        let x = format!("gd_vetor_pos({o}, {i}, {onde})->{}", celula(el).unwrap());
+                        self.item(x, &self.tipo_expr(e))
                     }
                     Tipo::Texto if self.tipo_expr(e) == Tipo::Caractere => {
                         format!("gd_texto_pos({o}, {i}, {onde})")
@@ -230,6 +237,9 @@ impl Gerador<'_> {
                     Tipo::Logico => "lógico",
                     Tipo::Caractere => "caractere",
                     Tipo::Texto => "texto",
+                    ref t if self.classe_de(t).is_some() => {
+                        return format!("gd_nome_da_classe({})", self.expr(x));
+                    }
                     _ => return self.fora_valor(span, "`tipo de` um valor que não é básico"),
                 };
                 let v = self.expr(x);
@@ -241,11 +251,32 @@ impl Gerador<'_> {
             ExprK::Tupla(_) => self.fora_valor(span, "tupla"),
             ExprK::Intervalo { .. } => self.fora_valor(span, "intervalo fora de `para cada`"),
             ExprK::Compreensao(_) => self.fora_valor(span, "compreensão de vetor"),
-            ExprK::Nulo
-            | ExprK::Coalescencia(..)
-            | ExprK::Seguro { .. }
-            | ExprK::Desembrulhar(_) => self.fora_valor(span, "valores nulos e opcionais"),
-            ExprK::Novo { .. } | ExprK::Super { .. } => self.fora_valor(span, "objetos de classes"),
+            // só um objeto pode ser nulo no C gerado
+            ExprK::Nulo => "NULL".into(),
+            ExprK::Desembrulhar(x) if self.classe_de(&self.tipo_expr(x)).is_some() => {
+                let t = self.tipo_expr(x);
+                let c = self.classes[self.classe_de(&t).unwrap()].c.clone();
+                let v = self.expr(x);
+                let onde = self.onde(span);
+                format!("GD_OBJ({c}, {v}, NULL, {onde})")
+            }
+            ExprK::Coalescencia(x, y)
+                if simples(x) && self.classe_de(&self.tipo_expr(x)).is_some() =>
+            {
+                let t = self.tipo_expr(e);
+                let a = self.expr(x);
+                let c = a.clone();
+                let a = self.converter(x, a, Some(&t));
+                let b = self.expr(y);
+                let b = self.converter(y, b, Some(&t));
+                format!("({c} ? {a} : {b})")
+            }
+            ExprK::Coalescencia(..) | ExprK::Seguro { .. } | ExprK::Desembrulhar(_) => {
+                self.fora_valor(span, "valores opcionais que não são objetos")
+            }
+            ExprK::Novo { args, .. } => self.novo_objeto(e, args),
+            ExprK::Super { .. } => self.fora_valor(span, "`super` fora de uma chamada"),
+            ExprK::Eh { valor, negado, .. } => self.eh_classe(e, valor, *negado),
             ExprK::Fatia { .. } => self.fora_valor(span, "fatias (`v[i:j]`)"),
             ExprK::Grande(_) => self.fora_valor(span, "inteiroGrande"),
             ExprK::Regex { .. } => self.fora_valor(span, "expressões regulares"),
@@ -255,13 +286,21 @@ impl Gerador<'_> {
         }
     }
 
-    fn fora_valor(&mut self, span: Span, o_que: &str) -> String {
+    /// Um elemento lido de um vetor: o de objeto é guardado como `void *`.
+    fn item(&self, x: String, t: &Tipo) -> String {
+        match self.classe_de(t) {
+            Some(c) => format!("(({} *){x})", self.classes[c].c),
+            None => x,
+        }
+    }
+
+    pub(crate) fn fora_valor(&mut self, span: Span, o_que: &str) -> String {
         self.fora(span, o_que);
         "0".into()
     }
 
     fn conferir_exibivel(&mut self, t: &Tipo, span: Span) {
-        if tipo_c(t).is_none() || *t == Tipo::Vazio {
+        if (tipo_c(t).is_none() && self.classe_de(t).is_none()) || *t == Tipo::Vazio {
             self.tipo_fora(span, t);
         }
     }
@@ -281,6 +320,22 @@ impl Gerador<'_> {
                 }
             },
         }
+    }
+
+    /// O tipo com que a variável foi declarada (dentro de `se x é Filha`, o
+    /// tipo do nome é outro).
+    fn tipo_da_variavel(&self, e: &Expr) -> Tipo {
+        let t = match self.a.refs.get(&e.id) {
+            Some(Ref::Local(id)) => self.a.tipos_decl.get(id).cloned(),
+            Some(Ref::Global(g)) => self
+                .a
+                .globais_decl
+                .iter()
+                .find(|(_, x)| *x == g)
+                .and_then(|(id, _)| self.a.tipos_decl.get(id).cloned()),
+            _ => None,
+        };
+        t.unwrap_or_else(|| self.tipo_expr(e))
     }
 
     fn constante_nativa(&mut self, i: u32, span: Span) -> String {
@@ -407,6 +462,11 @@ impl Gerador<'_> {
                 return format!("({neg}{f}({l}, {r}))");
             }
         }
+        let ponteiro = |t: &Tipo| *t == Tipo::Nulo || self.classe_de(t).is_some();
+        if ponteiro(tl) && ponteiro(tr) && matches!(op, OpCmp::Igual | OpCmp::Diferente) {
+            // o mesmo objeto, como o `==` do Gandr entre objetos
+            return format!("((const void *){l} {simbolo} (const void *){r})");
+        }
         self.fora(span, &format!("comparar {tl} com {tr}"));
         "false".into()
     }
@@ -494,50 +554,15 @@ impl Gerador<'_> {
             self.fora(e.span, "métodos de extensão");
             return "0".into();
         }
+        if let Some(x) = self.chamada_poo(e, funcao, args) {
+            return x;
+        }
         match self.a.refs.get(&funcao.id).cloned() {
             Some(Ref::Nativa(i)) => self.nativa(e, NATIVAS[i as usize].nome, args),
             Some(Ref::Global(g)) if self.funcoes.contains_key(&g) => {
                 let nome = self.funcoes[&g].nome.clone();
                 let f = self.funcoes[&g].funcao.clone();
-                let mut ordem: Vec<FonteArg> = match self.a.args.get(&e.id) {
-                    Some(o) => o.clone(),
-                    None => (0..f.params.len())
-                        .map(|i| {
-                            if i < args.len() {
-                                FonteArg::Arg(i)
-                            } else {
-                                FonteArg::Ausente
-                            }
-                        })
-                        .collect(),
-                };
-                // os que faltam no fim também ficam com o valor padrão
-                while ordem.len() < f.params.len() {
-                    ordem.push(FonteArg::Ausente);
-                }
-                let mut valores = Vec::new();
-                for (j, fonte) in ordem.iter().enumerate() {
-                    let destino = f.params.get(j).map(|p| self.tipo_decl(&p.decl));
-                    match fonte {
-                        FonteArg::Arg(i) => {
-                            let a = &args[*i].valor;
-                            let x = self.expr(a);
-                            valores.push(self.converter(a, x, destino.as_ref()));
-                        }
-                        FonteArg::Ausente => {
-                            match f.params.get(j).and_then(|p| p.padrao.as_ref()) {
-                                Some(p) if literal(p) => {
-                                    let x = self.expr(p);
-                                    valores.push(self.converter(p, x, destino.as_ref()));
-                                }
-                                _ => {
-                                    self.fora(e.span, "valor padrão que não é um literal");
-                                    valores.push("0".into());
-                                }
-                            }
-                        }
-                    }
-                }
+                let valores = self.valores(e, &f.params, args);
                 format!("{nome}({})", valores.join(", "))
             }
             _ => {
@@ -545,6 +570,48 @@ impl Gerador<'_> {
                 "0".into()
             }
         }
+    }
+
+    /// Os argumentos na ordem dos parâmetros, com os valores padrão.
+    pub(crate) fn valores(&mut self, e: &Expr, params: &[Param], args: &[Arg]) -> Vec<String> {
+        let mut ordem: Vec<FonteArg> = match self.a.args.get(&e.id) {
+            Some(o) => o.clone(),
+            None => (0..params.len())
+                .map(|i| {
+                    if i < args.len() {
+                        FonteArg::Arg(i)
+                    } else {
+                        FonteArg::Ausente
+                    }
+                })
+                .collect(),
+        };
+        // os que faltam no fim também ficam com o valor padrão
+        while ordem.len() < params.len() {
+            ordem.push(FonteArg::Ausente);
+        }
+        let mut valores = Vec::new();
+        for (j, fonte) in ordem.iter().enumerate() {
+            let destino = params.get(j).map(|p| self.tipo_decl(&p.decl));
+            match fonte {
+                FonteArg::Arg(i) => {
+                    let a = &args[*i].valor;
+                    let x = self.expr(a);
+                    valores.push(self.converter(a, x, destino.as_ref()));
+                }
+                FonteArg::Ausente => match params.get(j).and_then(|p| p.padrao.as_ref()) {
+                    Some(p) if literal(p) => {
+                        let x = self.expr(p);
+                        valores.push(self.converter(p, x, destino.as_ref()));
+                    }
+                    _ => {
+                        self.fora(e.span, "valor padrão que não é um literal");
+                        valores.push("0".into());
+                    }
+                },
+            }
+        }
+        valores
     }
 
     /// Os argumentos sem nome e os com nome, já traduzidos.
@@ -826,13 +893,16 @@ impl Gerador<'_> {
                 )
             }
             (Receptor::Vetor, "removerUltimo", 0) if campo.is_some() => {
-                format!("gd_vetor_remover_ultimo({o}, {onde}).{}", campo.unwrap())
+                let x = format!("gd_vetor_remover_ultimo({o}, {onde}).{}", campo.unwrap());
+                self.item(x, &self.tipo_expr(e))
             }
             (Receptor::Vetor, "ultimo", 0) if campo.is_some() => {
-                format!("gd_vetor_ultimo({o}, {onde})->{}", campo.unwrap())
+                let x = format!("gd_vetor_ultimo({o}, {onde})->{}", campo.unwrap());
+                self.item(x, &self.tipo_expr(e))
             }
             (Receptor::Vetor, "primeiro", 0) if campo.is_some() => {
-                format!("gd_vetor_pos({o}, 0, {onde})->{}", campo.unwrap())
+                let x = format!("gd_vetor_pos({o}, 0, {onde})->{}", campo.unwrap());
+                self.item(x, &self.tipo_expr(e))
             }
             (Receptor::Vetor, "trocar", 2) => {
                 format!("gd_vetor_trocar({o}, {}, {}, {onde})", pos[0].0, pos[1].0)
@@ -896,7 +966,7 @@ fn simples(e: &Expr) -> bool {
 }
 
 /// Literal (o valor padrão de um parâmetro precisa ser um).
-fn literal(e: &Expr) -> bool {
+pub(crate) fn literal(e: &Expr) -> bool {
     !matches!(e.tipo, ExprK::Nome(_)) && simples(e)
 }
 
