@@ -621,7 +621,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                     e.pilha.push(T::Func(g));
                     segue!()
                 }
-                if self.funcao && self.ctx.classe_global(g).is_some() {
+                if self.ctx.classe_global(g).is_some() {
                     e.pilha.push(T::Classe(g));
                     segue!()
                 }
@@ -664,8 +664,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
             }
             Op::ObtemNome(c) => {
                 let classe = match topo(&e, 0) {
-                    T::Obj(k) => k,
-                    T::ObjN(k) if self.funcao => k,
+                    T::Obj(k) | T::ObjN(k) => k,
                     _ => nao!(),
                 };
                 if self.dinamico(ip) {
@@ -679,7 +678,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 };
                 // vetor, texto e nulo de campo: só numa função (que não troca
                 // o campo, então o vetor e o texto ficam emprestados)
-                if matches!(t, T::Vet(..) | T::Txt | T::Nulo) && !self.funcao {
+                if matches!(t, T::Vet(..) | T::Txt) && !self.funcao {
                     nao!();
                 }
                 // numa função, um campo de objeto pode estar nulo; um campo que
@@ -761,6 +760,30 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 self.a.efeitos = true;
                 segue!()
             }
+            Op::GuardaNome(c)
+                if !self.funcao
+                    && e.pilha.len() >= 2
+                    && matches!(topo(&e, 1), T::Obj(_))
+                    && (topo(&e, 0).objeto() || topo(&e, 0) == T::Nulo) =>
+            {
+                // num laço, objeto ou nulo num campo: o valor velho fica vivo
+                // até o fim do laço (o código pode ainda ter o endereço dele)
+                let T::Obj(classe) = topo(&e, 1) else { nao!() };
+                let t = topo(&e, 0);
+                if matches!(t, T::Mix(_)) || self.dinamico(ip) {
+                    nao!();
+                }
+                let Some(Constante::Texto(nome)) = self.proto.constantes.get(c as usize) else {
+                    nao!()
+                };
+                let Some((k, _, _)) = self.ctx.campo(classe, nome) else {
+                    nao!()
+                };
+                e.pilha.truncate(e.pilha.len() - 2);
+                self.a.guardas.insert(ip, (k, t));
+                self.a.efeitos = true;
+                segue!()
+            }
             Op::GuardaNome(c) => {
                 // só um inteiro, real ou lógico num campo do mesmo tipo: o
                 // valor velho sai sem efeito para o coletor
@@ -782,7 +805,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 self.a.guardas.insert(ip, (k, t));
                 segue!()
             }
-            Op::Desembrulhar if self.funcao && topo(&e, 0).classe_ou_nulo().is_some() => {
+            Op::Desembrulhar if topo(&e, 0).classe_ou_nulo().is_some() => {
                 let k = topo(&e, 0).classe_ou_nulo().unwrap();
                 let n = e.pilha.len();
                 e.pilha[n - 1] = T::Obj(k);
