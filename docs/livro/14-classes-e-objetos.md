@@ -48,7 +48,9 @@ escreva(q.area(), q.largura);
 - `largura: real` declara um campo com o seu tipo.
 - O `construtor` roda quando o objeto é criado e prepara os campos.
 - `isto` é o objeto que está sendo criado ou cujo método foi chamado:
-  `isto.largura` é a largura **deste** retângulo.
+  `isto.largura` é a largura **deste** retângulo. Sem o `isto`,
+  `largura = largura` só copia o parâmetro nele mesmo, e o Gandr mostra o
+  aviso W0115.
 - `novo Retangulo(3, 4)` cria um objeto e chama o construtor com os
   argumentos.
 - `r.area()` chama o método `area` do objeto `r`.
