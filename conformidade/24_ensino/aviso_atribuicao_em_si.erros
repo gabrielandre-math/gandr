@@ -1,0 +1,29 @@
+aviso[W0115]: `saldo = saldo` não muda nada
+  --> aviso_atribuicao_em_si.gandr:12:9
+   |
+12 |         saldo = saldo;
+   |         ^^^^^^^^^^^^^ os dois lados são a mesma variável `saldo`
+   |
+   = explicação: dentro do método, `saldo` sozinho é o parâmetro ou a variável local; o campo do objeto continua com o valor de antes
+   = sugestão: para guardar no campo, escreva `isto.saldo = saldo`
+   = saiba mais: gandr explicar W0115
+
+aviso[W0115]: `nome = nome` não muda nada
+  --> aviso_atribuicao_em_si.gandr:15:9
+   |
+15 |         nome = nome;
+   |         ^^^^^^^^^^^ os dois lados são a mesma variável `nome`
+   |
+   = explicação: dentro do método, `nome` sozinho é o parâmetro ou a variável local; o campo do objeto continua com o valor de antes
+   = sugestão: para guardar no campo, escreva `isto.nome = nome`
+   = saiba mais: gandr explicar W0115
+
+aviso[W0115]: `x = x` não muda nada
+  --> aviso_atribuicao_em_si.gandr:25:1
+   |
+25 | x = x;
+   | ^^^^^ os dois lados são a mesma variável `x`
+   |
+   = sugestão: confira o nome de um dos lados, ou apague a linha
+   = saiba mais: gandr explicar W0115
+

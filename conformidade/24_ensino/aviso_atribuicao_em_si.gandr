@@ -1,0 +1,26 @@
+// `saldo = saldo` no construtor mexe no parâmetro, e não no campo.
+classe Pessoa {
+    protegido nome: texto = "";
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+}
+classe Cliente herda Pessoa {
+    privado saldo: real = 0;
+    construtor(nome: texto, saldo: real) {
+        super.construtor(nome);
+        saldo = saldo;
+    }
+    renomear(nome: texto) {
+        nome = nome;
+    }
+    resumo(): texto {
+        retorna "${isto.nome}: ${isto.saldo}";
+    }
+}
+var c = novo Cliente("Ana", 100.0);
+c.renomear("Bia");
+escreva(c.resumo());
+var x = 1;
+x = x;
+escreva(x);
