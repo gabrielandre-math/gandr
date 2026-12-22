@@ -70,3 +70,12 @@ erro[E1001]: esperava `{` para abrir o bloco, mas encontrei `:`
    = sugestão: o bloco do Gandr fica entre chaves: troque `:` por `{` e feche com `}`
    = saiba mais: gandr explicar E1001
 
+erro[E1024]: `in` não é palavra do Gandr
+  --> engano_operadores.gandr:21:13
+   |
+21 | para cada n in [1, 2] {
+   |             ^^ use `em`
+   |
+   = sugestão: em Gandr é `para cada x em v { ... }`
+   = saiba mais: gandr explicar E1024
+

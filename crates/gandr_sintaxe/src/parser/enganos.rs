@@ -206,6 +206,10 @@ impl Parser<'_> {
         if p <= primeiro {
             return None;
         }
+        // `para cada x in v`
+        if *self.tk(primeiro) == Tk::Para && matches!(self.nome_em(p), Some("in" | "of" | "de")) {
+            return Some(self.erro_palavra(p, "em", "em Gandr é `para cada x em v { ... }`"));
+        }
         // `new Conta()`, `nova Conta()` e `Novo Conta()`
         if let (Some(antes), Some(classe)) = (self.nome_em(p - 1), self.nome_em(p)) {
             if matches!(antes.to_lowercase().as_str(), "new" | "nova" | "novo") {
