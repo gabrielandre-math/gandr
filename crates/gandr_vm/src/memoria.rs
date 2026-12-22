@@ -284,7 +284,8 @@ fn unico(v: &Valor) -> bool {
     match v {
         Valor::Vetor(x) => Rc::strong_count(x) == 1,
         Valor::Dicionario(x) | Valor::Conjunto(x) => Rc::strong_count(x) == 1,
-        Valor::Objeto(x) => Rc::strong_count(x) == 1,
+        // objetos ficam com o monte: nunca são soltos por aqui
+        Valor::Objeto(_) => false,
         Valor::Celula(x) => Rc::strong_count(x) == 1,
         Valor::Funcao(x) => Rc::strong_count(x) == 1,
         Valor::Memo(x) => Rc::strong_count(x) == 1,

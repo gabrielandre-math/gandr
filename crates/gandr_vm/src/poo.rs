@@ -139,13 +139,12 @@ impl Vm {
     ) -> Valor {
         self.proximo_id += 1;
         self.contadores.alocacoes += 1;
-        Valor::Objeto(Rc::new(Objeto {
+        Valor::Objeto(self.monte.alocar(Objeto {
             classe: classe.clone(),
             id: self.proximo_id,
             variante,
             campos: RefCell::new(campos),
-            na_lista: std::cell::Cell::new(false),
-            no: std::cell::Cell::new(0),
+            marca: std::cell::Cell::new(false),
         }))
     }
 
@@ -189,10 +188,10 @@ impl Vm {
 
     /// O erro da máquina que virou este objeto de erro (para `ajuda(erro)`
     /// explicar o código), se ainda estiver guardado.
-    pub fn erro_original(&self, o: &Rc<Objeto>) -> Option<&ErroExec> {
+    pub fn erro_original(&self, o: &crate::monte::Gc) -> Option<&ErroExec> {
         self.erros_originais
             .iter()
-            .find(|(x, _)| Rc::ptr_eq(x, o))
+            .find(|(x, _)| crate::monte::Gc::ptr_eq(x, o))
             .map(|(_, e)| e)
     }
 
@@ -200,7 +199,11 @@ impl Vm {
     pub(crate) fn erro_lancado(&mut self, v: Valor, relancar: bool) -> ErroExec {
         if relancar {
             if let Valor::Objeto(o) = &v {
-                if let Some((_, e)) = self.erros_originais.iter().find(|(x, _)| Rc::ptr_eq(x, o)) {
+                if let Some((_, e)) = self
+                    .erros_originais
+                    .iter()
+                    .find(|(x, _)| crate::monte::Gc::ptr_eq(x, o))
+                {
                     let mut e = e.clone();
                     e.valor = Some(v.clone());
                     return e;
@@ -942,7 +945,7 @@ impl Vm {
 
     fn metodo_embutido_objeto(
         &mut self,
-        o: &Rc<Objeto>,
+        o: &crate::monte::Gc,
         nome: &str,
         args: Vec<Valor>,
     ) -> Resultado<Valor> {
@@ -1422,28 +1425,20 @@ pub fn novo_simples(
     (m.campos.len() == c.campos.len()).then_some((s, m))
 }
 
-/// Para o código nativo: um objeto comum novo, com o número `id` (que a
-/// máquina avança depois com [`Vm::avancar_ids`]).
-pub fn objeto_novo(classe: &Rc<ClasseRt>, id: u64, campos: Vec<Valor>) -> Rc<Objeto> {
-    Rc::new(Objeto {
-        classe: classe.clone(),
-        id,
-        variante: None,
-        campos: RefCell::new(campos),
-        na_lista: std::cell::Cell::new(false),
-        no: std::cell::Cell::new(0),
-    })
-}
-
-/// Como [`objeto_novo`], ficando com a referência à classe.
-pub fn objeto_novo_com(classe: Rc<ClasseRt>, id: u64, campos: Vec<Valor>) -> Rc<Objeto> {
-    Rc::new(Objeto {
+/// Para o código nativo: um objeto comum novo no monte `monte`, com o número
+/// `id` (que a máquina avança depois com [`Vm::avancar_ids`]).
+pub fn objeto_novo_com(
+    monte: &crate::monte::Monte,
+    classe: Rc<ClasseRt>,
+    id: u64,
+    campos: Vec<Valor>,
+) -> crate::monte::Gc {
+    monte.alocar(Objeto {
         classe,
         id,
         variante: None,
         campos: RefCell::new(campos),
-        na_lista: std::cell::Cell::new(false),
-        no: std::cell::Cell::new(0),
+        marca: std::cell::Cell::new(false),
     })
 }
 

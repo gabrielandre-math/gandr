@@ -249,7 +249,7 @@ impl<'a> Codificador<'a> {
             Valor::Tupla(t) => self.no(Fina::endereco(t), v),
             Valor::Funcao(c) => self.no(ptr(c), v),
             Valor::Celula(c) => self.no(ptr(c), v),
-            Valor::Objeto(o) => self.no(ptr(o), v),
+            Valor::Objeto(o) => self.no(crate::monte::Gc::as_ptr(o) as usize, v),
             Valor::Classe(c) => self.no(ptr(c), v),
             Valor::Memo(m) => self.no(ptr(m), v),
             Valor::Extra(e) => self.no(ptr(e), v),

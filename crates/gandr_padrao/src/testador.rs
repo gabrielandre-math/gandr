@@ -154,12 +154,55 @@ thread_local! {
     static ESTADO: RefCell<Estado> = RefCell::new(Estado::default());
 }
 
+/// Os testes registrados seguram funções e argumentos do programa: o
+/// coletor dos objetos os marca.
+fn marcar_testes(m: &mut gandr_vm::monte::Marcador) {
+    fn grupo(g: &GrupoDecl, m: &mut gandr_vm::monte::Marcador) {
+        for v in g
+            .antes_todos
+            .iter()
+            .chain(&g.depois_todos)
+            .chain(&g.antes_cada)
+            .chain(&g.depois_cada)
+        {
+            m.valor(v);
+        }
+        for i in &g.itens {
+            match i {
+                ItemDecl::Teste(t) => {
+                    m.valor(&t.corpo);
+                    for a in &t.args {
+                        m.valor(a);
+                    }
+                }
+                ItemDecl::Grupo(g) => grupo(g, m),
+            }
+        }
+    }
+    let ok = ESTADO
+        .try_with(|e| match e.try_borrow() {
+            Ok(e) => {
+                grupo(&e.topo, m);
+                for g in &e.pilha {
+                    grupo(g, m);
+                }
+                true
+            }
+            Err(_) => false,
+        })
+        .unwrap_or(true);
+    if !ok {
+        m.falhou = true;
+    }
+}
+
 fn com_estado<R>(f: impl FnOnce(&mut Estado) -> R) -> R {
     ESTADO.with(|e| f(&mut e.borrow_mut()))
 }
 
 /// Recomeça do zero com a configuração dada (chame antes de rodar cada arquivo).
 pub fn configurar(cfg: Configuracao) {
+    gandr_vm::monte::registrar_raizes(marcar_testes);
     com_estado(|e| {
         *e = Estado::default();
         if cfg.coletar {
@@ -178,6 +221,7 @@ pub fn reiniciar() {
 /// começa sem os resultados de outro que rodou antes na mesma linha de
 /// execução. No modo coleta (`gandr testar`, corretor) quem configurou manda.
 pub fn nova_execucao() {
+    gandr_vm::monte::registrar_raizes(marcar_testes);
     if !com_estado(|e| e.cfg.coletar) {
         reiniciar();
     }
@@ -1061,7 +1105,8 @@ fn diferenca(
             Ok(None)
         }
         (Valor::Objeto(a), Valor::Objeto(b))
-            if !Rc::ptr_eq(a, b) && !a.classe.metodos.contains_key("operador ==") =>
+            if !gandr_vm::monte::Gc::ptr_eq(a, b)
+                && !a.classe.metodos.contains_key("operador ==") =>
         {
             if !Rc::ptr_eq(&a.classe, &b.classe) {
                 return Ok(Some(format!(

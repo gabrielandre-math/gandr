@@ -13,6 +13,7 @@ pub mod dispersao;
 pub mod fina;
 pub mod lista;
 pub mod memoria;
+pub mod monte;
 pub mod nativo;
 pub mod rapida;
 pub use fina::Fina;
@@ -533,7 +534,7 @@ pub struct Vm {
     pausa: Option<gerador::Pausa>,
     proximo_id: u64,
     /// Erros da máquina que viraram objetos (para `relançar` mostrar o erro original).
-    erros_originais: Vec<(Rc<Objeto>, ErroExec)>,
+    erros_originais: Vec<(crate::monte::Gc, ErroExec)>,
     /// Quem acompanha a execução passo a passo (rastreio, depurador, cobertura).
     pub observador: Option<Box<dyn Observador>>,
     /// Contadores de operações (para `medir` e o corretor).
@@ -590,6 +591,12 @@ pub struct Vm {
     pub fabrica_acelerador: Option<paralelo::FabricaAcelerador>,
     /// Estado de `tarefa` e `paralelo para cada` (criado no primeiro uso).
     paralelo: Option<Box<paralelo::Estado>>,
+    /// Os objetos do programa (ver [`monte`]).
+    pub monte: monte::Monte,
+    /// Funções da biblioteca no meio da pilha do Rust (`chamar`): enquanto
+    /// houver alguma, o monte não é varrido (elas seguram valores que o
+    /// coletor não enxerga).
+    pub(crate) aninhamento: u32,
 }
 
 thread_local! {
@@ -673,6 +680,8 @@ impl Vm {
             limiar_acelerador: acelerador::LIMIAR_PADRAO,
             fabrica_acelerador: None,
             paralelo: None,
+            monte: monte::Monte::default(),
+            aninhamento: 0,
         }
     }
 
@@ -733,15 +742,88 @@ impl Vm {
     /// Coleta os ciclos se a lista de candidatos passou do limite (para o
     /// acelerador, depois de um laço nativo que soltou muitos objetos).
     pub fn coletar_se_for_hora(&mut self) {
-        if coletor::hora_de_coletar() {
+        if self.hora_de_coletar() {
             let olhando = self.observador.is_some();
             self.coletar_ciclos_com(olhando);
         }
     }
 
+    /// Algum dos dois coletores tem trabalho: o dos objetos (só fora de
+    /// funções da biblioteca) ou o dos ciclos de coleções.
+    #[inline]
+    fn hora_de_coletar(&self) -> bool {
+        coletor::hora_de_coletar() || (self.aninhamento == 0 && self.monte.hora())
+    }
+
+    /// Marca o que as raízes da máquina alcançam e varre o resto do monte.
+    fn coletar_objetos(&mut self, valores: bool) -> Coleta {
+        let mut m = monte::Marcador::default();
+        self.marcar_raizes(&mut m);
+        m.concluir();
+        let vivos = self.monte.tamanho();
+        let (n, lista) = self.monte.varrer(&m, valores);
+        Coleta {
+            examinados: vivos,
+            liberados: n,
+            valores: lista,
+        }
+    }
+
+    /// Tudo o que a máquina segura fora do monte.
+    fn marcar_raizes(&self, m: &mut monte::Marcador) {
+        for v in self.pilha.iter().chain(self.globais.iter()) {
+            m.valor(v);
+        }
+        for q in &self.quadros {
+            m.valor(&Valor::Funcao(q.closure.clone()));
+            if let Some(v) = &q.construcao {
+                m.valor(v);
+            }
+        }
+        for (o, e) in &self.erros_originais {
+            m.valor(&Valor::Objeto(o.clone()));
+            if let Some(v) = &e.valor {
+                m.valor(v);
+            }
+        }
+        for (a, _, b) in &self.destaques {
+            m.valor(a);
+            m.valor(b);
+        }
+        if let Some((_, _, Some(v))) = &self.ultimo_construtor {
+            m.valor(v);
+        }
+        for c in self.embutidas.iter().chain(self.classe_gerador.iter()) {
+            m.classe(c);
+        }
+        for d in self.modulos_dinamicos.values() {
+            if let Some(v) = &d.valor {
+                m.valor(v);
+            }
+        }
+        if let Some(p) = &self.pausa {
+            m.valor(&Valor::Funcao(p.closure.clone()));
+            for v in &p.pilha {
+                m.valor(v);
+            }
+        }
+        if let Some(p) = &self.paralelo {
+            for t in p.pendentes() {
+                m.valor(&Valor::Nativo(t.clone()));
+            }
+        }
+        monte::marcar_extras(m);
+    }
+
     /// A coleta da hora certa: os nomes dos liberados só com alguém olhando.
     fn coletar_ciclos_com(&mut self, valores: bool) -> Coleta {
-        let c = coletor::coletar(valores);
+        let objetos = (self.aninhamento == 0).then(|| self.coletar_objetos(valores));
+        let mut c = coletor::coletar(valores);
+        if let Some(o) = objetos {
+            c.examinados += o.examinados;
+            c.liberados += o.liberados;
+            c.valores.extend(o.valores);
+        }
         self.ciclos_liberados += c.liberados as u64;
         if c.liberados > 0 {
             if let Some(mut obs) = self.observador.take() {
@@ -899,6 +981,18 @@ impl Vm {
 
     /// Chama uma função (usado pelas nativas de ordem superior).
     pub fn chamar(&mut self, f: &Valor, args: &[Valor]) -> Resultado<Valor> {
+        // Com quadros na pilha, quem chama é uma função da biblioteca no
+        // meio da execução, segurando valores que o coletor não vê: o monte
+        // espera. Sem quadros, quem chama é o programa hospedeiro (testes,
+        // medições), e a função e os argumentos ficam na pilha da máquina.
+        let dentro = !self.quadros.is_empty();
+        self.aninhamento += dentro as u32;
+        let r = self.chamar_dentro(f, args);
+        self.aninhamento -= dentro as u32;
+        r
+    }
+
+    fn chamar_dentro(&mut self, f: &Valor, args: &[Valor]) -> Resultado<Valor> {
         let _marca = memoria::MarcaPilha::nova();
         if memoria::pilha_usada() > self.limite_pilha_rust {
             return Err(self.erro_pilha_rust());
@@ -906,7 +1000,10 @@ impl Vm {
         match f {
             Valor::Nativa(i) => {
                 let g = self.nativas[*i as usize];
+                // a função da biblioteca segura `args` fora da máquina
+                self.aninhamento += 1;
                 let r = g(self, args);
+                self.aninhamento -= 1;
                 self.invalidar_eventos();
                 r
             }
@@ -1592,7 +1689,7 @@ impl Vm {
                 // caminho lento: conferências, depois recalcula até onde dá para pular
                 self.contadores.passos = n;
                 if self.contadores.passos & 0x3FF == 0 {
-                    if coletor::hora_de_coletar() {
+                    if self.hora_de_coletar() {
                         salvar!();
                         let olhando = self.observador.is_some();
                         self.coletar_ciclos_com(olhando);

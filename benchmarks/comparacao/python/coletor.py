@@ -35,4 +35,4 @@ for rodada in range(1, 1001):
     if rodada % 250 == 0:
         vivos.append(primeiro)
 gc.collect()
-print(soma, 4000, len(vivos), vivos[0].proximo.valor)
+print(soma, 12006, len(vivos), vivos[0].proximo.valor)

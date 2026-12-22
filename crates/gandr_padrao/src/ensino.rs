@@ -495,7 +495,7 @@ fn texto_ajuda(vm: &Vm, assunto: Option<&Valor>) -> String {
 
 /// `ajuda(erro)` dentro de um `pegue`: a mensagem do erro e a explicação
 /// do código dele; um erro criado pelo programa mostra a mensagem e a classe.
-fn ajuda_do_erro(vm: &Vm, o: &std::rc::Rc<gandr_vm::valor::Objeto>) -> String {
+fn ajuda_do_erro(vm: &Vm, o: &gandr_vm::monte::Gc) -> String {
     let mensagem = o
         .classe
         .campos

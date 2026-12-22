@@ -47,6 +47,19 @@ impl ValorNativo for EstadoGerador {
     fn receptor(&self) -> u8 {
         255
     }
+    fn valores(&self) -> Vec<Valor> {
+        let mut r = Vec::new();
+        if let Ok(f) = self.fase.try_borrow() {
+            if let Fase::Pausado(p) = &*f {
+                r.push(Valor::Funcao(p.closure.clone()));
+                r.extend(p.pilha.iter().cloned());
+            }
+        }
+        if let Ok(e) = self.espiado.try_borrow() {
+            r.extend(e.iter().cloned());
+        }
+        r
+    }
     fn nome_tipo(&self) -> &'static str {
         "Gerador"
     }
@@ -135,7 +148,7 @@ impl Vm {
     /// Métodos de um objeto gerador.
     pub(crate) fn metodo_gerador(
         &mut self,
-        obj: &Rc<Objeto>,
+        obj: &crate::monte::Gc,
         n: &Rc<Box<dyn ValorNativo>>,
         nome: &str,
     ) -> Option<Resultado<Valor>> {
@@ -190,7 +203,9 @@ impl Vm {
             base,
             construcao: None,
         });
+        self.aninhamento += 1;
         let r = self.laco(profundidade);
+        self.aninhamento -= 1;
         let pausa = self.pausa.take();
         match r {
             Ok(()) => {

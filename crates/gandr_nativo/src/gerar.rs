@@ -636,8 +636,8 @@ impl Gerador<'_, '_> {
                 self.quer_objeto = true;
                 let lugar = self.lugar_rapido(vec, None, kk, None, lento);
                 self.quer_objeto = false;
-                let rc = self.b.ins().load(types::I64, fl, lugar, 8);
-                let o = self.b.ins().iadd_imm_s(rc, d.rc_valor as i64);
+                // o `Gc` de um objeto guarda o endereço do próprio objeto
+                let o = self.b.ins().load(types::I64, fl, lugar, 8);
                 let cl = self.b.ins().load(types::I64, fl, o, d.obj_classe);
                 let s = self.b.ins().load(types::I64, fl, cl, d.classe_serial);
                 let outra = self.b.ins().icmp_imm_u(IntCC::NotEqual, s, serial as i64);
@@ -709,34 +709,9 @@ impl Gerador<'_, '_> {
         self.b.ins().load(types::I64, self.flags, self.ctx, OFS_TMP)
     }
 
-    /// Anota, para o coletor, o objeto que saiu de uma variável: quem já
-    /// está na lista de candidatos só conta (sem chamar a função).
-    fn anotar(&mut self, obj: Value) {
-        let d = crate::disposicao();
-        let fl = MemFlagsData::trusted();
-        let marca = self.b.ins().load(types::I8, fl, obj, d.obj_na_lista);
-        let lento = self.b.create_block();
-        let conta = self.b.create_block();
-        let fim = self.b.create_block();
-        self.b.ins().brif(marca, conta, &[], lento, &[]);
-        self.b.switch_to_block(conta);
-        let n = self
-            .b
-            .ins()
-            .load(types::I64, self.flags, self.ctx, OFS_EVENTOS);
-        let n = self.b.ins().iadd_imm_s(n, 1);
-        self.b.ins().store(self.flags, n, self.ctx, OFS_EVENTOS);
-        self.b.ins().jump(fim, &[]);
-        self.b.switch_to_block(lento);
-        self.rust(
-            crate::anotar_solto as *const () as usize,
-            &[types::I64; 2],
-            None,
-            &[self.ctx, obj],
-        );
-        self.b.ins().jump(fim, &[]);
-        self.b.switch_to_block(fim);
-    }
+    /// Um objeto saiu de uma variável: com o monte, nada a fazer (o
+    /// coletor dos objetos acha sozinho o que ficou sem uso).
+    fn anotar(&mut self, _obj: Value) {}
 
     /// Anota, para o coletor, os objetos passados a uma função que voltou:
     /// no interpretador, o quadro dela os solta na volta.

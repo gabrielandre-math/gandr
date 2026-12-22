@@ -170,7 +170,7 @@ struct Quadro {
     chamada: Option<usize>,
     participante: usize,
     /// Receptor e os valores dos campos de enumeração na entrada.
-    receptor: Option<Rc<gandr_vm::valor::Objeto>>,
+    receptor: Option<gandr_vm::monte::Gc>,
     enums: Vec<(String, String)>,
     construtor: bool,
     /// Chamada a um método da biblioteca embutida (as de dentro ficam de fora).
@@ -231,7 +231,7 @@ fn campos_enum(o: &gandr_vm::valor::Objeto) -> Vec<(String, String)> {
 }
 
 impl Coletor {
-    fn participante_do_objeto(&mut self, o: &Rc<gandr_vm::valor::Objeto>) -> usize {
+    fn participante_do_objeto(&mut self, o: &gandr_vm::monte::Gc) -> usize {
         let valor = matches!(o.classe.tipo, 2 | 3);
         let chave_valor = o.classe.nome.to_string();
         if valor {
@@ -603,7 +603,7 @@ fn objetos(vm: &Vm, globais: &[(String, Valor)]) -> Diagrama {
     const MAXIMO: usize = 30;
     let mut d = Diagrama::novo(Tipo::Objetos, "", Origem::Execucao);
     let mut ids: HashMap<u64, usize> = HashMap::new();
-    let mut fila: Vec<(Rc<gandr_vm::valor::Objeto>, String)> = Vec::new();
+    let mut fila: Vec<(gandr_vm::monte::Gc, String)> = Vec::new();
     for (nome, v) in globais {
         if nome.starts_with('_') {
             continue;
@@ -636,7 +636,7 @@ fn objetos(vm: &Vm, globais: &[(String, Valor)]) -> Diagrama {
         ids.insert(o.id, indice);
         let mut linhas = Vec::new();
         let campos = o.campos.borrow().clone();
-        let mut ligar: Vec<(Rc<gandr_vm::valor::Objeto>, String)> = Vec::new();
+        let mut ligar: Vec<(gandr_vm::monte::Gc, String)> = Vec::new();
         for (c, v) in o.nomes_campos().iter().zip(campos.iter()) {
             match v {
                 Valor::Objeto(x) if x.classe.tipo == 0 => ligar.push((x.clone(), c.to_string())),

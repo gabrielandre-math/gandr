@@ -35,6 +35,11 @@ pub trait ValorNativo: Debug {
     fn itens(&self) -> Option<Vec<crate::Valor>> {
         None
     }
+    /// Os valores que este valor segura (o coletor dos objetos os
+    /// atravessa); os tipos que guardam valores do programa devolvem os seus.
+    fn valores(&self) -> Vec<crate::Valor> {
+        Vec::new()
+    }
     /// Acesso com `[ ]` (`tabela["coluna"]`), ou `None` se o valor não tem.
     fn indice(&self, _i: &crate::Valor) -> Option<crate::Resultado<crate::Valor>> {
         None

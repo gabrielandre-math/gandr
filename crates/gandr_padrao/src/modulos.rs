@@ -558,7 +558,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
 /// Usado por `mesmo`: identidade de objetos e coleções.
 pub(crate) fn mesmo_objeto(a: &Valor, b: &Valor) -> Option<bool> {
     Some(match (a, b) {
-        (Valor::Objeto(x), Valor::Objeto(y)) => Rc::ptr_eq(x, y),
+        (Valor::Objeto(x), Valor::Objeto(y)) => gandr_vm::monte::Gc::ptr_eq(x, y),
         (Valor::Conjunto(x), Valor::Conjunto(y)) => Rc::ptr_eq(x, y),
         (Valor::Classe(x), Valor::Classe(y)) => Rc::ptr_eq(x, y),
         _ => return None,
