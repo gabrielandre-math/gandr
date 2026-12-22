@@ -212,14 +212,11 @@ impl Gerador<'_> {
                 self.linha("}");
             }
             InstrK::Funcao(f) => self.fora(f.span, "função dentro de outra função"),
+            // as classes já saíram em `gerar_classes`; aqui só os membros estáticos
             InstrK::Classe(c) => {
-                let o_que = match c.tipo {
-                    TipoClasse::Registro => "`registro`",
-                    TipoClasse::Interface => "`interface`",
-                    TipoClasse::Enumeracao => "`enumeracao`",
-                    _ => "`classe`",
-                };
-                self.fora(i.span, o_que)
+                if self.classes.contains_key(&c.nome.nome) {
+                    self.iniciar_estaticos(c);
+                }
             }
             // `importar matemática` só libera os nomes da biblioteca
             InstrK::Importar(imp)
@@ -230,9 +227,8 @@ impl Gerador<'_> {
             InstrK::Importar(_) | InstrK::Exportar(_) => {
                 self.fora(i.span, "importar e exportar módulos")
             }
-            InstrK::Tente { .. } | InstrK::Falhar(_) => {
-                self.fora(i.span, "exceções (`tente` e `falhar`)")
-            }
+            InstrK::Falhar(e) => self.falhar(e, i.span),
+            InstrK::Tente { .. } => self.fora(i.span, "exceções (`tente`)"),
             InstrK::ApelidoTipo { .. } => {}
             InstrK::Externo(_) => self.fora(i.span, "`externo`"),
             InstrK::Assercao { cond, mensagem } => {
@@ -283,13 +279,14 @@ impl Gerador<'_> {
         }
         let tc = self.tipo_c(&t, d.span);
         let n = self.declarar_local(d);
-        self.linha(&format!("{tc} {n} = {v};"));
+        self.linha(&format!("{} {n} = {v};", junto(&tc)));
     }
 
     /// Converte um inteiro para real quando o destino é real.
     pub(crate) fn converter(&self, e: &Expr, x: String, destino: Option<&Tipo>) -> String {
         match (self.a.tipos.get(&e.id), destino) {
             (Some(Tipo::Inteiro), Some(Tipo::Real)) => format!("(double)({x})"),
+            (Some(de), Some(para)) => self.como_classe(x, de, para),
             _ => x,
         }
     }
@@ -350,6 +347,13 @@ impl Gerador<'_> {
                 self.linha(&format!("gd_cel *{p} = gd_vetor_pos({o}, {i}, {onde});"));
                 format!("{p}->{campo}")
             }
+            ExprK::Membro { objeto, nome, .. } if !self.a.refs.contains_key(&alvo.id) => {
+                if self.definidor(objeto, nome).is_some() {
+                    self.fora(alvo.span, "atribuição múltipla a uma propriedade");
+                    return None;
+                }
+                return self.lugar_membro(alvo, objeto, nome);
+            }
             _ => {
                 self.fora(alvo.span, "atribuição a este alvo");
                 return None;
@@ -358,8 +362,19 @@ impl Gerador<'_> {
     }
 
     fn atribuicao_com(&mut self, alvo: &Expr, op: Option<OpBin>, valor: &Expr, t: Tipo) {
-        let Some(lugar) = self.lugar(alvo) else {
-            return;
+        let propriedade = match &alvo.tipo {
+            ExprK::Membro { objeto, nome, .. } => self
+                .definidor(objeto, nome)
+                .map(|(classe, chave)| (objeto, nome, classe, chave)),
+            _ => None,
+        };
+        let lugar = match &propriedade {
+            Some((objeto, nome, ..)) if op.is_some() => self.membro(alvo, objeto, nome),
+            Some(_) => String::new(),
+            None => match self.lugar(alvo) {
+                Some(l) => l,
+                None => return,
+            },
         };
         let v = self.expr(valor);
         let v = self.converter(valor, v, Some(&t));
@@ -375,6 +390,9 @@ impl Gerador<'_> {
             Some(&f) => self.com_faixa(f, &novo, alvo.span),
             None => novo,
         };
+        if let Some((objeto, nome, classe, chave)) = propriedade {
+            return self.definir(objeto, &classe, &chave, nome, &novo);
+        }
         self.linha(&format!("{lugar} = {novo};"));
     }
 
@@ -511,7 +529,7 @@ impl Gerador<'_> {
                 self.linha(&format!("int64_t {c};"));
                 self.linha(&format!("for ({c} = 0; {c} < {tv}->n; {c}++) {{"));
                 self.nivel += 1;
-                self.linha(&format!("{tc} {n} = {tv}->d[{c}].{campo};"));
+                self.linha(&format!("{} {n} = {tv}->d[{c}].{campo};", junto(&tc)));
                 self.nivel -= 1;
                 self.corpo_laco(corpo, rotulo);
                 self.linha("}");
