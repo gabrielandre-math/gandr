@@ -1,0 +1,52 @@
+name: Editor na web
+
+# Publica o editor web no GitHub Pages, em
+# https://gabrielandre-math.github.io/gandr/editor/ (a raiz leva para lá).
+# Só roda à mão, pela aba Actions: nenhum envio para a main publica nada.
+# Antes da primeira vez, em Settings > Pages, escolha "GitHub Actions" em Source.
+
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: paginas
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: montar, testar e publicar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}editor/
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estável com o alvo wasm32
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Montar o editor
+        run: sh web/montar.sh
+      - name: Testar o .wasm no Node
+        run: node web/testes/testar.mjs
+      - name: Montar a pasta publicada
+        run: sh web/pagina.sh pagina
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pagina
+      - name: Publicar
+        id: publicacao
+        uses: actions/deploy-pages@v4

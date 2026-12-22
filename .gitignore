@@ -1,5 +1,6 @@
 /target
 **/*.rs.bk
 /web/dist
+/web/pagina
 /pacotes/*/alvo
 /web/ui/node_modules
