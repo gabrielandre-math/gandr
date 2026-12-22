@@ -222,6 +222,11 @@ pub trait Contexto {
     fn classe_global(&mut self, _g: u32) -> Option<(u32, usize, usize)> {
         None
     }
+    /// A última função compilada por [`Contexto::chamar`] ou
+    /// [`Contexto::metodo`] muda algo fora dela?
+    fn efeitos_da_ultima(&self) -> bool {
+        false
+    }
     /// Compila o método `nome` da classe `classe` (uma função Gandr sem
     /// capturas) para estes tipos de argumentos, com o receptor primeiro.
     /// Devolve o identificador da função (o endereço do protótipo) e o tipo
@@ -288,6 +293,8 @@ pub struct Analise {
     /// A função (ou uma que ela chama) muda algo fora dela: vetor, campo ou
     /// objeto novo. Um laço que a chama não pode ser refeito do começo.
     pub efeitos: bool,
+    /// Chamadas de funções com efeito (o laço abre um marco de escritas).
+    pub chamadas_com_efeito: BTreeSet<usize>,
     /// `CHAMA` de uma classe: global e tipos dos argumentos.
     pub novos: HashMap<usize, (u32, Vec<T>, usize)>,
     /// Maior altura da pilha de operandos.
@@ -725,6 +732,9 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                     let Some((f, rk)) = self.ctx.metodo(k, nome, &args) else {
                         nao!()
                     };
+                    if self.ctx.efeitos_da_ultima() {
+                        self.a.chamadas_com_efeito.insert(ip);
+                    }
                     if r.is_some_and(|r| r != rk) {
                         nao!();
                     }
@@ -849,7 +859,7 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                     (1, 0) => T::Int,
                     (2, 0) => T::Bool,
                     (3, 1) if Elem::de(topo(&e, 0)) == Some(el) => topo(&e, 1),
-                    (4, 0) => el.tipo(),
+                    (4 | 6, 0) => el.tipo(),
                     (5, 2) if topo(&e, 0) == T::Int && topo(&e, 1) == T::Int => T::Nulo,
                     _ => nao!(),
                 };
@@ -1016,6 +1026,9 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 let Some((f, r)) = self.ctx.metodo(classe, nome, &args) else {
                     nao!()
                 };
+                if self.ctx.efeitos_da_ultima() {
+                    self.a.chamadas_com_efeito.insert(ip);
+                }
                 e.pilha.truncate(e.pilha.len() - n - 1);
                 e.pilha.push(r);
                 self.a.metodos.insert(ip, (f, args, r));
@@ -1179,6 +1192,9 @@ impl<'a, C: Contexto> Analisador<'a, C> {
                 let Some(r) = self.ctx.chamar(g, &args) else {
                     nao!()
                 };
+                if self.ctx.efeitos_da_ultima() {
+                    self.a.chamadas_com_efeito.insert(ip);
+                }
                 e.pilha.truncate(e.pilha.len() - n - 1);
                 e.pilha.push(r);
                 self.a.chamadas.insert(ip, (g, args, r));
