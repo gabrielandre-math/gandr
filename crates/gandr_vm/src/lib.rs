@@ -730,6 +730,15 @@ impl Vm {
         self.coletar_ciclos_com(true)
     }
 
+    /// Coleta os ciclos se a lista de candidatos passou do limite (para o
+    /// acelerador, depois de um laço nativo que soltou muitos objetos).
+    pub fn coletar_se_for_hora(&mut self) {
+        if coletor::hora_de_coletar() {
+            let olhando = self.observador.is_some();
+            self.coletar_ciclos_com(olhando);
+        }
+    }
+
     /// A coleta da hora certa: os nomes dos liberados só com alguém olhando.
     fn coletar_ciclos_com(&mut self, valores: bool) -> Coleta {
         let c = coletor::coletar(valores);
