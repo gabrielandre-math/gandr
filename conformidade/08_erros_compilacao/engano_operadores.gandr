@@ -18,3 +18,6 @@ Se x > 1 {
 }
 se x > 1:
     escreva(x);
+para cada n in [1, 2] {
+    escreva(n);
+}
