@@ -66,7 +66,7 @@ Se o aluno digitar `8,5` onde o programa pede um inteiro, o Gandr avisa e pergun
 
 ## Começar
 
-Baixe o executável do seu sistema (Linux, macOS ou Windows) na página de lançamentos do repositório. Para compilar a partir do código, instale o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e rode:
+Baixe o executável do seu sistema (Linux, macOS ou Windows) na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases). Para compilar a partir do código, instale o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e rode:
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git
