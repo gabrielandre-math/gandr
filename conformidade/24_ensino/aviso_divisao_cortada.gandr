@@ -1,0 +1,19 @@
+// A divisão entre inteiros guardada num lugar real perde as casas.
+var soma = 15;
+var n = 2;
+var media: real = soma / n;
+var metade: real = (soma + n) / 2;
+var desconto = 25 / 100 * 200;
+escreva(media, metade, desconto, 5 / 2 * 2.0);
+funcao dobro(v: real): real {
+    retorna v * 2;
+}
+escreva(dobro(soma / n));
+se soma / n >= 7.5 {
+    escreva("passou");
+}
+// sem aviso: conta exata, resultado inteiro e conversão feita antes
+var exata: real = 10 / 2;
+var meio = soma / n;
+var certa: real = real(soma) / n;
+escreva(exata, meio, certa);

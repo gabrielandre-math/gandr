@@ -1,0 +1,60 @@
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+ --> aviso_divisao_cortada.gandr:4:19
+  |
+4 | var media: real = soma / n;
+  |                   ^^^^^^^^ os dois lados são inteiros
+  |
+  = explicação: como em C# e Java, `/` entre inteiros dá inteiro (7 / 2 é 3); a conversão para real só acontece depois, com as casas já perdidas
+  = sugestão: converta um dos lados: `real(soma) / n`
+  = saiba mais: gandr explicar W0116
+
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+ --> aviso_divisao_cortada.gandr:5:20
+  |
+5 | var metade: real = (soma + n) / 2;
+  |                    ^^^^^^^^^^^^^^ os dois lados são inteiros
+  |
+  = explicação: como em C# e Java, `/` entre inteiros dá inteiro (7 / 2 é 3); a conversão para real só acontece depois, com as casas já perdidas
+  = sugestão: escreva `2.0` no lugar de `2`, para a divisão ser real
+  = saiba mais: gandr explicar W0116
+
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+ --> aviso_divisao_cortada.gandr:6:16
+  |
+6 | var desconto = 25 / 100 * 200;
+  |                ^^^^^^^^ os dois lados são inteiros
+  |
+  = explicação: como em C# e Java, `/` entre inteiros dá inteiro (25 / 100 é 0); a conversão para real só acontece depois, com as casas já perdidas
+  = sugestão: escreva `25.0` no lugar de `25`, para a divisão ser real
+  = saiba mais: gandr explicar W0116
+
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+ --> aviso_divisao_cortada.gandr:7:34
+  |
+7 | escreva(media, metade, desconto, 5 / 2 * 2.0);
+  |                                  ^^^^^ os dois lados são inteiros
+  |
+  = explicação: como em C# e Java, `/` entre inteiros dá inteiro (5 / 2 é 2); a conversão para real só acontece depois, com as casas já perdidas
+  = sugestão: escreva `5.0` no lugar de `5`, para a divisão ser real
+  = saiba mais: gandr explicar W0116
+
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+  --> aviso_divisao_cortada.gandr:11:15
+   |
+11 | escreva(dobro(soma / n));
+   |               ^^^^^^^^ os dois lados são inteiros
+   |
+   = explicação: como em C# e Java, `/` entre inteiros dá inteiro (7 / 2 é 3); a conversão para real só acontece depois, com as casas já perdidas
+   = sugestão: converta um dos lados: `real(soma) / n`
+   = saiba mais: gandr explicar W0116
+
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+  --> aviso_divisao_cortada.gandr:12:4
+   |
+12 | se soma / n >= 7.5 {
+   |    ^^^^^^^^ os dois lados são inteiros
+   |
+   = explicação: como em C# e Java, `/` entre inteiros dá inteiro (7 / 2 é 3); a conversão para real só acontece depois, com as casas já perdidas
+   = sugestão: converta um dos lados: `real(soma) / n`
+   = saiba mais: gandr explicar W0116
+
