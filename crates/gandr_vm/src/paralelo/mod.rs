@@ -60,6 +60,14 @@ pub(crate) struct Estado {
     usar_nucleos: Option<bool>,
 }
 
+impl Estado {
+    /// As tarefas ainda não aguardadas (o coletor dos objetos marca os
+    /// resultados delas).
+    pub(crate) fn pendentes(&self) -> &[Rc<Box<dyn ValorNativo>>] {
+        &self.pendentes
+    }
+}
+
 // ----- erros e saída ---------------------------------------------------------------
 
 /// Erro que atravessa de um núcleo para outro.
@@ -618,6 +626,21 @@ impl Drop for TarefaRt {
 impl ValorNativo for TarefaRt {
     fn receptor(&self) -> u8 {
         255
+    }
+    fn valores(&self) -> Vec<Valor> {
+        let mut r = Vec::new();
+        if let Ok(e) = self.estado.try_borrow() {
+            let res = match &*e {
+                EstadoTarefa::Rodando(_) => None,
+                EstadoTarefa::Pronta(_, x) | EstadoTarefa::Entregue(x) => Some(x),
+            };
+            match res {
+                Some(Ok(v)) => r.push(v.clone()),
+                Some(Err(erro)) => r.extend(erro.valor.iter().cloned()),
+                None => {}
+            }
+        }
+        r
     }
     fn nome_tipo(&self) -> &'static str {
         "Tarefa"

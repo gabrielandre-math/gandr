@@ -833,6 +833,12 @@ fn nome_regra(regra: &Valor) -> String {
 pub struct TabelaV(pub RefCell<Tab>);
 
 impl ValorNativo for TabelaV {
+    fn valores(&self) -> Vec<Valor> {
+        self.0
+            .try_borrow()
+            .map(|t| t.cols.iter().flatten().cloned().collect())
+            .unwrap_or_default()
+    }
     fn receptor(&self) -> u8 {
         Receptor::Tabela as u8
     }
@@ -917,6 +923,9 @@ pub struct SerieV {
 }
 
 impl ValorNativo for SerieV {
+    fn valores(&self) -> Vec<Valor> {
+        self.vals.clone()
+    }
     fn receptor(&self) -> u8 {
         Receptor::Serie as u8
     }
@@ -967,6 +976,12 @@ pub struct AgrupamentoV {
 }
 
 impl ValorNativo for AgrupamentoV {
+    fn valores(&self) -> Vec<Valor> {
+        self.grupos
+            .iter()
+            .flat_map(|(v, _)| v.iter().cloned())
+            .collect()
+    }
     fn receptor(&self) -> u8 {
         Receptor::Agrupamento as u8
     }

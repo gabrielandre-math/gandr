@@ -38,6 +38,7 @@ use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module};
 use gandr_bytecode::Proto;
 use gandr_vm::acelerador::{Acelerador, Resposta, Seguidas};
+use gandr_vm::monte::Gc;
 use gandr_vm::valor::{Chave, ClasseRt, Closure, Dic, Iterador, Objeto, Valor};
 use gandr_vm::{Txt, Vm};
 use gerar::{tipo_cl, Modo, Saida};
@@ -271,6 +272,10 @@ pub struct Ctx {
     /// Num laço: objetos criados (com os eventos que a volta do construtor
     /// contaria) e valores tirados de campos, vivos até o fim do laço.
     pub vivos: Vec<(Valor, u64)>,
+    /// Objetos criados por `novo` neste laço.
+    novos_laco: usize,
+    /// O monte da máquina, onde `novo` cria os objetos (nulo: sem monte).
+    monte: *const gandr_vm::monte::Monte,
     /// O construtor simples e o molde da última classe criada com `novo`.
     novo_cache: Option<(
         *const ClasseRt,
@@ -325,6 +330,8 @@ impl Ctx {
             pausa: 0,
             soltos: Vec::new(),
             vivos: Vec::new(),
+            novos_laco: 0,
+            monte: std::ptr::null(),
             novo_cache: None,
         }
     }
@@ -360,6 +367,7 @@ impl Ctx {
 
     fn preparar(&mut self, vm: &Vm) {
         self.id_base = vm.ultimo_id();
+        self.monte = &vm.monte;
         let prof = vm.profundidade();
         self.prof = prof as i64;
         self.limite = vm.limite_chamadas.min(prof + PROFUNDIDADE_NATIVA) as i64;
@@ -394,6 +402,8 @@ impl Ctx {
             pausa: 0,
             soltos: Vec::new(),
             vivos: Vec::new(),
+            novos_laco: 0,
+            monte: &vm.monte,
             novo_cache: None,
         }
     }
@@ -410,17 +420,8 @@ impl Ctx {
         if self.eventos == 0 {
             return;
         }
-        for &p in &self.soltos {
-            let p = p as *const Objeto;
-            // SAFETY: `p` é o endereço de um objeto que continua vivo (um
-            // argumento ou um campo de um argumento da execução, e nada foi
-            // escrito nela); a contagem sobe antes de montar o `Rc`.
-            let o = unsafe {
-                Rc::increment_strong_count(p);
-                Rc::from_raw(p)
-            };
-            gandr_vm::coletor::objeto_solto(&o);
-        }
+        // objetos ficam com o monte: os soltos só contam para a hora da
+        // coleta das coleções
         gandr_vm::coletor::contar_eventos(self.eventos - self.soltos.len() as u64);
         self.soltos.clear();
         self.eventos = 0;
@@ -676,7 +677,10 @@ enum Anotacao {
     Campo { obj: usize, k: usize, velho: Valor },
     /// Um objeto criado pelo código, vivo aqui até o fim da chamada; no fim,
     /// conta `eventos` para o coletor, como a volta do construtor contaria.
-    Novo { obj: Rc<Objeto>, eventos: u64 },
+    Novo {
+        obj: gandr_vm::monte::Gc,
+        eventos: u64,
+    },
 }
 
 impl Anotacao {
@@ -947,7 +951,8 @@ fn copiar_marco(e: &mut Escritas) -> bool {
 }
 
 /// Objetos criados num laço nativo antes de ele sair para o coletor rodar.
-const VIVOS_NO_LACO: usize = 4096;
+/// Objetos novos que fazem um laço nativo sair para a coleta rodar.
+const NOVOS_NO_LACO: usize = 1 << 14;
 
 /// Um valor que o código nativo passa com o tipo ao lado: 0 inteiro, 1 real,
 /// 2 lógico, 3 objeto (o endereço, ou zero para nulo), 4 nulo.
@@ -957,11 +962,8 @@ fn valor_com_tipo(x: u64, tipo: u32) -> Valor {
         3 if x != 0 => {
             let p = x as *const Objeto;
             // SAFETY: o objeto é de um argumento, de um campo ou criado pela
-            // chamada, vivo até aqui; a contagem sobe antes de montar o `Rc`.
-            unsafe {
-                Rc::increment_strong_count(p);
-                Valor::Objeto(Rc::from_raw(p))
-            }
+            // chamada, vivo no monte (nenhuma coleta roda no código nativo).
+            unsafe { Valor::Objeto(Gc::de_ptr(p)) }
         }
         _ => Valor::Nulo,
     }
@@ -1047,7 +1049,12 @@ pub(crate) extern "C" fn novo_nativo(
         };
     }
     ctx.ids += 1;
-    let obj = gandr_vm::poo::objeto_novo_com(c, ctx.id_base + ctx.ids, campos);
+    if ctx.monte.is_null() {
+        return 0;
+    }
+    // SAFETY: o monte é o da máquina que roda o código (viva até o fim dele).
+    let monte = unsafe { &*ctx.monte };
+    let obj = gandr_vm::poo::objeto_novo_com(monte, c, ctx.id_base + ctx.ids, campos);
     if !a_si_mesmo.is_empty() {
         let mut cs = obj.campos.borrow_mut();
         for i in a_si_mesmo {
@@ -1062,16 +1069,15 @@ pub(crate) extern "C" fn novo_nativo(
     ctx.chamadas += mc.chamadas + 1;
     ctx.trocas += mc.trocas;
     ctx.alocacoes += mc.alocacoes + 1;
-    let p = Rc::as_ptr(&obj) as u64;
+    let p = Gc::as_ptr(&obj) as u64;
     let eventos = m.eventos as u64 + 1;
     if laco != 0 {
-        // num laço (que não é refeito): vivo até o fim dele, que vem logo
-        // quando há objetos novos demais (para o coletor rodar)
-        if ctx.vivos.capacity() == 0 {
-            ctx.vivos.reserve(VIVOS_NO_LACO);
-        }
-        ctx.vivos.push((Valor::Objeto(obj), eventos));
-        if ctx.vivos.len() >= VIVOS_NO_LACO {
+        // num laço (que não é refeito): o objeto fica no monte, que não é
+        // varrido no código nativo; o laço sai de vez em quando para a
+        // coleta poder rodar
+        let _ = eventos;
+        ctx.novos_laco += 1;
+        if ctx.novos_laco >= NOVOS_NO_LACO {
             ctx.pausa = 1;
         }
     } else if anotar_mudanca(Anotacao::Novo { obj, eventos }) == 0 {
@@ -1100,7 +1106,7 @@ pub(crate) extern "C" fn campo_guardar_laco(
     };
     let velho = std::mem::replace(lugar, valor_com_tipo(x, tipo));
     drop(c);
-    if velho.pode_ter_ciclo() {
+    if velho.pode_ter_ciclo() && !matches!(velho, Valor::Objeto(_)) {
         ctx.vivos.push((velho, 0));
     }
     1
@@ -1250,13 +1256,13 @@ pub(crate) extern "C" fn ler_campo(
             (Valor::Real(x), 1) => x.to_bits(),
             (Valor::Logico(b), 2) => *b as u64,
             (Valor::Objeto(f), 3) if f.variante.is_none() && f.classe.serial == serial => {
-                Rc::as_ptr(f) as u64
+                Gc::as_ptr(f) as u64
             }
             (Valor::Vetor(v), 4) => Rc::as_ptr(v) as u64,
             (Valor::Texto(t), 5) => Txt::endereco(t) as u64,
             (Valor::Nulo, 6 | 7) => 0,
             (Valor::Objeto(f), 7) if f.variante.is_none() && f.classe.serial == serial => {
-                Rc::as_ptr(f) as u64
+                Gc::as_ptr(f) as u64
             }
             _ => return None,
         })
@@ -1305,11 +1311,8 @@ pub(crate) struct Disposicao {
     /// Dentro de um `Valor::Texto`: onde fica o endereço do texto.
     pub ofs_txt: i32,
     pub etiqueta_obj: u8,
-    /// Do endereço guardado num `Rc` até o valor dentro dele.
-    pub rc_valor: i32,
-    /// De um `Objeto` até o `Rc` da classe e até a marca da lista do coletor.
+    /// De um `Objeto` até o `Rc` da classe.
     pub obj_classe: i32,
-    pub obj_na_lista: i32,
     /// Do endereço guardado no `Rc` da classe até o número de série.
     pub classe_serial: i32,
 }
@@ -1370,9 +1373,7 @@ pub(crate) fn disposicao() -> &'static Disposicao {
             etiqueta_txt: etiqueta(&texto),
             ofs_txt,
             etiqueta_obj,
-            rc_valor,
             obj_classe: std::mem::offset_of!(Objeto, classe) as i32,
-            obj_na_lista: Objeto::DESLOCAMENTO_NA_LISTA as i32,
             classe_serial: rc_valor + std::mem::offset_of!(gandr_vm::ClasseRt, serial) as i32,
         }
     })
@@ -1467,7 +1468,7 @@ pub(crate) extern "C" fn proximo_iter(
                 if !tab.contains(&o.classe.serial) {
                     return 0;
                 }
-                Some(Rc::as_ptr(o) as u64)
+                Some(Gc::as_ptr(o) as u64)
             }
             _ => return 0,
         }
@@ -1697,7 +1698,7 @@ fn codificar(v: &Valor) -> u64 {
         Valor::Real(x) => x.to_bits(),
         Valor::Logico(b) => *b as u64,
         Valor::Vetor(vet) => Rc::as_ptr(vet) as u64,
-        Valor::Objeto(o) => Rc::as_ptr(o) as u64,
+        Valor::Objeto(o) => Gc::as_ptr(o) as u64,
         Valor::Iter(it) => Rc::as_ptr(it) as u64,
         Valor::Dicionario(d) => Rc::as_ptr(d) as u64,
         Valor::Texto(t) => Txt::endereco(t) as u64,
@@ -1714,19 +1715,11 @@ fn decodificar(x: u64, t: T) -> Valor {
         // SAFETY: num laço, um objeto ou iterador no código é o de uma
         // variável, de um vetor, de um campo ou de `ctx.iters`, vivo até
         // aqui; a contagem sobe antes de montar o `Rc`.
-        T::Obj(_) | T::Mix(_) => unsafe {
-            let p = x as *const Objeto;
-            Rc::increment_strong_count(p);
-            Valor::Objeto(Rc::from_raw(p))
-        },
+        T::Obj(_) | T::Mix(_) => unsafe { Valor::Objeto(Gc::de_ptr(x as *const Objeto)) },
         T::ObjN(_) if x == 0 => Valor::Nulo,
         // SAFETY: como acima; o objeto continua vivo até aqui (as anotações
         // da chamada seguram os que ela criou ou tirou de campos).
-        T::ObjN(_) => unsafe {
-            let p = x as *const Objeto;
-            Rc::increment_strong_count(p);
-            Valor::Objeto(Rc::from_raw(p))
-        },
+        T::ObjN(_) => unsafe { Valor::Objeto(Gc::de_ptr(x as *const Objeto)) },
         T::Car => Valor::Caractere(char::from_u32(x as u32).unwrap_or('\0')),
         T::IterVet(_) | T::IterObj(_) | T::IterCar | T::IterTxt => unsafe {
             let p = x as *const RefCell<Iterador>;
@@ -2508,7 +2501,7 @@ impl Nativo {
     /// Número da classe do objeto na lista de [`Forma`]s, que entra nela na
     /// primeira vez com os tipos dos campos deste objeto (e as classes dos
     /// objetos nos campos, até alguns níveis). `None` para uma variante.
-    fn forma(&mut self, o: &Rc<Objeto>, fundo: u32) -> Option<u32> {
+    fn forma(&mut self, o: &gandr_vm::monte::Gc, fundo: u32) -> Option<u32> {
         if o.variante.is_some() {
             return None;
         }
@@ -3039,15 +3032,6 @@ impl Acelerador for Nativo {
                 c
             }
         };
-        // um objeto que só a variável segura sairia dela sem contar para o
-        // coletor no interpretador: esse caso fica com ele
-        for (i, t) in r.entrada[..r.nlocais].iter().enumerate() {
-            if let (T::Obj(_), Valor::Objeto(o)) = (t, &vm.pilha[base + i]) {
-                if Rc::strong_count(o) == 1 {
-                    return Resposta::Depois;
-                }
-            }
-        }
         let nvars = r.entrada.len();
         let mut buf = std::mem::take(&mut self.rascunho);
         buf.clear();

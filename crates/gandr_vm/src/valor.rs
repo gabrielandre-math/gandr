@@ -190,18 +190,11 @@ pub struct Objeto {
     pub id: u64,
     pub variante: Option<u16>,
     pub campos: RefCell<Vec<Valor>>,
-    /// Já está na lista de candidatos do coletor de ciclos (não entra duas vezes).
-    pub(crate) na_lista: std::cell::Cell<bool>,
-    /// Durante uma coleta: o número do objeto entre os nós percorridos,
-    /// mais um (zero fora dela).
-    pub(crate) no: std::cell::Cell<u32>,
+    /// Alcançado na coleta em andamento (falso fora dela).
+    pub marca: std::cell::Cell<bool>,
 }
 
-impl Objeto {
-    /// Onde fica, dentro do objeto, a marca de quem já está na lista de
-    /// candidatos do coletor (o código nativo lê direto).
-    pub const DESLOCAMENTO_NA_LISTA: usize = std::mem::offset_of!(Objeto, na_lista);
-}
+impl Objeto {}
 
 impl std::fmt::Debug for Objeto {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -214,7 +207,11 @@ impl std::fmt::Debug for Objeto {
 impl Drop for Objeto {
     fn drop(&mut self) {
         let campos = self.campos.get_mut();
-        if campos.iter().any(|c| c.endereco().is_some()) {
+        // outro objeto num campo não precisa de nada (é do monte)
+        if campos
+            .iter()
+            .any(|c| !matches!(c, Valor::Objeto(_)) && c.endereco().is_some())
+        {
             crate::memoria::soltar_todos_de(campos);
         }
     }
@@ -307,7 +304,7 @@ pub enum Valor {
     Intervalo(Rc<(i64, i64, bool)>),
     Celula(Celula),
     Iter(Rc<RefCell<Iterador>>),
-    Objeto(Rc<Objeto>),
+    Objeto(crate::monte::Gc),
     Classe(Rc<ClasseRt>),
     /// Conjunto: um dicionário só com chaves (lembra a ordem de inserção).
     Conjunto(Rc<RefCell<Dic>>),
@@ -423,7 +420,7 @@ impl Chave {
                     .map(|x| Chave::de_em(x, nivel + 1))
                     .collect::<Option<_>>()?,
             ),
-            Valor::Objeto(o) => Chave::Identidade(Rc::as_ptr(o) as usize),
+            Valor::Objeto(o) => Chave::Identidade(crate::monte::Gc::as_ptr(o) as usize),
             _ => return None,
         })
     }
@@ -619,7 +616,7 @@ impl Valor {
             Valor::Vetor(x) => e(x),
             Valor::Dicionario(x) | Valor::Conjunto(x) => e(x),
             Valor::Tupla(x) => Fina::endereco(x),
-            Valor::Objeto(x) => e(x),
+            Valor::Objeto(x) => crate::monte::Gc::as_ptr(x) as usize,
             Valor::Funcao(x) => e(x),
             Valor::Celula(x) => e(x),
             Valor::Iter(x) => e(x),
@@ -755,7 +752,7 @@ fn igual_raso(a: &Valor, b: &Valor) -> Raso {
         (Valor::Nativa(x), Valor::Nativa(y)) => r(x == y),
         (Valor::Intervalo(x), Valor::Intervalo(y)) => r(x == y),
         (Valor::Objeto(x), Valor::Objeto(y)) => {
-            if Rc::ptr_eq(x, y) {
+            if crate::monte::Gc::ptr_eq(x, y) {
                 Raso::Sim
             } else if Rc::ptr_eq(&x.classe, &y.classe)
                 && matches!(x.classe.tipo, 2 | 3)
