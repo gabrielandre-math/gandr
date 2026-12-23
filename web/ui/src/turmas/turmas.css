@@ -449,7 +449,8 @@
   margin-bottom: 22px;
 }
 .tm-entrar-codigo .bt {
-  height: 38px;
+  justify-self: start;
+  height: 44px;
   margin-bottom: 14px;
 }
 .tm-codigo-campo {
@@ -631,7 +632,6 @@
   background: var(--superficie);
 }
 .tm-acoes-linha {
-  padding-right: 0 !important;
   text-align: right;
   white-space: nowrap;
 }
@@ -767,6 +767,19 @@
 .tm-atividades td {
   vertical-align: top;
 }
+/* a tabela dentro de um quadro não encosta na borda dele */
+.pn-tabela-rolagem > .tm-tabela :is(th, td):first-child {
+  padding-left: 18px;
+}
+.pn-tabela-rolagem > .tm-tabela :is(th, td):last-child {
+  padding-right: 14px;
+}
+.pn-tabela-rolagem > .tm-tabela tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.tm-peso {
+  white-space: nowrap;
+}
 .tm-atividades td + td,
 .tm-atividades th + th {
   padding-left: 16px;
@@ -840,8 +853,18 @@
 }
 .tm-atv-grade {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 220px)) repeat(3, minmax(0, 140px));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0 14px;
+}
+.tm-atv-grade > * {
+  grid-column: span 2;
+}
+.tm-atv-grade > .tm-largo {
+  grid-column: 1 / -1;
+}
+/* data e hora precisam de espaço para a hora inteira */
+.tm-atv-grade > .tm-data {
+  grid-column: span 3;
 }
 .tm-atv-atraso {
   display: flex;
@@ -861,7 +884,11 @@
 }
 @media (max-width: 760px) {
   .tm-atv-grade {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+  }
+  .tm-atv-grade > *,
+  .tm-atv-grade > .tm-data {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1036,5 +1063,23 @@ a.bt {
   }
   .tm-convidar input {
     width: 100%;
+  }
+}
+
+/* tela estreita: a conta em cima e os botões numa linha só embaixo */
+@media (max-width: 720px) {
+  .pn-topo {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px 20px;
+  }
+  .pn-topo .pn-titulo {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pn-topo .pn-acoes {
+    justify-content: flex-start;
+    margin-left: -10px;
   }
 }

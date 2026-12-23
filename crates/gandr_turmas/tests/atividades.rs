@@ -759,6 +759,43 @@ fn prova_vale_a_ultima_entrega_de_cada_questao() {
     );
     assert_eq!(st, 200, "{}", j.escrever());
     assert!(j.escrever().contains("Prova 1"));
+
+    // na aba Turma, as questões que só foram de prova vêm marcadas: a nota
+    // delas fica na aba Provas, e sem a marca apareciam como "sem entrega"
+    let so_prova = |c: &mut Cena| {
+        let (_, j) = c.ana.bruto(
+            &c.s,
+            "GET",
+            &format!("painel/api/turma?turma={}", c.turma),
+            None,
+        );
+        let ex = j.obter("exercicios").and_then(Json::lista).unwrap();
+        let dobro = ex.iter().find(|e| texto(e, &["id"]) == "dobro").unwrap();
+        dobro.obter("so_prova").and_then(Json::logico).unwrap()
+    };
+    assert!(so_prova(&mut c));
+    c.publicar_ok(
+        Json::objeto()
+            .com("tipo", "exercicio")
+            .com("exercicio", "dobro")
+            .com("nota_maxima", 10.0),
+    );
+    assert!(!so_prova(&mut c));
+
+    // o registro traz os nomes do que cita por número
+    let (_, j) = c.ana.bruto(
+        &c.s,
+        "GET",
+        &format!("painel/api/registro?turma={}", c.turma),
+        None,
+    );
+    assert_eq!(
+        texto(&j, &["atividades", &id.to_string()]),
+        "Prova 1",
+        "{}",
+        j.escrever()
+    );
+    assert!(j.obter("pessoas").unwrap().escrever().contains("Bruno"));
 }
 
 fn contem(bytes: &[u8], trecho: &str) -> bool {

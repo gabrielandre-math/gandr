@@ -581,6 +581,26 @@ impl Banco {
         Ok(v)
     }
 
+    /// Exercícios da turma que só apareceram como questão de prova: nenhuma
+    /// atividade publicada com eles e nenhuma entrega fora de prova.
+    pub fn exercicios_so_de_prova(&self, turma: &str) -> Result<Vec<String>, String> {
+        let c = self.c();
+        let mut q = c
+            .prepare(
+                "SELECT DISTINCT q.value FROM prova p, json_each(p.exercicios) q
+                 WHERE p.turma = ?1
+                   AND NOT EXISTS (SELECT 1 FROM atividade a WHERE a.turma = p.turma AND a.exercicio = q.value)
+                   AND NOT EXISTS (SELECT 1 FROM entrega e WHERE e.turma = p.turma AND e.exercicio = q.value AND e.prova IS NULL)",
+            )
+            .map_err(erro)?;
+        let v = q
+            .query_map([turma], |r| r.get::<_, String>(0))
+            .map_err(erro)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(erro)?;
+        Ok(v)
+    }
+
     /// Uma célula por aluno e exercício: a nota da última entrega,
     /// tentativas, tempo até a primeira entrega (segundos desde a primeira
     /// abertura) e última atividade. As entregas feitas dentro de uma prova

@@ -159,5 +159,20 @@ const BASE = 'http://localhost:8080/editor/turmas.html';
   confere(titulo(w) === 'Este link não vale mais', 'link vencido avisa em vez de mostrar a entrada', titulo(w));
 }
 
+// ----- o registro do painel em palavras ---------------------------------------------------------
+{
+  const p = await build({
+    stdin: { contents: "export { textoDoDetalhe } from './src/painel/Registro.tsx';", resolveDir: ui, loader: 'ts' },
+    bundle: true, format: 'cjs', platform: 'node', write: false, loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, logLevel: 'silent',
+  });
+  const m = { exports: {} };
+  new Function('module', 'exports', 'require', 'location', p.outputFiles[0].text)(m, m.exports, requireUi, { search: '', hash: '', origin: 'http://localhost' });
+  const nomes = { acoes: [], pessoas: { 4: 'Carla Dias' }, atividades: { 2: 'Prova 1' }, exercicios: { 't/notas': 'Média' } };
+  const texto = (acao, detalhe) => m.exports.textoDoDetalhe({ quando: 0, nome: 'Ana', acao, detalhe }, nomes);
+  confere(texto('nota', '{"atividade":2,"conta":4,"motivo":"nomes bons","nota":8.5}') === 'Prova 1, Carla Dias, nota 8,5: nomes bons', 'registro: a nota à mão sai com a atividade, o aluno e o motivo', texto('nota', '{"atividade":2,"conta":4,"motivo":"nomes bons","nota":8.5}'));
+  confere(texto('dica', '{"exercicio":"t/notas","texto":"Confira o laço","usuarios":["conta:4"]}') === 'Média, Carla Dias: Confira o laço', 'registro: a dica sai com o exercício e o aluno');
+  confere(texto('dica', '{"exercicio":"t/notas","texto":"Um texto compri...').startsWith('Média: Um texto compri'), 'registro: o detalhe cortado ainda se lê', texto('dica', '{"exercicio":"t/notas","texto":"Um texto compri...'));
+}
+
 console.log(`${total - falhas} de ${total} conferências passaram`);
 process.exit(falhas ? 1 : 0);

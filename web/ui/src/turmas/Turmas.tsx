@@ -530,7 +530,7 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
         </div>
       </header>
       <main className="pn-conteudo tm-dentro">
-        {sessao?.termos_pendentes && <TermosNovos aceitou={() => setSessao({ ...sessao, termos_pendentes: false })} />}
+        {sessao?.termos_pendentes && <TermosNovos primeira={!!sessao.termos_nunca} aceitou={() => setSessao({ ...sessao, termos_pendentes: false })} />}
         <AnimatePresence>
           {aberto === 'senha' && <TrocarSenha email={eu.email} fechar={() => setAberto(null)} />}
           {aberto === 'dados' && <MeusDados eu={eu} fechar={() => setAberto(null)} saiu={saiu} />}
@@ -552,15 +552,18 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
   );
 }
 
-/** Os termos mudaram desde o último aceite: a conta continua funcionando, e o
+/** Os termos mudaram desde o último aceite, ou a conta (de professor, criada
+ *  pela linha de comando) ainda não aceitou nenhum: a conta continua funcionando, e o
  *  aviso fica no topo até a pessoa ler e aceitar. */
-function TermosNovos({ aceitou }: { aceitou: () => void }) {
+function TermosNovos({ primeira, aceitou }: { primeira: boolean; aceitou: () => void }) {
   const [aceito, setAceito] = useState(false);
   const { indo, erro, enviar } = useEnvio();
   return (
     <section className="tm-secao-dentro tm-termos-novos">
-      <h2 className="tm-h2">Os termos de uso mudaram</h2>
-      <p className="pn-texto-2">Leia a versão nova dos termos e da política de privacidade. Suas turmas e entregas continuam como estão.</p>
+      <h2 className="tm-h2">{primeira ? 'Termos de uso' : 'Os termos de uso mudaram'}</h2>
+      <p className="pn-texto-2">
+        {primeira ? 'Leia os termos e a política de privacidade deste servidor.' : 'Leia a versão nova dos termos e da política de privacidade. Suas turmas e entregas continuam como estão.'}
+      </p>
       <form
         className="tm-form-curto"
         onSubmit={enviar(async () => {

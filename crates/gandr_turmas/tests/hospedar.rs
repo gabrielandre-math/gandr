@@ -473,6 +473,8 @@ fn termos_novos_ficam_pendentes() {
     )
     .silencioso();
     let (_, eu) = bruno.conta(&s2, "GET", "eu", None);
+    // já aceitou uma versão antes: o aviso diz que os termos mudaram
+    assert_eq!(valor(&eu, &["termos_nunca"]).logico(), Some(false));
     assert_eq!(
         valor(&eu, &["termos_pendentes"]).logico(),
         Some(true),
