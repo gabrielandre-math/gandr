@@ -1,0 +1,64 @@
+name: Teste do instalador (rascunho)
+on:
+  push:
+    branches: [instalador-windows-sp7yx2]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  testar:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Usar o app e o comando já compilados
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51215168400 -n gandr-app-windows-x86_64 -D app
+          gh run download 51164055564 -n gandr-windows-x86_64.zip -D cli
+          $exe = (Get-ChildItem -Recurse app -Filter *.exe | Select-Object -First 1).FullName
+          7z x -y "-oextraido" $exe | Out-Null
+          $rel = "desktop/src-tauri/target/x86_64-pc-windows-msvc/release"
+          New-Item -ItemType Directory -Force $rel, desktop/instalador/bin, web/dist | Out-Null
+          Copy-Item extraido/gandr-ide.exe $rel
+          Expand-Archive cli/gandr-windows-x86_64.zip cli/x
+          Copy-Item cli/x/gandr.exe desktop/instalador/bin/
+          Set-Content web/dist/index.html x
+          npm --prefix web/ui install --no-save --no-audit --no-fund --ignore-scripts @tauri-apps/cli@2.13.1 2>&1 | Select-Object -Last 2
+      - name: Empacotar
+        shell: pwsh
+        working-directory: desktop/src-tauri
+        run: |
+          $t = "../../web/ui/node_modules/.bin/tauri.ps1"
+          $b = "target/x86_64-pc-windows-msvc/release/bundle/nsis"
+          '{"version":"0.9.9"}' | Set-Content velha.json
+          & $t bundle --target x86_64-pc-windows-msvc -b nsis -c ../instalador/windows.json -c velha.json 2>&1 | Select-Object -Last 4
+          & $t bundle --target x86_64-pc-windows-msvc -b nsis -c ../instalador/windows.json -c ../instalador/sem-internet.json 2>&1 | Select-Object -Last 4
+          Move-Item $b/Gandr_1.0.0_x64-setup.exe $b/sem-internet.exe
+          & $t bundle --target x86_64-pc-windows-msvc -b nsis -c ../instalador/windows.json 2>&1 | Select-Object -Last 4
+          Get-ChildItem $b | ForEach-Object { "$($_.Name) $([math]::Round($_.Length/1MB,1)) MB" }
+      - name: Testar
+        shell: pwsh
+        run: |
+          $b = "desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis"
+          ./desktop/instalador/testar.ps1 -Instalador $b/Gandr_1.0.0_x64-setup.exe -Anterior $b/Gandr_0.9.9_x64-setup.exe -SemInternet $b/sem-internet.exe -Capturas capturas
+      - name: Medidas das janelas por escala
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -Namespace M -Name G -MemberDefinition '[DllImport("gdi32",CharSet=CharSet.Unicode)] public static extern IntPtr CreateFontW(int h,int w,int e,int o,int p,uint i,uint u,uint s,uint c,uint q,uint a,uint l,uint f,string n);[DllImport("gdi32")] public static extern IntPtr SelectObject(IntPtr d,IntPtr o);[DllImport("gdi32",CharSet=CharSet.Unicode)] public static extern bool GetTextExtentPoint32W(IntPtr d,string s,int n,out System.Drawing.Size z);[DllImport("user32")] public static extern IntPtr GetDC(IntPtr h);' -ReferencedAssemblies System.Drawing.Primitives,System.Runtime.InteropServices
+          $d=[M.G]::GetDC(0); $a="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+          foreach($dpi in 96,120,144,168,192){ $f=[M.G]::CreateFontW(-[math]::Round(8*$dpi/72),0,0,0,400,0,0,0,1,0,0,0,0,"MS Shell Dlg"); [void][M.G]::SelectObject($d,$f); $z=[System.Drawing.Size]::new(0,0); [void][M.G]::GetTextExtentPoint32W($d,$a,52,[ref]$z); $x=[math]::Floor(($z.Width/26+1)/2); "$dpi base $x x $($z.Height): lateral $([math]::Round(109*$x/4)) x $([math]::Round(193*$z.Height/8)), cabecalho $([math]::Round(100*$x/4)) x $([math]::Round(35*$z.Height/8))" }
+      - name: Capturas no branch de trabalho
+        if: always()
+        shell: bash
+        run: |
+          git config user.name gabrielandre-math
+          git config user.email 60861872+gabrielandre-math@users.noreply.github.com
+          mkdir -p rascunho && rm -rf rascunho/* && cp capturas/*.png rascunho/ 2>/dev/null || true
+          git add -f rascunho && git commit -qm "Capturas de rascunho [skip ci]" && git push -q
