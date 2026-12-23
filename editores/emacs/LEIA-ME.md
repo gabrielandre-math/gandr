@@ -72,6 +72,6 @@ O caminho usual é o MELPA: um pull request ao `melpa/melpa` com a receita
             :files ("editores/emacs/gandr-mode.el"))
 ```
 
-Antes, o projeto precisa de uma licença (o MELPA exige uma licença livre no
-cabeçalho do arquivo) e o arquivo deve passar no `package-lint` e no
+O MELPA pede uma licença livre no cabeçalho do arquivo, que já está lá (MPL
+2.0). Antes de enviar, o arquivo deve passar no `package-lint` e no
 `checkdoc`. Nada disso foi enviado.

@@ -3,6 +3,7 @@
   "displayName": "Gandr",
   "description": "Suporte à linguagem Gandr: realce, servidor de linguagem, depurador, testes e painel de memória.",
   "version": "0.1.0",
+  "license": "MPL-2.0",
   "publisher": "gabrielandre-math",
   "private": true,
   "icon": "media/icone.png",
@@ -434,7 +435,7 @@
   },
   "scripts": {
     "verificar": "node --check extension.js && node --check lib/painel-memoria.js && node --check lib/painel-explicacao.js && node --check lib/trechos.js && node --check lib/testes.js && node --check media/memoria.js && node lib/trechos.teste.js",
-    "empacotar": "vsce package --skip-license"
+    "empacotar": "vsce package"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"

@@ -4,6 +4,7 @@ description = "Tradução de programas Gandr para Python 3 e JavaScript, com mó
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

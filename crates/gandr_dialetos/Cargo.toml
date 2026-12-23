@@ -4,6 +4,7 @@ description = "Dialetos do Gandr: traduz programas VisuAlg, Portugol Studio e De
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

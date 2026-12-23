@@ -201,4 +201,4 @@ Para testar sem empacotar, abra esta pasta no VS Code e aperte F5 (Executar exte
 
 ## Licença
 
-A licença do Gandr ainda não foi definida. Veja o `LEIA-ME.md` da pasta `editores/` do repositório.
+[MPL 2.0](https://github.com/gabrielandre-math/gandr/blob/main/LICENSE). Copyright (c) 2026 Gabriel André de Lima Silva.

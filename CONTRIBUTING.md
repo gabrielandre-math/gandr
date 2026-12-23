@@ -16,7 +16,9 @@ Uma falha de segurança vai pelo caminho particular do [SECURITY.md](SECURITY.md
 
 ## Quer mandar uma mudança?
 
-A licença do projeto ainda não foi escolhida. Por isso, converse numa issue antes de enviar código ou texto.
+Para uma mudança grande, abra uma issue antes, para conversar.
+
+O que você envia entra pela mesma licença do projeto: a [MPL 2.0](LICENSE) no código, e a [CC BY-SA 4.0](docs/livro/LICENSE) no livro e nos exercícios. Mande só o que é seu, ou o que tem uma licença que permita, e diga de onde veio.
 
 Você precisa do [Rust](https://www.rust-lang.org/pt-BR/tools/install) estável. Para mexer no editor, também do Node 20 ou mais novo. O CI roda estes três passos, e a mudança só entra com todos passando:
 

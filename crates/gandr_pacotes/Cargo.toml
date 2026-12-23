@@ -4,6 +4,7 @@ description = "Pacotes do Gandr: manifesto pacote.toml, trava, vers√µes, resolu√
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

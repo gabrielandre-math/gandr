@@ -5,7 +5,8 @@
     "copyright": "© 2026 Gabriel André de Lima Silva",
     "fileAssociations": [],
     "resources": {
-      "../instalador/bin/gandr.exe": "bin/gandr.exe"
+      "../instalador/bin/gandr.exe": "bin/gandr.exe",
+      "../instalador/bin/licencas.txt": "licencas.txt"
     },
     "windows": {
       "allowDowngrades": true,

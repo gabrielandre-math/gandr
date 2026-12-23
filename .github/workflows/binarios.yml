@@ -60,12 +60,14 @@ jobs:
         env:
           RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
+      - name: Avisos das bibliotecas de outros autores
+        run: node licencas/gerar.mjs gandr ${{ matrix.alvo }} licencas.txt
       - name: Empacotar (Linux e macOS)
         if: runner.os != 'Windows'
         run: |
           mkdir pacote
           cp target/${{ matrix.alvo }}/release/${{ matrix.arquivo }} pacote/
-          cp README.md pacote/
+          cp README.md LICENSE licencas.txt pacote/
           cp -r exemplos pacote/
           tar -czf ${{ matrix.pacote }} -C pacote .
       - name: Empacotar (Windows)
@@ -74,7 +76,7 @@ jobs:
         run: |
           New-Item -ItemType Directory pacote | Out-Null
           Copy-Item target/${{ matrix.alvo }}/release/${{ matrix.arquivo }} pacote/
-          Copy-Item README.md pacote/
+          Copy-Item README.md, LICENSE, licencas.txt pacote/
           Copy-Item -Recurse exemplos pacote/
           Compress-Archive -Path pacote/* -DestinationPath ${{ matrix.pacote }}
       - name: Guardar artefato

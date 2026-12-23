@@ -4,6 +4,7 @@ description = "Diagramas gerados a partir do código Gandr: classes UML e fluxog
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

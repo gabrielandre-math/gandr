@@ -15,6 +15,7 @@ on:
       - "desktop/**"
       - "web/**"
       - "crates/**"
+      - "licencas/**"
       - ".github/workflows/instaladores.yml"
   workflow_dispatch:
   workflow_call:
@@ -62,11 +63,16 @@ jobs:
       - name: Montar a interface
         shell: bash
         run: sh web/montar.sh
+      - name: Avisos das bibliotecas de outros autores
+        shell: bash
+        run: |
+          mkdir -p desktop/instalador/bin
+          node licencas/gerar.mjs app ${{ matrix.alvo }} desktop/instalador/bin/licencas.txt
       - name: Montar os instaladores (Linux e macOS)
         if: runner.os != 'Windows'
         shell: bash
         working-directory: desktop/src-tauri
-        run: ../../web/ui/node_modules/.bin/tauri build --target ${{ matrix.alvo }}
+        run: ../../web/ui/node_modules/.bin/tauri build --target ${{ matrix.alvo }} --config ../instalador/avisos.json
       # Sem uma assinatura inteira, mesmo a local ("-" no tauri.conf.json), o macOS
       # diz que o app baixado está danificado e só oferece a Lixeira.
       - name: Conferir a assinatura local e abrir o app (macOS)
@@ -90,7 +96,6 @@ jobs:
           RUSTFLAGS: -C target-feature=+crt-static
         run: |
           cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
-          mkdir -p desktop/instalador/bin
           cp target/${{ matrix.alvo }}/release/gandr.exe desktop/instalador/bin/
           cd desktop/src-tauri
           ../../web/ui/node_modules/.bin/tauri build --no-bundle --target ${{ matrix.alvo }}
@@ -110,7 +115,7 @@ jobs:
           mv $nsis/*.exe montados/sem-internet.exe
           empacotar -b nsis -c ../instalador/windows.json
           mv $nsis/*.exe montados/normal.exe
-          empacotar -b msi
+          empacotar -b msi -c ../instalador/avisos.json
       - name: Instalar, abrir, atualizar e desinstalar (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

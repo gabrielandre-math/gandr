@@ -8,6 +8,7 @@ exclude = ["desktop"]
 version = "1.0.0"
 edition = "2021"
 authors = ["Gabriel André de Lima Silva"]
+license = "MPL-2.0"
 repository = "https://github.com/gabrielandre-math/gandr"
 
 # `panic = "unwind"`: um defeito interno vira o erro E3099 em português e o
