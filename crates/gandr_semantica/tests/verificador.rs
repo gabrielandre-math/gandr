@@ -70,7 +70,7 @@ fn inferencia_basica() {
     );
     assert_eq!(
         tipo_global("função f(a: inteiro) { retorna a * 2; }", "f").to_string(),
-        "função(inteiro): inteiro"
+        "funcao(inteiro): inteiro"
     );
     assert_eq!(
         tipo_global("var d = {\"a\": 1};\nescreva(d);", "d").to_string(),

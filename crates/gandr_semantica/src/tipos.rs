@@ -173,7 +173,7 @@ impl fmt::Display for Tipo {
                 _ => write!(f, "{t}?"),
             },
             Tipo::Funcao(p, r) => {
-                write!(f, "função(")?;
+                write!(f, "funcao(")?;
                 for (i, t) in p.iter().enumerate() {
                     if i > 0 {
                         write!(f, ", ")?;

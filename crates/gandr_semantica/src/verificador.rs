@@ -450,6 +450,21 @@ fn resolver_com(subst: &[Option<Tipo>], t: &Tipo) -> Tipo {
     }
 }
 
+/// O tipo (já resolvido) usa a variável de tipo `v` em algum lugar?
+fn contem_var(t: &Tipo, v: u32) -> bool {
+    match t {
+        Tipo::Var(w) => *w == v,
+        Tipo::Vetor(t) | Tipo::Opcional(t) | Tipo::Conjunto(t) | Tipo::Tarefa(t) => {
+            contem_var(t, v)
+        }
+        Tipo::Dicionario(k, x) => contem_var(k, v) || contem_var(x, v),
+        Tipo::Tupla(ts) => ts.iter().any(|t| contem_var(t, v)),
+        Tipo::Funcao(ps, r) => ps.iter().any(|t| contem_var(t, v)) || contem_var(r, v),
+        Tipo::Objeto(c) => c.args.iter().any(|t| contem_var(t, v)),
+        _ => false,
+    }
+}
+
 fn receptor_de(t: &Tipo) -> Option<Receptor> {
     Some(match t {
         Tipo::Texto => Receptor::Texto,
@@ -709,7 +724,14 @@ impl<'c> Verificador<'c> {
         let b = self.res(b);
         match (&a, &b) {
             (Tipo::Var(v), t) | (t, Tipo::Var(v)) => {
-                self.ligar(*v, t.clone());
+                // `v.adicionar(v)`: o tipo de `v` teria de conter ele mesmo, sem
+                // fim; os elementos ficam `qualquer`, como em `v: qualquer[]`
+                let t = if a != b && contem_var(t, *v) {
+                    Tipo::Qualquer
+                } else {
+                    t.clone()
+                };
+                self.ligar(*v, t);
                 true
             }
             (Tipo::Qualquer | Tipo::Erro | Tipo::Nunca, _)
