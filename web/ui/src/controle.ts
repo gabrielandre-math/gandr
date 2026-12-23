@@ -990,8 +990,28 @@ export function abrirSimbolos(modo: 'arquivo' | 'projeto') {
   definir({ simbolos: modo, paleta: false });
 }
 
+/** Os arquivos como estavam na execução que escreveu a saída mostrada (null: nenhuma). */
+let codigoDaSaida: Map<string, string> | null = null;
+
+/** Os arquivos de dados ficam de fora: o próprio programa pode gravar neles. */
+const programasDe = (p: Projeto) => p.arquivos.filter((a) => !GP().ehDados(a.nome));
+
+function saidaEhDe(p: Projeto | null) {
+  codigoDaSaida = p && new Map(programasDe(p).map((a) => [a.nome, a.texto]));
+  if (ler().saidaAntiga) definir({ saidaAntiga: false });
+}
+
+function conferirSaida() {
+  const p = atual();
+  if (!codigoDaSaida || !p || ler().rodando) return;
+  const programas = programasDe(p);
+  const antiga = programas.length !== codigoDaSaida.size || programas.some((a) => codigoDaSaida!.get(a.nome) !== a.texto);
+  if (antiga !== ler().saidaAntiga) definir({ saidaAntiga: antiga });
+}
+
 function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
   versaoCodigo++;
+  conferirSaida();
   agendarVerificacao(o.troca ? 0 : undefined);
   salvarDepois();
   if (o.mudou && ler().bigO.medidaDe && !ler().bigO.desatualizado) definir((st) => ({ bigO: { ...st.bigO, desatualizado: true } }));
@@ -1339,7 +1359,8 @@ export async function executar() {
   const entrada = ler().entrada;
   mostrarAba('Saida');
   saidaDoPrograma.limpar();
-  definir((s) => ({ saidaVersao: saidaDoPrograma.versao, caixaErro: null, execucaoId: s.execucaoId + 1 }));
+  saidaEhDe(p);
+  definir((s) => ({ saidaVersao: saidaDoPrograma.versao, caixaErro: null, saidaAvisos: [], execucaoId: s.execucaoId + 1 }));
   definirRodando(true, 'Executando...');
   arquivosDaExecucao = [];
   const inicio = performance.now();
@@ -1355,7 +1376,10 @@ export async function executar() {
       definir({ caixaErro: caixaDeExecucao(r) });
       definirRodando(false, `O programa parou com um erro (${tempo(ms)}).`, 'ruim');
     } else {
-      if (saidaDoPrograma.vazio) saidaDoPrograma.escrever('(o programa não escreveu nada)');
+      if (saidaDoPrograma.vazio) {
+        saidaDoPrograma.escrever('(o programa não escreveu nada)');
+        void avisarLinhasSemEfeito(p);
+      }
       const linhas = saidaDoPrograma.linhas;
       definirRodando(false, `Terminou sem erros em ${tempo(ms)}${linhas > 1 ? `, ${linhas.toLocaleString('pt-BR')} linhas` : ''}.`, 'bom');
     }
@@ -1376,13 +1400,32 @@ export async function executar() {
   }
 }
 
+/** O programa rodou e não escreveu nada: as linhas que calculam um valor e o jogam fora costumam ser o motivo. */
+async function avisarLinhasSemEfeito(p: Projeto) {
+  const id = ler().execucaoId;
+  try {
+    const ds: Diagnostico[] = await auxiliar.chamar('verificarProjeto', GP().paraVm(p));
+    if (ler().execucaoId === id) definir({ saidaAvisos: ds.filter((d) => d.codigo === 'W0117' && d.linha).slice(0, 3) });
+  } catch {
+    // sem a verificação, a aba Problemas continua mostrando o aviso
+  }
+}
+
+/** O botão Corrigir do aviso: leva à linha e abre as correções dela. */
+export function corrigirNaLinha(d: Diagnostico) {
+  if (!d.linha) return;
+  irPara(d.linha, d.coluna || 1, undefined, d.arquivo);
+  setTimeout(() => ed.corrigirAqui(), 60);
+}
+
 function tempo(ms: number) {
   return ms < 10000 ? `${ms} ms` : `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
 }
 
 export function limparSaida() {
   definirSaida([]);
-  definir({ caixaErro: null });
+  saidaEhDe(null);
+  definir({ caixaErro: null, saidaAvisos: [] });
 }
 
 export function parar() {
@@ -1549,6 +1592,8 @@ export async function passoAPasso() {
       return;
     }
     limparMemoria();
+    saidaEhDe(p);
+    definir({ saidaAvisos: [] });
     definirSaida(r.saida ? [{ tipo: 'saida', texto: r.saida }] : []);
     definir({ caixaErro: r.erro ? caixaDeExecucao(r) : null });
     marcarErroDeExecucao(r);
