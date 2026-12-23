@@ -10,12 +10,48 @@ export type { AoPedaco };
 let decodificador: TextDecoder | null = null;
 const decodificar = (bytes: Uint8Array) => (decodificador ??= new TextDecoder()).decode(bytes);
 
+/** Quanto do gandr.wasm já chegou, de 0 a 100. Só na internet lenta dá tempo de ver. */
+export const baixando: { avisar: (parte: number) => void } = { avisar: () => {} };
+
+/**
+ * Na primeira visita, o gandr.wasm que está chegando já fica para o uso sem internet: o offline.js acha a cópia, confere
+ * a soma e não baixa os mesmos megabytes de novo (e apaga esta caixa depois).
+ */
+function guardarParaDepois(r: Response) {
+  if (!('caches' in window) || !navigator.serviceWorker || navigator.serviceWorker.controller) return;
+  const copia = r.clone();
+  void caches.open('gandr-editor-visita').then((c) => c.put('gandr.wasm', copia)).catch(() => undefined); // sem espaço: baixa depois
+}
+
+/** O gandr.wasm em pedaços, contando o que chega (o tamanho aberto vem escrito no index.html). */
+async function baixarWasm(): Promise<Response> {
+  const r = await fetch('gandr.wasm');
+  const total = Number(document.querySelector('meta[name=gandr-tamanho]')?.getAttribute('content')) || 0;
+  if (!r.ok || !r.body || !total) return r;
+  guardarParaDepois(r);
+  let chegou = 0;
+  let dito = -1;
+  const leitor = r.body.getReader();
+  const corpo = new ReadableStream<Uint8Array>({
+    async pull(saida) {
+      const { done, value } = await leitor.read();
+      if (done) return saida.close();
+      chegou += value.length;
+      const parte = Math.min(100, Math.floor((chegou / total) * 100));
+      if (parte !== dito) baixando.avisar((dito = parte));
+      saida.enqueue(value);
+    },
+    cancel: (motivo) => leitor.cancel(motivo),
+  });
+  return new Response(corpo, { headers: { 'Content-Type': 'application/wasm' } });
+}
+
 let moduloWasm: WebAssembly.Module | null = null;
 const moduloPronto = (async () => {
   if (NATIVO) return;
   try {
-    if (WebAssembly.compileStreaming) moduloWasm = await WebAssembly.compileStreaming(fetch('gandr.wasm'));
-    else moduloWasm = await WebAssembly.compile(await (await fetch('gandr.wasm')).arrayBuffer());
+    if (WebAssembly.compileStreaming) moduloWasm = await WebAssembly.compileStreaming(baixarWasm());
+    else moduloWasm = await WebAssembly.compile(await (await baixarWasm()).arrayBuffer());
   } catch {
     try {
       moduloWasm = await WebAssembly.compile(await (await fetch('gandr.wasm')).arrayBuffer());

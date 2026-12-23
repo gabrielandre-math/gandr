@@ -39,6 +39,10 @@ fi
 npm --prefix "$aqui/ui" run build
 
 cp "$wasm" "$dist/gandr.wasm"
+# o tamanho, para o editor mostrar quanto já baixou
+tamanho=$(wc -c < "$dist/gandr.wasm" | tr -d ' ')
+sed "s/<meta name=\"gandr-tamanho\" content=\"[0-9]*\"/<meta name=\"gandr-tamanho\" content=\"$tamanho\"/" "$dist/index.html" > "$dist/index.novo"
+mv "$dist/index.novo" "$dist/index.html"
 cp "$aqui/desenhos.js" \
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/chamadas.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
    "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
@@ -70,6 +74,5 @@ node "$raiz/licencas/gerar.mjs" web - "$dist/licencas.txt"
 # o editor funciona sem internet depois da primeira visita
 node "$aqui/offline.mjs" "$dist"
 
-tamanho=$(wc -c < "$dist/gandr.wasm" | tr -d ' ')
 echo "pronto: $dist (gandr.wasm com $tamanho bytes)"
 echo "para abrir: python3 \"$aqui/servir.py\"  e visite http://localhost:8000/"

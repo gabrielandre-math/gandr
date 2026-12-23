@@ -2,7 +2,9 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="gandr-tamanho" content="0">
+  <meta name="theme-color" content="#ece9e2">
   <title>gandr. editor</title>
   <meta name="claude:search" content="Editor da linguagem de programação Gandr no navegador. Escreve-se o código com realce e diagnósticos, roda-se o programa, vê-se a memória passo a passo com setas entre variáveis e objetos, desenham-se diagramas e resolvem-se exercícios. Visual claro ou escuro de ferramenta de código, parecido com um IDE leve.">
   <meta name="description" content="Editor do Gandr no navegador: escreva, rode, veja a memória passo a passo e resolva exercícios.">
@@ -28,6 +30,33 @@
       }
     } catch (_) { document.documentElement.dataset.familia = 'gandr'; }
   </script>
+  <script>
+    // O editor não abriu: diz o motivo em vez de ficar "carregando" para sempre. Escrito sem nada novo da
+    // linguagem, para rodar também no navegador velho.
+    (function () {
+      function avisar(titulo, texto) {
+        var raiz = document.getElementById('raiz');
+        if (!raiz || !raiz.querySelector('.partida')) return;
+        raiz.innerHTML = '<div class="partida" role="alert"><span class="logo">gandr<span class="ponto">.</span></span><strong></strong><span class="partida-texto"></span><button type="button" class="bt">Tentar de novo</button></div>';
+        raiz.querySelector('strong').textContent = titulo;
+        raiz.querySelector('.partida-texto').textContent = texto;
+        raiz.querySelector('button').onclick = function () { location.reload(); };
+      }
+      function velho() {
+        avisar('Este navegador é antigo para o editor', 'Atualize o navegador ou abra este endereço em outro: Chrome ou Edge 96, Firefox 79, Safari 15 (iPhone com iOS 15), ou mais novo.');
+      }
+      window.gandrVelho = velho;
+      window.gandrSemRede = function () {
+        avisar('O editor não terminou de baixar', 'A internet caiu ou está muito lenta. O seu código guardado neste navegador não se perdeu.');
+      };
+      var antigo = !('noModule' in document.createElement('script')) || typeof WebAssembly !== 'object' || typeof Worker !== 'function' || typeof BigInt !== 'function';
+      if (antigo) document.addEventListener('DOMContentLoaded', velho);
+      window.addEventListener('error', function (e) {
+        // só o que impede de começar: o app.js com uma sintaxe que o navegador não conhece
+        if (/app\.js/.test(e.filename || '') && e.error instanceof SyntaxError) velho();
+      });
+    })();
+  </script>
   <!-- módulos de apoio, os mesmos que os testes no Node carregam -->
   <script src="chamadas.js"></script>
   <script src="projeto.js"></script>
@@ -44,6 +73,6 @@
     </div>
   </div>
   <noscript>O editor do Gandr precisa de JavaScript.</noscript>
-  <script type="module" src="/src/main.tsx"></script>
+  <script type="module" src="/src/main.tsx" onerror="window.gandrSemRede()"></script>
 </body>
 </html>

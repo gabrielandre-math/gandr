@@ -1,7 +1,7 @@
 // O editor sem internet, do lado da página: liga o offline.js e cuida da troca
 // de versão (as regras estão no começo de web/offline.js).
 import { NATIVO } from './nativo';
-import { definir } from './estado';
+import { definir, ler, useEstado } from './estado';
 
 let registro: ServiceWorkerRegistration | null = null;
 /** A página já respondeu a um toque ou a uma tecla: não dá mais para recarregar sem pedir. */
@@ -72,6 +72,17 @@ async function conferirVersao() {
   versaoPronta();
 }
 
+/** O Gandr terminou de carregar (ou desistiu). */
+const carregou = () =>
+  new Promise<void>((pronto) => {
+    if (ler().carga !== 'carregando') return pronto();
+    const parar = useEstado.subscribe((s) => {
+      if (s.carga === 'carregando') return;
+      parar();
+      pronto();
+    });
+  });
+
 export function ligarSemInternet() {
   const rede = () => definir({ semInternet: !navigator.onLine });
   addEventListener('online', rede);
@@ -86,8 +97,9 @@ export function ligarSemInternet() {
     trocouFora = true;
     definir({ versaoNova: true });
   });
-  void navigator.serviceWorker
-    .register('offline.js', { updateViaCache: 'none' })
+  // a primeira cópia espera o Gandr carregar: na internet lenta ela dobrava o tempo até poder rodar
+  void (tinha ? Promise.resolve() : carregou())
+    .then(() => navigator.serviceWorker.register('offline.js', { updateViaCache: 'none' }))
     .then((r) => {
       registro = r;
       if (r.waiting && navigator.serviceWorker.controller) return versaoPronta();
