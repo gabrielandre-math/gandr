@@ -1,0 +1,4 @@
+[1, 2, 3]
+{"a": true, "b": null}
+{"nome": "Ana", "nota": 9.5}
+"aspas \" dentro"

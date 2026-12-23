@@ -1,0 +1,17 @@
+#nivel estruturas
+// Busca linear, binária (iterativa e recursiva) e por interpolação.
+importar tudo como alg de algoritmos;
+
+var o = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
+escreva(alg.buscaLinear(o, 7), alg.buscaLinear(o, 4), alg.buscaLinear(["a", "b"], "b"));
+escreva(alg.buscaBinaria(o, 25), alg.buscaBinaria(o, 0), alg.buscaBinaria(o, 32));
+escreva(alg.buscaBinariaRecursiva(o, 1), alg.buscaBinariaRecursiva(o, 31), alg.buscaBinariaRecursiva(o, 14));
+escreva(alg.buscaPorInterpolacao(o, 13), alg.buscaPorInterpolacao(o, 6), alg.buscaPorInterpolacao([5, 5, 5], 5));
+var palavras = ["ave", "casa", "luz", "mar", "sol"];
+escreva(alg.buscaBinaria(palavras, "mar"), alg.buscaBinaria(palavras, "rio"));
+// comparações: a linear olha um a um, a binária descarta metade a cada passo
+var ml = medir { alg.buscaLinear(o, 29); };
+var mb = medir { alg.buscaBinaria(o, 29); };
+escreva(ml.comparacoes > mb.comparacoes);
+var vazio: inteiro[] = [];
+escreva(alg.buscaBinaria(vazio, 1), alg.buscaLinear(vazio, 1));

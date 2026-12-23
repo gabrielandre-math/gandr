@@ -1,0 +1,6 @@
+#nivel poo
+importar matematica;
+escreva(matematica.raiz(81));
+escreva(matematica.piso(3.7));
+escreva(matematica.teto(3.2));
+escreva(matematica.absoluto(-5));

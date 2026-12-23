@@ -1,0 +1,7 @@
+#nivel poo
+interface Saudacao { saudar(): texto { retorna "olá"; } }
+interface Cumprimento { saudar(): texto { retorna "bom dia"; } }
+classe Pessoa implementa Saudacao, Cumprimento {
+    saudar(): texto { retorna "olá, bom dia"; }
+}
+escreva(novo Pessoa().saudar());

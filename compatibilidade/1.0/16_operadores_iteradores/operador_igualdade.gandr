@@ -1,0 +1,12 @@
+#nivel poo
+classe Dinheiro {
+    centavos: inteiro;
+    construtor(c: inteiro) { isto.centavos = c; }
+    operador ==(o: Dinheiro): logico { retorna isto.centavos == o.centavos; }
+}
+escreva(novo Dinheiro(150) == novo Dinheiro(150));
+escreva(novo Dinheiro(150) != novo Dinheiro(100));
+var lista = [novo Dinheiro(1), novo Dinheiro(2)];
+escreva(lista.contem(novo Dinheiro(2)));
+escreva(lista.indice(novo Dinheiro(2)));
+escreva([novo Dinheiro(5), novo Dinheiro(5)].contar(novo Dinheiro(5)));

@@ -1,0 +1,6 @@
+escreva(1.0 / 3);
+escreva(1e20, 1e-7);
+escreva(raiz(2.0));
+escreva(arredondar(2.5), arredondar(3.14159, casas: 3));
+escreva(formatar(1234.5, casas: 2), formatar(2.0 / 3, casas: 4));
+escreva(absoluto(-3), absoluto(-2.5), potencia(2, 0.5));

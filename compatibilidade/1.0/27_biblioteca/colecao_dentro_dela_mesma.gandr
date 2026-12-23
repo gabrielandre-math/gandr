@@ -1,0 +1,13 @@
+// Uma coleção sem tipo escrito que recebe a si mesma: os elementos viram `qualquer`.
+var v = [];
+v.adicionar(v);
+v.adicionar(5);
+escreva(v.tamanho(), v);
+var d = {};
+d["eu"] = d;
+escreva(d.tamanho(), d);
+var c = [];
+c.adicionar([c]);
+escreva(c.tamanho());
+funcao f(x) { retorna f; }
+escreva(tipo de f(1));

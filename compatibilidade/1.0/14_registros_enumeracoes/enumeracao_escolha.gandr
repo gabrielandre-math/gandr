@@ -1,0 +1,14 @@
+#nivel poo
+enumeracao Semaforo { Verde, Amarelo, Vermelho }
+funcao proximo(s: Semaforo): Semaforo {
+    escolha s {
+        caso Verde: retorna Semaforo.Amarelo;
+        caso Amarelo: retorna Semaforo.Vermelho;
+        caso Vermelho: retorna Semaforo.Verde;
+    }
+}
+var s = Semaforo.Verde;
+para i em 1..4 {
+    escreva(s);
+    s = proximo(s);
+}

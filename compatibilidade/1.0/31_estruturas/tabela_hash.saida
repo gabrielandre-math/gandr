@@ -1,0 +1,10 @@
+TabelaHash{um: 10, dois: 2, três: 3} 3 4 0.75
+10 3 0 verdadeiro
+0 [[("um", 10)], [("dois", 2)], [("três", 3)], []]
+verdadeiro falso 2
+8 4 ["um", "quatro", "cinco", "três"] [10, 4, 5, 3]
+um 10
+quatro 4
+cinco 5
+três 3
+20 32 289 2

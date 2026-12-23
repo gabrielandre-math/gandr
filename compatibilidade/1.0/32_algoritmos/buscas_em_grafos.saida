@@ -1,0 +1,8 @@
+["A", "B", "C", "D", "E"]
+["A", "B", "D", "C", "E"]
+["A", "B", "D", "E"] [] ["E"]
+[["A", "B", "C", "D", "E"], ["F", "G"]]
+verdadeiro
+falso [1, 2, 3, 4]
+["x", "y", "z"] [["x", "y", "z", "w"]] falso
+verdadeiro

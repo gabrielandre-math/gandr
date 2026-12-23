@@ -1,0 +1,4 @@
+var x = 5;
+assercao x > 0, "x deve ser positivo";
+assercao x == 5;
+escreva("asserções ok");

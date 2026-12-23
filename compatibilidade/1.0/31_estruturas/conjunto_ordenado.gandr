@@ -1,0 +1,12 @@
+#nivel estruturas
+// Conjunto ordenado sobre uma árvore AVL: sem repetição, sempre em ordem.
+importar { ConjuntoOrdenado } de estruturas;
+
+var c = novo ConjuntoOrdenado<inteiro>();
+para x em [5, 1, 3, 1, 9, 5] { c.adicionar(x); }
+var outro = novo ConjuntoOrdenado<inteiro>();
+para x em [3, 4, 5] { outro.adicionar(x); }
+escreva(c, c.tamanho(), c.contem(3), c.minimo(), c.maximo());
+escreva(c.uniao(outro), c.intersecao(outro), c.diferenca(outro), outro.diferenca(c));
+escreva(c.remover(1), c, c.paraVetor());
+para x em c { escreva(x); }

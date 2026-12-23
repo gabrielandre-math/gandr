@@ -1,0 +1,27 @@
+funcao selecao(v: inteiro[]) {
+    para i de 0 ate tamanho(v) - 2 {
+        var menor = i;
+        para j de i + 1 ate tamanho(v) - 1 {
+            se v[j] < v[menor] { menor = j; }
+        }
+        v[i], v[menor] = v[menor], v[i];
+    }
+}
+funcao insercao(v: inteiro[]) {
+    para i de 1 ate tamanho(v) - 1 {
+        var chave = v[i];
+        var j = i - 1;
+        enquanto j >= 0 e v[j] > chave {
+            v[j + 1] = v[j];
+            j -= 1;
+        }
+        v[j + 1] = chave;
+    }
+}
+var a = [29, 10, 14, 37, 13];
+var b = [29, 10, 14, 37, 13];
+selecao(a);
+insercao(b);
+escreva(a);
+escreva(b);
+escreva(a == b);

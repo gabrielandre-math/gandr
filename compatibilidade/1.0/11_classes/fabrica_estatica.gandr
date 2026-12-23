@@ -1,0 +1,12 @@
+#nivel poo
+classe Cor {
+    r: inteiro;
+    g: inteiro;
+    b: inteiro;
+    construtor(r: inteiro, g: inteiro, b: inteiro) { isto.r = r; isto.g = g; isto.b = b; }
+    estatico preto(): Cor { retorna novo Cor(0, 0, 0); }
+    estatico branco(): Cor { retorna novo Cor(255, 255, 255); }
+    paraTexto(): texto { retorna "rgb(${isto.r}, ${isto.g}, ${isto.b})"; }
+}
+escreva(Cor.preto());
+escreva(Cor.branco());

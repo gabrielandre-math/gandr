@@ -1,0 +1,19 @@
+verdadeiro falso verdadeiro falso verdadeiro
+(1, 2, 3) 0
+{"um": 1, "dois": 2} 2 0
+[1, 3, 5, 8] [1, 3, 5, 8]
+[8, 5, 3, 1]
+["Al", "Bruna", "Cecília", "Davi"] ["Al", "Davi", "Bruna", "Cecília"] ["Bruna", "Al", "Cecília", "Davi"]
+Cecília Al
+9 2
+8 0
+5 1
+nulo nulo
+item a
+item b
+[3, 2, 1] amor ("a", 1)
+3
+[5, 3, 1] verdadeiro falso
+3 verdadeiro falso
+43 3 2.5 3.0
+[1, 2, 3]

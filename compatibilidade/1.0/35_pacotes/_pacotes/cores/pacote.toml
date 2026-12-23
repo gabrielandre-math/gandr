@@ -1,0 +1,8 @@
+[pacote]
+nome = "cores"
+versao = "1.2.0"
+descricao = "Nomes de cores para os exemplos"
+entrada = "cores.gandr"
+
+[dependencias]
+base = { caminho = "../base" }

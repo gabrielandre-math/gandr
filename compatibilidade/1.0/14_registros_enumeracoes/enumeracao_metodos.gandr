@@ -1,0 +1,12 @@
+#nivel poo
+enumeracao Moeda {
+    Real, Dolar, Euro
+    simbolo(): texto {
+        escolha isto {
+            caso Real: retorna "R$";
+            caso Dolar: retorna "US$";
+            caso Euro: retorna "€";
+        }
+    }
+}
+para m em Moeda.valores() { escreva("${m}: ${m.simbolo()}"); }

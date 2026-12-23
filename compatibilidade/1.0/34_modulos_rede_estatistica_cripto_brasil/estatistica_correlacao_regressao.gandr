@@ -1,0 +1,22 @@
+// Covariância, correlação de Pearson e de Spearman, regressão linear simples.
+importar estatistica;
+
+var horas = [1, 2, 3, 4, 5];
+var notas = [2, 4, 5, 4, 5];
+escreva(estatistica.covariancia(horas, notas), estatistica.covariancia(horas, notas, verdadeiro));
+escreva(estatistica.correlacao(horas, notas), estatistica.spearman(horas, notas));
+escreva(estatistica.postos([10, 20, 20, 30]), estatistica.postos([3, 1, 2]));
+var r = estatistica.regressao(horas, notas);
+escreva(r);
+escreva(estatistica.inclinacao(horas, notas), estatistica.intercepto(horas, notas), estatistica.determinacao(horas, notas));
+escreva(estatistica.prever(horas, notas, 6), estatistica.prever(horas, notas, 0));
+// relação perfeita e relação inversa
+escreva(estatistica.correlacao([1, 2, 3], [2, 4, 6]), estatistica.correlacao([1, 2, 3], [3, 2, 1]));
+escreva(estatistica.spearman([1, 2, 3, 4], [1, 4, 9, 16]));
+escreva(estatistica.zEscore(9, 5, 2), estatistica.zEscores([1, 2, 3]));
+escreva(estatistica.normalizar([10, 15, 20]), estatistica.padronizar([1, 2, 3]));
+tente {
+    estatistica.correlacao([1, 2, 3], [1, 2]);
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}

@@ -1,0 +1,9 @@
+// Métodos de inteiro e real da seção 11.2.
+escreva(7.arredondarParaBaixo(), 7.arredondarParaCima(), 7.truncar(), 1234.arredondar(-2), 1250.arredondar(-2));
+escreva(1234.formatar(), 1234.formatar(2), 16.raiz(), 2.potencia(10));
+escreva(12.mdc(18), 4.mmc(6), 0.mmc(5), 5.eFinito(), 5.eNaN());
+escreva(15.limitar(0, 10), (-3).limitar(0, 10), 2.5.limitar(0.0, 1.0));
+importar matematica;
+var inf = matematica.infinito;
+escreva(2.0.raiz(), 2.0.potencia(0.5), inf.eFinito(), (inf - inf).eNaN(), 1.5.eFinito());
+escreva(2.5.paraBinario(), 0.1.paraBinario().tamanho() > 10, 255.5.paraHexadecimal(), (-0.75).paraBinario());

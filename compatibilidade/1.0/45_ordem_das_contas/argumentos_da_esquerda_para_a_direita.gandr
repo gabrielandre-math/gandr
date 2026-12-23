@@ -1,0 +1,38 @@
+// quem lê a entrada ou muda uma variável roda na ordem em que está escrito
+var total = 0;
+funcao prox(): inteiro {
+    total += 1;
+    retorna total;
+}
+funcao junta(a: inteiro, b: inteiro, c: inteiro): texto {
+    retorna "${a} ${b} ${c}";
+}
+funcao fib(n: inteiro): inteiro {
+    se n < 2 { retorna n; }
+    retorna fib(n - 1) + fib(n - 2);
+}
+classe Compra {
+    valor: inteiro;
+    mes: inteiro;
+    construtor(valor: inteiro, mes: inteiro) {
+        isto.valor = valor;
+        isto.mes = mes;
+    }
+    soma(x: inteiro, y: inteiro): inteiro {
+        retorna x * 10 + y + isto.mes;
+    }
+}
+escreva(leia.inteiro() - leia.inteiro());
+var c = novo Compra(leia.inteiro(), leia.inteiro());
+escreva(c.valor, c.mes);
+escreva(junta(prox(), prox(), prox()));
+escreva(c.soma(prox(), prox()));
+escreva(total * 10 + prox());
+var v = [prox(), prox(), prox()];
+escreva(v, maximo(prox(), prox()), "${prox()}-${prox()}");
+v[prox() - 14] = prox();
+v[0] += prox();
+total += prox();
+escreva(v, total);
+se prox() < prox() { escreva("na ordem"); }
+escreva(fib(15));

@@ -1,0 +1,9 @@
+funcao ePar(n: inteiro): logico {
+    se n == 0 { retorna verdadeiro; }
+    retorna eImpar(n - 1);
+}
+funcao eImpar(n: inteiro): logico {
+    se n == 0 { retorna falso; }
+    retorna ePar(n - 1);
+}
+escreva(ePar(10), eImpar(7), ePar(3));

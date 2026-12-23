@@ -1,0 +1,9 @@
+#nivel poo
+funcao f(): inteiro {
+    tente {
+        retorna 1;
+    } finalmente {
+        escreva("limpando antes de retornar");
+    }
+}
+escreva(f());

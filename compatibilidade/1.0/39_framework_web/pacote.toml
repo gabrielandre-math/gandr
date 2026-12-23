@@ -1,0 +1,7 @@
+# Programas que usam o pacote web (pacotes/web) sem rede, por app.simular.
+[pacote]
+nome = "conformidade-web"
+versao = "0.1.0"
+
+[dependencias]
+web = { caminho = "../../pacotes/web" }

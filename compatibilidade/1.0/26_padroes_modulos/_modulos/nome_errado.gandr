@@ -1,0 +1,3 @@
+modulo outro_nome;
+
+exportar funcao oi(): texto { retorna "oi"; }

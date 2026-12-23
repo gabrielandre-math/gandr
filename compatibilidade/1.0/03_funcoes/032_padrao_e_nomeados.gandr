@@ -1,0 +1,11 @@
+substituir funcao somar(a: inteiro, b: inteiro = 0): inteiro {
+    retorna a + b;
+}
+escreva(somar(5));
+escreva(somar(5, 3));
+escreva(somar(b: 3, a: 2));
+funcao apresentar(nome: texto, cumprimento: texto = "Olá", pontuacao: texto = "!"): texto {
+    retorna cumprimento + ", " + nome + pontuacao;
+}
+escreva(apresentar("Duda"));
+escreva(apresentar("Duda", pontuacao: "."));

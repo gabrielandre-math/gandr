@@ -1,0 +1,23 @@
+vetor.ordenarPor(chave: funcao(T): U): vazio (método de vetor)
+  Ordena o próprio vetor pelo resultado da função (estável): pessoas.ordenarPor(p => p.idade).
+texto.corresponde(expressao: qualquer): logico (método de texto)
+  Verdadeiro se o texto inteiro corresponde ao padrão (texto da regex ou regex).
+regex(expressao: texto, opcoes: texto = nulo): Regex (função)
+  Expressão regular. Opções: i (ignora maiúsculas), m (^ e $ em cada linha), s (o ponto pega quebra de linha). Aceita classes [a-z], \d \w \s \b, quantificadores gulosos e preguiçosos (*?), grupos (...), grupos nomeados (?<nome>...) e alternativas a|b. regex("a+", "i") é o mesmo valor que o literal r/a+/i.
+regex.substituirTodos(alvo: texto, novo_texto: qualquer): texto (método de regex)
+  O texto com cada correspondência trocada ($1 e $<nome> no novo texto, ou uma função).
+data.formatar(modelo: texto = nulo): texto (método de data)
+  A data no modelo: dd, mm, aaaa, aa, hh, mi, ss, mmmm (nome do mês), mmm, dddd (nome do dia), ddd. Padrão "dd/mm/aaaa hh:mi:ss".
+duracao.formatar(): texto (método de duracao)
+  A duração como relógio: "01:30:00" (com dias: "2d 01:30:00").
+fracao.misto(): texto (método de fracao)
+  Como número misto: 7/4 dá "1 3/4".
+arquivo.lerLinha(): texto? (método de arquivo)
+  A próxima linha (sem a quebra), ou nulo no fim do arquivo.
+dicionario.obter(chave: K, se_ausente: V = nulo): V? (método de dicionario)
+  O valor da chave, ou `se_ausente` se ela não existir (nulo se omitido; com `se_ausente`, o resultado não é opcional).
+aleatorioEntre(minimo: inteiro, maximo: inteiro): inteiro (função)
+  Inteiro sorteado entre mínimo e máximo, incluindo os dois (nome da Delégua para aleatório.inteiro).
+tempo (módulo padrão)
+  Use depois de importar: importar { agora } de tempo, ou importar tempo e escreva tempo.agora.
+  Conteúdo: agora, milissegundos, dormir, data, hora, dataHora, criarData, lerData, duracao, cronometro, fusos, nomeDoMes, nomeDoDia, meses, diasDaSemana, eBissexto, diasNoMes

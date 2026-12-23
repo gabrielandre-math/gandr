@@ -1,0 +1,11 @@
+funcao fatorial(n: inteiro): inteiro {
+    se n <= 1 { retorna 1; }
+    retorna n * fatorial(n - 1);
+}
+funcao fib(n: inteiro): inteiro {
+    se n < 2 { retorna n; }
+    retorna fib(n - 1) + fib(n - 2);
+}
+escreva(fatorial(0), fatorial(5), fatorial(20));
+para i de 0 ate 10 { escreva(fib(i), fim: " "); }
+escreva();

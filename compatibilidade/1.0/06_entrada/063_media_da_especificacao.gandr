@@ -1,0 +1,9 @@
+#nivel algoritmos1
+
+var n = leia.inteiro("Quantos números? ");
+var soma = 0;
+para i de 1 ate n {
+    var x = leia.inteiro("Número ${i}: ");
+    soma += x;
+}
+escreva("Média: ${formatar(real(soma) / n, casas: 2)}");

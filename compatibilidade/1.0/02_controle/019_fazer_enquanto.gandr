@@ -1,0 +1,10 @@
+var n = 0;
+fazer {
+    n += 3;
+} enquanto n < 10;
+escreva(n);
+var executou = 0;
+fazer {
+    executou += 1;
+} enquanto falso;
+escreva(executou);

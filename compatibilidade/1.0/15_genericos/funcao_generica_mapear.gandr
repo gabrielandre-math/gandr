@@ -1,0 +1,8 @@
+#nivel poo
+funcao transformar<T, R>(v: T[], f: (T) => R): R[] {
+    var r: R[] = [];
+    para x em v { r.adicionar(f(x)); }
+    retorna r;
+}
+escreva(transformar([1, 2, 3], funcao(x: inteiro): texto { retorna "#${x}"; }));
+escreva(transformar(["a", "bb"], funcao(s: texto): inteiro { retorna s.tamanho(); }));

@@ -1,0 +1,62 @@
+// Padrão Observador: a estação avisa quem se inscreveu quando a temperatura muda.
+#nivel poo
+
+interface Observador<T> {
+    atualizar(valor: T);
+}
+
+classe Assunto<T> {
+    privado observadores: Observador<T>[] = [];
+    inscrever(o: Observador<T>) { isto.observadores.adicionar(o); }
+    cancelar(o: Observador<T>) {
+        var restantes: Observador<T>[] = [];
+        para x em isto.observadores {
+            se nao mesmo(x, o) { restantes.adicionar(x); }
+        }
+        isto.observadores = restantes;
+    }
+    protegido notificar(valor: T) {
+        para o em isto.observadores { o.atualizar(valor); }
+    }
+}
+
+classe EstacaoMeteorologica herda Assunto<real> {
+    privado _temperatura: real = 0;
+    obter temperatura: real { retorna isto._temperatura; }
+    definir temperatura(v: real) {
+        isto._temperatura = v;
+        isto.notificar(v);
+    }
+}
+
+classe Painel implementa Observador<real> {
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+    atualizar(valor: real) { escreva("[${isto.nome}] agora: ${valor} °C"); }
+}
+
+classe AlertaDeCalor implementa Observador<real> {
+    privado limite: real;
+    construtor(limite: real) { isto.limite = limite; }
+    atualizar(valor: real) {
+        se valor > isto.limite { escreva("ALERTA: ${valor} °C passou de ${isto.limite} °C"); }
+    }
+}
+
+classe Historico implementa Observador<real> {
+    leituras: real[] = [];
+    atualizar(valor: real) { isto.leituras.adicionar(valor); }
+}
+
+var estacao = novo EstacaoMeteorologica();
+var painel = novo Painel("sala");
+var historico = novo Historico();
+estacao.inscrever(painel);
+estacao.inscrever(novo AlertaDeCalor(35));
+estacao.inscrever(historico);
+
+estacao.temperatura = 28;
+estacao.temperatura = 37.5;
+estacao.cancelar(painel);
+estacao.temperatura = 31;
+escreva("Leituras guardadas: ${historico.leituras}");

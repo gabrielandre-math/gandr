@@ -1,0 +1,28 @@
+// Funções globais da seção 11.1 e os apelidos da Delégua.
+escreva(logico(1), logico(0), logico("sim"), logico("Não"), logico("verdadeiro"));
+escreva(tupla([1, 2, 3]), tupla([]).tamanho());
+var d = dicionario([("um", 1), ("dois", 2)]);
+var vazio: dicionario<texto, inteiro> = dicionario();
+escreva(d, d["dois"], vazio.tamanho());
+var v = [5, 3, 8, 1];
+escreva(ordenar(v), v);
+escreva(ordenar(v, (a, b) => b - a));
+var nomes = ["Bruna", "Al", "Cecília", "Davi"];
+escreva(ordenado(nomes), ordenado(nomes, chave: n => n.tamanho()), nomes);
+escreva(maximo(nomes, chave: n => n.tamanho()), minimo(nomes, chave: n => n.tamanho()));
+escreva(maximo(3, 9, 4), minimo([7, 2, 5]));
+escreva(encontrar(v, x => x > 4), encontrarIndice(v, x => x > 4));
+escreva(encontrarUltimo(v, x => x > 4), encontrarUltimoIndice(v, x => x > 4));
+escreva(encontrar(v, x => x > 100), encontrarIndice(v, x => x > 100));
+paraCada(["a", "b"], funcao(x: texto) { escreva("item", x); });
+escreva(inverter([1, 2, 3]), inverter("roma"), inverter((1, "a")));
+escreva(tamanho(conjunto([1, 2, 2, 3])));
+// apelidos da Delégua
+escreva(filtrarPor(v, x => x % 2 == 1), incluido(v, 8), incluido(v, 2));
+escreva(primeiroEmCondicao(v, x => x < 4), todosEmCondicao(v, x => x > 0), todosEmCondicao(v, x => x > 1));
+escreva(longo("42") + 1, longo(3.9), numero("2,5"), numero(3));
+var sorteios = conjunto([]);
+para i de 1 ate 200 {
+    sorteios.adicionar(aleatorioEntre(1, 3));
+}
+escreva(ordenado(sorteios.paraVetor()));

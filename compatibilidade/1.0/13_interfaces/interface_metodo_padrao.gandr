@@ -1,0 +1,17 @@
+#nivel poo
+interface Saudavel {
+    nome(): texto;
+    padrao saudar(): texto { retorna "Olá, ${isto.nome()}!"; }
+}
+classe Pessoa implementa Saudavel {
+    privado n: texto;
+    construtor(n: texto) { isto.n = n; }
+    nome(): texto { retorna isto.n; }
+}
+classe Robo implementa Saudavel {
+    nome(): texto { retorna "R2"; }
+    @sobrescreve
+    saudar(): texto { retorna "BIP. ${isto.nome()}."; }
+}
+escreva(novo Pessoa("Duda").saudar());
+escreva(novo Robo().saudar());

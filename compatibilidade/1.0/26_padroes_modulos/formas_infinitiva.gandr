@@ -1,0 +1,15 @@
+#formas infinitiva
+funcao dobro(x: inteiro): inteiro {
+    retornar x * 2;
+}
+
+para i de 1 ate 4 {
+    se i == 2 { continuar; }
+    escreva(dobro(i));
+}
+
+tentar {
+    escreva(dobro(8));
+} pegar (falha: Erro) {
+    escreva(falha.mensagem);
+}

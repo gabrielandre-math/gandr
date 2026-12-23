@@ -1,0 +1,22 @@
+// CSV, YAML simples e TOML.
+importar formatos;
+registro Linha { nome: texto, nota: real; }
+escreva(formatos.csv([Linha("Ana", 7.5), Linha("Silva, Bia", 9.0), Linha("Caio \"C\"", 10.0)]));
+escreva(formatos.csv([["x", "y"], ["1", "2"]], separador: ";"));
+var csv = "nome,nota\nAna,7.5\n\"Silva, Bia\",9\n";
+escreva(formatos.lerCsv(csv));
+var tabela = formatos.lerCsv(csv, cabecalho: verdadeiro, numeros: verdadeiro);
+escreva(tabela, tabela[1]["nota"] + 1);
+
+var web: dicionario<texto, qualquer> = {"porta": 8080, "ativo": verdadeiro};
+var config: dicionario<texto, qualquer> = {"nome": "Gandr", "versão": 1, "autores": ["Ana", "Bia"], "web": web};
+var y = formatos.yaml(config);
+escreva(y);
+escreva(formatos.lerYaml(y) == formatos.lerJson(formatos.json(config)));
+var yaml_lido = formatos.lerYaml("# configuração\nnome: Gandr\nlista: [1, 2, três]\npessoas:\n  - nome: Ana\n    idade: 20\n  - nome: Bia\ntexto: \"com: dois pontos\"\nvazio:\n");
+escreva(yaml_lido);
+
+var t = formatos.toml(config);
+escreva(t);
+escreva(formatos.lerToml(t));
+escreva(formatos.lerToml("título = \"G\" # comentário\n[[livros]]\nnome = 'um'\n[[livros]]\nnome = \"dois\"\nanos = [2025, 2026]\n[a.b]\nc = 1.5\n"));

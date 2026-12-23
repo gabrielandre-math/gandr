@@ -1,0 +1,60 @@
+// Imagens: operações de processamento (cada uma devolve uma imagem nova).
+importar imagens;
+
+var img = imagens.deMatriz([
+    [(10, 20, 30), (200, 100, 50), (255, 255, 255)],
+    [(0, 0, 0), (100, 150, 200), (60, 60, 60)]
+]);
+escreva(img.tonsDeCinza().cinzas());
+escreva(img.negativo().obter(0, 0));
+escreva(img.brilho(100).obter(1, 0), img.brilho(-50).obter(0, 0));
+escreva(img.contraste(2).obter(1, 1));
+escreva(img.limiarizar().cinzas(), img.limiarizar(50).cinzas());
+escreva(img.espelharHorizontal().cinzas());
+escreva(img.espelharVertical().cinzas());
+escreva(img.girar90().cinzas());
+escreva(img.girar90(-1).cinzas());
+escreva(img.girar90(2).cinzas() == img.espelharHorizontal().espelharVertical().cinzas());
+escreva(img.recortar(1, 0, 2, 2).cinzas());
+
+// redimensionar: vizinho mais próximo e bilinear
+var g = imagens.deMatriz([[0, 255], [255, 0]]);
+escreva(g.redimensionar(4, 4).cinzas());
+escreva(g.redimensionar(4, 4, "bilinear").cinzas());
+escreva(g.redimensionar(1, 1, "bilinear").cinzas());
+
+// convolução com núcleos prontos e próprios
+var degrau = imagens.deMatriz([[0, 0, 0, 255, 255, 255], [0, 0, 0, 255, 255, 255], [0, 0, 0, 255, 255, 255]]);
+escreva(degrau.desfocar().cinzas()[1]);
+escreva(degrau.nitidez().cinzas()[1]);
+escreva(degrau.bordas().cinzas()[1]);
+escreva(degrau.convoluir(imagens.nucleo("sobelX")).cinzas()[1]);
+escreva(degrau.convoluir([[0, 0, 0], [0, 0, 1], [0, 0, 0]]).cinzas()[1]);
+escreva(imagens.nucleo("desfoque")[0]);
+
+// histograma
+var h = degrau.histograma();
+escreva(h.tamanho(), h[0], h[255]);
+escreva(img.histograma("vermelho")[255], img.histograma("azul")[200]);
+
+// desenho: linha, retângulo, círculo e balde de tinta
+var tela = imagens.Imagem(9, 9, "branco");
+tela.retangulo(0, 0, 9, 9, "preto");
+tela.linha(0, 0, 8, 8, "preto");
+tela.circulo(4, 4, 3, "preto");
+tela.preencher(1, 6, "cinza");
+tela.retangulo(6, 1, 2, 2, "preto", verdadeiro);
+escreva(tela.limiarizar(200).paraTexto("pbm"));
+var disco = imagens.Imagem(7, 7, "branco");
+disco.circulo(3, 3, 2, "preto", verdadeiro);
+escreva(disco.paraTexto("pbm"));
+
+// polígono vazado e cheio, e linha grossa
+var tri = imagens.Imagem(7, 5, "branco");
+tri.poligono([(0, 4), (3, 0), (6, 4)], "preto");
+escreva(tri.paraTexto("pbm"));
+var cheio = imagens.Imagem(7, 5, "branco");
+cheio.poligono([(0, 4), (3, 0), (6, 4)], "preto", verdadeiro);
+cheio.linha(0, 0, 6, 0, (255, 0, 0, 128), 3);
+escreva(cheio.paraTexto("pbm"));
+escreva(cheio.obter(0, 0), cheio.obter(3, 1));

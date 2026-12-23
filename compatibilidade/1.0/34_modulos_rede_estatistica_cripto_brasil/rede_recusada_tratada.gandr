@@ -1,0 +1,24 @@
+// Sem rede (corretor, testes, editor web), as funções que conectam falham
+// com E3064, e o programa pode tratar a falha.
+importar rede;
+
+tente {
+    rede.obter("http://localhost:8080/");
+} pegue (erro: Erro) {
+    escreva("obter:", erro.mensagem);
+}
+tente {
+    rede.conectar("localhost", 7000);
+} pegue (erro: Erro) {
+    escreva("conectar:", erro.mensagem);
+}
+tente {
+    rede.ouvir(0);
+} pegue (erro: Erro) {
+    escreva("ouvir:", erro.mensagem);
+}
+tente {
+    rede.enviar("https://exemplo.com/api", {"a": 1});
+} pegue (erro: Erro) {
+    escreva("enviar:", erro.mensagem);
+}

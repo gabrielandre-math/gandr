@@ -1,0 +1,38 @@
+// `se var` e `enquanto var` também são desvios: a recursão abaixo tem caso base
+// (o nó nulo) e não recebe a dica de recursão sem caso base.
+#nivel estruturas
+classe No {
+    valor: inteiro;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
+
+    construtor(valor: inteiro) {
+        isto.valor = valor;
+    }
+}
+
+funcao emOrdem(n: No?, saida: texto[]) {
+    se var no = n {
+        emOrdem(no.esquerda, saida);
+        saida.adicionar(texto(no.valor));
+        emOrdem(no.direita, saida);
+    }
+}
+
+funcao ultimoADireita(n: No?): inteiro {
+    var atual = n;
+    enquanto var no = atual {
+        se no.direita == nulo {
+            retorna no.valor;
+        }
+        atual = no.direita;
+    }
+    retorna -1;
+}
+
+var r = novo No(2);
+r.esquerda = novo No(1);
+r.direita = novo No(3);
+var s: texto[] = [];
+emOrdem(r, s);
+escreva(s.juntar(" "), ultimoADireita(r));

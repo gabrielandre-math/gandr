@@ -1,0 +1,19 @@
+http exemplo.com 8080 /busca/aluno
+nome=Ana%20Maria&turma=3 topo {"nome": "Ana Maria", "turma": "3"}
+443 /
+::1
+a%20b%26c%2F%C3%A7%3F a b cç
+q=gandr%20br&p%C3%A1gina=2
+200 ok
+201 criado
+204 sem conteúdo
+301 movido permanentemente
+404 não encontrado
+418 sou um bule de chá
+500 erro interno do servidor
+503 serviço indisponível
+299 sucesso
+999 código desconhecido
+falso falso
+a URL "exemplo.com/sem/esquema" não é válida: falta o esquema (http:// ou https://)
+a URL "http://exemplo.com:99999/" não é válida: a porta "99999" não é um número de 0 a 65535

@@ -1,0 +1,18 @@
+#nivel poo
+classe abstrata Forma { abstrato area(): real; }
+classe Circulo herda Forma {
+    r: real;
+    construtor(r: real) { isto.r = r; }
+    @sobrescreve
+    area(): real { retorna 3 * isto.r * isto.r; }
+}
+classe Quadrado herda Forma {
+    l: real;
+    construtor(l: real) { isto.l = l; }
+    @sobrescreve
+    area(): real { retorna isto.l * isto.l; }
+}
+var formas: Forma[] = [novo Circulo(1), novo Quadrado(2)];
+para f em formas {
+    escreva("${refletir(f).nome}: ${f.area()}");
+}
