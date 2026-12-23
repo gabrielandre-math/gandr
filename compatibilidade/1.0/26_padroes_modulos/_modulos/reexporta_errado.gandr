@@ -1,0 +1,3 @@
+exportar { lado, perimetro } de "formas_base";
+exportar { raiz } de matematica;
+exportar { sumido };

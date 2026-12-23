@@ -1,0 +1,14 @@
+importar aleatorio;
+aleatorio.semente(42);
+var a = [aleatorio.inteiro(1, 100), aleatorio.inteiro(1, 100), aleatorio.inteiro(1, 100)];
+aleatorio.semente(42);
+var b = [aleatorio.inteiro(1, 100), aleatorio.inteiro(1, 100), aleatorio.inteiro(1, 100)];
+escreva(a == b);
+var dentro = verdadeiro;
+para i em 0..200 {
+    var x = aleatorio.inteiro(1, 6);
+    se x < 1 ou x > 6 { dentro = falso; }
+    var r = aleatorio.real();
+    se r < 0 ou r >= 1 { dentro = falso; }
+}
+escreva(dentro);

@@ -1,0 +1,5 @@
+Pilha
+  ✓ empilhar aumenta o tamanho
+  ✓ soma (1, 2, 3)
+  ✓ soma (2, 2, 4)
+funções com @teste só rodam em `gandr testar`

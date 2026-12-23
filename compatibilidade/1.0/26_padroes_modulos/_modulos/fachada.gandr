@@ -1,0 +1,12 @@
+#nivel poo
+modulo fachada;
+
+// passa adiante nomes de outro módulo, com ou sem outro nome
+exportar { area, Quadrado } de "formas_base";
+exportar { perimetro como contorno } de "formas_base";
+
+funcao versao(): texto {
+    retorna "1.0";
+}
+const AUTOR = "turma";
+exportar { versao, AUTOR como autoria };

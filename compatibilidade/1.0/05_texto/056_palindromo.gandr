@@ -1,0 +1,10 @@
+funcao ePalindromo(frase: texto): logico {
+    var limpo = "";
+    para cada c em frase.minusculo().semAcentos() {
+        se c.eLetra() { limpo += texto(c); }
+    }
+    retorna limpo == limpo.inverter();
+}
+escreva(ePalindromo("Socorram-me, subi no ônibus em Marrocos"));
+escreva(ePalindromo("A base do teto desaba"));
+escreva(ePalindromo("Gandr"));

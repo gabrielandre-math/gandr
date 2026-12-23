@@ -1,0 +1,8 @@
+#nivel poo
+classe No { valor: inteiro = 1; }
+var n: No? = nulo;
+tente {
+    escreva(n!.valor);
+} pegue (erro: ErroDeNulo) {
+    escreva("nulo pego");
+}

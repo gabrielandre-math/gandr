@@ -1,0 +1,25 @@
+   produto       preço  estoque  ativo
+0  Caneta          2.5      100  verdadeiro
+1  Lápis; preto    1.0     nulo  falso
+2  Caderno        15.9       30  verdadeiro
+{"produto": "texto", "preço": "real", "estoque": "inteiro", "ativo": "lógico"}
+produto,preço,estoque,ativo
+Caneta,2.5,100,verdadeiro
+Lápis; preto,1.0,,falso
+Caderno,15.9,30,verdadeiro
+
+(3, 4) 1
+[
+  {
+    "produto": "Caneta",
+    "preço": 2.5,
+    "estoque": 100,
+    "ativo": true
+  }
+]
+["Caneta", "Lápis; preto", "Caderno"]
+   a  b
+0  1  x
+1  2  nulo
+2  3  z
+{"a": 0, "b": 1}

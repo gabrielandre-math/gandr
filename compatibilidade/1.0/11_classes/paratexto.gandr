@@ -1,0 +1,12 @@
+#nivel poo
+classe Fracao {
+    num: inteiro;
+    den: inteiro;
+    construtor(num: inteiro, den: inteiro) { isto.num = num; isto.den = den; }
+    paraTexto(): texto { retorna "${isto.num}/${isto.den}"; }
+}
+var f = novo Fracao(3, 4);
+escreva(f);
+escreva("metade de ${f}");
+escreva(texto(f) + "!");
+escreva([novo Fracao(1, 2), novo Fracao(2, 3)]);

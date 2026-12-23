@@ -1,0 +1,27 @@
+// Projeto com módulos: rode com `gandr executar exemplos/poo/escola/principal.gandr`.
+#nivel poo
+importar { Professor } de "_escola/modelos/pessoa";
+importar { Turma } de "_escola/turma";
+importar formatos;
+
+var turma = novo Turma("POO-2027", novo Professor("Marta", "POO"));
+turma.matricular(["Ana", "Bruno", "Carla"]);
+
+var notas = [[9.0, 8.5], [6.0, 4.0], [10.0, 11.0]];
+var i = 0;
+para estudante em turma {
+    para n em notas[i] {
+        tente {
+            estudante.lancar(n);
+        } pegue (erro: ErroDeValor) {
+            escreva("Nota ignorada para ${estudante.nome}: ${erro.mensagem}");
+        }
+    }
+    i += 1;
+}
+
+escreva("Turma ${turma.codigo} com ${turma.professor}");
+para estudante em turma {
+    escreva("  ${estudante}: média ${estudante.media()}");
+}
+escreva(formatos.json(["Ana", "Bruno", "Carla"]));

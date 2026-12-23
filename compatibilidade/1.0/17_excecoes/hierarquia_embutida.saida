@@ -1,0 +1,4 @@
+ErroDeValor: é Erro? verdadeiro, é ErroDeValor? verdadeiro
+ErroDeIndice: é Erro? verdadeiro, é ErroDeValor? falso
+ErroAritmetico: é Erro? verdadeiro, é ErroDeValor? falso
+ErroNaoImplementado: é Erro? verdadeiro, é ErroDeValor? falso

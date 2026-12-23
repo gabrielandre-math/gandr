@@ -1,0 +1,14 @@
+#nivel poo
+classe Pedido {
+    estatico total: inteiro = 0;
+    numero: inteiro;
+    construtor() {
+        Pedido.total += 1;
+        isto.numero = Pedido.total;
+    }
+}
+var a = novo Pedido();
+var b = novo Pedido();
+var c = novo Pedido();
+escreva("${a.numero} ${b.numero} ${c.numero}");
+escreva(Pedido.total);

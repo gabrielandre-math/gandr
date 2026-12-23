@@ -1,0 +1,36 @@
+// A versão com o tipo mais próximo vence, como no C#.
+classe Animal {
+}
+classe Cachorro herda Animal {
+}
+classe Filhote herda Cachorro {
+}
+
+classe Veterinario {
+    atender(a: Animal): texto {
+        retorna "animal";
+    }
+    atender(c: Cachorro): texto {
+        retorna "cachorro";
+    }
+    medir(x: real): texto {
+        retorna "real";
+    }
+    medir(x: inteiro): texto {
+        retorna "inteiro";
+    }
+    medir(x: qualquer): texto {
+        retorna "qualquer";
+    }
+}
+
+var v = novo Veterinario();
+escreva(v.atender(novo Animal()));
+escreva(v.atender(novo Cachorro()));
+escreva(v.atender(novo Filhote()));
+var a: Animal = novo Cachorro();
+// a escolha usa o tipo declarado, como no C#
+escreva(v.atender(a));
+escreva(v.medir(1));
+escreva(v.medir(1.0));
+escreva(v.medir("um"));

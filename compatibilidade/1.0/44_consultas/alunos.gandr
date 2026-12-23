@@ -1,0 +1,35 @@
+classe Aluno {
+    nome: texto;
+    turma: texto;
+    nota: real;
+
+    construtor(nome: texto, turma: texto, nota: real) {
+        isto.nome = nome;
+        isto.turma = turma;
+        isto.nota = nota;
+    }
+}
+
+var alunos = [
+    novo Aluno("Ana", "A", 9.5),
+    novo Aluno("Bruno", "B", 6.0),
+    novo Aluno("Carla", "A", 7.5),
+    novo Aluno("Davi", "B", 8.0),
+    novo Aluno("Eva", "A", 5.5)
+];
+
+var aprovados = alunos
+    .filtrar(a => a.nota >= 7)
+    .ordenadoPorDecrescente(a => a.nota)
+    .mapear(a => a.nome);
+escreva(aprovados);
+
+var porTurma = alunos.agruparPor(a => a.turma);
+para cada turma em porTurma.chaves() {
+    var notas = porTurma[turma].mapear(a => a.nota);
+    escreva(turma, notas.media());
+}
+
+escreva(alunos.maximoPor(a => a.nota).nome);
+escreva(alunos.contarQuando(a => a.nota < 7), "abaixo de 7");
+escreva(alunos.mapear(a => a.turma).distintos());

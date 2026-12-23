@@ -1,0 +1,16 @@
+#nivel poo
+classe Matriz {
+    privado dados: real[];
+    privado colunas: inteiro;
+    construtor(l: inteiro, c: inteiro) {
+        isto.colunas = c;
+        isto.dados = [];
+        para i em 0..(l * c) { isto.dados.adicionar(0); }
+    }
+    operador [](i: inteiro): real { retorna isto.dados[i]; }
+    operador []=(i: inteiro, v: real) { isto.dados[i] = v; }
+}
+var m = novo Matriz(2, 2);
+m[3] = 7.5;
+m[0] = 1;
+escreva(m[0] + m[3]);

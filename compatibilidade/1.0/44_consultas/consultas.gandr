@@ -1,0 +1,24 @@
+var v: inteiro[] = [5, 3, 8, 3, 1, 8, 2];
+escreva(v.distintos());
+escreva(v.ordenadoPor(x => x));
+escreva(v.ordenadoPorDecrescente(x => x));
+escreva(v);
+escreva(v.pegar(3), v.pular(5), v.pegar(99));
+escreva(v.pegarEnquanto(x => x > 2), v.pularEnquanto(x => x > 2));
+escreva(v.contarQuando(x => x % 2 == 0));
+escreva(v.uniao([9, 1]), v.intersecao([8, 1, 7]), v.exceto([3, 8]));
+var nomes: texto[] = ["ana", "bia", "caio", "davi", "eva"];
+escreva(nomes.agruparPor(n => tamanho(n)));
+escreva(nomes.distintosPor(n => tamanho(n)));
+escreva(nomes.maximoPor(n => tamanho(n)), nomes.minimoPor(n => tamanho(n)));
+escreva(nomes.paraDicionario(n => n, n => tamanho(n)));
+escreva(nomes.mapearEAchatar(n => [n, n]).pegar(4));
+var m: inteiro[][] = [[1, 2], [3], []];
+escreva(m.achatar());
+var d: dicionario<texto, texto> = nomes.paraDicionario(n => n);
+escreva(d["bia"]);
+tente {
+    escreva(["a", "b", "a"].paraDicionario(n => n));
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}

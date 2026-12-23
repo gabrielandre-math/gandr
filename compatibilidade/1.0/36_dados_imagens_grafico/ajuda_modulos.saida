@@ -1,0 +1,31 @@
+dados (módulo padrão)
+  Use depois de importar: importar { tabela } de dados, ou importar dados e escreva dados.tabela.
+  Conteúdo: tabela, serie, lerCsv, deCsv, lerJson, deJson, concatenar
+dados.tabela(origem: qualquer = nulo, colunas: texto[] = nulo): Tabela (função)
+  Tabela de dados com colunas tipadas. A origem é um dicionário de colunas ({"nome": ["Ana", "Bia"], "nota": [8.5, 7]}), um vetor de registros (dicionários, registros ou objetos) ou um vetor de linhas (vetores) com `colunas`. Sem origem, uma tabela vazia.
+  Do módulo `dados`: importar { tabela } de dados
+tabela.agrupar(colunas: qualquer): Agrupamento (método de tabela)
+  Agrupa as linhas pelo valor de uma coluna (ou de várias). Depois use soma(), média(), contagem(), mínimo(), máximo(), mediana() ou agregar(regras).
+agrupamento.agregar(regras: dicionario<texto, qualquer>): Tabela (método de agrupamento)
+  Tabela com uma linha por grupo e as agregações pedidas por coluna: agregar({"nota": "média", "idade": ["mínimo", "máximo"]}). Com mais de uma por coluna, o nome vira coluna_agregação.
+serie.media(): real (método de serie)
+  A média dos valores não ausentes.
+imagens (módulo padrão)
+  Use depois de importar: importar { Imagem } de imagens, ou importar imagens e escreva imagens.Imagem.
+  Conteúdo: Imagem, ler, deTexto, deMatriz, cor, cores, nucleo
+imagens.Imagem(largura: inteiro, altura: inteiro, cor: qualquer = nulo): Imagem (função)
+  Imagem nova, toda da cor dada (preto se omitida). A cor é um nome ("azul"), um texto "#rrggbb", uma tupla (r, g, b) ou (r, g, b, a), um inteiro de 0 a 255 (cinza) ou uma cor de imagens.cor.
+  Do módulo `imagens`: importar { Imagem } de imagens
+imagem.convoluir(nucleo: real[][]): Imagem (método de imagem)
+  Imagem nova com a convolução pelo núcleo (matriz de lado ímpar); as bordas repetem o pixel da beira.
+cor.misturar(outra: qualquer, proporcao: real = nulo): Cor (método de cor)
+  A mistura com outra cor: proporção 0 é esta, 1 é a outra (0,5 se omitida).
+grafico (módulo padrão)
+  Use depois de importar: importar { Tartaruga } de grafico, ou importar grafico e escreva grafico.Tartaruga.
+  Conteúdo: Tartaruga, Tela, barras, linhas, dispersao, pizza, histograma
+tartaruga.preencher(cor: qualquer, desenho: qualquer): vazio (método de tartaruga)
+  Executa a função `desenho` e preenche com a cor o caminho que ela fez: t.preencher("amarelo", () => { t.circulo(50) }).
+tela.poligono(pontos: qualquer, cor: qualquer = nulo, preenchimento: qualquer = nulo): vazio (método de tela)
+  Um polígono fechado pelos pontos, um vetor de tuplas (x, y).
+figura.serie(nome: texto, a: qualquer, b: qualquer = nulo): Figura (método de figura)
+  Mais uma série: série(nome, valores) nas barras e linhas, série(nome, x, y) nas linhas e na dispersão.

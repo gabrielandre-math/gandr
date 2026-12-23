@@ -1,0 +1,3 @@
+#nivel poo
+importar { incrementar } de "contador";
+exportar funcao dobrarContagem(): inteiro { retorna incrementar() * 2; }

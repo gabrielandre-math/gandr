@@ -1,0 +1,23 @@
+externo: para i de 1 ate 9 {
+    para j de 1 ate 9 {
+        se i * j == 42 {
+            escreva("achei:", i, "x", j);
+            sustar externo;
+        }
+    }
+}
+linhas: para i de 1 ate 4 {
+    para j de 1 ate 4 {
+        se j > i { continua linhas; }
+        escreva(i, j);
+    }
+    escreva("linha inteira", i);
+}
+fora: enquanto verdadeiro {
+    enquanto verdadeiro {
+        para k de 1 ate 3 {
+            se k == 2 { sustar fora; }
+        }
+    }
+}
+escreva("fim");

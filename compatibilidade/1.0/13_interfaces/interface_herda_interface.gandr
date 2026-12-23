@@ -1,0 +1,11 @@
+#nivel poo
+interface Forma { area(): real; }
+interface FormaNomeada herda Forma { nome(): texto; }
+classe Quadrado implementa FormaNomeada {
+    area(): real { retorna 4; }
+    nome(): texto { retorna "quadrado"; }
+}
+var f: Forma = novo Quadrado();
+escreva(f.area());
+var fn: FormaNomeada = novo Quadrado();
+escreva(fn.nome() + " " + texto(fn.area()));

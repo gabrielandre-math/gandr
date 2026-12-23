@@ -1,0 +1,9 @@
+#nivel com-recursao
+// Algoritmos 1 com recursão liberada pelo nível da turma.
+funcao soma(n: inteiro): inteiro {
+    se n == 0 {
+        retorna 0;
+    }
+    retorna n + soma(n - 1);
+}
+escreva(soma(10));

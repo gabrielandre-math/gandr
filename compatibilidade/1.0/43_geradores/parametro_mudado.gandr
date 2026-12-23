@@ -1,0 +1,7 @@
+funcao contagem(n: inteiro): Iteravel<inteiro> {
+    enquanto n > 0 {
+        produzir n;
+        n -= 1;
+    }
+}
+para cada x em contagem(3) { escreva(x); }

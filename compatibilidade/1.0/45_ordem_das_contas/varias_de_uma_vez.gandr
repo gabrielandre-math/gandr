@@ -1,0 +1,15 @@
+// `var a, b = 1, 2` declara as duas no mesmo escopo, no topo e numa função
+funcao meio(v: inteiro[], alvo: inteiro): inteiro {
+    var ini, fim = 0, tamanho(v) - 1;
+    enquanto ini <= fim {
+        var m = (ini + fim) / 2;
+        se v[m] == alvo { retorna m; }
+        se v[m] < alvo { ini = m + 1; } senao { fim = m - 1; }
+    }
+    retorna -1;
+}
+var a, b = 48, 18;
+enquanto b != 0 {
+    a, b = b, a % b;
+}
+escreva(a, b, meio([3, 7, 19, 25, 42], 25), meio([3, 7], 4));

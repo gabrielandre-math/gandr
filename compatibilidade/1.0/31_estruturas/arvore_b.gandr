@@ -1,0 +1,15 @@
+#nivel estruturas
+// Árvore B: nós com várias chaves; o nó cheio se divide e a chave do meio sobe.
+importar { ArvoreB } de estruturas;
+
+var b = novo ArvoreB<inteiro>(3);
+para x em 1..10 {
+    b.inserir(x);
+    escreva(b);
+}
+escreva(b.altura(), b.contem(7), b.contem(11), b.tamanho(), b.emOrdem());
+var b5 = novo ArvoreB<inteiro>(5);
+para x em [10, 20, 5, 6, 12, 30, 7, 17, 3, 4, 2, 1, 6] { b5.inserir(x); }
+escreva(b5, b5.altura(), b5.tamanho());
+escreva(b5.raiz.chaves, b5.raiz.filhos.tamanho(), b5.raiz.folha());
+para x em b5 { escreva(x); }

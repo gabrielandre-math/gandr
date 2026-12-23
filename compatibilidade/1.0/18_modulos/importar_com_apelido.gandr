@@ -1,0 +1,4 @@
+#nivel poo
+importar { areaCirculo como area, Ponto como P } de "_modulos/geometria";
+escreva(area(10));
+escreva(novo P(1, 2).x);

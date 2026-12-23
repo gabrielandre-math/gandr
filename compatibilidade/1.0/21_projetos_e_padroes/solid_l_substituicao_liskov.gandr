@@ -1,0 +1,37 @@
+// L (Substituição de Liskov): onde se espera a classe mãe, qualquer filha
+// precisa funcionar sem surpresas. Um "Quadrado herda Retângulo" quebraria isso
+// (mudar a largura mudaria a altura), então os dois são Formas independentes.
+#nivel poo
+
+classe abstrata Forma {
+    abstrato area(): real;
+    descrever(): texto { retorna "${refletir(isto).nome} com área ${isto.area()}"; }
+}
+
+classe Retangulo herda Forma {
+    largura: real;
+    altura: real;
+    construtor(l: real, a: real) { isto.largura = l; isto.altura = a; }
+    @sobrescreve
+    area(): real { retorna isto.largura * isto.altura; }
+    redimensionado(l: real, a: real): Retangulo { retorna novo Retangulo(l, a); }
+}
+
+classe Quadrado herda Forma {
+    lado: real;
+    construtor(lado: real) { isto.lado = lado; }
+    @sobrescreve
+    area(): real { retorna isto.lado * isto.lado; }
+}
+
+funcao somarAreas(formas: Forma[]): real {
+    var s = 0.0;
+    para f em formas { s += f.area(); }
+    retorna s;
+}
+
+var formas: Forma[] = [novo Retangulo(2, 3), novo Quadrado(4)];
+para f em formas { escreva(f.descrever()); }
+escreva("Soma: ${somarAreas(formas)}");
+var r = novo Retangulo(2, 3).redimensionado(5, 3);
+escreva("Retângulo redimensionado: ${r.area()} (a altura continua ${r.altura})");
