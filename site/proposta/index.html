@@ -42,6 +42,7 @@
     </div>
     <div class="filme filme-frente" aria-hidden="true"><canvas class="pessoa" width="540" height="512"></canvas></div>
 
+    <div class="mundo">
     <div class="codigo codigo-editor" id="codigo-maior" role="img" aria-label="Programa em Gandr com uma função que procura a maior nota da lista 7, 4, 9, 10 e 6."><div class="codigo-faixa"></div><div class="ed-linha"><b>1</b><i class="e-c">#nivel</i> algoritmos2</div><div class="ed-linha"><b>2</b><i class="e-k">funcao</i> <i class="e-f">maior</i><i class="e-p">(</i><em>v</em><i class="e-p">:</i> <i class="e-t">inteiro</i><i class="e-p">[])</i><i class="e-p">:</i> <i class="e-t">inteiro</i> <i class="e-p">{</i></div><div class="ed-linha"><b>3</b>    <i class="e-k">var</i> topo<span class="depois-da-dica"> <i class="e-p">=</i> <em>v</em><i class="e-p">[</i><i class="e-n">0</i><i class="e-p">]</i>;</span></div><div class="ed-linha"><b>4</b>    <i class="e-k">para</i> x <i class="e-k">em</i> <em>v</em> <i class="e-p">{</i></div><div class="ed-linha"><b>5</b>        <i class="e-k">se</i> x <span class="sinal"><i class="e-p">&lt;</i><i class="e-p">&gt;</i></span> topo <i class="e-p">{</i> topo <i class="e-p">=</i> x; <i class="e-p">}</i></div><div class="ed-linha"><b>6</b>    <i class="e-p">}</i></div><div class="ed-linha"><b>7</b>    <i class="e-k">retorna</i> topo;</div><div class="ed-linha"><b>8</b><i class="e-p">}</i></div><div class="ed-linha"><b>9</b></div><div class="ed-linha"><b>10</b><i class="e-k">var</i> notas <i class="e-p">=</i> <i class="e-p">[</i><i class="e-n">7</i>, <i class="e-n">4</i>, <i class="e-n">9</i>, <i class="e-n">10</i>, <i class="e-n">6</i><i class="e-p">]</i>;</div><div class="ed-linha"><b>11</b><i class="e-f">escreva</i><i class="e-p">(</i><i class="e-s">"Maior nota:"</i>, <i class="e-f">maior</i><i class="e-p">(</i>notas<i class="e-p">))</i>;</div></div>
     <div class="mesa-teste" aria-hidden="true">
       <div class="var" data-var="notas"><span class="var-nome">notas</span><span class="celulas"><b>7</b><b>4</b><b>9</b><b>10</b><b>6</b></span></div>
@@ -49,6 +50,7 @@
       <div class="var" data-var="topo"><span class="var-nome">topo</span><span class="historico"></span></div>
       <div class="var var-saida" data-var="saida"><span class="var-nome">saída</span><span class="historico"></span></div>
       <p class="frase"></p>
+    </div>
     </div>
 
     <h2 class="fala fala-editor" data-fala="ed1">Este programa deveria mostrar a maior nota da lista, que é 10. Ele mostrou 4.</h2>
@@ -61,6 +63,16 @@
     <h2 class="fala fala-editor" data-fala="ed2">O programa agora mostra 10. O erro era de lógica, então o Gandr não tinha como avisar.</h2>
 
     <p class="legenda" data-legenda="prova">O Gandr serve pra aprender lógica e conceitos primeiro. As regras do Java você aprende depois, na matéria de Java.</p>
+
+    <!-- no fim da página a câmera volta para o quarto, e este texto aparece aqui -->
+    <div class="casa-texto">
+      <p class="fim-chamada">Para testar, abra o editor e escreva isto:</p>
+      <pre class="fim-codigo"><b>escreva</b>(<i>"Olá, mundo!"</i>);</pre>
+      <p class="heroi-acoes">
+        <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
+        <a class="link" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Ler o livro</a>
+      </p>
+    </div>
 
     <div class="heroi">
       <h1 class="logo-grande" id="logo-heroi"></h1>
@@ -86,13 +98,13 @@
       <h2>Cada objeto tem os próprios valores.</h2>
       <p><code>ana</code> e <code>bia</code> são objetos da classe <code>Aluno</code>, com nomes e notas diferentes. A aba Memória do editor mostra os dois enquanto o programa roda.</p>
     </div>
-    <div class="objetos-grade">
+    <div class="mundo"><div class="objetos-grade">
       <pre class="codigo-fixo" id="codigo-aluno"></pre>
       <div class="objetos-lado">
         <div class="uml" id="uml"></div>
         <div class="memoria" id="memoria" role="img" aria-label="Dois objetos na memória, ana e bia, cada um com nome e notas."></div>
       </div>
-    </div>
+    </div></div>
   </div>
 </section>
 
@@ -103,7 +115,7 @@
       <h2>Quando você erra a escrita, a mensagem mostra o lugar do erro e sugere a correção.</h2>
       <p>O Gandr confere os tipos antes de rodar o programa.</p>
     </div>
-    <div class="erro-codigo" id="erro-codigo"></div>
+    <div class="mundo"><div class="erro-codigo" id="erro-codigo"></div></div>
     <div class="erro-pe">
       <p class="erro-msg" data-erro="msg"></p>
       <p class="erro-dica" data-erro="dica"></p>
@@ -153,10 +165,13 @@
       <h2 class="fala" data-fala="volta3">Na matéria de Java, você troca <code>para cada</code> por <code>for</code>, e <code>escreva</code> por <code>System.out.println</code>.</h2>
       <h2 class="fala" data-fala="volta4">Em C#, você usa <code>foreach</code> no lugar do <code>for</code>.</h2>
     </div>
-    <div class="codigo" id="codigo-volta" role="img" aria-label="O programa que calcula a média de três notas passando de Gandr para Java e depois para C#."></div>
+    <div class="mundo"><div class="codigo" id="codigo-volta" role="img" aria-label="O programa que calcula a média de três notas passando de Gandr para Java e depois para C#."></div></div>
     <div class="lembra" aria-hidden="true">O programa em Gandr<pre id="lembra"></pre></div>
   </div>
 </section>
+
+<!-- De volta ao quarto: esta parte da página usa o palco da tomada -->
+<section class="cena" id="casa" data-tom="noite" style="--telas: 2.7"></section>
 
 <!-- Para quem -->
 <section class="quem" id="quem" data-tom="verde">
@@ -182,12 +197,6 @@
 
 <!-- Fim -->
 <section class="fim" id="fim" data-tom="noite">
-  <p class="fim-chamada">Para testar, abra o editor e escreva isto:</p>
-  <pre class="fim-codigo"><b>escreva</b>(<i>"Olá, mundo!"</i>);</pre>
-  <p class="heroi-acoes">
-    <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
-    <a class="link" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Ler o livro</a>
-  </p>
   <div class="logo-fim" id="logo-fim"></div>
   <footer>
     <p><img src="marcas/brasil.svg" width="21" height="15" alt="Bandeira do Brasil" /> Feito no Brasil por <a href="https://github.com/gabrielandre-math?tab=repositories">Gabriel André</a></p>

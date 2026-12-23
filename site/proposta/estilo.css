@@ -53,11 +53,20 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 
 /* --------------------------------------------------------------- cenas */
 .cena { position: relative; height: calc(var(--telas) * 100vh); height: calc(var(--telas) * 100svh); color: var(--f); }
+/* com o voo ligado, os palcos ficam parados na janela, um sobre o outro, e a rolagem só leva a câmera (o fim de cenas.js) */
+.voo .cena > .palco { position: fixed; left: 0; right: 0; }
+.voo .palco.longe { clip-path: inset(50%); pointer-events: none; }
+.lente, .mundo { position: absolute; inset: 0; }
+.palco.saindo { background: none !important; } .saindo > .lente { background: var(--fundo); }
+.mundo { z-index: 4; transform-origin: 0 0; }
+.veu { position: absolute; z-index: 4; inset: 0 0 auto; height: 36%; background: linear-gradient(var(--fundo) 66%, transparent); pointer-events: none; }
+#portal { position: fixed; left: 0; top: 0; width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 50%; background: var(--ponto); transform: scale(0); pointer-events: none; }
 .palco { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--noite); }
+.cena { --fundo: #161614; } [data-tom='papel'] { --fundo: var(--papel); }
 [data-tom='papel'] > .palco { background: var(--papel); }
 #erro > .palco, #tempo > .palco { background: var(--tinta); }
 
-#ponto { position: fixed; z-index: 15; left: 0; top: 0; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; background: var(--ponto); transform: scale(0); pointer-events: none; will-change: transform; }
+#ponto { position: fixed; z-index: 13; left: 0; top: 0; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; background: var(--ponto); transform: scale(0); pointer-events: none; will-change: transform; }
 
 /* ----------------------------------------------------- a tomada: filme */
 .filme { position: absolute; inset: 0; overflow: hidden; background: #0a0c0b; }
@@ -72,7 +81,6 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .heroi-frase { font-weight: 540; font-size: clamp(22px, 2.35vw, 37px); line-height: 1.18; letter-spacing: -0.024em; max-width: 21em; text-wrap: balance; }
 .heroi-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
 .heroi-pe .heroi-acoes { flex: none; }
-.fim .heroi-acoes { margin-top: 34px; }
 .legenda { z-index: 7; }
 
 .filme video { opacity: 0; } .filme video.pronto { opacity: 1; }
@@ -88,12 +96,17 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .cursor { position: absolute; left: 221px; top: 198px; width: 2px; height: 18px; background: #f4f2ee; animation: pisca 1.06s steps(2, jump-none) infinite; }
 .na-saida { position: absolute; left: 1201px; top: 157px; width: 1px; height: 20px; }
 @keyframes pisca { to { opacity: 0; } }
-.falas, .mesa-teste, .codigo-editor, .fala-editor { z-index: 4; }
+.falas, .fala-editor, .lembra { z-index: 5; }
+.ed-linha { transition: opacity 0.35s; } .codigo-editor.foco .ed-linha:not(.viva) { opacity: 0.22; }
+.casa-texto { position: absolute; z-index: 6; left: var(--lado); right: var(--lado); top: clamp(84px, 13vh, 150px); opacity: 0; visibility: hidden; }
+.casa-texto .fim-codigo { font-size: clamp(20px, 3.5vw, 56px); }
+.casa-texto .heroi-acoes { margin-top: 26px; }
+.em-casa .fala-editor, .em-casa .heroi, .em-casa .legenda { visibility: hidden !important; }
 .falas { position: absolute; left: var(--lado); right: var(--lado); top: clamp(84px, 13vh, 150px); }
 .fala { position: absolute; left: 0; top: 0; max-width: 21em; opacity: 0; font-weight: 620; font-size: clamp(26px, 3.3vw, 50px); line-height: 1.08; letter-spacing: -0.032em; text-wrap: balance; }
 
 .codigo { --lh: 1.72; --rec: 4ch; position: absolute; left: calc(var(--lado) + 3ch); top: 37%; font: 460 min(1.85vw, 3.05vh)/var(--lh) var(--mono); white-space: pre; color: var(--c-pal); }
-.codigo-peca { position: absolute; left: 0; top: 0; will-change: transform; }
+.codigo-peca { position: absolute; left: 0; top: 0; }
 .codigo-num { position: absolute; left: 0; top: 0; transform: translate(calc(var(--x) * 1ch + var(--r) * var(--rec)), calc(var(--y) * var(--lh) * 1em)); }
 .codigo-num { --x: -3; --r: 0; color: var(--f2); opacity: 0.6; }
 .codigo-peca > span { position: absolute; left: 0; top: 0; }
@@ -126,10 +139,10 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .historico b.velho::after { content: ''; position: absolute; left: -0.1em; right: -0.1em; top: 54%; height: 1.5px; background: currentColor; transform: rotate(-9deg); }
 .frase { border-top: 1px solid var(--linha); padding-top: 1.1em; font: 400 clamp(15px, 1.3vw, 21px)/1.45 'Onest', sans-serif; color: var(--f2); min-height: 5em; }
 .frase code { color: var(--f); font-size: 0.95em; }
-.voando { position: fixed; z-index: 14; left: 0; top: 0; font: 560 20px/1 var(--mono); color: var(--verde); pointer-events: none; }
+.voando { position: fixed; z-index: 13; left: 0; top: 0; font: 560 20px/1 var(--mono); color: var(--verde); pointer-events: none; }
 
 /* ------------------------------------------------------------- objetos */
-.cabeca { position: absolute; z-index: 2; left: var(--lado); right: var(--lado); top: clamp(76px, 11vh, 118px); display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 48px; }
+.cabeca { position: absolute; z-index: 5; left: var(--lado); right: var(--lado); top: clamp(76px, 11vh, 118px); display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 48px; }
 .cabeca h2 { max-width: 15em; }
 .cabeca p { max-width: 29em; color: var(--f2); }
 .cabeca div p { margin-top: 0.7em; max-width: 46em; }
@@ -175,7 +188,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .erro-pe .erro-saida { font-family: var(--mono); font-size: clamp(24px, 3vw, 44px); }
 
 /* --------------------------------------------------------------- tempo */
-#pontos { position: absolute; left: 0; top: 72px; width: 100%; height: 56%; }
+#pontos { position: absolute; left: 0; top: 72px; width: 100%; height: 62%; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
 .tempo-texto { position: absolute; left: var(--lado); right: var(--lado); bottom: clamp(24px, 5.5vh, 56px); display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: end; }
 .tempo-numero { font-weight: 620; font-size: clamp(76px, 13.5vw, 210px); line-height: 0.8; letter-spacing: -0.055em; font-variant-numeric: tabular-nums; width: 2.8em; }
 .tempo-texto h2 { font-size: clamp(20px, 1.95vw, 30px); line-height: 1.18; letter-spacing: -0.022em; max-width: 25em; }
@@ -189,18 +202,18 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .telas figcaption { font-size: clamp(16px, 1.35vw, 20px); text-align: center; max-width: 46em; text-wrap: balance; }
 
 /* ----------------------------------------------------------- para quem */
-.quem { position: relative; z-index: 1; background: var(--ponto); color: var(--f); padding: clamp(96px, 17vh, 190px) var(--lado); display: grid; grid-template-columns: 1fr 1fr; gap: 64px 7vw; }
+.quem { position: relative; z-index: 14; background: var(--ponto); color: var(--f); padding: clamp(96px, 17vh, 190px) var(--lado); display: grid; grid-template-columns: 1fr 1fr; gap: 64px 7vw; }
 .quem h2 { font-size: clamp(34px, 5.2vw, 84px); line-height: 0.98; margin-bottom: 0.7em; }
 .quem ul { list-style: none; }
 .quem li { border-top: 1px solid var(--linha); padding: 18px 0 20px; font-size: clamp(18px, 1.55vw, 23px); line-height: 1.36; letter-spacing: -0.01em; }
 .quem code { font-size: 0.9em; }
 
 /* ----------------------------------------------------------------- fim */
-.fim { position: relative; background: var(--noite); padding: clamp(110px, 20vh, 220px) var(--lado) 28px; }
+.fim { position: relative; z-index: 14; background: var(--noite); padding: clamp(110px, 20vh, 220px) var(--lado) 28px; }
 .fim-chamada { font-size: clamp(20px, 1.9vw, 29px); letter-spacing: -0.018em; }
 .fim-codigo { margin-top: 18px; font-size: clamp(20px, 4.6vw, 74px); line-height: 1.2; letter-spacing: -0.03em; }
 .fim-codigo b { font-weight: 640; } .fim-codigo i { font-style: normal; color: var(--c-txt); }
-.logo-fim { margin: clamp(90px, 18vh, 200px) 0 clamp(40px, 7vh, 80px); }
+.logo-fim { margin: 0 0 clamp(40px, 7vh, 80px); }
 .logo-fim svg { display: block; width: 100%; overflow: visible; }
 .fim footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; border-top: 1px solid var(--linha); padding-top: 22px; font-size: 15px; color: var(--f2); }
 .fim footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px; }
@@ -214,7 +227,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
   .heroi-pe { display: block; bottom: max(26px, 4svh); } .heroi-pe .heroi-acoes { margin-top: 20px; }
   .legenda { right: var(--lado); }
   .codigo { --rec: 1.6ch; left: calc(var(--lado) + 1.6ch); top: 33%; font-size: min(3.05vw, 2.3svh); }
-  .codigo-num { display: none; }
+  .codigo-num { visibility: hidden; } .veu { height: 32%; }
   .codigo-faixa { left: -14px; width: 39ch; }
   .mesa-teste { left: var(--lado); right: var(--lado); width: auto; top: auto; bottom: 3svh; }
   .var { min-height: 2.75em; font-size: 14px; }
@@ -224,11 +237,11 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
   .fala-editor { left: var(--lado); right: var(--lado); font-size: clamp(24px, 6.6vw, 34px); }
   .cabeca[data-cabeca] p { font-size: 14px; line-height: 1.4; } .objetos-grade { top: 30.5%; bottom: 3%; grid-template-columns: 1fr; grid-template-rows: auto auto; gap: 12px; align-content: space-between; }
   .codigo-fixo { font-size: min(2.6vw, 1.3svh); line-height: 1.38; }
-  .uml { font-size: min(2.8vw, 1.32svh); width: 27em; line-height: 1.4; margin-top: 0; } .classe + .classe { margin-top: 2em; } .memoria { inset: 0 0 auto; gap: 1.2em; font-size: min(3vw, 1.5svh); } .classe b { padding: 0.25em; } .classe div { padding: 0.25em 0.8em; }
+  .uml { font-size: min(2.8vw, 1.32svh); width: 27em; line-height: 1.4; margin-top: 0; } .classe + .classe { margin-top: 2em; } .memoria { inset: 0 0 auto; gap: 1em; font-size: min(2.8vw, 1.36svh); } .classe b { padding: 0.25em; } .classe div { padding: 0.25em 0.8em; }
   .erro-codigo { --t: min(5.1vw, 5svh); }
   .rotulo { font-size: 14px; }
   .lembra { left: var(--lado); right: var(--lado); width: auto; top: auto; bottom: 4svh; font-size: 14px; } .lembra pre { font-size: min(3vw, 1.9svh); margin-top: 8px; line-height: 1.6; }
-  #pontos { top: 66px; height: 38%; } .tempo-texto h2 + p { font-size: 14px; }
+  #pontos { top: 66px; height: 42%; } .tempo-texto h2 + p { font-size: 14px; }
   .tempo-texto { grid-template-columns: 1fr; gap: 16px; } .tempo-numero { font-size: 23vw; }
   .telas figure { inset: 34% var(--lado) 4%; }
   .quem { grid-template-columns: 1fr; }

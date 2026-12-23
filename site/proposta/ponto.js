@@ -10,13 +10,13 @@ window.PONTO = (() => {
   // origem: de onde ele nasce quando estava sumido (na abertura, o ponto da logo)
   // alvo: { x, y, d, cor } em pixels da janela, ou null para sumir
   function andar(alvo, agora, origem) {
-    const dt = Math.min(0.032, (agora - anterior) / 1000 || 0.016);
+    const dt = Math.min(0.12, (agora - anterior) / 1000 || 0.016), passos = Math.max(2, Math.ceil(dt / 0.012));
     anterior = agora;
     if (alvo && (calmo || p.d < 1)) Object.assign(p, { x: alvo.x, y: alvo.y, vx: 0, vy: 0 }, !calmo && origem ? origem() : null);
     const tx = alvo ? alvo.x : p.x, ty = alvo ? alvo.y : p.y, td = alvo ? alvo.d : 0;
     if (calmo) p.d = td;
-    for (let i = 0; i < 2; i++) {
-      const h = dt / 2;
+    for (let i = 0; i < passos; i++) {
+      const h = dt / passos;
       p.vx += ((tx - p.x) * RIGIDEZ - p.vx * AMORTECE) * h;
       p.vy += ((ty - p.y) * RIGIDEZ - p.vy * AMORTECE) * h;
       p.vd += ((td - p.d) * RIGIDEZ - p.vd * AMORTECE) * h;
