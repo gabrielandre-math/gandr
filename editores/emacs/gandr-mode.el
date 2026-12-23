@@ -5,6 +5,7 @@
 ;; Requer: (emacs "27.1")
 ;; Palavras-chave: languages, gandr
 ;; URL: https://github.com/gabrielandre-math/gandr
+;; SPDX-License-Identifier: MPL-2.0
 
 ;;; Commentary:
 

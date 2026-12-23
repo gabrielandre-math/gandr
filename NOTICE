@@ -1,8 +1,24 @@
 Gandr
+Copyright (c) 2026 Gabriel André de Lima Silva
 
-A pasta terceiros/delegua/ contém material da Delégua (programas de teste do
-núcleo da Delégua e dos dialetos VisuAlg e Portugol Studio, e as saídas
-esperadas por eles), Copyright (c) Design Líquido, distribuído sob a licença
-MIT. As licenças originais e o aviso de cada parte estão em terceiros/delegua/.
+O código está sob a Mozilla Public License 2.0 (arquivo LICENSE).
+O livro (docs/livro) e os exercícios (exercicios) estão sob a Creative Commons
+Atribuição-CompartilhaIgual 4.0 Internacional (arquivo LICENSE de cada pasta).
+O nome Gandr e a logo não fazem parte dessas licenças.
+
+O programa que alguém escreve em Gandr, e o código e o executável gerados dele,
+são de quem escreveu. Isso vale também para a biblioteca de apoio que o
+tradutor e o compilador juntam ao resultado (como Gandr.java): ela pode ser
+usada e distribuída com o programa sob qualquer licença.
+
+Partes de outros autores, com as licenças originais:
+
+- terceiros/delegua: programas de teste da Delégua e dos dialetos VisuAlg e
+  Portugol Studio, com as saídas esperadas. Copyright (c) Design Líquido,
+  licença MIT. Os avisos de cada parte estão na pasta.
+- web/fontes: a fonte Onest, SIL Open Font License 1.1 (web/fontes/OFL.txt).
+  Ela também desenha a logo.
+- web/ui/src/marcas/ia: logos de serviços de IA do pacote
+  @lobehub/icons-static-svg, licença MIT. As marcas são dos donos delas.
 
 O restante deste repositório não é derivado da Delégua.

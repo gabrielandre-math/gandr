@@ -1,6 +1,7 @@
 {
   "name": "tree-sitter-gandr",
   "version": "0.1.0",
+  "license": "MPL-2.0",
   "description": "Gramática tree-sitter da linguagem Gandr, linguagem de programação em português para o ensino de Algoritmos e Orientação a Objetos",
   "private": true,
   "repository": {

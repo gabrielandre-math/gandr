@@ -62,9 +62,9 @@ o Neovim, o Helix, o Zed ou uma IDE da JetBrains para depurar.
 ## Publicar (não feito)
 
 O Package Control lista pacotes que ficam num repositório próprio, com tags de
-versão. Quando o projeto tiver licença, o dono do projeto pode criar o
-repositório `gandr-sublime` com o conteúdo desta pasta, marcar a versão
-(`git tag 0.1.0`) e abrir um pull request ao `wbond/package_control_channel`
+versão. Para publicar, o dono do projeto cria o
+repositório `gandr-sublime` com o conteúdo desta pasta, marca a versão
+(`git tag 0.1.0`) e abre um pull request ao `wbond/package_control_channel`
 acrescentando a entrada em `repository/g.json`:
 
 ```json

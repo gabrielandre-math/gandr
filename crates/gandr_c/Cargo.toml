@@ -4,6 +4,7 @@ description = "Back-end C do Gandr: gera C legível para um subconjunto da lingu
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

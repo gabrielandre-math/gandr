@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/roteiro-fases%200%20a%204%20conclu%C3%ADdas-1f5a43" alt="fases 0 a 4 do roteiro concluídas">
   <img src="https://img.shields.io/badge/conformidade-773%20programas-1f5a43" alt="773 programas de conformidade">
   <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
-  <img src="https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey" alt="licença a definir">
+  <img src="https://img.shields.io/badge/licen%C3%A7a-MPL--2.0-1f5a43" alt="licença MPL 2.0 no código">
 </p>
 
 <p align="center">
@@ -301,7 +301,7 @@ Um programa passa por texto, tokens, árvore sintática, árvore verificada (com
 
 ## Como contribuir
 
-Sugestões, relatos de erro e exemplos de exercícios de sala de aula são bem-vindos nas [issues](https://github.com/gabrielandre-math/gandr/issues). Como a licença ainda não foi escolhida, abra uma issue para conversar antes de enviar uma mudança grande.
+Sugestões, relatos de erro e exemplos de exercícios de sala de aula são bem-vindos nas [issues](https://github.com/gabrielandre-math/gandr/issues). Para uma mudança grande, abra uma issue antes, para conversar. O que você envia entra pela mesma licença do projeto.
 
 Para trabalhar no código:
 
@@ -331,7 +331,18 @@ O código do Gandr foi escrito do zero, em Rust, e funciona de outro jeito: conf
 
 ## Licença
 
-A definir. Até a licença ser escolhida, todos os direitos são reservados ao autor.
+Copyright (c) 2026 Gabriel André de Lima Silva.
+
+| O quê | Licença | Em poucas palavras |
+|---|---|---|
+| O código | [MPL 2.0](LICENSE) | pode usar, mudar e distribuir, até num produto pago; quem distribui um arquivo mudado do Gandr publica o código desse arquivo |
+| O livro ([`docs/livro`](docs/livro)) e os exercícios ([`exercicios`](exercicios)) | [CC BY-SA 4.0](docs/livro/LICENSE) | pode copiar, adaptar e imprimir para a turma, com o crédito ao autor e a mesma licença na versão adaptada |
+
+**O programa que você escreve em Gandr é seu.** O código que o Gandr gera dele, em Python, JavaScript, Java ou C, e o executável do `gandr compilar` também são. Você escolhe a licença, ou não escolhe nenhuma.
+
+O nome Gandr e a logo não entram nessas licenças: uma versão modificada precisa usar outro nome.
+
+Partes de outros autores continuam com a licença delas: os programas de teste da Delégua (MIT) e as fontes (OFL). Elas estão no [NOTICE](NOTICE).
 
 A logo foi desenhada para o projeto e é gerada por [`assets/fonte/gerar_logo.py`](assets/fonte/gerar_logo.py). O nome usa a fonte Onest, distribuída sob a SIL Open Font License.
 

@@ -4,6 +4,7 @@ description = "Acelerador nativo do Gandr: compila com o Cranelift as funções 
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

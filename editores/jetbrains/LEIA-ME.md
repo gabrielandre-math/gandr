@@ -99,8 +99,8 @@ Os campos aceitos são os mesmos da extensão do VS Code (`program`, `entrada`,
 
 ## Publicar (não feito)
 
-O plugin seria publicado no Marketplace da JetBrains. Antes: escolher a
-licença do projeto, trocar `pluginIcon.svg` por um desenho vetorial (hoje ele
+O plugin seria publicado no Marketplace da JetBrains. Antes:
+trocar `pluginIcon.svg` por um desenho vetorial (hoje ele
 embute a imagem PNG da marca), rodar `gradle verifyPlugin` e criar a conta de
 fornecedor. A primeira versão é enviada pela página do Marketplace (upload do
 `.zip`); as seguintes, com um token pessoal:

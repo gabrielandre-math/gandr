@@ -6,6 +6,10 @@ Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto
 
 A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do Windows, e nenhum pacote saiu. A versão publicada junta o que já estava pronto naquele dia e o que entrou até 22 de dezembro, que vem primeiro nesta lista.
 
+### Licença
+
+- **Licença escolhida.** O código está sob a MPL 2.0, e o livro e os exercícios, sob a CC BY-SA 4.0. O programa que o aluno escreve, e o que o Gandr gera dele, continua sendo do aluno. O nome Gandr e a logo ficam de fora.
+
 ### Linguagem
 
 - **Ponto e vírgula obrigatório** no fim das instruções, como em C# e Java. Sem ele o erro é E1011, e a lâmpada do editor põe o `;` no lugar. `gandr migrar` acrescenta os que faltam em todos os arquivos de uma vez (`--verificar` para a CI, `--mostrar` para ver antes). O modo interativo continua aceitando sem.
