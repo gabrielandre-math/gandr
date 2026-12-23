@@ -4,7 +4,7 @@ nivel = "algoritmos2"
 enunciado = '''
 # Potência rápida
 
-Escreva a função recursiva `potênciaRápida(b: inteiro, e: inteiro): inteiro` que usa b^e = (b^(e/2))² quando `e` é par, e b × b^(e-1) quando é ímpar. Leia `b` e `e` e escreva o resultado. O limite de passos impede a versão que multiplica `e` vezes.
+Escreva a função recursiva `potenciaRapida(b: inteiro, e: inteiro): inteiro` que usa b^e = (b^(e/2))² quando `e` é par, e b × b^(e-1) quando é ímpar. Leia `b` e `e` e escreva o resultado. O limite de passos impede a versão que multiplica `e` vezes.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

@@ -9,5 +9,7 @@ import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/ibm-plex-sans/wght.css';
 import './estilo.css';
 import { App } from './App';
+import { ligarSemInternet } from './offline';
 
 createRoot(document.getElementById('raiz')!).render(<App />);
+ligarSemInternet();

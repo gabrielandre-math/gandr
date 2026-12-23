@@ -1,0 +1,11 @@
+// espera: saída diferente da esperada, na linha 1: esperava "2", veio "3"
+funcao ehPrimo(n: inteiro): logico {
+    retorna n % 2 != 0;
+}
+
+var limite = leia.inteiro();
+para i de 2 ate limite {
+    se ehPrimo(i) {
+        escreva(i);
+    }
+}

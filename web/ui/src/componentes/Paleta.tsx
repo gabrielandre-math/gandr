@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History } from 'lucide-react';
+import { Play, Footprints, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History, ListChecks } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -89,7 +89,7 @@ export function Paleta() {
               </Command.Group>
               <Command.Group heading="Código">
                 <Item valor="encontrar usos referências onde é usado" icone={<Crosshair size={15} />} teclas={['Shift', 'F12']} onSelect={fazer(c.encontrarUsos)}>Encontrar os usos do nome sob o cursor</Item>
-                <Item valor="correções rápidas consertar lâmpada" icone={<Lightbulb size={15} />} teclas={['Alt', 'Enter']} onSelect={fazer(c.corrigirAqui)}>Correções da linha</Item>
+                <Item valor="correções rápidas consertar lâmpada" icone={<Lightbulb size={15} />} teclas={[ctrl, '.']} onSelect={fazer(c.corrigirAqui)}>Correções da linha</Item>
                 <Item valor="refatorar extrair variável constante método embutir inline mover parâmetro" icone={<Replace size={15} />} teclas={[ctrl, 'Alt', 'Shift', 'T']} onSelect={fazer(() => c.acoesAqui('refatorar'))}>Refatorar</Item>
                 <Item valor="envolver com se senão enquanto para tente pegue surround" icone={<Brackets size={15} />} teclas={[ctrl, 'Alt', 'T']} onSelect={fazer(() => c.acoesAqui('envolver'))}>Envolver a seleção com</Item>
                 <Item valor="gerar construtor paraTexto igualdade dispersão casos do escolha" icone={<Plus size={15} />} teclas={['Alt', 'Insert']} onSelect={fazer(() => c.acoesAqui('gerar'))}>Gerar código na classe</Item>
@@ -130,6 +130,7 @@ export function Paleta() {
                   ))}
               </Command.Group>
               <Command.Group heading="Aprender">
+                <Item valor="exercícios exercicios praticar lista resolver banco" icone={<ListChecks size={15} />} onSelect={fazer(() => abrirAprender('exercicios'))}>Exercícios do livro</Item>
                 <Item valor="aprender gandr ajuda tutorial documentação" icone={<GraduationCap size={15} />} teclas={['F1']} onSelect={fazer(() => abrirAprender(''))}>Aprender gandr.</Item>
                 {topicos.map((t) => (
                   <Item key={t.id} valor={`aprender ${t.parte} ${t.titulo}`} icone={<GraduationCap size={15} />} onSelect={fazer(() => abrirAprender(t.id))}>

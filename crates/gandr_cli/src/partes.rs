@@ -1,0 +1,207 @@
+//! Monta a conta de uma linha por partes a partir dos valores que a máquina
+//! anotou (veja `gandr_vm::partes`).
+//!
+//! A árvore diz quais trechos são operações e o que há dentro de cada uma;
+//! os valores são os da execução. `media = (a + dobro(b)) / 2.0` vira:
+//!
+//! | pedaço | com os valores | valor |
+//! |---|---|---|
+//! | `dobro(b)` | `dobro(4)` | 8 |
+//! | `a + dobro(b)` | `3 + 8` | 11 |
+//! | `(a + dobro(b)) / 2.0` | `11 / 2.0` | 5.5 |
+
+use std::collections::HashMap;
+
+use gandr_diagnosticos::Span;
+use gandr_sintaxe::ast::{Expr, ExprK, OpLogico};
+
+use crate::lsp::acoes::{percorrer, No};
+use crate::lsp::refatorar::filhos;
+use crate::viagem::Parte;
+use crate::Projeto;
+
+/// Valor maior que isto não entra no lugar do nome (a linha ficaria ilegível).
+const MAIOR_TROCA: usize = 24;
+
+struct Montagem<'a> {
+    texto: &'a str,
+    base: u32,
+    /// O último valor de cada trecho e quando ele ficou pronto.
+    valores: HashMap<(u32, u32), (usize, &'a str)>,
+    partes: Vec<Parte>,
+}
+
+/// As partes da instrução em `trecho`, na ordem em que foram calculadas.
+pub(crate) fn montar(p: &Projeto, trecho: Span, valores: &[(Span, String)]) -> Vec<Parte> {
+    let Some(m) = p.modulos.iter().rfind(|m| m.base <= trecho.inicio) else {
+        return Vec::new();
+    };
+    let mut mapa = HashMap::new();
+    for (i, (s, v)) in valores.iter().enumerate() {
+        mapa.insert((s.inicio, s.fim), (i, v.as_str()));
+    }
+    let mut montagem = Montagem {
+        texto: &m.fonte.texto,
+        base: m.base,
+        valores: mapa,
+        partes: Vec::new(),
+    };
+    // as expressões de fora da instrução: as de dentro vêm por elas
+    let mut fim = trecho.inicio;
+    let mut raizes: Vec<&Expr> = Vec::new();
+    percorrer(&m.arvore.instrucoes, &mut |no| {
+        if let No::Expr(e) = no {
+            let dentro = e.span.inicio >= trecho.inicio && e.span.fim <= trecho.fim;
+            if dentro && e.span.inicio >= fim {
+                fim = e.span.fim;
+                raizes.push(e);
+            }
+        }
+    });
+    for e in raizes {
+        montagem.expr(e);
+    }
+    montagem.partes
+}
+
+impl<'a> Montagem<'a> {
+    fn trecho(&self, s: Span) -> &'a str {
+        let i = (s.inicio.saturating_sub(self.base)) as usize;
+        let f = (s.fim.saturating_sub(self.base)) as usize;
+        self.texto.get(i..f).unwrap_or("")
+    }
+
+    fn anotado(&self, s: Span) -> Option<&'a str> {
+        self.valores.get(&(s.inicio, s.fim)).map(|(_, v)| *v)
+    }
+
+    /// Junta as partes de `e` (as de dentro primeiro) e devolve o valor dele.
+    fn expr(&mut self, e: &Expr) -> Option<String> {
+        let mut dentro = Vec::new();
+        filhos(e, &mut dentro);
+        dentro.sort_by_key(|x| x.span.inicio);
+        // o nome da função não é um valor da conta; o objeto de `v.metodo()` é
+        if let ExprK::Chamada { funcao, .. } = &e.tipo {
+            dentro.retain(|x| !std::ptr::eq(*x, &**funcao));
+            if let ExprK::Membro { objeto, .. } = &funcao.tipo {
+                dentro.insert(0, objeto);
+            }
+        }
+        let mut trocas: Vec<(Span, String)> = Vec::new();
+        let mut valores = Vec::new();
+        for x in dentro {
+            let v = self.expr(x);
+            if let Some(v) = &v {
+                let modulo = v.starts_with("<") || v.starts_with("função");
+                if v.chars().count() <= MAIOR_TROCA && !modulo {
+                    trocas.push((x.span, v.clone()));
+                }
+            }
+            valores.push(v);
+        }
+        let valor = match &e.tipo {
+            ExprK::Logica(op, ..) => logica(*op, &valores),
+            ExprK::Comparacao(_, cadeia) => {
+                let passos: Vec<&str> = cadeia
+                    .iter()
+                    .filter_map(|(_, _, s)| self.anotado(*s))
+                    .collect();
+                match passos.iter().find(|v| **v == "falso") {
+                    Some(v) => Some(v.to_string()),
+                    None => passos.last().map(|v| v.to_string()),
+                }
+            }
+            ExprK::Ternario(..) | ExprK::Coalescencia(..) => {
+                valores.iter().rev().flatten().next().cloned()
+            }
+            _ => self.anotado(e.span).map(String::from),
+        }?;
+        if operacao(e) && valor != "nulo" {
+            let texto = sem_parenteses(uma_linha(self.trecho(e.span)));
+            let com = sem_parenteses(uma_linha(&self.trocar(e.span, &trocas)));
+            self.partes.push(Parte {
+                com: Some(com).filter(|c| *c != texto && *c != valor),
+                texto,
+                valor: valor.clone(),
+            });
+        }
+        Some(valor)
+    }
+
+    /// O texto de `s` com cada trecho de `trocas` no lugar do que ele valia.
+    fn trocar(&self, s: Span, trocas: &[(Span, String)]) -> String {
+        let mut r = String::new();
+        let mut de = s.inicio;
+        for (t, v) in trocas {
+            if t.inicio < de || t.fim > s.fim {
+                continue;
+            }
+            r += self.trecho(Span {
+                inicio: de,
+                fim: t.inicio,
+            });
+            r += v;
+            de = t.fim;
+        }
+        r += self.trecho(Span {
+            inicio: de,
+            fim: s.fim,
+        });
+        r
+    }
+}
+
+/// `(a + b)` vira `a + b`; `(a + b) * (c + d)` fica como está.
+fn sem_parenteses(t: String) -> String {
+    if !t.starts_with('(') || !t.ends_with(')') {
+        return t;
+    }
+    let mut fundo = 0;
+    for (i, c) in t.char_indices() {
+        match c {
+            '(' => fundo += 1,
+            ')' => fundo -= 1,
+            _ => {}
+        }
+        if fundo == 0 && i + 1 < t.len() {
+            return t;
+        }
+    }
+    t[1..t.len() - 1].to_string()
+}
+
+fn uma_linha(t: &str) -> String {
+    t.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// O valor de `a e b` e `a ou b`. O lado direito pode não ter sido calculado.
+fn logica(op: OpLogico, lados: &[Option<String>]) -> Option<String> {
+    let a = lados.first()?.clone()?;
+    let decide = match op {
+        OpLogico::E => "falso",
+        OpLogico::Ou => "verdadeiro",
+    };
+    if a == decide {
+        return Some(a);
+    }
+    lados.get(1)?.clone()
+}
+
+/// Só as operações viram uma linha da conta: um número ou um nome sozinho não.
+fn operacao(e: &Expr) -> bool {
+    match &e.tipo {
+        ExprK::Unaria(_, x) => !matches!(x.tipo, ExprK::Inteiro(_) | ExprK::Real(_)),
+        ExprK::Interpolacao(_)
+        | ExprK::Binaria(..)
+        | ExprK::Comparacao(..)
+        | ExprK::Logica(..)
+        | ExprK::Ternario(..)
+        | ExprK::Coalescencia(..)
+        | ExprK::Chamada { .. }
+        | ExprK::Indice(..)
+        | ExprK::Fatia { .. }
+        | ExprK::CampoTupla(..)
+        | ExprK::Membro { .. } => true,
+        _ => false,
+    }
+}

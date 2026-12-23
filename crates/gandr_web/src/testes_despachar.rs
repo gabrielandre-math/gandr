@@ -148,7 +148,8 @@ fn no_app_a_caixa_fica_fechada_como_no_navegador() {
         &c("importar arquivos;\nescreva(arquivos.ler(\"Cargo.toml\"));\n"),
         None,
     );
-    assert_eq!(codigo_do_erro(&disco).as_deref(), Some("E3064"), "{disco}");
+    // os arquivos são os do projeto, nunca os do computador
+    assert_eq!(codigo_do_erro(&disco).as_deref(), Some("E3060"), "{disco}");
     let rede = chamar(
         &c("importar rede;\nrede.obter(\"http://localhost:9/\");\n"),
         None,
@@ -189,7 +190,7 @@ fn no_app_os_nucleos_tambem_ficam_com_a_caixa_fechada() {
         &c("importar arquivos;\nparalelo para cada i em 0..8 {\n    escreva(arquivos.ler(\"Cargo.toml\"));\n}\n"),
         None,
     );
-    assert!(laco.contains("E3064"), "{laco}");
+    assert!(laco.contains("E3060"), "{laco}");
     let tarefa = chamar(
         &c("importar sistema;\nvar t = tarefa sistema.executar(\"ls\", []);\nescreva(aguardar t);\n"),
         None,

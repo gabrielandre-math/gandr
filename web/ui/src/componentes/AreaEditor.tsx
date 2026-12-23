@@ -77,10 +77,10 @@ function AbasArquivos() {
                       </MenuGatilho>
                       <MenuConteudo>
                         <MenuItem icone={<Pencil size={15} />} aoEscolher={() => c.renomearArquivo(nome)}>Renomear</MenuItem>
-                        <MenuItem icone={<Star size={15} />} aoEscolher={() => c.definirPrincipal(nome)} desligado={nome === principal}>Definir como principal</MenuItem>
+                        <MenuItem icone={<Star size={15} />} aoEscolher={() => c.definirPrincipal(nome)} desligado={nome === principal || c.ehArquivoDeDados(nome)}>Definir como principal</MenuItem>
                         <MenuItem icone={<History size={15} />} aoEscolher={() => c.abrirHistorico(nome)}>Histórico local</MenuItem>
                         <MenuSeparador />
-                        <MenuItem icone={<Trash2 size={15} />} aoEscolher={() => c.apagarArquivo(nome)} perigo desligado={arquivos.length <= 1}>Apagar</MenuItem>
+                        <MenuItem icone={<Trash2 size={15} />} aoEscolher={() => c.apagarArquivo(nome)} perigo desligado={c.ultimoPrograma(nome)}>Apagar</MenuItem>
                       </MenuConteudo>
                     </MenuRaiz>
                   )}

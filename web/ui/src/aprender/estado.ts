@@ -13,7 +13,7 @@ function paginaGuardada() {
 
 export interface EstadoAprender {
   aberto: boolean;
-  /** Id do tópico ("20-classes") ou do capítulo ("livro/14-classes-e-objetos"). */
+  /** Id do tópico ("22-classes") ou do capítulo ("livro/14-classes-e-objetos"). */
   pagina: string;
   /** Seção para rolar até ela depois de abrir. */
   secao: string;

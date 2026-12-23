@@ -16,6 +16,7 @@ import { Simbolos } from './componentes/Simbolos';
 import { Guia } from './componentes/Guia';
 import { CascaAprender } from './aprender/Casca';
 import { FaixaProva } from './componentes/FaixaProva';
+import { FaixaGuarda } from './componentes/FaixaGuarda';
 
 function emCampo(el: EventTarget | null) {
   const e = el as HTMLElement | null;
@@ -192,6 +193,7 @@ export function App() {
             </motion.div>
           )}
         </AnimatePresence>
+        <FaixaGuarda />
         <main className="principal">
           <Group key={estreito ? 'v' : 'h'} orientation={estreito ? 'vertical' : 'horizontal'} id={estreito ? 'gandr-principal-empilhado' : 'gandr-principal'} defaultLayout={disposicao.defaultLayout} onLayoutChanged={disposicao.onLayoutChanged}>
             <Panel id="editor" defaultSize="56%" minSize="280px">

@@ -97,6 +97,8 @@ pub const ESPERA_MS: f64 = 33.0;
 pub const PEDACO_TEXTO: u32 = 0;
 pub const PEDACO_ENTRADA: u32 = 1;
 pub const PEDACO_FIGURA: u32 = 2;
+/// Os arquivos que o programa mudou até aqui (a mesma lista do resultado).
+pub const PEDACO_ARQUIVOS: u32 = 3;
 
 thread_local! {
     static TRANSMITIR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -330,6 +332,10 @@ impl Ambiente for AmbienteWeb {
         let novo = if e.transmitir {
             // o que foi escrito já está na página
             e.esvaziar();
+            let mudancas = gandr_vm::ambiente::mudancas_da_pasta();
+            if !mudancas.is_empty() {
+                transmitir(PEDACO_ARQUIVOS, &mudancas_json(mudancas).escrever());
+            }
             String::new()
         } else {
             e.saida[e.enviado..].to_string()
@@ -376,6 +382,16 @@ fn trechos_json(ts: &[Trecho]) -> Json {
     )
 }
 
+/// Os arquivos que o programa gravou (`texto`) ou apagou (`texto` nulo).
+fn mudancas_json(mudancas: Vec<(String, Option<String>)>) -> Json {
+    Json::Lista(
+        mudancas
+            .into_iter()
+            .map(|(nome, texto)| Json::objeto().com("nome", nome).com("texto", texto))
+            .collect(),
+    )
+}
+
 /// Executa o programa principal do projeto com `leia` interativo. `entrada` é
 /// o campo de entrada (lido primeiro, sem eco); `respostas` são as linhas já
 /// respondidas pelo aluno (lidas depois, com eco na transcrição); `perguntar`
@@ -388,7 +404,9 @@ fn trechos_json(ts: &[Trecho]) -> Json {
 /// reexecução; aí `saida` e `trechos` vão até o pedido e não há erro).
 /// Com a saída em fluxo ligada ([`definir_transmissao`]), o que o programa
 /// escreve vai aos pedaços durante a execução, `saida` e `trechos` voltam
-/// vazios e `transmitido` é verdadeiro.
+/// vazios e `transmitido` é verdadeiro. `arquivos` traz o que o programa
+/// gravou ou apagou na pasta do projeto, e antes de cada pedido de linha as
+/// mudanças até ali vão num pedaço, para não se perderem se o aluno parar.
 pub fn executar_interativo(
     p: &ProjetoWeb,
     entrada: &str,
@@ -410,6 +428,7 @@ pub fn executar_interativo(
                 .com("falta_entrada", false)
         }
     };
+    let pasta = p.abrir_pasta();
     let mapa = Mapa::de_modulos(&proj.modulos);
     let estado = Rc::new(RefCell::new(Estado {
         previa: entrada.lines().map(String::from).collect(),
@@ -456,4 +475,5 @@ pub fn executar_interativo(
         .com("respostas_usadas", usadas)
         .com("falta_entrada", falta)
         .com("transmitido", e.transmitir)
+        .com("arquivos", mudancas_json(pasta.mudancas()))
 }

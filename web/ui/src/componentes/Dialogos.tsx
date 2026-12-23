@@ -155,6 +155,7 @@ function DialogoProjetos() {
   const aberta = useEstado((s) => s.dialogo?.tipo === 'projetos');
   const nome = useEstado((s) => s.projetoNome);
   const emExercicio = useEstado((s) => s.emExercicio);
+  const persistente = useEstado((s) => s.persistente);
   const [versao, setVersao] = useState(0);
   const lista = aberta || versao ? c.listarProjetos() : [];
   const atualId = c.idDoProjeto();
@@ -186,7 +187,13 @@ function DialogoProjetos() {
           </AnimatePresence>
         </motion.ul>
       )}
+      {!c.noApp && (
+        <p className="nota" id="ondeFicam">
+          {persistente ? 'Os projetos ficam só neste navegador, que prometeu não apagar.' : 'Os projetos ficam só neste navegador, que pode apagar o que passa dias sem uso. Baixe uma cópia do que importa.'}
+        </p>
+      )}
       <footer className="acoes-janela">
+        {lista.length > 0 && <Botao variante="fantasma" id="btBaixarTudo" onClick={c.baixarTudo}>Baixar todos (.zip)</Botao>}
         <Botao variante="secundario" onClick={() => { fechar(); c.novoProjeto(); }}>Novo projeto</Botao>
       </footer>
     </Janela>

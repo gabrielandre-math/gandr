@@ -1,0 +1,116 @@
+name: Instaladores do app
+
+# Monta os instaladores do app de computador (desktop/src-tauri) para Linux,
+# macOS e Windows. No Windows, instala, abre, atualiza e desinstala de verdade
+# antes de guardar o arquivo (desktop/instalador/testar.ps1).
+#
+# Aqui eles ficam só como artefatos da execução. Quem põe os instaladores na
+# página de lançamentos é o binarios.yml, que chama este fluxo quando uma
+# etiqueta v1.2.3 é enviada. Nada é assinado.
+
+on:
+  push:
+    branches: [instalador-windows-sp7yx2]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  montar:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: windows-x86_64
+            sistema: windows-latest
+            alvo: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estável
+        shell: bash
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown ${{ matrix.alvo }}
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bibliotecas da WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev librsvg2-dev patchelf
+      - name: Montar a interface
+        shell: bash
+        run: sh web/montar.sh
+      - name: Avisos das bibliotecas de outros autores
+        shell: bash
+        run: |
+          mkdir -p desktop/instalador/bin
+          node licencas/gerar.mjs app ${{ matrix.alvo }} desktop/instalador/bin/licencas.txt
+      - name: Montar os instaladores (Linux e macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        working-directory: desktop/src-tauri
+        run: ../../web/ui/node_modules/.bin/tauri build --target ${{ matrix.alvo }} --config ../instalador/avisos.json
+      # Sem uma assinatura inteira, mesmo a local ("-" no tauri.conf.json), o macOS
+      # diz que o app baixado está danificado e só oferece a Lixeira.
+      - name: Conferir a assinatura local e abrir o app (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=$(find desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/dmg -name '*.dmg')
+          hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/gandr" "$app"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/gandr/Gandr.app"
+          "$RUNNER_TEMP/gandr/Gandr.app/Contents/MacOS/gandr-ide" & pid=$!
+          sleep 8
+          kill -0 $pid && kill $pid
+          sleep 2
+          hdiutil detach -quiet "$RUNNER_TEMP/gandr"
+      # O comando gandr vai junto do app. O +crt-static dispensa o Visual C++
+      # Redistributable, que um Windows recém-instalado não tem.
+      - name: Compilar o app e o comando gandr (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
+          cp target/${{ matrix.alvo }}/release/gandr.exe desktop/instalador/bin/
+          cd desktop/src-tauri
+          ../../web/ui/node_modules/.bin/tauri build --no-bundle --target ${{ matrix.alvo }}
+      - name: Montar os instaladores (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        working-directory: desktop/src-tauri
+        run: |
+          empacotar() { ../../web/ui/node_modules/.bin/tauri bundle --target ${{ matrix.alvo }} "$@"; }
+          nsis=target/${{ matrix.alvo }}/release/bundle/nsis
+          mkdir -p montados
+          # uma versão anterior de mentira, para testar a atualização
+          echo '{"version":"0.0.1"}' > "$RUNNER_TEMP/anterior.json"
+          empacotar -b nsis -c ../instalador/windows.json -c "$RUNNER_TEMP/anterior.json"
+          mv $nsis/*.exe montados/anterior.exe
+          empacotar -b nsis -c ../instalador/windows.json
+          mv $nsis/*.exe montados/normal.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rascunho-exe
+          path: desktop/src-tauri/montados
+      - name: Instalar, abrir, atualizar e desinstalar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $m = "desktop/src-tauri/montados"
+          ./desktop/instalador/testar.ps1 -Instalador $m/normal.exe -Anterior $m/anterior.exe -Capturas capturas-do-instalador
+      - name: Guardar as capturas do instalador
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-do-instalador
+          path: capturas-do-instalador
+          if-no-files-found: ignore

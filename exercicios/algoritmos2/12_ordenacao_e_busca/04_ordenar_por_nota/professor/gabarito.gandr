@@ -4,7 +4,9 @@ para i de 1 ate n {
     var p = leia().dividir(" ");
     alunos.adicionar((p[0], inteiro(p[1])));
 }
-alunos.ordenar((a, b) => se a.1 != b.1 { b.1 - a.1 } senao { a.0.comparar(b.0) });
+// a ordenação é estável: primeiro pelo nome, depois pela nota
+var porNome = ordenado(alunos, chave: (a: (texto, inteiro)) => a.0);
+alunos = ordenado(porNome, chave: (a: (texto, inteiro)) => -a.1);
 para cada a em alunos {
     escreva(a.0, a.1);
 }

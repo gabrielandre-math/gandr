@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Veículos e pedágio
 
-Escreva a classe `Veículo` (placa e número de eixos, método `tarifa(): real` = R$ 5,00 por eixo) e as filhas `Moto` (tarifa fixa de R$ 2,50, com 2 eixos) e `Caminhão` (tarifa por eixo mais R$ 10,00). O programa lê `n` linhas `tipo placa eixos` (tipo `carro`, `moto` ou `caminhão`; a moto ignora o número de eixos lido) e escreve `placa: tarifa` com duas casas e o total arrecadado.
+Escreva a classe `Veiculo` (placa e número de eixos, método `tarifa(): real` = R$ 5,00 por eixo) e as filhas `Moto` (tarifa fixa de R$ 2,50, com 2 eixos) e `Caminhao` (tarifa por eixo mais R$ 10,00). O programa lê `n` linhas `tipo placa eixos` (tipo `carro`, `moto` ou `caminhão`; a moto ignora o número de eixos lido) e escreve `placa: tarifa` com duas casas e o total arrecadado.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

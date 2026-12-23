@@ -250,6 +250,22 @@ impl Banco {
             .flatten()
     }
 
+    /// O professor que ainda não escolheu a senha, quando é o único do
+    /// servidor.
+    pub fn professor_sem_senha(&self) -> Option<Conta> {
+        self.c()
+            .query_row(
+                "SELECT id, nome, email, papel FROM conta WHERE papel = 'professor' \
+                 AND senha IS NULL AND \
+                 (SELECT COUNT(*) FROM conta WHERE papel = 'professor') = 1",
+                [],
+                conta_da_linha,
+            )
+            .optional()
+            .ok()
+            .flatten()
+    }
+
     pub fn quantos_professores(&self) -> i64 {
         self.c()
             .query_row(

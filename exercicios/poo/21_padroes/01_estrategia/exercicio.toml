@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Estratégia de frete
 
-Use o padrão Estratégia: a interface `Frete` tem `custo(peso: real): real`, e as classes `Econômico` (R$ 2,00 por kg), `Expresso` (R$ 10,00 + R$ 3,00 por kg) e `Retirada` (grátis) a implementam. A classe `Pedido` recebe a estratégia no construtor e tem `total(valor: real, peso: real): real`. O programa lê `n` linhas `tipo valor peso` e escreve o total de cada pedido com duas casas.
+Use o padrão Estratégia: a interface `Frete` tem `custo(peso: real): real`, e as classes `Economico` (R$ 2,00 por kg), `Expresso` (R$ 10,00 + R$ 3,00 por kg) e `Retirada` (grátis) a implementam. A classe `Pedido` recebe a estratégia no construtor e tem `total(valor: real, peso: real): real`. O programa lê `n` linhas `tipo valor peso` e escreve o total de cada pedido com duas casas.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

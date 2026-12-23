@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Pilha genérica
 
-Escreva a classe genérica `Pilha<T>` com os itens privados e os métodos `empilhar(x: T)`, `desempilhar(): T`, `topo(): T`, `vazia(): lógico` e `quantidade(): inteiro`. Use-a para verificar se os parênteses, colchetes e chaves de cada linha lida estão balanceados: o programa lê `n` linhas e escreve `ok` ou `erro` para cada uma.
+Escreva a classe genérica `Pilha<T>` com os itens privados e os métodos `empilhar(x: T)`, `desempilhar(): T`, `topo(): T`, `vazia(): logico` e `quantidade(): inteiro`. Use-a para verificar se os parênteses, colchetes e chaves de cada linha lida estão balanceados: o programa lê `n` linhas e escreve `ok` ou `erro` para cada uma.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

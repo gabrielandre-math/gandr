@@ -26,6 +26,7 @@ use crate::rastreio::{
 };
 use crate::{nova_vm, Projeto};
 use gandr_vm::diario::{Diario, Registrado};
+use gandr_vm::partes::Partes;
 
 /// Um passo da execução, sem a memória.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,12 +91,7 @@ fn retratos_numerados(
     }
     impl Observador for Janela {
         fn alteracoes(&mut self) -> Vec<Alteracao> {
-            let k = self.k.wrapping_sub(1);
-            self.alteracoes
-                .iter()
-                .filter(|(passo, _)| *passo == k)
-                .map(|(_, a)| a.clone())
-                .collect()
+            alteracoes_do_passo(&self.alteracoes, self.k)
         }
         fn passo(&mut self, vm: &Vm, trecho: Span) -> Controle {
             let k = self.k;
@@ -129,6 +125,122 @@ fn retratos_numerados(
         .unwrap_or_else(|rc| rc.borrow().clone());
     let numeracao = numeracao.borrow().continuar();
     (retratos, numeracao)
+}
+
+/// Um pedaço da conta de uma linha.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Parte {
+    /// O pedaço como está no código: `(a + b) / 2`.
+    pub texto: String,
+    /// O mesmo com os valores no lugar do que já foi calculado: `7 / 2`.
+    pub com: Option<String>,
+    pub valor: String,
+}
+
+/// A conta da instrução que um passo executou.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conta {
+    pub trecho: Span,
+    pub partes: Vec<Parte>,
+}
+
+/// Os valores que a máquina deixou no caminho entre o passo `de` e o `ate`,
+/// no quadro do passo `de`.
+fn valores_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<(Span, String)> {
+    struct Escolhido {
+        k: usize,
+        de: usize,
+        ate: usize,
+        partes: Rc<Partes>,
+        alteracoes: Vec<(usize, Alteracao)>,
+    }
+    impl Observador for Escolhido {
+        fn alteracoes(&mut self) -> Vec<Alteracao> {
+            alteracoes_do_passo(&self.alteracoes, self.k)
+        }
+        fn passo(&mut self, vm: &Vm, _: Span) -> Controle {
+            let k = self.k;
+            self.k += 1;
+            if k == self.de {
+                self.partes.comecar(vm.profundidade());
+            }
+            if k >= self.ate {
+                return Controle::Parar;
+            }
+            Controle::Continuar
+        }
+    }
+    let partes = Rc::new(Partes::default());
+    let mut vm = r.maquina(p, Rc::new(RefCell::new(String::new())));
+    vm.partes = Some(partes.clone());
+    vm.observador = Some(Box::new(Escolhido {
+        k: 0,
+        de,
+        ate,
+        partes: partes.clone(),
+        alteracoes: r.alteracoes.clone(),
+    }));
+    let _ = crate::executar_projeto(&mut vm, p);
+    vm.observador = None;
+    partes.valores()
+}
+
+/// O passo que fez a chamada de onde o programa acabou de voltar no passo `k`
+/// (`None` se o passo anterior é do mesmo quadro ou de um mais de fora).
+fn quem_chamou(p: &Projeto, r: &Reexecucao, k: usize) -> Option<usize> {
+    struct Fundos {
+        k: usize,
+        ate: usize,
+        alteracoes: Vec<(usize, Alteracao)>,
+        /// O último passo de cada quadro aberto, do mais externo ao mais interno.
+        abertos: Rc<RefCell<Vec<usize>>>,
+        /// Quantos quadros havia no passo `ate` (1 no fim do programa).
+        fundo: Rc<Cell<usize>>,
+    }
+    impl Observador for Fundos {
+        fn alteracoes(&mut self) -> Vec<Alteracao> {
+            alteracoes_do_passo(&self.alteracoes, self.k)
+        }
+        fn passo(&mut self, vm: &Vm, _: Span) -> Controle {
+            let fundo = vm.profundidade();
+            if self.k >= self.ate {
+                self.fundo.set(fundo);
+                return Controle::Parar;
+            }
+            let mut a = self.abertos.borrow_mut();
+            // um quadro sem nenhum passo (uma função da biblioteca nativa que
+            // chama uma do programa) fica com o passo de quem está fora dele
+            let de_fora = a.last().copied().unwrap_or(self.k);
+            a.resize(fundo, de_fora);
+            a[fundo - 1] = self.k;
+            self.k += 1;
+            Controle::Continuar
+        }
+    }
+    let abertos = Rc::new(RefCell::new(Vec::new()));
+    let fundo = Rc::new(Cell::new(1));
+    let mut vm = r.maquina(p, Rc::new(RefCell::new(String::new())));
+    vm.observador = Some(Box::new(Fundos {
+        k: 0,
+        ate: k,
+        alteracoes: r.alteracoes.clone(),
+        abertos: abertos.clone(),
+        fundo: fundo.clone(),
+    }));
+    let _ = crate::executar_projeto(&mut vm, p);
+    vm.observador = None;
+    let a = abertos.borrow();
+    (fundo.get() < a.len()).then(|| a[fundo.get() - 1])
+}
+
+/// As mudanças do depurador a aplicar depois do passo que acabou de ser
+/// contado (`k` já é o próximo).
+fn alteracoes_do_passo(alteracoes: &[(usize, Alteracao)], k: usize) -> Vec<Alteracao> {
+    alteracoes
+        .iter()
+        .filter(|(passo, _)| passo + 1 == k)
+        .map(|(_, a)| a.clone())
+        .collect()
 }
 
 /// Opções da gravação.
@@ -368,6 +480,30 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         };
         self.reexecutar(k.saturating_sub(atras), k);
         self.da_janela(k)
+    }
+
+    /// As contas do que rodou até o passo `k`: a da instrução do passo
+    /// anterior e, quando uma função acabou de voltar, a da linha que a
+    /// chamou (que só agora ficou completa).
+    pub fn contas(&self, b: &Biblioteca, k: usize) -> Vec<Conta> {
+        let k = k.min(self.marcos.len());
+        if k == 0 {
+            return Vec::new();
+        }
+        let mut passos = vec![k - 1];
+        passos.extend(quem_chamou(&self.projeto, &self.reexecucao, k));
+        passos
+            .into_iter()
+            .filter(|j| !b.contem(self.marcos[*j].trecho))
+            .filter_map(|j| self.conta_do_passo(j, k))
+            .collect()
+    }
+
+    fn conta_do_passo(&self, j: usize, k: usize) -> Option<Conta> {
+        let trecho = self.marcos[j].trecho;
+        let valores = valores_entre(&self.projeto, &self.reexecucao, j, k);
+        let partes = crate::partes::montar(&self.projeto, trecho, &valores);
+        (!partes.is_empty()).then_some(Conta { trecho, partes })
     }
 
     /// O retrato do passo `k`, se a última reexecução o guardou.

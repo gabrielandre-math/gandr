@@ -4,6 +4,7 @@
 // Alt+Enter com as correções e a lâmpada na calha, Shift+F12 (ou Alt+F7) com
 // todos os usos num painel e os usos do nome sob o cursor destacados.
 // Nenhuma regra da linguagem mora aqui: este arquivo só pede e desenha.
+import { teclaCtrl } from '../util';
 import { Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension, type StateEffectType, type Text } from '@codemirror/state';
 import {
   Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, gutter, keymap, showPanel, showTooltip,
@@ -717,7 +718,7 @@ class Lampada extends GutterMarker {
   toDOM(view: EditorView) {
     const b = document.createElement('span');
     b.className = 'cm-lampada';
-    b.title = 'Correções (Alt+Enter)';
+    b.title = `Correções (${teclaCtrl}+.)`;
     b.innerHTML =
       '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 10.4c-.9-.8-1.6-1.9-1.6-3.3a4 4 0 0 1 8 0c0 1.4-.7 2.5-1.6 3.3-.4.4-.6.8-.6 1.3v.3H6.2v-.3c0-.5-.2-.9-.6-1.3Z"/><path d="M6.4 14h3.2"/></svg>';
     b.addEventListener('mousedown', (e) => {
@@ -819,7 +820,8 @@ export function recursos(): Extension[] {
     teclasDoMenu,
     Prec.high(
       keymap.of([
-        { key: 'Alt-Enter', run: (v) => (fonteSemantica() ? (void abrirCorrecoes(v), true) : false) },
+        // Ctrl+. (Cmd+. no Mac) do VS Code e do Visual Studio, Alt+Enter do Rider
+        ...['Alt-Enter', 'Mod-.', 'Ctrl-.'].map((key) => ({ key, run: (v: EditorView) => (fonteSemantica() ? (void abrirCorrecoes(v), true) : false) })),
         { key: 'Shift-F12', run: (v) => (fonteSemantica() ? (void encontrarUsos(v), true) : false) },
         { key: 'Alt-F7', run: (v) => (fonteSemantica() ? (void encontrarUsos(v), true) : false) },
         { key: 'Mod-Alt-t', run: (v) => (fonteSemantica() ? (void abrirAcoes(v, 'envolver'), true) : false) },

@@ -44,6 +44,8 @@ pub(crate) struct Config {
     /// fecham a deles também, para o programa não ganhar acesso ao disco,
     /// à rede nem a processos rodando em outra thread.
     caixa_fechada: bool,
+    /// Os arquivos do projeto em memória, os mesmos da thread principal.
+    pasta: Option<crate::ambiente::PastaDividida>,
 }
 
 /// Estado do paralelismo dentro de uma máquina.
@@ -595,6 +597,7 @@ fn executar_trabalho(t: Trabalho) -> Saida {
     };
     let caixa_antes = crate::ambiente::caixa_fechada();
     crate::ambiente::fechar_caixa(config.caixa_fechada);
+    let pasta_antes = crate::ambiente::trocar_pasta(config.pasta.clone());
     let saida = TRABALHADOR.with(|c| {
         let Ok(mut slot) = c.0.try_borrow_mut() else {
             // não acontece: dentro de um núcleo, tarefas rodam na própria máquina
@@ -609,6 +612,7 @@ fn executar_trabalho(t: Trabalho) -> Saida {
         slot.as_mut().expect("trabalhador").rodar(t)
     });
     crate::ambiente::fechar_caixa(caixa_antes);
+    crate::ambiente::trocar_pasta(pasta_antes);
     saida
 }
 
@@ -760,6 +764,7 @@ impl Vm {
             fabrica: self.fabrica_acelerador,
             limiar: self.limiar_acelerador,
             caixa_fechada: crate::ambiente::caixa_fechada(),
+            pasta: crate::ambiente::pasta_da_linha(),
         });
         self.paralelo.get_or_insert_with(Default::default).config = Some(c.clone());
         c

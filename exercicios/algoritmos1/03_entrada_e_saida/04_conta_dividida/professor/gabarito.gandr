@@ -1,0 +1,3 @@
+var conta = leia.real();
+var pessoas = leia.inteiro();
+escreva("Cada um paga R$ ${conta / pessoas:.2}");

@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Classe Retângulo
 
-Escreva a classe `Retângulo` com os campos `largura` e `altura` (reais), um construtor e os métodos `área()` e `perímetro()`. O programa lê largura e altura e escreve a área e o perímetro com duas casas, um por linha.
+Escreva a classe `Retangulo` com os campos `largura` e `altura` (reais), um construtor e os métodos `area()` e `perimetro()`. O programa lê largura e altura e escreve a área e o perímetro com duas casas, um por linha.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 
@@ -26,26 +26,26 @@ Saída:
 '''
 
 arquivo_inicial = '''
-classe Retângulo {
-    largura: real
-    altura: real
+classe Retangulo {
+    largura: real;
+    altura: real;
 
     construtor(largura: real, altura: real) {
         // guarde os valores nos campos
     }
 
-    área(): real {
-        retorna 0.0
+    area(): real {
+        retorna 0.0;
     }
 
-    perímetro(): real {
-        retorna 0.0
+    perimetro(): real {
+        retorna 0.0;
     }
 }
 
-var r = novo Retângulo(leia.real(), leia.real())
-escreva("${r.área():.2}")
-escreva("${r.perímetro():.2}")
+var r = novo Retangulo(leia.real(), leia.real());
+escreva("${r.area():.2}");
+escreva("${r.perimetro():.2}");
 '''
 
 limite_passos = 1000000

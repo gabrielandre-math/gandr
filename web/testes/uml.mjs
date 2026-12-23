@@ -39,7 +39,7 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
 // ----- 1. o mesmo desenho nos dois lados ---------------------------------------------------------
 {
   const pacote = await build({
-    stdin: { contents: "export { arquivo } from './uml/desenho'; export { ler, TIPOS } from './uml/modelo';", resolveDir: join(web, 'ui', 'src'), loader: 'ts' },
+    stdin: { contents: "export { arquivo } from './uml/desenho'; export { ler, TIPOS, juntar, juntarAuto, chaveDoNo } from './uml/modelo';", resolveDir: join(web, 'ui', 'src'), loader: 'ts' },
     bundle: true,
     format: 'cjs',
     platform: 'node',
@@ -48,7 +48,7 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
   });
   const m = { exports: {} };
   new Function('module', 'exports', 'require', pacote.outputFiles[0].text)(m, m.exports, require);
-  const { arquivo, ler, TIPOS } = m.exports;
+  const { arquivo, ler, TIPOS, juntar, juntarAuto, chaveDoNo } = m.exports;
 
   const tipos = g.umlTipos().tipos;
   confere(tipos.length === 14, 'o núcleo lista os 14 diagramas da UML 2.5', tipos.map((t) => t.id));
@@ -98,6 +98,79 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
     const r = g.umlGerar({ arquivos: { 'banco.gandr': banco } }, t.id, '', '');
     confere(r.compilou && typeof r.diagrama === 'string' && r.svg.startsWith('<svg'), `banco: ${t.id} sai`, r.erro);
   }
+
+  // ----- gerar de novo: quem é novo entra num lugar livre --------------------------------------
+  const gerar = (texto) => {
+    const r = g.umlGerar({ arquivos: { 'x.gandr': texto } }, 'classes', '', '');
+    if (!r.diagrama) throw new Error(r.texto || JSON.stringify(r).slice(0, 800));
+    return ler(r.diagrama);
+  };
+  const no = (d, nome) => d.nos.find((n) => n.nome === nome);
+  const cobertos = (d) => {
+    const nos = d.nos.filter((n) => !n.pai);
+    const pares = [];
+    nos.forEach((a, i) => nos.slice(i + 1).forEach((b) => {
+      if (a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.a && b.y < a.y + a.a) pares.push(`${a.nome} e ${b.nome}`);
+    }));
+    return pares;
+  };
+  const lugar = (n) => n && [n.x, n.y];
+  const mesmoLugar = (a, b, nomes) => nomes.every((n) => String(lugar(no(a, n))) === String(lugar(no(b, n))));
+  const CONTA = 'classe Conta {\n    saldo: real = 0.0;\n    depositar(v: real) { isto.saldo += v; }\n}\n';
+  const FILHAS = 'classe Poupanca herda Conta {\n    taxa: real = 0.5;\n}\nclasse Corrente herda Conta {\n    limite: real = 100.0;\n}\n';
+  const BANCO = 'classe Banco {\n    contas: Conta[] = [];\n    abrir(c: Conta) { isto.contas.adicionar(c); }\n}\n';
+  const antes = gerar(CONTA + FILHAS);
+  for (const [como, junta] of [['Gerar', juntar], ['automático', (a, n) => juntarAuto(a, n, new Set(a.nos.map(chaveDoNo)))]]) {
+    const comBanco = junta(antes, gerar(CONTA + FILHAS + BANCO));
+    confere(no(comBanco, 'Banco') && !cobertos(comBanco).length, `${como}: a classe nova não sai em cima de outra`, cobertos(comBanco));
+    confere(mesmoLugar(antes, comBanco, ['Conta', 'Poupanca', 'Corrente']), `${como}: as classes que já estavam não saem do lugar`);
+    const comNeta = junta(antes, gerar(CONTA + FILHAS + 'classe Salario herda Conta {\n    empresa: texto = "";\n}\n'));
+    confere(!cobertos(comNeta).length && no(comNeta, 'Salario').y >= no(comNeta, 'Conta').y + no(comNeta, 'Conta').a, `${como}: a filha nova entra abaixo da classe mãe`, comNeta.nos.map((n) => [n.nome, n.x, n.y, n.l, n.a]));
+    // a mãe arrumada à mão longe dali: a filha nova vai para baixo dela
+    const arrumado = structuredClone(antes);
+    no(arrumado, 'Conta').x += 900;
+    no(arrumado, 'Conta').y += 300;
+    const longe = junta(arrumado, gerar(CONTA + FILHAS + 'classe Salario herda Conta {\n    empresa: texto = "";\n}\n'));
+    const [mae, filha] = [no(longe, 'Conta'), no(longe, 'Salario')];
+    confere(mesmoLugar(arrumado, longe, ['Conta', 'Poupanca', 'Corrente']) && filha.y >= mae.y + mae.a && Math.abs(filha.x + filha.l / 2 - mae.x - mae.l / 2) <= 1, `${como}: a filha nova acompanha a mãe que o aluno mudou de lugar`, [mae, filha]);
+    // a mãe que ganha métodos cresce e afasta só quem ficaria coberto
+    const metodos = Array.from({ length: 9 }, (_, i) => `    metodo${i}() { escreva(${i}); }\n`).join('');
+    const cresceu = junta(antes, gerar(CONTA.replace(/}\n$/, `${metodos}}\n`) + FILHAS));
+    confere(!cobertos(cresceu).length && mesmoLugar(antes, cresceu, ['Conta']) && no(cresceu, 'Poupanca').x === no(antes, 'Poupanca').x, `${como}: a classe que cresce não cobre as de baixo`, cobertos(cresceu));
+    // gerar outra vez sem mudar nada não mexe em nada
+    const outra = junta(cresceu, gerar(CONTA.replace(/}\n$/, `${metodos}}\n`) + FILHAS));
+    confere(JSON.stringify(outra) === JSON.stringify(cresceu), `${como}: gerar sem mudar o código não mexe no diagrama`);
+  }
+  {
+    // a classe desenhada à mão também conta como ocupada
+    const comMao = structuredClone(antes);
+    const livre = no(juntar(antes, gerar(CONTA + FILHAS + BANCO)), 'Banco');
+    comMao.nos.push({ ...structuredClone(livre), id: 'mao', nome: 'Rascunho', secoes: [[], []] });
+    const r = juntarAuto(comMao, gerar(CONTA + FILHAS + BANCO), new Set(antes.nos.map(chaveDoNo)));
+    confere(no(r, 'Rascunho') && no(r, 'Banco') && !cobertos(r).length, 'automático: a classe nova não cobre a desenhada à mão', cobertos(r));
+  }
+  // nos exemplos: tira uma classe, põe outra no lugar dela e gera de novo
+  let trocas = 0;
+  const ruins = [];
+  for (const caminho of exemplos) {
+    const r = g.umlGerar({ arquivos: { 'x.gandr': readFileSync(caminho, 'utf8') } }, 'classes', '', '');
+    if (!r.compilou || !r.diagrama) continue;
+    const todo = ler(r.diagrama);
+    if (todo.nos.length < 2 || new Set(todo.nos.map(chaveDoNo)).size !== todo.nos.length) continue;
+    todo.nos.forEach((fora, i) => {
+      const velho = structuredClone(todo);
+      velho.nos = velho.nos.filter((n) => n.id !== fora.id);
+      velho.ligacoes = velho.ligacoes.filter((l) => l.de !== fora.id && l.para !== fora.id);
+      const vizinho = velho.nos[i % velho.nos.length];
+      Object.assign(vizinho, { x: fora.x, y: fora.y });
+      const deAntes = cobertos(velho);
+      const novo = juntar(velho, todo);
+      trocas++;
+      const passou = cobertos(novo).filter((c) => !deAntes.includes(c));
+      if (passou.length || novo.nos.length !== todo.nos.length || !mesmoLugar(velho, novo, velho.nos.map((n) => n.nome))) ruins.push(`${caminho.split('exemplos/')[1]}: ${fora.nome}, ${passou}; ${velho.nos.filter((n) => String(lugar(n)) !== String(lugar(no(novo, n.nome)))).map((n) => `${n.nome} ${lugar(n)} para ${lugar(no(novo, n.nome))}`)}`);
+    });
+  }
+  confere(trocas > 50 && !ruins.length, `gerar de novo em ${trocas} trocas de classe dos exemplos, sem cobrir nem mexer nas outras`, [trocas, ...ruins]);
 }
 
 // ----- 2. o saque do banco em sequência ------------------------------------------------------------

@@ -83,6 +83,7 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
                 .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
         }
     };
+    let _pasta = p.abrir_pasta();
     let mapa = Mapa::de_modulos(&proj.modulos);
     let opcoes = OpcoesViagem {
         maximo_passos: if max_passos == 0 {
@@ -785,6 +786,38 @@ pub fn viagem_avaliar(k: usize, expressoes: &str) -> Json {
         Json::objeto()
             .com("passo", k)
             .com("valores", Json::Lista(valores))
+    })
+}
+
+/// A conta por partes do que rodou até o passo `k`: `{"passo", "contas":
+/// [{"arquivo", "linha", "coluna", "partes": [{"texto", "com", "valor"}]}]}`.
+/// `com` é o pedaço com os valores no lugar dos nomes (nulo se não muda nada).
+pub fn viagem_partes(k: usize) -> Json {
+    com_sessao(|s| {
+        let mapa = Mapa::de_modulos(&s.viagem.projeto().modulos);
+        let b = Biblioteca::do_projeto(s.viagem.projeto());
+        let contas = s
+            .viagem
+            .contas(&b, k)
+            .into_iter()
+            .map(|c| {
+                let partes = c
+                    .partes
+                    .into_iter()
+                    .map(|p| {
+                        Json::objeto()
+                            .com("texto", p.texto)
+                            .com("com", p.com)
+                            .com("valor", p.valor)
+                    })
+                    .collect();
+                mapa.local_json(c.trecho.inicio)
+                    .com("partes", Json::Lista(partes))
+            })
+            .collect();
+        Json::objeto()
+            .com("passo", k)
+            .com("contas", Json::Lista(contas))
     })
 }
 

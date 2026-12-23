@@ -1,6 +1,0 @@
-// espera: saída diferente da esperada, na linha 2: esperava "50: 1", veio "50: 5"
-var valor = leia.inteiro();
-var notas = [100, 50, 20, 10, 5, 2, 1];
-para cada nota em notas {
-    escreva("${nota}: ${valor / nota}");
-}

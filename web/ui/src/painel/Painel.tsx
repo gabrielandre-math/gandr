@@ -6,6 +6,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 import { ABRIR, api, desligarApp, estadoDoApp, ligarApp, PELO_APP, TURMA, type Inicio } from './api';
 import { Situacao, useDados } from './comum';
+import { copiar } from '../util';
 import { AbaTurma } from './Turma';
 import { AbaTravas } from './Travas';
 import { AbaExercicios } from './Exercicios';
@@ -165,7 +166,7 @@ function Conectado({ sair }: { sair?: () => void }) {
                     <dt>Chave do app</dt>
                     <dd>
                       <code>{chave.chave}</code>
-                      <button type="button" className="bt bt-secundario bt-p" onClick={() => navigator.clipboard?.writeText(chave.chave)}>
+                      <button type="button" className="bt bt-secundario bt-p" onClick={() => void copiar(chave.chave)}>
                         Copiar
                       </button>
                     </dd>

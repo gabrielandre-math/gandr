@@ -1,0 +1,51 @@
+titulo = "Cartão de visita"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Cartão de visita
+
+Leia o nome, o curso e a cidade de uma pessoa, um por linha. Escreva o cartão dela com uma linha de dez hifens em cima e outra embaixo. A segunda linha tem o nome e a terceira tem o curso e a cidade, no formato `CURSO, CIDADE`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+Ana Sousa
+Física
+Natal
+```
+
+Saída:
+
+```
+----------
+Ana Sousa
+Física, Natal
+----------
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "Ana Sousa\nFísica\nNatal\n"
+saida = "----------\nAna Sousa\nFísica, Natal\n----------\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "Davi\nLetras\nBelém\n"
+saida = "----------\nDavi\nLetras, Belém\n----------\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "Rui\nDireito\nBoa Vista\n"
+saida = "----------\nRui\nDireito, Boa Vista\n----------\n"
+oculto = true

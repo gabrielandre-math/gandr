@@ -46,6 +46,249 @@ pub fn caixa_fechada() -> bool {
     CAIXA_FECHADA.with(|c| c.get())
 }
 
+// ----- a pasta em memória do editor --------------------------------------------
+
+/// Os arquivos do projeto aberto no editor web ou no app: o programa lê e
+/// grava aqui, e o editor recebe o que mudou no fim da execução.
+#[derive(Debug, Default)]
+pub struct PastaEmMemoria {
+    arquivos: HashMap<String, String>,
+    pastas: HashSet<String>,
+    /// Caminhos gravados ou apagados pelo programa.
+    mudados: std::collections::BTreeSet<String>,
+}
+
+/// A pasta que as máquinas de uma execução dividem (o app usa vários núcleos).
+pub type PastaDividida = std::sync::Arc<std::sync::Mutex<PastaEmMemoria>>;
+
+thread_local! {
+    static PASTA: std::cell::RefCell<Option<PastaDividida>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Enquanto existir, os programas desta linha de execução usam a pasta em
+/// memória no lugar do disco.
+pub struct UsandoPasta {
+    pasta: PastaDividida,
+    antes: Option<PastaDividida>,
+}
+
+/// Troca o disco desta linha de execução pelos `arquivos` em memória.
+pub fn usar_pasta(arquivos: impl IntoIterator<Item = (String, String)>) -> UsandoPasta {
+    let pasta = PastaEmMemoria {
+        arquivos: arquivos.into_iter().collect(),
+        ..PastaEmMemoria::default()
+    };
+    let pasta = std::sync::Arc::new(std::sync::Mutex::new(pasta));
+    let antes = trocar_pasta(Some(pasta.clone()));
+    UsandoPasta { pasta, antes }
+}
+
+impl UsandoPasta {
+    /// O que o programa gravou (`Some`) ou apagou (`None`), por caminho.
+    pub fn mudancas(&self) -> Vec<(String, Option<String>)> {
+        let p = self.pasta.lock().unwrap_or_else(|e| e.into_inner());
+        p.mudancas()
+    }
+}
+
+/// O que o programa mudou até agora na pasta em memória desta linha.
+pub fn mudancas_da_pasta() -> Vec<(String, Option<String>)> {
+    em_memoria(|p| p.mudancas()).unwrap_or_default()
+}
+
+impl Drop for UsandoPasta {
+    fn drop(&mut self) {
+        trocar_pasta(self.antes.take());
+    }
+}
+
+/// Põe a pasta em memória desta linha e devolve a que havia.
+pub(crate) fn trocar_pasta(nova: Option<PastaDividida>) -> Option<PastaDividida> {
+    PASTA.with(|p| std::mem::replace(&mut *p.borrow_mut(), nova))
+}
+
+pub(crate) fn pasta_da_linha() -> Option<PastaDividida> {
+    PASTA.with(|p| p.borrow().clone())
+}
+
+/// Faz a operação na pasta em memória, se há uma (senão, `None`: vale o disco).
+pub(crate) fn em_memoria<T>(f: impl FnOnce(&mut PastaEmMemoria) -> T) -> Option<T> {
+    let pasta = pasta_da_linha()?;
+    let mut p = pasta.lock().unwrap_or_else(|e| e.into_inner());
+    Some(f(&mut p))
+}
+
+/// Caminho dentro da pasta do projeto: sem "./", barras repetidas nem ".."
+/// que sobe além da raiz. A raiz é o texto vazio.
+pub(crate) fn limpo(caminho: &str) -> String {
+    let mut partes: Vec<&str> = Vec::new();
+    for p in caminho.split(['/', '\\']) {
+        match p {
+            "" | "." => {}
+            ".." => {
+                partes.pop();
+            }
+            p => partes.push(p),
+        }
+    }
+    partes.join("/")
+}
+
+fn nao_existe(caminho: &str) -> ErroExec {
+    erro_arquivo(caminho, &std::io::Error::from(std::io::ErrorKind::NotFound))
+}
+
+impl PastaEmMemoria {
+    fn mudancas(&self) -> Vec<(String, Option<String>)> {
+        self.mudados
+            .iter()
+            .map(|c| (c.clone(), self.arquivos.get(c).cloned()))
+            .collect()
+    }
+
+    /// Um programa não troca nem apaga os arquivos de código do projeto.
+    fn conferir_gravar(&self, caminho: &str) -> Resultado<()> {
+        if caminho.is_empty() || self.pastas.contains(caminho) {
+            return Err(ErroExec::novo(
+                "E3060",
+                format!("não consegui usar o arquivo \"{caminho}\": o nome é de uma pasta"),
+            ));
+        }
+        if caminho.ends_with(".gandr") && self.arquivos.contains_key(caminho) {
+            return Err(ErroExec::novo(
+                "E3060",
+                format!("não consegui usar o arquivo \"{caminho}\": ele é código do projeto, e o programa não pode mudar"),
+            )
+            .sugerindo("grave num arquivo com outro nome, como \"dados.txt\""));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn ler_arquivo(&mut self, c: &str) -> Resultado<String> {
+        self.arquivos.get(c).cloned().ok_or_else(|| nao_existe(c))
+    }
+
+    pub(crate) fn gravar_arquivo(
+        &mut self,
+        c: &str,
+        texto: &str,
+        acrescentar: bool,
+    ) -> Resultado<()> {
+        self.conferir_gravar(c)?;
+        if !self.mudados.contains(c) {
+            self.mudados.insert(c.to_string());
+        }
+        let atual = self.arquivos.entry(c.to_string()).or_default();
+        if !acrescentar {
+            atual.clear();
+        }
+        atual.push_str(texto);
+        Ok(())
+    }
+
+    pub(crate) fn ler_bytes(&mut self, c: &str) -> Resultado<Vec<u8>> {
+        self.arquivos
+            .get(c)
+            .map(|t| t.as_bytes().to_vec())
+            .ok_or_else(|| nao_existe(c))
+    }
+
+    pub(crate) fn gravar_bytes(&mut self, c: &str, bytes: &[u8]) -> Resultado<()> {
+        match std::str::from_utf8(bytes) {
+            Ok(t) => self.gravar_arquivo(c, t, false),
+            Err(_) => Err(ErroExec::novo(
+                "E3060",
+                format!("não consegui usar o arquivo \"{c}\": o editor só guarda arquivos de texto"),
+            )
+            .sugerindo("use `mostrar()` para ver a imagem na saída, ou rode com `gandr executar` no terminal")),
+        }
+    }
+
+    pub(crate) fn existe_arquivo(&mut self, c: &str) -> Resultado<bool> {
+        Ok(self.arquivos.contains_key(c) || self.e_pasta(c)?)
+    }
+
+    pub(crate) fn remover_arquivo(&mut self, c: &str) -> Resultado<()> {
+        if !self.arquivos.contains_key(c) {
+            return Err(nao_existe(c));
+        }
+        self.conferir_gravar(c)?;
+        self.arquivos.remove(c);
+        self.mudados.insert(c.to_string());
+        Ok(())
+    }
+
+    pub(crate) fn listar_pasta(&mut self, pasta: &str) -> Resultado<Vec<String>> {
+        if !self.e_pasta(pasta)? {
+            return Err(nao_existe(pasta));
+        }
+        let mut nomes = std::collections::BTreeSet::new();
+        for caminho in self.arquivos.keys().chain(self.pastas.iter()) {
+            let resto = match pasta {
+                "" => Some(caminho.as_str()),
+                _ => caminho
+                    .strip_prefix(pasta)
+                    .and_then(|r| r.strip_prefix('/')),
+            };
+            if let Some(nome) = resto.and_then(|r| r.split('/').next()) {
+                nomes.insert(nome.to_string());
+            }
+        }
+        Ok(nomes.into_iter().collect())
+    }
+
+    pub(crate) fn apagar_caminho(&mut self, c: &str) -> Resultado<()> {
+        if self.pastas.contains(c) && self.listar_pasta(c)?.is_empty() {
+            self.pastas.remove(c);
+            return Ok(());
+        }
+        if self.e_pasta(c)? {
+            let e = std::io::Error::from(std::io::ErrorKind::DirectoryNotEmpty);
+            return Err(erro_arquivo(c, &e));
+        }
+        self.remover_arquivo(c)
+    }
+
+    pub(crate) fn e_pasta(&mut self, c: &str) -> Resultado<bool> {
+        let dentro = |k: &String| k.strip_prefix(c).is_some_and(|r| r.starts_with('/'));
+        Ok(c.is_empty() || self.pastas.contains(c) || self.arquivos.keys().any(dentro))
+    }
+
+    pub(crate) fn e_arquivo(&mut self, c: &str) -> Resultado<bool> {
+        Ok(self.arquivos.contains_key(c))
+    }
+
+    pub(crate) fn criar_pasta(&mut self, c: &str) -> Resultado<()> {
+        // a pasta e as que faltarem no caminho, como `create_dir_all`
+        for (i, _) in c.match_indices('/').chain([(c.len(), "")]) {
+            if i > 0 {
+                self.pastas.insert(c[..i].to_string());
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn tamanho_arquivo(&mut self, c: &str) -> Resultado<u64> {
+        Ok(self.ler_bytes(c)?.len() as u64)
+    }
+
+    pub(crate) fn copiar_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        let t = self.ler_arquivo(de)?;
+        self.gravar_arquivo(para, &t, false)
+    }
+
+    pub(crate) fn mover_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        let t = self.ler_arquivo(de)?;
+        self.conferir_gravar(para)?;
+        self.remover_arquivo(de)?;
+        self.gravar_arquivo(para, &t, false)
+    }
+
+    pub(crate) fn pasta_atual(&mut self) -> Resultado<String> {
+        Ok("/".to_string())
+    }
+}
+
 /// Erro E3064: o ambiente não deixa usar o recurso.
 pub fn erro_bloqueado(recurso: &str) -> ErroExec {
     ErroExec::novo(

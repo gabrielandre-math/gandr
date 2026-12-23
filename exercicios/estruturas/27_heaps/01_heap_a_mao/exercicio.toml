@@ -4,7 +4,7 @@ nivel = "estruturas"
 enunciado = '''
 # Heap mínimo à mão
 
-Implemente um heap mínimo num vetor, com `inserir` (sobe o novo elemento) e `removerMínimo` (leva o último para a raiz e desce). Os comandos vêm até `fim`: `insere x`, `remove` (escreva o mínimo removido, ou `vazio`) e `topo` (escreva o mínimo sem remover, ou `vazio`). Há um teste com 3000 operações: cada operação deve custar O(log n). Escreva a estrutura à mão: o exercício não deixa importar módulos.
+Implemente um heap mínimo num vetor, com `inserir` (sobe o novo elemento) e `removerMinimo` (leva o último para a raiz e desce). Os comandos vêm até `fim`: `insere x`, `remove` (escreva o mínimo removido, ou `vazio`) e `topo` (escreva o mínimo sem remover, ou `vazio`). Há um teste com 3000 operações: cada operação deve custar O(log n). Escreva a estrutura à mão: o exercício não deixa importar módulos.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

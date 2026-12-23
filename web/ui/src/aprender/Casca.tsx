@@ -12,6 +12,10 @@ export const prepararAprender = () => void import('./Aprender');
 
 export function CascaAprender() {
   const aberto = useAprender((s) => s.aberto);
+  // as barras de rolagem do editor, que alguns sistemas desenham por cima de tudo, somem junto com ele
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-aprender', aberto);
+  }, [aberto]);
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey) {

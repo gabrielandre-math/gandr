@@ -27,6 +27,13 @@ Saída:
 '''
 
 arquivo_inicial = '''
+// A leitura já vem pronta: cada linha digitada vira uma linha da matriz.
+var linhas = leia.inteiro();
+var m: inteiro[][] = [];
+para i de 1 ate linhas {
+    m.adicionar(leia().dividir(" ").mapear(x => inteiro(x)));
+}
+
 // escreva o seu programa aqui
 '''
 

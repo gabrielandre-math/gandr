@@ -2,3 +2,5 @@
 * text=auto eol=lf
 # Esta resposta de exemplo tem \r\n de propósito.
 exemplos/exercicios/soma/respostas/31_felipe_rezende.gandr -text
+# O cmd do Windows quer \r\n nos .bat.
+*.bat text eol=crlf

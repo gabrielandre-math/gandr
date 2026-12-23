@@ -1,6 +1,8 @@
 //! `gandr turmas`: o servidor de turmas do Gandr, com contas próprias
 //! (e-mail e senha), o editor web e o painel do professor.
 //!
+//! - `gandr turmas iniciar`: sobe as turmas a partir do pacote pronto, sem
+//!   configurar nada (`turmas/iniciar.rs`);
 //! - `gandr turmas exemplo`: escreve um `turmas.toml` comentado;
 //! - `gandr turmas servir --config turmas.toml`: sobe o servidor;
 //! - `gandr turmas professor --config turmas.toml --nome N --email E`: cria a
@@ -20,18 +22,22 @@ use gandr_turmas::{contas, tempo, Config, Servidor};
 
 mod banco;
 mod demonstracao;
+mod iniciar;
 use banco::ExerciciosDoGandr;
 
 use super::{posicionais, valor_de};
 
 const AJUDA: &str = "\
-Uso: gandr turmas <exemplo|servir|professor|senha|instituicao|conta|demonstracao> [opções]
+Uso: gandr turmas <iniciar|exemplo|servir|professor|senha|instituicao|conta|demonstracao> [opções]
 
 A plataforma de turmas do Gandr: professores e alunos entram com e-mail e
 senha, o professor publica atividades com prazo e nota, o aluno entrega pelo
 editor web e o professor acompanha a turma pelo painel. Guia
 passo a passo em docs/turmas.md.
 
+  gandr turmas iniciar
+      sobe as turmas a partir do pacote pronto: pergunta o nome e o e-mail do
+      professor na primeira vez e mostra o endereço dos alunos
   gandr turmas exemplo [--endereco http://localhost:8080]
       escreve na tela um turmas.toml comentado (gandr turmas exemplo > turmas.toml);
       com --endereco, já sai com esse endereço público (e, para localhost,
@@ -79,6 +85,7 @@ pub fn cmd_turmas(args: &[String]) -> ExitCode {
                 }
             },
         },
+        Some("iniciar") => iniciar::cmd_iniciar(&args[1..]),
         Some("servir") => cmd_servir(&args[1..]),
         Some("professor") => cmd_professor(&args[1..]),
         Some("senha") => cmd_senha(&args[1..]),
@@ -391,6 +398,43 @@ fn cmd_servir(args: &[String]) -> ExitCode {
     if let Some(e) = valor_de(args, &["--escutar"]) {
         config.escutar = e;
     }
+    let ouvinte = match TcpListener::bind(&config.escutar) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!(
+                "erro: não consegui escutar em {}: {}",
+                config.escutar,
+                gandr_diagnosticos::erro_sistema(&e)
+            );
+            return ExitCode::from(1);
+        }
+    };
+    let e = config.endereco.clone();
+    let corretores = config.corretores;
+    let local = ouvinte
+        .local_addr()
+        .map(|a| a.to_string())
+        .unwrap_or(config.escutar.clone());
+    subir(config, ouvinte, move |quantos| {
+        // a saída pode estar fechada (servidor em segundo plano): nada de pânico
+        use std::io::Write;
+        let mut out = std::io::stdout();
+        let _ = writeln!(
+            out,
+            "turmas do Gandr escutando em http://{local} (endereço público {e})"
+        );
+        let _ = writeln!(out, "  entrar:           {e}/editor/turmas.html");
+        let _ = writeln!(
+            out,
+            "  {} exercício(s), {} corretor(es) ao mesmo tempo; Ctrl+C para parar",
+            quantos, corretores
+        );
+        let _ = out.flush();
+    })
+}
+
+/// Lê os exercícios, chama `pronto` com quantos são e atende até o fim.
+fn subir(config: Config, ouvinte: TcpListener, pronto: impl FnOnce(usize)) -> ExitCode {
     let exercicios = match ExerciciosDoGandr::ler(&config) {
         Ok(e) => e,
         Err(m) => {
@@ -407,37 +451,7 @@ fn cmd_servir(args: &[String]) -> ExitCode {
             config.editor.display()
         );
     }
-    let ouvinte = match TcpListener::bind(&config.escutar) {
-        Ok(o) => o,
-        Err(e) => {
-            eprintln!(
-                "erro: não consegui escutar em {}: {}",
-                config.escutar,
-                gandr_diagnosticos::erro_sistema(&e)
-            );
-            return ExitCode::from(1);
-        }
-    };
-    let local = ouvinte
-        .local_addr()
-        .map(|a| a.to_string())
-        .unwrap_or(config.escutar.clone());
-    let e = config.endereco.clone();
-    // a saída pode estar fechada (servidor em segundo plano): nada de pânico
-    use std::io::Write;
-    let mut out = std::io::stdout();
-    let _ = writeln!(
-        out,
-        "turmas do Gandr escutando em http://{local} (endereço público {e})"
-    );
-    let _ = writeln!(out, "  entrar:           {e}/editor/turmas.html");
-    let _ = writeln!(
-        out,
-        "  {} exercício(s), {} corretor(es) ao mesmo tempo; Ctrl+C para parar",
-        exercicios.quantos(),
-        config.corretores
-    );
-    let _ = out.flush();
+    pronto(exercicios.quantos());
     let temporaria = exercicios.temporaria.clone();
     let mut exercicios = exercicios;
     if config.correcao.isolar {

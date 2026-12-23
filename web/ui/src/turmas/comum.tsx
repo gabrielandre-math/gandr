@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 
+import { copiar } from '../util';
 import { conta, infoDoServidor, type InfoDoServidor, type Termos } from './api';
 
 export const SENHA_MINIMA = 8;
@@ -154,7 +155,8 @@ export function BotaoCopiar({ texto, rotulo = 'Copiar', primario }: { texto: str
       type="button"
       className={`bt bt-p${primario ? ' bt-primario' : ''}`}
       onClick={() =>
-        navigator.clipboard?.writeText(texto).then(() => {
+        void copiar(texto).then((foi) => {
+          if (!foi) return;
           setCopiado(true);
           setTimeout(() => setCopiado(false), 2000);
         })
