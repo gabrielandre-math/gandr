@@ -701,35 +701,67 @@ impl<'a> Emissor<'a> {
             }
             return;
         }
-        // com guardas: os casos em sequência, com uma marca de que um já casou
-        let marca = self.novo_temp("casou");
-        let tb = if self.java() { "boolean" } else { "bool" };
-        self.linha(format!("{tb} {marca} = false;"));
+        // com guardas: os casos em sequência, com uma marca de que um já casou.
+        // Quando todo caso sai do bloco (`retorna`, `falhar`...), chegar ao
+        // próximo já diz que nenhum casou, e o Java e o C# veem isso sem a marca
+        let saem = casos
+            .iter()
+            .all(|c| c.corpo.instrucoes.last().is_some_and(|i| self.termina(i)));
+        let marca = if saem {
+            String::new()
+        } else {
+            let marca = self.novo_temp("casou");
+            let tb = if self.java() { "boolean" } else { "bool" };
+            self.linha(format!("{tb} {marca} = false;"));
+            marca
+        };
+        let mut pega_tudo = false;
         for ((cond, ligacoes), caso) in casos_trad.into_iter().zip(casos.iter()) {
-            let cond = if cond.contains(" || ") {
+            // depois de um caso que pega qualquer valor, nada mais roda
+            if pega_tudo {
+                break;
+            }
+            pega_tudo = cond == "true" && caso.guarda.is_none();
+            let cond = if !saem && cond.contains(" || ") {
                 format!("({cond})")
             } else {
                 cond
             };
-            self.abrir(format!("if (!{marca} && {cond})"));
+            self.abrir(match (saem, cond == "true") {
+                (true, true) => String::new(),
+                (true, false) => format!("if ({cond})"),
+                (false, true) => format!("if (!{marca})"),
+                (false, false) => format!("if (!{marca} && {cond})"),
+            });
             self.declarar_ligacoes(&ligacoes);
             match &caso.guarda {
                 Some(g) => {
                     let sg = self.e(g);
                     self.abrir(format!("if ({sg})"));
-                    self.linha(format!("{marca} = true;"));
+                    if !saem {
+                        self.linha(format!("{marca} = true;"));
+                    }
                     self.bloco(&caso.corpo);
                     self.fechar();
                 }
                 None => {
-                    self.linha(format!("{marca} = true;"));
+                    if !saem {
+                        self.linha(format!("{marca} = true;"));
+                    }
                     self.bloco(&caso.corpo);
                 }
             }
             self.fechar();
         }
+        if pega_tudo {
+            return;
+        }
         if let Some(b) = padrao {
-            self.abrir(format!("if (!{marca})"));
+            self.abrir(if saem {
+                String::new()
+            } else {
+                format!("if (!{marca})")
+            });
             self.bloco(b);
             self.fechar();
         } else if terminam {

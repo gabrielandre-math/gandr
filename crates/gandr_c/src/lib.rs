@@ -33,6 +33,7 @@
 mod classes;
 mod expr;
 mod instr;
+mod ordem;
 
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Span};
 use gandr_semantica::{Analise, Ref, Tipo};
@@ -98,6 +99,10 @@ struct Gerador<'a> {
     nomes_globais: HashSet<String>,
     /// Corpo da função sendo gerada.
     saida: String,
+    /// Variáveis que guardam valores na ordem do Gandr (vão no alto do corpo).
+    declaracoes: String,
+    /// O que cada função e método faz além de devolver o valor.
+    efeitos: HashMap<Id, ordem::Efeito>,
     nivel: usize,
     /// Última linha comentada (para não repetir o comentário).
     ultima_linha: usize,
@@ -158,6 +163,8 @@ impl<'a> Gerador<'a> {
             usados: HashSet::new(),
             nomes_globais: HashSet::new(),
             saida: String::new(),
+            declaracoes: String::new(),
+            efeitos: HashMap::new(),
             nivel: 0,
             ultima_linha: 0,
             temporarios: 0,
@@ -409,7 +416,12 @@ impl<'a> Gerador<'a> {
     fn programa(&mut self, instrs: &[Instr]) {
         // primeiro os nomes do topo: classes, funções e variáveis
         self.registrar_classes(instrs);
-        for i in instrs {
+        // `var a, b = 1, 2` no topo chega como um bloco sem lugar no texto
+        let topo = instrs.iter().flat_map(|i| match &i.tipo {
+            InstrK::Bloco(b) if b.span.inicio == 0 && b.span.fim == 0 => b.instrucoes.iter(),
+            _ => std::slice::from_ref(i).iter(),
+        });
+        for i in topo {
             match &i.tipo {
                 InstrK::Funcao(f) => {
                     let d = f.nome.as_ref().unwrap();
@@ -442,6 +454,7 @@ impl<'a> Gerador<'a> {
             }
         }
         // as funções
+        self.medir_efeitos();
         let mut ordem: Vec<u32> = self.funcoes.keys().copied().collect();
         ordem.sort_by_key(|g| self.funcoes[g].funcao.span.inicio);
         for g in ordem {
@@ -463,7 +476,7 @@ impl<'a> Gerador<'a> {
             self.instrucao(i);
         }
         self.nivel = 0;
-        let corpo = std::mem::take(&mut self.saida);
+        let corpo = self.corpo_pronto();
         let despachos = std::mem::take(&mut self.corpos_despacho);
         self.corpos.push_str(&despachos);
         let exibidor = self.exibidor_de_objetos();
@@ -554,7 +567,7 @@ impl<'a> Gerador<'a> {
         // a linha do nome: antes dela pode haver um `@sobrescreve`
         let inicio = f.nome.as_ref().map_or(f.span, |d| d.span).inicio;
         let (l, _) = self.linha_coluna(inicio);
-        let corpo = std::mem::take(&mut self.saida);
+        let corpo = self.corpo_pronto();
         let _ = writeln!(
             self.corpos,
             "/* {l}: {} */",

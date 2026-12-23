@@ -571,7 +571,12 @@ impl<'a> Emissor<'a> {
     }
 
     pub fn abrir(&mut self, cabecalho: impl AsRef<str>) {
-        self.linha(format!("{} {{", cabecalho.as_ref()));
+        let c = cabecalho.as_ref();
+        self.linha(if c.is_empty() {
+            "{".to_string()
+        } else {
+            format!("{c} {{")
+        });
         self.ind += 1;
     }
 

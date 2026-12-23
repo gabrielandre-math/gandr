@@ -1,0 +1,7 @@
+funcao f(x) { var _g: qualquer = f; retorna f; }
+funcao h(x: inteiro): inteiro { retorna x; }
+var q: qualquer = h;
+escreva(tipo de f(1), tipo de q);
+var l: qualquer = (x: inteiro) => x + 1;
+var vs: qualquer[] = [1, h];
+escreva(tipo de l, tamanho(vs), tipo de vs[1]);

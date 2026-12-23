@@ -1,6 +1,7 @@
 //! Expressões: cada uma vira uma expressão de C. As contas de inteiros
 //! passam pelas funções do apoio que conferem estouro e divisão por zero.
 
+use super::ordem::Operando;
 use super::*;
 use gandr_diagnosticos::numeros::{Faixa, Largura};
 use gandr_semantica::{Receptor, METODOS, NATIVAS};
@@ -160,7 +161,13 @@ impl Gerador<'_> {
                 let tr = self.tipo_expr(e);
                 let a = self.expr(x);
                 let b = self.expr(y);
-                self.conta(*op, &a, &tx, &b, &ty, &tr, span)
+                let ops = vec![
+                    self.operando(x, a, &self.tipo_em_c(x)),
+                    self.operando(y, b, &self.tipo_em_c(y)),
+                ];
+                let (comeco, v) = self.ordenar(ops);
+                let r = self.conta(*op, &v[0], &tx, &v[1], &ty, &tr, span);
+                Self::depois_de(&comeco, r)
             }
             ExprK::Comparacao(primeiro, resto) => {
                 if resto.len() > 1 {
@@ -177,7 +184,13 @@ impl Gerador<'_> {
                     let tr = self.tipo_expr(dir);
                     let l = self.expr(esq);
                     let r = self.expr(dir);
-                    partes.push(self.comparar(*op, &l, &tl, &r, &tr, span));
+                    let ops = vec![
+                        self.operando(esq, l, &self.tipo_em_c(esq)),
+                        self.operando(dir, r, &self.tipo_em_c(dir)),
+                    ];
+                    let (comeco, v) = self.ordenar(ops);
+                    let c = self.comparar(*op, &v[0], &tl, &v[1], &tr, span);
+                    partes.push(Self::depois_de(&comeco, c));
                     esq = dir;
                 }
                 if partes.len() == 1 {
@@ -214,7 +227,14 @@ impl Gerador<'_> {
                 let o = self.expr(obj);
                 let i = self.expr(idx);
                 let onde = self.onde(span);
-                match &to {
+                let ops = vec![
+                    self.operando(obj, o, &to),
+                    self.operando(idx, i, &Tipo::Inteiro),
+                ];
+                let (comeco, mut v) = self.ordenar(ops);
+                let i = v.pop().unwrap_or_default();
+                let o = v.pop().unwrap_or_default();
+                let r = match &to {
                     Tipo::Vetor(el) if celula(el).is_some() => {
                         let x = format!("gd_vetor_pos({o}, {i}, {onde})->{}", celula(el).unwrap());
                         self.item(x, &self.tipo_expr(e))
@@ -226,7 +246,8 @@ impl Gerador<'_> {
                         self.tipo_fora(obj.span, t);
                         "0".into()
                     }
-                }
+                };
+                Self::depois_de(&comeco, r)
             }
             // o tipo já é conhecido na tradução; o valor só é calculado
             ExprK::TipoDe(x) => {
@@ -287,7 +308,7 @@ impl Gerador<'_> {
     }
 
     /// Um elemento lido de um vetor: o de objeto é guardado como `void *`.
-    fn item(&self, x: String, t: &Tipo) -> String {
+    pub(crate) fn item(&self, x: String, t: &Tipo) -> String {
         match self.classe_de(t) {
             Some(c) => format!("(({} *){x})", self.classes[c].c),
             None => x,
@@ -562,8 +583,9 @@ impl Gerador<'_> {
             Some(Ref::Global(g)) if self.funcoes.contains_key(&g) => {
                 let nome = self.funcoes[&g].nome.clone();
                 let f = self.funcoes[&g].funcao.clone();
-                let valores = self.valores(e, &f.params, args);
-                format!("{nome}({})", valores.join(", "))
+                let ops = self.valores(e, &f.params, args);
+                let (comeco, v) = self.ordenar(ops);
+                Self::depois_de(&comeco, format!("{nome}({})", v.join(", ")))
             }
             _ => {
                 self.fora(e.span, "chamada de função guardada em variável");
@@ -573,7 +595,7 @@ impl Gerador<'_> {
     }
 
     /// Os argumentos na ordem dos parâmetros, com os valores padrão.
-    pub(crate) fn valores(&mut self, e: &Expr, params: &[Param], args: &[Arg]) -> Vec<String> {
+    pub(crate) fn valores(&mut self, e: &Expr, params: &[Param], args: &[Arg]) -> Vec<Operando> {
         let mut ordem: Vec<FonteArg> = match self.a.args.get(&e.id) {
             Some(o) => o.clone(),
             None => (0..params.len())
@@ -597,16 +619,19 @@ impl Gerador<'_> {
                 FonteArg::Arg(i) => {
                     let a = &args[*i].valor;
                     let x = self.expr(a);
-                    valores.push(self.converter(a, x, destino.as_ref()));
+                    let x = self.converter(a, x, destino.as_ref());
+                    let t = destino.unwrap_or_else(|| self.tipo_expr(a));
+                    valores.push(self.operando(a, x, &t));
                 }
                 FonteArg::Ausente => match params.get(j).and_then(|p| p.padrao.as_ref()) {
                     Some(p) if literal(p) => {
                         let x = self.expr(p);
-                        valores.push(self.converter(p, x, destino.as_ref()));
+                        let x = self.converter(p, x, destino.as_ref());
+                        valores.push(self.operando(p, x, &destino.unwrap_or(Tipo::Erro)));
                     }
                     _ => {
                         self.fora(e.span, "valor padrão que não é um literal");
-                        valores.push("0".into());
+                        valores.push(self.operando(e, "0".into(), &Tipo::Inteiro));
                     }
                 },
             }
@@ -614,24 +639,64 @@ impl Gerador<'_> {
         valores
     }
 
-    /// Os argumentos sem nome e os com nome, já traduzidos.
-    fn argumentos(&mut self, args: &[Arg]) -> (Vec<ArgC>, Vec<(String, String)>) {
+    /// O receptor (quando há) e os argumentos sem nome e com nome, já
+    /// traduzidos, com o começo que os calcula na ordem do Gandr.
+    fn argumentos(&mut self, objeto: Option<&Expr>, args: &[Arg], ordem: bool) -> Argumentos {
         let mut pos = Vec::new();
         let mut nomeados = Vec::new();
-        for a in args {
-            let x = self.expr(&a.valor);
+        let mut ops = Vec::new();
+        for e in objeto.into_iter().chain(args.iter().map(|a| &a.valor)) {
+            let x = self.expr(e);
+            let t = self.tipo_em_c(e);
+            ops.push(self.operando(e, x, &t));
+        }
+        let (comeco, v) = if ordem {
+            self.ordenar(ops)
+        } else {
+            (String::new(), ops.into_iter().map(|o| o.x).collect())
+        };
+        let mut v = v.into_iter();
+        let receptor = objeto.and_then(|_| v.next()).unwrap_or_default();
+        for (a, x) in args.iter().zip(v) {
             match &a.nome {
                 None => pos.push((x, self.tipo_expr(&a.valor), a.valor.span)),
                 Some((n, _)) => nomeados.push((sem_acentos(n), x)),
             }
         }
-        (pos, nomeados)
+        Argumentos {
+            comeco,
+            receptor,
+            pos,
+            nomeados,
+        }
+    }
+
+    /// O tipo que a expressão já traduzida tem no C (o inteiro que o
+    /// verificador mandou virar real já virou).
+    pub(crate) fn tipo_em_c(&self, e: &Expr) -> Tipo {
+        if self.a.para_real.contains(&e.id) && self.a.tipos.get(&e.id) == Some(&Tipo::Inteiro) {
+            Tipo::Real
+        } else {
+            self.tipo_expr(e)
+        }
     }
 
     fn nativa(&mut self, e: &Expr, nome: &str, args: &[Arg]) -> String {
+        // o `escreva` arma a lista dos textos, que o C já calcula na ordem
+        let a = self.argumentos(None, args, nome != "escreva");
+        let x = self.nativa_com(e, nome, a.pos, a.nomeados);
+        Self::depois_de(&a.comeco, x)
+    }
+
+    fn nativa_com(
+        &mut self,
+        e: &Expr,
+        nome: &str,
+        pos: Vec<ArgC>,
+        nomeados: Vec<(String, String)>,
+    ) -> String {
         let span = e.span;
         let onde = self.onde(span);
-        let (pos, nomeados) = self.argumentos(args);
         let um = |pos: &[(String, Tipo, Span)]| pos.first().cloned();
         let mensagem = |pos: &[(String, Tipo, Span)]| {
             pos.first()
@@ -685,7 +750,9 @@ impl Gerador<'_> {
             "inteiro" => match um(&pos) {
                 Some((x, Tipo::Inteiro, _)) => x,
                 Some((x, Tipo::Real, _)) => format!("gd_real_para_inteiro({x}, {onde})"),
-                Some((x, Tipo::Caractere, _)) => format!("(int64_t)({x})"),
+                Some((x, Tipo::Caractere, _)) => {
+                    format!("gd_inteiro_de_texto(gd_car_texto({x}), {onde})")
+                }
                 Some((x, Tipo::Texto, _)) => format!("gd_inteiro_de_texto({x}, {onde})"),
                 Some((_, t, s)) => {
                     self.tipo_fora(s, &t);
@@ -700,7 +767,9 @@ impl Gerador<'_> {
                     (Some((x, Tipo::Real, _)), false) => {
                         format!("gd_real_para_inteiro({x}, {onde})")
                     }
-                    (Some((x, Tipo::Caractere, _)), false) => format!("(int64_t)({x})"),
+                    (Some((x, Tipo::Caractere, _)), false) => {
+                        format!("gd_inteiro_de_texto(gd_car_texto({x}), {onde})")
+                    }
                     (Some((x, Tipo::Texto, _)), false) => {
                         format!("gd_inteiro_de_texto({x}, {onde})")
                     }
@@ -855,8 +924,8 @@ impl Gerador<'_> {
         let span = e.span;
         let onde = self.onde(span);
         let to = self.tipo_expr(objeto);
-        let o = self.expr(objeto);
-        let (pos, nomeados) = self.argumentos(args);
+        let a = self.argumentos(Some(objeto), args, true);
+        let (o, pos, nomeados) = (a.receptor, a.pos, a.nomeados);
         let campo = match &to {
             Tipo::Vetor(el) => celula(el),
             _ => None,
@@ -872,7 +941,7 @@ impl Gerador<'_> {
             );
             return "0".into();
         }
-        match (def.receptor, def.nome, pos.len()) {
+        let x = match (def.receptor, def.nome, pos.len()) {
             (Receptor::Vetor, "tamanho", 0) => format!("({o})->n"),
             (Receptor::Texto, "tamanho", 0) => format!("gd_texto_tamanho({o})"),
             (Receptor::Vetor, "vazio", 0) => format!("(({o})->n == 0)"),
@@ -934,7 +1003,8 @@ impl Gerador<'_> {
                 self.biblioteca_fora(span, &format!("{}.{}", def.receptor.nome(), def.nome));
                 "0".into()
             }
-        }
+        };
+        Self::depois_de(&a.comeco, x)
     }
 }
 
@@ -942,6 +1012,13 @@ use gandr_semantica::FonteArg;
 
 /// Um argumento já traduzido: o C, o tipo e onde está no fonte.
 type ArgC = (String, Tipo, Span);
+
+struct Argumentos {
+    comeco: String,
+    receptor: String,
+    pos: Vec<ArgC>,
+    nomeados: Vec<(String, String)>,
+}
 
 fn como_real(x: &str, t: &Tipo) -> String {
     if *t == Tipo::Inteiro {

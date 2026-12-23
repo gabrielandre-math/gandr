@@ -313,15 +313,6 @@ GD_APOIO bool gd_texto_igual(gd_texto a, gd_texto b) {
     return strcmp(a, b) == 0;
 }
 
-/* caracteres (pontos de código) de um texto em UTF-8 */
-GD_APOIO int64_t gd_texto_tamanho(gd_texto t) {
-    int64_t n = 0;
-    for (; *t; t++) {
-        if (((unsigned char)*t & 0xC0) != 0x80) n++;
-    }
-    return n;
-}
-
 GD_APOIO gd_car gd_utf8_ler(const char **p) {
     const unsigned char *s = (const unsigned char *)*p;
     gd_car c = s[0];
@@ -343,6 +334,47 @@ GD_APOIO gd_car gd_utf8_ler(const char **p) {
     }
     *p = (const char *)s;
     return c;
+}
+
+/* Marca que se junta à letra anterior: acento solto, tom de pele, variação de
+ * emoji. Cobre o que aparece em texto de aula, não a tabela inteira do Unicode. */
+GD_APOIO bool gd_junta(gd_car c) {
+    return (c >= 0x300 && c <= 0x36F) || (c >= 0x1AB0 && c <= 0x1AFF) || (c >= 0x1DC0 && c <= 0x1DFF)
+        || (c >= 0x20D0 && c <= 0x20FF) || (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0x1F3FB && c <= 0x1F3FF)
+        || (c >= 0xE0020 && c <= 0xE007F) || c == 0x200D;
+}
+
+/* anda uma letra como o leitor a vê: `é` com acento solto e um emoji de família são uma só */
+GD_APOIO void gd_pular_letra(const char **p) {
+    gd_car antes = gd_utf8_ler(p);
+    bool bandeira = antes >= 0x1F1E6 && antes <= 0x1F1FF;
+    if (antes == '\r' && **p == '\n') {
+        (*p)++;
+        return;
+    }
+    while (**p) {
+        const char *q = *p;
+        gd_car c = gd_utf8_ler(&q);
+        if (gd_junta(c) || (antes == 0x200D && c >= 0x2190)) {
+            *p = q;
+        } else if (bandeira && c >= 0x1F1E6 && c <= 0x1F1FF) {
+            bandeira = false;
+            *p = q;
+        } else {
+            return;
+        }
+        antes = c;
+    }
+}
+
+/* letras de um texto em UTF-8 */
+GD_APOIO int64_t gd_texto_tamanho(gd_texto t) {
+    int64_t n = 0;
+    while (*t) {
+        gd_pular_letra(&t);
+        n++;
+    }
+    return n;
 }
 
 GD_APOIO void gd_buf_car(gd_buf *b, gd_car c) {
@@ -382,7 +414,7 @@ GD_APOIO gd_car gd_texto_pos(gd_texto t, int64_t i, const char *onde) {
     if (i < 0 || i >= n) {
         gd_falhar("E3007", onde, "posição %" PRId64 " fora dos limites do texto (%" PRId64 " caracteres)", i, n);
     }
-    while (i-- > 0) gd_utf8_ler(&p);
+    while (i-- > 0) gd_pular_letra(&p);
     return gd_utf8_ler(&p);
 }
 

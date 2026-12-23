@@ -10,6 +10,7 @@
 //!   classe do objeto num `switch` (`Animal_falar_do_objeto`): é o
 //!   polimorfismo à vista. Sem redefinição, a chamada é direta.
 
+use super::ordem::Operando;
 use super::*;
 use gandr_diagnosticos::numeros::Largura;
 use gandr_semantica::tipos::RefClasse;
@@ -95,6 +96,15 @@ pub(crate) fn eh_objeto(t: &Tipo) -> bool {
         Tipo::Objeto(_) => true,
         Tipo::Opcional(t) => matches!(**t, Tipo::Objeto(_)),
         _ => false,
+    }
+}
+
+impl ClasseC {
+    /// As funções dos métodos, com o nome interno de cada uma.
+    pub(crate) fn funcoes(&self) -> impl Iterator<Item = (&str, Rc<Funcao>)> + '_ {
+        self.metodos
+            .iter()
+            .map(|m| (m.chave.as_str(), m.funcao.clone()))
     }
 }
 
@@ -532,8 +542,11 @@ impl Gerador<'_> {
                     self.classes[&l.0].c.clone(),
                 );
                 let mut v = vec![format!("({c} *)isto")];
-                v.extend(self.valores(e, &f.params[1..], args));
+                let ops = self.valores(e, &f.params[1..], args);
+                let (comeco, ops) = self.ordenar(ops);
+                v.extend(ops);
                 let x = format!("{}({})", self.metodo_c(&l).c, v.join(", "));
+                let x = Self::depois_de(&comeco, x);
                 Some(self.resultado(e, x, &f))
             }
             ExprK::Membro { objeto, nome, .. } if !self.a.refs.contains_key(&funcao.id) => {
@@ -546,8 +559,9 @@ impl Gerador<'_> {
                         return None;
                     }
                     let (c, f) = (m.c.clone(), m.funcao.clone());
-                    let v = self.valores(e, &f.params, args);
-                    let x = format!("{c}({})", v.join(", "));
+                    let ops = self.valores(e, &f.params, args);
+                    let (comeco, v) = self.ordenar(ops);
+                    let x = Self::depois_de(&comeco, format!("{c}({})", v.join(", ")));
                     return Some(self.resultado(e, x, &f));
                 }
                 let classe = self.classe_de(&to)?.to_string();
@@ -578,9 +592,14 @@ impl Gerador<'_> {
         let l = self.achar_metodo(classe, chave, false).unwrap();
         let f = self.metodo_c(&l).funcao.clone();
         let (c, dona) = self.despacho(classe, chave);
-        let mut v = vec![self.objeto(objeto, &dona, nome)];
-        v.extend(self.valores(e, f.params.get(1..).unwrap_or(&[]), args));
-        let x = format!("{c}({})", v.join(", "));
+        let mut ops = vec![Operando {
+            x: self.objeto(objeto, &dona, nome),
+            tipo: format!("{} *", self.classes[&dona].c),
+            efeito: self.efeito(objeto),
+        }];
+        ops.extend(self.valores(e, f.params.get(1..).unwrap_or(&[]), args));
+        let (comeco, v) = self.ordenar(ops);
+        let x = Self::depois_de(&comeco, format!("{c}({})", v.join(", ")));
         self.resultado(e, x, &f)
     }
 
@@ -693,12 +712,13 @@ impl Gerador<'_> {
         let construtor = self
             .achar_metodo(&classe, &chave, true)
             .map(|l| self.metodo_c(&l).funcao.clone());
-        let v = match &construtor {
+        let ops = match &construtor {
             Some(f) => self.valores(e, &f.params[1..], args),
             None => Vec::new(),
         };
         let nome = self.criador(&classe, &chave);
-        format!("{nome}({})", v.join(", "))
+        let (comeco, v) = self.ordenar(ops);
+        Self::depois_de(&comeco, format!("{nome}({})", v.join(", ")))
     }
 
     /// Gera (uma vez) a função que cria um objeto da classe.
@@ -840,7 +860,7 @@ impl Gerador<'_> {
                     }
                 }
                 self.nivel = 0;
-                let corpo = std::mem::take(&mut self.saida);
+                let corpo = self.corpo_pronto();
                 let _ = writeln!(self.prototipos, "GD_APOIO void {c}_iniciar({c} *isto);");
                 let _ = writeln!(
                     self.corpos,
