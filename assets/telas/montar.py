@@ -28,7 +28,8 @@ def quadro(q):
     im = Image.open(os.path.join(pasta, q["arquivo"]))
     if gif:
         return im.convert("RGB").quantize(255, dither=0)
-    im = im.convert("RGBA")
+    # tons arredondados de 4 em 4: não se nota, e o arquivo perde um quarto do tamanho
+    im = im.convert("RGB").point([min(255, (v + 2) // 4 * 4) for v in range(256)] * 3).convert("RGBA")
     im.putalpha(mascara)
     return im
 
