@@ -559,7 +559,7 @@ pub(crate) extern "C" fn dic_ler(
     let achado = if tipo_chave == 1 {
         posicao_texto(&d, end, k).map(|p| &d.entradas[p].1)
     } else {
-        d.obter(&chave_emprestada(k, 0))
+        d.obter_inteiro(k as i64)
     };
     ctx.tmp = match achado {
         Some(v) => match bits_de(v, el) {
@@ -594,13 +594,11 @@ pub(crate) extern "C" fn dic_guardar(
             return 1;
         }
     }
-    let c = chave_emprestada(k, tipo_chave);
     if tipo_chave == 0 {
-        if let Some(lugar) = d.valor_mut(&c) {
-            *lugar = v;
-            return 1;
-        }
+        d.guardar_inteiro(k as i64, v);
+        return 1;
     }
+    let c = chave_emprestada(k, tipo_chave);
     let chave = match &*c {
         Chave::Texto(t) => Valor::Texto(t.clone()),
         _ => Valor::Inteiro(k as i64),

@@ -16,7 +16,7 @@ MEDIDAS = [
     ("poo_metodos", 130, 46, 33),
     ("coletor", 191, 70, 57),
     ("funcoes", 136, 142, 57),
-    ("dicionarios", 309, 194, 154),
+    ("dicionarios", 309, 162, 74),
     ("textos", 98, 267, 68),
     ("estruturas", 122, 101, 93),
 ]

@@ -180,7 +180,7 @@ A lista completa, com o que ainda falta, está em [`docs/recursos.md`](docs/recu
   </picture>
 </p>
 
-Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens. O Gandr ganha do Python nos 11 e do Java também, inclusive no `coletor`, que cria e solta objetos sem parar. Nos dicionários a vantagem sobre o Java depende da máquina: na medição mais nova, os dois empataram.
+Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens. O Gandr ganha do Python e do Java nos 11, inclusive no `coletor`, que cria e solta objetos sem parar, e nos dicionários.
 
 | | Gandr | Python 3.13 | Java 21 |
 |---|---:|---:|---:|
@@ -188,12 +188,12 @@ Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três lin
 | `fibonacci(30)` recursivo | **10 ms** | 86 ms | 37 ms |
 | métodos de objeto | **33 ms** | 130 ms | 46 ms |
 | campos de objeto | **25 ms** | 114 ms | 47 ms |
-| dicionários | **154 ms** | 309 ms | 194 ms |
+| dicionários | **74 ms** | 309 ms | 162 ms |
 | biblioteca `estruturas` (pilha, fila, heap, AVL, tabela hash) | **93 ms** | 122 ms | 101 ms |
 | textos | **68 ms** | 98 ms | 267 ms |
 | `coletor` (cria e solta objetos) | **57 ms** | 191 ms | 70 ms |
 
-Medido em 22/12/2026 num Linux x64 (Intel Xeon 2,1 GHz), menor tempo de 5 rodadas, contando abrir o programa (no Java, a JVM). Detalhes e como repetir a medição em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md).
+Medido em 22/12/2026 (dicionários em 23/12) num Linux x64 (Intel Xeon 2,1 GHz), menor tempo de 5 rodadas, contando abrir o programa (no Java, a JVM). Detalhes e como repetir a medição em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md).
 
 ## Comparação
 

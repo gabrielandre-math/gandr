@@ -332,7 +332,12 @@ fn desmontar(v: Valor) {
             match x.try_borrow_mut() {
                 Ok(mut b) => {
                     let d = std::mem::take(&mut *b);
-                    d.entradas.into_iter().flat_map(|(k, v)| [k, v]).collect()
+                    // como no vetor: o que é simples sai aqui mesmo
+                    d.entradas
+                        .into_iter()
+                        .flat_map(|(k, v)| [k, v])
+                        .filter(|x| !simples(x))
+                        .collect()
                 }
                 Err(_) => Vec::new(),
             }
