@@ -1,6 +1,6 @@
 name: Binários
 
-# Gera o executável `gandr` para Linux, macOS e Windows.
+# Gera o executável `gandr` e os instaladores do app para Linux, macOS e Windows.
 # Dispara quando uma etiqueta no formato v1.2.3 é enviada; também pode ser
 # disparado à mão pela aba Actions (nesse caso os binários ficam só como
 # artefatos da execução, sem criar lançamento).
@@ -55,7 +55,10 @@ jobs:
           java-version: 21
       - name: Testes
         run: cargo test --workspace --no-fail-fast
+      # no Windows, o +crt-static dispensa o Visual C++ Redistributable
       - name: Compilar
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
       - name: Empacotar (Linux e macOS)
         if: runner.os != 'Windows'
@@ -80,18 +83,24 @@ jobs:
           name: ${{ matrix.pacote }}
           path: ${{ matrix.pacote }}
 
+  instaladores:
+    name: Instaladores
+    uses: ./.github/workflows/instaladores.yml
+
   lancamento:
     name: Lançamento
-    needs: compilar
+    needs: [compilar, instaladores]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          # sem as capturas de tela e sem o MSI
+          pattern: gandr-*
           path: pacotes
           merge-multiple: true
-      - name: Criar lançamento com os binários
+      - name: Criar lançamento com os binários e os instaladores
         env:
           GH_TOKEN: ${{ github.token }}
         # As notas vêm de docs/lancamentos/<etiqueta>.md quando o arquivo existe.

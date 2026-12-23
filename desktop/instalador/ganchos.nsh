@@ -19,7 +19,7 @@
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao assistente do Gandr"
 !define MUI_WELCOMEPAGE_TEXT "Este assistente instala o Gandr no seu computador, com o editor e o comando gandr do terminal.$\r$\n$\r$\nNão precisa de senha de administrador, e não falta configurar nada depois.$\r$\n$\r$\nClique em Próximo para continuar."
-!define MUI_DIRECTORYPAGE_TEXT_TOP "O Gandr vai ser instalado nesta pasta. Se não tiver um motivo para trocar, deixe como está e clique em Instalar."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "O Gandr vai ser instalado nesta pasta. Se não tiver um motivo para trocar, deixe como está e clique em Próximo."
 !define MUI_CUSTOMFUNCTION_GUIINIT GandrAoAbrir
 !define MUI_CUSTOMFUNCTION_UNGUIINIT un.GandrAoAbrir
 
@@ -39,8 +39,10 @@
   System::Call 'gdi32::GetDeviceCaps(p r0, i 88) i .r1' ; LOGPIXELSX
   System::Call 'user32::ReleaseDC(p 0, p r0)'
   ${If} $1 > 108
-    ${If} $1 >= 168
+    ${If} $1 >= 180
       !insertmacro GANDR_IMAGEM 200 ${LATERAL}
+    ${ElseIf} $1 >= 156
+      !insertmacro GANDR_IMAGEM 175 ${LATERAL}
     ${ElseIf} $1 >= 132
       !insertmacro GANDR_IMAGEM 150 ${LATERAL}
     ${Else}

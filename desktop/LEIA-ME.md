@@ -41,8 +41,43 @@ compilação para com o aviso de rodar `sh web/montar.sh`, e para também quando
 última montagem, como depois de um `git pull`: sem isso o app levaria o núcleo novo com a página antiga. O `montar.sh` reinstala as dependências da interface quando o
 `package-lock.json` muda (por exemplo, ao trocar de branch).
 
-O workflow `instaladores.yml` monta os instaladores de Linux (deb, rpm, AppImage), macOS (dmg, arm64 e x86_64) e Windows (msi e
-exe) e guarda como artefatos. Eles não são assinados: o macOS e o Windows avisam na primeira abertura.
+O workflow `instaladores.yml` monta os instaladores de Linux (deb, rpm, AppImage), macOS (dmg, arm64 e x86_64) e Windows (exe) e
+guarda como artefatos. Numa etiqueta `v1.2.3`, o `binarios.yml` chama esse mesmo fluxo e põe os instaladores no lançamento. Eles não
+são assinados: o macOS e o Windows avisam na primeira abertura.
+
+## Instalador do Windows
+
+Um assistente em português (NSIS) que deixa tudo pronto na conta do aluno, sem pedir senha de administrador. Fica em
+`desktop/instalador`:
+
+- **Programa e atalhos.** O app vai para `%LOCALAPPDATA%\Gandr`, com atalho no menu Iniciar e na área de trabalho. A última tela já
+  abre o Gandr.
+- **Comando `gandr`.** Vai junto, em `bin\gandr.exe`, e a pasta entra no fim do PATH do usuário. Um terminal novo já conhece o comando.
+- **Arquivos.** `.gandr` abre no Gandr com dois cliques. `.alg` e `.por` só passam a abrir nele se nenhum outro programa, como o
+  VisuAlg, cuida deles; se algum cuida, o Gandr aparece em "Abrir com".
+- **WebView2.** É a parte do Windows que mostra a janela, e já vem no Windows 11 e no Windows 10 atualizado. Quando falta, o
+  instalador normal baixa da Microsoft, e o `sem-internet` leva junto, para um laboratório sem rede.
+- **Atualizar.** Rodar o instalador novo por cima troca a versão e mantém os programas e as preferências.
+- **Desinstalar.** Sai por "Aplicativos instalados", devolve o PATH e os tipos de arquivo como estavam e pergunta se apaga também os
+  programas e as preferências (vem desmarcado).
+
+| Arquivo | O que tem |
+|---|---|
+| `windows.json` | as opções do pacote, somadas ao `tauri.conf.json` só nesse instalador |
+| `sem-internet.json` | a troca que leva o WebView2 inteiro |
+| `ganchos.nsh` | PATH, tipos de arquivo, imagens e textos das telas |
+| `textos.nsh` | as mensagens do assistente |
+| `gerar_imagens.py` | as imagens, nos tamanhos de tela de 100% a 200% |
+| `testar.ps1` | instala, abre, atualiza e desinstala num Windows do CI, com captura de cada tela |
+
+Para montar num Windows, com o `gandr.exe` compilado em `desktop/instalador/bin`:
+
+```sh
+cd desktop/src-tauri
+../../web/ui/node_modules/.bin/tauri build --bundles nsis --config ../instalador/windows.json
+```
+
+Para instalar em vários computadores sem abrir as telas, use `Gandr-1.0.0-Windows.exe /S` na conta de cada aluno.
 
 ## Testes
 

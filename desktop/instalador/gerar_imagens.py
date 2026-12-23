@@ -4,7 +4,7 @@ fim e o cabeçalho das telas do meio, com a logo do Gandr.
 Uso:
     python3 desktop/instalador/gerar_imagens.py
 
-Cada imagem sai em quatro tamanhos, para telas em 100%, 125%, 150% e 200%. O
+Cada imagem sai em cinco tamanhos, para telas de 100% a 200%. O
 instalador escolhe o tamanho na hora (ver ganchos.nsh), e assim a logo não fica
 borrada. Usa a fonte Onest que o editor já traz (web/fontes, SIL Open Font
 License) e precisa de Python 3 com Pillow.
@@ -27,9 +27,11 @@ S = 4
 PESO = 620
 TRACK = -0.035
 
-# Tamanho em pixels do espaço de cada imagem na janela, por escala da tela.
-LATERAL = {100: (164, 314), 125: (191, 386), 150: (218, 458), 200: (300, 603)}
-CABECALHO = {100: (150, 57), 125: (175, 70), 150: (200, 83), 200: (275, 109)}
+# Tamanho em pixels do espaço de cada imagem na janela, por escala da tela. Não
+# cresce certinho com a escala, porque depende da largura da letra do Windows:
+# estes números foram medidos com a "MS Shell Dlg" de 8 pontos.
+LATERAL = {100: (164, 314), 125: (218, 386), 150: (245, 482), 175: (300, 579), 200: (327, 603)}
+CABECALHO = {100: (150, 57), 125: (200, 70), 150: (225, 88), 175: (275, 105), 200: (300, 109)}
 
 
 def logo(txt, cor, verde, altura_da_fonte):
