@@ -1,6 +1,7 @@
 name: Binários
 
-# Gera o executável `gandr` e os instaladores do app para Linux, macOS e Windows.
+# Gera o executável `gandr`, os instaladores do app e o pacote de turmas para
+# Linux, macOS e Windows.
 # Dispara quando uma etiqueta no formato v1.2.3 é enviada; também pode ser
 # disparado à mão pela aba Actions (nesse caso os binários ficam só como
 # artefatos da execução, sem criar lançamento).
@@ -89,9 +90,13 @@ jobs:
     name: Instaladores
     uses: ./.github/workflows/instaladores.yml
 
+  turmas:
+    name: Pacote de turmas
+    uses: ./.github/workflows/turmas.yml
+
   lancamento:
     name: Lançamento
-    needs: [compilar, instaladores]
+    needs: [compilar, instaladores, turmas]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -102,7 +107,7 @@ jobs:
           pattern: gandr-*
           path: pacotes
           merge-multiple: true
-      - name: Criar lançamento com os binários e os instaladores
+      - name: Criar lançamento com os binários, os instaladores e as turmas
         env:
           GH_TOKEN: ${{ github.token }}
         # As notas vêm de docs/lancamentos/<etiqueta>.md quando o arquivo existe.
