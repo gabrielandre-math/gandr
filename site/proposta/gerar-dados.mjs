@@ -24,19 +24,28 @@ for (const [nome, arq] of [['java', 'Media.java'], ['gandr', 'media.gandr'], ['c
 }
 
 const passos = [];
-for (const l of roda('rastrear', 'media.gandr').split('\n')) {
+for (const l of roda('rastrear', 'maior-errado.gandr').split('\n')) {
   const m = /^\d+\. linha (\d+): (.*)$/.exec(l);
   if (m) passos.push({ linha: +m[1], frase: m[2] });
 }
+if (ler('maior.gandr') !== ler('maior-errado.gandr').replace('x < topo', 'x > topo')) throw new Error('maior.gandr só pode mudar o sinal');
+
+// os objetos que estão na memória quando o programa acaba
+const { globais, montao } = JSON.parse(roda('rastrear', 'aluno.gandr', '--json')).passos.at(-1);
+const valor = (v) => (v.ref ? `[${montao[v.ref].itens.map(valor).join(', ')}]` : v.texto);
+const objetos = globais.map(({ nome, valor: { ref } }) => ({ nome, classe: montao[ref].classe, campos: Object.entries(montao[ref].campos).map(([k, v]) => [k, valor(v)]) }));
+
 const dados = {
   passos,
-  saida: roda('media.gandr').trim(),
-  conta: ler('conta.gandr').trimEnd(),
-  classes: roda('diagrama', 'classes', 'conta.gandr').trimEnd(),
+  saidaErrada: roda('maior-errado.gandr').trim(),
+  saidaCerta: roda('maior.gandr').trim(),
+  aluno: ler('aluno.gandr').trimEnd(),
+  classes: roda('diagrama', 'classes', 'aluno.gandr').trimEnd(),
+  objetos,
   idade: ler('idade.gandr').trimEnd(),
   idadeErro: roda('idade.gandr').trimEnd(),
   idadeCerta: ler('idade-certa.gandr').trimEnd(),
   idadeSaida: roda('idade-certa.gandr').trim(),
 };
 fs.writeFileSync(path.join(aqui, 'dados.js'), `// Gerado por gerar-dados.mjs: respostas do próprio Gandr.\nwindow.DADOS = ${JSON.stringify(dados, null, 2)};\n`);
-console.log(`${passos.length} passos, saída "${dados.saida}"`);
+console.log(`${passos.length} passos, "${dados.saidaErrada}" e "${dados.saidaCerta}"`, JSON.stringify(objetos), ``);

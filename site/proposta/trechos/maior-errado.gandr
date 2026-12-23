@@ -1,0 +1,11 @@
+#nivel algoritmos2
+funcao maior(v: inteiro[]): inteiro {
+    var topo = v[0];
+    para x em v {
+        se x < topo { topo = x; }
+    }
+    retorna topo;
+}
+
+var notas = [7, 4, 9, 10, 6];
+escreva("Maior nota:", maior(notas));

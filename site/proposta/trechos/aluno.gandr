@@ -1,0 +1,25 @@
+#nivel poo
+
+classe Pessoa {
+    nome: texto;
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+}
+
+classe Aluno herda Pessoa {
+    privado notas: real[] = [];
+    receber(nota: real) {
+        isto.notas.adicionar(nota);
+    }
+    media(): real {
+        retorna isto.notas.media();
+    }
+}
+
+var ana = novo Aluno("Ana");
+ana.receber(7.0);
+ana.receber(9.0);
+var bia = novo Aluno("Bia");
+bia.receber(5.5);
+escreva(ana.media());

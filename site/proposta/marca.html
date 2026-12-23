@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <title>Marca do Gandr</title>
-<meta name="claude:search" content="Folha de marca do Gandr: a logo animada em que o ponto verde levanta cada letra, os quatro estados do ponto, as cores, os dois arredondamentos e as curvas de movimento, com amostras para tocar. Fundo escuro, papel e verde." />
+<meta name="claude:search" content="Folha de marca do Gandr, com a logo animada, os estados do ponto verde no editor, as cores, os cantos e a velocidade das animações. Dá para tocar cada amostra." />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="stylesheet" href="estilo.css" />
@@ -36,23 +36,23 @@ button.botao { border: 0; font: 560 16px 'Onest', sans-serif; cursor: pointer; }
 <main>
 <section class="folha abre" data-tom="noite">
   <div class="logo-fim" id="principal"></div>
-  <div class="pe-abre"><p>O desenho é o aprovado em 14 de dezembro. O que mudou: agora a logo existe em vetor, o ponto é um círculo exato e ela sabe se mexer.</p><button class="botao" id="tocar" type="button">Tocar de novo</button></div>
+  <div class="pe-abre"><p>O desenho da logo é o aprovado em 14 de dezembro. Agora ela tem versão em vetor e animação.</p><button class="botao" id="tocar" type="button">Tocar de novo</button></div>
 </section>
 
 <section class="folha" data-tom="papel">
-  <h2>O ponto cai e levanta uma letra em cada batida.</h2>
-  <p>São cinco batidas, uma por letra. Na sexta ele para, e vira o ponto final do nome. Dura 1,7 segundo e toca uma vez só.</p>
+  <h2>Como a logo se monta</h2>
+  <p>O ponto bate cinco vezes no chão, e cada batida faz aparecer uma letra. Depois ele para no fim do nome. A animação dura 1,7 segundo e toca uma vez.</p>
   <div class="tira" id="tira"></div>
 </section>
 
 <section class="folha" data-tom="noite">
-  <h2>No editor, o ponto conta o que está acontecendo.</h2>
-  <p>Toque em cada um para ver. O verde aparece onde o programa está agora, e em mais nenhum lugar.</p>
+  <h2>O ponto no editor</h2>
+  <p>Passe o mouse ou toque para ver cada estado. O verde é da linha que está rodando, do passo atual e do botão de rodar.</p>
   <div class="estados" id="estados">
-    <button class="estado" type="button" data-e="roda"><i></i><b>Executando</b><span>Salta no lugar enquanto o programa roda.</span></button>
-    <button class="estado" type="button" data-e="fim"><i></i><b>Terminou</b><span>Achata uma vez e para.</span></button>
-    <button class="estado" type="button" data-e="erro"><i></i><b>Erro</b><span>Fica coral e balança três vezes.</span></button>
-    <button class="estado" type="button" data-e="passo"><i></i><b>Um passo</b><span>Vai de uma linha à outra e estica no caminho.</span></button>
+    <button class="estado" type="button" data-e="roda"><i></i><b>Executando</b><span>Pula enquanto o programa roda.</span></button>
+    <button class="estado" type="button" data-e="fim"><i></i><b>Terminou</b><span>Achata uma vez.</span></button>
+    <button class="estado" type="button" data-e="erro"><i></i><b>Erro</b><span>Fica coral e balança.</span></button>
+    <button class="estado" type="button" data-e="passo"><i></i><b>Passo a passo</b><span>Vai de uma linha para a outra.</span></button>
   </div>
 </section>
 
@@ -64,16 +64,16 @@ button.botao { border: 0; font: 560 16px 'Onest', sans-serif; cursor: pointer; }
 </section>
 
 <section class="folha" data-tom="papel">
-  <h2>Canto reto para o que é do programa, canto redondo para o que é da pessoa.</h2>
+  <h2>Cantos</h2>
   <div class="formas">
-    <div><div class="amostra"><span class="celulas" style="font-family: var(--mono); font-size: 24px"><b>7.0</b><b class="lida">8.5</b><b>5.5</b></span></div><p>Linha de código, célula de vetor e caixa de diagrama têm 4 px.</p></div>
-    <div><div class="amostra"><a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a><span style="width: 150px; height: 96px; border-radius: 14px; background: #fffefb; box-shadow: 0 0 0 1px rgba(22,22,20,.12), 0 30px 50px -30px rgba(22,22,20,.5)"></span></div><p>Janela tem 14 px, e o botão é todo redondo.</p></div>
+    <div><div class="amostra"><span class="celulas" style="font-family: var(--mono); font-size: 24px"><b>7.0</b><b class="lida">8.5</b><b>5.5</b></span></div><p>Linha de código, célula de vetor e caixa de diagrama têm canto de 4 px.</p></div>
+    <div><div class="amostra"><a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a><span style="width: 150px; height: 96px; border-radius: 14px; background: #fffefb; box-shadow: 0 0 0 1px rgba(22,22,20,.12), 0 30px 50px -30px rgba(22,22,20,.5)"></span></div><p>Janelas têm canto de 14 px. Botões são redondos.</p></div>
   </div>
 </section>
 
 <section class="folha" data-tom="noite">
-  <h2>Quatro jeitos de andar.</h2>
-  <p>Toque numa linha para ver. Sair é sempre mais rápido que entrar.</p>
+  <h2>Velocidade das animações</h2>
+  <p>Toque numa linha para ver.</p>
   <div id="curvas"></div>
 </section>
 </main>
@@ -87,7 +87,7 @@ const principal = document.querySelector('#principal');
 const tocar = () => { principal.classList.remove('tocando'); principal.innerHTML = svg(); void principal.offsetWidth; principal.classList.add('tocando'); };
 tocar();
 document.querySelector('#tocar').addEventListener('click', tocar);
-const quadros = [[120, 'Cai'], [196, 'Bate e achata'], [330, 'Levanta o g'], [850, 'Segue pulando'], [1080, 'Último salto, mais alto'], [1700, 'Para']];
+const quadros = [[120, 'O ponto cai'], [196, 'Bate no chão'], [330, 'Aparece o g'], [850, 'Aparece o d'], [1080, 'Último salto'], [1700, 'Logo pronta']];
 const tira = document.querySelector('#tira');
 tira.innerHTML = quadros.map(([, t]) => `<div class="tocando">${svg()}<p>${t}</p></div>`).join('');
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -105,7 +105,7 @@ document.querySelectorAll('.estado').forEach((b) => {
   b.addEventListener('click', () => { if (!calmo) i.animate(...E[b.dataset.e]); });
   if (!calmo) b.addEventListener('pointerenter', () => i.animate(...E[b.dataset.e]));
 });
-const C = [['Chega', 'cubic-bezier(0.16, 1, 0.3, 1)', 320, 'entrar e assentar'], ['Anda', 'cubic-bezier(0.65, 0, 0.35, 1)', 260, 'ir de um lugar a outro'], ['Sai', 'cubic-bezier(0.4, 0, 1, 1)', 200, 'sair da tela'], ['Cai', 'cubic-bezier(0.55, 0, 1, 0.45)', 190, 'a queda do ponto']];
+const C = [['Entrada', 'cubic-bezier(0.16, 1, 0.3, 1)', 320, 'painel ou janela que entra'], ['Trajeto', 'cubic-bezier(0.65, 0, 0.35, 1)', 260, 'ponto indo de uma linha a outra'], ['Saída', 'cubic-bezier(0.4, 0, 1, 1)', 200, 'painel ou janela que sai'], ['Queda', 'cubic-bezier(0.55, 0, 1, 0.45)', 190, 'ponto caindo na logo']];
 const curvas = document.querySelector('#curvas');
 curvas.innerHTML = C.map(([n, , ms, uso]) => `<button class="curva estado" type="button" style="width: 100%"><b style="margin: 0">${n}</b><div class="trilho"><i></i></div><small>${ms} ms, ${uso}</small></button>`).join('');
 [...curvas.children].forEach((b, k) => {
