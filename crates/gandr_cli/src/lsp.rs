@@ -14,6 +14,7 @@
 
 pub mod acoes;
 mod completar;
+mod consertos;
 mod estrutura;
 mod hierarquia;
 pub mod indice;

@@ -260,9 +260,6 @@ fn eh_nome(s: &str) -> bool {
 /// Correções que a sugestão de um diagnóstico permite aplicar sem dúvida:
 /// título e trocas. `texto` é o arquivo em que o diagnóstico está.
 pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
-    let Some(sug) = d.sugestao.as_deref() else {
-        return Vec::new();
-    };
     let Some(span) = d.span_principal() else {
         return Vec::new();
     };
@@ -270,6 +267,7 @@ pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
     let Some(atual) = texto.get(ini..fim) else {
         return Vec::new();
     };
+    let sug = d.sugestao.as_deref().unwrap_or("");
     let mut v = Vec::new();
     let trocar = |novo: String| Troca { ini, fim, novo };
     if d.codigo == gandr_sintaxe::E_PONTO_E_VIRGULA {
@@ -351,6 +349,47 @@ pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
         }
     } else if let Some(resto) = sug.strip_prefix("para texto use aspas: ") {
         v.push((format!("Escrever {resto}"), vec![trocar(resto.to_string())]));
+    } else if d.codigo == "W0117" {
+        // o trecho do aviso para antes do `;`: ele não pode dobrar
+        let ja_tem = texto[fim..].trim_start_matches(' ').starts_with(';');
+        sem_efeito(sug, atual, &mut |titulo, novo| {
+            let novo = match novo.strip_suffix(';') {
+                Some(n) if ja_tem => n.to_string(),
+                _ => novo,
+            };
+            v.push((titulo, vec![trocar(novo)]));
+        });
+    } else if let Some(certo) = sug
+        .strip_prefix("a potência é `**`: ")
+        .and_then(entre_crases)
+        .filter(|_| atual.matches('^').count() == 1)
+    {
+        if certo != "x ** 2" || atual.trim_start().starts_with("x ") {
+            v.push((
+                "Trocar `^` por `**`".into(),
+                vec![trocar(certo.to_string())],
+            ));
+        }
+    } else if d.codigo == "W0122" {
+        // `"Oi {nome}"`: põe o `$` na frente de cada chave com o nome sugerido
+        if let Some(nome) = sug
+            .strip_prefix("escreva `${")
+            .and_then(|r| r.split('}').next())
+        {
+            let alvo = format!("{{{nome}}}");
+            let trocas: Vec<Troca> = atual
+                .match_indices(&alvo)
+                .filter(|(p, _)| !atual[..*p].ends_with('$'))
+                .map(|(p, _)| Troca {
+                    ini: ini + p,
+                    fim: ini + p,
+                    novo: "$".into(),
+                })
+                .collect();
+            if !trocas.is_empty() {
+                v.push((format!("Escrever `${{{nome}}}`"), trocas));
+            }
+        }
     } else if d.codigo == "E2105" || d.codigo == "W0114" {
         // `var b: byte = 300;`: troca o tipo escrito na mesma linha pelo maior;
         // `var pi: float = 3.14159265;`: troca float por double
@@ -391,7 +430,44 @@ pub fn correcoes(d: &Diagnostico, texto: &str) -> Vec<(String, Vec<Troca>)> {
             }
         }
     }
+    if v.is_empty() {
+        v = super::consertos::consertar(d, texto, ini, fim);
+    }
     v
+}
+
+/// W0117, a linha que não faz nada: mostrar o valor com `escreva`, guardar numa
+/// variável, chamar a função ou trocar o `==` por `=`, conforme a sugestão.
+fn sem_efeito(sug: &str, atual: &str, por: &mut dyn FnMut(String, String)) {
+    let corpo = atual.trim_end().trim_end_matches(';').trim_end();
+    if corpo.is_empty() || corpo.contains('\n') && corpo.contains("//") {
+        return;
+    }
+    if sug.starts_with("para chamar a função") {
+        por(format!("Chamar `{corpo}()`"), format!("{corpo}();"));
+        return;
+    }
+    if sug.starts_with("para guardar o valor use um `=` só") {
+        if let Some((a, b)) = corpo.split_once("==") {
+            let (a, b) = (a.trim(), b.trim());
+            por("Trocar `==` por `=`".into(), format!("{a} = {b};"));
+        }
+    }
+    por(
+        "Mostrar com `escreva(...)`".into(),
+        format!("escreva({corpo});"),
+    );
+    if let Some(certo) = sug
+        .strip_prefix("para guardar o resultado, ")
+        .and_then(entre_crases)
+    {
+        por(format!("Escrever `{certo}`"), certo.to_string());
+    } else if corpo.contains('(') && !corpo.starts_with(['"', '\'']) {
+        por(
+            "Guardar numa variável".into(),
+            format!("var resultado = {corpo};"),
+        );
+    }
 }
 
 fn json_trocas(doc: &Documento, trocas: &[Troca]) -> Json {
