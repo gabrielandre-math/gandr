@@ -451,19 +451,14 @@ pub fn destino(endereco: &str) -> String {
 
 // ===== o texto do pedido ===========================================================================
 
-/// O resumo da linguagem que vai com todo pedido: o modelo não conhece o Gandr.
-pub const REFERENCIA_GANDR: &str = r#"Resumo do Gandr (linguagem de ensino com palavras em português; acentos opcionais nas palavras reservadas):
-- Variáveis: var idade: inteiro = 20; var nome = "Ana" (tipo inferido); const PI = 3.14. Tipos: inteiro, real, decimal, lógico, texto, caractere, vetores (inteiro[]), dicionários, nulo com tipo opcional (Nó?).
-- Saída e entrada: escreva("Olá", nome); escreva("sem quebra", fim: ""); leia("Nome: ") devolve texto; leia.inteiro("Idade: "), leia.real(...). Interpolação: "Total: ${x}".
-- Decisão: se cond { ... } senão se cond { ... } senão { ... }; escolha x { caso 1, 2: ... padrão: ... }.
-- Laços: enquanto cond { ... }; fazer { ... } enquanto cond; repita { ... } até cond; para i de 1 até 10 { ... } (inclusivo, passo opcional); para i em 0..n { ... }; para cada x em lista { ... }. A variável do laço não existe fora dele. sustar sai do laço, continuar pula para a próxima volta.
-- Lógica: e, ou, não; comparações ==, !=, <, <=, >, >=. Divisão inteira com \, resto com %, potência com **.
-- Funções: função somar(a: inteiro, b: inteiro): inteiro { retorna a + b }. Funções anônimas: (x: inteiro) => x * 2.
-- Classes: classe Conta { privado saldo: real = 0; construtor(titular: texto) { isto.titular = titular } depositar(v: real) { isto.saldo += v } }. Criar objeto exige novo: var c = novo Conta("Ana"). Herança com herda, interfaces com implementa, classe abstrata com métodos abstrato, sobrescrita marcada com @sobrescreve, chamada da mãe com super. Só existem as propriedades declaradas.
-- registro Ponto { x: real, y: real } cria valores com Ponto(x: 1, y: 2); enumeração Cor { Vermelho, Verde }.
-- Vetores: [1, 2, 3], índice a partir de 0, v.tamanho(), v.adicionar(x). Textos: t.tamanho(), t.maiusculo().
-- Erros: tente { ... } pegue (erro: ErroDeValor) { ... } finalmente { ... }; falhar ErroDeValor("mensagem").
-- Os diagnósticos têm código: E para erro, W para aviso e D para dica didática (por exemplo E2001). O comando gandr explicar CÓDIGO mostra a explicação longa."#;
+/// O resumo da linguagem que vai com todo pedido: o modelo não conhece o Gandr. É um programa inteiro,
+/// que um teste daqui verifica e roda; assim o resumo não fica para trás quando a linguagem muda.
+pub const REFERENCIA_GANDR: &str = concat!(
+    "Resumo do Gandr, linguagem de ensino com palavras em português, escritas sem acento e sem cedilha (funcao, senao, ate). \
+Toda instrução termina com `;`. Só existem as propriedades declaradas na classe. Os diagnósticos têm código: E para erro, W para aviso e D \
+para dica didática (por exemplo E2001), e `gandr explicar CODIGO` mostra a explicação longa. O programa abaixo mostra a sintaxe:\n",
+    include_str!("ia_referencia.gandr")
+);
 
 fn com_numeros(codigo: &str, limite: usize) -> String {
     let mut s = String::new();
@@ -1702,6 +1697,19 @@ mod testes {
                 .escrever(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_referencia_da_linguagem_e_um_programa_que_roda() {
+        let r = crate::rodar(
+            "referencia.gandr",
+            include_str!("ia_referencia.gandr"),
+            "Ana\n20\n1.5\n",
+            None,
+        );
+        assert!(r.ok(), "{:?}", r.codigos());
+        assert_eq!(r.codigos(), Vec::<&str>::new());
+        assert!(r.saida.contains("quadrado: 4.0"), "{}", r.saida);
     }
 
     #[test]

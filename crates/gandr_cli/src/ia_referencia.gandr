@@ -1,0 +1,107 @@
+// variáveis: o tipo pode ser escrito ou deduzido
+var idade: inteiro = 20;
+var nome = "Ana";
+const PI: real = 3.14;
+var notas: real[] = [7.5, 9.0];
+var estoque: dicionario<texto, inteiro> = {"lapis": 10};
+var talvez: texto? = nulo;
+
+// saída, entrada e texto com valores
+escreva("Olá", nome);
+escreva("sem quebra de linha", fim: "");
+escreva("Total: ${idade + 1}", PI);
+se talvez != nulo { escreva(talvez); }
+var resposta = leia("Nome: ");
+var n = leia.inteiro("Idade: ");
+var altura = leia.real();
+escreva(resposta, altura);
+
+// decisão
+se n >= 18 e nao (n == 99) {
+    escreva("maior");
+} senao se n > 12 ou n == 0 {
+    escreva("jovem");
+} senao {
+    escreva("criança");
+}
+escolha n {
+    caso 1, 2: escreva("um ou dois");
+    padrao: escreva("outro");
+}
+
+// laços (a variável do laço não existe fora dele)
+para i de 1 ate 10 passo 3 {
+    escreva(i);
+}
+para i em 0..5 {
+    se i == 1 { continua; }
+    se i == 3 { sustar; }
+}
+para cada nota em notas {
+    escreva(nota);
+}
+enquanto n > 100 {
+    n -= 1;
+}
+fazer {
+    n += 1;
+} enquanto n < 3;
+repita {
+    n += 1;
+} ate n > 5;
+
+// `/` entre dois inteiros é a divisão inteira (3); com um real, a conta é real (3.5)
+escreva(7 / 2, real(7) / 2, 7 % 2, 2 ** 3);
+
+// funções
+funcao soma(a: inteiro, b: inteiro): inteiro {
+    retorna a + b;
+}
+var dobro = (v: inteiro) => v * 2;
+escreva(soma(1, 2), dobro(4));
+
+// vetores, dicionários e textos
+notas.adicionar(8.0);
+escreva(notas.tamanho(), notas[0], estoque["lapis"], nome.maiusculo());
+
+// classes: herança, interface, sobrescrita
+interface Descritivel {
+    descrever(): texto;
+}
+classe abstrata Forma implementa Descritivel {
+    protegido nome: texto;
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+    abstrato area(): real;
+    descrever(): texto {
+        retorna "${isto.nome}: ${isto.area()}";
+    }
+}
+classe Quadrado herda Forma {
+    privado lado: real;
+    construtor(lado: real) {
+        super.construtor("quadrado");
+        isto.lado = lado;
+    }
+    @sobrescreve
+    area(): real {
+        retorna isto.lado * isto.lado;
+    }
+}
+var q = novo Quadrado(2.0);      // criar objeto exige `novo`
+escreva(q.descrever());
+
+registro Ponto { x: real, y: real }
+enumeracao Cor { Vermelho, Verde }
+var p = Ponto(x: 1.0, y: 2.0);
+escreva(p.x, Cor.Verde);
+
+// erros
+tente {
+    falhar ErroDeValor("valor errado");
+} pegue (erro: ErroDeValor) {
+    escreva(erro.mensagem);
+} finalmente {
+    escreva("fim");
+}
