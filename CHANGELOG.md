@@ -6,6 +6,13 @@ Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto
 
 A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do Windows, e nenhum pacote saiu. A versão publicada junta o que já estava pronto naquele dia e o que entrou até 22 de dezembro, que vem primeiro nesta lista.
 
+### Instalação e atualização
+
+- **Instalador do Windows em português.** Um assistente de poucos cliques deixa o app, os atalhos, os arquivos `.gandr` com dois cliques e o comando `gandr` do terminal prontos, na conta do aluno e sem senha de administrador. Atualiza por cima e desinstala sem deixar sobra; os programas só saem se o aluno pedir. Um segundo arquivo leva o WebView2 junto, para laboratório sem internet. O CI instala, abre, atualiza e desinstala de verdade a cada mudança.
+- **App na página de lançamentos.** A etiqueta gera também os instaladores de Windows, macOS e Linux, além dos pacotes do terminal. O `gandr.exe` deixou de precisar do Visual C++ Redistributable.
+- **Aviso de versão nova no app.** Uma vez por dia o app olha a página de lançamentos no GitHub e avisa se saiu uma versão nova, com o link para baixar. Nada do aluno vai no pedido, nada é instalado sozinho, e dá para desligar em Preferências, Versão nova. No modo prova ele não olha.
+- **Regra de compatibilidade.** Um programa que roda na 1.0 roda em toda versão 1.x (`docs/compatibilidade.md`). A pasta `compatibilidade/1.0` guarda 456 programas com a saída de cada um, e nenhum pode mudar de resultado.
+
 ### Linguagem
 
 - **Ponto e vírgula obrigatório** no fim das instruções, como em C# e Java. Sem ele o erro é E1011, e a lâmpada do editor põe o `;` no lugar. `gandr migrar` acrescenta os que faltam em todos os arquivos de uma vez (`--verificar` para a CI, `--mostrar` para ver antes). O modo interativo continua aceitando sem.
