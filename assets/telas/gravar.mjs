@@ -21,7 +21,7 @@ const [tema = 'claro', saida = join(tmpdir(), `quadros-${tema}`)] = process.argv
 const LARGURA = 1180;
 const ALTURA = 664;
 const ESCALA = 1.25;
-const POR_LETRA = 36; // ms de cada letra na animação
+const POR_LETRA = 30; // ms de cada letra na animação
 
 // ===== os programas das cenas ================================================
 
@@ -255,24 +255,26 @@ try {
   await foto(400);
   await clicar('#btExecutar');
   await tirarMouse();
-  await filmar(600);
-  await foto(1200);
+  await filmar(400);
+  await foto(1000);
 
   // 2. passo a passo: a memória e o fluxograma
   await clicar('#btPasso');
   await tirarMouse();
   await ate(`!!document.querySelector('[id$="Avancar"]')`, 'o passo a passo');
-  await filmar(700);
-  for (let i = 0; i < 7; i++) {
+  await filmar(500);
+  for (let i = 0; i < 5; i++) {
     await clicar('[id$="Avancar"]');
-    await filmar(420);
+    await filmar(330);
   }
-  await foto(500);
+  await foto(300);
   await clicar('#abaFluxo');
-  await filmar(900);
-  for (let i = 0; i < 7; i++) {
+  await clicar('#fTodos');
+  await tirarMouse();
+  await filmar(700);
+  for (let i = 0; i < 6; i++) {
     await clicar('[id$="Avancar"]');
-    await filmar(420);
+    await filmar(330);
   }
   await foto(700);
 
@@ -284,18 +286,23 @@ try {
     await foto(200);
     await clicar('#btGerarUml');
     await tirarMouse();
-    await filmar(i === CLASSES.length - 1 ? 700 : 600);
-    await foto(i === CLASSES.length - 1 ? 1500 : 200);
+    await filmar(150);
+    await clicar('#painelDiagramas [aria-label="Caber no painel"]');
+    await tirarMouse();
+    await filmar(450);
+    await foto(i === CLASSES.length - 1 ? 1500 : 150);
     await avaliar(`document.querySelector('.cm-content').focus()`);
   }
   await conferir(`#nivel poo\n\n${CLASSES.join('')}`);
 
   // 4. Big O medido
   await abrir('Ordenação', 'ordenar.gandr', ORDENACAO, 'Complexidade');
-  await foto(500);
+  await foto(400);
   await clicar('#btMedirBigO');
   await tirarMouse();
-  await filmar(4000);
+  await ate(`!!document.querySelector('[aria-label^="Operações por tamanho"]')`, 'o gráfico');
+  await avaliar(`document.querySelector('[aria-label^="Operações por tamanho"]').scrollIntoView({ block: 'end' })`);
+  await filmar(2600);
   await foto(1500);
 
   // 5. estrutura de dados desenhada
@@ -303,8 +310,8 @@ try {
   await foto(500);
   await clicar('#btExecutar');
   await tirarMouse();
-  await filmar(900);
-  await foto(2000);
+  await filmar(500);
+  await foto(1900);
 } catch (e) {
   const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(saida, 'erro.png'), Buffer.from(data, 'base64'));
