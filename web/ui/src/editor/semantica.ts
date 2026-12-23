@@ -413,7 +413,8 @@ function resultado(from: number, lista: Opcao[], consulta: string, reserva: Opca
   for (const o of lista) {
     const m = casar(consulta, o.filtro);
     // o que ainda precisa ser importado só entra quando casa de verdade com o digitado
-    if (m && !(o.grupo === 7 && m.classe > 1)) achados.push({ o, m, nota: precisao(o.filtro, consulta, m), peso: pesoRecente(o.c.label, agora) });
+    // e uma letra só não procura no meio dos nomes: `x` não traz `texto`
+    if (m && !((o.grupo === 7 || consulta.length === 1) && m.classe > 1)) achados.push({ o, m, nota: precisao(o.filtro, consulta, m), peso: pesoRecente(o.c.label, agora) });
   }
   if (achados.some((a) => a.m.classe === 0)) achados = achados.filter((a) => a.m.classe < 3);
   if (!achados.length && consulta.length >= 4)
