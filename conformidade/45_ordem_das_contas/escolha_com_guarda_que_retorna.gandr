@@ -1,0 +1,21 @@
+funcao conceito(nota: inteiro): texto {
+    escolha nota {
+        caso 9..=10: retorna "A";
+        caso 7..=8: retorna "B";
+        caso n se n < 0 ou n > 10: retorna "inválida (${n})";
+        padrao: retorna "D";
+    }
+}
+funcao erro_de(i: inteiro): texto {
+    var v = [1, 2];
+    tente {
+        escreva(v[i] / (i - 1));
+    } pegue (erro: ErroDeIndice | ErroAritmetico) {
+        retorna tipo de erro;
+    }
+    retorna "sem erro";
+}
+escreva(conceito(10), conceito(7), conceito(3), conceito(12));
+escreva(erro_de(5), erro_de(1), erro_de(0));
+var medias = [7.25, 9.5, 8.0];
+escreva(formatar(maximo(medias), 1), formatar(minimo(medias), casas: 2, largura: 8));

@@ -250,13 +250,13 @@ public final class Gandr {
         return texto(x).replace('.', ',');
     }
 
-    public static String formatar(double x, long casas) {
-        return casas(x, Math.max(0, Math.min(20, casas)));
+    public static String formatar(double x, Long casas) {
+        return casas == null ? formatar(x) : casas(x, Math.max(0, Math.min(20, casas)));
     }
 
-    public static String formatar(double x, long casas, long largura) {
+    public static String formatar(double x, Long casas, Long largura) {
         String s = formatar(x, casas);
-        return s.length() < largura ? " ".repeat((int) largura - s.length()) + s : s;
+        return largura != null && s.length() < largura ? " ".repeat((int) (largura - s.length())) + s : s;
     }
 
     // ----- entrada -------------------------------------------------------------------
@@ -1451,20 +1451,6 @@ public final class Gandr {
             t = decSomar(t, x);
         }
         return t;
-    }
-
-    public static String formatar(double x, Long casas, Long largura) {
-        String s = casas == null ? formatar(x) : formatar(x, (long) casas);
-        if (largura != null) {
-            while (s.length() < largura) {
-                s = " " + s;
-            }
-        }
-        return s;
-    }
-
-    public static String formatar(double x, Long casas) {
-        return formatar(x, casas, null);
     }
 
     // números e coleções
@@ -12600,6 +12586,13 @@ public final class Gandr {
         if (v instanceof Correspondencia) return "correspondência";
         if (v instanceof Function<?, ?> || v instanceof Supplier<?> || v instanceof Runnable
             || v instanceof Consumer<?> || v instanceof BiFunction<?, ?, ?>) return "função";
+        // as exceções da própria plataforma têm no Gandr o nome do erro que as pega
+        if (v instanceof IndexOutOfBoundsException) return "ErroDeIndice";
+        if (v instanceof ArithmeticException) return "ErroAritmetico";
+        if (v instanceof NumberFormatException) return "ErroDeConversao";
+        if (v instanceof NullPointerException) return "ErroDeNulo";
+        if (v instanceof ClassCastException) return "ErroDeTipo";
+        if (v instanceof StackOverflowError) return "ErroDeEstouroDePilha";
         String n = nomeDe(v.getClass());
         return n.isEmpty() ? "função" : n;
     }

@@ -206,6 +206,10 @@ impl Gerador<'_> {
                     self.linha(&format!("goto {n}_continua;"));
                 }
             },
+            // `var a, b = 1, 2` chega como um bloco sem lugar no texto: não abre escopo
+            InstrK::Bloco(b) if b.span.inicio == 0 && b.span.fim == 0 => {
+                self.instrucoes(&b.instrucoes)
+            }
             InstrK::Bloco(b) => {
                 self.linha("{");
                 self.bloco(b);
@@ -368,6 +372,42 @@ impl Gerador<'_> {
                 .map(|(classe, chave)| (objeto, nome, classe, chave)),
             _ => None,
         };
+        // o valor muda a memória: a posição e o valor antigo saem antes dele
+        let muda = self.efeito(valor).altera();
+        if let (true, ExprK::Indice(obj, idx)) = (muda, &alvo.tipo) {
+            let Tipo::Vetor(el) = self.tipo_expr(obj) else {
+                self.fora(alvo.span, "atribuição numa posição que não é de vetor");
+                return;
+            };
+            let campo = celula(&el).unwrap_or('i');
+            let onde = self.onde(alvo.span);
+            let tc = self.tipo_c(&t, alvo.span);
+            let (o, i) = (self.expr(obj), self.expr(idx));
+            let (to, ti) = (self.temporario("vetor"), self.temporario("indice"));
+            self.linha(&format!("gd_vetor *{to} = {o};"));
+            self.linha(&format!("int64_t {ti} = {i};"));
+            let posicao = format!("gd_vetor_pos({to}, {ti}, {onde})->{campo}");
+            let v = self.expr(valor);
+            let v = self.converter(valor, v, Some(&t));
+            let tv = self.temporario("valor");
+            match op {
+                None => self.linha(&format!("{} {tv} = {v};", junto(&tc))),
+                Some(op) => {
+                    let antigo = self.temporario("antigo");
+                    let x = self.item(posicao.clone(), &t);
+                    self.linha(&format!("{} {antigo} = {x};", junto(&tc)));
+                    let td = self.tipo_expr(valor);
+                    let novo = self.conta(op, &antigo, &t, &v, &td, &t, valor.span);
+                    self.linha(&format!("{} {tv} = {novo};", junto(&tc)));
+                }
+            }
+            let novo = match self.a.faixas_alvo.get(&alvo.id) {
+                Some(&f) => self.com_faixa(f, &tv, alvo.span),
+                None => tv,
+            };
+            self.linha(&format!("{posicao} = {novo};"));
+            return;
+        }
         let lugar = match &propriedade {
             Some((objeto, nome, ..)) if op.is_some() => self.membro(alvo, objeto, nome),
             Some(_) => String::new(),
@@ -383,7 +423,13 @@ impl Gerador<'_> {
             Some(op) => {
                 let tv = self.tipo_expr(valor);
                 let tv = if tv == Tipo::Erro { Tipo::Inteiro } else { tv };
-                self.conta(op, &lugar, &t, &v, &tv, &t, valor.span)
+                let mut antigo = lugar.clone();
+                if muda && !self.efeito(alvo).puro() {
+                    let tc = self.tipo_c(&t, alvo.span);
+                    antigo = self.temporario("antigo");
+                    self.linha(&format!("{} {antigo} = {lugar};", junto(&tc)));
+                }
+                self.conta(op, &antigo, &t, &v, &tv, &t, valor.span)
             }
         };
         let novo = match self.a.faixas_alvo.get(&alvo.id) {

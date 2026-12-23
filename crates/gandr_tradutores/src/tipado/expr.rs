@@ -64,8 +64,25 @@ impl<'a> Emissor<'a> {
             {
                 format!("({}) {}", self.nome_classe(&cl.nome), c.em(P_UN))
             }
+            // `Classe::f` e `x -> ...` só valem onde o Java sabe a interface: num `Object` ela vai escrita
+            (alvo, Tipo::Funcao(..))
+                if self.java()
+                    && (c.s.contains("::") || c.s.contains("->"))
+                    && !matches!(alvo, Tipo::Funcao(..)) =>
+            {
+                self.com_interface(c, &t).s
+            }
             _ => self.caixa(c),
         }
+    }
+
+    /// `Classe::f` com a interface escrita na frente (Java).
+    fn com_interface(&self, c: Cod, t: &Tipo) -> Cod {
+        if !matches!(t, Tipo::Funcao(..)) {
+            return c;
+        }
+        let f = self.tj(t);
+        Cod::novo(format!("({f}) {}", c.em(P_UN)), P_UN)
     }
 
     /// Um valor do tipo `qualquer` (um `Object`) usado onde se espera um primitivo.
@@ -378,7 +395,13 @@ impl<'a> Emissor<'a> {
                         let f = self.nome_id(d, n);
                         let p = self.principal.clone();
                         return if self.java() {
-                            Cod::prim(format!("{p}::{f}"))
+                            let c = Cod::prim(format!("{p}::{f}"));
+                            // a função que devolve a si mesma, por exemplo, é um `Object`
+                            if matches!(self.tipo(e), Tipo::Funcao(..)) {
+                                c
+                            } else {
+                                self.com_interface(c, &self.tipo_decl(d))
+                            }
                         } else {
                             Cod::prim(super::poo::pascal_se(&f, false))
                         };
@@ -625,6 +648,10 @@ impl<'a> Emissor<'a> {
             return self.para(x, &Tipo::Real);
         }
         if matches!(self.tipo(x), Tipo::Qualquer) && !el.eh_aberto() {
+            return self.para(x, el);
+        }
+        // uma função guardada num `Object` precisa da interface escrita
+        if self.java() && matches!(el, Tipo::Qualquer) && matches!(self.tipo(x), Tipo::Funcao(..)) {
             return self.para(x, el);
         }
         self.ecx(x)

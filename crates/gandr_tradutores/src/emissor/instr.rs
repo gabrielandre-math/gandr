@@ -543,6 +543,18 @@ impl Emissor<'_> {
     }
 
     fn atribuicao_simples(&mut self, alvo: &Expr, valor: &Expr) {
+        // o Python calcula o valor antes da posição; o Gandr, a posição primeiro
+        if let (true, ExprK::Indice(obj, i)) = (self.py, &alvo.tipo) {
+            if tem_chamada(i) && tem_chamada(valor) {
+                let o = self.exp(obj, 15);
+                let k = self.e(i);
+                let t = self.novo_temp("posicao");
+                self.linha(format!("{t} = {k}"));
+                let v = self.e(valor);
+                self.linha(format!("{o}[{t}] = {v}"));
+                return;
+            }
+        }
         let v = match (&alvo.tipo, &valor.tipo, self.py) {
             (ExprK::Tupla(_), ExprK::Tupla(itens), false) => {
                 let p: Vec<String> = itens.iter().map(|x| self.e(x)).collect();
@@ -726,10 +738,10 @@ impl Emissor<'_> {
             let Some(r) = self.lacos[k].rotulo.clone() else {
                 continue;
             };
-            let (s, c) = saltos_de_dentro(&corpo.instrucoes, &r, 0);
-            let (s2, c2) = saltos_diretos(&corpo.instrucoes, &r);
+            // `corpo` já é de um laço de dentro deste: todo salto para o rótulo conta
+            let (s, c) = saltos_de_dentro(&corpo.instrucoes, &r, 1);
             let direto = k == n - 1;
-            if s || s2 {
+            if s {
                 if let Some(b) = self.lacos[k].bandeira_sustar.clone() {
                     let cab = self.se(&b);
                     let m = self.abrir(cab);
@@ -737,7 +749,7 @@ impl Emissor<'_> {
                     self.fechar(m);
                 }
             }
-            if c || c2 {
+            if c {
                 if let Some(b) = self.lacos[k].bandeira_continua.clone() {
                     let cab = self.se(&b);
                     let m = self.abrir(cab);
@@ -1678,6 +1690,22 @@ fn tem_registro(a: &Alvo) -> bool {
     }
 }
 
+/// A expressão chama alguma função (que pode mudar algo). Só olha as contas
+/// comuns numa posição de vetor.
+fn tem_chamada(e: &Expr) -> bool {
+    match &e.tipo {
+        ExprK::Chamada { .. } | ExprK::Novo { .. } => true,
+        ExprK::Unaria(_, x) => tem_chamada(x),
+        ExprK::Binaria(_, x, y) | ExprK::Indice(x, y) => tem_chamada(x) || tem_chamada(y),
+        ExprK::Membro { objeto, .. } => tem_chamada(objeto),
+        ExprK::Ternario(c, x, y) => tem_chamada(c) || tem_chamada(x) || tem_chamada(y),
+        ExprK::Interpolacao(ps) => ps
+            .iter()
+            .any(|p| matches!(p, ParteInterp::Expr { expr, .. } if tem_chamada(expr))),
+        _ => false,
+    }
+}
+
 /// Há `sustar rótulo`/`continua rótulo` dentro de um laço interno (que precisa de bandeira)?
 pub fn saltos_de_dentro(instrs: &[Instr], rotulo: &str, prof: usize) -> (bool, bool) {
     let mut r = (false, false);
@@ -1687,12 +1715,6 @@ pub fn saltos_de_dentro(instrs: &[Instr], rotulo: &str, prof: usize) -> (bool, b
         r.1 |= c;
     }
     r
-}
-
-/// Saltos para o rótulo direto no corpo (sem laço interno no meio).
-fn saltos_diretos(instrs: &[Instr], rotulo: &str) -> (bool, bool) {
-    let _ = (instrs, rotulo);
-    (false, false)
 }
 
 fn saltos_instr(i: &Instr, rotulo: &str, prof: usize) -> (bool, bool) {

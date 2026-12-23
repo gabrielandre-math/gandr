@@ -1,0 +1,3 @@
+escreva(tamanho("ação"), tamanho("👍🏽"), tamanho("👨‍👩‍👧"), tamanho("🇧🇷!"));
+var c = `7`;
+escreva(inteiro(c) + 1, c.codigo());
