@@ -13,5 +13,6 @@ erro[E2101]: `auxiliarSecreta` não foi definido
 3 | escreva(auxiliarSecreta());
   |         ^^^^^^^^^^^^^^^ nome desconhecido
   |
+  = sugestão: confira o nome da função; para criar uma, escreva `funcao auxiliarSecreta(...) { ... }`
   = saiba mais: gandr explicar E2101
 
