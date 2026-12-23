@@ -145,11 +145,18 @@ pub fn largura_texto(s: &str, tamanho: f64) -> f64 {
     w * tamanho
 }
 
+/// Largura de um valor: os das caixas e dos círculos saem na fonte do código, em que toda letra
+/// ocupa o mesmo espaço, até o ponto e a vírgula. Emoji e ideogramas ocupam dois.
+fn largura_valor(s: &str) -> f64 {
+    let casas: usize = s
+        .chars()
+        .map(|c| if (c as u32) >= 0x1100 { 2 } else { 1 })
+        .sum();
+    casas as f64 * 0.6 * TAMANHO
+}
+
 fn largura_celula(textos: &[&str]) -> f64 {
-    let maior = textos
-        .iter()
-        .map(|t| largura_texto(t, TAMANHO))
-        .fold(0.0, f64::max);
+    let maior = textos.iter().map(|t| largura_valor(t)).fold(0.0, f64::max);
     (maior + 18.0).max(36.0).round()
 }
 
@@ -765,13 +772,16 @@ fn arvore(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[String], vazia
         return ALTURA;
     }
     let raio = |i: usize| -> f64 {
-        (largura_texto(&a.nos[i].el.texto, TAMANHO) / 2.0 + 9.0)
+        (largura_valor(&a.nos[i].el.texto) / 2.0 + 9.0)
             .max(16.0)
             .round()
     };
     let larg = |i: usize| (2.0 * raio(i)) as i64;
     let p = dispor_arvore(a, &larg, 14, 32);
-    let nivel_y = |n: usize| y + 18.0 + n as f64 * 64.0;
+    // um valor comprido faz um círculo grande: os níveis se afastam para nada encostar nem sair do quadro
+    let maior = (0..a.nos.len()).map(raio).fold(18.0, f64::max);
+    let entre = (2.0 * maior + 24.0).max(64.0);
+    let nivel_y = |n: usize| y + maior + n as f64 * entre;
     let alcancado: Vec<bool> = (0..a.nos.len())
         .map(|i| a.raizes.contains(&i) || p.pai[i].is_some())
         .collect();
@@ -804,7 +814,7 @@ fn arvore(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[String], vazia
             }
         }
     }
-    p.niveis as f64 * 64.0 - 64.0 + 36.0 + 18.0
+    (p.niveis as f64 - 1.0) * entre + 2.0 * maior + 18.0
 }
 
 /// Os pontos de uma linha entre dois círculos, sem entrar neles.
@@ -868,7 +878,7 @@ fn grafo(
     let chaves = chaves_de("g", vertices);
     let n = vertices.len();
     let raio = |i: usize| -> f64 {
-        (largura_texto(&vertices[i].texto, TAMANHO) / 2.0 + 9.0)
+        (largura_valor(&vertices[i].texto) / 2.0 + 9.0)
             .max(18.0)
             .round()
     };
@@ -1517,5 +1527,39 @@ mod testes {
     #[test]
     fn xml_escapa() {
         assert_eq!(xml("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
+    }
+
+    /// Um valor comprido faz um círculo grande: ele cabe inteiro no quadro e não encosta no de baixo.
+    #[test]
+    fn arvore_com_valor_comprido_cabe_no_quadro() {
+        let no = |t: &str, filhos: Vec<Option<usize>>| crate::desenho::No {
+            el: Elemento::novo(t),
+            filhos,
+        };
+        let svg = desenho(Corpo::Arvore(Arvore {
+            nos: vec![
+                no("Maria Aparecida da Silva", vec![Some(1), None]),
+                no("Maria Aparecida de Souza", vec![None, None]),
+            ],
+            raizes: vec![0],
+            binaria: true,
+        }))
+        .em_svg();
+        let numero = |trecho: &str, nome: &str| -> f64 {
+            let r = &trecho[trecho.find(&format!(" {nome}=\"")).unwrap() + nome.len() + 3..];
+            r[..r.find('"').unwrap()].parse().unwrap()
+        };
+        let altura = numero(&svg, "height");
+        let circulos: Vec<(f64, f64)> = svg
+            .split("<circle")
+            .skip(1)
+            .map(|c| (numero(c, "cy"), numero(c, "r")))
+            .collect();
+        assert_eq!(circulos.len(), 2, "{svg}");
+        for (cy, r) in &circulos {
+            assert!(*r >= largura_valor("Maria Aparecida da Silva") / 2.0);
+            assert!(cy - r >= 0.0 && cy + r <= altura, "{svg}");
+        }
+        assert!(circulos[1].0 - circulos[0].0 >= circulos[0].1 + circulos[1].1);
     }
 }

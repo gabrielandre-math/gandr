@@ -2,7 +2,7 @@
 //! `uml-traco`, `uml-texto`...) e as cores ficam num `<style>` com variáveis,
 //! para o arquivo abrir certo sozinho e para quem o embute poder trocar o tema.
 
-use super::medida::{altura_cabeca, largura_texto, ALTURA_LINHA, CABECA_VIDA};
+use super::medida::{altura_cabeca, largura_texto, membro_curto, ALTURA_LINHA, CABECA_VIDA};
 use super::{Diagrama, Ligacao, No};
 use crate::texto::xml;
 use std::fmt::Write;
@@ -245,7 +245,14 @@ fn cabeca_e_secoes(s: &mut String, n: &No, y_cabeca: f64) {
             if l.italico {
                 c.push_str(" uml-italico");
             }
-            texto(s, n.x + 12.0, ly + 13.0, &l.texto, &c, "start");
+            let curto = membro_curto(&l.texto);
+            if curto != l.texto {
+                let _ = write!(s, "<g><title>{}</title>", xml(&l.texto));
+            }
+            texto(s, n.x + 12.0, ly + 13.0, &curto, &c, "start");
+            if curto != l.texto {
+                s.push_str("</g>");
+            }
             ly += ALTURA_LINHA;
         }
         y += if sec.is_empty() {
