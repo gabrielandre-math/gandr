@@ -902,6 +902,37 @@ impl<'a> Lexer<'a> {
                         _ => span,
                     };
                     let escrito = if com_r { "R$" } else { "$" };
+                    // `$"oi {nome}"`, do C#, e `$nome`, do PHP
+                    let de_fora = match self.atual() {
+                        Some('"') if !com_r => {
+                            let resto = &self.fonte[self.byte() + 1..];
+                            let certo = resto
+                                .split_once(['"', '\n'])
+                                .map(|(t, _)| t)
+                                .filter(|t| t.contains('{') && !t.contains([':', '$', '\\']))
+                                .filter(|t| t.chars().count() <= 50)
+                                .map_or("oi ${nome}".to_string(), |t| t.replace('{', "${"));
+                            Some((
+                                "o texto do Gandr não leva `$` na frente",
+                                format!("o `$` vai junto de cada valor, dentro do texto: `\"{certo}\"`"),
+                            ))
+                        }
+                        Some(l) if !com_r && (l.is_alphabetic() || l == '_') => Some((
+                            "o nome da variável não leva `$`",
+                            "escreva só o nome; o `$` só aparece dentro de um texto: `\"oi ${nome}\"`"
+                                .to_string(),
+                        )),
+                        _ => None,
+                    };
+                    if let Some((mensagem, sugestao)) = de_fora {
+                        self.erro(
+                            Diagnostico::erro("E0001", mensagem)
+                                .em(span, "tire isto")
+                                .sugerindo(sugestao),
+                        );
+                        self.guardar_trivia(TipoTrivia::Desconhecido, inicio);
+                        return;
+                    }
                     self.erro(
                         Diagnostico::erro("E0001", format!("`{escrito}` não faz parte do número"))
                             .em(span, "tire isto")
