@@ -1,0 +1,6 @@
+escreva(inteiro(3.99), inteiro(-3.99));
+escreva(real(3), texto(42) + "!", inteiro("  17 "));
+escreva(real("2,5"), real("1e3"));
+escreva(inteiro(`7`), caractere(65), `a`.codigo());
+escreva(inteiro.de("12"), inteiro.de("doze"), real.de("x"));
+escreva(inteiro.maximo, inteiro.minimo);

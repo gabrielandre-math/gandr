@@ -1,0 +1,20 @@
+#nivel poo
+classe Motor {
+    potencia: inteiro;
+    construtor(p: inteiro) { isto.potencia = p; }
+    ligar(): texto { retorna "motor de ${isto.potencia} cv ligado"; }
+}
+classe Roda {
+    aro: inteiro;
+    construtor(a: inteiro) { isto.aro = a; }
+}
+classe Carro {
+    privado motor: Motor;
+    privado rodas: Roda[];
+    construtor() {
+        isto.motor = novo Motor(110);
+        isto.rodas = [novo Roda(15), novo Roda(15), novo Roda(15), novo Roda(15)];
+    }
+    partir(): texto { retorna "${isto.motor.ligar()}, ${isto.rodas.tamanho()} rodas"; }
+}
+escreva(novo Carro().partir());

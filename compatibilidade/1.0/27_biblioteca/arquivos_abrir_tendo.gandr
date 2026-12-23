@@ -1,0 +1,31 @@
+// arquivos.abrir com `tendo`: o arquivo fecha sozinho no fim do bloco.
+importar arquivos;
+var caminho = "gandr_conformidade_abrir.txt";
+tendo arquivos.abrir(caminho, "e") como arq {
+    arq.escreverLinha("primeira");
+    arq.escrever(2);
+    arq.escreverLinha();
+    arq.escreverLinha("terceira");
+}
+var guardado = arquivos.abrir(caminho);
+tendo guardado como arq {
+    escreva(arq.caminho(), arq.fechado());
+    escreva(arq.lerLinha());
+    escreva(arq.terminou());
+    escreva(arq.linhas());
+    escreva(arq.lerLinha(), arq.terminou());
+}
+escreva(guardado.fechado());
+tendo arquivos.abrir(caminho, "a") como arq {
+    arq.escreverLinha("quarta");
+}
+tendo arquivos.abrir(caminho) como arq {
+    escreva(arq.lerTudo());
+}
+tente {
+    guardado.lerTudo();
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}
+arquivos.apagar(caminho);
+escreva(arquivos.existe(caminho));

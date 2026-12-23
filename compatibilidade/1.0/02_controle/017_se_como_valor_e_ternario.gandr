@@ -1,0 +1,7 @@
+var a = 7;
+var b = 3;
+var maior = se a > b { a } senao { b };
+escreva(maior);
+escreva(a % 2 == 0 ? "par" : "ímpar");
+var faixa = se a < 0 { "negativo" } senao se a == 0 { "zero" } senao { "positivo" };
+escreva(faixa);

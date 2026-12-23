@@ -1,0 +1,13 @@
+var movimentos = 0;
+funcao hanoi(n: inteiro, origem: texto, destino: texto, auxiliar: texto, mostrar: logico) {
+    se n == 0 { retorna; }
+    hanoi(n - 1, origem, auxiliar, destino, mostrar);
+    movimentos += 1;
+    se mostrar { escreva("disco ${n}: ${origem} -> ${destino}"); }
+    hanoi(n - 1, auxiliar, destino, origem, mostrar);
+}
+hanoi(3, "A", "C", "B", verdadeiro);
+escreva(movimentos);
+movimentos = 0;
+hanoi(10, "A", "C", "B", falso);
+escreva(movimentos);

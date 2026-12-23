@@ -1,0 +1,19 @@
+// Usa classes por dentro, mas exporta só uma função.
+
+classe Retangulo {
+    largura: inteiro;
+    altura: inteiro;
+
+    construtor(largura: inteiro, altura: inteiro) {
+        isto.largura = largura;
+        isto.altura = altura;
+    }
+
+    area(): inteiro {
+        retorna isto.largura * isto.altura;
+    }
+}
+
+exportar funcao area_do_retangulo(l: inteiro, a: inteiro): inteiro {
+    retorna novo Retangulo(l, a).area();
+}

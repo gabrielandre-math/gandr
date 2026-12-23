@@ -1,0 +1,28 @@
+#nivel poo
+classe Tempo {
+    horas: inteiro = 0;
+    minutos: inteiro = 0;
+    construtor() {
+    }
+    construtor(minutos: inteiro) {
+        isto.horas = minutos / 60;
+        isto.minutos = minutos % 60;
+    }
+    construtor(horas: inteiro, minutos: inteiro) {
+        isto.horas = horas;
+        isto.minutos = minutos;
+    }
+    construtor(texto: texto) {
+        var partes = texto.dividir(":");
+        isto.horas = inteiro(partes[0]);
+        isto.minutos = inteiro(partes[1]);
+    }
+    paraTexto(): texto {
+        retorna "${isto.horas}h${isto.minutos}";
+    }
+}
+
+escreva(novo Tempo());
+escreva(novo Tempo(135));
+escreva(novo Tempo(9, 30));
+escreva(novo Tempo("18:45"));

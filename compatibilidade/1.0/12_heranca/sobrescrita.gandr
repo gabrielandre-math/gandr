@@ -1,0 +1,11 @@
+#nivel poo
+classe Forma {
+    nome(): texto { retorna "forma"; }
+    descrever(): texto { retorna "sou: ${isto.nome()}"; }
+}
+classe Quadrado herda Forma {
+    @sobrescreve
+    nome(): texto { retorna "quadrado"; }
+}
+escreva(novo Forma().descrever());
+escreva(novo Quadrado().descrever());

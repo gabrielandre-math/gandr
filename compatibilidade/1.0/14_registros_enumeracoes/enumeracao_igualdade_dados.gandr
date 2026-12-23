@@ -1,0 +1,6 @@
+#nivel poo
+enumeracao Token { Numero(v: inteiro), Mais, Menos }
+escreva(Token.Numero(3) == Token.Numero(3));
+escreva(Token.Numero(3) == Token.Numero(4));
+escreva(Token.Mais == Token.Mais);
+escreva(Token.Mais == Token.Menos);

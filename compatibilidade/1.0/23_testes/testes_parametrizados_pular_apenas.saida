@@ -1,0 +1,15 @@
+✓ soma (1, 2, 3)
+✓ soma (2, 2, 4)
+✗ soma (5, 5, 11)
+    esperava 11, veio 10
+✓ par (2)
+✓ par (4)
+✗ par (7)
+    7 deveria ser par
+    esperava 0, veio 1
+○ ainda não implementado (pulado)
+○ também pulado (pulado)
+foco
+  ○ este não roda por causa do apenas (pulado)
+  ✓ só este roda
+  ✓ e este também

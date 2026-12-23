@@ -1,0 +1,17 @@
+funcao multiplicar(a: inteiro[][], b: inteiro[][]): inteiro[][] {
+    var linhas = tamanho(a);
+    var colunas = tamanho(b[0]);
+    var c = vetor(linhas, vetor(colunas, 0));
+    para i de 0 ate linhas - 1 {
+        para j de 0 ate colunas - 1 {
+            para k de 0 ate tamanho(b) - 1 {
+                c[i][j] += a[i][k] * b[k][j];
+            }
+        }
+    }
+    retorna c;
+}
+var a = [[1, 2], [3, 4]];
+var b = [[5, 6], [7, 8]];
+escreva(multiplicar(a, b));
+escreva(multiplicar([[1, 2, 3]], [[1], [2], [3]]));

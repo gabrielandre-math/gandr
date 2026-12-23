@@ -1,0 +1,33 @@
+A ──▶ B, C
+B ──▶ D
+C ──▶ D
+D ──▶ (sem vizinhos)
+
+(A)────▶(B)
+ │       │
+ ▼       ▼
+(C)────▶(D)
+●1 ─── ●2, 4
+●2 ─── ●1, ◆3
+◆3 ─── ●2, 4
+4  ─── ●1, ◆3
+
+(●1)─────(●2)
+  │        │
+  │        │
+(4)──────(◆3)
+● visitados   ◆ atual
+Rio        ─── ●Niterói (13), Petrópolis (68)
+Niterói    ─── ●Rio (13)
+Petrópolis ─── Rio (68)
+
+   (Rio)────13─────(Niterói)
+      │ 68
+      │
+(Petrópolis)
+● caminho
+v1 ──▶ v2, v3
+v2 ──▶ v3, v4
+v3 ──▶ v4, v5
+v4 ──▶ v5, v1
+v5 ──▶ v1, v2

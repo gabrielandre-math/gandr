@@ -1,0 +1,6 @@
+importar matematica;
+escreva(matematica.log2(1024));
+escreva(matematica.log10(1000));
+escreva(matematica.arredondar(matematica.log(matematica.e), 3));
+escreva(matematica.arredondar(matematica.exp(0), 1));
+escreva(matematica.potencia(3, 4));

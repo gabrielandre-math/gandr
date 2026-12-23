@@ -1,0 +1,15 @@
+#nivel poo
+enumeracao Forma {
+    Circulo(raio: real),
+    Retangulo(largura: real, altura: real),
+    Ponto
+}
+funcao area(f: Forma): real {
+    escolha f {
+        caso Circulo(r): retorna 3.14 * r * r;
+        caso Retangulo(l, a): retorna l * a;
+        caso Ponto: retorna 0;
+    }
+}
+var formas = [Forma.Circulo(1), Forma.Retangulo(2, 3), Forma.Ponto];
+para f em formas { escreva("${f}: ${area(f)}"); }

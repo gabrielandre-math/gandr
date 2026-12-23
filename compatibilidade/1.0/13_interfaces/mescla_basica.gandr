@@ -1,0 +1,15 @@
+#nivel poo
+mescla Registravel {
+    log: texto[] = [];
+    registrar(m: texto) { isto.log.adicionar(m); }
+    historico(): texto { retorna isto.log.juntar("; "); }
+}
+classe Servico mescla Registravel {
+    executar() {
+        isto.registrar("início");
+        isto.registrar("fim");
+    }
+}
+var s = novo Servico();
+s.executar();
+escreva(s.historico());

@@ -1,0 +1,15 @@
+#nivel poo
+funcao lerConfiguracao(t: texto): inteiro {
+    tente {
+        retorna inteiro(t);
+    } pegue (erro: ErroDeConversao) {
+        falhar novo ErroDeValor("configuração inválida", erro);
+    }
+}
+tente {
+    lerConfiguracao("abc");
+} pegue (erro) {
+    escreva(erro.mensagem);
+    escreva(erro.causa != nulo);
+    escreva(erro.causa!.mensagem.tamanho() > 0);
+}

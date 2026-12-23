@@ -1,0 +1,8 @@
+para i em 0..4 { escreva(i, fim: " "); }
+escreva();
+para i em 1..=4 { escreva(i, fim: " "); }
+escreva();
+var n = 3;
+para i em 0..n { escreva(i * i, fim: " "); }
+escreva();
+escreva(tamanho(0..10), (1..=10).tamanho(), (2..5).paraVetor());

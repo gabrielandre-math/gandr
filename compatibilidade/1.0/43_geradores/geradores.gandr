@@ -1,0 +1,62 @@
+funcao contar(n: inteiro): Iteravel<inteiro> {
+    para i de 1 ate n {
+        escreva("  produz ", i);
+        produzir i;
+    }
+}
+
+funcao pares(): Iteravel<inteiro> {
+    var x = 0;
+    enquanto x < 1000 {
+        produzir x;
+        x += 2;
+    }
+}
+
+funcao fib(limite: inteiro): Iteravel<inteiro> {
+    var a = 0;
+    var b = 1;
+    enquanto a <= limite {
+        produzir a;
+        var t = a + b;
+        a = b;
+        b = t;
+    }
+}
+
+funcao so_paridade(fonte: Iteravel<inteiro>, impar: logico): Iteravel<inteiro> {
+    para cada x em fonte {
+        se (x % 2 == 1) == impar {
+            produzir x;
+        }
+    }
+}
+
+funcao seguro(): Iteravel<texto> {
+    tente {
+        produzir "a";
+        falhar Erro("dentro");
+    } pegue (erro: Erro) {
+        produzir "pegou " + erro.mensagem;
+    }
+    produzir "fim";
+}
+
+para cada x em contar(3) {
+    escreva("usa ", x);
+}
+var g = pares();
+var soma = 0;
+para cada p em g {
+    se p > 10 { sustar; }
+    soma += p;
+}
+escreva("soma ", soma);
+
+para cada f em fib(50) { escreva(f); }
+para cada x em so_paridade(fib(100), verdadeiro) { escreva("ímpar ", x); }
+para cada s em seguro() { escreva(s); }
+var it = contar(2).iterador();
+enquanto it.temProximo() {
+    escreva("manual ", it.proximo());
+}

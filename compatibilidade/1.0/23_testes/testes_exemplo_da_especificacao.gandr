@@ -1,0 +1,29 @@
+// O exemplo da seção 13 da especificação.
+importar { teste, grupo, afirmar, antesDeCada } de testes;
+
+classe Pilha<T> {
+    privado itens: T[] = [];
+    empilhar(x: T) { isto.itens.adicionar(x); }
+    tamanho(): inteiro { retorna isto.itens.tamanho(); }
+}
+
+grupo("Pilha", funcao() {
+    var p = novo Pilha<inteiro>();
+    antesDeCada(funcao() { p = novo Pilha<inteiro>(); });
+
+    teste("empilhar aumenta o tamanho", funcao() {
+        p.empilhar(1);
+        afirmar.igual(p.tamanho(), 1);
+    });
+
+    teste.parametrizado("soma", [(1, 2, 3), (2, 2, 4)], funcao(a, b, esperado) {
+        afirmar.igual(a + b, esperado);
+    });
+});
+
+@teste
+funcao testeRaiz() {
+    afirmar.aproximado(raiz(2), 1.41421, tolerancia: 1e-5);
+}
+
+escreva("funções com @teste só rodam em `gandr testar`");

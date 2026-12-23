@@ -1,0 +1,21 @@
+#nivel poo
+classe Contagem implementa Iteravel<inteiro> {
+    privado de: inteiro;
+    privado fim: inteiro;
+    construtor(de: inteiro, fim: inteiro) { isto.de = de; isto.fim = fim; }
+    iterador(): Iterador<inteiro> { retorna novo PassoAPasso(isto.de, isto.fim); }
+}
+classe PassoAPasso implementa Iterador<inteiro> {
+    privado atual: inteiro;
+    privado fim: inteiro;
+    construtor(de: inteiro, fim: inteiro) { isto.atual = de; isto.fim = fim; }
+    temProximo(): logico { retorna isto.atual <= isto.fim; }
+    proximo(): inteiro {
+        var v = isto.atual;
+        isto.atual += 1;
+        retorna v;
+    }
+}
+var c = novo Contagem(3, 6);
+para x em c { escreva(x); }
+para x em c { escreva(x * 10); }

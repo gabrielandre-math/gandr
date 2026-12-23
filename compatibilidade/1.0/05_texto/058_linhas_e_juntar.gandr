@@ -1,0 +1,5 @@
+var bloco = "um\ndois\ntrês";
+var linhas = bloco.linhas();
+escreva(tamanho(linhas), linhas);
+escreva(linhas.juntar(" + "));
+escreva("12".eNumero(), "1,5".eNumero(), "abc".eNumero());

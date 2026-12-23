@@ -1,0 +1,8 @@
+#nivel algoritmos2
+var a = #{1, 2, 3, 4};
+var b = #{3, 4, 5};
+escreva(a.uniao(b).tamanho());
+escreva(a.intersecao(b));
+escreva(a.diferenca(b));
+escreva(a.diferencaSimetrica(b));
+escreva(a.contem(2));

@@ -1,0 +1,8 @@
+✓ dobro de 2
+✗ dobro de 3 (errado de propósito)
+    o dobro de 3
+    esperava 7, veio 6
+✓ sem afirmações também passa
+o programa continua depois das falhas
+3 testes, 2 passaram, 1 falhou
+falhas: 1

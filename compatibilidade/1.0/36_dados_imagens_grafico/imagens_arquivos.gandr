@@ -1,0 +1,35 @@
+// Imagens: gravar e ler PNG e Netpbm (texto e binário) e mostrar no terminal.
+importar imagens;
+importar arquivos;
+
+var img = imagens.Imagem(5, 4, "azul");
+img.retangulo(1, 1, 3, 2, (255, 200, 0, 128), verdadeiro);
+img.definir(4, 3, "transparente");
+
+img.salvar("figura.png");
+var png = imagens.ler("figura.png");
+escreva(png, png.formato(), png == img);
+escreva(png.obter(2, 1), png.obter(4, 3));
+
+para cada ext em ["ppm", "pgm", "pbm"] {
+    img.salvar("figura.${ext}");
+    img.salvar("binaria.${ext}", verdadeiro);
+    var a = imagens.ler("figura.${ext}");
+    var b = imagens.ler("binaria.${ext}");
+    escreva(ext, a.formato(), a.largura(), a.altura(), a == b, a.obter(2, 1));
+}
+
+// a imagem lida de um PNG pode ser processada e gravada de novo
+png.tonsDeCinza().espelharHorizontal().salvar("cinza.png");
+escreva(imagens.ler("cinza.png").cinzas());
+
+para cada nome em ["figura", "binaria"] {
+    para cada ext em ["ppm", "pgm", "pbm"] {
+        arquivos.remover("${nome}.${ext}");
+    }
+}
+arquivos.remover("figura.png");
+arquivos.remover("cinza.png");
+
+// no terminal, mostrar() desenha com blocos coloridos (cores ANSI)
+imagens.Imagem(2, 2, "vermelho").mostrar();

@@ -1,0 +1,12 @@
+27 ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"]
+["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"]
+Norte ["AC", "AM", "AP", "PA", "RO", "RR", "TO"]
+Nordeste ["AL", "BA", "CE", "MA", "PB", "PE", "PI", "RN", "SE"]
+Centro-Oeste ["DF", "GO", "MS", "MT"]
+Sudeste ["ES", "MG", "RJ", "SP"]
+Sul ["PR", "RS", "SC"]
+Rio de Janeiro Rio de Janeiro Sudeste 33
+SP João Pessoa nulo
+Palmas Vitória
+{"Norte": 7, "Nordeste": 9, "Centro-Oeste": 4, "Sudeste": 4, "Sul": 3}
+"Atlântida" não é a sigla nem o nome de um estado

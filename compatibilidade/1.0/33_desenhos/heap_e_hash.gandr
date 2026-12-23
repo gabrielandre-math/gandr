@@ -1,0 +1,69 @@
+// Heap (árvore e vetor com índices) e tabela hash (baldes).
+@visualizar(como: "heap")
+classe HeapMinimo {
+    itens: inteiro[] = [];
+
+    inserir(x: inteiro) {
+        isto.itens.adicionar(x);
+        var i = tamanho(isto.itens) - 1;
+        enquanto i > 0 e isto.itens[(i - 1) / 2] > isto.itens[i] {
+            var pai = (i - 1) / 2;
+            var t = isto.itens[pai];
+            isto.itens[pai] = isto.itens[i];
+            isto.itens[i] = t;
+            i = pai;
+        }
+    }
+}
+
+var h = novo HeapMinimo();
+para x em [5, 3, 8, 1, 9, 2] {
+    h.inserir(x);
+}
+desenhar(h);
+destacar(h, "pai", 0);
+destacar(h, "filhos", [1, 2]);
+desenhar(h);
+
+// Baldes com pares (chave, valor).
+@visualizar(como: "tabela_hash")
+classe Tabela {
+    baldes: (texto, inteiro)[][] = [[], [], [], []];
+
+    por(chave: texto, valor: inteiro) {
+        var b = tamanho(chave) % tamanho(isto.baldes);
+        isto.baldes[b].adicionar((chave, valor));
+    }
+}
+
+var t = novo Tabela();
+t.por("ana", 30);
+t.por("bia", 25);
+t.por("caio", 41);
+t.por("davi", 19);
+desenhar(t);
+destacar(t, "balde", 0);
+desenhar(t);
+
+// Baldes com nós encadeados (chave, valor e próximo).
+classe Entrada {
+    chave: texto;
+    valor: inteiro;
+    proximo: Entrada? = nulo;
+    construtor(c: texto, v: inteiro) {
+        isto.chave = c;
+        isto.valor = v;
+    }
+}
+
+@visualizar(como: "tabela_hash")
+classe Encadeamento {
+    baldes: (Entrada?)[] = [nulo, nulo, nulo];
+}
+
+var enc = novo Encadeamento();
+var x = novo Entrada("um", 1);
+x.proximo = novo Entrada("dois", 2);
+enc.baldes[1] = x;
+enc.baldes[2] = novo Entrada("três", 3);
+desenhar(enc);

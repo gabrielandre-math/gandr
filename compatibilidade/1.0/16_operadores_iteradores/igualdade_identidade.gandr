@@ -1,0 +1,10 @@
+#nivel poo
+classe Ponto {
+    x: inteiro;
+    construtor(x: inteiro) { isto.x = x; }
+}
+var a = novo Ponto(1);
+var b = novo Ponto(1);
+escreva(a == b);
+escreva(a == a);
+escreva(mesmo(a, a));

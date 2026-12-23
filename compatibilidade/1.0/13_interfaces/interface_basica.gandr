@@ -1,0 +1,12 @@
+#nivel poo
+interface Desenhavel {
+    desenhar(): texto;
+}
+classe Quadrado implementa Desenhavel {
+    desenhar(): texto { retorna "[]"; }
+}
+classe Triangulo implementa Desenhavel {
+    desenhar(): texto { retorna "/\\"; }
+}
+var figuras: Desenhavel[] = [novo Quadrado(), novo Triangulo()];
+para f em figuras { escreva(f.desenhar()); }

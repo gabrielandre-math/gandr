@@ -1,0 +1,52 @@
+// Gráficos de dados: barras, linhas, dispersão, pizza e histograma.
+importar grafico;
+importar arquivos;
+importar matematica;
+
+var vendas = grafico.barras(["jan", "fev", "mar", "abr"], [12, 30, 7.5, 21])
+    .titulo("Vendas do trimestre")
+    .eixos("mês", "unidades");
+escreva(vendas);
+escreva(vendas.paraTexto());
+
+// várias séries de barras e cores escolhidas
+var turmas = grafico.barras(["A", "B", "C"], [7, 8.5, 6])
+    .serie("2025", [6, 9, 7])
+    .legenda(["2024", "2025"])
+    .cores(["azul", "laranja"])
+    .titulo("Médias por turma");
+escreva(turmas.paraTexto());
+
+var x = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+var quadrados = [];
+var raizes = [];
+para cada v em x {
+    quadrados.adicionar(v * v);
+    raizes.adicionar(matematica.raiz(v) * 8);
+}
+var curvas = grafico.linhas(x, quadrados).serie("8 raiz(x)", x, raizes).titulo("Crescimento");
+escreva(curvas.paraTexto());
+
+var pontos = grafico.dispersao([1, 2, 3, 4, 5, 6], [2.1, 3.9, 6.2, 7.8, 10.1, 12])
+    .titulo("Medidas").eixos("tempo", "distância");
+escreva(pontos.paraTexto());
+
+var fatias = grafico.pizza({"arroz": 50, "feijão": 30, "salada": 20}).titulo("Prato");
+escreva(fatias.paraTexto());
+
+var notas = [4.5, 5, 5.5, 6, 6, 6.5, 7, 7, 7, 7.5, 8, 8.5, 9, 10];
+escreva(grafico.histograma(notas, 4).titulo("Notas").paraTexto());
+
+// o SVG traz título, eixos, legenda e uma forma por dado
+var svg = turmas.paraSvg();
+escreva(svg.comecaCom("<svg"), svg.contem("Médias por turma"), svg.contem("2025"));
+escreva(fatias.tamanho(300, 300).paraSvg().contem("width=\"300\""));
+
+vendas.salvar("vendas.svg");
+vendas.salvar("vendas.png");
+escreva(arquivos.existe("vendas.svg"), arquivos.existe("vendas.png"));
+arquivos.remover("vendas.svg");
+arquivos.remover("vendas.png");
+
+// no terminal, mostrar() escreve o gráfico em texto
+grafico.barras({"sim": 3, "não": 1}).mostrar();

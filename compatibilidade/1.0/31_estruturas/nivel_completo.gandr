@@ -1,0 +1,7 @@
+#nivel completo
+// No nível completo os módulos da biblioteca também estão liberados.
+importar tudo como est de estruturas;
+
+var p = novo est.Pilha<texto>();
+p.empilhar("ok");
+escreva(p, tipo de p);

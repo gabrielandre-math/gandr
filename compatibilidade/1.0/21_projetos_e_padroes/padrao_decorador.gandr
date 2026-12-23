@@ -1,0 +1,32 @@
+// Padrão Decorador: acrescenta comportamento embrulhando o objeto, sem herança em cascata.
+#nivel poo
+
+interface Bebida {
+    descricao(): texto;
+    preco(): real;
+}
+
+classe Cafe implementa Bebida {
+    descricao(): texto { retorna "café"; }
+    preco(): real { retorna 5; }
+}
+
+classe abstrata Adicional implementa Bebida {
+    protegido base: Bebida;
+    construtor(base: Bebida) { isto.base = base; }
+}
+
+classe Leite herda Adicional {
+    descricao(): texto { retorna isto.base.descricao() + " com leite"; }
+    preco(): real { retorna isto.base.preco() + 1.5; }
+}
+
+classe Chantilly herda Adicional {
+    descricao(): texto { retorna isto.base.descricao() + " e chantilly"; }
+    preco(): real { retorna isto.base.preco() + 2.25; }
+}
+
+var pedido: Bebida = novo Chantilly(novo Leite(novo Cafe()));
+escreva("${pedido.descricao()}: R$ ${pedido.preco()}");
+var duplo: Bebida = novo Leite(novo Leite(novo Cafe()));
+escreva("${duplo.descricao()}: R$ ${duplo.preco()}");

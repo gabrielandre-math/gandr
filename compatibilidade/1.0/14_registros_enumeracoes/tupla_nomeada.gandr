@@ -1,0 +1,9 @@
+#nivel poo
+funcao minimoEMaximo(v: inteiro[]): (inteiro, inteiro) {
+    retorna (v.minimo(), v.maximo());
+}
+var (menor, maior) = minimoEMaximo([5, 3, 9, 1]);
+escreva("${menor} ${maior}");
+var t = minimoEMaximo([2, 2]);
+escreva(t);
+escreva(t.0 + t.1);

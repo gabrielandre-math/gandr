@@ -1,0 +1,26 @@
+// As partes do módulo rede que não abrem conexão: URLs, codificação e
+// mensagens de estado. No corretor (e aqui) a rede em si é recusada.
+importar rede;
+
+var u = rede.analisarUrl("http://Exemplo.com:8080/busca/aluno?nome=Ana%20Maria&turma=3#topo");
+escreva(u["esquema"], u["host"], u["porta"], u["caminho"]);
+escreva(u["consulta"], u["fragmento"], u["parâmetros"]);
+escreva(rede.analisarUrl("https://gandr.dev")["porta"], rede.analisarUrl("https://gandr.dev")["caminho"]);
+escreva(rede.analisarUrl("http://[::1]:3000/x")["host"]);
+escreva(rede.codificarUrl("a b&c/ç?"), rede.decodificarUrl("a%20b+c%C3%A7"));
+var form: dicionario<texto, qualquer> = {"q": "gandr br", "página": 2};
+escreva(rede.codificarFormulario(form));
+para codigo em [200, 201, 204, 301, 404, 418, 500, 503, 299, 999] {
+    escreva(codigo, rede.mensagemDoEstado(codigo));
+}
+escreva(rede.disponivel(), rede.httpsDisponivel());
+tente {
+    rede.analisarUrl("exemplo.com/sem/esquema");
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}
+tente {
+    rede.analisarUrl("http://exemplo.com:99999/");
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}

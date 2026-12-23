@@ -1,0 +1,7 @@
+funcao externa(n: inteiro): inteiro {
+    funcao interna(x: inteiro): inteiro {
+        retorna x * n;
+    }
+    retorna interna(3) + interna(4);
+}
+escreva(externa(10));

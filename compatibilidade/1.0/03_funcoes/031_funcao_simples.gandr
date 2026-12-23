@@ -1,0 +1,8 @@
+funcao saudar(nome: texto) {
+    escreva("Olá, " + nome + "!");
+}
+funcao quadrado(x: inteiro): inteiro {
+    retorna x * x;
+}
+saudar("Caio");
+escreva(quadrado(12));

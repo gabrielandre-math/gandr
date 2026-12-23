@@ -1,0 +1,6 @@
+#nivel poo
+registro Endereco { rua: texto, numero: inteiro, cidade: texto; }
+var en = Endereco(rua: "Rua A", numero: 10, cidade: "Rio");
+var f = en.com(numero: 20);
+escreva(en);
+escreva(f);

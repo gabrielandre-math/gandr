@@ -1,0 +1,31 @@
+// Uma função recursiva que não devolve valor (sem nenhum `retorna valor`)
+// pode chamar a si mesma no meio do corpo sem escrever o tipo de retorno.
+funcao rapida(v: inteiro[], ini: inteiro, fim: inteiro) {
+    se ini < fim {
+        var pivo = v[fim];
+        var i = ini - 1;
+        para j em ini..fim {
+            se v[j] <= pivo {
+                i += 1;
+                v[i], v[j] = v[j], v[i];
+            }
+        }
+        v[i + 1], v[fim] = v[fim], v[i + 1];
+        rapida(v, ini, i);
+        rapida(v, i + 2, fim);
+    }
+}
+
+funcao contagemRegressiva(n: inteiro) {
+    se n > 0 {
+        escreva(n, fim: " ");
+        contagemRegressiva(n - 1);
+    } senao {
+        escreva("fim");
+    }
+}
+
+var v = [10, 80, 30, 90, 40, 50, 70];
+rapida(v, 0, tamanho(v) - 1);
+escreva(v);
+contagemRegressiva(3);

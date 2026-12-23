@@ -242,6 +242,7 @@ O que cada fase entregou e o que ainda difere da especificação está em [`docs
 ## Documentação
 
 - [Notas das versões](CHANGELOG.md): o que entrou em cada versão e o que muda para quem vem da anterior.
+- [Compatibilidade](docs/compatibilidade.md): o que continua igual em toda versão 1.x e como algo sai da linguagem.
 - [Especificação da linguagem](docs/especificacao.md): sintaxe, tipos, biblioteca, níveis, mensagens e o que cada fase entrega.
 - [Gramática](gramatica/gandr.ebnf): a gramática formal completa, em EBNF (ISO 14977), gerada da gramática tree-sitter por `node editores/gerar-ebnf.js`.
 - [Recursos](docs/recursos.md): a lista completa do que a linguagem e as ferramentas fazem, com mais exemplos.
@@ -299,29 +300,15 @@ Um programa passa por texto, tokens, árvore sintática, árvore verificada (com
 
 </details>
 
+## Dados e compatibilidade
+
+**O Gandr não coleta dados.** Não há conta obrigatória, contagem de uso nem envio de código. O [SECURITY.md](SECURITY.md) lista os poucos casos em que ele usa a rede, e como avisar de uma falha de segurança.
+
+**Um programa que roda na 1.0 roda em toda versão 1.x.** A [regra de compatibilidade](docs/compatibilidade.md) diz o que pode mudar, e 456 programas da 1.0 conferem isso a cada envio.
+
 ## Como contribuir
 
-Sugestões, relatos de erro e exemplos de exercícios de sala de aula são bem-vindos nas [issues](https://github.com/gabrielandre-math/gandr/issues). Como a licença ainda não foi escolhida, abra uma issue para conversar antes de enviar uma mudança grande.
-
-Para trabalhar no código:
-
-```sh
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
-
-O CI roda esses três passos a cada envio, e uma mudança só entra com todos passando.
-
-`cargo test` inclui a suíte de conformidade: cada programa em `conformidade/` tem um `.saida` com a saída esperada e, quando for o caso, um `.entrada` com o que o aluno digita e um `.erros` com as mensagens exatas que o Gandr deve mostrar. Uma mudança que piore uma mensagem de erro quebra o teste do mesmo jeito que uma mudança que quebre um cálculo. Todo recurso novo vem com seus programas de conformidade, e todo erro novo vem com um código e uma explicação no catálogo.
-
-Para regenerar os arquivos esperados depois de uma mudança intencional nas mensagens:
-
-```sh
-GANDR_ATUALIZAR=1 cargo test -p gandr_cli --test conformidade
-```
-
-Mensagens, comentários e documentação são escritos em português do Brasil.
+Relatos de erro, ideias e exercícios de sala de aula são bem-vindos nas [issues](https://github.com/gabrielandre-math/gandr/issues). O [CONTRIBUTING.md](CONTRIBUTING.md) mostra como relatar um problema e como trabalhar no código.
 
 ## Relação com a Delégua
 

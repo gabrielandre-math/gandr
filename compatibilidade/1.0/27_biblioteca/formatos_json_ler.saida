@@ -1,0 +1,17 @@
+{"nome": "Ana \"Bia\"", "notas": [7.5, 9.0], "ativo": true}
+[
+  1,
+  2
+]
+{
+    "nome": "Ana \"Bia\"",
+    "notas": [
+        7.5,
+        9.0
+    ],
+    "ativo": true
+}
+{"nome": "Caio", "idade": 20, "altura": 1.75, "tags": ["a", "é"], "pai": nulo, "ok": falso}
+Caio 21 ["a", "é"] verdadeiro
+[1, [2, [3]], {:}] só texto
+JSON mal formatado na linha 2: valor inesperado, mas achou '}'

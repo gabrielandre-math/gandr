@@ -1,0 +1,30 @@
+ErroDeIndice: posição 10 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
+
+E3007: índice fora dos limites
+
+Vetores e textos começam no índice 0 e vão até tamanho - 1. Um vetor de 3 elementos tem os índices 0, 1 e 2.
+
+Errado:
+    para i de 0 até v.tamanho() { escreva(v[i]) }
+
+Certo:
+    para i de 0 até v.tamanho() - 1 { escreva(v[i]) }
+    para cada x em v { escreva(x) }
+Erro: meu erro
+
+Erro (classe de erro embutida)
+  A classe mãe de todos os erros. Classes de erro do programa herdam dela.
+  Campos: mensagem, causa, pilha
+  Exemplo:
+    falhar Erro("mensagem");
+    tente { ... } pegue (e: Erro) { escreva(e.mensagem); }
+E3007: índice fora dos limites
+
+Vetores e textos começam no índice 0 e vão até tamanho - 1. Um vetor de 3 elementos tem os índices 0, 1 e 2.
+
+Errado:
+    para i de 0 até v.tamanho() { escreva(v[i]) }
+
+Certo:
+    para i de 0 até v.tamanho() - 1 { escreva(v[i]) }
+    para cada x em v { escreva(x) }

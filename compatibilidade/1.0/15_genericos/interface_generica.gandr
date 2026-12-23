@@ -1,0 +1,14 @@
+#nivel poo
+interface Repositorio<T> {
+    salvar(item: T);
+    todos(): T[];
+}
+classe RepositorioEmMemoria<T> implementa Repositorio<T> {
+    privado dados: T[] = [];
+    salvar(item: T) { isto.dados.adicionar(item); }
+    todos(): T[] { retorna isto.dados; }
+}
+var r: Repositorio<texto> = novo RepositorioEmMemoria<texto>();
+r.salvar("ana");
+r.salvar("bia");
+escreva(r.todos());

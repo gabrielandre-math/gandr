@@ -1,0 +1,22 @@
+verdadeiro falso falso
+01310-100 20040020
+01310-100 SP
+20040-020 RJ
+70040-010 DF
+69300-000 RR
+69900-000 AC
+88015-200 SC
+96010-000 RS
+["72800-000 a 72999-999", "73700-000 a 76799-999"]
+BA verdadeiro
+verdadeiro verdadeiro verdadeiro
+falso falso falso
+(11) 98765-4321 (61) 3333-4444 11987654321
+verdadeiro falso AM nulo
+[31, 32, 33, 34, 35, 37, 38] [51, 53, 54, 55]
+verdadeiro PE
+verdadeiro verdadeiro falso
+antiga mercosul nulo
+ABC-1234 BRA2E19
+ABC1C34 XYZ9A90
+verdadeiro mercosul

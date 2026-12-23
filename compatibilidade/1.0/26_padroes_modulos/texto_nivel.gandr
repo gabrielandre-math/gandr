@@ -1,0 +1,7 @@
+#nivel algoritmos1
+// métodos de texto básicos valem em Algoritmos 1
+var nome = "  Ana Maria  ";
+var limpo = nome.aparar();
+escreva(limpo.tamanho(), limpo.maiusculo(), limpo.minusculo());
+escreva(limpo.comecaCom("Ana"), limpo.terminaCom("ria"), limpo.contem("M"));
+escreva("42".eNumero(), "".vazio());

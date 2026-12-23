@@ -1,0 +1,9 @@
+Trie[carro, casa, casco, so, sol] 5
+verdadeiro falso verdadeiro falso
+["carro", "casa", "casco"] ["casa", "casco"] []
+2 1
+verdadeiro falso verdadeiro Trie[carro, casa, casco, sol]
+carro
+casa
+casco
+sol
