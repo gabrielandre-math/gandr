@@ -125,31 +125,24 @@ function Tela([string]$titulo, [string]$texto, [string]$nome, [int]$segundos = 6
   Write-Host "       $([Janela]::Tela($j))"
   return $j
 }
-# O texto da página do app, lido pela porta de depuração do WebView2 (ligada só neste teste).
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
-function NaPagina([string]$js) {
+# O que o leitor de tela acha na janela do app: é por ele que o teste vê a página.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function TemNaJanela($janela, [string]$nome) {
   try {
-    $alvo = (Invoke-RestMethod "http://127.0.0.1:9333/json" -TimeoutSec 3) | Where-Object type -eq "page" | Select-Object -First 1
-    $ws = [Net.WebSockets.ClientWebSocket]::new(); $c = [Threading.CancellationTokenSource]::new(5000).Token
-    $ws.ConnectAsync($alvo.webSocketDebuggerUrl, $c).Wait()
-    $m = @{ id = 1; method = "Runtime.evaluate"; params = @{ expression = $js; returnByValue = $true } } | ConvertTo-Json -Compress
-    $ws.SendAsync([Text.Encoding]::UTF8.GetBytes($m), "Text", $true, $c).Wait()
-    $b = [byte[]]::new(1MB); $t = ""
-    do { $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($b), $c).Result; $t += [Text.Encoding]::UTF8.GetString($b, 0, $r.Count) } until ($r.EndOfMessage)
-    $ws.Dispose(); return "$(($t | ConvertFrom-Json).result.result.value)"
-  } catch { $script:erroDaPagina = "$_"; return "" }
+    $raiz = [Windows.Automation.AutomationElement]::FromHandle($janela)
+    $c = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $nome)
+    return $null -ne $raiz.FindFirst("Descendants", $c)
+  } catch { return $false }
 }
-# Espera a janela e o editor pronto dentro dela; confere o texto e fotografa.
-function JanelaDoApp([string]$nome, [string]$texto = "") {
+# Espera a janela e o editor pronto dentro dela, e fotografa.
+function JanelaDoApp([string]$nome, [string]$texto = "Executar") {
   $j = Esperar { $p = Get-Process gandr-ide -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1; if ($p) { $p.MainWindowHandle } } 60
   Conferir "o app abriu ($nome)" ([bool]$j)
   if (-not $j) { return }
   $relogio = [Diagnostics.Stopwatch]::StartNew()
-  $pronto = Esperar { (NaPagina "!!document.querySelector('#btExecutar:not([disabled])')") -eq "True" } 60
-  $pagina = NaPagina "document.body.innerText"
-  Conferir "o editor apareceu na janela ($nome)" ([bool]$pronto) "$script:erroDaPagina página: '$pagina' $(NaPagina 'location.href + document.documentElement.outerHTML.slice(0, 800)')"
+  $pronto = Esperar { (TemNaJanela $j "Executar") -and (TemNaJanela $j $texto) } 60
+  Conferir "o editor apareceu, com '$texto' ($nome)" ([bool]$pronto)
   Write-Host "       editor pronto em $([math]::Round($relogio.Elapsed.TotalSeconds, 1)) s"
-  if ($texto) { Conferir "a janela mostra '$texto' ($nome)" ($pagina.Contains($texto)) $pagina }
   Start-Sleep 2; Fotografar $j $nome
 }
 function FecharApp { Get-Process gandr-ide -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1 }
@@ -309,11 +302,14 @@ $r.path = [Environment]::GetEnvironmentVariable("Path","User")
 try { $r.programa = (& gandr C:\Users\Public\gandr\ola.gandr | Out-String).Trim() } catch { $r.programa = "$_" }
 $r | ConvertTo-Json | Set-Content -Encoding UTF8 C:\Users\Public\gandr\resultado.json
 '@ | Set-Content -Encoding utf8BOM "$publica\conta.ps1"
-  $cred = [pscredential]::new($nome, $senha)
-  Start-Process powershell.exe -Credential $cred -LoadUserProfile -WorkingDirectory $publica -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $publica\conta.ps1"
+  # Pela tarefa agendada a conta entra com as pastas e as variáveis dela.
+  $acao = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -File $publica\conta.ps1"
+  Register-ScheduledTask gandr-conta -Action $acao -User $nome -Password ([Net.NetworkCredential]::new("", $senha).Password) | Out-Null
+  Start-ScheduledTask gandr-conta
   if (Esperar { Test-Path "$publica\resultado.json" } 180) {
     Start-Sleep 1; $r = Get-Content "$publica\resultado.json" -Raw | ConvertFrom-Json; Write-Host "       $($r | ConvertTo-Json -Compress)"
-    Conferir "conta comum: instalou e o comando roda" (-not $r.admin -and $r.saida -eq 0 -and $r.pasta -and $r.programa -eq "Olá, 4")
+    Conferir "conta comum: instalou e o comando roda" (-not $r.admin -and $r.saida -eq 0 -and $r.pasta -and $r.programa -eq "Olá, 4" -and $r.casa.Contains($nome))
+    Unregister-ScheduledTask gandr-conta -Confirm:$false
   } else { Conferir "conta comum: instalou" $false "sem resposta" }
 
   if ($SemInternet) {
