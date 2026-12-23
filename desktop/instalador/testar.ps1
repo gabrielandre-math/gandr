@@ -134,13 +134,24 @@ function TemNaJanela($janela, [string]$nome) {
     return $null -ne $raiz.FindFirst("Descendants", $c)
   } catch { return $false }
 }
+function NomesNaJanela($janela) {
+  try {
+    $raiz = [Windows.Automation.AutomationElement]::FromHandle($janela)
+    $nomes = $raiz.FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique -First 60
+    return "[$($raiz.Current.Name)] " + ($nomes -join " | ")
+  } catch { return "não deu para ler ($_)" }
+}
+function JanelaPrincipal { $p = Get-Process gandr-ide -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1; if ($p) { $p.MainWindowHandle } }
 # Espera a janela e o editor pronto dentro dela, e fotografa.
 function JanelaDoApp([string]$nome, [string]$texto = "Executar") {
-  $j = Esperar { $p = Get-Process gandr-ide -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1; if ($p) { $p.MainWindowHandle } } 60
+  $j = Esperar { JanelaPrincipal } 60
   Conferir "o app abriu ($nome)" ([bool]$j)
   if (-not $j) { return }
   $relogio = [Diagnostics.Stopwatch]::StartNew()
-  $pronto = Esperar { (TemNaJanela $j "Executar") -and (TemNaJanela $j $texto) } 60
+  # A primeira janela que o Windows aponta pode ser uma interna, invisível: pergunta de novo a cada volta.
+  $pronto = Esperar { $a = JanelaPrincipal; $a -and (TemNaJanela $a "Executar") -and (TemNaJanela $a $texto) } 60
+  $agora = JanelaPrincipal; if ($agora) { if ($agora -ne $j) { Write-Host "       a janela trocou de $j para $agora" }; $j = $agora }
+  if (-not $pronto) { Write-Host "       na janela: $(NomesNaJanela $j)" }
   Conferir "o editor apareceu, com '$texto' ($nome)" ([bool]$pronto)
   Write-Host "       editor pronto em $([math]::Round($relogio.Elapsed.TotalSeconds, 1)) s"
   Start-Sleep 2; Fotografar $j $nome
