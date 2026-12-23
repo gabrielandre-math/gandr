@@ -393,7 +393,17 @@ fn criar_campo(c: &Ctx, p: &[No], e: &Expr, objeto: &Expr, nome: &str) -> Option
         }
     };
     let prefixo = if estatico { "estático " } else { "" };
-    let linha = format!("{r}{prefixo}{nome}: {tipo}{FIM}\n{depois}");
+    let mut linha = format!("{r}{prefixo}{nome}: {tipo}{FIM}\n{depois}");
+    // a classe inteira numa linha: o campo entra logo depois da `{`
+    let fim_da_classe = cl.span.fim as usize - base;
+    let mut pos = pos;
+    let mut r = r;
+    if pos >= fim_da_classe {
+        let ini = cl.span.inicio as usize - base;
+        pos = texto[ini..].find('{')? + ini + 1;
+        r = " ".into();
+        linha = format!(" {prefixo}{nome}: {tipo}{FIM}");
+    }
     let mut a = Acao::nova(
         format!("Criar campo `{nome}` em {}", cl.nome.nome),
         "quickfix",

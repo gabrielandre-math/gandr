@@ -47,6 +47,7 @@
 //! | `viagem_fluxos` | chaves dos desenhos que a página já tem (uma por linha), passo (`f64`) |
 //! | `viagem_procurar` | linhas marcadas (`linha\tarquivo`, e opcionais `\tcondição\tcontagem\tregistro`, por linha), passo de partida (`f64`), para trás (`f64`, 1 = sim) |
 //! | `viagem_avaliar` | expressões (uma por linha), passo (`f64`) |
+//! | `viagem_partes` | passo (`f64`) |
 //! | `viagem_fechar` | (nada; responde `{}`) |
 //! | `arvore_chamadas` | projeto, entrada, máximo de chamadas (`f64`) |
 //! | `complexidade_funcoes` | projeto |
@@ -432,6 +433,11 @@ pub unsafe extern "C" fn viagem_gravar(
 #[no_mangle]
 pub extern "C" fn viagem_passos(de: f64, quantos: f64) -> *mut u8 {
     responder_json(crate::viagem_passos(indice(de), indice(quantos)))
+}
+
+#[no_mangle]
+pub extern "C" fn viagem_partes(passo: f64) -> *mut u8 {
+    responder_json(crate::viagem_partes(indice(passo)))
 }
 
 #[no_mangle]

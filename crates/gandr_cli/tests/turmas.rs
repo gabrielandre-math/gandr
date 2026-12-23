@@ -459,3 +459,104 @@ fn demonstracao_roda_de_novo_sem_duplicar_e_apaga() {
     drop(b);
     let _ = std::fs::remove_dir_all(&p);
 }
+
+/// O pacote de turmas: sem configuração escrita, a primeira vez cria tudo e a
+/// segunda não pergunta nada.
+#[test]
+fn iniciar_sobe_o_pacote_sem_configurar() {
+    let p = pasta("iniciar");
+    std::fs::create_dir_all(p.join("editor")).unwrap();
+    std::fs::write(p.join("editor/index.html"), "<html></html>").unwrap();
+    let banco = p.join("exercicios/soma");
+    std::fs::create_dir_all(&banco).unwrap();
+    let soma = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../exemplos/exercicios/soma");
+    for a in std::fs::read_dir(&soma).unwrap().flatten() {
+        if a.path().is_file() {
+            std::fs::copy(a.path(), banco.join(a.file_name())).unwrap();
+        }
+    }
+    let porta = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+        .to_string();
+    let iniciar = |extras: &[&str], entrada: &str| {
+        use std::io::Write;
+        let mut c = gandr()
+            .args(["turmas", "iniciar", "--so-neste-computador", "--porta"])
+            .args([&porta, "--pasta"])
+            .arg(&p)
+            .args(extras)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        c.stdin
+            .take()
+            .unwrap()
+            .write_all(entrada.as_bytes())
+            .unwrap();
+        let mut tudo = String::new();
+        for l in BufReader::new(c.stdout.take().unwrap()).lines() {
+            let l = l.unwrap();
+            tudo.push_str(&l);
+            tudo.push('\n');
+            if l.contains("Deixe esta janela aberta") {
+                break;
+            }
+        }
+        (c, tudo)
+    };
+
+    // responde as perguntas; o e-mail errado é perguntado de novo
+    let (mut c, tela) = iniciar(&[], "Ana Lima\nana\nAna Lima\nana@escola.br\n");
+    let aberta = std::net::TcpStream::connect(format!("127.0.0.1:{porta}")).is_ok();
+    // com a porta ocupada, a segunda janela explica e sai
+    let outra = gandr()
+        .args(["turmas", "iniciar", "--so-neste-computador", "--porta"])
+        .args([&porta, "--pasta"])
+        .arg(&p)
+        .output()
+        .unwrap();
+    let _ = c.kill();
+    let _ = c.wait();
+    assert!(aberta, "{tela}");
+    assert!(tela.contains("Vamos de novo"), "{tela}");
+    assert!(
+        tela.contains(&format!(
+            "Escolher a senha de Ana Lima: http://localhost:{porta}/editor/turmas.html#senha="
+        )),
+        "{tela}"
+    );
+    assert_eq!(outra.status.code(), Some(1));
+    assert!(
+        texto(&outra).contains("já está em uso"),
+        "{}",
+        texto(&outra)
+    );
+    assert!(p.join("dados/turmas.sqlite").is_file());
+
+    let (mut c, tela) = iniciar(&[], "");
+    let _ = c.kill();
+    let _ = c.wait();
+    assert!(!tela.contains("Primeira vez"), "{tela}");
+    assert!(tela.contains("Escolher a senha de Ana Lima"), "{tela}");
+
+    // fora da pasta do pacote, diz o que fazer
+    let vazia = pasta("iniciar-vazia");
+    let s = gandr()
+        .args(["turmas", "iniciar", "--pasta"])
+        .arg(&vazia)
+        .output()
+        .unwrap();
+    assert_eq!(s.status.code(), Some(1));
+    assert!(
+        texto(&s).contains("sem tirar ele da pasta"),
+        "{}",
+        texto(&s)
+    );
+    let _ = std::fs::remove_dir_all(&p);
+    let _ = std::fs::remove_dir_all(&vazia);
+}

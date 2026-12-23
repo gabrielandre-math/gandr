@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Relógio
 
-Escreva a classe `Relógio` com horas, minutos e segundos, o método `avançar(segundos: inteiro)` (que dá a volta depois de 23:59:59) e `paraTexto(): texto` no formato `hh:mm:ss` com dois dígitos. O programa lê a hora inicial (`h m s`) e uma quantidade de segundos, e escreve a hora depois de avançar.
+Escreva a classe `Relogio` com horas, minutos e segundos, o método `avancar(segundos: inteiro)` (que dá a volta depois de 23:59:59) e `paraTexto(): texto` no formato `hh:mm:ss` com dois dígitos. O programa lê a hora inicial (`h m s`) e uma quantidade de segundos, e escreve a hora depois de avançar.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

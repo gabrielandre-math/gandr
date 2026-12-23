@@ -384,7 +384,7 @@ fn desmontar(v: Valor) {
 #[cfg(not(target_arch = "wasm32"))]
 const ORCAMENTO_PADRAO: usize = 1536 * 1024;
 #[cfg(target_arch = "wasm32")]
-const ORCAMENTO_PADRAO: usize = 384 * 1024;
+const ORCAMENTO_PADRAO: usize = 640 * 1024;
 
 thread_local! {
     static ORCAMENTO: Cell<usize> = const { Cell::new(ORCAMENTO_PADRAO) };

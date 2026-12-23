@@ -11,7 +11,9 @@ enviado a um servidor; tudo fica no seu computador. Funciona em qualquer
 navegador atual, inclusive em computadores de laboratório sem permissão de
 instalação.
 
-O professor (ou você mesmo) monta o site com `sh web/montar.sh` e o serve com
+O endereço é [gabrielandre-math.github.io/gandr/editor](https://gabrielandre-math.github.io/gandr/editor/).
+
+Para ter o seu próprio, o professor (ou você mesmo) monta o site com `sh web/montar.sh` e o serve com
 `python3 web/servir.py`; o arquivo `web/LEIA-ME.md` do repositório explica os
 detalhes e como hospedar.
 
@@ -20,6 +22,9 @@ detalhes e como hospedar.
 - **Arquivos**: cada projeto pode ter vários arquivos, em abas. Um arquivo
   importa outro com `importar { x } de "outro"`. Os projetos ficam guardados
   no navegador e podem ser exportados como `.zip`.
+- **Exercícios**: os exercícios deste livro, por capítulo. Cada um abre com o
+  enunciado ao lado do código, é corrigido na hora e fica marcado quando você
+  resolve.
 - **Exemplos**: programas prontos separados por nível (Algoritmos 1,
   Algoritmos 2, POO, padrões de projeto, testes).
 - **Problemas**: o código é verificado enquanto você digita; cada erro aparece
@@ -156,9 +161,18 @@ botões não são montados, o app recusa qualquer envio antes de abrir conexão 
 anota em `prova.log` que a IA estava desligada. Um teste do app confirma que,
 no modo prova, nenhuma conexão sai dele.
 
-## B.6 Limitações
+## B.6 Sem internet
 
-- O módulo `arquivos` não lê o disco do computador no navegador.
+Depois da primeira visita, o editor abre e funciona sem internet: rodar,
+corrigir exercícios, ler o livro e o passo a passo. Só a ajuda da IA e as
+atividades de turma precisam dela. Quando sai uma versão nova, o editor troca
+sozinho ao abrir; se você já estiver digitando, aparece um aviso e a troca
+espera você aceitar. O seu código continua no navegador nos dois casos.
+
+## B.7 Limitações
+
+- O módulo `arquivos` lê e grava os arquivos do projeto, que aparecem em abas
+  (.txt, .csv). O disco do computador fica fora do alcance do programa.
 - Pacotes de terceiros (apêndice H) ainda não são resolvidos pelo editor web;
   importar entre os arquivos do projeto funciona.
 - O `leia` interativo espera a resposta sem reexecutar o programa só quando o

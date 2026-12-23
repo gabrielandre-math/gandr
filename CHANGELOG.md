@@ -10,6 +10,18 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 
 - **Licença escolhida.** O código está sob a MPL 2.0, e o livro e os exercícios, sob a CC BY-SA 4.0. O programa que o aluno escreve, e o que o Gandr gera dele, continua sendo do aluno. O nome Gandr e a logo ficam de fora.
 
+### Para estudar sozinho
+
+- **Exercícios no editor.** O botão Exercícios abre os 123 exercícios na ordem do livro, com enunciado, correção na hora, casos extras e o andamento por capítulo. Nenhum usa assunto de um capítulo que ainda não chegou, e um teste confere isso.
+- **Todo código inicial compila.** Seis exercícios abriam com erro; agora um teste compila os 123.
+- **Sorteio e arquivos no livro e no Aprender**: o jogo de adivinhação (seção 5.6) e ler e gravar arquivos (seção 9.6).
+- **`arquivos` funciona no editor web e no app**: o programa lê e grava arquivos do projeto, que aparecem em abas. Antes sempre dava erro.
+- **O código do aluno não some.** Duas abas com o mesmo projeto se acompanham e, se as duas mudam, a pessoa escolhe com as duas versões guardadas. Navegador cheio ou que apaga dados tem reserva em outro armazenamento, aviso e botão de baixar.
+- **Falta de memória com aviso.** Um laço que cresce sem parar termina no erro E3023, em português e com a linha, no terminal, no app e no navegador, em vez de travar o computador. Não há limite fixo: vale a memória da máquina.
+- **O editor web abre sem internet** depois da primeira visita, com exercícios, livro e exemplos. Quando sai uma versão nova, ela entra ao abrir o editor ou por um aviso, sem recarregar a página de quem está digitando, e o código continua no lugar.
+- `--semente 7`, `aleatorio.semente(7)` e o editor com a semente 7 dão os mesmos números.
+- **Conta por partes no passo a passo.** `(a + dobro(b)) / 2.0` mostra cada pedaço com os valores no lugar dos nomes e quanto deu, na ordem em que foi calculado. São os valores da execução: uma função, um `leia` ou um sorteio aparece com o que devolveu.
+
 ### Instalação e atualização
 
 - **Instalador do Windows em português.** Um assistente de poucos cliques deixa o app, os atalhos, os arquivos `.gandr` com dois cliques e o comando `gandr` do terminal prontos, na conta do aluno e sem senha de administrador. Atualiza por cima e desinstala sem deixar sobra; os programas só saem se o aluno pedir. Um segundo arquivo leva o WebView2 junto, para laboratório sem internet. O CI instala, abre, atualiza e desinstala de verdade a cada mudança.
@@ -17,6 +29,11 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - **App do Mac abre depois de baixado.** Sem uma assinatura inteira, o macOS dizia que o app estava danificado e só oferecia a Lixeira. Agora ele leva uma assinatura local, e a primeira abertura pede só uma confirmação (`docs/instalar-no-mac.md`).
 - **Aviso de versão nova no app.** Uma vez por dia o app olha a página de lançamentos no GitHub e avisa se saiu uma versão nova, com o link para baixar. Nada do aluno vai no pedido, nada é instalado sozinho, e dá para desligar em Preferências, Versão nova. No modo prova ele não olha.
 - **Regra de compatibilidade.** Um programa que roda na 1.0 roda em toda versão 1.x (`docs/compatibilidade.md`). A pasta `compatibilidade/1.0` guarda 456 programas com a saída de cada um, e nenhum pode mudar de resultado.
+
+### Para dar aula
+
+- **Turmas num pacote só.** O professor tira a pasta do arquivo compactado, abre com dois cliques, diz nome e e-mail e passa aos alunos o endereço que aparece na janela. Vem com o editor e o banco de exercícios, sem precisar de Rust nem Node. Por trás está `gandr turmas iniciar`.
+- Os botões de copiar da tela de turmas, do painel e do Aprender funcionam também em `http://`, que é como a turma entra pela rede da sala.
 
 ### Linguagem
 
@@ -44,6 +61,10 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 
 ### IDE
 
+- **Digitar sem atrito.** Enter só aceita uma sugestão quando ela muda alguma coisa, o fecho que já existe não dobra (nem a `}` da linha de baixo), o Tab vai ao recuo certo e sai dos parênteses, o `;` dentro da chamada vai para o fim, `${` fecha sozinho dentro do texto, colar acerta o recuo e as aspas curvas, e desfazer volta aos poucos. As teclas estão em `web/LEIA-ME.md`.
+- **Sugestões no lugar certo.** A lista não abre em nome novo, texto, comentário nem número; depois de `:` só vêm tipos; a palavra digitada inteira vem primeiro; função entra com os parênteses; e uma letra trocada ainda acha o nome.
+- **Ctrl+. abre as correções**, como no VS Code e no Visual Studio (Cmd+. no Mac), e elas cobrem 94 dos 110 erros típicos de quem está começando. Antes eram 23.
+- **A Saída avisa quando é de antes da última mudança** no código, e o programa que não escreve nada mostra a linha que calcula um valor e o perde.
 - Paradas completas no editor web e no app: o botão direito na marca (ou Shift+F9) põe condição (`i == 3`), passagem (`3`, `>= 3`, `== 3`, `% 2`) ou mensagem de registro (`i = {i}`), que escreve sem parar; a marca muda de desenho para cada tipo. O painel de memória ganhou Observar, com o valor de expressões a cada passo, e Registros, com o passo de cada mensagem; o mouse parado num nome (ou num trecho selecionado) mostra o valor no passo.
 - Executor de testes em árvore no editor web, no app e no Gerenciador de Testes do VS Code: arquivo, grupo e teste com o tempo de cada um, rodar só um teste, grupo ou arquivo, **Repetir falhas**, **Só falhas** e clicar no nome para ir até o teste. `gandr testar --filtro` aceita repetir e `=nome` para o nome completo, e o JSON traz `local_linha` (onde o teste está escrito).
 - Histórico local dos arquivos no editor web e no app: uma versão por minuto de mudança, guardada no próprio computador (até 400 por arquivo), comparação lado a lado com o arquivo de agora e **Restaurar esta versão**, que guarda o texto de antes e se desfaz com Ctrl+Z. Fica no menu de cada aba e na paleta.
@@ -53,6 +74,7 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - Tipos aninhados e propriedades no editor: a estrutura do arquivo mostra as classes de dentro sob a de fora, o completar depois de `Fila.` lista os tipos aninhados públicos e depois de `conta.` marca as propriedades, o hover mostra `saldo: real {obter, definir privado}`, ir para a definição segue o caminho `Fora.Dentro`, e os trechos `estatica`, `aninhada`, `prop` e `propp` escrevem as formas novas. O realce conhece `{ obter; privado definir; }` em todos os editores.
 - `produzir` no editor: realce e objetos de texto em todos os editores, completar e ajuda da palavra, o trecho `gerador`, e `yield` escrito por engano sugere `produzir`.
 - Tipos com tamanho no editor: o hover mostra o tipo escrito e a faixa (`var cor: byte`, 0 a 255), o completar depois de `:` lista os nove tipos com bits e faixa, a lâmpada troca o tipo de uma constante fora da faixa pelo maior seguinte (e `float` por `double` no W0114), e o realce conhece os nomes no editor web, VS Code, Neovim, Helix, Zed, Sublime, Emacs e tree-sitter.
+- **Diagrama gerado de novo sem caixa em cima de caixa.** A classe nova entra num lugar livre, abaixo da classe mãe quando ela existe, e a que ganha membros afasta só as que cobriria. As outras ficam onde o aluno deixou.
 
 ### Desempenho
 

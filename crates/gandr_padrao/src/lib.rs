@@ -737,7 +737,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "aleatorio.semente" => |vm, args| {
             let s = int(args, 0)? as u64;
-            vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+            vm.aleatorio = gandr_vm::relogio::misturar(s);
             ok_vazio()
         },
         _ => return modulos::nativa(nome).or_else(|| testador::nativa(nome)),
@@ -1108,10 +1108,20 @@ fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
         // vetor
         (Vetor, "tamanho") => |_, a| Ok(Valor::Inteiro(vetor(a, 0)?.borrow().len() as i64)),
         (Vetor, "vazio") => |_, a| Ok(Valor::Logico(vetor(a, 0)?.borrow().is_empty())),
-        (Vetor, "adicionar") => |_, a| {
+        (Vetor, "adicionar") => |vm, a| {
             // devolve o próprio vetor, para encadear: v.adicionar(1).adicionar(2)
             let v = vetor(a, 0)?;
-            v.borrow_mut().extend(a[1..].iter().cloned());
+            let coube = {
+                let mut itens = v.borrow_mut();
+                let coube = itens.abrir_espaco(a.len() - 1);
+                if coube {
+                    itens.extend(a[1..].iter().cloned());
+                }
+                coube
+            };
+            if !coube {
+                return Err(vm.erro_sem_memoria());
+            }
             Ok(Valor::Vetor(v))
         },
         (Vetor, "inserir") => |_, a| {

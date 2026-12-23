@@ -13,6 +13,10 @@ Todo o código deste livro é conferido por um teste automático do projeto:
 cada bloco é executado e a saída mostrada é exatamente a que o Gandr produz.
 Se a linguagem mudar e um exemplo deixar de funcionar, o teste falha.
 
+Para ler e resolver os exercícios sem instalar nada, abra o
+[editor web](https://gabrielandre-math.github.io/gandr/editor/) e escolha **Aprender** ou
+**Exercícios**.
+
 Para ler no terminal: `gandr livro` lista os capítulos, `gandr livro 11`
 mostra um capítulo e `gandr livro buscar recursão` procura um termo.
 

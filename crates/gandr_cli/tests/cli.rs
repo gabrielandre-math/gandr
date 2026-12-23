@@ -539,3 +539,49 @@ fn traduzir_programa_com_pacote_por_caminho_relativo() {
     assert!(saida.join("pacotes/base/principal.py").is_file());
     let _ = std::fs::remove_dir_all(&saida);
 }
+
+/// Um programa que enche a memória para com E3023, em português e na linha
+/// certa, antes de o sistema matar o processo. A reserva pedida deixa só um
+/// pedaço da memória livre para o programa, para o teste não encher a máquina.
+#[test]
+fn falta_de_memoria_vira_mensagem() {
+    let Some(m) = gandr_vm::vigia::sistema::medir() else {
+        return;
+    };
+    let livre = m.livre >> 20;
+    if livre < 1500 {
+        return; // máquina cheia: não dá para separar o programa do resto
+    }
+    let programas = [
+        ("vetor", "var v = [1];\nenquanto verdadeiro { v.adicionar(1); }\n"),
+        (
+            "texto",
+            "var s = \"a\";\nenquanto verdadeiro { s = s + s; }\n",
+        ),
+        (
+            "objetos",
+            "classe No { proximo: No? = nulo; }\nvar c: No? = nulo;\nenquanto verdadeiro { var n = novo No(); n.proximo = c; c = n; }\n",
+        ),
+        (
+            "dicionario",
+            "var d: dicionario<inteiro, inteiro> = {:};\nvar i = 0;\nenquanto verdadeiro { d[i] = i; i++; }\n",
+        ),
+    ];
+    let pasta = std::env::temp_dir().join(format!("gandr-memoria-{}", std::process::id()));
+    std::fs::create_dir_all(&pasta).unwrap();
+    for (nome, codigo) in programas {
+        let arquivo = pasta.join(format!("{nome}.gandr"));
+        std::fs::write(&arquivo, codigo).unwrap();
+        let s = Command::new(env!("CARGO_BIN_EXE_gandr"))
+            .arg(&arquivo)
+            .env("GANDR_RESERVA_MEMORIA", (livre - 600).to_string())
+            .output()
+            .unwrap();
+        let erro = String::from_utf8_lossy(&s.stderr).to_string();
+        assert!(!s.status.success(), "{nome} devia parar");
+        assert!(erro.contains("erro[E3023]"), "{nome}: {erro}");
+        assert!(erro.contains("memória do computador"), "{nome}: {erro}");
+        assert!(erro.contains(&format!("{nome}.gandr:")), "{nome}: {erro}");
+    }
+    let _ = std::fs::remove_dir_all(&pasta);
+}

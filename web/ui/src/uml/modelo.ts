@@ -2,6 +2,7 @@
 // escreve (crates/gandr_diagramas/src/uml/json.rs). O editor lê, muda e grava
 // esse JSON; nada aqui conhece o desenho, que fica em desenho.ts.
 import { larguraCaixa, alturaCaixa, larguraTexto, TAMANHO, CABECA_VIDA } from './medida';
+import { encaixar, religar, type Caixa } from './encaixe';
 
 export interface Linha { texto: string; sublinhado?: boolean; italico?: boolean }
 
@@ -559,22 +560,37 @@ export function limites(d: Diagrama): { x0: number; y0: number; x1: number; y1: 
 /**
  * Junta um diagrama gerado de novo com o que a pessoa já tinha: quem tem o
  * mesmo id e a mesma forma fica onde ela deixou (com o texto novo do código),
- * e o resto vem do diagrama novo. Os nomes conferem quando o id mudou.
+ * e o resto vem do diagrama novo, num lugar livre. Os nomes conferem quando o
+ * id mudou.
  */
 export function juntar(antigo: Diagrama | null, novo: Diagrama): Diagrama {
   if (!antigo || antigo.tipo !== novo.tipo || !antigo.nos.length) return novo;
+  const { r, antes } = manterPosicoes(antigo, novo);
+  return acomodar(r, antes, antigo, novo);
+}
+
+/** Encaixa os nós novos entre os que ficaram e acerta as dobras das ligações. */
+function acomodar(r: Diagrama, antes: Map<string, Caixa>, antigo: Diagrama, novo: Diagrama): Diagrama {
+  encaixar(r, antes);
+  religar(r, antigo, new Map(novo.nos.map((n) => [n.id, n])), chaveDoNo);
+  return r;
+}
+
+function manterPosicoes(antigo: Diagrama, novo: Diagrama): { r: Diagrama; antes: Map<string, Caixa> } {
   const r = copia(novo);
+  const antes = new Map<string, Caixa>();
   const porId = new Map(antigo.nos.map((n) => [n.id, n]));
   const porNome = new Map(antigo.nos.map((n) => [`${n.forma}\u0000${n.nome}`, n]));
   const deslocados = new Map<string, { dx: number; dy: number }>();
   for (const n of r.nos) {
     const v = porId.get(n.id)?.forma === n.forma && porId.get(n.id)?.nome === n.nome ? porId.get(n.id) : porNome.get(`${n.forma}\u0000${n.nome}`);
     if (!v || n.forma === 'ativacao') continue;
+    antes.set(n.id, { x: v.x, y: v.y, l: v.l, a: v.a });
     // na sequência, a linha de vida só anda na horizontal: a altura vem da execução
     const dx = v.x - n.x;
     const dy = n.forma.startsWith('linha_vida') ? 0 : v.y - n.y;
-    n.x += dx;
-    n.y += dy;
+    n.x = v.x;
+    if (dy) n.y = v.y;
     deslocados.set(n.id, { dx, dy });
     if (n.forma !== 'linha_vida' && n.forma !== 'linha_vida_ator' && !AUTOMATICO.has(n.forma) && tamanhoPedido(n) === null) {
       n.l = v.l;
@@ -587,7 +603,7 @@ export function juntar(antigo: Diagrama | null, novo: Diagrama): Diagrama {
       n.x += deslocados.get(n.pai)!.dx;
     }
   }
-  return r;
+  return { r, antes };
 }
 
 export const chaveDoNo = (n: No) => `${n.forma}\u0000${n.nome}`;
@@ -599,11 +615,10 @@ export const chaveDoNo = (n: No) => `${n.forma}\u0000${n.nome}`;
  * Só sai o que veio do código e deixou de existir nele.
  */
 export function juntarAuto(antigo: Diagrama | null, novo: Diagrama, gerados: Set<string>): Diagrama {
-  const r = juntar(antigo, novo);
-  if (!antigo || antigo.tipo !== novo.tipo) return r;
+  if (!antigo || antigo.tipo !== novo.tipo || !antigo.nos.length) return novo;
+  const { r, antes } = manterPosicoes(antigo, novo);
   const ficam = new Set(r.nos.map(chaveDoNo));
   const manuais = antigo.nos.filter((n) => !ficam.has(chaveDoNo(n)) && !gerados.has(chaveDoNo(n)));
-  if (!manuais.length) return r;
   // ids do antigo para os do resultado: os gerados pela chave, os manuais com id novo se colidir
   const ids = new Map<string, string>();
   const porChave = new Map(r.nos.map((n) => [chaveDoNo(n), n.id]));
@@ -615,6 +630,7 @@ export function juntarAuto(antigo: Diagrama | null, novo: Diagrama, gerados: Set
     const c = structuredClone(n);
     if (r.nos.some((x) => x.id === c.id) || r.ligacoes.some((g) => g.id === c.id)) c.id = novoId(r, 'e');
     ids.set(n.id, c.id);
+    antes.set(c.id, { x: c.x, y: c.y, l: c.l, a: c.a });
     r.nos.push(c);
   }
   for (const n of manuais) {
@@ -637,7 +653,7 @@ export function juntarAuto(antigo: Diagrama | null, novo: Diagrama, gerados: Set
     if (r.nos.some((x) => x.id === c.id) || r.ligacoes.some((x) => x.id === c.id)) c.id = novoId(r, 'r');
     r.ligacoes.push(c);
   }
-  return r;
+  return acomodar(r, antes, antigo, novo);
 }
 
 // ===== JSON =========================================================================================

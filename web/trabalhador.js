@@ -26,7 +26,9 @@
 // Int32 [1] = tamanho da linha em bytes, e a linha em UTF-8 a partir do byte 8.
 
 /* global GandrNucleo, GandrChamadas */
-importScripts('chamadas.js', 'nucleo.js');
+// A montagem já põe os dois neste arquivo: sem internet, o Safari não entrega
+// ao importScripts os arquivos guardados.
+if (typeof GandrNucleo === 'undefined') importScripts('chamadas.js', 'nucleo.js');
 
 let gandr = null;
 let canal = null;

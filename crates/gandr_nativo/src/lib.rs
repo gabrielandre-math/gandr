@@ -293,8 +293,6 @@ const _: () = {
     assert!(std::mem::offset_of!(Ctx, pausa) == gerar::OFS_PAUSA as usize);
 };
 
-static SEM_PARADA: u8 = 0;
-
 thread_local! {
     /// Iteradores que um laço criou (`para cada` que recomeça): vivos até a
     /// volta ao interpretador, que fica com uma referência ao último. Fora
@@ -318,7 +316,7 @@ impl Ctx {
             chamadas: 0,
             prof: 0,
             limite: 0,
-            parada: &SEM_PARADA as *const u8,
+            parada: gandr_vm::vigia::FALTA.as_ptr() as *const u8,
             erro: 0,
             acessos: 0,
             tmp: 0,
@@ -381,7 +379,7 @@ impl Ctx {
         let limite = vm.limite_chamadas.min(prof + PROFUNDIDADE_NATIVA);
         let parada = match &vm.parada {
             Some(p) => p.as_ptr() as *const u8,
-            None => &SEM_PARADA as *const u8,
+            None => gandr_vm::vigia::FALTA.as_ptr() as *const u8,
         };
         Ctx {
             passos: 0,
@@ -1226,6 +1224,9 @@ pub(crate) extern "C" fn adicionar_elemento(
     let Ok(mut v) = vet.try_borrow_mut() else {
         return 0;
     };
+    if !v.abrir_espaco(1) {
+        return 0; // o interpretador refaz e explica a falta de memória
+    }
     v.push(match tipo {
         0 => Valor::Inteiro(x as i64),
         1 => Valor::Real(f64::from_bits(x)),
@@ -1565,6 +1566,9 @@ pub(crate) extern "C" fn adicionar_texto(
     let Ok(mut v) = vet.try_borrow_mut() else {
         return 0;
     };
+    if !v.abrir_espaco(1) {
+        return 0;
+    }
     v.push(Valor::Texto(texto_de(t, dono)));
     1
 }

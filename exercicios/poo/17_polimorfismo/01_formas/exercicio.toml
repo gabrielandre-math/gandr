@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Área total de formas
 
-Escreva a classe abstrata `Forma` com `área(): real` e as filhas `Círculo` (use 3.14159), `Retângulo` e `Triângulo` (base e altura). O programa lê `n` linhas (`círculo r`, `retângulo l a` ou `triângulo b h`), guarda as formas num vetor `Forma[]` e escreve a área de cada uma e a soma, com duas casas.
+Escreva a classe abstrata `Forma` com `area(): real` e as filhas `Circulo` (use 3.14159), `Retangulo` e `Triangulo` (base e altura). O programa lê `n` linhas (`círculo r`, `retângulo l a` ou `triângulo b h`), guarda as formas num vetor `Forma[]` e escreve a área de cada uma e a soma, com duas casas.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

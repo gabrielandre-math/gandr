@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { GrupoDeExemplos } from './legado';
 import type { Flutuante } from './editor/selecao';
 import { recordar } from './util';
+import type { SituacaoDaGuarda } from './guarda';
 
 export type Severidade = 'erro' | 'aviso' | 'dica';
 export interface Posicao {
@@ -312,13 +313,15 @@ export interface ResultadoTesteExercicio {
 }
 
 export interface DadosExercicio {
+  /** Exercício do banco do editor: "algoritmos1/01_variaveis/01_troca". */
+  id?: string;
   formato: string;
   titulo: string;
   enunciado?: string;
   nivel?: string;
   limite_passos?: number;
   arquivo_inicial?: string;
-  testes: { nome?: string; entrada?: string; saida?: string; peso?: number }[];
+  testes: { nome?: string; entrada?: string; saida?: string; peso?: number; oculto?: boolean }[];
   funcoes_proibidas: string[];
   /** Modo prova: nível travado, cada correção registrada e a IA desligada. */
   modo_prova?: boolean;
@@ -404,12 +407,26 @@ export interface Estado {
   ativo: string;
   principal: string;
   emExercicio: boolean;
+  /** Onde foi parar a última gravação do código (veja guarda.ts). */
+  situacaoDaGuarda: SituacaoDaGuarda;
+  /** Há uma versão nova do editor esperando a pessoa aceitar (offline.ts). */
+  versaoNova: boolean;
+  semInternet: boolean;
+  guardaBloqueada: boolean;
+  /** O mesmo arquivo mudou nesta aba e em outra: esta segue na cópia, a outra ficou no projeto original. */
+  duasAbas: { arquivos: string[]; original: { id: string; nome: string }; copia: string } | null;
+  /** Se o navegador prometeu não apagar o que está guardado (null: ele não diz). */
+  persistente: boolean | null;
 
   painel: Aba;
   rodando: boolean;
   situacao: { texto: string; tom: '' | 'bom' | 'ruim' };
   /** Muda quando a saída do programa (controle.saidaDoPrograma) muda. */
   saidaVersao: number;
+  /** O código mudou depois da execução que escreveu a saída mostrada. */
+  saidaAntiga: boolean;
+  /** Linhas sem efeito (W0117) quando o programa rodou e não escreveu nada. */
+  saidaAvisos: Diagnostico[];
   execucaoId: number;
   caixaErro: CaixaDeErro | null;
   pedindoEntrada: boolean;
@@ -547,10 +564,18 @@ export const useEstado = create<Estado>(() => ({
   ativo: '',
   principal: '',
   emExercicio: false,
+  situacaoDaGuarda: 'ok',
+  versaoNova: false,
+  semInternet: false,
+  guardaBloqueada: false,
+  duasAbas: null,
+  persistente: null,
   painel: 'Saida',
   rodando: false,
   situacao: { texto: 'Pronto para executar.', tom: '' },
   saidaVersao: 0,
+  saidaAntiga: false,
+  saidaAvisos: [],
   execucaoId: 0,
   caixaErro: null,
   pedindoEntrada: false,

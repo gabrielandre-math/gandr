@@ -23,6 +23,7 @@
 .ap-indice-item,
 .ap-grupo-livro,
 .ap-link,
+.ap-exercicio,
 .ap-achado,
 .ap-vizinho,
 .ap-acao,
@@ -730,6 +731,103 @@ button.ap-arquivo:hover {
 }
 .ap-mem-divisa {
   stroke: var(--borda);
+}
+
+/* o editor parado atrás do Aprender não rola nem mostra barra */
+:root[data-aprender] .app :is(.cm-scroller, [data-panel] *) {
+  overflow: hidden !important;
+}
+.ap-pagina-exercicios {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* ----- exercícios: linhas de texto, com o número e o andamento ----- */
+.ap-do-capitulo {
+  margin: 0;
+  padding: 22px 0 6px;
+}
+.ap-do-capitulo > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-bottom: 4px;
+}
+.ap-do-capitulo > header h2,
+.ap-do-capitulo > header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+.ap-do-capitulo > header span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-3);
+}
+.ap-do-capitulo > header .ap-link {
+  margin-left: auto;
+  font-size: 13px;
+}
+.ap-artigo > .ap-do-capitulo {
+  margin-top: 36px;
+  border-top: 1px solid var(--borda);
+}
+.ap-exercicios {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ap-exercicios li + li {
+  border-top: 1px solid var(--borda);
+}
+.ap-exercicio {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: baseline;
+  width: 100%;
+  padding: 9px 0;
+  text-align: left;
+}
+.ap-exercicio-n {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-3);
+}
+.ap-exercicio-titulo {
+  font-size: 15px;
+  font-weight: 540;
+  color: var(--texto);
+  transition: color 0.12s ease;
+}
+.ap-exercicio:hover .ap-exercicio-titulo {
+  color: var(--verde-forte);
+}
+.ap-exercicio-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--texto-3);
+}
+.ap-exercicio.feito .ap-exercicio-estado {
+  color: var(--verde-forte);
+}
+.ap-exercicio:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+.ap-continuar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 10px;
+  color: var(--texto-2);
+}
+.ap-disciplina > h2 {
+  margin: 38px 0 0;
 }
 
 /* ----- fim do texto: livro e vizinhos ----- */

@@ -1,7 +1,9 @@
 // Exercício aberto: enunciado, funções proibidas e testes públicos.
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Play, Download, X, Send, Ban, CircleCheck, CircleX, Circle } from 'lucide-react';
+import { Play, Download, X, Send, Ban, CircleCheck, CircleX, Circle, ArrowRight, ListChecks } from 'lucide-react';
+import { abrirAprender } from '../aprender/estado';
+import { andamentoDe, lugarDe, useBanco } from '../banco';
 import { NIVEIS_IA } from '../ia';
 import { useEstado, definir, type AtividadeAberta } from '../estado';
 import * as c from '../controle';
@@ -61,7 +63,57 @@ function linhaDaAtividade(a: AtividadeAberta) {
   return partes.join(', ');
 }
 
+/** Exercício do banco: o lugar dele no livro e, depois de resolvido, para onde ir. */
+function LugarNoBanco({ id }: { id: string }) {
+  const lugar = useBanco((s) => s.capitulos && lugarDe(s.capitulos, id)?.capitulo);
+  const posicao = lugar ? lugar.exercicios.findIndex((e) => e.id === id) + 1 : 0;
+  if (!lugar) return null;
+  return (
+    <p id="exLugar" className="nota">
+      Capítulo {lugar.numero}, exercício {posicao} de {lugar.exercicios.length}
+      <button type="button" className="link-nota" onClick={() => abrirAprender(`livro/${lugar.livro}`)}>
+        Ler o capítulo
+      </button>
+    </p>
+  );
+}
+
+function Resolvido({ id }: { id: string }) {
+  const capitulos = useBanco((s) => s.capitulos);
+  const lugar = lugarDe(capitulos, id);
+  if (!lugar) return null;
+  const { capitulo, proximo, proximoCapitulo } = lugar;
+  return (
+    <motion.section id="exResolvido" className="exercicio-resolvido" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+      <div>
+        <strong>Resolvido.</strong>
+        <span>
+          {proximoCapitulo
+            ? `Este era o último do capítulo ${capitulo.numero}. O próximo é ${proximoCapitulo.titulo}.`
+            : proximo
+              ? `A seguir: ${proximo.titulo}.`
+              : 'Este era o último exercício do livro.'}
+        </span>
+      </div>
+      {proximoCapitulo && (
+        <Botao variante="secundario" tamanho="p" onClick={() => abrirAprender(`livro/${proximoCapitulo.livro}`)}>
+          Ler o capítulo {proximoCapitulo.numero}
+        </Botao>
+      )}
+      {proximo && (
+        <Botao variante="primario" tamanho="p" id="btProximoExercicio" icone={<ArrowRight size={14} />} onClick={() => void c.abrirDoBanco(proximo.id!)}>
+          Próximo exercício
+        </Botao>
+      )}
+    </motion.section>
+  );
+}
+
+/** "exemplo 1" fica como está; os que o enunciado não mostra viram "caso extra 1". */
+const nomeDoTeste = (nome: string, oculto?: boolean) => (oculto ? nome.replace(/^oculto/, 'caso extra') : nome);
+
 export function Exercicio() {
+  const progresso = useBanco((s) => s.progresso);
   const ex = useEstado((s) => s.exercicio);
   const resultados = useEstado((s) => s.exResultados);
   const rodandoEx = useEstado((s) => s.exRodando);
@@ -71,7 +123,12 @@ export function Exercicio() {
   const atividade = useEstado((s) => s.atividade);
   const provaTerminou = useEstado((s) => s.prova?.situacao === 'terminou');
   const dicas = useEstado((s) => s.exDicas);
-  const enunciado = useMemo(() => (ex ? GM().renderizarMarkdown(ex.enunciado || '') : ''), [ex]);
+  // o título já está no alto do painel: o do enunciado, igual a ele, sai
+  const enunciado = useMemo(() => {
+    const t = (ex?.enunciado || '').trimStart();
+    const [primeira, ...resto] = t.split('\n');
+    return GM().renderizarMarkdown(ex && primeira.replace(/^#\s+/, '').trim() === ex.titulo.trim() && primeira.startsWith('#') ? resto.join('\n') : t);
+  }, [ex]);
   if (!ex) return null;
 
   const partes = [];
@@ -95,11 +152,13 @@ export function Exercicio() {
     resumo = `${passaram} de ${resultados.length} testes passaram (peso ${pesoOk} de ${pesoTotal}).`;
   }
 
+  const oculto = (i: number) => ex.testes[i]?.oculto;
   return (
     <div className="painel-exercicio">
       <header className="cabeca-exercicio">
         <div>
           <h2 id="exTitulo">{ex.titulo}</h2>
+          {ex.id && <LugarNoBanco id={ex.id} />}
           {partes.length > 0 && <p id="exNivel" className="nota">{partes.join(', ')}</p>}
           {atividade && <p id="exAtividade" className="nota">{linhaDaAtividade(atividade)}</p>}
         </div>
@@ -121,7 +180,12 @@ export function Exercicio() {
             </Botao>
           ) : (
             <>
-              <Botao variante="secundario" tamanho="p" id="btBaixarResposta" icone={<Download size={14} />} onClick={() => definir({ dialogo: { tipo: 'aluno' } })}>
+              {ex.id && (
+                <Botao variante="secundario" tamanho="p" id="btListaExercicios" icone={<ListChecks size={14} />} onClick={() => abrirAprender('exercicios')}>
+                  Todos
+                </Botao>
+              )}
+              <Botao variante={ex.id ? 'fantasma' : 'secundario'} tamanho="p" id="btBaixarResposta" icone={<Download size={14} />} onClick={() => definir({ dialogo: { tipo: 'aluno' } })}>
                 Baixar resposta
               </Botao>
               <Botao variante="fantasma" tamanho="p" id="btFecharExercicio" icone={<X size={14} />} onClick={() => c.fecharExercicio()}>
@@ -131,6 +195,8 @@ export function Exercicio() {
           )}
         </div>
       </header>
+
+      {ex.id && (tom === 'tudo-certo' || (!resultados && andamentoDe(progresso, ex) === 'feito')) && <Resolvido id={ex.id} />}
 
       {entrega && (
         <motion.p id="exEntrega" className="nota entrega" aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
@@ -175,7 +241,7 @@ export function Exercicio() {
 
       <article id="exEnunciado" className="enunciado" dangerouslySetInnerHTML={{ __html: enunciado }} />
 
-      <h3 className="titulo-secao">Testes públicos</h3>
+      <h3 className="titulo-secao">{ex.id ? 'Testes' : 'Testes públicos'}</h3>
       <motion.div key={resumo} id="exResumo" className={`resumo-testes ${tom}`} aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
         {resumo}
       </motion.div>
@@ -185,7 +251,7 @@ export function Exercicio() {
               <li key={i} className="pendente">
                 <div className="cabeca-teste">
                   <span className="icone-teste" aria-hidden><Circle size={15} /></span>
-                  <strong>{t.nome || `teste ${i + 1}`}</strong>
+                  <strong>{nomeDoTeste(t.nome || `teste ${i + 1}`, t.oculto)}</strong>
                   <span className="nota">peso {t.peso ?? 1}</span>
                 </div>
               </li>
@@ -195,13 +261,14 @@ export function Exercicio() {
               if (!r.passou) {
                 if (!r.compilou) motivo = 'o programa tem erros de compilação';
                 else if (r.erro) motivo = `o programa parou com o erro ${r.erro.codigo}: ${r.erro.mensagem}`;
+                else if (oculto(i)) motivo = 'este caso não está no enunciado: pense em zero, negativos, repetidos e listas com um item só';
                 else motivo = c.primeiraDiferenca(r.esperado, r.obtido);
               }
               return (
                 <motion.li key={i} className={r.passou ? 'passou' : 'falhou'} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0, transition: { delay: i * 0.04 } }}>
                   <div className="cabeca-teste">
                     <span className="icone-teste" aria-hidden>{r.passou ? <CircleCheck size={15} /> : <CircleX size={15} />}</span>
-                    <strong>{r.nome}</strong>
+                    <strong>{nomeDoTeste(r.nome, oculto(i))}</strong>
                     <span className="estado">{r.passou ? 'passou' : 'falhou'}</span>
                   </div>
                   {motivo && (
@@ -215,7 +282,7 @@ export function Exercicio() {
                       ) : null}
                     </p>
                   )}
-                  <Detalhe titulo="entrada e saídas" aberto={!r.passou}>
+                  <Detalhe titulo={oculto(i) && !r.passou ? 'ver a entrada e as saídas deste caso' : 'entrada e saídas'} aberto={!r.passou && !oculto(i)}>
                     <div className="nota">Entrada:</div>
                     <pre className="bloco-codigo">{r.entrada || '(nenhuma)'}</pre>
                     <Comparacao esperado={r.esperado} obtido={r.obtido} />

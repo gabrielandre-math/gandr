@@ -4,7 +4,7 @@ nivel = "algoritmos1"
 enunciado = '''
 # Função área do círculo
 
-Escreva a função `área(raio: real): real` que devolve a área de um círculo (use 3.14159 para pi). O programa lê o raio e escreve a área com duas casas.
+Escreva a função `area(raio: real): real` que devolve a área de um círculo (use 3.14159 para pi). O programa lê o raio e escreve a área com duas casas.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 
@@ -24,13 +24,13 @@ Saída:
 '''
 
 arquivo_inicial = '''
-função área(raio: real): real {
+funcao area(raio: real): real {
     // complete
-    retorna 0.0
+    retorna 0.0;
 }
 
-var r = leia.real()
-escreva("${área(r):.2}")
+var r = leia.real();
+escreva("${area(r):.2}");
 '''
 
 limite_passos = 1000000

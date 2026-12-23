@@ -420,10 +420,11 @@ fn cmd_executar(args: &[String]) -> ExitCode {
     vm.argumentos = o.argumentos.clone();
     vm.permitir_ffi = o.permitir_ffi || opcoes.pacote.as_ref().is_some_and(|p| p.permite_ffi());
     if let Some(s) = o.semente {
-        // o mesmo embaralhamento de aleatório.semente(n)
-        vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        // o mesmo embaralhamento de aleatorio.semente(n) e do editor
+        vm.aleatorio = gandr_vm::relogio::misturar(s);
     }
     let inicio = gandr_vm::relogio::Instante::now();
+    let _vigia = gandr_vm::vigia::Vigia::nova();
     let r = executar_projeto(&mut vm, &p);
     let medicao = if o.medir {
         let ms = inicio.elapsed().as_secs_f64() * 1000.0;

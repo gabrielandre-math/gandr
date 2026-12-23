@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Relatório de imprimíveis
 
-Escreva a interface `Imprimível` com `linha(): texto` e duas classes que a implementam: `Livro` (título e autor; linha `Livro: TÍTULO, de AUTOR`) e `Revista` (título e número; linha `Revista: TÍTULO nº N`). A função `relatório(itens: Imprimível[])` escreve uma linha por item, numerada (`1. ...`). O programa lê `n` linhas separadas por `;` (`livro;título;autor` ou `revista;título;número`).
+Escreva a interface `Imprimivel` com `linha(): texto` e duas classes que a implementam: `Livro` (título e autor; linha `Livro: TÍTULO, de AUTOR`) e `Revista` (título e número; linha `Revista: TÍTULO nº N`). A função `relatório(itens: Imprimível[])` escreve uma linha por item, numerada (`1. ...`). O programa lê `n` linhas separadas por `;` (`livro;título;autor` ou `revista;título;número`).
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

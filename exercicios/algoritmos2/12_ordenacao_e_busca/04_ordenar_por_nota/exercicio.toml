@@ -4,7 +4,7 @@ nivel = "algoritmos2"
 enunciado = '''
 # Ordenar alunos por nota
 
-Leia `n` linhas `nome nota` (nota inteira) e escreva os nomes em ordem decrescente de nota; empates em ordem alfabética do nome. Use `ordenar` com uma função de comparação.
+Leia `n` linhas `nome nota` (nota inteira) e escreva os nomes em ordem decrescente de nota; empates em ordem alfabética do nome. Use `ordenado` com uma `chave`. A ordenação é estável: quem empata fica na ordem em que estava.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

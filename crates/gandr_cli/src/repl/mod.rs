@@ -288,6 +288,7 @@ impl Sessao {
             Ok((c, prox)) => {
                 self.proximo_id = prox;
                 crate::mostrar(&c.avisos, &fonte);
+                let _vigia = gandr_vm::vigia::Vigia::nova();
                 match executar(&mut self.vm, &c) {
                     Ok(Valor::Nulo) => self.vm.ambiente.descarregar(),
                     Ok(v) => {

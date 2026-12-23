@@ -1,6 +1,6 @@
 # Banco de exercícios
 
-120 exercícios no formato do corretor (`gandr corrigir`), organizados por
+123 exercícios no formato do corretor (`gandr corrigir`), organizados por
 disciplina e assunto, com os mesmos nomes de pasta citados no fim de cada
 capítulo do livro-texto ([docs/livro](../docs/livro/LEIA-ME.md)).
 
@@ -15,6 +15,9 @@ capítulo do livro-texto ([docs/livro](../docs/livro/LEIA-ME.md)).
       └─ nome.gandr      a primeira linha diz o que o corretor deve apontar
 ```
 
+- A pasta de cada assunto tem o número do capítulo do livro. O gabarito só usa o
+  que o livro mostrou até ali; quando a entrada pede algo de um capítulo
+  posterior, a leitura já vem pronta no `arquivo_inicial`. Os testes conferem.
 - `nivel` trava o nível da linguagem do exercício (`algoritmos1`, `algoritmos2`,
   `poo` ou `estruturas`): a resposta não pode usar recursos de um nível acima.
 - Os testes chamados `exemplo N` são públicos (aparecem no editor web e no
@@ -53,56 +56,58 @@ capítulo do livro-texto ([docs/livro](../docs/livro/LEIA-ME.md)).
 O apêndice F do livro ([F-corretor.md](../docs/livro/F-corretor.md)) explica
 o formato do `exercicio.toml` em detalhe.
 
-## Algoritmos 1 (40 exercícios)
+## Algoritmos 1 (42 exercícios)
 
 **`algoritmos1/01_variaveis`** (capítulo 1: Primeiros programas e variáveis)
 
 - `01_troca`: Troca de valores
 - `02_retangulo`: Área e perímetro do retângulo
-- `03_segundos`: Horas, minutos e segundos
-- `04_media_ponderada`: Média ponderada
-- `05_conversao_temperatura`: Celsius para Fahrenheit
-- `06_troco`: Notas do troco
+- `03_media_ponderada`: Média ponderada
+- `04_conversao_temperatura`: Celsius para Fahrenheit
 
 **`algoritmos1/02_tipos_e_operadores`** (capítulo 2: Tipos e operadores)
 
-- `01_par_ou_impar`: Par ou ímpar
-- `02_divisao_inteira`: Quociente e resto
-- `03_bissexto`: Ano bissexto
-- `04_digitos`: Soma dos dígitos de um número de três algarismos
-- `05_comparacao_reais`: Comparação de reais com tolerância
-- `06_imc`: Índice de massa corporal
-- `07_maior_de_tres`: Maior de três
+- `01_divisao_inteira`: Quociente e resto
+- `02_digitos`: Soma dos dígitos de um número de três algarismos
+- `03_segundos`: Horas, minutos e segundos
+- `04_troco`: Notas do troco
+- `05_imc`: Índice de massa corporal
 
 **`algoritmos1/03_entrada_e_saida`** (capítulo 3: Entrada e saída)
 
 - `01_saudacao`: Saudação
 - `02_recibo`: Recibo
-- `03_tabuada`: Tabuada
-- `04_soma_ate_zero`: Soma até o zero
-- `05_alinhamento`: Tabela de preços
-- `06_idade_em_dias`: Idade em dias
+- `03_idade_em_dias`: Idade em dias
+- `04_conta_dividida`: Conta dividida
+- `05_cartao`: Cartão de visita
 
 **`algoritmos1/04_condicionais`** (capítulo 4: Condicionais)
 
-- `01_aprovacao`: Situação do aluno
-- `02_triangulo`: Tipo de triângulo
-- `03_calculadora`: Calculadora
-- `04_faixa_etaria`: Faixa etária
-- `05_ordenar_tres`: Três números em ordem
-- `06_dia_da_semana`: Dia da semana
-- `07_tarifa`: Conta de luz
+- `01_par_ou_impar`: Par ou ímpar
+- `02_aprovacao`: Situação do aluno
+- `03_maior_de_tres`: Maior de três
+- `04_bissexto`: Ano bissexto
+- `05_comparacao_reais`: Comparação de reais com tolerância
+- `06_triangulo`: Tipo de triângulo
+- `07_calculadora`: Calculadora
+- `08_faixa_etaria`: Faixa etária
+- `09_ordenar_tres`: Três números em ordem
+- `10_dia_da_semana`: Dia da semana
+- `11_tarifa`: Conta de luz
 
 **`algoritmos1/05_lacos`** (capítulo 5: Laços de repetição)
 
 - `01_soma_1_a_n`: Soma de 1 a n
-- `02_fatorial`: Fatorial
-- `03_primo`: Número primo
-- `04_fibonacci`: Sequência de Fibonacci
-- `05_mdc`: MDC pelo algoritmo de Euclides
-- `06_digitos_invertidos`: Número invertido
-- `07_maior_e_menor`: Maior e menor de uma lista
-- `08_quadrado`: Quadrado de asteriscos
+- `02_tabuada`: Tabuada
+- `03_soma_ate_zero`: Soma até o zero
+- `04_fatorial`: Fatorial
+- `05_alinhamento`: Tabela de preços
+- `06_primo`: Número primo
+- `07_fibonacci`: Sequência de Fibonacci
+- `08_mdc`: MDC pelo algoritmo de Euclides
+- `09_digitos_invertidos`: Número invertido
+- `10_maior_e_menor`: Maior e menor de uma lista
+- `11_quadrado`: Quadrado de asteriscos
 
 **`algoritmos1/06_funcoes`** (capítulo 6: Funções)
 
@@ -111,18 +116,19 @@ o formato do `exercicio.toml` em detalhe.
 - `03_potencia`: Potência com laço
 - `04_conceito`: Função conceito
 - `05_contar_divisores`: Quantidade de divisores
-- `06_maior_valor_vetor`: Função maior de um vetor
+- `06_primos_ate_n`: Primos até n
 
-## Algoritmos 2 (30 exercícios)
+## Algoritmos 2 (31 exercícios)
 
 **`algoritmos2/07_vetores`** (capítulo 7: Vetores)
 
-- `01_inverter`: Vetor invertido
-- `02_acima_da_media`: Acima da média
-- `03_rotacionar`: Rotação à direita
-- `04_remover_repetidos`: Remover repetidos
-- `05_segundo_maior`: Segundo maior
-- `06_soma_prefixos`: Somas acumuladas
+- `01_maior_valor`: Função maior de um vetor
+- `02_inverter`: Vetor invertido
+- `03_acima_da_media`: Acima da média
+- `04_rotacionar`: Rotação à direita
+- `05_remover_repetidos`: Remover repetidos
+- `06_segundo_maior`: Segundo maior
+- `07_soma_prefixos`: Somas acumuladas
 
 **`algoritmos2/08_matrizes`** (capítulo 8: Matrizes)
 

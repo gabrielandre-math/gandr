@@ -255,6 +255,7 @@ pub fn executar_embutido(r: Result<ProgramaEmbutido, String>) -> ExitCode {
     let mut vm = gandr_cli::nova_vm(Box::new(Terminal::default()));
     vm.argumentos = std::env::args().skip(1).collect();
     vm.permitir_ffi = p.opcoes.permitir_ffi;
+    let _vigia = gandr_vm::vigia::Vigia::nova();
     let r = gandr_cli::executar_projeto(&mut vm, &p.projeto);
     drop(vm);
     let _ = std::io::stdout().flush();

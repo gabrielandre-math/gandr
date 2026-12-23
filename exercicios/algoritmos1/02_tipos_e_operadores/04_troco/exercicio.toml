@@ -1,0 +1,63 @@
+titulo = "Notas do troco"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Notas do troco
+
+Leia um valor inteiro em reais e escreva quantas notas de 100, 50, 20, 10, 5 e 2 e moedas de 1 são necessárias, usando sempre a maior nota possível. Escreva uma linha por valor, no formato `100: 2`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+288
+```
+
+Saída:
+
+```
+100: 2
+50: 1
+20: 1
+10: 1
+5: 1
+2: 1
+1: 1
+```
+'''
+
+arquivo_inicial = '''
+// A leitura já vem pronta: o capítulo 3 explica o `leia`.
+var valor = leia.inteiro();
+
+escreva("100: ${valor / 100}");
+valor = valor % 100;   // o que falta trocar
+// continue com 50, 20, 10, 5, 2 e 1
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "288\n"
+saida = "100: 2\n50: 1\n20: 1\n10: 1\n5: 1\n2: 1\n1: 1\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "0\n"
+saida = "100: 0\n50: 0\n20: 0\n10: 0\n5: 0\n2: 0\n1: 0\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "99\n"
+saida = "100: 0\n50: 1\n20: 2\n10: 0\n5: 1\n2: 2\n1: 0\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "1000\n"
+saida = "100: 10\n50: 0\n20: 0\n10: 0\n5: 0\n2: 0\n1: 0\n"
+oculto = true

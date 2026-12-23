@@ -191,13 +191,26 @@ impl Servidor {
         self.conferir_origem(p)
     }
 
+    /// O próprio computador do servidor, sem HTTPS: quem sobe as turmas para a
+    /// rede da sala também abre por `localhost`.
+    fn origem_local(&self, p: &Pedido, origem: &str) -> bool {
+        let Some(maquina) = origem.strip_prefix("http://") else {
+            return false;
+        };
+        let nome = maquina.split(':').next().unwrap_or_default();
+        self.interno.config.endereco.starts_with("http://")
+            && matches!(nome, "localhost" | "127.0.0.1")
+            && p.cabecalho("host") == Some(maquina)
+    }
+
     /// Recusa pedidos de outro site ou de outra origem.
     pub(super) fn conferir_origem(&self, p: &Pedido) -> Result<(), Falha> {
         if p.cabecalho("sec-fetch-site") == Some("cross-site") {
             return Err(falha(403, "pedido de outro site recusado"));
         }
         if let Some(o) = p.cabecalho("origin") {
-            if o.to_ascii_lowercase() != origem(&self.interno.config.endereco) {
+            let o = o.to_ascii_lowercase();
+            if o != origem(&self.interno.config.endereco) && !self.origem_local(p, &o) {
                 return Err(falha(403, "pedido de outra origem recusado"));
             }
         }

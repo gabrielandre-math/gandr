@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Uma responsabilidade por classe
 
-Separe as responsabilidades de um boletim em três classes: `Turma` guarda as notas (nome e nota de cada aluno), `Estatística` calcula a média e o maior valor de um vetor de reais, e `Relatório` monta as linhas de saída. O programa lê `n` linhas `nome nota` e escreve `média: M` e `melhor: NOME (NOTA)`, com uma casa, e depois os nomes dos alunos acima da média, em ordem de entrada. A saída é o que conta; a divisão em classes é avaliada pelo professor.
+Separe as responsabilidades de um boletim em três classes: `Turma` guarda as notas (nome e nota de cada aluno), `Estatistica` calcula a média e o maior valor de um vetor de reais, e `Relatorio` monta as linhas de saída. O programa lê `n` linhas `nome nota` e escreve `média: M` e `melhor: NOME (NOTA)`, com uma casa, e depois os nomes dos alunos acima da média, em ordem de entrada. A saída é o que conta; a divisão em classes é avaliada pelo professor.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

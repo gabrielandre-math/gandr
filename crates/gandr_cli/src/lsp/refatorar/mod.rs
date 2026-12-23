@@ -14,6 +14,7 @@ mod criar;
 mod embutir;
 mod envolver;
 mod extrair;
+pub(crate) use extrair::filhos;
 mod gerar;
 
 use std::collections::HashSet;

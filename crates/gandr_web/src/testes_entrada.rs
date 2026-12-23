@@ -130,3 +130,71 @@ fn abi_de_executar_interativo() {
     let j = Json::ler(&s).unwrap();
     assert_eq!(texto(&j, "saida"), "20\n", "{s}");
 }
+
+/// Projeto com o programa e mais arquivos.
+fn com_arquivos(codigo: &str, outros: &[(&str, &str)]) -> ProjetoWeb {
+    let mut p = projeto(codigo);
+    for (nome, texto) in outros {
+        p.arquivos.insert(nome.to_string(), texto.to_string());
+    }
+    p
+}
+
+/// `(nome, texto)` do que o programa mudou; apagado vira `None`.
+fn mudancas(j: &Json) -> Vec<(String, Option<String>)> {
+    j.obter("arquivos")
+        .and_then(Json::lista)
+        .unwrap_or(&[])
+        .iter()
+        .map(|a| {
+            (
+                texto(a, "nome").to_string(),
+                a.obter("texto").and_then(Json::texto).map(String::from),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn o_programa_le_e_grava_os_arquivos_do_projeto() {
+    let p = com_arquivos(
+        "importar arquivos;\n\
+         escreva(arquivos.ler(\"./dados/nomes.txt\"));\n\
+         arquivos.escrever(\"saida.txt\", \"um\\n\");\n\
+         arquivos.acrescentar(\"saida.txt\", \"dois\\n\");\n\
+         arquivos.apagar(\"velho.txt\");\n\
+         escreva(arquivos.linhas(\"saida.txt\"), arquivos.listar());\n",
+        &[("dados/nomes.txt", "Ana"), ("velho.txt", "x")],
+    );
+    let r = executar_interativo(&p, "", &[], false, None);
+    assert_eq!(
+        texto(&r, "saida"),
+        "Ana\n[\"um\", \"dois\"] [\"dados\", \"programa.gandr\", \"saida.txt\"]\n",
+        "{}",
+        r.escrever()
+    );
+    assert_eq!(
+        mudancas(&r),
+        vec![
+            ("saida.txt".into(), Some("um\ndois\n".into())),
+            ("velho.txt".into(), None),
+        ]
+    );
+    // o passo a passo lê os mesmos arquivos
+    let passos = rastrear_projeto(&p, "", 0);
+    assert!(passos.obter("erro").is_some_and(Json::eh_nulo));
+}
+
+#[test]
+fn o_programa_nao_troca_o_codigo_do_projeto() {
+    let r = executar_interativo(
+        &projeto("importar arquivos;\narquivos.escrever(\"programa.gandr\", \"\");\n"),
+        "",
+        &[],
+        false,
+        None,
+    );
+    let erro = r.obter("erro").expect("erro");
+    assert_eq!(texto(erro, "codigo"), "E3060", "{}", r.escrever());
+    assert!(mudancas(&r).is_empty());
+}

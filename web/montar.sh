@@ -42,6 +42,9 @@ cp "$wasm" "$dist/gandr.wasm"
 cp "$aqui/desenhos.js" \
    "$aqui/markdown.js" "$aqui/realce.js" "$aqui/chamadas.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" \
    "$aqui/projeto.js" "$aqui/compartilhar.js" "$aqui/exemplos.js" "$dist/"
+# o trabalhador inteiro num arquivo só (veja o importScripts dele)
+cat "$aqui/chamadas.js" "$aqui/nucleo.js" "$aqui/trabalhador.js" > "$dist/trabalhador.js"
+cp "$aqui/exercicios.json" "$dist/"
 cp "$aqui/exemplos/"*.json "$dist/exemplos/"
 # Gandr em <script type="text/gandr"> numa página qualquer, e a página de exemplo
 cp "$aqui/gandr-script.js" "$dist/"
@@ -63,6 +66,9 @@ cp "$raiz/assets/marca.png" "$dist/imagens/marca.png"
 
 # os avisos das bibliotecas de outros autores que o editor leva
 node "$raiz/licencas/gerar.mjs" web - "$dist/licencas.txt"
+
+# o editor funciona sem internet depois da primeira visita
+node "$aqui/offline.mjs" "$dist"
 
 tamanho=$(wc -c < "$dist/gandr.wasm" | tr -d ' ')
 echo "pronto: $dist (gandr.wasm com $tamanho bytes)"

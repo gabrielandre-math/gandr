@@ -49,6 +49,7 @@ Todo erro é um objeto de uma classe que herda de `Erro`. As mais comuns:
 | `ErroDeChave` | chave ausente no dicionário |
 | `ErroDeValor` | valor inválido para a operação |
 | `ErroDeTipo` | valor do tipo errado |
+| `ErroDeArquivo` | arquivo que não existe ou não abre |
 
 Um `pegue` pode escolher a classe; vários `pegue` são testados em ordem, e o
 primeiro compatível trata o erro:
@@ -84,6 +85,29 @@ tudo certo
 ```
 
 `pegue (erro: A | B)` trata duas classes no mesmo bloco.
+
+Com arquivos (seção 9.6), o `tente` cobre o que `arquivos.existe` não vê, como
+um arquivo apagado entre a pergunta e a leitura:
+
+```gandr
+importar arquivos;
+
+funcao carregar(nome: texto): texto[] {
+    tente {
+        retorna arquivos.linhas(nome);
+    } pegue (erro: ErroDeArquivo) {
+        escreva("não consegui abrir", nome);
+        retorna [];
+    }
+}
+
+escreva(tamanho(carregar("turma.csv")), "linhas");
+```
+
+```saida
+não consegui abrir turma.csv
+0 linhas
+```
 
 ## 20.3 `senao` e `finalmente`
 

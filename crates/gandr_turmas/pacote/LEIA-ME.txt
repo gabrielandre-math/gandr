@@ -1,0 +1,60 @@
+TURMAS DO GANDR
+
+O servidor de turmas num pacote só: o editor, o banco de exercícios e o
+painel do professor. Não precisa instalar mais nada, nem no seu computador nem
+no dos alunos, que entram pelo navegador.
+
+
+COMEÇAR
+
+1. Tire a pasta gandr-turmas de dentro do arquivo compactado e ponha onde
+   quiser, como em Documentos.
+
+2. Abra o servidor com dois cliques:
+     Windows   "Abrir as turmas.bat"
+     macOS     "Abrir as turmas.command"
+     Linux     abrir-as-turmas.sh (ou ./gandr turmas iniciar no terminal)
+
+3. Na primeira vez ele pergunta seu nome e seu e-mail e abre o navegador para
+   você escolher a senha.
+
+4. Crie a turma e passe aos alunos o endereço que aparece na janela, algo como
+   http://192.168.0.10:8080, e o código da turma. Eles precisam estar na mesma
+   rede que o seu computador.
+
+Deixe a janela aberta durante a aula. Fechar a janela desliga o servidor; o
+que já foi entregue fica guardado.
+
+
+SE ALGO NÃO ABRIR
+
+Windows, "O Windows protegeu o computador": o pacote não tem assinatura.
+  Clique em "Mais informações" e em "Executar assim mesmo".
+Windows, aviso do firewall: marque "Redes privadas" e permita. Sem isso os
+  alunos não conseguem entrar.
+macOS, "não pode ser aberto": vá em Ajustes do Sistema, Privacidade e
+  Segurança, e clique em "Abrir Mesmo Assim". Ele pode pedir duas vezes, uma
+  para o arquivo de abrir e outra para o gandr.
+Os alunos não entram: confira se estão na mesma rede. Muitas redes de
+  faculdade separam os aparelhos uns dos outros; nesse caso use um roteador
+  próprio ou a internet do seu celular, ou peça à TI uma máquina para o
+  servidor.
+O endereço mudou: a rede pode dar outro endereço a cada dia. Vale o que
+  aparece na janela.
+Esqueceu a senha: na pasta do pacote, rode no terminal
+  gandr turmas senha --config turmas.toml --email SEU-E-MAIL
+A porta 8080 está em uso: gandr turmas iniciar --porta 8090
+
+
+SEUS DADOS
+
+Tudo fica na pasta, e nada sai do seu computador:
+  dados       contas, turmas, entregas e notas (com uma cópia por dia)
+  entregas    os programas que os alunos mandaram
+  turmas.toml a configuração
+Para trocar de versão, tire a pasta nova do arquivo compactado e copie esses
+três para dentro dela.
+
+Dentro de uma rede em que você confia, este pacote basta. Para deixar as
+turmas na internet, o servidor precisa ficar atrás de um endereço com HTTPS: o
+guia está em https://github.com/gabrielandre-math/gandr/blob/main/docs/turmas.md

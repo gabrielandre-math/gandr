@@ -402,3 +402,39 @@ fn raiz_leva_para_a_tela_de_turmas() {
     });
     assert_eq!(r.status, 404, "o servidor não publica chave pública");
 }
+
+/// Na rede da sala (sem HTTPS), quem está no computador do servidor também
+/// entra por `localhost`; com HTTPS, ou com outro `Host`, continua recusado.
+#[test]
+fn localhost_vale_so_no_servidor_sem_https() {
+    let pedir = |endereco: &str, origem: &str, host: &str| {
+        let toml = format!(
+            "[servidor]\nendereco = \"{endereco}\"\neditor = \"editor\"\ndados = \"dados\"\n"
+        );
+        let config = Config::de_texto(&toml, &pasta("localhost")).unwrap();
+        let s = Servidor::novo(config, Box::new(SemExercicios)).silencioso();
+        s.atender(&Pedido {
+            metodo: "POST".into(),
+            caminho: "/conta/api/entrar".into(),
+            cabecalhos: vec![
+                ("origin".into(), origem.into()),
+                ("host".into(), host.into()),
+                ("content-type".into(), "application/json".into()),
+            ],
+            corpo: b"{}".to_vec(),
+            ..Default::default()
+        })
+        .status
+    };
+    let rede = "http://192.168.0.7:8080";
+    let local = "http://localhost:8080";
+    assert_ne!(pedir(rede, rede, "192.168.0.7:8080"), 403);
+    assert_ne!(pedir(rede, local, "localhost:8080"), 403);
+    assert_eq!(pedir(rede, local, "192.168.0.7:8080"), 403);
+    assert_eq!(pedir(rede, "http://localhost:3000", "localhost:8080"), 403);
+    assert_eq!(pedir(rede, "http://outro.site", "outro.site"), 403);
+    assert_eq!(
+        pedir("https://turmas.exemplo.br", local, "localhost:8080"),
+        403
+    );
+}

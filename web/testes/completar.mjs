@@ -155,7 +155,7 @@ async function completarNoEditor(texto, rotulo, explicito = true) {
 }
 {
   const r = await completarNoEditor('função obterNomeCompleto(): texto { retorna "a" }\nvar n = oNC‸', 'obterNomeCompleto');
-  confere(r.codigo?.endsWith('var n = obterNomeCompleto'), 'oNC acha e escreve obterNomeCompleto', r);
+  confere(r.codigo?.endsWith('var n = obterNomeCompleto()'), 'oNC acha e escreve obterNomeCompleto', r);
 }
 {
   const r = await completarNoEditor('var ok = verdadeiro\nok.se‸', 'se');

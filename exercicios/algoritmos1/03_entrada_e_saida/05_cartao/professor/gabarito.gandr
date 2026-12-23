@@ -1,0 +1,7 @@
+var nome = leia();
+var curso = leia();
+var cidade = leia();
+escreva("----------");
+escreva(nome);
+escreva("${curso}, ${cidade}");
+escreva("----------");

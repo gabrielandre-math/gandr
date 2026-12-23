@@ -1,0 +1,9 @@
+// espera: saída diferente da esperada, na linha 2: esperava "50: 1", veio "50: 5"
+var valor = leia.inteiro();
+escreva("100: ${valor / 100}");
+escreva("50: ${valor / 50}");
+escreva("20: ${valor / 20}");
+escreva("10: ${valor / 10}");
+escreva("5: ${valor / 5}");
+escreva("2: ${valor / 2}");
+escreva("1: ${valor / 1}");

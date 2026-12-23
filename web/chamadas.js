@@ -78,6 +78,8 @@
       ),
     // o valor de expressões no passo (observação e valor sob o mouse)
     viagemAvaliar: (passo, expressoes) => chamada('viagem_avaliar', [(expressoes || []).map((e) => String(e).replace(/\n/g, ' ')).join('\n')], [n(passo)]),
+    // a conta da linha por partes: o valor de cada pedaço da expressão
+    viagemPartes: (passo) => chamada('viagem_partes', [], [n(passo)]),
     viagemFechar: () => chamada('viagem_fechar', []),
     // `leia` interativo. opcoes: { respostas (linhas já respondidas), pedirLinha
     // (quem responde aos pedidos; sem ela o programa não pergunta), semente,

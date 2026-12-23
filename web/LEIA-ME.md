@@ -148,6 +148,9 @@ cargo test -p gandr_web
 node web/testes/testar.mjs                         # usa web/dist/gandr.wasm
 node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servido
 node web/testes/script.mjs                         # o gandr-script.js numa página falsa
+node web/testes/offline.mjs                        # sem internet e troca de versão, também num navegador de verdade
+node web/testes/turmas-na-rede.mjs <pacote.tar.gz>    # uma aula inteira pelo pacote de turmas, professor e aluno no navegador
+node web/testes/navegador.mjs                      # o editor num navegador de verdade (precisa do webkit2gtk-driver)
 node web/testes/disposicao.mjs                     # a página montada num DOM simulado: alturas do editor e dos painéis
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
 node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
@@ -415,6 +418,29 @@ som toca uma frase curta com ele. As duas chaves e a troca de som também estão
 na paleta de comandos (Ctrl+K). O código está em `web/ui/src/editor/digitacao.ts`, e o
 teste em `web/testes/digitacao.mjs`.
 
+### As teclas
+
+O editor segue o VS Code e o Rider; onde os dois diferem, vale o que está aqui.
+
+- **Enter** aceita a sugestão escolhida se ela muda o texto; com a palavra já
+  inteira (`faca`, `entao`, uma variável), só quebra a linha. No meio de um
+  comentário continua o comentário, no meio de um texto divide em dois com `+`,
+  e `/**` abre o bloco de documentação.
+- **Tab** aceita a sugestão, anda pelos campos de um trecho, vai para o recuo do
+  bloco no começo da linha, sai de `)`, `]` e das aspas e, no resto, anda até a
+  próxima coluna. Com seleção, recua as linhas. **Esc e depois Tab** sai do
+  editor, para quem usa só o teclado.
+- **Fechos**: digitar `)`, `]`, `}` ou a aspa que já está ali passa por cima. O
+  editor conta os pares: quando falta um, ele entra. A `}` da linha de baixo
+  também conta, como no Visual Studio.
+- **`;`** dentro dos parênteses de uma chamada vai para o fim da linha; Ctrl+Z
+  devolve para onde foi digitado.
+- **Ctrl+.** (Cmd+. no Mac) ou Alt+Enter abre as correções da linha.
+- **Ctrl+Z** volta palavra por palavra.
+
+O código está em `web/ui/src/editor/teclas.ts` e `lexico.ts`, o teste em
+`web/testes/teclas.mjs`, e as correções em `crates/gandr_cli/src/lsp/consertos.rs`.
+
 ## Exercícios
 
 Um exercício é um arquivo JSON neste formato:
@@ -544,14 +570,28 @@ funciona sem rede depois de baixado e já mostra o que importa para a aula
 (erros enquanto digita, explicação, memória). O que se perde é o que o Monaco dá
 de graça: autocompletar, várias seleções, minimapa e busca com substituição.
 
+## Sem internet
+
+`offline.js` é o service worker. A montagem (`offline.mjs`) escreve nele a
+versão (a soma de todos os arquivos) e a lista do que guardar, e põe a mesma
+versão em `versao.json`. As regras da troca estão no começo de `offline.js`;
+o lado da página é `ui/src/offline.ts`. Cada versão tem uma cópia inteira só
+dela, a página nunca mistura arquivos de duas versões, e `versao.json` vem
+sempre da rede: com o `offline.js` quebrado, a página larga a cópia e baixa o
+editor de novo. Em `localhost` ele só liga com `?offline` no endereço, para
+quem mexe no editor ver o que acabou de montar.
+
 ## Limitações
 
 - O projeto mora no navegador: limpar os dados do site apaga os projetos.
   Exporte como `.zip` ou `.json` para guardar uma cópia.
-- O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
-  `sistema` informa a plataforma do WebAssembly. Pelo mesmo motivo, `salvar` e
-  `ler` dos módulos `imagens`, `grafico` e `dados` falham; use `mostrar()` ou
-  `paraSvg()` para ver os desenhos.
+- O módulo `arquivos` lê e grava os arquivos do projeto, não o disco: o que o
+  programa grava vira uma aba quando a execução acaba ou é parada. Ele não
+  troca nem apaga um `.gandr` que já existe, e só guarda texto; `salvar` de
+  `imagens` e `grafico` em formato binário falha (use `mostrar()` ou
+  `paraSvg()`). O passo a passo lê os mesmos arquivos, mas não guarda o que
+  o programa gravou.
+- `sistema` informa a plataforma do WebAssembly.
 - O módulo `rede` é recusado com E3064, como no ambiente isolado do corretor, e
   `importar` de um pacote (`importar { x } de "pacote"`) ainda não funciona no
   navegador; por isso o framework `web` e o exemplo `exemplos/web` não rodam

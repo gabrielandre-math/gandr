@@ -41,6 +41,7 @@ pub mod rastreio;
 pub mod similaridade;
 pub mod testes;
 pub use gandr_pacotes::toml;
+mod partes;
 pub mod traducao;
 pub mod uml;
 pub mod viagem;

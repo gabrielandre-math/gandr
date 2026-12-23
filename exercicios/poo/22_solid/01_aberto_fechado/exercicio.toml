@@ -28,44 +28,56 @@ Saída:
 
 arquivo_inicial = '''
 interface Regra {
-    desconto(c: Compra): real
+    desconto(c: Compra): real;
 }
 
 classe Compra {
-    valor: real
-    mês: inteiro
-    mêsAniversário: inteiro
-    compras: inteiro
+    valor: real;
+    mes: inteiro;
+    mesAniversario: inteiro;
+    compras: inteiro;
 
-    construtor(valor: real, mês: inteiro, mêsAniversário: inteiro, compras: inteiro) {
-        isto.valor = valor
-        isto.mês = mês
-        isto.mêsAniversário = mêsAniversário
-        isto.compras = compras
+    construtor(valor: real, mes: inteiro, mesAniversario: inteiro, compras: inteiro) {
+        isto.valor = valor;
+        isto.mes = mes;
+        isto.mesAniversario = mesAniversario;
+        isto.compras = compras;
     }
 }
 
 classe Calculadora {
-    regras: Regra[]
+    regras: Regra[];
 
     construtor(regras: Regra[]) {
-        isto.regras = regras
+        isto.regras = regras;
     }
 
     final(c: Compra): real {
-        var d = 0.0
+        var d = 0.0;
         para cada r em isto.regras {
-            d += r.desconto(c)
+            d += r.desconto(c);
         }
-        retorna máximo(0.0, c.valor - d)
+        retorna maximo(0.0, c.valor - d);
     }
 }
 
-// escreva aqui as classes Aniversariante e Fidelidade
+classe Aniversariante implementa Regra {
+    desconto(c: Compra): real {
+        // complete: 10% no mês do aniversário
+        retorna 0.0;
+    }
+}
 
-var c = novo Compra(leia.real(), leia.inteiro(), leia.inteiro(), leia.inteiro())
-var calc = novo Calculadora([novo Aniversariante(), novo Fidelidade()])
-escreva("${calc.final(c):.2}")
+classe Fidelidade implementa Regra {
+    desconto(c: Compra): real {
+        // complete: R$ 15,00 a partir de 5 compras
+        retorna 0.0;
+    }
+}
+
+var c = novo Compra(leia.real(), leia.inteiro(), leia.inteiro(), leia.inteiro());
+var calc = novo Calculadora([novo Aniversariante(), novo Fidelidade()]);
+escreva("${calc.final(c):.2}");
 '''
 
 limite_passos = 1000000

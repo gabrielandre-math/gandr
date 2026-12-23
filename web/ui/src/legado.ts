@@ -52,6 +52,7 @@ export interface GrupoDeExemplos {
 
 interface ApiProjeto {
   validarNomeArquivo(t: string, nomes: string[], antigo?: string): { nome?: string; erro?: string };
+  ehDados(nome: string): boolean;
   textoInicial(nivel: string): string;
   novoProjeto(nome: string, arquivos: Arquivo[], principal?: string): Projeto;
   acharArquivo(p: Projeto, nome: string): Arquivo | null;

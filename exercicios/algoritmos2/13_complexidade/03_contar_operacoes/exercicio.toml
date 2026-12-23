@@ -4,7 +4,7 @@ nivel = "algoritmos2"
 enunciado = '''
 # Quantas comparações?
 
-Leia `n` e escreva quantas vezes o corpo do laço interno executa em dois laços aninhados `para i de 1 até n` e `para j de i até n` (conte com uma variável). Na linha seguinte, escreva a ordem de crescimento dessa quantidade, no formato `O(...)`: `O(n)`, `O(n log n)` ou `O(n²)`.
+Leia `n` e escreva quantas vezes o corpo do laço interno executa em dois laços aninhados `para i de 1 ate n` e `para j de i ate n` (conte com uma variável). Na linha seguinte, escreva a ordem de crescimento dessa quantidade, no formato `O(...)`: `O(n)`, `O(n log n)` ou `O(n²)`.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 
