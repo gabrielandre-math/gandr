@@ -22,6 +22,15 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - `--semente 7`, `aleatorio.semente(7)` e o editor com a semente 7 dão os mesmos números.
 - **Conta por partes no passo a passo.** `(a + dobro(b)) / 2.0` mostra cada pedaço com os valores no lugar dos nomes e quanto deu, na ordem em que foi calculado. São os valores da execução: uma função, um `leia` ou um sorteio aparece com o que devolveu.
 
+### Celular, internet lenta e relatos
+
+- **O editor no celular.** Uma parte por vez na tela inteira, com uma barra embaixo para trocar entre código, enunciado, saída e passos. Com o teclado aberto, uma fileira de teclas traz chaves, parênteses, ponto e vírgula, Tab, setas e desfazer. No passo a passo o código fica em cima e a memória embaixo. Antes a barra do alto se atropelava e sobravam 2 linhas de código com o teclado aberto.
+- **Menos espera na internet lenta.** Numa conexão de 1,6 Mbps, o primeiro programa roda 16 segundos depois de abrir o link; eram 34. A cópia para usar sem internet só começa depois disso e não baixa de novo o que já chegou: a primeira visita inteira caiu de 7,1 MB para 4,5 MB. O rodapé mostra quanto falta.
+- **Navegador antigo ou internet que cai têm aviso**, com o que fazer e um botão de tentar de novo. Antes a tela ficava em "carregando o editor".
+- **Relatar um problema.** Um botão no rodapé e no menu mostra tudo o que vai no relato e abre o GitHub já preenchido, ou copia o texto. O código só vai se a pessoa quiser, e nunca o de uma prova.
+- **Link para um exercício.** "Copiar link" no exercício dá um endereço que abre direto nele, para o professor mandar à turma.
+- **Letras mais legíveis.** Todas as famílias de cores passam em 4,5 para 1 de contraste, no claro e no escuro, e a menor letra subiu de 9 para 11 px.
+
 ### Instalação e atualização
 
 - **Instalador do Windows em português.** Um assistente de poucos cliques deixa o app, os atalhos, os arquivos `.gandr` com dois cliques e o comando `gandr` do terminal prontos, na conta do aluno e sem senha de administrador. Atualiza por cima e desinstala sem deixar sobra; os programas só saem se o aluno pedir. Um segundo arquivo leva o WebView2 junto, para laboratório sem internet. O CI instala, abre, atualiza e desinstala de verdade a cada mudança.

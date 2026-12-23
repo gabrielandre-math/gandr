@@ -13,6 +13,8 @@ linguagem com um grupo.
 - **Onde rodar:** o jeito mais curto é o editor web, que não instala nada. Se
   quiser ver as entregas e as notas, use o [pacote de turmas](turmas.md): cada
   resposta entregue fica guardada na pasta `entregas`.
+- **Exercício por link:** abra o exercício no editor e use "Copiar link". Quem
+  toca no link cai direto nele, no computador ou no celular.
 - **Teste na véspera, na sala:** abra o editor num computador do laboratório e
   no celular de alguém, e rode o programa do dia 1. Se a rede separa os
   aparelhos, o pacote de turmas não funciona nela.

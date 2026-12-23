@@ -85,6 +85,8 @@ jobs:
         run: node web/testes/completar.mjs
       - name: Teclas do editor (Enter, Tab, fechos e sugestões)
         run: node web/testes/teclas.mjs
+      - name: Contraste das cores
+        run: node web/testes/contraste.mjs
       - name: Refatorações no editor
         run: node web/testes/refatorar.mjs
       - name: Projeto inteiro no editor
@@ -148,6 +150,7 @@ jobs:
         run: |
           node web/testes/navegador.mjs
           node web/testes/offline.mjs
+          node web/testes/telefone.mjs
       - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
         run: |
           cargo build -p gandr_ponte

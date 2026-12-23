@@ -154,6 +154,8 @@ node web/testes/navegador.mjs                      # o editor num navegador de v
 node web/testes/disposicao.mjs                     # a página montada num DOM simulado: alturas do editor e dos painéis
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
 node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
+node web/testes/telefone.mjs                       # o editor no tamanho de um telefone, da primeira visita ao exercício, também num navegador de verdade
+node web/testes/contraste.mjs                      # contraste de 4,5 para 1 em todas as famílias de cores
 node web/testes/tema.mjs                           # troca de tema com o círculo que cresce do botão
 node web/testes/aparencia.mjs                      # famílias de cores, fontes, modo compacto, logo e guia
 node web/testes/terminal.mjs                       # saída grande em fluxo, buffer e terminal virtualizado
@@ -476,6 +478,11 @@ Há um exemplo completo em `web/exemplos/soma.json`.
 
 ### Como o professor distribui
 
+Um dos 123 exercícios do editor: abra-o e use "Copiar link". O endereço traz o
+id dele, como em `?exercicio=algoritmos1/01_variaveis/01_troca`.
+
+Um exercício próprio:
+
 1. Escreva o JSON do exercício (pode partir de `web/exemplos/soma.json`).
 2. Coloque o arquivo junto com o site, por exemplo em `dist/exercicios/soma.json`,
    e hospede a pasta `dist` onde preferir (servidor da escola ou qualquer
@@ -576,7 +583,9 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
 versão (a soma de todos os arquivos) e a lista do que guardar, e põe a mesma
 versão em `versao.json`. As regras da troca estão no começo de `offline.js`;
 o lado da página é `ui/src/offline.ts`. Cada versão tem uma cópia inteira só
-dela, a página nunca mistura arquivos de duas versões, e `versao.json` vem
+dela, e um arquivo com a mesma soma que já está no navegador não é baixado de
+novo. Na primeira visita a cópia só começa depois que o Gandr carregou. A página
+nunca mistura arquivos de duas versões, e `versao.json` vem
 sempre da rede: com o `offline.js` quebrado, a página larga a cópia e baixa o
 editor de novo. Em `localhost` ele só liga com `?offline` no endereço, para
 quem mexe no editor ver o que acabou de montar.
