@@ -646,11 +646,11 @@ const EXEMPLO_TESTES: &str = r#"// Testes em Gandr para exercícios em que o alu
 importar { teste, afirmar } de testes;
 importar { maior } de "resposta.gandr";
 
-teste("maior de dois positivos", função() {
+teste("maior de dois positivos", funcao() {
     afirmar.igual(maior(4, 9), 9);
 });
 
-teste("maior com negativos", função() {
+teste("maior com negativos", funcao() {
     afirmar.igual(maior(-3, -8), -3);
 });
 "#;

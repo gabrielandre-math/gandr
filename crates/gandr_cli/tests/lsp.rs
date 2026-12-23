@@ -431,6 +431,25 @@ fn definicao_referencias_e_renomear() {
 }
 
 #[test]
+fn completar_so_mostra_membros_que_se_podem_usar() {
+    let texto = "classe Conta {\n    privado saldo: real = 0;\n    protegido taxa: real = 0;\n    dona: texto = \"\";\n    privado conferir() {}\n    ver(outra: Conta) {\n        escreva(outra.dona);\n    }\n}\nclasse Poupanca herda Conta {\n    render() {\n        escreva(isto.dona);\n    }\n}\nvar c = novo Conta();\nescreva(c.dona);\n";
+    let mut c = Conversa::nova(Json::objeto());
+    let uri = "file:///conta.gandr";
+    c.abrir(uri, texto);
+    let dentro = c.em("textDocument/completion", uri, 6, 22);
+    let filha = c.em("textDocument/completion", uri, 11, 21);
+    let fora = c.em("textDocument/completion", uri, 15, 10);
+    let (_, r) = c.terminar();
+    let tem = |id: i64| {
+        let v = rotulos(r.resultado(id));
+        ["dona", "taxa", "saldo", "conferir"].map(|n| v.iter().any(|x| x == n))
+    };
+    assert_eq!(tem(dentro), [true, true, true, true]);
+    assert_eq!(tem(filha), [true, true, false, false]);
+    assert_eq!(tem(fora), [true, false, false, false]);
+}
+
+#[test]
 fn completar_nomes_metodos_modulos_e_importacoes() {
     let dir = pasta("comp", &[("util.gandr", UTIL)]);
     let uri = uri_de(&dir.join("principal.gandr"));

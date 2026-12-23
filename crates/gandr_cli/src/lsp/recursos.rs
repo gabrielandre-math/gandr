@@ -781,14 +781,22 @@ fn detalhe_campo(ctx: &gandr_semantica::Contexto, c: &gandr_semantica::InfoCampo
 }
 
 /// Itens para `objeto.` conforme o tipo do objeto.
-fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
+/// Só entram os que se podem usar na posição `pos` do texto de `est`: um membro
+/// privado aparece dentro da classe dele, e um protegido também nas filhas.
+fn membros_do_tipo(est: &Estado, t: &Tipo, pos: usize) -> Vec<Json> {
     let ctx = &est.an.ctx;
+    let dentro = classes_em(est, pos);
+    let ve = |dona: u32, vis: Visibilidade| {
+        vis == Visibilidade::Publico
+            || dentro.contains(&dona)
+            || (vis == Visibilidade::Protegido && dentro.iter().any(|&c| ctx.eh_subtipo(c, dona)))
+    };
     let mut v = Vec::new();
     let mut vistos = HashSet::new();
     match t {
         Tipo::Objeto(rc) => {
             if let Some(info) = ctx.classes.get(rc.id as usize) {
-                for c in &info.campos {
+                for c in info.campos.iter().filter(|c| ve(c.dona, c.vis)) {
                     if vistos.insert(c.nome.clone()) {
                         v.push(item(
                             &c.nome,
@@ -798,13 +806,18 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                         ));
                     }
                 }
-                let ms: Vec<_> = info.metodos.iter().chain(&info.obter).collect();
+                let ms: Vec<_> = info
+                    .metodos
+                    .iter()
+                    .chain(&info.obter)
+                    .filter(|m| ve(m.dona, m.vis))
+                    .collect();
                 metodos_com_versoes(ctx, &ms, &mut vistos, &mut v);
             }
         }
         Tipo::Classe(rc) => {
             if let Some(info) = ctx.classes.get(rc.id as usize) {
-                for c in &info.estaticos {
+                for c in info.estaticos.iter().filter(|c| ve(c.dona, c.vis)) {
                     if vistos.insert(c.nome.clone()) {
                         v.push(item(
                             &c.nome,
@@ -814,14 +827,18 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                         ));
                     }
                 }
-                let ms: Vec<_> = info.metodos_estaticos.iter().collect();
+                let ms: Vec<_> = info
+                    .metodos_estaticos
+                    .iter()
+                    .filter(|m| ve(m.dona, m.vis))
+                    .collect();
                 metodos_com_versoes(ctx, &ms, &mut vistos, &mut v);
                 for va in &info.variantes {
                     v.push(item(&va.nome, 20, None, None));
                 }
                 // as classes aninhadas que se veem de fora: `Mapa.Ponto`, `Mapa.Direcao`
                 for a in &ctx.classes {
-                    if a.externa == Some(rc.id) && a.vis == Visibilidade::Publico {
+                    if a.externa == Some(rc.id) && ve(rc.id, a.vis) {
                         let curto = a.nome.rsplit('.').next().unwrap_or(&a.nome);
                         if vistos.insert(curto.to_string()) {
                             let especie = match a.tipo {
@@ -836,7 +853,7 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
                 }
             }
         }
-        Tipo::Opcional(t) => return membros_do_tipo(est, t),
+        Tipo::Opcional(t) => return membros_do_tipo(est, t, pos),
         Tipo::Nativo(r) => {
             for (nome, tc) in gandr_semantica::nativas::campos_nativos(*r) {
                 if vistos.insert(nome.to_string()) {
@@ -859,6 +876,28 @@ fn membros_do_tipo(est: &Estado, t: &Tipo) -> Vec<Json> {
         }
     }
     v
+}
+
+/// As classes que envolvem a posição, da mais de dentro para a de fora.
+fn classes_em(est: &Estado, pos: usize) -> Vec<u32> {
+    let principal = est.an.principal();
+    let pos = pos as u32;
+    let mut v: Vec<(u32, u32)> = est
+        .indice
+        .decls
+        .values()
+        .filter(|d| matches!(d.especie, Especie::Classe(_)) && d.modulo == principal)
+        .filter(|d| d.inteiro.inicio <= pos && pos <= d.inteiro.fim)
+        .filter_map(|d| {
+            let dona = |c: &gandr_semantica::InfoClasse| {
+                !c.embutida && (c.span == d.span || c.span == d.inteiro)
+            };
+            let id = est.an.ctx.classes.iter().position(dona)?;
+            Some((d.inteiro.fim - d.inteiro.inicio, id as u32))
+        })
+        .collect();
+    v.sort();
+    v.into_iter().map(|(_, id)| id).collect()
 }
 
 /// Um item por nome de método; quando há sobrecarga, o detalhe diz quantas versões
@@ -1268,7 +1307,7 @@ fn completar_membro(
     if let Some(t) = est2.indice.receptores.get(&(palavra as u32)) {
         if !matches!(t, Tipo::Erro) {
             visto = Some(t.clone());
-            let v = membros_do_tipo(&est2, t);
+            let v = membros_do_tipo(&est2, t, palavra);
             if !v.is_empty() {
                 return (v, visto);
             }
@@ -1289,7 +1328,7 @@ fn completar_membro(
                 }
             }
             if let Some(t) = &d.tipo {
-                let v = membros_do_tipo(est, t);
+                let v = membros_do_tipo(est, t, no_estado(est, texto, palavra));
                 if !v.is_empty() {
                     return (v, Some(t.clone()));
                 }
@@ -1465,7 +1504,7 @@ fn membros_pela_analise(
     if tem_generico(&t) || matches!(t, Tipo::Erro | Tipo::Qualquer | Tipo::Nulo | Tipo::Nunca) {
         return None;
     }
-    let v = membros_do_tipo(est, &t);
+    let v = membros_do_tipo(est, &t, pos_e as usize);
     if v.is_empty() {
         return None;
     }
