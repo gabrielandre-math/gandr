@@ -74,6 +74,7 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - Tipos aninhados e propriedades no editor: a estrutura do arquivo mostra as classes de dentro sob a de fora, o completar depois de `Fila.` lista os tipos aninhados públicos e depois de `conta.` marca as propriedades, o hover mostra `saldo: real {obter, definir privado}`, ir para a definição segue o caminho `Fora.Dentro`, e os trechos `estatica`, `aninhada`, `prop` e `propp` escrevem as formas novas. O realce conhece `{ obter; privado definir; }` em todos os editores.
 - `produzir` no editor: realce e objetos de texto em todos os editores, completar e ajuda da palavra, o trecho `gerador`, e `yield` escrito por engano sugere `produzir`.
 - Tipos com tamanho no editor: o hover mostra o tipo escrito e a faixa (`var cor: byte`, 0 a 255), o completar depois de `:` lista os nove tipos com bits e faixa, a lâmpada troca o tipo de uma constante fora da faixa pelo maior seguinte (e `float` por `double` no W0114), e o realce conhece os nomes no editor web, VS Code, Neovim, Helix, Zed, Sublime, Emacs e tree-sitter.
+- **Diagrama gerado de novo sem caixa em cima de caixa.** A classe nova entra num lugar livre, abaixo da classe mãe quando ela existe, e a que ganha membros afasta só as que cobriria. As outras ficam onde o aluno deixou.
 
 ### Desempenho
 
