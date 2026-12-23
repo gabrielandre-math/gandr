@@ -29,10 +29,10 @@
   --borda-forte: #cfcabf;
   --texto: #161614;
   --texto-2: #57534b;
-  --texto-3: #8a857b;
+  --texto-3: #6b675f;
   --erro: #c4372b;
   --erro-suave: rgba(196, 55, 43, 0.08);
-  --aviso: #a86e00;
+  --aviso: #996502;
   --aviso-suave: rgba(168, 110, 0, 0.09);
   --dica: #2f6fb0;
   --dica-suave: rgba(47, 111, 176, 0.08);
@@ -45,16 +45,16 @@
   --sombra-3: 0 2px 6px rgba(22, 22, 20, 0.06), 0 24px 60px -16px rgba(22, 22, 20, 0.3);
   --fundo-janela: rgba(22, 22, 20, 0.32);
 
-  --c-com: #8a857b;
+  --c-com: #747067;
   --c-txt: #a3580b;
-  --c-int: var(--verde);
+  --c-int: var(--verde-forte);
   --c-num: #2160a8;
   --c-pal: var(--verde-forte);
   --c-lit: #b4342a;
   --c-tip: #0f7a84;
   --c-fun: #6a3fb0;
   --c-cls: #8a5a00;
-  --c-dir: #8a857b;
+  --c-dir: #747067;
   --c-cam: #a02c78;
 
   --fonte: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -83,7 +83,7 @@
   --borda-forte: #3a3934;
   --texto: #f4f2ee;
   --texto-2: #b8b3a9;
-  --texto-3: #858077;
+  --texto-3: #8f8a82;
   --erro: #ff7a6b;
   --erro-suave: rgba(255, 122, 107, 0.1);
   --aviso: #f0b440;
@@ -98,7 +98,7 @@
   --sombra-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.6);
   --sombra-3: 0 2px 8px rgba(0, 0, 0, 0.5), 0 30px 70px -20px rgba(0, 0, 0, 0.8);
   --fundo-janela: rgba(0, 0, 0, 0.55);
-  --c-com: #7d786f;
+  --c-com: #89847c;
   --c-txt: #e5a764;
   --c-int: var(--verde);
   --c-num: #7ab3f0;
@@ -107,7 +107,7 @@
   --c-tip: #4cc4cf;
   --c-fun: #b896f5;
   --c-cls: #e6bd5c;
-  --c-dir: #7d786f;
+  --c-dir: #89847c;
   --c-cam: #eb8fcb;
   color-scheme: dark;
 }
@@ -126,7 +126,7 @@
   --borda-forte: #c7ccd4;
   --texto: #14171c;
   --texto-2: #4d5562;
-  --texto-3: #7d8592;
+  --texto-3: #626873;
   --verde: #2563c9;
   --verde-forte: #1d4fa3;
   --verde-suave: rgba(37, 99, 201, 0.1);
@@ -135,6 +135,9 @@
   --tinta: #14171c;
   --linha-atual: rgba(37, 99, 201, 0.06);
   --verde-escuro: #1d4fa3;
+  --aviso: #9b6603;
+  --c-com: #747069;
+  --c-dir: #747069;
 }
 [data-familia='grafite'][data-tema='escuro'] {
   --cromado: #0b0d10;
@@ -146,7 +149,7 @@
   --borda-forte: #353c46;
   --texto: #e8ebf0;
   --texto-2: #aab2bf;
-  --texto-3: #7a8391;
+  --texto-3: #868e9b;
   --verde: #6ea2ff;
   --verde-forte: #8db6ff;
   --verde-suave: rgba(110, 162, 255, 0.12);
@@ -154,6 +157,8 @@
   --linha-passo: rgba(110, 162, 255, 0.16);
   --linha-atual: rgba(232, 235, 240, 0.04);
   --verde-escuro: #1d4fa3;
+  --c-com: #89857d;
+  --c-dir: #89857d;
 }
 [data-familia='areia'] {
   --cromado: #ece4d6;
@@ -165,7 +170,7 @@
   --borda-forte: #d0c2a8;
   --texto: #2a2118;
   --texto-2: #6a5a45;
-  --texto-3: #94836b;
+  --texto-3: #726450;
   --verde: #b5532c;
   --verde-forte: #93401f;
   --verde-suave: rgba(181, 83, 44, 0.1);
@@ -174,6 +179,9 @@
   --tinta: #2a2118;
   --linha-atual: rgba(181, 83, 44, 0.06);
   --verde-escuro: #93401f;
+  --aviso: #966303;
+  --c-com: #736d63;
+  --c-dir: #736d63;
 }
 [data-familia='areia'][data-tema='escuro'] {
   --cromado: #0f0c09;
@@ -185,7 +193,7 @@
   --borda-forte: #43392d;
   --texto: #f2e9dc;
   --texto-2: #c2b39d;
-  --texto-3: #8f806b;
+  --texto-3: #988975;
   --verde: #e8875c;
   --verde-forte: #f1a07b;
   --verde-suave: rgba(232, 135, 92, 0.12);
@@ -193,6 +201,8 @@
   --linha-passo: rgba(232, 135, 92, 0.16);
   --linha-atual: rgba(242, 233, 220, 0.04);
   --verde-escuro: #93401f;
+  --c-com: #8a847b;
+  --c-dir: #8a847b;
 }
 [data-familia='oceano'] {
   --cromado: #e0e9ea;
@@ -204,7 +214,7 @@
   --borda-forte: #bccdcf;
   --texto: #0f1d20;
   --texto-2: #475c60;
-  --texto-3: #74898c;
+  --texto-3: #576a6d;
   --verde: #0e7c86;
   --verde-forte: #0a626a;
   --verde-suave: rgba(14, 124, 134, 0.1);
@@ -213,7 +223,10 @@
   --tinta: #0f1d20;
   --linha-atual: rgba(14, 124, 134, 0.06);
   --verde-escuro: #0a626a;
-  --c-tip: #5b6ec4;
+  --c-tip: #586bbd;
+  --aviso: #996603;
+  --c-com: #717069;
+  --c-dir: #717069;
 }
 [data-familia='oceano'][data-tema='escuro'] {
   --cromado: #071012;
@@ -225,7 +238,7 @@
   --borda-forte: #2b4449;
   --texto: #e3f0f0;
   --texto-2: #a3bcbf;
-  --texto-3: #6f8a8d;
+  --texto-3: #7c9598;
   --verde: #3fc6c9;
   --verde-forte: #6ad6d8;
   --verde-suave: rgba(63, 198, 201, 0.12);
@@ -234,6 +247,8 @@
   --linha-atual: rgba(227, 240, 240, 0.04);
   --verde-escuro: #0a626a;
   --c-tip: #9fb0f5;
+  --c-com: #8a8880;
+  --c-dir: #8a8880;
 }
 [data-familia='ameixa'] {
   --cromado: #ebe6ee;
@@ -245,7 +260,7 @@
   --borda-forte: #cbc1d1;
   --texto: #1d1622;
   --texto-2: #5a4e62;
-  --texto-3: #887c90;
+  --texto-3: #6e6476;
   --verde: #7c3fb8;
   --verde-forte: #642f98;
   --verde-suave: rgba(124, 63, 184, 0.1);
@@ -256,6 +271,9 @@
   --verde-escuro: #642f98;
   --c-fun: #b0457a;
   --c-cam: #1f7a5c;
+  --aviso: #9a6503;
+  --c-com: #746f69;
+  --c-dir: #746f69;
 }
 [data-familia='ameixa'][data-tema='escuro'] {
   --cromado: #0d0a10;
@@ -267,7 +285,7 @@
   --borda-forte: #3d3346;
   --texto: #f1ebf5;
   --texto-2: #bcb0c4;
-  --texto-3: #85798e;
+  --texto-3: #908498;
   --verde: #b98cf0;
   --verde-forte: #cba7f5;
   --verde-suave: rgba(185, 140, 240, 0.12);
@@ -277,6 +295,8 @@
   --verde-escuro: #642f98;
   --c-fun: #f08fbf;
   --c-cam: #63d1a1;
+  --c-com: #87827b;
+  --c-dir: #87827b;
 }
 
 /* ===== base ================================================================================ */
@@ -363,6 +383,15 @@ code {
   justify-items: center;
   gap: 10px;
 }
+.partida[role='alert'] {
+  padding: 24px;
+  text-align: center;
+}
+.partida[role='alert'] .partida-texto {
+  max-width: 44ch;
+  color: var(--texto-2);
+  font-size: 15px;
+}
 .partida .logo {
   font-size: 34px;
 }
@@ -419,6 +448,9 @@ code {
   color: var(--erro);
   border: 1px solid color-mix(in srgb, var(--erro) 30%, transparent);
   overflow: hidden;
+}
+.faixa-erro .bt {
+  margin-left: 12px;
 }
 
 /* O navegador não guarda o código do jeito normal: texto, e as duas saídas. */
@@ -544,7 +576,7 @@ code {
   background: var(--superficie-3);
 }
 .seletor-rotulo {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--texto-3);
   letter-spacing: 0.02em;
@@ -625,16 +657,23 @@ code {
     padding: 0 9px;
   }
 }
-@media (max-width: 860px) {
+/* o que também está no menu Mais dá lugar ao nome do projeto */
+@media (max-width: 1100px) {
   .so-largo,
+  #btFormatar,
+  #btCompartilhar,
   #btPreferencias,
   #btVerTraducao {
     display: none;
   }
+}
+@media (max-width: 860px) {
   .so-estreito {
     display: inline-flex;
   }
-  .topo-meio .bt-texto {
+  #btAprender .bt-texto,
+  #btExemplos .bt-texto,
+  .topo-meio .bt:not(.bt-primario) .bt-texto {
     display: none;
   }
   .topo-meio .bt {
@@ -648,31 +687,6 @@ code {
     display: none;
   }
 }
-@media (max-width: 640px) {
-  #btAprender .bt-texto,
-  #btExemplos .bt-texto {
-    display: none;
-  }
-  .topo {
-    gap: 4px;
-    padding: 8px;
-  }
-  .topo-esq,
-  .topo-dir {
-    gap: 2px;
-  }
-  .topo-dir {
-    flex: none;
-  }
-}
-/* no telefone estes ficam no menu Mais */
-@media (max-width: 520px) {
-  #btFormatar,
-  #btCompartilhar {
-    display: none;
-  }
-}
-
 /* ===== botões ============================================================================== */
 
 .bt {
@@ -977,7 +991,7 @@ kbd,
 }
 .menu-rotulo {
   padding: 8px 9px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--texto-3);
   letter-spacing: 0.03em;
@@ -1027,7 +1041,7 @@ kbd,
 .menu-nota {
   margin-left: auto;
   padding-left: 14px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .linha-modelo {
@@ -1509,7 +1523,7 @@ kbd,
   align-items: center;
   gap: 7px;
   margin-bottom: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .diag-ponto {
@@ -1674,7 +1688,7 @@ kbd,
   font-weight: 650;
 }
 .sem-assinatura-n {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .sem-assinatura .sem-doc {
@@ -2182,7 +2196,7 @@ kbd,
   align-items: center;
   gap: 4px;
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-3);
   padding: 2px 7px;
   border-radius: 3px;
@@ -2273,7 +2287,7 @@ kbd,
   height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   background: var(--erro);
@@ -2436,7 +2450,7 @@ kbd,
 .mesa-funcao {
   display: block;
   font-family: var(--fonte);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--texto-3);
 }
@@ -2475,7 +2489,7 @@ kbd,
 .mesa-arquivo {
   display: block;
   font-family: var(--fonte);
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--texto-3);
 }
 .mesa-ir:hover {
@@ -2527,7 +2541,7 @@ kbd,
   top: 1px;
   left: 0;
   right: 0;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--texto-3);
 }
 .mesa-casa.mudou {
@@ -2660,7 +2674,7 @@ kbd,
 }
 .mesa-funcao-inline {
   margin-left: -4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .mesa-tabela th.mesa-codigo {
@@ -2700,7 +2714,7 @@ kbd,
 }
 .mesa-antigo {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .mesa-tabela tbody tr.atual .mesa-num {
@@ -2960,7 +2974,7 @@ kbd,
   font-weight: 600;
 }
 .desenho-svg .d-pequeno {
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--texto-3);
 }
 .desenho-svg .d-rotulo {
@@ -3373,7 +3387,7 @@ kbd,
 }
 .desenho-memoria h3 {
   margin: 0 0 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--texto-3);
   letter-spacing: 0.05em;
@@ -3443,7 +3457,7 @@ kbd,
 .id-caixa {
   white-space: nowrap;
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-3);
   font-variant-numeric: tabular-nums;
 }
@@ -3549,7 +3563,7 @@ kbd,
 .indice {
   width: 100%;
   text-align: center;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--texto-3);
   border-top: 1px solid var(--borda);
   background: var(--superficie-2);
@@ -3615,7 +3629,7 @@ kbd,
 .rotulo-saida {
   display: block;
   padding: 6px 11px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.05em;
   color: var(--texto-3);
@@ -4007,7 +4021,7 @@ kbd,
   color: var(--texto);
 }
 .insp-subtitulo {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -4126,7 +4140,7 @@ textarea.insp-membro {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .insp-numero span {
@@ -4191,7 +4205,7 @@ textarea.insp-membro {
   border: 1px solid var(--borda-forte);
   border-bottom-width: 2px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   text-align: center;
   color: var(--texto-2);
 }
@@ -4547,7 +4561,7 @@ textarea.insp-membro {
   color: var(--erro);
 }
 .estado {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--texto-3);
 }
@@ -4845,7 +4859,7 @@ textarea.insp-membro {
 }
 .versao {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 @media (max-width: 860px) {
   .versao,
@@ -5037,7 +5051,7 @@ textarea.insp-membro {
   font-size: 12px;
 }
 .marca-atual {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--verde-forte);
 }
@@ -5105,7 +5119,8 @@ textarea.insp-membro {
   cursor: pointer;
   font-size: 13.5px;
 }
-.escolhas + .linha-chave {
+.escolhas + .linha-chave,
+#dialogoProblema .linha-chave {
   justify-content: flex-start;
   margin-bottom: 12px;
 }
@@ -5281,7 +5296,7 @@ textarea.insp-membro {
 }
 .paleta-lista [cmdk-group-heading] {
   padding: 10px 10px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--texto-3);
   letter-spacing: 0.03em;
@@ -5401,7 +5416,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 [data-densidade='compacta'] .rodape {
   height: 26px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 [data-densidade='compacta'] .logo {
   font-size: 17px;
@@ -5521,7 +5536,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .familia-nota {
   padding: 0 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 
@@ -6077,7 +6092,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .bigo-eixo {
   fill: var(--texto-3);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .bigo-eixo-nome {
@@ -6093,7 +6108,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .bigo-guia-rotulo {
   fill: var(--texto-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 .bigo-foco {
@@ -6389,7 +6404,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 .bigo-tempo-estimado {
   display: block;
   color: var(--texto-3);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .bigo-lado th {
   vertical-align: bottom;
@@ -6475,7 +6490,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   stroke-width: 1.5;
 }
 .bigo-marca-texto {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   fill: var(--texto);
   paint-order: stroke;
@@ -6508,7 +6523,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   margin-left: 8px;
   font-weight: 400;
   color: var(--texto-3);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* ===== ajuda da IA ======================================================================== */
@@ -6597,7 +6612,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--borda);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .resposta-ia-ajustes {
@@ -6865,7 +6880,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 .estrutura-passo {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--texto-2);
 }
@@ -6882,7 +6897,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .mesa-estruturas .coluna-estruturas h3 {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--texto-3);
   letter-spacing: 0.05em;
@@ -6969,7 +6984,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   line-height: 1.1;
 }
 .faixa-prova-relogio span {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .faixa-prova-relogio strong {
@@ -7092,7 +7107,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   align-items: center;
   gap: 5px;
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-2);
 }
 .provedor-pronto i {
@@ -7448,7 +7463,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .observacao h3 {
   margin: 8px 0 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -7460,7 +7475,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .conta-partes h3 {
   margin: 8px 0 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -7669,7 +7684,7 @@ button.ir-teste:hover {
   text-underline-offset: 3px;
 }
 .tempo-no {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-3);
   font-variant-numeric: tabular-nums;
 }
@@ -7773,13 +7788,13 @@ button.ir-teste:hover {
   font-variant-numeric: tabular-nums;
 }
 .historico-rotulo {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--texto-3);
 }
 .historico-conta {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .historico-conta .posto {
   color: var(--verde-forte);
@@ -7844,7 +7859,7 @@ button.ir-teste:hover {
   padding: 3px 12px;
   color: var(--texto-3);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   background: var(--superficie-2);
   border-block: 1px solid var(--borda);
 }
@@ -7859,4 +7874,310 @@ button.ir-teste:hover {
   font-family: var(--mono);
   font-size: 0.95em;
   font-weight: 600;
+}
+
+/* ===== relatar um problema ================================================================= */
+
+.relatar {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--texto-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.relatar:hover {
+  color: var(--texto);
+  text-decoration: underline;
+}
+
+/* ===== telas de toque ====================================================================== */
+
+/* As teclas de código em cima do teclado do aparelho. */
+.teclas-codigo {
+  flex: none;
+  display: flex;
+  border-top: 1px solid var(--borda);
+  background: var(--superficie-2);
+}
+.teclas-trilho {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.teclas-trilho::-webkit-scrollbar {
+  display: none;
+}
+.teclas-fixas {
+  flex: none;
+  display: flex;
+  border-left: 1px solid var(--borda);
+}
+.teclas-codigo button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: 500 18px var(--mono);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.teclas-codigo button:active {
+  background: var(--superficie-3);
+}
+
+@media (pointer: coarse) {
+  .menu-item {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .paleta-item {
+    min-height: 44px;
+  }
+  .cm-tooltip-autocomplete > ul > li {
+    padding: 9px 10px !important;
+  }
+  .controles-tempo .bt-icone {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (max-height: 480px) and (pointer: coarse) {
+  /* telefone deitado com o teclado aberto: a tela que sobra é toda do código */
+  .app[data-digitando] .topo {
+    display: none;
+  }
+}
+
+/* ===== telefone ============================================================================ */
+/* Uma parte por vez (código, enunciado, saída, passos), com a barra embaixo. A mesma medida de telefone.ts. */
+
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  .app {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--tela-topo, 0);
+    height: var(--tela-altura, 100%);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    box-sizing: border-box;
+    background: var(--superficie);
+  }
+  .principal {
+    padding: 0;
+  }
+  .principal > .area-editor,
+  .principal > .paineis {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .app[data-visao='codigo'] .paineis,
+  .app[data-visao='painel'] .area-editor {
+    display: none;
+  }
+  /* passo a passo: a linha que roda em cima, a memória embaixo */
+  .app[data-visao='passos'] .principal > .area-editor {
+    flex-grow: 0.62;
+    border-bottom: 1px solid var(--borda-forte);
+  }
+  .app[data-visao='passos'] .abas-arquivos,
+  .app[data-visao='passos'] .grupo-editor > :not(#codigo),
+  .app[data-digitando] .grupo-editor > :not(#codigo) {
+    display: none !important;
+  }
+  .app[data-visao='passos'] #codigo,
+  .app[data-digitando] #codigo {
+    flex-grow: 1 !important;
+  }
+  .app[data-digitando] .abas-arquivos,
+  .app[data-digitando] .rodape,
+  .app[data-digitando] .barra-telefone,
+  .app:not([data-visao='codigo']) .rodape {
+    display: none;
+  }
+  .faixa-paineis[data-sozinha] {
+    display: none;
+  }
+  .aba-painel {
+    min-height: 40px;
+  }
+
+  .topo-telefone {
+    flex: none;
+    min-height: 0;
+    gap: 6px;
+    padding: 6px 6px 6px 14px;
+    border-bottom: 1px solid var(--borda);
+    background: var(--superficie-2);
+  }
+  .topo-telefone .bt {
+    height: 42px;
+    font-size: 15px;
+  }
+  .topo-telefone .bt-icone {
+    width: 42px;
+  }
+  .topo-telefone .topo-meio .bt-texto {
+    display: inline;
+  }
+  .topo-telefone .bt:not(.bt-icone) {
+    padding: 0 14px;
+  }
+  .topo-telefone .seletor-projeto {
+    flex: 1;
+    min-height: 42px;
+    align-items: center;
+    padding: 0 6px;
+  }
+  .topo-telefone .seletor-nome {
+    max-width: none;
+    font-weight: 500;
+    color: var(--texto-2);
+  }
+  .topo-telefone .seletor-seta {
+    flex: none;
+  }
+
+  .barra-telefone {
+    flex: none;
+    display: flex;
+    border-top: 1px solid var(--borda);
+    background: var(--superficie-2);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .barra-telefone button {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--texto-2);
+    font-size: 12px;
+    font-weight: 500;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .barra-telefone button[aria-current] {
+    color: var(--verde-forte);
+    font-weight: 650;
+  }
+  .barra-telefone .conta {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 7px);
+  }
+
+  .rodape {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
+    border-top: 1px solid var(--borda);
+  }
+  .rodape .relatar {
+    display: none;
+  }
+
+  /* código: a linha comprida quebra, e a calha fica só com a marca de parada e o número */
+  .cm-content {
+    white-space: break-spaces !important;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    flex-shrink: 1 !important;
+    padding-bottom: 30vh;
+  }
+  .cm-foldGutter,
+  .cm-gutter-lint,
+  .cm-calha-lampada,
+  .cm-regua {
+    display: none !important;
+  }
+  .cm-lineNumbers .cm-gutterElement {
+    min-width: 22px;
+    padding: 0 4px 0 0;
+  }
+  .cm-line {
+    padding: 0 6px 0 4px;
+  }
+  .cm-scroller {
+    padding-right: 0;
+  }
+  .cm-tooltip {
+    max-width: calc(100vw - 16px);
+  }
+  .cm-tooltip-autocomplete > ul {
+    max-height: 176px !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  .nome-aba {
+    min-height: 40px;
+  }
+  .acoes-aba {
+    width: 36px;
+    height: 36px;
+  }
+
+  .painel-exercicio .cabeca-exercicio .bt-primario:not(#btEntregar) {
+    display: none; /* o Testar está no alto da tela */
+  }
+  .enunciado {
+    font-size: 16px;
+  }
+  #exResumo {
+    scroll-margin-top: 12px;
+  }
+  .linha-leia {
+    flex-wrap: wrap;
+  }
+  .linha-leia input {
+    flex: 1 1 60%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .bt-p {
+    height: 40px;
+  }
+  /* as janelas ficam no alto: com o teclado aberto, embaixo elas sumiriam */
+  .janela,
+  .paleta {
+    top: calc(var(--tela-topo, 0px) + 8px);
+    left: 8px;
+    width: calc(100vw - 16px);
+    max-width: none;
+    max-height: calc(var(--tela-altura, 100vh) - 16px);
+    box-sizing: border-box;
+    transform: none;
+    animation: aparecer 0.16s ease-out;
+  }
+  .janela[data-state='closed'],
+  .paleta[data-state='closed'] {
+    animation: sumir 0.12s ease-in forwards;
+  }
+  .janela input,
+  .janela textarea,
+  .paleta input {
+    font-size: 16px;
+  }
 }

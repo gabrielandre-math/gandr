@@ -1,4 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { useAreaVisivel, useTelefone, useToque } from './telefone';
+import { BarraTelefone, GRUPOS } from './componentes/BarraTelefone';
+import { TeclasDeCodigo } from './componentes/TeclasDeCodigo';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { Toaster } from 'sonner';
@@ -7,6 +10,7 @@ import { useEstado, ler, definir } from './estado';
 import * as c from './controle';
 import { iaDisponivel } from './ia';
 import { Topo } from './componentes/Topo';
+import { Botao } from './componentes/ui';
 import { AreaEditor } from './componentes/AreaEditor';
 import { Paineis } from './paineis/Paineis';
 import { Rodape } from './componentes/Rodape';
@@ -177,24 +181,38 @@ export function App() {
   const carga = useEstado((s) => s.carga);
   const erroCarga = useEstado((s) => s.erroCarga);
   const estreito = useLargura();
+  const telefone = useTelefone();
+  const toque = useToque();
+  const noCodigo = useEstado((s) => s.noCodigo);
+  const visao = useEstado((s) => s.visao);
+  // no passo a passo o telefone mostra o código em cima e a memória embaixo
+  const andando = useEstado((s) => s.rastro !== null && GRUPOS.passos.includes(s.painel));
+  useAreaVisivel(telefone || toque);
   const reduzir = useEstado((s) => s.preferencias.reduzirAnimacoes);
   // A divisão entre o editor e os painéis volta como o aluno deixou, uma para cada orientação.
   const disposicao = useDefaultLayout({ id: estreito ? 'gandr-principal-empilhado' : 'gandr-principal', onlySaveAfterUserInteractions: true });
   return (
     <MotionConfig reducedMotion={reduzir ? 'always' : 'user'}>
     <Tooltip.Provider delayDuration={450} skipDelayDuration={250}>
-      <div className="app">
+      <div className="app" data-visao={telefone ? (visao === 'painel' && andando ? 'passos' : visao) : undefined} data-digitando={(telefone || toque) && noCodigo ? 'sim' : undefined}>
         <Topo />
         <FaixaProva />
         <AnimatePresence>
           {carga === 'falhou' && (
             <motion.div className="faixa-erro" role="alert" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-              {erroCarga}
+              <span>{erroCarga}</span>
+              <Botao tamanho="p" onClick={() => location.reload()}>Tentar de novo</Botao>
             </motion.div>
           )}
         </AnimatePresence>
         <FaixaGuarda />
         <main className="principal">
+          {telefone ? (
+            <>
+              <AreaEditor telefone />
+              <Paineis telefone />
+            </>
+          ) : (
           <Group key={estreito ? 'v' : 'h'} orientation={estreito ? 'vertical' : 'horizontal'} id={estreito ? 'gandr-principal-empilhado' : 'gandr-principal'} defaultLayout={disposicao.defaultLayout} onLayoutChanged={disposicao.onLayoutChanged}>
             <Panel id="editor" defaultSize="56%" minSize="280px">
               <AreaEditor />
@@ -204,15 +222,18 @@ export function App() {
               <Paineis />
             </Panel>
           </Group>
+          )}
         </main>
         <Rodape />
+        {(telefone || toque) && noCodigo && <TeclasDeCodigo />}
+        {telefone && <BarraTelefone />}
       </div>
       <Dialogos />
       <Paleta />
       <Simbolos />
       <Guia />
       <CascaAprender />
-      <Toaster theme={tema === 'escuro' ? 'dark' : 'light'} position="bottom-right" offset={44} toastOptions={{ className: 'torrada' }} />
+      <Toaster theme={tema === 'escuro' ? 'dark' : 'light'} position={telefone ? 'top-center' : 'bottom-right'} offset={44} mobileOffset={{ top: 'calc(64px + env(safe-area-inset-top))' }} toastOptions={{ className: 'torrada' }} />
     </Tooltip.Provider>
     </MotionConfig>
   );

@@ -1,7 +1,7 @@
 // Exercício aberto: enunciado, funções proibidas e testes públicos.
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Play, Download, X, Send, Ban, CircleCheck, CircleX, Circle, ArrowRight, ListChecks } from 'lucide-react';
+import { Play, Download, X, Send, Ban, CircleCheck, CircleX, Circle, ArrowRight, ListChecks, Link } from 'lucide-react';
 import { abrirAprender } from '../aprender/estado';
 import { andamentoDe, lugarDe, useBanco } from '../banco';
 import { NIVEIS_IA } from '../ia';
@@ -183,6 +183,11 @@ export function Exercicio() {
               {ex.id && (
                 <Botao variante="secundario" tamanho="p" id="btListaExercicios" icone={<ListChecks size={14} />} onClick={() => abrirAprender('exercicios')}>
                   Todos
+                </Botao>
+              )}
+              {ex.id && !c.noApp && (
+                <Botao variante="fantasma" tamanho="p" id="btLinkExercicio" icone={<Link size={14} />} onClick={() => c.copiarLinkDoExercicio(ex.id!)}>
+                  Copiar link
                 </Botao>
               )}
               <Botao variante={ex.id ? 'fantasma' : 'secundario'} tamanho="p" id="btBaixarResposta" icone={<Download size={14} />} onClick={() => definir({ dialogo: { tipo: 'aluno' } })}>

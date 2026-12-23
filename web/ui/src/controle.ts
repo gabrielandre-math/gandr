@@ -1,11 +1,14 @@
 // O cérebro do editor: projetos, arquivos, verificação, execução, passo a
 // passo, diagramas, exercícios, terminal e testes. Os componentes React só
 // leem o estado (estado.ts) e chamam as funções daqui.
+import { ehTelefone, semTeclado } from './telefone';
+import type { Relato } from './relato';
+import { invoke } from '@tauri-apps/api/core';
 import type { EditorState } from '@codemirror/state';
 import { toast } from 'sonner';
 import { avisoDeParada } from './avisoDeParada';
 import { flushSync } from 'react-dom';
-import { Trabalhador, ENTRADA_BLOQUEANTE, type ErroParado } from './nucleo';
+import { Trabalhador, ENTRADA_BLOQUEANTE, baixando, type ErroParado } from './nucleo';
 import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
 import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type ComparacaoBigO, type CartaoFluxo } from './estado';
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml, ler as lerUml, gravar as gravarUml, juntarAuto, chaveDoNo, type Diagrama } from './uml/modelo';
@@ -153,8 +156,8 @@ export function convidarParaGuia() {
 export function fecharGuia(concluido = false) {
   definir({ guia: null });
   if (!ler().preferencias.guiaVisto) mudarPreferencias({ guiaVisto: true });
-  if (concluido) toast.success('Pronto, esse é o essencial.', { description: `O guia continua em ${teclaCtrl}+K, "Mostrar o guia".` });
-  else toast('O guia fica na paleta de comandos', { description: `${teclaCtrl}+K e procure "guia".` });
+  if (concluido) toast.success('Pronto, esse é o essencial.', { description: ehTelefone() ? 'Os exercícios estão no botão embaixo.' : `O guia continua em ${teclaCtrl}+K, "Mostrar o guia".` });
+  else if (!ehTelefone()) toast('O guia fica na paleta de comandos', { description: `${teclaCtrl}+K e procure "guia".` });
 }
 
 /** Troca a família de cores com o mesmo círculo da troca de tema, nascendo de onde se clicou. */
@@ -185,12 +188,26 @@ const auxiliar = new Trabalhador('auxiliar');
 configurarIa((op, ...args) => auxiliar.chamar(op, ...args));
 ligarTelaDaIa({ mudarAvisados: (iaAvisados) => mudarPreferencias({ iaAvisados }), confirmar, mudarPreferencias });
 
+/** Por que o gandr.wasm não abriu, nas palavras de quem usa. */
+function porQueNaoCarregou(erro: string) {
+  // o mesmo que o gandr.wasm pede: memory.fill e tipos de referência
+  const serve = typeof WebAssembly === 'object' && [
+    [1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 3, 1, 0, 0, 10, 13, 1, 11, 0, 65, 0, 65, 0, 65, 0, 252, 11, 0, 11],
+    [1, 5, 1, 96, 0, 1, 111, 3, 2, 1, 0, 10, 6, 1, 4, 0, 208, 111, 11],
+  ].every((corpo) => WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, ...corpo])));
+  if (!NATIVO && !serve) return 'Dá para escrever, mas não para rodar: este navegador é antigo para o Gandr. Atualize o navegador ou use outro (Chrome ou Edge 96, Firefox 79, Safari 15, ou mais novo).';
+  if (!NATIVO && /fetch|network|rede|HTTP|Load failed|baixar/i.test(erro)) return 'O Gandr não terminou de baixar: a internet caiu ou está muito lenta. O seu código está guardado.';
+  return `O Gandr não carregou: ${erro}`;
+}
+
+baixando.avisar = (parte) => ler().carga === 'carregando' && definir({ baixado: parte });
+
 auxiliar.carregado.then((r) => {
   if (r.ok) {
     definir({ carga: 'pronto', versao: r.versao || '', verificacao: { texto: '', tom: '' } });
     agendarVerificacao(0);
   } else {
-    definir({ carga: 'falhou', erroCarga: r.erro || '', verificacao: { texto: `O Gandr não carregou: ${r.erro}`, tom: 'ruim' } });
+    definir({ carga: 'falhou', erroCarga: porQueNaoCarregou(r.erro || ''), verificacao: { texto: `O Gandr não carregou: ${r.erro}`, tom: 'ruim' } });
   }
 });
 
@@ -267,7 +284,7 @@ function carregarAtivo(mudou = false) {
   definir({ cursor: { linha: l.number, coluna: sel - l.from + 1, selecionados: 0 } });
 }
 
-export function abrirAba(nome: string) {
+export function abrirAba(nome: string, noPasso = false) {
   const p = atual();
   if (!nome || !GP().acharArquivo(p, nome)) return false;
   // o diagrama abre no editor UML, não no editor de código (que gravaria texto por cima do JSON)
@@ -276,6 +293,7 @@ export function abrirAba(nome: string) {
     mostrarAba('Diagramas');
     return true;
   }
+  if (!noPasso) definir({ visao: 'codigo' });
   if (p.ativo === nome) return true;
   guardarEstadoAba();
   p.ativo = nome;
@@ -688,7 +706,7 @@ function trocarProjeto(novo: Projeto) {
   sincronizado();
   estados.clear();
   extras = [];
-  definir({ entrada: projeto.entrada || '' });
+  definir({ entrada: projeto.entrada || '', visao: 'codigo' });
   limparMemoria();
   limparTestes();
   carregarAtivo(true);
@@ -775,6 +793,7 @@ export async function novoArquivo() {
   guardarEstadoAba();
   GP().criarArquivo(projeto, nome, GP().ehDados(nome) ? '' : nivelInicial());
   delete projeto.temporario;
+  definir({ visao: 'codigo' });
   carregarAtivo();
   salvarAgora();
   ed.focar();
@@ -1165,6 +1184,7 @@ export async function pedirDica() {
 
 export function irPara(linha: number, coluna?: number, fim?: { linha: number; coluna: number }, arquivo?: string) {
   if (arquivo && !abrirAba(arquivo)) return;
+  definir({ visao: 'codigo' });
   ed.irPara(linha, coluna, fim);
 }
 
@@ -1174,7 +1194,7 @@ export function mostrarAba(nome: Aba) {
   const chave = semAcentos(nome) as Aba;
   if (!ABAS.includes(chave)) return;
   if (chave !== 'Exercicio' && ler().preferencias.painel !== chave) mudarPreferencias({ painel: chave });
-  definir({ painel: chave });
+  definir({ painel: chave, visao: 'painel' });
   if (chave === 'Diagramas') desenharDiagrama();
   if (chave === 'Terminal') abrirTerminal();
   if (chave === 'Mesa') void carregarMesa();
@@ -1562,7 +1582,7 @@ function mostrarPassoGuardado() {
   definir({ passoVisto: passo, passoAntes: n > 0 ? passoGuardado(passo.fim ? n - 1 : passoAntesDe(n)) ?? null : null });
   if (ler().painel === 'Fluxo') void carregarFluxo();
   const { linha, arquivo } = lugarDoPasso(passo);
-  if (arquivo && arquivo !== atual().ativo) abrirAba(arquivo);
+  if (arquivo && arquivo !== atual().ativo) abrirAba(arquivo, true);
   arquivoDestacado = arquivo || atual().ativo;
   if (!ler().avisoRastro.startsWith('O código mudou')) ed.destacarLinha(linha || null);
 }
@@ -1922,7 +1942,7 @@ export async function carregarMesa(mais = false) {
 /** Mostra no editor a linha que fez a mudança e anda até aquele passo. */
 export function irParaLinhaDaMesa(l: { passo: number; linha: number; arquivo: string }) {
   irParaPasso(l.passo);
-  if (l.arquivo && l.arquivo !== atual().ativo) abrirAba(l.arquivo);
+  if (l.arquivo && l.arquivo !== atual().ativo) abrirAba(l.arquivo, true);
   ed.destacarLinha(l.linha || null);
 }
 
@@ -2360,6 +2380,7 @@ async function adicionarAoProjeto(nome: string, texto: string) {
   } else GP().criarArquivo(projeto, n, texto);
   delete projeto.temporario;
   estados.delete(n);
+  definir({ visao: 'codigo' });
   carregarAtivo(true);
   salvarAgora();
   return true;
@@ -2419,6 +2440,28 @@ export async function traduzirPara(alvo: string) {
 export async function copiarTexto(texto: string, mensagem: string) {
   await copiar(texto);
   aviso(mensagem);
+}
+
+/** O que o relato de problema leva: tudo aparece na janela antes de sair (componentes/Problema.tsx). */
+export function dadosDoRelato(): Relato {
+  const s = ler();
+  const erro = s.caixaErro?.tipo === 'execucao' ? s.caixaErro.erro : s.diagnosticos.find((d) => d.severidade === 'erro');
+  return {
+    texto: '',
+    versao: s.versao,
+    onde: NATIVO ? 'no app de computador' : 'no navegador',
+    navegador: navigator.userAgent,
+    tela: `${window.innerWidth} x ${window.innerHeight}`,
+    erro: erro ? `${erro.codigo}: ${erro.mensagem}${erro.linha ? ` (linha ${erro.linha})` : ''}` : s.carga === 'falhou' ? s.erroCarga : '',
+    exercicio: s.exercicio?.id || s.exercicio?.titulo || '',
+    arquivo: s.ativo,
+    codigo: ed.texto(),
+  };
+}
+
+export function abrirRelato(endereco: string) {
+  if (NATIVO) void invoke('abrir_relato', { endereco }).catch(() => aviso('Não consegui abrir o navegador. Copie o texto do relato.', 6000));
+  else window.open(endereco, '_blank', 'noopener');
 }
 
 async function projetoDoLink() {
@@ -2502,6 +2545,7 @@ export async function abrirDoBanco(id: string) {
     const d = capitulos.flatMap((x) => x.exercicios).find((x) => x.id === id);
     if (!d) return false;
     abrirExercicio(d, 'banco');
+    esquecerExercicioDaUrl(id);
     lembrar(CHAVE_ABERTO, id);
     ed.focar();
     return true;
@@ -2509,6 +2553,21 @@ export async function abrirDoBanco(id: string) {
     aviso('Os exercícios não carregaram. Confira a internet e tente de novo.', 6000);
     return false;
   }
+}
+
+/** O endereço para de pedir o exercício que ele abriu (menos se for `menos`): recarregar não volta para trás. */
+function esquecerExercicioDaUrl(menos?: string) {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('exercicio') || url.searchParams.get('exercicio') === menos) return;
+  url.searchParams.delete('exercicio');
+  history.replaceState(null, '', url);
+}
+
+/** Copia o endereço que abre este exercício direto, para o professor mandar à turma. */
+export function copiarLinkDoExercicio(id: string) {
+  const url = new URL('./', location.href);
+  url.search = `?exercicio=${id}`;
+  void copiarTexto(url.href, 'Link do exercício copiado.');
 }
 
 /** Quem recarrega a página no meio de um exercício continua nele. */
@@ -2538,12 +2597,8 @@ export function fecharExercicio(silencioso = false) {
   limparTestes();
   extras = extras.filter((d) => !d.proibida);
   definir({ exercicio: null, exResultados: null, exUsos: [] });
-  if (ler().painel === 'Exercicio') definir({ painel: 'Saida' });
-  const url = new URL(location.href);
-  if (url.searchParams.has('exercicio')) {
-    url.searchParams.delete('exercicio');
-    history.replaceState(null, '', url);
-  }
+  if (ler().painel === 'Exercicio') definir({ painel: 'Saida', visao: 'codigo' });
+  esquecerExercicioDaUrl();
   if (!silencioso) {
     definir({ entrada: projeto.entrada || '' });
     carregarAtivo(true);
@@ -2574,6 +2629,8 @@ export async function testarExercicio() {
     const r = await execucao.chamar('testar', ed.texto(), exercicioAtual.dados.testes, Number(exercicioAtual.dados.limite_passos) || 0);
     const ok = r.filter((x: { passou: boolean }) => x.passou).length;
     definir({ exResultados: r });
+    // no telefone o resultado fica embaixo do enunciado
+    if (ehTelefone()) requestAnimationFrame(() => document.getElementById('exResumo')?.scrollIntoView({ block: 'start' }));
     if (exercicioAtual.dados.id && r.length && ok === r.length) banco.marcar(exercicioAtual.dados, 'feito');
     turma.registrar('teste');
     definirRodando(false, `Testes: ${ok} de ${r.length} passaram.`, ok === r.length ? 'bom' : 'ruim');
@@ -2606,6 +2663,8 @@ export function entregar(nome: string) {
 async function exercicioDaUrl() {
   const param = new URLSearchParams(location.search).get('exercicio');
   if (!param) return false;
+  // um exercício do banco: ?exercicio=algoritmos1/01_variaveis/01_troca, o link que o professor manda
+  if (/^[a-z0-9_]+\/[a-z0-9_]+\/[a-z0-9_]+$/.test(param) && (await abrirDoBanco(param))) return true;
   let url: URL;
   try {
     url = new URL(param, location.href);
@@ -2995,7 +3054,7 @@ export function alternarTema(e?: { clientX?: number; clientY?: number } | null) 
 // ===== começo ================================================================================
 
 const BOAS_VINDAS = `// Bem-vindo ao editor do Gandr! Tudo roda no seu navegador.
-// Executar (Ctrl+Enter) roda o programa; Passo a passo mostra a memória.
+// Executar${semTeclado() ? '' : ' (Ctrl+Enter)'} roda o programa; Passo a passo mostra a memória.
 
 funcao fatorial(n: inteiro): inteiro {
     se n <= 1 {
@@ -3045,6 +3104,8 @@ export async function comecar() {
   }
   const painel = ler().preferencias.painel as Aba;
   if (!veioDaUrl && ler().preferencias.lembrarPainel !== false && painel !== 'Saida' && painel !== 'Exercicio' && ABAS.includes(painel)) mostrarAba(painel);
+  // no telefone o programa vem primeiro; o painel de antes continua a um toque
+  if (!veioDaUrl) definir({ visao: 'codigo' });
   window.addEventListener('hashchange', () => void projetoDoLink());
   vigiarGuarda();
   void lembrarDeBaixar();

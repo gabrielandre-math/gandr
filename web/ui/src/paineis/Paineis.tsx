@@ -14,6 +14,7 @@ import { Terminal } from './Terminal';
 import { Testes } from './Testes';
 import { Exercicio } from './Exercicio';
 import { Protecao } from './comum';
+import { grupoDe } from '../componentes/BarraTelefone';
 import { Botao, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem } from '../componentes/ui';
 
 const ROTULOS: Record<Aba, string> = {
@@ -61,11 +62,13 @@ function Contagem({ aba }: { aba: Aba }) {
   return null;
 }
 
-export function Paineis() {
+export function Paineis({ telefone = false }: { telefone?: boolean }) {
   const painel = useEstado((s) => s.painel);
   const exercicio = useEstado((s) => s.exercicio);
   const visiveis = ABAS.filter((a) => a !== 'Exercicio' || exercicio);
   const atual = visiveis.includes(painel) ? painel : 'Saida';
+  // no telefone a barra de baixo troca de parte, e aqui ficam só as abas da mesma parte
+  const naFaixa = telefone ? grupoDe(atual) : visiveis;
 
   // Quando as abas não cabem na largura do painel, um menu no fim da faixa
   // mostra todas, e a aba aberta rola até aparecer.
@@ -84,15 +87,15 @@ export function Paineis() {
     ro.observe(el.parentElement!);
     for (const f of el.children) ro.observe(f);
     return () => ro.disconnect();
-  }, [visiveis.length]);
+  }, [naFaixa.length]);
   useLayoutEffect(() => {
     faixa.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [atual, cortada]);
 
   const teclas = (e: React.KeyboardEvent, a: Aba) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const i = visiveis.indexOf(a);
-    const prox = visiveis[(i + (e.key === 'ArrowRight' ? 1 : visiveis.length - 1)) % visiveis.length];
+    const i = naFaixa.indexOf(a);
+    const prox = naFaixa[(i + (e.key === 'ArrowRight' ? 1 : naFaixa.length - 1)) % naFaixa.length];
     c.mostrarAba(prox);
     requestAnimationFrame(() => document.getElementById(`aba${prox}`)?.focus());
     e.preventDefault();
@@ -102,9 +105,9 @@ export function Paineis() {
   return (
     <section className="paineis" aria-label="Painéis">
       <LayoutGroup id="paineis">
-        <div className="faixa-paineis">
+        <div className="faixa-paineis" data-sozinha={naFaixa.length === 1 || undefined}>
         <div className={`abas-paineis ${cortada ? 'cortada' : ''}`} role="tablist" aria-label="Painéis" ref={faixa}>
-          {visiveis.map((a) => {
+          {naFaixa.map((a) => {
             const ativa = a === atual;
             return (
               <button
@@ -113,7 +116,7 @@ export function Paineis() {
                 role="tab"
                 id={`aba${a}`}
                 aria-selected={ativa}
-                aria-controls={`painel${a}`}
+                aria-controls={ativa ? `painel${a}` : undefined}
                 tabIndex={ativa ? 0 : -1}
                 className={`aba-painel ${a === 'Exercicio' ? 'aba-exercicio' : ''}`}
                 onClick={() => c.mostrarAba(a)}
@@ -126,7 +129,7 @@ export function Paineis() {
             );
           })}
         </div>
-        {cortada && (
+        {cortada && !telefone && (
           <MenuRaiz>
             <Dica texto="Todos os painéis">
               <MenuGatilho asChild>

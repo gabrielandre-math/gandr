@@ -131,9 +131,13 @@ function Entrada({ painel }: { painel: React.RefObject<PanelImperativeHandle | n
   );
 }
 
-export function AreaEditor() {
+export function AreaEditor({ telefone = false }: { telefone?: boolean }) {
   const mostrarEntrada = useEstado((s) => s.preferencias.mostrarEntrada);
   const painelEntrada = useRef<PanelImperativeHandle | null>(null);
+  // no telefone a Entrada começa fechada: o leia() pergunta na Saída
+  useEffect(() => {
+    if (telefone) painelEntrada.current?.collapse();
+  }, [telefone]);
   return (
     <section className="area-editor" aria-label="Editor">
       <AbasArquivos />

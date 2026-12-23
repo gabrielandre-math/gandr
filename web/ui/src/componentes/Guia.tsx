@@ -7,6 +7,7 @@ import { useEstado, ler, type Estado } from '../estado';
 import * as c from '../controle';
 import { Botao } from './ui';
 import { teclaCtrl } from '../util';
+import { useTelefone } from '../telefone';
 
 interface Passo {
   alvo: string;
@@ -48,6 +49,28 @@ export const PASSOS: Passo[] = [
     titulo: 'Tudo num atalho',
     texto: `${teclaCtrl}+K procura qualquer comando: arquivos, exemplos, exercícios e este guia.`,
     feito: (s) => s.paleta,
+  },
+];
+
+/** No telefone são três passos, e os textos falam dos botões que estão na tela. */
+export const PASSOS_TELEFONE: Passo[] = [
+  {
+    alvo: '#btExecutar',
+    titulo: 'Rode o programa',
+    texto: 'O exemplo já está pronto. Toque em Executar.',
+    feito: rodouDeNovo,
+  },
+  {
+    alvo: '#irCodigo',
+    titulo: 'Mude e rode de novo',
+    texto: 'Volte para o Código, troque um texto entre aspas e toque em Executar outra vez.',
+    feito: rodouDeNovo,
+  },
+  {
+    alvo: '#btPasso',
+    titulo: 'Veja a memória mudando',
+    texto: 'Este botão grava cada linha do programa. Depois avance com as setas e veja as variáveis mudarem.',
+    feito: (s, inicio) => !!s.rastro && s.passo >= 2 && (s.rastro !== inicio.rastro || s.passo !== inicio.passo),
   },
 ];
 
@@ -98,8 +121,10 @@ export function Guia() {
   const guia = useEstado((s) => s.guia);
   const carga = useEstado((s) => s.carga);
   const reduzido = useReducedMotion();
+  const telefone = useTelefone();
+  const passos = telefone ? PASSOS_TELEFONE : PASSOS;
   const convite = guia === -1;
-  const passo = guia !== null && guia >= 0 ? PASSOS[guia] : null;
+  const passo = guia !== null && guia >= 0 ? passos[guia] ?? null : null;
   const alvo = convite ? '#btExecutar' : passo?.alvo ?? null;
   const caixa = useCaixa(guia === null ? null : alvo);
   const balao = useRef<HTMLDivElement>(null);
@@ -113,7 +138,7 @@ export function Guia() {
     const indice = guia;
     const parar = useEstado.subscribe((s) => {
       if (s.guia !== indice || !passo.feito(s, inicio)) return;
-      if (indice >= PASSOS.length - 1) c.fecharGuia(true);
+      if (indice >= passos.length - 1) c.fecharGuia(true);
       else useEstado.setState({ guia: indice + 1 });
     });
     setCutucar(false);
@@ -170,7 +195,7 @@ export function Guia() {
           {convite ? (
             <>
               <p className="guia-titulo">Primeira vez no Gandr?</p>
-              <p className="guia-texto" aria-live="polite">São cinco passos curtos, fazendo de verdade aqui no editor. Dá para sair a qualquer hora.</p>
+              <p className="guia-texto" aria-live="polite">São {telefone ? 'três' : 'cinco'} passos curtos, fazendo de verdade aqui no editor. Dá para sair a qualquer hora.</p>
               <div className="guia-acoes">
                 <Botao variante="fantasma" tamanho="p" id="guiaAgoraNao" onClick={() => c.fecharGuia(false)}>Agora não</Botao>
                 <Botao variante="primario" tamanho="p" id="guiaComecar" autoFocus onClick={c.abrirGuia}>Começar</Botao>
@@ -180,17 +205,17 @@ export function Guia() {
             passo && (
               <>
                 <div className="guia-topo">
-                  <span className="guia-contagem">{guia! + 1} de {PASSOS.length}</span>
+                  <span className="guia-contagem">{guia! + 1} de {passos.length}</span>
                   <button type="button" className="guia-sair" id="guiaSair" onClick={() => c.fecharGuia(false)}>Sair do guia</button>
                 </div>
                 <p className="guia-titulo">{passo.titulo}</p>
                 <p className="guia-texto" aria-live="polite">{passo.texto}</p>
                 <div className="guia-acoes">
                   <span className="guia-trilha" aria-hidden>
-                    {PASSOS.map((_, i) => <i key={i} className={i < guia! ? 'feito' : i === guia ? 'agora' : ''} />)}
+                    {passos.map((_, i) => <i key={i} className={i < guia! ? 'feito' : i === guia ? 'agora' : ''} />)}
                   </span>
-                  <button type="button" className="guia-pular" id="guiaProximo" onClick={() => (guia! >= PASSOS.length - 1 ? c.fecharGuia(true) : useEstado.setState({ guia: guia! + 1 }))}>
-                    {guia! >= PASSOS.length - 1 ? 'Concluir' : 'Pular este passo'}
+                  <button type="button" className="guia-pular" id="guiaProximo" onClick={() => (guia! >= passos.length - 1 ? c.fecharGuia(true) : useEstado.setState({ guia: guia! + 1 }))}>
+                    {guia! >= passos.length - 1 ? 'Concluir' : 'Pular este passo'}
                   </button>
                 </div>
               </>

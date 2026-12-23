@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Play, Footprints, Square, WandSparkles, BookOpen, Ellipsis, Sun, Moon, SlidersHorizontal, Search, FolderOpen, FilePlus,
-  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput, Users, ListChecks,
+  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput, Users, ListChecks, MessageSquareWarning,
 } from 'lucide-react';
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
 import { teclaCtrl } from '../util';
+import { useTelefone } from '../telefone';
 import { abrirAprender } from '../aprender/estado';
 import { prepararAprender } from '../aprender/Casca';
 import { Botao, BotaoIcone, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem, MenuSeparador, MenuSub, MenuRotulo } from './ui';
@@ -92,7 +93,67 @@ function MenuExemplos() {
   );
 }
 
+/** O alto da tela no telefone: o projeto, rodar, e o resto num menu só. */
+function TopoTelefone() {
+  const rodando = useEstado((s) => s.rodando);
+  const pronto = useEstado((s) => s.carga === 'pronto');
+  const tema = useEstado((s) => s.tema);
+  const exercicio = useEstado((s) => s.exercicio);
+  const emProva = useEstado((s) => s.prova !== null);
+  const emAtividade = useEstado((s) => s.atividade !== null);
+  return (
+    <header className="topo topo-telefone">
+      {!exercicio && <Logo />}
+      <MenuProjeto />
+      <div className="topo-meio" role="toolbar" aria-label="Rodar o programa">
+        <BotaoIcone rotulo="Passo a passo" id="btPasso" variante="secundario" icone={<Footprints size={18} />} disabled={rodando || !pronto} onClick={c.passoAPasso} />
+        {rodando ? (
+          <Botao variante="perigo" id="btParar" icone={<Square size={14} fill="currentColor" />} onClick={c.parar}>
+            Parar
+          </Botao>
+        ) : exercicio ? (
+          <>
+            <BotaoIcone rotulo="Executar" id="btExecutar" variante="secundario" icone={<Play size={16} fill="currentColor" />} disabled={!pronto} onClick={c.executar} />
+            <Botao variante="primario" id="btTestar" icone={<FlaskConical size={16} />} disabled={!pronto} onClick={c.testarExercicio}>
+              Testar
+            </Botao>
+          </>
+        ) : (
+          <Botao variante="primario" id="btExecutar" icone={<Play size={15} fill="currentColor" />} disabled={!pronto} onClick={c.executar}>
+            Executar
+          </Botao>
+        )}
+      </div>
+      <MenuRaiz>
+        <MenuGatilho asChild>
+          <Botao variante="fantasma" className="bt-icone" id="btMaisOpcoes" aria-label="Mais opções" icone={<Ellipsis size={20} />} />
+        </MenuGatilho>
+        <MenuConteudo alinhar="end">
+          {!emProva && <MenuItem icone={<GraduationCap size={17} />} aoEscolher={() => abrirAprender()}>Aprender</MenuItem>}
+          {!emProva && !emAtividade && <MenuItem icone={<ListChecks size={17} />} aoEscolher={() => abrirAprender('exercicios')}>Exercícios</MenuItem>}
+          {/* três menus um dentro do outro não cabem no telefone: a paleta já lista os exemplos */}
+          <MenuItem icone={<BookOpen size={17} />} aoEscolher={() => definir({ paleta: true, paletaBusca: 'exemplo' })}>Exemplos</MenuItem>
+          <MenuSeparador />
+          <MenuItem icone={<WandSparkles size={17} />} aoEscolher={c.formatar}>Formatar o código</MenuItem>
+          <MenuItem icone={<Share2 size={17} />} aoEscolher={() => definir({ dialogo: { tipo: 'compartilhar' } })}>Compartilhar por link</MenuItem>
+          <MenuItem icone={<Languages size={17} />} aoEscolher={() => definir({ dialogo: { tipo: 'traducao' } })}>Ver em Python, JavaScript ou Java</MenuItem>
+          <MenuItem icone={<Search size={17} />} aoEscolher={() => definir({ paleta: true })}>Procurar comandos</MenuItem>
+          <MenuSeparador />
+          <MenuItem icone={tema === 'escuro' ? <Sun size={17} /> : <Moon size={17} />} aoEscolher={c.alternarTema}>{tema === 'escuro' ? 'Tema claro' : 'Tema escuro'}</MenuItem>
+          <MenuItem icone={<SlidersHorizontal size={17} />} aoEscolher={() => definir({ dialogo: { tipo: 'preferencias' } })}>Preferências</MenuItem>
+          <MenuItem icone={<MessageSquareWarning size={17} />} aoEscolher={() => definir({ dialogo: { tipo: 'problema' } })}>Relatar um problema</MenuItem>
+        </MenuConteudo>
+      </MenuRaiz>
+      {rodando && <div className="progresso" aria-hidden><span /></div>}
+    </header>
+  );
+}
+
 export function Topo() {
+  return useTelefone() ? <TopoTelefone /> : <TopoLargo />;
+}
+
+function TopoLargo() {
   const rodando = useEstado((s) => s.rodando);
   const tema = useEstado((s) => s.tema);
   const carga = useEstado((s) => s.carga);
@@ -174,6 +235,7 @@ export function Topo() {
               {tema === 'escuro' ? 'Tema claro' : 'Tema escuro'}
             </MenuItem>
             <MenuItem icone={<SlidersHorizontal size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'preferencias' } })}>Preferências</MenuItem>
+            <MenuItem icone={<MessageSquareWarning size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'problema' } })}>Relatar um problema</MenuItem>
           </MenuConteudo>
         </MenuRaiz>
         <BotaoIcone rotulo={tema === 'escuro' ? 'Tema claro' : 'Tema escuro'} id="btTema" className="so-largo" onClick={c.alternarTema}
