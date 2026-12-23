@@ -274,6 +274,24 @@ pub(crate) fn frase_da_linha(linha: usize, fatos: &[String]) -> String {
     }
 }
 
+/// `escreveu "..."`, quando o programa escreveu algo.
+pub(crate) fn fato_da_saida(escrito: &str) -> Option<String> {
+    let escrito = escrito.trim_end_matches('\n');
+    if escrito.is_empty() {
+        return None;
+    }
+    let curto: String = escrito.chars().take(60).collect();
+    let reticencias = if escrito.chars().count() > 60 {
+        "…"
+    } else {
+        ""
+    };
+    Some(format!(
+        "escreveu \"{}{reticencias}\"",
+        curto.replace('\n', "⏎")
+    ))
+}
+
 /// O que mudou entre dois instantes seguidos: chamadas, retornos,
 /// variáveis e saída.
 pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Vec<String> {
@@ -318,22 +336,9 @@ pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Ve
         comparar(&qa[i].variaveis, &qd[i].variaveis, &mut fatos);
     }
     comparar(&antes.retrato.globais, &atual.retrato.globais, &mut fatos);
-    let escrito = saida
-        .get(antes.saida..atual.saida)
-        .unwrap_or("")
-        .trim_end_matches('\n');
-    if !escrito.is_empty() {
-        let curto: String = escrito.chars().take(60).collect();
-        let reticencias = if escrito.chars().count() > 60 {
-            "…"
-        } else {
-            ""
-        };
-        fatos.push(format!(
-            "escreveu \"{}{reticencias}\"",
-            curto.replace('\n', "⏎")
-        ));
-    }
+    fatos.extend(fato_da_saida(
+        saida.get(antes.saida..atual.saida).unwrap_or(""),
+    ));
     fatos
 }
 
@@ -352,6 +357,26 @@ fn variaveis_json(vs: &[(Txt, Visto)]) -> Json {
     )
 }
 
+fn nome_do_modulo(p: &Projeto, m: usize) -> String {
+    p.modulos
+        .get(m)
+        .map(|m| m.fonte.nome.clone())
+        .unwrap_or_default()
+}
+
+/// `estruturas`, quando o módulo é da biblioteca escrita em Gandr: o código
+/// dela não está no projeto do aluno.
+fn biblioteca_do_modulo(p: &Projeto, m: usize) -> Option<String> {
+    let m = p.modulos.get(m).filter(|m| crate::eh_modulo_embutido(m))?;
+    let nome = m.chave.trim_end_matches(".gandr");
+    Some(
+        nome.rsplit(|c: char| !c.is_alphanumeric() && c != '_')
+            .next()
+            .unwrap_or(nome)
+            .to_string(),
+    )
+}
+
 /// O retrato em JSON (o formato que o painel de memória lê).
 pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
     let quadros = Json::Lista(
@@ -359,16 +384,21 @@ pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
             .iter()
             .enumerate()
             .map(|(i, q)| {
-                let (_, linha, _) = localizar(p, q.trecho);
+                let (m, linha, _) = localizar(p, q.trecho);
                 let nome = if i == 0 {
                     "programa principal".to_string()
                 } else {
                     q.funcao.to_string()
                 };
-                Json::objeto()
+                let mut j = Json::objeto()
                     .com("funcao", nome)
                     .com("linha", linha)
-                    .com("variaveis", variaveis_json(&q.variaveis))
+                    .com("arquivo", nome_do_modulo(p, m))
+                    .com("variaveis", variaveis_json(&q.variaveis));
+                if let Some(b) = biblioteca_do_modulo(p, m) {
+                    j.inserir("biblioteca", b);
+                }
+                j
             })
             .collect(),
     );
@@ -415,18 +445,15 @@ pub fn passo_json(p: &Projeto, trecho: Span, saida: &str, explicacao: String, r:
     let mut j = Json::objeto()
         .com("linha", linha)
         .com("coluna", coluna)
-        .com(
-            "arquivo",
-            p.modulos
-                .get(m)
-                .map(|m| m.fonte.nome.clone())
-                .unwrap_or_default(),
-        )
+        .com("arquivo", nome_do_modulo(p, m))
         .com("explicacao", explicacao)
         .com("saida", saida)
         .com("quadros", quadros)
         .com("globais", globais)
         .com("montao", montao);
+    if let Some(b) = biblioteca_do_modulo(p, m) {
+        j.inserir("biblioteca", b);
+    }
     // Estruturas marcadas com `@visualizar`, já desenhadas.
     if let Some(ds) = crate::desenhos::desenhos_json(r) {
         j.inserir("desenhos", ds);

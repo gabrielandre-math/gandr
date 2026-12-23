@@ -20,8 +20,9 @@ use gandr_vm::{
     Alteracao, Captura, Contadores, Controle, ErroExec, Numeracao, Observador, Retrato, Vm,
 };
 
+use crate::mesa::Biblioteca;
 use crate::rastreio::{
-    explicar_entre, fatos_entre, frase_da_linha, localizar, ColetaGravada, Instante,
+    explicar_entre, fato_da_saida, fatos_entre, frase_da_linha, localizar, ColetaGravada, Instante,
 };
 use crate::{nova_vm, Projeto};
 use gandr_vm::diario::{Diario, Registrado};
@@ -162,6 +163,9 @@ impl Default for OpcoesViagem {
         }
     }
 }
+
+/// Até quantos passos de biblioteca se volta para contar o efeito de uma chamada.
+const LONGE: usize = 1000;
 
 /// Uma execução gravada para andar no tempo. `P` segura o projeto: um
 /// `&Projeto` no terminal, um `Rc<Projeto>` quando a viagem fica guardada
@@ -399,6 +403,53 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
             self.reexecutar(k.saturating_sub(atras.max(1)), k);
         }
         Some((self.da_janela(k - 1)?, self.da_janela(k)?))
+    }
+
+    /// O passo do código do aluno logo antes (ou logo depois) de `k`, sem os
+    /// de dentro da biblioteca escrita em Gandr.
+    pub fn vizinho_do_aluno(&self, b: &Biblioteca, k: usize, para_tras: bool) -> Option<usize> {
+        if para_tras {
+            (0..k.min(self.marcos.len()))
+                .rev()
+                .find(|&i| !b.contem(self.marcos[i].trecho))
+        } else {
+            (k + 1..self.marcos.len()).find(|&i| !b.contem(self.marcos[i].trecho))
+        }
+    }
+
+    /// Como [`Viagem::explicar`], mas um passo do aluno que vem depois de uma
+    /// chamada à biblioteca conta o efeito da chamada inteira.
+    /// Dentro da biblioteca, a linha não é dita: o aluno não vê aquele código.
+    /// `anterior` é o passo do aluno logo antes de `k`.
+    pub fn explicar_ao_aluno(&self, b: &Biblioteca, k: usize, anterior: Option<usize>) -> String {
+        let Some(m) = self.marcos.get(k) else {
+            return String::new();
+        };
+        let veio_da_biblioteca = k > 0 && b.contem(self.marcos[k - 1].trecho);
+        if !veio_da_biblioteca {
+            return self.explicar(k);
+        }
+        if b.contem(m.trecho) {
+            let t = self.explicar(k);
+            let fatos = t.split_once(": ").map_or(&*t, |(_, f)| f);
+            return format!("dentro da biblioteca: {fatos}");
+        }
+        let Some(a) = anterior else {
+            let (_, linha, _) = localizar(&self.projeto, m.trecho);
+            return format!("o programa começa na linha {linha}");
+        };
+        let (_, linha, _) = localizar(&self.projeto, self.marcos[a].trecho);
+        let mut fatos = Vec::new();
+        if k - a <= LONGE {
+            if let (Some(ra), Some(rk)) = (self.retrato(a), self.retrato(k)) {
+                fatos = b.mudou(&ra, &rk);
+            }
+        } else {
+            fatos.push("a chamada à biblioteca terminou".to_string());
+        }
+        let escrito = &self.saida[self.marcos[a].saida..self.marcos[k].saida];
+        fatos.extend(fato_da_saida(escrito));
+        frase_da_linha(linha, &fatos)
     }
 
     /// Explicação do que a linha do passo `k - 1` fez (como

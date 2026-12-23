@@ -253,13 +253,13 @@ type Anterior = Option<(Span, Vec<(String, Celula)>, usize)>;
 /// Onde começa cada módulo do projeto, se ele é da biblioteca embutida e as
 /// classes que a biblioteca exporta (as que o aluno não declarou de novo).
 #[derive(Clone)]
-struct Biblioteca {
+pub struct Biblioteca {
     inicios: Vec<(u32, bool)>,
     classes: Rc<BTreeSet<String>>,
 }
 
 impl Biblioteca {
-    fn do_projeto(p: &Projeto) -> Self {
+    pub fn do_projeto(p: &Projeto) -> Self {
         let mut inicios: Vec<(u32, bool)> = p
             .modulos
             .iter()
@@ -286,9 +286,29 @@ impl Biblioteca {
     }
 
     /// O trecho está num módulo da biblioteca?
-    fn contem(&self, s: Span) -> bool {
+    pub fn contem(&self, s: Span) -> bool {
         let i = self.inicios.partition_point(|&(b, _)| b <= s.inicio);
         i > 0 && self.inicios[i - 1].1
+    }
+
+    /// O que mudou entre dois retratos do código do aluno, com a biblioteca no
+    /// meio: `buffer agora vale FilaCircular[1]`.
+    pub fn mudou(&self, antes: &Retrato, agora: &Retrato) -> Vec<String> {
+        // dentro da função em que o aluno está, o nome dela não precisa vir antes da variável
+        let aqui = agora
+            .quadros
+            .iter()
+            .skip(1)
+            .rev()
+            .find(|q| !self.contem(q.trecho));
+        let aqui = aqui.map(|q| format!("{}.", q.funcao)).unwrap_or_default();
+        mudancas(&self.colunas(antes), &self.colunas(agora))
+            .into_iter()
+            .map(|(nome, c)| {
+                let nome = nome.strip_prefix(&aqui).unwrap_or(&nome);
+                format!("`{nome}` agora vale {}", c.texto)
+            })
+            .collect()
     }
 
     /// As colunas do retrato sem os quadros da biblioteca.
