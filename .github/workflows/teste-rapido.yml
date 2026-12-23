@@ -2,6 +2,7 @@ name: Teste do instalador (rascunho)
 on:
   push:
     branches: [instalador-windows-sp7yx2]
+    paths: [desktop/instalador/**, .github/workflows/teste-rapido.yml]
 permissions:
   contents: write
   actions: read
@@ -52,4 +53,4 @@ jobs:
           git config user.name gabrielandre-math
           git config user.email 60861872+gabrielandre-math@users.noreply.github.com
           mkdir -p rascunho && rm -rf rascunho/* && cp capturas/*.png rascunho/ 2>/dev/null || true
-          git add -f rascunho && git commit -qm "Capturas de rascunho [skip ci]" && git push -q
+          git add -f rascunho && git commit -qm "Capturas de rascunho [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
