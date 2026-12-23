@@ -1129,9 +1129,7 @@ pub fn corrigir_resposta(ex: &Exercicio, caminho: &Path) -> Correcao {
         .unwrap_or_default();
     let lido = std::fs::read(caminho).and_then(|b| {
         let hash = crate::prova::sha256(&b);
-        String::from_utf8(b)
-            .map(|t| (t, hash))
-            .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))
+        crate::decodificar(b).map(|t| (t, hash))
     });
     let (original, hash) = match lido {
         Ok((t, h)) => (t.replace("\r\n", "\n"), h),
@@ -1371,7 +1369,7 @@ fn nota_da_rubrica(criterios: &[ResultadoCriterio]) -> f64 {
 /// O código Gandr de uma resposta (traduzido, se veio de um dialeto), para a
 /// comparação de similaridade.
 pub fn codigo_gandr(caminho: &Path) -> Option<String> {
-    let texto = std::fs::read_to_string(caminho).ok()?.replace("\r\n", "\n");
+    let texto = crate::ler_programa(caminho).ok()?.replace("\r\n", "\n");
     let nome = caminho.file_name()?.to_string_lossy().to_string();
     match gandr_dialetos::dialeto_do_arquivo(&nome, &texto) {
         Some(d) => {
