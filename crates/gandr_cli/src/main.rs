@@ -189,7 +189,7 @@ fn resumo(diags: &[Diagnostico]) {
 }
 
 fn ler_arquivo(caminho: &str) -> Result<String, ExitCode> {
-    std::fs::read_to_string(caminho).map_err(|e| {
+    gandr_cli::ler_programa(std::path::Path::new(caminho)).map_err(|e| {
         eprintln!(
             "erro: não consegui abrir {caminho:?}: {}",
             gandr_diagnosticos::erro_sistema(&e)
