@@ -61,6 +61,11 @@ pub trait Seguidas {
     fn lote(&mut self) -> Option<Lote<'_>> {
         None
     }
+    /// Quem percorre segura numa [`crate::monte::Segura`] tudo o que guarda
+    /// fora da máquina: o monte pode coletar durante as chamadas.
+    fn livre(&self) -> bool {
+        false
+    }
 }
 
 /// O que fazer com o resultado de cada chamada num [`Lote`].
@@ -168,7 +173,10 @@ impl Vm {
                         && memoria::pilha_usada() <= self.limite_pilha_rust
                     {
                         let mut a = self.acelerador.take().expect("acelerador");
+                        // os resultados do lote nativo não passam pela guarda
+                        self.aninhamento += 1;
                         let resposta = a.seguidas(self, c, s, &mut args);
+                        self.aninhamento -= 1;
                         self.acelerador = Some(a);
                         self.invalidar_eventos();
                         match resposta? {
@@ -179,7 +187,11 @@ impl Vm {
                     }
                 }
             }
-            let v = self.chamar(f, &args)?;
+            let v = if s.livre() {
+                self.chamar_livre(f, &args)?
+            } else {
+                self.chamar(f, &args)?
+            };
             s.receber(v)?;
             args.clear();
             if !s.proximos(&mut args) {

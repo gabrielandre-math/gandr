@@ -1278,7 +1278,10 @@ fn servir_http(vm: &mut Vm, a: &[Valor]) -> Resultado<Valor> {
             ("remoto".into(), v_texto(&remoto)),
         ]);
         atendidas += 1;
-        let resposta = match vm.chamar(&tratador, &[req]) {
+        // o servidor roda até o fim do programa: o monte coleta entre os
+        // pedidos (a guarda segura o tratador e a resposta)
+        let laco = crate::Laco::novo(&[&tratador], &[]);
+        let resposta = match laco.chamar(vm, &tratador, &[req]) {
             Ok(v) => montar_resposta(&v),
             Err(e) => Err(e),
         };

@@ -778,6 +778,46 @@ struct Percurso<'a> {
     modo: Modo,
     r: Vec<Valor>,
     acc: Option<Valor>,
+    /// A função, os itens, o acumulado e os resultados que não são números:
+    /// o monte pode coletar durante as chamadas.
+    guarda: gandr_vm::monte::Segura,
+}
+
+/// Chamadas de funções do programa num laço de uma nativa com o monte livre
+/// para coletar: a guarda segura as funções, os itens percorridos e tudo o
+/// que as chamadas devolvem enquanto a nativa roda.
+pub(crate) struct Laco {
+    guarda: gandr_vm::monte::Segura,
+}
+
+impl Laco {
+    pub(crate) fn novo(funcoes: &[&Valor], itens: &[Valor]) -> Laco {
+        let mut vs = Vec::with_capacity(funcoes.len() + itens.len());
+        vs.extend(funcoes.iter().map(|f| (*f).clone()));
+        vs.extend(itens.iter().filter(|v| com_objetos(v)).cloned());
+        Laco {
+            guarda: gandr_vm::monte::Segura::novo(vs),
+        }
+    }
+
+    pub(crate) fn chamar(&self, vm: &mut Vm, f: &Valor, args: &[Valor]) -> Resultado<Valor> {
+        let v = vm.chamar_livre(f, args)?;
+        if com_objetos(&v) {
+            self.guarda.guardar(v.clone());
+        }
+        Ok(v)
+    }
+}
+
+/// Lugar do acumulado na guarda do percurso.
+const LUGAR_ACC: usize = 2;
+
+/// Um valor que pode segurar objetos do monte.
+fn com_objetos(v: &Valor) -> bool {
+    !matches!(
+        v,
+        Valor::Nulo | Valor::Inteiro(_) | Valor::Real(_) | Valor::Logico(_) | Valor::Texto(_)
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -806,15 +846,29 @@ impl gandr_vm::acelerador::Seguidas for Percurso<'_> {
 
     fn receber(&mut self, v: Valor) -> Resultado<()> {
         match self.modo {
-            Modo::Mapear => self.r.push(v),
+            Modo::Mapear => {
+                if com_objetos(&v) {
+                    self.guarda.guardar(v.clone());
+                }
+                self.r.push(v)
+            }
             Modo::Filtrar => {
                 if logico(v)? {
                     self.r.push(self.itens[self.i - 1].clone());
                 }
             }
-            Modo::Reduzir => self.acc = Some(v),
+            Modo::Reduzir => {
+                if com_objetos(&v) {
+                    self.guarda.trocar(LUGAR_ACC, v.clone());
+                }
+                self.acc = Some(v)
+            }
         }
         Ok(())
+    }
+
+    fn livre(&self) -> bool {
+        true
     }
 
     fn lote(&mut self) -> Option<gandr_vm::acelerador::Lote<'_>> {
@@ -840,7 +894,16 @@ fn percorrer(
     modo: Modo,
     acc: Option<Valor>,
 ) -> Resultado<(Vec<Valor>, Option<Valor>)> {
-    let itens = v.borrow().to_vec();
+    let copia = Valor::vetor(v.borrow().to_vec());
+    let guarda = gandr_vm::monte::Segura::novo(vec![
+        f.clone(),
+        copia.clone(),
+        acc.clone().unwrap_or(Valor::Nulo),
+    ]);
+    let Valor::Vetor(lista) = &copia else {
+        unreachable!("Valor::vetor dá um vetor")
+    };
+    let itens = lista.borrow();
     let r = match modo {
         Modo::Mapear => Vec::with_capacity(itens.len()),
         _ => Vec::new(),
@@ -851,6 +914,7 @@ fn percorrer(
         modo,
         r,
         acc,
+        guarda,
     };
     vm.chamar_seguidas(f, &mut p)?;
     Ok((p.r, p.acc))

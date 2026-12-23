@@ -997,6 +997,23 @@ impl Vm {
         r
     }
 
+    /// Como [`Vm::chamar`], mas o monte pode coletar durante a chamada:
+    /// quem chama promete que todo valor do programa que segura fora da
+    /// máquina está numa [`monte::Segura`] viva (a função, os argumentos, a
+    /// coleção que percorre e os resultados juntados até aqui).
+    pub fn chamar_livre(&mut self, f: &Valor, args: &[Valor]) -> Resultado<Valor> {
+        // um ponto seguro a cada chamada: funções curtas (ou compiladas)
+        // não chegam ao ponto seguro do interpretador
+        if self.aninhamento == 0 && self.monte.hora() {
+            let mut vs = Vec::with_capacity(args.len() + 1);
+            vs.push(f.clone());
+            vs.extend(args.iter().cloned());
+            let _segura = monte::Segura::novo(vs);
+            self.coletar_ciclos_com(false);
+        }
+        self.chamar_dentro(f, args)
+    }
+
     fn chamar_dentro(&mut self, f: &Valor, args: &[Valor]) -> Resultado<Valor> {
         let _marca = memoria::MarcaPilha::nova();
         if memoria::pilha_usada() > self.limite_pilha_rust {
