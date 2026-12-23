@@ -40,7 +40,12 @@ export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 90
   else subir('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', 'WebKitWebDriver', `--port=${driver}`], ambiente);
 
   const pedir = async (metodo, caminho, corpo) => {
-    const r = await fetch(`http://127.0.0.1:${driver}${caminho}`, { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+    const r = await fetch(`http://127.0.0.1:${driver}${caminho}`, {
+      method: metodo,
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      // um navegador travado falha o teste em vez de prender o trabalho
+      signal: AbortSignal.timeout(90000),
+    });
     const j = await r.json();
     if (j.value?.error) throw new Error(`${caminho}: ${j.value.error} ${j.value.message || ''}`);
     return j.value;

@@ -33,14 +33,16 @@ function confere(cond, mensagem, detalhe) {
   console.log(`FALHOU: ${mensagem}${detalhe === undefined ? '' : `\n  ${JSON.stringify(detalhe)}`}`);
 }
 
-/** Escreve num campo achado pelo texto do rótulo, como quem digita. */
-const escrever = (rotulo, valor) => nav.ate(`(rotulo, valor) => {
+/** Escreve num campo achado pelo texto do rótulo, como quem digita. Um campo que
+ * acabou de nascer pode voltar ao vazio: só conta quando o texto fica. */
+const escrever = (rotulo, valor) => nav.ate(`async (rotulo, valor) => {
   const l = [...document.querySelectorAll('label')].find((x) => x.textContent.trim().startsWith(rotulo));
   const i = l && l.querySelector('input');
   if (!i) return false;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, valor);
   i.dispatchEvent(new Event('input', { bubbles: true }));
-  return true;
+  await new Promise((r) => setTimeout(r, 80));
+  return i.isConnected && i.value === valor;
 }`, `o campo ${rotulo}`, 10000, rotulo, valor);
 const apertar = (texto) => nav.ate(`(texto) => {
   const b = [...document.querySelectorAll('button, a, label')].find((x) => x.textContent.trim().startsWith(texto) && !x.disabled);
