@@ -14,7 +14,7 @@
   <a href="https://github.com/gabrielandre-math/gandr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/gabrielandre-math/gandr/ci.yml?branch=main&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/vers%C3%A3o-1.0.0-1f5a43" alt="versão 1.0.0">
   <img src="https://img.shields.io/badge/roteiro-fases%200%20a%204%20conclu%C3%ADdas-1f5a43" alt="fases 0 a 4 do roteiro concluídas">
-  <img src="https://img.shields.io/badge/conformidade-766%20programas-1f5a43" alt="766 programas de conformidade">
+  <img src="https://img.shields.io/badge/conformidade-773%20programas-1f5a43" alt="773 programas de conformidade">
   <img src="https://img.shields.io/badge/Rust-est%C3%A1vel-1f5a43?logo=rust&logoColor=white" alt="Rust estável">
   <img src="https://img.shields.io/badge/licen%C3%A7a-a%20definir-lightgrey" alt="licença a definir">
 </p>
@@ -57,7 +57,7 @@ Se o aluno digitar `8,5` onde o programa pede um inteiro, o Gandr avisa e pergun
 
 | | |
 |---:|---|
-| **766** | programas de conformidade, cada um com a saída ou a mensagem de erro exata |
+| **773** | programas de conformidade, cada um com a saída ou a mensagem de erro exata |
 | **206** | códigos de erro, aviso e dica, cada um com explicação (`gandr explicar E2001`) |
 | **29** | capítulos no livro-texto, com 347 exemplos testados |
 | **120** | exercícios prontos para o corretor |
@@ -260,7 +260,7 @@ O que cada fase entregou e o que ainda difere da especificação está em [`docs
 - [Editor web](web/LEIA-ME.md): como montar o site, servir localmente e distribuir um exercício.
 - [App de computador](desktop/LEIA-ME.md): o mesmo editor com o núcleo nativo, pastas do computador e os instaladores.
 - [Editores](editores/LEIA-ME.md): VS Code, Neovim, Helix, Zed, JetBrains, Sublime Text e Emacs, com instalação e os comandos de publicação de cada pacote; [Linguist](docs/linguist.md): o que seria enviado para o GitHub reconhecer o Gandr.
-- [Conformidade](conformidade): 766 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
+- [Conformidade](conformidade): 773 programas com a saída e as mensagens esperadas, que funcionam como referência do comportamento da linguagem.
 - `gandr explicar --todos`: o catálogo de erros, direto no terminal.
 
 <details>

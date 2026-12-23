@@ -65,21 +65,21 @@ tem um nome e uma função; `afirmar` confere os valores.
 
 ```texto
 // conta.teste.gandr
-importar { teste, grupo } de testes
-importar { Conta } de "conta.gandr"
+importar { teste, grupo, afirmar } de testes;
+importar { Conta } de "conta.gandr";
 
-grupo("Conta", função() {
-    teste("depósito aumenta o saldo", função() {
-        var c = novo Conta()
-        c.depositar(50)
-        afirmar.igual(c.saldo, 50.0)
-    })
+grupo("Conta", funcao() {
+    teste("depósito aumenta o saldo", funcao() {
+        var c = novo Conta();
+        c.depositar(50);
+        afirmar.igual(c.saldo, 50.0);
+    });
 
-    teste("saque sem saldo falha", função() {
-        var c = novo Conta()
-        afirmar.lança(ErroDeValor, função() { c.sacar(10) })
-    })
-})
+    teste("saque sem saldo falha", funcao() {
+        var c = novo Conta();
+        afirmar.lanca(ErroDeValor, funcao() { c.sacar(10); });
+    });
+});
 ```
 
 ```texto

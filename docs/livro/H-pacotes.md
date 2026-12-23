@@ -46,25 +46,25 @@ pelo caminho entre aspas (sem a extensão, ou com ela).
 Arquivo `geometria.gandr`:
 
 ```texto
-exportar const PI = 3.14159
+exportar const PI = 3.14159;
 
-exportar função áreaDoCírculo(raio: real): real {
-    retorna PI * raio * raio
+exportar funcao areaDoCirculo(raio: real): real {
+    retorna PI * raio * raio;
 }
 
-função auxiliar(): inteiro {      // não exportada: só existe aqui dentro
-    retorna 42
+funcao auxiliar(): inteiro {      // não exportada: só existe aqui dentro
+    retorna 42;
 }
 ```
 
 Arquivo `principal.gandr`, na mesma pasta:
 
 ```texto
-importar { áreaDoCírculo } de "geometria"
-importar tudo como geo de "geometria"
+importar { areaDoCirculo } de "geometria";
+importar tudo como geo de "geometria";
 
-escreva(áreaDoCírculo(2.0))
-escreva(geo.PI)
+escreva(areaDoCirculo(2.0));
+escreva(geo.PI);
 ```
 
 `gandr principal.gandr` carrega `geometria.gandr` uma vez só, mesmo que vários
@@ -121,16 +121,16 @@ em texto, HTML e JSON, modelos de página, arquivos estáticos, formulários e
 sessões. Um servidor mínimo:
 
 ```texto
-importar { Aplicação, Requisição, Resposta, json, textoSimples } de "web"
+importar { Aplicacao, Requisicao, Resposta, json, textoSimples } de "web";
 
-var app = novo Aplicação()
-app.obter("/", req => textoSimples("Olá, mundo!"))
-app.obter("/api/soma", função(req: Requisição): Resposta {
-    var a = inteiro(req.valorDaConsulta("a", "0"))
-    var b = inteiro(req.valorDaConsulta("b", "0"))
-    retorna json({"a": a, "b": b, "soma": a + b})
-})
-app.ouvir(8080)
+var app = novo Aplicacao();
+app.obter("/", req => textoSimples("Olá, mundo!"));
+app.obter("/api/soma", funcao(req: Requisicao): Resposta {
+    var a = inteiro(req.valorDaConsulta("a", "0"));
+    var b = inteiro(req.valorDaConsulta("b", "0"));
+    retorna json({"a": a, "b": b, "soma": a + b});
+});
+app.ouvir(8080);
 ```
 
 O exemplo completo (uma lista de tarefas com formulários e sessão) está em
