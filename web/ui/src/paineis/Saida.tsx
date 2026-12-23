@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Download, Eraser, Search, Send, Terminal, X } f
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { baixar, teclaCtrl } from '../util';
+import { semTeclado } from '../telefone';
 import { NATIVO, salvarPartes } from '../nativo';
 import { geometria, LINHAS_DA_FIGURA, type BufferSaida } from '../terminal';
 import { Botao, BotaoIcone } from '../componentes/ui';
@@ -44,6 +45,8 @@ function PerguntaLeia() {
           id="campoLeia"
           ref={campo}
           autoComplete="off"
+          autoCapitalize="off"
+          enterKeyHint="send"
           spellCheck={false}
           value={valor}
           onChange={(e) => setValor(e.target.value)}
@@ -401,7 +404,7 @@ export function Saida() {
               <div className="rolagem">
                 <Vazio icone={<Terminal size={22} />} titulo="Nada escrito ainda">
                   <p>
-                    Rode o programa com <kbd>{teclaCtrl}</kbd> <kbd>Enter</kbd>. O que ele escrever aparece aqui, e o <code>leia()</code> pergunta aqui quando a entrada acaba.
+                    {semTeclado() ? <>Toque em Executar para rodar o programa.</> : <>Rode o programa com <kbd>{teclaCtrl}</kbd> <kbd>Enter</kbd>.</>} O que ele escrever aparece aqui, e o <code>leia()</code> pergunta aqui quando a entrada acaba.
                   </p>
                 </Vazio>
               </div>

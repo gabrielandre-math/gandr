@@ -386,6 +386,7 @@ export type Dialogo =
   | { tipo: 'traducao' }
   | { tipo: 'preferencias'; secao?: string }
   | { tipo: 'aluno' }
+  | { tipo: 'problema' }
   | { tipo: 'assinatura'; posicao: { line: number; character: number }; texto: string }
   | null;
 
@@ -398,8 +399,14 @@ export interface Confirmacao {
 }
 
 export interface Estado {
+  /** No telefone: o que ocupa a tela, o código ou o painel aberto. */
+  visao: 'codigo' | 'painel';
+  /** O cursor está no código (no telefone, o teclado está aberto). */
+  noCodigo: boolean;
   carga: 'carregando' | 'pronto' | 'falhou';
   erroCarga: string;
+  /** Quanto do Gandr já baixou, de 0 a 100 (null: ainda não começou). */
+  baixado: number | null;
   versao: string;
 
   projetoNome: string;
@@ -491,6 +498,8 @@ export interface Estado {
   dialogo: Dialogo;
   confirmacao: Confirmacao | null;
   paleta: boolean;
+  /** Com o que a paleta abre escrita (o menu Exemplos do telefone). */
+  paletaBusca: string;
   /** Estrutura do arquivo ou símbolos do projeto (null: fechado). */
   simbolos: 'arquivo' | 'projeto' | null;
   /** Guia de primeiros passos: null fechado, -1 convite, 0 a 4 o passo atual. */
@@ -556,6 +565,9 @@ function lerObservar(): string[] {
 }
 
 export const useEstado = create<Estado>(() => ({
+  baixado: null,
+  visao: 'codigo',
+  noCodigo: false,
   carga: 'carregando',
   erroCarga: '',
   versao: '',
@@ -636,6 +648,7 @@ export const useEstado = create<Estado>(() => ({
   dialogo: null,
   confirmacao: null,
   paleta: false,
+  paletaBusca: '',
   simbolos: null,
   guia: null,
   iaProvedores: [],

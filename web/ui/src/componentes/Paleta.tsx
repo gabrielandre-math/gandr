@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History, ListChecks } from 'lucide-react';
+import { Play, Footprints, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History, ListChecks, MessageSquareWarning } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -42,7 +42,12 @@ export function Paleta() {
   const pref = useEstado((s) => s.preferencias);
   const ia = useEstado((s) => iaDisponivel(s));
   const topicos = useTopicosAprender(aberta);
-  const fechar = () => definir({ paleta: false });
+  const pedida = useEstado((s) => s.paletaBusca);
+  const [busca, setBusca] = useState('');
+  useEffect(() => {
+    if (aberta) setBusca(pedida);
+  }, [aberta, pedida]);
+  const fechar = () => definir({ paleta: false, paletaBusca: '' });
   const fazer = (f: () => unknown) => () => {
     fechar();
     // espera a paleta fechar para o foco voltar ao editor antes da ação
@@ -59,7 +64,7 @@ export function Paleta() {
   );
 
   return (
-    <D.Root open={aberta} onOpenChange={(v) => definir({ paleta: v })}>
+    <D.Root open={aberta} onOpenChange={(v) => (v ? definir({ paleta: true }) : fechar())}>
       <D.Portal>
         <D.Overlay className="fundo-janela fundo-paleta" />
         <D.Content className="paleta" aria-label="Paleta de comandos">
@@ -68,7 +73,7 @@ export function Paleta() {
           <Command label="Comandos" loop>
             <div className="paleta-busca">
               <Search size={16} aria-hidden />
-              <Command.Input placeholder="O que você quer fazer?" autoFocus />
+              <Command.Input placeholder="O que você quer fazer?" autoFocus value={busca} onValueChange={setBusca} />
               <kbd>Esc</kbd>
             </div>
             <Command.List className="paleta-lista">
@@ -147,6 +152,7 @@ export function Paleta() {
                 <Item valor="barra só ícones" icone={<PanelTop size={15} />} onSelect={fazer(() => c.mudarPreferencias({ barraSoIcones: !pref.barraSoIcones }))}>
                   {pref.barraSoIcones ? 'Mostrar os nomes nos botões de cima' : 'Botões de cima só com ícones'}
                 </Item>
+                <Item valor="relatar problema erro defeito bug ajuda contato" icone={<MessageSquareWarning size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'problema' } }))}>Relatar um problema</Item>
                 <Item valor="animar digitação animação letras cursor flow" icone={<Keyboard size={15} />} onSelect={fazer(() => c.mudarPreferencias({ animarDigitacao: !pref.animarDigitacao }))}>
                   {pref.animarDigitacao ? 'Desligar a animação ao digitar' : 'Ligar a animação ao digitar'}
                 </Item>

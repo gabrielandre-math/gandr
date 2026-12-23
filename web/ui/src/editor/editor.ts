@@ -7,9 +7,9 @@
 import { EditorState, StateEffect, StateField, RangeSet, RangeSetBuilder, type Extension, type Text } from '@codemirror/state';
 import {
   EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
-  rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, gutter, GutterMarker, showPanel, type Panel, type ViewUpdate, type DecorationSet,
+  rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, gutter, GutterMarker, showPanel, runScopeHandlers, tooltips, type Panel, type ViewUpdate, type DecorationSet,
 } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, undo } from '@codemirror/commands';
 import { indentOnInput, bracketMatching, foldGutter, foldKeymap, indentUnit } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
@@ -21,7 +21,8 @@ import { teclas } from './teclas';
 import { acoesDoEditor, aplicarEdicao, calhaDasCorrecoes, recursos, trocasDaEdicao, type ModoAcoes } from './recursos';
 import { acoesDoProjeto, projeto, type ModoHierarquia } from './projeto';
 import { ancorar, explicarNaSelecao, type Flutuante } from './selecao';
-import { ler, type Diagnostico } from '../estado';
+import { definir, ler, type Diagnostico } from '../estado';
+import { ehTelefone } from '../telefone';
 
 export interface Ganchos {
   aoMudar: (texto: string) => void;
@@ -457,8 +458,17 @@ function extensoes(): Extension[] {
     digitacao(),
     frases,
     EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', 'aria-description': 'Tab recua o código. Esc e depois Tab sai do editor.', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
+    // os balões cabem no que sobra da tela com o teclado do celular aberto
+    tooltips({ tooltipSpace: espacoDosBaloes }),
     avisarMudancas(),
   ];
+}
+
+function espacoDosBaloes() {
+  const v = window.visualViewport;
+  const base = document.querySelector('.teclas-codigo')?.getBoundingClientRect().top;
+  const fim = v ? v.offsetTop + v.height : window.innerHeight;
+  return { top: v?.offsetTop ?? 0, left: v?.offsetLeft ?? 0, right: (v?.offsetLeft ?? 0) + (v?.width ?? window.innerWidth), bottom: base ? Math.min(base, fim) : fim };
 }
 
 function avisarMudancas(): Extension {
@@ -466,6 +476,7 @@ function avisarMudancas(): Extension {
     if (!ganchos) return;
     if (u.docChanged) ganchos.aoMudar(u.state.doc.toString());
     if (u.startState.field(campoParadas, false) !== u.state.field(campoParadas, false)) ganchos.aoMudarParadas?.();
+    if (u.focusChanged) definir({ noCodigo: u.view.hasFocus });
     if (u.docChanged || u.selectionSet || u.focusChanged) {
       const sel = u.state.selection.main;
       const l = u.state.doc.lineAt(sel.head);
@@ -564,7 +575,7 @@ export function irPara(linha: number, coluna?: number, fim?: { linha: number; co
   const ini = indiceDe(doc, linha, coluna || 1);
   const ate = fim ? Math.max(ini, indiceDe(doc, fim.linha, fim.coluna)) : ini;
   view.dispatch({ selection: { anchor: ini, head: ate }, effects: EditorView.scrollIntoView(ini, { y: 'center' }) });
-  view.focus();
+  focar();
 }
 
 export function destacarLinha(linha: number | null) {
@@ -659,8 +670,32 @@ export function mostrarDiagnosticos(ds: Diagnostico[]) {
   view.dispatch({ ...tr, effects: [...(Array.isArray(tr.effects) ? tr.effects : tr.effects ? [tr.effects] : []), marcasEfeito.of([...porLinha.values()])] });
 }
 
+/** Põe o cursor no código. No telefone não: abriria o teclado em cima do que a pessoa está lendo. */
 export function focar() {
-  view?.focus();
+  if (!ehTelefone()) view?.focus();
+}
+
+/** Escreve um sinal no cursor como se viesse do teclado: fecha os pares e pede as sugestões. */
+export function digitar(sinal: string) {
+  if (!view) return;
+  const v = view;
+  v.focus();
+  const { from, to } = v.state.selection.main;
+  const inserir = () => v.state.update(v.state.replaceSelection(sinal), { userEvent: 'input.type', scrollIntoView: true });
+  if (!v.state.facet(EditorView.inputHandler).some((f) => f(v, from, to, sinal, inserir))) v.dispatch(inserir());
+}
+
+/** Aperta uma tecla que o teclado do celular não tem (Tab, setas), com os atalhos do editor valendo. */
+export function apertar(tecla: string) {
+  if (!view) return;
+  view.focus();
+  runScopeHandlers(view, new KeyboardEvent('keydown', { key: tecla, bubbles: true, cancelable: true }), 'editor');
+}
+
+export function desfazer() {
+  if (!view) return;
+  view.focus();
+  undo(view);
 }
 
 /** Shift+F12: todos os usos do nome sob o cursor, no painel de baixo. */

@@ -1,7 +1,7 @@
 // Rodapé: verificação, problema da linha do cursor, posição e versão.
 import { motion, AnimatePresence } from 'motion/react';
 import { CircleCheck, CircleAlert, TriangleAlert, Info, LoaderCircle } from 'lucide-react';
-import { useEstado } from '../estado';
+import { definir, useEstado } from '../estado';
 import * as c from '../controle';
 import { BotaoIa } from '../paineis/RespostaIa';
 import { ComCodigo } from '../paineis/comum';
@@ -15,6 +15,7 @@ export function Rodape() {
   const parou = useEstado((s) => s.verificacao.tom === 'bom' && s.diagnosticos.some((d) => d.severidade === 'erro'));
   const v = parou ? { texto: 'parou com um erro', tom: 'ruim' as const } : verificacao;
   const carga = useEstado((s) => s.carga);
+  const baixado = useEstado((s) => s.baixado);
   const problema = useEstado((s) => s.problemaDaLinha);
   const cursor = useEstado((s) => s.cursor);
   const versao = useEstado((s) => s.versao);
@@ -26,9 +27,11 @@ export function Rodape() {
         {carga === 'carregando' ? <LoaderCircle size={13} className="girando" /> : v.tom === 'bom' ? <CircleCheck size={13} /> : v.tom === 'ruim' ? <CircleAlert size={13} /> : null}
         <AnimatePresence mode="wait" initial={false}>
           <motion.span key={v.texto || carga} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
-            {carga === 'carregando' ? 'Carregando o Gandr...' : v.texto}
+            {carga === 'carregando' ? 'Carregando o Gandr' : v.texto}
           </motion.span>
         </AnimatePresence>
+        {/* sem leitor de tela em cima: falaria a cada número */}
+        {carga === 'carregando' && baixado !== null && baixado < 100 && <span id="quantoBaixou" aria-hidden>{baixado}%</span>}
       </span>
       <div id="problemaDaLinha" className="problema-da-linha" aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
@@ -56,6 +59,7 @@ export function Rodape() {
       </span>
       {cursor.selecionados > 0 && <BotaoIa id="btIaTrecho" aoClicar={() => void c.explicarTrechoComIa()}>Explicar trecho</BotaoIa>}
       {semInternet && <span id="semInternet" className="versao" title="O editor funciona sem internet. Só a ajuda da IA e a turma precisam dela.">sem internet</span>}
+      <button type="button" className="relatar" id="btRelatar" onClick={() => definir({ dialogo: { tipo: 'problema' } })}>Relatar um problema</button>
       {versao && <span className="versao">gandr {versao}</span>}
     </footer>
   );

@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { CircleAlert, Lightbulb } from 'lucide-react';
-import { useEstado, type CaixaDeErro, type Diagnostico } from '../estado';
+import { definir, useEstado, type CaixaDeErro, type Diagnostico } from '../estado';
 import * as c from '../controle';
 import { GD, type Trecho } from '../legado';
 import { BotaoIa } from './RespostaIa';
@@ -124,6 +124,9 @@ export class Protecao extends Component<{ nome: string; children: ReactNode }, {
           <p className="nota">{this.state.erro.message}</p>
           <button type="button" className="bt bt-p" onClick={() => this.setState({ erro: null })}>
             Tentar de novo
+          </button>{' '}
+          <button type="button" className="bt bt-p" onClick={() => definir({ dialogo: { tipo: 'problema' } })}>
+            Relatar o problema
           </button>
         </div>
       </div>

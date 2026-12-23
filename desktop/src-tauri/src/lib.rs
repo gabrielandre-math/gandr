@@ -406,6 +406,16 @@ fn versao_nova_abrir() -> Result<(), String> {
     chatgpt::abrir_no_navegador(versao::PAGINA)
 }
 
+/// Abre no navegador do sistema a página de relatos do Gandr, já preenchida
+/// (web/ui/src/relato.ts). Qualquer outro endereço é recusado.
+#[tauri::command]
+fn abrir_relato(endereco: String) -> Result<(), String> {
+    if !endereco.starts_with("https://github.com/gabrielandre-math/gandr/issues/new?") {
+        return Err("endereço recusado".into());
+    }
+    chatgpt::abrir_no_navegador(&endereco)
+}
+
 pub fn rodar() {
     let construtor = tauri::Builder::default();
     #[cfg(feature = "e2e")]
@@ -473,6 +483,7 @@ pub fn rodar() {
             ia_claude_code_estado,
             versao_nova,
             versao_nova_abrir,
+            abrir_relato,
             painel_conectar,
             painel_estado,
             painel_desconectar,

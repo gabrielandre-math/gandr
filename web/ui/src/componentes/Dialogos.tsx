@@ -15,6 +15,7 @@ import { nomeDeArquivo } from '../util';
 import { comparar, contar, ladoALado, type LinhaLado } from '../diferenca';
 import type { Versao } from '../historico';
 import { Botao, BotaoIcone, Escolha } from './ui';
+import { DialogoProblema } from './Problema';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
 import { marcaDoProvedor } from '../marcas/ia';
@@ -29,7 +30,7 @@ function useUltimo<T>(v: T | null | undefined): T | null {
 
 const fechar = () => definir({ dialogo: null });
 
-function Janela({ aberta, aoFechar, titulo, descricao, largura = 'm', id, children }: { aberta: boolean; aoFechar: () => void; titulo: string; descricao?: ReactNode; largura?: 'p' | 'm' | 'g' | 'xg'; id?: string; children: ReactNode }) {
+export function Janela({ aberta, aoFechar, titulo, descricao, largura = 'm', id, children }: { aberta: boolean; aoFechar: () => void; titulo: string; descricao?: ReactNode; largura?: 'p' | 'm' | 'g' | 'xg'; id?: string; children: ReactNode }) {
   return (
     <D.Root open={aberta} onOpenChange={(v) => !v && aoFechar()}>
       <D.Portal>
@@ -202,7 +203,7 @@ function DialogoProjetos() {
 
 // ----- compartilhar -----------------------------------------------------------------------
 
-function BotaoCopiar({ texto, mensagem, rotulo, id }: { texto: string; mensagem: string; rotulo: string; id?: string }) {
+export function BotaoCopiar({ texto, mensagem, rotulo, id, variante = 'primario' }: { texto: string; mensagem: string; rotulo: string; id?: string; variante?: 'primario' | 'secundario' }) {
   const [feito, setFeito] = useState(false);
   useEffect(() => {
     if (!feito) return;
@@ -210,7 +211,7 @@ function BotaoCopiar({ texto, mensagem, rotulo, id }: { texto: string; mensagem:
     return () => clearTimeout(t);
   }, [feito]);
   return (
-    <Botao variante="primario" id={id} disabled={!texto} onClick={async () => { await c.copiarTexto(texto, mensagem); setFeito(true); }} icone={
+    <Botao variante={variante} id={id} disabled={!texto} onClick={async () => { await c.copiarTexto(texto, mensagem); setFeito(true); }} icone={
       <AnimatePresence mode="wait" initial={false}>
         <motion.span key={feito ? 's' : 'n'} className="icone-troca" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ duration: 0.14 }}>
           {feito ? <Check size={15} /> : <Copy size={15} />}
@@ -263,6 +264,9 @@ function DialogoCompartilhar() {
       <p id="tamanhoLink" className="nota">{r?.nota ?? 'Gerando o link...'}</p>
       <footer className="acoes-janela">
         <Botao variante="fantasma" onClick={fechar}>Fechar</Botao>
+        {typeof navigator.share === 'function' && r?.link && (
+          <Botao id="btEnviarLink" onClick={() => void navigator.share({ title: ativo, url: r.link }).catch(() => {})}>Enviar</Botao>
+        )}
         <BotaoCopiar id="btCopiarLink" texto={r?.link ?? ''} mensagem="Link copiado." rotulo="Copiar link" />
       </footer>
     </Janela>
@@ -1304,6 +1308,7 @@ export function Dialogos() {
       <DialogoTraducao />
       <DialogoPreferencias />
       <DialogoAluno />
+      <DialogoProblema />
       <DialogoAssinatura />
       <DialogoConfirmar />
     </>

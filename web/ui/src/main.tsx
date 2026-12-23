@@ -1,3 +1,4 @@
+import './antigos';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/fira-code/wght.css';
@@ -10,6 +11,8 @@ import '@fontsource-variable/ibm-plex-sans/wght.css';
 import './estilo.css';
 import { App } from './App';
 import { ligarSemInternet } from './offline';
+import { semZoomSozinho } from './telefone';
 
+semZoomSozinho();
 createRoot(document.getElementById('raiz')!).render(<App />);
 ligarSemInternet();
