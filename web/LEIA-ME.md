@@ -418,6 +418,29 @@ som toca uma frase curta com ele. As duas chaves e a troca de som também estão
 na paleta de comandos (Ctrl+K). O código está em `web/ui/src/editor/digitacao.ts`, e o
 teste em `web/testes/digitacao.mjs`.
 
+### As teclas
+
+O editor segue o VS Code e o Rider; onde os dois diferem, vale o que está aqui.
+
+- **Enter** aceita a sugestão escolhida se ela muda o texto; com a palavra já
+  inteira (`faca`, `entao`, uma variável), só quebra a linha. No meio de um
+  comentário continua o comentário, no meio de um texto divide em dois com `+`,
+  e `/**` abre o bloco de documentação.
+- **Tab** aceita a sugestão, anda pelos campos de um trecho, vai para o recuo do
+  bloco no começo da linha, sai de `)`, `]` e das aspas e, no resto, anda até a
+  próxima coluna. Com seleção, recua as linhas. **Esc e depois Tab** sai do
+  editor, para quem usa só o teclado.
+- **Fechos**: digitar `)`, `]`, `}` ou a aspa que já está ali passa por cima. O
+  editor conta os pares: quando falta um, ele entra. A `}` da linha de baixo
+  também conta, como no Visual Studio.
+- **`;`** dentro dos parênteses de uma chamada vai para o fim da linha; Ctrl+Z
+  devolve para onde foi digitado.
+- **Ctrl+.** (Cmd+. no Mac) ou Alt+Enter abre as correções da linha.
+- **Ctrl+Z** volta palavra por palavra.
+
+O código está em `web/ui/src/editor/teclas.ts` e `lexico.ts`, o teste em
+`web/testes/teclas.mjs`, e as correções em `crates/gandr_cli/src/lsp/consertos.rs`.
+
 ## Exercícios
 
 Um exercício é um arquivo JSON neste formato:

@@ -7,7 +7,7 @@ import { baixar, teclaCtrl } from '../util';
 import { NATIVO, salvarPartes } from '../nativo';
 import { geometria, LINHAS_DA_FIGURA, type BufferSaida } from '../terminal';
 import { Botao, BotaoIcone } from '../componentes/ui';
-import { CaixaErro, Figura, Vazio } from './comum';
+import { CaixaErro, ComCodigo, Figura, LinkLinha, Vazio } from './comum';
 
 function PerguntaLeia() {
   const [valor, setValor] = useState('');
@@ -343,6 +343,8 @@ export function Saida() {
   const pedindo = useEstado((s) => s.pedindoEntrada);
   const id = useEstado((s) => s.execucaoId);
   const rodando = useEstado((s) => s.rodando);
+  const antiga = useEstado((s) => s.saidaAntiga);
+  const avisos = useEstado((s) => s.saidaAvisos);
   const [buscando, setBuscando] = useState(false);
   const [achado, setAchado] = useState<{ linha: number; vez: number; busca: string } | null>(null);
   const buffer = c.saidaDoPrograma;
@@ -364,6 +366,11 @@ export function Saida() {
       <div className="barra-painel">
         <span className="barra-titulo">Saída do programa</span>
         {!semTexto && buffer.linhas > 1 && <span className="contagem-saida">{buffer.linhas.toLocaleString('pt-BR')} linhas</span>}
+        {antiga && !semTexto && !rodando && (
+          <span className="saida-antiga" role="status" title={`O código mudou depois desta execução. ${teclaCtrl}+Enter roda a versão atual.`}>
+            de antes da última mudança no código
+          </span>
+        )}
         <span className="espaco" />
         <BotaoIcone rotulo="Procurar na saída" teclas={[teclaCtrl, 'F']} id="btBuscarSaida" icone={<Search size={15} />} onClick={() => setBuscando((v) => !v)} disabled={semTexto} />
         <BotaoIcone rotulo="Salvar a saída em arquivo" id="btSalvarSaida" icone={<Download size={15} />} onClick={salvarSaida} disabled={semTexto} />
@@ -401,12 +408,27 @@ export function Saida() {
             )
           ) : null
         ) : (
-          <motion.div className="terminal-saida" key={id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+          <motion.div className={`terminal-saida${antiga && !rodando ? ' antiga' : ''}`} key={id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
             <TerminalVirtual buffer={buffer} rodando={rodando} irPara={achado} busca={achado?.busca || ''} />
           </motion.div>
         )}
       </div>
       <AnimatePresence>{pedindo && <PerguntaLeia key="leia" />}</AnimatePresence>
+      {avisos.length > 0 && !rodando && !antiga && (
+        <div className="sem-efeito" role="note">
+          {avisos.map((d) => (
+            <p key={`${d.arquivo}:${d.linha}`}>
+              <LinkLinha linha={d.linha!} coluna={d.coluna} arquivo={d.arquivo}>{`Linha ${d.linha}`}</LinkLinha>
+              <span>
+                calcula um valor e não mostra. {d.sugestao && <ComCodigo texto={d.sugestao[0].toUpperCase() + d.sugestao.slice(1)} />}
+              </span>
+              <button type="button" className="bt bt-fantasma bt-p" onClick={() => c.corrigirNaLinha(d)}>
+                <span className="bt-texto">Corrigir</span>
+              </button>
+            </p>
+          ))}
+        </div>
+      )}
       <div id="erroExecucao" className={caixa ? 'erro-saida' : undefined}>
         {caixa && <CaixaErro caixa={caixa} />}
       </div>

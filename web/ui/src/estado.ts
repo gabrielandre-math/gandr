@@ -423,6 +423,10 @@ export interface Estado {
   situacao: { texto: string; tom: '' | 'bom' | 'ruim' };
   /** Muda quando a saída do programa (controle.saidaDoPrograma) muda. */
   saidaVersao: number;
+  /** O código mudou depois da execução que escreveu a saída mostrada. */
+  saidaAntiga: boolean;
+  /** Linhas sem efeito (W0117) quando o programa rodou e não escreveu nada. */
+  saidaAvisos: Diagnostico[];
   execucaoId: number;
   caixaErro: CaixaDeErro | null;
   pedindoEntrada: boolean;
@@ -570,6 +574,8 @@ export const useEstado = create<Estado>(() => ({
   rodando: false,
   situacao: { texto: 'Pronto para executar.', tom: '' },
   saidaVersao: 0,
+  saidaAntiga: false,
+  saidaAvisos: [],
   execucaoId: 0,
   caixaErro: null,
   pedindoEntrada: false,

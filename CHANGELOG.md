@@ -61,6 +61,10 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 
 ### IDE
 
+- **Digitar sem atrito.** Enter só aceita uma sugestão quando ela muda alguma coisa, o fecho que já existe não dobra (nem a `}` da linha de baixo), o Tab vai ao recuo certo e sai dos parênteses, o `;` dentro da chamada vai para o fim, `${` fecha sozinho dentro do texto, colar acerta o recuo e as aspas curvas, e desfazer volta aos poucos. As teclas estão em `web/LEIA-ME.md`.
+- **Sugestões no lugar certo.** A lista não abre em nome novo, texto, comentário nem número; depois de `:` só vêm tipos; a palavra digitada inteira vem primeiro; função entra com os parênteses; e uma letra trocada ainda acha o nome.
+- **Ctrl+. abre as correções**, como no VS Code e no Visual Studio (Cmd+. no Mac), e elas cobrem 94 dos 110 erros típicos de quem está começando. Antes eram 23.
+- **A Saída avisa quando é de antes da última mudança** no código, e o programa que não escreve nada mostra a linha que calcula um valor e o perde.
 - Paradas completas no editor web e no app: o botão direito na marca (ou Shift+F9) põe condição (`i == 3`), passagem (`3`, `>= 3`, `== 3`, `% 2`) ou mensagem de registro (`i = {i}`), que escreve sem parar; a marca muda de desenho para cada tipo. O painel de memória ganhou Observar, com o valor de expressões a cada passo, e Registros, com o passo de cada mensagem; o mouse parado num nome (ou num trecho selecionado) mostra o valor no passo.
 - Executor de testes em árvore no editor web, no app e no Gerenciador de Testes do VS Code: arquivo, grupo e teste com o tempo de cada um, rodar só um teste, grupo ou arquivo, **Repetir falhas**, **Só falhas** e clicar no nome para ir até o teste. `gandr testar --filtro` aceita repetir e `=nome` para o nome completo, e o JSON traz `local_linha` (onde o teste está escrito).
 - Histórico local dos arquivos no editor web e no app: uma versão por minuto de mudança, guardada no próprio computador (até 400 por arquivo), comparação lado a lado com o arquivo de agora e **Restaurar esta versão**, que guarda o texto de antes e se desfaz com Ctrl+Z. Fica no menu de cada aba e na paleta.
