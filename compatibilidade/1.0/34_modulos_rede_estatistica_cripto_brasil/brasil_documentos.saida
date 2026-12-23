@@ -1,0 +1,23 @@
+CPF
+verdadeiro verdadeiro
+falso falso falso
+529.982.247-25 52998224725
+ES, RJ | DF, GO, MS, MT, TO
+CPFs gerados válidos: 20
+CNPJ
+verdadeiro falso
+11.222.333/0001-81 11222333000181
+verdadeiro verdadeiro falso
+12.ABC.345/01DE-35 12ABC34501DE35
+CNPJs gerados válidos: 20
+outros documentos
+verdadeiro falso verdadeiro
+verdadeiro 120.56342.34-9
+verdadeiro falso 3474 3341 0230
+01 verdadeiro
+verdadeiro verdadeiro
+verdadeiro falso
+verdadeiro falso
+9745577-85.2026.8.19.0001
+.2025.8.26.0100 verdadeiro
+o CPF precisa de 11 dígitos, mas "123.456" tem 6

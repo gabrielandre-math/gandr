@@ -1,0 +1,8 @@
+#nivel poo
+classe ErroDeValidacao herda Erro { }
+classe CampoVazio herda ErroDeValidacao { }
+tente {
+    falhar novo CampoVazio("nome vazio");
+} pegue (erro: ErroDeValidacao) {
+    escreva("validação: ${erro.mensagem}");
+}

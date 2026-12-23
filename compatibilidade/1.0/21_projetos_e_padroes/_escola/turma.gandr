@@ -1,0 +1,32 @@
+// Módulo da turma: usa as classes de `modelos/pessoa`.
+#nivel poo
+importar { Estudante, Professor } de "modelos/pessoa";
+
+exportar classe Turma implementa Iteravel<Estudante> {
+    codigo: texto;
+    professor: Professor;
+    privado estudantes: Estudante[] = [];
+
+    construtor(codigo: texto, professor: Professor) {
+        isto.codigo = codigo;
+        isto.professor = professor;
+    }
+
+    matricular(nomes: texto[]): Turma {
+        para n em nomes { isto.estudantes.adicionar(novo Estudante(n)); }
+        retorna isto;
+    }
+
+    iterador(): Iterador<Estudante> { retorna novo PercursoDaTurma(isto.estudantes); }
+}
+
+classe PercursoDaTurma implementa Iterador<Estudante> {
+    privado itens: Estudante[];
+    privado i: inteiro = 0;
+    construtor(itens: Estudante[]) { isto.itens = itens; }
+    temProximo(): logico { retorna isto.i < isto.itens.tamanho(); }
+    proximo(): Estudante {
+        isto.i += 1;
+        retorna isto.itens[isto.i - 1];
+    }
+}

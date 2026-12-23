@@ -1,0 +1,24 @@
+✓ todas passam
+✗ diferente
+    esperava valores diferentes, mas os dois são [1, 2]
+✗ verdadeiro
+    esperava verdadeiro, veio falso
+✗ falso
+    deveria ser falso
+    esperava falso, veio verdadeiro
+✗ nulo
+    esperava nulo, veio 42
+✗ nãoNulo
+    esperava um valor, veio nulo
+✗ aproximado
+    esperava 3.15 (com tolerância 0.001), veio 3.14 (diferença de 0.01)
+✗ contém
+    esperava que [1, 2, 3] contivesse 9
+✗ tipo
+    esperava um valor do tipo texto, veio inteiro (3)
+✗ maiorQue
+    esperava um valor maior que 5, veio 2
+✗ menorQue
+    esperava um valor menor que 2, veio 5
+✗ erro
+    chegou onde não devia

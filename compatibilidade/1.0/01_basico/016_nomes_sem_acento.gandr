@@ -1,0 +1,55 @@
+#nivel estruturas
+// Tudo sem acento e sem cedilha, como no VisuAlg.
+importar estruturas;
+importar { buscaBinaria, ordenarPorInsercao } de algoritmos;
+
+enumeracao Cor { Vermelho, Azul }
+
+interface Forma {
+    area(): real;
+}
+
+classe Quadrado implementa Forma, Comparavel<Quadrado> {
+    var lado: real;
+    construtor(lado: real) { isto.lado = lado; }
+    area(): real { retorna isto.lado * isto.lado; }
+    comparar(outro: Quadrado): inteiro {
+        retorna inteiro(isto.area() - outro.area());
+    }
+}
+
+funcao dobro(x: inteiro): inteiro {
+    retorna x * 2;
+}
+
+constante LIMITE = 3;
+variavel ok: logico = nao falso;
+var nomes: texto[] = ["Ana", "Bia"];
+escreva(dobro(LIMITE), ok, Cor.Azul);
+escreva("algoritmo".comecaCom("algo"), nomes.contem("Bia"));
+escreva(novo Quadrado(2).area());
+
+var arvore = novo estruturas.ArvoreBinariaDeBusca<inteiro>();
+para cada x em [5, 2, 8] faca
+    arvore.inserir(x);
+fimpara
+escreva(arvore.minimo(), arvore.maximo());
+
+var v = [4, 1, 3];
+ordenarPorInsercao(v);
+escreva(v, buscaBinaria(v, 3));
+
+tente {
+    escreva(nomes[5]);
+} pegue (erro: ErroDeIndice) {
+    escreva("posicao invalida");
+}
+
+var r = medir {
+    var soma = 0;
+    para i de 1 ate 3 faca
+        soma += i;
+    fimpara
+};
+escreva(r.comparacoes >= 0, r.atribuicoes > 0);
+escreva(refletir(novo Quadrado(1)).metodos.tamanho() > 0);

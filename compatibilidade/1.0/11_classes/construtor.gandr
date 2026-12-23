@@ -1,0 +1,14 @@
+#nivel poo
+classe Aluno {
+    nome: texto;
+    nota: real;
+    construtor(nome: texto, nota: real) {
+        isto.nome = nome;
+        isto.nota = nota;
+    }
+    aprovado(): logico { retorna isto.nota >= 6; }
+}
+var a = novo Aluno("Bia", 7.5);
+var b = novo Aluno("Caio", 4);
+escreva("${a.nome}: ${a.aprovado()}");
+escreva("${b.nome}: ${b.aprovado()}");

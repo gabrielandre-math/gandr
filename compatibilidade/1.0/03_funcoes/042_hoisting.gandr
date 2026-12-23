@@ -1,0 +1,4 @@
+escreva(dobro(4));
+funcao dobro(x: inteiro): inteiro {
+    retorna x * 2;
+}

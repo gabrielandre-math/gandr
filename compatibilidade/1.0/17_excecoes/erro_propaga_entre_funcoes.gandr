@@ -1,0 +1,9 @@
+#nivel poo
+funcao c() { falhar novo ErroDeValor("no fundo"); }
+funcao b() { c(); }
+funcao a() { b(); }
+tente {
+    a();
+} pegue (erro: ErroDeValor) {
+    escreva("subiu até aqui: ${erro.mensagem}");
+}

@@ -1,0 +1,14 @@
+#nivel poo
+classe Motor {
+    potencia: inteiro;
+    construtor(p: inteiro) { isto.potencia = p; }
+    ligar(): texto { retorna "motor de ${isto.potencia} cv ligado"; }
+}
+classe Radio { tocar(): texto { retorna "tocando música"; } }
+classe Carro {
+    privado motor: Motor;
+    privado radio: Radio = novo Radio();
+    construtor(p: inteiro) { isto.motor = novo Motor(p); }
+    partir(): texto[] { retorna [isto.motor.ligar(), isto.radio.tocar()]; }
+}
+escreva(novo Carro(120).partir());

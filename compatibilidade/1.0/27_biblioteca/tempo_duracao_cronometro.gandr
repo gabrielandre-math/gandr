@@ -1,0 +1,21 @@
+// Durações e cronômetro.
+importar tempo;
+var aula = tempo.duracao(horas: 1, minutos: 40);
+escreva(aula, aula.formatar(), aula.emMinutos(), aula.emHoras());
+var semana = aula.multiplicar(5);
+escreva(semana, semana.formatar(), semana.emSegundos());
+escreva(tempo.duracao(dias: 2, segundos: 1.5), tempo.duracao(dias: 2, segundos: 1.5).formatar());
+escreva(aula.somar(tempo.duracao(minutos: 20)), aula.subtrair(tempo.duracao(horas: 2)), tempo.duracao());
+escreva(aula > tempo.duracao(horas: 1), aula.paraTexto(), aula.emMilissegundos());
+var inicio = tempo.criarData(2026, 3, 1, 7, 30);
+escreva(inicio.somar(aula).formatar("hh:mi"), inicio.subtrair(aula).formatar("hh:mi"));
+
+var c = tempo.cronometro();
+escreva(c.rodando());
+c.parar();
+var parado = c.milissegundos();
+escreva(c.rodando(), c.milissegundos() == parado, c.segundos() >= 0.0);
+c.zerar();
+escreva(c.milissegundos(), c.decorrido());
+c.continuar();
+escreva(c.rodando(), c.decorrido() >= tempo.duracao());

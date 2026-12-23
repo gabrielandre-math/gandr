@@ -1,0 +1,11 @@
+#nivel poo
+extensao texto {
+    gritar(): texto { retorna isto.maiusculo() + "!"; }
+    ePalindromo(): logico {
+        var limpo = isto.minusculo().substituir(" ", "");
+        retorna limpo == limpo.inverter();
+    }
+}
+escreva("cuidado".gritar());
+escreva("A base do teto desaba".ePalindromo());
+escreva("gandr".ePalindromo());

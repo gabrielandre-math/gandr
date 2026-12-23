@@ -1,0 +1,32 @@
+A ─── B, C
+B ─── A, D
+C ─── A
+D ─── B
+
+(A)─────(B)─────(D)
+ │
+ │
+(C)
+Rio        ─── Niterói (13.0), Petrópolis (68.0)
+Niterói    ─── Rio (13.0)
+Petrópolis ─── Rio (68.0)
+
+   (Rio)────13.0─────(Niterói)
+      │ 68.0
+      │
+(Petrópolis)
+acordar ──▶ café
+café    ──▶ aula
+aula    ──▶ (sem vizinhos)
+
+(acordar)─────▶(café)───────▶(aula)
+  0   3   4
+┌─┴─┐     │
+1   2     5
+
+pai
+┌───┬───┬───┬───┬───┬───┐
+│ 0 │ 0 │ 0 │ 3 │ 4 │ 4 │
+└───┴───┴───┴───┴───┴───┘
+  0   1   2   3   4   5
+verdadeiro falso

@@ -1,0 +1,52 @@
+// Tipos com tamanho do C#: apelidos de inteiro e real com a faixa conferida.
+var idade: int = 20;
+var populacao: long = 8000000000;
+var ano: short = 2026;
+var vermelho: byte = 255;
+var ajuste: sbyte = -128;
+var porta: ushort = 8080;
+var visitas: uint = 4000000000;
+var altura: float = 1.75;
+var media: double = 7.5;
+escreva(idade, populacao, ano, vermelho, ajuste, porta, visitas, altura, media);
+
+// os limites, como int.MaxValue no C#
+escreva(int.maximo, int.minimo);
+escreva(short.maximo, short.minimo, byte.maximo, byte.minimo);
+escreva(sbyte.maximo, sbyte.minimo, ushort.maximo, uint.maximo);
+escreva(long.maximo, long.minimo);
+escreva(float.maximo, double.maximo);
+
+// conversões: convertem como inteiro(x) e real(x)
+escreva(int(3.9), byte(250.7), short("123"), float(2), double(1));
+
+// contas dentro da faixa seguem normais
+ano += 1;
+vermelho -= 55;
+idade++;
+escreva(ano, vermelho, idade);
+
+// vetores com tamanho
+var pixels: byte[] = [0, 128, 255];
+pixels[1] = pixels[1] + 100;
+pixels.adicionar(7);
+escreva(pixels);
+var grade: short[][] = [[1, 2], [3, 4]];
+grade[1][0] = 300;
+escreva(grade);
+
+// parâmetros e retorno
+funcao somaCurta(a: short, b: short): short {
+    retorna a + b;
+}
+escreva(somaCurta(1000, 2000));
+
+funcao media2(a: float, b: float): float {
+    retorna (a + b) / 2;
+}
+escreva(media2(1.5, 2.5));
+
+// o mesmo inteiro guarda em qualquer apelido inteiro
+var x: inteiro = vermelho;
+var y: int = x;
+escreva(x + y);

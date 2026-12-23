@@ -1,0 +1,6 @@
+var i = 5;
+escreva(0 <= i < 10);
+escreva(0 <= i < 5);
+escreva(1 < 2 < 3 < 4);
+escreva(3 == 3 != 4);
+escreva("abc" < "abd", "b" > "abc");

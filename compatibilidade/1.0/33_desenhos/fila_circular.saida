@@ -1,0 +1,21 @@
+┌────┬────┬────┬────┬────┐
+│ 60 │    │ 30 │ 40 │ 50 │
+└────┴────┴────┴────┴────┘
+   0    1    2    3    4
+   ↑         ↑
+  fim     frente
+4 de 5 lugares ocupados; depois do lugar 4 vem o 0
+┌───┬───┬───┐
+│   │   │   │
+└───┴───┴───┘
+  0   1   2
+  ↑
+frente
+0 de 3 lugares ocupados; depois do lugar 2 vem o 0
+┌───────┬───────┬───────┐
+│ "Ana" │       │       │
+└───────┴───────┴───────┘
+    0       1       2
+    ↑
+frente, fim
+1 de 3 lugares ocupados; depois do lugar 2 vem o 0

@@ -1,0 +1,7 @@
+contar operações (comparações + atribuições + acessos)
+   n  operações
+  10        395  ███
+  20       1490  ██████████
+  40       5780  ████████████████████████████████████████
+ordem de crescimento estimada: O(n²), quadrática
+verdadeiro verdadeiro

@@ -1,0 +1,13 @@
+#nivel poo
+classe abstrata Forma {
+    abstrato area(): real;
+    descrever(): texto { retorna "área ${isto.area()}"; }
+}
+classe Quadrado herda Forma {
+    lado: real;
+    construtor(l: real) { isto.lado = l; }
+    @sobrescreve
+    area(): real { retorna isto.lado * isto.lado; }
+}
+var formas: Forma[] = [novo Quadrado(2), novo Quadrado(3)];
+para f em formas { escreva(f.descrever()); }

@@ -1,0 +1,2 @@
+importar { moeda } de formatos;
+escreva(moeda(10));

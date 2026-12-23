@@ -1,0 +1,12 @@
+#nivel poo
+classe ContaBancaria {
+    privado saldo: real = 0;
+    publico titular: texto;
+    construtor(titular: texto) { isto.titular = titular; }
+    depositar(v: real) { isto.saldo += v; }
+    consultar(): real { retorna isto.saldo; }
+}
+var c = novo ContaBancaria("Ana");
+c.depositar(50);
+c.depositar(25.5);
+escreva("${c.titular} tem ${c.consultar()}");

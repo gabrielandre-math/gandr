@@ -1,0 +1,8 @@
+Pilha[] verdadeiro 0
+Pilha[10, 20, 30, 40] 40 4 verdadeiro falso
+40 30 Pilha[10, 20]
+10
+20
+[10, 20] [10, 20]
+verdadeiro
+verdadeiro falso falso

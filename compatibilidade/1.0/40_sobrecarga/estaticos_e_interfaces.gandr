@@ -1,0 +1,53 @@
+#nivel poo
+interface Impressora {
+    imprimir(x: inteiro): texto;
+    imprimir(x: texto): texto;
+}
+
+classe Console implementa Impressora {
+    imprimir(x: texto): texto {
+        retorna "texto: " + x;
+    }
+    imprimir(x: inteiro): texto {
+        retorna "número: ${x}";
+    }
+}
+
+classe Placar {
+    pontos: inteiro[] = [];
+    adicionar(p: inteiro) {
+        isto.pontos.adicionar(p);
+    }
+    adicionar(p: inteiro, vezes: inteiro) {
+        para i de 1 ate vezes {
+            isto.adicionar(p);
+        }
+    }
+    melhor(): inteiro {
+        retorna Placar.maximo(isto.pontos);
+    }
+    estatico maximo(a: inteiro, b: inteiro): inteiro {
+        retorna a > b ? a : b;
+    }
+    estatico maximo(a: inteiro, b: inteiro, c: inteiro): inteiro {
+        retorna Placar.maximo(Placar.maximo(a, b), c);
+    }
+    estatico maximo(v: inteiro[]): inteiro {
+        var m = v[0];
+        para cada x em v {
+            m = Placar.maximo(m, x);
+        }
+        retorna m;
+    }
+}
+
+var i: Impressora = novo Console();
+escreva(i.imprimir(42));
+escreva(i.imprimir("oi"));
+escreva(Placar.maximo(3, 9));
+escreva(Placar.maximo(3, 9, 4));
+escreva(Placar.maximo([5, 1, 8, 2]));
+var p = novo Placar();
+p.adicionar(3);
+p.adicionar(7, 2);
+escreva(p.pontos, p.melhor());

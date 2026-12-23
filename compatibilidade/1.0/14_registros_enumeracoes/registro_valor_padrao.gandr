@@ -1,0 +1,4 @@
+#nivel poo
+registro Opcoes { tamanho: inteiro = 10, cor: texto = "azul"; }
+escreva(Opcoes());
+escreva(Opcoes(cor: "verde"));

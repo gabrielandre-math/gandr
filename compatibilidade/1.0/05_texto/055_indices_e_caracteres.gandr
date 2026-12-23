@@ -1,0 +1,10 @@
+var p = "ação";
+escreva(tamanho(p), p[0], p[1], p[3]);
+para i em 0..tamanho(p) {
+    escreva(p[i], fim: ".");
+}
+escreva();
+var c = `b`;
+escreva(c.eLetra(), `7`.eDigito(), ` `.eEspaco(), c.maiusculo(), `Q`.minusculo());
+escreva(p.caracteres());
+escreva("José".semAcentos(), "AÇÃO".semAcentos());

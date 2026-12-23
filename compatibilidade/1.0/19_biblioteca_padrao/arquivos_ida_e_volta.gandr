@@ -1,0 +1,10 @@
+importar arquivos;
+importar sistema;
+var caminho = "gandr_teste_conformidade.txt";
+arquivos.escrever(caminho, "linha 1\n");
+arquivos.acrescentar(caminho, "linha 2\n");
+escreva(arquivos.existe(caminho));
+escreva(arquivos.linhas(caminho));
+escreva(arquivos.ler(caminho).tamanho());
+arquivos.remover(caminho);
+escreva(arquivos.existe(caminho));

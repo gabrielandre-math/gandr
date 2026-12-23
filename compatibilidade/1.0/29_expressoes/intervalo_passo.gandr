@@ -1,0 +1,27 @@
+// Intervalos com passo, em `para cada` e como valor.
+para cada i em 1..10 passo 2 {
+    escreva(i);
+}
+
+var regressiva: inteiro[] = [];
+para cada i em 10..1 passo -1 {
+    regressiva.adicionar(i);
+}
+escreva(regressiva);
+
+escreva((10..=1 passo -3).paraVetor());
+escreva((0..=1 passo 1).paraVetor(), (1..10 passo -1).paraVetor());
+
+var dezenas = 0..=100 passo 10;
+escreva(dezenas, dezenas.tamanho(), tamanho(dezenas));
+escreva(30 em dezenas, 35 em dezenas, 110 em dezenas);
+
+// passo 1 é o intervalo comum
+escreva(1..5 passo 1, (1..5 passo 1) == 1..5);
+
+var salto = 3;
+var soma = 0;
+para cada n em 0..20 passo salto + 1 {
+    soma += n;
+}
+escreva(soma);

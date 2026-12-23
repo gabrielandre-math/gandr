@@ -1,0 +1,23 @@
+// Padrão Singleton: uma única instância compartilhada, criada sob demanda.
+#nivel poo
+
+classe Configuracao {
+    privado estatico instancia: Configuracao? = nulo;
+    privado valores: dicionario<texto, texto> = {};
+
+    estatico obterInstancia(): Configuracao {
+        se Configuracao.instancia == nulo {
+            escreva("(criando a configuração uma única vez)");
+            Configuracao.instancia = novo Configuracao();
+        }
+        retorna Configuracao.instancia!;
+    }
+
+    definirValor(chave: texto, valor: texto) { isto.valores[chave] = valor; }
+    valor(chave: texto): texto { retorna isto.valores.obter(chave, "?"); }
+}
+
+Configuracao.obterInstancia().definirValor("idioma", "pt-BR");
+var c = Configuracao.obterInstancia();
+escreva(c.valor("idioma"));
+escreva(mesmo(c, Configuracao.obterInstancia()));

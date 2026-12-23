@@ -1,0 +1,9 @@
+suco: R$ 4,50
+pão de queijo: R$ 3,25
+salada de frutas: R$ 7,00
+sanduíche: R$ 9,90
+total: R$ 24,65 (vinte e quatro reais e sessenta e cinco centavos)
+preço médio: R$ 6,16 | mediana: R$ 5,75
+conferência: f9b98b06f7c5535b
+vence em: 23/12/2026
+http://cantina.local/recibo?total=24.65&itens=4

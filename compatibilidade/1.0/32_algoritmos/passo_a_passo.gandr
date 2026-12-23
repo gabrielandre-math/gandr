@@ -1,0 +1,12 @@
+#nivel estruturas
+// `mostrarPassos` liga o passo a passo: cada troca desenha o vetor com o índice destacado.
+importar tudo como alg de algoritmos;
+
+escreva(alg.passosLigados());
+alg.mostrarPassos(verdadeiro);
+escreva(alg.passosLigados());
+var v = [3, 1, 2];
+alg.ordenarPorBolha(v);
+escreva(v);
+alg.mostrarPassos(falso);
+escreva(alg.passosLigados());

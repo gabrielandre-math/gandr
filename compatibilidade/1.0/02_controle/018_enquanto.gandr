@@ -1,0 +1,7 @@
+var i = 1;
+var soma = 0;
+enquanto i <= 100 {
+    soma += i;
+    i += 1;
+}
+escreva(soma);

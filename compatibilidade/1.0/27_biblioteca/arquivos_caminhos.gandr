@@ -1,0 +1,23 @@
+// Caminhos, pastas e listagem.
+importar arquivos;
+var pasta = arquivos.caminho("gandr_conformidade_pasta", "sub");
+arquivos.criarPasta(pasta);
+var c = arquivos.caminho(pasta, "notas.final.csv");
+arquivos.escrever(c, "a,b\n");
+escreva(c, arquivos.nome(c), arquivos.extensao(c), arquivos.semExtensao(c), arquivos.pasta(c));
+escreva(arquivos.extensao("sem_ponto"), arquivos.caminho(["a", "b", "c.txt"]));
+escreva(arquivos.tamanho(c), arquivos.ePasta(pasta), arquivos.eArquivo(c), arquivos.ePasta(c));
+arquivos.copiar(c, arquivos.caminho(pasta, "copia.csv"));
+arquivos.mover(arquivos.caminho(pasta, "copia.csv"), arquivos.caminho(pasta, "b.csv"));
+escreva(arquivos.listar(pasta));
+escreva(arquivos.absoluto("x/../y.txt") == arquivos.caminho(arquivos.pastaAtual(), "y.txt"));
+arquivos.apagar(arquivos.caminho(pasta, "b.csv"));
+arquivos.apagar(c);
+arquivos.apagar(pasta);
+arquivos.apagar("gandr_conformidade_pasta");
+escreva(arquivos.existe("gandr_conformidade_pasta"));
+tente {
+    arquivos.listar("pasta_que_nao_existe_gandr");
+} pegue (erro: ErroDeArquivo) {
+    escreva(erro.mensagem);
+}

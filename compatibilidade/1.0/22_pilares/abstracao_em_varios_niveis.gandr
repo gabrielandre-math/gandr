@@ -1,0 +1,22 @@
+#nivel poo
+classe abstrata Veiculo {
+    abstrato rodas(): inteiro;
+    abstrato nome(): texto;
+    descrever(): texto { retorna "${isto.nome()} tem ${isto.rodas()} rodas"; }
+}
+classe abstrata Automovel herda Veiculo {
+    @sobrescreve
+    rodas(): inteiro { retorna 4; }
+}
+classe Carro herda Automovel {
+    @sobrescreve
+    nome(): texto { retorna "carro"; }
+}
+classe Moto herda Veiculo {
+    @sobrescreve
+    rodas(): inteiro { retorna 2; }
+    @sobrescreve
+    nome(): texto { retorna "moto"; }
+}
+var vs: Veiculo[] = [novo Carro(), novo Moto()];
+para v em vs { escreva(v.descrever()); }
