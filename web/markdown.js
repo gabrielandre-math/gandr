@@ -2,7 +2,7 @@
 //
 // Aceita: títulos (#), parágrafos, listas com -, * ou + e numeradas (1.),
 // blocos de código entre ``` (ou com quatro espaços), citação (>), linha
-// horizontal (---), `código`, **negrito**, __negrito__, *itálico* e _itálico_.
+// horizontal (---), tabelas com | e uma linha de traços, `código`, **negrito**, __negrito__, *itálico* e _itálico_.
 // Todo o texto é escapado: HTML escrito no enunciado aparece como texto.
 
 (function (raiz) {
@@ -50,6 +50,14 @@
   const RE_LISTA = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
   const RE_CERCA = /^\s*(```+|~~~+)\s*([\w-]*)\s*$/;
   const RE_REGRA = /^\s*([-*_])(\s*\1){2,}\s*$/;
+
+  const RE_TRACOS = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+  /** As células de uma linha de tabela (`\\|` é uma barra escrita). */
+  function celulas(linha) {
+    const s = linha.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1');
+    return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+  }
 
   function renderizar(texto) {
     const linhas = String(texto ?? '').replace(/\r\n?/g, '\n').split('\n');
@@ -142,6 +150,22 @@
         }
         const atributo = numerada && inicio !== 1 ? ` start="${inicio}"` : '';
         out.push(`<${tag}${atributo}>${itens.join('')}</${tag}>`);
+        continue;
+      }
+
+      const tracos = linhas[i + 1] || '';
+      if (linha.includes('|') && tracos.includes('|') && RE_TRACOS.test(tracos) && celulas(tracos).length === celulas(linha).length) {
+        fecharParagrafo();
+        const n = celulas(linha).length;
+        const fila = (l, tag) => {
+          const cs = celulas(l);
+          return '<tr>' + Array.from({ length: n }, (_, k) => `<${tag}>${emLinha(cs[k] || '')}</${tag}>`).join('') + '</tr>';
+        };
+        const corpo = [];
+        const cabeca = fila(linha, 'th');
+        i += 2;
+        while (i < linhas.length && linhas[i].includes('|') && linhas[i].trim() !== '') corpo.push(fila(linhas[i++], 'td'));
+        out.push(`<table><thead>${cabeca}</thead><tbody>${corpo.join('')}</tbody></table>`);
         continue;
       }
 

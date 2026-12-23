@@ -13,10 +13,10 @@ enunciado = """
 Leia um inteiro `n` (pelo menos 1) e, em seguida, `n` números inteiros, um
 por linha. Escreva o maior deles.
 
-Não use a função `máximo` (nem o método `.máximo()` dos vetores).
+Não use a função `maximo` (nem o método `.maximo()` dos vetores).
 """
 
-funcoes_proibidas = ["máximo"]
+funcoes_proibidas = ["maximo"]
 limite_passos = 100000
 limite_tempo_ms = 1000
 limite_memoria_mb = 64
@@ -34,7 +34,7 @@ peso = 2
 testes = ["todos negativos"]
 
 [[criterio]]
-nome = "Sem a função máximo"
+nome = "Sem a função maximo"
 peso = 2
 sem_funcoes_proibidas = true
 

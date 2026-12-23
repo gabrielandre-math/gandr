@@ -36,7 +36,7 @@ export function FaixaProva() {
   async function terminar() {
     const faltam = prova!.questoes.length - entregues;
     const texto = faltam
-      ? `${faltam === 1 ? 'Uma questão ainda não foi entregue' : `${faltam} questões ainda não foram entregues`}; o que estiver escrito nelas vai junto. Depois de terminar você não pode mais mudar as respostas.`
+      ? `${faltam === 1 ? 'Uma questão ainda não foi entregue; o que estiver escrito nela' : `${faltam} questões ainda não foram entregues; o que estiver escrito nelas`} vai junto. Depois de terminar você não pode mais mudar as respostas.`
       : 'Depois de terminar você não pode mais mudar as respostas.';
     if (await c.confirmar('Terminar a prova?', texto, 'Terminar e entregar', false)) void terminarProva();
   }

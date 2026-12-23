@@ -128,6 +128,14 @@ const codigo = 'var a = 1;\nescreva(a);\n';
   confere(!/t-pal">contem<\/span>\(/.test(h) && /t-pal">contem</.test(h), 'depois do ponto, contem é um método; sozinho, é palavra da linguagem', h);
 }
 
+// ----- enunciado: tabela e bloco de código -------------------------------------------------------
+{
+  const { renderizarMarkdown } = createRequire(import.meta.url)(join(web, 'markdown.js'));
+  const h = renderizarMarkdown('Exemplo:\n\n| Entrada | Saída |\n|---|:---:|\n| `4` | a \\| b |\n\nfim | sem tabela');
+  confere(h.includes('<table><thead><tr><th>Entrada</th><th>Saída</th></tr></thead><tbody><tr><td><code>4</code></td><td>a | b</td></tr></tbody></table>'), 'a tabela do enunciado vira tabela', h);
+  confere(h.endsWith('<p>fim | sem tabela</p>'), 'uma barra sozinha não vira tabela', h);
+}
+
 confere(erros.length === 0, 'a página não registra erros', erros.slice(0, 3));
 console.log(falhas === 0 ? `tela: ${total} conferências, tudo certo` : `tela: ${falhas} de ${total} falharam`);
 process.exit(falhas === 0 ? 0 : 1);
