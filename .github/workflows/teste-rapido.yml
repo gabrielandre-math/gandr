@@ -29,7 +29,7 @@ jobs:
           Copy-Item extraido/gandr-ide.exe $rel
           Expand-Archive cli/gandr-windows-x86_64.zip cli/x
           Copy-Item cli/x/gandr.exe desktop/instalador/bin/
-          Set-Content web/dist/index.html x; Set-Content web/dist/licencas.txt x
+          Set-Content web/dist/index.html x; Set-Content desktop/instalador/bin/licencas.txt x
           npm --prefix web/ui install --no-save --no-audit --no-fund --ignore-scripts @tauri-apps/cli@2.13.1 2>&1 | Select-Object -Last 2
       - name: Empacotar
         shell: pwsh
