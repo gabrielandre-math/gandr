@@ -130,6 +130,54 @@ escreva(" pronto");
 Carregando... pronto
 ```
 
+### Quebrar a linha no meio do texto
+
+Cada `escreva` já termina a linha. Para quebrar também no meio de um texto,
+escreva `\n` no lugar da quebra. Para alinhar em colunas, `\t` avança até a
+próxima parada de tabulação:
+
+```gandr
+escreva("Lista de compras\narroz\nfeijão");
+escreva("item\tpreço\narroz\t23.90");
+```
+
+```saida
+Lista de compras
+arroz
+feijão
+item	preço
+arroz	23.90
+```
+
+A barra invertida avisa que a próxima letra é especial. Para mostrar uma
+barra de verdade, escreva duas: `"C:\\notas"`.
+
+**Quem vem do VisuAlg** está acostumado com dois comandos: `escreva`, que
+continua na mesma linha, e `escreval`, que quebra. No Gandr há um só:
+
+| VisuAlg | Gandr |
+|---|---|
+| `escreval("oi")` | `escreva("oi");` |
+| `escreva("oi")` | `escreva("oi", fim: "");` |
+
+O `fim: ""` também serve para montar uma linha aos poucos, dentro de um laço
+(capítulo 5):
+
+```gandr
+para i de 1 ate 5 {
+    escreva(i, fim: " ");
+}
+escreva();
+escreva("fim da contagem");
+```
+
+```saida
+1 2 3 4 5
+fim da contagem
+```
+
+O `escreva()` sem nada dentro termina a linha que ficou aberta.
+
 ### Casas decimais
 
 Um real é escrito com todas as casas necessárias, e com ponto. Para mostrar
@@ -280,6 +328,8 @@ Exercícios com correção automática: `exercicios/algoritmos1/03_entrada_e_sai
 - `leia("pergunta")` devolve texto; `leia.inteiro()` e `leia.real()` devolvem
   números e perguntam de novo se a resposta não for um número.
 - `leia.inteiros()` e `leia.reais()` leem vários números de uma linha.
+- `escreva` termina a linha; com `fim: ""` ele continua na mesma linha.
+- `\n` quebra a linha no meio do texto e `\t` avança uma tabulação.
 - `escreva` aceita `separador:` e `fim:`.
 - `formatar(x, casas: 2)`, `"${x:.2}"` e `"{:>8.2}".formatar(x)` controlam
   casas decimais e alinhamento.
