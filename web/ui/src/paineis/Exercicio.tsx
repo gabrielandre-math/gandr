@@ -7,7 +7,7 @@ import { useEstado, definir, type AtividadeAberta } from '../estado';
 import * as c from '../controle';
 import { GM } from '../legado';
 import { Botao } from '../componentes/ui';
-import { LinkLinha } from './comum';
+import { ComCodigo, LinkLinha } from './comum';
 import { Detalhe } from './Testes';
 import { BotaoIa, RespostaIa } from './RespostaIa';
 
@@ -69,6 +69,7 @@ export function Exercicio() {
   const usos = useEstado((s) => s.exUsos);
   const entrega = useEstado((s) => s.exEntrega);
   const atividade = useEstado((s) => s.atividade);
+  const provaTerminou = useEstado((s) => s.prova?.situacao === 'terminou');
   const dicas = useEstado((s) => s.exDicas);
   const enunciado = useMemo(() => (ex ? GM().renderizarMarkdown(ex.enunciado || '') : ''), [ex]);
   if (!ex) return null;
@@ -113,7 +114,7 @@ export function Exercicio() {
               tamanho="p"
               id="btEntregar"
               icone={<Send size={14} />}
-              disabled={rodando || entrega === 'Corrigindo a resposta...' || (!atividade.professor && atividade.tipo === 'exercicio' && (atividade.restantes === 0 || atividade.momento === 'encerrada'))}
+              disabled={rodando || provaTerminou || entrega === 'Corrigindo a resposta...' || (!atividade.professor && atividade.tipo === 'exercicio' && (atividade.restantes === 0 || atividade.momento === 'encerrada'))}
               onClick={c.entregarAtividade}
             >
               Entregar
@@ -133,7 +134,7 @@ export function Exercicio() {
 
       {entrega && (
         <motion.p id="exEntrega" className="nota entrega" aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
-          {entrega}
+          <ComCodigo texto={entrega} />
         </motion.p>
       )}
 
