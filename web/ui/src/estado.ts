@@ -407,6 +407,9 @@ export interface Estado {
   emExercicio: boolean;
   /** Onde foi parar a última gravação do código (veja guarda.ts). */
   situacaoDaGuarda: SituacaoDaGuarda;
+  /** Há uma versão nova do editor esperando a pessoa aceitar (offline.ts). */
+  versaoNova: boolean;
+  semInternet: boolean;
   guardaBloqueada: boolean;
   /** O mesmo arquivo mudou nesta aba e em outra: esta segue na cópia, a outra ficou no projeto original. */
   duasAbas: { arquivos: string[]; original: { id: string; nome: string }; copia: string } | null;
@@ -555,6 +558,8 @@ export const useEstado = create<Estado>(() => ({
   principal: '',
   emExercicio: false,
   situacaoDaGuarda: 'ok',
+  versaoNova: false,
+  semInternet: false,
   guardaBloqueada: false,
   duasAbas: null,
   persistente: null,

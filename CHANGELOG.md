@@ -18,6 +18,7 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - **`arquivos` funciona no editor web e no app**: o programa lê e grava arquivos do projeto, que aparecem em abas. Antes sempre dava erro.
 - **O código do aluno não some.** Duas abas com o mesmo projeto se acompanham e, se as duas mudam, a pessoa escolhe com as duas versões guardadas. Navegador cheio ou que apaga dados tem reserva em outro armazenamento, aviso e botão de baixar.
 - **Falta de memória com aviso.** Um laço que cresce sem parar termina no erro E3023, em português e com a linha, no terminal, no app e no navegador, em vez de travar o computador. Não há limite fixo: vale a memória da máquina.
+- **O editor web abre sem internet** depois da primeira visita, com exercícios, livro e exemplos. Quando sai uma versão nova, ela entra ao abrir o editor ou por um aviso, sem recarregar a página de quem está digitando, e o código continua no lugar.
 - `--semente 7`, `aleatorio.semente(7)` e o editor com a semente 7 dão os mesmos números.
 - **Conta por partes no passo a passo.** `(a + dobro(b)) / 2.0` mostra cada pedaço com os valores no lugar dos nomes e quanto deu, na ordem em que foi calculado. São os valores da execução: uma função, um `leia` ou um sorteio aparece com o que devolveu.
 

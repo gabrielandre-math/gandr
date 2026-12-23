@@ -18,6 +18,7 @@ export function Rodape() {
   const problema = useEstado((s) => s.problemaDaLinha);
   const cursor = useEstado((s) => s.cursor);
   const versao = useEstado((s) => s.versao);
+  const semInternet = useEstado((s) => s.semInternet) && !c.noApp;
   const IconeProblema = problema ? ICONE[problema.severidade] : null;
   return (
     <footer className="rodape">
@@ -54,6 +55,7 @@ export function Rodape() {
         {cursor.selecionados ? ` (${cursor.selecionados} selecionados)` : ''}
       </span>
       {cursor.selecionados > 0 && <BotaoIa id="btIaTrecho" aoClicar={() => void c.explicarTrechoComIa()}>Explicar trecho</BotaoIa>}
+      {semInternet && <span id="semInternet" className="versao" title="O editor funciona sem internet. Só a ajuda da IA e a turma precisam dela.">sem internet</span>}
       {versao && <span className="versao">gandr {versao}</span>}
     </footer>
   );

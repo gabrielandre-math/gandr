@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Download } from 'lucide-react';
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
+import { atualizarEditor } from '../offline';
 import { Botao } from './ui';
 
 /** Uma faixa, e não uma janela: quem está digitando não perde nenhuma tecla. */
@@ -35,7 +36,30 @@ export function FaixaGuarda() {
     <>
       <DuasAbas />
       <SemGuarda />
+      <VersaoNova />
     </>
+  );
+}
+
+function VersaoNova() {
+  const nova = useEstado((s) => s.versaoNova);
+  return (
+    <AnimatePresence>
+      {nova && (
+        <motion.section key="versao" id="faixaVersao" className="faixa-guarda" role="status" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+          <div className="faixa-guarda-texto">
+            <strong>Há uma versão nova do editor.</strong>
+            <span>A página recarrega e seu código continua aqui. Se deixar para depois, a troca acontece quando você abrir o editor de novo.</span>
+          </div>
+          <Botao variante="secundario" tamanho="p" id="btAtualizarEditor" onClick={() => { c.salvarAgora(); atualizarEditor(); }}>
+            Atualizar
+          </Botao>
+          <Botao variante="fantasma" tamanho="p" onClick={() => definir({ versaoNova: false })}>
+            Depois
+          </Botao>
+        </motion.section>
+      )}
+    </AnimatePresence>
   );
 }
 
