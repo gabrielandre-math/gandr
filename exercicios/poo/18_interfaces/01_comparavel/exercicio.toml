@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Produtos comparáveis
 
-Faça a classe `Produto` (nome e preço) implementar a interface da biblioteca `Comparável<Produto>`: o método `comparar(outro: Produto): inteiro` compara pelo preço e, no empate, pelo nome. Escreva também a função `ordenarProdutos(v: Produto[])`, que ordena por seleção usando o operador `<` entre produtos (sem `ordenar` nem `ordenado`). O programa lê `n` linhas `nome preço` e escreve os produtos em ordem, `nome preço` com duas casas, e depois `mais caro: NOME`, usando `máximo`.
+Faça a classe `Produto` (nome e preço) implementar a interface da biblioteca `Comparável<Produto>`: o método `comparar(outro: Produto): inteiro` compara pelo preço e, no empate, pelo nome. Escreva também a função `ordenarProdutos(v: Produto[])`, que ordena por seleção usando o operador `<` entre produtos (sem `ordenar` nem `ordenado`). O programa lê `n` linhas `nome preço` e escreve os produtos em ordem, `nome preço` com duas casas, e depois `mais caro: NOME`, usando `maximo`.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Senha com regras
 
-Escreva a classe `Usuário` com o nome e a senha **privada**. O método `trocarSenha(nova: texto): texto` só aceita senhas com pelo menos 8 caracteres e pelo menos um dígito, e devolve `ok`, `curta` ou `sem dígito`. O método `confere(tentativa: texto): lógico` diz se a senha está certa. O programa lê o nome, a senha inicial (sempre válida) e comandos `trocar SENHA` ou `entrar SENHA` até `fim`; para `trocar` escreva o resultado e para `entrar`, `bem-vindo` ou `senha errada`.
+Escreva a classe `Usuario` com o nome e a senha **privada**. O método `trocarSenha(nova: texto): texto` só aceita senhas com pelo menos 8 caracteres e pelo menos um dígito, e devolve `ok`, `curta` ou `sem dígito`. O método `confere(tentativa: texto): logico` diz se a senha está certa. O programa lê o nome, a senha inicial (sempre válida) e comandos `trocar SENHA` ou `entrar SENHA` até `fim`; para `trocar` escreva o resultado e para `entrar`, `bem-vindo` ou `senha errada`.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

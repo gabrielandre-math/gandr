@@ -1,0 +1,8 @@
+// espera: saída diferente da esperada, na linha 3: esperava "Física, Natal", veio "Física Natal"
+var nome = leia();
+var curso = leia();
+var cidade = leia();
+escreva("----------");
+escreva(nome);
+escreva(curso, cidade);
+escreva("----------");

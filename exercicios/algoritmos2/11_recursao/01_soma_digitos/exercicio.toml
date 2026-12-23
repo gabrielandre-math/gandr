@@ -4,7 +4,7 @@ nivel = "algoritmos2"
 enunciado = '''
 # Soma dos dígitos (recursiva)
 
-Escreva a função recursiva `somaDígitos(n: inteiro): inteiro` (n não negativo) e escreva a soma dos dígitos do número lido. Não use laços.
+Escreva a função recursiva `somaDigitos(n: inteiro): inteiro` (n não negativo) e escreva a soma dos dígitos do número lido. Não use laços.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

@@ -20,10 +20,10 @@ com um laço.
 """
 
 arquivo_inicial = """
-var n = leia.inteiro()
-var soma = 0
+var n = leia.inteiro();
+var soma = 0;
 // leia os n números e acumule em soma
-escreva(soma)
+escreva(soma);
 """
 
 funcoes_proibidas = ["somar"]

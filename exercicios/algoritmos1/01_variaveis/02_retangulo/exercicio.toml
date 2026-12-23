@@ -26,7 +26,11 @@ Saída:
 '''
 
 arquivo_inicial = '''
-// escreva o seu programa aqui
+// A leitura já vem pronta: o capítulo 3 explica o `leia`.
+var base = leia.inteiro();
+var altura = leia.inteiro();
+
+// escreva a área e, na linha de baixo, o perímetro
 '''
 
 limite_passos = 1000000

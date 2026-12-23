@@ -1,0 +1,61 @@
+titulo = "Horas, minutos e segundos"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Horas, minutos e segundos
+
+Leia uma quantidade de segundos (inteiro) e escreva no formato `h:m:s`, sem zeros à esquerda. Por exemplo, 3725 segundos são `1:2:5`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+3725
+```
+
+Saída:
+
+```
+1:2:5
+```
+'''
+
+arquivo_inicial = '''
+// A leitura já vem pronta: o capítulo 3 explica o `leia`.
+var total = leia.inteiro();
+
+// calcule as horas, os minutos e os segundos e escreva no formato h:m:s
+'''
+
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "3725\n"
+saida = "1:2:5\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "59\n"
+saida = "0:0:59\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3600\n"
+saida = "1:0:0\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "86399\n"
+saida = "23:59:59\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 3"
+entrada = "0\n"
+saida = "0:0:0\n"
+oculto = true

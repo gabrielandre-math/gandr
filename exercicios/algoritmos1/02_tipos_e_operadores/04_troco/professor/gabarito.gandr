@@ -1,0 +1,14 @@
+var valor = leia.inteiro();
+escreva("100: ${valor / 100}");
+valor = valor % 100;
+escreva("50: ${valor / 50}");
+valor = valor % 50;
+escreva("20: ${valor / 20}");
+valor = valor % 20;
+escreva("10: ${valor / 10}");
+valor = valor % 10;
+escreva("5: ${valor / 5}");
+valor = valor % 5;
+escreva("2: ${valor / 2}");
+valor = valor % 2;
+escreva("1: ${valor}");

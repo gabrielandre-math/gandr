@@ -4,7 +4,7 @@ nivel = "algoritmos1"
 enunciado = '''
 # Quantidade de divisores
 
-Escreva a função `divisores(n: inteiro): inteiro` que conta os divisores positivos de `n` (n maior que zero). O programa lê `n` e escreve a quantidade e, na linha seguinte, `perfeito` se a soma dos divisores menores que `n` for igual a `n`, ou `não perfeito`. Escreva também a função `somaDosDivisoresPróprios`.
+Escreva a função `divisores(n: inteiro): inteiro` que conta os divisores positivos de `n` (n maior que zero). O programa lê `n` e escreve a quantidade e, na linha seguinte, `perfeito` se a soma dos divisores menores que `n` for igual a `n`, ou `não perfeito`. Escreva também a função `somaDosDivisoresProprios`.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

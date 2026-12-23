@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Estoque com quantidade protegida
 
-Escreva a classe `Item` com nome e quantidade **privada**, e os métodos `entrada(n)`, `saída(n): lógico` (recusa se não houver estoque suficiente) e `quantidade()`. O programa lê o nome, depois comandos `+ n` ou `- n` até `fim`. Escreva `sem estoque` a cada saída recusada e, no fim, `NOME: quantidade`.
+Escreva a classe `Item` com nome e quantidade **privada**, e os métodos `entrada(n)`, `saida(n): logico` (recusa se não houver estoque suficiente) e `quantidade()`. O programa lê o nome, depois comandos `+ n` ou `- n` até `fim`. Escreva `sem estoque` a cada saída recusada e, no fim, `NOME: quantidade`.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

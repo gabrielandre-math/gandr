@@ -1,0 +1,4 @@
+// espera: saída diferente da esperada, na linha 1: esperava "Cada um paga R$ 22,50", veio "Cada um paga R$ 0,04"
+var conta = leia.real();
+var pessoas = leia.inteiro();
+escreva("Cada um paga R$ ${pessoas / conta:.2}");

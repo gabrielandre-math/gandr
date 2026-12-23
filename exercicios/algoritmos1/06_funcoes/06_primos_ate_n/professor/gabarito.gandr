@@ -1,0 +1,20 @@
+funcao ehPrimo(n: inteiro): logico {
+    se n < 2 {
+        retorna falso;
+    }
+    var d = 2;
+    enquanto d * d <= n {
+        se n % d == 0 {
+            retorna falso;
+        }
+        d += 1;
+    }
+    retorna verdadeiro;
+}
+
+var limite = leia.inteiro();
+para i de 2 ate limite {
+    se ehPrimo(i) {
+        escreva(i);
+    }
+}
