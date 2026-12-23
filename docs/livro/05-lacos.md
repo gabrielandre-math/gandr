@@ -2,7 +2,8 @@
 
 > **Objetivos.** Repetir instruções com `enquanto`, `fazer ... enquanto`,
 > `repita ... ate` e `para`; usar contadores, acumuladores e sentinelas;
-> interromper laços com `sustar` e `continua`; e evitar laços infinitos.
+> interromper laços com `sustar` e `continua`; sortear números; e evitar
+> laços infinitos.
 
 ## 5.1 `enquanto`
 
@@ -31,7 +32,7 @@ depois do laço, i vale 6
 Três coisas fazem um laço funcionar: a variável de controle começa com um
 valor (`i = 1`), a condição é testada (`i <= 5`) e o corpo muda a variável
 (`i += 1`). Esquecer a última dá um **laço infinito**. O Gandr avisa antes de
-rodar quando percebe que a condição nunca muda (veja a seção 5.6); no modo
+rodar quando percebe que a condição nunca muda (veja a seção 5.7); no modo
 prova e no corretor há um limite de passos que interrompe o programa. Fora
 disso o programa roda até o fim, então o melhor é conferir as três partes
 sempre.
@@ -344,7 +345,87 @@ externo: para i de 1 ate 9 {
 achei: 6 x 7
 ```
 
-## 5.6 Quando o laço não termina
+## 5.6 Sorteio: o jogo de adivinhação
+
+Jogos, simulações e testes precisam de números sorteados. No Gandr eles vêm
+do módulo `aleatorio`. Um **módulo** é um conjunto de funções prontas que só
+entra no programa quando você pede, com `importar` na primeira linha (o
+capítulo 6 volta ao assunto).
+
+```gandr
+importar aleatorio;
+
+para jogada de 1 ate 5 {
+    escreva(aleatorio.inteiro(1, 6), fim: " ");
+}
+escreva();
+```
+
+```saida
+5 5 6 1 4
+```
+
+`aleatorio.inteiro(a, b)` sorteia um inteiro de `a` até `b`, com os dois
+incluídos. No seu computador os números serão outros, e mudam a cada
+execução. `aleatorio.real()` devolve um real de 0 até perto de 1, útil para
+chances: `se aleatorio.real() < 0.3` acontece em cerca de 30% das vezes.
+
+Com o sorteio e o `enquanto`, dá para fazer o jogo em que o programa esconde
+um número e responde a cada palpite:
+
+```gandr
+importar aleatorio;
+
+var segredo = aleatorio.inteiro(1, 100);
+var palpite = 0;
+var tentativas = 0;
+
+enquanto palpite != segredo {
+    palpite = leia.inteiro("Seu palpite: ");
+    tentativas += 1;
+    se palpite < segredo {
+        escreva("É maior.");
+    } senao se palpite > segredo {
+        escreva("É menor.");
+    }
+}
+escreva("Acertou em", tentativas, "tentativas!");
+```
+
+```entrada
+50
+25
+37
+43
+40
+38
+39
+```
+
+```saida
+Seu palpite: É menor.
+Seu palpite: É maior.
+Seu palpite: É maior.
+Seu palpite: É menor.
+Seu palpite: É menor.
+Seu palpite: É maior.
+Seu palpite: Acertou em 7 tentativas!
+```
+
+Dois detalhes fazem o jogo funcionar. O sorteio fica **antes** do laço: lá
+dentro, o número mudaria a cada palpite. E `palpite` começa em 0, um valor que
+nunca é sorteado, para a condição ser verdadeira na primeira volta.
+
+Chutar sempre o meio do que sobrou resolve em sete palpites, no máximo: a cada
+resposta, metade dos números sai da conta. O capítulo 12 usa a mesma ideia na
+busca binária.
+
+Quando o programa tem um defeito, números diferentes a cada execução
+atrapalham a procura. `aleatorio.semente(42)`, logo depois do `importar`, faz
+a sequência de sorteios sair sempre igual (qualquer número serve). Tire a
+linha quando terminar.
+
+## 5.7 Quando o laço não termina
 
 Este programa esquece de mudar `i` dentro do laço:
 
@@ -465,8 +546,9 @@ para linha de 1 ate altura {
 3. Calcule o fatorial de um número lido.
 4. Leia um número e mostre a soma dos seus algarismos.
 5. Mostre todos os números primos entre 1 e 100.
-6. Simule o jogo de adivinhação: o programa sabe um número e diz "maior" ou
-   "menor" a cada palpite, até o acerto.
+6. No jogo de adivinhação da seção 5.6, dê só sete tentativas e, se a pessoa
+   não acertar, mostre qual era o número.
+7. Jogue dois dados mil vezes e mostre quantas vezes a soma deu 7.
 
 Exercícios com correção automática: `exercicios/algoritmos1/05_lacos`.
 
@@ -479,4 +561,5 @@ Exercícios com correção automática: `exercicios/algoritmos1/05_lacos`.
 - `para cada x em colecao` percorre os elementos.
 - `sustar` sai do laço, `continua` pula para a próxima volta; rótulos
   permitem sair de laços aninhados.
+- `importar aleatorio` traz o sorteio: `aleatorio.inteiro(1, 6)` joga um dado.
 - Contador, acumulador e sentinela são os padrões mais usados.

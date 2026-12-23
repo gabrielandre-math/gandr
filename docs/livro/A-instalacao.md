@@ -3,11 +3,18 @@
 > **Objetivos.** Instalar o Gandr, rodar o primeiro programa e conhecer os
 > comandos que você vai usar durante o curso.
 
-## A.1 Instalar
+## A.1 Sem instalar nada
 
-O jeito mais rápido é baixar o pacote do seu sistema (Linux, macOS ou Windows)
-na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases),
-descompactar e rodar o `gandr` que vem dentro.
+O jeito mais rápido de começar é o [editor web](https://gabrielandre-math.github.io/gandr/editor/):
+abra a página, escreva e aperte **Executar**. Ele roda inteiro no navegador,
+com a versão mais nova da linguagem, e traz este livro e os exercícios. O
+apêndice B mostra a tela.
+
+## A.2 Instalar
+
+A versão 1.0.0 ainda não está na página de lançamentos, e a 0.2.0, que está
+lá, não roda parte dos programas deste livro. Até a 1.0.0 sair, use o editor
+web ou compile o Gandr do código-fonte.
 
 Para compilar a partir do código-fonte, você precisa do Rust estável
 (instalado com o `rustup`, a partir do site oficial da linguagem Rust). O
@@ -27,10 +34,7 @@ cargo install --path crates/gandr_cli
 gandr --versão
 ```
 
-Se não puder instalar nada no computador (num laboratório, por exemplo), use o
-editor web do apêndice B: ele roda inteiro no navegador.
-
-## A.2 O primeiro programa
+## A.3 O primeiro programa
 
 Crie um arquivo `ola.gandr` com qualquer editor de texto:
 
@@ -67,7 +71,7 @@ Seu nome: Sua idade: Marina fará 20 anos no próximo aniversário.
 gandr executar aniversario.gandr --entrada dados.txt
 ```
 
-## A.3 Os comandos do dia a dia
+## A.4 Os comandos do dia a dia
 
 | Comando | Para quê |
 |---|---|
@@ -83,7 +87,7 @@ gandr executar aniversario.gandr --entrada dados.txt
 | `gandr livro` | este livro, no terminal |
 | `gandr` ou `gandr repl` | modo interativo |
 
-## A.4 O modo interativo
+## A.5 O modo interativo
 
 Sem argumentos, `gandr` abre o modo interativo: cada linha é executada na hora
 e o valor das expressões aparece em seguida. É o lugar para testar uma ideia
@@ -104,7 +108,7 @@ Os comandos começados por dois-pontos são do próprio modo interativo:
 `:tipo`, `:memoria`, `:erro` (explica o último erro), `:ajuda nome`,
 `:limpar` e `:sair`.
 
-## A.5 O livro no terminal
+## A.6 O livro no terminal
 
 `gandr livro` lista os capítulos; `gandr livro 7` (ou `gandr livro vetores`)
 mostra um capítulo; `gandr livro buscar recursão` diz em que capítulos um termo

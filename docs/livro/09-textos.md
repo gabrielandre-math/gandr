@@ -2,7 +2,8 @@
 
 > **Objetivos.** Tratar textos como sequências de caracteres; percorrer,
 > fatiar, procurar, dividir e substituir; converter entre caracteres e
-> códigos; e resolver os problemas clássicos de manipulação de textos.
+> códigos; resolver os problemas clássicos de manipulação de textos; e
+> guardar dados em arquivos.
 
 ## 9.1 Textos e caracteres
 
@@ -83,6 +84,7 @@ posição no alfabeto: 5
 | `t.contar(parte)` | quantas vezes `parte` aparece |
 | `t.fatiar(i, j)` | o pedaço das posições `i` a `j - 1` |
 | `t.dividir(sep)` | vetor com os pedaços separados por `sep` |
+| `t.caracteres()` | vetor com os caracteres, um por posição |
 | `t.substituir(a, b)` | troca todas as ocorrências de `a` por `b` |
 | `t.inverter()` | o texto de trás para frente |
 | `t.repetir(n)` | o texto repetido `n` vezes |
@@ -177,7 +179,83 @@ verdadeiro falso
 verdadeiro
 ```
 
-## 9.6 Expressões regulares
+## 9.6 Ler e gravar arquivos
+
+Quando o programa termina, as variáveis somem. O que precisa durar vai para um
+**arquivo**. O módulo `arquivos` lê e grava arquivos de texto:
+
+```gandr
+importar arquivos;
+
+arquivos.escrever("notas.csv", "Ana;8.5\nBruno;6\n");
+arquivos.acrescentar("notas.csv", "Carla;9\n");
+escreva(arquivos.ler("notas.csv"));
+```
+
+```saida
+Ana;8.5
+Bruno;6
+Carla;9
+```
+
+`escrever` cria o arquivo ou apaga o que havia nele; `acrescentar` põe o texto
+no fim; `ler` devolve o conteúdo inteiro. No editor, o arquivo aparece no
+projeto, ao lado do programa. No terminal, fica na pasta de onde o programa
+foi executado.
+
+O exemplo guardou um registro por linha, com os campos separados por ponto e
+vírgula. Para usar esses dados, `linhas` devolve um vetor com as linhas,
+`dividir` separa os campos e `real` converte o número:
+
+```gandr
+importar arquivos;
+
+arquivos.escrever("notas.csv", "Ana;8.5\nBruno;6\nCarla;9\n");
+
+var soma = 0.0;
+var linhas = arquivos.linhas("notas.csv");
+para cada linha em linhas {
+    var campos = linha.dividir(";");
+    soma += real(campos[1]);
+}
+escreva("alunos:", tamanho(linhas));
+escreva("média:", formatar(soma / tamanho(linhas), casas: 2));
+```
+
+```saida
+alunos: 3
+média: 7,83
+```
+
+Ler um arquivo que não existe para o programa com o erro E3060. Na primeira
+execução é comum o arquivo ainda não existir, então pergunte antes:
+
+```gandr
+importar arquivos;
+
+var recorde = 0;
+se arquivos.existe("recorde.txt") {
+    recorde = inteiro(arquivos.ler("recorde.txt"));
+}
+
+var pontos = 120;
+se pontos > recorde {
+    arquivos.escrever("recorde.txt", texto(pontos));
+    escreva("Recorde novo:", pontos);
+} senao {
+    escreva("O recorde continua", recorde);
+}
+```
+
+```saida
+Recorde novo: 120
+```
+
+Na segunda execução, o arquivo já está lá, e a mensagem passa a ser "O recorde
+continua 120". O capítulo 20 mostra como tratar os outros erros de arquivo com
+`tente` e `pegue`.
+
+## 9.7 Expressões regulares
 
 Para procurar padrões (todos os números de um texto, um e-mail, uma data),
 use `regex`. Os padrões seguem a sintaxe usual: `[0-9]+` é "um ou mais
@@ -303,6 +381,8 @@ ataque ao amanhecer
 5. Valide uma senha: pelo menos 8 caracteres, uma letra maiúscula, uma
    minúscula e um algarismo.
 6. Comprima um texto contando repetições: "aaabcc" vira "a3b1c2".
+7. Faça uma lista de tarefas que grava cada tarefa nova num arquivo e, ao
+   abrir, mostra as que já estavam lá.
 
 Exercícios com correção automática: `exercicios/algoritmos2/09_textos`.
 
@@ -313,4 +393,6 @@ Exercícios com correção automática: `exercicios/algoritmos2/09_textos`.
 - `dividir` e `juntar` quebram e montam textos; `fatiar`, `encontrar`,
   `substituir` e `contar` resolvem a maioria dos problemas.
 - Comparações de texto são por código: maiúsculas vêm antes.
+- `arquivos.escrever`, `acrescentar`, `ler` e `linhas` gravam e leem arquivos
+  de texto; `arquivos.existe` evita o erro na primeira execução.
 - `regex` procura padrões com `buscarTodos` e `corresponde`.

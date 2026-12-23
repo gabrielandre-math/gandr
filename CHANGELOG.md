@@ -10,6 +10,16 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 
 - **Licença escolhida.** O código está sob a MPL 2.0, e o livro e os exercícios, sob a CC BY-SA 4.0. O programa que o aluno escreve, e o que o Gandr gera dele, continua sendo do aluno. O nome Gandr e a logo ficam de fora.
 
+### Para estudar sozinho
+
+- **Exercícios no editor.** O botão Exercícios abre os 123 exercícios na ordem do livro, com enunciado, correção na hora, casos extras e o andamento por capítulo. Nenhum usa assunto de um capítulo que ainda não chegou, e um teste confere isso.
+- **Todo código inicial compila.** Seis exercícios abriam com erro; agora um teste compila os 123.
+- **Sorteio e arquivos no livro e no Aprender**: o jogo de adivinhação (seção 5.6) e ler e gravar arquivos (seção 9.6).
+- **`arquivos` funciona no editor web e no app**: o programa lê e grava arquivos do projeto, que aparecem em abas. Antes sempre dava erro.
+- **O código do aluno não some.** Duas abas com o mesmo projeto se acompanham e, se as duas mudam, a pessoa escolhe com as duas versões guardadas. Navegador cheio ou que apaga dados tem reserva em outro armazenamento, aviso e botão de baixar.
+- **Falta de memória com aviso.** Um laço que cresce sem parar termina no erro E3023, em português e com a linha, no terminal, no app e no navegador, em vez de travar o computador. Não há limite fixo: vale a memória da máquina.
+- `gandr executar --semente 7` dá os mesmos números que a semente 7 no editor.
+
 ### Linguagem
 
 - **Ponto e vírgula obrigatório** no fim das instruções, como em C# e Java. Sem ele o erro é E1011, e a lâmpada do editor põe o `;` no lugar. `gandr migrar` acrescenta os que faltam em todos os arquivos de uma vez (`--verificar` para a CI, `--mostrar` para ver antes). O modo interativo continua aceitando sem.

@@ -18,10 +18,10 @@ escreva("Olá, mundo!");
 Olá, mundo!
 ```
 
-Para rodar, salve o texto num arquivo com a extensão `.gandr` (por exemplo
-`ola.gandr`) e, no terminal, digite `gandr ola.gandr`. Sem instalar nada, o
-mesmo programa roda no editor web (apêndice B). A instalação está no
-apêndice A.
+Para rodar, abra o editor web (apêndice B), escreva o programa e aperte
+**Executar**: não é preciso instalar nada. Com o Gandr instalado (apêndice A),
+salve o texto num arquivo com a extensão `.gandr` (por exemplo `ola.gandr`) e,
+no terminal, digite `gandr ola.gandr`.
 
 `escreva` aceita vários valores, separados por vírgula, e os escreve
 separados por um espaço, terminando a linha:
@@ -119,8 +119,8 @@ mesmo nome. Um nome com acento e outro sem são nomes diferentes: `média` e
 `media` são duas variáveis.
 
 As palavras da linguagem são outra história: cada uma tem também a forma sem
-acento e sem cedilha, para quem digita num teclado sem esses sinais. `funcao`
-vale `funcao`, `senao` vale `senao`, `ate` vale `ate` e `faca` vale `faça`.
+acento e sem cedilha, para quem digita num teclado sem esses sinais. `função`
+vale `funcao`, `senão` vale `senao`, `até` vale `ate` e `faça` vale `faca`.
 
 Algumas palavras são **reservadas** e não podem ser nomes, porque fazem parte
 da linguagem: `var`, `se`, `enquanto`, `para`, `funcao`, `classe`,
