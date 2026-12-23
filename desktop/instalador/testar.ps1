@@ -323,8 +323,12 @@ $r | ConvertTo-Json | Set-Content -Encoding UTF8 C:\Users\Public\gandr\resultado
     # Corta a rede de todos os programas, menos a do agente que liga esta máquina
     # ao GitHub: sem ele, o trabalho cairia no meio.
     $agente = @(Get-Process Runner.* -ErrorAction SilentlyContinue) + @(Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue }) |
-      ForEach-Object Path | Where-Object { $_ -and $_ -notmatch "\\(pwsh|powershell|svchost)\.exe$|Edge" } | Sort-Object -Unique
-    foreach ($exe in $agente) { New-NetFirewallRule -DisplayName "gandr-agente" -Direction Outbound -Program $exe -Action Allow | Out-Null }
+      ForEach-Object Path | Where-Object { $_ -and $_ -match "^[A-Z]:\\" -and $_ -notmatch "\\(pwsh|powershell|svchost)\.exe$|Edge" } | Sort-Object -Unique
+    foreach ($exe in $agente) {
+      try { New-NetFirewallRule -DisplayName "gandr-agente" -Direction Outbound -Program $exe -Action Allow | Out-Null; Write-Host "       com rede: $exe" }
+      catch { Write-Host "       sem regra para $exe ($_)" }
+    }
+    if (-not (Get-NetFirewallRule -DisplayName "gandr-agente" -ErrorAction SilentlyContinue)) { throw "nenhum programa do agente ganhou a regra; cortar a rede derrubaria o trabalho" }
     try {
       Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
       $rede = { Test-NetConnection $args[0] -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue }
