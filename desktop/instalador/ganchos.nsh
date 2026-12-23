@@ -20,6 +20,7 @@
 !define MUI_WELCOMEPAGE_TITLE "Bem-vindo ao assistente do Gandr"
 !define MUI_WELCOMEPAGE_TEXT "Este assistente instala o Gandr no seu computador, com o editor e o comando gandr do terminal.$\r$\n$\r$\nNão precisa de senha de administrador, e não falta configurar nada depois.$\r$\n$\r$\nClique em Próximo para continuar."
 !define MUI_DIRECTORYPAGE_TEXT_TOP "O Gandr vai ser instalado nesta pasta. Se não tiver um motivo para trocar, deixe como está e clique em Próximo."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "O Gandr vai sair desta pasta, e o comando gandr sai do terminal. Clique em Desinstalar para começar."
 !define MUI_CUSTOMFUNCTION_GUIINIT GandrAoAbrir
 !define MUI_CUSTOMFUNCTION_UNGUIINIT un.GandrAoAbrir
 
@@ -184,8 +185,7 @@ FunctionEnd
 
 ; ---------------------------------------------------------------- arquivos
 
-; Um tipo de arquivo que o Gandr abre. `Gandr.*` é a classe; o menu "Abrir com"
-; da extensão passa a mostrar o Gandr.
+; Um tipo de arquivo que o Gandr abre com dois cliques. `Gandr.*` é a classe.
 !macro GANDR_TIPO EXT CLASSE DESCRICAO
   WriteRegStr HKCU "${GANDR_CLASSES}\${CLASSE}" "" "${DESCRICAO}"
   WriteRegStr HKCU "${GANDR_CLASSES}\${CLASSE}\DefaultIcon" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\",0"
@@ -193,15 +193,18 @@ FunctionEnd
   WriteRegStr HKCU "${GANDR_CLASSES}\${CLASSE}\shell\open" "" "Abrir no Gandr"
   WriteRegStr HKCU "${GANDR_CLASSES}\${CLASSE}\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
   WriteRegStr HKCU "${GANDR_CLASSES}\.${EXT}\OpenWithProgids" "${CLASSE}" ""
+  WriteRegStr HKCU "${GANDR_CLASSES}\.${EXT}" "" "${CLASSE}"
 !macroend
 
-; Dois cliques no .alg ou no .por só abrem no Gandr se nenhum outro programa
-; (o VisuAlg, o Portugol Studio) cuida da extensão. HKCR junta o que vale para
-; o computador inteiro e o que vale para o usuário.
-!macro GANDR_ASSUMIR_SE_LIVRE EXT CLASSE
+; O .alg e o .por só vão para o Gandr se nenhum outro programa (o VisuAlg, o
+; Portugol Studio) cuida deles. Com outro programa, nada é escrito: até entrar na
+; lista do "Abrir com" faria o Windows perguntar de novo qual programa usar.
+; HKCR junta o que vale para o computador inteiro e o que vale para o usuário.
+!macro GANDR_TIPO_SE_LIVRE EXT CLASSE DESCRICAO
   Push $0
   Push $1
   Push $2
+  StrCpy $2 ""
   ReadRegStr $0 HKCR ".${EXT}" ""
   ${If} $0 == ""
     StrCpy $1 0
@@ -214,10 +217,11 @@ FunctionEnd
       ${EndIf}
       IntOp $1 $1 + 1
     ${LoopWhile} $2 == "${CLASSE}"
-    ; $2 vazio: ninguém além do Gandr abre essa extensão
-    ${If} $2 == ""
-      WriteRegStr HKCU "${GANDR_CLASSES}\.${EXT}" "" "${CLASSE}"
-    ${EndIf}
+  ${ElseIf} $0 != "${CLASSE}"
+    StrCpy $2 $0
+  ${EndIf}
+  ${If} $2 == ""
+    !insertmacro GANDR_TIPO ${EXT} ${CLASSE} "${DESCRICAO}"
   ${EndIf}
   ClearErrors
   Pop $2
@@ -292,11 +296,8 @@ FunctionEnd
 
   DetailPrint "Configurando os arquivos .gandr..."
   !insertmacro GANDR_TIPO gandr Gandr.Programa "Programa Gandr"
-  WriteRegStr HKCU "${GANDR_CLASSES}\.gandr" "" "Gandr.Programa"
-  !insertmacro GANDR_TIPO alg Gandr.VisuAlg "Algoritmo do VisuAlg"
-  !insertmacro GANDR_ASSUMIR_SE_LIVRE alg Gandr.VisuAlg
-  !insertmacro GANDR_TIPO por Gandr.Portugol "Programa em Portugol"
-  !insertmacro GANDR_ASSUMIR_SE_LIVRE por Gandr.Portugol
+  !insertmacro GANDR_TIPO_SE_LIVRE alg Gandr.VisuAlg "Algoritmo do VisuAlg"
+  !insertmacro GANDR_TIPO_SE_LIVRE por Gandr.Portugol "Programa em Portugol"
   !insertmacro GANDR_AVISAR_TIPOS
 !macroend
 

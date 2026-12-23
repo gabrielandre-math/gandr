@@ -54,7 +54,7 @@ Um assistente em português (NSIS) que deixa tudo pronto na conta do aluno, sem 
   abre o Gandr.
 - **Comando `gandr`.** Vai junto, em `bin\gandr.exe`, e a pasta entra no fim do PATH do usuário. Um terminal novo já conhece o comando.
 - **Arquivos.** `.gandr` abre no Gandr com dois cliques. `.alg` e `.por` só passam a abrir nele se nenhum outro programa, como o
-  VisuAlg, cuida deles; se algum cuida, o Gandr aparece em "Abrir com".
+  VisuAlg, cuida deles; se algum cuida, tudo continua como estava.
 - **WebView2.** É a parte do Windows que mostra a janela, e já vem no Windows 11 e no Windows 10 atualizado. Quando falta, o
   instalador normal baixa da Microsoft, e o `sem-internet` leva junto, para um laboratório sem rede.
 - **Atualizar.** Rodar o instalador novo por cima troca a versão e mantém os programas e as preferências.

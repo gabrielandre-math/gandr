@@ -126,9 +126,7 @@ function Tela([string]$titulo, [string]$texto, [string]$nome, [int]$segundos = 6
   return $j
 }
 # O texto da página do app, lido pela porta de depuração do WebView2 (ligada só neste teste).
-$politica = "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
-New-Item -Force $politica | Out-Null
-Set-ItemProperty $politica "gandr-ide.exe" "--remote-debugging-port=9333"
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
 function NaPagina([string]$js) {
   try {
     $alvo = (Invoke-RestMethod "http://127.0.0.1:9333/json" -TimeoutSec 3) | Where-Object type -eq "page" | Select-Object -First 1
@@ -139,7 +137,7 @@ function NaPagina([string]$js) {
     $b = [byte[]]::new(1MB); $t = ""
     do { $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($b), $c).Result; $t += [Text.Encoding]::UTF8.GetString($b, 0, $r.Count) } until ($r.EndOfMessage)
     $ws.Dispose(); return "$(($t | ConvertFrom-Json).result.result.value)"
-  } catch { return "" }
+  } catch { $script:erroDaPagina = "$_"; return "" }
 }
 # Espera a janela e o editor pronto dentro dela; confere o texto e fotografa.
 function JanelaDoApp([string]$nome, [string]$texto = "") {
@@ -147,9 +145,9 @@ function JanelaDoApp([string]$nome, [string]$texto = "") {
   Conferir "o app abriu ($nome)" ([bool]$j)
   if (-not $j) { return }
   $relogio = [Diagnostics.Stopwatch]::StartNew()
-  $pronto = Esperar { (NaPagina "document.body.innerText").Contains("Executar") } 60
+  $pronto = Esperar { (NaPagina "!!document.querySelector('#btExecutar:not([disabled])')") -eq "True" } 60
   $pagina = NaPagina "document.body.innerText"
-  Conferir "o editor apareceu na janela ($nome)" ([bool]$pronto) "página: '$pagina' $(NaPagina 'location.href + document.documentElement.outerHTML.slice(0, 800)')"
+  Conferir "o editor apareceu na janela ($nome)" ([bool]$pronto) "$script:erroDaPagina página: '$pagina' $(NaPagina 'location.href + document.documentElement.outerHTML.slice(0, 800)')"
   Write-Host "       editor pronto em $([math]::Round($relogio.Elapsed.TotalSeconds, 1)) s"
   if ($texto) { Conferir "a janela mostra '$texto' ($nome)" ($pagina.Contains($texto)) $pagina }
   Start-Sleep 2; Fotografar $j $nome
@@ -196,7 +194,7 @@ try {
   ConferirInstalado "silenciosa" $antes
   Conferir "silenciosa: atalho na área de trabalho" (Test-Path $mesa)
   Conferir ".alg continua no outro programa" ((Classe ".alg") -eq "VisuAlg.Arquivo" -and [Tipos]::Comando(".alg").Contains("notepad")) ([Tipos]::Comando(".alg"))
-  Conferir ".alg oferece o Gandr em Abrir com" ($null -ne (Get-ItemProperty HKCU:\Software\Classes\.alg\OpenWithProgids).'Gandr.VisuAlg')
+  Conferir "nada do Gandr no .alg do outro programa" (-not (Test-Path HKCU:\Software\Classes\.alg\OpenWithProgids))
   Conferir ".por, que estava livre, abre no Gandr" ([Tipos]::Comando(".por").Contains("gandr-ide.exe"))
 
   Etapa "Dois cliques num .gandr"
@@ -302,17 +300,19 @@ $ErrorActionPreference = "Continue"
 $r = [ordered]@{}
 $r.admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("Administrators")
 $r.saida = (Start-Process C:\Users\Public\gandr\instalador.exe "/S" -Wait -PassThru).ExitCode
-$r.pasta = Test-Path "$env:LOCALAPPDATA\Gandr\gandr-ide.exe"
+$casa = [Environment]::GetFolderPath("LocalApplicationData")
+$r.pasta = Test-Path "$casa\Gandr\gandr-ide.exe"
 $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
-$r.local = "$env:LOCALAPPDATA"
+$r.casa = $casa
+$r.path = [Environment]::GetEnvironmentVariable("Path","User")
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$r.programa = (& gandr C:\Users\Public\gandr\ola.gandr | Out-String).Trim()
+try { $r.programa = (& gandr C:\Users\Public\gandr\ola.gandr | Out-String).Trim() } catch { $r.programa = "$_" }
 $r | ConvertTo-Json | Set-Content -Encoding UTF8 C:\Users\Public\gandr\resultado.json
 '@ | Set-Content -Encoding utf8BOM "$publica\conta.ps1"
   $cred = [pscredential]::new($nome, $senha)
   Start-Process powershell.exe -Credential $cred -LoadUserProfile -WorkingDirectory $publica -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $publica\conta.ps1"
   if (Esperar { Test-Path "$publica\resultado.json" } 180) {
-    Start-Sleep 1; $r = Get-Content "$publica\resultado.json" -Raw | ConvertFrom-Json; Write-Host ($r | ConvertTo-Json -Compress)
+    Start-Sleep 1; $r = Get-Content "$publica\resultado.json" -Raw | ConvertFrom-Json; Write-Host "       $($r | ConvertTo-Json -Compress)"
     Conferir "conta comum: instalou e o comando roda" (-not $r.admin -and $r.saida -eq 0 -and $r.pasta -and $r.programa -eq "Olá, 4")
   } else { Conferir "conta comum: instalou" $false "sem resposta" }
 
