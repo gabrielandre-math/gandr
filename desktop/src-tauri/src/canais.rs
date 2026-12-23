@@ -187,7 +187,11 @@ fn rodar(
             });
         }
         definir_transmissao(t.transmitir);
+        // o programa para com aviso antes de acabar a memória do computador:
+        // ele roda no processo da janela, que fecharia junto
+        let vigia = (nome != "auxiliar").then(gandr_vm::vigia::Vigia::nova);
         let mut r = chamar(&t.chamada, pagina);
+        drop(vigia);
         definir_transmissao(false);
         TRANSMISSOR.with(|tr| *tr.borrow_mut() = None);
         if t.transmitir && r.starts_with('{') && r.len() > 2 {

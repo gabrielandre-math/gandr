@@ -35,6 +35,7 @@ pub mod rede;
 mod registros;
 pub mod relogio;
 pub mod valor;
+pub mod vigia;
 
 pub use ambiente::{Arquivos, Isolado};
 pub use coletor::Coleta;
@@ -172,6 +173,9 @@ pub trait Ambiente {
     }
     /// Conteúdo de um arquivo (`arquivos.ler`, `arquivos.linhas`).
     fn ler_arquivo(&mut self, caminho: &str) -> Resultado<String> {
+        if let Some(r) = ambiente::em_memoria(|d| d.ler_arquivo(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -179,6 +183,11 @@ pub trait Ambiente {
     }
     /// Grava (ou acrescenta ao fim de) um arquivo.
     fn gravar_arquivo(&mut self, caminho: &str, texto: &str, acrescentar: bool) -> Resultado<()> {
+        if let Some(r) = ambiente::em_memoria(|d| {
+            d.gravar_arquivo(&ambiente::limpo(caminho), texto, acrescentar)
+        }) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -186,6 +195,9 @@ pub trait Ambiente {
     }
     /// Bytes de um arquivo binário (imagens PNG e Netpbm binárias).
     fn ler_bytes(&mut self, caminho: &str) -> Resultado<Vec<u8>> {
+        if let Some(r) = ambiente::em_memoria(|d| d.ler_bytes(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -193,6 +205,10 @@ pub trait Ambiente {
     }
     /// Grava os bytes de um arquivo binário (substitui o conteúdo).
     fn gravar_bytes(&mut self, caminho: &str, bytes: &[u8]) -> Resultado<()> {
+        if let Some(r) = ambiente::em_memoria(|d| d.gravar_bytes(&ambiente::limpo(caminho), bytes))
+        {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -200,6 +216,9 @@ pub trait Ambiente {
     }
     /// O arquivo existe?
     fn existe_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        if let Some(r) = ambiente::em_memoria(|d| d.existe_arquivo(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -207,6 +226,9 @@ pub trait Ambiente {
     }
     /// Apaga um arquivo.
     fn remover_arquivo(&mut self, caminho: &str) -> Resultado<()> {
+        if let Some(r) = ambiente::em_memoria(|d| d.remover_arquivo(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -214,6 +236,9 @@ pub trait Ambiente {
     }
     /// Nomes das entradas de uma pasta, em ordem (`arquivos.listar`).
     fn listar_pasta(&mut self, pasta: &str) -> Resultado<Vec<String>> {
+        if let Some(r) = ambiente::em_memoria(|d| d.listar_pasta(&ambiente::limpo(pasta))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -221,6 +246,9 @@ pub trait Ambiente {
     }
     /// Apaga um arquivo ou uma pasta vazia (`arquivos.apagar`).
     fn apagar_caminho(&mut self, caminho: &str) -> Resultado<()> {
+        if let Some(r) = ambiente::em_memoria(|d| d.apagar_caminho(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -228,6 +256,9 @@ pub trait Ambiente {
     }
     /// O caminho é uma pasta (`arquivos.éPasta`)?
     fn e_pasta(&mut self, caminho: &str) -> Resultado<bool> {
+        if let Some(r) = ambiente::em_memoria(|d| d.e_pasta(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -235,6 +266,9 @@ pub trait Ambiente {
     }
     /// O caminho é um arquivo comum (`arquivos.éArquivo`)?
     fn e_arquivo(&mut self, caminho: &str) -> Resultado<bool> {
+        if let Some(r) = ambiente::em_memoria(|d| d.e_arquivo(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -242,6 +276,9 @@ pub trait Ambiente {
     }
     /// Cria a pasta e as que faltarem no caminho (`arquivos.criarPasta`).
     fn criar_pasta(&mut self, caminho: &str) -> Resultado<()> {
+        if let Some(r) = ambiente::em_memoria(|d| d.criar_pasta(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -249,6 +286,9 @@ pub trait Ambiente {
     }
     /// Tamanho do arquivo em bytes (`arquivos.tamanho`).
     fn tamanho_arquivo(&mut self, caminho: &str) -> Resultado<u64> {
+        if let Some(r) = ambiente::em_memoria(|d| d.tamanho_arquivo(&ambiente::limpo(caminho))) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -258,6 +298,11 @@ pub trait Ambiente {
     }
     /// Copia um arquivo (`arquivos.copiar`).
     fn copiar_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        if let Some(r) =
+            ambiente::em_memoria(|d| d.copiar_arquivo(&ambiente::limpo(de), &ambiente::limpo(para)))
+        {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -267,6 +312,11 @@ pub trait Ambiente {
     }
     /// Move ou renomeia (`arquivos.mover`).
     fn mover_arquivo(&mut self, de: &str, para: &str) -> Resultado<()> {
+        if let Some(r) =
+            ambiente::em_memoria(|d| d.mover_arquivo(&ambiente::limpo(de), &ambiente::limpo(para)))
+        {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -274,6 +324,9 @@ pub trait Ambiente {
     }
     /// Pasta de onde o programa roda (`arquivos.pastaAtual`, `arquivos.absoluto`).
     fn pasta_atual(&mut self) -> Resultado<String> {
+        if let Some(r) = ambiente::em_memoria(|d| d.pasta_atual()) {
+            return r;
+        }
         if ambiente::caixa_fechada() {
             return Err(ambiente::erro_bloqueado("os arquivos"));
         }
@@ -612,12 +665,73 @@ pub fn definir_parada(sinal: Option<std::sync::Arc<std::sync::atomic::AtomicBool
     PARADA.with(|p| *p.borrow_mut() = sinal);
 }
 
+/// O sinal de parada definido nesta linha de execução.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn parada_da_linha() -> Option<std::sync::Arc<std::sync::atomic::AtomicBool>> {
+    PARADA.with(|p| p.borrow().clone())
+}
+
 impl Vm {
     /// O sinal de parada desta máquina foi ligado?
     pub fn parada_pedida(&self) -> bool {
         self.parada
             .as_ref()
             .is_some_and(|p| p.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    /// O erro de juntar dois textos que não cabem na memória livre. Também
+    /// fica fora do laço da máquina, com o erro numa caixa.
+    #[cold]
+    #[inline(never)]
+    fn texto_nao_cabe(&mut self, bytes: usize) -> Option<Box<ErroExec>> {
+        self.reservar(bytes).err().map(Box::new)
+    }
+
+    /// Os limites configurados e o sinal de parada, conferidos a cada 1024
+    /// instruções. Fica fora do laço da máquina para não aumentar o quadro
+    /// dele na pilha, que se repete a cada chamada pela biblioteca.
+    #[inline(never)]
+    fn conferir_parada(&mut self) -> Option<Box<ErroExec>> {
+        if self.limite_memoria.is_some() || self.limite_tempo.is_some() {
+            if let Err(e) = self.vigiar_limites() {
+                return Some(Box::new(e));
+            }
+        }
+        self.motivo_da_parada().map(Box::new)
+    }
+
+    /// O erro que para o programa agora, se há um: a memória do computador
+    /// (ou do navegador) está no fim, ou alguém pediu para parar.
+    fn motivo_da_parada(&mut self) -> Option<ErroExec> {
+        #[cfg(target_arch = "wasm32")]
+        if vigia::acabou() {
+            return Some(self.erro_sem_memoria());
+        }
+        if vigia::tomar_falta() {
+            if self.memoria_usada() >= vigia::USO_MINIMO {
+                return Some(self.erro_sem_memoria());
+            }
+            // outro programa encheu a memória: este segue
+            if let Some(p) = &self.parada {
+                p.store(false, std::sync::atomic::Ordering::Relaxed);
+            }
+            return None;
+        }
+        self.parada_pedida()
+            .then(|| ErroExec::novo("E3022", "a execução foi interrompida"))
+    }
+
+    /// O programa usou a memória que havia, sem limite configurado.
+    pub fn erro_sem_memoria(&self) -> ErroExec {
+        let usada = mib(self.memoria_usada());
+        let onde = if cfg!(target_arch = "wasm32") {
+            format!("o programa usou toda a memória que o navegador deixa um programa usar (chegou a {usada}) e foi interrompido")
+        } else {
+            format!("o programa usou quase toda a memória do computador (chegou a {usada}) e foi interrompido antes de travar a máquina")
+        };
+        ErroExec::novo("E3023", onde)
+            .explicando(EXPLICA_MEMORIA)
+            .sugerindo(SUGERE_MEMORIA)
     }
 
     pub fn new(
@@ -877,13 +991,16 @@ impl Vm {
     }
 
     /// Avisa que o programa vai reservar `bytes` de uma vez (um vetor grande,
-    /// um texto repetido): com limite de memória, recusa antes de alocar.
+    /// um texto repetido): recusa antes de alocar o que passa do limite de
+    /// memória ou, sem limite, o que não cabe na memória livre.
     pub fn reservar(&mut self, bytes: usize) -> Resultado<()> {
         if let Some(limite) = self.limite_memoria {
             let depois = self.memoria_usada().saturating_add(bytes);
             if depois > limite {
                 return Err(erro_memoria(limite, depois));
             }
+        } else if !vigia::ha_espaco(bytes) {
+            return Err(self.erro_sem_memoria());
         }
         Ok(())
     }
@@ -1716,15 +1833,9 @@ impl Vm {
                         let olhando = self.observador.is_some();
                         self.coletar_ciclos_com(olhando);
                     }
-                    if self.limite_memoria.is_some() || self.limite_tempo.is_some() {
-                        if let Err(e) = self.vigiar_limites() {
-                            ip += 1;
-                            erro!(e);
-                        }
-                    }
-                    if self.parada_pedida() {
+                    if let Some(e) = self.conferir_parada() {
                         ip += 1;
-                        erro!(ErroExec::novo("E3022", "a execução foi interrompida"));
+                        erro!(*e);
                     }
                     self.ambiente.periodico();
                 }
@@ -1934,6 +2045,14 @@ impl Vm {
                 | Op::DeslDir => {
                     let b = self.pop();
                     let mut a = self.pop();
+                    if let (Op::Soma, Valor::Texto(x), Valor::Texto(y)) = (op, &a, &b) {
+                        let total = x.len() + y.len();
+                        if total >= vigia::PEDIDO_GRANDE {
+                            if let Some(e) = self.texto_nao_cabe(total) {
+                                erro!(*e);
+                            }
+                        }
+                    }
                     // `s = s + x` com textos: quando a próxima instrução
                     // guarda o resultado na mesma variável de onde `a` veio,
                     // a variável solta o texto antes da hora e ele cresce no
@@ -2957,12 +3076,18 @@ pub fn estouro() -> ErroExec {
 
 fn mib(bytes: usize) -> String {
     let m = bytes as f64 / (1024.0 * 1024.0);
-    if m >= 10.0 {
+    if m >= 1024.0 {
+        format!("{} GiB", formatar_numero(m / 1024.0, 1))
+    } else if m >= 10.0 {
         format!("{m:.0} MiB")
     } else {
         format!("{} MiB", formatar_numero(m, 1))
     }
 }
+
+const EXPLICA_MEMORIA: &str = "costuma ser um laço que acrescenta elementos sem parar, ou uma estrutura muito maior do que o problema precisa";
+const SUGERE_MEMORIA: &str =
+    "confira a condição de parada dos laços e se os vetores crescem só o necessário";
 
 /// O programa passou do limite de memória.
 pub fn erro_memoria(limite: usize, usada: usize) -> ErroExec {
@@ -2974,8 +3099,8 @@ pub fn erro_memoria(limite: usize, usada: usize) -> ErroExec {
             mib(usada)
         ),
     )
-    .explicando("costuma ser um laço que acrescenta elementos sem parar, ou uma estrutura muito maior do que o problema precisa")
-    .sugerindo("confira a condição de parada dos laços e se os vetores crescem só o necessário")
+    .explicando(EXPLICA_MEMORIA)
+    .sugerindo(SUGERE_MEMORIA)
 }
 
 /// O programa passou do limite de tempo.

@@ -36,6 +36,7 @@ pub fn uml_gerar(p: &ProjetoWeb, tipo: &str, foco: &str, entrada: &str) -> Json 
             .com("compilou", true)
             .com("erro", format!("diagrama desconhecido: {tipo}"));
     };
+    let _pasta = p.abrir_pasta();
     let proj = match compilar_web(p) {
         Ok(proj) => proj,
         Err((mapa, ds)) => {

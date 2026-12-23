@@ -128,6 +128,7 @@ pub fn complexidade_medir(p: &ProjetoWeb, funcao: &str, caso: &str) -> Json {
             .com("erro", erro)
             .com("funcao", funcao)
     };
+    let _pasta = p.abrir_pasta();
     let proj = match compilar_web(p) {
         Ok(proj) => proj,
         Err((mapa, ds)) => {
