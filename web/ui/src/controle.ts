@@ -2362,8 +2362,9 @@ export async function enviarTerminal(texto: string): Promise<string> {
     const r = await trabalhadorTerminal!.chamar('replAvaliar', texto, limiteDaExecucao());
     ocupado(false);
     if (r.incompleto) {
-      const recuo = (texto.split('\n').pop() || '').match(/^\s*/)![0];
-      return `${texto}\n${recuo}    `;
+      const ultima = texto.split('\n').pop() || '';
+      const recuo = ultima.match(/^\s*/)![0];
+      return `${texto}\n${recuo}${/[{([]\s*$/.test(ultima) ? '    ' : ''}`;
     }
     linhaTerminal('comando', texto);
     lembrarComando(texto);

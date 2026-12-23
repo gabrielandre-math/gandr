@@ -12,6 +12,28 @@ export function Terminal() {
   const [texto, setTexto] = useState('');
   const historico = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
+  // Enter vale na hora, como num terminal: o que se digita enquanto um comando
+  // roda fica no campo, e um segundo Enter espera a vez dele
+  const fila = useRef<string[]>([]);
+  const enviando = useRef(false);
+  const enviar = async (comando: string) => {
+    fila.current.push(comando);
+    setTexto('');
+    if (enviando.current) return;
+    enviando.current = true;
+    let bloco = ''; // o começo de um bloco que ainda não fechou
+    while (fila.current.length) {
+      const pedido = bloco + fila.current.shift();
+      const volta = await c.enviarTerminal(pedido);
+      // `Parar` recomeça a sessão: os comandos que esperavam não rodam mais
+      if (volta === pedido && pedido.trim()) fila.current = [];
+      bloco = volta;
+    }
+    enviando.current = false;
+    if (!bloco) return;
+    setTexto((digitado) => bloco + digitado);
+    requestAnimationFrame(() => campo.current?.setSelectionRange(campo.current.value.length, campo.current.value.length));
+  };
 
   useEffect(() => {
     c.abrirTerminal();
@@ -30,17 +52,11 @@ export function Terminal() {
   const continuacao = texto.includes('\n');
   const situacao = ocupado ? 'Avaliando...' : continuacao ? 'Continue o bloco; Enter numa linha que fecha avalia.' : 'Digite uma expressão ou declaração e tecle Enter.';
 
-  const aoTeclar = async (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const aoTeclar = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const t = e.currentTarget;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      const novo = await c.enviarTerminal(texto);
-      setTexto(novo);
-      requestAnimationFrame(() => {
-        campo.current?.focus();
-        const n = novo.length;
-        campo.current?.setSelectionRange(n, n);
-      });
+      void enviar(texto);
       return;
     }
     if (e.key === 'Tab' && !e.shiftKey) {
@@ -50,6 +66,17 @@ export function Terminal() {
       setTexto(novo);
       requestAnimationFrame(() => t.setSelectionRange(ini + 4, ini + 4));
       return;
+    }
+    if (e.key === '}') {
+      // a chave que fecha volta um nível, como no editor
+      const ini = t.selectionStart;
+      const linha = texto.slice(texto.lastIndexOf('\n', ini - 1) + 1, ini);
+      if (linha.length >= 4 && !linha.trim() && ini === t.selectionEnd) {
+        e.preventDefault();
+        setTexto(`${texto.slice(0, ini - 4)}}${texto.slice(ini)}`);
+        requestAnimationFrame(() => t.setSelectionRange(ini - 3, ini - 3));
+        return;
+      }
     }
     const naPrimeira = !texto.slice(0, t.selectionStart).includes('\n');
     const naUltima = !texto.slice(t.selectionEnd).includes('\n');
@@ -100,7 +127,7 @@ export function Terminal() {
             {l.classe === 'comando' ? l.texto.split('\n').map((t, i) => <span key={i} data-prompt={i ? '..' : '>>'}>{t}{'\n'}</span>) : l.texto}
           </motion.pre>
         ))}
-        <div className="terminal-linha">
+        <div className="terminal-comando">
           <span className="terminal-prompt" aria-hidden>
             {texto.split('\n').map((_, i) => <span key={i}>{i ? '..' : '>>'}</span>)}
           </span>
@@ -116,7 +143,6 @@ export function Terminal() {
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             onKeyDown={aoTeclar}
-            readOnly={ocupado}
           />
         </div>
       </div>
