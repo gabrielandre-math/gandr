@@ -9,7 +9,7 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - shell: bash
@@ -19,25 +19,44 @@ jobs:
           set +e
           p() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           mkdir -p capturas; c() { p 15 screencapture -x capturas/$1.png; echo "captura $1: $?"; }
-          spctl --status; csrutil status; sudo spctl --global-enable; spctl --status
+          sudo spctl --global-enable
           gh run download 51215168400 -n gandr-app-macos-arm64 -D d
           hdiutil attach -quiet -nobrowse -mountpoint /tmp/g $(find d -name '*.dmg'); cp -R /tmp/g/Gandr.app /tmp/Gandr.app
+          sudo defaults write /Library/Preferences/.GlobalPreferences AppleLanguages -array pt-BR; sudo defaults write /Library/Preferences/.GlobalPreferences AppleLocale pt_BR
           defaults write -g AppleLanguages -array pt-BR; defaults write -g AppleLocale pt_BR
-          killall CoreServicesUIAgent cfprefsd Finder Dock SystemUIServer NotificationCenter; sleep 4
+          defaults write com.apple.coreservices.uiagent AppleLanguages -array pt-BR
+          killall -9 CoreServicesUIAgent cfprefsd Finder Dock SystemUIServer ControlCenter NotificationCenter; sudo killall -9 cfprefsd; sleep 5
+          ps ax | grep -c "[C]oreServicesUIAgent"
           q() { xattr -r -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;$(uuidgen)" "$1"; }
-          se() { p 10 osascript -e "tell application \"System Events\" to $1" 2>&1 | cut -c1-1500; }
+          se() { p 25 osascript -e "tell application \"System Events\" to $1" 2>&1 | cut -c1-2500; }
           A=/Applications/Gandr.app
-          c 0-mesa
-          echo "== como sai hoje"; cp -R /tmp/Gandr.app $A; q $A; (open $A &) ; sleep 10; c 1-hoje
-          se 'get value of static texts of windows of process "CoreServicesUIAgent"'
-          p 10 spctl -a -vv $A
-          pkill gandr-ide; killall CoreServicesUIAgent; sleep 2; rm -rf $A
-          echo "== com assinatura local"; cp -R /tmp/Gandr.app $A; codesign --force --deep -s - $A; codesign --verify --deep --strict $A; echo "verifica: $?"; q $A
-          (open $A &) ; sleep 10; c 2-local
-          se 'get value of static texts of windows of process "CoreServicesUIAgent"'
+          cp -R /tmp/Gandr.app $A; codesign --force --deep -s - $A; q $A
+          (open $A &) ; sleep 10; c 1-nao-aberto
           se 'get name of buttons of windows of process "CoreServicesUIAgent"'
-          pkill gandr-ide; killall CoreServicesUIAgent; sleep 2
-          p 20 open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 10; c 3-ajustes
+          se 'click button 3 of window 1 of process "CoreServicesUIAgent"'; sleep 2; c 1b
+          p 20 open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 8
+          (sleep 1; p 10 osascript -e 'tell application "System Events" to key code 119'); sleep 2; c 2-ajustes
+          cat > /tmp/b.applescript <<'S'
+          tell application "System Events" to tell process "System Settings"
+            set r to ""
+            repeat with e in (entire contents of window 1)
+              try
+                if class of e is button then
+                  set n to (name of e as text) & "/" & (description of e as text)
+                  set r to r & n & "; "
+                  if n contains "Mesmo Assim" or n contains "Anyway" then
+                    click e
+                    return "cliquei: " & n
+                  end if
+                end if
+              end try
+            end repeat
+            return r
+          end tell
+          S
+          p 60 osascript /tmp/b.applescript 2>&1 | cut -c1-1500; sleep 4; c 3-confirmar
+          se 'get name of buttons of windows of processes whose visible is true' ; se 'get {name, name of windows} of processes whose background only is false'
+          for b in "Abrir Mesmo Assim" "Open Anyway"; do se "click button \"$b\" of window 1 of process \"CoreServicesUIAgent\""; done; sleep 4; c 4-senha
           git config user.name gabrielandre-math; git config user.email 60861872+gabrielandre-math@users.noreply.github.com
           mkdir -p rascunho-mac; cp capturas/*.png rascunho-mac/; sips -Z 1400 rascunho-mac/*.png >/dev/null
           git add -f rascunho-mac; git commit -qm "Capturas de rascunho [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done; true
