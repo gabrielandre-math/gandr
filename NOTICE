@@ -21,4 +21,7 @@ Partes de outros autores, com as licenças originais:
 - web/ui/src/marcas/ia: logos de serviços de IA do pacote
   @lobehub/icons-static-svg, licença MIT. As marcas são dos donos delas.
 
+As bibliotecas que vão dentro dos programas distribuídos estão no licencas.txt
+de cada pacote, gerado por licencas/gerar.mjs.
+
 O restante deste repositório não é derivado da Delégua.

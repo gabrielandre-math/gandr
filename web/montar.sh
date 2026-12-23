@@ -61,6 +61,9 @@ done
 cp "$aqui/fontes/"* "$dist/fontes/"
 cp "$raiz/assets/marca.png" "$dist/imagens/marca.png"
 
+# os avisos das bibliotecas de outros autores que o editor leva
+node "$raiz/licencas/gerar.mjs" web - "$dist/licencas.txt"
+
 tamanho=$(wc -c < "$dist/gandr.wasm" | tr -d ' ')
 echo "pronto: $dist (gandr.wasm com $tamanho bytes)"
 echo "para abrir: python3 \"$aqui/servir.py\"  e visite http://localhost:8000/"
