@@ -20,7 +20,7 @@
 <br>
 
 <p align="center">
-  <a href="https://gabrielandre-math.github.io/gandr/editor/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/memoria-escuro.png"><img src="assets/telas/memoria-claro.png" alt="Editor do Gandr no passo a passo: à esquerda, o código de uma ordenação com a linha atual marcada; à direita, a pilha de chamadas e o vetor na memória, ligados por setas" width="100%"></picture></a>
+  <a href="https://gabrielandre-math.github.io/gandr/editor/"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/telas/memoria-escuro.png"><source media="(prefers-reduced-motion: reduce)" srcset="assets/telas/memoria-claro.png"><source media="(prefers-color-scheme: dark)" srcset="assets/telas/editor-escuro.webp"><img src="assets/telas/editor-claro.webp" alt="Animação do editor do Gandr: um algoritmo é digitado e executado, a memória e o fluxograma avançam passo a passo, o diagrama de classes se monta a partir do código, a aba Big O mede uma ordenação e uma árvore binária é desenhada" width="100%"></picture></a>
 </p>
 
 O Gandr confere os tipos antes de rodar, explica cada erro com a correção e mostra a memória do programa linha por linha. A sintaxe é próxima da de C# e Java, para a troca de linguagem depois ser fácil. Foi escrito do zero em Rust.
