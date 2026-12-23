@@ -148,6 +148,7 @@ cargo test -p gandr_web
 node web/testes/testar.mjs                         # usa web/dist/gandr.wasm
 node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servido
 node web/testes/script.mjs                         # o gandr-script.js numa página falsa
+node web/testes/offline.mjs                        # sem internet e troca de versão, também num navegador de verdade
 node web/testes/navegador.mjs                      # o editor num navegador de verdade (precisa do webkit2gtk-driver)
 node web/testes/disposicao.mjs                     # a página montada num DOM simulado: alturas do editor e dos painéis
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
@@ -544,6 +545,17 @@ linguagem só para ele. O editor próprio cabe em poucos arquivos, carrega na ho
 funciona sem rede depois de baixado e já mostra o que importa para a aula
 (erros enquanto digita, explicação, memória). O que se perde é o que o Monaco dá
 de graça: autocompletar, várias seleções, minimapa e busca com substituição.
+
+## Sem internet
+
+`offline.js` é o service worker. A montagem (`offline.mjs`) escreve nele a
+versão (a soma de todos os arquivos) e a lista do que guardar, e põe a mesma
+versão em `versao.json`. As regras da troca estão no começo de `offline.js`;
+o lado da página é `ui/src/offline.ts`. Cada versão tem uma cópia inteira só
+dela, a página nunca mistura arquivos de duas versões, e `versao.json` vem
+sempre da rede: com o `offline.js` quebrado, a página larga a cópia e baixa o
+editor de novo. Em `localhost` ele só liga com `?offline` no endereço, para
+quem mexe no editor ver o que acabou de montar.
 
 ## Limitações
 

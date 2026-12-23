@@ -24,14 +24,15 @@ function acharMiniBrowser() {
 }
 
 /** Sobe o site de web/dist e um navegador. Devolve as ações usadas nos testes. */
-export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 900, capturas = '' } = {}) {
+export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 900, capturas = '', pasta = join(web, 'dist') } = {}) {
   const processos = [];
   const subir = (cmd, args, env) => {
     const p = spawn(cmd, args, { stdio: 'ignore', detached: true, env: { ...process.env, ...env } });
     processos.push(p);
     return p;
   };
-  const servidor = subir('python3', [join(web, 'servir.py'), String(porta)]);
+  const subirSite = () => subir('python3', [join(web, 'servir.py'), String(porta), pasta]);
+  let servidor = subirSite();
   const driver = porta + 1000;
   const ambiente = { WEBKIT_DISABLE_COMPOSITING_MODE: '1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1' };
   if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) subir('WebKitWebDriver', [`--port=${driver}`], ambiente);
@@ -107,6 +108,10 @@ export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 90
     },
     /** Para o servidor do site, como quem fica sem internet. */
     derrubarSite: () => process.kill(-servidor.pid, 'SIGKILL'),
+    async subirSite() {
+      servidor = subirSite();
+      await tentar(() => fetch(`http://127.0.0.1:${porta}/`));
+    },
     async fechar() {
       await pedir('DELETE', sessao).catch(() => {});
       for (const p of processos) {

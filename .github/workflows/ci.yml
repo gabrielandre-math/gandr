@@ -141,7 +141,9 @@ jobs:
           test -f web/dist/index.html
           test -d web/ui/node_modules/@tauri-apps/api
       - name: O editor num navegador de verdade (WebKit)
-        run: node web/testes/navegador.mjs
+        run: |
+          node web/testes/navegador.mjs
+          node web/testes/offline.mjs
       - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
         run: |
           cargo build -p gandr_ponte

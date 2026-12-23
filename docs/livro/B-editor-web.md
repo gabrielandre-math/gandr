@@ -161,7 +161,15 @@ botões não são montados, o app recusa qualquer envio antes de abrir conexão 
 anota em `prova.log` que a IA estava desligada. Um teste do app confirma que,
 no modo prova, nenhuma conexão sai dele.
 
-## B.6 Limitações
+## B.6 Sem internet
+
+Depois da primeira visita, o editor abre e funciona sem internet: rodar,
+corrigir exercícios, ler o livro e o passo a passo. Só a ajuda da IA e as
+atividades de turma precisam dela. Quando sai uma versão nova, o editor troca
+sozinho ao abrir; se você já estiver digitando, aparece um aviso e a troca
+espera você aceitar. O seu código continua no navegador nos dois casos.
+
+## B.7 Limitações
 
 - O módulo `arquivos` lê e grava os arquivos do projeto, que aparecem em abas
   (.txt, .csv). O disco do computador fica fora do alcance do programa.
