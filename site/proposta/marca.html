@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Marca do Gandr</title>
+<meta name="claude:search" content="Folha de marca do Gandr: a logo animada em que o ponto verde levanta cada letra, os quatro estados do ponto, as cores, os dois arredondamentos e as curvas de movimento, com amostras para tocar. Fundo escuro, papel e verde." />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="stylesheet" href="estilo.css" />
+<style>
+.folha { padding: clamp(100px, 15vh, 160px) var(--lado); background: var(--noite); color: var(--f); }
+.folha[data-tom='papel'] { background: var(--papel); }
+.folha > h2 { max-width: 17em; } .folha > p { max-width: 42em; margin-top: 16px; color: var(--f2); }
+.abre { min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 6vh; }
+.abre .logo-fim { margin: 0 0 7vh; width: min(100%, 138vh); }
+.pe-abre { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: flex-end; justify-content: space-between; }
+.pe-abre p { max-width: 30em; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.35; }
+button.botao { border: 0; font: 560 16px 'Onest', sans-serif; cursor: pointer; }
+.tira { display: grid; grid-template-columns: repeat(6, 1fr); gap: 28px 3vw; margin-top: 56px; }
+.tira svg { display: block; width: 100%; overflow: visible; margin-top: 40px; } .tira p { margin-top: 14px; font-size: 15px; color: var(--f2); }
+.estados { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 3vw; margin-top: 60px; }
+.estado { border: 0; border-top: 1px solid var(--linha); background: none; color: inherit; font: inherit; text-align: left; padding: 90px 0 0; cursor: pointer; }
+.estado i { display: block; width: 34px; height: 34px; border-radius: 50%; background: var(--verde); }
+.estado b { display: block; margin-top: 26px; font-weight: 620; font-size: 21px; letter-spacing: -0.02em; } .estado span { display: block; margin-top: 6px; font-size: 15px; color: var(--f2); }
+.cores { display: grid; grid-template-columns: 2.4fr 2.4fr 1.3fr 1fr; min-height: 62vh; } .cores div { display: flex; flex-direction: column; justify-content: flex-end; padding: 24px clamp(14px, 1.8vw, 30px); font-size: 15px; } .cores b { font-weight: 620; font-size: clamp(20px, 2vw, 32px); letter-spacing: -0.025em; }
+.formas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 6vw; margin-top: 56px; } .formas p { margin-top: 18px; max-width: 30em; color: var(--f2); }
+.amostra { height: 220px; display: flex; align-items: center; gap: 18px; border-top: 1px solid var(--linha); }
+.curva { display: grid; grid-template-columns: 7em 1fr 11em; gap: 24px; align-items: center; border-top: 1px solid var(--linha); padding: 20px 0; } .curva:first-of-type { margin-top: 50px; }
+.trilho { position: relative; height: 26px; } .trilho i { position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--verde); }
+.curva small { font-size: 14px; color: var(--f2); }
+@media (max-width: 860px) { .tira { grid-template-columns: 1fr 1fr 1fr; } .estados { grid-template-columns: 1fr 1fr; } .estado { padding-top: 56px; } .cores { grid-template-columns: 1fr 1fr; } .cores div { min-height: 180px; } .formas { grid-template-columns: 1fr; } .curva { grid-template-columns: 5.5em 1fr; } .curva small { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<header class="topo rolou" data-tom="noite" style="position: absolute"><a class="topo-logo" href="index.html" aria-label="gandr, voltar para a página"></a><nav><a class="botao" href="index.html">Voltar</a></nav></header>
+<main>
+<section class="folha abre" data-tom="noite">
+  <div class="logo-fim" id="principal"></div>
+  <div class="pe-abre"><p>O desenho é o aprovado em 14 de dezembro. O que mudou: agora a logo existe em vetor, o ponto é um círculo exato e ela sabe se mexer.</p><button class="botao" id="tocar" type="button">Tocar de novo</button></div>
+</section>
+
+<section class="folha" data-tom="papel">
+  <h2>O ponto cai e levanta uma letra em cada batida.</h2>
+  <p>São cinco batidas, uma por letra. Na sexta ele para, e vira o ponto final do nome. Dura 1,7 segundo e toca uma vez só.</p>
+  <div class="tira" id="tira"></div>
+</section>
+
+<section class="folha" data-tom="noite">
+  <h2>No editor, o ponto conta o que está acontecendo.</h2>
+  <p>Toque em cada um para ver. O verde aparece onde o programa está agora, e em mais nenhum lugar.</p>
+  <div class="estados" id="estados">
+    <button class="estado" type="button" data-e="roda"><i></i><b>Executando</b><span>Salta no lugar enquanto o programa roda.</span></button>
+    <button class="estado" type="button" data-e="fim"><i></i><b>Terminou</b><span>Achata uma vez e para.</span></button>
+    <button class="estado" type="button" data-e="erro"><i></i><b>Erro</b><span>Fica coral e balança três vezes.</span></button>
+    <button class="estado" type="button" data-e="passo"><i></i><b>Um passo</b><span>Vai de uma linha à outra e estica no caminho.</span></button>
+  </div>
+</section>
+
+<section class="cores" aria-label="Cores">
+  <div style="background: #161614; color: #f4f2ee"><b>Tinta</b>#161614</div>
+  <div style="background: #f4f2ee; color: #161614"><b>Papel</b>#f4f2ee</div>
+  <div style="background: #34c27f; color: #161614"><b>Ponto</b>#34c27f no escuro, #1f9e66 no claro</div>
+  <div style="background: #f2806f; color: #161614"><b>Erro</b>#f2806f no escuro, #c4402c no claro</div>
+</section>
+
+<section class="folha" data-tom="papel">
+  <h2>Canto reto para o que é do programa, canto redondo para o que é da pessoa.</h2>
+  <div class="formas">
+    <div><div class="amostra"><span class="celulas" style="font-family: var(--mono); font-size: 24px"><b>7.0</b><b class="lida">8.5</b><b>5.5</b></span></div><p>Linha de código, célula de vetor e caixa de diagrama têm 4 px.</p></div>
+    <div><div class="amostra"><a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a><span style="width: 150px; height: 96px; border-radius: 14px; background: #fffefb; box-shadow: 0 0 0 1px rgba(22,22,20,.12), 0 30px 50px -30px rgba(22,22,20,.5)"></span></div><p>Janela tem 14 px, e o botão é todo redondo.</p></div>
+  </div>
+</section>
+
+<section class="folha" data-tom="noite">
+  <h2>Quatro jeitos de andar.</h2>
+  <p>Toque numa linha para ver. Sair é sempre mais rápido que entrar.</p>
+  <div id="curvas"></div>
+</section>
+</main>
+<script src="logo.js"></script>
+<script>
+{
+const svg = (extra = '') => `<svg class="logo-svg" viewBox="${LOGO.caixa}" aria-hidden="true">${extra}<g class="letras">${LOGO.letras}</g><g class="bola">${LOGO.ponto}</g></svg>`;
+document.head.insertAdjacentHTML('beforeend', `<style>${LOGO.css.replace(/(^|\})(\.(?:l\d?|x|y|p)\{)/g, '$1.tocando $2')}</style>`);
+document.querySelector('.topo-logo').innerHTML = svg();
+const principal = document.querySelector('#principal');
+const tocar = () => { principal.classList.remove('tocando'); principal.innerHTML = svg(); void principal.offsetWidth; principal.classList.add('tocando'); };
+tocar();
+document.querySelector('#tocar').addEventListener('click', tocar);
+const quadros = [[120, 'Cai'], [196, 'Bate e achata'], [330, 'Levanta o g'], [850, 'Segue pulando'], [1080, 'Último salto, mais alto'], [1700, 'Para']];
+const tira = document.querySelector('#tira');
+tira.innerHTML = quadros.map(([, t]) => `<div class="tocando">${svg()}<p>${t}</p></div>`).join('');
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+[...tira.children].forEach((d, i) => d.querySelectorAll('svg *').forEach((e) => e.getAnimations().forEach((a) => { a.pause(); a.currentTime = quadros[i][0]; })));
+const cai = 'cubic-bezier(.33,0,.67,.33)', sobe = 'cubic-bezier(.33,.67,.67,1)';
+const E = {
+  roda: [[{ transform: 'translateY(0) scale(1.25,.8)', easing: sobe }, { transform: 'translateY(-46px) scale(.94,1.06)', easing: cai }, { transform: 'translateY(0) scale(1.25,.8)' }], { duration: 560, iterations: 4 }],
+  fim: [[{ transform: 'scale(1)' }, { transform: 'translateY(5px) scale(1.4,.71)', offset: 0.35 }, { transform: 'translateY(-2px) scale(.94,1.06)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 260 }],
+  erro: [[0, -9, 9, -7, 7, -3, 0].map((x) => ({ transform: `translateX(${x}px)`, backgroundColor: '#f2806f' })), { duration: 300 }],
+  passo: [[{ transform: 'translateY(-50px)', easing: 'cubic-bezier(.65,0,.35,1)' }, { transform: 'translateY(-25px) scale(.74,1.35)' }, { transform: 'translateY(0)' }], { duration: 420 }],
+};
+document.querySelectorAll('.estado').forEach((b) => {
+  const i = b.querySelector('i');
+  if (b.dataset.e === 'erro') i.style.background = '#f2806f';
+  b.addEventListener('click', () => { if (!calmo) i.animate(...E[b.dataset.e]); });
+  if (!calmo) b.addEventListener('pointerenter', () => i.animate(...E[b.dataset.e]));
+});
+const C = [['Chega', 'cubic-bezier(0.16, 1, 0.3, 1)', 320, 'entrar e assentar'], ['Anda', 'cubic-bezier(0.65, 0, 0.35, 1)', 260, 'ir de um lugar a outro'], ['Sai', 'cubic-bezier(0.4, 0, 1, 1)', 200, 'sair da tela'], ['Cai', 'cubic-bezier(0.55, 0, 1, 0.45)', 190, 'a queda do ponto']];
+const curvas = document.querySelector('#curvas');
+curvas.innerHTML = C.map(([n, , ms, uso]) => `<button class="curva estado" type="button" style="width: 100%"><b style="margin: 0">${n}</b><div class="trilho"><i></i></div><small>${ms} ms, ${uso}</small></button>`).join('');
+[...curvas.children].forEach((b, k) => {
+  const i = b.querySelector('i');
+  b.addEventListener('click', () => { if (calmo) return; const w = b.querySelector('.trilho').clientWidth - 26; i.animate([{ transform: 'none' }, { transform: `translateX(${w}px)` }], { duration: C[k][2] * 3, easing: C[k][1] }); });
+});
+}
+</script>
+</body>
+</html>

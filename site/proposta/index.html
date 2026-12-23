@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Gandr: programação em português, da primeira aula até o Java</title>
+<meta name="claude:search" content="Proposta de página de apresentação do Gandr, linguagem de programação em português para aulas de algoritmos e POO. A pessoa rola e acompanha uma tomada só: um estudante no quarto de madrugada, a câmera entrando no monitor dele, o programa em Gandr ao lado do Java e a execução linha por linha. Fundo escuro que clareia, ponto verde guiando a leitura." />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Uma linguagem de programação em português, feita pras aulas de algoritmos e POO. Roda no navegador, sem instalar e sem conta." />
+<meta name="theme-color" content="#0c0c0b" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="preload" href="fontes/Onest-wght-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="estilo.css" />
+</head>
+<body>
+<a class="pular" href="#editor">Pular para o editor</a>
+
+<header class="topo" data-tom="noite">
+  <a class="topo-logo" href="#tomada" aria-label="gandr, início"></a>
+  <nav aria-label="Principal">
+    <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Livro</a>
+    <a href="https://github.com/gabrielandre-math/gandr">GitHub</a>
+    <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
+  </nav>
+</header>
+
+<div id="ponto" aria-hidden="true"></div>
+
+<main>
+<!-- Uma tomada só: o quarto, a câmera entrando no monitor, Gandr, Java, Gandr de novo e a execução -->
+<section class="cena" id="tomada" data-tom="noite" style="--telas: 11">
+  <div class="palco">
+    <div class="filme" aria-hidden="true">
+      <img class="quarto" alt="" src="filme/quarto-1100.webp" srcset="filme/quarto-1100.webp 1100w, filme/quarto-2048.webp 2048w" sizes="(max-width: 860px) 150vw, 125vw" />
+    </div>
+
+    <div class="monitor">
+      <div class="monitor-vidro">
+        <div class="falas">
+          <h2 class="fala" data-fala="gandr0">Isto é um programa em Gandr. Ele tira a média de três notas.</h2>
+          <h2 class="fala" data-fala="java1">Em Java, a mesma conta fica deste tamanho.</h2>
+          <h2 class="fala" data-fala="java2">Cinco linhas fazem a conta. O resto o professor manda copiar e explica mais pra frente.</h2>
+          <h2 class="fala" data-fala="gandr1">No Gandr ele escreve só a conta, e em português.</h2>
+          <h2 class="fala" data-fala="gandr2">Aí ele roda e vê o que cada linha faz.</h2>
+          <h2 class="fala" data-fala="gandr3">Se a média sair errada, dá pra ver em que linha foi.</h2>
+        </div>
+        <div class="codigo" id="codigo-media" role="img" aria-label="O programa que tira a média de três notas, com seis linhas em Gandr e dez em Java."></div>
+        <div class="mesa-teste" aria-hidden="true">
+          <div class="var" data-var="notas"><span class="var-nome">notas</span><span class="celulas"><b>7.0</b><b>8.5</b><b>5.5</b></span></div>
+          <div class="var" data-var="nota"><span class="var-nome">nota</span><span class="historico"></span></div>
+          <div class="var" data-var="soma"><span class="var-nome">soma</span><span class="historico"></span></div>
+          <div class="var var-saida" data-var="saida"><span class="var-nome">saída</span><span class="historico"></span></div>
+          <p class="frase"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="filme filme-frente" aria-hidden="true"><img class="pessoa" alt="" src="filme/ombro.webp" width="540" height="280" /></div>
+
+    <p class="legenda" data-legenda="nota">Ele tirou 2,5 na prova de Algoritmos.</p>
+    <p class="legenda" data-legenda="falta">Estudar ele estudou. O que falta é enxergar o que o programa faz.</p>
+
+    <div class="heroi">
+      <h1 class="logo-grande" id="logo-heroi"></h1>
+      <div class="heroi-pe">
+      <p class="heroi-frase">Uma linguagem de programação em português, feita pras aulas de algoritmos e POO.</p>
+      <p class="heroi-acoes">
+        <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
+        <a class="link" href="#editor">Pular a história</a>
+      </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Objetos -->
+<section class="cena" id="objetos" data-tom="noite" style="--telas: 4.2">
+  <div class="palco">
+    <div class="cabeca">
+      <h2>Em POO, o diagrama de classes sai do código.</h2>
+      <p>O aluno escreve a classe e o Gandr desenha. Se ele muda um campo, o desenho muda junto.</p>
+    </div>
+    <div class="objetos-grade">
+      <pre class="codigo-fixo" id="codigo-conta"></pre>
+      <div class="uml" id="uml"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Erro -->
+<section class="cena" id="erro" data-tom="noite" style="--telas: 3.6">
+  <div class="palco">
+    <div class="cabeca">
+      <h2>Quando dá erro, a mensagem vem em português e aponta o lugar.</h2>
+    </div>
+    <div class="erro-codigo" id="erro-codigo"></div>
+    <div class="erro-pe">
+      <p class="erro-msg" data-erro="msg"></p>
+      <p class="erro-dica" data-erro="dica"></p>
+      <p class="erro-saida" data-erro="saida"></p>
+    </div>
+  </div>
+</section>
+
+<!-- A volta -->
+<section class="cena" id="volta" data-tom="papel" style="--telas: 3.8">
+  <div class="palco">
+    <div class="falas">
+      <h2 class="fala" data-fala="volta1">Aí chega o semestre de Java.</h2>
+      <h2 class="fala" data-fala="volta2">Agora ele conhece cada linha. O <code>para cada</code> virou <code>for</code>, e o <code>escreva</code> virou <code>System.out.println</code>.</h2>
+      <h2 class="fala" data-fala="volta3">Se a matéria for em C#, muda pouco: <code>for</code> vira <code>foreach</code>.</h2>
+    </div>
+    <div class="codigo" id="codigo-volta" role="img" aria-label="O mesmo programa da média passando de Gandr para Java e depois para C#."></div>
+    <div class="lembra" aria-hidden="true">Como ele escrevia no Gandr<pre id="lembra"></pre></div>
+  </div>
+</section>
+
+<!-- Tempo -->
+<section class="cena" id="tempo" data-tom="noite" style="--telas: 3.4">
+  <div class="palco">
+    <canvas id="pontos" role="img" aria-label="3.410 pontos, um para cada vez que o Gandr termina o programa enquanto o VisuAlg termina uma."></canvas>
+    <div class="tempo-texto">
+      <p class="tempo-numero"><span id="conta-pontos">3.410</span></p>
+      <div>
+        <h2>Enquanto o VisuAlg termina este programa uma vez, o Gandr termina 3.410 vezes. Cada ponto é uma delas.</h2>
+        <p>É o mesmo arquivo <code>.alg</code> nos dois, um laço de 1 milhão de voltas: 39,6 s no VisuAlg 3.0.7 e 11,6 ms no Gandr, que foi escrito em Rust. Nos 11 programas que medimos, ele também terminou antes do Python 3.13 e do Java 21. <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">Como medimos</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Editor -->
+<section class="cena" id="editor" data-tom="papel" style="--telas: 6">
+  <div class="palco">
+    <div class="cabeca">
+      <h2>O editor abre no navegador. Não precisa instalar nem criar conta.</h2>
+      <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
+    </div>
+    <div class="telas">
+      <figure><img data-src="telas/memoria.webp" width="1400" height="700" alt="Editor do Gandr com o código à esquerda e a memória do programa à direita, no passo 23 de 42" /><figcaption>Memória: as variáveis de cada função e para onde elas apontam. Dá pra voltar um passo.</figcaption></figure>
+      <figure class="alta"><img data-src="telas/mesa.webp" width="604" height="611" alt="Teste de mesa, com uma linha para cada mudança" /><figcaption>Teste de mesa: o aluno preenche a tabela e o editor confere.</figcaption></figure>
+      <figure class="alta"><img data-src="telas/bigo.webp" width="604" height="611" alt="Aba Big O com o gráfico de operações de uma ordenação" /><figcaption>Big O: a função roda com vetores cada vez maiores e as operações vão pro gráfico.</figcaption></figure>
+      <figure class="alta"><img data-src="telas/diagrama.webp" width="604" height="611" alt="Diagrama de classes no editor, com interface, classe abstrata e herança" /><figcaption>Diagramas: os 14 da UML 2.5, gerados do código. Dá pra arrastar as caixas.</figcaption></figure>
+      <figure class="fone"><img data-src="telas/celular.webp" width="390" height="740" alt="Editor do Gandr no celular, no passo a passo" /><figcaption>No celular, pra quem não tem computador em casa.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- Para quem -->
+<section class="quem" id="quem" data-tom="verde">
+  <div class="quem-lado">
+    <h2>Pra quem estuda</h2>
+    <ul>
+      <li>Livro de 29 capítulos, do primeiro <code>escreva</code> até grafos.</li>
+      <li>123 exercícios com correção na hora.</li>
+      <li>212 mensagens de erro e aviso, cada uma com uma explicação longa.</li>
+      <li>De graça, com o código aberto no GitHub.</li>
+    </ul>
+  </div>
+  <div class="quem-lado">
+    <h2>Pra quem dá aula</h2>
+    <ul>
+      <li>O professor escreve <code>#nivel algoritmos1</code> no topo do arquivo, e o Gandr recusa o que a turma ainda não viu.</li>
+      <li>Um comando corrige as respostas da turma inteira.</li>
+      <li>O painel mostra em que exercício a turma está travando.</li>
+      <li>Abre os programas que você já tem em VisuAlg e Portugol Studio.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- Fim -->
+<section class="fim" id="fim" data-tom="noite">
+  <p class="fim-chamada">O primeiro programa cabe numa linha.</p>
+  <pre class="fim-codigo"><b>escreva</b>(<i>"Olá, mundo!"</i>);</pre>
+  <p class="heroi-acoes">
+    <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
+    <a class="link" href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">Ler o livro</a>
+  </p>
+  <div class="logo-fim" id="logo-fim"></div>
+  <footer>
+    <p><img src="marcas/brasil.svg" width="21" height="15" alt="Bandeira do Brasil" /> Feito no Brasil por <a href="https://github.com/gabrielandre-math?tab=repositories">Gabriel André</a></p>
+    <p><a href="https://github.com/gabrielandre-math/gandr">GitHub</a> <a href="https://github.com/gabrielandre-math/gandr/blob/main/exercicios/LEIA-ME.md">Exercícios</a> <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/turmas.md">Turmas</a> <a href="marca.html">Marca</a></p>
+  </footer>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script src="logo.js"></script>
+<script src="programas.js"></script>
+<script src="dados.js"></script>
+<script src="ponto.js"></script>
+<script src="cenas.js"></script>
+</body>
+</html>
