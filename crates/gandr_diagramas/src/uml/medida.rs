@@ -23,6 +23,27 @@ pub fn altura_cabeca(estereotipo: bool) -> f64 {
     }
 }
 
+/// Quantas letras de um membro cabem no desenho.
+const LETRAS: usize = 52;
+
+/// O membro como sai no desenho. Um comprido perde o fim dos parâmetros, e
+/// não o nome nem o tipo devolvido: `pagar(valor: real, dataDo…): logico`.
+/// O texto inteiro continua no diagrama, na dica e no inspetor.
+pub fn membro_curto(t: &str) -> String {
+    let c: Vec<char> = t.chars().collect();
+    if c.len() <= LETRAS {
+        return t.to_string();
+    }
+    let fim = c
+        .iter()
+        .rposition(|&x| x == ')')
+        .filter(|&p| c.len() - p < LETRAS / 2);
+    let cauda = fim.map_or(String::new(), |p| c[p..].iter().collect::<String>());
+    let cabe = LETRAS - 1 - cauda.chars().count();
+    let cabeca: String = c[..cabe].iter().collect();
+    format!("{}…{cauda}", cabeca.trim_end())
+}
+
 /// Largura de uma caixa com nome, estereótipo e compartimentos.
 pub fn largura_caixa(nome: &str, estereotipo: Option<&str>, secoes: &[Vec<Linha>]) -> f64 {
     let mut w = largura_texto(nome, TAMANHO) + 8.0;
@@ -31,7 +52,7 @@ pub fn largura_caixa(nome: &str, estereotipo: Option<&str>, secoes: &[Vec<Linha>
     }
     for s in secoes {
         for l in s {
-            w = w.max(largura_texto(&l.texto, TAMANHO));
+            w = w.max(largura_texto(&membro_curto(&l.texto), TAMANHO));
         }
     }
     (w + 2.0 * FOLGA_H).max(96.0).ceil()
