@@ -3,6 +3,7 @@
   "displayName": "Gandr",
   "description": "Gramáticas TextMate do Gandr e dos dialetos (montado a partir de editores/vscode).",
   "version": "0.1.0",
+  "license": "MPL-2.0",
   "contributes": {
     "languages": [
       {

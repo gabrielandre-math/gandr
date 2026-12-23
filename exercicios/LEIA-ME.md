@@ -267,3 +267,7 @@ o formato do `exercicio.toml` em detalhe.
 - `02_componentes`: Componentes conexas
 - `03_topologica`: Ordem das disciplinas
 - `04_dijkstra`: Menor caminho com pesos
+
+## Licença
+
+Este banco de exercícios está sob a [CC BY-SA 4.0](LICENSE): você pode copiar, adaptar e imprimir para a sua turma, com o crédito a Gabriel André de Lima Silva e a mesma licença na versão adaptada.

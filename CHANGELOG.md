@@ -6,6 +6,10 @@ Cada versão também tem as suas notas em `docs/lancamentos/`, que viram o texto
 
 A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do Windows, e nenhum pacote saiu. A versão publicada junta o que já estava pronto naquele dia e o que entrou até 22 de dezembro, que vem primeiro nesta lista.
 
+### Licença
+
+- **Licença escolhida.** O código está sob a MPL 2.0, e o livro e os exercícios, sob a CC BY-SA 4.0. O programa que o aluno escreve, e o que o Gandr gera dele, continua sendo do aluno. O nome Gandr e a logo ficam de fora.
+
 ### Instalação e atualização
 
 - **Instalador do Windows em português.** Um assistente de poucos cliques deixa o app, os atalhos, os arquivos `.gandr` com dois cliques e o comando `gandr` do terminal prontos, na conta do aluno e sem senha de administrador. Atualiza por cima e desinstala sem deixar sobra; os programas só saem se o aluno pedir. Um segundo arquivo leva o WebView2 junto, para laboratório sem internet. O CI instala, abre, atualiza e desinstala de verdade a cada mudança.

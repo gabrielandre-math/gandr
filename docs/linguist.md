@@ -18,7 +18,7 @@ O Linguist só aceita uma linguagem nova quando:
    ainda não acontece; o pedido seria recusado.
 2. **A gramática tem licença.** O realce vem de uma gramática TextMate, e o
    Linguist exige uma licença livre reconhecida no repositório da gramática.
-   O repositório do Gandr ainda não tem licença.
+   O Gandr está sob a MPL 2.0.
 3. **Há amostras reais**, com licença compatível, em `samples/Gandr/`.
 
 Até lá, o que se pode fazer neste repositório é o `.gitattributes` (veja o
@@ -88,7 +88,7 @@ classificador bayesiano do Linguist. Sugestão, todos de `exemplos/`:
 | `calculadora.teste.gandr` | `exemplos/testes/calculadora.teste.gandr` | testes com `grupo`, `teste` e `afirmar` |
 
 O Linguist pede que as amostras tenham licença que permita a redistribuição;
-com a licença do projeto escolhida, os exemplos servem.
+os de `exemplos/`, sob a MPL 2.0, servem.
 
 ### Conferência local antes do pull request
 

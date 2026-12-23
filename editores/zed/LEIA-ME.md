@@ -112,8 +112,8 @@ cargo clippy -- -D warnings
 ## Publicar (não feito)
 
 As extensões do Zed são publicadas por pull request ao repositório
-`zed-industries/extensions`. Quando o projeto tiver uma licença (o registro
-exige uma licença aceita) e o `rev` do `extension.toml` apontar para um commit
+`zed-industries/extensions`. O registro exige uma licença aceita:
+confira se a MPL 2.0 está na lista dele. Quando o `rev` do `extension.toml` apontar para um commit
 publicado, o dono do projeto roda:
 
 ```sh

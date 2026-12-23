@@ -4,6 +4,7 @@ description = "Compilador da árvore sintática verificada para o bytecode do Ga
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

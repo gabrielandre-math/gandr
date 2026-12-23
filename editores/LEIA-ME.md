@@ -156,7 +156,7 @@ Dentro de `vscode/`:
 ```sh
 npm install
 npm run verificar                          # node --check em todos os .js
-npx @vscode/vsce package --skip-license    # ou npm run empacotar
+npx @vscode/vsce package    # ou npm run empacotar
 ```
 
 O resultado é `gandr-0.1.0.vsix`, que pode ser instalado com **Extensões: Instalar do VSIX...** ou `code --install-extension gandr-0.1.0.vsix`. O `--skip-license` é necessário enquanto o projeto não tiver um arquivo de licença. O `.vsix` e a pasta `node_modules/` não vão para o repositório (veja `vscode/.gitignore`). A extensão está marcada como `"private": true` e não deve ser publicada no Marketplace por enquanto.
@@ -254,11 +254,11 @@ Os testes automáticos estão em `crates/gandr_cli/tests/lsp.rs` (o servidor no 
 
 ## Publicação
 
-Nada destes pacotes foi publicado. A extensão do Zed (`zed/extension.toml`) e o `helix/languages.toml` apontam a gramática por um commit (`rev`): antes de instalar ou publicar, troque pelo commit do ramo principal que tem a gramática atual (com o bloco `externo`). A licença do Gandr ainda não foi escolhida, e todos os registros abaixo exigem uma; cada pacote também está marcado para não ser publicado por engano (`"private": true` no VS Code e no tree-sitter-gandr, `publish = false` na extensão do Zed). Quando o dono do projeto decidir publicar, os comandos são:
+Nada destes pacotes foi publicado. A extensão do Zed (`zed/extension.toml`) e o `helix/languages.toml` apontam a gramática por um commit (`rev`): antes de instalar ou publicar, troque pelo commit do ramo principal que tem a gramática atual (com o bloco `externo`). Cada pacote está marcado para não ser publicado por engano (`"private": true` no VS Code e no tree-sitter-gandr, `publish = false` na extensão do Zed). Quando o dono do projeto decidir publicar, os comandos são:
 
 | Pacote | Onde | Comando (não rodado) |
 |---|---|---|
-| VS Code | Marketplace do VS Code | em `vscode/`, tirar `"private": true` e o `--skip-license` e rodar `npx @vscode/vsce publish` (com um token do Azure DevOps em `VSCE_PAT`) |
+| VS Code | Marketplace do VS Code | em `vscode/`, tirar `"private": true` e rodar `npx @vscode/vsce publish` (com um token do Azure DevOps em `VSCE_PAT`) |
 | VS Code | Open VSX (VSCodium, Cursor) | em `vscode/`, `npx ovsx publish gandr-0.1.0.vsix -p <token>` |
 | tree-sitter-gandr | npm | em `tree-sitter-gandr/`, tirar `"private": true` e rodar `npm publish` (o campo `files` do `package.json` já limita o que vai) |
 | tree-sitter-gandr | crates.io | exigiria um `Cargo.toml` com as ligações em Rust (`tree-sitter init` gera); fora do workspace do Gandr |
@@ -272,4 +272,4 @@ Nada destes pacotes foi publicado. A extensão do Zed (`zed/extension.toml`) e o
 
 ## Licença
 
-A licença do Gandr ainda não foi escolhida. Até lá, nenhum destes pacotes deve ser publicado em registros públicos.
+[MPL 2.0](../LICENSE), como o resto do código. Nenhum destes pacotes foi publicado ainda.

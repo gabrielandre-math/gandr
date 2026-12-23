@@ -66,6 +66,7 @@ Um assistente em português (NSIS) que deixa tudo pronto na conta do aluno, sem 
 |---|---|
 | `windows.json` | as opções do pacote, somadas ao `tauri.conf.json` só nesse instalador |
 | `sem-internet.json` | a troca que leva o WebView2 inteiro |
+| `avisos.json` | os avisos das bibliotecas (`licencas.txt`), no macOS e no Linux |
 | `ganchos.nsh` | PATH, tipos de arquivo, imagens e textos das telas |
 | `textos.nsh` | as mensagens do assistente |
 | `gerar_imagens.py` | as imagens, nos tamanhos de tela de 100% a 200% |
@@ -74,6 +75,7 @@ Um assistente em português (NSIS) que deixa tudo pronto na conta do aluno, sem 
 Para montar num Windows, com o `gandr.exe` compilado em `desktop/instalador/bin`:
 
 ```sh
+node licencas/gerar.mjs app x86_64-pc-windows-msvc desktop/instalador/bin/licencas.txt
 cd desktop/src-tauri
 ../../web/ui/node_modules/.bin/tauri build --bundles nsis --config ../instalador/windows.json
 ```

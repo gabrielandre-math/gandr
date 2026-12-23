@@ -4,6 +4,7 @@ description = "O editor do Gandr como app de computador (Tauri 2): a mesma inter
 version = "1.0.0"
 edition = "2021"
 authors = ["Gabriel André de Lima Silva"]
+license = "MPL-2.0"
 repository = "https://github.com/gabrielandre-math/gandr"
 default-run = "gandr-ide"
 
