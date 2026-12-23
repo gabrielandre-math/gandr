@@ -7,7 +7,7 @@ use gandr_cli::json::Json;
 use crate::projeto::ProjetoWeb;
 use crate::{
     viagem_avaliar, viagem_csv, viagem_fechar, viagem_fluxo, viagem_fluxos, viagem_gravar,
-    viagem_mesa, viagem_passos, viagem_procurar,
+    viagem_mesa, viagem_partes, viagem_passos, viagem_procurar,
 };
 
 fn gravar(codigo: &str) -> Json {
@@ -663,4 +663,53 @@ fn passo_a_passo_desenha_a_fila_circular_com_frente_fim_e_volta() {
             "falta {esperado:?} em {textos:?}"
         );
     }
+}
+
+/// As contas do passo `k`: `(linha, texto, com, valor)`.
+fn contas(k: usize) -> Vec<(i64, String, String, String)> {
+    let r = viagem_partes(k);
+    let mut v = Vec::new();
+    for c in r.obter("contas").and_then(Json::lista).unwrap_or(&[]) {
+        let linha = c.obter("linha").and_then(Json::numero).unwrap_or(0.0) as i64;
+        for p in c.obter("partes").and_then(Json::lista).unwrap_or(&[]) {
+            let t = |n: &str| {
+                p.obter(n)
+                    .and_then(Json::texto)
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            v.push((linha, t("texto"), t("com"), t("valor")));
+        }
+    }
+    v
+}
+
+#[test]
+fn a_conta_da_linha_sai_por_partes_com_os_valores_da_execucao() {
+    let codigo = "funcao dobro(n: inteiro): inteiro {\n    retorna n * 2;\n}\n\
+                  var a = 3;\nvar media = (a + dobro(4)) / 2.0;\n\
+                  se a > 5 e media > 1 { escreva(\"não\"); }\n";
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    assert!(r.obter("erro").is_some_and(Json::eh_nulo));
+    let l = |n: i64, a: &str, b: &str, c: &str| (n, a.into(), b.into(), c.into());
+    // `dobro` acabou de voltar: a conta dela e a da linha que chamou
+    assert_eq!(
+        contas(3),
+        vec![
+            l(2, "n * 2", "4 * 2", "8"),
+            l(5, "dobro(4)", "", "8"),
+            l(5, "a + dobro(4)", "3 + 8", "11"),
+            l(5, "(a + dobro(4)) / 2.0", "11 / 2.0", "5.5"),
+        ]
+    );
+    // o lado direito do `e` não foi calculado
+    assert_eq!(
+        contas(4),
+        vec![
+            l(6, "a > 5", "3 > 5", "falso"),
+            l(6, "a > 5 e media > 1", "falso e media > 1", "falso"),
+        ]
+    );
+    assert!(contas(0).is_empty());
+    viagem_fechar();
 }

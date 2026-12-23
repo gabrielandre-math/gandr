@@ -737,7 +737,7 @@ fn nativa(nome: &str) -> Option<FnNativa> {
         },
         "aleatorio.semente" => |vm, args| {
             let s = int(args, 0)? as u64;
-            vm.aleatorio = s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+            vm.aleatorio = gandr_vm::relogio::misturar(s);
             ok_vazio()
         },
         _ => return modulos::nativa(nome).or_else(|| testador::nativa(nome)),

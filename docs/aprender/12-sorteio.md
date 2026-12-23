@@ -17,7 +17,7 @@ escreva("Saiu", dado);
 ```
 
 ```saida
-Saiu 5
+Saiu 2
 ```
 
 Nesta página o sorteio sai sempre igual, para a resposta bater com o texto.
@@ -85,22 +85,20 @@ escreva("Acertou em", tentativas, "tentativas!");
 ```entrada
 50
 25
-37
-43
-40
-38
-39
+12
+6
+3
+4
 ```
 
 ```saida
 Pensei em um número de 1 a 100.
 Seu palpite: É menor.
-Seu palpite: É maior.
-Seu palpite: É maior.
 Seu palpite: É menor.
 Seu palpite: É menor.
+Seu palpite: É menor.
 Seu palpite: É maior.
-Seu palpite: Acertou em 7 tentativas!
+Seu palpite: Acertou em 6 tentativas!
 ```
 
 `palpite` começa em 0, que nunca é o número escondido, para o laço rodar pelo

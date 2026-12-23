@@ -19,7 +19,7 @@ mod hierarquia;
 pub mod indice;
 pub mod projeto;
 mod recursos;
-mod refatorar;
+pub(crate) mod refatorar;
 pub mod sessao;
 pub mod texto;
 pub mod transporte;

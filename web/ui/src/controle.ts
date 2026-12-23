@@ -1706,6 +1706,31 @@ export async function avaliarNoPasso(expressoes: string[]): Promise<{ expressao:
   }
 }
 
+/** Um pedaço da conta da linha: o texto dele, com os valores no lugar dos nomes, e quanto deu. */
+export interface ParteDaConta {
+  texto: string;
+  com?: string;
+  valor: string;
+}
+
+export interface ContaDaLinha {
+  linha: number;
+  arquivo: string;
+  partes: ParteDaConta[];
+}
+
+/** As contas do que acabou de rodar no passo, pedaço por pedaço, na ordem em que o Gandr calculou. */
+export async function contasDoPasso(passo: number): Promise<ContaDaLinha[]> {
+  const r = ler().rastro;
+  if (!r || !r.total || passo < 1) return [];
+  try {
+    const res: any = await execucao.chamar('viagemPartes', passo);
+    return ler().rastro?.id === r.id && Array.isArray(res?.contas) ? res.contas : [];
+  } catch {
+    return [];
+  }
+}
+
 function contarParadas() {
   const n = paradasMarcadas().length;
   if (n !== ler().paradas) definir({ paradas: n });

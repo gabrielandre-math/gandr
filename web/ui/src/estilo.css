@@ -7424,6 +7424,55 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   text-transform: uppercase;
   color: var(--texto-3);
 }
+.conta-partes {
+  margin: 8px 16px 0;
+  font-size: 13px;
+}
+.conta-partes h3 {
+  margin: 8px 0 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-3);
+}
+.conta-partes table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: 13px var(--mono);
+}
+.conta-partes table + table {
+  margin-top: 8px;
+}
+.conta-partes caption {
+  padding: 2px 0;
+  text-align: left;
+  font: 12px var(--fonte, inherit);
+  color: var(--texto-3);
+}
+.conta-partes tr {
+  border-top: 1px solid var(--borda);
+}
+.conta-partes th,
+.conta-partes td {
+  padding: 4px 14px 4px 0;
+  font-weight: 500;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.conta-partes th {
+  color: var(--texto);
+}
+.conta-com {
+  width: 34%;
+  color: var(--texto-2);
+}
+.conta-valor {
+  width: 22%;
+  color: var(--c-num, var(--texto));
+}
 .observacao-lista {
   width: 100%;
   border-collapse: collapse;
