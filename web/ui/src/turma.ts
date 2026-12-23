@@ -7,6 +7,7 @@ import { definir, ler, type AtividadeAberta, type ProvaDoAluno } from './estado'
 import { bloquearAprender } from './aprender/estado';
 import { ligarModoProva } from './ia';
 import { recordar, lembrar } from './util';
+import { lerGuardado } from './guarda';
 import * as ed from './editor/editor';
 
 const parametros = new URLSearchParams(location.search);
@@ -393,7 +394,7 @@ export async function terminarProva(automatico = false) {
   const guardadas = chaves();
   const falhas: string[] = [];
   for (const q of p.questoes) {
-    const codigo = q.id === p.atual ? ed.texto() : guardadas[q.id] ? recordar(guardadas[q.id]) : null;
+    const codigo = q.id === p.atual ? ed.texto() : guardadas[q.id] ? lerGuardado(guardadas[q.id]) : null;
     if (codigo === null || !codigo.trim()) continue;
     try {
       await entregarQuestao(q.id, codigo);

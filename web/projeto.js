@@ -38,11 +38,17 @@
   /** Arquivo de diagrama do editor UML: diagramas/<tipo>.uml.json. */
   const ehDiagrama = (nome) => /^diagramas\/[\w-]+\.uml\.json$/.test(normalizarNome(String(nome || '')));
 
+  /** Extensões que um arquivo de dados criado no editor pode ter. */
+  const DADOS = /\.(txt|csv|tsv|json|md|dat|log|ini|toml|xml|html)$/i;
+
+  /** Arquivo de dados: tudo que não é código nem diagrama (o programa lê e grava com `arquivos`). */
+  const ehDados = (nome) => !!nome && !/\.gandr$/.test(nome) && !ehDiagrama(nome);
+
   function validarNomeArquivo(nome, existentes, atual) {
     let n = normalizarNome(String(nome || '').trim());
     if (!n) return { erro: 'Digite um nome para o arquivo.' };
     if (!/\.[^./]+$/.test(n)) n += '.gandr';
-    if (!n.endsWith('.gandr')) return { erro: 'O arquivo precisa terminar em .gandr.' };
+    if (!n.endsWith('.gandr') && !DADOS.test(n)) return { erro: 'O nome termina em .gandr (código) ou numa extensão de texto, como .txt ou .csv.' };
     if (n.split('/').some((p) => p === '..')) return { erro: 'O nome não pode subir de pasta com "..".' };
     if (/[\u0000-\u001f:*?"<>|]/.test(n)) return { erro: 'O nome não pode ter os caracteres : * ? " < > |.' };
     if (n.split('/').some((p) => p === '.gandr' || p === '.teste.gandr')) return { erro: 'Falta o nome antes de .gandr.' };
@@ -73,12 +79,15 @@
       nome: normalizarNome(a.nome),
       texto: String(a.texto ?? ''),
     }));
-    const p = normalizarNome(principal || '') || lista[0].nome;
+    // um projeto sempre tem um programa para rodar, mesmo aberto só com dados
+    if (lista.every((a) => ehDados(a.nome))) lista.unshift({ nome: 'programa.gandr', texto: '' });
+    const pedido = normalizarNome(principal || '');
+    const p = lista.some((a) => a.nome === pedido) ? pedido : lista.find((a) => !ehDados(a.nome)).nome;
     return {
       id: novoId(),
       nome: String(nome || 'Meu projeto').trim() || 'Meu projeto',
-      principal: lista.some((a) => a.nome === p) ? p : lista[0].nome,
-      ativo: lista.some((a) => a.nome === p) ? p : lista[0].nome,
+      principal: p,
+      ativo: p,
       arquivos: lista,
       alterado: Date.now(),
     };
@@ -87,6 +96,8 @@
   function acharArquivo(projeto, nome) {
     return projeto.arquivos.find((a) => a.nome === nome) || null;
   }
+
+  const primeiroPrograma = (projeto) => (projeto.arquivos.find((a) => !ehDados(a.nome)) || projeto.arquivos[0]).nome;
 
   /** Deixa o projeto coerente (principal e ativo existem, nomes normalizados, sem repetidos). */
   function arrumar(projeto) {
@@ -101,7 +112,7 @@
       })
       .filter((a) => a.nome && !vistos.has(a.nome) && vistos.add(a.nome));
     if (!projeto.arquivos.length) projeto.arquivos.push({ nome: 'programa.gandr', texto: '' });
-    if (!acharArquivo(projeto, projeto.principal)) projeto.principal = projeto.arquivos[0].nome;
+    if (!acharArquivo(projeto, projeto.principal)) projeto.principal = primeiroPrograma(projeto);
     if (!acharArquivo(projeto, projeto.ativo)) projeto.ativo = projeto.principal;
     if (!projeto.id) projeto.id = novoId();
     if (!projeto.nome) projeto.nome = 'Meu projeto';
@@ -134,7 +145,7 @@
     const i = projeto.arquivos.findIndex((a) => a.nome === nome);
     if (i < 0) return;
     projeto.arquivos.splice(i, 1);
-    if (projeto.principal === nome) projeto.principal = projeto.arquivos[0].nome;
+    if (projeto.principal === nome) projeto.principal = primeiroPrograma(projeto);
     if (projeto.ativo === nome) projeto.ativo = projeto.arquivos[Math.max(0, i - 1)].nome;
     projeto.alterado = Date.now();
   }
@@ -143,7 +154,9 @@
   function paraVm(projeto, principal) {
     const arquivos = {};
     for (const a of projeto.arquivos) arquivos[a.nome] = a.texto;
-    return JSON.stringify({ principal: principal || projeto.principal, arquivos });
+    // com um arquivo de dados aberto, quem é conferido é o programa principal
+    const alvo = principal && !ehDados(principal) ? principal : projeto.principal;
+    return JSON.stringify({ principal: alvo, arquivos });
   }
 
   // ===== exportar e importar em JSON ===================================================
@@ -168,7 +181,8 @@
     if (!arquivos.length) throw new Error('o projeto não tem arquivos');
     for (const a of arquivos) {
       // diagramas do editor UML (diagramas/<tipo>.uml.json) vêm junto com o código
-      if (ehDiagrama(a.nome)) {
+      // e os arquivos de dados, com o nome que o programa deu
+      if (ehDados(normalizarNome(a.nome)) || ehDiagrama(a.nome)) {
         a.nome = normalizarNome(a.nome);
         continue;
       }
@@ -326,11 +340,11 @@
         try {
           manifesto = JSON.parse(dec.decode(e.dados));
         } catch (_) { /* manifesto ruim: ignora */ }
-      } else if (rel.endsWith('.gandr') || ehDiagrama(rel)) {
+      } else if (rel.endsWith('.gandr') || ehDiagrama(rel) || DADOS.test(rel)) {
         arquivos.push({ nome: rel, texto: dec.decode(e.dados).replace(/\r\n?/g, '\n') });
       }
     }
-    if (!arquivos.length) throw new Error('o .zip não tem arquivos .gandr');
+    if (!arquivos.some((a) => a.nome.endsWith('.gandr'))) throw new Error('o .zip não tem arquivos .gandr');
     const nome = (manifesto && manifesto.nome) || (prefixo ? prefixo.slice(0, -1) : 'Projeto importado');
     return novoProjeto(nome, arquivos, manifesto && manifesto.principal);
   }
@@ -398,6 +412,7 @@
     FORMATO,
     normalizarNome,
     validarNomeArquivo,
+    ehDados,
     textoInicial,
     novoProjeto,
     acharArquivo,

@@ -396,6 +396,7 @@ code {
 .app > .topo,
 .app > .faixa-erro,
 .app > .faixa-prova,
+.app > .faixa-guarda,
 .app > .rodape {
   flex: none;
 }
@@ -420,6 +421,43 @@ code {
   overflow: hidden;
 }
 
+/* O navegador não guarda o código do jeito normal: texto, e as duas saídas. */
+.faixa-guarda {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 8px 8px;
+  padding: 9px 10px 9px 16px;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-superficie);
+  background: var(--superficie);
+  overflow: hidden;
+}
+.faixa-guarda-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+  color: var(--texto-2);
+}
+.faixa-guarda-texto strong {
+  color: var(--texto);
+}
+.faixa-guarda.perdendo {
+  border-color: color-mix(in srgb, var(--erro) 40%, transparent);
+}
+.faixa-guarda.perdendo strong {
+  color: var(--erro);
+}
+@media (max-width: 860px) {
+  .faixa-guarda {
+    flex-wrap: wrap;
+  }
+  .faixa-guarda-texto {
+    flex-basis: 100%;
+  }
+}
 .divisor {
   position: relative;
   flex: none;
@@ -4592,6 +4630,41 @@ textarea.insp-membro {
   font-size: 18px;
   font-weight: 650;
   letter-spacing: -0.02em;
+}
+/* Depois de resolvido: o que vem a seguir, em texto e um botão. */
+.exercicio-resolvido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 11px 12px 11px 14px;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-superficie);
+  background: var(--superficie-2);
+}
+.exercicio-resolvido > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--texto-2);
+}
+.exercicio-resolvido strong {
+  color: var(--verde-forte);
+}
+.link-nota {
+  margin-left: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--verde-forte);
+  cursor: pointer;
+}
+.link-nota:hover {
+  text-decoration: underline;
 }
 .acoes-exercicio {
   display: flex;

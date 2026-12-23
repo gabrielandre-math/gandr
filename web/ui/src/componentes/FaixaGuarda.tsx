@@ -1,0 +1,80 @@
+// Avisa que o navegador não está guardando o código do jeito normal, e dá a saída: baixar uma cópia.
+import { motion, AnimatePresence } from 'motion/react';
+import { Download } from 'lucide-react';
+import { useEstado, definir } from '../estado';
+import * as c from '../controle';
+import { Botao } from './ui';
+
+/** Uma faixa, e não uma janela: quem está digitando não perde nenhuma tecla. */
+function DuasAbas() {
+  const d = useEstado((s) => s.duasAbas);
+  return (
+    <AnimatePresence>
+      {d && (
+        <motion.section key="duas" id="faixaDuasAbas" className="faixa-guarda" role="status" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+          <div className="faixa-guarda-texto">
+            <strong>
+              {d.arquivos.join(', ')} {d.arquivos.length === 1 ? 'mudou' : 'mudaram'} aqui e em outra aba, de jeitos diferentes.
+            </strong>
+            <span>As duas versões estão guardadas. A desta aba continua aberta, com o nome {d.copia}.</span>
+          </div>
+          <Botao variante="secundario" tamanho="p" id="btOutraVersao" onClick={() => c.abrirProjeto(d.original.id)}>
+            Abrir a outra versão
+          </Botao>
+          <Botao variante="fantasma" tamanho="p" id="btSeguirAqui" onClick={() => definir({ duasAbas: null })}>
+            Seguir nesta
+          </Botao>
+        </motion.section>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function FaixaGuarda() {
+  return (
+    <>
+      <DuasAbas />
+      <SemGuarda />
+    </>
+  );
+}
+
+function SemGuarda() {
+  const situacao = useEstado((s) => s.situacaoDaGuarda);
+  const bloqueada = useEstado((s) => s.guardaBloqueada);
+  const perdendo = situacao === 'perdendo';
+  return (
+    <AnimatePresence>
+      {situacao !== 'ok' && (
+        <motion.section
+          key="guarda"
+          id="faixaGuarda"
+          className={`faixa-guarda ${perdendo ? 'perdendo' : ''}`}
+          role="alert"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+        >
+          <div className="faixa-guarda-texto">
+            <strong>{perdendo ? 'Seu código não está sendo guardado.' : 'O navegador está sem espaço.'}</strong>
+            <span>
+              {perdendo
+                ? bloqueada
+                  ? 'Este navegador não deixa o editor guardar nada, talvez por ser uma janela anônima. Baixe uma cópia antes de fechar a aba.'
+                  : 'O navegador está sem espaço. Baixe uma cópia antes de fechar a aba, ou apague projetos que não usa.'
+                : 'Seu código continua guardado, num espaço reserva. Baixe uma cópia por garantia e apague projetos que não usa.'}
+            </span>
+          </div>
+          {!bloqueada && (
+            <Botao variante="fantasma" tamanho="p" onClick={() => definir({ dialogo: { tipo: 'projetos' } })}>
+              Ver projetos
+            </Botao>
+          )}
+          <Botao variante="primario" tamanho="p" id="btBaixarCopia" icone={<Download size={14} />} onClick={c.baixarTudo}>
+            Baixar cópia
+          </Botao>
+        </motion.section>
+      )}
+    </AnimatePresence>
+  );
+}

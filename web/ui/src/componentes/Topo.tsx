@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Play, Footprints, Square, WandSparkles, BookOpen, Ellipsis, Sun, Moon, SlidersHorizontal, Search, FolderOpen, FilePlus,
-  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput, Users,
+  Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput, Users, ListChecks,
 } from 'lucide-react';
 import { useEstado, definir } from '../estado';
 import * as c from '../controle';
@@ -98,6 +98,7 @@ export function Topo() {
   const carga = useEstado((s) => s.carga);
   const exercicio = useEstado((s) => s.exercicio);
   const emProva = useEstado((s) => s.prova !== null);
+  const emAtividade = useEstado((s) => s.atividade !== null);
   const pronto = carga === 'pronto';
   return (
     <header className="topo">
@@ -141,6 +142,13 @@ export function Topo() {
           <Dica texto="Aprender gandr.: a linguagem em tópicos, com exemplos que rodam" teclas={['F1']}>
             <Botao variante="fantasma" icone={<GraduationCap size={16} />} id="btAprender" aria-label="Aprender" onClick={() => abrirAprender()} onPointerEnter={prepararAprender} onFocus={prepararAprender}>
               Aprender
+            </Botao>
+          </Dica>
+        )}
+        {!emProva && !emAtividade && (
+          <Dica texto="Exercícios na ordem do livro, corrigidos na hora">
+            <Botao variante="fantasma" icone={<ListChecks size={16} />} id="btExercicios" aria-label="Exercícios" onClick={() => abrirAprender('exercicios')} onPointerEnter={prepararAprender} onFocus={prepararAprender}>
+              Exercícios
             </Botao>
           </Dica>
         )}

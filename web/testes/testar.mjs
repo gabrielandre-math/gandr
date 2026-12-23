@@ -393,7 +393,12 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
   igual(P.normalizarNome('./a/../b\\c.gandr'), 'b/c.gandr', 'normalizar nome');
   igual(P.validarNomeArquivo('util', []).nome, 'util.gandr', 'nome sem extensão ganha .gandr');
   confere(P.validarNomeArquivo('Util.gandr', ['util.gandr']).erro, 'nome repetido (sem diferenciar maiúsculas)');
-  confere(P.validarNomeArquivo('nota.txt', []).erro, 'só arquivos .gandr');
+  igual(P.validarNomeArquivo('notas.csv', []).nome, 'notas.csv', 'arquivo de dados');
+  confere(P.validarNomeArquivo('foto.png', []).erro, 'só código e arquivos de texto');
+  const comDados = P.novoProjeto('dados', [{ nome: 'recorde', texto: '7' }, { nome: 'p.gandr', texto: 'escreva(1);' }]);
+  igual(comDados.principal, 'p.gandr', 'o principal é sempre um programa');
+  igual(JSON.parse(P.paraVm(comDados, 'recorde')).principal, 'p.gandr', 'com os dados abertos, vale o programa principal');
+  igual(P.importarJson(P.exportarJson(comDados)).arquivos.map((a) => a.nome).join(), 'recorde,p.gandr', 'os dados vão e voltam no .json');
   confere(P.validarNomeArquivo('../fora.gandr', []).erro, 'nome não sobe de pasta');
   igual(P.validarNomeArquivo('a.gandr', ['a.gandr'], 'a.gandr').nome, 'a.gandr', 'renomear para o mesmo nome');
   igual(P.textoInicial('algoritmos1'), '#nível algoritmos1\n\n', 'texto inicial com o nível padrão');
@@ -477,9 +482,9 @@ confere(/^\d+\.\d+\.\d+/.test(g.versao()), `versão: ${g.versao()}`);
     f.writeUInt32LE(0x06054b50, 0); f.writeUInt16LE(arquivos.length, 8); f.writeUInt16LE(arquivos.length, 10); f.writeUInt32LE(tam, 12); f.writeUInt32LE(desl, 16);
     return new Uint8Array(Buffer.concat([...partes, ...central, f]));
   }
-  const pasta = zipDeflate([['meu-trabalho/programa.gandr', 'importar { x } de "lib/x";\r\nescreva(x);\r\n'], ['meu-trabalho/lib/x.gandr', 'exportar const x = 5;\n'], ['meu-trabalho/LEIA.txt', 'ignorar']]);
+  const pasta = zipDeflate([['meu-trabalho/programa.gandr', 'importar { x } de "lib/x";\r\nescreva(x);\r\n'], ['meu-trabalho/lib/x.gandr', 'exportar const x = 5;\n'], ['meu-trabalho/notas.txt', '8.5'], ['meu-trabalho/foto.png', 'ignorar']]);
   const daPasta = await P.importarZip(pasta);
-  confere(daPasta.nome === 'meu-trabalho' && daPasta.arquivos.length === 2 && daPasta.arquivos[0].nome === 'programa.gandr'
+  confere(daPasta.nome === 'meu-trabalho' && daPasta.arquivos.length === 3 && daPasta.arquivos[0].nome === 'programa.gandr'
     && !daPasta.arquivos[0].texto.includes('\r'), 'importar .zip comprimido de uma pasta', daPasta);
   igual(g.executarProjeto(P.paraVm(daPasta), '').saida, '5\n', 'o projeto do .zip comprimido roda');
 
