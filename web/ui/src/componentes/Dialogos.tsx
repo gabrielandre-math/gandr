@@ -8,7 +8,7 @@ import * as Switch from '@radix-ui/react-switch';
 import * as Radio from '@radix-ui/react-radio-group';
 import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion, ArrowUp, ArrowDown, Plus } from 'lucide-react';
+import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion, ArrowUp, ArrowDown, Plus, Download } from 'lucide-react';
 import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
@@ -660,6 +660,7 @@ const SECOES_PREF = [
   { id: 'secaoTrechos', nome: 'Trechos', icone: <Braces size={15} /> },
   { id: 'secaoDigitar', nome: 'Ao digitar', icone: <Keyboard size={15} /> },
   { id: 'secaoIa', nome: 'Ajuda da IA', icone: <MessageCircleQuestion size={15} /> },
+  ...(NATIVO ? [{ id: 'secaoVersao', nome: 'Versão nova', icone: <Download size={15} /> }] : []),
 ];
 
 function Secao({ id, titulo, resumo, children }: { id: string; titulo: string; resumo: string; children: ReactNode }) {
@@ -836,6 +837,16 @@ function DialogoPreferencias() {
       <Secao id="secaoIa" titulo="Ajuda da IA" resumo="Provedor, nível de ajuda e o que sai do computador antes de cada pergunta.">
         <GrupoIa />
       </Secao>
+      {NATIVO && (
+        <Secao id="secaoVersao" titulo="Versão nova" resumo="O aviso de que saiu uma versão do Gandr.">
+          <div className="grupo-pref grupo-chaves">
+            <Chave id="prefVersaoNova" marcado={p.avisarVersaoNova} aoMudar={(v) => c.mudarPreferencias({ avisarVersaoNova: v })}>
+              Avisar quando sair uma versão nova
+            </Chave>
+            <p className="nota nota-pref">Uma vez por dia o app olha a página de lançamentos no GitHub. Nada seu vai junto, e nada é instalado sozinho. No modo prova ele não olha.</p>
+          </div>
+        </Secao>
+      )}
       </CorpoPreferencias>
       <footer className="acoes-janela rodape-pref">
         <p className="nota rodape-pref-nota">Ficam guardadas neste navegador, junto com o último projeto aberto. A chave da IA não fica aqui.</p>

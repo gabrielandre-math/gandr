@@ -77,6 +77,8 @@ jobs:
         run: node web/testes/bigo.mjs
       - name: Animação e som ao digitar
         run: node web/testes/digitacao.mjs
+      - name: Aviso de versão nova no app
+        run: node web/testes/versao.mjs
       - name: Editor com o servidor de linguagem
         run: node web/testes/codigo.mjs
       - name: Autocompletar no nível do Rider
