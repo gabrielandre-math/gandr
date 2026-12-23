@@ -1,0 +1,38 @@
+name: Mac (rascunho)
+on:
+  push:
+    branches: [instalador-windows-sp7yx2]
+    paths: [.github/workflows/rascunho-mac.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          sw_vers; mkdir -p capturas; c() { screencapture -x capturas/$1.png; }
+          gh run download 51215168400 -n gandr-app-macos-arm64 -D d; find d
+          hdiutil attach -nobrowse -mountpoint /tmp/g $(find d -name '*.dmg'); cp -R /tmp/g/Gandr.app /tmp/Gandr.app
+          codesign -dv --verbose=2 /tmp/Gandr.app 2>&1 | head -12; codesign --verify --deep --strict /tmp/Gandr.app; echo "verifica: $?"
+          defaults write -g AppleLanguages -array pt-BR; defaults write -g AppleLocale pt_BR
+          killall CoreServicesUIAgent cfprefsd Finder Dock SystemUIServer NotificationCenter; sleep 4
+          q() { xattr -r -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;$(uuidgen)" "$1"; }
+          texto() { osascript -e 'tell application "System Events" to get value of static texts of windows of process "CoreServicesUIAgent"' -e 'tell application "System Events" to get name of buttons of windows of process "CoreServicesUIAgent"' 2>&1; }
+          fechar() { osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent" to click (last button of window 1)' 2>&1; killall CoreServicesUIAgent; sleep 2; }
+          echo "== como sai hoje"; cp -R /tmp/Gandr.app /Applications/Gandr.app; q /Applications/Gandr.app
+          open /Applications/Gandr.app; sleep 9; c 1-hoje; texto; spctl -a -vv /Applications/Gandr.app; fechar
+          rm -rf /Applications/Gandr.app
+          echo "== com assinatura local"; cp -R /tmp/Gandr.app /Applications/Gandr.app; codesign --force --deep -s - /Applications/Gandr.app; codesign --verify --deep --strict /Applications/Gandr.app; echo "verifica: $?"; q /Applications/Gandr.app
+          open /Applications/Gandr.app; sleep 9; c 2-local; texto; fechar; c 3-depois
+          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 9; c 4-ajustes
+          osascript -e 'tell application "System Events" to tell process "System Settings" to get entire contents of window 1' 2>&1 | tr ',' '\n' | grep -i "button\|gandr\|abrir" | head -30
+          git config user.name gabrielandre-math; git config user.email 60861872+gabrielandre-math@users.noreply.github.com
+          mkdir -p rascunho-mac; cp capturas/*.png rascunho-mac/; sips -Z 1400 rascunho-mac/*.png >/dev/null
+          git add -f rascunho-mac; git commit -qm "Capturas de rascunho [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done; true
