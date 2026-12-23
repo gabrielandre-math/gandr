@@ -42,6 +42,7 @@ Todos os comandos do `gandr`. O [README](../README.md) lista os mais usados.
 | `gandr exercicio empacotar exercicio.toml` | gera o `exercicio.json` que o editor web abre |
 | `gandr corrigir exercicio.toml respostas/` | corrige as respostas da turma: notas, CSV e relatórios |
 | `gandr similaridade respostas/` | pares de respostas parecidas (`--limite 0.8`, `--base modelo.gandr`, `--saida relatório.html\|json\|txt`) |
+| `gandr turmas iniciar` | sobe as turmas a partir do pacote pronto, sem escrever configuração |
 | `gandr turmas servir --config turmas.toml`, `gandr turmas professor` e `gandr turmas senha` | plataforma de turmas do Gandr: contas, turmas, atividades e painel do professor |
 | `gandr livro` / `gandr livro 16` / `gandr livro buscar herança` | lista os capítulos do livro-texto, mostra um capítulo ou busca um termo |
 | `gandr ajuda texto.dividir` | explica uma palavra-chave, tipo, função, método ou módulo |

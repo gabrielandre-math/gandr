@@ -30,6 +30,11 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - **Aviso de versão nova no app.** Uma vez por dia o app olha a página de lançamentos no GitHub e avisa se saiu uma versão nova, com o link para baixar. Nada do aluno vai no pedido, nada é instalado sozinho, e dá para desligar em Preferências, Versão nova. No modo prova ele não olha.
 - **Regra de compatibilidade.** Um programa que roda na 1.0 roda em toda versão 1.x (`docs/compatibilidade.md`). A pasta `compatibilidade/1.0` guarda 456 programas com a saída de cada um, e nenhum pode mudar de resultado.
 
+### Para dar aula
+
+- **Turmas num pacote só.** O professor tira a pasta do arquivo compactado, abre com dois cliques, diz nome e e-mail e passa aos alunos o endereço que aparece na janela. Vem com o editor e o banco de exercícios, sem precisar de Rust nem Node. Por trás está `gandr turmas iniciar`.
+- Os botões de copiar da tela de turmas, do painel e do Aprender funcionam também em `http://`, que é como a turma entra pela rede da sala.
+
 ### Linguagem
 
 - **Ponto e vírgula obrigatório** no fim das instruções, como em C# e Java. Sem ele o erro é E1011, e a lâmpada do editor põe o `;` no lugar. `gandr migrar` acrescenta os que faltam em todos os arquivos de uma vez (`--verificar` para a CI, `--mostrar` para ver antes). O modo interativo continua aceitando sem.

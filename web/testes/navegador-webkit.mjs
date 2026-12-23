@@ -23,8 +23,8 @@ function acharMiniBrowser() {
   throw new Error('não achei o MiniBrowser; instale o pacote webkit2gtk-driver');
 }
 
-/** Sobe o site de web/dist e um navegador. Devolve as ações usadas nos testes. */
-export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 900, capturas = '', pasta = join(web, 'dist') } = {}) {
+/** Sobe o site de web/dist (ou usa o que já está no ar em `site`) e um navegador. Devolve as ações usadas nos testes. */
+export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 900, capturas = '', pasta = join(web, 'dist'), site = '' } = {}) {
   const processos = [];
   const subir = (cmd, args, env) => {
     const p = spawn(cmd, args, { stdio: 'ignore', detached: true, env: { ...process.env, ...env } });
@@ -32,7 +32,8 @@ export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 90
     return p;
   };
   const subirSite = () => subir('python3', [join(web, 'servir.py'), String(porta), pasta]);
-  let servidor = subirSite();
+  const raiz = site || `http://localhost:${porta}/`;
+  let servidor = site ? null : subirSite();
   const driver = porta + 1000;
   const ambiente = { WEBKIT_DISABLE_COMPOSITING_MODE: '1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1' };
   if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) subir('WebKitWebDriver', [`--port=${driver}`], ambiente);
@@ -55,7 +56,7 @@ export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 90
     }
   };
   await tentar(() => pedir('GET', '/status'));
-  await tentar(() => fetch(`http://127.0.0.1:${porta}/`));
+  await tentar(() => fetch(raiz));
   const s = await pedir('POST', '/session', {
     capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: acharMiniBrowser(), args: ['--automation'] } } },
   });
@@ -64,8 +65,8 @@ export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 90
   await pedir('POST', `${sessao}/timeouts`, { script: 60000 });
 
   const nav = {
-    endereco: `http://localhost:${porta}/`,
-    abrir: (url) => pedir('POST', `${sessao}/url`, { url: new URL(url, `http://localhost:${porta}/`).href }),
+    endereco: raiz,
+    abrir: (url) => pedir('POST', `${sessao}/url`, { url: new URL(url, raiz).href }),
     /** Roda `f(...args)` na página e devolve o resultado. */
     rodar: (f, ...args) => pedir('POST', `${sessao}/execute/async`, {
       script: `const args = [...arguments]; const fim = args.pop(); Promise.resolve((${f})(...args)).then((v) => fim({ v }), (e) => fim({ e: String(e && e.stack || e) }));`,
@@ -99,6 +100,7 @@ export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 90
     aba: () => pedir('GET', `${sessao}/window`),
     novaAba: async () => (await pedir('POST', `${sessao}/window/new`, { type: 'tab' })).handle,
     irPara: (handle) => pedir('POST', `${sessao}/window`, { handle }),
+    limparCookies: () => pedir('DELETE', `${sessao}/cookie`),
     fecharAba: () => pedir('DELETE', `${sessao}/window`),
     tamanho: (width, height) => pedir('POST', `${sessao}/window/rect`, { width, height }),
     async foto(nome) {

@@ -23,6 +23,7 @@ import {
 import { AceiteDosTermos, BotaoTema, CampoSenha, Erro, SENHA_MINIMA, useEnvio, useServidor } from './comum';
 import { PaginaDaTurma, Fato } from './Turma';
 import { quando } from '../painel/comum';
+import { copiar } from '../util';
 
 type Tela =
   | { t: 'carregando' }
@@ -962,7 +963,7 @@ function Convites() {
             <button
               type="button"
               className="bt bt-primario bt-p"
-              onClick={() => navigator.clipboard?.writeText(novo.link).then(() => setCopiado(true))}
+              onClick={() => void copiar(novo.link).then(setCopiado)}
             >
               {copiado ? 'Copiado' : 'Copiar'}
             </button>
