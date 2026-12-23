@@ -4319,7 +4319,7 @@ textarea.insp-membro {
   font-family: var(--fonte);
   font-size: 12.5px;
 }
-.terminal-linha {
+.terminal-comando {
   display: flex;
   gap: 8px;
   align-items: flex-start;
@@ -4331,8 +4331,23 @@ textarea.insp-membro {
   font-weight: 600;
   user-select: none;
 }
+/* vetor ou dicionário grande: uma faixa por vez */
+.faixa-de-itens {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 0 10px;
+  color: var(--texto-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.faixa-de-itens span {
+  margin-right: auto;
+}
 #terminalEntrada {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   min-height: calc(var(--tam-codigo) * var(--altura-linha));
   resize: none;
   border: 0;
@@ -4629,6 +4644,29 @@ textarea.insp-membro {
   background: var(--superficie-2);
   border: 1px solid var(--borda);
   overflow: auto;
+}
+/* o fundo do código no meio da frase não vale para o bloco, que já tem o dele */
+.enunciado pre code {
+  padding: 0;
+  background: none;
+}
+.enunciado table {
+  width: 100%;
+  margin: 0.9em 0;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.enunciado th,
+.enunciado td {
+  padding: 7px 12px 7px 0;
+  border-bottom: 1px solid var(--borda);
+  text-align: left;
+  vertical-align: top;
+}
+.enunciado th {
+  color: var(--texto-3);
+  font-weight: 550;
+  font-size: 12px;
 }
 .titulo-secao {
   margin-top: 22px !important;

@@ -345,6 +345,36 @@
     confere(linhaInverter && /3/.test(linhaInverter.querySelector('td.mesa-valor')?.textContent || ''), 'a lista invertida aparece na linha do l.inverter()', linhaInverter && linhaInverter.textContent);
     await capturar('15-mesa-com-biblioteca');
 
+    // 9b. Um vetor de 3 mil posições: a memória desenha uma faixa por vez, aberta onde o passo mexeu.
+    trocarCodigo('var v: inteiro[] = [];\npara i de 1 ate 3000 {\n    v.adicionar(i);\n}\nescreva(v.tamanho());\n');
+    $('#abaMemoria').click();
+    $('#btPasso').click();
+    await esperar(() => $('#mRotulo') && /de 6\.\d{3}/.test($('#mRotulo').textContent), 20000, 'a gravação do vetor grande');
+    teclar('End');
+    await esperar(() => /^Fim/.test($('#mRotulo').textContent) && document.querySelector('.faixa-de-itens'), 10000, 'o fim do vetor grande');
+    const casas = document.querySelectorAll('#mMontao .celula').length;
+    confere(casas > 0 && casas <= 200, `o vetor grande mostra uma faixa por vez (${casas} posições)`);
+
+    // 9c. No terminal, o que se digita enquanto um comando roda não se perde.
+    $('#abaTerminal').click();
+    const campoTerminal = await esperar(() => $('#terminalEntrada'), 5000, 'o campo do terminal');
+    const escreverNoTerminal = (t) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(campoTerminal, t);
+      campoTerminal.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const enter = async () => {
+      await dormir(0);
+      campoTerminal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await dormir(0);
+    };
+    escreverNoTerminal('var guardado = 41;');
+    await enter();
+    escreverNoTerminal('guardado + 1');
+    await enter();
+    escreverNoTerminal('rascunho');
+    await esperar(() => /^42$/m.test($('#terminalHistorico').innerText), 10000, 'o segundo comando do terminal');
+    confere($('#terminalHistorico').innerText.split('var guardado').length === 2 && campoTerminal.value === 'rascunho', 'o terminal guarda o que se digita enquanto avalia', $('#terminalHistorico').innerText);
+
     // 10. Aba Big O: a inserção nos três casos (no vetor já ordenado ela é
     // O(n), e a tela mostra que o palpite pela leitura dos laços discorda) e
     // o merge sort com as operações de cada função.

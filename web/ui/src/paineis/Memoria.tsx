@@ -1,12 +1,12 @@
 // Memória passo a passo: pilha com as variáveis, montão com as caixas e
 // setas das referências até elas. O que mudou desde o passo anterior pisca,
 // caixas novas entram crescendo e as setas deslizam para o lugar novo.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
-import { Footprints, TriangleAlert } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Footprints, TriangleAlert } from 'lucide-react';
 import { useEstado } from '../estado';
 import * as c from '../controle';
-import { Botao } from '../componentes/ui';
+import { Botao, BotaoIcone } from '../componentes/ui';
 import { LinhaDoTempo } from '../componentes/LinhaDoTempo';
 import { Estruturas } from './Estruturas';
 import { Observacao } from './Observacao';
@@ -90,16 +90,60 @@ function Quadro({ titulo, linha, biblioteca, variaveis, montao, classe, prefixo,
   );
 }
 
+// Um vetor de dezenas de milhares de posições travava a tela por vários
+// segundos se cada uma virasse uma caixinha. Ele aparece uma faixa por vez,
+// aberta onde o passo mexeu, e dá para andar por todas.
+const FAIXA = 200;
+function useFaixa(total: number, mudou: number, passo: number) {
+  const [faixa, setFaixa] = useState(() => (mudou >= 0 ? Math.floor(mudou / FAIXA) : 0));
+  const [vistoEm, setVistoEm] = useState(passo);
+  let atual = faixa;
+  if (passo !== vistoEm) {
+    setVistoEm(passo);
+    if (mudou >= 0 && Math.floor(mudou / FAIXA) !== faixa) setFaixa((atual = Math.floor(mudou / FAIXA)));
+  }
+  const ultima = Math.max(0, Math.ceil(total / FAIXA) - 1);
+  atual = Math.min(atual, ultima);
+  const de = atual * FAIXA;
+  const ate = Math.min(total, de + FAIXA);
+  const num = (n: number) => n.toLocaleString('pt-BR');
+  const controle =
+    total > FAIXA ? (
+      <div className="faixa-de-itens">
+        <span>{`${num(de)} a ${num(ate - 1)} de ${num(total)}`}</span>
+        <BotaoIcone rotulo="Primeiros itens" icone={<ChevronsLeft size={14} />} onClick={() => setFaixa(0)} disabled={atual === 0} />
+        <BotaoIcone rotulo="Itens anteriores" icone={<ChevronLeft size={14} />} onClick={() => setFaixa(atual - 1)} disabled={atual === 0} />
+        <BotaoIcone rotulo="Próximos itens" icone={<ChevronRight size={14} />} onClick={() => setFaixa(atual + 1)} disabled={atual === ultima} />
+        <BotaoIcone rotulo="Últimos itens" icone={<ChevronsRight size={14} />} onClick={() => setFaixa(ultima)} disabled={atual === ultima} />
+      </div>
+    ) : null;
+  return { de, ate, controle };
+}
+
+/** A primeira posição que o passo mudou, ou -1. */
+function posicaoMudada(obj: any, antes: any): number {
+  const agora: any[] | undefined = obj.itens || obj.entradas;
+  const velho: any[] | undefined = antes && (antes.itens || antes.entradas);
+  if (!agora || !velho || agora.length <= FAIXA) return -1;
+  const igual = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+  const comum = Math.min(agora.length, velho.length);
+  for (let i = 0; i < comum; i++) if (!igual(agora[i], velho[i])) return i;
+  return agora.length === velho.length ? -1 : Math.min(comum, agora.length - 1);
+}
+
 function Caixa({ id, obj, montao, antes, temAntes, passo, realce }: { id: string; obj: any; montao: any; antes: any; temAntes: boolean; passo: number; realce: boolean }) {
   const nova = temAntes && !antes;
   const mudou = antes && JSON.stringify(antes) !== JSON.stringify(obj);
+  const posicao = useMemo(() => posicaoMudada(obj, antes), [obj, antes]);
+  const { de, ate, controle } = useFaixa((obj.itens || obj.entradas || []).length, posicao, passo);
   let corpo: React.ReactNode = null;
   if (Array.isArray(obj.itens)) {
     const rotular = obj.tipo === 'vetor' || obj.tipo === 'tupla';
     corpo = (
       <div className="fila">
         <AnimatePresence initial={false}>
-          {obj.itens.map((item: Valor, i: number) => {
+          {obj.itens.slice(de, ate).map((item: Valor, k: number) => {
+            const i = de + k;
             const m = antes && (!antes.itens || i >= antes.itens.length || chave(antes.itens[i]) !== chave(item));
             return (
               <motion.div
@@ -127,7 +171,7 @@ function Caixa({ id, obj, montao, antes, temAntes, passo, realce }: { id: string
     corpo = obj.entradas.length ? (
       <table className="entradas">
         <tbody>
-          {obj.entradas.map(([k, v]: [Valor, Valor]) => {
+          {obj.entradas.slice(de, ate).map(([k, v]: [Valor, Valor]) => {
             const m = antes && mapaAntes.get(chave(k)) !== chave(v);
             return (
               <motion.tr key={m ? `${chave(k)}@${passo}` : chave(k)} className={m ? 'mudou' : ''} {...(m ? piscar : {})}>
@@ -174,8 +218,59 @@ function Caixa({ id, obj, montao, antes, temAntes, passo, realce }: { id: string
         <span className="tipo-caixa">{obj.tipo || 'objeto'}</span>
         <span className="id-caixa">#{id}</span>
       </header>
-      <div className="corpo">{corpo}</div>
+      <div className="corpo">
+        {controle}
+        {corpo}
+      </div>
     </motion.section>
+  );
+}
+
+/** As funções chamadas, da primeira à que está rodando. Numa recursão funda, aberta na que está rodando. */
+function Chamadas({ quadros, montao, antes, passo }: { quadros: any[]; montao: any; antes: any; passo: number }) {
+  const { de, ate, controle } = useFaixa(quadros.length, quadros.length - 1, passo);
+  return (
+    <>
+      {controle}
+      <AnimatePresence initial={false}>
+        {quadros.slice(de, ate).map((q: any, n: number) => {
+          const k = de + n;
+          return (
+            <Quadro
+              key={`${k}:${q.funcao}`}
+              titulo={k === 0 ? q.funcao : `${q.funcao}()`}
+              linha={q.linha}
+              biblioteca={q.biblioteca}
+              variaveis={q.variaveis || []}
+              montao={montao}
+              classe={k === quadros.length - 1 ? 'atual' : ''}
+              prefixo={`${k}:${q.funcao}`}
+              antes={antes}
+              passo={passo}
+            />
+          );
+        })}
+      </AnimatePresence>
+    </>
+  );
+}
+
+/** Os objetos da memória. Com muitos, a faixa abre no primeiro que o passo criou ou mudou. */
+function Objetos({ ids, montao, ant, passo, realce }: { ids: string[]; montao: any; ant: any; passo: number; realce?: string }) {
+  const mudou = useMemo(() => {
+    if (ids.length <= FAIXA || !ant) return -1;
+    return ids.findIndex((id) => JSON.stringify(montao[id]) !== JSON.stringify((ant.montao || {})[id]));
+  }, [ids, montao, ant]);
+  const { de, ate, controle } = useFaixa(ids.length, mudou, passo);
+  return (
+    <>
+      {controle}
+      <AnimatePresence initial={false}>
+        {ids.slice(de, ate).map((id) => (
+          <Caixa key={id} id={id} obj={montao[id]} montao={montao} antes={ant ? (ant.montao || {})[id] : undefined} temAntes={!!ant} passo={passo} realce={realce === id} />
+        ))}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -326,30 +421,13 @@ export function Memoria() {
               {(p.globais || []).length > 0 && (
                 <Quadro key="globais" titulo="globais" variaveis={p.globais} montao={montao} classe="global" prefixo="g" antes={antes} passo={p.passo ?? i} />
               )}
-              {(p.quadros || []).map((q: any, k: number, todos: any[]) => (
-                <Quadro
-                  key={`${k}:${q.funcao}`}
-                  titulo={k === 0 ? q.funcao : `${q.funcao}()`}
-                  linha={q.linha}
-                  biblioteca={q.biblioteca}
-                  variaveis={q.variaveis || []}
-                  montao={montao}
-                  classe={k === todos.length - 1 ? 'atual' : ''}
-                  prefixo={`${k}:${q.funcao}`}
-                  antes={antes}
-                  passo={p.passo ?? i}
-                />
-              ))}
             </AnimatePresence>
+            <Chamadas quadros={p.quadros || []} montao={montao} antes={antes} passo={p.passo ?? i} />
           </div>
           <div className="coluna-montao" id="mMontao">
             <h3>Montão</h3>
             {!ids.length && <div className="sem-variaveis">nenhum objeto ainda</div>}
-            <AnimatePresence initial={false}>
-              {ids.map((id) => (
-                <Caixa key={id} id={id} obj={montao[id]} montao={montao} antes={ant ? (ant.montao || {})[id] : undefined} temAntes={!!ant} passo={p.passo ?? i} realce={realce?.alvo === id} />
-              ))}
-            </AnimatePresence>
+            <Objetos ids={ids} montao={montao} ant={ant} passo={p.passo ?? i} realce={realce?.alvo} />
           </div>
         </LayoutGroup>
         <svg className="setas" id="mSetas" width={tam.w} height={tam.h} viewBox={`0 0 ${tam.w || 1} ${tam.h || 1}`} aria-hidden>
