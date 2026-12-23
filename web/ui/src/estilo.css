@@ -8182,10 +8182,8 @@ button.ir-teste:hover {
   }
 }
 
-/* ===== botão de rodar: três propostas (data-botao = a, b ou c; "atual" mantém o de antes) ===== */
-[data-botao='a'] .bt-rodar,
-[data-botao='b'] .bt-rodar,
-[data-botao='c'] .bt-rodar {
+/* ===== botão de rodar: verde da marca; no computador fica num grupo com Passo a passo ===== */
+.bt-rodar {
   --rodar-fundo: #17804f;
   --rodar-fundo-2: #12693f;
   --rodar-texto: #ffffff;
@@ -8194,54 +8192,36 @@ button.ir-teste:hover {
   font-weight: 600;
   letter-spacing: -0.005em;
 }
-[data-tema='escuro'][data-botao] .bt-rodar {
+[data-tema='escuro'] .bt-rodar {
   --rodar-fundo: #34c27f;
   --rodar-fundo-2: #4fd394;
   --rodar-texto: #08190f;
   --rodar-sombra: rgba(52, 194, 127, 0.35);
 }
 
-/* a: verde da marca, cheio. Ícone e texto da mesma cor, sem o triângulo verde sobre preto */
-[data-botao='a'] .bt-rodar.bt-primario,
-[data-botao='b'] .bt-rodar.bt-primario {
+/* verde da marca, cheio. Ícone e texto da mesma cor, sem o triângulo verde sobre preto */
+.bt-rodar.bt-primario {
   --bt-fundo: var(--rodar-fundo);
   --bt-borda: var(--rodar-fundo);
   --bt-texto: var(--rodar-texto);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px var(--rodar-sombra);
 }
-[data-botao='a'] .bt-rodar.bt-primario svg,
-[data-botao='b'] .bt-rodar.bt-primario svg,
-[data-botao='c'] .bt-rodar.bt-primario svg {
+.bt-rodar.bt-primario svg {
   color: currentColor;
 }
-[data-botao='a'] .bt-rodar.bt-primario:hover:not(:disabled),
-[data-botao='b'] .bt-rodar.bt-primario:hover:not(:disabled) {
+.bt-rodar.bt-primario:hover:not(:disabled) {
   --bt-fundo: var(--rodar-fundo-2);
   --bt-borda: var(--rodar-fundo-2);
   transform: translateY(-1px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 16px -8px var(--rodar-sombra);
 }
-[data-botao='a'] .bt-rodar.bt-primario:hover:not(:disabled) svg,
-[data-botao='b'] .bt-rodar.bt-primario:hover:not(:disabled) svg {
+.bt-rodar.bt-primario:hover:not(:disabled) svg {
   transform: translateX(1px);
   transition: transform 0.2s var(--mola);
 }
 
-/* c: verde claro com contorno, mais calmo */
-[data-botao='c'] .bt-rodar.bt-primario {
-  --bt-fundo: var(--verde-suave);
-  --bt-borda: var(--verde-borda);
-  --bt-texto: var(--verde-forte);
-  box-shadow: none;
-}
-[data-botao='c'] .bt-rodar.bt-primario:hover:not(:disabled) {
-  --bt-fundo: color-mix(in srgb, var(--verde) 18%, transparent);
-  --bt-borda: var(--verde);
-  box-shadow: none;
-}
-
 /* desligado (o Gandr ainda está carregando): cinza, sem sombra, sem parecer quebrado */
-[data-botao] .bt-rodar.bt-primario:disabled:not(.carregando) {
+.bt-rodar.bt-primario:disabled:not(.carregando) {
   --bt-fundo: var(--superficie-3);
   --bt-borda: var(--borda);
   --bt-texto: var(--texto-3);
@@ -8249,9 +8229,7 @@ button.ir-teste:hover {
   opacity: 1;
 }
 /* rodando: o botão fica claro e uma linha corre embaixo enquanto o programa roda */
-[data-botao='a'] .bt-rodar.carregando,
-[data-botao='b'] .bt-rodar.carregando,
-[data-botao='c'] .bt-rodar.carregando {
+.bt-rodar.carregando {
   --bt-fundo: var(--verde-suave);
   --bt-borda: var(--verde-borda);
   --bt-texto: var(--verde-forte);
@@ -8259,7 +8237,7 @@ button.ir-teste:hover {
   opacity: 1;
   overflow: hidden;
 }
-[data-botao] .bt-rodar.carregando::after {
+.bt-rodar.carregando::after {
   content: '';
   position: absolute;
   left: 0;
@@ -8270,44 +8248,44 @@ button.ir-teste:hover {
   animation: progresso 1.1s ease-in-out infinite;
 }
 /* parar: contorno vermelho, a mesma forma do botão de rodar */
-[data-botao] .bt-rodar.bt-perigo {
+.bt-rodar.bt-perigo {
   --bt-fundo: transparent;
   --bt-borda: var(--erro);
   --bt-texto: var(--erro);
 }
-[data-botao] .bt-rodar.bt-perigo:hover:not(:disabled) {
+.bt-rodar.bt-perigo:hover:not(:disabled) {
   --bt-fundo: var(--erro-suave);
   --bt-borda: var(--erro);
 }
 
-/* b: Executar e Passo a passo num grupo só */
-[data-botao='b'] .topo-meio {
+/* computador: Executar e Passo a passo num grupo só */
+.topo-meio {
   gap: 0;
 }
-[data-botao='b'] .topo-meio .bt-rodar.bt-primario {
+.topo-meio .bt-rodar.bt-primario {
   border-radius: 10px 0 0 4px;
 }
-[data-botao='b'] .topo-meio #btPasso {
+.topo-meio #btPasso {
   border-radius: 0 10px 10px 0;
   border-left: 0;
   margin-right: 6px;
 }
-[data-botao='b'] .topo-meio #btPasso:hover:not(:disabled) {
+.topo-meio #btPasso:hover:not(:disabled) {
   transform: none;
 }
 
 /* barra do topo mais leve: o que já está no menu Mais sai da barra */
 @media (min-width: 1101px) {
-  [data-topo='limpo'] #btFormatar,
-  [data-topo='limpo'] #btCompartilhar,
-  [data-topo='limpo'] #btVerTraducao,
-  [data-topo='limpo'] #btPreferencias {
+  #btFormatar,
+  #btCompartilhar,
+  #btVerTraducao,
+  #btPreferencias {
     display: none;
   }
-  [data-topo='limpo'] .topo-dir {
+  .topo-dir {
     gap: 2px;
   }
-  [data-topo='limpo'] .gatilho-paleta {
+  .gatilho-paleta {
     margin: 0 6px;
   }
 }

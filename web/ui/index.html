@@ -15,7 +15,6 @@
       const t = localStorage.getItem('gandr.tema');
       const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
-      { const b = new URLSearchParams(location.search).get('botao'); document.documentElement.dataset.botao = ['a', 'b', 'c', 'atual'].includes(b) ? b : 'a'; if (new URLSearchParams(location.search).get('topo') === 'limpo') document.documentElement.dataset.topo = 'limpo'; }
     } catch (_) { document.documentElement.dataset.tema = 'claro'; }
     // Família de cores e densidade também antes de desenhar.
     try {
