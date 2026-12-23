@@ -186,6 +186,8 @@ for (const [nome, antes, teclas] of [
   confere(r?.[0] === 'nota', 'dentro de ${ } a lista abre com as variáveis', r?.slice(0, 4));
   r = await lista('', 'esrceva');
   confere(r?.[0] === 'escreva', 'duas letras trocadas ainda acham escreva', r);
+  r = await lista('', 'x');
+  confere(!r?.includes('texto'), 'uma letra só não procura no meio dos nomes', r);
   r = await lista('', 'le');
   confere(r?.[0] === 'leia', 'leia vem antes das outras funções da biblioteca', r?.slice(0, 4));
   r = await lista('classe A {\n    ‸\n}', 'con');
