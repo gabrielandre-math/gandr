@@ -70,6 +70,8 @@ export interface Preferencias {
   volumeDigitacao: number;
   /** Qual som de teclado toca (Suave, Mecânico, Madeira, Máquina de escrever, Gota). */
   timbreDigitacao: TimbreDigitacao;
+  /** O app de computador avisa quando sai uma versão nova. */
+  avisarVersaoNova: boolean;
   /** Passos por segundo do botão Reproduzir. */
   velocidade: number;
   /** Ajuda da IA: desligada até o aluno ligar e escolher um provedor. */
@@ -511,6 +513,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   somDigitacao: false, // som de teclado: opcional, começa desligado
   volumeDigitacao: 35, // de 0 a 100; a curva é quadrática, então 35 já é baixo
   timbreDigitacao: 'suave', // o estalo abafado; os outros sons ficam nas Preferências
+  avisarVersaoNova: true, // só no app: olha a página de lançamentos uma vez por dia
   velocidade: 2, // passos por segundo do Reproduzir
   iaLigada: false, // a ajuda da IA é opcional e começa desligada
   iaProvedor: 'ollama', // local por padrão: nada sai do computador
