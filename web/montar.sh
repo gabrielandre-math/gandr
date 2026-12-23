@@ -64,6 +64,9 @@ done
 cp "$aqui/fontes/"* "$dist/fontes/"
 cp "$raiz/assets/marca.png" "$dist/imagens/marca.png"
 
+# os avisos das bibliotecas de outros autores que o editor leva
+node "$raiz/licencas/gerar.mjs" web - "$dist/licencas.txt"
+
 # o editor funciona sem internet depois da primeira visita
 node "$aqui/offline.mjs" "$dist"
 
