@@ -2107,3 +2107,42 @@ escreva(media, (inicio + fim) / 2);
 ---- resposta
 7 4
 
+#### c24 interpolacao do C# (C#)
+var x = 3;
+escreva($"texto {x}");
+---- resposta
+erro[E0001]: o texto do Gandr não leva `$` na frente
+ --> programa.gandr:2:9
+  |
+2 | escreva($"texto {x}");
+  |         ^ tire isto
+  |
+  = sugestão: o `$` vai junto de cada valor, dentro do texto: `"texto ${x}"`
+  = saiba mais: gandr explicar E0001
+
+#### c25 interpolacao do C# com casas (C#)
+var x = 3.5;
+escreva($"texto {x:F2}");
+---- resposta
+erro[E0001]: o texto do Gandr não leva `$` na frente
+ --> programa.gandr:2:9
+  |
+2 | escreva($"texto {x:F2}");
+  |         ^ tire isto
+  |
+  = sugestão: o `$` vai junto de cada valor, dentro do texto: `"oi ${nome}"`
+  = saiba mais: gandr explicar E0001
+
+#### c26 variavel com cifrao (PHP)
+var x = 3;
+escreva($x);
+---- resposta
+erro[E0001]: o nome da variável não leva `$`
+ --> programa.gandr:2:9
+  |
+2 | escreva($x);
+  |         ^ tire isto
+  |
+  = sugestão: escreva só o nome; o `$` só aparece dentro de um texto: `"oi ${nome}"`
+  = saiba mais: gandr explicar E0001
+
