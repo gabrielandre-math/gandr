@@ -4,6 +4,7 @@ description = "Diagnósticos do Gandr: códigos fixos, catálogo de explicaçõe
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

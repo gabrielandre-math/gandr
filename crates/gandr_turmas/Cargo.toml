@@ -4,6 +4,7 @@ description = "Turmas do Gandr: contas, sessões e o painel do professor num ser
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

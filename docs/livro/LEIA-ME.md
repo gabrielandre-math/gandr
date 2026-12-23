@@ -86,3 +86,7 @@ Nível correspondente: `estruturas` (apêndice E).
   corretor diz o que falta.
 - Os capítulos de uma parte dependem dos anteriores; as partes seguem a ordem
   usual das disciplinas.
+
+## Licença
+
+Este livro está sob a [CC BY-SA 4.0](LICENSE): você pode copiar, adaptar e imprimir para a sua turma, com o crédito a Gabriel André de Lima Silva e a mesma licença na versão adaptada.

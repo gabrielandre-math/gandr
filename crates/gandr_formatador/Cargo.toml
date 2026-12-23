@@ -4,6 +4,7 @@ description = "Formatador de código do Gandr: estilo canônico que preserva com
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

@@ -4,6 +4,7 @@ description = "Biblioteca padrão do Gandr: as funções e métodos embutidos"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]
