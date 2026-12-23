@@ -51,7 +51,7 @@ public static class Janela {
   }
   public static string Tela(IntPtr janela) {
     var v = new List<string>();
-    EnumChildWindows(janela, (h, p) => { var t = Texto(h); if (IsWindowVisible(h) && t.Trim() != "") v.Add(t.Replace("\r\n", " ").Trim()); return true; }, IntPtr.Zero);
+    EnumChildWindows(janela, (h, p) => { var t = Texto(h); if (IsWindowVisible(h) && t.Trim() != "") v.Add(t.Replace("\r\n", " ").Replace("&", "").Trim()); return true; }, IntPtr.Zero);
     return string.Join(" | ", v);
   }
   public static bool Pronto(IntPtr j, int id) { var b = GetDlgItem(j, id); return b != IntPtr.Zero && IsWindowVisible(b) && IsWindowEnabled(b); }
@@ -125,10 +125,34 @@ function Tela([string]$titulo, [string]$texto, [string]$nome, [int]$segundos = 6
   Write-Host "       $([Janela]::Tela($j))"
   return $j
 }
-function JanelaDoApp([string]$nome) {
+# O texto da página do app, lido pela porta de depuração do WebView2 (ligada só neste teste).
+$politica = "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+New-Item -Force $politica | Out-Null
+Set-ItemProperty $politica "gandr-ide.exe" "--remote-debugging-port=9333"
+function NaPagina([string]$js) {
+  try {
+    $alvo = (Invoke-RestMethod "http://127.0.0.1:9333/json" -TimeoutSec 3) | Where-Object type -eq "page" | Select-Object -First 1
+    $ws = [Net.WebSockets.ClientWebSocket]::new(); $c = [Threading.CancellationTokenSource]::new(5000).Token
+    $ws.ConnectAsync($alvo.webSocketDebuggerUrl, $c).Wait()
+    $m = @{ id = 1; method = "Runtime.evaluate"; params = @{ expression = $js; returnByValue = $true } } | ConvertTo-Json -Compress
+    $ws.SendAsync([Text.Encoding]::UTF8.GetBytes($m), "Text", $true, $c).Wait()
+    $b = [byte[]]::new(1MB); $t = ""
+    do { $r = $ws.ReceiveAsync([ArraySegment[byte]]::new($b), $c).Result; $t += [Text.Encoding]::UTF8.GetString($b, 0, $r.Count) } until ($r.EndOfMessage)
+    $ws.Dispose(); return "$(($t | ConvertFrom-Json).result.result.value)"
+  } catch { return "" }
+}
+# Espera a janela e o editor pronto dentro dela; confere o texto e fotografa.
+function JanelaDoApp([string]$nome, [string]$texto = "") {
   $j = Esperar { $p = Get-Process gandr-ide -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1; if ($p) { $p.MainWindowHandle } } 60
   Conferir "o app abriu ($nome)" ([bool]$j)
-  if ($j) { Start-Sleep 7; Fotografar $j $nome }
+  if (-not $j) { return }
+  $relogio = [Diagnostics.Stopwatch]::StartNew()
+  $pronto = Esperar { (NaPagina "document.body.innerText").Contains("Executar") } 60
+  $pagina = NaPagina "document.body.innerText"
+  Conferir "o editor apareceu na janela ($nome)" ([bool]$pronto) "página: '$pagina' $(NaPagina 'location.href + document.documentElement.outerHTML.slice(0, 800)')"
+  Write-Host "       editor pronto em $([math]::Round($relogio.Elapsed.TotalSeconds, 1)) s"
+  if ($texto) { Conferir "a janela mostra '$texto' ($nome)" ($pagina.Contains($texto)) $pagina }
+  Start-Sleep 2; Fotografar $j $nome
 }
 function FecharApp { Get-Process gandr-ide -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1 }
 function Rodar([string]$exe, [string]$opcoes) { return (Start-Process $exe -ArgumentList $opcoes -Wait -PassThru).ExitCode }
@@ -149,7 +173,8 @@ function ConferirInstalado([string]$onde, $antes) {
 function ConferirLimpo([string]$onde, $antes) {
   Conferir "$onde`: a pasta saiu" (-not (Test-Path $dir)) "$(Get-ChildItem -Recurse $dir -ErrorAction SilentlyContinue)"
   $p = PathCru
-  Conferir "$onde`: PATH igual ao de antes" (($p.valor -ceq $antes.valor) -and ($p.tipo -eq $antes.tipo)) "$("$($p.valor)".Length) e $("$($antes.valor)".Length) caracteres"
+  # um ";" sobrando no fim não muda nada, e some junto com a pasta do Gandr
+  Conferir "$onde`: PATH igual ao de antes" (("$($p.valor)".TrimEnd(";") -ceq "$($antes.valor)".TrimEnd(";")) -and ($p.tipo -eq $antes.tipo)) "$("$($p.valor)".Length) e $("$($antes.valor)".Length) caracteres"
   Conferir "$onde`: atalhos saíram" (-not (Test-Path $menu) -and -not (Test-Path $mesa))
   Conferir "$onde`: sem registro do programa" (-not (Test-Path $chaveApp))
   $sobra = @(Get-ChildItem HKCU:\Software\Classes | Where-Object PSChildName -match '^(Gandr\.|\.gandr$|\.por$)') + @(Get-ChildItem HKCU:\Software | Where-Object PSChildName -match 'Gabriel|Gandr')
@@ -166,6 +191,7 @@ try {
   Write-Host "PATH do usuário com $($longo.Length) caracteres"
   New-Item -Force HKCU:\Software\Classes\.alg -Value "VisuAlg.Arquivo" | Out-Null
   New-Item -Force HKCU:\Software\Classes\VisuAlg.Arquivo\shell\open\command -Value 'notepad.exe "%1"' | Out-Null
+  Conferir ".alg era do outro programa" ([Tipos]::Comando(".alg").Contains("notepad")) ([Tipos]::Comando(".alg"))
   Conferir "instalou sem perguntar" ((Rodar $Instalador "/S") -eq 0)
   ConferirInstalado "silenciosa" $antes
   Conferir "silenciosa: atalho na área de trabalho" (Test-Path $mesa)
@@ -175,7 +201,7 @@ try {
 
   Etapa "Dois cliques num .gandr"
   Start-Process "$temp\ola.gandr"
-  JanelaDoApp "10-dois-cliques-no-arquivo"
+  JanelaDoApp "10-dois-cliques-no-arquivo" "ola.gandr"
   FecharApp
   Conferir "o app guardou dados na conta" (Test-Path $dados)
 
@@ -226,6 +252,7 @@ try {
   FecharApp; DesinstalarQuieto
   Rodar $Anterior "/S" | Out-Null
   Start-Process "$dir\gandr-ide.exe"; Esperar { Get-Process gandr-ide -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } | Out-Null
+  Start-Sleep 3
   Start-Process $Instalador
   $j = Tela "Instalação do Gandr" "Bem-vindo" "06a-boas-vindas"; [Janela]::Apertar($j, 1)
   $j = Tela "Instalação do Gandr" "outra versão" "06-atualizar"
