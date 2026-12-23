@@ -319,19 +319,20 @@
     await capturar('14-linha-marcada');
     // Um passo não entra na biblioteca: l.inverter() conta como um só, e a memória diz o efeito.
     $('#abaMemoria').click();
+    await esperar(() => $('#mRotulo'), 10000, 'o painel Memória');
     teclar('Home');
     const doAluno = [];
     for (let i = 0; i < 40; i++) {
       await esperar(() => /, linha \d+$/.test($('#mRotulo').textContent) || /^Fim/.test($('#mRotulo').textContent), 5000, 'o passo carregar');
       const daBiblioteca = [...document.querySelectorAll('#mPilha .linha-quadro')].filter((e) => !e.textContent.startsWith('linha'));
-      doAluno.push({ fora: daBiblioteca.length === 0, frase: $('#mExplicacao').textContent });
+      doAluno.push({ fora: daBiblioteca.length === 0, frase: $('#mExplicacao').textContent, pilha: $('#mPilha').textContent });
       if (/^Fim/.test($('#mRotulo').textContent)) break;
       const antes = $('#mRotulo').textContent;
       $('#mAvancar').click();
       await esperar(() => $('#mRotulo').textContent !== antes && !document.querySelector('#mExplicacao.carregando'), 5000, 'o próximo passo');
       await dormir(200);
     }
-    confere(doAluno.every((p) => p.fora), 'o próximo passo nunca para dentro da biblioteca');
+    confere(doAluno.every((p) => p.fora), 'o próximo passo nunca para dentro da biblioteca', doAluno.filter((p) => !p.fora).map((p) => p.pilha).join(' | ').slice(0, 400));
     confere(doAluno.some((p) => /l agora vale/.test(p.frase)), 'a memória diz o que a chamada à biblioteca mudou', doAluno.map((p) => p.frase).join(' | ').slice(0, 400));
     $('#abaMesa').click();
     // Os passos de dentro da biblioteca não viram linhas: o efeito de cada
