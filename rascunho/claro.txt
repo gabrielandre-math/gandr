@@ -1,0 +1,3 @@
+510 quadros, 36.4 s em /tmp/q-claro
+rascunho/editor-claro.webp: 510 quadros, 36.4 s, 1.51 MB
+/tmp/editor-claro.gif: 510 quadros, 36.4 s, 11.47 MB

@@ -1,0 +1,2 @@
+506 quadros, 36.1 s em /tmp/q-escuro
+rascunho/editor-escuro.webp: 506 quadros, 36.1 s, 1.52 MB
