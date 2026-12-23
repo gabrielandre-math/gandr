@@ -1,0 +1,108 @@
+name: Pacote de turmas
+
+# Monta o pacote de turmas (o gandr, o editor e o banco de exercícios numa
+# pasta só, que o professor abre com dois cliques) para Linux, macOS e Windows
+# e confere cada um sem Rust nem Node no caminho. Os pacotes ficam como
+# artefatos da execução: nada é publicado. O lançamento pode chamar este fluxo
+# com `uses: ./.github/workflows/turmas.yml` e juntar os artefatos aos dele.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/gandr_turmas/**"
+      - "crates/gandr_cli/src/comandos/turmas/**"
+      - "crates/gandr_cli/src/comandos/turmas.rs"
+      - "web/montar.sh"
+      - ".github/workflows/turmas.yml"
+  workflow_call:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+concurrency:
+  group: turmas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editor:
+    name: editor web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estável
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Montar o editor
+        run: sh web/montar.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-das-turmas
+          path: web/dist
+          retention-days: 1
+
+  pacote:
+    name: ${{ matrix.pacote }}
+    needs: editor
+    runs-on: ${{ matrix.sistema }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # a versão mais velha do Ubuntu: o programa abre também nos Linux de antes
+          - sistema: ubuntu-22.04
+            alvo: x86_64-unknown-linux-gnu
+            arquivo: gandr
+            pacote: gandr-turmas-linux-x86_64.tar.gz
+          - sistema: macos-latest
+            alvo: aarch64-apple-darwin
+            arquivo: gandr
+            pacote: gandr-turmas-macos-arm64.tar.gz
+          - sistema: macos-latest
+            alvo: x86_64-apple-darwin
+            arquivo: gandr
+            pacote: gandr-turmas-macos-x86_64.tar.gz
+          - sistema: windows-latest
+            alvo: x86_64-pc-windows-msvc
+            arquivo: gandr.exe
+            pacote: gandr-turmas-windows-x86_64.zip
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estável
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add ${{ matrix.alvo }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: editor-das-turmas
+          path: web/dist
+      - name: Compilar
+        run: cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
+      - name: Montar o pacote
+        run: sh crates/gandr_turmas/pacote/montar.sh target/${{ matrix.alvo }}/release/${{ matrix.arquivo }} ${{ matrix.pacote }}
+      - name: Conferir o pacote
+        run: sh crates/gandr_turmas/pacote/conferir.sh target/pacote-turmas/${{ matrix.pacote }}
+      - name: Uma aula inteira no navegador, pelo endereço da rede
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-driver xvfb
+          node web/testes/turmas-na-rede.mjs target/pacote-turmas/${{ matrix.pacote }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.pacote }}
+          path: target/pacote-turmas/${{ matrix.pacote }}
+          if-no-files-found: error

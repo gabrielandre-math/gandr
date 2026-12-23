@@ -149,6 +149,7 @@ node web/testes/testar.mjs                         # usa web/dist/gandr.wasm
 node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servido
 node web/testes/script.mjs                         # o gandr-script.js numa página falsa
 node web/testes/offline.mjs                        # sem internet e troca de versão, também num navegador de verdade
+node web/testes/turmas-na-rede.mjs <pacote.tar.gz>    # uma aula inteira pelo pacote de turmas, professor e aluno no navegador
 node web/testes/navegador.mjs                      # o editor num navegador de verdade (precisa do webkit2gtk-driver)
 node web/testes/disposicao.mjs                     # a página montada num DOM simulado: alturas do editor e dos painéis
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa

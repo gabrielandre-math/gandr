@@ -9,6 +9,7 @@ import { linhasRealcadas } from './realce';
 import { rodar, confere, desenhar, retratoFinal, PRINCIPAL, type Rodada, type Retrato } from './trabalho';
 import { DesenhoMemoria } from './Memoria';
 import { abrirTrechoNoEditor } from '../controle';
+import { copiar } from '../util';
 import { fecharAprender } from './estado';
 
 function Codigo({ codigo }: { codigo: string }) {
@@ -110,11 +111,10 @@ export function TrechoGandr({ trecho, titulo }: { trecho: Trecho; titulo: string
     }
   };
   const aoCopiar = async () => {
-    try {
-      await navigator.clipboard.writeText(codigo);
+    if (await copiar(codigo)) {
       setCopiado(true);
       setTimeout(() => setCopiado(false), 1600);
-    } catch {
+    } else {
       setFalha('O navegador não deixou copiar. Selecione o código e copie com Ctrl+C.');
     }
   };

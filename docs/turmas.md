@@ -16,7 +16,39 @@ está pronto:
 | 4 | livro de notas com pesos, nota à mão, exportação, backup e área do aluno | pronta |
 | 5 | e-mail, instituições, cópia diária, saúde do servidor, correção em processo à parte e LGPD | pronta |
 
-## Começar
+## Começar pelo pacote pronto
+
+Para dar aula na rede da sala, sem instalar nada além do pacote:
+
+1. Pegue o `gandr-turmas` do seu sistema (Windows, macOS ou Linux), tire a
+   pasta de dentro do arquivo compactado e ponha onde quiser.
+2. Abra com dois cliques: `Abrir as turmas.bat` no Windows, `Abrir as
+   turmas.command` no macOS, `abrir-as-turmas.sh` no Linux.
+3. Na primeira vez ele pergunta seu nome e seu e-mail e abre o navegador para
+   você escolher a senha. Das outras vezes, só sobe.
+4. Passe aos alunos o endereço que aparece na janela, como
+   `http://192.168.0.10:8080`, e o código da turma.
+
+A pasta traz o `gandr`, o editor, os exercícios do banco e um
+`LEIA-ME.txt` com o que fazer nos avisos do Windows e do macOS, no firewall e
+em redes que separam os aparelhos. As contas, as turmas e as notas ficam em
+`dados`, na mesma pasta, com uma cópia por dia.
+
+Por trás está `gandr turmas iniciar`, que escreve o `turmas.toml` na primeira
+vez. `--porta 8090` troca a porta, `--so-neste-computador` não aceita outros
+computadores e `--sem-abrir` não abre o navegador. Com `endereco` em
+`localhost`, os links levam o endereço do computador na rede, descoberto cada
+vez que o servidor sobe; para um endereço fixo, escreva ele no `turmas.toml`.
+
+O pacote fala HTTP, sem cifra: serve para uma rede em que você confia. Para
+deixar as turmas na internet, siga a montagem abaixo, com HTTPS na frente.
+
+Quem mexe no Gandr monta o pacote com
+`sh crates/gandr_turmas/pacote/montar.sh`, confere com `conferir.sh`, na mesma
+pasta, e roda uma aula inteira no navegador com
+`node web/testes/turmas-na-rede.mjs`.
+
+## Montar o servidor
 
 1. Monte o editor web (a tela de turmas vem junto):
 
