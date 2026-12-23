@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use gandr_cli::fluxo_vivo::{Contador, Fluxos};
 use gandr_cli::json::Json;
-use gandr_cli::mesa::{self, Celula, Grade, LinhaMesa};
+use gandr_cli::mesa::{self, Biblioteca, Celula, Grade, LinhaMesa};
 use gandr_cli::rastreio::{localizar, passo_json};
 use gandr_cli::viagem::{self, OpcoesViagem, Viagem};
 use gandr_cli::Projeto;
@@ -100,6 +100,12 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
         ds.push(e.para_diagnostico());
     }
     let c = &v.contadores;
+    let b = Biblioteca::do_projeto(v.projeto());
+    let primeiro = v
+        .marcos
+        .iter()
+        .position(|m| !b.contem(m.trecho))
+        .unwrap_or(0);
     let arquivo = v
         .projeto()
         .modulos
@@ -112,6 +118,8 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
         .com("erro", v.erro.as_ref().map(|e| erro_json(&mapa, e)))
         .com("truncado", v.truncado)
         .com("total", v.total())
+        // a biblioteca importada arma as constantes dela antes da primeira linha do aluno
+        .com("primeiro", primeiro)
         .com(
             "contadores",
             Json::objeto()
@@ -144,11 +152,46 @@ pub fn viagem_passos(de: usize, quantos: usize) -> Json {
         let ate = de
             .saturating_add(quantos.clamp(1, PASSOS_POR_PEDIDO))
             .min(v.total());
+        let b = Biblioteca::do_projeto(p);
+        // os vizinhos no código do aluno: andar um passo não entra na biblioteca
+        let mut anteriores = Vec::new();
+        let mut ultimo = v.vizinho_do_aluno(&b, de, true);
+        for (k, m) in v.marcos.iter().enumerate().take(ate).skip(de) {
+            anteriores.push(ultimo);
+            if !b.contem(m.trecho) {
+                ultimo = Some(k);
+            }
+        }
+        let mut proximos = Vec::new();
+        let mut depois = if ate > de {
+            v.vizinho_do_aluno(&b, ate - 1, false)
+        } else {
+            None
+        };
+        for k in (de..ate).rev() {
+            proximos.push(depois);
+            if !b.contem(v.marcos[k].trecho) {
+                depois = Some(k);
+            }
+        }
+        proximos.reverse();
         let passos: Vec<Json> = (de..ate)
             .filter_map(|k| {
                 let r = v.retrato(k)?;
-                let mut j = passo_json(p, v.marcos[k].trecho, v.saida_ate(k), v.explicar(k), &r);
+                let mut j = passo_json(
+                    p,
+                    v.marcos[k].trecho,
+                    v.saida_ate(k),
+                    v.explicar_ao_aluno(&b, k, anteriores[k - de]),
+                    &r,
+                );
                 j.inserir("passo", k);
+                if let Some(a) = anteriores[k - de] {
+                    j.inserir("anterior", a);
+                }
+                if let Some(a) = proximos[k - de] {
+                    j.inserir("proximo", a);
+                }
                 Some(j)
             })
             .collect();

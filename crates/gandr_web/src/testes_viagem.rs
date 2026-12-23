@@ -439,6 +439,48 @@ fn resumo_da_mesa(linhas: &[Json]) -> Vec<String> {
 const PILHA: &str = "#nível estruturas\nimportar { Pilha } de estruturas;\nvar p = novo Pilha<inteiro>();\np.empilhar(3);\np.empilhar(5);\nvar t = p.desempilhar();\nescreva(t);\n";
 
 #[test]
+fn andar_um_passo_nao_entra_na_biblioteca() {
+    gravar(PILHA);
+    let j = viagem_passos(0, 256);
+    let passos = lista(&j, "passos");
+    let num = |p: &Json, n: &str| p.obter(n).map(|_| numero(p, n));
+    // andando com "Próximo passo" desde o começo, só aparecem as linhas do aluno
+    let (mut k, mut linhas, mut falas) = (0, Vec::new(), Vec::new());
+    loop {
+        let p = &passos[k];
+        assert!(
+            p.obter("biblioteca").is_none(),
+            "o passo {k} caiu na biblioteca"
+        );
+        linhas.push(num(p, "linha").unwrap());
+        falas.push(texto(p, "explicacao"));
+        match num(p, "proximo") {
+            Some(n) => k = n,
+            None => break,
+        }
+    }
+    assert_eq!(linhas, [3, 4, 5, 6, 7]);
+    assert_eq!(falas[2], "linha 4: `p` agora vale Pilha[3]");
+    assert_eq!(
+        falas[4],
+        "linha 6: `p` agora vale Pilha[3]; `t` agora vale 5"
+    );
+    // e a volta passa pelos mesmos
+    let mut volta = vec![k];
+    while let Some(a) = num(&passos[k], "anterior") {
+        k = a;
+        volta.push(k);
+    }
+    assert_eq!(volta.len(), linhas.len());
+    // dentro da biblioteca, o passo diz de onde é, e o quadro do aluno guarda a linha da chamada
+    let dentro = passos
+        .iter()
+        .find(|p| p.obter("biblioteca").is_some())
+        .unwrap();
+    assert_eq!(texto(dentro, "biblioteca"), "estruturas");
+}
+
+#[test]
 fn teste_de_mesa_mostra_o_efeito_da_biblioteca_na_linha_do_aluno() {
     gravar(PILHA);
     let m = viagem_mesa(0, 0);
