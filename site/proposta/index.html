@@ -2,10 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
-<title>Gandr: programação em português, da primeira aula até o Java</title>
-<meta name="claude:search" content="Proposta de página de apresentação do Gandr, linguagem de programação em português para aulas de algoritmos e POO. A pessoa rola e acompanha uma tomada só: um estudante no quarto de madrugada, a câmera entrando no monitor dele, o programa em Gandr ao lado do Java e a execução linha por linha. Fundo escuro que clareia, ponto verde guiando a leitura." />
+<title>Gandr: linguagem de programação em português</title>
+<meta name="claude:search" content="Proposta de página do Gandr, linguagem de programação em português e orientada a objetos, para aulas de algoritmos e POO. A página abre num quarto à noite. Ao rolar, a câmera entra no editor aberto no monitor, onde um programa responde 4 em vez de 10, e mostra o passo a passo até achar o erro. Depois vêm objetos e diagrama de classes, mensagem de erro, abas do editor, medição contra o VisuAlg e a passagem para Java e C#." />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="Uma linguagem de programação em português, feita pras aulas de algoritmos e POO. Roda no navegador, sem instalar e sem conta." />
+<meta name="description" content="Uma linguagem de programação em português, feita pras aulas de algoritmos e POO. O editor roda no navegador, sem instalar nada e sem criar conta." />
 <meta name="theme-color" content="#0c0c0b" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="preload" href="fontes/Onest-wght-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -26,38 +26,41 @@
 <div id="ponto" aria-hidden="true"></div>
 
 <main>
-<!-- Uma tomada só: o quarto, a câmera entrando no monitor, Gandr, Java, Gandr de novo e a execução -->
-<section class="cena" id="tomada" data-tom="noite" style="--telas: 11">
+<!-- Uma tomada só: o quarto, a câmera entrando no editor, o programa que responde 4, o passo a passo e a correção -->
+<section class="cena" id="tomada" data-tom="noite" style="--telas: 11.8">
   <div class="palco">
     <div class="filme" aria-hidden="true">
       <img class="quarto" alt="" src="filme/quarto-1100.webp" srcset="filme/quarto-1100.webp 1100w, filme/quarto-2048.webp 2048w" sizes="(max-width: 860px) 150vw, 125vw" />
     </div>
+    <div class="fundo"></div>
 
-    <div class="monitor">
-      <div class="monitor-vidro">
-        <div class="falas">
-          <h2 class="fala" data-fala="gandr0">Isto é um programa em Gandr. Ele tira a média de três notas.</h2>
-          <h2 class="fala" data-fala="java1">Em Java, a mesma conta fica deste tamanho.</h2>
-          <h2 class="fala" data-fala="java2">Cinco linhas fazem a conta. O resto o professor manda copiar e explica mais pra frente.</h2>
-          <h2 class="fala" data-fala="gandr1">No Gandr ele escreve só a conta, e em português.</h2>
-          <h2 class="fala" data-fala="gandr2">Aí ele roda e vê o que cada linha faz.</h2>
-          <h2 class="fala" data-fala="gandr3">Se a média sair errada, dá pra ver em que linha foi.</h2>
-        </div>
-        <div class="codigo" id="codigo-media" role="img" aria-label="O programa que tira a média de três notas, com seis linhas em Gandr e dez em Java."></div>
-        <div class="mesa-teste" aria-hidden="true">
-          <div class="var" data-var="notas"><span class="var-nome">notas</span><span class="celulas"><b>7.0</b><b>8.5</b><b>5.5</b></span></div>
-          <div class="var" data-var="nota"><span class="var-nome">nota</span><span class="historico"></span></div>
-          <div class="var" data-var="soma"><span class="var-nome">soma</span><span class="historico"></span></div>
-          <div class="var var-saida" data-var="saida"><span class="var-nome">saída</span><span class="historico"></span></div>
-          <p class="frase"></p>
-        </div>
-      </div>
+    <!-- o editor de verdade, capturado em 1920 por 1080 -->
+    <div class="tela" aria-hidden="true">
+      <img class="tela-4" alt="" width="1920" height="1080" src="telas/editor-4-1920.webp" srcset="telas/editor-4-1920.webp 1920w, telas/editor-4-3840.webp 3840w" sizes="100vw" />
+      <img class="tela-10" alt="" width="1920" height="1080" data-src="telas/editor-10-1920.webp" data-srcset="telas/editor-10-1920.webp 1920w, telas/editor-10-3840.webp 3840w" sizes="100vw" />
+      <i class="cursor"></i><i class="na-saida"></i>
+    </div>
+    <div class="filme filme-frente" aria-hidden="true"><canvas class="pessoa" width="540" height="512"></canvas></div>
+
+    <div class="codigo codigo-editor" id="codigo-maior" role="img" aria-label="Programa em Gandr com uma função que procura a maior nota da lista 7, 4, 9, 10 e 6."><div class="codigo-faixa"></div><div class="ed-linha"><b>1</b><i class="e-c">#nivel</i> algoritmos2</div><div class="ed-linha"><b>2</b><i class="e-k">funcao</i> <i class="e-f">maior</i><i class="e-p">(</i><em>v</em><i class="e-p">:</i> <i class="e-t">inteiro</i><i class="e-p">[])</i><i class="e-p">:</i> <i class="e-t">inteiro</i> <i class="e-p">{</i></div><div class="ed-linha"><b>3</b>    <i class="e-k">var</i> topo<span class="depois-da-dica"> <i class="e-p">=</i> <em>v</em><i class="e-p">[</i><i class="e-n">0</i><i class="e-p">]</i>;</span></div><div class="ed-linha"><b>4</b>    <i class="e-k">para</i> x <i class="e-k">em</i> <em>v</em> <i class="e-p">{</i></div><div class="ed-linha"><b>5</b>        <i class="e-k">se</i> x <span class="sinal"><i class="e-p">&lt;</i><i class="e-p">&gt;</i></span> topo <i class="e-p">{</i> topo <i class="e-p">=</i> x; <i class="e-p">}</i></div><div class="ed-linha"><b>6</b>    <i class="e-p">}</i></div><div class="ed-linha"><b>7</b>    <i class="e-k">retorna</i> topo;</div><div class="ed-linha"><b>8</b><i class="e-p">}</i></div><div class="ed-linha"><b>9</b></div><div class="ed-linha"><b>10</b><i class="e-k">var</i> notas <i class="e-p">=</i> <i class="e-p">[</i><i class="e-n">7</i>, <i class="e-n">4</i>, <i class="e-n">9</i>, <i class="e-n">10</i>, <i class="e-n">6</i><i class="e-p">]</i>;</div><div class="ed-linha"><b>11</b><i class="e-f">escreva</i><i class="e-p">(</i><i class="e-s">"Maior nota:"</i>, <i class="e-f">maior</i><i class="e-p">(</i>notas<i class="e-p">))</i>;</div></div>
+    <div class="mesa-teste" aria-hidden="true">
+      <div class="var" data-var="notas"><span class="var-nome">notas</span><span class="celulas"><b>7</b><b>4</b><b>9</b><b>10</b><b>6</b></span></div>
+      <div class="var" data-var="x"><span class="var-nome">x</span><span class="historico"></span></div>
+      <div class="var" data-var="topo"><span class="var-nome">topo</span><span class="historico"></span></div>
+      <div class="var var-saida" data-var="saida"><span class="var-nome">saída</span><span class="historico"></span></div>
+      <p class="frase"></p>
     </div>
 
-    <div class="filme filme-frente" aria-hidden="true"><img class="pessoa" alt="" src="filme/ombro.webp" width="540" height="280" /></div>
+    <h2 class="fala fala-editor" data-fala="ed1">Este programa deveria mostrar a maior nota da lista, que é 10. Ele mostrou 4.</h2>
+    <div class="falas">
+      <h2 class="fala" data-fala="regras">As regras de escrita do Gandr usam palavras do português, como <code>se</code>, <code>para</code> e <code>retorna</code>.</h2>
+      <h2 class="fala" data-fala="passos">No passo a passo, a tabela mostra quanto vale cada variável depois de cada linha.</h2>
+      <h2 class="fala" data-fala="leia">A linha 5 diz: se x for menor que topo, topo recebe x. Por isso o programa ficou com a menor nota.</h2>
+      <h2 class="fala" data-fala="troca">Com o sinal trocado para maior, topo termina valendo 10.</h2>
+    </div>
+    <h2 class="fala fala-editor" data-fala="ed2">O programa agora mostra 10. O erro era de lógica, então o Gandr não tinha como avisar.</h2>
 
-    <p class="legenda" data-legenda="nota">Ele tirou 2,5 na prova de Algoritmos.</p>
-    <p class="legenda" data-legenda="falta">Estudar ele estudou. O que falta é enxergar o que o programa faz.</p>
+    <p class="legenda" data-legenda="prova">O Gandr serve pra aprender lógica e conceitos primeiro. As regras do Java você aprende depois, na matéria de Java.</p>
 
     <div class="heroi">
       <h1 class="logo-grande" id="logo-heroi"></h1>
@@ -65,7 +68,7 @@
       <p class="heroi-frase">Uma linguagem de programação em português, feita pras aulas de algoritmos e POO.</p>
       <p class="heroi-acoes">
         <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
-        <a class="link" href="#editor">Pular a história</a>
+        <a class="link" href="#editor">Ver como é o editor</a>
       </p>
       </div>
     </div>
@@ -73,15 +76,22 @@
 </section>
 
 <!-- Objetos -->
-<section class="cena" id="objetos" data-tom="noite" style="--telas: 4.2">
+<section class="cena" id="objetos" data-tom="papel" style="--telas: 5.4">
   <div class="palco">
-    <div class="cabeca">
-      <h2>Em POO, o diagrama de classes sai do código.</h2>
-      <p>O aluno escreve a classe e o Gandr desenha. Se ele muda um campo, o desenho muda junto.</p>
+    <div class="cabeca" data-cabeca="classes">
+      <h2>O Gandr é orientado a objetos.</h2>
+      <p>Tem classes, membros privados, herança, interfaces e polimorfismo. Este diagrama foi gerado a partir do código.</p>
+    </div>
+    <div class="cabeca" data-cabeca="memoria">
+      <h2>Cada objeto tem os próprios valores.</h2>
+      <p><code>ana</code> e <code>bia</code> são objetos da classe <code>Aluno</code>, com nomes e notas diferentes. A aba Memória do editor mostra os dois enquanto o programa roda.</p>
     </div>
     <div class="objetos-grade">
-      <pre class="codigo-fixo" id="codigo-conta"></pre>
-      <div class="uml" id="uml"></div>
+      <pre class="codigo-fixo" id="codigo-aluno"></pre>
+      <div class="objetos-lado">
+        <div class="uml" id="uml"></div>
+        <div class="memoria" id="memoria" role="img" aria-label="Dois objetos na memória, ana e bia, cada um com nome e notas."></div>
+      </div>
     </div>
   </div>
 </section>
@@ -90,7 +100,8 @@
 <section class="cena" id="erro" data-tom="noite" style="--telas: 3.6">
   <div class="palco">
     <div class="cabeca">
-      <h2>Quando dá erro, a mensagem vem em português e aponta o lugar.</h2>
+      <h2>Quando você erra a escrita, a mensagem mostra o lugar do erro e sugere a correção.</h2>
+      <p>O Gandr confere os tipos antes de rodar o programa.</p>
     </div>
     <div class="erro-codigo" id="erro-codigo"></div>
     <div class="erro-pe">
@@ -101,16 +112,21 @@
   </div>
 </section>
 
-<!-- A volta -->
-<section class="cena" id="volta" data-tom="papel" style="--telas: 3.8">
+<!-- Editor -->
+<section class="cena" id="editor" data-tom="papel" style="--telas: 6">
   <div class="palco">
-    <div class="falas">
-      <h2 class="fala" data-fala="volta1">Aí chega o semestre de Java.</h2>
-      <h2 class="fala" data-fala="volta2">Agora ele conhece cada linha. O <code>para cada</code> virou <code>for</code>, e o <code>escreva</code> virou <code>System.out.println</code>.</h2>
-      <h2 class="fala" data-fala="volta3">Se a matéria for em C#, muda pouco: <code>for</code> vira <code>foreach</code>.</h2>
+    <div class="cabeca">
+      <div><h2>O editor roda no navegador, sem instalar nada e sem criar conta.</h2>
+      <p>Ele tem abas pra ver a memória, fazer teste de mesa, contar operações e gerar diagramas.</p></div>
+      <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
     </div>
-    <div class="codigo" id="codigo-volta" role="img" aria-label="O mesmo programa da média passando de Gandr para Java e depois para C#."></div>
-    <div class="lembra" aria-hidden="true">Como ele escrevia no Gandr<pre id="lembra"></pre></div>
+    <div class="telas">
+      <figure><img data-src="telas/memoria.webp" width="1400" height="700" alt="Editor do Gandr com o código à esquerda e a memória do programa à direita, no passo 23 de 42" /><figcaption>Na aba Memória você vê as variáveis de cada função, e dá pra voltar um passo.</figcaption></figure>
+      <figure class="alta"><img data-src="telas/mesa.webp" width="604" height="611" alt="Teste de mesa, com uma linha para cada mudança" /><figcaption>No teste de mesa, você escreve quanto vale cada variável e o editor confere.</figcaption></figure>
+      <figure class="alta"><img data-src="telas/bigo.webp" width="604" height="611" alt="Aba Big O com o gráfico de operações de uma ordenação" /><figcaption>A aba Big O roda a função com vetores cada vez maiores e conta as operações.</figcaption></figure>
+      <figure class="alta"><img data-src="telas/diagrama.webp" width="604" height="611" alt="Diagrama de classes no editor, com interface, classe abstrata e herança" /><figcaption>A aba Diagramas gera os 14 diagramas da UML 2.5 a partir do código.</figcaption></figure>
+      <figure class="fone"><img data-src="telas/celular.webp" width="390" height="740" alt="Editor do Gandr no celular, no passo a passo" /><figcaption>O editor também funciona no celular.</figcaption></figure>
+    </div>
   </div>
 </section>
 
@@ -121,55 +137,52 @@
     <div class="tempo-texto">
       <p class="tempo-numero"><span id="conta-pontos">3.410</span></p>
       <div>
-        <h2>Enquanto o VisuAlg termina este programa uma vez, o Gandr termina 3.410 vezes. Cada ponto é uma delas.</h2>
-        <p>É o mesmo arquivo <code>.alg</code> nos dois, um laço de 1 milhão de voltas: 39,6 s no VisuAlg 3.0.7 e 11,6 ms no Gandr, que foi escrito em Rust. Nos 11 programas que medimos, ele também terminou antes do Python 3.13 e do Java 21. <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">Como medimos</a></p>
+        <h2>O Gandr roda este programa 3.410 vezes no tempo em que o VisuAlg roda uma.</h2>
+        <p>O programa é um laço de 1 milhão de voltas, no mesmo arquivo <code>.alg</code>. Ele levou 39,6 s no VisuAlg 3.0.7 e 11,6 ms no Gandr. O Gandr foi feito em Rust e transforma em código de máquina as funções e os laços numéricos que rodam muitas vezes. Nos 11 programas que medimos, ele terminou antes do Python 3.13 e do Java 21. <a href="https://github.com/gabrielandre-math/gandr/blob/main/benchmarks/RESULTADOS.md">Ver como medimos</a></p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- Editor -->
-<section class="cena" id="editor" data-tom="papel" style="--telas: 6">
+<!-- A volta: a sintaxe do Java e do C# fica para o fim -->
+<section class="cena" id="volta" data-tom="papel" style="--telas: 5.4">
   <div class="palco">
-    <div class="cabeca">
-      <h2>O editor abre no navegador. Não precisa instalar nem criar conta.</h2>
-      <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
+    <div class="falas">
+      <h2 class="fala" data-fala="volta1">Este programa em Gandr calcula a média de três notas.</h2>
+      <h2 class="fala" data-fala="volta2">Este é o mesmo programa em Java. As linhas apagadas são obrigatórias, mas não fazem parte da conta.</h2>
+      <h2 class="fala" data-fala="volta3">Na matéria de Java, você troca <code>para cada</code> por <code>for</code>, e <code>escreva</code> por <code>System.out.println</code>.</h2>
+      <h2 class="fala" data-fala="volta4">Em C#, você usa <code>foreach</code> no lugar do <code>for</code>.</h2>
     </div>
-    <div class="telas">
-      <figure><img data-src="telas/memoria.webp" width="1400" height="700" alt="Editor do Gandr com o código à esquerda e a memória do programa à direita, no passo 23 de 42" /><figcaption>Memória: as variáveis de cada função e para onde elas apontam. Dá pra voltar um passo.</figcaption></figure>
-      <figure class="alta"><img data-src="telas/mesa.webp" width="604" height="611" alt="Teste de mesa, com uma linha para cada mudança" /><figcaption>Teste de mesa: o aluno preenche a tabela e o editor confere.</figcaption></figure>
-      <figure class="alta"><img data-src="telas/bigo.webp" width="604" height="611" alt="Aba Big O com o gráfico de operações de uma ordenação" /><figcaption>Big O: a função roda com vetores cada vez maiores e as operações vão pro gráfico.</figcaption></figure>
-      <figure class="alta"><img data-src="telas/diagrama.webp" width="604" height="611" alt="Diagrama de classes no editor, com interface, classe abstrata e herança" /><figcaption>Diagramas: os 14 da UML 2.5, gerados do código. Dá pra arrastar as caixas.</figcaption></figure>
-      <figure class="fone"><img data-src="telas/celular.webp" width="390" height="740" alt="Editor do Gandr no celular, no passo a passo" /><figcaption>No celular, pra quem não tem computador em casa.</figcaption></figure>
-    </div>
+    <div class="codigo" id="codigo-volta" role="img" aria-label="O programa que calcula a média de três notas passando de Gandr para Java e depois para C#."></div>
+    <div class="lembra" aria-hidden="true">O programa em Gandr<pre id="lembra"></pre></div>
   </div>
 </section>
 
 <!-- Para quem -->
 <section class="quem" id="quem" data-tom="verde">
   <div class="quem-lado">
-    <h2>Pra quem estuda</h2>
+    <h2>Se você estuda</h2>
     <ul>
-      <li>Livro de 29 capítulos, do primeiro <code>escreva</code> até grafos.</li>
-      <li>123 exercícios com correção na hora.</li>
-      <li>212 mensagens de erro e aviso, cada uma com uma explicação longa.</li>
-      <li>De graça, com o código aberto no GitHub.</li>
+      <li>O livro tem 29 capítulos. Começa no primeiro <code>escreva</code> e vai até grafos.</li>
+      <li>São 123 exercícios, e o editor corrige na hora.</li>
+      <li>Cada um dos 212 códigos de erro, aviso e dica tem uma explicação completa.</li>
+      <li>O Gandr é gratuito, e o código está no GitHub.</li>
     </ul>
   </div>
   <div class="quem-lado">
-    <h2>Pra quem dá aula</h2>
+    <h2>Se você dá aula</h2>
     <ul>
-      <li>O professor escreve <code>#nivel algoritmos1</code> no topo do arquivo, e o Gandr recusa o que a turma ainda não viu.</li>
-      <li>Um comando corrige as respostas da turma inteira.</li>
-      <li>O painel mostra em que exercício a turma está travando.</li>
-      <li>Abre os programas que você já tem em VisuAlg e Portugol Studio.</li>
+      <li>Com <code>#nivel algoritmos1</code> no começo do arquivo, o Gandr só aceita o que é dessa matéria.</li>
+      <li>O comando <code>gandr corrigir</code> corrige as respostas da turma toda.</li>
+      <li>O painel mostra em que exercícios a turma está travando.</li>
+      <li>Dá pra abrir os programas que você já tem em VisuAlg e Portugol Studio.</li>
     </ul>
   </div>
 </section>
 
 <!-- Fim -->
 <section class="fim" id="fim" data-tom="noite">
-  <p class="fim-chamada">O primeiro programa cabe numa linha.</p>
+  <p class="fim-chamada">Para testar, abra o editor e escreva isto:</p>
   <pre class="fim-codigo"><b>escreva</b>(<i>"Olá, mundo!"</i>);</pre>
   <p class="heroi-acoes">
     <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>

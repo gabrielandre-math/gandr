@@ -2,49 +2,104 @@
 window.DADOS = {
   "passos": [
     {
-      "linha": 1,
-      "frase": "criou a variável `notas` com [7.0, 8.5, 5.5]"
+      "linha": 10,
+      "frase": "criou a variável `notas` com [7, 4, 9, 10, 6]"
     },
     {
-      "linha": 2,
-      "frase": "criou a variável `soma` com 0.0"
+      "linha": 11,
+      "frase": "chamou `maior` com v = [7, 4, 9, 10, 6]"
     },
     {
       "linha": 3,
+      "frase": "criou a variável `topo` com 7"
+    },
+    {
+      "linha": 4,
       "frase": "executada sem mudar a memória"
     },
     {
-      "linha": 3,
-      "frase": "criou a variável `nota` com 7.0"
+      "linha": 4,
+      "frase": "criou a variável `x` com 7"
+    },
+    {
+      "linha": 5,
+      "frase": "executada sem mudar a memória"
     },
     {
       "linha": 4,
-      "frase": "a variável `soma` passou de 0.0 para 7.0"
+      "frase": "criou a variável `x` com 4"
     },
     {
-      "linha": 3,
-      "frase": "criou a variável `nota` com 8.5"
+      "linha": 5,
+      "frase": "executada sem mudar a memória"
     },
     {
-      "linha": 4,
-      "frase": "a variável `soma` passou de 7.0 para 15.5"
-    },
-    {
-      "linha": 3,
-      "frase": "criou a variável `nota` com 5.5"
+      "linha": 5,
+      "frase": "a variável `topo` passou de 7 para 4"
     },
     {
       "linha": 4,
-      "frase": "a variável `soma` passou de 15.5 para 21.0"
+      "frase": "criou a variável `x` com 9"
     },
     {
-      "linha": 3,
+      "linha": 5,
+      "frase": "executada sem mudar a memória"
+    },
+    {
+      "linha": 4,
+      "frase": "criou a variável `x` com 10"
+    },
+    {
+      "linha": 5,
+      "frase": "executada sem mudar a memória"
+    },
+    {
+      "linha": 4,
+      "frase": "criou a variável `x` com 6"
+    },
+    {
+      "linha": 5,
+      "frase": "executada sem mudar a memória"
+    },
+    {
+      "linha": 4,
       "frase": "executada sem mudar a memória"
     }
   ],
-  "saida": "Média: 7.0",
-  "conta": "#nivel poo\n\nclasse Conta {\n    titular: texto;\n    protegido saldo: real = 0.0;\n\n    construtor(titular: texto) {\n        isto.titular = titular;\n    }\n    depositar(valor: real) {\n        isto.saldo += valor;\n    }\n}\n\nclasse Poupanca herda Conta {\n    taxa: real = 0.01;\n\n    renderJuros() {\n        isto.saldo += isto.saldo * isto.taxa;\n    }\n}",
-  "classes": "classDiagram\n    class Conta[\"Conta\"] {\n        +titular: texto\n        #saldo: real\n        +construtor(titular: texto)\n        +depositar(valor: real)\n    }\n    class Poupanca[\"Poupanca\"] {\n        +taxa: real\n        +renderJuros()\n    }\n    Conta <|-- Poupanca",
+  "saidaErrada": "Maior nota: 4",
+  "saidaCerta": "Maior nota: 10",
+  "aluno": "#nivel poo\n\nclasse Pessoa {\n    nome: texto;\n    construtor(nome: texto) {\n        isto.nome = nome;\n    }\n}\n\nclasse Aluno herda Pessoa {\n    privado notas: real[] = [];\n    receber(nota: real) {\n        isto.notas.adicionar(nota);\n    }\n    media(): real {\n        retorna isto.notas.media();\n    }\n}\n\nvar ana = novo Aluno(\"Ana\");\nana.receber(7.0);\nana.receber(9.0);\nvar bia = novo Aluno(\"Bia\");\nbia.receber(5.5);\nescreva(ana.media());",
+  "classes": "classDiagram\n    class Pessoa[\"Pessoa\"] {\n        +nome: texto\n        +construtor(nome: texto)\n    }\n    class Aluno[\"Aluno\"] {\n        -notas: real[]\n        +receber(nota: real)\n        +media() real\n    }\n    Pessoa <|-- Aluno",
+  "objetos": [
+    {
+      "nome": "ana",
+      "classe": "Aluno",
+      "campos": [
+        [
+          "nome",
+          "\"Ana\""
+        ],
+        [
+          "notas",
+          "[7.0, 9.0]"
+        ]
+      ]
+    },
+    {
+      "nome": "bia",
+      "classe": "Aluno",
+      "campos": [
+        [
+          "nome",
+          "\"Bia\""
+        ],
+        [
+          "notas",
+          "[5.5]"
+        ]
+      ]
+    }
+  ],
   "idade": "var idade = 19;\nescreva(\"Idade: \" + idade);",
   "idadeErro": "erro[E2001]: o operador `+` não funciona entre texto e inteiro\n --> idade.gandr:2:9\n  |\n2 | escreva(\"Idade: \" + idade);\n  |         ^^^^^^^^^   ----- isto é inteiro\n  |         |\n  |         isto é texto\n  |\n  = sugestão: para juntar texto com outro valor, use interpolação: \"total: ${x}\", ou texto(x)\n  = saiba mais: gandr explicar E2001\n\n1 erro encontrado; o programa não foi executado.",
   "idadeCerta": "var idade = 19;\nescreva(\"Idade: ${idade}\");",
