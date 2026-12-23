@@ -43,7 +43,8 @@ compilação para com o aviso de rodar `sh web/montar.sh`, e para também quando
 
 O workflow `instaladores.yml` monta os instaladores de Linux (deb, rpm, AppImage), macOS (dmg, arm64 e x86_64) e Windows (exe) e
 guarda como artefatos. Numa etiqueta `v1.2.3`, o `binarios.yml` chama esse mesmo fluxo e põe os instaladores no lançamento. Eles não
-são assinados: o macOS e o Windows avisam na primeira abertura.
+têm assinatura paga: o macOS e o Windows avisam na primeira abertura ([no Mac](../docs/instalar-no-mac.md)). O do macOS leva uma assinatura
+local, sem a qual o sistema diria que o app baixado está danificado.
 
 ## Instalador do Windows
 

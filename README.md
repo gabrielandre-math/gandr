@@ -66,7 +66,7 @@ Se o aluno digitar `8,5` onde o programa pede um inteiro, o Gandr avisa e pergun
 
 ## Começar
 
-Baixe o instalador do seu sistema na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases). No Windows, é só avançar até o fim: o editor abre pronto, os arquivos `.gandr` abrem com dois cliques e o comando `gandr` já funciona no terminal, sem senha de administrador. Quem quer só o comando baixa o pacote do terminal na mesma página. Para compilar a partir do código, instale o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e rode:
+Baixe o instalador do seu sistema na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases). No Windows, é só avançar até o fim: o editor abre pronto, os arquivos `.gandr` abrem com dois cliques e o comando `gandr` já funciona no terminal, sem senha de administrador. No Mac, a primeira abertura pede uma confirmação ([passo a passo com imagens](docs/instalar-no-mac.md)). Quem quer só o comando baixa o pacote do terminal na mesma página. Para compilar a partir do código, instale o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e rode:
 
 ```sh
 git clone https://github.com/gabrielandre-math/gandr.git
