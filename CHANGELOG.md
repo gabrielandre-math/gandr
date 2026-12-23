@@ -10,6 +10,14 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 
 - **Licença escolhida.** O código está sob a MPL 2.0, e o livro e os exercícios, sob a CC BY-SA 4.0. O programa que o aluno escreve, e o que o Gandr gera dele, continua sendo do aluno. O nome Gandr e a logo ficam de fora.
 
+### Instalação e atualização
+
+- **Instalador do Windows em português.** Um assistente de poucos cliques deixa o app, os atalhos, os arquivos `.gandr` com dois cliques e o comando `gandr` do terminal prontos, na conta do aluno e sem senha de administrador. Atualiza por cima e desinstala sem deixar sobra; os programas só saem se o aluno pedir. Um segundo arquivo leva o WebView2 junto, para laboratório sem internet. O CI instala, abre, atualiza e desinstala de verdade a cada mudança.
+- **App na página de lançamentos.** A etiqueta gera também os instaladores de Windows, macOS e Linux, além dos pacotes do terminal. O `gandr.exe` deixou de precisar do Visual C++ Redistributable.
+- **App do Mac abre depois de baixado.** Sem uma assinatura inteira, o macOS dizia que o app estava danificado e só oferecia a Lixeira. Agora ele leva uma assinatura local, e a primeira abertura pede só uma confirmação (`docs/instalar-no-mac.md`).
+- **Aviso de versão nova no app.** Uma vez por dia o app olha a página de lançamentos no GitHub e avisa se saiu uma versão nova, com o link para baixar. Nada do aluno vai no pedido, nada é instalado sozinho, e dá para desligar em Preferências, Versão nova. No modo prova ele não olha.
+- **Regra de compatibilidade.** Um programa que roda na 1.0 roda em toda versão 1.x (`docs/compatibilidade.md`). A pasta `compatibilidade/1.0` guarda 456 programas com a saída de cada um, e nenhum pode mudar de resultado.
+
 ### Linguagem
 
 - **Ponto e vírgula obrigatório** no fim das instruções, como em C# e Java. Sem ele o erro é E1011, e a lâmpada do editor põe o `;` no lugar. `gandr migrar` acrescenta os que faltam em todos os arquivos de uma vez (`--verificar` para a CI, `--mostrar` para ver antes). O modo interativo continua aceitando sem.

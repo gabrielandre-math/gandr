@@ -1,8 +1,12 @@
 name: Instaladores do app
 
 # Monta os instaladores do app de computador (desktop/src-tauri) para Linux,
-# macOS e Windows, na main e nos branches das fases da IDE. Os instaladores ficam só como artefatos da execução: nada é
-# publicado nem assinado.
+# macOS e Windows. No Windows, instala, abre, atualiza e desinstala de verdade
+# antes de guardar o arquivo (desktop/instalador/testar.ps1).
+#
+# Aqui eles ficam só como artefatos da execução. Quem põe os instaladores na
+# página de lançamentos é o binarios.yml, que chama este fluxo quando uma
+# etiqueta v1.2.3 é enviada. Nada é assinado.
 
 on:
   push:
@@ -11,8 +15,10 @@ on:
       - "desktop/**"
       - "web/**"
       - "crates/**"
+      - "licencas/**"
       - ".github/workflows/instaladores.yml"
   workflow_dispatch:
+  workflow_call:
 
 env:
   CARGO_TERM_COLOR: always
@@ -21,6 +27,7 @@ jobs:
   montar:
     name: ${{ matrix.nome }}
     runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -57,19 +64,102 @@ jobs:
       - name: Montar a interface
         shell: bash
         run: sh web/montar.sh
-      - name: Montar os instaladores
+      - name: Avisos das bibliotecas de outros autores
+        shell: bash
+        run: |
+          mkdir -p desktop/instalador/bin
+          node licencas/gerar.mjs app ${{ matrix.alvo }} desktop/instalador/bin/licencas.txt
+      - name: Montar os instaladores (Linux e macOS)
+        if: runner.os != 'Windows'
         shell: bash
         working-directory: desktop/src-tauri
-        run: ../../web/ui/node_modules/.bin/tauri build --target ${{ matrix.alvo }}
+        run: ../../web/ui/node_modules/.bin/tauri build --target ${{ matrix.alvo }} --config ../instalador/avisos.json
+      # Sem uma assinatura inteira, mesmo a local ("-" no tauri.conf.json), o macOS
+      # diz que o app baixado está danificado e só oferece a Lixeira.
+      - name: Conferir a assinatura local e abrir o app (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=$(find desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/dmg -name '*.dmg')
+          hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/gandr" "$app"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/gandr/Gandr.app"
+          "$RUNNER_TEMP/gandr/Gandr.app/Contents/MacOS/gandr-ide" & pid=$!
+          sleep 8
+          kill -0 $pid && kill $pid
+          sleep 2
+          hdiutil detach -quiet "$RUNNER_TEMP/gandr"
+      # O comando gandr vai junto do app. O +crt-static dispensa o Visual C++
+      # Redistributable, que um Windows recém-instalado não tem.
+      - name: Compilar o app e o comando gandr (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
+          cp target/${{ matrix.alvo }}/release/gandr.exe desktop/instalador/bin/
+          cd desktop/src-tauri
+          ../../web/ui/node_modules/.bin/tauri build --no-bundle --target ${{ matrix.alvo }}
+      - name: Montar os instaladores (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        working-directory: desktop/src-tauri
+        run: |
+          empacotar() { ../../web/ui/node_modules/.bin/tauri bundle --target ${{ matrix.alvo }} "$@"; }
+          nsis=target/${{ matrix.alvo }}/release/bundle/nsis
+          mkdir -p montados
+          # uma versão anterior de mentira, para testar a atualização
+          echo '{"version":"0.0.1"}' > "$RUNNER_TEMP/anterior.json"
+          empacotar -b nsis -c ../instalador/windows.json -c "$RUNNER_TEMP/anterior.json"
+          mv $nsis/*.exe montados/anterior.exe
+          empacotar -b nsis -c ../instalador/windows.json -c ../instalador/sem-internet.json
+          mv $nsis/*.exe montados/sem-internet.exe
+          empacotar -b nsis -c ../instalador/windows.json
+          mv $nsis/*.exe montados/normal.exe
+          empacotar -b msi -c ../instalador/avisos.json
+      - name: Instalar, abrir, atualizar e desinstalar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $m = "desktop/src-tauri/montados"
+          ./desktop/instalador/testar.ps1 -Instalador $m/normal.exe -Anterior $m/anterior.exe -SemInternet $m/sem-internet.exe -Capturas capturas-do-instalador
+      - name: Guardar as capturas do instalador
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-do-instalador
+          path: capturas-do-instalador
+          if-no-files-found: ignore
+      - name: Dar nomes claros
+        shell: bash
+        run: |
+          v=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          app=desktop/src-tauri
+          pacotes=$app/target/${{ matrix.alvo }}/release/bundle
+          mkdir -p instaladores
+          case "${{ matrix.nome }}" in
+            linux-x86_64)
+              cp $pacotes/deb/*.deb "instaladores/Gandr-$v-Linux.deb"
+              cp $pacotes/rpm/*.rpm "instaladores/Gandr-$v-Linux.rpm"
+              cp $pacotes/appimage/*.AppImage "instaladores/Gandr-$v-Linux.AppImage" ;;
+            macos-arm64) cp $pacotes/dmg/*.dmg "instaladores/Gandr-$v-macOS-Apple-Silicon.dmg" ;;
+            macos-x86_64) cp $pacotes/dmg/*.dmg "instaladores/Gandr-$v-macOS-Intel.dmg" ;;
+            windows-x86_64)
+              cp $app/montados/normal.exe "instaladores/Gandr-$v-Windows.exe"
+              cp $app/montados/sem-internet.exe "instaladores/Gandr-$v-Windows-sem-internet.exe" ;;
+          esac
+          ls -l instaladores
       - name: Guardar os instaladores
         uses: actions/upload-artifact@v4
         with:
           name: gandr-app-${{ matrix.nome }}
-          path: |
-            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/deb/*.deb
-            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/rpm/*.rpm
-            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/appimage/*.AppImage
-            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/dmg/*.dmg
-            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/msi/*.msi
-            desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/nsis/*.exe
+          path: instaladores/*
+          if-no-files-found: error
+      # O MSI é o básico, sem o comando gandr nem o português: não vai para o lançamento.
+      - name: Guardar o MSI
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: msi-windows-x86_64
+          path: desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/msi/*.msi
           if-no-files-found: error
