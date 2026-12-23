@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History } from 'lucide-react';
+import { Play, Footprints, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History, ListChecks } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -130,6 +130,7 @@ export function Paleta() {
                   ))}
               </Command.Group>
               <Command.Group heading="Aprender">
+                <Item valor="exercícios exercicios praticar lista resolver banco" icone={<ListChecks size={15} />} onSelect={fazer(() => abrirAprender('exercicios'))}>Exercícios do livro</Item>
                 <Item valor="aprender gandr ajuda tutorial documentação" icone={<GraduationCap size={15} />} teclas={['F1']} onSelect={fazer(() => abrirAprender(''))}>Aprender gandr.</Item>
                 {topicos.map((t) => (
                   <Item key={t.id} valor={`aprender ${t.parte} ${t.titulo}`} icone={<GraduationCap size={15} />} onSelect={fazer(() => abrirAprender(t.id))}>

@@ -10,6 +10,7 @@ import { useAprender, irPara, fecharAprender } from './estado';
 import { TrechoGandr } from './TrechoGandr';
 import { Logo } from '../componentes/Topo';
 import { Botao } from '../componentes/ui';
+import { ExerciciosDoCapitulo, PaginaExercicios } from './Exercicios';
 
 // ----- texto corrido ---------------------------------------------------------------------------
 
@@ -252,6 +253,9 @@ function Indice({ pagina, livro, aoAbrirLivro }: { pagina: string; livro: Topico
       <button type="button" className="ap-indice-item ap-indice-inicio" aria-current={pagina === '' ? 'page' : undefined} onClick={() => irPara('')}>
         Início
       </button>
+      <button type="button" className="ap-indice-item" aria-current={pagina === 'exercicios' ? 'page' : undefined} onClick={() => irPara('exercicios')}>
+        Exercícios
+      </button>
       {grupos.map((g) => (
         <section key={g.parte}>
           <h2 className="ap-grupo">{g.parte}</h2>
@@ -319,6 +323,9 @@ function Inicio({ aoAbrirLivro }: { aoAbrirLivro: () => void }) {
         <button type="button" className="ap-link" onClick={() => { aoAbrirLivro(); irPara('livro/01-variaveis'); }}>
           Abrir o livro no capítulo 1
         </button>
+        <button type="button" className="ap-link" onClick={() => irPara('exercicios')}>
+          Ver os exercícios
+        </button>
       </p>
     </article>
   );
@@ -336,12 +343,16 @@ function Artigo({ topico, lista, livro }: { topico: Topico; lista: Topico[]; liv
       <h1>{topico.titulo}</h1>
       {topico.resumo && <p className="ap-lead">{topico.resumo}</p>}
       <Blocos topico={topico} />
+      {/^livro\/\d/.test(topico.id) && <ExerciciosDoCapitulo livro={topico.id.slice('livro/'.length)} />}
       {topico.livro && (
         <p className="ap-no-livro">
           <BookOpen size={15} aria-hidden />
           Com mais calma e exercícios: capítulo {numero ? Number(numero) : topico.livro} do livro{capitulo ? `, ${capitulo.titulo.replace(/^\d+\.\s*/, '')}` : ''}.
           <button type="button" className="ap-link" onClick={() => irPara(`livro/${topico.livro}`)}>
             Abrir o capítulo
+          </button>
+          <button type="button" className="ap-link" onClick={() => irPara('exercicios')}>
+            Ver os exercícios
           </button>
         </p>
       )}
@@ -489,6 +500,8 @@ export default function Aprender() {
             <motion.div key={pagina} className="ap-pagina" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
               {pagina === '' ? (
                 <Inicio aoAbrirLivro={abrirLivro} />
+              ) : pagina === 'exercicios' ? (
+                <PaginaExercicios />
               ) : topico ? (
                 <div className="ap-com-nesta">
                   <Artigo topico={topico} lista={lista} livro={livro} />

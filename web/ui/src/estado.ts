@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { GrupoDeExemplos } from './legado';
 import type { Flutuante } from './editor/selecao';
 import { recordar } from './util';
+import type { SituacaoDaGuarda } from './guarda';
 
 export type Severidade = 'erro' | 'aviso' | 'dica';
 export interface Posicao {
@@ -310,13 +311,15 @@ export interface ResultadoTesteExercicio {
 }
 
 export interface DadosExercicio {
+  /** Exercício do banco do editor: "algoritmos1/01_variaveis/01_troca". */
+  id?: string;
   formato: string;
   titulo: string;
   enunciado?: string;
   nivel?: string;
   limite_passos?: number;
   arquivo_inicial?: string;
-  testes: { nome?: string; entrada?: string; saida?: string; peso?: number }[];
+  testes: { nome?: string; entrada?: string; saida?: string; peso?: number; oculto?: boolean }[];
   funcoes_proibidas: string[];
   /** Modo prova: nível travado, cada correção registrada e a IA desligada. */
   modo_prova?: boolean;
@@ -402,6 +405,13 @@ export interface Estado {
   ativo: string;
   principal: string;
   emExercicio: boolean;
+  /** Onde foi parar a última gravação do código (veja guarda.ts). */
+  situacaoDaGuarda: SituacaoDaGuarda;
+  guardaBloqueada: boolean;
+  /** O mesmo arquivo mudou nesta aba e em outra: esta segue na cópia, a outra ficou no projeto original. */
+  duasAbas: { arquivos: string[]; original: { id: string; nome: string }; copia: string } | null;
+  /** Se o navegador prometeu não apagar o que está guardado (null: ele não diz). */
+  persistente: boolean | null;
 
   painel: Aba;
   rodando: boolean;
@@ -544,6 +554,10 @@ export const useEstado = create<Estado>(() => ({
   ativo: '',
   principal: '',
   emExercicio: false,
+  situacaoDaGuarda: 'ok',
+  guardaBloqueada: false,
+  duasAbas: null,
+  persistente: null,
   painel: 'Saida',
   rodando: false,
   situacao: { texto: 'Pronto para executar.', tom: '' },

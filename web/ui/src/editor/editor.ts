@@ -455,21 +455,44 @@ function extensoes(): Extension[] {
     digitacao(),
     frases,
     EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
-    EditorView.updateListener.of((u) => {
-      if (!ganchos) return;
-      if (u.docChanged) ganchos.aoMudar(u.state.doc.toString());
-      if (u.startState.field(campoParadas, false) !== u.state.field(campoParadas, false)) ganchos.aoMudarParadas?.();
-      if (u.docChanged || u.selectionSet || u.focusChanged) {
-        const sel = u.state.selection.main;
-        const l = u.state.doc.lineAt(sel.head);
-        ganchos.aoMoverCursor(l.number, sel.head - l.from + 1, Math.abs(sel.to - sel.from));
-      }
-    }),
+    avisarMudancas(),
   ];
 }
 
-export function novoEstado(texto: string) {
-  return EditorState.create({ doc: texto, extensions: extensoes() });
+function avisarMudancas(): Extension {
+  return EditorView.updateListener.of((u) => {
+    if (!ganchos) return;
+    if (u.docChanged) ganchos.aoMudar(u.state.doc.toString());
+    if (u.startState.field(campoParadas, false) !== u.state.field(campoParadas, false)) ganchos.aoMudarParadas?.();
+    if (u.docChanged || u.selectionSet || u.focusChanged) {
+      const sel = u.state.selection.main;
+      const l = u.state.doc.lineAt(sel.head);
+      ganchos.aoMoverCursor(l.number, sel.head - l.from + 1, Math.abs(sel.to - sel.from));
+    }
+  });
+}
+
+/** Um arquivo de dados (.txt, .csv): texto puro, sem realce, avisos nem servidor de linguagem. */
+function extensoesDeDados(): Extension[] {
+  return [
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    highlightSpecialChars(),
+    history(),
+    drawSelection(),
+    dropCursor(),
+    highlightActiveLine(),
+    keymap.of([{ key: 'Mod-Enter', run: () => true, shift: () => true }]),
+    keymap.of([...defaultKeymap, ...searchKeymap, ...historyKeymap]),
+    campoPasso,
+    frases,
+    EditorView.contentAttributes.of({ 'aria-label': 'Arquivo de dados', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
+    avisarMudancas(),
+  ];
+}
+
+export function novoEstado(texto: string, dados = false) {
+  return EditorState.create({ doc: texto, extensions: dados ? extensoesDeDados() : extensoes() });
 }
 
 export function montarEditor(pai: HTMLElement, g: Ganchos) {

@@ -15,6 +15,8 @@ import * as historicoLocal from './historico';
 import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel, fecharResposta } from './ia';
 import { BufferSaida } from './terminal';
 import * as turma from './turma';
+import * as guarda from './guarda';
+import * as banco from './banco';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
 
 /** Sem limite de passos: o programa roda até o fim, como numa IDE. Só um
@@ -193,17 +195,8 @@ auxiliar.carregado.then((r) => {
 
 // ===== projeto ===============================================================================
 
-function armazenamento(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
-  try {
-    if (window.localStorage) return window.localStorage;
-  } catch {
-    /* bloqueado */
-  }
-  const m = new Map<string, string>();
-  return { getItem: (k) => (m.has(k) ? m.get(k)! : null), setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k) };
-}
-
-const armazem = GP().criarArmazem(armazenamento());
+const armazem = GP().criarArmazem(guarda.armazenamento);
+guarda.aoMudarGuarda((situacaoDaGuarda, guardaBloqueada) => definir({ situacaoDaGuarda, guardaBloqueada }));
 let projeto: Projeto = null as unknown as Projeto;
 let projetoExercicio: Projeto | null = null;
 let exercicioAtual: { dados: DadosExercicio; chave: string; origem: string } | null = null;
@@ -216,12 +209,21 @@ let versaoCodigo = 0;
 export const atual = () => projetoExercicio || projeto;
 /** O editor está no app de computador (abre pastas e salva com a janela do sistema). */
 export const noApp = NATIVO;
-export const listarProjetos = () => armazem.listar();
+export const listarProjetos = () => guarda.listarTodos(armazem);
 export const idDoProjeto = () => (projetoExercicio ? null : projeto?.id);
 const arquivoAtivo = (): Arquivo | null => {
   const p = atual();
   return p ? GP().acharArquivo(p, p.ativo) : null;
 };
+/** O arquivo é de dados (.txt, .csv), que o programa lê e grava com o módulo `arquivos`? */
+export const ehArquivoDeDados = (nome: string | undefined) => GP().ehDados(nome || '');
+
+/** O código que está na tela ou, com um arquivo de dados aberto, o do programa principal. */
+function codigoAberto() {
+  const p = atual();
+  return GP().ehDados(p.ativo) ? (GP().acharArquivo(p, p.principal)?.texto ?? '') : ed.texto();
+}
+
 const doAtivo = (d: Diagnostico) => !d.arquivo || d.arquivo === atual().ativo;
 export const ehArquivoDeTeste = (nome: string | undefined) => /\.teste\.gandr$/.test(nome || '');
 export const textoDe = (nome: string) => GP().acharArquivo(atual(), nome)?.texto ?? '';
@@ -252,7 +254,7 @@ function carregarAtivo(mudou = false) {
   const a = arquivoAtivo();
   if (!a) return;
   let st = estados.get(a.nome);
-  if (!st || st.doc.toString() !== a.texto) st = ed.novoEstado(a.texto);
+  if (!st || st.doc.toString() !== a.texto) st = ed.novoEstado(a.texto, GP().ehDados(a.nome));
   ed.trocarEstado(st);
   diagnosticos = [];
   if (arquivoDestacado !== a.nome) ed.destacarLinha(null);
@@ -293,15 +295,223 @@ export function salvarAgora() {
   const v = ed.editor();
   if (a && v) a.texto = v.state.doc.toString();
   if (projetoExercicio) {
-    if (exercicioAtual) lembrar(exercicioAtual.chave, projetoExercicio.arquivos[0].texto);
+    gravarResposta();
     return;
   }
   if (!projeto || projeto.temporario) return;
-  projeto.alterado = Date.now();
-  armazem.salvar(projeto);
+  if (!gravarProjeto()) return;
   guardarHistorico();
   if (ler().preferencias.ultimoProjeto !== projeto.id) mudarPreferencias({ ultimoProjeto: projeto.id });
   if (NATIVO && projeto.pasta) void gravarNaPasta(projeto);
+}
+
+// ===== o código do aluno nunca some ============================================================
+
+/** Texto de cada arquivo como estava na última vez que esta aba leu ou gravou o projeto. */
+let base = new Map<string, string>();
+let entradaBase = '';
+/** A resposta do exercício aberto como esta aba leu ou gravou por último. */
+let respostaConhecida: string | null = null;
+let avisouSincronia = false;
+
+function sincronizado() {
+  base = new Map(projeto.arquivos.map((a) => [a.nome, a.texto]));
+  entradaBase = projeto.entrada || '';
+}
+
+const semMudancaAqui = () =>
+  projeto.arquivos.length === base.size && projeto.arquivos.every((a) => base.get(a.nome) === a.texto) && (projeto.entrada || '') === entradaBase;
+
+function salvarMarcado(p: Projeto) {
+  (p as guarda.Marcado).marca = guarda.novaMarca();
+  armazem.salvar(p);
+  if (p === projeto) sincronizado();
+}
+
+/**
+ * Grava o projeto sem passar por cima do que outra aba gravou. Devolve falso
+ * quando o projeto desta aba virou uma cópia (que já ficou gravada).
+ */
+function gravarProjeto() {
+  const guardado = armazem.carregar(projeto.id) as guarda.Marcado | null;
+  const minha = (projeto as guarda.Marcado).marca;
+  if (guardado && guardado.marca !== minha) {
+    if (!receberDaOutraAba(guardado)) return false;
+  } else if (!guardado && minha) {
+    aviso('Este projeto tinha sumido do navegador. Ele continua aberto aqui e foi guardado de novo; baixe uma cópia por garantia.', 9000);
+  }
+  if (!semMudancaAqui()) pedirQueNaoApague();
+  projeto.alterado = Date.now();
+  salvarMarcado(projeto);
+  return true;
+}
+
+const textoNoProjeto = (nome: string) => GP().acharArquivo(projeto, nome)?.texto;
+
+/** Troca os arquivos do projeto aberto pelos da versão junta, mantendo a aba aberta. */
+function trocarArquivos(arquivos: Arquivo[], de: guarda.Marcado) {
+  const ativo = arquivoAtivo()?.nome;
+  const mudouAtivo = arquivos.find((a) => a.nome === ativo)?.texto !== arquivoAtivo()?.texto;
+  projeto.arquivos = arquivos;
+  projeto.principal = de.principal;
+  (projeto as guarda.Marcado).marca = de.marca;
+  projeto.nome = de.nome;
+  GP().arrumar(projeto);
+  for (const nome of [...estados.keys()]) if (textoDe(nome) !== estados.get(nome)!.doc.toString()) estados.delete(nome);
+  if (projetoExercicio) return;
+  if (mudouAtivo || projeto.ativo !== ativo) carregarAtivo(true);
+  else publicarProjeto();
+}
+
+/**
+ * Outra aba gravou o mesmo projeto. O que só um lado mudou se junta sozinho;
+ * se os dois mexeram no mesmo arquivo, esta aba segue numa cópia, e as duas
+ * versões ficam guardadas. Devolve falso quando virou cópia.
+ */
+function receberDaOutraAba(outra: guarda.Marcado) {
+  const j = guarda.juntar(base, projeto, outra);
+  if (!j.conflitos.length) {
+    const limpa = semMudancaAqui();
+    const chegou = j.arquivos.length !== projeto.arquivos.length || j.arquivos.some((a) => textoNoProjeto(a.nome) !== a.texto);
+    trocarArquivos(j.arquivos, outra);
+    if (limpa) {
+      if ((projeto.entrada || '') !== (outra.entrada || '')) {
+        projeto.entrada = outra.entrada;
+        if (!projetoExercicio) definir({ entrada: outra.entrada || '' });
+      }
+      sincronizado();
+    } else base = new Map(outra.arquivos.map((a) => [a.nome, a.texto]));
+    if (chegou && !avisouSincronia) aviso('Este projeto está aberto em outra aba. O que você escreve numa aparece na outra.', 6000);
+    avisouSincronia ||= chegou;
+    return true;
+  }
+  const original = { id: outra.id, nome: outra.nome };
+  const nomes = new Set(listarProjetos().map((p) => p.nome));
+  let nome = `${outra.nome} (outra aba)`;
+  for (let n = 2; nomes.has(nome); n++) nome = `${outra.nome} (outra aba ${n})`;
+  projeto = { ...projeto, id: GP().novoProjeto('', []).id, nome, alterado: Date.now(), pasta: undefined, disco: undefined };
+  salvarMarcado(projeto);
+  ultimoGuardado.clear();
+  guardarHistorico();
+  mudarPreferencias({ ultimoProjeto: projeto.id });
+  if (!projetoExercicio) publicarProjeto();
+  definir({ duasAbas: { arquivos: j.conflitos, original, copia: nome } });
+  return false;
+}
+
+/** O que a outra aba gravou chega na hora, e o que sumiu do navegador volta. */
+function conferirGuardado() {
+  if (!projeto || projeto.temporario) return;
+  const guardado = armazem.carregar(projeto.id) as guarda.Marcado | null;
+  const minha = (projeto as guarda.Marcado).marca;
+  if (guardado ? guardado.marca !== minha : !!minha) {
+    if (guardado && semMudancaAqui()) receberDaOutraAba(guardado);
+    else salvarAgora();
+  }
+}
+
+function conferirResposta() {
+  if (!exercicioAtual || !projetoExercicio) return;
+  const guardada = guarda.lerGuardado(exercicioAtual.chave);
+  if (guardada === null || guardada === respostaConhecida) return;
+  const a = projetoExercicio.arquivos[0];
+  if (a.texto === guardada) respostaConhecida = guardada;
+  else if (a.texto === (respostaConhecida ?? String(exercicioAtual.dados.arquivo_inicial || ''))) {
+    a.texto = guardada;
+    respostaConhecida = guardada;
+    estados.clear();
+    carregarAtivo(true);
+  } else gravarResposta();
+}
+
+/** Guarda a resposta do exercício; se outra aba escreveu outra, ela vira um projeto. */
+function gravarResposta() {
+  if (!exercicioAtual || !projetoExercicio) return;
+  const { chave, dados } = exercicioAtual;
+  const texto = projetoExercicio.arquivos[0].texto;
+  const guardada = guarda.lerGuardado(chave);
+  if (guardada === texto) {
+    respostaConhecida = texto;
+    return;
+  }
+  const inicial = String(dados.arquivo_inicial || '');
+  if (guardada !== null && guardada !== respostaConhecida && guardada !== inicial) {
+    const p = GP().novoProjeto(`${dados.titulo} (outra aba)`, [{ nome: projetoExercicio.arquivos[0].nome, texto: guardada }]);
+    salvarMarcado(p);
+    aviso(`Este exercício estava aberto em outra aba com outra resposta. A daqui continua, e a outra ficou no projeto "${p.nome}".`, 10000);
+  }
+  guarda.guardar(chave, texto);
+  respostaConhecida = texto;
+  if (texto !== inicial) {
+    pedirQueNaoApague();
+    if (dados.id) banco.marcar(dados, 'comecou');
+  }
+}
+
+let pediuPersistencia = false;
+/** Na primeira mudança do aluno, pede ao navegador para não apagar o que ficar parado. */
+function pedirQueNaoApague() {
+  if (pediuPersistencia || NATIVO) return;
+  pediuPersistencia = true;
+  void guarda.pedirPersistencia().then((persistente) => definir({ persistente }));
+}
+
+const DIA = 24 * 60 * 60 * 1000;
+
+/** Quem volta num navegador que pode apagar tudo é lembrado, de vez em quando, de baixar uma cópia. */
+async function lembrarDeBaixar() {
+  if (NATIVO) return;
+  const persistente = await guarda.estaPersistente();
+  definir({ persistente });
+  const antes = Number(recordar('gandr.lembreteDeCopia')) || 0;
+  if (!antes) return lembrar('gandr.lembreteDeCopia', String(Date.now()));
+  if (persistente || Date.now() - antes < 3 * DIA || projetoExercicio || projeto.temporario) return;
+  const baixado = Number(recordar('gandr.copiaBaixada')) || 0;
+  if (!projeto.alterado || baixado > projeto.alterado) return;
+  lembrar('gandr.lembreteDeCopia', String(Date.now()));
+  toast('Seu código fica só neste navegador, que pode apagar o que passa dias sem uso.', {
+    duration: 15000,
+    action: { label: 'Baixar cópia', onClick: () => baixarTudo() },
+  });
+}
+
+/** Baixa todos os projetos guardados: um .zip com uma pasta para cada um. */
+export function baixarTudo() {
+  salvarAgora();
+  const projetos = listarProjetos().map((x) => (projeto && x.id === projeto.id ? projeto : armazem.carregar(x.id))).filter((p): p is Projeto => !!p);
+  if (projeto && !projetos.includes(projeto)) projetos.unshift(projeto);
+  if (projetos.length === 1) return exportarProjeto('zip');
+  const usados = new Set<string>();
+  const arquivos = projetos.flatMap((p) => {
+    const nome = nomeDeArquivo(p.nome);
+    let pasta = nome;
+    for (let n = 2; usados.has(pasta); n++) pasta = `${nome}-${n}`;
+    usados.add(pasta);
+    return p.arquivos.map((a) => ({ nome: `${pasta}/${a.nome}`, texto: a.texto }));
+  });
+  const todos = { ...GP().novoProjeto('Meus projetos do Gandr', arquivos), arquivos };
+  avisarSalvo(baixar('projetos-gandr.zip', GP().criarZip(todos) as BlobPart, 'application/zip'), (onde) => `${plural(projetos.length, 'projeto baixado', 'projetos baixados')}: ${onde}`);
+  lembrar('gandr.copiaBaixada', String(Date.now()));
+}
+
+/** Liga o que protege o código: outras abas, a volta à aba e o fechamento sem guardar. */
+function vigiarGuarda() {
+  window.addEventListener('storage', (e) => {
+    if (e.key === null || (projeto && e.key === guarda.chaveDoProjeto(projeto.id))) conferirGuardado();
+    if (e.key === null || (exercicioAtual && e.key === exercicioAtual.chave)) conferirResposta();
+  });
+  const aoVoltar = () => {
+    if (document.visibilityState !== 'visible') return salvarAgora();
+    conferirGuardado();
+    conferirResposta();
+  };
+  document.addEventListener('visibilitychange', aoVoltar);
+  window.addEventListener('pageshow', (e) => e.persisted && aoVoltar());
+  window.addEventListener('pagehide', salvarAgora);
+  window.addEventListener('beforeunload', (e) => {
+    salvarAgora();
+    if (ler().situacaoDaGuarda === 'perdendo') e.preventDefault();
+  });
 }
 
 // ===== histórico local dos arquivos ============================================================
@@ -395,7 +605,7 @@ function gravarNaPasta(p: Projeto) {
       if (novos.length)
         aviso(`${novos.join(', ')} mudou no disco por fora do editor e ficou como estava. Abra a pasta de novo para ver a versão do disco.`, 8000);
       if (r.erros.length) aviso(`Não consegui gravar na pasta: ${r.erros[0]}`, 7000);
-      if (p === projeto) armazem.salvar(p);
+      if (p === projeto) salvarMarcado(p);
     } catch (e) {
       aviso(`Não consegui gravar na pasta: ${(e as Error)?.message || e}`, 7000);
     }
@@ -445,7 +655,7 @@ async function atualizarDaPasta(p: Projeto) {
     delete disco[c];
   }
   if (mudou) carregarAtivo(true);
-  armazem.salvar(p);
+  salvarMarcado(p);
 }
 
 export async function abrirPastaDoComputador() {
@@ -474,6 +684,7 @@ function trocarProjeto(novo: Projeto) {
   salvarAgora();
   if (exercicioAtual) fecharExercicio(true);
   projeto = GP().arrumar(novo);
+  sincronizado();
   estados.clear();
   extras = [];
   definir({ entrada: projeto.entrada || '' });
@@ -495,13 +706,14 @@ function soForaDoExercicio() {
 }
 
 export async function novoProjeto() {
-  const nome = await pedirTexto({ titulo: 'Novo projeto', rotulo: 'Nome do projeto', valor: `Projeto ${armazem.listar().length + 1}`, botao: 'Criar' });
+  const nome = await pedirTexto({ titulo: 'Novo projeto', rotulo: 'Nome do projeto', valor: `Projeto ${listarProjetos().length + 1}`, botao: 'Criar' });
   if (!nome) return;
   trocarProjeto(GP().novoProjeto(nome, [{ nome: 'programa.gandr', texto: nivelInicial() }]));
   aviso(`Projeto criado: ${nome}`);
 }
 
 export function abrirProjeto(id: string) {
+  definir({ duasAbas: null });
   const p = armazem.carregar(id);
   definir({ dialogo: null });
   if (!p) return aviso('Não consegui ler esse projeto.');
@@ -528,7 +740,8 @@ export async function apagarProjeto(id: string, nome: string) {
   if (!(await confirmar('Apagar projeto', `Apagar o projeto "${nome}" deste navegador? Isso não pode ser desfeito.`, 'Apagar'))) return false;
   armazem.apagar(id);
   if (projeto && projeto.id === id && !projetoExercicio) {
-    const outro = armazem.listar()[0];
+    projeto.temporario = true; // a troca não grava de novo o que acabou de ser apagado
+    const outro = listarProjetos()[0];
     const p = (outro && armazem.carregar(outro.id)) || GP().novoProjeto('Meu projeto', [{ nome: 'programa.gandr', texto: nivelInicial() }]);
     trocarProjeto(p);
   }
@@ -540,7 +753,8 @@ export async function apagarProjetoAtual() {
   const nome = projeto.nome;
   if (!(await confirmar('Apagar projeto', `Apagar o projeto "${nome}" deste navegador? Isso não pode ser desfeito. Exporte antes se quiser guardar uma cópia.`, 'Apagar'))) return;
   armazem.apagar(projeto.id);
-  const outro = armazem.listar()[0];
+  projeto.temporario = true; // a troca não grava de novo o que acabou de ser apagado
+  const outro = listarProjetos()[0];
   const p = (outro && armazem.carregar(outro.id)) || GP().novoProjeto('Meu projeto', [{ nome: 'programa.gandr', texto: nivelInicial() }]);
   trocarProjeto(p);
   aviso(`Projeto apagado: ${nome}`);
@@ -551,14 +765,14 @@ export async function novoArquivo() {
   const nomes = projeto.arquivos.map((a) => a.nome);
   const nome = await pedirTexto({
     titulo: 'Novo arquivo',
-    rotulo: 'Nome do arquivo (por exemplo util.gandr ou modelos/pessoa.gandr)',
+    rotulo: 'Nome do arquivo (por exemplo util.gandr, modelos/pessoa.gandr ou dados.csv)',
     valor: 'novo.gandr',
     validar: (t) => GP().validarNomeArquivo(t, nomes),
     botao: 'Criar',
   });
   if (!nome) return;
   guardarEstadoAba();
-  GP().criarArquivo(projeto, nome, nivelInicial());
+  GP().criarArquivo(projeto, nome, GP().ehDados(nome) ? '' : nivelInicial());
   delete projeto.temporario;
   carregarAtivo();
   salvarAgora();
@@ -590,9 +804,12 @@ export async function renomearArquivo(antigo: string) {
   agendarVerificacao(0);
 }
 
+/** `nome` é o único arquivo de código do projeto? */
+export const ultimoPrograma = (nome: string) => !GP().ehDados(nome) && atual().arquivos.every((a) => a.nome === nome || GP().ehDados(a.nome) || ehArquivoUml(a.nome));
+
 export async function apagarArquivo(nome: string) {
   if (projetoExercicio) return;
-  if (projeto.arquivos.length <= 1) return aviso('O projeto precisa ter pelo menos um arquivo.');
+  if (ultimoPrograma(nome)) return aviso('O projeto precisa ter pelo menos um programa.');
   if (!(await confirmar('Apagar arquivo', `Apagar o arquivo ${nome} do projeto? Isso não pode ser desfeito.`, 'Apagar'))) return;
   guardarEstadoAba();
   GP().apagarArquivo(projeto, nome);
@@ -605,7 +822,7 @@ export async function apagarArquivo(nome: string) {
 }
 
 export function definirPrincipal(nome: string) {
-  if (projetoExercicio) return;
+  if (projetoExercicio || GP().ehDados(nome)) return;
   projeto.principal = nome;
   delete projeto.temporario;
   publicarProjeto();
@@ -620,6 +837,7 @@ export function exportarProjeto(tipo: 'zip' | 'json') {
   const salvo = tipo === 'zip'
     ? baixar(`${base}.zip`, GP().criarZip(p) as BlobPart, 'application/zip')
     : baixar(`${base}.json`, GP().exportarJson(p), 'application/json;charset=utf-8');
+  lembrar('gandr.copiaBaixada', String(Date.now()));
   avisarSalvo(salvo, (onde) => `Projeto exportado: ${onde}`);
 }
 
@@ -699,7 +917,7 @@ const fonteDoEditor: ed.Semantica = {
     const arq = p && GP().acharArquivo(p, nome);
     if (!arq) return;
     let st = estados.get(nome);
-    if (!st || st.doc.toString() !== arq.texto) st = ed.novoEstado(arq.texto);
+    if (!st || st.doc.toString() !== arq.texto) st = ed.novoEstado(arq.texto, GP().ehDados(nome));
     st = st.update({ changes: ed.mudancasDe(st.doc, trocas), userEvent: 'input.renomear' }).state;
     estados.set(nome, st);
     arq.texto = st.doc.toString();
@@ -733,10 +951,11 @@ export function irParaTrecho(nome: string, trecho: ed.IntervaloLsp) {
 }
 
 /** Shift+F12 e Alt+Enter do editor, para a paleta. */
-export const encontrarUsos = () => ed.encontrarUsos();
-export const corrigirAqui = () => ed.corrigirAqui();
+const soNoCodigo = (f: () => unknown) => (GP().ehDados(atual().ativo) ? aviso('Isso só vale num arquivo de código.') : f());
+export const encontrarUsos = () => soNoCodigo(() => ed.encontrarUsos());
+export const corrigirAqui = () => soNoCodigo(() => ed.corrigirAqui());
 /** Envolver com (Ctrl+Alt+T), Refatorar (Ctrl+Alt+Shift+T) e Gerar (Alt+Insert). */
-export const acoesAqui = (modo: ed.ModoAcoes) => ed.acoesAqui(modo);
+export const acoesAqui = (modo: ed.ModoAcoes) => soNoCodigo(() => ed.acoesAqui(modo));
 /** Ctrl+F6: mudar a assinatura da função no cursor. */
 export const mudarAssinaturaAqui = () => ed.mudarAssinaturaAqui();
 /** Ctrl+Alt+B, Ctrl+H, Ctrl+Alt+H, Ctrl+Shift+F e Ctrl+Shift+R, para a paleta. */
@@ -1004,18 +1223,67 @@ export function responderAoPrograma(valor: string | null | typeof PAROU) {
   r(valor);
 }
 
+interface ArquivoMudado {
+  nome: string;
+  /** null: o programa apagou o arquivo. */
+  texto: string | null;
+}
+
+/** Pedaço com os arquivos que o programa mudou até aquele ponto (crates/gandr_web, entrada_web.rs). */
+const PEDACO_ARQUIVOS = 3;
+let arquivosDaExecucao: ArquivoMudado[] = [];
+
+/**
+ * Põe no projeto o que o programa gravou ou apagou com o módulo `arquivos`. É feito uma vez, quando
+ * a execução acaba ou é parada: com perguntas, o programa pode rodar de novo desde o começo.
+ */
+function receberArquivos(p: Projeto) {
+  const mudados = arquivosDaExecucao;
+  arquivosDaExecucao = [];
+  if (!mudados.length) return;
+  const aberto = p === atual();
+  if (aberto) guardarEstadoAba();
+  const novos: string[] = [];
+  for (const { nome, texto } of mudados) {
+    const a = GP().acharArquivo(p, nome);
+    if (texto === null) {
+      if (!a) continue;
+      p.arquivos.splice(p.arquivos.indexOf(a), 1);
+      if (p.ativo === nome) p.ativo = p.principal;
+    } else if (a) a.texto = texto;
+    else {
+      p.arquivos.push({ nome, texto });
+      novos.push(nome);
+    }
+    if (aberto) estados.delete(nome);
+  }
+  if (p !== projetoExercicio) delete p.temporario;
+  if (aberto) {
+    if (!mudados.some((m) => m.nome === ler().ativo)) publicarProjeto();
+    else carregarAtivo(true);
+    salvarAgora();
+  } else if (p !== projetoExercicio) salvarMarcado(p);
+  if (novos.length) aviso(`${novos.length === 1 ? 'Arquivo criado' : 'Arquivos criados'} pelo programa: ${novos.join(', ')}`);
+}
+
 // A saída chega aos pedaços enquanto o programa roda e vai direto para o
 // buffer; cada nova execução (inclusive as repetições do modo 'reexecutar')
 // recomeça do zero.
 const aoPedaco = (tipo: number, texto: string) => {
+  if (tipo === PEDACO_ARQUIVOS) {
+    arquivosDaExecucao = JSON.parse(texto);
+    return;
+  }
   saidaDoPrograma.pedaco(tipo, texto);
   avisarSaida();
 };
 
-function rodarInterativo(p: Projeto, entrada: string, opcoes: Record<string, unknown>) {
+async function rodarInterativo(p: Projeto, entrada: string, opcoes: Record<string, unknown>) {
   saidaDoPrograma.limpar();
   avisarSaida();
-  return execucao.chamar('executarInterativo', GP().paraVm(p), entrada, limiteDaExecucao(), { ...opcoes, aoPedaco });
+  const r = await execucao.chamar('executarInterativo', GP().paraVm(p), entrada, limiteDaExecucao(), { ...opcoes, aoPedaco });
+  arquivosDaExecucao = r.arquivos || [];
+  return r;
 }
 
 async function executarComPerguntas(p: Projeto, entrada: string, perguntar: boolean) {
@@ -1072,6 +1340,7 @@ export async function executar() {
   saidaDoPrograma.limpar();
   definir((s) => ({ saidaVersao: saidaDoPrograma.versao, caixaErro: null, execucaoId: s.execucaoId + 1 }));
   definirRodando(true, 'Executando...');
+  arquivosDaExecucao = [];
   const inicio = performance.now();
   try {
     const r = await executarComPerguntas(p, entrada, ler().preferencias.entradaInterativa !== false);
@@ -1093,10 +1362,16 @@ export async function executar() {
     marcarErroDeExecucao(r);
     turma.aposExecucao(r);
   } catch (e) {
+    const mensagem = (e as Error).message;
     if ((e as ErroParado).parado) definirRodando(false, 'Execução interrompida.');
-    else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+    else if (/^faltou memória/.test(mensagem)) {
+      // a memória acabou de um jeito que nem o Gandr conseguiu parar na linha certa
+      definir({ caixaErro: { tipo: 'execucao', erro: { codigo: 'E3023', mensagem }, diagnosticos: [] } });
+      definirRodando(false, 'O programa parou: faltou memória.', 'ruim');
+    } else definirRodando(false, `Falha: ${mensagem}`, 'ruim');
   } finally {
     responderAoPrograma(PAROU);
+    receberArquivos(p);
   }
 }
 
@@ -1597,6 +1872,7 @@ export async function exportarMesa() {
 // ===== formatar ==============================================================================
 
 export async function formatar() {
+  if (GP().ehDados(atual().ativo)) return aviso('Este é um arquivo de dados. O formatador cuida só do código.');
   try {
     const texto = ed.texto();
     const r = await auxiliar.chamar('formatar', texto);
@@ -1633,7 +1909,7 @@ function svgSeguro(svg: string) {
 async function atualizarListaDiagramas() {
   let funcoes: string[] = [];
   try {
-    funcoes = await auxiliar.chamar('funcoes', ed.texto());
+    funcoes = await auxiliar.chamar('funcoes', codigoAberto());
   } catch {
     /* sem lista */
   }
@@ -1694,8 +1970,8 @@ export async function desenharDiagrama() {
   definir({ diagramaNota: '' });
   try {
     const r = escolha === 'classes'
-      ? await auxiliar.chamar('diagramaClasses', ed.texto())
-      : await auxiliar.chamar('fluxograma', ed.texto(), escolha.slice('fluxo:'.length));
+      ? await auxiliar.chamar('diagramaClasses', codigoAberto())
+      : await auxiliar.chamar('fluxograma', codigoAberto(), escolha.slice('fluxo:'.length));
     if (pedido !== pedidoDiagrama) return;
     if (!r.svg) return falhaDiagrama(r.erro || 'Não foi possível desenhar.');
     definir({ diagramaSvg: svgSeguro(r.svg), diagramaEstado: 'pronto', diagramaErros: [] });
@@ -1940,7 +2216,7 @@ export async function abrirTrechoNoEditor(titulo: string, arquivos: Arquivo[], e
 const DIALETOS: Record<string, string> = { alg: 'visualg', por: 'portugol', delegua: 'delegua', egua: 'delegua' };
 
 export async function abrirArquivoDoComputador() {
-  const f = await escolherArquivo('.gandr,.txt,.alg,.por,.delegua,.egua');
+  const f = await escolherArquivo('.gandr,.txt,.csv,.tsv,.json,.md,.alg,.por,.delegua,.egua');
   if (!f) return;
   try {
     if (exercicioAtual) fecharExercicio(true);
@@ -1955,7 +2231,11 @@ export async function abrirArquivoDoComputador() {
 async function paraGandr(nomeArquivo: string, texto: string): Promise<{ nome: string; texto: string; aviso: string } | null> {
   const ext = (nomeArquivo.split('.').pop() || '').toLowerCase();
   const dialeto = DIALETOS[ext];
-  if (!dialeto) return { nome: nomeArquivo, texto, aviso: `Arquivo aberto: ${nomeArquivo}` };
+  if (!dialeto) {
+    // um .txt pode ser um programa ou os dados de um: só o programa vira .gandr
+    const codigo = ext === 'txt' && (/[;{]\s*$/m.test(texto) || (await auxiliar.chamar('formatar', texto)).codigo !== null);
+    return { nome: codigo ? nomeArquivo.replace(/\.txt$/i, '') : nomeArquivo, texto, aviso: `Arquivo aberto: ${nomeArquivo}` };
+  }
   const r = await auxiliar.chamar('traduzir', dialeto, texto);
   if (r.codigo === null) {
     const primeiro = (r.diagnosticos || []).find((d: Diagnostico) => d.severidade === 'erro');
@@ -1975,7 +2255,7 @@ async function paraGandr(nomeArquivo: string, texto: string): Promise<{ nome: st
 async function abrirComoProjeto(nomeArquivo: string, texto: string) {
   const g = await paraGandr(nomeArquivo, texto);
   if (!g) return;
-  const nome = GP().validarNomeArquivo(g.nome.replace(/\.txt$/i, ''), []).nome || 'aberto.gandr';
+  const nome = GP().validarNomeArquivo(g.nome, []).nome || 'aberto.gandr';
   const p = GP().novoProjeto(nomeArquivo, [{ nome, texto: g.texto }], nome) as Projeto;
   p.temporario = true;
   trocarProjeto(p);
@@ -1998,7 +2278,7 @@ async function abrirDoSistema() {
 }
 
 async function adicionarAoProjeto(nome: string, texto: string) {
-  const v = GP().validarNomeArquivo(nome.replace(/\.txt$/i, ''), []);
+  const v = GP().validarNomeArquivo(nome, []);
   const n = v.nome || 'aberto.gandr';
   guardarEstadoAba();
   const existente = GP().acharArquivo(projeto, n);
@@ -2103,6 +2383,8 @@ async function projetoDoLink() {
 // ===== exercícios ============================================================================
 
 function chaveDoExercicio(d: DadosExercicio) {
+  // os do banco mantêm a resposta mesmo se o enunciado ou o código inicial mudar numa versão nova
+  if (d.id) return `gandr.exercicio.banco.${nomeDeArquivo(d.titulo)}`;
   return `gandr.exercicio.${hash(`${d.titulo}\n${d.arquivo_inicial || ''}`)}`;
 }
 
@@ -2123,7 +2405,8 @@ function abrirExercicio(bruto: unknown, origem: string) {
   salvarAgora();
   guardarEstadoAba();
   exercicioAtual = { dados, chave: chaveDoExercicio(dados), origem };
-  const guardado = recordar(exercicioAtual.chave);
+  const guardado = guarda.lerGuardado(exercicioAtual.chave);
+  respostaConhecida = guardado;
   const nome = `${nomeDeArquivo(dados.titulo)}.gandr`;
   projetoExercicio = GP().novoProjeto(dados.titulo, [{ nome, texto: guardado !== null ? guardado : String(dados.arquivo_inicial || '') }]);
   extras = [];
@@ -2135,7 +2418,32 @@ function abrirExercicio(bruto: unknown, origem: string) {
   carregarAtivo(true);
   definir({ entrada: dados.testes[0] ? dados.testes[0].entrada || '' : '' });
   mostrarAba('Exercicio');
-  if (guardado !== null) aviso('Sua resposta guardada neste navegador foi recuperada.');
+  // no banco, a lista já mostra o que foi começado: não precisa avisar
+  if (guardado !== null && !dados.id) aviso('Sua resposta guardada neste navegador foi recuperada.');
+}
+
+const CHAVE_ABERTO = 'gandr.exercicioAberto';
+
+/** Abre um exercício do banco do editor (o que o aluno escreveu nele volta junto). */
+export async function abrirDoBanco(id: string) {
+  try {
+    const capitulos = await banco.carregarBanco();
+    const d = capitulos.flatMap((x) => x.exercicios).find((x) => x.id === id);
+    if (!d) return false;
+    abrirExercicio(d, 'banco');
+    lembrar(CHAVE_ABERTO, id);
+    ed.focar();
+    return true;
+  } catch {
+    aviso('Os exercícios não carregaram. Confira a internet e tente de novo.', 6000);
+    return false;
+  }
+}
+
+/** Quem recarrega a página no meio de um exercício continua nele. */
+async function exercicioQueEstavaAberto() {
+  const id = recordar(CHAVE_ABERTO);
+  return !!id && (await abrirDoBanco(id));
 }
 
 export async function abrirExercicioDoComputador() {
@@ -2152,6 +2460,7 @@ export async function abrirExercicioDoComputador() {
 export function fecharExercicio(silencioso = false) {
   if (!exercicioAtual) return;
   salvarAgora();
+  lembrar(CHAVE_ABERTO, null);
   exercicioAtual = null;
   projetoExercicio = null;
   estados.clear();
@@ -2194,6 +2503,7 @@ export async function testarExercicio() {
     const r = await execucao.chamar('testar', ed.texto(), exercicioAtual.dados.testes, Number(exercicioAtual.dados.limite_passos) || 0);
     const ok = r.filter((x: { passou: boolean }) => x.passou).length;
     definir({ exResultados: r });
+    if (exercicioAtual.dados.id && r.length && ok === r.length) banco.marcar(exercicioAtual.dados, 'feito');
     turma.registrar('teste');
     definirRodando(false, `Testes: ${ok} de ${r.length} passaram.`, ok === r.length ? 'bom' : 'ruim');
   } catch (e) {
@@ -2635,7 +2945,7 @@ escreva("5! = \${fatorial(5)}");
 function projetoInicial(): Projeto {
   const ultimo = ler().preferencias.ultimoProjeto && armazem.carregar(ler().preferencias.ultimoProjeto!);
   if (ultimo) return ultimo;
-  const primeiro = armazem.listar()[0];
+  const primeiro = listarProjetos()[0];
   const guardado = primeiro && armazem.carregar(primeiro.id);
   if (guardado) return guardado;
   const migrado = armazem.migrarAntigo();
@@ -2651,10 +2961,12 @@ export async function comecar() {
   definir({ preferencias: lerPreferencias() });
   mudarPreferencias({});
   prepararExemplos();
+  await guarda.carregarReserva();
   projeto = GP().arrumar(projetoInicial());
+  sincronizado();
   definir({ entrada: projeto.entrada || '' });
   const doLink = await projetoDoLink();
-  const veioDaUrl = !doLink && (turma.atividade ? await turma.abrirAtividade() : await exercicioDaUrl());
+  const veioDaUrl = !doLink && (turma.atividade ? await turma.abrirAtividade() : (await exercicioDaUrl()) || (await exercicioQueEstavaAberto()));
   if (veioDaUrl) turma.acompanharDicas();
   if (!veioDaUrl && !doLink) {
     carregarAtivo();
@@ -2663,7 +2975,8 @@ export async function comecar() {
   const painel = ler().preferencias.painel as Aba;
   if (!veioDaUrl && ler().preferencias.lembrarPainel !== false && painel !== 'Saida' && painel !== 'Exercicio' && ABAS.includes(painel)) mostrarAba(painel);
   window.addEventListener('hashchange', () => void projetoDoLink());
-  window.addEventListener('beforeunload', salvarAgora);
+  vigiarGuarda();
+  void lembrarDeBaixar();
   if (NATIVO) {
     void abrirDoSistema();
     void aoAbrirDoSistema(() => void abrirDoSistema());
