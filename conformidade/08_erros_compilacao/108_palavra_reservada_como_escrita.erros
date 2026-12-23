@@ -4,5 +4,7 @@ erro[E1001]: esperava um nome, mas encontrei `repetir`
 2 | var repetir = 1
   |     ^^^^^^^ esperava um nome aqui
   |
+  = nota: `repita` é uma palavra da linguagem e não pode ser usada como nome
+  = sugestão: escolha outro nome
   = saiba mais: gandr explicar E1001
 

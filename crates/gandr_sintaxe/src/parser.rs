@@ -84,6 +84,8 @@ fn analisar_tokens(
         diags: Vec::new(),
         em_funcao: 0,
         em_laco: 0,
+        em_condicao: false,
+        operadores_como_nome: Vec::new(),
         anterior: Span::default(),
         seta_e_atribuicao: false,
         em_medir: 0,
@@ -124,6 +126,10 @@ struct Parser<'a> {
     diags: Vec<Diagnostico>,
     em_funcao: u32,
     em_laco: u32,
+    /// Lendo a condição de `se`, `enquanto` ou `para`: ali um `=` é um `==` esquecido.
+    em_condicao: bool,
+    /// `e` e `ou` que o programa usou como variável (o erro já foi dado).
+    operadores_como_nome: Vec<Tk>,
     anterior: Span,
     seta_e_atribuicao: bool,
     /// Dentro de um `medir { }` ou `contar operações { }` (onde `retorna` não vale).
@@ -278,6 +284,101 @@ impl<'a> Parser<'a> {
         self.descrever(self.pos)
     }
 
+    /// `senao x > 3 { ... }` (falta o `se`) e `senao escreva("b");` (faltam as
+    /// chaves): um erro com a forma certa, e a leitura segue.
+    fn senao_sem_chaves(&mut self) -> R<Instr> {
+        let s = self.pular();
+        let instrucao = matches!(
+            self.olhar(),
+            Tk::Para
+                | Tk::Enquanto
+                | Tk::Repita
+                | Tk::Escolha
+                | Tk::Retorna
+                | Tk::Var
+                | Tk::Reservada(_)
+        );
+        let mut i = self.pos;
+        while !matches!(
+            self.tokens[i].tk,
+            Tk::AbreChave | Tk::PontoEVirgula | Tk::NovaLinha | Tk::FechaChave | Tk::Fim
+        ) {
+            i += 1;
+        }
+        if !instrucao && self.tokens[i].tk == Tk::AbreChave && i > self.pos {
+            let ini = self.olhar_span().inicio.saturating_sub(self.base) as usize;
+            let fim = self.tokens[i - 1].span.fim.saturating_sub(self.base) as usize;
+            let cond = self.fonte.get(ini..fim).unwrap_or("...").to_string();
+            self.diags.push(
+                Diagnostico::erro("E1001", "`senao` não leva condição")
+                    .em(s, "falta o `se`")
+                    .sugerindo(format!(
+                        "para testar outra condição escreva `senao se {cond} {{ ... }}`"
+                    )),
+            );
+            let cond = self.condicao()?;
+            let entao = self.bloco()?;
+            return Ok(Instr {
+                tipo: InstrK::Se {
+                    cond,
+                    entao,
+                    senao: None,
+                },
+                span: self.desde(s),
+            });
+        }
+        self.diags.push(
+            Diagnostico::erro("E1001", "faltam as chaves do `senao`")
+                .em(s, "o bloco vem entre `{` e `}`")
+                .sugerindo("escreva `senao { ... }`, mesmo com uma linha só"),
+        );
+        self.pular_quebras();
+        self.aninhado(|p| Ok(p.declaracao()))
+    }
+
+    /// `se x > 3 entao {` e `enquanto x > 3 faca {`: a palavra é da forma que
+    /// fecha com `fimse`, e o aluno abriu chaves. Sem o fecho neste bloco, dá o
+    /// erro e pula a palavra, para a leitura seguir pelas chaves.
+    fn palavra_com_chaves(&mut self, fecho: &Tk, dono: &str) -> bool {
+        let mut i = self.pos + 1;
+        while self.tokens[i].tk == Tk::NovaLinha {
+            i += 1;
+        }
+        if self.tokens[i].tk != Tk::AbreChave {
+            return false;
+        }
+        let mut nivel = 0i32;
+        for t in &self.tokens[i..] {
+            match &t.tk {
+                Tk::AbreChave => nivel += 1,
+                Tk::FechaChave => nivel -= 1,
+                t if nivel == 0 && t == fecho => return false,
+                _ => {}
+            }
+            if nivel < 0 {
+                break;
+            }
+        }
+        // como o aluno escreveu: `faca`, `fazer`
+        let span = self.pular();
+        let ini = span.inicio.saturating_sub(self.base) as usize;
+        let fim = span.fim.saturating_sub(self.base) as usize;
+        let palavra = self.fonte.get(ini..fim).unwrap_or("entao").to_string();
+        self.pular_quebras();
+        self.diags.push(
+            Diagnostico::erro(
+                "E1002",
+                format!("`{dono}` com `{palavra}` e chaves ao mesmo tempo"),
+            )
+            .em(span, "com chaves, esta palavra sobra")
+            .sugerindo(format!(
+                "tire o `{palavra}`: `{dono} ... {{ ... }}`; sem as chaves, o bloco fecha com `{}`",
+                fecho.simbolo()
+            )),
+        );
+        true
+    }
+
     fn erro_esperava(&mut self, esperado: &str) {
         let span = self.olhar_span();
         let achado = self.descrever_atual();
@@ -290,6 +391,19 @@ impl<'a> Parser<'a> {
             d = d.com_nota(format!(
                 "`{p}` é uma palavra reservada e não pode ser usada como nome"
             ));
+        }
+        if esperado.contains("nome") {
+            let tk = self.olhar().clone();
+            if let Some(nota) = operador_logico(&tk) {
+                d = d.com_nota(nota);
+            } else if tk.eh_palavra_reservada() && !matches!(tk, Tk::Reservada(_)) {
+                d = d
+                    .com_nota(format!(
+                        "`{}` é uma palavra da linguagem e não pode ser usada como nome",
+                        tk.simbolo()
+                    ))
+                    .sugerindo("escolha outro nome");
+            }
         }
         self.diags.push(d);
     }
@@ -442,7 +556,8 @@ impl<'a> Parser<'a> {
                 self.marcar(TipoSintaxe::Erro, span);
                 self.diags.push(
                     Diagnostico::erro("E1001", "`}` sem `{` correspondente")
-                        .em(span, "este `}` não fecha nenhum bloco"),
+                        .em(span, "este `}` não fecha nenhum bloco")
+                        .sugerindo("apague este `}`, ou confira se falta um `{` mais acima"),
                 );
                 self.pular_nls();
                 continue;
@@ -478,8 +593,16 @@ impl<'a> Parser<'a> {
         }
         let ok = self.eh_palavra("nivel");
         if !ok {
-            self.erro_esperava("`nivel`, `dicas` ou `formas` depois de #");
-            self.sincronizar();
+            let inicio = inicio.juntar(self.olhar_span());
+            self.diags.push(
+                Diagnostico::erro("E1001", "`#` não começa um comentário no Gandr")
+                    .em(inicio, "use `//`")
+                    .sugerindo("o comentário começa com `//`; o `#` só serve para `#nivel`, `#dicas` e `#formas`, no topo do arquivo"),
+            );
+            // a linha era só texto
+            while !matches!(self.tokens[self.pos].tk, Tk::NovaLinha | Tk::Fim) {
+                self.pos += 1;
+            }
             return None;
         }
         self.pular();
@@ -917,7 +1040,27 @@ impl<'a> Parser<'a> {
             let span_op = self.pular();
             self.pular_quebras();
             self.validar_alvo(&alvo)?;
+            // `x =+ 1`: o sinal colado no `=` e separado do número
+            let sinal = match self.olhar() {
+                Tk::Mais => Some("+"),
+                Tk::Menos => Some("-"),
+                _ => None,
+            }
+            .filter(|_| op_tk == Tk::Atribui && self.olhar_span().inicio == span_op.fim);
+            let depois = self.tokens.get(self.pos + 1).map(|t| t.span.inicio);
+            let trocado = sinal.filter(|_| depois != Some(self.olhar_span().fim));
+            let span_sinal = span_op.juntar(self.olhar_span());
             let valor = self.expressao()?;
+            if let Some(s) = trocado {
+                let verbo = if s == "+" { "somar" } else { "tirar" };
+                self.diags.push(
+                    Diagnostico::aviso("W0120", format!("`={s}` não é `{s}=`"))
+                        .em(span_sinal, "isto troca o valor da variável")
+                        .sugerindo(format!(
+                            "para {verbo} no valor que já está lá use `{s}=`: `x {s}= 1`"
+                        )),
+                );
+            }
             InstrK::Atribuicao {
                 alvo,
                 op,
@@ -1085,9 +1228,34 @@ impl<'a> Parser<'a> {
         if self.eh(&Tk::AbreChave) {
             return self.alvo_registro();
         }
-        let (nome, span) = self.esperar_nome("um nome")?;
+        let (nome, span) = match self.operador_como_nome() {
+            Some(achado) => achado,
+            None => self.esperar_nome("um nome")?,
+        };
         let id = self.novo_id();
         Ok(Alvo::Nome(Decl { id, nome, span }))
+    }
+
+    /// `var e = 2.71`: dá o erro uma vez e segue como se `e` fosse o nome, para
+    /// cada uso dele não dar outro.
+    fn operador_como_nome(&mut self) -> Option<(String, Span)> {
+        let tk = self.olhar().clone();
+        let nota = operador_logico(&tk)?;
+        if !matches!(
+            self.olhar_adiante(1),
+            Tk::Atribui | Tk::DoisPontos | Tk::PontoEVirgula | Tk::Virgula
+        ) {
+            return None;
+        }
+        let span = self.pular();
+        let nome = tk.simbolo().to_string();
+        self.diags.push(
+            Diagnostico::erro("E1001", format!("`{nome}` não pode ser nome de variável"))
+                .em(span, "escolha outro nome")
+                .com_nota(nota),
+        );
+        self.operadores_como_nome.push(tk);
+        Some((nome, span))
     }
 
     /// `[a, b, ...resto]`
@@ -1336,6 +1504,9 @@ impl<'a> Parser<'a> {
             }
             return self.corpo_laco();
         }
+        if self.palavra_com_chaves(&fecho, dono.0) {
+            return self.corpo_laco();
+        }
         let abre = self.pular();
         self.em_laco += 1;
         let r = self.bloco_palavras(abre, &[fecho], dono);
@@ -1364,17 +1535,49 @@ impl<'a> Parser<'a> {
     }
 
     fn condicao(&mut self) -> R<Expr> {
-        let c = self.expressao()?;
-        if self.eh(&Tk::Atribui) {
-            let s = self.olhar_span();
-            self.diags.push(
-                Diagnostico::erro("E1005", "atribuição dentro de condição")
-                    .em(s, "isto atribui, não compara")
-                    .sugerindo("para comparar use =="),
-            );
-            return Err(());
+        let salvo = std::mem::replace(&mut self.em_condicao, true);
+        let c = self.expressao().and_then(|c| self.igual_na_condicao(c));
+        self.em_condicao = salvo;
+        c
+    }
+
+    /// `se x = 5` e `se (x = 5)`: um erro só, e a leitura segue como se fosse
+    /// `==`, para o resto do programa não dar erros falsos.
+    fn igual_na_condicao(&mut self, esq: Expr) -> R<Expr> {
+        if !self.em_condicao || !self.eh(&Tk::Atribui) {
+            return Ok(esq);
         }
-        Ok(c)
+        let s = self.pular();
+        // `x =< 3`
+        let trocado = match self.olhar() {
+            Tk::Menor => Some(("=<", "<=", "menor ou igual", OpCmp::MenorIgual)),
+            Tk::Maior => Some(("=>", ">=", "maior ou igual", OpCmp::MaiorIgual)),
+            Tk::Exclamacao => Some(("=!", "!=", "diferente", OpCmp::Diferente)),
+            _ => None,
+        }
+        .filter(|_| self.olhar_span().inicio == s.fim);
+        if let Some((escrito, certo, nome, op)) = trocado {
+            let s = s.juntar(self.pular());
+            self.diags.push(
+                Diagnostico::erro("E1024", format!("`{escrito}` não existe no Gandr"))
+                    .em(s, format!("use `{certo}`"))
+                    .sugerindo(format!("{nome} é `{certo}`, com o `=` depois")),
+            );
+            let dir = self.expressao()?;
+            let span = esq.span.juntar(dir.span);
+            return Ok(self.expr(ExprK::Comparacao(Box::new(esq), vec![(op, dir, s)]), span));
+        }
+        self.diags.push(
+            Diagnostico::erro("E1005", "atribuição dentro de condição")
+                .em(s, "isto atribui, não compara")
+                .sugerindo("para comparar use =="),
+        );
+        let dir = self.expressao()?;
+        let span = esq.span.juntar(dir.span);
+        Ok(self.expr(
+            ExprK::Comparacao(Box::new(esq), vec![(OpCmp::Igual, dir, s)]),
+            span,
+        ))
     }
 
     fn se(&mut self) -> R<Instr> {
@@ -1383,7 +1586,7 @@ impl<'a> Parser<'a> {
             return self.se_var(inicio);
         }
         let cond = self.condicao()?;
-        if self.eh(&Tk::Entao) {
+        if self.eh(&Tk::Entao) && !self.palavra_com_chaves(&Tk::FimSe, "se") {
             return self.se_entao(inicio, cond);
         }
         let entao = self.bloco()?;
@@ -1399,7 +1602,10 @@ impl<'a> Parser<'a> {
             }
             _ => false,
         };
-        let senao = if self.eh(&Tk::Senao) && do_bloco {
+        let senao = if self.eh(&Tk::Senao) && !do_bloco && !self.fechos_abertos.contains(&Tk::Senao)
+        {
+            Some(Box::new(self.senao_sem_chaves()?))
+        } else if self.eh(&Tk::Senao) && do_bloco {
             self.pular();
             if self.eh(&Tk::Se) {
                 Some(Box::new(self.aninhado(Self::se)?))
@@ -3102,6 +3308,7 @@ impl<'a> Parser<'a> {
                     return Err(());
                 }
                 let primeiro = self.expressao()?;
+                let primeiro = self.igual_na_condicao(primeiro)?;
                 let r = if self.eh(&Tk::Virgula) {
                     let mut itens = vec![primeiro];
                     while self.veio(&Tk::Virgula) {
@@ -3195,6 +3402,9 @@ impl<'a> Parser<'a> {
             Tk::Reservada(_) if poo::reservada(&tk).as_deref() == Some("importar") => {
                 return self.importar_dinamico();
             }
+            Tk::E | Tk::Ou if self.operadores_como_nome.contains(&tk) => {
+                ExprK::Nome(tk.simbolo().to_string())
+            }
             Tk::Reservada(p) => {
                 let n = gandr_diagnosticos::sem_acentos(&p);
                 if matches!(
@@ -3228,13 +3438,15 @@ impl<'a> Parser<'a> {
             }
             _ => {
                 let achado = self.descrever(self.pos);
-                self.diags.push(
-                    Diagnostico::erro(
-                        "E1003",
-                        format!("esperava uma expressão, mas encontrei {achado}"),
-                    )
-                    .em(span, "esperava um valor aqui"),
-                );
+                let mut d = Diagnostico::erro(
+                    "E1003",
+                    format!("esperava uma expressão, mas encontrei {achado}"),
+                )
+                .em(span, "esperava um valor aqui");
+                if let Some(nota) = operador_logico(&self.tokens[self.pos].tk) {
+                    d = d.com_nota(nota);
+                }
+                self.diags.push(d);
                 return Err(());
             }
         };
@@ -3307,6 +3519,17 @@ fn acrescente(fecho: &Tk, onde: &str) -> String {
 
 /// As palavras que fecham um bloco no estilo do VisuAlg (`senão` e `até` também
 /// fecham: o bloco de `então` e o de `repita`).
+/// `e` e `ou` não servem de nome: quem vem do Java escreve `pegue (e)`.
+fn operador_logico(tk: &Tk) -> Option<&'static str> {
+    match tk {
+        Tk::E => Some("`e` é o operador lógico (`x > 0 e x < 10`) e não pode ser usado como nome"),
+        Tk::Ou => {
+            Some("`ou` é o operador lógico (`x < 0 ou x > 10`) e não pode ser usado como nome")
+        }
+        _ => None,
+    }
+}
+
 fn eh_fecho_de_palavra(tk: &Tk) -> bool {
     matches!(
         tk,

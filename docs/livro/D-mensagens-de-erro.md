@@ -158,15 +158,7 @@ erro[E2101]: `total` não foi definido
   = sugestão: para criar a variável, escreva `var total = ...`
   = saiba mais: gandr explicar E2101
 
-erro[E2101]: `total` não foi definido
- --> programa.gandr:2:9
-  |
-2 | escreva(total);
-  |         ^^^^^ nome desconhecido
-  |
-  = saiba mais: gandr explicar E2101
-
-2 erros encontrados; o programa não foi executado.
+1 erro encontrado; o programa não foi executado.
 ```
 
 **Texto e caractere.** Aspas fazem textos; crases fazem caracteres. Um

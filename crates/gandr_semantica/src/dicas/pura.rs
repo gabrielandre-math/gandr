@@ -30,6 +30,65 @@ struct Efeito {
     chama: Option<u32>,
 }
 
+/// Funções com efeitos (diretos ou por chamar outra com efeitos).
+fn com_efeitos(por_global: &HashMap<u32, (String, Vec<Efeito>, bool)>) -> HashSet<u32> {
+    let mut com_efeito: HashSet<u32> = HashSet::new();
+    loop {
+        let mut mudou = false;
+        for (g, (_, efs, _)) in por_global {
+            if com_efeito.contains(g) {
+                continue;
+            }
+            let tem = efs.iter().any(|e| match e.chama {
+                None => true,
+                Some(h) => com_efeito.contains(&h),
+            });
+            if tem {
+                com_efeito.insert(*g);
+                mudou = true;
+            }
+        }
+        if !mudou {
+            break;
+        }
+    }
+    com_efeito
+}
+
+/// As funções do topo que só devolvem um valor: sem efeito nenhum, nem
+/// `falhar`. Chamar uma delas e largar o resultado não faz nada.
+pub(super) fn so_devolvem(programa: &Programa, a: &Analise) -> HashSet<u32> {
+    let mut por_global = HashMap::new();
+    let mut devolve = HashSet::new();
+    for i in &programa.instrucoes {
+        let i = match &i.tipo {
+            InstrK::Exportar(x) => &**x,
+            _ => i,
+        };
+        let InstrK::Funcao(f) = &i.tipo else { continue };
+        let Some(g) = f.nome.as_ref().and_then(|d| a.globais_decl.get(&d.id)) else {
+            continue;
+        };
+        por_global.insert(*g, (String::new(), analisar(f, a), false));
+        let CorpoFuncao::Bloco(b) = &f.corpo else {
+            devolve.insert(*g);
+            continue;
+        };
+        let (mut com_valor, mut falha) = (false, false);
+        cada_instr(&b.instrucoes, &mut |i| match &i.tipo {
+            InstrK::Retorna(Some(_)) => com_valor = true,
+            InstrK::Falhar(_) | InstrK::Tente { .. } => falha = true,
+            _ => {}
+        });
+        if com_valor && !falha {
+            devolve.insert(*g);
+        }
+    }
+    let efeito = com_efeitos(&por_global);
+    devolve.retain(|g| !efeito.contains(g));
+    devolve
+}
+
 /// Os erros E2065 das funções marcadas com `@pura`.
 pub(crate) fn efeitos(programa: &Programa, a: &Analise) -> Vec<Diagnostico> {
     // funções do topo, pelo índice global
@@ -50,27 +109,7 @@ pub(crate) fn efeitos(programa: &Programa, a: &Analise) -> Vec<Diagnostico> {
         let nome = f.nome.as_ref().map(|d| d.nome.clone()).unwrap_or_default();
         por_global.insert(*g, (nome, analisar(f, a), eh_pura(f)));
     }
-    // funções com efeitos (diretos ou por chamar outra com efeitos)
-    let mut com_efeito: HashSet<u32> = HashSet::new();
-    loop {
-        let mut mudou = false;
-        for (g, (_, efs, _)) in &por_global {
-            if com_efeito.contains(g) {
-                continue;
-            }
-            let tem = efs.iter().any(|e| match e.chama {
-                None => true,
-                Some(h) => com_efeito.contains(&h),
-            });
-            if tem {
-                com_efeito.insert(*g);
-                mudou = true;
-            }
-        }
-        if !mudou {
-            break;
-        }
-    }
+    let com_efeito = com_efeitos(&por_global);
     let mut saida = Vec::new();
     let mut puras: Vec<(Rc<Funcao>, bool)> = Vec::new();
     juntar_puras(&programa.instrucoes, &mut puras);

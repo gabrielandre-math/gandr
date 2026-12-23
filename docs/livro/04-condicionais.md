@@ -213,7 +213,7 @@ difícil de achar. No Gandr, atribuição não é expressão, e a mensagem expli
 ```gandr erro
 var x = 3;
 se x = 3 {
-    escreva("três")
+    escreva("três");
 }
 ```
 

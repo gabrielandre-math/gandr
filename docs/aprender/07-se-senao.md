@@ -152,7 +152,7 @@ erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro
 ```gandr erro
 var x = 2;
 se x = 2 {
-    escreva("dois")
+    escreva("dois");
 }
 ```
 
