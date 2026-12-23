@@ -473,7 +473,7 @@ impl Trabalhador {
                     Err(e) => Fim::Erro(self.erro(e)),
                     Ok(raizes) => {
                         let f = raizes.into_iter().next().unwrap_or(Valor::Nulo);
-                        match self.vm.chamar(&f, &[]) {
+                        match self.vm.chamar_livre(&f, &[]) {
                             Ok(v) => match self.enviar(&v) {
                                 Ok(p) => Fim::Valor(p),
                                 Err(e) => Fim::Erro(e),
@@ -556,7 +556,7 @@ impl Trabalhador {
                 (_, Some(v)) => v.borrow()[k].clone(),
                 _ => Valor::Nulo,
             };
-            match self.vm.chamar(&f, &[x]) {
+            match self.vm.chamar_livre(&f, &[x]) {
                 Ok(Valor::Nulo) => {}
                 Ok(v) => {
                     parada.fetch_min(pos, Ordering::Relaxed);
@@ -855,7 +855,7 @@ pub fn nativa_tarefa(vm: &mut Vm, args: &[Valor]) -> Resultado<Valor> {
         );
         let aleatorio = std::mem::replace(&mut vm.aleatorio, semente | 1);
         let f = raizes.into_iter().next().unwrap_or(Valor::Nulo);
-        let r = vm.chamar(&f, &[]).map_err(|e| vm.anotar_erro(e));
+        let r = vm.chamar_livre(&f, &[]).map_err(|e| vm.anotar_erro(e));
         vm.ambiente = ambiente;
         vm.aleatorio = aleatorio;
         vm.globais = originais;
@@ -1082,7 +1082,7 @@ fn paralelo_aqui(vm: &mut Vm, f: Valor, itens: Itens) -> Resultado<Valor> {
             (Some((a, b)), _) => {
                 let mut i = a;
                 while i < b {
-                    let v = vm.chamar(&f, &[Valor::Inteiro(i)])?;
+                    let v = vm.chamar_livre(&f, &[Valor::Inteiro(i)])?;
                     if !matches!(v, Valor::Nulo) {
                         return Ok(v);
                     }
@@ -1093,7 +1093,7 @@ fn paralelo_aqui(vm: &mut Vm, f: Valor, itens: Itens) -> Resultado<Valor> {
                 let n = v.borrow().len();
                 for k in 0..n {
                     let x = v.borrow()[k].clone();
-                    let r = vm.chamar(&f, &[x])?;
+                    let r = vm.chamar_livre(&f, &[x])?;
                     if !matches!(r, Valor::Nulo) {
                         return Ok(r);
                     }

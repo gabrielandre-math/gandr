@@ -57,8 +57,9 @@ fn para_cada(vm: &mut Vm, v: &Valor, f: &Valor) -> Resultado<Valor> {
         Valor::Tupla(t) => t.to_vec(),
         v => return Err(tipo_errado("esperava vetor", v)),
     };
+    let laco = crate::Laco::novo(&[f], &itens);
     for x in &itens {
-        vm.chamar(f, std::slice::from_ref(x))?;
+        laco.chamar(vm, f, std::slice::from_ref(x))?;
     }
     Ok(Valor::Nulo)
 }
@@ -70,8 +71,9 @@ pub(crate) fn ordenar_com_chave(
     chave: &Valor,
 ) -> Resultado<()> {
     let mut pares = Vec::with_capacity(itens.len());
+    let laco = crate::Laco::novo(&[chave], itens);
     for x in itens.drain(..) {
-        let k = vm.chamar(chave, std::slice::from_ref(&x))?;
+        let k = laco.chamar(vm, chave, std::slice::from_ref(&x))?;
         pares.push(Valor::tupla(vec![k, x]));
     }
     ordenar_por(&mut pares, &mut |a, b| {
@@ -99,9 +101,10 @@ pub(crate) fn extremo_com_chave(
         return Err(vazia(nome));
     };
     let mut melhor = primeiro.clone();
-    let mut chave_melhor = vm.chamar(chave, std::slice::from_ref(primeiro))?;
+    let laco = crate::Laco::novo(&[chave], itens);
+    let mut chave_melhor = laco.chamar(vm, chave, std::slice::from_ref(primeiro))?;
     for x in &itens[1..] {
-        let k = vm.chamar(chave, std::slice::from_ref(x))?;
+        let k = laco.chamar(vm, chave, std::slice::from_ref(x))?;
         let o = modulos::comparar_vm(vm, &k, &chave_melhor)?;
         if (maior && o == Ordering::Greater) || (!maior && o == Ordering::Less) {
             melhor = x.clone();
@@ -157,9 +160,10 @@ impl Vistos {
 fn distintos(vm: &mut Vm, itens: Vec<Valor>, chave: Option<&Valor>) -> Resultado<Vec<Valor>> {
     let mut vistos = Vistos::default();
     let mut r = Vec::new();
+    let laco = crate::Laco::novo(&chave.into_iter().collect::<Vec<_>>(), &itens);
     for x in itens {
         let k = match chave {
-            Some(f) => vm.chamar(f, std::slice::from_ref(&x))?,
+            Some(f) => laco.chamar(vm, f, std::slice::from_ref(&x))?,
             None => x.clone(),
         };
         if vistos.marcar(vm, &k)? {
@@ -668,8 +672,9 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let itens = vetor(a, 0)?.borrow().to_vec();
             let f = funcao(a, 1);
             let mut r = Vec::new();
+            let laco = crate::Laco::novo(&[&f], &itens);
             for x in &itens {
-                match vm.chamar(&f, std::slice::from_ref(x))? {
+                match laco.chamar(vm, &f, std::slice::from_ref(x))? {
                     Valor::Vetor(v) => r.extend(v.borrow().iter().cloned()),
                     outro => {
                         return Err(tipo_errado(
@@ -686,8 +691,9 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let fk = funcao(a, 1);
             let fv = funcao(a, 2);
             let mut d = Dic::default();
+            let laco = crate::Laco::novo(&[&fk, &fv], &itens);
             for x in itens {
-                let k = vm.chamar(&fk, std::slice::from_ref(&x))?;
+                let k = laco.chamar(vm, &fk, std::slice::from_ref(&x))?;
                 let c = chave_de(&k)?;
                 if d.contem(&c) {
                     return Err(ErroExec::novo(
@@ -701,7 +707,7 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
                 }
                 let v = match fv {
                     Valor::Nulo => x,
-                    _ => vm.chamar(&fv, std::slice::from_ref(&x))?,
+                    _ => laco.chamar(vm, &fv, std::slice::from_ref(&x))?,
                 };
                 d.inserir(c, k, v);
             }
@@ -711,8 +717,9 @@ pub(crate) fn metodo(rec: Receptor, nome: &str) -> Option<FnNativa> {
             let itens = vetor(a, 0)?.borrow().to_vec();
             let f = funcao(a, 1);
             let mut d = Dic::default();
+            let laco = crate::Laco::novo(&[&f], &itens);
             for x in itens {
-                let k = vm.chamar(&f, std::slice::from_ref(&x))?;
+                let k = laco.chamar(vm, &f, std::slice::from_ref(&x))?;
                 let c = chave_de(&k)?;
                 match d.obter(&c) {
                     Some(Valor::Vetor(g)) => g.borrow_mut().push(x),

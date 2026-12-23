@@ -355,3 +355,54 @@ escreva(s);",
     gandr_vm::monte::coletar_sempre(false);
     assert!(matches!(v, Ok(gandr_vm::Valor::Inteiro(8))), "{v:?}");
 }
+
+/// Funções do programa chamadas por nativas num laço longo (mapear,
+/// reduzir, paraCada, agruparPor, ordenarPor, o paralelo na própria máquina)
+/// criam muito lixo: o monte coleta no meio, e a memória fica limitada.
+#[test]
+fn lixo_dentro_das_nativas_e_coletado() {
+    let classe = "classe Caixa { v: inteiro; prox: Caixa? = nulo; construtor(v: inteiro) { isto.v = v; } }
+funcao lixo(x: inteiro): inteiro {
+    var t = 0;
+    para j de 1 ate 40 { var g = novo Caixa(j); g.prox = novo Caixa(x); g.prox!.prox = g; t = t + g.v; }
+    retorna t - 820;
+}
+var nums: inteiro[] = [];
+para i de 1 ate 6000 { nums.adicionar(i); }
+";
+    let casos = [
+        (
+            "var cs = nums.mapear(funcao(x: inteiro): Caixa { retorna novo Caixa(x + lixo(x)); });\nvar s = 0;\npara cada c em cs { s = s + c.v; }\nescreva(s);",
+            "18003000\n",
+        ),
+        (
+            "var c = nums.reduzir(funcao(a: Caixa, x: inteiro): Caixa { retorna novo Caixa(a.v + x + lixo(x)); }, novo Caixa(0));\nescreva(c.v);",
+            "18003000\n",
+        ),
+        (
+            "var s = 0;\nnums.paraCada(funcao(x: inteiro) { s = s + x + lixo(x); });\nescreva(s);",
+            "18003000\n",
+        ),
+        (
+            "var g = nums.agruparPor(funcao(x: inteiro): inteiro { retorna (x + lixo(x)) % 3; });\nescreva(tamanho(g[0]), tamanho(g[1]));",
+            "2000 2000\n",
+        ),
+        (
+            "nums.ordenarPor(funcao(x: inteiro): inteiro { retorna -x + lixo(x); });\nescreva(nums[0], nums[5999]);",
+            "6000 1\n",
+        ),
+        (
+            "paralelo para cada x em nums { se lixo(x) != 0 { escreva(\"errado\"); } }\nescreva(\"fim\");",
+            "fim\n",
+        ),
+    ];
+    for (corpo, esperado) in casos {
+        let prog = format!("{classe}{corpo}\n");
+        // 6000 voltas criam 480 mil objetos: sem coletar, passa de 16 MiB
+        let (s, r) = rodar_com(&prog, |vm| vm.limite_memoria = Some(16 * 1024 * 1024));
+        if let Err(e) = r {
+            panic!("{} {}\n{prog}", e.codigo, e.mensagem);
+        }
+        assert_eq!(s, esperado, "{prog}");
+    }
+}

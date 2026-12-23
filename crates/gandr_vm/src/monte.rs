@@ -83,14 +83,21 @@ pub(crate) fn marcar_extras(m: &mut Marcador) {
     }
     let seguros = SEGUROS.with_borrow(|s| s.clone());
     for (_, vs) in seguros {
-        for v in vs.iter() {
+        let vs = match vs.try_borrow() {
+            Ok(vs) => vs.clone(),
+            Err(_) => {
+                m.falhou = true;
+                continue;
+            }
+        };
+        for v in &vs {
             m.valor(v);
         }
     }
 }
 
 thread_local! {
-    static SEGUROS: std::cell::RefCell<Vec<(u64, Rc<Vec<Valor>>)>> =
+    static SEGUROS: std::cell::RefCell<Vec<(u64, Seguros)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     static PROXIMO_SEGURO: Cell<u64> = const { Cell::new(0) };
 }
@@ -98,7 +105,9 @@ thread_local! {
 /// Segura valores do programa que o código de fora guarda enquanto chama a
 /// máquina (os testes que ainda vão rodar, por exemplo): enquanto a guarda
 /// existir, o coletor dos objetos os marca.
-pub struct Segura(u64);
+pub struct Segura(u64, Seguros);
+
+type Seguros = Rc<RefCell<Vec<Valor>>>;
 
 impl Segura {
     pub fn novo(valores: Vec<Valor>) -> Segura {
@@ -107,8 +116,23 @@ impl Segura {
             p.set(id);
             id
         });
-        SEGUROS.with_borrow_mut(|s| s.push((id, Rc::new(valores))));
-        Segura(id)
+        let vs = Rc::new(RefCell::new(valores));
+        SEGUROS.with_borrow_mut(|s| s.push((id, vs.clone())));
+        Segura(id, vs)
+    }
+
+    /// Segura mais um valor; devolve o lugar dele (para [`Segura::trocar`]).
+    pub fn guardar(&self, v: Valor) -> usize {
+        let mut vs = self.1.borrow_mut();
+        vs.push(v);
+        vs.len() - 1
+    }
+
+    /// Troca o valor seguro no lugar `i` (o anterior deixa de ser seguro).
+    pub fn trocar(&self, i: usize, v: Valor) {
+        if let Some(l) = self.1.borrow_mut().get_mut(i) {
+            *l = v;
+        }
     }
 }
 
