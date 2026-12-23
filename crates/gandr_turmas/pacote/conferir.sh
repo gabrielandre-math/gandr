@@ -21,7 +21,11 @@ pasta="$raiz/Minhas aulas de programação"
 mkdir -p "$pasta"
 cd "$pasta"
 case "$pacote" in
-*.zip) if command -v unzip >/dev/null; then unzip -q "$pacote"; else tar -xf "$pacote"; fi ;;
+*.zip)
+    # o tar do Git no Windows não lê zip; o do próprio Windows lê
+    if command -v unzip >/dev/null; then unzip -q "$pacote"
+    elif [ -x /c/Windows/System32/tar.exe ]; then /c/Windows/System32/tar.exe -xf "$(cygpath -w "$pacote")"
+    else tar -xf "$pacote"; fi ;;
 *) tar -xzf "$pacote" ;;
 esac
 cd gandr-turmas
