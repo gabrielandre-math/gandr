@@ -136,9 +136,11 @@
         const palavra = m[0];
         const chave = semAcentos(palavra);
         let classe = '';
-        if (palavra === 'é' || PALAVRAS.has(chave)) classe = 't-pal';
-        else if (LITERAIS.has(chave)) classe = 't-lit';
-        else if (TIPOS.has(chave)) classe = 't-tip';
+        // depois do ponto é um membro, mesmo com nome de palavra da linguagem: `fila.contem(3)`
+        const membro = t[i - 1] === '.' && t[i - 2] !== '.';
+        if (!membro && (palavra === 'é' || PALAVRAS.has(chave))) classe = 't-pal';
+        else if (!membro && LITERAIS.has(chave)) classe = 't-lit';
+        else if (!membro && TIPOS.has(chave)) classe = 't-tip';
         else {
           let j = i + palavra.length;
           while (t[j] === ' ') j++;

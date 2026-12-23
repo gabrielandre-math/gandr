@@ -195,7 +195,7 @@ const proibidos = /[\u2014\u2013\u00b7]/;
   confere(d.getElementById('bigoNumeros')?.tagName === 'DETAILS', 'comparar: os números por n num bloco que abre');
   const fora = d.getElementById('bigoForaDaMedida')?.textContent || '';
   confere(/intercalar/.test(fora) && /ordenarIntervalo/.test(fora) && /recebe 2 vetores/.test(fora), 'comparar: o motivo das que não dá para medir aparece', fora);
-  confere(/função entradaIntercalar\(n: inteiro, ordem: texto\)/.test(fora), 'comparar: o exemplo de gerador aparece', fora);
+  confere(/funcao entradaIntercalar\(n: inteiro, ordem: texto\)/.test(fora), 'comparar: o exemplo de gerador aparece', fora);
   confere(semNaN(d), 'comparar: nenhum caminho com NaN');
   confere(!proibidos.test(texto), 'comparar: sem travessão nem ponto médio no texto');
   // trocar a escala não quebra nada

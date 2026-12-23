@@ -83,6 +83,16 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
   }
   confere(gerados > 400, `os exemplos geram diagramas (${gerados})`, gerados);
   confere(iguais === gerados, `${iguais} de ${gerados} desenhos iguais nos dois lados`);
+  // um membro comprido perde o meio dos parâmetros no desenho, igual nos dois lados, e fica inteiro na dica
+  {
+    const longo = 'classe Caixa {\n    pagar(valor: real, dataDoPagamentoCombinado: texto, observacaoDoCaixa: texto): logico { retorna valor > 0; }\n}\n';
+    const r = g.umlGerar({ arquivos: { 'x.gandr': longo } }, 'classes', '', '');
+    const ts = arquivo(ler(r.diagrama), null, true);
+    confere(ts === r.svg, 'membro comprido: o editor desenha igual ao núcleo');
+    const escrito = (r.svg.match(/<text[^>]*>\+ pagar[^<]*/) || [''])[0].replace(/<text[^>]*>/, '');
+    confere(escrito.length === 52 && escrito.endsWith('…): logico'), 'membro comprido: aparece o nome e o tipo devolvido', escrito);
+    confere(r.svg.includes('observacaoDoCaixa: texto): logico</title>'), 'membro comprido: o texto inteiro fica na dica');
+  }
   // banco: todos os 14 saem
   for (const t of TIPOS) {
     const r = g.umlGerar({ arquivos: { 'banco.gandr': banco } }, t.id, '', '');
@@ -296,8 +306,8 @@ const banco = readFileSync(join(web, 'dist', 'exemplos', 'poo', 'banco.gandr'), 
     botoesMais[0].click();
     await espera(60);
     const campo = doc.activeElement;
-    confere(campo && campo.tagName === 'INPUT', 'pôr um atributo leva o foco para a linha nova', campo?.tagName);
-    if (campo?.tagName === 'INPUT') await escrever(campo, '- nome: texto');
+    confere(campo && campo.tagName === 'TEXTAREA', 'pôr um atributo leva o foco para a linha nova', campo?.tagName);
+    if (campo?.tagName === 'TEXTAREA') await escrever(campo, '- nome: texto');
     confere(elemento(c2.id)?.textContent.includes('- nome: texto'), 'o atributo aparece na caixa', elemento(c2.id)?.textContent);
   }
   void linhas;

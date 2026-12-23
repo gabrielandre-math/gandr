@@ -65,7 +65,7 @@ export function Testes() {
             <pre className="bloco-codigo">{`importar { teste, afirmar } de testes;
 importar { dobro } de "contas";
 
-teste("o dobro de 21", função() {
+teste("o dobro de 21", funcao() {
     afirmar.igual(dobro(21), 42);
 });`}</pre>
             <Botao id="btCriarTeste" variante="secundario" disabled={emExercicio} onClick={c.criarArquivoDeTeste}>

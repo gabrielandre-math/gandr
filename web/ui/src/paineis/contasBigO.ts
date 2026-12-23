@@ -190,7 +190,7 @@ export function geradorDeExemplo(nome: string, parametros: { nome: string; tipo:
   const cabeca = [
     `// Devolve a entrada de ${nome} para o tamanho n.`,
     '// ordem vem como "aleatória", "ordenada" ou "invertida".',
-    `função ${gerador}(n: inteiro, ordem: texto) {`,
+    `funcao ${gerador}(n: inteiro, ordem: texto) {`,
   ];
   const tipo = (t: string) => t.replace(/\s/g, '');
   const conhecidos = parametros.length > 0 && parametros.every((p) => tipo(p.tipo) === 'inteiro[]' || tipo(p.tipo) === 'inteiro');
@@ -204,15 +204,15 @@ export function geradorDeExemplo(nome: string, parametros: { nome: string; tipo:
       corpo.push(`    var ${p.nome}: inteiro[] = [];`);
       if (primeiroVetor) {
         corpo.push(
-          '    para i de 0 até n - 1 {',
+          '    para i de 0 ate n - 1 {',
           `        se ordem == "ordenada" { ${p.nome}.adicionar(i); }`,
-          `        senão se ordem == "invertida" { ${p.nome}.adicionar(n - i); }`,
-          `        senão { ${p.nome}.adicionar((i * 7919) % n); }`,
+          `        senao se ordem == "invertida" { ${p.nome}.adicionar(n - i); }`,
+          `        senao { ${p.nome}.adicionar((i * 7919) % n); }`,
           '    }',
         );
         primeiroVetor = false;
       } else {
-        corpo.push(`    para i de 0 até n - 1 { ${p.nome}.adicionar(0); }`);
+        corpo.push(`    para i de 0 ate n - 1 { ${p.nome}.adicionar(0); }`);
       }
       return p.nome;
     }

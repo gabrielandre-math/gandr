@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useEstado, ABAS, type Aba } from '../estado';
 import * as c from '../controle';
 import { Saida } from './Saida';
@@ -12,6 +14,7 @@ import { Terminal } from './Terminal';
 import { Testes } from './Testes';
 import { Exercicio } from './Exercicio';
 import { Protecao } from './comum';
+import { Botao, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem } from '../componentes/ui';
 
 const ROTULOS: Record<Aba, string> = {
   Saida: 'Saída',
@@ -64,6 +67,28 @@ export function Paineis() {
   const visiveis = ABAS.filter((a) => a !== 'Exercicio' || exercicio);
   const atual = visiveis.includes(painel) ? painel : 'Saida';
 
+  // Quando as abas não cabem na largura do painel, um menu no fim da faixa
+  // mostra todas, e a aba aberta rola até aparecer.
+  const faixa = useRef<HTMLDivElement>(null);
+  const [cortada, setCortada] = useState(false);
+  useLayoutEffect(() => {
+    const el = faixa.current;
+    if (!el) return;
+    const medir = () => {
+      // com o menu na tela sobra menos lugar: a conta é sempre pela faixa inteira
+      const total = el.parentElement!.clientWidth;
+      setCortada([...el.children].reduce((s, f) => s + (f as HTMLElement).offsetWidth + 2, 10) > total);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el.parentElement!);
+    for (const f of el.children) ro.observe(f);
+    return () => ro.disconnect();
+  }, [visiveis.length]);
+  useLayoutEffect(() => {
+    faixa.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [atual, cortada]);
+
   const teclas = (e: React.KeyboardEvent, a: Aba) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const i = visiveis.indexOf(a);
@@ -77,7 +102,8 @@ export function Paineis() {
   return (
     <section className="paineis" aria-label="Painéis">
       <LayoutGroup id="paineis">
-        <div className="abas-paineis" role="tablist" aria-label="Painéis">
+        <div className="faixa-paineis">
+        <div className={`abas-paineis ${cortada ? 'cortada' : ''}`} role="tablist" aria-label="Painéis" ref={faixa}>
           {visiveis.map((a) => {
             const ativa = a === atual;
             return (
@@ -99,6 +125,23 @@ export function Paineis() {
               </button>
             );
           })}
+        </div>
+        {cortada && (
+          <MenuRaiz>
+            <Dica texto="Todos os painéis">
+              <MenuGatilho asChild>
+                <Botao variante="fantasma" className="bt-icone mais-paineis" id="btMaisPaineis" aria-label="Todos os painéis" icone={<ChevronDown size={16} />} />
+              </MenuGatilho>
+            </Dica>
+            <MenuConteudo alinhar="end">
+              {visiveis.map((a) => (
+                <MenuItem key={a} icone={a === atual ? <Check size={14} /> : null} aoEscolher={() => c.mostrarAba(a)}>
+                  {ROTULOS[a]}
+                </MenuItem>
+              ))}
+            </MenuConteudo>
+          </MenuRaiz>
+        )}
         </div>
       </LayoutGroup>
       <div className="corpo-painel">

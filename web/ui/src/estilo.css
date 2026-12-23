@@ -610,6 +610,30 @@ code {
     display: none;
   }
 }
+@media (max-width: 640px) {
+  #btAprender .bt-texto,
+  #btExemplos .bt-texto {
+    display: none;
+  }
+  .topo {
+    gap: 4px;
+    padding: 8px;
+  }
+  .topo-esq,
+  .topo-dir {
+    gap: 2px;
+  }
+  .topo-dir {
+    flex: none;
+  }
+}
+/* no telefone estes ficam no menu Mais */
+@media (max-width: 520px) {
+  #btFormatar,
+  #btCompartilhar {
+    display: none;
+  }
+}
 
 /* ===== botões ============================================================================== */
 
@@ -1256,10 +1280,11 @@ kbd,
 .cm-gutter-lint .cm-gutterElement {
   padding: 0;
 }
-.cm-lint-marker {
+.cm-editor .cm-gutter-lint .cm-lint-marker {
   width: 8px;
   height: 8px;
-  margin-top: 0.55em;
+  /* no meio da primeira linha */
+  margin-top: 0.46em;
   border-radius: 50%;
   content: none !important;
 }
@@ -2142,16 +2167,30 @@ kbd,
 
 /* ===== painéis ============================================================================= */
 
+.faixa-paineis {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--borda);
+  background: var(--superficie-2);
+  flex: none;
+}
 .abas-paineis {
   position: relative;
   display: flex;
   gap: 2px;
   padding: 6px;
-  border-bottom: 1px solid var(--borda);
-  background: var(--superficie-2);
   overflow-x: auto;
   scrollbar-width: none;
+  flex: 1;
+  min-width: 0;
+}
+.abas-paineis.cortada {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+}
+.mais-paineis {
   flex: none;
+  margin-right: 6px;
 }
 .aba-painel {
   position: relative;
@@ -3162,13 +3201,18 @@ kbd,
 .painel-memoria {
   padding: 0;
 }
+/* a coluna rola: nada nela encolhe por cima do vizinho */
+.painel-memoria > * {
+  flex: none;
+}
 .linha-tempo {
   position: sticky;
   top: 0;
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 2px 12px;
   padding: 8px 14px 8px 8px;
   border-bottom: 1px solid var(--borda);
   background: color-mix(in srgb, var(--superficie) 92%, transparent);
@@ -3329,6 +3373,7 @@ kbd,
 }
 .linha-quadro,
 .id-caixa {
+  white-space: nowrap;
   margin-left: auto;
   font-size: 11px;
   color: var(--texto-3);
@@ -3474,12 +3519,16 @@ kbd,
   fill: none;
   stroke: color-mix(in srgb, var(--verde) 70%, var(--texto-3));
   stroke-width: 1.6;
-  transition: stroke 0.15s, stroke-width 0.15s, opacity 0.15s;
+  /* a linha passa por cima dos quadros: clara o bastante para se ler o que está embaixo */
+  stroke-opacity: 0.55;
+  transition: stroke 0.15s, stroke-width 0.15s, stroke-opacity 0.15s, opacity 0.15s;
 }
 .seta.mudou {
+  stroke-opacity: 1;
   stroke: var(--aviso);
 }
 .seta.realce {
+  stroke-opacity: 1;
   stroke: var(--verde);
   stroke-width: 2.4;
 }
@@ -3924,6 +3973,13 @@ textarea.insp-entrada {
   line-height: 1.45;
   resize: vertical;
 }
+textarea.insp-membro {
+  min-height: 28px;
+  padding: 4px 8px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  resize: none;
+}
 .insp-entrada:focus {
   border-color: var(--verde);
   box-shadow: 0 0 0 3px var(--verde-suave);
@@ -4322,6 +4378,9 @@ textarea.insp-entrada {
 .filtro:focus-within {
   border-color: var(--verde);
   box-shadow: 0 0 0 3px var(--verde-suave);
+}
+.painel-testes .cabeca-painel {
+  flex-wrap: wrap;
 }
 .filtro input {
   border: 0;
@@ -5119,6 +5178,13 @@ textarea.insp-entrada {
   background: var(--superficie);
   color: var(--texto);
   box-shadow: var(--sombra-3);
+}
+
+/* a caixa do erro e a pergunta do leia() ficam no canto de baixo, à direita:
+   com uma delas na tela, o aviso sai do caminho */
+body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-position='right'] {
+  right: auto;
+  left: 24px;
 }
 
 /* ===== movimento reduzido ================================================================== */
@@ -6042,6 +6108,11 @@ textarea.insp-entrada {
 .bigo-tabela td:first-child {
   text-align: left;
   padding-left: 0;
+}
+.bigo-ajustes th:not(:first-child) {
+  white-space: normal;
+  vertical-align: bottom;
+  max-width: 11em;
 }
 .bigo-funcoes h3 {
   margin: 0 0 4px;
@@ -7586,4 +7657,16 @@ button.ir-teste:hover {
   font-size: 11.5px;
   background: var(--superficie-2);
   border-block: 1px solid var(--borda);
+}
+
+/* `código` no meio de uma mensagem: só a fonte muda, sem caixa em volta */
+.trecho-codigo,
+.cm-msg-linha code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--mono);
+  font-size: 0.95em;
+  font-weight: 600;
 }

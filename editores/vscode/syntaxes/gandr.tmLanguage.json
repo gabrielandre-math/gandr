@@ -440,11 +440,11 @@
         },
         {
           "name": "keyword.control.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:se|senão|senao|então|entao|fimse|enquanto|fimenquanto|fazer|faça|faca|repita|repetir|até|ate|para|fimpara|cada|passo|escolha|escolher|fimescolha|caso|padrão|padrao|outrocaso|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao|aguardar|produzir|tarefa|paralelo)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:se|senão|senao|então|entao|fimse|enquanto|fimenquanto|fazer|faça|faca|repita|repetir|até|ate|para|fimpara|cada|passo|escolha|escolher|fimescolha|caso|padrão|padrao|outrocaso|sustar|continua|continuar|retorna|retornar|tente|tentar|pegue|pegar|finalmente|falhar|tendo|asserção|assercao|aguardar|produzir|tarefa|paralelo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.control.import.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:importar|exportar|como|tudo)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:importar|exportar|como|tudo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.control.import.gandr",
@@ -452,39 +452,39 @@
         },
         {
           "name": "storage.type.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:var|variável|variavel|const|constante|fixo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.type.function.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:função|funcao|construtor|operador|obter|definir)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:função|funcao|construtor|operador|obter|definir)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.type.class.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla|módulo|modulo)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:classe|interface|enumeração|enumeracao|registro|extensão|extensao|mescla|módulo|modulo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "storage.modifier.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:público|publico|privado|protegido|estático|estatico|abstrata|abstrato|final|estrangeira|herda|implementa|assíncrona|assincrona|substituir|padrão|padrao)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:público|publico|privado|protegido|estático|estatico|abstrata|abstrato|final|estrangeira|herda|implementa|assíncrona|assincrona|substituir|padrão|padrao)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.operator.word.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:e|ou|não|nao|em|contém|contem|é|novo|tipo\\s+de)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:e|ou|não|nao|em|contém|contem|é|novo|tipo\\s+de)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "constant.language.boolean.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:verdadeiro|falso)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:verdadeiro|falso)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "constant.language.null.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:nulo)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:nulo)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "variable.language.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:isto|super)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:isto|super)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "support.type.primitive.gandr",
-          "match": "(?<![\\p{L}\\p{M}\\p{N}_])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca|int|long|short|byte|sbyte|ushort|uint|float|double)(?![\\p{L}\\p{M}\\p{N}_])"
+          "match": "(?<![\\p{L}\\p{M}\\p{N}_.])(?:inteiro|inteiroGrande|longo|real|número|numero|decimal|lógico|logico|caractere|texto|vetor|dicionário|dicionario|conjunto|intervalo|qualquer|vazio|nunca|int|long|short|byte|sbyte|ushort|uint|float|double)(?![\\p{L}\\p{M}\\p{N}_])"
         },
         {
           "name": "keyword.other.reserved.gandr",

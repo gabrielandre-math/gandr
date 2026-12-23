@@ -45,6 +45,18 @@ function arquivosDoNucleo(): Plugin {
   };
 }
 
+/** O CodeMirror escreve o tema dele com uma classe gerada na frente (`.x1 .cm-activeLine`), que vence um
+ *  `.cm-activeLine` da nossa folha. Cada regra `.cm-` daqui ganha peso para valer sempre, na mesma ordem
+ *  entre elas. `:root` repetido, e não `:is(#id)`, por causa dos WebKit antigos. */
+const PESO = ':root'.repeat(6);
+const estiloDoEditor = {
+  postcssPlugin: 'gandr-estilo-do-editor',
+  Rule(regra: { selectors: string[] }) {
+    if (!regra.selectors.some((s) => s.includes('.cm-') && !s.startsWith(PESO))) return;
+    regra.selectors = regra.selectors.map((s) => (!s.includes('.cm-') || s.startsWith(PESO) ? s : s.startsWith('[data-') ? PESO + s : `${PESO} ${s}`));
+  },
+};
+
 // Duas montagens na mesma pasta: o editor (index.html, app.js, estilo.css) e, com `--mode painel`, o
 // painel do professor e a entrada das turmas (painel.html e turmas.html, com painel.js, turmas.js e um
 // painel.css só). Separadas, o código do editor fica todo no app.js, sem um pedaço comum com o painel.
@@ -54,6 +66,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [react(), arquivosDoNucleo()],
     publicDir: false,
+    css: { postcss: { plugins: [estiloDoEditor] } },
     server: {
       headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
       // o Aprender lê docs/aprender e docs/livro no `npm run dev`

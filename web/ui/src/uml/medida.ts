@@ -25,10 +25,23 @@ export function larguraTexto(s: string, tamanho: number): number {
 
 export const alturaCabeca = (estereotipo: boolean) => (estereotipo ? 48 : 34);
 
+const LETRAS = 52;
+
+/** O membro como sai no desenho (membro_curto do núcleo): um comprido perde o fim dos parâmetros,
+ *  e não o nome nem o tipo devolvido. O texto inteiro fica na dica e no inspetor. */
+export function membroCurto(t: string): string {
+  const c = [...t];
+  if (c.length <= LETRAS) return t;
+  const fim = c.lastIndexOf(')');
+  const cauda = fim >= 0 && c.length - fim < LETRAS / 2 ? c.slice(fim).join('') : '';
+  const cabe = LETRAS - 1 - [...cauda].length;
+  return `${c.slice(0, cabe).join('').trimEnd()}…${cauda}`;
+}
+
 export function larguraCaixa(nome: string, estereotipo: string | null | undefined, secoes: Linha[][]): number {
   let w = larguraTexto(nome, TAMANHO) + 8;
   if (estereotipo) w = Math.max(w, larguraTexto(`«${estereotipo}»`, 11));
-  for (const s of secoes) for (const l of s) w = Math.max(w, larguraTexto(l.texto, TAMANHO));
+  for (const s of secoes) for (const l of s) w = Math.max(w, larguraTexto(membroCurto(l.texto), TAMANHO));
   return Math.ceil(Math.max(w + 2 * FOLGA_H, 96));
 }
 

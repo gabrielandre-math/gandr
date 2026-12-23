@@ -2,7 +2,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CircleAlert, TriangleAlert, Info, Check, X } from 'lucide-react';
 import { useEstado, definir, type Diagnostico } from '../estado';
 import * as c from '../controle';
-import { Vazio } from './comum';
+import { ComCodigo, Vazio } from './comum';
 import { BotaoIa, RespostaIa } from './RespostaIa';
 
 const ICONE = { erro: CircleAlert, aviso: TriangleAlert, dica: Info };
@@ -88,9 +88,9 @@ export function Problemas() {
                     >
                       <Icone size={15} className="icone-sev" />
                       <span className="problema-corpo">
-                        <span className="msg">{d.mensagem}</span>
+                        <span className="msg"><ComCodigo texto={d.mensagem} /></span>
                         <span className="lugar">{lugar}, {d.codigo}</span>
-                        {(d.sugestao || d.explicacao) && <span className="sug">{d.sugestao ? `sugestão: ${d.sugestao}` : d.explicacao}</span>}
+                        {(d.sugestao || d.explicacao) && <span className="sug"><ComCodigo texto={d.sugestao ? `sugestão: ${d.sugestao}` : d.explicacao!} /></span>}
                       </span>
                     </button>
                     {/^[EWD]\d{4}$/.test(d.codigo) && (

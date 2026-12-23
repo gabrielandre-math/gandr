@@ -34,7 +34,14 @@ function Janela({ aberta, aoFechar, titulo, descricao, largura = 'm', id, childr
     <D.Root open={aberta} onOpenChange={(v) => !v && aoFechar()}>
       <D.Portal>
         <D.Overlay className="fundo-janela" />
-        <D.Content className={`janela janela-${largura}`} id={id} aria-describedby={descricao ? undefined : undefined}>
+        <D.Content className={`janela janela-${largura}`} id={id} aria-describedby={descricao ? undefined : undefined}
+          // sem um campo com foco próprio, o foco fica na janela: no botão Fechar ele abriria
+          // a dica dele, e o primeiro Esc fecharia só a dica
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+        >
           <header className="cabeca-janela">
             <D.Title className="titulo-janela">{titulo}</D.Title>
             <D.Close asChild>

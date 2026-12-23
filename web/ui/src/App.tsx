@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { Toaster } from 'sonner';
@@ -30,7 +30,8 @@ function useAtalhos() {
       const k = e.key.toLowerCase();
       if (mod && k === 'k') {
         e.preventDefault();
-        definir({ paleta: !ler().paleta });
+        // por cima de um diálogo a paleta ficaria empilhada nele
+        if (ler().paleta || (!ler().dialogo && !ler().confirmacao)) definir({ paleta: !ler().paleta });
         return;
       }
       if (ler().dialogo || ler().confirmacao || ler().paleta || ler().simbolos) return;
@@ -85,7 +86,7 @@ function useAtalhos() {
         const n = ler().rastro!.total;
         if (e.key === 'ArrowRight') c.andarPasso(1);
         else if (e.key === 'ArrowLeft') c.andarPasso(-1);
-        else if (e.key === 'Home') c.irParaPasso(0);
+        else if (e.key === 'Home') c.irParaPasso(ler().rastro?.primeiro ?? 0);
         else if (e.key === 'End') c.irParaPasso(n - 1);
         else if (e.key === ' ') c.alternarReproducao();
         else return;
@@ -155,9 +156,17 @@ function useAbertura() {
   }, []);
 }
 
+const ESTREITA = window.matchMedia('(max-width: 860px)');
+
 function useLargura() {
-  const s = typeof window !== 'undefined' ? window.matchMedia('(max-width: 860px)') : null;
-  return s?.matches ?? false;
+  // avisa quando a janela passa do limite: sem isso o editor só empilhava ao redesenhar por outro motivo
+  return useSyncExternalStore(
+    (avisar) => {
+      ESTREITA.addEventListener('change', avisar);
+      return () => ESTREITA.removeEventListener('change', avisar);
+    },
+    () => ESTREITA.matches,
+  );
 }
 
 export function App() {

@@ -26,6 +26,15 @@ export function Vazio({ icone, titulo, children }: { icone: ReactNode; titulo: s
   );
 }
 
+/** Texto com `trechos de código` entre crases virando <code>, sem as crases. */
+export function ComCodigo({ texto }: { texto: string }) {
+  return (
+    <>
+      {texto.split(/(`[^`]+`)/).map((p, i) => (/^`[^`]+`$/.test(p) ? <code key={i} className="trecho-codigo">{p.slice(1, -1)}</code> : p))}
+    </>
+  );
+}
+
 export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
   if (caixa.tipo === 'compilacao') {
     const erros = caixa.erros.filter((d) => d.severidade === 'erro');
@@ -39,7 +48,7 @@ export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
           {erros.slice(0, 5).map((d, i) => (
             <li key={i}>
               {d.linha ? <><LinkLinha linha={d.linha} coluna={d.coluna} arquivo={d.arquivo} />: </> : null}
-              {d.mensagem} <span className="codigo-erro">{d.codigo}</span>
+              <ComCodigo texto={d.mensagem} /> <span className="codigo-erro">{d.codigo}</span>
             </li>
           ))}
         </ul>
@@ -57,11 +66,11 @@ export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
     <motion.div className="caixa-erro" role="alert" initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 30 }}>
       <div className="titulo-erro">
         <CircleAlert size={15} />
-        {caixa.titulo || `erro ${e.codigo}: ${e.mensagem}`}
+        <span><ComCodigo texto={caixa.titulo || `erro ${e.codigo}: ${e.mensagem}`} /></span>
       </div>
       {e.linha ? <p>O programa parou na <LinkLinha linha={e.linha} coluna={e.coluna} arquivo={e.arquivo} />.</p> : null}
-      {d?.explicacao && <p>{d.explicacao}</p>}
-      {d?.sugestao && <p className="sugestao"><Lightbulb size={13} /> Sugestão: {d.sugestao}</p>}
+      {d?.explicacao && <p><ComCodigo texto={d.explicacao} /></p>}
+      {d?.sugestao && <p className="sugestao"><Lightbulb size={13} /> <span>Sugestão: <ComCodigo texto={d.sugestao} /></span></p>}
       {d?.pilha && d.pilha.length > 1 && (
         <p className="pilha-chamadas">
           Chamadas:{' '}

@@ -109,6 +109,8 @@ function codigo(stream: StringStream, s: EstadoLexico) {
   if (m) {
     const palavra = m[0];
     const chave = semAcentos(palavra);
+    // depois do ponto é um membro, mesmo com nome de palavra da linguagem: `fila.contem(3)`
+    if (/(?:^|[^.])\.$/.test(stream.string.slice(0, stream.start))) return stream.match(/^ *\(/, false) ? 'function' : 'variableName';
     if (palavra === 'é' || PALAVRAS.has(chave)) {
       if (!emInterpolacao) recuoDePalavra(stream, s, chave);
       return 'keyword';

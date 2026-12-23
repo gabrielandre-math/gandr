@@ -115,7 +115,7 @@ function Fora({ titulo, texto, children }: { titulo: string; texto?: ReactNode; 
 
 const CODIGO = `var n = leia.inteiro();
 var soma = 0;
-para i de 1 até n {
+para i de 1 ate n {
     soma += leia.inteiro();
 }
 escreva(soma);`;

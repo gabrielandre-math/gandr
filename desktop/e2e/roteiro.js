@@ -317,6 +317,22 @@
     const linhaAtual = await esperar(() => (linhaDoPasso() === 10 ? 10 : 0), 3000, 'o destaque na linha marcada').catch(() => linhaDoPasso());
     confere(linhaAtual === 10, `F8 parou na linha marcada (linha ${linhaAtual})`);
     await capturar('14-linha-marcada');
+    // Um passo não entra na biblioteca: l.inverter() conta como um só, e a memória diz o efeito.
+    $('#abaMemoria').click();
+    teclar('Home');
+    const doAluno = [];
+    for (let i = 0; i < 40; i++) {
+      await esperar(() => /, linha \d+$/.test($('#mRotulo').textContent) || /^Fim/.test($('#mRotulo').textContent), 5000, 'o passo carregar');
+      const daBiblioteca = [...document.querySelectorAll('#mPilha .linha-quadro')].filter((e) => !e.textContent.startsWith('linha'));
+      doAluno.push({ fora: daBiblioteca.length === 0, frase: $('#mExplicacao').textContent });
+      if (/^Fim/.test($('#mRotulo').textContent)) break;
+      const antes = $('#mRotulo').textContent;
+      $('#mAvancar').click();
+      await esperar(() => $('#mRotulo').textContent !== antes && !document.querySelector('#mExplicacao.carregando'), 5000, 'o próximo passo');
+      await dormir(200);
+    }
+    confere(doAluno.every((p) => p.fora), 'o próximo passo nunca para dentro da biblioteca');
+    confere(doAluno.some((p) => /l agora vale/.test(p.frase)), 'a memória diz o que a chamada à biblioteca mudou', doAluno.map((p) => p.frase).join(' | ').slice(0, 400));
     $('#abaMesa').click();
     // Os passos de dentro da biblioteca não viram linhas: o efeito de cada
     // operação aparece na linha do aluno que a chamou.

@@ -10,7 +10,7 @@ import { Botao } from '../componentes/ui';
 import { LinhaDoTempo } from '../componentes/LinhaDoTempo';
 import { Estruturas } from './Estruturas';
 import { Observacao } from './Observacao';
-import { Vazio } from './comum';
+import { ComCodigo, Vazio } from './comum';
 
 type Valor = any;
 const ehRef = (v: Valor) => v && typeof v === 'object' && v.ref !== undefined && v.ref !== null;
@@ -46,7 +46,7 @@ function mapaDoPasso(p: any) {
   return m;
 }
 
-function Quadro({ titulo, linha, variaveis, montao, classe, prefixo, antes, passo }: { titulo: string; linha?: number; variaveis: any[]; montao: any; classe: string; prefixo: string; antes: Map<string, string> | null; passo: number }) {
+function Quadro({ titulo, linha, biblioteca, variaveis, montao, classe, prefixo, antes, passo }: { titulo: string; linha?: number; biblioteca?: string; variaveis: any[]; montao: any; classe: string; prefixo: string; antes: Map<string, string> | null; passo: number }) {
   return (
     <motion.section
       layout
@@ -58,7 +58,7 @@ function Quadro({ titulo, linha, variaveis, montao, classe, prefixo, antes, pass
     >
       <header className="cabecalho">
         <span className="nome-funcao">{titulo}</span>
-        {linha ? <span className="linha-quadro">linha {linha}</span> : null}
+        {biblioteca ? <span className="linha-quadro" title="Função da biblioteca">{biblioteca}</span> : linha ? <span className="linha-quadro">linha {linha}</span> : null}
       </header>
       {!variaveis.length ? (
         <div className="sem-variaveis">sem variáveis</div>
@@ -301,11 +301,11 @@ export function Memoria() {
 
   return (
     <div className="painel-memoria" id="memoriaConteudo">
-      <LinhaDoTempo prefixo="m" linha={!carregando ? p.linha : undefined} />
+      <LinhaDoTempo prefixo="m" linha={!carregando ? c.lugarDoPasso(p).linha : undefined} />
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.p key={p.passo ?? i} className={`explicacao-passo ${carregando ? 'carregando' : ''}`} id="mExplicacao" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
-          {p.explicacao || ' '}
+          <ComCodigo texto={p.explicacao || '\u00a0'} />
         </motion.p>
       </AnimatePresence>
       {aviso && (
@@ -331,6 +331,7 @@ export function Memoria() {
                   key={`${k}:${q.funcao}`}
                   titulo={k === 0 ? q.funcao : `${q.funcao}()`}
                   linha={q.linha}
+                  biblioteca={q.biblioteca}
                   variaveis={q.variaveis || []}
                   montao={montao}
                   classe={k === todos.length - 1 ? 'atual' : ''}
