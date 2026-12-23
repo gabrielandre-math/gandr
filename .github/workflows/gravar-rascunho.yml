@@ -1,0 +1,43 @@
+name: rascunho da animação
+on:
+  push:
+    branches: [readme-novo-5hnbz1]
+permissions:
+  contents: write
+jobs:
+  gravar:
+    if: "!contains(github.event.head_commit.message, 'quadros da')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: web/dist
+          key: dist-${{ hashFiles('crates/**', 'web/*.js', 'web/ui/src/**', 'web/ui/index.html') }}
+      - name: Montar
+        run: |
+          if [ ! -f web/dist/gandr.wasm ]; then
+            rustup update stable; rustup default stable; rustup target add wasm32-unknown-unknown
+            sh web/montar.sh --rapido
+          fi
+      - name: Gravar
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          mkdir -p rascunho
+          for t in claro escuro; do
+            (node assets/telas/gravar.mjs $t /tmp/q-$t > rascunho/$t.txt 2>&1 || true
+             python3 assets/telas/montar.py /tmp/q-$t rascunho/editor-$t.webp >> rascunho/$t.txt 2>&1 || true
+             cp /tmp/q-$t/erro.png rascunho/erro-$t.png 2>/dev/null || true) &
+          done; wait
+          python3 assets/telas/montar.py /tmp/q-claro /tmp/editor-claro.gif >> rascunho/claro.txt 2>&1 || true
+          cat rascunho/*.txt
+      - name: Devolver
+        run: |
+          git config user.name gabrielandre-math
+          git config user.email 60861872+gabrielandre-math@users.noreply.github.com
+          git checkout -B rascunho-animacao
+          git add -f rascunho && git commit -qm "quadros da animação" && git push -qf origin rascunho-animacao
