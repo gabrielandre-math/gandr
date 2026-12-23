@@ -89,7 +89,7 @@ export function Paleta() {
               </Command.Group>
               <Command.Group heading="Código">
                 <Item valor="encontrar usos referências onde é usado" icone={<Crosshair size={15} />} teclas={['Shift', 'F12']} onSelect={fazer(c.encontrarUsos)}>Encontrar os usos do nome sob o cursor</Item>
-                <Item valor="correções rápidas consertar lâmpada" icone={<Lightbulb size={15} />} teclas={['Alt', 'Enter']} onSelect={fazer(c.corrigirAqui)}>Correções da linha</Item>
+                <Item valor="correções rápidas consertar lâmpada" icone={<Lightbulb size={15} />} teclas={[ctrl, '.']} onSelect={fazer(c.corrigirAqui)}>Correções da linha</Item>
                 <Item valor="refatorar extrair variável constante método embutir inline mover parâmetro" icone={<Replace size={15} />} teclas={[ctrl, 'Alt', 'Shift', 'T']} onSelect={fazer(() => c.acoesAqui('refatorar'))}>Refatorar</Item>
                 <Item valor="envolver com se senão enquanto para tente pegue surround" icone={<Brackets size={15} />} teclas={[ctrl, 'Alt', 'T']} onSelect={fazer(() => c.acoesAqui('envolver'))}>Envolver a seleção com</Item>
                 <Item valor="gerar construtor paraTexto igualdade dispersão casos do escolha" icone={<Plus size={15} />} teclas={['Alt', 'Insert']} onSelect={fazer(() => c.acoesAqui('gerar'))}>Gerar código na classe</Item>

@@ -393,11 +393,14 @@ fn combina(esperado: &str, tipo: &str) -> u8 {
     if base == "texto" && t == "caractere" {
         return 1;
     }
+    if base.starts_with("funcao(") && t.starts_with("funcao(") {
+        return 1;
+    }
     0
 }
 
 /// Tipo do valor que o item dá: o do nome ou o retorno da função.
-fn tipo_do_item(j: &Json) -> Option<String> {
+fn tipo_do_item(j: &Json, funcao: bool) -> Option<String> {
     let k = j.obter("kind").and_then(Json::inteiro)?;
     let r = j.obter("label").and_then(Json::texto)?;
     match r {
@@ -407,6 +410,8 @@ fn tipo_do_item(j: &Json) -> Option<String> {
     }
     let d = j.obter("detail").and_then(Json::texto)?;
     match k {
+        // a função do programa vale por ela mesma quando se espera uma função
+        3 if funcao && d.starts_with("funcao(") => Some(d.to_string()),
         2 | 3 => {
             let i = d.rfind("): ")?;
             Some(d[i + 3..].to_string())
@@ -428,11 +433,16 @@ pub fn pelo_tipo(itens: &mut [Json], esperado: Option<&str>) {
     let Some(e) = esperado else {
         return;
     };
+    let funcao = normal(e).starts_with("funcao(");
     for j in itens.iter_mut() {
+        if funcao && matches!(j.obter("kind").and_then(Json::inteiro), Some(2 | 3)) {
+            // o editor escreve só o nome, sem os parênteses da chamada
+            j.inserir("gandr", Json::objeto().com("semChamada", true));
+        }
         if categoria(j) >= IMPORTAR {
             continue;
         }
-        let Some(t) = tipo_do_item(j) else {
+        let Some(t) = tipo_do_item(j, funcao) else {
             continue;
         };
         let nota = combina(e, &t);
