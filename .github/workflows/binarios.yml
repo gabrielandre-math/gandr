@@ -22,6 +22,7 @@ jobs:
   compilar:
     name: ${{ matrix.alvo }}
     runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

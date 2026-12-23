@@ -27,7 +27,7 @@ jobs:
   montar:
     name: ${{ matrix.nome }}
     runs-on: ${{ matrix.sistema }}
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

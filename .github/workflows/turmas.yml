@@ -54,6 +54,7 @@ jobs:
     name: ${{ matrix.pacote }}
     needs: editor
     runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -102,9 +103,10 @@ jobs:
         run: sh crates/gandr_turmas/pacote/conferir.sh target/pacote-turmas/${{ matrix.pacote }}
       - name: Uma aula inteira no navegador, pelo endereço da rede
         if: runner.os == 'Linux'
+        timeout-minutes: 15
         run: |
-          sudo apt-get update
-          sudo apt-get install -y webkit2gtk-driver xvfb
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y webkit2gtk-driver xvfb
           node web/testes/turmas-na-rede.mjs target/pacote-turmas/${{ matrix.pacote }}
       - uses: actions/upload-artifact@v4
         with:
