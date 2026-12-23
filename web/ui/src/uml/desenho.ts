@@ -4,7 +4,7 @@
 // <style> com as cores resolvidas na hora de baixar.
 import type { Diagrama, Ligacao, No } from './modelo';
 import { limites } from './modelo';
-import { larguraTexto, alturaCabeca, ALTURA_LINHA, CABECA_VIDA } from './medida';
+import { larguraTexto, membroCurto, alturaCabeca, ALTURA_LINHA, CABECA_VIDA } from './medida';
 
 type P = [number, number];
 type Ret = [number, number, number, number];
@@ -117,7 +117,10 @@ function cabecaESecoes(s: Saida, n: No, yCabeca: number) {
       let c = 'uml-texto';
       if (l.sublinhado) c += ' uml-sublinhado';
       if (l.italico) c += ' uml-italico';
-      s.texto(n.x + 12, ly + 13, l.texto, c, 'start');
+      const curto = membroCurto(l.texto);
+      if (curto !== l.texto) s.s += `<g><title>${xml(l.texto)}</title>`;
+      s.texto(n.x + 12, ly + 13, curto, c, 'start');
+      if (curto !== l.texto) s.s += '</g>';
       ly += ALTURA_LINHA;
     }
     y += sec.length ? 10 + sec.length * ALTURA_LINHA : 12;

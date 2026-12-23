@@ -1134,13 +1134,16 @@ function passoFinal(r: Gravacao, ultimo: any) {
   if (r.erro) fatos.push(`o programa parou com o erro ${r.erro.codigo}: ${r.erro.mensagem}`);
   else if (r.truncado) fatos.push('a gravação parou aqui (passos demais), mas o programa continuou até o fim');
   else fatos.push('o programa terminou');
+  const lugar = lugarDoPasso(ultimo);
   return {
     ...ultimo,
     fim: true,
     passo: (ultimo.passo ?? 0) + 1,
-    linha: r.erro && r.erro.linha ? r.erro.linha : ultimo.linha,
+    linha: r.erro && r.erro.linha ? r.erro.linha : lugar.linha,
+    arquivo: r.erro?.arquivo || lugar.arquivo,
+    biblioteca: undefined,
     saida: r.saida || '',
-    explicacao: `linha ${ultimo.linha}: ${fatos.join('; ')}`,
+    explicacao: `linha ${lugar.linha}: ${fatos.join('; ')}`,
   };
 }
 
@@ -1172,6 +1175,19 @@ function passoGuardado(k: number): any | undefined {
   return guardados.get(k);
 }
 
+/** O passo com que `k` se compara: o anterior ou, depois de uma chamada à biblioteca, o último do aluno. */
+function passoAntesDe(k: number): number {
+  const p = guardados.get(k);
+  return p && !p.biblioteca && typeof p.anterior === 'number' ? p.anterior : k - 1;
+}
+
+/** Onde o passo está no projeto. Dentro da biblioteca, que não é um arquivo do aluno, vale a linha que a chamou. */
+export function lugarDoPasso(p: any): { linha: number; arquivo: string } {
+  if (!p.biblioteca) return { linha: p.linha, arquivo: p.arquivo };
+  const q = [...(p.quadros || [])].reverse().find((x: any) => !x.biblioteca);
+  return q ? { linha: q.linha, arquivo: q.arquivo } : { linha: 0, arquivo: '' };
+}
+
 function gravacaoPerdida() {
   pararReproducao();
   definir({ avisoRastro: 'A gravação foi descartada (o programa foi parado ou o editor recomeçou). Clique em Passo a passo de novo.' });
@@ -1188,6 +1204,8 @@ async function carregarPassos() {
       const k = ler().passo;
       const precisa = [k, k - 1].filter((x) => x >= 0 && x < r.gravados && !guardados.has(x));
       if (k === r.gravados && !guardados.has(k - 1)) precisa.push(k - 1);
+      const antes = passoAntesDe(k);
+      if (antes >= 0 && antes < r.gravados && !guardados.has(antes)) precisa.push(antes);
       if (!precisa.length) {
         mostrarPassoGuardado();
         return;
@@ -1218,11 +1236,12 @@ function mostrarPassoGuardado() {
   const n = ler().passo;
   const passo = passoGuardado(n);
   if (!passo) return;
-  definir({ passoVisto: passo, passoAntes: n > 0 ? passoGuardado(n - 1) ?? null : null });
+  definir({ passoVisto: passo, passoAntes: n > 0 ? passoGuardado(passo.fim ? n - 1 : passoAntesDe(n)) ?? null : null });
   if (ler().painel === 'Fluxo') void carregarFluxo();
-  if (passo.arquivo && passo.arquivo !== atual().ativo) abrirAba(passo.arquivo);
-  arquivoDestacado = passo.arquivo || atual().ativo;
-  if (!ler().avisoRastro.startsWith('O código mudou')) ed.destacarLinha(passo.linha || null);
+  const { linha, arquivo } = lugarDoPasso(passo);
+  if (arquivo && arquivo !== atual().ativo) abrirAba(arquivo);
+  arquivoDestacado = arquivo || atual().ativo;
+  if (!ler().avisoRastro.startsWith('O código mudou')) ed.destacarLinha(linha || null);
 }
 
 function limparMemoria() {
@@ -1257,11 +1276,11 @@ export async function passoAPasso() {
     const id = ++idGravacao;
     gravacao = { id, saida: r.saida, erro: r.erro, truncado: r.truncado };
     definir({
-      rastro: { id, total: gravados ? gravados + 1 : 0, saida: r.saida, erro: r.erro, truncado: r.truncado, gravados },
+      rastro: { id, total: gravados ? gravados + 1 : 0, primeiro: Number(r.primeiro) || 0, saida: r.saida, erro: r.erro, truncado: r.truncado, gravados },
       passo: 0,
       avisoRastro: r.truncado ? `Só os primeiros ${gravados.toLocaleString('pt-BR')} passos foram gravados. Para ver mais, diminua o programa ou a entrada.` : '',
     });
-    if (gravados) irParaPasso(0);
+    if (gravados) irParaPasso(Number(r.primeiro) || 0);
     else aviso('O programa não tem passos para mostrar.');
     definirRodando(false, `Gravados ${gravados.toLocaleString('pt-BR')} passos. Use as setas para andar no tempo.`);
     const painel = ler().painel;
@@ -1278,11 +1297,28 @@ export function irParaPasso(i: number) {
   if (!r || !r.total) return;
   const n = Math.max(0, Math.min(Math.round(i), r.total - 1));
   definir({ passo: n });
-  if (passoGuardado(n) && (n === 0 || passoGuardado(n - 1))) mostrarPassoGuardado();
+  if (passoGuardado(n) && (n === 0 || (passoGuardado(n - 1) && passoGuardado(passoAntesDe(n))))) mostrarPassoGuardado();
   else void carregarPassos();
 }
 
-export const andarPasso = (d: number) => irParaPasso(ler().passo + d);
+/**
+ * Anda `d` passos no código do aluno. Os passos de dentro da biblioteca
+ * escrita em Gandr (`fila.enfileirar(3)`) contam como um só: o código dela
+ * não está na tela. Arrastar a barra ainda para em qualquer passo.
+ */
+export function andarPasso(d: number) {
+  const r = ler().rastro;
+  let k = ler().passo;
+  if (!r) return;
+  for (let i = 0; i < Math.abs(d); i++) {
+    const p = guardados.get(d > 0 || k < r.gravados ? k : k - 1);
+    if (d > 0) k = p ? p.proximo ?? r.gravados : k + 1;
+    // o passo final não é de linha nenhuma: antes dele vem o último do aluno
+    else if (k >= r.gravados) k = p?.biblioteca ? p.anterior ?? r.primeiro : k - 1;
+    else k = p ? p.anterior ?? r.primeiro : k - 1;
+  }
+  irParaPasso(k);
+}
 
 let relogioReproducao: ReturnType<typeof setInterval> | undefined;
 export function pararReproducao() {
@@ -1300,7 +1336,7 @@ export function alternarReproducao() {
   if (ler().tocando) return pararReproducao();
   const r = ler().rastro;
   if (!r) return;
-  if (ler().passo >= r.total - 1) irParaPasso(0);
+  if (ler().passo >= r.total - 1) irParaPasso(r.primeiro);
   definir({ tocando: true });
   // a próxima parada é procurada uma vez, no começo; quem marca uma linha
   // durante a reprodução vê o efeito ao apertar Reproduzir de novo
@@ -2575,7 +2611,7 @@ export function alternarTema(e?: { clientX?: number; clientY?: number } | null) 
 const BOAS_VINDAS = `// Bem-vindo ao editor do Gandr! Tudo roda no seu navegador.
 // Executar (Ctrl+Enter) roda o programa; Passo a passo mostra a memória.
 
-função fatorial(n: inteiro): inteiro {
+funcao fatorial(n: inteiro): inteiro {
     se n <= 1 {
         retorna 1;
     }

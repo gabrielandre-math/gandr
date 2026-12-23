@@ -28,7 +28,7 @@ function confere(cond, mensagem, detalhe) {
 const css = readFileSync(join(web, 'dist', 'estilo.css'), 'utf8');
 // O cursor do editor é uma borda esquerda de propósito; fora ele, nenhuma.
 const barraBorda = (css.match(/[^{}]+\{[^}]*border-left[^;}]*var\(--(erro|aviso|dica|verde)\)[^}]*\}/g) || [])
-  .filter((regra) => !/^\s*\.cm-cursor\s*\{/.test(regra));
+  .filter((regra) => !/^\s*(?::root)* ?\.cm-cursor\s*\{/.test(regra));
 confere(barraBorda.length === 0, 'nenhuma borda esquerda colorida de erro, aviso, dica ou verde', barraBorda);
 const barraSombra = css.match(/box-shadow:\s*inset\s+[1-9]\d*px\s+0(\s+0)?\s+var\(--(erro|aviso|dica|verde)\)/g) || [];
 confere(barraSombra.length === 0, 'nenhuma sombra interna fazendo barra lateral colorida', barraSombra);

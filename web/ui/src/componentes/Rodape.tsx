@@ -4,11 +4,16 @@ import { CircleCheck, CircleAlert, TriangleAlert, Info, LoaderCircle } from 'luc
 import { useEstado } from '../estado';
 import * as c from '../controle';
 import { BotaoIa } from '../paineis/RespostaIa';
+import { ComCodigo } from '../paineis/comum';
 
 const ICONE = { erro: CircleAlert, aviso: TriangleAlert, dica: Info } as const;
 
 export function Rodape() {
-  const v = useEstado((s) => s.verificacao);
+  const verificacao = useEstado((s) => s.verificacao);
+  // o código pode estar certo e o programa ter parado com um erro (o mesmo que
+  // a aba Problemas conta): o rodapé não pode dizer "sem erros"
+  const parou = useEstado((s) => s.verificacao.tom === 'bom' && s.diagnosticos.some((d) => d.severidade === 'erro'));
+  const v = parou ? { texto: 'parou com um erro', tom: 'ruim' as const } : verificacao;
   const carga = useEstado((s) => s.carga);
   const problema = useEstado((s) => s.problemaDaLinha);
   const cursor = useEstado((s) => s.cursor);
@@ -39,7 +44,7 @@ export function Rodape() {
               title="Ver em Problemas"
             >
               <IconeProblema size={13} />
-              <span className="texto">{problema.mensagem}</span>
+              <span className="texto"><ComCodigo texto={problema.mensagem} /></span>
             </motion.button>
           )}
         </AnimatePresence>

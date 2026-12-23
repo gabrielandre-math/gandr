@@ -20,7 +20,7 @@ import { digitacao } from './digitacao';
 import { acoesDoEditor, aplicarEdicao, calhaDasCorrecoes, recursos, trocasDaEdicao, type ModoAcoes } from './recursos';
 import { acoesDoProjeto, projeto, type ModoHierarquia } from './projeto';
 import { ancorar, explicarNaSelecao, type Flutuante } from './selecao';
-import type { Diagnostico } from '../estado';
+import { ler, type Diagnostico } from '../estado';
 
 export interface Ganchos {
   aoMudar: (texto: string) => void;
@@ -292,7 +292,7 @@ class MensagemNaLinha extends WidgetType {
   toDOM() {
     const s = document.createElement('span');
     s.className = `cm-msg-linha ${this.m.severidade}`;
-    s.textContent = this.m.texto;
+    s.append(textoComCodigo(this.m.texto));
     return s;
   }
   ignoreEvent() {
@@ -431,6 +431,12 @@ function extensoes(): Extension[] {
     crosshairCursor(),
     highlightActiveLine(),
     highlightSelectionMatches(),
+    // Ctrl+Enter executa e F8 anda entre as paradas (App.tsx): aqui a tecla só
+    // não pode fazer também a ação do CodeMirror (abrir linha, ir ao próximo erro)
+    keymap.of([
+      { key: 'Mod-Enter', run: () => true, shift: () => true },
+      { key: 'F8', run: () => !!ler().rastro, shift: () => !!ler().rastro },
+    ]),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
     gandr(completarSemantico),
     semantica(),
@@ -468,11 +474,17 @@ export function novoEstado(texto: string) {
 
 export function montarEditor(pai: HTMLElement, g: Ganchos) {
   ganchos = g;
-  view = new EditorView({ parent: pai, state: novoEstado('') });
+  view = new EditorView({ parent: pai, state: aoDesmontar ?? novoEstado('') });
+  aoDesmontar = null;
   return view;
 }
 
+// a janela que fica estreita (ou larga) empilha os painéis e monta o editor de novo:
+// o texto, o cursor e o desfazer passam de um para o outro
+let aoDesmontar: EditorState | null = null;
+
 export function desmontarEditor() {
+  aoDesmontar = view?.state ?? null;
   view?.destroy();
   view = null;
 }

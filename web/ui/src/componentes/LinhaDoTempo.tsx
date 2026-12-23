@@ -29,9 +29,9 @@ export function LinhaDoTempo({ prefixo, linha }: { prefixo: string; linha?: numb
   return (
     <div className="linha-tempo">
       <div className="controles-tempo">
-        <BotaoIcone rotulo="Primeiro passo" teclas={['Home']} icone={<SkipBack size={15} />} onClick={() => c.irParaPasso(0)} disabled={i === 0} id={`${prefixo}Inicio`} />
-        <BotaoIcone rotulo={`Parada anterior (${dicaParada})`} teclas={['Shift', 'F8']} icone={<ChevronsLeft size={15} />} onClick={() => void c.irParaParada(true)} disabled={i === 0} id={`${prefixo}ParadaAntes`} />
-        <BotaoIcone rotulo="Passo anterior" teclas={['←']} icone={<StepBack size={15} />} onClick={() => c.andarPasso(-1)} disabled={i === 0} id={`${prefixo}Voltar`} />
+        <BotaoIcone rotulo="Primeiro passo" teclas={['Home']} icone={<SkipBack size={15} />} onClick={() => c.irParaPasso(rastro.primeiro)} disabled={i <= rastro.primeiro} id={`${prefixo}Inicio`} />
+        <BotaoIcone rotulo={`Parada anterior (${dicaParada})`} teclas={['Shift', 'F8']} icone={<ChevronsLeft size={15} />} onClick={() => void c.irParaParada(true)} disabled={i <= rastro.primeiro} id={`${prefixo}ParadaAntes`} />
+        <BotaoIcone rotulo="Passo anterior" teclas={['←']} icone={<StepBack size={15} />} onClick={() => c.andarPasso(-1)} disabled={i <= rastro.primeiro} id={`${prefixo}Voltar`} />
         <BotaoIcone
           rotulo={tocando ? 'Pausar' : 'Tocar os passos'}
           teclas={['Espaço']}

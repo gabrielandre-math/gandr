@@ -85,7 +85,7 @@ export function Paleta() {
                 {ia && <Item valor="explicar trecho selecionado ia" icone={<MessageCircleQuestion size={15} />} teclas={['Alt', 'E']} onSelect={fazer(c.explicarTrechoComIa)}>Explicar com IA o trecho selecionado</Item>}
                 {ia && emExercicio && <Item valor="dica exercício ia" icone={<MessageCircleQuestion size={15} />} onSelect={fazer(c.pedirDica)}>Pedir uma dica do exercício à IA</Item>}
                 <Item valor="compartilhar link" icone={<Share2 size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'compartilhar' } }))}>Compartilhar por link</Item>
-                <Item valor="traduzir python javascript" icone={<Languages size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'traducao' } }))}>Ver em Python ou JavaScript</Item>
+                <Item valor="traduzir python javascript java" icone={<Languages size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'traducao' } }))}>Ver em Python, JavaScript ou Java</Item>
               </Command.Group>
               <Command.Group heading="Código">
                 <Item valor="encontrar usos referências onde é usado" icone={<Crosshair size={15} />} teclas={['Shift', 'F12']} onSelect={fazer(c.encontrarUsos)}>Encontrar os usos do nome sob o cursor</Item>

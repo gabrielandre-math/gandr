@@ -147,7 +147,7 @@ export function Topo() {
         <MenuExemplos />
         <BotaoIcone rotulo="Formatar o código" teclas={['Shift', 'Alt', 'F']} icone={<WandSparkles size={16} />} id="btFormatar" onClick={c.formatar} disabled={!pronto} />
         <BotaoIcone rotulo="Compartilhar por link" icone={<Share2 size={16} />} id="btCompartilhar" onClick={() => definir({ dialogo: { tipo: 'compartilhar' } })} />
-        <BotaoIcone rotulo="Ver em Python ou JavaScript" icone={<Languages size={16} />} id="btVerTraducao" onClick={() => definir({ dialogo: { tipo: 'traducao' } })} disabled={!pronto} />
+        <BotaoIcone rotulo="Ver em Python, JavaScript ou Java" icone={<Languages size={16} />} id="btVerTraducao" onClick={() => definir({ dialogo: { tipo: 'traducao' } })} disabled={!pronto} />
         <button type="button" className="gatilho-paleta" onClick={() => definir({ paleta: true })} aria-label="Procurar comandos">
           <Search size={14} />
           <span>Comandos</span>
@@ -159,6 +159,9 @@ export function Topo() {
             <Botao variante="fantasma" className="bt-icone so-estreito" aria-label="Mais" icone={<Ellipsis size={16} />} />
           </MenuGatilho>
           <MenuConteudo alinhar="end">
+            <MenuItem icone={<WandSparkles size={15} />} aoEscolher={c.formatar}>Formatar o código</MenuItem>
+            <MenuItem icone={<Share2 size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'compartilhar' } })}>Compartilhar por link</MenuItem>
+            <MenuItem icone={<Languages size={15} />} aoEscolher={() => definir({ dialogo: { tipo: 'traducao' } })}>Ver em Python, JavaScript ou Java</MenuItem>
             <MenuItem icone={tema === 'escuro' ? <Sun size={15} /> : <Moon size={15} />} aoEscolher={c.alternarTema}>
               {tema === 'escuro' ? 'Tema claro' : 'Tema escuro'}
             </MenuItem>

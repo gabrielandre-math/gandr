@@ -1,7 +1,7 @@
 // Inspetor do editor UML: os campos do que está selecionado (nome, estereótipo, compartimentos,
 // operandos, multiplicidades...). Cada mudança passa por `mudar`, que guarda o desfazer; as
 // edições de texto seguidas no mesmo campo viram um passo só.
-import { useRef, type ReactNode, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type KeyboardEvent } from 'react';
 import type React from 'react';
 import { Plus, Trash2, Underline, Italic, ArrowLeftRight, Spline, LogOut } from 'lucide-react';
 import { BotaoIcone, Botao } from '../componentes/ui';
@@ -29,6 +29,19 @@ const MULTILINHA = new Set(['nota', 'acao', 'acao_chamada', 'envio', 'recepcao',
 const OPERACOES = new Set(['classe', 'interface', 'tipo_dado', 'enumeracao']);
 const SEM_NOME = new Set(['inicial', 'final', 'final_fluxo', 'barra', 'decisao', 'escolha', 'terminar', 'ativacao', 'porta']);
 const COM_ESTEREOTIPO = new Set(['classe', 'interface', 'enumeracao', 'tipo_dado', 'componente', 'pacote', 'artefato', 'no_implantacao', 'estereotipo', 'metaclasse', 'caso_uso', 'ator']);
+
+/** Um membro (`pagar(valor: real): logico`) numa linha que cresce: um comprido quebra em vez de ficar cortado.
+ *  Enter não quebra o texto, cria o próximo membro. */
+function CampoDeMembro({ value, ...resto }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = '0';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [value]);
+  return <textarea ref={ref} rows={1} value={value} {...resto} className="insp-entrada insp-membro" />;
+}
 
 function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
@@ -135,15 +148,15 @@ function InspetorNo({ d, n, mudar, refNome }: { d: Diagrama; n: No; mudar: Mudar
   const multilinha = MULTILINHA.has(n.forma);
 
   /** Enter numa linha cria a seguinte e põe o cursor nela. */
-  const aoTeclarLinha = (i: number, k: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+  const aoTeclarLinha = (i: number, k: number) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       mudarNo((m) => linhasDe(m, i).splice(k + 1, 0, { texto: '' }));
-      requestAnimationFrame(() => lista.current?.querySelector<HTMLInputElement>(`[data-linha="${i}:${k + 1}"]`)?.focus());
-    } else if (e.key === 'Backspace' && !(e.target as HTMLInputElement).value) {
+      requestAnimationFrame(() => lista.current?.querySelector<HTMLElement>(`[data-linha="${i}:${k + 1}"]`)?.focus());
+    } else if (e.key === 'Backspace' && !(e.target as HTMLTextAreaElement).value) {
       e.preventDefault();
       mudarNo((m) => linhasDe(m, i).splice(k, 1));
-      requestAnimationFrame(() => lista.current?.querySelector<HTMLInputElement>(`[data-linha="${i}:${Math.max(k - 1, 0)}"]`)?.focus());
+      requestAnimationFrame(() => lista.current?.querySelector<HTMLElement>(`[data-linha="${i}:${Math.max(k - 1, 0)}"]`)?.focus());
     }
   };
 
@@ -214,18 +227,17 @@ function InspetorNo({ d, n, mudar, refNome }: { d: Diagrama; n: No; mudar: Mudar
               <BotaoIcone rotulo={`Nova linha em ${titulo.toLowerCase()}`} tamanho="p" icone={<Plus size={14} />} onClick={() => {
                 const k = (n.secoes[i] ?? []).length;
                 mudarNo((m) => linhasDe(m, i).push({ texto: '' }));
-                requestAnimationFrame(() => lista.current?.querySelector<HTMLInputElement>(`[data-linha="${i}:${k}"]`)?.focus());
+                requestAnimationFrame(() => lista.current?.querySelector<HTMLElement>(`[data-linha="${i}:${k}"]`)?.focus());
               }} />
             </div>
             {(n.secoes[i] ?? []).map((linha, k) => (
               <div className="insp-linha" key={k}>
-                <input
-                  className="insp-entrada"
+                <CampoDeMembro
                   data-linha={`${i}:${k}`}
                   value={linha.texto}
                   spellCheck={false}
                   placeholder={n.forma === 'fragmento' ? '[condição]' : ''}
-                  onChange={(e) => { const v = e.target.value; mudarNo((m) => { linhasDe(m, i)[k]!.texto = v; }, `linha:${n.id}:${i}:${k}`); }}
+                  onChange={(e) => { const v = e.target.value.replace(/\n/g, ' '); mudarNo((m) => { linhasDe(m, i)[k]!.texto = v; }, `linha:${n.id}:${i}:${k}`); }}
                   onKeyDown={aoTeclarLinha(i, k)}
                 />
                 {OPERACOES.has(n.forma) && (

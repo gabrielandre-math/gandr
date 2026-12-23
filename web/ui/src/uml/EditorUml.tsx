@@ -199,7 +199,12 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
   const [gesto, setGesto] = useState<Gesto | null>(null);
   const gestoRef = useRef<Gesto | null>(null);
   const [foco, setFoco] = useState(() => recordar(`gandr.uml.foco.${tipo}`) ?? '');
-  const [inspetorAberto, setInspetorAberto] = useState(() => recordar('gandr.uml.inspetor') !== 'fechado');
+  const [inspetorAberto, setInspetorAberto] = useState(() => {
+    const escolha = recordar('gandr.uml.inspetor');
+    // num painel estreito o inspetor tomaria o lugar do desenho: começa fechado e abre pelo botão ou pelo nome
+    if (!escolha) return (document.querySelector('.abas-paineis')?.parentElement?.clientWidth ?? window.innerWidth) >= 720;
+    return escolha !== 'fechado';
+  });
   const [, setHistoria] = useState(0);
   const passado = useRef<Diagrama[]>([]);
   const futuro = useRef<Diagrama[]>([]);
@@ -636,7 +641,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
   const abrirNome = () => {
     if (!inspetorAberto) {
       setInspetorAberto(true);
-      lembrar('gandr.uml.inspetor', null);
+      lembrar('gandr.uml.inspetor', 'aberto');
     }
     requestAnimationFrame(() => {
       const el = refNome.current;
@@ -1077,7 +1082,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
           aria-pressed={inspetorAberto}
           icone={<PanelRight size={14} />}
           onClick={() => {
-            lembrar('gandr.uml.inspetor', inspetorAberto ? 'fechado' : null);
+            lembrar('gandr.uml.inspetor', inspetorAberto ? 'fechado' : 'aberto');
             setInspetorAberto(!inspetorAberto);
           }}
         />

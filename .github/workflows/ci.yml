@@ -65,6 +65,8 @@ jobs:
         run: node web/testes/terminal.mjs
       - name: Conferir o editor UML (desenho igual ao do núcleo, gestos e arquivos)
         run: node web/testes/uml.mjs
+      - name: O editor como o aluno usa
+        run: node web/testes/tela.mjs
       - name: Testar o gandr-script.js no Node
         run: node web/testes/script.mjs
       - name: Aprender (todos os programas e a tela)

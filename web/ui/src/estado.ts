@@ -188,6 +188,8 @@ export interface Rastro {
   erro?: ErroDoPrograma;
   truncado?: boolean;
   gravados: number;
+  /** O primeiro passo do código do aluno (os de antes são da biblioteca importada). */
+  primeiro: number;
 }
 
 /** Uma célula do teste de mesa: o valor como aparece no código. */

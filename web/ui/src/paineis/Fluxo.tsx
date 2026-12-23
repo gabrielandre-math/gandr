@@ -279,7 +279,7 @@ export function Fluxo() {
 
   return (
     <div className="painel-fluxo" id="fluxoConteudo">
-      <LinhaDoTempo prefixo="f" linha={!carregando ? p.linha : undefined} />
+      <LinhaDoTempo prefixo="f" linha={!carregando ? c.lugarDoPasso(p).linha : undefined} />
       <div className="cabeca-painel">
         <nav className="titulo-fluxo" id="fTitulo" aria-label="Chamadas abertas no passo">
           {pilha.length ? (
