@@ -1,5 +1,10 @@
 {
 const { gsap, ScrollTrigger, LOGO, PROGRAMAS, DADOS, PONTO } = window;
+if (!ScrollTrigger) { // sem a biblioteca de animação, os textos e as telas do editor aparecem um embaixo do outro
+  for (const el of document.querySelectorAll('#logo-heroi, .topo-logo, #logo-fim')) el.innerHTML = `<svg class="logo-svg" viewBox="${LOGO.caixa}" role="img" aria-label="gandr"><g class="letras">${LOGO.letras}</g><g class="bola">${LOGO.ponto}</g></svg>`;
+  for (const i of document.querySelectorAll('.telas img')) i.src = i.dataset.src;
+  throw new Error('a biblioteca de animação não carregou');
+}
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
 
@@ -199,19 +204,22 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
 /* ================================================================ a tomada */
 {
   const sec = $('#tomada'), palco = $('.palco', sec), ed = $('#codigo-maior');
-  const pessoa = $('.pessoa'), quarto = $('.quarto'), tela = $('.tela'), fundo = $('.fundo');
-  // cantos da tela do monitor na foto, em pixels do original de 2048 por 1152
-  const TELA = { cx: 1146.8, cy: 672, w: 633, cantos: [[830, 506.5], [1462.5, 498.5], [1463.5, 843.5], [830, 840]] };
+  const filmada = $('.cena-filmada'), penumbra = $('.penumbra'), tela = $('.tela'), nitida = $('.nitida'), fundo = $('.fundo');
+  // a cena filmada, 1920 por 1080: os cantos da tela do monitor, o meio dela e a largura
+  const CENA = { w: 1920, h: 1080, cantos: [[36.5, 18.2], [1014.7, 178.6], [1027.2, 733.4], [21.1, 804.5]], cx: 525, cy: 434, larga: 985 };
+  // a pilha de livros cobre esta ponta da tela (nas medidas da captura do editor)
+  const LIVROS = [[190, 1080], [88, 1065], [0, 1051]];
   // na captura do editor: onde começa o código, o corpo e a largura da letra, e o quanto a dica ": inteiro" empurra a linha 3
   const EDITOR = { w: 1920, h: 1080, x: 109, y: 113, letra: 14, passo: 8, dica: 8.8 };
   const linhas = $$('.ed-linha', ed), palavra = $('.sinal', ed), est = { cam: 0, perto: 0, passo: -1 };
   let m = {}, veu = null;
 
   function medir() {
-    const vw = innerWidth, vh = palco.clientHeight, cobre = 1.035 * Math.max(vw / 2048, vh / 1152); // a sobra é para a câmera balançar
-    // em pé, cabem o rapaz, o monitor e a bandeira; deitada, a foto cobre tudo
-    const e = estreita() ? Math.max(vw / 1390, (0.38 * vh) / 1152) : cobre;
-    m = { vw, vh, ...(estreita() ? { w1: TELA.w * e, x1: (TELA.cx - 405) * e, y1: vh * 0.29 + TELA.cy * e } : { w1: TELA.w * e, x1: vw / 2 + (TELA.cx - 1024) * e, y1: vh / 2 + (TELA.cy - 576) * e }) };
+    const vw = innerWidth, vh = palco.clientHeight;
+    // deitada, a cena cobre a janela, com uma sobra para a câmera balançar; em pé, cabem o monitor, a bandeira e o rosto dele
+    const e = estreita() ? Math.max(vw / 1350, (0.4 * vh) / CENA.h) : 1.04 * Math.max(vw / CENA.w, vh / CENA.h);
+    const x = estreita() ? -240 * e : -17, y = estreita() ? vh * 0.265 : (vh - CENA.h * e) / 2;
+    m = { vw, vh, e1: e, x1: x + CENA.cx * e, y1: y + CENA.cy * e };
     // o editor inteiro na janela
     m.s0 = Math.min(vw / EDITOR.w, vh / EDITOR.h);
     m.x0 = (vw - EDITOR.w * m.s0) / 2;
@@ -227,40 +235,46 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     }
   }
 
-  // matriz que leva o retângulo 0,0,w,h aos quatro cantos dados
-  function perspectiva(w, h, [[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
+  // matriz 3 por 3 que leva o retângulo 0,0,w,h aos quatro cantos dados
+  function plano(w, h, [[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
     const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
     const det = dx1 * dy2 - dx2 * dy1, g = (dx3 * dy2 - dx2 * dy3) / det, k = (dx1 * dy3 - dx3 * dy1) / det;
-    const a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, d = y1 - y0 + g * y1, e = y3 - y0 + k * y3;
-    return `matrix3d(${a / w},${d / w},0,${g / w},${b / h},${e / h},0,${k / h},0,0,1,0,${x0},${y0},0,1)`;
+    return [(x1 - x0 + g * x1) / w, (x3 - x0 + k * x3) / h, x0, (y1 - y0 + g * y1) / w, (y3 - y0 + k * y3) / h, y0, g / w, k / h, 1];
   }
+  const vezes = (a, b) => a.map((_, i) => { const l = i - (i % 3), c = i % 3; return a[l] * b[c] + a[l + 1] * b[c + 3] + a[l + 2] * b[c + 6]; });
+  const inversa = ([a, b, c, d, e, f, g, h, i]) => [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d];
+  const css3d = (n) => { const [a, b, c, d, e, f, g, h] = n.map((v) => v / n[8]); return `matrix3d(${a},${d},0,${g},${b},${e},0,${h},0,0,1,0,${c},${f},0,1)`; };
+  const perspectiva = (w, h, quad) => css3d(plano(w, h, quad));
+  const DA_CENA = inversa(plano(EDITOR.w, EDITOR.h, CENA.cantos)); // da cena filmada para a tela do editor
   const dica = $('.depois-da-dica', ed);
   let casa = null, cantos = null; // casa: a volta para o quarto, no fim da página; cantos: onde estão os da tela do editor, na janela
   function camera() {
     const cam = casa ? casa.u : est.cam, u = calmo ? (cam < 0.55 ? 0 : 1) : cam, p = casa ? 0 : calmo ? (est.perto < 0.5 ? 0 : 1) : est.perto;
     if (u < 1) {
-      const w = m.w1 * ((EDITOR.w * m.s0) / m.w1) ** u, f = suave(0, 1, u), reto = suave(0.35, 1, u), e = w / TELA.w;
+      // a câmera chega perto e dá a volta até ficar de frente para o monitor; a cena toda gira junto com a tela
+      const e = m.e1 * ((EDITOR.w * m.s0) / CENA.larga / m.e1) ** u, f = suave(0, 1, u), reto = suave(0.12, 1, u);
       const agora = performance.now() / 1000, solta = calmo ? 0 : (1 - f) * (estreita() ? 0.4 : 1);
       const x = entre(m.x1, m.x0 + (EDITOR.w * m.s0) / 2, f) - (rato.x * 11 + Math.sin(agora * 0.5) * 3) * solta, y = entre(m.y1, m.y0 + (EDITOR.h * m.s0) / 2, f) - (rato.y * 7 + Math.sin(agora * 0.37 + 1) * 3) * solta;
-      quarto.style.transform = `translate(${x - TELA.cx * e}px,${y - TELA.cy * e}px) scale(${e})`;
-      if (video) video.style.transform = quarto.style.transform;
-      pessoa.style.transform = `translate(${x + (560 - TELA.cx) * e}px,${y + (640 - TELA.cy) * e}px) scale(${e})`;
-      pessoa.style.opacity = 1 - suave(0.55, 0.85, u);
       const a = m.x0, b = m.y0, c = m.x0 + EDITOR.w * m.s0, d = m.y0 + EDITOR.h * m.s0, fim = [[a, b], [c, b], [c, d], [a, d]];
-      cantos = TELA.cantos.map(([cx, cy], i) => [entre(x + (cx - TELA.cx) * e, fim[i][0], reto), entre(y + (cy - TELA.cy) * e, fim[i][1], reto)]);
-      tela.style.transform = perspectiva(EDITOR.w, EDITOR.h, cantos);
+      cantos = CENA.cantos.map(([cx, cy], i) => [entre(x + (cx - CENA.cx) * e, fim[i][0], reto), entre(y + (cy - CENA.cy) * e, fim[i][1], reto)]);
+      const daTela = plano(EDITOR.w, EDITOR.h, cantos), some = suave(0.55, 0.85, u);
+      filmada.style.transform = css3d(vezes(daTela, DA_CENA));
+      tela.style.transform = css3d(daTela);
+      tela.style.clipPath = some < 1 ? `polygon(0 0,100% 0,100% 100%,${LIVROS.map(([lx, ly]) => `${entre(lx, 0, some)}px ${entre(ly, EDITOR.h, some)}px`).join(',')})` : '';
     } else {
       // do editor inteiro até o código: a escala cresce em proporção, e o canto do código anda junto
       const s = m.s0 * (m.s1 / m.s0) ** p, k = m.s1 === m.s0 ? p : (s - m.s0) / (m.s1 - m.s0);
       const x = entre(m.x0 + EDITOR.x * m.s0, m.cx, k), y = entre(m.y0 + EDITOR.y * m.s0, m.cy, k);
-      pessoa.style.opacity = 0;
+      tela.style.clipPath = '';
       tela.style.transform = `translate(${x - EDITOR.x * s}px,${y - EDITOR.y * s}px) scale(${s})`;
       ed.style.transform = p >= 1 ? 'none' : `translate(${x - m.cx}px,${y - m.cy}px) scale(${(s / m.s1) * entre(m.aperta, 1, suave(0.75, 1, p))},${s / m.s1})`;
     }
     const some = suave(0.7, 1, u);
     fundo.style.backgroundColor = p > 0 ? `rgb(${Math.round(entre(13, 22, suave(0.4, 0.95, p)))},${Math.round(entre(13, 22, suave(0.4, 0.95, p)))},${Math.round(entre(12, 20, suave(0.4, 0.95, p)))})` : '#0d0d0c';
     fundo.style.opacity = some;
-    tela.style.opacity = video?.classList.contains('pronto') && u < 0.12 ? suave(0, 0.12, u) : 1 - suave(0.55, 0.95, p);
+    penumbra.style.opacity = 1 - suave(0.1, 0.45, u);
+    nitida.style.opacity = suave(0.42, 0.72, u); // até aqui quem aparece é o editor que está na própria filmagem
+    tela.style.opacity = 1 - suave(0.55, 0.95, p);
     tela.style.visibility = p >= 0.96 ? 'hidden' : '';
     ed.style.opacity = suave(0.35, 0.55, p);
     if (veu) veu.style.opacity = suave(0.9, 1, p);
@@ -268,45 +282,23 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     dica.style.transform = `translateX(${EDITOR.dica * (1 - suave(0.75, 1, p))}ch)`;
   }
 
-  /* Lugar do vídeo em laço: <html data-filme="filme/quarto.mp4">. Ele precisa ter a câmera parada e igual à da foto, e já
-     vir com o editor na tela do monitor. Com internet lenta, economia de dados ou menos movimento fica a foto. */
-  const rede = navigator.connection, arquivo = document.documentElement.dataset.filme;
+  /* A foto é o primeiro quadro do vídeo, então um entra no lugar do outro sem pulo. Com economia de dados, internet
+     lenta ou menos movimento, fica a foto. */
+  const rede = navigator.connection;
   let video = null;
-  // O ombro fica na frente da tela. Este recorte da própria imagem, com a borda macia, volta por cima do editor.
-  const ct = pessoa.getContext('2d'), borda = document.createElement('canvas');
-  borda.width = 540; borda.height = 512;
-  {
-    const b = borda.getContext('2d');
-    b.shadowColor = '#000'; b.shadowBlur = 5; b.shadowOffsetX = 1000;
-    b.translate(-1000, 0);
-    b.fill(new Path2D('M-20 100L140 50L200 60L215 122L262 132L300 137L331 145L351 152L366 160L380 175L397 200L410 223L424 250L505 290L520 380L520 540L-20 540Z'));
+  if (!calmo && !rede?.saveData && !/2g|3g/.test(rede?.effectiveType ?? '')) {
+    const comecar = () => {
+      const nome = CENA.w * m.e1 * Math.min(devicePixelRatio, 2) > 1400 ? 'quarto-1080' : 'quarto-720';
+      video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', src: `filme/${nome}.mp4` });
+      video.addEventListener('playing', () => video.classList.add('pronto'));
+      filmada.append(video);
+      gsap.ticker.add(() => {
+        const passar = !document.hidden && !palco.classList.contains('longe') && (casa ? casa.u : est.cam) < 0.8;
+        if (passar && video.paused) video.play().catch(() => {}); else if (!passar && !video.paused) video.pause();
+      });
+    };
+    if (document.readyState === 'complete') comecar(); else addEventListener('load', comecar);
   }
-  const recorte = new Image(); // sem srcset, para a largura ser a do arquivo
-  function pintarOmbro() {
-    const f = video?.classList.contains('pronto') ? video : recorte, k = (f.videoWidth || f.naturalWidth) / 2048;
-    if (!k) return;
-    ct.globalCompositeOperation = 'copy';
-    ct.drawImage(f, 560 * k, 640 * k, 540 * k, 512 * k, 0, 0, 540, 512);
-    ct.globalCompositeOperation = 'destination-in';
-    ct.drawImage(borda, 0, 0);
-  }
-  recorte.addEventListener('load', pintarOmbro);
-  const recortar = () => { recorte.src = quarto.currentSrc || quarto.src; };
-  if (quarto.complete) recortar();
-  quarto.addEventListener('load', recortar);
-  if (arquivo && !calmo && !rede?.saveData && !/2g|3g/.test(rede?.effectiveType ?? '')) addEventListener('load', () => {
-    video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, src: arquivo });
-    video.addEventListener('playing', () => { video.classList.add('pronto'); camera(); });
-    quarto.after(video);
-    camera();
-    let visto = false;
-    new IntersectionObserver(([e]) => { visto = e.isIntersecting; }).observe(sec);
-    gsap.ticker.add(() => {
-      const passar = visto && est.cam < 0.9;
-      if (passar && video.paused) video.play().catch(() => {}); else if (!passar && !video.paused) video.pause();
-      if (passar && est.cam > 0) pintarOmbro();
-    });
-  });
 
   /* o teste de mesa, montado das frases do gandr rastrear */
   const PASSOS = [...DADOS.passos, { linha: 11, frase: `o programa escreveu ${DADOS.saidaErrada}`, saida: DADOS.saidaErrada }];
@@ -416,13 +408,13 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     if (!casa) { pagina.style.transform = pagina.style.clipPath = pagina.style.opacity = ''; pagina.parentNode.classList.remove('saindo'); return; }
     // a última página some dentro do monitor enquanto a câmera se afasta
     pagina.style.transformOrigin = '0 0';
-    const W = m.vw, H = m.vh, reto = 1 - suave(0, 0.5, p), alta = entre(Math.min(H, W / 1.835), H, reto), de = (H - alta) / 2, cheia = [[0, 0], [W, 0], [W, H], [0, H]];
+    const W = m.vw, H = m.vh, reto = 1 - suave(0, 0.5, p), alta = entre(Math.min(H, (W * 9) / 16), H, reto), de = (H - alta) / 2, cheia = [[0, 0], [W, 0], [W, H], [0, H]];
     pagina.style.transform = p > 0 && p < 1 && cantos ? `${perspectiva(W, alta, cantos.map(([x, y], i) => [entre(x, cheia[i][0], reto), entre(y, cheia[i][1], reto)]))} translateY(${-de}px)` : '';
     pagina.style.clipPath = p > 0 && p < 1 ? `inset(${de}px 0)` : '';
-    pagina.style.opacity = 1 - suave(0.5, 0.85, p);
+    pagina.style.opacity = 1 - suave(0.46, 0.64, p);
     pagina.parentNode.classList.toggle('saindo', p > 0);
   };
-  sec.semTopo = () => est.cam > 0.6 && est.perto < 0.6; // com o editor inteiro na tela, o topo da página sai da frente
+  sec.semTopo = () => est.cam > 0.2 && est.perto < 0.6; // com o editor inteiro na tela, o topo da página sai da frente
   medir(); camera();
   ScrollTrigger.addEventListener('refresh', () => { medir(); camera(); });
 }
@@ -568,8 +560,8 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   const antigo = $('#lembra'), IGUAL = { 2: 0, 3: 1, 4: 2, 5: 3, 7: 5 };
   antigo.innerHTML = PROGRAMAS.gandr.map(([r, ps]) => `<span class="l">${'    '.repeat(r)}${colorir(ps.map((p) => p[1]).join(''))}</span>`).join('');
   tl.fromTo('.lembra', { opacity: 0, y: calmo ? 0 : 20 }, { opacity: 1, y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, 1.3);
-  const naLinha = (y, x, z) => (W) => { const el = cod.el, fs = parseFloat(getComputedStyle(el).fontSize); return { x: el.offsetLeft + x * fs * 0.6, y: el.offsetTop + (y + 0.5) * fs * 1.72, z: estreita() ? 1 : z, em: estreita() ? [(el.offsetLeft + x * fs * 0.6) / W, (el.offsetTop + (y + 0.5) * fs * 1.72) / $('.palco', sec).clientHeight] : [0.12, 0.56] }; };
-  viagem(sec, tl, [[0, 0, naLinha(2, 0, 1.35)], [0.55, 0.6], [2.0, 0.55, naLinha(4, 8, 1.42)], [2.65, 0.4, naLinha(7, 8, 1.3)], [3.25, 0.55]]);
+  const naLinha = (y, x, z, cy = 0.56) => (W) => { const el = cod.el, fs = parseFloat(getComputedStyle(el).fontSize); return { x: el.offsetLeft + x * fs * 0.6, y: el.offsetTop + (y + 0.5) * fs * 1.72, z: estreita() ? 1 : z, em: estreita() ? [(el.offsetLeft + x * fs * 0.6) / W, (el.offsetTop + (y + 0.5) * fs * 1.72) / $('.palco', sec).clientHeight] : [x ? 0.15 : 0.1, cy] }; };
+  viagem(sec, tl, [[0, 0, naLinha(2, 0, 1.3)], [0.55, 0.6], [2.0, 0.55, naLinha(4, 8, 1.14, 0.6)], [2.65, 0.4, naLinha(7, 8, 1.14, 0.76)], [3.25, 0.55]]);
   alvos.volta = () => {
     const t = tl.time(), d = estreita() ? 11 : 15, y = t < 0.9 ? 0 : t < 1.6 ? 2 : t < 1.8 ? 3 : t < 2.05 ? 5 : t < 2.7 ? 4 : t < 3.3 ? 7 : t < 3.95 ? 4 : 7;
     [...antigo.children].forEach((l, i) => l.classList.toggle('viva', i === IGUAL[y]));
@@ -657,12 +649,26 @@ const disco = document.createElement('div');
 disco.id = 'portal';
 $('main').append(disco);
 cenas.forEach((s, i) => { s.palco = $('.palco', s) ?? tomada.palco; if (s.palco && s.id !== 'casa') s.palco.style.zIndex = i + 1; });
-let S = scrollY, H = innerHeight, faixas = [], indo = null, origem = null, relogio = 0;
+let S = scrollY, H = innerHeight, faixas = [], indo = null, origem = null, relogio = 0, enchendo = false;
 function medirPagina() {
   H = tomada.palco.clientHeight;
   faixas = secoes.map((s) => { const r = s.getBoundingClientRect(); return { s, de: r.top + scrollY, ate: r.bottom + scrollY }; });
 }
-ScrollTrigger.addEventListener('refresh', () => { medirPagina(); indo = null; });
+// girar o celular ou mudar a janela muda a altura das cenas: a rolagem volta para o mesmo ponto da mesma cena
+let janela = [innerWidth, innerHeight], volta = null;
+ScrollTrigger.addEventListener('refreshInit', () => {
+  if (!faixas.length || (janela[0] === innerWidth && Math.abs(janela[1] - innerHeight) < 120)) return;
+  const i = faixas.findLastIndex((f) => S >= f.de), f = faixas[i];
+  volta = f && S > 4 ? { i, p: (S - f.de) / Math.max(1, f.ate - f.de - H) } : null;
+  janela = [innerWidth, innerHeight];
+});
+ScrollTrigger.addEventListener('refresh', () => {
+  medirPagina(); indo = null;
+  if (!volta) return;
+  const f = faixas[volta.i], y = f.de + volta.p * Math.max(1, f.ate - f.de - H);
+  volta = null;
+  requestAnimationFrame(() => { scrollTo(0, y); S = scrollY; });
+});
 medirPagina();
 
 {
@@ -722,6 +728,15 @@ gsap.ticker.add(() => {
   });
   if (!passando && indo) { indo = null; disco.style.transform = 'scale(0)'; cenas.forEach((s) => { if (s.palco.lente && s.id !== 'casa') s.palco.lente.style.transform = ''; }); }
   for (const s of cenas) if (s.id !== 'casa') s.palco.classList.toggle('longe', !vistos.has(s.palco));
+  // no fim da volta ao quarto, o ponto depois do "Olá, mundo!" cresce até virar o fundo verde da parte seguinte
+  const fc = faixas.find((f) => f.s.id === 'casa'), abre = calmo ? 0 : suave(0, 1, (S - (fc.ate - H * 1.6)) / (H * 0.68));
+  if (abre > 0 && S < fc.ate) {
+    const o = alvos.casa() ?? { x: 0, y: H, d: 14 };
+    disco.style.zIndex = 13;
+    disco.style.transform = `translate(${o.x}px,${o.y}px) scale(${entre(o.d / 2, Math.hypot(Math.max(o.x, innerWidth - o.x), Math.max(o.y, H - o.y)) + 10, abre ** 2.2) / 100})`;
+  } else if (enchendo) disco.style.transform = 'scale(0)';
+  enchendo = abre > 0 && S < fc.ate;
+  document.documentElement.classList.toggle('enchendo', enchendo);
   // de volta ao quarto, o palco da tomada passa para baixo do último
   if (casaP > 0 || $('#casa').andou) { $('#casa').anda(casaP); $('#casa').andou = casaP > 0; tomada.palco.style.zIndex = casaP > 0 ? cenas.length - 2 : 1; }
   for (const v of viagens) if (vistos.has(v.sec.palco)) v.pintar();
@@ -730,9 +745,10 @@ gsap.ticker.add(() => {
   const cena = presa ? alvos[presa.id] : null;
   PONTO.andar(cena ? cena() : null, agora, cena?.origem);
   const cima = faixas.findLast((f) => S >= f.de - (cenas.includes(f.s) ? H * 0.3 : 34))?.s ?? secoes[0];
-  const tom = cima.dataset.tom;
+  const tom = abre > 0.93 ? 'verde' : cima.dataset.tom, 
+    naLista = cima.id === 'quem' && $('h2', cima).getBoundingClientRect().top < 76 && cima.lastElementChild.getBoundingClientRect().bottom > 40; // a lista passa por baixo do topo
   if (topo.dataset.tom !== tom) topo.dataset.tom = tom;
-  topo.classList.toggle('fora', !!cima.semTopo?.() || (passando && quanto > 0.04 && quanto < 0.8) || (casaP > 0.04 && casaP < 1));
+  topo.classList.toggle('fora', !!cima.semTopo?.() || (passando && quanto > 0.04 && quanto < 0.8) || (casaP > 0.04 && casaP < 1) || (abre > 0.05 && abre < 0.95) || naLista);
   topo.classList.toggle('rolou', S > H * 0.5);
 });
 // quem anda com o teclado vai junto com o link que recebeu o foco
