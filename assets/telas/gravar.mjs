@@ -135,7 +135,7 @@ async function avaliar(expressao) {
   return r.result.value;
 }
 async function ate(expressao, oque) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 200; i++) {
     if (await avaliar(expressao)) return;
     await pausa(100);
   }
@@ -229,8 +229,9 @@ async function abrir(nome, arquivo, texto, abaInicial) {
   await tirarMouse();
   await pausa(300);
 }
-/** O texto que ficou no editor tem de ser o do roteiro. */
+/** Espera, sem filmar, o editor conferir o que foi digitado: o texto tem de ser o do roteiro. */
 async function conferir(esperado) {
+  await ate(`/sem erros/.test(document.querySelector('footer.rodape').textContent) && !document.querySelector('.cm-tooltip')`, 'o editor ficar sem erros').catch(() => {});
   const tela = await avaliar(`[...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\\n')`);
   const limpo = (t) => t.replace(/\s+/g, ' ').trim();
   if (limpo(tela) !== limpo(esperado)) throw new Error(`o editor ficou com outro texto:\n${tela}`);
@@ -288,6 +289,7 @@ try {
   await foto(400);
   for (const [i, parte] of CLASSES.entries()) {
     await digitar(parte);
+    await conferir(`#nivel poo\n\n${CLASSES.slice(0, i + 1).join('')}`);
     await foto(200);
     await clicar('#btGerarUml');
     await tirarMouse();
@@ -298,7 +300,6 @@ try {
     await foto(i === CLASSES.length - 1 ? 1500 : 150);
     await avaliar(`document.querySelector('.cm-content').focus()`);
   }
-  await conferir(`#nivel poo\n\n${CLASSES.join('')}`);
 
   // 4. Big O medido
   await abrir('Ordenação', 'ordenar.gandr', ORDENACAO, 'Complexidade');
