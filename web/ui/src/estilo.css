@@ -8181,3 +8181,111 @@ button.ir-teste:hover {
     font-size: 16px;
   }
 }
+
+/* ===== botão de rodar: verde da marca; no computador fica num grupo com Passo a passo ===== */
+.bt-rodar {
+  --rodar-fundo: #17804f;
+  --rodar-fundo-2: #12693f;
+  --rodar-texto: #ffffff;
+  --rodar-sombra: rgba(23, 128, 79, 0.5);
+  border-radius: 10px 10px 10px 4px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+[data-tema='escuro'] .bt-rodar {
+  --rodar-fundo: #34c27f;
+  --rodar-fundo-2: #4fd394;
+  --rodar-texto: #08190f;
+  --rodar-sombra: rgba(52, 194, 127, 0.35);
+}
+
+/* verde da marca, cheio. Ícone e texto da mesma cor, sem o triângulo verde sobre preto */
+.bt-rodar.bt-primario {
+  --bt-fundo: var(--rodar-fundo);
+  --bt-borda: var(--rodar-fundo);
+  --bt-texto: var(--rodar-texto);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px var(--rodar-sombra);
+}
+.bt-rodar.bt-primario svg {
+  color: currentColor;
+}
+.bt-rodar.bt-primario:hover:not(:disabled) {
+  --bt-fundo: var(--rodar-fundo-2);
+  --bt-borda: var(--rodar-fundo-2);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 16px -8px var(--rodar-sombra);
+}
+.bt-rodar.bt-primario:hover:not(:disabled) svg {
+  transform: translateX(1px);
+  transition: transform 0.2s var(--mola);
+}
+
+/* desligado (o Gandr ainda está carregando): cinza, sem sombra, sem parecer quebrado */
+.bt-rodar.bt-primario:disabled:not(.carregando) {
+  --bt-fundo: var(--superficie-3);
+  --bt-borda: var(--borda);
+  --bt-texto: var(--texto-3);
+  box-shadow: none;
+  opacity: 1;
+}
+/* rodando: o botão fica claro e uma linha corre embaixo enquanto o programa roda */
+.bt-rodar.carregando {
+  --bt-fundo: var(--verde-suave);
+  --bt-borda: var(--verde-borda);
+  --bt-texto: var(--verde-forte);
+  box-shadow: none;
+  opacity: 1;
+  overflow: hidden;
+}
+.bt-rodar.carregando::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 30%;
+  height: 2px;
+  background: var(--verde);
+  animation: progresso 1.1s ease-in-out infinite;
+}
+/* parar: contorno vermelho, a mesma forma do botão de rodar */
+.bt-rodar.bt-perigo {
+  --bt-fundo: transparent;
+  --bt-borda: var(--erro);
+  --bt-texto: var(--erro);
+}
+.bt-rodar.bt-perigo:hover:not(:disabled) {
+  --bt-fundo: var(--erro-suave);
+  --bt-borda: var(--erro);
+}
+
+/* computador: Executar e Passo a passo num grupo só */
+.topo-meio {
+  gap: 0;
+}
+.topo-meio .bt-rodar.bt-primario {
+  border-radius: 10px 0 0 4px;
+}
+.topo-meio #btPasso {
+  border-radius: 0 10px 10px 0;
+  border-left: 0;
+  margin-right: 6px;
+}
+.topo-meio #btPasso:hover:not(:disabled) {
+  transform: none;
+}
+
+/* barra do topo mais leve: o que já está no menu Mais sai da barra */
+@media (min-width: 1101px) {
+  #btFormatar,
+  #btCompartilhar,
+  #btVerTraducao,
+  #btPreferencias {
+    display: none;
+  }
+  .topo-dir {
+    gap: 2px;
+  }
+  .gatilho-paleta {
+    margin: 0 6px;
+  }
+}

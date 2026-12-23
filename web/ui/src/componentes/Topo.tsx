@@ -108,7 +108,7 @@ function TopoTelefone() {
       <div className="topo-meio" role="toolbar" aria-label="Rodar o programa">
         <BotaoIcone rotulo="Passo a passo" id="btPasso" variante="secundario" icone={<Footprints size={18} />} disabled={rodando || !pronto} onClick={c.passoAPasso} />
         {rodando ? (
-          <Botao variante="perigo" id="btParar" icone={<Square size={14} fill="currentColor" />} onClick={c.parar}>
+          <Botao variante="perigo" id="btParar" className="bt-rodar" icone={<Square size={14} fill="currentColor" />} onClick={c.parar}>
             Parar
           </Botao>
         ) : exercicio ? (
@@ -119,7 +119,7 @@ function TopoTelefone() {
             </Botao>
           </>
         ) : (
-          <Botao variante="primario" id="btExecutar" icone={<Play size={15} fill="currentColor" />} disabled={!pronto} onClick={c.executar}>
+          <Botao variante="primario" id="btExecutar" className="bt-rodar" icone={<Play size={15} fill="currentColor" />} disabled={!pronto} onClick={c.executar}>
             Executar
           </Botao>
         )}
@@ -171,8 +171,8 @@ function TopoLargo() {
 
       <div className="topo-meio" role="toolbar" aria-label="Rodar o programa">
         <Dica texto="Executar o arquivo principal" teclas={[teclaCtrl, 'Enter']}>
-          <Botao variante="primario" id="btExecutar" aria-label="Executar" icone={<Play size={15} fill="currentColor" />} carregando={rodando} disabled={rodando || !pronto} onClick={c.executar}>
-            Executar
+          <Botao variante="primario" id="btExecutar" className="bt-rodar" aria-label="Executar" icone={<Play size={15} fill="currentColor" />} carregando={rodando} disabled={rodando || !pronto} onClick={c.executar}>
+            {rodando ? 'Rodando' : 'Executar'}
           </Botao>
         </Dica>
         <Dica texto="Gravar a execução e ver a memória" teclas={[teclaCtrl, 'Shift', 'Enter']}>
@@ -190,7 +190,7 @@ function TopoLargo() {
         <AnimatePresence>
           {rodando && (
             <motion.span initial={{ opacity: 0, scale: 0.8, width: 0 }} animate={{ opacity: 1, scale: 1, width: 'auto' }} exit={{ opacity: 0, scale: 0.8, width: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 32 }} className="parar-caixa">
-              <Botao variante="perigo" id="btParar" aria-label="Parar" icone={<Square size={13} fill="currentColor" />} onClick={c.parar}>
+              <Botao variante="perigo" id="btParar" className="bt-rodar" aria-label="Parar" icone={<Square size={13} fill="currentColor" />} onClick={c.parar}>
                 Parar
               </Botao>
             </motion.span>
