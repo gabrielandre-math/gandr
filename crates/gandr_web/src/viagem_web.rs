@@ -83,6 +83,7 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
                 .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
         }
     };
+    let _pasta = p.abrir_pasta();
     let mapa = Mapa::de_modulos(&proj.modulos);
     let opcoes = OpcoesViagem {
         maximo_passos: if max_passos == 0 {

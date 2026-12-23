@@ -219,6 +219,7 @@ pub fn lsp(p: &ProjetoWeb, ativo: &str, metodo: &str, params: &str) -> Json {
     let arquivos: Vec<(String, String)> = p
         .arquivos
         .iter()
+        .filter(|(n, _)| n.ends_with(".gandr"))
         .map(|(n, t)| (n.clone(), t.clone()))
         .collect();
     let params = Json::ler(params).unwrap_or_else(|_| Json::objeto());
@@ -290,6 +291,7 @@ pub fn executar_projeto(p: &ProjetoWeb, entrada: &str, limite: Option<u64>) -> J
                 .com("contadores", Json::Nulo)
         }
     };
+    let _pasta = p.abrir_pasta();
     let mapa = Mapa::de_modulos(&proj.modulos);
     let mut captura = Captura::com_entrada(entrada);
     let saida = captura.saida.clone();
@@ -360,6 +362,7 @@ pub fn rastrear_projeto(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Jso
                 .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
         }
     };
+    let _pasta = p.abrir_pasta();
     let mapa = Mapa::de_modulos(&proj.modulos);
     let opcoes = OpcoesRastreio {
         maximo_passos: if max_passos == 0 {
@@ -447,6 +450,7 @@ pub fn arvore_chamadas(p: &ProjetoWeb, entrada: &str, maximo: usize) -> Json {
                 .com("diagnosticos", diagnosticos_no_mapa(&ds, &mapa))
         }
     };
+    let _pasta = p.abrir_pasta();
     let maximo = if maximo == 0 { MAXIMO_CHAMADAS } else { maximo };
     match gandr_cli::chamadas::arvore_de_chamadas(&proj, entrada, maximo) {
         Ok(a) => Json::objeto()

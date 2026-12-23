@@ -77,6 +77,29 @@ impl Lista {
         self.buf.shrink_to_fit();
     }
 
+    /// Garante lugar para mais `n` elementos. Devolve falso, sem mudar nada,
+    /// quando o vetor já é grande e o pedaço que falta não cabe na memória;
+    /// antes de desistir, tenta crescer menos que o dobro.
+    #[inline]
+    pub fn abrir_espaco(&mut self, n: usize) -> bool {
+        self.buf.capacity() - self.buf.len() >= n || self.crescer(n)
+    }
+
+    #[cold]
+    fn crescer(&mut self, n: usize) -> bool {
+        const TAM: usize = std::mem::size_of::<Valor>();
+        let cap = self.buf.capacity();
+        if (cap.max(n)).saturating_mul(TAM) < crate::vigia::PEDIDO_GRANDE {
+            return true; // o `Vec` cresce sozinho
+        }
+        let minimo = crate::vigia::PEDIDO_GRANDE / TAM;
+        [cap, cap / 4, cap / 16, minimo].iter().any(|mais| {
+            let mais = (*mais).max(n);
+            crate::vigia::ha_espaco(mais.saturating_mul(TAM))
+                && self.buf.try_reserve_exact(mais).is_ok()
+        })
+    }
+
     pub fn push(&mut self, x: Valor) {
         self.buf.push(x);
     }

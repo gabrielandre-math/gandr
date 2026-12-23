@@ -134,7 +134,9 @@ impl Txt {
         let (n, cap) = (c.tamanho, c.capacidade);
         let total = n.checked_add(s.len()).expect("texto grande demais");
         if total > cap {
-            let nova = total.max(cap.saturating_mul(2)).max(16);
+            // dobrar um texto já enorme pediria memória que talvez não exista
+            let mais = if cap >= 64 << 20 { cap / 4 } else { cap };
+            let nova = total.max(cap.saturating_add(mais)).max(16);
             let (velha, _) = forma(cap);
             let (l, _) = forma(nova);
             // SAFETY: o bloco veio de `alloc`/`realloc` com a forma `velha`

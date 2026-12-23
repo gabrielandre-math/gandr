@@ -138,6 +138,12 @@ impl ProjetoWeb {
             .cloned()
     }
 
+    /// Troca o disco pelos arquivos do projeto enquanto o que volta existir:
+    /// é neles que `arquivos.ler` e `arquivos.escrever` mexem no editor.
+    pub fn abrir_pasta(&self) -> gandr_vm::ambiente::UsandoPasta {
+        gandr_vm::ambiente::usar_pasta(self.arquivos.clone())
+    }
+
     /// Arquivos de teste (`*.teste.gandr`), em ordem.
     pub fn arquivos_de_teste(&self) -> Vec<&str> {
         self.arquivos
