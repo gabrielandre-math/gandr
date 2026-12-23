@@ -90,8 +90,13 @@ jobs:
           name: editor-das-turmas
           path: web/dist
       - name: Compilar
+        # no Windows, o programa leva o que precisaria do Visual C++ Redistributable
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build --release -p gandr_cli --target ${{ matrix.alvo }}
       - name: Montar o pacote
+        env:
+          ALVO: ${{ matrix.alvo }}
         run: sh crates/gandr_turmas/pacote/montar.sh target/${{ matrix.alvo }}/release/${{ matrix.arquivo }} ${{ matrix.pacote }}
       - name: Conferir o pacote
         run: sh crates/gandr_turmas/pacote/conferir.sh target/pacote-turmas/${{ matrix.pacote }}

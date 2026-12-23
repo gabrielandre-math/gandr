@@ -6,7 +6,8 @@
 #
 # O editor precisa estar montado em web/dist (sh web/montar.sh). O nome diz o
 # sistema e o formato: gandr-turmas-linux-x86_64.tar.gz ou
-# gandr-turmas-windows-x86_64.zip.
+# gandr-turmas-windows-x86_64.zip. ALVO=x86_64-pc-windows-msvc diz o alvo do
+# Rust, quando não é o deste computador: os avisos das bibliotecas mudam com ele.
 set -eu
 cd "$(dirname "$0")/../../.."
 [ $# -ge 2 ] || { sed -n '5p' "$0" >&2; exit 64; }
@@ -24,6 +25,7 @@ cp "$gandr" "$p/"
 cp -R web/dist "$p/editor"
 cp -R exercicios "$p/exercicios"
 cp -R exemplos/exercicios "$p/exemplos/exercicios"
+node licencas/gerar.mjs gandr "${ALVO:-$(rustc -vV | sed -n 's/^host: //p')}" "$p/licencas.txt"
 cp LICENSE NOTICE "$aqui/LEIA-ME.txt" "$p/"
 case "$nome" in
 *windows*) cp "$aqui/abrir.bat" "$p/Abrir as turmas.bat" ;;
