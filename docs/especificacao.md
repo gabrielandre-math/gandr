@@ -309,7 +309,7 @@ Estado da implementação do casamento de padrões (`conformidade/26_padroes_mod
 ## 6. Funções
 
 ```gandr
-funcao somar(a: inteiro, b: inteiro = 0): inteiro {
+funcao soma(a: inteiro, b: inteiro = 0): inteiro {
     retorna a + b;
 }
 
@@ -324,7 +324,7 @@ funcao dividir(a: inteiro, b: inteiro): (inteiro, inteiro) {   // vários retorn
 var dobro = (x: inteiro) => x * 2;
 var contador = criarContador();      // fechamentos com captura por referência, iguais ao depurar ou não
 
-escreva(somar(b: 3, a: 2));          // argumentos nomeados
+escreva(soma(b: 3, a: 2));          // argumentos nomeados
 ```
 
 - Recursão com limite de profundidade configurável (padrão 10.000 quadros); estouro gera E3020 "estouro de pilha" mostrando os últimos quadros e a sugestão de conferir o caso base.
@@ -770,7 +770,7 @@ Estado da implementação: `ajuda("E3007")` e `gandr ajuda E3007` explicam um c�
 
 ## 13. Testes embutidos
 ```gandr
-importar { teste, grupo, afirmar } de testes;
+importar { teste, grupo, afirmar, antesDeCada } de testes;
 
 grupo("Pilha", funcao() {
     var p: Pilha<inteiro>;

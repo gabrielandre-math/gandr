@@ -109,11 +109,11 @@ quer chamar a função com vários argumentos. Os testes em Gandr importam a
 resposta como `"resposta.gandr"` e usam o módulo `testes`:
 
 ```texto
-importar { teste, afirmar } de testes
-importar { maior } de "resposta.gandr"
+importar { teste, afirmar } de testes;
+importar { maior } de "resposta.gandr";
 
-teste("positivos", função() { afirmar.igual(maior(4, 9), 9) })
-teste("negativos", função() { afirmar.igual(maior(-3, -8), -3) })
+teste("positivos", funcao() { afirmar.igual(maior(4, 9), 9); });
+teste("negativos", funcao() { afirmar.igual(maior(-3, -8), -3); });
 ```
 
 A função precisa ser exportada na resposta (`exportar funcao maior(...)`);
