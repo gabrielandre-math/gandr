@@ -52,11 +52,6 @@ classe Poupanca herda Conta {
 classe Corrente herda Conta {
     rendimento(): real { retorna 0.0; }
 }`,
-  `
-
-classe Banco {
-    contas: Conta[] = [];
-}`,
 ];
 
 const ORDENACAO = `#nivel algoritmos2
@@ -169,7 +164,7 @@ async function filmar(ms) {
   while (performance.now() < fim) {
     const antes = performance.now();
     await foto(0);
-    await pausa(Math.max(0, 40 - (performance.now() - antes)));
+    await pausa(Math.max(0, 70 - (performance.now() - antes)));
     quadros.at(-1).ms += Math.round(performance.now() - antes);
   }
 }
@@ -269,7 +264,7 @@ try {
   }
   await foto(300);
   await clicar('#abaFluxo');
-  await clicar('#fTodos');
+  await clicar('#painelFluxo [aria-label="Diminuir"]');
   await tirarMouse();
   await filmar(700);
   for (let i = 0; i < 6; i++) {
@@ -301,8 +296,11 @@ try {
   await clicar('#btMedirBigO');
   await tirarMouse();
   await ate(`!!document.querySelector('[aria-label^="Operações por tamanho"]')`, 'o gráfico');
-  await avaliar(`document.querySelector('[aria-label^="Operações por tamanho"]').scrollIntoView({ block: 'end' })`);
-  await filmar(2600);
+  for (let i = 0; i < 8; i++) {
+    // o texto de cima cresce durante a medida; o gráfico fica à vista
+    await avaliar(`document.querySelector('[aria-label^="Operações por tamanho"]').scrollIntoView({ block: 'end' })`);
+    await filmar(330);
+  }
   await foto(1500);
 
   // 5. estrutura de dados desenhada
