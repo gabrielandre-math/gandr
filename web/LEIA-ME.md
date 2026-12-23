@@ -148,6 +148,7 @@ cargo test -p gandr_web
 node web/testes/testar.mjs                         # usa web/dist/gandr.wasm
 node web/testes/testar.mjs --url http://localhost:8000/   # baixa do site servido
 node web/testes/script.mjs                         # o gandr-script.js numa página falsa
+node web/testes/navegador.mjs                      # o editor num navegador de verdade (precisa do webkit2gtk-driver)
 node web/testes/disposicao.mjs                     # a página montada num DOM simulado: alturas do editor e dos painéis
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
 node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
@@ -548,10 +549,13 @@ de graça: autocompletar, várias seleções, minimapa e busca com substituiçã
 
 - O projeto mora no navegador: limpar os dados do site apaga os projetos.
   Exporte como `.zip` ou `.json` para guardar uma cópia.
-- O módulo `arquivos` sempre falha com `ErroDeArquivo` (não há disco), e
-  `sistema` informa a plataforma do WebAssembly. Pelo mesmo motivo, `salvar` e
-  `ler` dos módulos `imagens`, `grafico` e `dados` falham; use `mostrar()` ou
-  `paraSvg()` para ver os desenhos.
+- O módulo `arquivos` lê e grava os arquivos do projeto, não o disco: o que o
+  programa grava vira uma aba quando a execução acaba ou é parada. Ele não
+  troca nem apaga um `.gandr` que já existe, e só guarda texto; `salvar` de
+  `imagens` e `grafico` em formato binário falha (use `mostrar()` ou
+  `paraSvg()`). O passo a passo lê os mesmos arquivos, mas não guarda o que
+  o programa gravou.
+- `sistema` informa a plataforma do WebAssembly.
 - O módulo `rede` é recusado com E3064, como no ambiente isolado do corretor, e
   `importar` de um pacote (`importar { x } de "pacote"`) ainda não funciona no
   navegador; por isso o framework `web` e o exemplo `exemplos/web` não rodam

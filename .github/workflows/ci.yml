@@ -133,13 +133,15 @@ jobs:
       - name: Bibliotecas da WebKitGTK e tela virtual
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev librsvg2-dev xvfb imagemagick
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev librsvg2-dev webkit2gtk-driver xvfb imagemagick
       - name: Montar a interface com um node_modules antigo (reinstala pelo package-lock.json)
         run: |
           mkdir -p web/ui/node_modules
           sh web/montar.sh
           test -f web/dist/index.html
           test -d web/ui/node_modules/@tauri-apps/api
+      - name: O editor num navegador de verdade (WebKit)
+        run: node web/testes/navegador.mjs
       - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
         run: |
           cargo build -p gandr_ponte

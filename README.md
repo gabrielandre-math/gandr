@@ -102,8 +102,8 @@ O professor escreve a disciplina no topo do arquivo, e o compilador recusa o que
 | `#nivel poo` | classes, herança, interfaces, genéricos, exceções, registros e enumerações |
 | `#nivel estruturas` | os módulos `estruturas` e `algoritmos`, escritos em Gandr, e os desenhos |
 
-- **Livro-texto:** [29 capítulos](docs/livro/LEIA-ME.md), de Algoritmos 1 a Estruturas de Dados, com 349 exemplos testados.
-- **Exercícios:** [120 exercícios](exercicios/LEIA-ME.md) por disciplina e assunto, prontos para o corretor.
+- **Livro-texto:** [29 capítulos](docs/livro/LEIA-ME.md), de Algoritmos 1 a Estruturas de Dados, com 355 exemplos testados.
+- **Exercícios:** [123 exercícios](exercicios/LEIA-ME.md) por disciplina e assunto, prontos para o corretor.
 - **Corretor:** [`gandr corrigir`](docs/testes-e-corretor.md) corrige as respostas da turma com um comando, e há modo prova e aviso de respostas parecidas.
 - **Turmas:** a [plataforma de turmas](docs/turmas.md) reúne contas, atividades e notas, e o [painel do professor](docs/painel-do-professor.md) mostra onde a turma trava.
 
