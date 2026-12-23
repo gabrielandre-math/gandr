@@ -37,8 +37,8 @@ pub fn estrangeira(palavra: &str) -> Option<Estrangeira> {
         "for" | "foreach" => c("para", "em Gandr o laço contado é `para`: `para i de 1 ate 10 { ... }` ou `para cada x em v { ... }`"),
         "if" => c("se", "em Gandr a condição é `se`: `se x > 0 { ... } senao { ... }`"),
         "else" => c("senao", "em Gandr é `senao`: `se x > 0 { ... } senao { ... }`"),
-        "elif" | "elseif" | "elsif" => c("senão se", "em Gandr é `senao se`: `se x > 0 { ... } senao se x < 0 { ... }`"),
-        "return" => c("retorna", "em Gandr a função devolve o valor com `retorna`: `retorna x * 2`"),
+        "elif" | "elseif" | "elsif" | "senaose" => c("senao se", "em Gandr é `senao se`: `se x > 0 { ... } senao se x < 0 { ... }`"),
+        "return" | "retorne" | "retornar" | "retorno" => c("retorna", "em Gandr a função devolve o valor com `retorna`: `retorna x * 2`"),
         "break" | "quebrar" | "quebra" | "pare" | "parar" | "interromper" | "interrompa" => {
             c("sustar", "em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho")
         }
@@ -46,6 +46,9 @@ pub fn estrangeira(palavra: &str) -> Option<Estrangeira> {
         "yield" => c("produzir", "em Gandr o gerador entrega cada item com `produzir`: `produzir x;` numa função que devolve `Iteravel<T>`"),
         "function" | "func" | "def" | "fn" | "fun" => {
             c("funcao", "em Gandr a função é declarada com `funcao`: `funcao dobro(x: inteiro): inteiro { retorna x * 2 }`")
+        }
+        "procedimento" | "procedure" | "subrotina" => {
+            c("funcao", "em Gandr o procedimento também é uma `funcao`: `funcao mostrar() { ... }`")
         }
         "switch" | "match" | "when" => c("escolha", "em Gandr é `escolha`: `escolha x { caso 1: ... padrao: ... }`"),
         "case" => c("caso", "em Gandr cada opção do `escolha` é um `caso`"),
@@ -60,10 +63,15 @@ pub fn estrangeira(palavra: &str) -> Option<Estrangeira> {
         "import" | "require" | "include" | "using" => c("importar", "em Gandr é `importar`: `importar matematica`"),
         "export" => c("exportar", "em Gandr é `exportar`: `exportar funcao area(...) { ... }`"),
         "let" | "dim" => c("var", "em Gandr a variável é declarada com `var`: `var x = 0`"),
-        "print" | "println" | "printf" | "console" | "escrevamesmalinha" | "imprima" | "imprimir" => {
+        "print" | "println" | "printf" | "console" | "system" | "cout" | "echo" | "puts" | "escrevamesmalinha" | "imprima" | "imprimir" => {
             v("para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: \"\")")
         }
-        "input" | "scanf" | "ler" => v("para ler do teclado use leia(), leia.inteiro() ou leia.real()"),
+        "escreval" | "writeln" => {
+            v("o `escreva` já quebra a linha no fim: `escreva(\"oi\")`; para continuar na mesma linha, `escreva(\"oi\", fim: \"\")`")
+        }
+        "range" | "intervalo" => v("para contar use `para i de 0 ate 9 { ... }`, que vai do primeiro ao último número"),
+        "math" => v("as contas estão no módulo matemática: `importar matematica` e use `matematica.raiz(x)`"),
+        "input" | "scanf" | "cin" | "scanner" | "ler" => v("para ler do teclado use leia(), leia.inteiro() ou leia.real()"),
         "len" | "length" | "size" => v("para o tamanho use tamanho(x) ou x.tamanho()"),
         "true" => v("em Gandr é `verdadeiro`"),
         "false" => v("em Gandr é `falso`"),

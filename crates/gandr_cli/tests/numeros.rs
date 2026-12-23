@@ -81,15 +81,11 @@ fn numeros_publicados_estao_em_dia() {
         (
             "README.md",
             vec![
-                l("conformidade-", "%20programas", programas),
-                l("alt=\"", " programas de conformidade", programas),
-                l("| **", "** | programas de conformidade", programas),
-                l("(conformidade): ", " programas", programas),
-                l("| **", "** | códigos de erro", codigos),
-                l("| **", "** | capítulos", capitulos),
-                l("livro-texto, com ", " exemplos testados", exemplos),
-                l("| **", "** | exercícios", exercicios),
-                l("(exercicios/LEIA-ME.md): ", " exercícios", exercicios),
+                l("(conformidade), com ", " programas", programas),
+                l("São ", " códigos de erro", codigos),
+                l("**Livro-texto:** [", " capítulos", capitulos),
+                l("Estruturas de Dados, com ", " exemplos testados", exemplos),
+                l("**Exercícios:** [", " exercícios", exercicios),
             ],
         ),
         (

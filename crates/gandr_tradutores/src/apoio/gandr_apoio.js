@@ -894,6 +894,18 @@ function _debug(t) {
   return r + '"';
 }
 
+// Casas fixas. No empate exato (6.25 com uma casa) o Gandr fica com o
+// algarismo par, e o `toFixed` do JavaScript sobe.
+function _fixo(x, casas) {
+  const s = x.toFixed(casas);
+  if (!Number.isFinite(x)) return s;
+  const longo = x.toFixed(Math.min(100, casas + 30));
+  const corte = longo.length - (Math.min(100, casas + 30) - casas);
+  if (!/^50*$/.test(longo.slice(corte))) return s;
+  const curto = longo.slice(0, corte).replace(/\.$/, "");
+  return "02468".includes(curto[curto.length - 1]) ? curto : s;
+}
+
 function _exibir(v, dentro, caminho) {
   if (v === null || v === undefined) return "nulo";
   if (v === true) return "verdadeiro";
@@ -956,7 +968,7 @@ export function texto(v, literal = false) {
 
 /** `${x:.2}`: o número com `n` casas e vírgula decimal. */
 export function casas(x, n) {
-  return _num(x).toFixed(Number(n)).replace(".", ",");
+  return _fixo(_num(x), Number(n)).replace(".", ",");
 }
 
 export function escreva(...args) {
@@ -1170,7 +1182,7 @@ export function formatar(x, casas_ = null, largura = null) {
   x = _num(x);
   let s;
   if (casas_ === null || casas_ === undefined) s = _real(x).replace(".", ",");
-  else s = x.toFixed(Math.max(0, Math.min(20, Number(casas_)))).replace(".", ",");
+  else s = _fixo(x, Math.max(0, Math.min(20, Number(casas_)))).replace(".", ",");
   if (largura !== null && largura !== undefined && Number(largura) > s.length) s = " ".repeat(Number(largura) - s.length) + s;
   return s;
 }
@@ -2170,7 +2182,7 @@ export const texto_bytes = (t) => Array.from(new TextEncoder().encode(t), (b) =>
 export const texto_escalares = (t) => Array.from(t, (c) => car(c));
 
 function _numero_br(x, casas) {
-  return Number(x).toFixed(Math.min(casas, 20)).replace(".", ",");
+  return _fixo(Number(x), Math.min(casas, 20)).replace(".", ",");
 }
 
 function _aplicar_espec(v, espec) {
@@ -2270,7 +2282,7 @@ function _milhares(n) {
 }
 
 function _reais_br(x, casas) {
-  const s = Math.abs(x).toFixed(casas);
+  const s = _fixo(Math.abs(x), casas);
   const ponto = s.indexOf(".");
   const parte = ponto < 0 ? s : s.slice(0, ponto);
   let r = _milhares(BigInt(parte));

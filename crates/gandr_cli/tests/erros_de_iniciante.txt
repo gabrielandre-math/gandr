@@ -1,0 +1,2109 @@
+#### a01 atribuicao no se (C, Python)
+var x = 5;
+se (x = 5) { escreva("cinco"); }
+---- resposta
+erro[E1005]: atribuição dentro de condição
+ --> programa.gandr:2:7
+  |
+2 | se (x = 5) { escreva("cinco"); }
+  |       ^ isto atribui, não compara
+  |
+  = sugestão: para comparar use ==
+  = saiba mais: gandr explicar E1005
+
+#### a02 div (VisuAlg)
+var x = 7 div 2;
+escreva(x);
+---- resposta
+erro[E1024]: `div` não é operador do Gandr
+ --> programa.gandr:1:11
+  |
+1 | var x = 7 div 2;
+  |           ^^^ use `/`
+  |
+  = sugestão: `/` entre dois inteiros já dá a divisão inteira: `7 / 2`
+  = saiba mais: gandr explicar E1024
+
+#### a03 mod (VisuAlg)
+var x = 7;
+se x mod 2 == 0 { escreva("par"); }
+---- resposta
+erro[E1024]: `mod` não é operador do Gandr
+ --> programa.gandr:2:6
+  |
+2 | se x mod 2 == 0 { escreva("par"); }
+  |      ^^^ use `%`
+  |
+  = sugestão: o resto da divisão é `%`: `x % 2`
+  = saiba mais: gandr explicar E1024
+
+#### a04 retorne (Portugol)
+funcao dobro(n) { retorne n * 2; }
+escreva(dobro(4));
+---- resposta
+erro[E1024]: `retorne` não é palavra do Gandr
+ --> programa.gandr:1:19
+  |
+1 | funcao dobro(n) { retorne n * 2; }
+  |                   ^^^^^^^ use `retorna`
+  |
+  = sugestão: em Gandr a função devolve o valor com `retorna`: `retorna x * 2`
+  = saiba mais: gandr explicar E1024
+
+#### a05 leia mais 1 (Python)
+var idade = leia("Idade: ");
+escreva(idade + 1);
+---- resposta
+erro[E2001]: o operador `+` não funciona entre texto e inteiro
+ --> programa.gandr:2:9
+  |
+2 | escreva(idade + 1);
+  |         ^^^^^   - isto é inteiro
+  |         |
+  |         isto é texto
+  |
+  = sugestão: `idade` veio do `leia()`, que devolve texto; leia já o número: `var idade = leia.inteiro();`
+  = saiba mais: gandr explicar E2001
+
+#### a06 entao com chave (VisuAlg)
+var x = 4;
+se (x > 3) entao {
+    escreva("maior");
+}
+---- resposta
+erro[E1002]: `se` com `entao` e chaves ao mesmo tempo
+ --> programa.gandr:2:12
+  |
+2 | se (x > 3) entao {
+  |            ^^^^^ com chaves, esta palavra sobra
+  |
+  = sugestão: tire o `entao`: `se ... { ... }`; sem as chaves, o bloco fecha com `fimse`
+  = saiba mais: gandr explicar E1002
+
+#### a07 se entao fimse (VisuAlg)
+var x = 4;
+se x > 3 entao
+    escreva("maior");
+fimse
+---- resposta
+maior
+
+#### a08 sem ponto e virgula (Python)
+var x = 4
+escreva(x)
+---- resposta
+erro[E1011]: falta `;` no fim da instrução
+ --> programa.gandr:1:9
+  |
+1 | var x = 4
+  |         ^ a instrução termina aqui
+  |
+  = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+  = saiba mais: gandr explicar E1011
+
+erro[E1011]: falta `;` no fim da instrução
+ --> programa.gandr:2:10
+  |
+2 | escreva(x)
+  |          ^ a instrução termina aqui
+  |
+  = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+  = saiba mais: gandr explicar E1011
+
+#### a09 print (Python)
+print("ola");
+---- resposta
+erro[E2101]: `print` não foi definido
+ --> programa.gandr:1:1
+  |
+1 | print("ola");
+  | ^^^^^ nome desconhecido
+  |
+  = sugestão: para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: "")
+  = saiba mais: gandr explicar E2101
+
+#### a10 console.writeline (C#)
+Console.WriteLine("ola");
+---- resposta
+erro[E2101]: `Console` não foi definido
+ --> programa.gandr:1:1
+  |
+1 | Console.WriteLine("ola");
+  | ^^^^^^^ nome desconhecido
+  |
+  = sugestão: para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: "")
+  = saiba mais: gandr explicar E2101
+
+#### a11 System.out (Java)
+System.out.println("ola");
+---- resposta
+erro[E2101]: `System` não foi definido
+ --> programa.gandr:1:1
+  |
+1 | System.out.println("ola");
+  | ^^^^^^ nome desconhecido
+  |
+  = sugestão: para mostrar algo na tela use escreva(...); sem quebrar linha: escreva(..., fim: "")
+  = saiba mais: gandr explicar E2101
+
+#### a12 escreval (VisuAlg)
+escreval("ola");
+---- resposta
+erro[E2101]: `escreval` não foi definido
+ --> programa.gandr:1:1
+  |
+1 | escreval("ola");
+  | ^^^^^^^^ nome desconhecido
+  |
+  = sugestão: o `escreva` já quebra a linha no fim: `escreva("oi")`; para continuar na mesma linha, `escreva("oi", fim: "")`
+  = saiba mais: gandr explicar E2101
+
+#### a13 escreva sem parenteses (VisuAlg)
+escreva "ola";
+---- resposta
+erro[E1001]: faltam os parênteses do `escreva`
+ --> programa.gandr:1:9
+  |
+1 | escreva "ola";
+  |         ^^^^^ isto vai entre parênteses
+  |
+  = sugestão: o certo é `escreva("ola");`
+  = saiba mais: gandr explicar E1001
+
+#### a14 leia(x) (VisuAlg, Portugol)
+var x = 0;
+leia(x);
+escreva(x);
+---- resposta
+erro[E2002]: o `leia` não guarda o valor em `x`
+ --> programa.gandr:2:6
+  |
+2 | leia(x);
+  |      ^ entre parênteses vai a pergunta, um texto
+  |
+  = sugestão: o `leia` devolve o que foi digitado: `x = leia.inteiro();`
+  = saiba mais: gandr explicar E2002
+
+#### a15 aspas simples (Python, Pascal)
+var nome = 'Ana';
+escreva(nome);
+---- resposta
+Ana
+
+#### a16 aspas nao fechadas (todos)
+var nome = "Ana;
+escreva(nome);
+---- resposta
+erro[E0002]: texto não foi fechado
+ --> programa.gandr:1:12
+  |
+1 | var nome = "Ana;
+  |            ^ o texto começa aqui
+  |
+  = sugestão: feche com " no fim do texto (para várias linhas use """)
+  = saiba mais: gandr explicar E0002
+
+erro[E1011]: falta `;` no fim da instrução
+ --> programa.gandr:1:12
+  |
+1 | var nome = "Ana;
+  |            ^^^^^ a instrução termina aqui
+  |
+  = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+  = saiba mais: gandr explicar E1011
+
+#### a17 parentese nao fechado (todos)
+var x = 3;
+escreva("valor", x;
+---- resposta
+erro[E1002]: esperava `)`, mas encontrei `;`
+ --> programa.gandr:2:19
+  |
+2 | escreva("valor", x;
+  |        -          ^ esperava `)` aqui
+  |        |
+  |        `(` aberto aqui
+  |
+  = saiba mais: gandr explicar E1002
+
+#### a18 chave nao fechada (todos)
+var x = 3;
+se x > 2 {
+    escreva("sim");
+---- resposta
+erro[E1002]: bloco não foi fechado
+ --> programa.gandr:4:1
+  |
+2 | se x > 2 {
+  |          - `{` aberto aqui
+...
+4 |
+  | ^ o arquivo acabou aqui
+  |
+  = sugestão: acrescente `}` para fechar o bloco
+  = saiba mais: gandr explicar E1002
+
+#### a19 chave sobrando (todos)
+var x = 3;
+se x > 2 {
+    escreva("sim");
+}
+}
+---- resposta
+erro[E1001]: `}` sem `{` correspondente
+ --> programa.gandr:5:1
+  |
+5 | }
+  | ^ este `}` não fecha nenhum bloco
+  |
+  = sugestão: apague este `}`, ou confira se falta um `{` mais acima
+  = saiba mais: gandr explicar E1001
+
+#### a20 variavel nao declarada (Python)
+total = 10;
+escreva(total);
+---- resposta
+erro[E2101]: `total` não foi definido
+ --> programa.gandr:1:1
+  |
+1 | total = 10;
+  | ^^^^^ nome desconhecido
+  |
+  = sugestão: para criar a variável, escreva `var total = ...`
+  = saiba mais: gandr explicar E2101
+
+#### a21 usar antes de declarar (todos)
+escreva(soma);
+var soma = 10;
+---- resposta
+erro[E2101]: `soma` não foi definido
+ --> programa.gandr:1:9
+  |
+1 | escreva(soma);
+  |         ^^^^ usada antes de existir
+2 | var soma = 10;
+  |     ---- só é criada aqui
+  |
+  = explicação: o programa roda de cima para baixo
+  = sugestão: ponha o `var soma = ...` antes desta linha
+  = saiba mais: gandr explicar E2101
+
+#### a22 maiuscula (todos)
+var Nota = 7;
+escreva(nota);
+---- resposta
+erro[E2101]: `nota` não foi definido
+ --> programa.gandr:2:9
+  |
+2 | escreva(nota);
+  |         ^^^^ nome desconhecido
+  |
+  = explicação: maiúsculas e minúsculas fazem parte do nome: `nota` e `Nota` são nomes diferentes
+  = sugestão: você quis dizer `Nota`?
+  = saiba mais: gandr explicar E2101
+
+#### a23 virgula decimal (brasileiros)
+var altura = 1,75;
+escreva(altura);
+---- resposta
+erro[E1026]: número com vírgula no lugar do ponto
+ --> programa.gandr:1:14
+  |
+1 | var altura = 1,75;
+  |              ^^^^ o Gandr lê aqui dois números
+  |
+  = explicação: no código, a vírgula separa valores; as casas decimais vêm depois de um ponto
+  = sugestão: escreva `1.75`
+  = saiba mais: gandr explicar E1026
+
+#### a24 virgula decimal em conta (brasileiros)
+var preco: real = 10;
+preco = preco * 1,1;
+escreva(preco);
+---- resposta
+erro[E1026]: número com vírgula no lugar do ponto
+ --> programa.gandr:2:17
+  |
+2 | preco = preco * 1,1;
+  |                 ^^^ o Gandr lê aqui dois números
+  |
+  = explicação: no código, a vírgula separa valores; as casas decimais vêm depois de um ponto
+  = sugestão: escreva `1.1`
+  = saiba mais: gandr explicar E1026
+
+#### a25 intervalo encadeado (Matematica, Python)
+var x = 5;
+se 0 < x < 10 { escreva("ok"); }
+---- resposta
+ok
+
+#### a26 ou com valor solto (Portugues)
+var x = 5;
+se x == 1 ou 2 { escreva("ok"); }
+---- resposta
+erro[E2011]: `ou` liga condições lógicas, mas isto é inteiro
+ --> programa.gandr:2:14
+  |
+2 | se x == 1 ou 2 { escreva("ok"); }
+  |              ^ isto é inteiro
+  |
+  = explicação: no Gandr, `e` e `ou` sempre produzem verdadeiro ou falso; não devolvem um dos operandos
+  = sugestão: repita a comparação: `x == 1 ou x == 2`
+  = saiba mais: gandr explicar E2011
+
+#### a27 para python (Python)
+para i em range(10) { escreva(i); }
+---- resposta
+erro[E2101]: `range` não foi definido
+ --> programa.gandr:1:11
+  |
+1 | para i em range(10) { escreva(i); }
+  |           ^^^^^ nome desconhecido
+  |
+  = sugestão: para contar use `para i de 0 ate 9 { ... }`, que vai do primeiro ao último número
+  = saiba mais: gandr explicar E2101
+
+#### a28 for C (C)
+for (int i = 0; i < 10; i++) { escreva(i); }
+---- resposta
+erro[E1024]: `for` não é palavra do Gandr
+ --> programa.gandr:1:1
+  |
+1 | for (int i = 0; i < 10; i++) { escreva(i); }
+  | ^^^ use `para`
+  |
+  = sugestão: em Gandr o laço contado é `para`: `para i de 1 ate 10 { ... }` ou `para cada x em v { ... }`
+  = saiba mais: gandr explicar E1024
+
+#### a29 para VisuAlg (VisuAlg)
+para i de 1 ate 10 faca
+    escreva(i);
+fimpara
+---- resposta
+1
+2
+3
+4
+(continua)
+
+#### a30 enquanto sem chaves (C, Python)
+var i = 0;
+enquanto i < 3
+    i = i + 1;
+escreva(i);
+---- resposta
+erro[E1001]: esperava `{` ou `faca` para abrir o corpo do laço, mas encontrei o fim da linha
+ --> programa.gandr:2:15
+  |
+2 | enquanto i < 3
+  |               ^ esperava `{` ou `faca` para abrir o corpo do laço aqui
+  |
+  = sugestão: o bloco do `enquanto` fica entre chaves, mesmo com uma linha só: `enquanto ... { ... }`
+  = saiba mais: gandr explicar E1001
+
+#### a31 dois pontos python (Python)
+var x = 5;
+se x > 3:
+    escreva("maior")
+---- resposta
+erro[E1001]: esperava `{` para abrir o bloco, mas encontrei `:`
+ --> programa.gandr:2:9
+  |
+2 | se x > 3:
+  |         ^ esperava `{` para abrir o bloco aqui
+  |
+  = sugestão: o bloco do Gandr fica entre chaves: troque `:` por `{` e feche com `}`
+  = saiba mais: gandr explicar E1001
+
+erro[E1011]: falta `;` no fim da instrução
+ --> programa.gandr:3:20
+  |
+3 |     escreva("maior")
+  |                    ^ a instrução termina aqui
+  |
+  = sugestão: ponha `;` logo depois; `gandr migrar` coloca em todos os arquivos de uma vez
+  = saiba mais: gandr explicar E1011
+
+#### a32 elif (Python)
+var x = 5;
+se x > 7 { escreva("a"); } elif x > 3 { escreva("b"); }
+---- resposta
+erro[E1024]: `elif` não é palavra do Gandr
+ --> programa.gandr:2:28
+  |
+2 | se x > 7 { escreva("a"); } elif x > 3 { escreva("b"); }
+  |                            ^^^^ use `senao se`
+  |
+  = sugestão: em Gandr é `senao se`: `se x > 0 { ... } senao se x < 0 { ... }`
+  = saiba mais: gandr explicar E1024
+
+#### a33 else (C)
+var x = 5;
+se x > 7 { escreva("a"); } else { escreva("b"); }
+---- resposta
+erro[E1024]: `else` não é palavra do Gandr
+ --> programa.gandr:2:28
+  |
+2 | se x > 7 { escreva("a"); } else { escreva("b"); }
+  |                            ^^^^ use `senao`
+  |
+  = sugestão: em Gandr é `senao`: `se x > 0 { ... } senao { ... }`
+  = saiba mais: gandr explicar E1024
+
+#### a34 senao com condicao (todos)
+var x = 5;
+se x > 7 { escreva("a"); } senao x > 3 { escreva("b"); }
+---- resposta
+erro[E1001]: `senao` não leva condição
+ --> programa.gandr:2:28
+  |
+2 | se x > 7 { escreva("a"); } senao x > 3 { escreva("b"); }
+  |                            ^^^^^ falta o `se`
+  |
+  = sugestão: para testar outra condição escreva `senao se x > 3 { ... }`
+  = saiba mais: gandr explicar E1001
+
+#### a35 ponto e virgula depois do se (C)
+var x = 5;
+se (x > 7); { escreva("a"); }
+---- resposta
+erro[E1001]: esperava `{` para abrir o bloco, mas encontrei `;`
+ --> programa.gandr:2:11
+  |
+2 | se (x > 7); { escreva("a"); }
+  |           ^ esperava `{` para abrir o bloco aqui
+  |
+  = sugestão: tire este `;`: ele termina o `se` antes do bloco; o certo é `se ... { ... }`
+  = saiba mais: gandr explicar E1001
+
+#### a36 ponto e virgula depois do enquanto (C)
+var x = 5;
+enquanto (x > 0); { x = x - 1; }
+---- resposta
+erro[E1001]: esperava `{` ou `faca` para abrir o corpo do laço, mas encontrei `;`
+ --> programa.gandr:2:17
+  |
+2 | enquanto (x > 0); { x = x - 1; }
+  |                 ^ esperava `{` ou `faca` para abrir o corpo do laço aqui
+  |
+  = sugestão: tire este `;`: ele termina o `enquanto` antes do bloco; o certo é `enquanto ... { ... }`
+  = saiba mais: gandr explicar E1001
+
+#### a37 indice fora (todos)
+var v = [1, 2, 3];
+para i de 0 ate tamanho(v) { escreva(v[i]); }
+---- resposta
+1
+2
+3
+erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
+ --> programa.gandr:2:38
+  |
+2 | para i de 0 ate tamanho(v) { escreva(v[i]); }
+  |                                      ^^^^ o erro aconteceu aqui
+  |
+  = sugestão: a última posição é 2, porque a contagem começa em 0
+  = saiba mais: gandr explicar E3007
+
+#### a38 indice 1 (VisuAlg)
+var v = [10, 20, 30];
+para i de 1 ate 3 { escreva(v[i]); }
+---- resposta
+20
+30
+erro[E3007]: posição 3 fora dos limites: o vetor tem 3 elementos (posições 0 a 2)
+ --> programa.gandr:2:29
+  |
+2 | para i de 1 ate 3 { escreva(v[i]); }
+  |                             ^^^^ o erro aconteceu aqui
+  |
+  = sugestão: a última posição é 2, porque a contagem começa em 0
+  = saiba mais: gandr explicar E3007
+
+#### a39 indice com parenteses (todos)
+var v = [1, 2, 3];
+escreva(v(0));
+---- resposta
+erro[E2008]: isto não é uma função; é inteiro[]
+ --> programa.gandr:2:9
+  |
+2 | escreva(v(0));
+  |         ^ isto é inteiro[]
+  |
+  = sugestão: para pegar um elemento use colchetes: `v[0]`
+  = saiba mais: gandr explicar E2008
+
+#### a40 vetor sem tamanho (C)
+var v: inteiro[5];
+v[0] = 3;
+escreva(v);
+---- resposta
+erro[E1027]: o tamanho do vetor não faz parte do tipo
+ --> programa.gandr:1:15
+  |
+1 | var v: inteiro[5];
+  |               ^^^ o tamanho não vai aqui
+  |
+  = sugestão: crie o vetor já com os elementos: `var v = vetor(5, 0);`
+  = saiba mais: gandr explicar E1027
+
+#### a41 vetor vazio (Python)
+var v = [];
+v[0] = 3;
+escreva(v);
+---- resposta
+erro[E3007]: posição 0 fora dos limites: o vetor está vazio
+ --> programa.gandr:2:1
+  |
+2 | v[0] = 3;
+  | ^^^^ o erro aconteceu aqui
+  |
+  = sugestão: para acrescentar no fim use v.adicionar(valor)
+  = saiba mais: gandr explicar E3007
+
+#### a42 append (Python)
+var v = [1];
+v.append(2);
+escreva(v);
+---- resposta
+erro[E2009]: vetor não tem o método `append`
+ --> programa.gandr:2:3
+  |
+2 | v.append(2);
+  |   ^^^^^^ método desconhecido
+  |
+  = sugestão: em Gandr este método se chama `adicionar`
+  = saiba mais: gandr explicar E2009
+
+#### a43 length (Java)
+var v = [1];
+escreva(v.length);
+---- resposta
+erro[E2009]: inteiro[] não tem o campo `length`
+ --> programa.gandr:2:11
+  |
+2 | escreva(v.length);
+  |           ^^^^^^ campo desconhecido
+  |
+  = sugestão: para saber quantos são, use `.tamanho()`
+  = saiba mais: gandr explicar E2009
+
+#### a44 len (Python)
+var v = [1];
+escreva(len(v));
+---- resposta
+erro[E2101]: `len` não foi definido
+ --> programa.gandr:2:9
+  |
+2 | escreva(len(v));
+  |         ^^^ nome desconhecido
+  |
+  = sugestão: para o tamanho use tamanho(x) ou x.tamanho()
+  = saiba mais: gandr explicar E2101
+
+#### a45 texto no numero (todos)
+var x: inteiro = "5";
+escreva(x);
+---- resposta
+erro[E2003]: tipo incompatível na atribuição
+ --> programa.gandr:1:18
+  |
+1 | var x: inteiro = "5";
+  |        -------   ^^^ este valor é texto
+  |        |
+  |        a variável é inteiro
+  |
+  = sugestão: para converter texto em número use inteiro(valor)
+  = saiba mais: gandr explicar E2003
+
+#### a46 real em inteiro (todos)
+var x: inteiro = 5 / 2.0;
+escreva(x);
+---- resposta
+erro[E2003]: tipo incompatível na atribuição
+ --> programa.gandr:1:18
+  |
+1 | var x: inteiro = 5 / 2.0;
+  |        -------   ^^^^^^^ este valor é real
+  |        |
+  |        a variável é inteiro
+  |
+  = explicação: real não vira inteiro sozinho, porque perderia a parte fracionária
+  = sugestão: para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))
+  = saiba mais: gandr explicar E2003
+
+#### a47 media inteira (todos)
+var a = 7; var b = 8;
+var media = (a + b) / 2;
+escreva(media);
+---- resposta
+7
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+ --> programa.gandr:2:13
+  |
+2 | var media = (a + b) / 2;
+  |             ^^^^^^^^^^^ os dois lados são inteiros
+  |
+  = explicação: como em C# e Java, `/` entre inteiros dá inteiro (7 / 2 é 3); a conversão para real só acontece depois, com as casas já perdidas
+  = sugestão: escreva `2.0` no lugar de `2`, para a divisão ser real
+  = saiba mais: gandr explicar W0116
+
+#### a48 divisao por zero (todos)
+var n = 0;
+escreva(10 / n);
+---- resposta
+erro[E3002]: divisão por zero
+ --> programa.gandr:2:9
+  |
+2 | escreva(10 / n);
+  |         ^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: confira se o divisor é diferente de zero antes de dividir
+  = saiba mais: gandr explicar E3002
+
+#### a49 potencia chapeu (VisuAlg, Matematica)
+escreva(2 ^ 3);
+---- resposta
+1
+aviso[W0118]: `^` não é a potência
+ --> programa.gandr:1:9
+  |
+1 | escreva(2 ^ 3);
+  |         ^^^^^ isto compara os bits dos dois números
+  |
+  = sugestão: a potência é `**`: `2 ** 3`
+  = saiba mais: gandr explicar W0118
+
+#### a50 vezes implicito (Matematica)
+var x = 3;
+escreva(2x);
+---- resposta
+erro[E0003]: número inválido
+ --> programa.gandr:2:9
+  |
+2 | escreva(2x);
+  |         ^^ letras grudadas no número
+  |
+  = sugestão: para multiplicar, ponha o `*`: `2 * x`; se é um nome, ele não pode começar com número
+  = saiba mais: gandr explicar E0003
+
+#### a51 vezes com x (Matematica)
+var a = 3; var b = 4;
+escreva(a x b);
+---- resposta
+erro[E1024]: `x` não é o sinal de vezes
+ --> programa.gandr:2:11
+  |
+2 | escreva(a x b);
+  |           ^ use `*`
+  |
+  = sugestão: para multiplicar escreva `a * b`
+  = saiba mais: gandr explicar E1024
+
+#### a52 porcentagem (Matematica)
+var p = 200;
+escreva(p * 10%);
+---- resposta
+erro[E1003]: `%` é o resto da divisão, não a porcentagem
+ --> programa.gandr:2:15
+  |
+2 | escreva(p * 10%);
+  |               ^ aqui falta um valor depois do `%`
+  |
+  = sugestão: 10 por cento é `0.1`, como em `preco * 0.1`
+  = saiba mais: gandr explicar E1003
+
+#### a53 igual ao contrario (todos)
+var x = 5;
+se x => 3 { escreva("ok"); }
+---- resposta
+erro[E2010]: `=>` não compara
+ --> programa.gandr:2:4
+  |
+2 | se x => 3 { escreva("ok"); }
+  |    ^^^^^^ `=>` cria uma função anônima
+  |
+  = sugestão: maior ou igual é `>=`, com o `=` depois
+  = saiba mais: gandr explicar E2010
+
+#### a54 diferente <> (VisuAlg)
+var x = 5;
+se x <> 3 { escreva("ok"); }
+---- resposta
+erro[E1024]: `<>` não existe no Gandr
+ --> programa.gandr:2:6
+  |
+2 | se x <> 3 { escreva("ok"); }
+  |      ^^ use `!=`
+  |
+  = sugestão: diferente é `!=`: `x != 3`
+  = saiba mais: gandr explicar E1024
+
+#### a55 nao igual (todos)
+var x = 5;
+se x =! 3 { escreva("ok"); }
+---- resposta
+erro[E1024]: `=!` não existe no Gandr
+ --> programa.gandr:2:6
+  |
+2 | se x =! 3 { escreva("ok"); }
+  |      ^^ use `!=`
+  |
+  = sugestão: diferente é `!=`, com o `=` depois
+  = saiba mais: gandr explicar E1024
+
+#### a56 funcao sem retorno usada (todos)
+funcao dobro(n: inteiro): inteiro { escreva(n * 2); }
+var x = dobro(3);
+---- resposta
+erro[E2017]: a função `dobro` pode terminar sem devolver inteiro
+ --> programa.gandr:1:53
+  |
+1 | funcao dobro(n: inteiro): inteiro { escreva(n * 2); }
+  |                                                     ^ a função pode chegar aqui sem `retorna`
+  |
+  = explicação: todo caminho de uma função que devolve valor precisa terminar num `retorna`
+  = sugestão: acrescente um `retorna` no fim ou um `senao` que também retorne
+  = saiba mais: gandr explicar E2017
+
+aviso[W0101]: a variável `x` nunca é usada
+ --> programa.gandr:2:5
+  |
+2 | var x = dobro(3);
+  |     ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+#### a57 funcao sem parenteses (todos)
+funcao oi() { escreva("oi"); }
+oi;
+---- resposta
+aviso[W0117]: esta linha não faz nada
+ --> programa.gandr:2:1
+  |
+2 | oi;
+  | ^^ o nome sozinho não chama a função
+  |
+  = sugestão: para chamar a função, ponha os parênteses: `oi();`
+  = saiba mais: gandr explicar W0117
+
+#### a58 argumentos a menos (todos)
+funcao soma(a: inteiro, b: inteiro): inteiro { retorna a + b; }
+escreva(soma(3));
+---- resposta
+erro[E2006]: `soma` precisa de 2 argumentos, mas recebeu 1
+ --> programa.gandr:2:9
+  |
+2 | escreva(soma(3));
+  |         ^^^^^^^ falta `b`
+  |
+  = saiba mais: gandr explicar E2006
+
+#### a59 parametro com tipo antes (C)
+funcao soma(inteiro a, inteiro b): inteiro { retorna a + b; }
+escreva(soma(3, 4));
+---- resposta
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> programa.gandr:1:13
+  |
+1 | funcao soma(inteiro a, inteiro b): inteiro { retorna a + b; }
+  |             ^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva o parâmetro como `a: inteiro`
+  = saiba mais: gandr explicar E1025
+
+#### a60 def (Python)
+def soma(a, b) { retorna a + b; }
+---- resposta
+erro[E1024]: `def` não é palavra do Gandr
+ --> programa.gandr:1:1
+  |
+1 | def soma(a, b) { retorna a + b; }
+  | ^^^ use `funcao`
+  |
+  = sugestão: em Gandr a função é declarada com `funcao`: `funcao dobro(x: inteiro): inteiro { retorna x * 2 }`
+  = saiba mais: gandr explicar E1024
+
+#### a61 variavel de dentro do laco (Python)
+para i de 1 ate 3 { var ultimo = i; }
+escreva(ultimo);
+---- resposta
+erro[E2101]: `ultimo` não foi definido
+ --> programa.gandr:2:9
+  |
+1 | para i de 1 ate 3 { var ultimo = i; }
+  |                         ------ criada aqui, dentro de um bloco
+2 | escreva(ultimo);
+  |         ^^^^^^ nome desconhecido
+  |
+  = explicação: `ultimo` só existe entre as chaves do bloco em que foi criada
+  = sugestão: crie a variável antes do bloco, com `var ultimo = ...`, e só mude o valor dentro dele
+  = saiba mais: gandr explicar E2101
+
+#### a62 redeclarar (todos)
+var x = 1;
+var x = 2;
+escreva(x);
+---- resposta
+erro[E2102]: `x` já foi declarado
+ --> programa.gandr:2:5
+  |
+1 | var x = 1;
+  |     - primeira declaração
+2 | var x = 2;
+  |     ^ declarado de novo aqui
+  |
+  = sugestão: para mudar o valor, tire o `var`; para outra variável, use outro nome
+  = saiba mais: gandr explicar E2102
+
+#### a63 acumulador sem iniciar (todos)
+var soma: inteiro;
+para i de 1 ate 3 { soma = soma + i; }
+escreva(soma);
+---- resposta
+6
+dica[D0002]: `soma` é lida antes de receber um valor
+ --> programa.gandr:2:28
+  |
+1 | var soma: inteiro;
+  |     ---- declarada sem valor
+2 | para i de 1 ate 3 { soma = soma + i; }
+  |                            ^^^^ lida aqui
+  |
+  = explicação: `soma` começa com o valor padrão do tipo, mas o programa não diz qual valor espera; isso costuma esconder um esquecimento
+  = sugestão: dê um valor inicial na declaração: var soma = ...
+  = saiba mais: gandr explicar D0002
+
+#### a64 laco infinito (todos)
+var i = 0;
+enquanto i < 3 { escreva(i); }
+---- resposta
+0
+0
+0
+0
+(continua)
+dica[D0005]: o laço não altera a variável da condição
+ --> programa.gandr:2:10
+  |
+2 | enquanto i < 3 { escreva(i); }
+  |          ^^^^^ depende de `i`
+  |
+  = explicação: se a condição é verdadeira na primeira volta, continua verdadeira para sempre, porque nada no corpo muda o que ela testa
+  = sugestão: atualize a variável dentro do laço (por exemplo, i += 1)
+  = saiba mais: gandr explicar D0005
+
+erro[E3021]: o programa passou de 20000 passos e foi interrompido
+ --> programa.gandr:2:10
+  |
+2 | enquanto i < 3 { escreva(i); }
+  |          ^ o erro aconteceu aqui
+  |
+  = explicação: isto costuma ser um laço infinito: a condição de parada nunca fica falsa
+  = sugestão: confira se a variável da condição muda dentro do laço
+  = saiba mais: gandr explicar E3021
+
+#### a65 nome com espaco (todos)
+var nota final = 7;
+---- resposta
+erro[E1001]: o nome não pode ter espaço
+ --> programa.gandr:1:5
+  |
+1 | var nota final = 7;
+  |     ^^^^^^^^^^ isto precisa ser um nome só
+  |
+  = sugestão: junte as palavras: `notaFinal` ou `nota_final`
+  = saiba mais: gandr explicar E1001
+
+#### a66 nome com numero (todos)
+var 1nota = 7;
+---- resposta
+erro[E0003]: um nome não pode começar com número
+ --> programa.gandr:1:5
+  |
+1 | var 1nota = 7;
+  |     ^^^^^ o número está na frente do nome
+  |
+  = sugestão: ponha o número no fim: `nota1`
+  = saiba mais: gandr explicar E0003
+
+#### a67 nome com hifen (todos)
+var nota-final = 7;
+---- resposta
+erro[E1001]: o nome não pode ter hífen
+ --> programa.gandr:1:5
+  |
+1 | var nota-final = 7;
+  |     ^^^^^^^^^^ isto precisa ser um nome só
+  |
+  = sugestão: junte as palavras: `notaFinal` ou `nota_final`
+  = saiba mais: gandr explicar E1001
+
+#### a68 palavra reservada e (todos)
+var e = 2.71;
+escreva(e);
+---- resposta
+erro[E1001]: `e` não pode ser nome de variável
+ --> programa.gandr:1:5
+  |
+1 | var e = 2.71;
+  |     ^ escolha outro nome
+  |
+  = nota: `e` é o operador lógico (`x > 0 e x < 10`) e não pode ser usado como nome
+  = saiba mais: gandr explicar E1001
+
+#### a69 palavra reservada para (todos)
+var para = 3;
+---- resposta
+erro[E1001]: esperava um nome, mas encontrei `para`
+ --> programa.gandr:1:5
+  |
+1 | var para = 3;
+  |     ^^^^ esperava um nome aqui
+  |
+  = nota: `para` é uma palavra da linguagem e não pode ser usada como nome
+  = sugestão: escolha outro nome
+  = saiba mais: gandr explicar E1001
+
+#### a70 pegue e (C#)
+#nivel poo
+tente { escreva(1 / 0); } pegue (e) { escreva("erro"); }
+---- resposta
+erro[E1001]: `e` não pode ser o nome do erro capturado
+ --> programa.gandr:2:34
+  |
+2 | tente { escreva(1 / 0); } pegue (e) { escreva("erro"); }
+  |                                  ^ `e` é o operador lógico, como em `x > 0 e x < 10`
+  |
+  = sugestão: use outro nome: `pegue (erro) { ... }`
+  = saiba mais: gandr explicar E1001
+
+#### a71 verdadeiro maiusculo (Python)
+var ok = True;
+escreva(ok);
+---- resposta
+erro[E2101]: `True` não foi definido
+ --> programa.gandr:1:10
+  |
+1 | var ok = True;
+  |          ^^^^ nome desconhecido
+  |
+  = sugestão: em Gandr é `verdadeiro`
+  = saiba mais: gandr explicar E2101
+
+#### a72 comparar texto (todos)
+var r = leia("Continuar? ");
+se r == s { escreva("ok"); }
+---- resposta
+erro[E2101]: `s` não foi definido
+ --> programa.gandr:2:9
+  |
+2 | se r == s { escreva("ok"); }
+  |         ^ nome desconhecido
+  |
+  = sugestão: para comparar com um texto, ponha as aspas: `"s"`
+  = saiba mais: gandr explicar E2101
+
+#### a73 comparar numero com texto (todos)
+var n = leia.inteiro("n: ");
+se n == "1" { escreva("ok"); }
+---- resposta
+erro[E2005]: comparação entre tipos diferentes: inteiro e texto
+ --> programa.gandr:2:4
+  |
+2 | se n == "1" { escreva("ok"); }
+  |    ^    --- isto é texto
+  |    |
+  |    isto é inteiro
+  |
+  = explicação: o resultado seria sempre o mesmo, o que quase sempre indica um engano
+  = sugestão: converta antes: inteiro(t) ou texto(n)
+  = saiba mais: gandr explicar E2005
+
+#### a74 programa visualg inteiro (VisuAlg)
+algoritmo "media"
+var
+   a, b: real
+inicio
+   leia(a)
+   leia(b)
+   escreva("Media: ", (a+b)/2)
+fimalgoritmo
+---- resposta
+erro[E1024]: isto é um programa do VisuAlg
+ --> programa.gandr:1:1
+  |
+1 | algoritmo "media"
+  | ^^^^^^^^^ começa com `algoritmo`
+  |
+  = sugestão: salve o arquivo com a extensão .alg: o Gandr abre e roda programas do VisuAlg direto
+  = saiba mais: gandr explicar E1024
+
+#### a75 programa portugol inteiro (Portugol Studio)
+programa {
+  funcao inicio() {
+    inteiro n
+    leia(n)
+    escreva("Valor: ", n)
+  }
+}
+---- resposta
+erro[E1024]: isto é um programa do Portugol Studio
+ --> programa.gandr:1:1
+  |
+1 | programa {
+  | ^^^^^^^^ começa com `programa`
+  |
+  = sugestão: salve o arquivo com a extensão .por: o Gandr abre e roda programas do Portugol Studio direto
+  = saiba mais: gandr explicar E1024
+
+#### a76 main java (Java)
+publico classe Main {
+  publico estatico vazio main(String[] args) {
+    escreva("oi");
+  }
+}
+---- resposta
+erro[E1024]: `publico` só existe dentro de uma classe
+ --> programa.gandr:1:1
+  |
+1 | publico classe Main {
+  | ^^^^^^^ tire esta palavra
+  |
+  = sugestão: fora das classes, tudo o que está no arquivo já é visível nele
+  = saiba mais: gandr explicar E1024
+
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> programa.gandr:2:20
+  |
+2 |   publico estatico vazio main(String[] args) {
+  |                    ^^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `main(args: texto[]) { ... }`
+  = saiba mais: gandr explicar E1025
+
+#### a77 switch (C)
+var x = 2;
+escolha (x) {
+  caso 1: escreva("um"); break;
+  caso 2: escreva("dois"); break;
+}
+---- resposta
+erro[E2101]: `break` não foi definido
+ --> programa.gandr:3:26
+  |
+3 |   caso 1: escreva("um"); break;
+  |                          ^^^^^ nome desconhecido
+  |
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = saiba mais: gandr explicar E2101
+
+erro[E2101]: `break` não foi definido
+ --> programa.gandr:4:28
+  |
+4 |   caso 2: escreva("dois"); break;
+  |                            ^^^^^ nome desconhecido
+  |
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = saiba mais: gandr explicar E2101
+
+#### a78 repeat until (Pascal)
+var x = 0;
+repita
+  x = x + 1;
+ate x == 3;
+escreva(x);
+---- resposta
+3
+
+#### a79 faca enquanto (Portugol)
+var x = 0;
+faca { x = x + 1; } enquanto (x < 3);
+escreva(x);
+---- resposta
+3
+
+#### a80 incremento solto (C)
+var x = 0;
+x =+ 1;
+escreva(x);
+---- resposta
+1
+aviso[W0120]: `=+` não é `+=`
+ --> programa.gandr:2:3
+  |
+2 | x =+ 1;
+  |   ^^ isto troca o valor da variável
+  |
+  = sugestão: para somar no valor que já está lá use `+=`: `x += 1`
+  = saiba mais: gandr explicar W0120
+
+#### a81 concatenar numero (Java)
+var x = 3;
+escreva("x = " + x);
+---- resposta
+erro[E2001]: o operador `+` não funciona entre texto e inteiro
+ --> programa.gandr:2:9
+  |
+2 | escreva("x = " + x);
+  |         ^^^^^^   - isto é inteiro
+  |         |
+  |         isto é texto
+  |
+  = sugestão: para juntar texto com outro valor, use interpolação: "total: ${x}", ou texto(x)
+  = saiba mais: gandr explicar E2001
+
+#### a82 aspas curvas (Word)
+escreva(“ola”);
+---- resposta
+erro[E0001]: caractere inesperado `“`
+ --> programa.gandr:1:9
+  |
+1 | escreva(“ola”);
+  |         ^ o Gandr não reconhece este símbolo
+  |
+  = sugestão: estas são aspas tipográficas (de editor de texto); use aspas retas " ou '
+  = saiba mais: gandr explicar E0001
+
+erro[E0001]: caractere inesperado `”`
+ --> programa.gandr:1:13
+  |
+1 | escreva(“ola”);
+  |             ^ o Gandr não reconhece este símbolo
+  |
+  = sugestão: estas são aspas tipográficas (de editor de texto); use aspas retas " ou '
+  = saiba mais: gandr explicar E0001
+
+#### a83 comentario python (Python)
+# comentario
+escreva("ola");
+---- resposta
+erro[E1001]: `#` não começa um comentário no Gandr
+ --> programa.gandr:1:1
+  |
+1 | # comentario
+  | ^^^^^^^^^^^^ use `//`
+  |
+  = sugestão: o comentário começa com `//`; o `#` só serve para `#nivel`, `#dicas` e `#formas`, no topo do arquivo
+  = saiba mais: gandr explicar E1001
+
+#### a84 comentario com nivel errado (todos)
+#nivel algoritmo1
+escreva("ola");
+---- resposta
+erro[E1007]: nível desconhecido `algoritmo1`
+ --> programa.gandr:1:8
+  |
+1 | #nivel algoritmo1
+  |        ^^^^^^^^^^ nível desconhecido
+  |
+  = sugestão: use algoritmos1, algoritmos2, poo, estruturas ou completo
+  = saiba mais: gandr explicar E1007
+
+#### a85 formatar casas (VisuAlg)
+var x = 3.14159;
+escreva(x:5:2);
+---- resposta
+erro[E1024]: o Gandr não usa `:` para escolher as casas
+ --> programa.gandr:2:10
+  |
+2 | escreva(x:5:2);
+  |          ^^^^ tire isto
+  |
+  = sugestão: use `formatar`: `escreva(formatar(x, 2))`
+  = saiba mais: gandr explicar E1024
+
+#### a86 printf (C)
+var x = 3;
+escreva("valor %d", x);
+---- resposta
+valor %d 3
+aviso[W0121]: o `escreva` não troca `%d` pelo valor
+ --> programa.gandr:2:9
+  |
+2 | escreva("valor %d", x);
+  |         ^^^^^^^^^^ o `%d` aparece assim na tela
+  |
+  = sugestão: ponha o valor no meio do texto com `${ }`: `"... ${x}"`
+  = saiba mais: gandr explicar W0121
+
+#### a87 fstring (Python)
+var x = 3;
+escreva(f"valor {x}");
+---- resposta
+erro[E1024]: o texto do Gandr não leva `f` na frente
+ --> programa.gandr:2:9
+  |
+2 | escreva(f"valor {x}");
+  |         ^ tire o `f`
+  |
+  = sugestão: para pôr um valor no meio do texto use `${ }`: `escreva("valor ${x}")`
+  = saiba mais: gandr explicar E1024
+
+#### a88 raiz (todos)
+escreva(raiz(9));
+---- resposta
+3.0
+
+#### a89 input (Python)
+var x = int(input("n: "));
+escreva(x);
+---- resposta
+erro[E2101]: `input` não foi definido
+ --> programa.gandr:1:13
+  |
+1 | var x = int(input("n: "));
+  |             ^^^^^ nome desconhecido
+  |
+  = sugestão: para ler do teclado use leia(), leia.inteiro() ou leia.real()
+  = saiba mais: gandr explicar E2101
+
+#### a90 aleatorio (todos)
+var n = aleatorio(1, 10);
+---- resposta
+aviso[W0101]: a variável `n` nunca é usada
+ --> programa.gandr:1:5
+  |
+1 | var n = aleatorio(1, 10);
+  |     ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[E2009]: `aleatorio` é um grupo de funções e não um valor
+ --> programa.gandr:1:9
+  |
+1 | var n = aleatorio(1, 10);
+  |         ^^^^^^^^^ falta escolher a função
+  |
+  = sugestão: por exemplo `aleatorio.inteiro(1, 6)`
+  = saiba mais: gandr explicar E2009
+
+#### a91 classe sem isto (Python)
+#nivel poo
+classe Conta {
+  saldo: real = 0;
+  funcao depositar(v: real) { saldo = saldo + v; }
+}
+var c = novo Conta();
+c.depositar(10);
+escreva(c.saldo);
+---- resposta
+erro[E1024]: dentro da classe o método não leva `funcao`
+ --> programa.gandr:4:3
+  |
+4 |   funcao depositar(v: real) { saldo = saldo + v; }
+  |   ^^^^^^ tire esta palavra
+  |
+  = sugestão: o método começa pelo nome: `depositar(...) { ... }`
+  = saiba mais: gandr explicar E1024
+
+#### a92 objeto sem novo (Python)
+#nivel poo
+classe Conta { publico saldo: real = 0; }
+var c = Conta();
+escreva(c.saldo);
+---- resposta
+erro[E2035]: objetos de `Conta` são criados com `novo`
+ --> programa.gandr:3:9
+  |
+3 | var c = Conta();
+  |         ^^^^^ criação inválida
+  |
+  = sugestão: escreva `novo Conta(...)`
+  = saiba mais: gandr explicar E2035
+
+#### a93 metodo sem parenteses (todos)
+#nivel poo
+classe Conta { publico mostrar() { escreva("oi"); } }
+var c = novo Conta();
+c.mostrar;
+---- resposta
+erro[E2009]: `mostrar` é um método e precisa de parênteses
+ --> programa.gandr:4:3
+  |
+4 | c.mostrar;
+  |   ^^^^^^^ falta ()
+  |
+  = sugestão: escreva `mostrar()`
+  = saiba mais: gandr explicar E2009
+
+#### a94 construtor com nome da classe (Java)
+#nivel poo
+classe Conta { privado saldo: real; Conta(s: real) { isto.saldo = s; } }
+var c = novo Conta(10);
+---- resposta
+aviso[W0101]: a variável `c` nunca é usada
+ --> programa.gandr:3:5
+  |
+3 | var c = novo Conta(10);
+  |     ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[E2006]: `Conta` recebe no máximo 0 argumentos, mas recebeu 1
+ --> programa.gandr:3:20
+  |
+3 | var c = novo Conta(10);
+  |                    ^^ argumento a mais
+  |
+  = explicação: o método `Conta` tem o nome da classe, mas não é o construtor
+  = sugestão: no Gandr o construtor se chama `construtor`: `construtor(saldo: real) { ... }`
+  = saiba mais: gandr explicar E2006
+
+#### a95 this (Java)
+#nivel poo
+classe Conta { privado saldo: real; construtor(s: real) { this.saldo = s; } }
+var c = novo Conta(10);
+---- resposta
+erro[E2101]: `this` não foi definido
+ --> programa.gandr:2:59
+  |
+2 | classe Conta { privado saldo: real; construtor(s: real) { this.saldo = s; } }
+  |                                                           ^^^^ nome desconhecido
+  |
+  = sugestão: em Gandr o objeto atual se chama `isto`
+  = saiba mais: gandr explicar E2101
+
+aviso[W0101]: a variável `c` nunca é usada
+ --> programa.gandr:3:5
+  |
+3 | var c = novo Conta(10);
+  |     ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+#### a96 campo privado de fora (todos)
+#nivel poo
+classe Conta { privado saldo: real = 0; }
+var c = novo Conta();
+c.saldo = 10;
+---- resposta
+erro[E2031]: `saldo` é privado em `Conta`
+ --> programa.gandr:4:3
+  |
+4 | c.saldo = 10;
+  |   ^^^^^ membro privado
+  |
+  = explicação: só os métodos de `Conta` podem usá-lo
+  = sugestão: use um método público da classe, ou um `obter`
+  = saiba mais: gandr explicar E2031
+
+#### a97 usar nulo (todos)
+#nivel poo
+classe No { valor: inteiro = 0; prox: No? = nulo; }
+var n = novo No();
+escreva(n.prox.valor);
+---- resposta
+erro[E2009]: o valor pode ser nulo (No?)
+ --> programa.gandr:4:9
+  |
+4 | escreva(n.prox.valor);
+  |         ^^^^^^ isto é No?
+  |
+  = explicação: antes de ler `.valor`, é preciso saber que o valor não é nulo
+  = sugestão: confira com `se x != nulo { ... }`, use `x?.valor` ou desembrulhe com `x!.valor`
+  = saiba mais: gandr explicar E2009
+
+#### a98 recursao sem fim (todos)
+#nivel algoritmos2
+funcao f(n: inteiro): inteiro { retorna f(n - 1); }
+escreva(f(3));
+---- resposta
+dica[D0006]: a recursão em `f` não tem caso base
+ --> programa.gandr:2:41
+  |
+2 | funcao f(n: inteiro): inteiro { retorna f(n - 1); }
+  |        -                                ^^^^^^^^ chama a si mesma sempre
+  |        |
+  |        não há `se` que pare a recursão
+  |
+  = explicação: toda chamada faz outra chamada, até a pilha estourar (E3020)
+  = sugestão: comece com o caso base: se n <= 1 { retorna ... }
+  = saiba mais: gandr explicar D0006
+
+erro[E3021]: o programa passou de 20000 passos e foi interrompido
+ --> programa.gandr:2:41
+  |
+2 | funcao f(n: inteiro): inteiro { retorna f(n - 1); }
+  |                                         ^^^^^^^^ o erro aconteceu aqui
+  |
+  = pilha de chamadas (a mais recente primeiro):
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      ... mais 3989 chamadas iguais ou parecidas ...
+      em f (programa.gandr:2:41)
+      em f (programa.gandr:2:41)
+      em principal (programa.gandr:3:9)
+  = explicação: isto costuma ser um laço infinito: a condição de parada nunca fica falsa
+  = sugestão: confira se a variável da condição muda dentro do laço
+  = saiba mais: gandr explicar E3021
+
+#### a99 matriz C (C)
+var m: inteiro[3][3];
+m[0][0] = 1;
+escreva(m);
+---- resposta
+erro[E1027]: o tamanho da matriz não faz parte do tipo
+ --> programa.gandr:1:15
+  |
+1 | var m: inteiro[3][3];
+  |               ^^^^^^ o tamanho não vai aqui
+  |
+  = sugestão: crie a matriz já com os elementos: `var m = matriz(3, 3, 0);`
+  = saiba mais: gandr explicar E1027
+
+#### b01 matriz virgula (VisuAlg)
+var m = matriz(2, 2, 0);
+m[0, 1] = 5;
+escreva(m);
+---- resposta
+erro[E1002]: cada posição da matriz vai no próprio colchete
+ --> programa.gandr:2:4
+  |
+2 | m[0, 1] = 5;
+  |    ^ a vírgula não separa a linha da coluna
+  |
+  = sugestão: escreva `m[0][1]`
+  = saiba mais: gandr explicar E1002
+
+#### b02 interrompa (VisuAlg)
+para i de 1 ate 5 { se i == 3 { interrompa; } }
+---- resposta
+erro[E2101]: `interrompa` não foi definido
+ --> programa.gandr:1:33
+  |
+1 | para i de 1 ate 5 { se i == 3 { interrompa; } }
+  |                                 ^^^^^^^^^^ nome desconhecido
+  |
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = saiba mais: gandr explicar E2101
+
+#### b03 pare (Portugol)
+para i de 1 ate 5 { se i == 3 { pare; } }
+---- resposta
+erro[E2101]: `pare` não foi definido
+ --> programa.gandr:1:33
+  |
+1 | para i de 1 ate 5 { se i == 3 { pare; } }
+  |                                 ^^^^ nome desconhecido
+  |
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = saiba mais: gandr explicar E2101
+
+#### b04 break (C)
+para i de 1 ate 5 { se i == 3 { break; } }
+---- resposta
+erro[E2101]: `break` não foi definido
+ --> programa.gandr:1:33
+  |
+1 | para i de 1 ate 5 { se i == 3 { break; } }
+  |                                 ^^^^^ nome desconhecido
+  |
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = saiba mais: gandr explicar E2101
+
+#### b05 nao com exclamacao (C)
+var ok = verdadeiro;
+se !ok { escreva("n"); }
+---- resposta
+
+
+#### b06 e comercial (C)
+var x = 5;
+se x > 1 && x < 10 { escreva("ok"); }
+---- resposta
+erro[E1024]: `&&` não existe no Gandr
+ --> programa.gandr:2:10
+  |
+2 | se x > 1 && x < 10 { escreva("ok"); }
+  |          ^^ use `e`
+  |
+  = sugestão: em Gandr é a palavra `e`: `x > 0 e x < 10`
+  = saiba mais: gandr explicar E1024
+
+#### b07 && com parenteses (C)
+var x = 5;
+se (x > 1) && (x < 10) { escreva("ok"); }
+---- resposta
+erro[E1024]: `&&` não existe no Gandr
+ --> programa.gandr:2:12
+  |
+2 | se (x > 1) && (x < 10) { escreva("ok"); }
+  |            ^^ use `e`
+  |
+  = sugestão: em Gandr é a palavra `e`: `x > 0 e x < 10`
+  = saiba mais: gandr explicar E1024
+
+#### b08 int x (C)
+int x = 5;
+escreva(x);
+---- resposta
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> programa.gandr:1:1
+  |
+1 | int x = 5;
+  | ^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var x: inteiro = 5;`
+  = saiba mais: gandr explicar E1025
+
+#### b09 inteiro x sem valor (Portugol)
+inteiro x;
+x = 3;
+escreva(x);
+---- resposta
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> programa.gandr:1:1
+  |
+1 | inteiro x;
+  | ^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var x: inteiro;`
+  = saiba mais: gandr explicar E1025
+
+#### b10 varios na linha (Portugol)
+inteiro a, b, c;
+---- resposta
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> programa.gandr:1:1
+  |
+1 | inteiro a, b, c;
+  | ^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `var a, b, c: inteiro;`
+  = saiba mais: gandr explicar E1025
+
+#### b11 var a, b (Pascal)
+var a, b: inteiro;
+a = 1;
+---- resposta
+aviso[W0101]: a variável `a` nunca é usada
+ --> programa.gandr:1:5
+  |
+1 | var a, b: inteiro;
+  |     ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+aviso[W0101]: a variável `b` nunca é usada
+ --> programa.gandr:1:8
+  |
+1 | var a, b: inteiro;
+  |        ^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+#### b12 const (todos)
+constante PI = 3.14;
+PI = 3;
+---- resposta
+aviso[W0101]: a variável `PI` nunca é usada
+ --> programa.gandr:1:11
+  |
+1 | constante PI = 3.14;
+  |           ^^ declarada aqui
+  |
+  = sugestão: se for proposital, comece o nome com _
+  = saiba mais: gandr explicar W0101
+
+erro[E2020]: `PI` não pode receber outro valor
+ --> programa.gandr:2:1
+  |
+1 | constante PI = 3.14;
+  |           -- declarado como constante
+2 | PI = 3;
+  | ^^ atribuição aqui
+  |
+  = saiba mais: gandr explicar E2020
+
+#### b13 acento faltando (todos)
+var média = 7;
+escreva(media);
+---- resposta
+erro[E2101]: `media` não foi definido
+ --> programa.gandr:2:9
+  |
+2 | escreva(media);
+  |         ^^^^^ nome desconhecido
+  |
+  = explicação: o acento faz parte do nome: `media` e `média` são nomes diferentes
+  = sugestão: você quis dizer `média`?
+  = saiba mais: gandr explicar E2101
+
+#### b14 procedimento (VisuAlg)
+procedimento oi() { escreva("oi"); }
+---- resposta
+erro[E1024]: `procedimento` não é palavra do Gandr
+ --> programa.gandr:1:1
+  |
+1 | procedimento oi() { escreva("oi"); }
+  | ^^^^^^^^^^^^ use `funcao`
+  |
+  = sugestão: em Gandr o procedimento também é uma `funcao`: `funcao mostrar() { ... }`
+  = saiba mais: gandr explicar E1024
+
+#### b15 leia dois (VisuAlg)
+var a = 0; var b = 0;
+leia(a, b);
+---- resposta
+erro[E2006]: o `leia` lê um valor por vez
+ --> programa.gandr:2:6
+  |
+2 | leia(a, b);
+  |      ^^^^ o valor não vai para dentro destas variáveis
+  |
+  = sugestão: o `leia` devolve o que foi digitado: `a = leia.inteiro(); b = leia.inteiro();`
+  = saiba mais: gandr explicar E2006
+
+#### b16 inteiro( ) (Python)
+var x = inteiro("abc");
+escreva(x);
+---- resposta
+erro[E3003]: não dá para converter "abc" em inteiro
+ --> programa.gandr:1:9
+  |
+1 | var x = inteiro("abc");
+  |         ^^^^^^^^^^^^^^ o erro aconteceu aqui
+  |
+  = sugestão: use inteiro.de(t), que devolve nulo em vez de parar o programa
+  = saiba mais: gandr explicar E3003
+
+#### b17 numero enorme (todos)
+var f = 1;
+para i de 1 ate 25 { f = f * i; }
+escreva(f);
+---- resposta
+erro[E3001]: estouro de inteiro: o resultado não cabe em 64 bits
+ --> programa.gandr:2:26
+  |
+2 | para i de 1 ate 25 { f = f * i; }
+  |                          ^^^^^ o erro aconteceu aqui
+  |
+  = explicação: inteiros do Gandr vão de -9223372036854775808 a 9223372036854775807; o Gandr para em vez de dar um resultado errado
+  = sugestão: se precisa de números maiores, use inteiroGrande (literal com sufixo g, como 10g) ou real (perde precisão)
+  = saiba mais: gandr explicar E3001
+
+#### b18 numero com ponto milhar (brasileiros)
+var pop = 1.500.000;
+escreva(pop);
+---- resposta
+erro[E0003]: número com mais de um ponto
+ --> programa.gandr:1:11
+  |
+1 | var pop = 1.500.000;
+  |           ^^^^^^^^^ o ponto só separa as casas decimais
+  |
+  = sugestão: os milhares não levam ponto: `1500000`
+  = saiba mais: gandr explicar E0003
+
+#### b19 dinheiro (brasileiros)
+var preco = R$ 10;
+---- resposta
+erro[E0001]: `R$` não faz parte do número
+ --> programa.gandr:1:13
+  |
+1 | var preco = R$ 10;
+  |             ^^ tire isto
+  |
+  = sugestão: no código vai só o número: `10.50`; o `R$` entra no texto da saída: `escreva("R$ ${preco}")`
+  = saiba mais: gandr explicar E0001
+
+#### b20 senao se junto (todos)
+var x = 5;
+se x > 7 { escreva("a"); } senaose x > 3 { escreva("b"); }
+---- resposta
+erro[E1024]: `senaose` não é palavra do Gandr
+ --> programa.gandr:2:28
+  |
+2 | se x > 7 { escreva("a"); } senaose x > 3 { escreva("b"); }
+  |                            ^^^^^^^ use `senao se`
+  |
+  = sugestão: em Gandr é `senao se`: `se x > 0 { ... } senao se x < 0 { ... }`
+  = saiba mais: gandr explicar E1024
+
+#### b21 se nao (todos)
+var x = 5;
+se x > 7 { escreva("a"); } se nao { escreva("b"); }
+---- resposta
+erro[E1024]: `senao` é uma palavra só
+ --> programa.gandr:2:28
+  |
+2 | se x > 7 { escreva("a"); } se nao { escreva("b"); }
+  |                            ^^^^^^ junte as duas
+  |
+  = sugestão: escreva `se x > 0 { ... } senao { ... }`
+  = saiba mais: gandr explicar E1024
+
+#### b22 escreva com mais (Python)
+var a = 2; var b = 3;
+escreva("soma: " + a + b);
+---- resposta
+erro[E2001]: o operador `+` não funciona entre texto e inteiro
+ --> programa.gandr:2:9
+  |
+2 | escreva("soma: " + a + b);
+  |         ^^^^^^^^   - isto é inteiro
+  |         |
+  |         isto é texto
+  |
+  = sugestão: para juntar texto com outro valor, use interpolação: "total: ${x}", ou texto(x)
+  = saiba mais: gandr explicar E2001
+
+#### b23 maior ou igual unicode (Word)
+var x = 5;
+se x ≥ 3 { escreva("ok"); }
+---- resposta
+erro[E0001]: o símbolo `≥` não existe no Gandr
+ --> programa.gandr:2:6
+  |
+2 | se x ≥ 3 { escreva("ok"); }
+  |      ^ use `>=`
+  |
+  = sugestão: no teclado, escreva `>=`
+  = saiba mais: gandr explicar E0001
+
+#### b24 menos unicode (Word)
+escreva(5 – 3);
+---- resposta
+erro[E0001]: caractere inesperado `–`
+ --> programa.gandr:1:11
+  |
+1 | escreva(5 – 3);
+  |           ^ o Gandr não reconhece este símbolo
+  |
+  = sugestão: este é um traço tipográfico; use o sinal de menos -
+  = saiba mais: gandr explicar E0001
+
+#### b25 para com ate e tamanho (todos)
+var v = [3, 1, 2];
+para i de 0 ate v.tamanho { escreva(v[i]); }
+---- resposta
+erro[E2009]: `tamanho` é um método e precisa de parênteses
+ --> programa.gandr:2:19
+  |
+2 | para i de 0 ate v.tamanho { escreva(v[i]); }
+  |                   ^^^^^^^ falta ()
+  |
+  = sugestão: escreva `tamanho()`
+  = saiba mais: gandr explicar E2009
+
+#### c01 para com atribuicao no teste (C)
+para (var i = 0; i = 5; i++) { escreva(i); }
+---- resposta
+erro[E1005]: atribuição dentro de condição
+ --> programa.gandr:1:20
+  |
+1 | para (var i = 0; i = 5; i++) { escreva(i); }
+  |                    ^ isto atribui, não compara
+  |
+  = sugestão: para comparar use ==
+  = saiba mais: gandr explicar E1005
+
+#### c02 enquanto com atribuicao (C)
+var x = 5;
+enquanto (x = 5) { x = 6; }
+---- resposta
+erro[E1005]: atribuição dentro de condição
+ --> programa.gandr:2:13
+  |
+2 | enquanto (x = 5) { x = 6; }
+  |             ^ isto atribui, não compara
+  |
+  = sugestão: para comparar use ==
+  = saiba mais: gandr explicar E1005
+
+#### c03 leia somado direto (Python)
+escreva(leia() + 1);
+---- resposta
+erro[E2001]: o operador `+` não funciona entre texto e inteiro
+ --> programa.gandr:1:9
+  |
+1 | escreva(leia() + 1);
+  |         ^^^^^^   - isto é inteiro
+  |         |
+  |         isto é texto
+  |
+  = sugestão: `leia()` devolve texto; para ler um número use `leia.inteiro()`
+  = saiba mais: gandr explicar E2001
+
+#### c04 lido vezes numero (Python)
+var a = leia("a: ");
+escreva(a * 2);
+---- resposta
+erro[E2001]: o operador `*` não funciona entre texto e inteiro
+ --> programa.gandr:2:9
+  |
+2 | escreva(a * 2);
+  |         ^   - isto é inteiro
+  |         |
+  |         isto é texto
+  |
+  = sugestão: `a` veio do `leia()`, que devolve texto; leia já o número: `var a = leia.inteiro();`
+  = saiba mais: gandr explicar E2001
+
+#### c05 leia somado com leia (Python)
+var a = leia("a: ");
+var b = leia("b: ");
+escreva("Soma: ${a + b}");
+---- resposta
+a: b: Soma: 56
+aviso[W0119]: isto junta dois textos, não soma
+ --> programa.gandr:3:18
+  |
+3 | escreva("Soma: ${a + b}");
+  |                  ^^^^^ os dois lados vieram do `leia()`
+  |
+  = explicação: o `leia()` devolve texto, e o `+` entre textos junta um no outro: "2" e "3" viram "23"
+  = sugestão: para somar, leia já os números: `var a = leia.inteiro();`
+  = saiba mais: gandr explicar W0119
+
+#### c06 enquanto faca com chaves (VisuAlg)
+var x = 3;
+enquanto (x > 0) faca {
+    x = x - 1;
+}
+---- resposta
+erro[E1002]: `enquanto` com `faca` e chaves ao mesmo tempo
+ --> programa.gandr:2:18
+  |
+2 | enquanto (x > 0) faca {
+  |                  ^^^^ com chaves, esta palavra sobra
+  |
+  = sugestão: tire o `faca`: `enquanto ... { ... }`; sem as chaves, o bloco fecha com `fimenquanto`
+  = saiba mais: gandr explicar E1002
+
+#### c07 para faca com chaves (VisuAlg)
+para i de 1 ate 3 faca {
+    escreva(i);
+}
+---- resposta
+erro[E1002]: `para` com `faca` e chaves ao mesmo tempo
+ --> programa.gandr:1:19
+  |
+1 | para i de 1 ate 3 faca {
+  |                   ^^^^ com chaves, esta palavra sobra
+  |
+  = sugestão: tire o `faca`: `para ... { ... }`; sem as chaves, o bloco fecha com `fimpara`
+  = saiba mais: gandr explicar E1002
+
+#### c08 pegue com tipo na frente (Java)
+#nivel poo
+tente { escreva(1 / 0); } pegue (Exception ex) { escreva(ex.mensagem); }
+---- resposta
+erro[E1025]: em Gandr o tipo vem depois do nome
+ --> programa.gandr:2:34
+  |
+2 | tente { escreva(1 / 0); } pegue (Exception ex) { escreva(ex.mensagem); }
+  |                                  ^^^^^^^^^^^^ o tipo está na frente do nome
+  |
+  = sugestão: escreva `pegue (ex: Erro) { ... }`
+  = saiba mais: gandr explicar E1025
+
+#### c09 menor ou igual trocado (todos)
+var x = 5;
+se x =< 3 { escreva("ok"); }
+---- resposta
+erro[E1024]: `=<` não existe no Gandr
+ --> programa.gandr:2:6
+  |
+2 | se x =< 3 { escreva("ok"); }
+  |      ^^ use `<=`
+  |
+  = sugestão: menor ou igual é `<=`, com o `=` depois
+  = saiba mais: gandr explicar E1024
+
+#### c10 escreval sem parenteses (VisuAlg)
+escreval "ola";
+---- resposta
+erro[E1024]: `escreval` não é palavra do Gandr
+ --> programa.gandr:1:1
+  |
+1 | escreval "ola";
+  | ^^^^^^^^ não existe no Gandr
+  |
+  = sugestão: o `escreva` já quebra a linha no fim: `escreva("oi")`; para continuar na mesma linha, `escreva("oi", fim: "")`
+  = saiba mais: gandr explicar E1024
+
+#### c11 leia sem parenteses (VisuAlg)
+var x = 0;
+leia x;
+---- resposta
+erro[E1001]: faltam os parênteses do `leia`
+ --> programa.gandr:2:6
+  |
+2 | leia x;
+  |      ^ o `leia` devolve o que foi digitado
+  |
+  = sugestão: o certo é `x = leia.inteiro();`, ou `x = leia();` para um texto
+  = saiba mais: gandr explicar E1001
+
+#### c12 senao sem chaves (C)
+var x = 5;
+se x > 7 { escreva("a"); } senao escreva("b");
+---- resposta
+erro[E1001]: faltam as chaves do `senao`
+ --> programa.gandr:2:28
+  |
+2 | se x > 7 { escreva("a"); } senao escreva("b");
+  |                            ^^^^^ o bloco vem entre `{` e `}`
+  |
+  = sugestão: escreva `senao { ... }`, mesmo com uma linha só
+  = saiba mais: gandr explicar E1001
+
+#### c13 linha que so faz a conta (todos)
+var x = 3;
+x + 1;
+x == 4;
+escreva(x);
+---- resposta
+3
+aviso[W0117]: esta linha não faz nada
+ --> programa.gandr:2:1
+  |
+2 | x + 1;
+  | ^^^^^ o resultado não vai para lugar nenhum
+  |
+  = sugestão: para guardar o resultado, `x = x + 1;`; para mostrar, `escreva(x + 1);`
+  = saiba mais: gandr explicar W0117
+
+aviso[W0117]: esta linha não faz nada
+ --> programa.gandr:3:1
+  |
+3 | x == 4;
+  | ^^^^^^ isto compara e joga fora a resposta
+  |
+  = sugestão: para guardar o valor use um `=` só: `x = 4;`
+  = saiba mais: gandr explicar W0117
+
+#### c14 resultado largado (todos)
+funcao soma(a: inteiro, b: inteiro): inteiro { retorna a + b; }
+soma(2, 3);
+---- resposta
+aviso[W0117]: esta linha não faz nada
+ --> programa.gandr:2:1
+  |
+2 | soma(2, 3);
+  | ^^^^^^^^^^ a função só devolve um valor, e ele se perde aqui
+  |
+  = sugestão: guarde ou mostre o valor: `escreva(soma(...));`
+  = saiba mais: gandr explicar W0117
+
+#### c15 porcentagem com inteiros (todos)
+var total = 50;
+var acertos = 45;
+escreva(acertos / total * 100);
+---- resposta
+0
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+ --> programa.gandr:3:9
+  |
+3 | escreva(acertos / total * 100);
+  |         ^^^^^^^^^^^^^^^ os dois lados são inteiros
+  |
+  = explicação: como em C# e Java, `/` entre inteiros dá inteiro (7 / 2 é 3); a conversão para real só acontece depois, com as casas já perdidas
+  = sugestão: converta um dos lados: `real(acertos) / total`
+  = saiba mais: gandr explicar W0116
+
+#### c16 chaves sem o cifrao (Python)
+var nome = "Ana";
+escreva("Oi {nome}");
+escreva(nome);
+---- resposta
+Oi {nome}
+Ana
+aviso[W0122]: falta o `$` para mostrar a variável
+ --> programa.gandr:2:9
+  |
+2 | escreva("Oi {nome}");
+  |         ^^^^^^^^^^^ aqui sai `{nome}`, e não o valor de `nome`
+  |
+  = sugestão: escreva `${nome}` dentro do texto
+  = saiba mais: gandr explicar W0122
+
+#### c17 string como tipo (C#)
+var x: string = "a";
+escreva(x);
+---- resposta
+erro[E2013]: tipo desconhecido `string`
+ --> programa.gandr:1:8
+  |
+1 | var x: string = "a";
+  |        ^^^^^^ tipo desconhecido
+  |
+  = sugestão: em Gandr o tipo é `texto`
+  = saiba mais: gandr explicar E2013
+
+#### c18 palavra em maiusculas (VisuAlg)
+Var x = 1;
+ESCREVA(x);
+---- resposta
+erro[E1024]: `Var` não é palavra do Gandr
+ --> programa.gandr:1:1
+  |
+1 | Var x = 1;
+  | ^^^ use `var`
+  |
+  = sugestão: o Gandr diferencia maiúsculas de minúsculas, e as palavras da linguagem são em minúsculas
+  = saiba mais: gandr explicar E1024
+
+#### c19 media escrita direto (todos)
+escreva((7 + 8) / 2);
+---- resposta
+7
+aviso[W0116]: a divisão entre inteiros corta as casas decimais
+ --> programa.gandr:1:9
+  |
+1 | escreva((7 + 8) / 2);
+  |         ^^^^^^^^^^^ os dois lados são inteiros
+  |
+  = explicação: como em C# e Java, `/` entre inteiros dá inteiro (7 / 2 é 3); a conversão para real só acontece depois, com as casas já perdidas
+  = sugestão: escreva `2.0` no lugar de `2`, para a divisão ser real
+  = saiba mais: gandr explicar W0116
+
+#### c20 leia com nome de real (VisuAlg)
+var nota = 0.0;
+leia(nota);
+escreva(nota);
+---- resposta
+erro[E2002]: o `leia` não guarda o valor em `nota`
+ --> programa.gandr:2:6
+  |
+2 | leia(nota);
+  |      ^^^^ entre parênteses vai a pergunta, um texto
+  |
+  = sugestão: o `leia` devolve o que foi digitado: `nota = leia.real();`
+  = saiba mais: gandr explicar E2002
+
+#### c21 entao com um bloco dentro e fimse (aceito)
+var x = 5;
+se x > 3 entao
+    { escreva("a"); }
+fimse
+---- resposta
+a
+
+#### c22 parenteses e igual certo na condicao (aceito)
+var x = 5;
+se ((x == 5) e (x != 4)) { escreva("ok"); }
+---- resposta
+ok
+
+#### c23 media inteira de proposito (aceito)
+var media: inteiro = (7 + 8) / 2;
+var inicio = 0; var fim = 9;
+escreva(media, (inicio + fim) / 2);
+---- resposta
+7 4
+

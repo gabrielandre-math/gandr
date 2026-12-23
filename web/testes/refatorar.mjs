@@ -196,9 +196,9 @@ texto = v.state.doc.toString();
 confere(/função calcular\(total: real\)/.test(texto), 'criar função a partir do uso escreve a função com o parâmetro tipado', texto.split('\n').slice(-6));
 
 // Alt+Enter mostra a divisa quando há correção e refatoração juntas
-T.substituirTexto('var x = 1 + 2;\nescreva(x + y);\n', 0);
+T.substituirTexto('var total = 1 + 2;\nescreva(total + totol);\n', 0);
 await esperar(200);
-selecionar('x + y', 1, 4);
+selecionar('total + totol', 5, 8);
 T.corrigirAqui();
 await esperar(150);
 const linhas = [...(v.dom.querySelector('.sem-correcoes')?.children || [])].map((e) => e.className);

@@ -13,6 +13,6 @@ erro[E2101]: `r` não foi definido
 5 |         caso Circulo(r, s): retorna r;
   |                                     ^ nome desconhecido
   |
-  = sugestão: você quis dizer `x`?
+  = sugestão: se é um texto, ponha entre aspas: `"r"`; se é uma variável, crie antes com `var r = ...`
   = saiba mais: gandr explicar E2101
 

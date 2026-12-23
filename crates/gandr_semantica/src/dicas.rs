@@ -31,6 +31,12 @@ pub fn procurar(programa: &Programa, a: &Analise) -> Vec<Diagnostico> {
         saida: Vec::new(),
         campos: HashMap::new(),
         classe: None,
+        so_devolvem: pura::so_devolvem(programa, a),
+        inteiras: HashSet::new(),
+        variaveis: HashSet::new(),
+        usa_bits: false,
+        mede: false,
+        decorada: false,
     };
     d.programa(programa);
     d.saida
@@ -43,6 +49,20 @@ struct Dicas<'a> {
     campos: HashMap<String, (Option<String>, HashSet<String>)>,
     /// Classe cujos métodos estão sendo lidos.
     classe: Option<String>,
+    /// Funções do topo sem efeito, que só devolvem um valor.
+    so_devolvem: HashSet<u32>,
+    /// Variáveis declaradas com `: inteiro`: ali a divisão inteira é de propósito.
+    inteiras: HashSet<String>,
+    /// Todas as variáveis criadas com `var` e os parâmetros das funções.
+    variaveis: HashSet<String>,
+    /// O programa usa outro operador de bits, então o `^` é de propósito.
+    usa_bits: bool,
+    /// O programa mede o custo de chamadas (`medir`, `contar operações`): lá o
+    /// resultado não interessa.
+    mede: bool,
+    /// Lendo uma função com decorador (`@teste`) ou um `tente`, que chamam só
+    /// para ver se dá erro.
+    decorada: bool,
 }
 
 // ----- percursos ---------------------------------------------------------------------
@@ -531,6 +551,7 @@ impl Dicas<'_> {
                 &exportadas,
             );
         }
+        self.juntar_intencoes(p);
         self.bloco(&p.instrucoes, None);
         self.leitura_antes(&p.instrucoes, &[]);
         for i in &p.instrucoes {
@@ -539,7 +560,11 @@ impl Dicas<'_> {
                 InstrK::Exportar(x) => x,
                 _ => i,
             };
-            cada_expr_instr(i, true, &mut |e| self.divisao_cortada(e));
+            cada_expr_instr(i, true, &mut |e| {
+                self.divisao_cortada(e);
+                self.potencia_com_chapeu(e);
+                self.escreva_como_printf(e);
+            });
         }
     }
 
@@ -553,7 +578,9 @@ impl Dicas<'_> {
         for i in b {
             match &i.tipo {
                 InstrK::Funcao(f) => {
+                    let antes = std::mem::replace(&mut self.decorada, !f.decoradores.is_empty());
                     self.bloco(corpo(f), Some(f));
+                    self.decorada = antes;
                     self.leitura_antes(corpo(f), &f.params);
                     continue;
                 }
@@ -572,13 +599,36 @@ impl Dicas<'_> {
                     self.bloco(std::slice::from_ref(&**x), None);
                     continue;
                 }
-                InstrK::Var { alvo, .. } => self.uma_letra(alvo),
+                InstrK::Var {
+                    alvo,
+                    anotacao,
+                    valor,
+                    ..
+                } => {
+                    self.uma_letra(alvo);
+                    if let (Alvo::Nome(d), None, Some(v)) = (alvo, anotacao, valor) {
+                        self.media_inteira(&d.nome, v);
+                    }
+                }
                 InstrK::Atribuicao {
                     alvo,
                     op: None,
                     valor,
                     ..
-                } => self.em_si_mesma(i, alvo, valor),
+                } => {
+                    self.em_si_mesma(i, alvo, valor);
+                    if let ExprK::Nome(n) = &alvo.tipo {
+                        self.media_inteira(n, valor);
+                    }
+                }
+                InstrK::Retorna(Some(v)) => {
+                    if let Some(f) = funcao.filter(|f| f.retorno.is_none()) {
+                        if let Some(d) = &f.nome {
+                            self.media_inteira(&d.nome, v);
+                        }
+                    }
+                }
+                InstrK::Expr(e) => self.sem_efeito(i, e),
                 InstrK::Enquanto { cond, corpo, .. } => self.laco(i, cond, &corpo.instrucoes, true),
                 InstrK::Repita { cond, corpo, .. } => self.laco(i, cond, &corpo.instrucoes, false),
                 InstrK::Fazer { cond, corpo, .. } => {
@@ -595,9 +645,13 @@ impl Dicas<'_> {
                 _ => {}
             }
             let (es, bs) = partes(i);
+            // no `tente`, a chamada pode estar ali só para falhar
+            let antes = self.decorada;
+            self.decorada |= matches!(i.tipo, InstrK::Tente { .. });
             for sub in bs {
                 self.bloco(sub, None);
             }
+            self.decorada = antes;
             for e in es {
                 self.lambdas(e);
             }
@@ -850,13 +904,16 @@ impl Dicas<'_> {
                     suspeitas.push(x);
                 } else if real(x) && inteiro(y) {
                     suspeitas.push(y);
-                } else if let ExprK::Binaria(OpBin::Mul, d, _) = &e.tipo {
-                    // `25 / 100 * x` é sempre zero
+                } else if let ExprK::Binaria(OpBin::Mul, d, c) = &e.tipo {
+                    // `acertos / total * 100`: as casas somem antes da
+                    // multiplicação. `a / mdc(a, b) * b` e `n / 10 * 10` são
+                    // de propósito.
                     if let ExprK::Binaria(OpBin::Div, a, b) = &d.tipo {
-                        if let (ExprK::Inteiro(a), ExprK::Inteiro(b)) = (&a.tipo, &b.tipo) {
-                            if *a != 0 && *b != 0 && a / b == 0 {
-                                suspeitas.push(d);
-                            }
+                        let sempre_zero = matches!((&a.tipo, &b.tipo),
+                            (ExprK::Inteiro(a), ExprK::Inteiro(b)) if *a != 0 && *b != 0 && a / b == 0);
+                        let porcento = matches!(c.tipo, ExprK::Inteiro(100)) && !b.mesma_forma(c);
+                        if sempre_zero || porcento {
+                            suspeitas.push(d);
                         }
                     }
                 }
@@ -871,40 +928,316 @@ impl Dicas<'_> {
             _ => {}
         }
         for s in suspeitas {
-            let Some(d) = self.divisao_inteira(s) else {
-                continue;
-            };
-            let ExprK::Binaria(_, x, y) = &d.tipo else {
-                continue;
-            };
-            let conta = match (&x.tipo, &y.tipo) {
-                (ExprK::Inteiro(a), ExprK::Inteiro(b)) if *b != 0 => {
-                    format!("{a} / {b} é {}", a / b)
-                }
-                _ => "7 / 2 é 3".to_string(),
-            };
-            let sugestao = match (&x.tipo, &y.tipo) {
-                (ExprK::Inteiro(n), _) | (_, ExprK::Inteiro(n)) => {
-                    format!("escreva `{n}.0` no lugar de `{n}`, para a divisão ser real")
-                }
-                (ExprK::Nome(a), ExprK::Nome(b)) => {
-                    format!("converta um dos lados: `real({a}) / {b}`")
-                }
-                _ => "converta um dos lados com `real(...)` antes de dividir".to_string(),
-            };
-            let aviso = Diagnostico::aviso("W0116", "a divisão entre inteiros corta as casas decimais")
+            self.avisar_divisao(s);
+        }
+    }
+
+    fn avisar_divisao(&mut self, s: &Expr) {
+        let Some(d) = self.divisao_inteira(s) else {
+            return;
+        };
+        let ExprK::Binaria(_, x, y) = &d.tipo else {
+            return;
+        };
+        let conta = match (&x.tipo, &y.tipo) {
+            (ExprK::Inteiro(a), ExprK::Inteiro(b)) if *b != 0 => {
+                format!("{a} / {b} é {}", a / b)
+            }
+            _ => "7 / 2 é 3".to_string(),
+        };
+        let sugestao = match (&x.tipo, &y.tipo) {
+            (ExprK::Inteiro(n), _) | (_, ExprK::Inteiro(n)) => {
+                format!("escreva `{n}.0` no lugar de `{n}`, para a divisão ser real")
+            }
+            (ExprK::Nome(a), ExprK::Nome(b)) => {
+                format!("converta um dos lados: `real({a}) / {b}`")
+            }
+            _ => "converta um dos lados com `real(...)` antes de dividir".to_string(),
+        };
+        let aviso = Diagnostico::aviso("W0116", "a divisão entre inteiros corta as casas decimais")
                 .em(d.span, "os dois lados são inteiros")
                 .explicando(format!(
                     "como em C# e Java, `/` entre inteiros dá inteiro ({conta}); a conversão para real só acontece depois, com as casas já perdidas"
                 ))
                 .sugerindo(sugestao);
-            if !self
-                .saida
-                .iter()
-                .any(|v| v.codigo == "W0116" && v.rotulos.first().map(|r| r.span) == Some(d.span))
-            {
-                self.dica(aviso);
+        if !self
+            .saida
+            .iter()
+            .any(|v| v.codigo == "W0116" && v.rotulos.first().map(|r| r.span) == Some(d.span))
+        {
+            self.dica(aviso);
+        }
+    }
+
+    /// O que o programa mostra que é de propósito: variáveis `: inteiro` e
+    /// contas com bits.
+    fn juntar_intencoes(&mut self, p: &Programa) {
+        let inteiro = |t: &TipoAst| matches!(t, TipoAst::Nome { nome, .. } if nome == "inteiro");
+        cada_instr(&p.instrucoes, &mut |i| {
+            if let InstrK::Var { alvo, .. } = &i.tipo {
+                self.variaveis
+                    .extend(alvo.nomes().iter().map(|d| d.nome.clone()));
             }
+        });
+        cada_instr(&p.instrucoes, &mut |i| match &i.tipo {
+            InstrK::Var {
+                alvo: Alvo::Nome(d),
+                anotacao: Some(t),
+                ..
+            } if inteiro(t) => {
+                self.inteiras.insert(d.nome.clone());
+            }
+            _ => {}
+        });
+        for i in &p.instrucoes {
+            cada_expr_instr(i, true, &mut |e| {
+                self.mede |= matches!(&e.tipo, ExprK::Nome(n)
+                    if matches!(gandr_diagnosticos::sem_acentos(n).as_str(), "medir" | "contarOperacoes" | "teste"));
+                self.usa_bits |= matches!(
+                    &e.tipo,
+                    ExprK::Unaria(OpUn::BitNao, _)
+                        | ExprK::Binaria(
+                            OpBin::BitE | OpBin::BitOu | OpBin::DeslEsq | OpBin::DeslDir,
+                            ..
+                        )
+                );
+            });
+        }
+    }
+
+    // W0116 também em `var media = (a + b) / 2`: média e porcentagem quase
+    // sempre querem as casas.
+    fn media_inteira(&mut self, nome: &str, valor: &Expr) {
+        let n = gandr_diagnosticos::sem_acentos(nome).to_lowercase();
+        let quer_casas =
+            (n.contains("media") && !n.contains("mediana") && !n.contains("intermedia"))
+                || n.contains("percent")
+                || n.contains("porcent");
+        if quer_casas && !self.inteiras.contains(nome) {
+            self.avisar_divisao(valor);
+        }
+    }
+
+    /// `escreva((7 + 8) / 2)`: a soma de N valores dividida por N é uma média.
+    fn media_escrita(&mut self, e: &Expr) {
+        fn parcelas(e: &Expr, v: &mut Vec<Expr>) {
+            match &e.tipo {
+                ExprK::Binaria(OpBin::Soma, a, b) => {
+                    parcelas(a, v);
+                    parcelas(b, v);
+                }
+                _ => v.push(e.clone()),
+            }
+        }
+        let ExprK::Binaria(OpBin::Div, x, y) = &e.tipo else {
+            return;
+        };
+        let mut v = Vec::new();
+        parcelas(x, &mut v);
+        // o meio de um intervalo é uma posição, não uma média
+        let posicao = v.iter().any(|p| match &p.tipo {
+            ExprK::Nome(n) => {
+                let n = gandr_diagnosticos::sem_acentos(n).to_lowercase();
+                ["ini", "fim", "esq", "dir", "baixo", "alto", "min", "max"]
+                    .iter()
+                    .any(|p| n.starts_with(p))
+            }
+            _ => false,
+        });
+        let exata = v
+            .iter()
+            .map(|p| match p.tipo {
+                ExprK::Inteiro(n) => Some(n),
+                _ => None,
+            })
+            .sum::<Option<i64>>()
+            .is_some_and(|s| s % (v.len() as i64) == 0);
+        let divisor = matches!(y.tipo, ExprK::Inteiro(n) if n == v.len() as i64);
+        if v.len() >= 2 && divisor && !posicao && !exata {
+            self.avisar_divisao(e);
+        }
+    }
+
+    // W0117: `x + 1;`, `oi;` e `soma(2, 3);` não fazem nada.
+    fn sem_efeito(&mut self, i: &Instr, e: &Expr) {
+        let texto = texto_curto(e);
+        let inteira = !texto.contains("...");
+        let (rotulo, sugestao) = match &e.tipo {
+            ExprK::Nome(n) => match self.a.tipos.get(&e.id) {
+                Some(Tipo::Funcao { .. }) => (
+                    "o nome sozinho não chama a função",
+                    format!("para chamar a função, ponha os parênteses: `{n}();`"),
+                ),
+                _ => (
+                    "o valor não vai para lugar nenhum",
+                    format!("para mostrar o valor, `escreva({n});`"),
+                ),
+            },
+            ExprK::Texto(_) | ExprK::Interpolacao(_) => (
+                "este texto não aparece na tela",
+                "para mostrar o texto, use `escreva(...)`".to_string(),
+            ),
+            ExprK::Comparacao(a, c) if matches!(c.as_slice(), [(OpCmp::Igual, ..)]) => (
+                "isto compara e joga fora a resposta",
+                match (&a.tipo, texto_curto(&c[0].1)) {
+                    (ExprK::Nome(n), v) if v != "..." => {
+                        format!("para guardar o valor use um `=` só: `{n} = {v};`")
+                    }
+                    _ => "para guardar o valor use um `=` só".to_string(),
+                },
+            ),
+            ExprK::Binaria(..)
+            | ExprK::Comparacao(..)
+            | ExprK::Logica(..)
+            | ExprK::Unaria(..)
+            | ExprK::Inteiro(_)
+            | ExprK::Real(_) => {
+                let guardar = match &e.tipo {
+                    ExprK::Binaria(_, a, _) if inteira => match &a.tipo {
+                        ExprK::Nome(n) => {
+                            Some(format!("para guardar o resultado, `{n} = {texto};`; "))
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let mostrar = if inteira { texto.as_str() } else { "..." };
+                (
+                    "o resultado não vai para lugar nenhum",
+                    format!(
+                        "{}para mostrar, `escreva({mostrar});`",
+                        guardar.unwrap_or_default()
+                    ),
+                )
+            }
+            ExprK::Chamada { funcao, .. } => {
+                let Some(Ref::Global(g)) = self.a.refs.get(&funcao.id) else {
+                    return;
+                };
+                if !self.so_devolvem.contains(g) || self.mede || self.decorada {
+                    return;
+                }
+                let nome = texto_curto(funcao);
+                (
+                    "a função só devolve um valor, e ele se perde aqui",
+                    format!("guarde ou mostre o valor: `escreva({nome}(...));`"),
+                )
+            }
+            _ => return,
+        };
+        // uma chamada no meio da conta pode fazer alguma coisa
+        if !matches!(e.tipo, ExprK::Chamada { .. }) {
+            let mut chama = false;
+            cada_expr(e, false, &mut |x| {
+                chama |= !matches!(
+                    x.tipo,
+                    ExprK::Nome(_)
+                        | ExprK::Inteiro(_)
+                        | ExprK::Real(_)
+                        | ExprK::Texto(_)
+                        | ExprK::Logico(_)
+                        | ExprK::Interpolacao(_)
+                        | ExprK::Binaria(..)
+                        | ExprK::Comparacao(..)
+                        | ExprK::Logica(..)
+                        | ExprK::Unaria(..)
+                );
+            });
+            if chama {
+                return;
+            }
+        }
+        self.dica(
+            Diagnostico::aviso("W0117", "esta linha não faz nada")
+                .em(i.span, rotulo)
+                .sugerindo(sugestao),
+        );
+    }
+
+    // W0118: `2 ^ 3` é a conta com bits, não a potência.
+    fn potencia_com_chapeu(&mut self, e: &Expr) {
+        let ExprK::Binaria(OpBin::BitXou, a, b) = &e.tipo else {
+            return;
+        };
+        let parece =
+            matches!(b.tipo, ExprK::Inteiro(2..=10)) || matches!(a.tipo, ExprK::Inteiro(2 | 10));
+        if self.usa_bits || !parece {
+            return;
+        }
+        let (x, y) = (texto_curto(a), texto_curto(b));
+        let certo = if x.contains("...") || y.contains("...") {
+            "x ** 2".to_string()
+        } else {
+            format!("{x} ** {y}")
+        };
+        self.dica(
+            Diagnostico::aviso("W0118", "`^` não é a potência")
+                .em(e.span, "isto compara os bits dos dois números")
+                .sugerindo(format!("a potência é `**`: `{certo}`")),
+        );
+    }
+
+    // W0122: `escreva("Oi {nome}")`, do Python e do C#.
+    fn faltou_cifrao(&mut self, e: &Expr) {
+        let ExprK::Texto(t) = &e.tipo else { return };
+        let achado = t.match_indices('{').find_map(|(i, _)| {
+            let resto = &t[i + 1..];
+            let nome = &resto[..resto.find('}')?];
+            self.variaveis.contains(nome).then(|| nome.to_string())
+        });
+        if let Some(n) = achado {
+            self.dica(
+                Diagnostico::aviso("W0122", "falta o `$` para mostrar a variável")
+                    .em(
+                        e.span,
+                        format!("aqui sai `{{{n}}}`, e não o valor de `{n}`"),
+                    )
+                    .sugerindo(format!("escreva `${{{n}}}` dentro do texto")),
+            );
+        }
+    }
+
+    // W0121: `escreva("valor %d", x)`, do C. E a média dentro do `escreva`.
+    fn escreva_como_printf(&mut self, e: &Expr) {
+        let ExprK::Chamada { funcao, args } = &e.tipo else {
+            return;
+        };
+        if !matches!(&funcao.tipo, ExprK::Nome(n) if n == "escreva") {
+            return;
+        }
+        for a in args {
+            self.media_escrita(&a.valor);
+            self.faltou_cifrao(&a.valor);
+            if let ExprK::Interpolacao(ps) = &a.valor.tipo {
+                for p in ps {
+                    if let ParteInterp::Expr { expr, .. } = p {
+                        self.media_escrita(expr);
+                    }
+                }
+            }
+        }
+        let [t, v, ..] = args.as_slice() else { return };
+        let ExprK::Texto(texto) = &t.valor.tipo else {
+            return;
+        };
+        let marca = texto.match_indices('%').find_map(|(i, _)| {
+            let resto = &texto[i + 1..];
+            let fim = resto.find(|c: char| !(c.is_ascii_digit() || c == '.'))?;
+            let letra = resto[fim..].chars().next()?;
+            matches!(letra, 'd' | 'i' | 'f' | 's' | 'c').then(|| texto[i..i + fim + 2].to_string())
+        });
+        if let (Some(m), None) = (marca, &v.nome) {
+            let x = match &v.valor.tipo {
+                ExprK::Nome(n) => n.as_str(),
+                _ => "x",
+            };
+            self.dica(
+                Diagnostico::aviso("W0121", format!("o `escreva` não troca `{m}` pelo valor"))
+                    .em(t.valor.span, format!("o `{m}` aparece assim na tela"))
+                    .sugerindo(format!(
+                        "ponha o valor no meio do texto com `${{ }}`: `\"... ${{{x}}}\"`"
+                    )),
+            );
         }
     }
 

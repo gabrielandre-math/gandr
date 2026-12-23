@@ -57,6 +57,27 @@ fn programa_pela_entrada_padrao() {
     assert_eq!(texto(&s.stdout), "42\n");
 }
 
+/// O VisuAlg grava em Windows-1252: o `.alg` antigo abre sem converter nada.
+#[test]
+fn arquivo_em_windows_1252() {
+    let pasta = std::env::temp_dir().join(format!("gandr-1252-{}", std::process::id()));
+    std::fs::create_dir_all(&pasta).unwrap();
+    let alg = pasta.join("media.alg");
+    std::fs::write(
+        &alg,
+        b"algoritmo \"m\xe9dia\"\r\ninicio\r\n  escreval(\"m\xe9dia: \", 7)\r\nfimalgoritmo\r\n",
+    )
+    .unwrap();
+    let s = gandr(&["executar", alg.to_str().unwrap()]);
+    assert_eq!(texto(&s.stdout), "média: 7\n", "{}", texto(&s.stderr));
+    // o que não é texto continua recusado
+    let binario = pasta.join("foto.gandr");
+    std::fs::write(&binario, [0xff, 0xd8, 0x00, 0x10]).unwrap();
+    let s = gandr(&["executar", binario.to_str().unwrap()]);
+    assert_eq!(s.status.code(), Some(66));
+    let _ = std::fs::remove_dir_all(&pasta);
+}
+
 #[test]
 fn separador_de_argumentos() {
     let prog = "importar sistema;\nescreva(sistema.argumentos());";
