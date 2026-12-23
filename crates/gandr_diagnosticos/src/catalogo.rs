@@ -571,7 +571,25 @@ catalogo! {
     "Os dois lados da atribuição são a mesma variável, então ela continua com o valor que tinha. O caso mais comum é o construtor em que o parâmetro tem o nome do campo: dentro do método, o nome sozinho é o parâmetro, e o campo só é alcançado com `isto`.\n\nErrado:\n    classe Conta {\n        privado saldo: real = 0;\n        construtor(saldo: real) {\n            saldo = saldo;\n        }\n    }\n\nCerto:\n    classe Conta {\n        privado saldo: real = 0;\n        construtor(saldo: real) {\n            isto.saldo = saldo;\n        }\n    }";
 
     "W0116", "divisão inteira num lugar real",
-    "Como em C# e Java, `/` entre dois inteiros é a divisão inteira: 7 / 2 é 3. Guardar o resultado numa variável `real` não traz as casas de volta, porque a conversão acontece depois da conta: `var m: real = 7 / 2;` guarda 3.0. O mesmo vale para `25 / 100 * preco`, que é sempre zero.\n\nPara manter as casas, um dos lados da divisão precisa ser real.\n\nErrado:\n    var soma = 7 + 8;\n    var media: real = soma / 2;\n\nCerto:\n    var soma = 7 + 8;\n    var media: real = real(soma) / 2;\n\nSe a divisão inteira é o que você quer, guarde o resultado antes numa variável inteira.";
+    "Como em C# e Java, `/` entre dois inteiros é a divisão inteira: 7 / 2 é 3. Guardar o resultado numa variável `real` não traz as casas de volta, porque a conversão acontece depois da conta: `var m: real = 7 / 2;` guarda 3.0. O mesmo vale para `acertos / total * 100`: as casas somem antes da multiplicação. O aviso também aparece quando uma média ou uma porcentagem é calculada só com inteiros.\n\nPara manter as casas, um dos lados da divisão precisa ser real.\n\nErrado:\n    var soma = 7 + 8;\n    var media: real = soma / 2;\n\nCerto:\n    var soma = 7 + 8;\n    var media: real = real(soma) / 2;\n\nSe a divisão inteira é o que você quer, guarde o resultado numa variável `: inteiro`.";
+
+    "W0117", "linha sem efeito",
+    "A linha faz uma conta, escreve um nome ou chama uma função que só devolve um valor, e o resultado se perde. O programa segue como se ela não existisse.\n\nSem efeito:\n    x + 1;\n    oi;\n    soma(2, 3);\n\nCom efeito:\n    x = x + 1;\n    oi();\n    escreva(soma(2, 3));";
+
+    "W0118", "`^` no lugar da potência",
+    "No Gandr, como em C# e Java, `^` compara os bits de dois inteiros: `2 ^ 3` é 1. A potência é `**`: `2 ** 3` é 8.\n\nErrado:\n    var area = lado ^ 2;\n\nCerto:\n    var area = lado ** 2;\n\nO aviso não aparece em programas que usam outros operadores de bits, como `&` e `|`.";
+
+    "W0119", "textos lidos juntados com +",
+    "`leia()` devolve texto, e `+` entre dois textos junta um no outro: quem digita 2 e 3 vê 23.\n\nJunta:\n    var a = leia(\"a: \");\n    var b = leia(\"b: \");\n    escreva(a + b);\n\nSoma:\n    var a = leia.inteiro(\"a: \");\n    var b = leia.inteiro(\"b: \");\n    escreva(a + b);";
+
+    "W0120", "`=+` no lugar de `+=`",
+    "`x =+ 1` guarda o número +1 em `x` e perde o valor que estava lá. Para somar ao valor que já existe, o sinal vem antes: `x += 1`.\n\nTroca o valor:\n    x =+ 1;\n\nSoma:\n    x += 1;";
+
+    "W0121", "`%d` dentro do escreva",
+    "`%d`, `%f` e `%s` são do `printf` do C. O `escreva` mostra o texto como está e, depois dele, os outros valores.\n\nMostra `valor %d 3`:\n    escreva(\"valor %d\", x);\n\nMostra `valor 3`:\n    escreva(\"valor ${x}\");";
+
+    "W0122", "falta o `$` no texto",
+    "Para pôr o valor de uma variável no meio do texto, o nome vai entre `${` e `}`. Sem o `$`, as chaves e o nome aparecem na tela como estão.\n\nMostra `Oi {nome}`:\n    escreva(\"Oi {nome}\");\n\nMostra `Oi Ana`:\n    escreva(\"Oi ${nome}\");";
 
     "W0150", "divisão da Delégua",
     "Na Delégua, `/` divide e dá um número que pode ter casas decimais (7 / 2 escreve 3.5). No Gandr, como em C# e Java, `/` entre dois inteiros é a divisão inteira (7 / 2 é 3) e basta um lado real para o resultado ser real. Por isso a tradução converte um lado com `real(...)`.\n\nDelégua:\n    escreva(7 / 2)\n\nGandr:\n    escreva(real(7) / 2)\n\nPara a divisão inteira, escreva só `/` entre inteiros:\n    escreva(7 / 2)";

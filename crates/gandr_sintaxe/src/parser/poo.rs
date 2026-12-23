@@ -89,6 +89,21 @@ impl<'a> Parser<'a> {
             "importar" => self.importar(),
             "exportar" => self.exportar(),
             "modulo" => self.declaracao_modulo(),
+            "publico" | "privado" | "protegido" | "estatico" => {
+                let s = self.pular();
+                self.diags.push(
+                    Diagnostico::erro("E1024", format!("`{p}` só existe dentro de uma classe"))
+                        .em(s, "tire esta palavra")
+                        .sugerindo(
+                            "fora das classes, tudo o que está no arquivo já é visível nele",
+                        ),
+                );
+                // segue com a declaração que vem depois
+                match self.olhar() {
+                    Tk::Reservada(_) | Tk::Funcao | Tk::Var | Tk::Const => self.instrucao(),
+                    _ => Err(()),
+                }
+            }
             _ => {
                 let s = self.pular();
                 let palavra = p.to_string();
@@ -322,6 +337,42 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// `pegue (e)` e `pegue (Erro e)`: dá o erro com a forma certa e segue a
+    /// leitura com o nome que o aluno deu.
+    fn nome_do_erro_como_no_java(&mut self) -> Option<(String, Span)> {
+        if self.eh(&Tk::E) {
+            let s = self.pular();
+            self.diags.push(
+                Diagnostico::erro("E1001", "`e` não pode ser o nome do erro capturado")
+                    .em(s, "`e` é o operador lógico, como em `x > 0 e x < 10`")
+                    .sugerindo("use outro nome: `pegue (erro) { ... }`"),
+            );
+            return Some(("e".into(), s));
+        }
+        let (Tk::Nome(tipo), Tk::FechaParen) = (self.olhar().clone(), self.olhar_adiante(2)) else {
+            return None;
+        };
+        let nome = match self.olhar_adiante(1) {
+            Tk::Nome(n) => n.clone(),
+            Tk::E => "e".to_string(),
+            _ => return None,
+        };
+        let s = self.pular();
+        let s = s.juntar(self.pular());
+        let tipo = if tipo.ends_with("Exception") {
+            "Erro"
+        } else {
+            tipo.as_str()
+        };
+        let novo = if nome == "e" { "erro" } else { nome.as_str() };
+        self.diags.push(
+            Diagnostico::erro("E1025", "em Gandr o tipo vem depois do nome")
+                .em(s, "o tipo está na frente do nome")
+                .sugerindo(format!("escreva `pegue ({novo}: {tipo}) {{ ... }}`")),
+        );
+        Some((nome, s))
+    }
+
     fn tente(&mut self) -> R<Instr> {
         let inicio = self.pular();
         let corpo = self.bloco()?;
@@ -335,7 +386,10 @@ impl<'a> Parser<'a> {
                 let ini = self.pular();
                 let (decl, tipo, outros_tipos) = if self.eh(&Tk::AbreParen) {
                     let abre = self.pular();
-                    let (n, s) = self.esperar_nome("o nome do erro capturado")?;
+                    let (n, s) = match self.nome_do_erro_como_no_java() {
+                        Some(achado) => achado,
+                        None => self.esperar_nome("o nome do erro capturado")?,
+                    };
                     let decl = Decl {
                         id: self.novo_id(),
                         nome: n,

@@ -320,9 +320,20 @@ $r | ConvertTo-Json | Set-Content -Encoding UTF8 C:\Users\Public\gandr\resultado
     $inst = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\Installer\setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($inst) { Rodar $inst.FullName "--uninstall --msedgewebview --system-level --verbose-logging --force-uninstall" | Out-Null }
     Conferir "o WebView2 saiu do computador" (-not (Get-ItemProperty $wv -ErrorAction SilentlyContinue).pv)
-    New-NetFirewallRule -DisplayName "gandr-sem-rede" -Direction Outbound -Protocol TCP -RemotePort 80,443 -Action Block | Out-Null
-    try { $relogio = [Diagnostics.Stopwatch]::StartNew(); $s = Rodar $SemInternet "/S" } finally { Remove-NetFirewallRule -DisplayName "gandr-sem-rede" }
+    # Bloquear a porta 443 inteira derrubaria também a ligação do GitHub com esta
+    # máquina. Basta que nada da Microsoft possa ser baixado.
+    $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"; $antigo = Get-Content $hosts -Raw
+    $fora = "go.microsoft.com", "msedge.api.cdp.microsoft.com", "msedge.sf.dl.delivery.mp.microsoft.com", "msedge.sf.tlu.dl.delivery.mp.microsoft.com", "msedge.b.tlu.dl.delivery.mp.microsoft.com", "msedge.f.tlu.dl.delivery.mp.microsoft.com", "edge.microsoft.com", "config.edge.skype.com", "msedgesetup.azureedge.net"
+    try {
+      Add-Content $hosts ("`r`n" + (($fora | ForEach-Object { "0.0.0.0 $_" }) -join "`r`n")); ipconfig /flushdns | Out-Null
+      Conferir "nada da Microsoft pode ser baixado" (-not (Test-NetConnection go.microsoft.com -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue))
+      $relogio = [Diagnostics.Stopwatch]::StartNew()
+      # Sem -Wait: ele esperaria também o atualizador do WebView2, que continua aberto.
+      $p = Start-Process $SemInternet "/S" -PassThru; $null = $p.Handle
+      $acabou = $p.WaitForExit(600000); $s = if ($acabou) { $p.ExitCode } else { "não terminou" }
+    } finally { Set-Content $hosts $antigo -NoNewline }
     Write-Host "       $([int]$relogio.Elapsed.TotalSeconds) segundos, código $s"
+    Conferir "o WebView2 veio junto" ([bool](Get-ItemProperty $wv, "HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue).pv)
     ConferirInstalado "sem internet" $antes
     Start-Process "$dir\gandr-ide.exe"
     JanelaDoApp "11-aberto-sem-internet"

@@ -55,6 +55,28 @@ escreva("...");
 carregando...
 ```
 
+## Quebra de linha
+
+O `escreva` já quebra a linha no fim. Dentro do texto, `\n` quebra onde você
+quiser e `\t` avança uma tabulação, como em C, Java e Python.
+
+```gandr
+escreva("bom\ndia");
+escreva("nome\tnota");
+escreva("Ana\t9.5");
+```
+
+```saida
+bom
+dia
+nome	nota
+Ana	9.5
+```
+
+No VisuAlg, `escreva` fica na mesma linha e `escreval` quebra. No Gandr o
+`escreval` é o próprio `escreva`, e para ficar na mesma linha se usa
+`fim: ""`.
+
 ## Comentários
 
 Comentários são ignorados pelo programa e servem para quem lê o código.

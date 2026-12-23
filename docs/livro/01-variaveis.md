@@ -113,9 +113,9 @@ duas variáveis. Escolha nomes que digam o que a variável guarda: `media` é
 melhor que `m`, e `totalDeAlunos` é melhor que `t`. O costume no Gandr é
 começar com minúscula e marcar as palavras seguintes com maiúscula.
 
-Acentos são permitidos e o Gandr os trata com cuidado: `media` digitado com o
+Acentos são permitidos e o Gandr os trata com cuidado: `média` digitado com o
 acento já pronto ou com o acento "combinado" (como alguns teclados fazem) é o
-mesmo nome. Um nome com acento e outro sem são nomes diferentes: `media` e
+mesmo nome. Um nome com acento e outro sem são nomes diferentes: `média` e
 `media` são duas variáveis.
 
 As palavras da linguagem são outra história: cada uma tem também a forma sem
@@ -137,6 +137,8 @@ erro[E1001]: esperava um nome, mas encontrei `se`
 1 | var se = 3
   |     ^^ esperava um nome aqui
   |
+  = nota: `se` é uma palavra da linguagem e não pode ser usada como nome
+  = sugestão: escolha outro nome
   = saiba mais: gandr explicar E1001
 
 1 erro encontrado; o programa não foi executado.

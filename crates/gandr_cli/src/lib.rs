@@ -841,11 +841,39 @@ pub fn renderizar_no_projeto(d: &Diagnostico, modulos: &[Modulo], estilo: Estilo
     renderizar_terminal(&d, &m.fonte, estilo)
 }
 
+/// Lê um programa em UTF-8 ou, se não for, em Windows-1252, que é como o
+/// VisuAlg grava. O editor web e o app leem do mesmo jeito.
+pub fn ler_programa(p: &Path) -> std::io::Result<String> {
+    decodificar(std::fs::read(p)?)
+}
+
+/// O texto de um programa a partir dos bytes do arquivo. Um byte zero mostra
+/// que não é texto.
+pub fn decodificar(bytes: Vec<u8>) -> std::io::Result<String> {
+    match String::from_utf8(bytes) {
+        Ok(t) => Ok(t),
+        Err(e) if e.as_bytes().contains(&0) => {
+            Err(std::io::Error::from(std::io::ErrorKind::InvalidData))
+        }
+        Err(e) => Ok(e.as_bytes().iter().map(|&b| windows_1252(b)).collect()),
+    }
+}
+
+fn windows_1252(b: u8) -> char {
+    const ALTOS: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
+        '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '\u{2013}', '\u{2014}', '˜', '™', 'š', '›',
+        'œ', '\u{9d}', 'ž', 'Ÿ',
+    ];
+    match b {
+        0x80..=0x9f => ALTOS[(b - 0x80) as usize],
+        _ => b as char,
+    }
+}
+
 /// Lê um arquivo do disco, devolvendo `None` se não existir.
 pub fn ler_do_disco(p: &Path) -> Option<String> {
-    std::fs::read_to_string(p)
-        .ok()
-        .map(|t| t.replace("\r\n", "\n"))
+    ler_programa(p).ok().map(|t| t.replace("\r\n", "\n"))
 }
 
 /// Resultado de rodar um programa de arquivo (com seus módulos).

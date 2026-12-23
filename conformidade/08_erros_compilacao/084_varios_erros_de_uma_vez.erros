@@ -15,7 +15,7 @@ erro[E2101]: `c` não foi definido
 2 | escreva(c);
   |         ^ nome desconhecido
   |
-  = sugestão: você quis dizer `b`?
+  = sugestão: se é um texto, ponha entre aspas: `"c"`; se é uma variável, crie antes com `var c = ...`
   = saiba mais: gandr explicar E2101
 
 erro[E2001]: o operador `+` não funciona entre inteiro e logico

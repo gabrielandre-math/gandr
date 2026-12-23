@@ -382,6 +382,30 @@ impl<'a> Lexer<'a> {
             .chars()
             .filter(|&c| c != '_')
             .collect();
+        // `1.500.000`: milhares com ponto (`t.0.1` é outra coisa, a tupla da tupla)
+        let depois_de_ponto = matches!(self.tokens.last().map(|t| &t.tk), Some(Tk::Ponto));
+        if real
+            && !depois_de_ponto
+            && self.atual() == Some('.')
+            && self.espiar(1).is_some_and(|c| c.is_ascii_digit())
+        {
+            while self.atual().is_some_and(|c| {
+                c.is_ascii_digit()
+                    || (c == '.' && self.espiar(1).is_some_and(|d| d.is_ascii_digit()))
+            }) {
+                self.pos += 1;
+            }
+            let escrito = self.fonte[inicio..self.byte()].to_string();
+            let span = self.span(inicio);
+            let junto = escrito.replace('.', "");
+            self.erro(
+                Diagnostico::erro("E0003", "número com mais de um ponto")
+                    .em(span, "o ponto só separa as casas decimais")
+                    .sugerindo(format!("os milhares não levam ponto: `{junto}`")),
+            );
+            self.empurrar(Tk::Inteiro(junto.parse().unwrap_or(0)), inicio);
+            return;
+        }
         if self.atual().is_some_and(|c| c.is_alphabetic() || c == '_') {
             // `10x`, `123g`: letras grudadas no número.
             let ini_sufixo = self.byte();
@@ -397,6 +421,24 @@ impl<'a> Lexer<'a> {
                 return;
             }
             let span = self.span(inicio);
+            // `var 1nota`: segue com o nome, para o erro ser um só
+            let nome_novo = matches!(
+                self.tokens.last().map(|t| &t.tk),
+                Some(Tk::Var | Tk::Const | Tk::Funcao)
+            );
+            if nome_novo && !real && sufixo != "g" {
+                self.erro(
+                    Diagnostico::erro("E0003", "um nome não pode começar com número")
+                        .em(span, "o número está na frente do nome")
+                        .sugerindo(format!(
+                            "ponha o número no fim: `{}{bruto}`",
+                            sufixo.trim_matches('_')
+                        )),
+                );
+                let nome = format!("_{bruto}{sufixo}");
+                self.empurrar(Tk::Nome(nome), inicio);
+                return;
+            }
             let mut d =
                 Diagnostico::erro("E0003", "número inválido").em(span, "letras grudadas no número");
             if sufixo == "g" {
@@ -404,7 +446,9 @@ impl<'a> Lexer<'a> {
                     .explicando("o sufixo `g` faz um inteiroGrande, que não tem parte fracionária nem expoente")
                     .sugerindo(format!("para um número exato com casas use decimal(\"{bruto}\")"));
             } else {
-                d = d.sugerindo("separe o número do nome com um espaço ou um operador");
+                d = d.sugerindo(format!(
+                    "para multiplicar, ponha o `*`: `{bruto} * {sufixo}`; se é um nome, ele não pode começar com número"
+                ));
             }
             self.erro(d);
             self.empurrar(Tk::Inteiro(0), inicio);
@@ -829,6 +873,46 @@ impl<'a> Lexer<'a> {
             _ => {
                 self.pos += 1;
                 let span = self.span(inicio);
+                // símbolos de matemática, comuns em texto copiado: um erro só,
+                // e a leitura segue com o operador do Gandr
+                let conhecido = match c {
+                    '≥' => Some((Tk::MaiorIgual, ">=")),
+                    '≤' => Some((Tk::MenorIgual, "<=")),
+                    '≠' => Some((Tk::Diferente, "!=")),
+                    '×' => Some((Tk::Asterisco, "*")),
+                    '÷' => Some((Tk::Barra, "/")),
+                    _ => None,
+                };
+                if let Some((tk, certo)) = conhecido {
+                    self.erro(
+                        Diagnostico::erro("E0001", format!("o símbolo `{c}` não existe no Gandr"))
+                            .em(span, format!("use `{certo}`"))
+                            .sugerindo(format!("no teclado, escreva `{certo}`")),
+                    );
+                    self.empurrar(tk, inicio);
+                    return;
+                }
+                // `R$ 10`
+                if c == '$' {
+                    let com_r = self.tokens.last().is_some_and(|t| {
+                        matches!(&t.tk, Tk::Nome(n) if n == "R") && t.span.fim == span.inicio
+                    });
+                    let span = match self.tokens.last() {
+                        Some(t) if com_r => t.span.juntar(span),
+                        _ => span,
+                    };
+                    let escrito = if com_r { "R$" } else { "$" };
+                    self.erro(
+                        Diagnostico::erro("E0001", format!("`{escrito}` não faz parte do número"))
+                            .em(span, "tire isto")
+                            .sugerindo("no código vai só o número: `10.50`; o `R$` entra no texto da saída: `escreva(\"R$ ${preco}\")`"),
+                    );
+                    if com_r {
+                        self.tokens.pop();
+                    }
+                    self.guardar_trivia(TipoTrivia::Desconhecido, inicio);
+                    return;
+                }
                 let mut d = Diagnostico::erro("E0001", format!("caractere inesperado `{c}`"))
                     .em(span, "o Gandr não reconhece este símbolo");
                 if c == '\u{2018}' || c == '\u{2019}' || c == '\u{201c}' || c == '\u{201d}' {
@@ -837,6 +921,9 @@ impl<'a> Lexer<'a> {
                     d = d.sugerindo("este é um acento combinante solto; ele precisa vir logo depois de uma letra, sem espaço");
                 } else if c == '\u{2212}' || c == '\u{2013}' || c == '\u{2014}' {
                     d = d.sugerindo("este é um traço tipográfico; use o sinal de menos -");
+                    self.erro(d);
+                    self.empurrar(Tk::Menos, inicio);
+                    return;
                 }
                 self.erro(d);
                 self.guardar_trivia(TipoTrivia::Desconhecido, inicio);
