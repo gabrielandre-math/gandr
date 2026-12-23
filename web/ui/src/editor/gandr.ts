@@ -4,7 +4,7 @@
 // próprio programa.
 import { StreamLanguage, HighlightStyle, syntaxHighlighting, foldService, LanguageSupport, type StringStream } from '@codemirror/language';
 import { tags as t, Tag } from '@lezer/highlight';
-import { snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { pickedCompletion, snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { NATIVAS, MODULOS } from './nativas';
 
 const semAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -42,9 +42,15 @@ interface EstadoLexico {
   chaves: number[]; // profundidade de { } dentro de cada interpolação
   comentario: number; // profundidade de /* */ aninhados
   nivel: number; // ( [ { abertos no código, para o recuo
+  casos: number[]; // o nível de cada `caso` aberto: as linhas dele ganham um recuo
+  continua: boolean; // a última coisa escrita foi um operador: a conta segue na linha de baixo
 }
 
 const RE_NOME = /^[\p{L}_][\p{L}\p{N}_]*/u;
+/** Um `caso` ou `padrao` com o código na linha de baixo. */
+const RE_CASO = /^\s*(?:(?:caso(?![\p{L}\p{N}_])|padr[aã]o\s*:).*:\s*(?:\/\/.*)?$|padr[aã]o\s*:\s*(?:\/\/.*)?$|outrocaso\s*:?\s*(?:\/\/.*)?$)/u;
+/** O começo de outro `caso`: volta ao recuo da `escolha`. */
+const RE_COMECA_CASO = /^\s*(?:caso(?![\p{L}\p{N}_])|padr[aã]o\s*:|outrocaso(?![\p{L}\p{N}_]))/u;
 const RE_NUMERO = /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/;
 
 function comentarioDeBloco(stream: StringStream, s: EstadoLexico) {
@@ -80,6 +86,11 @@ function dentroDeTexto(stream: StringStream, s: EstadoLexico, aspa: string) {
     stream.next();
   }
   return 'string';
+}
+
+/** Fecha os `caso` de níveis mais fundos do que o de agora. */
+function fecharCasos(s: EstadoLexico) {
+  while (s.casos.length && s.casos[s.casos.length - 1] > s.nivel) s.casos.pop();
 }
 
 function codigo(stream: StringStream, s: EstadoLexico) {
@@ -138,7 +149,10 @@ function codigo(stream: StringStream, s: EstadoLexico) {
       s.chaves[i]--;
     }
   } else if (c === '{' || c === '(' || c === '[') s.nivel++;
-  else if (c === '}' || c === ')' || c === ']') s.nivel = Math.max(0, s.nivel - 1);
+  else if (c === '}' || c === ')' || c === ']') {
+    s.nivel = Math.max(0, s.nivel - 1);
+    fecharCasos(s);
+  }
   if (/[+\-*/%=<>!&|^~?:]/.test(c)) return 'operator';
   if (/[{}()[\]]/.test(c)) return 'bracket';
   return 'punctuation';
@@ -160,6 +174,7 @@ function recuoDePalavra(stream: StringStream, s: EstadoLexico, chave: string) {
   else if (chave === 'escolha' && !stream.string.slice(stream.pos).includes('{')) s.nivel++;
   else if (/^fim(para|enquanto|se|escolha)$/.test(chave) || (chave === 'ate' && comecoDaLinha)) {
     s.nivel = Math.max(0, s.nivel - 1);
+    fecharCasos(s);
   }
 }
 
@@ -168,8 +183,8 @@ const RE_FECHA = /^\s*([}\])]|(fimpara|fimenquanto|fimse|fimescolha|outrocaso)(?
 
 export const gandrStream = StreamLanguage.define<EstadoLexico>({
   name: 'gandr',
-  startState: () => ({ pilha: [], chaves: [], comentario: 0, nivel: 0 }),
-  copyState: (s) => ({ pilha: s.pilha.slice(), chaves: s.chaves.slice(), comentario: s.comentario, nivel: s.nivel }),
+  startState: () => ({ pilha: [], chaves: [], comentario: 0, nivel: 0, casos: [], continua: false }),
+  copyState: (s) => ({ ...s, pilha: s.pilha.slice(), chaves: s.chaves.slice(), casos: s.casos.slice() }),
   token(stream, s) {
     // texto sem fechar para no fim da linha (como no compilador)
     if (stream.sol() && s.pilha.length) {
@@ -177,19 +192,33 @@ export const gandrStream = StreamLanguage.define<EstadoLexico>({
       s.chaves = [];
     }
     if (s.comentario > 0) return comentarioDeBloco(stream, s);
+    if (stream.sol() && RE_COMECA_CASO.test(stream.string)) {
+      while (s.casos.length && s.casos[s.casos.length - 1] >= s.nivel) s.casos.pop();
+      if (RE_CASO.test(stream.string)) s.casos.push(s.nivel);
+    }
     const topo = s.pilha[s.pilha.length - 1];
     if (topo === '"' || topo === "'") return dentroDeTexto(stream, s, topo);
-    return codigo(stream, s);
+    const tipo = codigo(stream, s);
+    if (tipo && tipo !== 'comment' && !s.pilha.length) {
+      const t = stream.current();
+      s.continua = tipo === 'operator' ? !/[?:!]/.test(t) && !/(?:\+\+|--)$/.test(stream.string.slice(0, stream.pos)) : tipo === 'keyword' && /^(?:e|ou)$/.test(t);
+    }
+    return tipo;
   },
   indent(s, textoDepois, cx) {
     if (s.comentario > 0) return null;
     const fecha = RE_FECHA.test(textoDepois) ? 1 : 0;
-    return Math.max(0, s.nivel - fecha) * cx.unit;
+    const nivel = Math.max(0, s.nivel - fecha);
+    // o `caso` do nível que esta linha fecha, ou que outro `caso` encerra, não conta
+    const limite = fecha ? nivel : RE_COMECA_CASO.test(textoDepois) ? s.nivel - 1 : s.nivel;
+    const casos = s.casos.filter((n) => n <= limite).length;
+    const segue = !fecha && (s.continua || /^\s*\.[\p{L}_]/u.test(textoDepois)) ? 1 : 0;
+    return (nivel + casos + segue) * cx.unit;
   },
   languageData: {
     commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
     closeBrackets: { brackets: ['(', '[', '{', '"', "'"] },
-    indentOnInput: /^\s*([}\])]|fimpara|fimenquanto|fimse|fimescolha|senão|senao)$/,
+    indentOnInput: /^\s*(?:[}\])]|fimpara|fimenquanto|fimse|fimescolha|outrocaso|senão|senao|at[eé] |caso [^:]*:|padr[aã]o\s*:|\.[\p{L}_])$/u,
   },
   tokenTable: { interpolacao, function: t.function(t.variableName) },
 });
@@ -247,21 +276,46 @@ const dobraDeChaves = foldService.of((estado, inicioLinha, fimLinha) => {
 
 // ----- autocompletar -------------------------------------------------------------------
 
+const trecho = (label: string, detail: string, modelo: string) => snippetCompletion(modelo, { label, detail, type: 'keyword' });
+
 export const TRECHOS: Completion[] = [
-  snippetCompletion('se ${condicao} {\n\t${}\n}', { label: 'se', detail: 'bloco', type: 'keyword', boost: 3 }),
-  snippetCompletion('se ${condicao} {\n\t${}\n} senao {\n\t\n}', { label: 'se senao', detail: 'bloco', type: 'keyword', boost: 2 }),
-  snippetCompletion('enquanto ${condicao} {\n\t${}\n}', { label: 'enquanto', detail: 'repetição', type: 'keyword', boost: 3 }),
-  snippetCompletion('para cada ${item} em ${lista} {\n\t${}\n}', { label: 'para cada', detail: 'repetição', type: 'keyword', boost: 3 }),
-  snippetCompletion('para ${i} de ${0} ate ${10} {\n\t${}\n}', { label: 'para de ate', detail: 'repetição com contador', type: 'keyword', boost: 2 }),
-  snippetCompletion('funcao ${nome}(${}) {\n\t\n}', { label: 'funcao', detail: 'declaração', type: 'keyword', boost: 3 }),
-  snippetCompletion('classe ${Nome} {\n\tconstrutor(${}) {\n\t\t\n\t}\n}', { label: 'classe', detail: 'declaração', type: 'keyword', boost: 3 }),
-  snippetCompletion('tente {\n\t${}\n} pegue (${erro}) {\n\t\n}', { label: 'tente pegue', detail: 'tratar erro', type: 'keyword', boost: 2 }),
-  snippetCompletion('escolha ${valor} {\n\tcaso ${1}: ${}\n\tpadrao: \n}', { label: 'escolha', detail: 'vários casos', type: 'keyword', boost: 2 }),
-  snippetCompletion('importar ${nome};', { label: 'importar', detail: 'módulo', type: 'keyword', boost: 2 }),
+  trecho('se', 'bloco', 'se ${condicao} {\n\t${}\n}'),
+  trecho('se senao', 'bloco', 'se ${1:condicao} {\n\t${2}\n} senao {\n\t${3}\n}'),
+  trecho('enquanto', 'repetição', 'enquanto ${condicao} {\n\t${}\n}'),
+  trecho('para de ate', 'repetição com contador', 'para ${1:i} de ${2:1} ate ${3:10} {\n\t${4}\n}'),
+  trecho('para cada', 'repetição', 'para cada ${1:item} em ${2:lista} {\n\t${3}\n}'),
+  trecho('funcao', 'declaração', 'funcao ${1:nome}(${2}) {\n\t${3}\n}'),
+  trecho('classe', 'declaração', 'classe ${1:Nome} {\n\tconstrutor(${2}) {\n\t\t${3}\n\t}\n}'),
+  trecho('tente pegue', 'tratar erro', 'tente {\n\t${1}\n} pegue (${2:erro}) {\n\t${3}\n}'),
+  trecho('escolha', 'vários casos', 'escolha ${1:valor} {\n\tcaso ${2:1}:\n\t\t${3}\n\tpadrao:\n\t\t${4}\n}'),
+  trecho('importar', 'módulo', 'importar ${nome};'),
 ];
 
-const OPCOES_FIXAS: Completion[] = [
-  ...PALAVRAS_ESCRITAS.map((p): Completion => ({ label: p, type: 'keyword', boost: -1 })),
+/** Depois do `}` de um `se`: o `senao` já com o bloco. */
+export const TRECHO_SENAO = trecho('senao', 'bloco', 'senao {\n\t${}\n}');
+/** No corpo de uma classe. */
+export const TRECHO_CONSTRUTOR = trecho('construtor', 'como o objeto nasce', 'construtor(${1}) {\n\t${2}\n}');
+
+/**
+ * Escreve o nome da função já com os parênteses: o cursor fica dentro quando ela
+ * recebe alguma coisa e depois quando não recebe. Se o `(` já está ali, só entra nele.
+ */
+export function aplicarChamada(nome: string, assinatura: string): NonNullable<Completion['apply']> {
+  const semParametros = /^[^(]*\(\s*\)/.test(assinatura);
+  return (view, c, from, to) => {
+    const ja = view.state.sliceDoc(to, to + 1) === '(';
+    view.dispatch({
+      changes: { from, to, insert: ja ? nome : `${nome}()` },
+      selection: { anchor: from + nome.length + (ja || !semParametros ? 1 : 2) },
+      scrollIntoView: true,
+      userEvent: 'input.complete',
+      annotations: pickedCompletion.of(c),
+    });
+  };
+}
+
+export const OPCOES_FIXAS: Completion[] = [
+  ...PALAVRAS_ESCRITAS.map((p): Completion => ({ label: p, type: 'keyword' })),
   ...LITERAIS_ESCRITOS.map((p): Completion => ({ label: p, type: 'constant' })),
   ...TIPOS_ESCRITOS.map((p): Completion => ({ label: p, type: 'type' })),
   ...NATIVAS.map((n): Completion => ({
@@ -269,24 +323,23 @@ const OPCOES_FIXAS: Completion[] = [
     type: 'function',
     detail: n.assinatura.length > 48 ? n.assinatura.slice(0, 46) + '…' : n.assinatura,
     info: n.doc.replace(/`/g, ''),
-    apply: n.assinatura.startsWith('(') ? undefined : n.nome,
-    boost: 1,
+    apply: n.assinatura.startsWith('(') ? aplicarChamada(n.nome, n.assinatura) : n.nome,
   })),
 ];
 
 const RE_DECLARACAO = /(?:\bvar|\bconst|\bconstante|\bfun[cç][aã]o|\bclasse|\binterface|\benumera[cç][aã]o|\bregistro)\s+([\p{L}_][\p{L}\p{N}_]*)/gu;
 const RE_PARAMETRO = /fun[cç][aã]o\s*[\p{L}_]*\s*\(([^)]*)\)/gu;
 
-function nomesDoPrograma(texto: string): Completion[] {
+export function nomesDoPrograma(texto: string): Completion[] {
   const vistos = new Map<string, Completion>();
   for (const m of texto.matchAll(RE_DECLARACAO)) {
     const tipo = /clas|inter|regis|enum/.test(m[0]) ? 'class' : /fun/.test(m[0]) ? 'function' : 'variable';
-    if (!vistos.has(m[1])) vistos.set(m[1], { label: m[1], type: tipo, detail: 'neste arquivo', boost: 2 });
+    if (!vistos.has(m[1])) vistos.set(m[1], { label: m[1], type: tipo, detail: 'neste arquivo' });
   }
   for (const m of texto.matchAll(RE_PARAMETRO)) {
     for (const p of m[1].split(',')) {
       const nome = p.trim().split(/[\s:=]/)[0];
-      if (nome && /^[\p{L}_]/u.test(nome) && !vistos.has(nome)) vistos.set(nome, { label: nome, type: 'variable', detail: 'parâmetro', boost: 1 });
+      if (nome && /^[\p{L}_]/u.test(nome) && !vistos.has(nome)) vistos.set(nome, { label: nome, type: 'variable', detail: 'parâmetro' });
     }
   }
   return [...vistos.values()];

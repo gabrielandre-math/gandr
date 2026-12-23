@@ -4,10 +4,11 @@
 // explicação ao parar o mouse, ir para a definição (F12 ou Ctrl/Cmd+clique) e
 // renomear em todo o projeto (F2). Nenhuma regra da linguagem mora aqui: este
 // arquivo só leva o pedido e desenha a resposta.
-import { ChangeSet, Prec, StateEffect, StateField, type Extension, type Text } from '@codemirror/state';
+import { ChangeSet, Prec, StateEffect, StateField, type EditorState, type Extension, type Text } from '@codemirror/state';
 import { EditorView, hoverTooltip, keymap, showPanel, showTooltip, ViewPlugin, type Panel, type Tooltip, type ViewUpdate } from '@codemirror/view';
-import { acceptCompletion, pickedCompletion, snippet, snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { completarGandr, TRECHOS } from './gandr';
+import { pickedCompletion, snippet, snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { aplicarChamada, completarGandr, nomesDoPrograma, OPCOES_FIXAS, TRECHOS, TRECHO_CONSTRUTOR, TRECHO_SENAO } from './gandr';
+import { abertosEm, situacaoEm, trechoAntes } from './lexico';
 
 export interface PosicaoLsp {
   line: number;
@@ -187,12 +188,17 @@ export function modeloDeLsp(s: string): string {
 }
 
 /** Aplica o item como o servidor pediu: troca de um trecho maior, campos e edições extras (o importar). */
-function aplicarItem(i: any): Completion['apply'] {
+function aplicarItem(i: any, novo: boolean): Completion['apply'] {
   const comCampos = i.insertTextFormat === 2;
   const edicao = i.textEdit;
   const texto: string = edicao ? String(edicao.newText) : typeof i.insertText === 'string' ? i.insertText : i.label;
   const extras: TrocaLsp[] = Array.isArray(i.additionalTextEdits) ? i.additionalTextEdits : [];
-  if (!comCampos && !edicao && !extras.length && texto === i.label) return undefined;
+  if (!comCampos && !edicao && !extras.length && texto === i.label) {
+    // função e método entram com os parênteses, menos quando a própria função é o valor pedido
+    if ((i.kind === 2 || i.kind === 3) && !i.gandr?.semChamada && String(i.detail || '').includes('(')) return aplicarChamada(i.label, String(i.detail));
+    if (i.kind === 7 && novo) return aplicarChamada(i.label, '(...)');
+    return undefined;
+  }
   return (view: EditorView, c: Completion, from: number, to: number) => {
     const doc = view.state.doc;
     const faixa = edicao?.range || edicao?.replace;
@@ -226,7 +232,7 @@ function aplicarItem(i: any): Completion['apply'] {
   };
 }
 
-function opcaoDe(i: any): Completion {
+function opcaoDe(i: any, novo: boolean): Completion {
   const doc = typeof i.documentation === 'string' ? i.documentation : i.documentation?.value;
   const detalhe = i.detail || ROTULO_TIPO[i.kind];
   return {
@@ -234,7 +240,7 @@ function opcaoDe(i: any): Completion {
     type: TIPOS[i.kind] || 'text',
     detail: detalhe ? encurtar(String(detalhe)) : undefined,
     info: doc || (i.detail && String(i.detail).length > 52) ? () => markdown([i.detail ? '`' + i.detail + '`' : '', doc || ''].filter(Boolean).join('\n\n')) : undefined,
-    apply: aplicarItem(i),
+    apply: aplicarItem(i, novo),
   };
 }
 
@@ -367,19 +373,59 @@ function grupoDe(i: any): number {
   return typeof i.sortText === 'string' && /^\d/.test(i.sortText) ? Number(i.sortText[0]) : 3;
 }
 
+/** Como cada opção mostrada casou com o que foi digitado (4: palpite para um erro de digitação). */
+const classes = new WeakMap<Completion, number>();
+export const classeDaOpcao = (c: Completion) => classes.get(c) ?? 0;
+
+/** A palavra digitada inteira vem primeiro; depois, o trecho que começa por ela (`para` acha `para cada`). */
+function precisao(rotulo: string, consulta: string, m: Casamento) {
+  if (m.classe !== 0 || !consulta) return m.classe;
+  if (rotulo.length === consulta.length) return -1;
+  return rotulo[consulta.length] === ' ' ? -0.5 : 0;
+}
+
+/** Aceitar esta opção muda o que está escrito? (`faca` já digitado inteiro: não.) */
+export function mudaOTexto(st: EditorState, c: Completion) {
+  const pos = st.selection.main.head;
+  const l = st.doc.lineAt(pos);
+  const palavra = /[\p{L}_][\p{L}\p{N}_]*$/u.exec(l.text.slice(0, pos - l.from))?.[0] ?? '';
+  const igual = c.type === 'keyword' ? Array.from(palavra, semAcento).join('') === c.label : palavra === c.label;
+  if (!igual) return true;
+  if (typeof c.apply !== 'function') return false;
+  return !((c.type === 'function' || c.type === 'method') && l.text[pos - l.from] === '(');
+}
+
+/** Uma letra trocada, a mais, a menos ou duas invertidas, no começo do rótulo. */
+export function quaseIgual(consulta: string, rotulo: string) {
+  const a = Array.from(consulta, semAcento);
+  const b = Array.from(rotulo, semAcento);
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (i === a.length) return true;
+  const resto = (x: number, y: number) => a.slice(i + x).every((c, k) => c === b[i + y + k]);
+  return resto(1, 1) || resto(1, 0) || resto(0, 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && resto(2, 2));
+}
+
 /** Filtra e ordena: como casou, o grupo do servidor, o uso recente e a ordem do servidor. */
-function resultado(from: number, lista: Opcao[], consulta: string): CompletionResult | null {
+function resultado(from: number, lista: Opcao[], consulta: string, reserva: Opcao[] = []): CompletionResult | null {
   const agora = Date.now();
-  const achados: { o: Opcao; m: Casamento; peso: number }[] = [];
+  let achados: { o: Opcao; m: Casamento; nota: number; peso: number }[] = [];
   for (const o of lista) {
     const m = casar(consulta, o.filtro);
-    if (m) achados.push({ o, m, peso: pesoRecente(o.c.label, agora) });
+    // o que ainda precisa ser importado só entra quando casa de verdade com o digitado
+    if (m && !(o.grupo === 7 && m.classe > 1)) achados.push({ o, m, nota: precisao(o.filtro, consulta, m), peso: pesoRecente(o.c.label, agora) });
   }
+  if (achados.some((a) => a.m.classe === 0)) achados = achados.filter((a) => a.m.classe < 3);
+  if (!achados.length && consulta.length >= 4)
+    for (const o of reserva) if (quaseIgual(consulta, o.filtro)) achados.push({ o, m: { classe: 4, letras: [] }, nota: 4 + Math.abs(o.filtro.length - consulta.length), peso: 0 });
   if (!achados.length) return null;
-  achados.sort((a, b) => a.m.classe - b.m.classe || a.o.grupo - b.o.grupo || b.peso - a.peso || a.o.ordem - b.o.ordem);
+  achados.sort((a, b) => a.nota - b.nota || a.o.grupo - b.o.grupo || b.peso - a.peso || a.o.ordem - b.o.ordem);
+  // só resta a palavra que já está escrita: a lista não tem mais o que oferecer
+  if (achados.length === 1 && achados[0].nota === -1 && typeof achados[0].o.c.apply !== 'function') return null;
   const marcas = new Map<Completion, readonly number[]>();
   for (const a of achados) {
-    const m = a.o.filtro === a.o.c.label ? a.m : casar(consulta, a.o.c.label);
+    classes.set(a.o.c, a.m.classe);
+    const m = a.m.classe === 4 ? null : a.o.filtro === a.o.c.label ? a.m : casar(consulta, a.o.c.label);
     marcas.set(a.o.c, m ? faixas(m.letras) : []);
   }
   return {
@@ -390,61 +436,174 @@ function resultado(from: number, lista: Opcao[], consulta: string): CompletionRe
     update: (_atual, de, ate, cx) => {
       if (de !== from) return null;
       const q = cx.state.sliceDoc(de, ate);
-      return /^[\p{L}\p{N}_]*$/u.test(q) ? resultado(from, lista, q) : null;
+      return q.startsWith(consulta) && /^[\p{L}\p{N}_]*$/u.test(q) ? resultado(from, lista, q, reserva) : null;
     },
   };
 }
 
+// as funções que um iniciante usa todo dia passam à frente das outras da biblioteca
+const COMUNS = ['escreva', 'leia', 'inteiro', 'real', 'texto', 'tamanho', 'aleatorio', 'raiz', 'arredondar', 'maximo', 'minimo', 'absoluto', 'potencia', 'somar'];
+const ordemComum = (rotulo: string, ordem: number) => {
+  const k = COMUNS.indexOf(rotulo);
+  return k < 0 ? ordem : k - COMUNS.length;
+};
+
+// as palavras que começam uma instrução
+const COMECAM = new Set(['var', 'const', 'se', 'senao', 'enquanto', 'para', 'repita', 'faca', 'escolha', 'caso', 'padrao', 'funcao', 'retorna', 'classe', 'tente', 'importar', 'sustar', 'continua', 'falhar', 'fimse', 'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso', 'ate']);
+
 /** Itens do servidor e trechos já com grupo e ordem (exportado para os testes). */
-export function opcoesDoServidor(itens: any[], comTrechos: boolean): Opcao[] {
-  const trechos = comTrechos ? [...trechosUsuario.map((c) => ({ c, grupo: 2 })), ...TRECHOS.map((c) => ({ c, grupo: 6 }))] : [];
-  const rotulosTrecho = new Set(trechos.map((t) => t.c.label));
+export function opcoesDoServidor(itens: any[], comTrechos: boolean, lugar: Lugar = { tipo: comTrechos ? 'instrucao' : 'expressao' }): Opcao[] {
+  // o servidor já traz o construtor com os campos da classe
+  const comConstrutor = itens.some((i) => /^construtor\(/.test(i.label));
+  const trechos = trechosDoLugar(comTrechos, lugar).filter((t) => t.c !== TRECHO_CONSTRUTOR || !comConstrutor);
+  const rotulosTrecho = palavrasDosTrechos(trechos);
+  const instrucao = lugar.tipo === 'instrucao';
   const lista: Opcao[] = itens
-    .filter((i) => !(i.kind === 14 && rotulosTrecho.has(i.label)))
-    .map((i, ordem) => ({ c: opcaoDe(i), grupo: grupoDe(i), ordem, filtro: String(i.filterText || i.label) }));
-  trechos.forEach((t, k) => lista.push({ ...t, ordem: 100000 + k, filtro: t.c.label }));
-  return lista;
+    .filter((i) => cabe(lugar, TIPOS[i.kind] || 'text', i.label, !!i.insertText && !i.additionalTextEdits) && !(comConstrutor && i.label === 'construtor') && !(i.kind === 14 && rotulosTrecho.has(i.label)))
+    .map((i, ordem) => ({
+      c: opcaoDe(i, !!lugar.novo),
+      grupo: instrucao && i.kind === 14 && COMECAM.has(i.label) ? 3.5 : grupoDe(i),
+      ordem: ordemComum(i.label, ordem),
+      filtro: String(i.filterText || i.label),
+    }));
+  return lista.concat(trechos);
+}
+
+/** As palavras que um trecho já cobre: `para de ate` dispensa a palavra `para` sozinha. */
+const palavrasDosTrechos = (trechos: Opcao[]) => new Set(trechos.flatMap((t) => (t.grupo === 3.4 ? [t.c.label, t.c.label.split(' ')[0]] : [t.c.label])));
+
+function trechosDoLugar(comTrechos: boolean, lugar: Lugar): Opcao[] {
+  const doUsuario = comTrechos ? trechosUsuario.map((c) => ({ c, grupo: 2 })) : [];
+  const prontos = lugar.tipo === 'instrucao' ? [...(lugar.depoisDeBloco ? [TRECHO_SENAO] : []), ...(lugar.depoisDeBloco ? [] : TRECHOS)] : lugar.tipo === 'membro' ? [TRECHO_CONSTRUTOR] : [];
+  return [...doUsuario, ...prontos.map((c) => ({ c, grupo: 3.4 }))].map((t, k) => ({ ...t, ordem: 100000 + k, filtro: t.c.label }));
+}
+
+/** As opções tiradas só do texto: na hora, sem esperar o núcleo. */
+function opcoesDoTexto(st: EditorState, lugar: Lugar): Opcao[] {
+  const instrucao = lugar.tipo === 'instrucao';
+  const trechos = trechosDoLugar(true, lugar);
+  const rotulos = palavrasDosTrechos(trechos);
+  const nomes = nomesDoPrograma(st.doc.toString()).map((c, ordem) => ({ c: c.type === 'function' ? { ...c, apply: aplicarChamada(c.label, '(...)') } : c, grupo: 3, ordem, filtro: c.label }));
+  const fixas = OPCOES_FIXAS.filter((c) => !rotulos.has(c.label)).map((c, k) => ({
+    c,
+    grupo: c.type === 'keyword' ? (instrucao && COMECAM.has(c.label) ? 3.5 : 6) : 4,
+    ordem: ordemComum(c.label, 1000 + k),
+    filtro: c.label,
+  }));
+  return [...nomes, ...fixas].filter((o) => cabe(lugar, o.c.type || '', o.c.label, false)).concat(trechos);
 }
 
 export function filtrarOpcoes(from: number, lista: Opcao[], consulta: string) {
   return resultado(from, lista, consulta);
 }
 
-const RE_PALAVRA = /[\p{L}_][\p{L}\p{N}_]*/u;
+/**
+ * Tab com a lista ainda a caminho: aceita na hora a melhor opção que o texto dá,
+ * para quem digita `escr` e Tab num fôlego só.
+ */
+export function melhorPeloTexto(view: EditorView, de: number, ate: number): boolean {
+  const lugar = lugarDe(view.state, de);
+  if (lugar.tipo === 'nada' || lugar.tipo === 'para') return false;
+  const c = resultado(de, opcoesDoTexto(view.state, lugar), view.state.sliceDoc(de, ate))?.options[0];
+  if (!c || classeDaOpcao(c) > 1 || !mudaOTexto(view.state, c)) return false;
+  if (typeof c.apply === 'function') c.apply(view, c, de, ate);
+  else view.dispatch({ changes: { from: de, to: ate, insert: c.label }, selection: { anchor: de + c.label.length }, userEvent: 'input.complete', annotations: pickedCompletion.of(c) });
+  return true;
+}
 
-/** O começo da linha termina dentro de um texto entre aspas ou de um comentário? */
-function dentroDeTextoOuComentario(antes: string) {
-  let aspa = '';
-  for (let i = 0; i < antes.length; i++) {
-    const c = antes[i];
-    if (aspa) {
-      if (c === '\\') i++;
-      else if (c === aspa) aspa = '';
-    } else if (c === '"' || c === "'") aspa = c;
-    else if (c === '/' && antes[i + 1] === '/') return true;
+// ----- o que cabe onde o cursor está ----------------------------------------------------------
+
+/**
+ * O lugar da palavra: `nada` quando ela é um nome novo (depois de `var`, `funcao`,
+ * um parâmetro), um número, um texto ou um comentário; `tipo` depois de `:`;
+ * `membro` no corpo de uma classe; `instrucao` no começo de uma linha de código.
+ */
+export interface Lugar {
+  tipo: 'nada' | 'tipo' | 'membro' | 'instrucao' | 'para' | 'expressao';
+  /** Depois de `novo`: a classe entra com os parênteses. */
+  novo?: boolean;
+  /** Depois do `}` que fecha um bloco, na mesma linha. */
+  depoisDeBloco?: boolean;
+}
+
+const NAO_LETRA = '(?:^|[^\\p{L}\\p{N}_.])';
+const NOME = '[\\p{L}_][\\p{L}\\p{N}_]*';
+const MODIFICADORES = '(?:(?:publico|privado|protegido|estatico|estatica|abstrato|abstrata|final|fixo|tarefa|operador)\\s+)*';
+const RE_NOME_NOVO = new RegExp(`${NAO_LETRA}(?:var|variavel|const|constante|fixo|funcao|classe|interface|enumeracao|registro|modulo|para\\s+cada)\\s+$|${NAO_LETRA}peg(?:ue|ar)\\s*\\(\\s*$`, 'u');
+const RE_TIPO_DE_NOME = new RegExp(`${NAO_LETRA}(?:var|variavel|const|constante|fixo)\\s+${NOME}\\s*:\\s*$|${NAO_LETRA}(?:herda|mescla|extensao)\\s+$|${NAO_LETRA}implementa\\s+(?:${NOME}\\s*,\\s*)*$`, 'u');
+const RE_RETORNO = new RegExp(`(?:${NAO_LETRA}funcao|^\\s*${MODIFICADORES}${NOME}\\s*\\().*\\)\\s*:\\s*$`, 'u');
+const RE_ABRE_PARAMETROS = new RegExp(`${NAO_LETRA}(?:funcao(?:\\s+${NOME})?|construtor|registro\\s+${NOME})\\s*(?:<[^>()]*>)?\\s*$`, 'u');
+const RE_METODO = new RegExp(`^\\s*${MODIFICADORES}${NOME}\\s*$`, 'u');
+const RE_CORPO = new RegExp(`^\\s*(?:(?:exportar|abstrata|final|estatica|publico|privado)\\s+)*(classe|interface|registro|extensao|enumeracao)(?![\\p{L}\\p{N}_])`, 'u');
+const RE_CAMPO = new RegExp(`^\\s*${MODIFICADORES}${NOME}\\s*:\\s*$`, 'u');
+const MEMBROS = new Set(['construtor', 'publico', 'privado', 'protegido', 'estatico', 'abstrata', 'operador', 'obter', 'definir', 'final', 'const', 'classe', 'enumeracao', 'var', 'funcao']);
+
+const semAcentoTexto = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+export function lugarDe(st: EditorState, de: number, explicito = false): Lugar {
+  const l = st.doc.lineAt(de);
+  const s = situacaoEm(st, de);
+  if (s.em !== 'codigo') return { tipo: 'nada' };
+  let antes = l.text.slice(0, de - l.from);
+  if (s.interpolado) return { tipo: 'expressao', novo: /(?:^|\W)novo\s+$/.test(antes) };
+  if (/\d$/.test(antes) || (!explicito && /(?:^|[^\p{L}\p{N}_])\d[\d_]*\.$/u.test(antes))) return { tipo: 'nada' };
+  antes = semAcentoTexto(antes);
+  if (RE_NOME_NOVO.test(antes)) return { tipo: 'nada' };
+  if (new RegExp(`${NAO_LETRA}para\\s+$`, 'u').test(antes)) return { tipo: 'para' };
+  if (RE_TIPO_DE_NOME.test(antes) || RE_RETORNO.test(antes)) return { tipo: 'tipo' };
+  const texto = trechoAntes(st, de, 20000);
+  const abertos = abertosEm(texto, texto.length);
+  const topo = abertos[abertos.length - 1];
+  const linhaDe = (i: number) => semAcentoTexto(texto.slice(texto.lastIndexOf('\n', i - 1) + 1, i));
+  const corpo = (a: typeof topo | undefined) => (a?.c === '{' ? RE_CORPO.exec(linhaDe(a.em))?.[1] : undefined);
+  if (topo?.c === '(') {
+    const cabeca = linhaDe(topo.em);
+    if (RE_ABRE_PARAMETROS.test(cabeca) || (RE_METODO.test(cabeca) && corpo(abertos[abertos.length - 2]))) {
+      const parametro = texto.slice(topo.em + 1).split(',').pop()!;
+      if (!parametro.trim() || /^\s*\.\.\.\s*$/.test(parametro)) return { tipo: 'nada' };
+      if (/:\s*$/.test(parametro)) return { tipo: 'tipo' };
+    }
   }
-  return aspa !== '';
+  const dono = corpo(topo);
+  if (dono) {
+    if (RE_CAMPO.test(antes)) return { tipo: 'tipo' };
+    if (new RegExp(`^\\s*${MODIFICADORES}$`, 'u').test(antes)) return { tipo: dono === 'enumeracao' ? 'nada' : 'membro' };
+  }
+  if (/\}\s*$/.test(antes)) return { tipo: 'instrucao', depoisDeBloco: true };
+  if (/(?:^|[{;]|(?:^|[^\p{L}\p{N}_])(?:senao|faca|entao|repita)|^\s*(?:caso\s.*|padrao\s*):)\s*$/u.test(antes) && (!topo || topo.c === '{')) return { tipo: 'instrucao' };
+  return { tipo: 'expressao', novo: /(?:^|\W)novo\s+$/.test(antes) };
 }
 
-function comTrechosDoUsuario(r: CompletionResult | null): CompletionResult | null {
-  return r && trechosUsuario.length ? { ...r, options: [...r.options, ...trechosUsuario] } : r;
+/** A opção faz sentido neste lugar? */
+function cabe(lugar: Lugar, tipo: string, rotulo: string, gerada: boolean) {
+  if (lugar.tipo === 'tipo') return ['class', 'interface', 'enum', 'type'].includes(tipo) || rotulo === 'funcao';
+  if (lugar.tipo === 'membro') return gerada || (tipo === 'keyword' && MEMBROS.has(rotulo));
+  if (lugar.tipo === 'para') return rotulo === 'cada';
+  return true;
 }
+
+const RE_PALAVRA = /[\p{L}_][\p{L}\p{N}_]*/u;
 
 /** Sugestões do núcleo, com as do texto como reserva enquanto ele não responde. */
 export async function completarSemantico(cx: CompletionContext): Promise<CompletionResult | null> {
-  const textual = comTrechosDoUsuario(completarGandr(cx));
   const palavra = cx.matchBefore(RE_PALAVRA);
   const de = palavra ? palavra.from : cx.pos;
   const depoisDoPonto = de > 0 && cx.state.sliceDoc(de - 1, de) === '.' && cx.state.sliceDoc(de - 2, de) !== '..';
-  if (!fonte) return textual;
-  if (!depoisDoPonto && !textual && !cx.explicit) return null; // comentário, ou palavra vazia sem pedido
-  if (depoisDoPonto && dentroDeTextoOuComentario(cx.state.doc.lineAt(cx.pos).text.slice(0, cx.pos - cx.state.doc.lineAt(cx.pos).from))) return null;
+  if (!palavra && !depoisDoPonto && !cx.explicit) return null;
+  const linha = cx.state.doc.lineAt(cx.pos);
+  const ehImport = /^\s*importar\b/.test(linha.text);
+  // o nome do arquivo em `importar x de "..."` é um texto, e tem sugestões
+  const lugar: Lugar = ehImport ? { tipo: 'expressao' } : lugarDe(cx.state, de, cx.explicit);
+  if (lugar.tipo === 'nada') return null;
+  const consulta = cx.state.sliceDoc(de, cx.pos);
+  const reserva = depoisDoPonto || ehImport ? [] : opcoesDoTexto(cx.state, lugar);
+  const doTexto = () => (ehImport ? completarGandr(cx) : depoisDoPonto ? null : resultado(de, reserva, consulta, reserva));
+  if (!fonte || lugar.tipo === 'para') return doTexto();
   const r = await consultar(cx.state.doc.toString(), 'textDocument/completion', { position: paraLsp(cx.state.doc, cx.pos) });
   if (cx.aborted) return null;
   const itens: any[] = Array.isArray(r) ? r : r?.items || [];
-  if (!r || !itens.length) return depoisDoPonto ? null : textual;
-  const ehImport = /^\s*importar\b/.test(cx.state.doc.lineAt(cx.pos).text);
-  return resultado(de, opcoesDoServidor(itens, !depoisDoPonto && !ehImport), cx.state.sliceDoc(de, cx.pos));
+  if (!r || !itens.length) return doTexto();
+  return resultado(de, opcoesDoServidor(itens, !depoisDoPonto && !ehImport, lugar), consulta, reserva);
 }
 
 // ----- avisos curtos perto do cursor ("não achei a definição") --------------------------------
@@ -840,7 +999,6 @@ export function semantica(): Extension[] {
     lembrarEscolhas,
     Prec.high(
       keymap.of([
-        { key: 'Tab', run: acceptCompletion },
         { key: 'Escape', run: fecharAssinatura },
         { key: 'Alt-ArrowUp', run: (v) => trocarVersao(v, -1) },
         { key: 'Alt-ArrowDown', run: (v) => trocarVersao(v, 1) },
