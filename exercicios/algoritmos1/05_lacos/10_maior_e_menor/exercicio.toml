@@ -1,0 +1,58 @@
+titulo = "Maior e menor de uma lista"
+nivel = "algoritmos1"
+
+enunciado = '''
+# Maior e menor de uma lista
+
+Leia `n` (1 ou mais) e depois `n` inteiros. Escreva o maior e o menor, separados por espaço, sem usar `maximo` nem `minimo`.
+
+Escreva só o que é pedido, sem mensagens ao ler os dados.
+
+## Exemplo
+
+Entrada:
+
+```
+5
+3
+9
+-2
+7
+0
+```
+
+Saída:
+
+```
+9 -2
+```
+'''
+
+arquivo_inicial = '''
+// escreva o seu programa aqui
+'''
+
+funcoes_proibidas = ["maximo", "minimo"]
+limite_passos = 1000000
+
+[[teste]]
+nome = "exemplo 1"
+entrada = "5\n3\n9\n-2\n7\n0\n"
+saida = "9 -2\n"
+
+[[teste]]
+nome = "exemplo 2"
+entrada = "1\n42\n"
+saida = "42 42\n"
+
+[[teste]]
+nome = "oculto 1"
+entrada = "3\n-5\n-1\n-9\n"
+saida = "-1 -9\n"
+oculto = true
+
+[[teste]]
+nome = "oculto 2"
+entrada = "4\n2\n2\n2\n2\n"
+saida = "2 2\n"
+oculto = true

@@ -4,7 +4,7 @@ nivel = "estruturas"
 enunciado = '''
 # Inverter uma lista ligada
 
-Leia uma linha de inteiros, monte uma lista ligada com eles (na mesma ordem) e inverta a lista **mudando os ponteiros** `próximo`, sem criar nós novos nem usar vetores na inversão. Escreva a lista invertida no formato `3 -> 2 -> 1 -> nulo`. Escreva a estrutura à mão: o exercício não deixa importar módulos.
+Leia uma linha de inteiros, monte uma lista ligada com eles (na mesma ordem) e inverta a lista **mudando os ponteiros** `proximo`, sem criar nós novos nem usar vetores na inversão. Escreva a lista invertida no formato `3 -> 2 -> 1 -> nulo`. Escreva a estrutura à mão: o exercício não deixa importar módulos.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 
@@ -24,45 +24,45 @@ Saída:
 '''
 
 arquivo_inicial = '''
-classe Nó {
-    valor: inteiro
-    próximo: Nó? = nulo
+classe No {
+    valor: inteiro;
+    proximo: No? = nulo;
 
     construtor(valor: inteiro) {
-        isto.valor = valor
+        isto.valor = valor;
     }
 }
 
-função daLinha(v: inteiro[]): Nó? {
-    var cabeça: Nó? = nulo
-    var i = tamanho(v) - 1
+funcao daLinha(v: inteiro[]): No? {
+    var cabeca: No? = nulo;
+    var i = tamanho(v) - 1;
     enquanto i >= 0 {
-        var n = novo Nó(v[i])
-        n.próximo = cabeça
-        cabeça = n
-        i -= 1
+        var n = novo No(v[i]);
+        n.proximo = cabeca;
+        cabeca = n;
+        i -= 1;
     }
-    retorna cabeça
+    retorna cabeca;
 }
 
-função mostrar(cabeça: Nó?) {
-    var partes: texto[] = []
-    var atual = cabeça
-    enquanto var nó = atual {
-        partes.adicionar(texto(nó.valor))
-        atual = nó.próximo
+funcao mostrar(cabeca: No?) {
+    var partes: texto[] = [];
+    var atual = cabeca;
+    enquanto var no = atual {
+        partes.adicionar(texto(no.valor));
+        atual = no.proximo;
     }
-    partes.adicionar("nulo")
-    escreva(partes.juntar(" -> "))
+    partes.adicionar("nulo");
+    escreva(partes.juntar(" -> "));
 }
 
-função inverterLista(cabeça: Nó?): Nó? {
+funcao inverterLista(cabeca: No?): No? {
     // mude os ponteiros próximo e devolva a nova cabeça
-    retorna cabeça
+    retorna cabeca;
 }
 
-var v = leia().dividir(" ").mapear(x => inteiro(x))
-mostrar(inverterLista(daLinha(v)))
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+mostrar(inverterLista(daLinha(v)));
 '''
 
 limite_passos = 1000000

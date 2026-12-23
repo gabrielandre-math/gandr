@@ -30,6 +30,9 @@ Saída:
 '''
 
 arquivo_inicial = '''
+// A leitura já vem pronta: a linha digitada vira um vetor de inteiros.
+var v = leia().dividir(" ").mapear(x => inteiro(x));
+
 // escreva o seu programa aqui
 '''
 

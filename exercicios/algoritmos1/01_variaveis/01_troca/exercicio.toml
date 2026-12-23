@@ -25,10 +25,11 @@ Saída:
 '''
 
 arquivo_inicial = '''
-var a = leia.inteiro()
-var b = leia.inteiro()
+// A leitura já vem pronta: o capítulo 3 explica o `leia`.
+var a = leia.inteiro();
+var b = leia.inteiro();
 // troque os valores de a e b
-escreva(a, b)
+escreva(a, b);
 '''
 
 limite_passos = 1000000

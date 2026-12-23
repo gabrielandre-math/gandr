@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Termômetro com validação
 
-Escreva a classe `Termômetro` com o campo **privado** `celsius` e os métodos `definir(c: real): lógico` (recusa, devolvendo falso, temperaturas abaixo de -273.15), `celsius(): real` e `fahrenheit(): real`. O programa lê temperaturas até `fim`; para cada uma recusada escreva `inválida`; no fim, escreva a última temperatura aceita em Celsius e em Fahrenheit, com uma casa, separadas por espaço (comece em 0).
+Escreva a classe `Termometro` com o campo **privado** `celsius` e os métodos `definir(c: real): logico` (recusa, devolvendo falso, temperaturas abaixo de -273.15), `celsius(): real` e `fahrenheit(): real`. O programa lê temperaturas até `fim`; para cada uma recusada escreva `inválida`; no fim, escreva a última temperatura aceita em Celsius e em Fahrenheit, com uma casa, separadas por espaço (comece em 0).
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

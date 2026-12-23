@@ -4,7 +4,7 @@ nivel = "algoritmos1"
 enunciado = '''
 # Função é par
 
-Escreva a função `éPar(n: inteiro): lógico`. O programa lê `n` e depois `n` inteiros e escreve quantos são pares.
+Escreva a função `ePar(n: inteiro): logico`. O programa lê `n` e depois `n` inteiros e escreve quantos são pares.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

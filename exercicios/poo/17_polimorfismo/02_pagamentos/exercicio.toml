@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Formas de pagamento
 
-Escreva a classe abstrata `Pagamento` com o valor e o método abstrato `total(): real`, e as filhas `Pix` (5% de desconto), `Cartão` (parcelado: até 3 parcelas sem juros, acima disso 2% de juros por parcela sobre o valor) e `Boleto` (taxa fixa de R$ 3,00). O programa lê `n` linhas (`pix valor`, `cartão valor parcelas`, `boleto valor`) e escreve o total de cada uma com duas casas.
+Escreva a classe abstrata `Pagamento` com o valor e o método abstrato `total(): real`, e as filhas `Pix` (5% de desconto), `Cartao` (parcelado: até 3 parcelas sem juros, acima disso 2% de juros por parcela sobre o valor) e `Boleto` (taxa fixa de R$ 3,00). O programa lê `n` linhas (`pix valor`, `cartão valor parcelas`, `boleto valor`) e escreve o total de cada uma com duas casas.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

@@ -7,6 +7,6 @@ para i em 0..n {
             menor = j;
         }
     }
-    v.trocar(i, menor);
+    v[i], v[menor] = v[menor], v[i];
 }
 escreva(v);

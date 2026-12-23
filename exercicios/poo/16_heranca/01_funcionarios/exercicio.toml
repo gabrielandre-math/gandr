@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Funcionários e gerentes
 
-Escreva a classe `Funcionário` (nome e salário, método `pagamento(): real` que devolve o salário) e a filha `Gerente`, cujo pagamento é o salário mais um bônus de 20%. O programa lê `n` linhas `tipo nome salário` (tipo `F` ou `G`) e escreve o pagamento de cada um (`nome: valor`, duas casas) e, no fim, `total: valor`.
+Escreva a classe `Funcionario` (nome e salário, método `pagamento(): real` que devolve o salário) e a filha `Gerente`, cujo pagamento é o salário mais um bônus de 20%. O programa lê `n` linhas `tipo nome salário` (tipo `F` ou `G`) e escreve o pagamento de cada um (`nome: valor`, duas casas) e, no fim, `total: valor`.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 

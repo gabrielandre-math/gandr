@@ -4,7 +4,7 @@ nivel = "poo"
 enunciado = '''
 # Conta bancária
 
-Escreva a classe `Conta` com o titular, o saldo (começa em 0) e os métodos `depositar(valor)` e `sacar(valor): lógico` (o saque só acontece se houver saldo; devolve se aconteceu). O programa lê o titular e depois comandos `D valor` ou `S valor` até a linha `fim`. Para cada saque recusado, escreva `saque recusado`. No fim, escreva `TITULAR: saldo` com duas casas.
+Escreva a classe `Conta` com o titular, o saldo (começa em 0) e os métodos `depositar(valor)` e `sacar(valor): logico` (o saque só acontece se houver saldo; devolve se aconteceu). O programa lê o titular e depois comandos `D valor` ou `S valor` até a linha `fim`. Para cada saque recusado, escreva `saque recusado`. No fim, escreva `TITULAR: saldo` com duas casas.
 
 Escreva só o que é pedido, sem mensagens ao ler os dados.
 
