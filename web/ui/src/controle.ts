@@ -1135,8 +1135,12 @@ function passoFinal(r: Gravacao, ultimo: any) {
   else if (r.truncado) fatos.push('a gravação parou aqui (passos demais), mas o programa continuou até o fim');
   else fatos.push('o programa terminou');
   const lugar = lugarDoPasso(ultimo);
+  // o último passo gravado pode ser o de uma função da biblioteca, que já voltou
+  let quadros = ultimo.quadros || [];
+  if (!r.erro && !r.truncado) while (quadros.length > 1 && quadros[quadros.length - 1].biblioteca) quadros = quadros.slice(0, -1);
   return {
     ...ultimo,
+    quadros,
     fim: true,
     passo: (ultimo.passo ?? 0) + 1,
     linha: r.erro && r.erro.linha ? r.erro.linha : lugar.linha,
