@@ -237,7 +237,8 @@ impl Servidor {
                     .sessao_da_conta(p)
                     .ok_or_else(|| falha(401, "entre com sua conta"))?;
                 let versao = self.versao_dos_termos();
-                let pendentes = b.termos_da_conta(conta.id).as_deref() != Some(versao);
+                let aceitos = b.termos_da_conta(conta.id);
+                let pendentes = aceitos.as_deref() != Some(versao);
                 let instituicao = b
                     .nome_da_instituicao_da_conta(conta.id)
                     .unwrap_or_else(|| self.interno.config.nome.clone());
@@ -245,7 +246,8 @@ impl Servidor {
                     .com("conta", conta.json())
                     .com("csrf", csrf.as_str())
                     .com("instituicao", instituicao)
-                    .com("termos_pendentes", pendentes))
+                    .com("termos_pendentes", pendentes)
+                    .com("termos_nunca", aceitos.is_none()))
             }
             ("GET", "servidor") => {
                 let pv = &self.interno.config.privacidade;

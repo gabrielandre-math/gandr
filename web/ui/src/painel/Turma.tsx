@@ -23,18 +23,19 @@ export function AbaTurma({ inicio }: { inicio: Inicio }) {
     for (const c of d?.celulas || []) m.set(`${c.usuario}\n${c.exercicio}`, c);
     return m;
   }, [d]);
+  const colunas = useMemo(() => (d?.exercicios || []).filter((e) => !e.so_prova), [d]);
   const resumo = useMemo(() => {
     if (!d) return null;
     const comNota = d.celulas.filter((c) => c.nota !== null && c.maximo);
     const media = comNota.length ? comNota.reduce((s, c) => s + (c.nota! / c.maximo!) * 10, 0) / comNota.length : 0;
     const entregas = d.celulas.reduce((s, c) => s + c.tentativas, 0);
-    const porExercicio = d.exercicios.map((e) => {
+    const porExercicio = colunas.map((e) => {
       const cs = d.celulas.filter((c) => c.exercicio === e.id);
       const completos = cs.filter((c) => c.nota !== null && c.maximo !== null && c.nota >= c.maximo).length;
       return { id: e.id, completos };
     });
     return { media, entregas, porExercicio, temNota: comNota.length > 0 };
-  }, [d]);
+  }, [d, colunas]);
   const alunos = (d?.alunos || [])
     .filter((a) => !busca.trim() || a.nome.toLowerCase().includes(busca.trim().toLowerCase()))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -51,7 +52,7 @@ export function AbaTurma({ inicio }: { inicio: Inicio }) {
             </div>
             <div>
               <strong>
-                <Contador valor={d.exercicios.length} />
+                <Contador valor={colunas.length} />
               </strong>
               <span>exercícios com atividade</span>
             </div>
@@ -79,7 +80,7 @@ export function AbaTurma({ inicio }: { inicio: Inicio }) {
                   <thead>
                     <tr>
                       <th scope="col">Aluno</th>
-                      {d.exercicios.map((e, i) => {
+                      {colunas.map((e, i) => {
                         const p = resumo.porExercicio[i];
                         return (
                           <th key={e.id} scope="col" title={e.id}>
@@ -109,7 +110,7 @@ export function AbaTurma({ inicio }: { inicio: Inicio }) {
                           </button>
                           <span className="pn-texto-3">visto {quando(a.visto, inicio.agora)}</span>
                         </th>
-                        {d.exercicios.map((e) => {
+                        {colunas.map((e) => {
                           const c = mapa.get(`${a.usuario}\n${e.id}`);
                           const tom = tomDaNota(c);
                           return (

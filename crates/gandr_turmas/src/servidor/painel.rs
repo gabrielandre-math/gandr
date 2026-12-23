@@ -225,7 +225,26 @@ impl Servidor {
                     .banco()
                     .acoes_da_turma(&prof.turma, 300)
                     .map_err(interno)?;
-                json(Json::objeto().com("acoes", Json::Lista(acoes)))
+                // os nomes do que o detalhe cita por número
+                let mut pessoas = Json::objeto();
+                for m in self.banco().membros(&prof.turma) {
+                    pessoas.inserir(&m.conta.id.to_string(), m.conta.nome.as_str());
+                }
+                let mut atividades = Json::objeto();
+                for a in self.banco().atividades_da_turma(&prof.turma) {
+                    atividades.inserir(&a.id.to_string(), a.titulo.as_str());
+                }
+                let mut exercicios = Json::objeto();
+                for (id, t) in self.titulos() {
+                    exercicios.inserir(&id, t);
+                }
+                json(
+                    Json::objeto()
+                        .com("acoes", Json::Lista(acoes))
+                        .com("pessoas", pessoas)
+                        .com("atividades", atividades)
+                        .com("exercicios", exercicios),
+                )
             }
             ("GET", "similaridade") => json(self.p_similaridade(p, prof)?),
             ("POST", "chave-app") => json(self.p_chave_app(prof)?),
@@ -283,13 +302,18 @@ impl Servidor {
         let titulos = self.titulos();
         let alunos = b.alunos(&prof.turma).map_err(interno)?;
         let celulas = b.celulas(&prof.turma).map_err(interno)?;
+        // as notas das questões de prova ficam na aba Provas
+        let so_prova = b.exercicios_so_de_prova(&prof.turma).map_err(interno)?;
         let exercicios: Vec<Json> = b
             .exercicios_da_turma(&prof.turma)
             .map_err(interno)?
             .into_iter()
             .map(|id| {
                 let t = titulos.get(&id).cloned().unwrap_or_else(|| id.clone());
-                Json::objeto().com("id", id.as_str()).com("titulo", t)
+                Json::objeto()
+                    .com("id", id.as_str())
+                    .com("titulo", t)
+                    .com("so_prova", so_prova.contains(&id))
             })
             .collect();
         Ok(Json::objeto()

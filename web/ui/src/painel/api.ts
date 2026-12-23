@@ -180,7 +180,8 @@ export interface Celula {
 
 export interface Turma {
   alunos: Aluno[];
-  exercicios: { id: string; titulo: string }[];
+  /** `so_prova`: o exercício só apareceu como questão de prova, e as notas dele ficam na aba Provas. */
+  exercicios: { id: string; titulo: string; so_prova?: boolean }[];
   celulas: Celula[];
 }
 

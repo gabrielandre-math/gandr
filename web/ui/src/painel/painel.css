@@ -56,6 +56,23 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
+.pn input[type='radio'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--borda-forte);
+  border-radius: 50%;
+  background: var(--superficie);
+  cursor: pointer;
+}
+.pn input[type='radio']:checked {
+  border: 5px solid var(--tinta);
+}
+[data-tema='escuro'] .pn input[type='radio']:checked {
+  border-color: var(--texto);
+}
+.pn input[type='radio']:focus-visible,
 .pn input[type='checkbox']:focus-visible,
 .pn button:focus-visible,
 .pn a:focus-visible {
@@ -396,7 +413,7 @@
   align-items: center;
   gap: 12px;
 }
-.pn input:not([type='checkbox']),
+.pn input:not([type='checkbox'], [type='radio']),
 .pn select,
 .pn textarea {
   width: 100%;
@@ -422,7 +439,7 @@
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
-.pn input:not([type='checkbox']):focus,
+.pn input:not([type='checkbox'], [type='radio']):focus,
 .pn select:focus,
 .pn textarea:focus {
   outline: 0;
@@ -1211,10 +1228,6 @@
   margin: 0 0 14px;
 }
 .pn-registro-detalhe {
-  max-width: 420px;
-  overflow: hidden;
-  font-family: var(--mono);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 520px;
+  line-height: 1.5;
 }

@@ -14,6 +14,8 @@ export interface Sessao {
   /** `GET eu`: o nome da instituição (ou do servidor) e se há termos novos para aceitar. */
   instituicao?: string;
   termos_pendentes?: boolean;
+  /** A conta ainda não aceitou nenhuma versão dos termos. */
+  termos_nunca?: boolean;
 }
 
 /** `GET servidor`: o que a tela de entrada precisa saber antes da conta. */

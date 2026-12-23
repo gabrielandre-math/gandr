@@ -199,7 +199,7 @@ export function AtividadesDoProfessor({
                   </td>
                   <td className="pn-texto-2">{situacaoDaAtividade(a)}</td>
                   <td>
-                    {nota(a.nota_maxima)} <span className="pn-texto-3">{textoDoPeso(a.peso ?? 1)}</span>
+                    {nota(a.nota_maxima)} <span className="pn-texto-3 tm-peso">{textoDoPeso(a.peso ?? 1)}</span>
                   </td>
                   <td>{a.tipo === 'prova' ? 'Uma' : a.tentativas === 0 ? 'Sem limite' : a.tentativas}</td>
                   <td className="tm-acoes-linha">
@@ -316,7 +316,10 @@ export function FormularioDaAtividade({
           <Segmentos<Tipo>
             rotulo="Tipo de atividade"
             valor={tipo}
-            mudar={setTipo}
+            mudar={(t) => {
+              setTipo(t);
+              if ((catalogo?.exercicios ?? []).some((y) => y.titulo === titulo)) setTitulo('');
+            }}
             opcoes={[
               { valor: 'exercicio', rotulo: 'Exercício' },
               { valor: 'prova', rotulo: 'Prova' },
@@ -354,7 +357,8 @@ export function FormularioDaAtividade({
                           if (prova) setQuestoes((q) => (q.includes(x.id) ? q.filter((y) => y !== x.id) : [...q, x.id]));
                           else {
                             setExercicio(x.id);
-                            if (!titulo.trim()) setTitulo(x.titulo);
+                            // o título que veio do exercício acompanha a troca; o que o professor escreveu fica
+                            if (!titulo.trim() || (catalogo?.exercicios ?? []).some((y) => y.titulo === titulo)) setTitulo(x.titulo);
                           }
                         }}
                       />
@@ -375,11 +379,11 @@ export function FormularioDaAtividade({
           <span>Título que o aluno vê</span>
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} required={prova} placeholder={prova ? 'Prova 1' : 'O nome do exercício, se ficar vazio'} />
         </label>
-        <label className="pn-campo">
+        <label className="pn-campo tm-data">
           <span>{prova ? 'Início' : 'Abre em'}</span>
           <input type="datetime-local" value={abre} onChange={(e) => setAbre(e.target.value)} required={prova} />
         </label>
-        <label className="pn-campo">
+        <label className="pn-campo tm-data">
           <span>{prova ? 'Fim' : 'Prazo'}</span>
           <input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required={prova} />
         </label>
