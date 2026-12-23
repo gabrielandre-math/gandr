@@ -320,18 +320,23 @@ $r | ConvertTo-Json | Set-Content -Encoding UTF8 C:\Users\Public\gandr\resultado
     $inst = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\Installer\setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($inst) { Rodar $inst.FullName "--uninstall --msedgewebview --system-level --verbose-logging --force-uninstall" | Out-Null }
     Conferir "o WebView2 saiu do computador" (-not (Get-ItemProperty $wv -ErrorAction SilentlyContinue).pv)
-    # Bloquear a porta 443 inteira derrubaria também a ligação do GitHub com esta
-    # máquina. Basta que nada da Microsoft possa ser baixado.
-    $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"; $antigo = Get-Content $hosts -Raw
-    $fora = "go.microsoft.com", "msedge.api.cdp.microsoft.com", "msedge.sf.dl.delivery.mp.microsoft.com", "msedge.sf.tlu.dl.delivery.mp.microsoft.com", "msedge.b.tlu.dl.delivery.mp.microsoft.com", "msedge.f.tlu.dl.delivery.mp.microsoft.com", "edge.microsoft.com", "config.edge.skype.com", "msedgesetup.azureedge.net"
+    # Corta a rede de todos os programas, menos a do agente que liga esta máquina
+    # ao GitHub: sem ele, o trabalho cairia no meio.
+    $agente = @(Get-Process Runner.* -ErrorAction SilentlyContinue) + @(Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue }) |
+      ForEach-Object Path | Where-Object { $_ -and $_ -notmatch "\\(pwsh|powershell|svchost)\.exe$|Edge" } | Sort-Object -Unique
+    foreach ($exe in $agente) { New-NetFirewallRule -DisplayName "gandr-agente" -Direction Outbound -Program $exe -Action Allow | Out-Null }
     try {
-      Add-Content $hosts ("`r`n" + (($fora | ForEach-Object { "0.0.0.0 $_" }) -join "`r`n")); ipconfig /flushdns | Out-Null
-      Conferir "nada da Microsoft pode ser baixado" (-not (Test-NetConnection go.microsoft.com -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue))
+      Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
+      $rede = { Test-NetConnection $args[0] -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue }
+      Conferir "o computador está sem internet" (-not (& $rede "go.microsoft.com") -and -not (& $rede "github.com"))
       $relogio = [Diagnostics.Stopwatch]::StartNew()
       # Sem -Wait: ele esperaria também o atualizador do WebView2, que continua aberto.
       $p = Start-Process $SemInternet "/S" -PassThru; $null = $p.Handle
       $acabou = $p.WaitForExit(600000); $s = if ($acabou) { $p.ExitCode } else { "não terminou" }
-    } finally { Set-Content $hosts $antigo -NoNewline }
+    } finally {
+      Set-NetFirewallProfile -All -DefaultOutboundAction Allow
+      Remove-NetFirewallRule -DisplayName "gandr-agente" -ErrorAction SilentlyContinue
+    }
     Write-Host "       $([int]$relogio.Elapsed.TotalSeconds) segundos, código $s"
     Conferir "o WebView2 veio junto" ([bool](Get-ItemProperty $wv, "HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue).pv)
     ConferirInstalado "sem internet" $antes
