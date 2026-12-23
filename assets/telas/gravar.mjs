@@ -19,7 +19,7 @@ const dist = join(raiz, 'web/dist');
 const { fragmentoDoProjeto } = createRequire(import.meta.url)(join(raiz, 'web/compartilhar.js'));
 const [tema = 'claro', saida = join(tmpdir(), `quadros-${tema}`)] = process.argv.slice(2);
 const LARGURA = 1180;
-const ALTURA = 664;
+const ALTURA = 720;
 const ESCALA = 1.25;
 const POR_LETRA = 30; // ms de cada letra na animação
 
@@ -210,6 +210,8 @@ async function clicar(seletor) {
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
 }
 const tirarMouse = () => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: LARGURA / 2, y: ALTURA - 4 });
+/** A lista de sugestões espera 60 ms parados: nesta velocidade ela não abre, mas cada foto demora mais que isso. */
+const sugestoes = (ver) => avaliar(`document.documentElement.classList.toggle('sem-sugestoes', ${!ver})`);
 let visita = 0;
 async function abrir(nome, arquivo, texto, abaInicial) {
   const f = await fragmentoDoProjeto({ nome, principal: arquivo, arquivos: [{ nome: arquivo, texto }] });
@@ -219,6 +221,8 @@ async function abrir(nome, arquivo, texto, abaInicial) {
   await avaliar('document.fonts.ready.then(() => true)');
   // o aviso "Projeto do link aberto" sai sozinho; a gravação espera
   await ate(`!document.querySelector('[data-sonner-toast]')`, 'o aviso do link sair');
+  await avaliar(`document.head.insertAdjacentHTML('beforeend', '<style>.sem-sugestoes .cm-tooltip-autocomplete { visibility: hidden }</style>')`);
+  await sugestoes(false);
   await clicar('.cm-content');
   await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'End', code: 'End', windowsVirtualKeyCode: 35, modifiers: 2 });
   await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'End', code: 'End', windowsVirtualKeyCode: 35, modifiers: 2 });
@@ -245,7 +249,14 @@ try {
   // 1. algoritmo: digitar e executar
   await abrir('Notas', 'notas.gandr', '#nivel algoritmos2\n\n', 'Saida');
   await foto(500);
-  await digitar(ALGORITMO);
+  // a lista de sugestões aparece uma vez, com tempo de ler, e completa o nome
+  await digitar(ALGORITMO.slice(0, -'tas));'.length));
+  await sugestoes(true);
+  await filmar(700);
+  await enter();
+  await sugestoes(false);
+  await foto(150);
+  await digitar('));');
   await conferir(`#nivel algoritmos2\n\n${ALGORITMO}`);
   await foto(400);
   await clicar('#btExecutar');
@@ -264,7 +275,6 @@ try {
   }
   await foto(300);
   await clicar('#abaFluxo');
-  await clicar('#painelFluxo [aria-label="Diminuir"]');
   await tirarMouse();
   await filmar(700);
   for (let i = 0; i < 6; i++) {
@@ -296,11 +306,15 @@ try {
   await clicar('#btMedirBigO');
   await tirarMouse();
   await ate(`!!document.querySelector('[aria-label^="Operações por tamanho"]')`, 'o gráfico');
-  for (let i = 0; i < 8; i++) {
+  const grafico = `document.querySelector('[aria-label^="Operações por tamanho"]').scrollIntoView({ block: 'end' })`;
+  for (let i = 0; i < 6; i++) {
     // o texto de cima cresce durante a medida; o gráfico fica à vista
-    await avaliar(`document.querySelector('[aria-label^="Operações por tamanho"]').scrollIntoView({ block: 'end' })`);
+    await avaliar(grafico);
     await filmar(330);
   }
+  await ate(`!!document.querySelector('#btMedirBigO:not(:disabled)') && !document.querySelector('#btParar')`, 'a medida acabar');
+  await avaliar(grafico);
+  await filmar(900);
   await foto(1500);
 
   // 5. estrutura de dados desenhada
