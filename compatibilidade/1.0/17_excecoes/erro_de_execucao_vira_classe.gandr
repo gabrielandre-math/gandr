@@ -1,0 +1,23 @@
+#nivel poo
+tente {
+    var v = [1, 2, 3];
+    escreva(v[10]);
+} pegue (erro: ErroDeIndice) {
+    escreva("índice: ${erro.mensagem}");
+}
+tente {
+    var d = {"a": 1};
+    escreva(d["z"]);
+} pegue (erro: ErroDeChave) {
+    escreva("chave pega");
+}
+tente {
+    escreva(10 / 0);
+} pegue (erro: ErroAritmetico) {
+    escreva("aritmético pego");
+}
+tente {
+    escreva(inteiro("12x"));
+} pegue (erro: ErroDeConversao) {
+    escreva("conversão pega");
+}

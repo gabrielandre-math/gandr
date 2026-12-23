@@ -1,0 +1,13 @@
+#nivel poo
+funcao arriscada() {
+    tente {
+        falhar novo ErroDeValor("interno");
+    } finalmente {
+        escreva("finalmente roda e o erro segue");
+    }
+}
+tente {
+    arriscada();
+} pegue (erro) {
+    escreva("lá fora: ${erro.mensagem}");
+}

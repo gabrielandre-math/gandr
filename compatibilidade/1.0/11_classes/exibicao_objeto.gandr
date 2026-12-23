@@ -1,0 +1,10 @@
+#nivel poo
+classe Gato {
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+var g = novo Gato("Mimi");
+escreva(g);
+var h = novo Gato("Tom");
+escreva(h);
+escreva(tipo de g);

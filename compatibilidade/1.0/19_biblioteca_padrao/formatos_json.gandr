@@ -1,0 +1,7 @@
+#nivel poo
+importar formatos;
+registro Aluno { nome: texto, nota: real; }
+escreva(formatos.json([1, 2, 3]));
+escreva(formatos.json({"a": verdadeiro, "b": nulo}));
+escreva(formatos.json(Aluno(nome: "Ana", nota: 9.5)));
+escreva(formatos.json("aspas \" dentro"));

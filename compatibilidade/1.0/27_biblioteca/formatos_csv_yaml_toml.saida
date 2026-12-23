@@ -1,0 +1,31 @@
+nome,nota
+Ana,7.5
+"Silva, Bia",9.0
+"Caio ""C""",10.0
+
+x;y
+1;2
+
+[["nome", "nota"], ["Ana", "7.5"], ["Silva, Bia", "9"]]
+[{"nome": "Ana", "nota": 7.5}, {"nome": "Silva, Bia", "nota": 9}] 10
+nome: Gandr
+versão: 1
+autores:
+  - Ana
+  - Bia
+web:
+  porta: 8080
+  ativo: true
+
+verdadeiro
+{"nome": "Gandr", "lista": [1, 2, "três"], "pessoas": [{"nome": "Ana", "idade": 20}, {"nome": "Bia"}], "texto": "com: dois pontos", "vazio": nulo}
+nome = "Gandr"
+"versão" = 1
+autores = ["Ana", "Bia"]
+
+[web]
+porta = 8080
+ativo = true
+
+{"nome": "Gandr", "versão": 1, "autores": ["Ana", "Bia"], "web": {"porta": 8080, "ativo": verdadeiro}}
+{"título": "G", "livros": [{"nome": "um"}, {"nome": "dois", "anos": [2025, 2026]}], "a": {"b": {"c": 1.5}}}

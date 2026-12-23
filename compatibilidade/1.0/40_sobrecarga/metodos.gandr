@@ -1,0 +1,36 @@
+#nivel poo
+// Versões de um método pelo número e pelos tipos dos parâmetros, como em C# e Java.
+classe Calculadora {
+    somar(a: inteiro, b: inteiro): inteiro {
+        retorna a + b;
+    }
+    somar(a: inteiro, b: inteiro, c: inteiro): inteiro {
+        retorna a + b + c;
+    }
+    somar(a: real, b: real): real {
+        retorna a + b;
+    }
+    somar(a: texto, b: texto): texto {
+        retorna a + b;
+    }
+    descrever(x: inteiro): texto {
+        retorna "inteiro ${x}";
+    }
+    descrever(x: real): texto {
+        retorna "real ${x}";
+    }
+    descrever(x: logico): texto {
+        retorna "lógico ${x}";
+    }
+}
+
+var c = novo Calculadora();
+escreva(c.somar(2, 3));
+escreva(c.somar(1, 2, 3));
+escreva(c.somar(1.5, 2.25));
+escreva(c.somar("gan", "dr"));
+// um inteiro serve à versão de real quando não há versão de inteiro
+escreva(c.somar(1, 0.5));
+escreva(c.descrever(7));
+escreva(c.descrever(7.5));
+escreva(c.descrever(falso));

@@ -1,0 +1,24 @@
+✓ vetores iguais
+✗ vetor com uma posição diferente
+    na posição 2: esperava 5, veio 3
+      esperado: [1, 2, 5, 4]
+      obtido:   [1, 2, 3, 4]
+✗ vetor com elementos a mais
+    esperava 2 elementos, veio 3 (a mais na posição 2: 3)
+      esperado: [1, 2]
+      obtido:   [1, 2, 3]
+✗ dicionários
+    na chave "bia": esperava 8, veio 7
+      esperado: {"ana": 9, "bia": 8, "caio": 5}
+      obtido:   {"ana": 9, "bia": 7}
+✗ tuplas
+    na posição 1: esperava "três", veio "dois"
+      esperado: (1, "três")
+      obtido:   (1, "dois")
+✗ textos de várias linhas
+    na linha 2 do texto: esperava "Dois", veio "dois"
+      esperado: "um\nDois\ntrês"
+      obtido:   "um\ndois\ntrês"
+✗ objetos campo a campo
+    no campo `y`: esperava 3, veio 2
+✓ objetos iguais

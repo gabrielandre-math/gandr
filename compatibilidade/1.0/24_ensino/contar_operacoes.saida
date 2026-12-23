@@ -1,0 +1,20 @@
+contar operações (comparações + atribuições + acessos)
+      n  operações
+    100        303  █
+   1000       3003  ████
+  10000      30003  ████████████████████████████████████████
+ordem de crescimento estimada: O(n), linear
+contar operações (comparações + atribuições + acessos)
+       n  operações
+     100         52  █████████████████
+    1000         73  ████████████████████████
+   10000        101  █████████████████████████████████
+  100000        122  ████████████████████████████████████████
+ordem de crescimento estimada: O(log n), logarítmica
+contar operações (comparações + atribuições + acessos)
+   n  operações
+  10        444  █
+  20       1684  ███
+  40       6564  ██████████
+  80      25924  ████████████████████████████████████████
+ordem de crescimento estimada: O(n²), quadrática

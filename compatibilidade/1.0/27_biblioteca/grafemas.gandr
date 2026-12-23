@@ -1,0 +1,18 @@
+// Textos contam grafemas: o que a pessoa vê como uma letra.
+var acento = "e\u{301}";
+escreva(tamanho(acento), acento.tamanho(), tamanho("é"));
+escreva(tamanho("👍🏽"), tamanho("🇧🇷"), tamanho("👨‍👩‍👧"), tamanho("\r\n"));
+escreva("한국어".tamanho(), "ok✌️".tamanho());
+
+var t = "a👍🏽b🇧🇷c";
+escreva(t.tamanho(), t[1], t[3], t[t.tamanho() - 1]);
+escreva(t.fatiar(1, 4), t.fatiar(-2));
+escreva(t.inverter(), inverter("ae\u{301}"));
+escreva(t.caracteres());
+escreva(t.grafemas(), t.escalares().tamanho());
+escreva(t.encontrar("b"), t.encontrarUltimo("c"));
+escreva("👍🏽,🇧🇷".dividir(","), "ab👍🏽".dividir(""));
+para letra em "x🇧🇷y" {
+    escreva(letra);
+}
+escreva("Ação".semAcentos(), "e\u{301}".semAcentos());

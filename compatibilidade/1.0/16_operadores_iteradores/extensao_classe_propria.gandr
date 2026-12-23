@@ -1,0 +1,10 @@
+#nivel poo
+classe Retangulo {
+    l: real;
+    a: real;
+    construtor(l: real, a: real) { isto.l = l; isto.a = a; }
+}
+extensao Retangulo {
+    area(): real { retorna isto.l * isto.a; }
+}
+escreva(novo Retangulo(2, 4).area());

@@ -1,0 +1,8 @@
+externo: para i de 1 ate 3 {
+    para j de 1 ate 3 {
+        se j == 2 { continua externo; }
+        se i == 3 { sustar externo; }
+        escreva(i, j);
+    }
+}
+escreva("fim");

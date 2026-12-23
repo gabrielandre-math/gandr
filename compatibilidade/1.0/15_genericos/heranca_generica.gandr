@@ -1,0 +1,13 @@
+#nivel poo
+classe Colecao<T> {
+    protegido itens: T[] = [];
+    adicionar(x: T) { isto.itens.adicionar(x); }
+    tamanho(): inteiro { retorna isto.itens.tamanho(); }
+}
+classe ColecaoDeNumeros herda Colecao<inteiro> {
+    soma(): inteiro { retorna isto.itens.somar(); }
+}
+var c = novo ColecaoDeNumeros();
+c.adicionar(4);
+c.adicionar(6);
+escreva("${c.tamanho()} itens, soma ${c.soma()}");

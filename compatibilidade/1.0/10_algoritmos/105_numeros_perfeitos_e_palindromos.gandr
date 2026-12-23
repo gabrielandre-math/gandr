@@ -1,0 +1,21 @@
+funcao somaDivisores(n: inteiro): inteiro {
+    var soma = 0;
+    para d de 1 ate n - 1 {
+        se n % d == 0 { soma += d; }
+    }
+    retorna soma;
+}
+funcao ePalindromo(n: inteiro): logico {
+    var original = n;
+    var invertido = 0;
+    enquanto n > 0 {
+        invertido = invertido * 10 + n % 10;
+        n = n / 10;
+    }
+    retorna invertido == original;
+}
+para n de 2 ate 500 {
+    se somaDivisores(n) == n { escreva(n, fim: " "); }
+}
+escreva();
+escreva(ePalindromo(12321), ePalindromo(1231));

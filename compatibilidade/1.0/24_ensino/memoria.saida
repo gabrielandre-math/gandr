@@ -1,0 +1,16 @@
+Pilha
+  dobrar
+    n = 4
+    r = 8
+  programa principal
+    (sem variáveis)
+Globais
+  v = → #1
+  p = → #2
+  q = → #2
+Montão
+  #1 vetor [1, 2, 3]
+  #2 Ponto {x: 1, y: 2}
+8 [1, 2, 3] 1
+declarada depois
+pausar sem terminal não espera

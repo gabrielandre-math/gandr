@@ -1,0 +1,18 @@
+substituir var texto = "o rato roeu a roupa do rei de roma";
+var contagem: dicionario<caractere, inteiro> = {:};
+para cada c em texto {
+    se c != ` ` {
+        contagem[c] = contagem.obter(c, 0) + 1;
+    }
+}
+escreva(contagem[`r`], contagem[`o`], contagem[`a`]);
+var palavras = texto.dividir();
+var por_tamanho: dicionario<inteiro, texto[]> = {:};
+para cada p em palavras {
+    var n = tamanho(p);
+    se nao por_tamanho.contem(n) { por_tamanho[n] = []; }
+    por_tamanho[n].adicionar(p);
+}
+para cada (n, lista) em por_tamanho {
+    escreva(n, lista);
+}

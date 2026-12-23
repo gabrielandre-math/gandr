@@ -1,0 +1,12 @@
+#nivel poo
+classe Produto implementa Comparavel<Produto> {
+    nome: texto;
+    preco: real;
+    construtor(n: texto, p: real) { isto.nome = n; isto.preco = p; }
+    comparar(o: Produto): inteiro { retorna isto.preco.comparar(o.preco); }
+}
+funcao maisCaro<T: Comparavel<T>>(a: T, b: T): T {
+    se a > b { retorna a; }
+    retorna b;
+}
+escreva(maisCaro(novo Produto("lápis", 2.5), novo Produto("caderno", 18)).nome);

@@ -1,0 +1,5 @@
+#nivel poo
+registro Ponto { x: real, y: real; }
+var p = Ponto(x: 1, y: 2);
+escreva(p);
+escreva(p.x + p.y);

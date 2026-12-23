@@ -1,0 +1,50 @@
+// Parâmetros variádicos: os argumentos que sobram chegam num vetor.
+funcao media(...valores: real[]): real {
+    se valores.tamanho() == 0 {
+        retorna 0.0;
+    }
+    var soma = 0.0;
+    para cada v em valores {
+        soma += v;
+    }
+    retorna soma / valores.tamanho();
+}
+
+escreva(media(7.5, 8.0, 9.5));
+escreva(media(4));
+escreva(media());
+
+funcao juntar(separador: texto, ...partes: texto[]): texto {
+    retorna partes.juntar(separador);
+}
+
+escreva(juntar("-", "a", "b", "c"));
+escreva(juntar(", ") == "");
+
+funcao mostrar(a: inteiro, b: inteiro = 10, ...resto: inteiro[]) {
+    escreva(a, b, resto);
+}
+
+mostrar(1);
+mostrar(1, 2);
+mostrar(1, 2, 3, 4);
+
+funcao listar(...itens) {
+    escreva(itens.tamanho(), itens);
+}
+
+listar(1, "a", verdadeiro);
+
+classe Placar {
+    total(base: inteiro, ...pontos: inteiro[]): inteiro {
+        var t = base;
+        para cada p em pontos {
+            t += p;
+        }
+        retorna t;
+    }
+}
+
+var placar = novo Placar();
+escreva(placar.total(1), placar.total(1, 2, 3));
+escreva([1, 2, 3].mapear((x) => media(x, 1)));

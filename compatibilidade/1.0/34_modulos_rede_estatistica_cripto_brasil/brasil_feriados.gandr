@@ -1,0 +1,32 @@
+// Feriados nacionais e dias úteis. Os móveis saem da Páscoa: Carnaval 47
+// dias antes, Sexta-feira Santa 2 antes e Corpus Christi 60 depois.
+importar brasil;
+importar tempo;
+
+para ano em [2024, 2025, 2026, 2027, 2038] {
+    escreva(ano, brasil.pascoa(ano).formatar("dd/mm/aaaa"));
+}
+para f em brasil.feriados(2026) {
+    escreva(f["data"].formatar("dd/mm/aaaa"), f["tipo"], f["nome"]);
+}
+escreva(tamanho(brasil.feriados(2026, facultativos: falso)), tamanho(brasil.feriados(2023)), tamanho(brasil.feriados(1979)));
+escreva("Corpus Christi:");
+para ano em [2024, 2025, 2026] {
+    para f em brasil.feriados(ano) {
+        se f["nome"] == "Corpus Christi" {
+            escreva(ano, f["data"].formatar("dd/mm/aaaa"), f["data"].formatar("dddd"));
+        }
+    }
+}
+escreva(brasil.eFeriado("25/12/2026"), brasil.eFeriado("2026-06-04"), brasil.eFeriado("24/12/2026"));
+escreva(brasil.nomeDoFeriado(tempo.criarData(2026, 4, 21)), brasil.nomeDoFeriado("10/10/2026"));
+escreva(brasil.eDiaUtil("15/12/2026"), brasil.eDiaUtil("19/12/2026"), brasil.eDiaUtil("20/11/2026"));
+escreva(brasil.diasUteis("01/12/2026", "31/12/2026"), brasil.diasUteis("31/12/2026", "01/12/2026"));
+escreva(brasil.diasUteis(tempo.criarData(2026, 1, 1), tempo.criarData(2026, 12, 31)));
+escreva(brasil.somarDiasUteis("24/12/2026", 1).formatar("dd/mm/aaaa"), brasil.somarDiasUteis("04/01/2027", -2).formatar("dd/mm/aaaa"));
+escreva(brasil.proximoDiaUtil("31/12/2026").formatar("dd/mm/aaaa"), brasil.proximoDiaUtil("02/04/2027").formatar("dd/mm/aaaa"));
+tente {
+    brasil.eFeriado("31/02/2026");
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}

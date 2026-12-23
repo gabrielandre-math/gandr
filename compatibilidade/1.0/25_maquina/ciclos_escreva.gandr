@@ -1,0 +1,22 @@
+// Estruturas que contêm a si mesmas aparecem com [...] no lugar da repetição.
+var a: qualquer[] = [1, 2];
+a.adicionar(a);
+escreva(a);
+escreva(texto(a));
+escreva("interpolado: ${a}");
+
+var d: dicionario<texto, qualquer> = {"nome": "raiz"};
+d["eu"] = d;
+escreva(d);
+
+// Um vetor que aparece duas vezes, sem ciclo, sai inteiro nas duas.
+var x = [7, 8];
+var y: qualquer[] = [x, x];
+escreva(y);
+
+// Ciclo indireto: a dentro de b dentro de a.
+var p: qualquer[] = ["p"];
+var q: qualquer[] = ["q", p];
+p.adicionar(q);
+escreva(p);
+escreva(q);

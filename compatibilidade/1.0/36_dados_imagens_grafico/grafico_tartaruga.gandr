@@ -1,0 +1,47 @@
+// Tartaruga: anda, vira, desenha e preenche; a saída vai para texto, SVG e PNG.
+importar grafico;
+importar imagens;
+importar arquivos;
+
+var t = grafico.Tartaruga(200, 200);
+t.cor("azul");
+t.espessura(2);
+para i de 1 ate 4 {
+    t.frente(80);
+    t.esquerda(90);
+}
+escreva(t.posicao(), t.direcao());
+
+t.levantar();
+t.irPara(-60, -60);
+t.abaixar();
+t.preencher("amarelo", funcao() {
+    para i de 1 ate 3 {
+        t.frente(50);
+        t.esquerda(120);
+    }
+});
+
+t.levantar();
+t.casa();
+t.tras(40);
+t.abaixar();
+t.cor("vermelho");
+t.circulo(30);
+t.circulo(20, 180);
+escreva(t.direcao());
+t.apontar(90);
+t.ponto(6, "verde");
+t.escrever("oi");
+escreva(t.direcao());
+
+escreva(t.paraTexto());
+
+var svg = t.paraSvg();
+escreva(svg.comecaCom("<svg"), svg.contem("polygon"), svg.contem("<text"));
+
+t.salvar("tartaruga.png");
+var img = imagens.ler("tartaruga.png");
+escreva(img.largura(), img.altura());
+escreva(img.obter(100, 100));
+arquivos.remover("tartaruga.png");

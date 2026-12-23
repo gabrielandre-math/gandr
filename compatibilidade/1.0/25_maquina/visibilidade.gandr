@@ -1,0 +1,30 @@
+#nivel completo
+// Membros privados e protegidos lidos por um valor `qualquer` são conferidos
+// durante a execução.
+classe Conta {
+    privado saldo: real = 10;
+    protegido dono: texto = "Ana";
+    numero: inteiro = 7;
+    privado segredo(): texto { retorna "x"; }
+    ver(outra: qualquer): real { retorna outra.saldo; }
+    mexer(outra: qualquer) { outra.saldo = outra.saldo + 1; }
+    dentroDeLambda(outra: qualquer): real {
+        var f = () => outra.saldo;
+        retorna f();
+    }
+}
+classe Poupanca herda Conta {
+    quem(outra: qualquer): texto { retorna outra.dono; }
+    tentaSaldo(outra: qualquer): real { retorna outra.saldo; }
+}
+var c: qualquer = novo Conta();
+var p = novo Poupanca();
+escreva(c.numero);
+escreva(novo Conta().ver(c));
+novo Conta().mexer(c);
+escreva(novo Conta().dentroDeLambda(c));
+escreva(p.quem(c));
+tente { escreva(c.saldo); } pegue (falha: Erro) { escreva(falha.mensagem); }
+tente { c.saldo = 3; } pegue (falha: Erro) { escreva(falha.mensagem); }
+tente { escreva(c.dono); } pegue (falha: Erro) { escreva(falha.mensagem); }
+tente { escreva(p.tentaSaldo(c)); } pegue (falha: Erro) { escreva(falha.mensagem); }

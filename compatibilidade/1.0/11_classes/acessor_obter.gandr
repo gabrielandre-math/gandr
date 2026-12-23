@@ -1,0 +1,10 @@
+#nivel poo
+classe Circulo {
+    raio: real;
+    construtor(r: real) { isto.raio = r; }
+    obter diametro: real { retorna isto.raio * 2; }
+    obter area: real { retorna 3.14 * isto.raio * isto.raio; }
+}
+var c = novo Circulo(2);
+escreva(c.diametro);
+escreva(c.area);

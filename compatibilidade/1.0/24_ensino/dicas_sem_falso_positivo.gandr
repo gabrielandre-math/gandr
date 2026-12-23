@@ -1,0 +1,42 @@
+// Programas corretos não recebem dicas.
+#nivel poo
+funcao mdc(a: inteiro, b: inteiro): inteiro {
+    enquanto b != 0 {
+        a, b = b, a % b;
+    }
+    retorna a;
+}
+funcao busca(v: inteiro[], alvo: inteiro): inteiro {
+    var i = 0;
+    enquanto i < v.tamanho() e v[i] != alvo {
+        i += 1;
+    }
+    retorna i;
+}
+funcao contagem(n: inteiro): inteiro {
+    retorna se n <= 0 { 0 } senao { 1 + contagem(n - 1) };
+}
+var maior: inteiro;
+var lido = falso;
+para cada x em [3, 9, 2] {
+    se nao lido ou x > maior {
+        maior = x;
+        lido = verdadeiro;
+    }
+}
+var pilha = [1, 2, 3];
+enquanto nao pilha.vazio() {
+    pilha.removerUltimo();
+}
+classe Ponto {
+    x: real;
+    y: real;
+    construtor(x: real, y: real) {
+        isto.x = x;
+        isto.y = y;
+    }
+    distancia(): real { retorna raiz(isto.x * isto.x + isto.y * isto.y); }
+}
+escreva(mdc(12, 18), busca([4, 5, 6], 5), contagem(4), maior, pilha);
+var k = 2;
+escreva(novo Ponto(3, 4).distancia(), k);

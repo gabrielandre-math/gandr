@@ -1,0 +1,54 @@
+// Padrão Fábrica: quem usa pede um "documento" e não precisa conhecer as classes concretas.
+#nivel poo
+
+classe abstrata Documento {
+    protegido titulo: texto;
+    construtor(titulo: texto) { isto.titulo = titulo; }
+    abstrato sufixo(): texto;
+    abstrato renderizar(conteudo: texto): texto;
+    salvarComo(): texto { retorna "${isto.titulo}.${isto.sufixo()}"; }
+}
+
+classe DocumentoTexto herda Documento {
+    @sobrescreve
+    sufixo(): texto { retorna "txt"; }
+    @sobrescreve
+    renderizar(conteudo: texto): texto { retorna "${isto.titulo.maiusculo()}\n${conteudo}"; }
+}
+
+classe DocumentoHtml herda Documento {
+    @sobrescreve
+    sufixo(): texto { retorna "html"; }
+    @sobrescreve
+    renderizar(conteudo: texto): texto { retorna "<h1>${isto.titulo}</h1><p>${conteudo}</p>"; }
+}
+
+classe DocumentoMarkdown herda Documento {
+    @sobrescreve
+    sufixo(): texto { retorna "md"; }
+    @sobrescreve
+    renderizar(conteudo: texto): texto { retorna "# ${isto.titulo}\n\n${conteudo}"; }
+}
+
+classe FormatoDesconhecido herda ErroDeValor { }
+
+classe FabricaDeDocumentos {
+    estatico criar(formato: texto, titulo: texto): Documento {
+        escolha formato.minusculo() {
+            caso "txt", "texto": retorna novo DocumentoTexto(titulo);
+            caso "html": retorna novo DocumentoHtml(titulo);
+            caso "md", "markdown": retorna novo DocumentoMarkdown(titulo);
+            padrao: falhar novo FormatoDesconhecido("formato `${formato}` não suportado");
+        }
+    }
+}
+
+para formato em ["html", "Markdown", "txt", "pdf"] {
+    tente {
+        var doc = FabricaDeDocumentos.criar(formato, "Relatório");
+        escreva("${doc.salvarComo()}:");
+        escreva(doc.renderizar("Tudo certo."));
+    } pegue (erro: FormatoDesconhecido) {
+        escreva("Não deu: ${erro.mensagem}");
+    }
+}

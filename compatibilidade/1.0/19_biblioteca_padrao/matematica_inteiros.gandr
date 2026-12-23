@@ -1,0 +1,6 @@
+importar matematica;
+escreva(matematica.mdc(84, 36));
+escreva(matematica.mmc(4, 6));
+escreva(matematica.fatorial(10));
+escreva(matematica.piso(-2.5));
+escreva(matematica.teto(-2.5));

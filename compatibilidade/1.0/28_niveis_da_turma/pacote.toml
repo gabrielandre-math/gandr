@@ -1,0 +1,13 @@
+# Turma de teste dos níveis próprios.
+[turma]
+nome = "Conformidade"
+nivel = "algoritmos1"
+
+[niveis.sem-ordenar]
+base = "algoritmos1"
+descricao = "Escreva a ordenação à mão."
+proibidos = ["ordenar", "vetor.somar"]
+
+[niveis.com-recursao]
+base = "algoritmos1"
+permitidos = ["recursão"]

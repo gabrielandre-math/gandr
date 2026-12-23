@@ -1,0 +1,10 @@
+#nivel poo
+classe Usuario {
+    apelido: texto? = nulo;
+    construtor(a: texto?) { isto.apelido = a; }
+}
+var us = [novo Usuario("gabi"), novo Usuario(nulo)];
+para u em us {
+    escreva(u.apelido ?? "(sem apelido)");
+    escreva(u.apelido?.maiusculo());
+}

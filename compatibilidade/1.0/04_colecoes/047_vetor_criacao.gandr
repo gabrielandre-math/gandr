@@ -1,0 +1,9 @@
+var zeros = vetor(5, 0);
+escreva(zeros);
+var nomes: texto[] = [];
+nomes.adicionar("Lia");
+escreva(nomes, tamanho(nomes));
+var quadrados = mapear((1..=5).paraVetor(), x => x * x);
+escreva(quadrados);
+escreva(intervalo(3, 7).paraVetor());
+escreva(enumerar(["a", "b"]), zipar([1, 2, 3], ["x", "y"]));

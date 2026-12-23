@@ -1,0 +1,9 @@
+importar aleatorio;
+aleatorio.semente(7);
+var cores = ["azul", "verde", "roxo"];
+escreva(cores.contem(aleatorio.escolher(cores)));
+var v = [1, 2, 3, 4, 5];
+aleatorio.embaralhar(v);
+var soma = 0;
+para x em v { soma += x; }
+escreva("${v.tamanho()} itens, soma ${soma}");

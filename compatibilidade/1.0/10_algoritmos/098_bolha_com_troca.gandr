@@ -1,0 +1,16 @@
+funcao ordenarBolha(v: inteiro[]) {
+    var n = tamanho(v);
+    para i de 0 ate n - 2 {
+        var trocou = falso;
+        para j de 0 ate n - 2 - i {
+            se v[j] > v[j + 1] {
+                v[j], v[j + 1] = v[j + 1], v[j];
+                trocou = verdadeiro;
+            }
+        }
+        se nao trocou { sustar; }
+    }
+}
+var numeros = [5, 1, 4, 2, 8, 0, 3];
+ordenarBolha(numeros);
+escreva(numeros);

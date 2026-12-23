@@ -1,0 +1,18 @@
+#nivel estruturas
+// AVL: rotações mantêm o fator de balanceamento entre -1 e 1.
+importar { ArvoreAVL } de estruturas;
+
+var avl = novo ArvoreAVL<inteiro>();
+para x em 1..7 {
+    avl.inserir(x);
+    escreva(avl, "rotações:", avl.rotacoes);
+}
+escreva(avl.altura(), avl.estaBalanceada(), avl.raiz!.altura);
+escreva(avl.fatorDeBalanceamento(4), avl.fatorDeBalanceamento(5), avl.fatorDeBalanceamento(42));
+// caso esquerda-direita: rotação dupla
+var dupla = novo ArvoreAVL<inteiro>();
+para x em [30, 10, 20] { dupla.inserir(x); }
+escreva(dupla, dupla.rotacoes);
+escreva(avl.remover(1), avl.remover(2), avl, avl.estaBalanceada());
+escreva(avl.contem(3), avl.contem(1), avl.minimo(), avl.maximo(), avl.tamanho());
+escreva(avl.preOrdem(), avl.emOrdem());

@@ -1,0 +1,6 @@
+escreva("a", "b", "c");
+escreva("a", "b", "c", separador: ", ");
+escreva("sem quebra", fim: "");
+escreva(" continua");
+escreva();
+escreva(1, 2, separador: "-", fim: ".\n");

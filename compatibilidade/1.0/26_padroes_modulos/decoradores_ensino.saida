@@ -1,0 +1,18 @@
+1
+somar_tudo(v: inteiro[]): inteiro (função do programa)
+  Soma os elementos do vetor.
+  Pura: não muda nada fora dela, não escreve e não lê.
+  Complexidade: O(n).
+soma_pequena(): vazio (função do programa)
+  Limite de tempo nos testes: 1,5 s.
+soma_vazia(): vazio (função do programa)
+  Limite de tempo nos testes: 250 ms.
+Pilha (classe do programa)
+  Campos:
+    privado itens: inteiro[]
+  Métodos:
+    empilhar(x: inteiro): vazio
+      Complexidade: O(1).
+    tamanho(): inteiro
+      Pura: não muda nada fora dela, não escreve e não lê.
+      Complexidade: Θ(1).

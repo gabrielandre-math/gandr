@@ -1,0 +1,21 @@
+// Distribuições normal, binomial e de Poisson.
+importar estatistica;
+importar matematica;
+
+funcao arred(x: real): real {
+    retorna matematica.arredondar(x, 6);
+}
+
+escreva(arred(estatistica.normal(0)), arred(estatistica.normal(1, 0, 1)));
+escreva(arred(estatistica.normalAcumulada(0)), arred(estatistica.normalAcumulada(1.96)), arred(estatistica.normalAcumulada(-1)));
+escreva(arred(estatistica.normalAcumulada(115, 100, 15)));
+escreva(arred(estatistica.normalInversa(0.975)), arred(estatistica.normalInversa(0.5)), arred(estatistica.normalInversa(0.05, 100, 15)));
+// 3 caras em 10 lançamentos de uma moeda honesta
+escreva(estatistica.binomial(3, 10, 0.5), estatistica.binomialAcumulada(3, 10, 0.5));
+escreva(estatistica.binomial(0, 5, 0), estatistica.binomial(5, 5, 1), estatistica.binomial(6, 5, 0.3));
+escreva(arred(estatistica.poisson(2, 3)), arred(estatistica.poissonAcumulada(2, 3)), estatistica.poisson(0, 0));
+tente {
+    estatistica.normalInversa(1.5);
+} pegue (erro: Erro) {
+    escreva(erro.mensagem);
+}

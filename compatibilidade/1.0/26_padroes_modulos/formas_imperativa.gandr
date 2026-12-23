@@ -1,0 +1,16 @@
+#formas imperativa
+// só a forma imperativa: retorna, escolha, repita, continua, tente, pegue, faça
+funcao dobro(x: inteiro): inteiro {
+    retorna x * 2;
+}
+
+escolha dobro(2) {
+    caso 4: escreva("quatro");
+    padrao: escreva("outro");
+}
+
+var i = 0;
+faca {
+    i += 1;
+} enquanto i < 3;
+escreva(i);
