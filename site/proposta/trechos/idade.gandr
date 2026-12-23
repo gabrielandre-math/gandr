@@ -1,0 +1,2 @@
+var idade = 19;
+escreva("Idade: " + idade);

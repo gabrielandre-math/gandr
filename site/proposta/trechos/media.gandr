@@ -1,0 +1,6 @@
+var notas = [7.0, 8.5, 5.5];
+var soma = 0.0;
+para cada nota em notas {
+    soma += nota;
+}
+escreva("Média: ${soma / 3}");
