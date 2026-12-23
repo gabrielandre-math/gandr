@@ -29,6 +29,7 @@ pub mod grande;
 pub mod modulos;
 pub mod observar;
 pub mod paralelo;
+pub mod partes;
 pub mod poo;
 mod rapido;
 pub mod rede;
@@ -627,6 +628,8 @@ pub struct Vm {
     /// superinstruções nem caches inline: os testes comparam as duas formas
     /// para conferir que o código rápido dá exatamente o mesmo resultado.
     pub modo_referencia: bool,
+    /// A conta da linha por partes, no passo a passo (veja [`partes`]).
+    pub partes: Option<Rc<partes::Partes>>,
     /// Quanto `passos` (o contador do limite) anda por instrução no caminho
     /// rápido: 1 com limite de passos, 0 sem.
     incremento_passos: u64,
@@ -788,6 +791,7 @@ impl Vm {
             proximo_evento: 0,
             ultimo_construtor: None,
             modo_referencia: false,
+            partes: None,
             incremento_passos: 0,
             acelerador: None,
             registradores: None,
@@ -1840,12 +1844,24 @@ impl Vm {
                     self.ambiente.periodico();
                 }
                 if self.observador.is_some() {
+                    if let Some(p) = &self.partes {
+                        p.anotar(
+                            self.quadros.len(),
+                            ip,
+                            &proto,
+                            self.pilha.last(),
+                            &self.nomes_nativas,
+                        );
+                    }
                     if let Some(Some(trecho)) = proto.marcas.get(ip).copied() {
                         salvar!();
                         let mut obs = self.observador.take().unwrap();
                         let c = obs.passo(self, trecho);
                         let mudancas = obs.alteracoes();
                         self.observador = Some(obs);
+                        if let Some(p) = &self.partes {
+                            p.primeira(self.quadros.len(), ip);
+                        }
                         for a in &mudancas {
                             let _ = self.alterar(a);
                         }

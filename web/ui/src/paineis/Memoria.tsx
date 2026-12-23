@@ -9,6 +9,7 @@ import * as c from '../controle';
 import { Botao, BotaoIcone } from '../componentes/ui';
 import { LinhaDoTempo } from '../componentes/LinhaDoTempo';
 import { Estruturas } from './Estruturas';
+import { ContaPorPartes } from './ContaPorPartes';
 import { Observacao } from './Observacao';
 import { ComCodigo, Vazio } from './comum';
 
@@ -408,6 +409,8 @@ export function Memoria() {
           <TriangleAlert size={14} /> {aviso}
         </motion.p>
       )}
+
+      <ContaPorPartes />
 
       <Observacao />
 

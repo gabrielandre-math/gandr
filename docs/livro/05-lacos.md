@@ -362,7 +362,7 @@ escreva();
 ```
 
 ```saida
-5 5 6 1 4
+2 5 3 6 5
 ```
 
 `aleatorio.inteiro(a, b)` sorteia um inteiro de `a` até `b`, com os dois
@@ -395,21 +395,19 @@ escreva("Acertou em", tentativas, "tentativas!");
 ```entrada
 50
 25
-37
-43
-40
-38
-39
+12
+6
+3
+4
 ```
 
 ```saida
 Seu palpite: É menor.
-Seu palpite: É maior.
-Seu palpite: É maior.
 Seu palpite: É menor.
 Seu palpite: É menor.
+Seu palpite: É menor.
 Seu palpite: É maior.
-Seu palpite: Acertou em 7 tentativas!
+Seu palpite: Acertou em 6 tentativas!
 ```
 
 Dois detalhes fazem o jogo funcionar. O sorteio fica **antes** do laço: lá

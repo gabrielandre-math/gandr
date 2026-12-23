@@ -19,15 +19,11 @@ pub fn agora_segundos() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Espalha os bits de uma semente (splitmix64), para sementes vizinhas darem
-/// sequências bem diferentes. O editor web e o app de computador misturam a
-/// semente pedida do mesmo jeito, e por isso a mesma semente dá os mesmos
-/// números nos dois.
-pub fn misturar(x: u64) -> u64 {
-    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
+/// O estado do gerador para uma semente pedida. É a mesma conta no terminal
+/// (`--semente`), no editor, nos testes de exercício e em
+/// `aleatorio.semente(n)`: a mesma semente dá os mesmos números em todos.
+pub fn misturar(semente: u64) -> u64 {
+    semente.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1
 }
 
 #[cfg(not(target_arch = "wasm32"))]
