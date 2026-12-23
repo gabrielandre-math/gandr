@@ -1214,7 +1214,7 @@ kbd,
 }
 @keyframes tinta-surge {
   from {
-    opacity: 0.2;
+    opacity: 0.55;
     text-shadow: 0 0 0.55em color-mix(in srgb, var(--verde) 65%, transparent);
   }
   55% {
@@ -1227,7 +1227,7 @@ kbd,
 }
 @keyframes tinta-sobe {
   from {
-    opacity: 0.2;
+    opacity: 0.55;
     transform: translateY(1.5px);
     text-shadow: 0 0 0.55em color-mix(in srgb, var(--verde) 65%, transparent);
   }
@@ -2832,6 +2832,36 @@ kbd,
   font: 11.5px var(--mono);
   color: var(--texto-3);
   font-variant-numeric: tabular-nums;
+}
+.saida-antiga {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--texto-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.terminal-saida.antiga .terminal-linhas {
+  opacity: 0.55;
+}
+.sem-efeito {
+  flex: none;
+  padding: 10px 16px;
+  border-top: 1px solid var(--borda);
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.sem-efeito p {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+}
+.sem-efeito p > span {
+  flex: 1;
+  min-width: 0;
+}
+.sem-efeito p + p {
+  margin-top: 6px;
 }
 .busca-saida {
   display: flex;

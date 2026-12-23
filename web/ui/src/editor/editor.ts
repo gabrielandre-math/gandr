@@ -9,14 +9,15 @@ import {
   EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
   rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, gutter, GutterMarker, showPanel, type Panel, type ViewUpdate, type DecorationSet,
 } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { indentOnInput, bracketMatching, foldGutter, foldKeymap, indentUnit } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
-import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { autocompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { setDiagnostics, lintGutter, lintKeymap, type Diagnostic as DiagCM } from '@codemirror/lint';
 import { gandr } from './gandr';
 import { completarSemantico, paraLsp, semantica } from './semantica';
 import { digitacao } from './digitacao';
+import { teclas } from './teclas';
 import { acoesDoEditor, aplicarEdicao, calhaDasCorrecoes, recursos, trocasDaEdicao, type ModoAcoes } from './recursos';
 import { acoesDoProjeto, projeto, type ModoHierarquia } from './projeto';
 import { ancorar, explicarNaSelecao, type Flutuante } from './selecao';
@@ -426,7 +427,8 @@ function extensoes(): Extension[] {
     EditorState.tabSize.of(4),
     bracketMatching(),
     closeBrackets(),
-    autocompletion({ icons: false, activateOnTypingDelay: 60 }),
+    teclas(),
+    autocompletion({ icons: false, activateOnTypingDelay: 20, interactionDelay: 0, defaultKeymap: false }),
     rectangularSelection(),
     crosshairCursor(),
     highlightActiveLine(),
@@ -437,7 +439,7 @@ function extensoes(): Extension[] {
       { key: 'Mod-Enter', run: () => true, shift: () => true },
       { key: 'F8', run: () => !!ler().rastro, shift: () => !!ler().rastro },
     ]),
-    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
+    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...lintKeymap]),
     gandr(completarSemantico),
     semantica(),
     recursos(),
@@ -454,7 +456,7 @@ function extensoes(): Extension[] {
     explicarNaSelecao({ aoFlutuar: (f) => ganchos?.aoFlutuar?.(f), aoEsc: () => ganchos?.aoEsc?.() ?? false }),
     digitacao(),
     frases,
-    EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
+    EditorView.contentAttributes.of({ 'aria-label': 'Código do programa', 'aria-description': 'Tab recua o código. Esc e depois Tab sai do editor.', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
     avisarMudancas(),
   ];
 }
@@ -666,7 +668,7 @@ export function encontrarUsos() {
   if (view) acoesDoEditor.encontrarUsos(view);
 }
 
-/** Alt+Enter: as correções da linha do cursor. */
+/** Ctrl+. ou Alt+Enter: as correções da linha do cursor. */
 export function corrigirAqui() {
   if (view) acoesDoEditor.corrigir(view);
 }
