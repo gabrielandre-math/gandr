@@ -73,10 +73,10 @@
 <text x="118" y="442.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">dicionarios</text>
 <rect x="132" y="422" width="290.2" height="9" rx="2" fill="#4a4843"/>
 <text x="428.2" y="430.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">309</text>
-<rect x="132" y="434" width="182.2" height="9" rx="2" fill="#8f8c84"/>
-<text x="320.2" y="442.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">194</text>
-<rect x="132" y="446" width="144.6" height="9" rx="2" fill="#34c27f"/>
-<text x="282.6" y="454.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">154</text>
+<rect x="132" y="434" width="152.1" height="9" rx="2" fill="#8f8c84"/>
+<text x="290.1" y="442.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">162</text>
+<rect x="132" y="446" width="69.5" height="9" rx="2" fill="#34c27f"/>
+<text x="207.5" y="454.5" font-size="10.5" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-weight="600">74</text>
 <text x="118" y="488.5" font-size="12.5" text-anchor="end" fill="#f4f2ee" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">textos</text>
 <rect x="132" y="468" width="92.0" height="9" rx="2" fill="#4a4843"/>
 <text x="230.0" y="476.5" font-size="10.5" fill="#a19e95" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">98</text>

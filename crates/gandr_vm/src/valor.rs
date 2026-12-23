@@ -433,48 +433,98 @@ impl Chave {
 }
 
 /// Dicionário que lembra a ordem de inserção.
+///
+/// As entradas ficam num vetor, na ordem; os índices só apontam a posição.
+/// Chaves inteiras e de texto (as mais comuns) têm índices próprios, com
+/// vagas menores e uma dispersão mais curta que a da chave geral.
 #[derive(Debug, Default, Clone)]
 pub struct Dic {
     pub entradas: Vec<(Valor, Valor)>,
+    inteiros: crate::rapida::MapaRapido<i64, usize>,
+    textos: crate::rapida::MapaRapido<Txt, usize>,
     indice: crate::rapida::MapaRapido<Chave, usize>,
 }
 
 impl Dic {
+    #[inline]
+    fn achar(&self, k: &Chave) -> Option<usize> {
+        match k {
+            Chave::Inteiro(n) => self.inteiros.get(n).copied(),
+            Chave::Texto(t) => self.textos.get(t).copied(),
+            k => self.indice.get(k).copied(),
+        }
+    }
+
     pub fn obter(&self, k: &Chave) -> Option<&Valor> {
-        self.indice.get(k).map(|i| &self.entradas[*i].1)
+        self.achar(k).map(|i| &self.entradas[i].1)
+    }
+
+    /// `d[n]` com chave inteira, sem montar a chave.
+    #[inline]
+    pub fn obter_inteiro(&self, n: i64) -> Option<&Valor> {
+        self.inteiros.get(&n).map(|i| &self.entradas[*i].1)
     }
 
     pub fn contem(&self, k: &Chave) -> bool {
-        self.indice.contains_key(k)
+        self.achar(k).is_some()
     }
 
     /// A posição da entrada da chave `k` em `entradas`.
     pub fn posicao(&self, k: &Chave) -> Option<usize> {
-        self.indice.get(k).copied()
+        self.achar(k)
     }
 
     /// O lugar do valor da chave `k`, para trocar sem montar outra chave.
     pub fn valor_mut(&mut self, k: &Chave) -> Option<&mut Valor> {
-        self.indice.get(k).map(|i| &mut self.entradas[*i].1)
+        self.achar(k).map(|i| &mut self.entradas[i].1)
     }
 
     pub fn inserir(&mut self, k: Chave, chave: Valor, valor: Valor) {
-        match self.indice.get(&k) {
-            Some(i) => self.entradas[*i].1 = valor,
-            None => {
-                self.indice.insert(k, self.entradas.len());
-                self.entradas.push((chave, valor));
+        let pos = self.entradas.len();
+        let novo = match k {
+            Chave::Inteiro(n) => match self.inteiros.entry(n) {
+                std::collections::hash_map::Entry::Occupied(e) => Err(*e.get()),
+                std::collections::hash_map::Entry::Vacant(e) => Ok(*e.insert(pos)),
+            },
+            Chave::Texto(t) => match self.textos.entry(t) {
+                std::collections::hash_map::Entry::Occupied(e) => Err(*e.get()),
+                std::collections::hash_map::Entry::Vacant(e) => Ok(*e.insert(pos)),
+            },
+            k => match self.indice.entry(k) {
+                std::collections::hash_map::Entry::Occupied(e) => Err(*e.get()),
+                std::collections::hash_map::Entry::Vacant(e) => Ok(*e.insert(pos)),
+            },
+        };
+        match novo {
+            Ok(_) => self.entradas.push((chave, valor)),
+            Err(i) => self.entradas[i].1 = valor,
+        }
+    }
+
+    /// `d[n] = valor` com chave inteira (uma busca só).
+    #[inline]
+    pub fn guardar_inteiro(&mut self, n: i64, valor: Valor) {
+        let pos = self.entradas.len();
+        match self.inteiros.entry(n) {
+            std::collections::hash_map::Entry::Occupied(e) => self.entradas[*e.get()].1 = valor,
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(pos);
+                self.entradas.push((Valor::Inteiro(n), valor));
             }
         }
     }
 
     /// O valor guardado como chave em `k` (o objeto original, por exemplo).
     pub fn chave_guardada(&self, k: &Chave) -> Option<&Valor> {
-        self.indice.get(k).map(|i| &self.entradas[*i].0)
+        self.achar(k).map(|i| &self.entradas[i].0)
     }
 
     pub fn remover(&mut self, k: &Chave) -> Option<Valor> {
-        let i = self.indice.remove(k)?;
+        let i = match k {
+            Chave::Inteiro(n) => self.inteiros.remove(n)?,
+            Chave::Texto(t) => self.textos.remove(t)?,
+            k => self.indice.remove(k)?,
+        };
         // as vagas de uma dispersão ficam seguidas: a última ocupa a que saiu
         if let Chave::Dispersao(h, vaga) = k {
             let mut ultima = *vaga;
@@ -488,7 +538,12 @@ impl Dic {
             }
         }
         let (_, v) = self.entradas.remove(i);
-        for pos in self.indice.values_mut() {
+        for pos in self
+            .indice
+            .values_mut()
+            .chain(self.inteiros.values_mut())
+            .chain(self.textos.values_mut())
+        {
             if *pos > i {
                 *pos -= 1;
             }
@@ -498,6 +553,8 @@ impl Dic {
 
     pub fn limpar(&mut self) {
         self.entradas.clear();
+        self.inteiros.clear();
+        self.textos.clear();
         self.indice.clear();
     }
 

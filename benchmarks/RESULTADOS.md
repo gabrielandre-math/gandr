@@ -470,6 +470,28 @@ função passada uma vez por elemento a partir do interpretador. Passar o Java
 ali pede outra frente: criar objetos e chamar essas funções da biblioteca
 dentro do código nativo.
 
+## Dicionários com índice próprio para chaves inteiras e de texto (23/12/2026)
+
+O dicionário guarda as entradas num vetor, na ordem de inserção, e um
+índice aponta a posição de cada chave. O índice era um só, com a chave
+geral (que pode ser tupla, registro ou objeto) em cada vaga. Agora as
+chaves inteiras e as de texto, as mais comuns, têm índices próprios: a
+vaga cai de uns 48 para 16 bytes, a dispersão de um inteiro é uma
+multiplicação e guardar uma chave nova faz uma busca só, não três. No fim
+do programa, os números e textos de um dicionário grande saem direto, sem
+passar pela fila de liberação.
+
+Saída e contadores de `--medir` iguais nos 11 programas. "Antes" é a main
+anterior rodada alternada com a nova, menor tempo de 21 execuções; Python e
+Java de `comparar.py --rodadas 15` na mesma máquina:
+
+| programa | antes (ms) | agora (ms) | Python (ms) | Java (ms) | agora / Python | agora / Java |
+|---|---:|---:|---:|---:|---:|---:|
+| dicionarios | 158 | 74 | 309 | 162 | 0,24 | 0,46 |
+
+Os outros 10 ficaram iguais. Com isso o Gandr passa o Python e o Java nos
+11 programas.
+
 ## Objetos num monte com coletor que marca e varre (22/12/2026)
 
 Os objetos do programa deixaram a contagem de referências. Cada máquina
