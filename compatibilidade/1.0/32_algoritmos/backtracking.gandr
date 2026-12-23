@@ -1,0 +1,10 @@
+#nivel estruturas
+// N rainhas, permutações e subconjuntos por backtracking.
+importar tudo como alg de algoritmos;
+
+escreva(alg.nRainhas(4));
+para n de 1 ate 8 { escreva(n, alg.nRainhas(n).tamanho()); }
+escreva(alg.permutacoes([1, 2, 3]));
+escreva(alg.permutacoes(["a", "b", "c", "d"]).tamanho());
+escreva(alg.subconjuntos(["a", "b", "c"]));
+escreva(alg.subconjuntos([1, 2, 3, 4, 5]).tamanho(), alg.subconjuntos([]));

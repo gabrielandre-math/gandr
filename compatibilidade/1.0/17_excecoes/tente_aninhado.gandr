@@ -1,0 +1,12 @@
+#nivel poo
+tente {
+    tente {
+        falhar novo ErroDeValor("dentro");
+    } pegue (erro: ErroDeChave) {
+        escreva("não é este");
+    } finalmente {
+        escreva("finalmente de dentro");
+    }
+} pegue (erro: ErroDeValor) {
+    escreva("pego fora: ${erro.mensagem}");
+}

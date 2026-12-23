@@ -1,0 +1,3 @@
+#nivel algoritmos1
+importar matematica;
+escreva(matematica.raiz(4));

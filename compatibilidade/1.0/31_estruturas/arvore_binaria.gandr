@@ -1,0 +1,15 @@
+#nivel estruturas
+// Árvore binária preenchida nível a nível; os quatro percursos, altura e folhas.
+importar { ArvoreBinaria } de estruturas;
+
+var a = novo ArvoreBinaria<texto>();
+escreva(a, a.altura(), a.vazio());
+para x em ["A", "B", "C", "D", "E", "F"] { a.inserir(x); }
+escreva(a);
+escreva("pré:", a.preOrdem());
+escreva("em:", a.emOrdem());
+escreva("pós:", a.posOrdem());
+escreva("largura:", a.emLargura());
+escreva(a.altura(), a.folhas(), a.tamanho(), a.contem("E"), a.contem("Z"));
+escreva(a.raiz!.valor, a.raiz!.esquerda!.direita!.valor);
+para x em a { escreva(x); }

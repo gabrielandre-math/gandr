@@ -1,0 +1,10 @@
+Relatório.html:
+<h1>Relatório</h1><p>Tudo certo.</p>
+Relatório.md:
+# Relatório
+
+Tudo certo.
+Relatório.txt:
+RELATÓRIO
+Tudo certo.
+Não deu: formato `pdf` não suportado

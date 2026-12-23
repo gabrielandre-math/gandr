@@ -1,0 +1,9 @@
+#nivel poo
+funcao interna() { falhar novo Erro("aqui"); }
+funcao externa() { interna(); }
+tente {
+    externa();
+} pegue (erro) {
+    escreva(erro.pilha.contem("interna"));
+    escreva(erro.pilha.contem("externa"));
+}

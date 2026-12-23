@@ -1,0 +1,12 @@
+var talvez: inteiro? = nulo;
+escreva(talvez, talvez ?? 10);
+talvez = 5;
+escreva(talvez ?? 10, talvez!);
+var n = inteiro.de("42");
+se n != nulo {
+    escreva("convertido:", n! + 1);
+}
+var m = inteiro.de("abc") ?? -1;
+escreva(m);
+var v = [1, 2, 3];
+escreva(v.indice(2) ?? -1, v.indice(9) ?? -1);

@@ -1,0 +1,10 @@
+// sem `#nível`, o tipo da propriedade pode vir do valor inicial
+classe Contador {
+    valor = 0;
+    passo = 2;
+    avancar() { isto.valor += isto.passo; }
+}
+var c = novo Contador();
+c.avancar();
+c.avancar();
+escreva(c.valor);

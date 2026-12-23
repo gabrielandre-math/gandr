@@ -1,0 +1,19 @@
+// Medidas de posição e de dispersão.
+importar estatistica;
+
+var notas = [2, 4, 4, 4, 5, 5, 7, 9];
+escreva(estatistica.media(notas), estatistica.mediana(notas), estatistica.moda(notas));
+escreva(estatistica.minimo(notas), estatistica.maximo(notas), estatistica.amplitude(notas), estatistica.soma(notas));
+// amostral divide por n - 1; populacional, por n
+escreva(estatistica.variancia(notas), estatistica.desvioPadrao(notas));
+escreva(estatistica.variancia(notas, populacao: verdadeiro), estatistica.desvioPadrao(notas, verdadeiro));
+escreva(estatistica.varianciaPopulacional(notas), estatistica.desvioPadraoPopulacional(notas));
+escreva(estatistica.quartis(notas), estatistica.intervaloInterquartil(notas));
+escreva(estatistica.percentil(notas, 0), estatistica.percentil(notas, 50), estatistica.percentil(notas, 90), estatistica.percentil(notas, 100));
+escreva(estatistica.moda([1, 1, 2, 2, 3]), estatistica.moda(["azul", "verde", "azul"]));
+escreva(estatistica.assimetria(notas), estatistica.curtose(notas));
+escreva(estatistica.coeficienteDeVariacao(notas), estatistica.erroPadrao(notas));
+escreva(estatistica.mediaPonderada([7, 8, 10], [1, 2, 3]), estatistica.mediaGeometrica([1, 2, 4]), estatistica.mediaHarmonica([1, 2, 4]));
+escreva(estatistica.discrepantes([10, 12, 11, 13, 12, 50, -20]));
+escreva(estatistica.resumo(notas));
+escreva(estatistica.media([1.5, 2.5]), estatistica.mediana([3, 1, 2]));

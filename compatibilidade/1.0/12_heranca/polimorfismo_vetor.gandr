@@ -1,0 +1,15 @@
+#nivel poo
+classe Animal {
+    som(): texto { retorna "..."; }
+}
+classe Gato herda Animal {
+    @sobrescreve
+    som(): texto { retorna "miau"; }
+}
+classe Vaca herda Animal {
+    @sobrescreve
+    som(): texto { retorna "muu"; }
+}
+classe Peixe herda Animal { }
+var bichos: Animal[] = [novo Gato(), novo Vaca(), novo Peixe()];
+para b em bichos { escreva(b.som()); }

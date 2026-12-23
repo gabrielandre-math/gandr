@@ -1,0 +1,6 @@
+#nivel poo
+var nomes = ["ana", "bia", "ana", "caio", "bia"];
+var unicos = conjunto(nomes);
+escreva(unicos);
+escreva(unicos.tamanho());
+para n em unicos { escreva(n); }

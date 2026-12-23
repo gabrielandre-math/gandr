@@ -1,0 +1,16 @@
+[5, 3, 8, 1, 2]
+[1, 2, 3, 3, 5, 8, 8]
+[8, 8, 5, 3, 3, 2, 1]
+[5, 3, 8, 3, 1, 8, 2]
+[5, 3, 8] [8, 2] [5, 3, 8, 3, 1, 8, 2]
+[5, 3, 8, 3] [1, 8, 2]
+3
+[5, 3, 8, 1, 2, 9] [8, 1] [5, 1, 2]
+{3: ["ana", "bia", "eva"], 4: ["caio", "davi"]}
+["ana", "caio"]
+caio ana
+{"ana": 3, "bia": 3, "caio": 4, "davi": 4, "eva": 3}
+["ana", "ana", "bia", "bia"]
+[1, 2, 3]
+bia
+paraDicionário: a chave `a` aparece mais de uma vez

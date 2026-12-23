@@ -1,0 +1,13 @@
+#nivel poo
+classe Termometro {
+    privado celsius: real = 0;
+    obter temperatura: real { retorna isto.celsius; }
+    definir temperatura(v: real) {
+        se v < -273.15 { isto.celsius = -273.15; } senao { isto.celsius = v; }
+    }
+}
+var t = novo Termometro();
+t.temperatura = 25;
+escreva(t.temperatura);
+t.temperatura = -500;
+escreva(t.temperatura);

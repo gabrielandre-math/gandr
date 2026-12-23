@@ -1,0 +1,39 @@
+// Literal regex `r/padrão/opções` e a função `regex`, que dá o mesmo valor.
+var cep = r/\d{5}-\d{3}/;
+escreva(cep);
+escreva(cep.padrao());
+escreva(cep.opcoes() == "");
+
+var nome = r/^ana( maria)?$/i;
+escreva(nome, nome.opcoes());
+
+// a `/` dentro do padrão é escrita `\/`; num colchete ela pode ficar sozinha
+var data = r/\d{2}\/\d{2}\/[0-9\/]+/;
+escreva(data.padrao(), data);
+
+// regex(fonte, opções): num texto comum a barra invertida é escape
+var palavra = regex("[a-z]+", "im");
+escreva(palavra);
+escreva(regex(c"\d+"));
+escreva(regex("\\s*").padrao());
+escreva(regex("a+", "i") == r/a+/i);
+
+// o valor do literal é o regex da biblioteca padrão
+var r = r/a|b/;
+escreva(tipo de r);
+funcao descreva(x: qualquer): texto {
+    retorna "padrão ${x.padrao()} com opções [${x.opcoes()}]";
+}
+escreva(descreva(r/x+/s));
+
+// os métodos de texto aceitam o literal no lugar do padrão
+escreva("12345-678".corresponde(cep), "1234-567".corresponde(cep));
+escreva("a1b22c333".buscarTodos(r/\d+/));
+escreva("Ana Maria".corresponde(nome), nome.corresponde("ANA"));
+escreva("um, dois;três".dividir(r/[,;] ?/));
+escreva("2026-12-15".substituirTodos(r/(\d+)-(\d+)-(\d+)/, "$3/$2/$1"));
+escreva(r/(?<dd>\d\d)\/(?<mm>\d\d)/.buscar("hoje é 15/12")!.grupo("mm"));
+
+// depois de um valor, `r/2/5` é divisão
+var q = 20;
+escreva(q/2/5);

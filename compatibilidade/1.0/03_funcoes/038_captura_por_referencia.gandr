@@ -1,0 +1,15 @@
+var total = 0;
+var acumular = (x: inteiro) => {
+    total += x;
+};
+acumular(5);
+acumular(7);
+escreva(total);
+var funcoes: (() => inteiro)[] = [];
+para i de 1 ate 3 {
+    funcoes.adicionar(() => i * 100);
+}
+para cada f em funcoes {
+    escreva(f(), fim: " ");
+}
+escreva();

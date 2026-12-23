@@ -1,0 +1,74 @@
+// O módulo arquivos de ponta a ponta: pastas, listagem, leitura por linhas,
+// erros de uso e partes do caminho. A conformidade roda isolada, com os
+// arquivos em memória; fora dela, a pasta gandr_completo some no fim.
+importar arquivos;
+
+funcao provar(rotulo: texto, f: funcao(): vazio) {
+    tente {
+        f();
+        escreva(rotulo, "ok");
+    } pegue (erro: Erro) {
+        escreva(rotulo, erro.mensagem);
+    }
+}
+
+arquivos.criarPasta("gandr_completo/a/b");
+arquivos.escrever("gandr_completo/x.txt", "um\r\ndois\n\ntrês");
+arquivos.escrever("gandr_completo/a/y.txt", "ção");
+escreva(arquivos.listar("gandr_completo"), arquivos.listar("gandr_completo/a"), arquivos.listar("gandr_completo/a/b"));
+escreva(arquivos.listar("./gandr_completo/"));
+provar("listar inexistente", () => { arquivos.listar("nada"); });
+escreva(arquivos.linhas("gandr_completo/x.txt"), arquivos.tamanho("gandr_completo/a/y.txt"));
+escreva(arquivos.ePasta("gandr_completo"), arquivos.ePasta("gandr_completo/a/b"), arquivos.ePasta("gandr_completo/x.txt"), arquivos.ePasta("."));
+escreva(arquivos.eArquivo("gandr_completo/x.txt"), arquivos.eArquivo("gandr_completo"), arquivos.existe("gandr_completo/nada"));
+
+tendo arquivos.abrir("gandr_completo/x.txt") como f {
+    escreva(f.lerLinha(), f.lerLinha(), f.lerLinha(), f.terminou());
+    escreva(f.lerTudo(), f.terminou(), f.lerLinha());
+    provar("escrever em leitura", () => { f.escrever("x"); });
+}
+var g = arquivos.abrir("gandr_completo/novo.txt", "a");
+g.escrever(1);
+g.escreverLinha(nulo);
+g.escreverLinha([1, 2]);
+g.fechar();
+escreva(g, g.fechado());
+provar("ler depois de fechar", () => { g.lerTudo(); });
+provar("escrever depois de fechar", () => { g.escrever("x"); });
+escreva(arquivos.ler("gandr_completo/novo.txt"));
+var h = arquivos.abrir("gandr_completo/novo.txt", "escrever");
+provar("ler em escrita", () => { h.linhas(); });
+h.finalizar();
+escreva(arquivos.ler("gandr_completo/novo.txt").tamanho());
+provar("modo", () => { arquivos.abrir("gandr_completo/x.txt", "z"); });
+provar("abrir inexistente", () => { arquivos.abrir("gandr_completo/nada.txt"); });
+
+provar("apagar pasta cheia", () => { arquivos.apagar("gandr_completo/a"); });
+arquivos.apagar("gandr_completo/a/b");
+arquivos.apagar("gandr_completo/a/y.txt");
+provar("apagar pasta vazia", () => { arquivos.apagar("gandr_completo/a"); });
+provar("apagar de novo", () => { arquivos.apagar("gandr_completo/a"); });
+provar("remover inexistente", () => { arquivos.remover("gandr_completo/nada.txt"); });
+provar("copiar inexistente", () => {
+    arquivos.copiar("gandr_completo/nada.txt", "gandr_completo/c.txt");
+});
+provar("mover inexistente", () => {
+    arquivos.mover("gandr_completo/nada.txt", "gandr_completo/c.txt");
+});
+arquivos.mover("gandr_completo/x.txt", "gandr_completo/z.txt");
+escreva(arquivos.listar("gandr_completo"));
+
+escreva(arquivos.caminho("a", "/b", "c"), arquivos.caminho("a/", "b"), arquivos.caminho("a", ""));
+provar("parte errada", () => { arquivos.caminho("a", 3); });
+provar("vetor errado", () => { arquivos.caminho(["a", 1]); });
+escreva(arquivos.nome("a/b/."), arquivos.nome(".."), arquivos.nome("/"), arquivos.nome("a//b.txt"));
+escreva(arquivos.extensao(".bashrc"), arquivos.extensao("a.tar.gz"), arquivos.extensao("arq."));
+escreva(arquivos.semExtensao(".bashrc"), arquivos.semExtensao("a.tar.gz"), arquivos.semExtensao("arq."));
+escreva(arquivos.pasta("a"), arquivos.pasta("/a"), arquivos.pasta("/"), arquivos.pasta("./a"), arquivos.pasta("a/b/"));
+var aqui = arquivos.pastaAtual();
+escreva(arquivos.absoluto("a/../b/./c") == arquivos.caminho(aqui, "b", "c"), arquivos.absoluto("/x/../../y"), arquivos.absoluto(".") == aqui);
+
+arquivos.remover("gandr_completo/z.txt");
+arquivos.remover("gandr_completo/novo.txt");
+arquivos.apagar("gandr_completo");
+escreva(arquivos.existe("gandr_completo"));

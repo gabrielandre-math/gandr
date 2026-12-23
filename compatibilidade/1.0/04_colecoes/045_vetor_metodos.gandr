@@ -1,0 +1,11 @@
+var v = [3, 1, 4, 1, 5, 9, 2, 6];
+escreva(v.contem(4), v.inclui(7), 9 em v, 8 nao em v);
+escreva(v.indice(1), v.indice(7), v.contar(1));
+escreva(v.primeiro(), v.ultimo());
+escreva(v.somar(), v.maximo(), v.minimo(), v.media());
+escreva(v.fatiar(2, 5), v.fatiar(6));
+escreva(v.inverter());
+escreva(v.juntar(), v.juntar("-"));
+var c = v.copiar();
+c.limpar();
+escreva(c, tamanho(v));

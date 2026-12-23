@@ -1,0 +1,14 @@
+#nivel poo
+classe Pessoa {
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+classe Funcionario herda Pessoa {
+    salario: real;
+    construtor(nome: texto, salario: real) {
+        super.construtor(nome);
+        isto.salario = salario;
+    }
+    resumo(): texto { retorna "${isto.nome} ganha ${isto.salario}"; }
+}
+escreva(novo Funcionario("Lia", 3500).resumo());

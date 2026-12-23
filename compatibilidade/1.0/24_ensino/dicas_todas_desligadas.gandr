@@ -1,0 +1,9 @@
+#dicas desligar
+var a = 1;
+var b = 2;
+a = b;
+b = a;
+var opcao = 1;
+escolha opcao {
+    caso 1: escreva(a, b);
+}

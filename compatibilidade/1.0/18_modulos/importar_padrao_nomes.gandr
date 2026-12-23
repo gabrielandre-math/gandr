@@ -1,0 +1,4 @@
+#nivel poo
+importar { raiz, potencia } de matematica;
+escreva(raiz(49));
+escreva(potencia(2, 10));

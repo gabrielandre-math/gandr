@@ -1,0 +1,10 @@
+#nivel poo
+classe Retangulo {
+    largura: real;
+    altura: real;
+    construtor(l: real, a: real) { isto.largura = l; isto.altura = a; }
+    area(): real { retorna isto.largura * isto.altura; }
+    perimetro(): real { retorna 2 * (isto.largura + isto.altura); }
+    resumo(): texto { retorna "área ${isto.area()}, perímetro ${isto.perimetro()}"; }
+}
+escreva(novo Retangulo(3, 4).resumo());

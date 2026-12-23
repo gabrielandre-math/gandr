@@ -1,0 +1,23 @@
+#nivel estruturas
+// Vetor já ordenado: melhor caso da inserção e da bolha, pior caso do pivô "último".
+importar tudo como alg de algoritmos;
+
+funcao crescente(n: inteiro): inteiro[] {
+    var v: inteiro[] = [];
+    para i de 1 ate n { v.adicionar(i); }
+    retorna v;
+}
+var v = crescente(8);
+var m = medir { alg.ordenarPorInsercao(v); };
+escreva("inserção:", m.comparacoes);
+v = crescente(8);
+m = medir { alg.ordenarPorBolha(v); };
+escreva("bolha:", m.comparacoes, m.trocas);
+para pivo em ["último", "primeiro", "meio", "mediana"] {
+    v = crescente(8);
+    m = medir { alg.ordenarRapido(v, pivo: pivo); };
+    escreva(pivo, v, m.comparacoes, m.trocas);
+}
+var invertido = [8, 7, 6, 5, 4, 3, 2, 1];
+m = medir { alg.ordenarPorInsercao(invertido); };
+escreva("inserção invertido:", invertido, m.comparacoes);

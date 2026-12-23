@@ -1,0 +1,14 @@
+#nivel poo
+classe No {
+    valor: inteiro;
+    proximo: No? = nulo;
+    construtor(v: inteiro) { isto.valor = v; }
+}
+var a = novo No(1);
+a.proximo = novo No(2);
+a.proximo!.proximo = novo No(3);
+var atual: No? = a;
+enquanto atual != nulo {
+    escreva(atual.valor);
+    atual = atual.proximo;
+}

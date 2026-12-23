@@ -1,0 +1,4 @@
+E3012: operação matemática inválida
+
+A operação não tem resultado para esses valores, como raiz de número negativo ou sorteio entre um mínimo maior que o máximo. A mensagem diz qual valor causou o problema.
+Não há ajuda para `E9999`. Escreva ajuda() para ver os assuntos.

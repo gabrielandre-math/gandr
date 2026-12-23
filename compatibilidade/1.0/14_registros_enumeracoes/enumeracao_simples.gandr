@@ -1,0 +1,7 @@
+#nivel poo
+enumeracao Dia { Segunda, Terca, Quarta, Quinta, Sexta, Sabado, Domingo }
+var d = Dia.Quarta;
+escreva(d);
+escreva(d == Dia.Quarta);
+escreva(d.ordinal());
+escreva(d.nome());

@@ -1,0 +1,10 @@
+#nivel algoritmos1
+
+funcao dobro(x) {
+    retorna x * 2;
+}
+var total = 0;
+para i de 1 ate 3 {
+    total += dobro(i);
+}
+escreva(total);

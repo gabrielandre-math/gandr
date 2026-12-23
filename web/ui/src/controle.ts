@@ -15,6 +15,7 @@ import * as historicoLocal from './historico';
 import { configurarIa, ligarTelaDaIa, ligarModoProva, pedirAjuda, iaDisponivel, fecharResposta } from './ia';
 import { BufferSaida } from './terminal';
 import * as turma from './turma';
+import { procurarVersaoNova } from './versaoNova';
 import { baixar, lerArquivo, lembrar, recordar, nomeDeArquivo, hash, nomeBase, semAcentos, copiar, escolherArquivo, plural, teclaCtrl } from './util';
 
 /** Sem limite de passos: o programa roda até o fim, como numa IDE. Só um
@@ -2667,6 +2668,7 @@ export async function comecar() {
   if (NATIVO) {
     void abrirDoSistema();
     void aoAbrirDoSistema(() => void abrirDoSistema());
+    setTimeout(() => void procurarVersaoNova(), 5000);
   }
 }
 

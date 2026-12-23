@@ -1,0 +1,19 @@
+var frutas = ["maçã", "banana", "uva"];
+para cada f em frutas {
+    escreva(f);
+}
+para cada (i, f) em frutas.enumerar() {
+    escreva(i, f, separador: ": ");
+}
+para cada c em "olá" {
+    escreva(c, fim: "|");
+}
+escreva();
+var idades = {"Ana": 20, "Rui": 31};
+para cada (nome, idade) em idades {
+    escreva(nome, idade);
+}
+para cada nome em idades {
+    escreva(nome, fim: " ");
+}
+escreva();

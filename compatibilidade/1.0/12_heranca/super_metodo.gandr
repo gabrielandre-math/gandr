@@ -1,0 +1,13 @@
+#nivel poo
+classe Mensagem {
+    texto(): texto { retorna "olá"; }
+}
+classe MensagemEducada herda Mensagem {
+    @sobrescreve
+    texto(): texto { retorna super.texto() + ", por favor"; }
+}
+classe MensagemMuitoEducada herda MensagemEducada {
+    @sobrescreve
+    texto(): texto { retorna super.texto() + " e obrigado"; }
+}
+escreva(novo MensagemMuitoEducada().texto());

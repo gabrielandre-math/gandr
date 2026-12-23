@@ -1,0 +1,32 @@
+#nivel estruturas
+// Dijkstra, Bellman-Ford (com peso negativo) e Floyd-Warshall.
+importar { Grafo, GrafoMatriz } de estruturas;
+importar tudo como alg de algoritmos;
+
+var g = novo Grafo<texto>();
+g.adicionarAresta("A", "B", 4);
+g.adicionarAresta("A", "C", 2);
+g.adicionarAresta("B", "C", 1);
+g.adicionarAresta("B", "D", 5);
+g.adicionarAresta("C", "D", 8);
+g.adicionarAresta("D", "E", 3);
+g.adicionarVertice("F");
+var dist = alg.dijkstra(g, "A");
+escreva(dist);
+escreva(alg.caminhoMinimo(g, "A", "E"), alg.caminhoMinimo(g, "A", "F"), alg.caminhoMinimo(g, "A", "A"));
+escreva(alg.bellmanFord(g, "A") == dist);
+
+var n = novo Grafo<inteiro>(dirigido: verdadeiro);
+n.adicionarAresta(1, 2, 4);
+n.adicionarAresta(1, 3, 5);
+n.adicionarAresta(3, 2, -3);
+n.adicionarAresta(2, 4, 1);
+escreva(alg.bellmanFord(n, 1));
+
+var m = novo GrafoMatriz(["A", "B", "C", "D"], dirigido: verdadeiro);
+m.adicionarAresta("A", "B", 3);
+m.adicionarAresta("B", "C", 1);
+m.adicionarAresta("A", "C", 7);
+m.adicionarAresta("C", "D", 2);
+m.adicionarAresta("D", "A", 1);
+para linha em alg.floydWarshall(m) { escreva(linha); }

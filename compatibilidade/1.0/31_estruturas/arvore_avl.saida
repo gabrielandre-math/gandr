@@ -1,0 +1,12 @@
+ArvoreAVL(1) rotações: 0
+ArvoreAVL(1(-, 2)) rotações: 0
+ArvoreAVL(2(1, 3)) rotações: 1
+ArvoreAVL(2(1, 3(-, 4))) rotações: 1
+ArvoreAVL(2(1, 4(3, 5))) rotações: 2
+ArvoreAVL(4(2(1, 3), 5(-, 6))) rotações: 3
+3 verdadeiro 3
+0 -1 0
+ArvoreAVL(20(10, 30)) 2
+verdadeiro verdadeiro ArvoreAVL(4(3, 5(-, 6))) verdadeiro
+verdadeiro falso 3 6 4
+[4, 3, 5, 6] [3, 4, 5, 6]

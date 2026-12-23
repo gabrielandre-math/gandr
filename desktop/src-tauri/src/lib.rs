@@ -14,6 +14,7 @@ pub mod ia;
 pub mod iniciais;
 pub mod painel;
 pub mod pastas;
+mod versao;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -390,6 +391,21 @@ fn ia_prova_estado(ia: State<'_, ia::Ia>) -> bool {
     ia.prova.ativa()
 }
 
+/// O número da versão nova, se saiu uma. O app de teste não usa a rede.
+#[tauri::command]
+async fn versao_nova(ia: State<'_, ia::Ia>) -> Result<Option<String>, String> {
+    if cfg!(feature = "e2e") {
+        return Ok(None);
+    }
+    Ok(versao::procurar(&ia.prova, versao::PAGINA, env!("CARGO_PKG_VERSION")).await)
+}
+
+/// Abre a página de lançamentos no navegador do sistema.
+#[tauri::command]
+fn versao_nova_abrir() -> Result<(), String> {
+    chatgpt::abrir_no_navegador(versao::PAGINA)
+}
+
 pub fn rodar() {
     let construtor = tauri::Builder::default();
     #[cfg(feature = "e2e")]
@@ -455,6 +471,8 @@ pub fn rodar() {
             ia_chatgpt_sair,
             ia_chatgpt_uso,
             ia_claude_code_estado,
+            versao_nova,
+            versao_nova_abrir,
             painel_conectar,
             painel_estado,
             painel_desconectar,
