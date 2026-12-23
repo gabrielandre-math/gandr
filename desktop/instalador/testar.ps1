@@ -291,9 +291,14 @@ try {
   @'
 $ErrorActionPreference = "Continue"
 $r = [ordered]@{}
+# O Start-Process passa as variáveis de quem chamou; numa entrada normal estas seriam as da conta.
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$env:USERPROFILE = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid").ProfileImagePath
+$env:LOCALAPPDATA = "$env:USERPROFILE\AppData\Local"; $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"
+$env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"; New-Item -ItemType Directory -Force $env:TEMP | Out-Null
 $r.admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("Administrators")
 $r.saida = (Start-Process C:\Users\Public\gandr\instalador.exe "/S" -Wait -PassThru).ExitCode
-$casa = [Environment]::GetFolderPath("LocalApplicationData")
+$casa = $env:LOCALAPPDATA
 $r.pasta = Test-Path "$casa\Gandr\gandr-ide.exe"
 $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
 $r.casa = $casa
@@ -302,14 +307,10 @@ $r.path = [Environment]::GetEnvironmentVariable("Path","User")
 try { $r.programa = (& gandr C:\Users\Public\gandr\ola.gandr | Out-String).Trim() } catch { $r.programa = "$_" }
 $r | ConvertTo-Json | Set-Content -Encoding UTF8 C:\Users\Public\gandr\resultado.json
 '@ | Set-Content -Encoding utf8BOM "$publica\conta.ps1"
-  # Pela tarefa agendada a conta entra com as pastas e as variáveis dela.
-  $acao = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -File $publica\conta.ps1"
-  Register-ScheduledTask gandr-conta -Action $acao -User $nome -Password ([Net.NetworkCredential]::new("", $senha).Password) | Out-Null
-  Start-ScheduledTask gandr-conta
+  Start-Process powershell.exe -Credential ([pscredential]::new($nome, $senha)) -LoadUserProfile -WorkingDirectory $publica -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $publica\conta.ps1"
   if (Esperar { Test-Path "$publica\resultado.json" } 180) {
     Start-Sleep 1; $r = Get-Content "$publica\resultado.json" -Raw | ConvertFrom-Json; Write-Host "       $($r | ConvertTo-Json -Compress)"
     Conferir "conta comum: instalou e o comando roda" (-not $r.admin -and $r.saida -eq 0 -and $r.pasta -and $r.programa -eq "Olá, 4" -and $r.casa.Contains($nome))
-    Unregister-ScheduledTask gandr-conta -Confirm:$false
   } else { Conferir "conta comum: instalou" $false "sem resposta" }
 
   if ($SemInternet) {
