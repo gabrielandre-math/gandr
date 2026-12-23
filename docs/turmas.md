@@ -48,6 +48,9 @@ Quem mexe no Gandr monta o pacote com
 pasta, e roda uma aula inteira no navegador com
 `node web/testes/turmas-na-rede.mjs`.
 
+Para a primeira semana, há um [roteiro de cinco dias](turma-pequena.md) com as
+tarefas, os programas e a ficha de observação.
+
 ## Montar o servidor
 
 1. Monte o editor web (a tela de turmas vem junto):
