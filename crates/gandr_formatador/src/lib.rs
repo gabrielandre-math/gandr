@@ -129,6 +129,14 @@ pub(crate) fn formatar_interno(
     texto: &str,
     opcoes: &Opcoes,
 ) -> Result<Resultado, Vec<Diagnostico>> {
+    formatar_volta(texto, opcoes, false)
+}
+
+fn formatar_volta(
+    texto: &str,
+    opcoes: &Opcoes,
+    segunda: bool,
+) -> Result<Resultado, Vec<Diagnostico>> {
     // código de antes do `;` obrigatório sai com o `;` no fim das instruções
     let migrado = gandr_sintaxe::com_pontos_e_virgulas(texto);
     let texto = migrado.as_str();
@@ -166,10 +174,18 @@ pub(crate) fn formatar_interno(
         let (saida, finais) = d.montar(linhas.clone());
         match divergencia(&d, &saida, &finais, &tokens) {
             None => {
-                return Ok(Resultado {
-                    texto: saida,
-                    conferido: true,
-                })
+                // uma linha comprida que se abriu em várias pode pedir um `;`
+                // que ela não pedia antes (o último campo de um registro): a
+                // segunda volta põe, para o resultado já sair pronto
+                let completo = gandr_sintaxe::com_pontos_e_virgulas(&saida);
+                return if completo == saida || segunda {
+                    Ok(Resultado {
+                        texto: completo,
+                        conferido: true,
+                    })
+                } else {
+                    formatar_volta(&completo, opcoes, true)
+                };
             }
             Some(candidatos) => match candidatos.into_iter().find(|i| !d.forcar.contains(i)) {
                 Some(i) => {

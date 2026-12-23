@@ -399,15 +399,21 @@ fn atribuidos(b: &[Instr]) -> HashSet<String> {
             // Funções anônimas dentro de expressões.
             let (es, _) = partes(i);
             for e in es {
-                cada_expr(e, true, &mut |x| {
-                    if let ExprK::Lambda(f) = &x.tipo {
-                        if let CorpoFuncao::Bloco(c) = &f.corpo {
-                            visita(&c.instrucoes, s);
-                        }
-                    }
-                });
+                visita_lambdas(e, s);
             }
         }
+    }
+    // Uma vez só em cada função: entrar aqui e em `visita` ao mesmo tempo
+    // dobraria o trabalho a cada função dentro de função.
+    fn visita_lambdas(e: &Expr, s: &mut HashSet<String>) {
+        cada_expr(e, false, &mut |x| {
+            if let ExprK::Lambda(f) = &x.tipo {
+                match &f.corpo {
+                    CorpoFuncao::Bloco(c) => visita(&c.instrucoes, s),
+                    CorpoFuncao::Expr(c) => visita_lambdas(c, s),
+                }
+            }
+        });
     }
     fn alvos_expr(e: &Expr, s: &mut HashSet<String>) {
         match &e.tipo {

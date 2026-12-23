@@ -333,3 +333,11 @@ fn blocos_no_estilo_do_visualg_ficam_como_foram_escritos() {
         "para x em [1, 2] faca escreva(x); fimpara\n"
     );
 }
+
+/// A linha comprida que se abre pede o `;` do último campo: ele já sai na primeira vez.
+#[test]
+fn registro_comprido_sai_pronto_na_primeira_vez() {
+    let uma = f("registro Endereco { rua: texto, numero: inteiro, cidade: texto, complemento: texto, bairro: texto, estado: texto }\n");
+    assert!(uma.contains("estado: texto;\n}"), "{uma}");
+    assert_eq!(f(&uma), uma);
+}

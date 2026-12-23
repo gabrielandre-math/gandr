@@ -764,7 +764,7 @@ nativas! {
 
     // Recursos de ensino (seções 12.2, 12.3 e 12.6 da especificação).
     "medir" => "(bloco: funcao(): T): Medicao",
-        "Roda o bloco e conta o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms). A forma `medir { ... }` é o mesmo que medir(função() { ... }).";
+        "Roda o bloco e conta o que ele fez: comparações, trocas, atribuições, acessos, chamadas, alocações, passos e tempo (ms). A forma `medir { ... }` é o mesmo que medir(funcao() { ... }).";
     "complexidade" => "(f: funcao(inteiro): T, tamanhos: inteiro[] = nulo): texto",
         "Roda f(n) para cada tamanho (10, 100 e 1000 se omitidos), conta as operações e devolve a ordem de crescimento estimada: O(1), O(log n), O(n), O(n log n), O(n²), O(n³) ou O(2ⁿ).";
     "contarOperacoes" => "(tamanhos: inteiro[], bloco: funcao(inteiro): T, tamanho: funcao(inteiro): inteiro = nulo): vazio",
@@ -799,7 +799,7 @@ nativas! {
     "teste.pular" => "(nome: texto, corpo: funcao(): vazio): vazio", "Declara um teste que não roda agora: ele aparece como pulado no resultado.";
     "teste.apenas" => "(nome: texto, corpo: funcao(): vazio): vazio", "Declara um teste em foco: quando existe algum, só os testes marcados com `teste.apenas` rodam.";
     "teste.parametrizado" => "(nome: texto, casos: qualquer[], corpo: qualquer): vazio",
-        "Um teste para cada caso do vetor. Cada caso (uma tupla ou um valor) vira os argumentos de `corpo`: teste.parametrizado(\"soma\", [(1, 2, 3)], função(a, b, c) { ... }).";
+        "Um teste para cada caso do vetor. Cada caso (uma tupla ou um valor) vira os argumentos de `corpo`: teste.parametrizado(\"soma\", [(1, 2, 3)], funcao(a, b, c) { ... }).";
     "afirmar.igual" => "(obtido: qualquer, esperado: qualquer, mensagem: texto = nulo): vazio",
         "Falha se os valores forem diferentes. Vetores, dicionários e objetos são comparados por dentro, e a falha diz onde está a diferença.";
     "afirmar.diferente" => "(obtido: qualquer, esperado: qualquer, mensagem: texto = nulo): vazio", "Falha se os valores forem iguais.";
