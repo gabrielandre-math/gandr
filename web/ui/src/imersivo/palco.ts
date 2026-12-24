@@ -202,7 +202,7 @@ export class Palco {
     this.fecharPergunta();
     const espera = setTimeout(() => {
       this.pecas.espera.hidden = false;
-      this.raiz.classList.add('carregando');
+      this.raiz.classList.add('e-carregando');
     }, this.trecho ? 160 : 0);
     let t: Trecho;
     try {
@@ -222,7 +222,7 @@ export class Palco {
       return;
     }
     this.pecas.espera.hidden = true;
-    this.raiz.classList.remove('carregando');
+    this.raiz.classList.remove('e-carregando');
     this.trecho = t;
     if (this.vistos[this.vistos.length - 1] !== de) this.vistos.push(de);
     this.passos = passosComFim(t);
@@ -387,10 +387,10 @@ export class Palco {
       this.anterior = 0;
     });
     em(this.menosMovimento, 'change', () => {
-      this.raiz.classList.toggle('calmo', this.calmo);
+      this.raiz.classList.toggle('e-calmo', this.calmo);
       this.sujo = true;
     });
-    this.raiz.classList.toggle('calmo', this.calmo);
+    this.raiz.classList.toggle('e-calmo', this.calmo);
     // o teclado do telefone cobre o pé da tela: a resposta sobe com ele
     if (window.visualViewport)
       for (const tipo of ['resize', 'scroll'])
@@ -408,6 +408,7 @@ export class Palco {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const alvo = e.target as HTMLElement;
     const k = e.key.toLowerCase();
+    const botao = alvo.tagName === 'BUTTON' && !alvo.classList.contains('e-pelo-ponteiro');
     // quem escreve a resposta usa as teclas para escrever
     if (alvo.closest('.palco-resposta') && k !== 'escape' && k !== 'tab') return;
     if (k === 'tab') return this.opcoes.embutido ? undefined : this.prenderFoco(e);
@@ -415,9 +416,9 @@ export class Palco {
     else if (this.pergunta !== null && /^[1-3]$/.test(k)) (this.pecas.pergunta.querySelectorAll('button')[Number(k) - 1] as HTMLElement | undefined)?.click();
     // segurar a tecla repete, cada vez mais depressa; o espaço não repete
     else if (e.repeat && (k === ' ' || performance.now() - this.ultimaTecla < esperaDaRepeticao(this.repetidas))) {
-      if (k !== ' ' || alvo.tagName !== 'BUTTON') e.preventDefault();
+      if (k !== ' ' || !botao) e.preventDefault();
       return;
-    } else if (k === ' ' && alvo.tagName !== 'BUTTON') this.apertar('tocar', () => this.alternar());
+    } else if (k === ' ' && !botao) this.apertar('tocar', () => this.alternar());
     else if (k === 'arrowright' || (k === 'arrowup' && alvo === this.pecas.tempo)) this.apertar('avancar', () => this.passo(1, e.repeat));
     else if (k === 'arrowleft' || (k === 'arrowdown' && alvo === this.pecas.tempo)) this.apertar('voltar', () => this.passo(-1, e.repeat));
     else if (k === 'n') this.apertar('saltos', () => this.pular());
@@ -446,8 +447,8 @@ export class Palco {
   /** O atalho acende o botão que ele aperta. */
   private apertar(peca: string, f: () => void) {
     const b = this.pecas[peca];
-    b.classList.add('apertado');
-    setTimeout(() => b.classList.remove('apertado'), 170);
+    b.classList.add('e-apertado');
+    setTimeout(() => b.classList.remove('e-apertado'), 170);
     f();
   }
 
@@ -524,7 +525,8 @@ export class Palco {
     if (nome) this.evs.forEach((e, k) => e.marco === ev.marco && (todos++, k <= i && qual++));
     this.previa.mostrar(
       { ev, u: (this.descanso(i) - this.inicio[i]) / ev.dura, linhaDoCodigo: this.linhas(ev.arquivo)[ev.linha - 1] ?? '', conta: nome ? `${nome} ${qual} de ${todos}` : '', arranjo: this.arranjo, tela: this.tela, tema: this.tema, medir: this.medir, parado: true },
-      b.left - r.left + x, r.bottom - b.top + 2, r.width, arrastando,
+      // no telefone a legenda encosta na barra: arrastando, o cartão fica em cima dela
+      b.left - r.left + x, arrastando && r.width < 700 ? this.tela.base * this.tela.aumento! + 4 : r.bottom - b.top + 2, r.width, arrastando,
     );
   }
 
@@ -591,7 +593,7 @@ export class Palco {
 
   /** `seguido`: o botão está preso, e cada passo tem de caber no intervalo até o próximo. */
   private passo(lado: 1 | -1, seguido = false) {
-    if (!this.evs.length || this.raiz.classList.contains('carregando')) return;
+    if (!this.evs.length || this.raiz.classList.contains('e-carregando')) return;
     // quem aperta de novo antes de chegar já quer o próximo
     if (this.corrida && this.corrida.ritmo > 0 === lado > 0) this.t = this.corrida.ate;
     const { i } = this.onde();
@@ -687,7 +689,7 @@ export class Palco {
   private mostrarMarco() {
     const nome = NOMES[this.marco][0];
     this.pecas.pular.setAttribute('aria-label', nome);
-    this.pecas.pular.querySelectorAll<HTMLElement>('[data-m]').forEach((x) => x.classList.toggle('vale', x.dataset.m === this.marco));
+    this.pecas.pular.querySelectorAll<HTMLElement>('[data-m]').forEach((x) => x.classList.toggle('e-vale', x.dataset.m === this.marco));
     this.marcar(this.marco);
   }
   /** Onde estão na barra os momentos daquele tipo. */
@@ -813,8 +815,8 @@ export class Palco {
     const [w, h] = [this.raiz.clientWidth, this.raiz.clientHeight];
     const estreita = w < 700;
     // a régua das velocidades só entra quando sobra barra ao lado dela
-    this.raiz.classList.toggle('estreita', estreita);
-    this.raiz.classList.toggle('media', !estreita && w < 1180);
+    this.raiz.classList.toggle('e-estreita', estreita);
+    this.raiz.classList.toggle('e-media', !estreita && w < 1180);
     for (const l of this.listas) l.fechar();
     const escala = Math.min(2, devicePixelRatio || 1);
     this.canvas.width = Math.round(w * escala);
@@ -847,7 +849,7 @@ export class Palco {
     const q = this.pecas.quais;
     const n = this.fonte.total.toLocaleString('pt-BR');
     q.style.minWidth = '';
-    if (!this.raiz.classList.contains('estreita') && this.fonte.acaba !== 'sem parar') {
+    if (!this.raiz.classList.contains('e-estreita') && this.fonte.acaba !== 'sem parar') {
       q.textContent = `Passos ${n} a ${n} de ${n}`;
       q.style.minWidth = `${q.offsetWidth}px`;
     }

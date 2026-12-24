@@ -88,7 +88,7 @@ export class DesenhoDeTocar {
   /** Quanto da parada para ler já passou, ou nulo fora dela. */
   espera(quanto: number | null) {
     this.aro.style.strokeDashoffset = String(VOLTA * (1 - (quanto ?? 0)));
-    this.botao.classList.toggle('lendo', quanto !== null);
+    this.botao.classList.toggle('e-lendo', quanto !== null);
   }
 }
 
@@ -171,14 +171,14 @@ export class Lista {
     o.botao.addEventListener('click', (e) => {
       if (this.aberta) return this.fechar(true);
       // aberta pelo ponteiro, a lista não mostra o contorno de quem anda pelo teclado
-      this.caixa.classList.toggle('ponteiro', e.detail > 0);
+      this.caixa.classList.toggle('e-ponteiro', e.detail > 0);
       this.abrir();
     });
     o.botao.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
       e.stopPropagation();
-      this.caixa.classList.remove('ponteiro');
+      this.caixa.classList.remove('e-ponteiro');
       this.abrir(e.key === 'ArrowDown' ? 'primeiro' : 'ultimo');
     });
     this.caixa.addEventListener('keydown', (e) => this.tecla(e));
@@ -186,7 +186,7 @@ export class Lista {
     this.caixa.addEventListener('pointermove', (e) => {
       const i = (e.target as HTMLElement).closest<HTMLElement>('.palco-item:not([aria-disabled])');
       if (i && e.pointerType === 'mouse' && i !== document.activeElement) {
-        this.caixa.classList.add('ponteiro');
+        this.caixa.classList.add('e-ponteiro');
         this.focar(i);
       }
     });
@@ -254,7 +254,15 @@ export class Lista {
     this.aberta = false;
     document.removeEventListener('pointerdown', this.fora, true);
     this.o.botao.setAttribute('aria-expanded', 'false');
-    if (voltar) this.o.botao.focus({ preventScroll: true });
+    if (voltar) {
+      const { botao } = this.o;
+      // quem veio pelo ponteiro não vê contorno, e o espaço continua sendo o de tocar
+      if (this.caixa.classList.contains('e-ponteiro')) {
+        botao.classList.add('e-pelo-ponteiro');
+        botao.addEventListener('blur', () => botao.classList.remove('e-pelo-ponteiro'), { once: true });
+      }
+      botao.focus({ preventScroll: true });
+    }
     this.o.aoRealcar?.(null);
     this.caixa.classList.add('fechando');
     this.some = setTimeout(() => (this.caixa.hidden = true), 120);
@@ -273,7 +281,7 @@ export class Lista {
     // o Tab sai da lista a partir do botão, como se ela não estivesse aberta
     if (e.key === 'Tab') return this.fechar(true);
     e.preventDefault();
-    this.caixa.classList.remove('ponteiro');
+    this.caixa.classList.remove('e-ponteiro');
     const xs = this.itens;
     const n = xs.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'Escape') this.fechar(true);
@@ -352,7 +360,7 @@ export class Barra {
       const v = mirar(e);
       pegou = e.clientX;
       this.arrastando = true;
-      this.raiz.classList.add('arrastando');
+      this.raiz.classList.add('e-arrastando');
       this.mudar(v);
       mirar(e);
     });
@@ -363,22 +371,22 @@ export class Barra {
         pegou = -99;
         this.mudar(mirar(e));
       } else if (e.pointerType === 'mouse') {
-        this.raiz.classList.add('mirando');
+        this.raiz.classList.add('e-mirando');
         mirar(e);
       }
     });
     const soltar = (e: PointerEvent) => {
       if (!this.arrastando) return;
       this.arrastando = false;
-      this.raiz.classList.remove('arrastando');
-      if (this.raiz.classList.contains('mirando')) mirar(e);
+      this.raiz.classList.remove('e-arrastando');
+      if (this.raiz.classList.contains('e-mirando')) mirar(e);
       else o.aoPassar?.(null, 0, false);
       o.aoSoltar?.();
     };
     this.raiz.addEventListener('pointerup', soltar);
     this.raiz.addEventListener('pointercancel', soltar);
     this.raiz.addEventListener('pointerleave', () => {
-      this.raiz.classList.remove('mirando');
+      this.raiz.classList.remove('e-mirando');
       if (!this.arrastando) o.aoPassar?.(null, 0, false);
     });
   }
@@ -438,6 +446,6 @@ export class Barra {
       d = `M${ponta} ${h}${lisas.map((_, i) => `L${Math.min(w, i * passo) + ponta} ${y(i)}`).join('')}V${h}z`;
     }
     this.marcas.setAttribute('d', d);
-    this.marcas.classList.toggle('relevo', vs.length * 7 > w);
+    this.marcas.classList.toggle('e-relevo', vs.length * 7 > w);
   }
 }
