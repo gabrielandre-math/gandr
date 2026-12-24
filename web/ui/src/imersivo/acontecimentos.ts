@@ -467,7 +467,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // o fim de um procedimento: o que ele mudou aparece antes de ele voltar
     const noFim = voltou && !devolve;
     let voltando = noFim;
-    const agora = () => (voltando ? { ...em(k + 1), passo: { ...b, quadros: a.quadros }, saida: a.saida } : em(k + 1));
+    const agora = () => (voltando ? { ...em(k + 1), passo: aindaDentro(a, b), saida: a.saida } : em(k + 1));
     // o que a linha guardou: numa variável, numa casa ou num campo
     const operador = /^[^=<>!]*?([+*/%-])=(?!=)/.exec(trecho)?.[1];
     const fonte = /[^=<>!]=\s*([^=].*?);?$/.exec(trecho)?.[1] ?? '';
@@ -831,6 +831,15 @@ function decisaoDe(texto: string, c: Conta | undefined, p: Passo): { texto: stri
     return { texto: t.replace(m[4], v), valor: u.valor, pergunta: `${v} ${m[1] ? 'ainda não' : 'já'} está em ${m[2]}?` };
   }
   return { texto: mostra, valor: u.valor, pergunta: `${mostra}?` };
+}
+
+/** A última linha de uma função já mudou a memória, mas quem apontava lá dentro ainda está no lugar. */
+function aindaDentro(a: Passo, b: Passo): Passo {
+  const desenhos = b.desenhos.map((d) => {
+    const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
+    return antes ? { ...d, nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
+  });
+  return { ...b, quadros: a.quadros, desenhos, letras: a.letras };
 }
 
 /** O que a resposta quer dizer, quando os passos seguintes mostram. */
