@@ -171,6 +171,28 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// O nome dentro de um nó sem valor: a variante, com os dados dela que
+    /// não são outros nós (`Soma`, `Num(2)`).
+    pub(super) fn nome_no_no(&self, id: u64, classe: &str) -> String {
+        let Some(Caixa::Objeto { campos, .. }) = self.montao.get(&id).copied() else {
+            return classe.to_string();
+        };
+        if !self.classes.eh_variante(classe) {
+            return classe.to_string();
+        }
+        let dados: Vec<String> = campos
+            .iter()
+            .filter(|(_, v)| self.valor_so(v))
+            .map(|(_, v)| self.em_casa(v))
+            .collect();
+        let nome = variante(classe).unwrap_or(classe);
+        if dados.is_empty() {
+            nome.to_string()
+        } else {
+            format!("{nome}({})", dados.join(", "))
+        }
+    }
+
     fn casa(&self, v: &Visto, uso: Usado) -> Elemento {
         Elemento {
             texto: self.em_casa(v),

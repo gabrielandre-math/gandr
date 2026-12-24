@@ -157,7 +157,7 @@ impl<'a> Ctx<'a> {
         let mut el = self.elemento_no(id, no, valor);
         if valor.is_none() {
             if let Caixa::Objeto { classe, .. } = no {
-                el.texto = classe.to_string();
+                el.texto = self.nome_no_no(id, classe);
             }
         }
         if !g.lista {

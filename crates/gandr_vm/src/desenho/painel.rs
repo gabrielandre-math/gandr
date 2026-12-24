@@ -395,7 +395,12 @@ impl<'a> Montador<'a> {
                 let n = nome_de(&self.ctx, *i);
                 self.visitar(v, &n, fundura + 1, espera);
             }
-            return forma == "vetor" && cheios.len() == itens.len() && itens.len() <= CAMADAS;
+            // com todas à vista, a grade só repetiria o nome delas
+            let todas = forma == "vetor" && cheios.len() == itens.len() && itens.len() <= CAMADAS;
+            if todas {
+                self.p.cobertas.insert(id);
+            }
+            return todas;
         }
         if let Some((classe, colunas)) = self.mesmos_campos(&cheios) {
             let linhas: Vec<Option<u64>> = itens
