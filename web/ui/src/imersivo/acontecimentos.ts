@@ -9,6 +9,7 @@ import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { varianteSemDados } from '../paineis/valores';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { comoSeDiz, contasDe, ehObjeto, facil, emBits, fraseDaConta, mostrar, perguntado, EM_PALAVRAS, type Linha } from './contas';
+import { nomeNaFrase, semDono } from './nome';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosComFim, pedaco, variaveisDe, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
@@ -118,12 +119,9 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   if (!ehRef(v)) return v.texto ?? 'nulo';
   const c = p.montao[String(v.ref)];
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
-  // um nó se chama pelo valor que guarda; os outros objetos, pelo primeiro texto (o nome, quase sempre) ou pela classe
-  const campo = Object.values(c.campos).find((x) => (filhosDe(p, v.ref!).length ? !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico' : x.tipo === 'texto'));
-  // sem nenhum valor dele, vale o que o desenho escreve nele: a letra de uma trie
-  const escrito = campo ? '' : p.desenhos.flatMap((d) => d.cena?.pecas ?? []).find((q) => q.chave === `o${v.ref}` && q.texto)?.texto;
-  if (escrito) return escrito;
-  return campo ? campo.texto! : (c.classe ?? 'objeto');
+  // um nó se chama pelo valor que guarda; os outros objetos, pelo que identifica cada um
+  const campo = filhosDe(p, v.ref!).length ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico') : undefined;
+  return campo ? campo.texto! : nomeNaFrase(p, v.ref!);
 };
 /** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
 const dito = (t: string) => t.replace(/<([^<>#]*[^<># ]) #\d+>/g, '$1');
@@ -139,13 +137,16 @@ const pelosCampos = (id: number, p: Passo): string | null => {
 const falar = (v: Valor, p: Passo): string => {
   const classe = ehRef(v) ? p.montao[String(v.ref)]?.classe : undefined;
   const quem = classe && literal(v, p);
-  return classe ? (quem === classe ? (pelosCampos(v.ref!, p) ?? classe) : `${classe} ${quem}`) : resumo(v, p.montao);
+  if (!classe) return resumo(v, p.montao);
+  const curta = semDono(classe);
+  if (quem === curta) return pelosCampos(v.ref!, p) ?? curta;
+  return quem!.startsWith('(') ? `${curta}${quem}` : `${curta} ${quem}`;
 };
 /** `o 9`, `o "Dom Casmurro"`, `Ponto(2, 3)`: com artigo só quando o objeto tem um nome próprio. */
 const oValor = (v: Valor, p: Passo): string => {
   const quem = literal(v, p);
   const c = ehRef(v) ? p.montao[String(v.ref)]?.classe : undefined;
-  return c && quem === c ? falar(v, p) : `o ${quem}`;
+  return c && (quem === semDono(c) || quem.startsWith('(')) ? falar(v, p) : `o ${quem}`;
 };
 export const valorDoObjeto = (p: Passo, id: number) => literal({ ref: id }, p);
 

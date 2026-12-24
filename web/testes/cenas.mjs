@@ -377,6 +377,172 @@ for (const [nome, codigo, espera] of [
   confere(r.compilou, `fim: ${nome} compila`, r.diagnosticos);
 }
 
+/** Os acontecimentos de um programa com o que está na cena depois de cada um, nas duas telas. */
+async function cenasDe(codigo) {
+  const r = gandr.viagemGravar({ principal: 'programa.gandr', arquivos: { 'programa.gandr': codigo } }, '', 0, 7);
+  if (!r.total) throw new Error(JSON.stringify(r.diagnosticos));
+  const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+  const [passos, evs] = [m.passosComFim(trecho), m.acontecimentos(trecho)];
+  return Object.entries(TELAS).map(([onde, tela]) => {
+    const arranjo = m.arranjar(passos, m.vistaDe(tela));
+    return { onde, tela, arranjo, cenas: evs.map((ev) => ({ ev, atores: arranjo.atores(ev.para), camera: arranjo.camera(ev.para) })) };
+  });
+}
+const perto = (a, b) => Math.abs(a - b) < 1;
+
+// uma estrutura que o programa ainda usa não vira linha de texto e volta, nem a câmera corta uma peça
+{
+  const codigo = `var sala: inteiro[][] = [[1, 0, 1, 0], [0, 1, 1, 0], [1, 1, 0, 1], [0, 0, 1, 1]];
+var lotacao = [0, 0, 0, 0];
+var nomesDasFilas = ["frente", "meio", "fundo", "sacada"];
+var ordem: inteiro[] = [];
+var cheias = conjunto(["nenhuma"]);
+funcao contar(f: inteiro): inteiro {
+    var soma = 0;
+    para c em 0..4 { se sala[f][c] == 1 { soma += 1; } }
+    retorna soma;
+}
+para f em 0..4 {
+    lotacao[f] = contar(f);
+    ordem.inserir(0, f);
+    se lotacao[f] > 2 { cheias.adicionar(nomesDasFilas[f]); }
+}
+escreva(ordem, cheias);
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    let trocas = 0;
+    let antes = '';
+    for (const { ev, atores } of cenas) {
+      const agora = [...atores.keys()].filter((k) => /^recolhida:[^:]*$/.test(k)).join();
+      if (agora !== antes && ev.k) trocas++;
+      antes = agora;
+    }
+    confere(trocas < 2, `estruturas (${onde}): elas não entram e saem da tela`, trocas);
+    confere(cenas.every((c) => !c.camera.passeia), `estruturas (${onde}): a cena cabe inteira`);
+  }
+}
+
+// o objeto se chama pelo que o identifica; dois vetores lidos com o mesmo índice são uma tabela só
+{
+  const codigo = `enumeracao Tom { Claro, Escuro }
+classe Tinta {
+    litros: inteiro;
+    tom: Tom;
+    construtor(litros: inteiro, tom: Tom) { isto.litros = litros; isto.tom = tom; }
+}
+var latas = [novo Tinta(3, Tom.Claro), novo Tinta(8, Tom.Escuro)];
+var quem = ["Ivo", "Lena", "Caio"];
+var idade = [31, 24, 40];
+var maior = 0;
+para k em 0..3 { se idade[k] > idade[maior] { maior = k; } escreva(quem[k], idade[k]); }
+escreva(latas[0].litros);
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const fim = cenas[cenas.length - 1].atores;
+    const textos = [...fim.values()].map((a) => a.texto);
+    confere(textos.includes('3 Claro') && textos.includes('8 Escuro') && ![...fim.keys()].some((k) => k.startsWith('no:') && fim.get(k).texto === 'Claro'), `objeto sem nome (${onde}): os valores dizem quem ele é`, textos);
+    const { atores } = cenas.find((c) => c.ev.frase[0].startsWith('k pega') && c.ev.frase.join('').includes('1'));
+    const em = (t) => [...atores.values()].find((a) => a.texto === t);
+    confere(['Ivo', 'Lena', 'Caio'].every((n, i) => perto(em(`"${n}"`).x, em(['31', '24', '40'][i]).x)), `vetores paralelos (${onde}): cada idade embaixo do nome dela`);
+    confere([...atores].filter(([k, a]) => /^num:\d+:0:1$/.test(k) && a.alfa > 0 && a.x === em('"Lena"').x).length === 1, `vetores paralelos (${onde}): a posição aparece uma vez`);
+  }
+}
+
+// as palavras que formam os lados de uma tabela são o cabeçalho dela
+{
+  const codigo = `var um = "GATO";
+var dois = "RATO";
+var iguais: inteiro[][] = [];
+para i em 0..5 { iguais.adicionar(vetor(5, 0)); }
+para i de 1 ate 4 {
+    para j de 1 ate 4 {
+        se um[i - 1] == dois[j - 1] { iguais[i][j] = iguais[i - 1][j - 1] + 1; }
+    }
+}
+escreva(iguais[4][4]);
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const { atores } = cenas[Math.floor(cenas.length / 2)];
+    const casa = (l, c) => [...atores].find(([k]) => new RegExp(`^casa:\\d+:${l}:${c}$`).test(k))[1];
+    const [t, r] = [atores.get('letra:um:2'), atores.get('letra:dois:0')];
+    confere(t?.texto === 'T' && perto(t.y, casa(3, 0).y) && t.x < casa(3, 0).x, `tabela de palavras (${onde}): a letra de uma fica na linha dela`, t);
+    confere(r?.texto === 'R' && perto(r.x, casa(0, 1).x) && r.y < casa(0, 1).y, `tabela de palavras (${onde}): a letra da outra fica na coluna dela`, r);
+  }
+}
+
+// barras: o vetor tem nome, valores parecidos têm alturas diferentes e a cena diz de onde elas começam
+{
+  const codigo = `var alturas = [172, 168, 175, 170];
+var alvo = 170;
+var onde = -1;
+para i em 0..4 { se alturas[i] == alvo { onde = i; } }
+escreva(onde);
+`;
+  for (const { onde, arranjo, cenas } of await cenasDe(codigo)) {
+    const { ev, atores } = cenas.find((c) => c.ev.tipo === 'compara');
+    const nome = [...atores.values()].find((a) => /^alturas/.test(a.texto));
+    const hs = [...atores].filter(([k]) => k.startsWith('peca:')).map(([, a]) => a.h);
+    confere(arranjo.cenario === 'colunas' && /a partir de 1\d\d/.test(nome?.texto ?? ''), `barras (${onde}): o nome do vetor e o começo delas`, nome?.texto);
+    confere(Math.max(...hs) > 1.8 * Math.min(...hs), `barras (${onde}): a diferença se vê`, hs);
+    confere([...atores.values()].some((a) => a.texto === 'alvo = 170' && a.tam >= 30), `barras (${onde}): o valor procurado em letra de ler`);
+    const p = arranjo.ponto(ev.para);
+    const i = [...atores].find(([k]) => /^indice:\d+:i$/.test(k))?.[1];
+    confere(Math.abs(p.y - i.y) > i.tam * 0.8, `barras (${onde}): a bolinha não tapa o nome do índice`, [p, i.y]);
+  }
+}
+
+// quem entra num campo depois que outro saiu de cena fica no lugar dele
+{
+  const codigo = `classe Motor { hp: inteiro; construtor(hp: inteiro) { isto.hp = hp; } }
+classe Carro {
+    motor: Motor;
+    construtor(m: Motor) { isto.motor = m; }
+    trocar(m: Motor) { isto.motor = m; }
+}
+var fusca = novo Carro(novo Motor(46));
+fusca.trocar(novo Motor(90));
+fusca.trocar(novo Motor(130));
+escreva(fusca.motor.hp);
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const lugares = new Set(cenas.flatMap(({ atores }) => {
+      const carro = [...atores.values()].find((a) => a.texto === 'Carro');
+      return carro ? [...atores].filter(([k]) => /^valor:\d+:hp$/.test(k)).map(([, a]) => [a.x - carro.x, a.y - carro.y].map(Math.round).join()) : [];
+    }));
+    const vistos = new Set(cenas.flatMap(({ atores }) => [...atores].filter(([k]) => /^valor:\d+:hp$/.test(k)).map(([, a]) => a.texto)));
+    confere(vistos.has('130') && lugares.size === 2, `objeto trocado (${onde}): o novo fica no lugar de um que saiu`, [...lugares]);
+  }
+}
+
+// dois números usados como coordenadas também aparecem no plano, com o par em uso ligado
+{
+  const codigo = `classe Poste {
+    x: inteiro; y: inteiro;
+    construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y; }
+}
+funcao fio(a: Poste, b: Poste): inteiro {
+    var largo = a.x - b.x;
+    var alto = a.y - b.y;
+    retorna largo * largo + alto * alto;
+}
+var rua = [novo Poste(1, 2), novo Poste(4, 6), novo Poste(9, 3)];
+escreva(fio(rua[0], rua[2]));
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const { atores } = cenas.find((c) => c.ev.frase.join('').includes('largo'));
+    const ps = [...atores].filter(([k, a]) => /^plano:-?\d+:o\d+$/.test(k) && a.forma === 'disco').map(([, a]) => a).sort((a, b) => a.x - b.x);
+    confere(ps.length === 3 && ps[1].y < ps[2].y && ps[2].y < ps[0].y, `plano (${onde}): cada poste no lugar dele, com y para cima`, ps.map((a) => [a.x, a.y]));
+    confere([...atores].some(([k, a]) => /^plano:-?\d+:par:/.test(k) && a.forma === 'aresta'), `plano (${onde}): os dois em uso estão ligados`);
+  }
+}
+
+// o nome de uma chamada perde primeiro o nome comprido do vetor, e os valores ficam
+{
+  const c = m.cortarChamada('procurar(listaDeTemperaturas, 12, 87)', 26);
+  confere(c.length <= 26 && c.startsWith('procurar(lista') && c.endsWith(', 12, 87)'), 'chamada comprida: os valores ficam', c);
+  confere(m.cortarChamada('soma(3, 4)', 26) === 'soma(3, 4)', 'chamada curta: fica inteira');
+}
+
 const dir = join(web, 'testes/imersivo');
 const so = (n) => !process.argv[2] || n.includes(process.argv[2]);
 const nomes = readdirSync(dir).filter((f) => f.endsWith('.gandr')).map((f) => f.slice(0, -6)).filter(so);
