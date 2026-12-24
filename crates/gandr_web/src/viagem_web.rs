@@ -12,9 +12,10 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use gandr_vm::Caixa;
+use gandr_vm::{Caixa, Retrato};
 use std::rc::Rc;
 
+use gandr_cli::desenhos::painel_json;
 use gandr_cli::fluxo_vivo::{Contador, Fluxos};
 use gandr_cli::json::Json;
 use gandr_cli::mesa::{self, Biblioteca, Celula, Grade, LinhaMesa};
@@ -145,7 +146,9 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
 }
 
 /// Os passos `de`, `de + 1`... (até [`PASSOS_POR_PEDIDO`]) no formato do
-/// painel de memória, cada um com o número `passo`.
+/// painel de memória, cada um com o número `passo`. Do segundo em diante, um
+/// vetor grande vem só com o que mudou (`tamanho` e `muda`); a página o
+/// completa com o do passo anterior.
 pub fn viagem_passos(de: usize, quantos: usize) -> Json {
     com_sessao(|s| {
         let v = &s.viagem;
@@ -176,16 +179,27 @@ pub fn viagem_passos(de: usize, quantos: usize) -> Json {
             }
         }
         proximos.reverse();
+        let mut antes: Option<Retrato> = None;
         let passos: Vec<Json> = (de..ate)
             .filter_map(|k| {
-                let r = v.retrato(k)?;
+                let r = v.retrato_com_usos(k)?;
                 let mut j = passo_json(
                     p,
                     v.marcos[k].trecho,
                     v.saida_ate(k),
                     v.explicar_ao_aluno(&b, k, anteriores[k - de]),
                     &r,
+                    antes.as_ref(),
                 );
+                let (desenhos, cobertas) = painel_json(&r);
+                j.inserir("desenhos", desenhos);
+                j.inserir("cobertas", cobertas);
+                if r.usos.comparou {
+                    j.inserir("comparou", true);
+                }
+                if r.usos.demais {
+                    j.inserir("usosDemais", true);
+                }
                 j.inserir("passo", k);
                 if let Some(a) = anteriores[k - de] {
                     j.inserir("anterior", a);
@@ -193,6 +207,7 @@ pub fn viagem_passos(de: usize, quantos: usize) -> Json {
                 if let Some(a) = proximos[k - de] {
                     j.inserir("proximo", a);
                 }
+                antes = Some(r);
                 Some(j)
             })
             .collect();
@@ -664,7 +679,11 @@ pub fn viagem_procurar(de: usize, para_tras: bool, alvos: &str) -> Json {
                         continue;
                     }
                     let r = retrato.get_or_insert_with(|| v.retrato(k).unwrap_or_default());
-                    let montao: HashMap<u64, Caixa> = r.montao.iter().cloned().collect();
+                    let montao: HashMap<u64, Caixa> = r
+                        .montao
+                        .iter()
+                        .map(|(id, c)| (*id, (**c).clone()))
+                        .collect();
                     let escopo = Escopo {
                         locais: r
                             .quadros
@@ -761,7 +780,11 @@ pub fn viagem_avaliar(k: usize, expressoes: &str) -> Json {
         let total = v.marcos.len();
         let k = k.min(total.saturating_sub(1));
         let r = v.retrato(k).unwrap_or_default();
-        let montao: HashMap<u64, Caixa> = r.montao.iter().cloned().collect();
+        let montao: HashMap<u64, Caixa> = r
+            .montao
+            .iter()
+            .map(|(id, c)| (*id, (**c).clone()))
+            .collect();
         let escopo = Escopo {
             locais: r
                 .quadros

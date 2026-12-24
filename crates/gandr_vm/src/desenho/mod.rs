@@ -16,6 +16,7 @@
 pub mod cena;
 mod disposicao;
 mod extrair;
+pub mod painel;
 pub mod texto;
 
 use crate::Txt;
@@ -569,5 +570,5 @@ pub fn erro_nao_desenhavel(v: &Valor) -> ErroExec {
 
 /// Mapa do montão de um retrato pelo número de cada caixa.
 pub(crate) fn mapa_montao(r: &Retrato) -> HashMap<u64, &Caixa> {
-    r.montao.iter().map(|(id, c)| (*id, c)).collect()
+    r.montao.iter().map(|(id, c)| (*id, &**c)).collect()
 }

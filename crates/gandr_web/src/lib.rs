@@ -697,4 +697,6 @@ mod testes_terminal;
 #[cfg(test)]
 mod testes_testador;
 #[cfg(test)]
+mod testes_usos;
+#[cfg(test)]
 mod testes_viagem;

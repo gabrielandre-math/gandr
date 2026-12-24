@@ -1,0 +1,846 @@
+//! O que cada passo usou nas estruturas de dados: a casa lida ou escrita, as
+//! que o laço já percorreu e as variáveis que dizem a posição (`i` e `j` de
+//! `m[i][j]`).
+//!
+//! As casas vêm da máquina ([`gandr_vm::usos`]), que anota cada leitura e
+//! escrita da execução. Do código ([`Leituras`]) vem só o que a execução não
+//! diz: que variável indexa que estrutura e qual laço a percorre, para saber
+//! desde quando contar as casas já percorridas.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
+
+use gandr_diagnosticos::Span;
+use gandr_sintaxe::ast::{Alvo, Expr, ExprK, InstrK};
+use gandr_vm::usos::{Uso, Usos};
+use gandr_vm::{Apontado, Caixa, Marcas, Numeracao, Retrato, Txt, UsosVistos, Visto, Vm};
+
+use crate::lsp::refatorar::{visitar, No};
+use crate::mesa::Biblioteca;
+use crate::Projeto;
+
+/// Casas já percorridas que um passo devolve; numa estrutura maior ficam as
+/// mais próximas do começo do laço e o painel avisa.
+const MAXIMO_PASSADAS: usize = 20_000;
+
+/// `isto.itens`: o nome de uma variável e os campos a partir dela.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Caminho {
+    raiz: String,
+    campos: Vec<String>,
+}
+
+impl Caminho {
+    fn de(e: &Expr) -> Option<Caminho> {
+        match &e.tipo {
+            ExprK::Nome(n) => Some(Caminho {
+                raiz: n.clone(),
+                campos: Vec::new(),
+            }),
+            ExprK::Membro { objeto, nome, .. } => {
+                let mut c = Caminho::de(objeto)?;
+                c.campos.push(nome.clone());
+                Some(c)
+            }
+            ExprK::Desembrulhar(x) => Caminho::de(x),
+            _ => None,
+        }
+    }
+
+    /// O valor que o caminho dá na função que está rodando.
+    fn seguir<'a>(&self, r: &'a Retrato, montao: &HashMap<u64, &'a Caixa>) -> Option<&'a Visto> {
+        let mut v = variavel(r, &self.raiz)?;
+        for campo in &self.campos {
+            let Visto::Ref(id) = v else { return None };
+            let Some(Caixa::Objeto { campos, .. }) = montao.get(id).copied() else {
+                return None;
+            };
+            v = campos.iter().find(|(n, _)| **n == **campo).map(|x| &x.1)?;
+        }
+        Some(v)
+    }
+}
+
+/// A variável `nome` da função que está rodando, ou a global.
+fn variavel<'a>(r: &'a Retrato, nome: &str) -> Option<&'a Visto> {
+    let do_quadro = r.quadros.last().and_then(|q| {
+        // numa sombra, vale a mais recente
+        q.variaveis.iter().rev().find(|(n, _)| &**n == nome)
+    });
+    do_quadro
+        .or_else(|| r.globais.iter().find(|(n, _)| &**n == nome))
+        .map(|(_, v)| v)
+}
+
+#[derive(Debug, Clone)]
+enum Tipo {
+    /// `v[i]`, `m[i][j]`: as variáveis de cada índice (`None`: uma conta).
+    Indice(Vec<Option<String>>),
+    /// `no.valor`: o campo lido de uma variável.
+    Campo,
+    /// `para x em v`.
+    Volta,
+}
+
+/// Um lugar do código que usa uma estrutura.
+#[derive(Debug, Clone)]
+struct Acesso {
+    base: Caminho,
+    tipo: Tipo,
+    funcao: usize,
+    /// Os laços em volta, do de fora para o de dentro.
+    lacos: Vec<usize>,
+    /// O laço que faz o índice andar.
+    percorre: Option<usize>,
+}
+
+#[derive(Debug)]
+struct Laco {
+    span: Span,
+    funcao: usize,
+    dentro_de: Vec<usize>,
+}
+
+#[derive(Debug)]
+struct FuncaoLida {
+    span: Span,
+    principal: bool,
+}
+
+/// O que o código do projeto diz sobre quem percorre o quê.
+#[derive(Debug, Default)]
+pub struct Leituras {
+    funcoes: Vec<FuncaoLida>,
+    lacos: Vec<Laco>,
+    acessos: Vec<Acesso>,
+    /// Trechos de instruções cuja condição compara um valor de uma estrutura.
+    compara: HashSet<(u32, u32)>,
+    /// `inicio` e `fim` de `meio = (inicio + fim) // 2`, por função e índice.
+    limites: HashMap<(usize, String), Vec<String>>,
+    /// As variáveis que servem de índice em cada função, com os laços que as
+    /// movem.
+    indices: HashMap<usize, BTreeMap<String, Vec<usize>>>,
+}
+
+fn dentro(s: Span, de: Span) -> bool {
+    s.inicio >= de.inicio && s.fim <= de.fim
+}
+
+/// Os nomes de variáveis lidos numa expressão.
+fn nomes_de(e: &Expr, saida: &mut BTreeSet<String>) {
+    if let ExprK::Nome(n) = &e.tipo {
+        saida.insert(n.clone());
+    }
+    let mut fs = Vec::new();
+    crate::lsp::refatorar::filhos(e, &mut fs);
+    for f in fs {
+        nomes_de(f, saida);
+    }
+}
+
+fn nomes_do_alvo(a: &Alvo, saida: &mut Vec<String>) {
+    match a {
+        Alvo::Nome(d) => saida.push(d.nome.clone()),
+        Alvo::Tupla(xs, _) => xs.iter().for_each(|x| nomes_do_alvo(x, saida)),
+        Alvo::Vetor { itens, resto, .. } => {
+            itens.iter().for_each(|x| nomes_do_alvo(x, saida));
+            saida.extend(resto.iter().map(|d| d.nome.clone()));
+        }
+        Alvo::Registro(cs, _) => cs.iter().for_each(|c| nomes_do_alvo(&c.alvo, saida)),
+    }
+}
+
+/// Uma mudança de variável no código: quem muda, de que conta e onde.
+struct Muda {
+    funcao: usize,
+    nome: String,
+    lacos: Vec<usize>,
+    de: BTreeSet<String>,
+}
+
+impl Leituras {
+    pub fn do_projeto(p: &Projeto) -> Leituras {
+        let mut l = Leituras::default();
+        let mut muda: Vec<Muda> = Vec::new();
+        // índices de cada acesso, para achar o laço que os move
+        let mut nomes: Vec<Vec<BTreeSet<String>>> = Vec::new();
+        for m in &p.modulos {
+            let principal = l.funcoes.len();
+            l.funcoes.push(FuncaoLida {
+                span: Span {
+                    inicio: m.base,
+                    fim: m.base + m.fonte.texto.len() as u32,
+                },
+                principal: true,
+            });
+            let mut por_funcao: HashMap<(u32, u32), usize> = HashMap::new();
+            let mut por_laco: HashMap<(u32, u32), usize> = HashMap::new();
+            visitar(&m.arvore.instrucoes, &mut |pilha| {
+                let no = pilha[pilha.len() - 1];
+                if let No::F(f) = no {
+                    por_funcao.insert((f.span.inicio, f.span.fim), l.funcoes.len());
+                    l.funcoes.push(FuncaoLida {
+                        span: f.span,
+                        principal: false,
+                    });
+                    return;
+                }
+                // a função mais de dentro e os laços dela em volta deste nó
+                let mut funcao = principal;
+                let mut lacos: Vec<usize> = Vec::new();
+                for n in &pilha[..pilha.len() - 1] {
+                    match n {
+                        No::F(f) => {
+                            funcao = por_funcao[&(f.span.inicio, f.span.fim)];
+                            lacos.clear();
+                        }
+                        No::I(i) => lacos.extend(por_laco.get(&(i.span.inicio, i.span.fim))),
+                        _ => {}
+                    }
+                }
+                let mut mudar = |nome: &str, lacos: &[usize], de: Option<&Expr>| {
+                    let mut ns = BTreeSet::new();
+                    if let Some(e) = de {
+                        nomes_de(e, &mut ns);
+                    }
+                    muda.push(Muda {
+                        funcao,
+                        nome: nome.to_string(),
+                        lacos: lacos.to_vec(),
+                        de: ns,
+                    });
+                };
+                match no {
+                    No::I(i) => {
+                        let eh_laco = matches!(
+                            i.tipo,
+                            InstrK::Enquanto { .. }
+                                | InstrK::Fazer { .. }
+                                | InstrK::Repita { .. }
+                                | InstrK::ParaNumerico { .. }
+                                | InstrK::ParaCada { .. }
+                                | InstrK::ParaC { .. }
+                        );
+                        if eh_laco {
+                            let n = l.lacos.len();
+                            por_laco.insert((i.span.inicio, i.span.fim), n);
+                            l.lacos.push(Laco {
+                                span: i.span,
+                                funcao,
+                                dentro_de: lacos.clone(),
+                            });
+                            lacos.push(n);
+                        }
+                        match &i.tipo {
+                            InstrK::Var {
+                                alvo,
+                                valor: Some(v),
+                                ..
+                            } => {
+                                let mut ns = Vec::new();
+                                nomes_do_alvo(alvo, &mut ns);
+                                for n in ns {
+                                    mudar(&n, &lacos, Some(v));
+                                }
+                            }
+                            InstrK::Atribuicao { alvo, valor, .. } => match &alvo.tipo {
+                                ExprK::Nome(n) => mudar(n, &lacos, Some(valor)),
+                                ExprK::Tupla(xs) => {
+                                    for x in xs {
+                                        if let ExprK::Nome(n) = &x.tipo {
+                                            mudar(n, &lacos, Some(valor));
+                                        }
+                                    }
+                                }
+                                _ => {}
+                            },
+                            InstrK::Incremento { alvo, .. } => {
+                                if let ExprK::Nome(n) = &alvo.tipo {
+                                    mudar(n, &lacos, None);
+                                }
+                            }
+                            InstrK::ParaNumerico { var, .. } => mudar(&var.nome, &lacos, None),
+                            InstrK::ParaCada { alvo, iteravel, .. } => {
+                                let mut ns = Vec::new();
+                                nomes_do_alvo(alvo, &mut ns);
+                                for n in ns {
+                                    mudar(&n, &lacos, None);
+                                }
+                                if let Some(base) = Caminho::de(iteravel) {
+                                    l.acessos.push(Acesso {
+                                        base,
+                                        tipo: Tipo::Volta,
+                                        funcao,
+                                        percorre: lacos.last().copied(),
+                                        lacos: lacos.clone(),
+                                    });
+                                    nomes.push(Vec::new());
+                                }
+                            }
+                            _ => {}
+                        }
+                        let cond = match &i.tipo {
+                            InstrK::Se { cond, .. }
+                            | InstrK::Enquanto { cond, .. }
+                            | InstrK::Fazer { cond, .. }
+                            | InstrK::Repita { cond, .. } => Some(cond),
+                            InstrK::ParaC { cond, .. } => cond.as_ref(),
+                            _ => None,
+                        };
+                        if let Some(c) = cond {
+                            if compara_estrutura(c, false) {
+                                l.compara.insert((i.span.inicio, i.span.fim));
+                                l.compara.insert((c.span.inicio, c.span.fim));
+                            }
+                        }
+                    }
+                    No::E(e) => {
+                        let pai = pilha.len().checked_sub(2).map(|k| pilha[k]);
+                        let e_objeto = |x: &Expr| std::ptr::eq(x, e);
+                        match &e.tipo {
+                            ExprK::Indice(..) => {
+                                if let Some(No::E(p)) = pai {
+                                    if matches!(&p.tipo, ExprK::Indice(o, _) if e_objeto(o)) {
+                                        return;
+                                    }
+                                }
+                                let mut indices: Vec<&Expr> = Vec::new();
+                                let mut x = e;
+                                while let ExprK::Indice(o, i) = &x.tipo {
+                                    indices.insert(0, i);
+                                    x = o;
+                                }
+                                let Some(base) = Caminho::de(x) else { return };
+                                let simples = indices
+                                    .iter()
+                                    .map(|i| match &i.tipo {
+                                        ExprK::Nome(n) => Some(n.clone()),
+                                        _ => None,
+                                    })
+                                    .collect();
+                                nomes.push(
+                                    indices
+                                        .iter()
+                                        .map(|i| {
+                                            let mut ns = BTreeSet::new();
+                                            nomes_de(i, &mut ns);
+                                            ns
+                                        })
+                                        .collect(),
+                                );
+                                l.acessos.push(Acesso {
+                                    base,
+                                    tipo: Tipo::Indice(simples),
+                                    funcao,
+                                    lacos,
+                                    percorre: None,
+                                });
+                            }
+                            ExprK::Membro { objeto, .. } => {
+                                let ExprK::Nome(n) = &sem_desembrulhar(objeto).tipo else {
+                                    return;
+                                };
+                                nomes.push(vec![BTreeSet::from([n.clone()])]);
+                                l.acessos.push(Acesso {
+                                    base: Caminho {
+                                        raiz: n.clone(),
+                                        campos: Vec::new(),
+                                    },
+                                    tipo: Tipo::Campo,
+                                    funcao,
+                                    lacos,
+                                    percorre: None,
+                                });
+                            }
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                }
+            });
+        }
+        // o laço que faz cada índice andar: o mais de dentro, entre os que
+        // estão em volta, em que a variável muda; com dois índices, o de fora
+        for (a, ns) in l.acessos.iter_mut().zip(&nomes) {
+            if a.percorre.is_some() {
+                continue;
+            }
+            let do_nome = |n: &String| {
+                a.lacos.iter().rposition(|laco| {
+                    muda.iter()
+                        .any(|m| m.funcao == a.funcao && m.nome == *n && m.lacos.contains(laco))
+                })
+            };
+            let fora = ns.iter().flatten().filter_map(do_nome).min();
+            a.percorre = fora.map(|k| a.lacos[k]);
+        }
+        // os limites da busca: `meio` sai de uma conta com `inicio` e `fim`,
+        // e eles são refeitos a partir de `meio`
+        for m in &muda {
+            for n in &m.de {
+                if *n == m.nome {
+                    continue;
+                }
+                let volta = muda
+                    .iter()
+                    .any(|x| x.funcao == m.funcao && x.nome == *n && x.de.contains(&m.nome));
+                if volta {
+                    let v = l.limites.entry((m.funcao, m.nome.clone())).or_default();
+                    if !v.contains(n) {
+                        v.push(n.clone());
+                    }
+                }
+            }
+        }
+        for a in &l.acessos {
+            let Tipo::Indice(is) = &a.tipo else { continue };
+            for n in is.iter().flatten() {
+                let limites = l.limites.get(&(a.funcao, n.clone()));
+                for n in std::iter::once(n).chain(limites.into_iter().flatten()) {
+                    let da_funcao = l.indices.entry(a.funcao).or_default();
+                    da_funcao.entry(n.clone()).or_insert_with(|| {
+                        muda.iter()
+                            .filter(|m| m.funcao == a.funcao && m.nome == *n)
+                            .filter_map(|m| m.lacos.last().copied())
+                            .collect()
+                    });
+                }
+            }
+        }
+        l
+    }
+
+    /// A função mais de dentro em que o trecho está.
+    fn funcao_de(&self, s: Span) -> usize {
+        self.funcoes
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| dentro(s, f.span))
+            .min_by_key(|(_, f)| f.span.fim - f.span.inicio)
+            .map_or(0, |(i, _)| i)
+    }
+
+    /// Os laços da função em volta do trecho, do de fora para o de dentro.
+    fn lacos_de(&self, funcao: usize, s: Span) -> Vec<usize> {
+        let mais_fundo = self
+            .lacos
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.funcao == funcao && dentro(s, l.span))
+            .max_by_key(|(_, l)| l.dentro_de.len());
+        mais_fundo.map_or_else(Vec::new, |(i, l)| {
+            let mut v = l.dentro_de.clone();
+            v.push(i);
+            v
+        })
+    }
+
+    /// Os acessos que valem para o laço de fora em que o programa está ou,
+    /// fora de laços, para a função.
+    fn acessos_de<'a>(
+        &'a self,
+        funcao: usize,
+        lacos: &'a [usize],
+    ) -> impl Iterator<Item = &'a Acesso> {
+        self.acessos
+            .iter()
+            .filter(move |a| a.funcao == funcao && a.lacos.first() == lacos.first())
+    }
+}
+
+fn sem_desembrulhar(e: &Expr) -> &Expr {
+    match &e.tipo {
+        ExprK::Desembrulhar(x) => sem_desembrulhar(x),
+        _ => e,
+    }
+}
+
+/// Há, dentro de uma comparação, um `v[i]` ou um `no.valor`?
+fn compara_estrutura(e: &Expr, comparando: bool) -> bool {
+    match &e.tipo {
+        ExprK::Lambda(_) => return false,
+        ExprK::Indice(..) | ExprK::Membro { .. } if comparando => return true,
+        _ => {}
+    }
+    let comparando = comparando || matches!(e.tipo, ExprK::Comparacao(..));
+    let mut fs = Vec::new();
+    crate::lsp::refatorar::filhos(e, &mut fs);
+    fs.into_iter().any(|f| compara_estrutura(f, comparando))
+}
+
+/// Um quadro da pilha de chamadas, com os laços abertos nele.
+struct Quadro {
+    funcao: Option<usize>,
+    /// O número do último uso antes de a função começar.
+    desde: u32,
+    lacos: Vec<(usize, u32)>,
+    /// O último valor de cada índice. A variável de um `para` some por um
+    /// passo entre uma volta e outra; o valor dela continua valendo.
+    indices: HashMap<String, i64>,
+}
+
+/// A função e os laços em volta de um trecho.
+type Lugar = (usize, Vec<usize>);
+
+/// Acompanha a execução e monta os [`UsosVistos`] de cada passo.
+pub struct Acompanha {
+    leituras: Rc<Leituras>,
+    biblioteca: Biblioteca,
+    usos: Rc<Usos>,
+    quadros: Vec<Quadro>,
+    /// O último passo do aluno: a linha cujo efeito o próximo mostra.
+    executou: Option<Span>,
+    /// Função e laços de cada trecho já visto.
+    lugares: HashMap<(u32, u32), Rc<Lugar>>,
+}
+
+impl Acompanha {
+    pub fn novo(p: &Projeto, vm: &mut Vm) -> Acompanha {
+        Acompanha {
+            leituras: Rc::new(Leituras::do_projeto(p)),
+            biblioteca: Biblioteca::do_projeto(p),
+            usos: vm.anotar_usos(),
+            quadros: Vec::new(),
+            executou: None,
+            lugares: HashMap::new(),
+        }
+    }
+
+    /// Uma função foi chamada: o quadro dela é o mais alto da pilha.
+    pub fn chamada(&mut self, vm: &Vm) {
+        self.quadros.truncate(vm.profundidade().saturating_sub(1));
+        self.ate(vm.profundidade());
+    }
+
+    fn ate(&mut self, fundo: usize) {
+        self.quadros.truncate(fundo);
+        while self.quadros.len() < fundo {
+            self.quadros.push(Quadro {
+                funcao: None,
+                desde: self.usos.agora(),
+                lacos: Vec::new(),
+                indices: HashMap::new(),
+            });
+        }
+    }
+
+    /// Guarda o valor de agora dos índices da função (os que sumiram com o
+    /// laço deles são esquecidos). Vale chamar um pouco antes dos passos que
+    /// vão ser mostrados.
+    pub fn lembrar(&mut self, vm: &Vm) {
+        let Some(q) = self.quadros.last_mut() else {
+            return;
+        };
+        let nomes = q.funcao.and_then(|f| self.leituras.indices.get(&f));
+        for (n, lacos) in nomes.into_iter().flatten() {
+            if let Some(x) = vm.inteiro_de(n) {
+                q.indices.insert(n.clone(), x);
+            } else if !lacos.iter().any(|l| q.lacos.iter().any(|(x, _)| x == l)) {
+                q.indices.remove(n);
+            }
+        }
+    }
+
+    /// Um passo vai começar. Chame antes de tirar o retrato dele.
+    pub fn passo(&mut self, vm: &Vm, trecho: Span) {
+        self.ate(vm.profundidade());
+        let lugar = self.lugar(trecho);
+        let agora = self.usos.agora();
+        let Some(q) = self.quadros.last_mut() else {
+            return;
+        };
+        if q.funcao.is_some_and(|f| f != lugar.0) {
+            q.lacos.clear();
+            q.indices.clear();
+            q.desde = agora;
+        }
+        q.funcao = Some(lugar.0);
+        let iguais = q
+            .lacos
+            .iter()
+            .zip(&lugar.1)
+            .take_while(|((a, _), b)| a == *b)
+            .count();
+        q.lacos.truncate(iguais);
+        q.lacos
+            .extend(lugar.1[iguais..].iter().map(|&l| (l, agora)));
+    }
+
+    /// Depois do retrato do passo: o que a linha que vai rodar usar começa
+    /// uma lista nova. Dentro da biblioteca, tudo conta para a linha do aluno.
+    pub fn seguir(&mut self, trecho: Span) {
+        if !self.biblioteca.contem(trecho) {
+            self.usos.novo_passo();
+            self.executou = Some(trecho);
+        }
+    }
+
+    fn lugar(&mut self, s: Span) -> Rc<Lugar> {
+        let l = &self.leituras;
+        self.lugares
+            .entry((s.inicio, s.fim))
+            .or_insert_with(|| {
+                let f = l.funcao_de(s);
+                Rc::new((f, l.lacos_de(f, s)))
+            })
+            .clone()
+    }
+
+    /// Desde que uso contar as casas já percorridas de uma estrutura usada
+    /// pelos `acessos`: o começo do laço mais de dentro que a percorre ou,
+    /// sem laço, a primeira chamada aberta desta função (a recursão).
+    fn desde(&self, acessos: &[&Acesso]) -> Option<u32> {
+        let q = self.quadros.last()?;
+        let fundo = |l: usize| self.leituras.lacos[l].dentro_de.len();
+        let do_laco = acessos
+            .iter()
+            .filter_map(|a| a.percorre)
+            .max_by_key(|&l| fundo(l));
+        if let Some(l) = do_laco {
+            // dois laços um depois do outro têm a mesma fundura
+            return acessos
+                .iter()
+                .filter_map(|a| a.percorre)
+                .filter(|&x| fundo(x) == fundo(l))
+                .find_map(|x| q.lacos.iter().find(|(y, _)| *y == x).map(|(_, v)| *v));
+        }
+        let f = q.funcao?;
+        if self.leituras.funcoes[f].principal {
+            return None;
+        }
+        self.quadros
+            .iter()
+            .find(|q| q.funcao == Some(f))
+            .map(|q| q.desde)
+    }
+
+    /// Os usos do passo com os números do retrato `r`.
+    pub fn vistos(&mut self, vm: &Vm, r: &Retrato, numeracao: &Numeracao) -> UsosVistos {
+        let mut u = UsosVistos::default();
+        let montao: HashMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, &**c)).collect();
+        self.do_passo(vm, numeracao, &montao, &mut u);
+        let Some(q) = self.quadros.last() else {
+            return u;
+        };
+        let Some(funcao) = q.funcao else { return u };
+        let lacos: Vec<usize> = q.lacos.iter().map(|(l, _)| *l).collect();
+        let leituras = self.leituras.clone();
+        let mut por_estrutura: BTreeMap<u64, Vec<&Acesso>> = BTreeMap::new();
+        let mut de_objetos: Vec<&Acesso> = Vec::new();
+        for a in leituras.acessos_de(funcao, &lacos) {
+            if matches!(a.tipo, Tipo::Campo) {
+                if a.base.raiz != "isto" {
+                    de_objetos.push(a);
+                }
+                continue;
+            }
+            let Some(Visto::Ref(id)) = a.base.seguir(r, &montao) else {
+                continue;
+            };
+            if !matches!(montao.get(id), Some(Caixa::Objeto { .. }) | None) {
+                por_estrutura.entry(*id).or_default().push(a);
+            }
+            self.apontar(*id, a, &montao, &mut u);
+        }
+        for (id, acessos) in &por_estrutura {
+            let Some(desde) = self.desde(acessos) else {
+                continue;
+            };
+            self.passadas(vm, *id, desde, numeracao, &montao, &mut u);
+        }
+        if !de_objetos.is_empty() {
+            if let Some(desde) = self.desde(&de_objetos) {
+                for (id, c) in &r.montao {
+                    if matches!(**c, Caixa::Objeto { .. })
+                        && numeracao
+                            .lugar(*id)
+                            .is_some_and(|o| self.usos.objeto_desde(o, desde))
+                    {
+                        u.objetos.passadas.push(*id);
+                    }
+                }
+            }
+        }
+        u
+    }
+
+    /// As casas, chaves e objetos usados desde o passo anterior do aluno.
+    fn do_passo(
+        &self,
+        vm: &Vm,
+        numeracao: &Numeracao,
+        montao: &HashMap<u64, &Caixa>,
+        u: &mut UsosVistos,
+    ) {
+        let (usos, demais) = self.usos.do_passo();
+        u.demais = demais;
+        let mut casas: HashMap<u64, BTreeMap<usize, bool>> = HashMap::new();
+        let mut objetos: BTreeMap<u64, bool> = BTreeMap::new();
+        for x in &usos {
+            match x {
+                Uso::Casa {
+                    vetor,
+                    casa,
+                    escrita,
+                } => {
+                    let Some(id) = numeracao.numero(*vetor) else {
+                        continue;
+                    };
+                    let cabe =
+                        matches!(montao.get(&id), Some(Caixa::Vetor(xs)) if *casa < xs.len());
+                    if cabe {
+                        *casas.entry(id).or_default().entry(*casa).or_default() |= escrita;
+                    }
+                }
+                Uso::Chave {
+                    dicionario,
+                    chave,
+                    escrita,
+                } => {
+                    let Some(id) = numeracao.numero(*dicionario) else {
+                        continue;
+                    };
+                    let k = vm.visto_sem_seguir(chave, numeracao);
+                    let m: &mut Marcas<Visto> = u.chaves.entry(id).or_default();
+                    m.lidas.retain(|y| *y != k || !escrita);
+                    let lista = if *escrita {
+                        &mut m.escritas
+                    } else {
+                        &mut m.lidas
+                    };
+                    if !lista.contains(&k) {
+                        lista.push(k);
+                    }
+                }
+                Uso::Campo {
+                    objeto, escrita, ..
+                } => {
+                    if let Some(id) = numeracao.do_objeto(*objeto) {
+                        *objetos.entry(id).or_default() |= escrita;
+                    }
+                }
+            }
+        }
+        for (id, m) in casas {
+            let marcas = u.casas.entry(id).or_default();
+            for (casa, escrita) in m {
+                if escrita {
+                    marcas.escritas.push(casa);
+                } else {
+                    marcas.lidas.push(casa);
+                }
+            }
+        }
+        for (id, escrita) in objetos {
+            if escrita {
+                u.objetos.escritas.push(id);
+            } else {
+                u.objetos.lidas.push(id);
+            }
+        }
+        u.comparou = self
+            .executou
+            .is_some_and(|s| self.leituras.compara.contains(&(s.inicio, s.fim)))
+            && !usos.is_empty();
+    }
+
+    /// As variáveis dos índices do acesso, com o valor de agora.
+    fn apontar(&self, id: u64, a: &Acesso, montao: &HashMap<u64, &Caixa>, u: &mut UsosVistos) {
+        let Tipo::Indice(indices) = &a.tipo else {
+            return;
+        };
+        let Some(Caixa::Vetor(itens)) = montao.get(&id) else {
+            return;
+        };
+        for (eixo, nome) in indices.iter().enumerate().take(2) {
+            if eixo == 1 {
+                let linhas = |v: &Visto| match v {
+                    Visto::Ref(x) => matches!(montao.get(x), Some(Caixa::Vetor(_))),
+                    _ => false,
+                };
+                if !itens.first().is_some_and(linhas) {
+                    return;
+                }
+            }
+            let Some(nome) = nome else { continue };
+            let limites = self
+                .leituras
+                .limites
+                .get(&(a.funcao, nome.clone()))
+                .into_iter()
+                .flatten();
+            for n in std::iter::once(nome).chain(limites) {
+                let Some(valor) = self
+                    .quadros
+                    .last()
+                    .and_then(|q| q.indices.get(n.as_str()))
+                    .copied()
+                else {
+                    continue;
+                };
+                let x = Apontado {
+                    estrutura: id,
+                    eixo: eixo as u8,
+                    nome: Txt::from(n.as_str()),
+                    valor,
+                };
+                if !u.apontados.contains(&x) {
+                    u.apontados.push(x);
+                }
+            }
+        }
+    }
+
+    /// As casas da estrutura `id` já usadas desde a vez `desde` (numa matriz,
+    /// as casas de cada linha).
+    fn passadas(
+        &self,
+        vm: &Vm,
+        id: u64,
+        desde: u32,
+        numeracao: &Numeracao,
+        montao: &HashMap<u64, &Caixa>,
+        u: &mut UsosVistos,
+    ) {
+        let endereco = |id: u64| numeracao.lugar(id).map(|e| e as usize);
+        match montao.get(&id) {
+            Some(Caixa::Vetor(itens)) => {
+                let mut ids = vec![id];
+                for x in itens {
+                    if let Visto::Ref(i) = x {
+                        if matches!(montao.get(i), Some(Caixa::Vetor(_))) {
+                            ids.push(*i);
+                        }
+                    }
+                }
+                let mut sobra = MAXIMO_PASSADAS;
+                for i in ids {
+                    let Some(e) = endereco(i) else { continue };
+                    let mut casas = self.usos.casas_desde(e, desde);
+                    if casas.len() > sobra {
+                        u.demais = true;
+                        casas.truncate(sobra);
+                    }
+                    sobra -= casas.len();
+                    if !casas.is_empty() {
+                        u.casas.entry(i).or_default().passadas = casas;
+                    }
+                }
+            }
+            Some(Caixa::Dicionario(_) | Caixa::Conjunto(_)) => {
+                let Some(e) = endereco(id) else { return };
+                let mut chaves: Vec<Visto> = Vec::new();
+                for k in self.usos.chaves_desde(e, desde) {
+                    let k = vm.visto_sem_seguir(&k, numeracao);
+                    if !chaves.contains(&k) {
+                        chaves.push(k);
+                    }
+                }
+                if !chaves.is_empty() {
+                    u.chaves.entry(id).or_default().passadas = chaves;
+                }
+            }
+            _ => {}
+        }
+    }
+}

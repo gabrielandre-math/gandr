@@ -91,11 +91,11 @@ struct Leitura<'a> {
 
 impl<'a> Leitura<'a> {
     fn de(r: &'a Retrato, classes: &BTreeSet<String>) -> Self {
-        let montao: BTreeMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, c)).collect();
+        let montao: BTreeMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, &**c)).collect();
         let mut curtos = BTreeMap::new();
         if !classes.is_empty() {
             for (id, c) in &r.montao {
-                let Caixa::Objeto { classe, .. } = c else {
+                let Caixa::Objeto { classe, .. } = &**c else {
                     continue;
                 };
                 if !classes.contains(&**classe) || !ESCRITAS_PELO_DESENHO.contains(&&**classe) {

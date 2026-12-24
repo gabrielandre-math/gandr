@@ -24,7 +24,7 @@ pub fn desenhos_do_retrato(r: &Retrato) -> Vec<Desenho> {
     }
     let mut v = Vec::new();
     for (id, c) in &r.montao {
-        if let Caixa::Objeto { classe, .. } = c {
+        if let Caixa::Objeto { classe, .. } = &**c {
             let marcada = r
                 .visualizar
                 .iter()

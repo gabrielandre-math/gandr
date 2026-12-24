@@ -20,6 +20,8 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 - **Falta de memória com aviso.** Um laço que cresce sem parar termina no erro E3023, em português e com a linha, no terminal, no app e no navegador, em vez de travar o computador. Não há limite fixo: vale a memória da máquina.
 - **O editor web abre sem internet** depois da primeira visita, com exercícios, livro e exemplos. Quando sai uma versão nova, ela entra ao abrir o editor ou por um aviso, sem recarregar a página de quem está digitando, e o código continua no lugar.
 - `--semente 7`, `aleatorio.semente(7)` e o editor com a semente 7 dão os mesmos números.
+- **Matriz e vetor desenhados sozinhos.** No passo a passo, um vetor de vetores comum aparece como grade, e o vetor, a tupla, o conjunto e o dicionário como casas, sem `@visualizar`. A casa que a linha usou acende, as que o laço já percorreu ficam marcadas, `i` e `j` andam na borda e uma frase diz o que o passo fez ("Leu m[2][2], que vale 4", "Trocou v[0] e v[1]"). Tudo vem da execução. As setas da memória continuam a um clique, em "Ver como fica guardado".
+- **Vetor enorme sem travar.** Um vetor de 50 mil posições aparece em faixas de 200, com botões para andar, e cada passo manda só o que mudou.
 - **Conta por partes no passo a passo.** `(a + dobro(b)) / 2.0` mostra cada pedaço com os valores no lugar dos nomes e quanto deu, na ordem em que foi calculado. São os valores da execução: uma função, um `leia` ou um sorteio aparece com o que devolveu.
 
 ### Celular, internet lenta e relatos

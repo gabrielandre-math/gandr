@@ -35,6 +35,7 @@ mod rapido;
 pub mod rede;
 mod registros;
 pub mod relogio;
+pub mod usos;
 pub mod valor;
 pub mod vigia;
 
@@ -44,7 +45,8 @@ use gandr_bytecode::rapido::{Ins, Rapido};
 use gandr_bytecode::{Constante, Op, Proto, ESPALHADA};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
-    Alteracao, Caixa, Contadores, Controle, Numeracao, Observador, QuadroVisto, Retrato, Visto,
+    Alteracao, Apontado, Caixa, Contadores, Controle, Marcas, Numeracao, Observador, QuadroVisto,
+    Retrato, UsosVistos, Visto,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -630,6 +632,8 @@ pub struct Vm {
     pub modo_referencia: bool,
     /// A conta da linha por partes, no passo a passo (veja [`partes`]).
     pub partes: Option<Rc<partes::Partes>>,
+    /// As leituras e escritas nas estruturas, no passo a passo (veja [`usos`]).
+    pub usos: Option<Rc<usos::Usos>>,
     /// Quanto `passos` (o contador do limite) anda por instrução no caminho
     /// rápido: 1 com limite de passos, 0 sem.
     incremento_passos: u64,
@@ -792,6 +796,7 @@ impl Vm {
             ultimo_construtor: None,
             modo_referencia: false,
             partes: None,
+            usos: None,
             incremento_passos: 0,
             acelerador: None,
             registradores: None,
@@ -932,6 +937,11 @@ impl Vm {
         }
         if let Some(o) = &self.observador {
             for v in o.valores() {
+                m.valor(&v);
+            }
+        }
+        if let Some(u) = &self.usos {
+            for v in u.valores() {
                 m.valor(&v);
             }
         }
@@ -1636,7 +1646,7 @@ impl Vm {
                 Some(d as usize)
             }
             Ins::ObtemCache(k, slot) => {
-                if self.modo_referencia {
+                if self.modo_referencia || self.usos.is_some() {
                     return None;
                 }
                 let Some(Valor::Objeto(o)) = self.pilha.last() else {
@@ -1649,7 +1659,7 @@ impl Vm {
                 Some(ip)
             }
             Ins::GuardaCache(k, slot) => {
-                if self.modo_referencia {
+                if self.modo_referencia || self.usos.is_some() {
                     return None;
                 }
                 let n = self.pilha.len();
@@ -2362,6 +2372,9 @@ impl Vm {
                     self.contadores.acessos += 1;
                     let i = self.pop();
                     let c = self.pop();
+                    if let Some(u) = &self.usos {
+                        u.indice(&c, &i, false);
+                    }
                     // caso comum: vetor e posição válida
                     if let (Valor::Vetor(vet), Valor::Inteiro(k)) = (&c, &i) {
                         let e = usize::try_from(*k)
@@ -2399,6 +2412,9 @@ impl Vm {
                     let v = self.pop();
                     let i = self.pop();
                     let c = self.pop();
+                    if let Some(u) = &self.usos {
+                        u.indice(&c, &i, true);
+                    }
                     // caso comum: vetor e posição válida
                     if let (Valor::Vetor(vet), Valor::Inteiro(k)) = (&c, &i) {
                         let mut vet = vet.borrow_mut();
@@ -2529,6 +2545,9 @@ impl Vm {
                                 )));
                             }
                         }
+                    }
+                    if let Some(u) = &self.usos {
+                        u.metodo(self.metodos[idx].nome, &self.pilha[inicio..]);
                     }
                     let g = self.metodos[idx].f;
                     let total = n + 1;
@@ -2702,6 +2721,9 @@ impl Vm {
                     self.pilha[base + slot as usize] = Valor::Iter(Rc::new(RefCell::new(it)));
                 }
                 Op::IterProximo(slot, d) => {
+                    if let Some(u) = &self.usos {
+                        u.iterador(&self.pilha[base + slot as usize]);
+                    }
                     let prox = match &self.pilha[base + slot as usize] {
                         Valor::Iter(it) => {
                             let obj = match &*it.borrow() {
@@ -2847,6 +2869,9 @@ impl Vm {
                 }
                 Op::ObtemNome(c) => {
                     let nome = texto_constante(&proto, c);
+                    if let (Some(u), Some(alvo)) = (&self.usos, self.pilha.last()) {
+                        u.campo(alvo, &nome, false);
+                    }
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
                     if dinamico(&proto, ip) {
@@ -2859,6 +2884,9 @@ impl Vm {
                 Op::GuardaNome(c) => {
                     self.contadores.atribuicoes += 1;
                     let nome = texto_constante(&proto, c);
+                    if let Some(u) = &self.usos {
+                        u.campo(&self.pilha[self.pilha.len() - 2], &nome, true);
+                    }
                     salvar!();
                     self.span_atual = proto.spans[ip - 1];
                     if dinamico(&proto, ip) {

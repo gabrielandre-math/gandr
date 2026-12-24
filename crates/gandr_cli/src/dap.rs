@@ -297,6 +297,14 @@ struct Parada {
     desenhos: HashMap<u64, String>,
 }
 
+/// As caixas do retrato pelo número.
+fn caixas_de(r: &Retrato) -> HashMap<u64, Caixa> {
+    r.montao
+        .iter()
+        .map(|(id, c)| (*id, (**c).clone()))
+        .collect()
+}
+
 /// Os desenhos em texto das estruturas marcadas de um retrato.
 fn desenhos_de(r: &Retrato) -> HashMap<u64, String> {
     gandr_vm::desenho::desenhos_do_retrato(r)
@@ -592,7 +600,7 @@ impl Depuracao {
         }
         self.tirar_retrato(vm);
         let retrato = self.retrato.take().unwrap_or_default();
-        let montao: HashMap<u64, Caixa> = retrato.montao.iter().cloned().collect();
+        let montao: HashMap<u64, Caixa> = caixas_de(&retrato);
         let (locais, globais) = Self::escopo_de(&retrato);
         let escopo = Escopo {
             locais,
@@ -753,7 +761,7 @@ impl Depuracao {
         Parada {
             quadros,
             globais: retrato.globais.clone(),
-            montao: retrato.montao.iter().cloned().collect(),
+            montao: caixas_de(retrato),
             profundidade,
             trecho,
             erro: None,
@@ -875,7 +883,7 @@ impl Depuracao {
         self.parada = Some(Parada {
             quadros,
             globais: retrato.globais.clone(),
-            montao: retrato.montao.iter().cloned().collect(),
+            montao: caixas_de(&retrato),
             profundidade: 0,
             trecho: e.span.unwrap_or_default(),
             erro: Some(e),

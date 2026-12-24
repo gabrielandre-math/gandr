@@ -1537,6 +1537,25 @@ function gravacaoPerdida() {
 }
 
 /** Pede ao núcleo a janela que cobre o passo pedido, se faltar. */
+/** Um vetor grande vem inteiro só no primeiro passo do pedido; nos outros, vem o que mudou. */
+function completarVetores(passos: any[]) {
+  for (let i = 1; i < passos.length; i++) {
+    const montao = passos[i].montao || {};
+    for (const id in montao) {
+      const { muda, tamanho } = montao[id];
+      if (!muda) continue;
+      const velho = passos[i - 1].montao[id];
+      if (!muda.length && velho.itens.length === tamanho) {
+        montao[id] = velho;
+        continue;
+      }
+      const itens = velho.itens.slice(0, tamanho);
+      for (const [k, v] of muda) itens[k] = v;
+      montao[id] = { tipo: 'vetor', itens };
+    }
+  }
+}
+
 async function carregarPassos() {
   if (pedindoPassos) return;
   pedindoPassos = true;
@@ -1568,6 +1587,7 @@ async function carregarPassos() {
       if (ler().rastro?.id !== id) return;
       const passos = Array.isArray(resposta.passos) ? resposta.passos : [];
       if (!passos.length) return;
+      completarVetores(passos);
       for (const p of passos) guardar(p.passo, p);
     }
   } finally {

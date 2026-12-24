@@ -24,6 +24,7 @@ use crate::mesa::Biblioteca;
 use crate::rastreio::{
     explicar_entre, fato_da_saida, fatos_entre, frase_da_linha, localizar, ColetaGravada, Instante,
 };
+use crate::usos::Acompanha;
 use crate::{nova_vm, Projeto};
 use gandr_vm::diario::{Diario, Registrado};
 use gandr_vm::partes::Partes;
@@ -72,6 +73,23 @@ pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec
     retratos_numerados(p, r, de, ate, Numeracao::default()).0
 }
 
+/// As caixas iguais às do retrato anterior passam a ser as mesmas: uma janela
+/// inteira de um vetor de dezenas de milhares de posições ocupa pouco mais
+/// que um retrato só.
+fn compartilhar(r: &mut Retrato, antes: &Retrato) {
+    for (id, c) in &mut r.montao {
+        if let Ok(i) = antes.montao.binary_search_by_key(id, |(x, _)| *x) {
+            let velha = &antes.montao[i].1;
+            if **velha == **c {
+                *c = velha.clone();
+            }
+        }
+    }
+}
+
+/// Passos antes da janela em que os índices dos laços já são lidos.
+const ANTES_DA_JANELA: usize = 8;
+
 /// Como [`retratos_entre`], continuando a numeração dos objetos de
 /// `numeracao`; devolve também a numeração ao fim, para a próxima.
 fn retratos_numerados(
@@ -88,6 +106,7 @@ fn retratos_numerados(
         numeracao: Rc<RefCell<Numeracao>>,
         retratos: Rc<RefCell<Vec<(Span, Retrato)>>>,
         alteracoes: Vec<(usize, Alteracao)>,
+        usos: Acompanha,
     }
     impl Observador for Janela {
         fn alteracoes(&mut self) -> Vec<Alteracao> {
@@ -99,16 +118,33 @@ fn retratos_numerados(
             if k > self.ate {
                 return Controle::Parar;
             }
-            if k >= self.de {
-                let retrato = vm.retrato(&mut self.numeracao.borrow_mut());
-                self.retratos.borrow_mut().push((trecho, retrato));
+            self.usos.passo(vm, trecho);
+            // um pouco antes da janela, para o primeiro passo dela já saber
+            // onde os índices estavam
+            if k + ANTES_DA_JANELA >= self.de {
+                self.usos.lembrar(vm);
             }
+            if k >= self.de {
+                let mut numeracao = self.numeracao.borrow_mut();
+                let mut retrato = vm.retrato(&mut numeracao);
+                retrato.usos = self.usos.vistos(vm, &retrato, &numeracao);
+                let mut retratos = self.retratos.borrow_mut();
+                if let Some((_, antes)) = retratos.last() {
+                    compartilhar(&mut retrato, antes);
+                }
+                retratos.push((trecho, retrato));
+            }
+            self.usos.seguir(trecho);
             Controle::Continuar
+        }
+        fn chamada(&mut self, vm: &Vm, _: &gandr_bytecode::Proto, _: &[gandr_vm::Valor]) {
+            self.usos.chamada(vm);
         }
     }
     let retratos = Rc::new(RefCell::new(Vec::new()));
     let numeracao = Rc::new(RefCell::new(numeracao));
     let mut vm = r.maquina(p, Rc::new(RefCell::new(String::new())));
+    let usos = Acompanha::novo(p, &mut vm);
     vm.observador = Some(Box::new(Janela {
         k: 0,
         de,
@@ -116,6 +152,7 @@ fn retratos_numerados(
         numeracao: numeracao.clone(),
         retratos: retratos.clone(),
         alteracoes: r.alteracoes.clone(),
+        usos,
     }));
     let _ = crate::executar_projeto(&mut vm, p);
     vm.observador = None;
@@ -480,6 +517,21 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         };
         self.reexecutar(k.saturating_sub(atras), k);
         self.da_janela(k)
+    }
+
+    /// Como [`Viagem::retrato`], com o que o passo leu e escreveu nas
+    /// estruturas ([`crate::usos`]). Só a reexecução anota isso, então um
+    /// retrato guardado da gravação não serve.
+    pub fn retrato_com_usos(&self, k: usize) -> Option<Retrato> {
+        if self.da_janela(k).is_none() && self.retratos.contains_key(&k) {
+            let ultimo = self.ultimo.replace(Some(k));
+            let atras = match ultimo {
+                Some(u) if u + 1 == k || u == k => 1,
+                _ => self.janela * 3 / 4,
+            };
+            self.reexecutar(k.saturating_sub(atras), k);
+        }
+        self.retrato(k)
     }
 
     /// As contas do que rodou até o passo `k`: a da instrução do passo

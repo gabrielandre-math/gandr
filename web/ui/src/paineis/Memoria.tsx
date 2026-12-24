@@ -1,14 +1,17 @@
 // Memória passo a passo: pilha com as variáveis, montão com as caixas e
 // setas das referências até elas. O que mudou desde o passo anterior pisca,
 // caixas novas entram crescendo e as setas deslizam para o lugar novo.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Footprints, TriangleAlert } from 'lucide-react';
+import { Footprints, TriangleAlert } from 'lucide-react';
+import * as Switch from '@radix-ui/react-switch';
 import { useEstado } from '../estado';
 import * as c from '../controle';
-import { Botao, BotaoIcone } from '../componentes/ui';
+import { Botao } from '../componentes/ui';
 import { LinhaDoTempo } from '../componentes/LinhaDoTempo';
 import { Estruturas } from './Estruturas';
+import { FAIXA, useFaixa } from './faixa';
+import { descricao } from './Grade';
 import { ContaPorPartes } from './ContaPorPartes';
 import { Observacao } from './Observacao';
 import { ComCodigo, Vazio } from './comum';
@@ -19,9 +22,15 @@ const chave = (v: Valor) => (ehRef(v) ? `#${v.ref}` : v ? `${v.tipo}:${v.texto}`
 const CLASSE_TIPO: Record<string, string> = { inteiro: 'numero', real: 'numero', texto: 'texto', caractere: 'texto', 'lógico': 'logico', nulo: 'nulo' };
 const piscar = { initial: { backgroundColor: 'var(--mudou-forte)' }, animate: { backgroundColor: 'rgba(0,0,0,0)' }, transition: { duration: 1.1, ease: 'easeOut' as const } };
 
+/** O que os desenhos já mostram: quem aponta para lá leva o nome da estrutura em vez da seta. */
+const Cobertas = createContext<Map<string, string>>(new Map());
+
 function ValorV({ v, montao }: { v: Valor; montao: Record<string, any> }) {
+  const cobertas = useContext(Cobertas);
   if (ehRef(v)) {
     const id = String(v.ref);
+    const desenho = cobertas.get(id);
+    if (desenho) return <span className="valor desenhado">{desenho}</span>;
     const tipo = montao[id]?.tipo || 'objeto';
     return (
       <span className="valor referencia" data-alvo={id} title={`referência para ${tipo} #${id}`} aria-label={`referência para ${tipo} número ${id}`}>
@@ -89,36 +98,6 @@ function Quadro({ titulo, linha, biblioteca, variaveis, montao, classe, prefixo,
       )}
     </motion.section>
   );
-}
-
-// Um vetor de dezenas de milhares de posições travava a tela por vários
-// segundos se cada uma virasse uma caixinha. Ele aparece uma faixa por vez,
-// aberta onde o passo mexeu, e dá para andar por todas.
-const FAIXA = 200;
-function useFaixa(total: number, mudou: number, passo: number) {
-  const [faixa, setFaixa] = useState(() => (mudou >= 0 ? Math.floor(mudou / FAIXA) : 0));
-  const [vistoEm, setVistoEm] = useState(passo);
-  let atual = faixa;
-  if (passo !== vistoEm) {
-    setVistoEm(passo);
-    if (mudou >= 0 && Math.floor(mudou / FAIXA) !== faixa) setFaixa((atual = Math.floor(mudou / FAIXA)));
-  }
-  const ultima = Math.max(0, Math.ceil(total / FAIXA) - 1);
-  atual = Math.min(atual, ultima);
-  const de = atual * FAIXA;
-  const ate = Math.min(total, de + FAIXA);
-  const num = (n: number) => n.toLocaleString('pt-BR');
-  const controle =
-    total > FAIXA ? (
-      <div className="faixa-de-itens">
-        <span>{`${num(de)} a ${num(ate - 1)} de ${num(total)}`}</span>
-        <BotaoIcone rotulo="Primeiros itens" icone={<ChevronsLeft size={14} />} onClick={() => setFaixa(0)} disabled={atual === 0} />
-        <BotaoIcone rotulo="Itens anteriores" icone={<ChevronLeft size={14} />} onClick={() => setFaixa(atual - 1)} disabled={atual === 0} />
-        <BotaoIcone rotulo="Próximos itens" icone={<ChevronRight size={14} />} onClick={() => setFaixa(atual + 1)} disabled={atual === ultima} />
-        <BotaoIcone rotulo="Últimos itens" icone={<ChevronsRight size={14} />} onClick={() => setFaixa(ultima)} disabled={atual === ultima} />
-      </div>
-    ) : null;
-  return { de, ate, controle };
 }
 
 /** A primeira posição que o passo mudou, ou -1. */
@@ -357,6 +336,17 @@ function useSetas(area: React.RefObject<HTMLDivElement | null>, passo: number) {
   return { setas, tam };
 }
 
+/** Cada caixa que os desenhos já mostram, com o nome dela para as variáveis. */
+function nomesDasCobertas(p: any): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const id of p.cobertas || []) m.set(String(id), 'desenhado acima');
+  for (const d of p.desenhos || []) {
+    m.set(String(d.id), d.grade ? descricao(d, p.montao || {}) : d.titulo);
+    (d.grade || []).forEach((linha: number, i: number) => m.set(String(linha), `linha ${i} de ${d.nomes?.[0] ?? 'matriz'}`));
+  }
+  return m;
+}
+
 export function Memoria() {
   const rastro = useEstado((s) => s.rastro);
   const passo = useEstado((s) => s.passo);
@@ -365,6 +355,7 @@ export function Memoria() {
   const aviso = useEstado((s) => s.avisoRastro);
   const rodando = useEstado((s) => s.rodando);
   const area = useRef<HTMLDivElement>(null);
+  const verReferencias = useEstado((s) => s.preferencias.verReferencias);
   const [realce, setRealce] = useState<{ n: string; alvo: string } | null>(null);
   const { setas, tam } = useSetas(area, rastro && p ? (p.passo ?? passo) : -1);
 
@@ -385,7 +376,10 @@ export function Memoria() {
   const i = Math.max(0, Math.min(passo, n - 1));
   const antes = ant ? mapaDoPasso(ant) : null;
   const montao = p.montao || {};
-  const ids = Object.keys(montao).sort((a, b) => Number(a) - Number(b));
+  const todos = Object.keys(montao).sort((a, b) => Number(a) - Number(b));
+  // o que já está desenhado em cima só volta como caixa e seta se a pessoa pedir
+  const cobertas = verReferencias ? new Map<string, string>() : nomesDasCobertas(p);
+  const ids = todos.filter((id) => !cobertas.has(id));
   // o painel mostra o último passo carregado até o pedido chegar
   const carregando = (p.passo ?? i) !== i;
 
@@ -410,16 +404,27 @@ export function Memoria() {
         </motion.p>
       )}
 
+      <Estruturas p={p} ant={ant} id="mEstruturas" />
+
       <ContaPorPartes />
 
       <Observacao />
 
-      <div className="desenho-memoria" id="mDesenho" ref={area} onMouseOver={(e) => sobre(e, true)} onMouseOut={(e) => sobre(e, false)}>
+      <Cobertas.Provider value={cobertas}>
+      <div className={`desenho-memoria ${ids.length ? '' : 'sem-montao'}`} id="mDesenho" ref={area} onMouseOver={(e) => sobre(e, true)} onMouseOut={(e) => sobre(e, false)}>
         <LayoutGroup id="memoria">
-          {/* as estruturas ocupam a largura toda, para as peças ficarem legíveis */}
-          <Estruturas p={p} ant={ant} id="mEstruturas" />
           <div className="coluna-pilha" id="mPilha">
-            <h3>Pilha</h3>
+            <h3>
+              Pilha
+              {todos.length > ids.length || verReferencias ? (
+                <label className="ver-referencias">
+                  <Switch.Root className="chave" id="mReferencias" checked={verReferencias} onCheckedChange={(v) => c.mudarPreferencias({ verReferencias: v })}>
+                    <Switch.Thumb className="chave-bola" />
+                  </Switch.Root>
+                  Ver como fica guardado
+                </label>
+              ) : null}
+            </h3>
             <AnimatePresence initial={false}>
               {(p.globais || []).length > 0 && (
                 <Quadro key="globais" titulo="globais" variaveis={p.globais} montao={montao} classe="global" prefixo="g" antes={antes} passo={p.passo ?? i} />
@@ -427,11 +432,13 @@ export function Memoria() {
             </AnimatePresence>
             <Chamadas quadros={p.quadros || []} montao={montao} antes={antes} passo={p.passo ?? i} />
           </div>
-          <div className="coluna-montao" id="mMontao">
-            <h3>Montão</h3>
-            {!ids.length && <div className="sem-variaveis">nenhum objeto ainda</div>}
-            <Objetos ids={ids} montao={montao} ant={ant} passo={p.passo ?? i} realce={realce?.alvo} />
-          </div>
+          {(ids.length > 0 || !todos.length) && (
+            <div className="coluna-montao" id="mMontao">
+              <h3>Montão</h3>
+              {!ids.length && <div className="sem-variaveis">nenhum objeto ainda</div>}
+              <Objetos ids={ids} montao={montao} ant={ant} passo={p.passo ?? i} realce={realce?.alvo} />
+            </div>
+          )}
         </LayoutGroup>
         <svg className="setas" id="mSetas" width={tam.w} height={tam.h} viewBox={`0 0 ${tam.w || 1} ${tam.h || 1}`} aria-hidden>
           <defs>
@@ -454,6 +461,7 @@ export function Memoria() {
           </AnimatePresence>
         </svg>
       </div>
+      </Cobertas.Provider>
 
       {p.saida ? (
         <div className="saida-ate-aqui">
