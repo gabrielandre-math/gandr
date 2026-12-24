@@ -295,6 +295,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const vem = nomes.filter((n) => Math.abs(n.x - a.x) < a.w / 2 + 30 && Math.abs(n.y - a.y) < a.h / 2 + 60);
     // um nome em cima do outro: a pilha vem inteira
     for (const n of vem) for (const o of nomes) if (!vem.includes(o) && Math.abs(o.x - n.x) < 90 && Math.abs(Math.abs(o.y - n.y) - 22) < 14) vem.push(o);
+    // o nome da estrutura, logo em cima da casa, sobe junto e continua à vista
+    for (const [k, n] of at) if (/^(bloco|nome):/.test(k) && n.camada < 5 && n.y < a.y && a.y - a.h / 2 - n.y < 46 && a.forma === 'bloco') {
+      const [e, d] = espacoDe(n);
+      if (n.x - e < a.x + a.w / 2 + 14 && n.x + d > a.x - a.w / 2 - 14) vem.push(n);
+    }
     for (const n of vem) n.z = Math.min(n.z, -quanto);
   };
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
@@ -624,7 +629,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       if (nome && t > 0 && t < 1 && !parado) nome.alfa *= 1 - Math.min(1, Math.min(t, 1 - t) * 8);
       const b = at.get(chaveAlvo!);
       if (b) {
-        b.texto = u < 0.85 ? (ev.alvo?.era ?? '') : caixa.texto;
+        b.texto = u >= 0.85 ? caixa.texto : b.forma === 'texto' ? (g.a.get(chaveAlvo!)?.texto ?? '') : (ev.alvo?.era ?? '');
         if (!g.a.has(chaveAlvo!)) b.alfa = parte(u, 0.6, 0.72);
         b.verde = parte(u, 0.83, 0.87) * (1 - 0.85 * parte(u, 0.93, 1));
         if (chaveAlvo !== chave) b.uso *= 1 - parte(u, 0.4, 0.5);
@@ -1040,7 +1045,8 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   const f = proj.ver(a);
   // a face de cima pega luz; a de baixo fica na sombra
   const t = vies < 0 ? { ...tema, lado: misturar(tema.bloco, tema.tinta, 0.16) } : tema;
-  const longe = (c: string) => misturar(c, t.fundo, a.apagado * 0.92);
+  // a peça em uso não fica apagada, mesmo fora do trecho
+  const longe = (c: string) => misturar(c, t.fundo, a.apagado * 0.92 * (1 - Math.min(1, Math.max(a.uso, a.verde))));
   if (a.forma === 'chao') {
     saida.push({ o: 'lin', p: [[0, f.y], [tela.w, f.y]], c: t.borda, a: a.alfa, l: 1 });
     return;
