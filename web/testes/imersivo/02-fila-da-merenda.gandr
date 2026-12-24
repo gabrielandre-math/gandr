@@ -1,0 +1,26 @@
+// poe a turma em ordem de altura separando em volta de um aluno
+var turma = [158, 171, 149, 180, 163, 152, 175];
+
+funcao repartir(ini: inteiro, fim2: inteiro): inteiro {
+    var modelo = turma[fim2];
+    var marca = ini;
+    para k em ini..fim2 {
+        se turma[k] < modelo {
+            turma[k], turma[marca] = turma[marca], turma[k];
+            marca += 1;
+        }
+    }
+    turma[marca], turma[fim2] = turma[fim2], turma[marca];
+    retorna marca;
+}
+
+funcao arrumar(ini: inteiro, fim2: inteiro) {
+    se ini < fim2 {
+        var meio = repartir(ini, fim2);
+        arrumar(ini, meio - 1);
+        arrumar(meio + 1, fim2);
+    }
+}
+
+arrumar(0, tamanho(turma) - 1);
+escreva("fila da merenda:", turma);

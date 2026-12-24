@@ -1,0 +1,34 @@
+// confere se alguem fechou o jogo riscado no caderno
+var riscado = [
+    ["O", "X", "X"],
+    [" ", "O", "X"],
+    ["X", " ", "O"],
+];
+
+funcao fechou(quem: texto): logico {
+    var desce, sobe = 0, 0;
+    para i em 0..3 {
+        var deitado, empe = 0, 0;
+        para j em 0..3 {
+            se riscado[i][j] == quem { deitado += 1; }
+            se riscado[j][i] == quem { empe += 1; }
+        }
+        se deitado == 3 ou empe == 3 {
+            retorna verdadeiro;
+        }
+        se riscado[i][i] == quem { desce += 1; }
+        se riscado[i][2 - i] == quem { sobe += 1; }
+    }
+    retorna desce == 3 ou sobe == 3;
+}
+
+var veredito = "deu velha";
+para cada jogador em ["X", "O"] {
+    se fechou(jogador) {
+        veredito = "ganhou " + jogador;
+    }
+}
+para cada fileira em riscado {
+    escreva(fileira.juntar("|"));
+}
+escreva(veredito);

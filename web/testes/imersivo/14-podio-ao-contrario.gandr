@@ -1,0 +1,20 @@
+// procura o menor tempo que falta e manda para a frente
+var corredores = ["Lia", "Teo", "Nina", "Raul", "Duda"];
+var tempos = [14.2, 12.9, 15.0, 11.8, 13.5];
+
+para lugar em 0..tamanho(tempos) - 1 {
+    var ligeiro = lugar;
+    para outro em lugar + 1..tamanho(tempos) {
+        se tempos[outro] < tempos[ligeiro] {
+            ligeiro = outro;
+        }
+    }
+    se ligeiro != lugar {
+        tempos[lugar], tempos[ligeiro] = tempos[ligeiro], tempos[lugar];
+        corredores[lugar], corredores[ligeiro] = corredores[ligeiro], corredores[lugar];
+    }
+}
+
+para cada (pos, nome) em corredores.enumerar() {
+    escreva("${pos + 1}o lugar: ${nome} com ${tempos[pos]:.1}s");
+}

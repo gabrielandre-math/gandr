@@ -1,0 +1,11 @@
+{
+  "titulo": "Maior azulejo que cobre a parede inteira",
+  "entrada": "",
+  "saida": "252 por 180 sobra 72\n180 por 72 sobra 36\n72 por 36 sobra 0\nazulejo de 36 cm\npecas: 35\n",
+  "erro": null,
+  "finais": {
+    "maiorLado": "36",
+    "menorLado": "0",
+    "pecas": "35"
+  }
+}

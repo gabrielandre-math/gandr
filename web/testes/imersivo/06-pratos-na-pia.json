@@ -1,0 +1,10 @@
+{
+  "titulo": "Empilha e lava os pratos da pia",
+  "entrada": "",
+  "saida": "lavei: travessa\nlavei: xicara\nlavei: fundo\nainda na pia: 1\nlavei: raso\nlavei: nada\ntotal lavado: 4\n",
+  "erro": null,
+  "finais": {
+    "resto": "1",
+    "total": "4"
+  }
+}

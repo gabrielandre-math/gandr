@@ -1,0 +1,25 @@
+// dois dedos na palavra, um em cada ponta, andando para o meio
+funcao espelhada(palavra: texto): logico {
+    var dedoE = 0;
+    var dedoD = tamanho(palavra) - 1;
+    enquanto dedoE < dedoD {
+        se palavra[dedoE] != palavra[dedoD] {
+            escreva("  parou:", palavra[dedoE], "e", palavra[dedoD]);
+            retorna falso;
+        }
+        dedoE += 1;
+        dedoD -= 1;
+    }
+    retorna verdadeiro;
+}
+
+var placas = ["arara", "socorros", "reviver", "banana"];
+var boas = 0;
+para cada pl em placas {
+    var deu = espelhada(pl);
+    se deu {
+        boas += 1;
+    }
+    escreva(pl, deu);
+}
+escreva("espelhadas:", boas);

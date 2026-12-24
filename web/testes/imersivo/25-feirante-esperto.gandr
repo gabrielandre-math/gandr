@@ -1,0 +1,21 @@
+// passa cada preco por uma regra que veio de fora
+funcao aplicar(precos: inteiro[], regra): inteiro[] {
+    var novos: inteiro[] = [];
+    para cada p em precos {
+        novos.adicionar(regra(p));
+    }
+    retorna novos;
+}
+
+funcao xepa(p: inteiro): inteiro {
+    retorna se p > 10 { p - 4 } senao { p - 1 };
+}
+
+var banca = [6, 15, 9, 22, 12];
+var fimDeFeira = aplicar(banca, xepa);
+var sabado = banca.mapear((p: inteiro) => p + 3);
+var baratinhos = fimDeFeira.filtrar((p: inteiro) => p < 10);
+var soma = reduzir(baratinhos, (junto: inteiro, p: inteiro) => junto + p, 0);
+escreva("fim de feira:", fimDeFeira);
+escreva("sabado:", sabado);
+escreva("menos de 10:", baratinhos, "somam", soma);

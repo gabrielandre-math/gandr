@@ -1,0 +1,13 @@
+// o sapo pula o numero escrito na pedra e uma hora cai no rio
+var pedras = [2, 1, 3, 1, 1, 4, 2];
+var sapo = 0;
+var pulos = 0;
+
+enquanto pulos < 10 {
+    var forca = pedras[sapo];
+    escreva("pedra", sapo, "forca", forca);
+    sapo += forca;
+    pulos += 1;
+}
+
+escreva("o sapo cansou na pedra", sapo);

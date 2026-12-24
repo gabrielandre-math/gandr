@@ -1,0 +1,20 @@
+// uma gota por segundo; a cada 7 gotas o balde perde 3
+var balde = 0;
+var gotas = 0;
+var cheio = 0;
+
+enquanto gotas < 5000 {
+    gotas += 1;
+    balde += 1;
+    se gotas % 7 == 0 {
+        balde -= 3;
+    }
+    se balde >= 100 {
+        balde = 0;
+        cheio += 1;
+    }
+}
+
+escreva("gotas:", gotas);
+escreva("baldes cheios:", cheio);
+escreva("sobrou no balde:", balde);

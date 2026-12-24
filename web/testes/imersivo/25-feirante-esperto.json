@@ -1,0 +1,12 @@
+{
+  "titulo": "Aplica regras de preco na banca da feira",
+  "entrada": "",
+  "saida": "fim de feira: [5, 11, 8, 18, 8]\nsabado: [9, 18, 12, 25, 15]\nmenos de 10: [5, 8, 8] somam 21\n",
+  "erro": null,
+  "finais": {
+    "fimDeFeira": "[5, 11, 8, 18, 8]",
+    "sabado": "[9, 18, 12, 25, 15]",
+    "baratinhos": "[5, 8, 8]",
+    "soma": "21"
+  }
+}
