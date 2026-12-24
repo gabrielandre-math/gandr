@@ -244,27 +244,34 @@ pub struct Instante<'a> {
 /// Explicação em texto do que a linha do passo `k - 1` fez (para o passo `k`),
 /// no estilo "linha 5: a variável `i` passou de 2 para 3".
 pub fn explicar(p: &Projeto, rastro: &Rastro, k: usize) -> String {
+    explicar_ate(p, rastro, k, usize::MAX)
+}
+
+/// O mesmo, com os valores de mais de `limite` letras fora da frase.
+pub fn explicar_ate(p: &Projeto, rastro: &Rastro, k: usize, limite: usize) -> String {
     let Some(atual) = rastro.passos.get(k) else {
         return String::new();
     };
     let antes = k.checked_sub(1).map(|a| rastro.passos[a].instante());
-    explicar_entre(p, antes.as_ref(), &atual.instante(), &rastro.saida)
+    explicar_entre(p, antes.as_ref(), &atual.instante(), &rastro.saida, limite)
 }
 
 /// Explicação do que mudou entre dois instantes seguidos (sem o anterior,
-/// é o começo do programa). `saida` é a saída inteira da execução.
+/// é o começo do programa). `saida` é a saída inteira da execução; `limite`,
+/// o de `fatos_entre`.
 pub fn explicar_entre(
     p: &Projeto,
     antes: Option<&Instante>,
     atual: &Instante,
     saida: &str,
+    limite: usize,
 ) -> String {
     let Some(antes) = antes else {
         let (_, linha, _) = localizar(p, atual.trecho);
         return format!("o programa começa na linha {linha}");
     };
     let (_, linha, _) = localizar(p, antes.trecho);
-    frase_da_linha(linha, &fatos_entre(antes, atual, saida))
+    frase_da_linha(linha, &fatos_entre(antes, atual, saida, limite))
 }
 
 /// A frase de um passo a partir do que mudou nele.
@@ -294,9 +301,64 @@ pub(crate) fn fato_da_saida(escrito: &str) -> Option<String> {
     ))
 }
 
+/// O que mudou dentro dos objetos e das coleções, quando nenhuma variável
+/// mudou: `conta.saldo = 80` só mexe no campo de um objeto.
+fn dentro_dos_objetos(
+    antes: &Retrato,
+    atual: &Retrato,
+    ma: &HashMap<u64, &Caixa>,
+    md: &HashMap<u64, &Caixa>,
+    limite: usize,
+) -> Vec<String> {
+    let mesmos: HashMap<u64, &Rc<Caixa>> = antes.montao.iter().map(|(i, c)| (*i, c)).collect();
+    let mut fatos = Vec::new();
+    for (id, c) in &atual.montao {
+        let Some(velha) = mesmos.get(id) else {
+            continue;
+        };
+        if Rc::ptr_eq(velha, c) || ***velha == **c {
+            continue;
+        }
+        match (&***velha, &**c) {
+            (Caixa::Objeto { campos: a, .. }, Caixa::Objeto { classe, campos: b }) => {
+                for ((n, v), (_, w)) in a.iter().zip(b).filter(|(x, y)| x.1 != y.1) {
+                    let (v, w) = (texto_de(v, ma, 0), texto_de(w, md, 0));
+                    fatos.push(if passa_de(&v, limite) || passa_de(&w, limite) || v == w {
+                        format!("`{n}` de {classe} mudou")
+                    } else {
+                        format!("`{n}` de {classe} passou de {v} para {w}")
+                    });
+                }
+            }
+            (_, Caixa::Vetor(_)) => fatos.push("um vetor mudou".into()),
+            (_, Caixa::Dicionario(_)) => fatos.push("um dicionário mudou".into()),
+            (_, Caixa::Conjunto(_)) => fatos.push("um conjunto mudou".into()),
+            _ => {}
+        }
+        if fatos.len() > 3 {
+            break;
+        }
+    }
+    if fatos.len() > 3 {
+        return vec!["vários valores mudaram dentro dos objetos".into()];
+    }
+    fatos
+}
+
+/// O texto tem mais de `limite` letras?
+pub(crate) fn passa_de(texto: &str, limite: usize) -> bool {
+    texto.chars().nth(limite).is_some()
+}
+
 /// O que mudou entre dois instantes seguidos: chamadas, retornos,
-/// variáveis e saída.
-pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Vec<String> {
+/// variáveis e saída. Um valor com mais de `limite` letras fica de fora da
+/// frase: no painel, quem mostra um valor grande é o desenho.
+pub(crate) fn fatos_entre(
+    antes: &Instante,
+    atual: &Instante,
+    saida: &str,
+    limite: usize,
+) -> Vec<String> {
     let ma = montao_de(antes.retrato);
     let md = montao_de(atual.retrato);
     let mut fatos: Vec<String> = Vec::new();
@@ -307,7 +369,11 @@ pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Ve
         let args: Vec<String> = novo
             .variaveis
             .iter()
-            .map(|(n, v)| format!("{n} = {}", texto_de(v, &md, 0)))
+            .map(|(n, v)| (n, texto_de(v, &md, 0)))
+            .map(|(n, t)| match passa_de(&t, limite) {
+                true => n.to_string(),
+                false => format!("{n} = {t}"),
+            })
             .collect();
         if args.is_empty() {
             fatos.push(format!("chamou `{}`", novo.funcao));
@@ -323,10 +389,16 @@ pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Ve
         for (n, v) in vd {
             let novo = texto_de(v, &md, 0);
             match va.iter().find(|(m, _)| m == n) {
+                None if passa_de(&novo, limite) => fatos.push(format!("criou a variável `{n}`")),
                 None => fatos.push(format!("criou a variável `{n}` com {novo}")),
                 Some((_, w)) => {
                     let velho = texto_de(w, &ma, 0);
-                    if velho != novo {
+                    if velho == novo {
+                        continue;
+                    }
+                    if passa_de(&velho, limite) || passa_de(&novo, limite) {
+                        fatos.push(format!("a variável `{n}` mudou"));
+                    } else {
                         fatos.push(format!("a variável `{n}` passou de {velho} para {novo}"));
                     }
                 }
@@ -338,6 +410,9 @@ pub(crate) fn fatos_entre(antes: &Instante, atual: &Instante, saida: &str) -> Ve
         comparar(&qa[i].variaveis, &qd[i].variaveis, &mut fatos);
     }
     comparar(&antes.retrato.globais, &atual.retrato.globais, &mut fatos);
+    if fatos.is_empty() {
+        fatos = dentro_dos_objetos(antes.retrato, atual.retrato, &ma, &md, limite);
+    }
     fatos.extend(fato_da_saida(
         saida.get(antes.saida..atual.saida).unwrap_or(""),
     ));

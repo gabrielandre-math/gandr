@@ -9,6 +9,7 @@ import { Grade, descricao } from './Grade';
 import { DE_NOS, fraseDaCena } from './frasesDaCena';
 import { fraseDeRede } from './frasesDeRede';
 import { DE_CARTOES } from './frasesDosCartoes';
+import { mudancasDaCena } from './mudancasDaCena';
 import { fraseDoPasso, type DesenhoDeGrade, type Montao } from './usosDaGrade';
 
 /** `v e notas`: os nomes que dão na mesma estrutura. */
@@ -85,7 +86,7 @@ function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | nu
       <figcaption>
         <Nome nomes={d.nomes} titulo={classe || forma} />
         <span className="estrutura-forma" title={d.inferida ? 'O editor descobriu a forma sozinho. Para escolher outra, marque a classe com @visualizar.' : undefined}>
-          {d.nomes?.length && classe && classe.toLowerCase() !== forma ? `${classe}${classe.startsWith(`${forma} `) ? '' : ', '}` : ''}
+          {d.nomes?.length && classe && semAcento(classe) !== semAcento(forma) ? `${classe}${classe.startsWith(`${forma} `) ? '' : ', '}` : ''}
           {[classe.startsWith(`${forma} `) ? '' : forma, d.porque].filter(Boolean).join(', ').replace(/`/g, '')}
         </span>
         {(d.campos || []).slice(0, 4).map(([nome, valor]: [string, string]) => (
@@ -97,35 +98,76 @@ function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | nu
         <pre className="estrutura-texto">{d.texto || ''}</pre>
       ) : (
         <div className="estrutura-imagem" ref={area}>
-          <CenaAnimada cena={d.cena || {}} antes={antes?.cena} deNos={DE_NOS.has(d.forma) || DE_CARTOES.has(d.forma)} ligasNovas={d.forma === 'grafo'} titulo={`${d.titulo}: ${d.texto || ''}`} />
+          <CenaAnimada cena={d.cena || {}} antes={antes?.cena} deNos={DE_NOS.has(d.forma) || DE_CARTOES.has(d.forma)} entrou={quemEntrou(d, antes)} ligasNovas={d.forma === 'grafo'} titulo={`${d.titulo}: ${d.texto || ''}`} />
         </div>
       )}
     </figure>
   );
 }
 
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** O nó que já existia solto e que a linha ligou à estrutura. */
+function quemEntrou(d: any, antes: any | null): string | undefined {
+  const [agora, eram]: [string[], string[]] = [d.ordem || [], antes?.ordem || []];
+  if (!eram.length) return undefined;
+  const novos = agora.filter((k) => !eram.includes(k));
+  return novos.length === 1 && (d.cena?.pecas || []).some((p: any) => p.tipo === 'linha' && p.uso === 'escrita' && String(p.chave).endsWith(`>${novos[0]}`)) ? novos[0] : undefined;
+}
+
+/** O centro da peça, da esquerda para a direita; as linhas e os textos não contam. */
+function meioDaPeca(p: any): number | null {
+  const x = p.tipo === 'circulo' ? p.cx : p.tipo === 'caixa' ? p.x + p.largura / 2 : NaN;
+  return Number.isFinite(x) ? x : null;
+}
+
 /** Um desenho mais largo que o painel rola até a peça que o passo usou. */
 function usePecaVisivel(d: any) {
   const area = useRef<HTMLDivElement>(null);
+  // de que lado o desenho continua: ali a borda esmaece
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const medir = () => {
+      const lados = [el.scrollLeft > 2 && 'antes', el.scrollLeft + el.clientWidth < el.scrollWidth - 12 && 'depois'].filter(Boolean).join(' ');
+      if (lados) el.dataset.sobra = lados;
+      else delete el.dataset.sobra;
+    };
+    medir();
+    el.addEventListener('scroll', medir, { passive: true });
+    const olho = new ResizeObserver(medir);
+    olho.observe(el);
+    return () => {
+      el.removeEventListener('scroll', medir);
+      olho.disconnect();
+    };
+  }, [d]);
   useEffect(() => {
     const el = area.current;
     if (!el || el.scrollWidth <= el.clientWidth) return;
-    const pecas: any[] = d.cena?.pecas || [];
+    const pecas: any[] = (d.cena?.pecas || []).filter((x: any) => meioDaPeca(x) !== null);
     const nomeadas = new Set((d.apontam || []).slice(-1).map((x: [string, string]) => x[1]));
-    const p = pecas.find((x) => x.uso === 'escrita' && x.tipo !== 'linha') || pecas.find((x) => x.uso === 'lida' && x.tipo !== 'linha') || pecas.find((x) => nomeadas.has(x.chave));
+    const p = pecas.find((x) => x.uso === 'escrita') || pecas.find((x) => x.uso === 'lida') || pecas.find((x) => nomeadas.has(x.chave));
     if (!p) return;
-    const meio = p.tipo === 'circulo' ? p.cx : p.x + p.largura / 2;
+    const meio = meioDaPeca(p)!;
     if (meio - 60 < el.scrollLeft || meio + 60 > el.scrollLeft + el.clientWidth) el.scrollTo({ left: meio - el.clientWidth / 2, behavior: 'smooth' });
   }, [d]);
   return area;
 }
 
 /** O que cada cor diz, só com as que aparecem neste passo. */
-function Legenda({ desenhos }: { desenhos: any[] }) {
+function Legenda({ desenhos, antes }: { desenhos: any[]; antes: Map<number, any> }) {
   const tem = (qual: 'lidas' | 'escritas' | 'passadas') => desenhos.some((d) => d.marcas?.[qual]?.length || (qual === 'lidas' && d.marcas?.linhas?.length) || d.tabela?.celulas?.some((c: [number, number, boolean]) => c[2] === (qual === 'escritas') && qual !== 'passadas') || d.cena?.pecas?.some((p: any) => p.uso === qual.slice(0, -1)));
+  // a pilha e a fila da biblioteca não têm usos: o que entrou ou mudou sai da comparação com o passo anterior
+  const entrou = desenhos.some((d) => {
+    const velho = antes.get(d.id);
+    if (!velho?.cena || !d.cena || velho.texto === d.texto) return false;
+    const m = mudancasDaCena(d.cena, velho.cena, DE_NOS.has(d.forma) || DE_CARTOES.has(d.forma));
+    return m.novas.size + m.mudaram.size > 0;
+  });
   const itens = [
     tem('lidas') && ['lida', 'em uso agora'],
-    tem('escritas') && ['escrita', 'mudou agora'],
+    (tem('escritas') || entrou) && ['escrita', 'mudou agora'],
     tem('passadas') && ['passada', 'já usada'],
   ].filter(Boolean) as [string, string][];
   if (!itens.length) return null;
@@ -159,7 +201,7 @@ export function Estruturas({ p, ant, id, titulo = 'Estruturas' }: { p: any; ant:
     <div className="coluna-estruturas" id={id}>
       <h3>
         {titulo}
-        <Legenda desenhos={todos} />
+        <Legenda desenhos={abertas ? todos : daqui} antes={antes} />
       </h3>
       {daqui.map(desenhar)}
       {esperam.length > 0 && (

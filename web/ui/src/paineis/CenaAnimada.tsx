@@ -126,7 +126,7 @@ function lugar(p: Peca) {
   return { x: arred(p.x), y: arred(p.y) };
 }
 
-export function CenaAnimada({ cena, titulo, antes, deNos = false, ligasNovas = false }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string; antes?: CenaDoPasso | null; deNos?: boolean; ligasNovas?: boolean }) {
+export function CenaAnimada({ cena, titulo, antes, deNos = false, ligasNovas = false, entrou }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string; antes?: CenaDoPasso | null; deNos?: boolean; ligasNovas?: boolean; entrou?: string }) {
   const reduzido = useMovimentoReduzido();
   const { novas, mudaram } = useMemo(() => mudancasDaCena(cena, antes, deNos), [cena, antes, deNos]);
   // num grafo, a ligação que não havia no passo anterior também é uma novidade
@@ -181,7 +181,7 @@ export function CenaAnimada({ cena, titulo, antes, deNos = false, ligasNovas = f
               exit={{ opacity: 0, transition: suave }}
               transition={{ x: mola, y: mola, opacity: suave }}
             >
-              {corpo(p, novas.has(chave) ? ' d-nova' : mudaram.has(chave) ? ' d-mudou' : p.uso ? ` d-${p.uso}` : '')}
+              {corpo(p, novas.has(chave) || chave === entrou ? ' d-nova' : mudaram.has(chave) ? ' d-mudou' : p.uso ? ` d-${p.uso}` : '')}
             </motion.g>
           );
         })}

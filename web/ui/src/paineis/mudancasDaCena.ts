@@ -117,7 +117,7 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
   if (viraram.length) partes.push(viraram.length > 3 ? `${viraram.length} valores mudaram` : viraram.join(', '));
   if (!partes.length && !deNos) {
     // nada entrou nem saiu: os que mudaram de lugar (uma troca na ordenação, por exemplo)
-    const moveram = [...agora].filter(([k, p]) => lugar(ontem.get(k)!) !== lugar(p));
+    const moveram = [...agora].filter(([k, p]) => ontem.has(k) && lugar(ontem.get(k)!) !== lugar(p));
     for (const [k] of moveram) mudaram.add(k);
     if (moveram.length === 2) partes.push(`${moveram[0][1].texto} e ${moveram[1][1].texto} trocaram de lugar`);
     else if (moveram.length === 1) partes.push(`${moveram[0][1].texto} mudou de lugar`);
