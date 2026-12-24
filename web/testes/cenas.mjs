@@ -104,7 +104,8 @@ async function assistir(nome, codigo, entrada, trechos, noFim) {
           const t = m.quadro(arranjo, e, u, linhas(e.arquivo)[e.linha - 1] ?? '', { tema: m.TEMAS.escuro, tela, medir });
           if (quebrado(t)) confere(false, `${nome} (${onde}): número quebrado no acontecimento ${i}, em ${u}`, e.frase);
           const par = encostados(t);
-          const apagado = u === 1 && t.find((x) => x.o === 'txt' && x.f === 'm' && x.w === 700 && x.a < 0.5);
+          // (numa cena maior que a tela, os que estão fora dela não contam)
+          const apagado = u === 1 && !arranjo.camera(e.de).passeia && !arranjo.camera(e.para).passeia && t.find((x) => x.o === 'txt' && x.f === 'm' && x.w === 700 && x.a < 0.5);
           if (apagado) confere(false, `${nome} (${onde}): o nome ${apagado.s} ficou escondido no acontecimento ${i}`, e.frase);
           const corte = u === 1 && cortado(t, tela);
           if (corte) confere(false, `${nome} (${onde}): texto cortado no acontecimento ${i}`, [e.frase, ...corte]);
