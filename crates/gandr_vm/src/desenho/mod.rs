@@ -13,10 +13,15 @@
 //!    (caixas, círculos, linhas, textos) que vira SVG aqui e que o editor web
 //!    desenha com as cores dele.
 
+mod baldes;
+pub mod cartoes;
 pub mod cena;
 mod disposicao;
 mod extrair;
+mod ligados;
 pub mod painel;
+pub mod reconhecer;
+mod redes;
 pub mod texto;
 
 use crate::Txt;
@@ -64,12 +69,61 @@ pub struct Elemento {
     pub id: Option<u64>,
     /// Elemento de reticências (o que não coube).
     pub resto: bool,
+    /// O que o passo fez com ele (só no painel do passo a passo).
+    pub uso: Usado,
+    /// As variáveis e os campos que apontam para ele (`atual`, `cabeca`).
+    pub nomes: Vec<Txt>,
+    /// A posição no vetor de onde ele veio, quando o desenho não mostra todos
+    /// ou quando o número dela interessa (só no painel).
+    pub indice: Option<usize>,
+    /// Um lugar que a estrutura não usa agora, ou um nó que já aparece em
+    /// outra parte do desenho (só no painel).
+    pub livre: bool,
+    /// Os valores de um nó que guarda vários, como as chaves de uma página da
+    /// árvore B (só no painel).
+    pub celulas: Vec<Elemento>,
+}
+
+/// O que o passo fez com um pedaço do desenho. As três cores são as mesmas em
+/// toda estrutura: em uso agora, mudou agora, já usada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum Usado {
+    #[default]
+    Nao,
+    /// Usada desde que o laço (ou a primeira chamada da função) começou.
+    Passada,
+    /// Lida pela linha que acabou de rodar.
+    Lida,
+    /// Escrita pela linha que acabou de rodar.
+    Escrita,
+}
+
+impl Usado {
+    /// O nome no JSON do painel (vazio: sem uso).
+    pub fn nome(self) -> &'static str {
+        match self {
+            Usado::Nao => "",
+            Usado::Passada => "passada",
+            Usado::Lida => "lida",
+            Usado::Escrita => "escrita",
+        }
+    }
 }
 
 impl Elemento {
     pub fn novo(texto: impl Into<String>) -> Elemento {
         Elemento {
             texto: texto.into(),
+            ..Default::default()
+        }
+    }
+
+    /// O que ficou de fora do desenho: `mais 240`.
+    pub fn fora(quantos: usize) -> Elemento {
+        Elemento {
+            texto: format!("mais {quantos}"),
+            resto: true,
+            livre: true,
             ..Default::default()
         }
     }
@@ -104,22 +158,33 @@ pub struct Arvore {
     pub raizes: Vec<usize>,
     /// Árvore binária: cada nó tem dois lugares (esquerda e direita), mesmo vazios.
     pub binaria: bool,
+    /// Desenhada no passo a passo: com lugar para os nomes das variáveis.
+    pub do_passo: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct No {
     pub el: Elemento,
+    /// O uso da ligação que vem do pai.
+    pub uso_ligacao: Usado,
     /// Os filhos (na binária, `[esquerda, direita]`, com `None` no lugar vazio).
     pub filhos: Vec<Option<usize>>,
 }
 
 impl Arvore {
     /// A árvore implícita de um heap: os filhos de `i` estão em `2i+1` e `2i+2`.
+    /// Nos itens com posição própria (o painel de um heap grande), um filho
+    /// que ficou de fora vira um nó que diz quantos há dali para baixo.
     pub fn de_heap(itens: &[Elemento]) -> Arvore {
+        let do_passo = itens.iter().any(|e| e.indice.is_some());
+        if do_passo {
+            return Arvore::de_heap_do_passo(itens);
+        }
         let n = itens.iter().take_while(|e| !e.resto).count();
         let nos = (0..n)
             .map(|i| No {
                 el: itens[i].clone(),
+                uso_ligacao: Usado::Nao,
                 filhos: [2 * i + 1, 2 * i + 2]
                     .iter()
                     .map(|&f| (f < n).then_some(f))
@@ -130,6 +195,71 @@ impl Arvore {
             nos,
             raizes: if n > 0 { vec![0] } else { Vec::new() },
             binaria: true,
+            do_passo: false,
+        }
+    }
+
+    fn de_heap_do_passo(itens: &[Elemento]) -> Arvore {
+        // quantos o vetor tem: os que aparecem mais os que ficaram de fora
+        let total = itens
+            .iter()
+            .map(|e| match e.indice {
+                Some(i) if e.resto => i,
+                Some(i) => i + 1,
+                None => 0,
+            })
+            .max()
+            .unwrap_or(0);
+        let mut nos: Vec<No> = Vec::new();
+        let mut lugar: HashMap<usize, usize> = HashMap::new();
+        for e in itens.iter().filter(|e| !e.resto) {
+            let Some(i) = e.indice else { continue };
+            lugar.insert(i, nos.len());
+            nos.push(No {
+                el: e.clone(),
+                ..Default::default()
+            });
+        }
+        let abaixo = |i: usize| -> usize {
+            let (mut de, mut ate, mut n) = (i, i + 1, 0);
+            while de < total {
+                n += ate.min(total) - de;
+                (de, ate) = (2 * de + 1, 2 * ate + 1);
+            }
+            n
+        };
+        let mut postos: Vec<usize> = lugar.keys().copied().collect();
+        postos.sort_unstable();
+        for i in postos {
+            let mut filhos = Vec::new();
+            for f in [2 * i + 1, 2 * i + 2] {
+                filhos.push(match lugar.get(&f) {
+                    _ if f >= total => None,
+                    Some(&k) => {
+                        // pai e filho usados na mesma linha: a comparação ou a
+                        // troca aparece na ligação entre eles
+                        let juntos = nos[k].el.uso.min(nos[lugar[&i]].el.uso);
+                        if juntos >= Usado::Lida {
+                            nos[k].uso_ligacao = juntos;
+                        }
+                        Some(k)
+                    }
+                    None => {
+                        nos.push(No {
+                            el: Elemento::fora(abaixo(f)),
+                            ..Default::default()
+                        });
+                        Some(nos.len() - 1)
+                    }
+                });
+            }
+            nos[lugar[&i]].filhos = filhos;
+        }
+        Arvore {
+            raizes: lugar.get(&0).copied().into_iter().collect(),
+            nos,
+            binaria: true,
+            do_passo: true,
         }
     }
 
@@ -143,6 +273,7 @@ impl Arvore {
                     .get(i)
                     .cloned()
                     .unwrap_or_else(|| Elemento::novo(i.to_string())),
+                uso_ligacao: Usado::Nao,
                 filhos: Vec::new(),
             })
             .collect();
@@ -185,6 +316,7 @@ impl Arvore {
             nos,
             raizes,
             binaria: false,
+            do_passo: false,
         }
     }
 }
@@ -198,6 +330,52 @@ pub struct Aresta {
     pub marcas: Vec<usize>,
     /// Num grafo não dirigido, a aresta apareceu nos dois sentidos.
     pub dupla: bool,
+    pub uso: Usado,
+}
+
+/// Um nó de lista no painel do passo a passo.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct NoDeLista {
+    pub el: Elemento,
+    /// 0: a fila de cima, que tem a sequência que começa na cabeça. Os outros
+    /// (um nó recém-criado, um que acabou de sair) ficam embaixo, cada
+    /// sequência no seu andar.
+    pub andar: usize,
+    /// O `proximo` dele leva para a esquerda: a parte já invertida da lista.
+    pub virado: bool,
+    /// Não se chega nele a partir da cabeça.
+    pub fora: bool,
+}
+
+/// O que um nó de lista guarda numa ligação.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Seta {
+    pub de: usize,
+    /// O nó de chegada (`None`: nulo).
+    pub para: Option<usize>,
+    /// É o `anterior` da lista dupla.
+    pub anterior: bool,
+    pub uso: Usado,
+}
+
+/// O que só o painel do passo a passo sabe de uma lista ligada: todos os nós,
+/// na ordem do desenho, e cada ligação como está guardada.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Passeio {
+    pub nos: Vec<NoDeLista>,
+    pub setas: Vec<Seta>,
+}
+
+/// Um balde da tabela hash, como o painel do passo a passo o mostra.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Balde {
+    /// O número do balde, com as variáveis que o dizem.
+    pub indice: Elemento,
+    pub entradas: Vec<Elemento>,
+    /// O que o passo fez com ele, na sondagem (`2ª olhada`).
+    pub nota: String,
+    /// Aqui havia uma entrada que foi removida (a lápide).
+    pub apagada: bool,
 }
 
 /// O que um desenho mostra, conforme a forma.
@@ -215,6 +393,13 @@ pub enum Corpo {
         itens: Vec<Elemento>,
         deque: bool,
     },
+    /// Fila num vetor de tamanho fixo, com inteiros que dizem as pontas: cada
+    /// lugar na posição dele (só no painel).
+    Lugares {
+        itens: Vec<Elemento>,
+        /// Depois do último lugar vem o primeiro.
+        circular: bool,
+    },
     /// Fila circular: os lugares do vetor de capacidade fixa, a posição da
     /// frente e quantos lugares, a partir dela e dando a volta, estão ocupados.
     FilaCircular {
@@ -230,12 +415,23 @@ pub enum Corpo {
         /// Nome do campo do começo (`cabeça`) e do fim (`cauda`), se houver.
         inicio: String,
         fim: Option<(String, Option<usize>)>,
+        /// Fora do painel, vazio: a lista sai como está guardada.
+        passeio: Option<Passeio>,
     },
     Arvore(Arvore),
     /// Heap: desenhado como árvore e como vetor.
     Heap(Vec<Elemento>),
     /// Tabela hash: cada balde (o índice) com o que guarda (vazio: balde vazio).
     Hash(Vec<(Elemento, Vec<Elemento>)>),
+    /// Tabela hash do painel do passo a passo, com encadeamento ou aberta.
+    Baldes {
+        baldes: Vec<Balde>,
+        encadeada: bool,
+        /// As entradas são nós, e uma variável pode apontar para elas.
+        de_nos: bool,
+        /// Baldes que não couberam.
+        fora: usize,
+    },
     Grafo {
         vertices: Vec<Elemento>,
         arestas: Vec<Aresta>,
@@ -249,6 +445,8 @@ pub enum Corpo {
     Matriz(Vec<Vec<Elemento>>),
     /// Dicionário: pares chave e valor.
     Tabela(Vec<(Elemento, Elemento)>),
+    /// Objetos, registros, funções: um cartão para cada, ligados por setas.
+    Cartoes(cartoes::Cartoes),
 }
 
 /// Um desenho pronto para virar texto, SVG ou JSON.
@@ -265,6 +463,11 @@ pub struct Desenho {
     pub corpo: Corpo,
     /// Rótulos de destaque, na ordem das marcas e cores.
     pub legenda: Vec<Txt>,
+    /// Como o editor descobriu a forma, numa frase curta (vazia: a classe diz
+    /// com `@visualizar` ou o tipo não deixa dúvida).
+    pub porque: String,
+    /// Campos simples da estrutura que o desenho não mostra (`tamanho`).
+    pub campos: Vec<(Txt, String)>,
 }
 
 /// Os lugares ocupados de uma fila circular com `capacidade` lugares.

@@ -5,6 +5,7 @@
 
 use crate::regex::{Correspondencia, Regex};
 use gandr_semantica::Receptor;
+use gandr_vm::nativo::Vista;
 use gandr_vm::{ErroExec, Resultado, Valor, ValorNativo};
 use std::any::Any;
 use std::cell::RefCell;
@@ -43,6 +44,11 @@ pub(crate) fn como<T: 'static>(v: &Valor) -> Option<&T> {
         Valor::Nativo(n) => n.como_any().downcast_ref::<T>(),
         _ => None,
     }
+}
+
+/// O lógico como o programa o escreve.
+pub(crate) fn logico(b: bool) -> String {
+    if b { "verdadeiro" } else { "falso" }.to_string()
 }
 
 // ----- expressão regular ---------------------------------------------------------
@@ -116,6 +122,24 @@ impl ValorNativo for CorrespV {
             self.texto, self.inicio, self.fim
         )
     }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        let mut campos = vec![
+            ("texto", format!("{:?}", self.texto)),
+            ("inicio", self.inicio.to_string()),
+            ("fim", self.fim.to_string()),
+        ];
+        if self.grupos.len() > 1 {
+            let grupos: Vec<String> = self.grupos[1..]
+                .iter()
+                .map(|g| g.as_ref().map_or("nulo".into(), |t| format!("{t:?}")))
+                .collect();
+            campos.push(("grupos", grupos.join(", ")));
+        }
+        Some(Vista::Campos(campos))
+    }
     fn como_any(&self) -> &dyn Any {
         self
     }
@@ -154,6 +178,34 @@ impl ValorNativo for ArquivoV {
             e.caminho,
             if e.aberto { "" } else { " fechado" }
         )
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        let e = self.0.borrow();
+        let modo = match e.modo {
+            'l' => "ler",
+            'e' => "escrever",
+            _ => "acrescentar",
+        };
+        let mut campos = vec![
+            ("nome", format!("{:?}", e.caminho)),
+            ("modo", modo.to_string()),
+        ];
+        if !e.escreve {
+            // fechado, o conteúdo já foi solto
+            let lido = e.conteudo.get(..e.pos).unwrap_or_default();
+            if e.aberto {
+                let linhas = |t: &str| t.lines().count();
+                campos.push((
+                    "linhas lidas",
+                    format!("{} de {}", linhas(lido), linhas(&e.conteudo)),
+                ));
+            }
+        }
+        campos.push(("aberto", logico(e.aberto)));
+        Some(Vista::Campos(campos))
     }
     fn como_any(&self) -> &dyn Any {
         self
@@ -257,6 +309,19 @@ impl ValorNativo for CronometroV {
             crate::tempo::duracao_por_extenso((self.decorrido_us() / 1000) as i64),
             if rodando { ", rodando" } else { ", parado" }
         )
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        let rodando = self.0.borrow().inicio.is_some();
+        // rodando, o tempo muda a cada olhada: só o parado tem um número certo
+        let tempo = crate::tempo::duracao_por_extenso((self.decorrido_us() / 1000) as i64);
+        Some(Vista::Campos(if rodando {
+            vec![("rodando", logico(true))]
+        } else {
+            vec![("rodando", logico(false)), ("tempo", tempo)]
+        }))
     }
     fn como_any(&self) -> &dyn Any {
         self

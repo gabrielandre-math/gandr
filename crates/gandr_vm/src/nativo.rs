@@ -9,6 +9,38 @@ use std::any::Any;
 use std::cmp::Ordering;
 use std::fmt::Debug;
 
+/// Um valor da biblioteca como o passo a passo o desenha: o conteúdo de
+/// verdade (as linhas da tabela, os pontos da imagem) em vez do texto.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Vista {
+    /// Nome e valor de cada parte (`estado`, `corpo` de uma resposta).
+    Campos(Vec<(&'static str, String)>),
+    /// Uma tabela com cabeçalho: só o começo, e o tamanho inteiro à parte.
+    Tabela {
+        colunas: Vec<String>,
+        linhas: Vec<Vec<String>>,
+        total_linhas: usize,
+        total_colunas: usize,
+    },
+    /// Valores em sequência, com o nome deles (a coluna de onde a série saiu).
+    Valores {
+        nome: String,
+        itens: Vec<String>,
+        total: usize,
+    },
+    /// Uma imagem pronta para a página (`data:`), com o tamanho em pontos.
+    Imagem {
+        endereco: String,
+        largura: usize,
+        altura: usize,
+    },
+}
+
+/// Linhas e colunas de uma tabela, e valores de uma série, que uma [`Vista`] leva.
+pub const VISTA_LINHAS: usize = 8;
+pub const VISTA_COLUNAS: usize = 8;
+pub const VISTA_VALORES: usize = 60;
+
 pub trait ValorNativo: Debug {
     /// Código do receptor dos métodos deste valor.
     fn receptor(&self) -> u8;
@@ -30,6 +62,15 @@ pub trait ValorNativo: Debug {
         None
     }
     fn como_any(&self) -> &dyn Any;
+    /// O valor tem desenho próprio no passo a passo? Sem ele, o texto de
+    /// [`ValorNativo::exibir`] aparece numa casa (uma data, uma fração, uma cor).
+    fn tem_vista(&self) -> bool {
+        false
+    }
+    /// O desenho do valor, para quem respondeu sim a [`ValorNativo::tem_vista`].
+    fn vista(&self) -> Option<Vista> {
+        None
+    }
     /// Os itens que `para cada` percorre (as linhas de uma tabela, por
     /// exemplo), ou `None` se o valor não pode ser percorrido.
     fn itens(&self) -> Option<Vec<crate::Valor>> {

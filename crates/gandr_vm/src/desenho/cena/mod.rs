@@ -5,8 +5,21 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use super::disposicao::{camadas, circulo, dispor_arvore};
-use super::{cor, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento};
+mod arvores;
+mod cartoes;
+mod grafos;
+mod lineares;
+mod plano;
+mod tabelas;
+
+use arvores::*;
+use grafos::*;
+use lineares::*;
+use tabelas::*;
+
+use super::disposicao::{dispor_arvore, dispor_com_folga};
+use super::{cor, Aresta, Arvore, Balde, CorNo, Corpo, Desenho, Elemento, Passeio, Seta, Usado};
+use crate::Txt;
 
 // Cores do SVG solto (arquivo, `desenhar(v, formato: "svg")`), as do tema
 // claro. Cada peça leva também uma classe (`d-caixa`, `d-ativo`...): no editor
@@ -86,6 +99,8 @@ pub enum Peca {
         texto: String,
         marcas: Vec<usize>,
         cor: Option<CorNo>,
+        /// Tracejado: um nó que já aparece em outra parte do desenho.
+        livre: bool,
     },
     /// Linha por pontos; `seta` põe a ponta no fim e `seta_inicio` no começo.
     Linha {
@@ -126,6 +141,13 @@ pub struct Cena {
     /// mesma chave de um passo para o outro, para o editor animar a troca
     /// de lugar em vez de redesenhar.
     pub chaves: Vec<String>,
+    /// O que o passo fez com cada peça, na mesma ordem.
+    pub usos: Vec<Usado>,
+    /// Que variável ou campo aponta para que peça: o nome e a chave dela.
+    pub nomes: Vec<(String, String)>,
+    /// As chaves dos nós que fazem parte da lista ou da árvore; os outros
+    /// ainda não entraram ou já saíram.
+    pub ordem: Vec<String>,
     /// Rótulos de destaque com a cor de cada um.
     pub legenda: Vec<(String, &'static str)>,
 }
@@ -165,8 +187,13 @@ fn largura_celula(textos: &[&str]) -> f64 {
 struct Montagem {
     pecas: Vec<Peca>,
     chaves: Vec<String>,
+    usos: Vec<Usado>,
+    nomes: Vec<(String, String)>,
+    ordem: Vec<String>,
     /// A chave da próxima peça (vazia: uma chave pela posição na lista).
     chave: String,
+    /// O uso da próxima peça.
+    uso: Usado,
     max_x: f64,
     max_y: f64,
 }
@@ -198,7 +225,14 @@ impl Montagem {
         self
     }
 
+    /// Põe o uso da próxima peça.
+    fn u(&mut self, uso: Usado) -> &mut Self {
+        self.uso = uso;
+        self
+    }
+
     fn empurrar(&mut self, p: Peca) {
+        self.usos.push(std::mem::take(&mut self.uso));
         let c = std::mem::take(&mut self.chave);
         self.chaves.push(if c.is_empty() {
             format!("p{}", self.pecas.len())
@@ -220,6 +254,7 @@ impl Montagem {
     #[allow(clippy::too_many_arguments)]
     fn caixa_tipo(&mut self, x: f64, y: f64, l: f64, a: f64, el: &Elemento, tipo: TipoCaixa) {
         self.ocupar(x + l, y + a);
+        self.uso = el.uso;
         self.empurrar(Peca::Caixa {
             x,
             y,
@@ -257,6 +292,7 @@ impl Montagem {
 
     fn circulo(&mut self, cx: f64, cy: f64, r: f64, el: &Elemento) {
         self.ocupar(cx + r, cy + r);
+        self.uso = el.uso;
         self.empurrar(Peca::Circulo {
             cx,
             cy,
@@ -264,6 +300,7 @@ impl Montagem {
             texto: el.texto.clone(),
             marcas: el.marcas.clone(),
             cor: el.cor,
+            livre: el.livre,
         });
     }
 
@@ -329,8 +366,13 @@ pub fn montar(d: &Desenho) -> Cena {
         Corpo::Vetor { itens, indices } => {
             vetor(&mut m, x, y, itens, &chaves_de("", itens), *indices, "");
         }
+        Corpo::Pilha(itens) if itens.iter().any(do_passo) => pilha_do_passo(&mut m, x, y, itens),
         Corpo::Pilha(itens) => pilha(&mut m, x, y, itens),
+        Corpo::Fila { itens, .. } if itens.iter().any(do_passo) => {
+            fila_do_passo(&mut m, x, y, itens);
+        }
         Corpo::Fila { itens, deque } => fila(&mut m, x, y, itens, *deque),
+        Corpo::Lugares { itens, circular } => lugares(&mut m, x, y, itens, *circular),
         Corpo::FilaCircular {
             itens,
             inicio,
@@ -342,10 +384,20 @@ pub fn montar(d: &Desenho) -> Cena {
             volta,
             inicio,
             fim,
-        } => lista(&mut m, x, y, nos, *dupla, *volta, inicio, fim.as_ref()),
+            passeio,
+        } => match passeio {
+            Some(p) => lista_do_passo(&mut m, x, y, *dupla, p),
+            None => lista(&mut m, x, y, nos, *dupla, *volta, inicio, fim.as_ref()),
+        },
         Corpo::Arvore(a) => {
             let chaves = chaves_de("a", a.nos.iter().map(|n| &n.el));
             arvore(&mut m, x, y, a, &chaves, "árvore vazia");
+        }
+        Corpo::Heap(itens) if itens.iter().any(do_passo) => {
+            let a = Arvore::de_heap(itens);
+            let chaves = chaves_de("h", a.nos.iter().map(|n| &n.el));
+            let h = arvore(&mut m, x, y, &a, &chaves, "heap vazio");
+            vetor_do_heap(&mut m, x, y + h, itens);
         }
         Corpo::Heap(itens) => {
             let chaves = chaves_de("h", itens);
@@ -353,32 +405,22 @@ pub fn montar(d: &Desenho) -> Cena {
             let chaves = chaves_de("hv", itens);
             vetor(&mut m, x, y + h + 24.0, itens, &chaves, true, "hv");
         }
-        Corpo::Hash(baldes) => hash(&mut m, x, y, baldes),
+        Corpo::Hash(bs) => hash(&mut m, x, y, bs),
+        Corpo::Baldes {
+            baldes: bs,
+            encadeada,
+            de_nos,
+            fora,
+        } => baldes(&mut m, x, y, bs, (*encadeada, *de_nos), *fora),
         Corpo::Grafo {
             vertices,
             arestas,
             dirigido,
         } => grafo(&mut m, x, y, vertices, arestas, *dirigido),
-        Corpo::UniaoBusca { pai, itens } => {
-            // Cada item tem seu lugar fixo: a chave é o índice.
-            let chaves: Vec<String> = (0..pai.len()).map(|i| format!("u{i}")).collect();
-            let h = arvore(&mut m, x, y, &Arvore::de_pais(pai, itens), &chaves, "vazio");
-            let valores: Vec<Elemento> = pai
-                .iter()
-                .zip(itens)
-                .map(|(p, e)| Elemento {
-                    texto: p.to_string(),
-                    marcas: e.marcas.clone(),
-                    ..Default::default()
-                })
-                .collect();
-            m.k("rotulo-pai")
-                .texto(x, y + h + 30.0, "pai", "start", true);
-            let chaves: Vec<String> = (0..valores.len()).map(|i| format!("up{i}")).collect();
-            vetor(&mut m, x, y + h + 38.0, &valores, &chaves, true, "up");
-        }
+        Corpo::UniaoBusca { pai, itens } => floresta(&mut m, x, y, pai, itens),
         Corpo::Matriz(linhas) => matriz(&mut m, x, y, linhas),
         Corpo::Tabela(pares) => tabela(&mut m, x, y, pares),
+        Corpo::Cartoes(c) => cartoes::cartoes(&mut m, x, y, c),
     }
     let mut legenda = Vec::new();
     if !d.legenda.is_empty() {
@@ -404,8 +446,16 @@ pub fn montar(d: &Desenho) -> Cena {
         altura: (m.max_y + MARGEM).ceil(),
         pecas: m.pecas,
         chaves,
+        usos: m.usos,
+        nomes: m.nomes,
+        ordem: m.ordem,
         legenda,
     }
+}
+
+/// O item veio do painel do passo a passo, com a posição ou os nomes dele?
+fn do_passo(e: &Elemento) -> bool {
+    e.indice.is_some() || !e.nomes.is_empty() || e.livre
 }
 
 /// As chaves dos elementos pela ordem em que aparecem (veja [`Ocorrencias`]).
@@ -429,602 +479,6 @@ fn unicas(chaves: &mut [String]) {
 fn vazio(m: &mut Montagem, x: f64, y: f64, t: &str) {
     m.k("vazio")
         .texto(x, y + 20.0, &format!("({t})"), "start", false);
-}
-
-/// Células lado a lado; devolve a altura usada. `chaves` tem uma por item;
-/// os índices embaixo ficam no lugar (`<prefixo>i<n>`).
-fn vetor(
-    m: &mut Montagem,
-    x: f64,
-    y: f64,
-    itens: &[Elemento],
-    chaves: &[String],
-    indices: bool,
-    prefixo: &str,
-) -> f64 {
-    if itens.is_empty() {
-        vazio(m, x, y, "vazio");
-        return ALTURA;
-    }
-    let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
-    let w = largura_celula(&textos);
-    for (i, e) in itens.iter().enumerate() {
-        let cx = x + i as f64 * (w + VAO_VETOR);
-        m.k(chaves[i].clone()).caixa(cx, y, w, ALTURA, e);
-        if indices && !e.resto {
-            m.k(format!("{prefixo}i{i}")).texto(
-                cx + w / 2.0,
-                y + ALTURA + 14.0,
-                &i.to_string(),
-                "middle",
-                true,
-            );
-        }
-    }
-    ALTURA + if indices { 18.0 } else { 0.0 }
-}
-
-fn pilha(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento]) {
-    if itens.is_empty() {
-        vazio(m, x, y, "pilha vazia");
-        return;
-    }
-    // Contadas da base para o topo: empilhar não muda a chave das de baixo.
-    let chaves = chaves_de("", itens);
-    let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
-    let w = largura_celula(&textos).max(56.0);
-    let passo = ALTURA + VAO;
-    let n = itens.len() as f64;
-    // O copo, aberto em cima, como a pilha do site.
-    m.k("moldura")
-        .moldura(x, y, w + 2.0 * FOLGA, n * passo - VAO + 2.0 * FOLGA, "cima");
-    for (k, (e, c)) in itens.iter().zip(&chaves).rev().enumerate() {
-        let tipo = if k == 0 {
-            TipoCaixa::Ativo
-        } else {
-            TipoCaixa::Valor
-        };
-        m.k(c.clone())
-            .caixa_tipo(x + FOLGA, y + FOLGA + k as f64 * passo, w, ALTURA, e, tipo);
-    }
-    let meio = y + FOLGA + ALTURA / 2.0;
-    m.k("topo").rotulo(
-        x + w + 2.0 * FOLGA + 14.0,
-        meio + 4.5,
-        "\u{2190} topo",
-        "start",
-    );
-}
-
-/// Os rótulos embaixo de uma fila (`↑` e o nome), juntando os que caem na
-/// mesma célula. `marcas` traz o centro da célula, o nome e a chave.
-fn rotulos_embaixo(m: &mut Montagem, base: f64, marcas: &[(f64, String, &str)]) {
-    for (cx, nome, chave) in marcas {
-        m.k(format!("{chave}.l"))
-            .rotulo(*cx, base + 14.0, "\u{2191}", "middle");
-        m.k(chave.to_string())
-            .rotulo(*cx, base + 30.0, nome, "middle");
-    }
-}
-
-fn fila(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento], deque: bool) {
-    if itens.is_empty() {
-        vazio(m, x, y, if deque { "deque vazia" } else { "fila vazia" });
-        return;
-    }
-    let chaves = chaves_de("", itens);
-    let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
-    let w = largura_celula(&textos).max(44.0);
-    let passo = w + VAO;
-    let n = itens.len();
-    // O tubo: as linhas de cima e de baixo, abertas nas pontas.
-    m.k("moldura").moldura(
-        x,
-        y,
-        n as f64 * passo - VAO + 2.0 * FOLGA,
-        ALTURA + 2.0 * FOLGA,
-        "lados",
-    );
-    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
-        // Na fila, quem sai primeiro fica em evidência.
-        let tipo = if !deque && i == 0 {
-            TipoCaixa::Ativo
-        } else {
-            TipoCaixa::Valor
-        };
-        m.k(c.clone())
-            .caixa_tipo(x + FOLGA + i as f64 * passo, y + FOLGA, w, ALTURA, e, tipo);
-    }
-    let (a, b) = if deque {
-        ("inicio", "fim")
-    } else {
-        ("frente", "fim")
-    };
-    let centro = |i: usize| x + FOLGA + i as f64 * passo + w / 2.0;
-    let base = y + ALTURA + 2.0 * FOLGA;
-    if n == 1 {
-        rotulos_embaixo(m, base, &[(centro(0), format!("{a}, {b}"), "frente")]);
-    } else {
-        rotulos_embaixo(
-            m,
-            base,
-            &[
-                (centro(0), a.to_string(), "frente"),
-                (centro(n - 1), b.to_string(), "fim"),
-            ],
-        );
-    }
-}
-
-/// Fila circular: os lugares fixos do vetor, com os índices, os livres
-/// tracejados, a frente em evidência e uma seta de volta do último lugar
-/// para o primeiro.
-fn fila_circular(
-    m: &mut Montagem,
-    x: f64,
-    y: f64,
-    itens: &[Elemento],
-    inicio: usize,
-    quantidade: usize,
-) {
-    if itens.is_empty() {
-        vazio(m, x, y, "fila circular sem lugares");
-        return;
-    }
-    let cap = itens.len();
-    let ocupado = super::ocupados(cap, inicio, quantidade);
-    let frente = inicio % cap;
-    let ultimo = (cap - 1).to_string();
-    let mut textos: Vec<&str> = itens
-        .iter()
-        .zip(&ocupado)
-        .filter(|(_, &o)| o)
-        .map(|(e, _)| e.texto.as_str())
-        .collect();
-    textos.push(&ultimo);
-    let w = largura_celula(&textos).max(44.0);
-    let passo = w + VAO;
-    let topo = y + 26.0;
-    let centro = |i: usize| x + i as f64 * passo + w / 2.0;
-    if cap > 1 {
-        let alto = topo - 16.0;
-        m.k("volta").linha(
-            vec![
-                (centro(cap - 1), topo - 3.0),
-                (centro(cap - 1), alto),
-                (centro(0), alto),
-                (centro(0), topo - 3.0),
-            ],
-            true,
-            false,
-            Vec::new(),
-        );
-        m.k("volta.t");
-        etiqueta(m, (centro(0) + centro(cap - 1)) / 2.0, alto, "volta ao 0");
-    }
-    for (i, e) in itens.iter().enumerate() {
-        let (el, tipo) = if !ocupado[i] {
-            (
-                Elemento {
-                    marcas: e.marcas.clone(),
-                    ..Default::default()
-                },
-                TipoCaixa::Livre,
-            )
-        } else if i == frente {
-            (e.clone(), TipoCaixa::Ativo)
-        } else {
-            (e.clone(), TipoCaixa::Valor)
-        };
-        // Cada lugar tem posição fixa: a chave é o índice.
-        m.k(format!("c{i}"))
-            .caixa_tipo(x + i as f64 * passo, topo, w, ALTURA, &el, tipo);
-        m.k(format!("ci{i}")).texto(
-            centro(i),
-            topo + ALTURA + 15.0,
-            &i.to_string(),
-            "middle",
-            true,
-        );
-    }
-    let base = topo + ALTURA + 20.0;
-    let mut marcas = vec![(centro(frente), "frente".to_string(), "frente")];
-    if quantidade > 0 {
-        let fim = (inicio + quantidade.min(cap) - 1) % cap;
-        if fim == frente {
-            marcas[0].1 = "frente, fim".to_string();
-        } else {
-            marcas.push((centro(fim), "fim".to_string(), "fim"));
-        }
-    }
-    rotulos_embaixo(m, base, &marcas);
-}
-
-#[allow(clippy::too_many_arguments)]
-fn lista(
-    m: &mut Montagem,
-    x: f64,
-    y: f64,
-    nos: &[Elemento],
-    dupla: bool,
-    volta: Option<usize>,
-    inicio: &str,
-    fim: Option<&(String, Option<usize>)>,
-) {
-    let topo = y + 40.0;
-    if nos.is_empty() {
-        m.k("vazio")
-            .texto(x, y + 20.0, &format!("{inicio} → nulo"), "start", false);
-        return;
-    }
-    let chaves = chaves_de("l", nos);
-    let ponteiro = 18.0;
-    let vao = 40.0;
-    let mut cx = x + if dupla { 50.0 } else { 0.0 };
-    if dupla {
-        m.k("nulo-antes")
-            .texto(x, topo + ALTURA / 2.0 + 4.0, "nulo", "start", true);
-        m.k("nulo-antes.l").linha(
-            vec![
-                (cx + 4.0, topo + ALTURA / 2.0),
-                (x + 30.0, topo + ALTURA / 2.0),
-            ],
-            true,
-            false,
-            Vec::new(),
-        );
-    }
-    let mut caixas: Vec<(f64, f64)> = Vec::new();
-    for e in nos {
-        let w = largura_celula(&[&e.texto]);
-        caixas.push((cx, w));
-        cx += w + EMENDA + ponteiro + vao;
-    }
-    for (i, e) in nos.iter().enumerate() {
-        let c = &chaves[i];
-        let (bx, w) = caixas[i];
-        m.k(c.clone()).caixa(bx, topo, w, ALTURA, e);
-        m.k(format!("{c}.p"))
-            .ponteiro(bx + w + EMENDA, topo, ponteiro, ALTURA);
-        let pc = bx + w + EMENDA + ponteiro / 2.0;
-        let meio = topo + ALTURA / 2.0;
-        if i + 1 < nos.len() {
-            let alvo = caixas[i + 1].0;
-            let seguinte = &chaves[i + 1];
-            if dupla {
-                m.k(format!("{c}>{seguinte}")).linha(
-                    vec![(pc, meio - 6.0), (alvo, meio - 6.0)],
-                    true,
-                    false,
-                    Vec::new(),
-                );
-                m.k(format!("{seguinte}>{c}")).linha(
-                    vec![
-                        (alvo + 4.0, meio + 6.0),
-                        (bx + w + EMENDA + ponteiro, meio + 6.0),
-                    ],
-                    true,
-                    false,
-                    Vec::new(),
-                );
-            } else {
-                m.k(format!("{c}>{seguinte}")).linha(
-                    vec![(pc, meio), (alvo, meio)],
-                    true,
-                    false,
-                    Vec::new(),
-                );
-            }
-        } else if let Some(a) = volta {
-            let (ax, aw) = caixas[a];
-            let baixo = topo + ALTURA + 22.0;
-            m.k(format!("{c}>{}", chaves[a])).linha(
-                vec![
-                    (pc, meio),
-                    (pc + 24.0, meio),
-                    (pc + 24.0, baixo),
-                    (ax + aw / 2.0, baixo),
-                    (ax + aw / 2.0, topo + ALTURA),
-                ],
-                true,
-                false,
-                Vec::new(),
-            );
-        } else {
-            m.k("nulo-depois.l").linha(
-                vec![(pc, meio), (pc + 30.0, meio)],
-                true,
-                false,
-                Vec::new(),
-            );
-            m.k("nulo-depois")
-                .texto(pc + 34.0, meio + 4.0, "nulo", "start", true);
-        }
-        let mut nomes = Vec::new();
-        if i == 0 {
-            nomes.push(inicio.to_string());
-        }
-        if let Some((nome, Some(f))) = fim {
-            if *f == i {
-                nomes.push(nome.clone());
-            }
-        }
-        if !nomes.is_empty() {
-            let meio_caixa = bx + w / 2.0;
-            let nome = nomes.join(", ");
-            m.k(format!("nome:{nome}"))
-                .rotulo(meio_caixa, y + 10.0, &nome, "middle");
-            m.k(format!("nome:{nome}.l")).linha(
-                vec![(meio_caixa, y + 16.0), (meio_caixa, topo - 2.0)],
-                true,
-                false,
-                Vec::new(),
-            );
-        }
-    }
-}
-
-/// Árvore (ou floresta) com círculos; devolve a altura usada. `chaves` tem
-/// uma por nó de `a.nos`.
-fn arvore(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[String], vazia: &str) -> f64 {
-    if a.raizes.is_empty() {
-        vazio(m, x, y, vazia);
-        return ALTURA;
-    }
-    let raio = |i: usize| -> f64 {
-        (largura_valor(&a.nos[i].el.texto) / 2.0 + 9.0)
-            .max(16.0)
-            .round()
-    };
-    let larg = |i: usize| (2.0 * raio(i)) as i64;
-    let p = dispor_arvore(a, &larg, 14, 32);
-    // um valor comprido faz um círculo grande: os níveis se afastam para nada encostar nem sair do quadro
-    let maior = (0..a.nos.len()).map(raio).fold(18.0, f64::max);
-    let entre = (2.0 * maior + 24.0).max(64.0);
-    let nivel_y = |n: usize| y + maior + n as f64 * entre;
-    let alcancado: Vec<bool> = (0..a.nos.len())
-        .map(|i| a.raizes.contains(&i) || p.pai[i].is_some())
-        .collect();
-    for i in (0..a.nos.len()).filter(|&i| alcancado[i]) {
-        if let Some(pai) = p.pai[i] {
-            let (x0, y0) = (x + p.x[pai] as f64, nivel_y(p.nivel[pai]));
-            let (x1, y1) = (x + p.x[i] as f64, nivel_y(p.nivel[i]));
-            let (a0, a1) = encurtar((x0, y0), (x1, y1), raio(pai), raio(i));
-            m.k(format!("{}>{}", chaves[pai], chaves[i])).linha(
-                vec![a0, a1],
-                false,
-                false,
-                Vec::new(),
-            );
-        }
-    }
-    for i in (0..a.nos.len()).filter(|&i| alcancado[i]) {
-        let (cx, cy) = (x + p.x[i] as f64, nivel_y(p.nivel[i]));
-        let r = raio(i);
-        m.k(chaves[i].clone()).circulo(cx, cy, r, &a.nos[i].el);
-        if a.nos[i].el.cor.is_none() {
-            if let Some(rot) = &a.nos[i].el.rotulo {
-                m.k(format!("{}.r", chaves[i])).texto(
-                    cx + r * 0.75,
-                    cy - r * 0.75,
-                    rot,
-                    "start",
-                    true,
-                );
-            }
-        }
-    }
-    (p.niveis as f64 - 1.0) * entre + 2.0 * maior + 18.0
-}
-
-/// Os pontos de uma linha entre dois círculos, sem entrar neles.
-fn encurtar(a: (f64, f64), b: (f64, f64), ra: f64, rb: f64) -> ((f64, f64), (f64, f64)) {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let d = (dx * dx + dy * dy).sqrt().max(0.001);
-    let (ux, uy) = (dx / d, dy / d);
-    (
-        (a.0 + ux * ra, a.1 + uy * ra),
-        (b.0 - ux * rb, b.1 - uy * rb),
-    )
-}
-
-fn hash(m: &mut Montagem, x: f64, y: f64, baldes: &[(Elemento, Vec<Elemento>)]) {
-    if baldes.is_empty() {
-        vazio(m, x, y, "sem baldes");
-        return;
-    }
-    // As entradas contam pela tabela toda: quando a tabela cresce, cada uma
-    // muda de balde levando a mesma chave.
-    let mut o = Ocorrencias::default();
-    let indices: Vec<&str> = baldes.iter().map(|(i, _)| i.texto.as_str()).collect();
-    let wi = largura_celula(&indices);
-    for (k, (i, entradas)) in baldes.iter().enumerate() {
-        let by = y + k as f64 * (ALTURA + 8.0);
-        m.k(format!("b{k}")).caixa(x, by, wi, ALTURA, i);
-        let meio = by + ALTURA / 2.0;
-        if entradas.is_empty() {
-            m.k(format!("b{k}.vazio"))
-                .texto(x + wi + 12.0, meio + 4.0, "∅", "start", false);
-            continue;
-        }
-        let mut cx = x + wi;
-        for e in entradas {
-            let c = o.chave("e", e);
-            let w = largura_celula(&[&e.texto]);
-            m.k(format!("{c}.l")).linha(
-                vec![(cx, meio), (cx + 26.0, meio)],
-                true,
-                false,
-                Vec::new(),
-            );
-            m.k(c).caixa(cx + 26.0, by, w, ALTURA, e);
-            cx += 26.0 + w;
-        }
-    }
-}
-
-fn grafo(
-    m: &mut Montagem,
-    x: f64,
-    y: f64,
-    vertices: &[Elemento],
-    arestas: &[Aresta],
-    dirigido: bool,
-) {
-    if vertices.is_empty() {
-        vazio(m, x, y, "grafo vazio");
-        return;
-    }
-    let chaves = chaves_de("g", vertices);
-    let n = vertices.len();
-    let raio = |i: usize| -> f64 {
-        (largura_valor(&vertices[i].texto) / 2.0 + 9.0)
-            .max(18.0)
-            .round()
-    };
-    let rmax = (0..n).map(raio).fold(0.0, f64::max);
-    let ligacoes: Vec<(usize, usize)> = arestas.iter().map(|a| (a.de, a.para)).collect();
-    let por_camadas = if dirigido {
-        camadas(n, &ligacoes)
-    } else {
-        None
-    };
-    let posicoes: Vec<(f64, f64)> = match por_camadas {
-        Some(c) if n > 1 => {
-            let largura_camada = c.iter().map(|(_, p)| p + 1).max().unwrap_or(1);
-            let passo = 2.0 * rmax + 40.0;
-            let mut por: Vec<usize> = vec![0; c.iter().map(|(k, _)| k + 1).max().unwrap_or(1)];
-            for (k, _) in &c {
-                por[*k] += 1;
-            }
-            c.iter()
-                .map(|(k, p)| {
-                    let deslocar = (largura_camada - por[*k]) as f64 * passo / 2.0;
-                    (
-                        x + rmax + deslocar + *p as f64 * passo,
-                        y + rmax + 6.0 + *k as f64 * (2.0 * rmax + 50.0),
-                    )
-                })
-                .collect()
-        }
-        _ if n == 1 => vec![(x + rmax, y + rmax + 6.0)],
-        _ => {
-            let r = ((2.0 * rmax + 34.0) * n as f64 / (2.0 * std::f64::consts::PI)).max(60.0);
-            circulo(n, x + r + rmax, y + r + rmax + 6.0, r)
-        }
-    };
-    for a in arestas {
-        let (pa, pb) = (posicoes[a.de], posicoes[a.para]);
-        let c = format!("{}>{}", chaves[a.de], chaves[a.para]);
-        if a.de == a.para {
-            let (cx, cy) = pa;
-            let r = raio(a.de);
-            m.k(c.clone()).linha(
-                vec![
-                    (cx - r * 0.5, cy - r * 0.85),
-                    (cx - r * 0.7, cy - r - 22.0),
-                    (cx + r * 0.7, cy - r - 22.0),
-                    (cx + r * 0.5, cy - r * 0.85),
-                ],
-                dirigido,
-                false,
-                a.marcas.clone(),
-            );
-            if let Some(p) = &a.peso {
-                m.k(format!("{c}.w"));
-                etiqueta(m, cx, cy - r - 22.0, p);
-            }
-            continue;
-        }
-        // Duas arestas opostas num grafo dirigido não se sobrepõem.
-        let oposta = dirigido && arestas.iter().any(|b| b.de == a.para && b.para == a.de);
-        let (mut a0, mut a1) = encurtar(pa, pb, raio(a.de), raio(a.para));
-        if oposta {
-            let (dx, dy) = (pb.0 - pa.0, pb.1 - pa.1);
-            let d = (dx * dx + dy * dy).sqrt().max(0.001);
-            let (nx, ny) = (-dy / d * 5.0, dx / d * 5.0);
-            a0 = (a0.0 + nx, a0.1 + ny);
-            a1 = (a1.0 + nx, a1.1 + ny);
-        }
-        m.k(c.clone())
-            .linha(vec![a0, a1], dirigido, false, a.marcas.clone());
-        if let Some(p) = &a.peso {
-            m.k(format!("{c}.w"));
-            etiqueta(m, (a0.0 + a1.0) / 2.0, (a0.1 + a1.1) / 2.0, p);
-        }
-    }
-    for (i, v) in vertices.iter().enumerate() {
-        m.k(chaves[i].clone())
-            .circulo(posicoes[i].0, posicoes[i].1, raio(i), v);
-    }
-}
-
-fn etiqueta(m: &mut Montagem, cx: f64, cy: f64, t: &str) {
-    let w = largura_texto(t, 11.0) + 8.0;
-    m.empurrar(Peca::Caixa {
-        x: cx - w / 2.0,
-        y: cy - 8.0,
-        largura: w,
-        altura: 16.0,
-        texto: t.to_string(),
-        marcas: Vec::new(),
-        tipo: TipoCaixa::Etiqueta,
-    });
-}
-
-fn matriz(m: &mut Montagem, x: f64, y: f64, linhas: &[Vec<Elemento>]) {
-    if linhas.is_empty() {
-        vazio(m, x, y, "matriz vazia");
-        return;
-    }
-    let colunas = linhas.iter().map(|l| l.len()).max().unwrap_or(0);
-    let textos: Vec<&str> = linhas.iter().flatten().map(|e| e.texto.as_str()).collect();
-    let w = largura_celula(&textos);
-    let x0 = x + 24.0;
-    let y0 = y + 18.0;
-    let pw = w + VAO_VETOR;
-    let pa = ALTURA + VAO_VETOR;
-    for j in 0..colunas {
-        m.k(format!("mc{j}")).texto(
-            x0 + j as f64 * pw + w / 2.0,
-            y + 10.0,
-            &j.to_string(),
-            "middle",
-            true,
-        );
-    }
-    for (i, l) in linhas.iter().enumerate() {
-        let ly = y0 + i as f64 * pa;
-        m.k(format!("ml{i}")).texto(
-            x + 16.0,
-            ly + ALTURA / 2.0 + 4.0,
-            &i.to_string(),
-            "end",
-            true,
-        );
-        for j in 0..colunas {
-            let el = l.get(j).cloned().unwrap_or_default();
-            m.k(format!("m{i},{j}"))
-                .caixa(x0 + j as f64 * pw, ly, w, ALTURA, &el);
-        }
-    }
-}
-
-fn tabela(m: &mut Montagem, x: f64, y: f64, pares: &[(Elemento, Elemento)]) {
-    if pares.is_empty() {
-        vazio(m, x, y, "dicionário vazio");
-        return;
-    }
-    let chaves = chaves_de("k", pares.iter().map(|(k, _)| k));
-    let ks: Vec<&str> = pares.iter().map(|(k, _)| k.texto.as_str()).collect();
-    let vs: Vec<&str> = pares.iter().map(|(_, v)| v.texto.as_str()).collect();
-    let (wk, wv) = (largura_celula(&ks), largura_celula(&vs));
-    for (i, (k, v)) in pares.iter().enumerate() {
-        let ly = y + i as f64 * (ALTURA + VAO_VETOR);
-        m.k(chaves[i].clone()).caixa(x, ly, wk, ALTURA, k);
-        m.k(format!("{}.v", chaves[i]))
-            .caixa(x + wk + EMENDA, ly, wv, ALTURA, v);
-    }
 }
 
 // ----- SVG ----------------------------------------------------------------------------
@@ -1244,6 +698,7 @@ impl Cena {
                     texto,
                     marcas,
                     cor: c,
+                    ..
                 } => {
                     let destaque = marcas.last().map(|&i| cor(i));
                     let (classe, fundo, borda, largura) = match (c, destaque) {
@@ -1366,6 +821,8 @@ mod testes {
             inferida: false,
             corpo,
             legenda: Vec::new(),
+            porque: String::new(),
+            campos: Vec::new(),
         }
     }
 
@@ -1437,21 +894,23 @@ mod testes {
             peso: Some("4".into()),
             marcas: Vec::new(),
             dupla: false,
+            uso: Usado::Nao,
         }];
         let c = montar(&desenho(Corpo::Grafo {
             vertices: vs,
             arestas: a,
             dirigido: true,
         }));
-        let ys: Vec<f64> = c
+        // da esquerda para a direita, na ordem das ligações
+        let xs: Vec<f64> = c
             .pecas
             .iter()
             .filter_map(|p| match p {
-                Peca::Circulo { cy, .. } => Some(*cy),
+                Peca::Circulo { cx, .. } => Some(*cx),
                 _ => None,
             })
             .collect();
-        assert!(ys[1] > ys[0]);
+        assert!(xs[1] > xs[0]);
         assert!(c.em_svg().contains("marker-end"));
     }
 
@@ -1501,6 +960,7 @@ mod testes {
             volta: None,
             inicio: "início".into(),
             fim: None,
+            passeio: None,
         }));
         assert!(c.chaves.contains(&"o12".to_string()));
         assert!(c.chaves.contains(&"o12~1".to_string()));
@@ -1533,6 +993,7 @@ mod testes {
     #[test]
     fn arvore_com_valor_comprido_cabe_no_quadro() {
         let no = |t: &str, filhos: Vec<Option<usize>>| crate::desenho::No {
+            uso_ligacao: Usado::Nao,
             el: Elemento::novo(t),
             filhos,
         };
@@ -1543,6 +1004,7 @@ mod testes {
             ],
             raizes: vec![0],
             binaria: true,
+            do_passo: false,
         }))
         .em_svg();
         let numero = |trecho: &str, nome: &str| -> f64 {
