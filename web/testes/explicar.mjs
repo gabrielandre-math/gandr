@@ -248,7 +248,7 @@ try {
     await clicar('#btPedirExplicacao');
     await ate(`(j, d) => !!d.querySelector('.explicar-do-marco .explicar-texto')`, 'a explicação de cada marco');
     await irAoMarco(2);
-    await no(`(j, d) => d.querySelector('.explicar-conteudo').scrollTo(0, 0)`);
+    await no(`(j, d) => { d.querySelector('.palco').focus(); d.querySelector('.explicar-conteudo').scrollTo(0, 0); }`);
     await esperar(500);
     await nav.foto('explicar-computador-marcos');
 
@@ -374,11 +374,11 @@ try {
     await nav.foto('explicar-telefone-marcos');
     await clicar('#aba-passo');
     const l = await lugar();
-    confere(l.painel[1] + l.painel[3] === l.tela[1] && l.painel[1] >= l.tela[1] * 0.38 && l.cena[1] > l.tela[1] * 0.55, 'meia altura, com a cena à vista em cima', l);
+    confere(l.painel[1] + l.painel[3] === l.tela[1] && l.painel[1] >= l.tela[1] * 0.5 && l.cena[1] > l.tela[1] * 0.55, 'meia altura, com a cena à vista em cima', l);
     const antes = await texto('.explicar-onde span');
     await clicar('[aria-label="Próximo passo"]');
     await ate(`(j, d, a) => d.querySelector('.explicar-onde span').textContent !== a`, 'andar um passo pela folha', 8000, antes);
-    await esperar(900);
+    for (let k = 0; k < 30 && !/Sim\./.test(await texto('.explicar-frase')); k++) await avancar();
     await clicar('#btPedirExplicacao');
     await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação no telefone');
     await esperar(500);
@@ -404,6 +404,21 @@ try {
     await esperar(200);
     await nav.foto('explicar-telefone-sem-ia');
     // sem IA, no app
+  });
+
+  await cenario('telas do meio', async () => {
+    for (const [w, h, onde] of [[1280, 740, 'lado'], [1000, 740, 'folha']]) {
+      await nav.tamanho(w, h);
+      await abrir({ pref: COM_IA });
+      await clicar('#btExplicarCena');
+      await ate(`(j, d) => !!d.querySelector('.explicar.aberto')`, 'o painel abrir');
+      await esperar(500);
+      const l = await lugar();
+      const fora = await no(`(j, d) => { const p = d.querySelector('.palco').getBoundingClientRect(); return [...d.querySelectorAll('.palco-topo button, .palco-controles button')].filter((x) => x.offsetParent).map((x) => [x.textContent || x.getAttribute('aria-label'), x.getBoundingClientRect()]).filter(([, r]) => r.right > p.right + 1 || r.left < p.left - 1).map(([n]) => n); }`);
+      confere(await tem(`.explicar.${onde}`) && l.cena[0] >= 850 && !fora.length, `${w} por ${h}: o painel em ${onde}, e os controles cabem no que sobra`, [l, fora]);
+      await nav.foto(`meio-${w}`);
+    }
+    await nav.tamanho(1440, 900);
   });
 
   await cenario('fora do editor não aparece', async () => {

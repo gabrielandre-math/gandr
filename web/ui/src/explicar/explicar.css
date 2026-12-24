@@ -41,10 +41,10 @@
 /* a cabeça: as duas abas com o traço que desliza */
 .explicar-cabeca { flex: none; display: flex; align-items: center; gap: 2px; height: 56px; padding: 0 10px 0 20px; border-bottom: 1px solid var(--borda); }
 .explicar-abas { flex: 1; display: flex; gap: 18px; align-self: stretch; }
-.explicar-abas button { position: relative; padding: 0 6px; margin: 0 -6px; border: 0; background: none; color: var(--fraca); font-weight: 550; white-space: nowrap; }
+.explicar-abas button { position: relative; padding: 0 8px; margin: 0 -8px; border: 0; background: none; color: var(--fraca); font-weight: 550; white-space: nowrap; }
 .explicar-abas button[aria-selected='true'], .explicar-abas button:hover { color: var(--tinta); }
-.explicar-abas button:focus-visible { outline-offset: -7px; border-radius: 14px; }
-.explicar-abas i { position: absolute; left: 6px; right: 6px; bottom: -1px; height: 2px; background: var(--tinta); }
+.explicar-abas button:focus-visible { outline-offset: -6px; border-radius: 14px; }
+.explicar-abas i { position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: var(--tinta); }
 .explicar-abas button:active:enabled { transform: none; }
 .explicar-conteudo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 22px; scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
 
@@ -150,7 +150,8 @@
   .explicar-trilho button:hover em { opacity: 1; transform: translate(0, -50%); }
 }
 
-/* a folha do telefone */
+/* a folha do telefone; numa tela larga e baixa, o texto fica numa coluna no meio */
+.folha .explicar-conteudo { padding-inline: max(20px, calc(50% - 310px)); }
 .explicar-puxador { position: absolute; z-index: 1; left: 50%; top: 0; width: 120px; height: 24px; margin-left: -60px; border: 0; background: none; touch-action: none; }
 .explicar-puxador i, .explicar-alca i { position: absolute; left: 50%; top: 7px; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--borda); }
 .folha .explicar-cabeca { height: 60px; padding-top: 10px; }
@@ -167,7 +168,7 @@
   #btExplicarCena { padding: 0 12px; }
   #btExplicarCena span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .explicar-cabeca { padding-left: 16px; }
-  .explicar-conteudo { padding: 14px 16px 20px; }
+  .folha .explicar-conteudo { padding: 14px 16px 20px; }
   .explicar-botao { min-height: 44px; }
   .explicar-acao { width: 44px; height: 44px; }
   .explicar-abas { gap: 14px; }
