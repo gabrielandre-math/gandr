@@ -1,0 +1,45 @@
+#nivel estruturas
+classe No {
+    valor: inteiro;
+    proximo: No? = nulo;
+    construtor(valor: inteiro) { isto.valor = valor; }
+}
+classe Lista {
+    cabeca: No? = nulo;
+    naFrente(x: inteiro) {
+        var novo_ = novo No(x);
+        novo_.proximo = isto.cabeca;
+        isto.cabeca = novo_;
+    }
+    depoisDe(de: inteiro, x: inteiro) {
+        var atual = isto.cabeca!;
+        enquanto atual.valor != de { atual = atual.proximo!; }
+        var novo_ = novo No(x);
+        novo_.proximo = atual.proximo;
+        atual.proximo = novo_;
+    }
+    tirar(x: inteiro) {
+        var anterior = isto.cabeca!;
+        enquanto anterior.proximo!.valor != x { anterior = anterior.proximo!; }
+        anterior.proximo = anterior.proximo!.proximo;
+    }
+    inverter() {
+        var anterior: No? = nulo;
+        var atual = isto.cabeca;
+        enquanto atual != nulo {
+            var seguinte = atual!.proximo;
+            atual!.proximo = anterior;
+            anterior = atual;
+            atual = seguinte;
+        }
+        isto.cabeca = anterior;
+    }
+}
+var l = novo Lista();
+l.naFrente(9);
+l.naFrente(5);
+l.naFrente(3);
+l.depoisDe(3, 4);
+l.tirar(4);
+l.inverter();
+escreva("fim");

@@ -41,6 +41,7 @@ export interface Peca {
   tipo: 'caixa' | 'circulo' | 'linha' | 'texto' | 'moldura';
   chave?: string;
   papel?: string;
+  uso?: string;
   x?: number;
   y?: number;
   largura?: number;
@@ -58,6 +59,11 @@ export interface Peca {
   ativo?: boolean;
   abertura?: string;
 }
+export interface Cena {
+  largura: number;
+  altura: number;
+  pecas: Peca[];
+}
 export interface Desenho {
   id: number;
   forma: string;
@@ -70,7 +76,16 @@ export interface Desenho {
   marcas?: { lidas: number[][]; escritas: number[][]; passadas: number[][]; linhas: number[] };
   apontados?: { nome: string; eixo: number; valor: number }[];
   /** As outras estruturas. */
-  cena?: { largura: number; altura: number; pecas: Peca[] };
+  cena?: Cena;
+  /** O grafo que uma matriz ou uma lista de arestas guarda. */
+  rede?: Desenho;
+  /** As caixas de uma lista ou árvore de nós feita no programa. */
+  cobre?: number[];
+  inferida?: boolean;
+  /** O desenho como o núcleo mandou, para a frase do passo. */
+  inteiro?: Desenho;
+  /** O nome no alto do bloco, quando não é o da variável. */
+  rotulo?: string;
 }
 export interface Passo {
   /** O número do passo na execução inteira. */

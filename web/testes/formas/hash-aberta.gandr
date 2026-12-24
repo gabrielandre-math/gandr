@@ -1,0 +1,15 @@
+#nivel estruturas
+classe HashLinear {
+    slots: (inteiro?)[] = [nulo, nulo, nulo, nulo, nulo];
+    guardar(x: inteiro) {
+        var i = x % 5;
+        enquanto isto.slots[i] != nulo {
+            i = (i + 1) % 5;
+        }
+        isto.slots[i] = x;
+    }
+}
+var h = novo HashLinear();
+h.guardar(6);
+h.guardar(11);
+h.guardar(1);
