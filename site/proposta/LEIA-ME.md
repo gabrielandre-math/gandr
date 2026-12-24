@@ -1,6 +1,6 @@
-# Proposta de landing
+# Landing
 
-Página nova, ainda não publicada. A atual, em `site/`, continua como está. Abre sem montagem: qualquer servidor estático nesta pasta serve (`python3 -m http.server`).
+É a página de https://gabrielandre-math.github.io/gandr/. Quem publica é o fluxo `paginas.yml`, rodado à mão, com `web/pagina.sh`. O site antigo, em `site/`, continua no repositório e não vai para o ar. Abre sem montagem: qualquer servidor estático nesta pasta serve (`python3 -m http.server`).
 
 - `index.html`, `estilo.css`, `cenas.js`, `ponto.js`: a página. O ponto verde é um elemento só, e cada cena diz onde ele deve estar (`alvos` em `cenas.js`).
 - A câmera, em `cenas.js`: `viagem` move o que está dentro de cada `.mundo` por uma lista de poses; `passar` abre o ponto verde de uma cena para a outra na tela de rolagem que separa as duas; `#casa` volta para o quarto usando o mesmo palco da abertura. Os cantos do monitor na cena filmada ficam em `CENA`, no começo da tomada; a cena toda gira junto com a tela até ela ficar de frente. No fim de `#casa`, o ponto cresce até virar o fundo verde da parte seguinte.
@@ -16,12 +16,12 @@ Página nova, ainda não publicada. A atual, em `site/`, continua como está. Ab
 - Os textos do quarto ficam na parte vazia da tela do monitor. `medir`, na tomada, calcula o lugar (`--mx`, `--my`, `--mw`, `--mh`).
 - `gerar-logo.py`: faz `logo.js` e os SVGs da logo a partir da Onest.
 - `filme/`: a cena do quarto, em laço de 19,6 s, sem som, com o editor já composto no monitor. `quarto-1080.mp4` (4 MB) para telas largas e `quarto-720.mp4` (1,9 MB) para as estreitas; as fotos são o primeiro quadro. O vídeo só é baixado depois da página pronta e para quando sai da tela. Com internet lenta, economia de dados ou movimento reduzido fica a foto.
-- `cartao.jpg`: a imagem que aparece quando alguém manda o link. Ao publicar, troque `og:image` pelo endereço completo.
+- `cartao.jpg`: a imagem que aparece quando alguém manda o link. O endereço em `og:image` é o completo, porque os aplicativos de conversa não aceitam caminho relativo.
 - Se o GSAP não carregar, a classe `simples` mostra os textos e as telas do editor um embaixo do outro.
 - 39,6 s, 11,6 ms e 3.410 vezes: `benchmarks/visualg`. Python e Java: `benchmarks/RESULTADOS.md`.
 
 ## Baixar
 
-A parte `#baixar` mostra os instaladores que o fluxo `binarios.yml` põe no lançamento da `v1.0.0`. Enquanto a etiqueta não sai, os arquivos aparecem sem link e com o aviso de que a versão ainda não saiu. Quando o lançamento estiver no ar com os arquivos, troque `SAIU` para `true` em `baixar.js`. Para ver como fica antes disso, abra a página com `?saiu`.
+A parte `#baixar` mostra os instaladores que o fluxo `binarios.yml` põe no lançamento da `v1.0.0`. Enquanto a etiqueta não sai, os arquivos aparecem sem link e com o aviso de que a versão ainda não saiu. Quando o lançamento estiver no ar com os arquivos, troque `SAIU` para `true` em `baixar.js` e publique de novo. Para ver como fica antes disso, abra a página com `?saiu`.
 
 Os tamanhos são os da execução 51250855097. As telas do Windows vêm do teste do instalador. A saída nas janelas de terminal foi gravada em instalações de verdade no Ubuntu 24.04, no Fedora 45 e no macOS, com as linhas principais. O comando do Mac roda o `instalar.sh` da raiz, que só funciona depois que a 1.0 sair. As logos (`marcas/windows.svg`, `mac.svg` e `linux.svg`) são as do Simple Icons, sem mudança: a do Windows é da versão 11.15.0, a última que tinha a marca.

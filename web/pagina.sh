@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Prepara a pasta que vai para a hospedagem: o editor (web/dist) em editor/ e
-# uma raiz que leva para ele. Não publica nada.
+# Prepara a pasta que vai para a hospedagem: a landing (site/proposta) na raiz e
+# o editor (web/dist) em editor/. Não publica nada.
 #
 #   sh web/montar.sh && sh web/pagina.sh [destino]     (padrão: web/pagina)
 #   python3 web/servir.py 8000 web/pagina              para ver antes
@@ -22,18 +22,12 @@ cp -R "$aqui/dist/." "$destino/editor/"
 rm -f "$destino/editor/painel.html" "$destino/editor/turmas.html"
 # o GitHub Pages não deve tratar os arquivos com o Jekyll
 : > "$destino/.nojekyll"
-cat > "$destino/index.html" <<'FIM'
-<!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="utf-8" />
-    <title>Editor do Gandr</title>
-    <meta http-equiv="refresh" content="0; url=./editor/" />
-    <link rel="canonical" href="./editor/" />
-  </head>
-  <body>
-    <p><a href="./editor/">Abrir o editor do Gandr</a></p>
-  </body>
-</html>
-FIM
+# a landing usa o motor do Assistir e o .wasm de editor/; os arquivos que só
+# servem para gerar a página ficam de fora
+for arquivo in "$aqui/../site/proposta/"*; do
+    case "${arquivo##*/}" in
+        editor | trechos | LEIA-ME.md | gerar-*) ;;
+        *) cp -R "$arquivo" "$destino/" ;;
+    esac
+done
 echo "pronto: $destino"

@@ -1,7 +1,7 @@
-name: Editor na web
+name: Site e editor na web
 
-# Publica o editor web no GitHub Pages, em
-# https://gabrielandre-math.github.io/gandr/editor/ (a raiz leva para lá).
+# Publica no GitHub Pages a landing, em https://gabrielandre-math.github.io/gandr/,
+# e o editor web, em https://gabrielandre-math.github.io/gandr/editor/.
 # Só roda à mão, pela aba Actions: nenhum envio para a main publica nada.
 # Antes da primeira vez, em Settings > Pages, escolha "GitHub Actions" em Source.
 
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.publicacao.outputs.page_url }}editor/
+      url: ${{ steps.publicacao.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust estável com o alvo wasm32
