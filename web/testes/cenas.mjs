@@ -235,7 +235,7 @@ para _ em 0..2 { fio.prender("d"); }
   const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
   const frases = m.acontecimentos(trecho).map((e) => e.frase.join('').trim());
   confere(frases.includes('e_.antes agora aponta para b.') && frases.includes('depois de b agora aponta para c.') && frases.includes('rabo agora aponta para c.'), 'fio: cada linha diz o campo que mudou', frases.slice(0, 40));
-  confere(frases.includes('Tira o Vaga (1, 9) do lugar e guarda em guarda_.') && frases.includes('vagas[0] agora guarda Vaga (1, 9).'), 'vagas: a frase diz qual objeto foi para a casa', frases.filter((f) => /vaga/i.test(f)));
+  confere(frases.includes('Tira Vaga(1, 9) do lugar e guarda em guarda_.') && frases.includes('vagas[0] agora guarda Vaga(1, 9).'), 'vagas: a frase diz qual objeto foi para a casa', frases.filter((f) => /vaga/i.test(f)));
   const falsas = frases.filter((f) => /trocaram|desfez|mesmo grupo|alto da árvore|^_ |entrou no (começo|fim)|continuou/.test(f));
   confere(!falsas.length, 'fio: nenhuma frase sobre o desenho', falsas);
 }
@@ -276,6 +276,90 @@ escreva(procurar(movel, "vinho"));
   const [conta] = await atoresDe('classe Piso {\n    publico lajes = [[1, 2], [3, 4]];\n    publico olhar(k: inteiro) { se isto.lajes[k / 2][k % 2] == 2 { escreva("dois"); } }\n}\nvar sala = novo Piso();\nsala.olhar(1);\n', (e) => e.tipo === 'compara');
   const meio = (e) => JSON.stringify(m.quadro(conta.arranjo, e, 0.4, '', { tema: m.TEMAS.escuro, tela: TELAS.computador, medir }));
   confere(conta.e.usa?.length === 1 && meio(conta.e) !== meio({ ...conta.e, usa: [] }), 'conta: a casa de posição calculada foi lida e acende', conta.e.usa);
+}
+
+// a condição se responde uma pergunta por vez, com os valores; a conta aparece aberta; e a linha é a de quem recebe
+{
+  const contar = async (codigo, entrada = '') => {
+    const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, entrada, 0, 7);
+    if (!r.compilou) confere(false, 'os programas das contas compilam', [codigo, r.diagnosticos]);
+    const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+    const evs = m.acontecimentos(trecho);
+    for (const [onde, tela] of Object.entries(TELAS)) {
+      const arranjo = m.arranjar(m.passosComFim(trecho), m.vistaDe(tela));
+      for (const e of evs)
+        for (const u of [0.8, 1]) {
+          const t = m.quadro(arranjo, e, u, '', { tema: m.TEMAS.escuro, tela, medir });
+          const corte = cortado(t.filter((x) => x.o === 'txt'), tela);
+          // a linha de cada pergunta fica legível, também no telefone
+          const miuda = u === 0.8 && t.find((x) => x.o === 'txt' && x.s === 'Sim' && x.t * (tela.aumento ?? 1) < 11);
+          confere(!corte && !quebrado(t) && !miuda, `contas (${onde}): a faixa cabe e ninguém fica em cima de ninguém, em ${u}`, [e.frase, corte ?? miuda]);
+        }
+    }
+    return { evs, frases: evs.map((e) => e.frase.join('')) };
+  };
+  const tem = (frases, s) => confere(frases.some((f) => f.includes(s)), `a cena diz "${s}"`, frases);
+  {
+    const { evs, frases } = await contar(`var potes = [4, 9, 2];
+var aberto = [falso, verdadeiro, falso];
+var bola = -1;
+enquanto bola + 1 < 3 e (bola < 0 ou potes[bola] > 3) {
+    bola++;
+    se nao aberto[bola] e potes.contem(bola + 2) { escreva("abre", bola); }
+}
+se potes[2] % 2 == 0 { escreva("par"); }
+`);
+    tem(frases, '0 é menor que 3? Sim. E -1 é menor que 0? Sim. O resto nem precisa ser olhado. Então dá mais uma volta.');
+    tem(frases, 'aberto[1]? Sim. O resto nem precisa ser olhado. Então não entra no se.');
+    tem(frases, 'aberto[2]? Não. E 4 já está em potes? Sim. Então entra no se.');
+    tem(frases, '2 dividido por 2 deixa resto 0? Sim.');
+    // quatro olhadas no enquanto (2, 3, 3 e 1 comparações) e a do resto
+    tem(frases, 'Foram 10 comparações.');
+    confere(!frases.some((f) => /potes\[bola|\be nao\b/.test(f)), 'a pergunta não vem em código', frases);
+    const e = evs.find((x) => x.linhas?.length === 2 && x.linhas[0].texto === 'aberto[2]');
+    confere(e?.linhas[0].fecho === 'Não' && e.linhas[1].junta === 'e' && e.linhas[1].fecho === 'Sim', 'a faixa tem uma linha por pergunta', e?.linhas);
+  }
+  {
+    const { evs, frases } = await contar(`funcao caixa(lado: inteiro, alto: inteiro): inteiro { retorna lado * alto; }
+var gotas = 0;
+repita { gotas += 2; } ate gotas > 3;
+var volumes: inteiro[] = [];
+var maior = 0;
+maior = caixa(gotas, 5);
+volumes.adicionar(maior + gotas);
+var chave = 6 & 3;
+escolha chave { caso 2: escreva("dois"); padrao: escreva("outro"); }
+volumes[0] = 24;
+escreva(" ".repetir(3), fim: "");
+`);
+    tem(frases, '2 é maior que 3? Não. Então repete.');
+    tem(frases, '4 é maior que 3? Sim. Então o laço termina.');
+    tem(frases, '4 vezes 5 dá 20.');
+    tem(frases, '20 mais 4 dá 24.');
+    tem(frases, 'volumes[0] continua 24.');
+    tem(frases, 'Entra no caso 2.');
+    tem(frases, 'O programa escreve 3 espaços.');
+    const bits = evs.find((x) => x.linhas?.[0]?.bits)?.linhas[0].bits;
+    confere(bits?.join() === '0110,0011,0010', 'a conta de bits vem em binário, alinhada', bits);
+    const guarda = evs.find((x) => x.frase[0].includes('recebe 20 e guarda em maior'));
+    confere(guarda?.linha === 6, 'quem recebe o valor de uma chamada é a linha de quem chamou', [guarda?.linha, guarda?.frase]);
+  }
+  {
+    // um nome curto não é trocado no meio de outro, e só troca quem foi comparado
+    const { frases } = await contar(`var caderno = {"n": 1};
+var n = 3;
+se caderno.contem("n") { n = 4; }
+var fichas = [8, 5, 6];
+var limite = 7;
+se fichas[1] < limite { fichas[0], fichas[1] = fichas[1], fichas[0]; }
+se fichas[1] > fichas[2] { fichas[1], fichas[2] = fichas[2], fichas[1]; }
+var perto = 2.0 / 3.0;
+`);
+    tem(frases, '5 é menor que 7? Sim. Então a posição 0 troca com a 1.');
+    tem(frases, '8 é maior que 6? Sim. Então eles trocam de lugar.');
+    tem(frases, '0.6667');
+    confere(!frases.some((f) => /cader\d/.test(f) || /\d\.\d{5,}/.test(f)), 'nenhum nome partido e nenhum número com muitas casas', frases);
+  }
 }
 
 // o que a última linha do programa muda aparece no quadro final

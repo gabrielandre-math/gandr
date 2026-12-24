@@ -20,6 +20,7 @@ use gandr_vm::{
     Alteracao, Captura, Contadores, Controle, ErroExec, Numeracao, Observador, Retrato, Vm,
 };
 
+use crate::leitura::{self, Leitura};
 use crate::mesa::Biblioteca;
 use crate::rastreio::{
     explicar_entre, fato_da_saida, fatos_entre, frase_da_linha, localizar, ColetaGravada, Instante,
@@ -213,6 +214,8 @@ pub struct ContaFeita {
     /// Em que altura da pilha de chamadas está a linha (1: programa principal).
     pub fundo: usize,
     pub conta: Conta,
+    /// As perguntas e as contas abertas da linha.
+    pub leitura: Leitura,
 }
 
 /// Os valores que a máquina deixou no caminho entre o passo `de` e o `ate`,
@@ -712,12 +715,20 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
                 if b.contem(trecho) {
                     return None;
                 }
-                let partes = crate::partes::montar(&self.projeto, trecho, &t.linha.valores);
-                (!partes.is_empty()).then_some(ContaFeita {
+                let m = crate::partes::montagem(&self.projeto, trecho, &t.linha.valores)?;
+                let depois = self.marcos.get(t.em).map(|m| m.trecho);
+                let leitura = leitura::ler(&self.projeto, trecho, &m, depois);
+                let nada =
+                    m.partes.is_empty() && leitura.perguntas.is_empty() && leitura.caso.is_none();
+                (!nada).then_some(ContaFeita {
                     passo: t.em,
                     comecou: t.linha.passo,
                     fundo: t.linha.quadro,
-                    conta: Conta { trecho, partes },
+                    conta: Conta {
+                        trecho,
+                        partes: m.partes,
+                    },
+                    leitura,
                 })
             })
             .collect()

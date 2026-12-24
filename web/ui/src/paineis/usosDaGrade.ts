@@ -66,7 +66,7 @@ export function dizerObjeto(v: Valor, montao: Montao): string {
   // um sim ou não nunca é o nome dele
   if (!simples.length) return o.classe.split('.').pop()!;
   if (simples.length < 2 || simples.length > 4 || simples.some((x) => x.tipo === 'texto')) return resumo(v, montao);
-  return `${o.classe.split('.').pop()} (${simples.map((x) => x.texto).join(', ')})`;
+  return `${o.classe.split('.').pop()}(${simples.map((x) => x.texto).join(', ')})`;
 }
 
 export type Marca = 'lida' | 'escrita' | 'passada';

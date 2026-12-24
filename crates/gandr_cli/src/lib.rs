@@ -33,6 +33,7 @@ pub mod grafico;
 pub mod ia;
 pub mod indicios;
 pub mod json;
+pub mod leitura;
 pub mod lsp;
 pub mod mesa;
 pub mod pacote;
