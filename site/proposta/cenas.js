@@ -602,7 +602,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const a = pegar('#arvore');
   assistir(a.sec, a.el, 'arvore', { ...a.faixa(0.1, 0.15), comeca: (e) => e.tipo !== 'nasce', margens: (w, h) => (estreita() ? entreOsTextos(a.el) : { topo: h * 0.08, base: h * 0.3 + 40 }), fala: (evs) => [evs.findIndex((e) => /^60 é menor que 50/.test(e.frase[0])), Infinity] });
   const g = pegar('#grafo');
-  assistir(g.sec, g.el, 'grafo', { ...g.faixa(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, margens: () => ({ topo: 6, base: 6 }) });
+  assistir(g.sec, g.el, 'grafo', { ...g.faixa(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, margens: () => (estreita() ? { topo: 6, base: 22 } : { topo: 6, base: 6 }) });
 }
 
 /* ==================================================== a barra do Assistir */
@@ -634,9 +634,9 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   for (const e of ['wheel', 'touchmove']) addEventListener(e, parar, { passive: true });
   addEventListener('keydown', (e) => { if (!barra.contains(e.target)) parar(); });
   cenasDoMotor.push(() => {
-    const agora = performance.now(), dt = Math.min(64, agora - antes);
+    const agora = performance.now(), dt = Math.min(250, agora - antes);
     antes = agora;
-    const c = tocaveis.findLast((o) => scrollY >= o.rolagem(o.sec.id === 'tomada' ? 0.06 : 0) - 2) ?? null;
+    const c = tocaveis.findLast((o) => scrollY >= o.rolagem(o.sec.id === 'tomada' ? 0.03 : 0) - 2) ?? null;
     if (c !== atual) { parar(); atual = c; }
     const p = c ? daPagina(c) : 2, visivel = p < 1.06 || (c && c !== tocaveis.at(-1));
     if (barra.hidden === visivel) barra.hidden = !visivel;
