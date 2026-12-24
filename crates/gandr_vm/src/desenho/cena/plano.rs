@@ -8,7 +8,7 @@
 //! programa o desenho é o mesmo, e um vértice novo quase não mexe nos outros.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::super::disposicao::{camadas, circulo};
 
@@ -321,12 +321,13 @@ impl<'a> Busca<'a> {
         c
     }
 
-    /// Os lugares a experimentar para `v`: em volta dos vizinhos e do que já
-    /// está posto, em ordem de distância.
+    /// Os lugares a experimentar para `v`: em volta dos vizinhos e na beirada
+    /// do que já está posto.
     fn candidatos(&self, ls: &[Lugar], v: usize) -> Vec<Lugar> {
         let mut r: Vec<Lugar> = Vec::new();
+        let mut vistos: HashSet<Lugar> = HashSet::new();
         let mut por = |l: Lugar| {
-            if !r.contains(&l) {
+            if vistos.insert(l) {
                 r.push(l);
             }
         };
@@ -382,7 +383,7 @@ impl<'a> Busca<'a> {
     fn melhorar(&mut self, ls: &mut [Lugar]) {
         const VALE: f64 = 0.35;
         let n = ls.len();
-        for _ in 0..12 {
+        for vez in 0..8 {
             let mut mudou = false;
             for v in 0..n {
                 let agora = self.preco(ls, v, ls[v], f64::INFINITY);
@@ -401,7 +402,7 @@ impl<'a> Busca<'a> {
                     continue;
                 }
                 // presa: talvez trocar de lugar com outra resolva
-                if agora < 6.0 {
+                if agora < 6.0 || vez > 1 {
                     continue;
                 }
                 for o in (0..n).filter(|o| *o != v) {
@@ -446,6 +447,15 @@ impl<'a> Busca<'a> {
         }
         for v in 0..n {
             for o in v + 1..n {
+                // o preço de um só depende do outro se há uma ligação por perto
+                let perto = self.de[v].iter().any(|&e| {
+                    let (a, b) = self.pares[e];
+                    let w = if a == v { b } else { a };
+                    w == o || self.pares.iter().any(|&p| p == (w, o) || p == (o, w))
+                });
+                if !perto {
+                    continue;
+                }
                 let antes = self.preco(ls, v, ls[v], f64::INFINITY)
                     + self.preco(ls, o, ls[o], f64::INFINITY);
                 let (lv, lo) = (ls[v], ls[o]);

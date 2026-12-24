@@ -325,9 +325,9 @@ fn lugar_dos_nomes(
         }
         // em cima ou embaixo, na mesma linha
         let y = if dy > 0.0 {
-            c.1 + f.ry + 9.0
+            c.1 + f.ry + 10.0
         } else {
-            c.1 - f.ry - 8.0
+            c.1 - f.ry - 10.0
         };
         let total: f64 = larguras.iter().sum::<f64>() + (n - 1.0) * ENTRE_NOMES;
         let mut x = c.0 + dx * (f.rx * 0.6 + total / 2.0) - total / 2.0;

@@ -7194,11 +7194,11 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   cursor: pointer;
 }
 /* o que o passo fez, com as mesmas três cores das casas da grade */
-.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo).d-passada {
+.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo, .d-livre).d-passada {
   fill: var(--d-ativo-fundo);
   stroke: var(--d-ativo-borda);
 }
-.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo).d-lida {
+.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo, .d-livre).d-lida {
   fill: color-mix(in srgb, var(--d-verde) 24%, var(--d-celula));
   stroke: var(--d-verde);
   stroke-width: 2.2;

@@ -123,8 +123,10 @@ pub(super) fn baldes(
         } else {
             // a casa fica no lugar; a entrada entra e sai de dentro dela
             let mut casa = Elemento::novo("");
-            casa.uso = b.indice.uso;
             let vazia = b.entradas.is_empty();
+            if vazia {
+                casa.uso = b.indice.uso;
+            }
             let tipo = if vazia {
                 TipoCaixa::Livre
             } else {
@@ -138,7 +140,7 @@ pub(super) fn baldes(
             cx += we;
             let nota = match (b.apagada, b.nota.is_empty()) {
                 (true, true) => "apagada".to_string(),
-                (true, false) => format!("{}, apagada", b.nota),
+                (true, false) => format!("apagada, {}", b.nota),
                 _ => b.nota.clone(),
             };
             if !nota.is_empty() && b.indice.nomes.is_empty() {

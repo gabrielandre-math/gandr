@@ -141,6 +141,8 @@ function lerTabela(d: any) {
   for (const p of pecas) {
     if (p.tipo !== 'caixa' || !p.texto || !p.chave || /^b\d+$/.test(p.chave)) continue;
     const dono = [...baldes].find(([, b]) => b.y === p.y && (!aberta || b.x === p.x));
+    // na tabela aberta a entrada cobre a casa: o que se usou foi ela
+    if (dono && aberta && p.uso) baldes.set(dono[0], { ...dono[1], uso: p.uso });
     if (dono) entradas.set(p.chave, { texto: p.texto, balde: dono[0], uso: p.uso });
   }
   return { baldes, entradas, notas, aberta, nomes: new Map<string, string>(d?.apontam || []) };
@@ -162,7 +164,7 @@ function daTabela(d: any, antes: any | null): string {
     if (novas.length === 1 && sairam.length === 1 && novas[0].balde === sairam[0].balde) return `${sairam[0].texto} virou ${novas[0].texto} ${na} ${novas[0].balde}.`;
     if (novas.length === 1) {
       const e = novas[0];
-      const primeira = [...agora.notas].find(([, t]) => t.startsWith('1ª'))?.[0];
+      const primeira = [...agora.notas].find(([, t]) => t.includes('1ª'))?.[0];
       if (agora.aberta) return primeira && primeira !== e.balde ? `${e.texto} foi para a casa ${e.balde}: a ${primeira} já estava ocupada.` : `${e.texto} entrou na casa ${e.balde}.`;
       const la = dentro(velho, e.balde);
       return `${e.texto} caiu no balde ${e.balde}, que ${la.length ? `já tinha ${poucos(la, 'entradas')}` : 'estava vazio'}.`;
@@ -172,7 +174,8 @@ function daTabela(d: any, antes: any | null): string {
   }
   const lidos = [...agora.baldes].filter(([, p]) => p.uso === 'lida').map(([k]) => k);
   if (agora.aberta && lidos.length > 1) {
-    const ordem = lidos.sort((a, b) => (parseInt(agora.notas.get(a) || '99') || 99) - (parseInt(agora.notas.get(b) || '99') || 99));
+    const vez = (k: string) => Number(agora.notas.get(k)?.match(/\d+/)?.[0] ?? 99);
+    const ordem = lidos.sort((a, b) => vez(a) - vez(b));
     return `Procurou nas casas ${poucos(ordem, 'casas')}.`.replace(/casas (\d+) casas/, '$1 casas');
   }
   const olhadas = [...agora.entradas.values()].filter((e) => e.uso === 'lida');

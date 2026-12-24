@@ -615,32 +615,25 @@ fn enderecamento_aberto_mostra_a_sondagem_e_a_casa_apagada() {
     let ps = passos(
         "#nivel estruturas
 importar { TabelaHashAberta } de estruturas;
-var a = novo TabelaHashAberta<inteiro, texto>(12);
-para x em [1, 2, 3, 4, 5, 6] { a[x] = \"v\"; }
-var c = a.colisoes;
-a.remover(3);
-escreva(a.contem(3));
+var a = novo TabelaHashAberta<texto, inteiro>(9);
+a[\"bia\"] = 7;
+a[\"davi\"] = 9;
+a[\"eva\"] = 8;
+a.remover(\"davi\");
+escreva(a.contem(\"eva\"));
+escreva(\"fim\");
 ",
     );
-    let d = de(ps.last().unwrap(), "a");
+    // `davi` e `eva` caem em casas ocupadas; `davi` sai e deixa a lápide
+    let p = ps.iter().rfind(|p| linha(p) == 9).unwrap();
+    let d = de(p, "a");
     assert_eq!(texto(d, "porque"), "uma entrada por casa");
-    assert!(pecas(d)
+    let notas: Vec<&str> = pecas(d)
         .iter()
-        .any(|p| texto(p, "texto").ends_with("apagada")));
-    // com casas seguidas olhadas num passo, cada uma diz a ordem
-    let com_ordem = ps.iter().any(|p| {
-        lista(p, "desenhos").iter().any(|d| {
-            texto(d, "forma") == "tabela_hash"
-                && pecas(d)
-                    .iter()
-                    .any(|p| texto(p, "texto").starts_with("2ª olhada"))
-        })
-    });
-    let colisoes = texto(d, "campos").to_string();
-    assert!(
-        com_ordem || colisoes.contains("0"),
-        "sem a ordem da sondagem"
-    );
+        .filter(|p| texto(p, "chave").ends_with(".nota"))
+        .map(|p| texto(p, "texto"))
+        .collect();
+    assert_eq!(notas, ["apagada, 1ª olhada", "2ª olhada"]);
 
     // a do aluno, com um vetor de valores e a sondagem no próprio código
     let ps = passos(
@@ -666,7 +659,7 @@ h.guardar(1);
     assert_eq!(nomes(d), "i:b3");
     let u = usos(d);
     assert!(
-        u.contains("b1=passada") && u.contains("b2=passada") && u.contains("b3=lida"),
+        u.contains("ev6=passada") && u.contains("ev11=passada") && u.contains("b3=lida"),
         "{u}"
     );
 }
