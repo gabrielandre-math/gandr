@@ -1,7 +1,5 @@
 # Gramática visual do modo de assistir
 
-Prévia de 24/12/2026, para aprovar o jeito antes de valer no editor.
-
 A cena só mostra o que a execução gravou. Quando o rastro não diz o que aconteceu, o passo aparece como ele é.
 
 ## As ações
@@ -17,7 +15,12 @@ A cena só mostra o que a execução gravou. Quando o rastro não diz o que acon
 | Voltou de uma função | O valor sobe e entra no vão. A conta se resolve e o andar de baixo cai. No fim aparece o que cada chamada devolveu | a conta da linha que chamou |
 | Criou um objeto ligado a outros | O nó aparece no lugar dele, já com as linhas | os campos do objeto |
 | Andou pela árvore | O nome da variável desce pela linha. O que não dá mais para alcançar escurece e a câmera fecha no que sobrou | os nós alcançáveis a partir da variável |
-| Escreveu na saída | A linha é digitada embaixo | a saída gravada |
+| Decidiu com `e`, `ou` ou uma função | A condição aparece inteira, com os valores no lugar dos nomes, e depois Sim ou Não | a conta da linha |
+| Pôs ou tirou de uma estrutura | A peça entra ou sai por onde a estrutura deixa: a pilha por cima, a fila pelas pontas | o desenho da estrutura antes e depois |
+| Mudou uma ligação | A ponta da seta anda de um objeto para o outro | os campos do objeto |
+| Leu letras de um texto | O texto abre em casas, uma letra em cada, com os índices embaixo | `palavra[i]` no código e o valor de `i` |
+| Escreveu na saída | A linha é digitada na tela. No fim ficam as últimas | a saída gravada |
+| Parou com erro | A cena para na linha e diz o motivo. O índice que saiu dos limites aparece com o valor dele | o erro da execução |
 
 ## As cores
 
@@ -34,12 +37,18 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 
 ## O cenário
 
-É escolhido pela estrutura, nunca pelo nome do programa: tabela, colunas (vetor de números), árvore (objeto com dois campos da mesma classe) ou andares (chamadas sem estrutura).
+É escolhido pelos dados, nunca pelo nome do programa. Uma tabela sozinha, um vetor de números sozinho, uma árvore de objetos sozinha e as chamadas sem estrutura têm cenário próprio. Todo o resto usa o cenário geral:
 
-## O que falta no rastro do editor
+- cada estrutura é um bloco, com o nome que tem no código;
+- objetos viram nós ou cartões ligados por setas;
+- variáveis simples ficam em caixas;
+- as funções abertas ficam numa linha no alto;
+- sem variável nenhuma, aparece a saída.
 
-A prévia usa um exportador com três acréscimos. O editor precisa deles para mostrar o mesmo:
+## O que não cabe
 
-1. **A conta de cada chamada que volta.** `viagem_partes` só dá a da linha mais de fora. Em `fatorial(5)`, as contas `2 * 1`, `3 * 2` e `4 * 6` não chegam à página.
-2. **Os objetos lidos e escritos no passo.** `retrato.usos.objetos` já existe no Rust, mas não vai no JSON do passo.
-3. **A conta dentro de `enquanto var` e `se var`.** Vem vazia, porque `percorrer` (`lsp/acoes.rs`) não entra nesses dois blocos. É um defeito que já existe no editor de hoje, na conta por partes.
+- **Programa comprido:** vai em trechos de uns 1.200 passos. A tela diz em qual está, e o seguinte entra sozinho.
+- **Estrutura enorme:** aparece a parte em uso, com o aviso de quais posições são.
+- **Muitas estruturas:** ficam as sete usadas por último, e o nome das outras.
+- **Muitas chamadas abertas:** ficam as seis de baixo, e quantas esperam em cima.
+- **Cena maior que a tela:** a câmera vai até o que está em uso. No fim ela mostra tudo.

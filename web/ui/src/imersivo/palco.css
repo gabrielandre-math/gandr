@@ -52,7 +52,7 @@
 .palco-chave[aria-checked='true'] i { background: var(--tinta); border-color: var(--tinta); }
 .palco-chave[aria-checked='true'] i::after { transform: translateX(14px); background: var(--fundo); }
 
-.palco-controles { position: absolute; inset: auto 0 0; height: var(--controles); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 22px; padding: 0 28px; }
+.palco-controles { position: absolute; inset: auto 0 0; height: calc(var(--controles) - var(--trechos, 0px)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 22px; padding: 0 28px; }
 .palco-botoes { display: flex; align-items: center; gap: 8px; }
 .palco-botoes svg { fill: currentColor; display: block; margin: auto; }
 .palco-botao { width: 46px; height: 46px; border: 0; border-radius: 14px; background: none; }
@@ -116,3 +116,14 @@
 @media (prefers-reduced-motion: reduce) {
   .palco, .palco-chave i::after { transition: none; }
 }
+
+/* um programa comprido: que trecho dele está na tela */
+.palco-trechos { position: absolute; inset: auto 0 calc(var(--controles) - var(--trechos)); height: var(--trechos); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 0 28px; }
+.palco-trechos[hidden] { display: none; }
+.palco-trechos .palco-texto { min-height: 36px; padding: 0 8px; font-size: 14px; }
+.palco-trechos .palco-texto:disabled { opacity: 0.4; cursor: default; }
+.palco-quais { color: var(--fraca); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.palco-espera { position: absolute; inset: 40% 0 auto; margin: 0 auto; max-width: 34em; padding: 0 24px; text-align: center; font-size: 19px; color: var(--fraca); }
+.palco-espera[hidden] { display: none; }
+.palco.embutido { position: absolute; z-index: 0; }
+.palco.embutido .palco-topo .palco-texto:first-child { visibility: hidden; }

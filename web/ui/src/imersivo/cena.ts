@@ -1,8 +1,9 @@
 // A cena num instante: função pura do acontecimento e de quanto dele já passou.
 // O mesmo instante dá sempre os mesmos traços, então voltar é só correr o
 // tempo para trás, e um quadro pode ser conferido fora do navegador.
-import { VAO, type Acontecimento, type Origem } from './acontecimentos';
-import type { Arranjo, Ator, Atores, Camera } from './arranjo';
+import { cortar, VAO, type Acontecimento, type Origem } from './acontecimentos';
+import { variavel } from './rastro';
+import { novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
 
 export interface Tema {
@@ -77,16 +78,17 @@ function contraste(a: string, b: string) {
 }
 
 /** Quando o resultado aparece, em cada tipo: antes disso dá para perguntar. */
-const RESULTADO: Partial<Record<Acontecimento['tipo'], number>> = { compara: 0.58, conta: 0.56, volta: 0.62, chama: 0.4, anda: 0.55, fim: 0.3 };
+const RESULTADO: Partial<Record<Acontecimento['tipo'], number>> = { compara: 0.58, decide: 0.5, conta: 0.56, permuta: 0.6, erro: 0.35, volta: 0.62, chama: 0.4, anda: 0.55, fim: 0.3 };
 export const instanteDaPergunta = (ev: Acontecimento) => (RESULTADO[ev.tipo] ?? 0.5) - 0.03;
 
 /** Em que parte do acontecimento as peças vão do lugar de antes para o de depois. */
 const MUDANCA: Partial<Record<Acontecimento['tipo'], [number, number]>> = {
   cria: [0.0, 0.3], nasce: [0, 0.8], indice: [0, 0.85], compara: [0.86, 1], conta: [0.8, 0.95], guarda: [0.05, 0.6], troca: [0.05, 0.85],
+  muda: [0.12, 0.7], permuta: [0.06, 0.8], decide: [0.3, 0.6], erro: [0, 0.3],
   anda: [0.08, 0.72], chama: [0.32, 0.9], devolve: [0.1, 0.6], volta: [0.02, 0.5], escreve: [0.05, 0.6], fim: [0, 0.6],
 };
 
-const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'x2', 'y2', 'camada'] as const;
+const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'x2', 'y2', 'seta', 'setaInicio', 'camada'] as const;
 
 function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Atores {
   const m: Atores = new Map();
@@ -94,18 +96,29 @@ function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Ator
     const y = b.get(k);
     if (!y) {
       const some = prender(u * 1.8);
-      if (some < 1) m.set(k, { ...x, alfa: x.alfa * (1 - some) });
+      if (some < 1) {
+        const [dx, dy] = x.sai && !parado ? x.sai : [0, 0];
+        m.set(k, { ...x, x: x.x + dx * some ** 2, y: x.y + dy * some ** 2, alfa: x.alfa * (1 - some ** 1.6) });
+      }
       continue;
     }
     const n = { ...(u < 0.5 ? x : y) };
     for (const c of NUMEROS) n[c] = entre(x[c], y[c], parado && 'xyzwh'.includes(c[0]) ? (u < 0.5 ? 0 : 1) : u);
     if (x.texto !== y.texto) n.texto = u < 0.5 ? x.texto : y.texto;
+    if (x.pontos && y.pontos) n.pontos = parado || x.pontos.length !== y.pontos.length ? (u < 0.5 ? x.pontos : y.pontos) : x.pontos.map(([a, b], i) => [entre(a, y.pontos![i][0], u), entre(b, y.pontos![i][1], u)]);
     m.set(k, n);
   }
   for (const [k, y] of b) {
     if (a.has(k)) continue;
     const v = prender(u * 1.6 - 0.6);
-    if (v > 0) m.set(k, { ...y, alfa: y.alfa * v });
+    if (!y.entra || parado) {
+      if (v > 0) m.set(k, { ...y, alfa: y.alfa * v });
+      continue;
+    }
+    // a peça chega de fora e assenta
+    const t = prender(u * 1.25 - 0.1);
+    const falta = 1 - pousa(t);
+    if (t > 0) m.set(k, { ...y, x: y.x + y.entra[0] * falta, y: y.y + y.entra[1] * falta, alfa: y.alfa * prender(t * 3) });
   }
   return m;
 }
@@ -147,9 +160,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   // câmera
   const vc = parado ? (v < 0.5 ? 0 : 1) : v;
   const cam: Camera = { x: entre(g.ca.x, g.cb.x, vc), y: entre(g.ca.y, g.cb.y, vc), z: entre(g.ca.z, g.cb.z, vc), w: entre(g.ca.w, g.cb.w, vc), h: entre(g.ca.h, g.cb.h, vc) };
+  // no cenário geral, a faixa da conta fica presa no alto da tela
+  if (arranjo.cenario === 'geral') [mesa.x, mesa.y] = [cam.x, cam.y - cam.h / 2 + 74];
   /** Chega perto de um lugar enquanto o gesto acontece. */
   const chegarPerto = (p: Ponto, quanto: number, forca: number) => {
-    if (parado || estreita) return;
+    if (parado || estreita || arranjo.cenario === 'geral') return;
     const k = quanto * forca;
     cam.x = entre(cam.x, p.x, k);
     cam.y = entre(cam.y, p.y, k);
@@ -157,33 +172,62 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     cam.h *= 1 - k * 0.8;
   };
 
-  // de onde sai cada operando
-  const doOperando = (de: Origem): string | null => {
-    if (!de) return null;
-    if ('indice' in de) {
-      const a = ev.de.passo.desenhos.flatMap((d) => d.apontados || []).find((x) => x.nome === de.indice);
-      return a ? `num:${a.eixo}:${a.valor}` : null;
-    }
-    if ('variavel' in de) return `var:${de.variavel}`;
-    if ('objeto' in de) return `no:${de.objeto}`;
-    const [id, l, c] = de.casa;
-    return arranjo.cenario === 'colunas' ? `peca:${id}:${ev.de.pecas[id]?.[c] ?? c}` : `casa:${id}:${l}:${c}`;
+  /** A chave de uma peça, do jeito que este cenário a conhece. */
+  const chaveEm = (m: Atores, k: string): string | null => {
+    if (m.has(k)) return k;
+    if (!k.startsWith('no:')) return null;
+    // um objeto que o núcleo desenhou: `o7` numa das estruturas
+    for (const c of m.keys()) if (c.startsWith('cena:') && c.endsWith(`:o${k.slice(3)}`)) return c;
+    return null;
   };
-  const texto = (s: string, p: Ponto, tam: number, mais: Partial<Ator> = {}): Ator => ({ forma: 'texto', x: p.x, y: p.y, z: p.z, w: 0, h: 0, esp: 0, r: 0, texto: s, tam, alto: 0, peso: 600, mono: true, anc: 'c', alfa: 1, uso: 0, verde: 0, usado: 0, apagado: 0, oco: 0, x2: 0, y2: 0, camada: 90, ...mais });
+  // de onde sai cada operando
+  const doOperando = (de: Origem, nome = ''): string | null => {
+    if (!de) {
+      // uma letra de um texto: `palavra[i]`, `palavra[n - 1]`
+      const l = /^([\p{L}_][\p{L}\d_]*)\[\s*(?:([\p{L}_][\p{L}\d_]*)\s*([+-])?\s*)?(\d+)?\s*\]$/u.exec(nome);
+      if (!l) return null;
+      const i = (l[2] ? Number(variavel(ev.de.passo, l[2])?.texto) : 0) + (l[3] === '-' ? -1 : 1) * Number(l[4] ?? 0);
+      return chaveEm(g!.a, `letra:${l[1]}:${i}`);
+    }
+    if ('indice' in de) {
+      for (const d of ev.de.passo.desenhos) {
+        const a = d.espera ? undefined : d.apontados?.find((x) => x.nome === de.indice);
+        const k = a && (chaveEm(g!.a, `num:${d.id}:${a.eixo}:${a.valor}`) ?? chaveEm(g!.a, `num:${a.eixo}:${a.valor}`));
+        if (k) return k;
+      }
+      return `var:${de.indice}`;
+    }
+    if ('peca' in de) return chaveEm(g!.a, de.peca);
+    if ('variavel' in de) return `var:${de.variavel}`;
+    if ('objeto' in de) return chaveEm(g!.a, `valor:${de.objeto}:${nome.replace(/^.*\./, '')}`) ?? chaveEm(g!.a, `no:${de.objeto}`);
+    const [id, l, c] = de.casa;
+    return arranjo.cenario === 'matriz' ? `casa:${id}:${l}:${c}` : (chaveEm(g!.a, `peca:${id}:${ev.de.pecas[id]?.[c] ?? c}`) ?? chaveEm(g!.a, `casa:${id}:${l}:${c}`));
+  };
+  /** As peças do acontecimento que estão na cena. */
+  const pecasDo = (ks: string[] | undefined) => (ks || []).flatMap((k) => {
+    const c = chaveEm(at, k);
+    return c ? [at.get(c)!] : [];
+  });
+  const texto = (s: string, p: Ponto, tam: number, mais: Partial<Ator> = {}): Ator => novo({ forma: 'texto', x: p.x, y: p.y, z: p.z, r: 0, texto: s, tam, peso: 600, camada: 90, ...mais });
 
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
   const trazer = (a: Ator, quanto: number) => {
     const sobe = chega(quanto);
-    a.z -= (arranjo.cenario === 'matriz' ? 42 : 80) * sobe;
+    a.z -= (arranjo.cenario === 'matriz' || arranjo.cenario === 'geral' ? 42 : 80) * sobe;
     if (arranjo.cenario === 'colunas') a.y -= (30 + a.h * 0.036) * sobe;
   };
+
+  const c0Letras = (c: NonNullable<Acontecimento['conta']>) => [c.esq, c.dir].reduce((n, q) => n + Math.max(q.valor.length, (q.nome === q.valor ? 0 : q.nome.length) * 0.46 + 0.4), c.op.length);
 
   let pontoNoMeio: { em: number; p: Ponto }[] = [];
 
   // a conta: os valores saem de onde moram e se encontram
   const contar = (fecho: string, positivo: boolean, voo: boolean) => {
     const c = ev.conta!;
-    const T = andares ? 56 : arranjo.cenario === 'arvore' ? 34 : arranjo.cenario === 'matriz' && estreita ? 38 : 46;
+    let T = andares ? 56 : arranjo.cenario === 'arvore' ? 34 : arranjo.cenario === 'matriz' && estreita ? 38 : 46;
+    // uma conta comprida diminui até caber na tela
+    const letras = c0Letras(ev.conta!) + fecho.length * 0.8;
+    T = Math.min(T, (tela.w / projetor(cam, tela, 0).ver(mesa).s - 40) / (letras * 0.6 + 2.6));
     const tn = T * (arranjo.cenario === 'arvore' ? 0.5 : 0.42);
     // o nome de cada valor em cima dele, quando ele não é o próprio número
     const nome = (q: { valor: string; nome: string } | null) => (q && q.nome !== q.valor ? q.nome : '');
@@ -212,7 +256,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       const fim = lugar(s, nome(q));
       if (nome(q)) soltos.push(texto(nome(q), { ...fim, y: base - T * 0.86 }, tn, { alfa: parte(u, 0.2, 0.32) * some, camada: 91, peso: 500, apagado: 0.34 }));
       const t = chega(parte(u, 0.12 + i * 0.05, 0.4 + i * 0.05));
-      const chave = q && doOperando(q.de);
+      const chave = q && doOperando(q.de, q.nome);
       let deOnde = chave ? g!.a.get(chave) : null;
       // no andar, o valor sai de onde está escrito: `n = 4`
       const escrito = andares && q?.de && 'variavel' in q.de ? g!.a.get(`texto:${ev.de.andares.length - 1}`) : null;
@@ -230,7 +274,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
             trazer(a, acende);
             const nome = chave.startsWith('var:') ? at.get(`nome:${chave.slice(4)}`) : null;
             if (nome) nome.z -= 42 * sobe;
-            if (arranjo.cenario === 'colunas') a.x += (i ? -1 : 1) * 9 * chega(acende) * Math.sign((g!.a.get(doOperando(c.dir.de) || '')?.x ?? 0) - (g!.a.get(doOperando(c.esq.de) || '')?.x ?? 0));
+            if (arranjo.cenario === 'colunas') a.x += (i ? -1 : 1) * 9 * chega(acende) * Math.sign((g!.a.get(doOperando(c.dir.de, c.dir.nome) || '')?.x ?? 0) - (g!.a.get(doOperando(c.esq.de, c.esq.nome) || '')?.x ?? 0));
           }
           if (a.forma !== 'texto') a.camada = Math.max(a.camada, 3);
         }
@@ -259,33 +303,104 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     if (arranjo.cenario === 'colunas') chegarPerto({ x: mesa.x, y: mesa.y + 160, z: 0 }, anda(Math.min(parte(u, 0, 0.3), 1 - parte(u, 0.85, 1))), 0.12);
   }
 
+  if (ev.tipo === 'decide') {
+    const d = ev.decisao!;
+    const sim = d.valor === 'verdadeiro';
+    const fecho = sim ? 'Sim' : 'Não';
+    const s0 = projetor(cam, tela, 0).ver(mesa).s;
+    const T = Math.min(38, (tela.w / s0 - 50) / (d.texto.length * 0.6 + 3.4));
+    const [wt, wf] = [d.texto.length * T * 0.6, medir(fecho, T, 650)];
+    const total = wt + T * 0.6 + wf;
+    const meia = tela.w / 2 / s0 - total / 2 - T * 0.6 - 10;
+    mesa.x = Math.max(cam.x - Math.max(0, meia), Math.min(cam.x + Math.max(0, meia), mesa.x));
+    const alfa = parte(u, 0.06, 0.18) * (1 - parte(u, 0.9, 1));
+    if (!andares) soltos.push({ ...texto('', mesa, 0), forma: 'bloco', w: total + T * 1.2, h: T * 2, r: 14, alfa, camada: 80 });
+    soltos.push(texto(d.texto, { ...mesa, x: mesa.x - total / 2 }, T, { anc: 'e', alfa, camada: 91, peso: 500 }));
+    soltos.push(texto(fecho, { ...mesa, x: mesa.x + total / 2 }, T, { anc: 'd', mono: false, peso: 650, alfa: parte(u, quando, quando + 0.1) * (1 - parte(u, 0.9, 1)), verde: sim ? 1 : 0, camada: 92 }));
+    const t = at.get(`texto:${ev.de.andares.length - 1}`);
+    if (andares && t) t.alfa *= 1 - alfa;
+    if (!andares) pontoNoMeio = [{ em: 0.3, p: { x: mesa.x - total / 2 - T * 0.6, y: mesa.y - T, z: mesa.z - 2 } }, { em: 0.9, p: { x: mesa.x - total / 2 - T * 0.6, y: mesa.y - T, z: mesa.z - 2 } }];
+  }
+
+  // o que a linha leu, sem conta nenhuma, só acende
+  if (ev.usa?.length && ev.tipo !== 'conta' && ev.tipo !== 'compara' && !parado)
+    for (const a of pecasDo(ev.usa)) {
+      const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.7, 0.92));
+      a.uso = Math.max(a.uso, acende);
+      a.z -= 30 * chega(acende);
+    }
+  else if (ev.usa?.length && parado) for (const a of pecasDo(ev.usa)) a.uso = 1 - parte(u, 0.9, 1);
+
+  // de um `para x em v`: o valor sai da casa e vai para a variável
+  if (ev.tipo === 'indice' && ev.usa?.length === 1 && ev.alvo?.variavel && !parado) {
+    const [de, para] = [pecasDo(ev.usa)[0], g.b.get(`var:${ev.alvo.variavel}`)];
+    const caixa = at.get(`var:${ev.alvo.variavel}`);
+    if (de && para) {
+      const t = anda(parte(u, 0.16, 0.62));
+      if (t > 0 && t < 1) soltos.push(texto(para.texto, noMeio(de, para, t, 40), entre(de.tam, para.tam, t), { verde: 1, camada: 95 }));
+      if (caixa) {
+        caixa.alfa = Math.max(g.a.has(`var:${ev.alvo.variavel}`) ? 1 : 0, parte(u, 0.3, 0.5));
+        if (u < 0.6) caixa.texto = g.a.get(`var:${ev.alvo.variavel}`)?.texto ?? '';
+        else caixa.texto = para.texto;
+        caixa.verde = parte(u, 0.6, 0.66) * (1 - parte(u, 0.86, 1));
+      }
+    }
+  }
+
+  if (ev.tipo === 'muda' || ev.tipo === 'nasce' || ev.tipo === 'cria')
+    for (const a of pecasDo(ev.alvo?.pecas)) {
+      const t = Math.min(parte(u, 0.25, 0.4), 1 - parte(u, 0.8, 1));
+      if (a.forma === 'aresta' || a.forma === 'texto' || a.w) a.verde = Math.max(a.verde, ev.tipo === 'muda' ? t : 0);
+    }
+
+  if (ev.tipo === 'permuta') {
+    const [x, y] = pecasDo(ev.alvo?.pecas);
+    const t = Math.sin(Math.PI * v);
+    if (x && y) {
+      // uma passa na frente e a outra por trás
+      if (!parado) {
+        x.z -= 110 * t;
+        x.y -= (arranjo.cenario === 'colunas' ? 90 : 64) * t;
+        y.z += 40 * t;
+        y.y += (arranjo.cenario === 'colunas' ? 0 : 40) * t;
+      }
+      x.camada = 4;
+      x.uso = Math.min(parte(u, 0, 0.12), 1 - parte(u, 0.84, 1));
+      y.verde = x.uso;
+    }
+  }
+
   if (ev.tipo === 'conta') {
     const r = contar(`= ${ev.conta!.valor}`, true, true);
-    const chave = doOperando(ev.conta!.dir.de);
+    const chave = doOperando(ev.conta!.dir.de, ev.conta!.dir.nome);
     const casa = chave ? g.a.get(chave) : null;
-    const caixa = g.b.get(`var:${ev.alvo?.variavel}`);
+    const doAlvo = ev.alvo?.variavel ? [`var:${ev.alvo.variavel}`] : ev.alvo?.pecas || [];
+    const chaveAlvo = doAlvo.map((k) => chaveEm(g!.b, k)).find(Boolean) ?? null;
+    const caixa = chaveAlvo ? g.b.get(chaveAlvo) : undefined;
     if (casa) {
       chegarPerto(casa, anda(Math.min(parte(u, 0, 0.25), 1 - parte(u, 0.6, 1))), 0.16);
-      const c = at.get(chave!)!;
-      c.usado = Math.max(c.usado, parte(u, 0.4, 0.6));
-      c.uso *= 1 - parte(u, 0.45, 0.62);
+      // no fim do gesto, o índice que andou já saiu da casa antiga
+      const c = at.get(chave!);
+      if (c && (arranjo.cenario === 'matriz' || arranjo.cenario === 'colunas')) c.usado = Math.max(c.usado, parte(u, 0.4, 0.6));
+      if (c) c.uso *= 1 - parte(u, 0.45, 0.62);
     }
     if (caixa) {
       const t = anda(parte(u, 0.7, 0.86));
       const ini = { x: r.x + r.T * 0.4, y: mesa.y, z: mesa.z };
       if (t > 0 && t < 1 && !parado) soltos.push(texto(ev.conta!.valor, noMeio(ini, caixa, t, 0), entre(r.T, caixa.tam, t), { verde: 1, camada: 95 }));
-      const b = at.get(`var:${ev.alvo?.variavel}`);
+      const b = at.get(chaveAlvo!);
       if (b) {
-        b.texto = u < 0.85 ? ev.conta!.esq.valor : ev.conta!.valor;
+        b.texto = u < 0.85 ? (ev.alvo?.era ?? '') : caixa.texto;
+        if (!g.a.has(chaveAlvo!)) b.alfa = parte(u, 0.6, 0.72);
         b.verde = parte(u, 0.83, 0.87) * (1 - 0.85 * parte(u, 0.93, 1));
-        b.uso *= 1 - parte(u, 0.4, 0.5);
+        if (chaveAlvo !== chave) b.uso *= 1 - parte(u, 0.4, 0.5);
       }
       pontoNoMeio = [{ em: 0.14, p: casa ? { ...casa, y: casa.y - casa.h / 2 } : caixa }, { em: 0.42, p: pontoNoMeio[0].p }, { em: 0.7, p: pontoNoMeio[0].p }, { em: 0.86, p: { x: caixa.x - caixa.w / 2, y: caixa.y - caixa.h / 2, z: -30 } }];
     }
   }
 
   if (ev.tipo === 'guarda' || ev.tipo === 'indice') {
-    const b = ev.alvo?.variavel ? at.get(`var:${ev.alvo.variavel}`) : null;
+    const b = ev.alvo?.variavel ? at.get(`var:${ev.alvo.variavel}`) : pecasDo(ev.alvo?.pecas)[0];
     if (b && ev.tipo === 'guarda') b.verde = parte(u, 0.3, 0.45) * (1 - parte(u, 0.7, 1));
   }
 
@@ -310,7 +425,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   if (ev.tipo === 'nasce') {
-    const n = at.get(`no:${ev.alvo?.objeto}`);
+    const n = pecasDo([`no:${ev.alvo?.objeto}`])[0];
     if (n && !parado) {
       const t = parte(u, 0.05, 0.6);
       n.alfa = parte(t, 0, 0.35);
@@ -326,8 +441,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   if (ev.tipo === 'troca') {
     const t = ev.para.troca || ev.de.troca!;
     // branco: a que saiu do lugar; verde: a que está sendo escrita no lugar novo
-    const [p, q] = [ev.de.pecas[t.id][t.p], ev.de.pecas[t.id][t.q]].map((x) => at.get(`peca:${t.id}:${x}`)!);
-    if (!ev.de.troca) {
+    const [p, q] = [t.p, t.q].map((c) => at.get(`peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`));
+    if (!p || !q) {
+      // uma das casas está fora da parte visível de um vetor enorme
+    } else if (!ev.de.troca) {
       const solta = 1 - anda(parte(u, 0, 0.4));
       p.uso = 1;
       q.uso = 1 - parte(u, 0, 0.3);
@@ -343,31 +460,29 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const de = g.a.get(`texto:${d}`)!;
     const andar = ev.para.andares[d];
     const chamada = ev.para.andares[d + 1].titulo;
-    const T = andar.texto.replace(VAO, chamada).length > 16 ? 33 : 58;
     const tit = g.b.get(`titulo:${d + 1}`)!;
-    const cx = T * 0.6;
-    const cheio = andar.texto.replace(VAO, chamada);
-    const x0 = -(cheio.length * cx) / 2;
-    const i = andar.texto.indexOf(VAO);
     const cimaV = at.get(`texto:${d}`)!;
+    const cheio = andar.texto.replace(VAO, chamada);
+    const larguraDoAndar = g.a.get(`andar:${d}`)!.w - 60;
+    // a conta aparece inteira, com a chamada dentro; depois a chamada desce, e o andar encolhe
+    const T = entre(Math.min(58, larguraDoAndar / (Math.max(1, cheio.length) * 0.6)), g.b.get(`texto:${d}`)!.tam, v);
+    const cx = T * 0.6;
+    const i = andar.texto.indexOf(VAO);
     const aparece = parte(u, 0.06, 0.13);
-    // a conta aparece inteira, com a chamada dentro; depois a chamada desce
     const vai = anda(parte(u, 0.32, 0.8));
     const abre = anda(parte(u, 0.4, 0.75));
-    cimaV.alfa = 1 - parte(u, 0, 0.05);
+    cimaV.alfa = aparece >= 1 ? 0 : 1 - parte(u, 0, 0.05);
     cimaV.texto = de.texto;
-    if (aparece >= 1) cimaV.alfa = 0;
     const pre = andar.texto.slice(0, i);
     const pos = andar.texto.slice(i + 1);
-    const z = de.z;
+    const [ax, ay, z] = [cimaV.x, cimaV.y, cimaV.z];
     const larguraVao = entre(chamada.length, LARGURA_DO_VAO, abre) * cx;
-    const totalW = pre.length * cx + larguraVao + pos.length * cx;
-    const xa = entre(x0, -totalW / 2, 1);
-    if (pre) soltos.push(texto(pre, { x: xa, y: de.y, z }, T, { anc: 'e', alfa: aparece, camada: d + 0.3, apagado: 0.2 * v }));
-    if (pos) soltos.push(texto(pos, { x: xa + pre.length * cx + larguraVao, y: de.y, z }, T, { anc: 'e', alfa: aparece, camada: d + 0.3, apagado: 0.2 * v }));
+    const xa = ax - (pre.length * cx + larguraVao + pos.length * cx) / 2;
+    if (pre) soltos.push(texto(pre, { x: xa, y: ay, z }, T, { anc: 'e', alfa: aparece, camada: d + 0.3, apagado: 0.2 * v }));
+    if (pos) soltos.push(texto(pos, { x: xa + pre.length * cx + larguraVao, y: ay, z }, T, { anc: 'e', alfa: aparece, camada: d + 0.3, apagado: 0.2 * v }));
     const xv = xa + pre.length * cx + larguraVao / 2;
-    soltos.push({ ...texto('', { x: xv, y: de.y - T * 0.02, z }, 0), forma: 'bloco', w: T * 0.92, h: T * 0.92, r: 4, oco: 1, alfa: abre, camada: d + 0.3 });
-    const ini = { x: xv, y: de.y, z };
+    soltos.push({ ...texto('', { x: xv, y: ay - T * 0.02, z }, 0), forma: 'bloco', w: T * 0.92, h: T * 0.92, r: 4, oco: 1, alfa: abre, camada: d + 0.3 });
+    const ini = { x: xv, y: ay, z };
     const fim = { x: tit.x + (chamada.length * tit.tam * 0.6) / 2, y: tit.y, z: tit.z };
     const p = parado ? (vai < 0.5 ? ini : fim) : noMeio(ini, fim, vai);
     if (vai < 1) soltos.push(texto(chamada, p, entre(T, tit.tam, vai), { alfa: aparece, camada: 70, verde: 0.9 * Math.min(1, aparece) * (1 - parte(u, 0.7, 0.8)) }));
@@ -375,7 +490,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     if (tn) tn.alfa = vai >= 1 ? 1 : 0;
     const xn = at.get(`texto:${d + 1}`);
     if (xn) xn.alfa = parte(u, 0.78, 0.9);
-    pontoNoMeio = [{ em: 0.3, p: { x: xv, y: de.y - T * 0.8, z: z - 4 } }];
+    pontoNoMeio = [{ em: 0.3, p: { x: xv, y: ay - T * 0.8, z: z - 4 } }];
   }
   // o vão de cada andar que espera
   if (andares) {
@@ -392,7 +507,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   if (ev.tipo === 'devolve') {
-    const s = ev.para.andares[ev.para.andares.length - 1].texto;
+    const s = ev.valor ?? '';
     if (andares) {
       const t = at.get(`texto:${d}`)!;
       t.verde = parte(u, 0.35, 0.5);
@@ -406,39 +521,54 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
   }
 
+  // quem foi chamado, em cima, antes de ir para a linha das chamadas
+  if (ev.tipo === 'chama' && !andares && arranjo.cenario === 'geral') {
+    const s = cortar(ev.para.andares[ev.para.andares.length - 1]?.titulo ?? '', tela.w < 700 ? 20 : 40);
+    const T = tela.w < 700 ? 30 : 36;
+    const a = parte(u, 0.06, 0.2) * (1 - parte(u, 0.8, 0.94));
+    const p = { ...mesa, y: mesa.y - (parado ? 0 : 46 * anda(parte(u, 0.72, 0.94))) };
+    soltos.push({ ...texto('', p, 0), forma: 'bloco', w: s.length * T * 0.6 + 44, h: 68, r: 14, alfa: a, camada: 80 });
+    soltos.push(texto(s, p, T, { alfa: a, camada: 91 }));
+  }
+
   if (ev.tipo === 'volta' && andares) {
     // o valor sobe para o vão da conta que esperava
     const saiu = g.a.get(`texto:${d}`)!;
     const cima = g.a.get(`texto:${d - 1}`)!;
     const molde = ev.de.andares[d - 1].texto;
-    const valor = ev.de.andares[d].texto;
+    const valor = ev.valor ?? '';
     const c = at.get(`texto:${d - 1}`)!;
     const i = molde.indexOf(VAO);
     const cheio = molde.replace(VAO, valor);
-    const T = cima.tam;
+    // o andar de cima abre enquanto o valor sobe
+    const T = entre(cima.tam, Math.min(58, (g.b.get(`andar:${d - 1}`)!.w - 60) / (Math.max(1, cheio.length) * 0.6)), v);
     const cx = T * 0.6;
+    const [ax, ay, az] = [c.x, c.y, c.z];
     const sobe = anda(parte(u, 0.02, 0.46));
+    const tem = i >= 0 && !!valor;
     const vaoW = entre(LARGURA_DO_VAO, valor.length, parte(u, 0.36, 0.48)) * cx;
-    const W = (molde.length - 1) * cx + vaoW;
-    const xa = -W / 2;
+    const W = i < 0 ? 0 : (molde.length - 1) * cx + vaoW;
+    const xa = ax - W / 2;
     const vira = parte(u, quando + 0.04, quando + 0.12);
-    const resultado = ev.conta ? ev.conta.valor : null;
+    const resultado = ev.conta && tem ? ev.conta.valor : null;
     const some = resultado === null ? 1 : 1 - parte(u, quando, quando + 0.04);
     const brilho = 1 - v;
-    soltos.push(texto(molde.slice(0, i), { x: xa, y: cima.y, z: cima.z }, T, { anc: 'e', alfa: some, camada: d - 0.7, apagado: 0.2 * brilho }));
-    if (molde.slice(i + 1)) soltos.push(texto(molde.slice(i + 1), { x: xa + i * cx + vaoW, y: cima.y, z: cima.z }, T, { anc: 'e', alfa: some, camada: d - 0.7, apagado: 0.2 * brilho }));
-    const alvo = { x: xa + i * cx + vaoW / 2, y: cima.y, z: cima.z };
-    if (sobe < 1) soltos.push({ ...texto('', { ...alvo, y: alvo.y - T * 0.02 }, 0), forma: 'bloco', w: T * 0.86, h: T * 0.86, r: 4, oco: 1, alfa: 1 - parte(u, 0.36, 0.46), apagado: 0.2, camada: d - 0.7 });
-    soltos.push(texto(valor, parado ? (sobe < 0.5 ? saiu : alvo) : noMeio(saiu, alvo, sobe), entre(saiu.tam, T, sobe), { alfa: some, verde: 1 - parte(u, 0.5, 0.58), camada: 70 }));
-    c.alfa = resultado === null ? parte(u, 0.98, 1) : vira;
-    if (resultado !== null) {
-      c.texto = resultado;
-      c.verde = 1;
-      if (!parado) c.tam = c.tam * entre(0.75, 1, pousa(vira));
-    } else {
-      c.texto = cheio;
-      if (c.alfa > 0) for (const s of soltos) if (s.camada === 70 || s.camada === d - 0.7) s.alfa *= 1 - c.alfa;
-    }
+    if (tem) {
+      soltos.push(texto(molde.slice(0, i), { x: xa, y: ay, z: az }, T, { anc: 'e', alfa: some, camada: d - 0.7, apagado: 0.2 * brilho }));
+      if (molde.slice(i + 1)) soltos.push(texto(molde.slice(i + 1), { x: xa + i * cx + vaoW, y: ay, z: az }, T, { anc: 'e', alfa: some, camada: d - 0.7, apagado: 0.2 * brilho }));
+      const alvo = { x: xa + i * cx + vaoW / 2, y: ay, z: az };
+      if (sobe < 1) soltos.push({ ...texto('', { ...alvo, y: alvo.y - T * 0.02 }, 0), forma: 'bloco', w: T * 0.86, h: T * 0.86, r: 4, oco: 1, alfa: 1 - parte(u, 0.36, 0.46), apagado: 0.2, camada: d - 0.7 });
+      soltos.push(texto(valor, parado ? (sobe < 0.5 ? saiu : alvo) : noMeio(saiu, alvo, sobe), entre(saiu.tam, T, sobe), { alfa: some, verde: 1 - parte(u, 0.5, 0.58), camada: 70 }));
+      c.alfa = resultado === null ? parte(u, 0.98, 1) : vira;
+      if (resultado !== null) {
+        c.texto = resultado;
+        c.verde = 1;
+        if (!parado) c.tam = c.tam * entre(0.75, 1, pousa(vira));
+      } else {
+        c.texto = g.b.get(`texto:${d - 1}`)!.texto;
+        if (c.alfa > 0) for (const s of soltos) if (s.camada === 70 || s.camada === d - 0.7) s.alfa *= 1 - c.alfa;
+      }
+    } else c.texto = g.b.get(`texto:${d - 1}`)?.texto ?? '';
     // o andar que terminou cai
     for (const k of [`andar:${d}`, `titulo:${d}`]) {
       const a = at.get(k);
@@ -446,12 +576,13 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     const t = at.get(`texto:${d}`);
     if (t) t.alfa = 0;
-    pontoNoMeio = [{ em: 0.46, p: { x: Math.min(W / 2 + 44, 240), y: cima.y, z: cima.z - 4 } }, { em: 0.8, p: { x: Math.min(W / 2 + 44, 240), y: cima.y, z: cima.z - 4 } }];
+    pontoNoMeio = [{ em: 0.46, p: { x: Math.min(W / 2 + 44, 240), y: ay, z: az - 4 } }, { em: 0.8, p: { x: Math.min(W / 2 + 44, 240), y: ay, z: az - 4 } }];
   }
 
   // fora dos andares, o que a chamada devolveu vai para a linha da saída
-  if (ev.tipo === 'volta' && !andares) {
-    const s = ev.de.andares[d].texto;
+  if (ev.tipo === 'volta' && !andares && ev.conta) contar(`= ${ev.conta.valor}`, true, true);
+  else if (ev.tipo === 'volta' && !andares && ev.valor !== undefined) {
+    const s = ev.valor;
     const t = anda(parte(u, 0.1, 0.6));
     const fim = { x: 0, y: g.cb.y + g.cb.h / 2 - 60, z: 0 };
     const p = parado ? mesa : noMeio(mesa, fim, t);
@@ -478,11 +609,33 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
   }
 
+  if (ev.tipo === 'escreve' && arranjo.cenario === 'geral') {
+    const s = cortar(ev.para.saida.slice(ev.de.saida.length).trim().split('\n').pop() ?? '', tela.w < 700 ? 26 : 60);
+    const T = 30;
+    const a = parte(u, 0.05, 0.16) * (1 - parte(u, 0.9, 1));
+    const w = s.length * T * 0.6;
+    if (s) {
+      soltos.push({ ...texto('', mesa, 0), forma: 'moldura', abre: '', w: w + 48, h: 66, alfa: a * 0.7, camada: 80 });
+      soltos.push(texto(parado ? s : s.slice(0, Math.ceil(s.length * parte(u, 0.12, 0.5))), { ...mesa, x: mesa.x - w / 2 }, T, { anc: 'e', alfa: a, camada: 91, peso: 500 }));
+    }
+  }
+
   // projeção e desenho
   const proj = projetor(cam, tela, arranjo.vies, parado ? undefined : o.olhar);
   const tracos: Traco[] = [];
   const todos = [...at.values(), ...soltos].sort((a, b) => a.camada - b.camada || b.z - a.z);
-  for (const a of todos) if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela);
+  // quando a cena passa por baixo da faixa da conta, um fundo separa as duas
+  let faixa = g.ca.passeia || g.cb.passeia ? 0 : 1;
+  for (const a of todos) {
+    if (!faixa && a.camada >= 80) {
+      const alfa = 0.92 * Math.max(...todos.filter((x) => x.camada >= 80).map((x) => x.alfa));
+      const y = proj.ver({ x: cam.x, y: mesa.y + 74, z: 0 }).y;
+      tracos.push({ o: 'ret', x: 0, y: 0, w: tela.w, h: y, r: 0, c: tema.fundo, a: alfa });
+      for (let i = 0; i < 6; i++) tracos.push({ o: 'ret', x: 0, y: y + i * 4, w: tela.w, h: 4, r: 0, c: tema.fundo, a: alfa * (1 - (i + 1) / 7) });
+      faixa = 1;
+    }
+    if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela);
+  }
 
   // o ponto verde: onde o programa está
   const trilha = [{ em: 0, p: arranjo.ponto(ev.de) }, ...pontoNoMeio, { em: Math.max(m1, 0.9), p: arranjo.ponto(ev.para) }];
@@ -505,11 +658,60 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   legenda(ev, u, quando, linhaDoCodigo, o, tracos);
+  if (arranjo.trilha) trilhaDeChamadas(ev, v, o, tracos);
   return tracos;
 }
 
+/** Em cima: as chamadas abertas, da primeira até a que está rodando. */
+function trilhaDeChamadas(ev: Acontecimento, v: number, o: Opcoes, saida: Traco[]) {
+  if (ev.de.andares.length < 2 && ev.para.andares.length < 2) return;
+  const { tela, tema } = o;
+  const tam = tela.w < 700 ? 14 : 17;
+  const cw = tam * 0.6;
+  const dispor = (as: Acontecimento['de']['andares']) => {
+    const ts = as.slice(1).map((a) => (a.titulo.length > 28 ? `${a.titulo.slice(0, 26)}…)` : a.titulo));
+    const larg = tela.w - 48;
+    // a de agora aparece sempre, nem que seja cortada
+    const cabe = Math.floor((larg - 130) / cw) - 4;
+    if (ts.length) ts[ts.length - 1] = cortar(ts[ts.length - 1], Math.max(12, cabe));
+    let de = ts.length;
+    let w = 0;
+    while (de > 0 && w + (ts[de - 1].length + 3) * cw < larg - 130) w += (ts[--de].length + 3) * cw;
+    let x = (tela.w - w + 3 * cw) / 2;
+    const m = new Map<string, { t: string; x: number; em: number }>();
+    if (de > 0) {
+      const t = `mais ${de}`;
+      x += ((t.length + 3) * cw) / 2;
+      m.set('mais', { t, x: x - (t.length + 3) * cw, em: 0 });
+    }
+    ts.forEach((t, i) => {
+      if (i < de) return;
+      m.set(`${i}`, { t, x, em: i === ts.length - 1 ? 1 : 0 });
+      x += (t.length + 3) * cw;
+    });
+    return m;
+  };
+  const [a, b] = [dispor(ev.de.andares), dispor(ev.para.andares)];
+  const y = tela.topo - 12;
+  const tem = Math.max(a.size ? 1 - v : 0, b.size ? v : 0, a.size && b.size ? 1 : 0);
+  saida.push({ o: 'ret', x: 0, y: 0, w: tela.w, h: y + 8, r: 0, c: tema.fundo, a: tem });
+  for (let i = 0; i < 5; i++) saida.push({ o: 'ret', x: 0, y: y + 8 + i * 3, w: tela.w, h: 3, r: 0, c: tema.fundo, a: tem * (1 - (i + 1) / 6) });
+  for (const k of new Set([...a.keys(), ...b.keys()])) {
+    const [p, q] = [a.get(k), b.get(k)];
+    const x = p && q ? entre(p.x, q.x, o.parado ? (v < 0.5 ? 0 : 1) : v) : (p ?? q)!.x + (o.parado ? 0 : (p ? v : 1 - v) * 24);
+    const alfa = p && q ? 1 : p ? 1 - v : v;
+    const t = (v < 0.5 && p ? p : (q ?? p)!).t;
+    const em = entre(p?.em ?? 0, q?.em ?? 0, v);
+    if (k !== '0' && k !== 'mais') saida.push({ o: 'txt', s: '›', x: x - 2 * cw, y, t: tam, f: 'm', w: 500, c: tema.fraca, a: alfa * 0.8, al: 'e' });
+    saida.push({ o: 'txt', s: t, x, y, t: tam, f: 'm', w: em > 0.5 ? 650 : 450, c: misturar(tema.fraca, tema.tinta, em), a: alfa, al: 'e' });
+  }
+}
+
+/** O espaço da cena, entre a barra de cima e a legenda. */
+export const vistaDe = (tela: Tela): Vista => ({ w: tela.w, h: tela.h - tela.topo - tela.base - 18, estreita: tela.w < 700 });
+
 function projetor(cam: Camera, tela: Tela, vies: number, olhar?: [number, number]) {
-  const alto = tela.h - tela.topo - tela.base - 18;
+  const alto = vistaDe(tela).h;
   const zoom = Math.min(tela.w / cam.w, alto / cam.h);
   const [mx, my] = [tela.w / 2, tela.topo + alto / 2];
   const [cx, cy] = [cam.x + (olhar?.[0] ?? 0) * 26, cam.y + (olhar?.[1] ?? 0) * 16];
@@ -555,18 +757,47 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     return;
   }
   if (a.forma === 'aresta') {
-    const g = proj.ver({ x: a.x2, y: a.y2, z: 0 });
-    saida.push({ o: 'lin', p: [[f.x, f.y], [g.x, g.y]], c: misturar(misturar(t.fraca, t.fundo, a.apagado * 0.95), t.verde, a.verde), a: a.alfa, l: Math.max(1.2, (a.w + 3 * a.verde) * f.s) });
+    const pontos = (a.pontos ?? [[a.x, a.y], [a.x2, a.y2]]).map(([x, y]): [number, number] => {
+      const p = proj.ver({ x, y, z: a.pontos ? a.z : 0 });
+      return [p.x, p.y];
+    });
+    const cor = misturar(misturar(t.fraca, t.fundo, a.apagado * 0.95), t.verde, a.verde);
+    const ponta = (p: [number, number], de: [number, number], alfa: number) => {
+      const g = Math.atan2(p[1] - de[1], p[0] - de[0]);
+      const r = 17 * f.s;
+      saida.push({ o: 'pol', p: [p, [p[0] - r * Math.cos(g - 0.42), p[1] - r * Math.sin(g - 0.42)], [p[0] - r * Math.cos(g + 0.42), p[1] - r * Math.sin(g + 0.42)]], c: cor, a: a.alfa * alfa });
+    };
+    if (a.seta > 0) ponta(pontos[pontos.length - 1], pontos[pontos.length - 2], a.seta);
+    if (a.setaInicio > 0) ponta(pontos[0], pontos[1], a.setaInicio);
+    // o traço para antes da ponta
+    if (a.seta > 0) {
+      const [p, q] = [pontos[pontos.length - 2], pontos[pontos.length - 1]];
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const r = Math.min(d, 12 * f.s) / d;
+      pontos[pontos.length - 1] = [q[0] + (p[0] - q[0]) * r, q[1] + (p[1] - q[1]) * r];
+    }
+    saida.push({ o: 'lin', p: pontos, c: misturar(misturar(t.fraca, t.fundo, a.apagado * 0.95), t.verde, a.verde), a: a.alfa, l: Math.max(1.2, (a.w + 3 * a.verde) * f.s) });
     return;
   }
   if (a.forma === 'texto') {
     // sobre verde cheio o texto escurece (verde > 1)
     const c = a.verde > 1 ? t.noVerde : misturar(misturar(t.tinta, t.fundo, a.apagado * 0.72), t.verde, Math.min(1, a.verde));
+    if (a.tapa) {
+      const [w, h] = [(a.texto.length * 0.56 + 0.7) * a.tam * f.s, a.tam * 1.25 * f.s];
+      saida.push({ o: 'ret', x: f.x - w / 2, y: f.y - h / 2, w, h, r: 0, c: t.fundo, a: a.alfa });
+    }
     saida.push({ o: 'txt', s: a.texto, x: f.x, y: f.y + a.tam * f.s * 0.35, t: a.tam * f.s, f: a.mono ? 'm' : 'o', w: a.peso, c, a: a.alfa, al: a.anc });
     return;
   }
+  if (a.forma === 'moldura') {
+    const [w, h] = [a.w * f.s, a.h * f.s];
+    const [x, y] = [f.x - w / 2, f.y - h / 2];
+    const caminhos: [number, number][][] = a.abre === 'cima' ? [[[x, y], [x, y + h], [x + w, y + h], [x + w, y]]] : a.abre === 'lados' ? [[[x, y], [x + w, y]], [[x, y + h], [x + w, y + h]]] : [[[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]];
+    for (const p of caminhos) saida.push({ o: 'lin', p, c: longe(t.fraca), a: a.alfa, l: Math.max(1.2, 2.6 * f.s) });
+    return;
+  }
   const s = f.s;
-  const frente = misturar(misturar(misturar(t.bloco, t.verde, 0.26 * a.usado), t.tinta, a.uso), t.verde, Math.min(1, a.verde));
+  const frente = misturar(misturar(misturar(a.cor || t.bloco, t.verde, 0.26 * a.usado), t.tinta, a.uso), t.verde, Math.min(1, a.verde));
   const tinta = contraste(frente, t.tinta) >= contraste(frente, t.noTinta) ? t.tinta : t.noTinta;
   const borda = misturar(misturar(t.borda, t.verde, Math.max(a.usado, a.verde)), t.tinta, a.uso);
   if (a.forma === 'disco') {
