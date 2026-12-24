@@ -105,7 +105,9 @@ export function indicesNaCena(p: Passo): Set<string> {
     if (d.espera || !d.apontados?.length || p.montao[String(d.id)]?.entradas) continue;
     const linha = (id: number) => (p.montao[String(id)]?.itens || []).length;
     const cabem = (eixo: number) => (d.forma !== 'matriz' ? linha(d.id) : eixo ? Math.max(0, ...d.grade!.map(linha)) : d.grade!.length);
-    for (const a of d.apontados) if (d.cena || (a.valor >= 0 && a.valor < cabem(a.eixo))) s.add(a.nome);
+    // num vetor, o nome cabe também uma casa antes da primeira e uma depois da última
+    const folga = d.forma === 'matriz' ? 0 : 1;
+    for (const a of d.apontados) if (!a.campo && (d.cena || (a.valor >= -folga && a.valor < cabem(a.eixo) + folga))) s.add(a.nome);
   }
   return s;
 }
@@ -128,6 +130,9 @@ export function fileiras(nomes: { nome: string; x: number }[], tam: number): num
   });
   return f;
 }
+
+/** Está fora do trecho em que a função trabalha? */
+const foraDe = (t: [number, number] | undefined, k: number) => !!t && (k < t[0] || k > t[1]);
 
 const CASA = 88;
 const VAO_CASA = 8;
@@ -156,7 +161,8 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
   const lado = estreita ? { x: 0, y: lh / 2 + 150 } : { x: lw / 2 + 250, y: 0 };
   const caixa = (i: number) => (estreita ? { x: lw / 2 - 80 - i * 190, y: lado.y + 10 } : { x: lado.x, y: 70 + i * 170 });
   const mesa = estreita ? { x: -lw / 2 + 150, y: lado.y + 10, z: -40 } : { x: lado.x, y: -120, z: -40 };
-  const apontado = (e: Estado, eixo: number) => gradeDe(e.passo)?.apontados?.find((a) => a.eixo === eixo && a.valor >= 0 && a.valor < (eixo ? colunas : linhas));
+  const apontados = (e: Estado, eixo: number) => (gradeDe(e.passo)?.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= 0 && a.valor < (eixo ? colunas : linhas));
+  const apontado = (e: Estado, eixo: number) => apontados(e, eixo)[0];
   return {
     cenario: 'matriz',
     vies: 0.3,
@@ -164,20 +170,24 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
     atores(e) {
       const m: Atores = new Map();
       const d = gradeDe(e.passo);
-      const [i, j] = [apontado(e, 0), apontado(e, 1)];
+      const [is, js] = [apontados(e, 0), apontados(e, 1)];
+      const nesta = (xs: typeof is, k: number) => xs.some((a) => a.valor === k);
       if (d) {
         for (let l = 0; l < linhas; l++) {
           const v = e.passo.montao[String(d.grade![l])]?.itens || [];
           for (let c = 0; c < v.length; c++) {
             const usada = d.marcas?.passadas.length ? dentro(d.marcas.passadas, l, c) : e.juntadas.has(`${d.id}:${l}:${c}`);
-            const cruz = !!i && !!j && i.valor === l && j.valor === c;
-            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, esp: 34, texto: v[c].texto || '', tam: 38, usado: usada ? 1 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
+            const cruz = is.length === 1 && js.length === 1 && is[0].valor === l && js[0].valor === c;
+            const fora = foraDe(d.trecho, l) || foraDe(d.trechoColunas, c);
+            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, esp: 34, texto: v[c].texto || '', tam: 38, usado: usada && !fora ? 1 : 0, apagado: fora ? 0.72 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
           }
         }
-        for (let l = 0; l < linhas; l++) m.set(`num:0:${l}`, novo({ forma: 'texto', x: -lw / 2 - 34, y: cy(l), texto: String(l), tam: i?.valor === l ? 30 : 22, apagado: i?.valor === l ? 0 : 0.62 }));
-        for (let c = 0; c < colunas; c++) m.set(`num:1:${c}`, novo({ forma: 'texto', x: cx(c), y: -lh / 2 - 40, texto: String(c), tam: j?.valor === c ? 30 : 22, apagado: j?.valor === c ? 0 : 0.62 }));
-        if (i) m.set(`indice:${i.nome}`, novo({ forma: 'texto', x: -lw / 2 - 62, y: cy(i.valor), anc: 'd', texto: i.nome, tam: 32, peso: 700 }));
-        if (j) m.set(`indice:${j.nome}`, novo({ forma: 'texto', x: cx(j.valor), y: -lh / 2 - 90, texto: j.nome, tam: 32, peso: 700 }));
+        for (let l = 0; l < linhas; l++) m.set(`num:0:${l}`, novo({ forma: 'texto', x: -lw / 2 - 34, y: cy(l), texto: String(l), tam: nesta(is, l) ? 30 : 22, apagado: nesta(is, l) ? 0 : 0.62 }));
+        for (let c = 0; c < colunas; c++) m.set(`num:1:${c}`, novo({ forma: 'texto', x: cx(c), y: -lh / 2 - 40, texto: String(c), tam: nesta(js, c) ? 30 : 22, apagado: nesta(js, c) ? 0 : 0.62 }));
+        // dois nomes na mesma linha ficam lado a lado; na mesma coluna, um em cima do outro
+        is.forEach((a, k) => m.set(`indice:0:${a.nome}`, novo({ forma: 'texto', x: -lw / 2 - 62 - is.slice(0, k).reduce((s, b) => s + (b.valor === a.valor ? (b.nome.length + 1) * 19.2 : 0), 0), y: cy(a.valor), anc: 'd', texto: a.nome, tam: 32, peso: 700 })));
+        const f = fileiras(js.map((a) => ({ nome: a.nome, x: cx(a.valor) })), 32);
+        js.forEach((a, k) => m.set(`indice:1:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: -lh / 2 - 90 - f[k] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
       soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(n).x, caixa(n).y));
       if (estreita) saidaDoPrograma(m, e, -lw / 2, lado.y + 10, 'e');
@@ -207,8 +217,9 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   const cx = (k: number) => (k - (n - 1) / 2) * passo;
   const teto = -alto - 172;
   // os índices que param na mesma coluna ficam um embaixo do outro
+  const naTela = (p: Passo) => (gradeDe(p)?.apontados ?? []).filter((a) => a.valor >= -1 && a.valor <= n);
   const naFila = (js: { nome: string; valor: number }[]) => fileiras(js.map((a) => ({ nome: a.nome, x: cx(a.valor) })), 32);
-  const juntos = Math.max(1, ...passos.map((p) => 1 + Math.max(0, ...naFila(gradeDe(p)?.apontados || []))));
+  const juntos = Math.max(1, ...passos.map((p) => 1 + Math.max(0, ...naFila(naTela(p)))));
   const base = (juntos - 1) * 36;
   // o lugar das variáveis, do lado esquerdo
   const letras = estreita ? 0 : Math.max(0, ...passos.map((p) => soltas({ passo: p }).reduce((s, v) => Math.max(s, v.nome.length + 3 + (v.valor.texto ?? '').length), 0)));
@@ -239,17 +250,18 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
           } else if (t && t.fase === 2 && k === t.q) onde = t.p;
           const h = altura(texto);
           const ergue = fora ? altura(v[t!.fase === 1 ? t!.q : t!.p].texto!) + 26 : 0;
-          m.set(`peca:${d.id}:${pecas[k]}`, novo({ x: cx(onde), y: -h / 2 - ergue, z: fora ? -50 : 0, w: larg, h, esp: 60, r: 5, texto, tam: 44, alto: 1, uso: fora ? 1 : 0, camada: fora ? 2 : 0 }));
+          const longe = !fora && foraDe(d.trecho, onde);
+          m.set(`peca:${d.id}:${pecas[k]}`, novo({ x: cx(onde), y: -h / 2 - ergue, z: fora ? -50 : 0, w: larg, h, esp: 60, r: 5, texto, tam: 44, alto: 1, uso: fora ? 1 : 0, apagado: longe ? 0.72 : 0, usado: !fora && !longe && dentro(d.marcas?.passadas, 0, onde) ? 1 : 0, camada: fora ? 2 : 0 }));
           if (fora) m.set('guardado', novo({ forma: 'texto', x: cx(onde), y: -h - ergue - 30, z: -50, texto: t!.nome, tam: 26, peso: 600, camada: 3 }));
         });
         if (t) {
           const h = altura(v[t.fase === 1 ? t.p : t.q].texto!);
           m.set('vaga', novo({ x: cx(t.fase === 1 ? t.p : t.q), y: -h / 2, w: larg, h, r: 5, oco: 1, apagado: 0.4, camada: -0.5 }));
         }
-        const j = d.apontados?.filter((a) => a.valor >= 0 && a.valor < v.length) || [];
-        v.forEach((_, k) => m.set(`num:0:${k}`, novo({ forma: 'texto', x: cx(k), y: 36, texto: String(k), tam: j.some((a) => a.valor === k) ? 30 : 23, apagado: j.some((a) => a.valor === k) ? 0 : 0.62 })));
+        const j = (d.apontados ?? []).filter((a) => a.valor >= -1 && a.valor <= v.length);
+        [-1, ...v.keys(), v.length].filter((k) => v[k] || j.some((a) => a.valor === k)).forEach((k) => m.set(`num:0:${k}`, novo({ forma: 'texto', x: cx(k), y: 36, texto: String(k), tam: j.some((a) => a.valor === k) ? 30 : 23, apagado: j.some((a) => a.valor === k) ? 0 : 0.62 })));
         const f = naFila(j);
-        j.forEach((a, i) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + f[i] * 36, texto: a.nome, tam: 32, peso: 700 })));
+        j.forEach((a, i) => m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + f[i] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
       // o laço de fora: em que volta está
       soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + soltas(e).slice(0, k).reduce((s, q) => s + (q.nome.length + 3 + q.valor.texto!.length) * 28 * 0.6 + 34, 0), y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
