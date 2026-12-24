@@ -454,6 +454,26 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
     if (!v) return null;
     return ehRef(v.valor) ? em(e).m.get(v.valor.ref)! : vazio(e);
   };
+  /** O nó em que a chamada de agora está. Quando ela recebeu nulo, vale o de quem a chamou. */
+  const daChamada = (e: Estado): number | null => {
+    const qs = e.passo.quadros;
+    if (qs.length < 2 || qs[qs.length - 1].funcao === 'construtor') return null;
+    const onde = em(e).m;
+    for (let i = qs.length - 1; i > 0; i--) {
+      const nos = qs[i].variaveis.filter((x) => ehRef(x.valor) && onde.has(x.valor.ref));
+      const v = nos.find((x) => x.nome === 'isto') ?? nos[0];
+      if (v) return v.valor.ref!;
+    }
+    return null;
+  };
+  /** O lado de um nó em que `n` caixas não cobrem os outros. */
+  const ladoLivre = (e: Estado, id: number, n: number): 1 | -1 | 0 => {
+    const { m: onde } = em(e);
+    const o = onde.get(id)!;
+    const larg = R + 20 + n * 90;
+    for (const s of [1, -1] as const) if (![...onde].some(([k, q]) => k !== id && Math.abs(q.y - o.y) < R + 40 && (q.x - o.x) * s > 0 && (q.x - o.x) * s < larg + R)) return s;
+    return 0;
+  };
   return {
     cenario: 'arvore',
     vies: 0.3,
@@ -468,6 +488,7 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
       const q = p.quadros[p.quadros.length - 1];
       const fazendo = q?.funcao === 'construtor' ? q.variaveis.find((x) => x.nome === 'isto')?.valor.ref : undefined;
       const nascidos = [...onde.keys()].filter((id) => id !== fazendo && (fixa ? true : !!p.montao[String(id)]) && (p.montao[String(id)] || jaNasceu(e, id)));
+      const daqui = daChamada(e);
       for (const id of nascidos) {
         const o = onde.get(id)!;
         const fora = !!alcanca && !alcanca.has(id) && !vistos.has(id);
@@ -477,7 +498,7 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
           const caminho = vistos.has(id) && (vistos.has(f) || (v && ehRef(v.valor) && v.valor.ref === f));
           m.set(`liga:${id}:${f}`, novo({ forma: 'aresta', x: o.x, y: o.y, x2: d.x, y2: d.y, w: 4, verde: caminho ? 1 : 0, apagado: caminho ? 0 : alcanca && !(alcanca.has(id) && alcanca.has(f)) ? 0.86 : 0.3, camada: -1 }));
         }
-        m.set(`no:${id}`, novo({ forma: 'disco', x: o.x, y: o.y, z: fora ? 60 : 0, w: R * 2, h: R * 2, esp: 34, texto: p.montao[String(id)] ? valorDoObjeto(p, id) : valorDoObjeto(ultimo, id), tam: 34, usado: vistos.has(id) ? 1 : 0, apagado: fora ? 0.8 : 0 }));
+        m.set(`no:${id}`, novo({ forma: 'disco', x: o.x, y: o.y, z: fora ? 60 : 0, w: R * 2, h: R * 2, esp: 34, texto: p.montao[String(id)] ? valorDoObjeto(p, id) : valorDoObjeto(ultimo, id), tam: 34, usado: vistos.has(id) ? 1 : 0, uso: !v && daqui === id ? 0.3 : 0, apagado: fora ? 0.8 : 0 }));
       }
       const l = lugarDe(e);
       if (v && l) {
@@ -485,9 +506,10 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
         m.set(`indice:${v.nome}`, novo({ forma: 'texto', x: l.x - R - 14, y: l.y, anc: 'd', texto: v.nome, tam: 26, peso: 700, camada: 2 }));
       }
       const alvo = p.quadros.length > 1 && p.quadros[p.quadros.length - 1].funcao !== 'construtor' ? soltas(e) : [];
-      const a = l || onde.get(raiz) || { x: 0, y: 0 };
+      const lado = l || daqui === null ? 1 : ladoLivre(e, daqui, alvo.length);
+      const a = l || (daqui !== null && lado ? onde.get(daqui) : onde.get(raiz)) || { x: 0, y: 0 };
       alvo.forEach((x, k) => {
-        const [ax, ay] = [a.x + R + 58 + k * 90, a.y];
+        const [ax, ay] = [a.x + (lado < 0 ? -(R + 58 + (alvo.length - 1 - k) * 90) : R + 58 + k * 90), a.y];
         m.set(`var:${x.nome}`, novo({ x: ax, y: ay, z: -40, w: 78, h: 62, esp: 18, texto: x.valor.texto!, tam: 34, camada: 2 }));
         m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: ax, y: ay + 52, z: -40, texto: x.nome, tam: 21, apagado: 0.35, camada: 2 }));
       });
@@ -519,6 +541,8 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
       const { m: onde } = em(e);
       const l = lugarDe(e);
       if (l) return { x: l.x, y: l.y - R - 16, z: -20 };
+      const daqui = daChamada(e);
+      if (daqui !== null) return { x: onde.get(daqui)!.x, y: onde.get(daqui)!.y - R - 16, z: -20 };
       const k = ordem.get(e.passo) ?? Infinity;
       const feitos = [...nascimentos].filter(([id, i]) => onde.has(id) && i < k).sort((a, b) => b[1] - a[1]);
       const o = onde.get(feitos[0]?.[0] ?? raiz) ?? { x: 0, y: 0 };
