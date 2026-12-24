@@ -285,3 +285,26 @@ fn painel_do_editor_nao_recebe_o_que_e_so_da_cena() {
         }
     }
 }
+
+#[test]
+fn quanto_se_anda_nao_aponta_e_a_vizinha_lida_nao_se_apaga() {
+    let v = vistas(
+        "var medidas = [4, 7, 1, 9, 3];
+var soma = 0;
+para passo em 2..4 {
+    para de em 0..4 - passo {
+        var ate1 = de + passo - 1;
+        para k em de..ate1 {
+            soma += medidas[k] * medidas[ate1 + 1] * medidas[de];
+        }
+    }
+}
+",
+        "medidas",
+    );
+    assert!(v.iter().any(|(_, d)| ponteiros(d).contains("de=")));
+    assert!(v.iter().any(|(_, d)| ponteiros(d).contains("ate1=")));
+    assert!(v.iter().all(|(_, d)| !ponteiros(d).contains("passo=")));
+    // `medidas[ate1 + 1]` entra na conta: nada fica fora do trecho
+    assert!(v.iter().all(|(_, d)| trecho(d).is_empty()));
+}
