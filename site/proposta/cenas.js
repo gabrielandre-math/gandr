@@ -43,7 +43,7 @@ const carregar = () => $$('.tela img[data-src]').forEach((i) => { if (i.dataset.
 if (document.readyState === 'complete') carregar(); else addEventListener('load', carregar);
 
 /* ------------------------------------------------ código que troca de língua */
-const REALCE = /("(?:[^"\\]|\\.)*"?|\}"|^\$\{)|\b(\d+(?:\.\d+)?)\b|\b(public|class|static|void|new|for|foreach|in|var|para cada|para|em|escreva|classe|herda|construtor|protegido|novo|isto)\b|\b(double|String|texto|real|inteiro)\b|(#nivel \w+)/g;
+const REALCE = /("(?:[^"\\]|\\.)*"?|\}"|^\$\{)|\b(\d+(?:\.\d+)?)\b|\b(public|class|static|void|new|for|foreach|in|var|print|para cada|para|em|escreva|classe|herda|construtor|protegido|novo|isto)\b|\b(double|String|texto|real|inteiro)\b|(#nivel \w+)/g;
 const colorir = (t) => {
   let r = '', i = 0;
   for (const m of t.matchAll(REALCE)) {
@@ -76,9 +76,9 @@ function montarCodigo(el, inicial) {
     d.innerHTML = textos.map((t) => `<span>${colorir(t)}</span>`).join('');
     const aqui = LUGAR[inicial][nome], lugar = aqui ?? LINGUAS.map((l) => LUGAR[l][nome]).find(Boolean);
     d.pos = { x: lugar.x, r: lugar.r, y: lugar.y };
-    gsap.set(d, { opacity: aqui ? 1 : 0 });
-    [...d.children].forEach((s, i) => gsap.set(s, { opacity: textos[i] === lugar.texto ? 1 : 0 }));
-    d.ult = { ...d.pos };
+    d.ini = { o: aqui ? 1 : 0 };
+    [...d.children].forEach((s, i) => { s.ini = { o: textos[i] === lugar.texto ? 1 : 0, y: 0 }; s.style.opacity = s.ini.o; s.some = true; });
+    d.style.opacity = d.ini.o;
     el.append(d);
     pecas[nome] = { d, textos };
   }
@@ -91,43 +91,45 @@ function montarCodigo(el, inicial) {
     return n;
   });
   const total = (l) => PROGRAMAS[l].length;
-  gsap.set(nums.slice(total(inicial)), { opacity: 0 });
+  nums.forEach((n, i) => { n.ini = { o: i < total(inicial) ? 0.6 : 0 }; n.style.opacity = n.ini.o; });
 
   // Leva o texto de uma língua para outra dentro da linha do tempo tl
   function trocar(tl, de, para, quando, dura) {
     for (const nome of nomes) {
       const a = LUGAR[de][nome], b = LUGAR[para][nome], { d, textos } = pecas[nome];
       if (!a && !b) continue;
-      if (a && !b) { tl.to(d, { opacity: 0, duration: dura * 0.25, ease: 'power1.in' }, quando); continue; }
+      if (a && !b) { mover(tl, d, quando, dura * 0.25, { o: 0 }, null, 'entra'); continue; }
       // quando o programa cresce, as linhas de baixo abrem espaço primeiro
       const ordem = total(para) > total(de) ? total(para) - 1 - b.y : b.y;
       const atraso = quando + dura * (0.2 + 0.045 * ordem), tempo = calmo ? 0.01 : dura * 0.42;
+      const fica = d.children[textos.indexOf(b.texto)], la = { x: b.x, r: b.r, y: b.y };
       if (!a) {
-        tl.fromTo(d.pos, { ...d.ult }, { x: b.x, r: b.r, y: b.y, duration: 0.001, immediateRender: false }, atraso);
-        d.ult = { x: b.x, r: b.r, y: b.y };
-        tl.fromTo(d, { opacity: 0 }, { opacity: 1, duration: dura * 0.25, immediateRender: false }, atraso + tempo * 0.7);
-        const s = d.children[textos.indexOf(b.texto)];
-        [...d.children].forEach((o) => tl.set(o, { opacity: o === s ? 1 : 0, y: 0 }, atraso));
+        mover(tl, d.pos, atraso, 0, la);
+        mover(tl, d, atraso + tempo * 0.7, dura * 0.25, { o: 1 });
+        [...d.children].forEach((o) => mover(tl, o, atraso, 0, { o: o === fica ? 1 : 0, y: 0 }));
         continue;
       }
-      d.ult = { x: b.x, r: b.r, y: b.y };
-      tl.fromTo(d.pos, { x: a.x, r: a.r, y: a.y }, { ...d.ult, duration: tempo, ease: 'power2.inOut', immediateRender: false }, atraso);
+      mover(tl, d.pos, atraso, tempo, la, null, 'meio');
       if (a.texto !== b.texto) {
-        const sai = d.children[textos.indexOf(a.texto)], entra = d.children[textos.indexOf(b.texto)], dy = calmo ? 0 : 0.7;
-        tl.fromTo(sai, { opacity: 1, y: 0 }, { opacity: 0, y: `${-dy}em`, duration: tempo * 0.5, ease: 'power1.in', immediateRender: false }, atraso);
-        tl.fromTo(entra, { opacity: 0, y: `${dy}em` }, { opacity: 1, y: 0, duration: tempo * 0.5, ease: 'power2.out', immediateRender: false }, atraso + tempo * 0.45);
+        const dy = calmo ? 0 : 0.7;
+        mover(tl, d.children[textos.indexOf(a.texto)], atraso, tempo * 0.5, { o: 0, y: -dy }, null, 'entra');
+        mover(tl, fica, atraso + tempo * 0.45, tempo * 0.5, { o: 1, y: 0 }, { o: 0, y: dy }, 'sai');
       }
     }
     const ta = total(de), tb = total(para);
-    if (tb < ta) tl.to(nums.slice(tb, ta), { opacity: 0, duration: dura * 0.2 }, quando);
-    else if (tb > ta) tl.to(nums.slice(ta, tb), { opacity: 0.6, duration: dura * 0.2 }, quando + dura * 0.6);
+    if (tb < ta) nums.slice(tb, ta).forEach((n) => mover(tl, n, quando, dura * 0.2, { o: 0 }));
+    else if (tb > ta) nums.slice(ta, tb).forEach((n) => mover(tl, n, quando + dura * 0.6, dura * 0.2, { o: 0.6 }));
   }
   const faixa = $('.codigo-faixa', el);
+  let vez = 0;
   function pintar() {
+    let mudou = false;
     for (const { d } of Object.values(pecas)) {
       const p = d.pos, t = `translate(calc(${p.x.toFixed(2)}ch + ${p.r.toFixed(3)} * var(--rec)),calc(${p.y.toFixed(3)} * var(--lh) * 1em))`;
-      if (d.dito !== t) d.style.transform = d.dito = t;
+      if (d.dito !== t) { d.style.transform = d.dito = t; mudou = true; }
     }
+    // o WebKit deixava na tela um pedaço que já tinha sumido: trocar o fundo, que não se vê, faz ele pintar o bloco inteiro
+    if (mudou) el.style.backgroundColor = `rgba(244,242,238,${(vez = 1 - vez) ? 0.01 : 0.02})`;
   }
   pintar();
   const linha = (y) => {
@@ -137,14 +139,47 @@ function montarCodigo(el, inicial) {
   return { el, pecas, nums, trocar, faixa, linha, pintar };
 }
 
+/* O que aparece e some na tela sai sempre da hora da cena, e nunca do que a animação deixou para trás: cada elemento tem
+   uma trilha de mudanças, e a cada quadro ele recebe o valor daquela hora. Assim, rolar para trás, recarregar ou mudar a
+   janela dá sempre no mesmo desenho. */
+const JEITO = { reto: (k) => k, entra: (k) => k * k, sai: (k) => 1 - (1 - k) ** 4, meio: (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2) };
+function mover(tl, el, quando, dura, para, de = null, jeito = 'reto') {
+  let r = tl.trilhas.get(el);
+  if (!r) tl.trilhas.set(el, (r = { ini: el.ini ?? { ...el }, passos: [] }));
+  r.passos.push({ quando, dura, para, de, jeito });
+}
+function pintarTrilhas(tl) {
+  const t = tl.time();
+  for (const [el, { ini, passos }] of tl.trilhas) {
+    const v = { ...ini };
+    for (const p of passos) {
+      if (t < p.quando) break;
+      const k = p.dura ? JEITO[p.jeito](Math.min(1, (t - p.quando) / p.dura)) : 1;
+      for (const c in p.para) v[c] = entre(p.de?.[c] ?? v[c] ?? 0, p.para[c], k);
+    }
+    if (!el.style) { Object.assign(el, v); continue; }
+    const css = `${v.o.toFixed(3)} ${(v.y ?? 0).toFixed(3)}`;
+    if (el.pintado === css) continue;
+    el.pintado = css;
+    el.style.opacity = v.o.toFixed(3);
+    if ('y' in v) el.style.transform = v.y ? `translateY(${v.y.toFixed(3)}${el.unidade ?? 'em'})` : '';
+    if (el.some) el.style.visibility = v.o ? 'visible' : 'hidden';
+  }
+}
+// um elemento que entra subindo um pouco e, se tiver hora para isso, sai subindo; sem `de`, ele já começa na tela
 const falar = (tl, el, de, ate) => {
-  tl.fromTo(el, { opacity: 0, y: calmo ? 0 : 26 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power3.out', immediateRender: false }, de);
-  if (ate) tl.to(el, { opacity: 0, y: calmo ? 0 : -18, duration: 0.15, ease: 'power1.in' }, ate - 0.15);
+  el.unidade = 'px'; el.ini = { o: de === null ? 1 : 0, y: 0 };
+  if (de !== null) mover(tl, el, de, 0.24, { o: 1, y: 0 }, { o: 0, y: calmo ? 0 : 26 }, 'sai');
+  if (ate) mover(tl, el, ate - 0.15, 0.15, { o: 0, y: calmo ? 0 : -18 }, null, 'entra');
 };
 function linhaDoTempo(sec, onUpdate) {
   const telas = parseFloat(sec.dataset.tempo ?? sec.style.getPropertyValue('--telas')) - 1; // data-tempo: a duração da cena, que a rolagem (--telas) pode percorrer mais depressa
-  const tl = gsap.timeline({ defaults: { ease: 'none' }, onUpdate, scrollTrigger: { trigger: sec, start: 'top top', end: 'bottom bottom', scrub: calmo ? true : 0.5, invalidateOnRefresh: true } });
+  const pintar = () => { pintarTrilhas(tl); onUpdate?.(); };
+  // só a cena dos objetos anima valores medidos na janela, que são medidos de novo quando ela muda
+  const tl = gsap.timeline({ defaults: { ease: 'none' }, onUpdate: pintar, scrollTrigger: { trigger: sec, start: 'top top', end: 'bottom bottom', scrub: calmo ? true : 0.5, invalidateOnRefresh: sec.id === 'objetos' } });
+  tl.trilhas = new Map();
   tl.to({}, { duration: telas }, 0);
+  ScrollTrigger.addEventListener('refresh', pintar);
   return tl;
 }
 /* ---------------------------------------------------------------- câmera
@@ -211,7 +246,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   const LIVROS = [[190, 1080], [88, 1065], [0, 1051]];
   // na captura do editor: onde começa o código, o corpo e a largura da letra, e o quanto a dica ": inteiro" empurra a linha 3
   const EDITOR = { w: 1920, h: 1080, x: 109, y: 113, letra: 14, passo: 8, dica: 8.8 };
-  const linhas = $$('.ed-linha', ed), palavra = $('.sinal', ed), est = { cam: 0, perto: 0, passo: -1 };
+  const linhas = $$('.ed-linha', ed), palavra = $('.sinal', ed), est = { cam: 0, perto: 0 };
   let m = {}, veu = null, hora = () => 0;
 
   function medir() {
@@ -318,12 +353,12 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   // as mesmas mudanças que o gandr rastrear conta, ditas como um colega diria
   const dizer = (i) => {
     const p = PASSOS[i], q = quadro[i], x = q.x.at(-1), topo = q.topo.at(-1), passou = (k) => /passou de/.test(PASSOS[k]?.frase ?? '');
-    if (p.saida) return `O programa escreve ${p.saida}.`;
-    if (p.linha === 10) return 'A lista `notas` recebe as cinco notas.';
-    if (p.linha === 11) return 'A função `maior` recebe a lista.';
-    if (p.linha === 3) return `\`topo\` começa com a primeira nota, ${topo}.`;
-    if (p.linha === 4) return /criou/.test(p.frase) ? `\`x\` agora vale ${x}.` : q.x.length ? 'As notas acabaram.' : 'O `para` vai passar por cada nota.';
-    return passou(i) ? `\`topo\` passa a valer ${topo}.` : passou(i + 1) ? `${x} é menor que ${topo}, então \`topo\` vai mudar.` : `${x} não é menor que ${topo}, então \`topo\` continua ${topo}.`;
+    if (p.saida) return `Aparece ${p.saida}.`;
+    if (p.linha === 10) return '`notas` guarda as cinco notas.';
+    if (p.linha === 11) return 'Chama `maior` com a lista.';
+    if (p.linha === 3) return `\`topo\` começa com ${topo}, a primeira nota.`;
+    if (p.linha === 4) return /criou/.test(p.frase) ? `\`x\` vale ${x}.` : q.x.length ? 'Acabaram as notas.' : 'Agora vai passar nota por nota.';
+    return passou(i) ? `\`topo\` agora é ${topo}.` : passou(i + 1) ? `${x} é menor que ${topo}, então \`topo\` muda.` : `${x} não é menor que ${topo}, \`topo\` fica como está.`;
   };
   const VAZIO = { x: [], topo: [], saida: [], notas: false };
   // com o sinal certo, a variável guarda cada nota que passa da anterior
@@ -364,29 +399,26 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     const t = tl.time();
     tela.classList.toggle('certa', t > 7);
     ed.classList.toggle('foco', t > 6.6 && t < 7.75);
-    mostrarPasso(t >= 7.6 ? 'certo' : t >= 6.55 ? 'le' : Math.min(PASSOS.length - 1, Math.floor(est.passo)));
+    ed.classList.toggle('trocado', t > 7.5);
+    mostrarPasso(t >= 7.6 ? 'certo' : t >= 6.55 ? 'le' : Math.min(PASSOS.length - 1, Math.floor(((t - 5.02) / 1.45) * (PASSOS.length - 0.48) - 0.02)));
   });
   hora = () => tl.time();
   const leg = (n) => $(`[data-legenda="${n}"]`), fala = (n) => $(`[data-fala="${n}"]`, sec);
   const bola = $('.bola', heroi);
-  tl.set(bola, { opacity: 0 }, 0.05);
-  tl.to('.heroi', { opacity: 0, y: calmo ? 0 : -30, duration: 0.3, ease: 'power1.in' }, 0.1);
-  tl.set('.heroi', { visibility: 'hidden' }, 0.42);
+  bola.ini = { o: 1 };
+  mover(tl, bola, 0.05, 0, { o: 0 });
+  Object.assign($('.heroi'), { ini: { o: 1, y: 0 }, unidade: 'px', some: true });
+  mover(tl, $('.heroi'), 0.1, 0.3, { o: 0, y: calmo ? 0 : -30 }, null, 'entra');
   falar(tl, leg('prova'), 0.4, 1.3);
   falar(tl, leg('ganho'), 1.25, 2.4);
   tl.to(est, { cam: 1, duration: 1.1, ease: 'sine.inOut' }, 2.1);
   falar(tl, fala('ed1'), 2.9, 3.7);
   tl.to(est, { perto: 1, duration: 0.6, ease: 'sine.inOut' }, 3.6);
   falar(tl, fala('regras'), 4.05, 4.95);
-  tl.fromTo('.mesa-teste', { opacity: 0, y: calmo ? 0 : 24 }, { opacity: 1, y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, 4.8);
+  falar(tl, $('.mesa-teste'), 4.8, 8.35);
   falar(tl, fala('passos'), 4.95, 6.55);
-  tl.fromTo(est, { passo: -0.02 }, { passo: PASSOS.length - 0.5, duration: 1.45, immediateRender: false }, 5.02);
   falar(tl, fala('leia'), 6.55, 7.45);
-  const [velho, novo] = $$('.sinal i', ed), some = calmo ? 0 : '0.7em';
-  tl.fromTo(velho, { opacity: 1, y: 0 }, { opacity: 0, y: calmo ? 0 : '-0.7em', duration: 0.12, ease: 'power1.in', immediateRender: false }, 7.48);
-  tl.fromTo(novo, { opacity: 0, y: some }, { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out', immediateRender: false }, 7.57);
   falar(tl, fala('troca'), 7.45, 8.25);
-  tl.to('.mesa-teste', { opacity: 0, duration: 0.15 }, 8.2);
   tl.to(est, { perto: 0, duration: 0.6, ease: 'sine.inOut' }, 8.25);
   falar(tl, fala('ed2'), 8.75);
 
@@ -478,27 +510,24 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     return { x: l.x + (cs.textAlign === 'center' ? (l.w - larga) / 2 : 0), y: l.y + parseFloat(cs.paddingTop), h: l.h - 2 * parseFloat(cs.paddingTop), fs };
   };
   let atual = null;
-  const est = { i: -1 };
+  const passo = 0.25, t0 = 0.12;
   const tl = linhaDoTempo(sec, () => {
-    const i = Math.floor(est.i);
+    const i = Math.min(itens.length, Math.max(0, Math.floor((tl.time() - t0) / passo)));
     atual = itens[i] ?? null;
     spans.forEach((s, k) => s.classList.toggle('foi', itens.slice(0, i + 1).some((it) => it.n === k) ));
   });
-  const passo = 0.25, t0 = 0.12;
-  tl.fromTo(est, { i: 0 }, { i: itens.length + 0.01, duration: passo * itens.length, immediateRender: false }, t0);
-  gsap.set($$('.classe', uml), { opacity: 0 });
-  gsap.set(itens.filter((i) => !i.caixa).map((i) => i.el), { opacity: 0 });
-  gsap.set([seta], { opacity: 0 });
+  for (const e of [...itens.flatMap((i) => [i.caixa ?? i.el, i.copia]), seta, ponta]) { e.ini = { o: 0 }; e.style.opacity = 0; }
   itens.forEach((it, i) => {
     const t = t0 + i * passo, dur = calmo ? 0.01 : passo * 0.72;
-    tl.set(it.copia, { opacity: 1, fontSize: () => doDestino(it).fs }, t);
+    tl.set(it.copia, { fontSize: () => doDestino(it).fs }, t);
+    mover(tl, it.copia, t, 0, { o: 1 });
     tl.fromTo(it.copia, { x: () => daLinha(it).x, y: () => daLinha(it).y, scale: () => daLinha(it).fs / doDestino(it).fs }, { x: () => doDestino(it).x, y: () => doDestino(it).y, scale: 1, duration: dur, ease: 'power2.inOut', immediateRender: false }, t);
-    tl.set(it.copia, { opacity: 0 }, t + dur);
-    tl.to(it.caixa ?? it.el, { opacity: 1, duration: 0.05 }, t + dur - 0.02);
+    mover(tl, it.copia, t + dur, 0, { o: 0 });
+    mover(tl, it.caixa ?? it.el, t + dur - 0.02, 0.05, { o: 1 });
     if (it.filha) {
-      tl.set(seta, { opacity: 1 }, t + dur);
+      mover(tl, seta, t + dur, 0, { o: 1 });
       tl.fromTo(haste, { strokeDashoffset: () => porSeta() }, { strokeDashoffset: 0, duration: passo * 0.8 }, t + dur);
-      tl.fromTo(ponta, { opacity: 0 }, { opacity: 1, duration: 0.05 }, t + dur + passo * 0.75);
+      mover(tl, ponta, t + dur + passo * 0.75, 0.05, { o: 1 });
     }
   });
   const chega = (n, z, cy) => () => { const l = lugarEm(spans[n], palco); return { x: 0.5 * palco.offsetWidth, y: l.y, z: estreita() ? 1 : z, em: [0.5, estreita() ? l.y / palco.offsetHeight : cy] }; };
@@ -530,13 +559,11 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   p('msg').innerHTML = `${crases(/erro\[E2001\]: (.+)/.exec(DADOS.idadeErro)[1]).replace(/^o/, 'O')}. O programa não foi executado.`;
   p('dica').innerHTML = `Sugestão do Gandr: ${crases(/sugestão: (.+)/.exec(DADOS.idadeErro)[1])}.`;
   p('saida').textContent = DADOS.idadeSaida;
-  const tl = linhaDoTempo(sec);
+  const tl = linhaDoTempo(sec, () => cx.classList.toggle('arrumado', tl.time() > 1.66));
   tl.to($$('.risco', cx), { scaleX: 1, duration: 0.22, stagger: 0.08, ease: 'power2.out' }, 0.72);
-  tl.fromTo($$('.rotulo', cx), { opacity: 0, y: calmo ? 0 : -8 }, { opacity: 1, y: 0, duration: 0.18, stagger: 0.1 }, 0.82);
+  $$('.rotulo', cx).forEach((e, i) => { e.ini = { o: 0, y: 0 }; e.unidade = 'px'; mover(tl, e, 0.82 + i * 0.1, 0.18, { o: 1, y: 0 }, { o: 0, y: calmo ? 0 : -8 }); });
   falar(tl, p('msg'), 0.85, 1.4);
   falar(tl, p('dica'), 1.4, 2.0);
-  tl.to($('.errada', cx), { opacity: 0, y: calmo ? 0 : '-0.4em', duration: 0.16, ease: 'power1.in' }, 1.62);
-  tl.fromTo($('.erro-certa', cx), { opacity: 0, y: calmo ? 0 : '0.4em' }, { opacity: 1, y: 0, duration: 0.22, ease: 'power3.out', immediateRender: false }, 1.76);
   falar(tl, p('saida'), 2.1);
   const mais = $('.mais', cx), mundo = $('.mundo', sec), perto = (z, cy) => (W) => { const l = lugarEm(cx, mundo), fs = parseFloat(getComputedStyle(cx).fontSize); return { x: l.x, y: l.y + fs * 2.85, z: estreita() ? 1 : z, em: [l.x / W, cy] }; };
   viagem(sec, tl, [[0, 0], [0.45, 0.5, perto(1.42, 0.56)], [2.0, 0.5]]);
@@ -551,23 +578,24 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
 /* =================================================================== volta */
 {
   const sec = $('#volta'), cod = montarCodigo($('#codigo-volta'), 'gandr'), tl = linhaDoTempo(sec, () => cod.pintar()), f = (n) => $(`[data-fala="${n}"]`, sec);
-  gsap.set(f('volta1'), { opacity: 1 });
-  tl.to(f('volta1'), { opacity: 0, y: calmo ? 0 : -18, duration: 0.15 }, 0.75);
-  cod.trocar(tl, 'gandr', 'java', 0.6, 1.0);
-  falar(tl, f('volta2'), 0.95, 2.05);
-  tl.fromTo(['casca1', 'casca2', 'casca3', 'casca4'].map((n) => cod.pecas[n].d), { opacity: 1 }, { opacity: 0.28, duration: 0.2, immediateRender: false }, 1.6);
-  falar(tl, f('volta3'), 2.05, 3.35);
-  cod.trocar(tl, 'java', 'cs', 3.2, 0.7);
-  falar(tl, f('volta4'), 3.35);
+  // as três linguagens ficam na tela pelo mesmo tempo
+  falar(tl, f('volta1'), null, 0.8);
+  cod.trocar(tl, 'gandr', 'java', 0.6, 0.9);
+  falar(tl, f('volta2'), 0.85, 2.05);
+  ['casca1', 'casca2', 'casca3', 'casca4'].forEach((n) => mover(tl, cod.pecas[n].d, 1.45, 0.2, { o: 0.28 }));
+  cod.trocar(tl, 'java', 'cs', 1.95, 0.65);
+  falar(tl, f('volta3'), 2.05, 3.2);
+  cod.trocar(tl, 'cs', 'python', 3.05, 0.75);
+  falar(tl, f('volta4'), 3.2);
   // ao lado fica o programa em Gandr, com a mesma linha acesa
-  const antigo = $('#lembra'), IGUAL = { 2: 0, 3: 1, 4: 2, 5: 3, 7: 5 };
+  const antigo = $('#lembra'), IGUAL = { 2: 0, 3: 1, 4: 2, 5: 3, 7: 5 }, NO_PYTHON = { 2: 2, 4: 5 };
   antigo.innerHTML = PROGRAMAS.gandr.map(([r, ps]) => `<span class="l">${'    '.repeat(r)}${colorir(ps.map((p) => p[1]).join(''))}</span>`).join('');
-  tl.fromTo('.lembra', { opacity: 0, y: calmo ? 0 : 20 }, { opacity: 1, y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, 1.3);
-  const naLinha = (y, x, z, cy = 0.56) => (W) => { const el = cod.el, fs = parseFloat(getComputedStyle(el).fontSize); return { x: el.offsetLeft + x * fs * 0.6, y: el.offsetTop + (y + 0.5) * fs * 1.72, z: estreita() ? 1 : z, em: estreita() ? [(el.offsetLeft + x * fs * 0.6) / W, (el.offsetTop + (y + 0.5) * fs * 1.72) / $('.palco', sec).clientHeight] : [x ? 0.15 : 0.1, cy] }; };
-  viagem(sec, tl, [[0, 0, naLinha(2, 0, 1.3)], [0.55, 0.6], [2.0, 0.55, naLinha(4, 8, 1.14, 0.6)], [2.65, 0.4, naLinha(7, 8, 1.14, 0.76)], [3.25, 0.55]]);
+  falar(tl, $('.lembra'), 1.2);
+  const naLinha = (y, x, z, cy = 0.56) => (W) => { const el = cod.el, fs = parseFloat(getComputedStyle(el).fontSize); return { x: el.offsetLeft + x * fs * 0.6, y: el.offsetTop + (y + 0.5) * fs * 1.72, z: estreita() ? 1 : z, em: estreita() ? [(el.offsetLeft + x * fs * 0.6) / W, (el.offsetTop + (y + 0.5) * fs * 1.72) / $('.palco', sec).clientHeight] : [x ? 0.19 : 0.1, cy] }; };
+  viagem(sec, tl, [[0, 0, naLinha(2, 0, 1.3)], [0.55, 0.55], [1.4, 0.4, naLinha(5, 8, 1.14, 0.66)], [2.4, 0.4, naLinha(5, 8, 1.2, 0.66)], [3.05, 0.6, naLinha(2, 0, 1.24)]]);
   alvos.volta = () => {
-    const t = tl.time(), d = estreita() ? 11 : 15, y = t < 0.9 ? 0 : t < 1.6 ? 2 : t < 1.8 ? 3 : t < 2.05 ? 5 : t < 2.7 ? 4 : t < 3.3 ? 7 : t < 3.95 ? 4 : 7;
-    [...antigo.children].forEach((l, i) => l.classList.toggle('viva', i === IGUAL[y]));
+    const t = tl.time(), d = estreita() ? 11 : 15, python = t > 3.3, y = t < 0.9 ? 0 : t < 1.35 ? 2 : t < 1.7 ? 4 : t < 2.05 ? 7 : t < 2.75 ? 4 : t < 3.3 ? 7 : t < 3.85 ? 2 : 4;
+    [...antigo.children].forEach((l, i) => l.classList.toggle('viva', i === (python ? NO_PYTHON : IGUAL)[y]));
     return { ...cod.linha(y), d, cor: VERDE_ESCURO };
   };
 }
@@ -620,7 +648,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
 {
   /* Os quadros foram gravados no editor de verdade. A rolagem passa um por um, para a frente e para trás, e o ponto verde
      acompanha a linha, a caixa ou o botão em uso. */
-  const sec = $('#editor'), cv = $('#uso'), ct = cv.getContext('2d'), est = { q: 0 };
+  const sec = $('#editor'), cv = $('#uso'), ct = cv.getContext('2d');
   let tipo = '', fotos = [], pintado = null;
   function preparar() {
     const novo = estreita() ? 'c' : 'd';
@@ -629,7 +657,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     [cv.width, cv.height] = tipo === 'd' ? [1920, 1080] : [750, 1290];
     fotos = USO[tipo].quadros.map(([nome]) => Object.assign(new Image(), { onload: pintar, src: `uso/${tipo}-${nome}.webp` }));
   }
-  const atual = () => Math.min(fotos.length - 1, Math.max(0, Math.floor(est.q)));
+  const atual = () => Math.min(fotos.length - 1, Math.max(0, Math.floor(quadro())));
   function pintar() {
     let k = atual();
     while (k > 0 && !fotos[k]?.naturalWidth) k--; // enquanto um quadro não chega, fica o anterior
@@ -638,16 +666,16 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   }
   // os quadros só são baixados quando a cena está chegando
   new IntersectionObserver((es, eu) => { if (es.some((e) => e.isIntersecting)) { preparar(); eu.disconnect(); ScrollTrigger.addEventListener('refresh', preparar); } }, { rootMargin: '350% 0px' }).observe(sec);
+  let quadro = () => 0;
   const tl = linhaDoTempo(sec, pintar), f = (n) => $(`[data-fala="${n}"]`, sec);
   const I = ['a', 'b', 'c'].map((a) => USO.d.quadros.findIndex(([n]) => n[0] === a)), n = USO.d.quadros.length;
-  gsap.set(f('uso0'), { opacity: 1 });
-  tl.to(f('uso0'), { opacity: 0, y: calmo ? 0 : -18, duration: 0.15, ease: 'power1.in' }, 0.55);
+  falar(tl, f('uso0'), null, 0.7);
   falar(tl, f('uso1'), 0.7, 2.05);
-  tl.fromTo(est, { q: 0 }, { q: I[1] - 0.01, duration: 1.3, immediateRender: false }, 0.65);
   falar(tl, f('uso2'), 2.05, 3.4);
-  tl.fromTo(est, { q: I[1] }, { q: I[2] - 0.01, duration: 1.2, immediateRender: false }, 2.12);
   falar(tl, f('uso3'), 3.4);
-  tl.fromTo(est, { q: I[2] }, { q: n - 0.01, duration: 0.95, immediateRender: false }, 3.45);
+  // cada parte da gravação anda no seu pedaço da cena: [hora, duração, primeiro quadro, o que vem depois do último]
+  const PARTES = [[0.65, 1.3, 0, I[1]], [2.12, 1.2, I[1], I[2]], [3.45, 0.95, I[2], n]];
+  quadro = () => { const t = tl.time(), [de, dura, a, b] = PARTES.findLast((p) => t >= p[0]) ?? PARTES[0]; return entre(a, b - 0.01, Math.min(1, Math.max(0, (t - de) / dura))); };
   // a câmera chega perto do painel em uso
   const mundo = $('.mundo', sec), em = (x, y, z) => () => { const l = lugarEm(cv, mundo), W = mundo.offsetWidth, H = mundo.offsetHeight; return { x: W / 2 + (x - 0.5) * l.w, y: l.y + y * l.h, z: estreita() ? 1 : z, em: estreita() ? [0.5 + ((x - 0.5) * l.w) / W, (l.y + y * l.h) / H] : [0.5, 0.6] }; };
   viagem(sec, tl, [[0, 0, null, true], [0.55, 0.5, em(0.52, 0.42, 1.17)], [1.95, 0.4, em(0.5, 0.42, 1.17)], [3.3, 0.35, em(0.49, 0.42, 1.17)], [4.0, 0.35, em(0.52, 0.42, 1.17)]]);
@@ -694,8 +722,8 @@ medirPagina();
 
 {
   const sec = $('#casa'), tl = linhaDoTempo(sec);
-  tl.set('.casa-texto', { visibility: 'visible' }, 0.55);
-  falar(tl, '.casa-texto', 0.6);
+  $('.casa-texto').some = true;
+  falar(tl, $('.casa-texto'), 0.6);
   sec.anda = (p) => {
     const t = tl.time();
     if (p <= 0) return tomada.emCasa(null, 0, $('#volta').palco.lente);
