@@ -149,7 +149,7 @@ impl<'a> Ctx<'a> {
                 format!("dicionário #{id}"),
                 Corpo::Tabela(ctx.pares(xs)),
             ),
-            Caixa::Funcao(_) => return None,
+            Caixa::Funcao(_) | Caixa::Nativo(_) => return None,
         };
         Some(Desenho {
             forma,
@@ -275,6 +275,10 @@ impl<'a> Ctx<'a> {
         let Some(c) = self.montao.get(&id) else {
             return format!("#{id}");
         };
+        // no painel, o objeto diz quem é (`Aluno "Ana"`) em vez do número
+        if self.usos.is_some() && matches!(c, Caixa::Objeto { .. }) {
+            return self.em_casa(v);
+        }
         if nivel > 0 {
             return match c {
                 Caixa::Objeto { classe, .. } => format!("{classe} #{id}"),
@@ -310,6 +314,7 @@ impl<'a> Ctx<'a> {
             ),
             Caixa::Objeto { classe, .. } => format!("{classe} #{id}"),
             Caixa::Funcao(n) => format!("função {n}"),
+            Caixa::Nativo(n) => n.curto(),
         }
     }
 

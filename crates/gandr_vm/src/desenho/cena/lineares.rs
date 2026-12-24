@@ -341,7 +341,7 @@ pub(super) fn lista(
 const PONTEIRO: f64 = 18.0;
 const VAO_NO: f64 = 40.0;
 /// Altura de cada nome em cima (ou embaixo) do que ele aponta.
-const ALTURA_NOME: f64 = 15.0;
+pub(super) const ALTURA_NOME: f64 = 15.0;
 /// O que a seta para o nulo ocupa, com a palavra.
 const NULO: f64 = 64.0;
 
@@ -1057,4 +1057,25 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
         };
         m.k(chave).linha(pontos, true, false, Vec::new());
     }
+}
+
+/// As variáveis e os campos que apontam para um cartão, em cima dele:
+/// uma seta só, e cada nome numa linha.
+pub(super) fn nomes_em_cima(m: &mut Montagem, centro: f64, topo: f64, el: &Elemento, chave: &str) {
+    if el.nomes.is_empty() {
+        return;
+    }
+    let base = topo - 18.0;
+    for (k, nome) in el.nomes.iter().rev().enumerate() {
+        m.nomes.push((nome.to_string(), chave.to_string()));
+        m.k(format!("nome:{nome}"))
+            .rotulo(centro, base - k as f64 * ALTURA_NOME, nome, "middle");
+    }
+    let ultimo = el.nomes.last().map(|n| n.to_string()).unwrap_or_default();
+    m.k(format!("nome:{ultimo}.l")).linha(
+        vec![(centro, base + 4.0), (centro, topo - 2.0)],
+        true,
+        false,
+        Vec::new(),
+    );
 }

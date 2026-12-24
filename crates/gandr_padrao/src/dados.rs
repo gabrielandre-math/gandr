@@ -12,6 +12,7 @@ use crate::nativos::{com, como};
 use crate::{arg, chamar_bool, int, real, somar_valores, texto, v_texto};
 use gandr_diagnosticos::{mais_parecido, sem_acentos};
 use gandr_semantica::Receptor;
+use gandr_vm::nativo::{Vista, VISTA_COLUNAS, VISTA_LINHAS, VISTA_VALORES};
 use gandr_vm::{exibir_real, Chave, Dic, ErroExec, FnNativa, Resultado, Valor, ValorNativo, Vm};
 use std::any::Any;
 use std::cell::RefCell;
@@ -848,6 +849,24 @@ impl ValorNativo for TabelaV {
     fn exibir(&self) -> String {
         renderizar(&self.0.borrow(), false)
     }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        let t = self.0.borrow();
+        let n = t.n.min(VISTA_LINHAS);
+        Some(Vista::Tabela {
+            colunas: t.nomes.iter().take(VISTA_COLUNAS).cloned().collect(),
+            linhas: (0..n)
+                .map(|i| {
+                    let cs = t.cols.iter().take(VISTA_COLUNAS);
+                    cs.map(|c| c[i].exibir_literal(&[])).collect()
+                })
+                .collect(),
+            total_linhas: t.n,
+            total_colunas: t.cols.len(),
+        })
+    }
     fn como_any(&self) -> &dyn Any {
         self
     }
@@ -935,6 +954,21 @@ impl ValorNativo for SerieV {
     fn exibir(&self) -> String {
         renderizar_serie(self, false)
     }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        Some(Vista::Valores {
+            nome: self.nome.clone(),
+            itens: self
+                .vals
+                .iter()
+                .take(VISTA_VALORES)
+                .map(|v| v.exibir_literal(&[]))
+                .collect(),
+            total: self.vals.len(),
+        })
+    }
     fn como_any(&self) -> &dyn Any {
         self
     }
@@ -995,6 +1029,34 @@ impl ValorNativo for AgrupamentoV {
             self.grupos.len(),
             if self.grupos.len() == 1 { "" } else { "s" }
         )
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        let mut colunas = self.chaves.clone();
+        colunas.truncate(VISTA_COLUNAS - 1);
+        colunas.push("linhas".into());
+        let quantas = colunas.len() - 1;
+        Some(Vista::Tabela {
+            colunas,
+            linhas: self
+                .grupos
+                .iter()
+                .take(VISTA_LINHAS)
+                .map(|(k, linhas)| {
+                    let mut l: Vec<String> = k
+                        .iter()
+                        .take(quantas)
+                        .map(|v| v.exibir_literal(&[]))
+                        .collect();
+                    l.push(linhas.len().to_string());
+                    l
+                })
+                .collect(),
+            total_linhas: self.grupos.len(),
+            total_colunas: self.chaves.len() + 1,
+        })
     }
     fn como_any(&self) -> &dyn Any {
         self

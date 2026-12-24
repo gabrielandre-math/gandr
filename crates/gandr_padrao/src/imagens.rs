@@ -12,6 +12,7 @@
 use crate::nativos::{com, como};
 use crate::{arg, int, real, texto, v_texto};
 use gandr_semantica::Receptor;
+use gandr_vm::nativo::Vista;
 use gandr_vm::{ErroExec, FnNativa, Resultado, Valor, ValorNativo, Vm};
 use std::any::Any;
 use std::cell::RefCell;
@@ -930,6 +931,30 @@ impl ValorNativo for ImagemV {
         outro.como_any().downcast_ref::<ImagemV>().is_some_and(|o| {
             let (a, b) = (self.0.borrow(), o.0.borrow());
             a.l == b.l && a.a == b.a && a.px == b.px
+        })
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        /// O lado maior da miniatura.
+        const LADO: usize = 192;
+        let i = self.0.borrow();
+        let passo = i.l.max(i.a).div_ceil(LADO).max(1);
+        let (l, a) = (i.l.div_ceil(passo), i.a.div_ceil(passo));
+        let mut px = Vec::with_capacity(l * a * 4);
+        for y in 0..a {
+            for x in 0..l {
+                px.extend_from_slice(&i.px[y * passo * i.l + x * passo]);
+            }
+        }
+        Some(Vista::Imagem {
+            endereco: format!(
+                "data:image/png;base64,{}",
+                crate::png::base64(&crate::png::codificar(l, a, &px))
+            ),
+            largura: i.l,
+            altura: i.a,
         })
     }
     fn como_any(&self) -> &dyn Any {

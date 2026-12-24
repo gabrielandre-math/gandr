@@ -5,6 +5,7 @@
 // lugar, e em que posição. Sai das peças do desenho, das marcas de uso que o
 // núcleo põe nelas e da memória deste passo e do anterior.
 import { fraseDeRede } from './frasesDeRede';
+import { DE_CARTOES, fraseDaFila, fraseDosCartoes } from './frasesDosCartoes';
 import { mudancasDaCena } from './mudancasDaCena';
 import { ehRef, mesmoValor, resumo, type Montao, type Valor } from './usosDaGrade';
 
@@ -83,6 +84,8 @@ const variaveis = (p: any): Map<string, Valor> => new Map((p?.quadros?.at(-1)?.v
 export function fraseDaCena(d: any, antes: any | null, comparou: boolean, criada: boolean, p: any = null, ant: any = null): string {
   const daRede = fraseDeRede(d, antes, criada);
   if (daRede !== null) return daRede;
+  if (DE_CARTOES.has(d.forma)) return fraseDosCartoes(d, antes, comparou, criada);
+  if (d.forma === 'vetor') return fraseDaFila(d, antes, criada);
   if (DE_NOS.has(d.forma)) return fraseDosNos(d, antes, comparou, criada, p, ant);
   if (criada) return 'Criada neste passo.';
   if (DE_VETOR.has(d.forma) && antes) return fraseDoVetor(d, comparou, p, ant) ?? mudancasDaCena(d.cena, antes?.cena).resumo;

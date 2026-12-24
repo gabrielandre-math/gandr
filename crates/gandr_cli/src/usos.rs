@@ -11,11 +11,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
-use gandr_sintaxe::ast::{Alvo, Expr, ExprK, InstrK, MembroK, TipoAst};
+use gandr_sintaxe::ast::{Alvo, Expr, ExprK, InstrK, MembroK, TipoAst, TipoClasse};
 use gandr_vm::desenho::reconhecer::{Classes, TipoCampo};
 use gandr_vm::usos::{Uso, Usos};
 use gandr_vm::{
-    Apontado, Caixa, Marcas, Nomeada, Numeracao, Retrato, Txt, UsosVistos, Valor, Visto, Vm, Volta,
+    Apontado, Caixa, Marcas, Nomeada, Numeracao, Retrato, TextoVisto, Txt, UsosVistos, Valor,
+    Visto, Vm, Volta,
 };
 
 use crate::lsp::refatorar::{visitar, No};
@@ -51,6 +52,27 @@ impl Caminho {
             ExprK::Desembrulhar(x) => Caminho::de(x),
             _ => None,
         }
+    }
+
+    fn nome(&self) -> String {
+        std::iter::once(&self.raiz)
+            .chain(&self.campos)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(".")
+    }
+
+    /// O valor que o caminho dá agora na máquina.
+    fn valor(&self, vm: &Vm) -> Option<gandr_vm::Valor> {
+        let mut v = vm.valor_de(&self.raiz)?;
+        for campo in &self.campos {
+            let gandr_vm::Valor::Objeto(o) = &v else {
+                return None;
+            };
+            let x = o.campo(campo)?;
+            v = x;
+        }
+        Some(v)
     }
 
     /// O valor que o caminho dá na função que está rodando.
@@ -306,7 +328,11 @@ fn classes_do_projeto(p: &Projeto) -> Classes {
                 acima.filter_map(nome_de).collect(),
                 campos.collect(),
             );
+            if c.tipo == TipoClasse::Registro {
+                r.marcar_registro(&c.nome.nome);
+            }
             for v in &c.variantes {
+                r.marcar_variante(&format!("{}.{}", c.nome.nome, v.nome.nome));
                 let campos = v
                     .campos
                     .iter()
@@ -320,6 +346,30 @@ fn classes_do_projeto(p: &Projeto) -> Classes {
         });
     }
     r
+}
+
+/// O retrato desta máquina leva o que o passo a passo desenha: os valores da
+/// biblioteca com o conteúdo e as funções guardadas em variáveis.
+pub fn ligar_vistas(vm: &mut Vm, p: &Projeto) {
+    vm.vistas = true;
+    vm.variaveis_globais = variaveis_globais(p);
+}
+
+/// Os nomes das variáveis de fora das funções, em todos os arquivos.
+fn variaveis_globais(p: &Projeto) -> HashSet<Txt> {
+    let mut nomes = Vec::new();
+    for m in &p.modulos {
+        for i in &m.arvore.instrucoes {
+            let i = match &i.tipo {
+                InstrK::Exportar(x) => x,
+                _ => i,
+            };
+            if let InstrK::Var { alvo, .. } = &i.tipo {
+                nomes_do_alvo(alvo, &mut nomes);
+            }
+        }
+    }
+    nomes.into_iter().map(Txt::from).collect()
 }
 
 impl Leituras {
@@ -940,6 +990,7 @@ impl Acompanha {
             };
             self.passadas(vm, *id, desde, numeracao, &montao, &mut u);
         }
+        self.textos(vm, &leituras, funcao, &lacos, &mut u);
         if !de_objetos.is_empty() {
             if let Some(desde) = self.desde(&de_objetos) {
                 for (id, c) in &r.montao {
@@ -1075,6 +1126,8 @@ impl Acompanha {
                         *casas.entry(id).or_default().entry(*casa).or_default() |= escrita;
                     }
                 }
+                // os textos têm o próprio caminho (veja `textos`)
+                Uso::Letra { .. } => {}
                 Uso::Chave {
                     dicionario,
                     chave,
@@ -1133,6 +1186,82 @@ impl Acompanha {
             .executou
             .is_some_and(|s| self.leituras.compara.contains(&(s.inicio, s.fim)))
             && !usos.is_empty();
+    }
+
+    /// Os textos que a função percorre letra por letra (`t[i]`, `para letra
+    /// em t`), estejam os laços deles rodando ou não: as letras ficam na tela
+    /// enquanto a função dura.
+    fn textos(
+        &self,
+        vm: &Vm,
+        leituras: &Leituras,
+        funcao: usize,
+        lacos: &[usize],
+        u: &mut UsosVistos,
+    ) {
+        let mut por_nome: Vec<(String, Txt, Vec<&Acesso>)> = Vec::new();
+        for a in leituras.acessos.iter().filter(|a| a.funcao == funcao) {
+            if matches!(a.tipo, Tipo::Campo) {
+                continue;
+            }
+            let Some(gandr_vm::Valor::Texto(t)) = a.base.valor(vm) else {
+                continue;
+            };
+            let nome = a.base.nome();
+            match por_nome.iter_mut().find(|(n, ..)| *n == nome) {
+                Some((.., xs)) => xs.push(a),
+                None => por_nome.push((nome, t, vec![a])),
+            }
+        }
+        let (usos, _) = self.usos.do_passo();
+        for (nome, t, acessos) in por_nome {
+            let letras: Vec<String> = gandr_diagnosticos::grafemas::grafemas(&t)
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            let mut lidas: Vec<usize> = usos
+                .iter()
+                .filter_map(|x| match x {
+                    Uso::Letra { texto, casa } if *texto == Txt::endereco(&t) => Some(*casa),
+                    _ => None,
+                })
+                .filter(|k| *k < letras.len())
+                .collect();
+            lidas.sort_unstable();
+            lidas.dedup();
+            let daqui: Vec<&Acesso> = acessos
+                .into_iter()
+                .filter(|a| a.lacos.first() == lacos.first())
+                .collect();
+            let mut passadas = self
+                .desde(&daqui)
+                .map(|desde| self.usos.letras_desde(&t, desde))
+                .unwrap_or_default();
+            passadas.truncate(MAXIMO_PASSADAS);
+            let mut apontados: Vec<(Txt, i64)> = Vec::new();
+            for a in &daqui {
+                let Tipo::Indice(indices) = &a.tipo else {
+                    continue;
+                };
+                let nome = indices.first().and_then(Option::as_ref);
+                let valor = |n: &String| self.quadros.last()?.indices.get(n).copied();
+                if let Some((n, v)) = nome.and_then(|n| Some((n, valor(n)?))) {
+                    if !apontados.iter().any(|(x, _)| **x == **n) {
+                        apontados.push((Txt::from(n.as_str()), v));
+                    }
+                }
+            }
+            u.textos.push(TextoVisto {
+                nome,
+                letras,
+                marcas: Marcas {
+                    lidas,
+                    escritas: Vec::new(),
+                    passadas,
+                },
+                apontados,
+            });
+        }
     }
 
     /// As variáveis dos índices do acesso, com o valor de agora.
