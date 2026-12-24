@@ -1,6 +1,7 @@
 // Um aluno da turma: a situação em cada atividade, a média e o que ele fez
 // nos últimos dias (aberturas, execuções com erro e entregas), em ordem.
 import { useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { api, TURMA, type DoAluno } from './api';
 import { conta as daConta } from '../turmas/api';
 import { EnviarImagem } from '../turmas/EnviarImagem';
@@ -74,16 +75,18 @@ export function AlunoDaTurma({ mesa, conta, ir, mudou }: { mesa: Mesa; conta: nu
               }}
             />
             {fotoAgora && (
-              <button
-                type="button"
-                className="ms-link ms-link-perigo"
+              <Botao
+                tamanho="p"
+                variante="fantasma"
+                className="ap-tirar"
+                icone={<Trash2 size={13} />}
                 onClick={async () => {
                   await fotoDoAluno(null);
                   avisar({ texto: `A foto de ${a.nome.split(' ')[0]} foi removida` });
                 }}
               >
                 Tirar a foto
-              </button>
+              </Botao>
             )}
           </div>
           </div>

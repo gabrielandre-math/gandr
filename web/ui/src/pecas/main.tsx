@@ -34,6 +34,7 @@ import {
   Vazio,
 } from '../componentes/ui';
 import { CapaDaTurma, GALERIA, type Aparencia } from '../turmas/Capa';
+import { Celula, Pendencia } from '../painel/Visao';
 import './pecas.css';
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -86,6 +87,7 @@ function Vitrine() {
       <Retornos />
       <Dados />
       <Pessoas />
+      <PendenciasEGrade />
       <Capas />
     </div>
   );
@@ -402,10 +404,48 @@ function Pessoas() {
   );
 }
 
+function PendenciasEGrade() {
+  const nada = () => {};
+  return (
+    <Peca nome="Pendências e grade" nota="No topo da visão geral, o número, o que espera e a ação. Na grade, a célula normal fica quieta e a que foge do normal ganha cor e uma segunda linha.">
+      <Estado rotulo="Pendências" largo>
+        <div className="ms-agora vt-agora">
+          <Pendencia tom="avaliar" numero={12} titulo="para avaliar à mão" acao="Corrigir" onClick={nada}>
+            Prova 1: maior número, a mais antiga 14/12 às 21:30
+          </Pendencia>
+          <Pendencia tom="travou" numero={6} titulo="com erro e sem entrega" acao="Ver os erros" onClick={nada}>
+            Fábio, Isabela, Lucas e mais 3; E3002 em 4 deles
+          </Pendencia>
+          <Pendencia numero={10} titulo="ainda sem entregar" acao="Ver quem falta" onClick={nada}>
+            Lista 2, o prazo acaba em 4 dias (28/12)
+          </Pendencia>
+        </div>
+      </Estado>
+      <Estado rotulo="Células" largo>
+        <table className="ms-grade vt-grade">
+          <tbody>
+            <tr>
+              <Celula e={{ estado: 'completa' } as never} nota={10} manual={false} maximo={10} tentativas={1} abrir={nada} />
+              <Celula e={{ estado: 'parcial' } as never} nota={8.6} manual={false} maximo={10} tentativas={2} abrir={nada} />
+              <Celula e={{ estado: 'completa' } as never} nota={9} manual maximo={10} tentativas={1} abrir={nada} />
+              <Celula e={{ estado: 'parcial', atrasada: true } as never} nota={7} manual={false} maximo={10} tentativas={1} abrir={nada} />
+            </tr>
+            <tr>
+              <Celula e={{ estado: 'avaliar' } as never} nota={8} manual={false} maximo={10} tentativas={1} abrir={nada} />
+              <Celula e={{ estado: 'travou', erro: { codigo: 'E3002' } } as never} nota={null} manual={false} maximo={10} tentativas={0} abrir={nada} />
+              <Celula e={{ estado: 'nao_abriu' } as never} nota={null} manual={false} maximo={10} tentativas={0} abrir={nada} />
+            </tr>
+          </tbody>
+        </table>
+      </Estado>
+    </Peca>
+  );
+}
+
 function Capas() {
   const cores = ['#1f9e66', '#6d3fc0', '#2563c9', '#b5532c', '#0e7c86', '#b4245a'];
   return (
-    <Peca nome="Capa da turma" nota="Desenhadas de estruturas de verdade, na cor da turma. O lado do nome fica liso para o texto ler bem.">
+    <Peca nome="Capa da turma" nota="Desenhadas de estruturas de verdade, na cor da turma. O desenho cabe inteiro em qualquer formato, e o lado do nome fica liso para o texto ler bem.">
       {GALERIA.map((g, i) => {
         const ap: Aparencia = { logo: null, logo_escuro: null, logo_de: null, capa: { tipo: 'galeria', galeria: g.id }, capa_imagem: null, capa_y: 0.5, cor: cores[i], fotos_colegas: false };
         return (

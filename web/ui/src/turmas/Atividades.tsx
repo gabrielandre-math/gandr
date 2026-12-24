@@ -141,7 +141,7 @@ export function AtividadesDoProfessor({
   const avisar = useAvisos();
   return (
     <Secao
-      titulo="Atividades"
+      titulo={linkDoPainel ? 'Atividades' : `${atividades.length} ${atividades.length === 1 ? 'publicada' : 'publicadas'}`}
       texto="Exercício com prazo, nota e tentativas, ou prova com questões do banco da turma. O aluno abre no editor e a nota sai pelos testes ocultos."
       acao={
         <div className="tm-linha">

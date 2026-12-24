@@ -100,3 +100,22 @@
     flex-direction: column;
   }
 }
+.vt-agora {
+  margin: 0;
+}
+.vt-grade {
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--superficie);
+}
+.vt-grade td {
+  min-width: 128px;
+  border-right: 1px solid var(--borda);
+}
+.vt-grade td:last-child {
+  border-right: 0;
+}
+.vt-grade tr + tr td {
+  border-top: 1px solid var(--borda);
+}

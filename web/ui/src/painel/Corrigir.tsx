@@ -124,7 +124,7 @@ function Fila({ fotos, atividadeId, maximo, tipo, contaInicial, agora, mudou }: 
               }}
               opcoes={[
                 { valor: 'avaliar', rotulo: 'Avaliar', conta: faltam },
-                { valor: 'entregaram', rotulo: 'Entregaram', conta: entregaram },
+                { valor: 'entregaram', rotulo: 'Entregues', conta: entregaram },
                 { valor: 'todos', rotulo: 'Todos', conta: d.alunos.length },
               ]}
             />
@@ -514,7 +514,8 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
         </div>
         {acao.erro && <p className="ms-erro">{acao.erro}</p>}
         <p className="ms-mudo ms-dica-tecla">
-          <Atalho teclas={[TECLA_CMD, 'Enter']} /> salva e passa.{!muda && notaValida ? ' A nota é a mesma do corretor.' : ''}
+          <Atalho teclas={[TECLA_CMD, 'Enter']} />
+          <span>salva e passa{!muda && notaValida ? '. A nota é a mesma do corretor.' : ''}</span>
         </p>
       </form>
     </aside>

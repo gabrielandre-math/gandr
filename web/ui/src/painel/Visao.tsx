@@ -3,7 +3,9 @@
 // no botão de ajuda ao lado da busca.
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { CircleHelp, Search } from 'lucide-react';
+import { ArrowRight, CircleHelp, Search } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { CapaDaTurma, LogoDaTurma } from '../turmas/Capa';
 import { Botao, Campo, MenuConteudo, MenuGatilho, MenuRaiz, Numero, Pessoa, Progresso, Segmento, Vazio } from '../componentes/ui';
 import type { Inicio } from './api';
 import { duracao, num, quando } from './comum';
@@ -35,12 +37,12 @@ export function prazoDaAtividade(a: AtividadeDaMesa, agora: number) {
   return a.momento === 'atrasada' ? `prazo passou em ${dataCurta(a.prazo)}, aceita atraso` : `encerrada em ${dataCurta(a.prazo)}`;
 }
 
-/** ", erro E2101 em 2 deles" quando um código se repete. */
+/** "; E2101 em 2 deles" quando um código se repete. */
 function maisComum(codigos: string[]) {
   const c = new Map<string, number>();
   for (const x of codigos) c.set(x, (c.get(x) ?? 0) + 1);
   const [codigo, n] = [...c].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
-  return n > 1 ? `, erro ${codigo} em ${n} deles` : '';
+  return n > 1 ? `; ${codigo} em ${n} deles` : '';
 }
 
 function precisaAtencao(e: EstadoDaCelula) {
@@ -96,85 +98,47 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
   }, [alunos, estados]);
   const semAtencao = !pendencias.avaliar.length && !pendencias.travados.length && !pendencias.provas.length;
 
+  const avaliarTitulos = [...new Set(pendencias.avaliar.map((p) => tituloDa(p.atividade)))].join(', ');
+  const nomesTravados = pendencias.travados.slice(0, 3).map((t) => t.nome.split(' ')[0]).join(', ') + (pendencias.travados.length > 3 ? ` e mais ${pendencias.travados.length - 3}` : '');
+
   return (
     <section className="ms-parte">
-      <header className="ms-cabeca">
-        <div>
-          <h1>{inicio.turma.titulo}</h1>
-          <p className="ms-sub">
-            {alunos.length} alunos, {atividades.length} {atividades.length === 1 ? 'atividade' : 'atividades'}
-            {mesa.media !== null && `, média da turma ${num(mesa.media)}`}
-          </p>
-        </div>
-        <div className="ms-acoes">
-          <Botao tamanho="p" onClick={() => ir({ parte: 'atividades' })}>
-            Nova atividade
-          </Botao>
-          {pendencias.avaliar.length > 0 && (
-            <Botao tamanho="p" variante="primario" onClick={() => ir({ parte: 'corrigir', atividade: pendencias.avaliar[0]?.atividade })}>
-              Corrigir <Numero valor={pendencias.avaliar.length} />
-            </Botao>
-          )}
-        </div>
-      </header>
+      <CapaDaTurma aparencia={mesa.aparencia} className="ms-topo-turma">
+        <LogoDaTurma aparencia={mesa.aparencia} altura={30} className="ms-topo-logo" />
+        <h1>{inicio.turma.titulo}</h1>
+        <p className="ms-topo-sub">
+          {alunos.length} alunos, {atividades.length} {atividades.length === 1 ? 'atividade' : 'atividades'}
+          {mesa.media !== null && `, média da turma ${num(mesa.media)}`}
+        </p>
+      </CapaDaTurma>
 
       <div className="ms-agora" aria-label="Pendências">
         {semAtencao && <p className="ms-tudo-em-dia">Nenhuma pendência agora. Entregas para avaliar à mão e alunos com erro aparecem aqui.</p>}
         {pendencias.provas.map((p) => (
-          <button key={`p${p.prova}`} type="button" className="ms-agora-item" onClick={() => ir({ parte: 'provas' })}>
-            <strong className="ms-ao-vivo"><Numero valor={p.comecaram - p.terminaram} /></strong>
-            <span>
-              <b>fazendo {tituloDa(p.atividade)} agora</b>
-              <span className="ms-mudo">
-                {p.terminaram} de {p.comecaram} já terminaram, acaba às {hora(p.fim)}
-              </span>
-            </span>
-          </button>
+          <Pendencia key={`p${p.prova}`} tom="ao-vivo" numero={p.comecaram - p.terminaram} titulo="fazendo a prova agora" acao="Acompanhar" onClick={() => ir({ parte: 'provas' })}>
+            {tituloDa(p.atividade)}: {p.terminaram} de {p.comecaram} terminaram, acaba às {hora(p.fim)}
+          </Pendencia>
         ))}
         {pendencias.avaliar.length > 0 && (
-          <button type="button" className="ms-agora-item" onClick={() => ir({ parte: 'corrigir', atividade: pendencias.avaliar[0].atividade })}>
-            <strong className="ms-tom-avaliar"><Numero valor={pendencias.avaliar.length} /></strong>
-            <span>
-              <b>{pendencias.avaliar.length === 1 ? 'entrega para avaliar à mão' : 'entregas para avaliar à mão'}</b>
-              <span className="ms-mudo">
-                {[...new Set(pendencias.avaliar.map((p) => tituloDa(p.atividade)))].join(', ')}, a mais antiga {quando(pendencias.avaliar[0].quando, agora)}
-              </span>
-            </span>
-          </button>
+          <Pendencia tom="avaliar" numero={pendencias.avaliar.length} titulo="para avaliar à mão" acao="Corrigir" onClick={() => ir({ parte: 'corrigir', atividade: pendencias.avaliar[0].atividade })}>
+            {avaliarTitulos}, a mais antiga {quando(pendencias.avaliar[0].quando, agora)}
+          </Pendencia>
         )}
         {pendencias.travados.length > 0 && (
-          <button type="button" className="ms-agora-item" onClick={() => ir({ parte: 'trava' })}>
-            <strong className="ms-tom-travou"><Numero valor={pendencias.travados.length} /></strong>
-            <span>
-              <b>{pendencias.travados.length === 1 ? 'aluno com erro e sem entrega' : 'alunos com erro e sem entrega'}</b>
-              <span className="ms-mudo">
-                {pendencias.travados
-                  .slice(0, 3)
-                  .map((t) => t.nome.split(' ')[0])
-                  .join(', ')}
-                {pendencias.travados.length > 3 && ` e mais ${pendencias.travados.length - 3}`}
-                {maisComum(pendencias.travados.map((t) => t.erro?.codigo).filter(Boolean) as string[])}
-              </span>
-            </span>
-          </button>
+          <Pendencia tom="travou" numero={pendencias.travados.length} titulo="com erro e sem entrega" acao="Ver os erros" onClick={() => ir({ parte: 'trava' })}>
+            {nomesTravados}
+            {maisComum(pendencias.travados.map((t) => t.erro?.codigo).filter(Boolean) as string[])}
+          </Pendencia>
         )}
         {pendencias.prazos.map((p) => (
-          <button key={`z${p.atividade}`} type="button" className="ms-agora-item" onClick={() => setFiltro('sem_entrega')}>
-            <strong><Numero valor={p.sem_entrega} /></strong>
-            <span>
-              <b>sem entrega em {tituloDa(p.atividade)}</b>
-              <span className="ms-mudo">o prazo acaba em {duracao(p.prazo - agora)}, no dia {dataCurta(p.prazo)}</span>
-            </span>
-          </button>
+          <Pendencia key={`z${p.atividade}`} numero={p.sem_entrega} titulo="ainda sem entregar" acao="Ver quem falta" onClick={() => setFiltro('sem_entrega')}>
+            {tituloDa(p.atividade)}, o prazo acaba em {duracao(p.prazo - agora)} ({dataCurta(p.prazo)})
+          </Pendencia>
         ))}
         {atrasados > 0 && (
-          <button type="button" className="ms-agora-item" onClick={() => setFiltro('atencao')}>
-            <strong className="ms-tom-atrasou"><Numero valor={atrasados} /></strong>
-            <span>
-              <b>{atrasados === 1 ? 'entrega chegou' : 'entregas chegaram'} depois do prazo</b>
-              <span className="ms-mudo">já com o desconto da atividade</span>
-            </span>
-          </button>
+          <Pendencia tom="atrasou" numero={atrasados} titulo={atrasados === 1 ? 'entrega atrasada' : 'entregas atrasadas'} acao="Ver na grade" onClick={() => setFiltro('atencao')}>
+            Já com o desconto que a atividade dá por atraso
+          </Pendencia>
         )}
       </div>
 
@@ -280,16 +244,37 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
   );
 }
 
-function Celula({ e, nota, manual, maximo, tentativas, abrir }: { e?: EstadoDaCelula; nota: number | null; manual: boolean; maximo: number; tentativas: number; abrir: () => void }) {
+export function Pendencia({ tom, numero, titulo, acao, onClick, children }: { tom?: 'avaliar' | 'travou' | 'atrasou' | 'ao-vivo'; numero: number; titulo: string; acao: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className={`ms-agora-item${tom ? ` ms-agora-${tom}` : ''}`} onClick={onClick}>
+      <span className="ms-agora-cima">
+        <strong>
+          <Numero valor={numero} />
+        </strong>
+        <b>{titulo}</b>
+      </span>
+      <span className="ms-agora-detalhe">{children}</span>
+      <span className="ms-agora-acao">
+        {acao} <ArrowRight size={13} aria-hidden />
+      </span>
+    </button>
+  );
+}
+
+export function Celula({ e, nota, manual, maximo, tentativas, abrir }: { e?: EstadoDaCelula; nota: number | null; manual: boolean; maximo: number; tentativas: number; abrir: () => void }) {
   if (!e) return <td />;
   const temNota = nota !== null && (e.estado === 'completa' || e.estado === 'parcial' || e.estado === 'avaliar');
-  let linha2: string = NOME_DO_ESTADO[e.estado];
-  if (e.estado === 'travou' && e.erro?.codigo) linha2 = `erro ${e.erro.codigo}`;
-  if (e.estado === 'parcial' && e.atrasada) linha2 = 'entregou atrasado';
-  if (e.estado === 'completa' && e.atrasada) linha2 = 'nota cheia, atrasado';
-  if (temNota && tentativas > 1 && e.estado !== 'avaliar') linha2 += `, ${tentativas} tentativas`;
-  if (e.erro?.saidas || e.erro?.colagens) linha2 += `, ${[e.erro.colagens ? `colou ${e.erro.colagens}x` : '', e.erro.saidas ? `saiu ${e.erro.saidas}x` : ''].filter(Boolean).join(', ')}`;
-  const clicavel = tentativas > 0 || e.estado === 'travou';
+  // A segunda linha só aparece quando foge do normal: falta avaliar, deu erro,
+  // chegou atrasado ou o aluno colou e saiu da prova.
+  const extras: string[] = [];
+  if (e.estado === 'avaliar') extras.push('avaliar à mão');
+  if (e.estado === 'travou') extras.push(e.erro?.codigo ? `erro ${e.erro.codigo}` : 'erro');
+  if (e.atrasada && (e.estado === 'parcial' || e.estado === 'completa')) extras.push('atrasada');
+  if (e.erro?.colagens) extras.push(`colou ${e.erro.colagens}x`);
+  if (e.erro?.saidas) extras.push(`saiu ${e.erro.saidas}x`);
+  const linha2 = extras.join(', ');
+  void tentativas;
+  const clicavel = temNota || e.estado === 'travou';
   const conteudo = (
     <>
       <span className="ms-cel-nota">
@@ -298,18 +283,18 @@ function Celula({ e, nota, manual, maximo, tentativas, abrir }: { e?: EstadoDaCe
           <>
             <strong>{num(nota!)}</strong>
             <span className="ms-mudo"> de {num(maximo)}</span>
-            {manual && <span className="ms-mao" title="nota dada à mão"> à mão</span>}
+            {manual && <span className="ms-mao" title="Nota dada à mão pelo professor">à mão</span>}
           </>
         ) : (
-          <span className={`ms-cel-estado ms-t-${e.estado}`}>{NOME_DO_ESTADO[e.estado]}</span>
+          <span className={`ms-cel-estado ms-t-${e.estado}`}>{e.estado === 'travou' ? 'sem entrega' : NOME_DO_ESTADO[e.estado]}</span>
         )}
       </span>
-      {(temNota || e.estado === 'travou') && <span className={`ms-cel-linha ms-t-${e.estado}${e.atrasada ? ' atrasada' : ''}`}>{linha2}</span>}
+      {linha2 && <span className={`ms-cel-linha ms-t-${e.estado}${e.atrasada ? ' atrasada' : ''}`}>{linha2}</span>}
     </>
   );
   const chave = `${e.estado}-${nota}`;
   return (
-    <td className={`ms-cel ms-c-${e.estado}`}>
+    <td className={`ms-cel ms-c-${e.estado}${linha2 ? ' ms-cel-foge' : ''}`}>
       <motion.div key={chave} className="ms-cel-dentro" initial={{ opacity: 0.2, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
         {clicavel ? <button type="button" onClick={abrir}>{conteudo}</button> : <div>{conteudo}</div>}
       </motion.div>

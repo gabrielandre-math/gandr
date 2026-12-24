@@ -5,7 +5,7 @@
 // de qualquer aluno ver.
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check } from 'lucide-react';
+import { Check, Image as ImageIcon, Trash2, X } from 'lucide-react';
 import { conta, type DetalhesDaTurma } from '../turmas/api';
 import { CapaDaTurma, COR_PADRAO, DesenhoDaGaleria, estiloDaCor, GALERIA, LogoDaTurma, type Aparencia } from '../turmas/Capa';
 import { EnviarImagem } from '../turmas/EnviarImagem';
@@ -86,14 +86,14 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
                 avisar({ tipo: 'certo', texto: 'Logo do tema escuro salva' });
               }} />
               {ap.logo_escuro && (
-                <button type="button" className="ms-link" onClick={() => void apagar('logo_escuro', 'O tema escuro volta a usar a logo principal')}>
+                <Botao tamanho="p" variante="fantasma" icone={<X size={13} />} onClick={() => void apagar('logo_escuro', 'O tema escuro volta a usar a logo principal')}>
                   Tirar a versão do escuro
-                </button>
+                </Botao>
               )}
               {ap.logo_de === 'turma' && (
-                <button type="button" className="ms-link ms-link-perigo" onClick={() => void apagar('logo', 'Logo removida')}>
+                <Botao tamanho="p" variante="fantasma" className="ap-tirar" icone={<Trash2 size={13} />} onClick={() => void apagar('logo', 'Logo removida')}>
                   Tirar a logo
-                </button>
+                </Botao>
               )}
             </div>
           )}
@@ -151,14 +151,9 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
               return (
                 <button key={g.id} type="button" className={`ap-capa ${sel ? 'sel' : ''}`} style={estiloDaCor(cor)} onClick={() => void aparencia({ galeria: g.id }, `Capa: ${g.nome.toLowerCase()}`)} aria-pressed={sel}>
                   <span className="capa com-galeria" style={estiloDaCor(cor)}>
-                    <DesenhoDaGaleria id={g.id} />
+                    <DesenhoDaGaleria id={g.id} centro />
                   </span>
                   <span className="ap-capa-nome">{g.nome}</span>
-                  {sel && (
-                    <motion.span layoutId="ap-capa-sel" className="ap-capa-marca">
-                      <Check size={12} strokeWidth={3} />
-                    </motion.span>
-                  )}
                 </button>
               );
             })}
@@ -173,9 +168,9 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
             }}
           />
           {ap.capa_imagem && ap.capa?.tipo === 'galeria' && (
-            <button type="button" className="ms-link" onClick={() => void aparencia({ galeria: null }, 'A capa voltou a ser a sua imagem')}>
+            <Botao tamanho="p" variante="fantasma" icone={<ImageIcon size={13} />} onClick={() => void aparencia({ galeria: null }, 'A capa voltou a ser a sua imagem')}>
               Voltar para a minha imagem
-            </button>
+            </Botao>
           )}
         </div>
 
