@@ -242,6 +242,23 @@ impl Servidor {
     fn rota_da_conta(&self, p: &Pedido, rota: &str) -> Result<Resposta, Falha> {
         let b = self.banco_das_contas()?;
         let agora = tempo::agora();
+        // o descadastro de um clique vem do programa de e-mail, sem sessão e
+        // sem JSON (RFC 8058); vale o token da conta
+        if p.metodo == "POST" && rota == "descadastrar" {
+            let r = b.descadastrar(
+                &p.parametro("t").unwrap_or_default(),
+                &p.parametro("tipo").unwrap_or_default(),
+            );
+            return Ok(match r {
+                Ok(nome) => Resposta::texto(
+                    200,
+                    format!(
+                        "Pronto: \"{nome}\" não chega mais por e-mail. Continua na plataforma.\n"
+                    ),
+                ),
+                Err(e) => Resposta::texto(400, format!("{e}\n")),
+            });
+        }
         if p.metodo == "POST" {
             self.conferir_post(p)?;
         } else if p.metodo != "GET" {
@@ -618,9 +635,472 @@ impl Servidor {
                     .map_err(|e| falha(500, e))?;
                 ok(Json::objeto().com("ok", true))
             }
-            _ => self.rota_de_turma(p, rota),
+            ("GET", "notificacoes") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let aba = p.parametro("aba").unwrap_or_else(|| "tudo".into());
+                let turma = p.parametro("turma").filter(|t| !t.is_empty());
+                let tipo = p.parametro("tipo").filter(|t| !t.is_empty());
+                let so = p.parametro("nao_lidas").as_deref() == Some("1");
+                ok(b.notificacoes(conta.id, &aba, turma.as_deref(), tipo.as_deref(), so, agora))
+            }
+            ("GET", "notificacoes/esperar") => {
+                // espera até 25 segundos por uma novidade (a página fica de
+                // ouvido aberto sem recarregar)
+                let (_, conta) = self.exigir_sessao(p)?;
+                let ultima: i64 = p
+                    .parametro("ultima")
+                    .and_then(|x| x.parse().ok())
+                    .unwrap_or(-1);
+                let segundos: u64 = p
+                    .parametro("segundos")
+                    .and_then(|x| x.parse().ok())
+                    .unwrap_or(25)
+                    .min(25);
+                for _ in 0..segundos {
+                    if b.ultima_notificacao(conta.id) != ultima {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
+                let (n, precisa) = b.contagem_de_notificacoes(conta.id, tempo::agora());
+                ok(Json::objeto()
+                    .com("ultima", b.ultima_notificacao(conta.id))
+                    .com("nao_lidas", n)
+                    .com("precisa", precisa))
+            }
+            ("POST", "notificacoes/ler") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let j = corpo(p)?;
+                let lida = j.obter("lida").and_then(Json::logico).unwrap_or(true);
+                let n = b
+                    .ler_notificacoes(conta.id, &ids(&j), lida, agora)
+                    .map_err(|e| falha(500, e))?;
+                ok(Json::objeto().com("mudaram", n as i64))
+            }
+            ("POST", "notificacoes/arquivar") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let j = corpo(p)?;
+                let arquivada = j.obter("arquivada").and_then(Json::logico).unwrap_or(true);
+                let lidas = j.obter("lidas").and_then(Json::logico).unwrap_or(false);
+                let feitas = b
+                    .arquivar_notificacoes(conta.id, &ids(&j), arquivada, lidas, agora)
+                    .map_err(|e| falha(500, e))?;
+                ok(Json::objeto().com(
+                    "ids",
+                    Json::Lista(feitas.into_iter().map(Json::from).collect()),
+                ))
+            }
+            ("GET", "preferencias") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let turmas: Vec<Json> = b
+                    .turmas_da_conta(conta.id)
+                    .into_iter()
+                    .map(|t| {
+                        Json::objeto()
+                            .com("id", t.obter("id").cloned().unwrap_or(Json::Nulo))
+                            .com("titulo", t.obter("titulo").cloned().unwrap_or(Json::Nulo))
+                    })
+                    .collect();
+                let papel = if conta.professor() {
+                    "professor"
+                } else {
+                    "aluno"
+                };
+                ok(b.preferencias_json(conta.id, papel)
+                    .com("turmas", Json::Lista(turmas))
+                    .com("email_ligado", self.email_ligado()))
+            }
+            ("POST", "preferencias") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let j = corpo(p)?;
+                let turma = campo(&j, "turma");
+                let canal = j.obter("canal").and_then(Json::texto);
+                b.mudar_canal(conta.id, &campo(&j, "tipo"), &turma, canal)
+                    .map_err(|e| falha(400, e))?;
+                ok(Json::objeto().com("ok", true))
+            }
+            ("POST", "preferencias/geral") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let g = b
+                    .mudar_preferencias_gerais(conta.id, &corpo(p)?)
+                    .map_err(|e| falha(400, e))?;
+                ok(g.json())
+            }
+            ("POST", "preferencias/silenciar") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let j = corpo(p)?;
+                let turma = campo(&j, "turma");
+                if b.papel_na_turma(&turma, conta.id).is_none() {
+                    return Err(falha(404, "turma não encontrada"));
+                }
+                let silenciada = j.obter("silenciada").and_then(Json::logico).unwrap_or(true);
+                ok(b.silenciar_turma(conta.id, &turma, silenciada)
+                    .map_err(|e| falha(500, e))?
+                    .json())
+            }
+            ("GET", "servidor/email") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.exigir_professor(&conta)?;
+                ok(self.email_para_a_tela())
+            }
+            ("POST", "servidor/email") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.exigir_professor(&conta)?;
+                let j = corpo(p)?;
+                self.gravar_email_pela_tela(&conta, &j)
+                    .map_err(|e| falha(400, e))?;
+                self.anotar_acao(&conta, None, "servidor/email", &j);
+                ok(self.email_para_a_tela())
+            }
+            ("POST", "servidor/email/apagar") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.exigir_professor(&conta)?;
+                b.apagar_email_da_tela().map_err(|e| falha(500, e))?;
+                let _ = std::fs::remove_file(self.arquivo_da_senha_smtp());
+                self.anotar_acao(&conta, None, "servidor/email/apagar", &Json::objeto());
+                ok(self.email_para_a_tela())
+            }
+            ("POST", "servidor/email/testar") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.exigir_professor(&conta)?;
+                let (e, _) = self
+                    .email_efetivo()
+                    .ok_or_else(|| falha(409, "configure o e-mail antes de testar"))?;
+                match crate::email::testar_conexao(&e) {
+                    Ok(()) => ok(Json::objeto().com("ok", true).com("texto", "Conectou, a conexão segura funcionou e o servidor aceitou o usuário e a senha.")),
+                    Err(e) => ok(Json::objeto().com("ok", false).com("texto", e)),
+                }
+            }
+            ("POST", "servidor/email/teste") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.exigir_professor(&conta)?;
+                let j = corpo(p)?;
+                let para =
+                    contas::normalizar_email(&campo(&j, "para")).map_err(|e| falha(400, e))?;
+                let (e, _) = self
+                    .email_efetivo()
+                    .ok_or_else(|| falha(409, "configure o e-mail antes de testar"))?;
+                let m = crate::email::Mensagem {
+                    para: para.clone(),
+                    assunto: format!("Teste de e-mail do Gandr de {}", self.interno.config.nome),
+                    corpo: format!("Este é um teste mandado por {} na tela de e-mail do servidor. Se chegou, os avisos das turmas vão chegar também.", conta.nome),
+                    tipo: "teste".into(),
+                    ..Default::default()
+                };
+                let id = format!("gandr-teste-{agora}");
+                let texto = crate::email::montar(&e.remetente, &m, agora, &id);
+                match crate::email::enviar(&e, &para, &texto, &id) {
+                    Ok(()) => ok(Json::objeto().com("ok", true).com("texto", format!("O servidor aceitou o e-mail para {para}. Confira a caixa de entrada e a de spam."))),
+                    Err(x) => ok(Json::objeto().com("ok", false).com("texto", crate::email::traduzir_erro_smtp(&x))),
+                }
+            }
+            _ => match rota.split('/').collect::<Vec<_>>().as_slice() {
+                ["mensagens", n] if p.metodo == "GET" => {
+                    let (_, conta) = self.exigir_sessao(p)?;
+                    let msg = self.mensagem_visivel(b, n, conta.id)?;
+                    let professor =
+                        b.papel_na_turma(&msg.turma, conta.id).as_deref() == Some("professor");
+                    let aluno = if professor {
+                        p.parametro("aluno")
+                            .and_then(|x| x.parse().ok())
+                            .unwrap_or(0)
+                    } else {
+                        conta.id
+                    };
+                    if !professor {
+                        b.ler_mensagem(msg.id, conta.id, agora);
+                    }
+                    ok(msg
+                        .json()
+                        .com("fio", b.fio(msg.id, aluno))
+                        .com("aluno", aluno))
+                }
+                ["mensagens", n, "responder"] if p.metodo == "POST" => {
+                    let (_, conta) = self.exigir_sessao(p)?;
+                    let msg = self.mensagem_visivel(b, n, conta.id)?;
+                    let j = corpo(p)?;
+                    self.responder_mensagem(b, &msg, &conta, &j, agora)
+                        .map(|r| Resposta::json(200, r.escrever()))
+                }
+                _ => self.rota_de_turma(p, rota),
+            },
         }
     }
+
+    fn exigir_professor(&self, conta: &Conta) -> Result<(), Falha> {
+        if conta.professor() {
+            Ok(())
+        } else {
+            Err(falha(403, "só professores configuram o e-mail do servidor"))
+        }
+    }
+
+    fn mensagem_visivel(
+        &self,
+        b: &Banco,
+        n: &str,
+        conta: i64,
+    ) -> Result<crate::mensagens::Guardada, Falha> {
+        n.parse::<i64>()
+            .ok()
+            .and_then(|id| b.mensagem(id))
+            .filter(|m| m.estado == "enviada" || m.autor == conta)
+            .filter(|m| b.pode_ver_mensagem(m, conta))
+            .ok_or_else(|| falha(404, "mensagem não encontrada"))
+    }
+
+    /// Uma resposta no fio: o aluno responde no próprio fio; o professor
+    /// responde no fio do aluno que escolher. Avisa o outro lado.
+    fn responder_mensagem(
+        &self,
+        b: &Banco,
+        msg: &crate::mensagens::Guardada,
+        conta: &Conta,
+        j: &Json,
+        agora: i64,
+    ) -> Result<Json, Falha> {
+        let professor = b.papel_na_turma(&msg.turma, conta.id).as_deref() == Some("professor");
+        if msg.tipo == "aviso" && !professor {
+            return Err(falha(
+                403,
+                "o aviso da turma não recebe resposta; mande uma mensagem ao professor",
+            ));
+        }
+        let aluno = if professor {
+            j.obter("aluno")
+                .and_then(Json::inteiro)
+                .filter(|a| b.papel_na_turma(&msg.turma, *a).as_deref() == Some("aluno"))
+                .ok_or_else(|| falha(400, "escolha o aluno da conversa"))?
+        } else {
+            conta.id
+        };
+        let texto = campo(j, "texto");
+        b.responder(msg.id, aluno, conta.id, &texto, agora)
+            .map_err(|e| falha(400, e))?;
+        let titulo_turma = b
+            .turma_gandr(&msg.turma)
+            .map(|t| t.titulo)
+            .unwrap_or_default();
+        let resumo: String = texto.trim().chars().take(200).collect();
+        if professor {
+            self.notificar(crate::avisos::Nova {
+                conta: aluno,
+                tipo: "mensagem",
+                turma: Some(msg.turma.clone()),
+                titulo: format!("{} respondeu: {}", conta.nome, msg.assunto),
+                texto: resumo,
+                link: format!(
+                    "/editor/turmas.html#abrir={}&mensagem={}",
+                    msg.turma, msg.id
+                ),
+                autor: Some(conta.nome.clone()),
+                ..Default::default()
+            });
+        } else {
+            self.notificar_professores(b, &msg.turma, None, |p| crate::avisos::Nova {
+                conta: p,
+                tipo: "mensagem_aluno",
+                turma: Some(msg.turma.clone()),
+                titulo: format!("{} respondeu em {titulo_turma}", conta.nome),
+                titulo_varios: Some(format!("{{n}} respostas em \"{}\"", msg.assunto)),
+                texto: resumo.clone(),
+                link: format!(
+                    "/editor/painel.html?turma={}#parte=mensagens&mensagem={}&aluno={}",
+                    msg.turma, msg.id, conta.id
+                ),
+                grupo: Some(format!("resposta:{}:{}", msg.id, conta.id)),
+                autor: Some(conta.nome.clone()),
+            });
+        }
+        Ok(Json::objeto().com("fio", b.fio(msg.id, aluno)))
+    }
+
+    /// O e-mail do servidor para a tela, sem a senha.
+    fn email_para_a_tela(&self) -> Json {
+        let b = self.interno.banco.as_ref();
+        let toml = self.interno.config.email.as_ref();
+        let tela = b.and_then(|b| b.email_da_tela());
+        let o = |v: Option<String>| v.map(Json::from).unwrap_or(Json::Nulo);
+        let mut j = Json::objeto()
+            .com(
+                "origem",
+                if toml.is_some() {
+                    "toml"
+                } else if tela.is_some() {
+                    "tela"
+                } else {
+                    "nenhum"
+                },
+            )
+            .com("ligado", self.email_efetivo().is_some())
+            .com(
+                "pasta_de_teste",
+                self.interno
+                    .config
+                    .dados
+                    .join("emails-de-teste")
+                    .display()
+                    .to_string(),
+            )
+            .com(
+                "situacao",
+                b.map(|b| b.situacao_dos_emails()).unwrap_or(Json::Nulo),
+            );
+        if let Some(e) = toml {
+            let (modo, servidor, porta, seguranca) = match &e.modo {
+                crate::config::ModoEmail::Smtp {
+                    servidor,
+                    porta,
+                    seguranca,
+                    ..
+                } => (
+                    "smtp",
+                    Some(servidor.clone()),
+                    Some(*porta as i64),
+                    Some(seguranca.clone()),
+                ),
+                crate::config::ModoEmail::Arquivo(_) => ("arquivo", None, None, None),
+            };
+            j.inserir("modo", modo);
+            j.inserir("servidor", o(servidor));
+            j.inserir("porta", porta.map(Json::from).unwrap_or(Json::Nulo));
+            j.inserir("seguranca", o(seguranca));
+            j.inserir("remetente", e.remetente.as_str());
+        } else if let Some(t) = tela {
+            j.inserir("modo", t.modo.as_str());
+            j.inserir("servidor", o(t.servidor));
+            j.inserir("porta", t.porta.map(Json::from).unwrap_or(Json::Nulo));
+            j.inserir("seguranca", o(t.seguranca));
+            j.inserir("usuario", o(t.usuario));
+            j.inserir("remetente", t.remetente.as_str());
+            j.inserir("responder_para", o(t.responder_para));
+            j.inserir("ritmo", t.ritmo);
+            j.inserir(
+                "senha_gravada",
+                t.senha_quando.map(Json::from).unwrap_or(Json::Nulo),
+            );
+            j.inserir("atualizado", t.atualizado);
+            j.inserir("por", t.por.as_str());
+        }
+        j
+    }
+
+    /// Grava o e-mail que veio da tela. A senha, quando vem, vai para o
+    /// arquivo dos segredos e não volta.
+    fn gravar_email_pela_tela(&self, conta: &Conta, j: &Json) -> Result<(), String> {
+        if self.interno.config.email.is_some() {
+            return Err("o e-mail deste servidor está no turmas.toml; mude por lá".into());
+        }
+        let b = self.interno.banco.as_ref().ok_or("sem banco")?;
+        let antes = b.email_da_tela();
+        let modo = match campo(j, "modo").as_str() {
+            "arquivo" => "arquivo",
+            _ => "smtp",
+        };
+        let remetente = campo(j, "remetente").trim().to_string();
+        let endereco = crate::email::endereco(&remetente).to_string();
+        contas::normalizar_email(&endereco).map_err(|_| {
+            "o remetente precisa de um e-mail, como Turmas <turmas@faculdade.br>".to_string()
+        })?;
+        let servidor = campo(j, "servidor").trim().to_lowercase();
+        if modo == "smtp"
+            && (servidor.is_empty()
+                || !servidor
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'))
+        {
+            return Err("o servidor é só o nome da máquina, como smtp.gmail.com".into());
+        }
+        let seguranca = match campo(j, "seguranca").as_str() {
+            "tls" => "tls",
+            "nenhuma" => "nenhuma",
+            _ => "starttls",
+        };
+        let porta = j
+            .obter("porta")
+            .and_then(Json::inteiro)
+            .filter(|p| (1..=65535).contains(p))
+            .unwrap_or(if seguranca == "tls" { 465 } else { 587 });
+        let ritmo = j
+            .obter("ritmo")
+            .and_then(Json::inteiro)
+            .filter(|r| (1..=600).contains(r))
+            .unwrap_or(super::mensageria::RITMO_PADRAO);
+        let responder =
+            Some(campo(j, "responder_para").trim().to_string()).filter(|s| !s.is_empty());
+        if let Some(r) = &responder {
+            contas::normalizar_email(r)
+                .map_err(|_| "o endereço de resposta não parece um e-mail".to_string())?;
+        }
+        let mut senha_quando = antes.as_ref().and_then(|a| a.senha_quando);
+        if let Some(senha) = j
+            .obter("senha")
+            .and_then(Json::texto)
+            .filter(|s| !s.is_empty())
+        {
+            self.gravar_senha_smtp(senha)?;
+            senha_quando = Some(tempo::agora());
+        }
+        let usuario = Some(campo(j, "usuario").trim().to_string()).filter(|s| !s.is_empty());
+        b.gravar_email_da_tela(&crate::mensagens::EmailDaTela {
+            modo: modo.into(),
+            servidor: Some(servidor).filter(|s| !s.is_empty()),
+            porta: Some(porta),
+            seguranca: Some(seguranca.into()),
+            usuario,
+            remetente,
+            responder_para: responder,
+            ritmo,
+            senha_quando,
+            atualizado: tempo::agora(),
+            por: conta.nome.clone(),
+        })
+    }
+
+    /// A senha do SMTP num arquivo 0600, numa pasta 0700, trocada de uma vez
+    /// (grava ao lado e renomeia).
+    fn gravar_senha_smtp(&self, senha: &str) -> Result<(), String> {
+        if senha.len() > 512 || senha.contains(['\r', '\n']) {
+            return Err("a senha tem um formato que o servidor não aceita".into());
+        }
+        let pasta = self.pasta_de_segredos();
+        std::fs::create_dir_all(&pasta)
+            .map_err(|e| format!("não consegui criar a pasta dos segredos: {e}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&pasta, std::fs::Permissions::from_mode(0o700));
+        }
+        let final_ = self.arquivo_da_senha_smtp();
+        let temporario = pasta.join(format!(".smtp-{}", tempo::agora()));
+        let mut o = std::fs::OpenOptions::new();
+        o.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.mode(0o600);
+        }
+        {
+            use std::io::Write;
+            let mut f = o
+                .open(&temporario)
+                .map_err(|e| format!("não consegui gravar a senha: {e}"))?;
+            f.write_all(senha.as_bytes())
+                .map_err(|e| format!("não consegui gravar a senha: {e}"))?;
+        }
+        std::fs::rename(&temporario, &final_)
+            .map_err(|e| format!("não consegui gravar a senha: {e}"))
+    }
+}
+
+/// Os números de `ids` no JSON.
+fn ids(j: &Json) -> Vec<i64> {
+    j.obter("ids")
+        .and_then(Json::lista)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(Json::inteiro)
+        .collect()
 }
 
 /// Compara sem parar no primeiro byte diferente.

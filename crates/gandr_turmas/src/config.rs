@@ -38,6 +38,9 @@ pub enum ModoEmail {
         usuario: Option<String>,
         /// Nome da variável de ambiente com a senha do SMTP.
         senha_ambiente: Option<String>,
+        /// O arquivo com a senha, quando o e-mail foi configurado pela tela
+        /// (fora do banco e da cópia de segurança; só o dono do processo lê).
+        senha_arquivo: Option<PathBuf>,
     },
     Arquivo(PathBuf),
 }
@@ -456,6 +459,7 @@ fn ler_email(e: &Toml, caminho: &dyn Fn(String) -> PathBuf) -> Result<EmailConfi
                 usuario: texto(e, "email", "usuario")?.filter(|s| !s.trim().is_empty()),
                 senha_ambiente: texto(e, "email", "senha_ambiente")?
                     .filter(|s| !s.trim().is_empty()),
+                senha_arquivo: None,
             }
         }
         "arquivo" => ModoEmail::Arquivo(caminho(obrigatorio(e, "email", "pasta")?)),
