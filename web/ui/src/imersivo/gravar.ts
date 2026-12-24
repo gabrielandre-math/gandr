@@ -1,7 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import { linhasDe, pedaco, type Conta, type Desenho, type Passo, type Rastro } from './rastro';
+import { linhasDe, pedaco, type Conta, type Desenho, type Passo, type Peca, type Rastro } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -76,32 +76,106 @@ function semNomes(d: Desenho): Desenho {
   return { ...d, inteiro: d, cena: { largura: Math.max(...cantos.map(([x]) => x)) + 16, altura: Math.max(...cantos.map(([, y]) => y)) + 12, pecas: ficam } };
 }
 
-/** Uma lista simples ou uma árvore binária, sem nada além dos nós e das ligações. */
-function plana(d: Desenho): boolean {
-  if (d.forma === 'nós ligados') return true;
-  if (d.forma !== 'lista' && d.forma !== 'árvore') return false;
-  const sai = new Map<string, string[]>();
-  for (const q of d.cena!.pecas) {
-    const k = q.chave ?? '';
-    if (/mais|^o\d+(:|\.(?!p$|nulo))/.test(k) || q.cor || (q.tipo === 'caixa' && d.forma === 'árvore')) return false;
-    const [, de, para] = /^(o\d+)>(o\d+)/.exec(k) ?? [];
-    if (de) sai.set(de, [...(sai.get(de) ?? []), para]);
+/**
+ * Um grafo que ganha e perde ligações não muda de lugar: em todo passo do
+ * trecho, cada vértice fica onde está no passo com mais ligações.
+ */
+function fixarGrafos(passos: Passo[]) {
+  const eVertice = (q: Peca) => !!q.chave && (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel !== 'etiqueta'));
+  const linhas = (d: Desenho) => d.cena!.pecas.filter((q) => q.tipo === 'linha').length;
+  const vertices = (d: Desenho) => d.cena!.pecas.filter(eVertice);
+  const deles = new Map<number, { modelo: Desenho; nota: number; todos: Set<string> }>();
+  const vistos = new Map<unknown, Desenho>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.forma !== 'grafo' || !d.cena) continue;
+      const vs = vertices(d);
+      const nota = vs.length * 1e4 + linhas(d);
+      const g = deles.get(d.id);
+      if (!g) deles.set(d.id, { modelo: d, nota, todos: new Set(vs.map((q) => q.chave!)) });
+      else {
+        for (const q of vs) g.todos.add(q.chave!);
+        if (nota > g.nota) [g.modelo, g.nota] = [d, nota];
+      }
+    }
+  const moldes = new Map<number, { onde: Map<string, Peca>; tracos: Map<string, Peca>; cena: NonNullable<Desenho['cena']> }>();
+  for (const [id, { modelo, todos }] of deles) {
+    const onde = new Map(vertices(modelo).map((q) => [q.chave!, q]));
+    // um grafo que troca de vértices, ou que mostra um trecho por vez, segue o núcleo
+    if ([...todos].some((k) => !onde.has(k)) || modelo.cena!.pecas.some((q) => q.chave === 'sobra')) continue;
+    moldes.set(id, { onde, tracos: new Map(modelo.cena!.pecas.filter((q) => q.chave && !eVertice(q)).map((q) => [q.chave!, q])), cena: modelo.cena! });
   }
-  // cada nó tem uma ligação só (duas, na árvore), e nenhuma volta
-  const visto = new Map<string, number>();
-  const volta = (n: string): boolean => {
-    if (visto.get(n)) return visto.get(n) === 1;
-    visto.set(n, 1);
-    const r = (sai.get(n) ?? []).some(volta);
-    visto.set(n, 2);
-    return r;
+  const centro = (q: Peca): [number, number] => (q.tipo === 'circulo' ? [q.cx!, q.cy!] : [q.x! + q.largura! / 2, q.y! + q.altura! / 2]);
+  /** Do centro de um vértice até a beira dele, para o lado do outro. */
+  const beira = (q: Peca, dx: number, dy: number) => (q.tipo === 'circulo' ? q.r! : Math.min(q.largura! / 2 / Math.max(1e-6, Math.abs(dx)), q.altura! / 2 / Math.max(1e-6, Math.abs(dy))));
+  const mudar = (d: Desenho): Desenho => {
+    const m = moldes.get(d.id)!;
+    if (d.cena === m.cena) return d;
+    const daqui = d.cena!.pecas;
+    const chaves = daqui.filter(eVertice).map((q) => q.chave!);
+    const pontas = new Map(daqui.filter((q) => q.tipo === 'linha' && q.chave).map((q) => [q.chave!, chaves.flatMap((a) => (q.chave!.startsWith(`${a}>`) && m.onde.has(q.chave!.slice(a.length + 1)) ? [[a, q.chave!.slice(a.length + 1)]] : []))[0]]));
+    const novas = new Map<string, [number, number][]>();
+    const pecas = daqui.map((q): Peca => {
+      const v = q.chave ? m.onde.get(q.chave) : undefined;
+      if (v && eVertice(q)) return { ...q, x: v.x, y: v.y, largura: v.largura, altura: v.altura, cx: v.cx, cy: v.cy, r: v.r };
+      const par = q.tipo === 'linha' && q.chave ? pontas.get(q.chave) : undefined;
+      if (par) {
+        const [a, b] = par;
+        const outra = pontas.has(`${b}>${a}`);
+        const noMolde = m.tracos.get(q.chave!);
+        const aContrario = m.tracos.get(`${b}>${a}`);
+        // as duas do mesmo par ficam lado a lado, como no molde quando ele tem as duas
+        const juntas = !!noMolde && !!aContrario;
+        let pontos = a === b || outra === juntas ? (noMolde?.pontos ?? (aContrario?.pontos ? [...aContrario.pontos].reverse() : undefined)) : undefined;
+        if (!pontos) {
+          const [va, vb] = [m.onde.get(a)!, m.onde.get(b)!];
+          const [[ax, ay], [bx, by]] = [centro(va), centro(vb)];
+          const dist = Math.hypot(bx - ax, by - ay) || 1;
+          const [ux, uy] = [(bx - ax) / dist, (by - ay) / dist];
+          const [i, f, lado] = [beira(va, ux, uy), beira(vb, ux, uy), outra ? 6 : 0];
+          pontos = [[ax + ux * i - uy * lado, ay + uy * i + ux * lado], [bx - ux * f - uy * lado, by - uy * f + ux * lado]];
+        }
+        novas.set(q.chave!, pontos);
+        return { ...q, pontos };
+      }
+      // o que está escrito embaixo de um vértice anda com ele
+      const dono = q.tipo === 'texto' ? daqui.find((v) => eVertice(v) && q.chave?.startsWith(`${v.chave}.r`)) : undefined;
+      if (dono) {
+        const [[x0, y0], [x1, y1]] = [centro(dono), centro(m.onde.get(dono.chave!)!)];
+        return { ...q, x: q.x! + x1 - x0, y: q.y! + y1 - y0 };
+      }
+      return q;
+    });
+    // o peso fica no meio da ligação dele
+    const finais = pecas.map((q): Peca => {
+      if (q.papel !== 'etiqueta' || !q.chave) return q;
+      const linha = q.chave.replace(/\.w$/, '');
+      const pontos = novas.get(linha);
+      if (!pontos) return q;
+      const [a, b] = pontas.get(linha)!;
+      const molde = m.tracos.get(q.chave);
+      if (molde && pontos === m.tracos.get(linha)?.pontos) return { ...q, x: molde.x! + (molde.largura! - q.largura!) / 2, y: molde.y };
+      const k = Math.floor((pontos.length - 1) / 2);
+      const [[x0, y0], [x1, y1]] = [pontos[k], pontos[k + 1]];
+      const [meioX, meioY] = pontos.length % 2 ? pontos[(pontos.length - 1) / 2] : [(x0 + x1) / 2, (y0 + y1) / 2];
+      const dist = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const lado = pontas.has(`${b}>${a}`) && a !== b ? 7 : 0;
+      return { ...q, x: meioX - ((y1 - y0) / dist) * lado - q.largura! / 2, y: meioY + ((x1 - x0) / dist) * lado - q.altura! / 2 };
+    });
+    return { ...d, cena: { largura: m.cena.largura, altura: m.cena.altura, pecas: finais } };
   };
-  return ![...sai].some(([n, xs]) => xs.length > (d.forma === 'lista' ? 1 : 2) || volta(n));
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (d.forma !== 'grafo' || !moldes.has(d.id)) return d;
+      let r = vistos.get(d);
+      if (!r) vistos.set(d, (r = mudar(d)));
+      return r;
+    });
 }
 
-/** As listas e árvores planas que o programa montou a cena desenha com os próprios objetos; as outras formas vêm do núcleo. */
+/** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
-  const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || !plana(d))).map((d) => d.titulo)));
+  const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
   for (const p of passos) {
     const saem = p.desenhos.filter((d) => d.cobre && !outras.has(d.titulo));
     if (saem.length) {
@@ -110,8 +184,13 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       p.cobertas = p.cobertas!.filter((id) => !livres.has(id));
     }
     p.desenhos = p.desenhos.flatMap((d) => {
-      // a matriz de adjacência e a lista de arestas aparecem com o grafo delas
-      if (d.rede?.cena) return [d, semNomes({ ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `grafo de ${d.nomes[0] ?? ''}` })];
+      const daClasse = (q: Peca) => /^o\d+$/.test(q.chave ?? '') && doAluno.has(p.montao[q.chave!.slice(1)]?.classe ?? '');
+      if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
+      // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
+      if (d.rede?.cena) {
+        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `${d.rede.forma === 'grafo' ? 'grafo' : 'árvore'} de ${d.nomes[0] ?? ''}` };
+        return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
+      }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
     });
   }
@@ -210,6 +289,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       }
       const todos = depois ? [...passos, depois] : passos;
       escolherFormas(todos, doAluno);
+      fixarGrafos(todos);
       respondidos.sort((a, b) => a - b);
       for (const p of todos) {
         cobrirInternos(p, doAluno);
