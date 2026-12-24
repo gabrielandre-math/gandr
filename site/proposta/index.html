@@ -33,7 +33,7 @@
 
 <main>
 <!-- Uma tomada só: o quarto, a câmera entrando no monitor e a matriz do programa saindo dele -->
-<section class="cena" id="tomada" data-tom="noite" data-tempo="13.5" style="--telas: 12">
+<section class="cena" id="tomada" data-tom="noite" data-tempo="15.7" style="--telas: 13.9">
   <div class="quadra">
     <div class="filme" aria-hidden="true">
       <div class="cena-filmada"><img class="quarto" alt="" src="filme/quarto-1100.webp" srcset="filme/quarto-1100.webp 1100w, filme/quarto-1920.webp 1920w" sizes="(max-width: 860px) 150vw, 110vw" /></div>
@@ -73,13 +73,19 @@
     <div class="noitinha"></div>
     <div class="assiste no-quarto">
       <canvas class="assiste-cena" role="img" aria-label="Uma ordenação por troca: cada número é uma coluna, e as que estão fora de ordem trocam de lugar até ficar 2, 3, 5, 8."></canvas>
-      <div class="assiste-fala"><h2>Ordenação por troca</h2><p class="assiste-linha"></p><p class="assiste-frase"></p></div>
+      <h2>Aqui ele compara o 5 com o 2. O 5 é maior, então os dois trocam de lugar.</h2>
+      <div class="assiste-fala"><p class="assiste-linha"></p><p class="assiste-frase"></p></div>
     </div>
 
     <p class="legenda" data-legenda="prova">Primeiro você aprende a resolver o problema, em português. A sintaxe de Java, C# ou Python fica pra depois.</p>
     <div class="legenda legenda-ganho" data-legenda="ganho">
       <p><b>Quem estuda</b> tem um livro de 29 capítulos e 123 exercícios, com correção na hora.</p>
       <p><b>Quem dá aula</b> corrige a turma toda com um comando e aproveita os programas que já tem do VisuAlg e do Portugol Studio.</p>
+    </div>
+
+    <div class="legenda legenda-chamada" data-legenda="assistir">
+      <p>Escreveu o código e não entendeu o que ele faz?</p>
+      <p>Aperta Assistir. O Gandr roda o programa devagar e mostra cada linha na tela.</p>
     </div>
 
     <!-- no fim da página a câmera volta para o quarto, e este texto aparece aqui -->
@@ -111,7 +117,7 @@
   <div class="quadra">
     <div class="assiste em-pe">
       <div class="assiste-fala">
-        <h2>Na recursão, cada chamada espera a de baixo terminar.</h2>
+        <h2>O <code>fatorial(4)</code> chama o <code>fatorial(3)</code> e fica esperando a resposta.</h2>
         <pre class="assiste-codigo"></pre>
         <p class="assiste-frase"></p>
       </div>
@@ -124,7 +130,7 @@
   <div class="quadra">
     <div class="assiste no-alto">
       <canvas class="assiste-cena" role="img" aria-label="Busca do 60 numa árvore: começa no 50, vai para a direita até o 70 e para a esquerda até o 60."></canvas>
-      <div class="assiste-fala"><h2>Numa árvore de busca, cada comparação descarta um lado.</h2><p class="assiste-linha"></p><p class="assiste-frase"></p></div>
+      <div class="assiste-fala"><h2>O 60 é maior que o 50, então ele só procura do lado direito.</h2><p class="assiste-linha"></p><p class="assiste-frase"></p></div>
     </div>
   </div>
 </section>
@@ -132,7 +138,7 @@
 <section class="cena" id="grafo" data-tom="papel" data-tempo="5" style="--telas: 4.4">
   <div class="quadra">
     <div class="assiste panorama">
-      <div class="assiste-fala"><h2>Com uma fila, a busca no grafo visita primeiro quem está mais perto.</h2><div><p class="assiste-linha"></p><p class="assiste-frase"></p></div></div>
+      <div class="assiste-fala"><h2>Ele visita os lugares na ordem em que entraram na fila.</h2><div><p class="assiste-linha"></p><p class="assiste-frase"></p></div></div>
       <canvas class="assiste-cena" role="img" aria-label="Um grafo com casa, parque, padaria, escola e clube. A busca sai da casa e usa uma fila para visitar os vizinhos."></canvas>
     </div>
   </div>
@@ -142,7 +148,7 @@
 <section class="cena" id="sua" data-tom="noite" data-tempo="2" style="--telas: 2">
   <div class="quadra">
     <div class="sua">
-      <h2>Escolha um destes ou escreva o seu e assista.</h2>
+      <h2><span>Funciona com qualquer código que você escrever.</span> <span>Escolhe um desses ou escreve o seu.</span></h2>
       <div class="sua-nomes" role="radiogroup" aria-label="Programas"></div>
       <div class="sua-lado">
       <div class="sua-codigo">
@@ -155,7 +161,17 @@
         <p class="sua-aviso" role="status"></p>
       </div>
       </div>
+      <div class="sua-palco">
       <canvas class="sua-cena" aria-hidden="true"></canvas>
+      <div class="sua-controles">
+        <p>Dá pra pausar, voltar e mudar a velocidade.</p>
+        <div role="group" aria-label="Controles da cena">
+          <button type="button" class="sua-volta" aria-label="Voltar um passo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7.5 12zM5 5h2v14H5z"/></svg></button>
+          <button type="button" class="sua-pausa" aria-label="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"/></svg></button>
+          <button type="button" data-vel="0.5">0,5x</button><button type="button" data-vel="1" aria-pressed="true">1x</button><button type="button" data-vel="2">2x</button><button type="button" data-vel="4">4x</button>
+        </div>
+      </div>
+      </div>
     </div>
   </div>
 </section>
