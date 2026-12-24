@@ -342,6 +342,8 @@ impl<'a> Compilador<'a> {
             self.emitir(Op::EClasse(g), p.span);
             self.pegue_outras_classes(p, tmp);
             let prox = self.emitir(Op::PuloSeFalso(0), p.span);
+            // o erro de cada `pegue` só existe dentro dele
+            let marca = self.f().abertos.len();
             if let Some(d) = &p.decl {
                 self.emitir(Op::CarregaLocal(tmp), d.span);
                 self.declarar(d, true);
@@ -351,6 +353,7 @@ impl<'a> Compilador<'a> {
                 self.emitir(Op::PuloSeFalso(0), f.span)
             });
             self.bloco(&p.corpo);
+            self.morrer_desde(marca);
             fins.push(self.emitir(Op::Pulo(0), p.span));
             self.remendar(prox);
             if let Some(f) = filtro {

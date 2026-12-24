@@ -110,7 +110,8 @@ function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Ator
   }
   for (const [k, y] of b) {
     if (a.has(k)) continue;
-    const v = prender(u * 1.6 - 0.6);
+    // só depois de as outras abrirem espaço
+    const v = prender((u - 0.8) / 0.2);
     if (!y.entra || parado) {
       if (v > 0) m.set(k, { ...y, alfa: y.alfa * v });
       continue;
@@ -121,6 +122,37 @@ function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Ator
     if (t > 0) m.set(k, { ...y, x: y.x + y.entra[0] * falta, y: y.y + y.entra[1] * falta, alfa: y.alfa * prender(t * 3) });
   }
   return m;
+}
+
+/** Nomes que se encontram no caminho: um desce (ou sobe) para o outro passar, sem nunca se encostar. */
+function desencostar(at: Atores, de: Atores, para: Atores) {
+  const grupos: [Ator[], number][] = [[[], 1], [[], -1]];
+  for (const [k, a] of at) if (a.alfa > 0.02 && a.forma === 'texto') (k.startsWith('indice:') ? grupos[0][0] : k.startsWith('nome:') && a.camada === 2 ? grupos[1][0] : null)?.push(a);
+  for (const [xs, lado] of grupos) {
+    xs.sort((a, b) => (a.y - b.y) * lado);
+    xs.forEach((a, i) => {
+      for (const b of xs.slice(0, i)) {
+        const alto = Math.max(a.tam, b.tam) * 1.1;
+        const perto = Math.abs(a.x - b.x) - ((a.texto.length * a.tam + b.texto.length * b.tam) * 0.6) / 2;
+        const falta = alto * prender(1 - (perto - 4) / 12) - (a.y - b.y) * lado;
+        if (falta > 0 && (a.y - b.y) * lado > -alto) a.y += falta * lado;
+      }
+    });
+  }
+  // o que ainda passaria por cima de outro nome some enquanto passa
+  const nomes = [...at].filter(([, a]) => a.forma === 'texto' && a.peso === 700 && a.alfa > 0.02).map(([k, a]) => {
+    const w = a.texto.length * a.tam * 0.6;
+    const [x, y] = [de.get(k), para.get(k)];
+    return { a, x: a.x - (a.anc === 'c' ? w / 2 : a.anc === 'd' ? w : 0), w, anda: !x || !y ? 2 : Math.hypot(x.x - y.x, x.y - y.y) > 1 ? 1 : 0 };
+  });
+  nomes.sort((a, b) => a.anda - b.anda);
+  nomes.forEach((n, i) => {
+    for (const o of nomes.slice(0, i)) {
+      if (o.a.alfa < 0.02) continue;
+      const [ex, ey] = [Math.min(n.x + n.w, o.x + o.w) - Math.max(n.x, o.x) + 6, Math.max(n.a.tam, o.a.tam) * 0.95 - Math.abs(n.a.y - o.a.y)];
+      if (ex > 0 && ey > 0) n.a.alfa *= 1 - prender(Math.min(ex / 8, ey / 8));
+    }
+  });
 }
 
 type Ponto = { x: number; y: number; z: number };
@@ -148,9 +180,12 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   const parado = !!o.parado;
   let g = cache.get(ev);
   if (!g || g.arranjo !== arranjo) cache.set(ev, (g = { arranjo, a: arranjo.atores(ev.de), b: arranjo.atores(ev.para), ca: arranjo.camera(ev.de), cb: arranjo.camera(ev.para) }));
-  const [m0, m1] = MUDANCA[ev.tipo] || [0, 1];
+  // a conta que cria uma variável abre o lugar dela antes de o resultado chegar
+  const nova = ev.tipo === 'conta' && !!ev.alvo?.variavel && !g.a.has(`var:${ev.alvo.variavel}`) && g.b.has(`var:${ev.alvo.variavel}`);
+  const [m0, m1] = nova ? [0.4, 0.58] : MUDANCA[ev.tipo] || [0, 1];
   const v = anda(parte(u, m0, m1));
   const at = misturaDeAtores(g.a, g.b, v, parado);
+  desencostar(at, g.a, g.b);
   const mesa = { ...arranjo.mesa(ev.de, ev) };
   const estreita = tela.w < 700;
   const quando = RESULTADO[ev.tipo] ?? 0.5;
@@ -521,6 +556,15 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
   }
 
+  // outra chamada da mesma função: os valores da anterior saem, e os desta entram
+  if (ev.tipo === 'chama' && !andares && !parado)
+    for (const x of ev.para.passo.quadros[ev.para.passo.quadros.length - 1]?.variaveis ?? []) {
+      const [b, antes, depois] = [at, g.a, g.b].map((m) => m.get(`var:${x.nome}`));
+      if (!b || !antes || !depois || antes.texto === depois.texto) continue;
+      b.alfa *= Math.abs(1 - 2 * v);
+      b.y += v < 0.5 ? 70 * v : -70 * (1 - v);
+    }
+
   // quem foi chamado, em cima, antes de ir para a linha das chamadas
   if (ev.tipo === 'chama' && !andares && arranjo.cenario === 'geral') {
     const s = cortar(ev.para.andares[ev.para.andares.length - 1]?.titulo ?? '', tela.w < 700 ? 20 : 40);
@@ -863,7 +907,8 @@ function legenda(ev: Acontecimento, u: number, quando: number, linha: string, o:
   const x0 = esq;
   const y0 = tela.h - tela.base + (estreita ? 22 : 28);
   const por = (a: number, b: number, c: string, w: number) => {
-    if (b > a) saida.push({ o: 'txt', s: t.slice(a, b), x: x0 + (a - ini) * cw, y: y0, t: tam, f: 'm', w, c, a: 1, al: 'e' });
+    // palavra por palavra: cada uma fica na coluna dela, mesmo que o navegador arredonde a largura da letra
+    for (const x of t.slice(a, Math.max(a, b)).matchAll(/\S+/g)) saida.push({ o: 'txt', s: x[0], x: x0 + (a + x.index - ini) * cw, y: y0, t: tam, f: 'm', w, c, a: 1, al: 'e' });
   };
   por(ini, de, tema.fraca, 400);
   por(de, ate, tema.tinta, 600);
