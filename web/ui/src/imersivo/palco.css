@@ -15,6 +15,14 @@
   color: var(--tinta);
   font-family: Onest, system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 16px;
+  /* a letra é a mesma em qualquer página: os ajustes de quem abre a cena não passam para ela */
+  font-feature-settings: normal;
+  font-variation-settings: normal;
+  font-variant: normal;
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-align: start;
+  -webkit-font-smoothing: antialiased;
   opacity: 0;
   transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
@@ -35,6 +43,7 @@
 .palco.fechando { opacity: 0; transition-duration: 0.24s; pointer-events: none; }
 .palco-cena { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* sem peso: cada controle decide a própria cor */
+:where(.palco), :where(.palco *) { box-sizing: border-box; min-width: 0; }
 :where(.palco) :where(button, select, input) { font: inherit; color: inherit; touch-action: manipulation; }
 :where(.palco) button { cursor: pointer; }
 .palco :focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
@@ -71,7 +80,7 @@
 
 .palco-pular { display: flex; border: 1px solid var(--borda); border-radius: 14px; height: 44px; position: relative; background: var(--fundo); }
 .palco-proxima { border: 0; background: none; padding: 0 6px 0 16px; white-space: nowrap; border-radius: 14px 4px 4px 14px; }
-.palco-qual { appearance: none; -webkit-appearance: none; width: 38px; border: 0; border-radius: 4px 14px 14px 4px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) 12px 19px / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) 18px 19px / 6px 6px no-repeat; color: transparent !important; cursor: pointer; }
+.palco-qual { appearance: none; -webkit-appearance: none; flex: none; width: 38px; border: 0; border-radius: 4px 14px 14px 4px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) 12px 19px / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) 18px 19px / 6px 6px no-repeat; color: transparent !important; cursor: pointer; }
 .palco .palco-qual { background-image: linear-gradient(45deg, transparent 50%, var(--fraca) 50%), linear-gradient(-45deg, transparent 50%, var(--fraca) 50%); }
 .palco-qual option { color: var(--tinta); background: var(--caixa); }
 .palco-velocidade { display: flex; gap: 2px; }

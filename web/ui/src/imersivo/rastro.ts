@@ -133,12 +133,24 @@ export interface Rastro {
   truncado?: boolean;
 }
 
+/** No fim, os índices que ainda existem continuam apontando para a casa deles. */
+const comIndices = (fim: Passo, u: Passo): Desenho[] =>
+  fim.desenhos.map((d) => {
+    const antes = u.desenhos.find((x) => x.id === d.id)?.apontados;
+    if (d.apontados?.length || !antes) return d;
+    const apontados = antes.flatMap((a) => {
+      const v = fim.globais.find((g) => g.nome === a.nome)?.valor;
+      return v?.tipo === 'inteiro' ? [{ ...a, valor: Number(v.texto) }] : [];
+    });
+    return { ...d, apontados };
+  });
+
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
 export function passosComFim(r: Rastro): Passo[] {
   const u = r.passos[r.passos.length - 1];
   if (!u || !r.acaba || r.erro) return r.passos;
   // cada passo mostra a memória antes da linha dele: o que a última linha mudou só aparece em `depois`
-  const memoria = r.depois ? { ...r.depois, quadros: u.quadros.slice(0, 1).map((q) => ({ ...q, variaveis: [] })) } : { quadros: u.quadros.slice(0, 1), desenhos: u.desenhos.filter((d) => !d.espera) };
+  const memoria = r.depois ? { ...r.depois, desenhos: comIndices(r.depois, u), quadros: u.quadros.slice(0, 1).map((q) => ({ ...q, variaveis: [] })) } : { quadros: u.quadros.slice(0, 1), desenhos: u.desenhos.filter((d) => !d.espera) };
   const fim: Passo = { ...u, ...memoria, passo: u.passo + 1, saida: r.saida, contas: r.fim, objetos: { lidas: [], escritas: [], passadas: [] } };
   return [...r.passos, fim];
 }
