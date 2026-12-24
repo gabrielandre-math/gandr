@@ -1,0 +1,40 @@
+// goiaba mais leve vai para o galho de ca, mais pesada para o de la
+classe Goiaba {
+    peso: inteiro;
+    ca: Goiaba? = nulo;
+    la: Goiaba? = nulo;
+
+    construtor(peso: inteiro) {
+        isto.peso = peso;
+    }
+}
+
+funcao pendurar(galho: Goiaba?, peso: inteiro): Goiaba {
+    se var g = galho {
+        se peso < g.peso {
+            g.ca = pendurar(g.ca, peso);
+        } senao {
+            g.la = pendurar(g.la, peso);
+        }
+        retorna g;
+    }
+    retorna novo Goiaba(peso);
+}
+
+funcao colher(galho: Goiaba?, cesta: inteiro[]) {
+    se var g = galho {
+        colher(g.ca, cesta);
+        cesta.adicionar(g.peso);
+        colher(g.la, cesta);
+    }
+}
+
+var pe: Goiaba? = nulo;
+para cada gramas em [90, 60, 120, 75, 40, 110] {
+    pe = pendurar(pe, gramas);
+}
+var balaio: inteiro[] = [];
+colher(pe, balaio);
+var pesoTotal = somar(balaio);
+escreva("colhidas:", balaio);
+escreva("total em gramas:", pesoTotal);

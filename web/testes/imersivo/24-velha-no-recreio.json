@@ -1,0 +1,9 @@
+{
+  "titulo": "Verifica quem ganhou o jogo da velha",
+  "entrada": "",
+  "saida": "O|X|X\n |O|X\nX| |O\nganhou O\n",
+  "erro": null,
+  "finais": {
+    "veredito": "ganhou O"
+  }
+}

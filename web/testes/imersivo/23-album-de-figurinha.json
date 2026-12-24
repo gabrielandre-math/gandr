@@ -1,0 +1,12 @@
+{
+  "titulo": "Troca figurinhas repetidas entre dois albuns",
+  "entrada": "",
+  "saida": "dou a 3 e ganho a 9\ndou a 12 e ganho a 30\nas duas pilhas tinham: [7, 18]\ntenho a 9 agora? verdadeiro\nfiquei com 5\n",
+  "erro": null,
+  "finais": {
+    "iguais": "[7, 18]",
+    "ofereco": "[3, 12, 25]",
+    "quero": "[9, 30]",
+    "fiquei": "5"
+  }
+}

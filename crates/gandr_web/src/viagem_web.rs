@@ -38,8 +38,8 @@ pub const PASSOS_POR_PEDACO: usize = 100_000;
 /// Máximo de linhas do arquivo CSV.
 pub const LINHAS_CSV: usize = 100_000;
 
-struct Sessao {
-    viagem: Viagem<Rc<Projeto>>,
+pub(crate) struct Sessao {
+    pub(crate) viagem: Viagem<Rc<Projeto>>,
     /// Os fluxogramas vivos já montados, um por função.
     fluxos: RefCell<Fluxos>,
     /// As contagens do quadro com todos os fluxogramas (um contador só).
@@ -59,7 +59,7 @@ fn sem_gravacao() -> Json {
     )
 }
 
-fn com_sessao(f: impl FnOnce(&Sessao) -> Json) -> Json {
+pub(crate) fn com_sessao(f: impl FnOnce(&Sessao) -> Json) -> Json {
     SESSAO.with(|s| match &*s.borrow() {
         Some(sessao) => f(sessao),
         None => sem_gravacao(),

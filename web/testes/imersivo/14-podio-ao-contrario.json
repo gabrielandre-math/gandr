@@ -1,0 +1,10 @@
+{
+  "titulo": "Ordena corredores escolhendo o menor tempo",
+  "entrada": "",
+  "saida": "1o lugar: Raul com 11,8s\n2o lugar: Teo com 12,9s\n3o lugar: Duda com 13,5s\n4o lugar: Lia com 14,2s\n5o lugar: Nina com 15,0s\n",
+  "erro": null,
+  "finais": {
+    "corredores": "[\"Raul\", \"Teo\", \"Duda\", \"Lia\", \"Nina\"]",
+    "tempos": "[11.8, 12.9, 13.5, 14.2, 15.0]"
+  }
+}

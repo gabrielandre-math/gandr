@@ -1,0 +1,31 @@
+#nivel estruturas
+// a fofoca sai do porteiro e chega primeiro em quem mora mais perto
+importar { Grafo } de estruturas;
+
+var predio = novo Grafo<texto>();
+predio.adicionarAresta("porteiro", "sindica");
+predio.adicionarAresta("porteiro", "zelador");
+predio.adicionarAresta("sindica", "ap12");
+predio.adicionarAresta("zelador", "ap12");
+predio.adicionarAresta("zelador", "ap31");
+predio.adicionarAresta("ap31", "ap44");
+
+var ouviram: dicionario<texto, inteiro> = {"porteiro": 0};
+var naFila: texto[] = ["porteiro"];
+var chegada: texto[] = [];
+
+enquanto nao naFila.vazio() {
+    var gente = naFila.remover(0);
+    chegada.adicionar(gente);
+    para cada viz em predio.vizinhos(gente) {
+        se nao ouviram.contem(viz) {
+            ouviram[viz] = ouviram[gente] + 1;
+            naFila.adicionar(viz);
+        }
+    }
+}
+
+escreva("ordem da fofoca:", chegada);
+para cada (quem, dia) em ouviram {
+    escreva(quem, "soube no dia", dia);
+}

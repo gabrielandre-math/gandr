@@ -1,7 +1,7 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
-import { Play, Footprints, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History, ListChecks, MessageSquareWarning } from 'lucide-react';
+import { Play, Footprints, MonitorPlay, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History, ListChecks, MessageSquareWarning } from 'lucide-react';
 import { useEstado, definir, type Aba } from '../estado';
 import * as c from '../controle';
 import { Atalho } from './ui';
@@ -81,6 +81,7 @@ export function Paleta() {
               <Command.Group heading="Programa">
                 <Item valor="executar rodar" icone={<Play size={15} />} teclas={[ctrl, 'Enter']} onSelect={fazer(c.executar)}>Executar</Item>
                 <Item valor="passo a passo memória" icone={<Footprints size={15} />} teclas={[ctrl, 'Shift', 'Enter']} onSelect={fazer(c.passoAPasso)}>Passo a passo</Item>
+                <Item valor="assistir algoritmo visualizar animação imersivo tela cheia" icone={<MonitorPlay size={15} />} teclas={['F7']} onSelect={fazer(c.assistir)}>Assistir ao algoritmo</Item>
                 <Item valor="histórico local versões comparar restaurar arquivo history" icone={<History size={15} />} onSelect={fazer(() => c.abrirHistorico())}>Histórico local do arquivo</Item>
                 <Item valor="parada linha marcar tirar breakpoint" icone={<CircleDot size={15} />} teclas={['F9']} onSelect={fazer(c.alternarParadaDoCursor)}>Marcar ou tirar a parada da linha</Item>
                 <Item valor="parada condição contagem registro breakpoint logpoint" icone={<CircleDot size={15} />} teclas={['Shift', 'F9']} onSelect={fazer(c.editarParadaDoCursor)}>Condição, passagem ou registro da parada</Item>

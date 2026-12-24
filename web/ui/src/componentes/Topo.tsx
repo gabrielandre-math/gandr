@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Play, Footprints, Square, WandSparkles, BookOpen, Ellipsis, Sun, Moon, SlidersHorizontal, Search, FolderOpen, FilePlus,
+  Play, Footprints, MonitorPlay, Square, WandSparkles, BookOpen, Ellipsis, Sun, Moon, SlidersHorizontal, Search, FolderOpen, FilePlus,
   Share2, Languages, Download, Upload, FileCode, GraduationCap, ChevronDown, Pencil, Trash2, FlaskConical, Archive, Braces, FolderInput, Users, ListChecks, MessageSquareWarning,
 } from 'lucide-react';
 import { useEstado, definir } from '../estado';
@@ -14,7 +14,7 @@ import { Botao, BotaoIcone, Dica, MenuRaiz, MenuGatilho, MenuConteudo, MenuItem,
 export function Logo() {
   return (
     <span className="logo" aria-label="gandr." role="img">
-      <span aria-hidden>gandr</span>
+      <span aria-hidden>g<span className="logo-resto">andr</span></span>
       <span className="ponto" aria-hidden>.</span>
     </span>
   );
@@ -107,6 +107,7 @@ function TopoTelefone() {
       <MenuProjeto />
       <div className="topo-meio" role="toolbar" aria-label="Rodar o programa">
         <BotaoIcone rotulo="Passo a passo" id="btPasso" variante="secundario" icone={<Footprints size={18} />} disabled={rodando || !pronto} onClick={c.passoAPasso} />
+        <BotaoIcone rotulo="Assistir ao algoritmo" id="btAssistir" variante="secundario" icone={<MonitorPlay size={18} />} disabled={rodando || !pronto} onClick={c.assistir} />
         {rodando ? (
           <Botao variante="perigo" id="btParar" className="bt-rodar" icone={<Square size={14} fill="currentColor" />} onClick={c.parar}>
             Parar
@@ -178,6 +179,11 @@ function TopoLargo() {
         <Dica texto="Gravar a execução e ver a memória" teclas={[teclaCtrl, 'Shift', 'Enter']}>
           <Botao id="btPasso" aria-label="Passo a passo" icone={<Footprints size={15} />} disabled={rodando || !pronto} onClick={c.passoAPasso}>
             Passo a passo
+          </Botao>
+        </Dica>
+        <Dica texto="Ver o algoritmo acontecendo, em tela cheia" teclas={['F7']}>
+          <Botao id="btAssistir" aria-label="Assistir" icone={<MonitorPlay size={15} />} disabled={rodando || !pronto} onClick={c.assistir} onPointerEnter={c.prepararAssistir} onFocus={c.prepararAssistir}>
+            Assistir
           </Botao>
         </Dica>
         {exercicio && (

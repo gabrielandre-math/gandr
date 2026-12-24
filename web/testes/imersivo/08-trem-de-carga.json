@@ -1,0 +1,9 @@
+{
+  "titulo": "Engata e solta vagoes de um trem",
+  "entrada": "",
+  "saida": "[motor][soja][milho][carvao]\n",
+  "erro": null,
+  "finais": {
+    "desfile": "[motor][soja][milho][carvao]"
+  }
+}

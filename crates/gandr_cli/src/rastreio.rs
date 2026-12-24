@@ -322,7 +322,20 @@ fn dentro_dos_objetos(
         match (&***velha, &**c) {
             (Caixa::Objeto { campos: a, .. }, Caixa::Objeto { classe, campos: b }) => {
                 for ((n, v), (_, w)) in a.iter().zip(b).filter(|(x, y)| x.1 != y.1) {
+                    // para onde a ligação aponta: o número do objeto não ajudaria
+                    if let Visto::Ref(alvo) = w {
+                        if let Some(Caixa::Objeto { classe: outra, .. }) = md.get(alvo) {
+                            fatos.push(format!(
+                                "`{n}` de {classe} agora aponta para um objeto {outra}"
+                            ));
+                            continue;
+                        }
+                    }
                     let (v, w) = (texto_de(v, ma, 0), texto_de(w, md, 0));
+                    if w == "nulo" {
+                        fatos.push(format!("`{n}` de {classe} agora é nulo"));
+                        continue;
+                    }
                     fatos.push(if passa_de(&v, limite) || passa_de(&w, limite) || v == w {
                         format!("`{n}` de {classe} mudou")
                     } else {

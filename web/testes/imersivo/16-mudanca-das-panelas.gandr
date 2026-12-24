@@ -1,0 +1,20 @@
+// muda as panelas de prateleira sem por uma grande em cima de uma pequena
+var fogao = [4, 3, 2, 1];
+var mesa: inteiro[] = [];
+var armario: inteiro[] = [];
+var viagens = 0;
+
+funcao mudar(quantas: inteiro, sai: inteiro[], chega: inteiro[], apoio: inteiro[]) {
+    se quantas == 0 {
+        retorna;
+    }
+    mudar(quantas - 1, sai, apoio, chega);
+    chega.adicionar(sai.removerUltimo());
+    viagens += 1;
+    mudar(quantas - 1, apoio, chega, sai);
+}
+
+mudar(tamanho(fogao), fogao, armario, mesa);
+escreva("fogao:", fogao, "mesa:", mesa);
+escreva("armario:", armario);
+escreva("viagens:", viagens);

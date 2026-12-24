@@ -1,0 +1,24 @@
+// le quantas pessoas, depois nome e valor de cada uma
+var gente = leia.inteiro();
+var juntado = 0;
+var maoAberta = "";
+var maiorNota = 0;
+
+para vez de 1 ate gente {
+    var apelido = leia();
+    var deu = leia.inteiro();
+    juntado += deu;
+    se deu > maiorNota {
+        maiorNota = deu;
+        maoAberta = apelido;
+    }
+    escreva(apelido, "deu", deu, "e o pote tem", juntado);
+}
+
+var meta = leia.inteiro();
+se juntado >= meta {
+    escreva("vai ter churrasco e sobra", juntado - meta);
+} senao {
+    escreva("faltam", meta - juntado);
+}
+escreva("quem mais ajudou:", maoAberta);

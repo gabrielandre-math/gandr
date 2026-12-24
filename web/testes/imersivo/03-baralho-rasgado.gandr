@@ -1,0 +1,38 @@
+// parte o monte em dois ate sobrar uma carta e depois costura de volta
+funcao costurar(x: inteiro[], y: inteiro[]): inteiro[] {
+    var pano: inteiro[] = [];
+    var dx, dy = 0, 0;
+    enquanto dx < tamanho(x) e dy < tamanho(y) {
+        se x[dx] <= y[dy] {
+            pano.adicionar(x[dx]);
+            dx += 1;
+        } senao {
+            pano.adicionar(y[dy]);
+            dy += 1;
+        }
+    }
+    enquanto dx < tamanho(x) {
+        pano.adicionar(x[dx]);
+        dx += 1;
+    }
+    enquanto dy < tamanho(y) {
+        pano.adicionar(y[dy]);
+        dy += 1;
+    }
+    retorna pano;
+}
+
+funcao rasgar(monte: inteiro[]): inteiro[] {
+    se tamanho(monte) <= 1 {
+        retorna monte;
+    }
+    var corte = tamanho(monte) / 2;
+    var um = rasgar(monte.fatiar(0, corte));
+    var outro = rasgar(monte.fatiar(corte, tamanho(monte)));
+    retorna costurar(um, outro);
+}
+
+var cartas = [8, 3, 11, 1, 6, 9, 2];
+var prontas = rasgar(cartas);
+escreva("antes:", cartas);
+escreva("depois:", prontas);

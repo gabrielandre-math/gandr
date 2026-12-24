@@ -1,0 +1,604 @@
+// Onde cada coisa fica na cena, para um estado do programa. O mundo tem três
+// medidas: x para a direita, y para baixo e z para o fundo. O mesmo estado dá
+// sempre o mesmo arranjo, e a peça leva a chave dela de um estado para o outro:
+// é isso que deixa a cena andar para a frente e para trás.
+import { alcance, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
+import { arranjoGeral, soltosDe } from './geral';
+import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
+
+export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
+export interface Ator {
+  forma: Forma;
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  /** Quanto o bloco tem de fundo. */
+  esp: number;
+  r: number;
+  texto: string;
+  tam: number;
+  /** Onde o texto fica no bloco: no meio (0) ou no alto (1). */
+  alto: number;
+  peso: number;
+  mono: boolean;
+  anc: 'e' | 'c' | 'd';
+  alfa: number;
+  /** De 0 a 1: em uso agora, mudou agora, já usado, fora de cena. */
+  uso: number;
+  verde: number;
+  usado: number;
+  apagado: number;
+  /** Só o contorno, tracejado. */
+  oco: number;
+  /** A outra ponta de uma aresta. */
+  x2: number;
+  y2: number;
+  /** O caminho de uma ligação, quando ela não é uma reta entre dois pontos. */
+  pontos: [number, number][] | null;
+  seta: number;
+  setaInicio: number;
+  /** A cor da peça, quando ela quer dizer alguma coisa (a árvore rubro-negra). */
+  cor: string;
+  /** Por onde a moldura é aberta: a pilha em cima, a fila dos lados. */
+  abre: '' | 'cima' | 'lados';
+  /** De onde a peça chega e para onde vai quando sai. */
+  entra: [number, number] | null;
+  sai: [number, number] | null;
+  camada: number;
+  /** O texto cobre o traço que passa atrás dele. */
+  tapa: number;
+}
+export type Atores = Map<string, Ator>;
+export interface Camera {
+  x: number;
+  y: number;
+  z: number;
+  /** O tamanho do mundo que tem de caber na tela. */
+  w: number;
+  h: number;
+  /** A cena não cabe inteira, e a câmera anda por ela. */
+  passeia?: boolean;
+}
+export type Cenario = 'matriz' | 'colunas' | 'arvore' | 'andares' | 'geral';
+/** O espaço da cena na tela, já sem a barra de cima e a legenda. */
+export interface Vista {
+  w: number;
+  h: number;
+  estreita: boolean;
+}
+export interface Arranjo {
+  cenario: Cenario;
+  /** Quanto o fundo desce na tela a cada unidade: mostra a lateral de baixo (ou, negativo, a de cima). */
+  vies: number;
+  /** Mostra em cima as chamadas abertas: a cena mesma não tem lugar para elas. */
+  trilha?: boolean;
+  atores(e: Estado): Atores;
+  camera(e: Estado): Camera;
+  /** Onde o ponto verde descansa. */
+  ponto(e: Estado): { x: number; y: number; z: number };
+  /** Onde a conta aparece. */
+  mesa(e: Estado, ev: Acontecimento): { x: number; y: number; z: number };
+}
+
+const BASE: Ator = { forma: 'bloco', x: 0, y: 0, z: 0, w: 0, h: 0, esp: 0, r: 4, texto: '', tam: 28, alto: 0, peso: 500, mono: true, anc: 'c', alfa: 1, uso: 0, verde: 0, usado: 0, apagado: 0, oco: 0, x2: 0, y2: 0, pontos: null, seta: 0, setaInicio: 0, cor: '', abre: '', entra: null, sai: null, camada: 0, tapa: 0 };
+export const novo = (a: Partial<Ator>): Ator => ({ ...BASE, ...a });
+
+const dentro = (trechos: number[][] | undefined, l: number, c: number) =>
+  !!trechos?.some((t) => (t.length === 3 ? t[0] === l && c >= t[1] && c <= t[2] : l === 0 && c >= t[0] && c <= t[1]));
+
+/** A tabela ou o vetor principal do passo. */
+export const gradeDe = (p: Passo): Desenho | undefined => p.desenhos.find((d) => d.forma === 'matriz' && !d.espera) || p.desenhos.find((d) => d.forma === 'vetor' && !d.espera);
+
+/** Os índices que apontam para uma casa que existe. Um que saiu dos limites volta a ser uma variável: é o que se quer ver. */
+export function indicesNaCena(p: Passo): Set<string> {
+  const s = new Set<string>();
+  for (const d of p.desenhos) {
+    if (d.espera || !d.apontados?.length) continue;
+    const linha = (id: number) => (p.montao[String(id)]?.itens || p.montao[String(id)]?.entradas || []).length;
+    const cabem = (eixo: number) => (d.forma !== 'matriz' ? linha(d.id) : eixo ? Math.max(0, ...d.grade!.map(linha)) : d.grade!.length);
+    for (const a of d.apontados) if (d.cena || (a.valor >= 0 && a.valor < cabem(a.eixo))) s.add(a.nome);
+  }
+  return s;
+}
+
+/** As variáveis com valor simples que não são índice de nada: as que viram caixas. */
+function soltas(e: Pick<Estado, 'passo'> & Partial<Estado>) {
+  const p = e.passo;
+  const indices = indicesNaCena(p);
+  return variaveisDe(p).filter((v) => !ehRef(v.valor) && !indices.has(v.nome) && v.nome !== e.troca?.nome && v.valor.tipo !== 'nulo');
+}
+
+const CASA = 88;
+const VAO_CASA = 8;
+
+/** Uma caixa de variável: o nome em cima, o valor dentro. */
+function caixaDeVariavel(m: Atores, nome: string, texto: string, x: number, y: number, mais: Partial<Ator> = {}) {
+  const w = Math.max(96, texto.length * 26 + 36);
+  m.set(`var:${nome}`, novo({ x, y, w, h: 88, esp: 34, texto, tam: 42, ...mais }));
+  m.set(`nome:${nome}`, novo({ forma: 'texto', x, y: y - 64, texto: nome, tam: 24, apagado: 0.4, ...mais }));
+}
+
+function saidaDoPrograma(m: Atores, e: Estado, x: number, y: number, anc: Ator['anc'] = 'c', linhas = 3) {
+  const ls = e.saida.trimEnd().split('\n').filter(Boolean).slice(-linhas);
+  ls.forEach((t, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x, y: y + i * 40, texto: t, tam: 28, anc })));
+}
+
+function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
+  const g = gradeDe(ultimo)!;
+  const linhas = g.grade!.length;
+  const colunas = Math.max(...g.grade!.map((l) => ultimo.montao[String(l)].itens!.length));
+  const passo = CASA + VAO_CASA;
+  const [lw, lh] = [colunas * passo, linhas * passo];
+  const cx = (c: number) => (c - (colunas - 1) / 2) * passo;
+  const cy = (l: number) => (l - (linhas - 1) / 2) * passo;
+  // a conta e a soma ficam ao lado; numa tela em pé, embaixo
+  const lado = estreita ? { x: 0, y: lh / 2 + 150 } : { x: lw / 2 + 250, y: 0 };
+  const caixa = (i: number) => (estreita ? { x: lw / 2 - 80 - i * 190, y: lado.y + 10 } : { x: lado.x, y: 70 + i * 170 });
+  const mesa = estreita ? { x: -lw / 2 + 150, y: lado.y + 10, z: -40 } : { x: lado.x, y: -120, z: -40 };
+  const apontado = (e: Estado, eixo: number) => gradeDe(e.passo)?.apontados?.find((a) => a.eixo === eixo && a.valor >= 0 && a.valor < (eixo ? colunas : linhas));
+  return {
+    cenario: 'matriz',
+    vies: 0.3,
+    trilha: true,
+    atores(e) {
+      const m: Atores = new Map();
+      const d = gradeDe(e.passo);
+      const [i, j] = [apontado(e, 0), apontado(e, 1)];
+      if (d) {
+        for (let l = 0; l < linhas; l++) {
+          const v = e.passo.montao[String(d.grade![l])]?.itens || [];
+          for (let c = 0; c < v.length; c++) {
+            const usada = d.marcas?.passadas.length ? dentro(d.marcas.passadas, l, c) : e.juntadas.has(`${d.id}:${l}:${c}`);
+            const cruz = !!i && !!j && i.valor === l && j.valor === c;
+            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, esp: 34, texto: v[c].texto || '', tam: 38, usado: usada ? 1 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
+          }
+        }
+        for (let l = 0; l < linhas; l++) m.set(`num:0:${l}`, novo({ forma: 'texto', x: -lw / 2 - 34, y: cy(l), texto: String(l), tam: i?.valor === l ? 30 : 22, apagado: i?.valor === l ? 0 : 0.62 }));
+        for (let c = 0; c < colunas; c++) m.set(`num:1:${c}`, novo({ forma: 'texto', x: cx(c), y: -lh / 2 - 40, texto: String(c), tam: j?.valor === c ? 30 : 22, apagado: j?.valor === c ? 0 : 0.62 }));
+        if (i) m.set(`indice:${i.nome}`, novo({ forma: 'texto', x: -lw / 2 - 84, y: cy(i.valor), texto: i.nome, tam: 32, peso: 700 }));
+        if (j) m.set(`indice:${j.nome}`, novo({ forma: 'texto', x: cx(j.valor), y: -lh / 2 - 90, texto: j.nome, tam: 32, peso: 700 }));
+      }
+      soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(n).x, caixa(n).y));
+      if (estreita) saidaDoPrograma(m, e, -lw / 2, lado.y + 10, 'e');
+      else saidaDoPrograma(m, e, lado.x, 230);
+      return m;
+    },
+    camera: () => (estreita ? { x: -30, y: 70, z: 0, w: lw + 130, h: lh + 390 } : { x: lado.x / 2 - 30, y: -38, z: 0, w: lw + 430, h: lh + 170 }),
+    ponto(e) {
+      const [i, j] = [apontado(e, 0), apontado(e, 1)];
+      if (i && j) return { x: cx(j.valor) + CASA / 2 - 14, y: cy(i.valor) - CASA / 2 + 14, z: -30 };
+      if (i) return { x: -lw / 2 - 84, y: cy(i.valor) - 34, z: -30 };
+      return { x: -lw / 2 - 34, y: -lh / 2 - 34, z: -30 };
+    },
+    mesa: () => mesa,
+  };
+}
+
+function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
+  const g = gradeDe(passos[passos.length - 1])!;
+  const n = Math.max(...passos.map((p) => p.montao[String(g.id)]?.itens?.length || 0));
+  const nums = passos.flatMap((p) => (p.montao[String(g.id)]?.itens || []).map((v) => Number(v.texto)));
+  const maior = Math.max(1, ...nums);
+  const menor = Math.min(0, ...nums);
+  const [larg, passo] = estreita ? [104, 124] : [120, 146];
+  const alto = estreita ? 380 : 310;
+  const altura = (t: string) => 74 + ((Number(t) - menor) / (maior - menor || 1)) * (alto - 74);
+  const cx = (k: number) => (k - (n - 1) / 2) * passo;
+  const teto = -alto - 172;
+  // os índices que param na mesma coluna ficam um embaixo do outro
+  const juntos = Math.max(1, ...passos.map((p) => { const vs = (gradeDe(p)?.apontados || []).map((a) => a.valor); return Math.max(0, ...vs.map((v) => vs.filter((x) => x === v).length)); }));
+  const base = (juntos - 1) * 36;
+  // o lugar das variáveis, do lado esquerdo
+  const letras = estreita ? 0 : Math.max(0, ...passos.map((p) => soltas({ passo: p }).reduce((s, v) => Math.max(s, v.nome.length + 3 + (v.valor.texto ?? '').length), 0)));
+  const lado = letras ? letras * 28 * 0.6 + 90 : 60;
+  const meio = estreita ? 0 : (60 - lado) / 2;
+  const larga = n * passo + (estreita ? 64 : lado + 90 + n * passo * 0.08);
+  return {
+    cenario: 'colunas',
+    vies: -0.34,
+    trilha: true,
+    atores(e) {
+      const m: Atores = new Map();
+      const d = gradeDe(e.passo);
+      m.set('chao', novo({ forma: 'chao', x: 0, y: 0, w: n * passo + 60, h: 0, camada: -1 }));
+      if (d) {
+        const v = e.passo.montao[String(d.id)]?.itens || [];
+        const pecas = e.pecas[d.id] || v.map((_, i) => i);
+        const t = e.troca;
+        v.forEach((_, k) => {
+          // na troca, a coluna tirada espera erguida, e a outra já passou para o lugar dela
+          let onde = k;
+          let texto = v[k].texto!;
+          let fora = false;
+          if (t && k === t.p) {
+            fora = true;
+            if (t.fase === 2) onde = t.q;
+            texto = t.fase === 2 ? variaveisDe(e.passo).find((x) => x.nome === t.nome)?.valor.texto || texto : texto;
+          } else if (t && t.fase === 2 && k === t.q) onde = t.p;
+          const h = altura(texto);
+          const ergue = fora ? altura(v[t!.fase === 1 ? t!.q : t!.p].texto!) + 26 : 0;
+          m.set(`peca:${d.id}:${pecas[k]}`, novo({ x: cx(onde), y: -h / 2 - ergue, z: fora ? -50 : 0, w: larg, h, esp: 60, r: 5, texto, tam: 44, alto: 1, uso: fora ? 1 : 0, camada: fora ? 2 : 0 }));
+          if (fora) m.set('guardado', novo({ forma: 'texto', x: cx(onde), y: -h - ergue - 30, z: -50, texto: t!.nome, tam: 26, peso: 600, camada: 3 }));
+        });
+        if (t) {
+          const h = altura(v[t.fase === 1 ? t.p : t.q].texto!);
+          m.set('vaga', novo({ x: cx(t.fase === 1 ? t.p : t.q), y: -h / 2, w: larg, h, r: 5, oco: 1, apagado: 0.4, camada: -0.5 }));
+        }
+        const j = d.apontados?.filter((a) => a.valor >= 0 && a.valor < v.length) || [];
+        v.forEach((_, k) => m.set(`num:0:${k}`, novo({ forma: 'texto', x: cx(k), y: 36, texto: String(k), tam: j.some((a) => a.valor === k) ? 30 : 23, apagado: j.some((a) => a.valor === k) ? 0 : 0.62 })));
+        j.forEach((a, i) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + j.slice(0, i).filter((b) => b.valor === a.valor).length * 36, texto: a.nome, tam: 32, peso: 700 })));
+      }
+      // o laço de fora: em que volta está
+      soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + k * 150, y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
+      // no fim, o lugar da conta fica livre para as últimas linhas da saída
+      if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158);
+      else saidaDoPrograma(m, e, 0, 142 + base, 'c', 1);
+      return m;
+    },
+    camera(e) {
+      const j = gradeDe(e.passo)?.apontados?.[0]?.valor;
+      const k = j === undefined ? 0 : cx(Math.min(n - 1, j)) + passo / 2;
+      // na troca, a câmera abre para caber uma coluna por cima da outra
+      const t = e.troca;
+      const v = e.passo.montao[String(g.id)]?.itens;
+      if (t && v) {
+        const par = t.fase === 1 ? [v[t.p], v[t.q]].map((x) => altura(x.texto!)) : [altura(v[t.p].texto!), altura(variaveisDe(e.passo).find((x) => x.nome === t.nome)?.valor.texto ?? '0')];
+        const cima = Math.max(-teto - 40, par[0] + par[1] + 100);
+        return { x: estreita ? 0 : k * 0.04 + meio, y: (130 + base - cima) / 2, z: 0, w: larga, h: cima + 130 + base };
+      }
+      return { x: estreita ? 0 : k * 0.04 + meio, y: (teto + base) / 2 + (estreita ? 50 : 76), z: 0, w: larga, h: base - teto + (estreita ? 270 : 190) };
+    },
+    ponto(e) {
+      const a = gradeDe(e.passo)?.apontados?.find((x) => x.valor >= 0 && x.valor < n);
+      return a ? { x: cx(a.valor), y: 118, z: 0 } : { x: -(n * passo) / 2, y: 82, z: 0 };
+    },
+    mesa(e, ev) {
+      const cs = [ev.conta?.esq.de, ev.conta?.dir.de].filter((o): o is { casa: [number, number, number] } => !!o && 'casa' in o).map((o) => o.casa[2]);
+      const v = gradeDe(e.passo) ? e.passo.montao[String(g.id)]?.itens || [] : [];
+      const x = cs.length ? cs.reduce((s, c) => s + cx(c), 0) / cs.length : 0;
+      // em cima das colunas que a faixa cobriria
+      const h = Math.max(0, ...v.map((c, k) => (Math.abs(cx(k) - x) < 330 ? altura(c.texto || '0') : 0)));
+      return { x, y: -h - 112, z: -90 };
+    },
+  };
+}
+
+interface LugaresDaArvore {
+  m: Map<number, { x: number; y: number }>;
+  w: number;
+  h: number;
+  px: number;
+  py: number;
+}
+/**
+ * O lugar de cada objeto de uma árvore, um andar por geração. No computador,
+ * em ordem da esquerda para a direita; numa tela estreita, as folhas lado a
+ * lado e cada pai no meio dos filhos, que ocupa metade da largura.
+ */
+function lugaresDaArvore(p: Passo, raiz: number, estreita: boolean): LugaresDaArvore {
+  const m = new Map<number, { x: number; y: number }>();
+  let n = 0;
+  let fundo = 0;
+  const visitar = (id: number, nivel: number): number => {
+    m.set(id, { x: 0, y: nivel });
+    fundo = Math.max(fundo, nivel);
+    const [e, d] = filhosDe(p, id).map((f) => (f !== null && m.has(f) ? null : f));
+    let x: number;
+    if (estreita) {
+      const [a, b] = [e != null ? visitar(e, nivel + 1) : null, d != null ? visitar(d, nivel + 1) : null];
+      // um filho só fica do lado dele
+      if (a !== null && b !== null) x = (a + b) / 2;
+      else if (a !== null) n = Math.max(n, (x = a + 0.5) + 0.5);
+      else if (b !== null) x = b - 0.5;
+      else x = n++;
+    } else {
+      if (e != null) visitar(e, nivel + 1);
+      x = n++;
+      if (d != null) visitar(d, nivel + 1);
+    }
+    m.get(id)!.x = x!;
+    return x!;
+  };
+  visitar(raiz, 0);
+  const [px, py] = estreita ? [104, 138] : [118, 158];
+  const xs = [...m.values()].map((v) => v.x);
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  for (const v of m.values()) {
+    v.x = (v.x - (x0 + x1) / 2) * px;
+    v.y = (v.y - fundo / 2) * py;
+  }
+  return { m, w: (x1 - x0 + 1) * px, h: (fundo + 1) * py, px, py };
+}
+
+/** Quem liga a quem, com os lados. */
+const ligacoesDe = (p: Passo) => {
+  const m = new Map<string, number>();
+  for (const id of Object.keys(p.montao)) filhosDe(p, Number(id)).forEach((f, i) => f !== null && m.set(`${id}:${i}`, f));
+  return m;
+};
+/** A árvore só ganha nós: cada um já pode ficar no lugar em que vai terminar. */
+function soCresce(passos: Passo[]): boolean {
+  const fim = ligacoesDe(passos[passos.length - 1]);
+  let antes: string | null = null;
+  for (const p of passos) {
+    const l = ligacoesDe(p);
+    const chave = JSON.stringify([...l]);
+    if (chave === antes) continue;
+    antes = chave;
+    for (const [k, f] of l) if (fim.get(k) !== f) return false;
+  }
+  return true;
+}
+
+/** O objeto da árvore de onde se chega a mais nós. */
+export function raizDe(passos: Passo[], minimo = 2): number | null {
+  let melhor: { id: number; n: number } | null = null;
+  const p = passos[passos.length - 1];
+  for (const id of Object.keys(p.montao).map(Number)) {
+    if (filhosDe(p, id).length !== 2) continue;
+    const n = alcance(p, id).size;
+    if (!melhor || n > melhor.n) melhor = { id, n };
+  }
+  return melhor && melhor.n >= minimo ? melhor.id : null;
+}
+
+function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arranjo {
+  // um nó que já nasceu pode ficar um tempo sem nenhuma variável que o segure
+  const ordem = new Map(passos.map((p, i) => [p, i]));
+  const nascimentos = new Map<number, number>();
+  passos.forEach((p, i) => {
+    for (const id of Object.keys(p.montao).map(Number)) if (!nascimentos.has(id)) nascimentos.set(id, i);
+  });
+  const jaNasceu = (e: Estado, id: number) => (nascimentos.get(id) ?? Infinity) <= (ordem.get(e.passo) ?? Infinity);
+  const ultimo = passos[passos.length - 1];
+  const fixa = soCresce(passos) ? lugaresDaArvore(ultimo, raiz, estreita) : null;
+  const porPasso = new WeakMap<Passo, LugaresDaArvore>();
+  /** Os lugares no passo: numa árvore que gira ou perde nós, cada um anda até o lugar novo. */
+  const em = (e: Estado): LugaresDaArvore => {
+    if (fixa) return fixa;
+    let g = porPasso.get(e.passo);
+    if (!g) {
+      const r = raizDe([e.passo], 1) ?? raiz;
+      porPasso.set(e.passo, (g = lugaresDaArvore(e.passo.montao[String(r)] ? e.passo : ultimo, r, estreita)));
+    }
+    return g;
+  };
+  const R = estreita ? 42 : 44;
+  /** A variável que anda pela árvore, e onde ela está (no vazio, embaixo do último nó). */
+  const andando = (e: Estado) => {
+    const onde = em(e).m;
+    const q = e.passo.quadros[e.passo.quadros.length - 1];
+    if (!q || q.funcao === 'construtor' || e.passo.quadros.length < 2) return null;
+    const v = q.variaveis.slice().reverse().find((x) => (ehRef(x.valor) && onde.has(x.valor.ref)) || (x.valor.tipo === 'nulo' && x.nome !== 'isto'));
+    return v && q.variaveis.filter((x) => ehRef(x.valor) || x.valor.tipo === 'nulo').length > 1 ? v : null;
+  };
+  const visitados = (e: Estado) => e.caminho;
+  const vazio = (e: Estado) => {
+    const { m: onde, px, py } = em(e);
+    const u = visitados(e).map((id) => ({ id, ...onde.get(id)! })).sort((a, b) => b.y - a.y)[0];
+    if (!u) return null;
+    const lado = filhosDe(e.passo, u.id)[0] === null ? -1 : 1;
+    return { x: u.x + lado * px * 0.62, y: u.y + py * 0.86 };
+  };
+  const lugarDe = (e: Estado) => {
+    const v = andando(e);
+    if (!v) return null;
+    return ehRef(v.valor) ? em(e).m.get(v.valor.ref)! : vazio(e);
+  };
+  return {
+    cenario: 'arvore',
+    vies: 0.3,
+    trilha: true,
+    atores(e) {
+      const { m: onde, h } = em(e);
+      const m: Atores = new Map();
+      const p = e.passo;
+      const v = andando(e);
+      const alcanca = v ? alcance(p, ehRef(v.valor) ? v.valor.ref : undefined) : null;
+      const vistos = new Set(visitados(e));
+      const q = p.quadros[p.quadros.length - 1];
+      const fazendo = q?.funcao === 'construtor' ? q.variaveis.find((x) => x.nome === 'isto')?.valor.ref : undefined;
+      const nascidos = [...onde.keys()].filter((id) => id !== fazendo && (fixa ? true : !!p.montao[String(id)]) && (p.montao[String(id)] || jaNasceu(e, id)));
+      for (const id of nascidos) {
+        const o = onde.get(id)!;
+        const fora = !!alcanca && !alcanca.has(id) && !vistos.has(id);
+        for (const f of filhosDe(p.montao[String(id)] ? p : ultimo, id)) {
+          if (f === null || !onde.has(f)) continue;
+          const d = onde.get(f)!;
+          const caminho = vistos.has(id) && (vistos.has(f) || (v && ehRef(v.valor) && v.valor.ref === f));
+          m.set(`liga:${id}:${f}`, novo({ forma: 'aresta', x: o.x, y: o.y, x2: d.x, y2: d.y, w: 4, verde: caminho ? 1 : 0, apagado: caminho ? 0 : alcanca && !(alcanca.has(id) && alcanca.has(f)) ? 0.86 : 0.3, camada: -1 }));
+        }
+        m.set(`no:${id}`, novo({ forma: 'disco', x: o.x, y: o.y, z: fora ? 60 : 0, w: R * 2, h: R * 2, esp: 34, texto: p.montao[String(id)] ? valorDoObjeto(p, id) : valorDoObjeto(ultimo, id), tam: 34, usado: vistos.has(id) ? 1 : 0, apagado: fora ? 0.8 : 0 }));
+      }
+      const l = lugarDe(e);
+      if (v && l) {
+        if (!ehRef(v.valor)) m.set('vazio', novo({ forma: 'disco', x: l.x, y: l.y, w: R * 1.6, h: R * 1.6, oco: 1, texto: 'nulo', tam: 20, apagado: 0.3 }));
+        m.set(`indice:${v.nome}`, novo({ forma: 'texto', x: l.x - R - 14, y: l.y, anc: 'd', texto: v.nome, tam: 26, peso: 700, camada: 2 }));
+      }
+      const alvo = p.quadros.length > 1 && p.quadros[p.quadros.length - 1].funcao !== 'construtor' ? soltas(e) : [];
+      const a = l || onde.get(raiz) || { x: 0, y: 0 };
+      alvo.forEach((x, k) => {
+        const [ax, ay] = [a.x + R + 58 + k * 90, a.y];
+        m.set(`var:${x.nome}`, novo({ x: ax, y: ay, z: -40, w: 78, h: 62, esp: 18, texto: x.valor.texto!, tam: 34, camada: 2 }));
+        m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: ax, y: ay + 52, z: -40, texto: x.nome, tam: 21, apagado: 0.35, camada: 2 }));
+      });
+      const n = e.saida.trimEnd().split('\n').filter(Boolean).length;
+      if (n && p.quadros.length < 2) saidaDoPrograma(m, e, 0, h / 2 + 34);
+      return m;
+    },
+    camera(e) {
+      const { m: onde, w, h } = em(e);
+      const l = lugarDe(e);
+      const mostra = e.saida && e.passo.quadros.length < 2;
+      const toda = { x: 0, y: mostra ? 56 : 14, z: 0, w: w + 70, h: h + (mostra ? 240 : 150) };
+      if (!l) return toda;
+      // o que a busca ainda pode olhar: a câmera fecha junto com ela
+      const v = andando(e)!;
+      const restam = [l, ...[...alcance(e.passo, ehRef(v.valor) ? v.valor.ref : undefined)].map((id) => onde.get(id)!).filter(Boolean)];
+      const xs = restam.map((o) => o.x);
+      const ys = restam.map((o) => o.y);
+      const veio = visitados(e).map((id) => onde.get(id)!).filter((o) => o.y < l.y - 10).sort((a, b) => b.y - a.y)[0];
+      const folha = restam.length < 3;
+      const [x0, x1] = [Math.min(...xs, l.x - 90, veio?.x ?? 0) - 70, Math.max(...xs, l.x + (estreita ? 110 : folha ? 260 : 510), veio?.x ?? 0) + 50];
+      const [y0, y1] = [Math.min(...ys, veio?.y ?? 0) - (folha ? 70 : estreita ? 320 : 110), Math.max(...ys) + (folha ? 210 : 80)];
+      const lw = Math.max(x1 - x0, estreita ? 430 : 560);
+      const lh = Math.max(y1 - y0, 430);
+      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: 0, w: lw, h: lh };
+    },
+    ponto(e) {
+      const { m: onde } = em(e);
+      const l = lugarDe(e);
+      if (l) return { x: l.x, y: l.y - R - 16, z: -20 };
+      const k = ordem.get(e.passo) ?? Infinity;
+      const feitos = [...nascimentos].filter(([id, i]) => onde.has(id) && i < k).sort((a, b) => b[1] - a[1]);
+      const o = onde.get(feitos[0]?.[0] ?? raiz) ?? { x: 0, y: 0 };
+      return { x: o.x, y: o.y - R - 16, z: -20 };
+    },
+    mesa(e) {
+      const l = lugarDe(e) || { x: 0, y: 0 };
+      const v = andando(e);
+      // embaixo de uma folha não tem nada: a conta cabe ali
+      if (!v || !ehRef(v.valor) || alcance(e.passo, v.valor.ref).size < 2) return { x: l.x + 60, y: l.y + 136, z: -60 };
+      return estreita ? { x: l.x + 20, y: l.y - 210, z: -60 } : { x: l.x + 338, y: l.y - 6, z: -60 };
+    },
+  };
+}
+
+/** Quantos andares que esperam cabem com letra legível. */
+const ANDARES = 6;
+
+function arranjoDosAndares(estreita: boolean): Arranjo {
+  const [w, h] = estreita ? [520, 190] : [660, 190];
+  // o andar que espera fica baixo: a chamada de um lado, a conta do outro
+  const [hb, passoY, dz] = [104, 122, estreita ? 150 : 170];
+  const solo = (d: number, n: number) => ({ y: d === n - 1 ? d * passoY + (d ? h / 2 - hb / 2 + 18 : 0) : d * passoY, z: -d * dz });
+  return {
+    cenario: 'andares',
+    vies: 0,
+    atores(e) {
+      const m: Atores = new Map();
+      const n = e.andares.length;
+      e.andares.forEach((a, d) => {
+        const { y, z } = solo(d, n);
+        const em = d === n - 1;
+        const longe = n - 1 - d > ANDARES;
+        const base = { alfa: longe ? 0 : 1 };
+        m.set(`andar:${d}`, novo({ x: 0, y, z, w, h: em ? h : hb, esp: 70, r: 6, apagado: em ? 0 : 0.25, camada: d, ...base }));
+        m.set(`titulo:${d}`, novo({ forma: 'texto', x: -w / 2 + 26, y: em ? y - h / 2 + 34 : y, z: z - 1, anc: 'e', texto: a.titulo, tam: Math.min(em ? 25 : 27, (w * (em ? 0.9 : 0.42)) / (a.titulo.length * 0.6)), apagado: em ? 0.25 : 0.35, camada: d + 0.1, ...base }));
+        const cabe = em ? w - 60 : w * 0.44;
+        m.set(`texto:${d}`, novo({ forma: 'texto', x: em ? 0 : w * 0.25, y: em ? y + 16 : y, z: z - 1, texto: a.texto, tam: Math.min(em ? 58 : 44, cabe / (Math.max(1, a.texto.length + (a.texto.includes('\u25a2') ? 1.4 : 0)) * 0.6)), peso: 600, apagado: em ? 0 : 0.15, camada: d + 0.2, ...base }));
+      });
+      if (n - 1 > ANDARES) {
+        const { y, z } = solo(n - 1 - ANDARES, n);
+        m.set('maisAndares', novo({ forma: 'texto', x: 0, y: y - hb / 2 - 38, z, texto: `mais ${n - 1 - ANDARES} ${n - 1 - ANDARES === 1 ? 'chamada espera' : 'chamadas esperam'} em cima`, mono: false, tam: 44, apagado: 0.4 }));
+      }
+      const { y, z } = solo(n - 1, n);
+      const ls = e.saida.trimEnd().split('\n').filter(Boolean).slice(-2);
+      ls.forEach((t, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: 0, y: y + h / 2 + 74 + i * 44, z, texto: t.length > 30 ? `${t.slice(0, 29)}…` : t, tam: 36, peso: 600, camada: 50 })));
+      // no fim, o que cada chamada devolveu
+      if (e.fim && e.devolvidos.length) {
+        const n = Math.min(8, e.devolvidos.length);
+        const [x, yy] = estreita ? [-w / 2 + 40, y + h / 2 + 136 + (ls.length - 1) * 44] : [w / 2 + 70, y - ((n - 1) / 2) * 50 - 58];
+        m.set('devolvidos', novo({ forma: 'texto', x, y: yy, z, anc: 'e', texto: e.devolvidos.length > 8 ? 'O que as últimas 8 chamadas devolveram' : 'O que cada chamada devolveu', mono: false, tam: 24, apagado: 0.35 }));
+        e.devolvidos.slice(-8).forEach((t, i, xs) => {
+          const dy = estreita ? yy + 48 + i * 40 : y + (i - (xs.length - 1) / 2) * 50;
+          m.set(`devolvido:${i}`, novo({ forma: 'texto', x, y: dy, z, anc: 'e', texto: t, tam: 30, apagado: 0.15 }));
+        });
+      }
+      return m;
+    },
+    camera(e) {
+      const n = e.andares.length;
+      const { y, z } = solo(n - 1, n);
+      const saidas = e.saida.trimEnd().split('\n').filter(Boolean).slice(-2).length;
+      const baixo = h / 2 + (saidas ? 86 + saidas * 44 : 60);
+      let sobe = 0;
+      for (let k = 1; k <= Math.min(ANDARES, n - 1); k++) {
+        const s = 1150 / (1150 + k * dz);
+        const acima = y - solo(n - 1 - k, n).y;
+        sobe = Math.min(sobe, (baixo - (acima + hb / 2 + (k === ANDARES && n - 1 > ANDARES ? 84 : 26)) * s) / (1 + s));
+      }
+      const lista = e.fim && !estreita && e.devolvidos.length > 0;
+      const mais = e.fim && estreita ? Math.min(8, e.devolvidos.length) * 40 + 84 : 0;
+      return { x: lista ? (e.devolvidos.length > 8 ? 270 : 190) : 0, y: y + sobe + mais / 2, z, w: w + (estreita ? 40 : 160) + (lista ? (e.devolvidos.length > 8 ? 570 : 420) : 0), h: 2 * (baixo - sobe) + mais };
+    },
+    ponto(e) {
+      const { y, z } = solo(e.andares.length - 1, e.andares.length);
+      return { x: w / 2 - 30, y: y - h / 2 + 32, z: z - 8 };
+    },
+    mesa(e) {
+      const { y, z } = solo(e.andares.length - 1, e.andares.length);
+      return { x: 0, y: y + 16, z: z - 2 };
+    },
+  };
+}
+
+/**
+ * O cenário que serve ao programa: pelas estruturas que ele guarda, nunca pelo
+ * nome dele. Uma tabela, um vetor de números, uma árvore ou uma recursão
+ * sozinhos têm a cena inteira para eles; todo o resto usa o cenário geral.
+ */
+export function arranjar(passos: Passo[], vista: Vista): Arranjo {
+  const { estreita } = vista;
+  const estruturas = new Map<number, Desenho>();
+  let objetos = false;
+  let fundo = 0;
+  let recursao = false;
+  for (const p of passos) {
+    for (const d of p.desenhos) estruturas.set(d.id, d);
+    objetos ||= soltosDe(p).length > 0;
+    fundo = Math.max(fundo, p.quadros.length);
+    recursao ||= p.quadros.some((q, i) => i > 1 && q.funcao === p.quadros[i - 1].funcao);
+  }
+  const uma = estruturas.size === 1 && !objetos ? [...estruturas.values()][0] : null;
+  if (uma?.forma === 'matriz' && !passos.some((p) => p.desenhos.some((d) => d.espera))) {
+    const p = passos[passos.length - 1];
+    const linhas = uma.grade!.map((l) => p.montao[String(l)]?.itens ?? []);
+    const curtos = linhas.every((l) => l.length === linhas[0].length && l.length > 0 && l.every((x) => !ehRef(x) && (x.texto ?? '').length <= 4));
+    if (curtos && linhas.length <= (estreita ? 7 : 9) && linhas[0].length <= (estreita ? 7 : 12) && simplesCabem(passos, 3) && gradeDe(p)) return arranjoDaMatriz(estreita, p);
+  }
+  if (uma?.forma === 'vetor') {
+    const vs = passos.flatMap((p) => (p.desenhos.some((d) => d.id === uma.id) ? [p.montao[String(uma.id)]?.itens ?? []] : []));
+    const n = vs[0]?.length ?? 0;
+    const numeros = vs.every((v) => v.length === n && v.every((x) => (x.tipo === 'inteiro' || x.tipo === 'real') && Math.abs(Number(x.texto)) < 1e6 && x.texto!.length <= 5));
+    const parado = passos.every((p) => p.desenhos.every((d) => !d.espera));
+    if (numeros && parado && n > 1 && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
+  }
+  if (!estruturas.size) {
+    const raiz = raizDe(passos);
+    if (raiz !== null && soArvore(passos, raiz)) return arranjoDaArvore(estreita, passos, raiz);
+    if (!objetos && recursao) return arranjoDosAndares(estreita);
+  }
+  return arranjoGeral(vista, passos);
+}
+
+/** As variáveis simples cabem ao lado da estrutura, sem cobrir nada. */
+const simplesCabem = (passos: Passo[], n: number) =>
+  passos.every((p) => {
+    const indices = new Set(p.desenhos.flatMap((d) => (d.apontados || []).map((a) => a.nome)));
+    const vs = variaveisDe(p).filter((v) => !ehRef(v.valor) && !indices.has(v.nome));
+    return vs.length <= n && vs.every((v) => (v.valor.texto ?? '').length <= 10);
+  });
+
+/** Todos os objetos são nós de uma árvore só, sem volta nem nó com dois pais, e os nomes e valores cabem nos nós. */
+function soArvore(passos: Passo[], raiz: number): boolean {
+  const classe = passos.map((p) => p.montao[String(raiz)]?.classe).find(Boolean);
+  let antes: string | null = null;
+  for (const p of passos) {
+    const pais = new Map<number, number>();
+    const chave = Object.keys(p.montao).join();
+    for (const [id, o] of Object.entries(p.montao)) {
+      if (!o.campos) return false;
+      if (o.classe !== classe || Object.values(o.campos).filter((v) => !ehRef(v) && v.tipo !== 'nulo').length > 1) return false;
+      if (filhosDe(p, Number(id)).length !== 2) return false;
+      for (const f of filhosDe(p, Number(id))) if (f !== null) pais.set(f, (pais.get(f) || 0) + 1);
+    }
+    if ([...pais.values()].some((n) => n > 1)) return false;
+    // duas árvores ao mesmo tempo não cabem neste cenário
+    if (chave !== antes && p.quadros[p.quadros.length - 1]?.funcao !== 'construtor') antes = chave;
+  }
+  const u = passos[passos.length - 1];
+  return Object.keys(u.montao).every((id) => alcance(u, raiz).has(Number(id))) && valorDoObjeto(u, raiz).length <= 6 && passos.every((p) => variaveisDe(p).every((v) => (v.valor.texto ?? '').length <= 8));
+}

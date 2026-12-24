@@ -1,0 +1,12 @@
+{
+  "titulo": "Troca pessoas de lugar ate ficar em ordem",
+  "entrada": "",
+  "saida": "Bento Iara Caua\nIara Bento Caua\nIara Caua Bento\nrodada 1 Caua Iara Bento\nrodada 2 Caua Bento Iara\nrodada 3 Bento Caua Iara\nbilhete: bci\n",
+  "erro": null,
+  "finais": {
+    "janela": "Bento",
+    "corredor": "Caua",
+    "fundo": "Iara",
+    "rodadas": "3"
+  }
+}

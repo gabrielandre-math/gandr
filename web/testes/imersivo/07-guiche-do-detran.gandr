@@ -1,0 +1,40 @@
+// senhas dando a volta em quatro cadeiras fixas
+classe Guiche {
+    cadeiras: texto[];
+    frente: inteiro = 0;
+    sentados: inteiro = 0;
+
+    construtor(vagas: inteiro) {
+        isto.cadeiras = vetor(vagas, "-");
+    }
+
+    sentar(senha: texto): logico {
+        se isto.sentados == tamanho(isto.cadeiras) {
+            retorna falso;
+        }
+        var livre = (isto.frente + isto.sentados) % tamanho(isto.cadeiras);
+        isto.cadeiras[livre] = senha;
+        isto.sentados += 1;
+        retorna verdadeiro;
+    }
+
+    chamar(): texto {
+        var senha = isto.cadeiras[isto.frente];
+        isto.cadeiras[isto.frente] = "-";
+        isto.frente = (isto.frente + 1) % tamanho(isto.cadeiras);
+        isto.sentados -= 1;
+        retorna senha;
+    }
+}
+
+var balcao = novo Guiche(4);
+para cada s em ["P1", "N1", "N2", "P2", "N3"] {
+    se nao balcao.sentar(s) {
+        escreva(s, "ficou em pe");
+    }
+}
+var primeira = balcao.chamar();
+var segunda = balcao.chamar();
+balcao.sentar("N4");
+escreva("chamadas:", primeira, segunda);
+escreva(balcao.cadeiras, "frente na cadeira", balcao.frente);

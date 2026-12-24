@@ -31,6 +31,8 @@ function emCampo(el: EventTarget | null) {
 function useAtalhos() {
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
+      // a tela cheia tem os atalhos dela
+      if (ler().assistindo) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (mod && k === 'k') {
@@ -56,6 +58,11 @@ function useAtalhos() {
         e.preventDefault();
         if (e.shiftKey) c.passoAPasso();
         else c.executar();
+        return;
+      }
+      if (e.key === 'F7' && !mod && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        void c.assistir();
         return;
       }
       if (mod && k === 's') {

@@ -1,0 +1,11 @@
+{
+  "titulo": "Conta gotas e baldes cheios por muito tempo",
+  "entrada": "",
+  "saida": "gotas: 5000\nbaldes cheios: 28\nsobrou no balde: 58\n",
+  "erro": null,
+  "finais": {
+    "gotas": "5000",
+    "balde": "58",
+    "cheio": "28"
+  }
+}

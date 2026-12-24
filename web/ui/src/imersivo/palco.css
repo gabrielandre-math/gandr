@@ -1,0 +1,129 @@
+/* O palco do modo imersivo: cena em tela cheia, controles embaixo. */
+.palco {
+  --fundo: #f4f2ee;
+  --tinta: #161614;
+  --fraca: #625d54;
+  --borda: #cfcabf;
+  --caixa: #fffefb;
+  --verde: #1f9e66;
+  --verde-texto: #14784c;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: Onest, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  opacity: 0;
+  transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.palco[data-tema='escuro'] {
+  --fundo: #0c0c0b;
+  --tinta: #f4f2ee;
+  --fraca: #a29c92;
+  --borda: #3a3934;
+  --caixa: #1d1d1a;
+  --verde: #34c27f;
+  --verde-texto: #4fd394;
+  color-scheme: dark;
+}
+.palco.aberto { opacity: 1; }
+.palco.fechando { opacity: 0; transition-duration: 0.24s; pointer-events: none; }
+.palco-cena { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* sem peso: cada controle decide a própria cor */
+:where(.palco) :where(button, select, input) { font: inherit; color: inherit; touch-action: manipulation; }
+:where(.palco) button { cursor: pointer; }
+.palco :focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+.palco-topo { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 18px; padding-top: max(10px, env(safe-area-inset-top)); }
+.palco-nome { flex: 1; text-align: center; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palco-texto { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--fraca); white-space: nowrap; }
+.palco-texto:hover { color: var(--tinta); }
+/* no celular, a velocidade é um botão só */
+.palco-ciclo { display: none; }
+.palco-chave { display: inline-flex; align-items: center; gap: 9px; }
+.palco-chave i { width: 34px; height: 20px; border-radius: 10px; border: 1.5px solid currentColor; position: relative; }
+.palco-chave i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 11px; height: 11px; border-radius: 50%; background: currentColor; transition: transform 0.16s; }
+.palco-chave[aria-checked='true'] { color: var(--tinta); }
+.palco-chave[aria-checked='true'] i { background: var(--tinta); border-color: var(--tinta); }
+.palco-chave[aria-checked='true'] i::after { transform: translateX(14px); background: var(--fundo); }
+
+.palco-controles { position: absolute; inset: auto 0 0; height: calc(var(--controles) - var(--trechos, 0px)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 22px; padding: 0 28px; }
+.palco-botoes { display: flex; align-items: center; gap: 8px; }
+.palco-botoes svg { fill: currentColor; display: block; margin: auto; }
+.palco-botao { width: 46px; height: 46px; border: 0; border-radius: 14px; background: none; }
+.palco-botao:hover { background: color-mix(in srgb, var(--tinta) 9%, transparent); }
+.palco .palco-tocar { width: 66px; height: 50px; border: 0; border-radius: 16px; background: #15804f; color: #fff; }
+.palco-tocar:hover { filter: brightness(1.08); }
+
+.palco-linha { position: relative; height: 44px; display: flex; align-items: center; }
+.palco-tempo { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; position: relative; cursor: pointer; }
+.palco-tempo::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--tinta) 0 0) 0 / var(--foi, 0%) 100% no-repeat, var(--borda); }
+.palco-tempo::-moz-range-track { height: 4px; border-radius: 2px; background: var(--borda); }
+.palco-tempo::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--tinta); }
+.palco-tempo::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; border: 0; background: var(--tinta); }
+.palco-tempo::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--tinta); }
+.palco-marcas { position: absolute; left: 9px; right: 9px; top: 7px; height: 7px; pointer-events: none; }
+.palco-marcas i { position: absolute; width: 2px; height: 7px; margin-left: -1px; background: var(--fraca); }
+
+.palco-pular { display: flex; border: 1px solid var(--borda); border-radius: 14px; height: 44px; position: relative; background: var(--fundo); }
+.palco-proxima { border: 0; background: none; padding: 0 6px 0 16px; white-space: nowrap; border-radius: 14px 4px 4px 14px; }
+.palco-qual { appearance: none; -webkit-appearance: none; width: 38px; border: 0; border-radius: 4px 14px 14px 4px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) 12px 19px / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) 18px 19px / 6px 6px no-repeat; color: transparent !important; cursor: pointer; }
+.palco .palco-qual { background-image: linear-gradient(45deg, transparent 50%, var(--fraca) 50%), linear-gradient(-45deg, transparent 50%, var(--fraca) 50%); }
+.palco-qual option { color: var(--tinta); background: var(--caixa); }
+.palco-velocidade { display: flex; gap: 2px; }
+.palco-velocidade button { min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--fraca); }
+.palco-velocidade button[aria-pressed='true'] { color: var(--tinta); font-weight: 650; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+.palco-pergunta { position: absolute; left: max(18px, calc(50% - 410px)); right: max(18px, calc(50% - 410px)); bottom: var(--controles); height: calc(var(--legenda) - var(--controles) - 40px); display: flex; align-items: center; gap: 24px; background: var(--fundo); }
+.palco-pergunta[hidden] { display: none; }
+.palco-pergunta p { margin: 0; font-size: 24px; font-weight: 550; }
+.palco-opcoes { display: flex; gap: 10px; }
+.palco-opcoes button { min-width: 76px; height: 48px; padding: 0 20px; border-radius: 14px; border: 1.5px solid var(--tinta); background: var(--fundo); font-weight: 600; font-size: 18px; }
+.palco-opcoes button:hover:enabled { background: var(--tinta); color: var(--fundo); }
+.palco-opcoes button:disabled { opacity: 0.45; cursor: default; }
+.palco .palco-opcoes .certa { opacity: 1; background: #15804f; border-color: #15804f; color: #fff; }
+.palco .palco-opcoes .errada { opacity: 1; text-decoration: line-through; }
+.palco-fala { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.palco-fala.a-vista { width: auto; height: auto; clip-path: none; left: max(18px, calc(50% - 410px)); right: max(18px, calc(50% - 410px)); bottom: calc(var(--controles) + 12px); background: var(--fundo); font-size: 24px; font-weight: 500; min-height: 76px; }
+
+@media (max-width: 1100px) {
+  .palco-controles { gap: 12px; padding: 0 16px; }
+}
+@media (max-width: 860px) and (min-width: 700px) {
+  .palco-velocidade button:not([aria-pressed='true']) { display: none; }
+}
+@media (max-width: 699px) {
+  .palco-topo { padding-inline: 4px; gap: 0; }
+  .palco-texto { padding: 0 10px; font-size: 15px; }
+  .palco-nome { display: none; }
+  .palco-topo .palco-texto:first-child { margin-right: auto; }
+  .palco-controles { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 46px 60px; gap: 2px 10px; align-content: start; padding: 0 14px; padding-bottom: env(safe-area-inset-bottom); }
+  .palco-linha { grid-column: 1 / -1; grid-row: 1; }
+  .palco-botoes { grid-row: 2; gap: 2px; }
+  .palco-pular { grid-row: 2; grid-column: 2; justify-self: end; max-width: 100%; }
+  .palco-proxima { overflow: hidden; text-overflow: ellipsis; padding-left: 12px; font-size: 14px; }
+  .palco-velocidade, .palco-topo .palco-texto:last-child { display: none; }
+  .palco .palco-ciclo { display: block; min-width: 48px; color: var(--tinta); }
+  .palco-pergunta { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; height: calc(var(--legenda) - var(--controles) - 28px); }
+  .palco-pergunta p, .palco-fala.a-vista { font-size: 19px; }
+  .palco-opcoes button { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palco, .palco-chave i::after { transition: none; }
+}
+
+/* um programa comprido: que trecho dele está na tela */
+.palco-trechos { position: absolute; inset: auto 0 calc(var(--controles) - var(--trechos)); height: var(--trechos); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 0 28px; }
+.palco-trechos[hidden] { display: none; }
+.palco-trechos .palco-texto { min-height: 36px; padding: 0 8px; font-size: 14px; }
+.palco-trechos .palco-texto:disabled { opacity: 0.4; cursor: default; }
+.palco-quais { color: var(--fraca); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.palco-espera { position: absolute; inset: 40% 0 auto; margin: 0 auto; max-width: 34em; padding: 0 24px; text-align: center; font-size: 19px; color: var(--fraca); }
+.palco-espera[hidden] { display: none; }
+.palco.embutido { position: absolute; z-index: 0; }
+.palco.embutido .palco-topo .palco-texto:first-child { visibility: hidden; }

@@ -1,0 +1,24 @@
+// risca da lista tudo que e multiplo de alguem que ficou
+var ate2 = 30;
+var limpo = vetor(ate2 + 1, verdadeiro);
+limpo[0] = falso;
+limpo[1] = falso;
+
+var passo2 = 2;
+enquanto passo2 * passo2 <= ate2 {
+    se limpo[passo2] {
+        para mult de passo2 * passo2 ate ate2 passo passo2 {
+            limpo[mult] = falso;
+        }
+    }
+    passo2 += 1;
+}
+
+var teimosos: inteiro[] = [];
+para num de 2 ate ate2 {
+    se limpo[num] {
+        teimosos.adicionar(num);
+    }
+}
+escreva("nao foram riscados:", teimosos);
+escreva("sao", tamanho(teimosos), "numeros");

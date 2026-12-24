@@ -1,0 +1,44 @@
+// cada veiculo cobra o frete do seu jeito
+classe abstrata Carreto {
+    placa: texto;
+
+    construtor(placa: texto) {
+        isto.placa = placa;
+    }
+
+    abstrato cobrar(km: inteiro): inteiro;
+
+    recibo(km: inteiro): texto {
+        retorna isto.placa + ": " + texto(isto.cobrar(km)) + " reais";
+    }
+}
+
+classe Motoboy herda Carreto {
+    @sobrescreve
+    cobrar(km: inteiro): inteiro {
+        retorna 5 + km;
+    }
+}
+
+classe Caminhao herda Carreto {
+    eixos: inteiro;
+
+    construtor(placa: texto, eixos: inteiro) {
+        super.construtor(placa);
+        isto.eixos = eixos;
+    }
+
+    @sobrescreve
+    cobrar(km: inteiro): inteiro {
+        retorna km * 2 * isto.eixos;
+    }
+}
+
+var garagem: Carreto[] = [novo Motoboy("MOT-1"), novo Caminhao("CAM-7", 3), novo Motoboy("MOT-2")];
+var distancias = [12, 40, 8];
+var caixinha = 0;
+para q em 0..tamanho(garagem) {
+    escreva(garagem[q].recibo(distancias[q]));
+    caixinha += garagem[q].cobrar(distancias[q]);
+}
+escreva("entrou no dia:", caixinha);

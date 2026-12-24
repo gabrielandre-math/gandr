@@ -1,0 +1,10 @@
+{
+  "titulo": "Busca um cracha na gaveta em ordem",
+  "entrada": "",
+  "saida": "cracha 47 na posicao 6\ncracha 30 na posicao -1\n",
+  "erro": null,
+  "finais": {
+    "achou": "6",
+    "sumido": "-1"
+  }
+}

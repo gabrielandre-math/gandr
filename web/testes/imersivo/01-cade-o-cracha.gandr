@@ -1,0 +1,23 @@
+// acha o numero de um cracha numa gaveta que ja esta em ordem
+funcao cavucar(gaveta: inteiro[], alvo: inteiro): inteiro {
+    var pe = 0;
+    var teto = tamanho(gaveta) - 1;
+    enquanto pe <= teto {
+        var chute = (pe + teto) / 2;
+        se gaveta[chute] == alvo {
+            retorna chute;
+        }
+        se gaveta[chute] < alvo {
+            pe = chute + 1;
+        } senao {
+            teto = chute - 1;
+        }
+    }
+    retorna -1;
+}
+
+var crachas = [4, 9, 13, 21, 28, 35, 47, 52, 60, 71];
+var achou = cavucar(crachas, 47);
+var sumido = cavucar(crachas, 30);
+escreva("cracha 47 na posicao", achou);
+escreva("cracha 30 na posicao", sumido);

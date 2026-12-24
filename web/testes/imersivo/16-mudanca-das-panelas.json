@@ -1,0 +1,12 @@
+{
+  "titulo": "Muda a pilha de panelas entre prateleiras",
+  "entrada": "",
+  "saida": "fogao: [] mesa: []\narmario: [4, 3, 2, 1]\nviagens: 15\n",
+  "erro": null,
+  "finais": {
+    "fogao": "[]",
+    "mesa": "[]",
+    "armario": "[4, 3, 2, 1]",
+    "viagens": "15"
+  }
+}

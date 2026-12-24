@@ -1,0 +1,24 @@
+// troca gente de lugar sem precisar de cadeira extra
+var janela, corredor = "Bento", "Iara";
+var fundo = "Caua";
+escreva(janela, corredor, fundo);
+
+janela, corredor = corredor, janela;
+escreva(janela, corredor, fundo);
+
+corredor, fundo = fundo, corredor;
+escreva(janela, corredor, fundo);
+
+var rodadas = 0;
+enquanto janela > corredor ou corredor > fundo {
+    se janela > corredor {
+        janela, corredor = corredor, janela;
+    } senao {
+        corredor, fundo = fundo, corredor;
+    }
+    rodadas += 1;
+    escreva("rodada", rodadas, janela, corredor, fundo);
+}
+
+var bilhete = janela.fatiar(0, 1) + corredor.fatiar(0, 1) + fundo.fatiar(0, 1);
+escreva("bilhete:", bilhete.minusculo());
