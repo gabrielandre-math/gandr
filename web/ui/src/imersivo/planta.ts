@@ -21,6 +21,8 @@ export interface Peca<B extends Medida = Bloco> {
   formas: B[];
   /** O quanto o programa usa a estrutura, de 0 a 1. */
   peso?: number;
+  /** As estruturas do programa que estão nela. */
+  ids?: number[];
 }
 /** Onde fica a peça `i`, em que forma e em que tamanho. */
 export interface Lugar {
@@ -58,6 +60,27 @@ export function emEscala(b: Bloco, k: number): Bloco {
         }));
     },
   };
+}
+
+const comoUm = (a: Bloco, b: Bloco, w: number, h: number, pa: [number, number], pb: [number, number]): Bloco => ({
+  w,
+  h,
+  perde: (a.perde ?? 0) + (b.perde ?? 0),
+  nomes: new Set([...(a.nomes ?? []), ...(b.nomes ?? [])]),
+  por(m, x, y) {
+    a.por(m, x + pa[0], y + pa[1]);
+    b.por(m, x + pb[0], y + pb[1]);
+  },
+});
+/** Dois blocos num só: `b` à direita de `a`. */
+export function doLado(a: Bloco, b: Bloco, vao = 90): Bloco {
+  const w = a.w + vao + b.w;
+  return comoUm(a, b, w, Math.max(a.h, b.h), [(a.w - w) / 2, 0], [(w - b.w) / 2, 0]);
+}
+/** Dois blocos num só: `a` em cima de `b`. */
+export function emCimaDe(a: Bloco, b: Bloco, vao = 56): Bloco {
+  const h = a.h + vao + b.h;
+  return comoUm(a, b, Math.max(a.w, b.w), h, [0, (a.h - h) / 2], [0, (h - b.h) / 2]);
 }
 
 const [VX, VY] = [64, 40];

@@ -4,11 +4,11 @@
 // as peças no lugar; vetor, tupla, conjunto e dicionário são casas; e os
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
-import { acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { acomodarNomes, cantoLivre, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 import { emCasa, emTexto, ehOpcao, nomeDeObjeto } from './nome';
-import { emEscala, fazerPlanta, type Bloco, type Peca as Montavel, type Planta } from './planta';
+import { doLado, emCimaDe, emEscala, fazerPlanta, type Bloco, type Peca as Montavel, type Planta } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
 
 const CASA = 78;
@@ -18,6 +18,13 @@ const CRESCE = 2.15;
 /** O mais que uma casa cresce para caber o valor. */
 const LARGA = 210;
 
+/** Como cada casa se escreve: num vetor com objetos de classes diferentes e sem nome, a classe diz mais do que os números. */
+function escritaDe(xs: Valor[], p: Passo): (v: Valor) => string {
+  const os = xs.slice(0, 60).flatMap((x) => (ehRef(x) && p.montao[String(x.ref)]?.campos ? [x.ref] : []));
+  const classes = new Set(os.map((id) => p.montao[String(id)].classe));
+  const porClasse = classes.size > 1 && os.some((id) => /^[-\d]/.test(nomeDeObjeto(p, id)));
+  return (v) => (porClasse && ehRef(v) ? (p.montao[String(v.ref)]?.classe ?? emCasa(v, p)) : emCasa(v, p));
+}
 const larguraDe = (letras: number, tam: number) => letras * tam * 0.6;
 const num = (n: number) => n.toLocaleString('pt-BR');
 
@@ -34,6 +41,8 @@ interface Tamanhos {
   textos: Map<string, [number, number]>;
   /** As letras do nome mais comprido que anda pelas linhas de uma tabela. */
   linha: Map<number, number>;
+  /** As letras dos nomes que param juntos numa casa. */
+  maisNome: Map<number, number>;
   /** As dobras de uma fila de nós comprida: quantos nós por linha e o maior que ela fica assim. */
   dobradas: Map<number, { porLinha: number; w: number; h: number }[]>;
   /** As letras do nome da estrutura. */
@@ -117,10 +126,11 @@ function letrasDaFuncao(p: Passo): EmLetras[] {
 }
 
 function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), cena: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), dobradas: new Map(), titulo: new Map(), eixos: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), cena: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), dobradas: new Map(), titulo: new Map(), eixos: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const vistos = new Set<unknown>();
   const emFila = new Map<number, number>();
+  const medidos = new Map<number, Set<unknown>>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
       const [n, c] = t.textos.get(x.nome) ?? [0, 0];
@@ -147,11 +157,13 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
       const ids = d.forma === 'matriz' ? d.grade! : [d.id];
       for (const id of ids) {
         const o = p.montao[String(id)];
-        if (!o || vistos.has(o)) continue;
-        vistos.add(o);
+        if (!o || medidos.get(d.id)?.has(o)) continue;
+        // o mesmo vetor pode ser a linha de uma tabela e ter o nome dele também
+        (medidos.get(d.id) ?? medidos.set(d.id, new Set()).get(d.id)!).add(o);
         const xs = o.itens || (o.entradas || []).map((e) => e[1]);
         maior(t.itens, d.id, xs.length);
-        for (const x of xs.slice(0, 300)) maior(t.letras, d.id, emCasa(x, p).length);
+        const escrita = escritaDe(xs, p);
+        for (const x of xs.slice(0, 300)) maior(t.letras, d.id, escrita(x).length);
         for (const e of (o.entradas || []).slice(0, 300)) maior(t.chaves, d.id, resumo(e[0], p.montao).length);
       }
     }
@@ -173,6 +185,9 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
         }
       }
       if (d.apontados?.length && !d.cena && d.forma !== 'matriz') {
+        const juntos = new Map<number, number>();
+        for (const a of d.apontados) juntos.set(a.valor, (juntos.get(a.valor) ?? -1) + a.nome.length + 1);
+        maior(t.maisNome, d.id, Math.max(...juntos.values()));
         maior(t.nomes, d.id, quantas(d.apontados.filter((a) => a.eixo === 0 && a.valor >= 0), medidaDaCasa(t, d.id, estreita).w + VAO));
       }
     }
@@ -183,7 +198,7 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
 const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30) => {
   // um texto comprido vem em letra um pouco menor, e a casa cresce até um limite
   const tam = letras > 10 ? 24 : 30;
-  const w = Math.min(tam < 30 ? LARGA + 50 : LARGA, Math.max(casa, larguraDe(letras, tam) + folga));
+  const w = Math.min(tam < 30 ? LARGA + 120 : LARGA, Math.max(casa, larguraDe(letras, tam) + folga));
   return { w, tam, cabe: Math.floor((w - Math.min(18, folga - 2)) / (tam * 0.6)) };
 };
 
@@ -215,9 +230,10 @@ function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 
  * paralelos, lidos com o mesmo índice, ficam um embaixo do outro com as mesmas
  * colunas, e a posição aparece uma vez só.
  */
-function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco[] {
+function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean, emPe = false): Bloco[] {
   const p = e.passo;
   const vs = ds.map((d) => p.montao[String(d.id)]?.itens || []);
+  const escritas = vs.map((xs) => escritaDe(xs, p));
   const tamanho = Math.max(...vs.map((xs) => xs.length));
   const maximo = Math.max(1, ...ds.map((d, i) => t.itens.get(d.id) || vs[i].length));
   const { w, cabe, tam } = ds.map((d) => medidaDaCasa(t, d.id, estreita)).reduce((a, b) => (b.w > a.w ? b : a));
@@ -259,7 +275,7 @@ function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tam
           else titulo(m, d, esq, emY(de, i) - alto / 2 - (junto ? 18 : 32), 'e', W);
           const usadas = new Set((d.marcas?.passadas || []).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b, ate) - Math.max(a, de) + 1) }, (_, j) => Math.max(a, de) + j)));
           for (let k = de; k < Math.min(ate, xs.length); k++)
-            m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: emX(k), y: emY(k, i), w, h: alto, esp: 28, texto: cortar(emCasa(xs[k], p), cabe), tam, apagado: xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
+            m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: emX(k), y: emY(k, i), w, h: alto, esp: 28, texto: cortar(escritas[i](xs[k]), cabe), tam, apagado: xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
           if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: emX(de), y: emY(de, i), w, h: alto, oco: 1, apagado: 0.4, texto: '', tam: 20 }));
         });
         if (comPosicao)
@@ -275,6 +291,36 @@ function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tam
     };
   };
   const cortada = maximo > cabem;
+  // as casas de quem guarda objetos ficam uma embaixo da outra, cada uma do lado do cartão dela
+  const deCima = (): Bloco => {
+    const [d, xs] = [ds[0], vs[0]];
+    const [passo, margem] = [alto + VAO, 44 + larguraDe(t.maisNome.get(d.id) ?? 0, 26) + 16];
+    const [W, H] = [w + margem, 44 + cabem * passo + (cortada ? 34 : 0)];
+    return {
+      w: W,
+      h: H,
+      nomes: new Set(indices.map((a) => a.nome)),
+      por(m, x, y) {
+        titulo(m, d, x - W / 2 + margem, y - H / 2 + 12);
+        const cx = x - W / 2 + margem + w / 2;
+        const usadas = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
+        for (let k = de; k < Math.min(ate, xs.length); k++) {
+          const cy = y - H / 2 + 44 + alto / 2 + (k - de) * passo;
+          const aqui = indices.filter((a) => a.valor === k);
+          m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: cx, y: cy, w, h: alto, esp: 28, texto: cortar(escritas[0](xs[k]), cabe), tam, usado: usadas(k) ? 1 : 0, entra: [0, 60], sai: [0, 60] }));
+          m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: cx - w / 2 - 22, y: cy, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
+          let ox = cx - w / 2 - 40;
+          for (const a of aqui) {
+            m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto: a.nome, tam: 26, peso: 700 }));
+            ox -= larguraDe(a.nome.length + 1, 26);
+          }
+        }
+        if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: cx, y: y - H / 2 + 44 + alto / 2, w, h: alto, oco: 1, apagado: 0.4 }));
+        if (cortada && ate - de < tamanho) nota(m, `faixa:${d.id}`, `posições ${num(de)} a ${num(ate - 1)} de ${num(tamanho)}`, x, y + H / 2 - 12);
+      },
+    };
+  };
+  if (emPe && !junto) return [deCima(), ...divisoes(cabem).map((n) => forma(n, Math.ceil(cabem / n), false))];
   return divisoes(cabem).flatMap((n) => {
     const linhas = Math.ceil(cabem / n);
     return junto ? [forma(n, linhas, true), forma(n, linhas, false)] : [forma(n, linhas, false)];
@@ -486,6 +532,23 @@ function blocosDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): 
   return [...formas, ...(formas[0].w > (estreita ? 560 : 1200) || formas[0].h > (estreita ? 800 : 560) ? [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(formas[0], k), k })) : [])];
 }
 
+/** `ini` e `isto.ini` no mesmo nó são o mesmo ponteiro: fica o nome curto, no lugar mais perto do nó. */
+function semRepetir(pecas: Peca[]): Peca[] {
+  const colunas = new Map<string, Peca[]>();
+  for (const q of pecas) if (q.tipo === 'texto' && q.ancora === 'middle' && q.chave?.startsWith('nome:') && q.texto) colunas.set(`${q.x}`, [...(colunas.get(`${q.x}`) ?? []), q]);
+  const troca = new Map<Peca, Peca | null>();
+  for (const qs of colunas.values()) {
+    const curto = (q: Peca) => q.texto!.split('.').pop()!;
+    const ficam = qs.filter((q) => !(q.texto!.includes('.') && qs.some((o) => o !== q && o.texto === curto(q))));
+    if (ficam.length === qs.length) continue;
+    // as linhas continuam as mesmas, a partir da do nó
+    const ys = qs.map((q) => q.y!);
+    for (const q of qs) troca.set(q, null);
+    ficam.forEach((q) => troca.set(q, { ...q, y: ys[ficam.indexOf(q)] }));
+  }
+  return troca.size ? pecas.flatMap((q) => (troca.has(q) ? (troca.get(q) ?? []) : [q])) : pecas;
+}
+
 function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, g?: NoGrafo): Bloco {
   const K = CRESCE;
   const [w, h] = [lw * K, lh * K];
@@ -514,7 +577,7 @@ function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [num
           const lugares: Ator['lugares'] = [[cx, cy - ry - 22, 'c'], [cx + rx + 14, cy, 'e'], [cx - rx - 14, cy, 'd'], [cx, cy + ry + 34, 'c'], [cx, cy - ry - 49, 'c'], [cx + rx + 14, cy + 27, 'e'], [cx - rx - 14, cy + 27, 'd'], [cx, cy + ry + 61, 'c'], [cx, cy - ry - 76, 'c']];
           m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: lugares[0][1], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
         });
-      c.pecas.forEach((p: Peca, i) => {
+      semRepetir(c.pecas).forEach((p: Peca, i) => {
         const chave = `cena:${d.id}:${p.chave || `p${i}`}`;
         if (p.tipo === 'linha') {
           const pontos = (p.pontos || []).map(([a, b]) => em(a, b));
@@ -566,8 +629,12 @@ const LINHA = 56;
 
 const textoDoCampo = (v: Valor | undefined, p: Passo) => (v ? cortar(emCasa(v, p), 18) : '');
 
-/** Os vetores que viram ficha: quatro objetos ou mais, com poucos campos e sem levar a outros objetos. */
-function acharFichas(passos: Passo[], estreita: boolean): Fichas {
+/**
+ * Os vetores que viram ficha: quatro objetos ou mais, com poucos campos e sem
+ * levar a outros objetos. `comLigacoes`: também os que levam, quando são tantos
+ * que os cartões não caberiam na tela; a ligação vira o nome do outro.
+ */
+function acharFichas(passos: Passo[], estreita: boolean, comLigacoes = false): Fichas {
   const fs: Fichas = new Map();
   const naoServe = new Set<number>();
   const vistos = new Set<unknown>();
@@ -586,7 +653,7 @@ function acharFichas(passos: Passo[], estreita: boolean): Fichas {
         const c = ehRef(x) ? p.montao[String(x.ref)] : undefined;
         if (!c?.campos || nos.has(`o${x.ref}`) || (donos.get(x.ref!) ?? d.id) !== d.id) return x.tipo === 'nulo';
         donos.set(x.ref!, d.id);
-        return Object.values(c.campos).every((v) => !ehRef(v) || !p.montao[String(v.ref)]?.campos || ehOpcao(p, v.ref));
+        return comLigacoes || Object.values(c.campos).every((v) => !ehRef(v) || !p.montao[String(v.ref)]?.campos || ehOpcao(p, v.ref));
       });
       if (!serve) {
         naoServe.add(d.id);
@@ -670,7 +737,7 @@ function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: Ficha, 
       const linha = (id: number, cy: number, copia: string) => {
         const o = p.montao[String(id)];
         const passou = andou.has(id) ? 1 : 0;
-        m.set(`no:${id}${copia}`, novo({ x: x0 + 60 + larga / 2, y: cy, w: larga, h: LINHA, esp: 20, r: 6, usado: passou, entra: [0, 50] }));
+        m.set(`no:${id}${copia}`, novo({ x: x0 + 60 + larga / 2, y: cy, w: larga, h: LINHA, esp: 20, r: 6, cartao: 1, usado: passou, entra: [0, 50] }));
         f.campos.forEach((c, k) => {
           const v = c === 'classe' && f.classes.size > 1 ? { tipo: 'nome', texto: o?.classe?.split('.').pop() } : o?.campos?.[c];
           if (v) m.set(`valor:${id}:${c}${copia}`, novo({ forma: 'texto', x: colunas[k], y: cy, z: -2, anc: 'e', texto: textoDoCampo(v, p), tam: 24, peso: 550, camada: 1 }));
@@ -719,6 +786,8 @@ export interface Objetos {
   ligam: Set<string>;
   /** Cartões sem o nome da classe e com a letra dos campos menor: muitos iguais numa árvore. */
   curtos: boolean;
+  /** Os que um vetor guarda. */
+  doVetor: Set<number>;
 }
 
 const CAMPOS = 6;
@@ -733,7 +802,7 @@ const ligacoes = (p: Passo, id: number, quem: { has(id: number): boolean }) => O
 
 /** O que o trecho faz com os objetos: quem aparece, quem ocupa o lugar de quem e em que ordem. */
 interface Elenco {
-  /** O passo com mais ligações: ele diz a forma. */
+  /** O passo que diz a forma. */
   ref: Passo;
   /** O último passo de cada objeto. */
   depois: Map<number, Passo>;
@@ -748,14 +817,15 @@ interface Elenco {
   ligam: Set<string>;
   /** Quase todos são da mesma classe: o nome dela não precisa estar em cada um. */
   umaClasse: boolean;
+  /** Os que um vetor guarda, na ordem dele. */
+  noVetor: Set<number>;
   passos: Passo[];
 }
 const LIMITE = 40;
 /** O que um cartão escreve: os campos com um valor, sem a ligação que não leva a lugar nenhum. */
 const camposDoCartao = (p: Passo, id: number, ligam: Set<string>) => camposSimples(p, id).filter(([n, v]) => v.tipo !== 'nulo' || !ligam.has(`${p.montao[String(id)].classe}.${n}`));
 function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[]): Elenco | null {
-  let ref: Passo | null = null;
-  let mais = -1;
+  const pesos: [Passo, number][] = [];
   const nasce = new Map<number, number>();
   const morre = new Map<number, number>();
   const depois = new Map<number, Passo>();
@@ -780,14 +850,24 @@ function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[]): Elenco 
       for (const [campo, v] of ls) if (ligam.add(`${o.classe}.${campo}`) && !dono.has(v.ref) && v.ref !== id) dono.set(v.ref, `${id}.${campo}`);
       letras.set(id, Math.max(letras.get(id) ?? 0, ...camposSimples(p, id).slice(0, CAMPOS).map(([n, v]) => n.length + Math.min(16, emTexto(v, p).length) + 3)));
     }
-    if (n >= mais) [ref, mais] = [p, n];
+    if (pesos[pesos.length - 1]?.[1] !== n) pesos.push([p, n]);
   });
+  // o primeiro passo com quase todas as ligações: duas listas que vão se juntar ainda são duas
+  const mais = Math.max(0, ...pesos.map(([, n]) => n));
+  const ref = pesos.find(([, n]) => n >= mais * 0.85)?.[0];
   if (!ref) return null;
   const doRef = new Set(soltos(ref));
   // um vetor que guarda os objetos diz a ordem deles
   const ordem = new Map<number, number>();
-  for (const o of Object.values((ref as Passo).montao)) for (const x of o.itens ?? []) if (ehRef(x) && doRef.has(x.ref) && !ordem.has(x.ref)) ordem.set(x.ref, ordem.size);
-  const ids = [...[...doRef].sort((a, b) => (ordem.get(a) ?? Infinity) - (ordem.get(b) ?? Infinity) || 0), ...[...nasce.keys()].filter((id) => !doRef.has(id))];
+  const olhados = new Set<unknown>();
+  for (const p of passos)
+    for (const o of Object.values(p.montao)) {
+      if (!o.itens || olhados.has(o)) continue;
+      olhados.add(o);
+      for (const x of o.itens) if (ehRef(x) && nasce.has(x.ref) && !ordem.has(x.ref)) ordem.set(x.ref, ordem.size);
+    }
+  const doVetor = [...nasce.keys()].filter((id) => ordem.has(id)).sort((a, b) => ordem.get(a)! - ordem.get(b)!);
+  const ids = [...doVetor, ...[...doRef, ...[...nasce.keys()].filter((id) => !doRef.has(id))].filter((id) => !ordem.has(id))];
   const lugarDe = new Map<number, number>();
   const extras = new Map<number, number[]>();
   const noCampo = new Map<string, { id: number; ate: number }[]>();
@@ -814,11 +894,11 @@ function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[]): Elenco 
   const usados = ids.filter((id) => !lugarDe.has(id));
   const classes = new Map<string, number>();
   for (const id of usados) classes.set(depois.get(id)!.montao[String(id)].classe ?? '', (classes.get(depois.get(id)!.montao[String(id)].classe ?? '') ?? 0) + 1);
-  return { umaClasse: classes.size === 1, ref, depois, letras, usados: usados.slice(0, LIMITE), lugarDe, extras, fora: Math.max(0, usados.length - LIMITE), ligam, passos };
+  return { umaClasse: classes.size === 1, noVetor: new Set(doVetor), ref, depois, letras, usados: usados.slice(0, LIMITE), lugarDe, extras, fora: Math.max(0, usados.length - LIMITE), ligam, passos };
 }
 
 /** Onde cada objeto do trecho fica, do começo ao fim, numa cena com `maximo` de largura: quando uma ligação muda, só a seta se mexe. */
-function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras, fora, ligam, passos }: Elenco, maximo: number, descendo: boolean, curtos: boolean): Objetos {
+function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras, fora, ligam, noVetor, passos }: Elenco, maximo: number, descendo: boolean, curtos: boolean, umPorLinha = false): Objetos {
   const quem = new Set(usados);
   const caixa = (id: number): Omit<Lugar, 'x' | 'y'> => {
     // o objeto já montado: no meio do construtor faltam campos
@@ -917,7 +997,7 @@ function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras, fora,
     }
     base = y + alto;
     // grupos de uma coisa só ficam lado a lado
-    const o = fila.length === 1 && vizinho !== null ? onde.get(vizinho)! : null;
+    const o = fila.length === 1 && vizinho !== null && !(umPorLinha && noVetor.has(r)) ? onde.get(vizinho)! : null;
     if (o) {
       const t = tam.get(r)!;
       const nx = o.x + o.w / 2 + 46 + t.w / 2;
@@ -927,14 +1007,22 @@ function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras, fora,
         base = Math.max(y, o.y - o.h / 2 + t.h + 66);
       }
     }
-    vizinho = fila.length === 1 ? r : null;
+    vizinho = fila.length === 1 && !(umPorLinha && noVetor.has(r)) ? r : null;
   }
   const h = Math.max(...[...onde.values()].map((o) => o.y + o.h / 2)) + 14;
   for (const o of onde.values()) [o.x, o.y] = [o.x - largura / 2, o.y - h / 2];
   for (const [a, b] of lugarDe) if (onde.has(b)) onde.set(a, onde.get(b)!);
-  return { onde, w: largura, h, fora, emPe, ligam, curtos };
+  return { onde, w: largura, h, fora, emPe, ligam, curtos, doVetor: noVetor };
 }
 
+/** De uma fileira para a outra pelo vão entre elas: desce, anda de lado e entra por cima. Nada quando não há vão. */
+function peloVao(a: Lugar, b: Lugar): [number, number][] | null {
+  const s = Math.sign(b.y - a.y);
+  const [ya, yb] = [a.y + (s * a.h) / 2, b.y - (s * b.h) / 2];
+  if ((yb - ya) * s < 24) return null;
+  const meio = (ya + yb) / 2;
+  return [[a.x, ya + 5 * s], [a.x, meio], ...[0.2, 0.4, 0.6, 0.8].map((t): [number, number] => [a.x + (b.x - a.x) * t, meio]), [b.x, meio], [b.x, (meio + yb) / 2], [b.x, yb - 9 * s]];
+}
 /** Quanto de um caminho passa por dentro de outras caixas. */
 function atravessa(pontos: [number, number][], caixas: Lugar[]): number {
   let n = 0;
@@ -980,7 +1068,7 @@ function blocoDeObjetos(e: Pick<Estado, 'passo'>, o: Objetos, ultimo: Passo, sol
         const de = p.montao[String(id)] ? p : ultimo;
         if (l.no) m.set(`no:${id}`, novo({ x: cx, y: cy, w: l.w, h: l.h, esp: 28, r: 8, texto: cortar(valorDoObjeto(de, id), 12), tam: 33, usado: andou.has(id) ? 1 : 0, entra: [0, -70] }));
         else {
-          m.set(`no:${id}`, novo({ x: cx, y: cy, w: l.w, h: l.h, esp: 28, r: 8, entra: [0, -70] }));
+          m.set(`no:${id}`, novo({ x: cx, y: cy, w: l.w, h: l.h, esp: 28, r: 8, cartao: 1, entra: [0, -70] }));
           if (!o.curtos) m.set(`classe:${id}`, novo({ forma: 'texto', x: cx - l.w / 2 + 18, y: cy - l.h / 2 + 28, z: -2, anc: 'e', texto: de.montao[String(id)].classe || '', tam: 21, apagado: 0.45, camada: 1 }));
           const campos = camposDoCartao(de, id, o.ligam);
           campos.slice(0, CAMPOS).forEach(([n, v], i) => {
@@ -1009,14 +1097,16 @@ function blocoDeObjetos(e: Pick<Estado, 'passo'>, o: Objetos, ultimo: Passo, sol
           const outras = [...vivos].filter((x) => x !== id && x !== v.ref).map((x) => ({ ...o.onde.get(x)!, x: x0 + o.onde.get(x)!.x, y: y0 + o.onde.get(x)!.y }));
           let [pontos, pior] = [v.ref === id ? curva(la, { ...la, x: la.x + 1 }, 60) : curva(la, lb, longe ? 74 : volta ? 15 : 0), 0];
           if (v.ref !== id && outras.length && (pior = atravessa(pontos, outras)))
-            for (const c of [40, -40, 90, -90, 150, -150, 220, -220, 300, -300]) {
-              const outra = curva(la, lb, c);
+            for (const c of [40, -40, 'vao', 90, -90, 150, -150, 220, -220, 300, -300]) {
+              const outra = typeof c === 'number' ? curva(la, lb, c) : peloVao(la, lb);
+              if (!outra) continue;
               const n = atravessa(outra, outras);
               if (n < pior) [pontos, pior] = [outra, n];
               if (!pior) break;
             }
           m.set(`liga:${id}:${campo}`, novo({ forma: 'aresta', pontos, x: cx, y: cy, w: 3.4, seta: 1, apagado: andou.has(id) && andou.has(v.ref) ? 0 : 0.28, verde: andou.has(id) && andou.has(v.ref) ? 1 : 0, camada: -1 }));
-          if (!l.no) {
+          // numa árvore de cartões curtos, o lado já diz de que campo é a ligação
+          if (!l.no && !o.curtos) {
             const lugares = [4, 3, 5, 2, 6].flatMap((k): NonNullable<Ator['lugares']> => {
               const [px, py] = pontos[k];
               return [[px, py - 16, 'c'], [px + 12, py, 'e'], [px - 12, py, 'd'], [px, py + 16, 'c']];
@@ -1243,9 +1333,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const { estreita } = vista;
   anotarEspera(passos);
   const t = medir(passos, estreita);
-  const fichas = acharFichas(passos, estreita);
-  const paralelos = new Map(acharParalelos(passos, fichas).flatMap((g) => g.map((id) => [id, g] as const)));
-  const jaSoltos = new WeakMap<Passo, number[]>();
+  let fichas = acharFichas(passos, estreita);
+  let jaSoltos = new WeakMap<Passo, number[]>();
   /** Os objetos em cartões: os que nenhum desenho nem ficha mostra. */
   const soltos = (p: Passo) => {
     let ids = jaSoltos.get(p);
@@ -1255,15 +1344,32 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     }
     return ids;
   };
-  const elenco = reunirObjetos(passos, soltos);
   /** As arrumações dos cartões, da mais larga para a mais estreita. */
-  const objetos: Objetos[] = [];
-  if (elenco)
+  const arrumacoes = (): Objetos[] => {
+    const elenco = reunirObjetos(passos, soltos);
+    const os: Objetos[] = [];
+    if (!elenco) return os;
+    // cada objeto do vetor na sua linha, do lado da casa que o guarda
+    if (elenco.noVetor.size > 1 && elenco.noVetor.size < 8) os.push(arrumarObjetos(elenco, estreita ? 600 : 1000, false, false, true));
+    const larguras: [number, boolean][] = estreita ? [[600, true], [900, true], [1100, false], [760, false], [480, false]] : [[1500, false], [1050, false], [700, false], [420, false]];
     for (const curtos of elenco.usados.length > 6 && elenco.umaClasse ? [false, true] : [false])
-    for (const [larg, descendo] of (estreita ? [[600, true], [900, true], [1100, false], [760, false], [480, false]] : [[1500, false], [1050, false], [700, false], [420, false]]) as [number, boolean][]) {
-      const o = arrumarObjetos(elenco, larg, descendo, curtos);
-      if (!objetos.some((x) => Math.abs(x.w - o.w) < 4 && Math.abs(x.h - o.h) < 4)) objetos.push(o);
+      for (const [larg, descendo] of larguras) {
+        const o = arrumarObjetos(elenco, larg, descendo, curtos);
+        if (!os.some((x) => Math.abs(x.w - o.w) < 4 && Math.abs(x.h - o.h) < 4)) os.push(o);
+      }
+    return os;
+  };
+  let objetos = arrumacoes();
+  // cartões demais para a tela: os que estão num vetor viram uma tabela
+  if (objetos.length && objetos[0].onde.size > 8 && Math.max(...objetos.map((o) => Math.min(vista.w / (o.w + 60), vista.h / (o.h + 160)))) < (estreita ? 0.42 : 0.5)) {
+    const mais = acharFichas(passos, estreita, true);
+    if (mais.size > fichas.size) {
+      fichas = mais;
+      jaSoltos = new WeakMap();
+      objetos = arrumacoes();
     }
+  }
+  const paralelos = new Map(acharParalelos(passos, fichas).flatMap((g) => g.map((id) => [id, g] as const)));
   const comLugar = objetos[0]?.onde;
   const grafos = andarNosGrafos(passos);
   const ultimo = passos[passos.length - 1];
@@ -1363,6 +1469,16 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const maisUsada = Math.max(1, ...[...quandoUsa.values()].map((xs) => xs.length));
   const pesoDe = (id: number) => (quandoUsa.get(id)?.length ?? 0) / maisUsada;
 
+  /** Os vetores que guardam os objetos dos cartões. */
+  const guardam = new Set<number>();
+  if (comLugar) for (const p of passos) for (const d of p.desenhos) if (d.forma === 'vetor' && !d.cena && !guardam.has(d.id) && p.montao[String(d.id)]?.itens?.some((v) => ehRef(v) && comLugar.has(v.ref))) guardam.add(d.id);
+
+  /** Em que arrumações os objetos do vetor ficam cada um na sua linha. */
+  const emColuna = objetos.map((o) => {
+    const ys = [...o.doVetor].flatMap((id) => (o.onde.has(id) ? [Math.round(o.onde.get(id)!.y)] : []));
+    return new Set(ys).size === ys.length;
+  });
+
   // ----- as peças de um passo -----
   type Montagem = Pick<Estado, 'passo' | 'pecas'>;
   /** As estruturas do passo que ficam grandes, cada uma com as formas que pode ter. */
@@ -1386,11 +1502,26 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const lados = ladosDe(d, p, t, letras.filter((x) => !naTabela.has(x.nome)));
         for (const x of lados) if (x) naTabela.add(x.nome);
         formas = blocosDeTabela(d, e, t, estreita, lados);
-      } else formas = p.montao[String(d.id)]?.entradas ? blocosDePares(d, e, t, estreita) : blocosDeCasas(juntos, e, t, estreita);
-      ms.push({ formas, peso });
+      } else formas = p.montao[String(d.id)]?.entradas ? blocosDePares(d, e, t, estreita) : blocosDeCasas(juntos, e, t, estreita, guardam.has(d.id));
+      ms.push({ formas, peso, ids: juntos.map((x) => x.id) });
     }
     for (const x of letras) if (!naTabela.has(x.nome)) ms.push({ formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
     return ms;
+  };
+  /**
+   * Os cartões e o vetor que guarda os objetos são uma coisa só: com os cartões
+   * um embaixo do outro, o vetor fica em pé do lado deles; com os cartões lado a
+   * lado, o vetor fica deitado em cima. Assim cada seta sai da casa e chega livre.
+   */
+  const comObjetos = (ms: Montavel[], formas: Bloco[]) => {
+    const k = ms.findIndex((m) => m.ids?.some((id) => guardam.has(id)));
+    if (k < 0) {
+      ms.push({ formas, peso: pesoDe(OBJETOS) });
+      return;
+    }
+    const [emPe, ...deitados] = ms[k].formas;
+    const juntas = formas.flatMap((o, i) => (emColuna[i] ? [doLado(emPe, o)] : deitados.slice(0, 3).map((v) => emCimaDe(v, o))));
+    ms[k] = { formas: juntas, peso: Math.max(ms[k].peso ?? 0, pesoDe(OBJETOS)), ids: ms[k].ids };
   };
   const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...blocoDeObjetos(e, o, ultimo, soltos), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) }));
   /** As caixas e as estruturas recolhidas, cada uma em mais de uma largura. */
@@ -1428,7 +1559,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (r === undefined) {
         const e = { passo: p, pecas: {} };
         const ms = montagens(e, quais);
-        if (quais.has(OBJETOS) && temObjetos(p)) ms.push({ formas: formasDosObjetos(e), peso: pesoDe(OBJETOS) });
+        if (quais.has(OBJETOS) && temObjetos(p)) comObjetos(ms, formasDosObjetos(e));
         const rs = aVista(p).filter((d) => !quais.has(d.id)).map((d) => recolher(d, p, estreita));
         if (rs.length) ms.push({ formas: formasDasRecolhidas(rs), peso: 0.4 });
         const cs = formasDasCaixas([], p, 0).filter((f) => f.w);
@@ -1520,7 +1651,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const recolhidas = aVista(p).filter((d) => !ds.includes(d)).map((d) => recolher(d, p, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
-    if (tem) ms.push({ formas: formasDosObjetos(e), peso: pesoDe(OBJETOS) });
+    if (tem) comObjetos(ms, formasDosObjetos(e));
     else if (temObjetos(p)) recolhidas.push({ id: 'objetos', nome: 'objetos', texto: cortar([...new Set(soltos(p).map((id) => nomeDeObjeto(p, id)))].join(', '), estreita ? 30 : 38) });
     const daAnonima = nomesDaAnonima(p);
     const noVertice = nosVertices(p, quais);
@@ -1540,15 +1671,16 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // a casa que guarda um objeto aponta para o cartão dele
     if (tem)
       for (const d of ds.filter((d) => !fichas.has(d.id))) {
-        const pares = (p.montao[String(d.id)]?.itens || []).slice(0, 300).flatMap((v, k) => {
+        const pares = (p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas?.map((x) => x[1]) ?? []).slice(0, 300).flatMap((v, k) => {
           const chave = chaveDaCasa(d, p, e.pecas, 0, k);
           const [a, b] = [m.get(chave), ehRef(v) ? m.get(`no:${v.ref}`) : undefined];
           return a && b ? [{ chave, a, b }] : [];
         });
-        const caminhos = pares.map(({ chave, a, b }) => ({ chave, a, b, pontos: curva({ ...a, y: a.y + 24, no: true }, { ...b, no: true }, 0) }));
+        const caminhos = pares.map(({ chave, a, b }) => ({ chave, a, b, pontos: curva({ ...a, y: a.y + (b.y >= a.y + 100 && Math.abs(b.x - a.x) < (b.y - a.y) * 2 ? 24 : 0), no: true }, { ...b, no: true }, 0) }));
         // só quando todas descem livres, sem passar por dentro de outra peça nem cruzar outra seta
         const outras = [...m].flatMap(([k, a]) => (a.forma === 'aresta' || a.forma === 'moldura' || /^(num|indice|nome|classe|valor|campo|rotulo):/.test(k) ? [] : [{ ...a, w: Math.max(a.w, a.texto.length * a.tam * 0.5), h: Math.max(a.h, a.tam), no: true }]));
-        if (caminhos.some(({ a, b, pontos }, i) => b.y < a.y + 100 || atravessa(pontos.slice(1, -1), outras.filter((c) => (c.x !== b.x || c.y !== b.y) && (c.x !== a.x || c.y !== a.y))) || caminhos.slice(0, i).some((o) => (o.a.x - a.x) * (o.b.x - b.x) < 0))) continue;
+        const desce = caminhos.every(({ a, b }) => b.y >= a.y + 100);
+        if (caminhos.some(({ a, b, pontos }, i) => (!desce && b.x - b.w / 2 < a.x + a.w / 2 + 30) || atravessa(pontos.slice(1, -1), outras.filter((c) => (c.x !== b.x || c.y !== b.y) && (c.x !== a.x || c.y !== a.y))) || caminhos.slice(0, i).some((o) => (desce ? (o.a.x - a.x) * (o.b.x - b.x) : (o.a.y - a.y) * (o.b.y - b.y)) < 0))) continue;
         for (const { chave, a, pontos } of caminhos) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
       }
     // sem variável nem estrutura, o que aparece é a saída
@@ -1592,6 +1724,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     }
     return null;
   };
+  const pontos = new WeakMap<Estado, { x: number; y: number; z: number }>();
   return {
     cenario: 'geral',
     vies: 0.3,
@@ -1612,11 +1745,14 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       return { x: meio(a.x, w, vw), y: y + meio(a.y - 40 - y, h, vh), z: 0, w: vw, h: vh, passeia: true };
     },
     ponto(e) {
+      let p = pontos.get(e);
+      if (p) return p;
       const g = montar(e);
       const a = focoDe(e);
       // em cima de um objeto ficam os nomes de quem aponta para ele
-      if (a) return { x: a.x - a.w / 2 + 4, y: a.y + ((e.foco[0] ?? '').startsWith('no:') && a.forma === 'bloco' ? 1 : -1) * ((a.h || a.tam) / 2 + 4), z: -30 };
-      return { x: -g.w / 2, y: -g.h / 2 - 20, z: -20 };
+      const onde = a ? cantoLivre(g.m, a, (e.foco[0] ?? '').startsWith('no:') && a.forma === 'bloco') : [-g.w / 2, -g.h / 2 - 20];
+      pontos.set(e, (p = { x: onde[0], y: onde[1], z: a ? -30 : -20 }));
+      return p;
     },
     mesa(e) {
       const c = this.camera(e);
