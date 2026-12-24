@@ -1,0 +1,10 @@
+{
+  "titulo": "Pendura goiabas na arvore e colhe em ordem",
+  "entrada": "",
+  "saida": "colhidas: [40, 60, 75, 90, 110, 120]\ntotal em gramas: 495\n",
+  "erro": null,
+  "finais": {
+    "balaio": "[40, 60, 75, 90, 110, 120]",
+    "pesoTotal": "495"
+  }
+}

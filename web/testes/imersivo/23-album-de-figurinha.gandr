@@ -1,0 +1,23 @@
+// o que cada um tem, o que da para trocar e o par repetido
+var minhas = conjunto([3, 7, 12, 18, 25]);
+var doPrimo = conjunto([7, 9, 18, 30]);
+var iguais = ordenado([f para cada f em minhas.intersecao(doPrimo)]);
+var ofereco = ordenado([f para cada f em minhas.diferenca(doPrimo)]);
+var quero = ordenado([f para cada f em doPrimo.diferenca(minhas)]);
+
+var trocas: (inteiro, inteiro)[] = [];
+var t = 0;
+enquanto t < tamanho(ofereco) e t < tamanho(quero) {
+    trocas.adicionar((ofereco[t], quero[t]));
+    t += 1;
+}
+
+para cada (dou, ganho) em trocas {
+    minhas.remover(dou);
+    minhas.adicionar(ganho);
+    escreva("dou a", dou, "e ganho a", ganho);
+}
+var fiquei = tamanho(minhas);
+escreva("as duas pilhas tinham:", iguais);
+escreva("tenho a 9 agora?", minhas.contem(9));
+escreva("fiquei com", fiquei);

@@ -1,0 +1,12 @@
+{
+  "titulo": "Le doacoes e confere a meta do churrasco",
+  "entrada": "3\nZeca\n20\nMara\n35\nTuca\n10\n60",
+  "saida": "Zeca deu 20 e o pote tem 20\nMara deu 35 e o pote tem 55\nTuca deu 10 e o pote tem 65\nvai ter churrasco e sobra 5\nquem mais ajudou: Mara\n",
+  "erro": null,
+  "finais": {
+    "juntado": "65",
+    "maoAberta": "Mara",
+    "maiorNota": "35",
+    "meta": "60"
+  }
+}

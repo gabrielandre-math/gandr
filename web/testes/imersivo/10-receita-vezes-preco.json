@@ -1,0 +1,10 @@
+{
+  "titulo": "Multiplica receitas pelos precos da feira",
+  "entrada": "",
+  "saida": "bolo 0 custa [14, 15]\nbolo 1 custa [37, 31]\no bolo 1 sai melhor em: praia\n",
+  "erro": null,
+  "finais": {
+    "custo": "[[14, 15], [37, 31]]",
+    "barato": "praia"
+  }
+}

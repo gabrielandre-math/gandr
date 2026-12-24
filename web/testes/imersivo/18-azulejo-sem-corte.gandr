@@ -1,0 +1,16 @@
+// maior azulejo quadrado que cobre a parede sem cortar nenhum
+var largo = 252;
+var alto = 180;
+var maiorLado = largo;
+var menorLado = alto;
+
+enquanto menorLado != 0 {
+    var sobra = maiorLado % menorLado;
+    escreva(maiorLado, "por", menorLado, "sobra", sobra);
+    maiorLado = menorLado;
+    menorLado = sobra;
+}
+
+var pecas = (largo / maiorLado) * (alto / maiorLado);
+escreva("azulejo de", maiorLado, "cm");
+escreva("pecas:", pecas);

@@ -1,0 +1,10 @@
+{
+  "titulo": "Senhas em fila com cadeiras em volta",
+  "entrada": "",
+  "saida": "N3 ficou em pe\nchamadas: P1 N1\n[\"N4\", \"-\", \"N2\", \"P2\"] frente na cadeira 2\n",
+  "erro": null,
+  "finais": {
+    "primeira": "P1",
+    "segunda": "N1"
+  }
+}

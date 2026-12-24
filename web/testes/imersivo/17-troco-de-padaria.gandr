@@ -1,0 +1,25 @@
+// menor numero de fichas para cada troco, usando fichas de 1, 4 e 5
+var fichas = [1, 4, 5];
+var troco = 13;
+var impossivel = 999;
+var poucas = vetor(troco + 1, impossivel);
+var usada = vetor(troco + 1, 0);
+poucas[0] = 0;
+
+para valor de 1 ate troco {
+    para cada f em fichas {
+        se f <= valor e poucas[valor - f] + 1 < poucas[valor] {
+            poucas[valor] = poucas[valor - f] + 1;
+            usada[valor] = f;
+        }
+    }
+}
+
+var falta = troco;
+var naMao: inteiro[] = [];
+enquanto falta > 0 {
+    naMao.adicionar(usada[falta]);
+    falta -= usada[falta];
+}
+escreva("troco de", troco, "com", poucas[troco], "fichas");
+escreva("entregues:", naMao);

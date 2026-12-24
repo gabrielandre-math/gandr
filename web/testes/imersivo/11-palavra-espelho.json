@@ -1,0 +1,10 @@
+{
+  "titulo": "Confere palavras iguais de tras para frente",
+  "entrada": "",
+  "saida": "arara verdadeiro\n  parou: c e r\nsocorros falso\nreviver verdadeiro\n  parou: b e a\nbanana falso\nespelhadas: 2\n",
+  "erro": null,
+  "finais": {
+    "boas": "2",
+    "placas": "[\"arara\", \"socorros\", \"reviver\", \"banana\"]"
+  }
+}

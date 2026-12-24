@@ -1,0 +1,21 @@
+// quantos casais de coelho no mes n, anotando o que ja foi contado
+var caderninho: dicionario<inteiro, inteiro> = {};
+var contas = 0;
+
+funcao casais(mes: inteiro): inteiro {
+    se mes <= 2 {
+        retorna 1;
+    }
+    se caderninho.contem(mes) {
+        retorna caderninho[mes];
+    }
+    contas += 1;
+    var tot = casais(mes - 1) + casais(mes - 2);
+    caderninho[mes] = tot;
+    retorna tot;
+}
+
+var noAno = casais(12);
+escreva("casais no mes 12:", noAno);
+escreva("somas feitas:", contas);
+escreva(caderninho);

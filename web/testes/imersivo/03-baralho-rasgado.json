@@ -1,0 +1,10 @@
+{
+  "titulo": "Ordena cartas dividindo e juntando de volta",
+  "entrada": "",
+  "saida": "antes: [8, 3, 11, 1, 6, 9, 2]\ndepois: [1, 2, 3, 6, 8, 9, 11]\n",
+  "erro": null,
+  "finais": {
+    "cartas": "[8, 3, 11, 1, 6, 9, 2]",
+    "prontas": "[1, 2, 3, 6, 8, 9, 11]"
+  }
+}

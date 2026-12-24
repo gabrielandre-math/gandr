@@ -1,0 +1,36 @@
+// o ultimo prato que entra na pia e o primeiro que sai lavado
+classe Pia {
+    louca: texto[] = [];
+    lavados: inteiro = 0;
+
+    largar(prato: texto) {
+        isto.louca.adicionar(prato);
+    }
+
+    lavar(): texto {
+        se isto.louca.vazio() {
+            retorna "nada";
+        }
+        isto.lavados += 1;
+        retorna isto.louca.removerUltimo();
+    }
+
+    sobrou(): inteiro {
+        retorna tamanho(isto.louca);
+    }
+}
+
+var cozinha = novo Pia();
+cozinha.largar("raso");
+cozinha.largar("fundo");
+cozinha.largar("travessa");
+escreva("lavei:", cozinha.lavar());
+cozinha.largar("xicara");
+escreva("lavei:", cozinha.lavar());
+escreva("lavei:", cozinha.lavar());
+var resto = cozinha.sobrou();
+escreva("ainda na pia:", resto);
+escreva("lavei:", cozinha.lavar());
+escreva("lavei:", cozinha.lavar());
+var total = cozinha.lavados;
+escreva("total lavado:", total);

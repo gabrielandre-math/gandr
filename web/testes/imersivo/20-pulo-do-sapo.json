@@ -1,0 +1,10 @@
+{
+  "titulo": "Sapo pula pedras ate cair fora",
+  "entrada": "",
+  "saida": "pedra 0 forca 2\npedra 2 forca 3\npedra 5 forca 4\n",
+  "erro": "posição 9 fora dos limites",
+  "finais": {
+    "sapo": "9",
+    "pulos": "3"
+  }
+}

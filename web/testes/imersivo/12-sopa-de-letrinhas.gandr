@@ -1,0 +1,20 @@
+// quantas vezes cada letra caiu no prato
+var sopa = "tomate com batata";
+var colher: dicionario<caractere, inteiro> = {};
+para cada letrinha em sopa {
+    se letrinha == ` ` {
+        continua;
+    }
+    colher[letrinha] = colher.obter(letrinha, 0) + 1;
+}
+
+var campea = `?`;
+var recorde = 0;
+para cada (quem, vezes) em colher {
+    se vezes > recorde {
+        campea = quem;
+        recorde = vezes;
+    }
+}
+escreva(colher);
+escreva("a letra", campea, "apareceu", recorde, "vezes");

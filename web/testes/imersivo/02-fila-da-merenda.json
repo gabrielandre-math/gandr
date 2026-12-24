@@ -1,0 +1,9 @@
+{
+  "titulo": "Ordena alturas separando em volta de um",
+  "entrada": "",
+  "saida": "fila da merenda: [149, 152, 158, 163, 171, 175, 180]\n",
+  "erro": null,
+  "finais": {
+    "turma": "[149, 152, 158, 163, 171, 175, 180]"
+  }
+}
