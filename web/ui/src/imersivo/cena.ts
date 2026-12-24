@@ -132,7 +132,7 @@ function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Ator
 /** Nomes que se encontram no caminho: um desce (ou sobe) para o outro passar, sem nunca se encostar. */
 function desencostar(at: Atores, de: Atores, para: Atores) {
   const grupos: [Ator[], number][] = [[[], 1], [[], -1]];
-  for (const [k, a] of at) if (a.alfa > 0.02 && a.forma === 'texto') (k.startsWith('indice:') ? grupos[0][0] : k.startsWith('nome:') && a.camada === 2 ? grupos[1][0] : null)?.push(a);
+  for (const [k, a] of at) if (a.alfa > 0.02 && a.forma === 'texto') (k.startsWith('indice:') ? grupos[0][0] : k.startsWith('nome:') && a.camada === 5 ? grupos[1][0] : null)?.push(a);
   for (const [xs, lado] of grupos) {
     xs.sort((a, b) => (a.y - b.y) * lado);
     xs.forEach((a, i) => {
@@ -263,9 +263,14 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   const naPlaca = (s: string, tam: number) => Math.min(tam, (tela.w / projetor(cam, tela, 0).ver(mesa).s - 84) / (Math.max(1, s.length) * 0.6));
   const texto = (s: string, p: Ponto, tam: number, mais: Partial<Ator> = {}): Ator => novo({ forma: 'texto', x: p.x, y: p.y, z: p.z, r: 0, texto: s, tam, peso: 600, camada: 90, ...mais });
 
+  /** Os nomes em volta de uma peça vêm com ela, sem ficar por trás. */
+  const comNomes = (a: Ator, quanto: number) => {
+    for (const n of at.values()) if (n.camada >= 5 && n.camada < 6 && n.forma === 'texto' && Math.abs(n.x - a.x) < a.w / 2 + 30 && Math.abs(n.y - a.y) < a.h / 2 + 60) n.z = Math.min(n.z, -quanto);
+  };
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
   const trazer = (a: Ator, quanto: number) => {
     const sobe = chega(quanto);
+    comNomes(a, 42 * sobe);
     a.z -= (arranjo.cenario === 'matriz' || arranjo.cenario === 'geral' ? 42 : 80) * sobe;
     if (arranjo.cenario === 'colunas') a.y -= (30 + a.h * 0.036) * sobe;
   };
@@ -382,6 +387,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.7, 0.92));
       a.uso = Math.max(a.uso, acende);
       a.z -= 30 * chega(acende);
+      if (a.forma !== 'texto') comNomes(a, 30 * chega(acende));
     }
   else if (ev.usa?.length && parado) for (const a of pecasDo(ev.usa)) a.uso = 1 - parte(u, 0.9, 1);
 
@@ -449,7 +455,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
         b.verde = parte(u, 0.83, 0.87) * (1 - 0.85 * parte(u, 0.93, 1));
         if (chaveAlvo !== chave) b.uso *= 1 - parte(u, 0.4, 0.5);
       }
-      pontoNoMeio = [{ em: 0.14, p: casa ? { ...casa, y: casa.y - casa.h / 2 } : caixa }, { em: 0.42, p: pontoNoMeio[0].p }, { em: 0.7, p: pontoNoMeio[0].p }, { em: 0.86, p: { x: caixa.x - caixa.w / 2, y: caixa.y - caixa.h / 2, z: -30 } }];
+      pontoNoMeio = [{ em: 0.14, p: casa ? { ...casa, y: casa.y - casa.h / 2 } : caixa }, { em: 0.42, p: pontoNoMeio[0].p }, { em: 0.7, p: pontoNoMeio[0].p }, { em: 0.86, p: { x: caixa.x - caixa.w / 2 - 4, y: caixa.y - caixa.h / 2 + 14, z: -30 } }];
     }
   }
 
