@@ -74,6 +74,19 @@ function cortado(tracos, tela) {
   return null;
 }
 
+/** O nome de um objeto ou de um vértice atrás de uma peça, no meio do movimento. A placa da conta pode passar por cima. */
+function encoberto(tracos) {
+  const nomes = [];
+  for (const t of tracos) {
+    if (t.o === 'txt' && t.f === 'm' && t.w === 700 && t.a > 0.5) nomes.push({ s: t.s, x: t.x - (t.al === 'c' ? t.s.length * t.t * 0.3 : t.al === 'd' ? t.s.length * t.t * 0.6 : 0), w: t.s.length * t.t * 0.6, y: t.y - t.t * 0.6, h: t.t * 0.5 });
+    if ((t.o !== 'ret' && t.o !== 'cir') || !t.c || t.a < 0.5 || t.r === 14 || t.r === 0) continue;
+    const q = t.o === 'ret' ? t : { x: t.x - t.r, y: t.y - t.r, w: 2 * t.r, h: 2 * t.r };
+    const n = nomes.find((n) => q.x < n.x + n.w - 2 && n.x < q.x + q.w - 2 && q.y < n.y + n.h && n.y < q.y + q.h);
+    if (n) return [n, q];
+  }
+  return null;
+}
+
 /** Passa a execução inteira (ou `trechos` pedaços dela) pela cena, nas duas telas. `noFim` confere o último acontecimento. */
 async function assistir(nome, codigo, entrada, trechos, noFim) {
   const r = gandr.viagemGravar({ principal: 'programa.gandr', arquivos: { 'programa.gandr': codigo } }, entrada, 0, 7);
@@ -107,6 +120,8 @@ async function assistir(nome, codigo, entrada, trechos, noFim) {
           // (numa cena maior que a tela, os que estão fora dela não contam)
           const apagado = u === 1 && !arranjo.camera(e.de).passeia && !arranjo.camera(e.para).passeia && t.find((x) => x.o === 'txt' && x.f === 'm' && x.w === 700 && x.a < 0.5);
           if (apagado) confere(false, `${nome} (${onde}): o nome ${apagado.s} ficou escondido no acontecimento ${i}`, e.frase);
+          const atras = encoberto(t);
+          if (atras) confere(false, `${nome} (${onde}): nome atrás de uma peça no acontecimento ${i}, em ${u}`, [e.frase, atras]);
           const corte = u === 1 && cortado(t, tela);
           if (corte) confere(false, `${nome} (${onde}): texto cortado no acontecimento ${i}`, [e.frase, ...corte]);
           if (par) confere(false, `${nome} (${onde}): dois nomes um em cima do outro no acontecimento ${i}, em ${u}`, [e.frase, par]);
