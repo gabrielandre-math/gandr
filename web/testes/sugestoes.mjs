@@ -35,9 +35,11 @@ const PIORES = Number(opcao('piores', 0)) || 0;
 
 // ----- o editor de verdade, sem a tela ------------------------------------------------------------
 
+const antiga = !!opcao('fonte', false);
 const pacote = await build({
   stdin: {
     contents: `
+      ${antiga ? '' : "export * as ensino from './editor/ensino'; export { OPCOES_FIXAS, TRECHOS } from './editor/gandr';"}
       export { completarSemantico, ligarSemantica, classeDaOpcao } from './editor/semantica';
       export { EditorState } from '@codemirror/state';
       export { CompletionContext } from '@codemirror/autocomplete';`,
@@ -346,7 +348,12 @@ async function medir() {
     if (PIORES) for (const c of casos.slice(0, PIORES)) console.log('    ' + c);
   }
   res.toa = toa;
-  if (PIORES) mostrarPiores(piores);
+  if (PIORES) {
+    mostrarPiores(piores);
+    // a certa estava em primeiro e deixou de estar com mais uma letra
+    for (const { p, m } of piores)
+      for (let k = 1; k + 1 < p.palavra.length; k++) if (m.pos[k] === 0 && m.pos[k + 1] > 0) console.log(`pulou: ${p.palavra.slice(0, k + 1)}‸${p.palavra.slice(k + 1)} perdeu para ${m.primeiros[k + 1]} (${p.arquivo})`);
+  }
   return res;
 }
 
@@ -498,6 +505,63 @@ async function situacoes() {
   return ruins;
 }
 
+// ----- o que a lista ensina ------------------------------------------------------------------------------
+
+/** Todo exemplo compila, cabe numa linha e segue o jeito de escrever do Gandr. */
+function ensinos() {
+  const { ENSINO, ENSINO_MEMBROS, DE_FORA, MEMBROS_DE_FORA } = M.exports.ensino;
+  let ruins = 0;
+  const falhou = (t) => (ruins++, console.log('FALHOU: ' + t));
+  const exemplos = [...Object.entries(ENSINO), ...Object.entries(ENSINO_MEMBROS)];
+  for (const [n, { uso, exemplo }] of exemplos) {
+    const erro = g.verificar(exemplo).find((d) => d.severidade === 'erro');
+    if (erro) falhou(`o exemplo de ${n} não compila: ${erro.mensagem}\n  ${exemplo}`);
+    if (exemplo.includes('\n') || exemplo.length > 110) falhou(`o exemplo de ${n} passa de uma linha`);
+    if (!/^[A-ZÀ-Ú].*\.$/.test(uso) || uso.length > 90) falhou(`a frase de ${n}: ${uso}`);
+    if (/[\u2013\u2014\u00b7]|\p{Extended_Pictographic}/u.test(uso + exemplo)) falhou(`sinal que não se usa nos textos, em ${n}`);
+  }
+  const rotulos = new Set([...M.exports.OPCOES_FIXAS, ...M.exports.TRECHOS].map((c) => c.label));
+  const membros = new Set(exemplos.length ? [...lspItens('var v = [1];\nv.'), ...lspItens('var t = "";\nt.'), ...lspItens('var d = {"a": 1};\nd.'), ...lspItens('leia.'), ...lspItens('aleatorio.')] : []);
+  for (const [de, , para] of DE_FORA) if (!rotulos.has(para)) falhou(`${de} leva a ${para}, que não está na lista`);
+  for (const [de, , para] of MEMBROS_DE_FORA) if (!membros.has(para)) falhou(`${de} leva a ${para}, que não é um membro`);
+  console.log(`${exemplos.length} exemplos e ${DE_FORA.length + MEMBROS_DE_FORA.length} palavras de outras linguagens conferidos`);
+  return ruins;
+}
+
+/** Os rótulos que o servidor dá no fim do texto. */
+function lspItens(texto) {
+  const linhas = texto.split('\n');
+  nome = `m${++vez % 2}.gandr`;
+  const r = lsp(texto + '\n', 'textDocument/completion', { position: { line: linhas.length - 1, character: linhas.at(-1).length } });
+  return (r?.items ?? []).map((i) => i.label);
+}
+
+// ----- limites do CI -------------------------------------------------------------------------------------
+
+/** Em cada situação, o mínimo (em %) na amostra fixa. Subir quando a sugestão melhorar. */
+const LIMITES = {
+  completo: { primeira: [83, 93, 95], cinco: 97, ausente: 2, teclas: 59 },
+  cortado: { primeira: [82, 92, 95], cinco: 96, ausente: 3, teclas: 58 },
+  'com erro': { primeira: [81, 91, 94], cinco: 95, ausente: 4, teclas: 58 },
+};
+
+function limites(res) {
+  let ruins = 0;
+  const falhou = (t) => (ruins++, console.log('FALHOU: ' + t));
+  const p = (a, b) => (100 * a) / b;
+  for (const [s, l] of Object.entries(LIMITES)) {
+    const t = res[s].total;
+    l.primeira.forEach((x, k) => p(t.um[k + 1], t.n) < x && falhou(`${s}: a palavra certa em primeiro com ${k + 1} letra(s) em ${pct(t.um[k + 1], t.n).trim()}%, e o mínimo é ${x}%`));
+    if (p(t.cinco[1], t.n) < l.cinco) falhou(`${s}: entre as cinco com 1 letra em ${pct(t.cinco[1], t.n).trim()}%, e o mínimo é ${l.cinco}%`);
+    if (p(t.falta[1], t.n) > l.ausente) falhou(`${s}: ausente em ${pct(t.falta[1], t.n).trim()}%, e o máximo é ${l.ausente}%`);
+    if (p(t.letras - t.teclas, t.letras) < l.teclas) falhou(`${s}: teclas economizadas em ${pct(t.letras - t.teclas, t.letras).trim()}%, e o mínimo é ${l.teclas}%`);
+    if (p(t.trocas, t.n) > 1) falhou(`${s}: o Enter troca a palavra já escrita em ${pct(t.trocas, t.n).trim()}%`);
+  }
+  for (const c of ['texto', 'comentário', 'número']) if (res.toa[c].abriu) falhou(`a lista abriu em ${c}`);
+  if (p(res.toa['nome novo'].abriu, res.toa['nome novo'].n) > 6) falhou(`a lista abriu em nome novo ${res.toa['nome novo'].abriu} vezes de ${res.toa['nome novo'].n}`);
+  return ruins;
+}
+
 // ----- tempo ------------------------------------------------------------------------------------------
 
 function arquivoDe(linhas) {
@@ -560,8 +624,11 @@ const inicio = Date.now();
 const saida = {};
 let ruins = 0;
 if (!opcao('tempo', false)) {
-  ruins += await situacoes();
-  if (!opcao('situacoes', false)) saida.medida = await medir();
+  if (!antiga) ruins += (await situacoes()) + ensinos();
+  if (!opcao('situacoes', false)) {
+    saida.medida = await medir();
+    if (CONFERE && !antiga) ruins += limites(saida.medida);
+  }
 }
 if (opcao('tempo', false) || opcao('json', false)) {
   nome = 'grande.gandr';

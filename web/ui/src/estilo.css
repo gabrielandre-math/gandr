@@ -1492,11 +1492,37 @@ kbd,
   opacity: 0.55;
   width: 1.2em !important;
 }
+/* a ajuda fica ao lado da lista, para fora dela: a lista não pode cortar */
+.cm-tooltip.cm-tooltip-autocomplete {
+  overflow: visible;
+}
 .cm-completionInfo {
-  padding: 8px 10px !important;
+  padding: 10px 12px !important;
   font-family: var(--fonte);
   font-size: 12.5px;
-  max-width: 340px;
+  width: max-content;
+  max-width: 320px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie);
+  box-shadow: var(--sombra-3);
+}
+.cm-completionInfo.cm-completionInfo-right {
+  margin-left: 6px;
+}
+.cm-completionInfo.cm-completionInfo-left {
+  margin-right: 6px;
+}
+/* a assinatura ocupa mais de uma linha: sem o fundo de cada pedaço */
+.cm-completionInfo .sem-doc p:first-child > code:only-child {
+  padding: 0;
+  background: none;
+}
+.cm-completionInfo .sem-doc pre {
+  padding: 6px 8px;
+  border-radius: 4px 8px 8px 8px;
+  background: var(--superficie-3);
+  font-size: 12px;
 }
 .cm-tooltip:has(> .cm-tooltip-lint) {
   border-radius: 4px 14px 14px 14px !important;

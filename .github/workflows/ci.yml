@@ -83,6 +83,8 @@ jobs:
         run: node web/testes/codigo.mjs
       - name: Autocompletar no nível do Rider
         run: node web/testes/completar.mjs
+      - name: Sugestões de código medidas nos programas do repositório
+        run: node web/testes/sugestoes.mjs
       - name: Teclas do editor (Enter, Tab, fechos e sugestões)
         run: node web/testes/teclas.mjs
       - name: Contraste das cores

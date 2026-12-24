@@ -32,6 +32,7 @@ export const ENSINO: Record<string, Ensino> = {
   vetor: e('Para criar um vetor de um tamanho conhecido, já preenchido.', 'var notas = vetor(5, 0);'),
   intervalo: e('Para uma sequência de números, sem incluir o último.', 'para i em intervalo(0, 3) { escreva(i); }'),
   aleatorio: e('Para sortear: um número, um item, a ordem de uma lista.', 'escreva(aleatorio.inteiro(1, 6));'),
+  aleatorioEntre: e('Para sortear um número, como num dado.', 'escreva(aleatorioEntre(1, 6));'),
   ordenado: e('Para ter uma cópia em ordem, sem mexer no vetor original.', 'escreva(ordenado([3, 1, 2]));'),
   ordenar: e('Para pôr o próprio vetor em ordem.', 'var v = [3, 1, 2]; ordenar(v);'),
   mapear: e('Para criar outro vetor trocando cada item por uma conta com ele.', 'escreva(mapear([1, 2, 3], x => x * 10));'),
@@ -214,8 +215,8 @@ export const DE_FORA: DeFora[] = lista(`
   round | Python | arredondar
   sum | Python | somar
   sorted | Python | ordenado
-  random | Python | aleatorio
-  randi | VisuAlg | aleatorio
+  random | Python | aleatorioEntre
+  randi | VisuAlg | aleatorioEntre
   list | Python | vetor
   dict | Python | dicionario
 `);

@@ -321,7 +321,7 @@ export const OPCOES_FIXAS: Completion[] = [
   ...NATIVAS.map((n): Completion => ({
     label: n.nome,
     type: 'function',
-    detail: n.assinatura.length > 48 ? n.assinatura.slice(0, 46) + '…' : n.assinatura,
+    detail: n.assinatura.length > 40 ? n.assinatura.slice(0, 39) + '…' : n.assinatura,
     info: n.doc,
     apply: n.assinatura.startsWith('(') ? aplicarChamada(n.nome, n.assinatura) : n.nome,
   })),

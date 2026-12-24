@@ -301,7 +301,11 @@ function palavrasDoInicio(v: Pedaco[], blocos: Bloco[], fechado: { bloco?: Bloco
     const b = fechado.bloco;
     // na mesma linha do `}` quase sempre vem o resto da instrução
     const w = novaLinha ? 1 : 60;
-    if (b === 'se' && !(fechado.cab[0]?.p === 'senao' && fechado.cab[1]?.p !== 'se')) m.set('senao', 3 * w);
+    if (b === 'se' && !(fechado.cab[0]?.p === 'senao' && fechado.cab[1]?.p !== 'se')) {
+      m.set('senao', 3 * w);
+      // `} se` na mesma linha é o `senao` a caminho
+      if (!novaLinha) m.delete('se');
+    }
     if (b === 'tente' || (b === 'pegue' && fechado.cab[0]?.p !== 'finalmente')) {
       m.set('pegue', (b === 'tente' ? 6 : 1) * w);
       m.set('finalmente', (b === 'tente' ? 1 : 2) * w);
