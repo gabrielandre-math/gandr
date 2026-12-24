@@ -562,6 +562,18 @@ fn cada_classe_de_estruturas() {
         .collect();
     assert!(classes.len() >= 31, "{classes:?}");
     let mut erradas = Vec::new();
+    conferir(
+        "vetor de pilhas",
+        "#nivel estruturas
+importar { Pilha, Fila } de estruturas;
+classe Tarefa { nome: texto = \"lavar\"; passos: texto[] = [\"sabão\"]; }
+var torres = [novo Pilha<inteiro>(), novo Pilha<inteiro>()];
+torres[0].empilhar(1);
+var fila = novo Fila<Tarefa>();
+fila.enfileirar(novo Tarefa());
+escreva(1);
+",
+    );
     for c in classes {
         let (_, p, esperada) = DE_ESTRUTURAS.iter().find(|(n, ..)| *n == c).unwrap_or_else(|| {
             panic!("falta em DE_ESTRUTURAS um programa com a classe `{c}` e a forma dela.\n{O_QUE_FAZER}")

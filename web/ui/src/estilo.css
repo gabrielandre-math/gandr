@@ -3502,19 +3502,6 @@ kbd,
 .valor {
   display: inline-block;
 }
-.valor.numero {
-  color: var(--c-num);
-}
-.valor.texto {
-  color: var(--c-txt);
-}
-.valor.logico {
-  color: var(--c-lit);
-}
-.valor.nulo {
-  color: var(--texto-3);
-  font-style: italic;
-}
 .referencia {
   display: inline-flex;
   align-items: center;
@@ -3597,7 +3584,7 @@ kbd,
   fill: color-mix(in srgb, var(--verde) 70%, var(--texto-3));
 }
 .saida-ate-aqui {
-  margin: 0 16px 20px;
+  margin: 20px 16px;
   border: 1px solid var(--borda);
   border-radius: 12px;
   overflow: hidden;

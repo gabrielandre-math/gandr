@@ -419,11 +419,11 @@ fn em_colunas(m: &mut Montagem, x: f64, y: f64, cs: &Cartoes, medidas: &[Medida]
             let pontos = if adiante(s) {
                 vec![(px, py), (trilho, py), (trilho, ey), (ex, ey)]
             } else {
+                // quem sai mais de baixo passa mais perto dos cartões
                 let j = setas
                     .iter()
-                    .filter(|t| !adiante(t))
-                    .position(|t| std::ptr::eq(t, *s))
-                    .unwrap_or(0) as f64;
+                    .filter(|t| !adiante(t) && saida(t).1 > saida(s).1)
+                    .count() as f64;
                 let chao = baixo + 16.0 + j * TRILHO;
                 let volta = ex - 14.0 - j * 5.0;
                 vec![
