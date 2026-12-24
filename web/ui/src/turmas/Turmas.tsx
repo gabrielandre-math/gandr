@@ -173,6 +173,8 @@ function Vitrine() {
 }
 
 /** O botão principal de um formulário de fora: largo, gira e mostra o certo. */
+const FALTA_ACEITE = 'Marque que leu e aceita os termos para continuar.';
+
 function Enviar({ estado, desligado, certo, children }: { estado: ReturnType<typeof useEnvio>['estado']; desligado?: boolean; certo?: string; children: ReactNode }) {
   return (
     <Botao type="submit" variante="primario" className="tm-enviar" disabled={desligado || estado === 'andando'}>
@@ -409,11 +411,14 @@ function AceitarConvite({ codigo, convite, eu, entrou }: { codigo: string; convi
       {turma && <DuasFormas forma={forma} mudar={setForma} />}
       <TrocaDeForma forma={forma}>
         {forma === 'criar' ? (
-          <form className="tm-pilha" onSubmit={enviar(async () => entrou(await conta<Sessao>('POST', 'convite/aceitar', { codigo, nome, email, senha, aceito }), turma))}>
+          <form className="tm-pilha" onSubmit={enviar(async () => {
+            if (!aceito) throw new Error(FALTA_ACEITE);
+            entrou(await conta<Sessao>('POST', 'convite/aceitar', { codigo, nome, email, senha, aceito }), turma);
+          })}>
             <CamposDeConta nome={nome} setNome={setNome} email={email} setEmail={setEmail} senha={senha} setSenha={setSenha} emailFixo={!!convite.email} />
             <AceiteDosTermos aceito={aceito} mudar={setAceito} />
             <Erro texto={erro} />
-            <Enviar estado={estado} desligado={!aceito} certo="Conta criada">
+            <Enviar estado={estado} certo="Conta criada">
               {turma ? 'Criar a conta e entrar na turma' : 'Criar a conta'}
             </Enviar>
           </form>
@@ -491,11 +496,14 @@ function EntrarPeloCodigo({ codigo, info, entrou }: { codigo: string; info: Turm
       <DuasFormas forma={forma} mudar={setForma} />
       <TrocaDeForma forma={forma}>
         {forma === 'criar' ? (
-          <form className="tm-pilha" onSubmit={enviar(async () => entrou(await conta<Sessao>('POST', 'turma/criar-conta', { codigo, nome, email, senha, aceito }), t.id))}>
+          <form className="tm-pilha" onSubmit={enviar(async () => {
+              if (!aceito) throw new Error(FALTA_ACEITE);
+              entrou(await conta<Sessao>('POST', 'turma/criar-conta', { codigo, nome, email, senha, aceito }), t.id);
+            })}>
             <CamposDeConta nome={nome} setNome={setNome} email={email} setEmail={setEmail} senha={senha} setSenha={setSenha} />
             <AceiteDosTermos aceito={aceito} mudar={setAceito} />
             <Erro texto={erro} />
-            <Enviar estado={estado} desligado={!aceito} certo="Conta criada">
+            <Enviar estado={estado} certo="Conta criada">
               Criar a conta de aluno e entrar
             </Enviar>
           </form>
@@ -625,6 +633,7 @@ function TermosNovos({ primeira, aceitou }: { primeira: boolean; aceitou: () => 
       <form
         className="tm-form-curto tm-pilha"
         onSubmit={enviar(async () => {
+          if (!aceito) throw new Error(FALTA_ACEITE);
           await conta('POST', 'termos/aceitar', { aceito });
           avisar({ texto: 'Termos aceitos', tipo: 'certo' });
           setTimeout(aceitou, 600);
@@ -633,7 +642,7 @@ function TermosNovos({ primeira, aceitou }: { primeira: boolean; aceitou: () => 
         <AceiteDosTermos aceito={aceito} mudar={setAceito} />
         <Erro texto={erro} />
         <div className="tm-linha">
-          <Botao type="submit" variante="primario" disabled={estado === 'andando' || !aceito}>
+          <Botao type="submit" variante="primario" disabled={estado === 'andando'}>
             <TextoDaAcao estado={estado} certo="Aceito">
               Aceitar
             </TextoDaAcao>
@@ -1047,7 +1056,9 @@ function EntrarComCodigo({ abrir }: { abrir: (id: string) => void }) {
   return (
     <form
       className="tm-entrar-codigo"
+      noValidate
       onSubmit={enviar(async () => {
+        if (codigo.length < 6) throw new Error('O código tem 6 letras e números, como o que o professor passou.');
         const r = await conta<{ turma: { id: string; titulo?: string } }>('POST', 'turma/entrar', { codigo });
         avisar({ texto: r.turma.titulo ? `Você entrou em ${r.turma.titulo}` : 'Você entrou na turma', tipo: 'certo' });
         setTimeout(() => abrir(r.turma.id), 450);
@@ -1072,7 +1083,7 @@ function EntrarComCodigo({ abrir }: { abrir: (id: string) => void }) {
         erro={erro || null}
         certo={codigo.length === 6 && !erro}
       />
-      <Botao type="submit" variante="primario" disabled={estado === 'andando' || codigo.length < 6}>
+      <Botao type="submit" variante="primario" disabled={estado === 'andando'}>
         <TextoDaAcao estado={estado} certo="Entrou">
           Entrar na turma
         </TextoDaAcao>

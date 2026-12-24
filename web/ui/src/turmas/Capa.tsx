@@ -37,19 +37,22 @@ export function CapaDaTurma({ aparencia, altura, children, className = '', escur
   const capa = aparencia?.capa;
   const imagem = capa?.tipo === 'imagem' ? capa.imagem : null;
   return (
-    <div className={`capa ${imagem ? 'com-imagem' : 'com-galeria'} ${escura ? 'escura' : ''} ${className}`} style={{ ...estiloDaCor(aparencia?.cor), height: altura }}>
-      {imagem ? <img src={imagem} alt="" style={{ objectPosition: `50% ${Math.round((aparencia?.capa_y ?? 0.5) * 100)}%` }} draggable={false} /> : <DesenhoDaGaleria id={capa?.tipo === 'galeria' ? capa.galeria : 'arvore'} />}
+    <div className={`capa ${imagem ? 'com-imagem' : 'com-galeria'} ${children ? 'com-texto' : ''} ${escura ? 'escura' : ''} ${className}`} style={{ ...estiloDaCor(aparencia?.cor), height: altura }}>
+      {imagem ? <img src={imagem} alt="" style={{ objectPosition: `50% ${Math.round((aparencia?.capa_y ?? 0.5) * 100)}%` }} draggable={false} /> : <DesenhoDaGaleria id={capa?.tipo === 'galeria' ? capa.galeria : 'arvore'} centro={!children} />}
       {children && <div className="capa-texto">{children}</div>}
     </div>
   );
 }
 
-/** Uma capa da galeria, em SVG que se estica sem distorcer o desenho. */
-export function DesenhoDaGaleria({ id }: { id: string }) {
-  const D = DESENHOS[id] ?? DESENHOS.arvore;
+/**
+ * Uma capa da galeria. O desenho cabe inteiro em qualquer formato: o viewBox é a
+ * caixa do próprio desenho, encostada à direita e no meio da altura, e o resto
+ * da capa fica com a cor de fundo.
+ */
+export function DesenhoDaGaleria({ id, centro }: { id: string; centro?: boolean }) {
+  const [D, caixa] = DESENHOS[id] ?? DESENHOS.arvore;
   return (
-    <svg className="capa-desenho" viewBox="0 0 1200 400" preserveAspectRatio="xMaxYMid slice" aria-hidden>
-      <rect width="1200" height="400" className="capa-fundo" />
+    <svg className="capa-desenho" viewBox={caixa.join(' ')} preserveAspectRatio={centro ? 'xMidYMid meet' : 'xMaxYMid meet'} aria-hidden>
       <D />
     </svg>
   );
@@ -61,7 +64,7 @@ export function DesenhoDaGaleria({ id }: { id: string }) {
 function Arvore() {
   type No = { v: number; x: number; y: number; pai?: No };
   const nos: No[] = [];
-  const raiz: No = { v: 50, x: 860, y: 70 };
+  const raiz: No = { v: 50, x: 800, y: 70 };
   nos.push(raiz);
   const inserir = (v: number) => {
     let n = raiz;
@@ -70,7 +73,7 @@ function Arvore() {
       const dir = v > n.v;
       const filho = nos.find((x) => x.pai === n && (x.v > n.v) === dir);
       if (!filho) {
-        const dx = 220 / 2 ** (nivel - 1);
+        const dx = 190 / 2 ** (nivel - 1);
         const novo = { v, x: n.x + (dir ? dx : -dx), y: n.y + 86, pai: n };
         nos.push(novo);
         return;
@@ -118,7 +121,8 @@ function Ordenacao() {
           </g>
         );
       })}
-      <path d={`M ${6 * 52 + 22} -8 q 26 -26 52 0`} className="capa-traco forte" fill="none" />
+      {/* a troca que está acontecendo: o 35 passa para antes do 52 */}
+      <path d={`M ${7 * 52 + 22} ${320 - 35 * 3.6 - 12} Q ${6.5 * 52 + 22} ${320 - 52 * 3.6 - 46} ${6 * 52 + 22} ${320 - 52 * 3.6 - 12}`} className="capa-traco forte" fill="none" strokeLinecap="round" />
     </g>
   );
 }
@@ -168,7 +172,7 @@ function Pilha() {
             {t}
           </text>
           <text x="280" y="31" textAnchor="end" className={i === 0 ? 'capa-valor claro' : 'capa-valor fraco'}>
-            {i === 0 ? 'devolve 1' : `n = ${i + 1 > 5 ? '' : i + 1}`}
+            {i === 0 ? 'devolve 1' : i < 5 ? `n = ${i + 1}` : ''}
           </text>
         </g>
       ))}
@@ -253,7 +257,15 @@ function Fila() {
   );
 }
 
-const DESENHOS: Record<string, () => ReactNode> = { arvore: Arvore, ordenacao: Ordenacao, grafo: Grafo, pilha: Pilha, matriz: Matriz, fila: Fila };
+/** Cada desenho com a sua caixa (x, y, largura, altura), já com a margem. */
+const DESENHOS: Record<string, [() => ReactNode, [number, number, number, number]]> = {
+  arvore: [Arvore, [420, 28, 760, 342]],
+  ordenacao: [Ordenacao, [540, 46, 656, 326]],
+  grafo: [Grafo, [546, 22, 588, 346]],
+  pilha: [Pilha, [740, 12, 390, 366]],
+  matriz: [Matriz, [700, 14, 436, 380]],
+  fila: [Fila, [776, 46, 308, 308]],
+};
 
 /** A logo da turma no tema da página: a versão escura no tema escuro, quando há. */
 export function LogoDaTurma({ aparencia, altura = 28, className = '' }: { aparencia?: Aparencia | null; altura?: number; className?: string }) {
