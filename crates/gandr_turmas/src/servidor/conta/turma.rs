@@ -426,6 +426,11 @@ impl Servidor {
                 let e = b
                     .guardar_imagem(&Dono::Turma(turma.id.clone()), uso, &limpa, agora)
                     .map_err(|e| falha(500, e))?;
+                if uso == Uso::Logo {
+                    // a versão do escuro era da logo de antes
+                    b.apagar_imagem(&Dono::Turma(turma.id.clone()), Uso::LogoEscuro)
+                        .map_err(|e| falha(500, e))?;
+                }
                 if uso == Uso::Capa {
                     // a imagem enviada passa a ser a capa
                     let ap = b.aparencia(&turma.id);
