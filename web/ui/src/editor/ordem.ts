@@ -3,7 +3,8 @@
 // nada é guardado nem enviado. O peso não depende das letras digitadas: a ordem não pula
 // enquanto a palavra cresce.
 
-const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const SO_ASCII = /^[\x00-\x7f]*$/;
+const semAcento = (t: string) => (SO_ASCII.test(t) ? t.toLowerCase() : t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
 
 // ----- o texto em pedaços -------------------------------------------------------------------------
 
@@ -73,18 +74,30 @@ export function pedacos(texto: string): Pedaco[] {
       i++;
     } else {
       if (topo) topo.chaves += c === '{' ? 1 : c === '}' ? -1 : 0;
-      const re = /\d/.test(c) ? RE_NUMERO : RE_NOME;
-      re.lastIndex = i;
-      const m = re.exec(texto);
-      if (m) por(re === RE_NOME ? 'n' : 'v', m[0]);
+      const k = texto.charCodeAt(i);
+      // quase todo sinal tem uma letra só: a expressão regular fica para os outros
+      if (SOZINHOS.has(c)) por('o', c);
       else {
-        RE_SINAL.lastIndex = i;
-        por('o', RE_SINAL.exec(texto)?.[0] ?? c);
+        const re = k > 47 && k < 58 ? RE_NUMERO : letraSimples(k) || k > 127 ? RE_NOME : RE_SINAL;
+        let f = i;
+        if (re === RE_NOME) while (letraSimples(texto.charCodeAt(f))) f++;
+        // um nome sem acento é lido letra a letra
+        if (f > i && !(texto.charCodeAt(f) > 127)) por('n', texto.slice(i, f));
+        else {
+          re.lastIndex = i;
+          const m = re.exec(texto);
+          por(!m || re === RE_SINAL ? 'o' : re === RE_NOME ? 'n' : 'v', m?.[0] ?? c);
+        }
       }
     }
   }
   return v;
 }
+
+/** Letra sem acento, algarismo ou `_`. */
+const letraSimples = (k: number) => (k > 96 && k < 123) || (k > 64 && k < 91) || (k > 47 && k < 58) || k === 95;
+
+const SOZINHOS = new Set([...'(){}[];,:@#']);
 
 // ----- o lugar do cursor ----------------------------------------------------------------------------
 
@@ -103,6 +116,11 @@ const CORPOS = new Set(['classe', 'interface', 'registro', 'enumeracao', 'extens
 /** No começo da linha, estas palavras sempre começam uma instrução. */
 const COMECA_LINHA = new Set(['var', 'const', 'retorna', 'classe', 'enquanto', 'importar', 'interface', 'registro', 'enumeracao', 'sustar', 'continua', 'tente', 'escolha', 'exportar']);
 
+/** Na linha de baixo, continuam a frase de cima. */
+const SEGUEM = new Set(['e', 'ou', 'herda', 'implementa', 'mescla']);
+/** Sem chave depois, abrem um bloco no estilo do VisuAlg. */
+const ABREM = new Set(['entao', 'faca', 'fazer', 'repita', 'senao', 'outrocaso']);
+
 export interface Contexto {
   /** `inicio` de instrução, `valor` (cabe uma expressão), `depois` de um valor, `membro` depois do ponto ou `tipo`. */
   lugar: 'inicio' | 'valor' | 'depois' | 'membro' | 'tipo' | 'corpo';
@@ -112,8 +130,12 @@ export interface Contexto {
   antes: string;
   /** Blocos abertos, de dentro para fora. */
   blocos: Bloco[];
-  /** Depois de `novo`, `falhar`, `herda`...: só classes. */
+  /** Depois de `novo`, `herda`...: só classes. */
   soClasses?: boolean;
+  /** Logo depois da chave de um `escolha`: só `caso` e `padrao`. */
+  soPalavras?: boolean;
+  /** O nome da função ou do método em volta. */
+  funcao?: string;
 }
 
 const mapa = (o: Record<string, number>) => new Map(Object.entries(o));
@@ -159,14 +181,14 @@ export function contextoDe(v: Pedaco[], sugerido: string, novaLinha: boolean, te
   for (let i = 0; i < v.length; i++) {
     const c = v[i];
     // uma linha que ficou pela metade não estraga as de baixo
-    if (c.linha && COMECA_LINHA.has(c.p)) {
+    if (c.linha && (COMECA_LINHA.has(c.p) || (c.p === 'para' && !/^[(,[=]$/.test(v[i - 1]?.t ?? '')))) {
       soltarParenteses();
       inicio = i;
     }
-    if (c.t === ';' && v[inicio]?.p !== 'para') soltarParenteses();
+    if (c.t === ';' && abertos.length && v[inicio]?.p !== 'para') soltarParenteses();
     // uma linha nova fora de parênteses que vem depois de um valor começa outra instrução
     const topo = abertos[abertos.length - 1];
-    if (c.linha && i > inicio && (!topo || topo.c === '{') && c.tipo === 'n' && terminaValor(v[i - 1], v[i - 2]) && !['e', 'ou', 'herda', 'implementa', 'mescla'].includes(c.p)) inicio = i;
+    if (c.linha && i > inicio && c.tipo === 'n' && (!topo || topo.c === '{') && terminaValor(v[i - 1], v[i - 2]) && !SEGUEM.has(c.p)) inicio = i;
     if (c.tipo === 'v') continue;
     if (c.t === '(' || c.t === '[') abertos.push({ c: c.t, i, inicio });
     else if (c.t === '{') {
@@ -185,20 +207,23 @@ export function contextoDe(v: Pedaco[], sugerido: string, novaLinha: boolean, te
       }
     } else if (c.t === ';' && (!topo || topo.c === '{')) inicio = i + 1;
     else if (c.t === ':' && (!topo || topo.c === '{') && topo?.bloco !== 'valor' && ['caso', 'padrao', 'outrocaso'].includes(v[inicio]?.p) && !v.slice(inicio, i).some((x) => x.t === '?')) inicio = i + 1;
-    else if (c.tipo === 'n' && ['entao', 'faca', 'fazer', 'repita', 'senao', 'outrocaso'].includes(c.p) && v[i + 1]?.t !== '{' && (c.p !== 'senao' || c.linha)) inicio = i + 1;
+    else if (c.tipo === 'n' && ABREM.has(c.p) && v[i + 1]?.t !== '{' && (c.p !== 'senao' || c.linha)) inicio = i + 1;
   }
   const topo = abertos[abertos.length - 1];
   const p = v[v.length - 1];
   const antes = p?.t === '.' || p?.t === '?.' ? `${v[v.length - 2]?.t ?? ''}.` : (p?.p ?? '');
   const blocos = abertos.filter((a) => a.bloco).map((a) => a.bloco!).reverse();
-  const base = { antes, blocos };
+  const daFuncao = abertos.filter((a) => a.bloco === 'funcao').pop();
+  const cabFuncao = daFuncao ? v.slice(daFuncao.inicio, daFuncao.i) : [];
+  const funcao = cabFuncao[cabFuncao.findIndex((c) => c.t === '(') - 1]?.t;
+  const base = { antes, blocos, funcao };
   if (p?.t === '.' || p?.t === '?.') return { ...base, lugar: 'membro', palavras: new Map() };
   if (sugerido === 'tipo') return { ...base, lugar: 'tipo', palavras: mapa({ funcao: 0.5 }) };
   if (sugerido === 'membro') return { ...base, lugar: 'corpo', palavras: palavrasDoCorpo(v, inicio) };
   const cab = v.slice(inicio);
   const emBloco = !topo || topo.c === '{';
   if (emBloco && topo?.bloco !== 'valor' && topo?.bloco !== 'padrao' && (cab.length === 0 || (novaLinha && terminaValor(p, v[v.length - 2]))))
-    return { ...base, lugar: 'inicio', palavras: palavrasDoInicio(v, blocos, novaLinha && p?.t !== '}' ? undefined : fechado, p, novaLinha, texto) };
+    return { ...base, lugar: 'inicio', soPalavras: topo?.bloco === 'escolha' && p?.t === '{', palavras: palavrasDoInicio(v, blocos, novaLinha && p?.t !== '}' ? undefined : fechado, p, novaLinha, texto) };
   if (cab.length === 1 && ['senao', 'exportar'].includes(p.p)) return { ...base, lugar: 'inicio', palavras: p.p === 'senao' ? mapa({ se: 5 }) : mapa({ funcao: 5, classe: 3, var: 0.5, const: 1, registro: 1, interface: 1, enumeracao: 1 }) };
   if (cab.length === 1 && p.p === 'substituir') return { ...base, lugar: 'inicio', palavras: mapa({ var: 5, funcao: 5 }) };
   const depois = !!p && terminaValor(p, v[v.length - 2]);
@@ -229,7 +254,7 @@ function palavrasDoInicio(v: Pedaco[], blocos: Bloco[], fechado: { bloco?: Bloco
   const k = blocos.findIndex((b) => b === 'funcao' || b === 'classe');
   const perto = k < 0 ? blocos : blocos.slice(0, k);
   const laco = perto.includes('laco');
-  const m = mapa({ escreva: 18, se: 12, var: 15, para: 8, enquanto: 3, const: 1, escolha: 0.8, tente: 0.6, falhar: 1, repita: 0.7, faca: 0.2, fazer: 0.2, assercao: 0.2, tendo: 0.05, paralelo: 0.05, aguardar: 0.05, medir: 0.05 });
+  const m = mapa({ escreva: 18, se: 12, var: 15, para: 8, enquanto: 3, const: 1, escolha: 0.8, tente: 0.6, falhar: 1, repita: 1.2, faca: 0.2, fazer: 0.2, assercao: 0.2, tendo: 0.05, paralelo: 0.05, aguardar: 0.05, medir: 0.05 });
   if (funcao) {
     m.set('retorna', 14);
     m.set('produzir', 0.2);
@@ -238,8 +263,10 @@ function palavrasDoInicio(v: Pedaco[], blocos: Bloco[], fechado: { bloco?: Bloco
     m.set('funcao', 6);
     m.set('classe', 5);
     for (const [n, x] of [['interface', 1], ['registro', 0.9], ['enumeracao', 0.7], ['extensao', 0.1], ['mescla', 0.1], ['exportar', 0.8], ['modulo', 0.05], ['abstrata', 0.05]] as const) m.set(n, x);
-    // o `importar` fica no alto do arquivo
-    m.set('importar', v.every((c, i) => !c.linha || i === 0 || ['importar', '#', '}'].includes(c.p) || /^[\p{L}_,]/u.test(c.t) && v.slice(0, i).some((x) => x.p === 'importar') && !v.slice(0, i).some((x) => x.p === 'escreva')) ? 6 : 0.4);
+    // o `importar` fica no alto do arquivo: sobe enquanto só há outros antes dele
+    let i = 0;
+    while (i < v.length && (v[i].p === 'importar' || v[i].t === '#' || !v[i].linha)) i++;
+    m.set('importar', i === v.length ? 6 : 0.4);
   }
   if (metodo) {
     m.set('isto', 16);
@@ -249,8 +276,10 @@ function palavrasDoInicio(v: Pedaco[], blocos: Bloco[], fechado: { bloco?: Bloco
     m.set('super', p?.t === '{' && constr >= 0 && !cab.slice(0, constr).some((c) => c.t === '{' && c !== p) ? 12 : 0.7);
   }
   if (laco) {
-    m.set('sustar', 1.6);
-    m.set('continua', 0.9);
+    // `se achou { sustar; }`
+    const noSe = perto[0] === 'se' && p?.t === '{';
+    m.set('sustar', noSe ? 14 : 1);
+    m.set('continua', noSe ? 5 : 0.5);
   }
   if (perto.includes('escolha')) {
     if (perto[0] === 'escolha' && p?.t === '{') return mapa({ caso: 10, padrao: 1 });
@@ -360,13 +389,22 @@ const METODOS: Record<string, number> = {
 };
 const TIPOS: Record<string, number> = { inteiro: 14, texto: 10, real: 8, logico: 6, vazio: 1.5, caractere: 1, dicionario: 1, conjunto: 0.6, qualquer: 0.3, int: 0.4, double: 0.2, long: 0.1, float: 0.1 };
 
+/** Trechos que começam pela mesma palavra ficam sempre nesta ordem. */
+const DO_TRECHO: Record<string, number> = { 'para de ate': 0.6, 'para cada': 0.4, 'se senao': 0.2 };
+
 /** Quanto cabe a cada família quando nada a favorece: nomes do programa e nomes prontos. */
 const DOS_NOMES = { inicio: 16, valor: 45, depois: 0, membro: 30, tipo: 14, corpo: 12 };
 
 interface Uso {
+  /** Tudo o que apareceu, e só o que apareceu no mesmo lugar da frase. */
   perto: number;
   igual: number;
+  /** Declarada e ainda não usada: `para cada nota em notas {` pede `nota` logo adiante. */
+  nova: boolean;
 }
+
+const NOVA = 2.5;
+const DECLARAM = new Set(['var', 'const', 'cada', 'para']);
 
 /** Quantos pedaços para trás ainda contam. */
 const MEMORIA = 1600;
@@ -382,6 +420,8 @@ function usosDe(v: Pedaco[], depois: Pedaco[], cx: Contexto): { usos: Map<string
     const membro = a?.t === '.' || a?.t === '?.';
     if (membro !== (cx.lugar === 'membro')) return;
     const antes = membro ? `${lista[i - 2]?.t ?? ''}.` : (a?.p ?? '');
+    // o nome de um tipo depois de `:` não diz nada sobre um valor, e o contrário também
+    if (!membro && (antes === ':') !== (cx.lugar === 'tipo')) return;
     const comeco = !a || /^[;{}]$/.test(a.t) || c.linha;
     if (cx.lugar === 'inicio' && !comeco && RESERVADAS.has(c.p)) return;
     const mesmo = cx.lugar === 'inicio' ? comeco : antes === cx.antes;
@@ -389,8 +429,9 @@ function usosDe(v: Pedaco[], depois: Pedaco[], cx: Contexto): { usos: Map<string
     const u = usos.get(c.t);
     if (u) {
       u.perto += w;
-      if (mesmo) u.igual++;
-    } else usos.set(c.t, { perto: w, igual: mesmo ? 1 : 0 });
+      if (mesmo) u.igual += w;
+      u.nova = false;
+    } else usos.set(c.t, { perto: w, igual: mesmo ? w : 0, nova: fator === 1 && DECLARAM.has(antes) });
     soma += w;
   };
   const n = v.length;
@@ -417,38 +458,40 @@ export function pesador(texto: string, seguinte: string, sugerido: string): { cx
   const { usos, soma } = usosDe(v, pedacos(seguinte), cx);
   const nomes = DOS_NOMES[cx.lugar];
   // num programa que mal começou, o que costuma vir conta mais do que o que já veio
-  const fe = (0.72 * soma) / (soma + 1.2);
+  const fe = (0.72 * soma) / (soma + 5);
   const peso = (c: Candidato) => {
     const palavra = c.tipo === 'keyword' || (c.tipo === 'constant' && PALAVRAS_DE_VALOR.has(semAcento(c.rotulo)));
     const chave = semAcento(c.rotulo.split(' ')[0]);
+    const classe = c.tipo === 'class' || c.tipo === 'interface' || c.tipo === 'enum';
     let fixo: number;
     // argumento com nome: `separador:`
     if (c.rotulo.endsWith(':')) return (1 - fe) * 0.5;
     if (cx.antes === 'caso' && c.rotulo.includes('.')) return 20 - c.recente / 100;
     if (palavra && !cx.palavras.has(chave) && cx.lugar !== 'membro') return 0;
-    if (cx.lugar === 'depois' && !palavra) return 0;
+    if ((cx.lugar === 'depois' || cx.soPalavras) && !palavra) return 0;
     if (palavra && cx.lugar !== 'membro') {
       fixo = cx.palavras.get(chave)!;
-      if (c.rotulo === 'para cada') fixo *= 0.55;
-      else if (c.rotulo === 'para de ate') fixo *= 0.45;
-      else if (c.rotulo === 'se senao') fixo *= 0.2;
     } else if (cx.lugar === 'membro') fixo = c.grupo >= 8 ? 0.02 : (METODOS[c.rotulo] ?? 1) + (c.tipo === 'property' ? 1.5 : 0);
     else if (cx.lugar === 'tipo') fixo = TIPOS[c.rotulo] ?? (c.grupo >= 4 ? 0.05 : 1.5);
     else if (cx.lugar === 'corpo') fixo = c.grupo === 0 ? 2 : 0.5;
     else {
       const biblioteca = c.grupo >= 4 || (c.tipo === 'function' && FUNCOES[c.rotulo] !== undefined);
-      const classe = c.tipo === 'class' || c.tipo === 'interface' || c.tipo === 'enum';
-      if (biblioteca) fixo = classe ? (cx.soClasses || cx.antes === 'falhar' ? (/^Erro/.test(c.rotulo) ? 0.6 : 0.2) : 0.01) : (FUNCOES[c.rotulo] ?? 0.04) * (cx.lugar === 'inicio' ? (c.rotulo === 'escreva' ? 1 : 0.05) : c.rotulo === 'escreva' ? 0.02 : 1);
-      else fixo = classe ? (cx.soClasses ? 6 : cx.lugar === 'inicio' ? 0.1 : 0.5) : c.tipo === 'function' ? 0.9 : c.grupo === 2 ? 1.6 : 0.8;
+      if (biblioteca) fixo = classe ? (cx.soClasses || cx.antes === 'falhar' ? (c.rotulo === 'ErroDeValor' ? 1.2 : /^Erro/.test(c.rotulo) ? 0.6 : 0.2) : 0.01) : (FUNCOES[c.rotulo] ?? 0.04) * (cx.lugar === 'inicio' ? (c.rotulo === 'escreva' ? 1 : 0.05) : c.rotulo === 'escreva' ? 0.02 : 1);
+      else fixo = classe ? (cx.soClasses ? 6 : cx.lugar === 'inicio' ? 0.1 : 0.5) : c.tipo === 'function' ? 1.6 : c.grupo <= 2 ? 5 : 3;
       if (cx.palavras.has(c.rotulo)) fixo = Math.max(fixo, cx.palavras.get(c.rotulo)!);
     }
     if (c.recente) fixo *= 1 + c.recente / 12;
     const u = usos.get(c.rotulo) ?? usos.get(chave);
-    let p = (1 - fe) * fixo + fe * nomesOuPalavras(cx, nomes) * ((u?.perto ?? 0) / (soma || 1));
+    // uma palavra da linguagem ou uma classe só conta pelo que veio no mesmo lugar da frase
+    const usado = !u ? 0 : cx.lugar === 'valor' && (palavra || classe) ? u.igual : u.perto * (cx.lugar === 'inicio' && palavra ? 0.6 : 1);
+    let p = (1 - fe) * fixo + (fe * nomesOuPalavras(cx, nomes) * usado) / (soma || 1);
     // o tipo que se espera ali: numa condição quase sempre vem uma comparação, então pesa menos
     const condicao = ['se', 'enquanto', 'e', 'ou', 'nao', 'ate'].includes(cx.antes);
     if (cx.lugar === 'valor' || cx.lugar === 'membro') p *= c.grupo === 0 ? (condicao ? 1.6 : 3) : c.grupo === 1 ? (condicao ? 1.2 : 1.7) : 1;
-    return p;
+    if (u?.nova && !palavra) p *= NOVA;
+    // `super.` quase sempre chama o método que está sendo sobrescrito
+    if (cx.antes === 'super.' && c.rotulo === cx.funcao) p *= 20;
+    return p * (DO_TRECHO[c.rotulo] ?? 1);
   };
   return { cx, peso };
 }

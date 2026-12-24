@@ -322,7 +322,7 @@ export const OPCOES_FIXAS: Completion[] = [
     label: n.nome,
     type: 'function',
     detail: n.assinatura.length > 48 ? n.assinatura.slice(0, 46) + '…' : n.assinatura,
-    info: n.doc.replace(/`/g, ''),
+    info: n.doc,
     apply: n.assinatura.startsWith('(') ? aplicarChamada(n.nome, n.assinatura) : n.nome,
   })),
 ];

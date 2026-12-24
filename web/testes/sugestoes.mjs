@@ -9,6 +9,7 @@
 //   node web/testes/sugestoes.mjs                   amostra fixa, com os limites do CI
 //   node web/testes/sugestoes.mjs --amostra 9000    amostra maior (sem conferir os limites)
 //   node web/testes/sugestoes.mjs --piores 40       os piores casos, agrupados
+//   node web/testes/sugestoes.mjs --situacoes       só as situações escritas à mão
 //   node web/testes/sugestoes.mjs --tempo           só o tempo de resposta em arquivos grandes
 //   node web/testes/sugestoes.mjs --json saida.json grava os números
 //   ... --fonte pasta --wasm arquivo                mede outra versão do editor, para comparar
@@ -52,7 +53,7 @@ const pacote = await build({
 });
 const M = { exports: {} };
 new Function('module', 'exports', 'require', pacote.outputFiles[0].text)(M, M.exports, require);
-const { completarSemantico, ligarSemantica, EditorState, CompletionContext } = M.exports;
+const { completarSemantico, ligarSemantica, classeDaOpcao, EditorState, CompletionContext } = M.exports;
 
 const { criarGandr } = require(join(web, 'nucleo.js'));
 const g = criarGandr(new WebAssembly.Module(readFileSync(opcao('wasm', join(web, 'dist', 'gandr.wasm')))));
@@ -238,7 +239,8 @@ async function digitar(antes, certa, depois, automatico0) {
     if (k === certa.length) {
       // com a palavra inteira escrita, o que o Enter faria: nada, ou trocar por outra
       const c = lista?.options[0];
-      const troca = !!c && !escreve(cx.state, total, total + k, c, certa);
+      // (o palpite para um erro de digitação só entra com Tab)
+      const troca = !!c && classeDaOpcao(c) < 4 && !escreve(cx.state, total, total + k, c, certa);
       return { pos, primeiros, troca };
     }
   }
@@ -370,6 +372,132 @@ function mostrarPiores(v) {
   }
 }
 
+// ----- situações -----------------------------------------------------------------------------------------
+
+const CONTA = 'classe Conta {\n    privado saldo: real = 0.0;\n    titular: texto = "";\n    depositar(valor: real) { isto.saldo += valor; }\n    extrato(): texto { retorna "x"; }\n}\n';
+const COR = 'enumeracao Cor { Vermelho, Verde, Azul }\nvar cor = Cor.Verde;\n';
+
+/**
+ * [situação, programa com o cursor em ‸, primeira opção (ou null: a lista não abre),
+ *  outras que precisam estar entre as oito, as que não podem estar entre as oito]
+ */
+const SITUACOES = [
+  // o que segue cada palavra
+  ['em depois de para cada x', 'var v = [1];\npara cada x ‸', 'em', [], ['escreva', 'v']],
+  ['em com uma letra', 'var v = [1];\npara cada x e‸', 'em'],
+  ['ate depois de para i de 1', 'para i de 1 a‸', 'ate'],
+  ['passo depois do ate', 'para i de 1 ate 10 p‸', 'passo'],
+  ['ate depois do repita', 'var i = 0;\nrepita { i += 1; } a‸', 'ate'],
+  ['senao depois do se', 'se 1 > 2 {\n} s‸', 'senao'],
+  ['pegue depois do tente', 'tente {\n} p‸', 'pegue'],
+  ['caso dentro do escolha', 'escolha 1 {\n    ‸\n}', 'caso', ['padrao'], ['var', 'escreva']],
+  ['herda depois do nome da classe', 'classe A { }\nclasse B h‸', 'herda'],
+  ['implementa depois do nome da classe', 'interface A { }\nclasse B ‸', 'herda', ['implementa'], ['A', 'escreva']],
+  ['classe depois de herda', 'classe Animal { }\nclasse B herda ‸', 'Animal', [], ['escreva', 'se']],
+  ['abstrata depois de classe', 'classe a‸', 'abstrata'],
+  ['nome de classe novo', 'classe A‸', null],
+  ['e depois de uma condição', 'var ok = verdadeiro;\nse ok e‸', 'e'],
+  ['nada começa uma instrução com e', 'e‸', 'escreva', [], ['e', 'em']],
+  ['faca no estilo do VisuAlg', 'para i de 1 ate 3 f‸', 'faca'],
+  ['fimpara fecha o para', 'para i de 1 ate 3 faca\n    escreva(i);\nf‸', 'fimpara'],
+  ['de no importar', 'importar { raiz } d‸', 'de'],
+  ['para na compreensão', 'var v = [1, 2];\nvar d = [2 p‸]', 'para'],
+  // o que cabe no lugar
+  ['retorna só dentro de função', 'r‸', 'repita', [], ['retorna', 'isto']],
+  ['retorna na função', 'funcao f(): inteiro {\n    r‸\n}', 'retorna'],
+  ['sustar no laço', 'enquanto verdadeiro {\n    se 1 > 0 { su‸ }\n}', 'sustar'],
+  ['sustar fora do laço não', 'sus‸', null],
+  ['isto no método', CONTA.replace('retorna "x";', 'i‸'), 'isto'],
+  ['novo depois do igual', CONTA + 'var c = n‸', 'novo'],
+  ['só classes depois de novo', CONTA + 'var c = novo ‸', 'Conta', [], ['escreva', 'se', 'inteiro']],
+  ['erros depois de falhar novo', 'falhar novo E‸', 'ErroDeValor', ['Erro']],
+  ['tipos depois de dois pontos', 'var x: ‸', 'inteiro', ['texto', 'real', 'logico'], ['escreva', 'se']],
+  ['tipo do retorno', CONTA + 'funcao f(): C‸ {\n}', 'Conta'],
+  ['caso tem código depois do dois pontos', 'escolha 1 {\n    caso 1: e‸\n}', 'escreva'],
+  ['argumento com nome não é tipo', 'funcao f(a: inteiro, liga: logico) { }\nf(1, liga: v‸)', 'verdadeiro'],
+  // tipo esperado, perto e recente
+  ['inteiro onde se espera inteiro', 'var nome = "a";\nvar idade: inteiro = 3;\nvar x: inteiro = ‸', 'idade'],
+  ['variável do laço dentro dele', 'var total = 0;\nvar notas = [1, 2];\npara cada nota em notas {\n    total = total + n‸\n}', 'nota'],
+  ['declaração múltipla', 'var linhas, colunas = 3, 4;\nescreva(linhas * c‸)', 'colunas'],
+  ['a variável não aparece no próprio valor', 'var total = tot‸', null],
+  ['interpolação', 'var nome = "Ana";\nescreva("oi ${n‸}");', 'nome'],
+  ['variantes no caso', COR + 'escolha cor {\n    caso ‸\n}', 'Cor.Vermelho', ['Cor.Verde', 'Cor.Azul']],
+  ['variante já usada não volta', COR + 'escolha cor {\n    caso Cor.Vermelho: escreva(1);\n    caso ‸\n}', 'Cor.Verde', ['Cor.Azul'], ['Cor.Vermelho']],
+  ['variantes pelo nome', COR + 'escolha cor {\n    caso az‸\n}', 'Cor.Azul'],
+  // membros
+  ['membro de resultado de função', CONTA + 'funcao nova(): Conta { retorna novo Conta(); }\nnova().e‸', 'extrato'],
+  ['membro de item de vetor', CONTA + 'var cs = [novo Conta()];\ncs[0].d‸', 'depositar'],
+  ['privado não aparece fora', CONTA + 'var c = novo Conta();\nc.‸', 'titular', ['depositar', 'extrato'], ['saldo']],
+  ['privado aparece dentro', CONTA.replace('retorna "x";', 'isto.s‸'), 'saldo'],
+  ['membro de opcional', CONTA + 'var c: Conta? = nulo;\nc.d‸', 'depositar'],
+  ['membro de resultado de método da biblioteca', 'leia().dividir(" ").m‸', 'mapear'],
+  ['membro de texto entre aspas', '"abc".ma‸', 'maiusculo'],
+  ['super na filha', CONTA + 'classe Especial herda Conta {\n    @sobrescreve\n    extrato(): texto { retorna super.‸ }\n}', 'extrato', ['depositar']],
+  ['construtor da mãe', 'classe A {\n    construtor(x: inteiro) { }\n}\nclasse B herda A {\n    construtor() {\n        super.‸\n    }\n}', 'construtor'],
+  ['construtor do módulo de estruturas', 'importar { Pilha } de estruturas;\nvar p = novo P‸', 'Pilha'],
+  ['nomes de um módulo', 'importar { P‸ } de estruturas;', 'Pilha'],
+  // programa pela metade
+  ['variável com erro na linha de cima', 'var total = 1;\nvar x = \nescreva(t‸', 'total'],
+  ['membro com erro na linha de cima', CONTA + 'var c = novo Conta();\nse x > \nc.d‸', 'depositar'],
+  ['membro num bloco sem fechar', CONTA + 'funcao f(c: Conta) {\n    se verdadeiro {\n        c.d‸', 'depositar'],
+  ['isto numa classe sem fechar', 'classe A {\n    nome: texto = "";\n    f() {\n        isto.n‸', 'nome'],
+  ['palavra com a linha de cima pela metade', 'escreva("oi"\nv‸', 'var'],
+  // o que vem de outras linguagens
+  ['print', 'print‸', 'escreva'],
+  ['println', 'printl‸', 'escreva'],
+  ['System.out', 'System‸', 'escreva'],
+  ['Console.WriteLine', 'Console‸', 'escreva'],
+  ['escreval', 'escreval‸', 'escreva'],
+  ['input', 'var x = input‸', 'leia'],
+  ['else', 'se 1 > 2 {\n} else‸', 'senao'],
+  ['def', 'def‸', 'funcao'],
+  ['return', 'funcao f(): inteiro {\n    ret‸\n}', 'retorna'],
+  ['while', 'while‸', 'enquanto'],
+  ['for', 'for‸', 'para de ate'],
+  ['foreach', 'foreach‸', 'para cada'],
+  ['switch', 'switch‸', 'escolha'],
+  ['break no laço', 'enquanto verdadeiro {\n    break‸\n}', 'sustar'],
+  ['true', 'var x = true‸', 'verdadeiro'],
+  ['None', 'var x: texto? = None‸', 'nulo'],
+  ['this', CONTA.replace('retorna "x";', 'this‸'), 'isto'],
+  ['string', 'var x: string‸', 'texto'],
+  ['bool', 'var x: bool‸', 'logico'],
+  ['len', 'var x = len‸', 'tamanho'],
+  ['append', 'var v = [1];\nv.append‸', 'adicionar'],
+  ['length', 'var v = [1];\nescreva(v.len‸)', 'tamanho'],
+  ['print que o programa declara', 'funcao print(x: texto) { }\nprint‸', 'print', [], ['escreva']],
+  // nível
+  ['classe não vem primeiro em algoritmos1', '#nivel algoritmos1\ncl‸', 'clonar'],
+  ['novo não vem primeiro em algoritmos1', '#nivel algoritmos1\nvar nota = 7;\nvar x = n‸', 'nota'],
+  ['dividir não vem primeiro em algoritmos1', '#nivel algoritmos1\nvar t = "a";\nt.‸', 'tamanho', ['maiusculo'], ['dividir', 'mapear']],
+  // onde a lista não abre
+  ['nome de variável', 'var no‸', null],
+  ['nome de parâmetro', 'funcao f(no‸', null],
+  ['nome depois da vírgula', 'var a, no‸', null],
+  ['texto', 'escreva("no‸")', null],
+  ['comentário', '// no‸', null],
+  ['número', 'var x = 1e‸', null],
+  ['nome do erro no pegue', 'tente {\n} pegue (e‸', null],
+];
+
+async function situacoes() {
+  let ruins = 0;
+  for (const [nomeDela, programa, primeira, juntas = [], fora = []] of SITUACOES) {
+    const pos = programa.indexOf('‸');
+    nome = `m${++vez % 2}.gandr`;
+    const comLetra = /[\p{L}_]$/u.test(programa.slice(0, pos));
+    const r = await completarSemantico(contexto(programa.replace('‸', ''), pos, !comLetra));
+    const v = (r?.options ?? []).map((o) => o.label);
+    const oito = v.slice(0, 8);
+    const certa = primeira === null ? !v.length : v[0] === primeira || new RegExp('^' + primeira.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[ (]').test(v[0] ?? '');
+    if (certa && juntas.every((x) => oito.includes(x)) && !fora.some((x) => oito.includes(x))) continue;
+    ruins++;
+    console.log(`FALHOU: ${nomeDela}\n  esperava ${primeira ?? 'nenhuma lista'}${juntas.length ? ` com ${juntas.join(', ')}` : ''}${fora.length ? ` sem ${fora.join(', ')}` : ''}; veio ${oito.join(', ') || 'nada'}`);
+  }
+  console.log(`${SITUACOES.length - ruins} de ${SITUACOES.length} situações de sugestão certas`);
+  return ruins;
+}
+
 // ----- tempo ------------------------------------------------------------------------------------------
 
 function arquivoDe(linhas) {
@@ -405,20 +533,22 @@ async function tempo() {
   const res = {};
   for (const linhas of [1000, 13000]) {
     const base = arquivoDe(linhas);
-    const meio = base.indexOf('\n', base.length / 2 | 0);
-    const fim = base.indexOf('escreva(', meio);
+    const fim = base.indexOf('escreva(', base.length / 2);
     for (const [situacao, digitado] of [['nome', 'con'], ['membro', 'conta3.de'], ['instrução', 'esc']]) {
       const ms = [];
-      for (let k = 0; k < 9; k++) {
-        const antes = base.slice(0, fim) + `var z${k} = 1;\n` + digitado;
+      const vezes = linhas > 5000 ? 15 : 45;
+      // as primeiras voltas são para o motor aquecer
+      for (let k = -8; k < vezes; k++) {
+        const antes = base.slice(0, fim) + `var z${k + 8} = 1;\n` + digitado;
         const cx = contexto(antes + '\n' + base.slice(fim), antes.length, false);
         const t0 = performance.now();
         await completarSemantico(cx);
-        ms.push(performance.now() - t0);
+        if (k >= 0) ms.push(performance.now() - t0);
       }
       ms.sort((a, b) => a - b);
-      res[`${linhas} ${situacao}`] = ms[4];
-      console.log(`${String(linhas).padStart(6)} linhas, ${situacao.padEnd(10)} ${ms[4].toFixed(1)} ms (mediana de 9)`);
+      const meio = ms[ms.length >> 1];
+      res[`${linhas} ${situacao}`] = meio;
+      console.log(`${String(linhas).padStart(6)} linhas, ${situacao.padEnd(10)} ${meio.toFixed(1)} ms (mediana de ${vezes})`);
     }
   }
   return res;
@@ -428,10 +558,15 @@ async function tempo() {
 
 const inicio = Date.now();
 const saida = {};
-if (!opcao('tempo', false)) saida.medida = await medir();
+let ruins = 0;
+if (!opcao('tempo', false)) {
+  ruins += await situacoes();
+  if (!opcao('situacoes', false)) saida.medida = await medir();
+}
 if (opcao('tempo', false) || opcao('json', false)) {
   nome = 'grande.gandr';
   saida.tempo = await tempo();
 }
 if (typeof opcao('json', false) === 'string') writeFileSync(opcao('json'), JSON.stringify(saida, null, 1));
 console.log(`em ${((Date.now() - inicio) / 1000).toFixed(0)} s`);
+if (ruins) process.exit(1);

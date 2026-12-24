@@ -996,6 +996,12 @@ pub(super) fn inicio_da_palavra(texto: &str, pos: usize) -> usize {
 /// As letras de `digitado` aparecem em `rotulo` nessa ordem (sem olhar
 /// maiúsculas nem acentos)?
 pub(super) fn letras_em_ordem(rotulo: &str, digitado: &str) -> bool {
+    if rotulo.is_ascii() && digitado.is_ascii() {
+        let mut r = rotulo.bytes();
+        return digitado
+            .bytes()
+            .all(|c| r.any(|x| x.eq_ignore_ascii_case(&c)));
+    }
     let r = sem_acentos(rotulo).to_lowercase();
     let mut r = r.chars();
     sem_acentos(digitado)
@@ -1205,7 +1211,20 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
             if depois_de_novo && !matches!(d.especie, Especie::Classe(_)) {
                 continue;
             }
-            if vistos.insert(d.nome.clone()) {
+            // dentro de `Mapa`, a classe aninhada `Mapa.Ponto` é só `Ponto`
+            let nome = match d.nome.rsplit_once('.') {
+                Some((fora, curto))
+                    if est.indice.decls.values().any(|f| {
+                        f.nome == fora
+                            && matches!(f.especie, Especie::Classe(_))
+                            && (f.inteiro.inicio..=f.inteiro.fim).contains(&(palavra_e as u32))
+                    }) =>
+                {
+                    curto
+                }
+                _ => &d.nome,
+            };
+            if vistos.insert(nome.to_string()) {
                 let ini = d.span.inicio as usize;
                 let (cat, dist) = match d.especie {
                     Especie::Variavel | Especie::Constante | Especie::Parametro
@@ -1215,7 +1234,7 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
                     }
                     _ => (c::DO_ARQUIVO, 0),
                 };
-                let j = item(&d.nome, tipo_item(d.especie), tipo_util(&d.tipo), None);
+                let j = item(nome, tipo_item(d.especie), tipo_util(&d.tipo), None);
                 v.push(c::ordenado(j, cat, dist));
             }
         }
@@ -1276,8 +1295,9 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
         c::fora_do_nivel(&mut v, c::nivel_de(estado(doc)), c::Onde::Nome);
         return resposta_lista(v);
     }
+    let digitado = &texto[palavra..pos];
     for n in NATIVAS.iter().filter(|n| !n.nome.contains('.')) {
-        if vistos.insert(n.nome.to_string()) {
+        if vistos.insert(n.nome.to_string()) && letras_em_ordem(n.nome, digitado) {
             let (k, det) = if n.assinatura.starts_with(':') {
                 (21, format!("{}{}", n.nome, n.assinatura))
             } else {
@@ -1297,7 +1317,7 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
         vistos.insert(m.to_string());
     }
     for pl in PALAVRAS {
-        if vistos.insert(pl.to_string()) {
+        if vistos.insert(pl.to_string()) && letras_em_ordem(pl, digitado) {
             v.push(c::ordenado(item(pl, 14, None, None), c::PALAVRA, 0));
         }
     }
@@ -1305,7 +1325,6 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     // só o que pode combinar com o que já foi digitado (as letras em ordem):
     // num projeto grande a lista inteira tem milhares de nomes, e o editor
     // filtra o resto sozinho conforme a palavra cresce
-    let digitado = &texto[palavra..pos];
     if !digitado.is_empty() {
         v.retain(|j| {
             let r = j
@@ -1318,8 +1337,19 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     }
     let esperado = c::tipo_esperado(s, doc, p, est, palavra, palavra_e);
     c::pelo_tipo(&mut v, esperado.as_deref());
-    c::fora_do_nivel(&mut v, c::nivel_de(estado(doc)), c::Onde::Nome);
-    resposta_lista(v)
+    let nivel = c::nivel_de(estado(doc));
+    c::fora_do_nivel(&mut v, nivel, c::Onde::Nome);
+    let r = resposta_lista(v);
+    match nivel {
+        Some(n) => r.com(
+            "gandr",
+            Json::objeto().com(
+                "foraDoNivel",
+                Json::Lista(c::nomes_fora_do_nivel(n, PALAVRAS)),
+            ),
+        ),
+        None => r,
+    }
 }
 
 fn completar_membro(
