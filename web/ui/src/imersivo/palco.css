@@ -58,7 +58,7 @@
 .palco-botao { width: 46px; height: 46px; border: 0; border-radius: 14px; background: none; }
 .palco-botao:hover { background: color-mix(in srgb, var(--tinta) 9%, transparent); }
 .palco .palco-tocar { width: 66px; height: 50px; border: 0; border-radius: 16px; background: #15804f; color: #fff; }
-.palco-tocar:hover { filter: brightness(1.08); }
+.palco .palco-tocar:hover { background: #12693f; }
 
 .palco-linha { position: relative; height: 44px; display: flex; align-items: center; }
 .palco-tempo { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; position: relative; cursor: pointer; }
