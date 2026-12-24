@@ -20,18 +20,25 @@ export type Medir = (s: string, tam: number, peso: number) => number;
 const FONTES = { m: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace", o: "Onest, system-ui, -apple-system, 'Segoe UI', sans-serif" };
 const ALINHA = { e: 'left', c: 'center', d: 'right' } as const;
 
+/** Espera a letra da cena. Sem ela (outra página, sem internet), a cena usa a letra que houver. */
+export const esperarLetras = (): Promise<unknown> => Promise.all(["520 20px Onest", "500 20px 'JetBrains Mono Variable'"].map((f) => document.fonts?.load(f))).catch(() => null);
+
 export function medidor(ctx: CanvasRenderingContext2D): Medir {
-  const guardadas = new Map<string, number>();
+  let guardadas = new Map<string, number>();
+  // o que foi medido antes de a letra chegar não vale
+  void esperarLetras().then(() => (guardadas = new Map()));
   return (s, tam, peso) => {
-    const k = `${peso}|${s}`;
+    // no tamanho em que vai ser escrito: em letra pequena, alguns navegadores arredondam a largura de cada uma
+    const k = `${peso}|${tam.toFixed(1)}|${s}`;
     let v = guardadas.get(k);
     if (v === undefined) {
-      ctx.font = `${peso} 100px ${FONTES.o}`;
-      aperto(ctx, peso, 100);
-      v = ctx.measureText(s).width / 100;
+      ctx.font = `${peso} ${tam}px ${FONTES.o}`;
+      aperto(ctx, peso, tam);
+      v = ctx.measureText(s).width;
+      if (guardadas.size > 3000) guardadas = new Map();
       guardadas.set(k, v);
     }
-    return v * tam;
+    return v;
   };
 }
 

@@ -52,6 +52,28 @@ function encostados(tracos) {
   return null;
 }
 
+/** Um texto parado na cena que sai da tela, tem outro em cima ou some atrás de uma peça pintada depois dele. */
+function cortado(tracos, tela) {
+  const vistos = [];
+  for (const t of tracos) {
+    if (t.o === 'txt') {
+      if (t.a < 0.3 || !t.s.trim()) continue;
+      const w = t.f === 'm' ? t.s.length * t.t * 0.6 : medir(t.s, t.t);
+      const c = { s: t.s, x: t.x - (t.al === 'c' ? w / 2 : t.al === 'd' ? w : 0), w, y: t.y - t.t * 0.72, h: t.t * 0.72 };
+      if (c.x < -2 || c.x + c.w > tela.w + 2 || c.y < 0 || c.y + c.h > tela.h - tela.controles) return ['fora da tela', c];
+      const b = vistos.find((b) => c.x < b.x + b.w - 2 && b.x < c.x + c.w - 2 && c.y < b.y + b.h - 1 && b.y < c.y + c.h - 1);
+      if (b) return ['um em cima do outro', c, b];
+      vistos.push(c);
+    } else if (t.o === 'ret' || t.o === 'cir') {
+      if (!t.c || t.tr || t.a < 0.3) continue;
+      const q = t.o === 'ret' ? t : { x: t.x - t.r, y: t.y - t.r, w: 2 * t.r, h: 2 * t.r };
+      const b = vistos.find((b) => q.x < b.x + b.w - 2 && b.x < q.x + q.w - 2 && q.y < b.y + b.h - 1 && b.y < q.y + q.h - 1);
+      if (b) return ['atrás de uma peça', b, q];
+    }
+  }
+  return null;
+}
+
 /** Passa a execução inteira (ou `trechos` pedaços dela) pela cena, nas duas telas. `noFim` confere o último acontecimento. */
 async function assistir(nome, codigo, entrada, trechos, noFim) {
   const r = gandr.viagemGravar({ principal: 'programa.gandr', arquivos: { 'programa.gandr': codigo } }, entrada, 0, 7);
@@ -82,8 +104,11 @@ async function assistir(nome, codigo, entrada, trechos, noFim) {
           const t = m.quadro(arranjo, e, u, linhas(e.arquivo)[e.linha - 1] ?? '', { tema: m.TEMAS.escuro, tela, medir });
           if (quebrado(t)) confere(false, `${nome} (${onde}): número quebrado no acontecimento ${i}, em ${u}`, e.frase);
           const par = encostados(t);
-          const apagado = u === 1 && t.find((x) => x.o === 'txt' && x.f === 'm' && x.w === 700 && x.a < 0.5);
+          // (numa cena maior que a tela, os que estão fora dela não contam)
+          const apagado = u === 1 && !arranjo.camera(e.de).passeia && !arranjo.camera(e.para).passeia && t.find((x) => x.o === 'txt' && x.f === 'm' && x.w === 700 && x.a < 0.5);
           if (apagado) confere(false, `${nome} (${onde}): o nome ${apagado.s} ficou escondido no acontecimento ${i}`, e.frase);
+          const corte = u === 1 && cortado(t, tela);
+          if (corte) confere(false, `${nome} (${onde}): texto cortado no acontecimento ${i}`, [e.frase, ...corte]);
           if (par) confere(false, `${nome} (${onde}): dois nomes um em cima do outro no acontecimento ${i}, em ${u}`, [e.frase, par]);
         }
         if (!arranjo.atores(e.para).size) vazia ??= [i, e.tipo, e.frase];
@@ -127,6 +152,21 @@ escreva(contador);
   confere(de('2')?.verde === 1 && de('3')?.uso === 1 && de('1')?.usado === 1, 'grafo: acende o 2, aponta o 3 e o 1 fica marcado', atores.filter(([, a]) => a.forma === 'disco').map(([k, a]) => [k, a.verde, a.uso, a.usado]));
   confere(atores.some(([k, a]) => a.forma === 'aresta' && a.verde === 1 && /2.*>.*3|3.*>.*2/.test(k)), 'grafo: a ligação entre o 2 e o 3 acende');
   confere(atores.some(([k]) => /^vertice:\d+:bairro$/.test(k)) && !atores.some(([k]) => /^vertice:\d+:contador$/.test(k)), 'grafo: um contador não é tomado por vértice');
+}
+
+// o que a última linha do programa muda aparece no quadro final
+for (const [nome, codigo, espera] of [
+  ['vetor', 'var notas = [5, 6, 7];\nnotas[1] = 42;\n', '42'],
+  ['variável', 'var total = 5;\ntotal = total + 32;\n', '37'],
+  ['objeto', 'classe Conta {\n    publico saldo: inteiro = 10;\n    publico depositar(x: inteiro) { isto.saldo = isto.saldo + x; }\n}\nvar ana = novo Conta();\nana.depositar(33);\n', '43'],
+  ['lista ligada', 'classe No {\n    publico valor: inteiro;\n    publico proximo: No? = nulo;\n    construtor(valor: inteiro) { isto.valor = valor; }\n}\nvar inicio = novo No(3);\ninicio.proximo = novo No(58);\n', '58'],
+  ['fila', 'importar { Fila } de estruturas;\nvar gente = novo Fila<inteiro>();\ngente.enfileirar(61);\n', '61'],
+]) {
+  const r = await assistir(`fim: ${nome}`, codigo, '', 1, (onde, arranjo, fim) => {
+    const naTela = [...arranjo.atores(fim.para).values()].map((a) => a.texto);
+    confere(naTela.some((t) => t?.includes(espera)), `fim (${onde}): a última linha muda ${nome}, e o quadro final mostra ${espera}`, naTela);
+  });
+  confere(r.compilou, `fim: ${nome} compila`, r.diagnosticos);
 }
 
 const dir = join(web, 'testes/imersivo');

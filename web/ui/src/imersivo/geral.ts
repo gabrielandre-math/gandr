@@ -4,7 +4,7 @@
 // as peças no lugar; vetor, tupla, conjunto e dicionário são casas; e os
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
-import { fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 import { resumo } from '../paineis/usosDaGrade';
@@ -38,6 +38,10 @@ interface Tamanhos {
   nomes: Map<number, number>;
   /** O texto mais comprido de cada variável que se lê letra por letra, e os índices na mesma letra. */
   textos: Map<string, [number, number]>;
+  /** As letras do nome mais comprido que anda pelas linhas de uma tabela. */
+  linha: Map<number, number>;
+  /** As letras do nome da estrutura. */
+  titulo: Map<number, number>;
 }
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
@@ -69,7 +73,7 @@ function emLetras(p: Passo) {
 }
 
 function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), cena: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), cena: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), titulo: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const vistos = new Set<unknown>();
   for (const p of passos) {
@@ -79,11 +83,13 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
     }
     for (const d of p.desenhos) {
       if (!t.ordem.has(d.id)) t.ordem.set(d.id, t.ordem.size);
+      maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
         const c = t.cena.get(d.id) || [0, 0];
         t.cena.set(d.id, [Math.max(c[0], d.cena.largura), Math.max(c[1], d.cena.altura)]);
         continue;
       }
+      for (const a of d.apontados ?? []) if (a.eixo === 0) maior(t.linha, d.id, a.nome.length);
       const ids = d.forma === 'matriz' ? d.grade! : [d.id];
       for (const id of ids) {
         const o = p.montao[String(id)];
@@ -132,9 +138,11 @@ function janela(d: Desenho, eixo: 0 | 1, total: number, cabem: number): [number,
 
 const nota = (m: Atores, chave: string, texto: string, x: number, y: number, anc: Ator['anc'] = 'c') => m.set(chave, novo({ forma: 'texto', x, y, texto, tam: 20, mono: false, apagado: 0.45, anc }));
 
-/** O nome da estrutura, como está no código. */
-function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 'e') {
-  const t = d.rotulo ? cortar(d.rotulo, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, '');
+const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+/** O nome da estrutura, como está no código. `W` é a largura do que fica embaixo: um nome mais largo do que isso fica no meio. */
+function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 'e', W = Infinity) {
+  const t = textoDoTitulo(d);
+  if (larguraDe(t.length, 25) > W) [x, anc] = [x + W / 2, 'c'];
   m.set(`bloco:${d.id}`, novo({ forma: 'texto', x, y, anc, texto: t, tam: 25, peso: 600, apagado: 0.2 }));
 }
 
@@ -154,10 +162,10 @@ function blocoDeCasas(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanho
   const W = Math.min(cabem || 1, naLinha) * (w + VAO) - VAO;
   const H = 44 + linhas * passoY + (cortada ? 34 : 0) ;
   return {
-    w: Math.max(W, 180),
+    w: Math.max(W, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
     h: H,
     por(m, x, y) {
-      titulo(m, d, x - W / 2, y - H / 2 + 12);
+      titulo(m, d, x - W / 2, y - H / 2 + 12, 'e', W);
       const topo = y - H / 2 + 44 + CASA / 2;
       const x0 = x - W / 2 + w / 2;
       const usadas = new Set((d.marcas?.passadas || []).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b, ate) - Math.max(a, de) + 1) }, (_, i) => Math.max(a, de) + i)));
@@ -218,10 +226,10 @@ function blocoDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanho
   const W = colunas * passoX - 40;
   const H = 44 + linhas * passoY + (maximo > cabem ? 34 : 0);
   return {
-    w: Math.max(W, 180),
+    w: Math.max(W, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
     h: H,
     por(m, x, y) {
-      titulo(m, d, x - W / 2, y - H / 2 + 12);
+      titulo(m, d, x - W / 2, y - H / 2 + 12, 'e', W);
       for (let k = de; k < ate; k++) {
         const x0 = x - W / 2 + Math.floor((k - de) / linhas) * passoX;
         const cy = y - H / 2 + 44 + h / 2 + ((k - de) % linhas) * passoY;
@@ -245,13 +253,15 @@ function blocoDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanh
   const [l0, l1] = janela(d, 0, linhasDela.length, estreita ? 9 : 10);
   const [c0, c1] = janela(d, 1, colunas, cabemC);
   const [passoX, passoY] = [w + VAO, 64 + VAO];
-  const [W, H] = [(c1 - c0) * passoX + 90, 44 + 76 + (l1 - l0) * passoY + (l1 - l0 < linhasDela.length || c1 - c0 < colunas ? 34 : 0)];
+  // o nome do índice da linha fica à esquerda do número dela
+  const margem = 54 + larguraDe(Math.max(2, t.linha.get(d.id) ?? 0), 26);
+  const [W, H] = [(c1 - c0) * passoX + margem, 44 + 76 + (l1 - l0) * passoY + (l1 - l0 < linhasDela.length || c1 - c0 < colunas ? 34 : 0)];
   return {
     w: W,
     h: H,
     por(m, x, y) {
-      titulo(m, d, x - W / 2 + 90, y - H / 2 + 12);
-      const x0 = x - W / 2 + 90 + w / 2;
+      titulo(m, d, x - W / 2 + margem, y - H / 2 + 12);
+      const x0 = x - W / 2 + margem + w / 2;
       const y0 = y - H / 2 + 44 + 76 + 32;
       const [i, j] = [0, 1].map((eixo) => d.apontados?.find((a) => a.eixo === eixo));
       const usada = (l: number, c: number) => !!d.marcas?.passadas.some((t) => t[0] === l && c >= t[1] && c <= t[2]);
@@ -259,7 +269,7 @@ function blocoDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanh
         const cy = y0 + (l - l0) * passoY;
         const aqui = i?.valor === l;
         m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: x0 - w / 2 - 26, y: cy, texto: String(l), tam: aqui ? 25 : 20, apagado: aqui ? 0 : 0.6 }));
-        if (aqui) m.set(`indice:${d.id}:${i!.nome}`, novo({ forma: 'texto', x: x0 - w / 2 - 62, y: cy, texto: i!.nome, tam: 26, peso: 700 }));
+        if (aqui) m.set(`indice:${d.id}:${i!.nome}`, novo({ forma: 'texto', x: x0 - w / 2 - 46, y: cy, anc: 'd', texto: i!.nome, tam: 26, peso: 700 }));
         for (let c = c0; c < Math.min(c1, linhasDela[l].length); c++)
           m.set(`casa:${d.id}:${l}:${c}`, novo({ x: x0 + (c - c0) * passoX, y: cy, w, h: 64, esp: 24, texto: cortar(naCasa(linhasDela[l][c], p), cabe), tam: 28, apagado: linhasDela[l][c].texto === 'falso' && linhasDela[l][c].tipo === 'lógico' ? 0.5 : 0, usado: usada(l, c) ? 1 : 0, z: aqui && j?.valor === c ? -12 : 0 }));
       }
@@ -289,7 +299,7 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
   const entra: [number, number] = pilha ? [0, -150] : fila ? [150, 0] : [0, -60];
   const sai: [number, number] = pilha ? [0, -150] : fila ? [-150, 0] : [0, -60];
   return {
-    w: Math.max(w, 180),
+    w: Math.max(w, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
     h: h + 34,
     por(m, x, y) {
       const x0 = fila ? x - w / 2 : x - (c.largura * K) / 2;
@@ -303,7 +313,11 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
       // o caminho que a linha fez pela estrutura
       const noCaminho = (p: Peca) => (d.forma !== 'grafo' && p.uso === 'passada' ? { usado: 1 } : {});
       // que variáveis estão neste vértice
-      const nomesEm = (p: Peca, cx: number, alto: number) => g?.agora.filter((a) => a.em === p.chave).forEach((a, k) => m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: alto - 22 - k * 27, texto: a.nome, tam: 23, peso: 700, camada: 2, tapa: 1 })));
+      const nomesEm = (p: Peca, cx: number, cy: number, rx: number, ry: number) =>
+        g?.agora.filter((a) => a.em === p.chave).forEach((a) => {
+          const lugares: Ator['lugares'] = [[cx, cy - ry - 22, 'c'], [cx + rx + 14, cy, 'e'], [cx - rx - 14, cy, 'd'], [cx, cy + ry + 34, 'c'], [cx, cy - ry - 49, 'c'], [cx + rx + 14, cy + 27, 'e'], [cx - rx - 14, cy + 27, 'd'], [cx, cy + ry + 61, 'c'], [cx, cy - ry - 76, 'c']];
+          m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: lugares[0][1], texto: a.nome, tam: 23, peso: 700, camada: 2, tapa: 1, lugares }));
+        });
       c.pecas.forEach((p: Peca, i) => {
         const chave = `cena:${d.id}:${p.chave || `p${i}`}`;
         if (p.tipo === 'linha') {
@@ -313,7 +327,7 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
           const [cx, cy] = em(p.cx || 0, p.cy || 0);
           const r = (p.r || 17) * K;
           m.set(chave, novo({ forma: 'disco', x: cx, y: cy, w: r * 2, h: r * 2, esp: 26, texto: p.texto || '', tam: Math.min(31, (r * 1.75) / Math.max(1, (p.texto || '').length * 0.6)), cor: p.cor === 'vermelho' ? '#c4463d' : p.cor === 'preto' ? '#3b3934' : '', entra, ...noCaminho(p), ...noGrafo(g, d, p.chave) }));
-          nomesEm(p, cx, cy - r);
+          nomesEm(p, cx, cy, r, r);
         } else if (p.tipo === 'texto') {
           const [tx, ty] = em(p.x || 0, p.y || 0);
           m.set(chave, novo({ forma: 'texto', x: tx, y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : 0.45, anc: ANCORA[p.ancora || ''] ?? 'e' }));
@@ -327,7 +341,7 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
           else {
             const livre = p.papel === 'livre';
             m.set(chave, novo({ ...base, esp: livre ? 0 : 28, oco: livre ? 1 : 0, apagado: livre ? 0.3 : 0, r: 6, texto: p.texto || '', tam: Math.min(30, (bw * 0.86) / Math.max(1, (p.texto || '').length * 0.6)), entra, sai, ...noCaminho(p), ...noGrafo(g, d, p.chave) }));
-            nomesEm(p, base.x, by);
+            nomesEm(p, base.x, base.y, bw / 2, bh / 2);
           }
         }
       });
@@ -371,12 +385,18 @@ export function arrumarObjetos(passos: Passo[], estreita: boolean, limite = 40):
   let mais = -1;
   const todos = new Map<number, Passo>();
   const depois = new Map<number, Passo>();
+  const letras = new Map<number, number>();
+  const vistos = new Set<unknown>();
   for (const p of passos) {
     const ids = soltosDe(p);
     if (!ids.length) continue;
     for (const id of ids) {
       if (!todos.has(id)) todos.set(id, p);
       depois.set(id, p);
+      const o = p.montao[String(id)];
+      if (vistos.has(o)) continue;
+      vistos.add(o);
+      letras.set(id, Math.max(letras.get(id) ?? 0, ...camposSimples(p, id).slice(0, CAMPOS).map(([n, v]) => n.length + Math.min(16, (v.texto || '').length) + 3)));
     }
     const quem = new Set(ids);
     const n = ids.reduce((s, id) => s + ligacoes(p, id, quem).length, 0) * 100 + ids.length;
@@ -393,7 +413,7 @@ export function arrumarObjetos(passos: Passo[], estreita: boolean, limite = 40):
     const s = camposSimples(de, id).filter(([, v]) => v.tipo !== 'nulo');
     const mesma = filhosDe(de, id).length > 0;
     if (s.length <= 1 && mesma) return { w: Math.max(84, larguraDe((s[0]?.[1].texto || '').length, 32) + 36), h: 84, no: true };
-    const largo = Math.max((de.montao[String(id)].classe || '').length + 2, ...camposSimples(de, id).slice(0, CAMPOS).map(([n, v]) => n.length + Math.min(16, (v.texto || '').length) + 3));
+    const largo = Math.max((de.montao[String(id)].classe || '').length + 2, letras.get(id) ?? 0);
     return { w: Math.max(190, larguraDe(largo, 24) + 40), h: 58 + Math.min(CAMPOS, camposSimples(de, id).length) * 38, no: false };
   };
   const tam = new Map(usados.map((id) => [id, caixa(id)]));
@@ -404,6 +424,8 @@ export function arrumarObjetos(passos: Passo[], estreita: boolean, limite = 40):
   const raizes = [...usados.filter((id) => !entram.get(id)), ...usados];
   let base = 0;
   let largura = 0;
+  /** O último da linha de objetos sem ligação, enquanto ela é a de baixo. */
+  let vizinho: number | null = null;
   const maximo = estreita ? 600 : 1500;
   // numa tela em pé, o que é ligado e não é árvore desce em vez de quebrar a linha
   const emPe = estreita && usados.some((id) => saem.get(id)!.length) && !usados.some((id) => new Set(saem.get(id)).size > 1 && !saem.get(id)!.some((f) => saem.get(f)?.includes(id)));
@@ -429,6 +451,7 @@ export function arrumarObjetos(passos: Passo[], estreita: boolean, limite = 40):
       por(r, 0);
       largura = Math.max(largura, folha - vaoX);
       base = Math.max(...fila.map((id) => onde.get(id)!.y + tam.get(id)!.h / 2)) + 50;
+      vizinho = null;
       continue;
     }
     const cols: number[][] = [];
@@ -449,6 +472,7 @@ export function arrumarObjetos(passos: Passo[], estreita: boolean, limite = 40):
         cy += alto + 58;
       }
       base = cy;
+      vizinho = null;
       continue;
     }
     let [x, y, alto] = [0, base, 0];
@@ -468,20 +492,17 @@ export function arrumarObjetos(passos: Passo[], estreita: boolean, limite = 40):
     }
     base = y + alto;
     // grupos de uma coisa só ficam lado a lado
-    if (fila.length === 1) {
+    const o = fila.length === 1 && vizinho !== null ? onde.get(vizinho)! : null;
+    if (o) {
       const t = tam.get(r)!;
-      const vizinho = [...onde.entries()].filter(([id, o]) => id !== r && o.w && !(saem.get(id) || []).length && !entram.get(id)).pop();
-      if (vizinho) {
-        const [, o] = vizinho;
-        const nx = o.x + o.w / 2 + 46 + t.w / 2;
-        if (nx + t.w / 2 <= maximo) {
-          base = y;
-          onde.set(r, { ...t, x: nx, y: o.y - o.h / 2 + t.h / 2 });
-          largura = Math.max(largura, nx + t.w / 2);
-          base = Math.max(base, o.y - o.h / 2 + t.h + 26);
-        }
+      const nx = o.x + o.w / 2 + 46 + t.w / 2;
+      if (nx + t.w / 2 <= maximo) {
+        onde.set(r, { ...t, x: nx, y: o.y - o.h / 2 + t.h / 2 });
+        largura = Math.max(largura, nx + t.w / 2);
+        base = Math.max(y, o.y - o.h / 2 + t.h + 66);
       }
     }
+    vizinho = fila.length === 1 ? r : null;
   }
   const h = Math.max(...[...onde.values()].map((o) => o.y + o.h / 2)) + 14;
   for (const o of onde.values()) [o.x, o.y] = [o.x - largura / 2, o.y - h / 2];
@@ -536,7 +557,12 @@ function blocoDeObjetos(e: Estado, o: Objetos, ultimo: Passo): Bloco {
         // quem aponta para ele, um nome em cima do outro
         const quemAponta = nomes.get(id) || [];
         if (o.emPe) quemAponta.forEach((n, i) => m.set(`nome:${n}`, novo({ forma: 'texto', x: cx - l.w / 2 - 14, y: cy + (i - (quemAponta.length - 1) / 2) * 29, anc: 'd', texto: n, tam: 25, peso: 700, camada: 2.1 })));
-        else quemAponta.forEach((n, i) => m.set(`nome:${n}`, novo({ forma: 'texto', x: cx, y: cy - l.h / 2 - 24 - i * 29, texto: n, tam: 25, peso: 700, camada: 2, tapa: 1 })));
+        else
+          quemAponta.forEach((n) => {
+            const [topo, lado] = [cy - l.h / 2 - 24, l.w / 2 + 16];
+            const lugares: Ator['lugares'] = [[cx, topo, 'c'], [cx, topo - 29, 'c'], [cx + lado, cy, 'e'], [cx - lado, cy, 'd'], [cx, cy + l.h / 2 + 30, 'c'], [cx + lado, cy + 29, 'e'], [cx - lado, cy + 29, 'd'], [cx, topo - 58, 'c']];
+            m.set(`nome:${n}`, novo({ forma: 'texto', x: cx, y: topo, texto: n, tam: 25, peso: 700, camada: 2, tapa: 1, lugares }));
+          });
         const la = { ...l, x: cx, y: cy };
         for (const [campo, v] of ligacoes(p, id, vivos)) {
           const b = o.onde.get(v.ref)!;
@@ -546,8 +572,12 @@ function blocoDeObjetos(e: Estado, o: Objetos, ultimo: Passo): Bloco {
           const pontos = v.ref === id ? curva(la, { ...la, x: la.x + 1 }, 60) : curva(la, lb, longe ? 74 : volta ? 15 : 0);
           m.set(`liga:${id}:${campo}`, novo({ forma: 'aresta', pontos, x: cx, y: cy, w: 3.4, seta: 1, apagado: andou.has(id) && andou.has(v.ref) ? 0 : 0.28, verde: andou.has(id) && andou.has(v.ref) ? 1 : 0, camada: -1 }));
           if (!l.no) {
-            const meio = pontos[4];
-            m.set(`rotulo:${id}:${campo}`, novo({ forma: 'texto', x: meio[0], y: meio[1] - 16, texto: campo, tam: 18, apagado: 0.45, camada: 1 }));
+            const lugares = [4, 3, 5, 2, 6].flatMap((k): NonNullable<Ator['lugares']> => {
+              const [px, py] = pontos[k];
+              return [[px, py - 16, 'c'], [px + 12, py, 'e'], [px - 12, py, 'd'], [px, py + 16, 'c']];
+            });
+            for (const longe of [58, 100, 150]) lugares.push([pontos[4][0] + longe, pontos[4][1], 'e'], [pontos[4][0] - longe, pontos[4][1], 'd']);
+            m.set(`rotulo:${id}:${campo}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], texto: campo, tam: 18, apagado: 0.45, camada: 1, lugares }));
           }
         }
       }
@@ -699,10 +729,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const deLado = 340;
   const espaco = { linha: { w: 0, h: 0 }, coluna: { w: 0, h: 0 } };
   const ordem = new Map<string, number>();
+  /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
+  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])));
   for (const p of passos) {
     for (const v of variaveisDe(p)) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
+    const noVertice = nosVertices(p);
     const daAnonima = nomesDaAnonima(p);
-    const cs = caixasDe(p, undefined, objetos, ordem).filter((c) => !daAnonima.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO_DE_CAIXAS);
+    const cs = caixasDe(p, undefined, objetos, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO_DE_CAIXAS);
     for (const [q, m] of [['linha', maximo], ['coluna', deLado]] as const) {
       const { w, h } = emLinhas(cs, m);
       espaco[q] = { w: Math.max(espaco[q].w, w), h: Math.max(espaco[q].h, h) };
@@ -710,14 +743,18 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   }
   const temObjetos = (p: Passo) => !!objetos && soltosDe(p).some((id) => objetos.onde.has(id));
   const blocoDe = (d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>): Bloco => (d.cena ? blocoDaCena(d, t, estreita, grafos.get(e.passo.passo)?.get(d.id)) : d.forma === 'matriz' ? blocoDeTabela(d, e, t, estreita) : e.passo.montao[String(d.id)]?.entradas ? blocoDePares(d, e, t, estreita) : blocoDeCasas(d, e, t, estreita));
-  const vazio = !espaco.linha.w;
   const [VX, VY] = [64, 40];
   /** A faixa da conta, em cima de tudo. */
-  const MESA = 146;
+  const MESA = estreita ? 132 : 146;
   /** Os blocos em linhas, na divisão que deixa tudo maior na tela. */
   const repartir = (blocos: Bloco[], recolhidas: Recolhida[], cs: CaixaDeVariavel[]) => {
-    const partir = (larg: number, ladoALado: boolean) => {
-      const todos = ladoALado && !vazio ? [...blocos, blocoDeVariaveis(cs, deLado, espaco.coluna)] : blocos;
+    const vazio = !espaco.linha.w && !cs.length;
+    const lugar = (q: 'linha' | 'coluna', m: number) => {
+      const { w, h } = emLinhas(cs.slice(0, MAXIMO_DE_CAIXAS), m);
+      return { w: Math.max(espaco[q].w, w), h: Math.max(espaco[q].h, h) };
+    };
+    const partir = (larg: number, ladoALado: boolean, blocos: Bloco[], menos: number) => {
+      const todos = ladoALado && !vazio ? [...blocos, blocoDeVariaveis(cs, deLado, lugar('coluna', deLado))] : blocos;
       const linhas: Bloco[][] = [];
       let w = 0;
       for (const b of todos) {
@@ -729,14 +766,20 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         w += b.w + VX;
       }
       if (recolhidas.length) linhas.push([blocoDeRecolhidas(recolhidas, estreita ? 780 : 1300)]);
-      if (!ladoALado && !vazio) linhas.push([blocoDeVariaveis(cs, maximo, espaco.linha)]);
+      if (!ladoALado && !vazio) linhas.push([blocoDeVariaveis(cs, maximo, lugar('linha', maximo))]);
       const W = Math.max(200, ...linhas.map((l) => l.reduce((s, b) => s + b.w + VX, -VX)));
       const H = linhas.reduce((s, l) => s + Math.max(...l.map((b) => b.h)) + VY, -VY);
-      return { linhas, W, H, zoom: Math.min(vista.w / (W + (estreita ? 36 : 110)), vista.h / (H + MESA + 16)) };
+      return { linhas, W, H, zoom: menos * Math.min(vista.w / (W + (estreita ? 36 : 110)), vista.h / (H + MESA + 16)) };
     };
-    const larguras = vista.emPe ? [1] : [Infinity, ...blocos.map((_, i) => blocos.slice(0, i + 1).reduce((s, b) => s + b.w + VX, 1)), ...blocos.map((b) => b.w + 1)];
-    // embaixo é o lugar de sempre; ao lado, só quando a cena fica bem maior
-    return larguras.flatMap((l) => (blocos.length && !estreita ? [partir(l, false), { ...partir(l, true), menos: 0.92 }] : [partir(l, false)])).sort((a, b) => b.zoom * ('menos' in b ? 0.92 : 1) - a.zoom * ('menos' in a ? 0.92 : 1))[0];
+    // na ordem em que o programa criou; outra ordem (as altas juntas) ou as variáveis do lado, só quando a cena fica bem maior
+    const altas = [...blocos].sort((a, b) => b.h - a.h);
+    const ordens: [Bloco[], number][] = altas.every((b, i) => b === blocos[i]) ? [[blocos, 1]] : [[blocos, 1], [altas, 0.9]];
+    return ordens
+      .flatMap(([bs, menos]) => {
+        const larguras = vista.emPe ? [1] : [Infinity, ...bs.map((_, i) => bs.slice(0, i + 1).reduce((s, b) => s + b.w + VX, 1)), ...bs.map((b) => b.w + 1)];
+        return larguras.flatMap((l) => (bs.length && !estreita ? [partir(l, false, bs, menos), partir(l, true, bs, menos * 0.92)] : [partir(l, false, bs, menos)]));
+      })
+      .sort((a, b) => b.zoom - a.zoom)[0];
   };
 
   /** De cada passo, as estruturas que ficam grandes. As outras viram uma linha com o nome e os valores. */
@@ -814,7 +857,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (tem) blocos.push(blocoDeObjetos(e, objetos!, ultimo));
     else if (temObjetos(p)) recolhidas.push({ id: 'objetos', nome: 'objetos', texto: num(soltosDe(p).length) });
     const daAnonima = nomesDaAnonima(p);
-    const caixas = caixasDe(p, e.troca?.nome, objetos, ordem).filter((c) => !vista.semCaixa?.includes(c.nome));
+    const noVertice = nosVertices(p, quais);
+    const caixas = caixasDe(p, e.troca?.nome, objetos, ordem).filter((c) => !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const cs = caixas.filter((c) => !daAnonima.has(c.nome));
     if (cs.length < caixas.length) blocos.push(blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo));
     const melhor = repartir(blocos, recolhidas, cs);
@@ -855,6 +899,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       cabem.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: 0, y: -melhor.H / 2 - 34 - (cabem.length - i) * 40, texto: cortar(l, estreita ? 34 : 70), tam: 28, peso: 500 })));
       if (cabem.length) nota(m, 'saida', ls.length > 3 ? `as últimas linhas da saída, de ${num(ls.length)}` : 'a saída do programa', 0, -melhor.H / 2 - 38 - (cabem.length + 1) * 40);
     }
+    acomodarNomes(m);
     guardados.set(e, (g = { m, w: melhor.W, h: melhor.H, blocos: lugares }));
     return g;
   };
@@ -879,7 +924,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const y = -alto(e) / 2;
       const zoom = Math.min(vista.w / w, vista.h / h);
       const legivel = estreita ? 0.38 : 0.44;
-      const a = focoDe(e);
+      // sem nada em uso numa cena grande, a câmera mostra o começo dela
+      const a = focoDe(e) ?? [...g.m.values()].find((x) => x.forma !== 'aresta' && x.forma !== 'moldura');
       if (zoom >= legivel || !a || e.fim) return { x: 0, y, z: 0, w, h };
       // não cabe com letra legível: a câmera chega no que está em uso
       const [vw, vh] = [vista.w / legivel, vista.h / legivel];

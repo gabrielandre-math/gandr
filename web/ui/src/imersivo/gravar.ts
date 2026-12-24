@@ -162,31 +162,37 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       let resto: Conta[] = [];
       let de = inicio;
       let valores = 0;
+      let depois: Passo | undefined;
       while (de < g.total && passos.length < POR_TRECHO && valores < VALORES) {
         const j = await pedir(de, POR_PEDIDO);
-        valores += completar(j.passos);
-        for (const p of j.passos as Passo[]) {
-          if (resto.length) p.contas = [...resto, ...p.contas];
-          resto = [];
+        depois = j.depois;
+        const vieram: Passo[] = depois ? [...j.passos, depois] : j.passos;
+        valores += completar(vieram);
+        for (const p of vieram) {
+          if (p !== depois) {
+            if (resto.length) p.contas = [...resto, ...p.contas];
+            resto = [];
+          }
           p.letras = letras;
           p.usos = usos;
           p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
-          passos.push(p);
+          if (p !== depois) passos.push(p);
         }
         resto.push(...(j.resto || []), ...(j.fim || []));
         // muitos passos seguidos dentro da biblioteca: o trecho anda, mesmo sem cena
         if (j.ate <= de) break;
         de = j.ate;
       }
-      escolherFormas(passos, doAluno);
-      for (const p of passos) cobrirInternos(p, doAluno);
+      const todos = depois ? [...passos, depois] : passos;
+      escolherFormas(todos, doAluno);
+      for (const p of todos) cobrirInternos(p, doAluno);
       const acaba = de >= g.total;
       // o último passo de um trecho é também o primeiro do outro: a linha dele termina lá
       const ultimo = passos[passos.length - 1];
       const ate = !acaba && passos.length > 1 && ultimo ? ultimo.passo : de;
-      return { codigo, arquivos, saida: g.saida, passos, fim: resto, comeca: inicio === 0, acaba, erro: acaba ? g.erro : null, truncado: g.truncado, de: inicio, ate };
+      return { codigo, arquivos, saida: g.saida, passos, depois, fim: resto, comeca: inicio === 0, acaba, erro: acaba ? g.erro : null, truncado: g.truncado, de: inicio, ate };
     },
   };
 }

@@ -96,14 +96,15 @@ fn compartilhar(r: &mut Retrato, antes: &Retrato) {
 const ANTES_DA_JANELA: usize = 8;
 
 /// Como [`retratos_entre`], continuando a numeração dos objetos de
-/// `numeracao`; devolve também a numeração ao fim, para a próxima.
+/// `numeracao`; devolve também a numeração ao fim, para a próxima, e a
+/// memória depois da última linha, quando o programa chegou ao fim.
 fn retratos_numerados(
     p: &Projeto,
     r: &Reexecucao,
     de: usize,
     ate: usize,
     numeracao: Numeracao,
-) -> (Vec<(Span, Retrato)>, Numeracao) {
+) -> (Vec<(Span, Retrato)>, Numeracao, Option<Retrato>) {
     struct Janela {
         k: usize,
         de: usize,
@@ -151,6 +152,7 @@ fn retratos_numerados(
     let numeracao = Rc::new(RefCell::new(numeracao));
     let mut vm = r.maquina(p, Rc::new(RefCell::new(String::new())));
     let usos = Acompanha::novo(p, &mut vm);
+    let classes = usos.classes();
     vm.observador = Some(Box::new(Janela {
         k: 0,
         de,
@@ -160,14 +162,19 @@ fn retratos_numerados(
         alteracoes: r.alteracoes.clone(),
         usos,
     }));
-    let _ = crate::executar_projeto(&mut vm, p);
+    let acabou = crate::executar_projeto(&mut vm, p).is_ok();
     vm.observador = None;
+    let fim = acabou.then(|| {
+        let mut r = vm.retrato(&mut numeracao.borrow_mut());
+        r.classes = classes;
+        r
+    });
     drop(vm);
     let retratos = Rc::try_unwrap(retratos)
         .map(RefCell::into_inner)
         .unwrap_or_else(|rc| rc.borrow().clone());
     let numeracao = numeracao.borrow().continuar();
-    (retratos, numeracao)
+    (retratos, numeracao, fim)
 }
 
 /// Um pedaço da conta de uma linha.
@@ -422,6 +429,8 @@ pub struct Viagem<P: Deref<Target = Projeto>> {
     janela: usize,
     /// Retratos da última reexecução: o primeiro passo e os retratos.
     recentes: RefCell<(usize, Vec<Retrato>)>,
+    /// A memória no fim do programa, quando a última reexecução chegou lá.
+    fim: RefCell<Option<Retrato>>,
     /// O último passo pedido (para saber se a pessoa anda para a frente).
     ultimo: Cell<Option<usize>>,
     /// Os números dos objetos dados até agora, para que cada reexecução
@@ -546,6 +555,7 @@ pub fn gravar<P: Deref<Target = Projeto>>(p: P, entrada: &str, opcoes: &OpcoesVi
         retratos: std::mem::take(&mut d.retratos),
         janela: opcoes.janela.max(2),
         recentes: RefCell::new((0, Vec::new())),
+        fim: RefCell::new(None),
         ultimo: Cell::new(None),
         reexecucoes: Cell::new(0),
         numeracao: RefCell::new(d.numeracao.continuar()),
@@ -618,6 +628,22 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         self.retrato(k)
     }
 
+    /// A memória depois da última linha, quando o programa acabou sem erro.
+    /// Cada passo mostra a memória antes da linha dele, então só aqui aparece
+    /// o que a última linha mudou.
+    pub fn retrato_do_fim(&self) -> Option<Retrato> {
+        if self.truncado || self.erro.is_some() || self.marcos.is_empty() {
+            return None;
+        }
+        let k = self.marcos.len() - 1;
+        // junto com o último passo, na mesma execução, para o mesmo objeto
+        // ter o mesmo número nos dois
+        if self.da_janela(k).is_none() {
+            self.reexecutar(k.saturating_sub(self.janela * 3 / 4), k);
+        }
+        self.fim.borrow().clone()
+    }
+
     /// As contas do que rodou até o passo `k`: a da instrução do passo
     /// anterior e, quando uma função acabou de voltar, a da linha que a
     /// chamou (que só agora ficou completa).
@@ -677,9 +703,10 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
     fn reexecutar(&self, de: usize, k: usize) {
         let ate = (de + self.janela - 1).max(k).min(self.marcos.len() - 1);
         let numeracao = self.numeracao.borrow().continuar();
-        let (rs, numeracao) =
+        let (rs, numeracao, fim) =
             retratos_numerados(&self.projeto, &self.reexecucao, de, ate, numeracao);
         *self.numeracao.borrow_mut() = numeracao;
+        *self.fim.borrow_mut() = fim;
         self.reexecucoes.set(self.reexecucoes.get() + 1);
         *self.recentes.borrow_mut() = (de, rs.into_iter().map(|(_, r)| r).collect());
     }
