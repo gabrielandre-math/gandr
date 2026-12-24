@@ -240,6 +240,44 @@ para _ em 0..2 { fio.prender("d"); }
   confere(!falsas.length, 'fio: nenhuma frase sobre o desenho', falsas);
 }
 
+// quem aponta para uma casa, o trecho que ainda conta e as letras lidas
+{
+  const atoresDe = async (codigo, quem, onde = 'computador') => {
+    const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, '', 0, 7);
+    const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+    const arranjo = m.arranjar(m.passosComFim(trecho), m.vistaDe(TELAS[onde]));
+    return m.acontecimentos(trecho).filter(quem).map((e) => ({ e, atores: [...arranjo.atores(e.para)], arranjo }));
+  };
+  const nomes = (atores) => atores.filter(([k]) => k.startsWith('indice:')).map(([k]) => k.split(':').at(-1)).sort();
+  const soltas = (atores) => atores.filter(([k]) => k.startsWith('var:')).map(([k]) => k.slice(4));
+  const procurar = `funcao procurar(gavetas, chave) {
+    var de = 0;
+    var fora = tamanho(gavetas);
+    enquanto de < fora {
+        var m = (de + fora) / 2;
+        se gavetas[m] < chave { de = m + 1; } senao { fora = m; }
+    }
+    retorna de;
+}
+var movel = ["anil", "bege", "cinza", "preto", "verde"];
+escreva(procurar(movel, "vinho"));
+`;
+  const voltas = await atoresDe(procurar, (e) => e.linha === 4);
+  confere(voltas.length >= 3 && voltas.every((v) => ['de', 'fora'].every((n) => nomes(v.atores).includes(n) && !soltas(v.atores).includes(n))), 'limites: apontam em toda volta, sem virar caixa', voltas.map((v) => nomes(v.atores)));
+  const apagadas = (atores) => atores.filter(([k, a]) => k.startsWith('peca:') && a.apagado > 0.5).length;
+  confere(apagadas(voltas[0].atores) === 0 && voltas.some((v) => apagadas(v.atores) >= 3), 'limites: o que saiu do trecho fica apagado', voltas.map((v) => apagadas(v.atores)));
+
+  const letras = await atoresDe('var fruta = "uva";\nvar n = 0;\npara cada letra em fruta {\n    se letra == `v` { n += 1; }\n}\n', (e) => e.linha === 4);
+  confere(letras.length >= 3 && letras.every((v) => nomes(v.atores).includes('letra') && v.atores.filter(([k]) => k.startsWith('letra:fruta:')).length === 3), 'letras: o texto abre e a letra da volta aponta', letras.map((v) => v.atores.map(([k]) => k)));
+
+  const ultima = await atoresDe('funcao girar(copos, a, b) {\n    var mao = copos[a];\n    copos[a] = copos[b];\n    copos[b] = mao;\n}\nvar mesa = ["rum", "cha", "mel"];\ngirar(mesa, 0, 2);\n', (e) => e.linha === 4 && e.tipo !== 'volta');
+  confere(ultima.length > 0 && ultima.every((v) => nomes(v.atores).join() === 'a,b' && soltas(v.atores).join() === 'mao'), 'última linha da função: quem apontava continua apontando', ultima.map((v) => v.atores.map(([k]) => k)));
+
+  const [conta] = await atoresDe('classe Piso {\n    publico lajes = [[1, 2], [3, 4]];\n    publico olhar(k: inteiro) { se isto.lajes[k / 2][k % 2] == 2 { escreva("dois"); } }\n}\nvar sala = novo Piso();\nsala.olhar(1);\n', (e) => e.tipo === 'compara');
+  const meio = (e) => JSON.stringify(m.quadro(conta.arranjo, e, 0.4, '', { tema: m.TEMAS.escuro, tela: TELAS.computador, medir }));
+  confere(conta.e.usa?.length === 1 && meio(conta.e) !== meio({ ...conta.e, usa: [] }), 'conta: a casa de posição calculada foi lida e acende', conta.e.usa);
+}
+
 // o que a última linha do programa muda aparece no quadro final
 for (const [nome, codigo, espera] of [
   ['vetor', 'var notas = [5, 6, 7];\nnotas[1] = 42;\n', '42'],

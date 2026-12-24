@@ -71,12 +71,38 @@ impl Preso {
 struct Casas {
     preso: Preso,
     vez: Vec<u32>,
+    /// O mesmo, só com o que foi usado em cada altura da pilha: uma função
+    /// auxiliar não conta como passada de quem a chamou.
+    por_altura: Vec<Vec<u32>>,
 }
+
+/// Alturas da pilha com a conta própria; daí para cima, vale a de todas.
+const ALTURAS: usize = 8;
 
 #[derive(Debug)]
 struct Chaves {
     preso: Fraca,
     usos: Vec<(u32, Valor)>,
+}
+
+/// Uma casa que uma chamada mudou: enquanto a marca existe, a mudança vale.
+#[derive(Debug)]
+struct Escolha {
+    vez: u32,
+    /// Em que altura da pilha de chamadas ela foi feita.
+    fundo: usize,
+    /// O valor de antes, quando dá para comparar.
+    antes: Option<Valor>,
+}
+
+/// Um `para cada` que percorre um texto.
+#[derive(Debug)]
+struct Percorrido {
+    texto: Txt,
+    /// Quando começou.
+    vez: u32,
+    /// A letra da volta de agora.
+    letra: Option<usize>,
 }
 
 /// O caderno de leituras e escritas.
@@ -89,7 +115,15 @@ pub struct Usos {
     objetos: RefCell<MapaRapido<u64, u32>>,
     /// O texto que cada `para letra em t` aberto percorre, pelo endereço do
     /// iterador (que só guarda as letras, já separadas).
-    percorridos: RefCell<MapaRapido<usize, Txt>>,
+    percorridos: RefCell<MapaRapido<usize, Percorrido>>,
+    /// Guarda as casas mudadas e ainda não desfeitas: só quando o programa tem
+    /// uma recursão que volta atrás.
+    desfaz: Cell<bool>,
+    escolhas: RefCell<MapaRapido<usize, MapaRapido<usize, Escolha>>>,
+    /// Em que altura da pilha o programa está, e quando a última chamada de
+    /// cada altura começou.
+    fundo: Cell<usize>,
+    chamadas: RefCell<Vec<u32>>,
     do_passo: RefCell<Vec<Uso>>,
     /// O passo usou mais do que [`MAXIMO_DO_PASSO`].
     demais: Cell<bool>,
@@ -127,6 +161,18 @@ impl Usos {
         })
     }
 
+    /// Como [`Usos::casas_desde`], só com o que a chamada da altura `fundo`
+    /// usou ela mesma.
+    pub fn casas_na_altura(&self, vetor: usize, desde: u32, fundo: usize) -> Vec<usize> {
+        if fundo >= ALTURAS {
+            return self.casas_desde(vetor, desde);
+        }
+        let m = self.casas.borrow();
+        let desta = m.get(&vetor).and_then(|c| c.por_altura.get(fundo));
+        let vezes = desta.into_iter().flatten().enumerate();
+        vezes.filter(|(_, &v)| v > desde).map(|(i, _)| i).collect()
+    }
+
     /// As chaves do dicionário usadas depois da vez `desde` (com repetições).
     pub fn chaves_desde(&self, dicionario: usize, desde: u32) -> Vec<Valor> {
         self.chaves
@@ -152,6 +198,73 @@ impl Usos {
     /// As letras do texto usadas depois da vez `desde`.
     pub fn letras_desde(&self, texto: &Txt, desde: u32) -> Vec<usize> {
         self.casas_desde(Txt::endereco(texto), desde)
+    }
+
+    /// Liga as anotações do que uma recursão que volta atrás escolheu.
+    pub fn seguir_escolhas(&self) {
+        self.desfaz.set(true);
+    }
+
+    /// O programa está na altura `fundo` da pilha; `nova` se acabou de entrar.
+    pub fn na_altura(&self, fundo: usize, nova: bool) {
+        self.fundo.set(fundo);
+        if nova && self.desfaz.get() {
+            let vez = self.proxima();
+            let mut c = self.chamadas.borrow_mut();
+            if c.len() <= fundo {
+                c.resize(fundo + 1, 0);
+            }
+            c[fundo] = vez;
+        }
+    }
+
+    /// As casas mudadas depois da vez `desde` e ainda não desfeitas.
+    pub fn escolhidas_desde(&self, vetor: usize, desde: u32) -> Vec<usize> {
+        let m = self.escolhas.borrow();
+        let mut v: Vec<usize> = m
+            .get(&vetor)
+            .into_iter()
+            .flatten()
+            .filter(|(_, e)| e.vez > desde)
+            .map(|(k, _)| *k)
+            .collect();
+        v.sort_unstable();
+        v
+    }
+
+    /// A letra em que está o `para cada` que começou a percorrer o texto logo
+    /// depois da vez `desde`.
+    pub fn letra_da_volta(&self, texto: &Txt, desde: u32) -> Option<usize> {
+        let e = Txt::endereco(texto);
+        self.percorridos
+            .borrow()
+            .values()
+            .filter(|p| p.vez > desde && Txt::endereco(&p.texto) == e)
+            .min_by_key(|p| p.vez)?
+            .letra
+    }
+
+    /// Uma casa passa de `antes` para `novo`: é uma escolha, ou a volta atrás.
+    fn escolher(&self, vetor: usize, casa: usize, antes: &Valor, novo: &Valor) {
+        let (vez, fundo) = (self.vez.get(), self.fundo.get());
+        let mut m = self.escolhas.borrow_mut();
+        let casas = m.entry(vetor).or_default();
+        let Some(e) = casas.get_mut(&casa) else {
+            if !iguais(antes, novo) {
+                let antes = simples(antes).then(|| antes.clone());
+                casas.insert(casa, Escolha { vez, fundo, antes });
+            }
+            return;
+        };
+        let c = self.chamadas.borrow();
+        let comecou = |f: usize| c.get(f).copied().unwrap_or(0);
+        // a mesma chamada volta a mexer na casa depois de ter chamado outra
+        let voltou = e.fundo == fundo && comecou(fundo) < e.vez && comecou(fundo + 1) > e.vez;
+        if voltou || e.antes.as_ref().is_some_and(|a| iguais(a, novo)) {
+            casas.remove(&casa);
+        } else {
+            (e.vez, e.fundo) = (vez, fundo);
+        }
     }
 
     fn proxima(&self) -> u32 {
@@ -207,6 +320,7 @@ impl Usos {
                 Casas {
                     preso,
                     vez: Vec::new(),
+                    por_altura: Vec::new(),
                 },
             );
         }
@@ -215,6 +329,17 @@ impl Usos {
             c.vez.resize(casa + 1, 0);
         }
         c.vez[casa] = vez;
+        let fundo = self.fundo.get();
+        if fundo < ALTURAS {
+            if c.por_altura.len() <= fundo {
+                c.por_altura.resize_with(fundo + 1, Vec::new);
+            }
+            let desta = &mut c.por_altura[fundo];
+            if desta.len() <= casa {
+                desta.resize(casa + 1, 0);
+            }
+            desta[casa] = vez;
+        }
         true
     }
 
@@ -224,6 +349,7 @@ impl Usos {
         if let Some(e) = endereco_de(v) {
             if let Some(c) = self.casas.borrow_mut().get_mut(&e) {
                 c.vez.clear();
+                c.por_altura.clear();
             }
             self.do_passo
                 .borrow_mut()
@@ -298,14 +424,30 @@ impl Usos {
         }
     }
 
+    /// `v[i] = novo` ou `d[k] = novo` vai ser feito.
+    pub(crate) fn guardar(&self, c: &Valor, i: &Valor, novo: &Valor) {
+        self.indice(c, i, true);
+        if !self.desfaz.get() {
+            return;
+        }
+        if let (Valor::Vetor(v), Valor::Inteiro(k), Some(e)) = (c, i, endereco_de(c)) {
+            let v = v.borrow();
+            if let Some((k, antes)) = usize::try_from(*k).ok().and_then(|k| Some((k, v.get(k)?))) {
+                self.escolher(e, k, antes, novo);
+            }
+        }
+    }
+
     /// Um laço `para cada` começou a percorrer um texto (`None`: outra coisa).
     pub(crate) fn percorrer(&self, it: &Valor, texto: Option<Txt>) {
         let Valor::Iter(it) = it else { return };
         let e = Rc::as_ptr(it) as *const u8 as usize;
+        let vez = self.proxima();
         let mut m = self.percorridos.borrow_mut();
         match texto {
-            Some(t) => {
-                m.insert(e, t);
+            Some(texto) => {
+                let letra = None;
+                m.insert(e, Percorrido { texto, vez, letra });
             }
             None => {
                 m.remove(&e);
@@ -323,8 +465,9 @@ impl Usos {
             }
             Iterador::Lista(xs, i) if *i < xs.len() => {
                 let e = Rc::as_ptr(it) as *const u8 as usize;
-                if let Some(t) = self.percorridos.borrow().get(&e) {
-                    self.letra(t, *i);
+                if let Some(p) = self.percorridos.borrow_mut().get_mut(&e) {
+                    p.letra = Some(*i);
+                    self.letra(&p.texto, *i);
                 }
             }
             _ => {}
@@ -346,6 +489,11 @@ impl Usos {
                         if let (Some(i), Some(j)) = (posicao(1), posicao(2)) {
                             self.casa(alvo, i, true);
                             self.casa(alvo, j, true);
+                            if let (true, Some(e)) = (self.desfaz.get(), endereco_de(alvo)) {
+                                let v = v.borrow();
+                                self.escolher(e, i, &v[i], &v[j]);
+                                self.escolher(e, j, &v[j], &v[i]);
+                            }
                         }
                     }
                     "primeiro" if n > 0 => self.casa(alvo, 0, false),
@@ -388,6 +536,31 @@ impl Usos {
             }
         }
         v
+    }
+}
+
+/// Um valor que dá para comparar e guardar sem segurar nada do montão.
+fn simples(v: &Valor) -> bool {
+    matches!(
+        v,
+        Valor::Inteiro(_)
+            | Valor::Real(_)
+            | Valor::Logico(_)
+            | Valor::Caractere(_)
+            | Valor::Texto(_)
+            | Valor::Nulo
+    )
+}
+
+fn iguais(a: &Valor, b: &Valor) -> bool {
+    match (a, b) {
+        (Valor::Inteiro(x), Valor::Inteiro(y)) => x == y,
+        (Valor::Real(x), Valor::Real(y)) => x == y,
+        (Valor::Logico(x), Valor::Logico(y)) => x == y,
+        (Valor::Caractere(x), Valor::Caractere(y)) => x == y,
+        (Valor::Texto(x), Valor::Texto(y)) => **x == **y,
+        (Valor::Nulo, Valor::Nulo) => true,
+        _ => false,
     }
 }
 

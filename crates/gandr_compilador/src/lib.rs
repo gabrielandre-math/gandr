@@ -376,10 +376,12 @@ impl<'a> Compilador<'a> {
     }
 
     fn instrucao(&mut self, i: &Instr) {
-        let declara = matches!(
-            i.tipo,
-            InstrK::Var { .. } | InstrK::Importar(_) | InstrK::Exportar(_)
-        );
+        // `var a, b = 1, 2` chega como um bloco sem escopo próprio
+        let declara = match &i.tipo {
+            InstrK::Var { .. } | InstrK::Importar(_) | InstrK::Exportar(_) => true,
+            InstrK::Bloco(b) => b.span == Span::new(0, 0),
+            _ => false,
+        };
         if !matches!(
             i.tipo,
             InstrK::Funcao(_)
