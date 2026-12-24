@@ -137,7 +137,7 @@ export function fileiras(nomes: { nome: string; x: number }[], tam: number): num
 }
 
 /** Está fora do trecho em que a função trabalha? */
-const foraDe = (t: [number, number] | undefined, k: number) => !!t && (k < t[0] || k > t[1]);
+const foraDe = (t: [number, number] | undefined, k: number, apontados: { valor: number }[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k);
 
 const CASA = 88;
 const VAO_CASA = 8;
@@ -226,7 +226,7 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
           for (let c = 0; c < v.length; c++) {
             const usada = d.marcas?.passadas.length ? dentro(d.marcas.passadas, l, c) : e.juntadas.has(`${d.id}:${l}:${c}`);
             const cruz = is.length === 1 && js.length === 1 && is[0].valor === l && js[0].valor === c;
-            const fora = foraDe(d.trecho, l) || foraDe(d.trechoColunas, c);
+            const fora = foraDe(d.trecho, l, is) || foraDe(d.trechoColunas, c, js);
             m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, esp: 34, texto: v[c].texto || '', tam: 38, usado: usada && !fora ? 1 : 0, apagado: fora ? 0.72 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
           }
         }
@@ -316,7 +316,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
           } else if (t && t.fase === 2 && k === t.q) onde = t.p;
           const h = altura(texto);
           const ergue = fora ? altura(v[t!.fase === 1 ? t!.q : t!.p].texto!) + 26 : 0;
-          const longe = !fora && foraDe(d.trecho, onde);
+          const longe = !fora && foraDe(d.trecho, onde, d.apontados);
           m.set(`peca:${d.id}:${pecas[k]}`, novo({ x: cx(onde), y: -h / 2 - ergue, z: fora ? -50 : 0, w: larg, h, esp: 60, r: 5, texto, tam: 44, alto: 1, uso: fora ? 1 : 0, apagado: longe ? 0.72 : 0, usado: !fora && !longe && dentro(d.marcas?.passadas, 0, onde) ? 1 : 0, camada: fora ? 2 : 0 }));
           if (fora) m.set('guardado', novo({ forma: 'texto', x: cx(onde), y: -h - ergue - 30, z: -50, texto: t!.nome, tam: 26, peso: 600, camada: 3 }));
         });
@@ -333,7 +333,10 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       const simples = soltas(e);
       const largas = simples.map((v) => (v.nome.length + 3 + v.valor.texto!.length) * 0.6);
       const tam = estreita ? Math.min(LETRA, (Math.max(n * passo, 420) - 34 * simples.length) / Math.max(1, largas.reduce((a, b) => a + b, 0))) : LETRA;
-      simples.forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, w) => s + w * tam + 34, 0), y: e.fim ? -alto - 40 : teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -28 - (simples.length - 1 - k) * 58 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam, peso: 600, apagado: 0.12 })));
+      // a coluna erguida na troca sobe até perto delas, com o nome de quem a segura em cima
+      const xs = e.passo.montao[String(g.id)]?.itens;
+      const emCima = e.troca && xs ? Math.min(teto - 34, -altura(xs[e.troca.p].texto!) - altura(xs[e.troca.q].texto!) - 130) : teto - 34;
+      simples.forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, w) => s + w * tam + 34, 0), y: e.fim ? -alto - 40 : emCima } : { x: -(n * passo) / 2 - lado + 20, y: -28 - (simples.length - 1 - k) * 58 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam, peso: 600, apagado: 0.12 })));
       if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && simples.length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
@@ -524,12 +527,13 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
     }
     return null;
   };
-  /** O lado de um nó em que `n` caixas não cobrem os outros. */
-  const ladoLivre = (e: Estado, id: number, n: number): 1 | -1 | 0 => {
-    const { m: onde } = em(e);
-    const o = onde.get(id)!;
-    const larg = R + 20 + n * 90;
-    for (const s of [1, -1] as const) if (![...onde].some(([k, q]) => k !== id && Math.abs(q.y - o.y) < R + 40 && (q.x - o.x) * s > 0 && (q.x - o.x) * s < larg + R)) return s;
+  /** O lado de um lugar da árvore em que `n` caixas não cobrem nenhum nó. À esquerda pode já ter um nome, de largura `nome`. */
+  const ladoLivre = (e: Estado, o: { x: number; y: number }, n: number, nome = 0): 1 | -1 | 0 => {
+    const outros = [...em(e).m.values()].filter((q) => q !== o && Math.abs(q.y - o.y) < R + 40);
+    for (const s of [1, -1] as const) {
+      const larg = R + 20 + n * 90 + (s < 0 ? nome : 0);
+      if (!outros.some((q) => (q.x - o.x) * s > 0 && (q.x - o.x) * s < larg + R)) return s;
+    }
     return 0;
   };
   return {
@@ -564,13 +568,18 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
         m.set(`indice:${v.nome}`, novo({ forma: 'texto', x: l.x - R - 14, y: l.y, anc: 'd', texto: v.nome, tam: 26, peso: 700, camada: 2 }));
       }
       const alvo = p.quadros.length > 1 && p.quadros[p.quadros.length - 1].funcao !== 'construtor' ? soltas(e) : [];
-      const lado = l || daqui === null ? 1 : ladoLivre(e, daqui, alvo.length);
-      const a = l || (daqui !== null && lado ? onde.get(daqui) : onde.get(raiz)) || { x: 0, y: 0 };
+      const dono = l ?? onde.get(daqui ?? raiz);
+      const nome = v && l ? v.nome.length * 15.6 + 14 : 0;
+      const lado = dono ? ladoLivre(e, dono, alvo.length, nome) : 1;
+      // sem lado livre, elas vão para baixo da árvore: do lado de outro nó pareceriam ser dele
+      const a = !lado ? { x: -R - 58 - ((alvo.length - 1) * 90) / 2, y: h / 2 + 34 } : dono ? { x: dono.x - (lado < 0 ? nome : 0), y: dono.y } : { x: 0, y: 0 };
       alvo.forEach((x, k) => {
         const [ax, ay] = [a.x + (lado < 0 ? -(R + 58 + (alvo.length - 1 - k) * 90) : R + 58 + k * 90), a.y];
         m.set(`var:${x.nome}`, novo({ x: ax, y: ay, z: -40, w: 78, h: 62, esp: 18, texto: x.valor.texto!, tam: 34, camada: 2 }));
         m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: ax, y: ay + 52, z: -40, texto: x.nome, tam: 21, apagado: 0.35, camada: 2 }));
       });
+      // antes do primeiro nó, a árvore é só uma variável que ainda não aponta para nada
+      if (!nascidos.length && !v) variaveisDe(p).filter((x) => x.valor.tipo === 'nulo').slice(0, 3).forEach((x, k, xs) => caixaDeVariavel(m, x.nome, 'nulo', (k - (xs.length - 1) / 2) * 190, 0, { oco: 1, esp: 0, apagado: 0.3 }));
       const n = e.saida.trimEnd().split('\n').filter(Boolean).length;
       if (n && p.quadros.length < 2) saidaDoPrograma(m, e, 0, h / 2 + (e.fim ? 64 : 34), Math.max(em(e).w, 420), { noFim: 7 });
       return m;
@@ -733,13 +742,13 @@ export function espacoDe(a: Ator): [number, number, number, number] {
 }
 
 /** O raio da bolinha verde, com uma folga. */
-const RAIO = 13;
+const RAIO = 16;
 /** O canto de uma peça onde a bolinha não tapa nenhum texto. `embaixo`: os cantos de baixo primeiro. */
 export function cantoLivre(m: Atores, a: Ator, embaixo = false): [number, number] {
   const [e, d, t, b] = espacoDe(a);
   const [w, h] = [a.w / 2, a.h / 2];
-  const lados: [number, number][] = a.forma === 'texto' ? [[-e - 14, 0], [d + 14, 0], [(d - e) / 2, b + 14], [(d - e) / 2, -t - 14]]
-    : a.forma === 'disco' ? [[-w * 0.74, -h * 0.74], [w * 0.74, -h * 0.74], [w * 0.74, h * 0.74], [-w * 0.74, h * 0.74]]
+  const lados: [number, number][] = a.forma === 'texto' ? [[-e - RAIO - 2, 0], [d + RAIO + 2, 0], [(d - e) / 2, b + RAIO], [(d - e) / 2, -t - RAIO]]
+    : a.forma === 'disco' ? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]): [number, number] => [x * Math.max(w * 0.74, Math.min(w, 30) * 0.6 + RAIO * 0.7), y * Math.max(h * 0.74, Math.min(h, 30) * 0.6 + RAIO * 0.7)])
       : embaixo ? [[-w + 2, h], [w - 2, h], [-w + 2, -h], [w - 2, -h], [-w - 4, 0]] : [[-w + 2, -h], [w - 2, -h], [-w + 2, h], [w - 2, h], [-w - 4, 0]];
   const textos: [number, number, number, number][] = [];
   for (const q of m.values()) {
