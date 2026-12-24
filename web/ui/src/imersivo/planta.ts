@@ -238,7 +238,7 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
         const letras = r.fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [pesos[ordem[x.i]], r.zoom * x.b.k * x.b.letra, x.b.perde])));
         // letra maior do que a de ler com folga não vale o aperto das outras, e a menor de todas conta mais
         const menor = Math.min(...letras.map(([, z]) => z));
-        const nota = letras.reduce((s, [p, z, perde]) => s + p * (Math.log(Math.min(z, FOLGADA)) + 0.15 * Math.log(z) + 9 * Math.min(0, Math.log(z / LEGIVEL)) - perde), 0) / soma + 0.35 * Math.log(Math.min(menor, FOLGADA)) - (o || qual === 'altas' ? 0.1 : 0);
+        const nota = letras.reduce((s, [p, z, perde]) => s + p * (Math.log(Math.min(z, FOLGADA)) + 0.15 * Math.log(z) + 9 * Math.min(0, Math.log(z / LEGIVEL)) - perde), 0) / soma + 0.35 * Math.log(Math.min(menor, FOLGADA)) + 4 * Math.min(0, Math.log(menor / LEGIVEL)) - (o || qual === 'altas' ? 0.1 : 0);
         if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, fs: r.fs, h: r.h, zoom: r.zoom, menor: Math.min(...letras.map(([, z], k) => (escala(ordem[k]) < 1 ? z / (vista.estreita ? 0.9 : 0.75) : z))), ordem, escala };
       }
   if (!melhor) return { lugares: pecas.map((_, i) => ({ i, forma: 0, escala: 1, x: 0, y: 0 })), w: 0, h: 0, menor: 0, nota: -99 };

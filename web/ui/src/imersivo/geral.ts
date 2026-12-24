@@ -1576,11 +1576,24 @@ interface Recolhida {
   nome: string;
   texto: string;
 }
+/** Uma lista que não cabe em `n` letras mostra o primeiro e os últimos: é no fim que o programa costuma pôr. */
+function semOMeio(itens: Valor[], p: Passo, n: number, conjunto: boolean): string {
+  const [abre, fecha] = conjunto ? ['{', '}'] : ['[', ']'];
+  const ts = itens.slice(0, 1).concat(itens.slice(1).slice(-12)).map((v) => emTexto(v, p, 1));
+  const inteiro = `${abre}${ts.join(', ')}${fecha}`;
+  if (ts.length === itens.length && inteiro.length <= n) return inteiro;
+  for (let k = 1; k < ts.length; k++) {
+    const t = `${abre}${ts[0]}, …, ${ts.slice(k + (k === 1 && ts.length === itens.length ? 1 : 0)).join(', ')}${fecha}`;
+    if (t.length <= n && !t.includes('…, }') && !t.includes('…, ]')) return t;
+  }
+  return cortar(inteiro, n);
+}
 function recolher(d: Desenho, p: Passo, estreita: boolean): Recolhida {
   const o = p.montao[String(d.id)];
+  const letras = estreita ? 30 : 38;
   const pecas = d.cena?.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && (!q.papel || q.papel === 'valor'))) && q.texto).map((q) => q.texto!) ?? [];
-  const texto = d.forma === 'matriz' ? `${d.grade!.length} linhas` : d.cena && !o?.itens ? [...new Set(pecas)].join(', ') || 'sem itens' : o ? emTexto({ ref: d.id }, p) : '';
-  return { id: d.id, nome: d.rotulo ?? (d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, '')), texto: cortar(texto, estreita ? 30 : 38) };
+  const texto = d.forma === 'matriz' ? `${d.grade!.length} linhas` : d.cena && !o?.itens ? [...new Set(pecas)].join(', ') || 'sem itens' : o?.itens && o.tipo !== 'tupla' ? semOMeio(o.itens, p, letras, o.tipo === 'conjunto') : o ? emTexto({ ref: d.id }, p) : '';
+  return { id: d.id, nome: d.rotulo ?? (d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, '')), texto: cortar(texto, letras) };
 }
 /** Quantas ficam à vista recolhidas; das outras fica a conta. */
 const RECOLHIDAS = 10;
@@ -1598,7 +1611,7 @@ function blocoDeRecolhidas(rs: Recolhida[], maximo: number, tam: number): Bloco 
     x += w + 48;
     larga = Math.max(larga, x - 48);
   }
-  const H = linhas.length * 42 + (rs.length > RECOLHIDAS ? 34 : 0);
+  const H = linhas.length * 42 + (rs.length > RECOLHIDAS ? 34 : 0) + 16;
   return {
     w: larga,
     h: H,
@@ -1611,7 +1624,7 @@ function blocoDeRecolhidas(rs: Recolhida[], maximo: number, tam: number): Bloco 
           m.set(`recolhida:${r.id}`, novo({ forma: 'texto', x: x0 + larguraDe(r.nome.length + 1, tam), y, anc: 'e', texto: r.texto, tam, apagado: 0.45 }));
         }
       });
-      if (rs.length > RECOLHIDAS) nota(m, 'maisRecolhidas', `mais ${rs.length - RECOLHIDAS} estruturas`, cx, cy + H / 2 - 12);
+      if (rs.length > RECOLHIDAS) nota(m, 'maisRecolhidas', `mais ${rs.length - RECOLHIDAS} estruturas`, cx, cy + H / 2 - 28);
     },
   };
 }
@@ -2037,19 +2050,20 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (melhor.trocas < 3) break;
     }
     // ainda entram e saem demais, ou a letra fica miúda no telefone: as menos usadas ficam numa linha de texto do começo ao fim, com os valores
-    const miudos = (e: ReturnType<typeof escolher>) => (estreita ? e.doPasso.filter((x, i) => letraCom(passos[i], x.ids, x.quais) < 0.3).length / passos.length : 0);
+    /** O quanto a letra fica abaixo da de ler, somando os passos. */
+    const miudos = (e: ReturnType<typeof escolher>) => (estreita ? e.doPasso.reduce((s, x, i) => s + Math.min(1, 3 * Math.max(0, 1 - letraCom(passos[i], x.ids, x.quais) / 0.31)), 0) / passos.length : 0);
     const defeito = (e: ReturnType<typeof escolher>) => e.trocas * 1.5 + miudos(e) * 40;
     const fora = new Set<number>();
-    // uma que passa pela tela e some não é a que ocupa o lugar
+    // uma que passa pela tela e some não é a que ocupa o lugar, e uma tabela, uma fila ou uma árvore em texto não diz nada
     const presente = new Map<number, number>();
     for (const x of melhor!.doPasso) for (const id of x.ids) presente.set(id, (presente.get(id) ?? 0) + 1);
-    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && pesoDe(id) < 0.6 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
+    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && !t.tabela.has(id) && !t.cena.has(id) && pesoDe(id) < 0.6 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
     let atual = defeito(melhor!);
     while (atual > Math.max(4, passos.length / 30) && pouco.length && fora.size < 4) {
       fora.add(pouco.shift()!);
       const e = escolher(estreita ? 0.32 : 0.34, estreita ? 0.29 : 0.3, fora);
       const d = defeito(e);
-      if (d < atual * 0.85 && e.trocas <= Math.max(3, melhor!.trocas)) [melhor, atual] = [e, d];
+      if (d < atual * 0.9 && e.trocas <= Math.max(3, melhor!.trocas)) [melhor, atual] = [e, d];
     }
     melhor!.doPasso.forEach((x, i) => grandes.set(passos[i].passo, x.quais));
     // a ordem das estruturas é uma só, do começo ao fim: a que soma mais nos conjuntos que aparecem
@@ -2150,7 +2164,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const k = q.replace(/^valor:(\d+):.*$/, 'no:$1');
       // a variável que virou índice ou está num vértice não tem caixa: vale o nome dela
       const nome = k.startsWith('var:') ? k.slice(4) : '';
-      const a = m.get(k) ?? (k.startsWith('no:') ? [...m].find(([c]) => c.endsWith(`:o${k.slice(3)}`))?.[1] : nome ? [...m].find(([c]) => /^(indice|vertice):/.test(c) && c.endsWith(`:${nome}`))?.[1] : undefined);
+      const a = m.get(k) ?? (k.startsWith('no:') ? [...m].find(([c]) => c.endsWith(`:o${k.slice(3)}`))?.[1] : nome ? [...m].find(([c]) => /^(indice|vertice):/.test(c) && c.endsWith(`:${nome}`))?.[1] : undefined)
+        // numa estrutura que virou uma linha de texto, a bolinha fica na linha dela
+        ?? m.get(`recolhida:${/^(?:casa|cena|bloco|num|peca|par):(\d+)/.exec(k)?.[1]}:nome`);
       if (a) return a;
     }
     return null;
