@@ -31,7 +31,7 @@ function arquivosDoNucleo(): Plugin {
         if (caminho === '/' || caminho.startsWith('/@') || caminho.startsWith('/src/') || caminho.startsWith('/node_modules/')) return proximo();
         for (const base of [join(web, 'dist'), web]) {
           const p = join(base, caminho);
-          if (p.startsWith(base) && existsSync(p) && statSync(p).isFile() && !p.endsWith('index.html') && !p.endsWith('painel.html') && !p.endsWith('turmas.html')) {
+          if (p.startsWith(base) && existsSync(p) && statSync(p).isFile() && !p.endsWith('index.html') && !p.endsWith('painel.html') && !p.endsWith('turmas.html') && !p.endsWith('pecas.html')) {
             res.setHeader('Content-Type', TIPOS[extname(p)] || 'application/octet-stream');
             res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
             res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -58,8 +58,8 @@ const estiloDoEditor = {
 };
 
 // Duas montagens na mesma pasta: o editor (index.html, app.js, estilo.css) e, com `--mode painel`, o
-// painel do professor e a entrada das turmas (painel.html e turmas.html, com painel.js, turmas.js e um
-// painel.css só). Separadas, o código do editor fica todo no app.js, sem um pedaço comum com o painel.
+// painel do professor, a entrada das turmas e a vitrine das peças (painel.html, turmas.html e pecas.html,
+// com painel.js, turmas.js, pecas.js e um painel.css só). Separadas, o código do editor fica todo no app.js, sem um pedaço comum com o painel.
 // `--mode imersivo` monta o modo de assistir para outras páginas, num imersivo.js e num imersivo.css.
 export default defineConfig(({ mode }) => {
   const painel = mode === 'painel';
@@ -90,7 +90,7 @@ export default defineConfig(({ mode }) => {
         input: imersivo
           ? { imersivo: join(import.meta.dirname, 'src/imersivo/pagina.ts') }
           : painel
-          ? { painel: join(import.meta.dirname, 'painel.html'), turmas: join(import.meta.dirname, 'turmas.html') }
+          ? { painel: join(import.meta.dirname, 'painel.html'), turmas: join(import.meta.dirname, 'turmas.html'), pecas: join(import.meta.dirname, 'pecas.html') }
           : join(import.meta.dirname, 'index.html'),
         output: {
           entryFileNames: painel || imersivo ? '[name].js' : 'app.js',

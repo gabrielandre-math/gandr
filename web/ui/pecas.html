@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gandr. peças da interface</title>
+    <meta name="description" content="As peças da interface do Gandr com todos os estados, para conferir e usar." />
+    <link rel="icon" type="image/png" href="imagens/marca.png" />
+    <script>
+      try {
+        const t = localStorage.getItem('gandr.tema');
+        const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+      } catch (_) {
+        document.documentElement.dataset.tema = 'claro';
+      }
+      document.documentElement.dataset.familia = 'gandr';
+    </script>
+  </head>
+  <body class="pn-corpo">
+    <div id="raiz"></div>
+    <script type="module" src="/src/pecas/main.tsx"></script>
+  </body>
+</html>

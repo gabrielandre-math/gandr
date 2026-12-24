@@ -159,6 +159,7 @@ impl Servidor {
         let anotar = p.metodo == "POST"
             && !matches!(rota, "exercicio/validar" | "ia/exercicio")
             && !rota.starts_with("atividades")
+            && !rota.starts_with("comentarios")
             && !rota.starts_with("alunos/");
         if anotar && r.as_ref().is_ok_and(|r| r.status < 300) {
             if let Some(id) = prof
@@ -186,6 +187,60 @@ impl Servidor {
         match (p.metodo.as_str(), rota) {
             ("GET", "inicio") => json(self.p_inicio(prof)?),
             ("GET", "turma") => json(self.p_turma(prof)?),
+            ("GET", "mesa") => {
+                let mut m = self.banco().mesa(&prof.turma, tempo::agora());
+                let quem = conta_do_professor(prof).unwrap_or(-1);
+                m.inserir("fotos", self.banco().fotos_da_turma(&prof.turma, quem));
+                m.inserir("aparencia", self.banco().aparencia(&prof.turma));
+                json(m)
+            }
+            ("GET", "erros") => json(self.banco().erros_da_turma(&prof.turma, tempo::agora())),
+            ("GET", "correcao") => json(self.p_correcao(p, prof)?),
+            ("GET", "corrigir") => {
+                let id = p
+                    .parametro("id")
+                    .and_then(|x| x.parse::<i64>().ok())
+                    .ok_or_else(|| pedido_ruim("falta a entrega (`id`)"))?;
+                let e = self
+                    .banco()
+                    .entrega_para_corrigir(&prof.turma, id)
+                    .ok_or_else(|| nao_achei("entrega não encontrada nesta turma"))?;
+                json(e)
+            }
+            ("GET", "comentarios") => json(
+                Json::objeto().com(
+                    "comentarios",
+                    Json::Lista(
+                        self.banco()
+                            .comentarios_guardados(conta_do_professor(prof)?)
+                            .map_err(interno)?,
+                    ),
+                ),
+            ),
+            ("POST", "comentarios") => {
+                let j = corpo_json(p)?;
+                let texto = j.obter("texto").and_then(Json::texto).unwrap_or_default();
+                let id = self
+                    .banco()
+                    .guardar_comentario(conta_do_professor(prof)?, texto, tempo::agora())
+                    .map_err(pedido_ruim)?;
+                json(Json::objeto().com("id", id))
+            }
+            ("POST", "comentarios/usar" | "comentarios/apagar") => {
+                let j = corpo_json(p)?;
+                let id = j
+                    .obter("id")
+                    .and_then(Json::inteiro)
+                    .ok_or_else(|| pedido_ruim("falta o comentário (`id`)"))?;
+                let conta = conta_do_professor(prof)?;
+                if rota.ends_with("usar") {
+                    self.banco().usar_comentario(conta, id, tempo::agora())
+                } else {
+                    self.banco().apagar_comentario(conta, id)
+                }
+                .map_err(interno)?;
+                json(Json::objeto().com("ok", true))
+            }
             ("GET", "aluno") => json(self.p_aluno(p, prof)?),
             ("GET", "travas") => json(self.p_travas(p, prof)?),
             ("POST", "dica") => json(self.p_dica(p, prof)?),
@@ -264,7 +319,21 @@ impl Servidor {
             ("GET", "detalhes" | "atividades" | "catalogo") => {
                 self.turma_pelo_painel(p, rota, &prof.turma, &prof.usuario)
             }
-            ("POST", r) if r.starts_with("atividades") || r.starts_with("alunos/") => {
+            ("POST", r)
+                if r.starts_with("atividades")
+                    || r.starts_with("alunos/")
+                    || r.starts_with("imagem")
+                    || matches!(
+                        r,
+                        "dados"
+                            | "codigo"
+                            | "codigo/ativo"
+                            | "convite-professor"
+                            | "arquivar"
+                            | "aparencia"
+                            | "fotos-colegas"
+                    ) =>
+            {
                 self.turma_pelo_painel(p, rota, &prof.turma, &prof.usuario)
             }
             _ => Err(nao_achei(format!(
@@ -320,6 +389,17 @@ impl Servidor {
             .com("alunos", Json::Lista(alunos))
             .com("exercicios", Json::Lista(exercicios))
             .com("celulas", Json::Lista(celulas)))
+    }
+
+    fn p_correcao(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
+        let b = self.banco();
+        let a = p
+            .parametro("atividade")
+            .and_then(|x| x.parse::<i64>().ok())
+            .and_then(|id| b.atividade(id))
+            .filter(|a| a.turma == prof.turma)
+            .ok_or_else(|| nao_achei("atividade não encontrada nesta turma"))?;
+        Ok(b.fila_de_correcao(&prof.turma, &a, tempo::agora()))
     }
 
     fn p_aluno(&self, p: &Pedido, prof: &Professor) -> Result<Json, Falha> {
@@ -1223,6 +1303,14 @@ pub(super) fn montar_pdf(paginas: &[String], largura: f64, altura: f64) -> Vec<u
         .as_bytes(),
     );
     pdf
+}
+
+/// A conta do professor (`conta:N`); a chave do app também é de uma conta.
+fn conta_do_professor(prof: &Professor) -> Result<i64, Falha> {
+    prof.usuario
+        .strip_prefix("conta:")
+        .and_then(|n| n.parse::<i64>().ok())
+        .ok_or_else(|| falha(403, "esta sessão não é de uma conta de professor"))
 }
 
 #[cfg(test)]

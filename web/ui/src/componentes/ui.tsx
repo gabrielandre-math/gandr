@@ -154,3 +154,5 @@ export function Escolha({ id, rotulo, valor, opcoes, aoMudar, aoAbrir, compacta,
     </Select.Root>
   );
 }
+
+export * from './pecas';

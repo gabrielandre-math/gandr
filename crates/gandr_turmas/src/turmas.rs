@@ -315,14 +315,30 @@ impl Banco {
         ) else {
             return Vec::new();
         };
-        q.query_map([usuario_da_conta(conta)], |r| {
-            let mut j = turma_da_linha(r)?.json();
-            j.inserir("papel", r.get::<_, String>(6)?);
-            j.inserir("alunos", r.get::<_, i64>(7)?);
-            Ok(j)
-        })
-        .map(|l| l.filter_map(Result::ok).collect())
-        .unwrap_or_default()
+        let lista: Vec<Json> = q
+            .query_map([usuario_da_conta(conta)], |r| {
+                let mut j = turma_da_linha(r)?.json();
+                j.inserir("papel", r.get::<_, String>(6)?);
+                j.inserir("alunos", r.get::<_, i64>(7)?);
+                Ok(j)
+            })
+            .map(|l| l.filter_map(Result::ok).collect())
+            .unwrap_or_default();
+        drop(q);
+        drop(c);
+        // a capa, a logo e a cor de cada turma, para os cartões
+        lista
+            .into_iter()
+            .map(|mut j| {
+                let id = j
+                    .obter("id")
+                    .and_then(|x| x.texto())
+                    .unwrap_or_default()
+                    .to_string();
+                j.inserir("aparencia", self.aparencia(&id));
+                j
+            })
+            .collect()
     }
 
     /// Quem está na turma: professores primeiro, depois os alunos por nome.

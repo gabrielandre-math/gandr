@@ -40,6 +40,11 @@
 //!   prazo, nota_maxima, peso, tentativas, aceita_atraso, desconto}`: publica uma
 //!   atividade; na prova, `{questoes, inicio, fim, aleatoria,
 //!   bloquear_colar}` criam a prova junto;
+//! - `POST turmas/{id}/imagem` `{uso, dados}` e `imagem/apagar` `{uso}`: logo,
+//!   logo para o tema escuro e capa da turma, em PNG ou JPEG (base64);
+//! - `POST turmas/{id}/aparencia` `{galeria, capa_y, cor}` e
+//!   `POST turmas/{id}/fotos-colegas` `{ligada}`;
+//! - `POST turmas/{id}/alunos/foto` `{conta, dados}` e `alunos/foto/apagar`;
 //! - `POST turmas/{id}/atividades/{n}/editar` (mesmos campos) e
 //!   `POST turmas/{id}/atividades/{n}/apagar`.
 //!
@@ -48,6 +53,7 @@
 
 use super::*;
 use crate::atividades::{Alvo, Atividade};
+use crate::imagens::{self, Dono, Uso};
 use crate::turmas::{self as t, Importado, Turma};
 
 const FALHAS_DE_CODIGO: usize = 30;
@@ -144,7 +150,10 @@ impl Servidor {
                 let codigo = t::normalizar_codigo(&p.parametro("codigo").unwrap_or_default());
                 let (turma, professor) = self.turma_pelo_codigo(p, &codigo, agora)?;
                 ok(Json::objeto()
-                    .com("turma", turma.json())
+                    .com(
+                        "turma",
+                        turma.json().com("aparencia", b.aparencia(&turma.id)),
+                    )
                     .com("professor", professor.as_str())
                     .com(
                         "conta",
@@ -241,7 +250,21 @@ impl Servidor {
             ("GET", "catalogo") => ok(Json::objeto()
                 .com("exercicios", self.exercicios_visiveis(&turma.id))
                 .com("pasta", pasta_da_turma(&turma.id))),
-            ("POST", acao) if acao.starts_with("atividades") || acao.starts_with("alunos/") => {
+            ("POST", acao)
+                if acao.starts_with("atividades")
+                    || acao.starts_with("alunos/")
+                    || acao.starts_with("imagem")
+                    || matches!(
+                        acao,
+                        "dados"
+                            | "codigo"
+                            | "codigo/ativo"
+                            | "convite-professor"
+                            | "arquivar"
+                            | "aparencia"
+                            | "fotos-colegas"
+                    ) =>
+            {
                 let j = corpo(p)?;
                 self.acao_do_professor(b, &turma, &conta, acao, &j, agora)
                     .and_then(ok)
@@ -314,7 +337,20 @@ impl Servidor {
                 "atividades",
                 self.atividades_json(b, turma, papel, conta, agora),
             )
-            .com("agora", agora);
+            .com("agora", agora)
+            .com("aparencia", b.aparencia(&turma.id))
+            .com("fotos", b.fotos_da_turma(&turma.id, conta.id))
+            .com(
+                "minha_foto",
+                Json::objeto()
+                    .com(
+                        "endereco",
+                        b.endereco_da_imagem(&Dono::Conta(conta.id), Uso::Foto)
+                            .map(|e| Json::from(e.as_str()))
+                            .unwrap_or(Json::Nulo),
+                    )
+                    .com("colegas_veem", b.foto_colegas_da_conta(conta.id)),
+            );
         if papel == "professor" {
             j.inserir(
                 "membros",
@@ -381,6 +417,76 @@ impl Servidor {
         let endereco = &self.interno.config.endereco;
         let feito = || Ok(Json::objeto().com("ok", true));
         match acao {
+            "imagem" => {
+                let uso = Uso::de(&campo(j, "uso"))
+                    .filter(|u| *u != Uso::Foto)
+                    .ok_or_else(|| falha(400, "uso da imagem: logo, logo_escuro ou capa"))?;
+                let dados = imagens::de_base64(&campo(j, "dados")).map_err(|e| falha(400, e))?;
+                let limpa = imagens::limpar(&dados, uso).map_err(|e| falha(400, e))?;
+                let e = b
+                    .guardar_imagem(&Dono::Turma(turma.id.clone()), uso, &limpa, agora)
+                    .map_err(|e| falha(500, e))?;
+                if uso == Uso::Capa {
+                    // a imagem enviada passa a ser a capa
+                    let ap = b.aparencia(&turma.id);
+                    let y = ap.obter("capa_y").and_then(Json::numero).unwrap_or(0.5);
+                    let cor = ap.obter("cor").and_then(|c| c.texto()).map(str::to_string);
+                    b.definir_aparencia(&turma.id, None, y, cor.as_deref())
+                        .map_err(|e| falha(500, e))?;
+                }
+                Ok(Json::objeto()
+                    .com("endereco", e)
+                    .com("aparencia", b.aparencia(&turma.id)))
+            }
+            "imagem/apagar" => {
+                let uso = Uso::de(&campo(j, "uso"))
+                    .filter(|u| *u != Uso::Foto)
+                    .ok_or_else(|| falha(400, "uso da imagem: logo, logo_escuro ou capa"))?;
+                b.apagar_imagem(&Dono::Turma(turma.id.clone()), uso)
+                    .map_err(|e| falha(500, e))?;
+                Ok(Json::objeto().com("aparencia", b.aparencia(&turma.id)))
+            }
+            "aparencia" => {
+                let galeria = match j.obter("galeria").and_then(|g| g.texto()) {
+                    Some("") | None => None,
+                    Some(g) => Some(g.to_string()),
+                };
+                let cor = match j.obter("cor").and_then(|c| c.texto()) {
+                    Some("") | None => None,
+                    Some(c) => Some(imagens::validar_cor(c).map_err(|e| falha(400, e))?),
+                };
+                let y = j.obter("capa_y").and_then(Json::numero).unwrap_or(0.5);
+                b.definir_aparencia(&turma.id, galeria.as_deref(), y, cor.as_deref())
+                    .map_err(|e| falha(400, e))?;
+                Ok(Json::objeto().com("aparencia", b.aparencia(&turma.id)))
+            }
+            "fotos-colegas" => {
+                let ligada = j.obter("ligada").and_then(Json::logico).unwrap_or(false);
+                b.definir_fotos_colegas_turma(&turma.id, ligada)
+                    .map_err(|e| falha(500, e))?;
+                Ok(Json::objeto().com("aparencia", b.aparencia(&turma.id)))
+            }
+            "alunos/foto" | "alunos/foto/apagar" => {
+                let alvo = numero(j, "conta").ok_or_else(|| falha(400, "diga a conta"))?;
+                let membro = b
+                    .membros(&turma.id)
+                    .into_iter()
+                    .any(|m| m.conta.id == alvo && m.papel == "aluno");
+                if !membro {
+                    return Err(falha(404, "essa conta não é aluno da turma"));
+                }
+                if acao == "alunos/foto/apagar" {
+                    b.apagar_imagem(&Dono::Conta(alvo), Uso::Foto)
+                        .map_err(|e| falha(500, e))?;
+                    return feito();
+                }
+                let dados = imagens::de_base64(&campo(j, "dados")).map_err(|e| falha(400, e))?;
+                let limpa = imagens::limpar(&dados, Uso::Foto).map_err(|e| falha(400, e))?;
+                let e = b
+                    .guardar_imagem(&Dono::Conta(alvo), Uso::Foto, &limpa, agora)
+                    .map_err(|e| falha(500, e))?;
+                Ok(Json::objeto().com("endereco", e))
+            }
             "dados" => {
                 let titulo = t::validar_titulo(&campo(j, "titulo")).map_err(|e| falha(400, e))?;
                 let disciplina = opcional(j, "disciplina", 120, "a disciplina")?;

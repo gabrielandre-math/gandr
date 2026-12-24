@@ -52,41 +52,6 @@
   color: var(--verde-forte);
   font-size: 13.5px;
 }
-.tm-form input {
-  height: 40px;
-  font-size: 14.5px;
-}
-.tm-senha {
-  position: relative;
-  display: block;
-}
-.tm-senha input {
-  padding-right: 84px !important;
-}
-.tm-ver {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  height: 28px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--texto-2);
-  font: inherit;
-  font-weight: 550;
-  font-size: 12.5px;
-  transform: translateY(-50%);
-  cursor: pointer;
-}
-.tm-ver:hover {
-  background: var(--superficie-3);
-  color: var(--texto);
-}
-.tm-erro {
-  margin: -4px 0 14px;
-  font-size: 13.5px;
-}
 .tm-enviar {
   width: 100%;
   height: 40px;
@@ -230,24 +195,6 @@
   font-size: 28px;
   letter-spacing: -0.03em;
 }
-.tm-vazio {
-  padding: 26px 0 30px;
-  border-top: 1px solid var(--borda);
-  border-bottom: 1px solid var(--borda);
-}
-.tm-vazio p {
-  margin: 0 0 6px;
-  max-width: 560px;
-  line-height: 1.55;
-}
-.tm-vazio p:first-child {
-  font-weight: 600;
-  font-size: 16px;
-}
-.tm-vazio .bt {
-  margin-top: 12px;
-  text-decoration: none;
-}
 .tm-h2 {
   margin: 0 0 4px;
   font-weight: 600;
@@ -338,32 +285,6 @@
   font-family: var(--mono);
   letter-spacing: 0.02em;
 }
-.tm-formas {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: 22px;
-  border-bottom: 1px solid var(--borda);
-}
-.tm-formas button {
-  height: 38px;
-  margin-bottom: -1px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--texto-2);
-  font: inherit;
-  font-weight: 550;
-  font-size: 13.5px;
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.tm-formas button:hover {
-  color: var(--texto);
-}
-.tm-formas button.ativo {
-  border-bottom-color: var(--texto);
-  color: var(--texto);
-}
 .tm-quem {
   margin: 0 0 16px;
   color: var(--texto-2);
@@ -376,48 +297,6 @@
 
 /* ===== minhas turmas ======================================================= */
 
-.tm-lista {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--borda);
-}
-.tm-lista button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 90px 90px;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  padding: 14px 6px;
-  border: 0;
-  border-bottom: 1px solid var(--borda);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.tm-lista button:hover {
-  background: var(--superficie-2);
-}
-.tm-lista-nome {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.tm-lista-nome strong {
-  overflow: hidden;
-  font-weight: 600;
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tm-lista-nome > span {
-  color: var(--texto-3);
-  font-size: 13px;
-}
 .tm-arquivadas {
   margin-top: 32px;
   margin-bottom: 10px;
@@ -441,23 +320,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tm-entrar-codigo {
-  display: grid;
-  grid-template-columns: 220px auto;
-  align-items: end;
-  gap: 0 10px;
-  margin-bottom: 22px;
-}
-.tm-entrar-codigo .bt {
-  justify-self: start;
-  height: 44px;
-  margin-bottom: 14px;
-}
-.tm-codigo-campo {
-  font-size: 17px !important;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
 .tm-grade-form {
   display: grid;
   grid-template-columns: 1fr 200px;
@@ -470,19 +332,6 @@
 
 /* ===== página da turma ===================================================== */
 
-.tm-voltar {
-  margin: 4px 0 12px -10px;
-}
-.tm-turma-topo h1 {
-  margin: 0 0 4px;
-  font-weight: 650;
-  font-size: 28px;
-  letter-spacing: -0.03em;
-}
-.tm-turma-topo p {
-  margin: 0;
-  font-size: 14px;
-}
 .tm-fatos {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -575,34 +424,8 @@
   align-items: flex-end;
   gap: 12px 20px;
 }
-.tm-codigo-acoes .pn-interruptor {
-  margin-right: auto;
-  padding-bottom: 8px;
-}
-.tm-campo-dias {
-  margin-bottom: 0;
-}
-.tm-campo-dias select {
-  min-width: 130px;
-}
 
 /* alunos */
-.tm-busca {
-  max-width: 320px;
-}
-.tm-pessoa {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.tm-pessoa strong {
-  font-weight: 550;
-}
-.tm-pessoa span {
-  color: var(--texto-3);
-  font-size: 12.5px;
-}
 .tm-erro-linha {
   display: block;
   margin-top: 4px;
@@ -615,21 +438,6 @@
 .tm-alunos th:nth-child(2),
 .tm-alunos td:nth-child(2) {
   width: 150px;
-}
-.pn input.tm-matricula {
-  width: 100%;
-  height: 30px;
-  padding: 0 8px;
-  border-color: transparent;
-  background: transparent;
-  font-size: 13px;
-}
-.pn input.tm-matricula:hover {
-  border-color: var(--borda);
-}
-.pn input.tm-matricula:focus {
-  border-color: var(--borda-forte);
-  background: var(--superficie);
 }
 .tm-acoes-linha {
   text-align: right;
@@ -645,27 +453,6 @@
   margin: 0 0 12px;
   font-size: 13.5px;
   line-height: 1.55;
-}
-.pn textarea.tm-csv {
-  display: block;
-  width: 100%;
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--borda-forte);
-  border-radius: 10px;
-  background: var(--superficie);
-  color: var(--texto);
-  font-size: 12.5px;
-  line-height: 1.6;
-  resize: vertical;
-}
-.pn textarea.tm-csv:focus {
-  outline: 2px solid var(--verde-borda);
-  outline-offset: 1px;
-}
-.tm-arquivo {
-  align-self: center;
-  font-size: 12.5px;
 }
 .tm-resumo {
   margin: 0 0 14px;
@@ -694,14 +481,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.tm-nomes li {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--borda);
-  font-size: 14px;
 }
 .tm-nomes li:last-child {
   border-bottom: 0;
@@ -745,19 +524,12 @@
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  .tm-lista button {
-    grid-template-columns: minmax(0, 1fr) 70px;
-  }
-  .tm-lista button .tm-fato:last-child {
-    display: none;
-  }
   .tm-bloco-cabeca,
   .tm-arquivar {
     flex-direction: column;
     align-items: flex-start;
   }
-  .tm-grade-form,
-  .tm-entrar-codigo {
+  .tm-grade-form {
     grid-template-columns: 1fr;
   }
 }
@@ -815,42 +587,6 @@
 .tm-atv-escolha {
   margin-bottom: 8px;
 }
-.tm-atv-escolha .pn-campo {
-  max-width: 420px;
-  margin-bottom: 8px;
-}
-.tm-atv-lista {
-  max-height: 232px;
-  margin: 0 0 14px;
-  padding: 4px;
-  overflow-y: auto;
-  border: 1px solid var(--borda);
-  border-radius: 6px;
-  background: var(--superficie);
-  list-style: none;
-}
-.tm-atv-lista label {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 9px;
-  border-radius: 5px;
-  font-size: 13.5px;
-  cursor: pointer;
-}
-.tm-atv-lista label:hover {
-  background: var(--superficie-2);
-}
-.tm-atv-lista label.marcado {
-  background: var(--verde-suave);
-}
-.tm-atv-lista .tm-mono {
-  font-size: 12px;
-}
-.tm-atv-lista .tm-vazio-curto {
-  padding: 8px 9px;
-}
 .tm-atv-grade {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -873,12 +609,6 @@
   gap: 10px 28px;
   margin: 2px 0 12px;
 }
-.tm-atv-atraso .pn-campo {
-  margin: 0;
-}
-.tm-atv-pequeno {
-  width: 76px !important;
-}
 .tm-atv-form .tm-dica {
   margin: 0 0 12px;
 }
@@ -893,13 +623,6 @@
 }
 
 /* área do aluno: média, motivo da nota mudada, dicas */
-.tm-media {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  white-space: nowrap;
-}
 .tm-media > span {
   color: var(--texto-3);
   font-size: 12px;
@@ -972,20 +695,6 @@
 .tm-aceite {
   margin: 6px 0 16px;
 }
-.tm-aceite-linha {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  color: var(--texto-2);
-  font-size: 13.5px;
-  line-height: 1.5;
-  cursor: pointer;
-}
-.tm-aceite-linha input {
-  flex: none;
-  margin-top: 2px;
-}
-.tm-aceite-ler,
 .tm-link-texto {
   padding: 0;
   border: 0;
@@ -998,11 +707,6 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.tm-aceite-ler {
-  margin: 6px 0 0 26px;
-  font-size: 13px;
-}
-.tm-aceite-ler:hover,
 .tm-link-texto:hover {
   text-decoration-color: currentColor;
 }
@@ -1035,24 +739,9 @@
 .tm-termos-novos {
   margin-bottom: 28px;
 }
-.tm-excluir {
-  margin-top: 20px;
-  max-width: 460px;
-}
-.tm-excluir .tm-aceite-linha {
-  margin: 4px 0 14px;
-}
-.tm-por-email {
-  margin: 12px 0 14px;
-}
 .tm-convidar {
   display: flex;
   gap: 8px;
-}
-.tm-convidar input {
-  width: 240px;
-  height: 32px;
-  font-size: 13px;
 }
 a.bt {
   text-decoration: none;
@@ -1060,9 +749,7 @@ a.bt {
 @media (max-width: 640px) {
   .tm-convidar {
     flex-direction: column;
-  }
-  .tm-convidar input {
-    width: 100%;
+    align-items: stretch;
   }
 }
 
@@ -1082,4 +769,1055 @@ a.bt {
     justify-content: flex-start;
     margin-left: -10px;
   }
+}
+
+/* ----- capa e logo da turma ----------------------------------------------------------------- */
+.capa {
+  --turma-cor: #1f9e66;
+  --capa-fundo: color-mix(in srgb, var(--turma-cor) 9%, var(--superficie));
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-superficie);
+  background: var(--capa-fundo);
+  isolation: isolate;
+}
+[data-tema='escuro'] .capa {
+  --capa-fundo: color-mix(in srgb, var(--turma-cor) 16%, #121211);
+}
+/* na capa da galeria, o desenho fica à direita e o lado do nome fica liso */
+.capa.com-galeria::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--capa-fundo) 0%, var(--capa-fundo) 42%, transparent 78%);
+  pointer-events: none;
+}
+.capa > img,
+.capa-desenho {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.capa-fundo {
+  fill: transparent;
+}
+.capa-traco {
+  stroke: color-mix(in srgb, var(--turma-cor) 34%, transparent);
+  stroke-width: 3;
+}
+.capa-traco.forte {
+  stroke: var(--turma-cor);
+  stroke-width: 4;
+}
+.capa-no,
+.capa-caixa {
+  fill: color-mix(in srgb, var(--turma-cor) 12%, var(--superficie));
+  stroke: color-mix(in srgb, var(--turma-cor) 40%, transparent);
+  stroke-width: 2.5;
+}
+[data-tema='escuro'] .capa-no,
+[data-tema='escuro'] .capa-caixa {
+  fill: color-mix(in srgb, var(--turma-cor) 22%, #1a1a18);
+}
+.capa-no.forte,
+.capa-barra.forte,
+.capa-no.nivel-0 {
+  fill: var(--turma-cor);
+  stroke: var(--turma-cor);
+}
+.capa-no.nivel-1 {
+  fill: color-mix(in srgb, var(--turma-cor) 55%, var(--superficie));
+}
+.capa-no.nivel-2 {
+  fill: color-mix(in srgb, var(--turma-cor) 30%, var(--superficie));
+}
+.capa-barra {
+  fill: color-mix(in srgb, var(--turma-cor) 30%, var(--superficie));
+}
+.capa-barra.feita {
+  fill: color-mix(in srgb, var(--turma-cor) 55%, var(--superficie));
+}
+.capa-valor {
+  font: 600 20px var(--mono);
+  fill: color-mix(in srgb, var(--turma-cor) 70%, var(--texto));
+}
+.capa-valor.forte,
+.capa-valor.claro {
+  fill: #fff;
+}
+.capa-valor.fraco {
+  fill: color-mix(in srgb, var(--turma-cor) 45%, var(--texto-3));
+  font-weight: 500;
+}
+.capa-texto {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 18px 22px;
+  color: var(--texto);
+}
+.capa.com-imagem .capa-texto {
+  padding-top: 48px;
+  color: #fff;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.32) 60%, transparent);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.logo-turma {
+  display: inline-flex;
+  align-items: center;
+}
+.logo-turma img {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.logo-turma .logo-escuro,
+[data-tema='escuro'] .logo-turma .logo-claro {
+  display: none;
+}
+[data-tema='escuro'] .logo-turma .logo-escuro {
+  display: block;
+}
+
+/* ----- enviar imagem ----------------------------------------------------------------------- */
+.env {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: var(--r-superficie);
+  transition: box-shadow 0.2s, background 0.2s;
+}
+.env.sobre {
+  box-shadow: 0 0 0 2px var(--verde), 0 0 0 6px var(--verde-suave);
+  background: var(--verde-suave);
+}
+.env-acoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.env-dica {
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.env-erro {
+  margin: 0;
+}
+.env-quadro {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--superficie-3);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.env-quadro:active {
+  cursor: grabbing;
+}
+.env-quadro.env-foto {
+  width: min(300px, 100%);
+  align-self: center;
+}
+.env-quadro img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.env-circulo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.45);
+  outline: 2px solid rgba(255, 255, 255, 0.9);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+.env-area-texto {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 26px 16px 12px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.env-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.env-slider {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 20px;
+  touch-action: none;
+  user-select: none;
+}
+.env-trilha {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--borda-forte);
+}
+.env-faixa {
+  position: absolute;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--texto);
+}
+.env-pegador {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--superficie);
+  border: 1px solid var(--borda-forte);
+  box-shadow: var(--sombra-2);
+  transition: transform 0.12s var(--mola), box-shadow 0.2s;
+}
+.env-pegador:hover {
+  transform: scale(1.1);
+}
+.env-pegador:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--verde-suave), var(--sombra-2);
+}
+.env-logos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.env-logos > div {
+  display: grid;
+  place-items: center;
+  height: 140px;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--borda);
+}
+.env-logo-claro {
+  background: #fffefb;
+}
+.env-logo-escuro {
+  background: #161614;
+}
+.env-logos img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* ===== peças nas telas de turmas ============================================================ */
+
+/* o painel estiliza todo input dentro de .pn; dentro das peças quem desenha é a moldura */
+.pn .pc-entrada input:not([type='checkbox'], [type='radio']),
+.pn .pc-entrada textarea {
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.pn .pc-entrada input:not([type='checkbox'], [type='radio']):focus,
+.pn .pc-entrada textarea:focus {
+  border: 0;
+  box-shadow: none;
+}
+.pn .pc-entrada textarea {
+  resize: none;
+}
+
+.tm-pilha {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tm-form .pc-entrada {
+  min-height: 40px;
+}
+.tm-form .pc-entrada input {
+  height: 38px;
+  font-size: 14.5px;
+}
+.pc-entrada .tm-ver {
+  margin-right: -6px;
+  height: 26px;
+}
+.tm-erro {
+  margin: 0;
+  color: var(--erro);
+  font-weight: 500;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.tm-enviar {
+  width: 100%;
+  height: 40px;
+  font-size: 14.5px;
+}
+.tm-pilha > .tm-enviar {
+  margin-top: 2px;
+}
+.tm-tema-icone {
+  display: inline-flex;
+}
+.tm-h3 {
+  margin: 22px 0 10px;
+  color: var(--texto-2);
+  font-weight: 600;
+  font-size: 13px;
+}
+.tm-cabeca .tm-h2 + .bt,
+.tm-cabeca > .bt {
+  flex: none;
+}
+.bt.tm-ativo {
+  --bt-fundo: var(--superficie-3);
+  --bt-texto: var(--texto);
+}
+.bt-fantasma.tm-perigo-texto {
+  --bt-texto: var(--erro);
+}
+.bt-fantasma.tm-perigo-texto:hover:not(:disabled) {
+  --bt-fundo: var(--erro-suave);
+  --bt-texto: var(--erro);
+}
+.tm-virada {
+  transform: rotate(180deg);
+}
+.tm-bloco-acao {
+  flex: none;
+}
+
+/* duas formas de entrar: abas em cima do formulário */
+.tm-formas {
+  margin-bottom: 20px;
+}
+
+/* aceite dos termos: o link de ler fica alinhado com o texto da caixa */
+.tm-aceite {
+  margin: 2px 0;
+}
+.tm-aceite-ler {
+  margin: 6px 0 0 27px;
+  font-size: 13px;
+}
+
+/* a turma do código, em cima do nome, na tela de entrar */
+.tm-fora-turma {
+  position: relative;
+  margin-bottom: 22px;
+}
+.tm-fora-turma .capa {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--turma-cor) 18%, transparent);
+}
+.tm-fora-logo {
+  display: flex;
+  margin-top: 16px;
+  max-width: 70%;
+}
+.tm-cor-turma {
+  color: color-mix(in srgb, var(--turma-cor) 80%, var(--texto));
+}
+
+/* ----- minhas turmas em cartões ----- */
+.tm-turmas h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tm-conta-turmas {
+  color: var(--texto-3);
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.tm-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tm-cartoes > li {
+  display: flex;
+  min-width: 0;
+}
+.tm-cartao {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-superficie);
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s, box-shadow 0.22s;
+}
+.tm-cartao:hover {
+  border-color: var(--borda-forte);
+  box-shadow: 0 10px 28px -14px rgba(22, 22, 20, 0.28), 0 2px 6px -2px rgba(22, 22, 20, 0.08);
+}
+[data-tema='escuro'] .tm-cartao:hover {
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
+}
+.tm-cartao:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+.tm-cartao .capa,
+.tm-cartao-capa {
+  flex: none;
+  border-radius: 0;
+}
+.tm-cartao .capa-desenho,
+.tm-cartao .capa > img {
+  transition: transform 0.5s var(--mola, ease);
+}
+.tm-cartao:hover .capa-desenho,
+.tm-cartao:hover .capa > img {
+  transform: scale(1.04);
+}
+.tm-cartao-corpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 13px 15px 14px;
+  border-top: 1px solid var(--borda);
+}
+.tm-cartao-nome {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.tm-cartao-nome strong {
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-cartao-nome .logo-turma {
+  flex: none;
+  max-width: 70%;
+}
+.tm-cartao-nome strong {
+  max-width: 100%;
+}
+.tm-cartao-sub {
+  overflow: hidden;
+  color: var(--texto-3);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-cartao-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--texto-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tm-cartao-ir {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--texto-3);
+  transition: transform 0.2s var(--mola, ease), color 0.2s;
+}
+.tm-cartao:hover .tm-cartao-ir {
+  color: color-mix(in srgb, var(--turma-cor, var(--verde)) 80%, var(--texto));
+  transform: translateX(3px);
+}
+.tm-cartao-esqueleto {
+  cursor: default;
+}
+.tm-cartao-esqueleto:hover {
+  border-color: var(--borda);
+  box-shadow: none;
+}
+.tm-esq-capa {
+  padding: 0;
+}
+.tm-esq-capa i {
+  height: 84px;
+  border-radius: 0;
+}
+
+/* entrar com o código: o campo grande e o botão na mesma linha */
+.tm-entrar-codigo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.tm-entrar-codigo > .pc-campo {
+  width: 240px;
+}
+.tm-entrar-codigo > .bt {
+  height: 42px;
+  margin-top: 25px;
+}
+.tm-codigo-campo.pc-entrada {
+  min-height: 42px;
+}
+.tm-codigo-campo input {
+  font-family: var(--mono);
+  font-size: 17px !important;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* ----- página da turma ----- */
+.tm-voltar {
+  margin: 4px 0 12px -8px;
+}
+.tm-turma-esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.tm-esq-capa-grande {
+  padding: 0;
+}
+.tm-esq-capa-grande i {
+  height: 180px;
+  border-radius: var(--r-superficie);
+}
+.tm-turma-topo {
+  position: sticky;
+  z-index: 4;
+  margin-bottom: 0;
+}
+.tm-turma-topo.parado {
+  position: relative;
+}
+.tm-turma-topo .capa {
+  box-shadow: 0 1px 0 var(--borda), inset 0 0 0 1px color-mix(in srgb, var(--turma-cor) 14%, transparent);
+}
+.tm-turma-topo .capa-texto {
+  padding: 14px 20px;
+}
+.tm-turma-topo .capa.com-imagem .capa-texto {
+  padding-top: 40px;
+}
+.tm-turma-topo h1 {
+  margin: 0;
+  overflow: hidden;
+  font-weight: 650;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-turma-topo p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.tm-turma-logo {
+  position: absolute;
+  top: 14px;
+  left: 22px;
+  z-index: 2;
+  max-width: 40%;
+  transform-origin: top left;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+.tm-fatos .pc-numero {
+  font-variant-numeric: tabular-nums;
+}
+
+/* o código de entrada: as letras viram uma a uma quando o código muda */
+.tm-codigo-turma > strong {
+  display: inline-flex;
+  perspective: 400px;
+}
+.tm-codigo-turma > strong > span {
+  display: inline-block;
+  transform-origin: 50% 0;
+}
+.tm-codigo-gerar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tm-codigo-acoes .pc-chave-linha {
+  margin-right: auto;
+}
+.tm-codigo-acoes {
+  align-items: center;
+}
+
+/* alunos */
+.tm-busca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.tm-busca > .pc-campo {
+  width: 320px;
+  max-width: 100%;
+}
+.tm-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tm-pessoa-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.tm-pessoa-texto strong {
+  font-weight: 550;
+}
+.tm-pessoa-texto span {
+  color: var(--texto-3);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.tm-matricula.pc-entrada {
+  min-height: 32px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.tm-matricula.pc-entrada input {
+  height: 30px;
+  font-size: 13px;
+}
+.tm-matricula.pc-entrada:hover {
+  border-color: var(--borda-forte);
+}
+.tm-matricula.pc-entrada:focus-within {
+  border-color: var(--verde);
+  background: var(--superficie);
+  box-shadow: 0 0 0 3px var(--verde-suave);
+}
+.tm-matricula.pc-entrada.com-erro {
+  border-color: var(--erro);
+}
+.tm-matricula.pc-entrada.certo:not(:focus-within) {
+  border-color: var(--verde-borda);
+}
+.tm-alunos .pc-campo {
+  gap: 3px;
+}
+.tm-alunos .pc-ajuda {
+  font-size: 12px;
+}
+.tm-acoes-linha .bt + .bt,
+.tm-acoes-linha a + .bt,
+.tm-acoes-linha .bt + a {
+  margin-left: 4px;
+}
+
+/* importação da lista e das fotos */
+.tm-importar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tm-importar .tm-h3:first-child {
+  margin-top: 0;
+}
+.tm-importar .tm-explica {
+  margin: 0;
+}
+.tm-csv textarea {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.tm-fotos-lote {
+  margin-top: 22px;
+  padding: 16px 16px 14px;
+  border: 1px dashed var(--borda-forte);
+  border-radius: var(--r-superficie);
+  transition: border-color 0.18s, background 0.18s, box-shadow 0.2s;
+}
+.tm-fotos-lote.sobre {
+  border-color: var(--verde);
+  background: var(--verde-suave);
+  box-shadow: 0 0 0 4px var(--verde-suave);
+}
+.tm-fotos-lote-cabeca {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.tm-fotos-lote-cabeca .tm-h3 {
+  margin-top: 0;
+}
+.tm-fotos-lote-cabeca > .bt {
+  flex: none;
+}
+.tm-fotos-resumo {
+  overflow: hidden;
+}
+.tm-fotos-barra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 10px;
+}
+.tm-fotos-barra .pc-progresso {
+  flex: 1;
+}
+.tm-fotos-barra > span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tm-fotos-sobra ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+.tm-resumo .pc-numero {
+  font-variant-numeric: tabular-nums;
+}
+
+/* professores */
+.tm-nomes li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--borda);
+  font-size: 14px;
+}
+.tm-convidar {
+  align-items: flex-start;
+}
+.tm-convidar > .pc-campo {
+  width: 240px;
+}
+
+/* minha foto */
+.tm-foto {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+.tm-foto-quadro {
+  flex: none;
+  display: inline-flex;
+}
+.tm-foto-lado {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.tm-foto-lado .env {
+  width: 100%;
+}
+.tm-foto-lado .pc-chave-linha {
+  max-width: 520px;
+}
+.tm-foto .pc-esqueleto {
+  flex: 1;
+}
+.tm-esq-redondo {
+  flex: none !important;
+  padding: 0;
+}
+.tm-esq-redondo i {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+}
+
+/* atividades: a nota com a barra embaixo */
+.tm-nota-celula {
+  min-width: 96px;
+}
+.tm-nota-celula .pc-progresso {
+  display: block;
+  width: 90px;
+  margin-top: 6px;
+}
+.tm-media {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 120px;
+  white-space: nowrap;
+}
+.tm-media .pc-progresso {
+  width: 120px;
+  margin-top: 6px;
+}
+
+/* formulário da atividade */
+.tm-atv-escolha-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.tm-atv-escolha-topo > .pc-campo {
+  width: 300px;
+  max-width: 100%;
+}
+.tm-atv-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 240px;
+  margin: 0 0 10px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-controle);
+  background: var(--superficie);
+  transition: border-color 0.15s, box-shadow 0.2s;
+}
+.tm-atv-lista.com-erro {
+  border-color: var(--erro);
+  box-shadow: 0 0 0 3px var(--erro-suave);
+}
+.tm-atv-lista .tm-vazio-curto {
+  padding: 8px 9px;
+}
+.tm-escolha {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.tm-escolha:hover:not(.marcado) {
+  background: var(--superficie-2);
+}
+.tm-escolha:active {
+  transform: scale(0.995);
+}
+.tm-escolha:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: -2px;
+}
+.tm-escolha > :not(.tm-escolha-fundo) {
+  position: relative;
+}
+.tm-escolha-fundo {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--verde-suave);
+  box-shadow: inset 0 0 0 1px var(--verde-borda);
+}
+.tm-escolha-titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-escolha .tm-mono {
+  font-size: 12px;
+}
+.tm-escolha-sinal {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--borda-forte);
+  background: var(--superficie);
+  color: var(--superficie);
+  transition: background 0.15s, border-color 0.15s;
+}
+.tm-escolha-sinal.quadrado {
+  border-radius: 4px;
+}
+.tm-escolha-sinal.redondo {
+  border-radius: 50%;
+}
+.tm-escolha.marcado .tm-escolha-sinal {
+  border-color: var(--verde-forte);
+}
+.tm-escolha.marcado .tm-escolha-sinal.quadrado {
+  background: var(--verde-forte);
+}
+.tm-escolha-sinal i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--verde-forte);
+}
+[data-tema='escuro'] .tm-escolha.marcado .tm-escolha-sinal {
+  border-color: var(--verde);
+}
+[data-tema='escuro'] .tm-escolha.marcado .tm-escolha-sinal.quadrado {
+  background: var(--verde);
+  color: #0d1f16;
+}
+[data-tema='escuro'] .tm-escolha-sinal i {
+  background: var(--verde);
+}
+.tm-atv-grade {
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.tm-atv-atraso {
+  margin: 0 0 14px;
+}
+.tm-atv-pequeno.pc-entrada {
+  width: 150px;
+}
+
+/* ----- celular: nada cortado, alvos de toque com 40 px ----- */
+@media (max-width: 860px) {
+  :is(.tm-conta, .tm-fora) .bt {
+    min-height: 40px;
+  }
+  :is(.tm-conta, .tm-fora) .bt-icone {
+    min-width: 40px;
+  }
+  :is(.tm-conta, .tm-fora) .pc-entrada {
+    min-height: 42px;
+  }
+  :is(.tm-conta, .tm-fora) .pc-entrada .tm-ver {
+    min-height: 32px;
+  }
+  :is(.tm-conta, .tm-fora) .pc-selecao {
+    height: 40px;
+  }
+  :is(.tm-conta, .tm-fora) .tm-escolha {
+    min-height: 42px;
+  }
+  :is(.tm-conta, .tm-fora) .tm-matricula.pc-entrada {
+    min-height: 40px;
+    border-color: var(--borda);
+  }
+  .tm-conta .pn-topo .pn-acoes {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tm-conta .pn-conteudo {
+    padding: 20px 16px 64px;
+  }
+  .tm-cartoes {
+    grid-template-columns: 1fr;
+  }
+  .tm-foto,
+  .tm-fotos-lote-cabeca {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .tm-busca {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tm-busca > .pc-campo,
+  .tm-entrar-codigo > .pc-campo,
+  .tm-convidar > .pc-campo,
+  .tm-atv-escolha-topo > .pc-campo {
+    width: 100%;
+  }
+  .tm-entrar-codigo {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tm-entrar-codigo > .bt {
+    margin-top: 0;
+  }
+  .tm-turma-topo h1 {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .tm-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tm-codigo-turma > strong {
+    font-size: 26px;
+  }
+  .tm-acoes-linha {
+    white-space: normal;
+  }
+  .tm-codigo-acoes .pc-chave-linha {
+    margin-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-cartao .capa-desenho,
+  .tm-cartao .capa > img,
+  .tm-cartao-ir {
+    transition: none;
+  }
+  .tm-cartao:hover .capa-desenho,
+  .tm-cartao:hover .capa > img,
+  .tm-cartao:hover .tm-cartao-ir {
+    transform: none;
+  }
+}
+
+/* sem a margem do campo antigo, a grade dá o espaço entre as linhas */
+.tm-grade-form {
+  gap: 14px;
 }
