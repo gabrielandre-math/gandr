@@ -620,6 +620,83 @@ for (const f of readdirSync(exemplos, { recursive: true }).filter((f) => f.endsW
     confere(false, `exemplos/${f}: vira cena`, String(e.stack || e).slice(0, 600));
   }
 }
+// no telefone: a árvore larga vira lista recuada, a letra não fica miúda com muitas estruturas, e a árvore vazia mostra a variável
+{
+  const doTelefone = async (codigo) => (await cenasDe(codigo)).find((x) => x.onde === 'telefone').cenas;
+  const setor = await doTelefone(`classe Setor {
+    titulo: texto;
+    gente: inteiro;
+    partes: Setor[] = [];
+    construtor(titulo: texto, gente: inteiro) { isto.titulo = titulo; isto.gente = gente; }
+    abrir(titulo: texto, gente: inteiro): Setor { var s = novo Setor(titulo, gente); isto.partes.adicionar(s); retorna s; }
+}
+var tudo = novo Setor("empresa inteira", 1);
+var x = tudo.abrir("producao geral", 2);
+var y = tudo.abrir("vendas externas", 3);
+x.abrir("montagem fina", 4);
+x.abrir("pintura e forno", 5);
+y.abrir("lojas do centro", 6);
+y.abrir("feiras e festas", 7);
+y.abrir("loja na internet", 8);
+x.abrir("estoque central", 9);
+escreva(tamanho(tudo.partes));
+`);
+  const nos = [...setor.at(-1).atores].filter(([k]) => /^cena:\d+:o\d+$/.test(k)).map(([, a]) => a);
+  confere(nos.length === 9 && new Set(nos.map((a) => Math.round(a.y))).size === 9 && new Set(nos.map((a) => Math.round(a.x - a.w / 2))).size === 3, 'árvore larga no telefone: um nó por linha, os filhos recuados', nos.map((a) => [a.texto, a.x, a.y]));
+
+  const vazia = await doTelefone(`classe Galho { v: inteiro; a: Galho? = nulo; b: Galho? = nulo; construtor(v: inteiro) { isto.v = v; } }
+funcao por(g: Galho?, v: inteiro): Galho {
+    se g == nulo { retorna novo Galho(v); }
+    se v < g!.v { g!.a = por(g!.a, v); } senao { g!.b = por(g!.b, v); }
+    retorna g!;
+}
+var copa: Galho? = nulo;
+para cada v em [5, 2, 8] { copa = por(copa, v); }
+`);
+  confere([...vazia[0].atores.values()].some((a) => a.texto === 'copa') && [...vazia[0].atores.values()].some((a) => a.texto === 'nulo'), 'árvore antes do primeiro nó: a variável aparece, vazia', [...vazia[0].atores.keys()]);
+
+  const cheia = await doTelefone(`var bairros = ["Centro", "Lapa", "Gloria", "Catete", "Tijuca"];
+var ruas = [(0, 1), (1, 2), (2, 3), (3, 4)];
+var chegam = [0, 0, 0, 0, 0];
+para cada (de_, ate_) em ruas { chegam[ate_] += 1; }
+var prontos: inteiro[] = [];
+para i em 0..5 { se chegam[i] == 0 { prontos.adicionar(i); } }
+var ordem: texto[] = [];
+enquanto nao prontos.vazio() {
+    var b = prontos.remover(0);
+    ordem.adicionar(bairros[b]);
+    para cada (de_, ate_) em ruas { se de_ == b { chegam[ate_] -= 1; se chegam[ate_] == 0 { prontos.adicionar(ate_); } } }
+}
+escreva(ordem);
+`);
+  const v = m.vistaDe(TELAS.telefone);
+  const letras = cheia.map((c) => {
+    const cam = c.camera;
+    return Math.min(...[...c.atores.values()].filter((a) => a.texto && a.alfa > 0.3 && a.forma !== 'texto').map((a) => a.tam)) * Math.min(v.w / cam.w, v.h / cam.h) * (TELAS.telefone.aumento ?? 1);
+  }).sort((a, b) => a - b);
+  confere(letras[Math.floor(letras.length / 10)] >= 9, 'muitas estruturas no telefone: a letra dos valores não passa de miúda', letras.slice(0, 5));
+}
+
+// a posição que uma variável aponta não se apaga, mesmo fora do trecho em que a volta anda
+{
+  for (const { onde, cenas } of await cenasDe(`funcao separa(v: inteiro[], ini: inteiro, ult: inteiro): inteiro {
+    var k = ini;
+    para j em ini..ult { se v[j] < v[ult] { v[k], v[j] = v[j], v[k]; k += 1; } }
+    v[k], v[ult] = v[ult], v[k];
+    retorna k;
+}
+var notas = [6, 9, 2, 7, 4];
+separa(notas, 0, 4);
+`)) {
+    const comUlt = cenas.map((c) => [...c.atores]).filter((at) => at.some(([k]) => /^indice:\d+:ult$/.test(k)));
+    const apagada = comUlt.filter((at) => {
+      const i = at.find(([k]) => /^indice:\d+:ult$/.test(k))[1];
+      return at.some(([k, a]) => /^(peca|casa):/.test(k) && Math.abs(a.x - i.x) < 5 && a.apagado > 0.5);
+    });
+    confere(comUlt.length > 5 && !apagada.length, `trecho (${onde}): a casa apontada fica à vista`, [comUlt.length, apagada.length]);
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
