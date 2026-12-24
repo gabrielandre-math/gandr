@@ -38,6 +38,20 @@ const semAspas = (s) => s.replace(/["`]/g, '');
 /** Um número que virou NaN ou infinito num traço some da tela sem avisar. */
 const quebrado = (tracos) => tracos.some((t) => Object.values(t).some((v) => (typeof v === 'number' && !Number.isFinite(v)) || (Array.isArray(v) && v.flat(3).some((x) => typeof x === 'number' && !Number.isFinite(x)))));
 
+/** Dois nomes em negrito (índices, ponteiros e vértices) que ficaram um em cima do outro. */
+function encostados(tracos) {
+  const ns = tracos.filter((t) => t.o === 'txt' && t.f === 'm' && t.w === 700 && t.a > 0.3).map((t) => {
+    const w = t.s.length * t.t * 0.6;
+    return { s: t.s, x: t.x - (t.al === 'c' ? w / 2 : t.al === 'd' ? w : 0), w, y: t.y, h: t.t * 0.72 };
+  });
+  for (let i = 0; i < ns.length; i++)
+    for (const b of ns.slice(i + 1)) {
+      const a = ns[i];
+      if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && Math.abs(a.y - b.y) < Math.min(a.h, b.h)) return [a, b];
+    }
+  return null;
+}
+
 /** Passa a execução inteira (ou `trechos` pedaços dela) pela cena, nas duas telas. `noFim` confere o último acontecimento. */
 async function assistir(nome, codigo, entrada, trechos, noFim) {
   const r = gandr.viagemGravar({ principal: 'programa.gandr', arquivos: { 'programa.gandr': codigo } }, entrada, 0, 7);
@@ -49,6 +63,8 @@ async function assistir(nome, codigo, entrada, trechos, noFim) {
     trecho = await fonte.pedir(de);
     confere(trecho.de === de && trecho.ate > de, `${nome}: o trecho anda`, [trecho.de, trecho.ate]);
     const passos = m.passosComFim(trecho);
+    const dobrada = passos.find((p) => p.quadros.some((q) => new Set(q.variaveis.map((v) => v.nome)).size < q.variaveis.length));
+    confere(!dobrada, `${nome}: nenhuma variável aparece duas vezes`, dobrada?.linha);
     // um trecho inteiro dentro da biblioteca não tem linha do aluno
     if (!passos.length && n) continue;
     confere(passos.length > 0 && passos[0].passo >= de, `${nome}: nenhum passo de fora`, passos[0]?.passo);
@@ -62,9 +78,13 @@ async function assistir(nome, codigo, entrada, trechos, noFim) {
       let vazia = null;
       for (let i = 0; i < evs.length; i += salto) {
         const e = evs[i];
-        for (const u of [0, 0.5, 1]) {
+        for (const u of [0, 0.25, 0.5, 0.75, 1]) {
           const t = m.quadro(arranjo, e, u, linhas(e.arquivo)[e.linha - 1] ?? '', { tema: m.TEMAS.escuro, tela, medir });
           if (quebrado(t)) confere(false, `${nome} (${onde}): número quebrado no acontecimento ${i}, em ${u}`, e.frase);
+          const par = encostados(t);
+          const apagado = u === 1 && t.find((x) => x.o === 'txt' && x.f === 'm' && x.w === 700 && x.a < 0.5);
+          if (apagado) confere(false, `${nome} (${onde}): o nome ${apagado.s} ficou escondido no acontecimento ${i}`, e.frase);
+          if (par) confere(false, `${nome} (${onde}): dois nomes um em cima do outro no acontecimento ${i}, em ${u}`, [e.frase, par]);
         }
         if (!arranjo.atores(e.para).size) vazia ??= [i, e.tipo, e.frase];
       }
@@ -73,6 +93,40 @@ async function assistir(nome, codigo, entrada, trechos, noFim) {
     }
   }
   return { ...r, acaba: trecho.acaba };
+}
+
+// num grafo, o vértice em que o programa está acende, o que já passou fica marcado e a ligação aparece
+{
+  const codigo = `importar { Grafo, Fila } de estruturas;
+var mapa = novo Grafo<inteiro>();
+mapa.adicionarAresta(1, 2);
+mapa.adicionarAresta(2, 3);
+var esperando = novo Fila<inteiro>();
+var ja = conjunto([1]);
+var contador = 0;
+esperando.enfileirar(1);
+enquanto nao esperando.vazio() {
+    var bairro = esperando.desenfileirar();
+    contador += 1;
+    para cada perto em mapa.vizinhos(bairro) {
+        se nao ja.contem(perto) { ja.adicionar(perto); esperando.enfileirar(perto); }
+    }
+}
+escreva(contador);
+`;
+  await assistir('grafo', codigo, '', 1, (onde, arranjo, fim) => {
+    const discos = [...arranjo.atores(fim.para).values()].filter((a) => a.forma === 'disco');
+    confere(discos.length === 3 && discos.every((a) => a.usado === 1 && !a.verde), `grafo (${onde}): no fim, os três vértices estão marcados`, discos.map((a) => [a.texto, a.usado, a.verde]));
+  });
+  const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, '', 0, 7);
+  const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+  const arranjo = m.arranjar(m.passosComFim(trecho), m.vistaDe(TELAS.computador));
+  const ev = m.acontecimentos(trecho).find((e) => e.frase[0].startsWith('perto pega') && e.frase[0].includes('3'));
+  const atores = [...arranjo.atores(ev.para)];
+  const de = (t) => atores.find(([, a]) => a.forma === 'disco' && a.texto === t)?.[1];
+  confere(de('2')?.verde === 1 && de('3')?.uso === 1 && de('1')?.usado === 1, 'grafo: acende o 2, aponta o 3 e o 1 fica marcado', atores.filter(([, a]) => a.forma === 'disco').map(([k, a]) => [k, a.verde, a.uso, a.usado]));
+  confere(atores.some(([k, a]) => a.forma === 'aresta' && a.verde === 1 && /2.*>.*3|3.*>.*2/.test(k)), 'grafo: a ligação entre o 2 e o 3 acende');
+  confere(atores.some(([k]) => /^vertice:\d+:bairro$/.test(k)) && !atores.some(([k]) => /^vertice:\d+:contador$/.test(k)), 'grafo: um contador não é tomado por vértice');
 }
 
 const dir = join(web, 'testes/imersivo');
@@ -101,14 +155,56 @@ for (const nome of nomes) {
   }
 }
 
+// O que o passo a passo desenha com forma própria (lista, árvore, tabela hash, grafo...) o Assistir desenha também:
+// com a mesma forma, ou com os objetos ligados, quando é uma lista ou árvore sem nada além dos nós.
+const DE_COLECAO = new Set(['vetor', 'matriz', 'tupla', 'conjunto', 'dicionário']);
+const DE_CARTAO = new Set(['objeto', 'registro', 'função', 'enumeração', 'texto']);
+async function mesmasFormas(nome, codigo, entrada = '') {
+  const r = gandr.viagemGravar({ principal: 'programa.gandr', arquivos: { 'programa.gandr': codigo } }, entrada, 0, 7);
+  if (!r.total) return confere(false, `${nome}: compila`, r.diagnosticos);
+  const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+  const formas = new Set();
+  let falta = null;
+  const doPasso = new Map(trecho.passos.map((p) => [p.passo, p]));
+  const ate = Math.min(r.total, 600);
+  for (let de = 0; de < ate; de += 100)
+    gandr.viagemPassos(de, 100).passos.forEach((p, i) => {
+      const c = doPasso.get(de + i);
+      if (!c) return;
+      for (const d of p.desenhos ?? []) {
+        if (d.rede && !c.desenhos.some((x) => x.forma === 'grafo')) falta ??= [de + i, 'o grafo de', d.nomes];
+        if (d.rede) formas.add('rede');
+        if (!d.cena || DE_COLECAO.has(d.forma) || DE_CARTAO.has(d.forma) || d.forma === 'nós ligados') continue;
+        formas.add(d.forma);
+        const nos = d.cena.pecas.map((q) => /^o(\d+)$/.exec(q.chave ?? '')?.[1]).filter(Boolean).map(Number);
+        const solta = (d.forma === 'lista' || d.forma === 'árvore') && [...nos, ...(nos.length ? [] : [d.id])].every((id) => !c.cobertas.includes(id));
+        if (!solta && !c.desenhos.some((x) => x.forma === d.forma && x.id === d.id)) falta ??= [de + i, d.forma, d.titulo, d.nomes];
+      }
+    });
+  confere(!falta, `${nome}: o Assistir desenha a mesma forma que o passo a passo`, falta);
+  return formas;
+}
+
+const comForma = join(web, 'testes/formas');
+const vistas = new Set();
+let deForma = 0;
+for (const f of readdirSync(comForma).sort().filter(so)) {
+  const codigo = readFileSync(join(comForma, f), 'utf8');
+  for (const x of (await mesmasFormas(`formas/${f}`, codigo)) ?? []) vistas.add(x);
+  const r = await assistir(`formas/${f}`, codigo, '', 1, (onde, arranjo, fim) => confere(fim.tipo === 'fim', `formas/${f} (${onde}): chega ao fim`, fim.frase));
+  if (r.total) deForma++;
+}
+if (!process.argv[2]) for (const x of ['lista', 'lista_dupla', 'árvore', 'heap', 'pilha', 'fila', 'tabela_hash', 'união_busca', 'grafo', 'rede']) confere(vistas.has(x), `algum programa tem ${x}`, [...vistas]);
+
 const exemplos = join(web, '../exemplos');
 let outros = 0;
 for (const f of readdirSync(exemplos, { recursive: true }).filter((f) => f.endsWith('.gandr')).sort().filter(so)) {
   try {
+    if (/estruturas/.test(f)) await mesmasFormas(`exemplos/${f}`, readFileSync(join(exemplos, f), 'utf8'), '3\n5\n8\n2\n');
     if ((await assistir(`exemplos/${f}`, readFileSync(join(exemplos, f), 'utf8'), '3\n5\n8\n2\n', 1)).total) outros++;
   } catch (e) {
     confere(false, `exemplos/${f}: vira cena`, String(e.stack || e).slice(0, 600));
   }
 }
-console.log(`${total - falhas} de ${total} conferências em ${nomes.length} programas novos e ${outros} exemplos`);
+console.log(`${total - falhas} de ${total} conferências em ${nomes.length} programas novos, ${deForma} de formas conhecidas e ${outros} exemplos`);
 process.exit(falhas ? 1 : 0);

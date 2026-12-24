@@ -1,0 +1,18 @@
+#nivel estruturas
+classe NoD {
+    dado: inteiro;
+    anterior: NoD? = nulo;
+    proximo: NoD? = nulo;
+    construtor(dado: inteiro) { isto.dado = dado; }
+}
+classe ListaDupla { inicio: NoD? = nulo; fim: NoD? = nulo; }
+var l = novo ListaDupla();
+var a = novo NoD(1);
+var b = novo NoD(2);
+var c = novo NoD(3);
+l.inicio = a;
+a.proximo = b;
+b.proximo = c;
+c.anterior = a;
+c.anterior = b;
+escreva("fim");

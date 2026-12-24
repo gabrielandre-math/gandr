@@ -1,0 +1,11 @@
+#nivel estruturas
+classe Pessoa { nome: texto; seguinte: Pessoa? = nulo; construtor(nome: texto) { isto.nome = nome; } }
+var a = novo Pessoa("Ana");
+var b = novo Pessoa("Beto");
+var c = novo Pessoa("Caio");
+a.seguinte = b;
+b.seguinte = c;
+c.seguinte = a;
+var vez = a;
+vez.seguinte = vez.seguinte!.seguinte;
+escreva("fim");

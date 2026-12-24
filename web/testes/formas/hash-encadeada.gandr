@@ -1,0 +1,21 @@
+#nivel estruturas
+classe TabelaHash {
+    baldes: inteiro[][] = [];
+    construtor(n: inteiro) {
+        para i de 1 ate n { isto.baldes.adicionar([]); }
+    }
+    inserir(x: inteiro) {
+        var h = x % isto.baldes.tamanho();
+        isto.baldes[h].adicionar(x);
+    }
+    contem(x: inteiro): logico {
+        var h = x % isto.baldes.tamanho();
+        para y em isto.baldes[h] {
+            se y == x { retorna verdadeiro; }
+        }
+        retorna falso;
+    }
+}
+var t = novo TabelaHash(5);
+para x em [12, 8, 7, 17] { t.inserir(x); }
+escreva(t.contem(7));

@@ -3,9 +3,10 @@
 // um acontecimento por volta. Só entra o que foi lido, escrito ou calculado:
 // quando três atribuições formam uma troca, é porque os valores gravados
 // mostram isso, e não por causa do nome do programa.
+import { fraseDaCena } from '../paineis/frasesDaCena';
 import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
-import { dividir, ehRef, linhasDe, mesmo, passosComFim, pedaco, variaveisDe, variavel, type Conta, type Desenho, type Passo, type Rastro, type Valor } from './rastro';
+import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosComFim, pedaco, variaveisDe, variavel, type Conta, type Desenho, type Passo, type Rastro, type Valor } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'erro' | 'fim';
 
@@ -107,6 +108,7 @@ const CABE = 34;
 
 const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
 const minuscula = (s: string) => s && s[0].toLowerCase() + s.slice(1);
+const semAspas = (s: string) => s.replace(/"/g, '');
 const maiuscula = (s: string) => s && s[0].toUpperCase() + s.slice(1);
 export const cortar = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -424,7 +426,31 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const t = de(a.arquivo)[linha - 1] || '';
       return c ? t.slice(...pedaco(t, c.coluna)) : t;
     };
-    const emenda = B > 1 && (A === B ? !!devolve : B < A && /\bretorna\b/.test(doQuadro(B)));
+    const anonima = B > 1 && chamadaAnonima(b, de(b.arquivo)[b.linha - 1] || '');
+    if (chamadaAnonima(a, l) && B <= A) {
+      // `(p) => p + 3`: a conta desta chamada, e depois a próxima, com outro valor
+      const partes = b.contas.find((x) => x.passo === a.passo)?.partes ?? [];
+      const f = partes.length ? contaDe(partes, a, pecas) : null;
+      const v = variavel(a, trecho.trim());
+      const valor = cortar(partes[partes.length - 1]?.valor ?? (v ? falar(v, a) : trecho.trim()), 40);
+      const com = lista(dentro!.variaveis.slice(0, 3).map((x) => `${x.nome} = ${cortar(falar(x.valor, a), 14)}`));
+      if (f?.compara) {
+        contagem.compara++;
+        const { esq, op, dir } = f.conta;
+        const sim = valor === 'verdadeiro';
+        const texto = `${esq.valor} ${EM_PALAVRAS[op]} ${dir.valor}?`;
+        por(k, 'compara', estado, 1500, [`${texto} `, `${sim ? 'Sim' : 'Não'}. A função anônima devolve ${valor}.`], { conta: f.conta, marco: 'comparação', pergunta: { texto, opcoes: ['Sim', 'Não'], certa: sim ? 0 : 1 } });
+      } else if (f) por(k, 'conta', estado, 1500, [`Com ${com}, a função anônima devolve ${valor}.`, ''], { conta: f.conta, marco: 'retorno' });
+      else por(k, 'devolve', estado, 900, [`Com ${com}, a função anônima devolve ${valor}.`, ''], { marco: 'retorno', valor: cortar(valor, 22) });
+      if (A === B && anonima) {
+        const titulo = tituloDe(b, B - 1, topo.variaveis);
+        andares = [...andares.slice(0, -1), { funcao: topo.funcao, titulo, texto: resumoDoQuadro(topo.variaveis) }];
+        contagem.chama++;
+        por(k, 'chama', em(k + 1), 1100, [`Outra chamada, agora com ${lista(topo.variaveis.slice(0, 3).map((x) => `${x.nome} = ${cortar(falar(x.valor, b), 14)}`))}.`, ''], { marco: 'chamada' });
+        continue;
+      }
+    }
+    const emenda = B > 1 && ((anonima && B <= A) || (A === B ? !!devolve : B < A && /\bretorna\b/.test(doQuadro(B))));
     const voltou = B < A || emenda;
     const chamou = B > A || emenda;
     const minha = b.contas.find((x) => x.passo === a.passo);
@@ -498,12 +524,18 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const entraram = pecasNovas(d, a, b, pecas);
           por(k, 'muda', agora(), 1000, [`${d.nomes.length && !frase.startsWith(d.nomes[0]) ? `${d.nomes[0]}: ${minuscula(frase || 'mudou.')}` : frase || 'mudou.'}`, ''], { alvo: { pecas: escritas.length ? escritas : entraram }, usa, marco: 'mudança' });
         } else if (velho?.cena && d.cena) {
-          const x = { ...mudancasDaCena(d.cena, velho.cena) };
+          // só o que é da estrutura: um nome que andou não é uma mudança nela
+          const so = (z: Desenho) => JSON.stringify(z.cena!.pecas.filter((q) => !q.chave?.startsWith('nome:')).map(({ uso: _, ...q }) => q));
+          if (so(d) === so(velho)) continue;
+          const x = mudancasDaCena(d.cena, velho.cena);
+          const textos = new Map(velho.cena.pecas.map((q) => [q.chave, q.texto]));
+          const mexidas = d.cena.pecas.filter((q) => q.chave && !q.chave.startsWith('nome:') && (x.novas.has(q.chave) || (x.mudaram.has(q.chave) && textos.get(q.chave) !== q.texto) || q.uso === 'escrita')).map((q) => q.chave!);
           // o heap mostra o mesmo valor na árvore e no vetor
-          x.resumo = x.resumo.replace(/^Entraram (.+) e \1\.$/u, 'Entrou $1.').replace(/^Saíram (.+) e \1\.$/u, 'Saiu $1.');
-          // numa estrutura feita de objetos, o marcador que anda é a variável, e o passo dela já conta isso
-          if (!x.resumo && (d.inferida || JSON.stringify(d.cena.pecas) === JSON.stringify(velho.cena.pecas))) continue;
-          por(k, 'muda', agora(), 1200, [`${d.nomes[0] ?? d.titulo ?? d.forma}: ${x.resumo ? x.resumo[0].toLowerCase() + x.resumo.slice(1) : 'os marcadores andaram.'}`, ''], { alvo: { pecas: [...x.novas, ...x.mudaram].map((c) => `cena:${d.id}:${c}`) }, marco: 'mudança' });
+          const curto = x.resumo.replace(/^Entraram (.+) e \1\.$/u, 'Entrou $1.').replace(/^Saíram (.+) e \1\.$/u, 'Saiu $1.');
+          const [agora1, antes1] = [d.inteiro ?? d, velho.inteiro ?? velho];
+          const frase = fraseDaCena(agora1, antes1, !!b.comparou, false, b, a) || curto || 'mudou de forma.';
+          const nome = d.rotulo ?? d.nomes[0] ?? d.titulo ?? d.forma;
+          por(k, 'muda', agora(), 1200, [frase.startsWith(nome) ? frase : `${nome}: ${d.cena.pecas.some((q) => q.texto && semAspas(frase).startsWith(semAspas(q.texto))) ? frase : minuscula(frase)}`, ''], { alvo: { pecas: mexidas.map((c) => `cena:${d.id}:${c}`) }, marco: 'mudança' });
         }
       }
 

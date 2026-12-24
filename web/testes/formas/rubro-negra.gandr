@@ -1,0 +1,5 @@
+#nivel estruturas
+importar { ArvoreRubroNegra } de estruturas;
+var a = novo ArvoreRubroNegra<inteiro>();
+para x em [10, 20, 30, 15] { a.inserir(x); }
+escreva("fim");
