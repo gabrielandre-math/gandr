@@ -33,7 +33,7 @@ echo "== instalar"
 pelo_terminal
 app=/Applications/Gandr.app
 comando=$HOME/.local/bin/gandr
-"$comando" --version
+"$comando" --versao
 abrir_terminal() { if [ -n "$mac" ]; then zsh -lic "$1"; else bash -ic "$1"; fi; }
 [ "$(abrir_terminal 'command -v gandr' 2>/dev/null)" = "$comando" ] || falhou "o terminal novo não acha o gandr"
 [ "$(abrir_terminal 'echo $DE_ANTES' 2>/dev/null)" = 1 ] || falhou "a linha que já existia no $perfil se perdeu"
@@ -72,7 +72,7 @@ echo "== arquivo estragado"
 for a in "$pasta"/gandr-*.tar.gz; do cp "$a" "$a.bom"; echo estragado >> "$a"; done
 if pelo_terminal > "$pasta/saida.txt" 2>&1; then falhou "aceitou um arquivo estragado"; fi
 grep -q "chegou diferente do publicado" "$pasta/saida.txt" || falhou "não explicou o arquivo estragado"
-"$comando" --version >/dev/null || falhou "o arquivo estragado quebrou o que já estava instalado"
+"$comando" --versao >/dev/null || falhou "o arquivo estragado quebrou o que já estava instalado"
 [ -z "$mac" ] || codesign --verify --deep --strict "$app"
 for a in "$pasta"/gandr-*.tar.gz; do mv "$a.bom" "$a"; done
 certo "arquivo estragado é recusado e nada muda"
