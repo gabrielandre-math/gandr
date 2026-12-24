@@ -517,7 +517,13 @@ function dobrar(c: CenaDoNucleo, porLinha: number): CenaDoNucleo {
     // a ligação dobra pela margem: sai pela direita, desce entre as linhas e entra pela esquerda
     const [p, r] = [vai(a, la), vai(b, lb)];
     const [desce, sobe] = lb > la ? [p, r] : [r, p];
-    const vao = Math.max(cima, 0) + Math.max(la, lb) * alto - 13;
+    const chao = Math.max(cima, 0);
+    if (lb < la && Math.abs(b[0] - a[0]) > (cortes[0] ?? 0) * 0.5 && !/<o\d+$/.test(q.chave ?? '')) {
+      // a ligação do último com um dos primeiros volta por baixo de tudo e pela esquerda
+      const [fundo, entrada] = [chao + (la + 1) * alto - 30, chao + (lb + 1) * alto - 24];
+      return { ...q, pontos: [p, [p[0], fundo], [2, fundo], [2, entrada], [r[0], entrada], r] };
+    }
+    const vao = chao + Math.max(la, lb) * alto - 13;
     const [dir, esq] = [desce[0] + 14, Math.max(4, sobe[0] - 14)];
     const caminho: [number, number][] = [desce, [dir, desce[1]], [dir, vao], [esq, vao], [esq, sobe[1]], sobe];
     return { ...q, pontos: lb > la ? caminho : caminho.reverse() };
@@ -525,13 +531,48 @@ function dobrar(c: CenaDoNucleo, porLinha: number): CenaDoNucleo {
   return { largura, altura: c.altura + (dobras - 1) * alto, pecas };
 }
 
-function blocosDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
-  const formas = [blocoDaCena(d, d.cena!, t.cena.get(d.id) ?? [d.cena!.largura, d.cena!.altura], t, g)];
+function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
+  const formas = [blocoDaCena(d, d.cena!, t.cena.get(d.id) ?? [d.cena!.largura, d.cena!.altura], t, g, paresInteiros(d, p))];
+  // uma árvore que também mostra o vetor em que ela mora: quando falta lugar, fica só a árvore
+  const doVetor = (q: Peca) => /^hv[vi]/.test(q.chave ?? '');
+  const ys = d.cena!.pecas.filter(doVetor).map((q) => q.y ?? 0);
+  if (ys.length && d.cena!.pecas.some((q) => q.tipo === 'caixa' && !doVetor(q))) {
+    const pecas = d.cena!.pecas.filter((q) => !doVetor(q) && !(q.tipo === 'texto' && (q.y ?? 0) > Math.min(...ys) - 24));
+    const cheia = t.cena.get(d.id) ?? [d.cena!.largura, d.cena!.altura];
+    const lado = pecas.flatMap((q) => (q.tipo === 'caixa' ? [q.x!, q.x! + q.largura!] : []));
+    const largura = Math.min(d.cena!.largura, 2 * Math.max(...lado.map((x) => Math.abs(x - d.cena!.largura / 2))) + 24);
+    const sobra = (d.cena!.largura - largura) / 2;
+    const andar = (q: Peca): Peca => ({ ...q, x: q.x === undefined ? q.x : q.x - sobra, pontos: q.pontos?.map(([x, y]): [number, number] => [x - sobra, y]) });
+    const alta = Math.min(...ys) - 30;
+    formas.push({ ...blocoDaCena(d, { largura, altura: alta, pecas: pecas.map(andar) }, [cheia[0], cheia[1] - (d.cena!.altura - alta)], t, g, paresInteiros(d, p)), perde: 0.12 });
+  }
   t.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(d.cena!, porLinha), [w, h], t, g), perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   return [...formas, ...(formas[0].w > (estreita ? 560 : 1200) || formas[0].h > (estreita ? 800 : 560) ? [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(formas[0], k), k })) : [])];
 }
 
+/** Um par numa fila de prioridade chega cortado bem antes do número que decide: aqui ele volta inteiro. */
+function paresInteiros(d: Desenho, p: Passo): Map<string, string> | null {
+  if (!d.cena?.pecas.some((q) => q.texto?.startsWith('(') && q.texto.endsWith('…'))) return null;
+  const o = p.montao[String(d.id)];
+  const itens = o?.itens ?? Object.values(o?.campos ?? {}).flatMap((v) => (ehRef(v) ? [p.montao[String(v.ref)]?.itens ?? []] : [])).find((xs) => xs.length) ?? [];
+  const m = new Map<string, string>();
+  const vezes = new Map<string, number>();
+  for (const x of itens) {
+    const t = emTexto(x, p);
+    const letras = [...t];
+    const corte = letras.length > 16 ? `${letras.slice(0, 15).join('')}…` : t;
+    const n = vezes.get(corte) ?? 0;
+    vezes.set(corte, n + 1);
+    if (corte === t) continue;
+    // o que passa do lugar sai do primeiro valor, nunca do que decide
+    const vs = p.montao[String(x.ref)]?.itens?.map((v) => emTexto(v, p)) ?? [t];
+    const sobra = letras.length - 20;
+    const curto = sobra > 0 && vs.length > 1 ? `(${[cortar(vs[0], Math.max(4, vs[0].length - sobra)), ...vs.slice(1)].join(', ')})` : t;
+    for (const k of ['hv', 'hvv']) m.set(`${k}${corte}#${n}`, curto);
+  }
+  return m;
+}
 /** `ini` e `isto.ini` no mesmo nó são o mesmo ponteiro: fica o nome curto, no lugar mais perto do nó. */
 function semRepetir(pecas: Peca[]): Peca[] {
   const colunas = new Map<string, Peca[]>();
@@ -549,7 +590,7 @@ function semRepetir(pecas: Peca[]): Peca[] {
   return troca.size ? pecas.flatMap((q) => (troca.has(q) ? (troca.get(q) ?? []) : [q])) : pecas;
 }
 
-function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, g?: NoGrafo): Bloco {
+function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, g?: NoGrafo, inteiros?: Map<string, string> | null): Bloco {
   const K = CRESCE;
   const [w, h] = [lw * K, lh * K];
   const pilha = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'cima');
@@ -577,7 +618,8 @@ function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [num
           const lugares: Ator['lugares'] = [[cx, cy - ry - 22, 'c'], [cx + rx + 14, cy, 'e'], [cx - rx - 14, cy, 'd'], [cx, cy + ry + 34, 'c'], [cx, cy - ry - 49, 'c'], [cx + rx + 14, cy + 27, 'e'], [cx - rx - 14, cy + 27, 'd'], [cx, cy + ry + 61, 'c'], [cx, cy - ry - 76, 'c']];
           m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: lugares[0][1], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
         });
-      semRepetir(c.pecas).forEach((p: Peca, i) => {
+      semRepetir(c.pecas).forEach((q: Peca, i) => {
+        const p = inteiros?.has(q.chave ?? '') ? { ...q, texto: inteiros.get(q.chave!) } : q;
         const chave = `cena:${d.id}:${p.chave || `p${i}`}`;
         if (p.tipo === 'linha') {
           const pontos = (p.pontos || []).map(([a, b]) => em(a, b));
@@ -1292,22 +1334,19 @@ function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
         juntos.set(k, [sim + (na === nb ? 1 : 0), total + 1]);
       }
   }
-  const usos = passos[0]?.usos ?? {};
-  const indicesDe = (id: number) => new Set([...(nomes.get(id) ?? [])].flatMap((n) => usos[n] ?? []).filter((x) => !['tamanho', 'inteiro', 'texto', 'real'].includes(x)));
-  const grupos: number[][] = [];
-  const doId = new Map<number, number[]>();
+  const [usos, letras] = [passos[0]?.usos ?? {}, passos[0]?.letras ?? {}];
+  const indicesDe = (id: number) => new Set([...(nomes.get(id) ?? [])].flatMap((n) => [...(usos[n] ?? []), ...(letras[n] ?? [])]).filter((x) => !['tamanho', 'inteiro', 'texto', 'real'].includes(x)));
+  const grupoDe = new Map<number, number[]>();
   for (const [k, [sim, total]] of juntos) {
     const [a, b] = k.split('/').map(Number);
     if (naoServe.has(a) || naoServe.has(b) || visto.get(a)!.itens !== visto.get(b)!.itens || visto.get(a)!.itens < 2 || sim < total * 0.6) continue;
     const [ia, ib] = [indicesDe(a), indicesDe(b)];
     if (![...ia].some((x) => ib.has(x))) continue;
-    const [ga, gb] = [doId.get(a), doId.get(b)];
-    if (ga && gb) continue;
-    const g = ga ?? gb ?? [];
-    if (!g.length) grupos.push(g);
-    if (g.length >= 6) continue;
-    for (const x of [a, b]) if (!g.includes(x)) g.push(x) && doId.set(x, g);
+    // quem já tem par traz o grupo inteiro
+    const g = [...new Set([...(grupoDe.get(a) ?? [a]), ...(grupoDe.get(b) ?? [b])])];
+    for (const x of g) grupoDe.set(x, g);
   }
+  const grupos = [...new Set(grupoDe.values())];
   return grupos;
 }
 
@@ -1492,12 +1531,12 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const g = grafos.get(p.passo);
     for (const d of ds) {
       if (usados.has(d.id)) continue;
-      const juntos = (paralelos.get(d.id) ?? [d.id]).flatMap((id) => ds.find((x) => x.id === id) ?? []);
+      const juntos = paralelos.has(d.id) ? ds.filter((x) => !usados.has(x.id) && paralelos.get(d.id) === paralelos.get(x.id)).slice(0, 6) : [d];
       for (const x of juntos) usados.add(x.id);
       const peso = Math.max(...juntos.map((x) => pesoDe(x.id)));
       let formas: Bloco[];
       if (fichas.has(d.id)) formas = (fichas.get(d.id)!.linhas > 8 ? [12, 8] : [12]).map((n) => ({ ...blocoDeFicha(d, e, fichas.get(d.id)!, t, n), perde: n < 12 ? 0.1 : 0 }));
-      else if (d.cena) formas = blocosDaCena(d, t, estreita, g?.get(d.id));
+      else if (d.cena) formas = blocosDaCena(d, p, t, estreita, g?.get(d.id));
       else if (d.forma === 'matriz') {
         const lados = ladosDe(d, p, t, letras.filter((x) => !naTabela.has(x.nome)));
         for (const x of lados) if (x) naTabela.add(x.nome);
@@ -1666,6 +1705,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length).filter((f) => f.w);
     if (dasCaixas.length) ms.push({ formas: dasCaixas, peso: 0.6 });
     const planta = plantaDe(ms);
+    const melhor = { W: planta.w, H: planta.h };
     const m: Atores = new Map();
     for (const l of planta.lugares) emEscala(ms[l.i].formas[l.forma], l.escala).por(m, l.x, l.y);
     // a casa que guarda um objeto aponta para o cartão dele
@@ -1692,28 +1732,17 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       } else nota(m, 'saida', 'nenhuma variável por enquanto', 0, 0);
     } else if (e.fim) {
       // no fim, o que o programa escreveu
-      const { ls, partes } = saidaDoFim(e);
-      partes.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: 0, y: -planta.h / 2 - 34 - (partes.length - i) * 40, texto: l, tam: 28, peso: 500 })));
-      if (partes.length) nota(m, 'saida', ls > 3 ? `as últimas linhas da saída, de ${num(ls)}` : 'a saída do programa', 0, -planta.h / 2 - 38 - (partes.length + 1) * 40);
+      const ls = e.saida.trimEnd().split('\n').filter(Boolean);
+      const cabem = ls.slice(-3);
+      cabem.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: 0, y: -melhor.H / 2 - 34 - (cabem.length - i) * 40, texto: cortar(l, estreita ? 34 : 70), tam: 28, peso: 500 })));
+      if (cabem.length) nota(m, 'saida', ls.length > 3 ? `as últimas linhas da saída, de ${num(ls.length)}` : 'a saída do programa', 0, -melhor.H / 2 - 38 - (cabem.length + 1) * 40);
     }
     acomodarNomes(m);
-    guardados.set(e, (g = { m, w: planta.w, h: planta.h }));
+    guardados.set(e, (g = { m, w: melhor.W, h: melhor.H }));
     return g;
   };
-  /** As últimas linhas que o programa escreveu. No telefone, uma comprida continua na de baixo. */
-  const saidaDoFim = (e: Estado) => {
-    const ls = e.saida.trimEnd().split('\n').filter(Boolean);
-    const cabe = estreita ? 34 : 70;
-    const partes = ls.slice(-3).flatMap((l) => {
-      if (l.length <= cabe) return [l];
-      const quebra = l.lastIndexOf(' ', cabe);
-      const k = quebra > cabe / 2 ? quebra : cabe;
-      return [l.slice(0, k), cortar(l.slice(k).trimStart(), cabe)];
-    });
-    return { ls: ls.length, partes };
-  };
   /** O alto que fica livre: para a conta e, no fim, para as linhas da saída. */
-  const alto = (e: Estado) => (e.fim ? Math.max(MESA, 90 + (saidaDoFim(e).partes.length + 1) * 40) : MESA);
+  const alto = (e: Estado) => (e.fim ? Math.max(MESA, 90 + Math.min(4, e.saida.trimEnd().split('\n').filter(Boolean).length + 1) * 40) : MESA);
   const focoDe = (e: Estado) => {
     const { m } = montar(e);
     for (const k of e.foco) {
@@ -1732,7 +1761,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     atores: (e) => montar(e).m,
     camera(e): Camera {
       const g = montar(e);
-      const [w, h] = [Math.max(g.w + folgas.lados, vista.w / folgas.maximo), Math.max(g.h + alto(e) + 16, vista.h / folgas.maximo)];
+      const [w, h] = [Math.max(g.w + (estreita ? 36 : 110), estreita ? 400 : 700), Math.max(g.h + alto(e) + 16, estreita ? 520 : 430)];
       const y = -alto(e) / 2;
       const zoom = Math.min(vista.w / w, vista.h / h);
       const legivel = estreita ? 0.28 : 0.3;
