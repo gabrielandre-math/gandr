@@ -35,9 +35,9 @@ function EstruturaDeGrade({ d, montao, montaoAntes, comparou, passo }: { d: Dese
 /** O nome de cada forma, como o aluno fala. */
 const FORMAS: Record<string, string> = { lista_dupla: 'lista dupla', fila_circular: 'fila circular', tabela_hash: 'tabela hash', 'união_busca': 'união e busca' };
 
-function EstruturaDeCena({ d, antes, comparou, criada }: { d: any; antes: any | null; comparou: boolean; criada: boolean }) {
+function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | null; criada: boolean; p: any; ant: any | null }) {
   const [texto, setTexto] = useState(false);
-  const frase = fraseDaCena(d, antes, comparou, criada);
+  const frase = fraseDaCena(d, antes, !!p.comparou, criada, p, ant);
   const forma = FORMAS[d.forma] || d.forma || 'estrutura';
   const classe = String(d.titulo || '').replace(/ #\d+$/, '');
   const area = usePecaVisivel(d);
@@ -45,7 +45,7 @@ function EstruturaDeCena({ d, antes, comparou, criada }: { d: any; antes: any | 
     <figure className="estrutura" data-desenho={d.id} data-forma={d.forma} title="Clique duas vezes para ver em texto" onDoubleClick={() => setTexto(!texto)}>
       <figcaption>
         <Nome nomes={d.nomes} titulo={classe || forma} />
-        <span className="estrutura-forma" title={d.porque ? 'O editor descobriu a forma sozinho. Para escolher outra, marque a classe com @visualizar.' : undefined}>
+        <span className="estrutura-forma" title={d.inferida ? 'O editor descobriu a forma sozinho. Para escolher outra, marque a classe com @visualizar.' : undefined}>
           {d.nomes?.length && classe && classe.toLowerCase() !== forma ? `${classe}, ` : ''}
           {[forma, d.porque].filter(Boolean).join(', ').replace(/`/g, '')}
         </span>
@@ -113,7 +113,7 @@ export function Estruturas({ p, ant, id, titulo = 'Estruturas' }: { p: any; ant:
   const desenhar = (d: any) => {
     if (d.grade) return <EstruturaDeGrade key={d.id} d={d} montao={montao} montaoAntes={ant?.montao ?? null} comparou={!!p.comparou} passo={p.passo ?? 0} />;
     const velho = antes.get(d.id) ?? null;
-    return <EstruturaDeCena key={d.id} d={d} antes={velho} comparou={!!p.comparou} criada={!!ant && !velho} />;
+    return <EstruturaDeCena key={d.id} d={d} antes={velho} criada={!!ant && !velho} p={p} ant={ant} />;
   };
   return (
     <div className="coluna-estruturas" id={id}>

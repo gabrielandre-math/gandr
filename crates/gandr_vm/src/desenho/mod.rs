@@ -70,6 +70,15 @@ pub struct Elemento {
     pub uso: Usado,
     /// As variáveis e os campos que apontam para ele (`atual`, `cabeca`).
     pub nomes: Vec<Txt>,
+    /// A posição no vetor de onde ele veio, quando o desenho não mostra todos
+    /// ou quando o número dela interessa (só no painel).
+    pub indice: Option<usize>,
+    /// Um lugar que a estrutura não usa agora, ou um nó que já aparece em
+    /// outra parte do desenho (só no painel).
+    pub livre: bool,
+    /// Os valores de um nó que guarda vários, como as chaves de uma página da
+    /// árvore B (só no painel).
+    pub celulas: Vec<Elemento>,
 }
 
 /// O que o passo fez com um pedaço do desenho. As três cores são as mesmas em
@@ -106,6 +115,16 @@ impl Elemento {
         }
     }
 
+    /// O que ficou de fora do desenho: `mais 240`.
+    pub fn fora(quantos: usize) -> Elemento {
+        Elemento {
+            texto: format!("mais {quantos}"),
+            resto: true,
+            livre: true,
+            ..Default::default()
+        }
+    }
+
     /// O texto com as marcas de destaque na frente e o rótulo depois.
     pub fn texto_marcado(&self) -> String {
         let mut s: String = self.marcas.iter().map(|&i| marca(i)).collect();
@@ -136,6 +155,8 @@ pub struct Arvore {
     pub raizes: Vec<usize>,
     /// Árvore binária: cada nó tem dois lugares (esquerda e direita), mesmo vazios.
     pub binaria: bool,
+    /// Desenhada no passo a passo: com lugar para os nomes das variáveis.
+    pub do_passo: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -149,7 +170,13 @@ pub struct No {
 
 impl Arvore {
     /// A árvore implícita de um heap: os filhos de `i` estão em `2i+1` e `2i+2`.
+    /// Nos itens com posição própria (o painel de um heap grande), um filho
+    /// que ficou de fora vira um nó que diz quantos há dali para baixo.
     pub fn de_heap(itens: &[Elemento]) -> Arvore {
+        let do_passo = itens.iter().any(|e| e.indice.is_some());
+        if do_passo {
+            return Arvore::de_heap_do_passo(itens);
+        }
         let n = itens.iter().take_while(|e| !e.resto).count();
         let nos = (0..n)
             .map(|i| No {
@@ -165,6 +192,71 @@ impl Arvore {
             nos,
             raizes: if n > 0 { vec![0] } else { Vec::new() },
             binaria: true,
+            do_passo: false,
+        }
+    }
+
+    fn de_heap_do_passo(itens: &[Elemento]) -> Arvore {
+        // quantos o vetor tem: os que aparecem mais os que ficaram de fora
+        let total = itens
+            .iter()
+            .map(|e| match e.indice {
+                Some(i) if e.resto => i,
+                Some(i) => i + 1,
+                None => 0,
+            })
+            .max()
+            .unwrap_or(0);
+        let mut nos: Vec<No> = Vec::new();
+        let mut lugar: HashMap<usize, usize> = HashMap::new();
+        for e in itens.iter().filter(|e| !e.resto) {
+            let Some(i) = e.indice else { continue };
+            lugar.insert(i, nos.len());
+            nos.push(No {
+                el: e.clone(),
+                ..Default::default()
+            });
+        }
+        let abaixo = |i: usize| -> usize {
+            let (mut de, mut ate, mut n) = (i, i + 1, 0);
+            while de < total {
+                n += ate.min(total) - de;
+                (de, ate) = (2 * de + 1, 2 * ate + 1);
+            }
+            n
+        };
+        let mut postos: Vec<usize> = lugar.keys().copied().collect();
+        postos.sort_unstable();
+        for i in postos {
+            let mut filhos = Vec::new();
+            for f in [2 * i + 1, 2 * i + 2] {
+                filhos.push(match lugar.get(&f) {
+                    _ if f >= total => None,
+                    Some(&k) => {
+                        // pai e filho usados na mesma linha: a comparação ou a
+                        // troca aparece na ligação entre eles
+                        let juntos = nos[k].el.uso.min(nos[lugar[&i]].el.uso);
+                        if juntos >= Usado::Lida {
+                            nos[k].uso_ligacao = juntos;
+                        }
+                        Some(k)
+                    }
+                    None => {
+                        nos.push(No {
+                            el: Elemento::fora(abaixo(f)),
+                            ..Default::default()
+                        });
+                        Some(nos.len() - 1)
+                    }
+                });
+            }
+            nos[lugar[&i]].filhos = filhos;
+        }
+        Arvore {
+            raizes: lugar.get(&0).copied().into_iter().collect(),
+            nos,
+            binaria: true,
+            do_passo: true,
         }
     }
 
@@ -221,6 +313,7 @@ impl Arvore {
             nos,
             raizes,
             binaria: false,
+            do_passo: false,
         }
     }
 }
@@ -237,23 +330,37 @@ pub struct Aresta {
     pub uso: Usado,
 }
 
-/// Nós de lista fora da sequência que começa na cabeça: um nó recém-criado,
-/// um que acabou de sair, o começo de outra lista.
+/// Um nó de lista no painel do passo a passo.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Ramo {
-    pub nos: Vec<Elemento>,
-    /// O nó da sequência para onde o último aponta (`None`: nulo).
-    pub alvo: Option<usize>,
+pub struct NoDeLista {
+    pub el: Elemento,
+    /// 0: a fila de cima, que tem a sequência que começa na cabeça. Os outros
+    /// (um nó recém-criado, um que acabou de sair) ficam embaixo, cada
+    /// sequência no seu andar.
+    pub andar: usize,
+    /// O `proximo` dele leva para a esquerda: a parte já invertida da lista.
+    pub virado: bool,
+    /// Não se chega nele a partir da cabeça.
+    pub fora: bool,
 }
 
-/// O que só o painel do passo a passo sabe de uma lista ligada.
+/// O que um nó de lista guarda numa ligação.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Seta {
+    pub de: usize,
+    /// O nó de chegada (`None`: nulo).
+    pub para: Option<usize>,
+    /// É o `anterior` da lista dupla.
+    pub anterior: bool,
+    pub uso: Usado,
+}
+
+/// O que só o painel do passo a passo sabe de uma lista ligada: todos os nós,
+/// na ordem do desenho, e cada ligação como está guardada.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Passeio {
-    pub ramos: Vec<Ramo>,
-    /// Na lista dupla, o nó que o `anterior` de cada nó da sequência aponta.
-    pub anteriores: Vec<Option<usize>>,
-    /// O uso da seta que sai de cada nó da sequência.
-    pub setas: Vec<Usado>,
+    pub nos: Vec<NoDeLista>,
+    pub setas: Vec<Seta>,
 }
 
 /// O que um desenho mostra, conforme a forma.
@@ -270,6 +377,13 @@ pub enum Corpo {
     Fila {
         itens: Vec<Elemento>,
         deque: bool,
+    },
+    /// Fila num vetor de tamanho fixo, com inteiros que dizem as pontas: cada
+    /// lugar na posição dele (só no painel).
+    Lugares {
+        itens: Vec<Elemento>,
+        /// Depois do último lugar vem o primeiro.
+        circular: bool,
     },
     /// Fila circular: os lugares do vetor de capacidade fixa, a posição da
     /// frente e quantos lugares, a partir dela e dando a volta, estão ocupados.

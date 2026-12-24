@@ -105,7 +105,7 @@ function corpo(p: Peca, marca: Marca) {
     );
   }
   if (p.tipo === 'circulo') {
-    const base = p.cor === 'vermelho' ? 'd-no-vermelho' : p.cor === 'preto' ? 'd-no-preto' : 'd-caixa';
+    const base = p.cor === 'vermelho' ? 'd-no-vermelho' : p.cor === 'preto' ? 'd-no-preto' : p.papel === 'livre' ? 'd-livre' : 'd-caixa';
     const classe = destaque ? (p.cor ? `${base} d-com-destaque` : 'd-destaque') : base;
     const estilo = destaque ? (p.cor ? { stroke: destaque, strokeWidth: 3.5 } : { fill: destaque }) : undefined;
     const tinta = p.cor ? ' d-claro' : destaque ? ' d-sobre-destaque' : '';

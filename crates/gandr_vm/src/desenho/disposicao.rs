@@ -25,7 +25,8 @@ pub fn extensao(w: i64) -> (i64, i64) {
 
 struct Disposicao<'a> {
     arv: &'a Arvore,
-    largura: &'a dyn Fn(usize) -> i64,
+    /// Quanto cada nó ocupa à esquerda e à direita do centro.
+    folga: &'a dyn Fn(usize) -> (i64, i64),
     separacao: i64,
     fantasma: i64,
     /// Deslocamento de cada nó em relação ao pai.
@@ -65,7 +66,7 @@ impl Disposicao<'_> {
 
     /// Contorno da subárvore de `i`, relativo ao centro de `i`.
     fn subarvore(&mut self, i: usize) -> Vec<(i64, i64)> {
-        let eu = extensao((self.largura)(i));
+        let eu = (self.folga)(i);
         let filhos = self.arv.nos[i].filhos.clone();
         if filhos.iter().all(|f| f.is_none()) {
             return vec![eu];
@@ -108,10 +109,21 @@ pub fn dispor_arvore(
     separacao: i64,
     fantasma: i64,
 ) -> PosicaoArvore {
+    dispor_com_folga(arv, &|i| extensao(largura(i)), separacao, fantasma)
+}
+
+/// Como [`dispor_arvore`], com um espaço para cada lado do nó (o nome de uma
+/// variável só pede lugar do lado em que está).
+pub fn dispor_com_folga(
+    arv: &Arvore,
+    folga: &dyn Fn(usize) -> (i64, i64),
+    separacao: i64,
+    fantasma: i64,
+) -> PosicaoArvore {
     let n = arv.nos.len();
     let mut d = Disposicao {
         arv,
-        largura,
+        folga,
         separacao,
         fantasma,
         desloc: vec![0; n],
@@ -142,7 +154,7 @@ pub fn dispor_arvore(
     let mut minimo = i64::MAX;
     let mut maximo = i64::MIN;
     for i in (0..n).filter(|&i| alcancados[i]) {
-        let (a, b) = extensao(largura(i));
+        let (a, b) = folga(i);
         minimo = minimo.min(x[i] + a);
         maximo = maximo.max(x[i] + b);
     }

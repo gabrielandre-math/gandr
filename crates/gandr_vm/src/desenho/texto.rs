@@ -61,8 +61,13 @@ fn centralizar(s: &str, w: usize) -> String {
 pub fn desenhar(d: &Desenho) -> String {
     let mut s = match &d.corpo {
         Corpo::Vetor { itens, indices } => vetor(itens, *indices, "vazio"),
-        Corpo::Pilha(itens) => pilha(itens),
+        Corpo::Pilha(itens) => match itens.split_first() {
+            // o lugar embaixo da primeira casa, onde o topo em -1 aponta
+            Some((e, casas)) if e.livre && !e.resto && e.indice.is_none() => pilha(casas),
+            _ => pilha(itens),
+        },
         Corpo::Fila { itens, deque } => fila(itens, *deque),
+        Corpo::Lugares { itens, .. } => vetor(itens, true, "vazio"),
         Corpo::FilaCircular {
             itens,
             inicio,
@@ -171,9 +176,10 @@ fn vetor(itens: &[Elemento], indices: bool, vazio: &str) -> String {
         let centros = fila_de_caixas(&mut t, 0, y, parte, w);
         if indices {
             for (k, c) in centros.iter().enumerate() {
-                let i = (bloco * por_linha + k).to_string();
+                let e = &itens[bloco * por_linha + k];
+                let i = e.indice.unwrap_or(bloco * por_linha + k).to_string();
                 let x = c.saturating_sub(largura(&i).saturating_sub(1) / 2);
-                if !itens[bloco * por_linha + k].resto {
+                if !e.resto {
                     t.escrever(x, y + 3, &i);
                 }
             }
