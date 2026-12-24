@@ -336,7 +336,7 @@ export class Palco {
   /** O instante de um acontecimento em que tudo dele está à vista. */
   private descanso(i: number) {
     const e = this.evs[i];
-    return this.inicio[i] + e.dura * (e.tipo === 'compara' || e.tipo === 'conta' ? 0.84 : 0.999);
+    return this.inicio[i] + e.dura * (e.tipo === 'compara' ? 0.84 : e.tipo === 'conta' ? 0.88 : 0.999);
   }
 
   private get noFim() {
@@ -425,7 +425,9 @@ export class Palco {
     this.pecas.pular.textContent = NOMES[this.marco]?.[0] ?? '';
     (this.pecas.qual as HTMLSelectElement).value = this.marco;
     const marcas = this.raiz.querySelector('.palco-marcas')!;
-    marcas.innerHTML = this.evs.map((e, i) => (e.marco === this.marco ? `<i style="left:${((this.inicio[i] / this.total) * 100).toFixed(2)}%"></i>` : '')).join('');
+    // centenas de marcas viram uma faixa cheia, que não diz nada
+    const muitas = this.evs.filter((e) => e.marco === this.marco).length > 120;
+    marcas.innerHTML = muitas ? '' : this.evs.map((e, i) => (e.marco === this.marco ? `<i style="left:${((this.inicio[i] / this.total) * 100).toFixed(2)}%"></i>` : '')).join('');
   }
 
   private ligarPerguntas() {
