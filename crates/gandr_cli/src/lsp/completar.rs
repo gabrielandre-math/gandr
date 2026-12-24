@@ -697,7 +697,8 @@ pub fn lugar_de_tipo(texto: &str, palavra: usize) -> bool {
                     "pegar",
                     "registro",
                 ],
-            ) || !cab.ends_with(eh_letra)
+            ) || cab.is_empty()
+                || cab.ends_with(['(', ',', '='])
                 || no_corpo(pilha.iter().rev().nth(1)) && !cab.contains('=')
         }
         Some((b'[', _, _)) => false,
@@ -845,6 +846,21 @@ fn nivel_do_item(j: &Json, onde: Onde) -> Nivel {
         }
         _ => Nivel::Algoritmos1,
     }
+}
+
+/// As palavras e as funções soltas que o nível ainda não permite: o editor tem trechos e
+/// equivalentes de outras linguagens que não passam pela lista daqui.
+pub fn nomes_fora_do_nivel(nivel: Nivel, palavras: &[&str]) -> Vec<Json> {
+    let palavras = palavras.iter().map(|p| item(p, 14, None, None));
+    let funcoes = NATIVAS
+        .iter()
+        .filter(|n| !n.nome.contains('.'))
+        .map(|n| item(n.nome, 3, Some(format!("{}{}", n.nome, n.assinatura)), None));
+    palavras
+        .chain(funcoes)
+        .filter(|j| nivel_do_item(j, Onde::Nome) > nivel)
+        .map(|j| Json::Texto(txt_de(&j, "label")))
+        .collect()
 }
 
 /// O que o nível do programa ainda não permite vai para o fim da lista e diz de que
@@ -1264,16 +1280,14 @@ pub fn importaveis(
 
     // estruturas e algoritmos prontos
     for m in gandr_padrao_gandr::MODULOS {
-        for j in exportacoes_embutidas(m) {
-            let nome = txt_de(&j, "label");
-            if vistos.contains(&nome)
-                || !comeca_parecido(&nome, digitado)
-                || !ja.insert(nome.clone())
+        for (nome, k) in nomes_embutidos(m.nome) {
+            if vistos.contains(nome) || !comeca_parecido(nome, digitado) || !ja.insert(nome.clone())
             {
                 continue;
             }
-            let edicao = edicao_de_importar(doc, &importacoes, ponto, m.nome, Some(&nome));
-            let j = j.com("additionalTextEdits", Json::Lista(vec![edicao]));
+            let edicao = edicao_de_importar(doc, &importacoes, ponto, m.nome, Some(nome));
+            let j = item(nome, *k, Some(format!("de {}", m.nome)), None)
+                .com("additionalTextEdits", Json::Lista(vec![edicao]));
             v.push(ordenado(j, IMPORTAR, 1));
         }
     }
@@ -1339,10 +1353,29 @@ pub fn importaveis(
 
 /// O que um módulo embutido (`estruturas`, `algoritmos`) exporta.
 pub fn exportacoes_embutidas(m: &gandr_padrao_gandr::ModuloEmbutido) -> Vec<Json> {
-    exportacoes(m.codigo)
-        .into_iter()
-        .map(|(n, k, _)| item(&n, k, Some(format!("de {}", m.nome)), None))
+    nomes_embutidos(m.nome)
+        .iter()
+        .map(|(n, k)| item(n, *k, Some(format!("de {}", m.nome)), None))
         .collect()
+}
+
+/// Nome e espécie do que cada módulo embutido exporta, lidos uma vez só.
+fn nomes_embutidos(modulo: &str) -> &'static [(String, i64)] {
+    type Nomes = Vec<(&'static str, Vec<(String, i64)>)>;
+    static NOMES: std::sync::OnceLock<Nomes> = std::sync::OnceLock::new();
+    let todos = NOMES.get_or_init(|| {
+        gandr_padrao_gandr::MODULOS
+            .iter()
+            .map(|m| {
+                let v = exportacoes(m.codigo);
+                (m.nome, v.into_iter().map(|(n, k, _)| (n, k)).collect())
+            })
+            .collect()
+    });
+    todos
+        .iter()
+        .find(|(n, _)| *n == modulo)
+        .map_or(&[], |(_, v)| v)
 }
 
 /// Os nomes que o arquivo já trouxe com `importar { ... } de modulo`.

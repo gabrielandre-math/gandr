@@ -9,6 +9,7 @@ import { EditorView, hoverTooltip, keymap, showPanel, showTooltip, ViewPlugin, t
 import { pickedCompletion, snippet, snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { aplicarChamada, completarGandr, nomesDoPrograma, OPCOES_FIXAS, TRECHOS, TRECHO_CONSTRUTOR, TRECHO_SENAO } from './gandr';
 import { abertosEm, situacaoEm, trechoAntes } from './lexico';
+import { DE_FORA, ensinar, MEMBROS_DE_FORA } from './ensino';
 import { pesador } from './ordem';
 
 export interface PosicaoLsp {
@@ -233,14 +234,27 @@ function aplicarItem(i: any, novo: boolean): Completion['apply'] {
   };
 }
 
-function opcaoDe(i: any, novo: boolean): Completion {
+/** A ajuda ao lado da lista: a assinatura, o que faz, quando usar e um exemplo. */
+function ajudaDe(assinatura: string, doc: string, ensino: string): Completion['info'] {
+  const partes = [assinatura ? '`' + assinatura + '`' : '', doc, ensino].filter(Boolean);
+  return doc || ensino || assinatura.length > 52 ? () => markdown(partes.join('\n\n')) : undefined;
+}
+
+// as opções prontas (trechos, palavras e funções) ganham a mesma ajuda das que vêm do núcleo
+for (const c of [...TRECHOS, TRECHO_SENAO, TRECHO_CONSTRUTOR, ...OPCOES_FIXAS])
+  c.info = ajudaDe(c.type === 'function' ? c.label + (c.detail || '') : '', typeof c.info === 'string' ? c.info : '', ensinar(c.label, false));
+
+function opcaoDe(i: any, novo: boolean, membro: boolean): Completion {
   const doc = typeof i.documentation === 'string' ? i.documentation : i.documentation?.value;
-  const detalhe = i.detail || ROTULO_TIPO[i.kind];
+  const nivel: string | undefined = i.gandr?.nivel;
+  const detalhe = nivel ? `entra em ${nivel}` : i.detail || ROTULO_TIPO[i.kind];
+  // o que é da linguagem ou da biblioteca ganha o quando usar; o que é do programa, não
+  const daLinguagem = i.kind === 14 || i.kind === 25 || (!!doc && !i.textEdit);
   return {
     label: i.label,
     type: TIPOS[i.kind] || 'text',
     detail: detalhe ? encurtar(String(detalhe)) : undefined,
-    info: doc || (i.detail && String(i.detail).length > 52) ? () => markdown([i.detail ? '`' + i.detail + '`' : '', doc || ''].filter(Boolean).join('\n\n')) : undefined,
+    info: ajudaDe(String(i.detail || ''), doc || '', daLinguagem ? ensinar(i.label, membro) : ''),
     apply: aplicarItem(i, novo),
   };
 }
@@ -248,6 +262,7 @@ function opcaoDe(i: any, novo: boolean): Completion {
 // ----- busca: sem acento, por iniciais (oN acha obterNome) e difusa -------------------------
 
 function semAcento(c: string) {
+  if (c.length === 1 && c.charCodeAt(0) < 128) return c.toLowerCase();
   return c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
@@ -367,6 +382,10 @@ interface Opcao {
   grupo: number;
   ordem: number;
   filtro: string;
+  /** Palavra de outra linguagem (`print`) que leva à forma do Gandr. */
+  deFora?: boolean;
+  /** Tipo com tamanho do C# num programa que não usa nenhum: `int` completa para `inteiro`. */
+  raro?: boolean;
   /** Quanto a opção é provável neste lugar (ordem.ts); sem ele, vale a ordem do servidor. */
   peso?: number;
 }
@@ -385,8 +404,12 @@ const classes = new WeakMap<Completion, number>();
 export const classeDaOpcao = (c: Completion) => classes.get(c) ?? 0;
 
 /** A palavra digitada inteira vem primeiro; depois, o trecho que começa por ela (`para` acha `para cada`). */
-function precisao(rotulo: string, consulta: string, m: Casamento) {
+function precisao(o: Opcao, consulta: string, m: Casamento) {
+  const rotulo = o.filtro;
   if (m.classe !== 0 || !consulta) return m.classe;
+  // `print` inteiro disputa com o que começa assim no Gandr; `pri` vem depois
+  if (o.deFora) return rotulo.length === consulta.length ? 0 : 0.5;
+  if (o.raro) return 0;
   if (rotulo.length === consulta.length) return -1;
   return rotulo[consulta.length] === ' ' ? -0.5 : 0;
 }
@@ -421,10 +444,11 @@ function resultado(from: number, lista: Opcao[], consulta: string, reserva: Opca
     const m = casar(consulta, o.filtro);
     // no corpo da classe a palavra quase sempre é um nome novo: só vale o que começa por ela
     if (m && soComeco && m.classe > 0) continue;
+    if (m && o.deFora && (m.classe > 0 || consulta.length < Math.min(3, o.filtro.length))) continue;
     // o que ainda precisa ser importado só entra quando casa de verdade com o digitado
-    // e uma letra só não procura no meio dos nomes: `x` não traz `texto`
-    if (m && !((o.grupo === IMPORTAR || consulta.length === 1) && m.classe > 1))
-      achados.push({ o, m, nota: precisao(o.filtro, consulta, m) + (o.grupo === FORA_DO_NIVEL ? 10 : 0), peso: o.peso ?? pesoRecente(o.c.label, agora) });
+    // e uma letra só não procura no meio dos nomes (`x` não traz `texto`) nem nos outros arquivos
+    if (m && !((o.grupo === IMPORTAR || consulta.length === 1) && m.classe > 1) && !(o.grupo === IMPORTAR && consulta.length === 1))
+      achados.push({ o, m, nota: precisao(o, consulta, m) + (o.grupo === FORA_DO_NIVEL ? 10 : 0), peso: o.peso ?? pesoRecente(o.c.label, agora) });
   }
   if (achados.some((a) => a.m.classe === 0)) achados = achados.filter((a) => a.m.classe < 3);
   if (!achados.length && consulta.length >= 4)
@@ -435,11 +459,24 @@ function resultado(from: number, lista: Opcao[], consulta: string, reserva: Opca
     a.nota - b.nota || (a.o.peso !== undefined && b.o.peso !== undefined
       ? noFim(a.o) - noFim(b.o) || b.peso - a.peso || a.o.ordem - b.o.ordem
       : a.o.grupo - b.o.grupo || b.peso - a.peso || a.o.ordem - b.o.ordem));
+  // a forma do Gandr aparece uma vez só, e nenhuma quando a palavra é um nome do programa
+  if (achados.some((a) => a.o.deFora)) {
+    const doPrograma = achados.some((a) => a.nota === -1);
+    const vistos = new Set<string>();
+    achados = achados.filter((a) => {
+      if (doPrograma && a.o.deFora) return false;
+      const nova = !vistos.has(a.o.c.label);
+      vistos.add(a.o.c.label);
+      return nova || !a.o.deFora;
+    });
+  }
   // só resta a palavra que já está escrita: a lista não tem mais o que oferecer
   if (achados.length === 1 && achados[0].nota === -1 && typeof achados[0].o.c.apply !== 'function') return null;
+  // `int` já é uma palavra inteira: o Tab leva a `inteiro`, mas o Enter não troca
+  const escrita = achados[0].nota === 0 && consulta.length > 1 && achados.some((a) => a.o.raro && a.o.filtro === consulta);
   const marcas = new Map<Completion, readonly number[]>();
   for (const a of achados) {
-    classes.set(a.o.c, a.m.classe);
+    classes.set(a.o.c, escrita && !a.o.raro ? Math.max(4, a.m.classe) : a.m.classe);
     const m = a.m.classe === 4 ? null : a.o.filtro === a.o.c.label ? a.m : casar(consulta, a.o.c.label);
     marcas.set(a.o.c, m ? faixas(m.letras) : []);
   }
@@ -476,12 +513,34 @@ export function opcoesDoServidor(itens: any[], comTrechos: boolean, lugar: Lugar
   const lista: Opcao[] = itens
     .filter((i) => cabe(lugar, TIPOS[i.kind] || 'text', i.label, !!i.insertText && !i.additionalTextEdits) && !(comConstrutor && i.label === 'construtor') && !(i.kind === 14 && rotulosTrecho.has(i.label)))
     .map((i, ordem) => ({
-      c: opcaoDe(i, !!lugar.novo),
+      c: opcaoDe(i, !!lugar.novo, !!lugar.ponto),
       grupo: instrucao && i.kind === 14 && COMECAM.has(i.label) ? 3.5 : grupoDe(i),
       ordem: ordemComum(i.label, ordem),
       filtro: String(i.filterText || i.label),
     }));
   return lista.concat(trechos);
+}
+
+let lido: { texto: string; abertos: ReturnType<typeof abertosEm> } | null = null;
+
+/** O que está aberto no fim do texto. O lugar e a ordem perguntam a mesma coisa na mesma tecla. */
+function abertosNoFim(texto: string) {
+  if (lido?.texto !== texto) lido = { texto, abertos: abertosEm(texto, texto.length) };
+  return lido.abertos;
+}
+
+/** Quanto do texto antes do cursor conta para a ordem. */
+const PERTO = 8000;
+
+/** O texto perto do cursor, com o cabeçalho de cada chave que ficou aberta antes dele. */
+function antesDoCursor(st: EditorState, de: number): string {
+  const perto = trechoAntes(st, de, PERTO);
+  const longe = trechoAntes(st, de, 20000);
+  if (longe.length <= perto.length) return perto;
+  const cabecas = abertosNoFim(longe)
+    .filter((a) => a.c === '{' && a.em < longe.length - perto.length)
+    .map((a) => longe.slice(longe.lastIndexOf('\n', a.em) + 1, a.em + 1));
+  return [...cabecas, perto].join('\n');
 }
 
 /**
@@ -492,17 +551,46 @@ export function opcoesDoServidor(itens: any[], comTrechos: boolean, lugar: Lugar
 function balanca(st: EditorState, de: number, ate: number, lugar: Lugar): { lugar: Lugar; pesar: (v: Opcao[]) => Opcao[] } {
   if (lugar.tipo === 'para' || lugar.tipo === 'abstrata') return { lugar, pesar: (v) => v };
   const agora = Date.now();
-  const { cx, peso } = pesador(trechoAntes(st, de, 20000), st.sliceDoc(ate, Math.min(st.doc.length, ate + 6000)), lugar.tipo);
+  const { cx, peso } = pesador(antesDoCursor(st, de), st.sliceDoc(ate, Math.min(st.doc.length, ate + 3000)), lugar.tipo);
   const certo: Lugar = cx.lugar === 'inicio' && lugar.tipo === 'expressao' ? { ...lugar, tipo: 'instrucao' } : lugar;
   const pesar = (lista: Opcao[]) => {
     const v: Opcao[] = [];
     for (const o of lista) {
-      const p = peso({ rotulo: o.c.label, tipo: o.c.type || '', grupo: o.grupo, recente: pesoRecente(o.c.label, agora) });
+      // o trecho escrito pela própria pessoa cabe onde ela quiser
+      const p = trechosUsuario.includes(o.c) ? 20 : peso({ rotulo: o.c.label, tipo: o.c.type || '', grupo: o.grupo, recente: pesoRecente(o.c.label, agora) });
       if (p > 0) v.push({ ...o, peso: p });
     }
     return v;
   };
   return { lugar: certo, pesar };
+}
+
+/** Tipos com tamanho do C#: só passam à frente quando o programa já usa algum. */
+const COM_TAMANHO = new Set(['int', 'long', 'short', 'byte', 'sbyte', 'ushort', 'uint', 'float', 'double']);
+
+/** Marca o que é raro neste programa e o que o nível dele ainda não permite. */
+function marcar(st: EditorState, lista: Opcao[], fora?: string[]): Opcao[] {
+  const texto = trechoAntes(st, st.doc.length, 60000);
+  const usaTamanho = /(?::\s*|\W)(?:int|long|short|s?byte|u(?:short|int)|float|double)(?:\[\]|\?)?\s*[=;,)]/.test(texto);
+  const proibidas = new Set(fora);
+  for (const o of lista) {
+    if (!usaTamanho && COM_TAMANHO.has(o.c.label)) o.raro = true;
+    const chave = o.c.label.split(' ')[0];
+    if (proibidas.has(chave) && o.grupo !== FORA_DO_NIVEL && (o.c.type === 'keyword' || o.grupo >= 4)) o.grupo = FORA_DO_NIVEL;
+  }
+  return lista;
+}
+
+/** `print`, `else`, `append`: a forma do Gandr, se ela cabe aqui e nada do programa tem esse nome. */
+function deFora(lista: Opcao[], fontes: Opcao[], membro: boolean): Opcao[] {
+  const nomes = new Set(lista.map((o) => o.filtro));
+  const porRotulo = new Map(fontes.map((o) => [o.c.label, o]));
+  const v: Opcao[] = [];
+  for (const [palavra, linguagem, forma] of membro ? MEMBROS_DE_FORA : DE_FORA) {
+    const o = porRotulo.get(forma);
+    if (o && !nomes.has(palavra)) v.push({ ...o, c: { ...o.c, detail: `${palavra} em ${linguagem}` }, filtro: palavra, deFora: true });
+  }
+  return v;
 }
 
 /** As palavras que um trecho já cobre: `para de ate` dispensa a palavra `para` sozinha. */
@@ -516,17 +604,22 @@ function trechosDoLugar(comTrechos: boolean, lugar: Lugar): Opcao[] {
 
 /** As opções tiradas só do texto: na hora, sem esperar o núcleo. */
 function opcoesDoTexto(st: EditorState, lugar: Lugar): Opcao[] {
+  const nomes = nomesDoPrograma(st.doc.toString()).map((c, ordem) => ({ c: c.type === 'function' ? { ...c, apply: aplicarChamada(c.label, '(...)') } : c, grupo: 3, ordem, filtro: c.label }));
+  return [...nomes.filter((o) => cabe(lugar, o.c.type || '', o.c.label, false)), ...opcoesProntas(lugar)];
+}
+
+/** As palavras, os tipos, as funções da biblioteca e os trechos que cabem no lugar. */
+function opcoesProntas(lugar: Lugar): Opcao[] {
   const instrucao = lugar.tipo === 'instrucao';
   const trechos = trechosDoLugar(true, lugar);
   const rotulos = palavrasDosTrechos(trechos);
-  const nomes = nomesDoPrograma(st.doc.toString()).map((c, ordem) => ({ c: c.type === 'function' ? { ...c, apply: aplicarChamada(c.label, '(...)') } : c, grupo: 3, ordem, filtro: c.label }));
   const fixas = OPCOES_FIXAS.filter((c) => !rotulos.has(c.label)).map((c, k) => ({
     c,
     grupo: c.type === 'keyword' ? (instrucao && COMECAM.has(c.label) ? 3.5 : 6) : 4,
     ordem: ordemComum(c.label, 1000 + k),
     filtro: c.label,
   }));
-  return [...nomes, ...fixas].filter((o) => cabe(lugar, o.c.type || '', o.c.label, false)).concat(trechos);
+  return fixas.filter((o) => cabe(lugar, o.c.type || '', o.c.label, false)).concat(trechos);
 }
 
 export function filtrarOpcoes(from: number, lista: Opcao[], consulta: string) {
@@ -541,7 +634,8 @@ export function melhorPeloTexto(view: EditorView, de: number, ate: number): bool
   const daLinha = lugarDe(view.state, de);
   if (daLinha.tipo === 'nada' || daLinha.tipo === 'para') return false;
   const { lugar, pesar } = balanca(view.state, de, ate, daLinha);
-  const c = resultado(de, pesar(opcoesDoTexto(view.state, lugar)), view.state.sliceDoc(de, ate), [], lugar.tipo === 'membro')?.options[0];
+  const opcoes = pesar(marcar(view.state, opcoesDoTexto(view.state, lugar)));
+  const c = resultado(de, opcoes.concat(deFora(opcoes, opcoes, false)), view.state.sliceDoc(de, ate), [], lugar.tipo === 'membro')?.options[0];
   if (!c || classeDaOpcao(c) > 1 || !mudaOTexto(view.state, c)) return false;
   if (typeof c.apply === 'function') c.apply(view, c, de, ate);
   else view.dispatch({ changes: { from: de, to: ate, insert: c.label }, selection: { anchor: de + c.label.length }, userEvent: 'input.complete', annotations: pickedCompletion.of(c) });
@@ -561,6 +655,8 @@ export interface Lugar {
   novo?: boolean;
   /** Depois do `}` que fecha um bloco, na mesma linha. */
   depoisDeBloco?: boolean;
+  /** Depois do ponto: os membros de um valor. */
+  ponto?: boolean;
 }
 
 const NAO_LETRA = '(?:^|[^\\p{L}\\p{N}_.])';
@@ -591,7 +687,7 @@ export function lugarDe(st: EditorState, de: number, explicito = false): Lugar {
   if (new RegExp(`${NAO_LETRA}para\\s+$`, 'u').test(antes)) return { tipo: 'para' };
   if (RE_TIPO_DE_NOME.test(antes) || RE_RETORNO.test(antes)) return { tipo: 'tipo' };
   const texto = trechoAntes(st, de, 20000);
-  const abertos = abertosEm(texto, texto.length);
+  const abertos = abertosNoFim(texto);
   const topo = abertos[abertos.length - 1];
   const linhaDe = (i: number) => semAcentoTexto(texto.slice(texto.lastIndexOf('\n', i - 1) + 1, i));
   const corpo = (a: typeof topo | undefined) => (a?.c === '{' ? RE_CORPO.exec(linhaDe(a.em))?.[1] : undefined);
@@ -636,25 +732,28 @@ export async function completarSemantico(cx: CompletionContext): Promise<Complet
   const daLinha: Lugar = ehImport ? { tipo: 'expressao' } : lugarDe(cx.state, de, cx.explicit);
   if (daLinha.tipo === 'nada') return null;
   const { lugar, pesar } = balanca(cx.state, de, cx.pos, daLinha);
+  lugar.ponto = depoisDoPonto;
   const consulta = cx.state.sliceDoc(de, cx.pos);
   const comeco = lugar.tipo === 'membro';
   let reserva: Opcao[] = [];
   const doTexto = () => {
     if (ehImport) return /importar\s+[\p{L}_]*$/u.test(linha.text.slice(0, cx.pos - linha.from)) ? completarGandr(cx) : null;
     if (depoisDoPonto) return null;
-    reserva = pesar(opcoesDoTexto(cx.state, lugar));
-    return resultado(de, reserva, consulta, reserva, comeco);
+    reserva = pesar(marcar(cx.state, opcoesDoTexto(cx.state, lugar)));
+    return resultado(de, reserva.concat(deFora(reserva, reserva, false)), consulta, reserva, comeco);
   };
   if (!fonte || lugar.tipo === 'para' || lugar.tipo === 'abstrata') return doTexto();
   const r = await consultar(cx.state.doc.toString(), 'textDocument/completion', { position: paraLsp(cx.state.doc, cx.pos) });
   if (cx.aborted) return null;
   const itens: any[] = Array.isArray(r) ? r : r?.items || [];
   if (!r || !itens.length) return doTexto();
-  const lista = pesar(opcoesDoServidor(itens, !depoisDoPonto && !ehImport, lugar));
+  const fora: string[] | undefined = r.gandr?.foraDoNivel;
+  const lista = pesar(marcar(cx.state, opcoesDoServidor(itens, !depoisDoPonto && !ehImport, lugar), fora));
+  if (!ehImport) lista.push(...deFora(lista, depoisDoPonto ? lista : pesar(marcar(cx.state, opcoesProntas(lugar), fora)), depoisDoPonto));
   const certas = resultado(de, lista, consulta, [], comeco);
   if (certas || depoisDoPonto || ehImport || consulta.length < 4) return certas;
   // nada casa: um erro de digitação ainda acha a palavra certa
-  return resultado(de, [], consulta, pesar(opcoesDoTexto(cx.state, lugar)));
+  return resultado(de, [], consulta, pesar(marcar(cx.state, opcoesDoTexto(cx.state, lugar), fora)));
 }
 
 // ----- avisos curtos perto do cursor ("não achei a definição") --------------------------------
