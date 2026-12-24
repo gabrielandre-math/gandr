@@ -15,6 +15,16 @@ const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pasta = join(mkdtempSync(join(tmpdir(), 'gandr-offline-')), 'site');
 cpSync(join(web, 'dist'), pasta, { recursive: true });
 
+// com `teste.preso`, a página se comporta como no WebKit com a fila de registros presa
+const PRESO = `<script>if (localStorage.getItem('teste.preso')) {
+  const nunca = () => new Promise(() => undefined);
+  ServiceWorkerContainer.prototype.register = nunca;
+  ServiceWorkerRegistration.prototype.update = nunca;
+  ServiceWorkerRegistration.prototype.unregister = nunca;
+}</script>`;
+const inicial = join(pasta, 'index.html');
+writeFileSync(inicial, readFileSync(inicial, 'utf8').replace('<title>', () => `${PRESO}<title>`));
+
 let falhas = 0;
 let total = 0;
 function confere(cond, mensagem, detalhe) {
@@ -97,11 +107,26 @@ try {
     confere((await naTela()).includes('6 * 7'), 'o código continua');
   });
 
+  await cenario('registro preso no navegador não prende ninguém na versão antiga', async () => {
+    const quarta = publicar('versão 4');
+    await nav.rodar(`() => localStorage.setItem('teste.preso', '1')`);
+    await nav.abrir('/?offline');
+    confere((await titulo()) === 'versão 3', 'a cópia antiga responde primeiro');
+    await nav.ate(`() => document.title === 'versão 4'`, 'a página vir da rede com o registro preso', 60000);
+    await pronto();
+    confere((await naTela()).includes('6 * 7'), 'o código continua');
+    await nav.rodar(`() => localStorage.removeItem('teste.preso')`);
+    await nav.abrir('/?offline');
+    await pronto();
+    await guardada(quarta);
+    confere(true, 'com o registro solto, a cópia volta');
+  });
+
   await cenario('offline.js com defeito não prende ninguém', async () => {
-    publicar('versão 4');
+    publicar('versão 5');
     writeFileSync(join(pasta, 'offline.js'), 'isto não é um programa(');
     await nav.abrir('/?offline');
-    await nav.ate(`() => document.title === 'versão 4'`, 'a página sair da cópia e vir da rede', 30000);
+    await nav.ate(`() => document.title === 'versão 5'`, 'a página sair da cópia e vir da rede', 30000);
     await pronto();
     confere((await naTela()).includes('6 * 7'), 'o código continua');
   });
