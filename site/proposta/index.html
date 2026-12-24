@@ -31,46 +31,54 @@
 <div id="ponto" aria-hidden="true"></div>
 
 <main>
-<!-- Uma tomada só: o quarto, a câmera entrando no editor, o programa que responde 4, o passo a passo e a correção -->
-<section class="cena" id="tomada" data-tom="noite" data-tempo="10.9" style="--telas: 10.3">
+<!-- Uma tomada só: o quarto, a câmera entrando no monitor e a matriz do programa saindo dele -->
+<section class="cena" id="tomada" data-tom="noite" data-tempo="10.8" style="--telas: 9.6">
   <div class="palco">
     <div class="filme" aria-hidden="true">
       <div class="cena-filmada"><img class="quarto" alt="" src="filme/quarto-1100.webp" srcset="filme/quarto-1100.webp 1100w, filme/quarto-1920.webp 1920w" sizes="(max-width: 860px) 150vw, 110vw" /></div>
       <div class="penumbra"></div>
     </div>
-    <div class="fundo"></div>
 
-    <!-- o editor de verdade, capturado em 1920 por 1080 -->
+    <!-- a tela do monitor, 1920 por 1080. O editor é uma captura de verdade; o código e a matriz são postos por cima, no mesmo lugar -->
     <div class="tela" aria-hidden="true">
-      <img class="tela-noite" alt="" width="1920" height="1080" data-src="telas/editor-10-noite.webp" />
+      <img class="tela-noite" alt="" width="1920" height="1080" data-src="telas/editor-saida-noite.webp" />
+      <div class="carrega"></div>
       <div class="nitida">
-      <img class="tela-4" alt="" width="1920" height="1080" src="telas/editor-4-1920.webp" srcset="telas/editor-4-1920.webp 1920w, telas/editor-4-3840.webp 3840w" sizes="100vw" />
-      <img class="tela-10" alt="" width="1920" height="1080" data-src="telas/editor-10-1920.webp" data-srcset="telas/editor-10-1920.webp 1920w, telas/editor-10-3840.webp 3840w" sizes="100vw" />
-      <i class="cursor"></i>
+        <div class="ed">
+          <img alt="" width="1200" height="675" src="telas/editor-diagonal-1200.webp" srcset="telas/editor-diagonal-1200.webp 1200w, telas/editor-diagonal-2400.webp 2400w" sizes="100vw" />
+          <div class="ed-faixa"></div>
+          <div class="ed-codigo"></div>
+          <i class="ed-trilha"></i>
+          <p class="ed-passo"></p>
+          <p class="ed-frase"></p>
+          <div class="grade ed-grade"></div>
+          <div class="ed-vazio"></div>
+        </div>
+        <img class="tela-saida" alt="" width="1920" height="1080" data-src="telas/editor-saida-1920.webp" data-srcset="telas/editor-saida-1920.webp 1920w, telas/editor-saida-3840.webp 3840w" sizes="100vw" />
+        <i class="cursor"></i>
       </div>
       <div class="sobra"></div>
-      <i class="na-saida"></i>
     </div>
+    <div class="apaga"></div>
 
-    <div class="mundo">
-    <div class="codigo codigo-editor" id="codigo-maior" role="img" aria-label="Programa em Gandr que procura a maior nota da lista 7, 4, 9, 10 e 6."><div class="codigo-faixa"></div><div class="ed-linha"><b>1</b><i class="e-c">#nivel</i> algoritmos2</div><div class="ed-linha"><b>2</b><i class="e-k">funcao</i> <i class="e-f">maiorNota</i><i class="e-p">(</i><em>notas</em><i class="e-p">:</i> <i class="e-t">inteiro</i><i class="e-p">[])</i><i class="e-p">:</i> <i class="e-t">inteiro</i> <i class="e-p">{</i></div><div class="ed-linha"><b>3</b>    <i class="e-k">var</i> maior<span class="depois-da-dica"> <i class="e-p">=</i> <em>notas</em><i class="e-p">[</i><i class="e-n">0</i><i class="e-p">]</i>;</span></div><div class="ed-linha"><b>4</b>    <i class="e-k">para cada</i> nota <i class="e-k">em</i> <em>notas</em> <i class="e-p">{</i></div><div class="ed-linha"><b>5</b>        <i class="e-k">se</i> nota <span class="sinal"><i class="e-p">&lt;</i><i class="e-p">&gt;</i></span> maior <i class="e-p">{</i> maior <i class="e-p">=</i> nota; <i class="e-p">}</i></div><div class="ed-linha"><b>6</b>    <i class="e-p">}</i></div><div class="ed-linha"><b>7</b>    <i class="e-k">retorna</i> maior;</div><div class="ed-linha"><b>8</b><i class="e-p">}</i></div><div class="ed-linha"><b>9</b></div><div class="ed-linha"><b>10</b><i class="e-k">var</i> notas <i class="e-p">=</i> <i class="e-p">[</i><i class="e-n">7</i>, <i class="e-n">4</i>, <i class="e-n">9</i>, <i class="e-n">10</i>, <i class="e-n">6</i><i class="e-p">]</i>;</div><div class="ed-linha"><b>11</b><i class="e-f">escreva</i><i class="e-p">(</i><i class="e-s">"Maior nota:"</i>, <i class="e-f">maiorNota</i><i class="e-p">(</i>notas<i class="e-p">))</i>;</div></div>
-    <div class="mesa-teste" aria-hidden="true">
-      <div class="var" data-var="notas"><span class="var-nome">notas</span><span class="celulas"><b>7</b><b>4</b><b>9</b><b>10</b><b>6</b></span></div>
-      <div class="var" data-var="nota"><span class="var-nome">nota</span><span class="historico"></span></div>
-      <div class="var" data-var="maior"><span class="var-nome">maior</span><span class="historico"></span></div>
-      <div class="var var-saida" data-var="saida"><span class="var-nome">saída</span><span class="historico"></span></div>
-      <p class="frase"></p>
+    <div class="trecho" aria-hidden="true"></div>
+    <div class="lugar" role="img" aria-label="Uma matriz de 5 linhas e 5 colunas. O programa passa por todas as casas e soma só as que têm i igual a j, a diagonal principal: 3, 5, 4, 7 e 6. A soma dá 25.">
+      <div class="placa">
+        <div class="grade"></div>
+        <p class="conta"><span class="soma-nome">soma</span><b class="soma-valor">0</b><span class="parcelas"></span></p>
+      </div>
     </div>
-    </div>
-
-    <h2 class="fala fala-editor" data-fala="ed1">Era pra aparecer 10, a maior nota da lista, mas apareceu 4.</h2>
-    <div class="falas">
-      <h2 class="fala" data-fala="regras">Os comandos são em português: <code>se</code>, <code>para cada</code>, <code>retorna</code>.</h2>
-      <h2 class="fala" data-fala="passos">Rode linha por linha e veja quanto vale cada variável.</h2>
-      <h2 class="fala" data-fala="leia">Olha a linha 5: ela troca <code>maior</code> quando <code>nota</code> é menor. Por isso sobrou a menor nota.</h2>
-      <h2 class="fala" data-fala="troca">Com <code>&gt;</code> no lugar de <code>&lt;</code>, <code>maior</code> termina em 10.</h2>
-    </div>
-    <h2 class="fala fala-editor" data-fala="ed2">Agora saiu 10. O programa não dava erro antes, mas a comparação estava ao contrário.</h2>
+    <form class="trocar" onsubmit="return false">
+      <fieldset>
+        <legend>Troque a condição e veja quais casas entram na soma.</legend>
+        <label><input type="radio" name="cond" value="0" checked /><span>i == j</span></label>
+        <label><input type="radio" name="cond" value="1" /><span>i + j == 4</span></label>
+        <label><input type="radio" name="cond" value="2" /><span>i &lt; j</span></label>
+        <label><input type="radio" name="cond" value="3" /><span>i &gt; j</span></label>
+      </fieldset>
+      <a class="link abrir-este" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir este programa no editor</a>
+      <output class="so-leitor" aria-live="polite"></output>
+    </form>
 
     <p class="legenda" data-legenda="prova">Primeiro você aprende a resolver o problema, em português. A sintaxe de Java, C# ou Python fica pra depois.</p>
     <div class="legenda legenda-ganho" data-legenda="ganho">
