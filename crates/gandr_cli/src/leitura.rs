@@ -77,6 +77,8 @@ pub enum Dito {
     /// `fila.contem(x)`, `ehPrimo(n)`: de quem é, o nome e os argumentos.
     Chama {
         dono: Option<String>,
+        /// O valor de um dono que não guarda itens: o texto de `letra.eNumero()`.
+        valor: Option<String>,
         nome: String,
         args: Vec<Operando>,
     },
@@ -223,6 +225,12 @@ fn sem_nao(mut e: &Expr) -> (&Expr, bool) {
     (e, nega)
 }
 
+/// Um texto, uma letra ou um número: o que se escreve no lugar do nome.
+fn simples(v: &str) -> Option<String> {
+    v.starts_with(|c: char| c == '"' || c == '`' || c == '-' || c.is_ascii_digit())
+        .then(|| v.to_string())
+}
+
 fn logico(v: &str) -> Option<bool> {
     match v {
         "verdadeiro" => Some(true),
@@ -287,11 +295,13 @@ impl Leitor<'_, '_> {
                     };
                     let dito = match op {
                         OpCmp::Em | OpCmp::NaoEm => Dito::Chama {
+                            valor: simples(&y.valor),
                             dono: Some(y.texto),
                             nome: "contem".into(),
                             args: vec![x],
                         },
                         OpCmp::Contem | OpCmp::NaoContem => Dito::Chama {
+                            valor: simples(&x.valor),
                             dono: Some(x.texto),
                             nome: "contem".into(),
                             args: vec![y],
@@ -314,15 +324,18 @@ impl Leitor<'_, '_> {
                 }
             }
             ExprK::Chamada { funcao, args } => {
-                let (dono, nome) = match &funcao.tipo {
-                    ExprK::Membro { objeto, nome, .. } => {
-                        (Some(self.m.codigo(objeto.span)), nome.clone())
-                    }
-                    _ => (None, self.m.codigo(funcao.span)),
+                let (dono, valor, nome) = match &funcao.tipo {
+                    ExprK::Membro { objeto, nome, .. } => (
+                        Some(self.m.codigo(objeto.span)),
+                        self.m.valor(objeto).and_then(simples),
+                        nome.clone(),
+                    ),
+                    _ => (None, None, self.m.codigo(funcao.span)),
                 };
                 let args = args.iter().filter_map(|a| self.operando(&a.valor));
                 let dito = Dito::Chama {
                     dono,
+                    valor,
                     nome,
                     args: args.collect(),
                 };
@@ -452,8 +465,14 @@ fn pergunta_json(p: &Pergunta) -> Json {
     let mut j = match &p.dito {
         Dito::Compara(c) => calculo_json(c),
         Dito::Vale(o) => Json::objeto().com("vale", operando_json(o)),
-        Dito::Chama { dono, nome, args } => Json::objeto()
+        Dito::Chama {
+            dono,
+            valor,
+            nome,
+            args,
+        } => Json::objeto()
             .com("dono", dono.clone())
+            .com("valor", valor.clone())
             .com("chama", nome.as_str())
             .com(
                 "args",

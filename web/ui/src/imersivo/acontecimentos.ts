@@ -344,11 +344,13 @@ function alternativas(certa: string, outras: string[]): { opcoes: string[]; cert
 }
 
 const nomeDe = (p: Passo, v: Valor) => variaveisDe(p).find((x) => mesmo(x.valor, v))?.nome;
-/** Um vetor passado a uma função vai pelo nome; um objeto, pelo que diz qual é: `visitar(No 30)`, e não `visitar(no)` em toda chamada. */
-const argumento = (v: Valor, fora: Passo, p: Passo) => {
+/** O que se passou a uma função vai pelo nome. Numa função que se chama, um objeto vai pelo que diz qual é: `visitar(No 30)`, e não `visitar(no)` em todo andar. */
+const argumento = (v: Valor, fora: Passo, p: Passo, funcao: string) => {
   const o = p.montao[String(v.ref)];
   const nome = nomeDe(fora, v);
-  const quem = o?.classe ? falar(v, p) : null;
+  const quem = o?.classe && (!nome || fora.quadros[fora.quadros.length - 1]?.funcao === funcao) ? falar(v, p) : null;
+  // um nome próprio já basta: `visitar("loja")`
+  if (quem && literal(v, p)[0] === '"') return cortar(literal(v, p), 16);
   return cortar(quem && (quem !== o!.classe || !nome) ? quem : (nome ?? falar(v, p)), 14);
 };
 
@@ -367,7 +369,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const isto = q.variaveis.find((v) => v.nome === 'isto')?.valor;
     const fora = i > 0 ? { ...p, quadros: p.quadros.slice(0, i) } : p;
     const dono = ehRef(isto) ? nomeDe(fora, isto) : undefined;
-    const args = (params || []).filter((v) => v.nome !== 'isto').map((v) => (ehRef(v.valor) ? argumento(v.valor, fora, p) : cortar(v.valor.texto!, 14)));
+    const args = (params || []).filter((v) => v.nome !== 'isto').map((v) => (ehRef(v.valor) ? argumento(v.valor, fora, p, q.funcao) : cortar(v.valor.texto!, 14)));
     return `${dono && dono !== 'isto' ? `${dono}.` : ''}${q.funcao}(${params ? args.join(', ') : '…'})`;
   };
 
@@ -430,7 +432,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   };
   /** As perguntas de uma condição, como a execução respondeu. Falso quando a linha não perguntou nada. */
   const perguntar = (k: number, c: Conta, p: Passo, para: Estado, extra: Partial<Acontecimento> = {}): boolean => {
-    const q = perguntado(c, (t) => origem(t, p, c.partes, pecas), (n) => (n.includes('.') || ehRef(variavel(p, n)) ? null : (variavel(p, n)?.texto ?? null)));
+    const q = perguntado(c, (t) => origem(t, p, c.partes, pecas));
     if (!q) return false;
     const certa = q.sim ? 0 : 1;
     const f = c.perguntas!.length === 1 && c.perguntas![0].op && !q.composta ? contaDe(c, p, pecas) : null;
@@ -678,7 +680,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const antes = v.campos[campo];
           if (mesmo(antes, x) || (!ehRef(x) && !ehRef(antes) && antes?.texto === x.texto)) continue;
           const alvo = { objeto: Number(id), pecas: [`valor:${id}:${campo}`, `no:${id}`] };
-          if (ehRef(x) || (ehRef(antes) && x.tipo === 'nulo')) por(k, 'muda', agora(), 1200, [`${dele(campo)} agora ${ehRef(x) ? `aponta para o ${literal(x, b)}` : 'é nulo'}.`, ''], { alvo, marco: 'mudança' });
+          if (ehRef(x) || (ehRef(antes) && x.tipo === 'nulo')) por(k, 'muda', agora(), 1200, [`${dele(campo)} agora ${!ehRef(x) ? 'é nulo' : b.montao[String(x.ref)]?.tipo === 'função' || /^função/.test(literal(x, b)) ? 'guarda uma função' : `aponta para ${oValor(x, b)}`}.`, ''], { alvo, marco: 'mudança' });
           else guardar(dele(campo), antes, x, alvo, {});
         }
       }
@@ -786,7 +788,6 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const o = minha.olhado!;
       const v = mostrar(o);
       por(k, 'decide', em(k + 1), 1300, [`${o.texto === v ? 'O valor' : o.texto} é ${v}. `, minha.caso === 'padrao' ? 'Nenhum caso serve, então vai para o padrao.' : `Entra no caso ${minha.caso}.`], { usa, vale: true, linhas: [{ esq: { valor: v, nome: o.texto, de: origem(o.texto, daqui, minha.partes, pecas) }, fecho: minha.caso === 'padrao' ? 'padrao' : `caso ${minha.caso}`, bom: true }], marco: 'comparação' });
-      continue;
     }
     // o que a linha pergunta e calcula antes de guardar: `v.adicionar(a + b)`, `maior = a > b`
     if (minha && !mostrada && !devolve) {
