@@ -229,20 +229,17 @@ fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
     } else if let Some(m) = u.casas.get(&g.id) {
         juntar(m, None);
     } else if let Some(m) = u.chaves.get(&g.id) {
-        let caixa = r
-            .montao
-            .iter()
-            .find(|(id, _)| *id == g.id)
-            .map(|(_, c)| &**c);
+        let montao: HashMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, &**c)).collect();
+        let caixa = montao.get(&g.id).copied();
         let posicoes = |ks: &[Visto]| -> Vec<usize> {
             let mut v: Vec<usize> = match caixa {
                 Some(Caixa::Dicionario(xs)) => ks
                     .iter()
-                    .filter_map(|k| xs.iter().position(|(c, _)| c == k))
+                    .filter_map(|k| xs.iter().position(|(c, _)| mesma_chave(&montao, c, k)))
                     .collect(),
                 Some(Caixa::Conjunto(xs)) => ks
                     .iter()
-                    .filter_map(|k| xs.iter().position(|c| c == k))
+                    .filter_map(|k| xs.iter().position(|c| mesma_chave(&montao, c, k)))
                     .collect(),
                 _ => Vec::new(),
             };
@@ -263,6 +260,96 @@ fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
         .com("escritas", Json::Lista(escritas))
         .com("passadas", Json::Lista(passadas))
         .com("linhas", Json::Lista(linhas))
+}
+
+/// O texto que identifica uma chave: duas tuplas iguais são a mesma chave,
+/// mesmo em caixas diferentes.
+fn texto_de_chave(montao: &HashMap<u64, &Caixa>, v: &Visto) -> String {
+    match v {
+        Visto::Simples { texto, .. } => texto.clone(),
+        Visto::Ref(id) => match montao.get(id) {
+            Some(Caixa::Tupla(xs)) => {
+                let partes: Vec<String> = xs.iter().map(|x| texto_de_chave(montao, x)).collect();
+                format!("({})", partes.join(", "))
+            }
+            _ => format!("#{id}"),
+        },
+    }
+}
+
+fn mesma_chave(montao: &HashMap<u64, &Caixa>, a: &Visto, b: &Visto) -> bool {
+    match (a, b) {
+        (Visto::Simples { tipo, .. }, Visto::Simples { tipo: t, .. }) if tipo == t => a == b,
+        _ => texto_de_chave(montao, a) == texto_de_chave(montao, b),
+    }
+}
+
+/// O que só o dicionário e o conjunto têm: a chave procurada que não está
+/// lá, as variáveis que servem de chave e as casas usadas dentro dos valores.
+fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
+    let montao: HashMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, &**c)).collect();
+    let montao = &montao;
+    let caixa = montao.get(&g.id).copied();
+    let chaves: Vec<String> = match caixa {
+        Some(Caixa::Dicionario(xs)) => xs.iter().map(|(k, _)| texto_de_chave(montao, k)).collect(),
+        Some(Caixa::Conjunto(xs)) => xs.iter().map(|k| texto_de_chave(montao, k)).collect(),
+        _ => return,
+    };
+    let lugar = |v: &Visto| {
+        let t = texto_de_chave(montao, v);
+        (chaves.iter().position(|c| *c == t), t)
+    };
+    if let Some(m) = r.usos.chaves.get(&g.id) {
+        let mut faltam: Vec<String> = Vec::new();
+        for (onde, t) in m.lidas.iter().map(lugar) {
+            if onde.is_none() && !faltam.contains(&t) {
+                faltam.push(t);
+            }
+        }
+        if !faltam.is_empty() {
+            let faltam = faltam.iter().map(|t| Json::from(t.as_str())).collect();
+            j.inserir("faltam", Json::Lista(faltam));
+        }
+    }
+    let mut nomes: Vec<Json> = Vec::new();
+    let mut vistos: Vec<&Txt> = Vec::new();
+    for n in &r.usos.nomeadas {
+        if n.estrutura != Some(g.id) || vistos.contains(&&n.nome) {
+            continue;
+        }
+        vistos.push(&n.nome);
+        let (onde, t) = lugar(&n.valor);
+        let x = Json::objeto()
+            .com("nome", &*n.nome)
+            .com("eixo", 0usize)
+            .com("valor", onde.map_or(-1, |i| i as i64))
+            .com("texto", t);
+        nomes.push(x);
+    }
+    j.inserir("apontados", Json::Lista(nomes));
+    let Some(Caixa::Dicionario(xs)) = caixa else {
+        return;
+    };
+    let mut dentro: Vec<Json> = Vec::new();
+    for (_, v) in xs {
+        let Visto::Ref(id) = v else { continue };
+        if r.usos.casas.contains_key(id) || r.usos.chaves.contains_key(id) {
+            let interna = Grade {
+                id: *id,
+                forma: "vetor",
+                linhas: Vec::new(),
+                rede: None,
+                rotulos: Vec::new(),
+            };
+            dentro.push(Json::Lista(vec![
+                Json::from(*id),
+                marcas_da_grade(r, &interna),
+            ]));
+        }
+    }
+    if !dentro.is_empty() {
+        j.inserir("dentro", Json::Lista(dentro));
+    }
 }
 
 /// As variáveis que dizem uma posição da grade: `{"nome", "eixo", "valor"}`,
@@ -337,15 +424,28 @@ pub fn painel_json(r: &Retrato) -> (Json, Json) {
         .map(|i| {
             let mut j = match &i.conteudo {
                 Conteudo::Cena(d) => cena_do_painel(d),
-                Conteudo::Grade(g) => Json::objeto()
-                    .com("id", g.id)
-                    .com("forma", g.forma)
-                    .com(
-                        "grade",
-                        Json::Lista(g.linhas.iter().map(|&l| Json::from(l)).collect()),
-                    )
-                    .com("marcas", marcas_da_grade(r, g))
-                    .com("apontados", apontados_da_grade(r, g)),
+                Conteudo::Grade(g) => {
+                    let mut j = Json::objeto()
+                        .com("id", g.id)
+                        .com("forma", g.forma)
+                        .com(
+                            "grade",
+                            Json::Lista(g.linhas.iter().map(|&l| Json::from(l)).collect()),
+                        )
+                        .com("marcas", marcas_da_grade(r, g))
+                        .com("apontados", apontados_da_grade(r, g));
+                    if let Some(d) = &g.rede {
+                        j.inserir("rede", cena_do_painel(d));
+                    }
+                    if !g.rotulos.is_empty() {
+                        let rs = g.rotulos.iter().map(|t| Json::from(t.as_str()));
+                        j.inserir("rotulos", Json::Lista(rs.collect()));
+                    }
+                    if matches!(g.forma, "dicionário" | "conjunto") {
+                        extras_das_chaves(r, g, &mut j);
+                    }
+                    j
+                }
             };
             j.inserir(
                 "nomes",

@@ -2,6 +2,7 @@
 // que ligação mudou, com quem a linha comparou e para onde a variável andou
 // ("atual desceu para a esquerda, até 3"). Sai das peças do desenho, das
 // marcas de uso que o núcleo põe nelas e do desenho do passo anterior.
+import { fraseDeRede } from './frasesDeRede';
 import { mudancasDaCena } from './mudancasDaCena';
 
 interface Peca {
@@ -15,7 +16,7 @@ interface Peca {
 }
 
 /** As formas em que cada peça é um objeto do programa. */
-export const DE_NOS = new Set(['lista', 'lista_dupla', 'árvore', 'grafo', 'nós ligados']);
+export const DE_NOS = new Set(['lista', 'lista_dupla', 'árvore', 'grafo', 'nós ligados', 'tabela_hash', 'união_busca', 'floresta']);
 
 const eNo = (p: Peca) => (p.tipo === 'circulo' || (p.tipo === 'caixa' && p.papel !== 'ponteiro' && p.papel !== 'etiqueta')) && !!p.chave;
 const centro = (p?: Peca) => Number(p?.cx ?? p?.x ?? 0);
@@ -32,6 +33,8 @@ function ler(d: any) {
 }
 
 export function fraseDaCena(d: any, antes: any | null, comparou: boolean, criada: boolean): string {
+  const daRede = fraseDeRede(d, antes, criada);
+  if (daRede !== null) return daRede;
   if (!DE_NOS.has(d.forma)) return criada ? 'Criada neste passo.' : mudancasDaCena(d.cena, antes?.cena).resumo;
   if (criada) return 'Criada neste passo.';
   const agora = ler(d);

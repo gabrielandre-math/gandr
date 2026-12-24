@@ -109,7 +109,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// O uso do valor de um nó: os campos que não são ligações.
-    fn uso_do_no(&self, id: u64, p: &Papeis) -> Usado {
+    pub(super) fn uso_do_no(&self, id: u64, p: &Papeis) -> Usado {
         let Some(u) = self.usos else {
             return Usado::Nao;
         };
@@ -416,7 +416,7 @@ impl<'a> Ctx<'a> {
         for d in dona.into_iter().chain(donas.iter().copied()) {
             let principal = dona.is_some_and(|x| x.id == d.id);
             for (campo, x) in &d.entradas {
-                if let Some(x) = x {
+                if let Some(x) = x.as_ref().filter(|_| !campo.is_empty()) {
                     if principal {
                         nomear(*x, campo.to_string());
                     } else if !d.espera {
@@ -822,17 +822,35 @@ impl<'a> Ctx<'a> {
     /// Os objetos como vértices e as ligações como arestas; com `com_nomes`,
     /// cada aresta leva o nome do campo.
     fn nos_ligados(&self, nos: &[u64], g: &Grupo<'_>, com_nomes: bool) -> Corpo {
-        let indice: HashMap<u64, usize> = nos
-            .iter()
-            .take(MAXIMO_NOS)
-            .enumerate()
-            .map(|(i, n)| (*n, i))
-            .collect();
-        let vertices = nos
-            .iter()
-            .take(MAXIMO_NOS)
-            .map(|n| self.no_do_passo(*n, g))
-            .collect();
+        let indice: HashMap<u64, usize> = nos.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+        let mut vertices: Vec<Elemento> = nos.iter().map(|n| self.no_do_passo(*n, g)).collect();
+        vertices.iter_mut().for_each(super::redes::tirar_repetidos);
+        // a casa lida da lista de vizinhos é a ligação que a linha olhou
+        let mut olhadas: HashMap<(u64, u64), Usado> = HashMap::new();
+        for &n in nos {
+            for lista in &g.papeis[&n].filhos {
+                let Some(v @ Visto::Ref(id)) =
+                    self.montao.get(&n).and_then(|c| self.campo(c, lista))
+                else {
+                    continue;
+                };
+                if let Some(Caixa::Vetor(xs)) = self.caixa(v) {
+                    for (k, x) in xs.iter().enumerate() {
+                        let mut uso = self.uso_da_casa(*id, k);
+                        if self.laco_em(*id, x) {
+                            uso = uso.max(Usado::Lida);
+                        }
+                        if let Visto::Ref(x) = x {
+                            olhadas.insert((n, *x), uso);
+                        }
+                        if uso == Usado::Lida {
+                            let e = &mut vertices[indice[&n]];
+                            e.uso = e.uso.max(uso);
+                        }
+                    }
+                }
+            }
+        }
         let mut arestas: Vec<Aresta> = Vec::new();
         let pares: HashSet<(u64, u64)> = g.ligas.iter().map(|l| (l.de, l.para)).collect();
         let dirigido = com_nomes || !g.ligas.iter().all(|l| pares.contains(&(l.para, l.de)));
@@ -840,7 +858,10 @@ impl<'a> Ctx<'a> {
             let (Some(&de), Some(&para)) = (indice.get(&l.de), indice.get(&l.para)) else {
                 continue;
             };
-            let uso = self.uso_da_ligacao(l.de, &l.campo);
+            let uso = match olhadas.get(&(l.de, l.para)) {
+                Some(uso) => *uso,
+                None => self.uso_da_ligacao(l.de, &l.campo),
+            };
             if let Some(a) = arestas
                 .iter_mut()
                 .find(|a| !dirigido && a.de == para && a.para == de)
@@ -867,11 +888,19 @@ impl<'a> Ctx<'a> {
                 uso,
             });
         }
+        let (vertices, arestas) = super::redes::recortar(vertices, arestas);
         Corpo::Grafo {
             vertices,
             arestas,
             dirigido,
         }
+    }
+
+    /// Um `para cada` que percorre a coleção `lista` está no item `x`?
+    fn laco_em(&self, lista: u64, x: &Visto) -> bool {
+        self.usos.into_iter().flat_map(|u| &u.voltas).any(|v| {
+            v.sobre == Some(lista) && v.chave.is_none() && v.nomes.iter().any(|(_, _, y)| y == x)
+        })
     }
 
     /// O rótulo ao lado do nó, ou a cor dele quando o rótulo é uma cor.
