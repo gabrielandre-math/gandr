@@ -23,19 +23,30 @@ use crate::Projeto;
 /// Valor maior que isto não entra no lugar do nome (a linha ficaria ilegível).
 const MAIOR_TROCA: usize = 24;
 
-struct Montagem<'a> {
+pub(crate) struct Montagem<'a> {
     texto: &'a str,
     base: u32,
     /// O último valor de cada trecho e quando ele ficou pronto.
     valores: HashMap<(u32, u32), (usize, &'a str)>,
-    partes: Vec<Parte>,
+    /// O valor de cada expressão já montada.
+    prontos: HashMap<(u32, u32), String>,
+    pub(crate) partes: Vec<Parte>,
+    /// Quantas comparações a linha fez: as que o `e` e o `ou` pularam não contam.
+    pub(crate) comparacoes: usize,
 }
 
 /// As partes da instrução em `trecho`, na ordem em que foram calculadas.
 pub(crate) fn montar(p: &Projeto, trecho: Span, valores: &[(Span, String)]) -> Vec<Parte> {
-    let Some(m) = p.modulos.iter().rfind(|m| m.base <= trecho.inicio) else {
-        return Vec::new();
-    };
+    montagem(p, trecho, valores).map_or_else(Vec::new, |m| m.partes)
+}
+
+/// Como [`montar`], com o valor de cada pedaço à mão.
+pub(crate) fn montagem<'a>(
+    p: &'a Projeto,
+    trecho: Span,
+    valores: &'a [(Span, String)],
+) -> Option<Montagem<'a>> {
+    let m = p.modulos.iter().rfind(|m| m.base <= trecho.inicio)?;
     // em `soma += v[i]`, a máquina anota a soma no trecho de `v[i]`, depois do
     // valor dele: o último não é o de `v[i]`
     let mut composta = None;
@@ -65,7 +76,9 @@ pub(crate) fn montar(p: &Projeto, trecho: Span, valores: &[(Span, String)]) -> V
         texto: &m.fonte.texto,
         base: m.base,
         valores: mapa,
+        prontos: HashMap::new(),
         partes: Vec::new(),
+        comparacoes: 0,
     };
     // as expressões de fora da instrução: as de dentro vêm por elas
     let mut fim = trecho.inicio;
@@ -82,17 +95,29 @@ pub(crate) fn montar(p: &Projeto, trecho: Span, valores: &[(Span, String)]) -> V
     for e in raizes {
         montagem.expr(e);
     }
-    montagem.partes
+    Some(montagem)
 }
 
 impl<'a> Montagem<'a> {
+    /// O valor de um pedaço, se ele foi calculado.
+    pub(crate) fn valor(&self, e: &Expr) -> Option<&str> {
+        self.prontos
+            .get(&(e.span.inicio, e.span.fim))
+            .map(String::as_str)
+    }
+
+    /// O pedaço como está no código, numa linha só e sem os parênteses de fora.
+    pub(crate) fn codigo(&self, s: Span) -> String {
+        sem_parenteses(uma_linha(self.trecho(s)))
+    }
+
     fn trecho(&self, s: Span) -> &'a str {
         let i = (s.inicio.saturating_sub(self.base)) as usize;
         let f = (s.fim.saturating_sub(self.base)) as usize;
         self.texto.get(i..f).unwrap_or("")
     }
 
-    fn anotado(&self, s: Span) -> Option<&'a str> {
+    pub(crate) fn anotado(&self, s: Span) -> Option<&'a str> {
         self.valores.get(&(s.inicio, s.fim)).map(|(_, v)| *v)
     }
 
@@ -141,6 +166,7 @@ impl<'a> Montagem<'a> {
                     .iter()
                     .filter_map(|(_, _, s)| self.anotado(*s))
                     .collect();
+                self.comparacoes += passos.len();
                 match passos.iter().find(|v| **v == "falso") {
                     Some(v) => Some(v.to_string()),
                     None => passos.last().map(|v| v.to_string()),
@@ -151,6 +177,8 @@ impl<'a> Montagem<'a> {
             }
             _ => self.anotado(e.span).map(String::from),
         }?;
+        self.prontos
+            .insert((e.span.inicio, e.span.fim), valor.clone());
         if operacao(e) && valor != "nulo" {
             let texto = sem_parenteses(uma_linha(self.trecho(e.span)));
             let com = sem_parenteses(uma_linha(&self.trocar(e.span, &trocas)));
@@ -165,7 +193,7 @@ impl<'a> Montagem<'a> {
 
     /// `v`, `isto.itens` ou `m[2]`: o nome da estrutura com os valores nos
     /// índices, se ela tem um.
-    fn com_indices(&self, e: &Expr) -> Option<String> {
+    pub(crate) fn com_indices(&self, e: &Expr) -> Option<String> {
         match &e.tipo {
             ExprK::Nome(_) => Some(self.trecho(e.span).to_string()),
             ExprK::Membro { objeto, .. } => {

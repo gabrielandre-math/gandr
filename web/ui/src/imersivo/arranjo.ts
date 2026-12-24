@@ -74,6 +74,9 @@ export interface Vista {
   /** Variáveis que não ganham caixa. */
   semCaixa?: string[];
 }
+/** O que a faixa da conta ocupa além de uma linha: no computador, as perguntas ficam lado a lado. */
+export const aMaisNaFaixa = (e: Estado, estreita: boolean) => (Math.min(estreita ? 4 : 3, e.placa ?? 1) - 1) * (estreita ? 46 : 40);
+
 export interface Arranjo {
   cenario: Cenario;
   /** Quanto o fundo desce na tela a cada unidade: mostra a lateral de baixo (ou, negativo, a de cima). */

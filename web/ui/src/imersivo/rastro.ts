@@ -5,6 +5,8 @@
 export interface Valor {
   tipo?: string;
   texto?: string;
+  /** O real inteiro, quando `texto` foi arredondado para a tela. */
+  exato?: string;
   ref?: number;
 }
 export interface Variavel {
@@ -27,6 +29,29 @@ export interface Parte {
   com?: string | null;
   valor: string;
 }
+/** Um valor da conta, como está no código e quanto valia. `conta`: ele mesmo é uma conta. */
+export interface OperandoLido {
+  texto: string;
+  /** Com os valores nos índices: `v[3]`. */
+  com?: string;
+  valor: string;
+  /** Quando o valor é um objeto, o que diz qual é: `Lia`, `Ponto(2, 3)`. */
+  quem?: string;
+  conta?: { esq: OperandoLido; op: string; dir: OperandoLido };
+}
+/** Uma pergunta que a condição fez: uma comparação, uma chamada ou um lógico guardado. */
+export interface PerguntaLida {
+  junta?: string;
+  nega?: boolean;
+  sim: boolean;
+  esq?: OperandoLido;
+  op?: string;
+  dir?: OperandoLido;
+  vale?: OperandoLido;
+  dono?: string | null;
+  chama?: string;
+  args?: OperandoLido[];
+}
 export interface Conta {
   linha: number;
   coluna: number;
@@ -35,6 +60,22 @@ export interface Conta {
   /** Em que altura da pilha está a linha (1: programa principal). */
   fundo: number;
   partes: Parte[];
+  /** O que a linha é: `se`, `enquanto`, `ate`, `faz`, `escolha`, `retorna`, `guarda`, `chama`. */
+  papel?: string;
+  /** O `se` tem um `senao`. */
+  senao?: boolean;
+  /** As perguntas respondidas, na ordem: o que o `e` e o `ou` pularam não vem. */
+  perguntas?: PerguntaLida[];
+  /** Quanto deu a condição inteira. */
+  vale?: boolean;
+  pulou?: boolean;
+  /** As contas da linha que não estão numa pergunta. */
+  calculos?: OperandoLido[];
+  /** Quantas comparações a linha fez. */
+  comparacoes?: number;
+  /** Num `escolha`, o que foi olhado e o caso em que entrou (vazio: nenhum). */
+  olhado?: OperandoLido;
+  caso?: string;
 }
 /** Uma peça que o núcleo já desenhou e posicionou: a mesma chave é a mesma coisa de um passo para o outro. */
 export interface Peca {
@@ -171,7 +212,7 @@ export function linhasDe(r: Pick<Rastro, 'codigo' | 'arquivos'>): (arquivo?: str
 }
 
 export const ehRef = (v: Valor | undefined): v is Valor & { ref: number } => !!v && v.ref !== undefined && v.ref !== null;
-export const mesmo = (a?: Valor, b?: Valor) => !!a && !!b && (ehRef(a) || ehRef(b) ? a.ref === b.ref : a.texto === b.texto);
+export const mesmo = (a?: Valor, b?: Valor) => !!a && !!b && (ehRef(a) || ehRef(b) ? a.ref === b.ref : (a.exato ?? a.texto) === (b.exato ?? b.texto));
 
 /** As variáveis que a função que está rodando enxerga, as dela primeiro. */
 export function variaveisDe(p: Passo): Variavel[] {

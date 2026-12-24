@@ -4,7 +4,7 @@
 // as peças no lugar; vetor, tupla, conjunto e dicionário são casas; e os
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
-import { acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { aMaisNaFaixa, acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 import { resumo } from '../paineis/usosDaGrade';
@@ -1190,7 +1190,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return g;
   };
   /** O alto que fica livre: para a conta e, no fim, para as linhas da saída. */
-  const alto = (e: Estado) => (e.fim ? Math.max(MESA, 90 + Math.min(4, e.saida.trimEnd().split('\n').filter(Boolean).length + 1) * 40) : MESA);
+  const daFaixa = (e: Estado) => MESA + aMaisNaFaixa(e, estreita);
+  const alto = (e: Estado) => (e.fim ? Math.max(MESA, 90 + Math.min(4, e.saida.trimEnd().split('\n').filter(Boolean).length + 1) * 40) : daFaixa(e));
   const focoDe = (e: Estado) => {
     const { m } = montar(e);
     for (const k of e.foco) {
