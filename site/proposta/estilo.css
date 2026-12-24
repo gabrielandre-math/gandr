@@ -88,7 +88,6 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .heroi-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
 .heroi-nota { font-size: max(15px, calc(var(--mw) * 0.02)); color: var(--f2); }
 .legenda { font-weight: 620; font-size: calc(var(--mw) * 0.049); line-height: 1.1; letter-spacing: -0.032em; text-wrap: balance; opacity: 0; }
-.legenda-ganho { gap: 0.9em; font-size: calc(var(--mw) * 0.034); font-weight: 480; line-height: 1.24; letter-spacing: -0.022em; } .legenda-ganho p { max-width: 27em; } .legenda-ganho b { font-weight: 680; }
 /* a frase da entrada fica onde a matriz estava, ao lado do editor do monitor */
 .legenda-chamada, .legenda-dentro { left: 57vw; top: 24vh; width: 37vw; height: 46vh; font-size: clamp(26px, 2.9vw, 48px); } .legenda-dentro { font-size: clamp(24px, 2.5vw, 41px); line-height: 1.18; }
 .ed-ordena { opacity: 0; } .ed-clique { position: absolute; inset: 0; opacity: 0; } .ed-alvo, .ed-num { position: absolute; } .ed-clique .ed-alvo { left: 460px; top: 12px; width: 93px; height: 32px; border-radius: 0 9px 9px 0; } .no-botao .ed-clique .ed-alvo { background: rgba(244, 242, 238, 0.14); }
@@ -297,6 +296,9 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .falas-uso .fala { max-width: 34em; font-size: clamp(22px, 2.15vw, 34px); line-height: 1.16; letter-spacing: -0.026em; } .falas-uso code { font-size: 0.92em; }
 #uso { position: absolute; left: 50%; bottom: 3.5%; height: 71%; aspect-ratio: 16 / 9; max-width: calc(100% - 2 * var(--lado)); transform: translateX(-50%); border-radius: 12px; background: #ebe7df; box-shadow: 0 0 0 1px rgba(22, 22, 20, 0.12), 0 40px 70px -34px rgba(22, 22, 20, 0.45); }
 .uso-parada { display: none; }
+/* a plataforma de turmas: o fundo da cena é a cor da turma */
+#turma .quadra { background: var(--turma, #0c0c0b); transition: background-color 0.35s; } .calmo #turma .quadra { transition: none; } #turma .falas { z-index: 3; }
+#mesa { position: absolute; left: 50%; bottom: 3.5%; height: 72.5%; aspect-ratio: 8 / 5; max-width: calc(100% - 2 * var(--lado)); transform: translateX(-50%); border-radius: 14px; background: #f1eee7; box-shadow: 0 50px 90px -40px rgba(0, 0, 0, 0.7); }
 #editor .veu { height: 24%; background: linear-gradient(var(--fundo) 84%, transparent); }
 
 /* ----------------------------------------------------------- para quem */
@@ -371,7 +373,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
   .heroi, .casa-texto, .legenda { left: 0; top: 0; width: 100%; height: 100%; display: block; }
   .logo-grande { position: absolute; left: var(--lado); width: auto; right: var(--lado); top: 84px; max-width: 460px; margin: 0; }
   .heroi-pe { position: absolute; left: var(--lado); right: var(--lado); display: block; bottom: max(26px, 4svh); } .heroi-pe .heroi-acoes { margin-top: 20px; } .heroi-nota { margin-top: 14px; font-size: 15px; } .heroi-frase { font-size: clamp(22px, 5.4vw, 34px); max-width: 21em; }
-  .legenda, .casa-texto { left: var(--lado); right: var(--lado); width: auto; height: auto; top: auto; bottom: max(26px, 5svh); } .legenda { bottom: 5svh; font-size: clamp(24px, 6.4vw, 40px); } .legenda-ganho { font-size: clamp(18px, 4.7vw, 27px); } .legenda-ganho p + p { margin-top: 0.7em; }
+  .legenda, .casa-texto { left: var(--lado); right: var(--lado); width: auto; height: auto; top: auto; bottom: max(26px, 5svh); } .legenda { bottom: 5svh; font-size: clamp(24px, 6.4vw, 40px); }
   .casa-texto .fim-chamada { font-size: 20px; } .casa-texto .fim-codigo { font-size: clamp(20px, 5.6vw, 40px); } .sobra { display: none; }
   .codigo { --rec: 1.6ch; left: calc(var(--lado) + 1.6ch); top: 33%; }
   #codigo-volta { font-size: min(2.75vw, 2svh); }
@@ -389,7 +391,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
   .lembra { left: var(--lado); right: var(--lado); width: auto; top: auto; bottom: 4svh; font-size: 14px; } .lembra pre { font-size: min(3vw, 1.9svh); margin-top: 8px; line-height: 1.6; }
   #pontos { top: 66px; height: 42%; } .tempo-texto h2 + p { font-size: 14px; }
   .tempo-texto { grid-template-columns: 1fr; gap: 16px; } .tempo-numero { font-size: 23vw; }
-  #uso { height: auto; bottom: auto; top: 25%; width: min(calc(100% - 2 * var(--lado)), 41svh); max-width: none; aspect-ratio: 500 / 860; } .falas-uso { top: 74px; } .falas-uso .fala { font-size: clamp(18px, 5.1vw, 29px); line-height: 1.14; }
+  #uso, #mesa { height: auto; bottom: auto; top: 25%; width: min(calc(100% - 2 * var(--lado)), 41svh); max-width: none; aspect-ratio: 500 / 860; } #mesa { top: 21.5%; aspect-ratio: 447 / 860; width: min(calc(100% - 2 * var(--lado)), 38.5svh); } .falas-uso { top: 74px; } .falas-uso .fala { font-size: clamp(18px, 5.1vw, 29px); line-height: 1.14; }
   .quem { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
@@ -411,14 +413,14 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
   .sua-lado { display: contents; } .sua-codigo { flex: 1 1 46%; } .sua-codigo pre { min-height: 0; } .sua-codigo pre, .sua-codigo textarea { position: absolute; font-size: 16px; line-height: 1.5; padding: 14px 14px 14px 46px; width: 125%; height: 125%; transform: scale(0.8); transform-origin: 0 0; } .sua-codigo .l::before { left: -34px; width: 22px; }
   .sua-cena { flex: 1 1 36%; height: auto; width: calc(100% + 2 * var(--lado)); margin: 0 calc(-1 * var(--lado)); order: 2; } .sua-palco { display: contents; } .sua-controles { order: 2; } .sua-controles div { margin-top: 0; } .sua-codigo { order: 3; } .sua-pe { order: 4; flex: none; min-height: 0; }
 }
-@media (max-width: 860px) and (max-height: 700px) { #objetos .cabeca h2 { font-size: 22px; } .heroi-nota { display: none; } #uso { top: 26.5%; width: min(calc(100% - 2 * var(--lado)), 40svh); } .falas-uso .fala { font-size: 18px; } #volta .fala { font-size: 22px; } .cabeca[data-cabeca] p { font-size: 13px; line-height: 1.32; } .tempo-texto h2 + p { font-size: 13px; } }
+@media (max-width: 860px) and (max-height: 700px) { #objetos .cabeca h2 { font-size: 22px; } .heroi-nota { display: none; } #uso { top: 26.5%; } #mesa { top: 24%; width: min(calc(100% - 2 * var(--lado)), 38svh); } #uso { width: min(calc(100% - 2 * var(--lado)), 40svh); } .falas-uso .fala { font-size: 18px; } #volta .fala { font-size: 22px; } .cabeca[data-cabeca] p { font-size: 13px; line-height: 1.32; } .tempo-texto h2 + p { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
 
 /* ------------------------------ se a biblioteca de animação não carregar */
 .simples .cena { height: auto; } .simples .quadra { position: relative; height: auto; overflow: visible; padding: 90px var(--lado); }
 .simples #tomada .quadra { min-height: 100svh; padding-top: calc(100svh + 40px); } .simples .filme { inset: 0 0 auto; height: 100svh; } .simples .cena-filmada { width: 100%; height: 100%; } .simples .cena-filmada img { object-fit: cover; }
 .simples #tomada .quadra { --mw: min(700px, 88vw); } .simples .heroi { inset: 0 var(--lado) auto; width: auto; height: 100svh; justify-content: flex-end; padding-bottom: 50px; }
-.simples :is(.tela, .veu, .apaga, .lugar, .trecho, .noitinha, .assiste-cena, .sua-cena, .codigo, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, .sobra) { display: none; }
+.simples :is(.tela, .veu, .apaga, .lugar, .trecho, .noitinha, .assiste-cena, .sua-cena, .codigo, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, #mesa, .sobra) { display: none; }
 .simples :is(.assiste, .assiste-fala, .sua) { position: static; display: block; height: auto; padding: 0; opacity: 1; visibility: visible; transform: none; clip-path: none; } .simples .assiste h2 { position: static; width: auto; max-width: 13em; } .simples :is(.assiste-linha, .assiste-frase, .assiste-codigo, .sua-nomes, .sua-codigo, .sua-rodar, .sua-palco, .abre) { display: none; } .simples .sua-pe { margin-top: 28px; }
 .simples .uso-parada { display: block; width: 100%; height: auto; }
 .simples :is(.fala, .legenda, .casa-texto, .cabeca, .tempo-texto, .mundo, .falas) { position: static; opacity: 1; visibility: visible; transform: none; height: auto; margin-bottom: 34px; }
