@@ -8268,6 +8268,10 @@ button.ir-teste:hover {
   .topo-telefone .bt:not(.bt-icone) {
     padding: 0 14px;
   }
+  /* a marca curta: o nome do projeto precisa do lugar */
+  .topo-telefone .logo-resto {
+    display: none;
+  }
   .topo-telefone .seletor-projeto {
     flex: 1;
     min-height: 42px;
@@ -8488,19 +8492,26 @@ button.ir-teste:hover {
   --bt-borda: var(--erro);
 }
 
-/* computador: Executar e Passo a passo num grupo só */
+/* computador: Executar, Passo a passo e Assistir num grupo só */
 .topo-meio {
   gap: 0;
 }
 .topo-meio .bt-rodar.bt-primario {
   border-radius: 10px 0 0 4px;
 }
-.topo-meio #btPasso {
-  border-radius: 0 10px 10px 0;
+.topo-meio #btPasso,
+.topo-meio #btAssistir {
   border-left: 0;
+}
+.topo-meio #btPasso {
+  border-radius: 0;
+}
+.topo-meio #btAssistir {
+  border-radius: 0 10px 10px 0;
   margin-right: 6px;
 }
-.topo-meio #btPasso:hover:not(:disabled) {
+.topo-meio #btPasso:hover:not(:disabled),
+.topo-meio #btAssistir:hover:not(:disabled) {
   transform: none;
 }
 
