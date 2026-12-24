@@ -913,7 +913,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 }
 
 /* =============================================================== para quem */
-if (!calmo) $$('.quem h2, .quem li').forEach((el) => gsap.from(el, { y: 34, opacity: 0, duration: 0.7, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
+if (!calmo) $$('.quem h2, .quem li, .baixar h2, .sistemas label').forEach((el) => gsap.from(el, { y: 34, opacity: 0, duration: 0.7, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
 
 /* ==================================================== de uma cena para outra
    A rolagem que ficava entre o fim de uma cena e o começo da próxima (uma tela) é a passagem: a câmera entra no ponto
@@ -1021,7 +1021,7 @@ gsap.ticker.add(() => {
   PONTO.andar(cena ? cena() : null, agora, cena?.origem);
   const cima = faixas.findLast((f) => S >= f.de - (cenas.includes(f.s) ? H * 0.3 : 34))?.s ?? secoes[0];
   const tom = abre > 0.93 ? 'verde' : cima.dataset.tom, 
-    naLista = cima.id === 'quem' && $('h2', cima).getBoundingClientRect().top < 76 && cima.lastElementChild.getBoundingClientRect().bottom > 40; // a lista passa por baixo do topo
+    naLista = ['quem', 'baixar'].includes(cima.id) && $('h2', cima).getBoundingClientRect().top < 76 && cima.getBoundingClientRect().bottom > 120; // a lista passa por baixo do topo
   if (topo.dataset.tom !== tom) topo.dataset.tom = tom;
   topo.classList.toggle('fora', !!cima.semTopo?.() || (passando && quanto > 0.04 && quanto < 0.8) || (casaP > 0.04 && (casaP < 1 || tomada.monitorNoTopo())) || (abre > 0.05 && abre < 0.95) || naLista);
   topo.classList.toggle('rolou', S > H * 0.5 && (estreita() || cima.id !== 'casa')); // no quarto a logo que aparece é a do monitor
