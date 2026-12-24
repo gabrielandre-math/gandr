@@ -697,6 +697,8 @@ mod testes_fluxo;
 #[cfg(test)]
 mod testes_ligados;
 #[cfg(test)]
+mod testes_ponteiros;
+#[cfg(test)]
 mod testes_projeto;
 #[cfg(test)]
 mod testes_redes;

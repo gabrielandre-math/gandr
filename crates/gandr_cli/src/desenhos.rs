@@ -12,8 +12,8 @@ use gandr_vm::desenho::painel::{self, Conteudo, Grade, Tabela};
 use gandr_vm::desenho::{self, CorNo, Desenho};
 use gandr_vm::nativo::Vista;
 use gandr_vm::{
-    Caixa, Captura, Controle, ErroExec, Marcas, NativoVisto, Numeracao, Observador, Retrato, Txt,
-    Visto, Vm,
+    Caixa, Captura, Controle, ErroExec, LetrasVistas, Marcas, NativoVisto, Numeracao, Observador,
+    Retrato, Txt, Visto, Vm,
 };
 
 use crate::json::Json;
@@ -299,8 +299,25 @@ fn nativo_json(n: &NativoVisto) -> Json {
 }
 
 /// As marcas de uma grade: vetor (`[de, até]`) ou matriz (`[linha, de, até]`).
-fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
+/// Na cena, as casas já usadas são as da volta de agora.
+fn marcas_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
     let u = &r.usos;
+    let vazia = Marcas::default();
+    let do_vetor = |id: &u64| -> Option<Marcas<usize>> {
+        if !cena {
+            return u.casas.get(id).cloned();
+        }
+        let passadas = u.cena.passadas.get(id);
+        if passadas.is_none() && !u.casas.contains_key(id) {
+            return None;
+        }
+        let m = u.casas.get(id).unwrap_or(&vazia);
+        Some(Marcas {
+            lidas: m.lidas.clone(),
+            escritas: m.escritas.clone(),
+            passadas: passadas.cloned().unwrap_or_default(),
+        })
+    };
     let (mut lidas, mut escritas, mut passadas) = (Vec::new(), Vec::new(), Vec::new());
     let mut linhas = Vec::new();
     let mut juntar = |m: &Marcas<usize>, linha: Option<usize>| {
@@ -311,8 +328,8 @@ fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
     if g.forma == "matriz" {
         let mut usadas = Vec::new();
         for (i, id) in g.linhas.iter().enumerate() {
-            if let Some(m) = u.casas.get(id) {
-                juntar(m, Some(i));
+            if let Some(m) = do_vetor(id) {
+                juntar(&m, Some(i));
                 if !m.lidas.is_empty() || !m.escritas.is_empty() {
                     usadas.push(i);
                 }
@@ -328,8 +345,8 @@ fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
                 .map(|&i| Json::from(i))
                 .collect();
         }
-    } else if let Some(m) = u.casas.get(&g.id) {
-        juntar(m, None);
+    } else if let Some(m) = do_vetor(&g.id) {
+        juntar(&m, None);
     } else if let Some(m) = u.chaves.get(&g.id) {
         let montao: HashMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, &**c)).collect();
         let caixa = montao.get(&g.id).copied();
@@ -445,7 +462,7 @@ fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
             };
             dentro.push(Json::Lista(vec![
                 Json::from(*id),
-                marcas_da_grade(r, &interna),
+                marcas_da_grade(r, &interna, false),
             ]));
         }
     }
@@ -456,7 +473,12 @@ fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
 
 /// As variáveis que dizem uma posição da grade: `{"nome", "eixo", "valor"}`,
 /// com o eixo 0 para a posição (ou a linha) e 1 para a coluna.
-fn apontados_da_grade(r: &Retrato, g: &Grade) -> Json {
+fn apontados_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
+    let todos = if cena {
+        &r.usos.cena.apontados
+    } else {
+        &r.usos.apontados
+    };
     let mut v: Vec<(Txt, u8, i64)> = Vec::new();
     let mut por = |nome: &Txt, eixo: u8, valor: i64| {
         if !v.iter().any(|(n, e, _)| n == nome && *e == eixo) {
@@ -464,7 +486,7 @@ fn apontados_da_grade(r: &Retrato, g: &Grade) -> Json {
         }
     };
     let linha_de = |id: u64| g.linhas.iter().position(|l| *l == id);
-    for a in &r.usos.apontados {
+    for a in todos {
         if a.estrutura == g.id {
             por(&a.nome, a.eixo, a.valor);
         } else if linha_de(a.estrutura).is_some() && a.eixo == 0 {
@@ -482,10 +504,15 @@ fn apontados_da_grade(r: &Retrato, g: &Grade) -> Json {
     Json::Lista(
         v.into_iter()
             .map(|(nome, eixo, valor)| {
-                Json::objeto()
+                let campo = cena && r.usos.cena.campos.contains(&(g.id, nome.clone()));
+                let mut j = Json::objeto()
                     .com("nome", &*nome)
                     .com("eixo", usize::from(eixo))
-                    .com("valor", valor)
+                    .com("valor", valor);
+                if campo {
+                    j.inserir("campo", true);
+                }
+                j
             })
             .collect(),
     )
@@ -543,15 +570,42 @@ fn campos_lidos(r: &Retrato) -> Json {
 /// As estruturas do passo para o painel do editor, sem o aluno marcar nada, e
 /// os números das caixas do montão que os desenhos já mostram.
 pub fn painel_json(r: &Retrato) -> (Json, Json) {
-    itens_json(r, painel::painel(r))
+    itens_json(r, painel::painel(r), false)
 }
 
 /// O mesmo, com o que o modo de assistir recebe pronto.
 pub fn painel_da_cena_json(r: &Retrato) -> (Json, Json) {
-    itens_json(r, painel::painel_da_cena(r))
+    itens_json(r, painel::painel_da_cena(r), true)
 }
 
-fn itens_json(r: &Retrato, p: painel::Painel) -> (Json, Json) {
+/// Os textos que a função de agora lê letra por letra, para a cena.
+pub fn letras_da_cena_json(r: &Retrato) -> Option<Json> {
+    let ls = &r.usos.cena.letras;
+    let um = |t: &LetrasVistas| {
+        let apontados = t.apontados.iter().map(|(n, v)| {
+            Json::objeto()
+                .com("nome", &**n)
+                .com("eixo", 0usize)
+                .com("valor", *v)
+        });
+        let mut j = Json::objeto()
+            .com("nome", t.nome.as_str())
+            .com("total", t.total)
+            .com("marcas", marcas_json(&t.marcas))
+            .com("apontados", Json::Lista(apontados.collect()));
+        if let Some(t) = t.trecho {
+            j.inserir("trecho", trecho_json(t));
+        }
+        j
+    };
+    (!ls.is_empty()).then(|| Json::Lista(ls.iter().map(um).collect()))
+}
+
+fn trecho_json((de, ate): (i64, i64)) -> Json {
+    Json::Lista(vec![Json::from(de), Json::from(ate)])
+}
+
+fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
     let itens = p
         .itens
         .iter()
@@ -573,8 +627,8 @@ fn itens_json(r: &Retrato, p: painel::Painel) -> (Json, Json) {
                             "grade",
                             Json::Lista(g.linhas.iter().map(|&l| Json::from(l)).collect()),
                         )
-                        .com("marcas", marcas_da_grade(r, g))
-                        .com("apontados", apontados_da_grade(r, g));
+                        .com("marcas", marcas_da_grade(r, g, cena))
+                        .com("apontados", apontados_da_grade(r, g, cena));
                     if let Some(d) = &g.rede {
                         j.inserir("rede", cena_do_painel(d));
                     }
@@ -599,8 +653,8 @@ fn itens_json(r: &Retrato, p: painel::Painel) -> (Json, Json) {
                         .com("id", t.id)
                         .com("forma", t.forma)
                         .com("grade", Json::Lista(Vec::new()))
-                        .com("marcas", marcas_da_grade(r, &g))
-                        .com("apontados", apontados_da_grade(r, &g))
+                        .com("marcas", marcas_da_grade(r, &g, cena))
+                        .com("apontados", apontados_da_grade(r, &g, cena))
                         .com("tabela", tabela_json(r, t));
                     if let Some(d) = &t.rede {
                         j.inserir("rede", cena_do_painel(d));
@@ -635,6 +689,13 @@ fn itens_json(r: &Retrato, p: painel::Painel) -> (Json, Json) {
             );
             if i.espera {
                 j.inserir("espera", true);
+            }
+            let vetor = !matches!(i.conteudo, Conteudo::Cena(_));
+            for (eixo, campo) in [(0, "trecho"), (1, "trechoColunas")] {
+                if let (true, true, Some(t)) = (cena, vetor, r.usos.cena.trechos.get(&(i.id, eixo)))
+                {
+                    j.inserir(campo, trecho_json(*t));
+                }
             }
             j
         })
