@@ -117,18 +117,6 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   }
 }
 
-/** `palavra[i]` no código: o texto `palavra` aparece aberto em letras, com o `i` embaixo. */
-function letrasDe(codigos: string[]): Record<string, string[]> {
-  const m: Record<string, string[]> = Object.create(null);
-  for (const t of codigos)
-    for (const [, nome, indice] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]/gu)) {
-      const xs = (m[nome] ||= []);
-      const so = /^\s*([\p{L}_][\p{L}\d_]*)\s*$/u.exec(indice)?.[1];
-      if (so && !xs.includes(so)) xs.push(so);
-    }
-  return m;
-}
-
 /** Com que variáveis o código mexe em cada nome: `g.vizinhos(x)`, `m[x][y]`, `para v em g.vizinhos(x)`. */
 function usosDe(codigos: string[]): Record<string, string[]> {
   const m: Record<string, string[]> = Object.create(null);
@@ -161,7 +149,6 @@ function comRespostas(saida: string, onde: number[]): string {
 /** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>, responder?: (linha: string) => Promise<Fonte | null>): Fonte {
   const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
-  const letras = letrasDe([codigo, ...Object.values(arquivos || {})]);
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
   const linhas = linhasDe({ codigo, arquivos });
   const respondidos: number[] = [];
@@ -196,7 +183,6 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
             if (resto.length) p.contas = [...resto, ...p.contas];
             resto = [];
           }
-          p.letras = letras;
           p.usos = usos;
           p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
