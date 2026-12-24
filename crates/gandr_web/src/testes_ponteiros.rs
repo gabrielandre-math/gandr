@@ -308,3 +308,32 @@ para passo em 2..4 {
     // `medidas[ate1 + 1]` entra na conta: nada fica fora do trecho
     assert!(v.iter().all(|(_, d)| trecho(d).is_empty()));
 }
+
+#[test]
+fn auxiliar_chamada_no_laco_mantem_o_trecho_de_quem_chamou() {
+    let v = vistas(
+        "funcao mudar(copos: inteiro[], x: inteiro, y: inteiro) {
+    copos[x] = copos[x] + copos[y];
+}
+funcao dobrar(copos: inteiro[], ini: inteiro, fim: inteiro) {
+    var c = ini;
+    var d = fim;
+    enquanto c < d {
+        mudar(copos, c, d);
+        c += 1;
+        d -= 1;
+    }
+}
+var mesa = [1, 2, 3, 4, 5, 6];
+dobrar(mesa, 1, 4);
+",
+        "mesa",
+    );
+    let na = |l: i64| {
+        let ds = v.iter().filter(move |(x, _)| *x == l);
+        ds.map(|(_, d)| trecho(d)).collect::<Vec<_>>()
+    };
+    assert_eq!(na(2), ["[1,4]", "[2,3]"]);
+    // o mesmo da linha que chamou
+    assert_eq!(na(2), na(8));
+}
