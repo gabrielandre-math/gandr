@@ -7096,13 +7096,6 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   font-size: 12.5px;
   color: var(--texto-3);
 }
-.valor.desenhado {
-  font: 450 12.5px var(--fonte);
-  color: var(--texto-3);
-}
-.desenho-memoria.sem-montao {
-  grid-template-columns: minmax(200px, 460px);
-}
 .coluna-pilha > h3 {
   display: flex;
   align-items: center;
@@ -7167,6 +7160,218 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   overflow: auto;
   padding: 12px 0 0;
   border-bottom: 1px solid var(--borda);
+}
+
+/* ===== variáveis, objetos e valores da biblioteca ============================================ */
+/* Uma variável é o nome dela em cima da casa com o valor, na mesma casa das estruturas. */
+.desenho-memoria.sem-montao {
+  grid-template-columns: minmax(0, 1fr);
+}
+.coluna-pilha {
+  gap: 0;
+}
+.quadro {
+  padding: 12px 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.quadro + .quadro,
+.quadro + div,
+div + .quadro {
+  border-top: 1px solid var(--borda);
+}
+.coluna-pilha > h3 + .quadro {
+  padding-top: 2px;
+  border-top: 0;
+}
+.quadro.atual,
+.quadro.global {
+  background: none;
+  box-shadow: none;
+}
+.quadro .cabecalho {
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.quadro.atual .cabecalho {
+  background: none;
+}
+.quadro .nome-funcao {
+  font: 600 13px var(--mono);
+  color: var(--texto-2);
+}
+.quadro.global .nome-funcao {
+  font-weight: 500;
+  color: var(--texto-3);
+}
+.quadro.atual .nome-funcao {
+  color: var(--verde-forte);
+}
+.quadro .linha-quadro {
+  margin: 0;
+}
+.quadro-espera {
+  font-size: 12px;
+  color: var(--texto-3);
+}
+.quadro.esperando .variaveis {
+  opacity: 0.62;
+}
+.quadro .sem-variaveis {
+  padding: 6px 0 0;
+  font-style: normal;
+}
+div.variaveis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  width: auto;
+  margin-top: 9px;
+  font: 600 13px var(--mono);
+}
+.variavel {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.variavel-nome {
+  padding-left: 1px;
+  font: 500 12px/16px var(--mono);
+  color: var(--texto-2);
+}
+.variavel .casa {
+  max-width: min(100%, 420px);
+  min-width: 44px;
+  justify-content: flex-start;
+  padding: 0 11px;
+}
+.casa.ref {
+  gap: 8px;
+  font: 450 12.5px var(--fonte);
+  color: var(--texto-2);
+}
+.casa .ponto {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--d-ligacao);
+}
+.casa.nula:not(.lida, .escrita, .passada) {
+  border-style: dashed;
+  border-color: var(--d-moldura);
+  background: none;
+  font-weight: 450;
+  color: var(--texto-3);
+}
+.fracao {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  line-height: 14px;
+}
+.fracao > span + span {
+  min-width: 100%;
+  border-top: 1.2px solid currentColor;
+  text-align: center;
+}
+.amostra-cor {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 1px solid var(--d-contorno);
+  border-radius: 4px;
+}
+.chamadas-do-meio {
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--texto-2);
+  text-decoration: underline;
+  text-decoration-color: var(--borda-forte);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chamadas-do-meio:hover {
+  color: var(--texto);
+}
+/* cartões: o nome da classe em cima, o nome de cada campo ao lado da casa dele */
+.estrutura-imagem .desenho-svg [data-chave$='.titulo'] .d-texto {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.estrutura-imagem .desenho-svg [data-chave$='.rotulo'] .d-pequeno {
+  font-family: var(--mono);
+  fill: var(--texto-2);
+}
+.estrutura-imagem .desenho-svg .d-moldura:is(.d-lida, .d-escrita, .d-passada) {
+  fill: none;
+}
+.estrutura-imagem .desenho-svg .d-moldura.d-passada {
+  stroke: var(--d-ativo-borda);
+}
+.estrutura-imagem .desenho-svg .d-moldura.d-lida {
+  stroke: var(--d-verde);
+  stroke-width: 2.2;
+}
+.estrutura-imagem .desenho-svg .d-livre + .d-valor {
+  font-weight: 450;
+  fill: var(--texto-3);
+}
+/* tabela de objetos e tabela de dados */
+.grade-objetos .casa {
+  min-width: 44px;
+  max-width: 220px;
+}
+.grade-objetos .grade-campo {
+  padding: 0 2px 2px;
+  font: 500 12px/18px var(--mono);
+  text-align: center;
+  color: var(--texto-2);
+}
+.grade-objetos .grade-chave {
+  padding-right: 8px;
+}
+.casa.chave {
+  color: var(--texto-2);
+  font-weight: 500;
+}
+.miudos {
+  display: inline-flex;
+  gap: 4px;
+}
+.miudos .casa {
+  min-width: 34px;
+}
+.miudo-par {
+  display: inline-flex;
+  gap: 3px;
+}
+.nativo-imagem {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--d-contorno);
+  border-radius: 7px;
+}
+.nativo-imagem.em-pontos {
+  image-rendering: pixelated;
+  border-radius: 0;
 }
 
 /* ===== prova da turma e dicas do professor ===================================================== */

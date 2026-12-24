@@ -73,7 +73,7 @@ impl<'a> Ctx<'a> {
         };
         let forma = self.formas.get(&**classe).copied();
         let p = papeis(classe, campos, self.classes, forma, |v| self.caixa(v));
-        p.eh_no().then_some(p)
+        (p.eh_no() && !p.eh_ficha(campos.len())).then_some(p)
     }
 
     /// As ligações do nó, na ordem dos campos, só para nós que existem.

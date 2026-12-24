@@ -15,34 +15,68 @@ import { descricao } from './Grade';
 import { ContaPorPartes } from './ContaPorPartes';
 import { Observacao } from './Observacao';
 import { ComCodigo, Vazio } from './comum';
+import { resumoDaCaixa, semDono, varianteSemDados } from './valores';
 
 type Valor = any;
 const ehRef = (v: Valor) => v && typeof v === 'object' && v.ref !== undefined && v.ref !== null;
 const chave = (v: Valor) => (ehRef(v) ? `#${v.ref}` : v ? `${v.tipo}:${v.texto}` : 'nada');
-const CLASSE_TIPO: Record<string, string> = { inteiro: 'numero', real: 'numero', texto: 'texto', caractere: 'texto', 'lógico': 'logico', nulo: 'nulo' };
 const piscar = { initial: { backgroundColor: 'var(--mudou-forte)' }, animate: { backgroundColor: 'rgba(0,0,0,0)' }, transition: { duration: 1.1, ease: 'easeOut' as const } };
 
-/** O que os desenhos já mostram: quem aponta para lá leva o nome da estrutura em vez da seta. */
+/** O que os desenhos já mostram: quem aponta para lá diz o que é em vez de levar a seta. */
 const Cobertas = createContext<Map<string, string>>(new Map());
 
-function ValorV({ v, montao }: { v: Valor; montao: Record<string, any> }) {
+/** O valor de um tipo que se lê melhor de outro jeito: a fração como fração, a cor com a cor. */
+function ValorDoTipo({ v }: { v: Valor }) {
+  const t = String(v.texto ?? '');
+  if (v.tipo === 'fração' && t.includes('/')) {
+    const [a, b] = t.split('/');
+    return (
+      <span className="fracao" aria-label={t}>
+        <span>{a}</span>
+        <span>{b}</span>
+      </span>
+    );
+  }
+  if (v.tipo === 'cor' && /^rgba?\([\d., ]+\)$/.test(t)) {
+    return (
+      <>
+        <i className="amostra-cor" style={{ background: t }} aria-hidden /> {t}
+      </>
+    );
+  }
+  if (v.tipo === 'classe') return <>{`classe ${t}`}</>;
+  if (v.tipo === 'inteiroGrande' && t.length > 40) return <>{`${t.slice(0, 18)}…${t.slice(-6)}, com ${t.replace('-', '').length} algarismos`}</>;
+  return <>{t}</>;
+}
+
+/** O valor de uma variável, na mesma casa das estruturas. */
+function ValorV({ v, montao, marca = '' }: { v: Valor; montao: Record<string, any>; marca?: string }) {
   const cobertas = useContext(Cobertas);
   if (ehRef(v)) {
     const id = String(v.ref);
     const desenho = cobertas.get(id);
-    if (desenho) return <span className="valor desenhado">{desenho}</span>;
+    if (varianteSemDados(montao[id])) return <span className={`casa ${marca}`} title="enumeração">{montao[id].classe}</span>;
+    if (desenho)
+      return (
+        <span className={`casa ref ${marca}`} title={desenho}>
+          <i className="ponto" aria-hidden />
+          {desenho}
+        </span>
+      );
     const tipo = montao[id]?.tipo || 'objeto';
     return (
-      <span className="valor referencia" data-alvo={id} title={`referência para ${tipo} #${id}`} aria-label={`referência para ${tipo} número ${id}`}>
-        <span className="ponteiro" />
+      <span className={`casa ref ${marca}`}>
+        <span className="valor referencia" data-alvo={id} title={`referência para ${tipo} #${id}`} aria-label={`referência para ${tipo} número ${id}`}>
+          <span className="ponteiro" />
+        </span>
       </span>
     );
   }
-  if (!v || typeof v !== 'object') return <span className="valor nulo">nulo</span>;
+  if (!v || typeof v !== 'object' || v.tipo === 'nulo') return <span className={`casa nula ${marca}`}>nulo</span>;
   return (
-    <motion.span key={chave(v)} className={`valor ${CLASSE_TIPO[v.tipo] || 'outro'}`} title={v.tipo} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 30 }}>
-      {v.texto ?? ''}
-    </motion.span>
+    <span className={`casa ${marca}`} title={`${v.tipo}: ${v.texto ?? ''}`}>
+      <ValorDoTipo v={v} />
+    </span>
   );
 }
 
@@ -56,47 +90,33 @@ function mapaDoPasso(p: any) {
   return m;
 }
 
-function Quadro({ titulo, linha, biblioteca, variaveis, montao, classe, prefixo, antes, passo }: { titulo: string; linha?: number; biblioteca?: string; variaveis: any[]; montao: any; classe: string; prefixo: string; antes: Map<string, string> | null; passo: number }) {
+/** As variáveis de uma função (ou as globais): o nome em cima da casa com o valor. */
+function Quadro({ titulo, linha, biblioteca, espera, variaveis, montao, classe, prefixo, antes }: { titulo: string; linha?: number; biblioteca?: string; espera?: string; variaveis: any[]; montao: any; classe: string; prefixo: string; antes: Map<string, string> | null }) {
   return (
-    <motion.section
-      layout
-      className={`quadro ${classe}`}
-      initial={{ opacity: 0, x: -14, scale: 0.97 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: -10, scale: 0.97, transition: { duration: 0.16 } }}
-      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-    >
+    <section className={`quadro ${classe}`}>
       <header className="cabecalho">
         <span className="nome-funcao">{titulo}</span>
         {biblioteca ? <span className="linha-quadro" title="Função da biblioteca">{biblioteca}</span> : linha ? <span className="linha-quadro">linha {linha}</span> : null}
+        {espera && <span className="quadro-espera">espera {espera}</span>}
       </header>
       {!variaveis.length ? (
         <div className="sem-variaveis">sem variáveis</div>
       ) : (
-        <table className="variaveis">
-          <tbody>
-            {variaveis.map((v) => {
-              const k = `${prefixo}:${v.nome}`;
-              const nova = antes && !antes.has(k);
-              const mudou = antes && antes.has(k) && antes.get(k) !== chave(v.valor);
-              return (
-                <motion.tr
-                  key={nova || mudou ? `${k}@${passo}` : k}
-                  className={nova ? 'nova' : mudou ? 'mudou' : ''}
-                  {...(nova || mudou ? piscar : {})}
-                  layout="position"
-                >
-                  <th className="nome">{v.nome}</th>
-                  <td className="conteudo-valor">
-                    <ValorV v={v.valor} montao={montao} />
-                  </td>
-                </motion.tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="variaveis">
+          {variaveis.map((v, i) => {
+            const k = `${prefixo}:${v.nome}`;
+            const mudou = antes && (!antes.has(k) || antes.get(k) !== chave(v.valor));
+            return (
+              // o mesmo nome pode aparecer duas vezes: a variável de dentro esconde a de fora
+              <span key={`${v.nome}:${i}`} className={`variavel ${mudou ? 'mudou' : ''}`} data-nome={v.nome}>
+                <span className="variavel-nome">{v.nome}</span>{' '}
+                <ValorV v={v.valor} montao={montao} marca={mudou ? 'escrita' : ''} />
+              </span>
+            );
+          })}
+        </div>
       )}
-    </motion.section>
+    </section>
   );
 }
 
@@ -206,31 +226,46 @@ function Caixa({ id, obj, montao, antes, temAntes, passo, realce }: { id: string
   );
 }
 
-/** As funções chamadas, da primeira à que está rodando. Numa recursão funda, aberta na que está rodando. */
+/** Quantas chamadas aparecem antes de recolher as do meio. */
+const INTEIRAS = 6;
+
+/** As funções chamadas, da primeira à que está rodando. Numa recursão funda, as do meio ficam recolhidas. */
 function Chamadas({ quadros, montao, antes, passo }: { quadros: any[]; montao: any; antes: any; passo: number }) {
+  const [abertas, setAbertas] = useState(false);
   const { de, ate, controle } = useFaixa(quadros.length, quadros.length - 1, passo);
+  const nomeDe = (k: number) => (k === 0 ? quadros[0].funcao : `${quadros[k].funcao}()`);
+  const quadro = (k: number) => {
+    const q = quadros[k];
+    return (
+      <Quadro
+        key={`${k}:${q.funcao}`}
+        titulo={nomeDe(k)}
+        linha={q.linha}
+        biblioteca={q.biblioteca}
+        espera={k < quadros.length - 1 ? nomeDe(k + 1) : undefined}
+        variaveis={q.variaveis || []}
+        montao={montao}
+        classe={k === quadros.length - 1 ? 'atual' : 'esperando'}
+        prefixo={`${k}:${q.funcao}`}
+        antes={antes}
+      />
+    );
+  };
+  const n = quadros.length;
+  const todas = Array.from({ length: n }, (_, k) => k);
+  if (n <= INTEIRAS) return <>{todas.map(quadro)}</>;
+  const meio = n - 5;
+  const botao = (
+    <button type="button" className="chamadas-do-meio" aria-expanded={abertas} onClick={() => setAbertas(!abertas)}>
+      {abertas ? 'Recolher as chamadas do meio' : `mais ${meio.toLocaleString('pt-BR')} chamadas esperando`}
+    </button>
+  );
+  if (!abertas) return <>{[todas.slice(0, 2).map(quadro), <div key="meio">{botao}</div>, todas.slice(-3).map(quadro)]}</>;
   return (
     <>
+      {botao}
       {controle}
-      <AnimatePresence initial={false}>
-        {quadros.slice(de, ate).map((q: any, n: number) => {
-          const k = de + n;
-          return (
-            <Quadro
-              key={`${k}:${q.funcao}`}
-              titulo={k === 0 ? q.funcao : `${q.funcao}()`}
-              linha={q.linha}
-              biblioteca={q.biblioteca}
-              variaveis={q.variaveis || []}
-              montao={montao}
-              classe={k === quadros.length - 1 ? 'atual' : ''}
-              prefixo={`${k}:${q.funcao}`}
-              antes={antes}
-              passo={passo}
-            />
-          );
-        })}
-      </AnimatePresence>
+      {todas.slice(de, ate).map(quadro)}
     </>
   );
 }
@@ -336,13 +371,18 @@ function useSetas(area: React.RefObject<HTMLDivElement | null>, passo: number) {
   return { setas, tam };
 }
 
-/** Cada caixa que os desenhos já mostram, com o nome dela para as variáveis. */
+/** Cada caixa que os desenhos já mostram, com o que ela é, para as variáveis. */
 function nomesDasCobertas(p: any): Map<string, string> {
   const m = new Map<string, string>();
-  for (const id of p.cobertas || []) m.set(String(id), 'desenhado acima');
+  const montao = p.montao || {};
+  for (const id of p.cobertas || []) {
+    const o = montao[String(id)];
+    m.set(String(id), o?.classe ? semDono(o.classe) : resumoDaCaixa(o));
+  }
   for (const d of p.desenhos || []) {
-    m.set(String(d.id), d.grade ? descricao(d, p.montao || {}) : d.titulo);
-    (d.grade || []).forEach((linha: number, i: number) => m.set(String(linha), `linha ${i} de ${d.nomes?.[0] ?? 'matriz'}`));
+    if (!d.grade || d.tabela || d.letras) continue;
+    if (d.forma === 'matriz') m.set(String(d.id), descricao(d, montao));
+    d.grade.forEach((linha: number, i: number) => m.set(String(linha), `linha ${i} de ${d.nomes?.[0] ?? 'matriz'}`));
   }
   return m;
 }
@@ -376,6 +416,8 @@ export function Memoria() {
   const i = Math.max(0, Math.min(passo, n - 1));
   const antes = ant ? mapaDoPasso(ant) : null;
   const montao = p.montao || {};
+  // o programa principal quase sempre só tem globais: sozinho e sem variáveis, ele não diz nada
+  const quadros = (p.quadros || []).length === 1 && !p.quadros[0].variaveis?.length && (p.globais || []).length ? [] : p.quadros || [];
   const todos = Object.keys(montao).sort((a, b) => Number(a) - Number(b));
   // o que já está desenhado em cima só volta como caixa e seta se a pessoa pedir
   const cobertas = verReferencias ? new Map<string, string>() : nomesDasCobertas(p);
@@ -415,7 +457,7 @@ export function Memoria() {
         <LayoutGroup id="memoria">
           <div className="coluna-pilha" id="mPilha">
             <h3>
-              Pilha
+              Variáveis e chamadas
               {todos.length > ids.length || verReferencias ? (
                 <label className="ver-referencias">
                   <Switch.Root className="chave" id="mReferencias" checked={verReferencias} onCheckedChange={(v) => c.mudarPreferencias({ verReferencias: v })}>
@@ -425,17 +467,12 @@ export function Memoria() {
                 </label>
               ) : null}
             </h3>
-            <AnimatePresence initial={false}>
-              {(p.globais || []).length > 0 && (
-                <Quadro key="globais" titulo="globais" variaveis={p.globais} montao={montao} classe="global" prefixo="g" antes={antes} passo={p.passo ?? i} />
-              )}
-            </AnimatePresence>
-            <Chamadas quadros={p.quadros || []} montao={montao} antes={antes} passo={p.passo ?? i} />
+            {(p.globais || []).length > 0 && <Quadro titulo="globais" variaveis={p.globais} montao={montao} classe="global" prefixo="g" antes={antes} />}
+            <Chamadas quadros={quadros} montao={montao} antes={antes} passo={p.passo ?? i} />
           </div>
-          {(ids.length > 0 || !todos.length) && (
+          {ids.length > 0 && (
             <div className="coluna-montao" id="mMontao">
               <h3>Montão</h3>
-              {!ids.length && <div className="sem-variaveis">nenhum objeto ainda</div>}
               <Objetos ids={ids} montao={montao} ant={ant} passo={p.passo ?? i} realce={realce?.alvo} />
             </div>
           )}

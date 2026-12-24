@@ -11,6 +11,7 @@ use crate::imagens::{self, cor_arg, cor_de, hex_de, Img, Rgba, PRETO};
 use crate::nativos::com;
 use crate::{arg, real, texto, v_texto};
 use gandr_semantica::Receptor;
+use gandr_vm::nativo::Vista;
 use gandr_vm::{ErroExec, FnNativa, Resultado, Valor, ValorNativo, Vm};
 use std::any::Any;
 use std::cell::RefCell;
@@ -146,6 +147,18 @@ impl Desenho {
             vertical: false,
             negrito: false,
         });
+    }
+
+    /// O desenho para o passo a passo.
+    fn vista(&self) -> Vista {
+        Vista::Imagem {
+            endereco: format!(
+                "data:image/svg+xml;base64,{}",
+                crate::png::base64(self.svg().as_bytes())
+            ),
+            largura: self.l.round() as usize,
+            altura: self.a.round() as usize,
+        }
     }
 
     fn svg(&self) -> String {
@@ -688,6 +701,12 @@ impl ValorNativo for TartarugaV {
             num(t.ang)
         )
     }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        Some(self.0.borrow().des.vista())
+    }
     fn como_any(&self) -> &dyn Any {
         self
     }
@@ -909,6 +928,12 @@ impl ValorNativo for TelaV {
             d.formas.len(),
             if d.formas.len() == 1 { "" } else { "s" }
         )
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        Some(self.0.borrow().vista())
     }
     fn como_any(&self) -> &dyn Any {
         self
@@ -1743,6 +1768,12 @@ impl ValorNativo for FiguraV {
             format!(" \"{}\"", f.titulo)
         };
         format!("<gráfico de {}{titulo}>", f.nome_tipo())
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        Some(figura_desenho(&self.0.borrow()).vista())
     }
     fn como_any(&self) -> &dyn Any {
         self

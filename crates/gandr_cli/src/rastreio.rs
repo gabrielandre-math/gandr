@@ -222,6 +222,7 @@ fn texto_de(v: &Visto, montao: &HashMap<u64, &Caixa>, nivel: usize) -> String {
                 ),
                 Caixa::Objeto { classe, .. } => format!("objeto {classe} #{id}"),
                 Caixa::Funcao(n) => format!("função {n}"),
+                Caixa::Nativo(n) => n.curto(),
             }
         }
     }
@@ -405,6 +406,7 @@ fn caixa_json(c: &Caixa) -> Json {
                 .com("campos", cs)
         }
         Caixa::Funcao(n) => Json::objeto().com("tipo", "funcao").com("nome", &**n),
+        Caixa::Nativo(n) => Json::objeto().com("tipo", n.tipo).com("curto", n.curto()),
     }
 }
 

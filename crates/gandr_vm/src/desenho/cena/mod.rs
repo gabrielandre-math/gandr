@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 mod arvores;
+mod cartoes;
 mod grafos;
 mod lineares;
 mod tabelas;
@@ -410,6 +411,7 @@ pub fn montar(d: &Desenho) -> Cena {
         }
         Corpo::Matriz(linhas) => matriz(&mut m, x, y, linhas),
         Corpo::Tabela(pares) => tabela(&mut m, x, y, pares),
+        Corpo::Cartoes(c) => cartoes::cartoes(&mut m, x, y, c),
     }
     let mut legenda = Vec::new();
     if !d.legenda.is_empty() {

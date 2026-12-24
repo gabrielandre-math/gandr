@@ -2,6 +2,7 @@
 // que ligação mudou, com quem a linha comparou e para onde a variável andou
 // ("atual desceu para a esquerda, até 3"). Sai das peças do desenho, das
 // marcas de uso que o núcleo põe nelas e do desenho do passo anterior.
+import { DE_CARTOES, fraseDaFila, fraseDosCartoes } from './frasesDosCartoes';
 import { mudancasDaCena } from './mudancasDaCena';
 
 interface Peca {
@@ -32,6 +33,8 @@ function ler(d: any) {
 }
 
 export function fraseDaCena(d: any, antes: any | null, comparou: boolean, criada: boolean): string {
+  if (DE_CARTOES.has(d.forma)) return fraseDosCartoes(d, antes, comparou, criada);
+  if (d.forma === 'vetor') return fraseDaFila(d, antes, criada);
   if (!DE_NOS.has(d.forma)) return criada ? 'Criada neste passo.' : mudancasDaCena(d.cena, antes?.cena).resumo;
   if (criada) return 'Criada neste passo.';
   const agora = ler(d);

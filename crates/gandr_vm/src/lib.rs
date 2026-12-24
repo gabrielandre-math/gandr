@@ -45,8 +45,8 @@ use gandr_bytecode::rapido::{Ins, Rapido};
 use gandr_bytecode::{Constante, Op, Proto, ESPALHADA};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
-    Alteracao, Apontado, Caixa, Contadores, Controle, Marcas, Numeracao, Observador, QuadroVisto,
-    Retrato, UsosVistos, Visto,
+    Alteracao, Apontado, Caixa, Contadores, Controle, FuncaoVista, Marcas, NativoVisto, Numeracao,
+    Observador, QuadroVisto, Retrato, TextoVisto, UsosVistos, Visto,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -634,6 +634,13 @@ pub struct Vm {
     pub partes: Option<Rc<partes::Partes>>,
     /// As leituras e escritas nas estruturas, no passo a passo (veja [`usos`]).
     pub usos: Option<Rc<usos::Usos>>,
+    /// O retrato leva os valores da biblioteca com o conteúdo (veja
+    /// [`nativo::Vista`]) e as funções com o que elas guardam, para o passo a
+    /// passo desenhar.
+    pub vistas: bool,
+    /// Os nomes das variáveis globais do programa: uma função guardada numa
+    /// delas aparece no retrato.
+    pub variaveis_globais: std::collections::HashSet<Txt>,
     /// Quanto `passos` (o contador do limite) anda por instrução no caminho
     /// rápido: 1 com limite de passos, 0 sem.
     incremento_passos: u64,
@@ -797,6 +804,8 @@ impl Vm {
             modo_referencia: false,
             partes: None,
             usos: None,
+            vistas: false,
+            variaveis_globais: Default::default(),
             incremento_passos: 0,
             acelerador: None,
             registradores: None,
@@ -2664,6 +2673,10 @@ impl Vm {
                 }
                 Op::IterInicio(slot) => {
                     let v = self.pop();
+                    let texto = match &v {
+                        Valor::Texto(t) if self.usos.is_some() => Some(t.clone()),
+                        _ => None,
+                    };
                     let it = match v {
                         Valor::Vetor(v) => Iterador::Vetor(v, 0),
                         // Texto só com ASCII e sem "\r" (o par "\r\n" é um
@@ -2718,7 +2731,11 @@ impl Vm {
                             v.nome_tipo()
                         ))),
                     };
-                    self.pilha[base + slot as usize] = Valor::Iter(Rc::new(RefCell::new(it)));
+                    let it = Valor::Iter(Rc::new(RefCell::new(it)));
+                    if let Some(u) = &self.usos {
+                        u.percorrer(&it, texto);
+                    }
+                    self.pilha[base + slot as usize] = it;
                 }
                 Op::IterProximo(slot, d) => {
                     if let Some(u) = &self.usos {

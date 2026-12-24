@@ -125,7 +125,7 @@ function Vetor({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo:
   const { de, ate, controle } = useFaixa(itens.length, foco, passo);
   const visiveis = useMemo(() => itens.slice(de, ate).map((v) => resumo(v, montao)), [itens, montao, de, ate]);
   const chaves = useChaves(visiveis);
-  const temIndice = d.forma === 'vetor' || d.forma === 'tupla';
+  const temIndice = d.forma === 'vetor' || d.forma === 'tupla' || d.forma === 'texto';
   const temNomes = d.apontados.some((a) => a.eixo === 0);
   const desliza = visiveis.length <= DESLIZAM && !reduzido;
   const casa = Math.max(36, Math.min(16, Math.max(1, ...visiveis.map((t) => t.length))) * 7.9 + 18);
@@ -164,7 +164,7 @@ function Vetor({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo:
           </div>
         </LayoutGroup>
       )}
-      <Fora fora={fora} onde="do vetor" />
+      <Fora fora={fora} onde={d.forma === 'texto' ? 'do texto' : 'do vetor'} />
     </>
   );
 }
