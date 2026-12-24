@@ -261,7 +261,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     const x = em ? vw - 1890 * e : -17, y = em ? vh * 0.28 : (vh - CENA.h * e) / 2;
     m = { vw, vh, e1: e, x1: x + CENA.cx * e, y1: y + CENA.cy * e };
     // a parte vazia da tela do monitor, embaixo do código, onde ficam os textos do quarto
-    const lado = parseFloat(getComputedStyle($('.topo')).paddingLeft), mx = Math.max(lado, x + 60 * e), my = y + 296 * e;
+    const lado = parseFloat(getComputedStyle($('.topo')).paddingLeft), mx = Math.max(lado, x + 60 * e), my = y + 344 * e;
     for (const [k, v] of Object.entries({ mx, my, mw: Math.min(x + 960 * e, vw - lado) - mx, mh: y + 782 * e - my })) palco.style.setProperty(`--${k}`, `${v.toFixed(1)}px`);
     // o editor inteiro na janela
     m.s0 = Math.min(vw / EDITOR.w, vh / EDITOR.h);
@@ -304,7 +304,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     tela.style.clipPath = some < 1 ? `polygon(0 0,100% 0,100% 100%,${LIVROS.map(([lx, ly]) => `${entre(lx, 0, some)}px ${entre(ly, EDITOR.h, some)}px`).join(',')})` : '';
     penumbra.style.opacity = (casa ? 1 : suave(0.05, 0.4, hora())) * (1 - suave(0.1, 0.45, u)); // só atrás do topo da página, quando a logo aparece lá
     sobra.style.opacity = u < 0.4 ? 1 - suave(0.05, 0.36, u) : 0;
-    // a tela do monitor escurece na aproximação, como quem abre outro arquivo, e acende com o programa da matriz
+    // a tela do monitor escurece na aproximação, e acende com o mesmo programa no passo a passo
     carrega.style.opacity = casa ? 0 : suave(0.1, 0.27, u);
     nitida.style.opacity = casa ? suave(0.42, 0.72, u) : suave(0.23, 0.44, u);
     apaga.style.opacity = casa ? 0 : est.sobe;
