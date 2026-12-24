@@ -133,6 +133,7 @@ pub fn rastrear(p: &Projeto, entrada: &str, opcoes: &OpcoesRastreio) -> Rastro {
     let mut vm = nova_vm(Box::new(captura));
     vm.limite_passos = opcoes.limite_instrucoes;
     vm.nomes_globais = p.nomes_globais.clone();
+    crate::usos::ligar_vistas(&mut vm, p);
     vm.observador = Some(Box::new(Gravador {
         dados: dados.clone(),
         saida: saida.clone(),

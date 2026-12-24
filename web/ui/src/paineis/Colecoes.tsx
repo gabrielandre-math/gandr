@@ -68,7 +68,8 @@ function TabelaDeObjetos({ d, t, montao, passo }: { d: DesenhoDeGrade; t: Tabela
               {temNomes && <td />}
               {(indices || chaves) && <td />}
               {t.colunas.map((c) => (
-                <th key={c} scope="col" className="grade-campo">{c}</th>
+                // o campo de uma tupla se lê com ponto: `t.0`
+                <th key={c} scope="col" className="grade-campo">{/^\d+$/.test(c) ? `.${c}` : c}</th>
               ))}
             </tr>
           </thead>
@@ -132,8 +133,9 @@ function fraseDaTabela(d: DesenhoDeGrade, t: TabelaDoPasso, montao: Montao, ante
   const valor = (m: Montao | null, i: number, j: number) => celula(m?.[String(t.linhas[i])], t.colunas[j], j);
   const escritas = t.celulas.filter((c) => c[2]);
   if (escritas.length > 3) return `Mudou ${num(escritas.length)} campos.`;
-  if (escritas.length)
+  if (escritas.length === 1 || escritas.some(([i, j]) => !mesmoValor(valor(montao, i, j), valor(antes, i, j))))
     return `${escritas
+      .filter(([i, j]) => escritas.length === 1 || !mesmoValor(valor(montao, i, j), valor(antes, i, j)))
       .map(([i, j]) => {
         const [agora, velho] = [valor(montao, i, j), valor(antes, i, j)];
         if (velho === undefined) return `${onde(i, j)} recebeu ${emCasa(agora, montao)}`;

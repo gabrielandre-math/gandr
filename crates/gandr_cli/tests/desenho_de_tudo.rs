@@ -181,7 +181,8 @@ var x = dobro;
 var y = (a: inteiro) => a + 1;
 funcao contador() {
     var total = 0;
-    retorna () => { total += 1; retorna total; };
+    var vistos: inteiro[] = [];
+    retorna () => { total += 1; vistos.adicionar(total); retorna total; };
 }
 var conta = contador();
 conta();

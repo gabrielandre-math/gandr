@@ -323,8 +323,8 @@ fn em_colunas(m: &mut Montagem, x: f64, y: f64, cs: &Cartoes, medidas: &[Medida]
     } else {
         0.0
     };
-    for c in 0..colunas {
-        inicio[c] = cx;
+    for (c, onde) in inicio.iter_mut().enumerate() {
+        *onde = cx;
         let largura = (0..n)
             .filter(|&i| coluna[i] == c)
             .map(|i| medidas[i].largura)
