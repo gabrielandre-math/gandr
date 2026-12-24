@@ -148,6 +148,8 @@ function mover(tl, el, quando, dura, para, de = null, jeito = 'reto') {
   if (!r) tl.trilhas.set(el, (r = { ini: el.ini ?? { ...el }, passos: [] }));
   r.passos.push({ quando, dura, para, de, jeito });
 }
+const mesaTeste = $('.mesa-teste'); // no celular o CSS também esconde a tabela, por isso ela não recebe 'visible'
+mesaTeste.some = true;
 function pintarTrilhas(tl) {
   const t = tl.time();
   let mudou = false;
@@ -164,7 +166,7 @@ function pintarTrilhas(tl) {
     el.pintado = css; mudou = true;
     el.style.opacity = v.o.toFixed(3);
     if ('y' in v) el.style.transform = v.y ? `translateY(${v.y.toFixed(3)}${el.unidade ?? 'em'})` : '';
-    if (el.some) el.style.visibility = v.o ? 'visible' : 'hidden';
+    if (el.some) el.style.visibility = v.o ? (el === mesaTeste ? '' : 'visible') : 'hidden';
   }
   return mudou;
 }
@@ -425,7 +427,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   falar(tl, fala('ed1'), 2.9, 3.7);
   tl.to(est, { perto: 1, duration: 0.6, ease: 'sine.inOut' }, 3.6);
   falar(tl, fala('regras'), 4.05, 4.95);
-  falar(tl, $('.mesa-teste'), 4.8, 8.85);
+  falar(tl, mesaTeste, 4.8, 8.85);
   falar(tl, fala('passos'), 4.95, 6.55);
   falar(tl, fala('leia'), 6.55, 7.45);
   falar(tl, fala('troca'), 7.45, 8.75);
@@ -781,7 +783,7 @@ gsap.ticker.add(() => {
     if (!cenas.includes(f.s)) return;
     const chega = i ? (S - f.de + H) / H : 1, perto = chega > 0 && S < f.ate;
     if (f.s.id === 'casa') { casaP = Math.min(1, Math.max(0, chega)); if (perto) vistos.add(tomada.palco); return; }
-    if (!perto) return;
+    if (!perto) { if (f.s.palco.style.clipPath) f.s.palco.style.clipPath = f.s.palco.style.opacity = ''; return; } // num salto para trás, o buraco por onde a cena entrava ficava aberto
     vistos.add(f.s.palco);
     if (chega < 1) { passando = true; quanto = chega; passar(faixas[i - 1].s, f.s, chega); }
     else if (f.s.palco.style.clipPath) { f.s.palco.style.clipPath = f.s.palco.style.opacity = f.s.palco.lente.style.transform = ''; }
