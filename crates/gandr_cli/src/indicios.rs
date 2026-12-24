@@ -2004,6 +2004,14 @@ impl<'a> Leitor<'a> {
         }
     }
 
+    fn partes_do_item(&self, item: usize) -> usize {
+        let da_classe = self.nos[item].classe.as_ref().and_then(|c| {
+            let campos = |m: &&Membro| matches!(m.k, MembroK::Campo { .. });
+            Some(self.classes.get(c)?.membros.iter().filter(campos).count())
+        });
+        da_classe.unwrap_or(self.nos[item].partes.len())
+    }
+
     /// Cada item tem duas pontas da mesma família, e as duas são usadas.
     fn lista_de_arestas(
         &self,
@@ -2034,6 +2042,10 @@ impl<'a> Leitor<'a> {
                 // dois objetos não são duas posições
                 let composto = self.nos[*a].classe.is_some() || self.nos[*a].item.is_some();
                 if a != b || composto {
+                    continue;
+                }
+                // pares sem peso que só entram na união: a floresta já conta tudo
+                if vertices.contains(a) && self.partes_do_item(item) == 2 {
                     continue;
                 }
                 let contada = self.contados.iter().any(|x| self.achar(*x) == item);
