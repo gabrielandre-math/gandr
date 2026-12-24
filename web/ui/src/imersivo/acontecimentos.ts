@@ -4,6 +4,7 @@
 // quando três atribuições formam uma troca, é porque os valores gravados
 // mostram isso, e não por causa do nome do programa.
 import { fraseDaCena } from '../paineis/frasesDaCena';
+import { mudancasDaMemoria } from '../paineis/frasesDaMemoria';
 import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosComFim, pedaco, variaveisDe, variavel, type Conta, type Desenho, type Passo, type Rastro, type Valor } from './rastro';
@@ -119,7 +120,10 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   const c = p.montao[String(v.ref)];
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
   // um nó se chama pelo valor que guarda; os outros objetos, pelo primeiro texto (o nome, quase sempre) ou pela classe
-  const campo = Object.values(c.campos).find((x) => (filhosDe(p, v.ref!).length ? !ehRef(x) && x.tipo !== 'nulo' : x.tipo === 'texto'));
+  const campo = Object.values(c.campos).find((x) => (filhosDe(p, v.ref!).length ? !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico' : x.tipo === 'texto'));
+  // sem nenhum valor dele, vale o que o desenho escreve nele: a letra de uma trie
+  const escrito = campo ? '' : p.desenhos.flatMap((d) => d.cena?.pecas ?? []).find((q) => q.chave === `o${v.ref}` && q.texto)?.texto;
+  if (escrito) return escrito;
   return campo ? campo.texto! : (c.classe ?? 'objeto');
 };
 /** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
@@ -156,7 +160,8 @@ export function alcance(p: Passo, id: number | undefined): Set<number> {
 }
 
 /** `atual` parado num nó de árvore: o vocabulário é outro. */
-const naArvore = (p: Passo, id: number | null) => id !== null && filhosDe(p, id).length === 2 && !filhosDe(p, id).some((f) => f !== null && filhosDe(p, f).includes(id));
+const noDesenho = (p: Passo, id: number) => p.desenhos.find((d) => d.cobre?.includes(id));
+const naArvore = (p: Passo, id: number | null) => id !== null && (noDesenho(p, id)?.forma ?? 'árvore') === 'árvore' && filhosDe(p, id).length === 2 && !filhosDe(p, id).some((f) => f !== null && filhosDe(p, f).includes(id));
 
 /** A peça de uma casa: a chave que ela tem na cena. */
 export function chaveDaCasa(d: Desenho, p: Passo, pecas: Record<string, number[]>, l: number, c: number): string {
@@ -502,7 +507,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const porDentro = () => {
       const velhos = new Map(a.desenhos.map((d) => [d.id, d]));
       for (const d of b.desenhos) {
-        if (d.espera || feitos.has(d.id)) continue;
+        // o grafo de uma matriz e a árvore de um vetor mudam com eles: quem fala é a matriz, é o vetor
+        if (d.espera || d.rotulo || feitos.has(d.id)) continue;
         const velho = velhos.get(d.id);
         if (d.grade) {
           if (!a.montao[String(d.id)]) continue;
@@ -533,6 +539,15 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const x = mudancasDaCena(d.cena, velho.cena);
           const textos = new Map(velho.cena.pecas.map((q) => [q.chave, q.texto]));
           const mexidas = d.cena.pecas.filter((q) => q.chave && !q.chave.startsWith('nome:') && (x.novas.has(q.chave) || (x.mudaram.has(q.chave) && textos.get(q.chave) !== q.texto) || q.uso === 'escrita')).map((q) => q.chave!);
+          if (d.doPrograma) {
+            const doNo = (z: Desenho) => z.cena!.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [[Number(q.chave!.slice(1)), q.texto ?? ''] as [number, string]] : []));
+            const escritos = new Map([...doNo(velho), ...doNo(d)]);
+            const ms = mudancasDaMemoria([...escritos.keys(), ...(velho.cobre ?? []), ...(d.cobre ?? []), d.id], { id: d.id, nome: d.nomes[0] ?? d.titulo ?? '' }, b, a, trecho, escritos);
+            const alvo = { pecas: [...new Set([...ms.map((m) => `cena:${d.id}:o${m.no}`), ...mexidas.map((c) => `cena:${d.id}:${c}`)])] };
+            if (ms.length === 1 && ms[0].onde && ms[0].eh) guardar(ms[0].onde, ms[0].era, ms[0].eh, alvo, {});
+            else if (ms.length) por(k, 'muda', agora(), 1200, [`${ms.slice(0, 2).map((m) => m.frase).join('. ')}.`, ''], { alvo, marco: 'mudança' });
+            continue;
+          }
           // o heap mostra o mesmo valor na árvore e no vetor
           const curto = x.resumo.replace(/^(Entraram|Saíram) (.+)\.$/u, (tudo, verbo: string, xs: string) => {
             const meio = (xs.length - 3) / 2;
@@ -718,7 +733,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         // `it` passa por um vetor de objetos: cada um é o próximo, e não um lugar de onde se sai
         if (!obj || (doLaco && !arvore && indo !== null && deLa !== null)) por(k, 'anda', em(k + 1), 900, [doLaco ? `${x.nome} pega o próximo: ${cortar(resumo(x.valor, b.montao), 40)}.` : `${x.nome} aponta para ${nomeDe(a, x.valor) ? `o mesmo que ${nomeDe(a, x.valor)}` : cortar(resumo(x.valor, b.montao), 40)}.`, ''], { alvo, usa });
         else if (deLa === null) {
-          const raiz = arvore && indo !== null && !Object.keys(b.montao).some((o) => filhosDe(b, Number(o)).includes(indo));
+          const raiz = arvore && indo !== null && filhosDe(b, indo).some((f) => f !== null) && !Object.keys(b.montao).some((o) => filhosDe(b, Number(o)).includes(indo));
           const novo = indo !== null && !a.montao[String(indo)];
           por(k, 'anda', em(k + 1), 900, [indo === null ? `${x.nome} começa em nulo.` : novo && saida[saida.length - 1]?.tipo === 'nasce' ? `${x.nome} guarda esse objeto.` : !velha && nomeDele === b.montao[String(indo)]?.classe ? `${x.nome} é um objeto ${nomeDele}.` : !velha && !filhosDe(b, indo!).length ? `${x.nome} é ${falar(x.valor, b)}.` : `${x.nome} ${velha ? 'vai para' : 'começa no'} ${literal(x.valor, b)}${raiz ? ', no alto da árvore' : ''}.`, ''], { alvo });
         } else if (!arvore) {
@@ -726,7 +741,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         } else {
           const lado = filhosDe(b, deLa).indexOf(indo);
           const campos = Object.entries(b.montao[String(deLa)]?.campos || {}).filter(([, v]) => v.tipo === 'nulo' || ehRef(v));
-          const pelo = /\.([\p{L}\d_]+)[!?]?\s*;?$/u.exec(trecho)?.[1] ?? campos[lado]?.[0] ?? '';
+          const escrito = /\.([\p{L}\d_]+)[!?]?\s*;?$/u.exec(trecho)?.[1];
+          const pelo = campos.some(([n]) => n === escrito) ? escrito! : (campos[lado]?.[0] ?? '');
           const fora = alcance(b, deLa).size - 1 - alcance(b, indo ?? undefined).size;
           const direcao = pelo ? `Vai pela ${pelo}` : 'Anda';
           por(k, 'anda', em(k + 1), 1300, [
