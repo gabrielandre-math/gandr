@@ -49,6 +49,8 @@ export interface Ator {
   camada: number;
   /** O texto cobre o traço que passa atrás dele. */
   tapa: number;
+  /** Um cartão com textos em cima: aceso, muda a beira e só um pouco o fundo, para eles continuarem legíveis. */
+  cartao: number;
   /** Um nome que pode ficar em mais de um lugar: do melhor para o pior. */
   lugares?: [number, number, Ator['anc']][];
 }
@@ -88,7 +90,7 @@ export interface Arranjo {
   mesa(e: Estado, ev: Acontecimento): { x: number; y: number; z: number };
 }
 
-const BASE: Ator = { forma: 'bloco', x: 0, y: 0, z: 0, w: 0, h: 0, esp: 0, r: 4, texto: '', tam: 28, alto: 0, peso: 500, mono: true, anc: 'c', alfa: 1, uso: 0, verde: 0, usado: 0, apagado: 0, oco: 0, x2: 0, y2: 0, pontos: null, seta: 0, setaInicio: 0, cor: '', abre: '', entra: null, sai: null, camada: 0, tapa: 0 };
+const BASE: Ator = { forma: 'bloco', x: 0, y: 0, z: 0, w: 0, h: 0, esp: 0, r: 4, texto: '', tam: 28, alto: 0, peso: 500, mono: true, anc: 'c', alfa: 1, uso: 0, verde: 0, usado: 0, apagado: 0, oco: 0, x2: 0, y2: 0, pontos: null, seta: 0, setaInicio: 0, cor: '', abre: '', entra: null, sai: null, camada: 0, tapa: 0, cartao: 0 };
 export const novo = (a: Partial<Ator>): Ator => ({ ...BASE, ...a });
 
 const dentro = (trechos: number[][] | undefined, l: number, c: number) =>
@@ -195,12 +197,23 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
   };
 }
 
+/** De onde as barras começam quando os valores são muito parecidos; nulo quando começam em zero. */
+function pisoDasBarras(nums: number[]): number | null {
+  const [a, b] = [Math.min(...nums), Math.max(...nums)];
+  if (a <= 0 || b === a || b - a > b * 0.35) return null;
+  const passo = 10 ** Math.floor(Math.log10((b - a) * 0.7));
+  const piso = Math.floor((a - (b - a) * 0.35) / passo) * passo;
+  return piso > 0 ? Number(piso.toPrecision(6)) : null;
+}
+
 function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   const g = gradeDe(passos[passos.length - 1])!;
   const n = Math.max(...passos.map((p) => p.montao[String(g.id)]?.itens?.length || 0));
   const nums = passos.flatMap((p) => (p.montao[String(g.id)]?.itens || []).map((v) => Number(v.texto)));
-  const maior = Math.max(1, ...nums);
-  const menor = Math.min(0, ...nums);
+  const maior = Math.max(...nums, Math.min(...nums) < 0 ? 0 : -Infinity);
+  // valores quase iguais dariam barras quase iguais: elas começam num número redondo perto do menor, e a cena diz qual
+  const piso = pisoDasBarras(nums);
+  const menor = piso ?? Math.min(0, ...nums);
   const [larg, passo] = estreita ? [104, 124] : [120, 146];
   const alto = estreita ? 380 : 310;
   const altura = (t: string) => 74 + ((Number(t) - menor) / (maior - menor || 1)) * (alto - 74);
@@ -210,10 +223,17 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   const naFila = (js: { nome: string; valor: number }[]) => fileiras(js.map((a) => ({ nome: a.nome, x: cx(a.valor) })), 32);
   const juntos = Math.max(1, ...passos.map((p) => 1 + Math.max(0, ...naFila(gradeDe(p)?.apontados || []))));
   const base = (juntos - 1) * 36;
+  // embaixo dos índices, a bolinha, o nome do vetor e a última linha escrita
+  const legenda = 82 + base + 62;
+  const nome = passos.map((p) => gradeDe(p)?.nomes[0]).find(Boolean) ?? '';
+  /** A letra das variáveis simples. */
+  const LETRA = estreita ? 34 : 38;
   // o lugar das variáveis, do lado esquerdo
   const letras = estreita ? 0 : Math.max(0, ...passos.map((p) => soltas({ passo: p }).reduce((s, v) => Math.max(s, v.nome.length + 3 + (v.valor.texto ?? '').length), 0)));
-  const lado = letras ? letras * 28 * 0.6 + 90 : 60;
+  const lado = letras ? letras * LETRA * 0.6 + 80 : 60;
   const meio = estreita ? 0 : (60 - lado) / 2;
+  /** Do chão até embaixo da última linha escrita. */
+  const EMBAIXO = 245;
   const larga = n * passo + (estreita ? 64 : lado + 90 + n * passo * 0.08);
   return {
     cenario: 'colunas',
@@ -251,11 +271,15 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         const f = naFila(j);
         j.forEach((a, i) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + f[i] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
-      // o laço de fora: em que volta está
-      soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + soltas(e).slice(0, k).reduce((s, q) => s + (q.nome.length + 3 + q.valor.texto!.length) * 28 * 0.6 + 34, 0), y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
+      // as variáveis simples: o valor procurado, a volta do laço de fora
+      const simples = soltas(e);
+      const largas = simples.map((v) => (v.nome.length + 3 + v.valor.texto!.length) * 0.6);
+      const tam = estreita ? Math.min(LETRA, (Math.max(n * passo, 420) - 34 * simples.length) / Math.max(1, largas.reduce((a, b) => a + b, 0))) : LETRA;
+      simples.forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, w) => s + w * tam + 34, 0), y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -28 - (simples.length - 1 - k) * 58 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam, peso: 600, apagado: 0.12 })));
+      if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158);
-      else saidaDoPrograma(m, e, 0, 142 + base, 'c', 1);
+      else saidaDoPrograma(m, e, 0, legenda + 44, 'c', 1);
       return m;
     },
     camera(e) {
@@ -267,13 +291,19 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       if (t && v) {
         const par = t.fase === 1 ? [v[t.p], v[t.q]].map((x) => altura(x.texto!)) : [altura(v[t.p].texto!), altura(variaveisDe(e.passo).find((x) => x.nome === t.nome)?.valor.texto ?? '0')];
         const cima = Math.max(-teto + (estreita ? 72 : -40), par[0] + par[1] + 100);
-        return { x: estreita ? 0 : k * 0.04 + meio, y: (130 + base - cima) / 2, z: 0, w: larga, h: cima + 130 + base };
+        return { x: estreita ? 0 : k * 0.04 + meio, y: (EMBAIXO + base - cima) / 2, z: 0, w: larga, h: cima + EMBAIXO + base };
       }
-      return { x: estreita ? 0 : k * 0.04 + meio, y: (teto + base) / 2 + (estreita ? 50 : 76), z: 0, w: larga, h: base - teto + (estreita ? 270 : 190) };
+      const cima = -teto + (estreita ? 85 : 20);
+      return { x: estreita ? 0 : k * 0.04 + meio, y: (EMBAIXO + base - cima) / 2, z: 0, w: larga, h: cima + EMBAIXO + base };
     },
     ponto(e) {
-      const a = gradeDe(e.passo)?.apontados?.find((x) => x.valor >= 0 && x.valor < n);
-      return a ? { x: cx(a.valor), y: 118, z: 0 } : { x: -(n * passo) / 2, y: 82, z: 0 };
+      const js = gradeDe(e.passo)?.apontados?.filter((x) => x.valor >= 0 && x.valor < n) ?? [];
+      if (!js.length) return { x: -(n * passo) / 2, y: 82, z: 0 };
+      // embaixo do último nome da coluna, sem tapar nenhum
+      const f = naFila(js);
+      const x = cx(js[0].valor);
+      const fundo = Math.max(...js.map((a, i) => (Math.abs(cx(a.valor) - x) < (a.nome.length * 32 * 0.6) / 2 + 16 ? f[i] : 0)));
+      return { x, y: 82 + fundo * 36 + 32, z: 0 };
     },
     mesa(e, ev) {
       const cs = [ev.conta?.esq.de, ev.conta?.dir.de].filter((o): o is { casa: [number, number, number] } => !!o && 'casa' in o).map((o) => o.casa[2]);
@@ -615,6 +645,34 @@ export function espacoDe(a: Ator): [number, number, number, number] {
   if (a.forma !== 'texto') return [a.w / 2, a.w / 2, a.h / 2, a.h / 2 + a.esp * 0.3];
   const w = a.texto.length * a.tam * (a.mono ? 0.6 : 0.54);
   return [a.anc === 'e' ? 0 : a.anc === 'd' ? w : w / 2, a.anc === 'd' ? 0 : a.anc === 'e' ? w : w / 2, a.tam * 0.5, a.tam * 0.5];
+}
+
+/** O raio da bolinha verde, com uma folga. */
+const RAIO = 13;
+/** O canto de uma peça onde a bolinha não tapa nenhum texto. `embaixo`: os cantos de baixo primeiro. */
+export function cantoLivre(m: Atores, a: Ator, embaixo = false): [number, number] {
+  const [e, d, t, b] = espacoDe(a);
+  const [w, h] = [a.w / 2, a.h / 2];
+  const lados: [number, number][] = a.forma === 'texto' ? [[-e - 14, 0], [d + 14, 0], [(d - e) / 2, b + 14], [(d - e) / 2, -t - 14]]
+    : a.forma === 'disco' ? [[-w * 0.74, -h * 0.74], [w * 0.74, -h * 0.74], [w * 0.74, h * 0.74], [-w * 0.74, h * 0.74]]
+      : embaixo ? [[-w + 2, h], [w - 2, h], [-w + 2, -h], [w - 2, -h], [-w - 4, 0]] : [[-w + 2, -h], [w - 2, -h], [-w + 2, h], [w - 2, h], [-w - 4, 0]];
+  const textos: [number, number, number, number][] = [];
+  for (const q of m.values()) {
+    if (!q.texto || q.alfa < 0.1 || Math.abs(q.x - a.x) > w + 400 || Math.abs(q.y - a.y) > h + 120) continue;
+    if (q.forma === 'texto') {
+      const [qe, qd, qt, qb] = espacoDe(q);
+      textos.push([q.x - qe, q.x + qd, q.y - qt * 0.8, q.y + qb * 0.8]);
+    } else textos.push([q.x - q.texto.length * q.tam * 0.3, q.x + q.texto.length * q.tam * 0.3, q.y - q.tam * 0.36, q.y + q.tam * 0.36]);
+  }
+  let melhor: [number, number] = [a.x + lados[0][0], a.y + lados[0][1]];
+  let menos = Infinity;
+  for (const [dx, dy] of lados) {
+    const [x, y] = [a.x + dx, a.y + dy];
+    const tapa = textos.reduce((s, q) => s + Math.max(0, Math.min(x + RAIO, q[1]) - Math.max(x - RAIO, q[0])) * Math.max(0, Math.min(y + RAIO, q[3]) - Math.max(y - RAIO, q[2])), 0);
+    if (tapa < menos - 1) [menos, melhor] = [tapa, [x, y]];
+    if (!tapa) break;
+  }
+  return melhor;
 }
 
 /** Cada nome que tem escolha vai para o primeiro lugar em que não encosta em outro texto nem cobre uma peça. */
