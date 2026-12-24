@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { motion, LayoutGroup } from 'motion/react';
 import { useMovimentoReduzido } from '../movimento';
 import { useFaixa } from './faixa';
-import { chavesDasCasas, mapaDeMarcas, resumo, type Apontado, type DesenhoDeGrade, type Montao, type Valor } from './usosDaGrade';
+import { chavesDasCasas, ehRef, mapaDeMarcas, resumo, type Apontado, type DesenhoDeGrade, type Montao, type Valor } from './usosDaGrade';
 
 /** Linhas e colunas de uma matriz na tela de uma vez. */
 const LINHAS = 40;
@@ -52,7 +52,7 @@ function Fora({ fora, onde }: { fora: Apontado[]; onde: string }) {
       {fora.map((a, i) => (
         <span key={a.nome}>
           {i ? ', ' : ''}
-          <code>{`${a.nome} = ${a.valor}`}</code>
+          <code>{`${a.nome} = ${a.texto ?? a.valor}`}</code>
         </span>
       ))}{' '}
       fora {onde}
@@ -164,7 +164,12 @@ function Vetor({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo:
           </div>
         </LayoutGroup>
       )}
-      <Fora fora={fora} onde="do vetor" />
+      {d.forma === 'conjunto' ? (
+        // o lugar da linha fica guardado: a variável entra e sai do conjunto a cada volta
+        d.apontados.length > 0 && <div className="grade-lugar-de-fora"><Fora fora={fora} onde="do conjunto" /></div>
+      ) : (
+        <Fora fora={fora} onde="do vetor" />
+      )}
     </>
   );
 }
@@ -207,7 +212,7 @@ function Matriz({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo
               {temLinhas && <td />}
               <td />
               {colunas.map((j) => (
-                <th key={j} scope="col" className={`grade-indice ${nasColunas.dentro.has(j) ? 'apontado' : ''}`}>{j}</th>
+                <th key={j} scope="col" className={`grade-indice ${nasColunas.dentro.has(j) ? 'apontado' : ''}`}>{d.rotulos?.[j] ?? j}</th>
               ))}
             </tr>
           </thead>
@@ -217,7 +222,7 @@ function Matriz({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo
               return (
                 <tr key={i}>
                   {temLinhas && <td className="grade-nome da-linha">{nasLinhas.dentro.get(i)?.join(' ')}</td>}
-                  <th scope="row" className={`grade-indice ${nasLinhas.dentro.has(i) ? 'apontado' : ''}`}>{i}</th>
+                  <th scope="row" className={`grade-indice ${nasLinhas.dentro.has(i) ? 'apontado' : ''}`}>{d.rotulos?.[i] ?? i}</th>
                   {colunas.map((j, n) => {
                     if (n >= xs.length) return <td key={j}>{j < linhas[i].length ? null : <span className="casa falta" />}</td>;
                     const marca = marcas.get(`${i}:${j}`) || (d.marcas.linhas.includes(i) ? 'lida' : '');
@@ -240,35 +245,88 @@ function Matriz({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo
   );
 }
 
-function Dicionario({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo: number }) {
+/** Itens de um valor composto que cabem na linha da chave. */
+const DENTRO = 10;
+
+/** Um vetor, tupla ou conjunto dentro de um dicionário: a mesma casa, menor, uma por item. */
+function Valores({ v, d, montao, antes }: { v: Valor; d: DesenhoDeGrade; montao: Montao; antes?: Montao | null }) {
+  const o = montao[String(v.ref)];
+  const pares: [string, string][] = o.entradas ? o.entradas.map(([k, x]: [Valor, Valor]) => [resumo(k, montao), resumo(x, montao)]) : o.itens.map((x: Valor) => ['', resumo(x, montao)]);
+  const usadas = d.dentro?.find(([id]) => id === v.ref)?.[1];
+  const marcas = usadas ? mapaDeMarcas({ ...d, marcas: usadas }) : null;
+  // o que entrou no fim neste passo
+  const eram = antes?.[String(v.ref)];
+  const tinha = eram ? (eram.itens || eram.entradas || []).length : Infinity;
+  if (!pares.length) return <span className="casa mini falta-itens">vazio</span>;
+  // a faixa que contém a casa em uso
+  const foco = tinha < pares.length ? pares.length - 1 : (usadas?.escritas[0]?.[0] ?? usadas?.lidas[0]?.[0] ?? 0);
+  const de = pares.length > DENTRO ? Math.min(Math.floor(foco / DENTRO) * DENTRO, pares.length - DENTRO) : 0;
+  return (
+    <>
+      {de > 0 && <span className="grade-mais">{`${de} antes`}</span>}
+      <span className={`casas-dentro ${o.tipo}`}>
+        {pares.slice(de, de + DENTRO).map(([k, t], i) => (
+          <span key={de + i} className={`casa mini ${de + i >= tinha ? 'escrita' : marcas?.get(`0:${de + i}`) || ''}`} title={k ? `${k}: ${t}` : t}>
+            {k && <span className="chave-mini">{`${k}: `}</span>}
+            {t}
+          </span>
+        ))}
+      </span>
+      {pares.length > de + DENTRO && <span className="grade-mais">{`mais ${pares.length - de - DENTRO}`}</span>}
+    </>
+  );
+}
+
+const composto = (v: Valor, montao: Montao) => {
+  const o = ehRef(v) ? montao[String(v.ref)] : null;
+  return !!o && !o.classe && (Array.isArray(o.itens) || Array.isArray(o.entradas));
+};
+
+function Dicionario({ d, montao, antes, passo }: { d: DesenhoDeGrade; montao: Montao; antes?: Montao | null; passo: number }) {
   const entradas: [Valor, Valor][] = montao[String(d.id)]?.entradas || [];
   const marcas = useMemo(() => mapaDeMarcas(d), [d]);
-  const foco = d.marcas.escritas[0]?.[0] ?? d.marcas.lidas[0]?.[0] ?? -1;
+  const { dentro, fora } = porPosicao(d.apontados, 0, entradas.length);
+  const foco = d.marcas.escritas[0]?.[0] ?? d.marcas.lidas[0]?.[0] ?? [...dentro.keys()][0] ?? -1;
   const { de, ate, controle } = useFaixa(entradas.length, foco, passo);
-  const pares = entradas.slice(de, ate).map(([k, v]) => [resumo(k, montao), resumo(v, montao)]);
-  if (!entradas.length) return null;
+  const visiveis = entradas.slice(de, ate).map(([k, v]) => ({ k: resumo(k, montao), v, t: composto(v, montao) ? '' : resumo(v, montao) }));
+  const simples = visiveis.every((x) => x.t);
+  const maior = (ts: string[]) => Math.min(16, Math.max(1, ...ts.map((t) => [...t].length)));
+  const nomes = Math.max(0, ...d.apontados.map((a) => a.nome.length + 2));
+  // pares curtos ficam em colunas; a largura conta o nome da variável, para nada andar quando ele troca de par
+  const largura = `calc(${maior(visiveis.map((x) => x.k)) + maior(visiveis.map((x) => x.t)) + nomes}ch + 84px)`;
   return (
     <>
       {controle}
-      <dl className="grade-pares" style={larguraDasCasas(pares.map(([k]) => k))}>
-        {pares.map(([k, v], n) => {
-          const marca = marcas.get(`0:${de + n}`) || '';
-          return (
-            <div key={k} className="grade-par">
-              <dt className={`casa chave ${marca}`} title={k}>{k}</dt>
-              <span className="grade-liga" aria-hidden />
-              <dd className={`casa ${marca}`} title={v}>{v}</dd>
-            </div>
-          );
-        })}
-      </dl>
+      {entradas.length > 0 && (
+        <dl className={`grade-pares ${simples && visiveis.length > 6 ? 'em-colunas' : ''}`} style={{ ...larguraDasCasas(visiveis.map((x) => x.k)), '--par': largura, '--valor': `calc(${maior(visiveis.map((x) => x.t))}ch + 18px)` } as React.CSSProperties}>
+          {visiveis.map(({ k, v, t }, n) => {
+            const marca = marcas.get(`0:${de + n}`) || '';
+            const quem = dentro.get(de + n);
+            return (
+              <div key={k} className="grade-par">
+                <dt className={`casa chave ${marca}`} title={k}>{k}</dt>
+                <span className="grade-liga" aria-hidden />
+                {t ? (
+                  <dd className={`casa ${marca}`} title={t}>{t}</dd>
+                ) : (
+                  <dd className="grade-valor-composto">
+                    <Valores v={v} d={d} montao={montao} antes={antes} />
+                  </dd>
+                )}
+                {quem && <span className="grade-nome ao-lado">{`← ${quem.join(' ')}`}</span>}
+              </div>
+            );
+          })}
+        </dl>
+      )}
+      {d.apontados.length > 0 && <div className="grade-lugar-de-fora"><Fora fora={fora} onde="do dicionário" /></div>}
     </>
   );
 }
 
 /** A grade inteira. `passo` muda a cada passo mostrado, para a faixa e a rolagem acompanharem. */
-export function Grade({ d, montao, passo }: { d: DesenhoDeGrade; montao: Montao; passo: number }) {
+export function Grade({ d, montao, antes, passo }: { d: DesenhoDeGrade; montao: Montao; antes?: Montao | null; passo: number }) {
   if (d.forma === 'matriz') return <Matriz d={d} montao={montao} passo={passo} />;
-  if (d.forma === 'dicionário') return <Dicionario d={d} montao={montao} passo={passo} />;
+  if (d.forma === 'dicionário') return <Dicionario d={d} montao={montao} antes={antes} passo={passo} />;
   return <Vetor d={d} montao={montao} passo={passo} />;
 }

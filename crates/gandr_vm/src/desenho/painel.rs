@@ -11,7 +11,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::extrair::Ctx;
 use super::ligados::{Dona, Solto};
-use super::Desenho;
+use super::redes::Semente;
+use super::{Corpo, Desenho};
 use crate::{Caixa, Retrato, Visto};
 
 /// Campos seguidos a partir de uma variável (`loja.estoque.itens`).
@@ -26,6 +27,11 @@ pub struct Grade {
     pub forma: &'static str,
     /// Os números dos vetores de cada linha, numa matriz.
     pub linhas: Vec<u64>,
+    /// O grafo que a matriz de adjacência ou a lista de arestas forma,
+    /// mostrado ao lado das casas.
+    pub rede: Option<Box<Desenho>>,
+    /// O nome de cada linha e coluna (os vértices), no lugar dos números.
+    pub rotulos: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -63,9 +69,11 @@ pub fn painel(r: &Retrato) -> Painel {
         ctx,
         donas: Vec::new(),
         soltos: Vec::new(),
+        sementes: Vec::new(),
         posicao: HashMap::new(),
         vistos: HashSet::new(),
         global: false,
+        dona: None,
         p: Painel::default(),
     };
     let n = r.quadros.len();
@@ -101,11 +109,15 @@ struct Montador<'a> {
     ctx: Ctx<'a>,
     donas: Vec<Dona>,
     soltos: Vec<Solto>,
+    /// Quem chega nos vértices de um grafo com arestas em objetos.
+    sementes: Vec<Semente>,
     /// Onde cada estrutura está em `p.itens`.
     posicao: HashMap<u64, usize>,
     vistos: HashSet<u64>,
     /// As variáveis visitadas agora são as globais.
     global: bool,
+    /// O objeto cujo campo está sendo visitado.
+    dona: Option<u64>,
     p: Painel,
 }
 
@@ -154,7 +166,19 @@ impl<'a> Montador<'a> {
             }
             return;
         }
-        let grade = |forma, linhas| Conteudo::Grade(Grade { id, forma, linhas });
+        if self.com_forma_propria(v, id, c, nome, espera) {
+            return;
+        }
+        let rede = self.ctx.grafo_da_grade(v, nome, self.dona).map(Box::new);
+        let grade = |forma, linhas| {
+            Conteudo::Grade(Grade {
+                id,
+                forma,
+                linhas,
+                rede,
+                rotulos: Vec::new(),
+            })
+        };
         match c {
             Caixa::Vetor(xs) if self.eh_matriz(xs) => {
                 // um vetor de matrizes: uma grade por camada
@@ -178,7 +202,11 @@ impl<'a> Montador<'a> {
             Caixa::Vetor(_) => self.por(id, nome, espera, grade("vetor", Vec::new())),
             Caixa::Tupla(_) => self.por(id, nome, espera, grade("tupla", Vec::new())),
             Caixa::Conjunto(_) => self.por(id, nome, espera, grade("conjunto", Vec::new())),
-            Caixa::Dicionario(_) => self.por(id, nome, espera, grade("dicionário", Vec::new())),
+            Caixa::Dicionario(_) => {
+                // o que cada chave guarda aparece dentro do próprio dicionário
+                self.cobrir(v, 1);
+                self.por(id, nome, espera, grade("dicionário", Vec::new()));
+            }
             Caixa::Objeto { classe, campos } => {
                 if self.ctx.papeis_de(id).is_some() {
                     self.vistos.remove(&id);
@@ -209,17 +237,206 @@ impl<'a> Montador<'a> {
                         return;
                     }
                 }
-                if fundura < FUNDURA {
-                    for (campo, v) in campos {
-                        let no = matches!(v, Visto::Ref(i) if self.ctx.papeis_de(*i).is_some());
-                        if !no {
-                            self.visitar(v, &format!("{nome}.{campo}"), fundura + 1, espera);
+                self.campos(id, campos, nome, fundura, espera);
+            }
+            Caixa::Funcao(_) => {}
+        }
+    }
+
+    fn campos(
+        &mut self,
+        id: u64,
+        campos: &[(crate::Txt, Visto)],
+        nome: &str,
+        fundura: usize,
+        espera: bool,
+    ) {
+        if fundura >= FUNDURA {
+            return;
+        }
+        let de_fora = self.dona.replace(id);
+        for (campo, v) in campos {
+            let no = matches!(v, Visto::Ref(i) if self.ctx.papeis_de(*i).is_some());
+            if !no {
+                self.visitar(v, &format!("{nome}.{campo}"), fundura + 1, espera);
+            }
+        }
+        self.dona = de_fora;
+    }
+
+    /// Os vetores, tuplas, conjuntos e dicionários dentro do valor já
+    /// aparecem no desenho dele.
+    fn cobrir(&mut self, v: &Visto, fundura: usize) {
+        let Some((_, c)) = self.caixa(v) else { return };
+        let dentro: Vec<&Visto> = match c {
+            Caixa::Vetor(xs) | Caixa::Tupla(xs) | Caixa::Conjunto(xs) => xs.iter().collect(),
+            Caixa::Dicionario(xs) => xs.iter().flat_map(|(k, x)| [k, x]).collect(),
+            _ => return,
+        };
+        for x in dentro {
+            if let Some((
+                i,
+                Caixa::Vetor(_) | Caixa::Tupla(_) | Caixa::Conjunto(_) | Caixa::Dicionario(_),
+            )) = self.caixa(x)
+            {
+                self.p.cobertas.insert(i);
+                if fundura > 0 {
+                    self.cobrir(x, fundura - 1);
+                }
+            }
+        }
+    }
+
+    /// Grafo, tabela hash e união e busca, da biblioteca ou do aluno, com
+    /// classe ou numa variável solta.
+    fn com_forma_propria(
+        &mut self,
+        v: &Visto,
+        id: u64,
+        c: &'a Caixa,
+        nome: &str,
+        espera: bool,
+    ) -> bool {
+        let vertices = self.ctx.vertices_da_colecao(v, nome, self.dona);
+        if let Some(&primeiro) = vertices.first() {
+            if self.ctx.eh_vertice_com_arestas(primeiro) {
+                self.sementes.push(Semente {
+                    colecao: Some(id),
+                    nome: nome.to_string(),
+                    espera,
+                    vertices,
+                });
+            } else {
+                // sem nome de campo: os vértices não ganham um rótulo por isso
+                let vazio = crate::Txt::from("");
+                self.donas.push(Dona {
+                    id,
+                    nomes: vec![nome.to_string()],
+                    espera,
+                    entradas: vertices.iter().map(|v| (vazio.clone(), Some(*v))).collect(),
+                });
+            }
+            return true;
+        }
+        if self.ctx.eh_vertice_com_arestas(id) {
+            self.vistos.remove(&id);
+            self.sementes.push(Semente {
+                colecao: None,
+                nome: nome.to_string(),
+                espera,
+                vertices: vec![id],
+            });
+            return true;
+        }
+        let mut d = match c {
+            Caixa::Dicionario(_) => self.ctx.grafo_de(v, nome, self.dona),
+            Caixa::Vetor(xs) => self
+                .ctx
+                .tabela_da_variavel(id, xs, nome)
+                .or_else(|| self.ctx.grafo_de(v, nome, self.dona))
+                .or_else(|| self.ctx.uniao_da_variavel(id, xs, nome)),
+            Caixa::Objeto { .. } if self.ctx.papeis_de(id).is_none() => {
+                return self.objeto_com_forma(id, c, nome, espera);
+            }
+            _ => None,
+        };
+        if let Some(d) = d.take() {
+            self.cobrir(v, 2);
+            self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
+            return true;
+        }
+        false
+    }
+
+    fn objeto_com_forma(&mut self, id: u64, c: &'a Caixa, nome: &str, espera: bool) -> bool {
+        let Caixa::Objeto { classe, campos } = c else {
+            return false;
+        };
+        if let Some(d) = self.ctx.tabela_do_objeto(id) {
+            for (_, v) in campos {
+                if let Some((i, Caixa::Vetor(_))) = self.caixa(v) {
+                    self.p.cobertas.insert(i);
+                    self.cobrir(v, 2);
+                }
+            }
+            if let Corpo::Baldes { baldes, .. } = &d.corpo {
+                let nos = baldes.iter().flat_map(|b| &b.entradas);
+                self.p.cobertas.extend(nos.filter_map(|e| e.id));
+            }
+            self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
+            return true;
+        }
+        let forma = self.ctx.formas.get(&**classe).copied();
+        let qual = forma.map_or("", |f| f.forma.nome);
+        if qual == "união_busca" {
+            if let Some((d, vetor)) = self.ctx.uniao_do_objeto(id) {
+                self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
+                self.p.cobertas.insert(vetor);
+                self.vistos.insert(vetor);
+                self.campos(id, campos, nome, 1, espera);
+                return true;
+            }
+        }
+        if !matches!(qual, "grafo" | "matriz") {
+            return false;
+        }
+        let opcao = if qual == "grafo" {
+            "adjacencia"
+        } else {
+            "dados"
+        };
+        let Some(v) = forma
+            .and_then(|f| f.campo(opcao))
+            .and_then(|n| self.ctx.campo(c, n))
+        else {
+            return false;
+        };
+        let conteudo = if let Some(mut d) = self.ctx.grafo_de(v, "grafo", Some(id)) {
+            d.id = Some(id);
+            d.campos = self.ctx.campos_simples(id);
+            if forma.is_some_and(|f| !f.inferida) {
+                d.porque.clear();
+            }
+            Conteudo::Cena(Box::new(d))
+        } else {
+            let nome = if qual == "grafo" { "grafo" } else { "" };
+            let Some(d) = self.ctx.grafo_da_grade(v, nome, Some(id)) else {
+                return false;
+            };
+            let Some((dados, Caixa::Vetor(xs))) = self.caixa(v) else {
+                return false;
+            };
+            let linhas: Vec<u64> = xs
+                .iter()
+                .filter_map(|x| self.caixa(x).map(|(i, _)| i))
+                .collect();
+            Conteudo::Grade(Grade {
+                id: dados,
+                forma: "matriz",
+                rotulos: self.ctx.rotulos_de(id, linhas.len()).unwrap_or_default(),
+                linhas,
+                rede: Some(Box::new(d)),
+            })
+        };
+        if let Some((i, _)) = self.caixa(v) {
+            self.p.cobertas.insert(i);
+            self.vistos.insert(i);
+            self.cobrir(v, 2);
+        }
+        // os nomes dos vértices já estão nas linhas e colunas
+        if let Conteudo::Grade(g) = &conteudo {
+            if !g.rotulos.is_empty() {
+                for (_, v) in campos {
+                    if let Some((i, Caixa::Vetor(ys))) = self.caixa(v) {
+                        if ys.len() == g.rotulos.len() {
+                            self.p.cobertas.insert(i);
                         }
                     }
                 }
             }
-            Caixa::Funcao(_) => {}
         }
+        self.por(id, nome, espera, conteudo);
+        true
     }
 
     /// Os campos que guardam um nó de lista, árvore ou grafo, com o nó de
@@ -252,8 +469,23 @@ impl<'a> Montador<'a> {
 
     /// As listas, árvores e grafos feitos de objetos ligados.
     fn ligadas(&mut self) {
+        for l in self
+            .ctx
+            .redes_de_objetos(&std::mem::take(&mut self.sementes))
+        {
+            self.p.cobertas.extend(&l.cobre);
+            self.posicao.insert(l.id, self.p.itens.len());
+            self.p.itens.push(Item {
+                id: l.id,
+                nomes: l.nomes,
+                espera: l.espera,
+                conteudo: Conteudo::Cena(Box::new(l.desenho)),
+            });
+        }
         let donas = std::mem::take(&mut self.donas);
-        let soltos = std::mem::take(&mut self.soltos);
+        let mut soltos = std::mem::take(&mut self.soltos);
+        // quem aponta para uma entrada de tabela hash vira um nome nela
+        soltos.retain(|s| !self.nomear_entrada(s));
         for l in self.ctx.ligadas(donas, soltos) {
             self.p.cobertas.extend(&l.cobre);
             self.posicao.insert(l.id, self.p.itens.len());
@@ -264,6 +496,29 @@ impl<'a> Montador<'a> {
                 conteudo: Conteudo::Cena(Box::new(l.desenho)),
             });
         }
+    }
+
+    fn nomear_entrada(&mut self, s: &Solto) -> bool {
+        for i in &mut self.p.itens {
+            let Conteudo::Cena(d) = &mut i.conteudo else {
+                continue;
+            };
+            let Corpo::Baldes { baldes, .. } = &mut d.corpo else {
+                continue;
+            };
+            let no = baldes
+                .iter_mut()
+                .flat_map(|b| &mut b.entradas)
+                .find(|e| e.id == Some(s.no));
+            if let Some(e) = no {
+                let nome = crate::Txt::from(s.nome.as_str());
+                if !s.espera && s.nome != "isto" && !e.nomes.contains(&nome) {
+                    e.nomes.push(nome);
+                }
+                return true;
+            }
+        }
+        false
     }
 
     /// A classe do objeto tem uma forma com desenho próprio?

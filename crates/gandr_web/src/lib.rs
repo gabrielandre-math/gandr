@@ -695,6 +695,8 @@ mod testes_ligados;
 #[cfg(test)]
 mod testes_projeto;
 #[cfg(test)]
+mod testes_redes;
+#[cfg(test)]
 mod testes_terminal;
 #[cfg(test)]
 mod testes_testador;
