@@ -581,6 +581,14 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
   }
 
+  // na árvore e no grafo, o nome e o valor que vão em diagonal somem na saída e voltam na chegada, para não passar por cima dos outros
+  if (ev.tipo === 'anda' && !andares && !parado)
+    for (const [k, x] of at) {
+      const [antes, depois] = [g.a, g.b].map((m) => m.get(k));
+      if (!/^(nome|var|indice):/.test(k) || !antes || !depois || Math.abs(antes.x - depois.x) < 30 || Math.abs(antes.y - depois.y) < 30) continue;
+      x.alfa *= prender((Math.abs(2 * v - 1) - 0.8) / 0.2);
+    }
+
   // outra chamada da mesma função: os valores da anterior saem, e os desta entram
   if (ev.tipo === 'chama' && !andares && !parado)
     for (const x of ev.para.passo.quadros[ev.para.passo.quadros.length - 1]?.variaveis ?? []) {

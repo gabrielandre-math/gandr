@@ -38,6 +38,7 @@
     <button type="button" data-barra="tocar" aria-label="Tocar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button>
     <button type="button" data-barra="avancar" aria-label="Avançar um passo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l9.5-7zM17 5h2v14h-2z"/></svg></button>
   </div>
+  <p class="barra-frase">Isso tudo no <a href="https://gabrielandre-math.github.io/gandr/editor/">editor nativo do Gandr</a>!</p>
   <input type="range" min="0" max="1000" value="0" aria-label="Linha do tempo da cena" />
   <div class="barra-vel"><button type="button" data-vel="0.5">0,5x</button><button type="button" data-vel="1" aria-pressed="true">1x</button><button type="button" data-vel="2">2x</button><button type="button" data-vel="4">4x</button></div>
 </div>
@@ -181,6 +182,7 @@
       <div class="sua-palco">
       <canvas class="sua-cena" aria-hidden="true"></canvas>
       <div class="sua-controles">
+        <p class="sua-frase">Isso tudo no <a href="https://gabrielandre-math.github.io/gandr/editor/">editor nativo do Gandr</a>!</p>
         <p>Dá pra pausar, voltar e mudar a velocidade.</p>
         <div role="group" aria-label="Controles da cena">
           <button type="button" class="sua-volta" aria-label="Voltar um passo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7.5 12zM5 5h2v14H5z"/></svg></button>
@@ -354,8 +356,8 @@
       <ol class="passos">
         <li class="com-editor">Baixe o arquivo do seu sistema.</li>
         <li>Abra o terminal<span class="com-editor"> na pasta onde ele ficou</span>.</li>
-        <li>Cole o comando e aperte Enter.</li>
-        <li class="com-editor">Abra o Gandr no menu de aplicativos.</li>
+        <li>Cole o comando e aperte Enter.<span class="so-appimage"> O editor abre sozinho.</span></li>
+        <li class="com-menu">Abra o Gandr no menu de aplicativos.</li>
       </ol>
       <p class="baixar-nota">Os arquivos são para processador Intel ou AMD de 64 bits.</p>
     </div>

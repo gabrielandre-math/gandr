@@ -270,6 +270,7 @@ const entreOsTextos = (el) => {
 };
 const cenasDoMotor = [];
 // quando(): de 0 a 1, onde a rolagem está na execução. comeca(acontecimento): o primeiro que entra na cena
+const EDITOR_WEB = $('.sua-abrir').getAttribute('href');
 const tocaveis = [];
 function assistir(sec, el, nome, { tl, de: comecaEm, ate: acabaEm, origens, visivel = () => true, margens, aumento, esconder, emPe, comeca = () => true, fala }) {
   const canvas = $('.assiste-cena', el), linhaEl = $('.assiste-linha', el), fraseEl = $('.assiste-frase', el), titulo = $('h2', el), codigoEl = $('.assiste-codigo', el), tom = sec.dataset.tom;
@@ -287,7 +288,7 @@ function assistir(sec, el, nome, { tl, de: comecaEm, ate: acabaEm, origens, visi
       // o título só aparece enquanto a cena mostra o que ele diz
       if (fala) hora = fala(evs);
       el.classList.add('pronta');
-      tocaveis.push({ sec, em: quando, fins, duras: evs.slice(de).map((e) => e.dura), rolagem: (x) => { const s = tl.scrollTrigger; return s.start + ((comecaEm() + x * (acabaEm() - comecaEm())) / tl.duration()) * (s.end - s.start); } });
+      tocaveis.push({ sec, nome, em: quando, fins, duras: evs.slice(de).map((e) => e.dura), rolagem: (x) => { const s = tl.scrollTrigger; return s.start + ((comecaEm() + x * (acabaEm() - comecaEm())) / tl.duration()) * (s.end - s.start); } });
       tocaveis.sort((a, b) => a.sec.offsetTop - b.sec.offsetTop);
       ult = '';
     }).catch(() => {
@@ -607,7 +608,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 
 /* ==================================================== a barra do Assistir */
 {
-  const barra = $('.barra'), linha = $('input', barra), tocar = $('[data-barra="tocar"]', barra), TOCAR = $('path', tocar).getAttribute('d');
+  const barra = $('.barra'), linha = $('input', barra), frase = $('.barra-frase a', barra), tocar = $('[data-barra="tocar"]', barra), TOCAR = $('path', tocar).getAttribute('d');
   let tocando = false, vel = 1, atual = null, x = 0, indo = null, antes = 0;
   const parar = () => { tocando = false; indo = null; };
   const daPagina = (c) => { const a = c.rolagem(0), b = c.rolagem(1); return (scrollY - a) / (b - a); };
@@ -637,7 +638,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const agora = performance.now(), dt = Math.min(250, agora - antes);
     antes = agora;
     const c = tocaveis.findLast((o) => scrollY >= o.rolagem(0) - 2 && o.em() >= (o.sec.id === 'tomada' ? 0.06 : -1)) ?? null; // na ordenação, só depois que a cena cobriu o editor
-    if (c !== atual) { parar(); atual = c; }
+    if (c !== atual) { parar(); atual = c; if (c) frase.href = EDITOR_WEB + EXEMPLO[c.nome].link; }
     const p = c ? daPagina(c) : 2, visivel = p < 1.06 || (c && c !== tocaveis.at(-1));
     if (barra.hidden === visivel) barra.hidden = !visivel;
     if (!visivel) { parar(); return; }
@@ -654,8 +655,8 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 
 /* ================================================================ sua vez */
 {
-  const sec = $('#sua'), nomes = $('.sua-nomes', sec), area = $('textarea', sec), folha = $('.sua-codigo pre', sec), botao = $('.sua-rodar', sec), aviso = $('.sua-aviso', sec), abrir = $('.sua-abrir', sec), canvas = $('.sua-cena', sec);
-  const EDITOR_WEB = abrir.getAttribute('href'), { EXEMPLOS } = window;
+  const { EXEMPLOS } = window;
+  const sec = $('#sua'), nomes = $('.sua-nomes', sec), area = $('textarea', sec), folha = $('.sua-codigo pre', sec), botao = $('.sua-rodar', sec), aviso = $('.sua-aviso', sec), abrir = $('.sua-abrir', sec), frase = $('.sua-frase a', sec), canvas = $('.sua-cena', sec);
   linhaDoTempo(sec);
   let atual = 1, cena = null, vez = 0, t = 0, total = 0, inicios = [], anterior = 0, ult = '', rodando = false, baixou = false, andando = true, vel = 1;
   nomes.innerHTML = EXEMPLOS.map((e, i) => `<label><input type="radio" name="exemplo" value="${i}"${i === atual ? ' checked' : ''} /><span>${e.nome}</span></label>`).join('');
@@ -671,11 +672,11 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   let pedido = 0, compartilhar = null;
   async function ligar() {
     const eu = ++pedido, e = EXEMPLOS[atual];
-    if (original()) { abrir.href = EDITOR_WEB + e.link; return; }
+    if (original()) { abrir.href = frase.href = EDITOR_WEB + e.link; return; }
     try {
       await (compartilhar ??= new Promise((ok, erro) => document.head.append(Object.assign(document.createElement('script'), { src: 'editor/compartilhar.js', onload: ok, onerror: erro }))));
       const f = await window.GandrCompartilhar.fragmentoDoProjeto({ nome: 'Meu programa', principal: 'programa.gandr', arquivos: [{ nome: 'programa.gandr', texto: area.value }] });
-      if (eu === pedido) abrir.href = `${EDITOR_WEB}#${f}`;
+      if (eu === pedido) abrir.href = frase.href = `${EDITOR_WEB}#${f}`;
     } catch { compartilhar = null; }
   }
   // o código que não cabe esmaece no lado para onde ainda dá para rolar
