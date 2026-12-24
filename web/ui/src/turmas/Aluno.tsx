@@ -1,9 +1,12 @@
 // A área do aluno na turma: as notas com a média (e o motivo quando o
 // professor mudou uma nota à mão), as entregas já feitas, que abrem no teste
-// de mesa, e as dicas que o professor mandou.
-import { useEffect, useState } from 'react';
-import { conta, dataHora, type EntregaComCodigo, type MinhaEntrega, type MinhasNotas } from './api';
-import { Erro, Secao } from './comum';
+// de mesa, as dicas que o professor mandou e a minha foto.
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronDown, PlayCircle } from 'lucide-react';
+import { Botao, ErroDeCarga, Esqueleto, Numero, Progresso, useAvisos, Vazio } from '../componentes/ui';
+import { conta, dataHora, type Conta, type DetalhesDaTurma, type EntregaComCodigo, type MinhaEntrega, type MinhasNotas } from './api';
+import { MinhaFoto, MOLA, Secao } from './comum';
 import { linkDoTesteDeMesa } from '../painel/comum';
 
 const nota = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
@@ -18,33 +21,69 @@ const MOMENTO: Record<MinhasNotas['notas'][number]['momento'], string> = {
 /** Quantas entregas aparecem antes de "Mostrar todas". */
 const PRIMEIRAS = 12;
 
-export function AreaDoAluno({ id }: { id: string }) {
+export function AreaDoAluno({ t, eu }: { t: DetalhesDaTurma; eu: Conta }) {
+  const id = t.id;
   const [d, setD] = useState<MinhasNotas | null>(null);
   const [erro, setErro] = useState('');
-  useEffect(() => {
+  const carregar = useCallback(() => {
+    setErro('');
     conta<MinhasNotas>('GET', `turmas/${encodeURIComponent(id)}/minhas`).then(setD, (e: Error) => setErro(e.message));
   }, [id]);
-  if (erro) return <p className="pn-erro">{erro}</p>;
-  if (!d) return null;
+  useEffect(carregar, [carregar]);
   return (
     <>
-      <MinhasNotasDaTurma d={d} />
-      <MinhasEntregas id={id} entregas={d.entregas} />
-      {d.dicas.length > 0 && (
-        <Secao titulo="Dicas do professor" texto="O que o professor mandou sobre os seus exercícios, da mais nova para a mais antiga.">
-          <ul className="tm-dicas">
-            {d.dicas.map((x) => (
-              <li key={x.id}>
-                <span className="tm-dica-quando pn-texto-3">
-                  {dataHora(x.quando)}, {x.autor}, sobre <span className="tm-mono">{x.exercicio}</span>
-                </span>
-                <p>{x.texto}</p>
-              </li>
-            ))}
-          </ul>
-        </Secao>
+      {erro ? (
+        <div className="tm-bloco">
+          <ErroDeCarga mensagem={erro} tentar={carregar} />
+        </div>
+      ) : !d ? (
+        <div className="tm-bloco">
+          <Esqueleto linhas={1} alto={22} />
+          <Esqueleto linhas={4} colunas={4} />
+        </div>
+      ) : (
+        <>
+          <MinhasNotasDaTurma d={d} />
+          <MinhasEntregas id={id} entregas={d.entregas} />
+          {d.dicas.length > 0 && (
+            <Secao titulo="Dicas do professor" texto="O que o professor mandou sobre os seus exercícios, da mais nova para a mais antiga.">
+              <ul className="tm-dicas">
+                {d.dicas.map((x, i) => (
+                  <motion.li key={x.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.04, duration: 0.24, ease: MOLA }}>
+                    <span className="tm-dica-quando pn-texto-3">
+                      {dataHora(x.quando)}, {x.autor}, sobre <span className="tm-mono">{x.exercicio}</span>
+                    </span>
+                    <p>{x.texto}</p>
+                  </motion.li>
+                ))}
+              </ul>
+            </Secao>
+          )}
+        </>
       )}
+      <FotoNaTurma t={t} eu={eu} />
     </>
+  );
+}
+
+function FotoNaTurma({ t, eu }: { t: DetalhesDaTurma; eu: Conta }) {
+  const [foto, setFoto] = useState<string | null>(t.minha_foto?.endereco ?? null);
+  const [colegas, setColegas] = useState(!!t.minha_foto?.colegas_veem);
+  const turmaMostra = t.aparencia?.fotos_colegas !== false;
+  return (
+    <Secao titulo="Minha foto" texto="Ajuda o professor a saber quem é quem. A foto é opcional; sem ela aparecem as suas iniciais.">
+      <MinhaFoto
+        nome={eu.nome}
+        chave={eu.id}
+        foto={foto}
+        colegas={colegas}
+        mudou={(f, c) => {
+          setFoto(f);
+          setColegas(c);
+        }}
+        nota={turmaMostra ? undefined : 'Nesta turma, o professor não mostra as fotos para os colegas, com a chave ligada ou não.'}
+      />
+    </Secao>
   );
 }
 
@@ -57,12 +96,13 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
       acao={
         <div className="tm-media" aria-live="polite">
           <span>Média</span>
-          <strong>{d.media == null ? 'Sem nota' : nota(d.media)}</strong>
+          <strong>{d.media == null ? 'Sem nota' : <Numero valor={d.media} casas={2} />}</strong>
+          {d.media != null && <Progresso rotulo="Média de 0 a 10" valor={d.media} maximo={10} tom={d.media >= 6 ? 'verde' : 'aviso'} fina />}
         </div>
       }
     >
       {notas.length === 0 ? (
-        <p className="tm-vazio-curto">Nenhuma atividade publicada.</p>
+        <Vazio titulo="Nenhuma atividade publicada">Quando o professor publicar uma atividade, a nota dela aparece aqui.</Vazio>
       ) : (
         <div className="pn-tabela-rolagem">
           <table className="tm-tabela tm-notas-aluno">
@@ -75,8 +115,8 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
               </tr>
             </thead>
             <tbody>
-              {notas.map((n) => (
-                <tr key={n.atividade}>
+              {notas.map((n, i) => (
+                <motion.tr key={n.atividade} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03, duration: 0.2 }}>
                   <td>
                     <strong className="tm-atv-titulo">{n.titulo}</strong>
                     <span className="tm-atv-sub">
@@ -89,10 +129,16 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td className="tm-nota-celula">
                     {n.nota != null ? (
                       <>
-                        <strong>{nota(n.nota)}</strong> <span className="pn-texto-3">de {nota(n.nota_maxima)}</span>
+                        <span>
+                          <strong>
+                            <Numero valor={n.nota} casas={2} />
+                          </strong>{' '}
+                          <span className="pn-texto-3">de {nota(n.nota_maxima)}</span>
+                        </span>
+                        <Progresso rotulo={`Nota de ${n.titulo}`} valor={n.nota} maximo={n.nota_maxima || 1} tom={n.nota >= n.nota_maxima * 0.6 ? 'verde' : 'aviso'} fina />
                       </>
                     ) : (
                       <span className="pn-texto-3">{n.tentativas > 0 ? 'Sem nota' : 'Sem entrega'}</span>
@@ -100,7 +146,7 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
                   </td>
                   <td>{n.peso > 0 ? nota(n.peso) : <span className="pn-texto-3">Fora da média</span>}</td>
                   <td className="pn-texto-2">{n.na_media ? (n.nota == null ? 'Conta zero' : 'Conta') : n.peso > 0 ? 'Ainda não' : 'Não'}</td>
-                </tr>
+                </motion.tr>
               ))}
             </tbody>
           </table>
@@ -113,27 +159,25 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
 function MinhasEntregas({ id, entregas }: { id: string; entregas: MinhaEntrega[] }) {
   const [todas, setTodas] = useState(false);
   const [abrindo, setAbrindo] = useState<number | null>(null);
-  const [erro, setErro] = useState('');
+  const avisar = useAvisos();
   const lista = todas ? entregas : entregas.slice(0, PRIMEIRAS);
   const abrir = async (e: MinhaEntrega) => {
-    setErro('');
     setAbrindo(e.id);
     try {
       const x = await conta<EntregaComCodigo>('GET', `turmas/${encodeURIComponent(id)}/entregas/${e.id}`);
       const link = await linkDoTesteDeMesa(x.codigo, '', `Entrega de ${e.titulo || e.titulo_do_exercicio}`);
       if (link) window.open(link, '_blank', 'noopener');
-      else setErro('O editor não carregou o módulo do link. Recarregue a página e tente de novo.');
+      else avisar({ texto: 'O editor não carregou o módulo do link. Recarregue a página e tente de novo.', tipo: 'erro' });
     } catch (x) {
-      setErro((x as Error).message);
+      avisar({ texto: (x as Error).message, tipo: 'erro' });
     } finally {
       setAbrindo(null);
     }
   };
   return (
     <Secao titulo="Minhas entregas" texto="Cada envio fica guardado com o código. Abra no teste de mesa para rever o que entregou, passo a passo.">
-      <Erro texto={erro} />
       {entregas.length === 0 ? (
-        <p className="tm-vazio-curto">Nenhuma entrega ainda.</p>
+        <Vazio titulo="Nenhuma entrega ainda">Abra uma atividade no editor e entregue. Cada envio fica guardado aqui com o código e a nota.</Vazio>
       ) : (
         <>
           <div className="pn-tabela-rolagem">
@@ -147,41 +191,43 @@ function MinhasEntregas({ id, entregas }: { id: string; entregas: MinhaEntrega[]
                 </tr>
               </thead>
               <tbody>
-                {lista.map((e) => {
-                  const final = e.nota_final ?? e.nota;
-                  const maximo = e.nota_maxima ?? e.maximo;
-                  return (
-                    <tr key={e.id}>
-                      <td className="pn-texto-2">{dataHora(e.quando)}</td>
-                      <td>
-                        <strong className="tm-atv-titulo">{e.titulo || e.titulo_do_exercicio}</strong>
-                        {e.resumo && <span className="tm-atv-sub">{e.resumo}</span>}
-                      </td>
-                      <td>
-                        {final != null ? (
-                          <>
-                            <strong>{nota(final)}</strong>
-                            {maximo != null && <span className="pn-texto-3"> de {nota(maximo)}</span>}
-                          </>
-                        ) : (
-                          <span className="pn-texto-3">Sem nota</span>
-                        )}
-                      </td>
-                      <td className="tm-acoes-linha">
-                        <button type="button" className="bt bt-fantasma bt-p" disabled={abrindo === e.id} onClick={() => abrir(e)}>
-                          {abrindo === e.id ? 'Abrindo...' : 'Abrir no teste de mesa'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                <AnimatePresence initial={false}>
+                  {lista.map((e) => {
+                    const final = e.nota_final ?? e.nota;
+                    const maximo = e.nota_maxima ?? e.maximo;
+                    return (
+                      <motion.tr key={e.id} layout="position" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+                        <td className="pn-texto-2">{dataHora(e.quando)}</td>
+                        <td>
+                          <strong className="tm-atv-titulo">{e.titulo || e.titulo_do_exercicio}</strong>
+                          {e.resumo && <span className="tm-atv-sub">{e.resumo}</span>}
+                        </td>
+                        <td>
+                          {final != null ? (
+                            <>
+                              <strong>{nota(final)}</strong>
+                              {maximo != null && <span className="pn-texto-3"> de {nota(maximo)}</span>}
+                            </>
+                          ) : (
+                            <span className="pn-texto-3">Sem nota</span>
+                          )}
+                        </td>
+                        <td className="tm-acoes-linha">
+                          <Botao variante="fantasma" tamanho="p" icone={<PlayCircle size={14} />} carregando={abrindo === e.id} disabled={abrindo !== null} onClick={() => void abrir(e)}>
+                            Abrir no teste de mesa
+                          </Botao>
+                        </td>
+                      </motion.tr>
+                    );
+                  })}
+                </AnimatePresence>
               </tbody>
             </table>
           </div>
           {entregas.length > PRIMEIRAS && (
-            <button type="button" className="bt bt-fantasma bt-p tm-mais" onClick={() => setTodas((t) => !t)}>
+            <Botao variante="fantasma" tamanho="p" className="tm-mais" icone={<ChevronDown size={14} className={todas ? 'tm-virada' : ''} />} onClick={() => setTodas((v) => !v)}>
               {todas ? 'Mostrar só as mais novas' : `Mostrar todas as ${entregas.length}`}
-            </button>
+            </Botao>
           )}
         </>
       )}

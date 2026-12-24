@@ -231,6 +231,28 @@ CREATE TABLE IF NOT EXISTS chave_app (
     nome TEXT NOT NULL,
     criada INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS imagem (
+    id INTEGER PRIMARY KEY,
+    dono_tipo TEXT NOT NULL,
+    dono TEXT NOT NULL,
+    uso TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    dados BLOB NOT NULL,
+    largura INTEGER NOT NULL,
+    altura INTEGER NOT NULL,
+    chave TEXT NOT NULL,
+    criada INTEGER NOT NULL,
+    UNIQUE (dono_tipo, dono, uso)
+);
+CREATE TABLE IF NOT EXISTS comentario_guardado (
+    id INTEGER PRIMARY KEY,
+    conta INTEGER NOT NULL,
+    texto TEXT NOT NULL,
+    usos INTEGER NOT NULL DEFAULT 0,
+    criado INTEGER NOT NULL,
+    usado INTEGER
+);
+CREATE INDEX IF NOT EXISTS comentario_por_conta ON comentario_guardado (conta, usado);
 "#;
 
 /// Uma entrega para gravar.
@@ -322,6 +344,12 @@ const COLUNAS_NOVAS: &[(&str, &str, &str)] = &[
     ("conta", "termos_versao", "TEXT"),
     ("conta", "termos_quando", "INTEGER"),
     ("turma", "instituicao", "INTEGER"),
+    ("turma", "capa_galeria", "TEXT"),
+    ("turma", "capa_y", "REAL"),
+    ("turma", "cor", "TEXT"),
+    ("turma", "fotos_colegas", "INTEGER"),
+    ("conta", "foto_colegas", "INTEGER"),
+    ("instituicao", "cor", "TEXT"),
 ];
 
 /// Colunas que saíram: a `enviada` da entrega dizia se a nota tinha ido ao

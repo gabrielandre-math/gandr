@@ -2,30 +2,14 @@
 // turma trava, o banco de exercícios e as provas. Abre pela página da turma (`painel.html?turma=ID`) com a sessão da
 // conta, ou no app de computador ligado ao servidor pela chave do app.
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { RaizDasPecas } from '../componentes/ui';
 import { Moon, Sun } from 'lucide-react';
-import { ABRIR, api, desligarApp, estadoDoApp, ligarApp, PELO_APP, TURMA, type Inicio } from './api';
+import { api, desligarApp, estadoDoApp, ligarApp, PELO_APP, TURMA, type Inicio } from './api';
 import { Situacao, useDados } from './comum';
 import { copiar } from '../util';
-import { AbaTurma } from './Turma';
-import { AbaTravas } from './Travas';
-import { AbaExercicios } from './Exercicios';
-import { AbaProvas } from './Provas';
-import { AbaNotas } from './Notas';
-import { AbaAlunos, AbaAtividades } from './Gestao';
-import { AbaRegistro } from './Registro';
-
-type Aba = 'turma' | 'notas' | 'atividades' | 'alunos' | 'travas' | 'exercicios' | 'provas' | 'registro';
-const ABAS: { id: Aba; rotulo: string }[] = [
-  { id: 'turma', rotulo: 'Turma' },
-  { id: 'notas', rotulo: 'Notas' },
-  { id: 'atividades', rotulo: 'Atividades' },
-  { id: 'alunos', rotulo: 'Alunos' },
-  { id: 'travas', rotulo: 'Onde trava' },
-  { id: 'exercicios', rotulo: 'Exercícios' },
-  { id: 'provas', rotulo: 'Provas' },
-  { id: 'registro', rotulo: 'Registro' },
-];
+import { MesaDoProfessor } from './Mesa';
+import './mesa.css';
 
 function trocarTema() {
   const el = document.documentElement;
@@ -48,7 +32,7 @@ export function Painel() {
       );
   }, []);
   return (
-    <MotionConfig reducedMotion="user">
+    <RaizDasPecas>
       {!PELO_APP && !TURMA ? (
         <SemTurma />
       ) : ligado === null ? null : ligado ? (
@@ -56,7 +40,7 @@ export function Painel() {
       ) : (
         <LigarOApp ligou={() => setLigado(true)} />
       )}
-    </MotionConfig>
+    </RaizDasPecas>
   );
 }
 
@@ -127,11 +111,7 @@ function Topo({ inicio, sair, chave }: { inicio?: Inicio | null; sair?: () => vo
 
 function Conectado({ sair }: { sair?: () => void }) {
   const inicio = useDados(() => api<Inicio>('GET', 'inicio'), []);
-  const [aba, setAba] = useState<Aba>(ABRIR.startsWith('prova:') ? 'provas' : 'turma');
-  const [chave, setChave] = useState<{
-    chave: string;
-    endereco: string;
-  } | null>(null);
+  const [chave, setChave] = useState<{ chave: string; endereco: string } | null>(null);
   const [erroChave, setErroChave] = useState('');
   const gerarChave = TURMA
     ? async () => {
@@ -144,20 +124,41 @@ function Conectado({ sair }: { sair?: () => void }) {
       }
     : undefined;
   const i = inicio.dados;
+  if (!i)
+    return (
+      <div className="ms ms-carregando">
+        <Situacao carregando={inicio.carregando} erro={inicio.erro} />
+      </div>
+    );
   return (
-    <div className="pn">
-      <Topo inicio={i} sair={sair} chave={gerarChave} />
+    <>
+      <MesaDoProfessor
+        inicio={i}
+        recarregarInicio={inicio.recarregar}
+        rodape={
+          <>
+            {gerarChave && (
+              <button type="button" className="ms-pe-link" onClick={() => void gerarChave()}>
+                Ligar o app do computador
+              </button>
+            )}
+            {sair && (
+              <button type="button" className="ms-pe-link" onClick={sair}>
+                Desligar este app
+              </button>
+            )}
+          </>
+        }
+      />
       <AnimatePresence>
         {(chave || erroChave) && (
-          <motion.section className="pn-chave" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+          <motion.section className="pn-chave ms-chave" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} role="dialog" aria-label="Chave do app">
             {erroChave ? (
               <p className="pn-erro">{erroChave}</p>
             ) : (
               chave && (
                 <>
-                  <p>
-                    No app do Gandr no seu computador, abra o painel do professor e cole estes dois campos. A chave aparece só agora; guarde no app, não em mensagens.
-                  </p>
+                  <p>No app do Gandr no seu computador, abra o painel do professor e cole estes dois campos. A chave aparece só agora; guarde no app, não em mensagens.</p>
                   <dl>
                     <dt>Servidor</dt>
                     <dd>
@@ -180,33 +181,7 @@ function Conectado({ sair }: { sair?: () => void }) {
           </motion.section>
         )}
       </AnimatePresence>
-      <nav className="pn-abas" aria-label="Partes do painel">
-        {ABAS.map((a) => (
-          <button key={a.id} type="button" className={aba === a.id ? 'ativa' : ''} aria-current={aba === a.id ? 'page' : undefined} onClick={() => setAba(a.id)}>
-            {a.rotulo}
-            {aba === a.id && <motion.span className="pn-aba-traco" layoutId="pn-aba-traco" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
-          </button>
-        ))}
-      </nav>
-      <main className="pn-conteudo">
-        <Situacao carregando={inicio.carregando && !i} erro={inicio.erro}>
-          {i && (
-            <AnimatePresence mode="wait">
-              <motion.div key={aba} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}>
-                {aba === 'turma' && <AbaTurma inicio={i} />}
-                {aba === 'notas' && <AbaNotas inicio={i} />}
-                {aba === 'atividades' && <AbaAtividades />}
-                {aba === 'alunos' && <AbaAlunos />}
-                {aba === 'travas' && <AbaTravas inicio={i} />}
-                {aba === 'exercicios' && <AbaExercicios inicio={i} recarregar={inicio.recarregar} />}
-                {aba === 'provas' && <AbaProvas inicio={i} recarregar={inicio.recarregar} />}
-                {aba === 'registro' && <AbaRegistro />}
-              </motion.div>
-            </AnimatePresence>
-          )}
-        </Situacao>
-      </main>
-    </div>
+    </>
   );
 }
 

@@ -1,6 +1,8 @@
 // A API das contas (`/conta/api/...`). A sessão vai num cookie HttpOnly que
 // esta página não lê; os POSTs com sessão levam o token anti-CSRF.
 
+import type { Aparencia } from './Capa';
+
 export interface Conta {
   id: number;
   nome: string;
@@ -11,6 +13,9 @@ export interface Conta {
 export interface Sessao {
   conta: Conta;
   csrf: string;
+  /** A minha foto, se houver, e se os colegas podem vê-la. */
+  foto?: string | null;
+  foto_colegas?: boolean;
   /** `GET eu`: o nome da instituição (ou do servidor) e se há termos novos para aceitar. */
   instituicao?: string;
   termos_pendentes?: boolean;
@@ -54,6 +59,8 @@ export interface Turma {
   periodo: string | null;
   criada: number;
   arquivada: number | null;
+  /** Logo, capa e cor da turma (nas listas, na turma e na tela de entrada). */
+  aparencia?: Aparencia;
 }
 
 /** Uma linha de `GET turmas`. */
@@ -145,6 +152,9 @@ export interface DetalhesDaTurma extends Turma {
   professores?: string[];
   alunos?: number;
   matricula?: string | null;
+  /** As fotos que quem pede pode ver, por conta. */
+  fotos?: Record<string, string>;
+  minha_foto?: { endereco: string | null; colegas_veem: boolean };
 }
 
 /** `GET turma/codigo`: a turma de um código de entrada. */

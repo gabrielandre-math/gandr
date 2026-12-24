@@ -92,6 +92,7 @@ impl Banco {
                 "DELETE FROM chave_app WHERE turma = ?1",
                 "DELETE FROM acao WHERE turma = ?1",
                 "DELETE FROM pessoa WHERE turma = ?1",
+                "DELETE FROM imagem WHERE dono_tipo = 'turma' AND dono = ?1",
                 "DELETE FROM turma WHERE id = ?1",
             ] {
                 t.execute(sql, [turma]).map_err(erro)?;
@@ -125,6 +126,7 @@ impl Banco {
                 t.execute(sql, [&u]).map_err(erro)?;
             }
             for sql in [
+                "DELETE FROM imagem WHERE dono_tipo = 'conta' AND dono = CAST(?1 AS TEXT)",
                 "DELETE FROM sessao WHERE conta = ?1",
                 "DELETE FROM link_senha WHERE conta = ?1",
                 "DELETE FROM conta WHERE id = ?1",

@@ -20,6 +20,10 @@
 //!   política de privacidade;
 //! - `GET dados`: tudo o que o servidor guarda da conta, em JSON;
 //! - `POST excluir` `{senha}`: o aluno exclui a própria conta;
+//! - `GET imagem/{id}`: uma imagem guardada (foto de conta só para quem pode
+//!   ver; logo e capa de turma para todos);
+//! - `POST eu/foto` `{dados}`, `POST eu/foto/apagar` e `POST eu/foto/colegas`
+//!   `{ligada}`: a minha foto e se os colegas podem vê-la;
 //! - `turmas`, `turma/...` e `convite/usar`: as turmas da plataforma (veja o
 //!   módulo `turma`).
 //!
@@ -255,8 +259,17 @@ impl Servidor {
                 let instituicao = b
                     .nome_da_instituicao_da_conta(conta.id)
                     .unwrap_or_else(|| self.interno.config.nome.clone());
+                let foto = b.endereco_da_imagem(
+                    &crate::imagens::Dono::Conta(conta.id),
+                    crate::imagens::Uso::Foto,
+                );
                 ok(Json::objeto()
                     .com("conta", conta.json())
+                    .com(
+                        "foto",
+                        foto.map(|e| Json::from(e.as_str())).unwrap_or(Json::Nulo),
+                    )
+                    .com("foto_colegas", b.foto_colegas_da_conta(conta.id))
                     .com("csrf", csrf.as_str())
                     .com("instituicao", instituicao)
                     .com("termos_pendentes", pendentes)
@@ -545,6 +558,65 @@ impl Servidor {
                     .tentativas
                     .remove(&format!("email:{}", conta.email));
                 self.abrir_sessao_de(&conta)
+            }
+            ("GET", r) if r.starts_with("imagem/") => {
+                let id: i64 = r["imagem/".len()..]
+                    .parse()
+                    .map_err(|_| falha(404, "imagem não encontrada"))?;
+                let (tipo, dados, dono_tipo, dono, _) = b
+                    .imagem(id)
+                    .ok_or_else(|| falha(404, "imagem não encontrada"))?;
+                // foto de conta só para quem pode ver; logo e capa de turma são públicas
+                if dono_tipo == "conta" {
+                    let (_, quem) = self.exigir_sessao(p)?;
+                    let dono: i64 = dono.parse().unwrap_or(-1);
+                    if !b.pode_ver_foto(quem.id, dono) {
+                        return Err(falha(404, "imagem não encontrada"));
+                    }
+                }
+                let cache = if dono_tipo == "conta" {
+                    "private, max-age=31536000, immutable"
+                } else {
+                    "public, max-age=31536000, immutable"
+                };
+                Ok(Resposta::nova(200, &tipo, dados)
+                    .com("Cache-Control", cache)
+                    .com("X-Content-Type-Options", "nosniff")
+                    .com("Content-Security-Policy", "default-src 'none'"))
+            }
+            ("POST", "eu/foto") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let j = corpo(p)?;
+                let dados =
+                    crate::imagens::de_base64(&campo(&j, "dados")).map_err(|e| falha(400, e))?;
+                let limpa = crate::imagens::limpar(&dados, crate::imagens::Uso::Foto)
+                    .map_err(|e| falha(400, e))?;
+                let e = b
+                    .guardar_imagem(
+                        &crate::imagens::Dono::Conta(conta.id),
+                        crate::imagens::Uso::Foto,
+                        &limpa,
+                        agora,
+                    )
+                    .map_err(|e| falha(500, e))?;
+                ok(Json::objeto().com("endereco", e))
+            }
+            ("POST", "eu/foto/apagar") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                b.apagar_imagem(
+                    &crate::imagens::Dono::Conta(conta.id),
+                    crate::imagens::Uso::Foto,
+                )
+                .map_err(|e| falha(500, e))?;
+                ok(Json::objeto().com("ok", true))
+            }
+            ("POST", "eu/foto/colegas") => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let j = corpo(p)?;
+                let ligada = j.obter("ligada").and_then(Json::logico).unwrap_or(false);
+                b.definir_foto_colegas_conta(conta.id, ligada)
+                    .map_err(|e| falha(500, e))?;
+                ok(Json::objeto().com("ok", true))
             }
             _ => self.rota_de_turma(p, rota),
         }
