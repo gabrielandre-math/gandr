@@ -4,6 +4,7 @@ import { acontecimentos, type Acontecimento } from './acontecimentos';
 import { arranjar, type Arranjo } from './arranjo';
 import { instanteDaPergunta, quadro, TEMAS, vistaDe, type Tela, type Tema } from './cena';
 import { fonteDe } from './gravar';
+import { aumentoDaCena } from './letras';
 import type { Gravacao } from './pagina';
 import { medidor, pintar } from './pintor';
 import { linhasDe, passosComFim } from './rastro';
@@ -14,7 +15,7 @@ export interface OpcoesDaRolagem {
   cores?: Partial<Tema>;
   /** O espaço livre em cima e embaixo da cena, em pixels, conforme o tamanho do canvas. A linha e a frase são da página. */
   margens?: (w: number, h: number) => { topo: number; base: number };
-  /** Quanto aumentar a cena, para ela encher um lugar grande da página. */
+  /** Quanto aumentar a cena. Sem isto, vale a mesma conta do Assistir em tela cheia. */
   aumento?: (w: number, h: number) => number;
   /** Variáveis e estruturas que a página não quer na cena, pelo nome. O que acontece com uma estrutura escondida também sai. */
   esconder?: string[];
@@ -53,13 +54,13 @@ export async function cenaDaGravacao(canvas: HTMLCanvasElement, g: Gravacao, o: 
     medir() {
       const [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
       if (!cw || !ch) return;
-      z = o.aumento?.(cw, ch) || 1;
+      const m = o.margens?.(cw, ch) ?? { topo: 40, base: 40 };
+      z = o.aumento?.(cw, ch) || aumentoDaCena(cw, ch - m.topo - m.base);
       const [w, h] = [cw / z, ch / z];
       const escala = Math.min(2, devicePixelRatio || 1);
       canvas.width = Math.round(cw * escala);
       canvas.height = Math.round(ch * escala);
       ctx.setTransform(escala * z, 0, 0, escala * z, 0, 0);
-      const m = o.margens?.(cw, ch) ?? { topo: 40, base: 40 };
       tela = { w, h, base: m.base / z, controles: 0, topo: m.topo / z };
       arranjo = arranjar(passos, { ...vistaDe(tela), emPe: o.emPe && w < 700, semCaixa: o.esconder });
     },

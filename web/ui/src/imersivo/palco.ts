@@ -7,6 +7,7 @@ import { arranjar, type Arranjo } from './arranjo';
 import { instanteDaPergunta, quadro, TEMAS, vistaDe, type Tela } from './cena';
 import type { Fonte, Trecho } from './gravar';
 import { medidor, pintar } from './pintor';
+import { letrasDaCena, telaDoPalco } from './letras';
 import { linhasDe, passosComFim, variaveisDe, type Passo } from './rastro';
 
 export interface Parada {
@@ -292,7 +293,7 @@ export class Palco {
     em(this.menosMovimento, 'change', () => (this.sujo = true));
     if (matchMedia('(hover: hover)').matches)
       em(this.raiz, 'pointermove', (e: PointerEvent) => {
-        this.olhar = [(e.clientX / this.tela.w) * 2 - 1, (e.clientY / this.tela.h) * 2 - 1];
+        this.olhar = [(e.clientX / this.raiz.clientWidth) * 2 - 1, (e.clientY / this.raiz.clientHeight) * 2 - 1];
       });
   }
 
@@ -492,23 +493,21 @@ export class Palco {
   private medirTela() {
     const [w, h] = [this.raiz.clientWidth, this.raiz.clientHeight];
     const estreita = w < 700;
-    const baixa = h < 560;
     const escala = Math.min(2, devicePixelRatio || 1);
     this.canvas.width = Math.round(w * escala);
     this.canvas.height = Math.round(h * escala);
-    this.ctx.setTransform(escala, 0, 0, escala, 0, 0);
     const trechos = this.pecas.trechos.hidden ? 0 : estreita ? 76 : 40;
-    const controles = (estreita ? 128 : baixa ? 64 : 84) + trechos;
-    this.raiz.style.setProperty('--trechos', `${trechos}px`);
     // as chamadas abertas ficam numa linha própria, em cima da cena
-    const tela = (trilha: number): Tela => ({ w, h, topo: (estreita ? 56 : baixa ? 48 : 64) + trilha, base: controles + (estreita ? 130 : baixa ? 92 : 128), controles });
+    const tela = (trilha: number) => telaDoPalco(w, h, { trechos, trilha });
     this.tela = tela(this.fundo > 1 ? 26 : 0);
     if (this.passos.length) {
       this.arranjo = arranjar(this.passos, vistaDe(this.tela));
       if (this.fundo > 1 && !this.arranjo.trilha) this.arranjo = arranjar(this.passos, vistaDe((this.tela = tela(0))));
     }
-    this.raiz.style.setProperty('--legenda', `${this.tela.base}px`);
-    this.raiz.style.setProperty('--controles', `${controles}px`);
+    const z = this.tela.aumento!;
+    this.ctx.setTransform(escala * z, 0, 0, escala * z, 0, 0);
+    const letras = letrasDaCena(w, h);
+    for (const [nome, v] of [['trechos', trechos], ['lado', letras.lado], ['frase', letras.frase], ['legenda', this.tela.base * z], ['controles', this.tela.controles * z]] as const) this.raiz.style.setProperty(`--${nome}`, `${v}px`);
     this.sujo = true;
   }
 
@@ -566,7 +565,7 @@ export class Palco {
     ctx.fillStyle = tema.fundo;
     ctx.fillRect(0, 0, tela.w, tela.h);
     this.medir ??= medidor(ctx);
-    pintar(ctx, quadro(this.arranjo, ev, u, this.linhas(ev.arquivo)[ev.linha - 1] ?? '', { tema, tela, medir: this.medir, olhar: this.olhando, origens: i === 0 ? this.origens : undefined, parado: this.opcoes.menosMovimento || this.menosMovimento.matches }));
+    pintar(ctx, quadro(this.arranjo, ev, u, this.linhas(ev.arquivo)[ev.linha - 1] ?? '', { tema, tela, medir: this.medir, olhar: this.olhando, origens: i === 0 ? this.origens.map(([x, y]): [number, number] => [x / (tela.aumento ?? 1), y / (tela.aumento ?? 1)]) : undefined, parado: this.opcoes.menosMovimento || this.menosMovimento.matches }));
     const tempo = this.pecas.tempo as HTMLInputElement;
     if (document.activeElement !== tempo || this.tocando || this.corrida) tempo.value = String(Math.round(this.t));
     tempo.style.setProperty('--foi', `${(this.t / this.total) * 100}%`);

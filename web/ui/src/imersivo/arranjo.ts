@@ -264,7 +264,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       const v = e.passo.montao[String(g.id)]?.itens;
       if (t && v) {
         const par = t.fase === 1 ? [v[t.p], v[t.q]].map((x) => altura(x.texto!)) : [altura(v[t.p].texto!), altura(variaveisDe(e.passo).find((x) => x.nome === t.nome)?.valor.texto ?? '0')];
-        const cima = Math.max(-teto - 40, par[0] + par[1] + 100);
+        const cima = Math.max(-teto + (estreita ? 72 : -40), par[0] + par[1] + 100);
         return { x: estreita ? 0 : k * 0.04 + meio, y: (130 + base - cima) / 2, z: 0, w: larga, h: cima + 130 + base };
       }
       return { x: estreita ? 0 : k * 0.04 + meio, y: (teto + base) / 2 + (estreita ? 50 : 76), z: 0, w: larga, h: base - teto + (estreita ? 270 : 190) };

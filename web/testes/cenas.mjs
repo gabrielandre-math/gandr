@@ -15,7 +15,7 @@ const web = join(import.meta.dirname, '..');
 const pedir = createRequire(join(web, 'ui/package.json'));
 const pasta = mkdtempSync(join(tmpdir(), 'cenas-'));
 await pedir('esbuild').build({
-  stdin: { contents: ['acontecimentos', 'arranjo', 'cena', 'gravar', 'rastro'].map((n) => `export * from './${n}';`).join('') + `export { resumo } from '../paineis/usosDaGrade';`, resolveDir: join(web, 'ui/src/imersivo'), loader: 'ts' },
+  stdin: { contents: ['acontecimentos', 'arranjo', 'cena', 'gravar', 'letras', 'rastro'].map((n) => `export * from './${n}';`).join('') + `export { resumo } from '../paineis/usosDaGrade';`, resolveDir: join(web, 'ui/src/imersivo'), loader: 'ts' },
   bundle: true, format: 'esm', outfile: join(pasta, 'motor.mjs'), logLevel: 'error',
 });
 const m = await import(pathToFileURL(join(pasta, 'motor.mjs')).href);
@@ -33,7 +33,7 @@ function confere(cond, mensagem, detalhe) {
 }
 
 const medir = (s, tam) => s.length * tam * 0.55;
-const TELAS = { computador: { w: 1440, h: 860, topo: 64, base: 212, controles: 84 }, telefone: { w: 390, h: 780, topo: 56, base: 258, controles: 128 } };
+const TELAS = { computador: m.telaDoPalco(1440, 860), telefone: m.telaDoPalco(390, 780) };
 const semAspas = (s) => s.replace(/["`]/g, '');
 /** Um número que virou NaN ou infinito num traço some da tela sem avisar. */
 const quebrado = (tracos) => tracos.some((t) => Object.values(t).some((v) => (typeof v === 'number' && !Number.isFinite(v)) || (Array.isArray(v) && v.flat(3).some((x) => typeof x === 'number' && !Number.isFinite(x)))));
@@ -204,6 +204,19 @@ for (const f of readdirSync(exemplos, { recursive: true }).filter((f) => f.endsW
     if ((await assistir(`exemplos/${f}`, readFileSync(join(exemplos, f), 'utf8'), '3\n5\n8\n2\n', 1)).total) outros++;
   } catch (e) {
     confere(false, `exemplos/${f}: vira cena`, String(e.stack || e).slice(0, 600));
+  }
+}
+// a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
+{
+  const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
+  const letra = (classe, qual) => [...css.matchAll(new RegExp(`^ *\\.${classe} \\{[^}]*?clamp\\(([\\d.]+)px, ([\\d.]+)vw, ([\\d.]+)px\\)`, 'gm'))].at(qual)?.slice(1).map(Number);
+  const certo = ([a, x, b], w) => Math.max(a, Math.min(b, (w * x) / 100));
+  for (const [w, h, qual] of [[1280, 800, 0], [1500, 924, 0], [1920, 1080, 0], [390, 780, -1]]) {
+    const l = m.letrasDaCena(w, h);
+    for (const [classe, tam] of [['assiste-linha', l.codigo], ['assiste-frase', l.frase]]) {
+      const c = letra(classe, qual);
+      confere(c && Math.abs(certo(c, w) - tam) < 0.5, `landing: .${classe} do tamanho do Assistir em ${w}`, [c, tam]);
+    }
   }
 }
 console.log(`${total - falhas} de ${total} conferências em ${nomes.length} programas novos, ${deForma} de formas conhecidas e ${outros} exemplos`);
