@@ -112,10 +112,15 @@ const TEXTO_BASICO: &[&str] = &[
     "comparar",
 ];
 
+/// O método de texto já entra em Algoritmos 1? (o autocompletar também pergunta)
+pub fn metodo_de_texto_basico(nome: &str) -> bool {
+    TEXTO_BASICO.contains(&sem_acentos(nome).as_str())
+}
+
 impl Verificador<'_> {
     /// `#nível algoritmos1` recusa os métodos de texto avançado.
     pub(super) fn nivel_do_metodo_de_texto(&mut self, rec: Receptor, nome: &str, span: Span) {
-        if rec != Receptor::Texto || TEXTO_BASICO.contains(&sem_acentos(nome).as_str()) {
+        if rec != Receptor::Texto || metodo_de_texto_basico(nome) {
             return;
         }
         self.exigir_nivel(
