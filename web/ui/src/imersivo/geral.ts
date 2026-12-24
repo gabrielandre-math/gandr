@@ -475,6 +475,20 @@ function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Taman
 const ANCORA: Record<string, Ator['anc']> = { middle: 'c', end: 'd' };
 
 /** Uma estrutura que o núcleo já desenhou: as mesmas peças, maiores e com volume. */
+/** De cada passo dentro de uma recursão, o objeto em que a chamada de agora está: `isto`, ou o parâmetro que é um nó. */
+const daChamada = new WeakMap<Passo, number>();
+function anotarChamadas(passos: Passo[]) {
+  const recursivas = new Set<string>();
+  for (const p of passos) p.quadros.forEach((q, i) => i > 1 && p.quadros[i - 1].funcao === q.funcao && recursivas.add(q.funcao));
+  for (const p of passos) {
+    const q = p.quadros[p.quadros.length - 1];
+    if (p.quadros.length < 2 || !recursivas.has(q.funcao)) continue;
+    const nos = q.variaveis.filter((v) => ehRef(v.valor) && filhosDe(p, v.valor.ref).length > 0);
+    const v = nos.find((x) => x.nome === 'isto') ?? nos[0];
+    if (v) daChamada.set(p, v.valor.ref!);
+  }
+}
+
 type CenaDoNucleo = NonNullable<Desenho['cena']>;
 const ehNo = (q: Peca) => (q.tipo === 'caixa' || q.tipo === 'circulo') && /^o\d+$/.test(q.chave ?? '');
 const meioDe = (q: Peca) => (q.tipo === 'circulo' ? { x: q.cx!, y: q.cy! } : { x: q.x! + (q.largura ?? 0) / 2, y: q.y! + (q.altura ?? 0) / 2 });
@@ -537,7 +551,7 @@ function dobrar(c: CenaDoNucleo, porLinha: number): CenaDoNucleo {
 }
 
 function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
-  const formas = [blocoDaCena(d, d.cena!, t.cena.get(d.id) ?? [d.cena!.largura, d.cena!.altura], t, g, paresInteiros(d, p))];
+  const formas = [blocoDaCena(d, d.cena!, t.cena.get(d.id) ?? [d.cena!.largura, d.cena!.altura], t, g, paresInteiros(d, p), daChamada.get(p))];
   // uma árvore que também mostra o vetor em que ela mora: quando falta lugar, fica só a árvore
   const doVetor = (q: Peca) => /^hv[vi]/.test(q.chave ?? '');
   const ys = d.cena!.pecas.filter(doVetor).map((q) => q.y ?? 0);
@@ -549,9 +563,9 @@ function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: 
     const sobra = (d.cena!.largura - largura) / 2;
     const andar = (q: Peca): Peca => ({ ...q, x: q.x === undefined ? q.x : q.x - sobra, pontos: q.pontos?.map(([x, y]): [number, number] => [x - sobra, y]) });
     const alta = Math.min(...ys) - 30;
-    formas.push({ ...blocoDaCena(d, { largura, altura: alta, pecas: pecas.map(andar) }, [cheia[0], cheia[1] - (d.cena!.altura - alta)], t, g, paresInteiros(d, p)), perde: 0.12 });
+    formas.push({ ...blocoDaCena(d, { largura, altura: alta, pecas: pecas.map(andar) }, [cheia[0], cheia[1] - (d.cena!.altura - alta)], t, g, paresInteiros(d, p), daChamada.get(p)), perde: 0.12 });
   }
-  t.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(d.cena!, porLinha), [w, h], t, g), perde: 0.05 * (i + 1) }));
+  t.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(d.cena!, porLinha), [w, h], t, g, null, daChamada.get(p)), perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   return [...formas, ...(formas[0].w > (estreita ? 560 : 1200) || formas[0].h > (estreita ? 800 : 560) ? [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(formas[0], k), k })) : [])];
 }
@@ -595,7 +609,7 @@ function semRepetir(pecas: Peca[]): Peca[] {
   return troca.size ? pecas.flatMap((q) => (troca.has(q) ? (troca.get(q) ?? []) : [q])) : pecas;
 }
 
-function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, g?: NoGrafo, inteiros?: Map<string, string> | null): Bloco {
+function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, g?: NoGrafo, inteiros?: Map<string, string> | null, chamada?: number): Bloco {
   const K = CRESCE;
   const [w, h] = [lw * K, lh * K];
   const pilha = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'cima');
@@ -616,7 +630,7 @@ function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [num
       if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + 34) / 2 + 12, 'c');
       else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + 34) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
       // o caminho que a linha fez pela estrutura
-      const noCaminho = (p: Peca) => (d.forma !== 'grafo' && p.uso === 'passada' ? { usado: 1 } : {});
+      const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.22 } : {}) });
       // que variáveis estão neste vértice
       const nomesEm = (p: Peca, cx: number, cy: number, rx: number, ry: number) =>
         g?.agora.filter((a) => a.em === p.chave).forEach((a) => {
@@ -1252,9 +1266,9 @@ function blocoDeObjetos(e: Pick<Estado, 'passo'>, o: Objetos, ultimo: Passo, sol
         const l = o.onde.get(id)!;
         const [cx, cy] = [x + l.x, y0 + l.y];
         const de = p.montao[String(id)] ? p : ultimo;
-        if (l.no) m.set(`no:${id}`, novo({ x: cx, y: cy, w: l.w, h: l.h, esp: 28, r: 8, texto: cortar(valorDoObjeto(de, id), 12), tam: 33, usado: andou.has(id) ? 1 : 0, entra: [0, -70] }));
+        if (l.no) m.set(`no:${id}`, novo({ x: cx, y: cy, w: l.w, h: l.h, esp: 28, r: 8, texto: cortar(valorDoObjeto(de, id), 12), tam: 33, usado: andou.has(id) ? 1 : 0, uso: daChamada.get(p) === id ? 0.22 : 0, entra: [0, -70] }));
         else {
-          m.set(`no:${id}`, novo({ x: cx, y: cy, w: l.w, h: l.h, esp: 28, r: 8, cartao: 1, entra: [0, -70] }));
+          m.set(`no:${id}`, novo({ x: cx, y: cy, w: l.w, h: l.h, esp: 28, r: 8, cartao: 1, uso: daChamada.get(p) === id ? 0.6 : 0, entra: [0, -70] }));
           if (!o.curtos) m.set(`classe:${id}`, novo({ forma: 'texto', x: cx - l.w / 2 + 18, y: cy - l.h / 2 + 28, z: -2, anc: 'e', texto: de.montao[String(id)].classe || '', tam: 21, apagado: 0.45, camada: 1 }));
           const campos = camposDoCartao(de, id, o.ligam);
           campos.slice(0, CAMPOS).forEach(([n, v], i) => {
@@ -1519,6 +1533,7 @@ const OBJETOS = -1;
 export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const { estreita } = vista;
   anotarEspera(passos);
+  anotarChamadas(passos);
   const t = medir(passos, estreita);
   let fichas = acharFichas(passos, estreita);
   let jaSoltos = new WeakMap<Passo, number[]>();
