@@ -724,3 +724,21 @@ fn a_conta_do_mais_igual_mostra_o_valor_somado_e_nao_a_soma() {
     );
     viagem_fechar();
 }
+
+#[test]
+fn a_conta_aparece_dentro_de_se_var_e_de_enquanto_var() {
+    let codigo = "#nivel poo\n\
+                  var a: inteiro? = 3;\n\
+                  var s = 1;\n\
+                  se var n = a {\n    s = n + 4;\n}\n\
+                  enquanto var n = a {\n    s = n * 5;\n    a = nulo;\n}\n\
+                  escreva(s);\n";
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let total = r.obter("total").and_then(Json::inteiro).unwrap_or(12) as usize;
+    let todas: Vec<_> = (0..total).flat_map(contas).collect();
+    let tem =
+        |n: i64, a: &str, b: &str, c: &str| todas.contains(&(n, a.into(), b.into(), c.into()));
+    assert!(tem(5, "n + 4", "3 + 4", "7"), "{todas:?}");
+    assert!(tem(8, "n * 5", "3 * 5", "15"), "{todas:?}");
+    viagem_fechar();
+}

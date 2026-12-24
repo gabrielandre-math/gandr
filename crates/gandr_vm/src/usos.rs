@@ -31,6 +31,8 @@ pub enum Uso {
         casa: usize,
         escrita: bool,
     },
+    /// Letra de um texto (pelo endereço dele), contada em grafemas.
+    Letra { texto: usize, casa: usize },
     /// Chave de um dicionário ou conjunto.
     Chave {
         dicionario: usize,
@@ -45,11 +47,29 @@ pub enum Uso {
     },
 }
 
-/// Quando cada casa de um vetor foi usada pela última vez (0: nunca).
+/// O que segura um endereço anotado: enquanto existir, ele não vira o de
+/// outro valor.
+#[derive(Debug)]
+enum Preso {
+    Fraca(Fraca),
+    Texto(Txt),
+}
+
+impl Preso {
+    /// Alguém além deste caderno ainda usa o valor?
+    fn vivo(&self) -> bool {
+        match self {
+            Preso::Fraca(f) => f.vivo(),
+            Preso::Texto(t) => Txt::contagem(t) > 1,
+        }
+    }
+}
+
+/// Quando cada casa de um vetor, ou letra de um texto, foi usada pela última
+/// vez (0: nunca).
 #[derive(Debug)]
 struct Casas {
-    /// Segura o endereço: enquanto existir, ele não vira o de outro vetor.
-    preso: Fraca,
+    preso: Preso,
     vez: Vec<u32>,
 }
 
@@ -67,6 +87,9 @@ pub struct Usos {
     casas: RefCell<MapaRapido<usize, Casas>>,
     chaves: RefCell<MapaRapido<usize, Chaves>>,
     objetos: RefCell<MapaRapido<u64, u32>>,
+    /// O texto que cada `para letra em t` aberto percorre, pelo endereço do
+    /// iterador (que só guarda as letras, já separadas).
+    percorridos: RefCell<MapaRapido<usize, Txt>>,
     do_passo: RefCell<Vec<Uso>>,
     /// O passo usou mais do que [`MAXIMO_DO_PASSO`].
     demais: Cell<bool>,
@@ -126,6 +149,11 @@ impl Usos {
             .is_some_and(|&v| v > desde)
     }
 
+    /// As letras do texto usadas depois da vez `desde`.
+    pub fn letras_desde(&self, texto: &Txt, desde: u32) -> Vec<usize> {
+        self.casas_desde(Txt::endereco(texto), desde)
+    }
+
     fn proxima(&self) -> u32 {
         let v = self.vez.get().saturating_add(1);
         self.vez.set(v);
@@ -147,10 +175,29 @@ impl Usos {
     /// Uma casa de um vetor foi lida ou escrita.
     pub(crate) fn casa(&self, v: &Valor, casa: usize, escrita: bool) {
         let Some(e) = endereco_de(v) else { return };
+        if self.marcar(e, casa, || Fraca::de(v).map(Preso::Fraca)) {
+            self.anotar(Uso::Casa {
+                vetor: e,
+                casa,
+                escrita,
+            });
+        }
+    }
+
+    /// Uma letra de um texto foi lida.
+    fn letra(&self, t: &Txt, casa: usize) {
+        let texto = Txt::endereco(t);
+        if self.marcar(texto, casa, || Some(Preso::Texto(t.clone()))) {
+            self.anotar(Uso::Letra { texto, casa });
+        }
+    }
+
+    /// Guarda a vez da casa `casa` do que está no endereço `e`.
+    fn marcar(&self, e: usize, casa: usize, preso: impl FnOnce() -> Option<Preso>) -> bool {
         let vez = self.proxima();
         let mut m = self.casas.borrow_mut();
         if !m.contains_key(&e) {
-            let Some(preso) = Fraca::de(v) else { return };
+            let Some(preso) = preso() else { return false };
             if m.len() >= self.limpar_em.get().max(1024) {
                 m.retain(|_, c| c.preso.vivo());
                 self.limpar_em.set(m.len() * 2);
@@ -168,12 +215,7 @@ impl Usos {
             c.vez.resize(casa + 1, 0);
         }
         c.vez[casa] = vez;
-        drop(m);
-        self.anotar(Uso::Casa {
-            vetor: e,
-            casa,
-            escrita,
-        });
+        true
     }
 
     /// As casas mudaram de lugar (saiu ou entrou um valor no meio): as
@@ -243,19 +285,49 @@ impl Usos {
                     }
                 }
             }
+            Valor::Texto(t) => {
+                // as letras contam em grafemas, que são no máximo os bytes
+                if let Valor::Inteiro(k) = i {
+                    if let Some(k) = usize::try_from(*k).ok().filter(|k| *k < t.len()) {
+                        self.letra(t, k);
+                    }
+                }
+            }
             Valor::Dicionario(_) => self.chave(c, i, escrita),
             _ => {}
         }
     }
 
-    /// O laço `para cada` vai entregar o próximo item de um vetor.
+    /// Um laço `para cada` começou a percorrer um texto (`None`: outra coisa).
+    pub(crate) fn percorrer(&self, it: &Valor, texto: Option<Txt>) {
+        let Valor::Iter(it) = it else { return };
+        let e = Rc::as_ptr(it) as *const u8 as usize;
+        let mut m = self.percorridos.borrow_mut();
+        match texto {
+            Some(t) => {
+                m.insert(e, t);
+            }
+            None => {
+                m.remove(&e);
+            }
+        }
+    }
+
+    /// O laço `para cada` vai entregar o próximo item de um vetor ou a
+    /// próxima letra de um texto.
     pub(crate) fn iterador(&self, it: &Valor) {
-        if let Valor::Iter(it) = it {
-            if let Iterador::Vetor(v, i) = &*it.borrow() {
-                if *i < v.borrow().len() {
-                    self.casa(&Valor::Vetor(v.clone()), *i, false);
+        let Valor::Iter(it) = it else { return };
+        match &*it.borrow() {
+            Iterador::Vetor(v, i) if *i < v.borrow().len() => {
+                self.casa(&Valor::Vetor(v.clone()), *i, false);
+            }
+            Iterador::Lista(xs, i) if *i < xs.len() => {
+                let e = Rc::as_ptr(it) as *const u8 as usize;
+                if let Some(t) = self.percorridos.borrow().get(&e) {
+                    self.letra(t, *i);
                 }
             }
+            _ => {}
         }
     }
 
@@ -335,10 +407,15 @@ impl Vm {
     /// O inteiro que a variável `nome` da função que está rodando (ou a
     /// global) guarda agora; `None` se ela não existe neste ponto.
     pub fn inteiro_de(&self, nome: &str) -> Option<i64> {
-        let ler = |v: &Valor| match desembrulhar(v) {
+        match self.valor_de(nome)? {
             Valor::Inteiro(n) => Some(n),
             _ => None,
-        };
+        }
+    }
+
+    /// O valor da variável `nome` da função que está rodando (ou da global)
+    /// neste ponto.
+    pub fn valor_de(&self, nome: &str) -> Option<Valor> {
         let q = self.quadros.last()?;
         let p = &q.closure.proto;
         let pos = q.ip as u32;
@@ -347,12 +424,12 @@ impl Vm {
             &***n == nome && ini != u32::MAX && pos >= ini && pos < fim
         });
         if let Some((slot, _)) = local {
-            return ler(self.pilha.get(q.base + slot)?);
+            return Some(desembrulhar(self.pilha.get(q.base + slot)?));
         }
         let g = self
             .nomes_globais
             .iter()
             .position(|n| n.as_deref() == Some(nome))?;
-        ler(self.globais.get(g)?)
+        Some(desembrulhar(self.globais.get(g)?))
     }
 }
