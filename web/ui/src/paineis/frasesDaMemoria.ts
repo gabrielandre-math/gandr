@@ -39,7 +39,7 @@ export function quemE(id: number, m: Montao, noDesenho: Map<number, string>): st
 }
 
 /** As mudanças dos objetos e das coleções da estrutura, na ordem dos campos. `quais` são os números dela no montão. */
-export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; nome: string }, b: PassoLido, a: PassoLido, trecho: string, noDesenho: Map<number, string>): Mudanca[] {
+export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; nome: string }, b: PassoLido, a: PassoLido, trecho: string, noDesenho: Map<number, string>, falamPorSi: Set<number> = new Set()): Mudanca[] {
   const saida: Mudanca[] = [];
   const topo = [...(a.quadros.at(-1)?.variaveis ?? []), ...a.globais];
   const alvo = /^(?:var\s+)?([\p{L}_][\p{L}\d_]*)[!?]?\./u.exec(trecho)?.[1];
@@ -136,6 +136,8 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
     const dela = dono ? '' : quemE(id, b.montao, noDesenho);
     for (const [campo, v] of Object.entries(y.campos as Record<string, Valor>)) {
       const era = (x.campos as Record<string, Valor>)[campo];
+      // a coleção com desenho próprio diz ela mesma o que mudou
+      if (era && ehRef(v) && ehRef(era) && v.ref === era.ref && falamPorSi.has(v.ref)) continue;
       const onde = pelaLinha ? `${alvo}.${campo}` : dela && dela !== y.classe ? `${campo} de ${dela}` : campo;
       comparar(onde, era, v, id, 0);
     }

@@ -58,6 +58,17 @@ export function resumo(v: Valor, montao: Montao, nivel = 0): string {
   return o.nome ? `função ${o.nome}` : `#${v.ref}`;
 }
 
+/** Um objeto dentro de uma frase: pelo texto que ele guarda ou, sem nenhum, pelos valores: `Aresta (0, 3, 7)`. */
+export function dizerObjeto(v: Valor, montao: Montao): string {
+  const o = ehRef(v) ? montao[String(v.ref)] : undefined;
+  if (!o?.classe || !o.campos) return resumo(v, montao);
+  const simples = Object.values(o.campos as Record<string, Valor>).filter((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico');
+  // um sim ou não nunca é o nome dele
+  if (!simples.length) return o.classe.split('.').pop()!;
+  if (simples.length < 2 || simples.length > 4 || simples.some((x) => x.tipo === 'texto')) return resumo(v, montao);
+  return `${o.classe.split('.').pop()} (${simples.map((x) => x.texto).join(', ')})`;
+}
+
 export type Marca = 'lida' | 'escrita' | 'passada';
 
 /** As casas marcadas, pela chave `linha:coluna` (num vetor, `0:posição`). O uso do passo cobre o rastro. */
@@ -89,7 +100,7 @@ const quantas = (trechos: number[][]) => trechos.reduce((s, t) => s + t[t.length
 const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
 
 /** O que a linha que acabou de rodar fez nesta estrutura, em palavras. */
-export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, comparou: boolean): string {
+export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, comparou: boolean, naCena = false): string {
   const nome = d.nomes[0];
   if (d.forma === 'dicionário' || d.forma === 'conjunto') {
     const f = fraseDeChaves(d, montao, antes);
@@ -121,6 +132,9 @@ export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | 
       .map((c) => {
         const v = antigo(c);
         if (!v) return `${chamar(c)} recebeu ${valer(c)}`;
+        const novo = dic ? obj.entradas[c[1]]?.[1] : itensDe(montao, c[0])?.[c[1]];
+        // um objeto não vira outro: a casa é que passa a guardar outro
+        if (naCena && ehRef(novo) && montao[String(novo.ref)]?.campos) return `${chamar(c)} agora guarda ${mesmoValor(v, novo) ? 'o mesmo ' : ''}${dizerObjeto(novo, montao)}`;
         const t = resumo(v, antes || {});
         return t === valer(c) ? `${chamar(c)} continuou ${t}` : `${chamar(c)} foi de ${t} para ${valer(c)}`;
       })
