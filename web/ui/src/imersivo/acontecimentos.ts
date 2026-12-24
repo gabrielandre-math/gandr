@@ -123,7 +123,7 @@ const literal = (v: Valor | undefined, p: Passo): string => {
 /** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
 const dito = (t: string) => t.replace(/<([^<>#]*[^<># ]) #\d+>/g, '$1');
 /** Uma frase sem o que é só da escrita do programa: o número do objeto e a crase em volta de uma letra. */
-const limpar = (t: string) => dito(t).replace(/`([^`])`/g, '"$1"');
+const limpar = (t: string) => dito(t).replace(/<função anônima>/g, 'uma função anônima').replace(/<função ([^<>]+)>/g, 'a função $1').replace(/`([^`])`/g, '"$1"');
 /** Um objeto sem nenhum texto que diga qual é se apresenta pelos valores: `Ponto(2, 3)`. */
 const pelosCampos = (id: number, p: Passo): string | null => {
   const c = p.montao[String(id)];
