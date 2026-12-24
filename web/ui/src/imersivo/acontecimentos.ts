@@ -6,7 +6,8 @@
 import { fraseDaCena } from '../paineis/frasesDaCena';
 import { mudancasDaMemoria } from '../paineis/frasesDaMemoria';
 import { mudancasDaCena } from '../paineis/mudancasDaCena';
-import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
+import { varianteSemDados } from '../paineis/valores';
+import { chavesDasCasas, fraseDoPasso, mesmoValor, dizerObjeto, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosComFim, pedaco, variaveisDe, variavel, type Conta, type Desenho, type Passo, type Rastro, type Valor } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
@@ -133,7 +134,7 @@ const ehObjeto = (t: string) => /^<.* #\d+>$/.test(t);
 const falar = (v: Valor, p: Passo): string => {
   const classe = ehRef(v) ? p.montao[String(v.ref)]?.classe : undefined;
   const quem = classe && literal(v, p);
-  return classe ? (quem === classe ? classe : `${classe} ${quem}`) : resumo(v, p.montao);
+  return classe ? (quem === classe ? dizerObjeto(v, p.montao) : `${classe} ${quem}`) : resumo(v, p.montao);
 };
 export const valorDoObjeto = (p: Passo, id: number) => literal({ ref: id }, p);
 
@@ -529,7 +530,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
               continue;
             }
           }
-          const frase = fraseDoPasso(d as DesenhoDeGrade, b.montao, a.montao, !!b.comparou);
+          const frase = fraseDoPasso(d as DesenhoDeGrade, b.montao, a.montao, !!b.comparou, true);
           const entraram = pecasNovas(d, a, b, pecas);
           por(k, 'muda', agora(), 1000, [`${d.nomes.length && !frase.startsWith(d.nomes[0]) ? `${d.nomes[0]}: ${minuscula(frase || 'mudou.')}` : frase || 'mudou.'}`, ''], { alvo: { pecas: escritas.length ? escritas : entraram }, usa, marco: 'mudança' });
         } else if (velho?.cena && d.cena) {
@@ -542,7 +543,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           if (d.doPrograma) {
             const doNo = (z: Desenho) => z.cena!.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [[Number(q.chave!.slice(1)), q.texto ?? ''] as [number, string]] : []));
             const escritos = new Map([...doNo(velho), ...doNo(d)]);
-            const ms = mudancasDaMemoria([...escritos.keys(), ...(velho.cobre ?? []), ...(d.cobre ?? []), d.id], { id: d.id, nome: d.nomes[0] ?? d.titulo ?? '' }, b, a, trecho, escritos);
+            const ms = mudancasDaMemoria([...escritos.keys(), ...(velho.cobre ?? []), ...(d.cobre ?? []), d.id], { id: d.id, nome: d.nomes[0] ?? d.titulo ?? '' }, b, a, trecho, escritos, new Set(b.desenhos.filter((z) => z.id !== d.id && a.desenhos.some((y) => y.id === z.id)).map((z) => z.id)));
             const alvo = { pecas: [...new Set([...ms.map((m) => `cena:${d.id}:o${m.no}`), ...mexidas.map((c) => `cena:${d.id}:${c}`)])] };
             if (ms.length === 1 && ms[0].onde && ms[0].eh) guardar(ms[0].onde, ms[0].era, ms[0].eh, alvo, {});
             else if (ms.length) por(k, 'muda', agora(), 1200, [`${ms.slice(0, 2).map((m) => m.frase).join('. ')}.`, ''], { alvo, marco: 'mudança' });
@@ -717,7 +718,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const va = variaveisDe(B < A ? { ...a, quadros: a.quadros.slice(0, B) } : a);
     for (const x of variaveisDe(b)) {
       const velha = va.find((v) => v.nome === x.nome);
-      if (velha && mesmo(velha.valor, x.valor)) continue;
+      // `para _ em 0..3`: o nome diz que o valor não interessa
+      if ((velha && mesmo(velha.valor, x.valor)) || /^_+$/.test(x.nome)) continue;
       const doLaco = new RegExp(`^para\\s+(?:cada\\s+)?${x.nome}\\s+em\\b`, 'u').test(trecho);
       const grade = ehRef(x.valor) ? b.desenhos.find((d) => d.id === x.valor.ref) : undefined;
       if (grade && !(a.montao[String(grade.id)] && a.desenhos.some((d) => d.id === grade.id))) {
@@ -729,15 +731,17 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const arvore = naArvore(b, deLa) || naArvore(b, indo);
         const obj = indo === null || !!b.montao[String(indo)]?.campos;
         const alvo = { variavel: x.nome, objeto: indo ?? undefined, pecas: indo === null ? [] : [`no:${indo}`] };
-        const [nomeDela, nomeDele] = [deLa === null ? '' : literal({ ref: deLa }, b), indo === null ? '' : literal(x.valor, b)];
+        const [nomeDela, nomeDele] = [deLa === null ? '' : literal({ ref: deLa }, b.montao[String(deLa)] ? b : a), indo === null ? '' : literal(x.valor, b)];
         // `it` passa por um vetor de objetos: cada um é o próximo, e não um lugar de onde se sai
         if (!obj || (doLaco && !arvore && indo !== null && deLa !== null)) por(k, 'anda', em(k + 1), 900, [doLaco ? `${x.nome} pega o próximo: ${cortar(resumo(x.valor, b.montao), 40)}.` : `${x.nome} aponta para ${nomeDe(a, x.valor) ? `o mesmo que ${nomeDe(a, x.valor)}` : cortar(resumo(x.valor, b.montao), 40)}.`, ''], { alvo, usa });
+        // uma cor, um dia da semana: é um valor, e não um lugar aonde se vai
+        else if (varianteSemDados(b.montao[String(indo)])) por(k, 'anda', em(k + 1), 900, [deLa === null ? `${x.nome} começa em ${nomeDele}.` : `${x.nome} era ${nomeDela} e agora é ${nomeDele}.`, ''], { alvo, usa });
         else if (deLa === null) {
           const raiz = arvore && indo !== null && filhosDe(b, indo).some((f) => f !== null) && !Object.keys(b.montao).some((o) => filhosDe(b, Number(o)).includes(indo));
           const novo = indo !== null && !a.montao[String(indo)];
-          por(k, 'anda', em(k + 1), 900, [indo === null ? `${x.nome} começa em nulo.` : novo && saida[saida.length - 1]?.tipo === 'nasce' ? `${x.nome} guarda esse objeto.` : !velha && nomeDele === b.montao[String(indo)]?.classe ? `${x.nome} é um objeto ${nomeDele}.` : !velha && !filhosDe(b, indo!).length ? `${x.nome} é ${falar(x.valor, b)}.` : `${x.nome} ${velha ? 'vai para' : 'começa no'} ${literal(x.valor, b)}${raiz ? ', no alto da árvore' : ''}.`, ''], { alvo });
+          por(k, 'anda', em(k + 1), 900, [indo === null ? `${x.nome} começa em nulo.` : novo && saida[saida.length - 1]?.tipo === 'nasce' ? `${x.nome} guarda esse objeto.` : !velha && nomeDele === b.montao[String(indo)]?.classe ? (dizerObjeto(x.valor, b.montao) === nomeDele ? `${x.nome} é um objeto ${nomeDele}.` : `${x.nome} é ${dizerObjeto(x.valor, b.montao)}.`) : !velha && !filhosDe(b, indo!).length ? `${x.nome} é ${falar(x.valor, b)}.` : `${x.nome} ${velha ? 'vai para' : 'começa no'} ${literal(x.valor, b)}${raiz ? ', no alto da árvore' : ''}.`, ''], { alvo });
         } else if (!arvore) {
-          por(k, 'anda', em(k + 1), 1000, [indo === null ? `${x.nome} vai para nulo: não tem mais ninguém.` : nomeDela === nomeDele ? `${x.nome} agora é outro ${nomeDele}.` : `${x.nome} sai do ${literal({ ref: deLa }, b)} e vai para o ${literal(x.valor, b)}.`, ''], { alvo, marco: 'descida' });
+          por(k, 'anda', em(k + 1), 1000, [indo === null ? `${x.nome} vai para nulo: não tem mais ninguém.` : nomeDela === nomeDele ? nomeDele === b.montao[String(indo)]?.classe ? (dizerObjeto(x.valor, b.montao) === nomeDele ? `${x.nome} agora é outro ${nomeDele}.` : `${x.nome} agora é outro objeto: ${dizerObjeto(x.valor, b.montao)}.`) : `${x.nome} vai para outro ${nomeDele}.` : `${x.nome} sai do ${nomeDela} e vai para o ${literal(x.valor, b)}.`, ''], { alvo, marco: 'descida' });
         } else {
           const lado = filhosDe(b, deLa).indexOf(indo);
           const campos = Object.entries(b.montao[String(deLa)]?.campos || {}).filter(([, v]) => v.tipo === 'nulo' || ehRef(v));
@@ -746,7 +750,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const fora = alcance(b, deLa).size - 1 - alcance(b, indo ?? undefined).size;
           const direcao = pelo ? `Vai pela ${pelo}` : 'Anda';
           por(k, 'anda', em(k + 1), 1300, [
-            indo === null ? `${direcao} do ${literal({ ref: deLa }, b)}, e lá não tem ninguém.` : `${direcao}, até o ${literal(x.valor, b)}. `,
+            indo === null ? `${direcao} do ${nomeDela}, e lá não tem ninguém.` : `${direcao}, até o ${literal(x.valor, b)}. `,
             indo !== null && fora > 0 ? (fora === 1 ? 'Um nó não precisa mais ser olhado.' : `${fora} nós não precisam mais ser olhados.`) : '',
           ], { alvo, marco: 'descida' });
         }
