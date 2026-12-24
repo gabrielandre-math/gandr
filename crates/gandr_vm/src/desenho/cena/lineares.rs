@@ -508,6 +508,10 @@ pub(super) fn pilha_do_passo(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento
         Some((e, resto)) if e.livre && !e.resto && e.indice.is_none() => (Some(e), resto),
         _ => (None, itens),
     };
+    if itens.is_empty() {
+        vazio(m, x, y, "pilha vazia");
+        return;
+    }
     let com_posicao = itens.iter().any(|e| e.indice.is_some());
     let chaves: Vec<String> = if com_posicao {
         // o lugar é fixo: o valor muda dentro dele
@@ -664,35 +668,54 @@ pub(super) fn lugares(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento], circ
     nomes_na_fila(m, &quem, topo + ALTURA + 18.0, false, "nome");
 }
 
+/// Quantas casas do vetor de um heap grande cabem em cada linha.
+const CASAS_POR_LINHA: usize = 11;
+
 /// O vetor de um heap, embaixo da árvore, com os mesmos nomes nas mesmas
-/// posições. Devolve onde as casas começam.
+/// posições. O de um heap grande, que já vem em pedaços, quebra em linhas
+/// para não ficar bem mais largo que a árvore.
 pub(super) fn vetor_do_heap(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento]) {
     let chaves = chaves_do_passo("hv", itens);
     let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
     let w = largura_celula(&textos);
     let passo = w + VAO_VETOR;
     let x = x + recuo_dos_nomes(itens.iter(), w);
-    let quem = nomeados(itens, &chaves, x, w, passo);
-    let (_, andares) = andares_dos_nomes(&quem);
-    let topo = y + 22.0 + ALTURA_NOME * andares.max(1) as f64;
-    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
-        let cx = x + i as f64 * passo;
-        m.k(c.clone());
-        casa(m, cx, topo, w, e);
-        if let Some(k) = e.indice.filter(|_| !e.resto) {
-            m.k(format!("hvi{k}")).texto(
-                cx + w / 2.0,
-                topo + ALTURA + 14.0,
-                &k.to_string(),
-                "middle",
-                true,
-            );
+    let inteiro = !itens.iter().any(|e| e.resto);
+    let por_linha = if inteiro {
+        itens.len().max(1)
+    } else {
+        CASAS_POR_LINHA
+    };
+    let mut y = y + 22.0;
+    for (itens, chaves) in itens.chunks(por_linha).zip(chaves.chunks(por_linha)) {
+        let quem = nomeados(itens, chaves, x, w, passo);
+        let (_, andares) = andares_dos_nomes(&quem);
+        let reserva = match (quem.is_empty(), inteiro) {
+            (true, true) => 1,
+            (false, true) => andares.max(2),
+            (_, false) => andares.max(1),
+        };
+        let topo = y + ALTURA_NOME * reserva as f64;
+        for (i, (e, c)) in itens.iter().zip(chaves).enumerate() {
+            let cx = x + i as f64 * passo;
+            m.k(c.clone());
+            casa(m, cx, topo, w, e);
+            if let Some(k) = e.indice.filter(|_| !e.resto) {
+                m.k(format!("hvi{k}")).texto(
+                    cx + w / 2.0,
+                    topo + ALTURA + 14.0,
+                    &k.to_string(),
+                    "middle",
+                    true,
+                );
+            }
         }
+        // os nomes já contam na árvore: aqui são só o desenho
+        let antes = m.nomes.len();
+        nomes_na_fila(m, &quem, topo, true, "nomev");
+        m.nomes.truncate(antes);
+        y = topo + ALTURA + 22.0;
     }
-    // os nomes já contam na árvore: aqui são só o desenho
-    let antes = m.nomes.len();
-    nomes_na_fila(m, &quem, topo, true, "nomev");
-    m.nomes.truncate(antes);
 }
 
 /// Onde cada parte de um nó de lista fica.

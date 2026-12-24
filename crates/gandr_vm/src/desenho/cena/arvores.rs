@@ -169,7 +169,25 @@ impl Forma {
 /// anda.
 fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[String]) -> f64 {
     let n = a.nos.len();
-    let formas: Vec<Forma> = a.nos.iter().map(|no| forma_do_no(&no.el)).collect();
+    let mut formas: Vec<Forma> = a.nos.iter().map(|no| forma_do_no(&no.el)).collect();
+    // os círculos têm todos o mesmo tamanho, o do maior valor
+    let raio = formas
+        .iter()
+        .filter(|f| f.redondo)
+        .map(|f| f.meia)
+        .fold(16.0, f64::max);
+    for f in formas.iter_mut().filter(|f| f.redondo) {
+        (f.meia, f.alta) = (raio, raio);
+    }
+    // o aviso do que ficou de fora é do pai dele
+    let mut chaves = chaves.to_vec();
+    for (i, no) in a.nos.iter().enumerate() {
+        for (k, f) in no.filhos.iter().enumerate() {
+            if let Some(f) = f.filter(|f| a.nos[*f].el.resto) {
+                chaves[f] = format!("mais{k}:{}", chaves[i]);
+            }
+        }
+    }
     let mut lados = vec![Lado::Meio; n];
     for no in &a.nos {
         let quantos = no.filhos.iter().flatten().count();
@@ -199,6 +217,15 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
         let meia = formas[i].meia;
         let nome = nome_maior(i);
         let (mut e, mut d) = (meia, meia);
+        // um rótulo comprido (`fim`) ao lado do nó pede lugar também
+        if let (None, Some(t)) = (a.nos[i].el.cor, &a.nos[i].el.rotulo) {
+            let w = meia + largura_texto(t, 12.0) - 10.0;
+            if lados[i] == Lado::Esquerda {
+                e = e.max(w);
+            } else {
+                d = d.max(w);
+            }
+        }
         if nome > 0.0 {
             match lados[i] {
                 Lado::Esquerda => e = e.max(nome - 25.0),
@@ -241,15 +268,7 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
         .map(|&i| nome_maior(i))
         .fold(0.0, f64::max);
     let sobra = (maior_nome - 14.0).max(24.0);
-    let transborda = vivos
-        .iter()
-        .filter(|&&i| lados[i] == Lado::Esquerda)
-        .any(|&i| (p.x[i] as f64) < sobra + 16.0);
-    let x = if transborda || a.nos.len() > 1 {
-        x + sobra
-    } else {
-        x
-    };
+    let x = x + sobra;
     let centro = |i: usize| (x + p.x[i] as f64, y0 + p.nivel[i] as f64 * entre);
     let altura_dos_nomes = |i: usize| linhas[i].len() as f64 * NOME;
 
@@ -308,6 +327,10 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
         let (tx, ancora) = match lados[i] {
             Lado::Meio | Lado::Entre => (cx, "middle"),
             Lado::Esquerda => (cx + 1.0, "end"),
+            // um filho único fica bem embaixo do pai: o nome sai do caminho
+            Lado::Direita if p.pai[i].is_some_and(|k| cx - centro(k).0 < 16.0) => {
+                (cx + 6.0, "start")
+            }
             Lado::Direita => (cx - 1.0, "start"),
         };
         for (k, linha) in linhas[i].iter().enumerate() {
@@ -337,6 +360,10 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
                 .texto(rx, sobe, rot, ancora, true);
         }
     }
+    // o índice que percorre as chaves fica embaixo delas, também na última linha
+    if vivos.iter().any(|&i| !a.nos[i].el.celulas.is_empty()) {
+        m.ocupar(0.0, y0 + (p.niveis as f64 - 1.0) * entre + alta + 16.0);
+    }
     (p.niveis as f64 - 1.0) * entre + (y0 - y) + alta + 4.0
 }
 
@@ -351,9 +378,10 @@ fn paginas(m: &mut Montagem, x: f64, y: f64, el: &Elemento, chave: &str) {
         .enumerate()
     {
         let cx = x + i as f64 * (w + EMENDA);
-        m.k(k);
+        m.k(k.clone());
         casa(m, cx, y, w, c);
         for (j, nome) in c.nomes.iter().enumerate() {
+            m.nomes.push((nome.to_string(), k.clone()));
             m.k(format!("nome:{nome}")).rotulo(
                 cx + w / 2.0,
                 y + ALTURA + 12.0 + j as f64 * NOME,

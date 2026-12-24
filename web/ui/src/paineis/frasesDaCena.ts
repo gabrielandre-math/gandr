@@ -41,21 +41,26 @@ interface No {
   texto: string;
   uso?: string;
   x: number;
+  /** Das chaves de uma página, as que a linha leu. */
+  lidas?: string[];
 }
 
 function ler(d: any) {
   const pecas: Peca[] = d?.cena?.pecas || [];
   const nos = new Map<string, No>();
+  const lidas = new Map<string, string[]>();
   for (const p of pecas) {
     if (!eNo(p)) continue;
     // a página da árvore B tem uma casa por chave: `o12:v5#0`
     const pagina = /^(o\d+):/.exec(p.chave!)?.[1];
     const velho = pagina && nos.get(pagina);
+    if (pagina && p.uso === 'lida') lidas.set(pagina, [...(lidas.get(pagina) || []), semAspas(p.texto || '')]);
     if (velho) {
       velho.texto += `, ${p.texto}`;
       velho.uso = [velho.uso, p.uso].includes('escrita') ? 'escrita' : [velho.uso, p.uso].includes('lida') ? 'lida' : velho.uso || p.uso;
-    } else nos.set(pagina || p.chave!, { texto: semAspas(p.texto || ''), uso: p.uso, x: centro(p) });
+    } else nos.set(pagina || p.chave!, { texto: semAspas(p.texto || (p.papel === 'livre' ? '[]' : '')), uso: p.uso, x: centro(p) });
   }
+  for (const [k, xs] of lidas) nos.get(k)!.lidas = xs;
   // as ligações têm a chave `de>para`; a do anterior da lista dupla, `para<de`
   const ligas = new Map<string, Peca>();
   const voltas = new Map<string, Peca>();
@@ -64,7 +69,7 @@ function ler(d: any) {
     if (p.chave?.includes('>')) ligas.set(p.chave, p);
     else if (p.chave?.includes('<')) voltas.set(p.chave, p);
   }
-  return { nos, ligas, voltas, nomes: new Map<string, string>((d?.apontam || []).filter(([n]: [string]) => n !== 'isto')), isto: (d?.apontam || []).find(([n]: [string]) => n === 'isto')?.[1] as string | undefined, ordem: (d?.ordem || []) as string[], pecas };
+  return { nos, ligas, voltas, nomes: new Map<string, string>((d?.apontam || []).filter(([n, k]: [string, string]) => n !== 'isto' && !k.includes(':'))), indices: new Map<string, string>((d?.apontam || []).filter(([, k]: [string, string]) => k.includes(':'))), isto: (d?.apontam || []).find(([n]: [string]) => n === 'isto')?.[1] as string | undefined, ordem: (d?.ordem || []) as string[], pecas };
 }
 
 /** As variáveis da função que está rodando. */
@@ -93,8 +98,8 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
   }
   const velho = antes ? ler(antes) : null;
   const texto = (k: string) => {
-    const t = agora.nos.get(k)?.texto || velho?.nos.get(k)?.texto || 'nó sem valor';
-    return t === '""' ? RAIZ : t;
+    const t = agora.nos.get(k)?.texto ?? velho?.nos.get(k)?.texto;
+    return t || (arvore && (agora.ordem[0] === k || velho?.ordem[0] === k) ? RAIZ : 'nó sem valor');
   };
   // numa árvore com qualquer número de filhos, esquerda e direita não dizem nada
   const direto = (a: string, b: string) => Object.values(p?.montao?.[a.slice(1)]?.campos || {}).some((v: any) => ehRef(v) && `o${v.ref}` === b);
@@ -102,8 +107,12 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
   if (velho) {
     const dentro = new Set(agora.ordem);
     const eram = new Set(velho.ordem);
-    const novos = [...agora.nos.keys()].filter((k) => k.startsWith('o') && !velho.nos.has(k));
-    const sairam = [...velho.nos.keys()].filter((k) => k.startsWith('o') && !agora.nos.has(k));
+    // de uma estrutura grande o desenho mostra uma parte: um nó que aparece ou
+    // some da vista não entrou nem saiu, a não ser pela ligação que a linha escreveu
+    const recorte = [agora, velho].some((l) => l.pecas.some((x) => /^l?mais\d/.test(x.chave || '')));
+    const escrita = (k: string) => [...agora.ligas].some(([l, x]) => l.endsWith(`>${k}`) && x.uso === 'escrita');
+    const novos = [...agora.nos.keys()].filter((k) => k.startsWith('o') && !velho.nos.has(k) && (!recorte || k === agora.isto));
+    const sairam = recorte ? [] : [...velho.nos.keys()].filter((k) => k.startsWith('o') && !agora.nos.has(k));
     const mudou = camposQueMudaram(p, ant, agora, velho);
     const deLado = (a: string, b: string) => {
       if (!agora.nos.has(a) || !agora.nos.has(b)) return '';
@@ -117,7 +126,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
     const campos = Object.values(p?.montao?.[String(d.id)]?.campos || {});
     if (novos.length === 1 && !velho.ordem.length && agora.isto !== novos[0] && campos.some((v: any) => ehRef(v) && `o${v.ref}` === novos[0])) {
       frases.push(arvore ? `Entrou ${texto(novos[0])}, que é a raiz` : `Entrou ${texto(novos[0])}, o primeiro da lista`);
-    } else if (novos.length === 1 && soltos.length === 1 && !novasLigas(agora, velho).length) {
+    } else if (novos.length === 1 && soltos.length === 1 && !novasLigas(agora, velho).filter(([, b]) => !recorte || escrita(b)).length) {
       const onde = agora.ordem.length > 1 || !dentro.has(novos[0]) ? `, ainda fora da ${arvore ? 'árvore' : 'lista'}` : '';
       if (agora.isto === novos[0]) frases.push(`Criou um nó${onde}`);
       else frases.push(texto(novos[0]) === '[]' ? `Criou um nó vazio${onde}` : `Criou o nó ${texto(novos[0])}${onde}`);
@@ -140,9 +149,9 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
     } else if (viraram.length) frases.push(`${viraram.length} nós mudaram de valor`);
 
     // ligações e quem entrou ou saiu por causa delas
-    const ligou = novasLigas(agora, velho).filter(([a, b]) => agora.nos.has(a) && agora.nos.has(b) && b.startsWith('o'));
-    const entraram = agora.ordem.filter((k) => !eram.has(k));
-    const foram = velho.ordem.filter((k) => !dentro.has(k));
+    const ligou = novasLigas(agora, velho).filter(([a, b]) => agora.nos.has(a) && agora.nos.has(b) && b.startsWith('o') && (!recorte || escrita(b)));
+    const entraram = agora.ordem.filter((k) => !eram.has(k) && (!recorte || velho.nos.has(k)));
+    const foram = velho.ordem.filter((k) => !dentro.has(k) && (!recorte || agora.nos.has(k)));
     if (arvore) {
       if (paginas.length && frases.length) ligou.length = 0;
       const giros = ligou.filter(([a, b]) => paiDe(velho, a) === b);
@@ -161,7 +170,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
         const era = entraram.length > 1 && mudou.find((m) => m.no === a && m.alvo === b)?.de;
         frases.push(`${texto(b)} ${entraram.length > 1 ? 'ficou' : 'entrou'} ${deLado(a, b)}${era && era !== 'nulo' ? `, no lugar de ${era}` : ''}`);
       }
-      else if (quem.length > 1) frases.push(`${quem.length > 3 ? `entraram ${quem.length} nós` : `Entraram ${juntar(quem.map(([, b]) => texto(b)))}`}`);
+      else if (quem.length > 1) frases.push(`${quem.length > 3 ? `Entraram ${quem.length} nós` : `Entraram ${juntar(quem.map(([, b]) => texto(b)))}`}`);
       else if (quem.length === 1) frases.unshift(`Entrou ${texto(quem[0][1])}`);
       else if (novas.length && novas.length <= 2 && !giros.length) frases.push(juntar(novas.map(([a, b]) => `${texto(b)} ficou ${deLado(a, b)}`)));
       else if (entraram.length === 1 && !frases.length && !paginas.length) frases.push(agora.ordem.length === 1 ? `${texto(entraram[0])} virou a raiz` : `Entrou ${texto(entraram[0])}`);
@@ -195,7 +204,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
       const aqui = foram.filter((k) => agora.nos.has(k));
       const mais = foram.length > 3;
       if (aqui.length === foram.length && lista) frases.push(mais ? `${foram.length} nós ficaram fora da lista` : `${juntar(foram.map(texto))} ${foram.length > 1 ? 'ficaram' : 'ficou'} fora da lista`);
-      else if (!aqui.length) frases.push(mais ? `Saíram ${foram.length} nós` : `${foram.length > 1 ? 'saíram' : 'Saiu'} ${juntar(foram.map(texto))}`);
+      else if (!aqui.length) frases.push(mais ? `Saíram ${foram.length} nós` : `${foram.length > 1 ? 'Saíram' : 'Saiu'} ${juntar(foram.map(texto))}`);
     } else if (sairam.length && !frases.length) {
       frases.push(sairam.length > 3 ? `Ninguém mais aponta para ${sairam.length} nós` : `Ninguém mais aponta para ${juntar(sairam.map(texto))}`);
     }
@@ -211,7 +220,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
   }
   // o que a linha leu, e a ligação escrita com o mesmo valor
   if (!frases.length) {
-    const lidos = [...agora.nos.entries()].filter(([, n]) => n.uso === 'lida' && n.texto);
+    const lidos = [...agora.nos.entries()].flatMap(([k, n]) => (n.lidas ? n.lidas.map((t) => [k, { ...n, texto: t }] as [string, No]) : n.uso === 'lida' && n.texto ? [[k, n] as [string, No]] : []));
     const recursao = (p?.quadros || []).filter((q: any) => q.funcao === p.quadros.at(-1)?.funcao).length > 1;
     const percorre = recursao || [...agora.nos.values(), ...(velho?.nos.values() || [])].some((n) => n.uso === 'passada');
     if (lidos.length === 1) frases.push(`${comparou ? 'Comparou com' : percorre ? 'Visitou' : 'Leu'} ${lidos[0][1].texto}`);
@@ -235,6 +244,12 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
       .map(([id, c]: [number, string]) => ({ no: `o${id}`, c, v: p?.montao?.[String(id)]?.campos?.[c] }))
       .filter((x: any) => agora.nos.has(x.no) && (x.v?.tipo === 'nulo' || (ehRef(x.v) && agora.nos.has(`o${x.v.ref}`))));
     if (olhou.length && olhou.length <= 2) frases.push(juntar(olhou.map((x: any) => `${x.c} de ${texto(x.no)} é ${ehRef(x.v) ? texto(`o${x.v.ref}`) : 'nulo'}`)));
+  }
+  if (!frases.length && velho) {
+    // o índice que percorre as chaves de uma página
+    for (const [nome, k] of agora.indices) {
+      if (velho.indices.get(nome) !== k && !frases.length) frases.push(`${nome} ${velho.indices.has(nome) ? 'foi para' : 'está em'} ${semAspas(agora.pecas.find((x) => x.chave === k)?.texto || '')}`);
+    }
   }
   if (!frases.length && velho) {
     // o que a estrutura guarda ao lado dos nós: `tamanho foi de 2 para 3`
@@ -423,6 +438,9 @@ function fraseDoVetor(d: any, comparou: boolean, p: any, ant: any): string | nul
     const oTopo = [...b.inteiros].find(([n, v]) => v === i && /^(topo|top|fim)$/i.test(n));
     if (heap) frases.push(i === 0 ? `${eh(0)} foi para o topo` : `A posição ${i} foi de ${era(i)} para ${eh(i)}`);
     else frases.push(`A posição ${i}${oTopo ? `, o ${oTopo[0]},` : ''} recebeu ${eh(i)}`);
+  } else if (nb > na && !diferentes.length) {
+    const novos = Array.from({ length: Math.min(4, nb - na) }, (_, k) => eh(na + k));
+    frases.push(novos.length > 3 ? `Entraram ${nb - na} itens` : `Entraram ${juntar(novos)}`);
   } else if (diferentes.length || na !== nb) return null;
 
   // os inteiros que dizem as pontas
