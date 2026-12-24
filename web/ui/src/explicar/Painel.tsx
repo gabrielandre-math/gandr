@@ -67,7 +67,7 @@ function ocupar(cena: CenaAberta, modo: Modo, deLado: boolean, parado: boolean):
     estilo = { left: 0, right: 0, top: '100%', height: FOLHA_RECOLHIDA };
   } else {
     // aberta, a folha fica por cima dos controles, e a cena e a frase continuam à vista
-    const folha = Math.round(Math.max(290, Math.min(innerHeight * 0.5, 470)));
+    const folha = Math.round(Math.max(290, Math.min(innerHeight * 0.44, 440)));
     const cobre = () => parseFloat(getComputedStyle(raiz).getPropertyValue('--controles')) || 0;
     por(0, Math.max(0, folha - cobre()));
     const dentro = cobre();
@@ -496,7 +496,7 @@ function Conversa({ pedido, exercicio, chamada, sugestoes, campo, vai, naLista }
             </div>
           )}
           <form className="explicar-campo" onSubmit={(ev) => { ev.preventDefault(); const q = texto.trim(); if (!q || esperando) return; setTexto(''); pedir(q); }}>
-            <input type="text" id="campoExplicar" aria-label={campo} placeholder={campo} value={texto} maxLength={400} autoComplete="off" enterKeyHint="send" onChange={(ev) => setTexto(ev.target.value)} />
+            <input type="text" id="campoExplicar" aria-label={campo} placeholder="Escreva a pergunta" value={texto} maxLength={400} autoComplete="off" enterKeyHint="send" onChange={(ev) => setTexto(ev.target.value)} />
             <button type="submit" className="explicar-botao" disabled={!texto.trim() || !!esperando}>Perguntar</button>
           </form>
         </>
