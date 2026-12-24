@@ -271,7 +271,7 @@ const entreOsTextos = (el) => {
 };
 const cenasDoMotor = [];
 // quando(): de 0 a 1, onde a rolagem está na execução. comeca(acontecimento): o primeiro que entra na cena
-function assistir(sec, el, nome, { quando, visivel = () => true, margens, aumento, esconder, emPe, dizer = (f) => f, comeca = () => true }) {
+function assistir(sec, el, nome, { quando, visivel = () => true, margens, aumento, esconder, emPe, comeca = () => true }) {
   const canvas = $('.assiste-cena', el), linhaEl = $('.assiste-linha', el), fraseEl = $('.assiste-frase', el), codigoEl = $('.assiste-codigo', el), tom = sec.dataset.tom;
   if (codigoEl) codigoEl.innerHTML = emLinhas(EXEMPLO[nome].codigo);
   let cena = null, pedida = false, fins = [], de = 0, ult = '', falada = -1, ponto = null;
@@ -303,7 +303,7 @@ function assistir(sec, el, nome, { quando, visivel = () => true, margens, aument
       const [a, b] = ev.trecho, t = ev.codigo.trimEnd();
       // no celular, só o pedaço da linha que está rodando
       if (linhaEl) linhaEl.innerHTML = estreita() ? `<b>${esc(t.slice(a, b).trim() || t.trim())}</b>` : `${esc(t.slice(0, a))}<b>${esc(t.slice(a, b))}</b>${esc(t.slice(b))}`.trim();
-      fraseEl.innerHTML = `${esc(dizer(ev.frase[0]))}<span>${esc(ev.frase[1])}</span>`;
+      fraseEl.innerHTML = `${esc(ev.frase[0])}<span>${esc(ev.frase[1])}</span>`;
       if (codigoEl) for (const l of codigoEl.children) l.classList.toggle('viva', +l.dataset.n === ev.linha);
     }
     fraseEl.lastElementChild.style.opacity = suave(ev.resposta, ev.resposta + 0.1, u);
@@ -567,7 +567,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const a = pegar('#arvore');
   assistir(a.sec, a.el, 'arvore', { quando: a.quando(0.1, 0.15), comeca: (e) => e.tipo !== 'nasce', margens: (w, h) => (estreita() ? entreOsTextos(a.el) : { topo: h * 0.08, base: h * 0.3 }), aumento: (w) => (estreita() ? 1 : w / 1250) });
   const g = pegar('#grafo');
-  assistir(g.sec, g.el, 'grafo', { quando: g.quando(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, dizer: (f) => f.replace(/^fila: entrou (.+)\.$/, '$1 entra na fila.').replace(/^fila: saiu (.+)\.$/, '$1 sai da fila.').replace(/^vizinho pega o próximo valor: (.+)\.$/, 'O próximo vizinho é $1.').replace(/^lugar começa em (.+)\.$/, 'Agora o lugar é $1.').replace('coisa em fila', 'coisa na fila'), margens: (w, h) => (estreita() ? { topo: -0.14 * h, base: -0.04 * h } : { topo: -0.27 * h, base: -0.12 * h }), aumento: (w) => w / (estreita() ? 600 : 1150) });
+  assistir(g.sec, g.el, 'grafo', { quando: g.quando(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, margens: () => ({ topo: 6, base: 6 }) });
 }
 
 /* ================================================================ sua vez */

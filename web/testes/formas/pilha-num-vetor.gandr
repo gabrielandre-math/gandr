@@ -1,0 +1,12 @@
+#nivel estruturas
+classe PilhaFixa {
+    dados: inteiro[] = [0, 0, 0];
+    topo: inteiro = -1;
+    empilhar(x: inteiro) { isto.topo += 1; isto.dados[isto.topo] = x; }
+    desempilhar(): inteiro { isto.topo -= 1; retorna isto.dados[isto.topo + 1]; }
+}
+var p = novo PilhaFixa();
+p.empilhar(7);
+p.empilhar(9);
+p.desempilhar();
+escreva("fim");

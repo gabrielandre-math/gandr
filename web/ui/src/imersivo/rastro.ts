@@ -41,6 +41,7 @@ export interface Peca {
   tipo: 'caixa' | 'circulo' | 'linha' | 'texto' | 'moldura';
   chave?: string;
   papel?: string;
+  uso?: string;
   x?: number;
   y?: number;
   largura?: number;
@@ -58,11 +59,14 @@ export interface Peca {
   ativo?: boolean;
   abertura?: string;
 }
+export interface Cena {
+  largura: number;
+  altura: number;
+  pecas: Peca[];
+}
 export interface Desenho {
   id: number;
   forma: string;
-  /** Descoberta pelas ligações dos objetos, e não declarada pelo programa. */
-  inferida?: boolean;
   nomes: string[];
   titulo?: string;
   /** De uma chamada que espera: não é o que a função de agora vê. */
@@ -72,7 +76,16 @@ export interface Desenho {
   marcas?: { lidas: number[][]; escritas: number[][]; passadas: number[][]; linhas: number[] };
   apontados?: { nome: string; eixo: number; valor: number }[];
   /** As outras estruturas. */
-  cena?: { largura: number; altura: number; pecas: Peca[] };
+  cena?: Cena;
+  /** O grafo que uma matriz ou uma lista de arestas guarda. */
+  rede?: Desenho;
+  /** As caixas de uma lista ou árvore de nós feita no programa. */
+  cobre?: number[];
+  inferida?: boolean;
+  /** O desenho como o núcleo mandou, para a frase do passo. */
+  inteiro?: Desenho;
+  /** O nome no alto do bloco, quando não é o da variável. */
+  rotulo?: string;
 }
 export interface Passo {
   /** O número do passo na execução inteira. */
@@ -96,6 +109,10 @@ export interface Passo {
   comparou?: boolean;
   /** Os textos que o programa lê letra por letra, com os índices que ele usa em cada um. */
   letras?: Record<string, string[]>;
+  /** Os nomes que a linha de agora usa. */
+  daLinha?: string[];
+  /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
+  usos?: Record<string, string[]>;
 }
 /** Um trecho da execução: ela inteira, quando cabe. */
 export interface Rastro {
@@ -123,7 +140,7 @@ export function passosComFim(r: Rastro): Passo[] {
 }
 
 /** As linhas do arquivo em que o passo está. */
-export function linhasDe(r: Rastro): (arquivo?: string) => string[] {
+export function linhasDe(r: Pick<Rastro, 'codigo' | 'arquivos'>): (arquivo?: string) => string[] {
   const guardadas = new Map<string, string[]>();
   const principal = r.codigo.split('\n');
   return (arquivo) => {
@@ -145,6 +162,11 @@ export function variaveisDe(p: Passo): Variavel[] {
   return [...daqui, ...p.globais.filter((g) => !daqui.some((v) => v.nome === g.nome))];
 }
 export const variavel = (p: Passo, nome: string) => variaveisDe(p).find((v) => v.nome === nome)?.valor;
+
+/** O passo está no corpo de uma função anônima de uma expressão só, `(x) => x + 1`: cada passo ali é uma chamada nova. */
+export function chamadaAnonima(p: Passo, linha: string): boolean {
+  return p.quadros[p.quadros.length - 1]?.funcao === 'anônima' && p.quadros.length > 1 && /=>\s*$/.test(linha.slice(0, p.coluna - 1)) && linha[p.coluna - 1] !== '{';
+}
 
 const PARES: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
@@ -223,8 +245,14 @@ function semParenteses(t: string): string {
 export function pedaco(linha: string, coluna: number): [number, number] {
   const de = Math.max(0, coluna - 1);
   let ate = linha.length;
+  const anonima = /=>\s*$/.test(linha.slice(0, de));
   fora(linha.slice(de), (i, fundo) => {
     const c = linha[de + i];
+    // o corpo de uma função anônima acaba no parêntese da chamada, ou na vírgula antes do outro argumento
+    if ((fundo < 0 && (c === ')' || c === ']')) || (anonima && fundo === 0 && c === ',')) {
+      ate = de + i;
+      return true;
+    }
     if ((c === ';' && fundo <= 0) || (c === '{' && fundo === 1)) {
       ate = de + i + (c === ';' ? 1 : 0);
       return true;

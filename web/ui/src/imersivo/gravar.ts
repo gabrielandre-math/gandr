@@ -1,7 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import type { Conta, Passo, Rastro } from './rastro';
+import { linhasDe, pedaco, type Conta, type Desenho, type Passo, type Rastro } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -63,6 +63,55 @@ function cobrirInternos(p: Passo, doAluno: Set<string>) {
   if (internos.size) [p.cobertas, p.internos] = [[...p.cobertas!, ...internos], internos];
 }
 
+/** Um grafo sem os nomes das variáveis: quem mostra onde cada uma está é a cena. */
+function semNomes(d: Desenho): Desenho {
+  const ficam = d.cena!.pecas.filter((q) => !q.chave?.startsWith('nome:'));
+  if (ficam.length === d.cena!.pecas.length || !ficam.length) return d;
+  const cantos = ficam.flatMap((q) => (q.tipo === 'circulo' ? [[q.cx! + q.r!, q.cy! + q.r!]] : q.tipo === 'linha' ? (q.pontos ?? []) : q.tipo === 'texto' ? [[q.x!, q.y! + 6]] : [[q.x! + (q.largura ?? 0), q.y! + (q.altura ?? 0)]]));
+  return { ...d, inteiro: d, cena: { largura: Math.max(...cantos.map(([x]) => x)) + 16, altura: Math.max(...cantos.map(([, y]) => y)) + 12, pecas: ficam } };
+}
+
+/** Uma lista simples ou uma árvore binária, sem nada além dos nós e das ligações. */
+function plana(d: Desenho): boolean {
+  if (d.forma === 'nós ligados') return true;
+  if (d.forma !== 'lista' && d.forma !== 'árvore') return false;
+  const sai = new Map<string, string[]>();
+  for (const q of d.cena!.pecas) {
+    const k = q.chave ?? '';
+    if (/mais|^o\d+(:|\.(?!p$|nulo))/.test(k) || q.cor || (q.tipo === 'caixa' && d.forma === 'árvore')) return false;
+    const [, de, para] = /^(o\d+)>(o\d+)/.exec(k) ?? [];
+    if (de) sai.set(de, [...(sai.get(de) ?? []), para]);
+  }
+  // cada nó tem uma ligação só (duas, na árvore), e nenhuma volta
+  const visto = new Map<string, number>();
+  const volta = (n: string): boolean => {
+    if (visto.get(n)) return visto.get(n) === 1;
+    visto.set(n, 1);
+    const r = (sai.get(n) ?? []).some(volta);
+    visto.set(n, 2);
+    return r;
+  };
+  return ![...sai].some(([n, xs]) => xs.length > (d.forma === 'lista' ? 1 : 2) || volta(n));
+}
+
+/** As listas e árvores planas que o programa montou a cena desenha com os próprios objetos; as outras formas vêm do núcleo. */
+function escolherFormas(passos: Passo[], doAluno: Set<string>) {
+  const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || !plana(d))).map((d) => d.titulo)));
+  for (const p of passos) {
+    const saem = p.desenhos.filter((d) => d.cobre && !outras.has(d.titulo));
+    if (saem.length) {
+      const livres = new Set(saem.flatMap((d) => d.cobre!));
+      p.desenhos = p.desenhos.filter((d) => !saem.includes(d));
+      p.cobertas = p.cobertas!.filter((id) => !livres.has(id));
+    }
+    p.desenhos = p.desenhos.flatMap((d) => {
+      // a matriz de adjacência e a lista de arestas aparecem com o grafo delas
+      if (d.rede?.cena) return [d, semNomes({ ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `grafo de ${d.nomes[0] ?? ''}` })];
+      return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
+    });
+  }
+}
+
 /** `palavra[i]` no código: o texto `palavra` aparece aberto em letras, com o `i` embaixo. */
 function letrasDe(codigos: string[]): Record<string, string[]> {
   const m: Record<string, string[]> = Object.create(null);
@@ -75,10 +124,37 @@ function letrasDe(codigos: string[]): Record<string, string[]> {
   return m;
 }
 
+/** Com que variáveis o código mexe em cada nome: `g.vizinhos(x)`, `m[x][y]`, `para v em g.vizinhos(x)`. */
+function usosDe(codigos: string[]): Record<string, string[]> {
+  const m: Record<string, string[]> = Object.create(null);
+  const por = (nome: string, t: string) => {
+    for (const [x] of t.matchAll(/[\p{L}_][\p{L}\d_]*/gu)) if (!(m[nome] ||= []).includes(x)) m[nome].push(x);
+  };
+  for (const t of codigos) {
+    for (const [, nome, campo, a, b, c] of t.matchAll(/([\p{L}_][\p{L}\d_]*)(\.[\p{L}_][\p{L}\d_]*)?(?:\(([^()]*)\)|\[([^[\]]*)\](?:\[([^[\]]*)\])?)/gu)) {
+      por(nome, [a, b, c].join(' '));
+      if (campo) por(campo.slice(1), [a, b, c].join(' '));
+    }
+    for (const [, x, nome] of t.matchAll(/\bpara\s+(?:cada\s+)?(\([^)]*\)|[\p{L}_][\p{L}\d_]*)\s+em\s+(?:isto\.)?([\p{L}_][\p{L}\d_]*)/gu)) por(nome, x);
+  }
+  return m;
+}
+
 /** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>): Fonte {
   const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const letras = letrasDe([codigo, ...Object.values(arquivos || {})]);
+  const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
+  const linhas = linhasDe({ codigo, arquivos });
+  const daLinha = new Map<string, string[]>();
+  const nomesDaLinha = (p: Passo) => {
+    const k = `${p.arquivo}:${p.linha}:${p.coluna}`;
+    if (!daLinha.has(k)) {
+      const l = linhas(p.arquivo)[p.linha - 1] || '';
+      daLinha.set(k, l.slice(...pedaco(l, p.coluna)).replace(/"[^"]*"/g, '').match(/[\p{L}_][\p{L}\d_]*/gu) || []);
+    }
+    return daLinha.get(k);
+  };
   return {
     total: g.total,
     async pedir(inicio) {
@@ -92,8 +168,9 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
         for (const p of j.passos as Passo[]) {
           if (resto.length) p.contas = [...resto, ...p.contas];
           resto = [];
-          cobrirInternos(p, doAluno);
           p.letras = letras;
+          p.usos = usos;
+          p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
           passos.push(p);
@@ -103,6 +180,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
         if (j.ate <= de) break;
         de = j.ate;
       }
+      escolherFormas(passos, doAluno);
+      for (const p of passos) cobrirInternos(p, doAluno);
       const acaba = de >= g.total;
       // o último passo de um trecho é também o primeiro do outro: a linha dele termina lá
       const ultimo = passos[passos.length - 1];

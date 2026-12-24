@@ -543,7 +543,15 @@ fn campos_lidos(r: &Retrato) -> Json {
 /// As estruturas do passo para o painel do editor, sem o aluno marcar nada, e
 /// os números das caixas do montão que os desenhos já mostram.
 pub fn painel_json(r: &Retrato) -> (Json, Json) {
-    let p = painel::painel(r);
+    itens_json(r, painel::painel(r))
+}
+
+/// O mesmo, com o que o modo de assistir recebe pronto.
+pub fn painel_da_cena_json(r: &Retrato) -> (Json, Json) {
+    itens_json(r, painel::painel_da_cena(r))
+}
+
+fn itens_json(r: &Retrato, p: painel::Painel) -> (Json, Json) {
     let itens = p
         .itens
         .iter()
@@ -552,6 +560,9 @@ pub fn painel_json(r: &Retrato) -> (Json, Json) {
                 Conteudo::Cena(d) => {
                     let mut j = cena_do_painel(d);
                     j.inserir("leu", campos_lidos(r));
+                    if let Some((_, c)) = p.ligadas.iter().find(|(id, _)| *id == i.id) {
+                        j.inserir("cobre", Json::Lista(c.iter().map(|&x| x.into()).collect()));
+                    }
                     j
                 }
                 Conteudo::Grade(g) => {

@@ -1,0 +1,9 @@
+var pai = [0, 0, 1, 2];
+funcao raizDe(x: inteiro): inteiro {
+    var atual = x;
+    enquanto pai[atual] != atual {
+        atual = pai[atual];
+    }
+    retorna atual;
+}
+escreva(raizDe(3));

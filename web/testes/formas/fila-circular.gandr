@@ -1,0 +1,25 @@
+#nivel estruturas
+classe FilaCircular {
+    itens: inteiro[] = [0, 0, 0];
+    inicio: inteiro = 0;
+    fim: inteiro = 0;
+    tamanho: inteiro = 0;
+    entrar(x: inteiro) {
+        isto.itens[isto.fim] = x;
+        isto.fim = (isto.fim + 1) % 3;
+        isto.tamanho += 1;
+    }
+    sair(): inteiro {
+        var x = isto.itens[isto.inicio];
+        isto.inicio = (isto.inicio + 1) % 3;
+        isto.tamanho -= 1;
+        retorna x;
+    }
+}
+var f = novo FilaCircular();
+f.entrar(3);
+f.entrar(5);
+f.sair();
+f.entrar(8);
+f.entrar(6);
+escreva("fim");
