@@ -32,6 +32,7 @@ pub mod fluxo_vivo;
 pub mod grafico;
 pub mod ia;
 pub mod json;
+pub mod leitura;
 pub mod lsp;
 pub mod mesa;
 pub mod pacote;

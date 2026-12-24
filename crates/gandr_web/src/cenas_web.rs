@@ -23,10 +23,13 @@ fn conta_json(mapa: &Mapa, c: &ContaFeita) -> Json {
             .com("com", p.com.clone())
             .com("valor", p.valor.as_str())
     });
-    mapa.local_json(c.conta.trecho.inicio)
+    let mut j = mapa
+        .local_json(c.conta.trecho.inicio)
         .com("passo", c.comecou)
         .com("fundo", c.fundo)
-        .com("partes", Json::Lista(partes.collect()))
+        .com("partes", Json::Lista(partes.collect()));
+    c.leitura.em_json(&mut j);
+    j
 }
 
 fn objetos_json(m: &Marcas<u64>) -> Json {
