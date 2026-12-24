@@ -789,7 +789,7 @@ a.bt {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, var(--capa-fundo) 0%, var(--capa-fundo) 42%, transparent 78%);
+  background: linear-gradient(90deg, var(--capa-fundo) 0%, var(--capa-fundo) 50%, transparent 84%);
   pointer-events: none;
 }
 .capa > img,
