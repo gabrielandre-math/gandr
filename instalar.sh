@@ -98,11 +98,15 @@ instalar_app() {
   MONTADA=""
 }
 
-instalar_comando() {
+# Antes de trocar qualquer coisa, vê se o comando novo roda neste sistema.
+conferir_comando() {
   mkdir "$TEMPORARIA/comando"
   tar -xzf "$TEMPORARIA/$1" -C "$TEMPORARIA/comando"
-  "$TEMPORARIA/comando/gandr" --version >/dev/null ||
-    erro "o comando gandr não roda neste sistema."
+  [ "$("$TEMPORARIA/comando/gandr" -c 'escreva("ok");' 2>/dev/null)" = ok ] ||
+    erro "o comando gandr desta versão não roda neste sistema. Nada mudou no computador."
+}
+
+instalar_comando() {
   [ ! -d "$PASTA_COMANDO/gandr" ] || erro "existe uma pasta chamada $PASTA_COMANDO/gandr."
   mkdir -p "$PASTA_COMANDO"
   cp "$TEMPORARIA/comando/gandr" "$PASTA_COMANDO/.gandr-novo-$$"
@@ -157,8 +161,9 @@ instalar() {
   fi
   baixar "$COMANDO"
 
+  conferir_comando "$COMANDO"
   [ "$SISTEMA" != Darwin ] || instalar_app "$disco"
-  instalar_comando "$COMANDO"
+  instalar_comando
   preparar_terminal
 
   diga ""
