@@ -1,73 +1,5 @@
 // Gerado por gerar-dados.mjs: respostas do próprio Gandr.
 window.DADOS = {
-  "passos": [
-    {
-      "linha": 10,
-      "frase": "criou a variável `notas` com [7, 4, 9, 10, 6]"
-    },
-    {
-      "linha": 11,
-      "frase": "chamou `maiorNota` com notas = [7, 4, 9, 10, 6]"
-    },
-    {
-      "linha": 3,
-      "frase": "criou a variável `maior` com 7"
-    },
-    {
-      "linha": 4,
-      "frase": "executada sem mudar a memória"
-    },
-    {
-      "linha": 4,
-      "frase": "criou a variável `nota` com 7"
-    },
-    {
-      "linha": 5,
-      "frase": "executada sem mudar a memória"
-    },
-    {
-      "linha": 4,
-      "frase": "criou a variável `nota` com 4"
-    },
-    {
-      "linha": 5,
-      "frase": "executada sem mudar a memória"
-    },
-    {
-      "linha": 5,
-      "frase": "a variável `maior` passou de 7 para 4"
-    },
-    {
-      "linha": 4,
-      "frase": "criou a variável `nota` com 9"
-    },
-    {
-      "linha": 5,
-      "frase": "executada sem mudar a memória"
-    },
-    {
-      "linha": 4,
-      "frase": "criou a variável `nota` com 10"
-    },
-    {
-      "linha": 5,
-      "frase": "executada sem mudar a memória"
-    },
-    {
-      "linha": 4,
-      "frase": "criou a variável `nota` com 6"
-    },
-    {
-      "linha": 5,
-      "frase": "executada sem mudar a memória"
-    },
-    {
-      "linha": 4,
-      "frase": "executada sem mudar a memória"
-    }
-  ],
-  "saidaErrada": "Maior nota: 4",
-  "saidaCerta": "Maior nota: 10",
   "aluno": "#nivel poo\n\nclasse Pessoa {\n    nome: texto;\n    construtor(nome: texto) {\n        isto.nome = nome;\n    }\n}\n\nclasse Aluno herda Pessoa {\n    privado notas: real[] = [];\n    receber(nota: real) {\n        isto.notas.adicionar(nota);\n    }\n    media(): real {\n        retorna isto.notas.media();\n    }\n}\n\nvar ana = novo Aluno(\"Ana\");\nana.receber(7.0);\nana.receber(9.0);\nvar bia = novo Aluno(\"Bia\");\nbia.receber(5.5);\nescreva(ana.media());",
   "classes": "classDiagram\n    class Pessoa[\"Pessoa\"] {\n        +nome: texto\n        +construtor(nome: texto)\n    }\n    class Aluno[\"Aluno\"] {\n        -notas: real[]\n        +receber(nota: real)\n        +media() real\n    }\n    Pessoa <|-- Aluno",
   "idade": "var idade = 19;\nescreva(\"Idade: \" + idade);",
@@ -75,3 +7,4 @@ window.DADOS = {
   "idadeCerta": "var idade = 19;\nescreva(\"Idade: ${idade}\");",
   "idadeSaida": "Idade: 19"
 };
+window.DADOS.diagonal = {"codigo":["#nivel algoritmos2","var m = [","    [3, 8, 1, 6, 2],","    [7, 5, 9, 4, 0],","    [2, 6, 4, 8, 1],","    [9, 0, 3, 7, 5],","    [1, 4, 8, 2, 6]","];","var soma = 0;","","para i de 0 ate 4 {","    para j de 0 ate 4 {","        se i == j { soma += m[i][j]; }","    }","}","escreva(\"Soma:\", soma);"],"m":[[3,8,1,6,2],[7,5,9,4,0],[2,6,4,8,1],[9,0,3,7,5],[1,4,8,2,6]],"casos":[{"cond":"i == j","passos":[[2,null,null,0,0],[9,null,null,0,0],[11,null,null,0,0],[11,0,null,0,0],[12,0,null,0,0],[12,0,0,0,0],[13,0,0,0,0],[13,0,0,3,1],[12,0,1,3,0],[13,0,1,3,0],[12,0,2,3,0],[13,0,2,3,0],[12,0,3,3,0],[13,0,3,3,0],[12,0,4,3,0],[13,0,4,3,0],[12,0,null,3,0],[11,1,null,3,0],[12,1,null,3,0],[12,1,0,3,0],[13,1,0,3,0],[12,1,1,3,0],[13,1,1,3,0],[13,1,1,8,1],[12,1,2,8,0],[13,1,2,8,0],[12,1,3,8,0],[13,1,3,8,0],[12,1,4,8,0],[13,1,4,8,0],[12,1,null,8,0],[11,2,null,8,0],[12,2,null,8,0],[12,2,0,8,0],[13,2,0,8,0],[12,2,1,8,0],[13,2,1,8,0],[12,2,2,8,0],[13,2,2,8,0],[13,2,2,12,1],[12,2,3,12,0],[13,2,3,12,0],[12,2,4,12,0],[13,2,4,12,0],[12,2,null,12,0],[11,3,null,12,0],[12,3,null,12,0],[12,3,0,12,0],[13,3,0,12,0],[12,3,1,12,0],[13,3,1,12,0],[12,3,2,12,0],[13,3,2,12,0],[12,3,3,12,0],[13,3,3,12,0],[13,3,3,19,1],[12,3,4,19,0],[13,3,4,19,0],[12,3,null,19,0],[11,4,null,19,0],[12,4,null,19,0],[12,4,0,19,0],[13,4,0,19,0],[12,4,1,19,0],[13,4,1,19,0],[12,4,2,19,0],[13,4,2,19,0],[12,4,3,19,0],[13,4,3,19,0],[12,4,4,19,0],[13,4,4,19,0],[13,4,4,25,1],[12,4,null,25,0],[11,null,null,25,0],[16,null,null,25,0]],"link":"#p=dbY27boRADEV_5cppEsWKgCWPHUS3f5CSobDCCA0CzwpWNGj-fQVsKKK487n32AvNZFImJUMXL21Q6YnpSoaax_rWijYjMQmZ5S819KR-dj2kb8Pob0OYMquzjBhQorIKANWJ8cVIGR-MrOYH_WS8M86MnJEcNNta-W4c9MxIGCfGKh00_S2uUm21LvbfUxgEJZLCqtWrjAKPxiGB3BxyLLu-Bd0_wTqTg0dZosOyn3stMVS-rrq6QNx70Wq06qaf0c3ybOk7DGIs8Sa8FFYpxjs"},{"cond":"i + j == 4","passos":[[2,null,null,0,0],[9,null,null,0,0],[11,null,null,0,0],[11,0,null,0,0],[12,0,null,0,0],[12,0,0,0,0],[13,0,0,0,0],[12,0,1,0,0],[13,0,1,0,0],[12,0,2,0,0],[13,0,2,0,0],[12,0,3,0,0],[13,0,3,0,0],[12,0,4,0,0],[13,0,4,0,0],[13,0,4,2,1],[12,0,null,2,0],[11,1,null,2,0],[12,1,null,2,0],[12,1,0,2,0],[13,1,0,2,0],[12,1,1,2,0],[13,1,1,2,0],[12,1,2,2,0],[13,1,2,2,0],[12,1,3,2,0],[13,1,3,2,0],[13,1,3,6,1],[12,1,4,6,0],[13,1,4,6,0],[12,1,null,6,0],[11,2,null,6,0],[12,2,null,6,0],[12,2,0,6,0],[13,2,0,6,0],[12,2,1,6,0],[13,2,1,6,0],[12,2,2,6,0],[13,2,2,6,0],[13,2,2,10,1],[12,2,3,10,0],[13,2,3,10,0],[12,2,4,10,0],[13,2,4,10,0],[12,2,null,10,0],[11,3,null,10,0],[12,3,null,10,0],[12,3,0,10,0],[13,3,0,10,0],[12,3,1,10,0],[13,3,1,10,0],[13,3,1,10,1],[12,3,2,10,0],[13,3,2,10,0],[12,3,3,10,0],[13,3,3,10,0],[12,3,4,10,0],[13,3,4,10,0],[12,3,null,10,0],[11,4,null,10,0],[12,4,null,10,0],[12,4,0,10,0],[13,4,0,10,0],[13,4,0,11,1],[12,4,1,11,0],[13,4,1,11,0],[12,4,2,11,0],[13,4,2,11,0],[12,4,3,11,0],[13,4,3,11,0],[12,4,4,11,0],[13,4,4,11,0],[12,4,null,11,0],[11,null,null,11,0],[16,null,null,11,0]],"link":"#p=dbY0xboRADEWv8uU0idaKgCXZ7CC63CAlQ2GFERoEnhWsaNDcPQI2FFHc-f3_7IVmMimTkqFPL21Q6YnpRoaax_raijYjMQmZ5S819KR-dj2kb8Po70OYMquzjBhQorIKANWZ8cFIGe-MrOYHvTDeGFdGzkgOmm2tfDcOemUkjDNjlQ6a_hZXqbZaF_vvKQyCEklh1epNRoFH45BA7g45ll3fgu6fYJ3JweOEDmW5BvvJU4mh8nXV1QXi3o1Wo1U3fY9ulmdLX2EQY4k34aWwSjH-AA"},{"cond":"i < j","passos":[[2,null,null,0,0],[9,null,null,0,0],[11,null,null,0,0],[11,0,null,0,0],[12,0,null,0,0],[12,0,0,0,0],[13,0,0,0,0],[12,0,1,0,0],[13,0,1,0,0],[13,0,1,8,1],[12,0,2,8,0],[13,0,2,8,0],[13,0,2,9,1],[12,0,3,9,0],[13,0,3,9,0],[13,0,3,15,1],[12,0,4,15,0],[13,0,4,15,0],[13,0,4,17,1],[12,0,null,17,0],[11,1,null,17,0],[12,1,null,17,0],[12,1,0,17,0],[13,1,0,17,0],[12,1,1,17,0],[13,1,1,17,0],[12,1,2,17,0],[13,1,2,17,0],[13,1,2,26,1],[12,1,3,26,0],[13,1,3,26,0],[13,1,3,30,1],[12,1,4,30,0],[13,1,4,30,0],[13,1,4,30,1],[12,1,null,30,0],[11,2,null,30,0],[12,2,null,30,0],[12,2,0,30,0],[13,2,0,30,0],[12,2,1,30,0],[13,2,1,30,0],[12,2,2,30,0],[13,2,2,30,0],[12,2,3,30,0],[13,2,3,30,0],[13,2,3,38,1],[12,2,4,38,0],[13,2,4,38,0],[13,2,4,39,1],[12,2,null,39,0],[11,3,null,39,0],[12,3,null,39,0],[12,3,0,39,0],[13,3,0,39,0],[12,3,1,39,0],[13,3,1,39,0],[12,3,2,39,0],[13,3,2,39,0],[12,3,3,39,0],[13,3,3,39,0],[12,3,4,39,0],[13,3,4,39,0],[13,3,4,44,1],[12,3,null,44,0],[11,4,null,44,0],[12,4,null,44,0],[12,4,0,44,0],[13,4,0,44,0],[12,4,1,44,0],[13,4,1,44,0],[12,4,2,44,0],[13,4,2,44,0],[12,4,3,44,0],[13,4,3,44,0],[12,4,4,44,0],[13,4,4,44,0],[12,4,null,44,0],[11,null,null,44,0],[16,null,null,44,0]],"link":"#p=dbY1BToRAEEWv8lNuNFYMMOg4jey8gUuaRUU6pAldTGDChvTdDTCyMNau3v-vaqGZTMqkZOjTSzuo9MR0JUPNfX1pRZuRmITM8pcaelA_ux7St8Pob2GYMquzjAgoUVkFgOrEeGekjDdGVvOdnhmvjAsjZyQHzbZWvhsHvTASxomxSgdNf4urVFuti_33NARBiaSwavUqo8CjcUggN4ccy65vQfdPsM7k4PGBDst-7blEqHxddXWBuNei1WjVTd-jm-XR0tcQxFjiTXgqrFKMPw"},{"cond":"i > j","passos":[[2,null,null,0,0],[9,null,null,0,0],[11,null,null,0,0],[11,0,null,0,0],[12,0,null,0,0],[12,0,0,0,0],[13,0,0,0,0],[12,0,1,0,0],[13,0,1,0,0],[12,0,2,0,0],[13,0,2,0,0],[12,0,3,0,0],[13,0,3,0,0],[12,0,4,0,0],[13,0,4,0,0],[12,0,null,0,0],[11,1,null,0,0],[12,1,null,0,0],[12,1,0,0,0],[13,1,0,0,0],[13,1,0,7,1],[12,1,1,7,0],[13,1,1,7,0],[12,1,2,7,0],[13,1,2,7,0],[12,1,3,7,0],[13,1,3,7,0],[12,1,4,7,0],[13,1,4,7,0],[12,1,null,7,0],[11,2,null,7,0],[12,2,null,7,0],[12,2,0,7,0],[13,2,0,7,0],[13,2,0,9,1],[12,2,1,9,0],[13,2,1,9,0],[13,2,1,15,1],[12,2,2,15,0],[13,2,2,15,0],[12,2,3,15,0],[13,2,3,15,0],[12,2,4,15,0],[13,2,4,15,0],[12,2,null,15,0],[11,3,null,15,0],[12,3,null,15,0],[12,3,0,15,0],[13,3,0,15,0],[13,3,0,24,1],[12,3,1,24,0],[13,3,1,24,0],[13,3,1,24,1],[12,3,2,24,0],[13,3,2,24,0],[13,3,2,27,1],[12,3,3,27,0],[13,3,3,27,0],[12,3,4,27,0],[13,3,4,27,0],[12,3,null,27,0],[11,4,null,27,0],[12,4,null,27,0],[12,4,0,27,0],[13,4,0,27,0],[13,4,0,28,1],[12,4,1,28,0],[13,4,1,28,0],[13,4,1,32,1],[12,4,2,32,0],[13,4,2,32,0],[13,4,2,40,1],[12,4,3,40,0],[13,4,3,40,0],[13,4,3,42,1],[12,4,4,42,0],[13,4,4,42,0],[12,4,null,42,0],[11,null,null,42,0],[16,null,null,42,0]],"link":"#p=dbY1BToRAEEWv8lNuNFYMMOg4TXDlDVzSLCrSIU2getJM2BDuboCRhbF29f5_VTNNZFImJUOfXtqg0hPTlQw19_WlFW0iMQmZ-S819KB-cj2kb0P0tyGMmdVJIgaUqKwCQHVivDNSxhsjq_lOz4xXxoWRM5KDZlsr342DXhgJ48RYpYOmv8VVqq3Wxf57DIOgRFJYtXqVKPBoHBLIzSHHvOtb0P0TrDM6eHygw7xfey4xVL6uurrAstcWq4tVN35HN8mjpa8wiLHEm_BUWKVl-QE"}]};
