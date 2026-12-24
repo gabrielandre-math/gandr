@@ -161,6 +161,8 @@ pub struct Retrato {
     pub destaques: Vec<(u64, Txt, Visto)>,
     /// O que o passo leu e escreveu (só na reexecução do passo a passo).
     pub usos: UsosVistos,
+    /// As classes como o código as declara (idem).
+    pub classes: Rc<crate::desenho::reconhecer::Classes>,
 }
 
 /// As casas de uma estrutura usadas pelo passo e as que já foram usadas no
@@ -207,6 +209,9 @@ pub struct UsosVistos {
     pub chaves: HashMap<u64, Marcas<Visto>>,
     /// Objetos que tiveram um campo lido ou escrito.
     pub objetos: Marcas<u64>,
+    /// Os campos de cada objeto lidos (`falso`) ou escritos (`verdadeiro`)
+    /// pelo passo.
+    pub campos: HashMap<u64, Vec<(Txt, bool)>>,
     pub apontados: Vec<Apontado>,
     /// A linha que rodou comparou um valor da estrutura.
     pub comparou: bool,

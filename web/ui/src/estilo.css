@@ -6900,11 +6900,10 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   color: var(--texto-2);
 }
 .estrutura-imagem {
-  cursor: pointer;
+  overflow: auto hidden;
+  scrollbar-width: thin;
 }
 .estrutura-imagem svg {
-  max-width: 100%;
-  height: auto;
   /* a cena traz uma margem própria; o desenho começa na linha do nome */
   margin: -14px 0 -10px -14px;
 }
@@ -6912,6 +6911,10 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   margin: 0;
   font-size: 12.5px;
   cursor: pointer;
+}
+.estrutura-campos {
+  font: 12.5px var(--mono);
+  color: var(--texto-2);
 }
 .estruturas-esperam {
   align-self: flex-start;
@@ -7115,15 +7118,48 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   color: var(--texto-2);
   cursor: pointer;
 }
-.estrutura-imagem .desenho-svg .d-nova {
+/* o que o passo fez, com as mesmas três cores das casas da grade */
+.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo).d-passada {
+  fill: var(--d-ativo-fundo);
+  stroke: var(--d-ativo-borda);
+}
+.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo).d-lida {
   fill: color-mix(in srgb, var(--d-verde) 24%, var(--d-celula));
   stroke: var(--d-verde);
-  stroke-width: 2;
+  stroke-width: 2.2;
 }
-.estrutura-imagem .desenho-svg .d-mudou {
+.estrutura-imagem .desenho-svg .d-nova,
+.estrutura-imagem .desenho-svg .d-mudou,
+.estrutura-imagem .desenho-svg .d-escrita:not(.d-linha, .d-ponta) {
   fill: color-mix(in srgb, var(--mudou-forte) 62%, var(--d-celula));
   stroke: var(--aviso);
-  stroke-width: 2;
+  stroke-width: 2.2;
+}
+.estrutura-imagem .desenho-svg :is(.d-no-vermelho, .d-no-preto):is(.d-lida, .d-passada) {
+  stroke: var(--d-verde);
+  stroke-width: 3;
+}
+.estrutura-imagem .desenho-svg .d-linha.d-lida,
+.estrutura-imagem .desenho-svg .d-linha.d-passada {
+  stroke: var(--d-verde);
+  stroke-width: 2.2;
+}
+.estrutura-imagem .desenho-svg .d-linha.d-escrita {
+  stroke: var(--aviso);
+  stroke-width: 2.2;
+}
+.desenho-svg .d-ponta:is(.d-lida, .d-passada) {
+  fill: var(--d-verde);
+}
+.desenho-svg .d-ponta.d-escrita {
+  fill: var(--aviso);
+}
+.estrutura-imagem .desenho-svg .d-rotulo {
+  /* o nome passa por cima das ligações sem se misturar com elas */
+  paint-order: stroke;
+  stroke: var(--superficie);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 .mesa-estruturas {
   flex: 0 1 auto;

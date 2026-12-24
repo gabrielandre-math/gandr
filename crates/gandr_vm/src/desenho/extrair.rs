@@ -9,8 +9,9 @@ use std::collections::HashMap;
 use gandr_diagnosticos::sem_acentos;
 use gandr_diagnosticos::visualizar::Visualizar;
 
-use super::{mapa_montao, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No};
-use crate::{Caixa, Retrato, Visto};
+use super::reconhecer::Classes;
+use super::{mapa_montao, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No, Usado};
+use crate::{Caixa, Retrato, UsosVistos, Visto};
 
 /// Máximo de itens de um vetor, nós de uma lista ou árvore e vértices de um
 /// grafo; o que passa vira um elemento de reticências.
@@ -42,108 +43,133 @@ pub fn desenhos_do_retrato(r: &Retrato) -> Vec<Desenho> {
 /// O desenho do objeto `id` do retrato (uma estrutura marcada, um vetor, uma
 /// tupla, um conjunto ou um dicionário).
 pub fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
-    let mut ctx = Ctx {
-        montao: mapa_montao(r),
-        formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
-        legenda: Vec::new(),
-        destaques: Vec::new(),
-    };
-    for (e, rotulo, v) in &r.destaques {
-        if *e != id {
-            continue;
-        }
-        // Um rótulo sem nada para destacar (nulo, vetor vazio) fica de fora,
-        // até da legenda.
-        let valores: Vec<Visto> = match v {
-            Visto::Simples { tipo, .. } if *tipo == "nulo" => Vec::new(),
-            Visto::Ref(x) => match ctx.montao.get(x) {
-                Some(Caixa::Vetor(xs)) | Some(Caixa::Conjunto(xs)) => xs.clone(),
-                _ => vec![v.clone()],
-            },
-            _ => vec![v.clone()],
-        };
-        if valores.is_empty() {
-            continue;
-        }
-        let i = match ctx.legenda.iter().position(|x| x == rotulo) {
-            Some(i) => i,
-            None => {
-                ctx.legenda.push(rotulo.clone());
-                ctx.legenda.len() - 1
-            }
-        };
-        ctx.destaques
-            .extend(valores.into_iter().map(|item| (i, item)));
-    }
-    let caixa = *ctx.montao.get(&id)?;
-    let mut inferida = false;
-    let (forma, titulo, corpo) = match caixa {
-        Caixa::Objeto { classe, .. } => {
-            let f = *ctx.formas.get(&**classe)?;
-            inferida = f.inferida;
-            let corpo = ctx.corpo_da_forma(f, caixa)?;
-            (f.forma.nome, format!("{classe} #{id}"), corpo)
-        }
-        Caixa::Vetor(xs) => {
-            let matriz = !xs.is_empty()
-                && xs.iter().all(|x| match x {
-                    Visto::Ref(i) => matches!(ctx.montao.get(i), Some(Caixa::Vetor(_))),
-                    _ => false,
-                });
-            if matriz {
-                (
-                    "matriz",
-                    format!("matriz #{id}"),
-                    Corpo::Matriz(ctx.linhas(xs)),
-                )
-            } else {
-                (
-                    "vetor",
-                    format!("vetor #{id}"),
-                    Corpo::Vetor {
-                        itens: ctx.itens_de(xs, true),
-                        indices: true,
-                    },
-                )
-            }
-        }
-        Caixa::Tupla(xs) => (
-            "tupla",
-            format!("tupla #{id}"),
-            Corpo::Vetor {
-                itens: ctx.itens_de(xs, true),
-                indices: true,
-            },
-        ),
-        Caixa::Conjunto(xs) => (
-            "conjunto",
-            format!("conjunto #{id}"),
-            Corpo::Vetor {
-                itens: ctx.itens_de(xs, false),
-                indices: false,
-            },
-        ),
-        Caixa::Dicionario(xs) => (
-            "dicionário",
-            format!("dicionário #{id}"),
-            Corpo::Tabela(ctx.pares(xs)),
-        ),
-        Caixa::Funcao(_) => return None,
-    };
-    Some(Desenho {
-        forma,
-        titulo,
-        id: Some(id),
-        inferida,
-        corpo,
-        legenda: ctx.legenda,
-    })
+    let mut ctx = Ctx::novo(r);
+    ctx.destacar(r, id);
+    ctx.desenho(id)
 }
 
-struct Ctx<'a> {
-    montao: HashMap<u64, &'a Caixa>,
-    formas: HashMap<&'a str, &'a Visualizar>,
-    legenda: Vec<Txt>,
+impl<'a> Ctx<'a> {
+    pub(super) fn novo(r: &'a Retrato) -> Ctx<'a> {
+        Ctx {
+            montao: mapa_montao(r),
+            formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
+            classes: &r.classes,
+            usos: None,
+            legenda: Vec::new(),
+            destaques: Vec::new(),
+        }
+    }
+
+    /// Troca os destaques pelos de `destacar` da estrutura `id`.
+    pub(super) fn destacar(&mut self, r: &Retrato, id: u64) {
+        self.legenda.clear();
+        self.destaques.clear();
+        for (e, rotulo, v) in &r.destaques {
+            if *e != id {
+                continue;
+            }
+            // Um rótulo sem nada para destacar (nulo, vetor vazio) fica de fora,
+            // até da legenda.
+            let valores: Vec<Visto> = match v {
+                Visto::Simples { tipo, .. } if *tipo == "nulo" => Vec::new(),
+                Visto::Ref(x) => match self.montao.get(x) {
+                    Some(Caixa::Vetor(xs)) | Some(Caixa::Conjunto(xs)) => xs.clone(),
+                    _ => vec![v.clone()],
+                },
+                _ => vec![v.clone()],
+            };
+            if valores.is_empty() {
+                continue;
+            }
+            let i = match self.legenda.iter().position(|x| x == rotulo) {
+                Some(i) => i,
+                None => {
+                    self.legenda.push(rotulo.clone());
+                    self.legenda.len() - 1
+                }
+            };
+            self.destaques
+                .extend(valores.into_iter().map(|item| (i, item)));
+        }
+    }
+
+    pub(super) fn desenho(&self, id: u64) -> Option<Desenho> {
+        let ctx = self;
+        let caixa = *ctx.montao.get(&id)?;
+        let mut inferida = false;
+        let (forma, titulo, corpo) = match caixa {
+            Caixa::Objeto { classe, .. } => {
+                let f = *ctx.formas.get(&**classe)?;
+                inferida = f.inferida;
+                let corpo = ctx.corpo_da_forma(f, caixa)?;
+                (f.forma.nome, format!("{classe} #{id}"), corpo)
+            }
+            Caixa::Vetor(xs) => {
+                let matriz = !xs.is_empty()
+                    && xs.iter().all(|x| match x {
+                        Visto::Ref(i) => matches!(ctx.montao.get(i), Some(Caixa::Vetor(_))),
+                        _ => false,
+                    });
+                if matriz {
+                    (
+                        "matriz",
+                        format!("matriz #{id}"),
+                        Corpo::Matriz(ctx.linhas(xs)),
+                    )
+                } else {
+                    (
+                        "vetor",
+                        format!("vetor #{id}"),
+                        Corpo::Vetor {
+                            itens: ctx.itens_de(xs, true),
+                            indices: true,
+                        },
+                    )
+                }
+            }
+            Caixa::Tupla(xs) => (
+                "tupla",
+                format!("tupla #{id}"),
+                Corpo::Vetor {
+                    itens: ctx.itens_de(xs, true),
+                    indices: true,
+                },
+            ),
+            Caixa::Conjunto(xs) => (
+                "conjunto",
+                format!("conjunto #{id}"),
+                Corpo::Vetor {
+                    itens: ctx.itens_de(xs, false),
+                    indices: false,
+                },
+            ),
+            Caixa::Dicionario(xs) => (
+                "dicionário",
+                format!("dicionário #{id}"),
+                Corpo::Tabela(ctx.pares(xs)),
+            ),
+            Caixa::Funcao(_) => return None,
+        };
+        Some(Desenho {
+            forma,
+            titulo,
+            id: Some(id),
+            inferida,
+            corpo,
+            legenda: ctx.legenda.clone(),
+            porque: String::new(),
+            campos: Vec::new(),
+        })
+    }
+}
+
+pub(super) struct Ctx<'a> {
+    pub(super) montao: HashMap<u64, &'a Caixa>,
+    pub(super) formas: HashMap<&'a str, &'a Visualizar>,
+    pub(super) classes: &'a Classes,
+    /// O que o passo leu e escreveu, só no painel do passo a passo.
+    pub(super) usos: Option<&'a UsosVistos>,
+    pub(super) legenda: Vec<Txt>,
     /// Valores destacados (vetores já abertos), com o índice do rótulo.
     destaques: Vec<(usize, Visto)>,
 }
@@ -159,7 +185,7 @@ fn curto(s: String) -> String {
 }
 
 /// Rótulos de vértices e de nós de árvore dispensam as aspas dos textos.
-fn sem_aspas(t: &str) -> String {
+pub(super) fn sem_aspas(t: &str) -> String {
     match t.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
         Some(x) if !x.is_empty() && !x.contains('"') => x.to_string(),
         _ => t.to_string(),
@@ -173,7 +199,7 @@ fn inteiro(v: &Visto) -> Option<i64> {
     }
 }
 
-fn reticencias(sobra: usize) -> Elemento {
+pub(super) fn reticencias(sobra: usize) -> Elemento {
     Elemento {
         texto: format!("… +{sobra}"),
         resto: true,
@@ -182,7 +208,7 @@ fn reticencias(sobra: usize) -> Elemento {
 }
 
 impl<'a> Ctx<'a> {
-    fn caixa(&self, v: &Visto) -> Option<&'a Caixa> {
+    pub(super) fn caixa(&self, v: &Visto) -> Option<&'a Caixa> {
         match v {
             Visto::Ref(id) => self.montao.get(id).copied(),
             _ => None,
@@ -190,7 +216,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// O valor em poucas letras (`3`, `"ana"`, `[1, 2]`, `Ponto #4`).
-    fn resumo(&self, v: &Visto) -> String {
+    pub(super) fn resumo(&self, v: &Visto) -> String {
         curto(self.resumo_em(v, 0))
     }
 
@@ -241,7 +267,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// Campo de um objeto pelo nome (sem diferença de acento, se o nome exato faltar).
-    fn campo(&self, c: &'a Caixa, nome: &str) -> Option<&'a Visto> {
+    pub(super) fn campo(&self, c: &'a Caixa, nome: &str) -> Option<&'a Visto> {
         let Caixa::Objeto { campos, .. } = c else {
             return None;
         };
@@ -265,7 +291,7 @@ impl<'a> Ctx<'a> {
 
     /// Nome do campo do nó para a opção: o da estrutura; se ela usa o
     /// padrão e a classe do nó tem `@visualizar(como: "nó", ...)`, o do nó.
-    fn nome_no(&self, f: &Visualizar, no: &Caixa, opcao: &str) -> Option<String> {
+    pub(super) fn nome_no(&self, f: &Visualizar, no: &Caixa, opcao: &str) -> Option<String> {
         let da_estrutura = f.campo(opcao).map(str::to_string);
         let padrao = f
             .forma
@@ -478,7 +504,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// Um nó de lista ou árvore: o texto do valor e as marcas.
-    fn elemento_no(&self, id: u64, no: &'a Caixa, valor: Option<&Visto>) -> Elemento {
+    pub(super) fn elemento_no(&self, id: u64, no: &'a Caixa, valor: Option<&Visto>) -> Elemento {
         let mut marcas = self.marcas_ref(id);
         let texto = match valor {
             Some(v) => {
@@ -543,6 +569,7 @@ impl<'a> Ctx<'a> {
             volta,
             inicio,
             fim,
+            passeio: None,
         }
     }
 
@@ -572,6 +599,7 @@ impl<'a> Ctx<'a> {
             arv.nos.push(No {
                 el: Elemento::novo(format!("↺ #{id}")),
                 filhos: Vec::new(),
+                uso_ligacao: Usado::Nao,
             });
             return indice;
         }
@@ -579,6 +607,7 @@ impl<'a> Ctx<'a> {
             arv.nos.push(No {
                 el: reticencias(1),
                 filhos: Vec::new(),
+                uso_ligacao: Usado::Nao,
             });
             return indice;
         }
@@ -587,6 +616,7 @@ impl<'a> Ctx<'a> {
             arv.nos.push(No {
                 el: Elemento::novo(format!("#{id}")),
                 filhos: Vec::new(),
+                uso_ligacao: Usado::Nao,
             });
             return indice;
         };
@@ -610,6 +640,7 @@ impl<'a> Ctx<'a> {
         arv.nos.push(No {
             el,
             filhos: Vec::new(),
+            uso_ligacao: Usado::Nao,
         });
         let nome_filhos = self.nome_no(f, no, "filhos");
         let filhos_vetor = nome_filhos
@@ -823,6 +854,7 @@ impl<'a> Ctx<'a> {
                 peso,
                 marcas: Vec::new(),
                 dupla: false,
+                uso: Usado::Nao,
             });
         }
         // Destaques de arestas: um par (u, v).

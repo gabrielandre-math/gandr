@@ -9,8 +9,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::extrair::desenho_do_objeto;
-use super::{mapa_montao, Desenho};
+use super::extrair::Ctx;
+use super::ligados::{Dona, Solto};
+use super::Desenho;
 use crate::{Caixa, Retrato, Visto};
 
 /// Campos seguidos a partir de uma variável (`loja.estoque.itens`).
@@ -55,9 +56,13 @@ pub struct Painel {
 
 /// O que desenhar do retrato.
 pub fn painel(r: &Retrato) -> Painel {
+    let mut ctx = Ctx::novo(r);
+    ctx.usos = Some(&r.usos);
     let mut m = Montador {
         r,
-        montao: mapa_montao(r),
+        ctx,
+        donas: Vec::new(),
+        soltos: Vec::new(),
         posicao: HashMap::new(),
         vistos: HashSet::new(),
         p: Painel::default(),
@@ -76,16 +81,24 @@ pub fn painel(r: &Retrato) -> Painel {
             m.visitar(v, nome, 0, true);
         }
     }
+    m.ligadas();
     let mut p = m.p;
     // sempre na mesma ordem, a de criação: o desenho não pula de lugar
     // quando uma função começa ou termina
     p.itens.sort_by_key(|i| (i.espera, i.id));
+    for i in &mut p.itens {
+        if i.nomes.len() > 1 {
+            i.nomes.retain(|n| n != "isto");
+        }
+    }
     p
 }
 
 struct Montador<'a> {
     r: &'a Retrato,
-    montao: HashMap<u64, &'a Caixa>,
+    ctx: Ctx<'a>,
+    donas: Vec<Dona>,
+    soltos: Vec<Solto>,
     /// Onde cada estrutura está em `p.itens`.
     posicao: HashMap<u64, usize>,
     vistos: HashSet<u64>,
@@ -95,7 +108,7 @@ struct Montador<'a> {
 impl<'a> Montador<'a> {
     fn caixa(&self, v: &Visto) -> Option<(u64, &'a Caixa)> {
         match v {
-            Visto::Ref(id) => self.montao.get(id).map(|c| (*id, *c)),
+            Visto::Ref(id) => self.ctx.montao.get(id).map(|c| (*id, *c)),
             _ => None,
         }
     }
@@ -130,6 +143,11 @@ impl<'a> Montador<'a> {
             return;
         }
         if !self.vistos.insert(id) {
+            if let Some(d) = self.donas.iter_mut().find(|d| d.id == id) {
+                if fundura == 0 && (d.espera || !espera) && !d.nomes.iter().any(|n| n == nome) {
+                    d.nomes.push(nome.to_string());
+                }
+            }
             return;
         }
         let grade = |forma, linhas| Conteudo::Grade(Grade { id, forma, linhas });
@@ -157,20 +175,89 @@ impl<'a> Montador<'a> {
             Caixa::Tupla(_) => self.por(id, nome, espera, grade("tupla", Vec::new())),
             Caixa::Conjunto(_) => self.por(id, nome, espera, grade("conjunto", Vec::new())),
             Caixa::Dicionario(_) => self.por(id, nome, espera, grade("dicionário", Vec::new())),
-            Caixa::Objeto { campos, .. } => {
-                if self.marcada(c) {
-                    if let Some(d) = desenho_do_objeto(self.r, id) {
+            Caixa::Objeto { classe, campos } => {
+                if self.ctx.papeis_de(id).is_some() {
+                    self.vistos.remove(&id);
+                    self.soltos.push(Solto {
+                        no: id,
+                        nome: nome.to_string(),
+                        espera,
+                    });
+                    return;
+                }
+                let entradas = self.entradas(classe, campos);
+                if !entradas.is_empty() {
+                    self.donas.push(Dona {
+                        id,
+                        nomes: vec![nome.to_string()],
+                        espera,
+                        entradas,
+                    });
+                } else if self.marcada(c) {
+                    self.ctx.destacar(self.r, id);
+                    if let Some(mut d) = self.ctx.desenho(id) {
+                        d.campos = self.ctx.campos_simples(id);
+                        if d.inferida {
+                            d.porque = "pelo nome da classe e dos campos".into();
+                        }
                         self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
                         return;
                     }
                 }
                 if fundura < FUNDURA {
                     for (campo, v) in campos {
-                        self.visitar(v, &format!("{nome}.{campo}"), fundura + 1, espera);
+                        let no = matches!(v, Visto::Ref(i) if self.ctx.papeis_de(*i).is_some());
+                        if !no {
+                            self.visitar(v, &format!("{nome}.{campo}"), fundura + 1, espera);
+                        }
                     }
                 }
             }
             Caixa::Funcao(_) => {}
+        }
+    }
+
+    /// Os campos que guardam um nó de lista, árvore ou grafo, com o nó de
+    /// agora (nenhum, enquanto a estrutura está vazia).
+    fn entradas(
+        &self,
+        classe: &str,
+        campos: &[(crate::Txt, Visto)],
+    ) -> Vec<(crate::Txt, Option<u64>)> {
+        let forma = self.ctx.formas.get(classe);
+        campos
+            .iter()
+            .filter_map(|(nome, v)| {
+                let no = match v {
+                    Visto::Ref(i) => self.ctx.papeis_de(*i).map(|_| *i),
+                    _ => None,
+                };
+                let marcado = forma.is_some_and(|f| {
+                    matches!(f.forma.nome, "lista" | "lista_dupla" | "árvore")
+                        && ["inicio", "raiz", "fim"]
+                            .iter()
+                            .any(|o| f.campo(o) == Some(&**nome))
+                        && matches!(v, Visto::Simples { tipo, .. } if *tipo == "nulo")
+                });
+                let declarado = self.r.classes.no_do_campo(classe, nome).is_some();
+                (no.is_some() || marcado || declarado).then(|| (nome.clone(), no))
+            })
+            .collect()
+    }
+
+    /// As listas, árvores e grafos feitos de objetos ligados.
+    fn ligadas(&mut self) {
+        let donas = std::mem::take(&mut self.donas);
+        let soltos = std::mem::take(&mut self.soltos);
+        for l in self.ctx.ligadas(donas, soltos) {
+            self.p.cobertas.extend(&l.cobre);
+            self.posicao.insert(l.id, self.p.itens.len());
+            self.p.itens.push(Item {
+                id: l.id,
+                nomes: l.nomes,
+                espera: l.espera,
+                conteudo: Conteudo::Cena(Box::new(l.desenho)),
+            });
         }
     }
 
