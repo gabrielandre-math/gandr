@@ -179,6 +179,8 @@ export interface Passo {
   comparou?: boolean;
   /** Os textos que a função de agora lê letra por letra. */
   letras?: TextoLido[];
+  /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
+  planos?: string[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
