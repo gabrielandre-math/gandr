@@ -3,7 +3,7 @@
 // tempo para trás, e um quadro pode ser conferido fora do navegador.
 import { cortar, VAO, type Acontecimento, type Origem } from './acontecimentos';
 import { variavel } from './rastro';
-import { novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
 
 export interface Tema {
@@ -162,7 +162,9 @@ const noMeio = (a: Ponto, b: Ponto, u: number, arco = 0): Ponto => ({ x: entre(a
 function quebrar(texto: string, tam: number, peso: number, larg: number, medir: Medir) {
   const linhas: { texto: string; w: number }[] = [];
   let atual = '';
-  for (const p of texto.split(' ')) {
+  // uma palavra que não cabe na linha (`item.titulo.minusculo()`) quebra no meio
+  const letras = Math.max(4, Math.floor(larg / Math.max(1, medir('n', tam, peso))));
+  for (const p of texto.split(' ').flatMap((q) => (medir(q, tam, peso) > larg ? (q.match(new RegExp(`.{1,${letras}}`, 'gu')) ?? []) : [q]))) {
     const t = atual ? `${atual} ${p}` : p;
     if (atual && medir(t, tam, peso) > larg) {
       linhas.push({ texto: atual, w: medir(atual, tam, peso) });
@@ -217,6 +219,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   /** A chave de uma peça, do jeito que este cenário a conhece. */
   const chaveEm = (m: Atores, k: string): string | null => {
     if (m.has(k)) return k;
+    // a variável que está escrita num vértice do grafo
+    if (k.startsWith('var:')) for (const c of m.keys()) if (c.startsWith('vertice:') && c.endsWith(`:${k.slice(4)}`)) return c;
     if (!k.startsWith('no:')) return null;
     // um objeto que o núcleo desenhou: `o7` numa das estruturas
     for (const c of m.keys()) if (c.startsWith('cena:') && c.endsWith(`:o${k.slice(3)}`)) return c;
@@ -237,10 +241,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
         const k = a && (chaveEm(g!.a, `num:${d.id}:${a.eixo}:${a.valor}`) ?? chaveEm(g!.a, `num:${a.eixo}:${a.valor}`));
         if (k) return k;
       }
-      return `var:${de.indice}`;
+      return chaveEm(g!.a, `var:${de.indice}`);
     }
     if ('peca' in de) return chaveEm(g!.a, de.peca);
-    if ('variavel' in de) return `var:${de.variavel}`;
+    if ('variavel' in de) return chaveEm(g!.a, `var:${de.variavel}`);
     if ('objeto' in de) return chaveEm(g!.a, `valor:${de.objeto}:${nome.replace(/^.*\./, '')}`) ?? chaveEm(g!.a, `no:${de.objeto}`);
     const [id, l, c] = de.casa;
     return arranjo.cenario === 'matriz' ? `casa:${id}:${l}:${c}` : (chaveEm(g!.a, `peca:${id}:${ev.de.pecas[id]?.[c] ?? c}`) ?? chaveEm(g!.a, `casa:${id}:${l}:${c}`));
@@ -662,8 +666,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   if (ev.tipo === 'escreve' && arranjo.cenario === 'geral') {
-    const s = cortar(ev.para.saida.slice(ev.de.saida.length).trim().split('\n').pop() ?? '', tela.w < 700 ? 26 : 60);
-    const T = 30;
+    const s = cortar(ev.para.saida.slice(ev.de.saida.length).trim().split('\n').pop() ?? '', tela.w < 700 ? 34 : 70);
+    const T = Math.min(30, (tela.w / projetor(cam, tela, 0).ver(mesa).s - 90) / (Math.max(1, s.length) * 0.6));
     const a = parte(u, 0.05, 0.16) * (1 - parte(u, 0.9, 1));
     const w = s.length * T * 0.6;
     if (s) {
@@ -677,7 +681,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   const tracos: Traco[] = [];
   const todos = [...at.values(), ...soltos].sort((a, b) => a.camada - b.camada || b.z - a.z);
   // quando a cena passa por baixo da faixa da conta, um fundo separa as duas
-  let faixa = g.ca.passeia || g.cb.passeia ? 0 : 1;
+  const passeia = g.ca.passeia || g.cb.passeia;
+  let faixa = passeia ? 0 : 1;
+  // até onde essa faixa e a de cima cobrem a cena
+  const daFaixa = passeia ? Math.max(0, ...todos.filter((x) => x.camada >= 80).map((x) => x.alfa)) : 0;
+  const teto = Math.max(tela.topo + 14, entre(0, proj.ver({ x: cam.x, y: mesa.y + 74, z: 0 }).y + 28, prender(daFaixa * 3)));
   for (const a of todos) {
     if (!faixa && a.camada >= 80) {
       const alfa = 0.92 * Math.max(...todos.filter((x) => x.camada >= 80).map((x) => x.alfa));
@@ -686,7 +694,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       for (let i = 0; i < 6; i++) tracos.push({ o: 'ret', x: 0, y: y + i * 4, w: tela.w, h: 4, r: 0, c: tema.fundo, a: alfa * (1 - (i + 1) / 7) });
       faixa = 1;
     }
-    if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela);
+    // quando a câmera passeia por uma cena grande, o nome que ficaria cortado na beira some
+    if (passeia && a.forma === 'texto') a.alfa *= naBeira(a, proj.ver(a), tela, teto);
+    if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela, passeia ? teto : 0);
   }
 
   // o ponto verde: onde o programa está
@@ -799,7 +809,15 @@ function contorno(ps: [number, number][]) {
   return [...meia(o), ...meia(o.reverse())];
 }
 
-function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: number, saida: Traco[], tela: Tela) {
+/** De 0 (cortado pela beira da cena) a 1 (inteiro). As peças vão até a beira; só os textos somem. */
+function naBeira(a: Ator, f: { x: number; y: number; s: number }, tela: Tela, teto: number) {
+  if (a.camada >= 80) return 1;
+  const [e, d, t, b] = espacoDe(a);
+  const folga = Math.min(f.x - e * f.s, tela.w - f.x - d * f.s, f.y - t * f.s - teto, tela.h - tela.base - 30 - f.y - b * f.s);
+  return prender((folga + 4) / 10);
+}
+
+function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: number, saida: Traco[], tela: Tela, teto = 0) {
   const f = proj.ver(a);
   // a face de cima pega luz; a de baixo fica na sombra
   const t = vies < 0 ? { ...tema, lado: misturar(tema.bloco, tema.tinta, 0.16) } : tema;
@@ -835,8 +853,9 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     // sobre verde cheio o texto escurece (verde > 1)
     const c = a.verde > 1 ? t.noVerde : misturar(misturar(t.tinta, t.fundo, a.apagado * 0.72), t.verde, Math.min(1, a.verde));
     if (a.tapa) {
-      const [w, h] = [(a.texto.length * 0.56 + 0.7) * a.tam * f.s, a.tam * 1.25 * f.s];
-      saida.push({ o: 'ret', x: f.x - w / 2, y: f.y - h / 2, w, h, r: 0, c: t.fundo, a: a.alfa });
+      const [w, h] = [(a.texto.length * (a.mono ? 0.6 : 0.52) + 0.7) * a.tam * f.s, a.tam * 1.25 * f.s];
+      const sobra = a.tam * 0.35 * f.s;
+      saida.push({ o: 'ret', x: a.anc === 'c' ? f.x - w / 2 : a.anc === 'e' ? f.x - sobra : f.x + sobra - w, y: f.y - h / 2, w, h, r: 0, c: t.fundo, a: a.alfa });
     }
     saida.push({ o: 'txt', s: a.texto, x: f.x, y: f.y + a.tam * f.s * 0.35, t: a.tam * f.s, f: a.mono ? 'm' : 'o', w: a.peso, c, a: a.alfa, al: a.anc });
     return;
@@ -880,7 +899,8 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   }
   if (a.texto) {
     const y = a.alto ? f.y - (a.h * s) / 2 + 40 * s : f.y;
-    saida.push({ o: 'txt', s: a.texto, x: f.x, y: y + a.tam * s * 0.35, t: a.tam * s, f: a.mono ? 'm' : 'o', w: a.peso, c: longe(tinta), a: a.alfa, al: 'c' });
+    const inteiro = teto ? naBeira({ ...a, forma: 'texto', anc: 'c' }, { ...f, y }, tela, teto) : 1;
+    saida.push({ o: 'txt', s: a.texto, x: f.x, y: y + a.tam * s * 0.35, t: a.tam * s, f: a.mono ? 'm' : 'o', w: a.peso, c: longe(tinta), a: a.alfa * inteiro, al: 'c' });
   }
 }
 
