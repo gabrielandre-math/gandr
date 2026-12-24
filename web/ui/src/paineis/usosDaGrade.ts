@@ -5,6 +5,7 @@
 // 3 e 1", "Trocou v[0] e v[1]".
 
 import { fraseDeChaves } from './frasesDeRede';
+import { nomeDoObjeto, varianteSemDados } from './valores';
 
 export type Valor = any;
 export type Montao = Record<string, any>;
@@ -43,7 +44,8 @@ export function resumo(v: Valor, montao: Montao, nivel = 0): string {
   if (!ehRef(v)) return v?.texto ?? 'nulo';
   const o = montao[String(v.ref)];
   if (!o) return `#${v.ref}`;
-  if (o.classe) return `${o.classe} #${v.ref}`;
+  if (o.classe) return varianteSemDados(o) ? o.classe : nomeDoObjeto(o);
+  if (o.curto) return o.curto;
   if (nivel > 1) return '…';
   const itens = (xs: Valor[]) => xs.slice(0, 6).map((x) => resumo(x, montao, nivel + 1)).join(', ') + (xs.length > 6 ? ', …' : '');
   if (o.tipo === 'vetor') return `[${itens(o.itens)}]`;

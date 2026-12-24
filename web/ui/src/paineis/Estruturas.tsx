@@ -4,9 +4,11 @@
 // Teste de mesa usam.
 import { useEffect, useRef, useState } from 'react';
 import { CenaAnimada } from './CenaAnimada';
+import { partesDaColecao } from './Colecoes';
 import { Grade, descricao } from './Grade';
 import { DE_NOS, fraseDaCena } from './frasesDaCena';
 import { fraseDeRede } from './frasesDeRede';
+import { DE_CARTOES } from './frasesDosCartoes';
 import { fraseDoPasso, type DesenhoDeGrade, type Montao } from './usosDaGrade';
 
 /** `v e notas`: os nomes que dão na mesma estrutura. */
@@ -44,6 +46,22 @@ function EstruturaDeGrade({ d, antes, montao, montaoAntes, comparou, passo }: { 
   );
 }
 
+/** O que a página desenha sem ser grade: tabela de objetos, texto letra por letra, valores da biblioteca. */
+function EstruturaDeColecao({ d, antes, montao, montaoAntes, comparou, passo }: { d: any; antes: any | null; montao: Montao; montaoAntes: Montao | null; comparou: boolean; passo: number }) {
+  const partes = partesDaColecao(d, montao, montaoAntes, antes, comparou, passo);
+  if (!partes) return null;
+  return (
+    <figure className="estrutura" data-desenho={d.id} data-forma={d.forma}>
+      <figcaption>
+        <Nome nomes={d.nomes} titulo={d.forma} />
+        <span className="estrutura-forma">{partes.descricao}</span>
+        {partes.frase && <span className="estrutura-passo">{partes.frase}</span>}
+      </figcaption>
+      {partes.corpo}
+    </figure>
+  );
+}
+
 /** O nome de cada forma, como o aluno fala. */
 const FORMAS: Record<string, string> = { lista_dupla: 'lista dupla', fila_circular: 'fila circular', tabela_hash: 'tabela hash', 'união_busca': 'união e busca', floresta: 'floresta' };
 
@@ -58,8 +76,8 @@ function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | nu
       <figcaption>
         <Nome nomes={d.nomes} titulo={classe || forma} />
         <span className="estrutura-forma" title={d.inferida ? 'O editor descobriu a forma sozinho. Para escolher outra, marque a classe com @visualizar.' : undefined}>
-          {d.nomes?.length && classe && classe.toLowerCase() !== forma ? `${classe}, ` : ''}
-          {[forma, d.porque].filter(Boolean).join(', ').replace(/`/g, '')}
+          {d.nomes?.length && classe && classe.toLowerCase() !== forma ? `${classe}${classe.startsWith(`${forma} `) ? '' : ', '}` : ''}
+          {[classe.startsWith(`${forma} `) ? '' : forma, d.porque].filter(Boolean).join(', ').replace(/`/g, '')}
         </span>
         {(d.campos || []).slice(0, 4).map(([nome, valor]: [string, string]) => (
           <span key={nome} className="estrutura-campos">{`${nome} = ${valor}`}</span>
@@ -70,7 +88,7 @@ function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | nu
         <pre className="estrutura-texto">{d.texto || ''}</pre>
       ) : (
         <div className="estrutura-imagem" ref={area}>
-          <CenaAnimada cena={d.cena || {}} antes={antes?.cena} deNos={DE_NOS.has(d.forma)} ligasNovas={d.forma === 'grafo'} titulo={`${d.titulo}: ${d.texto || ''}`} />
+          <CenaAnimada cena={d.cena || {}} antes={antes?.cena} deNos={DE_NOS.has(d.forma) || DE_CARTOES.has(d.forma)} ligasNovas={d.forma === 'grafo'} titulo={`${d.titulo}: ${d.texto || ''}`} />
         </div>
       )}
     </figure>
@@ -95,7 +113,7 @@ function usePecaVisivel(d: any) {
 
 /** O que cada cor diz, só com as que aparecem neste passo. */
 function Legenda({ desenhos }: { desenhos: any[] }) {
-  const tem = (qual: 'lidas' | 'escritas' | 'passadas') => desenhos.some((d) => d.marcas?.[qual]?.length || (qual === 'lidas' && d.marcas?.linhas?.length) || d.cena?.pecas?.some((p: any) => p.uso === qual.slice(0, -1)));
+  const tem = (qual: 'lidas' | 'escritas' | 'passadas') => desenhos.some((d) => d.marcas?.[qual]?.length || (qual === 'lidas' && d.marcas?.linhas?.length) || d.tabela?.celulas?.some((c: [number, number, boolean]) => c[2] === (qual === 'escritas') && qual !== 'passadas') || d.cena?.pecas?.some((p: any) => p.uso === qual.slice(0, -1)));
   const itens = [
     tem('lidas') && ['lida', 'em uso agora'],
     tem('escritas') && ['escrita', 'mudou agora'],
@@ -123,6 +141,7 @@ export function Estruturas({ p, ant, id, titulo = 'Estruturas' }: { p: any; ant:
   const daqui = todos.filter((d) => !d.espera);
   const esperam = todos.filter((d) => d.espera);
   const desenhar = (d: any) => {
+    if (d.tabela || d.letras || d.nativo) return <EstruturaDeColecao key={d.id} d={d} antes={antes.get(d.id) ?? null} montao={montao} montaoAntes={ant?.montao ?? null} comparou={!!p.comparou} passo={p.passo ?? 0} />;
     if (d.grade) return <EstruturaDeGrade key={d.id} d={d} antes={antes.get(d.id) ?? null} montao={montao} montaoAntes={ant?.montao ?? null} comparou={!!p.comparou} passo={p.passo ?? 0} />;
     const velho = antes.get(d.id) ?? null;
     return <EstruturaDeCena key={d.id} d={d} antes={velho} criada={!!ant && !velho} p={p} ant={ant} />;

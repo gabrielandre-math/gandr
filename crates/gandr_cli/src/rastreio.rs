@@ -133,6 +133,7 @@ pub fn rastrear(p: &Projeto, entrada: &str, opcoes: &OpcoesRastreio) -> Rastro {
     let mut vm = nova_vm(Box::new(captura));
     vm.limite_passos = opcoes.limite_instrucoes;
     vm.nomes_globais = p.nomes_globais.clone();
+    crate::usos::ligar_vistas(&mut vm, p);
     vm.observador = Some(Box::new(Gravador {
         dados: dados.clone(),
         saida: saida.clone(),
@@ -222,6 +223,7 @@ fn texto_de(v: &Visto, montao: &HashMap<u64, &Caixa>, nivel: usize) -> String {
                 ),
                 Caixa::Objeto { classe, .. } => format!("objeto {classe} #{id}"),
                 Caixa::Funcao(n) => format!("função {n}"),
+                Caixa::Nativo(n) => n.curto(),
             }
         }
     }
@@ -405,6 +407,7 @@ fn caixa_json(c: &Caixa) -> Json {
                 .com("campos", cs)
         }
         Caixa::Funcao(n) => Json::objeto().com("tipo", "funcao").com("nome", &**n),
+        Caixa::Nativo(n) => Json::objeto().com("tipo", n.tipo).com("curto", n.curto()),
     }
 }
 

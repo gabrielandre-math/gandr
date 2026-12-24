@@ -61,6 +61,7 @@ fn centralizar(s: &str, w: usize) -> String {
 pub fn desenhar(d: &Desenho) -> String {
     let mut s = match &d.corpo {
         Corpo::Vetor { itens, indices } => vetor(itens, *indices, "vazio"),
+        Corpo::Cartoes(c) => c.em_texto(),
         Corpo::Pilha(itens) => match itens.split_first() {
             // o lugar embaixo da primeira casa, onde o topo em -1 aponta
             Some((e, casas)) if e.livre && !e.resto && e.indice.is_none() => pilha(casas),

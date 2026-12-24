@@ -3,15 +3,17 @@
 //! passo em que a estrutura muda, ou por chamada de `desenhar`).
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
 use gandr_vm::desenho::cena::{self, Cena, Peca};
-use gandr_vm::desenho::painel::{self, Conteudo, Grade};
+use gandr_vm::desenho::painel::{self, Conteudo, Grade, Tabela};
 use gandr_vm::desenho::{self, CorNo, Desenho};
+use gandr_vm::nativo::Vista;
 use gandr_vm::{
-    Caixa, Captura, Controle, ErroExec, Marcas, Numeracao, Observador, Retrato, Txt, Visto, Vm,
+    Caixa, Captura, Controle, ErroExec, Marcas, NativoVisto, Numeracao, Observador, Retrato, Txt,
+    Visto, Vm,
 };
 
 use crate::json::Json;
@@ -195,6 +197,104 @@ fn trechos(xs: &[usize], linha: Option<usize>, saida: &mut Vec<Json>) {
             linha.map(Json::from).into_iter().chain(par).collect(),
         ));
         i += 1;
+    }
+}
+
+/// As marcas de uma sequência só, em trechos `[de, até]`.
+fn marcas_json(m: &Marcas<usize>) -> Json {
+    let lista = |xs: &[usize]| {
+        let mut v = Vec::new();
+        trechos(xs, None, &mut v);
+        Json::Lista(v)
+    };
+    Json::objeto()
+        .com("lidas", lista(&m.lidas))
+        .com("escritas", lista(&m.escritas))
+        .com("passadas", lista(&m.passadas))
+        .com("linhas", Json::Lista(Vec::new()))
+}
+
+/// Uma tabela de objetos: os campos que viram coluna, o número do objeto de
+/// cada linha, as células que o passo usou (`[linha, coluna, escrita]`) e as
+/// variáveis que apontam para uma linha.
+fn tabela_json(r: &Retrato, t: &Tabela) -> Json {
+    let textos = |xs: &[Txt]| Json::Lista(xs.iter().map(|x| Json::from(&**x)).collect());
+    let mut celulas = Vec::new();
+    let mut usadas = BTreeSet::new();
+    for (i, id) in t.linhas.iter().enumerate() {
+        let Some(id) = id else { continue };
+        let mut por = |coluna: Option<usize>, escrita: bool| {
+            usadas.insert(i);
+            if let Some(j) = coluna {
+                celulas.push(Json::Lista(vec![
+                    Json::from(i),
+                    Json::from(j),
+                    Json::from(escrita),
+                ]));
+            }
+        };
+        let de = |nome: &str| t.colunas.iter().position(|c| **c == *nome);
+        for (campo, escrita) in r.usos.campos.get(id).into_iter().flatten() {
+            por(de(campo), *escrita);
+        }
+        if let Some(m) = r.usos.chaves.get(id) {
+            for (ks, escrita) in [(&m.lidas, false), (&m.escritas, true)] {
+                for k in ks {
+                    if let Visto::Simples { texto, .. } = k {
+                        por(de(texto.trim_matches('"')), escrita);
+                    }
+                }
+            }
+        }
+    }
+    let linhas: Vec<Json> = t.linhas.iter().map(|l| Json::from(*l)).collect();
+    let nomes = t.nomes.iter().map(|(n, i)| {
+        Json::objeto()
+            .com("nome", &**n)
+            .com("eixo", 0usize)
+            .com("valor", *i)
+    });
+    Json::objeto()
+        .com("classe", t.classe.as_str())
+        .com("registro", r.classes.eh_registro(&t.classe))
+        .com("colunas", textos(&t.colunas))
+        .com("faltam", t.faltam)
+        .com("linhas", Json::Lista(linhas))
+        .com("celulas", Json::Lista(celulas))
+        .com("nomes", Json::Lista(nomes.collect()))
+}
+
+/// Um valor da biblioteca para a página desenhar.
+fn nativo_json(n: &NativoVisto) -> Json {
+    let lista = |xs: &[String]| Json::Lista(xs.iter().map(|x| Json::from(x.as_str())).collect());
+    let j = Json::objeto().com("tipo", n.tipo).com("curto", n.curto());
+    match &n.vista {
+        Vista::Campos(_) => j,
+        Vista::Tabela {
+            colunas,
+            linhas,
+            total_linhas,
+            total_colunas,
+        } => j
+            .com("colunas", lista(colunas))
+            .com(
+                "linhas",
+                Json::Lista(linhas.iter().map(|l| lista(l)).collect()),
+            )
+            .com("totalLinhas", *total_linhas)
+            .com("totalColunas", *total_colunas),
+        Vista::Valores { nome, itens, total } => j
+            .com("nome", nome.as_str())
+            .com("itens", lista(itens))
+            .com("total", *total),
+        Vista::Imagem {
+            endereco,
+            largura,
+            altura,
+        } => j
+            .com("imagem", endereco.as_str())
+            .com("largura", *largura)
+            .com("altura", *altura),
     }
 }
 
@@ -476,6 +576,43 @@ pub fn painel_json(r: &Retrato) -> (Json, Json) {
                     }
                     j
                 }
+                Conteudo::Tabela(t) => {
+                    let g = Grade {
+                        id: t.id,
+                        forma: t.forma,
+                        linhas: Vec::new(),
+                        rede: None,
+                        rotulos: Vec::new(),
+                    };
+                    Json::objeto()
+                        .com("id", t.id)
+                        .com("forma", t.forma)
+                        .com("grade", Json::Lista(Vec::new()))
+                        .com("marcas", marcas_da_grade(r, &g))
+                        .com("apontados", apontados_da_grade(r, &g))
+                        .com("tabela", tabela_json(r, t))
+                }
+                Conteudo::Texto(k) => {
+                    let t = &r.usos.textos[*k];
+                    let letras = t.letras.iter().map(|l| Json::from(l.as_str()));
+                    let apontados = t.apontados.iter().map(|(n, v)| {
+                        Json::objeto()
+                            .com("nome", &**n)
+                            .com("eixo", 0usize)
+                            .com("valor", *v)
+                    });
+                    Json::objeto()
+                        .com("id", i.id)
+                        .com("forma", "texto")
+                        .com("grade", Json::Lista(Vec::new()))
+                        .com("letras", Json::Lista(letras.collect()))
+                        .com("marcas", marcas_json(&t.marcas))
+                        .com("apontados", Json::Lista(apontados.collect()))
+                }
+                Conteudo::Nativo(n) => Json::objeto()
+                    .com("id", i.id)
+                    .com("forma", n.tipo)
+                    .com("nativo", nativo_json(n)),
             };
             j.inserir(
                 "nomes",

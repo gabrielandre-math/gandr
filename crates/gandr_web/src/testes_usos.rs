@@ -248,3 +248,102 @@ escreva(\"fim\");
     let ultima = ps.iter().rfind(|p| linha(p) == 5).unwrap();
     assert_eq!(marcas(ultima, "v", "passadas"), "[[3,3],[5,5]]");
 }
+
+#[test]
+fn texto_percorrido_acende_a_letra_em_uso() {
+    let ps = passos(
+        "funcao palindromo(t: texto): logico {
+    var i = 0;
+    var j = t.tamanho() - 1;
+    enquanto i < j {
+        se t[i] != t[j] { retorna falso; }
+        i += 1;
+        j -= 1;
+    }
+    retorna verdadeiro;
+}
+escreva(palindromo(\"arara\"));
+var nome = \"Ana\";
+para letra em nome { escreva(letra); }
+",
+    );
+    // depois da primeira comparação, as duas pontas
+    let p = ps
+        .iter()
+        .find(|p| marcas(p, "t", "lidas") == "[[0,0],[4,4]]")
+        .expect("as duas pontas acendem");
+    assert_eq!(indices(p, "t"), "i=0 j=4");
+    // `para letra em nome`: uma letra por volta, e as que já passaram
+    let p = ps
+        .iter()
+        .rfind(|p| marcas(p, "nome", "passadas") == "[[0,1]]")
+        .expect("as letras já lidas continuam marcadas");
+    assert_eq!(marcas(p, "nome", "lidas"), "[]");
+    // parado, o nome é um valor só
+    assert!(ps.iter().any(|p| linha(p) == 11 && de(p, "nome").is_none()));
+}
+
+#[test]
+fn vetor_de_objetos_vira_tabela_com_a_celula_em_uso() {
+    let ps = passos(
+        "#nivel poo
+classe Aluno {
+    nome: texto;
+    nota: inteiro;
+    construtor(nome: texto, nota: inteiro) { isto.nome = nome; isto.nota = nota; }
+}
+var turma = [novo Aluno(\"Ana\", 7), novo Aluno(\"Bia\", 9)];
+turma[1].nota = 10;
+escreva(turma[0].nome);
+",
+    );
+    let celulas = |p: &Json| {
+        de(p, "turma")
+            .and_then(|d| d.obter("tabela"))
+            .and_then(|t| t.obter("celulas"))
+            .map(|c| c.escrever())
+            .unwrap_or_default()
+    };
+    let p = ps.iter().find(|p| celulas(p) == "[[1,1,true]]");
+    assert!(
+        p.is_some(),
+        "a célula escrita: {:?}",
+        ps.iter().map(celulas).collect::<Vec<_>>()
+    );
+    // cada objeto aparece uma vez: a tabela cobre todos
+    assert_eq!(lista(p.unwrap(), "desenhos").len(), 1);
+}
+
+#[test]
+fn objetos_em_ciclo_dao_um_cartao_cada() {
+    let ps = passos(
+        "#nivel poo
+classe Pessoa { nome: texto; idade: inteiro = 1; amiga: Pessoa? = nulo; construtor(n: texto) { isto.nome = n; } }
+var ana = novo Pessoa(\"Ana\");
+var bia = novo Pessoa(\"Bia\");
+var tambem = ana;
+ana.amiga = bia;
+bia.amiga = ana;
+escreva(tambem.nome);
+",
+    );
+    let fim = ps.last().unwrap();
+    assert_eq!(lista(fim, "desenhos").len(), 1);
+    let cena = lista(fim, "desenhos")[0].obter("cena").unwrap();
+    let com = |fim: &str| {
+        lista(cena, "pecas")
+            .iter()
+            .filter(|p| {
+                p.obter("chave")
+                    .and_then(Json::texto)
+                    .is_some_and(|c| c.ends_with(fim))
+            })
+            .count()
+    };
+    assert_eq!(com(".titulo"), 2);
+    // os dois nomes de Ana estão no mesmo cartão
+    assert_eq!(
+        (com("nome:ana"), com("nome:tambem"), com("nome:bia")),
+        (1, 1, 1)
+    );
+}

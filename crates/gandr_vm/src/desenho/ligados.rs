@@ -16,8 +16,6 @@ use super::reconhecer::{forma_dos_nos, papeis, FormaDosNos, Liga, Papeis, TipoCa
 use super::{Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No, NoDeLista, Passeio, Seta, Usado};
 use crate::{Caixa, Txt, Visto};
 
-/// Vértices de um grafo desenhados de uma vez.
-pub const MAXIMO_NOS: usize = 300;
 /// Nós de lista e de árvore que cabem inteiros no desenho; acima disso, só o
 /// começo, o fim e a volta dos que o passo usa.
 const MAXIMO_LISTA: usize = 40;
@@ -150,7 +148,7 @@ impl<'a> Ctx<'a> {
         if igual_para_todos {
             da_classe.papeis = Some(p.clone());
         }
-        p.eh_no().then_some(p)
+        (p.eh_no() && !p.eh_ficha(campos.len())).then_some(p)
     }
 
     /// As ligações do nó, na ordem dos campos, só para nós que existem.
@@ -234,7 +232,7 @@ impl<'a> Ctx<'a> {
         let mut el = self.elemento_no(id, no, valor);
         if valor.is_none() {
             if let Caixa::Objeto { classe, .. } = no {
-                el.texto = classe.to_string();
+                el.texto = self.nome_no_no(id, classe);
             }
         }
         if !g.lista {
