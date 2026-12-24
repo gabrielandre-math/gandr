@@ -567,7 +567,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const a = pegar('#arvore');
   assistir(a.sec, a.el, 'arvore', { quando: a.quando(0.1, 0.15), comeca: (e) => e.tipo !== 'nasce', margens: (w, h) => (estreita() ? entreOsTextos(a.el) : { topo: h * 0.08, base: h * 0.3 }), aumento: (w) => (estreita() ? 1 : w / 1250) });
   const g = pegar('#grafo');
-  assistir(g.sec, g.el, 'grafo', { quando: g.quando(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, dizer: (f) => f.replace(/^fila: entrou (.+)\.$/, '$1 entra na fila.').replace(/^fila: saiu (.+)\.$/, '$1 sai da fila.').replace(/^vizinho pega o próximo valor: (.+)\.$/, 'O próximo vizinho é $1.').replace(/^lugar começa em (.+)\.$/, 'Agora o lugar é $1.').replace('coisa em fila', 'coisa na fila'), margens: (w, h) => (estreita() ? { topo: 8, base: 8 } : { topo: -0.27 * h, base: -0.12 * h }), aumento: (w) => w / (estreita() ? 600 : 1150) });
+  assistir(g.sec, g.el, 'grafo', { quando: g.quando(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, dizer: (f) => f.replace(/^fila: entrou (.+)\.$/, '$1 entra na fila.').replace(/^fila: saiu (.+)\.$/, '$1 sai da fila.').replace(/^vizinho pega o próximo valor: (.+)\.$/, 'O próximo vizinho é $1.').replace(/^lugar começa em (.+)\.$/, 'Agora o lugar é $1.').replace('coisa em fila', 'coisa na fila'), margens: (w, h) => (estreita() ? { topo: -0.14 * h, base: -0.04 * h } : { topo: -0.27 * h, base: -0.12 * h }), aumento: (w) => w / (estreita() ? 600 : 1150) });
 }
 
 /* ================================================================ sua vez */
@@ -582,7 +582,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     folha.innerHTML = emLinhas(area.value);
     // um cursor piscando no primeiro número mostra que dá para mexer
     if (original()) $$('.l', folha).find((l) => /^var /.test(l.textContent) && $('.n', l))?.querySelector('.n').classList.add('mexa');
-    ligar();
+    ligar(); beiras();
     canvas.classList.toggle('apagada', !original());
   }
   // o link leva para o editor o que estiver escrito aqui
@@ -596,6 +596,11 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
       if (eu === pedido) abrir.href = `${EDITOR_WEB}#${f}`;
     } catch { compartilhar = null; }
   }
+  // o código que não cabe esmaece no lado para onde ainda dá para rolar
+  function beiras() {
+    area.parentNode.classList.toggle('mais-lado', area.scrollLeft + area.clientWidth < area.scrollWidth - 4);
+    area.parentNode.classList.toggle('mais-baixo', area.scrollTop + area.clientHeight < area.scrollHeight - 4);
+  }
   function errar(texto) {
     aviso.textContent = texto;
     aviso.classList.toggle('erro', !!texto);
@@ -604,12 +609,12 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   }
   function mostrar() {
     const eu = ++vez, e = EXEMPLOS[atual];
-    Promise.all([pegarMotor(), pegarGravacao(e.arq)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: 'escuro', cores: { fundo: '#161614' }, parado: calmo, aumento: (w, h) => Math.min(1.2, Math.max(0.8, h / 460)), margens: (w, h) => ({ topo: h * 0.06, base: h * 0.06 }) })).then((c) => {
+    Promise.all([pegarMotor(), pegarGravacao(e.arq)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: 'escuro', cores: { fundo: '#161614' }, parado: calmo, aumento: (w, h) => Math.min(1.2, Math.max(0.8, h / 460)), margens: (w, h) => (estreita() ? { topo: h * -0.13, base: h * -0.04 } : { topo: h * 0.06, base: h * 0.06 }) })).then((c) => {
       if (eu !== vez) return;
       const evs = c.acontecimentos;
       total = 0; inicios = evs.map((x) => { const i = total; total += x.dura; return i; });
       // a volta começa com a cena já montada
-      const de = Math.max(0, e.arq === 'grafo' ? evs.findIndex((x) => x.linha >= 11) : evs.findIndex((x) => !['cria', 'nasce'].includes(x.tipo)));
+      const de = Math.max(0, e.arq === 'grafo' ? evs.findIndex((x) => x.linha >= 11) : e.arq === 'pilha' ? evs.findIndex((x) => x.linha >= 8) : evs.findIndex((x) => !['cria', 'nasce'].includes(x.tipo)));
       cena = c; cena.de = inicios[de]; t = calmo ? total * 0.55 : cena.de; ult = '';
     }).catch(() => { cena = null; });
   }
@@ -621,8 +626,12 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     errar(''); pintarCodigo();
     if (cena || vez) mostrar();
   }
-  nomes.addEventListener('change', (e) => escolher(+e.target.value));
-  area.addEventListener('scroll', () => { folha.scrollTop = area.scrollTop; folha.scrollLeft = area.scrollLeft; });
+  nomes.addEventListener('change', (e) => {
+    escolher(+e.target.value);
+    const r = e.target.parentNode;
+    nomes.scrollTo({ left: r.offsetLeft - (nomes.clientWidth - r.offsetWidth) / 2, behavior: calmo ? 'auto' : 'smooth' });
+  });
+  area.addEventListener('scroll', () => { folha.scrollTop = area.scrollTop; folha.scrollLeft = area.scrollLeft; beiras(); });
   area.addEventListener('input', () => {
     errar(''); pintarCodigo();
     // quem mexe no código vai precisar do Gandr inteiro: ele já começa a baixar
@@ -679,7 +688,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const x = Math.min(t, total - 1), i = Math.max(0, inicios.findLastIndex((v) => v <= x)), u = Math.min(1, (x - inicios[i]) / cena.acontecimentos[i].dura), chave = `${i} ${u.toFixed(4)} ${rato.x.toFixed(3)} ${rato.y.toFixed(3)}`;
     if (chave !== ult) { ult = chave; cena.mostrar(i, u, [rato.x * 0.5, rato.y * 0.5]); }
   });
-  ScrollTrigger.addEventListener('refresh', () => { cena?.medir(); ult = ''; });
+  ScrollTrigger.addEventListener('refresh', () => { cena?.medir(); ult = ''; beiras(); });
   // o ponto verde é o ícone do botão
   alvos.sua = () => { const r = $('i', botao).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width, cor: VERDE_ESCURO }; };
   escolher(atual);
