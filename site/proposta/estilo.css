@@ -88,15 +88,15 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .heroi-nota { font-size: max(15px, calc(var(--mw) * 0.02)); color: var(--f2); }
 .legenda { font-weight: 620; font-size: calc(var(--mw) * 0.049); line-height: 1.1; letter-spacing: -0.032em; text-wrap: balance; opacity: 0; }
 .legenda-ganho { gap: 0.9em; font-size: calc(var(--mw) * 0.034); font-weight: 480; line-height: 1.24; letter-spacing: -0.022em; } .legenda-ganho p { max-width: 27em; } .legenda-ganho b { font-weight: 680; }
-.sobra { position: absolute; inset: 350px 0 0; background: linear-gradient(transparent, rgba(15, 20, 25, 0.94) 110px); opacity: 0; }
+.sobra { position: absolute; inset: 452px 0 0; background: linear-gradient(transparent, rgba(15, 20, 25, 0.94) 80px); opacity: 0; }
 
 /* ---------------------------------------------------- a tomada: editor */
 .tela { position: absolute; z-index: 2; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 .tela img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tela .tela-10, .tela .tela-noite, .cursor { visibility: hidden; } .em-casa :is(.tela-10, .tela-noite, .cursor) { visibility: visible; } .em-casa :is(.ed, .lugar, .trecho, .trocar) { display: none !important; }
+.tela .tela-saida, .tela .tela-noite, .cursor { visibility: hidden; } .em-casa :is(.tela-saida, .tela-noite, .cursor) { visibility: visible; } .em-casa :is(.ed, .lugar, .trecho, .trocar) { display: none !important; }
 .nitida { position: absolute; inset: 0; }
 .carrega { position: absolute; inset: 0; background: #11161a; opacity: 0; }
-.cursor { position: absolute; left: 437px; top: 325px; width: 2px; height: 18px; background: #f4f2ee; animation: pisca 1.06s steps(2, jump-none) infinite; }
+.cursor { position: absolute; left: 293px; top: 429px; width: 2px; height: 18px; background: #f4f2ee; animation: pisca 1.06s steps(2, jump-none) infinite; }
 @keyframes pisca { to { opacity: 0; } }
 .falas, .lembra { z-index: 5; }
 

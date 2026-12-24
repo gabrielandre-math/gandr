@@ -8,7 +8,7 @@ Página nova, ainda não publicada. A atual, em `site/`, continua como está. Ab
 - `trechos/`: os programas mostrados. `node gerar-dados.mjs` roda tudo no Gandr, grava `dados.js` (passos, saídas e diagrama) e para se `programas.js` não bater com os arquivos. `Media.java` foi compilado e dá a mesma saída; `Media.cs` não foi compilado aqui.
 - `telas/editor-diagonal-*.webp`: o editor de verdade em 1200 por 675, escuro, com `trechos/diagonal.gandr` no passo a passo e a aba Memória aberta. O código, a matriz e os números do passo foram apagados da captura, e a página põe tudo no mesmo lugar (as medidas estão em `EDITOR`, em `cenas.js`, e em `.ed`, em `estilo.css`).
 - `dados.js`, parte `diagonal`: os passos do `gandr rastrear` para as quatro condições. O gerador para se a soma, as casas ou a frase não baterem com o que o Gandr respondeu.
-- `telas/editor-10-*.webp`: o editor em 1920 por 1080 com `maior.gandr` já executado, que é o programa do vídeo do quarto. Só aparece na volta ao quarto.
+- `telas/editor-saida-*.webp`: o editor em 1920 por 1080 com `trechos/diagonal.gandr` já executado, a mesma tela do vídeo do quarto. Só aparece na volta ao quarto.
 - `uso/` e `uso.js`: o editor de verdade em uso, gravado quadro a quadro no computador (`d-`) e no celular (`c-`): o passo a passo de `aluno.gandr`, um teste de mesa preenchido com um erro e corrigido, e um método novo que entra no diagrama. A rolagem passa os quadros, e `uso.js` guarda onde está a linha, a caixa ou o botão em uso. Só é baixado quando a cena está chegando.
 - Os textos do quarto ficam na parte vazia da tela do monitor. `medir`, na tomada, calcula o lugar (`--mx`, `--my`, `--mw`, `--mh`).
 - `gerar-logo.py`: faz `logo.js` e os SVGs da logo a partir da Onest.
