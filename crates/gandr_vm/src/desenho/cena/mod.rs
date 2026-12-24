@@ -15,8 +15,9 @@ use grafos::*;
 use lineares::*;
 use tabelas::*;
 
-use super::disposicao::{camadas, circulo, dispor_arvore};
-use super::{cor, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, Passeio, Usado};
+use super::disposicao::{camadas, circulo, dispor_arvore, dispor_com_folga};
+use super::{cor, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, Passeio, Seta, Usado};
+use crate::Txt;
 
 // Cores do SVG solto (arquivo, `desenhar(v, formato: "svg")`), as do tema
 // claro. Cada peça leva também uma classe (`d-caixa`, `d-ativo`...): no editor
@@ -96,6 +97,8 @@ pub enum Peca {
         texto: String,
         marcas: Vec<usize>,
         cor: Option<CorNo>,
+        /// Tracejado: um nó que já aparece em outra parte do desenho.
+        livre: bool,
     },
     /// Linha por pontos; `seta` põe a ponta no fim e `seta_inicio` no começo.
     Linha {
@@ -140,6 +143,9 @@ pub struct Cena {
     pub usos: Vec<Usado>,
     /// Que variável ou campo aponta para que peça: o nome e a chave dela.
     pub nomes: Vec<(String, String)>,
+    /// As chaves dos nós que fazem parte da lista ou da árvore; os outros
+    /// ainda não entraram ou já saíram.
+    pub ordem: Vec<String>,
     /// Rótulos de destaque com a cor de cada um.
     pub legenda: Vec<(String, &'static str)>,
 }
@@ -181,6 +187,7 @@ struct Montagem {
     chaves: Vec<String>,
     usos: Vec<Usado>,
     nomes: Vec<(String, String)>,
+    ordem: Vec<String>,
     /// A chave da próxima peça (vazia: uma chave pela posição na lista).
     chave: String,
     /// O uso da próxima peça.
@@ -291,6 +298,7 @@ impl Montagem {
             texto: el.texto.clone(),
             marcas: el.marcas.clone(),
             cor: el.cor,
+            livre: el.livre,
         });
     }
 
@@ -356,8 +364,13 @@ pub fn montar(d: &Desenho) -> Cena {
         Corpo::Vetor { itens, indices } => {
             vetor(&mut m, x, y, itens, &chaves_de("", itens), *indices, "");
         }
+        Corpo::Pilha(itens) if itens.iter().any(do_passo) => pilha_do_passo(&mut m, x, y, itens),
         Corpo::Pilha(itens) => pilha(&mut m, x, y, itens),
+        Corpo::Fila { itens, .. } if itens.iter().any(do_passo) => {
+            fila_do_passo(&mut m, x, y, itens);
+        }
         Corpo::Fila { itens, deque } => fila(&mut m, x, y, itens, *deque),
+        Corpo::Lugares { itens, circular } => lugares(&mut m, x, y, itens, *circular),
         Corpo::FilaCircular {
             itens,
             inicio,
@@ -371,12 +384,18 @@ pub fn montar(d: &Desenho) -> Cena {
             fim,
             passeio,
         } => match passeio {
-            Some(p) => lista_do_passo(&mut m, x, y, nos, *dupla, *volta, p),
+            Some(p) => lista_do_passo(&mut m, x, y, *dupla, p),
             None => lista(&mut m, x, y, nos, *dupla, *volta, inicio, fim.as_ref()),
         },
         Corpo::Arvore(a) => {
             let chaves = chaves_de("a", a.nos.iter().map(|n| &n.el));
             arvore(&mut m, x, y, a, &chaves, "árvore vazia");
+        }
+        Corpo::Heap(itens) if itens.iter().any(do_passo) => {
+            let a = Arvore::de_heap(itens);
+            let chaves = chaves_de("h", a.nos.iter().map(|n| &n.el));
+            let h = arvore(&mut m, x, y, &a, &chaves, "heap vazio");
+            vetor_do_heap(&mut m, x, y + h, itens);
         }
         Corpo::Heap(itens) => {
             let chaves = chaves_de("h", itens);
@@ -437,8 +456,14 @@ pub fn montar(d: &Desenho) -> Cena {
         chaves,
         usos: m.usos,
         nomes: m.nomes,
+        ordem: m.ordem,
         legenda,
     }
+}
+
+/// O item veio do painel do passo a passo, com a posição ou os nomes dele?
+fn do_passo(e: &Elemento) -> bool {
+    e.indice.is_some() || !e.nomes.is_empty() || e.livre
 }
 
 /// As chaves dos elementos pela ordem em que aparecem (veja [`Ocorrencias`]).
@@ -681,6 +706,7 @@ impl Cena {
                     texto,
                     marcas,
                     cor: c,
+                    ..
                 } => {
                     let destaque = marcas.last().map(|&i| cor(i));
                     let (classe, fundo, borda, largura) = match (c, destaque) {

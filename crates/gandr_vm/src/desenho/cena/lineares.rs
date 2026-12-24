@@ -335,194 +335,703 @@ pub(super) fn lista(
     }
 }
 
+// ----- no passo a passo ---------------------------------------------------------------
+
 /// Espaço que o ponteiro de um nó ocupa e o vão até o nó seguinte.
 const PONTEIRO: f64 = 18.0;
 const VAO_NO: f64 = 40.0;
-/// Altura de cada nome em cima de um nó.
+/// Altura de cada nome em cima (ou embaixo) do que ele aponta.
 const ALTURA_NOME: f64 = 15.0;
+/// O que a seta para o nulo ocupa, com a palavra.
+const NULO: f64 = 64.0;
 
-/// As variáveis e os campos que apontam para um nó de lista, em cima dele:
-/// uma seta só, e cada nome numa linha.
-fn nomes_em_cima(m: &mut Montagem, centro: f64, topo: f64, el: &Elemento, chave: &str) {
-    if el.nomes.is_empty() {
+/// Quem tem nome numa fila de casas: o centro, os nomes e a chave da peça.
+type Nomeado<'n> = (f64, &'n [Txt], &'n str);
+
+/// Onde cada nome fica, para nenhum encostar no do vizinho nem ficar no
+/// caminho da seta dele: o centro e o andar (0 é o mais perto da casa), na
+/// ordem do mais perto para o mais longe. E quantos andares são.
+///
+/// O terceiro nome da mesma casa divide o segundo andar com o anterior, se
+/// couber: a fila não desce por causa dele.
+fn andares_dos_nomes(quem: &[Nomeado<'_>]) -> (Vec<Vec<(f64, usize)>>, usize) {
+    let mut ocupado: Vec<Vec<(f64, f64)>> = Vec::new();
+    let livre = |ocupado: &[Vec<(f64, f64)>], k: usize, a: f64, b: f64| {
+        ocupado
+            .get(k)
+            .is_none_or(|xs| xs.iter().all(|(x, y)| *y <= a || *x >= b))
+    };
+    let por = |ocupado: &mut Vec<Vec<(f64, f64)>>, k: usize, a: f64, b: f64| {
+        if ocupado.len() <= k {
+            ocupado.resize(k + 1, Vec::new());
+        }
+        ocupado[k].push((a, b));
+    };
+    let mut r = Vec::new();
+    for (centro, nomes, _) in quem {
+        let meia = |nome: &Txt| largura_nome(nome) / 2.0 + 4.0;
+        let mut meus: Vec<(f64, usize)> = Vec::new();
+        let mut fila: Vec<&Txt> = nomes.iter().rev().collect();
+        while !fila.is_empty() {
+            let nome = fila.remove(0);
+            if let (1, [outro]) = (meus.len(), fila.as_slice()) {
+                let (l, m) = (2.0 * meia(outro), 2.0 * meia(nome));
+                let (a, b) = (centro - (l + m) / 2.0, centro + (l + m) / 2.0);
+                let k = meus[0].1 + 1;
+                if a > 0.0 && livre(&ocupado, k, a, b) {
+                    por(&mut ocupado, k, a, b);
+                    meus.push((b - m / 2.0, k));
+                    meus.push((a + l / 2.0, k));
+                    break;
+                }
+            }
+            let (a, b) = (centro - meia(nome), centro + meia(nome));
+            let mut k = meus.last().map_or(0, |(_, k)| k + 1);
+            // a seta do primeiro nome desce até a casa: nada no caminho
+            while !livre(&ocupado, k, a, b)
+                || meus.is_empty()
+                    && (0..k).any(|j| !livre(&ocupado, j, centro - 3.0, centro + 3.0))
+            {
+                k += 1;
+            }
+            if meus.is_empty() {
+                for j in 0..k {
+                    por(&mut ocupado, j, centro - 3.0, centro + 3.0);
+                }
+            }
+            por(&mut ocupado, k, a, b);
+            meus.push((*centro, k));
+        }
+        r.push(meus);
+    }
+    let n = ocupado.len();
+    (r, n)
+}
+
+/// O maior nome entre os que apontam para alguma casa: metade dele pode sair
+/// para a esquerda da primeira.
+fn recuo_dos_nomes<'n>(itens: impl Iterator<Item = &'n Elemento>, w: f64) -> f64 {
+    let maior = itens
+        .flat_map(|e| &e.nomes)
+        .map(|t| largura_nome(t))
+        .fold(0.0, f64::max);
+    ((maior - w) / 2.0).max(12.0).ceil()
+}
+
+/// Largura de um nome de variável no desenho.
+pub(super) fn largura_nome(nome: &str) -> f64 {
+    nome.chars().count() as f64 * 7.2
+}
+
+/// As variáveis e os campos que apontam para uma casa, em cima dela (ou
+/// embaixo), com uma seta só. `borda` é o lado da casa de onde saem.
+fn nomes_na_fila(m: &mut Montagem, quem: &[Nomeado<'_>], borda: f64, em_cima: bool, chave: &str) {
+    let (andares, _) = andares_dos_nomes(quem);
+    let sinal = if em_cima { -1.0 } else { 1.0 };
+    let altura = |k: usize| {
+        let base = if em_cima { borda - 18.0 } else { borda + 27.0 };
+        base + sinal * k as f64 * ALTURA_NOME
+    };
+    for ((centro, nomes, alvo), ks) in quem.iter().zip(andares) {
+        for (nome, (cx, k)) in nomes.iter().rev().zip(&ks) {
+            m.nomes.push((nome.to_string(), alvo.to_string()));
+            m.k(format!("{chave}:{nome}"))
+                .rotulo(*cx, altura(*k), nome, "middle");
+        }
+        let (Some(perto), Some((_, k))) = (nomes.last(), ks.first()) else {
+            continue;
+        };
+        let de = if em_cima {
+            altura(*k) + 4.0
+        } else {
+            altura(*k) - 11.0
+        };
+        m.k(format!("{chave}:{perto}.l")).linha(
+            vec![(*centro, de), (*centro, borda + sinal * 2.0)],
+            true,
+            false,
+            Vec::new(),
+        );
+    }
+}
+
+/// Os itens com nome de uma fila de casas de largura `w`, a cada `passo`.
+fn nomeados<'n>(
+    itens: &'n [Elemento],
+    chaves: &'n [String],
+    x: f64,
+    w: f64,
+    passo: f64,
+) -> Vec<Nomeado<'n>> {
+    itens
+        .iter()
+        .zip(chaves)
+        .enumerate()
+        .filter(|(_, (e, _))| !e.nomes.is_empty())
+        .map(|(i, (e, c))| (x + i as f64 * passo + w / 2.0, &e.nomes[..], c.as_str()))
+        .collect()
+}
+
+/// A caixa de um item: tracejada, se o lugar está vago ou se ela só diz
+/// quantos ficaram de fora.
+pub(super) fn casa(m: &mut Montagem, x: f64, y: f64, w: f64, e: &Elemento) {
+    let tipo = if e.livre {
+        TipoCaixa::Livre
+    } else {
+        TipoCaixa::Valor
+    };
+    m.caixa_tipo(x, y, w, ALTURA, e, tipo);
+}
+
+/// As chaves dos itens, com uma para cada aviso do que ficou de fora.
+fn chaves_do_passo(prefixo: &str, itens: &[Elemento]) -> Vec<String> {
+    let mut avisos = 0;
+    chaves_de(prefixo, itens)
+        .into_iter()
+        .zip(itens)
+        .map(|(c, e)| {
+            if e.resto {
+                avisos += 1;
+                format!("{prefixo}mais{avisos}")
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+/// A pilha num vetor de tamanho fixo ou grande demais: cada casa com a
+/// posição, os lugares vagos tracejados e, à direita, o que aponta para onde.
+pub(super) fn pilha_do_passo(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento]) {
+    // o topo em -1: o nome espera embaixo da primeira casa
+    let (chao, itens) = match itens.split_first() {
+        Some((e, resto)) if e.livre && !e.resto && e.indice.is_none() => (Some(e), resto),
+        _ => (None, itens),
+    };
+    let com_posicao = itens.iter().any(|e| e.indice.is_some());
+    let chaves: Vec<String> = if com_posicao {
+        // o lugar é fixo: o valor muda dentro dele
+        chaves_do_passo("", itens)
+            .into_iter()
+            .zip(itens)
+            .map(|(c, e)| match e.indice {
+                Some(i) if !e.resto => format!("c{i}"),
+                _ => c,
+            })
+            .collect()
+    } else {
+        chaves_do_passo("", itens)
+    };
+    let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
+    let w = largura_celula(&textos).max(56.0);
+    let passo = ALTURA + VAO;
+    let n = itens.len();
+    let px = if com_posicao { x + 22.0 } else { x };
+    m.k("moldura").moldura(
+        px,
+        y,
+        w + 2.0 * FOLGA,
+        n as f64 * passo - VAO + 2.0 * FOLGA,
+        "cima",
+    );
+    let topo_da = |i: usize| y + FOLGA + (n - 1 - i) as f64 * passo;
+    let ultimo = itens.iter().rposition(|e| !e.livre);
+    let tem_topo = chao.is_some()
+        || itens.iter().any(|e| {
+            e.nomes
+                .iter()
+                .any(|t| t.starts_with("topo") || **t == *"top")
+        });
+    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
+        let cy = topo_da(i);
+        if let Some(k) = e.indice.filter(|_| !e.resto) {
+            m.k(format!("ci{k}")).texto(
+                px - 8.0,
+                cy + ALTURA / 2.0 + 4.0,
+                &k.to_string(),
+                "end",
+                true,
+            );
+        }
+        m.k(c.clone());
+        casa(m, px + FOLGA, cy, w, e);
+    }
+    let mut ao_lado = |cy: f64, nomes: &[Txt], do_topo: bool, chave: &str| {
+        let mut tx = px + w + 2.0 * FOLGA + 14.0;
+        let topo = Txt::from("topo");
+        let todos = do_topo.then_some(&topo).into_iter().chain(nomes);
+        for (k, nome) in todos.enumerate() {
+            let t = match k {
+                0 => format!("\u{2190} {nome}"),
+                _ => nome.to_string(),
+            };
+            if !do_topo || k > 0 {
+                m.nomes.push((nome.to_string(), chave.to_string()));
+            }
+            m.k(if do_topo && k == 0 {
+                "topo".to_string()
+            } else {
+                format!("nome:{nome}")
+            })
+            .rotulo(tx, cy + 4.5, &t, "start");
+            tx += largura_nome(&t) + 12.0;
+        }
+    };
+    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
+        let do_topo = !tem_topo && ultimo == Some(i);
+        ao_lado(topo_da(i) + ALTURA / 2.0, &e.nomes, do_topo, c);
+    }
+    if let Some(e) = chao {
+        ao_lado(
+            y + n as f64 * passo + 2.0 * FOLGA + 6.0,
+            &e.nomes,
+            false,
+            "chao",
+        );
+    }
+}
+
+/// A fila no passo a passo: as casas em ordem e, embaixo, quem aponta para
+/// cada uma.
+pub(super) fn fila_do_passo(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento]) {
+    let chaves = chaves_do_passo("", itens);
+    let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
+    let w = largura_celula(&textos).max(44.0);
+    let passo = w + VAO;
+    let x = x + recuo_dos_nomes(itens.iter(), w);
+    m.k("moldura").moldura(
+        x,
+        y,
+        itens.len() as f64 * passo - VAO + 2.0 * FOLGA,
+        ALTURA + 2.0 * FOLGA,
+        "lados",
+    );
+    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
+        m.k(c.clone());
+        casa(m, x + FOLGA + i as f64 * passo, y + FOLGA, w, e);
+    }
+    let quem = nomeados(itens, &chaves, x + FOLGA, w, passo);
+    nomes_na_fila(m, &quem, y + ALTURA + 2.0 * FOLGA, false, "nome");
+}
+
+/// A fila num vetor de tamanho fixo: os lugares na posição deles, os vagos
+/// tracejados e, na circular, a volta do último para o primeiro.
+pub(super) fn lugares(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento], circular: bool) {
+    if itens.is_empty() {
+        vazio(m, x, y, "fila sem lugares");
         return;
     }
-    let base = topo - 18.0;
-    for (k, nome) in el.nomes.iter().rev().enumerate() {
-        m.nomes.push((nome.to_string(), chave.to_string()));
-        m.k(format!("nome:{nome}"))
-            .rotulo(centro, base - k as f64 * ALTURA_NOME, nome, "middle");
+    let chaves: Vec<String> = chaves_do_passo("", itens)
+        .into_iter()
+        .zip(itens)
+        .map(|(c, e)| match e.indice {
+            Some(i) if !e.resto => format!("c{i}"),
+            _ => c,
+        })
+        .collect();
+    let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
+    let w = largura_celula(&textos).max(44.0);
+    let passo = w + VAO;
+    let x = x + recuo_dos_nomes(itens.iter(), w);
+    let volta = circular && itens.len() > 1;
+    let topo = if volta { y + 26.0 } else { y };
+    let centro = |i: usize| x + i as f64 * passo + w / 2.0;
+    if volta {
+        let (a, b, alto) = (centro(0), centro(itens.len() - 1), topo - 16.0);
+        m.k("volta").linha(
+            vec![(b, topo - 3.0), (b, alto), (a, alto), (a, topo - 3.0)],
+            true,
+            false,
+            Vec::new(),
+        );
+        m.k("volta.t");
+        etiqueta(m, (a + b) / 2.0, alto, "volta ao 0");
     }
-    let ultimo = el.nomes.last().map(|n| n.to_string()).unwrap_or_default();
-    m.k(format!("nome:{ultimo}.l")).linha(
-        vec![(centro, base + 4.0), (centro, topo - 2.0)],
-        true,
-        false,
-        Vec::new(),
-    );
-}
-
-/// Uma sequência de nós lado a lado; devolve o canto e a largura de cada um.
-fn nos_em_linha(
-    m: &mut Montagem,
-    x: f64,
-    topo: f64,
-    nos: &[Elemento],
-    chaves: &[String],
-) -> Vec<(f64, f64)> {
-    let mut cx = x;
-    let mut caixas = Vec::new();
-    for (e, c) in nos.iter().zip(chaves) {
-        let w = largura_celula(&[&e.texto]);
-        m.k(c.clone()).caixa(cx, topo, w, ALTURA, e);
-        if !e.resto {
-            m.k(format!("{c}.p"))
-                .ponteiro(cx + w + EMENDA, topo, PONTEIRO, ALTURA);
+    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
+        m.k(c.clone());
+        casa(m, x + i as f64 * passo, topo, w, e);
+        if let Some(k) = e.indice.filter(|_| !e.resto) {
+            m.k(format!("ci{k}")).texto(
+                centro(i),
+                topo + ALTURA + 15.0,
+                &k.to_string(),
+                "middle",
+                true,
+            );
         }
-        nomes_em_cima(m, cx + w / 2.0, topo, e, c);
-        caixas.push((cx, w));
-        cx += w + EMENDA + PONTEIRO + VAO_NO;
     }
-    caixas
+    let quem = nomeados(itens, &chaves, x, w, passo);
+    nomes_na_fila(m, &quem, topo + ALTURA + 18.0, false, "nome");
 }
 
-/// Lista ligada no passo a passo: a sequência que começa na cabeça e, embaixo,
-/// os nós que não estão nela (um recém-criado, um que acabou de sair), com a
-/// seta deles para onde apontam de verdade.
-pub(super) fn lista_do_passo(
-    m: &mut Montagem,
-    x: f64,
-    y: f64,
-    nos: &[Elemento],
-    dupla: bool,
-    volta: Option<usize>,
-    p: &Passeio,
-) {
-    if nos.is_empty() {
+/// O vetor de um heap, embaixo da árvore, com os mesmos nomes nas mesmas
+/// posições. Devolve onde as casas começam.
+pub(super) fn vetor_do_heap(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento]) {
+    let chaves = chaves_do_passo("hv", itens);
+    let textos: Vec<&str> = itens.iter().map(|e| e.texto.as_str()).collect();
+    let w = largura_celula(&textos);
+    let passo = w + VAO_VETOR;
+    let x = x + recuo_dos_nomes(itens.iter(), w);
+    let quem = nomeados(itens, &chaves, x, w, passo);
+    let (_, andares) = andares_dos_nomes(&quem);
+    let topo = y + 22.0 + ALTURA_NOME * andares.max(1) as f64;
+    for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
+        let cx = x + i as f64 * passo;
+        m.k(c.clone());
+        casa(m, cx, topo, w, e);
+        if let Some(k) = e.indice.filter(|_| !e.resto) {
+            m.k(format!("hvi{k}")).texto(
+                cx + w / 2.0,
+                topo + ALTURA + 14.0,
+                &k.to_string(),
+                "middle",
+                true,
+            );
+        }
+    }
+    // os nomes já contam na árvore: aqui são só o desenho
+    let antes = m.nomes.len();
+    nomes_na_fila(m, &quem, topo, true, "nomev");
+    m.nomes.truncate(antes);
+}
+
+/// Onde cada parte de um nó de lista fica.
+#[derive(Clone, Copy, Default)]
+struct Posto {
+    /// As bordas do nó inteiro.
+    x0: f64,
+    x1: f64,
+    /// A parte do valor.
+    xv: f64,
+    w: f64,
+    /// O centro da parte do `proximo` e a da `anterior`.
+    prox: f64,
+    ant: f64,
+    topo: f64,
+}
+
+impl Posto {
+    fn meio(&self) -> f64 {
+        self.topo + ALTURA / 2.0
+    }
+    fn base(&self) -> f64 {
+        self.topo + ALTURA
+    }
+    /// O ponto da borda onde uma seta que vem de `x` chega: reto, se der.
+    fn chegada(&self, x: f64, dupla: bool) -> f64 {
+        let (a, b) = if dupla {
+            (self.x0 + 4.0, self.x1 - 4.0)
+        } else {
+            (self.xv + 6.0, self.xv + self.w - 6.0)
+        };
+        if (a..=b).contains(&x) {
+            x
+        } else {
+            self.xv + self.w / 2.0
+        }
+    }
+}
+
+/// Lista ligada no passo a passo: em cima a sequência que começa na cabeça;
+/// embaixo, os nós que não estão nela (um recém-criado, um que acabou de
+/// sair). Cada ligação vai para onde está guardada, o nulo inclusive.
+pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &Passeio) {
+    if p.nos.is_empty() {
         vazio(m, x, y, "lista vazia");
         return;
     }
-    let andares = |xs: &[Elemento]| xs.iter().map(|e| e.nomes.len()).max().unwrap_or(0).max(1);
-    let topo = y + 22.0 + ALTURA_NOME * andares(nos).max(2) as f64;
-    let meio = topo + ALTURA / 2.0;
-    let chaves = chaves_de("l", nos);
-    let caixas = nos_em_linha(m, x, topo, nos, &chaves);
-    let saida = |(bx, w): (f64, f64)| bx + w + EMENDA + PONTEIRO / 2.0;
-    let uso = |i: usize| p.setas.get(i).copied().unwrap_or_default();
-    for i in 0..nos.len() {
-        let c = &chaves[i];
-        let pc = saida(caixas[i]);
-        if i + 1 < nos.len() {
-            let desvio = if dupla { 6.0 } else { 0.0 };
-            m.u(uso(i));
-            m.k(format!("{c}>{}", chaves[i + 1])).linha(
-                vec![(pc, meio - desvio), (caixas[i + 1].0, meio - desvio)],
-                true,
-                false,
-                Vec::new(),
-            );
-        } else if let Some(a) = volta {
-            let (ax, aw) = caixas[a];
-            let baixo = topo + ALTURA + 22.0;
-            m.u(uso(i));
-            m.k(format!("{c}>{}", chaves[a])).linha(
-                vec![
-                    (pc, meio),
-                    (pc + 24.0, meio),
-                    (pc + 24.0, baixo),
-                    (ax + aw / 2.0, baixo),
-                    (ax + aw / 2.0, topo + ALTURA),
-                ],
-                true,
-                false,
-                Vec::new(),
-            );
-        } else if !nos[i].resto {
-            m.u(uso(i));
-            m.k("nulo-depois.l").linha(
-                vec![(pc, meio), (pc + 30.0, meio)],
-                true,
-                false,
-                Vec::new(),
-            );
-            m.k("nulo-depois")
-                .texto(pc + 34.0, meio + 4.0, "nulo", "start", true);
-        }
-    }
-    // o `anterior` de cada nó, como está guardado: some enquanto é nulo
-    for (i, a) in p.anteriores.iter().enumerate() {
-        let Some(a) = a else { continue };
-        let chave = format!("{}<{}", chaves[*a], chaves[i]);
-        if *a + 1 == i {
-            m.k(chave).linha(
-                vec![
-                    (caixas[i].0 + 4.0, meio + 6.0),
-                    (caixas[*a].0 + caixas[*a].1 + EMENDA + PONTEIRO, meio + 6.0),
-                ],
-                true,
-                false,
-                Vec::new(),
-            );
+    let nos = &p.nos;
+    let elementos: Vec<Elemento> = nos.iter().map(|n| n.el.clone()).collect();
+    let chaves = chaves_do_passo("l", &elementos);
+    let proxima = |i: usize| p.setas.iter().find(|s| s.de == i && !s.anterior);
+    let largura = |i: usize| {
+        let w = largura_celula(&[&nos[i].el.texto]);
+        let partes = if nos[i].el.resto {
+            0.0
+        } else if dupla {
+            2.0 * (EMENDA + PONTEIRO)
         } else {
-            let baixo = topo + ALTURA + 14.0;
-            let (de, para) = (caixas[i], caixas[*a]);
-            m.k(chave).linha(
-                vec![
-                    (de.0 + de.1 * 0.3, topo + ALTURA),
-                    (de.0 + de.1 * 0.3, baixo),
-                    (para.0 + para.1 * 0.7, baixo),
-                    (para.0 + para.1 * 0.7, topo + ALTURA),
-                ],
-                true,
-                false,
-                Vec::new(),
-            );
+            EMENDA + PONTEIRO
+        };
+        w + partes
+    };
+    let por = |i: usize, x0: f64, topo: f64| -> Posto {
+        let w = largura_celula(&[&nos[i].el.texto]);
+        let x1 = x0 + largura(i);
+        let pontas = !nos[i].el.resto;
+        let antes = if pontas && (dupla || nos[i].virado) {
+            PONTEIRO + EMENDA
+        } else {
+            0.0
+        };
+        let prox = match (pontas, nos[i].virado) {
+            (false, _) => x1,
+            (_, true) => x0 + PONTEIRO / 2.0,
+            _ => x1 - PONTEIRO / 2.0,
+        };
+        Posto {
+            x0,
+            x1,
+            xv: x0 + antes,
+            w,
+            prox,
+            ant: x0 + PONTEIRO / 2.0,
+            topo,
+        }
+    };
+    let do_andar = |a: usize| (0..nos.len()).filter(move |&i| nos[i].andar == a);
+    // o que vem depois de um nó na mesma fila
+    let vao = |i: usize| {
+        let nulo_no_meio = !nos[i].virado && proxima(i).is_some_and(|s| s.para.is_none());
+        if nulo_no_meio {
+            NULO + 24.0
+        } else {
+            VAO_NO
+        }
+    };
+    // lugar para o nulo à esquerda do primeiro
+    let recuo = |i: usize| {
+        if dupla || nos[i].virado {
+            NULO
+        } else {
+            0.0
+        }
+    };
+
+    // a fila de cima
+    let mut postos = vec![Posto::default(); nos.len()];
+    let x = x + if dupla {
+        0.0
+    } else {
+        recuo_dos_nomes(nos.iter().map(|n| &n.el), 36.0)
+    };
+    let mut cx = x + do_andar(0).next().map_or(0.0, recuo);
+    for i in do_andar(0) {
+        postos[i] = por(i, cx, 0.0);
+        cx = postos[i].x1 + vao(i);
+    }
+    let em_cima: Vec<Nomeado<'_>> = do_andar(0)
+        .filter(|&i| !nos[i].el.nomes.is_empty())
+        .map(|i| {
+            let c = postos[i].xv + postos[i].w / 2.0;
+            (c, &nos[i].el.nomes[..], chaves[i].as_str())
+        })
+        .collect();
+    let (_, andares) = andares_dos_nomes(&em_cima);
+    let topo = y + 22.0 + ALTURA_NOME * andares.max(2) as f64;
+    for i in do_andar(0) {
+        postos[i].topo = topo;
+    }
+
+    // as setas que dão a volta por baixo da fila de cima, uma mais funda que
+    // a outra, e o nulo de um `anterior` no meio
+    let vizinhos = |s: &Seta, para: usize| {
+        nos[s.de].andar == nos[para].andar
+            && if s.anterior || nos[s.de].virado {
+                para + 1 == s.de
+            } else {
+                para == s.de + 1
+            }
+    };
+    let arcos: Vec<usize> = (0..p.setas.len())
+        .filter(|&k| {
+            let s = &p.setas[k];
+            s.para
+                .is_some_and(|b| nos[s.de].andar == 0 && nos[b].andar == 0 && !vizinhos(s, b))
+        })
+        .collect();
+    let primeiro = |i: usize| i == 0 || nos[i - 1].andar != nos[i].andar;
+    let nulo_embaixo = p
+        .setas
+        .iter()
+        .any(|s| s.anterior && s.para.is_none() && !primeiro(s.de));
+    let mut fundo = topo + ALTURA;
+    if !arcos.is_empty() {
+        fundo += 8.0 + 10.0 * arcos.len() as f64;
+    }
+    if nulo_embaixo {
+        fundo = fundo.max(topo + ALTURA + 28.0);
+    }
+
+    // as outras filas: cada uma o mais perto possível de para onde aponta, e
+    // lado a lado enquanto couber
+    let ultimo_andar = nos.iter().map(|n| n.andar).max().unwrap_or(0);
+    let mut linhas: Vec<Vec<(f64, f64)>> = Vec::new();
+    let mut linha_do: Vec<usize> = vec![0; ultimo_andar + 1];
+    #[allow(clippy::needless_range_loop)]
+    for a in 1..=ultimo_andar {
+        let v: Vec<usize> = do_andar(a).collect();
+        let (Some(&i0), Some(&fim)) = (v.first(), v.last()) else {
+            continue;
+        };
+        let total: f64 = v.iter().map(|&i| largura(i)).sum::<f64>()
+            + v[..v.len() - 1].iter().map(|&i| vao(i)).sum::<f64>();
+        let alvo = proxima(fim)
+            .and_then(|s| s.para)
+            .filter(|&b| nos[b].andar == 0);
+        let minimo = x + if dupla { NULO } else { 0.0 };
+        let rx = match alvo {
+            Some(b) => {
+                let chega = if dupla {
+                    postos[b].ant + 4.0
+                } else {
+                    postos[b].xv + 12.0
+                };
+                (chega + PONTEIRO / 2.0 - total).max(minimo)
+            }
+            None => minimo,
+        };
+        // sem próximo, o nó novo do fim fica logo depois do anterior dele
+        let antes = p
+            .setas
+            .iter()
+            .find(|s| s.anterior && s.de == i0)
+            .and_then(|s| s.para)
+            .filter(|&b| alvo.is_none() && nos[b].andar == 0);
+        let rx = antes.map_or(rx, |b| postos[b].prox - PONTEIRO / 2.0);
+        let nulos = proxima(fim).is_some_and(|s| s.para.is_none());
+        let espaco = (
+            rx - recuo(i0) - 12.0,
+            rx + total + if nulos { NULO } else { 0.0 } + 12.0,
+        );
+        let cabe = |l: &Vec<(f64, f64)>| l.iter().all(|(p, q)| *q <= espaco.0 || *p >= espaco.1);
+        let k = linhas.iter().position(cabe).unwrap_or(linhas.len());
+        if k == linhas.len() {
+            linhas.push(Vec::new());
+        }
+        linhas[k].push(espaco);
+        linha_do[a] = k;
+        let mut cx = rx;
+        for i in v {
+            postos[i] = por(i, cx, 0.0);
+            cx = postos[i].x1 + vao(i);
         }
     }
-    let mut chao = topo + ALTURA + if volta.is_some() { 22.0 } else { 0.0 };
-    for ramo in &p.ramos {
-        let chaves_r = chaves_de("r", &ramo.nos);
-        let total: f64 = ramo
-            .nos
-            .iter()
-            .map(|e| largura_celula(&[&e.texto]) + EMENDA + PONTEIRO + VAO_NO)
-            .sum();
-        // termina um pouco antes do nó para onde aponta, e a seta sobe
-        let alvo = ramo.alvo.map(|i| caixas[i].0 + caixas[i].1 / 2.0);
-        let rx = alvo.map_or(x, |a| (a - total + VAO_NO - 26.0).max(x));
-        let rtopo = chao + 26.0 + ALTURA_NOME * andares(&ramo.nos) as f64 + 8.0;
-        let caixas_r = nos_em_linha(m, rx, rtopo, &ramo.nos, &chaves_r);
-        let rmeio = rtopo + ALTURA / 2.0;
-        for (i, c) in chaves_r.iter().enumerate() {
-            let pc = saida(caixas_r[i]);
-            if i + 1 < ramo.nos.len() {
-                m.k(format!("{c}>{}", chaves_r[i + 1])).linha(
-                    vec![(pc, rmeio), (caixas_r[i + 1].0, rmeio)],
-                    true,
-                    false,
-                    Vec::new(),
-                );
-            } else if let (Some(ax), Some(a)) = (alvo, ramo.alvo) {
-                let sobe = ax.max(pc + 18.0);
-                let mut pontos = vec![(pc, rmeio), (sobe, rmeio)];
-                if sobe > ax {
-                    pontos.push((sobe, topo + ALTURA + 14.0));
-                    pontos.push((ax, topo + ALTURA + 14.0));
-                }
-                pontos.push((ax, topo + ALTURA));
-                m.k(format!("{c}>{}", chaves[a]))
-                    .linha(pontos, true, false, Vec::new());
-            } else {
-                m.k(format!("{c}.nulo.l")).linha(
-                    vec![(pc, rmeio), (pc + 30.0, rmeio)],
-                    true,
-                    false,
-                    Vec::new(),
-                );
-                m.k(format!("{c}.nulo"))
-                    .texto(pc + 34.0, rmeio + 4.0, "nulo", "start", true);
-            }
+    let mut ty = fundo + 44.0;
+    for k in 0..linhas.len() {
+        let daqui: Vec<usize> = (0..nos.len())
+            .filter(|&i| nos[i].andar > 0 && linha_do[nos[i].andar] == k)
+            .collect();
+        for &i in &daqui {
+            postos[i].topo = ty;
         }
-        chao = rtopo + ALTURA;
+        let quem: Vec<Nomeado<'_>> = daqui
+            .iter()
+            .filter(|&&i| !nos[i].el.nomes.is_empty())
+            .map(|&i| {
+                let c = postos[i].xv + postos[i].w / 2.0;
+                (c, &nos[i].el.nomes[..], chaves[i].as_str())
+            })
+            .collect();
+        let (_, andares) = andares_dos_nomes(&quem);
+        nomes_na_fila(m, &quem, ty + ALTURA, false, "nome");
+        ty += ALTURA + 18.0 + ALTURA_NOME * andares.max(1) as f64 + 30.0;
+    }
+
+    // as peças
+    nomes_na_fila(m, &em_cima, topo, true, "nome");
+    for (i, n) in nos.iter().enumerate() {
+        let (q, c) = (postos[i], &chaves[i]);
+        m.k(c.clone());
+        casa(m, q.xv, q.topo, q.w, &n.el);
+        if n.el.resto {
+            continue;
+        }
+        m.k(format!("{c}.p"))
+            .ponteiro(q.prox - PONTEIRO / 2.0, q.topo, PONTEIRO, ALTURA);
+        if dupla {
+            m.k(format!("{c}.a"))
+                .ponteiro(q.ant - PONTEIRO / 2.0, q.topo, PONTEIRO, ALTURA);
+        }
+        if !n.fora {
+            m.ordem.push(c.clone());
+        }
+    }
+    let desvio = if dupla { 6.0 } else { 0.0 };
+    for (k, s) in p.setas.iter().enumerate() {
+        let (a, c) = (postos[s.de], &chaves[s.de]);
+        let virado = nos[s.de].virado;
+        m.u(s.uso);
+        let Some(para) = s.para else {
+            if s.anterior && !primeiro(s.de) {
+                // no meio da fila não há espaço ao lado: o nulo vai embaixo
+                m.k(format!("{c}.antes.l")).linha(
+                    vec![(a.ant, a.base()), (a.ant, a.base() + 12.0)],
+                    true,
+                    false,
+                    Vec::new(),
+                );
+                m.k(format!("{c}.antes"))
+                    .texto(a.ant, a.base() + 24.0, "nulo", "middle", true);
+                continue;
+            }
+            let para_esquerda = s.anterior || virado;
+            let h = a.meio() + if s.anterior { desvio } else { -desvio };
+            let (de, ate) = match (para_esquerda, dupla) {
+                (true, true) => (a.x0, a.x0 - 26.0),
+                (true, false) => (a.prox, a.x0 - 21.0),
+                (false, true) => (a.x1, a.x1 + 26.0),
+                (false, false) => (a.prox, a.x1 + 21.0),
+            };
+            let nome = match (nos[s.de].andar, s.anterior) {
+                (0, false) => "nulo-depois".to_string(),
+                (0, true) => "nulo-antes".to_string(),
+                (_, false) => format!("{c}.nulo"),
+                (_, true) => format!("{c}.antes"),
+            };
+            m.k(format!("{nome}.l"))
+                .linha(vec![(de, h), (ate, h)], true, false, Vec::new());
+            let (tx, ancora) = if para_esquerda {
+                (ate - 4.0, "end")
+            } else {
+                (ate + 4.0, "start")
+            };
+            m.k(nome).texto(tx, h + 4.0, "nulo", ancora, true);
+            continue;
+        };
+        let b = postos[para];
+        let chave = if s.anterior {
+            format!("{}<{c}", chaves[para])
+        } else {
+            format!("{c}>{}", chaves[para])
+        };
+        // sempre quatro pontos: a mesma seta muda de caminho sem dar salto
+        let reta = |p: (f64, f64), q: (f64, f64)| vec![p, p, q, q];
+        let quebrada = |de: (f64, f64), altura: f64, ate: (f64, f64)| {
+            vec![de, (de.0, altura), (ate.0, altura), ate]
+        };
+        let pontos = if vizinhos(s, para) {
+            if s.anterior {
+                reta((a.x0, a.meio() + desvio), (b.x1, a.meio() + desvio))
+            } else if virado {
+                reta((a.prox, a.meio()), (b.x1, a.meio()))
+            } else {
+                let de = if dupla { a.x1 } else { a.prox };
+                reta((de, a.meio() - desvio), (b.x0, a.meio() - desvio))
+            }
+        } else if a.topo == b.topo {
+            let ordem = arcos.iter().position(|x| *x == k).unwrap_or(0);
+            let baixo = a.base() + 14.0 + 10.0 * ordem as f64;
+            let sai = if s.anterior { a.ant } else { a.prox };
+            let de = if dupla { a.base() } else { a.meio() };
+            let chega =
+                b.xv + b.w / 2.0 + if s.anterior { 5.0 } else { -5.0 } * f64::from(u8::from(dupla));
+            quebrada((sai, de), baixo, (chega, b.base()))
+        } else if a.topo > b.topo {
+            // de baixo para a fila de cima
+            let sai = if s.anterior { a.ant } else { a.prox };
+            let de = if dupla { a.topo } else { a.meio() };
+            let chega = b.chegada(sai, dupla);
+            quebrada((sai, de), (a.topo + b.base()) / 2.0, (chega, b.base()))
+        } else {
+            let sai = if s.anterior { a.ant } else { a.prox } - 8.0;
+            let chega = b.chegada(sai, dupla);
+            quebrada(
+                (sai, a.base()),
+                (a.base() + b.topo) / 2.0 - 8.0,
+                (chega, b.topo),
+            )
+        };
+        m.k(chave).linha(pontos, true, false, Vec::new());
     }
 }

@@ -57,8 +57,10 @@ fn peca_json(p: &Peca) -> Json {
             texto,
             marcas,
             cor,
+            livre,
         } => Json::objeto()
             .com("tipo", "circulo")
+            .com("papel", if *livre { "livre" } else { "valor" })
             .com("cx", *cx)
             .com("cy", *cy)
             .com("r", *r)
@@ -314,6 +316,10 @@ fn cena_do_painel(d: &Desenho) -> Json {
             .map(|(n, k)| Json::Lista(vec![Json::from(n.as_str()), Json::from(k.as_str())]));
         j.inserir("apontam", Json::Lista(nomes.collect()));
     }
+    if !cena.ordem.is_empty() {
+        let ordem = cena.ordem.iter().map(|k| Json::from(k.as_str()));
+        j.inserir("ordem", Json::Lista(ordem.collect()));
+    }
     if !d.porque.is_empty() {
         j.inserir("porque", d.porque.as_str());
     }
@@ -327,6 +333,26 @@ fn cena_do_painel(d: &Desenho) -> Json {
     j
 }
 
+/// Os campos que a linha leu, `[número do objeto, campo]`: a frase diz que
+/// `esq de 8 é nulo`, o que nenhuma peça do desenho mostra.
+fn campos_lidos(r: &Retrato) -> Json {
+    let mut v: Vec<(u64, &Txt)> = r
+        .usos
+        .campos
+        .iter()
+        .flat_map(|(id, cs)| cs.iter().map(move |(c, escrita)| (*id, c, *escrita)))
+        .filter(|(.., escrita)| !escrita)
+        .map(|(id, c, _)| (id, c))
+        .collect();
+    v.sort_unstable();
+    v.truncate(12);
+    Json::Lista(
+        v.into_iter()
+            .map(|(id, c)| Json::Lista(vec![Json::from(id), Json::from(&**c)]))
+            .collect(),
+    )
+}
+
 /// As estruturas do passo para o painel do editor, sem o aluno marcar nada, e
 /// os números das caixas do montão que os desenhos já mostram.
 pub fn painel_json(r: &Retrato) -> (Json, Json) {
@@ -336,7 +362,11 @@ pub fn painel_json(r: &Retrato) -> (Json, Json) {
         .iter()
         .map(|i| {
             let mut j = match &i.conteudo {
-                Conteudo::Cena(d) => cena_do_painel(d),
+                Conteudo::Cena(d) => {
+                    let mut j = cena_do_painel(d);
+                    j.inserir("leu", campos_lidos(r));
+                    j
+                }
                 Conteudo::Grade(g) => Json::objeto()
                     .com("id", g.id)
                     .com("forma", g.forma)

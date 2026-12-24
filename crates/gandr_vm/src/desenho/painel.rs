@@ -65,6 +65,7 @@ pub fn painel(r: &Retrato) -> Painel {
         soltos: Vec::new(),
         posicao: HashMap::new(),
         vistos: HashSet::new(),
+        global: false,
         p: Painel::default(),
     };
     let n = r.quadros.len();
@@ -73,6 +74,7 @@ pub fn painel(r: &Retrato) -> Painel {
             m.visitar(v, nome, 0, false);
         }
     }
+    m.global = true;
     for (nome, v) in &r.globais {
         m.visitar(v, nome, 0, false);
     }
@@ -102,6 +104,8 @@ struct Montador<'a> {
     /// Onde cada estrutura está em `p.itens`.
     posicao: HashMap<u64, usize>,
     vistos: HashSet<u64>,
+    /// As variáveis visitadas agora são as globais.
+    global: bool,
     p: Painel,
 }
 
@@ -182,6 +186,7 @@ impl<'a> Montador<'a> {
                         no: id,
                         nome: nome.to_string(),
                         espera,
+                        de_fora: self.global || espera,
                     });
                     return;
                 }
