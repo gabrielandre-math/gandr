@@ -7171,7 +7171,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   stroke-width: 3.4;
 }
 /* o que ficou guardado num lugar vago continua à vista, apagado */
-.estrutura-imagem .desenho-svg .d-livre + .d-valor {
+.estrutura-imagem .desenho-svg .d-livre:not(.d-escrita, .d-nova, .d-mudou) + .d-valor {
   font-weight: 500;
   fill: var(--texto-3);
 }
