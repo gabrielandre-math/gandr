@@ -3,7 +3,7 @@
 // do núcleo com uma chave que segue o mesmo valor de um passo para o outro.
 // Numa troca, as duas caixas deslizam até o lugar novo; o que entra aparece e
 // o que sai some. Com menos movimento, tudo vai direto para o lugar.
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useMovimentoReduzido } from '../movimento';
 import { mudancasDaCena, type CenaDoPasso } from './mudancasDaCena';
@@ -23,6 +23,8 @@ interface Peca {
   papel?: string;
   cor?: string;
   destaque?: string;
+  /** O que o passo fez com a peça: lida, escrita ou passada. */
+  uso?: string;
   seta?: boolean;
   setaInicio?: boolean;
   ancora?: string;
@@ -36,6 +38,21 @@ const cor = (c: unknown) => (typeof c === 'string' && /^#[0-9a-fA-F]{3,8}$/.test
 
 /** O caminho de uma linha; o núcleo manda sempre o mesmo número de pontos para a mesma chave. */
 const caminho = (pontos: [number, number][] = []) => pontos.map(([x, y], i) => `${i ? 'L' : 'M'}${arred(x)},${arred(y)}`).join(' ');
+
+/**
+ * A ponta de uma seta, no fim da linha. É um desenho à parte, e não um
+ * `marker`: no Safari o marcador some quando a linha muda de lugar.
+ */
+function ponta(pontos: [number, number][] = []) {
+  if (pontos.length < 2) return '';
+  const [x, y] = pontos[pontos.length - 1];
+  let k = pontos.length - 2;
+  while (k > 0 && pontos[k][0] === x && pontos[k][1] === y) k--;
+  const a = Math.atan2(y - pontos[k][1], x - pontos[k][0]);
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const lado = (t: number) => `${arred(x - 8 * c - t * s)},${arred(y - 8 * s + t * c)}`;
+  return `M${arred(x)},${arred(y)} L${lado(3.6)} L${lado(-3.6)} Z`;
+}
 
 /** A moldura da estrutura: o copo da pilha ("cima"), o tubo da fila ("lados") ou um retângulo. */
 function caminhoMoldura(l: number, a: number, abertura?: string) {
@@ -54,26 +71,26 @@ function classeDaCaixa(papel: string | undefined, destaque: string | null) {
 }
 
 /** A marca do passo: o valor que entrou (verde) ou o que mudou de valor ou de lugar. */
-type Marca = '' | ' d-nova' | ' d-mudou';
+type Marca = string;
 
 function corpo(p: Peca, marca: Marca) {
   const destaque = cor(p.destaque);
   const w = arred(p.largura);
   const h = arred(p.altura);
-  if (p.tipo === 'moldura') return <path d={caminhoMoldura(w, h, p.abertura)} className="d-moldura" strokeLinecap="round" />;
+  if (p.tipo === 'moldura') return <path d={caminhoMoldura(w, h, p.abertura)} className={`d-moldura${marca}`} strokeLinecap="round" />;
   if (p.tipo === 'caixa') {
     if (p.papel === 'etiqueta') {
       return (
         <>
           <rect width={w} height={h} rx={4} className="d-etiqueta" />
-          <text x={w / 2} y={h / 2 + 4} textAnchor="middle" className="d-texto d-pequeno">{p.texto}</text>
+          <text x={w / 2} y={h / 2 + 4} textAnchor="middle" className={`d-texto d-pequeno d-peso${marca}`}>{p.texto}</text>
         </>
       );
     }
     if (p.papel === 'ponteiro') {
       return (
         <>
-          <rect width={w} height={h} rx={7} className="d-caixa" />
+          <rect width={w} height={h} rx={7} className={`d-caixa${marca}`} />
           <circle cx={w / 2} cy={h / 2} r={3} className="d-ponto" />
         </>
       );
@@ -88,7 +105,7 @@ function corpo(p: Peca, marca: Marca) {
     );
   }
   if (p.tipo === 'circulo') {
-    const base = p.cor === 'vermelho' ? 'd-no-vermelho' : p.cor === 'preto' ? 'd-no-preto' : 'd-caixa';
+    const base = p.cor === 'vermelho' ? 'd-no-vermelho' : p.cor === 'preto' ? 'd-no-preto' : p.papel === 'livre' ? 'd-livre' : 'd-caixa';
     const classe = destaque ? (p.cor ? `${base} d-com-destaque` : 'd-destaque') : base;
     const estilo = destaque ? (p.cor ? { stroke: destaque, strokeWidth: 3.5 } : { fill: destaque }) : undefined;
     const tinta = p.cor ? ' d-claro' : destaque ? ' d-sobre-destaque' : '';
@@ -109,9 +126,11 @@ function lugar(p: Peca) {
   return { x: arred(p.x), y: arred(p.y) };
 }
 
-export function CenaAnimada({ cena, titulo, antes }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string; antes?: CenaDoPasso | null }) {
+export function CenaAnimada({ cena, titulo, antes, deNos = false, ligasNovas = false, entrou }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string; antes?: CenaDoPasso | null; deNos?: boolean; ligasNovas?: boolean; entrou?: string }) {
   const reduzido = useMovimentoReduzido();
-  const { novas, mudaram } = useMemo(() => mudancasDaCena(cena, antes), [cena, antes]);
+  const { novas, mudaram } = useMemo(() => mudancasDaCena(cena, antes, deNos), [cena, antes, deNos]);
+  // num grafo, a ligação que não havia no passo anterior também é uma novidade
+  const ligasDeAntes = useMemo(() => (ligasNovas && antes ? new Set((antes.pecas || []).filter((p) => p.tipo === 'linha').map((p) => p.chave)) : null), [antes, ligasNovas]);
   const w = arred(cena.largura);
   const h = arred(cena.altura);
   const mola = reduzido ? { duration: 0 } : { type: 'spring' as const, stiffness: 260, damping: 30 };
@@ -119,11 +138,6 @@ export function CenaAnimada({ cena, titulo, antes }: { cena: { largura?: number;
   const pecas = cena.pecas || [];
   return (
     <svg xmlns="http://www.w3.org/2000/svg" className="desenho-svg" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={titulo}>
-      <defs>
-        <marker id="dPonta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-          <path d="M0,0 L10,5 L0,10 Z" className="d-ponta" />
-        </marker>
-      </defs>
       {/* as linhas embaixo, para as setas não cobrirem os valores */}
       <AnimatePresence initial={false}>
         {pecas.map((p, i) => {
@@ -131,21 +145,23 @@ export function CenaAnimada({ cena, titulo, antes }: { cena: { largura?: number;
           if (p.tipo === 'linha') {
             const destaque = cor(p.destaque);
             const d = caminho(p.pontos);
+            const uso = ligasDeAntes && !ligasDeAntes.has(chave) ? ' d-escrita' : p.uso ? ` d-${p.uso}` : '';
+            const movimento = { exit: { opacity: 0, transition: suave }, transition: { d: mola, opacity: suave } };
+            const pontas = [p.seta && ponta(p.pontos), p.setaInicio && ponta([...(p.pontos || [])].reverse())];
             return (
-              <motion.path
-                key={chave}
-                data-chave={chave}
-                className="d-linha"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={destaque ? { stroke: destaque, strokeWidth: 3 } : undefined}
-                markerEnd={p.seta ? 'url(#dPonta)' : undefined}
-                markerStart={p.setaInicio ? 'url(#dPonta)' : undefined}
-                initial={{ opacity: 0, d }}
-                animate={{ opacity: 1, d }}
-                exit={{ opacity: 0, transition: suave }}
-                transition={{ d: mola, opacity: suave }}
-              />
+              <Fragment key={chave}>
+                <motion.path
+                  data-chave={chave}
+                  className={`d-linha${uso}`}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={destaque ? { stroke: destaque, strokeWidth: 3 } : undefined}
+                  initial={{ opacity: 0, d }}
+                  animate={{ opacity: 1, d }}
+                  {...movimento}
+                />
+                {pontas.map((t, k) => t && <motion.path key={k} className={`d-ponta${uso}`} style={destaque ? { fill: destaque } : undefined} initial={{ opacity: 0, d: t }} animate={{ opacity: 1, d: t }} {...movimento} />)}
+              </Fragment>
             );
           }
           return null;
@@ -165,7 +181,7 @@ export function CenaAnimada({ cena, titulo, antes }: { cena: { largura?: number;
               exit={{ opacity: 0, transition: suave }}
               transition={{ x: mola, y: mola, opacity: suave }}
             >
-              {corpo(p, novas.has(chave) ? ' d-nova' : mudaram.has(chave) ? ' d-mudou' : '')}
+              {corpo(p, novas.has(chave) || chave === entrou ? ' d-nova' : mudaram.has(chave) ? ' d-mudou' : p.uso ? ` d-${p.uso}` : '')}
             </motion.g>
           );
         })}

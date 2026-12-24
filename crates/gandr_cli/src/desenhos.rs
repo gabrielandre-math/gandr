@@ -3,15 +3,17 @@
 //! passo em que a estrutura muda, ou por chamada de `desenhar`).
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
 use gandr_vm::desenho::cena::{self, Cena, Peca};
-use gandr_vm::desenho::painel::{self, Conteudo, Grade};
+use gandr_vm::desenho::painel::{self, Conteudo, Grade, Tabela};
 use gandr_vm::desenho::{self, CorNo, Desenho};
+use gandr_vm::nativo::Vista;
 use gandr_vm::{
-    Caixa, Captura, Controle, ErroExec, Marcas, Numeracao, Observador, Retrato, Txt, Visto, Vm,
+    Caixa, Captura, Controle, ErroExec, Marcas, NativoVisto, Numeracao, Observador, Retrato, Txt,
+    Visto, Vm,
 };
 
 use crate::json::Json;
@@ -57,8 +59,10 @@ fn peca_json(p: &Peca) -> Json {
             texto,
             marcas,
             cor,
+            livre,
         } => Json::objeto()
             .com("tipo", "circulo")
+            .com("papel", if *livre { "livre" } else { "valor" })
             .com("cx", *cx)
             .com("cy", *cy)
             .com("r", *r)
@@ -134,10 +138,13 @@ pub fn cena_json(c: &Cena) -> Json {
             Json::Lista(
                 c.pecas
                     .iter()
-                    .zip(&c.chaves)
-                    .map(|(p, k)| {
+                    .zip(c.chaves.iter().zip(&c.usos))
+                    .map(|(p, (k, uso))| {
                         let mut j = peca_json(p);
                         j.inserir("chave", k.as_str());
+                        if !uso.nome().is_empty() {
+                            j.inserir("uso", uso.nome());
+                        }
                         j
                     })
                     .collect(),
@@ -193,6 +200,104 @@ fn trechos(xs: &[usize], linha: Option<usize>, saida: &mut Vec<Json>) {
     }
 }
 
+/// As marcas de uma sequência só, em trechos `[de, até]`.
+fn marcas_json(m: &Marcas<usize>) -> Json {
+    let lista = |xs: &[usize]| {
+        let mut v = Vec::new();
+        trechos(xs, None, &mut v);
+        Json::Lista(v)
+    };
+    Json::objeto()
+        .com("lidas", lista(&m.lidas))
+        .com("escritas", lista(&m.escritas))
+        .com("passadas", lista(&m.passadas))
+        .com("linhas", Json::Lista(Vec::new()))
+}
+
+/// Uma tabela de objetos: os campos que viram coluna, o número do objeto de
+/// cada linha, as células que o passo usou (`[linha, coluna, escrita]`) e as
+/// variáveis que apontam para uma linha.
+fn tabela_json(r: &Retrato, t: &Tabela) -> Json {
+    let textos = |xs: &[Txt]| Json::Lista(xs.iter().map(|x| Json::from(&**x)).collect());
+    let mut celulas = Vec::new();
+    let mut usadas = BTreeSet::new();
+    for (i, id) in t.linhas.iter().enumerate() {
+        let Some(id) = id else { continue };
+        let mut por = |coluna: Option<usize>, escrita: bool| {
+            usadas.insert(i);
+            if let Some(j) = coluna {
+                celulas.push(Json::Lista(vec![
+                    Json::from(i),
+                    Json::from(j),
+                    Json::from(escrita),
+                ]));
+            }
+        };
+        let de = |nome: &str| t.colunas.iter().position(|c| **c == *nome);
+        for (campo, escrita) in r.usos.campos.get(id).into_iter().flatten() {
+            por(de(campo), *escrita);
+        }
+        if let Some(m) = r.usos.chaves.get(id) {
+            for (ks, escrita) in [(&m.lidas, false), (&m.escritas, true)] {
+                for k in ks {
+                    if let Visto::Simples { texto, .. } = k {
+                        por(de(texto.trim_matches('"')), escrita);
+                    }
+                }
+            }
+        }
+    }
+    let linhas: Vec<Json> = t.linhas.iter().map(|l| Json::from(*l)).collect();
+    let nomes = t.nomes.iter().map(|(n, i)| {
+        Json::objeto()
+            .com("nome", &**n)
+            .com("eixo", 0usize)
+            .com("valor", *i)
+    });
+    Json::objeto()
+        .com("classe", t.classe.as_str())
+        .com("registro", r.classes.eh_registro(&t.classe))
+        .com("colunas", textos(&t.colunas))
+        .com("faltam", t.faltam)
+        .com("linhas", Json::Lista(linhas))
+        .com("celulas", Json::Lista(celulas))
+        .com("nomes", Json::Lista(nomes.collect()))
+}
+
+/// Um valor da biblioteca para a página desenhar.
+fn nativo_json(n: &NativoVisto) -> Json {
+    let lista = |xs: &[String]| Json::Lista(xs.iter().map(|x| Json::from(x.as_str())).collect());
+    let j = Json::objeto().com("tipo", n.tipo).com("curto", n.curto());
+    match &n.vista {
+        Vista::Campos(_) => j,
+        Vista::Tabela {
+            colunas,
+            linhas,
+            total_linhas,
+            total_colunas,
+        } => j
+            .com("colunas", lista(colunas))
+            .com(
+                "linhas",
+                Json::Lista(linhas.iter().map(|l| lista(l)).collect()),
+            )
+            .com("totalLinhas", *total_linhas)
+            .com("totalColunas", *total_colunas),
+        Vista::Valores { nome, itens, total } => j
+            .com("nome", nome.as_str())
+            .com("itens", lista(itens))
+            .com("total", *total),
+        Vista::Imagem {
+            endereco,
+            largura,
+            altura,
+        } => j
+            .com("imagem", endereco.as_str())
+            .com("largura", *largura)
+            .com("altura", *altura),
+    }
+}
+
 /// As marcas de uma grade: vetor (`[de, até]`) ou matriz (`[linha, de, até]`).
 fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
     let u = &r.usos;
@@ -226,20 +331,17 @@ fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
     } else if let Some(m) = u.casas.get(&g.id) {
         juntar(m, None);
     } else if let Some(m) = u.chaves.get(&g.id) {
-        let caixa = r
-            .montao
-            .iter()
-            .find(|(id, _)| *id == g.id)
-            .map(|(_, c)| &**c);
+        let montao: HashMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, &**c)).collect();
+        let caixa = montao.get(&g.id).copied();
         let posicoes = |ks: &[Visto]| -> Vec<usize> {
             let mut v: Vec<usize> = match caixa {
                 Some(Caixa::Dicionario(xs)) => ks
                     .iter()
-                    .filter_map(|k| xs.iter().position(|(c, _)| c == k))
+                    .filter_map(|k| xs.iter().position(|(c, _)| mesma_chave(&montao, c, k)))
                     .collect(),
                 Some(Caixa::Conjunto(xs)) => ks
                     .iter()
-                    .filter_map(|k| xs.iter().position(|c| c == k))
+                    .filter_map(|k| xs.iter().position(|c| mesma_chave(&montao, c, k)))
                     .collect(),
                 _ => Vec::new(),
             };
@@ -260,6 +362,96 @@ fn marcas_da_grade(r: &Retrato, g: &Grade) -> Json {
         .com("escritas", Json::Lista(escritas))
         .com("passadas", Json::Lista(passadas))
         .com("linhas", Json::Lista(linhas))
+}
+
+/// O texto que identifica uma chave: duas tuplas iguais são a mesma chave,
+/// mesmo em caixas diferentes.
+fn texto_de_chave(montao: &HashMap<u64, &Caixa>, v: &Visto) -> String {
+    match v {
+        Visto::Simples { texto, .. } => texto.clone(),
+        Visto::Ref(id) => match montao.get(id) {
+            Some(Caixa::Tupla(xs)) => {
+                let partes: Vec<String> = xs.iter().map(|x| texto_de_chave(montao, x)).collect();
+                format!("({})", partes.join(", "))
+            }
+            _ => format!("#{id}"),
+        },
+    }
+}
+
+fn mesma_chave(montao: &HashMap<u64, &Caixa>, a: &Visto, b: &Visto) -> bool {
+    match (a, b) {
+        (Visto::Simples { tipo, .. }, Visto::Simples { tipo: t, .. }) if tipo == t => a == b,
+        _ => texto_de_chave(montao, a) == texto_de_chave(montao, b),
+    }
+}
+
+/// O que só o dicionário e o conjunto têm: a chave procurada que não está
+/// lá, as variáveis que servem de chave e as casas usadas dentro dos valores.
+fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
+    let montao: HashMap<u64, &Caixa> = r.montao.iter().map(|(id, c)| (*id, &**c)).collect();
+    let montao = &montao;
+    let caixa = montao.get(&g.id).copied();
+    let chaves: Vec<String> = match caixa {
+        Some(Caixa::Dicionario(xs)) => xs.iter().map(|(k, _)| texto_de_chave(montao, k)).collect(),
+        Some(Caixa::Conjunto(xs)) => xs.iter().map(|k| texto_de_chave(montao, k)).collect(),
+        _ => return,
+    };
+    let lugar = |v: &Visto| {
+        let t = texto_de_chave(montao, v);
+        (chaves.iter().position(|c| *c == t), t)
+    };
+    if let Some(m) = r.usos.chaves.get(&g.id) {
+        let mut faltam: Vec<String> = Vec::new();
+        for (onde, t) in m.lidas.iter().map(lugar) {
+            if onde.is_none() && !faltam.contains(&t) {
+                faltam.push(t);
+            }
+        }
+        if !faltam.is_empty() {
+            let faltam = faltam.iter().map(|t| Json::from(t.as_str())).collect();
+            j.inserir("faltam", Json::Lista(faltam));
+        }
+    }
+    let mut nomes: Vec<Json> = Vec::new();
+    let mut vistos: Vec<&Txt> = Vec::new();
+    for n in &r.usos.nomeadas {
+        if n.estrutura != Some(g.id) || vistos.contains(&&n.nome) {
+            continue;
+        }
+        vistos.push(&n.nome);
+        let (onde, t) = lugar(&n.valor);
+        let x = Json::objeto()
+            .com("nome", &*n.nome)
+            .com("eixo", 0usize)
+            .com("valor", onde.map_or(-1, |i| i as i64))
+            .com("texto", t);
+        nomes.push(x);
+    }
+    j.inserir("apontados", Json::Lista(nomes));
+    let Some(Caixa::Dicionario(xs)) = caixa else {
+        return;
+    };
+    let mut dentro: Vec<Json> = Vec::new();
+    for (_, v) in xs {
+        let Visto::Ref(id) = v else { continue };
+        if r.usos.casas.contains_key(id) || r.usos.chaves.contains_key(id) {
+            let interna = Grade {
+                id: *id,
+                forma: "vetor",
+                linhas: Vec::new(),
+                rede: None,
+                rotulos: Vec::new(),
+            };
+            dentro.push(Json::Lista(vec![
+                Json::from(*id),
+                marcas_da_grade(r, &interna),
+            ]));
+        }
+    }
+    if !dentro.is_empty() {
+        j.inserir("dentro", Json::Lista(dentro));
+    }
 }
 
 /// As variáveis que dizem uma posição da grade: `{"nome", "eixo", "valor"}`,
@@ -299,6 +491,55 @@ fn apontados_da_grade(r: &Retrato, g: &Grade) -> Json {
     )
 }
 
+/// Um desenho do painel: o de sempre, com a frase que diz de onde veio a
+/// forma e os campos simples da estrutura (`tamanho`).
+fn cena_do_painel(d: &Desenho) -> Json {
+    let mut j = desenho_json(d);
+    let cena = cena::montar(d);
+    if !cena.nomes.is_empty() {
+        let nomes = cena
+            .nomes
+            .iter()
+            .map(|(n, k)| Json::Lista(vec![Json::from(n.as_str()), Json::from(k.as_str())]));
+        j.inserir("apontam", Json::Lista(nomes.collect()));
+    }
+    if !cena.ordem.is_empty() {
+        let ordem = cena.ordem.iter().map(|k| Json::from(k.as_str()));
+        j.inserir("ordem", Json::Lista(ordem.collect()));
+    }
+    if !d.porque.is_empty() {
+        j.inserir("porque", d.porque.as_str());
+    }
+    if !d.campos.is_empty() {
+        let campos = d
+            .campos
+            .iter()
+            .map(|(n, v)| Json::Lista(vec![Json::from(&**n), Json::from(v.as_str())]));
+        j.inserir("campos", Json::Lista(campos.collect()));
+    }
+    j
+}
+
+/// Os campos que a linha leu, `[número do objeto, campo]`: a frase diz que
+/// `esq de 8 é nulo`, o que nenhuma peça do desenho mostra.
+fn campos_lidos(r: &Retrato) -> Json {
+    let mut v: Vec<(u64, &Txt)> = r
+        .usos
+        .campos
+        .iter()
+        .flat_map(|(id, cs)| cs.iter().map(move |(c, escrita)| (*id, c, *escrita)))
+        .filter(|(.., escrita)| !escrita)
+        .map(|(id, c, _)| (id, c))
+        .collect();
+    v.sort_unstable();
+    v.truncate(12);
+    Json::Lista(
+        v.into_iter()
+            .map(|(id, c)| Json::Lista(vec![Json::from(id), Json::from(&**c)]))
+            .collect(),
+    )
+}
+
 /// As estruturas do passo para o painel do editor, sem o aluno marcar nada, e
 /// os números das caixas do montão que os desenhos já mostram.
 pub fn painel_json(r: &Retrato) -> (Json, Json) {
@@ -308,16 +549,74 @@ pub fn painel_json(r: &Retrato) -> (Json, Json) {
         .iter()
         .map(|i| {
             let mut j = match &i.conteudo {
-                Conteudo::Cena(d) => desenho_json(d),
-                Conteudo::Grade(g) => Json::objeto()
-                    .com("id", g.id)
-                    .com("forma", g.forma)
-                    .com(
-                        "grade",
-                        Json::Lista(g.linhas.iter().map(|&l| Json::from(l)).collect()),
-                    )
-                    .com("marcas", marcas_da_grade(r, g))
-                    .com("apontados", apontados_da_grade(r, g)),
+                Conteudo::Cena(d) => {
+                    let mut j = cena_do_painel(d);
+                    j.inserir("leu", campos_lidos(r));
+                    j
+                }
+                Conteudo::Grade(g) => {
+                    let mut j = Json::objeto()
+                        .com("id", g.id)
+                        .com("forma", g.forma)
+                        .com(
+                            "grade",
+                            Json::Lista(g.linhas.iter().map(|&l| Json::from(l)).collect()),
+                        )
+                        .com("marcas", marcas_da_grade(r, g))
+                        .com("apontados", apontados_da_grade(r, g));
+                    if let Some(d) = &g.rede {
+                        j.inserir("rede", cena_do_painel(d));
+                    }
+                    if !g.rotulos.is_empty() {
+                        let rs = g.rotulos.iter().map(|t| Json::from(t.as_str()));
+                        j.inserir("rotulos", Json::Lista(rs.collect()));
+                    }
+                    if matches!(g.forma, "dicionário" | "conjunto") {
+                        extras_das_chaves(r, g, &mut j);
+                    }
+                    j
+                }
+                Conteudo::Tabela(t) => {
+                    let g = Grade {
+                        id: t.id,
+                        forma: t.forma,
+                        linhas: Vec::new(),
+                        rede: None,
+                        rotulos: Vec::new(),
+                    };
+                    let mut j = Json::objeto()
+                        .com("id", t.id)
+                        .com("forma", t.forma)
+                        .com("grade", Json::Lista(Vec::new()))
+                        .com("marcas", marcas_da_grade(r, &g))
+                        .com("apontados", apontados_da_grade(r, &g))
+                        .com("tabela", tabela_json(r, t));
+                    if let Some(d) = &t.rede {
+                        j.inserir("rede", cena_do_painel(d));
+                    }
+                    j
+                }
+                Conteudo::Texto(k) => {
+                    let t = &r.usos.textos[*k];
+                    let letras = t.letras.iter().map(|l| Json::from(l.as_str()));
+                    let apontados = t.apontados.iter().map(|(n, v)| {
+                        Json::objeto()
+                            .com("nome", &**n)
+                            .com("eixo", 0usize)
+                            .com("valor", *v)
+                    });
+                    Json::objeto()
+                        .com("id", i.id)
+                        .com("forma", "texto")
+                        .com("grade", Json::Lista(Vec::new()))
+                        .com("letras", Json::Lista(letras.collect()))
+                        .com("marcas", marcas_json(&t.marcas))
+                        .com("apontados", Json::Lista(apontados.collect()))
+                }
+                Conteudo::Nativo(n) => Json::objeto()
+                    .com("id", i.id)
+                    .com("forma", n.tipo)
+                    .com("nativo", nativo_json(n)),
             };
             j.inserir(
                 "nomes",

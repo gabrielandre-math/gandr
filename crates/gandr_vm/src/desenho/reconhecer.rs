@@ -1,0 +1,753 @@
+//! Que forma têm os objetos que o aluno ligou uns aos outros, sem depender
+//! dos nomes que ele escolheu.
+//!
+//! Três sinais, nesta ordem: o `@visualizar` da classe; os nomes dos campos
+//! (`proximo`, `esquerda`, `filhos`...); e, quando os nomes não dizem, o tipo
+//! dos campos e o jeito como os objetos estão ligados neste passo. Um campo
+//! do tipo da própria classe é uma ligação. Uma ligação só faz uma lista; duas
+//! que voltam uma na outra, uma lista dupla; duas que só descem, uma árvore.
+//! Se nada disso é certo, sobra o desenho neutro: os objetos e as ligações,
+//! cada uma com o nome do campo.
+
+use std::collections::{HashMap, HashSet};
+
+use gandr_diagnosticos::sem_acentos;
+use gandr_diagnosticos::visualizar::Visualizar;
+
+use crate::{Caixa, Visto};
+
+/// O tipo de um campo, só até onde o desenho precisa saber.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TipoCampo {
+    /// Uma classe do programa (anulável ou não).
+    Classe(String),
+    Vetor(Box<TipoCampo>),
+    /// O tipo dos valores.
+    Dicionario(Box<TipoCampo>),
+    Outro,
+}
+
+/// O que o código declara: os campos de cada classe e de quem ela herda.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Classes {
+    campos: HashMap<String, Vec<(String, TipoCampo)>>,
+    /// A classe mãe e as interfaces.
+    acima: HashMap<String, Vec<String>>,
+    registros: HashSet<String>,
+    /// As variantes das enumerações, com o nome inteiro (`Forma.Circulo`).
+    variantes: HashSet<String>,
+}
+
+impl Classes {
+    pub fn declarar(&mut self, nome: &str, acima: Vec<String>, campos: Vec<(String, TipoCampo)>) {
+        self.campos.insert(nome.to_string(), campos);
+        self.acima.insert(nome.to_string(), acima);
+    }
+
+    /// A classe foi declarada com `registro`.
+    pub fn marcar_registro(&mut self, nome: &str) {
+        self.registros.insert(nome.to_string());
+    }
+
+    pub fn eh_registro(&self, nome: &str) -> bool {
+        self.registros.contains(nome)
+    }
+
+    pub fn marcar_variante(&mut self, nome: &str) {
+        self.variantes.insert(nome.to_string());
+    }
+
+    pub fn eh_variante(&self, nome: &str) -> bool {
+        self.variantes.contains(nome)
+    }
+
+    pub fn conhece(&self, nome: &str) -> bool {
+        self.campos.contains_key(nome)
+    }
+
+    /// O tipo declarado do campo, na classe ou em quem ela herda.
+    pub fn tipo(&self, classe: &str, campo: &str) -> Option<&TipoCampo> {
+        let mut fila = vec![classe.to_string()];
+        let mut vistas = HashSet::new();
+        while let Some(c) = fila.pop() {
+            if !vistas.insert(c.clone()) {
+                continue;
+            }
+            if let Some((_, t)) = self
+                .campos
+                .get(&c)
+                .and_then(|cs| cs.iter().find(|(n, _)| n == campo))
+            {
+                return Some(t);
+            }
+            fila.extend(self.acima.get(&c).into_iter().flatten().cloned());
+            // a variante de uma enumeração: `Expr.Soma`
+            if let Some((mae, _)) = c.rsplit_once('.') {
+                fila.push(mae.to_string());
+            }
+        }
+        None
+    }
+
+    /// Os campos da classe, com os herdados antes, todos ainda nulos.
+    pub fn campos_vazios(&self, classe: &str) -> Vec<(crate::Txt, Visto)> {
+        let mut r = Vec::new();
+        for mae in self.acima.get(classe).into_iter().flatten() {
+            r.extend(self.campos_vazios(mae));
+        }
+        let nulo = Visto::Simples {
+            texto: "nulo".into(),
+            tipo: "nulo",
+        };
+        for (n, _) in self.campos.get(classe).into_iter().flatten() {
+            r.push((crate::Txt::from(n.as_str()), nulo.clone()));
+        }
+        r
+    }
+
+    /// Um objeto da classe se liga a outros como ele?
+    pub fn eh_no(&self, classe: &str) -> bool {
+        let liga = |t: &TipoCampo| matches!(t, TipoCampo::Classe(c) if self.conhece(c) && self.aparentadas(classe, c));
+        self.todas_acima(classe).iter().any(|c| {
+            self.campos.get(c).into_iter().flatten().any(|(_, t)| {
+                liga(t) || matches!(t, TipoCampo::Vetor(x) | TipoCampo::Dicionario(x) if liga(x))
+            })
+        }) && {
+            let campos = self.campos_vazios(classe);
+            !papeis(classe, &campos, self, None, |_| None).eh_ficha(campos.len())
+        }
+    }
+
+    /// A classe do nó que o campo guarda, se o tipo dele é um nó.
+    pub fn no_do_campo(&self, classe: &str, campo: &str) -> Option<String> {
+        match self.tipo(classe, campo)? {
+            TipoCampo::Classe(c) if self.eh_no(c) => Some(c.clone()),
+            _ => None,
+        }
+    }
+
+    fn todas_acima(&self, classe: &str) -> HashSet<String> {
+        let mut fila = vec![classe.to_string()];
+        let mut vistas = HashSet::new();
+        while let Some(c) = fila.pop() {
+            if !vistas.insert(c.clone()) {
+                continue;
+            }
+            fila.extend(self.acima.get(&c).into_iter().flatten().cloned());
+            if let Some((mae, _)) = c.rsplit_once('.') {
+                if self.conhece(mae) {
+                    fila.push(mae.to_string());
+                }
+            }
+        }
+        vistas
+    }
+
+    /// Um campo do tipo `outra` pode guardar outro objeto como o da
+    /// `classe`? É a própria classe, uma de quem ela herda (ou interface que
+    /// ela implementa) ou uma que herda dela.
+    pub fn aparentadas(&self, classe: &str, outra: &str) -> bool {
+        classe == outra
+            || self.todas_acima(classe).contains(outra)
+            || self.todas_acima(outra).contains(classe)
+    }
+}
+
+fn normal(s: &str) -> String {
+    sem_acentos(s).to_lowercase().replace(['_', ' '], "")
+}
+
+const PROXIMO: &[&str] = &[
+    "proximo", "proxima", "prox", "next", "seguinte", "sucessor", "depois", "elo",
+];
+const ANTERIOR: &[&str] = &["anterior", "ant", "prev", "previous", "antecessor", "antes"];
+const ESQUERDA: &[&str] = &[
+    "esquerda",
+    "esquerdo",
+    "esq",
+    "left",
+    "filhoesquerdo",
+    "filhoesquerda",
+    "filhoesq",
+    "noesquerdo",
+    "noesq",
+    "subesquerda",
+    "menor",
+    "menores",
+    "sim",
+];
+const DIREITA: &[&str] = &[
+    "direita",
+    "direito",
+    "dir",
+    "right",
+    "filhodireito",
+    "filhodireita",
+    "filhodir",
+    "nodireito",
+    "nodir",
+    "subdireita",
+    "maior",
+    "maiores",
+    "nao",
+];
+const PAI: &[&str] = &["pai", "parent", "acima", "chefe", "superior", "gerente"];
+const VALOR: &[&str] = &[
+    "valor",
+    "dado",
+    "info",
+    "informacao",
+    "conteudo",
+    "item",
+    "elemento",
+    "chave",
+    "val",
+    "data",
+    "key",
+    "value",
+    "nome",
+    "rotulo",
+    "letra",
+    "numero",
+    "texto",
+    "titulo",
+    "id",
+];
+/// Coleções de nós que são ligações de grafo, não filhos.
+const VIZINHOS: &[&str] = &[
+    "vizinhos",
+    "adjacentes",
+    "adjacencia",
+    "adjacencias",
+    "adj",
+    "arestas",
+    "ligacoes",
+    "conexoes",
+    "amigos",
+    "neighbors",
+    "rotas",
+    "caminhos",
+];
+
+/// O que cada campo de um objeto que se liga a outros da mesma família faz.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Papeis {
+    pub proximo: Option<String>,
+    pub anterior: Option<String>,
+    pub esquerda: Option<String>,
+    pub direita: Option<String>,
+    pub pai: Option<String>,
+    /// Coleções (vetor, conjunto, dicionário) de objetos da família.
+    pub filhos: Vec<String>,
+    /// Ligações cujo nome não diz o papel.
+    pub outras: Vec<String>,
+    /// O campo mostrado dentro do nó.
+    pub valor: Option<String>,
+    pub rotulo: Option<String>,
+}
+
+impl Papeis {
+    /// Os campos que guardam um objeto da família (sem as coleções).
+    pub fn ligacoes(&self) -> impl Iterator<Item = &String> {
+        [
+            &self.proximo,
+            &self.anterior,
+            &self.esquerda,
+            &self.direita,
+            &self.pai,
+        ]
+        .into_iter()
+        .flatten()
+        .chain(&self.outras)
+    }
+
+    /// Um objeto com dados próprios que por acaso aponta para outro como ele
+    /// (`Pessoa` com nome, idade e `amiga`): num nó de lista só um valor
+    /// apareceria, então ele vai para um cartão com todos os campos. O nome
+    /// da ligação ou do valor (`proximo`, `dado`) diz que é um nó.
+    pub fn eh_ficha(&self, campos: usize) -> bool {
+        const DE_NO: &[&str] = &["valor", "dado", "info", "conteudo", "item", "chave", "val"];
+        let papeis = [
+            &self.proximo,
+            &self.anterior,
+            &self.esquerda,
+            &self.direita,
+            &self.pai,
+        ];
+        self.filhos.is_empty()
+            && !self.outras.is_empty()
+            && papeis.iter().all(|p| p.is_none())
+            && campos >= self.outras.len() + 2
+            && !self
+                .valor
+                .as_deref()
+                .is_some_and(|v| DE_NO.contains(&normal(v).as_str()))
+    }
+
+    pub fn eh_no(&self) -> bool {
+        self.ligacoes().next().is_some() || !self.filhos.is_empty()
+    }
+
+    pub fn eh_ligacao(&self, campo: &str) -> bool {
+        self.ligacoes().any(|c| c == campo) || self.filhos.iter().any(|c| c == campo)
+    }
+}
+
+/// Os papéis dos campos do objeto. `dono` diz a classe de um valor, se ele
+/// for um objeto; `forma` é a que o `@visualizar` ou os nomes deram.
+pub fn papeis<'a>(
+    classe: &str,
+    campos: &'a [(crate::Txt, Visto)],
+    classes: &Classes,
+    forma: Option<&Visualizar>,
+    caixa: impl Fn(&Visto) -> Option<&'a Caixa>,
+) -> Papeis {
+    let mut p = Papeis::default();
+    let da_familia = |v: &Visto| matches!(caixa(v), Some(Caixa::Objeto { classe: c, .. }) if classes.aparentadas(classe, c));
+    let mut simples = Vec::new();
+    for (nome, v) in campos {
+        let declarado = classes.tipo(classe, nome);
+        let classe_da_familia =
+            |t: &TipoCampo| matches!(t, TipoCampo::Classe(c) if classes.aparentadas(classe, c));
+        let sabido = matches!(declarado, Some(TipoCampo::Classe(c)) if classes.conhece(c));
+        let liga = declarado.is_some_and(classe_da_familia) || !sabido && da_familia(v);
+        let muitos = match declarado {
+            Some(TipoCampo::Vetor(t) | TipoCampo::Dicionario(t)) => {
+                classe_da_familia(t)
+                    || matches!(&**t, TipoCampo::Vetor(_)) && coleta(caixa(v), &da_familia)
+            }
+            _ => coleta(caixa(v), &da_familia),
+        };
+        if liga {
+            let n = normal(nome);
+            let tem = |xs: &[&str]| xs.contains(&n.as_str());
+            let lugar = if tem(PROXIMO) {
+                &mut p.proximo
+            } else if tem(ANTERIOR) {
+                &mut p.anterior
+            } else if tem(ESQUERDA) {
+                &mut p.esquerda
+            } else if tem(DIREITA) {
+                &mut p.direita
+            } else if tem(PAI) {
+                &mut p.pai
+            } else {
+                p.outras.push(nome.to_string());
+                continue;
+            };
+            if lugar.is_none() {
+                *lugar = Some(nome.to_string());
+            } else {
+                p.outras.push(nome.to_string());
+            }
+        } else if muitos {
+            p.filhos.push(nome.to_string());
+        } else {
+            simples.push((nome.to_string(), v));
+        }
+    }
+    // o que a marca da classe diz vence
+    if let Some(f) = forma.filter(|f| f.forma.nome == "nó" && !f.inferida) {
+        let nomeado = |o: &str| {
+            f.campo(o)
+                .and_then(|c| campos.iter().find(|(n, _)| normal(n) == normal(c)))
+                .map(|(n, _)| n.to_string())
+        };
+        for (o, lugar) in [
+            ("proximo", &mut p.proximo),
+            ("anterior", &mut p.anterior),
+            ("esquerda", &mut p.esquerda),
+            ("direita", &mut p.direita),
+            ("valor", &mut p.valor),
+            ("rotulo", &mut p.rotulo),
+        ] {
+            if let Some(c) = nomeado(o) {
+                p.outras.retain(|x| *x != c);
+                *lugar = Some(c);
+            }
+        }
+    }
+    if p.valor.is_none() {
+        p.valor = VALOR
+            .iter()
+            .find_map(|a| simples.iter().find(|(n, _)| normal(n) == *a))
+            .or_else(|| {
+                // na falta de um nome conhecido, o primeiro que não é um lógico
+                simples
+                    .iter()
+                    .find(|(_, v)| !matches!(v, Visto::Simples { tipo, .. } if *tipo == "lógico"))
+            })
+            .or_else(|| simples.first())
+            .map(|(n, _)| n.clone());
+    }
+    p
+}
+
+/// Uma coleção com pelo menos um item, todos da família?
+fn coleta(c: Option<&Caixa>, da_familia: &impl Fn(&Visto) -> bool) -> bool {
+    match c {
+        Some(Caixa::Vetor(xs) | Caixa::Conjunto(xs) | Caixa::Tupla(xs)) => {
+            !xs.is_empty()
+                && xs.iter().all(|x| {
+                    da_familia(x) || matches!(x, Visto::Simples { tipo, .. } if *tipo == "nulo")
+                })
+                && xs.iter().any(da_familia)
+        }
+        Some(Caixa::Dicionario(xs)) => !xs.is_empty() && xs.iter().all(|(_, v)| da_familia(v)),
+        _ => false,
+    }
+}
+
+/// A forma de um grupo de nós ligados, com os campos que ela segue.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FormaDosNos {
+    Lista {
+        proximo: String,
+    },
+    ListaDupla {
+        proximo: String,
+        anterior: String,
+    },
+    Binaria {
+        esquerda: String,
+        direita: String,
+    },
+    /// Qualquer número de filhos, na ordem dos campos.
+    Arvore,
+    /// Nós com vizinhos: um grafo.
+    Grafo,
+    /// O desenho neutro: cada ligação com o nome do campo.
+    Ligados,
+}
+
+/// Uma ligação de um nó a outro neste passo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Liga {
+    pub de: u64,
+    pub para: u64,
+    pub campo: String,
+}
+
+/// A forma e de que campos ela veio, para dizer ao aluno (`ligada por
+/// \`proximo\``).
+///
+/// `papeis` é o de cada classe de nó do grupo; `ligas`, todas as ligações.
+pub fn forma_dos_nos(papeis: &[&Papeis], ligas: &[Liga]) -> (FormaDosNos, String) {
+    let f = decidir(papeis, ligas);
+    let mut campos: Vec<&str> = Vec::new();
+    match &f {
+        FormaDosNos::Lista { proximo } => campos.push(proximo),
+        FormaDosNos::ListaDupla { proximo, anterior } => campos.extend([&**proximo, anterior]),
+        FormaDosNos::Binaria { esquerda, direita } => campos.extend([&**esquerda, direita]),
+        _ => {
+            for p in papeis {
+                for c in p.ligacoes().chain(&p.filhos) {
+                    if !campos.contains(&&**c) {
+                        campos.push(c);
+                    }
+                }
+            }
+        }
+    }
+    let campos: Vec<String> = campos.iter().map(|c| format!("`{c}`")).collect();
+    let porque = match campos.split_last() {
+        None => String::new(),
+        Some((u, [])) => format!("ligação por {u}"),
+        Some((u, r)) => format!("ligação por {} e {u}", r.join(", ")),
+    };
+    (f, porque)
+}
+
+fn decidir(papeis: &[&Papeis], ligas: &[Liga]) -> FormaDosNos {
+    use FormaDosNos::*;
+    let campo = |f: &dyn Fn(&Papeis) -> Option<&String>| papeis.iter().find_map(|p| f(p)).cloned();
+    let proximo = campo(&|p| p.proximo.as_ref());
+    let anterior = campo(&|p| p.anterior.as_ref());
+    let esquerda = campo(&|p| p.esquerda.as_ref());
+    let direita = campo(&|p| p.direita.as_ref());
+    let mut pai = campo(&|p| p.pai.as_ref());
+    let mut outras: Vec<String> = Vec::new();
+    let mut colecoes: Vec<String> = Vec::new();
+    for p in papeis {
+        for (de, para) in [(&p.outras, &mut outras), (&p.filhos, &mut colecoes)] {
+            for c in de {
+                if !para.contains(c) {
+                    para.push(c.clone());
+                }
+            }
+        }
+    }
+    let nomeadas = [&proximo, &anterior, &esquerda, &direita]
+        .iter()
+        .filter(|x| x.is_some())
+        .count();
+    if pai.is_none() && nomeadas + outras.len() + colecoes.len() > 2 {
+        // um campo que sempre volta para quem aponta para o nó
+        // (de todos os campos, é o que mais nós usam)
+        let usam = |c: &str| ligas.iter().filter(|l| l.campo == c).count();
+        let candidato = (0..outras.len())
+            .filter(|&i| volta_ao_pai(&outras[i], ligas))
+            .max_by_key(|&i| usam(&outras[i]));
+        if let Some(i) = candidato {
+            if outras
+                .iter()
+                .all(|o| *o == outras[i] || usam(o) < usam(&outras[i]))
+            {
+                pai = Some(outras.remove(i));
+            }
+        }
+    }
+    let volta = pai.as_deref().is_some_and(|p| volta_ao_pai(p, ligas));
+    if nomeadas + colecoes.len() == 0 && outras.len() < 2 && !volta {
+        // `pai` e `mae`, ou só `chefe`: não há descida de que ele seja a volta
+        match (pai.take(), outras.is_empty()) {
+            (Some(_), true) => return Ligados,
+            (Some(p), false) => outras.insert(0, p),
+            _ => {}
+        }
+    }
+    let descem: Vec<&Liga> = ligas
+        .iter()
+        .filter(|l| pai.as_deref() != Some(&*l.campo))
+        .collect();
+    let so_desce = arvore(&descem);
+    if !colecoes.is_empty() {
+        let vizinhos = colecoes.iter().any(|c| VIZINHOS.contains(&&*normal(c)));
+        return if so_desce && !vizinhos { Arvore } else { Grafo };
+    }
+    match (&proximo, &anterior, &esquerda, &direita) {
+        (Some(p), None, None, None) if outras.is_empty() => return Lista { proximo: p.clone() },
+        (Some(p), Some(a), None, None) if outras.is_empty() => {
+            return ListaDupla {
+                proximo: p.clone(),
+                anterior: a.clone(),
+            }
+        }
+        (None, None, Some(e), Some(d)) if outras.is_empty() => {
+            return Binaria {
+                esquerda: e.clone(),
+                direita: d.clone(),
+            }
+        }
+        _ => {}
+    }
+    let mut todas: Vec<String> = [proximo, esquerda, direita, anterior]
+        .into_iter()
+        .flatten()
+        .collect();
+    todas.extend(outras);
+    match todas.as_slice() {
+        // muitos apontando para o mesmo (todos para o chefe) não é uma lista
+        [_] if muitos_no_mesmo(&descem) => Ligados,
+        [a] => Lista { proximo: a.clone() },
+        [a, b] if inversos(a, b, ligas) => {
+            let (p, q) = para_frente(a, b, ligas);
+            ListaDupla {
+                proximo: p.clone(),
+                anterior: q.clone(),
+            }
+        }
+        [a, b] if so_desce && com_dois_filhos(&descem) => Binaria {
+            esquerda: a.clone(),
+            direita: b.clone(),
+        },
+        _ if so_desce && (papeis.len() > 1 || com_dois_filhos(&descem)) => Arvore,
+        _ => Ligados,
+    }
+}
+
+/// Três ou mais nós apontam para um só, ou isso acontece em mais de um lugar?
+/// Ao tirar um nó de uma lista, dois apontam para o mesmo por um instante.
+fn muitos_no_mesmo(ligas: &[&Liga]) -> bool {
+    let mut n: HashMap<u64, usize> = HashMap::new();
+    for l in ligas {
+        *n.entry(l.para).or_default() += 1;
+    }
+    n.values().any(|&k| k > 2) || n.values().filter(|&&k| k > 1).count() > 1
+}
+
+/// Cada nó tem no máximo uma ligação chegando, e nenhuma dá a volta?
+fn arvore(ligas: &[&Liga]) -> bool {
+    let mut pai: HashMap<u64, u64> = HashMap::new();
+    for l in ligas {
+        if l.de == l.para || pai.insert(l.para, l.de).is_some() {
+            return false;
+        }
+    }
+    for &no in pai.keys() {
+        let mut x = no;
+        for _ in 0..=pai.len() {
+            match pai.get(&x) {
+                Some(&p) if p == no => return false,
+                Some(&p) => x = p,
+                None => break,
+            }
+        }
+    }
+    true
+}
+
+fn com_dois_filhos(ligas: &[&Liga]) -> bool {
+    let mut n: HashMap<u64, usize> = HashMap::new();
+    for l in ligas {
+        *n.entry(l.de).or_default() += 1;
+    }
+    n.values().any(|&k| k >= 2)
+}
+
+/// `a` e `b` são ida e volta: existe um par, e nenhum caso em contrário.
+fn inversos(a: &str, b: &str, ligas: &[Liga]) -> bool {
+    let por: HashSet<(u64, u64, &str)> = ligas.iter().map(|l| (l.de, l.para, &*l.campo)).collect();
+    ligas
+        .iter()
+        .filter(|l| l.campo == a)
+        .any(|l| l.de != l.para && por.contains(&(l.para, l.de, b)))
+}
+
+/// Dos dois campos de uma lista dupla, qual anda para a frente: o que leva do
+/// nó mais antigo ao mais novo na maior parte das ligações.
+fn para_frente<'a>(a: &'a String, b: &'a String, ligas: &[Liga]) -> (&'a String, &'a String) {
+    let sobe = |c: &str| {
+        ligas
+            .iter()
+            .filter(|l| l.campo == c)
+            .map(|l| if l.para > l.de { 1i64 } else { -1 })
+            .sum::<i64>()
+    };
+    if sobe(b) > sobe(a) {
+        (b, a)
+    } else {
+        (a, b)
+    }
+}
+
+/// O campo só aponta para quem aponta para o nó por outro campo?
+fn volta_ao_pai(campo: &str, ligas: &[Liga]) -> bool {
+    let mut algum = false;
+    for l in ligas.iter().filter(|l| l.campo == campo) {
+        algum = true;
+        if !ligas
+            .iter()
+            .any(|x| x.campo != campo && x.de == l.para && x.para == l.de)
+        {
+            return false;
+        }
+    }
+    algum
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn liga(de: u64, campo: &str, para: u64) -> Liga {
+        Liga {
+            de,
+            para,
+            campo: campo.into(),
+        }
+    }
+
+    fn dois(a: &str, b: &str) -> Papeis {
+        Papeis {
+            outras: vec![a.into(), b.into()],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn uma_ligacao_de_qualquer_nome_e_uma_lista() {
+        let p = Papeis {
+            outras: vec!["vagao".into()],
+            ..Default::default()
+        };
+        let (f, porque) = forma_dos_nos(&[&p], &[]);
+        assert_eq!(
+            f,
+            FormaDosNos::Lista {
+                proximo: "vagao".into()
+            }
+        );
+        assert!(porque.contains("vagao"));
+    }
+
+    #[test]
+    fn duas_ligacoes_sem_nome_conhecido_sao_decididas_pelos_dados() {
+        let p = dois("a", "b");
+        // ida e volta
+        let (f, _) = forma_dos_nos(&[&p], &[liga(1, "a", 2), liga(2, "b", 1), liga(2, "a", 3)]);
+        assert_eq!(
+            f,
+            FormaDosNos::ListaDupla {
+                proximo: "a".into(),
+                anterior: "b".into()
+            }
+        );
+        // dois filhos, ninguém volta
+        let (f, _) = forma_dos_nos(&[&p], &[liga(1, "a", 2), liga(1, "b", 3)]);
+        assert!(matches!(f, FormaDosNos::Binaria { .. }));
+        // pode ser qualquer coisa: o desenho neutro
+        let (f, _) = forma_dos_nos(&[&p], &[liga(1, "a", 2)]);
+        assert_eq!(f, FormaDosNos::Ligados);
+        // dois caminhos até o mesmo nó
+        let (f, _) = forma_dos_nos(&[&p], &[liga(1, "a", 2), liga(1, "b", 3), liga(2, "a", 3)]);
+        assert_eq!(f, FormaDosNos::Ligados);
+    }
+
+    #[test]
+    fn muitos_com_o_mesmo_chefe_nao_e_lista() {
+        let p = Papeis {
+            outras: vec!["lider".into()],
+            ..Default::default()
+        };
+        let ls = [
+            liga(2, "lider", 1),
+            liga(3, "lider", 1),
+            liga(4, "lider", 1),
+        ];
+        assert_eq!(forma_dos_nos(&[&p], &ls).0, FormaDosNos::Ligados);
+        // dois no mesmo é só um nó saindo da lista
+        assert!(matches!(
+            forma_dos_nos(&[&p], &ls[..2]).0,
+            FormaDosNos::Lista { .. }
+        ));
+    }
+
+    #[test]
+    fn arvore_com_ligacao_para_o_pai() {
+        let p = Papeis {
+            outras: vec!["x".into(), "y".into(), "sobe".into()],
+            ..Default::default()
+        };
+        let (f, _) = forma_dos_nos(
+            &[&p],
+            &[
+                liga(1, "x", 2),
+                liga(1, "y", 3),
+                liga(2, "sobe", 1),
+                liga(3, "sobe", 1),
+            ],
+        );
+        assert_eq!(
+            f,
+            FormaDosNos::Binaria {
+                esquerda: "x".into(),
+                direita: "y".into()
+            }
+        );
+    }
+
+    #[test]
+    fn familia_por_heranca_e_por_variante() {
+        let mut c = Classes::default();
+        c.declarar("Componente", vec![], vec![]);
+        c.declarar("Pasta", vec!["Componente".into()], vec![]);
+        c.declarar("Arquivo", vec!["Componente".into()], vec![]);
+        c.declarar("Expr", vec![], vec![]);
+        c.declarar("Pessoa", vec![], vec![]);
+        assert!(c.aparentadas("Pasta", "Componente"));
+        assert!(!c.aparentadas("Pasta", "Arquivo"));
+        assert!(c.aparentadas("Expr.Soma", "Expr"));
+        assert!(!c.aparentadas("Pessoa", "Pasta"));
+    }
+}

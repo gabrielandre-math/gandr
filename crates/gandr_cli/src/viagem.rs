@@ -29,6 +29,10 @@ use crate::{nova_vm, Projeto};
 use gandr_vm::diario::{Diario, Registrado};
 use gandr_vm::partes::{Aberta, Partes};
 
+/// Quantas letras um valor pode ter dentro da frase do passo. O maior que isso
+/// aparece só no desenho.
+pub const VALOR_NA_FRASE: usize = 60;
+
 /// Um passo da execução, sem a memória.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Marco {
@@ -63,6 +67,7 @@ impl Reexecucao {
         vm.argumentos = self.argumentos.clone();
         vm.limite_passos = self.limite_instrucoes;
         vm.nomes_globais = p.nomes_globais.clone();
+        crate::usos::ligar_vistas(&mut vm, p);
         vm
     }
 }
@@ -127,6 +132,7 @@ fn retratos_numerados(
             if k >= self.de {
                 let mut numeracao = self.numeracao.borrow_mut();
                 let mut retrato = vm.retrato(&mut numeracao);
+                retrato.classes = self.usos.classes();
                 retrato.usos = self.usos.vistos(vm, &retrato, &numeracao);
                 let mut retratos = self.retratos.borrow_mut();
                 if let Some((_, antes)) = retratos.last() {
@@ -733,7 +739,7 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         let mut fatos = Vec::new();
         if k - a <= LONGE {
             if let (Some(ra), Some(rk)) = (self.retrato(a), self.retrato(k)) {
-                fatos = b.mudou(&ra, &rk);
+                fatos = b.mudou(&ra, &rk, VALOR_NA_FRASE);
             }
         } else {
             fatos.push("a chamada à biblioteca terminou".to_string());
@@ -756,7 +762,7 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
                 trecho: m.trecho,
                 saida: m.saida,
             };
-            return explicar_entre(&self.projeto, None, &atual, &self.saida);
+            return explicar_entre(&self.projeto, None, &atual, &self.saida, VALOR_NA_FRASE);
         }
         let Some((ra, rd)) = self.par(k) else {
             return String::new();
@@ -772,7 +778,13 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
             trecho: m.trecho,
             saida: m.saida,
         };
-        explicar_entre(&self.projeto, Some(&antes), &atual, &self.saida)
+        explicar_entre(
+            &self.projeto,
+            Some(&antes),
+            &atual,
+            &self.saida,
+            VALOR_NA_FRASE,
+        )
     }
 
     /// A explicação de todos os passos, numa só reexecução (cada passo
@@ -805,7 +817,7 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
                         trecho: m.trecho,
                         saida: m.saida,
                     };
-                    let f = fatos_entre(&antes, &atual, &self.saida_completa);
+                    let f = fatos_entre(&antes, &atual, &self.saida_completa, VALOR_NA_FRASE);
                     self.fatos.borrow_mut().push(f);
                 }
                 self.anterior = Some((m, retrato));

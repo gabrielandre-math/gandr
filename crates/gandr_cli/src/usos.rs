@@ -11,9 +11,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
-use gandr_sintaxe::ast::{Alvo, Expr, ExprK, InstrK};
+use gandr_sintaxe::ast::{Alvo, Expr, ExprK, InstrK, MembroK, TipoAst, TipoClasse};
+use gandr_vm::desenho::reconhecer::{Classes, TipoCampo};
 use gandr_vm::usos::{Uso, Usos};
-use gandr_vm::{Apontado, Caixa, Marcas, Numeracao, Retrato, Txt, UsosVistos, Visto, Vm};
+use gandr_vm::{
+    Apontado, Caixa, Marcas, Nomeada, Numeracao, Retrato, TextoVisto, Txt, UsosVistos, Valor,
+    Visto, Vm, Volta,
+};
 
 use crate::lsp::refatorar::{visitar, No};
 use crate::mesa::Biblioteca;
@@ -22,6 +26,9 @@ use crate::Projeto;
 /// Casas já percorridas que um passo devolve; numa estrutura maior ficam as
 /// mais próximas do começo do laço e o painel avisa.
 const MAXIMO_PASSADAS: usize = 20_000;
+
+/// Casas lidas em ordem que um passo devolve de cada vetor.
+const MAXIMO_DA_SEQUENCIA: usize = 256;
 
 /// `isto.itens`: o nome de uma variável e os campos a partir dela.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +52,27 @@ impl Caminho {
             ExprK::Desembrulhar(x) => Caminho::de(x),
             _ => None,
         }
+    }
+
+    fn nome(&self) -> String {
+        std::iter::once(&self.raiz)
+            .chain(&self.campos)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(".")
+    }
+
+    /// O valor que o caminho dá agora na máquina.
+    fn valor(&self, vm: &Vm) -> Option<gandr_vm::Valor> {
+        let mut v = vm.valor_de(&self.raiz)?;
+        for campo in &self.campos {
+            let gandr_vm::Valor::Objeto(o) = &v else {
+                return None;
+            };
+            let x = o.campo(campo)?;
+            v = x;
+        }
+        Some(v)
     }
 
     /// O valor que o caminho dá na função que está rodando.
@@ -80,6 +108,26 @@ enum Tipo {
     Campo,
     /// `para x em v`.
     Volta,
+    /// `g.vizinhos(x)`: um método que consulta os campos do objeto.
+    Metodo,
+}
+
+/// Uma variável usada como chave ou argumento, e de quê.
+#[derive(Debug, Clone, PartialEq)]
+struct Chaveada {
+    funcao: usize,
+    base: Option<Caminho>,
+    nome: String,
+}
+
+/// Um `para cada` do código: as variáveis dele e o que ele percorre.
+#[derive(Debug)]
+struct VoltaLida {
+    laco: usize,
+    nomes: Vec<(Option<usize>, String)>,
+    base: Option<Caminho>,
+    /// O `k` de `d[k]` e de `g.f(k)`.
+    chave: Option<Expr>,
 }
 
 /// Um lugar do código que usa uma estrutura.
@@ -117,9 +165,16 @@ pub struct Leituras {
     compara: HashSet<(u32, u32)>,
     /// `inicio` e `fim` de `meio = (inicio + fim) // 2`, por função e índice.
     limites: HashMap<(usize, String), Vec<String>>,
+    /// Os campos de cada classe, com o tipo.
+    classes: Rc<Classes>,
     /// As variáveis que servem de índice em cada função, com os laços que as
     /// movem.
     indices: HashMap<usize, BTreeMap<String, Vec<usize>>>,
+    chaveadas: Vec<Chaveada>,
+    voltas: Vec<VoltaLida>,
+    /// As variáveis de `chaveadas` e `voltas` em cada função, com os laços que
+    /// as movem.
+    nomeadas: HashMap<usize, BTreeMap<String, Vec<usize>>>,
 }
 
 fn dentro(s: Span, de: Span) -> bool {
@@ -150,6 +205,72 @@ fn nomes_do_alvo(a: &Alvo, saida: &mut Vec<String>) {
     }
 }
 
+/// As variáveis de um `para cada`, com o lugar de cada uma no item.
+fn nomes_da_volta(a: &Alvo) -> Vec<(Option<usize>, String)> {
+    match a {
+        Alvo::Nome(d) => vec![(None, d.nome.clone())],
+        Alvo::Tupla(xs, _) => xs
+            .iter()
+            .enumerate()
+            .filter_map(|(i, x)| match x {
+                Alvo::Nome(d) => Some((Some(i), d.nome.clone())),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// O que o `para cada` percorre: `v`, `d[k]`, `g.vizinhos(k)`, também com
+/// `.enumerar()`, `.itens()` ou `.chaves()` no fim.
+fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
+    let mut alvo = alvo;
+    let mut e = sem_desembrulhar(iteravel);
+    let mut v = VoltaLida {
+        laco,
+        nomes: Vec::new(),
+        base: None,
+        chave: None,
+    };
+    loop {
+        match &e.tipo {
+            ExprK::Chamada { funcao, args } => {
+                let ExprK::Membro { objeto, nome, .. } = &funcao.tipo else {
+                    break;
+                };
+                match (nome.as_str(), args.as_slice()) {
+                    ("enumerar", []) => {
+                        if let Alvo::Tupla(xs, _) = alvo {
+                            if let [_, item] = xs.as_slice() {
+                                alvo = item;
+                            }
+                        }
+                        e = sem_desembrulhar(objeto);
+                        continue;
+                    }
+                    ("itens" | "chaves" | "copiar" | "ordenado", []) => {
+                        e = sem_desembrulhar(objeto);
+                        continue;
+                    }
+                    (_, [k]) => {
+                        v.base = Caminho::de(objeto);
+                        v.chave = Some(k.valor.clone());
+                    }
+                    _ => v.base = Caminho::de(objeto),
+                }
+            }
+            ExprK::Indice(o, k) => {
+                v.base = Caminho::de(o);
+                v.chave = Some((**k).clone());
+            }
+            _ => v.base = Caminho::de(e),
+        }
+        break;
+    }
+    v.nomes = nomes_da_volta(alvo);
+    v
+}
+
 /// Uma mudança de variável no código: quem muda, de que conta e onde.
 struct Muda {
     funcao: usize,
@@ -158,9 +279,105 @@ struct Muda {
     de: BTreeSet<String>,
 }
 
+/// O tipo de um campo como o desenho o entende.
+fn tipo_de_campo(t: &TipoAst) -> TipoCampo {
+    match t {
+        TipoAst::Opcional(t, _) => tipo_de_campo(t),
+        TipoAst::Vetor(t, _) => TipoCampo::Vetor(Box::new(tipo_de_campo(t))),
+        TipoAst::Nome {
+            nome, argumentos, ..
+        } => {
+            let interno =
+                |i: usize| Box::new(argumentos.get(i).map_or(TipoCampo::Outro, tipo_de_campo));
+            match gandr_diagnosticos::sem_acentos(nome).as_str() {
+                "vetor" | "lista" | "conjunto" => TipoCampo::Vetor(interno(0)),
+                "dicionario" => TipoCampo::Dicionario(interno(1)),
+                _ if nome.starts_with(char::is_uppercase) => TipoCampo::Classe(nome.clone()),
+                _ => TipoCampo::Outro,
+            }
+        }
+        TipoAst::Tupla(..) | TipoAst::Funcao(..) => TipoCampo::Outro,
+    }
+}
+
+/// O que cada classe, registro e enumeração do projeto declara.
+fn classes_do_projeto(p: &Projeto) -> Classes {
+    let mut r = Classes::default();
+    let nome_de = |t: &TipoAst| match tipo_de_campo(t) {
+        TipoCampo::Classe(n) => Some(n),
+        _ => None,
+    };
+    for m in &p.modulos {
+        visitar(&m.arvore.instrucoes, &mut |pilha| {
+            let Some(No::I(i)) = pilha.last() else { return };
+            let InstrK::Classe(c) = &i.tipo else { return };
+            let acima = c.pai.iter().chain(&c.interfaces).chain(&c.mesclas);
+            let campos = c
+                .membros
+                .iter()
+                .filter(|m| !m.estatico)
+                .filter_map(|m| match &m.k {
+                    MembroK::Campo { decl, tipo, .. } => Some((
+                        decl.nome.clone(),
+                        tipo.as_ref().map_or(TipoCampo::Outro, tipo_de_campo),
+                    )),
+                    MembroK::Metodo { .. } => None,
+                });
+            r.declarar(
+                &c.nome.nome,
+                acima.filter_map(nome_de).collect(),
+                campos.collect(),
+            );
+            if c.tipo == TipoClasse::Registro {
+                r.marcar_registro(&c.nome.nome);
+            }
+            for v in &c.variantes {
+                r.marcar_variante(&format!("{}.{}", c.nome.nome, v.nome.nome));
+                let campos = v
+                    .campos
+                    .iter()
+                    .map(|(d, t)| (d.nome.clone(), tipo_de_campo(t)));
+                r.declarar(
+                    &format!("{}.{}", c.nome.nome, v.nome.nome),
+                    vec![c.nome.nome.clone()],
+                    campos.collect(),
+                );
+            }
+        });
+    }
+    r
+}
+
+/// O retrato desta máquina leva o que o passo a passo desenha: os valores da
+/// biblioteca com o conteúdo e as funções guardadas em variáveis.
+pub fn ligar_vistas(vm: &mut Vm, p: &Projeto) {
+    vm.vistas = true;
+    vm.variaveis_globais = variaveis_globais(p);
+}
+
+/// Os nomes das variáveis de fora das funções, em todos os arquivos.
+fn variaveis_globais(p: &Projeto) -> HashSet<Txt> {
+    let mut nomes = Vec::new();
+    for m in &p.modulos {
+        for i in &m.arvore.instrucoes {
+            let i = match &i.tipo {
+                InstrK::Exportar(x) => x,
+                _ => i,
+            };
+            if let InstrK::Var { alvo, .. } = &i.tipo {
+                nomes_do_alvo(alvo, &mut nomes);
+            }
+        }
+    }
+    nomes.into_iter().map(Txt::from).collect()
+}
+
 impl Leituras {
     pub fn do_projeto(p: &Projeto) -> Leituras {
-        let mut l = Leituras::default();
+        let mut l = Leituras {
+            classes: Rc::new(classes_do_projeto(p)),
+            ..Default::default()
+        };
         let mut muda: Vec<Muda> = Vec::new();
         // índices de cada acesso, para achar o laço que os move
         let mut nomes: Vec<Vec<BTreeSet<String>>> = Vec::new();
@@ -266,6 +483,8 @@ impl Leituras {
                                 for n in ns {
                                     mudar(&n, &lacos, None);
                                 }
+                                let laco = lacos.last().copied().unwrap_or(0);
+                                l.voltas.push(volta_lida(laco, alvo, iteravel));
                                 if let Some(base) = Caminho::de(iteravel) {
                                     l.acessos.push(Acesso {
                                         base,
@@ -311,6 +530,15 @@ impl Leituras {
                                     x = o;
                                 }
                                 let Some(base) = Caminho::de(x) else { return };
+                                for (k, i) in indices.iter().enumerate() {
+                                    if let ExprK::Nome(n) = &sem_desembrulhar(i).tipo {
+                                        l.chaveadas.push(Chaveada {
+                                            funcao,
+                                            base: (k == 0).then(|| base.clone()),
+                                            nome: n.clone(),
+                                        });
+                                    }
+                                }
                                 let simples = indices
                                     .iter()
                                     .map(|i| match &i.tipo {
@@ -335,6 +563,33 @@ impl Leituras {
                                     lacos,
                                     percorre: None,
                                 });
+                            }
+                            ExprK::Chamada { funcao: f, args } => {
+                                let base = match &f.tipo {
+                                    ExprK::Membro { objeto, .. } => Caminho::de(objeto),
+                                    _ => None,
+                                };
+                                let mut ns = BTreeSet::new();
+                                for a in args {
+                                    nomes_de(&a.valor, &mut ns);
+                                    if let ExprK::Nome(n) = &sem_desembrulhar(&a.valor).tipo {
+                                        l.chaveadas.push(Chaveada {
+                                            funcao,
+                                            base: base.clone(),
+                                            nome: n.clone(),
+                                        });
+                                    }
+                                }
+                                if let Some(base) = base {
+                                    nomes.push(vec![ns]);
+                                    l.acessos.push(Acesso {
+                                        base,
+                                        tipo: Tipo::Metodo,
+                                        funcao,
+                                        lacos,
+                                        percorre: None,
+                                    });
+                                }
                             }
                             ExprK::Membro { objeto, .. } => {
                                 let ExprK::Nome(n) = &sem_desembrulhar(objeto).tipo else {
@@ -407,6 +662,30 @@ impl Leituras {
                 }
             }
         }
+        let mut vistas: Vec<Chaveada> = Vec::new();
+        for c in std::mem::take(&mut l.chaveadas) {
+            if !vistas.contains(&c) {
+                vistas.push(c);
+            }
+        }
+        l.chaveadas = vistas;
+        let das_chaves = l.chaveadas.iter().map(|c| (c.funcao, &c.nome));
+        let das_voltas = l
+            .voltas
+            .iter()
+            .flat_map(|v| v.nomes.iter().map(|(_, n)| (l.lacos[v.laco].funcao, n)));
+        for (funcao, n) in das_chaves.chain(das_voltas) {
+            l.nomeadas
+                .entry(funcao)
+                .or_default()
+                .entry(n.clone())
+                .or_insert_with(|| {
+                    muda.iter()
+                        .filter(|m| m.funcao == funcao && m.nome == *n)
+                        .filter_map(|m| m.lacos.last().copied())
+                        .collect()
+                });
+        }
         l
     }
 
@@ -448,6 +727,31 @@ impl Leituras {
     }
 }
 
+/// Um valor que dá para lembrar sem segurar nada do montão.
+fn guardavel(v: &Valor) -> bool {
+    match v {
+        Valor::Inteiro(_) | Valor::Texto(_) | Valor::Caractere(_) | Valor::Real(_) => true,
+        Valor::Tupla(xs) => xs.iter().all(guardavel),
+        _ => false,
+    }
+}
+
+/// Um dicionário, ou uma matriz quadrada de números.
+fn de_adjacencia(id: u64, montao: &HashMap<u64, &Caixa>) -> bool {
+    match montao.get(&id) {
+        Some(Caixa::Dicionario(_)) => true,
+        Some(Caixa::Vetor(xs)) => {
+            !xs.is_empty()
+                && xs.iter().all(|x| match x {
+                    Visto::Ref(l) => matches!(montao.get(l), Some(Caixa::Vetor(ys))
+                        if ys.len() == xs.len() && ys.iter().all(|y| matches!(y, Visto::Simples { .. }))),
+                    _ => false,
+                })
+        }
+        _ => false,
+    }
+}
+
 fn sem_desembrulhar(e: &Expr) -> &Expr {
     match &e.tipo {
         ExprK::Desembrulhar(x) => sem_desembrulhar(x),
@@ -477,6 +781,9 @@ struct Quadro {
     /// O último valor de cada índice. A variável de um `para` some por um
     /// passo entre uma volta e outra; o valor dela continua valendo.
     indices: HashMap<String, i64>,
+    /// O último valor das variáveis que servem de chave, pelo mesmo motivo
+    /// (só textos, números e pares deles).
+    nomeadas: HashMap<String, Valor>,
 }
 
 /// A função e os laços em volta de um trecho.
@@ -506,6 +813,11 @@ impl Acompanha {
         }
     }
 
+    /// O que o código declara das classes do projeto.
+    pub fn classes(&self) -> Rc<Classes> {
+        self.leituras.classes.clone()
+    }
+
     /// Uma função foi chamada: o quadro dela é o mais alto da pilha.
     pub fn chamada(&mut self, vm: &Vm) {
         self.quadros.truncate(vm.profundidade().saturating_sub(1));
@@ -520,6 +832,7 @@ impl Acompanha {
                 desde: self.usos.agora(),
                 lacos: Vec::new(),
                 indices: HashMap::new(),
+                nomeadas: HashMap::new(),
             });
         }
     }
@@ -539,6 +852,18 @@ impl Acompanha {
                 q.indices.remove(n);
             }
         }
+        let nomes = q.funcao.and_then(|f| self.leituras.nomeadas.get(&f));
+        for (n, lacos) in nomes.into_iter().flatten() {
+            if let Some(x) = vm.valor_de(n) {
+                if guardavel(&x) {
+                    q.nomeadas.insert(n.clone(), x);
+                } else {
+                    q.nomeadas.remove(n);
+                }
+            } else if !lacos.iter().any(|l| q.lacos.iter().any(|(x, _)| x == l)) {
+                q.nomeadas.remove(n);
+            }
+        }
     }
 
     /// Um passo vai começar. Chame antes de tirar o retrato dele.
@@ -552,6 +877,7 @@ impl Acompanha {
         if q.funcao.is_some_and(|f| f != lugar.0) {
             q.lacos.clear();
             q.indices.clear();
+            q.nomeadas.clear();
             q.desde = agora;
         }
         q.funcao = Some(lugar.0);
@@ -634,6 +960,22 @@ impl Acompanha {
                 }
                 continue;
             }
+            if matches!(a.tipo, Tipo::Metodo) {
+                // `g.vizinhos(x)` consulta o que o objeto guarda: valem os
+                // campos que têm forma de adjacência
+                if let Some(Visto::Ref(id)) = a.base.seguir(r, &montao) {
+                    if let Some(Caixa::Objeto { campos, .. }) = montao.get(id) {
+                        for (_, v) in campos {
+                            if let Visto::Ref(c) = v {
+                                if de_adjacencia(*c, &montao) {
+                                    por_estrutura.entry(*c).or_default().push(a);
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
             let Some(Visto::Ref(id)) = a.base.seguir(r, &montao) else {
                 continue;
             };
@@ -648,6 +990,7 @@ impl Acompanha {
             };
             self.passadas(vm, *id, desde, numeracao, &montao, &mut u);
         }
+        self.textos(vm, &leituras, funcao, &lacos, &mut u);
         if !de_objetos.is_empty() {
             if let Some(desde) = self.desde(&de_objetos) {
                 for (id, c) in &r.montao {
@@ -657,11 +1000,96 @@ impl Acompanha {
                             .is_some_and(|o| self.usos.objeto_desde(o, desde))
                     {
                         u.objetos.passadas.push(*id);
+                        // os vizinhos do nó já percorridos
+                        if let Caixa::Objeto { campos, .. } = &**c {
+                            for (_, v) in campos {
+                                if let Visto::Ref(x) = v {
+                                    self.casas_passadas(*x, desde, numeracao, &montao, &mut u);
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+        self.nomear(vm, r, funcao, &lacos, numeracao, &montao, &mut u);
         u
+    }
+
+    /// As variáveis que servem de chave e os `para cada` abertos.
+    #[allow(clippy::too_many_arguments)]
+    fn nomear(
+        &self,
+        vm: &Vm,
+        r: &Retrato,
+        funcao: usize,
+        lacos: &[usize],
+        numeracao: &Numeracao,
+        montao: &HashMap<u64, &Caixa>,
+        u: &mut UsosVistos,
+    ) {
+        let lembradas = self.quadros.last().map(|q| &q.nomeadas);
+        let valor = |nome: &str| -> Option<Visto> {
+            variavel(r, nome).cloned().or_else(|| {
+                let v = lembradas?.get(nome)?;
+                Some(vm.visto_sem_seguir(v, numeracao))
+            })
+        };
+        let id_de = |c: &Caminho| match c.seguir(r, montao) {
+            Some(Visto::Ref(id)) => Some(*id),
+            _ => None,
+        };
+        for c in self
+            .leituras
+            .chaveadas
+            .iter()
+            .filter(|c| c.funcao == funcao)
+        {
+            let Some(valor) = valor(&c.nome) else {
+                continue;
+            };
+            let x = Nomeada {
+                estrutura: c.base.as_ref().and_then(id_de),
+                nome: Txt::from(c.nome.as_str()),
+                valor,
+            };
+            if !u.nomeadas.contains(&x) {
+                u.nomeadas.push(x);
+            }
+        }
+        for v in &self.leituras.voltas {
+            if !lacos.contains(&v.laco) {
+                continue;
+            }
+            let nomes: Vec<(Option<usize>, Txt, Visto)> = v
+                .nomes
+                .iter()
+                .filter_map(|(k, n)| Some((*k, Txt::from(n.as_str()), valor(n)?)))
+                .collect();
+            if nomes.is_empty() {
+                continue;
+            }
+            let chave = v
+                .chave
+                .as_ref()
+                .and_then(|e| match &sem_desembrulhar(e).tipo {
+                    ExprK::Nome(n) => valor(n),
+                    ExprK::Texto(t) => {
+                        Some(vm.visto_sem_seguir(&Valor::Texto((**t).into()), numeracao))
+                    }
+                    ExprK::Inteiro(n) => Some(vm.visto_sem_seguir(&Valor::Inteiro(*n), numeracao)),
+                    _ => None,
+                });
+            // `d[a + b]`: sem saber a chave, não há o que dizer
+            if v.chave.is_some() && chave.is_none() {
+                continue;
+            }
+            u.voltas.push(Volta {
+                sobre: v.base.as_ref().and_then(id_de),
+                chave,
+                nomes,
+            });
+        }
     }
 
     /// As casas, chaves e objetos usados desde o passo anterior do aluno.
@@ -689,9 +1117,17 @@ impl Acompanha {
                     let cabe =
                         matches!(montao.get(&id), Some(Caixa::Vetor(xs)) if *casa < xs.len());
                     if cabe {
+                        if !escrita {
+                            let s = u.sequencias.entry(id).or_default();
+                            if !s.contains(casa) && s.len() < MAXIMO_DA_SEQUENCIA {
+                                s.push(*casa);
+                            }
+                        }
                         *casas.entry(id).or_default().entry(*casa).or_default() |= escrita;
                     }
                 }
+                // os textos têm o próprio caminho (veja `textos`)
+                Uso::Letra { .. } => {}
                 Uso::Chave {
                     dicionario,
                     chave,
@@ -713,14 +1149,22 @@ impl Acompanha {
                     }
                 }
                 Uso::Campo {
-                    objeto, escrita, ..
+                    objeto,
+                    campo,
+                    escrita,
                 } => {
                     if let Some(id) = numeracao.do_objeto(*objeto) {
+                        let campos = u.campos.entry(id).or_default();
+                        match campos.iter_mut().find(|(c, _)| c == campo) {
+                            Some((_, e)) => *e |= escrita,
+                            None => campos.push((campo.clone(), *escrita)),
+                        }
                         *objetos.entry(id).or_default() |= escrita;
                     }
                 }
             }
         }
+        u.sequencias.retain(|_, s| s.len() > 1);
         for (id, m) in casas {
             let marcas = u.casas.entry(id).or_default();
             for (casa, escrita) in m {
@@ -742,6 +1186,82 @@ impl Acompanha {
             .executou
             .is_some_and(|s| self.leituras.compara.contains(&(s.inicio, s.fim)))
             && !usos.is_empty();
+    }
+
+    /// Os textos que a função percorre letra por letra (`t[i]`, `para letra
+    /// em t`), estejam os laços deles rodando ou não: as letras ficam na tela
+    /// enquanto a função dura.
+    fn textos(
+        &self,
+        vm: &Vm,
+        leituras: &Leituras,
+        funcao: usize,
+        lacos: &[usize],
+        u: &mut UsosVistos,
+    ) {
+        let mut por_nome: Vec<(String, Txt, Vec<&Acesso>)> = Vec::new();
+        for a in leituras.acessos.iter().filter(|a| a.funcao == funcao) {
+            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo) {
+                continue;
+            }
+            let Some(gandr_vm::Valor::Texto(t)) = a.base.valor(vm) else {
+                continue;
+            };
+            let nome = a.base.nome();
+            match por_nome.iter_mut().find(|(n, ..)| *n == nome) {
+                Some((.., xs)) => xs.push(a),
+                None => por_nome.push((nome, t, vec![a])),
+            }
+        }
+        let (usos, _) = self.usos.do_passo();
+        for (nome, t, acessos) in por_nome {
+            let letras: Vec<String> = gandr_diagnosticos::grafemas::grafemas(&t)
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            let mut lidas: Vec<usize> = usos
+                .iter()
+                .filter_map(|x| match x {
+                    Uso::Letra { texto, casa } if *texto == Txt::endereco(&t) => Some(*casa),
+                    _ => None,
+                })
+                .filter(|k| *k < letras.len())
+                .collect();
+            lidas.sort_unstable();
+            lidas.dedup();
+            let daqui: Vec<&Acesso> = acessos
+                .into_iter()
+                .filter(|a| a.lacos.first() == lacos.first())
+                .collect();
+            let mut passadas = self
+                .desde(&daqui)
+                .map(|desde| self.usos.letras_desde(&t, desde))
+                .unwrap_or_default();
+            passadas.truncate(MAXIMO_PASSADAS);
+            let mut apontados: Vec<(Txt, i64)> = Vec::new();
+            for a in &daqui {
+                let Tipo::Indice(indices) = &a.tipo else {
+                    continue;
+                };
+                let nome = indices.first().and_then(Option::as_ref);
+                let valor = |n: &String| self.quadros.last()?.indices.get(n).copied();
+                if let Some((n, v)) = nome.and_then(|n| Some((n, valor(n)?))) {
+                    if !apontados.iter().any(|(x, _)| **x == **n) {
+                        apontados.push((Txt::from(n.as_str()), v));
+                    }
+                }
+            }
+            u.textos.push(TextoVisto {
+                nome,
+                letras,
+                marcas: Marcas {
+                    lidas,
+                    escritas: Vec::new(),
+                    passadas,
+                },
+                apontados,
+            });
+        }
     }
 
     /// As variáveis dos índices do acesso, com o valor de agora.
@@ -791,6 +1311,26 @@ impl Acompanha {
         }
     }
 
+    /// As casas do vetor `id` usadas desde a vez `desde`.
+    fn casas_passadas(
+        &self,
+        id: u64,
+        desde: u32,
+        numeracao: &Numeracao,
+        montao: &HashMap<u64, &Caixa>,
+        u: &mut UsosVistos,
+    ) {
+        if !matches!(montao.get(&id), Some(Caixa::Vetor(_))) {
+            return;
+        }
+        let Some(e) = numeracao.lugar(id) else { return };
+        let mut casas = self.usos.casas_desde(e as usize, desde);
+        casas.truncate(MAXIMO_PASSADAS);
+        if !casas.is_empty() {
+            u.casas.entry(id).or_default().passadas = casas;
+        }
+    }
+
     /// As casas da estrutura `id` já usadas desde a vez `desde` (numa matriz,
     /// as casas de cada linha).
     fn passadas(
@@ -827,7 +1367,15 @@ impl Acompanha {
                     }
                 }
             }
-            Some(Caixa::Dicionario(_) | Caixa::Conjunto(_)) => {
+            Some(c @ (Caixa::Dicionario(_) | Caixa::Conjunto(_))) => {
+                // o que cada chave guarda: os vizinhos de um vértice
+                if let Caixa::Dicionario(pares) = c {
+                    for (_, v) in pares {
+                        if let Visto::Ref(x) = v {
+                            self.casas_passadas(*x, desde, numeracao, montao, u);
+                        }
+                    }
+                }
                 let Some(e) = endereco(id) else { return };
                 let mut chaves: Vec<Visto> = Vec::new();
                 for k in self.usos.chaves_desde(e, desde) {

@@ -1468,7 +1468,7 @@ impl Depuracao {
                 }
                 vs
             }
-            Caixa::Funcao(_) => Vec::new(),
+            Caixa::Funcao(_) | Caixa::Nativo(_) => Vec::new(),
         })
     }
 }
@@ -1612,6 +1612,7 @@ pub(crate) fn resumo_de_caixa(id: u64, montao: &HashMap<u64, Caixa>, nivel: usiz
             format!("{classe} {{ {} }}", partes.join(", "))
         }
         Caixa::Funcao(nome) => format!("função {nome}"),
+        Caixa::Nativo(n) => n.curto(),
     }
 }
 

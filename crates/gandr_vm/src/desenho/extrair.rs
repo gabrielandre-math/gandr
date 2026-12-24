@@ -4,13 +4,14 @@
 //! visitado uma vez e o tamanho desenhado tem limite.
 
 use crate::Txt;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use gandr_diagnosticos::sem_acentos;
 use gandr_diagnosticos::visualizar::Visualizar;
 
-use super::{mapa_montao, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No};
-use crate::{Caixa, Retrato, Visto};
+use super::reconhecer::Classes;
+use super::{mapa_montao, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No, Usado};
+use crate::{Caixa, Retrato, UsosVistos, Visto};
 
 /// Máximo de itens de um vetor, nós de uma lista ou árvore e vértices de um
 /// grafo; o que passa vira um elemento de reticências.
@@ -42,108 +43,137 @@ pub fn desenhos_do_retrato(r: &Retrato) -> Vec<Desenho> {
 /// O desenho do objeto `id` do retrato (uma estrutura marcada, um vetor, uma
 /// tupla, um conjunto ou um dicionário).
 pub fn desenho_do_objeto(r: &Retrato, id: u64) -> Option<Desenho> {
-    let mut ctx = Ctx {
-        montao: mapa_montao(r),
-        formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
-        legenda: Vec::new(),
-        destaques: Vec::new(),
-    };
-    for (e, rotulo, v) in &r.destaques {
-        if *e != id {
-            continue;
-        }
-        // Um rótulo sem nada para destacar (nulo, vetor vazio) fica de fora,
-        // até da legenda.
-        let valores: Vec<Visto> = match v {
-            Visto::Simples { tipo, .. } if *tipo == "nulo" => Vec::new(),
-            Visto::Ref(x) => match ctx.montao.get(x) {
-                Some(Caixa::Vetor(xs)) | Some(Caixa::Conjunto(xs)) => xs.clone(),
-                _ => vec![v.clone()],
-            },
-            _ => vec![v.clone()],
-        };
-        if valores.is_empty() {
-            continue;
-        }
-        let i = match ctx.legenda.iter().position(|x| x == rotulo) {
-            Some(i) => i,
-            None => {
-                ctx.legenda.push(rotulo.clone());
-                ctx.legenda.len() - 1
-            }
-        };
-        ctx.destaques
-            .extend(valores.into_iter().map(|item| (i, item)));
-    }
-    let caixa = *ctx.montao.get(&id)?;
-    let mut inferida = false;
-    let (forma, titulo, corpo) = match caixa {
-        Caixa::Objeto { classe, .. } => {
-            let f = *ctx.formas.get(&**classe)?;
-            inferida = f.inferida;
-            let corpo = ctx.corpo_da_forma(f, caixa)?;
-            (f.forma.nome, format!("{classe} #{id}"), corpo)
-        }
-        Caixa::Vetor(xs) => {
-            let matriz = !xs.is_empty()
-                && xs.iter().all(|x| match x {
-                    Visto::Ref(i) => matches!(ctx.montao.get(i), Some(Caixa::Vetor(_))),
-                    _ => false,
-                });
-            if matriz {
-                (
-                    "matriz",
-                    format!("matriz #{id}"),
-                    Corpo::Matriz(ctx.linhas(xs)),
-                )
-            } else {
-                (
-                    "vetor",
-                    format!("vetor #{id}"),
-                    Corpo::Vetor {
-                        itens: ctx.itens_de(xs, true),
-                        indices: true,
-                    },
-                )
-            }
-        }
-        Caixa::Tupla(xs) => (
-            "tupla",
-            format!("tupla #{id}"),
-            Corpo::Vetor {
-                itens: ctx.itens_de(xs, true),
-                indices: true,
-            },
-        ),
-        Caixa::Conjunto(xs) => (
-            "conjunto",
-            format!("conjunto #{id}"),
-            Corpo::Vetor {
-                itens: ctx.itens_de(xs, false),
-                indices: false,
-            },
-        ),
-        Caixa::Dicionario(xs) => (
-            "dicionário",
-            format!("dicionário #{id}"),
-            Corpo::Tabela(ctx.pares(xs)),
-        ),
-        Caixa::Funcao(_) => return None,
-    };
-    Some(Desenho {
-        forma,
-        titulo,
-        id: Some(id),
-        inferida,
-        corpo,
-        legenda: ctx.legenda,
-    })
+    let mut ctx = Ctx::novo(r);
+    ctx.destacar(r, id);
+    ctx.desenho(id)
 }
 
-struct Ctx<'a> {
-    montao: HashMap<u64, &'a Caixa>,
-    formas: HashMap<&'a str, &'a Visualizar>,
-    legenda: Vec<Txt>,
+impl<'a> Ctx<'a> {
+    pub(super) fn novo(r: &'a Retrato) -> Ctx<'a> {
+        Ctx {
+            montao: mapa_montao(r),
+            formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
+            classes: &r.classes,
+            usos: None,
+            papeis_da_classe: Default::default(),
+            legenda: Vec::new(),
+            destaques: Vec::new(),
+        }
+    }
+
+    /// Troca os destaques pelos de `destacar` da estrutura `id`.
+    pub(super) fn destacar(&mut self, r: &Retrato, id: u64) {
+        self.legenda.clear();
+        self.destaques.clear();
+        for (e, rotulo, v) in &r.destaques {
+            if *e != id {
+                continue;
+            }
+            // Um rótulo sem nada para destacar (nulo, vetor vazio) fica de fora,
+            // até da legenda.
+            let valores: Vec<Visto> = match v {
+                Visto::Simples { tipo, .. } if *tipo == "nulo" => Vec::new(),
+                Visto::Ref(x) => match self.montao.get(x) {
+                    Some(Caixa::Vetor(xs)) | Some(Caixa::Conjunto(xs)) => xs.clone(),
+                    _ => vec![v.clone()],
+                },
+                _ => vec![v.clone()],
+            };
+            if valores.is_empty() {
+                continue;
+            }
+            let i = match self.legenda.iter().position(|x| x == rotulo) {
+                Some(i) => i,
+                None => {
+                    self.legenda.push(rotulo.clone());
+                    self.legenda.len() - 1
+                }
+            };
+            self.destaques
+                .extend(valores.into_iter().map(|item| (i, item)));
+        }
+    }
+
+    pub(super) fn desenho(&self, id: u64) -> Option<Desenho> {
+        let ctx = self;
+        let caixa = *ctx.montao.get(&id)?;
+        let mut inferida = false;
+        let (forma, titulo, corpo) = match caixa {
+            Caixa::Objeto { classe, .. } => {
+                let f = *ctx.formas.get(&**classe)?;
+                inferida = f.inferida;
+                let corpo = ctx.corpo_da_forma(f, caixa)?;
+                (f.forma.nome, format!("{classe} #{id}"), corpo)
+            }
+            Caixa::Vetor(xs) => {
+                let matriz = !xs.is_empty()
+                    && xs.iter().all(|x| match x {
+                        Visto::Ref(i) => matches!(ctx.montao.get(i), Some(Caixa::Vetor(_))),
+                        _ => false,
+                    });
+                if matriz {
+                    (
+                        "matriz",
+                        format!("matriz #{id}"),
+                        Corpo::Matriz(ctx.linhas(xs)),
+                    )
+                } else {
+                    (
+                        "vetor",
+                        format!("vetor #{id}"),
+                        Corpo::Vetor {
+                            itens: ctx.itens_de(xs, true),
+                            indices: true,
+                        },
+                    )
+                }
+            }
+            Caixa::Tupla(xs) => (
+                "tupla",
+                format!("tupla #{id}"),
+                Corpo::Vetor {
+                    itens: ctx.itens_de(xs, true),
+                    indices: true,
+                },
+            ),
+            Caixa::Conjunto(xs) => (
+                "conjunto",
+                format!("conjunto #{id}"),
+                Corpo::Vetor {
+                    itens: ctx.itens_de(xs, false),
+                    indices: false,
+                },
+            ),
+            Caixa::Dicionario(xs) => (
+                "dicionário",
+                format!("dicionário #{id}"),
+                Corpo::Tabela(ctx.pares(xs)),
+            ),
+            Caixa::Funcao(_) | Caixa::Nativo(_) => return None,
+        };
+        Some(Desenho {
+            forma,
+            titulo,
+            id: Some(id),
+            inferida,
+            corpo,
+            legenda: ctx.legenda.clone(),
+            porque: String::new(),
+            campos: Vec::new(),
+        })
+    }
+}
+
+pub(super) struct Ctx<'a> {
+    pub(super) montao: HashMap<u64, &'a Caixa>,
+    pub(super) formas: HashMap<&'a str, &'a Visualizar>,
+    pub(super) classes: &'a Classes,
+    /// O que o passo leu e escreveu, só no painel do passo a passo.
+    pub(super) usos: Option<&'a UsosVistos>,
+    /// Os papéis dos campos, um por classe (numa lista de 50 mil nós, a conta
+    /// é a mesma para todos).
+    pub(super) papeis_da_classe: super::ligados::PapeisDaClasse<'a>,
+    pub(super) legenda: Vec<Txt>,
     /// Valores destacados (vetores já abertos), com o índice do rótulo.
     destaques: Vec<(usize, Visto)>,
 }
@@ -159,11 +189,54 @@ fn curto(s: String) -> String {
 }
 
 /// Rótulos de vértices e de nós de árvore dispensam as aspas dos textos.
-fn sem_aspas(t: &str) -> String {
+pub(super) fn sem_aspas(t: &str) -> String {
     match t.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
         Some(x) if !x.is_empty() && !x.contains('"') => x.to_string(),
         _ => t.to_string(),
     }
+}
+
+pub(super) fn normal(s: &str) -> String {
+    sem_acentos(s).to_lowercase().replace('_', "")
+}
+
+/// Os nomes comuns dos inteiros que uma pilha ou uma fila guarda ao lado do
+/// vetor.
+const TOPO: &[&str] = &[
+    "topo",
+    "top",
+    "cume",
+    "indicetopo",
+    "postopo",
+    "indicedotopo",
+    "ultimo",
+];
+const QUANTOS: &[&str] = &[
+    "quantidade",
+    "tamanho",
+    "qtd",
+    "qtde",
+    "quantos",
+    "total",
+    "size",
+    "count",
+    "length",
+    "n",
+];
+const CAPACIDADE: &[&str] = &["capacidade", "maximo", "max", "capacity", "limite", "cap"];
+const COMECO: &[&str] = &[
+    "inicio", "frente", "comeco", "primeiro", "head", "front", "cabeca", "ini", "first", "start",
+];
+const FIM: &[&str] = &[
+    "fim", "tras", "final", "ultimo", "tail", "rear", "back", "cauda", "last", "end", "traseira",
+];
+
+/// O trecho `[de, até)` de um vetor de `n` itens em volta da posição `i`.
+fn perto_de(i: i64, antes: i64, depois: i64, n: usize) -> (usize, usize) {
+    let n = n as i64;
+    let de = (i - antes).clamp(0, n);
+    let ate = (i + depois + 1).clamp(de, n);
+    (de as usize, ate as usize)
 }
 
 fn inteiro(v: &Visto) -> Option<i64> {
@@ -173,7 +246,7 @@ fn inteiro(v: &Visto) -> Option<i64> {
     }
 }
 
-fn reticencias(sobra: usize) -> Elemento {
+pub(super) fn reticencias(sobra: usize) -> Elemento {
     Elemento {
         texto: format!("… +{sobra}"),
         resto: true,
@@ -182,7 +255,7 @@ fn reticencias(sobra: usize) -> Elemento {
 }
 
 impl<'a> Ctx<'a> {
-    fn caixa(&self, v: &Visto) -> Option<&'a Caixa> {
+    pub(super) fn caixa(&self, v: &Visto) -> Option<&'a Caixa> {
         match v {
             Visto::Ref(id) => self.montao.get(id).copied(),
             _ => None,
@@ -190,7 +263,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// O valor em poucas letras (`3`, `"ana"`, `[1, 2]`, `Ponto #4`).
-    fn resumo(&self, v: &Visto) -> String {
+    pub(super) fn resumo(&self, v: &Visto) -> String {
         curto(self.resumo_em(v, 0))
     }
 
@@ -202,6 +275,10 @@ impl<'a> Ctx<'a> {
         let Some(c) = self.montao.get(&id) else {
             return format!("#{id}");
         };
+        // no painel, o objeto diz quem é (`Aluno "Ana"`) em vez do número
+        if self.usos.is_some() && matches!(c, Caixa::Objeto { .. }) {
+            return self.em_casa(v);
+        }
         if nivel > 0 {
             return match c {
                 Caixa::Objeto { classe, .. } => format!("{classe} #{id}"),
@@ -237,11 +314,12 @@ impl<'a> Ctx<'a> {
             ),
             Caixa::Objeto { classe, .. } => format!("{classe} #{id}"),
             Caixa::Funcao(n) => format!("função {n}"),
+            Caixa::Nativo(n) => n.curto(),
         }
     }
 
     /// Campo de um objeto pelo nome (sem diferença de acento, se o nome exato faltar).
-    fn campo(&self, c: &'a Caixa, nome: &str) -> Option<&'a Visto> {
+    pub(super) fn campo(&self, c: &'a Caixa, nome: &str) -> Option<&'a Visto> {
         let Caixa::Objeto { campos, .. } = c else {
             return None;
         };
@@ -265,7 +343,7 @@ impl<'a> Ctx<'a> {
 
     /// Nome do campo do nó para a opção: o da estrutura; se ela usa o
     /// padrão e a classe do nó tem `@visualizar(como: "nó", ...)`, o do nó.
-    fn nome_no(&self, f: &Visualizar, no: &Caixa, opcao: &str) -> Option<String> {
+    pub(super) fn nome_no(&self, f: &Visualizar, no: &Caixa, opcao: &str) -> Option<String> {
         let da_estrutura = f.campo(opcao).map(str::to_string);
         let padrao = f
             .forma
@@ -339,33 +417,67 @@ impl<'a> Ctx<'a> {
                 v.push(reticencias(xs.len() - i));
                 break;
             }
-            let mut marcas = if indices {
-                self.marcas_indice(i)
-            } else {
-                Vec::new()
-            };
-            Self::juntar(&mut marcas, self.marcas_valor(x, !indices));
-            v.push(Elemento {
-                texto: self.resumo(x),
-                marcas,
-                // só objetos de classe guardam o número entre uma reexecução
-                // e outra; tuplas e vetores dentro do vetor vão pelo valor
-                id: match x {
-                    Visto::Ref(id) if matches!(self.caixa(x), Some(Caixa::Objeto { .. })) => {
-                        Some(*id)
-                    }
-                    _ => None,
-                },
-                ..Default::default()
-            });
+            v.push(self.item(i, x, indices));
         }
         v
     }
 
+    /// O item da posição `i` de um vetor.
+    pub(super) fn item(&self, i: usize, x: &Visto, indices: bool) -> Elemento {
+        let mut marcas = if indices {
+            self.marcas_indice(i)
+        } else {
+            Vec::new()
+        };
+        Self::juntar(&mut marcas, self.marcas_valor(x, !indices));
+        Elemento {
+            texto: self.resumo(x),
+            marcas,
+            // só objetos de classe guardam o número entre uma reexecução
+            // e outra; tuplas e vetores dentro do vetor vão pelo valor
+            id: match x {
+                Visto::Ref(id) if matches!(self.caixa(x), Some(Caixa::Objeto { .. })) => Some(*id),
+                _ => None,
+            },
+            ..Default::default()
+        }
+    }
+
     fn itens(&self, v: Option<&Visto>, indices: bool) -> Vec<Elemento> {
-        match v.and_then(|v| self.caixa(v)) {
+        let mut itens = match v.and_then(|v| self.caixa(v)) {
             Some(Caixa::Vetor(xs)) | Some(Caixa::Tupla(xs)) => self.itens_de(xs, indices),
             _ => Vec::new(),
+        };
+        if let Some(Visto::Ref(id)) = v {
+            self.vestir(*id, &mut itens);
+        }
+        itens
+    }
+
+    /// Põe nos itens do vetor `id` o que o passo fez com cada casa e as
+    /// variáveis que dizem uma posição dele.
+    pub(super) fn vestir(&self, id: u64, itens: &mut [Elemento]) {
+        let Some(u) = self.usos else { return };
+        if let Some(m) = u.casas.get(&id) {
+            for (casas, uso) in [
+                (&m.passadas, Usado::Passada),
+                (&m.lidas, Usado::Lida),
+                (&m.escritas, Usado::Escrita),
+            ] {
+                for &i in casas {
+                    if let Some(e) = itens.get_mut(i).filter(|e| !e.resto) {
+                        e.uso = e.uso.max(uso);
+                    }
+                }
+            }
+        }
+        for a in u.apontados.iter().filter(|a| a.estrutura == id) {
+            let i = usize::try_from(a.valor).ok();
+            if let Some(e) = i.and_then(|i| itens.get_mut(i)).filter(|e| !e.resto) {
+                if !e.nomes.contains(&a.nome) {
+                    e.nomes.push(a.nome.clone());
+                }
+            }
         }
     }
 
@@ -428,6 +540,11 @@ impl<'a> Ctx<'a> {
 
     fn corpo_da_forma(&self, f: &Visualizar, c: &'a Caixa) -> Option<Corpo> {
         let campo = |opcao: &str| f.campo(opcao).and_then(|n| self.campo(c, n));
+        if self.usos.is_some() {
+            if let Some(corpo) = self.corpo_do_passo(f, c, campo("itens")) {
+                return Some(corpo);
+            }
+        }
         Some(match f.forma.nome {
             "pilha" => Corpo::Pilha(self.itens(campo("itens"), true)),
             "fila" => Corpo::Fila {
@@ -477,8 +594,352 @@ impl<'a> Ctx<'a> {
         })
     }
 
+    // ----- pilha, fila e heap no passo a passo -----------------------------------------
+
+    /// A pilha, a fila, o deque e o heap no painel: só a parte em uso de uma
+    /// estrutura grande, e os lugares do vetor quando a classe guarda em
+    /// inteiros onde ela começa, onde termina ou quantos tem.
+    fn corpo_do_passo(&self, f: &Visualizar, c: &'a Caixa, itens: Option<&Visto>) -> Option<Corpo> {
+        let Some(Visto::Ref(id)) = itens else {
+            return None;
+        };
+        let Some(Caixa::Vetor(xs)) = self.montao.get(id).copied() else {
+            return None;
+        };
+        let Caixa::Objeto { classe, campos } = c else {
+            return None;
+        };
+        let n = xs.len();
+        let campo_inteiro = |nomes: &[&str]| -> Option<(&Txt, i64)> {
+            nomes.iter().find_map(|a| {
+                campos
+                    .iter()
+                    .find(|(c, _)| normal(c) == *a)
+                    .and_then(|(c, v)| inteiro(v).map(|v| (c, v)))
+            })
+        };
+        let em_uso = self.em_uso(*id);
+        let conta = campo_inteiro(QUANTOS).map(|(_, q)| q);
+        let fixo = campo_inteiro(CAPACIDADE).is_some() || conta.is_some_and(|q| q != n as i64);
+        // um rótulo do campo na posição que ele diz, sem repetir o que o
+        // código já mostrou que é índice deste vetor
+        let nomear = |itens: &mut [Elemento], nome: &str, i: i64| {
+            let achado = itens
+                .iter_mut()
+                .find(|e| !e.resto && e.indice.map(|x| x as i64) == Some(i));
+            if let Some(e) = achado {
+                if !e.nomes.iter().any(|x| **x == *nome) {
+                    e.nomes.insert(0, Txt::from(nome));
+                }
+            }
+        };
+        match f.forma.nome {
+            "pilha" => {
+                let topo = campo_inteiro(TOPO);
+                let ultimo = match (topo, conta) {
+                    (Some((_, t)), _) => t,
+                    (None, Some(q)) if fixo => q - 1,
+                    _ => n as i64 - 1,
+                };
+                let perto = perto_de(ultimo, 9, 2, n);
+                let mut itens = self.itens_do_passo(*id, xs, &[perto], &em_uso, 14);
+                if topo.is_none() && !fixo {
+                    // a pilha que cresce e diminui não tem lugar vago nem
+                    // posição que interesse
+                    itens.iter_mut().for_each(|e| e.indice = None);
+                    if let Some(e) = itens.last_mut() {
+                        e.nomes.insert(0, Txt::from("topo"));
+                    }
+                    return Some(Corpo::Pilha(itens));
+                }
+                self.vagar(&mut itens, |i| i as i64 > ultimo);
+                if let Some((nome, t)) = topo {
+                    nomear(&mut itens, nome, t);
+                    if t < 0 {
+                        itens.insert(
+                            0,
+                            Elemento {
+                                livre: true,
+                                nomes: vec![nome.clone()],
+                                ..Default::default()
+                            },
+                        );
+                    }
+                }
+                Some(Corpo::Pilha(itens))
+            }
+            "fila" | "deque" | "fila_circular" => {
+                let nome_circular = normal(classe).contains("circular");
+                let da_marca = f.forma.nome == "fila_circular";
+                let (comeco, fim) = if da_marca {
+                    let numero = |o: &str| {
+                        f.campo(o)
+                            .and_then(|n| self.campo(c, n))
+                            .and_then(inteiro)
+                            .unwrap_or(0)
+                            .max(0)
+                    };
+                    let (i, q) = (numero("inicio"), numero("quantidade"));
+                    if n == 0 {
+                        return None;
+                    }
+                    let ultimo = (i + q.min(n as i64) - 1).rem_euclid(n as i64);
+                    let fim = (q > 0).then_some(("fim", ultimo));
+                    (Some(("frente", i.rem_euclid(n as i64))), fim)
+                } else {
+                    let par = |(c, v): (&'_ Txt, i64)| (c.to_string(), v);
+                    let (a, b) = (campo_inteiro(COMECO).map(par), campo_inteiro(FIM).map(par));
+                    return self.lugares_da_fila(
+                        *id,
+                        xs,
+                        &em_uso,
+                        [a, b],
+                        conta,
+                        fixo,
+                        nome_circular,
+                        f.forma.nome == "deque",
+                    );
+                };
+                let quantos = f
+                    .campo("quantidade")
+                    .and_then(|n| self.campo(c, n))
+                    .and_then(inteiro)
+                    .unwrap_or(0);
+                let i = comeco.map_or(0, |x| x.1);
+                let pontas = [
+                    perto_de(i, 1, 4, n),
+                    perto_de(fim.map_or(i, |x| x.1), 4, 1, n),
+                ];
+                let mut itens = self.itens_do_passo(*id, xs, &pontas, &em_uso, 16);
+                self.vagar(&mut itens, |k| {
+                    (k as i64 - i).rem_euclid(n as i64) >= quantos
+                });
+                for (nome, i) in fim.into_iter().chain(comeco) {
+                    nomear(&mut itens, nome, i);
+                }
+                Some(Corpo::Lugares {
+                    itens,
+                    circular: true,
+                })
+            }
+            "heap" => {
+                if n <= 31 {
+                    let itens = self.itens_do_passo(*id, xs, &[], &em_uso, 31);
+                    return Some(Corpo::Heap(itens));
+                }
+                // o alto da árvore e, para cada posição usada, o caminho até
+                // a raiz, o irmão e os filhos
+                let mut quais: BTreeSet<usize> = (0..7).collect();
+                for &i in &em_uso {
+                    quais.extend([2 * i + 1, 2 * i + 2].iter().filter(|f| **f < n));
+                    let mut x = i;
+                    while x > 0 {
+                        quais.insert(x);
+                        let irmao = if x % 2 == 1 { x + 1 } else { x - 1 };
+                        if irmao < n {
+                            quais.insert(irmao);
+                        }
+                        x = (x - 1) / 2;
+                    }
+                }
+                // um nó só não vale um aviso: ele mesmo ocupa o lugar
+                let folhas: Vec<usize> = quais
+                    .iter()
+                    .flat_map(|i| [2 * i + 1, 2 * i + 2])
+                    .filter(|f| *f < n && 2 * f + 1 >= n)
+                    .collect();
+                quais.extend(folhas);
+                let quais: Vec<(usize, usize)> = quais.into_iter().map(|i| (i, i + 1)).collect();
+                Some(Corpo::Heap(self.itens_do_passo(*id, xs, &quais, &[], 0)))
+            }
+            _ => None,
+        }
+    }
+
+    /// Uma fila (ou deque) num vetor. Sem inteiros que digam as pontas, os
+    /// itens em ordem; com eles, cada lugar do vetor na posição dele.
+    #[allow(clippy::too_many_arguments)]
+    fn lugares_da_fila(
+        &self,
+        id: u64,
+        xs: &[Visto],
+        em_uso: &[usize],
+        pontas: [Option<(String, i64)>; 2],
+        conta: Option<i64>,
+        fixo: bool,
+        nome_circular: bool,
+        deque: bool,
+    ) -> Option<Corpo> {
+        let n = xs.len();
+        let [comeco, fim] = pontas;
+        if comeco.is_none() && fim.is_none() && !fixo {
+            let trechos = [(0, 6.min(n)), (n.saturating_sub(3), n)];
+            let mut itens = self.itens_do_passo(id, xs, &trechos, em_uso, 14);
+            itens.iter_mut().for_each(|e| e.indice = None);
+            let comeco = if deque { "inicio" } else { "frente" };
+            if let Some(e) = itens.last_mut() {
+                e.nomes.insert(0, Txt::from("fim"));
+            }
+            if let Some(e) = itens.first_mut() {
+                e.nomes.insert(0, Txt::from(comeco));
+            }
+            return Some(Corpo::Fila { itens, deque });
+        }
+        if n == 0 {
+            return None;
+        }
+        let circular = nome_circular || comeco.is_some() && conta.is_some();
+        let i = comeco.as_ref().map_or(0, |x| x.1);
+        let ultimo = match (&fim, conta) {
+            (Some((_, f)), _) => *f,
+            (None, Some(q)) => i + q - 1,
+            _ => n as i64 - 1,
+        };
+        let trechos = [perto_de(i, 1, 4, n), perto_de(ultimo, 4, 1, n)];
+        let mut itens = self.itens_do_passo(id, xs, &trechos, em_uso, 16);
+        self.vagar(&mut itens, |k| {
+            let k = k as i64;
+            match conta {
+                Some(q) if circular => (k - i).rem_euclid(n as i64) >= q,
+                Some(q) => k < i || k >= i + q,
+                // sem a conta, `fim` antes de `inicio` numa fila circular pode
+                // ser fila cheia, vazia ou que deu a volta: só os nomes falam
+                None if ultimo < i && circular => ultimo + 1 != i && k > ultimo && k < i,
+                None => k < i || k > ultimo,
+            }
+        });
+        for (nome, i) in fim.into_iter().chain(comeco) {
+            if let Some(e) = itens
+                .iter_mut()
+                .find(|e| !e.resto && e.indice.map(|x| x as i64) == Some(i))
+            {
+                if !e.nomes.iter().any(|x| **x == *nome) {
+                    e.nomes.insert(0, Txt::from(nome));
+                }
+            }
+        }
+        Some(Corpo::Lugares { itens, circular })
+    }
+
+    /// As posições do vetor que o passo usou ou que uma variável diz; se
+    /// forem muitas, as das pontas.
+    fn em_uso(&self, id: u64) -> Vec<usize> {
+        let Some(u) = self.usos else {
+            return Vec::new();
+        };
+        let mut v: Vec<usize> = u
+            .casas
+            .get(&id)
+            .into_iter()
+            .flat_map(|m| m.lidas.iter().chain(&m.escritas).copied())
+            .chain(
+                u.apontados
+                    .iter()
+                    .filter(|a| a.estrutura == id)
+                    .filter_map(|a| usize::try_from(a.valor).ok()),
+            )
+            .collect();
+        v.sort_unstable();
+        v.dedup();
+        if v.len() > 8 {
+            v.drain(4..v.len() - 4);
+        }
+        v
+    }
+
+    /// Os itens de um vetor para o painel, com a posição de cada um. Até
+    /// `cabem`, todos; acima disso, os `trechos` e a volta das posições em
+    /// uso, e no lugar do que falta, quantos são.
+    fn itens_do_passo(
+        &self,
+        id: u64,
+        xs: &[Visto],
+        trechos: &[(usize, usize)],
+        em_uso: &[usize],
+        cabem: usize,
+    ) -> Vec<Elemento> {
+        let n = xs.len();
+        let mut mostra: Vec<(usize, usize)> = if n <= cabem {
+            vec![(0, n)]
+        } else {
+            let volta = em_uso
+                .iter()
+                .filter(|&&i| i < n)
+                .map(|&i| (i.saturating_sub(1), (i + 2).min(n)));
+            trechos.iter().copied().chain(volta).collect()
+        };
+        mostra.retain(|(a, b)| a < b);
+        mostra.sort_unstable();
+        let mut itens: Vec<Elemento> = Vec::new();
+        let mut ate = 0;
+        let por = |de: usize, fim: usize, itens: &mut Vec<Elemento>| {
+            for (k, x) in xs[de..fim].iter().enumerate() {
+                let mut e = self.item(de + k, x, true);
+                e.indice = Some(de + k);
+                itens.push(e);
+            }
+        };
+        for (de, fim) in mostra.into_iter().chain([(n, n)]) {
+            // um item só não vale um aviso: ele mesmo ocupa o lugar
+            if de > ate + 1 {
+                itens.push(Elemento {
+                    indice: Some(de),
+                    ..Elemento::fora(de - ate)
+                });
+                ate = de;
+            }
+            if fim > ate {
+                por(ate, fim, &mut itens);
+                ate = fim;
+            } else if de > ate {
+                por(ate, de, &mut itens);
+                ate = de;
+            }
+        }
+        self.vestir_por_posicao(id, &mut itens);
+        itens
+    }
+
+    /// Como [`Ctx::vestir`], para itens que sabem a posição que têm.
+    pub(super) fn vestir_por_posicao(&self, id: u64, itens: &mut [Elemento]) {
+        let Some(u) = self.usos else { return };
+        let marcas = u.casas.get(&id);
+        for e in itens.iter_mut().filter(|e| !e.resto) {
+            let Some(i) = e.indice else { continue };
+            if let Some(m) = marcas {
+                e.uso = if m.escritas.contains(&i) {
+                    Usado::Escrita
+                } else if m.lidas.contains(&i) {
+                    Usado::Lida
+                } else if m.passadas.contains(&i) {
+                    Usado::Passada
+                } else {
+                    Usado::Nao
+                };
+            }
+            for a in u.apontados.iter().filter(|a| a.estrutura == id) {
+                if usize::try_from(a.valor) == Ok(i) && !e.nomes.contains(&a.nome) {
+                    e.nomes.push(a.nome.clone());
+                }
+            }
+        }
+    }
+
+    /// Marca os lugares vagos; o que ficou guardado neles continua à vista,
+    /// apagado, porque continua na memória.
+    fn vagar(&self, itens: &mut [Elemento], vago: impl Fn(usize) -> bool) {
+        for e in itens.iter_mut().filter(|e| !e.resto) {
+            if e.indice.is_some_and(&vago) {
+                e.livre = true;
+                if e.texto == "nulo" {
+                    e.texto.clear();
+                }
+            }
+        }
+    }
+
     /// Um nó de lista ou árvore: o texto do valor e as marcas.
-    fn elemento_no(&self, id: u64, no: &'a Caixa, valor: Option<&Visto>) -> Elemento {
+    pub(super) fn elemento_no(&self, id: u64, no: &'a Caixa, valor: Option<&Visto>) -> Elemento {
         let mut marcas = self.marcas_ref(id);
         let texto = match valor {
             Some(v) => {
@@ -543,6 +1004,7 @@ impl<'a> Ctx<'a> {
             volta,
             inicio,
             fim,
+            passeio: None,
         }
     }
 
@@ -572,6 +1034,7 @@ impl<'a> Ctx<'a> {
             arv.nos.push(No {
                 el: Elemento::novo(format!("↺ #{id}")),
                 filhos: Vec::new(),
+                uso_ligacao: Usado::Nao,
             });
             return indice;
         }
@@ -579,6 +1042,7 @@ impl<'a> Ctx<'a> {
             arv.nos.push(No {
                 el: reticencias(1),
                 filhos: Vec::new(),
+                uso_ligacao: Usado::Nao,
             });
             return indice;
         }
@@ -587,6 +1051,7 @@ impl<'a> Ctx<'a> {
             arv.nos.push(No {
                 el: Elemento::novo(format!("#{id}")),
                 filhos: Vec::new(),
+                uso_ligacao: Usado::Nao,
             });
             return indice;
         };
@@ -610,6 +1075,7 @@ impl<'a> Ctx<'a> {
         arv.nos.push(No {
             el,
             filhos: Vec::new(),
+            uso_ligacao: Usado::Nao,
         });
         let nome_filhos = self.nome_no(f, no, "filhos");
         let filhos_vetor = nome_filhos
@@ -823,6 +1289,7 @@ impl<'a> Ctx<'a> {
                 peso,
                 marcas: Vec::new(),
                 dupla: false,
+                uso: Usado::Nao,
             });
         }
         // Destaques de arestas: um par (u, v).
