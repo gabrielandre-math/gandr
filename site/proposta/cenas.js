@@ -342,7 +342,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   /* o teste de mesa, montado das frases do gandr rastrear */
   const PASSOS = [...DADOS.passos, { linha: 11, frase: `o programa escreveu ${DADOS.saidaErrada}`, saida: DADOS.saidaErrada }];
   const quadro = PASSOS.map((_, i) => {
-    const q = { x: [], topo: [], saida: [], notas: false };
+    const q = { nota: [], maior: [], saida: [], notas: false };
     for (const p of PASSOS.slice(0, i + 1)) {
       const [, nome, valor] = /criou a variável `(\w+)` com (.+)/.exec(p.frase) ?? /`(\w+)` passou de \S+ para (\S+)/.exec(p.frase) ?? [];
       if (nome === 'notas') q.notas = true; else if (nome) q[nome].push(valor);
@@ -352,17 +352,17 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   });
   // as mesmas mudanças que o gandr rastrear conta, ditas como um colega diria
   const dizer = (i) => {
-    const p = PASSOS[i], q = quadro[i], x = q.x.at(-1), topo = q.topo.at(-1), passou = (k) => /passou de/.test(PASSOS[k]?.frase ?? '');
+    const p = PASSOS[i], q = quadro[i], nota = q.nota.at(-1), maior = q.maior.at(-1), passou = (k) => /passou de/.test(PASSOS[k]?.frase ?? '');
     if (p.saida) return `Aparece ${p.saida}.`;
     if (p.linha === 10) return '`notas` guarda as cinco notas.';
-    if (p.linha === 11) return 'Chama `maior` com a lista.';
-    if (p.linha === 3) return `\`topo\` começa com ${topo}, a primeira nota.`;
-    if (p.linha === 4) return /criou/.test(p.frase) ? `\`x\` vale ${x}.` : q.x.length ? 'Acabaram as notas.' : 'Agora vai passar nota por nota.';
-    return passou(i) ? `\`topo\` agora é ${topo}.` : passou(i + 1) ? `${x} é menor que ${topo}, então \`topo\` muda.` : `${x} não é menor que ${topo}, \`topo\` fica como está.`;
+    if (p.linha === 11) return 'Chama `maiorNota` com a lista.';
+    if (p.linha === 3) return `\`maior\` começa com ${maior}, a primeira nota.`;
+    if (p.linha === 4) return /criou/.test(p.frase) ? `\`nota\` vale ${nota}.` : q.nota.length ? 'Acabaram as notas.' : 'Agora vai passar nota por nota.';
+    return passou(i) ? `\`maior\` agora é ${maior}.` : passou(i + 1) ? `${nota} é menor que ${maior}, então \`maior\` muda.` : `${nota} não é menor que ${maior}, \`maior\` fica como está.`;
   };
-  const VAZIO = { x: [], topo: [], saida: [], notas: false };
+  const VAZIO = { nota: [], maior: [], saida: [], notas: false };
   // com o sinal certo, a variável guarda cada nota que passa da anterior
-  const xs = quadro.at(-1).x, CERTO = { notas: true, x: xs, saida: [DADOS.saidaCerta], topo: xs.reduce((r, v) => (!r.length || +v > +r.at(-1) ? [...r, v] : r), []) };
+  const todas = quadro.at(-1).nota, CERTO = { notas: true, nota: todas, saida: [DADOS.saidaCerta], maior: todas.reduce((r, v) => (!r.length || +v > +r.at(-1) ? [...r, v] : r), []) };
   const lista = (n) => $(`.var[data-var="${n}"] .historico`), frase = $('.frase'), celulas = $$('.celulas b'), faixa = $('.codigo-faixa', ed);
   let ultimo = null;
   function voar(de, para, texto) {
@@ -380,9 +380,9 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     if (i === ultimo) return;
     const q = i === 'certo' ? CERTO : i === 'le' ? quadro.at(-1) : quadro[i] ?? VAZIO, antes = quadro[ultimo], avancou = i === ultimo + 1 && antes;
     ultimo = i;
-    for (const n of ['x', 'topo', 'saida']) lista(n).innerHTML = q[n].map((v, k) => `<b${k < q[n].length - 1 ? ' class="velho"' : ''}>${esc(v)}</b>`).join('');
+    for (const n of ['nota', 'maior', 'saida']) lista(n).innerHTML = q[n].map((v, k) => `<b${k < q[n].length - 1 ? ' class="velho"' : ''}>${esc(v)}</b>`).join('');
     $('.var[data-var="notas"]').classList.toggle('tem', q.notas);
-    const p = PASSOS[i], lendo = p && /`x` com/.test(p.frase) ? q.x.length - 1 : -1;
+    const p = PASSOS[i], lendo = p && /variável `nota` com/.test(p.frase) ? q.nota.length - 1 : -1;
     celulas.forEach((c, k) => c.classList.toggle('lida', k === lendo));
     frase.innerHTML = p ? `Linha ${p.linha}: ${crases(dizer(i))}` : '';
     linhaViva = p?.linha ?? (i === 'le' || i === 'certo' ? 5 : 1);
@@ -390,8 +390,8 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     faixa.style.setProperty('--y', linhaViva - 1);
     linhas.forEach((l, k) => l.classList.toggle('viva', k === linhaViva - 1));
     if (!avancou) return;
-    if (q.x.length > antes.x.length) voar(celulas[q.x.length - 1], lista('x').lastChild, q.x.at(-1));
-    else if (q.topo.length > antes.topo.length && q.x.length) voar(lista('x').lastChild, lista('topo').lastChild, q.topo.at(-1));
+    if (q.nota.length > antes.nota.length) voar(celulas[q.nota.length - 1], lista('nota').lastChild, q.nota.at(-1));
+    else if (q.maior.length > antes.maior.length && q.nota.length) voar(lista('nota').lastChild, lista('maior').lastChild, q.maior.at(-1));
   }
 
   const tl = linhaDoTempo(sec, () => {
@@ -440,7 +440,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     [0, 0, null, true],
     [4.15, 0.5, (W) => { const l = lugarEm(linhas[4], $('.mundo', sec)); return { x: l.x, y: l.y, z: estreita() ? 1 : 1.32, em: [l.x / W, 0.6] }; }],
     [4.72, 0.45],
-    [6.45, 0.55, () => { const l = lugarEm(se, $('.mundo', sec)); return { x: l.x, y: l.y + l.h / 2, z: estreita() ? 1.55 : 2.7, em: [estreita() ? 0.08 : 0.1, 0.62] }; }],
+    [6.45, 0.55, () => { const l = lugarEm(se, $('.mundo', sec)); return { x: l.x, y: l.y + l.h / 2, z: estreita() ? 1.16 : 2.3, em: [estreita() ? 0.08 : 0.1, 0.62] }; }],
     [7.75, 0.42, null, true],
   ]);
   veu = $('.veu', sec);
