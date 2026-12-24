@@ -369,7 +369,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const larguraDoFecho = (f: string) => medir(f, 100, 650) / 100;
     /** Quantas letras cabem numa linha sem ela ficar miúda. */
     const letrasNaLinha = Math.max(12, Math.floor(cabeW / (((estreita ? 15 : 17) / (s0 * (tela.aumento ?? 1))) * 0.6)) - 8);
-    type Fila = { pedacos: Pedaco[]; l: Linha; i: number; fecha: boolean; nomes: boolean; w: number; bits?: string; r?: boolean };
+    type Fila = { pedacos: Pedaco[]; l: Linha; i: number; fecha: boolean; nomes: boolean; w: number; bits?: string; nome?: string; r?: boolean };
     const filas: Fila[] = [];
     ls.forEach((l, i) => {
       const junta: Pedaco[] = l.junta && i ? [{ s: l.junta, w: l.junta.length * 0.6, fraco: true }] : [];
@@ -380,9 +380,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
         const [a, b, c] = [l.esq!.valor, l.dir!.valor, l.fecho.slice(2)];
         const dez = Math.max(a.length, b.length, c.length);
         const casas = Math.max(...l.bits.map((x) => x.length));
+        const nomes = [l.esq!, l.dir!].map((q) => (q.nome === q.valor ? '' : cortar(q.nome, 14)));
+        const doNome = Math.max(...nomes.map((x) => x.length)) * 0.25;
         [a, b, c].forEach((v, j) => {
           const op = j === 1 ? l.op! : j === 2 ? '=' : '';
-          filas.push({ pedacos: [{ s: op.padStart(2), w: 1.2, fraco: true }, { s: v.padStart(dez), w: dez * 0.6 }], l, i, fecha: false, nomes: false, w: 1.2 + 0.4 + dez * 0.6 + 0.8 + casas * 0.72, bits: l.bits![j], r: j === 2 });
+          filas.push({ pedacos: [{ s: op.padStart(2), w: 1.2, fraco: true }, { s: v.padStart(dez), w: dez * 0.6 }], l, i, fecha: false, nomes: false, w: 1.2 + 0.4 + dez * 0.6 + 0.8 + casas * 0.72 + (doNome ? 0.4 + doNome : 0), bits: l.bits![j], nome: nomes[j], r: j === 2 });
         });
         return;
       }
@@ -404,26 +406,26 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     // lado a lado ou empilhadas: o arranjo que deixa a letra maior
     const cabeH = andares ? 150 : 118 + aMaisNaFaixa(ev.para, estreita);
     const juntas = filas.every((f) => !f.bits) && filas.length === ls.length;
-    let melhor = { T: 0, cols: 1, wc: [] as number[], passo: 0 };
+    let melhor = { T: 0, cols: 1, wc: [] as number[], altos: [] as number[] };
     for (let cols = 1; cols <= (juntas ? filas.length : 1); cols++) {
-      const n = Math.ceil(filas.length / cols);
-      const passo = filas.some((f) => f.nomes) ? 1.95 : 1.4;
+      // uma linha com nomes em cima dos valores é mais alta
+      const altos = Array.from({ length: Math.ceil(filas.length / cols) }, (_, r) => (filas.slice(r * cols, (r + 1) * cols).some((f) => f.nomes) ? 1.9 : 1.3));
       const wc = Array.from({ length: cols }, (_, c) => Math.max(...filas.filter((_, i) => i % cols === c).map((f) => f.w)));
       const W = wc.reduce((x, y) => x + y, 0) + (cols - 1) * 1.1 + 1.1;
-      const T = Math.min(46, cabeW / W, cabeH / (n * passo + 0.35));
-      if (T > melhor.T + 0.5) melhor = { T, cols, wc, passo };
+      const T = Math.min(46, cabeW / W, cabeH / (altos.reduce((x, y) => x + y, 0) + 0.45));
+      if (T > melhor.T + 0.5) melhor = { T, cols, wc, altos };
     }
-    const { T, cols, wc, passo } = melhor;
-    const n = Math.ceil(filas.length / cols);
+    const { T, cols, wc, altos } = melhor;
+    const ate = (r: number) => altos.slice(0, r).reduce((x, y) => x + y, 0);
     const W = (wc.reduce((x, y) => x + y, 0) + (cols - 1) * 1.1) * T;
-    const [placaW, placaH] = [W + T * 1.1, (n * passo + 0.35) * T];
+    const [placaW, placaH] = [W + T * 1.1, (ate(altos.length) + 0.45) * T];
     if (!andares) {
       meiaPlaca = placaW / 2;
       const meia = Math.max(0, tela.w / 2 / s0 - placaW / 2 - 14);
       mesa.x = Math.max(cam.x - meia, Math.min(cam.x + meia, mesa.x));
     }
     // a faixa cresce para baixo: em cima dela está a barra
-    const topo = arranjo.cenario === 'geral' ? mesa.y - 60 : mesa.y - placaH / 2;
+    const topo = arranjo.cenario === 'geral' ? mesa.y - 60 : arranjo.cenario === 'colunas' ? Math.min(mesa.y - placaH / 2, mesa.y + 62 - placaH) : mesa.y - placaH / 2;
     const some = 1 - parte(u, 0.88, andares ? 0.94 : 0.98);
     if (!andares) soltos.push({ ...texto('', { ...mesa, y: topo + placaH / 2 }, 0), forma: 'bloco', w: placaW, h: placaH, r: 14, esp: 0, alfa: parte(u, 0.06, 0.16) * some, camada: 80, uso: 0 });
     /** Quando a linha `i` é respondida: a última, na hora do resultado. */
@@ -432,7 +434,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     filas.forEach((f, k) => {
       const col = k % cols;
       const x0 = mesa.x - W / 2 + (wc.slice(0, col).reduce((a, b) => a + b, 0) + col * 1.1) * T;
-      const y = topo + (Math.floor(k / cols) * passo + passo - 0.4) * T;
+      const y = topo + (ate(Math.floor(k / cols) + 1) - 0.4) * T;
       const fala = responde(f.i);
       const [t0, t1] = [Math.max(0.08, fala - 0.2), Math.max(0.2, fala - 0.06)];
       const aparece = parte(u, t0, t1) * some;
@@ -454,13 +456,14 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
             a.uso = Math.max(a.uso, acende);
             a.apagado *= 1 - acende;
             if (a.forma !== 'texto' && !parado) trazer(a, acende);
-            if (a.forma !== 'texto') a.camada = Math.max(a.camada, 3);
+            if (a.forma !== 'texto' && acende > 0) a.camada = Math.max(a.camada, 3);
           }
         }
       });
       if (f.bits !== undefined) {
         const xb = x + T * 0.4;
         const mostra = f.r ? parte(u, fala, fala + 0.08) * some : aparece;
+        if (f.nome) soltos.push(texto(f.nome, { x: xb + (Math.max(...ls.map((l) => l.bits?.[0].length ?? 0)) * 0.72 + 0.4) * T, y, z: mesa.z }, tn, { anc: 'e', alfa: mostra, camada: 91, peso: 500, apagado: 0.34 }));
         [...f.bits].forEach((c, j) => soltos.push(texto(c, { x: xb + (j + 0.5) * T * 0.72, y, z: mesa.z }, T, { alfa: mostra, camada: 92, peso: c === '1' ? 700 : 400, apagado: c === '1' ? 0 : 0.55, verde: f.r && c === '1' ? 1 : 0 })));
       }
       if (f.fecha && f.l.fecho) {
@@ -565,6 +568,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       const t = anda(parte(u, 0.7, 0.86));
       const ini = { x: r.x + r.T * 0.4, y: mesa.y, z: mesa.z };
       if (t > 0 && t < 1 && !parado) soltos.push(texto(ev.conta!.valor, noMeio(ini, caixa, t, 0), entre(r.T, caixa.tam, t), { verde: 1, camada: 95 }));
+      // o valor chega por cima do nome da caixa, que dá passagem
+      const nome = ev.alvo?.variavel ? at.get(`nome:${ev.alvo.variavel}`) : undefined;
+      if (nome && t > 0 && t < 1 && !parado) nome.alfa *= 1 - Math.min(1, Math.min(t, 1 - t) * 8);
       const b = at.get(chaveAlvo!);
       if (b) {
         b.texto = u < 0.85 ? (ev.alvo?.era ?? '') : caixa.texto;
