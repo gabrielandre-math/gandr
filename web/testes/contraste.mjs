@@ -32,5 +32,13 @@ for (const { nome, cores } of blocos) {
     }
   }
 }
+// o Executar tem letra branca no claro e no escuro: parado, com o mouse em cima e apertado
+for (const nome of ['rodar-fundo', 'rodar-fundo-2', 'rodar-fundo-3']) {
+  const valores = [...css.matchAll(new RegExp(`--${nome}: (#[0-9a-f]{6});`, 'g'))].map((m) => m[1]);
+  total++;
+  if (valores.length && valores.every((v) => contraste(v, '#ffffff') >= 4.5)) continue;
+  falhas++;
+  console.log(`FALHOU: branco sobre --${nome} (${valores.join(', ') || 'não achei'})`);
+}
 console.log(`${total - falhas} de ${total} verificações passaram.`);
 process.exit(falhas || blocos.length < 10 ? 1 : 0);
