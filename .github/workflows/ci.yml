@@ -92,7 +92,9 @@ jobs:
       - name: Projeto inteiro no editor
         run: node web/testes/projeto.mjs
       - name: O modo de assistir em programas que ele nunca viu
-        run: node web/testes/cenas.mjs
+        run: |
+          node web/testes/cenas.mjs
+          node web/testes/marcos.mjs
       - name: Guardar o site como artefato
         uses: actions/upload-artifact@v4
         with:
@@ -155,6 +157,7 @@ jobs:
           node web/testes/telefone.mjs
           node web/testes/estruturas.mjs
           node web/testes/assistir.mjs
+          node web/testes/explicar.mjs
           node web/testes/editor-e-landing.mjs
       - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
         run: |

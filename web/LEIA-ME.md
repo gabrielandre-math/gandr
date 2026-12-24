@@ -25,6 +25,9 @@ O que o editor faz:
 - Assistir (F7): o algoritmo acontecendo em tela cheia, com qualquer programa
   (veja `imersivo/LEIA-ME.md`, que também mostra como usar a cena em outra
   página);
+- Explicar (E, dentro do Assistir): um painel ao lado da cena com o que o passo
+  mudou e os marcos da execução, tirados da gravação, e a explicação da IA que o
+  aluno conectou, só quando ele pede (some na prova);
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
@@ -161,6 +164,8 @@ node web/testes/avisos.mjs                         # balão de aviso, erro e dic
 node web/testes/telefone.mjs                       # o editor no tamanho de um telefone, da primeira visita ao exercício, também num navegador de verdade
 node web/testes/cenas.mjs                          # o modo de assistir em programas que ele nunca viu e nos de exemplos/
 node web/testes/assistir.mjs                       # o botão Assistir, o teclado, o telefone e a cena em outra página, num navegador de verdade
+node web/testes/marcos.mjs                         # os marcos da execução e a conferência da explicação, sem navegador
+node web/testes/explicar.mjs                       # o painel Explicar do Assistir com um provedor de mentira, num navegador de verdade
 node web/testes/estruturas.mjs                     # matriz e vetor desenhados no passo a passo, no computador e no telefone, num navegador de verdade
 node web/testes/contraste.mjs                      # contraste de 4,5 para 1 em todas as famílias de cores
 node web/testes/tema.mjs                           # troca de tema com o círculo que cresce do botão
