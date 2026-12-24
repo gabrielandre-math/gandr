@@ -1,8 +1,8 @@
 {
-const { gsap, ScrollTrigger, LOGO, PROGRAMAS, DADOS, PONTO } = window;
+const { gsap, ScrollTrigger, LOGO, PROGRAMAS, DADOS, USO, PONTO } = window;
 if (!ScrollTrigger) { // sem a biblioteca de animação, os textos e as telas do editor aparecem um embaixo do outro
   for (const el of document.querySelectorAll('#logo-heroi, .topo-logo, #logo-fim')) el.innerHTML = `<svg class="logo-svg" viewBox="${LOGO.caixa}" role="img" aria-label="gandr"><g class="letras">${LOGO.letras}</g><g class="bola">${LOGO.ponto}</g></svg>`;
-  for (const i of document.querySelectorAll('.telas img')) i.src = i.dataset.src;
+  for (const i of document.querySelectorAll('.uso-parada')) i.src = i.dataset.src;
   throw new Error('a biblioteca de animação não carregou');
 }
 gsap.registerPlugin(ScrollTrigger);
@@ -39,7 +39,7 @@ new IntersectionObserver((es) => es.forEach((e) => fim.classList.toggle('tocando
 
 /* ----------------------------------------------------- imagens sob demanda */
 const grande = innerWidth * Math.min(devicePixelRatio, 2) > 1000 ? 2048 : 1100;
-const carregar = () => $$('img[data-src]').forEach((i) => { if (i.dataset.srcset) i.srcset = i.dataset.srcset; i.src = i.dataset.src.endsWith('.webp') ? i.dataset.src : `${i.dataset.src}-${grande}.webp`; });
+const carregar = () => $$('.tela img[data-src]').forEach((i) => { if (i.dataset.srcset) i.srcset = i.dataset.srcset; i.src = i.dataset.src.endsWith('.webp') ? i.dataset.src : `${i.dataset.src}-${grande}.webp`; });
 if (document.readyState === 'complete') carregar(); else addEventListener('load', carregar);
 
 /* ------------------------------------------------ código que troca de língua */
@@ -142,7 +142,7 @@ const falar = (tl, el, de, ate) => {
   if (ate) tl.to(el, { opacity: 0, y: calmo ? 0 : -18, duration: 0.15, ease: 'power1.in' }, ate - 0.15);
 };
 function linhaDoTempo(sec, onUpdate) {
-  const telas = parseFloat(sec.style.getPropertyValue('--telas')) - 1;
+  const telas = parseFloat(sec.dataset.tempo ?? sec.style.getPropertyValue('--telas')) - 1; // data-tempo: a duração da cena, que a rolagem (--telas) pode percorrer mais depressa
   const tl = gsap.timeline({ defaults: { ease: 'none' }, onUpdate, scrollTrigger: { trigger: sec, start: 'top top', end: 'bottom bottom', scrub: calmo ? true : 0.5, invalidateOnRefresh: true } });
   tl.to({}, { duration: telas }, 0);
   return tl;
@@ -166,12 +166,12 @@ function viagem(sec, tl, poses, comVeu = true) {
   const mundo = $('.mundo', sec), palco = $('.palco', sec);
   let quadros = [], ult = '';
   if (comVeu) mundo.insertAdjacentHTML('afterend', '<div class="veu"></div>');
-  // pose: [hora, duração, () => ({ x, y, z, em: [cx, cy] })], com x e y no mundo e em onde eles ficam na janela, de 0 a 1
+  // pose: [hora, duração, () => ({ x, y, z, em: [cx, cy] })], com x e y no mundo e em onde eles ficam na janela, de 0 a 1; firme: a câmera não continua andando depois dela
   function medir() {
     const W = palco.clientWidth, H = palco.clientHeight;
-    quadros = poses.map(([t, d, olhar]) => {
+    quadros = poses.map(([t, d, olhar, firme]) => {
       const o = olhar?.(W, H);
-      return { t, d, v: o ? { z: o.z, x: o.em[0] * W - o.x * o.z, y: o.em[1] * H - o.y * o.z } : { z: 1, x: 0, y: 0 } };
+      return { t, d, firme, v: o ? { z: o.z, x: o.em[0] * W - o.x * o.z, y: o.em[1] * H - o.y * o.z } : { z: 1, x: 0, y: 0 } };
     });
     pintar();
   }
@@ -204,7 +204,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
 /* ================================================================ a tomada */
 {
   const sec = $('#tomada'), palco = $('.palco', sec), ed = $('#codigo-maior');
-  const filmada = $('.cena-filmada'), penumbra = $('.penumbra'), tela = $('.tela'), nitida = $('.nitida'), fundo = $('.fundo');
+  const filmada = $('.cena-filmada'), penumbra = $('.penumbra'), tela = $('.tela'), nitida = $('.nitida'), sobra = $('.sobra'), fundo = $('.fundo');
   // a cena filmada, 1920 por 1080: os cantos da tela do monitor, o meio dela e a largura
   const CENA = { w: 1920, h: 1080, cantos: [[36.5, 18.2], [1014.7, 178.6], [1027.2, 733.4], [21.1, 804.5]], cx: 525, cy: 434, larga: 985 };
   // a pilha de livros cobre esta ponta da tela (nas medidas da captura do editor)
@@ -212,7 +212,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   // na captura do editor: onde começa o código, o corpo e a largura da letra, e o quanto a dica ": inteiro" empurra a linha 3
   const EDITOR = { w: 1920, h: 1080, x: 109, y: 113, letra: 14, passo: 8, dica: 8.8 };
   const linhas = $$('.ed-linha', ed), palavra = $('.sinal', ed), est = { cam: 0, perto: 0, passo: -1 };
-  let m = {}, veu = null;
+  let m = {}, veu = null, hora = () => 0;
 
   function medir() {
     const vw = innerWidth, vh = palco.clientHeight;
@@ -220,6 +220,9 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     const e = estreita() ? Math.max(vw / 1350, (0.4 * vh) / CENA.h) : 1.04 * Math.max(vw / CENA.w, vh / CENA.h);
     const x = estreita() ? -240 * e : -17, y = estreita() ? vh * 0.265 : (vh - CENA.h * e) / 2;
     m = { vw, vh, e1: e, x1: x + CENA.cx * e, y1: y + CENA.cy * e };
+    // a parte vazia da tela do monitor, embaixo do código, onde ficam os textos do quarto
+    const lado = parseFloat(getComputedStyle($('.topo')).paddingLeft), mx = Math.max(lado, x + 60 * e), my = y + 296 * e;
+    for (const [k, v] of Object.entries({ mx, my, mw: Math.min(x + 960 * e, vw - lado) - mx, mh: y + 782 * e - my })) palco.style.setProperty(`--${k}`, `${v.toFixed(1)}px`);
     // o editor inteiro na janela
     m.s0 = Math.min(vw / EDITOR.w, vh / EDITOR.h);
     m.x0 = (vw - EDITOR.w * m.s0) / 2;
@@ -272,14 +275,15 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     const some = suave(0.7, 1, u);
     fundo.style.backgroundColor = p > 0 ? `rgb(${Math.round(entre(13, 22, suave(0.4, 0.95, p)))},${Math.round(entre(13, 22, suave(0.4, 0.95, p)))},${Math.round(entre(12, 20, suave(0.4, 0.95, p)))})` : '#0d0d0c';
     fundo.style.opacity = some;
-    penumbra.style.opacity = 1 - suave(0.1, 0.45, u);
+    penumbra.style.opacity = (casa ? 1 : suave(0.05, 0.4, hora())) * (1 - suave(0.1, 0.45, u)); // só atrás do topo da página, quando a logo aparece lá
+    sobra.style.opacity = u < 0.4 ? 1 - suave(0.05, 0.36, u) : 0;
     nitida.style.opacity = suave(0.42, 0.72, u); // até aqui quem aparece é o editor que está na própria filmagem
-    tela.style.opacity = 1 - suave(0.55, 0.95, p);
+    tela.style.opacity = 1 - suave(0.52, 0.8, p);
     tela.style.visibility = p >= 0.96 ? 'hidden' : '';
     ed.style.opacity = suave(0.35, 0.55, p);
     if (veu) veu.style.opacity = suave(0.9, 1, p);
     sec.reta = p < 1;
-    dica.style.transform = `translateX(${EDITOR.dica * (1 - suave(0.75, 1, p))}ch)`;
+    dica.style.transform = `translateX(${EDITOR.dica * (1 - suave(0.8, 1, p))}ch)`;
   }
 
   /* A foto é o primeiro quadro do vídeo, então um entra no lugar do outro sem pulo. Com economia de dados, internet
@@ -311,6 +315,16 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     }
     return q;
   });
+  // as mesmas mudanças que o gandr rastrear conta, ditas como um colega diria
+  const dizer = (i) => {
+    const p = PASSOS[i], q = quadro[i], x = q.x.at(-1), topo = q.topo.at(-1), passou = (k) => /passou de/.test(PASSOS[k]?.frase ?? '');
+    if (p.saida) return `O programa escreve ${p.saida}.`;
+    if (p.linha === 10) return 'A lista `notas` recebe as cinco notas.';
+    if (p.linha === 11) return 'A função `maior` recebe a lista.';
+    if (p.linha === 3) return `\`topo\` começa com a primeira nota, ${topo}.`;
+    if (p.linha === 4) return /criou/.test(p.frase) ? `\`x\` agora vale ${x}.` : q.x.length ? 'As notas acabaram.' : 'O `para` vai passar por cada nota.';
+    return passou(i) ? `\`topo\` passa a valer ${topo}.` : passou(i + 1) ? `${x} é menor que ${topo}, então \`topo\` vai mudar.` : `${x} não é menor que ${topo}, então \`topo\` continua ${topo}.`;
+  };
   const VAZIO = { x: [], topo: [], saida: [], notas: false };
   // com o sinal certo, a variável guarda cada nota que passa da anterior
   const xs = quadro.at(-1).x, CERTO = { notas: true, x: xs, saida: [DADOS.saidaCerta], topo: xs.reduce((r, v) => (!r.length || +v > +r.at(-1) ? [...r, v] : r), []) };
@@ -335,7 +349,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
     $('.var[data-var="notas"]').classList.toggle('tem', q.notas);
     const p = PASSOS[i], lendo = p && /`x` com/.test(p.frase) ? q.x.length - 1 : -1;
     celulas.forEach((c, k) => c.classList.toggle('lida', k === lendo));
-    frase.innerHTML = p ? `Linha ${p.linha}: ${crases(p.frase)}.` : '';
+    frase.innerHTML = p ? `Linha ${p.linha}: ${crases(dizer(i))}` : '';
     linhaViva = p?.linha ?? (i === 'le' || i === 'certo' ? 5 : 1);
     faixa.style.opacity = p || linhaViva === 5 ? 1 : 0;
     faixa.style.setProperty('--y', linhaViva - 1);
@@ -348,53 +362,54 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   const tl = linhaDoTempo(sec, () => {
     camera();
     const t = tl.time();
-    tela.classList.toggle('certa', t > 8);
-    ed.classList.toggle('foco', t > 7.5 && t < 9);
-    mostrarPasso(t >= 8.75 ? 'certo' : t >= 7.45 ? 'le' : Math.min(PASSOS.length - 1, Math.floor(est.passo)));
+    tela.classList.toggle('certa', t > 7);
+    ed.classList.toggle('foco', t > 6.6 && t < 7.75);
+    mostrarPasso(t >= 7.6 ? 'certo' : t >= 6.55 ? 'le' : Math.min(PASSOS.length - 1, Math.floor(est.passo)));
   });
+  hora = () => tl.time();
   const leg = (n) => $(`[data-legenda="${n}"]`), fala = (n) => $(`[data-fala="${n}"]`, sec);
   const bola = $('.bola', heroi);
   tl.set(bola, { opacity: 0 }, 0.05);
   tl.to('.heroi', { opacity: 0, y: calmo ? 0 : -30, duration: 0.3, ease: 'power1.in' }, 0.1);
   tl.set('.heroi', { visibility: 'hidden' }, 0.42);
-  falar(tl, leg('prova'), 0.45, 1.65);
-  tl.to(est, { cam: 1, duration: 1.4, ease: 'sine.inOut' }, 1.3);
-  falar(tl, fala('ed1'), 2.7, 3.75);
-  tl.to(est, { perto: 1, duration: 0.8, ease: 'sine.inOut' }, 3.7);
-  falar(tl, fala('regras'), 4.45, 5.45);
-  tl.fromTo('.mesa-teste', { opacity: 0, y: calmo ? 0 : 24 }, { opacity: 1, y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, 5.3);
-  falar(tl, fala('passos'), 5.45, 7.45);
-  tl.fromTo(est, { passo: -0.02 }, { passo: PASSOS.length - 0.5, duration: 1.75, immediateRender: false }, 5.6);
-  falar(tl, fala('leia'), 7.45, 8.55);
+  falar(tl, leg('prova'), 0.4, 1.3);
+  falar(tl, leg('ganho'), 1.25, 2.4);
+  tl.to(est, { cam: 1, duration: 1.1, ease: 'sine.inOut' }, 2.1);
+  falar(tl, fala('ed1'), 2.9, 3.7);
+  tl.to(est, { perto: 1, duration: 0.6, ease: 'sine.inOut' }, 3.6);
+  falar(tl, fala('regras'), 4.05, 4.95);
+  tl.fromTo('.mesa-teste', { opacity: 0, y: calmo ? 0 : 24 }, { opacity: 1, y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, 4.8);
+  falar(tl, fala('passos'), 4.95, 6.55);
+  tl.fromTo(est, { passo: -0.02 }, { passo: PASSOS.length - 0.5, duration: 1.45, immediateRender: false }, 5.02);
+  falar(tl, fala('leia'), 6.55, 7.45);
   const [velho, novo] = $$('.sinal i', ed), some = calmo ? 0 : '0.7em';
-  tl.fromTo(velho, { opacity: 1, y: 0 }, { opacity: 0, y: calmo ? 0 : '-0.7em', duration: 0.12, ease: 'power1.in', immediateRender: false }, 8.6);
-  tl.fromTo(novo, { opacity: 0, y: some }, { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out', immediateRender: false }, 8.7);
-  falar(tl, fala('troca'), 8.55, 9.6);
-  tl.to('.mesa-teste', { opacity: 0, duration: 0.15 }, 9.55);
-  tl.to(est, { perto: 0, duration: 0.7, ease: 'sine.inOut' }, 9.6);
-  falar(tl, fala('ed2'), 10.25);
+  tl.fromTo(velho, { opacity: 1, y: 0 }, { opacity: 0, y: calmo ? 0 : '-0.7em', duration: 0.12, ease: 'power1.in', immediateRender: false }, 7.48);
+  tl.fromTo(novo, { opacity: 0, y: some }, { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out', immediateRender: false }, 7.57);
+  falar(tl, fala('troca'), 7.45, 8.25);
+  tl.to('.mesa-teste', { opacity: 0, duration: 0.15 }, 8.2);
+  tl.to(est, { perto: 0, duration: 0.6, ease: 'sine.inOut' }, 8.25);
+  falar(tl, fala('ed2'), 8.75);
 
   // o ponto sai da logo, pula para o cursor na tela do rapaz, vai até a saída do programa e depois acompanha as linhas
   alvos.tomada = () => {
     const t = tl.time(), d = estreita() ? 11 : 15;
     if (t <= 0.05) return null;
     if (est.perto > 0.3) {
-      const c = t > 4.4 && t < 5.6 ? 4 : linhaViva, r = linhas[c - 1].getBoundingClientRect();
+      const c = t > 4.05 && t < 5.02 ? 4 : linhaViva, r = linhas[c - 1].getBoundingClientRect();
       return { x: r.left - (estreita() ? 12 : r.height * 0.85), y: r.top + r.height / 2, d, cor: VERDE };
     }
-    const saida = t > 2.8, r = $(saida ? '.na-saida' : '.cursor', tela).getBoundingClientRect();
+    const saida = t > 3, r = $(saida ? '.na-saida' : '.cursor', tela).getBoundingClientRect();
     return { x: r.left + r.height * (saida ? 0.7 : 0.5), y: r.top + r.height / 2, d: Math.max(5, Math.min(d, r.height * 0.6)), cor: VERDE };
   };
   alvos.tomada.origem = () => { const r = $('circle', bola).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width }; };
   // a câmera dentro do código: chega nas linhas, abre para a tabela, fecha na linha 5 e abre de novo
   const se = $('.e-k', linhas[4]);
   const vista = viagem(sec, tl, [
-    [0, 0],
-    [4.5, 0.6, (W) => { const l = lugarEm(linhas[4], $('.mundo', sec)); return { x: l.x, y: l.y, z: estreita() ? 1 : 1.32, em: [l.x / W, 0.6] }; }],
-    [5.25, 0.5],
-    [7.35, 0.65, () => { const l = lugarEm(se, $('.mundo', sec)); return { x: l.x, y: l.y + l.h / 2, z: estreita() ? 1.55 : 2.7, em: [estreita() ? 0.08 : 0.1, 0.62] }; }],
-    [8.95, 0.5],
-    [9.5, 0.1],
+    [0, 0, null, true],
+    [4.15, 0.5, (W) => { const l = lugarEm(linhas[4], $('.mundo', sec)); return { x: l.x, y: l.y, z: estreita() ? 1 : 1.32, em: [l.x / W, 0.6] }; }],
+    [4.72, 0.45],
+    [6.45, 0.55, () => { const l = lugarEm(se, $('.mundo', sec)); return { x: l.x, y: l.y + l.h / 2, z: estreita() ? 1.55 : 2.7, em: [estreita() ? 0.08 : 0.1, 0.62] }; }],
+    [7.75, 0.42, null, true],
   ]);
   veu = $('.veu', sec);
   // no quarto a imagem balança um pouco e acompanha o rato, então é pintada a cada quadro
@@ -467,7 +482,7 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   const tl = linhaDoTempo(sec, () => {
     const i = Math.floor(est.i);
     atual = itens[i] ?? null;
-    spans.forEach((s, k) => s.classList.toggle('foi', itens.slice(0, i + 1).some((it) => it.n === k) || (tl.time() > 2.6 + passo && k >= linhas.findIndex((l) => l.startsWith('var ')))));
+    spans.forEach((s, k) => s.classList.toggle('foi', itens.slice(0, i + 1).some((it) => it.n === k) ));
   });
   const passo = 0.25, t0 = 0.12;
   tl.fromTo(est, { i: 0 }, { i: itens.length + 0.01, duration: passo * itens.length, immediateRender: false }, t0);
@@ -486,25 +501,13 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
       tl.fromTo(ponta, { opacity: 0 }, { opacity: 1, duration: 0.05 }, t + dur + passo * 0.75);
     }
   });
-  // depois do diagrama, os objetos que o programa deixou na memória
-  const [cabA, cabB] = $$('.cabeca', sec), t1 = t0 + passo * itens.length + 0.35;
-  $('#memoria').innerHTML = DADOS.objetos.map((o) => `<div class="objeto"><b>${o.nome}</b><svg viewBox="0 0 64 16" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8H62M54 2L62 8L54 14"/></svg><dl><p>${o.classe}</p>${o.campos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>`).join('');
-  const objs = $$('.objeto', sec), criou = DADOS.objetos.map((o) => linhas.findIndex((l) => l.startsWith(`var ${o.nome} `)));
-  tl.to([cabA, uml], { opacity: 0, y: calmo ? 0 : -18, duration: 0.2, ease: 'power1.in' }, t1);
-  tl.fromTo(cabB, { opacity: 0, y: calmo ? 0 : 26 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power3.out', immediateRender: false }, t1 + 0.2);
-  objs.forEach((o, i) => tl.fromTo(o, { opacity: 0, x: calmo ? 0 : -40 }, { opacity: 1, x: 0, duration: 0.25, ease: 'power3.out', immediateRender: false }, t1 + 0.35 + i * 0.4));
   const chega = (n, z, cy) => () => { const l = lugarEm(spans[n], palco); return { x: 0.5 * palco.offsetWidth, y: l.y, z: estreita() ? 1 : z, em: [0.5, estreita() ? l.y / palco.offsetHeight : cy] }; };
   viagem(sec, tl, [
     [0, 0, chega(2, 1.05, 0.42)],
     [t0 + passo * 2.6, 0.5, chega(9, 1.05, 0.52)],
     [t0 + passo * itens.length - 0.1, 0.45],
-    [t1 + 0.3, 0.6, () => { const l = lugarEm(spans[criou[0]], palco); return estreita() ? { x: 0, y: 0, z: 1, em: [0, 0] } : { x: 0.5 * palco.offsetWidth, y: l.y, z: 1.05, em: [0.5, 0.8] }; }],
   ]);
   alvos.objetos = () => {
-    if (tl.time() > t1 + 0.2) {
-      const r = spans[criou[tl.time() > t1 + 0.7 ? 1 : 0]].getBoundingClientRect();
-      return { x: r.left - 14, y: r.top + r.height / 2, d: 11, cor: VERDE_ESCURO };
-    }
     if (!atual || atual.copia.style.opacity === '0' || tl.time() < t0) {
       if (!atual) return null;
       const r = atual.el.getBoundingClientRect();
@@ -615,26 +618,44 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
 
 /* ================================================================== editor */
 {
-  const sec = $('#editor'), figs = $$('.telas figure'), est = { c: -0.35 };
-  const desvio = [[0, 0], [0.75, -0.16], [-0.8, 0.12], [0.7, 0.2], [-0.62, -0.1]];
-  function pintar() {
-    figs.forEach((f, i) => {
-      const d = i - est.c; // 0 na frente, positivo longe, negativo já passou
-      let o = d >= 0 ? 1 - suave(1.5, 2.6, d) : 1 - suave(0.1, 0.55, -d);
-      const cap = 1 - suave(0.08, 0.4, Math.abs(d));
-      if (calmo) o = Math.abs(d) < 0.5 ? 1 : 0;
-      const z = calmo ? 0 : d >= 0 ? -d * 1500 : -d * 900, k = calmo ? 0 : Math.max(0, d);
-      f.style.transform = `translate3d(${desvio[i][0] * k * innerWidth * 0.62}px,${desvio[i][1] * k * innerHeight}px,${z}px) rotateY(${-desvio[i][0] * Math.min(1, k) * 16}deg)`;
-      f.style.opacity = o;
-      f.style.visibility = o <= 0.01 ? 'hidden' : 'visible';
-      f.style.zIndex = 50 - Math.round(d * 10);
-      $('figcaption', f).style.opacity = cap;
-    });
+  /* Os quadros foram gravados no editor de verdade. A rolagem passa um por um, para a frente e para trás, e o ponto verde
+     acompanha a linha, a caixa ou o botão em uso. */
+  const sec = $('#editor'), cv = $('#uso'), ct = cv.getContext('2d'), est = { q: 0 };
+  let tipo = '', fotos = [], pintado = null;
+  function preparar() {
+    const novo = estreita() ? 'c' : 'd';
+    if (novo === tipo) return;
+    tipo = novo; pintado = null;
+    [cv.width, cv.height] = tipo === 'd' ? [1920, 1080] : [750, 1290];
+    fotos = USO[tipo].quadros.map(([nome]) => Object.assign(new Image(), { onload: pintar, src: `uso/${tipo}-${nome}.webp` }));
   }
-  const tl = linhaDoTempo(sec, pintar);
-  tl.to(est, { c: 0, duration: 0.45, ease: 'power2.out' }, 0);
-  for (let i = 1; i < figs.length; i++) tl.to(est, { c: i, duration: 0.6, ease: 'power2.inOut' }, 0.9 * i);
-  pintar();
+  const atual = () => Math.min(fotos.length - 1, Math.max(0, Math.floor(est.q)));
+  function pintar() {
+    let k = atual();
+    while (k > 0 && !fotos[k]?.naturalWidth) k--; // enquanto um quadro não chega, fica o anterior
+    const f = fotos[k];
+    if (f?.naturalWidth && pintado !== f) { ct.drawImage(f, 0, 0, cv.width, cv.height); pintado = f; }
+  }
+  // os quadros só são baixados quando a cena está chegando
+  new IntersectionObserver((es, eu) => { if (es.some((e) => e.isIntersecting)) { preparar(); eu.disconnect(); ScrollTrigger.addEventListener('refresh', preparar); } }, { rootMargin: '350% 0px' }).observe(sec);
+  const tl = linhaDoTempo(sec, pintar), f = (n) => $(`[data-fala="${n}"]`, sec);
+  const I = ['a', 'b', 'c'].map((a) => USO.d.quadros.findIndex(([n]) => n[0] === a)), n = USO.d.quadros.length;
+  gsap.set(f('uso0'), { opacity: 1 });
+  tl.to(f('uso0'), { opacity: 0, y: calmo ? 0 : -18, duration: 0.15, ease: 'power1.in' }, 0.55);
+  falar(tl, f('uso1'), 0.7, 2.05);
+  tl.fromTo(est, { q: 0 }, { q: I[1] - 0.01, duration: 1.3, immediateRender: false }, 0.65);
+  falar(tl, f('uso2'), 2.05, 3.4);
+  tl.fromTo(est, { q: I[1] }, { q: I[2] - 0.01, duration: 1.2, immediateRender: false }, 2.12);
+  falar(tl, f('uso3'), 3.4);
+  tl.fromTo(est, { q: I[2] }, { q: n - 0.01, duration: 0.95, immediateRender: false }, 3.45);
+  // a câmera chega perto do painel em uso
+  const mundo = $('.mundo', sec), em = (x, y, z) => () => { const l = lugarEm(cv, mundo), W = mundo.offsetWidth, H = mundo.offsetHeight; return { x: W / 2 + (x - 0.5) * l.w, y: l.y + y * l.h, z: estreita() ? 1 : z, em: estreita() ? [0.5 + ((x - 0.5) * l.w) / W, (l.y + y * l.h) / H] : [0.5, 0.6] }; };
+  viagem(sec, tl, [[0, 0, null, true], [0.55, 0.5, em(0.52, 0.42, 1.17)], [1.95, 0.4, em(0.5, 0.42, 1.17)], [3.3, 0.35, em(0.49, 0.42, 1.17)], [4.0, 0.35, em(0.52, 0.42, 1.17)]]);
+  alvos.editor = () => {
+    const p = USO[tipo || 'd'].quadros[atual()], r = cv.getBoundingClientRect(), k = r.width / USO[tipo || 'd'].L[0];
+    if (!p || p.length < 3) return null;
+    return { x: r.left + (p[4] <= 3 ? p[1] + 11 : p[1] - 9) * k, y: r.top + p[2] * k, d: estreita() ? 9 : 13, cor: VERDE_ESCURO };
+  };
 }
 
 /* =============================================================== para quem */
@@ -729,7 +750,7 @@ gsap.ticker.add(() => {
   if (!passando && indo) { indo = null; disco.style.transform = 'scale(0)'; cenas.forEach((s) => { if (s.palco.lente && s.id !== 'casa') s.palco.lente.style.transform = ''; }); }
   for (const s of cenas) if (s.id !== 'casa') s.palco.classList.toggle('longe', !vistos.has(s.palco));
   // no fim da volta ao quarto, o ponto depois do "Olá, mundo!" cresce até virar o fundo verde da parte seguinte
-  const fc = faixas.find((f) => f.s.id === 'casa'), abre = calmo ? 0 : suave(0, 1, (S - (fc.ate - H * 1.6)) / (H * 0.68));
+  const fc = faixas.find((f) => f.s.id === 'casa'), abre = calmo ? 0 : suave(0, 1, (S - (fc.ate - H * 1.46)) / (H * 0.5));
   if (abre > 0 && S < fc.ate) {
     const o = alvos.casa() ?? { x: 0, y: H, d: 14 };
     disco.style.zIndex = 13;
