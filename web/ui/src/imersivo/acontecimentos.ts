@@ -531,7 +531,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const textos = new Map(velho.cena.pecas.map((q) => [q.chave, q.texto]));
           const mexidas = d.cena.pecas.filter((q) => q.chave && !q.chave.startsWith('nome:') && (x.novas.has(q.chave) || (x.mudaram.has(q.chave) && textos.get(q.chave) !== q.texto) || q.uso === 'escrita')).map((q) => q.chave!);
           // o heap mostra o mesmo valor na árvore e no vetor
-          const curto = x.resumo.replace(/^Entraram (.+) e \1\.$/u, 'Entrou $1.').replace(/^Saíram (.+) e \1\.$/u, 'Saiu $1.');
+          const curto = x.resumo.replace(/^(Entraram|Saíram) (.+)\.$/u, (tudo, verbo: string, xs: string) => {
+            const meio = (xs.length - 3) / 2;
+            return xs.slice(meio) === ` e ${xs.slice(0, meio)}` ? `${verbo === 'Entraram' ? 'Entrou' : 'Saiu'} ${xs.slice(0, meio)}.` : tudo;
+          });
           const [agora1, antes1] = [d.inteiro ?? d, velho.inteiro ?? velho];
           const frase = fraseDaCena(agora1, antes1, !!b.comparou, false, b, a) || curto || 'mudou de forma.';
           const nome = d.rotulo ?? d.nomes[0] ?? d.titulo ?? d.forma;
@@ -822,8 +825,9 @@ function decisaoDe(texto: string, c: Conta | undefined, p: Passo): { texto: stri
 function depoisDaComparacao(ps: Passo[], k: number, sim: boolean, conta: { esq: Operando; dir: Operando }, de: (arquivo?: string) => string[]): string {
   // a linha seguinte já anda para um dos lados
   const [antes, depois] = [ps[k + 1], ps[k + 2]];
-  const pelo = depois && antes.quadros.length === depois.quadros.length ? /^\s*([\p{L}\d_]+)\s*=\s*\1[!?]?\.([\p{L}\d_]+)\s*;/u.exec((de(antes.arquivo)[antes.linha - 1] || '').slice(antes.coluna - 1)) : null;
-  if (pelo && filhosDe(antes, variavel(antes, pelo[1])?.ref ?? -1).length === 2) return ` Então vai pela ${pelo[2]}.`;
+  // (sem `\1` na expressão: o WebKit 2.50 deixa de achar o nome repetido depois de algumas vezes)
+  const pelo = depois && antes.quadros.length === depois.quadros.length ? /^\s*([\p{L}\d_]+)\s*=\s*([\p{L}\d_]+)[!?]?\.([\p{L}\d_]+)\s*;/u.exec((de(antes.arquivo)[antes.linha - 1] || '').slice(antes.coluna - 1)) : null;
+  if (pelo && pelo[1] === pelo[2] && filhosDe(antes, variavel(antes, pelo[1])?.ref ?? -1).length === 2) return ` Então vai pela ${pelo[3]}.`;
   if (!sim) return '';
   if (trocaEm(ps, k + 1) || (depois && permutaEm(antes, depois))) return ' Então eles trocam de lugar.';
   const [a, b, c] = [ps[k], ps[k + 1], ps[k + 2]];
