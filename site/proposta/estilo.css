@@ -310,7 +310,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .baixar-nota { margin-top: 16px; font-size: 16px; color: var(--f2); } .baixar-nota a { color: var(--f); } .baixa-solta:not([href]) { color: inherit; }
 .telas-dele { position: relative; } .telas-dele img { display: block; max-width: 100%; height: auto; filter: drop-shadow(0 22px 40px rgba(22, 22, 20, 0.2)); }
 .telas-dele img + img { position: relative; margin-left: auto; margin-top: -30%; }
-[data-sistema='windows'] .telas-dele img { width: min(495px, 78%); border-radius: 8px; } [data-sistema='mac'] .telas-dele img:first-child { width: min(720px, 96%); } [data-sistema='mac'] .telas-dele img + img { width: min(270px, 40%); margin-top: -16%; }
+[data-sistema='windows'] .telas-dele img { width: min(495px, 78%); border-radius: 8px; }
 .terminal { background: var(--tinta); color: #f4f2ee; border-radius: 14px 14px 14px 4px; padding: clamp(20px, 2.4vw, 38px); font-size: clamp(13px, 1.15vw, 18px); line-height: 1.75; overflow-x: auto; } .terminal i { font-style: normal; color: #a8a59c; }
 .baixar-celular { display: none; } .no-celular .baixar-celular { display: block; margin-top: 18px; font-size: 18px; } .no-celular .baixar-celular .botao { display: flex; width: max-content; margin-top: 18px; } .no-celular .baixar-quando { font-size: 16px; } .no-celular .baixar-quando span { display: none; }
 @media (prefers-reduced-motion: no-preference) { .telas-dele img, .terminal { animation: chega-tela 0.6s var(--chega) both; } .telas-dele img + img { animation-delay: 0.09s; } @keyframes chega-tela { from { opacity: 0; transform: translateY(26px); } } }

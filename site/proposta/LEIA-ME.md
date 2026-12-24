@@ -24,4 +24,4 @@ Página nova, ainda não publicada. A atual, em `site/`, continua como está. Ab
 
 A parte `#baixar` mostra os instaladores que o fluxo `binarios.yml` põe no lançamento da `v1.0.0`. Enquanto a etiqueta não sai, os arquivos aparecem sem link e com o aviso de que a versão ainda não saiu. Quando o lançamento estiver no ar com os arquivos, troque `SAIU` para `true` em `baixar.js`. Para ver como fica antes disso, abra a página com `?saiu`.
 
-Os tamanhos são os da execução 51250855097. As telas do Windows vêm do teste do instalador, e as do Mac, de `docs/imagens`. As logos (`marcas/windows.svg`, `mac.svg` e `linux.svg`) são as do Simple Icons, sem mudança: a do Windows é da versão 11.15.0, a última que tinha a marca.
+Os tamanhos são os da execução 51250855097. As telas do Windows vêm do teste do instalador. As logos (`marcas/windows.svg`, `mac.svg` e `linux.svg`) são as do Simple Icons, sem mudança: a do Windows é da versão 11.15.0, a última que tinha a marca.
