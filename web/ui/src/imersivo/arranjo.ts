@@ -49,6 +49,8 @@ export interface Ator {
   camada: number;
   /** O texto cobre o traço que passa atrás dele. */
   tapa: number;
+  /** Um nome que pode ficar em mais de um lugar: do melhor para o pior. */
+  lugares?: [number, number, Ator['anc']][];
 }
 export type Atores = Map<string, Ator>;
 export interface Camera {
@@ -174,7 +176,7 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
         }
         for (let l = 0; l < linhas; l++) m.set(`num:0:${l}`, novo({ forma: 'texto', x: -lw / 2 - 34, y: cy(l), texto: String(l), tam: i?.valor === l ? 30 : 22, apagado: i?.valor === l ? 0 : 0.62 }));
         for (let c = 0; c < colunas; c++) m.set(`num:1:${c}`, novo({ forma: 'texto', x: cx(c), y: -lh / 2 - 40, texto: String(c), tam: j?.valor === c ? 30 : 22, apagado: j?.valor === c ? 0 : 0.62 }));
-        if (i) m.set(`indice:${i.nome}`, novo({ forma: 'texto', x: -lw / 2 - 84, y: cy(i.valor), texto: i.nome, tam: 32, peso: 700 }));
+        if (i) m.set(`indice:${i.nome}`, novo({ forma: 'texto', x: -lw / 2 - 62, y: cy(i.valor), anc: 'd', texto: i.nome, tam: 32, peso: 700 }));
         if (j) m.set(`indice:${j.nome}`, novo({ forma: 'texto', x: cx(j.valor), y: -lh / 2 - 90, texto: j.nome, tam: 32, peso: 700 }));
       }
       soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(n).x, caixa(n).y));
@@ -250,7 +252,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         j.forEach((a, i) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + f[i] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
       // o laço de fora: em que volta está
-      soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + k * 150, y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
+      soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + soltas(e).slice(0, k).reduce((s, q) => s + (q.nome.length + 3 + q.valor.texto!.length) * 28 * 0.6 + 34, 0), y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158);
       else saidaDoPrograma(m, e, 0, 142 + base, 'c', 1);
@@ -560,6 +562,79 @@ function arranjoDosAndares(estreita: boolean): Arranjo {
  * sozinhos têm a cena inteira para eles; todo o resto usa o cenário geral.
  */
 export function arranjar(passos: Passo[], vista: Vista): Arranjo {
+  const a = escolher(passos, vista);
+  const camera = a.camera.bind(a);
+  const vistas = new WeakMap<Estado, Camera>();
+  a.camera = (e) => {
+    let c = vistas.get(e);
+    if (!c) vistas.set(e, (c = abrirPara(camera(e), a.atores(e), vista)));
+    return c;
+  };
+  return a;
+}
+
+/** O espaço que uma peça ocupa em volta do centro dela: esquerda, direita, cima e baixo. */
+export function espacoDe(a: Ator): [number, number, number, number] {
+  if (a.forma !== 'texto') return [a.w / 2, a.w / 2, a.h / 2, a.h / 2 + a.esp * 0.3];
+  const w = a.texto.length * a.tam * (a.mono ? 0.6 : 0.54);
+  return [a.anc === 'e' ? 0 : a.anc === 'd' ? w : w / 2, a.anc === 'd' ? 0 : a.anc === 'e' ? w : w / 2, a.tam * 0.5, a.tam * 0.5];
+}
+
+/** Cada nome que tem escolha vai para o primeiro lugar em que não encosta em outro texto nem cobre uma peça. */
+export function acomodarNomes(m: Atores) {
+  const ocupado: [number, number, number, number][] = [];
+  const caixa = (a: Ator, mais = 0): [number, number, number, number] => {
+    const [e, d, t, b] = espacoDe(a);
+    const folga = mais + (a.tapa ? a.tam * 0.36 : 0);
+    return [a.x - e - folga, a.x + d + folga, a.y - t - folga / 2, a.y + b + folga / 2];
+  };
+  const soltos: Ator[] = [];
+  for (const a of m.values()) {
+    if (a.lugares) soltos.push(a);
+    else if (a.forma !== 'aresta' && a.forma !== 'chao' && a.forma !== 'moldura') ocupado.push(caixa(a));
+  }
+  // primeiro os nomes das variáveis, depois os das ligações
+  for (const a of soltos.sort((a, b) => b.peso - a.peso)) {
+    let melhor = Infinity;
+    let onde = a.lugares![0];
+    for (const l of a.lugares!) {
+      const [x0, x1, y0, y1] = caixa({ ...a, x: l[0], y: l[1], anc: l[2] }, 4);
+      const pior = ocupado.reduce((s, q) => s + Math.max(0, Math.min(x1, q[1]) - Math.max(x0, q[0])) * Math.max(0, Math.min(y1, q[3]) - Math.max(y0, q[2])), 0);
+      if (pior < melhor - 1) [melhor, onde] = [pior, l];
+      if (!pior) break;
+    }
+    [a.x, a.y, a.anc] = onde;
+    // o nome de uma ligação que não acha lugar livre sai; a seta continua
+    if (melhor > 12 && a.peso < 700) {
+      a.alfa = 0;
+      continue;
+    }
+    ocupado.push(caixa(a));
+  }
+}
+
+/** A câmera abre até caber tudo o que está na cena: nenhum nome fica cortado na beira da tela. */
+function abrirPara(c: Camera, m: Atores, vista: Vista): Camera {
+  if (c.passeia) return c;
+  const F = 1150;
+  const zoom = Math.min(vista.w / c.w, vista.h / c.h);
+  const [mx, my] = [(vista.w / zoom) / 2, (vista.h / zoom) / 2];
+  let [x0, x1, y0, y1] = [-mx, mx, -my, my];
+  for (const a of m.values()) {
+    if (a.forma === 'chao' || a.forma === 'aresta' || a.alfa < 0.05) continue;
+    const s = F / Math.max(120, F + a.z - c.z);
+    const [e, d, t, b] = espacoDe(a);
+    const folga = 12 / zoom;
+    x0 = Math.min(x0, (a.x - c.x - e) * s - folga);
+    x1 = Math.max(x1, (a.x - c.x + d) * s + folga);
+    y0 = Math.min(y0, (a.y - c.y - t) * s - 20 / zoom);
+    y1 = Math.max(y1, (a.y - c.y + b) * s + folga);
+  }
+  if (x0 === -mx && x1 === mx && y0 === -my && y1 === my) return c;
+  return { ...c, x: c.x + (x0 + x1) / 2, y: c.y + (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+}
+
+function escolher(passos: Passo[], vista: Vista): Arranjo {
   const { estreita } = vista;
   const estruturas = new Map<number, Desenho>();
   let objetos = false;
