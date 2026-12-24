@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 mod arvores;
 mod grafos;
 mod lineares;
+mod plano;
 mod tabelas;
 
 use arvores::*;
@@ -15,8 +16,8 @@ use grafos::*;
 use lineares::*;
 use tabelas::*;
 
-use super::disposicao::{camadas, circulo, dispor_arvore};
-use super::{cor, Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, Passeio, Usado};
+use super::disposicao::dispor_arvore;
+use super::{cor, Aresta, Arvore, Balde, CorNo, Corpo, Desenho, Elemento, Passeio, Usado};
 
 // Cores do SVG solto (arquivo, `desenhar(v, formato: "svg")`), as do tema
 // claro. Cada peça leva também uma classe (`d-caixa`, `d-ativo`...): no editor
@@ -384,30 +385,19 @@ pub fn montar(d: &Desenho) -> Cena {
             let chaves = chaves_de("hv", itens);
             vetor(&mut m, x, y + h + 24.0, itens, &chaves, true, "hv");
         }
-        Corpo::Hash(baldes) => hash(&mut m, x, y, baldes),
+        Corpo::Hash(bs) => hash(&mut m, x, y, bs),
+        Corpo::Baldes {
+            baldes: bs,
+            encadeada,
+            de_nos,
+            fora,
+        } => baldes(&mut m, x, y, bs, (*encadeada, *de_nos), *fora),
         Corpo::Grafo {
             vertices,
             arestas,
             dirigido,
         } => grafo(&mut m, x, y, vertices, arestas, *dirigido),
-        Corpo::UniaoBusca { pai, itens } => {
-            // Cada item tem seu lugar fixo: a chave é o índice.
-            let chaves: Vec<String> = (0..pai.len()).map(|i| format!("u{i}")).collect();
-            let h = arvore(&mut m, x, y, &Arvore::de_pais(pai, itens), &chaves, "vazio");
-            let valores: Vec<Elemento> = pai
-                .iter()
-                .zip(itens)
-                .map(|(p, e)| Elemento {
-                    texto: p.to_string(),
-                    marcas: e.marcas.clone(),
-                    ..Default::default()
-                })
-                .collect();
-            m.k("rotulo-pai")
-                .texto(x, y + h + 30.0, "pai", "start", true);
-            let chaves: Vec<String> = (0..valores.len()).map(|i| format!("up{i}")).collect();
-            vetor(&mut m, x, y + h + 38.0, &valores, &chaves, true, "up");
-        }
+        Corpo::UniaoBusca { pai, itens } => floresta(&mut m, x, y, pai, itens),
         Corpo::Matriz(linhas) => matriz(&mut m, x, y, linhas),
         Corpo::Tabela(pares) => tabela(&mut m, x, y, pares),
     }
@@ -883,15 +873,16 @@ mod testes {
             arestas: a,
             dirigido: true,
         }));
-        let ys: Vec<f64> = c
+        // da esquerda para a direita, na ordem das ligações
+        let xs: Vec<f64> = c
             .pecas
             .iter()
             .filter_map(|p| match p {
-                Peca::Circulo { cy, .. } => Some(*cy),
+                Peca::Circulo { cx, .. } => Some(*cx),
                 _ => None,
             })
             .collect();
-        assert!(ys[1] > ys[0]);
+        assert!(xs[1] > xs[0]);
         assert!(c.em_svg().contains("marker-end"));
     }
 

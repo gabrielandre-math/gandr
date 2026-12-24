@@ -83,14 +83,14 @@ function corpo(p: Peca, marca: Marca) {
       return (
         <>
           <rect width={w} height={h} rx={4} className="d-etiqueta" />
-          <text x={w / 2} y={h / 2 + 4} textAnchor="middle" className="d-texto d-pequeno">{p.texto}</text>
+          <text x={w / 2} y={h / 2 + 4} textAnchor="middle" className={`d-texto d-pequeno d-peso${marca}`}>{p.texto}</text>
         </>
       );
     }
     if (p.papel === 'ponteiro') {
       return (
         <>
-          <rect width={w} height={h} rx={7} className="d-caixa" />
+          <rect width={w} height={h} rx={7} className={`d-caixa${marca}`} />
           <circle cx={w / 2} cy={h / 2} r={3} className="d-ponto" />
         </>
       );
@@ -126,9 +126,11 @@ function lugar(p: Peca) {
   return { x: arred(p.x), y: arred(p.y) };
 }
 
-export function CenaAnimada({ cena, titulo, antes, deNos = false }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string; antes?: CenaDoPasso | null; deNos?: boolean }) {
+export function CenaAnimada({ cena, titulo, antes, deNos = false, ligasNovas = false }: { cena: { largura?: number; altura?: number; pecas?: Peca[] }; titulo: string; antes?: CenaDoPasso | null; deNos?: boolean; ligasNovas?: boolean }) {
   const reduzido = useMovimentoReduzido();
   const { novas, mudaram } = useMemo(() => mudancasDaCena(cena, antes, deNos), [cena, antes, deNos]);
+  // num grafo, a ligação que não havia no passo anterior também é uma novidade
+  const ligasDeAntes = useMemo(() => (ligasNovas && antes ? new Set((antes.pecas || []).filter((p) => p.tipo === 'linha').map((p) => p.chave)) : null), [antes, ligasNovas]);
   const w = arred(cena.largura);
   const h = arred(cena.altura);
   const mola = reduzido ? { duration: 0 } : { type: 'spring' as const, stiffness: 260, damping: 30 };
@@ -143,7 +145,7 @@ export function CenaAnimada({ cena, titulo, antes, deNos = false }: { cena: { la
           if (p.tipo === 'linha') {
             const destaque = cor(p.destaque);
             const d = caminho(p.pontos);
-            const uso = p.uso ? ` d-${p.uso}` : '';
+            const uso = ligasDeAntes && !ligasDeAntes.has(chave) ? ' d-escrita' : p.uso ? ` d-${p.uso}` : '';
             const movimento = { exit: { opacity: 0, transition: suave }, transition: { d: mola, opacity: suave } };
             const pontas = [p.seta && ponta(p.pontos), p.setaInicio && ponta([...(p.pontos || [])].reverse())];
             return (

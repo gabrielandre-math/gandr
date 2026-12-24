@@ -88,6 +88,13 @@ pub fn desenhar(d: &Desenho) -> String {
             }
         }
         Corpo::Hash(baldes) => hash(baldes),
+        Corpo::Baldes { baldes, .. } => {
+            let pares: Vec<_> = baldes
+                .iter()
+                .map(|b| (b.indice.clone(), b.entradas.clone()))
+                .collect();
+            hash(&pares)
+        }
         Corpo::Grafo {
             vertices,
             arestas,

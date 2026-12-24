@@ -335,10 +335,15 @@ impl Vm {
     /// O inteiro que a variável `nome` da função que está rodando (ou a
     /// global) guarda agora; `None` se ela não existe neste ponto.
     pub fn inteiro_de(&self, nome: &str) -> Option<i64> {
-        let ler = |v: &Valor| match desembrulhar(v) {
+        match self.valor_de(nome)? {
             Valor::Inteiro(n) => Some(n),
             _ => None,
-        };
+        }
+    }
+
+    /// O valor da variável `nome` da função que está rodando (ou da global)
+    /// neste ponto.
+    pub fn valor_de(&self, nome: &str) -> Option<Valor> {
         let q = self.quadros.last()?;
         let p = &q.closure.proto;
         let pos = q.ip as u32;
@@ -347,12 +352,12 @@ impl Vm {
             &***n == nome && ini != u32::MAX && pos >= ini && pos < fim
         });
         if let Some((slot, _)) = local {
-            return ler(self.pilha.get(q.base + slot)?);
+            return Some(desembrulhar(self.pilha.get(q.base + slot)?));
         }
         let g = self
             .nomes_globais
             .iter()
             .position(|n| n.as_deref() == Some(nome))?;
-        ler(self.globais.get(g)?)
+        Some(desembrulhar(self.globais.get(g)?))
     }
 }
