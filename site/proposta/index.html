@@ -99,11 +99,8 @@
       <div class="assiste-fala"><p class="assiste-linha"></p><p class="assiste-frase"></p></div>
     </div>
 
-    <p class="legenda" data-legenda="prova">Primeiro você aprende a resolver o problema, em português. A sintaxe de Java, C# ou Python fica pra depois.</p>
-    <div class="legenda legenda-ganho" data-legenda="ganho">
-      <p><b>Quem estuda</b> tem um livro de 29 capítulos e 123 exercícios, com correção na hora.</p>
-      <p><b>Quem dá aula</b> corrige a turma toda com um comando e aproveita os programas que já tem do VisuAlg e do Portugol Studio.</p>
-    </div>
+    <p class="legenda" data-legenda="prova">Primeiro você aprende a resolver o problema, em português.</p>
+    <p class="legenda" data-legenda="depois">A sintaxe de Java, C# ou Python fica pra depois.</p>
 
     <div class="legenda legenda-chamada" data-legenda="assistir">
       <p>Escreveu o código e não entendeu o que ele faz?</p>
@@ -243,6 +240,19 @@
   </div>
 </section>
 
+<!-- A plataforma do professor, gravada com a turma de demonstração. A cor da cena é a cor da turma -->
+<section class="cena" id="turma" data-tom="noite" data-tempo="7" style="--telas: 6.2">
+  <div class="quadra">
+    <div class="falas falas-uso">
+      <h2 class="fala" data-fala="turma0">Quem dá aula vê a turma toda numa tela: as&nbsp;notas, quem não entregou e quem está com erro.</h2>
+      <h2 class="fala" data-fala="turma1">O Gandr roda os testes e dá a nota. O professor confere, escreve um retorno e passa para o próximo aluno.</h2>
+      <h2 class="fala" data-fala="turma2">Dá pra pôr a logo da escola, a cor e a capa. É&nbsp;assim que o aluno vê a turma quando entra.</h2>
+    </div>
+    <div class="mundo"><canvas id="mesa" role="img" aria-label="A plataforma de turmas do Gandr em uso: a visão geral de uma turma de 16 alunos, a correção de quatro provas em seguida, com nota e retorno, e a troca da cor e da capa da turma."></canvas></div>
+    <img class="uso-parada" alt="" data-src="turma/d-v00.webp" width="2880" height="1800" />
+  </div>
+</section>
+
 <!-- Tempo -->
 <section class="cena" id="tempo" data-tom="noite" data-tempo="3.4" style="--telas: 2.7">
   <div class="quadra">
@@ -279,7 +289,7 @@
   <div class="quem-lado">
     <h2>Se você estuda</h2>
     <ul>
-      <li><a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">O livro</a> começa no <code>escreva</code> e vai até grafos.</li>
+      <li><a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/livro/LEIA-ME.md">O livro</a> tem 29 capítulos, do <code>escreva</code> até grafos, e 123 exercícios com correção na hora.</li>
       <li>Todo erro, aviso ou dica tem um código, e os 212 têm explicação.</li>
       <li>O código do Gandr é aberto e está no GitHub.</li>
     </ul>
@@ -288,8 +298,8 @@
     <h2>Se você dá aula</h2>
     <ul>
       <li>Com <code>#nivel algoritmos1</code> no começo do arquivo, o Gandr só aceita o que é dessa matéria.</li>
-      <li><code>gandr corrigir</code> dá a nota de cada aluno e gera um relatório pra cada um.</li>
-      <li>Com o <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/turmas.md">servidor de turmas</a> instalado, você vê em que exercício a turma trava.</li>
+      <li>A <a href="https://github.com/gabrielandre-math/gandr/blob/main/docs/turmas.md">plataforma de turmas</a> roda num computador da escola, e as notas ficam nele. O aluno só precisa do navegador.</li>
+      <li>Dá pra aproveitar os programas que você já tem do VisuAlg e do Portugol Studio.</li>
     </ul>
   </div>
 </section>
@@ -412,6 +422,7 @@
 <script src="programas.js"></script>
 <script src="dados.js"></script>
 <script src="uso.js"></script>
+<script src="turma.js"></script>
 <script src="ponto.js"></script>
 <script src="exemplos.js"></script>
 <script src="baixar.js"></script>

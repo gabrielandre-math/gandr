@@ -533,8 +533,8 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   mover(tl, bola, 0.05, 0, { o: 0 });
   Object.assign($('.heroi'), { ini: { o: 1, y: 0 }, unidade: 'px', some: true });
   mover(tl, $('.heroi'), 0.1, 0.3, { o: 0, y: calmo ? 0 : -30 }, null, 'entra');
-  falar(tl, leg('prova'), 0.4, 1.3);
-  falar(tl, leg('ganho'), 1.25, 2.4);
+  falar(tl, leg('prova'), 0.4, 1.45);
+  falar(tl, leg('depois'), 1.4, 2.4);
   tl.to(est, { cam: 1, duration: 1.1, ease: 'sine.inOut' }, 2.1);
   tl.to(est, { sobe: 1, duration: 0.85, ease: 'sine.inOut' }, 3.45);
   tl.to(est, { cam: REPOUSO, duration: 0.95, ease: 'sine.inOut' }, 3.5);
@@ -1005,6 +1005,103 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const p = USO[tipo || 'd'].quadros[atual()], r = cv.getBoundingClientRect(), k = r.width / USO[tipo || 'd'].L[0];
     if (!p || p.length < 3) return null;
     return { x: r.left + (p[4] <= 3 ? p[1] + 11 : p[1] - 9) * k, y: r.top + p[2] * k, d: estreita() ? 9 : 13, cor: VERDE_ESCURO };
+  };
+}
+
+/* ===================================================== a mesa do professor */
+{
+  /* Gravado na plataforma de turmas, com a turma de demonstração. A câmera anda dentro da foto: cada quadro diz que parte
+     dela aparece, e quando a professora troca a cor da turma o fundo da cena troca junto. */
+  const sec = $('#turma'), cv = $('#mesa'), ct = cv.getContext('2d'), quadra = $('.quadra', sec);
+  let tipo = '', D = null, fotos = {}, horas = [], sujo = true;
+  // quanto da rolagem cada quadro ocupa: digitar é rápido, ler e trocar de tela pede mais tempo
+  const PESO = { v: 1.25, c: 0.95, k: 0.62, e: 1.5 }, ATOS = { v: [0, 1.75], c: [1.75, 4.15], k: [4.15, 5.35], e: [5.35, 6] };
+  // o canvas tem o tamanho exato em que aparece, para a letra miúda da foto não serrilhar
+  function medir() {
+    const w = Math.round(cv.clientWidth * Math.min(3, devicePixelRatio || 1)), h = Math.round((w * cv.clientHeight) / cv.clientWidth);
+    if (w && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; ct.imageSmoothingQuality = 'high'; sujo = true; }
+  }
+  function preparar() {
+    const novo = estreita() ? 'c' : 'd';
+    medir();
+    if (novo === tipo) return pintar();
+    tipo = novo; D = TURMA[tipo]; sujo = true; pintada = antes = null;
+    fotos = Object.fromEntries(Object.keys(D.fotos).map((n) => [n, Object.assign(new Image(), { onload: () => { sujo = true; pintar(); }, src: `turma/${tipo}-${n}.webp` })]));
+    marcar();
+  }
+  function marcar() {
+    const q = TURMA[tipo || 'd'].quadros, digita = (i) => (q[i][0][0] === 'c' && q[i - 1]?.[0][0] === 'c' && q[i][1] && q[i - 1][1] && Math.abs(q[i][1][1] - q[i - 1][1][1]) < 6 && q[i][1][2] === q[i - 1][1][2] ? 0.42 : 1);
+    horas = [];
+    for (const a in ATOS) {
+      const dele = q.map((x, i) => [x, i]).filter(([x]) => x[0][0] === a), pesos = dele.map(([, i]) => PESO[a] * digita(i)), soma = pesos.reduce((s, p) => s + p, 0);
+      let t = ATOS[a][0];
+      dele.forEach(([, i], n) => { horas[i] = t; t += (pesos[n] / soma) * (ATOS[a][1] - ATOS[a][0]); });
+    }
+  }
+  marcar();
+  const qual = (t) => Math.max(0, horas.findLastIndex((h) => t >= h));
+  // a parte da foto que aparece, sempre com a proporção da janela da cena
+  const parte = (i) => { const d = TURMA[tipo || 'd'], [W, A] = d.L, r = d.quadros[i][2]; return r ? [r[0], r[1], r[2], (r[2] * cv.height) / cv.width] : [0, 0, W, Math.min(A, (W * cv.height) / cv.width)]; };
+  function vista(t) {
+    const i = qual(t), b = parte(i);
+    if (!i) return b;
+    const a = parte(i - 1), dura = Math.min(0.3, ((horas[i + 1] ?? tl.duration()) - horas[i]) * 0.8), p = calmo ? 1 : suave(0, dura, t - horas[i]);
+    return a.map((v, n) => entre(v, b[n], p));
+  }
+  const pronta = (n) => { const base = D.fotos[n][0]; return fotos[n]?.naturalWidth && (!base || fotos[base]?.naturalWidth); };
+  // reduzir a foto a menos da metade de uma vez serrilha o texto: nesse caso ela passa antes por uma cópia com metade do tamanho
+  const metades = new Map();
+  function metade(img) {
+    let m = metades.get(img);
+    if (!m) {
+      m = Object.assign(document.createElement('canvas'), { width: Math.ceil(img.naturalWidth / 2), height: Math.ceil(img.naturalHeight / 2) });
+      const c = m.getContext('2d');
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(img, 0, 0, img.naturalWidth / 2, img.naturalHeight / 2);
+    }
+    metades.delete(img); metades.set(img, m);
+    if (metades.size > 6) metades.delete(metades.keys().next().value);
+    return m;
+  }
+  function foto(n, [x, y, w, h], alfa) {
+    const kx = cv.width / w, ky = cv.height / h, base = D.fotos[n][0];
+    ct.globalAlpha = alfa;
+    const por = (img, dx, dy) => { const f = kx < 1.2 ? metade(img) : img, [lw, lh] = f === img ? [img.naturalWidth / 2, img.naturalHeight / 2] : [f.width, f.height]; ct.drawImage(f, (dx - x) * kx, (dy - y) * ky, lw * kx, lh * ky); };
+    por(fotos[base ?? n], 0, 0);
+    if (base) por(fotos[n], D.fotos[n][1], D.fotos[n][2]);
+    ct.globalAlpha = 1;
+  }
+  let ult = '', pintada = null, antes = null, trocou = 0;
+  function pintar() {
+    if (!D) return;
+    const t = tl.time(), i = qual(t), v = vista(t);
+    let k = i;
+    while (k > 0 && !pronta(D.quadros[k][0])) k--; // enquanto uma foto não chega, fica a anterior
+    const n = D.quadros[k][0];
+    if (!pronta(n)) return;
+    // a troca de foto leva um quinto de segundo no relógio, e não na rolagem: quem para no meio não vê duas fotos misturadas
+    if (n !== pintada) { antes = calmo || !pintada ? null : pintada; pintada = n; trocou = performance.now(); }
+    const p = antes ? Math.min(1, (performance.now() - trocou) / 200) : 1, chave = [n, p, ...v].join();
+    if (chave !== ult || sujo) {
+      if (p < 1) foto(antes, v, 1);
+      foto(n, v, p);
+      ult = chave; sujo = false;
+      if (p >= 1) antes = null;
+    }
+    quadra.style.setProperty('--turma', D.quadros[i][3] ? `color-mix(in srgb, ${D.quadros[i][3]} 62%, #0c0c0b)` : '#0c0c0b');
+  }
+  new IntersectionObserver((es, eu) => { if (es.some((e) => e.isIntersecting)) { preparar(); eu.disconnect(); ScrollTrigger.addEventListener('refresh', preparar); } }, { rootMargin: '350% 0px' }).observe(sec);
+  const tl = linhaDoTempo(sec, pintar), f = (n) => $(`[data-fala="${n}"]`, sec);
+  falar(tl, f('turma0'), null, ATOS.c[0]);
+  falar(tl, f('turma1'), ATOS.c[0], ATOS.k[0]);
+  falar(tl, f('turma2'), ATOS.k[0]);
+  gsap.ticker.add(() => { if (antes) pintar(); });
+  alvos.turma = () => {
+    const t = tl.time(), a = TURMA[tipo || 'd'].quadros[qual(t)][1];
+    if (!a || !D) return null;
+    const r = cv.getBoundingClientRect(), [x, y, w, h] = vista(t), px = r.left + ((a[0] - x) / w) * r.width - (estreita() ? 4 : 6), py = r.top + ((a[1] + a[3] / 2 - y) / h) * r.height;
+    if (px < r.left - 10 || px > r.right || py < r.top || py > r.bottom) return null;
+    return { x: px, y: py, d: estreita() ? 9 : 13, cor: VERDE_ESCURO };
   };
 }
 
