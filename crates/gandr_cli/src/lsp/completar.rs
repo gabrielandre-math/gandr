@@ -485,8 +485,9 @@ pub fn pelo_tipo(itens: &mut [Json], esperado: Option<&str>) {
 
 // ----- programa pela metade ----------------------------------------------------------------
 
-/// Acima disto o texto não é analisado de novo só para completar.
-const TEXTO_GRANDE: usize = 150_000;
+/// Acima disto (umas 2.500 linhas) o texto não é analisado de novo só para completar: a
+/// resposta demoraria mais do que a próxima tecla.
+const TEXTO_GRANDE: usize = 60_000;
 
 /// Nome de mentira posto no lugar da palavra: a expressão pela metade vira uma inteira.
 const NOME_DE_MENTIRA: &str = "__completar";
