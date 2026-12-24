@@ -4,7 +4,7 @@
 // as peças no lugar; vetor, tupla, conjunto e dicionário são casas; e os
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
-import { aMaisNaFaixa, acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { aMaisNaFaixa, saidaNoEspaco, acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 import { resumo } from '../paineis/usosDaGrade';
@@ -1173,25 +1173,35 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         }
     // sem variável nem estrutura, o que aparece é a saída
     if (!m.size) {
-      const ls = e.saida.trimEnd().split('\n').slice(-6);
-      if (ls.join('')) {
-        ls.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: 0, y: (i - (ls.length - 1) / 2) * 50, texto: cortar(l, estreita ? 30 : 60), tam: 34, peso: 500 })));
-        nota(m, 'saida', 'a saída do programa', 0, (-(ls.length - 1) / 2) * 50 - 58);
-      } else nota(m, 'saida', 'nenhuma variável por enquanto', 0, 0);
+      const s = saidaNoEspaco(e.saida, estreita ? 370 : 900, estreita ? 480 : 340, estreita ? 28 : 34);
+      if (s.linhas.length) {
+        s.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -s.larg / 2, y: (i - (s.linhas.length - 1) / 2) * s.salto, anc: 'e', texto: l, tam: s.tam, peso: 500 })));
+        nota(m, 'saida', s.titulo, 0, (-(s.linhas.length - 1) / 2) * s.salto - 58);
+      } else nota(m, 'saida', variaveisDe(e.passo).length ? 'nada escrito por enquanto' : 'nenhuma variável por enquanto', 0, 0);
     } else if (e.fim) {
       // no fim, o que o programa escreveu
-      const ls = e.saida.trimEnd().split('\n').filter(Boolean);
-      const cabem = ls.slice(-3);
-      cabem.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: 0, y: -melhor.H / 2 - 34 - (cabem.length - i) * 40, texto: cortar(l, estreita ? 34 : 70), tam: 28, peso: 500 })));
-      if (cabem.length) nota(m, 'saida', ls.length > 3 ? `as últimas linhas da saída, de ${num(ls.length)}` : 'a saída do programa', 0, -melhor.H / 2 - 38 - (cabem.length + 1) * 40);
+      const s = saidaDoFim(e, melhor.W, melhor.H);
+      const n = s.linhas.length;
+      s.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -s.larg / 2, y: -melhor.H / 2 - 34 - (n - i) * s.salto, anc: 'e', texto: l, tam: s.tam, peso: 500 })));
+      if (n) nota(m, 'saida', s.titulo, 0, -melhor.H / 2 - 38 - (n + 1) * s.salto);
     }
     acomodarNomes(m);
     guardados.set(e, (g = { m, w: melhor.W, h: melhor.H, blocos: lugares }));
     return g;
   };
   /** O alto que fica livre: para a conta e, no fim, para as linhas da saída. */
+  /** A saída no fim: o alto que sobra na tela depois de a cena ocupar a largura, com lugar para pelo menos quatro linhas. */
+  const saidaDoFim = (e: Estado, w: number, h: number) => {
+    const larg = Math.max(w + (estreita ? 36 : 110), estreita ? 400 : 700);
+    const sobra = (vista.h * larg) / vista.w - h - 150;
+    return saidaNoEspaco(e.saida, larg - 30, Math.max(estreita ? 200 : 162, Math.min(estreita ? 560 : 400, sobra)));
+  };
   const daFaixa = (e: Estado) => MESA + aMaisNaFaixa(e, estreita);
-  const alto = (e: Estado) => (e.fim ? Math.max(MESA, 90 + Math.min(4, e.saida.trimEnd().split('\n').filter(Boolean).length + 1) * 40) : daFaixa(e));
+  const alto = (e: Estado, w: number, h: number) => {
+    if (!e.fim) return daFaixa(e);
+    const s = saidaDoFim(e, w, h);
+    return Math.max(MESA, 90 + (s.linhas.length + 1) * s.salto);
+  };
   const focoDe = (e: Estado) => {
     const { m } = montar(e);
     for (const k of e.foco) {
@@ -1207,8 +1217,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     atores: (e) => montar(e).m,
     camera(e): Camera {
       const g = montar(e);
-      const [w, h] = [Math.max(g.w + (estreita ? 36 : 110), estreita ? 400 : 700), Math.max(g.h + alto(e) + 16, estreita ? 520 : 430)];
-      const y = -alto(e) / 2;
+      const [w, h] = [Math.max(g.w + (estreita ? 36 : 110), estreita ? 400 : 700), Math.max(g.h + alto(e, g.w, g.h) + 16, estreita ? 520 : 430)];
+      const y = -alto(e, g.w, g.h) / 2;
       const zoom = Math.min(vista.w / w, vista.h / h);
       const legivel = estreita ? 0.38 : 0.44;
       // sem nada em uso numa cena grande, a câmera mostra o começo dela

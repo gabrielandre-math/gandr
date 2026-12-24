@@ -158,12 +158,14 @@ pub(crate) fn ler(p: &Projeto, trecho: Span, m: &Montagem, depois: Option<Span>)
                 let Some(olhado) = leitor.operando(valor) else {
                     return;
                 };
-                let dentro = |s: Span| {
-                    depois.is_some_and(|d| d.inicio >= s.inicio && d.fim <= s.fim)
-                };
+                let dentro =
+                    |s: Span| depois.is_some_and(|d| d.inicio >= s.inicio && d.fim <= s.fim);
                 let caso = casos.iter().find(|c| dentro(c.corpo.span));
                 let nome = caso.map_or_else(String::new, |c| {
-                    let ate = c.guarda.as_ref().map_or(c.corpo.span.inicio, |g| g.span.fim);
+                    let ate = c
+                        .guarda
+                        .as_ref()
+                        .map_or(c.corpo.span.inicio, |g| g.span.fim);
                     let t = m.codigo(Span {
                         inicio: c.span.inicio,
                         fim: ate,
@@ -453,7 +455,10 @@ fn pergunta_json(p: &Pergunta) -> Json {
         Dito::Chama { dono, nome, args } => Json::objeto()
             .com("dono", dono.clone())
             .com("chama", nome.as_str())
-            .com("args", Json::Lista(args.iter().map(operando_json).collect())),
+            .com(
+                "args",
+                Json::Lista(args.iter().map(operando_json).collect()),
+            ),
     };
     if let Some(x) = p.junta {
         j.inserir("junta", x);

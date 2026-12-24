@@ -718,9 +718,8 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
                 let m = crate::partes::montagem(&self.projeto, trecho, &t.linha.valores)?;
                 let depois = self.marcos.get(t.em).map(|m| m.trecho);
                 let leitura = leitura::ler(&self.projeto, trecho, &m, depois);
-                let nada = m.partes.is_empty()
-                    && leitura.perguntas.is_empty()
-                    && leitura.caso.is_none();
+                let nada =
+                    m.partes.is_empty() && leitura.perguntas.is_empty() && leitura.caso.is_none();
                 (!nada).then_some(ContaFeita {
                     passo: t.em,
                     comecou: t.linha.passo,

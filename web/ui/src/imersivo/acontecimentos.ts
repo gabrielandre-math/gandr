@@ -57,8 +57,8 @@ export interface Estado {
   foco: string[];
   /** O programa terminou. */
   fim?: boolean;
-  /** Quantas linhas tem a maior faixa de conta da execução: a cena guarda esse lugar no alto. */
-  placa?: number;
+  /** Quantas linhas tem a maior faixa de conta da execução, no computador e no telefone: a cena guarda esse lugar no alto. */
+  placa?: [number, number];
 }
 
 export interface Pergunta {
@@ -127,7 +127,7 @@ const limpar = (t: string) => dito(t).replace(/`([^`])`/g, '"$1"');
 /** Um objeto sem nenhum texto que diga qual é se apresenta pelos valores: `Ponto(2, 3)`. */
 const pelosCampos = (id: number, p: Passo): string | null => {
   const c = p.montao[String(id)];
-  const simples = Object.values(c?.campos ?? {}).filter((v) => !ehRef(v) && v.tipo !== 'nulo').slice(0, 3);
+  const simples = Object.values(c?.campos ?? {}).filter((v) => !ehRef(v) && v.tipo !== 'nulo' && !/^(verdadeiro|falso)$/.test(v.texto ?? '')).slice(0, 3);
   return c?.classe && simples.length ? `${c.classe}(${simples.map((v) => cortar(v.texto!, 12)).join(', ')})` : null;
 };
 /** Um valor dito por inteiro: `3`, `No 9`, `Ponto(2, 3)`. */
@@ -430,7 +430,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   };
   /** As perguntas de uma condição, como a execução respondeu. Falso quando a linha não perguntou nada. */
   const perguntar = (k: number, c: Conta, p: Passo, para: Estado, extra: Partial<Acontecimento> = {}): boolean => {
-    const q = perguntado(c, (t) => origem(t, p, c.partes, pecas), (n) => n.includes('.') || ehRef(variavel(p, n)));
+    const q = perguntado(c, (t) => origem(t, p, c.partes, pecas), (n) => (n.includes('.') || ehRef(variavel(p, n)) ? null : (variavel(p, n)?.texto ?? null)));
     if (!q) return false;
     const certa = q.sim ? 0 : 1;
     const f = c.perguntas!.length === 1 && c.perguntas![0].op && !q.composta ? contaDe(c, p, pecas) : null;
@@ -912,8 +912,14 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     por(Math.max(0, u - 1), 'fim', em(u, { fim: true, saida: r.saida }), 1800, [`Fim do programa. `, contas.length ? `${contas.length === 1 && contas[0].startsWith('1 ') ? 'Foi' : 'Foram'} ${lista(contas)}.` : ''], { marco: 'fim', linha: 0, trecho: [0, 0] });
   }
   // o lugar que a maior faixa pede fica guardado do começo ao fim: a cena não pula quando ela aparece
-  const placa = saida.reduce((m, e) => Math.max(m, Math.min(4, (e.linhas ?? []).reduce((n, x) => n + (x.bits ? 3 : 1), 0))), 1);
-  if (placa > 1) for (const e of saida) [e.de.placa, e.para.placa] = [placa, placa];
+  // (no computador, duas perguntas ficam lado a lado; as casas de bits, sempre uma embaixo da outra)
+  const placa: [number, number] = [1, 1];
+  for (const { linhas } of saida) {
+    if (!linhas) continue;
+    const n = linhas.reduce((t, x) => t + (x.bits ? 3 : 1), 0);
+    [placa[0], placa[1]] = [Math.max(placa[0], Math.min(4, n > linhas.length ? n : Math.ceil(n / 2))), Math.max(placa[1], Math.min(4, n))];
+  }
+  if (placa[1] > 1) for (const e of saida) [e.de.placa, e.para.placa] = [placa, placa];
   if (!saida.length) por(u, 'guarda', em(u), 1200, [ps[u].explicacao ? `${maiuscula(ps[u].explicacao)}.` : 'O programa está aqui.', '']);
   return saida;
 }
@@ -931,6 +937,8 @@ function dizer(d: Desenho, p: Passo): string {
     const numeros = o?.itens?.every((x) => x.tipo === 'inteiro' || x.tipo === 'real');
     // poucos valores: dizer quais é melhor do que dizer quantos
     const quais = (o?.itens ?? []).map((x) => falar(x, p));
+    if (n > 2 && quais.every((x) => x === quais[0])) return `guarda ${cortar(quais[0], 30)} em todas as ${n.toLocaleString('pt-BR')} posições.`;
+    if (n === 1 && quais[0].length <= 44) return `guarda ${quais[0]}.`;
     if (n > 1 && n <= 5 && quais.join(', ').length <= 44) return `guarda ${lista(quais)}.`;
     return n ? `guarda ${n.toLocaleString('pt-BR')} ${n === 1 ? 'valor' : numeros ? 'números' : 'valores'}${n > 1 ? ', um em cada posição' : ''}.` : 'é um vetor vazio.';
   }

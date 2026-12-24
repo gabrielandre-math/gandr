@@ -172,3 +172,125 @@ fn a_pilha_vai_pela_diferenca() {
     }
     viagem_fechar();
 }
+
+/// As contas de um programa, na ordem em que as linhas terminaram.
+fn contas_de(codigo: &str) -> Vec<Json> {
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(0, numero(&r, "total"));
+    let mut v: Vec<Json> = lista(&j, "passos")
+        .iter()
+        .flat_map(|p| lista(p, "contas"))
+        .collect();
+    v.extend(lista(&j, "fim"));
+    viagem_fechar();
+    v
+}
+fn texto(j: &Json, campo: &str) -> String {
+    let t = j.obter(campo).and_then(Json::texto);
+    t.unwrap_or("-").to_string()
+}
+fn valor(j: &Json, campo: &str) -> String {
+    j.obter(campo).map_or("-".into(), |x| {
+        format!("{}={}", texto(x, "texto"), texto(x, "valor"))
+    })
+}
+/// `e nao dono.nome(x=3) sim`, `a=1 < b=2 sim`, `ja[i]=falso (ja[2]) nao`.
+fn perguntas(c: &Json) -> Vec<String> {
+    let uma = |q: &Json| {
+        let ligado = |campo: &str| q.obter(campo).and_then(Json::logico) == Some(true);
+        let junta = q.obter("junta").and_then(Json::texto).unwrap_or("");
+        let nega = if ligado("nega") { "nao " } else { "" };
+        let corpo = if q.obter("op").is_some() {
+            format!("{} {} {}", valor(q, "esq"), texto(q, "op"), valor(q, "dir"))
+        } else if let Some(v) = q.obter("vale") {
+            format!("{} ({})", valor(q, "vale"), texto(v, "com"))
+        } else {
+            let args = lista(q, "args");
+            let args = args
+                .iter()
+                .map(|a| format!("{}={}", texto(a, "texto"), texto(a, "valor")));
+            let args = args.collect::<Vec<_>>().join(", ");
+            format!("{}.{}({args})", texto(q, "dono"), texto(q, "chama"))
+        };
+        let sim = if ligado("sim") { "sim" } else { "nao" };
+        format!("{junta} {nega}{corpo} {sim}").trim().to_string()
+    };
+    lista(c, "perguntas").iter().map(uma).collect()
+}
+
+#[test]
+fn a_condicao_vem_pergunta_por_pergunta_so_ate_onde_o_programa_olhou() {
+    let v = contas_de(
+        "var ovos = [3, 9];
+var frito = [verdadeiro, falso];
+var k = 1;
+se k < 0 e ovos[k] > 2 { escreva(1); }
+se nao frito[k] e (k == 5 ou ovos[k] > ovos[0]) { escreva(2); } senao { escreva(3); }
+se nao ovos.contem(k + 1) { escreva(4); }
+se 0 <= k < 2 { escreva(5); }
+",
+    );
+    let da = |l: usize| {
+        let c = v.iter().find(|c| numero(c, "linha") == l);
+        c.unwrap_or_else(|| panic!("a linha {l}"))
+    };
+    // o lado que o `e` pulou não vem, nem entra na contagem
+    assert_eq!(perguntas(da(4)), ["k=1 < 0=0 nao"]);
+    assert_eq!(numero(da(4), "comparacoes"), 1);
+    assert_eq!(da(4).obter("pulou").and_then(Json::logico), Some(true));
+    assert_eq!(
+        perguntas(da(5)),
+        [
+            "nao frito[k]=falso (frito[1]) nao",
+            "e k=1 == 5=5 nao",
+            "ou ovos[k]=9 > ovos[0]=3 sim"
+        ]
+    );
+    assert_eq!(numero(da(5), "comparacoes"), 2);
+    assert_eq!(da(5).obter("vale").and_then(Json::logico), Some(true));
+    assert_eq!(da(5).obter("senao").and_then(Json::logico), Some(true));
+    assert_eq!(perguntas(da(6)), ["nao ovos.contem(k + 1=2) nao"]);
+    assert_eq!(
+        perguntas(da(7)),
+        ["0=0 <= k=1 sim", "e k=1 < 2=2 sim"],
+        "uma comparação em cadeia são duas"
+    );
+}
+
+#[test]
+fn o_fim_do_laco_o_escolha_e_as_contas_de_dentro_tambem_vem() {
+    let v = contas_de(
+        "funcao dobro(n: inteiro): inteiro { retorna n * 2; }
+var agua = 0;
+repita { agua += 3; } ate agua >= 5;
+fazer { agua--; } enquanto agua > 5;
+escolha agua {
+    caso 1, 2: escreva(\"pouca\");
+    caso 5: escreva(\"cheio\");
+    padrao: escreva(\"outra\");
+}
+var copos: inteiro[] = [];
+copos.adicionar(dobro(agua) + (agua & 4));
+",
+    );
+    let papeis: Vec<String> = v
+        .iter()
+        .map(|c| format!("{} {}", numero(c, "linha"), texto(c, "papel")))
+        .collect();
+    assert_eq!(papeis.iter().filter(|p| **p == "3 ate").count(), 2);
+    assert_eq!(papeis.iter().filter(|p| **p == "4 faz").count(), 1);
+    let e = v.iter().find(|c| texto(c, "papel") == "escolha").unwrap();
+    assert_eq!(
+        (texto(e, "caso"), valor(e, "olhado")),
+        ("5".into(), "agua=5".into())
+    );
+    let u = v.iter().rfind(|c| numero(c, "linha") == 11).unwrap();
+    let c = lista(u, "calculos");
+    assert_eq!(c.len(), 1);
+    let conta = c[0].obter("conta").unwrap();
+    assert_eq!(texto(&c[0], "valor"), "14");
+    assert_eq!(
+        (valor(conta, "esq"), texto(conta, "op"), valor(conta, "dir")),
+        ("dobro(agua)=10".into(), "+".into(), "agua & 4=4".into())
+    );
+}

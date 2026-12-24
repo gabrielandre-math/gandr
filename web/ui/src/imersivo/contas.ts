@@ -52,7 +52,7 @@ export function fraseDaConta(c: { esq: { valor: string }; op: string; dir: { val
   const [a, b, r] = [c.esq.valor, c.dir.valor, c.valor];
   if (c.op === '%') return `${a} dividido por ${b} deixa resto ${r}.`;
   if (DOS_BITS[c.op]) return `${a} ${c.op} ${b} dá ${r}: ${DOS_BITS[c.op]}.`;
-  if (c.op === '<<' || c.op === '>>') return `${a} ${c.op} ${b} dá ${r}: os bits andam ${b} ${b === '1' ? 'casa' : 'casas'} para a ${c.op === '<<' ? 'esquerda' : 'direita'}.`;
+  if (c.op === '<<' || c.op === '>>') return `${a} ${c.op} ${b} dá ${r}${b === '0' ? '' : `: os bits andam ${b} ${b === '1' ? 'casa' : 'casas'} para a ${c.op === '<<' ? 'esquerda' : 'direita'}`}.`;
   // a divisão de inteiros joga fora o que sobra
   const sobra = /^[/\\]$/.test(c.op) && [a, b, r].every((x) => /^\d+$/.test(x)) ? Number(a) - Number(b) * Number(r) : 0;
   return `${a} ${VEZES[c.op] ?? c.op} ${b} dá ${r}${sobra > 0 ? `, e ${sobra === 1 ? 'sobra' : 'sobram'} ${sobra}` : ''}.`;
@@ -78,12 +78,19 @@ export function contasDe(o: OperandoLido, de: De): Feita {
     const { esq, op, dir } = x.conta;
     ir(esq);
     ir(dir);
-    const lado = (q: OperandoLido): Operando => ({ valor: mostrar(q), nome: q.texto, de: q.conta ? null : de(q.texto) });
+    // o que a linha de cima acabou de calcular não precisa de nome
+    const deBits = !!emBits(op, esq.valor, dir.valor, x.valor);
+    const lado = (q: OperandoLido): Operando => ({ valor: mostrar(q), nome: q.conta && !deBits ? mostrar(q) : q.texto, de: q.conta ? null : de(q.texto) });
     const [a, b, r] = [lado(esq), lado(dir), cortar(x.valor, LETRAS)];
     f.linhas.push({ esq: a, op, dir: b, fecho: `= ${r}`, bom: true, bits: emBits(op, a.valor, b.valor, r) });
     f.frases.push([fraseDaConta({ esq: a, op, dir: b, valor: r }), '']);
   };
   ir(o);
+  // os números em binário só na última conta de bits: as de antes dela dizem de onde veio cada um
+  const u = f.linhas.findLastIndex((l) => l.bits);
+  f.linhas.forEach((l, i) => i !== u && delete l.bits);
+  // em cima dela sobra pouco lugar
+  if (u > 0) for (const xs of [f.linhas, f.frases]) xs.splice(0, u);
   return f;
 }
 
@@ -93,8 +100,8 @@ export const facil = (o: OperandoLido) => !o.conta || (/^[+-]$/.test(o.conta.op)
 const PERTENCE = /^(contem|contém|inclui|contemChave|contémChave|temChave|contemValor|contémValor)$/;
 const VAZIO = /^(vazi[oa]|estaVazi[oa]|estáVazi[oa]|ehVazi[oa])$/;
 
-/** Uma pergunta da condição. `ehColecao` diz se o dono de `x.contem(y)` guarda itens (e não é um texto). */
-function pergunta(q: PerguntaLida, de: De, ehColecao: (nome: string) => boolean): { antes: Feita; linha: Linha; frase: string; sim: boolean; nega: boolean } {
+/** Uma pergunta da condição. `simples` dá o valor de quem não guarda itens: o texto de `letra.eNumero()`. */
+function pergunta(q: PerguntaLida, de: De, simples: (nome: string) => string | null): { antes: Feita; linha: Linha; frase: string; sim: boolean; nega: boolean } {
   const antes: Feita = { linhas: [], frases: [] };
   const nada = { antes, sim: q.sim, nega: !!q.nega };
   const fecho = (sim: boolean) => ({ junta: q.junta, fecho: sim ? 'Sim' : 'Não', bom: sim });
@@ -110,6 +117,7 @@ function pergunta(q: PerguntaLida, de: De, ehColecao: (nome: string) => boolean)
         const f = contasDe(o, de);
         antes.linhas.push(...f.linhas);
         antes.frases.push(...f.frases);
+        (o === esq ? a : b).nome = o.valor;
       }
     const linha: Linha = { ...fecho(q.sim), esq: a, op: q.op, dir: b };
     const nulo = dir.valor === 'nulo' || esq.valor === 'nulo';
@@ -128,9 +136,10 @@ function pergunta(q: PerguntaLida, de: De, ehColecao: (nome: string) => boolean)
     return { ...nada, linha: { ...fecho(q.sim), texto: t, esq: { valor: t, nome: t, de: de(q.vale.texto) } }, frase: `${t}?` };
   }
   const args = (q.args ?? []).map(mostrar);
-  const dono = q.dono ?? '';
+  const valor = q.dono ? simples(q.dono) : null;
+  const dono = valor !== null && valor.length <= 16 ? valor : (q.dono ?? '');
   const chamada = `${dono ? `${dono}.` : ''}${q.chama}(${args.join(', ')})`;
-  if (dono && PERTENCE.test(q.chama!) && args.length === 1) return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${args[0]} ${ehColecao(dono) ? 'já está em' : 'aparece em'} ${dono}?` };
+  if (dono && PERTENCE.test(q.chama!) && args.length === 1) return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${args[0]} ${valor === null ? 'já está em' : 'aparece em'} ${dono}?` };
   if (dono && VAZIO.test(q.chama!) && !args.length) {
     // `nao fila.vazio()` já se pergunta do lado certo
     const sim = q.sim !== !!q.nega;
@@ -161,9 +170,9 @@ export interface Perguntado extends Feita {
 }
 
 /** As perguntas de uma condição, com os valores, e a frase inteira em `[antes da resposta, resposta]`. */
-export function perguntado(c: Conta, de: De, ehColecao: (nome: string) => boolean): (Perguntado & { frase: [string, string] }) | null {
+export function perguntado(c: Conta, de: De, simples: (nome: string) => string | null): (Perguntado & { frase: [string, string] }) | null {
   if (!c.perguntas?.length) return null;
-  const ps = c.perguntas.map((q) => pergunta(q, de, ehColecao));
+  const ps = c.perguntas.map((q) => pergunta(q, de, simples));
   const u = ps[ps.length - 1];
   // com mais de uma pergunta, só abre a conta que não se faz de cabeça
   const abre = (p: (typeof ps)[number]) => ps.length === 1 || (ps.length < 3 && p.antes.linhas.length === 1 && !/^[+-]$/.test(p.antes.linhas[0].op!));
