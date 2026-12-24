@@ -2,7 +2,7 @@
 // cada uma com o nome que tem no programa, o desenho do passo e, ao lado do
 // nome, o que a linha que acabou de rodar fez nela, em palavras. A Memória e o
 // Teste de mesa usam.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CenaAnimada } from './CenaAnimada';
 import { partesDaColecao } from './Colecoes';
 import { Grade, descricao } from './Grade';
@@ -21,27 +21,35 @@ function Nome({ nomes, titulo }: { nomes?: string[]; titulo: string }) {
   );
 }
 
+/** A matriz de adjacência e a lista de arestas falam do grafo quando o passo olhou uma ligação dele. */
+const fraseDaRede = (d: any, antes: any | null) => (d.rede && antes?.rede ? fraseDeRede(d.rede, antes.rede, false, true) : '');
+const vistaComoGrafo = (d: any) => (d.rede ? `, ${d.forma === 'matriz' ? 'vista' : 'visto'} como grafo: ${d.rede.porque}` : '');
+
+/** As casas de um grafo guardado em matriz ou em vetor de arestas, com o grafo ao lado. */
+function ComRede({ d, antes, children }: { d: any; antes: any | null; children: ReactNode }) {
+  if (!d.rede) return <>{children}</>;
+  return (
+    <div className="grade-com-rede">
+      {children}
+      <div className="estrutura-imagem">
+        <CenaAnimada cena={d.rede.cena || {}} antes={antes?.rede?.cena} deNos ligasNovas titulo={`${d.nomes?.[0] || d.forma} como grafo: ${d.rede.texto || ''}`} />
+      </div>
+    </div>
+  );
+}
+
 function EstruturaDeGrade({ d, antes, montao, montaoAntes, comparou, passo }: { d: DesenhoDeGrade; antes: any | null; montao: Montao; montaoAntes: Montao | null; comparou: boolean; passo: number }) {
-  // a matriz de adjacência fala do grafo quando o passo olhou uma ligação dele
-  const daRede = d.rede && antes?.rede ? fraseDeRede(d.rede, antes.rede, false, true) : '';
-  const frase = daRede || fraseDoPasso(d, montao, montaoAntes, comparou);
+  const frase = fraseDaRede(d, antes) || fraseDoPasso(d, montao, montaoAntes, comparou);
   return (
     <figure className="estrutura" data-desenho={d.id} data-forma={d.forma}>
       <figcaption>
         <Nome nomes={d.nomes} titulo={d.forma} />
-        <span className="estrutura-forma">{descricao(d, montao) + (d.rede ? `, ${d.forma === 'matriz' ? 'vista' : 'visto'} como grafo: ${d.rede.porque}` : '')}</span>
+        <span className="estrutura-forma">{descricao(d, montao) + vistaComoGrafo(d)}</span>
         {frase && <span className="estrutura-passo">{frase}</span>}
       </figcaption>
-      {d.rede ? (
-        <div className="grade-com-rede">
-          <Grade d={d} montao={montao} antes={montaoAntes} passo={passo} />
-          <div className="estrutura-imagem">
-            <CenaAnimada cena={d.rede.cena || {}} antes={antes?.rede?.cena} deNos ligasNovas titulo={`${d.nomes[0]} como grafo: ${d.rede.texto || ''}`} />
-          </div>
-        </div>
-      ) : (
+      <ComRede d={d} antes={antes}>
         <Grade d={d} montao={montao} antes={montaoAntes} passo={passo} />
-      )}
+      </ComRede>
     </figure>
   );
 }
@@ -50,14 +58,15 @@ function EstruturaDeGrade({ d, antes, montao, montaoAntes, comparou, passo }: { 
 function EstruturaDeColecao({ d, antes, montao, montaoAntes, comparou, passo }: { d: any; antes: any | null; montao: Montao; montaoAntes: Montao | null; comparou: boolean; passo: number }) {
   const partes = partesDaColecao(d, montao, montaoAntes, antes, comparou, passo);
   if (!partes) return null;
+  const frase = fraseDaRede(d, antes) || partes.frase;
   return (
     <figure className="estrutura" data-desenho={d.id} data-forma={d.forma}>
       <figcaption>
         <Nome nomes={d.nomes} titulo={d.forma} />
-        <span className="estrutura-forma">{partes.descricao}</span>
-        {partes.frase && <span className="estrutura-passo">{partes.frase}</span>}
+        <span className="estrutura-forma">{partes.descricao + vistaComoGrafo(d)}</span>
+        {frase && <span className="estrutura-passo">{frase}</span>}
       </figcaption>
-      {partes.corpo}
+      <ComRede d={d} antes={antes}>{partes.corpo}</ComRede>
     </figure>
   );
 }

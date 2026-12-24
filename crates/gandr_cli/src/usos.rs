@@ -1201,7 +1201,7 @@ impl Acompanha {
     ) {
         let mut por_nome: Vec<(String, Txt, Vec<&Acesso>)> = Vec::new();
         for a in leituras.acessos.iter().filter(|a| a.funcao == funcao) {
-            if matches!(a.tipo, Tipo::Campo) {
+            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo) {
                 continue;
             }
             let Some(gandr_vm::Valor::Texto(t)) = a.base.valor(vm) else {

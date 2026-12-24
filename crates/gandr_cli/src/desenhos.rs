@@ -584,13 +584,17 @@ pub fn painel_json(r: &Retrato) -> (Json, Json) {
                         rede: None,
                         rotulos: Vec::new(),
                     };
-                    Json::objeto()
+                    let mut j = Json::objeto()
                         .com("id", t.id)
                         .com("forma", t.forma)
                         .com("grade", Json::Lista(Vec::new()))
                         .com("marcas", marcas_da_grade(r, &g))
                         .com("apontados", apontados_da_grade(r, &g))
-                        .com("tabela", tabela_json(r, t))
+                        .com("tabela", tabela_json(r, t));
+                    if let Some(d) = &t.rede {
+                        j.inserir("rede", cena_do_painel(d));
+                    }
+                    j
                 }
                 Conteudo::Texto(k) => {
                     let t = &r.usos.textos[*k];

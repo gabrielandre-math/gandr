@@ -61,6 +61,8 @@ pub struct Tabela {
     pub linhas: Vec<Option<u64>>,
     /// As variáveis que apontam para uma linha (`para aluno em turma`).
     pub nomes: Vec<(Txt, usize)>,
+    /// O grafo que ela guarda, se é uma lista de arestas.
+    pub rede: Option<Box<Desenho>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -463,6 +465,10 @@ impl<'a> Montador<'a> {
                 faltam,
                 linhas,
                 nomes,
+                rede: self
+                    .ctx
+                    .grafo_da_grade(&Visto::Ref(id), nome, self.dona)
+                    .map(Box::new),
             };
             let poucas = t.linhas.len() <= CAMADAS;
             self.por(id, nome, espera, Conteudo::Tabela(t));
