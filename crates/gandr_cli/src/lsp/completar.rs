@@ -672,11 +672,20 @@ pub fn lugar_de_tipo(texto: &str, palavra: usize) -> bool {
     let ini = texto[..palavra].rfind('\n').map_or(0, |i| i + 1);
     let linha = texto[ini..palavra].trim();
     let Some(antes) = linha.strip_suffix(':') else {
-        return false;
+        return depois_do_generico(linha);
     };
     let comeca = linha.split(|c: char| !eh_letra(c)).next().unwrap_or("");
     if matches!(comeca, "caso" | "padrao" | "padrão" | "outrocaso") {
         return false;
+    }
+    // não depende do que ficou aberto nas linhas de cima
+    let declara = matches!(
+        comeca,
+        "var" | "variavel" | "variável" | "const" | "constante" | "fixo"
+    ) && !antes.contains(['=', '(', '[', '{']);
+    let retorno = antes.ends_with(')') && tem_palavra(antes, &["funcao", "função"]);
+    if declara || retorno {
+        return true;
     }
     let pilha = pilha_aberta(texto, palavra);
     let no_corpo = |k: Option<&(u8, usize, usize)>| {
@@ -702,15 +711,21 @@ pub fn lugar_de_tipo(texto: &str, palavra: usize) -> bool {
                 || no_corpo(pilha.iter().rev().nth(1)) && !cab.contains('=')
         }
         Some((b'[', _, _)) => false,
-        topo => {
-            matches!(
-                comeca,
-                "var" | "variavel" | "variável" | "const" | "constante" | "fixo"
-            ) && !antes.contains('=')
-                || no_corpo(topo)
-                || antes.ends_with(')') && tem_palavra(antes, &["funcao", "função"])
-        }
+        topo => no_corpo(topo),
     }
+}
+
+/// Dentro do `<` de `Pilha<` ou de `dicionario<texto, `.
+fn depois_do_generico(linha: &str) -> bool {
+    let Some(i) = linha.rfind('<') else {
+        return false;
+    };
+    let dentro = linha[i + 1..].trim();
+    if !(dentro.is_empty() || dentro.ends_with(',')) || dentro.contains(['>', '(', ')', ';']) {
+        return false;
+    }
+    let nome = &linha[inicio_da_palavra(linha, i)..i];
+    nome.starts_with(char::is_uppercase) || matches!(nome, "dicionario" | "dicionário" | "conjunto")
 }
 
 // ----- enumeração no `caso` --------------------------------------------------------------------
@@ -1626,6 +1641,13 @@ pub fn inicio_da_expressao(texto: &str, fim: usize) -> usize {
     let b = texto.as_bytes();
     let mut i = fim;
     loop {
+        // `x!.nome`
+        if i > 1
+            && b[i - 1] == b'!'
+            && (eh_letra(b[i - 2] as char) || matches!(b[i - 2], b')' | b']'))
+        {
+            i -= 1;
+        }
         let antes = i;
         // fecha parênteses e colchetes
         while i > 0 && matches!(b[i - 1], b')' | b']') {
