@@ -51,7 +51,7 @@ const DESTINO: &[&str] = &[
 const ORIGEM: &[&str] = &[
     "origem", "de", "inicio", "saida", "partida", "from", "source", "src", "u", "a",
 ];
-const PESO: &[&str] = &[
+pub(super) const PESO: &[&str] = &[
     "peso",
     "custo",
     "distancia",
@@ -110,25 +110,27 @@ pub(super) struct RedeDeObjetos {
 }
 
 /// O campo que dá nome a um vértice.
-const NOME_DO_VERTICE: &[&str] = &[
+pub(super) const NOME_DO_VERTICE: &[&str] = &[
     "nome", "rotulo", "valor", "id", "chave", "dado", "cidade", "letra", "numero", "name", "label",
 ];
 
 /// Um grafo lido dos valores do programa, antes de virar desenho.
 #[derive(Default)]
-struct Rede {
-    vertices: Vec<Elemento>,
+pub(super) struct Rede {
+    pub(super) vertices: Vec<Elemento>,
     /// O vértice de cada chave, pelo texto dela.
-    por_texto: HashMap<String, usize>,
+    pub(super) por_texto: HashMap<String, usize>,
     /// De, para, peso e o que o passo fez com cada uma.
-    arestas: Vec<(usize, usize, Option<String>, Usado)>,
+    pub(super) arestas: Vec<(usize, usize, Option<String>, Usado)>,
     /// De que vértice é cada coleção de vizinhos.
-    vizinhancas: HashMap<u64, usize>,
+    pub(super) vizinhancas: HashMap<u64, usize>,
     /// O lugar do vizinho dentro do par `(vizinho, peso)`.
-    no_par: usize,
+    pub(super) no_par: usize,
     /// Os vértices são os números de 0 a n - 1.
-    por_numero: bool,
-    porque: String,
+    pub(super) por_numero: bool,
+    pub(super) porque: String,
+    /// O código diz se cada ligação vai num sentido só.
+    pub(super) dirigida: Option<bool>,
 }
 
 /// Uma aresta lida de um item: de onde sai (se o item diz), para onde e o peso.
@@ -184,7 +186,7 @@ impl<'a> Ctx<'a> {
         r
     }
 
-    fn colecao(&self, v: &Visto) -> bool {
+    pub(super) fn colecao(&self, v: &Visto) -> bool {
         matches!(
             self.caixa(v),
             Some(Caixa::Vetor(_) | Caixa::Conjunto(_) | Caixa::Dicionario(_))
@@ -242,7 +244,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// `n` vetores de `n` valores simples.
-    fn quadrada(&self, xs: &[Visto]) -> bool {
+    pub(super) fn quadrada(&self, xs: &[Visto]) -> bool {
         xs.len() > 1
             && xs.iter().all(|x| match self.caixa(x) {
                 Some(Caixa::Vetor(ys)) => {
@@ -419,7 +421,7 @@ impl<'a> Ctx<'a> {
         Some(())
     }
 
-    fn vertice_da_rede(&self, v: &Visto, r: &mut Rede) -> usize {
+    pub(super) fn vertice_da_rede(&self, v: &Visto, r: &mut Rede) -> usize {
         let t = self.texto_de_chave(v);
         if let Some(&i) = r.por_texto.get(&t) {
             return i;
@@ -650,8 +652,14 @@ impl<'a> Ctx<'a> {
     pub(super) fn redes_de_objetos(&self, sementes: &[Semente]) -> Vec<RedeDeObjetos> {
         let mut saida: Vec<RedeDeObjetos> = Vec::new();
         let mut postos: HashSet<u64> = HashSet::new();
+        // no modo de assistir, os vértices de uma classe ficam num desenho só,
+        // desde que nascem soltos até o programa ligar um no outro
+        let juntas = match self.cena {
+            true => self.juntar_sementes(sementes),
+            false => sementes.to_vec(),
+        };
         // as coleções primeiro: elas dizem a ordem dos vértices
-        let mut ordem: Vec<&Semente> = sementes.iter().collect();
+        let mut ordem: Vec<&Semente> = juntas.iter().collect();
         ordem.sort_by_key(|s| (s.colecao.is_none(), s.espera));
         for s in ordem {
             if s.vertices.iter().all(|v| postos.contains(v)) {
@@ -718,11 +726,22 @@ impl<'a> Ctx<'a> {
                     }
                 }
             }
-            let id = s.colecao.unwrap_or(fila[0]);
+            let mut id = s.colecao.unwrap_or(fila[0]);
+            if let (true, Some(Caixa::Objeto { classe, .. })) =
+                (self.cena, self.montao.get(&fila[0]).copied())
+            {
+                let da_classe = super::ligados::numero_da_familia(classe);
+                if !saida.iter().any(|x: &RedeDeObjetos| x.id == da_classe) {
+                    id = da_classe;
+                }
+            }
             cobre.extend(s.colecao);
             let mut desenho = self.desenho_da_rede(id, r, None);
             if let Some(Caixa::Objeto { classe, .. }) = self.montao.get(&fila[0]).copied() {
                 desenho.titulo = classe.to_string();
+            }
+            if self.cena {
+                desenho.pintura = self.pintura_dos_nos(&desenho);
             }
             saida.push(RedeDeObjetos {
                 id,
@@ -733,6 +752,40 @@ impl<'a> Ctx<'a> {
             });
         }
         saida
+    }
+
+    /// Uma semente por classe de vértice, com a coleção que os guarda (se há)
+    /// na frente.
+    fn juntar_sementes(&self, sementes: &[Semente]) -> Vec<Semente> {
+        let classe = |s: &Semente| match s.vertices.first().and_then(|v| self.montao.get(v)) {
+            Some(Caixa::Objeto { classe, .. }) => Some(classe.clone()),
+            _ => None,
+        };
+        let mut r: Vec<Semente> = Vec::new();
+        let mut ordem: Vec<&Semente> = sementes.iter().collect();
+        ordem.sort_by_key(|s| s.colecao.is_none());
+        for s in ordem {
+            let mesma = r.iter_mut().find(|x| {
+                (s.colecao.is_none() || x.vertices.iter().any(|v| s.vertices.contains(v)))
+                    && classe(x) == classe(s)
+            });
+            match mesma {
+                Some(x) => {
+                    for v in &s.vertices {
+                        if !x.vertices.contains(v) {
+                            x.vertices.push(*v);
+                        }
+                    }
+                    x.espera &= s.espera;
+                }
+                None => r.push(s.clone()),
+            }
+        }
+        // a ordem em que nasceram: o desenho não muda quando a coleção aparece
+        for s in &mut r {
+            s.vertices.sort_unstable();
+        }
+        r
     }
 
     fn vertice_objeto(&self, id: u64) -> Elemento {
@@ -749,6 +802,11 @@ impl<'a> Ctx<'a> {
             .find_map(|n| campos.iter().find(|(c, v)| normal(c) == *n && simples(v)))
             .or_else(|| campos.iter().find(|(_, v)| simples(v)));
         e.texto = valor.map_or_else(|| classe.to_string(), |(_, v)| sem_aspas(&self.resumo(v)));
+        if self.cena && self.classes.conhece(classe) {
+            if let Some(c) = self.montao.get(&id) {
+                self.etiquetar(&mut e, c, valor.map(|(c, _)| &**c), true);
+            }
+        }
         let Some(u) = self.usos else { return e };
         if u.objetos.passadas.contains(&id) {
             e.uso = Usado::Passada;
@@ -765,7 +823,7 @@ impl<'a> Ctx<'a> {
 
     // ----- do grafo lido ao desenho ----------------------------------------------------
 
-    fn desenho_da_rede(&self, id: u64, mut r: Rede, dona: Option<u64>) -> Desenho {
+    pub(super) fn desenho_da_rede(&self, id: u64, mut r: Rede, dona: Option<u64>) -> Desenho {
         let da_lista = r.porque.starts_with("cada casa");
         // o objeto diz se o grafo é dirigido
         let dirigido = dona.and_then(|d| {
@@ -801,7 +859,7 @@ impl<'a> Ctx<'a> {
             .iter()
             .all(|(a, b, p, _)| ida.contains(&(*b, *a, p)));
         // numa lista de arestas cada uma aparece uma vez só: sem direção
-        let dirigido = dirigido.unwrap_or(!simetrico && !da_lista);
+        let dirigido = r.dirigida.or(dirigido).unwrap_or(!simetrico && !da_lista);
         self.o_que_a_volta_olha(id, dona, dirigido, &mut r);
         // olhar uma aresta é usar o vértice de onde ela sai
         if !da_lista {
@@ -880,6 +938,7 @@ impl<'a> Ctx<'a> {
             legenda: self.legenda.clone(),
             porque: r.porque,
             campos: Vec::new(),
+            pintura: Default::default(),
         }
     }
 
@@ -1012,7 +1071,7 @@ impl<'a> Ctx<'a> {
 }
 
 /// Um valor da matriz que quer dizer "há uma aresta".
-fn liga(texto: &str) -> bool {
+pub(super) fn liga(texto: &str) -> bool {
     match texto {
         "falso" | "nulo" | "infinito" | "inf" => false,
         "verdadeiro" => true,

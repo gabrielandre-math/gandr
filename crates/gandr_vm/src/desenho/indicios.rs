@@ -1,0 +1,294 @@
+//! O que o código do programa faz com cada estrutura, para o desenho saber o
+//! que ela é sem depender do nome: a matriz cujo valor em `m[a][b]` decide ir
+//! de `a` para `b` é um grafo, o vetor lido em `2*i+1` é uma árvore, o vetor
+//! que se sobe até a raiz é uma floresta.
+//!
+//! Quem lê o código é o `gandr_cli` (`indicios.rs`); aqui fica o resultado e a
+//! ligação dele com os objetos de um retrato.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::{Caixa, Retrato, Visto};
+
+/// O pedaço de um item que diz um vértice: o lugar na tupla ou o campo.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Parte {
+    Inteiro,
+    Lugar(usize),
+    Campo(String),
+}
+
+/// A rede que uma estrutura guarda.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RedeNoCodigo {
+    /// `m[a][b]` diz se há ligação de `a` para `b`.
+    Matriz,
+    /// `viz[a]` é a lista de quem `a` alcança, e `Parte` diz onde no item.
+    Vizinhos(Parte),
+    /// Cada item é uma ligação.
+    Arestas {
+        de: Parte,
+        para: Parte,
+        dirigida: bool,
+    },
+}
+
+/// O papel de uma estrutura no programa.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Papel {
+    pub rede: Option<RedeNoCodigo>,
+    /// Uma árvore dentro do vetor, com a raiz nesta posição (0 ou 1).
+    pub arvore: Option<usize>,
+    /// A casa `i` guarda quem está acima de `i`, e o programa sobe até a raiz.
+    pub sobe: bool,
+    /// De que família são as posições e os valores: duas estruturas com o
+    /// mesmo número aqui falam das mesmas coisas (`visto[v]` e `viz[v]`).
+    pub posicoes: Option<usize>,
+    pub valores: Option<usize>,
+    /// A família dos vértices da rede.
+    pub vertices: Option<usize>,
+    /// O programa liga sempre nos dois sentidos.
+    pub duas_vias: bool,
+    /// O programa troca itens de lugar nele.
+    pub troca: bool,
+    /// O programa pergunta se um valor está nela.
+    pub consulta: bool,
+    /// Cada casa guarda o começo de uma corrente de nós (os baldes de uma
+    /// tabela de espalhamento).
+    pub correntes: bool,
+}
+
+/// O papel de cada variável e de cada campo do programa.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Indicios {
+    papeis: Vec<Papel>,
+    /// Pela função (vazia: fora de todas) e pelo nome.
+    variaveis: HashMap<(String, String), Vec<usize>>,
+    /// Pela classe e pelo nome do campo.
+    campos: HashMap<(String, String), Vec<usize>>,
+    /// A família de cada variável de um valor só.
+    familias: HashMap<(String, String), Vec<usize>>,
+    /// Das que andam pela rede, a família: não é a de um laço que só olha um
+    /// por um.
+    andam: HashMap<(String, String), Vec<usize>>,
+    /// Os campos que mudam depois de o objeto pronto, e se um lógico também é
+    /// apagado; os que o programa compara para pôr em ordem.
+    mudam: HashMap<(String, String), bool>,
+    ordenam: HashSet<(String, String)>,
+    /// Os campos por onde o programa anda de um objeto ao outro da mesma
+    /// classe (`x = x.prox`, `isto.esq.somar()`), e os que ele escreve em par,
+    /// ida e volta.
+    andados: HashSet<(String, String)>,
+    pares: HashSet<(String, String)>,
+    /// `isto.primeiro = x.tras`: pela classe e pelo campo que guarda uma ponta
+    /// da lista, por que ligação ela anda.
+    pontas: HashMap<(String, String), String>,
+    /// Vetores de ligações costurados andar por andar (`novo.prox[k] =
+    /// p.prox[k]` e depois `p.prox[k] = novo`): os de uma lista de saltos.
+    andares: HashSet<(String, String)>,
+}
+
+impl Indicios {
+    pub fn papel(&mut self, p: Papel) -> usize {
+        self.papeis.push(p);
+        self.papeis.len() - 1
+    }
+
+    pub fn da_variavel(&mut self, funcao: &str, nome: &str, papel: usize) {
+        let v = self
+            .variaveis
+            .entry((funcao.to_string(), nome.to_string()))
+            .or_default();
+        if !v.contains(&papel) {
+            v.push(papel);
+        }
+    }
+
+    pub fn da_familia(&mut self, funcao: &str, nome: &str, familia: usize, anda: bool) {
+        let nome = (funcao.to_string(), nome.to_string());
+        if anda {
+            self.andam.entry(nome.clone()).or_default().push(familia);
+        }
+        self.familias.entry(nome).or_default().push(familia);
+    }
+
+    /// A variável é quem anda pelos vértices desta família?
+    pub fn anda(&self, funcao: &str, nome: &str, familias: &[usize]) -> bool {
+        self.andam
+            .get(&(funcao.to_string(), nome.to_string()))
+            .is_some_and(|v| v.iter().any(|f| familias.contains(f)))
+    }
+
+    /// A variável guarda um dos valores desta família?
+    pub fn eh_da_familia(&self, funcao: &str, nome: &str, familias: &[usize]) -> bool {
+        self.familias
+            .get(&(funcao.to_string(), nome.to_string()))
+            .is_some_and(|v| v.iter().any(|f| familias.contains(f)))
+    }
+
+    pub fn campo_muda(&mut self, classe: &str, campo: &str, apaga: bool) {
+        *self
+            .mudam
+            .entry((classe.to_string(), campo.to_string()))
+            .or_default() |= apaga;
+    }
+
+    /// O campo muda depois de o objeto pronto?
+    pub fn muda(&self, classe: &str, campo: &str) -> bool {
+        self.mudam
+            .contains_key(&(classe.to_string(), campo.to_string()))
+    }
+
+    /// O campo é um sinal que o programa liga e não desliga (`visitado`)?
+    pub fn so_liga(&self, classe: &str, campo: &str) -> bool {
+        self.mudam.get(&(classe.to_string(), campo.to_string())) == Some(&false)
+    }
+
+    pub fn campo_andado(&mut self, classe: &str, campo: &str) {
+        self.andados.insert((classe.to_string(), campo.to_string()));
+    }
+
+    pub fn anda_por(&self, classe: &str, campo: &str) -> bool {
+        self.andados
+            .contains(&(classe.to_string(), campo.to_string()))
+    }
+
+    pub fn campo_em_par(&mut self, classe: &str, campo: &str) {
+        self.pares.insert((classe.to_string(), campo.to_string()));
+    }
+
+    /// `x.campo = y` anda junto com `y.outro = x`: é ida e volta.
+    pub fn em_par(&self, classe: &str, campo: &str) -> bool {
+        self.pares
+            .contains(&(classe.to_string(), campo.to_string()))
+    }
+
+    pub fn campo_ponta(&mut self, dona: &str, campo: &str, ligacao: &str) {
+        self.pontas
+            .entry((dona.to_string(), campo.to_string()))
+            .or_insert_with(|| ligacao.to_string());
+    }
+
+    /// Por que ligação do nó a ponta guardada neste campo anda.
+    pub fn ponta(&self, dona: &str, campo: &str) -> Option<&str> {
+        self.pontas
+            .get(&(dona.to_string(), campo.to_string()))
+            .map(|s| s.as_str())
+    }
+
+    pub fn campo_em_andares(&mut self, classe: &str, campo: &str) {
+        self.andares.insert((classe.to_string(), campo.to_string()));
+    }
+
+    /// O campo é o vetor de ligações de uma lista de saltos?
+    pub fn em_andares(&self, classe: &str, campo: &str) -> bool {
+        self.andares
+            .contains(&(classe.to_string(), campo.to_string()))
+    }
+
+    pub fn campo_ordena(&mut self, classe: &str, campo: &str) {
+        self.ordenam.insert((classe.to_string(), campo.to_string()));
+    }
+
+    /// O programa pergunta se o campo é maior ou menor?
+    pub fn ordena(&self, classe: &str, campo: &str) -> bool {
+        self.ordenam
+            .contains(&(classe.to_string(), campo.to_string()))
+    }
+
+    pub fn do_campo(&mut self, classe: &str, nome: &str, papel: usize) {
+        let v = self
+            .campos
+            .entry((classe.to_string(), nome.to_string()))
+            .or_default();
+        if !v.contains(&papel) {
+            v.push(papel);
+        }
+    }
+
+    /// O que se sabe da variável `nome` da função (vazia: fora de todas).
+    pub fn de(&self, funcao: &str, nome: &str) -> Vec<&Papel> {
+        let quais = self.variaveis.get(&(funcao.into(), nome.into()));
+        quais
+            .into_iter()
+            .flatten()
+            .map(|&k| &self.papeis[k])
+            .collect()
+    }
+
+    /// O que se sabe do campo `nome` da classe.
+    pub fn de_campo(&self, classe: &str, nome: &str) -> Vec<&Papel> {
+        let quais = self.campos.get(&(classe.into(), nome.into()));
+        quais
+            .into_iter()
+            .flatten()
+            .map(|&k| &self.papeis[k])
+            .collect()
+    }
+
+    /// Nada no código pede um desenho além do de sempre?
+    pub fn vazio(&self) -> bool {
+        self.papeis
+            .iter()
+            .all(|p| p.rede.is_none() && p.arvore.is_none() && !p.sobe && !p.correntes)
+    }
+
+    /// Os papéis de cada objeto do retrato, por todos os nomes que dão nele
+    /// agora: a função que o recebeu, quem a chamou, o campo que o guarda.
+    pub fn no_retrato(&self, r: &Retrato) -> HashMap<u64, Vec<&Papel>> {
+        let mut m: HashMap<u64, Vec<&Papel>> = HashMap::new();
+        if self.vazio() {
+            return m;
+        }
+        let mut por = |v: &Visto, quais: Option<&Vec<usize>>| {
+            if let (Visto::Ref(id), Some(quais)) = (v, quais) {
+                let e = m.entry(*id).or_default();
+                for &k in quais {
+                    let p = &self.papeis[k];
+                    if !e.contains(&p) {
+                        e.push(p);
+                    }
+                }
+            }
+        };
+        for (i, q) in r.quadros.iter().enumerate() {
+            let funcao = if i == 0 {
+                ""
+            } else {
+                nome_da_funcao(&q.funcao)
+            };
+            for (n, v) in &q.variaveis {
+                if matches!(v, Visto::Ref(_)) {
+                    let achado = self
+                        .variaveis
+                        .get(&(funcao.to_string(), n.to_string()))
+                        .or_else(|| self.variaveis.get(&(String::new(), n.to_string())));
+                    por(v, achado);
+                }
+            }
+        }
+        for (n, v) in &r.globais {
+            if matches!(v, Visto::Ref(_)) {
+                por(v, self.variaveis.get(&(String::new(), n.to_string())));
+            }
+        }
+        if !self.campos.is_empty() {
+            for (_, c) in &r.montao {
+                let Caixa::Objeto { classe, campos } = &**c else {
+                    continue;
+                };
+                for (n, v) in campos {
+                    if matches!(v, Visto::Ref(_)) {
+                        por(v, self.campos.get(&(classe.to_string(), n.to_string())));
+                    }
+                }
+            }
+        }
+        m
+    }
+}
+
+/// O nome sem a classe, como o código o declara.
+pub fn nome_da_funcao(funcao: &str) -> &str {
+    funcao.rsplit('.').next().unwrap_or(funcao)
+}

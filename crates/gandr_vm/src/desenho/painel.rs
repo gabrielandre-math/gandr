@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use super::cartoes::{Cartoes, Comum};
 use super::extrair::Ctx;
 use super::ligados::{Dona, Solto};
+use super::no_codigo::Papeis;
 use super::redes::Semente;
 use super::{Corpo, Desenho};
 use crate::nativo::Vista;
@@ -114,6 +115,7 @@ pub fn painel_da_cena(r: &Retrato) -> Painel {
 fn montar(r: &Retrato, cena: bool) -> Painel {
     let mut ctx = Ctx::novo(r);
     ctx.usos = Some(&r.usos);
+    ctx.cena = cena;
     let mut m = Montador {
         r,
         ctx,
@@ -130,6 +132,11 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         em_tabela: HashSet::new(),
         em_fila: Vec::new(),
         cena,
+        papeis: if cena {
+            r.classes.indicios.no_retrato(r)
+        } else {
+            HashMap::new()
+        },
         p: Painel::default(),
     };
     let n = r.quadros.len();
@@ -173,6 +180,9 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
     p
 }
 
+/// Nós de uma coleção que vão para o desenho; numa maior, só os que têm nome.
+const GUARDADOS: usize = 40;
+
 struct Montador<'a> {
     r: &'a Retrato,
     ctx: Ctx<'a>,
@@ -199,6 +209,8 @@ struct Montador<'a> {
     em_fila: Vec<u64>,
     /// Só o que o modo de assistir não desenha sozinho.
     cena: bool,
+    /// O que o código faz com cada estrutura (só no modo de assistir).
+    papeis: Papeis<'a>,
     p: Painel,
 }
 
@@ -397,7 +409,10 @@ impl<'a> Montador<'a> {
         fundura: usize,
         espera: bool,
     ) {
-        let rede = self.ctx.grafo_da_grade(v, nome, self.dona).map(Box::new);
+        let rede = self
+            .rede_pelo_uso(id, c)
+            .or_else(|| self.ctx.grafo_da_grade(v, nome, self.dona))
+            .map(Box::new);
         let grade = |forma, linhas| {
             Conteudo::Grade(Grade {
                 id,
@@ -460,6 +475,11 @@ impl<'a> Montador<'a> {
                 }
                 if fundura < FUNDURA {
                     for (campo, v) in campos {
+                        // o nó que o campo segura já leva o nome do campo
+                        let no = matches!(v, Visto::Ref(i) if self.ctx.papeis_de(*i).is_some());
+                        if no && self.donas.last().is_some_and(|d| d.id == id) {
+                            continue;
+                        }
                         self.visitar(v, &format!("{nome}.{campo}"), fundura + 1, espera);
                     }
                 }
@@ -467,7 +487,50 @@ impl<'a> Montador<'a> {
             }
             Caixa::Funcao(_) | Caixa::Nativo(_) => return,
         };
-        self.por(id, nome, espera, grade(forma, Vec::new()));
+        let grade = grade(forma, Vec::new());
+        self.por(id, nome, espera, grade);
+        self.nos_guardados(c, espera);
+    }
+
+    /// Os nós que só uma coleção guarda (a floresta de árvores de Huffman, a
+    /// pilha de nós) vão para o mesmo desenho dos que têm variável: uma classe
+    /// não aparece de dois jeitos.
+    fn nos_guardados(&mut self, c: &'a Caixa, espera: bool) {
+        let itens: Vec<&Visto> = match c {
+            Caixa::Vetor(xs) | Caixa::Conjunto(xs) | Caixa::Tupla(xs) => xs.iter().collect(),
+            Caixa::Dicionario(xs) => xs.iter().map(|(_, v)| v).collect(),
+            _ => return,
+        };
+        if itens.len() > GUARDADOS {
+            return;
+        }
+        for v in itens {
+            match self.caixa(v) {
+                Some((no, Caixa::Objeto { .. })) if self.ctx.papeis_de(no).is_some() => {
+                    self.soltos.push(Solto {
+                        no,
+                        nome: String::new(),
+                        espera,
+                        de_fora: false,
+                    });
+                }
+                Some((_, c @ Caixa::Tupla(_))) => self.nos_guardados(c, espera),
+                _ => {}
+            }
+        }
+    }
+
+    /// O grafo ou a árvore que o código revela numa coleção que o nome não diz.
+    fn rede_pelo_uso(&self, id: u64, c: &'a Caixa) -> Option<Desenho> {
+        let Caixa::Vetor(xs) = c else { return None };
+        self.ctx
+            .rede_do_papel(self.r, id, xs, &self.papeis)
+            .or_else(|| {
+                let papeis = self.papeis.get(&id)?;
+                let base = papeis.iter().find_map(|p| p.arvore)?;
+                let troca = papeis.iter().any(|p| p.troca);
+                self.ctx.arvore_do_papel(id, xs, base, troca)
+            })
     }
 
     /// Um objeto sem desenho próprio (nem nó, nem estrutura, nem variante sem
@@ -834,6 +897,7 @@ impl<'a> Montador<'a> {
             legenda: Vec::new(),
             porque: String::new(),
             campos: Vec::new(),
+            pintura: Default::default(),
         }
     }
 
@@ -1027,19 +1091,55 @@ impl<'a> Montador<'a> {
             Caixa::Vetor(xs) => self
                 .ctx
                 .tabela_da_variavel(id, xs, nome)
+                .or_else(|| self.correntes_pelo_uso(id, xs))
                 .or_else(|| self.ctx.grafo_de(v, nome, self.dona))
-                .or_else(|| self.ctx.uniao_da_variavel(id, xs, nome)),
+                .or_else(|| match self.cena {
+                    true => self.floresta_pelo_uso(id, xs, nome),
+                    false => self.ctx.uniao_da_variavel(id, xs, nome),
+                }),
             Caixa::Objeto { .. } if self.ctx.papeis_de(id).is_none() => {
                 return self.objeto_com_forma(id, c, nome, espera);
             }
             _ => None,
         };
-        if let Some(d) = d.take() {
+        if let Some(mut d) = d.take() {
+            if self.cena && d.forma == "grafo" {
+                d.pintura = self.ctx.pintura_do_grafo(self.r, id, &d, &self.papeis);
+            }
             self.cobrir(v, 2);
+            if let (true, Corpo::Baldes { .. }) = (self.cena, &d.corpo) {
+                self.cobrir_tudo(id);
+            }
             self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
             return true;
         }
         false
+    }
+
+    /// O vetor em que o programa sobe de casa em casa até a raiz. Um vetor
+    /// chamado `pai` que só guarda de onde a busca veio continua um vetor.
+    fn floresta_pelo_uso(&self, id: u64, xs: &'a [Visto], nome: &str) -> Option<Desenho> {
+        let papeis = self.papeis.get(&id)?;
+        papeis.iter().any(|p| p.sobe).then_some(())?;
+        self.ctx.floresta_do_vetor(id, xs, nome)
+    }
+
+    /// O vetor em que cada casa é o começo de uma corrente de nós.
+    fn correntes_pelo_uso(&self, id: u64, xs: &'a [Visto]) -> Option<Desenho> {
+        let papeis = self.papeis.get(&id)?;
+        papeis.iter().any(|p| p.correntes).then_some(())?;
+        self.ctx.tabela_de_correntes(id, xs)
+    }
+
+    fn vetor_que_sobe(&self, campos: &'a [(Txt, Visto)]) -> Option<(u64, &'a [Visto], String)> {
+        campos.iter().find_map(|(n, v)| match self.caixa(v) {
+            Some((i, Caixa::Vetor(xs)))
+                if self.papeis.get(&i)?.iter().any(|p| p.sobe) && xs.len() > 1 =>
+            {
+                Some((i, xs.as_slice(), n.to_string()))
+            }
+            _ => None,
+        })
     }
 
     fn objeto_com_forma(&mut self, id: u64, c: &'a Caixa, nome: &str, espera: bool) -> bool {
@@ -1062,7 +1162,21 @@ impl<'a> Montador<'a> {
         }
         let forma = self.ctx.formas.get(&**classe).copied();
         let qual = forma.map_or("", |f| f.forma.nome);
-        if qual == "união_busca" {
+        if let Some((vetor, xs, campo)) = self.vetor_que_sobe(campos) {
+            // o que decide é o que o programa faz com o campo, não o nome dele
+            if let Some(mut d) = self.floresta_pelo_uso(vetor, xs, &campo) {
+                d.id = Some(id);
+                d.titulo = classe.to_string();
+                d.campos = self.ctx.campos_simples(id);
+                self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
+                self.p.cobertas.insert(vetor);
+                self.vistos.insert(vetor);
+                self.campos(id, campos, nome, 1, espera);
+                return true;
+            }
+        }
+        let do_programa = self.cena && self.r.classes.conhece(classe);
+        if qual == "união_busca" && !(do_programa && forma.is_some_and(|f| f.inferida)) {
             if let Some((d, vetor)) = self.ctx.uniao_do_objeto(id) {
                 self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
                 self.p.cobertas.insert(vetor);
@@ -1086,6 +1200,9 @@ impl<'a> Montador<'a> {
             return false;
         };
         let conteudo = if let Some(mut d) = self.ctx.grafo_de(v, "grafo", Some(id)) {
+            if let (true, Some((i, _))) = (self.cena, self.caixa(v)) {
+                d.pintura = self.ctx.pintura_do_grafo(self.r, i, &d, &self.papeis);
+            }
             d.id = Some(id);
             d.campos = self.ctx.campos_simples(id);
             if forma.is_some_and(|f| !f.inferida) {
@@ -1214,7 +1331,7 @@ impl<'a> Montador<'a> {
                 .find(|e| e.id == Some(s.no));
             if let Some(e) = no {
                 let nome = crate::Txt::from(s.nome.as_str());
-                if !s.espera && s.nome != "isto" && !e.nomes.contains(&nome) {
+                if !s.espera && !matches!(&*s.nome, "" | "isto") && !e.nomes.contains(&nome) {
                     e.nomes.push(nome);
                 }
                 return true;

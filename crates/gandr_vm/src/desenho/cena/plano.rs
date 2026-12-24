@@ -577,6 +577,7 @@ mod testes {
             legenda: Vec::new(),
             porque: String::new(),
             campos: Vec::new(),
+            pintura: Default::default(),
         })
     }
 
