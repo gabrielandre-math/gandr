@@ -536,6 +536,8 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
     }
     return 0;
   };
+  /** O nome de quem está no nó cabe à esquerda dele, sem cobrir o vizinho? */
+  const nomeCabe = (e: Estado, l: { x: number; y: number }, nome: string) => ![...em(e).m.values()].some((q) => q !== l && Math.abs(q.y - l.y) < R && q.x < l.x && l.x - q.x < R * 2 + 20 + nome.length * 15.6);
   return {
     cenario: 'arvore',
     vies: 0.3,
@@ -565,14 +567,14 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
       const l = lugarDe(e);
       if (v && l) {
         if (!ehRef(v.valor)) m.set('vazio', novo({ forma: 'disco', x: l.x, y: l.y, w: R * 1.6, h: R * 1.6, oco: 1, texto: 'nulo', tam: 20, apagado: 0.3 }));
-        m.set(`indice:${v.nome}`, novo({ forma: 'texto', x: l.x - R - 14, y: l.y, anc: 'd', texto: v.nome, tam: 26, peso: 700, camada: 2 }));
+        m.set(`indice:${v.nome}`, novo({ forma: 'texto', ...(nomeCabe(e, l, v.nome) ? { x: l.x - R - 14, y: l.y, anc: 'd' as const } : { x: l.x, y: l.y + R + 26 }), texto: v.nome, tam: 26, peso: 700, camada: 2 }));
       }
       const alvo = p.quadros.length > 1 && p.quadros[p.quadros.length - 1].funcao !== 'construtor' ? soltas(e) : [];
       const dono = l ?? onde.get(daqui ?? raiz);
-      const nome = v && l ? v.nome.length * 15.6 + 14 : 0;
+      const nome = v && l && nomeCabe(e, l, v.nome) ? v.nome.length * 15.6 + 14 : 0;
       const lado = dono ? ladoLivre(e, dono, alvo.length, nome) : 1;
       // sem lado livre, elas vão para baixo da árvore: do lado de outro nó pareceriam ser dele
-      const a = !lado ? { x: -R - 58 - ((alvo.length - 1) * 90) / 2, y: h / 2 + 34 } : dono ? { x: dono.x - (lado < 0 ? nome : 0), y: dono.y } : { x: 0, y: 0 };
+      const a = !lado ? { x: -R - 58 - ((alvo.length - 1) * 90) / 2, y: h / 2 + (v && l && !nome ? 66 : 34) } : dono ? { x: dono.x - (lado < 0 ? nome : 0), y: dono.y } : { x: 0, y: 0 };
       alvo.forEach((x, k) => {
         const [ax, ay] = [a.x + (lado < 0 ? -(R + 58 + (alvo.length - 1 - k) * 90) : R + 58 + k * 90), a.y];
         m.set(`var:${x.nome}`, novo({ x: ax, y: ay, z: -40, w: 78, h: 62, esp: 18, texto: x.valor.texto!, tam: 34, camada: 2 }));

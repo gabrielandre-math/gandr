@@ -54,8 +54,8 @@ interface Tamanhos {
   pelaClasse: Set<number>;
   /** As letras do nome da estrutura. */
   titulo: Map<number, number>;
-  /** A largura da árvore de um heap sem o vetor dele embaixo. */
-  soArvore: Map<number, number>;
+  /** O tamanho da árvore de um heap sem o vetor dele embaixo. */
+  soArvore: Map<number, [number, number]>;
   /** As árvores que podem virar uma lista recuada, e o maior que ela fica assim. */
   recuada: Map<number, { w: number; h: number; vezes: number; contra: number }>;
   /** O mais de linhas e de colunas que cada tabela chega a ter. */
@@ -207,7 +207,7 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
           t.recuada.set(d.id, m);
         }
         const so = soArvore(d.cena);
-        if (so) maior(t.soArvore, d.id, so.largura);
+        if (so) t.soArvore.set(d.id, [Math.max(t.soArvore.get(d.id)?.[0] ?? 0, so.largura), Math.max(t.soArvore.get(d.id)?.[1] ?? 0, so.altura)]);
         // o que é sempre uma fila, com no máximo um ou outro nó solto, pode dobrar
         const { fs, maior: m } = fileirasDeNos(d.cena);
         const soltos = fs.reduce((n, f, i) => n + (i === m ? 0 : f.nos.length), 0);
@@ -697,7 +697,9 @@ function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: 
   const formas = [blocoDaCena(d, inteira, cheia, t, g, paresInteiros(d, p), daChamada.get(p))];
   // uma árvore que também mostra o vetor em que ela mora: quando falta lugar, fica só a árvore
   const so = soArvore(d.cena!);
-  if (so) formas.push({ ...blocoDaCena(d, so, [t.soArvore.get(d.id) ?? so.largura, cheia[1] - (d.cena!.altura - so.altura)], t, g, paresInteiros(d, p), daChamada.get(p)), perde: 0.12 });
+  const lugarSo = t.soArvore.get(d.id);
+  // vazio, o heap não tem árvore, mas guarda o mesmo lugar
+  if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, g, paresInteiros(d, p), daChamada.get(p)), perde: 0.12 });
   // uma árvore larga demais para a tela em pé: os filhos embaixo do pai, recuados
   const recuada = t.recuada.get(d.id);
   const lista = recuada && recuada.contra < recuada.vezes * 0.4 && cheia[0] > 420 ? deLado(d) : null;
