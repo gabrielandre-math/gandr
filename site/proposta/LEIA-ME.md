@@ -11,7 +11,7 @@ Página nova, ainda não publicada. A atual, em `site/`, continua como está. Ab
 - Os textos do quarto ficam na parte vazia da tela do monitor. `medir`, na tomada, calcula o lugar (`--mx`, `--my`, `--mw`, `--mh`).
 - As frases do passo a passo são da página (`dizer`, em `cenas.js`); os valores vêm do `gandr rastrear`.
 - `gerar-logo.py`: faz `logo.js` e os SVGs da logo a partir da Onest.
-- `filme/`: a cena do quarto, em laço de 19,6 s, sem som, com o editor já composto no monitor. `quarto-1080.mp4` (3,6 MB) para telas largas e `quarto-720.mp4` (1,7 MB) para as estreitas; as fotos são o primeiro quadro. O vídeo só é baixado depois da página pronta e para quando sai da tela. Com internet lenta, economia de dados ou movimento reduzido fica a foto.
+- `filme/`: a cena do quarto, em laço de 19,6 s, sem som, com o editor já composto no monitor. `quarto-1080.mp4` (4 MB) para telas largas e `quarto-720.mp4` (1,9 MB) para as estreitas; as fotos são o primeiro quadro. O vídeo só é baixado depois da página pronta e para quando sai da tela. Com internet lenta, economia de dados ou movimento reduzido fica a foto.
 - `cartao.jpg`: a imagem que aparece quando alguém manda o link. Ao publicar, troque `og:image` pelo endereço completo.
 - Se o GSAP não carregar, a classe `simples` mostra os textos e as telas do editor um embaixo do outro.
 - 39,6 s, 11,6 ms e 3.410 vezes: `benchmarks/visualg`. Python e Java: `benchmarks/RESULTADOS.md`.
