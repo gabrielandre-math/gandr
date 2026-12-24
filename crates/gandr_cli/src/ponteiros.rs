@@ -1750,7 +1750,11 @@ impl<'a> Analise<'a> {
                     let Some(em) = self.vista_da_funcao(k) else {
                         continue;
                     };
-                    for par in pares.iter().filter(|p| p.tamanho.is_none()) {
+                    // (o de um laço de lá não: `troca(v, i, j)` só mexe nas duas casas)
+                    for par in pares
+                        .iter()
+                        .filter(|p| p.tamanho.is_none() && p.laco.is_none())
+                    {
                         if self.funcao(par.em) != self.funcao(x.em) {
                             continue;
                         }
