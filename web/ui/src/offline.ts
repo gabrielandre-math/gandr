@@ -12,6 +12,19 @@ const local = /^(localhost|127\.|\[::1\])/.test(location.host);
 /** Em localhost só com ?offline: quem mexe no editor quer ver o arquivo que acabou de montar. */
 const vale = () => !NATIVO && 'serviceWorker' in navigator && 'caches' in window && (!local || new URLSearchParams(location.search).has('offline'));
 
+const esperar = (ms: number) => new Promise<void>((pronto) => setTimeout(pronto, ms));
+
+/** O pedido terminou antes do prazo? Um que falhou também terminou. */
+const terminou = (pedido: Promise<unknown>, ms: number) => Promise.race([pedido.then(() => true, () => true), esperar(ms).then(() => false)]);
+
+/**
+ * No WebKit, recarregar a página nos poucos milissegundos entre o offline.js
+ * chegar e o registro responder prende a fila: registrar, conferir e sair não
+ * respondem mais, em nenhuma aba, até o navegador fechar. Este prazo só conta
+ * a chegada do offline.js (7 KB), nunca a da cópia inteira.
+ */
+const PRAZO = 30000;
+
 function recarregar() {
   if (recarregando) return;
   recarregando = true;
@@ -37,10 +50,17 @@ export function atualizarEditor() {
 }
 let pediuTroca = false;
 
+/** A cópia velha que a fila presa deixou respondendo (conferirPreso). */
+let copiaPresa = '';
+
 /** Sem o offline.js e sem as cópias, a próxima abertura vem inteira da rede. */
 async function recomecar() {
-  await registro?.unregister();
-  for (const nome of await caches.keys()) if (nome.startsWith('gandr-editor-')) await caches.delete(nome);
+  // com a fila presa não dá para sair do offline.js; só a cópia velha vai embora, porque a nova pode já estar guardada
+  if (copiaPresa) await caches.delete(copiaPresa);
+  else {
+    await registro?.unregister();
+    for (const nome of await caches.keys()) if (nome.startsWith('gandr-editor-')) await caches.delete(nome);
+  }
   recarregar();
 }
 
@@ -61,7 +81,7 @@ async function lerVersao(arquivo: string): Promise<string | null> {
 
 async function conferirVersao() {
   if (!registro || !navigator.serviceWorker.controller) return;
-  await registro.update().catch(() => undefined);
+  if (!(await terminou(registro.update(), PRAZO))) return conferirPreso();
   if (registro.waiting) return versaoPronta();
   if (registro.installing) return;
   // o offline.js não viu nada de novo, mas a rede diz que há: sai dele (uma vez por aba, para não rodar em círculo)
@@ -69,6 +89,21 @@ async function conferirVersao() {
   if (!noAr || !aqui || noAr === aqui) return navigator.serviceWorker.controller.postMessage('limpar');
   if (sessionStorage.getItem('gandr.recomecou') === noAr) return;
   sessionStorage.setItem('gandr.recomecou', noAr);
+  versaoPronta();
+}
+
+/**
+ * Com a fila presa, a cópia velha continuaria respondendo. Sem ela, a
+ * página volta a vir da rede, já na versão nova, e a próxima vez que o
+ * navegador abrir guarda tudo de novo.
+ */
+async function conferirPreso() {
+  if (!navigator.serviceWorker.controller) return; // a primeira visita: a página já vem da rede
+  const [noAr, aqui] = await Promise.all([lerVersao('versao.json'), lerVersao('versao-guardada.json')]);
+  if (!noAr || !aqui || noAr === aqui) return;
+  const caixa = `gandr-editor-${aqui}`;
+  if (!(await caches.has(caixa)) || !(await (await caches.open(caixa)).keys()).length) return; // já vem da rede
+  copiaPresa = caixa;
   versaoPronta();
 }
 
@@ -97,9 +132,14 @@ export function ligarSemInternet() {
     trocouFora = true;
     definir({ versaoNova: true });
   });
-  // a primeira cópia espera o Gandr carregar: na internet lenta ela dobrava o tempo até poder rodar
-  void (tinha ? Promise.resolve() : carregou())
-    .then(() => navigator.serviceWorker.register('offline.js', { updateViaCache: 'none' }))
+  // a primeira cópia espera o Gandr carregar: na internet lenta ela dobrava o tempo até poder rodar.
+  // E mais um pouco: quem recarrega, recarrega logo que a página abre, e isso não pode cair no meio do registro (PRAZO)
+  void (tinha ? Promise.resolve() : carregou().then(() => esperar(3000)))
+    .then(async () => {
+      const pedido = navigator.serviceWorker.register('offline.js', { updateViaCache: 'none' });
+      if (!(await terminou(pedido, PRAZO))) void conferirPreso();
+      return pedido;
+    })
     .then((r) => {
       registro = r;
       if (r.waiting && navigator.serviceWorker.controller) return versaoPronta();
