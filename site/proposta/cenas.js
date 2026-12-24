@@ -353,12 +353,12 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
   // as mesmas mudanças que o gandr rastrear conta, ditas como um colega diria
   const dizer = (i) => {
     const p = PASSOS[i], q = quadro[i], nota = q.nota.at(-1), maior = q.maior.at(-1), passou = (k) => /passou de/.test(PASSOS[k]?.frase ?? '');
-    if (p.saida) return `Aparece ${p.saida}.`;
+    if (p.saida) return `Aparece na tela \`${p.saida}\`.`;
     if (p.linha === 10) return '`notas` guarda as cinco notas.';
-    if (p.linha === 11) return 'Chama `maiorNota` com a lista.';
+    if (p.linha === 11) return 'Chama `maiorNota` e passa a lista.';
     if (p.linha === 3) return `\`maior\` começa com ${maior}, a primeira nota.`;
-    if (p.linha === 4) return /criou/.test(p.frase) ? `\`nota\` vale ${nota}.` : q.nota.length ? 'Acabaram as notas.' : 'Agora vai passar nota por nota.';
-    return passou(i) ? `\`maior\` agora é ${maior}.` : passou(i + 1) ? `${nota} é menor que ${maior}, então \`maior\` muda.` : `${nota} não é menor que ${maior}, \`maior\` fica como está.`;
+    if (p.linha === 4) return /criou/.test(p.frase) ? `\`nota\` vale ${nota}.` : q.nota.length ? 'Acabaram as notas.' : 'Agora o `para cada` pega uma nota por vez.';
+    return passou(i) ? `\`maior\` agora vale ${maior}.` : passou(i + 1) ? `${nota} é menor que ${maior}, então \`maior\` muda.` : `${nota} não é menor que ${maior}, então \`maior\` continua ${maior}.`;
   };
   const VAZIO = { nota: [], maior: [], saida: [], notas: false };
   // com o sinal certo, a variável guarda cada nota que passa da anterior
