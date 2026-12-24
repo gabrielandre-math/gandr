@@ -419,6 +419,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .simples #tomada .quadra { min-height: 100svh; padding-top: calc(100svh + 40px); } .simples .filme { inset: 0 0 auto; height: 100svh; } .simples .cena-filmada { width: 100%; height: 100%; } .simples .cena-filmada img { object-fit: cover; }
 .simples #tomada .quadra { --mw: min(700px, 88vw); } .simples .heroi { inset: 0 var(--lado) auto; width: auto; height: 100svh; justify-content: flex-end; padding-bottom: 50px; }
 .simples :is(.tela, .veu, .apaga, .lugar, .trecho, .noitinha, .assiste-cena, .sua-cena, .codigo, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, .sobra) { display: none; }
+.simples :is(.assiste, .assiste-fala, .sua) { position: static; display: block; height: auto; padding: 0; opacity: 1; visibility: visible; transform: none; clip-path: none; } .simples .assiste h2 { position: static; width: auto; max-width: 13em; } .simples :is(.assiste-linha, .assiste-frase, .assiste-codigo, .sua-nomes, .sua-codigo, .sua-rodar, .sua-palco, .abre) { display: none; } .simples .sua-pe { margin-top: 28px; }
 .simples .uso-parada { display: block; width: 100%; height: auto; }
 .simples :is(.fala, .legenda, .casa-texto, .cabeca, .tempo-texto, .mundo, .falas) { position: static; opacity: 1; visibility: visible; transform: none; height: auto; margin-bottom: 34px; }
 .simples .quem { margin-top: 0; } .simples .topo-logo { opacity: 1; } .simples .topo { position: absolute; }
