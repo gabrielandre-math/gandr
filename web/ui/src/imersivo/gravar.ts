@@ -155,7 +155,7 @@ function fixarGrafos(passos: Passo[]) {
     const novas = new Map<string, [number, number][]>();
     const pecas = daqui.map((q): Peca => {
       const v = q.chave ? m.onde.get(q.chave) : undefined;
-      if (v && eVertice(q)) return { ...q, x: v.x, y: v.y, largura: v.largura, altura: v.altura, cx: v.cx, cy: v.cy, r: v.r };
+      if (v && eVertice(q)) return { ...q, tipo: v.tipo, papel: v.papel, x: v.x, y: v.y, largura: v.largura, altura: v.altura, cx: v.cx, cy: v.cy, r: v.r };
       const par = q.tipo === 'linha' && q.chave ? pontas.get(q.chave) : undefined;
       if (par) {
         const [a, b] = par;
