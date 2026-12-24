@@ -15,7 +15,10 @@ impl Compilador<'_> {
         };
         self.emitir(nova, span);
         self.emitir(Op::GuardaLocal(r), span);
+        // as variáveis dos `para` só existem dentro da compreensão
+        let marca = self.f().abertos.len();
         self.clausulas(c, 0, r, span);
+        self.morrer_desde(marca);
         self.emitir(Op::CarregaLocal(r), span);
     }
 

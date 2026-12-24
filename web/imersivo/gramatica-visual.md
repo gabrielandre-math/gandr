@@ -18,6 +18,8 @@ A cena só mostra o que a execução gravou. Quando o rastro não diz o que acon
 | Decidiu com `e`, `ou` ou uma função | A condição aparece inteira, com os valores no lugar dos nomes, e depois Sim ou Não | a conta da linha |
 | Pôs ou tirou de uma estrutura | A peça entra ou sai por onde a estrutura deixa: a pilha por cima, a fila pelas pontas | o desenho da estrutura antes e depois |
 | Mudou uma ligação | A ponta da seta anda de um objeto para o outro | os campos do objeto |
+| Andou por um grafo | O vértice em que o programa está acende, o vizinho que ele olha fica cheio, e a ligação entre os dois fica verde. Os que já passaram ficam marcados, com as ligações por onde foram alcançados | o valor das variáveis: anda no grafo quem só guarda nome de vértice |
+| Chamou uma função anônima | Os parâmetros ficam num quadro à parte, e cada chamada traz valores novos | cada passo no corpo dela é uma chamada |
 | Leu letras de um texto | O texto abre em casas, uma letra em cada, com os índices embaixo | `palavra[i]` no código e o valor de `i` |
 | Escreveu na saída | A linha é digitada na tela. No fim ficam as últimas | a saída gravada |
 | Parou com erro | A cena para na linha e diz o motivo. O índice que saiu dos limites aparece com o valor dele | o erro da execução |
@@ -49,6 +51,9 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 
 - **Programa comprido:** vai em trechos de uns 1.200 passos. A tela diz em qual está, e o seguinte entra sozinho.
 - **Estrutura enorme:** aparece a parte em uso, com o aviso de quais posições são.
-- **Muitas estruturas:** ficam as sete usadas por último, e o nome das outras.
+- **Muitas estruturas:** as que as linhas de agora usam ficam grandes. As outras viram uma linha com o nome e os valores, e voltam quando o programa mexe nelas.
+- **Verdadeiro e falso numa casa:** aparecem como V e F. Nas variáveis e na legenda, por extenso.
+- **Lista ligada num telefone:** desce a tela, um nó embaixo do outro, com os nomes do lado.
+- **Nomes de índices em casas vizinhas:** ficam em fileiras diferentes, sem encostar.
 - **Muitas chamadas abertas:** ficam as seis de baixo, e quantas esperam em cima.
 - **Cena maior que a tela:** a câmera vai até o que está em uso. No fim ela mostra tudo.

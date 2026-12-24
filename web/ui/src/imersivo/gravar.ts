@@ -1,7 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import type { Conta, Passo, Rastro } from './rastro';
+import { linhasDe, pedaco, type Conta, type Passo, type Rastro } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -75,10 +75,37 @@ function letrasDe(codigos: string[]): Record<string, string[]> {
   return m;
 }
 
+/** Com que variáveis o código mexe em cada nome: `g.vizinhos(x)`, `m[x][y]`, `para v em g.vizinhos(x)`. */
+function usosDe(codigos: string[]): Record<string, string[]> {
+  const m: Record<string, string[]> = Object.create(null);
+  const por = (nome: string, t: string) => {
+    for (const [x] of t.matchAll(/[\p{L}_][\p{L}\d_]*/gu)) if (!(m[nome] ||= []).includes(x)) m[nome].push(x);
+  };
+  for (const t of codigos) {
+    for (const [, nome, campo, a, b, c] of t.matchAll(/([\p{L}_][\p{L}\d_]*)(\.[\p{L}_][\p{L}\d_]*)?(?:\(([^()]*)\)|\[([^[\]]*)\](?:\[([^[\]]*)\])?)/gu)) {
+      por(nome, [a, b, c].join(' '));
+      if (campo) por(campo.slice(1), [a, b, c].join(' '));
+    }
+    for (const [, x, nome] of t.matchAll(/\bpara\s+(?:cada\s+)?(\([^)]*\)|[\p{L}_][\p{L}\d_]*)\s+em\s+(?:isto\.)?([\p{L}_][\p{L}\d_]*)/gu)) por(nome, x);
+  }
+  return m;
+}
+
 /** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>): Fonte {
   const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const letras = letrasDe([codigo, ...Object.values(arquivos || {})]);
+  const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
+  const linhas = linhasDe({ codigo, arquivos });
+  const daLinha = new Map<string, string[]>();
+  const nomesDaLinha = (p: Passo) => {
+    const k = `${p.arquivo}:${p.linha}:${p.coluna}`;
+    if (!daLinha.has(k)) {
+      const l = linhas(p.arquivo)[p.linha - 1] || '';
+      daLinha.set(k, l.slice(...pedaco(l, p.coluna)).replace(/"[^"]*"/g, '').match(/[\p{L}_][\p{L}\d_]*/gu) || []);
+    }
+    return daLinha.get(k);
+  };
   return {
     total: g.total,
     async pedir(inicio) {
@@ -94,6 +121,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
           resto = [];
           cobrirInternos(p, doAluno);
           p.letras = letras;
+          p.usos = usos;
+          p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
           passos.push(p);

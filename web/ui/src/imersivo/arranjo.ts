@@ -110,6 +110,18 @@ function soltas(e: Pick<Estado, 'passo'> & Partial<Estado>) {
   return variaveisDe(p).filter((v) => !ehRef(v.valor) && !indices.has(v.nome) && v.nome !== e.troca?.nome && v.valor.tipo !== 'nulo');
 }
 
+/** Em que fileira cada nome fica embaixo das casas: dois que se encostariam ficam um embaixo do outro. */
+export function fileiras(nomes: { nome: string; x: number }[], tam: number): number[] {
+  const f: number[] = [];
+  nomes.forEach((a, i) => {
+    const ocupadas = new Set(nomes.slice(0, i).flatMap((b, k) => (Math.abs(a.x - b.x) < ((a.nome.length + b.nome.length) / 2) * tam * 0.6 + 16 ? [f[k]] : [])));
+    let n = 0;
+    while (ocupadas.has(n)) n++;
+    f.push(n);
+  });
+  return f;
+}
+
 const CASA = 88;
 const VAO_CASA = 8;
 
@@ -188,7 +200,8 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   const cx = (k: number) => (k - (n - 1) / 2) * passo;
   const teto = -alto - 172;
   // os índices que param na mesma coluna ficam um embaixo do outro
-  const juntos = Math.max(1, ...passos.map((p) => { const vs = (gradeDe(p)?.apontados || []).map((a) => a.valor); return Math.max(0, ...vs.map((v) => vs.filter((x) => x === v).length)); }));
+  const naFila = (js: { nome: string; valor: number }[]) => fileiras(js.map((a) => ({ nome: a.nome, x: cx(a.valor) })), 32);
+  const juntos = Math.max(1, ...passos.map((p) => 1 + Math.max(0, ...naFila(gradeDe(p)?.apontados || []))));
   const base = (juntos - 1) * 36;
   // o lugar das variáveis, do lado esquerdo
   const letras = estreita ? 0 : Math.max(0, ...passos.map((p) => soltas({ passo: p }).reduce((s, v) => Math.max(s, v.nome.length + 3 + (v.valor.texto ?? '').length), 0)));
@@ -228,7 +241,8 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         }
         const j = d.apontados?.filter((a) => a.valor >= 0 && a.valor < v.length) || [];
         v.forEach((_, k) => m.set(`num:0:${k}`, novo({ forma: 'texto', x: cx(k), y: 36, texto: String(k), tam: j.some((a) => a.valor === k) ? 30 : 23, apagado: j.some((a) => a.valor === k) ? 0 : 0.62 })));
-        j.forEach((a, i) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + j.slice(0, i).filter((b) => b.valor === a.valor).length * 36, texto: a.nome, tam: 32, peso: 700 })));
+        const f = naFila(j);
+        j.forEach((a, i) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + f[i] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
       // o laço de fora: em que volta está
       soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + k * 150, y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
