@@ -143,14 +143,6 @@ pub fn painel(r: &Retrato) -> Painel {
     p
 }
 
-/// Cada item com o nome que o programa daria a ele: `v[0]`, `v[1]`.
-fn nomear<'a>(xs: &'a [Visto], nome: &str) -> Vec<(&'a Visto, String)> {
-    xs.iter()
-        .enumerate()
-        .map(|(i, x)| (x, format!("{nome}[{i}]")))
-        .collect()
-}
-
 struct Montador<'a> {
     r: &'a Retrato,
     ctx: Ctx<'a>,
@@ -315,8 +307,14 @@ impl<'a> Montador<'a> {
                         let cabe = self
                             .caixa(v)
                             .is_some_and(|(_, c)| self.ctx.cabe_no_campo(c));
-                        if !cabe && fundura < FUNDURA {
-                            self.visitar(v, &format!("{nome}.{n}"), fundura + 1, espera);
+                        match self.caixa(v) {
+                            Some((i, _)) if cabe => {
+                                self.p.cobertas.insert(i);
+                            }
+                            _ if fundura < FUNDURA => {
+                                self.visitar(v, &format!("{nome}.{n}"), fundura + 1, espera);
+                            }
+                            _ => {}
                         }
                     }
                 }
@@ -341,16 +339,15 @@ impl<'a> Montador<'a> {
 
     /// Um objeto sem desenho próprio (nem nó, nem estrutura, nem variante sem
     /// dados)? É o que vira cartão ou linha de tabela.
-    fn comum(&self, v: &Visto) -> Option<(u64, &'a Txt, &'a [(Txt, Visto)])> {
-        let (id, c) = self.caixa(v)?;
-        let Caixa::Objeto { classe, campos } = c else {
-            return None;
+    fn comum(&self, v: &Visto) -> bool {
+        let Some((id, c @ Caixa::Objeto { classe, campos })) = self.caixa(v) else {
+            return false;
         };
         let proprio = self.ctx.sem_dados(v)
             || self.ctx.papeis_de(id).is_some()
             || !self.entradas(classe, campos).is_empty()
             || self.marcada(c);
-        (!proprio).then_some((id, classe, campos))
+        !proprio
     }
 
     /// Uma estrutura com desenho próprio (pilha, lista, árvore)?
@@ -369,35 +366,41 @@ impl<'a> Montador<'a> {
     /// se são estruturas. Diz se resolveu.
     fn colecao(&mut self, id: u64, c: &'a Caixa, nome: &str, fundura: usize, espera: bool) -> bool {
         let r = self.r;
-        // o nome de cada item, para o que é desenhado à parte
-        let (forma, itens): (_, Vec<(&'a Visto, String)>) = match c {
-            Caixa::Vetor(xs) => ("vetor", nomear(xs, nome)),
-            Caixa::Tupla(xs) => ("tupla", nomear(xs, nome)),
-            Caixa::Conjunto(xs) => ("conjunto", nomear(xs, nome)),
-            Caixa::Dicionario(xs) => (
-                "dicionário",
-                xs.iter()
-                    .map(|(k, v)| (v, format!("{nome}[{}]", self.ctx.em_casa(k))))
-                    .collect(),
-            ),
+        let (forma, itens): (_, Vec<&'a Visto>) = match c {
+            Caixa::Vetor(xs) => ("vetor", xs.iter().collect()),
+            Caixa::Tupla(xs) => ("tupla", xs.iter().collect()),
+            Caixa::Conjunto(xs) => ("conjunto", xs.iter().collect()),
+            Caixa::Dicionario(xs) => ("dicionário", xs.iter().map(|(_, v)| v).collect()),
             _ => return false,
         };
-        let nulo = |v: &Visto| matches!(v, Visto::Simples { tipo, .. } if *tipo == "nulo");
-        let cheios: Vec<&(&Visto, String)> = itens.iter().filter(|(v, _)| !nulo(v)).collect();
-        if cheios.is_empty() || fundura >= FUNDURA {
+        // só números e textos: a grade já mostra tudo
+        if fundura >= FUNDURA || !itens.iter().any(|v| matches!(v, Visto::Ref(_))) {
             return false;
         }
-        if cheios.iter().all(|(v, _)| self.estrutura(v)) {
+        // o nome de um item, para o que é desenhado à parte
+        let nome_de = |ctx: &Ctx, i: usize| match c {
+            Caixa::Dicionario(xs) => format!("{nome}[{}]", ctx.em_casa(&xs[i].0)),
+            _ => format!("{nome}[{i}]"),
+        };
+        let nulo = |v: &Visto| matches!(v, Visto::Simples { tipo, .. } if *tipo == "nulo");
+        let cheios: Vec<(usize, &'a Visto)> = itens
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| !nulo(v))
+            .map(|(i, v)| (i, *v))
+            .collect();
+        if cheios.iter().all(|(_, v)| self.estrutura(v)) {
             // torres = [Pilha, Pilha, Pilha]: cada pilha com o nome `torres[0]`
-            for (v, n) in cheios.iter().take(CAMADAS) {
-                self.visitar(v, n, fundura + 1, espera);
+            for (i, v) in cheios.iter().take(CAMADAS) {
+                let n = nome_de(&self.ctx, *i);
+                self.visitar(v, &n, fundura + 1, espera);
             }
             return forma == "vetor" && cheios.len() == itens.len() && itens.len() <= CAMADAS;
         }
         if let Some((classe, colunas)) = self.mesmos_campos(&cheios) {
             let linhas: Vec<Option<u64>> = itens
                 .iter()
-                .map(|(v, _)| self.caixa(v).map(|(i, _)| i))
+                .map(|v| self.caixa(v).map(|(i, _)| i))
                 .collect();
             let faltam = colunas.len().saturating_sub(COLUNAS);
             let mut nomes: Vec<(Txt, usize)> = Vec::new();
@@ -432,16 +435,25 @@ impl<'a> Montador<'a> {
             self.por(id, nome, espera, Conteudo::Tabela(t));
             // o que uma célula só resume (outro objeto, um vetor grande) é
             // desenhado à parte, se as linhas são poucas
-            for (v, n) in cheios {
+            for (i, v) in cheios {
                 let Some((_, linha)) = self.caixa(v) else {
                     continue;
+                };
+                let n = if poucas {
+                    nome_de(&self.ctx, i)
+                } else {
+                    String::new()
                 };
                 let dentro: Vec<(&Visto, String)> = match linha {
                     Caixa::Objeto { campos, .. } => campos
                         .iter()
                         .map(|(c, x)| (x, format!("{n}.{c}")))
                         .collect(),
-                    Caixa::Tupla(xs) => nomear(xs, n),
+                    Caixa::Tupla(xs) => xs
+                        .iter()
+                        .enumerate()
+                        .map(|(k, x)| (x, format!("{n}.{k}")))
+                        .collect(),
                     Caixa::Dicionario(xs) => xs
                         .iter()
                         .map(|(k, x)| (x, format!("{n}[{}]", self.ctx.em_casa(k))))
@@ -464,7 +476,7 @@ impl<'a> Montador<'a> {
             }
             return true;
         }
-        if cheios.iter().any(|(v, _)| self.comum(v).is_some()) {
+        if cheios.iter().any(|(_, v)| self.comum(v)) {
             if forma == "vetor" {
                 self.em_fila.push(id);
                 // o lugar dele já fica marcado, para outro nome achar o desenho
@@ -480,21 +492,23 @@ impl<'a> Montador<'a> {
                 );
                 return true;
             }
-            for (v, n) in cheios.iter().take(CAMADAS) {
-                self.visitar(v, n, fundura + 1, espera);
+            for (i, v) in cheios.iter().take(CAMADAS) {
+                let n = nome_de(&self.ctx, *i);
+                self.visitar(v, &n, fundura + 1, espera);
             }
             return false;
         }
         // vetores e dicionários que não cabem na casa do item ganham desenho
         let matriz = matches!(c, Caixa::Vetor(xs) if self.eh_matriz(xs));
         if !matriz {
-            for (v, n) in cheios.iter().take(CAMADAS) {
+            for (i, v) in cheios.iter().take(CAMADAS) {
                 let cabe = match self.caixa(v) {
                     Some((_, c)) => self.ctx.cabe_no_campo(c),
                     None => true,
                 };
                 if !cabe && !matches!(self.caixa(v), Some((_, Caixa::Objeto { .. }))) {
-                    self.visitar(v, n, fundura + 1, espera);
+                    let n = nome_de(&self.ctx, *i);
+                    self.visitar(v, &n, fundura + 1, espera);
                 } else if let Some((i, _)) = self.caixa(v) {
                     self.p.cobertas.insert(i);
                 }
@@ -554,16 +568,19 @@ impl<'a> Montador<'a> {
 
     /// Se todos os itens são objetos comuns da mesma classe, tuplas do mesmo
     /// tamanho ou dicionários com chaves de texto, a classe e as colunas.
-    fn mesmos_campos(&self, itens: &[&(&'a Visto, String)]) -> Option<(String, Vec<Txt>)> {
+    fn mesmos_campos(&self, itens: &[(usize, &'a Visto)]) -> Option<(String, Vec<Txt>)> {
         let caixas: Vec<&Caixa> = itens
             .iter()
-            .map(|(v, _)| self.caixa(v).map(|(_, c)| c))
+            .map(|(_, v)| self.caixa(v).map(|(_, c)| c))
             .collect::<Option<_>>()?;
         match caixas[0] {
             Caixa::Objeto { classe, campos } => {
-                let iguais = itens
-                    .iter()
-                    .all(|(v, _)| self.comum(v).is_some_and(|(_, c, _)| c == classe));
+                // a classe diz quase tudo: olhar os campos de cada um dos milhares
+                // de objetos de um vetor deixaria o passo lento
+                let iguais = itens.iter().take(64).all(|(_, v)| self.comum(v))
+                    && caixas
+                        .iter()
+                        .all(|c| matches!(c, Caixa::Objeto { classe: c, .. } if c == classe));
                 (iguais && !campos.is_empty()).then(|| {
                     (
                         classe.to_string(),
@@ -632,7 +649,7 @@ impl<'a> Montador<'a> {
                 let Some((x, c)) = self.caixa(v) else {
                     continue;
                 };
-                let outro = self.comum(v).is_some();
+                let outro = self.comum(v);
                 if !outro && !self.vistos.contains(&x) && self.ctx.cabe_no_campo(c) {
                     self.dentro.insert(x);
                     self.p.cobertas.insert(x);

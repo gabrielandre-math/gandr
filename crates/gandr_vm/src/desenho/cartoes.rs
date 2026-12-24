@@ -149,9 +149,7 @@ impl<'a> Ctx<'a> {
             Caixa::Dicionario(xs) => quantos("dicionário", xs.len(), "vazio"),
             Caixa::Funcao(n) => format!("função {n}"),
             Caixa::Nativo(n) => n.curto(),
-            Caixa::Objeto { classe, .. } if self.sem_dados(v) => {
-                curto(variante(classe).unwrap_or(classe))
-            }
+            Caixa::Objeto { classe, .. } if self.sem_dados(v) => curto(classe),
             Caixa::Objeto { classe, campos } => {
                 // o primeiro texto diz qual objeto é melhor do que um número
                 let simples = |quer: Option<&str>| {

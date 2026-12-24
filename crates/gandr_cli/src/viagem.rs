@@ -63,6 +63,7 @@ impl Reexecucao {
         vm.argumentos = self.argumentos.clone();
         vm.limite_passos = self.limite_instrucoes;
         vm.nomes_globais = p.nomes_globais.clone();
+        crate::usos::ligar_vistas(&mut vm, p);
         vm
     }
 }

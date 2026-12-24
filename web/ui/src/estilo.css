@@ -7170,8 +7170,13 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 .coluna-pilha {
   gap: 0;
 }
+/* a pilha se lê de cima para baixo: à esquerda a função, à direita as variáveis dela */
 .quadro {
-  padding: 12px 0 14px;
+  display: grid;
+  grid-template-columns: 154px minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: start;
+  padding: 11px 0 13px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -7193,9 +7198,9 @@ div + .quadro {
   box-shadow: none;
 }
 .quadro .cabecalho {
-  align-items: baseline;
-  gap: 4px 12px;
-  padding: 0;
+  display: block;
+  min-width: 0;
+  padding: 19px 0 0;
   border: 0;
   background: none;
 }
@@ -7203,8 +7208,15 @@ div + .quadro {
   background: none;
 }
 .quadro .nome-funcao {
-  font: 600 13px var(--mono);
+  display: block;
+  overflow: hidden;
+  font: 600 13px/18px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--texto-2);
+}
+.quadro.global .cabecalho {
+  padding-top: 28px;
 }
 .quadro.global .nome-funcao {
   font-weight: 500;
@@ -7215,24 +7227,25 @@ div + .quadro {
 }
 .quadro .linha-quadro {
   margin: 0;
-}
-.quadro-espera {
-  font-size: 12px;
-  color: var(--texto-3);
+  line-height: 16px;
 }
 .quadro.esperando .variaveis {
   opacity: 0.62;
 }
 .quadro .sem-variaveis {
-  padding: 6px 0 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 18px;
   font-style: normal;
+}
+.quadro:has(.sem-variaveis) .cabecalho {
+  padding-top: 0;
 }
 div.variaveis {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 14px;
   width: auto;
-  margin-top: 9px;
   font: 600 13px var(--mono);
 }
 .variavel {
@@ -7251,7 +7264,6 @@ div.variaveis {
 .variavel .casa {
   max-width: min(100%, 420px);
   min-width: 44px;
-  justify-content: flex-start;
   padding: 0 11px;
 }
 .casa.ref {
@@ -7346,6 +7358,21 @@ div.variaveis {
 }
 .grade-objetos .grade-chave {
   padding-right: 8px;
+}
+.grade-objetos .grade-chave .casa {
+  width: max-content;
+  min-width: 100%;
+}
+@media (max-width: 860px) {
+  .quadro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quadro .cabecalho,
+  .quadro.global .cabecalho {
+    display: flex;
+    gap: 12px;
+    padding: 0;
+  }
 }
 .casa.chave {
   color: var(--texto-2);

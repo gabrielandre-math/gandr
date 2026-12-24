@@ -95,9 +95,8 @@ function Quadro({ titulo, linha, biblioteca, espera, variaveis, montao, classe, 
   return (
     <section className={`quadro ${classe}`}>
       <header className="cabecalho">
-        <span className="nome-funcao">{titulo}</span>
-        {biblioteca ? <span className="linha-quadro" title="Função da biblioteca">{biblioteca}</span> : linha ? <span className="linha-quadro">linha {linha}</span> : null}
-        {espera && <span className="quadro-espera">espera {espera}</span>}
+        <span className="nome-funcao" title={titulo}>{titulo}</span>
+        {biblioteca ? <span className="linha-quadro" title="Função da biblioteca">{biblioteca}</span> : linha ? <span className="linha-quadro" title={espera && `Parada aqui até ${espera} terminar`}>{`linha ${linha}${espera ? ', espera' : ''}`}</span> : null}
       </header>
       {!variaveis.length ? (
         <div className="sem-variaveis">sem variáveis</div>
@@ -448,10 +447,6 @@ export function Memoria() {
 
       <Estruturas p={p} ant={ant} id="mEstruturas" />
 
-      <ContaPorPartes />
-
-      <Observacao />
-
       <Cobertas.Provider value={cobertas}>
       <div className={`desenho-memoria ${ids.length ? '' : 'sem-montao'}`} id="mDesenho" ref={area} onMouseOver={(e) => sobre(e, true)} onMouseOut={(e) => sobre(e, false)}>
         <LayoutGroup id="memoria">
@@ -499,6 +494,11 @@ export function Memoria() {
         </svg>
       </div>
       </Cobertas.Provider>
+
+      {/* a conta e as observações mudam de altura a cada passo: embaixo, elas não empurram as variáveis */}
+      <ContaPorPartes />
+
+      <Observacao />
 
       {p.saida ? (
         <div className="saida-ate-aqui">

@@ -39,13 +39,13 @@ export function fraseDosCartoes(d: any, antes: any | null, comparou: boolean, cr
   // com mais de um cartão, o campo leva o nome de quem ele é
   const varios = agora.titulos.size > 1;
   const campo = (chave: string) => {
-    const nome = chave.replace(/^o\d+\./, '').replace(/\.chave$/, '');
+    const nome = chave.replace(/^o\d+\./, '').replace(/^guarda /, '').replace(/\.chave$/, '');
     if (!varios) return nome;
     const dono = agora.nomes.get(objeto(chave)) || agora.titulos.get(objeto(chave));
     return dono ? `${dono}.${nome}` : nome;
   };
   const quem = (o: string) => agora.nomes.get(o) || agora.titulos.get(o) || '';
-  if (d.forma === 'função') return criada ? 'Função guardada neste passo.' : '';
+  if (d.forma === 'função' && criada) return 'Função guardada neste passo.';
   if (criada && !varios) return `Criou ${agora.titulos.values().next().value || 'o objeto'}.`;
   const frases: string[] = [];
   if (velho) {

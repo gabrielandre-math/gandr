@@ -253,6 +253,13 @@ fn classes_do_projeto(p: &Projeto) -> Classes {
     r
 }
 
+/// O retrato desta máquina leva o que o passo a passo desenha: os valores da
+/// biblioteca com o conteúdo e as funções guardadas em variáveis.
+pub fn ligar_vistas(vm: &mut Vm, p: &Projeto) {
+    vm.vistas = true;
+    vm.variaveis_globais = variaveis_globais(p);
+}
+
 /// Os nomes das variáveis de fora das funções, em todos os arquivos.
 fn variaveis_globais(p: &Projeto) -> HashSet<Txt> {
     let mut nomes = Vec::new();
@@ -611,8 +618,6 @@ pub struct Acompanha {
 
 impl Acompanha {
     pub fn novo(p: &Projeto, vm: &mut Vm) -> Acompanha {
-        vm.vistas = true;
-        vm.variaveis_globais = variaveis_globais(p);
         Acompanha {
             leituras: Rc::new(Leituras::do_projeto(p)),
             biblioteca: Biblioteca::do_projeto(p),
