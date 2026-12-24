@@ -1665,7 +1665,7 @@ export async function passoAPasso() {
 }
 
 /** O arquivo com o modo imersivo só baixa quando alguém vai usar. */
-export const prepararAssistir = () => void import('./imersivo/abrir').catch(() => {});
+export const prepararAssistir = () => void Promise.all([import('./imersivo/abrir'), import('./explicar/abrir')]).catch(() => {});
 
 /** Grava a execução e mostra o algoritmo acontecendo, em tela cheia. */
 export async function assistir() {
@@ -1673,7 +1673,7 @@ export async function assistir() {
   const p = atual();
   // o botão apaga enquanto grava, e o foco sai dele
   const voltarPara = document.activeElement as HTMLElement | null;
-  const baixar = import('./imersivo/abrir').catch(() => null);
+  const baixar = Promise.all([import('./imersivo/abrir'), import('./explicar/abrir')]).then(([a, b]) => ({ ...a, ...b })).catch(() => null);
   const semente = Math.floor(Math.random() * 2 ** 52);
   const r = await gravarPassos(ler().entrada, semente);
   if (!r?.total) return;
@@ -1690,10 +1690,13 @@ export async function assistir() {
       return fonte(g, mais);
     });
   let id = ler().rastro!.id;
+  // na prova, e quando o professor não deixa, a cena abre sem o painel de explicar
+  const explicar = ler().iaProva || ler().exercicio?.ia === 'nada' ? undefined : m.explicar(contextoDoExercicio);
   definir({ assistindo: true });
   m.abrirPalco(document.body, p.nome, fonte(r, ler().entrada), {
     tema: ler().tema,
     menosMovimento: ler().preferencias.reduzirAnimacoes,
+    explicar,
     origens: (linha, arquivo) => (!arquivo || arquivo === atual().ativo ? ed.lugaresDosValores(linha) : []),
     aoSair: ({ passo, fim }) => {
       definir({ assistindo: false });
