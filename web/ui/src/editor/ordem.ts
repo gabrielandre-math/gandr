@@ -161,11 +161,17 @@ function blocoDe(cab: Pedaco[], fora: Bloco | undefined): Bloco {
   return 'bloco';
 }
 
+/** Também podem ser nomes, mas depois de um valor ligam as partes da frase: `para i de`, `10 passo`. */
+const LIGAM = new Set(['de', 'passo', 'como']);
+
 /** Termina uma expressão: depois dele só cabe um operador, uma palavra que liga ou um sinal. */
-const terminaValor = (c: Pedaco, anterior: Pedaco | undefined) =>
+const terminaValor = (c: Pedaco, anterior: Pedaco | undefined): boolean =>
   c.tipo === 'v' ||
-  (c.tipo === 'n' && (!RESERVADAS.has(c.p) || anterior?.t === '.' || anterior?.t === '?.' || PALAVRAS_DE_VALOR.has(c.p))) ||
+  (c.tipo === 'n' && !(LIGAM.has(c.p) && anterior && (anterior.tipo === 'v' || /^[\p{L}_)\]}]/u.test(anterior.t)) && !RESERVADAS.has(anterior.p)) && (!RESERVADAS.has(c.p) || anterior?.t === '.' || anterior?.t === '?.' || PALAVRAS_DE_VALOR.has(c.p))) ||
   /^(?:[)\]}!]|\+\+|--)$/.test(c.t);
+
+/** Há um parêntese aberto e a linha de cima acabou num valor: faltou fechar. */
+const topoAberto = (a: { c: string }[]) => a.length > 0 && a[a.length - 1].c !== '{';
 
 /**
  * Onde o cursor está, pelos pedaços antes dele. `sugerido` é o lugar que o editor já
@@ -181,7 +187,11 @@ export function contextoDe(v: Pedaco[], sugerido: string, novaLinha: boolean, te
   for (let i = 0; i < v.length; i++) {
     const c = v[i];
     // uma linha que ficou pela metade não estraga as de baixo
-    if (c.linha && (COMECA_LINHA.has(c.p) || (c.p === 'para' && !/^[(,[=]$/.test(v[i - 1]?.t ?? '')))) {
+    if (c.linha && (COMECA_LINHA.has(c.p) || (c.p === 'para' && !/^[(,[]$/.test(v[i - 1]?.t ?? '')))) {
+      soltarParenteses();
+      inicio = i;
+    }
+    if (c.linha && c.tipo === 'n' && topoAberto(abertos) && terminaValor(v[i - 1], v[i - 2]) && !SEGUEM.has(c.p)) {
       soltarParenteses();
       inicio = i;
     }
@@ -254,7 +264,7 @@ function palavrasDoInicio(v: Pedaco[], blocos: Bloco[], fechado: { bloco?: Bloco
   const k = blocos.findIndex((b) => b === 'funcao' || b === 'classe');
   const perto = k < 0 ? blocos : blocos.slice(0, k);
   const laco = perto.includes('laco');
-  const m = mapa({ escreva: 18, se: 12, var: 15, para: 8, enquanto: 3, const: 1, escolha: 0.8, tente: 0.6, falhar: 1, repita: 1.2, faca: 0.2, fazer: 0.2, assercao: 0.2, tendo: 0.05, paralelo: 0.05, aguardar: 0.05, medir: 0.05 });
+  const m = mapa({ escreva: 18, se: 12, var: 15, para: 8, enquanto: 4.5, const: 1, escolha: 1.2, tente: 0.6, falhar: 1, repita: 1.2, faca: 0.2, fazer: 0.2, assercao: 0.2, tendo: 0.05, paralelo: 0.05, aguardar: 0.05, medir: 0.05 });
   if (funcao) {
     m.set('retorna', 14);
     m.set('produzir', 0.2);

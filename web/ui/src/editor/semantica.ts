@@ -665,6 +665,8 @@ const MODIFICADORES = '(?:(?:publico|privado|protegido|estatico|estatica|abstrat
 const RE_NOME_NOVO = new RegExp(`${NAO_LETRA}(?:(?:var|variavel|const|constante|fixo)(?:\\s+[^=:;(]*,)?|funcao|classe(?:\\s+(?:abstrata|abstrato|final))?|interface|enumeracao|registro|modulo|como|para\\s+cada)\\s+(?:\\((?:[^()]*,)?\\s*)?$|${NAO_LETRA}(?:peg(?:ue|ar)|para)\\s*\\((?:[^();]*,)?\\s*$`, 'u');
 const RE_TIPO_DE_NOME = new RegExp(`${NAO_LETRA}(?:var|variavel|const|constante|fixo)\\s+${NOME}\\s*:\\s*$|${NAO_LETRA}(?:herda|mescla|extensao)\\s+$|${NAO_LETRA}implementa\\s+(?:${NOME}\\s*,\\s*)*$`, 'u');
 const RE_RETORNO = new RegExp(`(?:${NAO_LETRA}funcao|^\\s*${MODIFICADORES}${NOME}\\s*\\().*\\)\\s*:\\s*$`, 'u');
+/** `Pilha<`, `dicionario<texto, `: dentro do `<` vem um tipo. */
+const RE_GENERICO = /(?:(?:^|[^\p{L}\p{N}_])(?:dicion[aá]rio|conjunto)|\p{Lu}[\p{L}\p{N}_]*)<(?:[^<>();]*,)?\s*$/u;
 const RE_ABRE_PARAMETROS = new RegExp(`${NAO_LETRA}(?:funcao(?:\\s+${NOME})?|construtor|registro\\s+${NOME})\\s*(?:<[^>()]*>)?\\s*$`, 'u');
 const RE_METODO = new RegExp(`^\\s*${MODIFICADORES}(?:(?:obter|definir)\\s+)?(?:${NOME}|operador\\s*[^\\p{L}\\s(]+|[^\\p{L}\\s(]+)\\s*(?:<[^>()]*>)?\\s*$`, 'u');
 const RE_CORPO = new RegExp(`^\\s*(?:(?:exportar|abstrata|final|estatica|publico|privado)\\s+)*(classe|interface|registro|extensao|enumeracao)(?![\\p{L}\\p{N}_])`, 'u');
@@ -685,7 +687,7 @@ export function lugarDe(st: EditorState, de: number, explicito = false): Lugar {
   if (/(?:^|[^\p{L}\p{N}_.])classe\s+$/u.test(antes) && /^\p{Ll}/u.test(st.sliceDoc(de, de + 1))) return { tipo: 'abstrata' };
   if (RE_NOME_NOVO.test(antes)) return { tipo: 'nada' };
   if (new RegExp(`${NAO_LETRA}para\\s+$`, 'u').test(antes)) return { tipo: 'para' };
-  if (RE_TIPO_DE_NOME.test(antes) || RE_RETORNO.test(antes)) return { tipo: 'tipo' };
+  if (RE_TIPO_DE_NOME.test(antes) || RE_RETORNO.test(antes) || RE_GENERICO.test(l.text.slice(0, de - l.from))) return { tipo: 'tipo' };
   const texto = trechoAntes(st, de, 20000);
   const abertos = abertosNoFim(texto);
   const topo = abertos[abertos.length - 1];

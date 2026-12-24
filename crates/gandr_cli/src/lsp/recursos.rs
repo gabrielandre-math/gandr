@@ -1503,7 +1503,7 @@ fn pedacos_da_expressao(expr: &str) -> Option<Vec<(&str, Vec<u8>)>> {
             }
         }
         v.push((nome, sufixos));
-        if i < b.len() && b[i] == b'?' {
+        if i < b.len() && matches!(b[i], b'?' | b'!') {
             i += 1;
         }
         if i == b.len() {
@@ -1586,6 +1586,16 @@ fn tipo_da_classe_em_volta(est: &Estado, texto: &str, pos: usize) -> Option<Tipo
     }
 }
 
+/// A classe como valor (`Conta.total`), pelo nome.
+fn tipo_da_classe(ctx: &gandr_semantica::Contexto, nome: &str) -> Option<Tipo> {
+    let id = super::indice::classe_por_nome(ctx, nome)?;
+    let global = ctx.classes.get(id as usize)?.global;
+    match &ctx.globais.get(global as usize)?.tipo {
+        t @ Tipo::Classe(rc) if rc.id == id => Some(t.clone()),
+        _ => None,
+    }
+}
+
 /// O tipo de `a.b(x)[i]`, seguindo os nomes que a análise conhece, sem analisar
 /// de novo. `None` quando a expressão foge do que dá para seguir assim.
 pub(super) fn tipo_da_expressao(est: &Estado, texto: &str, ini: usize, fim: usize) -> Option<Tipo> {
@@ -1615,7 +1625,12 @@ pub(super) fn tipo_da_expressao(est: &Estado, texto: &str, ini: usize, fim: usiz
         if d.especie == Especie::Modulo {
             return None;
         }
-        d.tipo.clone()?
+        match &d.tipo {
+            Some(t) => t.clone(),
+            None => tipo_da_classe(ctx, &d.nome)?,
+        }
+    } else if let Some(t) = tipo_da_classe(ctx, primeiro) {
+        t
     } else {
         // função da biblioteca: `leia()`, `leia.inteiro()`, `aleatorio.escolher(v)`
         let (nome, chamada) = match (sufixos.is_empty(), resto.split_first()) {
