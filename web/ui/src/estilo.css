@@ -657,6 +657,12 @@ code {
     padding: 0 9px;
   }
 }
+/* com o Assistir na barra, a palavra projeto sai para o nome caber */
+@media (max-width: 1240px) {
+  .seletor-rotulo {
+    display: none;
+  }
+}
 /* o que também está no menu Mais dá lugar ao nome do projeto */
 @media (max-width: 1100px) {
   .so-largo,
@@ -8416,21 +8422,16 @@ button.ir-teste:hover {
   }
 }
 
-/* ===== botão de rodar: verde da marca; no computador fica num grupo com Passo a passo ===== */
+/* ===== botão de rodar: verde da marca, texto e ícone brancos no claro e no escuro; no computador fica num grupo com Passo a passo ===== */
 .bt-rodar {
   --rodar-fundo: #17804f;
   --rodar-fundo-2: #12693f;
+  --rodar-fundo-3: #0f5a36;
   --rodar-texto: #ffffff;
   --rodar-sombra: rgba(23, 128, 79, 0.5);
   border-radius: 10px 10px 10px 4px;
   font-weight: 600;
   letter-spacing: -0.005em;
-}
-[data-tema='escuro'] .bt-rodar {
-  --rodar-fundo: #34c27f;
-  --rodar-fundo-2: #4fd394;
-  --rodar-texto: #08190f;
-  --rodar-sombra: rgba(52, 194, 127, 0.35);
 }
 
 /* verde da marca, cheio. Ícone e texto da mesma cor, sem o triângulo verde sobre preto */
@@ -8448,6 +8449,10 @@ button.ir-teste:hover {
   --bt-borda: var(--rodar-fundo-2);
   transform: translateY(-1px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 16px -8px var(--rodar-sombra);
+}
+.bt-rodar.bt-primario:active:not(:disabled) {
+  --bt-fundo: var(--rodar-fundo-3);
+  --bt-borda: var(--rodar-fundo-3);
 }
 .bt-rodar.bt-primario:hover:not(:disabled) svg {
   transform: translateX(1px);
