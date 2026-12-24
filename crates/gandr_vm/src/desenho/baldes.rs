@@ -132,6 +132,32 @@ impl<'a> Ctx<'a> {
         Some(self.tabela(id, xs, None, None, false, "", "", id))
     }
 
+    /// Um vetor com o começo de uma corrente de nós em cada casa. Se duas
+    /// casas levam ao mesmo nó, ele não é uma tabela de espalhamento.
+    pub(super) fn tabela_de_correntes(&self, id: u64, xs: &'a [Visto]) -> Option<Desenho> {
+        let mut vistos = std::collections::HashSet::new();
+        for x in xs {
+            let mut atual = Some(x);
+            while let Some(Visto::Ref(i)) = atual {
+                if !vistos.insert(*i) || vistos.len() > 400 {
+                    return None;
+                }
+                atual = self.seguinte(*i);
+            }
+        }
+        Some(self.tabela(id, xs, None, None, false, "", "", id))
+    }
+
+    /// Para onde o nó de uma corrente aponta.
+    fn seguinte(&self, id: u64) -> Option<&'a Visto> {
+        let p = self.papeis_de(id)?;
+        let campo = p.proximo.as_ref().or(match p.outras.as_slice() {
+            [c] => Some(c),
+            _ => None,
+        })?;
+        self.campo(self.montao.get(&id).copied()?, campo)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn tabela(
         &self,
@@ -225,6 +251,7 @@ impl<'a> Ctx<'a> {
             } else {
                 self.campos_simples(id)
             },
+            pintura: Default::default(),
         }
     }
 
@@ -279,8 +306,7 @@ impl<'a> Ctx<'a> {
                     }
                     vistos.push(*i);
                     r.push(self.entrada_da_tabela(v));
-                    let proximo = self.papeis_de(*i).and_then(|p| p.proximo.clone());
-                    atual = proximo.and_then(|n| self.campo(self.montao[i], &n));
+                    atual = self.seguinte(*i);
                 }
             }
             (Visto::Simples { tipo, .. }, _) if *tipo == "nulo" => {}
@@ -364,7 +390,11 @@ impl<'a> Ctx<'a> {
             },
             id: Some(id),
             inferida: true,
-            corpo: Corpo::UniaoBusca { pai, itens },
+            corpo: Corpo::UniaoBusca {
+                pai,
+                itens,
+                nome: "pai".into(),
+            },
             legenda: self.legenda.clone(),
             porque: "a casa i guarda o pai de i".into(),
             campos: if classe.is_empty() {
@@ -372,6 +402,7 @@ impl<'a> Ctx<'a> {
             } else {
                 self.campos_simples(id)
             },
+            pintura: Default::default(),
         })
     }
 
@@ -395,6 +426,23 @@ impl<'a> Ctx<'a> {
             return None;
         }
         Some((self.floresta(vetor, xs, classe, id)?, vetor))
+    }
+
+    /// A floresta de um vetor em que o programa sobe até a raiz.
+    pub(super) fn floresta_do_vetor(
+        &self,
+        id: u64,
+        xs: &'a [Visto],
+        nome: &str,
+    ) -> Option<Desenho> {
+        if xs.len() < 2 || xs.len() > MAXIMO_DE_PAIS {
+            return None;
+        }
+        let mut d = self.floresta(id, xs, "", id)?;
+        if let Corpo::UniaoBusca { nome: n, .. } = &mut d.corpo {
+            *n = nome.rsplit('.').next().unwrap_or(nome).to_string();
+        }
+        Some(d)
     }
 
     /// A floresta de uma variável chamada `pai`, `chefe`, `representante`...

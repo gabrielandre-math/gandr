@@ -106,7 +106,7 @@ pub fn desenhar(d: &Desenho) -> String {
             arestas,
             dirigido,
         } => grafo(vertices, arestas, *dirigido),
-        Corpo::UniaoBusca { pai, itens } => {
+        Corpo::UniaoBusca { pai, itens, .. } => {
             if pai.is_empty() {
                 "(vazio)\n".to_string()
             } else {

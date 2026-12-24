@@ -510,6 +510,23 @@ fn cena_do_painel(d: &Desenho) -> Json {
     if !d.porque.is_empty() {
         j.inserir("porque", d.porque.as_str());
     }
+    let p = &d.pintura;
+    if !p.chaves.is_empty() {
+        let lista =
+            |xs: &[String]| Json::Lista(xs.iter().map(|x| Json::from(x.as_str())).collect());
+        let nomes = |xs: &[Txt]| Json::Lista(xs.iter().map(|n| Json::from(&**n)).collect());
+        let mut t = Json::objeto()
+            .com("chaves", lista(&p.chaves))
+            .com("ponteiros", nomes(&p.ponteiros))
+            .com("andam", nomes(&p.andam));
+        if let Some(v) = &p.vistos {
+            t.inserir("vistos", lista(v));
+        }
+        if let Some(v) = &p.escolhidas {
+            t.inserir("escolhidas", lista(v));
+        }
+        j.inserir("pintura", t);
+    }
     if !d.campos.is_empty() {
         let campos = d
             .campos

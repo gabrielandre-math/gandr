@@ -1,0 +1,2150 @@
+//! O que o código faz com cada estrutura, lido antes de o programa rodar.
+//!
+//! Cada variável, campo e item é um nó de uma tabela de equivalências: o que
+//! é guardado, passado ou comparado com outra coisa é da mesma família que
+//! ela. Assim, se o item de `viz[a]` serve de índice onde `a` também serve,
+//! os dois são da mesma família e `viz` guarda ligações. O nome das variáveis
+//! não conta.
+//!
+//! O resultado é um [`Indicios`], que o desenho do modo de assistir consulta.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use gandr_sintaxe::ast::*;
+use gandr_vm::desenho::indicios::{Indicios, Papel, Parte, RedeNoCodigo};
+
+use crate::mesa::Biblioteca;
+use crate::Projeto;
+
+/// `2*x + c` e `(x - c) / 2`: as contas que andam numa árvore dentro de um vetor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Conta {
+    Dobro(i64),
+    Metade(i64),
+}
+
+/// O que uma expressão vale para a análise.
+#[derive(Debug, Clone, Default)]
+struct Val {
+    no: usize,
+    /// A conta de árvore e a variável de onde ela sai.
+    conta: Option<(Conta, usize)>,
+    /// A coleção de onde o valor foi lido, e em que parte do item.
+    origem: Option<(usize, Parte)>,
+    /// A variável, quando a expressão é só ela.
+    var: Option<usize>,
+    /// A função do programa que devolveu o valor.
+    chamada: Option<usize>,
+    /// Saiu de uma conta.
+    calculado: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct No {
+    acima: usize,
+    classe: Option<String>,
+    /// A família das posições (ou das chaves) e a dos itens.
+    indice: Option<usize>,
+    item: Option<usize>,
+    partes: BTreeMap<usize, usize>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct Var {
+    nome: String,
+    funcao: usize,
+    no: usize,
+    /// Conta de um `para i de ... ate`, ou de um intervalo.
+    contador: bool,
+    conta: Option<(Conta, usize)>,
+    origem: Option<(usize, Parte)>,
+    chamada: Option<usize>,
+    calculado: bool,
+}
+
+#[derive(Debug, Default)]
+struct FuncaoLida {
+    nome: String,
+    params: Vec<usize>,
+    /// O parâmetro recebe um vetor, um dicionário ou um objeto?
+    de_estrutura: Vec<bool>,
+    volta: usize,
+    /// `retorna 2 * i + 1`: a conta e o parâmetro.
+    conta: Option<(Conta, usize)>,
+}
+
+type Costura = (usize, String, String, String, String, String, bool);
+
+/// `m[a][b]` no código.
+struct Casa {
+    estrutura: usize,
+    linha: Val,
+    coluna: Val,
+    /// O valor dela, sozinho, responde a uma pergunta.
+    decide: bool,
+}
+
+#[derive(Default)]
+struct Leitor<'a> {
+    nos: Vec<No>,
+    vars: Vec<Var>,
+    escopos: Vec<HashMap<String, usize>>,
+    funcoes: Vec<FuncaoLida>,
+    por_nome: HashMap<String, Vec<usize>>,
+    construtores: HashMap<String, usize>,
+    classes: HashMap<String, &'a Classe>,
+    campos: BTreeMap<(String, String), usize>,
+    campos_soltos: BTreeMap<String, usize>,
+    classe: Option<String>,
+    funcao: usize,
+    /// Dentro de um `escreva`: ler para mostrar não decide nada.
+    mostrando: usize,
+    /// Dentro da condição de um `se` ou de um laço, fora de contas.
+    decidindo: bool,
+
+    casas: Vec<Casa>,
+    /// Estruturas de duas dimensões com índice calculado ou com valor que sai
+    /// de uma conta: grade, programação dinâmica, distâncias.
+    calculadas: BTreeSet<usize>,
+    /// Estruturas em que o programa escreve em `s[i][j]`.
+    escritas_em_casa: BTreeSet<usize>,
+    /// O item da coleção (ou uma parte dele) serviu de posição, de chave ou de
+    /// argumento.
+    usadas: BTreeSet<(usize, Parte)>,
+    /// O que se fez com cada parte: para saber se as duas pontas são iguais.
+    tratos: BTreeMap<(usize, Parte), BTreeSet<String>>,
+    contas: Vec<(usize, Conta, usize)>,
+    /// `i = 2 * i + 1`.
+    andadas: Vec<(usize, Conta)>,
+    comparadas_consigo: BTreeSet<usize>,
+    comparadas_com_nada: BTreeSet<usize>,
+    subidas: BTreeSet<usize>,
+    unidas: BTreeSet<usize>,
+    /// Variáveis que subiram por um vetor até a raiz.
+    raizes: BTreeSet<usize>,
+    trocadas: Vec<(usize, usize)>,
+    /// Vetores em que o programa troca dois itens de lugar.
+    trocam: BTreeSet<usize>,
+    /// Coleções a que o programa pergunta se um item está lá.
+    consultadas: BTreeSet<usize>,
+    /// `viz[a].adicionar(b)` e `m[a][b] = 1`: a estrutura e as duas pontas.
+    ligadas: Vec<(usize, usize, usize)>,
+    /// Coleções dentro da casa de uma raiz: `grupos[achar(x)].adicionar(x)`.
+    de_grupo: BTreeSet<usize>,
+    /// Pares feitos com contadores de laço.
+    contados: BTreeSet<usize>,
+    /// Os campos que mudam fora do construtor (e se o valor é `falso`), e os
+    /// comparados por ordem: a classe e o nome.
+    mudam: BTreeMap<(String, String), bool>,
+    ordenam: BTreeSet<(String, String)>,
+    /// Por onde o programa anda de um objeto ao outro da mesma classe.
+    andados: BTreeSet<(String, String)>,
+    /// `x.campo = y`, como está escrito: a classe, o campo, `x` e `y`, por
+    /// função.
+    apontadas: Vec<(usize, String, String, String, String)>,
+    /// `isto.primeiro = x.tras`: a classe, o campo e a ligação.
+    pontas: Vec<(String, String, String)>,
+    /// `x.prox[k] = y` ou `x.prox[k] = y.prox[k]`: a função, a classe, o
+    /// campo, `k`, `x`, `y` e se o valor é a mesma casa de `y`.
+    costuras: Vec<Costura>,
+    no_construtor: bool,
+    /// Vetores em que o programa escreve numa casa escolhida (`v[i] = x`).
+    casas_postas: BTreeSet<usize>,
+    /// Parâmetro de estrutura, o que ele recebeu e com que nome.
+    recebe: Vec<(usize, usize, usize, String)>,
+}
+
+/// O que cada nome e cada campo do projeto guarda.
+pub fn do_projeto(p: &Projeto) -> Indicios {
+    let b = Biblioteca::do_projeto(p);
+    let mut arvores: Vec<&Vec<Instr>> = Vec::new();
+    for m in &p.modulos {
+        let da_biblioteca = m
+            .arvore
+            .instrucoes
+            .first()
+            .is_some_and(|i| b.contem(i.span));
+        if !da_biblioteca {
+            arvores.push(&m.arvore.instrucoes);
+        }
+    }
+    let mut l = Leitor::default();
+    l.funcoes.push(FuncaoLida::default());
+    l.funcoes[0].volta = l.novo();
+    l.escopos.push(HashMap::new());
+    for a in &arvores {
+        l.declarar(a);
+    }
+    for a in &arvores {
+        l.instrucoes(a);
+    }
+    l.concluir()
+}
+
+fn sem_desembrulhar(e: &Expr) -> &Expr {
+    match &e.tipo {
+        ExprK::Desembrulhar(x) => sem_desembrulhar(x),
+        _ => e,
+    }
+}
+
+/// Os parâmetros que a chamada preenche: num método, sem o `isto`.
+fn parametros(f: &Funcao) -> impl Iterator<Item = &Param> {
+    f.params.iter().filter(|p| p.decl.nome != "isto")
+}
+
+fn de_estrutura(t: &TipoAst) -> bool {
+    match t {
+        TipoAst::Vetor(..) | TipoAst::Tupla(..) => true,
+        TipoAst::Opcional(t, _) => de_estrutura(t),
+        TipoAst::Nome { argumentos, .. } => !argumentos.is_empty(),
+        TipoAst::Funcao(..) => false,
+    }
+}
+
+impl<'a> Leitor<'a> {
+    // ----- a tabela ---------------------------------------------------------------
+
+    fn novo(&mut self) -> usize {
+        let i = self.nos.len();
+        self.nos.push(No {
+            acima: i,
+            ..Default::default()
+        });
+        i
+    }
+
+    fn achar(&self, mut i: usize) -> usize {
+        while self.nos[i].acima != i {
+            i = self.nos[i].acima;
+        }
+        i
+    }
+
+    fn unir(&mut self, a: usize, b: usize) {
+        let mut fila = vec![(a, b)];
+        while let Some((a, b)) = fila.pop() {
+            let (a, b) = (self.achar(a), self.achar(b));
+            if a == b {
+                continue;
+            }
+            // o mais antigo fica: a corrente até a raiz não cresce
+            let (a, b) = (a.min(b), a.max(b));
+            let sai = std::mem::take(&mut self.nos[b]);
+            self.nos[b].acima = a;
+            let no = &mut self.nos[a];
+            if no.classe.is_none() {
+                no.classe = sai.classe;
+            }
+            for (meu, dele) in [(&mut no.indice, sai.indice), (&mut no.item, sai.item)] {
+                match (*meu, dele) {
+                    (Some(x), Some(y)) => fila.push((x, y)),
+                    (None, y) => *meu = y,
+                    _ => {}
+                }
+            }
+            for (k, y) in sai.partes {
+                match no.partes.get(&k) {
+                    Some(&x) => fila.push((x, y)),
+                    None => {
+                        no.partes.insert(k, y);
+                    }
+                }
+            }
+        }
+    }
+
+    fn indice(&mut self, no: usize) -> usize {
+        let r = self.achar(no);
+        if let Some(i) = self.nos[r].indice {
+            return i;
+        }
+        let i = self.novo();
+        self.nos[r].indice = Some(i);
+        i
+    }
+
+    fn item(&mut self, no: usize) -> usize {
+        let r = self.achar(no);
+        if let Some(i) = self.nos[r].item {
+            return i;
+        }
+        let i = self.novo();
+        self.nos[r].item = Some(i);
+        i
+    }
+
+    fn parte(&mut self, no: usize, k: usize) -> usize {
+        let r = self.achar(no);
+        if let Some(&i) = self.nos[r].partes.get(&k) {
+            return i;
+        }
+        let i = self.novo();
+        self.nos[r].partes.insert(k, i);
+        i
+    }
+
+    fn vestir(&mut self, no: usize, t: &TipoAst) {
+        match t {
+            TipoAst::Vetor(t, _) => {
+                let i = self.item(no);
+                self.vestir(i, t);
+            }
+            TipoAst::Opcional(t, _) => self.vestir(no, t),
+            TipoAst::Tupla(ts, _) => {
+                for (k, t) in ts.iter().enumerate() {
+                    let i = self.parte(no, k);
+                    self.vestir(i, t);
+                }
+            }
+            TipoAst::Nome {
+                nome, argumentos, ..
+            } => {
+                if self.classes.contains_key(nome) {
+                    let r = self.achar(no);
+                    self.nos[r].classe = Some(nome.clone());
+                } else if let [t] = argumentos.as_slice() {
+                    let i = self.item(no);
+                    self.vestir(i, t);
+                } else if let [_, t] = argumentos.as_slice() {
+                    let i = self.item(no);
+                    self.vestir(i, t);
+                }
+            }
+            TipoAst::Funcao(..) => {}
+        }
+    }
+
+    /// A classe em que o campo foi declarado, da classe dada para cima.
+    fn dona_do_campo(&self, classe: &str, campo: &str) -> Option<String> {
+        let mut c = self.classes.get(classe).copied();
+        for _ in 0..20 {
+            let k = c?;
+            let tem = k
+                .membros
+                .iter()
+                .any(|m| matches!(m.k, MembroK::Campo { .. }) && m.nome() == campo);
+            if tem {
+                return Some(k.nome.nome.clone());
+            }
+            c = match &k.pai {
+                Some(TipoAst::Nome { nome, .. }) => self.classes.get(nome).copied(),
+                _ => None,
+            };
+        }
+        None
+    }
+
+    fn dona_de(&self, objeto: usize, campo: &str) -> Option<String> {
+        let classe = self.nos[self.achar(objeto)].classe.clone();
+        classe
+            .and_then(|c| self.dona_do_campo(&c, campo))
+            .or_else(|| {
+                // sem saber a classe, vale a única que tem o campo
+                let mut quais = self.classes.values().filter(|c| {
+                    c.membros
+                        .iter()
+                        .any(|m| matches!(m.k, MembroK::Campo { .. }) && m.nome() == campo)
+                });
+                let uma = quais.next()?;
+                quais.next().is_none().then(|| uma.nome.nome.clone())
+            })
+    }
+
+    /// `x.campo` ganhou outro valor.
+    fn anotar_mudanca(&mut self, alvo: &'a Expr, valor: Option<&Expr>) {
+        let ExprK::Membro { objeto, nome, .. } = &sem_desembrulhar(alvo).tipo else {
+            return;
+        };
+        let isto = matches!(&objeto.tipo, ExprK::Nome(n) if n == "isto");
+        if isto && self.no_construtor {
+            return;
+        }
+        let o = self.ler(objeto).no;
+        if let Some(c) = self.dona_de(o, nome) {
+            let apaga = valor.is_some_and(|v| matches!(v.tipo, ExprK::Logico(false)));
+            *self.mudam.entry((c, nome.clone())).or_default() |= apaga;
+        }
+    }
+
+    /// `x.prox = y`: para achar depois o par `y.ant = x`.
+    fn anotar_ligacao(&mut self, alvo: &'a Expr, valor: &'a Expr) {
+        let ExprK::Membro { objeto, nome, .. } = &sem_desembrulhar(alvo).tipo else {
+            return;
+        };
+        let o = self.ler(objeto).no;
+        if let Some(c) = self.dona_de(o, nome) {
+            self.apontadas
+                .push((self.funcao, c, nome.clone(), gasto(objeto), gasto(valor)));
+        }
+    }
+
+    /// `isto.primeiro = x.tras`: por onde a lista anda a partir daquela ponta.
+    fn anotar_ponta(&mut self, alvo: &'a Expr, valor: &'a Expr) {
+        let (
+            ExprK::Membro { objeto, nome, .. },
+            ExprK::Membro {
+                objeto: y, nome: g, ..
+            },
+        ) = (&sem_desembrulhar(alvo).tipo, &sem_desembrulhar(valor).tipo)
+        else {
+            return;
+        };
+        let (x, y) = (self.ler(objeto).no, self.ler(y).no);
+        if let (Some(a), Some(b)) = (self.dona_de(x, nome), self.dona_de(y, g)) {
+            if a != b {
+                self.pontas.push((a, nome.clone(), g.clone()));
+            }
+        }
+    }
+
+    /// `x.prox[k] = y` e `x.prox[k] = y.prox[k]`.
+    fn anotar_costura(&mut self, alvo: &'a Expr, valor: &'a Expr) {
+        let casa = |e: &'a Expr| match &sem_desembrulhar(e).tipo {
+            ExprK::Indice(o, i) => match &sem_desembrulhar(o).tipo {
+                ExprK::Membro { objeto, nome, .. } => Some((&**objeto, nome, gasto(i))),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some((x, campo, k)) = casa(alvo) else {
+            return;
+        };
+        let o = self.ler(x).no;
+        let Some(c) = self.dona_de(o, campo) else {
+            return;
+        };
+        let (y, mesma) = match casa(valor) {
+            Some((y, f, j)) if f == campo && j == k => (gasto(y), true),
+            _ => (gasto(valor), false),
+        };
+        self.costuras
+            .push((self.funcao, c, campo.clone(), k, gasto(x), y, mesma));
+    }
+
+    /// Classes cujos objetos formam uma corrente: uma ligação só, para outro
+    /// da mesma classe.
+    fn eh_elo(&self, classe: &str) -> bool {
+        let Some(c) = self.classes.get(classe) else {
+            return false;
+        };
+        let quantas = |t: &TipoAst| -> Option<bool> {
+            // `Some(true)`: guarda um; `Some(false)`: guarda vários
+            match t {
+                TipoAst::Opcional(t, _) => match &**t {
+                    TipoAst::Nome { nome, .. } if nome == classe => Some(true),
+                    t => cita(t, classe).then_some(false),
+                },
+                TipoAst::Nome { nome, .. } if nome == classe => Some(true),
+                t => cita(t, classe).then_some(false),
+            }
+        };
+        let ligas: Vec<bool> = c
+            .membros
+            .iter()
+            .filter_map(|m| match &m.k {
+                MembroK::Campo { tipo: Some(t), .. } => quantas(t),
+                _ => None,
+            })
+            .collect();
+        ligas == [true]
+    }
+
+    /// `x.prox`, quando leva a outro objeto da classe de `x`: o programa andou
+    /// por ali.
+    fn anotar_andada(&mut self, e: &'a Expr) {
+        if let ExprK::Membro { objeto, nome, .. } = &sem_desembrulhar(e).tipo {
+            let o = self.ler(objeto).no;
+            if let Some(c) = self.dona_de(o, nome) {
+                self.andados.insert((c, nome.clone()));
+            }
+        }
+    }
+
+    fn campo(&mut self, objeto: usize, campo: &str) -> usize {
+        let dona = self.dona_de(objeto, campo);
+        let achado = match &dona {
+            Some(c) => self.campos.get(&(c.clone(), campo.to_string())),
+            None => self.campos_soltos.get(campo),
+        };
+        if let Some(&n) = achado {
+            return n;
+        }
+        let n = self.novo();
+        match dona {
+            Some(c) => self.campos.insert((c, campo.to_string()), n),
+            None => self.campos_soltos.insert(campo.to_string(), n),
+        };
+        n
+    }
+
+    // ----- nomes ------------------------------------------------------------------
+
+    fn var(&mut self, nome: &str) -> usize {
+        let no = self.novo();
+        self.vars.push(Var {
+            nome: nome.to_string(),
+            funcao: self.funcao,
+            no,
+            ..Default::default()
+        });
+        let v = self.vars.len() - 1;
+        if let Some(e) = self.escopos.last_mut() {
+            e.insert(nome.to_string(), v);
+        }
+        v
+    }
+
+    fn achar_var(&mut self, nome: &str) -> usize {
+        for e in self.escopos.iter().rev() {
+            if let Some(&v) = e.get(nome) {
+                return v;
+            }
+        }
+        // uma global usada antes da linha que a cria
+        let funcao = std::mem::replace(&mut self.funcao, 0);
+        let v = self.var(nome);
+        self.funcao = funcao;
+        if let Some(e) = self.escopos.last_mut() {
+            e.remove(nome);
+        }
+        self.escopos[0].insert(nome.to_string(), v);
+        v
+    }
+
+    fn no_escopo(&mut self, f: impl FnOnce(&mut Self)) {
+        self.escopos.push(HashMap::new());
+        f(self);
+        self.escopos.pop();
+    }
+
+    // ----- declarações ------------------------------------------------------------
+
+    fn declarar(&mut self, instrucoes: &'a [Instr]) {
+        for i in instrucoes {
+            let i = match &i.tipo {
+                InstrK::Exportar(x) => x,
+                _ => i,
+            };
+            if let InstrK::Classe(c) = &i.tipo {
+                self.classes.insert(c.nome.nome.clone(), c);
+            }
+        }
+        for i in instrucoes {
+            let i = match &i.tipo {
+                InstrK::Exportar(x) => x,
+                _ => i,
+            };
+            match &i.tipo {
+                InstrK::Funcao(f) => {
+                    self.assinar(f);
+                }
+                InstrK::Classe(c) => {
+                    for m in &c.membros {
+                        match &m.k {
+                            MembroK::Campo { decl, tipo, .. } => {
+                                let n = self.novo();
+                                if let Some(t) = tipo {
+                                    self.vestir(n, t);
+                                }
+                                self.campos
+                                    .insert((c.nome.nome.clone(), decl.nome.clone()), n);
+                            }
+                            MembroK::Metodo { tipo, funcao, .. } => {
+                                let k = self.assinar(funcao);
+                                if *tipo == TipoMetodo::Construtor {
+                                    self.construtores.insert(c.nome.nome.clone(), k);
+                                }
+                            }
+                        }
+                    }
+                }
+                InstrK::Var {
+                    alvo: Alvo::Nome(d),
+                    anotacao,
+                    ..
+                } => {
+                    let v = self.var(&d.nome);
+                    if let Some(t) = anotacao {
+                        self.vestir(self.vars[v].no, t);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Os parâmetros e a volta de uma função, antes de ler o corpo dela.
+    fn assinar(&mut self, f: &Funcao) -> usize {
+        let nome = f.nome.as_ref().map_or(String::new(), |d| d.nome.clone());
+        let k = self.funcoes.len();
+        let volta = self.novo();
+        if let Some(t) = &f.retorno {
+            self.vestir(volta, t);
+        }
+        let mut params = Vec::new();
+        for p in parametros(f) {
+            let no = self.novo();
+            if let Some(t) = &p.tipo {
+                self.vestir(no, t);
+            }
+            self.vars.push(Var {
+                nome: p.decl.nome.clone(),
+                funcao: k,
+                no,
+                ..Default::default()
+            });
+            params.push(self.vars.len() - 1);
+        }
+        self.funcoes.push(FuncaoLida {
+            nome: nome.clone(),
+            params,
+            de_estrutura: parametros(f)
+                .map(|p| p.tipo.as_ref().is_some_and(de_estrutura))
+                .collect(),
+            volta,
+            conta: None,
+        });
+        if !nome.is_empty() {
+            self.por_nome.entry(nome).or_default().push(k);
+        }
+        k
+    }
+
+    fn corpo(&mut self, k: usize, f: &'a Funcao) {
+        let antes = std::mem::replace(&mut self.funcao, k);
+        self.escopos.push(HashMap::new());
+        for v in self.funcoes[k].params.clone() {
+            let nome = self.vars[v].nome.clone();
+            if let Some(e) = self.escopos.last_mut() {
+                e.insert(nome, v);
+            }
+        }
+        match &f.corpo {
+            CorpoFuncao::Bloco(b) => self.instrucoes(&b.instrucoes),
+            CorpoFuncao::Expr(e) => self.devolver(e),
+        }
+        self.escopos.pop();
+        self.funcao = antes;
+    }
+
+    fn devolver(&mut self, e: &'a Expr) {
+        let v = self.ler(e);
+        let volta = self.funcoes[self.funcao].volta;
+        self.unir(volta, v.no);
+        if let Some((c, de)) = v.conta {
+            if let Some(p) = self.funcoes[self.funcao]
+                .params
+                .iter()
+                .position(|p| *p == de)
+            {
+                self.funcoes[self.funcao].conta = Some((c, p));
+            }
+        }
+    }
+
+    // ----- instruções -------------------------------------------------------------
+
+    fn instrucoes(&mut self, xs: &'a [Instr]) {
+        // as funções de dentro de outra também podem ser chamadas antes
+        if self.escopos.len() > 1 {
+            for i in xs {
+                if let InstrK::Funcao(f) = &i.tipo {
+                    self.assinar(f);
+                }
+            }
+        }
+        for i in xs {
+            self.instrucao(i);
+        }
+    }
+
+    fn bloco(&mut self, b: &'a Bloco) {
+        self.no_escopo(|l| l.instrucoes(&b.instrucoes));
+    }
+
+    fn assinada(&mut self, f: &Funcao) -> usize {
+        // a de mesmo nome e mesmos parâmetros, ainda sem corpo lido
+        let nome = f.nome.as_ref().map_or("", |d| &d.nome);
+        let quais = self.por_nome.get(nome).cloned().unwrap_or_default();
+        let igual = |k: &usize| {
+            let ps = &self.funcoes[*k].params;
+            ps.len() == parametros(f).count()
+                && ps
+                    .iter()
+                    .zip(parametros(f))
+                    .all(|(v, p)| self.vars[*v].nome == p.decl.nome)
+        };
+        match quais.into_iter().find(igual) {
+            Some(k) => k,
+            None => self.assinar(f),
+        }
+    }
+
+    fn instrucao(&mut self, i: &'a Instr) {
+        match &i.tipo {
+            InstrK::Var {
+                alvo,
+                anotacao,
+                valor,
+                ..
+            } => {
+                let v = valor.as_ref().map(|e| self.ler(e)).unwrap_or_else(|| Val {
+                    no: self.novo(),
+                    ..Default::default()
+                });
+                if let Some(t) = anotacao {
+                    self.vestir(v.no, t);
+                }
+                self.por_no_alvo(alvo, v);
+            }
+            InstrK::Funcao(f) => {
+                let k = self.assinada(f);
+                self.corpo(k, f);
+            }
+            InstrK::Expr(e) => {
+                self.ler(e);
+            }
+            InstrK::Atribuicao {
+                alvo, op, valor, ..
+            } => match (&alvo.tipo, &valor.tipo) {
+                (ExprK::Tupla(a), ExprK::Tupla(b)) if a.len() == b.len() => {
+                    if let [x, y] = a.as_slice() {
+                        self.anotar_troca(x, y);
+                    }
+                    for (x, y) in a.iter().zip(b) {
+                        self.atribuir(x, false, y);
+                    }
+                }
+                _ => self.atribuir(alvo, op.is_some(), valor),
+            },
+            InstrK::Incremento { alvo, .. } => {
+                self.anotar_mudanca(alvo, None);
+                self.ler(alvo);
+            }
+            InstrK::Se { cond, entao, senao } => {
+                self.condicao(cond);
+                self.bloco(entao);
+                if let Some(s) = senao {
+                    self.instrucao(s);
+                }
+            }
+            InstrK::Enquanto { cond, corpo, .. } => {
+                self.condicao(cond);
+                self.bloco(corpo);
+            }
+            InstrK::Fazer { corpo, cond, .. } | InstrK::Repita { corpo, cond, .. } => {
+                self.bloco(corpo);
+                self.condicao(cond);
+            }
+            InstrK::ParaNumerico {
+                var,
+                inicio,
+                fim,
+                passo,
+                corpo,
+                ..
+            } => {
+                self.ler(inicio);
+                self.ler(fim);
+                if let Some(p) = passo {
+                    self.ler(p);
+                }
+                self.no_escopo(|l| {
+                    let v = l.var(&var.nome);
+                    l.vars[v].contador = true;
+                    l.instrucoes(&corpo.instrucoes);
+                });
+            }
+            InstrK::ParaCada {
+                alvo,
+                iteravel,
+                corpo,
+                ..
+            } => {
+                let (item, contador) = self.item_da_volta(iteravel);
+                self.no_escopo(|l| {
+                    l.por_no_alvo(alvo, item);
+                    if contador {
+                        if let Alvo::Nome(d) = alvo {
+                            let v = l.achar_var(&d.nome);
+                            l.vars[v].contador = true;
+                        }
+                    }
+                    l.instrucoes(&corpo.instrucoes);
+                });
+            }
+            InstrK::ParaC {
+                inicio,
+                cond,
+                passo,
+                corpo,
+                ..
+            } => self.no_escopo(|l| {
+                if let Some(i) = inicio {
+                    l.instrucao(i);
+                    if let InstrK::Var {
+                        alvo: Alvo::Nome(d),
+                        ..
+                    } = &i.tipo
+                    {
+                        let v = l.achar_var(&d.nome);
+                        l.vars[v].contador = true;
+                    }
+                }
+                if let Some(c) = cond {
+                    l.condicao(c);
+                }
+                l.bloco(corpo);
+                if let Some(p) = passo {
+                    l.instrucao(p);
+                }
+            }),
+            InstrK::Escolha {
+                valor,
+                casos,
+                padrao,
+            } => {
+                self.ler(valor);
+                for c in casos {
+                    if let Some(g) = &c.guarda {
+                        self.condicao(g);
+                    }
+                    self.bloco(&c.corpo);
+                }
+                if let Some(p) = padrao {
+                    self.bloco(p);
+                }
+            }
+            InstrK::Retorna(Some(e)) => self.devolver(e),
+            InstrK::Produzir(e) | InstrK::Falhar(e) => {
+                self.ler(e);
+            }
+            InstrK::Assercao { cond, .. } => self.condicao(cond),
+            InstrK::Bloco(b) => self.bloco(b),
+            InstrK::Classe(c) => {
+                let antes = self.classe.replace(c.nome.nome.clone());
+                for m in &c.membros {
+                    match &m.k {
+                        MembroK::Campo {
+                            decl,
+                            valor: Some(v),
+                            ..
+                        } => {
+                            let v = self.ler(v);
+                            let k = (c.nome.nome.clone(), decl.nome.clone());
+                            if let Some(&n) = self.campos.get(&k) {
+                                self.unir(n, v.no);
+                            }
+                        }
+                        MembroK::Metodo { funcao, tipo, .. } => {
+                            let k = self.assinada(funcao);
+                            self.no_construtor = *tipo == TipoMetodo::Construtor;
+                            self.corpo(k, funcao);
+                            self.no_construtor = false;
+                        }
+                        _ => {}
+                    }
+                }
+                self.classe = antes;
+            }
+            InstrK::Tente {
+                corpo,
+                pegues,
+                senao,
+                finalmente,
+            } => {
+                self.bloco(corpo);
+                for p in pegues {
+                    self.bloco(&p.corpo);
+                }
+                for b in [senao, finalmente].into_iter().flatten() {
+                    self.bloco(b);
+                }
+            }
+            InstrK::Tendo { valor, decl, corpo } => {
+                let v = self.ler(valor);
+                self.no_escopo(|l| {
+                    l.por_no_alvo(&Alvo::Nome(decl.clone()), v);
+                    l.instrucoes(&corpo.instrucoes);
+                });
+            }
+            InstrK::Exportar(i) => self.instrucao(i),
+            InstrK::SeVar {
+                padrao,
+                valor,
+                entao,
+                senao,
+            } => {
+                let v = self.ler(valor);
+                self.no_escopo(|l| {
+                    if let Padrao::Nome(d) = padrao {
+                        l.por_no_alvo(&Alvo::Nome(d.clone()), v);
+                    }
+                    l.instrucoes(&entao.instrucoes);
+                });
+                if let Some(s) = senao {
+                    self.instrucao(s);
+                }
+            }
+            InstrK::EnquantoVar {
+                padrao,
+                valor,
+                corpo,
+                ..
+            } => {
+                let v = self.ler(valor);
+                self.no_escopo(|l| {
+                    if let Padrao::Nome(d) = padrao {
+                        l.por_no_alvo(&Alvo::Nome(d.clone()), v);
+                    }
+                    l.instrucoes(&corpo.instrucoes);
+                });
+            }
+            _ => {}
+        }
+    }
+
+    /// As variáveis que nascem de um valor (`var (a, b) = par`, `para (v, p) em viz`).
+    fn por_no_alvo(&mut self, alvo: &Alvo, v: Val) {
+        match alvo {
+            Alvo::Nome(d) => {
+                // as de fora das funções já foram declaradas
+                let global = self.escopos.len() == 1;
+                let k = match self.escopos.last().and_then(|e| e.get(&d.nome)) {
+                    Some(&k) if global => k,
+                    _ => self.var(&d.nome),
+                };
+                self.unir(self.vars[k].no, v.no);
+                let x = &mut self.vars[k];
+                (x.conta, x.origem, x.chamada, x.calculado) =
+                    (v.conta, v.origem, v.chamada, v.calculado);
+            }
+            Alvo::Tupla(xs, _) => {
+                for (k, x) in xs.iter().enumerate() {
+                    let no = self.parte(v.no, k);
+                    let origem = match &v.origem {
+                        Some((c, Parte::Inteiro)) => Some((*c, Parte::Lugar(k))),
+                        _ => None,
+                    };
+                    self.por_no_alvo(
+                        x,
+                        Val {
+                            no,
+                            origem,
+                            ..Default::default()
+                        },
+                    );
+                }
+            }
+            Alvo::Vetor { itens, .. } => {
+                for x in itens {
+                    let no = self.item(v.no);
+                    self.por_no_alvo(
+                        x,
+                        Val {
+                            no,
+                            ..Default::default()
+                        },
+                    );
+                }
+            }
+            Alvo::Registro(cs, _) => {
+                for c in cs {
+                    let no = self.campo(v.no, &c.campo);
+                    self.por_no_alvo(
+                        &c.alvo,
+                        Val {
+                            no,
+                            ..Default::default()
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    /// `a[i], a[j] = ...` com as mesmas casas dos dois lados.
+    fn anotar_troca(&mut self, x: &'a Expr, y: &'a Expr) {
+        let casa = |e: &'a Expr| match &sem_desembrulhar(e).tipo {
+            ExprK::Indice(o, i) => Some((&**o, &**i)),
+            _ => None,
+        };
+        if let (Some((o, i)), Some((_, j))) = (casa(x), casa(y)) {
+            let (o, i, j) = (self.ler(o).no, self.ler(i).no, self.ler(j).no);
+            self.trocadas.push((i, j));
+            self.trocam.insert(o);
+        }
+    }
+
+    fn atribuir(&mut self, alvo: &'a Expr, soma: bool, valor: &'a Expr) {
+        let v = self.ler(valor);
+        let alvo = sem_desembrulhar(alvo);
+        self.anotar_mudanca(alvo, Some(valor));
+        self.anotar_ligacao(alvo, valor);
+        self.anotar_ponta(alvo, valor);
+        self.anotar_costura(alvo, valor);
+        match &alvo.tipo {
+            ExprK::Nome(n) => {
+                let k = self.achar_var(n);
+                if soma {
+                    return;
+                }
+                // `x = x.prox`
+                if let ExprK::Membro { objeto, .. } = &sem_desembrulhar(valor).tipo {
+                    if gasto(objeto) == *n {
+                        self.anotar_andada(valor);
+                    }
+                }
+                if let Some((c, de)) = v.conta {
+                    if de == k {
+                        self.andadas.push((self.vars[k].no, c));
+                        return;
+                    }
+                    self.vars[k].conta.get_or_insert((c, de));
+                }
+                // `x = pai[x]`: subiu uma ligação
+                if let ExprK::Indice(o, i) = &sem_desembrulhar(valor).tipo {
+                    if self.ler(i).var == Some(k) {
+                        let o = self.ler(o).no;
+                        self.subidas.insert(o);
+                        self.raizes.insert(k);
+                    }
+                }
+                let x = &mut self.vars[k];
+                if x.origem.is_none() {
+                    x.origem = v.origem;
+                }
+                if x.chamada.is_none() {
+                    x.chamada = v.chamada;
+                }
+                x.calculado |= v.calculado;
+                self.unir(self.vars[k].no, v.no);
+            }
+            ExprK::Tupla(xs) => {
+                for (k, x) in xs.iter().enumerate() {
+                    let no = self.parte(v.no, k);
+                    let a = self.ler(x);
+                    self.unir(a.no, no);
+                }
+            }
+            ExprK::Indice(o, i) => {
+                let a = self.ler(alvo);
+                let onde = self.ler(i);
+                if let Some(origem) = onde.origem {
+                    let muda = format!("muda {}", self.ler(o).no);
+                    self.tratos.entry(origem).or_default().insert(muda);
+                }
+                // `cap[u][v] = cap[u][v] + x` só muda a casa; o resto é tabela calculada
+                if let ExprK::Indice(m, _) = &sem_desembrulhar(o).tipo {
+                    let nome = gasto(m);
+                    let m = self.ler(m).no;
+                    self.escritas_em_casa.insert(m);
+                    if let (false, ExprK::Indice(_, l)) = (soma, &sem_desembrulhar(o).tipo) {
+                        if let (Some(a), Some(b)) = (self.ler(l).var, onde.var) {
+                            self.ligadas.push((m, a, b));
+                        }
+                    }
+                    let dela = le_estrutura(valor, &nome);
+                    if v.calculado && !soma && !contem_casa(valor, alvo) || soma && dela {
+                        self.calculadas.insert(m);
+                    }
+                }
+                if soma {
+                    return;
+                }
+                // `pai[a] = b`, com `a` e `b` achados pela subida
+                let (i, o) = (self.ler(i), self.ler(o).no);
+                self.casas_postas.insert(o);
+                if self.eh_raiz(&i) && self.eh_raiz(&v) {
+                    self.unidas.insert(o);
+                }
+                if let ExprK::Indice(m, j) = &sem_desembrulhar(valor).tipo {
+                    let (m, j) = (self.ler(m).no, self.ler(j));
+                    if self.achar(m) == self.achar(o) && i.var.is_some() && j.var.is_some() {
+                        self.trocadas.push((i.no, j.no));
+                        self.trocam.insert(o);
+                    }
+                }
+                if !v.calculado {
+                    self.unir(a.no, v.no);
+                }
+            }
+            _ => {
+                let a = self.ler(alvo);
+                self.unir(a.no, v.no);
+            }
+        }
+    }
+
+    fn eh_raiz(&self, v: &Val) -> bool {
+        v.chamada.is_some()
+            || v.var
+                .is_some_and(|k| self.raizes.contains(&k) || self.vars[k].chamada.is_some())
+    }
+
+    fn condicao(&mut self, e: &'a Expr) {
+        let antes = std::mem::replace(&mut self.decidindo, true);
+        self.ler(e);
+        self.decidindo = antes;
+    }
+
+    /// O que o `para cada` entrega a cada volta, e se é só uma contagem.
+    fn item_da_volta(&mut self, e: &'a Expr) -> (Val, bool) {
+        let e = sem_desembrulhar(e);
+        if let ExprK::Intervalo {
+            inicio, fim, passo, ..
+        } = &e.tipo
+        {
+            self.ler(inicio);
+            self.ler(fim);
+            if let Some(p) = passo {
+                self.ler(p);
+            }
+            let no = self.novo();
+            return (
+                Val {
+                    no,
+                    ..Default::default()
+                },
+                true,
+            );
+        }
+        let v = self.ler(e);
+        let no = self.item(v.no);
+        (
+            Val {
+                no,
+                origem: Some((v.no, Parte::Inteiro)),
+                ..Default::default()
+            },
+            false,
+        )
+    }
+
+    // ----- expressões -------------------------------------------------------------
+
+    /// O valor serviu de posição, de chave ou de argumento.
+    fn usar(&mut self, v: &Val, trato: String) {
+        if self.mostrando > 0 {
+            return;
+        }
+        if let Some((c, p)) = v.origem.clone() {
+            self.usadas.insert((c, p.clone()));
+            self.tratos.entry((c, p)).or_default().insert(trato);
+        }
+    }
+
+    fn simples(&mut self) -> Val {
+        Val {
+            no: self.novo(),
+            ..Default::default()
+        }
+    }
+
+    fn ler(&mut self, e: &'a Expr) -> Val {
+        match &e.tipo {
+            ExprK::Nome(n) => {
+                if n == "isto" {
+                    let v = self.simples();
+                    self.nos[v.no].classe = self.classe.clone();
+                    return v;
+                }
+                let k = self.achar_var(n);
+                let x = &self.vars[k];
+                Val {
+                    no: x.no,
+                    conta: x.conta,
+                    origem: x.origem.clone(),
+                    var: Some(k),
+                    chamada: x.chamada,
+                    calculado: x.calculado,
+                }
+            }
+            ExprK::Desembrulhar(x) => self.ler(x),
+            ExprK::Vetor(xs) | ExprK::Conjunto(xs) => {
+                let v = self.simples();
+                for x in xs {
+                    let i = self.item(v.no);
+                    let x = self.ler(x);
+                    self.unir(i, x.no);
+                }
+                v
+            }
+            ExprK::Tupla(xs) => {
+                let v = self.simples();
+                let mut contadores = 0;
+                for (k, x) in xs.iter().enumerate() {
+                    let i = self.parte(v.no, k);
+                    let x = self.ler(x);
+                    contadores += usize::from(x.var.is_some_and(|k| self.vars[k].contador));
+                    if x.calculado && k < 2 {
+                        contadores += 2;
+                    }
+                    self.unir(i, x.no);
+                }
+                if contadores > 1 {
+                    self.contados.insert(v.no);
+                }
+                v
+            }
+            ExprK::Dicionario(xs) => {
+                let v = self.simples();
+                for (k, x) in xs {
+                    let (i, j) = (self.indice(v.no), self.item(v.no));
+                    let (k, x) = (self.ler(k), self.ler(x));
+                    self.unir(i, k.no);
+                    self.unir(j, x.no);
+                }
+                v
+            }
+            ExprK::Unaria(_, x) => {
+                self.ler(x);
+                self.simples()
+            }
+            ExprK::Binaria(op, a, b) => self.conta(*op, a, b),
+            ExprK::Comparacao(a, resto) => {
+                self.comparar(a, resto);
+                self.simples()
+            }
+            ExprK::Logica(_, a, b) => {
+                self.ler(a);
+                self.ler(b);
+                self.simples()
+            }
+            ExprK::Ternario(c, a, b) => {
+                self.condicao(c);
+                let (a, b) = (self.ler(a), self.ler(b));
+                self.unir(a.no, b.no);
+                Val {
+                    no: a.no,
+                    calculado: a.calculado || b.calculado,
+                    ..Default::default()
+                }
+            }
+            ExprK::Coalescencia(a, b) => {
+                let (a, b) = (self.ler(a), self.ler(b));
+                self.unir(a.no, b.no);
+                a
+            }
+            ExprK::Membro { objeto, nome, .. } => {
+                let o = self.ler(objeto);
+                let no = self.campo(o.no, nome);
+                Val {
+                    no,
+                    origem: match o.origem {
+                        Some((c, Parte::Inteiro)) => Some((c, Parte::Campo(nome.clone()))),
+                        _ => None,
+                    },
+                    ..Default::default()
+                }
+            }
+            ExprK::CampoTupla(x, k) => {
+                let x = self.ler(x);
+                let no = self.parte(x.no, *k);
+                Val {
+                    no,
+                    origem: match x.origem {
+                        Some((c, Parte::Inteiro)) => Some((c, Parte::Lugar(*k))),
+                        _ => None,
+                    },
+                    ..Default::default()
+                }
+            }
+            ExprK::Indice(o, i) => self.casa(o, i),
+            ExprK::Fatia { objeto, .. } => {
+                let o = self.ler(objeto);
+                let v = self.simples();
+                let (a, b) = (self.item(o.no), self.item(v.no));
+                self.unir(a, b);
+                v
+            }
+            ExprK::Chamada { funcao, args } => self.chamar(funcao, args),
+            ExprK::Novo { classe, args, .. } => {
+                let v = self.simples();
+                if self.classes.contains_key(classe) {
+                    self.nos[v.no].classe = Some(classe.clone());
+                }
+                let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
+                if let Some(&k) = self.construtores.get(classe) {
+                    for (p, a) in self.funcoes[k].params.clone().into_iter().zip(&lidos) {
+                        self.unir(self.vars[p].no, a.no);
+                    }
+                } else if let Some(c) = self.classes.get(classe).copied() {
+                    // o registro recebe os campos na ordem
+                    let nomes: Vec<String> = c
+                        .membros
+                        .iter()
+                        .filter(|m| matches!(m.k, MembroK::Campo { .. }) && !m.estatico)
+                        .map(|m| m.nome().to_string())
+                        .collect();
+                    for (k, a) in lidos.iter().enumerate() {
+                        let nome = match &args[k].nome {
+                            Some((n, _)) => n.clone(),
+                            None => match nomes.get(k) {
+                                Some(n) => n.clone(),
+                                None => continue,
+                            },
+                        };
+                        let n = self.campo(v.no, &nome);
+                        self.unir(n, a.no);
+                    }
+                }
+                v
+            }
+            ExprK::Intervalo { inicio, fim, .. } => {
+                self.ler(inicio);
+                self.ler(fim);
+                self.simples()
+            }
+            ExprK::Compreensao(c) => {
+                let v = self.simples();
+                self.escopos.push(HashMap::new());
+                for cl in &c.clausulas {
+                    match cl {
+                        Clausula::Para { alvo, iteravel } => {
+                            let (item, _) = self.item_da_volta(iteravel);
+                            self.por_no_alvo(alvo, item);
+                        }
+                        Clausula::Se(x) => self.condicao(x),
+                    }
+                }
+                let x = self.ler(&c.elemento);
+                match &c.valor {
+                    Some(y) => {
+                        let (i, j) = (self.indice(v.no), self.item(v.no));
+                        self.unir(i, x.no);
+                        let y = self.ler(y);
+                        self.unir(j, y.no);
+                    }
+                    None => {
+                        let i = self.item(v.no);
+                        self.unir(i, x.no);
+                    }
+                }
+                self.escopos.pop();
+                v
+            }
+            ExprK::Lambda(f) => {
+                let k = self.assinar(f);
+                // um quadro sem nome no retrato
+                self.funcoes[k].nome = "anônima".into();
+                self.corpo(k, f);
+                self.simples()
+            }
+            ExprK::Seguro { objeto, corpo } => {
+                self.ler(objeto);
+                self.ler(corpo);
+                self.simples()
+            }
+            ExprK::Interpolacao(partes) => {
+                self.mostrando += 1;
+                for p in partes {
+                    if let ParteInterp::Expr { expr, .. } = p {
+                        self.ler(expr);
+                    }
+                }
+                self.mostrando -= 1;
+                self.simples()
+            }
+            ExprK::Eh { valor, .. } | ExprK::Tarefa(valor) | ExprK::Aguardar(valor) => {
+                self.ler(valor);
+                self.simples()
+            }
+            ExprK::Laco { laco, .. } => {
+                self.instrucao(laco);
+                self.simples()
+            }
+            _ => self.simples(),
+        }
+    }
+
+    fn casa(&mut self, o: &'a Expr, i: &'a Expr) -> Val {
+        let i = self.ler(i);
+        if let ExprK::Indice(m, l) = &sem_desembrulhar(o).tipo {
+            let m = self.ler(m);
+            let l = self.ler(l);
+            let linha = self.item(m.no);
+            let no = self.item(linha);
+            // as duas posições não se misturam: em `m[i][j] == m[j][i]`, `i` e
+            // `j` continuam sendo duas contagens
+            for v in [&l, &i] {
+                self.usar(v, "posição".into());
+            }
+            if l.calculado || i.calculado {
+                self.calculadas.insert(m.no);
+            }
+            if self.mostrando == 0 {
+                self.casas.push(Casa {
+                    estrutura: m.no,
+                    linha: l,
+                    coluna: i,
+                    decide: self.decidindo,
+                });
+            }
+            return Val {
+                no,
+                origem: Some((linha, Parte::Inteiro)),
+                ..Default::default()
+            };
+        }
+        let o = self.ler(o);
+        let d = self.indice(o.no);
+        self.usar(&i, format!("posição de {}", o.no));
+        self.unir(d, i.no);
+        if let Some((c, de)) = i.conta {
+            self.contas.push((o.no, c, de));
+        }
+        if self.eh_raiz(&i) {
+            self.de_grupo.insert(o.no);
+        }
+        let no = self.item(o.no);
+        Val {
+            no,
+            origem: Some((o.no, Parte::Inteiro)),
+            ..Default::default()
+        }
+    }
+
+    fn conta(&mut self, op: OpBin, a: &'a Expr, b: &'a Expr) -> Val {
+        let antes = std::mem::replace(&mut self.decidindo, false);
+        let v = self.conta_de(op, a, b);
+        self.decidindo = antes;
+        v
+    }
+
+    fn conta_de(&mut self, op: OpBin, a: &'a Expr, b: &'a Expr) -> Val {
+        let numero = |e: &Expr| match &e.tipo {
+            ExprK::Inteiro(n) => Some(*n),
+            _ => None,
+        };
+        let (x, y) = (self.ler(a), self.ler(b));
+        if op == OpBin::Coalescencia {
+            self.unir(x.no, y.no);
+            return x;
+        }
+        let conta = match (op, numero(a), numero(b)) {
+            (OpBin::Mul, Some(2), _) => y.var.map(|v| (Conta::Dobro(0), v)),
+            (OpBin::Mul, _, Some(2)) => x.var.map(|v| (Conta::Dobro(0), v)),
+            (OpBin::Soma, _, Some(n)) => mais(x.conta, n),
+            (OpBin::Soma, Some(n), _) => mais(y.conta, n),
+            (OpBin::Sub, _, Some(n)) => mais(x.conta, -n),
+            (OpBin::Div | OpBin::DivInt, _, Some(2)) => match &tirar(a).tipo {
+                ExprK::Binaria(OpBin::Sub, z, n) => match (numero(n), self.ler(z).var) {
+                    (Some(n), Some(v)) => Some((Conta::Metade(n), v)),
+                    _ => None,
+                },
+                _ => x.var.map(|v| (Conta::Metade(0), v)),
+            },
+            _ => None,
+        };
+        Val {
+            no: self.novo(),
+            conta,
+            calculado: true,
+            ..Default::default()
+        }
+    }
+
+    fn comparar(&mut self, a: &'a Expr, resto: &'a [(OpCmp, Expr, gandr_diagnosticos::Span)]) {
+        let mut antes = a;
+        for (op, b, _) in resto {
+            let (x, y) = (self.ler(antes), self.ler(b));
+            for (e, v, outro, fora) in [(antes, &x, b, &y), (b, &y, antes, &x)] {
+                let ExprK::Indice(o, i) = &sem_desembrulhar(e).tipo else {
+                    continue;
+                };
+                if matches!(op, OpCmp::Igual | OpCmp::Diferente) {
+                    let i = self.ler(i).var;
+                    if i.is_some() && i == fora.var {
+                        let o = self.ler(o).no;
+                        self.comparadas_consigo.insert(o);
+                    }
+                }
+                let _ = v;
+                let nada = matches!(&outro.tipo, ExprK::Inteiro(0) | ExprK::Nulo)
+                    || matches!(&outro.tipo, ExprK::Unaria(OpUn::Neg, _));
+                if nada {
+                    let o = self.ler(o).no;
+                    self.comparadas_com_nada.insert(o);
+                }
+            }
+            if matches!(
+                op,
+                OpCmp::Menor | OpCmp::MenorIgual | OpCmp::Maior | OpCmp::MaiorIgual
+            ) {
+                for e in [antes, b] {
+                    if let ExprK::Membro { objeto, nome, .. } = &sem_desembrulhar(e).tipo {
+                        let o = self.ler(objeto).no;
+                        if let Some(c) = self.dona_de(o, nome) {
+                            self.ordenam.insert((c, nome.clone()));
+                        }
+                    }
+                }
+            }
+            match op {
+                OpCmp::Igual | OpCmp::Diferente => {
+                    // dois contadores de laço iguais são só a diagonal
+                    let conta = |l: &Self, v: &Val| {
+                        v.var.is_none_or(|k| l.vars[k].contador) && v.origem.is_none()
+                    };
+                    if !x.calculado && !y.calculado && !(conta(self, &x) && conta(self, &y)) {
+                        self.unir(x.no, y.no);
+                        for v in [&x, &y] {
+                            self.usar(v, "igual".into());
+                        }
+                    }
+                }
+                OpCmp::Em | OpCmp::NaoEm => {
+                    self.usar(&x, "contém".into());
+                    let i = self.item(y.no);
+                    self.unir(i, x.no);
+                }
+                OpCmp::Contem | OpCmp::NaoContem => {
+                    self.usar(&y, "contém".into());
+                    let i = self.item(x.no);
+                    self.unir(i, y.no);
+                }
+                _ => {}
+            }
+            antes = b;
+        }
+    }
+
+    fn chamar(&mut self, f: &'a Expr, args: &'a [Arg]) -> Val {
+        let f = sem_desembrulhar(f);
+        if let ExprK::Nome(n) = &f.tipo {
+            if n == "escreva" {
+                self.mostrando += 1;
+                for a in args {
+                    self.ler(&a.valor);
+                }
+                self.mostrando -= 1;
+                return self.simples();
+            }
+            if let Some(ks) = self.por_nome.get(n).cloned() {
+                return self.chamar_do_programa(&ks, args);
+            }
+            let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
+            let v = self.simples();
+            if n == "vetor" {
+                if let Some(x) = lidos.get(1) {
+                    let i = self.item(v.no);
+                    self.unir(i, x.no);
+                }
+            }
+            return Val {
+                calculado: lidos.iter().any(|x| x.calculado),
+                ..v
+            };
+        }
+        let ExprK::Membro { objeto, nome, .. } = &f.tipo else {
+            self.ler(f);
+            for a in args {
+                self.ler(&a.valor);
+            }
+            return self.simples();
+        };
+        let o = self.ler(objeto);
+        // o método de uma classe do programa
+        if let Some(ks) = self.por_nome.get(nome).cloned() {
+            let da_classe = self.nos[self.achar(o.no)].classe.is_some()
+                || self.nos[self.achar(o.no)].item.is_none();
+            if da_classe {
+                if ks.contains(&self.funcao) {
+                    self.anotar_andada(objeto);
+                }
+                return self.chamar_do_programa(&ks, args);
+            }
+        }
+        let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
+        match (nome.as_str(), lidos.as_slice()) {
+            (
+                "adicionar" | "enfileirar" | "empilhar" | "contem" | "contém" | "inclui" | "tem",
+                [x, ..],
+            )
+            | ("inserir", [_, x]) => {
+                self.usar(
+                    x,
+                    if nome.starts_with("cont") {
+                        "contém"
+                    } else {
+                        "guarda"
+                    }
+                    .into(),
+                );
+                // numa tabela, `contem` pergunta pela chave
+                let dicionario = self.nos[self.achar(o.no)].indice.is_some()
+                    && matches!(nome.as_str(), "contem" | "contém" | "tem");
+                let i = if dicionario {
+                    self.indice(o.no)
+                } else {
+                    self.item(o.no)
+                };
+                self.unir(i, x.no);
+                if nome.starts_with("cont") || nome == "tem" || nome == "inclui" {
+                    self.consultadas.insert(o.no);
+                } else if let (ExprK::Indice(m, a), Some(b)) =
+                    (&sem_desembrulhar(objeto).tipo, ponta(args))
+                {
+                    let (m, a, b) = (self.ler(m).no, self.ler(a).var, self.ler(b).var);
+                    if let (Some(a), Some(b)) = (a, b) {
+                        self.ligadas.push((m, a, b));
+                    }
+                }
+                self.simples()
+            }
+            ("contemChave" | "contémChave", [x]) => {
+                self.usar(x, "contém".into());
+                let i = self.indice(o.no);
+                self.unir(i, x.no);
+                self.simples()
+            }
+            ("obter", [k, ..]) => {
+                self.usar(k, "posição".into());
+                let (i, j) = (self.indice(o.no), self.item(o.no));
+                self.unir(i, k.no);
+                Val {
+                    no: j,
+                    origem: Some((o.no, Parte::Inteiro)),
+                    ..Default::default()
+                }
+            }
+            (
+                "remover" | "removerUltimo" | "removerPrimeiro" | "removerÚltimo" | "desenfileirar"
+                | "desempilhar" | "primeiro" | "ultimo" | "último" | "topo" | "frente" | "espiar",
+                _,
+            ) => {
+                let no = self.item(o.no);
+                Val {
+                    no,
+                    origem: Some((o.no, Parte::Inteiro)),
+                    ..Default::default()
+                }
+            }
+            ("enumerar", []) => {
+                let v = self.simples();
+                let i = self.item(v.no);
+                let (a, b) = (self.parte(i, 0), self.parte(i, 1));
+                let (c, d) = (self.indice(o.no), self.item(o.no));
+                self.unir(a, c);
+                self.unir(b, d);
+                v
+            }
+            (
+                "copiar" | "ordenado" | "ordenar" | "invertido" | "inverter" | "filtrar" | "tomar",
+                _,
+            ) => {
+                let v = self.simples();
+                let (a, b) = (self.item(o.no), self.item(v.no));
+                self.unir(a, b);
+                if nome == "copiar" {
+                    self.unir(o.no, v.no);
+                }
+                v
+            }
+            ("chaves", []) => {
+                let v = self.simples();
+                let (a, b) = (self.indice(o.no), self.item(v.no));
+                self.unir(a, b);
+                v
+            }
+            ("itens" | "pares", []) => {
+                let v = self.simples();
+                let i = self.item(v.no);
+                let (a, b) = (self.parte(i, 0), self.parte(i, 1));
+                let (c, d) = (self.indice(o.no), self.item(o.no));
+                self.unir(a, c);
+                self.unir(b, d);
+                v
+            }
+            _ => self.simples(),
+        }
+    }
+
+    fn chamar_do_programa(&mut self, ks: &[usize], args: &'a [Arg]) -> Val {
+        let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
+        let servem: Vec<usize> = ks
+            .iter()
+            .copied()
+            .filter(|k| self.funcoes[*k].params.len() >= args.len())
+            .collect();
+        let mut volta = None;
+        let mut conta = None;
+        for &k in &servem {
+            for (i, a) in lidos.iter().enumerate() {
+                let p = self.funcoes[k].params[i];
+                self.usar(a, format!("argumento {i} de {k}"));
+                if self.funcoes[k].de_estrutura[i] {
+                    let nome = gasto(&args[i].valor);
+                    self.recebe.push((k, p, a.no, nome));
+                    continue;
+                }
+                self.unir(self.vars[p].no, a.no);
+                // a mesma função de novo, com `2 * no` ou com `pai[x]`
+                if k == self.funcao {
+                    self.anotar_andada(&args[i].valor);
+                    if let Some((c, de)) = a.conta {
+                        if de == p {
+                            self.andadas.push((self.vars[p].no, c));
+                        }
+                    }
+                    if let ExprK::Indice(o, j) = &sem_desembrulhar(&args[i].valor).tipo {
+                        if self.ler(j).var == Some(p) {
+                            let o = self.ler(o).no;
+                            self.subidas.insert(o);
+                        }
+                    }
+                }
+            }
+            if let Some((c, p)) = self.funcoes[k].conta {
+                conta = lidos.get(p).and_then(|a| a.var).map(|v| (c, v));
+            }
+            match volta {
+                None => volta = Some(self.funcoes[k].volta),
+                Some(v) => self.unir(v, self.funcoes[k].volta),
+            }
+        }
+        let no = volta.unwrap_or_else(|| self.novo());
+        Val {
+            no,
+            conta,
+            chamada: servem.first().copied(),
+            calculado: conta.is_some(),
+            ..Default::default()
+        }
+    }
+
+    // ----- conclusão --------------------------------------------------------------
+
+    fn concluir(mut self) -> Indicios {
+        // um parâmetro que sempre recebe a mesma estrutura é ela; o de uma
+        // função usada com várias só empresta o que faz com ele
+        let mut links: Vec<(usize, usize)> = Vec::new();
+        let recebe = std::mem::take(&mut self.recebe);
+        for (k, p, no, _) in &recebe {
+            let nome = &self.vars[*p].nome;
+            let quais: HashSet<&String> = recebe
+                .iter()
+                .filter(|(k2, p2, no2, n)| {
+                    k2 == k
+                        && p2 == p
+                        && !(n == nome && self.achar(*no2) == self.achar(self.vars[*p].no))
+                })
+                .map(|x| &x.3)
+                .collect();
+            if quais.len() <= 1 {
+                self.unir(self.vars[*p].no, *no);
+            } else {
+                links.push((self.vars[*p].no, *no));
+            }
+        }
+        let mut candidatas: BTreeSet<usize> = BTreeSet::new();
+        for v in &self.vars {
+            candidatas.insert(self.achar(v.no));
+        }
+        for n in self.campos.values().chain(self.campos_soltos.values()) {
+            candidatas.insert(self.achar(*n));
+        }
+        let candidatas: Vec<usize> = candidatas
+            .into_iter()
+            .filter(|n| self.nos[*n].item.is_some())
+            .collect();
+        let achados: BTreeSet<usize> = self.subidas.iter().map(|n| self.achar(*n)).collect();
+        let na_raiz =
+            |l: &Self, xs: &BTreeSet<usize>, n: usize| xs.iter().any(|x| l.achar(*x) == n);
+        let mut papeis: BTreeMap<usize, Papel> = BTreeMap::new();
+        for &n in &candidatas {
+            let raiz = |x: Option<usize>| x.map(|x| self.achar(x));
+            let mut p = Papel {
+                posicoes: raiz(self.nos[n].indice),
+                valores: raiz(self.nos[n].item),
+                ..Default::default()
+            };
+            if achados.contains(&n) {
+                let consigo = na_raiz(&self, &self.comparadas_consigo, n);
+                let une = na_raiz(&self, &self.unidas, n);
+                p.sobe = consigo || une && na_raiz(&self, &self.comparadas_com_nada, n);
+            }
+            p.arvore = self.arvore_no_vetor(n);
+            p.troca = na_raiz(&self, &self.trocam, n);
+            p.consulta = na_raiz(&self, &self.consultadas, n);
+            // só o vetor em que o programa escolhe a casa por uma conta: o que
+            // guarda os nós um depois do outro não é de baldes
+            p.correntes = na_raiz(&self, &self.casas_postas, n)
+                && self.nos[n]
+                    .item
+                    .and_then(|i| self.nos[self.achar(i)].classe.as_ref())
+                    .is_some_and(|c| self.eh_elo(c));
+            papeis.insert(n, p);
+        }
+        for &n in &candidatas {
+            let (rede, vertices) = self.vizinhanca(n).unzip();
+            let duas_vias = rede.is_some() && self.duas_vias(n);
+            if let Some(p) = papeis.get_mut(&n) {
+                (p.rede, p.vertices, p.duas_vias) = (rede, vertices, duas_vias);
+            }
+        }
+        // as listas de arestas por último: elas se apoiam nos outros
+        let grupos: BTreeSet<usize> = papeis
+            .values()
+            .filter(|p| p.sobe)
+            .filter_map(|p| p.posicoes)
+            .collect();
+        let redes: BTreeSet<usize> = papeis.values().filter_map(|p| p.vertices).collect();
+        for &n in &candidatas {
+            if papeis[&n].rede.is_none() {
+                // as ligações que só enchem outra rede já aparecem nela
+                let (rede, vertices) = self
+                    .lista_de_arestas(n, &grupos)
+                    .filter(|(_, v)| !redes.contains(v))
+                    .unzip();
+                if let Some(p) = papeis.get_mut(&n) {
+                    (p.rede, p.vertices) = (rede, vertices);
+                }
+            }
+        }
+        // as listas de vizinhos de dentro de cada rede
+        let de_rede: BTreeSet<usize> = papeis
+            .iter()
+            .filter(|(_, p)| p.rede.is_some())
+            .filter_map(|(n, _)| self.nos[*n].item)
+            .map(|i| self.achar(i))
+            .collect();
+        let mut ind = Indicios::default();
+        let numeros: BTreeMap<usize, usize> =
+            papeis.into_iter().map(|(n, p)| (n, ind.papel(p))).collect();
+        let mut de: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (&n, &k) in &numeros {
+            de.entry(n).or_default().push(k);
+        }
+        for (p, a) in &links {
+            let (p, a) = (self.achar(*p), self.achar(*a));
+            if let Some(&k) = numeros.get(&p) {
+                let v = de.entry(a).or_default();
+                if !v.contains(&k) {
+                    v.push(k);
+                }
+            }
+        }
+        for v in &self.vars {
+            let n = self.achar(v.no);
+            for &k in de.get(&n).into_iter().flatten() {
+                ind.da_variavel(&self.funcoes[v.funcao].nome, &v.nome, k);
+            }
+            if self.nos[n].item.is_none() && self.nos[n].classe.is_none() {
+                // o contador de um laço e o vizinho que ele olha não estão lá:
+                // está quem saiu da fila, quem a função recebeu
+                let olha = match &v.origem {
+                    Some((c, Parte::Inteiro)) => {
+                        let c = self.achar(*c);
+                        de_rede.contains(&c)
+                    }
+                    Some(_) => true,
+                    None => false,
+                };
+                let anda = !v.contador && !olha;
+                ind.da_familia(&self.funcoes[v.funcao].nome, &v.nome, n, anda);
+            }
+        }
+        for c in self.classes.keys() {
+            let herda = |k: &(String, String)| self.dona_do_campo(c, &k.1).as_ref() == Some(&k.0);
+            for (k, apaga) in self.mudam.iter().filter(|(k, _)| herda(k)) {
+                ind.campo_muda(c, &k.1, *apaga);
+            }
+            for k in self.ordenam.iter().filter(|k| herda(k)) {
+                ind.campo_ordena(c, &k.1);
+            }
+            for k in self.andados.iter().filter(|k| herda(k)) {
+                ind.campo_andado(c, &k.1);
+            }
+            for (dona, campo, liga) in &self.pontas {
+                if herda(&(dona.clone(), campo.clone())) {
+                    ind.campo_ponta(c, campo, liga);
+                }
+            }
+            for (f, dona, campo, k, x, y, mesma) in &self.costuras {
+                // `novo.prox[k] = p.prox[k]` com `p.prox[k] = novo`
+                let fecha = *mesma
+                    && self.costuras.iter().any(|(g, d, outro, j, z, w, m)| {
+                        g == f && d == dona && outro == campo && j == k && !m && z == y && w == x
+                    });
+                if fecha && herda(&(dona.clone(), campo.clone())) {
+                    ind.campo_em_andares(c, campo);
+                }
+            }
+            for (f, dona, campo, x, y) in &self.apontadas {
+                let volta = self.apontadas.iter().any(|(g, d, outro, z, w)| {
+                    g == f && d == dona && outro != campo && z == y && w == x
+                });
+                if volta && herda(&(dona.clone(), campo.clone())) {
+                    ind.campo_em_par(c, campo);
+                }
+            }
+        }
+        for ((classe, campo), n) in &self.campos {
+            for &k in de.get(&self.achar(*n)).into_iter().flatten() {
+                // o campo também é de quem herda a classe
+                for c in self.classes.keys() {
+                    if self.dona_do_campo(c, campo).as_ref() == Some(classe) {
+                        ind.do_campo(c, campo, k);
+                    }
+                }
+            }
+        }
+        ind
+    }
+
+    /// O vetor é percorrido como árvore: quem está em `i` leva a `2*i + 1`.
+    fn arvore_no_vetor(&self, n: usize) -> Option<usize> {
+        let posicoes = self.achar(self.nos[n].indice?);
+        let daqui = self
+            .contas
+            .iter()
+            .filter(|(o, _, de)| self.achar(*o) == n && self.achar(self.vars[*de].no) == posicoes)
+            .map(|(_, c, _)| *c);
+        let andando = self
+            .andadas
+            .iter()
+            .filter(|(v, _)| self.achar(*v) == posicoes)
+            .map(|(_, c)| *c);
+        let contas: BTreeSet<Conta> = daqui.chain(andando).collect();
+        let tem = |c: Conta| contas.contains(&c);
+        if tem(Conta::Dobro(1)) && tem(Conta::Dobro(2)) || tem(Conta::Metade(1)) {
+            Some(0)
+        } else if tem(Conta::Dobro(0)) && tem(Conta::Dobro(1))
+            || tem(Conta::Metade(0)) && (tem(Conta::Dobro(0)) || tem(Conta::Dobro(1)))
+        {
+            Some(1)
+        } else {
+            None
+        }
+    }
+
+    fn calculada(&self, n: usize) -> bool {
+        self.calculadas.iter().any(|x| self.achar(*x) == n)
+    }
+
+    /// `viz[a]` com quem `a` alcança, ou `m[a][b]` que diz se `a` alcança `b`.
+    fn vizinhanca(&self, n: usize) -> Option<(RedeNoCodigo, usize)> {
+        let no = &self.nos[n];
+        let linhas = no.indice.map(|i| self.achar(i));
+        let dentro = self.achar(no.item?);
+        let item = self.achar(self.nos[dentro].item?);
+        // uma coleção guardada nela mesma
+        if n == dentro || dentro == item {
+            return None;
+        }
+        let na_lista = |l: &Self, xs: &BTreeSet<usize>| xs.iter().any(|x| l.achar(*x) == n);
+        let tabela = na_lista(self, &self.escritas_em_casa);
+        let em_grupo = self.de_grupo.iter().any(|x| self.achar(*x) == n);
+        // o item da lista de dentro serve de posição onde `a` também serve
+        for (c, parte) in &self.usadas {
+            if self.achar(*c) != dentro || em_grupo || tabela {
+                continue;
+            }
+            let quem = match parte {
+                Parte::Inteiro => Some(item),
+                Parte::Lugar(k) => self.nos[item].partes.get(k).copied(),
+                Parte::Campo(f) => self.no_do_campo(item, f),
+            };
+            if quem.is_some_and(|q| Some(self.achar(q)) == linhas) {
+                // `de` e `para` no mesmo objeto: vale o que não é a própria casa
+                return Some((RedeNoCodigo::Vizinhos(parte.clone()), linhas?));
+            }
+        }
+        if self.calculada(n) {
+            return None;
+        }
+        let pares = || self.casas.iter().filter(|c| self.achar(c.estrutura) == n);
+        let ligada = pares()
+            .find(|c| {
+                c.linha.var != c.coluna.var && self.achar(c.linha.no) == self.achar(c.coluna.no)
+            })
+            .map(|c| self.achar(c.linha.no));
+        // `se m[a][meio]` e `se m[meio][b]`: quem chega num sai do outro
+        let seguida = pares()
+            .filter(|c| c.decide && c.coluna.var.is_some())
+            .find(|c| {
+                pares()
+                    .any(|d| d.decide && d.linha.var == c.coluna.var && d.coluna.var != c.linha.var)
+            })
+            .map(|c| self.achar(c.coluna.no));
+        // `linha = m[a]` e depois `linha[b]`
+        let colunas = self.nos[dentro].indice.map(|i| self.achar(i));
+        let em_linhas = linhas.filter(|_| colunas == linhas);
+        let vertices = ligada.or(seguida).or(em_linhas)?;
+        Some((RedeNoCodigo::Matriz, vertices))
+    }
+
+    /// O programa liga `a` a `b` e também `b` a `a`?
+    fn duas_vias(&self, n: usize) -> bool {
+        let daqui: BTreeSet<(usize, usize)> = self
+            .ligadas
+            .iter()
+            .filter(|(m, ..)| self.achar(*m) == n)
+            .map(|(_, a, b)| (*a, *b))
+            .collect();
+        daqui
+            .iter()
+            .any(|(a, b)| a != b && daqui.contains(&(*b, *a)))
+    }
+
+    fn no_do_campo(&self, objeto: usize, campo: &str) -> Option<usize> {
+        let classe = self.nos[objeto].classe.as_ref();
+        let dona = classe.and_then(|c| self.dona_do_campo(c, campo));
+        match dona {
+            Some(c) => self.campos.get(&(c, campo.to_string())).copied(),
+            None => self
+                .campos
+                .iter()
+                .find(|((_, f), _)| f == campo)
+                .map(|(_, n)| *n)
+                .or_else(|| self.campos_soltos.get(campo).copied()),
+        }
+    }
+
+    /// Cada item tem duas pontas da mesma família, e as duas são usadas.
+    fn lista_de_arestas(
+        &self,
+        n: usize,
+        vertices: &BTreeSet<usize>,
+    ) -> Option<(RedeNoCodigo, usize)> {
+        let item = self.achar(self.nos[n].item?);
+        let mut pontas: Vec<(&Parte, usize, BTreeSet<&String>)> = Vec::new();
+        for ((c, parte), tratos) in &self.tratos {
+            if self.achar(*c) != n {
+                continue;
+            }
+            let quem = match parte {
+                Parte::Inteiro => None,
+                Parte::Lugar(k) => self.nos[item].partes.get(k).copied(),
+                Parte::Campo(f) => self.no_do_campo(item, f),
+            };
+            let Some(quem) = quem.map(|q| self.achar(q)) else {
+                continue;
+            };
+            match pontas.iter_mut().find(|(p, ..)| *p == parte) {
+                Some((.., t)) => t.extend(tratos),
+                None => pontas.push((parte, quem, tratos.iter().collect())),
+            }
+        }
+        for (i, (de, a, ta)) in pontas.iter().enumerate() {
+            for (para, b, tb) in &pontas[i + 1..] {
+                // dois objetos não são duas posições
+                let composto = self.nos[*a].classe.is_some() || self.nos[*a].item.is_some();
+                if a != b || composto {
+                    continue;
+                }
+                let contada = self.contados.iter().any(|x| self.achar(*x) == item);
+                let trocada = self
+                    .trocadas
+                    .iter()
+                    .any(|(x, y)| self.achar(*x) == *a && self.achar(*y) == *a);
+                if (contada || trocada) && !vertices.contains(a) {
+                    continue;
+                }
+                let rede = RedeNoCodigo::Arestas {
+                    de: (*de).clone(),
+                    para: (*para).clone(),
+                    dirigida: ta != tb,
+                };
+                return Some((rede, *a));
+            }
+        }
+        None
+    }
+}
+
+/// `conta + n`, quando a conta é um dobro.
+fn mais(c: Option<(Conta, usize)>, n: i64) -> Option<(Conta, usize)> {
+    match c {
+        Some((Conta::Dobro(k), v)) => Some((Conta::Dobro(k + n), v)),
+        _ => None,
+    }
+}
+
+/// O tipo fala da classe em algum lugar?
+fn cita(t: &TipoAst, classe: &str) -> bool {
+    match t {
+        TipoAst::Vetor(t, _) | TipoAst::Opcional(t, _) => cita(t, classe),
+        TipoAst::Tupla(ts, _) => ts.iter().any(|t| cita(t, classe)),
+        TipoAst::Nome {
+            nome, argumentos, ..
+        } => nome == classe || argumentos.iter().any(|t| cita(t, classe)),
+        TipoAst::Funcao(..) => false,
+    }
+}
+
+fn tirar(e: &Expr) -> &Expr {
+    sem_desembrulhar(e)
+}
+
+/// O vizinho de `adicionar(b)` e de `adicionar((b, peso))`.
+fn ponta(args: &[Arg]) -> Option<&Expr> {
+    let e = sem_desembrulhar(&args.last()?.valor);
+    match &e.tipo {
+        ExprK::Tupla(xs) => xs.first(),
+        _ => Some(e),
+    }
+}
+
+/// Como o argumento está escrito: `ruas`, `g.viz`.
+fn gasto(e: &Expr) -> String {
+    match &sem_desembrulhar(e).tipo {
+        ExprK::Nome(n) => n.clone(),
+        ExprK::Membro { objeto, nome, .. } => format!("{}.{nome}", gasto(objeto)),
+        _ => format!("@{}", e.span.inicio),
+    }
+}
+
+/// A expressão lê alguma casa da estrutura escrita assim no código?
+fn le_estrutura(e: &Expr, nome: &str) -> bool {
+    let mut fila = vec![e];
+    while let Some(x) = fila.pop() {
+        if matches!(x.tipo, ExprK::Nome(_) | ExprK::Membro { .. }) && gasto(x) == nome {
+            return true;
+        }
+        crate::lsp::refatorar::filhos(x, &mut fila);
+    }
+    false
+}
+
+/// A expressão lê a mesma casa que o alvo escreve?
+fn contem_casa(e: &Expr, alvo: &Expr) -> bool {
+    let texto = |e: &Expr| -> Option<String> {
+        fn escrever(e: &Expr, s: &mut String) -> Option<()> {
+            match &e.tipo {
+                ExprK::Nome(n) => s.push_str(n),
+                ExprK::Inteiro(n) => s.push_str(&n.to_string()),
+                ExprK::Membro { objeto, nome, .. } => {
+                    escrever(objeto, s)?;
+                    s.push('.');
+                    s.push_str(nome);
+                }
+                ExprK::Indice(o, i) => {
+                    escrever(o, s)?;
+                    s.push('[');
+                    escrever(i, s)?;
+                    s.push(']');
+                }
+                ExprK::Desembrulhar(x) => escrever(x, s)?,
+                _ => return None,
+            }
+            Some(())
+        }
+        let mut s = String::new();
+        escrever(e, &mut s).map(|_| s)
+    };
+    let Some(alvo) = texto(alvo) else {
+        return false;
+    };
+    let mut fila = vec![e];
+    while let Some(x) = fila.pop() {
+        if texto(x).as_deref() == Some(&alvo) {
+            return true;
+        }
+        crate::lsp::refatorar::filhos(x, &mut fila);
+    }
+    false
+}

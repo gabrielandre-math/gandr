@@ -375,7 +375,11 @@ fn variaveis_globais(p: &Projeto) -> HashSet<Txt> {
 impl Leituras {
     pub fn do_projeto(p: &Projeto) -> Leituras {
         let mut l = Leituras {
-            classes: Rc::new(classes_do_projeto(p)),
+            classes: Rc::new({
+                let mut c = classes_do_projeto(p);
+                c.indicios = crate::indicios::do_projeto(p);
+                c
+            }),
             ..Default::default()
         };
         let mut muda: Vec<Muda> = Vec::new();

@@ -1053,6 +1053,76 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
     }
 }
 
+/// Altura de cada andar de um nó da lista de saltos.
+const ANDAR: f64 = 20.0;
+
+/// Lista de saltos: os nós numa linha, com uma casa de ligação por andar em
+/// cima do valor. A seta de cada andar corre na altura dele, por cima dos nós
+/// que ela pula. Os nomes ficam embaixo, onde nenhuma seta passa.
+pub(super) fn lista_de_saltos(m: &mut Montagem, x: f64, y: f64, p: &Passeio) {
+    let elementos: Vec<Elemento> = p.nos.iter().map(|n| n.el.clone()).collect();
+    let chaves = chaves_do_passo("l", &elementos);
+    let altos = p.torres.iter().map(|t| t.len()).max().unwrap_or(0) as f64;
+    let textos: Vec<&str> = elementos.iter().map(|e| e.texto.as_str()).collect();
+    let w = largura_celula(&textos).max(34.0);
+    let x = x + 18.0;
+    let topo = y + 6.0 + ANDAR * altos;
+    let abaixo = topo + ALTURA + 42.0 + ANDAR * altos;
+    let mut cx = [x, x];
+    let postos: Vec<(f64, f64)> = p
+        .nos
+        .iter()
+        .map(|n| {
+            let a = n.andar.min(1);
+            let aqui = (cx[a], [topo, abaixo][a]);
+            cx[a] += w + VAO_NO + 6.0;
+            aqui
+        })
+        .collect();
+    let altura = |topo: f64, k: usize| topo - ANDAR * (k as f64 + 0.5);
+    for k in 0..altos as usize {
+        // o número da casa, que é o do andar
+        m.k(format!("andar{k}"))
+            .texto(x - 8.0, altura(topo, k) + 4.0, &k.to_string(), "end", true);
+    }
+    for (torre, chave) in p.torres.iter().zip(&chaves) {
+        for (k, s) in torre.iter().enumerate() {
+            let (bx, by) = postos[s.de];
+            m.k(format!("{chave}.p{k}"))
+                .ponteiro(bx, by - ANDAR * (k as f64 + 1.0), w, ANDAR);
+            let Some(para) = s.para else { continue };
+            let (tx, ty) = postos[para];
+            let cabe = p.torres[para].len().max(1) - 1;
+            let de = (bx + w / 2.0, altura(by, k));
+            let ate = (tx, altura(ty, k.min(cabe)));
+            m.u(s.uso);
+            m.k(format!("{chave}>{}.{k}", chaves[para])).linha(
+                vec![de, ate],
+                true,
+                false,
+                Vec::new(),
+            );
+        }
+    }
+    for ((n, chave), (bx, by)) in p.nos.iter().zip(&chaves).zip(&postos) {
+        m.k(chave.clone());
+        casa(m, *bx, *by, w, &n.el);
+        if !n.fora {
+            m.ordem.push(chave.clone());
+        }
+    }
+    for a in [0, 1] {
+        let quem: Vec<Nomeado<'_>> = (0..p.nos.len())
+            .filter(|&i| p.nos[i].andar.min(1) == a && !p.nos[i].el.nomes.is_empty())
+            .map(|i| {
+                let nomes = &p.nos[i].el.nomes[..];
+                (postos[i].0 + w / 2.0, nomes, chaves[i].as_str())
+            })
+            .collect();
+        nomes_na_fila(m, &quem, [topo, abaixo][a] + ALTURA, false, "nome");
+    }
+}
+
 /// As variáveis e os campos que apontam para um cartão, em cima dele:
 /// uma seta só, e cada nome numa linha.
 pub(super) fn nomes_em_cima(m: &mut Montagem, centro: f64, topo: f64, el: &Elemento, chave: &str) {

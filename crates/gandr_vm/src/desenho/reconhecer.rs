@@ -36,6 +36,8 @@ pub struct Classes {
     registros: HashSet<String>,
     /// As variantes das enumerações, com o nome inteiro (`Forma.Circulo`).
     variantes: HashSet<String>,
+    /// O que o código faz com cada estrutura.
+    pub indicios: super::indicios::Indicios,
 }
 
 impl Classes {
@@ -116,6 +118,30 @@ impl Classes {
             let campos = self.campos_vazios(classe);
             !papeis(classe, &campos, self, None, |_| None).eh_ficha(campos.len())
         }
+    }
+
+    /// O tipo das ligações da família de nós a que a classe pertence, mesmo
+    /// que ela não tenha ligação nenhuma: `Expr`, para um `Numero` que só
+    /// aparece como filho de uma `Conta`.
+    pub fn tipo_da_ligacao(&self, classe: &str) -> Option<String> {
+        let acima = self.todas_acima(classe);
+        let mut achados: Vec<&String> = self
+            .campos
+            .iter()
+            .filter(|(k, _)| self.eh_no(k))
+            .flat_map(|(_, campos)| campos)
+            .filter_map(|(_, t)| match t {
+                TipoCampo::Classe(c) => Some(c),
+                TipoCampo::Vetor(t) | TipoCampo::Dicionario(t) => match &**t {
+                    TipoCampo::Classe(c) => Some(c),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .filter(|c| self.conhece(c) && acima.contains(*c))
+            .collect();
+        achados.sort_by_key(|c| (self.todas_acima(c).len(), (*c).clone()));
+        achados.first().map(|c| c.to_string())
     }
 
     /// A classe do nó que o campo guarda, se o tipo dele é um nó.
@@ -401,6 +427,10 @@ fn coleta(c: Option<&Caixa>, da_familia: &impl Fn(&Visto) -> bool) -> bool {
 /// A forma de um grupo de nós ligados, com os campos que ela segue.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FormaDosNos {
+    /// Lista de saltos: cada nó guarda um vetor de próximos, um por andar.
+    Andares {
+        proximos: String,
+    },
     Lista {
         proximo: String,
     },
