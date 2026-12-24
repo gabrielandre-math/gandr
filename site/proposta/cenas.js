@@ -287,7 +287,7 @@ function assistir(sec, el, nome, { tl, de: comecaEm, ate: acabaEm, origens, visi
       // o título só aparece enquanto a cena mostra o que ele diz
       if (fala) hora = fala(evs);
       el.classList.add('pronta');
-      tocaveis.push({ sec, fins, duras: evs.slice(de).map((e) => e.dura), rolagem: (x) => { const s = tl.scrollTrigger; return s.start + ((comecaEm() + x * (acabaEm() - comecaEm())) / tl.duration()) * (s.end - s.start); } });
+      tocaveis.push({ sec, em: quando, fins, duras: evs.slice(de).map((e) => e.dura), rolagem: (x) => { const s = tl.scrollTrigger; return s.start + ((comecaEm() + x * (acabaEm() - comecaEm())) / tl.duration()) * (s.end - s.start); } });
       tocaveis.sort((a, b) => a.sec.offsetTop - b.sec.offsetTop);
       ult = '';
     }).catch(() => {
@@ -636,7 +636,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   cenasDoMotor.push(() => {
     const agora = performance.now(), dt = Math.min(250, agora - antes);
     antes = agora;
-    const c = tocaveis.findLast((o) => scrollY >= o.rolagem(o.sec.id === 'tomada' ? 0.03 : 0) - 2) ?? null;
+    const c = tocaveis.findLast((o) => scrollY >= o.rolagem(0) - 2 && o.em() >= (o.sec.id === 'tomada' ? 0.06 : -1)) ?? null; // na ordenação, só depois que a cena cobriu o editor
     if (c !== atual) { parar(); atual = c; }
     const p = c ? daPagina(c) : 2, visivel = p < 1.06 || (c && c !== tocaveis.at(-1));
     if (barra.hidden === visivel) barra.hidden = !visivel;

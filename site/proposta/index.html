@@ -64,7 +64,7 @@
           <p class="ed-passo"></p>
           <p class="ed-frase"></p>
           <div class="grade ed-grade"></div>
-          <img class="ed-ordena" alt="" width="1200" height="675" src="telas/editor-ordenacao-1200.webp" srcset="telas/editor-ordenacao-1200.webp 1200w, telas/editor-ordenacao-2400.webp 2400w" sizes="100vw" />
+          <img class="ed-ordena" alt="" decoding="sync" width="1200" height="675" src="telas/editor-ordenacao-1200.webp" srcset="telas/editor-ordenacao-1200.webp 1200w, telas/editor-ordenacao-2400.webp 2400w" sizes="100vw" />
           <div class="ed-vazio"></div>
           <div class="ed-clique"><i class="ed-alvo"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><span class="ed-seta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5v17l4.6-4.2 3 6.6 2.9-1.3-3-6.5 6.3-.4z"/></svg></span></div>
         </div>
@@ -85,7 +85,7 @@
     <!-- depois da matriz, a ordenação acontece no mesmo quarto -->
     <div class="noitinha"></div>
     <!-- no celular, a mesma parte com a tela do editor no celular -->
-    <div class="ed-celular" aria-hidden="true"><img alt="" width="500" height="400" src="telas/editor-ordenacao-celular.webp" /><i class="ed-alvo"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><b class="ed-toque"></b></div>
+    <div class="ed-celular" aria-hidden="true"><img alt="" width="500" height="400" decoding="sync" src="telas/editor-ordenacao-celular.webp" /><i class="ed-alvo"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><b class="ed-toque"></b></div>
     <div class="abre"></div>
     <div class="assiste no-quarto">
       <canvas class="assiste-cena" role="img" aria-label="Uma ordenação por troca: cada número é uma coluna, e as que estão fora de ordem trocam de lugar até ficar 2, 3, 5, 8."></canvas>
@@ -317,39 +317,74 @@
 
   <div class="sistema" data-sistema="mac"><h3 class="so-leitor">Mac</h3>
     <div class="sistema-texto">
-      <ul class="arquivos">
-        <li><a class="baixa" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-macOS-Apple-Silicon.dmg"><b>Mac com chip da Apple</b><span>M1 ou mais novo</span><small>Gandr-1.0.0-macOS-Apple-Silicon.dmg, 14&nbsp;MB</small></a></li>
-        <li><a class="baixa" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-macOS-Intel.dmg"><b>Mac com Intel</b><span>Os mais antigos</span><small>Gandr-1.0.0-macOS-Intel.dmg, 16&nbsp;MB</small></a></li>
-      </ul>
-      <p class="baixar-nota">Para saber qual é o seu, clique na maçã no canto da tela e em <b>Sobre Este Mac</b>.</p>
-      <ol class="passos">
-        <li>Abra o arquivo que você baixou.</li>
-        <li>Arraste o Gandr para a pasta <b>Aplicativos</b>.</li>
-        <li>Abra o Gandr.</li>
+      <ol class="passos passos-primeiro">
+        <li>Abra o <b>Terminal</b>. Ele fica em Aplicativos, na pasta Utilitários.</li>
+        <li>Cole o comando e aperte Enter.</li>
+        <li>Abra o Gandr. O comando <code>gandr</code> do terminal vai junto.</li>
       </ol>
-      <p class="baixar-nota">Se o Mac bloquear na primeira vez, abra <b>Ajustes do Sistema</b>, entre em <b>Privacidade e Segurança</b> e clique em <b>Abrir Mesmo Assim</b>. É porque o Gandr ainda não é registrado na Apple.</p>
+      <p class="baixar-nota">O comando descobre se o seu Mac tem chip da Apple ou Intel e não pede senha de administrador.</p>
+      <div class="por-arquivo">
+        <p>Se preferir, baixe o arquivo e arraste o Gandr para a pasta <b>Aplicativos</b>.</p>
+        <ul class="arquivos menor">
+          <li><span class="opcao"><b>Mac com chip da Apple</b><span>M1 ou mais novo, 14&nbsp;MB</span></span><a class="baixa-ja" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-macOS-Apple-Silicon.dmg" aria-label="Baixar para Mac com chip da Apple">Baixar</a></li>
+          <li><span class="opcao"><b>Mac com Intel</b><span>Os mais antigos, 16&nbsp;MB</span></span><a class="baixa-ja" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-macOS-Intel.dmg" aria-label="Baixar para Mac com Intel">Baixar</a></li>
+        </ul>
+        <p>Para saber qual é o seu, clique na maçã no canto da tela e em <b>Sobre Este Mac</b>.</p>
+        <p>Se o Mac bloquear o arquivo na primeira vez, abra <b>Ajustes do Sistema</b>, entre em <b>Privacidade e Segurança</b> e clique em <b>Abrir Mesmo Assim</b>. É porque o Gandr ainda não é registrado na Apple.</p>
+      </div>
+    </div>
+    <div class="janelas">
+      <div class="cola" data-cola="mac">
+        <div class="janela">
+          <div class="janela-linha"><code><i aria-hidden="true">% </i><span class="comando">curl -fsSL https://raw.githubusercontent.com/gabrielandre-math/gandr/main/instalar.sh | sh</span></code><button type="button" class="copiar">Copiar</button></div>
+          <pre class="saida" aria-label="O que aparece no terminal"><span class="ln">Gandr 1.0.0 para Mac com chip da Apple</span><span class="ln">Baixando Gandr-1.0.0-macOS-Apple-Silicon.dmg</span><span class="ln">Baixando gandr-macos-arm64.tar.gz</span><span class="ln ultima">Pronto.</span></pre>
+        </div><img src="baixar/editor.webp" width="1300" height="812" loading="lazy" alt="O editor do Gandr aberto, com um programa que ordena quatro números e o resultado ao lado." />
+      </div>
     </div>
   </div>
 
   <div class="sistema" data-sistema="linux"><h3 class="so-leitor">Linux</h3>
     <div class="sistema-texto">
-      <ul class="arquivos">
-        <li><a class="baixa" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-Linux.deb"><b>Ubuntu, Debian e Mint</b><span>Ubuntu 22.04, Debian 12, Mint 21 ou mais novos</span><small>Gandr-1.0.0-Linux.deb, 16&nbsp;MB</small></a></li>
-        <li><a class="baixa" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-Linux.rpm"><b>Fedora</b><span>Pacote .rpm</span><small>Gandr-1.0.0-Linux.rpm, 16&nbsp;MB</small></a></li>
-        <li><a class="baixa" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-Linux.AppImage"><b>Outras distribuições</b><span>AppImage, que roda sem instalar</span><small>Gandr-1.0.0-Linux.AppImage, 93&nbsp;MB</small></a></li>
+      <ul class="arquivos opcoes">
+        <li><label><input type="radio" name="linux" value="deb" checked><span class="opcao"><b>Ubuntu, Debian e Mint</b><span>Ubuntu 22.04, Debian 12, Mint 21 ou mais novos</span><small>Gandr-1.0.0-Linux.deb, 16&nbsp;MB</small></span></label><a class="baixa-ja" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-Linux.deb" aria-label="Baixar Gandr-1.0.0-Linux.deb">Baixar</a></li>
+        <li><label><input type="radio" name="linux" value="rpm"><span class="opcao"><b>Fedora</b><span>Pacote .rpm</span><small>Gandr-1.0.0-Linux.rpm, 16&nbsp;MB</small></span></label><a class="baixa-ja" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-Linux.rpm" aria-label="Baixar Gandr-1.0.0-Linux.rpm">Baixar</a></li>
+        <li><label><input type="radio" name="linux" value="appimage"><span class="opcao"><b>Outras distribuições</b><span>AppImage, que roda sem instalar</span><small>Gandr-1.0.0-Linux.AppImage, 93&nbsp;MB</small></span></label><a class="baixa-ja" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/Gandr-1.0.0-Linux.AppImage" aria-label="Baixar Gandr-1.0.0-Linux.AppImage">Baixar</a></li>
+        <li><label><input type="radio" name="linux" value="tar"><span class="opcao"><b>Só o comando gandr</b><span>Para usar no terminal, sem o editor</span><small>gandr-linux-x86_64.tar.gz, 10&nbsp;MB</small></span></label><a class="baixa-ja" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/gandr-linux-x86_64.tar.gz" aria-label="Baixar gandr-linux-x86_64.tar.gz">Baixar</a></li>
       </ul>
-      <p class="baixar-nota">Os três são para processador Intel ou AMD de 64 bits.</p>
-      <p class="baixar-nota">Se você só quer o comando <code>gandr</code>, sem o editor, baixe o <a class="baixa-solta" data-arquivo="https://github.com/gabrielandre-math/gandr/releases/download/v1.0.0/gandr-linux-x86_64.tar.gz">pacote do terminal</a>, de 10 MB.</p>
+      <ol class="passos">
+        <li class="com-editor">Baixe o arquivo do seu sistema.</li>
+        <li>Abra o terminal<span class="com-editor"> na pasta onde ele ficou</span>.</li>
+        <li>Cole o comando e aperte Enter.</li>
+        <li class="com-editor">Abra o Gandr no menu de aplicativos.</li>
+      </ol>
+      <p class="baixar-nota">Os arquivos são para processador Intel ou AMD de 64 bits.</p>
     </div>
-    <pre class="terminal" tabindex="0" aria-label="Comandos para instalar no Linux"><i># Ubuntu, Debian e Mint</i>
-sudo apt install ./Gandr-1.0.0-Linux.deb
-
-<i># Fedora</i>
-sudo dnf install ./Gandr-1.0.0-Linux.rpm
-
-<i># AppImage</i>
-chmod +x Gandr-1.0.0-Linux.AppImage
-./Gandr-1.0.0-Linux.AppImage</pre>
+    <div class="janelas">
+      <div class="cola" data-cola="deb">
+        <div class="janela">
+          <div class="janela-linha"><code><i aria-hidden="true">$ </i><span class="comando">sudo apt install ./Gandr-1.0.0-Linux.deb</span></code><button type="button" class="copiar">Copiar</button></div>
+          <pre class="saida" aria-label="O que aparece no terminal"><span class="ln">Lendo listas de pacotes... Pronto</span><span class="ln">Construindo árvore de dependências... Pronto</span><span class="ln">Os NOVOS pacotes a seguir serão instalados:</span><span class="ln">  gandr</span><span class="ln">A descompactar gandr (1.0.0) ...</span><span class="ln ultima">Configurando gandr (1.0.0) ...</span></pre>
+        </div><img src="baixar/editor.webp" width="1300" height="812" loading="lazy" alt="O editor do Gandr aberto, com um programa que ordena quatro números e o resultado ao lado." />
+      </div>
+      <div class="cola" data-cola="rpm">
+        <div class="janela">
+          <div class="janela-linha"><code><i aria-hidden="true">$ </i><span class="comando">sudo dnf install ./Gandr-1.0.0-Linux.rpm</span></code><button type="button" class="copiar">Copiar</button></div>
+          <pre class="saida" aria-label="O que aparece no terminal"><span class="ln">Instalando:<em>1 pacote</em></span><span class="ln">[1/3] Verifique os arquivos do pacote<em>100%</em></span><span class="ln">[2/3] Preparar transação<em>100%</em></span><span class="ln">[3/3] Instalando gandr-0:1.0.0-1.x86_64<em>100%</em></span><span class="ln ultima">Concluído!</span></pre>
+        </div><img src="baixar/editor.webp" width="1300" height="812" loading="lazy" alt="O editor do Gandr aberto, com um programa que ordena quatro números e o resultado ao lado." />
+      </div>
+      <div class="cola" data-cola="appimage">
+        <div class="janela">
+          <div class="janela-linha"><code><i aria-hidden="true">$ </i><span class="comando">chmod +x Gandr-1.0.0-Linux.AppImage &amp;&amp; ./Gandr-1.0.0-Linux.AppImage</span></code><button type="button" class="copiar">Copiar</button></div>
+          <pre class="saida" aria-label="O que aparece no terminal"></pre>
+        </div><img src="baixar/editor.webp" width="1300" height="812" loading="lazy" alt="O editor do Gandr aberto, com um programa que ordena quatro números e o resultado ao lado." />
+      </div>
+      <div class="cola so-comando" data-cola="tar">
+        <div class="janela">
+          <div class="janela-linha"><code><i aria-hidden="true">$ </i><span class="comando">curl -fsSL https://raw.githubusercontent.com/gabrielandre-math/gandr/main/instalar.sh | sh</span></code><button type="button" class="copiar">Copiar</button></div>
+          <pre class="saida" aria-label="O que aparece no terminal"><span class="ln">Gandr 1.0.0 para Linux</span><span class="ln">Baixando gandr-linux-x86_64.tar.gz</span><span class="ln">Pronto.</span><span class="ln ultima"><span><i aria-hidden="true">$ </i>gandr ola.gandr</span></span><span class="ln ultima">Olá, mundo!</span></pre>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 

@@ -14,11 +14,62 @@ const SAIU = false;
   const celular = /Android|iPhone|iPad|iPod/.test(onde) || (/Mac/.test(onde) && navigator.maxTouchPoints > 1);
   const meu = /Win/.test(onde) ? 'windows' : /Mac/.test(onde) ? 'mac' : /Linux|X11|CrOS/.test(onde) ? 'linux' : 'windows';
   sec.classList.toggle('no-celular', celular);
-  const mostrar = (nome) => sec.querySelectorAll('.sistema').forEach((e) => { e.hidden = e.dataset.sistema !== nome; });
+  const mostrar = (nome) => { sec.querySelectorAll('.sistema').forEach((e) => { e.hidden = e.dataset.sistema !== nome; }); if (nome !== 'windows') escolher(nome === 'mac' ? 'mac' : sec.querySelector('[name="linux"]:checked').value); };
+
+  // o terminal: o comando é digitado e a saída aparece, como na instalação gravada no Ubuntu e no Fedora
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let vez = 0, vista = false;
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  async function digitar(c) {
+    const minha = ++vez, comando = c.querySelector('.comando'), texto = comando.textContent, partes = [...c.querySelectorAll('.ln'), ...c.querySelectorAll('img')];
+    if (calmo || !vista) return;
+    for (const p of partes) p.classList.remove('saiu');
+    c.classList.add('escrevendo');
+    const falta = document.createElement('span'), feito = document.createTextNode('');
+    falta.className = 'falta';
+    comando.replaceChildren(feito, falta);
+    const acabou = () => { comando.textContent = texto; c.classList.remove('escrevendo'); };
+    for (let n = 0; n <= texto.length; n++) {
+      feito.data = texto.slice(0, n); falta.textContent = texto.slice(n);
+      await espera(n ? 24 : 350);
+      if (minha !== vez) return acabou();
+    }
+    await espera(320);
+    for (const p of partes) {
+      if (minha !== vez) return acabou();
+      p.classList.add('saiu');
+      await espera(p.matches('img') ? 700 : 170);
+    }
+    acabou();
+  }
+  function escolher(id) {
+    const c = sec.querySelector(`[data-cola="${id}"]`);
+    for (const o of c.parentNode.children) o.classList.toggle('mostra', o === c);
+    c.closest('.sistema').querySelectorAll('.com-editor').forEach((e) => { e.hidden = id === 'tar'; });
+    digitar(c);
+  }
+  for (const c of sec.querySelectorAll('.cola')) {
+    const texto = c.querySelector('.comando').textContent, botao = c.querySelector('.copiar');
+    botao.setAttribute('aria-live', 'polite');
+    botao.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(texto); } catch {
+        // sem permissão para a área de transferência, copia por uma caixa de texto
+        const t = Object.assign(document.createElement('textarea'), { value: texto });
+        t.style.cssText = 'position:fixed;opacity:0';
+        document.body.append(t); t.select(); const foi = document.execCommand('copy'); t.remove(); botao.focus();
+        if (!foi) return;
+      }
+      botao.textContent = 'Copiado';
+      clearTimeout(botao.volta);
+      botao.volta = setTimeout(() => { botao.textContent = 'Copiar'; }, 2000);
+    });
+  }
+  new IntersectionObserver((e, o) => { if (!e.some((x) => x.isIntersecting)) return; o.disconnect(); vista = true; const c = sec.querySelector('.sistema:not([hidden]) .cola.mostra'); if (c) digitar(c); }, { rootMargin: '-45% 0px' }).observe(sec);
   const escolhido = celular ? 'windows' : meu;
   const campo = lista.querySelector(`[value="${escolhido}"]`);
   campo.checked = true;
   lista.querySelector('legend').after(campo.closest('label'));
   mostrar(escolhido);
   lista.addEventListener('change', (e) => mostrar(e.target.value));
+  sec.querySelector('.opcoes').addEventListener('change', (e) => escolher(e.target.value));
 }
