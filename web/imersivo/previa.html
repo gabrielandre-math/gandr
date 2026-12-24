@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gandr: assistir ao algoritmo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/*FONTES*/
+/*PALCO*/
+:root { color-scheme: light dark; --fundo: light-dark(#f1eee8, #111110); --papel: light-dark(#fffefb, #161614); --tinta: light-dark(#161614, #f4f2ee); --fraca: light-dark(#625d54, #a29c92); --borda: light-dark(#dcd7cc, #2f2e2a); --verde: light-dark(#1f9e66, #34c27f);
+  --c-pal: light-dark(#14784c, #4fd394); --c-num: light-dark(#2160a8, #7ab3f0); --c-txt: light-dark(#a3580b, #e5a764); --c-com: light-dark(#6f6a61, #928d84); --c-cls: light-dark(#8a5a00, #e6bd5c); }
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.5 Onest, system-ui, sans-serif; }
+.editor { min-height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.editor > header { display: flex; align-items: center; gap: 20px; padding: 14px 28px; }
+.logo { font-weight: 620; font-size: 25px; letter-spacing: -.045em; } .logo i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--verde); margin-left: 2px; }
+.nota { color: var(--fraca); margin: 0; flex: 1; font-size: 15px; }
+.assistir { font: 600 17px Onest, sans-serif; min-height: 48px; padding: 0 24px 0 20px; border: 0; border-radius: 15px; background: var(--verde); color: #0c0c0b; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.assistir:hover { filter: brightness(1.07); } .assistir svg { fill: currentColor; }
+nav { display: flex; gap: 4px; padding: 0 28px; overflow-x: auto; }
+nav button { font: 500 15px Onest, sans-serif; min-height: 46px; padding: 0 18px; border: 0; border-radius: 12px 12px 0 0; background: none; color: var(--fraca); cursor: pointer; white-space: nowrap; }
+nav button[aria-selected=true] { background: var(--papel); color: var(--tinta); }
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: -2px; }
+main { background: var(--papel); display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 26%); border-top: 1px solid var(--borda); }
+pre { margin: 0; padding: 26px 0 40px; font: 16px/1.72 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace; overflow-x: auto; transition: opacity .4s; }
+pre div { padding-right: 24px; min-width: max-content; } pre div::before { content: attr(data-n); display: inline-block; width: 58px; padding-right: 24px; text-align: right; color: var(--fraca); opacity: .62; }
+pre div.aqui { background: color-mix(in srgb, var(--verde) 17%, transparent); }
+.pal { color: var(--c-pal); } .num { color: var(--c-num); } .txt { color: var(--c-txt); } .com { color: var(--c-com); } .cls { color: var(--c-cls); }
+aside { border-left: 1px solid var(--borda); padding: 26px 24px; } aside h2 { font-size: 15px; font-weight: 550; margin: 0 0 10px; color: var(--fraca); }
+aside pre { padding: 0; font-size: 15px; white-space: pre-wrap; } aside p { margin: 28px 0 0; color: var(--fraca); font-size: 15px; } aside kbd { font: 13px 'JetBrains Mono Variable', monospace; border: 1px solid var(--borda); border-radius: 5px; padding: 1px 6px; color: var(--tinta); }
+@media (max-width: 760px) {
+  .editor > header { padding: 10px 16px; gap: 12px; } .nota { display: none; } .logo { flex: 1; } nav { padding: 0 8px; } nav button { padding: 0 13px; }
+  main { grid-template-columns: minmax(0, 1fr); align-content: start; } pre { font-size: 13.5px; padding: 16px 0; } pre div::before { width: 38px; padding-right: 12px; } aside { border-left: 0; border-top: 1px solid var(--borda); padding: 18px 16px; } aside p { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { pre { transition: none } }
+</style>
+</head>
+<body>
+<div class="editor" id="editor">
+  <header>
+    <span class="logo">gandr<i></i></span>
+    <p class="nota">Prévia do modo de assistir. O editor de verdade não mudou.</p>
+    <button class="assistir" id="assistir" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>Assistir</button>
+  </header>
+  <nav role="tablist" aria-label="Programas" id="abas"></nav>
+  <main>
+    <pre id="codigo" tabindex="0" aria-label="Código do programa"></pre>
+    <aside>
+      <h2>Saída</h2>
+      <pre id="saida"></pre>
+      <p>Na tela cheia: <kbd>espaço</kbd> pausa, <kbd>←</kbd> e <kbd>→</kbd> andam um acontecimento, <kbd>N</kbd> pula, <kbd>Q</kbd> liga as perguntas, <kbd>Esc</kbd> volta ao código.</p>
+    </aside>
+  </main>
+</div>
+<script type="application/json" id="rastros">/*RASTROS*/</script>
+<script type="module">
+/*MODULOS*/
+
+const PROGRAMAS = [['diagonal', 'Soma da diagonal'], ['ordenacao', 'Ordenação por troca'], ['fatorial', 'Fatorial'], ['arvore', 'Busca na árvore']];
+const rastros = JSON.parse(document.getElementById('rastros').textContent);
+const $ = (id) => document.getElementById(id);
+const PALAVRAS = /^(var|para|de|ate|se|senao|enquanto|funcao|classe|construtor|retorna|novo|nulo|verdadeiro|falso|isto|inteiro|logico)$/;
+let atual = 'diagonal';
+let palco = null;
+
+/** Uma linha do código em pedaços coloridos, sem usar HTML de fora. */
+function pintarLinha(texto, n) {
+  const linha = document.createElement('div');
+  linha.dataset.n = n;
+  for (const m of texto.matchAll(/(#.*|\/\/.*)|("[^"]*")|(\d+)|([\p{L}_]\w*)|(\s+)|([^\s\w])/gu)) {
+    const classe = m[1] ? 'com' : m[2] ? 'txt' : m[3] ? 'num' : m[4] && PALAVRAS.test(m[4]) ? 'pal' : m[4] && /^[A-Z]/.test(m[4]) ? 'cls' : '';
+    if (!classe) linha.append(m[0]);
+    else {
+      const s = document.createElement('span');
+      s.className = classe;
+      s.textContent = m[0];
+      linha.append(s);
+    }
+  }
+  return linha;
+}
+
+function abrir(nome) {
+  atual = rastros[nome] ? nome : 'diagonal';
+  $('codigo').replaceChildren(...rastros[atual].codigo.trimEnd().split('\n').map((l, i) => pintarLinha(l, i + 1)));
+  $('saida').textContent = rastros[atual].saida;
+  for (const b of $('abas').children) {
+    const sim = b.dataset.p === atual;
+    b.setAttribute('aria-selected', sim);
+    b.tabIndex = sim ? 0 : -1;
+  }
+}
+
+for (const [p, nome] of PROGRAMAS) {
+  const b = document.createElement('button');
+  Object.assign(b, { type: 'button', textContent: nome });
+  b.dataset.p = p;
+  b.setAttribute('role', 'tab');
+  b.addEventListener('click', () => { abrir(p); history.replaceState(null, '', `#${p}`); });
+  $('abas').append(b);
+}
+$('abas').addEventListener('keydown', (e) => {
+  const i = PROGRAMAS.findIndex(([p]) => p === atual) + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : NaN);
+  if (!PROGRAMAS[i]) return;
+  abrir(PROGRAMAS[i][0]);
+  $('abas').children[i].focus();
+});
+
+/** Onde cada número da estrutura está escrito, para ele sair dali. */
+function origens() {
+  const r = passosComFim(rastros[atual]);
+  const k = r.findIndex((p) => p.desenhos.length);
+  if (k < 1) return undefined;
+  const linhas = [...$('codigo').children];
+  const de = r[k - 1].linha - 1;
+  let ate = de;
+  while (ate < linhas.length - 1 && !linhas[ate].textContent.trimEnd().endsWith(';')) ate++;
+  const nums = linhas.slice(de, ate + 1).flatMap((l) => [...l.querySelectorAll('.num')]);
+  return nums.map((s) => { const c = s.getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; });
+}
+
+$('assistir').addEventListener('click', () => {
+  if (palco) return;
+  document.querySelector('.aqui')?.classList.remove('aqui');
+  const forcado = document.documentElement.dataset.theme;
+  const escuro = forcado ? forcado === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const o = origens();
+  $('editor').inert = true;
+  palco = new Palco(document.body, PROGRAMAS.find(([p]) => p === atual)[1], rastros[atual], {
+    tema: escuro ? 'escuro' : 'claro',
+    origens: o,
+    aoSair(linha) {
+      palco = null;
+      $('editor').inert = false;
+      const l = $('codigo').children[linha - 1];
+      if (l) { l.classList.add('aqui'); l.scrollIntoView({ block: 'nearest' }); }
+      $('assistir').focus({ preventScroll: true });
+    },
+  });
+});
+const doEndereco = () => { if (!palco) abrir(location.hash.slice(1)); };
+addEventListener('hashchange', doEndereco);
+doEndereco();
+document.fonts?.ready.then(() => palco && palco.raiz.dispatchEvent(new Event('resize')));
+</script>
+</body>
+</html>

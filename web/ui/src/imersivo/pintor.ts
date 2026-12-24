@@ -1,0 +1,71 @@
+// O que a cena pede para desenhar, sem saber onde: a tela do navegador, um
+// quadro de teste. As cores já vêm resolvidas.
+export type Traco =
+  | { o: 'ret'; x: number; y: number; w: number; h: number; r: number; c: string | null; a: number; b?: string; bw?: number; tr?: boolean }
+  | { o: 'pol'; p: [number, number][]; c: string; a: number }
+  | { o: 'cir'; x: number; y: number; r: number; c: string | null; a: number; b?: string; bw?: number; tr?: boolean }
+  | { o: 'eli'; x: number; y: number; rx: number; ry: number; g: number; c: string; a: number }
+  | { o: 'lin'; p: [number, number][]; c: string; a: number; l: number }
+  | { o: 'txt'; s: string; x: number; y: number; t: number; f: 'm' | 'o'; w: number; c: string; a: number; al: 'e' | 'c' | 'd' };
+
+export type Medir = (s: string, tam: number, peso: number) => number;
+
+const FONTES = { m: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace", o: "Onest, system-ui, -apple-system, 'Segoe UI', sans-serif" };
+const ALINHA = { e: 'left', c: 'center', d: 'right' } as const;
+
+export function medidor(ctx: CanvasRenderingContext2D): Medir {
+  const guardadas = new Map<string, number>();
+  return (s, tam, peso) => {
+    const k = `${peso}|${s}`;
+    let v = guardadas.get(k);
+    if (v === undefined) {
+      ctx.font = `${peso} 100px ${FONTES.o}`;
+      v = ctx.measureText(s).width / 100;
+      guardadas.set(k, v);
+    }
+    return v * tam;
+  };
+}
+
+/** Desenha os traços num canvas já na escala da tela. */
+export function pintar(ctx: CanvasRenderingContext2D, tracos: Traco[]) {
+  for (const t of tracos) {
+    if (t.a <= 0.004) continue;
+    ctx.globalAlpha = Math.min(1, t.a);
+    if (t.o === 'txt') {
+      ctx.font = `${t.w} ${t.t}px ${FONTES[t.f]}`;
+      ctx.textAlign = ALINHA[t.al];
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = t.c;
+      ctx.fillText(t.s, t.x, t.y);
+      continue;
+    }
+    ctx.beginPath();
+    if (t.o === 'ret') ctx.roundRect(t.x, t.y, Math.max(0, t.w), Math.max(0, t.h), Math.max(0, Math.min(t.r, t.w / 2, t.h / 2)));
+    else if (t.o === 'cir') ctx.arc(t.x, t.y, Math.max(0, t.r), 0, 7);
+    else if (t.o === 'eli') ctx.ellipse(t.x, t.y, Math.max(0, t.rx), Math.max(0, t.ry), t.g, 0, 7);
+    else {
+      t.p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      if (t.o === 'pol') ctx.closePath();
+    }
+    if (t.o === 'lin') {
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.lineWidth = t.l;
+      ctx.strokeStyle = t.c;
+      ctx.stroke();
+      continue;
+    }
+    if (t.c) {
+      ctx.fillStyle = t.c;
+      ctx.fill();
+    }
+    if ((t.o === 'ret' || t.o === 'cir') && t.b) {
+      ctx.lineWidth = t.bw || 1;
+      ctx.strokeStyle = t.b;
+      ctx.setLineDash(t.tr ? [5, 5] : []);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
