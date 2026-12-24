@@ -49,7 +49,7 @@ export class Previa {
 
   /** `x` é o meio do cartão dentro do palco. Arrastando, a cena grande já mostra o ponto, e o desenho pequeno sobra. */
   mostrar(d: DaPrevia, x: number, base: number, largura: number, arrastando: boolean) {
-    this.raiz.classList.toggle('sem-cena', arrastando);
+    this.raiz.classList.toggle('e-sem-cena', arrastando);
     if (this.de !== d.ev) {
       this.de = d.ev;
       this.raiz.querySelector('b')!.textContent = `Linha ${d.ev.linha}`;
