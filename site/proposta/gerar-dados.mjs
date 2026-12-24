@@ -28,7 +28,7 @@ for (const l of roda('rastrear', 'maior-errado.gandr').split('\n')) {
   const m = /^\d+\. linha (\d+): (.*)$/.exec(l);
   if (m) passos.push({ linha: +m[1], frase: m[2] });
 }
-if (ler('maior.gandr') !== ler('maior-errado.gandr').replace('x < topo', 'x > topo')) throw new Error('maior.gandr só pode mudar o sinal');
+if (ler('maior.gandr') !== ler('maior-errado.gandr').replace('nota < maior', 'nota > maior')) throw new Error('maior.gandr só pode mudar o sinal');
 
 const dados = {
   passos,

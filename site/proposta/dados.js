@@ -7,11 +7,11 @@ window.DADOS = {
     },
     {
       "linha": 11,
-      "frase": "chamou `maior` com v = [7, 4, 9, 10, 6]"
+      "frase": "chamou `maiorNota` com notas = [7, 4, 9, 10, 6]"
     },
     {
       "linha": 3,
-      "frase": "criou a variável `topo` com 7"
+      "frase": "criou a variável `maior` com 7"
     },
     {
       "linha": 4,
@@ -19,7 +19,7 @@ window.DADOS = {
     },
     {
       "linha": 4,
-      "frase": "criou a variável `x` com 7"
+      "frase": "criou a variável `nota` com 7"
     },
     {
       "linha": 5,
@@ -27,7 +27,7 @@ window.DADOS = {
     },
     {
       "linha": 4,
-      "frase": "criou a variável `x` com 4"
+      "frase": "criou a variável `nota` com 4"
     },
     {
       "linha": 5,
@@ -35,11 +35,11 @@ window.DADOS = {
     },
     {
       "linha": 5,
-      "frase": "a variável `topo` passou de 7 para 4"
+      "frase": "a variável `maior` passou de 7 para 4"
     },
     {
       "linha": 4,
-      "frase": "criou a variável `x` com 9"
+      "frase": "criou a variável `nota` com 9"
     },
     {
       "linha": 5,
@@ -47,7 +47,7 @@ window.DADOS = {
     },
     {
       "linha": 4,
-      "frase": "criou a variável `x` com 10"
+      "frase": "criou a variável `nota` com 10"
     },
     {
       "linha": 5,
@@ -55,7 +55,7 @@ window.DADOS = {
     },
     {
       "linha": 4,
-      "frase": "criou a variável `x` com 6"
+      "frase": "criou a variável `nota` com 6"
     },
     {
       "linha": 5,
