@@ -61,6 +61,8 @@ export interface Peca {
 export interface Desenho {
   id: number;
   forma: string;
+  /** Descoberta pelas ligações dos objetos, e não declarada pelo programa. */
+  inferida?: boolean;
   nomes: string[];
   titulo?: string;
   /** De uma chamada que espera: não é o que a função de agora vê. */

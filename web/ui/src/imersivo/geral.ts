@@ -632,7 +632,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const H = linhas.reduce((s, l) => s + Math.max(...l.map((b) => b.h)) + VY, -VY);
       return { linhas, W, H, zoom: Math.min(vista.w / (W + 60), vista.h / (H + MESA)) };
     };
-    const larguras = [Infinity, ...blocos.map((_, i) => blocos.slice(0, i + 1).reduce((s, b) => s + b.w + VX, 1)), ...blocos.map((b) => b.w + 1)];
+    const larguras = vista.emPe ? [1] : [Infinity, ...blocos.map((_, i) => blocos.slice(0, i + 1).reduce((s, b) => s + b.w + VX, 1)), ...blocos.map((b) => b.w + 1)];
     // embaixo é o lugar de sempre; ao lado, só quando a cena fica bem maior
     const melhor = larguras.flatMap((l) => (blocos.length && !estreita ? [partir(l, false), { ...partir(l, true), menos: 0.92 }] : [partir(l, false)])).sort((a, b) => b.zoom * ('menos' in b ? 0.92 : 1) - a.zoom * ('menos' in a ? 0.92 : 1))[0];
     const m: Atores = new Map();

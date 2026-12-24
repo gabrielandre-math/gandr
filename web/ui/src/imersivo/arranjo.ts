@@ -67,6 +67,8 @@ export interface Vista {
   w: number;
   h: number;
   estreita: boolean;
+  /** Uma estrutura embaixo da outra. */
+  emPe?: boolean;
 }
 export interface Arranjo {
   cenario: Cenario;
@@ -566,11 +568,12 @@ export function arranjar(passos: Passo[], vista: Vista): Arranjo {
     const parado = passos.every((p) => p.desenhos.every((d) => !d.espera));
     if (numeros && parado && n > 1 && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
-  if (!estruturas.size) {
+  // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
+  if ([...estruturas.values()].every((d) => d.forma === 'árvore' && d.inferida)) {
     const raiz = raizDe(passos);
     if (raiz !== null && soArvore(passos, raiz)) return arranjoDaArvore(estreita, passos, raiz);
-    if (!objetos && recursao) return arranjoDosAndares(estreita);
   }
+  if (!estruturas.size && !objetos && recursao) return arranjoDosAndares(estreita);
   return arranjoGeral(vista, passos);
 }
 

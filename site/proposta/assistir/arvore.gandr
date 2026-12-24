@@ -1,0 +1,27 @@
+#nivel estruturas
+classe No {
+    valor: inteiro;
+    esquerda: No?;
+    direita: No?;
+
+    construtor(valor: inteiro, esquerda: No? = nulo, direita: No? = nulo) {
+        isto.valor = valor;
+        isto.esquerda = esquerda;
+        isto.direita = direita;
+    }
+}
+
+funcao buscar(raiz: No?, alvo: inteiro): logico {
+    var atual: No? = raiz;
+    enquanto atual != nulo {
+        se alvo == atual.valor { retorna verdadeiro; }
+        se alvo < atual.valor { atual = atual.esquerda; }
+        senao { atual = atual.direita; }
+    }
+    retorna falso;
+}
+
+var arvore = novo No(50,
+    novo No(30, novo No(20), novo No(40)),
+    novo No(70, novo No(60), novo No(80)));
+se buscar(arvore, 60) { escreva("Achei o 60"); }

@@ -32,8 +32,8 @@
 
 <main>
 <!-- Uma tomada só: o quarto, a câmera entrando no monitor e a matriz do programa saindo dele -->
-<section class="cena" id="tomada" data-tom="noite" data-tempo="10.8" style="--telas: 9.6">
-  <div class="palco">
+<section class="cena" id="tomada" data-tom="noite" data-tempo="13.5" style="--telas: 12">
+  <div class="quadra">
     <div class="filme" aria-hidden="true">
       <div class="cena-filmada"><img class="quarto" alt="" src="filme/quarto-1100.webp" srcset="filme/quarto-1100.webp 1100w, filme/quarto-1920.webp 1920w" sizes="(max-width: 860px) 150vw, 110vw" /></div>
       <div class="penumbra"></div>
@@ -68,17 +68,12 @@
         <p class="conta"><span class="soma-nome">soma</span><b class="soma-valor">0</b><span class="parcelas"></span></p>
       </div>
     </div>
-    <form class="trocar" onsubmit="return false">
-      <fieldset>
-        <legend>Troque a condição e veja quais casas entram na soma.</legend>
-        <label><input type="radio" name="cond" value="0" checked /><span>i == j</span></label>
-        <label><input type="radio" name="cond" value="1" /><span>i + j == 4</span></label>
-        <label><input type="radio" name="cond" value="2" /><span>i &lt; j</span></label>
-        <label><input type="radio" name="cond" value="3" /><span>i &gt; j</span></label>
-      </fieldset>
-      <a class="link abrir-este" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir este programa no editor</a>
-      <output class="so-leitor" aria-live="polite"></output>
-    </form>
+    <!-- depois da matriz, a ordenação acontece no mesmo quarto -->
+    <div class="noitinha"></div>
+    <div class="assiste no-quarto">
+      <canvas class="assiste-cena" role="img" aria-label="Uma ordenação por troca: cada número é uma coluna, e as que estão fora de ordem trocam de lugar até ficar 2, 3, 5, 8."></canvas>
+      <div class="assiste-fala"><h2>Ordenação por troca</h2><p class="assiste-linha"></p><p class="assiste-frase"></p></div>
+    </div>
 
     <p class="legenda" data-legenda="prova">Primeiro você aprende a resolver o problema, em português. A sintaxe de Java, C# ou Python fica pra depois.</p>
     <div class="legenda legenda-ganho" data-legenda="ganho">
@@ -110,9 +105,63 @@
   </div>
 </section>
 
+<!-- Algoritmos que andam com a rolagem. O desenho é o do botão Assistir do editor, com a execução gravada no Gandr -->
+<section class="cena" id="recursao" data-tom="papel" data-tempo="4.6" style="--telas: 4">
+  <div class="quadra">
+    <div class="assiste em-pe">
+      <div class="assiste-fala">
+        <h2>Na recursão, cada chamada espera a de baixo terminar.</h2>
+        <pre class="assiste-codigo"></pre>
+        <p class="assiste-frase"></p>
+      </div>
+      <canvas class="assiste-cena" role="img" aria-label="fatorial(4) chama fatorial(3), que chama fatorial(2), que chama fatorial(1). Depois cada uma devolve a sua conta, e o resultado é 24."></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="cena" id="arvore" data-tom="noite" data-tempo="4" style="--telas: 3.4">
+  <div class="quadra">
+    <div class="assiste no-alto">
+      <canvas class="assiste-cena" role="img" aria-label="Busca do 60 numa árvore: começa no 50, vai para a direita até o 70 e para a esquerda até o 60."></canvas>
+      <div class="assiste-fala"><h2>Numa árvore de busca, cada comparação descarta um lado.</h2><p class="assiste-linha"></p><p class="assiste-frase"></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="cena" id="grafo" data-tom="papel" data-tempo="5" style="--telas: 4.4">
+  <div class="quadra">
+    <div class="assiste panorama">
+      <div class="assiste-fala"><h2>Com uma fila, a busca no grafo visita primeiro quem está mais perto.</h2><div><p class="assiste-linha"></p><p class="assiste-frase"></p></div></div>
+      <canvas class="assiste-cena" role="img" aria-label="Um grafo com casa, parque, padaria, escola e clube. A busca sai da casa e usa uma fila para visitar os vizinhos."></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- A vez de quem está lendo: escolher um programa ou escrever outro, e assistir em tela cheia -->
+<section class="cena" id="sua" data-tom="noite" data-tempo="2" style="--telas: 2">
+  <div class="quadra">
+    <div class="sua">
+      <h2>Escolha um destes ou escreva o seu e assista.</h2>
+      <div class="sua-nomes" role="radiogroup" aria-label="Programas"></div>
+      <div class="sua-lado">
+      <div class="sua-codigo">
+        <pre aria-hidden="true"></pre>
+        <textarea aria-label="Código em Gandr" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+      </div>
+      <div class="sua-pe">
+        <button type="button" class="botao sua-rodar"><i></i>Assistir</button>
+        <a class="link sua-abrir" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir no editor</a>
+        <p class="sua-aviso" role="status"></p>
+      </div>
+      </div>
+      <canvas class="sua-cena" aria-hidden="true"></canvas>
+    </div>
+  </div>
+</section>
+
 <!-- Objetos -->
 <section class="cena" id="objetos" data-tom="papel" data-tempo="3.7" style="--telas: 3">
-  <div class="palco">
+  <div class="quadra">
     <div class="cabeca" data-cabeca="classes">
       <h2>Em POO, você cria classes em português também.</h2>
       <p>Dá pra usar herança, interface e atributo privado. Este diagrama foi gerado a partir desse código.</p>
@@ -126,7 +175,7 @@
 
 <!-- Erro -->
 <section class="cena" id="erro" data-tom="noite" data-tempo="3.6" style="--telas: 3">
-  <div class="palco">
+  <div class="quadra">
     <div class="cabeca">
       <h2>Quando dá erro, o Gandr mostra a linha e sugere como arrumar.</h2>
       <p>Aqui o programa tentou somar um texto com um número.</p>
@@ -141,22 +190,21 @@
 </section>
 
 <!-- O editor em uso: a rolagem passa os quadros gravados no editor de verdade -->
-<section class="cena" id="editor" data-tom="papel" data-tempo="5.7" style="--telas: 5.4">
-  <div class="palco">
+<section class="cena" id="editor" data-tom="papel" data-tempo="4.4" style="--telas: 4.1">
+  <div class="quadra">
     <div class="falas falas-uso">
       <h2 class="fala" data-fala="uso0">O editor abre no computador e no celular, sem instalar e sem criar conta.</h2>
-      <h2 class="fala" data-fala="uso1">Você roda uma linha de cada vez e vê <code>ana</code> e <code>bia</code> aparecerem na memória. Se perder alguma coisa, volte uma linha.</h2>
       <h2 class="fala" data-fala="uso2">No teste de mesa, você preenche a tabela e o editor mostra em que linha errou primeiro.</h2>
       <h2 class="fala" data-fala="uso3">Se você criar um método, gere o diagrama de novo e ele aparece lá. O editor faz os 14 diagramas da UML.</h2>
     </div>
-    <div class="mundo"><canvas id="uso" role="img" aria-label="O editor do Gandr em uso: ana e bia aparecem na memória, um teste de mesa é corrigido e o diagrama é gerado de novo depois de criar um método."></canvas></div>
-    <img class="uso-parada" alt="" data-src="uso/d-a13.webp" width="1920" height="1080" />
+    <div class="mundo"><canvas id="uso" role="img" aria-label="O editor do Gandr em uso: um teste de mesa é corrigido e o diagrama é gerado de novo depois de criar um método."></canvas></div>
+    <img class="uso-parada" alt="" data-src="uso/d-c11.webp" width="1920" height="1080" />
   </div>
 </section>
 
 <!-- Tempo -->
 <section class="cena" id="tempo" data-tom="noite" data-tempo="3.4" style="--telas: 2.7">
-  <div class="palco">
+  <div class="quadra">
     <canvas id="pontos" role="img" aria-label="3.410 pontos, um para cada vez que o Gandr termina o programa enquanto o VisuAlg termina uma."></canvas>
     <div class="tempo-texto">
       <p class="tempo-numero"><span id="conta-pontos">3.410</span></p>
@@ -170,7 +218,7 @@
 
 <!-- A volta: o mesmo programa em Java, C# e Python -->
 <section class="cena" id="volta" data-tom="papel" data-tempo="5.4" style="--telas: 4.5">
-  <div class="palco">
+  <div class="quadra">
     <div class="falas">
       <h2 class="fala" data-fala="volta1">Esta é a média de três notas em Gandr.</h2>
       <h2 class="fala" data-fala="volta2">Em Java a conta é a mesma, mas precisa de uma classe e do <code>main</code> em volta.</h2>
@@ -182,7 +230,7 @@
   </div>
 </section>
 
-<!-- De volta ao quarto: esta parte da página usa o palco da tomada -->
+<!-- De volta ao quarto: esta parte da página usa o quadra da tomada -->
 <section class="cena" id="casa" data-tom="noite" style="--telas: 3.1"></section>
 
 <!-- Para quem -->
@@ -223,6 +271,7 @@
 <script src="dados.js"></script>
 <script src="uso.js"></script>
 <script src="ponto.js"></script>
+<script src="exemplos.js"></script>
 <script src="cenas.js"></script>
 </body>
 </html>
