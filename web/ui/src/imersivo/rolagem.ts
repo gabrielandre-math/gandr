@@ -16,7 +16,7 @@ export interface OpcoesDaRolagem {
   margens?: (w: number, h: number) => { topo: number; base: number };
   /** Quanto aumentar a cena, para ela encher um lugar grande da página. */
   aumento?: (w: number, h: number) => number;
-  /** Variáveis e estruturas que a página não quer na cena, pelo nome. */
+  /** Variáveis e estruturas que a página não quer na cena, pelo nome. O que acontece com uma estrutura escondida também sai. */
   esconder?: string[];
   /** Num canvas estreito, as estruturas uma embaixo da outra, em vez de lado a lado. */
   emPe?: boolean;
@@ -37,7 +37,7 @@ export async function cenaDaGravacao(canvas: HTMLCanvasElement, g: Gravacao, o: 
   const t = await fonteDe((de) => JSON.parse(JSON.stringify(g.pedidos[de])), g, g.codigo).pedir(0);
   if (o.esconder) {
     const fica = (nome: string) => !o.esconder!.includes(nome);
-    t.passos = t.passos.map((p) => ({ ...p, globais: p.globais.filter((v) => fica(v.nome)), quadros: p.quadros.map((q) => ({ ...q, variaveis: q.variaveis.filter((v) => fica(v.nome)) })), desenhos: p.desenhos.filter((d) => !d.nomes.length || d.nomes.some(fica)) }));
+    t.passos = t.passos.map((p) => ({ ...p, desenhos: p.desenhos.filter((d) => !d.nomes.length || d.nomes.some(fica)) }));
   }
   const passos = passosComFim(t);
   const evs: Acontecimento[] = acontecimentos(t);
@@ -61,7 +61,7 @@ export async function cenaDaGravacao(canvas: HTMLCanvasElement, g: Gravacao, o: 
       ctx.setTransform(escala * z, 0, 0, escala * z, 0, 0);
       const m = o.margens?.(cw, ch) ?? { topo: 40, base: 40 };
       tela = { w, h, base: m.base / z, controles: 0, topo: m.topo / z };
-      arranjo = arranjar(passos, { ...vistaDe(tela), emPe: o.emPe && w < 700 });
+      arranjo = arranjar(passos, { ...vistaDe(tela), emPe: o.emPe && w < 700, semCaixa: o.esconder });
     },
     mostrar(i, u, olhar) {
       if (!arranjo) return null;

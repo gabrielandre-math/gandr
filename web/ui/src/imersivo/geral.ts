@@ -573,7 +573,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const ordem = new Map<string, number>();
   for (const p of passos) {
     for (const v of variaveisDe(p)) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
-    const cs = caixasDe(p, undefined, objetos, ordem).slice(0, MAXIMO_DE_CAIXAS);
+    const cs = caixasDe(p, undefined, objetos, ordem).filter((c) => !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO_DE_CAIXAS);
     for (const [q, m] of [['linha', maximo], ['coluna', deLado]] as const) {
       const { w, h } = emLinhas(cs, m);
       espaco[q] = { w: Math.max(espaco[q].w, w), h: Math.max(espaco[q].h, h) };
@@ -612,7 +612,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     let tem = temObjetos.get(p);
     if (tem === undefined) temObjetos.set(p, (tem = !!objetos && soltosDe(p).some((id) => objetos.onde.has(id))));
     if (tem) blocos.push(blocoDeObjetos(e, objetos!, ultimo));
-    const cs = caixasDe(p, e.troca?.nome, objetos, ordem);
+    const cs = caixasDe(p, e.troca?.nome, objetos, ordem).filter((c) => !vista.semCaixa?.includes(c.nome));
     const vazio = !espaco.linha.w;
     const [VX, VY] = [64, 40];
     const partir = (larg: number, ladoALado: boolean) => {

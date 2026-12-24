@@ -69,6 +69,8 @@ export interface Vista {
   estreita: boolean;
   /** Uma estrutura embaixo da outra. */
   emPe?: boolean;
+  /** Variáveis que não ganham caixa. */
+  semCaixa?: string[];
 }
 export interface Arranjo {
   cenario: Cenario;
