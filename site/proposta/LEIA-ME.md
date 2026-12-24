@@ -19,3 +19,9 @@ Página nova, ainda não publicada. A atual, em `site/`, continua como está. Ab
 - `cartao.jpg`: a imagem que aparece quando alguém manda o link. Ao publicar, troque `og:image` pelo endereço completo.
 - Se o GSAP não carregar, a classe `simples` mostra os textos e as telas do editor um embaixo do outro.
 - 39,6 s, 11,6 ms e 3.410 vezes: `benchmarks/visualg`. Python e Java: `benchmarks/RESULTADOS.md`.
+
+## Baixar
+
+A parte `#baixar` mostra os instaladores que o fluxo `binarios.yml` põe no lançamento da `v1.0.0`. Enquanto a etiqueta não sai, os arquivos aparecem sem link e com o aviso de que a versão ainda não saiu. Quando o lançamento estiver no ar com os arquivos, troque `SAIU` para `true` em `baixar.js`. Para ver como fica antes disso, abra a página com `?saiu`.
+
+Os tamanhos são os da execução 51250855097. As telas do Windows vêm do teste do instalador. As logos (`marcas/windows.svg`, `mac.svg` e `linux.svg`) são as do Simple Icons, sem mudança: a do Windows é da versão 11.15.0, a última que tinha a marca.
