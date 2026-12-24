@@ -6,7 +6,7 @@
 use gandr_cli::desenhos::painel_da_cena_json;
 use gandr_cli::json::Json;
 use gandr_cli::mesa::Biblioteca;
-use gandr_cli::rastreio::passo_json;
+use gandr_cli::rastreio::{passo_json, passo_json_sem};
 use gandr_cli::viagem::ContaFeita;
 use gandr_vm::{Marcas, Retrato};
 
@@ -73,14 +73,23 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             let Some(r) = v.retrato_com_usos(k) else {
                 continue;
             };
-            let mut j = passo_json(
+            // a pilha vai pela diferença: `mesmos` quadros são os do passo de antes
+            let mesmos = antes.as_ref().map_or(0, |a| {
+                let pares = a.quadros.iter().zip(&r.quadros);
+                pares.take_while(|(x, y)| x == y).count()
+            });
+            let mut j = passo_json_sem(
                 p,
                 v.marcos[k].trecho,
                 v.saida_ate(k),
                 v.explicar_ao_aluno(&b, k, anterior),
                 &r,
                 antes.as_ref(),
+                mesmos,
             );
+            if mesmos > 0 {
+                j.inserir("mesmos", mesmos);
+            }
             let (desenhos, cobertas) = painel_da_cena_json(&r);
             j.inserir("desenhos", desenhos);
             j.inserir("cobertas", cobertas);
