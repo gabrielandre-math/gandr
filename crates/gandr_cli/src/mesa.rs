@@ -19,6 +19,7 @@ use std::rc::Rc;
 use gandr_diagnosticos::Span;
 use gandr_vm::{Caixa, Controle, Numeracao, Observador, Retrato, Visto, Vm};
 
+use crate::rastreio::passa_de;
 use crate::viagem::Reexecucao;
 use crate::Projeto;
 
@@ -293,8 +294,9 @@ impl Biblioteca {
     }
 
     /// O que mudou entre dois retratos do código do aluno, com a biblioteca no
-    /// meio: `buffer agora vale FilaCircular[1]`.
-    pub fn mudou(&self, antes: &Retrato, agora: &Retrato) -> Vec<String> {
+    /// meio: `buffer agora vale FilaCircular[1]`. Um valor com mais de `limite`
+    /// letras fica de fora da frase, porque o desenho já o mostra.
+    pub fn mudou(&self, antes: &Retrato, agora: &Retrato, limite: usize) -> Vec<String> {
         // dentro da função em que o aluno está, o nome dela não precisa vir antes da variável
         let aqui = agora
             .quadros
@@ -307,7 +309,11 @@ impl Biblioteca {
             .into_iter()
             .map(|(nome, c)| {
                 let nome = nome.strip_prefix(&aqui).unwrap_or(&nome);
-                format!("`{nome}` agora vale {}", c.texto)
+                if passa_de(&c.texto, limite) {
+                    format!("`{nome}` mudou")
+                } else {
+                    format!("`{nome}` agora vale {}", c.texto)
+                }
             })
             .collect()
     }

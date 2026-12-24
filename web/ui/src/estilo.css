@@ -4203,7 +4203,7 @@ textarea.insp-membro {
   --d-sobre-verde: #ffffff;
   --d-sombra: drop-shadow(0 1px 1.5px rgba(22, 22, 20, 0.08));
   --d-celula: var(--superficie);
-  --d-contorno: rgba(22, 22, 20, 0.15);
+  --d-contorno: rgba(22, 22, 20, 0.24);
   --d-moldura: rgba(22, 22, 20, 0.3);
   --d-ativo-fundo: rgba(31, 158, 102, 0.1);
   --d-ativo-borda: rgba(31, 158, 102, 0.5);
@@ -4219,7 +4219,7 @@ textarea.insp-membro {
   --d-sobre-verde: #0e1a13;
   --d-sombra: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
   --d-celula: #1c1c1a;
-  --d-contorno: rgba(244, 242, 238, 0.14);
+  --d-contorno: rgba(244, 242, 238, 0.2);
   --d-moldura: rgba(244, 242, 238, 0.26);
   --d-ativo-fundo: rgba(52, 194, 127, 0.12);
   --d-ativo-borda: rgba(52, 194, 127, 0.5);
@@ -6894,6 +6894,16 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   /* a cena traz uma margem própria; o desenho começa na linha do nome */
   margin: -14px 0 -10px -14px;
 }
+/* o desenho que continua fora da vista some aos poucos na borda, em vez de parecer cortado */
+.estrutura-imagem[data-sobra] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--antes, 0px), #000 calc(100% - var(--depois, 0px)), transparent);
+}
+.estrutura-imagem[data-sobra~='antes'] {
+  --antes: 28px;
+}
+.estrutura-imagem[data-sobra~='depois'] {
+  --depois: 28px;
+}
 .estrutura-texto {
   margin: 0;
   font-size: 12.5px;
@@ -6985,8 +6995,8 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .grade-nome {
   position: relative;
-  height: 30px;
-  padding: 0 2px 13px;
+  height: 32px;
+  padding: 0 2px 15px;
   font: 600 12.5px/17px var(--mono);
   text-align: center;
   white-space: nowrap;
@@ -6996,13 +7006,13 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 .grade-nome-lugar {
   position: relative;
   width: 0;
-  height: calc(12px + 18px * var(--andares, 1));
+  height: calc(14px + 18px * var(--andares, 1));
 }
 .grade-nome-lugar .grade-nome {
   position: absolute;
   left: 0;
   bottom: 0;
-  height: calc(30px + 18px * var(--andar, 0));
+  height: calc(32px + 18px * var(--andar, 0));
   padding: 0;
   translate: -50% 0;
 }
@@ -7011,13 +7021,13 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 4px;
-  width: 5px;
-  height: 5px;
-  margin-left: -3px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  rotate: 45deg;
+  bottom: 2px;
+  width: 8px;
+  height: 11px;
+  margin-left: -4px;
+  background: var(--d-ligacao);
+  /* a mesma seta dos outros desenhos: haste fina e ponta cheia */
+  clip-path: polygon(42% 0, 58% 0, 58% 36%, 100% 36%, 50% 100%, 0 36%, 42% 36%);
 }
 .grade-nome.da-linha {
   height: auto;
@@ -7026,9 +7036,9 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .grade-nome.da-linha:not(:empty)::after {
   left: auto;
-  right: 4px;
-  bottom: calc(50% - 3px);
-  rotate: -45deg;
+  right: 2px;
+  bottom: calc(50% - 5.5px);
+  rotate: -90deg;
 }
 .grade-rolagem {
   max-width: 100%;
@@ -7244,6 +7254,14 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 .estrutura-imagem .desenho-svg .d-no-preto:is(.d-nova, .d-mudou, .d-escrita) {
   fill: #222222;
   stroke-width: 3.4;
+}
+/* escuro sobre escuro: o nó preto precisa de um contorno que se veja */
+.estrutura-imagem .desenho-svg .d-no-preto:not(.d-com-destaque, .d-nova, .d-mudou, .d-escrita, .d-lida, .d-passada) {
+  stroke: var(--texto-3);
+}
+/* o lugar que acabou de receber um valor não está vazio */
+.estrutura-imagem .desenho-svg .d-livre:is(.d-escrita, .d-nova, .d-mudou) {
+  stroke-dasharray: none;
 }
 /* o que ficou guardado num lugar vago continua à vista, apagado */
 .estrutura-imagem .desenho-svg .d-livre:not(.d-escrita, .d-nova, .d-mudou) + .d-valor {

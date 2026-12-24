@@ -43,8 +43,8 @@ O que o editor faz:
   quando n cresce 10 vezes, onde as curvas se cruzam e a projeção para
   n = 1 milhão. As operações são `complexidadeFuncoes` e `complexidadeMedir`;
 - desenha as estruturas de dados: `desenhar(valor)` vira uma figura na Saída e
-  as classes com `@visualizar` aparecem desenhadas no painel Memória a cada
-  passo (veja Desenhos das estruturas);
+  todo valor do programa aparece desenhado no painel Memória a cada passo,
+  com ou sem `@visualizar` (veja Desenhos das estruturas);
 - formata o código, desenha o diagrama de classes, o fluxograma de uma função
   e a árvore de chamadas (recursão) de uma execução;
 - abre arquivos `.gandr` no projeto, baixa o arquivo aberto e traduz arquivos
@@ -278,7 +278,10 @@ titulo, forma, texto, cena}]`, com a `cena` já disposta em pixels (`largura`,
 `altura`, `pecas` de tipo `caixa`, `circulo`, `linha` ou `texto`, e
 `legenda`). O painel mostra as estruturas acima do montão, em cores do tema,
 destaca a que mudou desde o passo anterior e troca para o desenho em texto
-com um clique. Os destaques de `destacar` aparecem no rastro; os do método
+com um clique. Sem `@visualizar`, a forma sai das ligações entre os objetos
+(`gandr_vm::desenho::reconhecer`), e `inferida` avisa que foi dedução. Cada
+peça pode trazer `uso` (`lida`, `escrita` ou `passada`), e as frases do passo
+ficam em `frasesDaCena.ts`, `frasesDeRede.ts` e `frasesDosCartoes.ts`. Os destaques de `destacar` aparecem no rastro; os do método
 `destaques()` só nos desenhos de `desenhar` e de `memoria()`, porque o rastro
 não roda código do aluno.
 
@@ -291,6 +294,15 @@ eixo e o valor), e a página desenha as casas a partir do `montao`
 que caixas do montão a grade já mostra: elas e as setas só aparecem com
 "Ver como fica guardado". Um vetor com 64 posições ou mais viaja como a
 diferença para o passo anterior (`completarVetores`, em `controle.ts`).
+
+Outros três jeitos também vêm sem `cena`: `tabela` (vetor, tupla, conjunto ou
+dicionário de objetos da mesma classe, de registros ou de tuplas; com `rede`,
+o grafo que as linhas formam vai ao lado), `letras` (um texto percorrido
+letra por letra) e `nativo` (valor da biblioteca: tabela de dados, imagem,
+tela, arquivo e outros). A página os desenha em `Colecoes.tsx`. O teste
+`crates/gandr_cli/tests/desenho_de_tudo.rs` falha quando a linguagem ganha um
+tipo de valor, um valor da biblioteca ou uma classe de `estruturas` sem
+desenho.
 
 ## Exemplos
 

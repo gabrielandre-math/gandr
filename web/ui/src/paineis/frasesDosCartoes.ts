@@ -15,7 +15,8 @@ export const DE_CARTOES = new Set(['objeto', 'registro', 'enumeração', 'funç�
 
 const numero = (t: string) => /^-?[\d.]+(e[+-]?\d+)?$/i.test(t);
 const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
-const maiuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/** Só o verbo ganha maiúscula: `saldo passou de 100 para 80` começa com o nome que o aluno escreveu. */
+const maiuscula = (s: string) => (/^(criou|recebeu|saiu|entrou|leu|comparou|seguiu|pegou) /.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
 
 function ler(d: any) {
   const casas = new Map<string, Peca>();

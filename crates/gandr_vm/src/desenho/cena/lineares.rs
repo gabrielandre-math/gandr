@@ -742,11 +742,9 @@ impl Posto {
     }
     /// O ponto da borda onde uma seta que vem de `x` chega: reto, se der.
     fn chegada(&self, x: f64, dupla: bool) -> f64 {
-        let (a, b) = if dupla {
-            (self.x0 + 4.0, self.x1 - 4.0)
-        } else {
-            (self.xv + 6.0, self.xv + self.w - 6.0)
-        };
+        // no valor, e não nas pontas: a seta aponta para o nó, não para um campo dele
+        let folga = if dupla { 2.0 } else { 6.0 };
+        let (a, b) = (self.xv + folga, self.xv + self.w - folga);
         if (a..=b).contains(&x) {
             x
         } else {
@@ -895,11 +893,7 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
         let minimo = x + if dupla { NULO } else { 0.0 };
         let rx = match alvo {
             Some(b) => {
-                let chega = if dupla {
-                    postos[b].ant + 4.0
-                } else {
-                    postos[b].xv + 12.0
-                };
+                let chega = postos[b].xv + if dupla { 8.0 } else { 12.0 };
                 (chega + PONTEIRO / 2.0 - total).max(minimo)
             }
             None => minimo,
@@ -911,7 +905,7 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
             .find(|s| s.anterior && s.de == i0)
             .and_then(|s| s.para)
             .filter(|&b| alvo.is_none() && nos[b].andar == 0);
-        let rx = antes.map_or(rx, |b| postos[b].prox - PONTEIRO / 2.0);
+        let rx = antes.map_or(rx, |b| postos[b].xv + postos[b].w - 8.0 - PONTEIRO / 2.0);
         let nulos = proxima(fim).is_some_and(|s| s.para.is_none());
         let espaco = (
             rx - recuo(i0) - 12.0,

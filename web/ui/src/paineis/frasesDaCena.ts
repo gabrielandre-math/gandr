@@ -170,7 +170,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
       }
       // no meio dela, os dois apontam um para o outro
       const volta = giros.length ? undefined : mudou.find((m) => m.liga && m.alvo && paiDe(velho, m.no) === m.alvo && !ehPai(m.campo));
-      if (volta) frases.push(`Rotação: ${texto(volta.no)} sobe e ${volta.para} passa a ser filho dele`);
+      if (volta) frases.push(`Rotação pela metade: ${texto(volta.no)} já aponta para ${volta.para}, e ${volta.para} ainda aponta para ${texto(volta.no)}`);
       const novas = ligou.filter(([a, b]) => entraram.includes(b) || (!giros.length && paiDe(velho, b) !== a));
       const quem = novas.filter(([, b]) => entraram.includes(b));
       if (quem.length === 1 && !giros.length) {

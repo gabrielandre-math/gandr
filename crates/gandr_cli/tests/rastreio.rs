@@ -2,7 +2,8 @@
 //! escreve exatamente o mesmo com e sem observador. Também confere o retrato da
 //! memória e a explicação dos passos num programa pequeno.
 
-use gandr_cli::rastreio::{explicar, rastrear, rastro_json, OpcoesRastreio};
+use gandr_cli::rastreio::{explicar, explicar_ate, rastrear, rastro_json, OpcoesRastreio};
+use gandr_cli::viagem::VALOR_NA_FRASE;
 use gandr_cli::{compilar_projeto, executar_projeto, ler_do_disco, nova_vm};
 use gandr_vm::Captura;
 use std::path::{Path, PathBuf};
@@ -201,14 +202,14 @@ fn viagem_no_tempo_igual_ao_rastreio() {
             assert_eq!(v.marcos[k].trecho, r.passos[k].trecho, "{nome} passo {k}");
             // Os números `#n` vêm do endereço dos objetos, que muda de uma
             // execução para outra.
-            let esperado = sem_numeros(&explicar(&proj, &r, k));
+            let esperado = sem_numeros(&explicar_ate(&proj, &r, k, VALOR_NA_FRASE));
             assert_eq!(sem_numeros(frase), esperado, "{nome} passo {k}");
         }
         // Para trás, um passo de cada vez, como o depurador faz.
         for k in (0..r.passos.len()).rev().step_by(3) {
             assert_eq!(
                 sem_numeros(&v.explicar(k)),
-                sem_numeros(&explicar(&proj, &r, k)),
+                sem_numeros(&explicar_ate(&proj, &r, k, VALOR_NA_FRASE)),
                 "{nome} passo {k}"
             );
             let a = v.retrato(k).unwrap();
@@ -361,4 +362,22 @@ fn voltar_no_tempo_nao_mexe_no_disco_de_novo() {
     assert!(v.reexecucoes.get() > antes, "o teste precisa reexecutar");
     assert_eq!(std::fs::read_to_string(&arq).unwrap(), "a");
     let _ = std::fs::remove_dir_all(&pasta);
+}
+
+/// Um campo que muda dentro do objeto é uma mudança na memória, e a frase diz qual.
+#[test]
+fn a_explicacao_diz_o_campo_que_mudou() {
+    let codigo = "classe Conta { publico saldo: inteiro = 100; }\nvar c = novo Conta();\nvar m = [[1, 2]];\nc.saldo = 80;\nm[0][1] = 5;\nescreva(c.saldo);\n";
+    let proj = compilar_projeto(Path::new("t.gandr"), "t.gandr", codigo, &ler_do_disco)
+        .ok()
+        .unwrap();
+    let r = rastrear(&proj, "", &OpcoesRastreio::default());
+    let falas: Vec<String> = (1..r.passos.len())
+        .map(|k| explicar(&proj, &r, k))
+        .collect();
+    assert!(
+        falas.contains(&"linha 4: `saldo` de Conta passou de 100 para 80".to_string()),
+        "{falas:?}"
+    );
+    assert!(!falas.iter().any(|f| f.contains("sem mudar")), "{falas:?}");
 }

@@ -14,6 +14,8 @@ const VAO_COLUNAS: f64 = 34.0;
 const VAO_CARTOES: f64 = 22.0;
 /// Distância entre duas setas que correm lado a lado.
 const TRILHO: f64 = 9.0;
+/// Entre duas setas que chegam no mesmo cartão.
+const CHEGADA: f64 = 10.0;
 const INDICE: f64 = 17.0;
 /// Largura em que a fila de cartões muda de linha.
 const LARGURA_DA_FILA: f64 = 640.0;
@@ -414,7 +416,14 @@ fn em_colunas(m: &mut Montagem, x: f64, y: f64, cs: &Cartoes, medidas: &[Medida]
             let (px, py) = saida(s);
             let trilho = direita(c) + 14.0 + k as f64 * TRILHO;
             let ex = inicio[coluna[s.para]];
-            let ey = topo[s.para] + TITULO / 2.0;
+            // várias setas no mesmo cartão chegam uma abaixo da outra
+            let ordem = setas
+                .iter()
+                .filter(|t| t.para == s.para)
+                .position(|t| t.de == s.de && t.campo == s.campo)
+                .unwrap_or(0);
+            let espaco = (medidas[s.para].altura - TITULO / 2.0 - 8.0).max(0.0);
+            let ey = topo[s.para] + TITULO / 2.0 + (ordem as f64 * CHEGADA).min(espaco);
             let campo = &cs.cartoes[s.de].campos[s.campo].nome;
             let pontos = if adiante(s) {
                 vec![(px, py), (trilho, py), (trilho, ey), (ex, ey)]

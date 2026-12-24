@@ -301,9 +301,6 @@ impl<'a> Montador<'a> {
                     self.ctx.destacar(self.r, id);
                     if let Some(mut d) = self.ctx.desenho(id) {
                         d.campos = self.ctx.campos_simples(id);
-                        if d.inferida {
-                            d.porque = "pelo nome da classe e dos campos".into();
-                        }
                         self.cobrir_tudo(id);
                         self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
                         return;
