@@ -53,7 +53,11 @@ function lista(itens: string[]) {
   return `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`;
 }
 
-export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: CenaDoPasso | null | undefined): Mudancas {
+/**
+ * Com `deNos` (listas, árvores e grafos de objetos), o lugar de um nó na tela
+ * não diz nada do programa: só valem o nó que entrou e o valor que mudou.
+ */
+export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: CenaDoPasso | null | undefined, deNos = false): Mudancas {
   if (!cena || !antes) return NADA;
   const agora = valores(cena);
   const ontem = valores(antes);
@@ -77,7 +81,8 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
       }
       continue;
     }
-    const mesmoLugar = sairam.get(lugar(p));
+    if (deNos && !k.startsWith('o')) continue;
+    const mesmoLugar = deNos ? undefined : sairam.get(lugar(p));
     if (mesmoLugar && mesmoLugar.length) {
       const v = mesmoLugar.shift()!;
       mudaram.add(k);
@@ -92,7 +97,7 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
   if (entraram.length) partes.push(`${entraram.length > 1 ? 'entraram' : 'entrou'} ${lista(entraram)}`);
   if (saiu.length) partes.push(`${saiu.length > 1 ? 'saíram' : 'saiu'} ${lista(saiu)}`);
   if (viraram.length) partes.push(viraram.length > 3 ? `${viraram.length} valores mudaram` : viraram.join(', '));
-  if (!partes.length) {
+  if (!partes.length && !deNos) {
     // nada entrou nem saiu: os que mudaram de lugar (uma troca na ordenação, por exemplo)
     const moveram = [...agora].filter(([k, p]) => lugar(ontem.get(k)!) !== lugar(p));
     for (const [k] of moveram) mudaram.add(k);

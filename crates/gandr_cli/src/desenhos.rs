@@ -134,10 +134,13 @@ pub fn cena_json(c: &Cena) -> Json {
             Json::Lista(
                 c.pecas
                     .iter()
-                    .zip(&c.chaves)
-                    .map(|(p, k)| {
+                    .zip(c.chaves.iter().zip(&c.usos))
+                    .map(|(p, (k, uso))| {
                         let mut j = peca_json(p);
                         j.inserir("chave", k.as_str());
+                        if !uso.nome().is_empty() {
+                            j.inserir("uso", uso.nome());
+                        }
                         j
                     })
                     .collect(),
@@ -299,6 +302,31 @@ fn apontados_da_grade(r: &Retrato, g: &Grade) -> Json {
     )
 }
 
+/// Um desenho do painel: o de sempre, com a frase que diz de onde veio a
+/// forma e os campos simples da estrutura (`tamanho`).
+fn cena_do_painel(d: &Desenho) -> Json {
+    let mut j = desenho_json(d);
+    let cena = cena::montar(d);
+    if !cena.nomes.is_empty() {
+        let nomes = cena
+            .nomes
+            .iter()
+            .map(|(n, k)| Json::Lista(vec![Json::from(n.as_str()), Json::from(k.as_str())]));
+        j.inserir("apontam", Json::Lista(nomes.collect()));
+    }
+    if !d.porque.is_empty() {
+        j.inserir("porque", d.porque.as_str());
+    }
+    if !d.campos.is_empty() {
+        let campos = d
+            .campos
+            .iter()
+            .map(|(n, v)| Json::Lista(vec![Json::from(&**n), Json::from(v.as_str())]));
+        j.inserir("campos", Json::Lista(campos.collect()));
+    }
+    j
+}
+
 /// As estruturas do passo para o painel do editor, sem o aluno marcar nada, e
 /// os números das caixas do montão que os desenhos já mostram.
 pub fn painel_json(r: &Retrato) -> (Json, Json) {
@@ -308,7 +336,7 @@ pub fn painel_json(r: &Retrato) -> (Json, Json) {
         .iter()
         .map(|i| {
             let mut j = match &i.conteudo {
-                Conteudo::Cena(d) => desenho_json(d),
+                Conteudo::Cena(d) => cena_do_painel(d),
                 Conteudo::Grade(g) => Json::objeto()
                     .com("id", g.id)
                     .com("forma", g.forma)

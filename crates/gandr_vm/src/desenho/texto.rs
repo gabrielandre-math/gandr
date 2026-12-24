@@ -74,6 +74,7 @@ pub fn desenhar(d: &Desenho) -> String {
             volta,
             inicio,
             fim,
+            ..
         } => lista(nos, *dupla, *volta, inicio, fim.as_ref()),
         Corpo::Arvore(a) => arvore(a, "(árvore vazia)"),
         Corpo::Heap(itens) => {
@@ -733,14 +734,17 @@ mod testes {
         let a = Arvore {
             nos: vec![
                 No {
+                    uso_ligacao: Default::default(),
                     el: Elemento::novo("8"),
                     filhos: vec![Some(1), Some(2)],
                 },
                 No {
+                    uso_ligacao: Default::default(),
                     el: Elemento::novo("3"),
                     filhos: vec![None, None],
                 },
                 No {
+                    uso_ligacao: Default::default(),
                     el: Elemento::novo("10"),
                     filhos: vec![None, None],
                 },

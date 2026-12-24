@@ -2,14 +2,11 @@
 // cada uma com o nome que tem no programa, o desenho do passo e, ao lado do
 // nome, o que a linha que acabou de rodar fez nela, em palavras. A Memória e o
 // Teste de mesa usam.
-import { useState } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 import { CenaAnimada } from './CenaAnimada';
 import { Grade, descricao } from './Grade';
-import { mudancasDaCena } from './mudancasDaCena';
+import { DE_NOS, fraseDaCena } from './frasesDaCena';
 import { fraseDoPasso, type DesenhoDeGrade, type Montao } from './usosDaGrade';
-
-type Estado = '' | 'mudou' | 'nova';
 
 /** `v e notas`: os nomes que dão na mesma estrutura. */
 function Nome({ nomes, titulo }: { nomes?: string[]; titulo: string }) {
@@ -35,35 +32,58 @@ function EstruturaDeGrade({ d, montao, montaoAntes, comparou, passo }: { d: Dese
   );
 }
 
-function EstruturaDeCena({ d, antes, estado }: { d: any; antes: any | null; estado: Estado }) {
+/** O nome de cada forma, como o aluno fala. */
+const FORMAS: Record<string, string> = { lista_dupla: 'lista dupla', fila_circular: 'fila circular', tabela_hash: 'tabela hash', 'união_busca': 'união e busca' };
+
+function EstruturaDeCena({ d, antes, comparou, criada }: { d: any; antes: any | null; comparou: boolean; criada: boolean }) {
   const [texto, setTexto] = useState(false);
-  const resumo = estado === 'nova' ? 'Criada neste passo.' : estado === 'mudou' ? mudancasDaCena(d.cena, antes?.cena).resumo || 'Mudou neste passo.' : '';
+  const frase = fraseDaCena(d, antes, comparou, criada);
+  const forma = FORMAS[d.forma] || d.forma || 'estrutura';
+  const classe = String(d.titulo || '').replace(/ #\d+$/, '');
+  const area = usePecaVisivel(d);
   return (
-    <motion.figure layout="position" className={`estrutura ${estado}`} data-desenho={d.id} data-forma={d.forma} title="Clique para ver em texto" onClick={() => setTexto(!texto)}>
+    <figure className="estrutura" data-desenho={d.id} data-forma={d.forma} title="Clique duas vezes para ver em texto" onDoubleClick={() => setTexto(!texto)}>
       <figcaption>
-        <Nome nomes={d.nomes} titulo={d.titulo || d.forma || 'estrutura'} />
-        {d.nomes?.length > 0 && <span className="estrutura-forma">{d.titulo}</span>}
-        {d.inferida && (
-          <span className="estrutura-inferida" title={`Desenhada como ${d.forma} pelos nomes dos campos. Para escolher outra forma, marque a classe com @visualizar.`}>
-            {d.forma}, pelos nomes dos campos
-          </span>
-        )}
-        {resumo && <span className="estrutura-passo">{resumo}</span>}
+        <Nome nomes={d.nomes} titulo={classe || forma} />
+        <span className="estrutura-forma" title={d.porque ? 'O editor descobriu a forma sozinho. Para escolher outra, marque a classe com @visualizar.' : undefined}>
+          {d.nomes?.length && classe && classe.toLowerCase() !== forma ? `${classe}, ` : ''}
+          {[forma, d.porque].filter(Boolean).join(', ').replace(/`/g, '')}
+        </span>
+        {(d.campos || []).slice(0, 4).map(([nome, valor]: [string, string]) => (
+          <span key={nome} className="estrutura-campos">{`${nome} = ${valor}`}</span>
+        ))}
+        {frase && <span className="estrutura-passo">{frase}</span>}
       </figcaption>
       {texto ? (
         <pre className="estrutura-texto">{d.texto || ''}</pre>
       ) : (
-        <div className="estrutura-imagem">
-          <CenaAnimada cena={d.cena || {}} antes={estado === 'mudou' ? antes?.cena : null} titulo={`${d.titulo}: ${d.texto || ''}`} />
+        <div className="estrutura-imagem" ref={area}>
+          <CenaAnimada cena={d.cena || {}} antes={antes?.cena} deNos={DE_NOS.has(d.forma)} titulo={`${d.titulo}: ${d.texto || ''}`} />
         </div>
       )}
-    </motion.figure>
+    </figure>
   );
+}
+
+/** Um desenho mais largo que o painel rola até a peça que o passo usou. */
+function usePecaVisivel(d: any) {
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = area.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const pecas: any[] = d.cena?.pecas || [];
+    const nomeadas = new Set((d.apontam || []).slice(-1).map((x: [string, string]) => x[1]));
+    const p = pecas.find((x) => x.uso === 'escrita' && x.tipo !== 'linha') || pecas.find((x) => x.uso === 'lida' && x.tipo !== 'linha') || pecas.find((x) => nomeadas.has(x.chave));
+    if (!p) return;
+    const meio = p.tipo === 'circulo' ? p.cx : p.x + p.largura / 2;
+    if (meio - 60 < el.scrollLeft || meio + 60 > el.scrollLeft + el.clientWidth) el.scrollTo({ left: meio - el.clientWidth / 2, behavior: 'smooth' });
+  }, [d]);
+  return area;
 }
 
 /** O que cada cor diz, só com as que aparecem neste passo. */
 function Legenda({ desenhos }: { desenhos: any[] }) {
-  const tem = (qual: 'lidas' | 'escritas' | 'passadas') => desenhos.some((d) => d.marcas?.[qual]?.length || (qual === 'lidas' && d.marcas?.linhas?.length));
+  const tem = (qual: 'lidas' | 'escritas' | 'passadas') => desenhos.some((d) => d.marcas?.[qual]?.length || (qual === 'lidas' && d.marcas?.linhas?.length) || d.cena?.pecas?.some((p: any) => p.uso === qual.slice(0, -1)));
   const itens = [
     tem('lidas') && ['lida', 'em uso agora'],
     tem('escritas') && ['escrita', 'mudou agora'],
@@ -93,8 +113,7 @@ export function Estruturas({ p, ant, id, titulo = 'Estruturas' }: { p: any; ant:
   const desenhar = (d: any) => {
     if (d.grade) return <EstruturaDeGrade key={d.id} d={d} montao={montao} montaoAntes={ant?.montao ?? null} comparou={!!p.comparou} passo={p.passo ?? 0} />;
     const velho = antes.get(d.id) ?? null;
-    const estado: Estado = !ant ? '' : !velho ? 'nova' : velho.texto !== d.texto ? 'mudou' : '';
-    return <EstruturaDeCena key={d.id} d={d} antes={velho} estado={estado} />;
+    return <EstruturaDeCena key={d.id} d={d} antes={velho} comparou={!!p.comparou} criada={!!ant && !velho} />;
   };
   return (
     <div className="coluna-estruturas" id={id}>

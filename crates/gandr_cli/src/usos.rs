@@ -11,7 +11,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
-use gandr_sintaxe::ast::{Alvo, Expr, ExprK, InstrK};
+use gandr_sintaxe::ast::{Alvo, Expr, ExprK, InstrK, MembroK, TipoAst};
+use gandr_vm::desenho::reconhecer::{Classes, TipoCampo};
 use gandr_vm::usos::{Uso, Usos};
 use gandr_vm::{Apontado, Caixa, Marcas, Numeracao, Retrato, Txt, UsosVistos, Visto, Vm};
 
@@ -117,6 +118,8 @@ pub struct Leituras {
     compara: HashSet<(u32, u32)>,
     /// `inicio` e `fim` de `meio = (inicio + fim) // 2`, por função e índice.
     limites: HashMap<(usize, String), Vec<String>>,
+    /// Os campos de cada classe, com o tipo.
+    classes: Rc<Classes>,
     /// As variáveis que servem de índice em cada função, com os laços que as
     /// movem.
     indices: HashMap<usize, BTreeMap<String, Vec<usize>>>,
@@ -158,9 +161,77 @@ struct Muda {
     de: BTreeSet<String>,
 }
 
+/// O tipo de um campo como o desenho o entende.
+fn tipo_de_campo(t: &TipoAst) -> TipoCampo {
+    match t {
+        TipoAst::Opcional(t, _) => tipo_de_campo(t),
+        TipoAst::Vetor(t, _) => TipoCampo::Vetor(Box::new(tipo_de_campo(t))),
+        TipoAst::Nome {
+            nome, argumentos, ..
+        } => {
+            let interno =
+                |i: usize| Box::new(argumentos.get(i).map_or(TipoCampo::Outro, tipo_de_campo));
+            match gandr_diagnosticos::sem_acentos(nome).as_str() {
+                "vetor" | "lista" | "conjunto" => TipoCampo::Vetor(interno(0)),
+                "dicionario" => TipoCampo::Dicionario(interno(1)),
+                _ if nome.starts_with(char::is_uppercase) => TipoCampo::Classe(nome.clone()),
+                _ => TipoCampo::Outro,
+            }
+        }
+        TipoAst::Tupla(..) | TipoAst::Funcao(..) => TipoCampo::Outro,
+    }
+}
+
+/// O que cada classe, registro e enumeração do projeto declara.
+fn classes_do_projeto(p: &Projeto) -> Classes {
+    let mut r = Classes::default();
+    let nome_de = |t: &TipoAst| match tipo_de_campo(t) {
+        TipoCampo::Classe(n) => Some(n),
+        _ => None,
+    };
+    for m in &p.modulos {
+        visitar(&m.arvore.instrucoes, &mut |pilha| {
+            let Some(No::I(i)) = pilha.last() else { return };
+            let InstrK::Classe(c) = &i.tipo else { return };
+            let acima = c.pai.iter().chain(&c.interfaces).chain(&c.mesclas);
+            let campos = c
+                .membros
+                .iter()
+                .filter(|m| !m.estatico)
+                .filter_map(|m| match &m.k {
+                    MembroK::Campo { decl, tipo, .. } => Some((
+                        decl.nome.clone(),
+                        tipo.as_ref().map_or(TipoCampo::Outro, tipo_de_campo),
+                    )),
+                    MembroK::Metodo { .. } => None,
+                });
+            r.declarar(
+                &c.nome.nome,
+                acima.filter_map(nome_de).collect(),
+                campos.collect(),
+            );
+            for v in &c.variantes {
+                let campos = v
+                    .campos
+                    .iter()
+                    .map(|(d, t)| (d.nome.clone(), tipo_de_campo(t)));
+                r.declarar(
+                    &format!("{}.{}", c.nome.nome, v.nome.nome),
+                    vec![c.nome.nome.clone()],
+                    campos.collect(),
+                );
+            }
+        });
+    }
+    r
+}
+
 impl Leituras {
     pub fn do_projeto(p: &Projeto) -> Leituras {
-        let mut l = Leituras::default();
+        let mut l = Leituras {
+            classes: Rc::new(classes_do_projeto(p)),
+            ..Default::default()
+        };
         let mut muda: Vec<Muda> = Vec::new();
         // índices de cada acesso, para achar o laço que os move
         let mut nomes: Vec<Vec<BTreeSet<String>>> = Vec::new();
@@ -506,6 +577,11 @@ impl Acompanha {
         }
     }
 
+    /// O que o código declara das classes do projeto.
+    pub fn classes(&self) -> Rc<Classes> {
+        self.leituras.classes.clone()
+    }
+
     /// Uma função foi chamada: o quadro dela é o mais alto da pilha.
     pub fn chamada(&mut self, vm: &Vm) {
         self.quadros.truncate(vm.profundidade().saturating_sub(1));
@@ -713,9 +789,16 @@ impl Acompanha {
                     }
                 }
                 Uso::Campo {
-                    objeto, escrita, ..
+                    objeto,
+                    campo,
+                    escrita,
                 } => {
                     if let Some(id) = numeracao.do_objeto(*objeto) {
+                        let campos = u.campos.entry(id).or_default();
+                        match campos.iter_mut().find(|(c, _)| c == campo) {
+                            Some((_, e)) => *e |= escrita,
+                            None => campos.push((campo.clone(), *escrita)),
+                        }
                         *objetos.entry(id).or_default() |= escrita;
                     }
                 }

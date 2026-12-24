@@ -16,7 +16,9 @@
 pub mod cena;
 mod disposicao;
 mod extrair;
+mod ligados;
 pub mod painel;
+pub mod reconhecer;
 pub mod texto;
 
 use crate::Txt;
@@ -64,6 +66,36 @@ pub struct Elemento {
     pub id: Option<u64>,
     /// Elemento de reticências (o que não coube).
     pub resto: bool,
+    /// O que o passo fez com ele (só no painel do passo a passo).
+    pub uso: Usado,
+    /// As variáveis e os campos que apontam para ele (`atual`, `cabeca`).
+    pub nomes: Vec<Txt>,
+}
+
+/// O que o passo fez com um pedaço do desenho. As três cores são as mesmas em
+/// toda estrutura: em uso agora, mudou agora, já usada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum Usado {
+    #[default]
+    Nao,
+    /// Usada desde que o laço (ou a primeira chamada da função) começou.
+    Passada,
+    /// Lida pela linha que acabou de rodar.
+    Lida,
+    /// Escrita pela linha que acabou de rodar.
+    Escrita,
+}
+
+impl Usado {
+    /// O nome no JSON do painel (vazio: sem uso).
+    pub fn nome(self) -> &'static str {
+        match self {
+            Usado::Nao => "",
+            Usado::Passada => "passada",
+            Usado::Lida => "lida",
+            Usado::Escrita => "escrita",
+        }
+    }
 }
 
 impl Elemento {
@@ -109,6 +141,8 @@ pub struct Arvore {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct No {
     pub el: Elemento,
+    /// O uso da ligação que vem do pai.
+    pub uso_ligacao: Usado,
     /// Os filhos (na binária, `[esquerda, direita]`, com `None` no lugar vazio).
     pub filhos: Vec<Option<usize>>,
 }
@@ -120,6 +154,7 @@ impl Arvore {
         let nos = (0..n)
             .map(|i| No {
                 el: itens[i].clone(),
+                uso_ligacao: Usado::Nao,
                 filhos: [2 * i + 1, 2 * i + 2]
                     .iter()
                     .map(|&f| (f < n).then_some(f))
@@ -143,6 +178,7 @@ impl Arvore {
                     .get(i)
                     .cloned()
                     .unwrap_or_else(|| Elemento::novo(i.to_string())),
+                uso_ligacao: Usado::Nao,
                 filhos: Vec::new(),
             })
             .collect();
@@ -198,6 +234,26 @@ pub struct Aresta {
     pub marcas: Vec<usize>,
     /// Num grafo não dirigido, a aresta apareceu nos dois sentidos.
     pub dupla: bool,
+    pub uso: Usado,
+}
+
+/// Nós de lista fora da sequência que começa na cabeça: um nó recém-criado,
+/// um que acabou de sair, o começo de outra lista.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Ramo {
+    pub nos: Vec<Elemento>,
+    /// O nó da sequência para onde o último aponta (`None`: nulo).
+    pub alvo: Option<usize>,
+}
+
+/// O que só o painel do passo a passo sabe de uma lista ligada.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Passeio {
+    pub ramos: Vec<Ramo>,
+    /// Na lista dupla, o nó que o `anterior` de cada nó da sequência aponta.
+    pub anteriores: Vec<Option<usize>>,
+    /// O uso da seta que sai de cada nó da sequência.
+    pub setas: Vec<Usado>,
 }
 
 /// O que um desenho mostra, conforme a forma.
@@ -230,6 +286,8 @@ pub enum Corpo {
         /// Nome do campo do começo (`cabeça`) e do fim (`cauda`), se houver.
         inicio: String,
         fim: Option<(String, Option<usize>)>,
+        /// Fora do painel, vazio: a lista sai como está guardada.
+        passeio: Option<Passeio>,
     },
     Arvore(Arvore),
     /// Heap: desenhado como árvore e como vetor.
@@ -265,6 +323,11 @@ pub struct Desenho {
     pub corpo: Corpo,
     /// Rótulos de destaque, na ordem das marcas e cores.
     pub legenda: Vec<Txt>,
+    /// Como o editor descobriu a forma, numa frase curta (vazia: a classe diz
+    /// com `@visualizar` ou o tipo não deixa dúvida).
+    pub porque: String,
+    /// Campos simples da estrutura que o desenho não mostra (`tamanho`).
+    pub campos: Vec<(Txt, String)>,
 }
 
 /// Os lugares ocupados de uma fila circular com `capacidade` lugares.

@@ -327,6 +327,7 @@ mod testes {
 
     fn no(t: &str, filhos: Vec<Option<usize>>) -> No {
         No {
+            uso_ligacao: Default::default(),
             el: Elemento::novo(t),
             filhos,
         }
