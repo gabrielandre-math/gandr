@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CenaAnimada } from './CenaAnimada';
 import { Grade, descricao } from './Grade';
 import { DE_NOS, fraseDaCena } from './frasesDaCena';
+import { fraseDeRede } from './frasesDeRede';
 import { fraseDoPasso, type DesenhoDeGrade, type Montao } from './usosDaGrade';
 
 /** `v e notas`: os nomes que dão na mesma estrutura. */
@@ -18,22 +19,33 @@ function Nome({ nomes, titulo }: { nomes?: string[]; titulo: string }) {
   );
 }
 
-function EstruturaDeGrade({ d, montao, montaoAntes, comparou, passo }: { d: DesenhoDeGrade; montao: Montao; montaoAntes: Montao | null; comparou: boolean; passo: number }) {
-  const frase = fraseDoPasso(d, montao, montaoAntes, comparou);
+function EstruturaDeGrade({ d, antes, montao, montaoAntes, comparou, passo }: { d: DesenhoDeGrade; antes: any | null; montao: Montao; montaoAntes: Montao | null; comparou: boolean; passo: number }) {
+  // a matriz de adjacência fala do grafo quando o passo olhou uma ligação dele
+  const daRede = d.rede && antes?.rede ? fraseDeRede(d.rede, antes.rede, false, true) : '';
+  const frase = daRede || fraseDoPasso(d, montao, montaoAntes, comparou);
   return (
     <figure className="estrutura" data-desenho={d.id} data-forma={d.forma}>
       <figcaption>
         <Nome nomes={d.nomes} titulo={d.forma} />
-        <span className="estrutura-forma">{descricao(d, montao)}</span>
+        <span className="estrutura-forma">{descricao(d, montao) + (d.rede ? `, ${d.forma === 'matriz' ? 'vista' : 'visto'} como grafo: ${d.rede.porque}` : '')}</span>
         {frase && <span className="estrutura-passo">{frase}</span>}
       </figcaption>
-      <Grade d={d} montao={montao} passo={passo} />
+      {d.rede ? (
+        <div className="grade-com-rede">
+          <Grade d={d} montao={montao} antes={montaoAntes} passo={passo} />
+          <div className="estrutura-imagem">
+            <CenaAnimada cena={d.rede.cena || {}} antes={antes?.rede?.cena} deNos ligasNovas titulo={`${d.nomes[0]} como grafo: ${d.rede.texto || ''}`} />
+          </div>
+        </div>
+      ) : (
+        <Grade d={d} montao={montao} antes={montaoAntes} passo={passo} />
+      )}
     </figure>
   );
 }
 
 /** O nome de cada forma, como o aluno fala. */
-const FORMAS: Record<string, string> = { lista_dupla: 'lista dupla', fila_circular: 'fila circular', tabela_hash: 'tabela hash', 'união_busca': 'união e busca' };
+const FORMAS: Record<string, string> = { lista_dupla: 'lista dupla', fila_circular: 'fila circular', tabela_hash: 'tabela hash', 'união_busca': 'união e busca', floresta: 'floresta' };
 
 function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | null; criada: boolean; p: any; ant: any | null }) {
   const [texto, setTexto] = useState(false);
@@ -58,7 +70,7 @@ function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | nu
         <pre className="estrutura-texto">{d.texto || ''}</pre>
       ) : (
         <div className="estrutura-imagem" ref={area}>
-          <CenaAnimada cena={d.cena || {}} antes={antes?.cena} deNos={DE_NOS.has(d.forma)} titulo={`${d.titulo}: ${d.texto || ''}`} />
+          <CenaAnimada cena={d.cena || {}} antes={antes?.cena} deNos={DE_NOS.has(d.forma)} ligasNovas={d.forma === 'grafo'} titulo={`${d.titulo}: ${d.texto || ''}`} />
         </div>
       )}
     </figure>
@@ -111,7 +123,7 @@ export function Estruturas({ p, ant, id, titulo = 'Estruturas' }: { p: any; ant:
   const daqui = todos.filter((d) => !d.espera);
   const esperam = todos.filter((d) => d.espera);
   const desenhar = (d: any) => {
-    if (d.grade) return <EstruturaDeGrade key={d.id} d={d} montao={montao} montaoAntes={ant?.montao ?? null} comparou={!!p.comparou} passo={p.passo ?? 0} />;
+    if (d.grade) return <EstruturaDeGrade key={d.id} d={d} antes={antes.get(d.id) ?? null} montao={montao} montaoAntes={ant?.montao ?? null} comparou={!!p.comparou} passo={p.passo ?? 0} />;
     const velho = antes.get(d.id) ?? null;
     return <EstruturaDeCena key={d.id} d={d} antes={velho} criada={!!ant && !velho} p={p} ant={ant} />;
   };

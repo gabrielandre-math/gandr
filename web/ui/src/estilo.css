@@ -7079,7 +7079,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 .grade-par dd {
   margin: 0;
-  min-width: 36px;
+  min-width: max(36px, var(--valor, 0px));
 }
 .grade-par .chave {
   color: var(--texto-2);
@@ -7090,6 +7090,81 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   width: 20px;
   height: 0;
   border-top: 1.3px solid var(--d-ligacao);
+}
+/* pares curtos em colunas, para a contagem de 26 letras caber na tela */
+.grade-pares.em-colunas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--par), max-content));
+  align-self: stretch;
+  gap: 4px 12px;
+}
+.grade-valor-composto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.casas-dentro {
+  display: flex;
+  gap: 3px;
+}
+/* a tupla é uma coisa só: as partes dela ficam emendadas */
+.casas-dentro.tupla {
+  gap: 0;
+}
+.casas-dentro.tupla .casa {
+  border-radius: 0;
+}
+.casas-dentro.tupla .casa + .casa {
+  margin-left: -1.2px;
+}
+.casas-dentro.tupla .casa:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.casas-dentro.tupla .casa:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.casa.mini {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.casa.mini .chave-mini {
+  font-weight: 500;
+  color: var(--texto-3);
+  white-space: pre;
+}
+.casa.mini.falta-itens {
+  border-style: dashed;
+  background: none;
+  font: 450 12px var(--fonte);
+  color: var(--texto-3);
+}
+.grade-mais {
+  font: 450 12.5px var(--fonte);
+  white-space: nowrap;
+  color: var(--texto-3);
+}
+.grade-nome.ao-lado {
+  height: auto;
+  padding: 0 0 0 8px;
+}
+.grade-nome.ao-lado::after {
+  content: none;
+}
+.grade-lugar-de-fora {
+  min-height: 25px;
+}
+/* a matriz e o grafo que ela forma, lado a lado se couberem */
+.grade-com-rede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 34px;
+}
+.grade-com-rede > * {
+  max-width: 100%;
 }
 .grade-fora {
   margin: 6px 0 0;
@@ -7119,11 +7194,11 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   cursor: pointer;
 }
 /* o que o passo fez, com as mesmas três cores das casas da grade */
-.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo).d-passada {
+.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo, .d-livre).d-passada {
   fill: var(--d-ativo-fundo);
   stroke: var(--d-ativo-borda);
 }
-.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo).d-lida {
+.estrutura-imagem .desenho-svg :is(.d-caixa, .d-ativo, .d-livre).d-lida {
   fill: color-mix(in srgb, var(--d-verde) 24%, var(--d-celula));
   stroke: var(--d-verde);
   stroke-width: 2.2;
@@ -7139,17 +7214,37 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   stroke: var(--d-verde);
   stroke-width: 3;
 }
-.estrutura-imagem .desenho-svg .d-linha.d-lida,
-.estrutura-imagem .desenho-svg .d-linha.d-passada {
+.estrutura-imagem .desenho-svg .d-linha.d-lida {
   stroke: var(--d-verde);
+  stroke-width: 2.6;
+}
+/* por aqui o laço já passou: a mesma cor, mais leve */
+.estrutura-imagem .desenho-svg .d-linha.d-passada {
+  stroke: var(--d-ativo-borda);
   stroke-width: 2.2;
+}
+/* o peso de uma ligação faz parte do problema: não pode sumir no cinza */
+.estrutura-imagem .desenho-svg .d-peso {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--texto-2);
+}
+.estrutura-imagem .desenho-svg .d-peso.d-lida {
+  fill: var(--verde-forte);
+}
+.estrutura-imagem .desenho-svg .d-peso.d-escrita {
+  stroke: none;
+  fill: var(--aviso);
 }
 .estrutura-imagem .desenho-svg .d-linha.d-escrita {
   stroke: var(--aviso);
   stroke-width: 2.2;
 }
-.desenho-svg .d-ponta:is(.d-lida, .d-passada) {
+.desenho-svg .d-ponta.d-lida {
   fill: var(--d-verde);
+}
+.desenho-svg .d-ponta.d-passada {
+  fill: var(--d-ativo-borda);
 }
 .desenho-svg .d-ponta.d-escrita {
   fill: var(--aviso);

@@ -13,12 +13,14 @@
 //!    (caixas, círculos, linhas, textos) que vira SVG aqui e que o editor web
 //!    desenha com as cores dele.
 
+mod baldes;
 pub mod cena;
 mod disposicao;
 mod extrair;
 mod ligados;
 pub mod painel;
 pub mod reconhecer;
+mod redes;
 pub mod texto;
 
 use crate::Txt;
@@ -363,6 +365,18 @@ pub struct Passeio {
     pub setas: Vec<Seta>,
 }
 
+/// Um balde da tabela hash, como o painel do passo a passo o mostra.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Balde {
+    /// O número do balde, com as variáveis que o dizem.
+    pub indice: Elemento,
+    pub entradas: Vec<Elemento>,
+    /// O que o passo fez com ele, na sondagem (`2ª olhada`).
+    pub nota: String,
+    /// Aqui havia uma entrada que foi removida (a lápide).
+    pub apagada: bool,
+}
+
 /// O que um desenho mostra, conforme a forma.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Corpo {
@@ -408,6 +422,15 @@ pub enum Corpo {
     Heap(Vec<Elemento>),
     /// Tabela hash: cada balde (o índice) com o que guarda (vazio: balde vazio).
     Hash(Vec<(Elemento, Vec<Elemento>)>),
+    /// Tabela hash do painel do passo a passo, com encadeamento ou aberta.
+    Baldes {
+        baldes: Vec<Balde>,
+        encadeada: bool,
+        /// As entradas são nós, e uma variável pode apontar para elas.
+        de_nos: bool,
+        /// Baldes que não couberam.
+        fora: usize,
+    },
     Grafo {
         vertices: Vec<Elemento>,
         arestas: Vec<Aresta>,

@@ -200,6 +200,30 @@ pub struct Apontado {
     pub valor: i64,
 }
 
+/// Uma variável que serve de chave ou de argumento: o `atual` de `d[atual]`,
+/// de `visitados.contem(atual)` ou de `buscar(atual)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Nomeada {
+    /// O dicionário, conjunto, vetor ou objeto que a recebe (nenhum, numa
+    /// função solta).
+    pub estrutura: Option<u64>,
+    pub nome: Txt,
+    pub valor: Visto,
+}
+
+/// Um `para cada` aberto na função que está rodando, com o item de agora.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Volta {
+    /// A coleção percorrida, se o código a nomeia (`viz` em `para x em viz`),
+    /// ou a que a deu (`d` em `para x em d[k]`, `g` em `para x em g.f(k)`).
+    pub sobre: Option<u64>,
+    /// O `k` de `d[k]` e de `g.f(k)`.
+    pub chave: Option<Visto>,
+    /// As variáveis do laço; num item desmontado (`para (v, peso) em ...`),
+    /// com o lugar de cada uma nele.
+    pub nomes: Vec<(Option<usize>, Txt, Visto)>,
+}
+
 /// Os usos de um passo, com os números dos objetos do retrato.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct UsosVistos {
@@ -213,6 +237,11 @@ pub struct UsosVistos {
     /// pelo passo.
     pub campos: HashMap<u64, Vec<(Txt, bool)>>,
     pub apontados: Vec<Apontado>,
+    pub nomeadas: Vec<Nomeada>,
+    pub voltas: Vec<Volta>,
+    /// As casas lidas de cada vetor na ordem em que o passo as leu, quando
+    /// foi mais de uma: o caminho de uma sondagem ou de uma busca.
+    pub sequencias: HashMap<u64, Vec<usize>>,
     /// A linha que rodou comparou um valor da estrutura.
     pub comparou: bool,
     /// O passo usou casas demais para mostrar todas.

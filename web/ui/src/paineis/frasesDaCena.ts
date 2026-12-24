@@ -4,6 +4,7 @@
 // até 3"). Nas de vetor (pilha, fila, heap): o que entrou, saiu ou trocou de
 // lugar, e em que posição. Sai das peças do desenho, das marcas de uso que o
 // núcleo põe nelas e da memória deste passo e do anterior.
+import { fraseDeRede } from './frasesDeRede';
 import { mudancasDaCena } from './mudancasDaCena';
 import { ehRef, mesmoValor, resumo, type Montao, type Valor } from './usosDaGrade';
 
@@ -21,7 +22,7 @@ interface Peca {
 }
 
 /** As formas em que cada peça é um objeto do programa. */
-export const DE_NOS = new Set(['lista', 'lista_dupla', 'árvore', 'grafo', 'nós ligados']);
+export const DE_NOS = new Set(['lista', 'lista_dupla', 'árvore', 'grafo', 'nós ligados', 'tabela_hash', 'união_busca', 'floresta']);
 const DE_VETOR = new Set(['pilha', 'fila', 'deque', 'fila_circular', 'heap']);
 
 const eNo = (p: Peca) => (p.tipo === 'circulo' || (p.tipo === 'caixa' && p.papel !== 'ponteiro' && p.papel !== 'etiqueta')) && !!p.chave;
@@ -80,6 +81,8 @@ const variaveis = (p: any): Map<string, Valor> => new Map((p?.quadros?.at(-1)?.v
  * anterior: a memória deles diz que campo mudou de valor.
  */
 export function fraseDaCena(d: any, antes: any | null, comparou: boolean, criada: boolean, p: any = null, ant: any = null): string {
+  const daRede = fraseDeRede(d, antes, criada);
+  if (daRede !== null) return daRede;
   if (DE_NOS.has(d.forma)) return fraseDosNos(d, antes, comparou, criada, p, ant);
   if (criada) return 'Criada neste passo.';
   if (DE_VETOR.has(d.forma) && antes) return fraseDoVetor(d, comparou, p, ant) ?? mudancasDaCena(d.cena, antes?.cena).resumo;

@@ -97,7 +97,8 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
       }
       continue;
     }
-    if (deNos && !k.startsWith('o')) continue;
+    // `o`: um objeto; `gv` e `ev`: um vértice ou uma entrada de tabela hash, pelo texto
+    if (deNos && !/^(o|gv|ev)/.test(k)) continue;
     if (cortada && p.uso !== 'escrita' && !pontas.has(k)) continue;
     const mesmoLugar = deNos ? undefined : sairam.get(lugar(p));
     if (mesmoLugar && mesmoLugar.length) {
