@@ -11,6 +11,7 @@ import { esperarLetras, medidor, pintar } from './pintor';
 import { letrasDaCena, telaDoPalco } from './letras';
 import { Previa } from './previa';
 import { linhasDe, passosComFim, variaveisDe, type Passo } from './rastro';
+import type { CenaAberta } from './porta';
 
 export interface Parada {
   /** A linha e o arquivo (0: no fim do programa). */
@@ -30,6 +31,8 @@ export interface OpcoesDoPalco {
   menosMovimento?: boolean;
   /** Dentro de uma página, e não por cima dela: sem prender o teclado nem o botão de sair. */
   embutido?: boolean;
+  /** Quem explica a execução: ganha o botão no alto e o lugar do painel. Sem isto, nada aparece. */
+  explicar?: (cena: CenaAberta) => () => void;
 }
 
 /** Quantos passos do fim o botão de ver o fim mostra. */
@@ -177,6 +180,7 @@ export class Palco {
       this.raiz.focus({ preventScroll: true });
     }
     requestAnimationFrame(() => this.raiz.classList.add('aberto'));
+    if (opcoes.explicar) this.limpar.push(opcoes.explicar(this.porta()));
     void this.abrirTrecho(0);
     this.pedido = requestAnimationFrame((x) => this.quadroDaVez(x));
   }
@@ -996,6 +1000,36 @@ export class Palco {
     const abertas = ev.para.andares.slice(1).map((a) => a.titulo);
     if (abertas.length) vs.unshift(`Dentro de ${abertas[abertas.length - 1]}`);
     return `Cena da execução. ${vs.filter(Boolean).join('. ')}.`;
+  }
+
+  /** O que o painel de explicar vê da cena e pode pedir a ela. */
+  private porta(): CenaAberta {
+    return {
+      raiz: this.raiz,
+      trecho: () => this.trecho,
+      acontecimentos: () => this.evs,
+      passos: () => this.passos,
+      agora: () => (this.evs.length ? this.onde().i : -1),
+      tocando: () => this.tocando,
+      // para com o acontecimento inteiro à vista, e não no meio dele
+      pausar: () => {
+        if (!this.tocando || !this.evs.length) return;
+        this.parar();
+        const ate = this.descanso(this.onde().i);
+        if (this.t < ate) this.corrida = { ate, ritmo: Math.max(1, this.velocidade) };
+      },
+      andar: (lado) => this.passo(lado),
+      irPara: (i) => {
+        if (!this.evs[i]) return;
+        this.fecharPergunta();
+        this.tocar(false);
+        const [ate, fim] = [this.inicio[i] + 1, this.descanso(i)];
+        // o caminho até lá passa depressa, para os dois lados, mas passa
+        const ritmo = Math.max(2, Math.abs(ate - this.t) / 850) * (ate < this.t ? -1 : 1);
+        this.corrida = { ate, ritmo, depois: () => (this.corrida = { ate: fim, ritmo: Math.max(1, this.velocidade) }) };
+      },
+      medir: () => this.medirTela(),
+    };
   }
 
   sair() {
