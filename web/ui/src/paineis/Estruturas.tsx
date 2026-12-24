@@ -124,6 +124,7 @@ function meioDaPeca(p: any): number | null {
 /** Um desenho mais largo que o painel rola até a peça que o passo usou. */
 function usePecaVisivel(d: any) {
   const area = useRef<HTMLDivElement>(null);
+  const destino = useRef({ left: 0, ate: 0 });
   // de que lado o desenho continua: ali a borda esmaece
   useEffect(() => {
     const el = area.current;
@@ -150,7 +151,12 @@ function usePecaVisivel(d: any) {
     const p = pecas.find((x) => x.uso === 'escrita') || pecas.find((x) => x.uso === 'lida') || pecas.find((x) => nomeadas.has(x.chave));
     if (!p) return;
     const meio = meioDaPeca(p)!;
-    if (meio - 60 < el.scrollLeft || meio + 60 > el.scrollLeft + el.clientWidth) el.scrollTo({ left: meio - el.clientWidth / 2, behavior: 'smooth' });
+    // andando depressa, a rolagem do passo anterior ainda está no caminho: vale o lugar para onde ela vai
+    const agora = performance.now() < destino.current.ate ? destino.current.left : el.scrollLeft;
+    if (meio - 60 >= agora && meio + 60 <= agora + el.clientWidth) return;
+    const novo = Math.max(0, Math.min(meio - el.clientWidth / 2, el.scrollWidth - el.clientWidth));
+    destino.current = { left: novo, ate: performance.now() + 600 };
+    el.scrollTo({ left: novo, behavior: 'smooth' });
   }, [d]);
   return area;
 }
