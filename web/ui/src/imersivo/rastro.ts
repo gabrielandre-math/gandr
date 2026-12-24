@@ -49,6 +49,8 @@ export interface PerguntaLida {
   dir?: OperandoLido;
   vale?: OperandoLido;
   dono?: string | null;
+  /** O valor do dono, quando ele não guarda itens: o texto de `letra.eNumero()`. */
+  valor?: string | null;
   chama?: string;
   args?: OperandoLido[];
 }

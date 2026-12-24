@@ -100,8 +100,8 @@ export const facil = (o: OperandoLido) => !o.conta || (/^[+-]$/.test(o.conta.op)
 const PERTENCE = /^(contem|contém|inclui|contemChave|contémChave|temChave|contemValor|contémValor)$/;
 const VAZIO = /^(vazi[oa]|estaVazi[oa]|estáVazi[oa]|ehVazi[oa])$/;
 
-/** Uma pergunta da condição. `simples` dá o valor de quem não guarda itens: o texto de `letra.eNumero()`. */
-function pergunta(q: PerguntaLida, de: De, simples: (nome: string) => string | null): { antes: Feita; linha: Linha; frase: string; sim: boolean; nega: boolean } {
+/** Uma pergunta da condição. */
+function pergunta(q: PerguntaLida, de: De): { antes: Feita; linha: Linha; frase: string; sim: boolean; nega: boolean } {
   const antes: Feita = { linhas: [], frases: [] };
   const nada = { antes, sim: q.sim, nega: !!q.nega };
   const fecho = (sim: boolean) => ({ junta: q.junta, fecho: sim ? 'Sim' : 'Não', bom: sim });
@@ -136,7 +136,7 @@ function pergunta(q: PerguntaLida, de: De, simples: (nome: string) => string | n
     return { ...nada, linha: { ...fecho(q.sim), texto: t, esq: { valor: t, nome: t, de: de(q.vale.texto) } }, frase: `${t}?` };
   }
   const args = (q.args ?? []).map(mostrar);
-  const valor = q.dono ? simples(q.dono) : null;
+  const valor = q.valor ?? null;
   const dono = valor !== null && valor.length <= 16 ? valor : (q.dono ?? '');
   const chamada = `${dono ? `${dono}.` : ''}${q.chama}(${args.join(', ')})`;
   if (dono && PERTENCE.test(q.chama!) && args.length === 1) return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${args[0]} ${valor === null ? 'já está em' : 'aparece em'} ${dono}?` };
@@ -170,9 +170,9 @@ export interface Perguntado extends Feita {
 }
 
 /** As perguntas de uma condição, com os valores, e a frase inteira em `[antes da resposta, resposta]`. */
-export function perguntado(c: Conta, de: De, simples: (nome: string) => string | null): (Perguntado & { frase: [string, string] }) | null {
+export function perguntado(c: Conta, de: De): (Perguntado & { frase: [string, string] }) | null {
   if (!c.perguntas?.length) return null;
-  const ps = c.perguntas.map((q) => pergunta(q, de, simples));
+  const ps = c.perguntas.map((q) => pergunta(q, de));
   const u = ps[ps.length - 1];
   // com mais de uma pergunta, só abre a conta que não se faz de cabeça
   const abre = (p: (typeof ps)[number]) => ps.length === 1 || (ps.length < 3 && p.antes.linhas.length === 1 && !/^[+-]$/.test(p.antes.linhas[0].op!));
