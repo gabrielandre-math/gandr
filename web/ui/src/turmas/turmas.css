@@ -1832,9 +1832,9 @@ a.bt {
    não passa por cima dele */
 @media (max-width: 700px) {
   .capa.com-galeria.com-texto .capa-desenho {
-    inset: 8% 3% auto auto;
-    width: 58%;
-    height: 46%;
+    inset: 7% 3% auto auto;
+    width: 50%;
+    height: 38%;
   }
   .capa.com-galeria.com-texto::after {
     display: none;

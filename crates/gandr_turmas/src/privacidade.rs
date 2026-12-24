@@ -179,7 +179,9 @@ impl Banco {
                     "SELECT prova, comecou, terminou, colagens, saidas FROM prova_aluno WHERE usuario = ?1",
                     &["prova", "comecou", "terminou", "colagens", "saidas"],
                 )?,
-            ))
+            )
+            .com("notificacoes", self.notificacoes_da_conta(conta))
+            .com("mensagens", self.mensagens_da_conta(conta)))
     }
 
     /// Apaga a conta e tudo o que é dela. Devolve o e-mail que ela tinha.
@@ -207,6 +209,15 @@ impl Banco {
             t.execute(sql, [&u]).map_err(erro)?;
         }
         for sql in [
+            "DELETE FROM notificacao WHERE conta = ?1",
+            "DELETE FROM preferencia WHERE conta = ?1",
+            "DELETE FROM preferencia_geral WHERE conta = ?1",
+            "DELETE FROM mensagem_para WHERE conta = ?1",
+            "DELETE FROM regra_envio WHERE conta = ?1",
+            "DELETE FROM resposta WHERE aluno = ?1 OR autor = ?1",
+            "DELETE FROM mensagem_para WHERE mensagem IN (SELECT id FROM mensagem WHERE autor = ?1 AND tipo = 'conversa')",
+            "DELETE FROM mensagem WHERE autor = ?1 AND tipo = 'conversa'",
+            "DELETE FROM modelo WHERE dono = ?1",
             "DELETE FROM sessao WHERE conta = ?1",
             "DELETE FROM link_senha WHERE conta = ?1",
             "DELETE FROM convite WHERE criado_por = ?1",

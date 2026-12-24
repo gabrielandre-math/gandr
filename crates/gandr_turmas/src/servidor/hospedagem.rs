@@ -6,7 +6,7 @@
 use super::*;
 use crate::contas::Conta;
 use crate::email::{self, Mensagem};
-use crate::{backup, privacidade};
+use crate::{avisos, backup, privacidade};
 
 /// De quanto em quanto tempo o zelador acorda, em segundos.
 const PASSO_DO_ZELADOR: u64 = 5;
@@ -38,22 +38,41 @@ impl Servidor {
             return feito;
         };
         let c = &self.interno.config;
-        if let Some(e) = &c.email {
-            let na_hora = {
-                let mut est = self.estado();
-                let vez = agora - est.ultimos_avisos >= INTERVALO_DOS_AVISOS;
-                if vez {
-                    est.ultimos_avisos = agora;
-                }
-                vez
-            };
-            if na_hora {
-                feito.inserir("avisos", self.avisar_prazos(b, agora) as i64);
-                b.limpar_emails(agora);
+        let na_hora = {
+            let mut est = self.estado();
+            let vez = agora - est.ultimos_avisos >= INTERVALO_DOS_AVISOS;
+            if vez {
+                est.ultimos_avisos = agora;
             }
-            let (foram, falharam) = email::enviar_da_fila(b, e, agora);
+            vez
+        };
+        // as mensagens agendadas (e as do "Enviar", passado o tempo de desfazer)
+        let mut saiu = 0;
+        for id in b.mensagens_na_vez(agora) {
+            saiu += self.enviar_mensagem(id, agora).0;
+        }
+        if saiu > 0 {
+            feito.inserir("mensagens", saiu as i64);
+        }
+        if na_hora {
+            feito.inserir("avisos", self.avisar_prazos(b, agora) as i64);
+            feito.inserir("automaticas", self.rodar_regras(agora) as i64);
+            b.limpar_emails(agora);
+            b.limpar_notificacoes(agora);
+        }
+        if let Some((e, ritmo)) = self.email_efetivo() {
+            let resumos = self.mandar_resumos(agora);
+            if resumos > 0 {
+                feito.inserir("resumos", resumos as i64);
+            }
+            let vagas = self.vagas_de_envio(ritmo, agora);
+            let (foram, falharam) = email::enviar_da_fila(b, &e, agora, vagas);
+            self.anotar_envios(foram + falharam, agora);
             feito.inserir("enviados", foram as i64);
             feito.inserir("falharam", falharam as i64);
+            if falharam > 0 {
+                self.avisar_falhas(agora);
+            }
         }
         if let Some(cb) = &c.backup {
             if backup::na_hora(cb, agora) {
@@ -77,7 +96,7 @@ impl Servidor {
     /// Põe um e-mail na fila, se o servidor tem `[email]`. `false`: não manda
     /// e-mail (o link aparece na tela para o professor copiar).
     pub(super) fn mandar_email(&self, para: &str, assunto: &str, corpo: &str, tipo: &str) -> bool {
-        let (Some(_), Some(b)) = (&self.interno.config.email, &self.interno.banco) else {
+        let (Some(_), Some(b)) = (self.email_efetivo(), &self.interno.banco) else {
             return false;
         };
         let c = &self.interno.config;
@@ -89,6 +108,7 @@ impl Servidor {
                 c.nome, c.endereco, c.nome
             ),
             tipo: tipo.to_string(),
+            ..Default::default()
         };
         match b.enfileirar_email(&m, tempo::agora()) {
             Ok(_) => true,
@@ -100,7 +120,7 @@ impl Servidor {
     }
 
     pub(super) fn email_ligado(&self) -> bool {
-        self.interno.config.email.is_some()
+        self.email_efetivo().is_some()
     }
 
     /// Uma data do servidor no fuso do `[servidor]`.
@@ -108,16 +128,21 @@ impl Servidor {
         tempo::data_hora(segundos, self.interno.config.fuso_minutos)
     }
 
-    /// Avisa por e-mail os alunos que ainda não entregaram atividades que
-    /// fecham nas próximas horas (`aviso_de_prazo_horas`; 0 desliga).
+    /// Avisa os alunos que ainda não entregaram atividades que fecham nas
+    /// próximas horas (`aviso_de_prazo_horas`, 24 sem `[email]`; 0 desliga):
+    /// a notificação, e o e-mail se a preferência pedir.
     fn avisar_prazos(&self, b: &Banco, agora: i64) -> usize {
-        let Some(e) = &self.interno.config.email else {
-            return 0;
-        };
-        if e.aviso_de_prazo_horas <= 0 {
+        let horas = self
+            .interno
+            .config
+            .email
+            .as_ref()
+            .map(|e| e.aviso_de_prazo_horas)
+            .unwrap_or(24);
+        if horas <= 0 {
             return 0;
         }
-        let Ok(lista) = b.prazos_para_avisar(agora, agora + e.aviso_de_prazo_horas * 3600) else {
+        let Ok(lista) = b.prazos_para_avisar(agora, agora + horas * 3600) else {
             return 0;
         };
         let mut n = 0;
@@ -125,22 +150,28 @@ impl Servidor {
             if !b.marcar_aviso(a.atividade, a.conta, agora).unwrap_or(false) {
                 continue;
             }
-            let corpo = format!(
-                "Olá, {}.\n\nA atividade \"{}\", da turma {}, fecha em {} e ainda não tem entrega sua.\n\nPara entregar, entre em {}/editor/turmas.html e abra a turma.",
-                primeiro_nome(&a.nome),
-                a.titulo,
-                a.turma,
-                self.data(a.prazo),
-                self.interno.config.endereco
-            );
-            if self.mandar_email(
-                &a.email,
-                &format!("Prazo de \"{}\" chegando", a.titulo),
-                &corpo,
-                "prazo",
-            ) {
-                n += 1;
-            }
+            let turma = b
+                .atividade(a.atividade)
+                .map(|x| x.turma)
+                .unwrap_or_default();
+            self.notificar(avisos::Nova {
+                conta: a.conta,
+                tipo: "prazo",
+                turma: Some(turma.clone()),
+                titulo: format!("Prazo de \"{}\" chegando", a.titulo),
+                titulo_varios: None,
+                texto: format!(
+                    "Olá, {}. A atividade \"{}\", da turma {}, fecha em {} e ainda não tem entrega sua.",
+                    primeiro_nome(&a.nome),
+                    a.titulo,
+                    a.turma,
+                    self.data(a.prazo)
+                ),
+                link: format!("/editor/index.html?atividade={}", a.atividade),
+                grupo: None,
+                autor: None,
+            });
+            n += 1;
         }
         n
     }
@@ -176,7 +207,7 @@ impl Servidor {
             );
         j.inserir(
             "emails",
-            match (&c.email, &self.interno.banco) {
+            match (self.email_efetivo(), &self.interno.banco) {
                 (Some(_), Some(b)) => b.situacao_dos_emails(),
                 _ => Json::Nulo,
             },
