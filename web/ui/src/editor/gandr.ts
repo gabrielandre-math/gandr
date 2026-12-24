@@ -28,7 +28,7 @@ const PALAVRAS_ESCRITAS = [
   'var', 'const', 'funcao', 'retorna', 'produzir', 'se', 'senao', 'enquanto', 'faca', 'repita', 'ate', 'para', 'em', 'cada', 'de',
   'passo', 'escolha', 'caso', 'padrao', 'sustar', 'continua', 'tarefa', 'aguardar', 'paralelo', 'e', 'ou', 'nao', 'contem', 'assercao', 'classe',
   'interface', 'enumeracao', 'registro', 'extensao', 'modulo', 'novo', 'isto', 'super', 'herda', 'implementa',
-  'construtor', 'publico', 'privado', 'protegido', 'estatico', 'abstrata', 'operador', 'tente', 'pegue',
+  'construtor', 'publico', 'privado', 'protegido', 'estatico', 'abstrata', 'abstrato', 'operador', 'tente', 'pegue',
   'finalmente', 'falhar', 'importar', 'exportar', 'como', 'tudo', 'lanca', 'final', 'obter', 'definir',
   'entao', 'fimse', 'fimpara', 'fimenquanto', 'fimescolha', 'outrocaso',
 ];
