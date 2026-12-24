@@ -757,6 +757,7 @@ mod testes {
             ],
             raizes: vec![0],
             binaria: true,
+            do_passo: false,
         };
         assert_eq!(arvore(&a, ""), "  8\n┌─┴─┐\n3   10\n");
     }

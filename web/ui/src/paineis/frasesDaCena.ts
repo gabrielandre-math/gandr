@@ -103,6 +103,9 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
   };
   // numa árvore com qualquer número de filhos, esquerda e direita não dizem nada
   const direto = (a: string, b: string) => Object.values(p?.montao?.[a.slice(1)]?.campos || {}).some((v: any) => ehRef(v) && `o${v.ref}` === b);
+  // a pilha e a fila feitas de nós têm o nome que o aluno espera ler
+  const daDona = Object.keys(p?.montao?.[String(d.id)]?.campos || {});
+  const como = !lista ? 'árvore' : daDona.some((n) => /^(topo|top)$/i.test(n)) ? 'pilha' : daDona.some((n) => /^(frente|front)$/i.test(n)) ? 'fila' : 'lista';
   const frases: string[] = [];
   if (velho) {
     const dentro = new Set(agora.ordem);
@@ -125,9 +128,9 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
     const soltos = novos.filter((k) => !dentro.has(k) || agora.ordem.length === 1);
     const campos = Object.values(p?.montao?.[String(d.id)]?.campos || {});
     if (novos.length === 1 && !velho.ordem.length && agora.isto !== novos[0] && campos.some((v: any) => ehRef(v) && `o${v.ref}` === novos[0])) {
-      frases.push(arvore ? `Entrou ${texto(novos[0])}, que é a raiz` : `Entrou ${texto(novos[0])}, o primeiro da lista`);
+      frases.push(arvore ? `Entrou ${texto(novos[0])}, que é a raiz` : `Entrou ${texto(novos[0])}, ${como === 'pilha' ? 'no topo' : `o primeiro da ${como}`}`);
     } else if (novos.length === 1 && soltos.length === 1 && !novasLigas(agora, velho).filter(([, b]) => !recorte || escrita(b)).length) {
-      const onde = agora.ordem.length > 1 || !dentro.has(novos[0]) ? `, ainda fora da ${arvore ? 'árvore' : 'lista'}` : '';
+      const onde = agora.ordem.length > 1 || !dentro.has(novos[0]) ? `, ainda fora da ${como}` : '';
       if (agora.isto === novos[0]) frases.push(`Criou um nó${onde}`);
       else frases.push(texto(novos[0]) === '[]' ? `Criou um nó vazio${onde}` : `Criou o nó ${texto(novos[0])}${onde}`);
     }
@@ -187,11 +190,11 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
         if (comeco && !ligou.length) frases.push(`${comeco[0]} agora é ${texto(comeco[1])}`);
         if (entraram.length === 1 && agora.ordem.length > 1) {
           const i = agora.ordem.indexOf(entraram[0]);
-          const onde = i === 0 ? 'no começo' : i === agora.ordem.length - 1 ? 'no fim' : `entre ${texto(agora.ordem[i - 1])} e ${texto(agora.ordem[i + 1])}`;
+          const onde = i === 0 ? (como === 'pilha' ? 'no topo' : 'no começo') : i === agora.ordem.length - 1 ? 'no fim' : `entre ${texto(agora.ordem[i - 1])} e ${texto(agora.ordem[i + 1])}`;
           frases.push(`${texto(entraram[0])} entrou ${onde}`);
-        } else if (entraram.length > 1 && comeco) frases.push(`A lista agora tem ${agora.ordem.length} nós a partir dele`);
+        } else if (entraram.length > 1 && comeco) frases.push(`A ${como} agora tem ${agora.ordem.length} nós a partir dele`);
         else if (entraram.length > 1) frases.push(entraram.length > 3 ? `Entraram ${entraram.length} nós` : `Entraram ${juntar(entraram.map(texto))}`);
-        else if (entraram.length === 1 && !frases.length) frases.push(`${texto(entraram[0])} é o primeiro da lista`);
+        else if (entraram.length === 1 && !frases.length) frases.push(`${texto(entraram[0])} é o primeiro da ${como}`);
       }
     }
     // uma ligação que passou a nulo, o anterior da lista dupla, o pai
@@ -203,7 +206,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
     if (foram.length && frases.length < 2) {
       const aqui = foram.filter((k) => agora.nos.has(k));
       const mais = foram.length > 3;
-      if (aqui.length === foram.length && lista) frases.push(mais ? `${foram.length} nós ficaram fora da lista` : `${juntar(foram.map(texto))} ${foram.length > 1 ? 'ficaram' : 'ficou'} fora da lista`);
+      if (aqui.length === foram.length && lista) frases.push(mais ? `${foram.length} nós ficaram fora da ${como}` : `${juntar(foram.map(texto))} ${foram.length > 1 ? 'ficaram' : 'ficou'} fora da ${como}`);
       else if (!aqui.length) frases.push(mais ? `Saíram ${foram.length} nós` : `${foram.length > 1 ? 'Saíram' : 'Saiu'} ${juntar(foram.map(texto))}`);
     } else if (sairam.length && !frases.length) {
       frases.push(sairam.length > 3 ? `Ninguém mais aponta para ${sairam.length} nós` : `Ninguém mais aponta para ${juntar(sairam.map(texto))}`);
