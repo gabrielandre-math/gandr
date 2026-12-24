@@ -18,7 +18,7 @@ const roda = (...args) => {
 
 globalThis.window = {};
 await import('./programas.js');
-for (const [nome, arq] of [['java', 'Media.java'], ['gandr', 'media.gandr'], ['cs', 'Media.cs']]) {
+for (const [nome, arq] of [['java', 'Media.java'], ['gandr', 'media.gandr'], ['cs', 'Media.cs'], ['python', 'media.py']]) {
   const montado = window.PROGRAMAS[nome].map(([r, ps]) => '    '.repeat(r) + ps.map((p) => p[1]).join('')).join('\n') + '\n';
   if (montado !== ler(arq)) throw new Error(`programas.js não bate com trechos/${arq}`);
 }

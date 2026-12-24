@@ -111,6 +111,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .fala { position: absolute; left: 0; top: 0; max-width: 21em; opacity: 0; font-weight: 620; font-size: clamp(26px, 3.3vw, 50px); line-height: 1.08; letter-spacing: -0.032em; text-wrap: balance; }
 
 .codigo { --lh: 1.72; --rec: 4ch; position: absolute; left: calc(var(--lado) + 3ch); top: 37%; font: 460 min(1.85vw, 3.05vh)/var(--lh) var(--mono); white-space: pre; color: var(--c-pal); }
+#codigo-volta { width: 62ch; height: 18em; }
 .codigo-peca { position: absolute; left: 0; top: 0; }
 .codigo-num { position: absolute; left: 0; top: 0; transform: translate(calc(var(--x) * 1ch + var(--r) * var(--rec)), calc(var(--y) * var(--lh) * 1em)); }
 .codigo-num { --x: -3; --r: 0; color: var(--f2); opacity: 0.6; }
@@ -125,7 +126,8 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .ed-linha i { font-style: normal; }
 .e-k { color: #4fd394; font-weight: 550; } .e-f { color: #b896f5; } .e-p { color: #b8b3a9; } .e-t { color: #4cc4cf; } .e-n { color: #7ab3f0; } .e-s { color: #e5a764; } .e-c { color: #89847c; }
 .depois-da-dica { display: inline-block; }
-.sinal { position: relative; display: inline-block; } .sinal i:last-child { position: absolute; left: 0; top: 0; opacity: 0; color: var(--ponto); font-weight: 700; }
+.sinal { position: relative; display: inline-block; } .sinal i { transition: opacity 0.18s, transform 0.18s; } .sinal i:last-child { position: absolute; left: 0; top: 0; color: var(--ponto); font-weight: 700; }
+:not(.trocado) > .ed-linha .sinal i:last-child { opacity: 0; transform: translateY(0.7em); } .trocado .sinal i:first-child { opacity: 0; transform: translateY(-0.7em); }
 .codigo-editor .codigo-faixa { left: -0.8ch; width: 40ch; }
 .fala-editor { font-size: min(2.6vw, 4.7vh); }
 
@@ -173,13 +175,15 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .lembra pre { margin-top: 12px; font-size: min(1.12vw, 2vh); line-height: 1.7; color: var(--c-pal); }
 .lembra .l { display: block; border-radius: 3px; padding: 0 8px; margin: 0 -8px; transition: background-color 0.2s; }
 .lembra .l.viva { background: var(--acesa); }
+.no-estreito { display: none; }
 .fala code { font-size: 0.92em; font-weight: 560; letter-spacing: -0.05em; }
 .erro-codigo { --t: min(3.35vw, 6.4vh); position: absolute; left: var(--lado); right: 0; top: 38%; font: 480 var(--t)/1.9 var(--mono); white-space: pre; color: var(--c-pal); }
 .erro-linha { position: relative; height: 1.9em; }
 .trecho { position: relative; display: inline-block; }
 .risco { position: absolute; left: 0; right: 0; bottom: 0.32em; height: 3px; border-radius: 2px; background: var(--coral); transform: scaleX(0); transform-origin: 0 50%; }
 .rotulo { position: absolute; left: 0; top: 88%; white-space: nowrap; font: 480 clamp(14px, 1.35vw, 21px)/1.2 'Onest', sans-serif; color: var(--coral); opacity: 0; }
-.erro-certa { position: absolute; left: 0; top: 1.9em; opacity: 0; }
+.errada, .erro-certa { display: inline-block; transition: opacity 0.18s, transform 0.18s; } .erro-certa { position: absolute; left: 0; top: 1.9em; }
+:not(.arrumado) > .erro-certa { opacity: 0; transform: translateY(0.4em); } .arrumado .errada { opacity: 0; transform: translateY(-0.4em); }
 .erro-pe { position: absolute; left: var(--lado); right: var(--lado); bottom: clamp(40px, 11vh, 110px); }
 .erro-pe p { position: absolute; left: 0; bottom: 0; max-width: 33em; opacity: 0; font-size: clamp(18px, 1.75vw, 27px); line-height: 1.35; letter-spacing: -0.012em; }
 .erro-pe code { font-size: 0.92em; }
@@ -232,6 +236,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
   .mesa-teste { left: var(--lado); right: var(--lado); width: auto; top: auto; bottom: 3svh; }
   .var { min-height: 2.75em; font-size: 14px; }
   .frase { min-height: 4em; padding-top: 0.8em; }
+  .no-largo { display: none; } .no-estreito { display: inline; }
   .cabeca { display: block; } .cabeca p { margin-top: 10px; font-size: 15px; } .cabeca .botao { display: none; }
   .codigo-editor { left: var(--lado); top: 28.5%; font-size: min(3.9vw, 2.1svh); } #tomada .veu { height: 28%; } .ed-linha b { display: none; } .codigo-editor .codigo-faixa { left: -6px; width: 38ch; }
   .fala-editor { left: var(--lado); right: var(--lado); font-size: clamp(24px, 6.6vw, 34px); }
