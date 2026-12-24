@@ -929,7 +929,7 @@ function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: Ficha, 
   const ladoE = 72 + larguraDe(Math.max(0, ...(d.apontados ?? []).map((a) => a.nome.length), t.linha.get(d.id) ?? 0), 25);
   const ladoD = 20 + larguraDe(Math.max(3, ...[...nomes.values()].map((ns) => ns.join(', ').length)), 24);
   const linhas = cabem + Math.min(2, f.foraDela);
-  const [W, H] = [ladoE + 60 + larga + ladoD, 44 + 40 + linhas * (LINHA + 6) + (f.foraDela ? 14 : 0) + (f.linhas > cabem ? 34 : 0)];
+  const [W, H] = [ladoE + 60 + larga + ladoD, 44 + 40 + linhas * (LINHA + 6) + (f.foraDela ? 14 : 0) + (t.depois.has(d.id) ? 30 : 0) + (f.linhas > cabem ? 34 : 0)];
   const naPosicao = (d.apontados ?? []).filter((a) => cabeNoVetor(a, xs.length) && (a.valor >= de || !de) && (a.valor < ate || ate === xs.length));
   const andou = new Set(p.objetos?.passadas ?? []);
   const usadas = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
@@ -969,7 +969,15 @@ function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: Ficha, 
         // no meio de uma troca, o mesmo objeto fica em duas posições
         if (id !== undefined && p.montao[String(id)]) linha(id, cy, xs.findLastIndex((x) => x.ref === id) === k ? '' : `~${k}`);
       }
-      fora.forEach((id, i) => linha(id, altura(cabem + i) + 14, ''));
+      // o índice uma posição antes da primeira ou depois da última: não tem linha ali, e o nome vem com o número
+      for (const k of [-1, xs.length]) {
+        const aqui = naPosicao.filter((a) => a.valor === k);
+        if (!aqui.length) continue;
+        const cy = k < 0 ? topo + 60 : xs.length ? altura(ate - de - 1) + LINHA / 2 + 20 : altura(0);
+        m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: x0 + 24, y: cy, texto: num(k), tam: 24 }));
+        aqui.forEach((a, i) => m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: x0 - 26 - larguraDe(aqui.slice(0, i).reduce((s, b) => s + b.nome.length + 1, 0), 25), y: cy, anc: 'd', texto: a.nome, tam: 25, peso: 700, camada: 3 })));
+      }
+      fora.forEach((id, i) => linha(id, altura(cabem + i) + 14 + (t.depois.has(d.id) ? 30 : 0), ''));
       if (ate - de < xs.length) nota(m, `faixa:${d.id}`, `posições ${num(de)} a ${num(ate - 1)} de ${num(xs.length)}`, x, y + H / 2 - 12);
     },
   };
@@ -2098,7 +2106,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const daAnonima = nomesDaAnonima(p);
     const noVertice = nosVertices(p, quais);
     // o que já tem o nome escrito em algum bloco à vista não ganha caixa
-    const comNome = new Set([...ms.flatMap((m) => [...(m.formas[0].nomes ?? [])]), ...ds.flatMap((d) => (d.cena ? (d.apontados ?? []).filter((a) => !a.campo).map((a) => a.nome) : []))]);
+    const comNome = new Set([...ms.flatMap((m) => [...(m.formas[0].nomes ?? [])].filter((n) => m.formas.every((f) => !f.nomes || f.nomes.has(n)))), ...ds.flatMap((d) => (d.cena ? (d.apontados ?? []).filter((a) => !a.campo).map((a) => a.nome) : []))]);
     const seguros = new Set(variaveisDe(p).flatMap((v) => (ehRef(v.valor) && comNome.has(v.nome) ? [v.valor.ref] : [])));
     const caixas = caixasDe(p, (id) => seguros.has(id) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));

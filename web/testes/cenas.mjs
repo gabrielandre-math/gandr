@@ -677,6 +677,22 @@ escreva(ordem);
   confere(letras[Math.floor(letras.length / 10)] >= 9, 'muitas estruturas no telefone: a letra dos valores não passa de miúda', letras.slice(0, 5));
 }
 
+// numa tabela de objetos, o índice que passa do começo continua escrito, com a posição
+{
+  for (const { onde, cenas } of await cenasDe(`classe Livro { nome: texto; ano: inteiro; construtor(nome: texto, ano: inteiro) { isto.nome = nome; isto.ano = ano; } }
+var estante = [novo Livro("Iracema", 1865), novo Livro("Helena", 1876), novo Livro("Senhora", 1875), novo Livro("Til", 1872), novo Livro("Lucio", 1862)];
+para i em 1..5 {
+    var pego = estante[i];
+    var j = i - 1;
+    enquanto j >= 0 e estante[j].ano > pego.ano { estante[j + 1] = estante[j]; j -= 1; }
+    estante[j + 1] = pego;
+}
+`)) {
+    const menos = cenas.filter((c) => c.ev.para.passo.desenhos.some((d) => d.apontados?.some((a) => a.nome === 'j' && a.valor === -1)));
+    confere(menos.length > 0 && menos.every((c) => [...c.atores.values()].some((a) => a.texto === 'j') && [...c.atores.values()].some((a) => a.texto === '-1')), `tabela de objetos (${onde}): j em -1 aparece`, menos.length);
+  }
+}
+
 // a posição que uma variável aponta não se apaga, mesmo fora do trecho em que a volta anda
 {
   for (const { onde, cenas } of await cenasDe(`funcao separa(v: inteiro[], ini: inteiro, ult: inteiro): inteiro {

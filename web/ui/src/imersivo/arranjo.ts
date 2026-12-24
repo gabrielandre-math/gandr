@@ -569,10 +569,11 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
         if (!ehRef(v.valor)) m.set('vazio', novo({ forma: 'disco', x: l.x, y: l.y, w: R * 1.6, h: R * 1.6, oco: 1, texto: 'nulo', tam: 20, apagado: 0.3 }));
         m.set(`indice:${v.nome}`, novo({ forma: 'texto', ...(nomeCabe(e, l, v.nome) ? { x: l.x - R - 14, y: l.y, anc: 'd' as const } : { x: l.x, y: l.y + R + 26 }), texto: v.nome, tam: 26, peso: 700, camada: 2 }));
       }
-      const alvo = p.quadros.length > 1 && p.quadros[p.quadros.length - 1].funcao !== 'construtor' ? soltas(e) : [];
+      const principal = p.quadros.length < 2;
+      const alvo = e.fim || (!principal && p.quadros[p.quadros.length - 1].funcao === 'construtor') ? [] : soltas(e).slice(0, 5);
       const dono = l ?? onde.get(daqui ?? raiz);
       const nome = v && l && nomeCabe(e, l, v.nome) ? v.nome.length * 15.6 + 14 : 0;
-      const lado = dono ? ladoLivre(e, dono, alvo.length, nome) : 1;
+      const lado = principal ? 0 : dono ? ladoLivre(e, dono, alvo.length, nome) : 1;
       // sem lado livre, elas vão para baixo da árvore: do lado de outro nó pareceriam ser dele
       const a = !lado ? { x: -R - 58 - ((alvo.length - 1) * 90) / 2, y: h / 2 + (v && l && !nome ? 66 : 34) } : dono ? { x: dono.x - (lado < 0 ? nome : 0), y: dono.y } : { x: 0, y: 0 };
       alvo.forEach((x, k) => {
@@ -583,7 +584,7 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
       // antes do primeiro nó, a árvore é só uma variável que ainda não aponta para nada
       if (!nascidos.length && !v) variaveisDe(p).filter((x) => x.valor.tipo === 'nulo').slice(0, 3).forEach((x, k, xs) => caixaDeVariavel(m, x.nome, 'nulo', (k - (xs.length - 1) / 2) * 190, 0, { oco: 1, esp: 0, apagado: 0.3 }));
       const n = e.saida.trimEnd().split('\n').filter(Boolean).length;
-      if (n && p.quadros.length < 2) saidaDoPrograma(m, e, 0, h / 2 + (e.fim ? 64 : 34), Math.max(em(e).w, 420), { noFim: 7 });
+      if (n && p.quadros.length < 2) saidaDoPrograma(m, e, 0, h / 2 + (e.fim ? 64 : alvo.length ? 134 : 34), Math.max(em(e).w, 420), { noFim: 7 });
       return m;
     },
     camera(e) {
