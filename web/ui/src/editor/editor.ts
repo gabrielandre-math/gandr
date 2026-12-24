@@ -578,6 +578,23 @@ export function irPara(linha: number, coluna?: number, fim?: { linha: number; co
   focar();
 }
 
+/** Onde cada valor escrito numa instrução está na tela, na ordem do código. */
+export function lugaresDosValores(linha: number): [number, number][] {
+  if (!view || linha < 1 || linha > view.state.doc.lines) return [];
+  const { from } = view.state.doc.line(linha);
+  const texto = view.state.doc.sliceString(from, from + 4000);
+  const fim = texto.search(/;/);
+  const lugares: [number, number][] = [];
+  // um nome com número (`v2`) é lido inteiro e fica de fora
+  for (const m of texto.slice(texto.indexOf('='), fim < 0 ? undefined : fim).matchAll(/"[^"\n]*"|`[^`\n]*`|[\p{L}_][\p{L}\d_]*|-?\d+(?:\.\d+)?/gu)) {
+    if (/^[\p{L}_]/u.test(m[0])) continue;
+    const p = view.coordsAtPos(from + texto.indexOf('=') + m.index + Math.floor(m[0].length / 2));
+    if (!p) return [];
+    lugares.push([p.left, (p.top + p.bottom) / 2]);
+  }
+  return lugares;
+}
+
 export function destacarLinha(linha: number | null) {
   if (!view) return;
   const efeitos: StateEffect<unknown>[] = [destacarEfeito.of(linha)];

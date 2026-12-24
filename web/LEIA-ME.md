@@ -22,6 +22,9 @@ O que o editor faz:
   (clique para ir à linha, "Explicar" mostra a explicação do código do erro);
 - executa o programa com `leia` interativo: lê primeiro o campo de entrada e,
   quando ele acaba, pergunta na própria saída, como num terminal;
+- Assistir (F7): o algoritmo acontecendo em tela cheia, com qualquer programa
+  (veja `imersivo/LEIA-ME.md`, que também mostra como usar a cena em outra
+  página);
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;
@@ -155,6 +158,8 @@ node web/testes/disposicao.mjs                     # a página montada num DOM s
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
 node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
 node web/testes/telefone.mjs                       # o editor no tamanho de um telefone, da primeira visita ao exercício, também num navegador de verdade
+node web/testes/cenas.mjs                          # o modo de assistir em programas que ele nunca viu e nos de exemplos/
+node web/testes/assistir.mjs                       # o botão Assistir, o teclado, o telefone e a cena em outra página, num navegador de verdade
 node web/testes/estruturas.mjs                     # matriz e vetor desenhados no passo a passo, no computador e no telefone, num navegador de verdade
 node web/testes/contraste.mjs                      # contraste de 4,5 para 1 em todas as famílias de cores
 node web/testes/tema.mjs                           # troca de tema com o círculo que cresce do botão

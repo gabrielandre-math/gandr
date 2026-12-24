@@ -1615,8 +1615,8 @@ function limparMemoria() {
   ed.destacarLinha(null);
 }
 
-export async function passoAPasso() {
-  if (ler().rodando) return;
+/** Roda o programa gravando cada passo. Nada quando ele não compila ou a gravação para. */
+async function gravarPassos(): Promise<{ total: number; saida: string; erro: any; truncado: boolean } | null> {
   salvarAgora();
   const p = atual();
   definirRodando(true, 'Gravando os passos...');
@@ -1629,7 +1629,7 @@ export async function passoAPasso() {
       definir({ caixaErro: { tipo: 'compilacao', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') } });
       definirRodando(false, 'O programa tem erros.', 'ruim');
       limparMemoria();
-      return;
+      return null;
     }
     limparMemoria();
     saidaEhDe(p);
@@ -1648,13 +1648,49 @@ export async function passoAPasso() {
     if (gravados) irParaPasso(Number(r.primeiro) || 0);
     else aviso('O programa não tem passos para mostrar.');
     definirRodando(false, `Gravados ${gravados.toLocaleString('pt-BR')} passos. Use as setas para andar no tempo.`);
-    const painel = ler().painel;
-    if (painel === 'Mesa') carregarMesa();
-    else if (painel !== 'Fluxo') mostrarAba('Memoria');
+    return { total: gravados, saida: r.saida || '', erro: r.erro, truncado: !!r.truncado };
   } catch (e) {
     if ((e as ErroParado).parado) definirRodando(false, 'Gravação interrompida.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
+    return null;
   }
+}
+
+export async function passoAPasso() {
+  if (ler().rodando || !(await gravarPassos())) return;
+  const painel = ler().painel;
+  if (painel === 'Mesa') carregarMesa();
+  else if (painel !== 'Fluxo') mostrarAba('Memoria');
+}
+
+/** O arquivo com o modo imersivo só baixa quando alguém vai usar. */
+export const prepararAssistir = () => void import('./imersivo/abrir').catch(() => {});
+
+/** Grava a execução e mostra o algoritmo acontecendo, em tela cheia. */
+export async function assistir() {
+  if (ler().rodando || ler().assistindo) return;
+  const p = atual();
+  // o botão apaga enquanto grava, e o foco sai dele
+  const voltarPara = document.activeElement as HTMLElement | null;
+  const baixar = import('./imersivo/abrir').catch(() => null);
+  const r = await gravarPassos();
+  if (!r?.total) return;
+  const m = await baixar;
+  if (!m) return aviso('Não consegui baixar o modo de assistir. Confira a internet e tente de novo.');
+  const { id, gravados } = ler().rastro!;
+  const arquivos = Object.fromEntries(p.arquivos.map((a) => [a.nome, a.texto]));
+  definir({ assistindo: true });
+  m.abrirPalco(document.body, p.nome, m.fonteDe((de, quantos) => execucao.chamar('viagemCenas', de, quantos), r, arquivos[p.principal] ?? '', arquivos), {
+    tema: ler().tema,
+    menosMovimento: ler().preferencias.reduzirAnimacoes,
+    origens: (linha, arquivo) => (!arquivo || arquivo === atual().ativo ? ed.lugaresDosValores(linha) : []),
+    aoSair: ({ passo, fim }) => {
+      definir({ assistindo: false });
+      // o editor fica na linha em que a cena parou
+      if (ler().rastro?.id === id) irParaPasso(fim ? gravados : passo);
+      voltarPara?.focus?.({ preventScroll: true });
+    },
+  });
 }
 
 export function irParaPasso(i: number) {

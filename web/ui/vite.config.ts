@@ -60,8 +60,10 @@ const estiloDoEditor = {
 // Duas montagens na mesma pasta: o editor (index.html, app.js, estilo.css) e, com `--mode painel`, o
 // painel do professor e a entrada das turmas (painel.html e turmas.html, com painel.js, turmas.js e um
 // painel.css só). Separadas, o código do editor fica todo no app.js, sem um pedaço comum com o painel.
+// `--mode imersivo` monta o modo de assistir para outras páginas, num imersivo.js e num imersivo.css.
 export default defineConfig(({ mode }) => {
   const painel = mode === 'painel';
+  const imersivo = mode === 'imersivo';
   return {
     base: './',
     plugins: [react(), arquivosDoNucleo()],
@@ -84,13 +86,16 @@ export default defineConfig(({ mode }) => {
       cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari13'],
       chunkSizeWarningLimit: 2000,
       rollupOptions: {
-        input: painel
+        ...(imersivo ? { preserveEntrySignatures: 'strict' as const } : {}),
+        input: imersivo
+          ? { imersivo: join(import.meta.dirname, 'src/imersivo/pagina.ts') }
+          : painel
           ? { painel: join(import.meta.dirname, 'painel.html'), turmas: join(import.meta.dirname, 'turmas.html') }
           : join(import.meta.dirname, 'index.html'),
         output: {
-          entryFileNames: painel ? '[name].js' : 'app.js',
+          entryFileNames: painel || imersivo ? '[name].js' : 'app.js',
           chunkFileNames: painel ? 'assets/painel-[name]-[hash].js' : 'assets/[name]-[hash].js',
-          assetFileNames: (a) => (a.names?.some((n) => n.endsWith('.css')) ? (painel ? 'painel.css' : 'estilo.css') : 'assets/[name]-[hash][extname]'),
+          assetFileNames: (a) => (a.names?.some((n) => n.endsWith('.css')) ? (imersivo ? 'imersivo.css' : painel ? 'painel.css' : 'estilo.css') : 'assets/[name]-[hash][extname]'),
         },
       },
     },
