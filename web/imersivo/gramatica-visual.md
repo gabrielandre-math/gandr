@@ -58,3 +58,10 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 - **Nomes de índices em casas vizinhas:** ficam em fileiras diferentes, sem encostar.
 - **Muitas chamadas abertas:** ficam as seis de baixo, e quantas esperam em cima.
 - **Cena maior que a tela:** a câmera vai até o que está em uso. No fim ela mostra tudo.
+- **Nome que ficaria cortado ou encoberto:** o nome de uma variável num vértice ou num objeto procura lugar livre em volta dele. A câmera abre até caber tudo. Na cena maior que a tela, o que passaria pela beira some.
+- **Variável escrita num vértice:** não repete o valor numa caixa.
+- **Frase comprida:** diminui até caber em duas linhas.
+
+## No editor e na landing
+
+A cena é a mesma. O tamanho das letras, a margem e o aumento saem de `letras.ts`, e nenhum dos dois passa ajuste próprio para a tela cheia. `web/testes/editor-e-landing.mjs` abre os sete programas da landing dos dois jeitos, no computador e no telefone, no claro e no escuro, e falha se uma imagem for diferente da outra.
