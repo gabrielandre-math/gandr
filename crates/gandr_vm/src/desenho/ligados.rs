@@ -913,9 +913,10 @@ impl<'a> Ctx<'a> {
         for s in daqui.iter().filter(|s| !s.espera && !s.nome.is_empty()) {
             nomear(s.no, s.nome.clone());
         }
-        // `isto` só interessa quando nada mais diz qual é o nó
+        // `isto` só interessa quando nada mais diz qual é o nó; no Assistir ele
+        // é onde a recursão está agora
         for v in nomes.values_mut() {
-            if v.len() > 1 {
+            if v.len() > 1 && !self.cena {
                 v.retain(|n| &**n != "isto");
             }
         }
