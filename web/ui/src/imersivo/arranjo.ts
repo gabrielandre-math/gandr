@@ -681,7 +681,7 @@ export function acomodarNomes(m: Atores) {
   const caixa = (a: Ator, mais = 0): [number, number, number, number] => {
     const [e, d, t, b] = espacoDe(a);
     const folga = mais + (a.tapa ? a.tam * 0.36 : 0);
-    return [a.x - e - folga, a.x + d + folga, a.y - t - folga / 2, a.y + b + folga / 2];
+    return [a.x - e - folga, a.x + d + folga, a.y - t - folga / 5, a.y + b + folga / 5];
   };
   const soltos: Ator[] = [];
   for (const a of m.values()) {
@@ -716,7 +716,12 @@ function abrirPara(c: Camera, m: Atores, vista: Vista): Camera {
   const [mx, my] = [(vista.w / zoom) / 2, (vista.h / zoom) / 2];
   let [x0, x1, y0, y1] = [-mx, mx, -my, my];
   for (const a of m.values()) {
-    if (a.forma === 'chao' || a.forma === 'aresta' || a.alfa < 0.05) continue;
+    if (a.forma === 'chao' || a.alfa < 0.05) continue;
+    if (a.forma === 'aresta') {
+      // uma seta que faz a volta por fora também cabe na tela
+      for (const [x, y] of a.pontos ?? []) [x0, x1, y0, y1] = [Math.min(x0, x - c.x - 6), Math.max(x1, x - c.x + 6), Math.min(y0, y - c.y - 6), Math.max(y1, y - c.y + 6)];
+      continue;
+    }
     const s = F / Math.max(120, F + a.z - c.z);
     const [e, d, t, b] = espacoDe(a);
     const folga = 12 / zoom;
@@ -741,7 +746,9 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     fundo = Math.max(fundo, p.quadros.length);
     recursao ||= p.quadros.some((q, i) => i > 1 && q.funcao === p.quadros[i - 1].funcao);
   }
-  const uma = estruturas.size === 1 && !objetos ? [...estruturas.values()][0] : null;
+  // um texto lido letra por letra também é uma estrutura: ele aparece aberto em casas
+  const comLetras = passos.some((p) => variaveisDe(p).some((v) => v.valor.tipo === 'texto' && p.letras?.[v.nome]));
+  const uma = estruturas.size === 1 && !objetos && !comLetras ? [...estruturas.values()][0] : null;
   if (uma?.forma === 'matriz' && !passos.some((p) => p.desenhos.some((d) => d.espera))) {
     const p = passos[passos.length - 1];
     const linhas = uma.grade!.map((l) => p.montao[String(l)]?.itens ?? []);
