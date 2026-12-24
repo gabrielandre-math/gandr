@@ -113,7 +113,8 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .ed-frase { position: absolute; left: 691.5px; top: 181px; font-size: 13px; line-height: 20px; color: #b8b3a9; } .ed-frase b { font: 600 12.5px var(--mono); }
 .ed-trilha { --p: 0; position: absolute; left: 994px; top: 123px; width: 183px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #34c27f calc(var(--p) * 100%), #2a2926 0); }
 .ed-trilha::after { content: ''; position: absolute; top: -6px; left: calc(var(--p) * 100% - 8px); width: 16px; height: 16px; border-radius: 50%; border: 2px solid #34c27f; background: #161614; }
-.ed-vazio { position: absolute; left: 677px; top: 101px; width: 513px; height: 540px; background: #161614; opacity: 0; } .ed-vazio::after { content: ''; position: absolute; left: 160px; right: 0; top: 544px; height: 27px; background: #0d0d0c; }
+.ed-vazio { position: absolute; left: 677px; top: 101px; width: 513px; height: 540px; background: #161614; opacity: 0; } .ed-vazio::before { content: ''; position: absolute; left: -118px; right: 0; top: -94px; height: 94px; background: linear-gradient(#0d0d0c 50px, #161614 0); -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px); mask-image: linear-gradient(90deg, transparent, #000 24px); }
+.ed-vazio::after { content: ''; position: absolute; left: 160px; right: 0; top: 544px; height: 27px; background: #0d0d0c; }
 .ed-grade { position: absolute; left: 691.5px; top: 277px; --u: 1px; }
 
 /* A matriz, com as medidas do desenho do editor: --u é o tamanho de um pixel dele. Verde: a casa em uso agora; fundo
