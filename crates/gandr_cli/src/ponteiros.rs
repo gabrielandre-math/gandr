@@ -1443,7 +1443,15 @@ impl<'a> Analise<'a> {
     /// nenhum, o primeiro da soma.
     fn quem_manda(&self, c: &Conclusoes, em: usize, e: &'a Expr) -> Vec<Lugar> {
         let mut ls = self.que_andam(em, e);
-        let soma = matches!(&sem_desembrulhar(e).tipo, ExprK::Binaria(OpBin::Soma, ..));
+        // `i + larg - 1` também é a soma de dois
+        let mut dentro = sem_desembrulhar(e);
+        while let ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) = &dentro.tipo {
+            if numero(b).is_none() {
+                break;
+            }
+            dentro = sem_desembrulhar(a);
+        }
+        let soma = matches!(&dentro.tipo, ExprK::Binaria(OpBin::Soma, ..));
         if soma && ls.len() > 1 && meio(e).is_none() {
             if ls.iter().any(|l| c.diretos.contains(l)) {
                 ls.retain(|l| c.diretos.contains(l));
@@ -1813,6 +1821,22 @@ impl<'a> Analise<'a> {
             });
         }
     }
+
+    /// `dims[ate + 1]`: a vizinha de fora também entra na conta, e apagar o que
+    /// está fora do trecho seria mentira.
+    fn passa_da_ponta(&self, par: &Par, base: &Lugar, eixo: u8) -> bool {
+        self.indices.iter().any(|x| {
+            if x.base != *base || x.eixo != eixo || self.funcao(x.em) != self.funcao(par.em) {
+                return false;
+            }
+            let (ponta, v, k) = match &sem_desembrulhar(x.expr).tipo {
+                ExprK::Binaria(OpBin::Soma, v, k) => (&par.ate, v, k),
+                ExprK::Binaria(OpBin::Sub, v, k) => (&par.de, v, k),
+                _ => return false,
+            };
+            numero(k).is_some_and(|k| k > 0) && self.lugar(x.em, v).as_ref() == Some(ponta)
+        })
+    }
 }
 
 /// Os ponteiros e os trechos do projeto.
@@ -1832,6 +1856,9 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
             None => c.mesma_base(&par.de, &par.ate),
         };
         for (base, eixo) in bases {
+            if an.passa_da_ponta(&par, &base, eixo) {
+                continue;
+            }
             let t = Trecho {
                 funcao: an.funcao(par.em),
                 base,
