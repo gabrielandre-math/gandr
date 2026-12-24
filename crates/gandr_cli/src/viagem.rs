@@ -75,7 +75,7 @@ impl Reexecucao {
 /// Reexecuta o programa do início e devolve o trecho e o retrato de cada
 /// passo de `de` até `ate` (inclusive). A execução para logo depois de `ate`.
 pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<(Span, Retrato)> {
-    retratos_numerados(p, r, de, ate, Numeracao::default()).0
+    retratos_numerados(p, r, de, ate, Numeracao::default(), None).0
 }
 
 /// As caixas iguais às do retrato anterior passam a ser as mesmas: uma janela
@@ -97,19 +97,23 @@ const ANTES_DA_JANELA: usize = 8;
 
 /// Como [`retratos_entre`], continuando a numeração dos objetos de
 /// `numeracao`; devolve também a numeração ao fim, para a próxima, e a
-/// memória depois da última linha, quando o programa chegou ao fim.
+/// memória depois da última linha, quando o programa chegou ao fim. `igual` é
+/// o retrato de um passo na execução anterior: dele em diante, cada valor
+/// continua com o número que tinha.
 fn retratos_numerados(
     p: &Projeto,
     r: &Reexecucao,
     de: usize,
     ate: usize,
     numeracao: Numeracao,
+    igual: Option<(usize, Retrato)>,
 ) -> (Vec<(Span, Retrato)>, Numeracao, Option<Retrato>) {
     struct Janela {
         k: usize,
         de: usize,
         ate: usize,
         numeracao: Rc<RefCell<Numeracao>>,
+        igual: Option<(usize, Retrato)>,
         retratos: Rc<RefCell<Vec<(Span, Retrato)>>>,
         alteracoes: Vec<(usize, Alteracao)>,
         usos: Acompanha,
@@ -123,6 +127,10 @@ fn retratos_numerados(
             self.k += 1;
             if k > self.ate {
                 return Controle::Parar;
+            }
+            if self.igual.as_ref().is_some_and(|(i, _)| *i == k) {
+                let (_, antes) = self.igual.take().expect("acabou de ser visto");
+                vm.renumerar(&antes, &mut self.numeracao.borrow_mut());
             }
             self.usos.passo(vm, trecho);
             // um pouco antes da janela, para o primeiro passo dela já saber
@@ -158,6 +166,7 @@ fn retratos_numerados(
         de,
         ate,
         numeracao: numeracao.clone(),
+        igual,
         retratos: retratos.clone(),
         alteracoes: r.alteracoes.clone(),
         usos,
@@ -404,6 +413,9 @@ impl Default for OpcoesViagem {
     }
 }
 
+/// Quantos retratos ficam para dar os mesmos números às reexecuções.
+const ANCORAS: usize = 96;
+
 /// Até quantos passos de biblioteca se volta para contar o efeito de uma chamada.
 const LONGE: usize = 1000;
 
@@ -436,6 +448,9 @@ pub struct Viagem<P: Deref<Target = Projeto>> {
     /// Os números dos objetos dados até agora, para que cada reexecução
     /// mostre o mesmo objeto com o mesmo número (e o editor o anime).
     numeracao: RefCell<Numeracao>,
+    /// Uns retratos de cada janela, com os números que os valores têm:
+    /// a reexecução seguinte dá os mesmos números a partir dali.
+    ancoras: RefCell<BTreeMap<usize, Retrato>>,
     /// Quantas vezes o programa foi reexecutado (para os testes).
     pub reexecucoes: Cell<usize>,
 }
@@ -443,6 +458,8 @@ pub struct Viagem<P: Deref<Target = Projeto>> {
 struct Gravacao {
     marcos: Vec<Marco>,
     retratos: BTreeMap<usize, Retrato>,
+    /// Quantos valores os retratos guardam, somados.
+    valores: usize,
     cada: usize,
     maximo_retratos: usize,
     maximo_passos: usize,
@@ -450,6 +467,19 @@ struct Gravacao {
     numeracao: Numeracao,
     coletas: Vec<ColetaGravada>,
     pausas: Vec<usize>,
+}
+
+/// Quantos valores os retratos da gravação guardam, no máximo. Com menos
+/// retratos, chegar a um passo reexecuta um pedaço maior, e só.
+const VALORES_GUARDADOS: usize = 2_000_000;
+
+fn valores_do(r: &Retrato) -> usize {
+    let casas = r.montao.iter().map(|(_, c)| 1 + c.casas()).sum::<usize>();
+    casas
+        + r.quadros
+            .iter()
+            .map(|q| 1 + q.variaveis.len())
+            .sum::<usize>()
 }
 
 struct Gravador {
@@ -470,11 +500,16 @@ impl Observador for Gravador {
         d.marcos.push(Marco { trecho, saida });
         if k.is_multiple_of(d.cada) {
             let r = vm.retrato(&mut d.numeracao);
+            d.valores += valores_do(&r);
             d.retratos.insert(k, r);
-            if d.retratos.len() > d.maximo_retratos {
+            // um programa que guarda cada vez mais não pode encher a memória com os retratos
+            while d.retratos.len() > d.maximo_retratos
+                || (d.valores > VALORES_GUARDADOS && d.retratos.len() > 1)
+            {
                 d.cada *= 2;
                 let cada = d.cada;
                 d.retratos.retain(|k, _| k.is_multiple_of(cada));
+                d.valores = d.retratos.values().map(valores_do).sum();
             }
         }
         Controle::Continuar
@@ -522,6 +557,7 @@ pub fn gravar<P: Deref<Target = Projeto>>(p: P, entrada: &str, opcoes: &OpcoesVi
     let dados = Rc::new(RefCell::new(Gravacao {
         marcos: Vec::new(),
         retratos: BTreeMap::new(),
+        valores: 0,
         cada: opcoes.retrato_cada.max(1),
         maximo_retratos: opcoes.maximo_retratos.max(2),
         maximo_passos: opcoes.maximo_passos,
@@ -557,6 +593,7 @@ pub fn gravar<P: Deref<Target = Projeto>>(p: P, entrada: &str, opcoes: &OpcoesVi
         recentes: RefCell::new((0, Vec::new())),
         fim: RefCell::new(None),
         ultimo: Cell::new(None),
+        ancoras: RefCell::new(BTreeMap::new()),
         reexecucoes: Cell::new(0),
         numeracao: RefCell::new(d.numeracao.continuar()),
     }
@@ -617,7 +654,7 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
     /// estruturas ([`crate::usos`]). Só a reexecução anota isso, então um
     /// retrato guardado da gravação não serve.
     pub fn retrato_com_usos(&self, k: usize) -> Option<Retrato> {
-        if self.da_janela(k).is_none() && self.retratos.contains_key(&k) {
+        if !self.na_janela(k) && self.retratos.contains_key(&k) {
             let ultimo = self.ultimo.replace(Some(k));
             let atras = match ultimo {
                 Some(u) if u + 1 == k || u == k => 1,
@@ -638,7 +675,7 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         let k = self.marcos.len() - 1;
         // junto com o último passo, na mesma execução, para o mesmo objeto
         // ter o mesmo número nos dois
-        if self.da_janela(k).is_none() {
+        if !self.na_janela(k) {
             self.reexecutar(k.saturating_sub(self.janela * 3 / 4), k);
         }
         self.fim.borrow().clone()
@@ -693,6 +730,11 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         (!partes.is_empty()).then_some(Conta { trecho, partes })
     }
 
+    fn na_janela(&self, k: usize) -> bool {
+        let (de, rs) = &*self.recentes.borrow();
+        k >= *de && k - de < rs.len()
+    }
+
     /// O retrato do passo `k`, se a última reexecução o guardou.
     fn da_janela(&self, k: usize) -> Option<Retrato> {
         let (de, rs) = &*self.recentes.borrow();
@@ -703,12 +745,35 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
     fn reexecutar(&self, de: usize, k: usize) {
         let ate = (de + self.janela - 1).max(k).min(self.marcos.len() - 1);
         let numeracao = self.numeracao.borrow().continuar();
+        // dali em diante, cada valor continua com o número que já tinha
+        let igual = {
+            let velhos = self.ancoras.borrow();
+            let v = velhos.range(..=de).next_back();
+            v.or_else(|| velhos.range(..=ate).next())
+                .map(|(k, r)| (*k, r.clone()))
+        };
         let (rs, numeracao, fim) =
-            retratos_numerados(&self.projeto, &self.reexecucao, de, ate, numeracao);
+            retratos_numerados(&self.projeto, &self.reexecucao, de, ate, numeracao, igual);
         *self.numeracao.borrow_mut() = numeracao;
         *self.fim.borrow_mut() = fim;
         self.reexecucoes.set(self.reexecucoes.get() + 1);
-        *self.recentes.borrow_mut() = (de, rs.into_iter().map(|(_, r)| r).collect());
+        let rs: Vec<Retrato> = rs.into_iter().map(|(_, r)| r).collect();
+        {
+            let mut ancoras = self.ancoras.borrow_mut();
+            let ultimo = rs.len().saturating_sub(1);
+            for (k, r) in rs.iter().enumerate() {
+                // numa pilha de milhares de chamadas, cada retrato pesa: ficam só as pontas
+                if k == 0 || k == ultimo || (k.is_multiple_of(64) && r.quadros.len() < 200) {
+                    ancoras.entry(de + k).or_insert_with(|| r.clone());
+                }
+            }
+            while ancoras.len() > ANCORAS {
+                // as do meio saem primeiro: o começo e o que foi visto por último ficam
+                let k = ancoras.keys().nth(ANCORAS / 2).copied();
+                ancoras.remove(&k.unwrap_or_default());
+            }
+        }
+        *self.recentes.borrow_mut() = (de, rs);
     }
 
     /// Os retratos dos passos `k - 1` e `k` com a mesma numeração dos
@@ -722,7 +787,7 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
             return Some((a, b));
         }
         let _ = self.retrato(k);
-        if self.da_janela(k - 1).is_none() || self.da_janela(k).is_none() {
+        if !self.na_janela(k - 1) || !self.na_janela(k) {
             let atras = self.janela * 3 / 4;
             self.reexecutar(k.saturating_sub(atras.max(1)), k);
         }

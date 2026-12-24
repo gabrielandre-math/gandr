@@ -30,6 +30,8 @@ export interface OpcoesDoPalco {
   embutido?: boolean;
 }
 
+/** Quantos passos do fim o botão de ver o fim mostra. */
+const ULTIMOS = 400;
 const VELOCIDADES = [0.5, 1, 2, 4];
 const NOMES: Record<string, [string, string]> = {
   troca: ['Próxima troca', 'trocas'],
@@ -135,7 +137,8 @@ export class Palco {
     this.pecas.onde = el('input', 'palco-tempo palco-onde', '', { type: 'range', min: '0', max: String(Math.max(0, fonte.total - 1)), step: '1', value: '0', 'aria-label': 'Passo do programa em que o trecho começa' });
     this.pecas.quais = el('span', 'palco-quais');
     this.pecas.depois = el('button', 'palco-texto', 'Próximo trecho', { type: 'button' });
-    this.pecas.trechos.append(this.pecas.antes, this.pecas.onde, this.pecas.quais, this.pecas.depois);
+    this.pecas.ultimo = el('button', 'palco-texto', fonte.acaba === 'erro' ? 'Ver o erro' : 'Ver o fim', { type: 'button' });
+    this.pecas.trechos.append(this.pecas.antes, this.pecas.onde, this.pecas.quais, this.pecas.depois, this.pecas.ultimo);
     this.pecas.espera = el('p', 'palco-espera', 'Preparando a cena...', { role: 'status' });
     this.pecas.pergunta = el('div', 'palco-pergunta', '', { hidden: '' });
     this.pecas.fala = el('p', 'palco-fala', '', { 'aria-live': 'polite' });
@@ -218,11 +221,12 @@ export class Palco {
     this.pecas.trechos.hidden = !comprido;
     if (comprido) {
       const n = (x: number) => x.toLocaleString('pt-BR');
-      this.pecas.quais.textContent = `Passos ${n(t.de + 1)} a ${n(t.ate)} de ${n(this.fonte.total)}`;
+      const quais = `Passos ${n(t.de + 1)} a ${n(t.ate)}`;
+      this.pecas.quais.textContent = this.fonte.acaba === 'sem parar' ? `${quais}. O programa não para sozinho.` : `${quais} de ${n(this.fonte.total)}`;
       (this.pecas.onde as HTMLInputElement).value = String(t.de);
       this.pecas.onde.style.setProperty('--foi', `${(t.ate / this.fonte.total) * 100}%`);
       (this.pecas.antes as HTMLButtonElement).disabled = t.de === 0;
-      (this.pecas.depois as HTMLButtonElement).disabled = t.acaba;
+      (this.pecas.depois as HTMLButtonElement).disabled = (this.pecas.ultimo as HTMLButtonElement).disabled = t.acaba;
     }
     if (de === 0) this.origens = this.opcoes.origens?.(this.evs[0]?.linha ?? 0, this.evs[0]?.arquivo) ?? [];
     this.fundo = Math.max(...this.passos.map((p) => p.quadros.length));
@@ -257,6 +261,7 @@ export class Palco {
       void this.abrirTrecho(this.vistos[this.vistos.length - 1] ?? Math.max(0, de - 1200));
     });
     em(p.depois, 'click', () => this.trecho && void this.abrirTrecho(this.trecho.ate));
+    em(p.ultimo, 'click', () => void this.abrirTrecho(Math.max(0, this.fonte.total - ULTIMOS)));
     em(p.onde, 'change', () => void this.abrirTrecho(Number((p.onde as HTMLInputElement).value)));
     em(p.sair, 'click', () => this.sair());
     em(p.tocar, 'click', () => this.alternar());
@@ -301,6 +306,8 @@ export class Palco {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const alvo = e.target as HTMLElement;
     const k = e.key.toLowerCase();
+    // quem escreve a resposta usa as teclas para escrever
+    if (alvo.closest('.palco-resposta') && k !== 'escape' && k !== 'tab') return;
     if (k === 'tab') return this.opcoes.embutido ? undefined : this.prenderFoco(e);
     if (k === 'escape') this.sair();
     else if (this.pergunta !== null && /^[1-3]$/.test(k)) (this.pecas.pergunta.querySelectorAll('button')[Number(k) - 1] as HTMLElement | undefined)?.click();
@@ -476,6 +483,45 @@ export class Palco {
     (opcoes.firstChild as HTMLElement).focus({ preventScroll: true });
   }
 
+  /** O programa parou num `leia`: quem assiste responde, e a cena segue daquela linha. */
+  private abrirResposta() {
+    if (this.pergunta !== null || !this.fonte.responder) return;
+    this.tocar(false);
+    const i = this.evs.length - 1;
+    this.t = this.total;
+    this.pergunta = i;
+    const caixa = this.pecas.pergunta;
+    caixa.hidden = false;
+    caixa.innerHTML = '';
+    const texto = el('p', '');
+    texto.textContent = this.evs[i].frase[1] || 'O que o programa vai ler?';
+    const f = el('form', 'palco-resposta');
+    const campo = el('input', '', '', { type: 'text', 'aria-label': `Resposta: ${texto.textContent}`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' });
+    const enviar = el('button', '', 'Responder', { type: 'submit' });
+    f.append(campo, enviar);
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      campo.disabled = enviar.disabled = true;
+      const de = this.trecho!.de;
+      void this.fonte.responder!(campo.value).then(
+        (fonte) => {
+          if (!fonte) return this.fechar();
+          this.fonte = fonte;
+          this.fecharPergunta();
+          (this.pecas.onde as HTMLInputElement).max = String(Math.max(0, fonte.total - 1));
+          // até aqui a execução é a mesma: a cena segue de onde parou
+          void this.abrirTrecho(de, () => {
+            this.t = this.inicio[Math.min(i, this.evs.length - 1)];
+            this.tocar(true);
+          });
+        },
+        () => (campo.disabled = enviar.disabled = false),
+      );
+    });
+    caixa.append(texto, f);
+    campo.focus({ preventScroll: true });
+  }
+
   private fecharPergunta() {
     if (this.pergunta === null) return;
     this.pergunta = null;
@@ -535,6 +581,7 @@ export class Palco {
         if (this.trecho && !this.trecho.acaba) void this.abrirTrecho(this.trecho.ate);
       }
     }
+    if (this.trecho?.pede && this.noFim && !this.corrida && this.pergunta === null) this.abrirResposta();
     if (this.perguntar && this.t > antes && this.pergunta === null && !(c && c.ritmo > 2 && c.depois)) {
       const { i } = this.onde();
       const em = this.inicio[i] + this.evs[i].dura * instanteDaPergunta(this.evs[i]);

@@ -91,9 +91,12 @@
 .palco-pergunta[hidden] { display: none; }
 .palco-pergunta p { margin: 0; font-size: var(--frase); font-weight: 550; letter-spacing: -0.02em; }
 .palco-opcoes { display: flex; gap: 10px; }
-.palco-opcoes button { min-width: 76px; height: 48px; padding: 0 20px; border-radius: 14px; border: 1.5px solid var(--tinta); background: var(--fundo); font-weight: 600; font-size: 18px; }
-.palco-opcoes button:hover:enabled { background: var(--tinta); color: var(--fundo); }
+.palco-opcoes button, .palco-resposta button { min-width: 76px; height: 48px; padding: 0 20px; border-radius: 14px; border: 1.5px solid var(--tinta); background: var(--fundo); font-weight: 600; font-size: 18px; }
+.palco-opcoes button:hover:enabled, .palco-resposta button:hover:enabled { background: var(--tinta); color: var(--fundo); }
 .palco-opcoes button:disabled { opacity: 0.45; cursor: default; }
+.palco-resposta { display: flex; gap: 10px; flex: 1; max-width: 460px; }
+.palco-resposta input { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--borda); background: var(--fundo); color: var(--tinta); font: 500 20px 'JetBrains Mono Variable', ui-monospace, monospace; }
+.palco-resposta input:focus-visible { border-color: var(--tinta); outline: none; }
 .palco .palco-opcoes .certa { opacity: 1; background: #15804f; border-color: #15804f; color: #fff; }
 .palco .palco-opcoes .errada { opacity: 1; text-decoration: line-through; }
 .palco-fala { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
@@ -118,14 +121,15 @@
   .palco-velocidade, .palco-topo .palco-texto:last-child { display: none; }
   .palco .palco-ciclo { display: block; min-width: 48px; color: var(--tinta); }
   .palco-pergunta { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; height: calc(var(--legenda) - var(--controles) - 28px); }
-  .palco-opcoes button { height: 44px; }
+  .palco-opcoes button, .palco-resposta button, .palco-resposta input { height: 44px; }
+  .palco-resposta { width: 100%; flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .palco, .palco-chave i::after { transition: none; }
 }
 
 /* um programa comprido: que trecho dele está na tela */
-.palco-trechos { position: absolute; inset: auto 0 calc(var(--controles) - var(--trechos)); height: var(--trechos); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 0 28px; }
+.palco-trechos { position: absolute; inset: auto 0 calc(var(--controles) - var(--trechos)); height: var(--trechos); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 14px; padding: 0 28px; }
 .palco-trechos[hidden] { display: none; }
 .palco-trechos .palco-texto { min-height: 36px; padding: 0 8px; font-size: 14px; }
 .palco-trechos .palco-texto:disabled { opacity: 0.4; cursor: default; }

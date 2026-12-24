@@ -129,6 +129,8 @@ export interface Rastro {
   comeca: boolean;
   acaba: boolean;
   erro?: { linha: number; mensagem: string } | null;
+  /** O programa parou para ler, e quem assiste pode responder. */
+  pede?: boolean;
   /** A gravação parou antes do fim do programa. */
   truncado?: boolean;
 }

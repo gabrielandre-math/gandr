@@ -124,3 +124,51 @@ fn a_biblioteca_nao_entra_na_cena() {
     assert!(viagem_cenas(10_000, 5).obter("passos").is_some());
     viagem_fechar();
 }
+
+/// Os números das estruturas não mudam de um pedido para o outro: sem isso, a
+/// cena de um programa comprido trocaria todas de lugar.
+#[test]
+fn as_estruturas_continuam_as_mesmas_entre_os_pedidos() {
+    let codigo = "var nomes = [\"a\", \"b\"];\nvar tabela = [[1, 2], [3, 4]];\n\
+        var vistos: inteiro[] = [];\npara i em 0..300 {\n    var par = (i, nomes[i % 2]);\n    \
+        vistos.adicionar(par.0);\n    tabela[i % 2][0] = i;\n}\n";
+    viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let ids = |j: &Json, k: usize| -> Vec<(String, usize)> {
+        let p = &lista(j, "passos")[k];
+        let g = lista(p, "globais");
+        let g = g.iter().filter_map(|v| {
+            let nome = v.obter("nome").and_then(Json::texto)?.to_string();
+            let r = v.obter("valor")?.obter("ref")?.numero()?;
+            Some((nome, r as usize))
+        });
+        g.collect()
+    };
+    let antes = ids(&viagem_cenas(0, 200), 199);
+    assert_eq!(antes.len(), 3);
+    for de in [200, 456, 712, 300] {
+        assert_eq!(ids(&viagem_cenas(de, 200), 0), antes, "no passo {de}");
+    }
+    viagem_fechar();
+}
+
+/// Numa recursão de milhares de chamadas, cada passo traz só o que mudou na pilha.
+#[test]
+fn a_pilha_vai_pela_diferenca() {
+    let codigo = "funcao desce(n: inteiro): inteiro {\n    retorna desce(n + 1) + 1;\n}\nescreva(desce(0));\n";
+    viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(3000, 200);
+    let passos = lista(&j, "passos");
+    assert_eq!(passos.len(), 200);
+    let mut fundo = lista(&passos[0], "quadros").len();
+    assert!(fundo > 2900, "{fundo}");
+    for p in &passos[1..] {
+        let mesmos = numero(p, "mesmos");
+        let novos = lista(p, "quadros").len();
+        assert!(
+            mesmos <= fundo && novos < 4,
+            "{mesmos} de {fundo}, e {novos} novos"
+        );
+        fundo = mesmos + novos;
+    }
+    viagem_fechar();
+}

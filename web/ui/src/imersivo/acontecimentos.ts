@@ -8,7 +8,7 @@ import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosComFim, pedaco, variaveisDe, variavel, type Conta, type Desenho, type Passo, type Rastro, type Valor } from './rastro';
 
-export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'erro' | 'fim';
+export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
 
 /** De onde sai um valor que voa para a conta. */
 export type Origem = { indice: string } | { casa: [number, number, number] } | { objeto: number } | { variavel: string } | { peca: string } | null;
@@ -118,19 +118,18 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   if (!ehRef(v)) return v.texto ?? 'nulo';
   const c = p.montao[String(v.ref)];
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
-  // um nó se chama pelo valor que guarda; os outros objetos, pela classe
-  const campo = filhosDe(p, v.ref).length ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo') : undefined;
+  // um nó se chama pelo valor que guarda; os outros objetos, pelo primeiro texto (o nome, quase sempre) ou pela classe
+  const campo = Object.values(c.campos).find((x) => (filhosDe(p, v.ref!).length ? !ehRef(x) && x.tipo !== 'nulo' : x.tipo === 'texto'));
   return campo ? campo.texto! : (c.classe ?? 'objeto');
 };
-/** O objeto que uma conta escreve como `<No #4>`. */
-const dito = (t: string, p: Passo) => {
-  const id = /^<.* #(\d+)>$/.exec(t)?.[1];
-  return id && p.montao[id] ? falar({ ref: Number(id) }, p) : t;
-};
+/** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
+const dito = (t: string) => t.replace(/^<([^#]*[^# ]) #\d+>$/, '$1');
+const ehObjeto = (t: string) => /^<.* #\d+>$/.test(t);
 /** Um valor dito por inteiro: `3`, `No 9`. */
 const falar = (v: Valor, p: Passo): string => {
   const classe = ehRef(v) ? p.montao[String(v.ref)]?.classe : undefined;
-  return classe ? `${classe} ${literal(v, p)}` : resumo(v, p.montao);
+  const quem = classe && literal(v, p);
+  return classe ? (quem === classe ? classe : `${classe} ${quem}`) : resumo(v, p.montao);
 };
 export const valorDoObjeto = (p: Passo, id: number) => literal({ ref: id }, p);
 
@@ -215,7 +214,11 @@ function contaDe(partes: Conta['partes'], p: Passo, pecas: Record<string, number
   const a = dividir(inteira.texto);
   const b = dividir(inteira.com || inteira.texto);
   if (!a || !b || a.op !== b.op) return null;
-  const valor = (com: string, texto: string) => partes.find((x) => x.texto === texto)?.valor ?? com;
+  const valor = (com: string, texto: string) => {
+    const v = partes.find((x) => x.texto === texto)?.valor ?? com;
+    // dois objetos se comparam pelo nome de quem os segura
+    return ehObjeto(v) ? texto : v;
+  };
   const [esq, dir] = [valor(b.esq, a.esq), valor(b.dir, a.dir)];
   if (esq.length + dir.length + inteira.valor.length > CABE) return null;
   return {
@@ -577,7 +580,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const c = b.contas.find((x) => x.fundo === d && x.passo !== a.passo);
         const saiu = andares[andares.length - 1];
         const doOutro = c?.partes.find((x) => new RegExp(`(^|[.])${saiu.funcao}\\(`).test(x.texto) && !dividir(x.texto))?.valor;
-        const v = (valor ?? doOutro) === undefined ? undefined : dito((valor ?? doOutro)!, a.montao[/#(\d+)>$/.exec(valor ?? doOutro!)?.[1] ?? ''] ? a : b);
+        const v = (valor ?? doOutro) === undefined ? undefined : dito((valor ?? doOutro)!);
         if (v !== undefined && d === A - 1) {
           const curto = cortar(v, 22);
           andares = [...andares.slice(0, -1), { ...saiu, texto: curto }];
@@ -711,13 +714,15 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const arvore = naArvore(b, deLa) || naArvore(b, indo);
         const obj = indo === null || !!b.montao[String(indo)]?.campos;
         const alvo = { variavel: x.nome, objeto: indo ?? undefined, pecas: indo === null ? [] : [`no:${indo}`] };
-        if (!obj) por(k, 'anda', em(k + 1), 900, [doLaco ? `${x.nome} pega o próximo: ${cortar(resumo(x.valor, b.montao), 40)}.` : `${x.nome} aponta para ${nomeDe(a, x.valor) ? `o mesmo que ${nomeDe(a, x.valor)}` : cortar(resumo(x.valor, b.montao), 40)}.`, ''], { alvo, usa });
+        const [nomeDela, nomeDele] = [deLa === null ? '' : literal({ ref: deLa }, b), indo === null ? '' : literal(x.valor, b)];
+        // `it` passa por um vetor de objetos: cada um é o próximo, e não um lugar de onde se sai
+        if (!obj || (doLaco && !arvore && indo !== null && deLa !== null)) por(k, 'anda', em(k + 1), 900, [doLaco ? `${x.nome} pega o próximo: ${cortar(resumo(x.valor, b.montao), 40)}.` : `${x.nome} aponta para ${nomeDe(a, x.valor) ? `o mesmo que ${nomeDe(a, x.valor)}` : cortar(resumo(x.valor, b.montao), 40)}.`, ''], { alvo, usa });
         else if (deLa === null) {
           const raiz = arvore && indo !== null && !Object.keys(b.montao).some((o) => filhosDe(b, Number(o)).includes(indo));
           const novo = indo !== null && !a.montao[String(indo)];
-          por(k, 'anda', em(k + 1), 900, [indo === null ? `${x.nome} começa em nulo.` : novo && saida[saida.length - 1]?.tipo === 'nasce' ? `${x.nome} guarda esse objeto.` : !velha && literal(x.valor, b) === b.montao[String(indo)]?.classe ? `${x.nome} é um objeto ${b.montao[String(indo)].classe}.` : `${x.nome} ${velha ? 'vai para' : 'começa no'} ${literal(x.valor, b)}${raiz ? ', no alto da árvore' : ''}.`, ''], { alvo });
+          por(k, 'anda', em(k + 1), 900, [indo === null ? `${x.nome} começa em nulo.` : novo && saida[saida.length - 1]?.tipo === 'nasce' ? `${x.nome} guarda esse objeto.` : !velha && nomeDele === b.montao[String(indo)]?.classe ? `${x.nome} é um objeto ${nomeDele}.` : !velha && !filhosDe(b, indo!).length ? `${x.nome} é ${falar(x.valor, b)}.` : `${x.nome} ${velha ? 'vai para' : 'começa no'} ${literal(x.valor, b)}${raiz ? ', no alto da árvore' : ''}.`, ''], { alvo });
         } else if (!arvore) {
-          por(k, 'anda', em(k + 1), 1000, [indo === null ? `${x.nome} vai para nulo: não tem mais ninguém.` : `${x.nome} sai do ${literal({ ref: deLa }, b)} e vai para o ${literal(x.valor, b)}.`, ''], { alvo, marco: 'descida' });
+          por(k, 'anda', em(k + 1), 1000, [indo === null ? `${x.nome} vai para nulo: não tem mais ninguém.` : nomeDela === nomeDele ? `${x.nome} agora é outro ${nomeDele}.` : `${x.nome} sai do ${literal({ ref: deLa }, b)} e vai para o ${literal(x.valor, b)}.`, ''], { alvo, marco: 'descida' });
         } else {
           const lado = filhosDe(b, deLa).indexOf(indo);
           const campos = Object.entries(b.montao[String(deLa)]?.campos || {}).filter(([, v]) => v.tipo === 'nulo' || ehRef(v));
@@ -757,13 +762,19 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   }
 
   const u = ps.length - 1;
-  if (r.acaba && r.erro) {
+  if (r.acaba && r.truncado) {
+    // um laço sem fim: o erro do limite não é de nenhuma linha que a cena mostrou
+    por(Math.max(0, u - 1), 'fim', em(u, { fim: true, saida: ps[u].saida }), 2400, [r.erro ? 'O programa não para sozinho. ' : 'A gravação para aqui, e o programa continuava. ', r.erro ? 'Confira o que faz o laço terminar.' : ''], { marco: 'fim', linha: 0, trecho: [0, 0] });
+  } else if (r.acaba && r.pede) {
+    const pergunta = r.saida.trimEnd().split('\n').pop()?.trim() ?? '';
+    por(u, 'pede', { ...em(u), saida: r.saida }, 900, ['O programa espera uma resposta. ', pergunta && !r.saida.endsWith('\n') ? cortar(pergunta, 70) : ''], { marco: 'fim' });
+  } else if (r.acaba && r.erro) {
     const linha = r.erro.linha || ps[u].linha;
     por(u, 'erro', { ...em(u), saida: r.saida }, 2400, [`O programa parou na linha ${linha}. `, `${maiuscula(cortar(r.erro.mensagem, 150))}.`], { marco: 'erro', linha, trecho: [0, 999] });
   } else if (r.acaba) {
     const um = (n: number, s: string, p: string) => (n ? [`${n.toLocaleString('pt-BR')} ${n === 1 ? s : p}`] : []);
     const contas = r.comeca ? [...um(contagem.compara, 'comparação', 'comparações'), ...um(contagem.troca, 'troca', 'trocas'), ...um(contagem.chama, 'chamada', 'chamadas')] : [];
-    por(Math.max(0, u - 1), 'fim', em(u, { fim: true, saida: r.saida }), 1800, [r.truncado ? 'A gravação para aqui, e o programa continuava. ' : `Fim do programa. `, contas.length ? `${contas.length === 1 && contas[0].startsWith('1 ') ? 'Foi' : 'Foram'} ${lista(contas)}.` : ''], { marco: 'fim', linha: 0, trecho: [0, 0] });
+    por(Math.max(0, u - 1), 'fim', em(u, { fim: true, saida: r.saida }), 1800, [`Fim do programa. `, contas.length ? `${contas.length === 1 && contas[0].startsWith('1 ') ? 'Foi' : 'Foram'} ${lista(contas)}.` : ''], { marco: 'fim', linha: 0, trecho: [0, 0] });
   }
   if (!saida.length) por(u, 'guarda', em(u), 1200, [ps[u].explicacao ? `${maiuscula(ps[u].explicacao)}.` : 'O programa está aqui.', '']);
   return saida;

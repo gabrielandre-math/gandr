@@ -11,13 +11,17 @@ export interface Trecho extends Rastro {
 export interface Fonte {
   /** Quantos passos a execução inteira deu. */
   total: number;
+  /** Como a execução acaba: com um erro, sem parar sozinha (a gravação é que parou) ou no fim do programa. */
+  acaba?: 'pede' | 'erro' | 'sem parar' | 'cortada' | 'fim';
   pedir(de: number): Promise<Trecho>;
+  /** Quando o programa espera um `leia`: a mesma execução com mais uma resposta. */
+  responder?(linha: string): Promise<Fonte | null>;
 }
 /** O que a gravação respondeu. */
 export interface Gravado {
   total: number;
   saida: string;
-  erro?: { linha: number; mensagem: string } | null;
+  erro?: { linha: number; mensagem: string; codigo?: string } | null;
   truncado?: boolean;
 }
 
@@ -27,10 +31,11 @@ const POR_TRECHO = 1200;
 /** Valores de vetor que um trecho guarda na memória da página. */
 const VALORES = 4_000_000;
 
-/** Um vetor grande vem inteiro só no primeiro passo do pedido; nos outros, vem o que mudou. */
+/** Um vetor grande e a pilha de chamadas vêm inteiros só no primeiro passo do pedido; nos outros, vem o que mudou. */
 function completar(passos: any[]): number {
   let valores = 0;
   passos.forEach((p, i) => {
+    if (p.mesmos) p.quadros = [...passos[i - 1].quadros.slice(0, p.mesmos), ...p.quadros];
     for (const id in p.montao) {
       const { muda, tamanho } = p.montao[id];
       if (muda) {
@@ -140,12 +145,26 @@ function usosDe(codigos: string[]): Record<string, string[]> {
   return m;
 }
 
+/** Onde a saída pula de linha porque alguém respondeu um `leia`: a pergunta e o que vem depois não ficam grudados. */
+function comRespostas(saida: string, onde: number[]): string {
+  let s = '';
+  let de = 0;
+  for (const k of onde) {
+    if (k >= saida.length) break;
+    if (k <= de || saida[k - 1] === '\n') continue;
+    s += `${saida.slice(de, k)}\n`;
+    de = k;
+  }
+  return de ? s + saida.slice(de) : saida;
+}
+
 /** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
-export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>): Fonte {
+export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>, responder?: (linha: string) => Promise<Fonte | null>): Fonte {
   const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const letras = letrasDe([codigo, ...Object.values(arquivos || {})]);
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
   const linhas = linhasDe({ codigo, arquivos });
+  const respondidos: number[] = [];
   const daLinha = new Map<string, string[]>();
   const nomesDaLinha = (p: Passo) => {
     const k = `${p.arquivo}:${p.linha}:${p.coluna}`;
@@ -157,6 +176,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
   };
   return {
     total: g.total,
+    responder,
+    acaba: g.erro?.codigo === 'E3030' && responder ? 'pede' : g.truncado ? (g.erro ? 'sem parar' : 'cortada') : g.erro ? 'erro' : 'fim',
     async pedir(inicio) {
       const passos: Passo[] = [];
       let resto: Conta[] = [];
@@ -169,6 +190,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
         const vieram: Passo[] = depois ? [...j.passos, depois] : j.passos;
         valores += completar(vieram);
         for (const p of vieram) {
+          const antes = passos[passos.length - 1];
+          if (antes?.daLinha?.includes('leia') && p.quadros.length <= antes.quadros.length && !respondidos.includes(p.saida.length)) respondidos.push(p.saida.length);
           if (p !== depois) {
             if (resto.length) p.contas = [...resto, ...p.contas];
             resto = [];
@@ -187,12 +210,16 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       }
       const todos = depois ? [...passos, depois] : passos;
       escolherFormas(todos, doAluno);
-      for (const p of todos) cobrirInternos(p, doAluno);
+      respondidos.sort((a, b) => a - b);
+      for (const p of todos) {
+        cobrirInternos(p, doAluno);
+        if (respondidos.length) p.saida = comRespostas(p.saida, respondidos);
+      }
       const acaba = de >= g.total;
       // o último passo de um trecho é também o primeiro do outro: a linha dele termina lá
       const ultimo = passos[passos.length - 1];
       const ate = !acaba && passos.length > 1 && ultimo ? ultimo.passo : de;
-      return { codigo, arquivos, saida: g.saida, passos, depois, fim: resto, comeca: inicio === 0, acaba, erro: acaba ? g.erro : null, truncado: g.truncado, de: inicio, ate };
+      return { codigo, arquivos, saida: comRespostas(g.saida, respondidos), passos, depois, fim: resto, comeca: inicio === 0, acaba, erro: acaba ? g.erro : null, pede: acaba && !!responder && g.erro?.codigo === 'E3030', truncado: g.truncado, de: inicio, ate };
     },
   };
 }
