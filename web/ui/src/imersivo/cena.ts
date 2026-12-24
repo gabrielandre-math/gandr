@@ -42,6 +42,8 @@ export interface Opcoes {
   origens?: [number, number][];
   /** Sem deslocamentos: as coisas aparecem no lugar. */
   parado?: boolean;
+  /** A página escreve a linha e a frase no lugar dela. */
+  semLegenda?: boolean;
 }
 
 const F = 1150;
@@ -657,8 +659,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     tracos.push({ o: 'eli', x: p.x, y: p.y, rx: r * estica, ry: r / estica, g: Math.atan2(dy, dx), c: tema.verde, a: ev.tipo === 'fim' ? 1 - u / 0.4 : 1 });
   }
 
-  legenda(ev, u, quando, linhaDoCodigo, o, tracos);
-  if (arranjo.trilha) trilhaDeChamadas(ev, v, o, tracos);
+  if (!o.semLegenda) legenda(ev, u, quando, linhaDoCodigo, o, tracos);
+  if (arranjo.trilha && !o.semLegenda) trilhaDeChamadas(ev, v, o, tracos);
   return tracos;
 }
 

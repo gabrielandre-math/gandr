@@ -1,0 +1,17 @@
+#nivel estruturas
+importar { Pilha } de estruturas;
+
+var expressao = "([])";
+var pilha = novo Pilha<caractere>();
+var certo = verdadeiro;
+
+para cada letra em expressao {
+    se letra == `(` ou letra == `[` {
+        pilha.empilhar(letra);
+    } senao {
+        var topo = pilha.desempilhar();
+        se letra == `)` e topo != `(` { certo = falso; }
+        se letra == `]` e topo != `[` { certo = falso; }
+    }
+}
+escreva("Fecha certo?", certo e pilha.vazio());
