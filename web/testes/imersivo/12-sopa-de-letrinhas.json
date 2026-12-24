@@ -1,0 +1,10 @@
+{
+  "titulo": "Conta as letras de uma frase",
+  "entrada": "",
+  "saida": "{`t`: 4, `o`: 2, `m`: 2, `a`: 4, `e`: 1, `c`: 1, `b`: 1}\na letra t apareceu 4 vezes\n",
+  "erro": null,
+  "finais": {
+    "campea": "t",
+    "recorde": "4"
+  }
+}

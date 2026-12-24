@@ -1,0 +1,45 @@
+// vagoes engatados um no outro: poe um no meio e tira outro
+classe Vagao {
+    carga: texto;
+    engate: Vagao? = nulo;
+    construtor(carga: texto) {
+        isto.carga = carga;
+    }
+}
+
+funcao engatarDepois(locomotiva: Vagao, de: texto, nova: texto) {
+    var v: Vagao? = locomotiva;
+    enquanto var aqui = v {
+        se aqui.carga == de {
+            var extra = novo Vagao(nova);
+            extra.engate = aqui.engate;
+            aqui.engate = extra;
+            retorna;
+        }
+        v = aqui.engate;
+    }
+}
+funcao soltar(locomotiva: Vagao, qual: texto) {
+    var atras = locomotiva;
+    enquanto var aqui = atras.engate {
+        se aqui.carga == qual {
+            atras.engate = aqui.engate;
+            retorna;
+        }
+        atras = aqui;
+    }
+}
+
+var trem = novo Vagao("motor");
+engatarDepois(trem, "motor", "soja");
+engatarDepois(trem, "soja", "ferro");
+engatarDepois(trem, "soja", "milho");
+soltar(trem, "ferro");
+engatarDepois(trem, "milho", "carvao");
+var desfile = "";
+var olho: Vagao? = trem;
+enquanto var este = olho {
+    desfile += "[" + este.carga + "]";
+    olho = este.engate;
+}
+escreva(desfile);

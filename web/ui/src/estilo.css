@@ -7029,9 +7029,12 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   /* a mesma seta dos outros desenhos: haste fina e ponta cheia */
   clip-path: polygon(42% 0, 58% 0, 58% 36%, 100% 36%, 50% 100%, 0 36%, 42% 36%);
 }
+.grade-matriz .grade-nome:not(.da-linha) {
+  padding-bottom: 19px;
+}
 .grade-nome.da-linha {
   height: auto;
-  padding: 0 12px 0 0;
+  padding: 0 16px 0 0;
   text-align: right;
 }
 .grade-nome.da-linha:not(:empty)::after {
@@ -7455,7 +7458,7 @@ div.variaveis {
   stroke: var(--d-verde);
   stroke-width: 2.2;
 }
-.estrutura-imagem .desenho-svg .d-livre + .d-valor {
+.estrutura-imagem .desenho-svg .d-livre:not(.d-escrita, .d-nova, .d-mudou) + .d-valor {
   font-weight: 450;
   fill: var(--texto-3);
 }
@@ -8650,6 +8653,10 @@ button.ir-teste:hover {
   .topo-telefone .bt:not(.bt-icone) {
     padding: 0 14px;
   }
+  /* a marca curta: o nome do projeto precisa do lugar */
+  .topo-telefone .logo-resto {
+    display: none;
+  }
   .topo-telefone .seletor-projeto {
     flex: 1;
     min-height: 42px;
@@ -8870,19 +8877,26 @@ button.ir-teste:hover {
   --bt-borda: var(--erro);
 }
 
-/* computador: Executar e Passo a passo num grupo só */
+/* computador: Executar, Passo a passo e Assistir num grupo só */
 .topo-meio {
   gap: 0;
 }
 .topo-meio .bt-rodar.bt-primario {
   border-radius: 10px 0 0 4px;
 }
-.topo-meio #btPasso {
-  border-radius: 0 10px 10px 0;
+.topo-meio #btPasso,
+.topo-meio #btAssistir {
   border-left: 0;
+}
+.topo-meio #btPasso {
+  border-radius: 0;
+}
+.topo-meio #btAssistir {
+  border-radius: 0 10px 10px 0;
   margin-right: 6px;
 }
-.topo-meio #btPasso:hover:not(:disabled) {
+.topo-meio #btPasso:hover:not(:disabled),
+.topo-meio #btAssistir:hover:not(:disabled) {
   transform: none;
 }
 

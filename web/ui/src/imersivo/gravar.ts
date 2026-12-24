@@ -1,0 +1,113 @@
+// De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
+// poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
+// passo de fora.
+import type { Conta, Passo, Rastro } from './rastro';
+
+export interface Trecho extends Rastro {
+  /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
+  de: number;
+  ate: number;
+}
+export interface Fonte {
+  /** Quantos passos a execução inteira deu. */
+  total: number;
+  pedir(de: number): Promise<Trecho>;
+}
+/** O que a gravação respondeu. */
+export interface Gravado {
+  total: number;
+  saida: string;
+  erro?: { linha: number; mensagem: string } | null;
+  truncado?: boolean;
+}
+
+const POR_PEDIDO = 256;
+/** Passos do aluno num trecho: uns bons minutos de cena. */
+const POR_TRECHO = 1200;
+/** Valores de vetor que um trecho guarda na memória da página. */
+const VALORES = 4_000_000;
+
+/** Um vetor grande vem inteiro só no primeiro passo do pedido; nos outros, vem o que mudou. */
+function completar(passos: any[]): number {
+  let valores = 0;
+  passos.forEach((p, i) => {
+    for (const id in p.montao) {
+      const { muda, tamanho } = p.montao[id];
+      if (muda) {
+        const velho = passos[i - 1].montao[id];
+        if (!muda.length && velho.itens.length === tamanho) {
+          p.montao[id] = velho;
+          continue;
+        }
+        const itens = velho.itens.slice(0, tamanho);
+        for (const [k, v] of muda) itens[k] = v;
+        p.montao[id] = { tipo: 'vetor', itens };
+      }
+      valores += p.montao[id].itens?.length ?? 1;
+    }
+  });
+  return valores;
+}
+
+/** Os nós que uma estrutura da biblioteca guarda por dentro já aparecem no desenho dela. */
+function cobrirInternos(p: Passo, doAluno: Set<string>) {
+  const internos = new Set<number>();
+  const fila = (p.cobertas || []).slice();
+  for (const id of fila)
+    for (const v of Object.values(p.montao[String(id)]?.campos || {})) {
+      const o = v.ref === undefined || v.ref === null ? undefined : p.montao[String(v.ref)];
+      if (!o?.campos || doAluno.has(o.classe || '') || internos.has(v.ref!) || p.cobertas!.includes(v.ref!)) continue;
+      internos.add(v.ref!);
+      fila.push(v.ref!);
+    }
+  if (internos.size) [p.cobertas, p.internos] = [[...p.cobertas!, ...internos], internos];
+}
+
+/** `palavra[i]` no código: o texto `palavra` aparece aberto em letras, com o `i` embaixo. */
+function letrasDe(codigos: string[]): Record<string, string[]> {
+  const m: Record<string, string[]> = Object.create(null);
+  for (const t of codigos)
+    for (const [, nome, indice] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]/gu)) {
+      const xs = (m[nome] ||= []);
+      const so = /^\s*([\p{L}_][\p{L}\d_]*)\s*$/u.exec(indice)?.[1];
+      if (so && !xs.includes(so)) xs.push(so);
+    }
+  return m;
+}
+
+/** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
+export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>): Fonte {
+  const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
+  const letras = letrasDe([codigo, ...Object.values(arquivos || {})]);
+  return {
+    total: g.total,
+    async pedir(inicio) {
+      const passos: Passo[] = [];
+      let resto: Conta[] = [];
+      let de = inicio;
+      let valores = 0;
+      while (de < g.total && passos.length < POR_TRECHO && valores < VALORES) {
+        const j = await pedir(de, POR_PEDIDO);
+        valores += completar(j.passos);
+        for (const p of j.passos as Passo[]) {
+          if (resto.length) p.contas = [...resto, ...p.contas];
+          resto = [];
+          cobrirInternos(p, doAluno);
+          p.letras = letras;
+          // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
+          for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
+          passos.push(p);
+        }
+        resto.push(...(j.resto || []), ...(j.fim || []));
+        // muitos passos seguidos dentro da biblioteca: o trecho anda, mesmo sem cena
+        if (j.ate <= de) break;
+        de = j.ate;
+      }
+      const acaba = de >= g.total;
+      // o último passo de um trecho é também o primeiro do outro: a linha dele termina lá
+      const ultimo = passos[passos.length - 1];
+      const ate = !acaba && passos.length > 1 && ultimo ? ultimo.passo : de;
+      return { codigo, arquivos, saida: g.saida, passos, fim: resto, comeca: inicio === 0, acaba, erro: acaba ? g.erro : null, truncado: g.truncado, de: inicio, ate };
+    },
+  };
+}

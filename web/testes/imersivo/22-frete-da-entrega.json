@@ -1,0 +1,10 @@
+{
+  "titulo": "Cada veiculo cobra o frete do seu jeito",
+  "entrada": "",
+  "saida": "MOT-1: 17 reais\nCAM-7: 240 reais\nMOT-2: 13 reais\nentrou no dia: 270\n",
+  "erro": null,
+  "finais": {
+    "caixinha": "270",
+    "distancias": "[12, 40, 8]"
+  }
+}

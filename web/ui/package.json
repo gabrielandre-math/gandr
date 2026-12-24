@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --mode painel",
+    "build": "tsc --noEmit && vite build && vite build --mode painel && vite build --mode imersivo",
     "tipos": "tsc --noEmit"
   },
   "dependencies": {

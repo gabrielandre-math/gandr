@@ -1,0 +1,10 @@
+{
+  "titulo": "Espalha a fofoca pelo predio em camadas",
+  "entrada": "",
+  "saida": "ordem da fofoca: [\"porteiro\", \"sindica\", \"zelador\", \"ap12\", \"ap31\", \"ap44\"]\nporteiro soube no dia 0\nsindica soube no dia 1\nzelador soube no dia 1\nap12 soube no dia 2\nap31 soube no dia 2\nap44 soube no dia 3\n",
+  "erro": null,
+  "finais": {
+    "chegada": "[\"porteiro\", \"sindica\", \"zelador\", \"ap12\", \"ap31\", \"ap44\"]",
+    "naFila": "[]"
+  }
+}

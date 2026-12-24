@@ -1,0 +1,11 @@
+{
+  "titulo": "Risca multiplos e acha os primos",
+  "entrada": "",
+  "saida": "nao foram riscados: [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]\nsao 10 numeros\n",
+  "erro": null,
+  "finais": {
+    "teimosos": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]",
+    "passo2": "6",
+    "ate2": "30"
+  }
+}

@@ -403,6 +403,8 @@ export interface Confirmacao {
 export interface Estado {
   /** No telefone: o que ocupa a tela, o código ou o painel aberto. */
   visao: 'codigo' | 'painel';
+  /** O modo que mostra o algoritmo acontecendo, em tela cheia, está aberto. */
+  assistindo: boolean;
   /** O cursor está no código (no telefone, o teclado está aberto). */
   noCodigo: boolean;
   carga: 'carregando' | 'pronto' | 'falhou';
@@ -570,6 +572,7 @@ function lerObservar(): string[] {
 export const useEstado = create<Estado>(() => ({
   baixado: null,
   visao: 'codigo',
+  assistindo: false,
   noCodigo: false,
   carga: 'carregando',
   erroCarga: '',
