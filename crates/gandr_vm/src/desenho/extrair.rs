@@ -389,9 +389,40 @@ impl<'a> Ctx<'a> {
     }
 
     fn itens(&self, v: Option<&Visto>, indices: bool) -> Vec<Elemento> {
-        match v.and_then(|v| self.caixa(v)) {
+        let mut itens = match v.and_then(|v| self.caixa(v)) {
             Some(Caixa::Vetor(xs)) | Some(Caixa::Tupla(xs)) => self.itens_de(xs, indices),
             _ => Vec::new(),
+        };
+        if let Some(Visto::Ref(id)) = v {
+            self.vestir(*id, &mut itens);
+        }
+        itens
+    }
+
+    /// Põe nos itens do vetor `id` o que o passo fez com cada casa e as
+    /// variáveis que dizem uma posição dele.
+    pub(super) fn vestir(&self, id: u64, itens: &mut [Elemento]) {
+        let Some(u) = self.usos else { return };
+        if let Some(m) = u.casas.get(&id) {
+            for (casas, uso) in [
+                (&m.passadas, Usado::Passada),
+                (&m.lidas, Usado::Lida),
+                (&m.escritas, Usado::Escrita),
+            ] {
+                for &i in casas {
+                    if let Some(e) = itens.get_mut(i).filter(|e| !e.resto) {
+                        e.uso = e.uso.max(uso);
+                    }
+                }
+            }
+        }
+        for a in u.apontados.iter().filter(|a| a.estrutura == id) {
+            let i = usize::try_from(a.valor).ok();
+            if let Some(e) = i.and_then(|i| itens.get_mut(i)).filter(|e| !e.resto) {
+                if !e.nomes.contains(&a.nome) {
+                    e.nomes.push(a.nome.clone());
+                }
+            }
         }
     }
 
