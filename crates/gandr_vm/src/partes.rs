@@ -23,9 +23,50 @@ pub struct Partes {
     /// Posição da última instrução da linha, no quadro dela.
     ultima: Cell<usize>,
     valores: RefCell<Vec<(Span, String)>>,
+    /// As linhas em andamento, uma por quadro, quando a conta é de todos os
+    /// passos ([`Partes::passo`]).
+    abertas: RefCell<Vec<Aberta>>,
+}
+
+/// Uma linha que ainda não terminou, ou que acabou de terminar.
+#[derive(Debug, Clone)]
+pub struct Aberta {
+    /// O passo que começou a linha.
+    pub passo: usize,
+    /// Fundo da pilha de chamadas da linha.
+    pub quadro: usize,
+    pub valores: Vec<(Span, String)>,
+    ultima: usize,
+    /// Só anota valores curtos: a linha começou antes do pedaço pedido.
+    simples: bool,
 }
 
 impl Partes {
+    /// Um passo começa no quadro `quadro`: devolve as linhas que terminaram
+    /// com ele, da mais de dentro para a mais de fora, e começa a dele.
+    pub fn passo(&self, passo: usize, quadro: usize, simples: bool) -> Vec<Aberta> {
+        let mut abertas = self.abertas.borrow_mut();
+        let mut prontas = Vec::new();
+        while abertas.last().is_some_and(|a| a.quadro >= quadro) {
+            prontas.extend(abertas.pop());
+        }
+        abertas.push(Aberta {
+            passo,
+            quadro,
+            valores: Vec::new(),
+            ultima: usize::MAX,
+            simples,
+        });
+        prontas
+    }
+
+    /// As linhas que o fim do programa terminou.
+    pub fn fim(&self) -> Vec<Aberta> {
+        let mut a = std::mem::take(&mut *self.abertas.borrow_mut());
+        a.reverse();
+        a
+    }
+
     /// Começa a anotar a instrução do programa que vai rodar no quadro `quadro`.
     pub fn comecar(&self, quadro: usize) {
         self.quadro.set(quadro);
@@ -44,6 +85,11 @@ impl Partes {
         if self.quadro.get() == quadro && self.ultima.get() == usize::MAX {
             self.ultima.set(ip);
         }
+        if let Some(a) = self.abertas.borrow_mut().last_mut() {
+            if a.quadro == quadro && a.ultima == usize::MAX {
+                a.ultima = ip;
+            }
+        }
     }
 
     /// A instrução `ip` do quadro `quadro` vai começar. Se a anterior do mesmo
@@ -56,6 +102,20 @@ impl Partes {
         topo: Option<&Valor>,
         nativas: &[&str],
     ) {
+        if let Some(a) = self
+            .abertas
+            .borrow_mut()
+            .iter_mut()
+            .rev()
+            .find(|a| a.quadro == quadro)
+        {
+            let anterior = std::mem::replace(&mut a.ultima, ip);
+            if anterior.wrapping_add(1) == ip && deixa_valor(&proto.codigo[anterior]) {
+                if let Some(v) = topo.filter(|v| !a.simples || simples(v)) {
+                    a.valores.push((proto.spans[anterior], mostrar(v, nativas)));
+                }
+            }
+        }
         if self.quadro.get() != quadro {
             return;
         }
@@ -64,11 +124,30 @@ impl Partes {
             return;
         }
         let Some(v) = topo else { return };
-        let mut t = v.exibir_literal(nativas);
-        if t.chars().count() > MAIOR_VALOR {
-            t = t.chars().take(MAIOR_VALOR - 3).collect::<String>() + "...";
-        }
-        self.valores.borrow_mut().push((proto.spans[anterior], t));
+        self.valores
+            .borrow_mut()
+            .push((proto.spans[anterior], mostrar(v, nativas)));
+    }
+}
+
+fn mostrar(v: &Valor, nativas: &[&str]) -> String {
+    let t = v.exibir_literal(nativas);
+    if t.chars().count() > MAIOR_VALOR {
+        return t.chars().take(MAIOR_VALOR - 3).collect::<String>() + "...";
+    }
+    t
+}
+
+/// Um valor que se mostra num instante, qualquer que seja o programa.
+fn simples(v: &Valor) -> bool {
+    match v {
+        Valor::Texto(t) => t.len() <= MAIOR_VALOR,
+        Valor::Inteiro(_)
+        | Valor::Real(_)
+        | Valor::Logico(_)
+        | Valor::Caractere(_)
+        | Valor::Nulo => true,
+        _ => false,
     }
 }
 
