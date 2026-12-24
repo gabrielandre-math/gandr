@@ -269,6 +269,14 @@ export async function conta<T>(metodo: 'GET' | 'POST', rota: string, corpo?: unk
   const cabecalhos: Record<string, string> = {};
   if (metodo === 'POST') {
     cabecalhos['Content-Type'] = 'application/json';
+    // numa página que ainda não pediu `eu` (o painel, por exemplo), busca o token antes
+    if (!csrf && rota !== 'entrar' && !rota.startsWith('senha/') && rota !== 'turma/criar-conta' && rota !== 'convite/aceitar')
+      await fetch('/conta/api/eu', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (j && typeof j.csrf === 'string') csrf = j.csrf;
+        })
+        .catch(() => {});
     if (csrf) cabecalhos['X-Gandr-Csrf'] = csrf;
   }
   let r: Response;
