@@ -12,6 +12,7 @@
 //! certo mesmo com acentos e emojis.
 
 pub mod abi;
+pub mod cenas_web;
 pub mod complexidade_web;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod despachar;
@@ -34,6 +35,7 @@ use gandr_sintaxe::ast::{InstrK, MembroK, Programa};
 use gandr_sintaxe::token::{ParteTexto, Tk};
 use gandr_vm::Captura;
 
+pub use cenas_web::viagem_cenas;
 pub use complexidade_web::{complexidade_funcoes, complexidade_medir};
 #[cfg(not(target_arch = "wasm32"))]
 pub use despachar::despachar;
@@ -682,6 +684,8 @@ pub fn versao() -> &'static str {
 
 #[cfg(test)]
 mod testes;
+#[cfg(test)]
+mod testes_cenas;
 #[cfg(test)]
 mod testes_desenhos;
 #[cfg(test)]

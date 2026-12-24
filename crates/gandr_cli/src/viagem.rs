@@ -27,7 +27,7 @@ use crate::rastreio::{
 use crate::usos::Acompanha;
 use crate::{nova_vm, Projeto};
 use gandr_vm::diario::{Diario, Registrado};
-use gandr_vm::partes::Partes;
+use gandr_vm::partes::{Aberta, Partes};
 
 /// Um passo da execução, sem a memória.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,6 +181,18 @@ pub struct Conta {
     pub partes: Vec<Parte>,
 }
 
+/// Uma conta de [`Viagem::contas_entre`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContaFeita {
+    /// O passo em que ela ficou pronta.
+    pub passo: usize,
+    /// O passo que começou a linha.
+    pub comecou: usize,
+    /// Em que altura da pilha de chamadas está a linha (1: programa principal).
+    pub fundo: usize,
+    pub conta: Conta,
+}
+
 /// Os valores que a máquina deixou no caminho entre o passo `de` e o `ate`,
 /// no quadro do passo `de`.
 fn valores_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<(Span, String)> {
@@ -220,6 +232,72 @@ fn valores_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<(Spa
     let _ = crate::executar_projeto(&mut vm, p);
     vm.observador = None;
     partes.valores()
+}
+
+/// Uma linha que terminou: o passo que a começou, o que ficou pronto com o
+/// fim dela, o fundo da pilha e os valores anotados.
+struct Terminada {
+    linha: Aberta,
+    em: usize,
+}
+
+/// As linhas que terminaram entre os passos `de` e `ate` (o fim do programa
+/// conta como o passo depois do último), numa reexecução só.
+fn terminadas_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<Terminada> {
+    struct Todas {
+        k: usize,
+        de: usize,
+        ate: usize,
+        partes: Rc<Partes>,
+        prontas: Rc<RefCell<Vec<Terminada>>>,
+        chegou: Rc<Cell<bool>>,
+        alteracoes: Vec<(usize, Alteracao)>,
+    }
+    impl Observador for Todas {
+        fn alteracoes(&mut self) -> Vec<Alteracao> {
+            alteracoes_do_passo(&self.alteracoes, self.k)
+        }
+        fn passo(&mut self, vm: &Vm, _: Span) -> Controle {
+            let em = self.k;
+            self.k += 1;
+            // a linha do passo anterior a `de` termina com ele
+            let simples = em + 1 < self.de;
+            let prontas = self.partes.passo(em, vm.profundidade(), simples);
+            if em >= self.de {
+                let prontas = prontas.into_iter().map(|linha| Terminada { linha, em });
+                self.prontas.borrow_mut().extend(prontas);
+            }
+            if em >= self.ate {
+                self.chegou.set(true);
+                return Controle::Parar;
+            }
+            Controle::Continuar
+        }
+    }
+    let partes = Rc::new(Partes::default());
+    let chegou = Rc::new(Cell::new(false));
+    let prontas = Rc::new(RefCell::new(Vec::new()));
+    let mut vm = r.maquina(p, Rc::new(RefCell::new(String::new())));
+    vm.partes = Some(partes.clone());
+    vm.modo_referencia = true;
+    vm.observador = Some(Box::new(Todas {
+        k: 0,
+        de,
+        ate,
+        partes: partes.clone(),
+        prontas: prontas.clone(),
+        chegou: chegou.clone(),
+        alteracoes: r.alteracoes.clone(),
+    }));
+    let _ = crate::executar_projeto(&mut vm, p);
+    vm.observador = None;
+    let mut v = prontas.take();
+    // o programa acabou antes de `ate`: o fim terminou o que estava aberto
+    if !chegou.get() {
+        let fim = partes.fim().into_iter();
+        v.extend(fim.map(|linha| Terminada { linha, em: ate }));
+    }
+    v
 }
 
 /// O passo que fez a chamada de onde o programa acabou de voltar no passo `k`
@@ -548,6 +626,31 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
             .into_iter()
             .filter(|j| !b.contem(self.marcos[*j].trecho))
             .filter_map(|j| self.conta_do_passo(j, k))
+            .collect()
+    }
+
+    /// As contas das linhas do aluno que terminaram em cada passo de `de` a
+    /// `ate`, da mais de dentro para a mais de fora: a da linha anterior e,
+    /// quando uma função voltou, a de cada linha que esperava por ela. O fim
+    /// do programa é o passo depois do último. Uma reexecução só, para a cena
+    /// que mostra a execução inteira.
+    pub fn contas_entre(&self, b: &Biblioteca, de: usize, ate: usize) -> Vec<ContaFeita> {
+        let ate = ate.min(self.marcos.len());
+        terminadas_entre(&self.projeto, &self.reexecucao, de, ate)
+            .into_iter()
+            .filter_map(|t| {
+                let trecho = self.marcos.get(t.linha.passo)?.trecho;
+                if b.contem(trecho) {
+                    return None;
+                }
+                let partes = crate::partes::montar(&self.projeto, trecho, &t.linha.valores);
+                (!partes.is_empty()).then_some(ContaFeita {
+                    passo: t.em,
+                    comecou: t.linha.passo,
+                    fundo: t.linha.quadro,
+                    conta: Conta { trecho, partes },
+                })
+            })
             .collect()
     }
 
