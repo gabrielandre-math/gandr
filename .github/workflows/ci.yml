@@ -151,6 +151,7 @@ jobs:
           node web/testes/navegador.mjs
           node web/testes/offline.mjs
           node web/testes/telefone.mjs
+          node web/testes/estruturas.mjs
       - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
         run: |
           cargo build -p gandr_ponte

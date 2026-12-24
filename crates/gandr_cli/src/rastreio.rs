@@ -228,7 +228,7 @@ fn texto_de(v: &Visto, montao: &HashMap<u64, &Caixa>, nivel: usize) -> String {
 }
 
 fn montao_de(r: &Retrato) -> HashMap<u64, &Caixa> {
-    r.montao.iter().map(|(id, c)| (*id, c)).collect()
+    r.montao.iter().map(|(id, c)| (*id, &**c)).collect()
 }
 
 /// Um instante da execução, para a explicação: o retrato, o trecho que ia
@@ -377,8 +377,72 @@ fn biblioteca_do_modulo(p: &Projeto, m: usize) -> Option<String> {
     )
 }
 
-/// O retrato em JSON (o formato que o painel de memória lê).
-pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
+/// Uma caixa do montão em JSON.
+fn caixa_json(c: &Caixa) -> Json {
+    let lista = |xs: &[Visto]| Json::Lista(xs.iter().map(visto_json).collect());
+    match c {
+        Caixa::Vetor(xs) => Json::objeto().com("tipo", "vetor").com("itens", lista(xs)),
+        Caixa::Tupla(xs) => Json::objeto().com("tipo", "tupla").com("itens", lista(xs)),
+        Caixa::Conjunto(xs) => Json::objeto()
+            .com("tipo", "conjunto")
+            .com("itens", lista(xs)),
+        Caixa::Dicionario(xs) => Json::objeto().com("tipo", "dicionario").com(
+            "entradas",
+            Json::Lista(
+                xs.iter()
+                    .map(|(k, v)| Json::Lista(vec![visto_json(k), visto_json(v)]))
+                    .collect(),
+            ),
+        ),
+        Caixa::Objeto { classe, campos } => {
+            let mut cs = Json::objeto();
+            for (n, v) in campos {
+                cs.inserir(n, visto_json(v));
+            }
+            Json::objeto()
+                .com("tipo", &**classe)
+                .com("classe", &**classe)
+                .com("campos", cs)
+        }
+        Caixa::Funcao(n) => Json::objeto().com("tipo", "funcao").com("nome", &**n),
+    }
+}
+
+/// Vetores deste tamanho para cima vão pela diferença de um passo ao outro.
+const VETOR_GRANDE: usize = 64;
+
+/// Um vetor grande que pouco mudou desde o passo anterior:
+/// `{"tipo": "vetor", "tamanho": n, "muda": [[posição, valor]...]}`. Sem isso,
+/// um vetor de 50 mil posições iria inteiro em cada passo.
+fn diferenca_json(antes: &Rc<Caixa>, agora: &Rc<Caixa>) -> Option<Json> {
+    let (Caixa::Vetor(a), Caixa::Vetor(b)) = (&**antes, &**agora) else {
+        return None;
+    };
+    if b.len() < VETOR_GRANDE || a.len() < VETOR_GRANDE {
+        return None;
+    }
+    let mut muda = Vec::new();
+    if !Rc::ptr_eq(antes, agora) {
+        for (i, x) in b.iter().enumerate() {
+            if a.get(i) != Some(x) {
+                if muda.len() > b.len() / 4 {
+                    return None;
+                }
+                muda.push(Json::Lista(vec![Json::from(i), visto_json(x)]));
+            }
+        }
+    }
+    Some(
+        Json::objeto()
+            .com("tipo", "vetor")
+            .com("tamanho", b.len())
+            .com("muda", Json::Lista(muda)),
+    )
+}
+
+/// O retrato em JSON (o formato que o painel de memória lê). Com o retrato do
+/// passo de antes, os vetores grandes vão pela diferença.
+pub fn retrato_json(p: &Projeto, r: &Retrato, antes: Option<&Retrato>) -> (Json, Json, Json) {
     let quadros = Json::Lista(
         r.quadros
             .iter()
@@ -405,33 +469,13 @@ pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
     let globais = variaveis_json(&r.globais);
     let mut montao = Json::objeto();
     for (id, c) in &r.montao {
-        let lista = |xs: &[Visto]| Json::Lista(xs.iter().map(visto_json).collect());
-        let caixa = match c {
-            Caixa::Vetor(xs) => Json::objeto().com("tipo", "vetor").com("itens", lista(xs)),
-            Caixa::Tupla(xs) => Json::objeto().com("tipo", "tupla").com("itens", lista(xs)),
-            Caixa::Conjunto(xs) => Json::objeto()
-                .com("tipo", "conjunto")
-                .com("itens", lista(xs)),
-            Caixa::Dicionario(xs) => Json::objeto().com("tipo", "dicionario").com(
-                "entradas",
-                Json::Lista(
-                    xs.iter()
-                        .map(|(k, v)| Json::Lista(vec![visto_json(k), visto_json(v)]))
-                        .collect(),
-                ),
-            ),
-            Caixa::Objeto { classe, campos } => {
-                let mut cs = Json::objeto();
-                for (n, v) in campos {
-                    cs.inserir(n, visto_json(v));
-                }
-                Json::objeto()
-                    .com("tipo", &**classe)
-                    .com("classe", &**classe)
-                    .com("campos", cs)
-            }
-            Caixa::Funcao(n) => Json::objeto().com("tipo", "funcao").com("nome", &**n),
-        };
+        let velha = antes.and_then(|a| {
+            let i = a.montao.binary_search_by_key(id, |(x, _)| *x).ok()?;
+            Some(&a.montao[i].1)
+        });
+        let caixa = velha
+            .and_then(|v| diferenca_json(v, c))
+            .unwrap_or_else(|| caixa_json(c));
         montao.inserir(&id.to_string(), caixa);
     }
     (quadros, globais, montao)
@@ -439,9 +483,17 @@ pub fn retrato_json(p: &Projeto, r: &Retrato) -> (Json, Json, Json) {
 
 /// Um passo no formato do painel de memória: onde está, a explicação, a
 /// saída até ali e a memória.
-pub fn passo_json(p: &Projeto, trecho: Span, saida: &str, explicacao: String, r: &Retrato) -> Json {
+/// `antes` é o retrato do passo anterior da mesma resposta (veja [`retrato_json`]).
+pub fn passo_json(
+    p: &Projeto,
+    trecho: Span,
+    saida: &str,
+    explicacao: String,
+    r: &Retrato,
+    antes: Option<&Retrato>,
+) -> Json {
     let (m, linha, coluna) = localizar(p, trecho);
-    let (quadros, globais, montao) = retrato_json(p, r);
+    let (quadros, globais, montao) = retrato_json(p, r, antes);
     let mut j = Json::objeto()
         .com("linha", linha)
         .com("coluna", coluna)
@@ -453,10 +505,6 @@ pub fn passo_json(p: &Projeto, trecho: Span, saida: &str, explicacao: String, r:
         .com("montao", montao);
     if let Some(b) = biblioteca_do_modulo(p, m) {
         j.inserir("biblioteca", b);
-    }
-    // Estruturas marcadas com `@visualizar`, já desenhadas.
-    if let Some(ds) = crate::desenhos::desenhos_json(r) {
-        j.inserir("desenhos", ds);
     }
     j
 }
@@ -474,13 +522,19 @@ pub fn rastro_json(p: &Projeto, rastro: &Rastro) -> Json {
         .iter()
         .enumerate()
         .map(|(k, passo)| {
-            passo_json(
+            let mut j = passo_json(
                 p,
                 passo.trecho,
                 rastro.saida.get(..passo.saida).unwrap_or(""),
                 explicar(p, rastro, k),
                 &passo.retrato,
-            )
+                None,
+            );
+            // Estruturas marcadas com `@visualizar`, já desenhadas.
+            if let Some(ds) = crate::desenhos::desenhos_json(&passo.retrato) {
+                j.inserir("desenhos", ds);
+            }
+            j
         })
         .collect();
     let erro = rastro.erro.as_ref().map(|e| {

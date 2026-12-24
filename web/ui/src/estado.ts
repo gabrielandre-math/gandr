@@ -75,6 +75,8 @@ export interface Preferencias {
   avisarVersaoNova: boolean;
   /** Passos por segundo do botão Reproduzir. */
   velocidade: number;
+  /** A Memória mostra também o montão com as setas do que já está desenhado. */
+  verReferencias: boolean;
   /** Ajuda da IA: desligada até o aluno ligar e escolher um provedor. */
   iaLigada: boolean;
   iaProvedor: string;
@@ -541,6 +543,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   timbreDigitacao: 'suave', // o estalo abafado; os outros sons ficam nas Preferências
   avisarVersaoNova: true, // só no app: olha a página de lançamentos uma vez por dia
   velocidade: 2, // passos por segundo do Reproduzir
+  verReferencias: false,
   iaLigada: false, // a ajuda da IA é opcional e começa desligada
   iaProvedor: 'ollama', // local por padrão: nada sai do computador
   iaEndereco: '',

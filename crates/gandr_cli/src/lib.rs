@@ -44,6 +44,7 @@ pub use gandr_pacotes::toml;
 mod partes;
 pub mod traducao;
 pub mod uml;
+pub mod usos;
 pub mod viagem;
 
 pub use gandr_bytecode::Proto;

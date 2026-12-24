@@ -3392,9 +3392,6 @@ kbd,
   color: var(--texto-3);
   letter-spacing: 0.05em;
 }
-.coluna-estruturas {
-  grid-column: 1 / -1;
-}
 .coluna-estruturas,
 .coluna-pilha,
 .coluna-montao {
@@ -3409,8 +3406,7 @@ kbd,
   margin-top: 8px;
 }
 .quadro,
-.caixa,
-.estrutura {
+.caixa {
   background: var(--superficie);
   border: 1px solid var(--borda);
   box-shadow: var(--sombra-1);
@@ -3568,26 +3564,6 @@ kbd,
   border-top: 1px solid var(--borda);
   background: var(--superficie-2);
   font-variant-numeric: tabular-nums;
-}
-.estrutura {
-  border-radius: 12px;
-  cursor: pointer;
-  margin: 0;
-}
-.estrutura.mudou {
-  border-color: color-mix(in srgb, var(--aviso) 45%, var(--borda));
-}
-.estrutura-imagem {
-  padding: 10px;
-}
-.estrutura-imagem svg {
-  max-width: 100%;
-  height: auto;
-}
-.estrutura-texto {
-  margin: 0;
-  padding: 10px 12px;
-  font-size: 12.5px;
 }
 .setas {
   position: absolute;
@@ -6518,14 +6494,6 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   }
 }
 
-/* desenho de estrutura sem @visualizar, deduzido pelos nomes dos campos */
-.estrutura-inferida {
-  margin-left: 8px;
-  font-weight: 400;
-  color: var(--texto-3);
-  font-size: 12px;
-}
-
 /* ===== ajuda da IA ======================================================================== */
 
 .acoes-erro {
@@ -6866,41 +6834,303 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
 }
 
 /* ===== estruturas no passo a passo ======================================================== */
-/* O que o passo fez na estrutura: o valor que entrou ganha o contorno verde, o que mudou de
-   valor ou de lugar ganha o contorno de aviso; a frase embaixo do nome diz o mesmo em palavras. */
-.estrutura-imagem .desenho-svg .d-nova {
-  fill: var(--d-ativo-fundo);
-  stroke: var(--d-verde);
-  stroke-width: 2.4;
+/* Todas as formas são da mesma família: a casa é a mesma, o traço é fino e as cores dizem sempre
+   a mesma coisa. Verde: o que a linha que acabou de rodar usou. Cor de aviso: o que ela mudou.
+   Fundo verde leve: o que o laço já percorreu. */
+.coluna-estruturas {
+  padding: 12px 16px 22px;
+  gap: 24px;
 }
-.estrutura-imagem .desenho-svg .d-mudou {
-  stroke: var(--aviso);
-  stroke-width: 2.4;
+.coluna-estruturas > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin: 0 0 -8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--texto-3);
+  letter-spacing: 0.05em;
+}
+.legenda-usos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.legenda-usos > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legenda-usos .casa {
+  display: inline-block;
+  min-width: 0;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border-radius: 4px;
+}
+.estrutura {
+  margin: 0;
+  min-width: 0;
+}
+.estrutura > figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 10px;
+  /* a frase troca a cada passo: a linha dela não muda de altura */
+  min-height: 21px;
+}
+.estrutura-nome {
+  font: 600 14px var(--mono);
+  color: var(--texto);
+}
+.estrutura-forma,
+.estrutura-inferida {
+  font-size: 12.5px;
+  color: var(--texto-3);
 }
 .estrutura-passo {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--texto-2);
 }
-.estrutura.mudou .estrutura-passo,
-.estrutura.nova .estrutura-passo {
+.estrutura-imagem {
+  cursor: pointer;
+}
+.estrutura-imagem svg {
+  max-width: 100%;
+  height: auto;
+  /* a cena traz uma margem própria; o desenho começa na linha do nome */
+  margin: -14px 0 -10px -14px;
+}
+.estrutura-texto {
+  margin: 0;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.estruturas-esperam {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--texto-2);
+  text-decoration: underline;
+  text-decoration-color: var(--borda-forte);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.estruturas-esperam:hover {
   color: var(--texto);
+}
+
+.casa {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--casa, 38px);
+  height: 34px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1.2px solid var(--d-contorno);
+  border-radius: 7px;
+  background: var(--d-celula);
+  color: var(--texto);
+  font: 600 13px var(--mono);
+  font-variant-ligatures: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: background-color 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+.casa.passada {
+  background: var(--d-ativo-fundo);
+  border-color: var(--d-ativo-borda);
+}
+.casa.aqui {
+  border: 1.5px dashed var(--d-verde);
+}
+.casa.lida {
+  background: color-mix(in srgb, var(--d-verde) 24%, var(--d-celula));
+  border-color: var(--d-verde);
+  box-shadow: inset 0 0 0 1px var(--d-verde);
+}
+.casa.escrita {
+  background: color-mix(in srgb, var(--mudou-forte) 62%, var(--d-celula));
+  border-color: var(--aviso);
+  box-shadow: inset 0 0 0 1px var(--aviso);
+}
+.casa.falta {
+  border: 0;
+  background: none;
+}
+.grade-vetor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 4px;
+  font: 600 13px var(--mono);
+}
+.grade-posicao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.grade-indice {
+  height: 18px;
+  font: 450 11.5px/18px var(--fonte);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--texto-3);
+}
+.apontada .grade-indice,
+.grade-indice.apontado {
+  font-weight: 700;
+  color: var(--verde-forte);
+}
+.grade-nome {
+  position: relative;
+  height: 30px;
+  padding: 0 2px 13px;
+  font: 600 12.5px/17px var(--mono);
+  text-align: center;
+  white-space: nowrap;
+  color: var(--verde-forte);
+}
+/* num vetor o nome não alarga a casa: ele flutua em cima dela, em andares se dois se encostam */
+.grade-nome-lugar {
+  position: relative;
+  width: 0;
+  height: calc(12px + 18px * var(--andares, 1));
+}
+.grade-nome-lugar .grade-nome {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: calc(30px + 18px * var(--andar, 0));
+  padding: 0;
+  translate: -50% 0;
+}
+/* a setinha entre o nome da variável e a posição dela */
+.grade-nome:not(:empty)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  margin-left: -3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.grade-nome.da-linha {
+  height: auto;
+  padding: 0 12px 0 0;
+  text-align: right;
+}
+.grade-nome.da-linha:not(:empty)::after {
+  left: auto;
+  right: 4px;
+  bottom: calc(50% - 3px);
+  rotate: -45deg;
+}
+.grade-rolagem {
+  max-width: 100%;
+  max-height: min(62vh, 640px);
+  padding-bottom: 2px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.grade-matriz {
+  border-collapse: separate;
+  border-spacing: 4px;
+  margin: 0 0 0 -4px;
+  font: 600 13px var(--mono);
+}
+.grade-matriz td,
+.grade-matriz th {
+  padding: 0;
+}
+.grade-matriz th[scope='row'] {
+  min-width: 18px;
+  padding-right: 4px;
+}
+.grade-pares {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  font: 600 13px var(--mono);
+}
+.grade-par {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+.grade-par dd {
+  margin: 0;
+  min-width: 36px;
+}
+.grade-par .chave {
+  color: var(--texto-2);
+  font-weight: 500;
+}
+.grade-liga {
+  flex: none;
+  width: 20px;
+  height: 0;
+  border-top: 1.3px solid var(--d-ligacao);
+}
+.grade-fora {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--texto-3);
+}
+.valor.desenhado {
+  font: 450 12.5px var(--fonte);
+  color: var(--texto-3);
+}
+.desenho-memoria.sem-montao {
+  grid-template-columns: minmax(200px, 460px);
+}
+.coluna-pilha > h3 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ver-referencias {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 450;
+  letter-spacing: 0;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+.estrutura-imagem .desenho-svg .d-nova {
+  fill: color-mix(in srgb, var(--d-verde) 24%, var(--d-celula));
+  stroke: var(--d-verde);
+  stroke-width: 2;
+}
+.estrutura-imagem .desenho-svg .d-mudou {
+  fill: color-mix(in srgb, var(--mudou-forte) 62%, var(--d-celula));
+  stroke: var(--aviso);
+  stroke-width: 2;
 }
 .mesa-estruturas {
   flex: 0 1 auto;
   max-height: 45%;
   overflow: auto;
-  padding: 10px 16px 12px;
+  padding: 12px 0 0;
   border-bottom: 1px solid var(--borda);
-}
-.mesa-estruturas .coluna-estruturas h3 {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--texto-3);
-  letter-spacing: 0.05em;
 }
 
 /* ===== prova da turma e dicas do professor ===================================================== */

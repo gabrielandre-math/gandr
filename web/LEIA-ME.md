@@ -155,6 +155,7 @@ node web/testes/disposicao.mjs                     # a página montada num DOM s
 node web/testes/diagramas.mjs                      # cores dos diagramas no tema escuro e claro, zoom e arrastar da lousa
 node web/testes/avisos.mjs                         # balão de aviso, erro e dica: ponto de cor, sem faixa lateral
 node web/testes/telefone.mjs                       # o editor no tamanho de um telefone, da primeira visita ao exercício, também num navegador de verdade
+node web/testes/estruturas.mjs                     # matriz e vetor desenhados no passo a passo, no computador e no telefone, num navegador de verdade
 node web/testes/contraste.mjs                      # contraste de 4,5 para 1 em todas as famílias de cores
 node web/testes/tema.mjs                           # troca de tema com o círculo que cresce do botão
 node web/testes/aparencia.mjs                      # famílias de cores, fontes, modo compacto, logo e guia
@@ -280,6 +281,16 @@ destaca a que mudou desde o passo anterior e troca para o desenho em texto
 com um clique. Os destaques de `destacar` aparecem no rastro; os do método
 `destaques()` só nos desenhos de `desenhar` e de `memoria()`, porque o rastro
 não roda código do aluno.
+
+Vetor, matriz, tupla, conjunto e dicionário vêm sem `cena`: o desenho traz
+`grade` (numa matriz, o número do vetor de cada linha), `nomes`, `marcas`
+(`lidas`, `escritas` e `passadas`, em faixas `[de, ate]` ou
+`[linha, de, ate]`) e `apontados` (as variáveis que servem de índice, com o
+eixo e o valor), e a página desenha as casas a partir do `montao`
+(`Grade.tsx`). Uma faixa de 200 casas por vez fica na tela. `cobertas` diz
+que caixas do montão a grade já mostra: elas e as setas só aparecem com
+"Ver como fica guardado". Um vetor com 64 posições ou mais viaja como a
+diferença para o passo anterior (`completarVetores`, em `controle.ts`).
 
 ## Exemplos
 

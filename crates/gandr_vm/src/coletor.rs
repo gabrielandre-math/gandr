@@ -59,6 +59,11 @@ impl Fraca {
         })
     }
 
+    /// O valor ainda existe?
+    pub(crate) fn vivo(&self) -> bool {
+        self.subir().is_some()
+    }
+
     fn subir(&self) -> Option<Valor> {
         Some(match self {
             Fraca::Vetor(x) => Valor::Vetor(x.upgrade()?),

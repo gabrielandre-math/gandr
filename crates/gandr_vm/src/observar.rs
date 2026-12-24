@@ -153,12 +153,65 @@ pub struct Retrato {
     pub quadros: Vec<QuadroVisto>,
     pub globais: Vec<(Txt, Visto)>,
     /// Objetos alcançáveis pelas variáveis, em ordem de identificador.
-    pub montao: Vec<(u64, Caixa)>,
+    pub montao: Vec<(u64, Rc<Caixa>)>,
     /// Classes do montão marcadas com `@visualizar`, com a forma e os campos.
     pub visualizar: Vec<(Txt, Rc<Visualizar>)>,
     /// Destaques guardados por `destacar`: o objeto da estrutura, o rótulo e
     /// o valor destacado.
     pub destaques: Vec<(u64, Txt, Visto)>,
+    /// O que o passo leu e escreveu (só na reexecução do passo a passo).
+    pub usos: UsosVistos,
+}
+
+/// As casas de uma estrutura usadas pelo passo e as que já foram usadas no
+/// laço (ou na chamada) em que o programa está.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Marcas<T> {
+    pub lidas: Vec<T>,
+    pub escritas: Vec<T>,
+    pub passadas: Vec<T>,
+}
+
+impl<T> Default for Marcas<T> {
+    fn default() -> Self {
+        Marcas {
+            lidas: Vec::new(),
+            escritas: Vec::new(),
+            passadas: Vec::new(),
+        }
+    }
+}
+
+impl<T> Marcas<T> {
+    pub fn vazia(&self) -> bool {
+        self.lidas.is_empty() && self.escritas.is_empty() && self.passadas.is_empty()
+    }
+}
+
+/// Uma variável que diz uma posição da estrutura: o `i` de `v[i]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Apontado {
+    pub estrutura: u64,
+    /// 0: posição (ou linha da matriz); 1: coluna.
+    pub eixo: u8,
+    pub nome: Txt,
+    pub valor: i64,
+}
+
+/// Os usos de um passo, com os números dos objetos do retrato.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct UsosVistos {
+    /// Posições dos vetores (as linhas de uma matriz são vetores).
+    pub casas: HashMap<u64, Marcas<usize>>,
+    /// Chaves dos dicionários e valores dos conjuntos.
+    pub chaves: HashMap<u64, Marcas<Visto>>,
+    /// Objetos que tiveram um campo lido ou escrito.
+    pub objetos: Marcas<u64>,
+    pub apontados: Vec<Apontado>,
+    /// A linha que rodou comparou um valor da estrutura.
+    pub comparou: bool,
+    /// O passo usou casas demais para mostrar todas.
+    pub demais: bool,
 }
 
 /// Dá números pequenos e estáveis aos objetos entre um retrato e outro.
@@ -170,6 +223,9 @@ pub struct Retrato {
 pub struct Numeracao {
     ids: HashMap<usize, u64>,
     objetos: HashMap<u64, u64>,
+    /// O endereço (ou o número de criação, nos objetos de classe) de cada
+    /// número dado: o caminho de volta.
+    lugares: HashMap<u64, u64>,
     proximo: u64,
     /// Uma referência fraca a cada valor numerado: enquanto a numeração
     /// existir, o endereço não volta para outro valor (que herdaria o número).
@@ -192,12 +248,24 @@ impl Numeracao {
         self.ids.get(&endereco).copied()
     }
 
+    /// O endereço da caixa `id` ou, se ela é um objeto de classe, o número de
+    /// criação dele.
+    pub fn lugar(&self, id: u64) -> Option<u64> {
+        self.lugares.get(&id).copied()
+    }
+
+    /// O número do objeto de classe com este número de criação.
+    pub fn do_objeto(&self, criacao: u64) -> Option<u64> {
+        self.objetos.get(&criacao).copied()
+    }
+
     /// Uma numeração para outra execução do mesmo programa: os objetos de
     /// classe já vistos mantêm os números; os endereços recomeçam.
     pub fn continuar(&self) -> Numeracao {
         Numeracao {
             ids: HashMap::new(),
             objetos: self.objetos.clone(),
+            lugares: HashMap::new(),
             proximo: self.proximo,
             presos: Vec::new(),
         }
@@ -211,6 +279,7 @@ impl Numeracao {
         if let Some(c) = criacao {
             if let Some(&n) = self.objetos.get(&c) {
                 self.ids.insert(endereco, n);
+                self.lugares.insert(n, c);
                 return n;
             }
         } else if let Some(id) = self.ids.get(&endereco) {
@@ -227,6 +296,7 @@ impl Numeracao {
             }
         };
         self.ids.insert(endereco, n);
+        self.lugares.insert(n, criacao.unwrap_or(endereco as u64));
         if let Some(f) = crate::coletor::Fraca::de(v) {
             self.presos.push(Preso::Coletavel(f));
         } else if let Valor::Tupla(t) = v {
@@ -378,7 +448,7 @@ impl Vm {
         mut pendentes: Vec<(u64, Valor)>,
         numeracao: &mut Numeracao,
         visualizar: &mut Vec<(Txt, Rc<Visualizar>)>,
-    ) -> Vec<(u64, Caixa)> {
+    ) -> Vec<(u64, Rc<Caixa>)> {
         let mut montao = Vec::new();
         let mut vistos: HashMap<u64, ()> = HashMap::new();
         while let Some((id, v)) = pendentes.pop() {
@@ -457,7 +527,7 @@ impl Vm {
                 },
                 _ => continue,
             };
-            montao.push((id, caixa));
+            montao.push((id, Rc::new(caixa)));
         }
         montao.sort_by_key(|(id, _)| *id);
         montao
@@ -477,7 +547,7 @@ impl Vm {
 
     /// O valor como o retrato o mostraria, sem acrescentar caixas: uma seta
     /// se ele já tem número, senão o texto.
-    pub(crate) fn visto_sem_seguir(&self, v: &Valor, numeracao: &Numeracao) -> Visto {
+    pub fn visto_sem_seguir(&self, v: &Valor, numeracao: &Numeracao) -> Visto {
         let v = desembrulhar(v);
         match numero_de(&v, numeracao) {
             Some(id) => Visto::Ref(id),
@@ -583,7 +653,7 @@ impl Retrato {
         if !self.montao.is_empty() {
             s.push_str("Montão\n");
             for (id, c) in &self.montao {
-                let corpo = match c {
+                let corpo = match &**c {
                     Caixa::Vetor(xs) => format!(
                         "vetor [{}]",
                         xs.iter().map(&mostrar).collect::<Vec<_>>().join(", ")

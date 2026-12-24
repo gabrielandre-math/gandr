@@ -773,7 +773,7 @@ fn visto_curto_em(r: &gandr_vm::Retrato, v: &gandr_vm::Visto, nivel: usize) -> S
     match v {
         Visto::Ref(id) if nivel > 1 => format!("#{id}"),
         Visto::Simples { texto, .. } => texto.clone(),
-        Visto::Ref(id) => match r.montao.iter().find(|(i, _)| i == id).map(|(_, c)| c) {
+        Visto::Ref(id) => match r.montao.iter().find(|(i, _)| i == id).map(|(_, c)| &**c) {
             Some(Caixa::Vetor(xs)) | Some(Caixa::Tupla(xs)) if xs.len() <= 10 => {
                 let partes: Vec<String> =
                     xs.iter().map(|x| visto_curto_em(r, x, nivel + 1)).collect();

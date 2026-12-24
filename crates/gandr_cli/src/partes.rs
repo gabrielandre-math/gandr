@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use gandr_diagnosticos::Span;
-use gandr_sintaxe::ast::{Expr, ExprK, OpLogico};
+use gandr_sintaxe::ast::{Expr, ExprK, InstrK, OpLogico};
 
 use crate::lsp::acoes::{percorrer, No};
 use crate::lsp::refatorar::filhos;
@@ -36,8 +36,29 @@ pub(crate) fn montar(p: &Projeto, trecho: Span, valores: &[(Span, String)]) -> V
     let Some(m) = p.modulos.iter().rfind(|m| m.base <= trecho.inicio) else {
         return Vec::new();
     };
+    // em `soma += v[i]`, a máquina anota a soma no trecho de `v[i]`, depois do
+    // valor dele: o último não é o de `v[i]`
+    let mut composta = None;
+    crate::lsp::refatorar::visitar(&m.arvore.instrucoes, &mut |pilha| {
+        if let Some(crate::lsp::refatorar::No::I(i)) = pilha.last() {
+            if let InstrK::Atribuicao {
+                op: Some(_), valor, ..
+            } = &i.tipo
+            {
+                if i.span == trecho {
+                    let s = valor.span;
+                    composta = valores
+                        .iter()
+                        .rposition(|(x, _)| (x.inicio, x.fim) == (s.inicio, s.fim));
+                }
+            }
+        }
+    });
     let mut mapa = HashMap::new();
     for (i, (s, v)) in valores.iter().enumerate() {
+        if composta == Some(i) {
+            continue;
+        }
         mapa.insert((s.inicio, s.fim), (i, v.as_str()));
     }
     let mut montagem = Montagem {
@@ -90,6 +111,20 @@ impl<'a> Montagem<'a> {
         let mut trocas: Vec<(Span, String)> = Vec::new();
         let mut valores = Vec::new();
         for x in dentro {
+            // `m[i][j]` com os índices no lugar é `m[2][3]`: o vetor inteiro
+            // no lugar do nome esconderia a posição
+            if matches!(&e.tipo, ExprK::Indice(o, _) if std::ptr::eq(&**o, x)) {
+                let ja = self.partes.len();
+                let v = self.expr(x);
+                if let Some(t) = self.com_indices(x) {
+                    trocas.push((x.span, t));
+                    if matches!(x.tipo, ExprK::Indice(..)) {
+                        self.partes.truncate(ja);
+                    }
+                }
+                valores.push(v);
+                continue;
+            }
             let v = self.expr(x);
             if let Some(v) = &v {
                 let modulo = v.starts_with("<") || v.starts_with("função");
@@ -126,6 +161,23 @@ impl<'a> Montagem<'a> {
             });
         }
         Some(valor)
+    }
+
+    /// `v`, `isto.itens` ou `m[2]`: o nome da estrutura com os valores nos
+    /// índices, se ela tem um.
+    fn com_indices(&self, e: &Expr) -> Option<String> {
+        match &e.tipo {
+            ExprK::Nome(_) => Some(self.trecho(e.span).to_string()),
+            ExprK::Membro { objeto, .. } => {
+                self.com_indices(objeto)?;
+                Some(uma_linha(self.trecho(e.span)))
+            }
+            ExprK::Indice(o, i) => {
+                let i = self.anotado(i.span)?;
+                Some(format!("{}[{i}]", self.com_indices(o)?))
+            }
+            _ => None,
+        }
     }
 
     /// O texto de `s` com cada trecho de `trocas` no lugar do que ele valia.

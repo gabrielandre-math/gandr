@@ -713,3 +713,14 @@ fn a_conta_da_linha_sai_por_partes_com_os_valores_da_execucao() {
     assert!(contas(0).is_empty());
     viagem_fechar();
 }
+
+#[test]
+fn a_conta_do_mais_igual_mostra_o_valor_somado_e_nao_a_soma() {
+    let codigo = "var v = [4, 9];\nvar s = 8;\nvar i = 0;\ns += v[i];\nescreva(s);\n";
+    viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    assert_eq!(
+        contas(4),
+        vec![(4, "v[i]".into(), "v[0]".into(), "4".into())]
+    );
+    viagem_fechar();
+}
