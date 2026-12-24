@@ -6,7 +6,7 @@
 // arquivo só leva o pedido e desenha a resposta.
 import { ChangeSet, Prec, StateEffect, StateField, type EditorState, type Extension, type Text } from '@codemirror/state';
 import { EditorView, hoverTooltip, keymap, showPanel, showTooltip, ViewPlugin, type Panel, type Tooltip, type ViewUpdate } from '@codemirror/view';
-import { pickedCompletion, snippet, snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { autocompletion, pickedCompletion, snippet, snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { aplicarChamada, completarGandr, nomesDoPrograma, OPCOES_FIXAS, TRECHOS, TRECHO_CONSTRUTOR, TRECHO_SENAO } from './gandr';
 import { abertosEm, situacaoEm, trechoAntes } from './lexico';
 import { DE_FORA, ensinar, MEMBROS_DE_FORA } from './ensino';
@@ -139,7 +139,7 @@ const ROTULO_TIPO: Record<number, string> = {
   13: 'enumeração', 14: 'palavra-chave', 17: 'arquivo', 20: 'variante', 21: 'constante', 22: 'registro', 25: 'tipo',
 };
 
-function encurtar(s: string, n = 52) {
+function encurtar(s: string, n = 40) {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
 
@@ -237,7 +237,7 @@ function aplicarItem(i: any, novo: boolean): Completion['apply'] {
 /** A ajuda ao lado da lista: a assinatura, o que faz, quando usar e um exemplo. */
 function ajudaDe(assinatura: string, doc: string, ensino: string): Completion['info'] {
   const partes = [assinatura ? '`' + assinatura + '`' : '', doc, ensino].filter(Boolean);
-  return doc || ensino || assinatura.length > 52 ? () => markdown(partes.join('\n\n')) : undefined;
+  return doc || ensino || assinatura.length > 40 ? () => markdown(partes.join('\n\n')) : undefined;
 }
 
 // as opções prontas (trechos, palavras e funções) ganham a mesma ajuda das que vêm do núcleo
@@ -253,7 +253,8 @@ function opcaoDe(i: any, novo: boolean, membro: boolean): Completion {
   return {
     label: i.label,
     type: TIPOS[i.kind] || 'text',
-    detail: detalhe ? encurtar(String(detalhe)) : undefined,
+    // o nome já está ao lado: `escreva` e, em cinza, só `(valores: ...)`
+    detail: detalhe ? encurtar(String(detalhe).startsWith(i.label + '(') ? String(detalhe).slice(i.label.length) : String(detalhe)) : undefined,
     info: ajudaDe(String(i.detail || ''), doc || '', daLinguagem ? ensinar(i.label, membro) : ''),
     apply: aplicarItem(i, novo),
   };
@@ -557,7 +558,7 @@ function balanca(st: EditorState, de: number, ate: number, lugar: Lugar): { luga
     const v: Opcao[] = [];
     for (const o of lista) {
       // o trecho escrito pela própria pessoa cabe onde ela quiser
-      const p = trechosUsuario.includes(o.c) ? 20 : peso({ rotulo: o.c.label, tipo: o.c.type || '', grupo: o.grupo, recente: pesoRecente(o.c.label, agora) });
+      const p = trechosUsuario.includes(o.c) ? 4 : peso({ rotulo: o.c.label, tipo: o.c.type || '', grupo: o.grupo, recente: pesoRecente(o.c.label, agora) });
       if (p > 0) v.push({ ...o, peso: p });
     }
     return v;
@@ -1140,8 +1141,38 @@ export async function comecarRenomear(view: EditorView) {
 
 // ----- montagem ---------------------------------------------------------------------------------
 
+/** Menos do que isto ao lado da lista, e a ajuda vai para baixo dela. */
+const LARGURA_MINIMA = 210;
+
+/**
+ * Onde fica a ajuda da opção: ao lado da lista, dentro do editor (o painel dele corta o que
+ * passa); sem espaço, embaixo da lista; sem espaço nenhum, não aparece. Nunca cobre as opções.
+ */
+function lugarDaAjuda(view: EditorView, lista: Retangulo, opcao: Retangulo, ajuda: Retangulo, espaco: Retangulo) {
+  const editor = view.dom.getBoundingClientRect();
+  const area = { left: Math.max(espaco.left, editor.left), right: Math.min(espaco.right, editor.right), bottom: Math.min(espaco.bottom, editor.bottom) };
+  const altura = ajuda.bottom - ajuda.top;
+  const direita = area.right - lista.right - 18;
+  const esquerda = lista.left - area.left - 18;
+  if (Math.max(direita, esquerda) >= LARGURA_MINIMA) {
+    const lado = direita >= LARGURA_MINIMA ? 'right' : 'left';
+    const topo = Math.max(0, Math.min(opcao.top, area.bottom - altura - 6) - lista.top);
+    return { style: `top: ${topo}px; max-width: ${Math.min(320, lado === 'right' ? direita : esquerda)}px`, class: `cm-completionInfo-${lado}` };
+  }
+  if (area.bottom - lista.bottom < altura + 12) return { style: 'display: none', class: '' };
+  return { style: `top: ${lista.bottom - lista.top + 6}px; left: 0; max-width: ${Math.min(420, area.right - lista.left - 12)}px`, class: '' };
+}
+
+interface Retangulo {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 export function semantica(): Extension[] {
   return [
+    autocompletion({ positionInfo: lugarDaAjuda }),
     campoAviso,
     campoAssinatura,
     campoRenomear,
