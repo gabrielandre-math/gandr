@@ -531,7 +531,7 @@ function abertosNoFim(texto: string) {
 }
 
 /** Quanto do texto antes do cursor conta para a ordem. */
-const PERTO = 8000;
+const PERTO = 5000;
 
 /** O texto perto do cursor, com o cabeçalho de cada chave que ficou aberta antes dele. */
 function antesDoCursor(st: EditorState, de: number): string {
@@ -552,7 +552,7 @@ function antesDoCursor(st: EditorState, de: number): string {
 function balanca(st: EditorState, de: number, ate: number, lugar: Lugar): { lugar: Lugar; pesar: (v: Opcao[]) => Opcao[] } {
   if (lugar.tipo === 'para' || lugar.tipo === 'abstrata') return { lugar, pesar: (v) => v };
   const agora = Date.now();
-  const { cx, peso } = pesador(antesDoCursor(st, de), st.sliceDoc(ate, Math.min(st.doc.length, ate + 3000)), lugar.tipo);
+  const { cx, peso } = pesador(antesDoCursor(st, de), st.sliceDoc(ate, Math.min(st.doc.length, ate + 2000)), lugar.tipo);
   const certo: Lugar = cx.lugar === 'inicio' && lugar.tipo === 'expressao' ? { ...lugar, tipo: 'instrucao' } : lugar;
   const pesar = (lista: Opcao[]) => {
     const v: Opcao[] = [];
@@ -571,7 +571,7 @@ const COM_TAMANHO = new Set(['int', 'long', 'short', 'byte', 'sbyte', 'ushort', 
 
 /** Marca o que é raro neste programa e o que o nível dele ainda não permite. */
 function marcar(st: EditorState, lista: Opcao[], fora?: string[]): Opcao[] {
-  const texto = trechoAntes(st, st.doc.length, 60000);
+  const texto = trechoAntes(st, st.doc.length, 20000);
   const usaTamanho = /(?::\s*|\W)(?:int|long|short|s?byte|u(?:short|int)|float|double)(?:\[\]|\?)?\s*[=;,)]/.test(texto);
   const proibidas = new Set(fora);
   for (const o of lista) {

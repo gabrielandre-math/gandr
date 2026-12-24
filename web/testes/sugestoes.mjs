@@ -12,6 +12,7 @@
 //   node web/testes/sugestoes.mjs --situacoes       só as situações escritas à mão
 //   node web/testes/sugestoes.mjs --tempo           só o tempo de resposta em arquivos grandes
 //   node web/testes/sugestoes.mjs --json saida.json grava os números
+//   ... --pasta conformidade,benchmarks             outros programas (com --amostra)
 //   ... --fonte pasta --wasm arquivo                mede outra versão do editor, para comparar
 //
 // Precisa do web/dist (sh web/montar.sh).
@@ -81,9 +82,10 @@ function* arquivosEm(pasta) {
 
 function programas() {
   const v = [];
-  for (const p of ['exemplos', 'exercicios', 'web/testes/formas', 'web/testes/imersivo'])
+  const pastas = opcao('pasta', '');
+  for (const p of pastas ? pastas.split(',') : ['exemplos', 'exercicios', 'web/testes/formas', 'web/testes/imersivo'])
     for (const c of arquivosEm(join(raiz, p))) if (c.endsWith('.gandr')) v.push([relative(raiz, c), readFileSync(c, 'utf8')]);
-  for (const c of arquivosEm(join(raiz, 'docs', 'livro')))
+  for (const c of pastas ? [] : arquivosEm(join(raiz, 'docs', 'livro')))
     if (c.endsWith('.md'))
       [...readFileSync(c, 'utf8').matchAll(/^```gandr\n([\s\S]*?)^```/gm)].forEach((m, k) => v.push([`${relative(raiz, c)}#${k + 1}`, m[1]]));
   // só os que compilam sozinhos: o livro também mostra erro de propósito
@@ -431,6 +433,9 @@ const SITUACOES = [
   ['variantes no caso', COR + 'escolha cor {\n    caso ‸\n}', 'Cor.Vermelho', ['Cor.Verde', 'Cor.Azul']],
   ['variante já usada não volta', COR + 'escolha cor {\n    caso Cor.Vermelho: escreva(1);\n    caso ‸\n}', 'Cor.Verde', ['Cor.Azul'], ['Cor.Vermelho']],
   ['variantes pelo nome', COR + 'escolha cor {\n    caso az‸\n}', 'Cor.Azul'],
+  ['variante sem o nome da enumeração', COR + 'escolha cor {\n    caso Vermelho: escreva(1);\n    caso ‸\n}', 'Verde', ['Azul'], ['Cor.Verde']],
+  ['código dentro de uma função passada', 'var v = [1];\nmapear(v, funcao(x: inteiro) {\n    r‸\n});', 'retorna'],
+  ['laço com nome', 'linhas: para i de 1 a‸', 'ate'],
   // membros
   ['membro de resultado de função', CONTA + 'funcao nova(): Conta { retorna novo Conta(); }\nnova().e‸', 'extrato'],
   ['membro de item de vetor', CONTA + 'var cs = [novo Conta()];\ncs[0].d‸', 'depositar'],
@@ -595,7 +600,7 @@ escreva(conta${k}.depositar(10.0), somar${k}([1, 2, 3]));
 
 async function tempo() {
   const res = {};
-  for (const linhas of [1000, 13000]) {
+  for (const linhas of String(opcao('linhas', '1000,13000')).split(',').map(Number)) {
     const base = arquivoDe(linhas);
     const fim = base.indexOf('escreva(', base.length / 2);
     for (const [situacao, digitado] of [['nome', 'con'], ['membro', 'conta3.de'], ['instrução', 'esc']]) {
