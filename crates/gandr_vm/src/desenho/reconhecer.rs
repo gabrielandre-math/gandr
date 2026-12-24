@@ -33,12 +33,32 @@ pub struct Classes {
     campos: HashMap<String, Vec<(String, TipoCampo)>>,
     /// A classe mãe e as interfaces.
     acima: HashMap<String, Vec<String>>,
+    registros: HashSet<String>,
+    /// As variantes das enumerações, com o nome inteiro (`Forma.Circulo`).
+    variantes: HashSet<String>,
 }
 
 impl Classes {
     pub fn declarar(&mut self, nome: &str, acima: Vec<String>, campos: Vec<(String, TipoCampo)>) {
         self.campos.insert(nome.to_string(), campos);
         self.acima.insert(nome.to_string(), acima);
+    }
+
+    /// A classe foi declarada com `registro`.
+    pub fn marcar_registro(&mut self, nome: &str) {
+        self.registros.insert(nome.to_string());
+    }
+
+    pub fn eh_registro(&self, nome: &str) -> bool {
+        self.registros.contains(nome)
+    }
+
+    pub fn marcar_variante(&mut self, nome: &str) {
+        self.variantes.insert(nome.to_string());
+    }
+
+    pub fn eh_variante(&self, nome: &str) -> bool {
+        self.variantes.contains(nome)
     }
 
     pub fn conhece(&self, nome: &str) -> bool {
@@ -92,7 +112,10 @@ impl Classes {
             self.campos.get(c).into_iter().flatten().any(|(_, t)| {
                 liga(t) || matches!(t, TipoCampo::Vetor(x) | TipoCampo::Dicionario(x) if liga(x))
             })
-        })
+        }) && {
+            let campos = self.campos_vazios(classe);
+            !papeis(classe, &campos, self, None, |_| None).eh_ficha(campos.len())
+        }
     }
 
     /// A classe do nó que o campo guarda, se o tipo dele é um nó.
@@ -236,6 +259,29 @@ impl Papeis {
         .into_iter()
         .flatten()
         .chain(&self.outras)
+    }
+
+    /// Um objeto com dados próprios que por acaso aponta para outro como ele
+    /// (`Pessoa` com nome, idade e `amiga`): num nó de lista só um valor
+    /// apareceria, então ele vai para um cartão com todos os campos. O nome
+    /// da ligação ou do valor (`proximo`, `dado`) diz que é um nó.
+    pub fn eh_ficha(&self, campos: usize) -> bool {
+        const DE_NO: &[&str] = &["valor", "dado", "info", "conteudo", "item", "chave", "val"];
+        let papeis = [
+            &self.proximo,
+            &self.anterior,
+            &self.esquerda,
+            &self.direita,
+            &self.pai,
+        ];
+        self.filhos.is_empty()
+            && !self.outras.is_empty()
+            && papeis.iter().all(|p| p.is_none())
+            && campos >= self.outras.len() + 2
+            && !self
+                .valor
+                .as_deref()
+                .is_some_and(|v| DE_NO.contains(&normal(v).as_str()))
     }
 
     pub fn eh_no(&self) -> bool {

@@ -339,11 +339,11 @@ pub(super) fn lista(
 const PONTEIRO: f64 = 18.0;
 const VAO_NO: f64 = 40.0;
 /// Altura de cada nome em cima de um nó.
-const ALTURA_NOME: f64 = 15.0;
+pub(super) const ALTURA_NOME: f64 = 15.0;
 
 /// As variáveis e os campos que apontam para um nó de lista, em cima dele:
 /// uma seta só, e cada nome numa linha.
-fn nomes_em_cima(m: &mut Montagem, centro: f64, topo: f64, el: &Elemento, chave: &str) {
+pub(super) fn nomes_em_cima(m: &mut Montagem, centro: f64, topo: f64, el: &Elemento, chave: &str) {
     if el.nomes.is_empty() {
         return;
     }

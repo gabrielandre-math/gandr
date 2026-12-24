@@ -8,9 +8,10 @@
 //! [`Ambiente`](gandr_vm::Ambiente), que pode recusar a rede (o corretor, os
 //! testes e o editor web recusam, com E3064).
 
-use crate::nativos::{com, valor};
+use crate::nativos::{com, logico, valor};
 use crate::{arg, int, texto, tipo_errado, v_texto};
 use gandr_semantica::Receptor;
+use gandr_vm::nativo::Vista;
 use gandr_vm::rede::{erro_rede, motivo_rede, ConexaoTcp, ServidorTcp};
 use gandr_vm::{Chave, Dic, ErroExec, FnNativa, Resultado, Valor, ValorNativo, Vm};
 use std::any::Any;
@@ -411,6 +412,21 @@ impl ValorNativo for RespostaV {
             ),
             _ => return None,
         })
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        let corpo = self.texto();
+        Some(Vista::Campos(vec![
+            ("estado", self.estado.to_string()),
+            ("mensagem", format!("{:?}", mensagem_do_estado(self.estado))),
+            ("url", format!("{:?}", self.url)),
+            (
+                "corpo",
+                format!("{:?}", corpo.chars().take(60).collect::<String>()),
+            ),
+        ]))
     }
     fn como_any(&self) -> &dyn Any {
         self
@@ -893,6 +909,15 @@ impl ValorNativo for ClienteV {
     fn exibir(&self) -> String {
         format!("<clienteHttp \"{}\">", self.0.borrow().base)
     }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        Some(Vista::Campos(vec![(
+            "base",
+            format!("{:?}", self.0.borrow().base),
+        )]))
+    }
     fn como_any(&self) -> &dyn Any {
         self
     }
@@ -978,6 +1003,16 @@ impl ValorNativo for ConexaoV {
             e.remoto,
             if e.con.is_some() { "" } else { " fechada" }
         )
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        let e = self.0.borrow();
+        Some(Vista::Campos(vec![
+            ("com", format!("{:?}", e.remoto.to_string())),
+            ("aberta", logico(e.con.is_some())),
+        ]))
     }
     fn como_any(&self) -> &dyn Any {
         self
@@ -1095,6 +1130,15 @@ impl ValorNativo for ServidorV {
                 " fechado"
             }
         )
+    }
+    fn tem_vista(&self) -> bool {
+        true
+    }
+    fn vista(&self) -> Option<Vista> {
+        Some(Vista::Campos(vec![
+            ("porta", self.1.to_string()),
+            ("aberto", logico(self.0.borrow().is_some())),
+        ]))
     }
     fn como_any(&self) -> &dyn Any {
         self

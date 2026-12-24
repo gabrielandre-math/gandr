@@ -157,6 +157,7 @@ fn texto_da_caixa(c: &Caixa, l: &Leitura, fundo: usize) -> String {
             format!("{classe}{{{}}}", partes.join(", "))
         }
         Caixa::Funcao(n) => format!("função {n}"),
+        Caixa::Nativo(n) => n.curto(),
     }
 }
 

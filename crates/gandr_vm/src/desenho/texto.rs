@@ -61,6 +61,7 @@ fn centralizar(s: &str, w: usize) -> String {
 pub fn desenhar(d: &Desenho) -> String {
     let mut s = match &d.corpo {
         Corpo::Vetor { itens, indices } => vetor(itens, *indices, "vazio"),
+        Corpo::Cartoes(c) => c.em_texto(),
         Corpo::Pilha(itens) => pilha(itens),
         Corpo::Fila { itens, deque } => fila(itens, *deque),
         Corpo::FilaCircular {

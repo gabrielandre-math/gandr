@@ -13,6 +13,7 @@
 //!    (caixas, círculos, linhas, textos) que vira SVG aqui e que o editor web
 //!    desenha com as cores dele.
 
+pub mod cartoes;
 pub mod cena;
 mod disposicao;
 mod extrair;
@@ -307,6 +308,8 @@ pub enum Corpo {
     Matriz(Vec<Vec<Elemento>>),
     /// Dicionário: pares chave e valor.
     Tabela(Vec<(Elemento, Elemento)>),
+    /// Objetos, registros, funções: um cartão para cada, ligados por setas.
+    Cartoes(cartoes::Cartoes),
 }
 
 /// Um desenho pronto para virar texto, SVG ou JSON.

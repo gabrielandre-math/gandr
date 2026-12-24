@@ -77,7 +77,7 @@ function corpo(p: Peca, marca: Marca) {
   const destaque = cor(p.destaque);
   const w = arred(p.largura);
   const h = arred(p.altura);
-  if (p.tipo === 'moldura') return <path d={caminhoMoldura(w, h, p.abertura)} className="d-moldura" strokeLinecap="round" />;
+  if (p.tipo === 'moldura') return <path d={caminhoMoldura(w, h, p.abertura)} className={`d-moldura${marca}`} strokeLinecap="round" />;
   if (p.tipo === 'caixa') {
     if (p.papel === 'etiqueta') {
       return (

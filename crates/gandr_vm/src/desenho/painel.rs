@@ -4,20 +4,31 @@
 //!
 //! Vetor, matriz, tupla, conjunto e dicionário saem como [`Item::Grade`]: a
 //! página desenha as casas a partir do próprio montão, uma faixa por vez se
-//! forem muitas. As outras formas saem como [`Desenho`], com as peças já
-//! dispostas.
+//! forem muitas. Objetos da mesma classe num vetor saem como [`Tabela`], e o
+//! texto que o programa percorre como [`Conteudo::Texto`]; a página também os
+//! desenha. As outras formas saem como [`Desenho`], com as peças já dispostas.
 
 use std::collections::{HashMap, HashSet};
 
+use super::cartoes::{Cartoes, Comum};
 use super::extrair::Ctx;
 use super::ligados::{Dona, Solto};
-use super::Desenho;
-use crate::{Caixa, Retrato, Visto};
+use super::{Corpo, Desenho};
+use crate::nativo::Vista;
+use crate::{Caixa, NativoVisto, Retrato, Txt, Visto};
+use std::rc::Rc;
 
 /// Campos seguidos a partir de uma variável (`loja.estoque.itens`).
 const FUNDURA: usize = 4;
 /// Camadas de um vetor de matrizes desenhadas uma a uma.
 const CAMADAS: usize = 12;
+/// Colunas de uma tabela de objetos.
+const COLUNAS: usize = 6;
+/// Objetos comuns seguidos de um passo; os outros ficam sem cartão.
+const COMUNS: usize = 200;
+/// Os textos não têm número no montão: ganham um a partir daqui, pelo nome,
+/// longe dos números dos objetos.
+const DOS_TEXTOS: u64 = 1 << 40;
 
 /// Vetor, matriz, tupla, conjunto ou dicionário.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,10 +39,34 @@ pub struct Grade {
     pub linhas: Vec<u64>,
 }
 
+/// Objetos com os mesmos campos dentro de um vetor (ou de um dicionário,
+/// conjunto, tupla): uma linha para cada, uma coluna por campo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tabela {
+    pub id: u64,
+    /// `vetor`, `dicionário`, `conjunto` ou `tupla`.
+    pub forma: &'static str,
+    /// A classe dos objetos (vazia: tuplas ou dicionários).
+    pub classe: String,
+    pub colunas: Vec<Txt>,
+    /// Campos que não couberam.
+    pub faltam: usize,
+    /// O número do objeto de cada linha (`None`: nulo).
+    pub linhas: Vec<Option<u64>>,
+    /// As variáveis que apontam para uma linha (`para aluno em turma`).
+    pub nomes: Vec<(Txt, usize)>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Conteudo {
     Grade(Grade),
     Cena(Box<Desenho>),
+    Tabela(Tabela),
+    /// Um texto percorrido letra por letra: a posição dele em
+    /// `usos.textos` do retrato.
+    Texto(usize),
+    /// Um valor da biblioteca que a página desenha (tabela de dados, imagem).
+    Nativo(Rc<NativoVisto>),
 }
 
 /// Uma estrutura do painel.
@@ -65,6 +100,11 @@ pub fn painel(r: &Retrato) -> Painel {
         soltos: Vec::new(),
         posicao: HashMap::new(),
         vistos: HashSet::new(),
+        comuns: Vec::new(),
+        caminhos: HashMap::new(),
+        dentro: HashSet::new(),
+        em_tabela: HashSet::new(),
+        em_fila: Vec::new(),
         p: Painel::default(),
     };
     let n = r.quadros.len();
@@ -81,7 +121,16 @@ pub fn painel(r: &Retrato) -> Painel {
             m.visitar(v, nome, 0, true);
         }
     }
+    m.campos_dos_comuns();
+    m.cartoes();
     m.ligadas();
+    m.textos();
+    // uma variante sem dados é um valor: ela aparece onde estiver guardada
+    for (id, _) in &r.montao {
+        if m.ctx.sem_dados(&Visto::Ref(*id)) {
+            m.p.cobertas.insert(*id);
+        }
+    }
     let mut p = m.p;
     // sempre na mesma ordem, a de criação: o desenho não pula de lugar
     // quando uma função começa ou termina
@@ -94,6 +143,14 @@ pub fn painel(r: &Retrato) -> Painel {
     p
 }
 
+/// Cada item com o nome que o programa daria a ele: `v[0]`, `v[1]`.
+fn nomear<'a>(xs: &'a [Visto], nome: &str) -> Vec<(&'a Visto, String)> {
+    xs.iter()
+        .enumerate()
+        .map(|(i, x)| (x, format!("{nome}[{i}]")))
+        .collect()
+}
+
 struct Montador<'a> {
     r: &'a Retrato,
     ctx: Ctx<'a>,
@@ -102,6 +159,16 @@ struct Montador<'a> {
     /// Onde cada estrutura está em `p.itens`.
     posicao: HashMap<u64, usize>,
     vistos: HashSet<u64>,
+    /// Os objetos sem forma própria, que viram cartões.
+    comuns: Vec<Comum>,
+    /// O caminho até cada um deles (`loja.estoque`) e a distância.
+    caminhos: HashMap<u64, (String, usize)>,
+    /// As coleções que saem casa por casa dentro de um cartão.
+    dentro: HashSet<u64>,
+    /// Os objetos que já são uma linha de tabela.
+    em_tabela: HashSet<u64>,
+    /// Vetores com objetos de classes diferentes.
+    em_fila: Vec<u64>,
     p: Painel,
 }
 
@@ -148,6 +215,14 @@ impl<'a> Montador<'a> {
                     d.nomes.push(nome.to_string());
                 }
             }
+            if let Some(c) = self.comuns.iter_mut().find(|c| c.id == id) {
+                if fundura == 0 && (c.espera || !espera) && !c.nomes.iter().any(|n| n == nome) {
+                    c.nomes.push(nome.to_string());
+                }
+            }
+            return;
+        }
+        if self.colecao(id, c, nome, fundura, espera) {
             return;
         }
         let grade = |forma, linhas| Conteudo::Grade(Grade { id, forma, linhas });
@@ -159,6 +234,7 @@ impl<'a> Montador<'a> {
                     _ => false,
                 });
                 if camadas {
+                    self.p.cobertas.insert(id);
                     for (k, x) in xs.iter().enumerate().take(CAMADAS) {
                         self.visitar(x, &format!("{nome}[{k}]"), fundura + 1, espera);
                     }
@@ -186,7 +262,8 @@ impl<'a> Montador<'a> {
                     return;
                 }
                 let entradas = self.entradas(classe, campos);
-                if !entradas.is_empty() {
+                let entradas_vazias = entradas.is_empty();
+                if !entradas_vazias {
                     self.donas.push(Dona {
                         id,
                         nomes: vec![nome.to_string()],
@@ -200,11 +277,27 @@ impl<'a> Montador<'a> {
                         if d.inferida {
                             d.porque = "pelo nome da classe e dos campos".into();
                         }
+                        self.cobrir_tudo(id);
                         self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
                         return;
                     }
                 }
-                if fundura < FUNDURA {
+                if entradas_vazias {
+                    // sem forma própria: um cartão, com os campos vistos depois
+                    // (o que uma variável aponta direto já tem desenho)
+                    if self.comuns.len() < COMUNS && !self.ctx.sem_dados(v) {
+                        self.comuns.push(Comum {
+                            id,
+                            nomes: if fundura == 0 {
+                                vec![nome.to_string()]
+                            } else {
+                                Vec::new()
+                            },
+                            espera,
+                        });
+                        self.caminhos.insert(id, (nome.to_string(), fundura));
+                    }
+                } else if fundura < FUNDURA {
                     for (campo, v) in campos {
                         let no = matches!(v, Visto::Ref(i) if self.ctx.papeis_de(*i).is_some());
                         if !no {
@@ -213,7 +306,473 @@ impl<'a> Montador<'a> {
                     }
                 }
             }
-            Caixa::Funcao(_) => {}
+            Caixa::Funcao(n) => {
+                if let Some(f) = self.r.funcoes.get(&id) {
+                    let cartao = self.ctx.cartao_da_funcao(id, n, f);
+                    let d = self.desenho("função", id, String::new(), vec![cartao]);
+                    self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
+                    for (n, v) in &f.guarda {
+                        let cabe = self
+                            .caixa(v)
+                            .is_some_and(|(_, c)| self.ctx.cabe_no_campo(c));
+                        if !cabe && fundura < FUNDURA {
+                            self.visitar(v, &format!("{nome}.{n}"), fundura + 1, espera);
+                        }
+                    }
+                }
+            }
+            Caixa::Nativo(n) => {
+                let conteudo = match &n.vista {
+                    Vista::Campos(_) => {
+                        let cartao = self.ctx.cartao_nativo(id, n.tipo, &n.vista);
+                        Conteudo::Cena(Box::new(self.desenho(
+                            n.tipo,
+                            id,
+                            String::new(),
+                            vec![cartao],
+                        )))
+                    }
+                    _ => Conteudo::Nativo(n.clone()),
+                };
+                self.por(id, nome, espera, conteudo);
+            }
+        }
+    }
+
+    /// Um objeto sem desenho próprio (nem nó, nem estrutura, nem variante sem
+    /// dados)? É o que vira cartão ou linha de tabela.
+    fn comum(&self, v: &Visto) -> Option<(u64, &'a Txt, &'a [(Txt, Visto)])> {
+        let (id, c) = self.caixa(v)?;
+        let Caixa::Objeto { classe, campos } = c else {
+            return None;
+        };
+        let proprio = self.ctx.sem_dados(v)
+            || self.ctx.papeis_de(id).is_some()
+            || !self.entradas(classe, campos).is_empty()
+            || self.marcada(c);
+        (!proprio).then_some((id, classe, campos))
+    }
+
+    /// Uma estrutura com desenho próprio (pilha, lista, árvore)?
+    fn estrutura(&self, v: &Visto) -> bool {
+        match self.caixa(v) {
+            Some((id, c @ Caixa::Objeto { classe, campos })) => {
+                self.ctx.papeis_de(id).is_none()
+                    && (self.marcada(c) || !self.entradas(classe, campos).is_empty())
+            }
+            _ => false,
+        }
+    }
+
+    /// As coleções de objetos: tabela, se os objetos têm os mesmos campos;
+    /// cartões em fila, se são de classes diferentes; cada uma no seu desenho,
+    /// se são estruturas. Diz se resolveu.
+    fn colecao(&mut self, id: u64, c: &'a Caixa, nome: &str, fundura: usize, espera: bool) -> bool {
+        let r = self.r;
+        // o nome de cada item, para o que é desenhado à parte
+        let (forma, itens): (_, Vec<(&'a Visto, String)>) = match c {
+            Caixa::Vetor(xs) => ("vetor", nomear(xs, nome)),
+            Caixa::Tupla(xs) => ("tupla", nomear(xs, nome)),
+            Caixa::Conjunto(xs) => ("conjunto", nomear(xs, nome)),
+            Caixa::Dicionario(xs) => (
+                "dicionário",
+                xs.iter()
+                    .map(|(k, v)| (v, format!("{nome}[{}]", self.ctx.em_casa(k))))
+                    .collect(),
+            ),
+            _ => return false,
+        };
+        let nulo = |v: &Visto| matches!(v, Visto::Simples { tipo, .. } if *tipo == "nulo");
+        let cheios: Vec<&(&Visto, String)> = itens.iter().filter(|(v, _)| !nulo(v)).collect();
+        if cheios.is_empty() || fundura >= FUNDURA {
+            return false;
+        }
+        if cheios.iter().all(|(v, _)| self.estrutura(v)) {
+            // torres = [Pilha, Pilha, Pilha]: cada pilha com o nome `torres[0]`
+            for (v, n) in cheios.iter().take(CAMADAS) {
+                self.visitar(v, n, fundura + 1, espera);
+            }
+            return forma == "vetor" && cheios.len() == itens.len() && itens.len() <= CAMADAS;
+        }
+        if let Some((classe, colunas)) = self.mesmos_campos(&cheios) {
+            let linhas: Vec<Option<u64>> = itens
+                .iter()
+                .map(|(v, _)| self.caixa(v).map(|(i, _)| i))
+                .collect();
+            let faltam = colunas.len().saturating_sub(COLUNAS);
+            let mut nomes: Vec<(Txt, usize)> = Vec::new();
+            let do_quadro = r.quadros.last().into_iter().flat_map(|q| &q.variaveis);
+            for (n, v) in do_quadro.chain(&r.globais) {
+                let Visto::Ref(x) = v else { continue };
+                if let Some(i) = linhas.iter().position(|l| *l == Some(*x)) {
+                    if !nomes.iter().any(|(m, _)| m == n) {
+                        nomes.push((n.clone(), i));
+                    }
+                }
+            }
+            if nomes.iter().any(|(n, _)| &**n != "isto") {
+                nomes.retain(|(n, _)| &**n != "isto");
+            }
+            for l in linhas.iter().flatten() {
+                self.em_tabela.insert(*l);
+                self.vistos.insert(*l);
+                self.p.cobertas.insert(*l);
+                self.cobrir_pequenas(*l);
+            }
+            let t = Tabela {
+                id,
+                forma,
+                classe,
+                colunas: colunas.into_iter().take(COLUNAS).collect(),
+                faltam,
+                linhas,
+                nomes,
+            };
+            let poucas = t.linhas.len() <= CAMADAS;
+            self.por(id, nome, espera, Conteudo::Tabela(t));
+            // o que uma célula só resume (outro objeto, um vetor grande) é
+            // desenhado à parte, se as linhas são poucas
+            for (v, n) in cheios {
+                let Some((_, linha)) = self.caixa(v) else {
+                    continue;
+                };
+                let dentro: Vec<(&Visto, String)> = match linha {
+                    Caixa::Objeto { campos, .. } => campos
+                        .iter()
+                        .map(|(c, x)| (x, format!("{n}.{c}")))
+                        .collect(),
+                    Caixa::Tupla(xs) => nomear(xs, n),
+                    Caixa::Dicionario(xs) => xs
+                        .iter()
+                        .map(|(k, x)| (x, format!("{n}[{}]", self.ctx.em_casa(k))))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                for (x, n) in dentro {
+                    let Some((i, c)) = self.caixa(x) else {
+                        continue;
+                    };
+                    if self.ctx.cabe_no_campo(c) || self.ctx.papeis_de(i).is_some() {
+                        continue;
+                    }
+                    if poucas {
+                        self.visitar(x, &n, fundura + 1, espera);
+                    } else {
+                        self.p.cobertas.insert(i);
+                    }
+                }
+            }
+            return true;
+        }
+        if cheios.iter().any(|(v, _)| self.comum(v).is_some()) {
+            if forma == "vetor" {
+                self.em_fila.push(id);
+                // o lugar dele já fica marcado, para outro nome achar o desenho
+                self.por(
+                    id,
+                    nome,
+                    espera,
+                    Conteudo::Grade(Grade {
+                        id,
+                        forma,
+                        linhas: Vec::new(),
+                    }),
+                );
+                return true;
+            }
+            for (v, n) in cheios.iter().take(CAMADAS) {
+                self.visitar(v, n, fundura + 1, espera);
+            }
+            return false;
+        }
+        // vetores e dicionários que não cabem na casa do item ganham desenho
+        let matriz = matches!(c, Caixa::Vetor(xs) if self.eh_matriz(xs));
+        if !matriz {
+            for (v, n) in cheios.iter().take(CAMADAS) {
+                let cabe = match self.caixa(v) {
+                    Some((_, c)) => self.ctx.cabe_no_campo(c),
+                    None => true,
+                };
+                if !cabe && !matches!(self.caixa(v), Some((_, Caixa::Objeto { .. }))) {
+                    self.visitar(v, n, fundura + 1, espera);
+                } else if let Some((i, _)) = self.caixa(v) {
+                    self.p.cobertas.insert(i);
+                }
+            }
+        }
+        false
+    }
+
+    /// O que uma estrutura guarda aparece no desenho dela, com o nome de cada
+    /// item: nada de dentro volta como caixa solta.
+    fn cobrir_tudo(&mut self, id: u64) {
+        let mut fila = vec![id];
+        let mut vistas = HashSet::new();
+        while let Some(id) = fila.pop() {
+            if !vistas.insert(id) {
+                continue;
+            }
+            self.p.cobertas.insert(id);
+            let Some(c) = self.ctx.montao.get(&id).copied() else {
+                continue;
+            };
+            let mut por = |v: &Visto| {
+                if let Visto::Ref(x) = v {
+                    fila.push(*x);
+                }
+            };
+            match c {
+                Caixa::Vetor(xs) | Caixa::Tupla(xs) | Caixa::Conjunto(xs) => {
+                    xs.iter().for_each(&mut por)
+                }
+                Caixa::Dicionario(xs) => xs.iter().for_each(|(k, v)| {
+                    por(k);
+                    por(v);
+                }),
+                Caixa::Objeto { campos, .. } => campos.iter().for_each(|(_, v)| por(v)),
+                Caixa::Funcao(_) | Caixa::Nativo(_) => {}
+            }
+        }
+    }
+
+    /// As coleções pequenas que saem dentro da própria linha da tabela.
+    fn cobrir_pequenas(&mut self, id: u64) {
+        let valores: Vec<&Visto> = match self.ctx.montao.get(&id).copied() {
+            Some(Caixa::Objeto { campos, .. }) => campos.iter().map(|(_, v)| v).collect(),
+            Some(Caixa::Dicionario(xs)) => xs.iter().map(|(_, v)| v).collect(),
+            Some(Caixa::Tupla(xs)) => xs.iter().collect(),
+            _ => Vec::new(),
+        };
+        for v in valores {
+            if let Some((i, c)) = self.caixa(v) {
+                if self.ctx.cabe_no_campo(c) {
+                    self.p.cobertas.insert(i);
+                }
+            }
+        }
+    }
+
+    /// Se todos os itens são objetos comuns da mesma classe, tuplas do mesmo
+    /// tamanho ou dicionários com chaves de texto, a classe e as colunas.
+    fn mesmos_campos(&self, itens: &[&(&'a Visto, String)]) -> Option<(String, Vec<Txt>)> {
+        let caixas: Vec<&Caixa> = itens
+            .iter()
+            .map(|(v, _)| self.caixa(v).map(|(_, c)| c))
+            .collect::<Option<_>>()?;
+        match caixas[0] {
+            Caixa::Objeto { classe, campos } => {
+                let iguais = itens
+                    .iter()
+                    .all(|(v, _)| self.comum(v).is_some_and(|(_, c, _)| c == classe));
+                (iguais && !campos.is_empty()).then(|| {
+                    (
+                        classe.to_string(),
+                        campos.iter().map(|(n, _)| n.clone()).collect(),
+                    )
+                })
+            }
+            Caixa::Tupla(xs) if !xs.is_empty() => {
+                let n = xs.len();
+                caixas
+                    .iter()
+                    .all(|c| matches!(c, Caixa::Tupla(ys) if ys.len() == n))
+                    .then(|| {
+                        let colunas = (0..n).map(|i| Txt::from(i.to_string())).collect();
+                        (String::new(), colunas)
+                    })
+            }
+            Caixa::Dicionario(_) => {
+                let mut colunas: Vec<Txt> = Vec::new();
+                for c in &caixas {
+                    let Caixa::Dicionario(xs) = c else {
+                        return None;
+                    };
+                    for (k, _) in xs {
+                        let Visto::Simples { texto, tipo } = k else {
+                            return None;
+                        };
+                        if *tipo != "texto" {
+                            return None;
+                        }
+                        let k = Txt::from(super::extrair::sem_aspas(texto));
+                        if !colunas.contains(&k) {
+                            colunas.push(k);
+                        }
+                    }
+                }
+                // registros têm as mesmas chaves; se cada um tem as suas, não
+                // são colunas
+                let cheias: usize = caixas
+                    .iter()
+                    .map(|c| match c {
+                        Caixa::Dicionario(xs) => xs.len(),
+                        _ => 0,
+                    })
+                    .sum();
+                (!colunas.is_empty() && cheias * 2 > colunas.len() * caixas.len())
+                    .then_some((String::new(), colunas))
+            }
+            _ => None,
+        }
+    }
+
+    /// Os campos dos objetos comuns: a coleção pequena sai no próprio cartão,
+    /// o resto ganha o seu desenho. Um campo pode levar a outro objeto comum,
+    /// que entra no fim da fila.
+    fn campos_dos_comuns(&mut self) {
+        let mut k = 0;
+        while k < self.comuns.len() {
+            let (id, espera) = (self.comuns[k].id, self.comuns[k].espera);
+            k += 1;
+            let Some(Caixa::Objeto { campos, .. }) = self.ctx.montao.get(&id).copied() else {
+                continue;
+            };
+            let (caminho, fundura) = self.caminhos[&id].clone();
+            for (campo, v) in campos {
+                let Some((x, c)) = self.caixa(v) else {
+                    continue;
+                };
+                let outro = self.comum(v).is_some();
+                if !outro && !self.vistos.contains(&x) && self.ctx.cabe_no_campo(c) {
+                    self.dentro.insert(x);
+                    self.p.cobertas.insert(x);
+                    continue;
+                }
+                let no = self.ctx.papeis_de(x).is_some();
+                // uma corrente de objetos segue até o fim; o resto, só perto
+                if outro || (!no && fundura < FUNDURA) {
+                    self.visitar(v, &format!("{caminho}.{campo}"), fundura + 1, espera);
+                }
+            }
+        }
+    }
+
+    fn desenho(
+        &self,
+        forma: &'static str,
+        id: u64,
+        titulo: String,
+        cartoes: Vec<super::cartoes::Cartao>,
+    ) -> Desenho {
+        Desenho {
+            forma,
+            titulo: if titulo.is_empty() {
+                cartoes
+                    .first()
+                    .map(|c| c.titulo.clone())
+                    .unwrap_or_default()
+            } else {
+                titulo
+            },
+            id: Some(id),
+            inferida: false,
+            corpo: Corpo::Cartoes(Cartoes {
+                cartoes,
+                ..Default::default()
+            }),
+            legenda: Vec::new(),
+            porque: String::new(),
+            campos: Vec::new(),
+        }
+    }
+
+    /// Os cartões dos objetos comuns que não são linha de tabela, um desenho
+    /// para cada grupo de objetos ligados.
+    fn cartoes(&mut self) {
+        let mut comuns = std::mem::take(&mut self.comuns);
+        comuns.retain(|c| !self.em_tabela.contains(&c.id));
+        for (ordem, faltam) in self.ctx.grupos_de_comuns(&comuns) {
+            let onde: HashMap<u64, usize> =
+                ordem.iter().enumerate().map(|(i, x)| (*x, i)).collect();
+            let de = |id: u64| comuns.iter().find(|c| c.id == id);
+            let mut cartoes = Vec::new();
+            for &id in &ordem {
+                let mut c = self.ctx.cartao(id, &onde, &self.dentro);
+                let mut nomes = de(id).map(|c| c.nomes.clone()).unwrap_or_default();
+                if nomes.len() > 1 {
+                    nomes.retain(|n| n != "isto");
+                }
+                c.nomes = nomes.into_iter().map(Txt::from).collect();
+                cartoes.push(c);
+                self.p.cobertas.insert(id);
+            }
+            // o nome do desenho é o de quem está na frente
+            let primeiro = ordem
+                .iter()
+                .find(|x| de(**x).is_some_and(|c| !c.nomes.is_empty() && !c.espera))
+                .or(ordem.first())
+                .copied()
+                .unwrap_or_default();
+            let mut nomes = de(primeiro).map(|c| c.nomes.clone()).unwrap_or_default();
+            if nomes.is_empty() {
+                nomes.push(self.caminhos[&primeiro].0.clone());
+            }
+            let espera = ordem.iter().all(|x| de(*x).is_none_or(|c| c.espera));
+            let classe = cartoes
+                .get(onde[&primeiro])
+                .map(|c| c.titulo.clone())
+                .unwrap_or_default();
+            let forma = if self.r.classes.eh_registro(&classe) {
+                "registro"
+            } else if self.r.classes.eh_variante(&classe) {
+                "enumeração"
+            } else {
+                "objeto"
+            };
+            // o número do desenho é o do objeto mais antigo: ele não muda
+            // quando um novo entra no grupo
+            let id = ordem.iter().copied().min().unwrap_or_default();
+            let mut d = self.desenho(forma, id, classe, cartoes);
+            if let Corpo::Cartoes(c) = &mut d.corpo {
+                c.faltam = faltam;
+            }
+            self.p.itens.push(Item {
+                id,
+                nomes,
+                espera,
+                conteudo: Conteudo::Cena(Box::new(d)),
+            });
+        }
+        // os vetores mistos, agora que se sabe o que cada campo mostra
+        for id in std::mem::take(&mut self.em_fila) {
+            let Some(Caixa::Vetor(xs)) = self.ctx.montao.get(&id).copied() else {
+                continue;
+            };
+            for x in xs {
+                if let Some((i, Caixa::Objeto { campos, .. })) = self.caixa(x) {
+                    self.p.cobertas.insert(i);
+                    for (_, v) in campos {
+                        if let Some((j, c)) = self.caixa(v) {
+                            if self.ctx.cabe_no_campo(c) {
+                                self.dentro.insert(j);
+                                self.p.cobertas.insert(j);
+                            }
+                        }
+                    }
+                }
+            }
+            let fila = self.ctx.cartoes_em_fila(id, xs, &self.dentro);
+            let mut d = self.desenho("vetor", id, format!("vetor de {}", xs.len()), Vec::new());
+            d.corpo = Corpo::Cartoes(fila);
+            if let Some(&i) = self.posicao.get(&id) {
+                self.p.itens[i].conteudo = Conteudo::Cena(Box::new(d));
+            }
+        }
+    }
+
+    /// Os textos que a função que está rodando percorre letra por letra.
+    fn textos(&mut self) {
+        for (i, t) in self.r.usos.textos.iter().enumerate() {
+            let conta = t
+                .nome
+                .bytes()
+                .fold(7u64, |h, b| (h * 31 + u64::from(b)) % 1_000_003);
+            self.p.itens.push(Item {
+                id: DOS_TEXTOS + conta,
+                nomes: vec![t.nome.clone()],
+                espera: false,
+                conteudo: Conteudo::Texto(i),
+            });
         }
     }
 
@@ -250,7 +809,9 @@ impl<'a> Montador<'a> {
         let donas = std::mem::take(&mut self.donas);
         let soltos = std::mem::take(&mut self.soltos);
         for l in self.ctx.ligadas(donas, soltos) {
-            self.p.cobertas.extend(&l.cobre);
+            for id in &l.cobre {
+                self.cobrir_tudo(*id);
+            }
             self.posicao.insert(l.id, self.p.itens.len());
             self.p.itens.push(Item {
                 id: l.id,
