@@ -45,7 +45,7 @@ async function abrirEm(endereco, [w, h]) {
   await nav.rodar(`(src, w, h) => { document.body.style.margin = 0; document.body.innerHTML = '<iframe id="quadro" style="border:0;display:block"></iframe>'; const q = document.getElementById('quadro'); q.style.width = w + 'px'; q.style.height = h + 'px'; q.src = src; }`, endereco, w, h);
 }
 /** Para a cena num ponto e devolve a imagem dela e as medidas da barra. */
-async function ver(ponto) {
+async function ver(ponto, inteira) {
   await ate(`(j, d) => d.querySelector('.palco.aberto') && d.querySelector('.palco-espera').hidden`, 'a cena abrir');
   await no(`async (j, d, p) => {
     await d.fonts.ready;
@@ -55,10 +55,25 @@ async function ver(ponto) {
     t.dispatchEvent(new j.Event('input', { bubbles: true }));
   }`, ponto);
   await esperar(700);
-  return no(`(j, d) => {
+  // a execução, acontecimento por acontecimento: quando cada um começa e o que diz
+  const execucao = !inteira ? [] : await no(`async (j, d) => {
+    const t = d.querySelector('.palco-tempo:not(.palco-onde)'), aqui = t.value, l = [];
+    for (let k = 0; k <= 40; k++) {
+      t.value = Math.round((k / 40) * t.max);
+      t.dispatchEvent(new j.Event('input', { bubbles: true }));
+      await new Promise((r) => j.requestAnimationFrame(() => j.requestAnimationFrame(r)));
+      const f = t.getAttribute('aria-valuetext');
+      if (l.at(-1)?.[1] !== f) l.push([t.value, f]);
+    }
+    t.value = aqui;
+    t.dispatchEvent(new j.Event('input', { bubbles: true }));
+    return [t.max, ...l.map((x) => x.join(' '))];
+  }`);
+  if (inteira) await esperar(500);
+  return { execucao, ...(await no(`(j, d) => {
     const estilo = (e) => { const s = j.getComputedStyle(e), r = e.getBoundingClientRect(); return [e.className?.baseVal ?? e.className, r.x, r.y, r.width, r.height, s.color, s.backgroundColor, s.fontFamily, s.fontSize, s.fontWeight, s.letterSpacing, s.lineHeight, s.borderRadius, s.opacity].join(' '); };
     return { imagem: d.querySelector('.palco-cena').toDataURL(), barra: [...d.querySelectorAll('.palco header *, .palco .palco-controles *')].filter((e) => !e.matches('.palco-nome')).map(estilo) };
-  }`);
+  }`)) };
 }
 const trocarTema = () => no(`(j, d) => [...d.querySelectorAll('.palco-texto')].find((b) => /Tema/.test(b.textContent)).click()`);
 
@@ -79,7 +94,7 @@ try {
         await ate(`(j, d) => !!d.querySelector('#btAssistir:not([disabled])')`, 'o editor abrir');
         await esperar(200);
         await no(`(j, d) => { const b = d.querySelector('#btAssistir'); b.focus(); b.click(); }`);
-        vistas.editor = [await ver(PONTO[e.arq] ?? 0.5)];
+        vistas.editor = [await ver(PONTO[e.arq] ?? 0.5, true)];
         await nav.foto(`${e.arq}-${onde}-escuro-editor`);
         await trocarTema();
         vistas.editor.push(await ver(PONTO[e.arq] ?? 0.5));
@@ -88,7 +103,7 @@ try {
         await abrirEm('/index.html', tela);
         await ate(`(j, d) => d.querySelectorAll('.sua-nomes input').length > 0`, 'a landing abrir');
         await no(`(j, d, i) => { const r = d.querySelectorAll('.sua-nomes input')[i]; r.checked = true; r.dispatchEvent(new j.Event('change', { bubbles: true })); d.querySelector('.sua-rodar').click(); }`, i);
-        vistas.landing = [await ver(PONTO[e.arq] ?? 0.5)];
+        vistas.landing = [await ver(PONTO[e.arq] ?? 0.5, true)];
         await nav.foto(`${e.arq}-${onde}-escuro-landing`);
         await trocarTema();
         vistas.landing.push(await ver(PONTO[e.arq] ?? 0.5));
@@ -96,6 +111,8 @@ try {
 
         for (const [n, tema] of ['escuro', 'claro'].entries()) {
           const [a, b] = [vistas.editor[n], vistas.landing[n]];
+          const outra = a.execucao.findIndex((x, k) => x !== b.execucao[k]);
+          if (!n) confere(outra < 0 && a.execucao.length === b.execucao.length, `${e.nome} (${onde}, ${tema}): a execução é a mesma`, [a.execucao[0], b.execucao[0], a.execucao.slice(outra, outra + 3), b.execucao.slice(outra, outra + 3)]);
           const muda = a.barra.map((x, k) => [x, b.barra[k]]).find(([x, y]) => x !== y);
           confere(!muda && a.barra.length === b.barra.length, `${e.nome} (${onde}, ${tema}): a barra é a mesma`, muda);
           const pontos = await nav.rodar(`async (a, b) => {
