@@ -1,6 +1,6 @@
 # Proposta de landing
 
-Página nova, ainda sem aprovação. A atual, em `site/`, continua como está. Abre sem montagem: qualquer servidor estático nesta pasta serve (`python3 -m http.server`).
+Página nova, ainda não publicada. A atual, em `site/`, continua como está. Abre sem montagem: qualquer servidor estático nesta pasta serve (`python3 -m http.server`).
 
 - `index.html`, `estilo.css`, `cenas.js`, `ponto.js`: a página. O ponto verde é um elemento só, e cada cena diz onde ele deve estar (`alvos` em `cenas.js`).
 - A câmera, em `cenas.js`: `viagem` move o que está dentro de cada `.mundo` por uma lista de poses; `passar` abre o ponto verde de uma cena para a outra na tela de rolagem que separa as duas; `#casa` volta para o quarto usando o mesmo palco da abertura. Os cantos do monitor na cena filmada ficam em `CENA`, no começo da tomada; a cena toda gira junto com a tela até ela ficar de frente. No fim de `#casa`, o ponto cresce até virar o fundo verde da parte seguinte.

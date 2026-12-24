@@ -216,9 +216,9 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est�
 
   function medir() {
     const vw = innerWidth, vh = palco.clientHeight;
-    // deitada, a cena cobre a janela, com uma sobra para a câmera balançar; em pé, cabem o monitor, a bandeira e o rosto dele
-    const e = estreita() ? Math.max(vw / 1350, (0.4 * vh) / CENA.h) : 1.04 * Math.max(vw / CENA.w, vh / CENA.h);
-    const x = estreita() ? -240 * e : -17, y = estreita() ? vh * 0.265 : (vh - CENA.h * e) / 2;
+    // deitada, a cena cobre a janela, com uma sobra para a câmera balançar; em pé, cabem a ponta do monitor, a bandeira, a caneca, a mão e o perfil inteiro dele
+    const e = estreita() ? Math.max(vw / 1560, (0.37 * vh) / CENA.h) : 1.04 * Math.max(vw / CENA.w, vh / CENA.h);
+    const x = estreita() ? vw - 1890 * e : -17, y = estreita() ? vh * 0.28 : (vh - CENA.h * e) / 2;
     m = { vw, vh, e1: e, x1: x + CENA.cx * e, y1: y + CENA.cy * e };
     // a parte vazia da tela do monitor, embaixo do código, onde ficam os textos do quarto
     const lado = parseFloat(getComputedStyle($('.topo')).paddingLeft), mx = Math.max(lado, x + 60 * e), my = y + 296 * e;

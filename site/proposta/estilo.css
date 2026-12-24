@@ -55,7 +55,8 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .cena { position: relative; height: calc(var(--telas) * 100vh); height: calc(var(--telas) * 100svh); color: var(--f); }
 /* com o voo ligado, os palcos ficam parados na janela, um sobre o outro, e a rolagem só leva a câmera (o fim de cenas.js) */
 .voo .cena > .palco { position: fixed; left: 0; right: 0; }
-.enchendo #ponto { visibility: hidden; } .enchendo .casa-texto { pointer-events: none; }
+.enchendo #ponto { visibility: hidden; } .enchendo .quem { background: none; } /* o verde é o ponto crescendo, e os títulos já sobem com ele */
+ .enchendo .casa-texto { pointer-events: none; }
 .voo .palco.longe { clip-path: inset(50%); pointer-events: none; }
 .lente, .mundo { position: absolute; inset: 0; }
 .palco.saindo { background: none !important; } .saindo > .lente { background: var(--fundo); }
@@ -198,7 +199,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 #editor .veu { height: 24%; background: linear-gradient(var(--fundo) 84%, transparent); }
 
 /* ----------------------------------------------------------- para quem */
-.quem { position: relative; z-index: 14; background: var(--ponto); color: var(--f); padding: clamp(84px, 11vh, 130px) var(--lado) clamp(80px, 14vh, 150px); display: grid; grid-template-columns: 1fr 1fr; gap: 64px 7vw; }
+.quem { position: relative; z-index: 14; margin-top: -50vh; margin-top: -50svh; background: var(--ponto); color: var(--f); padding: clamp(84px, 11vh, 130px) var(--lado) clamp(80px, 14vh, 150px); display: grid; grid-template-columns: 1fr 1fr; gap: 64px 7vw; }
 .quem h2 { font-size: clamp(34px, 5.2vw, 84px); line-height: 0.98; margin-bottom: 0.7em; }
 .quem ul { list-style: none; }
 .quem li { border-top: 1px solid var(--linha); padding: 18px 0 20px; font-size: clamp(18px, 1.55vw, 23px); line-height: 1.36; letter-spacing: -0.01em; }
@@ -224,7 +225,8 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
   .heroi-pe { position: absolute; left: var(--lado); right: var(--lado); display: block; bottom: max(26px, 4svh); } .heroi-pe .heroi-acoes { margin-top: 20px; } .heroi-nota { margin-top: 14px; font-size: 15px; } .heroi-frase { font-size: clamp(22px, 5.4vw, 34px); max-width: 21em; }
   .legenda, .casa-texto { left: var(--lado); right: var(--lado); width: auto; height: auto; top: auto; bottom: max(26px, 5svh); } .legenda { bottom: 5svh; font-size: clamp(24px, 6.4vw, 40px); } .legenda-ganho { font-size: clamp(18px, 4.7vw, 27px); } .legenda-ganho p + p { margin-top: 0.7em; }
   .casa-texto .fim-chamada { font-size: 20px; } .casa-texto .fim-codigo { font-size: clamp(20px, 5.6vw, 40px); } .sobra { display: none; }
-  #codigo-volta { font-size: min(2.8vw, 1.95svh); }
+  .codigo { --rec: 1.6ch; left: calc(var(--lado) + 1.6ch); top: 33%; }
+  #codigo-volta { font-size: min(2.75vw, 2svh); }
   .codigo-num { visibility: hidden; } .veu { height: 32%; }
   .codigo-faixa { left: -14px; width: 39ch; }
   .mesa-teste { left: var(--lado); right: var(--lado); width: auto; top: auto; bottom: 3svh; }
@@ -244,7 +246,7 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
   #uso { height: auto; bottom: auto; top: 25%; width: min(calc(100% - 2 * var(--lado)), 41svh); max-width: none; aspect-ratio: 500 / 860; } .falas-uso { top: 74px; } .falas-uso .fala { font-size: clamp(18px, 5.1vw, 29px); line-height: 1.14; }
   .quem { grid-template-columns: 1fr; }
 }
-@media (max-width: 860px) and (max-height: 700px) { .heroi-nota { display: none; } .var { min-height: 2.3em; font-size: 13px; } .frase { min-height: 3.2em; padding-top: 0.6em; font-size: 14px; } #uso { top: 26.5%; width: min(calc(100% - 2 * var(--lado)), 40svh); } .falas-uso .fala { font-size: 18px; } #tomada .fala { font-size: 22px; } .codigo-editor { top: 29.5%; font-size: min(3.9vw, 2.05svh); } .cabeca[data-cabeca] p { font-size: 13px; line-height: 1.32; } .tempo-texto h2 + p { font-size: 13px; } }
+@media (max-width: 860px) and (max-height: 700px) { .heroi-nota { display: none; } .var { min-height: 2.3em; font-size: 13px; } .frase { min-height: 3.2em; padding-top: 0.6em; font-size: 14px; } #uso { top: 26.5%; width: min(calc(100% - 2 * var(--lado)), 40svh); } .falas-uso .fala { font-size: 18px; } :is(#tomada, #volta) .fala { font-size: 22px; } .codigo-editor { top: 29.5%; font-size: min(3.9vw, 2.05svh); } .cabeca[data-cabeca] p { font-size: 13px; line-height: 1.32; } .tempo-texto h2 + p { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
 
 /* ------------------------------ se a biblioteca de animação não carregar */
@@ -254,4 +256,4 @@ code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .simples :is(.tela, .fundo, .veu, .mesa-teste, .codigo-editor, .codigo, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, .sobra) { display: none; }
 .simples .uso-parada { display: block; width: 100%; height: auto; }
 .simples :is(.fala, .fala-editor, .legenda, .casa-texto, .cabeca, .tempo-texto, .mundo, .falas) { position: static; opacity: 1; visibility: visible; transform: none; height: auto; margin-bottom: 34px; }
-.simples .topo-logo { opacity: 1; } .simples .topo { position: absolute; }
+.simples .quem { margin-top: 0; } .simples .topo-logo { opacity: 1; } .simples .topo { position: absolute; }
