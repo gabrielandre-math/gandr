@@ -40,7 +40,7 @@ fn objetos_json(m: &Marcas<u64>) -> Json {
 /// Os passos do aluno entre `de` e `de + quantos` (até [`PASSOS_POR_CENA`]),
 /// no formato de `viagem_passos`, com `contas` e `objetos`. Responde também
 /// `ate` (de onde pedir o resto) e, no último pedaço, `fim`: as contas que o
-/// fim do programa terminou.
+/// fim do programa terminou, e `depois`: a memória depois da última linha.
 pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
     com_sessao(|s| {
         let v = &s.viagem;
@@ -103,6 +103,14 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
         if acabou {
             da_biblioteca.extend(contas.map(|c| conta_json(&mapa, &c)));
             j.inserir("fim", Json::Lista(da_biblioteca));
+            if let (Some(k), Some(r)) = (anterior, v.retrato_do_fim()) {
+                let trecho = v.marcos[k].trecho;
+                let mut f = passo_json(p, trecho, &v.saida, String::new(), &r, antes.as_ref());
+                let (desenhos, cobertas) = painel_da_cena_json(&r);
+                f.inserir("desenhos", desenhos);
+                f.inserir("cobertas", cobertas);
+                j.inserir("depois", f);
+            }
         } else {
             j.inserir("resto", Json::Lista(da_biblioteca));
         }
