@@ -28,11 +28,23 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
   const vertice = (q: Peca) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && !!q.texto && !!q.chave;
   /** O texto do vértice e, quando ele é um objeto do programa, o número dele. */
   const deQuem = (q: Peca) => [q.texto!, ...(/^o\d+$/.test(q.chave!) ? [`#${q.chave!.slice(1)}`] : [])];
+  /** Onde está cada vértice: pelo que está escrito nele e, num grafo de números com nomes, pelo número. */
+  const pecasDe = (d: Desenho): Map<string, string> => {
+    const m = new Map(d.cena!.pecas.flatMap((q) => (vertice(q) ? deQuem(q).map((x) => [x, q.chave!] as const) : [])));
+    d.pintura?.chaves.forEach((c, i) => m.has(String(i)) || m.set(String(i), c));
+    return m;
+  };
+  /** As variáveis que o núcleo sabe que dizem um vértice deste grafo. */
+  const ponteiros = new Map<number, Set<string>>();
   const grafosDe = (p: Passo) => p.desenhos.filter((d) => d.forma === 'grafo' && d.cena && d.cena.pecas.length <= PECAS);
   for (const p of passos)
     for (const d of grafosDe(p)) {
       if (!vertices.has(d.id)) [vertices.set(d.id, new Set()), nomes.set(d.id, new Set())];
-      for (const q of d.cena!.pecas) if (vertice(q)) for (const x of deQuem(q)) vertices.get(d.id)!.add(x);
+      for (const x of pecasDe(d).keys()) vertices.get(d.id)!.add(x);
+      for (const n of d.pintura?.ponteiros ?? []) {
+        if (!ponteiros.has(d.id)) ponteiros.set(d.id, new Set());
+        ponteiros.get(d.id)!.add(`${p.quadros[p.quadros.length - 1]?.funcao ?? ''}/${n}`);
+      }
       for (const n of d.nomes) nomes.get(d.id)!.add(n.split('.').pop()!);
     }
   if (!vertices.size) return saida;
@@ -55,6 +67,10 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     let r = anda.get(k);
     if (r === undefined) {
       const xs = [...(valores.get(`${funcao}/${nome}`) ?? [])];
+      // a que o código usa como vértice pode começar sem nenhum: `-1`
+      if (ponteiros.get(id)?.has(`${funcao}/${nome}`)) return anda.set(k, xs.some((x) => vertices.get(id)!.has(x))), anda.get(k)!;
+      // um número que o código não usa como vértice não está em nenhum
+      if (ponteiros.has(id) && xs.every((x) => /^-?\d+$/.test(x))) return anda.set(k, false), false;
       const so = xs.length > 1 && xs.every((x) => vertices.get(id)!.has(x));
       // um número pode ser só um contador: ele conta quando o código o usa no grafo
       const numero = xs.every((x) => /^-?\d+$/.test(x));
@@ -63,14 +79,14 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     return r;
   };
 
-  interface Andamento { vistos: Set<string>; andadas: Set<string>; quando: Map<string, [string, number]>; base: number; acabou: boolean }
+  interface Andamento { vistos: Set<string>; andadas: Set<string>; quando: Map<string, [string, number]>; base: number; acabou: boolean; anotados?: Set<string>; escolhidas?: Set<string> }
   const estados = new Map<number, Andamento>();
   passos.forEach((p, i) => {
     const m = new Map<number, NoGrafo>();
     for (const d of grafosDe(p)) {
       let s = estados.get(d.id);
       if (!s) estados.set(d.id, (s = { vistos: new Set(), andadas: new Set(), quando: new Map(), base: -1, acabou: false }));
-      const peca = new Map(d.cena!.pecas.flatMap((q) => (vertice(q) ? deQuem(q).map((x) => [x, q.chave!] as const) : [])));
+      const peca = pecasDe(d);
       const ligadas = new Map(d.cena!.pecas.flatMap((q) => (q.tipo === 'linha' && q.chave ? [[q.chave, !!q.seta] as const] : [])));
       const topo = p.quadros.length - 1;
       const agora: { nome: string; em: string; i: number }[] = [];
@@ -100,9 +116,18 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
         ligacao = ligadas.has(ida) ? ida : ligadas.get(volta) === false ? volta : null;
         if (ligacao) break;
       }
+      // a ligação que a linha leu na lista delas
+      const lidas = ligacao ? [] : d.cena!.pecas.filter((q) => q.tipo === 'linha' && q.uso === 'lida' && q.chave);
+      if (lidas.length === 1) ligacao = lidas[0].chave!;
       if (ultima && !s.vistos.has(ultima.em) && ligacao) s.andadas = new Set([...s.andadas, ligacao]);
-      if (agora.some((a) => !s!.vistos.has(a.em))) s.vistos = new Set([...s.vistos, ...agora.map((a) => a.em)]);
-      m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: s.vistos, andadas: s.andadas });
+      // olhar um vizinho, ou todos num laço, não é estar nele
+      const estao = d.pintura?.ponteiros.length ? agora.filter((a) => d.pintura!.andam.includes(a.nome)) : agora;
+      if (estao.some((a) => !s!.vistos.has(a.em))) s.vistos = new Set([...s.vistos, ...estao.map((a) => a.em)]);
+      // quando o programa anota quem já visitou, vale o que ele anotou, e fica até ele começar outra vez
+      const { vistos, escolhidas } = d.pintura ?? {};
+      if (vistos) s.anotados = new Set(vistos);
+      if (escolhidas) s.escolhidas = new Set(escolhidas);
+      m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: s.anotados ?? s.vistos, andadas: s.escolhidas ?? (s.anotados ? new Set() : s.andadas) });
     }
     if (m.size) saida.set(p.passo, m);
   });
@@ -117,7 +142,7 @@ export function noGrafo(g: NoGrafo | undefined, d: Desenho, chave: string | unde
   const [ultima, ...outras] = g.agora;
   if (g.ligacao) {
     // de onde o programa está para o vizinho que ele olha
-    if (chave === ultima.em) return { uso: 1, usado: 0 };
+    if (chave === ultima?.em) return { uso: 1, usado: 0 };
     if (g.ligacao.split('>').includes(chave)) return { verde: 1 };
   } else if (ultima?.em === chave) return { verde: 1 };
   return g.vistos.has(chave) || outras.some((o) => o.em === chave) ? { usado: 1 } : {};

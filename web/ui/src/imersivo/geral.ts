@@ -17,6 +17,13 @@ const CRESCE = 2.15;
 const LARGA = 210;
 
 /** Numa casa, verdadeiro e falso são V e F, a letra vem sem as crases e um objeto se chama pelo texto que guarda (ou pela classe). */
+/** O que o desenho do núcleo escreve em cada objeto: a casa que guarda um nó diz qual ele é. */
+const nosEscritos = new WeakMap<Passo, Map<string, string>>();
+const escritoNoNo = (ref: number, p: Passo) => {
+  let m = nosEscritos.get(p);
+  if (!m) nosEscritos.set(p, (m = new Map(p.desenhos.flatMap((d) => d.cena?.pecas ?? []).flatMap((q) => (/^o\d+$/.test(q.chave ?? '') && q.texto ? [[q.chave!, q.texto] as [string, string]] : [])))));
+  return m.get(`o${ref}`);
+};
 const naCasa = (v: Valor, p: Passo) => {
   if (v.tipo === 'lógico') return v.texto === 'verdadeiro' ? 'V' : 'F';
   if (v.tipo === 'caractere') return (v.texto ?? '').replace(/^`([^])`$/u, '$1').replace(' ', '␣');
@@ -24,7 +31,7 @@ const naCasa = (v: Valor, p: Passo) => {
   if (!o?.classe || !o.campos) return resumo(v, p.montao);
   const texto = (c: typeof o) => Object.values(c.campos ?? {}).find((x) => x.tipo === 'texto')?.texto;
   // sem um texto dele, vale o do objeto que ele leva: o item se chama pelo produto
-  return texto(o) ?? Object.values(o.campos).map((x) => ehRef(x) ? p.montao[String(x.ref)] : undefined).map((c) => (c?.campos ? texto(c) : undefined)).find(Boolean) ?? o.classe.split('.').pop()!;
+  return texto(o) ?? Object.values(o.campos).map((x) => ehRef(x) ? p.montao[String(x.ref)] : undefined).map((c) => (c?.campos ? texto(c) : undefined)).find(Boolean) ?? (ehRef(v) ? escritoNoNo(v.ref, p) : undefined) ?? o.classe.split('.').pop()!;
 };
 const larguraDe = (letras: number, tam: number) => letras * tam * 0.6;
 const num = (n: number) => n.toLocaleString('pt-BR');
@@ -390,7 +397,9 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
           nomesEm(p, cx, cy, r, r);
         } else if (p.tipo === 'texto') {
           const [tx, ty] = em(p.x || 0, p.y || 0);
-          m.set(chave, novo({ forma: 'texto', x: tx, y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : 0.45, anc: ANCORA[p.ancora || ''] ?? 'e', camada: p.ativo ? 5 : 0 }));
+          // o que o programa anota num nó (`nivel 2`) é para ler
+          const nota = /\.r\d*$/.test(p.chave ?? '');
+          m.set(chave, novo({ forma: 'texto', x: tx, y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((nota ? 24 : p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : nota ? 0.15 : 0.45, anc: ANCORA[p.ancora || ''] ?? 'e', camada: p.ativo ? 5 : 0 }));
         } else {
           const [bw, bh] = [(p.largura || 0) * K, (p.altura || 0) * K];
           const [bx, by] = em(p.x || 0, p.y || 0);

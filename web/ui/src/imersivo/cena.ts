@@ -265,7 +265,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
 
   /** Os nomes em volta de uma peça vêm com ela, sem ficar por trás. */
   const comNomes = (a: Ator, quanto: number) => {
-    for (const n of at.values()) if (n.camada >= 5 && n.camada < 6 && n.forma === 'texto' && Math.abs(n.x - a.x) < a.w / 2 + 30 && Math.abs(n.y - a.y) < a.h / 2 + 60) n.z = Math.min(n.z, -quanto);
+    const nomes = [...at.values()].filter((n) => n.camada >= 5 && n.camada < 6 && n.forma === 'texto');
+    const vem = nomes.filter((n) => Math.abs(n.x - a.x) < a.w / 2 + 30 && Math.abs(n.y - a.y) < a.h / 2 + 60);
+    // um nome em cima do outro: a pilha vem inteira
+    for (const n of vem) for (const o of nomes) if (!vem.includes(o) && Math.abs(o.x - n.x) < 90 && Math.abs(Math.abs(o.y - n.y) - 22) < 14) vem.push(o);
+    for (const n of vem) n.z = Math.min(n.z, -quanto);
   };
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
   const trazer = (a: Ator, quanto: number) => {
