@@ -25,6 +25,8 @@ function acharMiniBrowser() {
 
 /** Sobe o site de web/dist (ou usa o que já está no ar em `site`) e um navegador. Devolve as ações usadas nos testes. */
 export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 900, capturas = '', pasta = join(web, 'dist'), site = '' } = {}) {
+  // duas cópias do repositório testando ao mesmo tempo não podem usar a mesma porta
+  porta = Number(process.env.PORTA) || porta;
   const processos = [];
   const subir = (cmd, args, env) => {
     const p = spawn(cmd, args, { stdio: 'ignore', detached: true, env: { ...process.env, ...env } });
@@ -101,6 +103,10 @@ export async function abrirNavegador({ porta = 8123, largura = 1440, altura = 90
     /** Teclas juntas: acorde('\uE009', 'k') é Ctrl+K. */
     acorde: (...teclas) => pedir('POST', `${sessao}/actions`, {
       actions: [{ type: 'key', id: 'teclado', actions: [...teclas.map((value) => ({ type: 'keyDown', value })), ...teclas.reverse().map((value) => ({ type: 'keyUp', value }))] }],
+    }),
+    /** O ponteiro de verdade, passo a passo: { x, y, ms } anda, { aperta: true } e { solta: true } mexem no botão, { espera } para. */
+    mouse: (passos, tipo = 'mouse') => pedir('POST', `${sessao}/actions`, {
+      actions: [{ type: 'pointer', id: tipo, parameters: { pointerType: tipo }, actions: passos.map((p) => (p.aperta ? { type: 'pointerDown', button: 0 } : p.solta ? { type: 'pointerUp', button: 0 } : p.espera ? { type: 'pause', duration: p.espera } : { type: 'pointerMove', x: Math.round(p.x), y: Math.round(p.y), duration: p.ms ?? 0, origin: 'viewport' })) }],
     }),
     aba: () => pedir('GET', `${sessao}/window`),
     novaAba: async () => (await pedir('POST', `${sessao}/window/new`, { type: 'tab' })).handle,
