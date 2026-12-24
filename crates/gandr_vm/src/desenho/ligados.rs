@@ -138,7 +138,7 @@ impl<'a> Ctx<'a> {
             .all(|((_, v), sabido)| *sabido || matches!(v, Visto::Simples { .. }));
         if igual_para_todos {
             if let Some(p) = &da_classe.papeis {
-                return p.eh_no().then(|| p.clone());
+                return (p.eh_no() && !p.eh_ficha(campos.len())).then(|| p.clone());
             }
         }
         let forma = self.formas.get(&**classe).copied();
