@@ -14,7 +14,11 @@ export interface Variavel {
 export interface Caixa {
   tipo: string;
   classe?: string;
+  nome?: string;
+  /** Vetor, tupla e conjunto. */
   itens?: Valor[];
+  /** Dicionário: cada chave com o valor dela. */
+  entradas?: [Valor, Valor][];
   campos?: Record<string, Valor>;
 }
 export type Montao = Record<string, Caixa>;
@@ -26,46 +30,107 @@ export interface Parte {
 export interface Conta {
   linha: number;
   coluna: number;
+  /** O passo que começou a linha. */
+  passo: number;
+  /** Em que altura da pilha está a linha (1: programa principal). */
+  fundo: number;
   partes: Parte[];
-  /** Em que altura da pilha está a linha que chamou (só nas voltas). */
-  fundo?: number;
+}
+/** Uma peça que o núcleo já desenhou e posicionou: a mesma chave é a mesma coisa de um passo para o outro. */
+export interface Peca {
+  tipo: 'caixa' | 'circulo' | 'linha' | 'texto' | 'moldura';
+  chave?: string;
+  papel?: string;
+  x?: number;
+  y?: number;
+  largura?: number;
+  altura?: number;
+  cx?: number;
+  cy?: number;
+  r?: number;
+  pontos?: [number, number][];
+  texto?: string;
+  cor?: string;
+  seta?: boolean;
+  setaInicio?: boolean;
+  ancora?: string;
+  pequeno?: boolean;
+  ativo?: boolean;
+  abertura?: string;
 }
 export interface Desenho {
   id: number;
   forma: string;
   nomes: string[];
+  titulo?: string;
+  /** De uma chamada que espera: não é o que a função de agora vê. */
+  espera?: boolean;
+  /** Vetor, matriz, tupla, conjunto e dicionário. */
   grade?: number[];
-  marcas?: { lidas: number[][]; escritas: number[][]; passadas: number[][] };
+  marcas?: { lidas: number[][]; escritas: number[][]; passadas: number[][]; linhas: number[] };
   apontados?: { nome: string; eixo: number; valor: number }[];
+  /** As outras estruturas. */
+  cena?: { largura: number; altura: number; pecas: Peca[] };
 }
 export interface Passo {
+  /** O número do passo na execução inteira. */
+  passo: number;
   linha: number;
   coluna: number;
+  arquivo?: string;
+  explicacao: string;
   saida: string;
   quadros: { funcao: string; linha: number; variaveis: Variavel[] }[];
   globais: Variavel[];
   montao: Montao;
   desenhos: Desenho[];
+  /** Os objetos do montão que algum desenho já mostra. */
+  cobertas?: number[];
+  /** Desses, os que são peça de dentro de uma estrutura da biblioteca. */
+  internos?: Set<number>;
+  /** As contas das linhas que terminaram neste passo, da mais de dentro para a mais de fora. */
   contas: Conta[];
   objetos?: { lidas: number[]; escritas: number[]; passadas: number[] };
-  voltas?: Conta[];
   comparou?: boolean;
+  /** Os textos que o programa lê letra por letra, com os índices que ele usa em cada um. */
+  letras?: Record<string, string[]>;
 }
+/** Um trecho da execução: ela inteira, quando cabe. */
 export interface Rastro {
   codigo: string;
+  /** Os outros arquivos do projeto, para a linha que roda neles. */
+  arquivos?: Record<string, string>;
   saida: string;
   passos: Passo[];
-  /** As contas da última linha, que terminam depois do último passo. */
-  contasFim: Conta[];
-  voltasFim: Conta[];
+  /** As contas que o fim do programa terminou. */
+  fim: Conta[];
+  /** O trecho começa no começo do programa e vai até o fim dele. */
+  comeca: boolean;
+  acaba: boolean;
+  erro?: { linha: number; mensagem: string } | null;
+  /** A gravação parou antes do fim do programa. */
+  truncado?: boolean;
 }
 
-/** Os passos com o fim do programa como um passo a mais. */
+/** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
 export function passosComFim(r: Rastro): Passo[] {
   const u = r.passos[r.passos.length - 1];
-  if (!u) return [];
-  const fim: Passo = { ...u, saida: r.saida, quadros: u.quadros.slice(0, 1), contas: r.contasFim, voltas: r.voltasFim, objetos: { lidas: [], escritas: [], passadas: [] } };
+  if (!u || !r.acaba || r.erro) return r.passos;
+  const fim: Passo = { ...u, passo: u.passo + 1, saida: r.saida, quadros: u.quadros.slice(0, 1), contas: r.fim, desenhos: u.desenhos.filter((d) => !d.espera), objetos: { lidas: [], escritas: [], passadas: [] } };
   return [...r.passos, fim];
+}
+
+/** As linhas do arquivo em que o passo está. */
+export function linhasDe(r: Rastro): (arquivo?: string) => string[] {
+  const guardadas = new Map<string, string[]>();
+  const principal = r.codigo.split('\n');
+  return (arquivo) => {
+    const t = arquivo === undefined ? undefined : r.arquivos?.[arquivo];
+    if (t === undefined) return principal;
+    let v = guardadas.get(arquivo!);
+    if (!v) guardadas.set(arquivo!, (v = t.split('\n')));
+    return v;
+  };
 }
 
 export const ehRef = (v: Valor | undefined): v is Valor & { ref: number } => !!v && v.ref !== undefined && v.ref !== null;
@@ -102,28 +167,54 @@ function fora(texto: string, f: (i: number, fundo: number) => boolean | void) {
 }
 
 const COMPARACOES = ['==', '!=', '<=', '>=', '<', '>'];
-const CONTAS = [' + ', ' - ', ' * ', ' / ', ' // ', ' % '];
+/** Do que se calcula por último para o que se calcula primeiro. */
+const CONTAS = [[' + ', ' - '], [' * ', ' / ', ' % ']];
 
-/** `v[j] > v[j + 1]` em `v[j]`, `>`, `v[j + 1]`. Só com um operador fora dos parênteses. */
-export function dividir(texto: string): { esq: string; op: string; dir: string; compara: boolean } | null {
-  let achou: { i: number; op: string; compara: boolean } | null = null;
-  let demais = false;
+export interface Dividida {
+  esq: string;
+  op: string;
+  dir: string;
+  compara: boolean;
+}
+
+/**
+ * `v[j] > v[j + 1]` em `v[j]`, `>`, `v[j + 1]`, e `a + b * c` em `a`, `+`,
+ * `b * c`: a operação que se calcula por último. Nada quando há `e` ou `ou`
+ * de fora, ou mais de uma comparação.
+ */
+export function dividir(texto: string): Dividida | null {
+  const achadas: { i: number; op: string; nivel: number }[] = [];
+  let ate = 0;
+  let logica = false;
   fora(texto, (i, fundo) => {
-    if (fundo !== 0) return;
-    if (achou && i < achou.i + achou.op.length) return;
+    if (fundo !== 0 || i < ate) return;
+    if (/^ (e|ou) /.test(texto.slice(i, i + 4))) return (logica = true);
     const c = COMPARACOES.find((o) => texto.startsWith(o, i));
-    const a = CONTAS.find((o) => texto.startsWith(o, i));
-    const op = c || a;
-    if (!op) return;
-    if (achou) {
-      demais = true;
+    const n = CONTAS.findIndex((ops) => ops.some((o) => texto.startsWith(o, i)));
+    if (!c && n < 0) return;
+    const op = c || CONTAS[n].find((o) => texto.startsWith(o, i))!;
+    ate = i + op.length - (c ? 0 : 1);
+    achadas.push({ i, op, nivel: c ? 0 : n + 1 });
+  });
+  if (logica || !achadas.length) return null;
+  const nivel = Math.min(...achadas.map((x) => x.nivel));
+  const deste = achadas.filter((x) => x.nivel === nivel);
+  if (nivel === 0 && deste.length > 1) return null;
+  const { i, op } = deste[deste.length - 1];
+  return { esq: semParenteses(texto.slice(0, i).trim()), op: op.trim(), dir: semParenteses(texto.slice(i + op.length).trim()), compara: nivel === 0 };
+}
+
+/** `(a + b)` sem os parênteses de fora. */
+function semParenteses(t: string): string {
+  if (t[0] !== '(') return t;
+  let fecha = -1;
+  fora(t, (i, fundo) => {
+    if (fundo === 0) {
+      fecha = i;
       return true;
     }
-    achou = { i, op, compara: !!c };
   });
-  if (!achou || demais) return null;
-  const { i, op, compara } = achou as { i: number; op: string; compara: boolean };
-  return { esq: texto.slice(0, i).trim(), op: op.trim(), dir: texto.slice(i + op.length).trim(), compara };
+  return fecha === t.length - 1 ? t.slice(1, -1).trim() : t;
 }
 
 /** O pedaço da linha que está rodando, a partir da coluna do passo: `se i == j`, `soma += m[i][j];`. */

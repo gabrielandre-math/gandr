@@ -1,17 +1,32 @@
 // O palco: a tela cheia onde a cena acontece, com o relógio, os controles, o
 // teclado e as perguntas. O tempo é um número só; andar, voltar, pular e
 // arrastar a linha do tempo são jeitos de mudar esse número.
+import { resumo } from '../paineis/usosDaGrade';
 import { acontecimentos, type Acontecimento } from './acontecimentos';
 import { arranjar, type Arranjo } from './arranjo';
-import { instanteDaPergunta, quadro, TEMAS, type Tela } from './cena';
+import { instanteDaPergunta, quadro, TEMAS, vistaDe, type Tela } from './cena';
+import type { Fonte, Trecho } from './gravar';
 import { medidor, pintar } from './pintor';
-import { ehRef, passosComFim, variaveisDe, type Passo, type Rastro } from './rastro';
+import { linhasDe, passosComFim, variaveisDe, type Passo } from './rastro';
 
+export interface Parada {
+  /** A linha e o arquivo (0: no fim do programa). */
+  linha: number;
+  arquivo?: string;
+  /** O passo na execução inteira. */
+  passo: number;
+  fim: boolean;
+}
 export interface OpcoesDoPalco {
   tema: 'claro' | 'escuro';
-  /** Onde cada valor do código estava na tela, para saírem dali. */
-  origens?: [number, number][];
-  aoSair: (linha: number) => void;
+  /** Onde cada valor de uma linha do código está na tela, para saírem dali. */
+  origens?: (linha: number, arquivo?: string) => [number, number][];
+  /** Onde a pessoa parou, para o editor voltar para lá. */
+  aoSair?: (parada: Parada) => void;
+  /** A pessoa pediu menos animação, no sistema ou no editor. */
+  menosMovimento?: boolean;
+  /** Dentro de uma página, e não por cima dela: sem prender o teclado nem o botão de sair. */
+  embutido?: boolean;
 }
 
 const VELOCIDADES = [0.5, 1, 2, 4];
@@ -24,6 +39,7 @@ const NOMES: Record<string, [string, string]> = {
   retorno: ['Próximo retorno', 'retornos'],
   volta: ['Próxima volta do laço', 'voltas'],
   escrita: ['Próxima escrita', 'escritas'],
+  criação: ['Próxima criação', 'criações'],
 };
 
 const desenho = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -45,9 +61,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(nome: K, classe: string, dent
 
 export class Palco {
   raiz: HTMLElement;
-  private evs: Acontecimento[];
-  private passos: Passo[];
-  private linhas: string[];
+  private fonte: Fonte;
+  private trecho: Trecho | null = null;
+  /** Onde começam os trechos já vistos, para voltar por eles. */
+  private vistos: number[] = [];
+  private carregando = 0;
+  private evs: Acontecimento[] = [];
+  private passos: Passo[] = [];
+  private linhas: (arquivo?: string) => string[] = () => [];
   private inicio: number[] = [];
   private total = 0;
   private t = 0;
@@ -60,7 +81,6 @@ export class Palco {
   private respondidas = new Map<number, boolean>();
   private comPergunta = new Set<number>();
   private arranjo!: Arranjo;
-  private estreita: boolean | null = null;
   private tela!: Tela;
   private tema: 'claro' | 'escuro';
   private canvas: HTMLCanvasElement;
@@ -72,30 +92,20 @@ export class Palco {
   private sujo = true;
   private opcoes: OpcoesDoPalco;
   private menosMovimento = matchMedia('(prefers-reduced-motion: reduce)');
-  private marco: string;
-  private marcos: string[];
+  private marco = 'comparação';
+  private marcos: string[] = [];
   private pecas: Record<string, HTMLElement> = {};
   private falada = '';
   private limpar: (() => void)[] = [];
 
-  constructor(onde: HTMLElement, nome: string, rastro: Rastro, opcoes: OpcoesDoPalco) {
+  constructor(onde: HTMLElement, nome: string, fonte: Fonte, opcoes: OpcoesDoPalco) {
     this.opcoes = opcoes;
     this.tema = opcoes.tema;
-    this.passos = passosComFim(rastro);
-    this.linhas = rastro.codigo.split('\n');
-    this.evs = acontecimentos(rastro);
-    for (const e of this.evs) {
-      this.inicio.push(this.total);
-      this.total += e.dura;
-    }
-    this.escolherPerguntas();
-    const tem = new Set(this.evs.map((e) => e.marco));
-    this.marcos = Object.keys(NOMES).filter((m) => tem.has(m));
-    this.marco = this.marcos[0] || 'comparação';
-
-    this.raiz = el('section', 'palco', '', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `${nome}, em tela cheia`, tabindex: '-1' });
+    this.fonte = fonte;
+    this.raiz = el('section', 'palco', '', { role: opcoes.embutido ? 'group' : 'dialog', ...(opcoes.embutido ? {} : { 'aria-modal': 'true' }), 'aria-label': `${nome}, em tela cheia`, tabindex: '-1' });
     this.canvas = el('canvas', 'palco-cena', '', { role: 'img' });
     this.ctx = this.canvas.getContext('2d')!;
+    this.raiz.classList.toggle('embutido', !!opcoes.embutido);
     const topo = el('header', 'palco-topo');
     topo.append(
       (this.pecas.sair = el('button', 'palco-texto', 'Voltar ao código', { type: 'button', 'aria-keyshortcuts': 'Escape' })),
@@ -110,27 +120,117 @@ export class Palco {
     const botoes = el('div', 'palco-botoes');
     botoes.append(b('voltar', 'palco-botao', ICONES.voltar, 'Voltar um acontecimento', 'seta para a esquerda'), b('tocar', 'palco-tocar', ICONES.pausar, 'Pausar', 'espaço'), b('avancar', 'palco-botao', ICONES.avancar, 'Avançar um acontecimento', 'seta para a direita'));
     const linha = el('div', 'palco-linha', '<div class="palco-marcas"></div>');
-    this.pecas.tempo = el('input', 'palco-tempo', '', { type: 'range', min: '0', max: String(Math.round(this.total)), step: '1', value: '0', 'aria-label': 'Ponto da execução' });
+    this.pecas.tempo = el('input', 'palco-tempo', '', { type: 'range', min: '0', max: '1', step: '1', value: '0', 'aria-label': 'Ponto da execução' });
     linha.append(this.pecas.tempo);
     const pular = el('div', 'palco-pular');
     this.pecas.pular = el('button', 'palco-proxima', '', { type: 'button', title: 'Pular (N)' });
-    this.pecas.qual = el('select', 'palco-qual', this.marcos.map((m) => `<option value="${m}">${NOMES[m][0]}</option>`).join(''), { 'aria-label': 'Para onde pular' });
+    this.pecas.qual = el('select', 'palco-qual', '', { 'aria-label': 'Para onde pular' });
     pular.append(this.pecas.pular, this.pecas.qual);
     this.pecas.velocidade = el('div', 'palco-velocidade', VELOCIDADES.map((v) => `<button type="button" data-v="${v}" aria-pressed="${v === 1}">${String(v).replace('.', ',')}x</button>`).join(''), { role: 'group', 'aria-label': 'Velocidade' });
     barra.append(botoes, linha, pular, this.pecas.velocidade);
+    // um programa comprido: em que pedaço dele a cena está
+    this.pecas.trechos = el('div', 'palco-trechos', '', { hidden: '', role: 'group', 'aria-label': 'Trecho do programa' });
+    this.pecas.antes = el('button', 'palco-texto', 'Trecho anterior', { type: 'button' });
+    this.pecas.onde = el('input', 'palco-tempo palco-onde', '', { type: 'range', min: '0', max: String(Math.max(0, fonte.total - 1)), step: '1', value: '0', 'aria-label': 'Passo do programa em que o trecho começa' });
+    this.pecas.quais = el('span', 'palco-quais');
+    this.pecas.depois = el('button', 'palco-texto', 'Próximo trecho', { type: 'button' });
+    this.pecas.trechos.append(this.pecas.antes, this.pecas.onde, this.pecas.quais, this.pecas.depois);
+    this.pecas.espera = el('p', 'palco-espera', 'Preparando a cena...', { role: 'status' });
     this.pecas.pergunta = el('div', 'palco-pergunta', '', { hidden: '' });
     this.pecas.fala = el('p', 'palco-fala', '', { 'aria-live': 'polite' });
-    this.raiz.append(this.canvas, topo, this.pecas.pergunta, barra, this.pecas.fala);
+    this.raiz.append(this.canvas, topo, this.pecas.espera, this.pecas.pergunta, this.pecas.trechos, barra, this.pecas.fala);
     onde.append(this.raiz);
     this.ligar();
-    this.mostrarMarco();
     this.pintarTema();
     this.medirTela();
-    this.raiz.focus({ preventScroll: true });
+    if (!opcoes.embutido) {
+      this.cobrir(onde);
+      this.raiz.focus({ preventScroll: true });
+    }
     requestAnimationFrame(() => this.raiz.classList.add('aberto'));
-    this.tocar(true);
+    void this.abrirTrecho(0);
     this.pedido = requestAnimationFrame((x) => this.quadroDaVez(x));
   }
+
+  /** A página de trás sai de cena: nem as barras de rolagem dela, nem o leitor de tela passam para lá. */
+  private cobrir(onde: HTMLElement) {
+    const atras = [...onde.children].filter((x): x is HTMLElement => x instanceof HTMLElement && x !== this.raiz && !x.inert && !x.style.visibility);
+    for (const x of atras) x.inert = true;
+    const some = setTimeout(() => atras.forEach((x) => (x.style.visibility = 'hidden')), 440);
+    this.limpar.push(() => {
+      clearTimeout(some);
+      for (const x of atras) {
+        x.inert = false;
+        x.style.visibility = '';
+      }
+    });
+  }
+
+  /** Traz o trecho que começa no passo `de` e começa a mostrar. */
+  private async abrirTrecho(de: number, depois?: () => void) {
+    const vez = ++this.carregando;
+    this.tocar(false);
+    this.fecharPergunta();
+    const espera = setTimeout(() => (this.pecas.espera.hidden = false), this.trecho ? 160 : 0);
+    let t: Trecho;
+    try {
+      t = await this.fonte.pedir(de);
+    } catch (e) {
+      clearTimeout(espera);
+      if (vez !== this.carregando) return;
+      this.pecas.espera.hidden = false;
+      this.pecas.espera.textContent = `A cena não abriu: ${(e as Error).message}`;
+      return;
+    }
+    clearTimeout(espera);
+    if (vez !== this.carregando) return;
+    if (!t.passos.length) {
+      this.pecas.espera.hidden = false;
+      this.pecas.espera.textContent = 'Nenhuma linha do programa rodou, então não há cena para mostrar.';
+      return;
+    }
+    this.pecas.espera.hidden = true;
+    this.trecho = t;
+    if (this.vistos[this.vistos.length - 1] !== de) this.vistos.push(de);
+    this.passos = passosComFim(t);
+    this.linhas = linhasDe(t);
+    this.evs = acontecimentos(t);
+    this.inicio = [];
+    this.total = 0;
+    this.t = 0;
+    this.respondidas.clear();
+    this.comPergunta.clear();
+    for (const e of this.evs) {
+      this.inicio.push(this.total);
+      this.total += e.dura;
+    }
+    this.escolherPerguntas();
+    const tem = new Set(this.evs.map((e) => e.marco));
+    this.marcos = Object.keys(NOMES).filter((m) => tem.has(m));
+    if (!this.marcos.includes(this.marco)) this.marco = this.marcos[0] || 'comparação';
+    this.pecas.qual.innerHTML = this.marcos.map((m) => `<option value="${m}">${NOMES[m][0]}</option>`).join('');
+    (this.pecas.pular as HTMLButtonElement).disabled = (this.pecas.qual as HTMLSelectElement).disabled = !this.marcos.length;
+    (this.pecas.tempo as HTMLInputElement).max = String(Math.round(this.total));
+    this.mostrarMarco();
+    // comprido: diz que pedaço é este e deixa escolher outro
+    const comprido = !(t.comeca && t.acaba);
+    this.pecas.trechos.hidden = !comprido;
+    if (comprido) {
+      const n = (x: number) => x.toLocaleString('pt-BR');
+      this.pecas.quais.textContent = `Passos ${n(t.de + 1)} a ${n(t.ate)} de ${n(this.fonte.total)}`;
+      (this.pecas.onde as HTMLInputElement).value = String(t.de);
+      this.pecas.onde.style.setProperty('--foi', `${(t.ate / this.fonte.total) * 100}%`);
+      (this.pecas.antes as HTMLButtonElement).disabled = t.de === 0;
+      (this.pecas.depois as HTMLButtonElement).disabled = t.acaba;
+    }
+    if (de === 0) this.origens = this.opcoes.origens?.(this.evs[0]?.linha ?? 0, this.evs[0]?.arquivo) ?? [];
+    this.fundo = Math.max(...this.passos.map((p) => p.quadros.length));
+    this.medirTela();
+    if (depois) depois();
+    else this.tocar(true);
+  }
+  private fundo = 1;
+  private origens: [number, number][] = [];
 
   /** Perguntas no começo de cada situação nova e, depois, de vez em quando. */
   private escolherPerguntas() {
@@ -150,6 +250,13 @@ export class Palco {
       this.limpar.push(() => alvo.removeEventListener(tipo, f, o));
     };
     const p = this.pecas;
+    em(p.antes, 'click', () => {
+      const de = this.trecho?.de ?? 0;
+      this.vistos = this.vistos.filter((x) => x < de);
+      void this.abrirTrecho(this.vistos[this.vistos.length - 1] ?? Math.max(0, de - 1200));
+    });
+    em(p.depois, 'click', () => this.trecho && void this.abrirTrecho(this.trecho.ate));
+    em(p.onde, 'change', () => void this.abrirTrecho(Number((p.onde as HTMLInputElement).value)));
     em(p.sair, 'click', () => this.sair());
     em(p.tocar, 'click', () => this.alternar());
     em(this.canvas, 'click', () => this.alternar());
@@ -193,10 +300,10 @@ export class Palco {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const alvo = e.target as HTMLElement;
     const k = e.key.toLowerCase();
-    if (k === 'tab') return this.prenderFoco(e);
+    if (k === 'tab') return this.opcoes.embutido ? undefined : this.prenderFoco(e);
     if (k === 'escape') this.sair();
     else if (this.pergunta !== null && /^[1-3]$/.test(k)) (this.pecas.pergunta.querySelectorAll('button')[Number(k) - 1] as HTMLElement | undefined)?.click();
-    else if (alvo.tagName === 'SELECT') return;
+    else if (alvo.tagName === 'SELECT' || (alvo === this.pecas.onde && k.startsWith('arrow'))) return;
     else if (k === ' ' && alvo.tagName !== 'BUTTON') this.alternar();
     else if (k === 'arrowright') this.passo(1);
     else if (k === 'arrowleft') this.passo(-1);
@@ -233,11 +340,11 @@ export class Palco {
   }
 
   private get noFim() {
-    return this.t >= this.total - 1;
+    return !!this.evs.length && this.t >= this.total - 1;
   }
 
   alternar() {
-    if (this.pergunta !== null) return;
+    if (this.pergunta !== null || !this.evs.length) return;
     if (this.tocando || this.corrida) return this.parar();
     if (this.noFim) {
       this.t = 0;
@@ -270,24 +377,30 @@ export class Palco {
   }
 
   private passo(lado: 1 | -1) {
-    const { i, u } = this.onde();
+    if (!this.evs.length) return;
+    // quem aperta de novo antes de chegar já quer o próximo
+    if (this.corrida && this.corrida.ritmo > 0 === lado > 0) this.t = this.corrida.ate;
+    const { i } = this.onde();
     this.fecharPergunta();
     this.tocar(false);
     if (lado > 0) {
       const aqui = this.descanso(i);
+      if (this.t >= aqui - 1 && i === this.evs.length - 1 && this.trecho && !this.trecho.acaba) return void this.abrirTrecho(this.trecho.ate, () => this.passo(1));
       const ate = this.t < aqui - 1 ? aqui : this.descanso(Math.min(this.evs.length - 1, i + 1));
       this.corrida = { ate, ritmo: Math.max(1, this.velocidade) };
     } else {
       const ate = i > 0 ? this.descanso(i - 1) : 0;
       this.corrida = { ate, ritmo: -Math.max(1.8, (this.t - ate) / 700) };
-      void u;
     }
   }
 
   private pular() {
+    if (!this.evs.length) return;
     const { i } = this.onde();
     const daqui = this.t < this.descanso(i) - 1 ? i : i + 1;
     let j = this.evs.findIndex((e, k) => k >= daqui && k > (this.t > 0 ? i : -1) && e.marco === this.marco);
+    // neste trecho não tem mais: procura no seguinte
+    if (j < 0 && this.trecho && !this.trecho.acaba) return void this.abrirTrecho(this.trecho.ate, () => this.pular());
     if (j < 0) j = this.evs.length - 1;
     this.fecharPergunta();
     this.tocar(false);
@@ -382,14 +495,18 @@ export class Palco {
     this.canvas.width = Math.round(w * escala);
     this.canvas.height = Math.round(h * escala);
     this.ctx.setTransform(escala, 0, 0, escala, 0, 0);
-    const controles = estreita ? 128 : baixa ? 64 : 84;
-    this.tela = { w, h, topo: estreita ? 56 : baixa ? 48 : 64, base: controles + (estreita ? 130 : baixa ? 92 : 128), controles };
+    const trechos = this.pecas.trechos.hidden ? 0 : estreita ? 76 : 40;
+    const controles = (estreita ? 128 : baixa ? 64 : 84) + trechos;
+    this.raiz.style.setProperty('--trechos', `${trechos}px`);
+    // as chamadas abertas ficam numa linha própria, em cima da cena
+    const tela = (trilha: number): Tela => ({ w, h, topo: (estreita ? 56 : baixa ? 48 : 64) + trilha, base: controles + (estreita ? 130 : baixa ? 92 : 128), controles });
+    this.tela = tela(this.fundo > 1 ? 26 : 0);
+    if (this.passos.length) {
+      this.arranjo = arranjar(this.passos, vistaDe(this.tela));
+      if (this.fundo > 1 && !this.arranjo.trilha) this.arranjo = arranjar(this.passos, vistaDe((this.tela = tela(0))));
+    }
     this.raiz.style.setProperty('--legenda', `${this.tela.base}px`);
     this.raiz.style.setProperty('--controles', `${controles}px`);
-    if (estreita !== this.estreita) {
-      this.estreita = estreita;
-      this.arranjo = arranjar(this.passos, estreita);
-    }
     this.sujo = true;
   }
 
@@ -409,10 +526,12 @@ export class Palco {
       }
     } else if (this.tocando) {
       this.t += dt * this.velocidade;
-      if (this.t >= this.total) {
+      if (this.t >= this.total && this.evs.length) {
         this.t = this.total;
         this.tocando = false;
         this.falar();
+        // o programa continua: o trecho seguinte entra sozinho
+        if (this.trecho && !this.trecho.acaba) void this.abrirTrecho(this.trecho.ate);
       }
     }
     if (this.perguntar && this.t > antes && this.pergunta === null && !(c && c.ritmo > 2 && c.depois)) {
@@ -435,6 +554,7 @@ export class Palco {
   }
 
   private desenhar() {
+    if (!this.evs.length) return;
     this.sujo = false;
     const { i, u } = this.onde();
     const ev = this.evs[i];
@@ -444,7 +564,7 @@ export class Palco {
     ctx.fillStyle = tema.fundo;
     ctx.fillRect(0, 0, tela.w, tela.h);
     this.medir ??= medidor(ctx);
-    pintar(ctx, quadro(this.arranjo, ev, u, this.linhas[ev.linha - 1] ?? '', { tema, tela, medir: this.medir, olhar: this.olhando, origens: this.opcoes.origens, parado: this.menosMovimento.matches }));
+    pintar(ctx, quadro(this.arranjo, ev, u, this.linhas(ev.arquivo)[ev.linha - 1] ?? '', { tema, tela, medir: this.medir, olhar: this.olhando, origens: i === 0 ? this.origens : undefined, parado: this.opcoes.menosMovimento || this.menosMovimento.matches }));
     const tempo = this.pecas.tempo as HTMLInputElement;
     if (document.activeElement !== tempo || this.tocando || this.corrida) tempo.value = String(Math.round(this.t));
     tempo.style.setProperty('--foi', `${(this.t / this.total) * 100}%`);
@@ -456,6 +576,7 @@ export class Palco {
 
   /** O leitor de tela ouve a frase quando a cena para, e não a cada quadro. */
   private falar() {
+    if (!this.evs.length) return;
     const { i } = this.onde();
     const certas = [...this.respondidas.values()];
     const placar = this.noFim && certas.length ? ` Você acertou ${certas.filter(Boolean).length} de ${certas.length} ${certas.length === 1 ? 'pergunta' : 'perguntas'}.` : '';
@@ -468,23 +589,31 @@ export class Palco {
 
   private descrever(ev: Acontecimento): string {
     const p = ev.para.passo;
-    const vs = variaveisDe(p).map((v) => {
-      if (!ehRef(v.valor)) return `${v.nome} vale ${v.valor.texto}`;
-      const c = p.montao[String(v.valor.ref)];
-      if (!c?.itens) return '';
-      const itens = c.itens.map((x) => (ehRef(x) ? `[${(p.montao[String(x.ref)]?.itens || []).map((y) => y.texto).join(', ')}]` : x.texto));
-      return `${v.nome} é ${itens.join(', ')}`;
+    const vs = variaveisDe(p).slice(0, 12).map((v) => {
+      const t = resumo(v.valor, p.montao);
+      return `${v.nome} vale ${t.length > 120 ? `${t.slice(0, 119)}…` : t}`;
     });
+    const abertas = ev.para.andares.slice(1).map((a) => a.titulo);
+    if (abertas.length) vs.unshift(`Dentro de ${abertas[abertas.length - 1]}`);
     return `Cena da execução. ${vs.filter(Boolean).join('. ')}.`;
   }
 
   sair() {
+    if (this.opcoes.embutido) return;
+    this.fechar();
+  }
+
+  /** Tira a cena da página. */
+  fechar() {
+    this.carregando++;
     cancelAnimationFrame(this.pedido);
     const { i } = this.onde();
     for (const f of this.limpar) f();
     this.raiz.classList.remove('aberto');
     this.raiz.classList.add('fechando');
     setTimeout(() => this.raiz.remove(), 260);
-    this.opcoes.aoSair(this.noFim ? 0 : this.evs[i].linha);
+    const e = this.evs[i];
+    const fim = !e || (this.noFim && !!this.trecho?.acaba);
+    this.opcoes.aoSair?.({ linha: fim ? 0 : e.linha, arquivo: e?.arquivo, passo: e ? this.passos[e.k].passo : 0, fim });
   }
 }
