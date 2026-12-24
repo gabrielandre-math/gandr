@@ -498,7 +498,7 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
           const caminho = vistos.has(id) && (vistos.has(f) || (v && ehRef(v.valor) && v.valor.ref === f));
           m.set(`liga:${id}:${f}`, novo({ forma: 'aresta', x: o.x, y: o.y, x2: d.x, y2: d.y, w: 4, verde: caminho ? 1 : 0, apagado: caminho ? 0 : alcanca && !(alcanca.has(id) && alcanca.has(f)) ? 0.86 : 0.3, camada: -1 }));
         }
-        m.set(`no:${id}`, novo({ forma: 'disco', x: o.x, y: o.y, z: fora ? 60 : 0, w: R * 2, h: R * 2, esp: 34, texto: p.montao[String(id)] ? valorDoObjeto(p, id) : valorDoObjeto(ultimo, id), tam: 34, usado: vistos.has(id) ? 1 : 0, uso: !v && daqui === id ? 0.3 : 0, apagado: fora ? 0.8 : 0 }));
+        m.set(`no:${id}`, novo({ forma: 'disco', x: o.x, y: o.y, z: fora ? 60 : 0, w: R * 2, h: R * 2, esp: 34, texto: p.montao[String(id)] ? valorDoObjeto(p, id) : valorDoObjeto(ultimo, id), tam: 34, usado: vistos.has(id) ? 1 : 0, uso: !v && daqui === id ? 0.16 : 0, apagado: fora ? 0.8 : 0 }));
       }
       const l = lugarDe(e);
       if (v && l) {
