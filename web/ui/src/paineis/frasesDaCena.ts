@@ -425,7 +425,7 @@ function fraseDoVetor(d: any, comparou: boolean, p: any, ant: any): string | nul
     const resta = nb ? '' : `; ${d.forma === 'pilha' ? 'a pilha' : d.forma === 'heap' ? 'o heap' : 'a fila'} ficou ${heap ? 'vazio' : 'vazia'}`;
     if (heap) frases.push(`Saiu ${era(nb)} do fim do vetor${resta}`);
     else if (d.forma === 'pilha') frases.push(`Saiu ${era(nb)} do topo${nb ? `; agora o topo é ${eh(nb - 1)}` : resta}`);
-    else frases.push(`Saiu ${era(nb)} do fim${resta}`);
+    else frases.push(`Saiu ${era(nb)} ${d.forma === 'fila' && na === 1 ? 'da frente' : 'do fim'}${resta}`);
   } else if (nb === na - 1 && !heap && b.itens.every((_, i) => igual(i + 1, i))) {
     frases.push(`Saiu ${era(0)} ${d.forma === 'fila' ? 'da frente' : 'do começo'}${nb ? `; agora ${d.forma === 'fila' ? 'a frente' : 'o primeiro'} é ${eh(0)}` : ''}`);
   } else if (nb === na + 1 && !heap && a.itens.every((_, i) => igual(i, i + 1))) {

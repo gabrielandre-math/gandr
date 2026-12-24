@@ -1,0 +1,15 @@
+#nivel algoritmos2
+var v = [3, 8, 12, 17, 25, 31, 40];
+var alvo = 31;
+var inicio = 0;
+var fim = 6;
+
+enquanto inicio <= fim {
+    var meio = (inicio + fim) / 2;
+    se v[meio] == alvo {
+        escreva("Achei na casa", meio);
+        sustar;
+    }
+    se v[meio] < alvo { inicio = meio + 1; }
+    senao { fim = meio - 1; }
+}

@@ -1,0 +1,24 @@
+#nivel estruturas
+importar { Grafo, Fila } de estruturas;
+
+var bairro = novo Grafo<texto>();
+bairro.adicionarAresta("casa", "parque");
+bairro.adicionarAresta("casa", "padaria");
+bairro.adicionarAresta("parque", "escola");
+bairro.adicionarAresta("padaria", "escola");
+bairro.adicionarAresta("escola", "clube");
+
+var visitados = ["casa"];
+var fila = novo Fila<texto>();
+fila.enfileirar("casa");
+
+enquanto nao fila.vazio() {
+    var lugar = fila.desenfileirar();
+    para cada vizinho em bairro.vizinhos(lugar) {
+        se nao visitados.contem(vizinho) {
+            visitados.adicionar(vizinho);
+            fila.enfileirar(vizinho);
+        }
+    }
+}
+escreva(visitados);

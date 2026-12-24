@@ -1,0 +1,13 @@
+#nivel algoritmos2
+var v = [5, 2, 8, 3];
+
+para i de 0 ate 2 {
+    para j de 0 ate 2 - i {
+        se v[j] > v[j + 1] {
+            var aux = v[j];
+            v[j] = v[j + 1];
+            v[j + 1] = aux;
+        }
+    }
+}
+escreva(v);

@@ -735,7 +735,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const v of variaveisDe(p)) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
     const noVertice = nosVertices(p);
     const daAnonima = nomesDaAnonima(p);
-    const cs = caixasDe(p, undefined, objetos, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome)).slice(0, MAXIMO_DE_CAIXAS);
+    const cs = caixasDe(p, undefined, objetos, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO_DE_CAIXAS);
     for (const [q, m] of [['linha', maximo], ['coluna', deLado]] as const) {
       const { w, h } = emLinhas(cs, m);
       espaco[q] = { w: Math.max(espaco[q].w, w), h: Math.max(espaco[q].h, h) };
@@ -776,7 +776,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const ordens: [Bloco[], number][] = altas.every((b, i) => b === blocos[i]) ? [[blocos, 1]] : [[blocos, 1], [altas, 0.9]];
     return ordens
       .flatMap(([bs, menos]) => {
-        const larguras = [Infinity, ...bs.map((_, i) => bs.slice(0, i + 1).reduce((s, b) => s + b.w + VX, 1)), ...bs.map((b) => b.w + 1)];
+        const larguras = vista.emPe ? [1] : [Infinity, ...bs.map((_, i) => bs.slice(0, i + 1).reduce((s, b) => s + b.w + VX, 1)), ...bs.map((b) => b.w + 1)];
         return larguras.flatMap((l) => (bs.length && !estreita ? [partir(l, false, bs, menos), partir(l, true, bs, menos * 0.92)] : [partir(l, false, bs, menos)]));
       })
       .sort((a, b) => b.zoom - a.zoom)[0];
@@ -858,7 +858,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     else if (temObjetos(p)) recolhidas.push({ id: 'objetos', nome: 'objetos', texto: num(soltosDe(p).length) });
     const daAnonima = nomesDaAnonima(p);
     const noVertice = nosVertices(p, quais);
-    const caixas = caixasDe(p, e.troca?.nome, objetos, ordem).filter((c) => !noVertice.has(c.nome));
+    const caixas = caixasDe(p, e.troca?.nome, objetos, ordem).filter((c) => !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const cs = caixas.filter((c) => !daAnonima.has(c.nome));
     if (cs.length < caixas.length) blocos.push(blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo));
     const melhor = repartir(blocos, recolhidas, cs);
