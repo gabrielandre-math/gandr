@@ -95,8 +95,9 @@ export const gradeDe = (p: Passo): Desenho | undefined => p.desenhos.find((d) =>
 export function indicesNaCena(p: Passo): Set<string> {
   const s = new Set<string>();
   for (const d of p.desenhos) {
-    if (d.espera || !d.apontados?.length) continue;
-    const linha = (id: number) => (p.montao[String(id)]?.itens || p.montao[String(id)]?.entradas || []).length;
+    // a chave de um dicionário continua sendo uma variável: o par não mostra o nome dela
+    if (d.espera || !d.apontados?.length || p.montao[String(d.id)]?.entradas) continue;
+    const linha = (id: number) => (p.montao[String(id)]?.itens || []).length;
     const cabem = (eixo: number) => (d.forma !== 'matriz' ? linha(d.id) : eixo ? Math.max(0, ...d.grade!.map(linha)) : d.grade!.length);
     for (const a of d.apontados) if (d.cena || (a.valor >= 0 && a.valor < cabem(a.eixo))) s.add(a.nome);
   }

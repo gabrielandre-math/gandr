@@ -1,0 +1,7 @@
+var arestas = [("A", "B", 7), ("B", "C", 1), ("A", "C", 3)];
+arestas.ordenarPor(a => a.2);
+var total = 0;
+para (u, v, p) em arestas {
+    total += p;
+}
+escreva(total);

@@ -1,0 +1,42 @@
+#nivel estruturas
+classe No {
+    valor: inteiro;
+    altura: inteiro = 1;
+    esquerda: No? = nulo;
+    direita: No? = nulo;
+    construtor(valor: inteiro) { isto.valor = valor; }
+}
+
+funcao alturaDe(no: No?): inteiro {
+    se no == nulo { retorna 0; }
+    retorna no!.altura;
+}
+
+funcao acertar(no: No) {
+    no.altura = 1 + maximo(alturaDe(no.esquerda), alturaDe(no.direita));
+}
+
+funcao girarParaEsquerda(no: No): No {
+    var novaRaiz = no.direita!;
+    no.direita = novaRaiz.esquerda;
+    novaRaiz.esquerda = no;
+    acertar(no);
+    acertar(novaRaiz);
+    retorna novaRaiz;
+}
+
+funcao inserir(no: No?, valor: inteiro): No {
+    se no == nulo { retorna novo No(valor); }
+    var aqui = no!;
+    se valor < aqui.valor { aqui.esquerda = inserir(aqui.esquerda, valor); }
+    senao { aqui.direita = inserir(aqui.direita, valor); }
+    acertar(aqui);
+    se alturaDe(aqui.direita) - alturaDe(aqui.esquerda) > 1 { retorna girarParaEsquerda(aqui); }
+    retorna aqui;
+}
+
+var topo: No? = nulo;
+para v em [10, 20, 30, 40, 50] {
+    topo = inserir(topo, v);
+}
+escreva("raiz:", topo!.valor);

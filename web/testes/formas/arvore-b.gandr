@@ -1,0 +1,15 @@
+#nivel estruturas
+classe Pagina { chaves: inteiro[] = []; filhos: Pagina[] = []; }
+funcao acha(p: Pagina, x: inteiro): logico {
+    var i = 0;
+    enquanto i < p.chaves.tamanho() e p.chaves[i] < x { i += 1; }
+    se i < p.chaves.tamanho() e p.chaves[i] == x { retorna verdadeiro; }
+    se p.filhos.vazio() { retorna falso; }
+    retorna acha(p.filhos[i], x);
+}
+var a = novo Pagina(); a.chaves = [10, 20];
+var b = novo Pagina(); b.chaves = [2, 5];
+var c = novo Pagina(); c.chaves = [12];
+var d = novo Pagina(); d.chaves = [25];
+a.filhos = [b, c, d];
+escreva(acha(a, 12));

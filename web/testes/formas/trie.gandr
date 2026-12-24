@@ -1,0 +1,24 @@
+#nivel estruturas
+classe NoLetra {
+    letra: texto;
+    filhos: dicionario<texto, NoLetra> = {};
+    fim: logico = falso;
+    construtor(letra: texto) { isto.letra = letra; }
+}
+classe Trie {
+    raiz: NoLetra = novo NoLetra("");
+    inserir(palavra: texto) {
+        var atual = isto.raiz;
+        para c em palavra {
+            var l = texto(c);
+            se nao atual.filhos.contem(l) { atual.filhos[l] = novo NoLetra(l); }
+            atual = atual.filhos[l];
+        }
+        atual.fim = verdadeiro;
+    }
+}
+var t = novo Trie();
+t.inserir("sol");
+t.inserir("som");
+t.inserir("lua");
+escreva("fim");

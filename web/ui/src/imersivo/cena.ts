@@ -197,6 +197,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   const cam: Camera = { x: entre(g.ca.x, g.cb.x, vc), y: entre(g.ca.y, g.cb.y, vc), z: entre(g.ca.z, g.cb.z, vc), w: entre(g.ca.w, g.cb.w, vc), h: entre(g.ca.h, g.cb.h, vc) };
   // no cenário geral, a faixa da conta fica presa no alto da tela
   if (arranjo.cenario === 'geral') [mesa.x, mesa.y] = [cam.x, cam.y - cam.h / 2 + 74];
+  /** Metade da largura da faixa da conta, quando ela está na tela. */
+  let meiaPlaca = 0;
   /** Chega perto de um lugar enquanto o gesto acontece. */
   const chegarPerto = (p: Ponto, quanto: number, forca: number) => {
     if (parado || estreita || arranjo.cenario === 'geral') return;
@@ -205,6 +207,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     cam.y = entre(cam.y, p.y, k);
     cam.w *= 1 - k * 0.8;
     cam.h *= 1 - k * 0.8;
+    // sem empurrar a faixa da conta para fora da tela
+    if (!meiaPlaca) return;
+    const { x, s } = projetor(cam, tela, 0).ver(mesa);
+    const passa = x + meiaPlaca * s - (tela.w - 14);
+    if (passa > 0) cam.x += passa / s;
   };
 
   /** A chave de uma peça, do jeito que este cenário a conhece. */
@@ -272,6 +279,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const wf = medir(fecho, Tf, 650);
     const total = larg(c.esq.valor, nome(c.esq)) + larg(c.op) + larg(c.dir.valor, nome(c.dir)) + T * 0.9 + (fecho ? T * 0.55 + wf : 0);
     const placaW = total + T * 1.1;
+    if (!andares) meiaPlaca = placaW / 2;
     const some = 1 - parte(u, 0.88, andares ? 0.94 : 0.98);
     if (!andares) {
       // a placa não sai da tela

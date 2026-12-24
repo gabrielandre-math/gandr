@@ -2,7 +2,7 @@
 // as variáveis já passaram, o de agora e a ligação que leva de um ao outro.
 // Quem decide é o valor: uma variável anda no grafo quando tudo o que ela
 // guarda é nome de vértice.
-import { ehRef, type Desenho, type Passo, type Valor } from './rastro';
+import { ehRef, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 export interface NoGrafo {
   /** As variáveis que estão num vértice agora, com a chave da peça dele. A que andou por último vem primeiro. */
@@ -14,7 +14,8 @@ export interface NoGrafo {
   andadas: Set<string>;
 }
 
-const texto = (v: Valor) => (ehRef(v) || v.tipo === 'nulo' || v.tipo === 'lógico' ? null : (v.texto ?? '').replace(/^"([\s\S]*)"$/, '$1'));
+/** O que diz em que vértice a variável está: o texto dela, ou o objeto. */
+const texto = (v: Valor) => (ehRef(v) ? `#${v.ref}` : v.tipo === 'nulo' || v.tipo === 'lógico' ? null : (v.texto ?? '').replace(/^"([\s\S]*)"$/, '$1'));
 /** Um grafo maior do que isto não cabe na tela de um jeito que dê para seguir. */
 const PECAS = 600;
 
@@ -23,11 +24,15 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
   const saida = new Map<number, Map<number, NoGrafo>>();
   const vertices = new Map<number, Set<string>>();
   const nomes = new Map<number, Set<string>>();
+  /** Um vértice de nome comprido vem numa caixa. */
+  const vertice = (q: Peca) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && !!q.texto && !!q.chave;
+  /** O texto do vértice e, quando ele é um objeto do programa, o número dele. */
+  const deQuem = (q: Peca) => [q.texto!, ...(/^o\d+$/.test(q.chave!) ? [`#${q.chave!.slice(1)}`] : [])];
   const grafosDe = (p: Passo) => p.desenhos.filter((d) => d.forma === 'grafo' && d.cena && d.cena.pecas.length <= PECAS);
   for (const p of passos)
     for (const d of grafosDe(p)) {
       if (!vertices.has(d.id)) [vertices.set(d.id, new Set()), nomes.set(d.id, new Set())];
-      for (const q of d.cena!.pecas) if (q.tipo === 'circulo' && q.texto) vertices.get(d.id)!.add(q.texto);
+      for (const q of d.cena!.pecas) if (vertice(q)) for (const x of deQuem(q)) vertices.get(d.id)!.add(x);
       for (const n of d.nomes) nomes.get(d.id)!.add(n.split('.').pop()!);
     }
   if (!vertices.size) return saida;
@@ -65,7 +70,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     for (const d of grafosDe(p)) {
       let s = estados.get(d.id);
       if (!s) estados.set(d.id, (s = { vistos: new Set(), andadas: new Set(), quando: new Map(), base: -1, acabou: false }));
-      const peca = new Map(d.cena!.pecas.flatMap((q) => (q.tipo === 'circulo' && q.texto && q.chave ? [[q.texto, q.chave] as const] : [])));
+      const peca = new Map(d.cena!.pecas.flatMap((q) => (vertice(q) ? deQuem(q).map((x) => [x, q.chave!] as const) : [])));
       const ligadas = new Map(d.cena!.pecas.flatMap((q) => (q.tipo === 'linha' && q.chave ? [[q.chave, !!q.seta] as const] : [])));
       const topo = p.quadros.length - 1;
       const agora: { nome: string; em: string; i: number }[] = [];

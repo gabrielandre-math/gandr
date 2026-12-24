@@ -155,14 +155,56 @@ for (const nome of nomes) {
   }
 }
 
+// O que o passo a passo desenha com forma própria (lista, árvore, tabela hash, grafo...) o Assistir desenha também:
+// com a mesma forma, ou com os objetos ligados, quando é uma lista ou árvore sem nada além dos nós.
+const DE_COLECAO = new Set(['vetor', 'matriz', 'tupla', 'conjunto', 'dicionário']);
+const DE_CARTAO = new Set(['objeto', 'registro', 'função', 'enumeração', 'texto']);
+async function mesmasFormas(nome, codigo, entrada = '') {
+  const r = gandr.viagemGravar({ principal: 'programa.gandr', arquivos: { 'programa.gandr': codigo } }, entrada, 0, 7);
+  if (!r.total) return confere(false, `${nome}: compila`, r.diagnosticos);
+  const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+  const formas = new Set();
+  let falta = null;
+  const doPasso = new Map(trecho.passos.map((p) => [p.passo, p]));
+  const ate = Math.min(r.total, 600);
+  for (let de = 0; de < ate; de += 100)
+    gandr.viagemPassos(de, 100).passos.forEach((p, i) => {
+      const c = doPasso.get(de + i);
+      if (!c) return;
+      for (const d of p.desenhos ?? []) {
+        if (d.rede && !c.desenhos.some((x) => x.forma === 'grafo')) falta ??= [de + i, 'o grafo de', d.nomes];
+        if (d.rede) formas.add('rede');
+        if (!d.cena || DE_COLECAO.has(d.forma) || DE_CARTAO.has(d.forma) || d.forma === 'nós ligados') continue;
+        formas.add(d.forma);
+        const nos = d.cena.pecas.map((q) => /^o(\d+)$/.exec(q.chave ?? '')?.[1]).filter(Boolean).map(Number);
+        const solta = (d.forma === 'lista' || d.forma === 'árvore') && [...nos, ...(nos.length ? [] : [d.id])].every((id) => !c.cobertas.includes(id));
+        if (!solta && !c.desenhos.some((x) => x.forma === d.forma && x.id === d.id)) falta ??= [de + i, d.forma, d.titulo, d.nomes];
+      }
+    });
+  confere(!falta, `${nome}: o Assistir desenha a mesma forma que o passo a passo`, falta);
+  return formas;
+}
+
+const comForma = join(web, 'testes/formas');
+const vistas = new Set();
+let deForma = 0;
+for (const f of readdirSync(comForma).sort().filter(so)) {
+  const codigo = readFileSync(join(comForma, f), 'utf8');
+  for (const x of (await mesmasFormas(`formas/${f}`, codigo)) ?? []) vistas.add(x);
+  const r = await assistir(`formas/${f}`, codigo, '', 1, (onde, arranjo, fim) => confere(fim.tipo === 'fim', `formas/${f} (${onde}): chega ao fim`, fim.frase));
+  if (r.total) deForma++;
+}
+if (!process.argv[2]) for (const x of ['lista', 'lista_dupla', 'árvore', 'heap', 'pilha', 'fila', 'tabela_hash', 'união_busca', 'grafo', 'rede']) confere(vistas.has(x), `algum programa tem ${x}`, [...vistas]);
+
 const exemplos = join(web, '../exemplos');
 let outros = 0;
 for (const f of readdirSync(exemplos, { recursive: true }).filter((f) => f.endsWith('.gandr')).sort().filter(so)) {
   try {
+    if (/estruturas/.test(f)) await mesmasFormas(`exemplos/${f}`, readFileSync(join(exemplos, f), 'utf8'), '3\n5\n8\n2\n');
     if ((await assistir(`exemplos/${f}`, readFileSync(join(exemplos, f), 'utf8'), '3\n5\n8\n2\n', 1)).total) outros++;
   } catch (e) {
     confere(false, `exemplos/${f}: vira cena`, String(e.stack || e).slice(0, 600));
   }
 }
-console.log(`${total - falhas} de ${total} conferências em ${nomes.length} programas novos e ${outros} exemplos`);
+console.log(`${total - falhas} de ${total} conferências em ${nomes.length} programas novos, ${deForma} de formas conhecidas e ${outros} exemplos`);
 process.exit(falhas ? 1 : 0);

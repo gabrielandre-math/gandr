@@ -1,0 +1,16 @@
+var ruas = {"casa": [("praca", 4), ("feira", 9)], "praca": [("feira", 2), ("escola", 7)], "feira": [("escola", 3)], "escola": []};
+var tempo = {"casa": 0, "praca": 999, "feira": 999, "escola": 999};
+var abertos = ["casa", "praca", "feira", "escola"];
+enquanto nao abertos.vazio() {
+    var perto = abertos[0];
+    para lugar em abertos {
+        se tempo[lugar] < tempo[perto] { perto = lugar; }
+    }
+    abertos.remover(abertos.indice(perto)!);
+    para (vizinho, minutos) em ruas[perto] {
+        se tempo[perto] + minutos < tempo[vizinho] {
+            tempo[vizinho] = tempo[perto] + minutos;
+        }
+    }
+}
+escreva("ate a escola:", tempo["escola"]);

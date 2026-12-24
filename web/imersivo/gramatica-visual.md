@@ -42,7 +42,8 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 É escolhido pelos dados, nunca pelo nome do programa. Uma tabela sozinha, um vetor de números sozinho, uma árvore de objetos sozinha e as chamadas sem estrutura têm cenário próprio. Todo o resto usa o cenário geral:
 
 - cada estrutura é um bloco, com o nome que tem no código;
-- objetos viram nós ou cartões ligados por setas;
+- listas, árvores, tabelas hash, heaps, grafos e as outras formas conhecidas aparecem com o mesmo desenho do passo a passo, com o reconhecimento de lá (`painel_da_cena`, no núcleo);
+- os outros objetos viram nós ou cartões ligados por setas;
 - variáveis simples ficam em caixas;
 - as funções abertas ficam numa linha no alto;
 - sem variável nenhuma, aparece a saída.

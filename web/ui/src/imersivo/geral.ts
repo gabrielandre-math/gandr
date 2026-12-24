@@ -134,7 +134,7 @@ const nota = (m: Atores, chave: string, texto: string, x: number, y: number, anc
 
 /** O nome da estrutura, como está no código. */
 function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 'e') {
-  const t = d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, '');
+  const t = d.rotulo ? cortar(d.rotulo, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, '');
   m.set(`bloco:${d.id}`, novo({ forma: 'texto', x, y, anc, texto: t, tam: 25, peso: 600, apagado: 0.2 }));
 }
 
@@ -280,8 +280,8 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
   const c = d.cena!;
   // um grafo muda de forma enquanto é montado: vale o tamanho de agora
   const [lw, lh] = (d.forma !== 'grafo' && t.cena.get(d.id)) || [c.largura, c.altura];
-  // no telefone, uma larga cede espaço para o que está do lado
-  const K = estreita ? Math.max(1.6, Math.min(CRESCE, 480 / lw)) : CRESCE;
+  // no telefone, uma larga cede espaço para o que está do lado; um grafo alto, para o que está embaixo
+  const K = Math.max(1.5, Math.min(CRESCE, estreita ? 480 / lw : CRESCE, d.forma === 'grafo' ? 480 / lh : CRESCE));
   const [w, h] = [lw * K, lh * K];
   const pilha = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'cima');
   const fila = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'lados');
@@ -300,6 +300,10 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
       const so = c.pecas.find((p) => p.tipo === 'texto');
       if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + 34) / 2 + 12, 'c');
       else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + 34) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
+      // o caminho que a linha fez pela estrutura
+      const noCaminho = (p: Peca) => (d.forma !== 'grafo' && p.uso === 'passada' ? { usado: 1 } : {});
+      // que variáveis estão neste vértice
+      const nomesEm = (p: Peca, cx: number, alto: number) => g?.agora.filter((a) => a.em === p.chave).forEach((a, k) => m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: alto - 22 - k * 27, texto: a.nome, tam: 23, peso: 700, camada: 2, tapa: 1 })));
       c.pecas.forEach((p: Peca, i) => {
         const chave = `cena:${d.id}:${p.chave || `p${i}`}`;
         if (p.tipo === 'linha') {
@@ -308,12 +312,11 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
         } else if (p.tipo === 'circulo') {
           const [cx, cy] = em(p.cx || 0, p.cy || 0);
           const r = (p.r || 17) * K;
-          m.set(chave, novo({ forma: 'disco', x: cx, y: cy, w: r * 2, h: r * 2, esp: 26, texto: p.texto || '', tam: Math.min(31, (r * 1.75) / Math.max(1, (p.texto || '').length * 0.6)), cor: p.cor === 'vermelho' ? '#c4463d' : p.cor === 'preto' ? '#3b3934' : '', entra, ...noGrafo(g, d, p.chave) }));
-          // que variáveis estão neste vértice
-          g?.agora.filter((a) => a.em === p.chave).forEach((a, k) => m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: cy - r - 22 - k * 27, texto: a.nome, tam: 23, peso: 700, camada: 2, tapa: 1 })));
+          m.set(chave, novo({ forma: 'disco', x: cx, y: cy, w: r * 2, h: r * 2, esp: 26, texto: p.texto || '', tam: Math.min(31, (r * 1.75) / Math.max(1, (p.texto || '').length * 0.6)), cor: p.cor === 'vermelho' ? '#c4463d' : p.cor === 'preto' ? '#3b3934' : '', entra, ...noCaminho(p), ...noGrafo(g, d, p.chave) }));
+          nomesEm(p, cx, cy - r);
         } else if (p.tipo === 'texto') {
           const [tx, ty] = em(p.x || 0, p.y || 0);
-          m.set(chave, novo({ forma: 'texto', x: tx, y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: p.pequeno ? 20 : 26, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : 0.45, anc: ANCORA[p.ancora || ''] ?? 'e' }));
+          m.set(chave, novo({ forma: 'texto', x: tx, y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : 0.45, anc: ANCORA[p.ancora || ''] ?? 'e' }));
         } else {
           const [bw, bh] = [(p.largura || 0) * K, (p.altura || 0) * K];
           const [bx, by] = em(p.x || 0, p.y || 0);
@@ -323,7 +326,8 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
           else if (p.papel === 'ponteiro') m.set(chave, novo({ ...base, esp: 18, texto: '•', tam: 30, apagado: 0.2 }));
           else {
             const livre = p.papel === 'livre';
-            m.set(chave, novo({ ...base, esp: livre ? 0 : 28, oco: livre ? 1 : 0, apagado: livre ? 0.3 : 0, r: 6, texto: p.texto || '', tam: Math.min(30, (bw * 0.86) / Math.max(1, (p.texto || '').length * 0.6)), entra, sai }));
+            m.set(chave, novo({ ...base, esp: livre ? 0 : 28, oco: livre ? 1 : 0, apagado: livre ? 0.3 : 0, r: 6, texto: p.texto || '', tam: Math.min(30, (bw * 0.86) / Math.max(1, (p.texto || '').length * 0.6)), entra, sai, ...noCaminho(p), ...noGrafo(g, d, p.chave) }));
+            nomesEm(p, base.x, by);
           }
         }
       });
@@ -645,9 +649,9 @@ interface Recolhida {
 }
 function recolher(d: Desenho, p: Passo, estreita: boolean): Recolhida {
   const o = p.montao[String(d.id)];
-  const pecas = d.cena?.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && !q.papel)) && q.texto).map((q) => q.texto!) ?? [];
+  const pecas = d.cena?.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && (!q.papel || q.papel === 'valor'))) && q.texto).map((q) => q.texto!) ?? [];
   const texto = d.forma === 'matriz' ? `${d.grade!.length} linhas` : d.cena ? [...new Set(pecas)].join(', ') || 'vazio' : o ? resumo({ ref: d.id }, p.montao) : '';
-  return { id: d.id, nome: d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''), texto: cortar(texto, estreita ? 30 : 38) };
+  return { id: d.id, nome: d.rotulo ?? (d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, '')), texto: cortar(texto, estreita ? 30 : 38) };
 }
 /** Quantas ficam à vista recolhidas; das outras fica a conta. */
 const RECOLHIDAS = 10;
@@ -745,7 +749,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const usadas = (p: Passo) => {
       const nomes = new Set(p.daLinha);
       const s = new Set<number>();
-      for (const d of vivos(p)) if (d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p.passo)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
+      // os objetos que as variáveis da linha seguram, como peças de um desenho
+      const seguros = new Set(variaveisDe(p).filter((v) => nomes.has(v.nome) && ehRef(v.valor)).map((v) => `o${v.valor.ref}`));
+      for (const d of vivos(p)) if (d.cena?.pecas.some((q) => seguros.has(q.chave ?? '')) || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p.passo)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
       if (temObjetos(p) && (p.objetos?.escritas.length || p.objetos?.lidas.length || variaveisDe(p).some((v) => nomes.has(v.nome) && ehRef(v.valor) && objetos!.onde.has(v.valor.ref)))) s.add(OBJETOS);
       return s;
     };

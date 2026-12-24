@@ -95,10 +95,23 @@ pub struct Painel {
     pub itens: Vec<Item>,
     /// Caixas do montão que os desenhos já mostram por inteiro.
     pub cobertas: HashSet<u64>,
+    /// No modo de assistir, o que cada lista ou árvore de nós cobriu: quem
+    /// tem um desenho próprio para ela devolve essas caixas.
+    pub ligadas: Vec<(u64, Vec<u64>)>,
 }
 
 /// O que desenhar do retrato.
 pub fn painel(r: &Retrato) -> Painel {
+    montar(r, false)
+}
+
+/// O que o modo de assistir recebe desenhado: as coleções como estão e as
+/// estruturas da biblioteca. Os objetos do programa ele mesmo desenha.
+pub fn painel_da_cena(r: &Retrato) -> Painel {
+    montar(r, true)
+}
+
+fn montar(r: &Retrato, cena: bool) -> Painel {
     let mut ctx = Ctx::novo(r);
     ctx.usos = Some(&r.usos);
     let mut m = Montador {
@@ -116,6 +129,7 @@ pub fn painel(r: &Retrato) -> Painel {
         dentro: HashSet::new(),
         em_tabela: HashSet::new(),
         em_fila: Vec::new(),
+        cena,
         p: Painel::default(),
     };
     let n = r.quadros.len();
@@ -133,14 +147,18 @@ pub fn painel(r: &Retrato) -> Painel {
             m.visitar(v, nome, 0, true);
         }
     }
-    m.campos_dos_comuns();
-    m.cartoes();
-    m.ligadas();
-    m.textos();
-    // uma variante sem dados é um valor: ela aparece onde estiver guardada
-    for (id, _) in &r.montao {
-        if m.ctx.sem_dados(&Visto::Ref(*id)) {
-            m.p.cobertas.insert(*id);
+    if cena {
+        m.ligadas();
+    } else {
+        m.campos_dos_comuns();
+        m.cartoes();
+        m.ligadas();
+        m.textos();
+        // uma variante sem dados é um valor: ela aparece onde estiver guardada
+        for (id, _) in &r.montao {
+            if m.ctx.sem_dados(&Visto::Ref(*id)) {
+                m.p.cobertas.insert(*id);
+            }
         }
     }
     let mut p = m.p;
@@ -179,6 +197,8 @@ struct Montador<'a> {
     em_tabela: HashSet<u64>,
     /// Vetores com objetos de classes diferentes.
     em_fila: Vec<u64>,
+    /// Só o que o modo de assistir não desenha sozinho.
+    cena: bool,
     p: Painel,
 }
 
@@ -233,6 +253,10 @@ impl<'a> Montador<'a> {
             return;
         }
         if self.com_forma_propria(v, id, c, nome, espera) {
+            return;
+        }
+        if self.cena {
+            self.visitar_para_a_cena(v, id, c, nome, fundura, espera);
             return;
         }
         if self.colecao(id, c, nome, fundura, espera) {
@@ -362,6 +386,88 @@ impl<'a> Montador<'a> {
                 self.por(id, nome, espera, conteudo);
             }
         }
+    }
+
+    fn visitar_para_a_cena(
+        &mut self,
+        v: &Visto,
+        id: u64,
+        c: &'a Caixa,
+        nome: &str,
+        fundura: usize,
+        espera: bool,
+    ) {
+        let rede = self.ctx.grafo_da_grade(v, nome, self.dona).map(Box::new);
+        let grade = |forma, linhas| {
+            Conteudo::Grade(Grade {
+                id,
+                forma,
+                linhas,
+                rede,
+                rotulos: Vec::new(),
+            })
+        };
+        let forma = match c {
+            Caixa::Vetor(xs) if self.eh_matriz(xs) => {
+                let camadas = xs.iter().all(|x| match self.caixa(x) {
+                    Some((_, Caixa::Vetor(ys))) => self.eh_matriz(ys),
+                    _ => false,
+                });
+                if camadas {
+                    for (k, x) in xs.iter().enumerate().take(CAMADAS) {
+                        self.visitar(x, &format!("{nome}[{k}]"), fundura + 1, espera);
+                    }
+                    return;
+                }
+                let linhas: Vec<u64> = xs
+                    .iter()
+                    .filter_map(|x| self.caixa(x).map(|(i, _)| i))
+                    .collect();
+                self.p.cobertas.extend(&linhas);
+                self.por(id, nome, espera, grade("matriz", linhas));
+                return;
+            }
+            Caixa::Vetor(_) => "vetor",
+            Caixa::Tupla(_) => "tupla",
+            Caixa::Conjunto(_) => "conjunto",
+            Caixa::Dicionario(_) => "dicionário",
+            Caixa::Objeto { classe, campos } => {
+                if self.ctx.papeis_de(id).is_some() {
+                    self.vistos.remove(&id);
+                    self.soltos.push(Solto {
+                        no: id,
+                        nome: nome.to_string(),
+                        espera,
+                        de_fora: self.global || espera,
+                    });
+                    return;
+                }
+                let entradas = self.entradas(classe, campos);
+                if !entradas.is_empty() {
+                    self.donas.push(Dona {
+                        id,
+                        nomes: vec![nome.to_string()],
+                        espera,
+                        entradas,
+                    });
+                } else if self.marcada(c) {
+                    self.ctx.destacar(self.r, id);
+                    if let Some(d) = self.ctx.desenho(id) {
+                        self.cobrir_tudo(id);
+                        self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
+                        return;
+                    }
+                }
+                if fundura < FUNDURA {
+                    for (campo, v) in campos {
+                        self.visitar(v, &format!("{nome}.{campo}"), fundura + 1, espera);
+                    }
+                }
+                return;
+            }
+            Caixa::Funcao(_) | Caixa::Nativo(_) => return,
+        };
+        self.por(id, nome, espera, grade(forma, Vec::new()));
     }
 
     /// Um objeto sem desenho próprio (nem nó, nem estrutura, nem variante sem
@@ -1075,8 +1181,14 @@ impl<'a> Montador<'a> {
         // quem aponta para uma entrada de tabela hash vira um nome nela
         soltos.retain(|s| !self.nomear_entrada(s));
         for l in self.ctx.ligadas(donas, soltos) {
+            let antes = self.cena.then(|| self.p.cobertas.clone());
             for id in &l.cobre {
                 self.cobrir_tudo(*id);
+            }
+            if let Some(antes) = antes {
+                let mut novas: Vec<u64> = self.p.cobertas.difference(&antes).copied().collect();
+                novas.sort_unstable();
+                self.p.ligadas.push((l.id, novas));
             }
             self.posicao.insert(l.id, self.p.itens.len());
             self.p.itens.push(Item {

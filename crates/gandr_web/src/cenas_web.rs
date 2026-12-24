@@ -3,7 +3,7 @@
 //! os dados do painel de memória mais as contas de todas as linhas que
 //! terminaram ali e os objetos que a linha leu e escreveu.
 
-use gandr_cli::desenhos::painel_json;
+use gandr_cli::desenhos::painel_da_cena_json;
 use gandr_cli::json::Json;
 use gandr_cli::mesa::Biblioteca;
 use gandr_cli::rastreio::passo_json;
@@ -81,7 +81,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
                 &r,
                 antes.as_ref(),
             );
-            let (desenhos, cobertas) = painel_json(&r);
+            let (desenhos, cobertas) = painel_da_cena_json(&r);
             j.inserir("desenhos", desenhos);
             j.inserir("cobertas", cobertas);
             j.inserir("objetos", objetos_json(&r.usos.objetos));
