@@ -239,6 +239,10 @@ impl<'a> Ctx<'a> {
         }
         if !g.lista {
             el.texto = sem_aspas(&el.texto);
+            // a raiz de uma trie não tem letra: um círculo vazio diz melhor
+            if el.texto == "\"\"" {
+                el.texto.clear();
+            }
             // a página da árvore B: uma casa para cada chave
             if let Some(Visto::Ref(v)) = valor {
                 if let Some(Caixa::Vetor(xs)) = self.montao.get(v).copied() {
@@ -252,7 +256,10 @@ impl<'a> Ctx<'a> {
                             })
                             .collect();
                         self.vestir_por_posicao(*v, &mut el.celulas);
-                        el.livre = xs.is_empty();
+                        if xs.is_empty() {
+                            el.livre = true;
+                            el.texto.clear();
+                        }
                     }
                 }
             }
@@ -1223,9 +1230,9 @@ impl<'a> Ctx<'a> {
     ) -> Recorte {
         let mut r = Recorte::default();
         let de = |n: u64| filhos[&n].iter().filter_map(|f| f.no);
-        // o alto: quatro níveis, até trinta nós
+        // o alto: três níveis, até trinta nós
         let mut nivel: Vec<u64> = comecos.first().copied().into_iter().collect();
-        for _ in 0..4 {
+        for _ in 0..3 {
             let mut seguinte = Vec::new();
             for n in nivel {
                 if r.mostra.len() < 30 && r.mostra.insert(n) {
@@ -1287,6 +1294,19 @@ impl<'a> Ctx<'a> {
                 .sum::<usize>();
             r.tamanho.insert(*n, t);
         }
+        // um nó só não vale um aviso: ele mesmo ocupa o lugar
+        let sozinhos: Vec<u64> = r
+            .mostra
+            .iter()
+            .flat_map(|n| {
+                let fora: Vec<u64> = de(*n).filter(|f| !r.mostra.contains(f)).collect();
+                let cabem = fora.len() <= 2;
+                fora.into_iter()
+                    .filter(|f| cabem && r.tamanho.get(f) == Some(&1))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        r.mostra.extend(sozinhos);
         r
     }
 

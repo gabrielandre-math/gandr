@@ -724,7 +724,7 @@ impl<'a> Ctx<'a> {
                 }
                 // o alto da árvore e, para cada posição usada, o caminho até
                 // a raiz, o irmão e os filhos
-                let mut quais: BTreeSet<usize> = (0..15).collect();
+                let mut quais: BTreeSet<usize> = (0..7).collect();
                 for &i in &em_uso {
                     quais.extend([2 * i + 1, 2 * i + 2].iter().filter(|f| **f < n));
                     let mut x = i;
@@ -737,6 +737,13 @@ impl<'a> Ctx<'a> {
                         x = (x - 1) / 2;
                     }
                 }
+                // um nó só não vale um aviso: ele mesmo ocupa o lugar
+                let folhas: Vec<usize> = quais
+                    .iter()
+                    .flat_map(|i| [2 * i + 1, 2 * i + 2])
+                    .filter(|f| *f < n && 2 * f + 1 >= n)
+                    .collect();
+                quais.extend(folhas);
                 let quais: Vec<(usize, usize)> = quais.into_iter().map(|i| (i, i + 1)).collect();
                 Some(Corpo::Heap(self.itens_do_passo(*id, xs, &quais, &[], 0)))
             }
@@ -761,8 +768,8 @@ impl<'a> Ctx<'a> {
         let n = xs.len();
         let [comeco, fim] = pontas;
         if comeco.is_none() && fim.is_none() && !fixo {
-            let trechos = [(0, 10.min(n)), (n.saturating_sub(4), n)];
-            let mut itens = self.itens_do_passo(id, xs, &trechos, em_uso, 17);
+            let trechos = [(0, 6.min(n)), (n.saturating_sub(3), n)];
+            let mut itens = self.itens_do_passo(id, xs, &trechos, em_uso, 14);
             itens.iter_mut().for_each(|e| e.indice = None);
             let comeco = if deque { "inicio" } else { "frente" };
             if let Some(e) = itens.last_mut() {

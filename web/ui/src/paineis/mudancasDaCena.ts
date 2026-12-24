@@ -13,6 +13,7 @@ export interface PecaDaCena {
   cy?: number;
   texto?: string;
   papel?: string;
+  uso?: string;
 }
 
 export interface CenaDoPasso {
@@ -32,6 +33,9 @@ export interface Mudancas {
 
 const NADA: Mudancas = { novas: new Set(), mudaram: new Set(), resumo: '' };
 
+/** A chave do aviso de quantos ficaram de fora do desenho. */
+const DE_FORA = /^(hv|l)?mais\d/;
+
 /** As peças que mostram um valor e têm chave própria (as de chave pela posição não seguem nada). */
 function valores(cena: CenaDoPasso | null | undefined) {
   const mapa = new Map<string, PecaDaCena>();
@@ -39,6 +43,8 @@ function valores(cena: CenaDoPasso | null | undefined) {
     if (p.tipo !== 'caixa' && p.tipo !== 'circulo') continue;
     if (p.papel === 'etiqueta' || p.papel === 'ponteiro') continue;
     if (!p.chave || /^p\d+$/.test(p.chave) || !p.texto) continue;
+    // o aviso do que ficou de fora do desenho não é um valor da estrutura
+    if (DE_FORA.test(p.chave)) continue;
     mapa.set(p.chave, p);
   }
   return mapa;
@@ -61,6 +67,16 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
   if (!cena || !antes) return NADA;
   const agora = valores(cena);
   const ontem = valores(antes);
+  // numa estrutura grande, o que aparece agora podia já existir fora do desenho
+  const cortada = (antes.pecas || []).some((p) => p.chave && DE_FORA.test(p.chave));
+  // (nas pontas da pilha, da fila e da lista não: elas estão sempre à vista)
+  const casas = (c: CenaDoPasso) => (c.pecas || []).filter((p) => p.tipo === 'caixa' && p.papel !== 'ponteiro' && !p.chave?.startsWith('hv'));
+  const pontas = new Set<string | undefined>();
+  if (cortada) {
+    const [a, b] = [casas(antes), casas(cena)];
+    if (a[0]?.texto !== b[0]?.texto) pontas.add(b[0]?.chave);
+    if (a[a.length - 1]?.texto !== b[b.length - 1]?.texto) pontas.add(b[b.length - 1]?.chave);
+  }
   const novas = new Set<string>();
   const mudaram = new Set<string>();
   const entraram: string[] = [];
@@ -82,6 +98,7 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
       continue;
     }
     if (deNos && !k.startsWith('o')) continue;
+    if (cortada && p.uso !== 'escrita' && !pontas.has(k)) continue;
     const mesmoLugar = deNos ? undefined : sairam.get(lugar(p));
     if (mesmoLugar && mesmoLugar.length) {
       const v = mesmoLugar.shift()!;

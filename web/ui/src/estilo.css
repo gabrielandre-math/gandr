@@ -7161,6 +7161,20 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   stroke-width: 4px;
   stroke-linejoin: round;
 }
+/* numa rubro-negra a cor do nó diz algo do programa: o passo aparece só no contorno */
+.estrutura-imagem .desenho-svg .d-no-vermelho:is(.d-nova, .d-mudou, .d-escrita) {
+  fill: #c0392b;
+  stroke-width: 3.4;
+}
+.estrutura-imagem .desenho-svg .d-no-preto:is(.d-nova, .d-mudou, .d-escrita) {
+  fill: #222222;
+  stroke-width: 3.4;
+}
+/* o que ficou guardado num lugar vago continua à vista, apagado */
+.estrutura-imagem .desenho-svg .d-livre + .d-valor {
+  font-weight: 500;
+  fill: var(--texto-3);
+}
 .mesa-estruturas {
   flex: 0 1 auto;
   max-height: 45%;
