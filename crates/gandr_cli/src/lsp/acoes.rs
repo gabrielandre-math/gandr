@@ -71,6 +71,22 @@ fn instrucao<'a>(i: &'a Instr, f: &mut dyn FnMut(No<'a>)) {
             expr(cond, f);
             bloco(corpo, f);
         }
+        InstrK::SeVar {
+            valor,
+            entao,
+            senao,
+            ..
+        } => {
+            expr(valor, f);
+            bloco(entao, f);
+            if let Some(s) = senao {
+                instrucao(s, f);
+            }
+        }
+        InstrK::EnquantoVar { valor, corpo, .. } => {
+            expr(valor, f);
+            bloco(corpo, f);
+        }
         InstrK::ParaNumerico {
             inicio,
             fim,

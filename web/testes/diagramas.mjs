@@ -547,8 +547,9 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   for (const p of r.passos) {
     w.__mostrar(p, ant);
     await espera(5);
-    for (const fig of w.document.querySelectorAll('#tEstruturas .estrutura.mudou')) {
+    for (const fig of w.document.querySelectorAll('#tEstruturas .estrutura')) {
       const frase = fig.querySelector('.estrutura-passo')?.textContent || '';
+      if (!frase) continue;
       frases.push(frase);
       marcas.push({ frase, novas: [...fig.querySelectorAll('.d-nova')].map((e) => e.parentElement.textContent), mudaram: fig.querySelectorAll('.d-mudou').length });
     }
@@ -561,12 +562,12 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
     }
     ant = p;
   }
-  for (const esperada of ['Entrou 3.', 'Entrou 7.', 'Saiu 7.', 'Entrou "Ana".', 'Entrou "Bia".']) {
+  for (const esperada of ['Entrou 3 no topo.', 'Entrou 7 no topo.', 'Saiu 7 do topo; agora o topo é 3.', 'Entrou "Ana" no fim.', 'Entrou "Bia" no fim.', 'Saiu "Ana" da frente; agora a frente é "Bia".']) {
     confere(frases.includes(esperada), `passo a passo: a estrutura diz "${esperada}"`, frases);
   }
-  const sete = marcas.find((m) => m.frase === 'Entrou 7.');
+  const sete = marcas.find((m) => m.frase === 'Entrou 7 no topo.');
   confere(sete && sete.novas.length === 1 && sete.novas[0] === '7', 'passo a passo: no desenho, só o 7 empilhado fica marcado como novo', sete);
-  const saiu = marcas.find((m) => m.frase === 'Saiu 7.');
+  const saiu = marcas.find((m) => m.frase.startsWith('Saiu 7 '));
   confere(saiu && saiu.novas.length === 0 && saiu.mudaram === 0, 'passo a passo: ao desempilhar nada fica marcado à toa', saiu);
   confere(chavesQueFicam.some((n) => n > 0), 'passo a passo: as peças que ficam têm a mesma chave (deslizam, não piscam)', chavesQueFicam);
   // sem passo anterior (o primeiro passo ou o Teste de mesa recém-aberto), nada marcado
@@ -584,7 +585,7 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   const igualV = w.__mudancas(antesV, antesV);
   confere(igualV.resumo === '' && igualV.novas.size === 0 && igualV.mudaram.size === 0, 'passo a passo: sem mudança, sem frase');
 
-  // as marcas seguem o tema: o novo com o verde do tema, o que mudou com a cor de aviso
+  // as marcas seguem o tema: o que entrou e o que mudou têm a cor de aviso, a mesma da grade
   const raizCss = w.getComputedStyle(w.document.documentElement);
   const svg = w.document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'desenho-svg');
@@ -596,7 +597,7 @@ confere(desenhos.classes.includes('fill="#f4f2ee"') && !desenhos.classes.include
   w.document.querySelector('.estrutura-imagem').appendChild(svg);
   for (const tema of ['escuro', 'claro']) {
     w.document.documentElement.dataset.tema = tema;
-    confere(w.getComputedStyle(nova).stroke === 'var(--d-verde)' && raizCss.getPropertyValue('--d-verde').trim() !== '', `passo a passo, ${tema}: o valor novo usa o verde do tema`, w.getComputedStyle(nova).stroke);
+    confere(w.getComputedStyle(nova).stroke === 'var(--aviso)' && raizCss.getPropertyValue('--aviso').trim() !== '', `passo a passo, ${tema}: o valor novo usa a cor de aviso`, w.getComputedStyle(nova).stroke);
     confere(w.getComputedStyle(mudou).stroke === 'var(--aviso)', `passo a passo, ${tema}: o valor que mudou usa a cor de aviso, mesmo com destaque`, w.getComputedStyle(mudou).stroke);
   }
   confere(erros.length === 0, 'passo a passo: sem erros na página', erros.slice(0, 3));

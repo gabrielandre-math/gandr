@@ -13,6 +13,7 @@ export interface PecaDaCena {
   cy?: number;
   texto?: string;
   papel?: string;
+  uso?: string;
 }
 
 export interface CenaDoPasso {
@@ -32,6 +33,9 @@ export interface Mudancas {
 
 const NADA: Mudancas = { novas: new Set(), mudaram: new Set(), resumo: '' };
 
+/** A chave do aviso de quantos ficaram de fora do desenho. */
+const DE_FORA = /^(hv|l)?mais\d/;
+
 /** As peças que mostram um valor e têm chave própria (as de chave pela posição não seguem nada). */
 function valores(cena: CenaDoPasso | null | undefined) {
   const mapa = new Map<string, PecaDaCena>();
@@ -39,6 +43,8 @@ function valores(cena: CenaDoPasso | null | undefined) {
     if (p.tipo !== 'caixa' && p.tipo !== 'circulo') continue;
     if (p.papel === 'etiqueta' || p.papel === 'ponteiro') continue;
     if (!p.chave || /^p\d+$/.test(p.chave) || !p.texto) continue;
+    // o aviso do que ficou de fora do desenho não é um valor da estrutura
+    if (DE_FORA.test(p.chave)) continue;
     mapa.set(p.chave, p);
   }
   return mapa;
@@ -53,10 +59,24 @@ function lista(itens: string[]) {
   return `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`;
 }
 
-export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: CenaDoPasso | null | undefined): Mudancas {
+/**
+ * Com `deNos` (listas, árvores e grafos de objetos), o lugar de um nó na tela
+ * não diz nada do programa: só valem o nó que entrou e o valor que mudou.
+ */
+export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: CenaDoPasso | null | undefined, deNos = false): Mudancas {
   if (!cena || !antes) return NADA;
   const agora = valores(cena);
   const ontem = valores(antes);
+  // numa estrutura grande, o que aparece agora podia já existir fora do desenho
+  const cortada = (antes.pecas || []).some((p) => p.chave && DE_FORA.test(p.chave));
+  // (nas pontas da pilha, da fila e da lista não: elas estão sempre à vista)
+  const casas = (c: CenaDoPasso) => (c.pecas || []).filter((p) => p.tipo === 'caixa' && p.papel !== 'ponteiro' && !p.chave?.startsWith('hv'));
+  const pontas = new Set<string | undefined>();
+  if (cortada) {
+    const [a, b] = [casas(antes), casas(cena)];
+    if (a[0]?.texto !== b[0]?.texto) pontas.add(b[0]?.chave);
+    if (a[a.length - 1]?.texto !== b[b.length - 1]?.texto) pontas.add(b[b.length - 1]?.chave);
+  }
   const novas = new Set<string>();
   const mudaram = new Set<string>();
   const entraram: string[] = [];
@@ -77,7 +97,10 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
       }
       continue;
     }
-    const mesmoLugar = sairam.get(lugar(p));
+    // `o`: um objeto; `gv` e `ev`: um vértice ou uma entrada de tabela hash, pelo texto
+    if (deNos && !/^(o|gv|ev)/.test(k)) continue;
+    if (cortada && p.uso !== 'escrita' && !pontas.has(k)) continue;
+    const mesmoLugar = deNos ? undefined : sairam.get(lugar(p));
     if (mesmoLugar && mesmoLugar.length) {
       const v = mesmoLugar.shift()!;
       mudaram.add(k);
@@ -92,9 +115,9 @@ export function mudancasDaCena(cena: CenaDoPasso | null | undefined, antes: Cena
   if (entraram.length) partes.push(`${entraram.length > 1 ? 'entraram' : 'entrou'} ${lista(entraram)}`);
   if (saiu.length) partes.push(`${saiu.length > 1 ? 'saíram' : 'saiu'} ${lista(saiu)}`);
   if (viraram.length) partes.push(viraram.length > 3 ? `${viraram.length} valores mudaram` : viraram.join(', '));
-  if (!partes.length) {
+  if (!partes.length && !deNos) {
     // nada entrou nem saiu: os que mudaram de lugar (uma troca na ordenação, por exemplo)
-    const moveram = [...agora].filter(([k, p]) => lugar(ontem.get(k)!) !== lugar(p));
+    const moveram = [...agora].filter(([k, p]) => ontem.has(k) && lugar(ontem.get(k)!) !== lugar(p));
     for (const [k] of moveram) mudaram.add(k);
     if (moveram.length === 2) partes.push(`${moveram[0][1].texto} e ${moveram[1][1].texto} trocaram de lugar`);
     else if (moveram.length === 1) partes.push(`${moveram[0][1].texto} mudou de lugar`);

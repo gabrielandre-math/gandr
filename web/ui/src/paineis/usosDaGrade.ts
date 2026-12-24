@@ -4,6 +4,9 @@
 // frase do passo sai daqui: "Leu m[2][2], que vale 4", "Comparou v[0] e v[1]:
 // 3 e 1", "Trocou v[0] e v[1]".
 
+import { fraseDeChaves } from './frasesDeRede';
+import { nomeDoObjeto, varianteSemDados } from './valores';
+
 export type Valor = any;
 export type Montao = Record<string, any>;
 
@@ -11,6 +14,8 @@ export interface Apontado {
   nome: string;
   eixo: 0 | 1;
   valor: number;
+  /** O valor da variável quando ela é uma chave, e não uma posição. */
+  texto?: string;
 }
 
 export interface DesenhoDeGrade {
@@ -20,6 +25,14 @@ export interface DesenhoDeGrade {
   grade: number[];
   marcas: { lidas: number[][]; escritas: number[][]; passadas: number[][]; linhas: number[] };
   apontados: Apontado[];
+  /** O grafo que a matriz ou a lista de arestas forma, mostrado ao lado. */
+  rede?: any;
+  /** Os nomes das linhas e colunas, no lugar dos números. */
+  rotulos?: string[];
+  /** Chaves procuradas que não estão no dicionário ou conjunto. */
+  faltam?: string[];
+  /** O que o passo usou dentro dos valores de um dicionário, pelo número de cada um. */
+  dentro?: [number, DesenhoDeGrade['marcas']][];
   espera?: boolean;
 }
 
@@ -31,7 +44,8 @@ export function resumo(v: Valor, montao: Montao, nivel = 0): string {
   if (!ehRef(v)) return v?.texto ?? 'nulo';
   const o = montao[String(v.ref)];
   if (!o) return `#${v.ref}`;
-  if (o.classe) return `${o.classe} #${v.ref}`;
+  if (o.classe) return varianteSemDados(o) ? o.classe : nomeDoObjeto(o);
+  if (o.curto) return o.curto;
   if (nivel > 1) return '…';
   const itens = (xs: Valor[]) => xs.slice(0, 6).map((x) => resumo(x, montao, nivel + 1)).join(', ') + (xs.length > 6 ? ', …' : '');
   if (o.tipo === 'vetor') return `[${itens(o.itens)}]`;
@@ -77,6 +91,10 @@ const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1
 /** O que a linha que acabou de rodar fez nesta estrutura, em palavras. */
 export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, comparou: boolean): string {
   const nome = d.nomes[0];
+  if (d.forma === 'dicionário' || d.forma === 'conjunto') {
+    const f = fraseDeChaves(d, montao, antes);
+    if (f) return f;
+  }
   const obj = montao[String(d.id)] || {};
   const velho = antes?.[String(d.id)];
   const matriz = d.forma === 'matriz';

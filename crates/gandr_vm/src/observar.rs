@@ -12,6 +12,7 @@ use std::rc::Rc;
 use gandr_bytecode::Proto;
 use gandr_diagnosticos::Span;
 
+use crate::nativo::Vista;
 use crate::valor::Valor;
 use crate::{ErroExec, Vm};
 use gandr_diagnosticos::visualizar::Visualizar;
@@ -121,6 +122,44 @@ pub enum Caixa {
         campos: Vec<(Txt, Visto)>,
     },
     Funcao(Txt),
+    /// Um valor da biblioteca com desenho próprio (uma tabela, uma imagem).
+    /// Só com [`Vm::vistas`]; sem isso ele é um texto simples.
+    Nativo(Rc<NativoVisto>),
+}
+
+/// O que o retrato guarda de um valor da biblioteca.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NativoVisto {
+    pub tipo: &'static str,
+    pub vista: Vista,
+}
+
+impl NativoVisto {
+    /// O valor em poucas palavras (`tabela de 3 linhas`, `imagem de 4 por 4`).
+    pub fn curto(&self) -> String {
+        let quantos = |n: usize, um: &str, varios: &str| {
+            format!("{} de {n} {}", self.tipo, if n == 1 { um } else { varios })
+        };
+        match &self.vista {
+            Vista::Campos(_) => self.tipo.to_string(),
+            Vista::Tabela { total_linhas, .. } if self.tipo == "agrupamento" => {
+                quantos(*total_linhas, "grupo", "grupos")
+            }
+            Vista::Tabela { total_linhas, .. } => quantos(*total_linhas, "linha", "linhas"),
+            Vista::Valores { total, .. } => format!("{} de {total}", self.tipo),
+            Vista::Imagem {
+                largura, altura, ..
+            } => format!("{} de {largura} por {altura}", self.tipo),
+        }
+    }
+}
+
+/// Uma função guardada numa variável: o que ela recebe e o que ela lembra de
+/// onde foi criada.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FuncaoVista {
+    pub parametros: Vec<Txt>,
+    pub guarda: Vec<(Txt, Visto)>,
 }
 
 impl Caixa {
@@ -132,6 +171,7 @@ impl Caixa {
             Caixa::Dicionario(_) => "dicionário",
             Caixa::Objeto { .. } => "objeto",
             Caixa::Funcao(_) => "função",
+            Caixa::Nativo(n) => n.tipo,
         }
     }
 }
@@ -161,6 +201,11 @@ pub struct Retrato {
     pub destaques: Vec<(u64, Txt, Visto)>,
     /// O que o passo leu e escreveu (só na reexecução do passo a passo).
     pub usos: UsosVistos,
+    /// As funções do montão, com os parâmetros e o que guardam (só com
+    /// [`Vm::vistas`]).
+    pub funcoes: HashMap<u64, FuncaoVista>,
+    /// As classes como o código as declara (idem).
+    pub classes: Rc<crate::desenho::reconhecer::Classes>,
 }
 
 /// As casas de uma estrutura usadas pelo passo e as que já foram usadas no
@@ -198,6 +243,41 @@ pub struct Apontado {
     pub valor: i64,
 }
 
+/// Uma variável que serve de chave ou de argumento: o `atual` de `d[atual]`,
+/// de `visitados.contem(atual)` ou de `buscar(atual)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Nomeada {
+    /// O dicionário, conjunto, vetor ou objeto que a recebe (nenhum, numa
+    /// função solta).
+    pub estrutura: Option<u64>,
+    pub nome: Txt,
+    pub valor: Visto,
+}
+
+/// Um `para cada` aberto na função que está rodando, com o item de agora.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Volta {
+    /// A coleção percorrida, se o código a nomeia (`viz` em `para x em viz`),
+    /// ou a que a deu (`d` em `para x em d[k]`, `g` em `para x em g.f(k)`).
+    pub sobre: Option<u64>,
+    /// O `k` de `d[k]` e de `g.f(k)`.
+    pub chave: Option<Visto>,
+    /// As variáveis do laço; num item desmontado (`para (v, peso) em ...`),
+    /// com o lugar de cada uma nele.
+    pub nomes: Vec<(Option<usize>, Txt, Visto)>,
+}
+
+/// Um texto percorrido por posição ou por `para letra em t`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextoVisto {
+    /// Como o programa o chama: `t`, `isto.frase`.
+    pub nome: String,
+    pub letras: Vec<String>,
+    pub marcas: Marcas<usize>,
+    /// As variáveis que dizem uma posição (`i`, `j`), com o valor de agora.
+    pub apontados: Vec<(Txt, i64)>,
+}
+
 /// Os usos de um passo, com os números dos objetos do retrato.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct UsosVistos {
@@ -207,7 +287,17 @@ pub struct UsosVistos {
     pub chaves: HashMap<u64, Marcas<Visto>>,
     /// Objetos que tiveram um campo lido ou escrito.
     pub objetos: Marcas<u64>,
+    /// Os campos de cada objeto lidos (`falso`) ou escritos (`verdadeiro`)
+    /// pelo passo.
+    pub campos: HashMap<u64, Vec<(Txt, bool)>>,
     pub apontados: Vec<Apontado>,
+    pub nomeadas: Vec<Nomeada>,
+    pub voltas: Vec<Volta>,
+    /// As casas lidas de cada vetor na ordem em que o passo as leu, quando
+    /// foi mais de uma: o caminho de uma sondagem ou de uma busca.
+    pub sequencias: HashMap<u64, Vec<usize>>,
+    /// Os textos que a função percorre letra por letra.
+    pub textos: Vec<TextoVisto>,
     /// A linha que rodou comparou um valor da estrutura.
     pub comparou: bool,
     /// O passo usou casas demais para mostrar todas.
@@ -240,6 +330,7 @@ enum Preso {
     Coletavel(crate::coletor::Fraca),
     Tupla(crate::fina::FinaFraca<Valor>),
     Funcao(std::rc::Weak<crate::valor::Closure>),
+    Nativo(std::rc::Weak<Box<dyn crate::nativo::ValorNativo>>),
 }
 
 impl Numeracao {
@@ -303,6 +394,8 @@ impl Numeracao {
             self.presos.push(Preso::Tupla(Fina::rebaixar(t)));
         } else if let Valor::Funcao(f) = v {
             self.presos.push(Preso::Funcao(Rc::downgrade(f)));
+        } else if let Valor::Nativo(n) = v {
+            self.presos.push(Preso::Nativo(Rc::downgrade(n)));
         }
         n
     }
@@ -426,18 +519,96 @@ impl Vm {
                 continue;
             };
             let v = desembrulhar(v);
-            if matches!(
-                v,
-                Valor::Ausente | Valor::Funcao(_) | Valor::Classe(_) | Valor::Nativa(_)
-            ) {
+            // as funções e classes que o programa declara não são variáveis;
+            // as que ele guardou numa (`var f = dobro`), sim
+            if matches!(v, Valor::Funcao(_) | Valor::Classe(_) | Valor::Nativa(_))
+                && !self.variaveis_globais.contains(nome)
+            {
+                continue;
+            }
+            if matches!(v, Valor::Ausente) {
                 continue;
             }
             let visto = self.ver(&v, numeracao, &mut pendentes);
             r.globais.push((nome.clone(), visto));
         }
+        if self.vistas {
+            // o que uma função guarda também tem caixa no montão
+            let mut k = 0;
+            let mut vistas = std::collections::HashSet::new();
+            while k < pendentes.len() {
+                let (id, v) = pendentes[k].clone();
+                k += 1;
+                let Some(f) = closure_de(&v) else { continue };
+                if vistas.insert(id) {
+                    let vista = self.funcao_vista(&f, numeracao, &mut pendentes);
+                    r.funcoes.insert(id, vista);
+                }
+            }
+        }
         r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
         r.destaques = self.destaques_vistos(numeracao);
         r
+    }
+
+    /// Os parâmetros da função e as variáveis de fora que ela guarda.
+    fn funcao_vista(
+        &self,
+        f: &crate::valor::Closure,
+        numeracao: &mut Numeracao,
+        pendentes: &mut Vec<(u64, Valor)>,
+    ) -> FuncaoVista {
+        let p = &f.proto;
+        let parametros = p.nomes_locais.iter().take(p.aridade as usize);
+        let nomes = self.nomes_das_capturas(p);
+        FuncaoVista {
+            parametros: parametros
+                .filter(|n| !n.is_empty() && !n.starts_with('('))
+                .cloned()
+                .collect(),
+            guarda: f
+                .capturas
+                .iter()
+                .zip(nomes)
+                .filter(|(_, n)| !n.is_empty() && !n.starts_with('('))
+                .map(|(c, n)| {
+                    let v = c.borrow().clone();
+                    (n, self.ver(&v, numeracao, pendentes))
+                })
+                .collect(),
+        }
+    }
+
+    /// Os nomes das variáveis de fora que a função usa. O bytecode só guarda
+    /// a posição delas em quem criou a função, então a busca é por quem a tem
+    /// entre as de dentro, a partir do que está na pilha.
+    fn nomes_das_capturas(&self, p: &Rc<Proto>) -> Vec<Txt> {
+        fn achar(q: &Rc<Proto>, p: &Rc<Proto>, acima: &[Txt]) -> Option<Vec<Txt>> {
+            for f in &q.protos {
+                let nomes: Vec<Txt> = f
+                    .capturas
+                    .iter()
+                    .map(|c| {
+                        let de = if c.local { &q.nomes_locais[..] } else { acima };
+                        de.get(c.indice as usize).cloned().unwrap_or_default()
+                    })
+                    .collect();
+                if Rc::ptr_eq(f, p) {
+                    return Some(nomes);
+                }
+                if let Some(r) = achar(f, p, &nomes) {
+                    return Some(r);
+                }
+            }
+            None
+        }
+        if p.capturas.is_empty() {
+            return Vec::new();
+        }
+        self.quadros
+            .iter()
+            .find_map(|q| achar(&q.closure.proto, p, &[]))
+            .unwrap_or_default()
     }
 
     /// As caixas do montão alcançáveis a partir dos `pendentes`, em ordem de
@@ -525,6 +696,13 @@ impl Vm {
                     Valor::Funcao(c) => Caixa::Funcao(c.proto.nome.clone()),
                     _ => Caixa::Funcao(Txt::from("função")),
                 },
+                Valor::Nativo(n) => match n.vista() {
+                    Some(vista) => Caixa::Nativo(Rc::new(NativoVisto {
+                        tipo: n.nome_tipo(),
+                        vista,
+                    })),
+                    None => continue,
+                },
                 _ => continue,
             };
             montao.push((id, Rc::new(caixa)));
@@ -573,6 +751,7 @@ impl Vm {
             Valor::Objeto(x) => Some(crate::monte::Gc::as_ptr(x) as usize),
             Valor::Funcao(x) => Some(endereco(x)),
             Valor::Memo(x) => Some(endereco(x)),
+            Valor::Nativo(x) if self.vistas && x.tem_vista() => Some(endereco(x)),
             _ => None,
         };
         match end {
@@ -588,6 +767,10 @@ impl Vm {
             None => Visto::Simples {
                 texto: match &v {
                     Valor::Classe(c) => c.nome.to_string(),
+                    Valor::Nativa(i) if self.vistas => {
+                        let nome = self.nomes_nativas.get(*i as usize);
+                        format!("função {}", nome.unwrap_or(&"da biblioteca"))
+                    }
                     _ => v.exibir_literal(&self.nomes_nativas),
                 },
                 tipo: v.nome_tipo(),
@@ -606,6 +789,14 @@ pub(crate) fn endereco_de(v: &Valor) -> Option<usize> {
         Valor::Objeto(x) => Some(crate::monte::Gc::as_ptr(x) as usize),
         Valor::Funcao(x) => Some(endereco(x)),
         Valor::Memo(x) => Some(endereco(x)),
+        _ => None,
+    }
+}
+
+fn closure_de(v: &Valor) -> Option<Rc<crate::valor::Closure>> {
+    match v {
+        Valor::Funcao(f) => Some(f.clone()),
+        Valor::Memo(m) => closure_de(&m.funcao),
         _ => None,
     }
 }
@@ -682,6 +873,7 @@ impl Retrato {
                             .join(", ")
                     ),
                     Caixa::Funcao(n) => format!("função {n}"),
+                    Caixa::Nativo(n) => n.curto(),
                 };
                 s.push_str(&format!("  #{id} {corpo}\n"));
             }
