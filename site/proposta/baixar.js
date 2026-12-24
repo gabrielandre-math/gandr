@@ -20,17 +20,27 @@ const SAIU = false;
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let vez = 0, vista = false;
   const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  // o comando só muda de linha depois de um espaço ou de uma barra; o que passa de `n` ainda não foi digitado
+  function quebrar(comando, texto, n = texto.length) {
+    let i = 0;
+    comando.replaceChildren(...texto.match(/\.\/[^/ ]+|[^/ ]*(?:\/+| )|[^/ ]+$/g).flatMap((p) => {
+      const e = document.createElement('span'), falta = document.createElement('span');
+      e.className = 'peca'; falta.className = 'falta';
+      const dentro = Math.max(0, Math.min(p.length, n - i));
+      i += p.length;
+      falta.textContent = p.slice(dentro);
+      e.append(p.slice(0, dentro)); if (dentro < p.length) e.append(falta);
+      return [e, document.createElement('wbr')];
+    }));
+  }
   async function digitar(c) {
     const minha = ++vez, comando = c.querySelector('.comando'), texto = comando.textContent, partes = [...c.querySelectorAll('.ln'), ...c.querySelectorAll('img')];
     if (calmo || !vista) return;
     for (const p of partes) p.classList.remove('saiu');
     c.classList.add('escrevendo');
-    const falta = document.createElement('span'), feito = document.createTextNode('');
-    falta.className = 'falta';
-    comando.replaceChildren(feito, falta);
-    const acabou = () => { comando.textContent = texto; c.classList.remove('escrevendo'); };
+    const acabou = () => { quebrar(comando, texto); c.classList.remove('escrevendo'); };
     for (let n = 0; n <= texto.length; n++) {
-      feito.data = texto.slice(0, n); falta.textContent = texto.slice(n);
+      quebrar(comando, texto, n);
       await espera(n ? 24 : 350);
       if (minha !== vez) return acabou();
     }
@@ -45,11 +55,12 @@ const SAIU = false;
   function escolher(id) {
     const c = sec.querySelector(`[data-cola="${id}"]`);
     for (const o of c.parentNode.children) o.classList.toggle('mostra', o === c);
-    c.closest('.sistema').querySelectorAll('.com-editor').forEach((e) => { e.hidden = id === 'tar'; });
+    for (const [q, some] of [['.com-editor', id === 'tar'], ['.com-menu', id === 'tar' || id === 'appimage'], ['.so-appimage', id !== 'appimage']]) c.closest('.sistema').querySelectorAll(q).forEach((e) => { e.hidden = some; });
     digitar(c);
   }
   for (const c of sec.querySelectorAll('.cola')) {
     const texto = c.querySelector('.comando').textContent, botao = c.querySelector('.copiar');
+    quebrar(c.querySelector('.comando'), texto);
     botao.setAttribute('aria-live', 'polite');
     botao.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(texto); } catch {
