@@ -57,7 +57,7 @@
 .palco-botoes svg { fill: currentColor; display: block; margin: auto; }
 .palco-botao { width: 46px; height: 46px; border: 0; border-radius: 14px; background: none; }
 .palco-botao:hover { background: color-mix(in srgb, var(--tinta) 9%, transparent); }
-.palco .palco-tocar { width: 66px; height: 50px; border: 0; border-radius: 16px; background: var(--verde); color: #0c0c0b; }
+.palco .palco-tocar { width: 66px; height: 50px; border: 0; border-radius: 16px; background: #15804f; color: #fff; }
 .palco-tocar:hover { filter: brightness(1.08); }
 
 .palco-linha { position: relative; height: 44px; display: flex; align-items: center; }
@@ -86,7 +86,7 @@
 .palco-opcoes button { min-width: 76px; height: 48px; padding: 0 20px; border-radius: 14px; border: 1.5px solid var(--tinta); background: var(--fundo); font-weight: 600; font-size: 18px; }
 .palco-opcoes button:hover:enabled { background: var(--tinta); color: var(--fundo); }
 .palco-opcoes button:disabled { opacity: 0.45; cursor: default; }
-.palco .palco-opcoes .certa { opacity: 1; background: var(--verde); border-color: var(--verde); color: #0c0c0b; }
+.palco .palco-opcoes .certa { opacity: 1; background: #15804f; border-color: #15804f; color: #fff; }
 .palco .palco-opcoes .errada { opacity: 1; text-decoration: line-through; }
 .palco-fala { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .palco-fala.a-vista { width: auto; height: auto; clip-path: none; left: max(18px, calc(50% - 410px)); right: max(18px, calc(50% - 410px)); bottom: calc(var(--controles) + 12px); background: var(--fundo); font-size: 24px; font-weight: 500; min-height: 76px; }
