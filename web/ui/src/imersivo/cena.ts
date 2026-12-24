@@ -2,6 +2,7 @@
 // O mesmo instante dá sempre os mesmos traços, então voltar é só correr o
 // tempo para trás, e um quadro pode ser conferido fora do navegador.
 import { cortar, VAO, type Acontecimento, type Origem } from './acontecimentos';
+import { letrasDaCena } from './letras';
 import { variavel } from './rastro';
 import { novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
@@ -31,6 +32,8 @@ export interface Tela {
   base: number;
   /** A altura só dos controles, dentro da base. */
   controles: number;
+  /** Quanto a cena foi aumentada: as medidas de cima já vêm divididas por isto, e a linha e a frase não aumentam junto. */
+  aumento?: number;
 }
 export interface Opcoes {
   tema: Tema;
@@ -889,22 +892,25 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
 /** Embaixo: a linha que está rodando e o que ela fez, em português. */
 function legenda(ev: Acontecimento, u: number, quando: number, linha: string, o: Opcoes, saida: Traco[]) {
   const { tela, tema, medir } = o;
-  const estreita = tela.w < 700;
+  const z = tela.aumento ?? 1;
+  const estreita = tela.w * z < 700;
   // a legenda não disputa com a cena
   const beira = tela.h - tela.base - 8;
   for (let i = 0; i < 8; i++) saida.push({ o: 'ret', x: 0, y: beira - 28 + i * 3.5, w: tela.w, h: 3.5, r: 0, c: tema.fundo, a: (i + 1) / 9 });
   saida.push({ o: 'ret', x: 0, y: beira, w: tela.w, h: tela.h - beira, r: 0, c: tema.fundo, a: 1 });
-  const larg = Math.min(820, tela.w - (estreita ? 36 : 80));
-  const esq = (tela.w - larg) / 2;
+  const letras = letrasDaCena(tela.w * z, tela.h * z);
+  const esq = letras.lado / z;
+  const larg = tela.w - 2 * esq;
   // a linha do código, com o pedaço que roda em destaque
   const recuo = linha.length - linha.trimStart().length;
   let [de, ate] = [Math.max(ev.trecho[0], recuo), Math.max(ev.trecho[1], recuo + 1)];
   let t = linha.trimEnd();
-  let tam = estreita ? 16 : 19;
+  const cod = letras.codigo / z;
+  let tam = cod;
   const cabe = Math.floor(larg / (tam * 0.6));
   let ini = recuo;
   if (t.length - recuo > cabe) {
-    tam = Math.max(estreita ? 13 : 15, larg / ((t.length - recuo) * 0.6));
+    tam = Math.max((estreita ? 13 : 14) / z, larg / ((t.length - recuo) * 0.6));
     const n = Math.floor(larg / (tam * 0.6));
     if (t.length - recuo > n) {
       ini = Math.max(recuo, Math.min(de, t.length - n));
@@ -915,7 +921,7 @@ function legenda(ev: Acontecimento, u: number, quando: number, linha: string, o:
   ate = Math.min(t.length, ate);
   const cw = tam * 0.6;
   const x0 = esq;
-  const y0 = tela.h - tela.base + (estreita ? 22 : 28);
+  const y0 = tela.h - tela.base + 8 / z + cod;
   const por = (a: number, b: number, c: string, w: number) => {
     // palavra por palavra: cada uma fica na coluna dela, mesmo que o navegador arredonde a largura da letra
     for (const x of t.slice(a, Math.max(a, b)).matchAll(/\S+/g)) saida.push({ o: 'txt', s: x[0], x: x0 + (a + x.index - ini) * cw, y: y0, t: tam, f: 'm', w, c, a: 1, al: 'e' });
@@ -924,20 +930,20 @@ function legenda(ev: Acontecimento, u: number, quando: number, linha: string, o:
   por(de, ate, tema.tinta, 600);
   por(ate, t.length, tema.fraca, 400);
   // a frase
-  const T = estreita ? 20 : 25;
+  const T = letras.frase / z;
   const cheia = (ev.frase[0] + ev.frase[1]).trim();
-  const linhas = quebrar(cheia, T, 500, larg, medir);
+  const linhas = quebrar(cheia, T, letras.peso, larg, medir);
   let lidos = 0;
   const corte = ev.frase[1] ? ev.frase[0].trimEnd().length : Infinity;
   const entra = 0.4 + 0.6 * parte(u, 0, 0.05);
   const depois = parte(u, quando, quando + 0.08);
   linhas.forEach((l, i) => {
     const x = esq;
-    const y = y0 + (estreita ? 34 : 44) + i * T * 1.32;
+    const y = y0 + cod * 0.5 + T * (1.15 + i * letras.salto);
     const k = Math.min(l.texto.length, Math.max(0, corte - lidos));
     const [a, b] = [l.texto.slice(0, k), l.texto.slice(k)];
-    if (a) saida.push({ o: 'txt', s: a, x, y, t: T, f: 'o', w: 500, c: tema.tinta, a: entra, al: 'e' });
-    if (b.trim()) saida.push({ o: 'txt', s: b.trimStart(), x: x + medir(a + b.slice(0, b.length - b.trimStart().length), T, 500), y, t: T, f: 'o', w: 500, c: tema.tinta, a: depois, al: 'e' });
+    if (a) saida.push({ o: 'txt', s: a, x, y, t: T, f: 'o', w: letras.peso, c: tema.tinta, a: entra, al: 'e' });
+    if (b.trim()) saida.push({ o: 'txt', s: b.trimStart(), x: x + medir(a + b.slice(0, b.length - b.trimStart().length), T, letras.peso), y, t: T, f: 'o', w: letras.peso, c: tema.tinta, a: depois, al: 'e' });
     lidos += l.texto.length + 1;
   });
 }

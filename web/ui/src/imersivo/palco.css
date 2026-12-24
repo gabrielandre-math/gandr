@@ -78,9 +78,9 @@
 .palco-velocidade button { min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--fraca); }
 .palco-velocidade button[aria-pressed='true'] { color: var(--tinta); font-weight: 650; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
-.palco-pergunta { position: absolute; left: max(18px, calc(50% - 410px)); right: max(18px, calc(50% - 410px)); bottom: var(--controles); height: calc(var(--legenda) - var(--controles) - 40px); display: flex; align-items: center; gap: 24px; background: var(--fundo); }
+.palco-pergunta { position: absolute; left: var(--lado); right: var(--lado); bottom: var(--controles); height: calc(var(--legenda) - var(--controles) - 40px); display: flex; align-items: center; gap: 24px; background: var(--fundo); }
 .palco-pergunta[hidden] { display: none; }
-.palco-pergunta p { margin: 0; font-size: 24px; font-weight: 550; }
+.palco-pergunta p { margin: 0; font-size: var(--frase); font-weight: 550; letter-spacing: -0.02em; }
 .palco-opcoes { display: flex; gap: 10px; }
 .palco-opcoes button { min-width: 76px; height: 48px; padding: 0 20px; border-radius: 14px; border: 1.5px solid var(--tinta); background: var(--fundo); font-weight: 600; font-size: 18px; }
 .palco-opcoes button:hover:enabled { background: var(--tinta); color: var(--fundo); }
@@ -88,7 +88,7 @@
 .palco .palco-opcoes .certa { opacity: 1; background: #15804f; border-color: #15804f; color: #fff; }
 .palco .palco-opcoes .errada { opacity: 1; text-decoration: line-through; }
 .palco-fala { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.palco-fala.a-vista { width: auto; height: auto; clip-path: none; left: max(18px, calc(50% - 410px)); right: max(18px, calc(50% - 410px)); bottom: calc(var(--controles) + 12px); background: var(--fundo); font-size: 24px; font-weight: 500; min-height: 76px; }
+.palco-fala.a-vista { width: auto; height: auto; clip-path: none; left: var(--lado); right: var(--lado); bottom: calc(var(--controles) + 12px); background: var(--fundo); font-size: var(--frase); line-height: 1.2; font-weight: 520; letter-spacing: -0.02em; min-height: 2.4em; }
 
 @media (max-width: 1100px) {
   .palco-controles { gap: 12px; padding: 0 16px; }
@@ -109,7 +109,6 @@
   .palco-velocidade, .palco-topo .palco-texto:last-child { display: none; }
   .palco .palco-ciclo { display: block; min-width: 48px; color: var(--tinta); }
   .palco-pergunta { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; height: calc(var(--legenda) - var(--controles) - 28px); }
-  .palco-pergunta p, .palco-fala.a-vista { font-size: 19px; }
   .palco-opcoes button { height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {

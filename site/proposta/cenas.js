@@ -248,7 +248,6 @@ let motor = null;
 const pegarMotor = () => (motor ??= Promise.all([import('./editor/imersivo.js'), document.fonts?.load("16px 'JetBrains Mono Variable'"), document.fonts?.load('16px Onest')]).then(([m]) => m).catch((e) => { motor = null; throw e; }));
 const gravacoes = {};
 const pegarGravacao = (nome) => (gravacoes[nome] ??= fetch(`assistir/${nome}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { delete gravacoes[nome]; throw e; }));
-const CORES = { noite: { fundo: '#0c0c0b' }, papel: { fundo: '#f4f2ee' } };
 const EXEMPLO = Object.fromEntries(window.EXEMPLOS.map((e) => [e.arq, e]));
 
 const REALCE_GANDR = /(\/\/.*)|(#nivel \w+)|("(?:[^"\\]|\\.)*"?|`[^`]*`?)|(\b\d+(?:\.\d+)?\b)|\b(var|constante|para|cada|em|de|ate|passo|enquanto|faca|se|senao|escolha|caso|sustar|continuar|funcao|retorna|classe|herda|interface|construtor|privado|protegido|novo|isto|importar|nulo|nao|e|ou|verdadeiro|falso)\b|\b(inteiro|real|texto|logico|caractere|dicionario)\b/g;
@@ -277,7 +276,7 @@ function assistir(sec, el, nome, { quando, visivel = () => true, margens, aument
   let cena = null, pedida = false, fins = [], de = 0, ult = '', falada = -1, ponto = null;
   function preparar() {
     pedida = true;
-    Promise.all([pegarMotor(), pegarGravacao(nome)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: tom === 'papel' ? 'claro' : 'escuro', cores: CORES[tom], margens, aumento, esconder, emPe, parado: calmo })).then((c) => {
+    Promise.all([pegarMotor(), pegarGravacao(nome)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: tom === 'papel' ? 'claro' : 'escuro', margens, aumento, esconder, emPe, parado: calmo })).then((c) => {
       cena = c;
       const evs = cena.acontecimentos, vezes = {};
       de = Math.max(0, evs.findIndex(comeca));
@@ -525,7 +524,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const ordena = $('.no-quarto', sec);
   ordena.some = true;
   falar(tl, ordena, ORDENA - 0.25);
-  assistir(sec, ordena, 'ordenacao', { quando: () => (tl.time() - ORDENA) / (ORDENOU - ORDENA), visivel: () => tl.time() > ORDENA - 0.3, margens: (w, h) => (estreita() ? entreOsTextos(ordena) : { topo: h * 0.12, base: h * 0.2 }), aumento: (w, h) => (estreita() ? 1 : Math.min(w / 1050, h / 660)) });
+  assistir(sec, ordena, 'ordenacao', { quando: () => (tl.time() - ORDENA) / (ORDENOU - ORDENA), visivel: () => tl.time() > ORDENA - 0.3, margens: (w, h) => (estreita() ? entreOsTextos(ordena) : { topo: h * 0.12, base: h * 0.2 }) });
 
   // o ponto sai da logo, pula para o cursor na tela do rapaz e depois acompanha a linha do programa que está rodando
   alvos.tomada = () => {
@@ -563,9 +562,9 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 {
   const pegar = (id) => { const sec = $(id), tl = linhaDoTempo(sec); return { sec, el: $('.assiste', sec), quando: (de, ate) => () => (tl.time() - de) / (tl.duration() - ate - de) }; };
   const r = pegar('#recursao');
-  assistir(r.sec, r.el, 'fatorial', { quando: r.quando(0.1, 0.15), margens: (w, h) => (estreita() ? { topo: 10, base: 6 } : { topo: h * 0.12, base: h * 0.07 }), aumento: (w) => (estreita() ? 1 : w / 600) });
+  assistir(r.sec, r.el, 'fatorial', { quando: r.quando(0.1, 0.15), margens: (w, h) => (estreita() ? { topo: 10, base: 6 } : { topo: h * 0.12, base: h * 0.07 }) });
   const a = pegar('#arvore');
-  assistir(a.sec, a.el, 'arvore', { quando: a.quando(0.1, 0.15), comeca: (e) => e.tipo !== 'nasce', margens: (w, h) => (estreita() ? entreOsTextos(a.el) : { topo: h * 0.08, base: h * 0.3 }), aumento: (w) => (estreita() ? 1 : w / 1250) });
+  assistir(a.sec, a.el, 'arvore', { quando: a.quando(0.1, 0.15), comeca: (e) => e.tipo !== 'nasce', margens: (w, h) => (estreita() ? entreOsTextos(a.el) : { topo: h * 0.08, base: h * 0.3 }) });
   const g = pegar('#grafo');
   assistir(g.sec, g.el, 'grafo', { quando: g.quando(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, margens: () => ({ topo: 6, base: 6 }) });
 }
@@ -609,7 +608,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   }
   function mostrar() {
     const eu = ++vez, e = EXEMPLOS[atual];
-    Promise.all([pegarMotor(), pegarGravacao(e.arq)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: 'escuro', cores: { fundo: '#161614' }, parado: calmo, aumento: (w, h) => Math.min(1.2, Math.max(0.8, h / 460)), margens: (w, h) => (estreita() ? { topo: h * -0.13, base: h * -0.04 } : { topo: h * 0.06, base: h * 0.06 }) })).then((c) => {
+    Promise.all([pegarMotor(), pegarGravacao(e.arq)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: 'escuro', cores: { fundo: '#161614' }, parado: calmo, margens: (w, h) => (estreita() ? { topo: h * -0.13, base: h * -0.04 } : { topo: h * 0.06, base: h * 0.06 }) })).then((c) => {
       if (eu !== vez) return;
       const evs = c.acontecimentos;
       total = 0; inicios = evs.map((x) => { const i = total; total += x.dura; return i; });
