@@ -131,8 +131,9 @@ e `Cross-Origin-Embedder-Policy: require-corp`. Sem eles tudo funciona, só o
 
 ### GitHub Pages
 
-O fluxo "Editor na web" (`.github/workflows/paginas.yml`) monta o editor, roda
-os testes do `.wasm` e publica em
+O fluxo "Site e editor na web" (`.github/workflows/paginas.yml`) monta o editor,
+roda os testes do `.wasm` e publica a landing (`site/proposta`) em
+`https://gabrielandre-math.github.io/gandr/` e o editor em
 `https://gabrielandre-math.github.io/gandr/editor/`. Ele só roda à mão, pela aba
 Actions; nenhum envio para a main publica nada. Antes da primeira vez, em
 Settings > Pages, escolha "GitHub Actions" em Source. Para ver antes a mesma
