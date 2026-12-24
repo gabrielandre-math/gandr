@@ -398,7 +398,9 @@ const alvos = {}; // o que cada cena responde quando perguntam onde o ponto est√
   function placaNoLugar() {
     const l = casa ? 0 : calmo ? +(est.sobe > 0.5) : est.sobe;
     if ((l > 0) !== subida) { subida = l > 0; lugar.style.display = subida ? 'block' : 'none'; }
-    vazio.style.opacity = suave(0, 0.35, l);
+    // a que ficou some no instante em que a outra sai, sen√£o as duas aparecem deslocadas
+    noPainel.style.visibility = subida ? 'hidden' : '';
+    vazio.style.opacity = suave(0, 0.25, l);
     if (!subida) return;
     const no = EDITOR.k * m.s0, agora = performance.now() / 1000, vivo = calmo ? 0 : suave(0.4, 1, l), em = estreita();
     const x = entre(m.x0 + (EDITOR.x + EDITOR.lw / 2) * no, m.mx, l), y = entre(m.y0 + (EDITOR.y + EDITOR.lh / 2) * no, m.my, l) - Math.sin(l * Math.PI) * m.vh * 0.03;
