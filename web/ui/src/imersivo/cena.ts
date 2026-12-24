@@ -953,9 +953,11 @@ function legenda(ev: Acontecimento, u: number, quando: number, linha: string, o:
   por(de, ate, tema.tinta, 600);
   por(ate, t.length, tema.fraca, 400);
   // a frase
-  const T = letras.frase / z;
+  let T = letras.frase / z;
   const cheia = (ev.frase[0] + ev.frase[1]).trim();
-  const linhas = quebrar(cheia, T, letras.peso, larg, medir);
+  let linhas = quebrar(cheia, T, letras.peso, larg, medir);
+  // o lugar é de duas linhas: uma frase mais comprida diminui até caber
+  while (linhas.length * T > (2 * letras.frase) / z + 0.1 && T > 13 / z) linhas = quebrar(cheia, (T *= 0.95), letras.peso, larg, medir);
   let lidos = 0;
   const corte = ev.frase[1] ? ev.frase[0].trimEnd().length : Infinity;
   const entra = 0.4 + 0.6 * parte(u, 0, 0.05);

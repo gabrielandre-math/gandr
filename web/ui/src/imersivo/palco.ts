@@ -6,7 +6,7 @@ import { acontecimentos, type Acontecimento } from './acontecimentos';
 import { arranjar, type Arranjo } from './arranjo';
 import { instanteDaPergunta, quadro, TEMAS, vistaDe, type Tela } from './cena';
 import type { Fonte, Trecho } from './gravar';
-import { medidor, pintar } from './pintor';
+import { esperarLetras, medidor, pintar } from './pintor';
 import { letrasDaCena, telaDoPalco } from './letras';
 import { linhasDe, passosComFim, variaveisDe, type Passo } from './rastro';
 
@@ -564,7 +564,10 @@ export class Palco {
     ctx.globalAlpha = 1;
     ctx.fillStyle = tema.fundo;
     ctx.fillRect(0, 0, tela.w, tela.h);
-    this.medir ??= medidor(ctx);
+    if (!this.medir) {
+      this.medir = medidor(ctx);
+      void esperarLetras().then(() => (this.sujo = true));
+    }
     pintar(ctx, quadro(this.arranjo, ev, u, this.linhas(ev.arquivo)[ev.linha - 1] ?? '', { tema, tela, medir: this.medir, olhar: this.olhando, origens: i === 0 ? this.origens.map(([x, y]): [number, number] => [x / (tela.aumento ?? 1), y / (tela.aumento ?? 1)]) : undefined, parado: this.opcoes.menosMovimento || this.menosMovimento.matches }));
     const tempo = this.pecas.tempo as HTMLInputElement;
     if (document.activeElement !== tempo || this.tocando || this.corrida) tempo.value = String(Math.round(this.t));

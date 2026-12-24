@@ -6,7 +6,7 @@ import { instanteDaPergunta, quadro, TEMAS, vistaDe, type Tela, type Tema } from
 import { fonteDe } from './gravar';
 import { aumentoDaCena } from './letras';
 import type { Gravacao } from './pagina';
-import { medidor, pintar } from './pintor';
+import { esperarLetras, medidor, pintar } from './pintor';
 import { linhasDe, passosComFim } from './rastro';
 
 export interface OpcoesDaRolagem {
@@ -43,6 +43,7 @@ export async function cenaDaGravacao(canvas: HTMLCanvasElement, g: Gravacao, o: 
   const passos = passosComFim(t);
   const evs: Acontecimento[] = acontecimentos(t);
   const linhas = linhasDe(t);
+  await Promise.race([esperarLetras(), new Promise((r) => setTimeout(r, 2000))]);
   const ctx = canvas.getContext('2d')!;
   const medir = medidor(ctx);
   const tema: Tema = { ...TEMAS[o.tema || 'claro'], ...o.cores };

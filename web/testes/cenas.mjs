@@ -60,7 +60,7 @@ function cortado(tracos, tela) {
       if (t.a < 0.3 || !t.s.trim()) continue;
       const w = t.f === 'm' ? t.s.length * t.t * 0.6 : medir(t.s, t.t);
       const c = { s: t.s, x: t.x - (t.al === 'c' ? w / 2 : t.al === 'd' ? w : 0), w, y: t.y - t.t * 0.72, h: t.t * 0.72 };
-      if (c.x < -2 || c.x + c.w > tela.w + 2 || c.y < 0 || c.y + c.h > tela.h) return ['fora da tela', c];
+      if (c.x < -2 || c.x + c.w > tela.w + 2 || c.y < 0 || c.y + c.h > tela.h - tela.controles) return ['fora da tela', c];
       const b = vistos.find((b) => c.x < b.x + b.w - 2 && b.x < c.x + c.w - 2 && c.y < b.y + b.h - 1 && b.y < c.y + c.h - 1);
       if (b) return ['um em cima do outro', c, b];
       vistos.push(c);
