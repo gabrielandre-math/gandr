@@ -125,6 +125,11 @@ const literal = (v: Valor | undefined, p: Passo): string => {
 };
 /** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
 const dito = (t: string) => t.replace(/<([^<>#]*[^<># ]) #\d+>/g, '$1');
+/** `<Carta #5>` dito pelo que identifica a carta, quando ela está na memória de um dos passos. */
+const comNome = (t: string, ps: Passo[]) => t.replace(/<([^<>#]*[^<># ]) #(\d+)>/g, (tudo, classe: string, id: string) => {
+  const p = ps.find((x) => x.montao[id]?.classe === classe);
+  return p ? falar({ ref: Number(id) }, p) : tudo;
+});
 /** Uma frase sem o que é só da escrita do programa: o número do objeto e a crase em volta de uma letra. */
 const limpar = (t: string) => dito(t).replace(/<função anônima>/g, 'uma função anônima').replace(/<função ([^<>]+)>/g, 'a função $1').replace(/`([^`])`/g, '"$1"');
 /** Um objeto sem nenhum texto que diga qual é se apresenta pelos valores: `Ponto(2, 3)`. */
@@ -723,7 +728,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const c = b.contas.find((x) => x.fundo === d && x.passo !== a.passo);
         const saiu = andares[andares.length - 1];
         const doOutro = c?.partes.find((x) => new RegExp(`(^|[.])${saiu.funcao}\\(`).test(x.texto) && !dividir(x.texto))?.valor;
-        const v = (valor ?? doOutro) === undefined ? undefined : dito((valor ?? doOutro)!);
+        const v = (valor ?? doOutro) === undefined ? undefined : dito(comNome((valor ?? doOutro)!, [b, a]));
         if (v !== undefined && d === A - 1) {
           const curto = cortar(v, 22);
           andares = [...andares.slice(0, -1), { ...saiu, texto: curto }];
