@@ -133,12 +133,14 @@ function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Ator
 function desencostar(at: Atores, de: Atores, para: Atores) {
   const grupos: [Ator[], number][] = [[[], 1], [[], -1]];
   for (const [k, a] of at) if (a.alfa > 0.02 && a.forma === 'texto') (k.startsWith('indice:') ? grupos[0][0] : k.startsWith('nome:') && a.camada === 5 ? grupos[1][0] : null)?.push(a);
+  const largo = (a: Ator) => a.texto.length * a.tam * 0.6;
+  const meio = (a: Ator) => a.x + (a.anc === 'c' ? 0 : a.anc === 'd' ? -largo(a) / 2 : largo(a) / 2);
   for (const [xs, lado] of grupos) {
     xs.sort((a, b) => (a.y - b.y) * lado);
     xs.forEach((a, i) => {
       for (const b of xs.slice(0, i)) {
         const alto = Math.max(a.tam, b.tam) * 1.1;
-        const perto = Math.abs(a.x - b.x) - ((a.texto.length * a.tam + b.texto.length * b.tam) * 0.6) / 2;
+        const perto = Math.abs(meio(a) - meio(b)) - (largo(a) + largo(b)) / 2;
         const falta = alto * prender(1 - (perto - 4) / 12) - (a.y - b.y) * lado;
         if (falta > 0 && (a.y - b.y) * lado > -alto) a.y += falta * lado;
       }
@@ -231,11 +233,27 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     for (const c of m.keys()) if (c.startsWith('cena:') && c.endsWith(`:o${k.slice(3)}`)) return c;
     return null;
   };
+  /** `m[l / 2][c + k]`: quando a posição é uma conta, a casa é a que a linha leu, se foi uma só daquela estrutura. */
+  const casaLida = (nome: string): string | null => {
+    const raiz = /^([\p{L}_][\p{L}\d_.]*)\[/u.exec(nome)?.[1]?.split('.');
+    if (!raiz) return null;
+    let v = variavel(ev.de.passo, raiz[0]);
+    for (const campo of raiz.slice(1)) v = v?.ref === undefined || v.ref === null ? undefined : ev.de.passo.montao[String(v.ref)]?.campos?.[campo];
+    const lidas = (ev.usa ?? []).filter((k) => k.startsWith(`peca:${v?.ref}:`) || k.startsWith(`casa:${v?.ref}:`));
+    return lidas.length === 1 ? chaveEm(g!.a, lidas[0]) : null;
+  };
   // de onde sai cada operando
-  const doOperando = (de: Origem, nome = ''): string | null => {
+  const doOperando = (de: Origem, nome = ''): string | null => quemE(de, nome) ?? casaLida(nome);
+  const quemE = (de: Origem, nome: string): string | null => {
     if (!de) {
       // uma letra de um texto: `palavra[i]`, `palavra[n - 1]`
       const l = /^([\p{L}_][\p{L}\d_]*)\[\s*(?:([\p{L}_][\p{L}\d_]*)\s*([+-])?\s*)?(\d+)?\s*\]$/u.exec(nome);
+      // o que a linha leu do texto diz qual foi, mesmo quando o índice é uma conta: `s[i + z[i]]`
+      const t = /^([\p{L}_][\p{L}\d_.]*)\[/u.exec(nome)?.[1];
+      const quais = ev.para.passo.letras?.find((x) => x.nome === t)?.marcas.lidas.flatMap(([a, b]) => Array.from({ length: Math.min(4, b - a + 1) }, (_, i) => a + i));
+      const lados = ev.conta ? [ev.conta.esq.nome, ev.conta.dir.nome].filter((n) => n.startsWith(`${t}[`)) : [];
+      const lida = quais && quais.length <= 2 ? quais[Math.min(quais.length - 1, Math.max(0, lados.indexOf(nome)))] : undefined;
+      if (lida !== undefined) return chaveEm(g!.a, `letra:${t}:${lida}`);
       if (!l) return null;
       const i = (l[2] ? Number(variavel(ev.de.passo, l[2])?.texto) : 0) + (l[3] === '-' ? -1 : 1) * Number(l[4] ?? 0);
       return chaveEm(g!.a, `letra:${l[1]}:${i}`);
@@ -244,6 +262,11 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       for (const d of ev.de.passo.desenhos) {
         const a = d.espera ? undefined : d.apontados?.find((x) => x.nome === de.indice);
         const k = a && (chaveEm(g!.a, `num:${d.id}:${a.eixo}:${a.valor}`) ?? chaveEm(g!.a, `num:${a.eixo}:${a.valor}`));
+        if (k) return k;
+      }
+      for (const x of ev.de.passo.letras ?? []) {
+        const a = x.apontados.find((y) => y.nome === de.indice);
+        const k = a && chaveEm(g!.a, `num:${x.nome}:${a.valor}`);
         if (k) return k;
       }
       return chaveEm(g!.a, `var:${de.indice}`);
@@ -393,7 +416,12 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       a.z -= 30 * chega(acende);
       if (a.forma !== 'texto') comNomes(a, 30 * chega(acende));
     }
-  else if (ev.usa?.length && parado) for (const a of pecasDo(ev.usa)) a.uso = 1 - parte(u, 0.9, 1);
+  else if (ev.usa?.length && ev.conta && !parado) {
+    // numa conta, as outras casas que a linha leu acendem sem sair do lugar
+    const nela = new Set([ev.conta.esq, ev.conta.dir].map((q) => doOperando(q.de, q.nome)));
+    const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.86, 0.98));
+    for (const k of ev.usa) if (!nela.has(k) && at.has(k)) at.get(k)!.uso = Math.max(at.get(k)!.uso, acende * 0.6);
+  } else if (ev.usa?.length && parado) for (const a of pecasDo(ev.usa)) a.uso = 1 - parte(u, 0.9, 1);
 
   // de um `para x em v`: o valor sai da casa e vai para a variável
   if (ev.tipo === 'indice' && ev.usa?.length === 1 && ev.alvo?.variavel && !parado) {

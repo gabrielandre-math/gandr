@@ -64,6 +64,24 @@ export interface Cena {
   altura: number;
   pecas: Peca[];
 }
+/** Uma variável que diz uma posição: 0 é a posição (ou a linha), 1 é a coluna. */
+export interface Apontado {
+  nome: string;
+  eixo: number;
+  valor: number;
+  /** É um campo do objeto (`topo`), e não uma variável da função. */
+  campo?: boolean;
+}
+/** Um texto que a função de agora lê letra por letra. */
+export interface TextoLido {
+  nome: string;
+  /** Quantas letras ele tem. */
+  total: number;
+  /** `lidas`, na ordem em que a linha leu. */
+  marcas: { lidas: number[][]; passadas: number[][] };
+  apontados: Apontado[];
+  trecho?: [number, number];
+}
 export interface Desenho {
   id: number;
   forma: string;
@@ -74,7 +92,10 @@ export interface Desenho {
   /** Vetor, matriz, tupla, conjunto e dicionário. */
   grade?: number[];
   marcas?: { lidas: number[][]; escritas: number[][]; passadas: number[][]; linhas: number[] };
-  apontados?: { nome: string; eixo: number; valor: number }[];
+  apontados?: Apontado[];
+  /** O trecho em que a função trabalha, do primeiro ao último: o resto fica apagado. */
+  trecho?: [number, number];
+  trechoColunas?: [number, number];
   /** As outras estruturas. */
   cena?: Cena;
   /** O grafo que uma matriz ou uma lista de arestas guarda. */
@@ -113,8 +134,8 @@ export interface Passo {
   contas: Conta[];
   objetos?: { lidas: number[]; escritas: number[]; passadas: number[] };
   comparou?: boolean;
-  /** Os textos que o programa lê letra por letra, com os índices que ele usa em cada um. */
-  letras?: Record<string, string[]>;
+  /** Os textos que a função de agora lê letra por letra. */
+  letras?: TextoLido[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
@@ -145,12 +166,13 @@ export interface Rastro {
 const comIndices = (fim: Passo, u: Passo): Desenho[] =>
   fim.desenhos.map((d) => {
     const antes = u.desenhos.find((x) => x.id === d.id)?.apontados;
-    if (d.apontados?.length || !antes) return d;
-    const apontados = antes.flatMap((a) => {
+    if (!antes) return d;
+    const ja = d.apontados ?? [];
+    const apontados = antes.filter((a) => !ja.some((b) => b.nome === a.nome && b.eixo === a.eixo)).flatMap((a) => {
       const v = fim.globais.find((g) => g.nome === a.nome)?.valor;
       return v?.tipo === 'inteiro' ? [{ ...a, valor: Number(v.texto) }] : [];
     });
-    return { ...d, apontados };
+    return { ...d, apontados: [...ja, ...apontados] };
   });
 
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */

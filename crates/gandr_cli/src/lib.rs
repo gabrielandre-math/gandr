@@ -43,6 +43,7 @@ pub mod similaridade;
 pub mod testes;
 pub use gandr_pacotes::toml;
 mod partes;
+mod ponteiros;
 pub mod traducao;
 pub mod uml;
 pub mod usos;

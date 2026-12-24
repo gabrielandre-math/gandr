@@ -7,6 +7,8 @@
 //! diz: que variável indexa que estrutura e qual laço a percorre, para saber
 //! desde quando contar as casas já percorridas.
 
+mod cena;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -21,6 +23,7 @@ use gandr_vm::{
 
 use crate::lsp::refatorar::{visitar, No};
 use crate::mesa::Biblioteca;
+use crate::ponteiros::{self, Ponteiros};
 use crate::Projeto;
 
 /// Casas já percorridas que um passo devolve; numa estrutura maior ficam as
@@ -140,6 +143,9 @@ struct Acesso {
     lacos: Vec<usize>,
     /// O laço que faz o índice andar.
     percorre: Option<usize>,
+    /// O laço em que uma passada inteira pela estrutura acontece: o de dentro,
+    /// quando ele sozinho move todos os índices.
+    passada: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -147,12 +153,24 @@ struct Laco {
     span: Span,
     funcao: usize,
     dentro_de: Vec<usize>,
+    /// As variáveis que o próprio laço cria e faz andar.
+    dele: Vec<String>,
+    /// `enquanto`, `fazer` e `repita`: quem anda é o corpo.
+    livre: bool,
 }
 
 #[derive(Debug)]
 struct FuncaoLida {
     span: Span,
     principal: bool,
+    nome: Option<String>,
+}
+
+/// O que uma função muda numa estrutura, e onde.
+struct Mexe {
+    funcao: usize,
+    base: Caminho,
+    span: Span,
 }
 
 /// O que o código do projeto diz sobre quem percorre o quê.
@@ -175,6 +193,15 @@ pub struct Leituras {
     /// As variáveis de `chaveadas` e `voltas` em cada função, com os laços que
     /// as movem.
     nomeadas: HashMap<usize, BTreeMap<String, Vec<usize>>>,
+    ponteiros: Ponteiros,
+    /// Laços que continuam a passada de outros que vieram antes: `enquanto i <
+    /// n` depois de `enquanto i < n e j < m`.
+    continua: HashMap<usize, Vec<usize>>,
+    /// As funções que chamam a si mesmas, mudam uma estrutura antes e desfazem
+    /// depois; com cada uma, as estruturas.
+    desfazem: HashMap<usize, Vec<Caminho>>,
+    /// A classe acima de cada uma.
+    acima: HashMap<String, String>,
 }
 
 fn dentro(s: Span, de: Span) -> bool {
@@ -277,6 +304,7 @@ struct Muda {
     nome: String,
     lacos: Vec<usize>,
     de: BTreeSet<String>,
+    onde: Span,
 }
 
 /// O tipo de um campo como o desenho o entende.
@@ -385,6 +413,8 @@ impl Leituras {
         let mut muda: Vec<Muda> = Vec::new();
         // índices de cada acesso, para achar o laço que os move
         let mut nomes: Vec<Vec<BTreeSet<String>>> = Vec::new();
+        let mut mexem: Vec<Mexe> = Vec::new();
+        let mut a_si: Vec<(usize, Span)> = Vec::new();
         for m in &p.modulos {
             let principal = l.funcoes.len();
             l.funcoes.push(FuncaoLida {
@@ -393,6 +423,7 @@ impl Leituras {
                     fim: m.base + m.fonte.texto.len() as u32,
                 },
                 principal: true,
+                nome: None,
             });
             let mut por_funcao: HashMap<(u32, u32), usize> = HashMap::new();
             let mut por_laco: HashMap<(u32, u32), usize> = HashMap::new();
@@ -403,6 +434,7 @@ impl Leituras {
                     l.funcoes.push(FuncaoLida {
                         span: f.span,
                         principal: false,
+                        nome: f.nome.as_ref().map(|d| d.nome.clone()),
                     });
                     return;
                 }
@@ -429,6 +461,7 @@ impl Leituras {
                         nome: nome.to_string(),
                         lacos: lacos.to_vec(),
                         de: ns,
+                        onde: no.span(),
                     });
                 };
                 match no {
@@ -449,6 +482,21 @@ impl Leituras {
                                 span: i.span,
                                 funcao,
                                 dentro_de: lacos.clone(),
+                                dele: match &i.tipo {
+                                    InstrK::ParaNumerico { var, .. } => vec![var.nome.clone()],
+                                    InstrK::ParaCada { alvo, .. } => {
+                                        let mut ns = Vec::new();
+                                        nomes_do_alvo(alvo, &mut ns);
+                                        ns
+                                    }
+                                    _ => Vec::new(),
+                                },
+                                livre: matches!(
+                                    i.tipo,
+                                    InstrK::Enquanto { .. }
+                                        | InstrK::Fazer { .. }
+                                        | InstrK::Repita { .. }
+                                ),
                             });
                             lacos.push(n);
                         }
@@ -471,8 +519,10 @@ impl Leituras {
                                         if let ExprK::Nome(n) = &x.tipo {
                                             mudar(n, &lacos, Some(valor));
                                         }
+                                        mexem.extend(mexe(funcao, x, i.span));
                                     }
                                 }
+                                ExprK::Indice(..) => mexem.extend(mexe(funcao, alvo, i.span)),
                                 _ => {}
                             },
                             InstrK::Incremento { alvo, .. } => {
@@ -495,6 +545,7 @@ impl Leituras {
                                         tipo: Tipo::Volta,
                                         funcao,
                                         percorre: lacos.last().copied(),
+                                        passada: lacos.last().copied(),
                                         lacos: lacos.clone(),
                                     });
                                     nomes.push(Vec::new());
@@ -566,9 +617,31 @@ impl Leituras {
                                     funcao,
                                     lacos,
                                     percorre: None,
+                                    passada: None,
                                 });
                             }
                             ExprK::Chamada { funcao: f, args } => {
+                                let chamado = match &f.tipo {
+                                    ExprK::Nome(n) => Some(n),
+                                    ExprK::Membro { nome, .. } => Some(nome),
+                                    _ => None,
+                                };
+                                if chamado.is_some() && chamado == l.funcoes[funcao].nome.as_ref() {
+                                    a_si.push((funcao, e.span));
+                                }
+                                if let ExprK::Membro { objeto, nome, .. } = &f.tipo {
+                                    let muda = matches!(
+                                        nome.as_str(),
+                                        "trocar" | "adicionar" | "removerUltimo" | "remover"
+                                    );
+                                    if let (true, Some(base)) = (muda, Caminho::de(objeto)) {
+                                        mexem.push(Mexe {
+                                            funcao,
+                                            base,
+                                            span: e.span,
+                                        });
+                                    }
+                                }
                                 let base = match &f.tipo {
                                     ExprK::Membro { objeto, .. } => Caminho::de(objeto),
                                     _ => None,
@@ -592,6 +665,7 @@ impl Leituras {
                                         funcao,
                                         lacos,
                                         percorre: None,
+                                        passada: None,
                                     });
                                 }
                             }
@@ -609,6 +683,7 @@ impl Leituras {
                                     funcao,
                                     lacos,
                                     percorre: None,
+                                    passada: None,
                                 });
                             }
                             _ => {}
@@ -632,7 +707,65 @@ impl Leituras {
             };
             let fora = ns.iter().flatten().filter_map(do_nome).min();
             a.percorre = fora.map(|k| a.lacos[k]);
+            let passada = ns
+                .iter()
+                .filter_map(|eixo| eixo.iter().filter_map(do_nome).max())
+                .min();
+            a.passada = passada.map(|k| a.lacos[k]);
         }
+        l.ligar_passadas(&muda, &nomes);
+        for (funcao, chamada) in &a_si {
+            let deles = |antes: bool| {
+                mexem.iter().filter(move |m| {
+                    m.funcao == *funcao
+                        && if antes {
+                            m.span.fim <= chamada.inicio
+                        } else {
+                            m.span.inicio >= chamada.fim
+                        }
+                })
+            };
+            for m in deles(true) {
+                if deles(false).any(|x| x.base == m.base) {
+                    let v = l.desfazem.entry(*funcao).or_default();
+                    if !v.contains(&m.base) {
+                        v.push(m.base.clone());
+                    }
+                }
+            }
+        }
+        for m in &p.modulos {
+            visitar(&m.arvore.instrucoes, &mut |pilha| {
+                let Some(No::C(c)) = pilha.last() else { return };
+                if let Some(TipoAst::Nome { nome, .. }) = &c.pai {
+                    l.acima.insert(c.nome.nome.clone(), nome.clone());
+                }
+            });
+        }
+        let por_trecho = |s: Span| (s.inicio, s.fim);
+        let principais: Vec<usize> = (0..l.funcoes.len())
+            .filter(|&k| l.funcoes[k].principal)
+            .collect();
+        l.ponteiros = ponteiros::analisar(
+            p,
+            &ponteiros::Numeros {
+                principais: &principais,
+                funcoes: &l
+                    .funcoes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| !f.principal)
+                    .map(|(k, f)| (por_trecho(f.span), k))
+                    .collect(),
+                lacos: &l
+                    .lacos
+                    .iter()
+                    .enumerate()
+                    .map(|(k, x)| (por_trecho(x.span), k))
+                    .collect(),
+                quantas: l.funcoes.len(),
+            },
+        );
         // os limites da busca: `meio` sai de uma conta com `inicio` e `fim`,
         // e eles são refeitos a partir de `meio`
         for m in &muda {
@@ -693,6 +826,51 @@ impl Leituras {
         l
     }
 
+    /// Que laços continuam a passada de um laço de antes, no mesmo lugar: o
+    /// índice não volta ao começo entre um e outro.
+    fn ligar_passadas(&mut self, muda: &[Muda], nomes: &[Vec<BTreeSet<String>>]) {
+        for (a, ns) in self.acessos.iter().zip(nomes) {
+            let Some(este) = a.passada.filter(|&k| self.lacos[k].livre) else {
+                continue;
+            };
+            let l = &self.lacos[este];
+            for (antes, x) in self.lacos.iter().enumerate() {
+                if x.funcao != l.funcao
+                    || x.dentro_de != l.dentro_de
+                    || x.span.fim > l.span.inicio
+                    || !x.livre
+                {
+                    continue;
+                }
+                let segue = ns.iter().flatten().any(|n| {
+                    let mut dela = muda.iter().filter(|m| m.funcao == a.funcao && m.nome == *n);
+                    let dentro = |s: Span, m: &Muda| dentro(m.onde, s);
+                    dela.clone().any(|m| dentro(x.span, m))
+                        && !dela.any(|m| m.onde.inicio >= x.span.fim && m.onde.fim <= l.span.inicio)
+                });
+                let v = self.continua.entry(este).or_default();
+                if segue && !v.contains(&antes) {
+                    v.push(antes);
+                }
+            }
+        }
+    }
+
+    /// `classe` é `outra` ou vem dela.
+    fn vem_de(&self, classe: &str, outra: &str) -> bool {
+        let mut c = classe;
+        for _ in 0..16 {
+            if c == outra {
+                return true;
+            }
+            match self.acima.get(c) {
+                Some(x) => c = x,
+                None => return false,
+            }
+        }
+        false
+    }
+
     /// A função mais de dentro em que o trecho está.
     fn funcao_de(&self, s: Span) -> usize {
         self.funcoes
@@ -729,6 +907,20 @@ impl Leituras {
             .iter()
             .filter(move |a| a.funcao == funcao && a.lacos.first() == lacos.first())
     }
+}
+
+/// `v[i] = x` e `m[i][j] = x`: a estrutura que a função `funcao` muda.
+fn mexe(funcao: usize, alvo: &Expr, span: Span) -> Option<Mexe> {
+    let mut x = alvo;
+    while let ExprK::Indice(o, _) = &x.tipo {
+        x = o;
+    }
+    matches!(alvo.tipo, ExprK::Indice(..)).then_some(())?;
+    Some(Mexe {
+        funcao,
+        base: Caminho::de(x)?,
+        span,
+    })
 }
 
 /// Um valor que dá para lembrar sem segurar nada do montão.
@@ -788,6 +980,13 @@ struct Quadro {
     /// O último valor das variáveis que servem de chave, pelo mesmo motivo
     /// (só textos, números e pares deles).
     nomeadas: HashMap<String, Valor>,
+    /// O valor da variável de cada `para` aberto, que some por um passo entre
+    /// uma volta e outra.
+    das_voltas: HashMap<usize, Vec<(String, i64)>>,
+    /// Quando cada laço começou pela última vez, mesmo os que já fecharam.
+    comecos: HashMap<usize, u32>,
+    /// A linha em que a chamada está.
+    linha: Option<Span>,
 }
 
 /// A função e os laços em volta de um trecho.
@@ -807,10 +1006,15 @@ pub struct Acompanha {
 
 impl Acompanha {
     pub fn novo(p: &Projeto, vm: &mut Vm) -> Acompanha {
+        let leituras = Rc::new(Leituras::do_projeto(p));
+        let usos = vm.anotar_usos();
+        if !leituras.desfazem.is_empty() {
+            usos.seguir_escolhas();
+        }
         Acompanha {
-            leituras: Rc::new(Leituras::do_projeto(p)),
+            leituras,
             biblioteca: Biblioteca::do_projeto(p),
-            usos: vm.anotar_usos(),
+            usos,
             quadros: Vec::new(),
             executou: None,
             lugares: HashMap::new(),
@@ -826,6 +1030,7 @@ impl Acompanha {
     pub fn chamada(&mut self, vm: &Vm) {
         self.quadros.truncate(vm.profundidade().saturating_sub(1));
         self.ate(vm.profundidade());
+        self.usos.na_altura(vm.profundidade(), true);
     }
 
     fn ate(&mut self, fundo: usize) {
@@ -837,6 +1042,9 @@ impl Acompanha {
                 lacos: Vec::new(),
                 indices: HashMap::new(),
                 nomeadas: HashMap::new(),
+                das_voltas: HashMap::new(),
+                comecos: HashMap::new(),
+                linha: None,
             });
         }
     }
@@ -856,6 +1064,16 @@ impl Acompanha {
                 q.indices.remove(n);
             }
         }
+        for (l, _) in &q.lacos {
+            let vs: Vec<(String, i64)> = self.leituras.lacos[*l]
+                .dele
+                .iter()
+                .filter_map(|n| Some((n.clone(), vm.inteiro_de(n)?)))
+                .collect();
+            if !vs.is_empty() {
+                q.das_voltas.insert(*l, vs);
+            }
+        }
         let nomes = q.funcao.and_then(|f| self.leituras.nomeadas.get(&f));
         for (n, lacos) in nomes.into_iter().flatten() {
             if let Some(x) = vm.valor_de(n) {
@@ -873,6 +1091,7 @@ impl Acompanha {
     /// Um passo vai começar. Chame antes de tirar o retrato dele.
     pub fn passo(&mut self, vm: &Vm, trecho: Span) {
         self.ate(vm.profundidade());
+        self.usos.na_altura(vm.profundidade(), false);
         let lugar = self.lugar(trecho);
         let agora = self.usos.agora();
         let Some(q) = self.quadros.last_mut() else {
@@ -882,9 +1101,12 @@ impl Acompanha {
             q.lacos.clear();
             q.indices.clear();
             q.nomeadas.clear();
+            q.das_voltas.clear();
+            q.comecos.clear();
             q.desde = agora;
         }
         q.funcao = Some(lugar.0);
+        q.linha = Some(trecho);
         let iguais = q
             .lacos
             .iter()
@@ -892,8 +1114,11 @@ impl Acompanha {
             .take_while(|((a, _), b)| a == *b)
             .count();
         q.lacos.truncate(iguais);
-        q.lacos
-            .extend(lugar.1[iguais..].iter().map(|&l| (l, agora)));
+        for &l in &lugar.1[iguais..] {
+            q.lacos.push((l, agora));
+            q.comecos.insert(l, agora);
+            q.das_voltas.remove(&l);
+        }
     }
 
     /// Depois do retrato do passo: o que a linha que vai rodar usar começa
@@ -1017,6 +1242,7 @@ impl Acompanha {
             }
         }
         self.nomear(vm, r, funcao, &lacos, numeracao, &montao, &mut u);
+        self.da_cena(vm, r, numeracao, &montao, &mut u);
         u
     }
 

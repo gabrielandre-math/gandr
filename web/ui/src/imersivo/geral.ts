@@ -7,7 +7,7 @@ import { chaveDaCasa, cortar, filhosDe, valorDoObjeto, type Estado } from './aco
 import { acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { emPe } from './emPe';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
-import { ehRef, variaveisDe, type Desenho, type Passo, type Peca, type Valor } from './rastro';
+import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 import { resumo } from '../paineis/usosDaGrade';
 
 const CASA = 78;
@@ -52,8 +52,11 @@ interface Tamanhos {
   chaves: Map<number, number>;
   cena: Map<number, [number, number]>;
   ordem: Map<number, number>;
-  /** Quantos índices param na mesma casa de uma vez. */
+  /** Quantos índices param na mesma casa de uma vez (numa tabela, na mesma coluna). */
   nomes: Map<number, number>;
+  /** Os vetores em que algum índice fica uma casa antes da primeira, e os em que fica uma depois da última. */
+  antes: Set<number | string>;
+  depois: Set<number | string>;
   /** O texto mais comprido de cada variável que se lê letra por letra, e os índices na mesma letra. */
   textos: Map<string, [number, number]>;
   /** As letras do nome mais comprido que anda pelas linhas de uma tabela. */
@@ -63,7 +66,11 @@ interface Tamanhos {
 }
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
-const fileirasEm = (xs: { nome: string; valor: number }[], naLinha: number, passoX: number) => fileiras(xs.map((a) => ({ nome: a.nome, x: (a.valor % naLinha) * passoX + Math.floor(a.valor / naLinha) * 1e5 })), 26);
+const fileirasEm = (xs: { nome: string; valor: number }[], naLinha: number, passoX: number, total = Infinity) =>
+  fileiras(xs.map((a) => ({ nome: a.nome, x: emQueCasa(a.valor, naLinha, total)[0] * passoX + emQueCasa(a.valor, naLinha, total)[1] * 1e5 })), 26);
+/** A coluna e a linha de uma posição. A que passa da última casa fica do lado dela, e não na linha de baixo. */
+const emQueCasa = (k: number, naLinha: number, total: number): [number, number] =>
+  k < 0 ? [k, 0] : k > 0 && k === total && k % naLinha === 0 ? [naLinha, k / naLinha - 1] : [k % naLinha, Math.floor(k / naLinha)];
 /** Quantas casas cabem numa linha de vetor. */
 function linhaDeCasas(t: Tamanhos, id: number, estreita: boolean) {
   const maximo = t.itens.get(id) || 1;
@@ -75,12 +82,18 @@ function linhaDeCasas(t: Tamanhos, id: number, estreita: boolean) {
 }
 const letrasNaLinha = (maximo: number, estreita: boolean) => Math.min(maximo, Math.floor((estreita ? 560 : 1300) / 67));
 
-/** O mais comprido que um texto aberto em letras fica. */
+/** Quantas letras de um texto ficam à vista de uma vez. */
 const LETRAS = 48;
 interface EmLetras {
   nome: string;
-  texto: string;
+  /** As letras à vista, a partir da posição `de`. */
+  letras: string[];
+  de: number;
+  /** Quantas letras o texto inteiro tem. */
+  total: number;
   indices: { nome: string; valor: number }[];
+  passadas: number[][];
+  trecho?: [number, number];
 }
 /** O que quem chamou a função de agora deixou à vista enquanto espera por ela. */
 const daEspera = new WeakMap<Passo, { letras: EmLetras[]; desenhos: Set<number> }>();
@@ -114,33 +127,58 @@ function anotarEspera(passos: Passo[]) {
     }
     for (const [i, d] of p.desenhos.entries()) {
       const antes = d.espera ? quais.get(d.id) : undefined;
-      if (antes) p.desenhos[i] = { ...d, apontados: antes.apontados?.filter((a) => !nomes.has(a.nome)) };
+      if (antes && !d.apontados?.length) p.desenhos[i] = { ...d, apontados: antes.apontados?.filter((a) => !nomes.has(a.nome)) };
     }
     daEspera.set(p, { letras, desenhos: new Set(quais.keys()) });
   }
 }
 
+const separar = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
+const separados = new Map<string, string[]>();
+/** As letras de um texto, como o programa as conta. */
+function letrasDe(t: string): string[] {
+  let xs = separados.get(t);
+  if (!xs) {
+    if (separados.size > 500) separados.clear();
+    // eslint-disable-next-line no-control-regex
+    separados.set(t, (xs = /^[\x20-\x7e]*$/.test(t) ? [...t] : [...separar.segment(t)].map((x) => x.segment)));
+  }
+  return xs;
+}
+/** O texto que `nome` guarda no passo: `t`, `isto.frase`. */
+function textoDe(p: Passo, nome: string): string | null {
+  const [raiz, ...campos] = nome.split('.');
+  let v: Valor | undefined = variaveisDe(p).find((x) => x.nome === raiz)?.valor;
+  for (const c of campos) v = ehRef(v) ? p.montao[String(v.ref)]?.campos?.[c] : undefined;
+  return v?.tipo === 'texto' ? (v.texto ?? '').replace(/^"([\s\S]*)"$/, '$1') : null;
+}
+
 /** Os textos que a função de agora lê letra por letra. */
 function letrasDaFuncao(p: Passo): EmLetras[] {
-  const vs = variaveisDe(p);
-  return vs.flatMap((v) => {
-    const quais = p.letras?.[v.nome];
-    const texto = v.valor.tipo === 'texto' ? (v.valor.texto ?? '').replace(/^"([\s\S]*)"$/, '$1') : '';
-    if (!quais || !texto || texto.length > LETRAS) return [];
-    const n = [...texto].length;
-    const indices = vs.filter((i) => i.valor.tipo === 'inteiro' && quais.includes(i.nome)).map((i) => ({ nome: i.nome, valor: Number(i.valor.texto) }));
-    return [{ nome: v.nome, texto, indices: indices.filter((i) => i.valor >= 0 && i.valor < n) }];
+  return (p.letras ?? []).flatMap((x) => {
+    const todas = letrasDe(textoDe(p, x.nome) ?? '');
+    // um texto cortado ou com sinais escritos de outro jeito não tem as posições certas
+    if (!todas.length || todas.length !== x.total) return [];
+    const [de, ate] = janela({ marcas: { escritas: [], linhas: [], ...x.marcas }, apontados: x.apontados }, 0, todas.length, LETRAS);
+    return [{ nome: x.nome, letras: todas.slice(de, ate), de, total: todas.length, indices: x.apontados.filter((a) => a.valor >= Math.max(de, 0) - (de ? 0 : 1) && a.valor < ate + (ate === todas.length ? 1 : 0)), passadas: x.marcas.passadas, trecho: x.trecho }];
   });
 }
 
+/** Um índice à vista: em cima de uma casa ou uma antes da primeira ou depois da última. */
+const cabeNoVetor = (a: Apontado, n: number) => a.eixo === 0 && a.valor >= -1 && a.valor <= n;
+/** Está fora do trecho em que a função trabalha? */
+const foraDoTrecho = (t: [number, number] | undefined, k: number) => !!t && (k < t[0] || k > t[1]);
+const FORA = 0.72;
+
 function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), cena: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), titulo: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), cena: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), titulo: new Map(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const vistos = new Set<unknown>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
       const [n, c] = t.textos.get(x.nome) ?? [0, 0];
-      t.textos.set(x.nome, [Math.max(n, [...x.texto].length), c]);
+      t.textos.set(x.nome, [Math.max(n, x.letras.length), c]);
+      for (const i of x.indices) if (i.valor < 0 || i.valor >= x.total) (i.valor < 0 ? t.antes : t.depois).add(x.nome);
     }
     for (const d of p.desenhos) {
       if (!t.ordem.has(d.id)) t.ordem.set(d.id, t.ordem.size);
@@ -151,7 +189,13 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
         t.cena.set(d.id, [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
         continue;
       }
-      for (const a of d.apontados ?? []) if (a.eixo === 0) maior(t.linha, d.id, a.nome.length);
+      const naLinha = new Map<number, number>();
+      for (const a of d.apontados ?? []) if (a.eixo === 0) naLinha.set(a.valor, (naLinha.get(a.valor) ?? -1) + a.nome.length + 1);
+      for (const n of naLinha.values()) maior(t.linha, d.id, n);
+      if (d.forma !== 'matriz') {
+        const n = p.montao[String(d.id)]?.itens?.length ?? 0;
+        for (const a of d.apontados ?? []) if (cabeNoVetor(a, n) && (a.valor < 0 || a.valor >= n)) (a.valor < 0 ? t.antes : t.depois).add(d.id);
+      }
       const ids = d.forma === 'matriz' ? d.grade! : [d.id];
       for (const id of ids) {
         const o = p.montao[String(id)];
@@ -169,12 +213,16 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
   for (const p of passos) {
     for (const x of emLetras(p)) {
       const [n, c] = t.textos.get(x.nome)!;
-      t.textos.set(x.nome, [n, Math.max(c, quantas(x.indices, letrasNaLinha(n, estreita), 67))]);
+      t.textos.set(x.nome, [n, Math.max(c, quantas(x.indices.map((i) => ({ ...i, valor: i.valor - x.de })), letrasNaLinha(n, estreita), 67))]);
     }
     for (const d of p.desenhos)
       if (d.apontados?.length && !d.cena && d.forma !== 'matriz') {
         const { w, naLinha } = linhaDeCasas(t, d.id, estreita);
-        maior(t.nomes, d.id, quantas(d.apontados.filter((a) => a.eixo === 0 && a.valor >= 0), naLinha, w + VAO));
+        const n = p.montao[String(d.id)]?.itens?.length ?? 0;
+        maior(t.nomes, d.id, quantas(d.apontados.filter((a) => cabeNoVetor(a, n)), naLinha, w + VAO));
+      } else if (d.apontados?.length && !d.cena) {
+        const { w } = medidasDaTabela(d, p, t, estreita);
+        maior(t.nomes, d.id, 1 + Math.max(-1, ...fileiras(d.apontados.filter((a) => a.eixo === 1).map((a) => ({ nome: a.nome, x: a.valor * (w + VAO) })), 26)));
       }
   }
   return t;
@@ -188,7 +236,7 @@ const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30) => {
 };
 
 /** Em que parte de uma estrutura enorme a linha está mexendo. */
-function janela(d: Desenho, eixo: 0 | 1, total: number, cabem: number): [number, number] {
+function janela(d: Pick<Desenho, 'marcas' | 'apontados'> & { forma?: string }, eixo: 0 | 1, total: number, cabem: number): [number, number] {
   if (total <= cabem) return [0, total];
   const m = d.marcas;
   const t = [...(m?.escritas || []), ...(m?.lidas || [])][0];
@@ -225,26 +273,37 @@ function blocoDeCasas(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanho
   const cortada = maximo > naLinha * (estreita ? 5 : 4);
   const W = Math.min(cabem || 1, naLinha) * (w + VAO) - VAO;
   const H = 44 + linhas * passoY + (cortada ? 34 : 0) ;
-  const indices = comPosicao ? (d.apontados || []).filter((a) => a.eixo === 0 && a.valor >= de && a.valor < ate) : [];
+  const indices = comPosicao ? (d.apontados || []).filter((a) => cabeNoVetor(a, xs.length) && (a.valor >= de || !de) && (a.valor < ate || ate === xs.length)) : [];
+  // o lugar de um índice que passa do começo ou do fim
+  const [antes, depois] = [t.antes, t.depois].map((q) => (comPosicao && q.has(d.id) ? Math.min(w + VAO, 60) : 0));
   return {
-    w: Math.max(W, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
+    w: Math.max(W, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180) + antes + depois,
     h: H,
-    nomes: new Set(indices.map((a) => a.nome)),
-    por(m, x, y) {
+    nomes: new Set(indices.filter((a) => !a.campo).map((a) => a.nome)),
+    por(m, cx0, y) {
+      const x = cx0 + (antes - depois) / 2;
       titulo(m, d, x - W / 2, y - H / 2 + 12, 'e', W);
       const topo = y - H / 2 + 44 + CASA / 2;
       const x0 = x - W / 2 + w / 2;
       const usadas = new Set((d.marcas?.passadas || []).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b, ate) - Math.max(a, de) + 1) }, (_, i) => Math.max(a, de) + i)));
-      const f = fileirasEm(indices.map((a) => ({ ...a, valor: a.valor - de })), naLinha, w + VAO);
+      const f = fileirasEm(indices.map((a) => ({ ...a, valor: a.valor - de })), naLinha, w + VAO, xs.length - de);
+      const numero = (k: number, cx: number, cy: number) => {
+        const aqui = indices.filter((a) => a.valor === k);
+        m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: cx, y: cy + CASA / 2 + 24, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
+        aqui.forEach((a) => m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: cy + CASA / 2 + 54 + f[indices.indexOf(a)] * 32, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
+      };
       for (let k = de; k < ate; k++) {
         const [cx, cy] = [x0 + ((k - de) % naLinha) * (w + VAO), topo + Math.floor((k - de) / naLinha) * passoY];
-        m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: cx, y: cy, w, h: CASA, esp: 28, texto: cortar(naCasa(xs[k], p), cabe), tam, apagado: xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
-        if (comPosicao) {
-          const aqui = indices.filter((a) => a.valor === k);
-          m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: cx, y: cy + CASA / 2 + 24, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
-          aqui.forEach((a) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: cx, y: cy + CASA / 2 + 54 + f[indices.indexOf(a)] * 32, texto: a.nome, tam: 26, peso: 700 })));
-        }
+        const fora = foraDoTrecho(d.trecho, k);
+        m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: cx, y: cy, w, h: CASA, esp: 28, texto: cortar(naCasa(xs[k], p), cabe), tam, apagado: fora ? FORA : xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) && !fora ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
+        if (comPosicao) numero(k, cx, cy);
       }
+      // `topo` numa pilha cheia, `fim` depois da última casa, `j` antes da primeira: não tem casa ali, e o nome diz a posição
+      for (const k of [-1, xs.length])
+        if (indices.some((a) => a.valor === k)) {
+          const [c, l] = emQueCasa(k < 0 ? k : k - de, naLinha, xs.length - de);
+          numero(k, c < 0 ? x0 - w / 2 - antes / 2 : c >= Math.min(cabem || 1, naLinha) ? x0 - w / 2 + W + depois / 2 : x0 + c * (w + VAO), topo + l * passoY);
+        }
       if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: x0, y: topo, w, h: CASA, oco: 1, apagado: 0.4, texto: '', tam: 20 }));
       if (cortada && ate - de < xs.length) nota(m, `faixa:${d.id}`, `posições ${num(de)} a ${num(ate - 1)} de ${num(xs.length)}`, x, y + H / 2 - 12);
     },
@@ -252,26 +311,40 @@ function blocoDeCasas(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanho
 }
 
 /** Um texto que o programa lê letra por letra: uma casa para cada letra. */
-function blocoDeLetras(x: ReturnType<typeof emLetras>[number], t: Tamanhos, estreita: boolean): Bloco {
+function blocoDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Bloco {
   const [maximo, nomes] = t.textos.get(x.nome)!;
   const w = 62;
   const naLinha = letrasNaLinha(maximo, estreita);
   const passoY = 72 + 44 + nomes * 32;
-  const [W, H] = [naLinha * (w + 5) - 5, 44 + Math.ceil(maximo / naLinha) * passoY];
+  const cortado = x.letras.length < x.total;
+  const [W, H] = [naLinha * (w + 5) - 5, 44 + Math.ceil(maximo / naLinha) * passoY + (cortado ? 30 : 0)];
+  const [antes, depois] = [t.antes, t.depois].map((q) => (q.has(x.nome) ? 52 : 0));
   return {
-    w: Math.max(W, 180),
+    w: Math.max(W, 180) + antes + depois,
     h: H,
+    nomes: new Set(x.indices.map((i) => i.nome)),
     por(m, cx, cy) {
-      const [x0, y0] = [cx - W / 2, cy - H / 2 + 44];
+      const [x0, y0] = [cx - W / 2 + (antes - depois) / 2, cy - H / 2 + 44];
       m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: x0, y: cy - H / 2 + 12, anc: 'e', texto: x.nome, tam: 25, peso: 600, apagado: 0.2 }));
-      const f = fileirasEm(x.indices, naLinha, w + 5);
-      [...x.texto].forEach((l, k) => {
-        const [px, py] = [x0 + (k % naLinha) * (w + 5) + w / 2, y0 + Math.floor(k / naLinha) * passoY + 36];
-        m.set(`letra:${x.nome}:${k}`, novo({ x: px, y: py, w, h: 72, esp: 24, texto: l === ' ' ? '␣' : l, tam: 34, apagado: l === ' ' ? 0.5 : 0, entra: [0, -60] }));
+      const f = fileirasEm(x.indices.map((i) => ({ ...i, valor: i.valor - x.de })), naLinha, w + 5, x.letras.length);
+      const numero = (k: number, px: number, py: number) => {
         const aqui = x.indices.filter((i) => i.valor === k);
         m.set(`num:${x.nome}:${k}`, novo({ forma: 'texto', x: px, y: py + 58, texto: String(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
-        aqui.forEach((a) => m.set(`indice:${a.nome}`, novo({ forma: 'texto', x: px, y: py + 88 + f[x.indices.indexOf(a)] * 32, texto: a.nome, tam: 26, peso: 700 })));
+        aqui.forEach((a) => m.set(`indice:${x.nome}:${a.nome}`, novo({ forma: 'texto', x: px, y: py + 88 + f[x.indices.indexOf(a)] * 32, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
+      };
+      x.letras.forEach((l, i) => {
+        const k = x.de + i;
+        const [px, py] = [x0 + (i % naLinha) * (w + 5) + w / 2, y0 + Math.floor(i / naLinha) * passoY + 36];
+        const fora = foraDoTrecho(x.trecho, k);
+        m.set(`letra:${x.nome}:${k}`, novo({ x: px, y: py, w, h: 72, esp: 24, texto: l === ' ' ? '␣' : l, tam: 34, apagado: fora ? FORA : l === ' ' ? 0.5 : 0, usado: !fora && x.passadas.some(([a, b]) => k >= a && k <= b) ? 1 : 0, entra: [0, -60] }));
+        numero(k, px, py);
       });
+      for (const k of [-1, x.total])
+        if (x.indices.some((i) => i.valor === k)) {
+          const [c, l] = emQueCasa(k < 0 ? k : k - x.de, naLinha, x.letras.length);
+          numero(k, c < 0 ? x0 - antes / 2 : c >= naLinha ? x0 + W + depois / 2 : x0 + c * (w + 5) + w / 2, y0 + l * passoY + 36);
+        }
+      if (cortado) nota(m, `faixa:${x.nome}`, `letras ${num(x.de)} a ${num(x.de + x.letras.length - 1)} de ${num(x.total)}`, x0 + W / 2, cy + H / 2 - 12);
     },
   };
 }
@@ -308,14 +381,19 @@ function blocoDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanho
   };
 }
 
-/** Uma tabela dentro de uma cena com outras estruturas. */
-function blocoDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco {
-  const p = e.passo;
+/** O tamanho das casas de uma tabela. */
+function medidasDaTabela(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean) {
   const linhasDela = d.grade!.map((l) => p.montao[String(l)]?.itens || []);
   const colunas = Math.max(1, ...linhasDela.map((l) => l.length));
   // muitas colunas ou linhas: casas menores, com a mesma letra
   const muitas = colunas > (estreita ? 6 : 10) || linhasDela.length > (estreita ? 9 : 8);
-  const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, muitas ? (estreita ? 44 : 52) : 64, muitas ? 14 : 30);
+  return { linhasDela, colunas, muitas, ...tamanhoDaCasa(t.letras.get(d.id) || 1, muitas ? (estreita ? 44 : 52) : 64, muitas ? 14 : 30) };
+}
+
+/** Uma tabela dentro de uma cena com outras estruturas. */
+function blocoDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco {
+  const p = e.passo;
+  const { linhasDela, colunas, muitas, w, cabe, tam } = medidasDaTabela(d, p, t, estreita);
   const alto = muitas ? 50 : 64;
   const cabemC = Math.max(3, Math.floor((estreita ? 600 : 1150) / (w + VAO)));
   const [l0, l1] = janela(d, 0, linhasDela.length, estreita ? 14 : 12);
@@ -323,29 +401,40 @@ function blocoDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanh
   const [passoX, passoY] = [w + VAO, alto + VAO];
   // o nome do índice da linha fica à esquerda do número dela
   const margem = 54 + larguraDe(Math.max(2, t.linha.get(d.id) ?? 0), 26);
-  const [W, H] = [(c1 - c0) * passoX + margem, 44 + 76 + (l1 - l0) * passoY + (l1 - l0 < linhasDela.length || c1 - c0 < colunas ? 34 : 0)];
-  const [i, j] = [0, 1].map((eixo) => d.apontados?.find((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
+  // dois nomes na mesma coluna ficam um em cima do outro
+  const cabeca = 76 + Math.max(0, (t.nomes.get(d.id) ?? 1) - 1) * 30;
+  const [W, H] = [(c1 - c0) * passoX + margem, 44 + cabeca + (l1 - l0) * passoY + (l1 - l0 < linhasDela.length || c1 - c0 < colunas ? 34 : 0)];
+  const [is, js] = [0, 1].map((eixo) => (d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
   return {
     w: W,
     h: H,
-    nomes: new Set([i, j].flatMap((a) => (a ? [a.nome] : []))),
+    nomes: new Set([...is, ...js].filter((a) => !a.campo).map((a) => a.nome)),
     por(m, x, y) {
       titulo(m, d, x - W / 2 + margem, y - H / 2 + 12);
       const x0 = x - W / 2 + margem + w / 2;
-      const y0 = y - H / 2 + 44 + 76 + alto / 2;
+      const y0 = y - H / 2 + 44 + cabeca + alto / 2;
       const usada = (l: number, c: number) => !!d.marcas?.passadas.some((t) => t[0] === l && c >= t[1] && c <= t[2]);
       for (let l = l0; l < l1; l++) {
         const cy = y0 + (l - l0) * passoY;
-        const aqui = i?.valor === l;
+        const deles = is.filter((a) => a.valor === l);
+        const aqui = deles.length > 0;
         m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: x0 - w / 2 - 26, y: cy, texto: String(l), tam: aqui ? 25 : 20, apagado: aqui ? 0 : 0.6 }));
-        if (aqui) m.set(`indice:${d.id}:${i!.nome}`, novo({ forma: 'texto', x: x0 - w / 2 - 46, y: cy, anc: 'd', texto: i!.nome, tam: 26, peso: 700 }));
+        let ox = x0 - w / 2 - 46;
+        for (const a of deles) {
+          m.set(`indice:${d.id}:0:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto: a.nome, tam: 26, peso: 700, camada: 3 }));
+          ox -= larguraDe(a.nome.length + 1, 26);
+        }
         for (let c = c0; c < Math.min(c1, linhasDela[l].length); c++)
-          m.set(`casa:${d.id}:${l}:${c}`, novo({ x: x0 + (c - c0) * passoX, y: cy, w, h: alto, esp: 24, texto: cortar(naCasa(linhasDela[l][c], p), cabe), tam: tam - 2, apagado: linhasDela[l][c].texto === 'falso' && linhasDela[l][c].tipo === 'lógico' ? 0.5 : 0, usado: usada(l, c) ? 1 : 0, z: aqui && j?.valor === c ? -12 : 0 }));
+          {
+            const fora = foraDoTrecho(d.trecho, l) || foraDoTrecho(d.trechoColunas, c);
+            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: x0 + (c - c0) * passoX, y: cy, w, h: alto, esp: 24, texto: cortar(naCasa(linhasDela[l][c], p), cabe), tam: tam - 2, apagado: fora ? FORA : linhasDela[l][c].texto === 'falso' && linhasDela[l][c].tipo === 'lógico' ? 0.5 : 0, usado: usada(l, c) && !fora ? 1 : 0, z: aqui && js.some((a) => a.valor === c) ? -12 : 0 }));
+          }
       }
+      const f = fileiras(js.map((a) => ({ nome: a.nome, x: a.valor * passoX })), 26);
       for (let c = c0; c < c1; c++) {
-        const aqui = j?.valor === c;
+        const aqui = js.some((a) => a.valor === c);
         m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: y0 - alto / 2 - 26, texto: String(c), tam: aqui ? 25 : 20, apagado: aqui ? 0 : 0.6 }));
-        if (aqui) m.set(`indice:${d.id}:${j!.nome}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: y0 - alto / 2 - 58, texto: j!.nome, tam: 26, peso: 700 }));
+        js.forEach((a, i) => a.valor === c && m.set(`indice:${d.id}:1:${a.nome}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: y0 - alto / 2 - 58 - f[i] * 30, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
       }
       if (l1 - l0 < linhasDela.length || c1 - c0 < colunas) nota(m, `faixa:${d.id}`, `linhas ${l0} a ${l1 - 1} de ${num(linhasDela.length)}, colunas ${c0} a ${c1 - 1} de ${num(colunas)}`, x, y + H / 2 - 12);
     },
@@ -1016,7 +1105,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const p of passos) {
       const valem = daEspera.get(p)?.desenhos;
       for (const d of p.desenhos) if (fichas.has(d.id)) ultimos.set(d.id, d);
-      const faltam = [...ultimos.values()].filter((d) => p.montao[String(d.id)] && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: undefined, apontados: undefined }));
+      const faltam = [...ultimos.values()].filter((d) => p.montao[String(d.id)] && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: undefined, apontados: undefined, trecho: undefined }));
       desenhosDe.set(p, [...p.desenhos.filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)), ...faltam]);
     }
   }
@@ -1146,9 +1235,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const daAnonima = nomesDaAnonima(p);
     const noVertice = nosVertices(p, quais);
     // o que já tem o nome escrito em algum bloco à vista não ganha caixa
-    const comNome = new Set(ds.flatMap((d, i) => (blocos[i].nomes ? [...blocos[i].nomes!] : d.cena ? (d.apontados ?? []).map((a) => a.nome) : [])));
+    const comNome = new Set(ds.flatMap((d, i) => (blocos[i].nomes ? [...blocos[i].nomes!] : d.cena ? (d.apontados ?? []).filter((a) => !a.campo).map((a) => a.nome) : [])));
     const seguros = new Set(variaveisDe(p).flatMap((v) => (ehRef(v.valor) && comNome.has(v.nome) ? [v.valor.ref] : [])));
-    const caixas = caixasDe(p, e.troca?.nome, (id) => seguros.has(id) || (tem && !!objetos?.onde.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome));
+    const caixas = caixasDe(p, undefined, (id) => seguros.has(id) || (tem && !!objetos?.onde.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
     if (soltas.length < caixas.length) blocos.push(blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo));

@@ -193,7 +193,7 @@ function origem(texto: string, p: Passo, partes: Conta['partes'], pecas: Record<
   if (/^[\p{L}_][\p{L}\d_]*$/u.test(texto)) {
     const v = variavel(p, texto);
     if (!v) return null;
-    return p.desenhos.some((d) => !d.espera && d.apontados?.some((a) => a.nome === texto)) ? { indice: texto } : { variavel: texto };
+    return p.desenhos.some((d) => !d.espera && d.apontados?.some((a) => a.nome === texto)) || p.letras?.some((x) => x.apontados.some((a) => a.nome === texto)) ? { indice: texto } : { variavel: texto };
   }
   const campo = /^([\p{L}\d_]+)[!?]?\.[\p{L}\d_]+$/u.exec(texto);
   if (campo) {
@@ -472,12 +472,13 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // a conta que a linha fez
     const feita = minha ? contaDe(minha.partes, a, pecas) : null;
     const controle = /^(?:se|enquanto|senao se)\b\s*(.*)$/.exec(trecho);
-    const usa = b.desenhos.filter((d) => !d.espera && d.grade).flatMap((d) => pecasDos(d, b, pecas, d.marcas?.lidas));
+    const lidas = (espera: boolean) => b.desenhos.filter((d) => (espera || !d.espera) && d.grade).flatMap((d) => pecasDos(d, b, pecas, d.marcas?.lidas));
+    const usa = [...lidas(false), ...(b.letras ?? []).flatMap((x) => x.marcas.lidas.flatMap(([de, ate]) => Array.from({ length: Math.min(20, ate - de + 1) }, (_, i) => `letra:${x.nome}:${de + i}`)))];
     const feitos = new Set<number>();
     // o fim de um procedimento: o que ele mudou aparece antes de ele voltar
     const noFim = voltou && !devolve;
     let voltando = noFim;
-    const agora = () => (voltando ? { ...em(k + 1), passo: { ...b, quadros: a.quadros }, saida: a.saida } : em(k + 1));
+    const agora = () => (voltando ? { ...em(k + 1), passo: aindaDentro(a, b), saida: a.saida } : em(k + 1));
     // o que a linha guardou: numa variável, numa casa ou num campo
     const operador = /^[^=<>!]*?([+*/%-])=(?!=)/.exec(trecho)?.[1];
     const fonte = /[^=<>!]=\s*([^=].*?);?$/.exec(trecho)?.[1] ?? '';
@@ -651,7 +652,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         por(k, 'chama', em(k + 1), 1500, [
           recursiva ? `${deCima.titulo} chama ${titulo}. ` : `${deCima.titulo === 'programa principal' ? 'O programa' : deCima.titulo} chama ${titulo}. `,
           recursiva ? 'Desce um andar, e a conta de cima fica esperando.' : com ? `Começa com ${com}.` : '',
-        ], { marco: 'chamada', ...(emenda && q ? { linha: q.linha, trecho: [0, 999] as [number, number] } : {}) });
+        ], { marco: 'chamada', usa: emenda ? undefined : lidas(true), ...(emenda && q ? { linha: q.linha, trecho: [0, 999] as [number, number] } : {}) });
       }
       continue;
     }
@@ -855,6 +856,15 @@ function decisaoDe(texto: string, c: Conta | undefined, p: Passo): { texto: stri
     return { texto: t.replace(m[4], v), valor: u.valor, pergunta: `${v} ${m[1] ? 'ainda não' : 'já'} está em ${m[2]}?` };
   }
   return { texto: mostra, valor: u.valor, pergunta: `${mostra}?` };
+}
+
+/** A última linha de uma função já mudou a memória, mas quem apontava lá dentro ainda está no lugar. */
+function aindaDentro(a: Passo, b: Passo): Passo {
+  const desenhos = b.desenhos.map((d) => {
+    const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
+    return antes ? { ...d, nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
+  });
+  return { ...b, quadros: a.quadros, desenhos, letras: a.letras };
 }
 
 /** O que a resposta quer dizer, quando os passos seguintes mostram. */
