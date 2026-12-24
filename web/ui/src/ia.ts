@@ -195,8 +195,11 @@ interface ErroIa {
   erro?: { codigo: string; mensagem: string };
 }
 
+/** Quem pediu desistiu de esperar. */
+const CANCELADO: ErroIa = { erro: { codigo: 'cancelado', mensagem: '' } };
+
 /** O fetch do navegador, com o tempo de espera e os erros de conexão do núcleo. */
-async function enviarPeloNavegador(r: Requisicao, provedor: string, endereco: string): Promise<{ status: number; corpo: string }> {
+async function enviarPeloNavegador(r: Requisicao, provedor: string, endereco: string, sinal?: AbortSignal): Promise<{ status: number; corpo: string }> {
   const cabecalhos: Record<string, string> = Object.fromEntries(r.cabecalhos);
   if (r.chave) {
     const chave = chavesDaAba.get(provedor);
@@ -210,37 +213,43 @@ async function enviarPeloNavegador(r: Requisicao, provedor: string, endereco: st
   if (provedor === 'anthropic') cabecalhos['anthropic-dangerous-direct-browser-access'] = 'true';
   const parar = new AbortController();
   const limite = setTimeout(() => parar.abort(), r.local ? 300_000 : 120_000);
+  const desistir = () => parar.abort();
+  sinal?.addEventListener('abort', desistir);
   try {
     const resposta = await fetch(r.url, { method: r.metodo, headers: cabecalhos, body: r.metodo === 'GET' ? undefined : r.corpo, signal: parar.signal });
     return { status: resposta.status, corpo: await resposta.text() };
   } catch (e) {
+    if (sinal?.aborted) throw CANCELADO;
     const demorou = (e as Error).name === 'AbortError';
     throw await nucleo!('iaSemConexao', provedor, endereco, demorou);
   } finally {
     clearTimeout(limite);
+    sinal?.removeEventListener('abort', desistir);
   }
 }
 
 let seq = 0;
 
-function pedidoBase(tipo: RespostaIa['tipo'], extra: Record<string, unknown>) {
+function pedidoBase(tipo: string, extra: Record<string, unknown>) {
   const p = ler().preferencias;
   return { tipo, nivel: nivelIa(), provedor: p.iaProvedor, endereco: p.iaEndereco, modelo: p.iaModelo, esforco: esforcoAtual(), insistir: false, ...extra };
 }
 
 /** Pede ao provedor e devolve o texto, ou lança `{erro}`. */
-async function pedir(pedido: Record<string, any>): Promise<string> {
+async function pedir(pedido: Record<string, any>, sinal?: AbortSignal): Promise<string> {
   if (ler().iaProva) throw { erro: { codigo: 'modo_prova', mensagem: 'A IA fica desligada no modo prova.' } };
   if (ler().exercicio?.ia === 'nada') throw { erro: { codigo: 'exercicio_sem_ia', mensagem: 'O professor desligou a ajuda da IA neste exercício.' } };
   if (NATIVO) {
-    const r = JSON.parse(await invoke<string>('ia_pedir', { pedido: JSON.stringify(pedido) }));
+    // o app não interrompe o que já saiu: quem desiste só deixa de esperar
+    const desistiu = new Promise<never>((_, nao) => sinal?.addEventListener('abort', () => nao(CANCELADO)));
+    const r = JSON.parse(await Promise.race([invoke<string>('ia_pedir', { pedido: JSON.stringify(pedido) }), desistiu]));
     if (r.erro) throw r;
     return r.texto as string;
   }
   for (const insistir of [false, true]) {
     const req: Requisicao & ErroIa = await nucleo!('iaRequisicao', { ...pedido, insistir });
     if (req.erro) throw req;
-    const { status, corpo } = await enviarPeloNavegador(req, pedido.provedor, pedido.endereco);
+    const { status, corpo } = await enviarPeloNavegador(req, pedido.provedor, pedido.endereco, sinal);
     const r = await nucleo!('iaResposta', pedido.provedor, pedido.nivel, corpo, status, insistir);
     if (r.erro) throw r;
     if (!r.insistir) return r.texto as string;
@@ -271,7 +280,7 @@ async function avisarDestino(confirmar: (titulo: string, texto: string, botao: s
   if (ler().preferencias.iaAvisados.includes(marca)) return true;
   const sim = await confirmar(
     `Enviar para ${destino || p.nome}?`,
-    `O arquivo aberto e o erro (ou o trecho, ou o enunciado do exercício) vão para ${destino || 'o endereço escolhido'}, do provedor ${p.nome}, ${p.conta ? 'pelo seu plano' : 'com a sua chave'}. Nada mais sai do computador. Com o Ollama, tudo fica nesta máquina.`,
+    `O arquivo aberto e o erro (ou o trecho, ou o enunciado do exercício, ou os valores do passo que está na cena) vão para ${destino || 'o endereço escolhido'}, do provedor ${p.nome}, ${p.conta ? 'pelo seu plano' : 'com a sua chave'}. Nada mais sai do computador. Com o Ollama, tudo fica nesta máquina.`,
     'Enviar',
     false,
   );
@@ -331,6 +340,31 @@ export async function pedirAjuda(tipo: RespostaIa['tipo'], titulo: string, lugar
     const acao = erro && /chave|modelo|conta|entrar|login|endereco|sem_provedor/.test(`${erro.codigo} ${msg}`.toLowerCase()) ? 'preferencias' as const : undefined;
     if (ler().iaResposta?.id === id) definir({ iaResposta: { ...ler().iaResposta!, estado: 'erro', texto: msg, acao } });
   }
+}
+
+/** Tem uma IA pronta para responder. O Ollama só conta depois de responder com um modelo. */
+export function iaConectada(s = ler()) {
+  return iaDisponivel(s) && provedorPronto(s) && (s.iaProvedores.find((p) => p.id === s.preferencias.iaProvedor)?.chave !== false || contaDePlano(s) || !!s.preferencias.iaModelo.trim());
+}
+const contaDePlano = (s: ReturnType<typeof ler>) => !!s.iaProvedores.find((p) => p.id === s.preferencias.iaProvedor)?.conta;
+
+/**
+ * Um pedido sobre a execução que a cena mostra. A resposta volta para quem
+ * pediu, sem passar pelos painéis do editor. Lança `{erro}`; quem desiste, ou
+ * não aceita o destino, recebe o código `cancelado`.
+ */
+export async function perguntarDaExecucao(tipo: 'passo' | 'marcos', contexto: Record<string, unknown>, sinal: AbortSignal): Promise<{ texto: string; origem: string; nivel: NivelIa }> {
+  const p = provedorAtual();
+  if (!iaDisponivel() || !p) throw { erro: { codigo: 'sem_provedor', mensagem: 'Conecte uma IA para pedir a explicação.' } };
+  if (!navigator.onLine && !p.local) throw { erro: { codigo: 'sem_internet', mensagem: 'Você está sem internet. O pedido não saiu.' } };
+  if (!(await garantirModelo())) {
+    const motivo = ler().iaModelos.erro;
+    throw { erro: { codigo: 'sem_modelo', mensagem: motivo ? `Não consegui a lista de modelos do ${p.nome}: ${motivo}` : `O ${p.nome} não listou nenhum modelo. Escolha um em Preferências.` } };
+  }
+  if (sinal.aborted || !(await avisarDestino(confirmarComTela)) || sinal.aborted) throw CANCELADO;
+  const nivel = nivelIa();
+  const texto = await pedir(pedidoBase(tipo, contexto), sinal);
+  return { texto, origem: `${p.nome}, ${ler().preferencias.iaModelo.trim()}`, nivel };
 }
 
 /** Pede de novo o último pedido (depois de trocar o modelo ou o esforço no balão). */

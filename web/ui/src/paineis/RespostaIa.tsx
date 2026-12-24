@@ -25,14 +25,21 @@ export function BotaoIa({ children, aoClicar, id }: { children: ReactNode; aoCli
   );
 }
 
+/** As palavras que não se acharam na execução ganham um traço embaixo. */
+function comDuvidas(t: string, duvidas: string[], chave: string): ReactNode {
+  if (!duvidas.length) return t;
+  const cada = duvidas.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
+  return t.split(new RegExp(`(${cada.join('|')})`, 'giu')).map((p, i) => (i % 2 ? <mark key={`${chave}-${i}`} className="duvida">{p}</mark> : p));
+}
+
 /** Texto da IA: parágrafos, listas, `código` na linha e blocos ```gandr, sem HTML vindo de fora. */
-function TextoIa({ texto }: { texto: string }) {
+export function TextoIa({ texto, duvidas = [] }: { texto: string; duvidas?: string[] }) {
   const blocos: ReactNode[] = [];
   const linhas = texto.split('\n');
   let i = 0;
   const naLinha = (t: string, k: number) =>
     t.split(/(`[^`\n]+`)/g).map((parte, j) =>
-      parte.startsWith('`') && parte.endsWith('`') && parte.length > 2 ? <code key={`${k}-${j}`}>{parte.slice(1, -1)}</code> : parte.replace(/\*\*([^*]+)\*\*/g, '$1'),
+      parte.startsWith('`') && parte.endsWith('`') && parte.length > 2 ? <code key={`${k}-${j}`}>{comDuvidas(parte.slice(1, -1), duvidas, `${k}-${j}`)}</code> : comDuvidas(parte.replace(/\*\*([^*]+)\*\*/g, '$1'), duvidas, `${k}-${j}`),
     );
   while (i < linhas.length) {
     const l = linhas[i];
