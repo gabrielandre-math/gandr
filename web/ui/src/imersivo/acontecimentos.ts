@@ -6,7 +6,7 @@
 import { fraseDaCena } from '../paineis/frasesDaCena';
 import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
-import { nomeDeObjeto } from './nome';
+import { nomeNaFrase } from './nome';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosComFim, pedaco, variaveisDe, variavel, type Conta, type Desenho, type Passo, type Rastro, type Valor } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
@@ -121,7 +121,7 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
   // um nó se chama pelo valor que guarda; os outros objetos, pelo que identifica cada um
   const campo = filhosDe(p, v.ref!).length ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo') : undefined;
-  return campo ? campo.texto! : nomeDeObjeto(p, v.ref!);
+  return campo ? campo.texto! : nomeNaFrase(p, v.ref!);
 };
 /** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
 const dito = (t: string) => t.replace(/^<([^#]*[^# ]) #\d+>$/, '$1');

@@ -109,6 +109,8 @@ export interface Passo {
   comparou?: boolean;
   /** Os textos que o programa lê letra por letra, com os índices que ele usa em cada um. */
   letras?: Record<string, string[]>;
+  /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
+  planos?: string[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */

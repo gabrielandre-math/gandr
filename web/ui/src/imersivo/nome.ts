@@ -47,6 +47,9 @@ export function nomeDeObjeto(p: Olhar, id: number): string {
   return [simples[0], opcoes[0]].filter(Boolean).join(' ') || classe;
 }
 
+/** O mesmo nome dentro de uma frase: dois números juntos vêm entre parênteses, para não parecerem dois valores soltos. */
+export const nomeNaFrase = (p: Olhar, id: number) => nomeDeObjeto(p, id).replace(/^-?[\d.…]+(, -?[\d.…]+)+/, '($&)');
+
 /** Um valor por extenso, com os objetos pelo nome: `[Ana, Beto]`, `(3, 4)`. */
 export function emTexto(v: Valor | undefined, p: Olhar, nivel = 0): string {
   if (!v) return 'nulo';
