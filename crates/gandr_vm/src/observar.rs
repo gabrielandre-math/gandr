@@ -261,6 +261,34 @@ pub struct Apontado {
     pub valor: i64,
 }
 
+/// O que só o modo de assistir mostra: as variáveis que dizem posição ficam à
+/// vista enquanto existem, com o trecho em que o programa trabalha.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DaCena {
+    pub apontados: Vec<Apontado>,
+    /// Desses, os que são campo de um objeto (`topo`), e não variável.
+    pub campos: Vec<(u64, Txt)>,
+    /// As casas que a volta de agora já percorreu (ou que uma recursão que
+    /// volta atrás escolheu e ainda não desfez), de cada vetor.
+    pub passadas: HashMap<u64, Vec<usize>>,
+    /// O trecho em uso de cada vetor (0) e das colunas de cada matriz (1);
+    /// vazio quando o começo passou do fim.
+    pub trechos: HashMap<(u64, u8), (i64, i64)>,
+    pub letras: Vec<LetrasVistas>,
+}
+
+/// Um texto que a função de agora lê letra por letra.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LetrasVistas {
+    /// Como o programa o chama: `t`, `isto.frase`.
+    pub nome: String,
+    /// Quantas letras ele tem.
+    pub total: usize,
+    pub marcas: Marcas<usize>,
+    pub apontados: Vec<(Txt, i64)>,
+    pub trecho: Option<(i64, i64)>,
+}
+
 /// Uma variável que serve de chave ou de argumento: o `atual` de `d[atual]`,
 /// de `visitados.contem(atual)` ou de `buscar(atual)`.
 #[derive(Debug, Clone, PartialEq)]
@@ -320,6 +348,7 @@ pub struct UsosVistos {
     pub comparou: bool,
     /// O passo usou casas demais para mostrar todas.
     pub demais: bool,
+    pub cena: DaCena,
 }
 
 /// Dá números pequenos e estáveis aos objetos entre um retrato e outro.
