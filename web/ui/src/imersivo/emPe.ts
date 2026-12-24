@@ -112,3 +112,73 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
   }
   return { ...c, largura: direita + 10, altura: fundo + 12, pecas };
 }
+
+/** `deUm`: algum filho sozinho fica de um lado do pai. */
+type Recuada = Cena & { deUm?: boolean };
+const deLadoProntas = new WeakMap<Cena, Recuada | null>();
+/**
+ * Uma árvore larga, numa tela em pé, vira uma lista recuada, como as pastas de
+ * um computador: cada nó numa linha, os filhos embaixo dele e mais para dentro,
+ * o que ele guarda e quem aponta para ele à direita.
+ */
+export function deLado(d: Desenho): Recuada | null {
+  const c = d.cena!;
+  let r = deLadoProntas.get(c);
+  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [])));
+  return r;
+}
+/** Quanto cada geração entra para a direita. */
+const RECUO = 34;
+
+function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
+  const nos = new Map(c.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
+  if (nos.size < 4) return null;
+  const meio = (q: Peca) => (q.tipo === 'circulo' ? q.cx! : q.x! + q.largura! / 2);
+  const filhos = new Map<string, string[]>();
+  const temPai = new Set<string>();
+  const linhas = new Map<string, Peca>();
+  for (const q of c.pecas) {
+    if (q.tipo !== 'linha') continue;
+    const [, a, b] = /^(o\d+)>(o\d+)$/.exec(q.chave ?? '') ?? [];
+    if (!nos.has(a) || !nos.has(b) || temPai.has(b)) return null;
+    temPai.add(b);
+    linhas.set(b, q);
+    filhos.set(a, [...(filhos.get(a) ?? []), b]);
+  }
+  const notas = new Map<string, Peca[]>();
+  for (const q of c.pecas) {
+    if (q.tipo === 'linha' || nos.has(q.chave ?? '')) continue;
+    const dono = /^(o\d+)\.r\d*$/.exec(q.chave ?? '')?.[1] ?? apontam.find(([nome]) => q.chave === `nome:${nome}`)?.[1];
+    if (q.tipo !== 'texto' || !dono || !nos.has(dono)) return null;
+    notas.set(dono, [...(notas.get(dono) ?? []), q]);
+  }
+  const daEsquerda = (xs: string[]) => xs.sort((a, b) => meio(nos.get(a)!) - meio(nos.get(b)!));
+  const pecas: Peca[] = [];
+  const altura = Math.max(...[...nos.values()].map((q) => (q.tipo === 'circulo' ? q.r! * 2 : q.altura!)));
+  let [y, largura, feitos] = [24, 0, 0];
+  const por = (k: string, x: number) => {
+    const q = nos.get(k)!;
+    const w = q.tipo === 'circulo' ? q.r! * 2 : q.largura!;
+    const cy = y + altura / 2;
+    pecas.push(q.tipo === 'circulo' ? { ...q, cx: x + w / 2, cy } : { ...q, x, y: cy - q.altura! / 2 });
+    let dir = x + w + 7;
+    // as notas primeiro: os nomes vão e vêm, e elas ficam no lugar
+    for (const n of (notas.get(k) ?? []).sort((a, b) => Number(!!a.ativo) - Number(!!b.ativo))) {
+      pecas.push({ ...n, x: dir, y: cy + 4, ancora: 'start' });
+      dir += n.texto!.length * (n.ativo ? LETRA : 6.8) + 9;
+    }
+    largura = Math.max(largura, dir);
+    y += altura + 6;
+    feitos++;
+    const desce = x + Math.min(16, w / 2);
+    for (const f of daEsquerda(filhos.get(k) ?? [])) {
+      const alvo = y + altura / 2;
+      pecas.push({ ...linhas.get(f)!, pontos: [[desce, cy + altura / 2], [desce, alvo], [x + RECUO, alvo]] });
+      por(f, x + RECUO);
+    }
+  };
+  for (const r of daEsquerda([...nos.keys()].filter((k) => !temPai.has(k)))) por(r, 10);
+  // um filho sozinho e de lado: a posição dele quer dizer alguma coisa
+  const deUm = [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
+  return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}) } : null;
+}

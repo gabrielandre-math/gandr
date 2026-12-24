@@ -9,13 +9,15 @@ export interface Bloco {
   h: number;
   /** O tamanho da letra nesta forma, quando ela não é a de sempre (1). */
   k?: number;
+  /** O tamanho da letra dos valores, na medida de uma casa comum (1): um texto comprido vem em letra menor. */
+  letra?: number;
   /** O que a leitura perde nesta forma: um vetor curto quebrado em duas linhas. */
   perde?: number;
   /** As variáveis cujo nome o bloco escreve. */
   nomes?: Set<string>;
   por(m: Atores, x: number, y: number): void;
 }
-type Medida = Pick<Bloco, 'w' | 'h' | 'k' | 'perde'>;
+type Medida = Pick<Bloco, 'w' | 'h' | 'k' | 'letra' | 'perde'>;
 /** Uma estrutura e as formas dela, da preferida para as outras. */
 export interface Peca<B extends Medida = Bloco> {
   formas: B[];
@@ -38,6 +40,8 @@ export interface Planta {
   h: number;
   /** O tamanho da letra da estrutura que ficou menor, na mesma conta do zoom da câmera. Das que o programa pouco usa se cobra menos. */
   menor: number;
+  /** O quanto a planta agrada: letra grande no que o programa mais usa, sem quebrar nem apertar. */
+  nota: number;
 }
 
 /** O bloco inteiro maior ou menor. */
@@ -46,6 +50,7 @@ export function emEscala(b: Bloco, k: number): Bloco {
   return {
     w: b.w * k,
     h: b.h * k,
+    letra: b.letra,
     nomes: b.nomes,
     por(m, x, y) {
       const n: Atores = new Map();
@@ -65,6 +70,7 @@ export function emEscala(b: Bloco, k: number): Bloco {
 const comoUm = (a: Bloco, b: Bloco, w: number, h: number, pa: [number, number], pb: [number, number]): Bloco => ({
   w,
   h,
+  letra: Math.min(a.letra ?? 1, b.letra ?? 1),
   perde: (a.perde ?? 0) + (b.perde ?? 0),
   nomes: new Set([...(a.nomes ?? []), ...(b.nomes ?? [])]),
   por(m, x, y) {
@@ -94,6 +100,7 @@ interface Medido {
   h: number;
   /** O tamanho da letra. */
   k: number;
+  letra: number;
   perde: number;
 }
 interface Coluna {
@@ -182,9 +189,12 @@ const POUCO_USO = 0.34;
 /** Com a letra deste tamanho já se lê sem esforço. */
 const FOLGADA = 0.6;
 
+/** Menor do que isto a letra passa a ser difícil: nenhuma estrutura encolhe para outra crescer. */
+const LEGIVEL = 0.33;
+
 /** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. */
-export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas): Planta {
-  if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo };
+export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: 'melhor' | 'altas' | 'dada' = 'melhor'): Planta {
+  if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0 };
   const porFileira = vista.emPe ? 1 : 9;
   const tentar = (formas: Medido[][]) => {
     const cabe = (z: number) => {
@@ -207,16 +217,17 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas):
   const pesos = pecas.map((p) => 0.35 + (p.peso ?? 0.4));
   const soma = pesos.reduce((a, b) => a + b, 0);
   const fraco = pecas.map((p) => (p.peso ?? 1) < POUCO_USO);
-  const medidas = pecas.map((p) => p.formas.map((b, f): Medido => ({ f, w: b.w, h: b.h, k: b.k ?? 1, perde: b.perde ?? 0 })));
+  const medidas = pecas.map((p) => p.formas.map((b, f): Medido => ({ f, w: b.w, h: b.h, k: b.k ?? 1, letra: b.letra ?? 1, perde: b.perde ?? 0 })));
   // primeiro só as formas que não perdem nada; depois as quebradas; por fim as de letra menor
   const modos = [(b: Medido) => b.k === 1 && !b.perde, (b: Medido) => b.k === 1, () => true].map((serve) => medidas.map((xs) => (xs.some(serve) ? xs.filter(serve) : xs.slice(0, 1))));
   const quantas = (m: Medido[][]) => m.reduce((n, xs) => n + xs.length, 0);
   const escalas = [(_: number) => 1, ...(fraco.some(Boolean) && fraco.some((x) => !x) ? [0.8, 0.66].map((k) => (i: number) => (fraco[i] ? k : 1)) : [])];
   const ordens = [pecas.map((_, i) => i)];
-  if (!vista.emPe && pecas.length > 2) {
+  if (!vista.emPe && pecas.length > 2 && qual !== 'dada') {
     // outra ordem (as altas juntas) só quando a cena fica bem maior
     const altas = [...ordens[0]].sort((a, b) => medidas[b][0].h - medidas[a][0].h);
-    if (altas.some((x, i) => x !== i)) ordens.push(altas);
+    if (qual === 'altas') ordens[0] = altas;
+    else if (altas.some((x, i) => x !== i)) ordens.push(altas);
   }
   let melhor: { nota: number; fs: Fileira[]; h: number; zoom: number; menor: number; ordem: number[]; escala: (i: number) => number } | null = null;
   for (const quais of modos.filter((m, i) => !i || quantas(m) > quantas(modos[i - 1])))
@@ -224,13 +235,13 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas):
       for (const escala of escalas) {
         const r = tentar(ordem.map((i) => quais[i].map((b) => ({ ...b, w: b.w * escala(i), h: b.h * escala(i), k: b.k * escala(i) }))));
         if (!r) continue;
-        const letras = r.fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [pesos[ordem[x.i]], r.zoom * x.b.k, x.b.perde])));
+        const letras = r.fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [pesos[ordem[x.i]], r.zoom * x.b.k * x.b.letra, x.b.perde])));
         // letra maior do que a de ler com folga não vale o aperto das outras, e a menor de todas conta mais
         const menor = Math.min(...letras.map(([, z]) => z));
-        const nota = letras.reduce((s, [p, z, perde]) => s + p * (Math.log(Math.min(z, FOLGADA)) + 0.15 * Math.log(z) - perde), 0) / soma + 0.35 * Math.log(Math.min(menor, FOLGADA)) - (o ? 0.1 : 0);
-        if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, fs: r.fs, h: r.h, zoom: r.zoom, menor: Math.min(...letras.map(([, z], k) => (escala(ordem[k]) < 1 ? z / 0.75 : z))), ordem, escala };
+        const nota = letras.reduce((s, [p, z, perde]) => s + p * (Math.log(Math.min(z, FOLGADA)) + 0.15 * Math.log(z) + 9 * Math.min(0, Math.log(z / LEGIVEL)) - perde), 0) / soma + 0.35 * Math.log(Math.min(menor, FOLGADA)) - (o || qual === 'altas' ? 0.1 : 0);
+        if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, fs: r.fs, h: r.h, zoom: r.zoom, menor: Math.min(...letras.map(([, z], k) => (escala(ordem[k]) < 1 ? z / (vista.estreita ? 0.9 : 0.75) : z))), ordem, escala };
       }
-  if (!melhor) return { lugares: pecas.map((_, i) => ({ i, forma: 0, escala: 1, x: 0, y: 0 })), w: 0, h: 0, menor: 0 };
+  if (!melhor) return { lugares: pecas.map((_, i) => ({ i, forma: 0, escala: 1, x: 0, y: 0 })), w: 0, h: 0, menor: 0, nota: -99 };
   const { fs, zoom, menor, ordem, escala } = melhor;
   // o que sobra de altura vira espaço entre as fileiras
   const vy = VY + Math.min(50, Math.max(0, vista.h / zoom - folga.alto - melhor.h) / (fs.length + 1));
@@ -250,5 +261,5 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas):
     }
     y += f.h + vy;
   }
-  return { lugares, w: W, h: H, menor };
+  return { lugares, w: W, h: H, menor, nota: melhor.nota };
 }
