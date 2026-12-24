@@ -359,6 +359,7 @@ mod testes {
             ],
             raizes: vec![0],
             binaria: true,
+            do_passo: false,
         };
         let w = |i: usize| arv.nos[i].el.texto.chars().count() as i64;
         let p = dispor_arvore(&arv, &w, 1, 1);
@@ -384,6 +385,7 @@ mod testes {
             nos: vec![no("0", vec![Some(1)]), no("1", vec![]), no("2", vec![])],
             raizes: vec![0, 2],
             binaria: false,
+            do_passo: false,
         };
         let p = dispor_arvore(&arv, &|_| 1, 2, 1);
         assert_eq!(p.x[0], p.x[1]);

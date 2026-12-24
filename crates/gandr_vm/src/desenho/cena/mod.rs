@@ -1011,6 +1011,7 @@ mod testes {
             ],
             raizes: vec![0],
             binaria: true,
+            do_passo: false,
         }))
         .em_svg();
         let numero = |trecho: &str, nome: &str| -> f64 {
