@@ -1,0 +1,71 @@
+name: Instalação pelo terminal
+
+# Testa o instalar.sh no Mac com chip da Apple, no Mac com Intel e no Linux:
+# instala por curl, confere se não há marca de quarentena, abre o app, atualiza
+# e desinstala. No lançamento, o binarios.yml chama este fluxo com os arquivos
+# da própria execução; quando só o script muda, usa os da última que os tem.
+
+on:
+  push:
+    paths:
+      - "instalar.sh"
+      - "desktop/instalador/testar-terminal.sh"
+      - ".github/workflows/instalar.yml"
+  workflow_call:
+    inputs:
+      desta-execucao:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  instalar:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: macos-arm64
+            sistema: macos-latest
+          - nome: macos-x86_64
+            sistema: macos-15-intel
+          - nome: linux-x86_64
+            sistema: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Achar os arquivos
+        id: origem
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESTA: ${{ inputs.desta-execucao }}
+        run: |
+          execucao="$GITHUB_RUN_ID"
+          if [ "$DESTA" != true ]; then
+            execucao=""
+            for e in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/binarios.yml/runs?per_page=20" --jq '.workflow_runs[].id'); do
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$e/artifacts?per_page=100" \
+                --jq '[.artifacts[]|select((.expired|not) and (.name=="gandr-app-macos-arm64" or .name=="gandr-app-macos-x86_64" or .name=="gandr-macos-arm64.tar.gz" or .name=="gandr-macos-x86_64.tar.gz" or .name=="gandr-linux-x86_64.tar.gz"))]|length')
+              if [ "$n" = 5 ]; then execucao=$e; break; fi
+            done
+            [ -n "$execucao" ] || { echo "::error::Nenhuma execução tem os arquivos: rode o fluxo Binários"; exit 1; }
+          fi
+          echo "Arquivos da execução $execucao"
+          echo "execucao=$execucao" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gandr-*${{ matrix.nome }}*
+          path: ${{ runner.temp }}/arquivos
+          merge-multiple: true
+          run-id: ${{ steps.origem.outputs.execucao }}
+          github-token: ${{ github.token }}
+      - name: Instalar, abrir, atualizar e desinstalar
+        run: |
+          rm -f "$RUNNER_TEMP"/arquivos/gandr-turmas-*
+          ls -l "$RUNNER_TEMP/arquivos"
+          versao=v$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          desktop/instalador/testar-terminal.sh "$RUNNER_TEMP/arquivos" "$versao"

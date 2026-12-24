@@ -140,9 +140,17 @@ jobs:
     if: needs.conferir.outputs.montar == 'true'
     uses: ./.github/workflows/turmas.yml
 
+  terminal:
+    name: Instalação pelo terminal
+    needs: [compilar, instaladores]
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/instalar.yml
+
   lancamento:
     name: Lançamento
-    needs: [compilar, instaladores, turmas]
+    needs: [compilar, instaladores, turmas, terminal]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.rascunho != ''
     runs-on: ubuntu-latest
     steps:
@@ -151,8 +159,11 @@ jobs:
         with:
           # sem as capturas de tela e sem o MSI
           pattern: gandr-*
-          path: pacotes
+          # não "pacotes": o repositório já tem uma pasta com esse nome
+          path: lancar
           merge-multiple: true
+      - name: Somas dos arquivos, que o instalar.sh confere
+        run: cd lancar && sha256sum * > ../somas.txt && mv ../somas.txt . && cat somas.txt
       - name: Criar lançamento com os binários, os instaladores e as turmas
         env:
           GH_TOKEN: ${{ github.token }}
@@ -168,8 +179,12 @@ jobs:
           fi
           if [ -n "$RASCUNHO" ]; then
             opcoes+=(--draft --target "$GITHUB_SHA")
+            # o rascunho novo entra no lugar do anterior da mesma versão
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.draft and .tag_name == \"$etiqueta\") | .id" |
+              while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
           fi
-          gh release create "$etiqueta" pacotes/* \
+          gh release create "$etiqueta" lancar/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "gandr. $etiqueta" \
             "${opcoes[@]}"
