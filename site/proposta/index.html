@@ -31,9 +31,20 @@
 
 <div id="ponto" aria-hidden="true"></div>
 
+<!-- a barra do Assistir: a mesma do editor, mandando na rolagem das cenas -->
+<div class="barra" role="group" aria-label="Controles do Assistir" data-tom="noite" hidden>
+  <div class="barra-botoes">
+    <button type="button" data-barra="voltar" aria-label="Voltar um passo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7.5 12zM5 5h2v14H5z"/></svg></button>
+    <button type="button" data-barra="tocar" aria-label="Tocar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button>
+    <button type="button" data-barra="avancar" aria-label="Avançar um passo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l9.5-7zM17 5h2v14h-2z"/></svg></button>
+  </div>
+  <input type="range" min="0" max="1000" value="0" aria-label="Linha do tempo da cena" />
+  <div class="barra-vel"><button type="button" data-vel="0.5">0,5x</button><button type="button" data-vel="1" aria-pressed="true">1x</button><button type="button" data-vel="2">2x</button><button type="button" data-vel="4">4x</button></div>
+</div>
+
 <main>
 <!-- Uma tomada só: o quarto, a câmera entrando no monitor e a matriz do programa saindo dele -->
-<section class="cena" id="tomada" data-tom="noite" data-tempo="15.7" style="--telas: 13.9">
+<section class="cena" id="tomada" data-tom="noite" data-tempo="17.6" style="--telas: 15.2">
   <div class="quadra">
     <div class="filme" aria-hidden="true">
       <div class="cena-filmada"><img class="quarto" alt="" src="filme/quarto-1100.webp" srcset="filme/quarto-1100.webp 1100w, filme/quarto-1920.webp 1920w" sizes="(max-width: 860px) 150vw, 110vw" /></div>
@@ -53,7 +64,9 @@
           <p class="ed-passo"></p>
           <p class="ed-frase"></p>
           <div class="grade ed-grade"></div>
+          <img class="ed-ordena" alt="" width="1200" height="675" src="telas/editor-ordenacao-1200.webp" srcset="telas/editor-ordenacao-1200.webp 1200w, telas/editor-ordenacao-2400.webp 2400w" sizes="100vw" />
           <div class="ed-vazio"></div>
+          <div class="ed-clique"><i class="ed-alvo"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><span class="ed-seta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5v17l4.6-4.2 3 6.6 2.9-1.3-3-6.5 6.3-.4z"/></svg></span></div>
         </div>
         <img class="tela-saida" alt="" width="1920" height="1080" data-src="telas/editor-saida-1920.webp" data-srcset="telas/editor-saida-1920.webp 1920w, telas/editor-saida-3840.webp 3840w" sizes="100vw" />
         <i class="cursor"></i>
@@ -71,6 +84,9 @@
     </div>
     <!-- depois da matriz, a ordenação acontece no mesmo quarto -->
     <div class="noitinha"></div>
+    <!-- no celular, a mesma parte com a tela do editor no celular -->
+    <div class="ed-celular" aria-hidden="true"><img alt="" width="500" height="400" src="telas/editor-ordenacao-celular.webp" /><i class="ed-alvo"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><i class="ed-num"></i><b class="ed-toque"></b></div>
+    <div class="abre"></div>
     <div class="assiste no-quarto">
       <canvas class="assiste-cena" role="img" aria-label="Uma ordenação por troca: cada número é uma coluna, e as que estão fora de ordem trocam de lugar até ficar 2, 3, 5, 8."></canvas>
       <h2>Aqui ele compara o 5 com o 2. O 5 é maior, então os dois trocam de lugar.</h2>
@@ -87,6 +103,7 @@
       <p>Escreveu o código e não entendeu o que ele faz?</p>
       <p>Aperta Assistir. O Gandr roda o programa devagar e mostra cada linha na tela.</p>
     </div>
+    <p class="legenda legenda-dentro" data-legenda="dentro">Isso fica dentro do editor. Você escreve o código, clica em Assistir e vê desse jeito.</p>
 
     <!-- no fim da página a câmera volta para o quarto, e este texto aparece aqui -->
     <div class="casa-texto">
@@ -157,7 +174,7 @@
       </div>
       <div class="sua-pe">
         <button type="button" class="botao sua-rodar"><i></i>Assistir</button>
-        <a class="link sua-abrir" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir no editor</a>
+        <a class="botao sua-abrir" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir no editor</a>
         <p class="sua-aviso" role="status"></p>
       </div>
       </div>

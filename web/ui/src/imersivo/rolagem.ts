@@ -21,6 +21,8 @@ export interface OpcoesDaRolagem {
   esconder?: string[];
   /** Num canvas estreito, as estruturas uma embaixo da outra, em vez de lado a lado. */
   emPe?: boolean;
+  /** Onde cada valor da primeira linha está escrito na página, em pixels do canvas, para eles saírem dali. */
+  origens?: () => [number, number][];
   /** Sem deslocamentos: cada coisa aparece já no lugar. */
   parado?: boolean;
 }
@@ -68,7 +70,7 @@ export async function cenaDaGravacao(canvas: HTMLCanvasElement, g: Gravacao, o: 
       if (!arranjo) return null;
       const ev = evs[Math.max(0, Math.min(evs.length - 1, i))];
       ctx.clearRect(0, 0, tela.w, tela.h);
-      const tracos = quadro(arranjo, ev, u, '', { tema, tela, medir, olhar, parado: o.parado, semLegenda: true });
+      const tracos = quadro(arranjo, ev, u, '', { tema, tela, medir, olhar, origens: ev === evs[0] ? o.origens?.().map(([x, y]): [number, number] => [x / z, y / z]) : undefined, parado: o.parado, semLegenda: true });
       pintar(ctx, tracos);
       const p = tracos.findLast((x) => x.o === 'eli');
       return p?.o === 'eli' ? { x: p.x * z, y: p.y * z, r: p.rx * z } : null;

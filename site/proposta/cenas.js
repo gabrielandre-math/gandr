@@ -270,13 +270,15 @@ const entreOsTextos = (el) => {
 };
 const cenasDoMotor = [];
 // quando(): de 0 a 1, onde a rolagem está na execução. comeca(acontecimento): o primeiro que entra na cena
-function assistir(sec, el, nome, { quando, visivel = () => true, margens, aumento, esconder, emPe, comeca = () => true, fala }) {
+const tocaveis = [];
+function assistir(sec, el, nome, { tl, de: comecaEm, ate: acabaEm, origens, visivel = () => true, margens, aumento, esconder, emPe, comeca = () => true, fala }) {
   const canvas = $('.assiste-cena', el), linhaEl = $('.assiste-linha', el), fraseEl = $('.assiste-frase', el), titulo = $('h2', el), codigoEl = $('.assiste-codigo', el), tom = sec.dataset.tom;
   if (codigoEl) codigoEl.innerHTML = emLinhas(EXEMPLO[nome].codigo);
+  const quando = () => (tl.time() - comecaEm()) / (acabaEm() - comecaEm());
   let hora = [0, Infinity], cena = null, pedida = false, fins = [], de = 0, ult = '', falada = -1, ponto = null;
   function preparar() {
     pedida = true;
-    Promise.all([pegarMotor(), pegarGravacao(nome)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: tom === 'papel' ? 'claro' : 'escuro', margens, aumento, esconder, emPe, parado: calmo })).then((c) => {
+    Promise.all([pegarMotor(), pegarGravacao(nome)]).then(([m, g]) => m.cenaDaGravacao(canvas, g, { tema: tom === 'papel' ? 'claro' : 'escuro', margens, aumento, esconder, emPe, origens, parado: calmo })).then((c) => {
       cena = c;
       const evs = cena.acontecimentos, vezes = {};
       de = Math.max(0, evs.findIndex(comeca));
@@ -285,6 +287,8 @@ function assistir(sec, el, nome, { quando, visivel = () => true, margens, aument
       // o título só aparece enquanto a cena mostra o que ele diz
       if (fala) hora = fala(evs);
       el.classList.add('pronta');
+      tocaveis.push({ sec, fins, duras: evs.slice(de).map((e) => e.dura), rolagem: (x) => { const s = tl.scrollTrigger; return s.start + ((comecaEm() + x * (acabaEm() - comecaEm())) / tl.duration()) * (s.end - s.start); } });
+      tocaveis.sort((a, b) => a.sec.offsetTop - b.sec.offsetTop);
       ult = '';
     }).catch(() => {
       // sem o desenho, fica o código
@@ -488,7 +492,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   }
 
   /* o tempo da cena: a câmera entra no monitor, a matriz sai dele, i e j andam casa por casa e, no fim, ela dá lugar à ordenação, no mesmo quarto */
-  const ANDA = 4.2, FIM = 7.4, CHAMA = 8.35, ORDENA = 10.9, ORDENOU = 14.6;
+  const ANDA = 4.2, FIM = 7.4, CHAMA = 8.5, DENTRO = 10.35, CLIQUE = 12.4, ORDENA = 12.6, ORDENOU = 16.5;
   // cada passo ocupa um pedaço da rolagem: mais longo quando uma casa entra na soma e mais curto nas últimas linhas
   const pesos = casos[0].passos.map((p, n) => (n < 3 ? 0 : (p[4] ? 3.4 : p[0] === 12 && p[2] !== null ? 1 : p[0] === 13 ? 0.8 : 0.4) * [1.7, 1.25, 1, 0.85, 0.85][p[1] ?? 4]));
   const total = pesos.reduce((a, b) => a + b, 0), ate = [];
@@ -499,9 +503,29 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const tl = linhaDoTempo(sec, () => {
     const t = tl.time();
     sec.classList.toggle('rodando', t > ANDA - 0.05);
-    agora(); camera();
+    agora(); camera(); clicar(t);
   });
   hora = () => tl.time();
+  // o clique no Assistir: a cena abre de dentro do botão, com os números saindo do código
+  const abre = $('.abre', sec), palco = $('.assiste', sec), clique = $('.ed-clique', sec), seta = $('.ed-seta', sec);
+  let saida = null;
+  const meio = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  function clicar(t) {
+    const lugar = $(estreita() ? '.ed-celular' : '.ed-clique', sec), v = est.vai ?? 0;
+    clique.style.opacity = suave(CLIQUE - 1.75, CLIQUE - 1.5, t);
+    seta.style.transform = `translate(${entre(430, 512, v)}px,${entre(390, 27, v)}px) scale(${1 - 0.14 * suave(CLIQUE - 0.18, CLIQUE - 0.06, t)})`;
+    sec.classList.toggle('no-botao', v > 0.96 && t < CLIQUE + 0.6);
+    if (t > CLIQUE - 1 && t < CLIQUE + 0.44) saida = { de: meio($('.ed-alvo', lugar)), nums: $$('.ed-num', lugar).map(meio) };
+    const p = suave(CLIQUE, CLIQUE + 0.42, t);
+    abre.style.visibility = p > 0 && t < CLIQUE + 1.7 ? 'visible' : 'hidden';
+    if (p > 0 && t < CLIQUE + 1.7) {
+      const [x, y] = saida?.de ?? [innerWidth / 2, innerHeight / 2];
+      abre.style.clipPath = palco.style.clipPath = `circle(${(p ** 1.8 * (Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8)).toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
+      abre.style.opacity = 1 - suave(CLIQUE + 0.9, CLIQUE + 1.7, t);
+    }
+    if (p <= 0) palco.style.clipPath = 'circle(0)'; else if (p >= 1) palco.style.clipPath = '';
+  }
+  const doCodigo = () => saida?.nums ?? [];
   const leg = (n) => $(`[data-legenda="${n}"]`);
   const bola = $('.bola', heroi);
   bola.ini = { o: 1 };
@@ -520,15 +544,23 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   // a câmera recua, o editor se apaga e o quarto fica no escuro atrás das colunas
   const editor = $('.ed', sec);
   editor.ini = { o: 1 };
-  mover(tl, editor, FIM + 0.35, 0.4, { o: 0 }, null, 'meio');
-  if (!estreita()) tl.to(est, { cam: 0, duration: 1.3, ease: 'sine.inOut' }, FIM + 0.4);
+  mover(tl, editor, estreita() ? FIM + 0.35 : CLIQUE + 0.42, 0.1, { o: 0 }, null, 'meio');
+  if (!estreita()) tl.to(est, { cam: 0, duration: 1.1, ease: 'sine.inOut' }, CLIQUE + 0.45);
+  // o monitor passa a mostrar o programa da ordenação, e o ponteiro vai até o Assistir
+  $('.ed-ordena').ini = { o: 0 };
+  mover(tl, $('.ed-ordena'), FIM + 0.5, 0.35, { o: 1 }, null, 'meio');
+  const folhaEd = $('.ed-celular');
+  folhaEd.some = true;
+  falar(tl, folhaEd, CHAMA, CLIQUE + 0.6);
+  tl.to(est, { vai: 1, duration: 1.3, ease: 'power2.inOut' }, CLIQUE - 1.55);
   Object.assign($('.noitinha'), { ini: { o: 0 } });
-  mover(tl, $('.noitinha'), FIM + 0.45, 0.9, { o: 1 }, null, 'meio');
-  falar(tl, leg('assistir'), CHAMA, ORDENA - 0.35);
+  mover(tl, $('.noitinha'), estreita() ? FIM + 0.45 : CLIQUE + 0.4, estreita() ? 0.9 : 0.1, { o: 1 }, null, 'meio');
+  falar(tl, leg('assistir'), CHAMA, DENTRO);
+  falar(tl, leg('dentro'), DENTRO, estreita() ? CLIQUE + 0.1 : CLIQUE + 0.2);
   const ordena = $('.no-quarto', sec);
   ordena.some = true;
   falar(tl, ordena, ORDENA - 0.25);
-  assistir(sec, ordena, 'ordenacao', { quando: () => (tl.time() - ORDENA) / (ORDENOU - ORDENA), visivel: () => tl.time() > ORDENA - 0.3, margens: (w, h) => (estreita() ? entreOsTextos(ordena) : { topo: h * 0.12, base: h * 0.2 }), fala: (evs) => { const n = evs.findIndex((e) => e.tipo === 'compara'); return [n, evs.findIndex((e, i) => i > n && e.tipo === 'compara') - 2]; } });
+  assistir(sec, ordena, 'ordenacao', { tl, de: () => ORDENA, ate: () => ORDENOU, origens: doCodigo, visivel: () => tl.time() > CLIQUE, margens: (w, h) => (estreita() ? entreOsTextos(ordena) : { topo: h * 0.12, base: h * 0.2 + 44 }), fala: (evs) => { const n = evs.findIndex((e) => e.tipo === 'compara'); return [n, evs.findIndex((e, i) => i > n && e.tipo === 'compara') - 2]; } });
 
   // o ponto sai da logo, pula para o cursor na tela do rapaz e depois acompanha a linha do programa que está rodando
   alvos.tomada = () => {
@@ -564,13 +596,60 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 
 /* ============================================== algoritmos com a rolagem */
 {
-  const pegar = (id) => { const sec = $(id), tl = linhaDoTempo(sec); return { sec, el: $('.assiste', sec), quando: (de, ate) => () => (tl.time() - de) / (tl.duration() - ate - de) }; };
+  const pegar = (id) => { const sec = $(id), tl = linhaDoTempo(sec); return { sec, el: $('.assiste', sec), faixa: (de, ate) => ({ tl, de: () => de, ate: () => tl.duration() - ate }) }; };
   const r = pegar('#recursao');
-  assistir(r.sec, r.el, 'fatorial', { quando: r.quando(0.1, 0.15), margens: (w, h) => (estreita() ? { topo: 10, base: 6 } : { topo: h * 0.12, base: h * 0.07 }), fala: (evs) => { const n = evs.findIndex((e) => /fatorial\(4\) chama fatorial\(3\)/.test(e.frase[0])); return [n, evs.findIndex((e) => /sobe para fatorial\(4\)/.test(e.frase[0])) - 1]; } });
+  assistir(r.sec, r.el, 'fatorial', { ...r.faixa(0.1, 0.15), margens: (w, h) => (estreita() ? { topo: 10, base: 6 } : { topo: h * 0.11, base: h * 0.06 + 60 }), fala: (evs) => { const n = evs.findIndex((e) => /fatorial\(4\) chama fatorial\(3\)/.test(e.frase[0])); return [n, evs.findIndex((e) => /sobe para fatorial\(4\)/.test(e.frase[0])) - 1]; } });
   const a = pegar('#arvore');
-  assistir(a.sec, a.el, 'arvore', { quando: a.quando(0.1, 0.15), comeca: (e) => e.tipo !== 'nasce', margens: (w, h) => (estreita() ? entreOsTextos(a.el) : { topo: h * 0.08, base: h * 0.3 }), fala: (evs) => [evs.findIndex((e) => /^60 é menor que 50/.test(e.frase[0])), Infinity] });
+  assistir(a.sec, a.el, 'arvore', { ...a.faixa(0.1, 0.15), comeca: (e) => e.tipo !== 'nasce', margens: (w, h) => (estreita() ? entreOsTextos(a.el) : { topo: h * 0.08, base: h * 0.3 + 40 }), fala: (evs) => [evs.findIndex((e) => /^60 é menor que 50/.test(e.frase[0])), Infinity] });
   const g = pegar('#grafo');
-  assistir(g.sec, g.el, 'grafo', { quando: g.quando(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, margens: () => ({ topo: 6, base: 6 }) });
+  assistir(g.sec, g.el, 'grafo', { ...g.faixa(0.1, 0.15), comeca: (e) => e.linha >= 12, esconder: ['visitados', 'lugar', 'vizinho'], emPe: true, margens: () => ({ topo: 6, base: 6 }) });
+}
+
+/* ==================================================== a barra do Assistir */
+{
+  const barra = $('.barra'), linha = $('input', barra), tocar = $('[data-barra="tocar"]', barra), TOCAR = $('path', tocar).getAttribute('d');
+  let tocando = false, vel = 1, atual = null, x = 0, indo = null, antes = 0;
+  const parar = () => { tocando = false; indo = null; };
+  const daPagina = (c) => { const a = c.rolagem(0), b = c.rolagem(1); return (scrollY - a) / (b - a); };
+  const ir = (n) => scrollTo(0, atual.rolagem(n));
+  // em cada acontecimento a rolagem anda no ritmo em que o editor toca a cena
+  function andar(ms) {
+    let i = Math.max(0, atual.fins.findIndex((f) => x < f - 1e-6)), resta = ms * vel;
+    while (resta > 0 && i < atual.fins.length) {
+      const de = i ? atual.fins[i - 1] : 0, falta = ((atual.fins[i] - x) / (atual.fins[i] - de)) * atual.duras[i];
+      if (resta < falta) { x += (resta / atual.duras[i]) * (atual.fins[i] - de); return; }
+      resta -= falta; x = atual.fins[i++];
+    }
+    if (i >= atual.fins.length) parar();
+  }
+  tocar.addEventListener('click', () => { if (tocando) { parar(); return; } indo = null; tocando = true; x = daPagina(atual); if (x > 0.995) x = 0; if (x < 0) x = 0; });
+  const passo = (sentido) => { parar(); x = daPagina(atual); const f = [0, ...atual.fins]; indo = sentido > 0 ? f.find((v) => v > x + 0.004) ?? 1 : f.findLast((v) => v < x - 0.004) ?? 0; };
+  $('[data-barra="voltar"]', barra).addEventListener('click', () => passo(-1));
+  $('[data-barra="avancar"]', barra).addEventListener('click', () => passo(1));
+  linha.addEventListener('input', () => { parar(); ir(linha.value / 1000); });
+  const vels = $$('[data-vel]', barra);
+  const mudar = (v) => { vel = v; for (const o of vels) o.setAttribute('aria-pressed', +o.dataset.vel === v); };
+  // no celular aparece só a velocidade de agora, e o toque passa para a próxima
+  vels.forEach((b, i) => b.addEventListener('click', () => mudar(+(estreita() ? vels[(i + 1) % vels.length] : b).dataset.vel)));
+  for (const e of ['wheel', 'touchmove']) addEventListener(e, parar, { passive: true });
+  addEventListener('keydown', (e) => { if (!barra.contains(e.target)) parar(); });
+  cenasDoMotor.push(() => {
+    const agora = performance.now(), dt = Math.min(64, agora - antes);
+    antes = agora;
+    const c = tocaveis.findLast((o) => scrollY >= o.rolagem(o.sec.id === 'tomada' ? 0.06 : 0) - 2) ?? null;
+    if (c !== atual) { parar(); atual = c; }
+    const p = c ? daPagina(c) : 2, visivel = p < 1.06 || (c && c !== tocaveis.at(-1));
+    if (barra.hidden === visivel) barra.hidden = !visivel;
+    if (!visivel) { parar(); return; }
+    const tom = $('.topo').dataset.tom;
+    if (barra.dataset.tom !== tom) barra.dataset.tom = tom;
+    if (tocando) { andar(dt); ir(x); }
+    else if (indo !== null) { const d = indo - daPagina(c); if (calmo || Math.abs(d) < 0.0006) { ir(indo); indo = null; } else { x = daPagina(c) + d * (1 - Math.exp(-dt / 110)); scrollTo(0, d > 0 ? Math.ceil(c.rolagem(x)) : Math.floor(c.rolagem(x))); } }
+    const n = Math.round(Math.min(1, Math.max(0, p)) * 1000);
+    if (+linha.value !== n) linha.value = n;
+    linha.style.setProperty('--foi', `${n / 10}%`);
+    if (tocar.tocando !== tocando) { tocar.tocando = tocando; $('path', tocar).setAttribute('d', tocando ? 'M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z' : TOCAR); tocar.setAttribute('aria-label', tocando ? 'Pausar' : 'Tocar'); }
+  });
 }
 
 /* ================================================================ sua vez */
