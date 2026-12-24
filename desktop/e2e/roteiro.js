@@ -352,7 +352,7 @@
     await esperar(() => $('#mRotulo') && /de 6\.\d{3}/.test($('#mRotulo').textContent), 20000, 'a gravação do vetor grande');
     teclar('End');
     await esperar(() => /^Fim/.test($('#mRotulo').textContent) && document.querySelector('.faixa-de-itens'), 10000, 'o fim do vetor grande');
-    const casas = document.querySelectorAll('#mMontao .celula').length;
+    const casas = document.querySelectorAll('#mEstruturas .estrutura .casa').length;
     confere(casas > 0 && casas <= 200, `o vetor grande mostra uma faixa por vez (${casas} posições)`);
 
     // 9c. No terminal, o que se digita enquanto um comando roda não se perde.
