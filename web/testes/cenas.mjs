@@ -199,6 +199,9 @@ escreva(procurar(movel, "vinho"));
   const letras = await atoresDe('var fruta = "uva";\nvar n = 0;\npara cada letra em fruta {\n    se letra == `v` { n += 1; }\n}\n', (e) => e.linha === 4);
   confere(letras.length >= 3 && letras.every((v) => nomes(v.atores).includes('letra') && v.atores.filter(([k]) => k.startsWith('letra:fruta:')).length === 3), 'letras: o texto abre e a letra da volta aponta', letras.map((v) => v.atores.map(([k]) => k)));
 
+  const ultima = await atoresDe('funcao girar(copos, a, b) {\n    var mao = copos[a];\n    copos[a] = copos[b];\n    copos[b] = mao;\n}\nvar mesa = ["rum", "cha", "mel"];\ngirar(mesa, 0, 2);\n', (e) => e.linha === 4 && e.tipo !== 'volta');
+  confere(ultima.length > 0 && ultima.every((v) => nomes(v.atores).join() === 'a,b' && soltas(v.atores).join() === 'mao'), 'última linha da função: quem apontava continua apontando', ultima.map((v) => v.atores.map(([k]) => k)));
+
   const [conta] = await atoresDe('classe Piso {\n    publico lajes = [[1, 2], [3, 4]];\n    publico olhar(k: inteiro) { se isto.lajes[k / 2][k % 2] == 2 { escreva("dois"); } }\n}\nvar sala = novo Piso();\nsala.olhar(1);\n', (e) => e.tipo === 'compara');
   const meio = (e) => JSON.stringify(m.quadro(conta.arranjo, e, 0.4, '', { tema: m.TEMAS.escuro, tela: TELAS.computador, medir }));
   confere(conta.e.usa?.length === 1 && meio(conta.e) !== meio({ ...conta.e, usa: [] }), 'conta: a casa de posição calculada foi lida e acende', conta.e.usa);
