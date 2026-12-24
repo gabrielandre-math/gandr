@@ -316,7 +316,7 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
       const nomesEm = (p: Peca, cx: number, cy: number, rx: number, ry: number) =>
         g?.agora.filter((a) => a.em === p.chave).forEach((a) => {
           const lugares: Ator['lugares'] = [[cx, cy - ry - 22, 'c'], [cx + rx + 14, cy, 'e'], [cx - rx - 14, cy, 'd'], [cx, cy + ry + 34, 'c'], [cx, cy - ry - 49, 'c'], [cx + rx + 14, cy + 27, 'e'], [cx - rx - 14, cy + 27, 'd'], [cx, cy + ry + 61, 'c'], [cx, cy - ry - 76, 'c']];
-          m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: lugares[0][1], texto: a.nome, tam: 23, peso: 700, camada: 2, tapa: 1, lugares }));
+          m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: lugares[0][1], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
         });
       c.pecas.forEach((p: Peca, i) => {
         const chave = `cena:${d.id}:${p.chave || `p${i}`}`;
@@ -330,7 +330,7 @@ function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): B
           nomesEm(p, cx, cy, r, r);
         } else if (p.tipo === 'texto') {
           const [tx, ty] = em(p.x || 0, p.y || 0);
-          m.set(chave, novo({ forma: 'texto', x: tx, y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : 0.45, anc: ANCORA[p.ancora || ''] ?? 'e' }));
+          m.set(chave, novo({ forma: 'texto', x: tx, y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : 0.45, anc: ANCORA[p.ancora || ''] ?? 'e', camada: p.ativo ? 5 : 0 }));
         } else {
           const [bw, bh] = [(p.largura || 0) * K, (p.altura || 0) * K];
           const [bx, by] = em(p.x || 0, p.y || 0);
@@ -556,12 +556,12 @@ function blocoDeObjetos(e: Estado, o: Objetos, ultimo: Passo): Bloco {
         }
         // quem aponta para ele, um nome em cima do outro
         const quemAponta = nomes.get(id) || [];
-        if (o.emPe) quemAponta.forEach((n, i) => m.set(`nome:${n}`, novo({ forma: 'texto', x: cx - l.w / 2 - 14, y: cy + (i - (quemAponta.length - 1) / 2) * 29, anc: 'd', texto: n, tam: 25, peso: 700, camada: 2.1 })));
+        if (o.emPe) quemAponta.forEach((n, i) => m.set(`nome:${n}`, novo({ forma: 'texto', x: cx - l.w / 2 - 14, y: cy + (i - (quemAponta.length - 1) / 2) * 29, anc: 'd', texto: n, tam: 25, peso: 700, camada: 5.1 })));
         else
           quemAponta.forEach((n) => {
             const [topo, lado] = [cy - l.h / 2 - 24, l.w / 2 + 16];
             const lugares: Ator['lugares'] = [[cx, topo, 'c'], [cx, topo - 29, 'c'], [cx + lado, cy, 'e'], [cx - lado, cy, 'd'], [cx, cy + l.h / 2 + 30, 'c'], [cx + lado, cy + 29, 'e'], [cx - lado, cy + 29, 'd'], [cx, topo - 58, 'c']];
-            m.set(`nome:${n}`, novo({ forma: 'texto', x: cx, y: topo, texto: n, tam: 25, peso: 700, camada: 2, tapa: 1, lugares }));
+            m.set(`nome:${n}`, novo({ forma: 'texto', x: cx, y: topo, texto: n, tam: 25, peso: 700, camada: 5, tapa: 1, lugares }));
           });
         const la = { ...l, x: cx, y: cy };
         for (const [campo, v] of ligacoes(p, id, vivos)) {
