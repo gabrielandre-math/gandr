@@ -30,8 +30,8 @@ export function pedacos(texto: string): Pedaco[] {
   const pilha: { aspa: string; chaves: number }[] = [];
   let linha = true;
   let i = 0;
-  const por = (tipo: Pedaco['tipo'], t: string) => {
-    v.push({ t, p: tipo === 'n' ? semAcento(t) : t, tipo, de: i, linha });
+  const por = (tipo: Pedaco['tipo'], t: string, simples = false) => {
+    v.push({ t, p: tipo === 'n' && !simples ? semAcento(t) : t, tipo, de: i, linha });
     linha = false;
     i += t.length;
   };
@@ -80,9 +80,11 @@ export function pedacos(texto: string): Pedaco[] {
       else {
         const re = k > 47 && k < 58 ? RE_NUMERO : letraSimples(k) || k > 127 ? RE_NOME : RE_SINAL;
         let f = i;
-        if (re === RE_NOME) while (letraSimples(texto.charCodeAt(f))) f++;
+        let maiuscula = false;
+        if (re === RE_NOME)
+          for (let l = k; letraSimples(l); l = texto.charCodeAt(++f)) if (l > 64 && l < 91) maiuscula = true;
         // um nome sem acento é lido letra a letra
-        if (f > i && !(texto.charCodeAt(f) > 127)) por('n', texto.slice(i, f));
+        if (f > i && !(texto.charCodeAt(f) > 127)) por('n', texto.slice(i, f), !maiuscula);
         else {
           re.lastIndex = i;
           const m = re.exec(texto);
@@ -187,6 +189,8 @@ export function contextoDe(v: Pedaco[], sugerido: string, novaLinha: boolean, te
   for (let i = 0; i < v.length; i++) {
     const c = v[i];
     // uma linha que ficou pela metade não estraga as de baixo
+    // `linhas: para i de 1 ate 3`: o nome do laço não é o começo da frase
+    if ((c.p === 'para' || c.p === 'enquanto') && v[i - 1]?.t === ':' && i - 2 === inicio) inicio = i;
     if (c.linha && (COMECA_LINHA.has(c.p) || (c.p === 'para' && !/^[(,[]$/.test(v[i - 1]?.t ?? '')))) {
       soltarParenteses();
       inicio = i;
@@ -200,10 +204,20 @@ export function contextoDe(v: Pedaco[], sugerido: string, novaLinha: boolean, te
     const topo = abertos[abertos.length - 1];
     if (c.linha && i > inicio && c.tipo === 'n' && (!topo || topo.c === '{') && terminaValor(v[i - 1], v[i - 2]) && !SEGUEM.has(c.p)) inicio = i;
     if (c.tipo === 'v') continue;
+    if (c.tipo === 'n') {
+      if (v[i + 1]?.t !== '{' && ABREM.has(c.p) && (c.p !== 'senao' || c.linha)) inicio = i + 1;
+      continue;
+    }
     if (c.t === '(' || c.t === '[') abertos.push({ c: c.t, i, inicio });
     else if (c.t === '{') {
       const fora = abertos[abertos.length - 1];
-      const bloco = fora && fora.c !== '{' && v[i - 1]?.t !== '=>' && !v.slice(inicio, i).some((x) => x.p === 'se' || x.p === 'senao') ? 'valor' : blocoDe(v.slice(inicio, i), abertos.filter((a) => a.c === '{').pop()?.bloco);
+      const cab = v.slice(inicio, i);
+      // `mapear(v, funcao(x) {`: o corpo de uma função no meio da chamada é código
+      const naChamada = fora && fora.c !== '{' ? v.slice(fora.i, i) : [];
+      const bloco =
+        naChamada.length && !naChamada.some((x) => x.p === 'funcao') && v[i - 1]?.t !== '=>' && !cab.some((x) => x.p === 'se' || x.p === 'senao')
+          ? 'valor'
+          : blocoDe(cab, abertos.filter((a) => a.c === '{').pop()?.bloco);
       abertos.push({ c: '{', i, inicio, bloco });
       if (bloco !== 'valor' && bloco !== 'padrao') inicio = i + 1;
     } else if (c.t === ')' || c.t === ']') {
@@ -217,7 +231,6 @@ export function contextoDe(v: Pedaco[], sugerido: string, novaLinha: boolean, te
       }
     } else if (c.t === ';' && (!topo || topo.c === '{')) inicio = i + 1;
     else if (c.t === ':' && (!topo || topo.c === '{') && topo?.bloco !== 'valor' && ['caso', 'padrao', 'outrocaso'].includes(v[inicio]?.p) && !v.slice(inicio, i).some((x) => x.t === '?')) inicio = i + 1;
-    else if (c.tipo === 'n' && ABREM.has(c.p) && v[i + 1]?.t !== '{' && (c.p !== 'senao' || c.linha)) inicio = i + 1;
   }
   const topo = abertos[abertos.length - 1];
   const p = v[v.length - 1];
@@ -264,7 +277,7 @@ function palavrasDoInicio(v: Pedaco[], blocos: Bloco[], fechado: { bloco?: Bloco
   const k = blocos.findIndex((b) => b === 'funcao' || b === 'classe');
   const perto = k < 0 ? blocos : blocos.slice(0, k);
   const laco = perto.includes('laco');
-  const m = mapa({ escreva: 18, se: 12, var: 15, para: 8, enquanto: 4.5, const: 1, escolha: 1.2, tente: 0.6, falhar: 1, repita: 1.2, faca: 0.2, fazer: 0.2, assercao: 0.2, tendo: 0.05, paralelo: 0.05, aguardar: 0.05, medir: 0.05 });
+  const m = mapa({ escreva: 18, se: 12, var: 15, para: 8, enquanto: 4.5, const: 1, escolha: 1.2, tente: 0.6, falhar: 1, repita: 1.2, faca: 0.2, fazer: 0.2, assercao: 0.2, tendo: 0.05, paralelo: 0.05, aguardar: 0.05, medir: 0.05, tipo: 0.02 });
   if (funcao) {
     m.set('retorna', 14);
     m.set('produzir', 0.2);
@@ -310,6 +323,7 @@ function palavrasDoInicio(v: Pedaco[], blocos: Bloco[], fechado: { bloco?: Bloco
       m.set('pegue', (b === 'tente' ? 6 : 1) * w);
       m.set('finalmente', (b === 'tente' ? 1 : 2) * w);
     }
+    if (fechado.cab[0]?.p === 'senao' && v.some((c) => c.p === 'tente')) m.set('finalmente', w);
     if (b === 'laco' && fechado.cab[0]?.p === 'repita') m.set('ate', 20 * w);
     if (b === 'laco' && ['faca', 'fazer'].includes(fechado.cab[0]?.p)) m.set('enquanto', 20 * w);
   }
@@ -368,6 +382,7 @@ function palavrasDepois(cab: Pedaco[], topo: string | undefined, fechado: { bloc
   const m = mapa({ e: 6, ou: 4, em: 1, contem: 0.5, 'é': 0.6, nao: 0.4, como: 0.02 });
   if (um === 'se' && !topo?.match(/[([]/)) m.set('entao', 0.7);
   if (um === 'enquanto' && !topo?.match(/[([]/)) m.set('faca', 0.7);
+  if (ultimo?.p === 'tipo') m.set('de', 3);
   if (um === 'pegue' && ultimo?.t === ')') return mapa({ quando: 5 });
   if (um === 'tendo') m.set('como', 9);
   if (um === 'contar') m.set('para', 9);
@@ -480,7 +495,7 @@ export function pesador(texto: string, seguinte: string, sugerido: string): { cx
     let fixo: number;
     // argumento com nome: `separador:`
     if (c.rotulo.endsWith(':')) return (1 - fe) * 0.5;
-    if (cx.antes === 'caso' && c.rotulo.includes('.')) return 20 - c.recente / 100;
+    if (cx.antes === 'caso' && c.tipo === 'enum' && c.grupo === 0) return 20 - c.recente / 100;
     if (palavra && !cx.palavras.has(chave) && cx.lugar !== 'membro') return 0;
     if ((cx.lugar === 'depois' || cx.soPalavras) && !palavra) return 0;
     if (palavra && cx.lugar !== 'membro') {

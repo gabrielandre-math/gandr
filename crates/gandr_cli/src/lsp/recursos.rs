@@ -733,6 +733,8 @@ const TIPOS_BASICOS: &[&str] = &[
     "vazio",
     "dicionario",
     "conjunto",
+    "decimal",
+    "inteiroGrande",
     "qualquer",
 ];
 

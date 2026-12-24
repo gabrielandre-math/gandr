@@ -766,20 +766,33 @@ pub fn variantes_no_caso(doc: &Documento, est: Option<&Estado>, palavra: usize) 
     let ate = texto[fim_linha..]
         .find("\n}")
         .map_or(texto.len(), |i| fim_linha + i);
-    let usados = |nome: &str| {
-        [&texto[abre..palavra], &texto[fim_linha..ate]]
-            .iter()
-            .flat_map(|t| t.lines())
-            .filter(|l| l.trim_start().starts_with("caso "))
-            .any(|l| {
-                l.match_indices(nome)
-                    .any(|(i, _)| !l[i + nome.len()..].starts_with(eh_letra))
+    let casos: Vec<&str> = [&texto[abre..palavra], &texto[fim_linha..ate]]
+        .iter()
+        .flat_map(|t| t.lines())
+        .map(str::trim)
+        // a linha do cursor é só `caso`
+        .filter(|l| l.starts_with("caso "))
+        .collect();
+    let usada = |nome: &str| {
+        casos.iter().any(|l| {
+            l.match_indices(nome).any(|(i, _)| {
+                !l[i + nome.len()..].starts_with(eh_letra) && !l[..i].ends_with(eh_letra)
             })
+        })
     };
+    // `caso Verde` ou `caso Cor.Verde`: segue o jeito dos casos que já estão escritos
+    let com_dono = casos.is_empty() || casos.iter().any(|l| l.contains(&format!("{}.", info.nome)));
     info.variantes
         .iter()
-        .map(|v| (format!("{}.{}", info.nome, v.nome), v))
-        .filter(|(n, _)| !usados(n))
+        .filter(|v| !usada(&v.nome))
+        .map(|v| {
+            let n = if com_dono {
+                format!("{}.{}", info.nome, v.nome)
+            } else {
+                v.nome.clone()
+            };
+            (n, v)
+        })
         .enumerate()
         .map(|(i, (n, v))| {
             let j = item(&n, 20, Some(format!("variante de {}", info.nome)), None);
