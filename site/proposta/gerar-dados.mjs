@@ -25,12 +25,12 @@ for (const [nome, arq] of [['java', 'Media.java'], ['gandr', 'media.gandr'], ['c
   if (montado !== ler(arq)) throw new Error(`programas.js não bate com trechos/${arq}`);
 }
 
-// a diagonal: o mesmo programa com quatro condições, passo a passo. Cada passo vira [linha, i, j, soma, leu uma casa],
+// a diagonal, passo a passo. Cada passo vira [linha, i, j, soma, leu uma casa],
 // e a frase que a página monta com isso tem de ser igual à do gandr rastrear
 const { fragmentoDoProjeto } = createRequire(import.meta.url)('../../web/compartilhar.js');
 const base = ler('diagonal.gandr').trimEnd(), COND = 'i == j', valores = [...base.matchAll(/^ +\[([\d, ]+)\]/gm)].map((l) => l[1].split(', ').map(Number));
 const casos = [];
-for (const cond of [COND, 'i + j == 4', 'i < j', 'i > j']) {
+for (const cond of [COND]) {
   const texto = base.replace(`se ${COND} `, `se ${cond} `), arq = path.join(os.tmpdir(), 'diagonal.gandr');
   fs.writeFileSync(arq, `${texto}\n`);
   let i = null, j = null, soma = 0;
@@ -55,8 +55,7 @@ for (const cond of [COND, 'i + j == 4', 'i < j', 'i > j']) {
   if (lidas.join() !== entram.join()) throw new Error(`${cond}: ${lidas} e ${entram}`);
   const saida = roda(arq).trim();
   if (saida !== `Soma: ${soma}`) throw new Error(`${cond}: ${saida}, mas os passos somam ${soma}`);
-  const link = await fragmentoDoProjeto({ nome: 'Diagonal', principal: 'diagonal.gandr', arquivos: [{ nome: 'diagonal.gandr', texto: `${texto}\n` }] });
-  casos.push({ cond, passos, link: `#${String(link).replace(/^#/, '')}` });
+  casos.push({ cond, passos });
 }
 
 const dados = {
@@ -70,3 +69,15 @@ const dados = {
 const diagonal = JSON.stringify({ codigo: base.split('\n'), m: valores, casos });
 fs.writeFileSync(path.join(aqui, 'dados.js'), `// Gerado por gerar-dados.mjs: respostas do próprio Gandr.\nwindow.DADOS = ${JSON.stringify(dados, null, 2)};\nwindow.DADOS.diagonal = ${diagonal};\n`);
 console.log(casos.map((c) => `${c.cond}: ${c.passos.at(-1)[3]}, ${c.passos.filter((p) => p[4]).length} casas, ${c.passos.length} passos`).join('; '));
+
+// os programas da parte de assistir: exemplos.js leva o código, e cada .json, a execução gravada pelo motor do editor
+// (precisa de web/dist, feito por web/montar.sh)
+const EXEMPLOS = [['ordenacao', 'Ordenação por troca'], ['busca', 'Busca binária'], ['fatorial', 'Recursão'], ['arvore', 'Árvore de busca'], ['grafo', 'Grafo com fila'], ['pilha', 'Pilha'], ['objetos', 'Objetos']];
+const exemplos = [];
+for (const [arq, nome] of EXEMPLOS) {
+  const de = path.join(aqui, 'assistir', `${arq}.gandr`), codigo = fs.readFileSync(de, 'utf8').trimEnd();
+  execFileSync(process.execPath, [path.join(aqui, '../../web/imersivo/gravar.mjs'), de, path.join(aqui, 'assistir', `${arq}.json`)]);
+  const link = await fragmentoDoProjeto({ nome, principal: `${arq}.gandr`, arquivos: [{ nome: `${arq}.gandr`, texto: `${codigo}\n` }] });
+  exemplos.push({ arq, nome, codigo, link: `#${String(link).replace(/^#/, '')}` });
+}
+fs.writeFileSync(path.join(aqui, 'exemplos.js'), `// Gerado por gerar-dados.mjs: os programas da parte de assistir.\nwindow.EXEMPLOS = ${JSON.stringify(exemplos, null, 1)};\n`);

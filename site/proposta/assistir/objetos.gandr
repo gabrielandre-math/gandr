@@ -1,0 +1,20 @@
+#nivel poo
+classe Conta {
+    dono: texto;
+    privado saldo: inteiro = 0;
+
+    construtor(dono: texto) { isto.dono = dono; }
+
+    depositar(valor: inteiro) { isto.saldo += valor; }
+
+    transferir(destino: Conta, valor: inteiro) {
+        isto.saldo -= valor;
+        destino.depositar(valor);
+    }
+}
+
+var ana = novo Conta("Ana");
+var bia = novo Conta("Bia");
+ana.depositar(50);
+ana.transferir(bia, 20);
+escreva("Passei 20 para", bia.dono);

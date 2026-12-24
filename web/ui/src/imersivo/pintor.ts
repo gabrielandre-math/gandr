@@ -1,3 +1,5 @@
+import { APERTO, PESO_DA_FRASE } from './letras';
+
 // O que a cena pede para desenhar, sem saber onde: a tela do navegador, um
 // quadro de teste. As cores já vêm resolvidas.
 export type Traco =
@@ -7,6 +9,11 @@ export type Traco =
   | { o: 'eli'; x: number; y: number; rx: number; ry: number; g: number; c: string; a: number }
   | { o: 'lin'; p: [number, number][]; c: string; a: number; l: number }
   | { o: 'txt'; s: string; x: number; y: number; t: number; f: 'm' | 'o'; w: number; c: string; a: number; al: 'e' | 'c' | 'd' };
+
+// só a frase vem neste peso, e ela é um pouco mais apertada
+const aperto = (ctx: CanvasRenderingContext2D, peso: number, tam: number) => {
+  if ('letterSpacing' in ctx) ctx.letterSpacing = peso === PESO_DA_FRASE ? `${tam * APERTO}px` : '0px';
+};
 
 export type Medir = (s: string, tam: number, peso: number) => number;
 
@@ -20,6 +27,7 @@ export function medidor(ctx: CanvasRenderingContext2D): Medir {
     let v = guardadas.get(k);
     if (v === undefined) {
       ctx.font = `${peso} 100px ${FONTES.o}`;
+      aperto(ctx, peso, 100);
       v = ctx.measureText(s).width / 100;
       guardadas.set(k, v);
     }
@@ -34,6 +42,7 @@ export function pintar(ctx: CanvasRenderingContext2D, tracos: Traco[]) {
     ctx.globalAlpha = Math.min(1, t.a);
     if (t.o === 'txt') {
       ctx.font = `${t.w} ${t.t}px ${FONTES[t.f]}`;
+      aperto(ctx, t.w, t.t);
       ctx.textAlign = ALINHA[t.al];
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = t.c;

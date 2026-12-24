@@ -9,6 +9,8 @@ export interface OpcoesDaPagina {
   tema?: 'claro' | 'escuro';
   /** O que o programa lê com `leia()`, uma resposta por linha. */
   entrada?: string;
+  /** Quantos passos gravar, no máximo. Sem dizer, o programa roda até acabar, mesmo que não acabe nunca. */
+  limite?: number;
   /** A pasta com o trabalhador.js e o gandr.wasm (sem dizer: a mesma do imersivo.js). */
   base?: string;
   /** Por cima da página inteira, com botão de sair, e não dentro do elemento. */
@@ -69,11 +71,12 @@ const abrir = (onde: HTMLElement, fonte: Fonte, o: OpcoesDaPagina) =>
 /** Roda o código e mostra ele acontecendo dentro de `onde`. Um erro no código chega como exceção, com a linha. */
 export async function assistir(onde: HTMLElement, codigo: string, o: OpcoesDaPagina = {}): Promise<Palco> {
   const chamar = await nucleo(new URL(o.base || '.', o.base ? document.baseURI : import.meta.url).href);
-  const r = await chamar('viagemGravar', { principal: 'principal.gandr', arquivos: { 'principal.gandr': codigo } }, o.entrada || '', 0);
+  const r = await chamar('viagemGravar', { principal: 'principal.gandr', arquivos: { 'principal.gandr': codigo } }, o.entrada || '', o.limite || 0);
   if (!r.compilou) {
     const d = (r.diagnosticos || []).find((x: any) => x.severidade === 'erro');
     throw new Error(d ? `Linha ${d.linha}: ${d.mensagem}` : 'O programa tem erros.');
   }
+  if (!r.total) throw new Error('O programa não tem nenhuma linha para rodar.');
   return abrir(onde, fonteDe((de, quantos) => chamar('viagemCenas', de, quantos), r, codigo), o);
 }
 
@@ -91,3 +94,5 @@ export async function guardar(chamar: (de: number, quantos: number) => any, g: O
 
 /** Mostra uma execução já gravada, sem baixar o Gandr. */
 export const assistirGravacao = (onde: HTMLElement, g: Gravacao, o: OpcoesDaPagina = {}): Palco => abrir(onde, fonteDe((de) => JSON.parse(JSON.stringify(g.pedidos[de])), g, g.codigo), o);
+
+export { cenaDaGravacao } from './rolagem';

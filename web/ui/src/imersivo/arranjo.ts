@@ -69,6 +69,10 @@ export interface Vista {
   w: number;
   h: number;
   estreita: boolean;
+  /** Uma estrutura embaixo da outra. */
+  emPe?: boolean;
+  /** Variáveis que não ganham caixa. */
+  semCaixa?: string[];
 }
 export interface Arranjo {
   cenario: Cenario;
@@ -262,7 +266,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       const v = e.passo.montao[String(g.id)]?.itens;
       if (t && v) {
         const par = t.fase === 1 ? [v[t.p], v[t.q]].map((x) => altura(x.texto!)) : [altura(v[t.p].texto!), altura(variaveisDe(e.passo).find((x) => x.nome === t.nome)?.valor.texto ?? '0')];
-        const cima = Math.max(-teto - 40, par[0] + par[1] + 100);
+        const cima = Math.max(-teto + (estreita ? 72 : -40), par[0] + par[1] + 100);
         return { x: estreita ? 0 : k * 0.04 + meio, y: (130 + base - cima) / 2, z: 0, w: larga, h: cima + 130 + base };
       }
       return { x: estreita ? 0 : k * 0.04 + meio, y: (teto + base) / 2 + (estreita ? 50 : 76), z: 0, w: larga, h: base - teto + (estreita ? 270 : 190) };
@@ -656,11 +660,12 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     const parado = passos.every((p) => p.desenhos.every((d) => !d.espera));
     if (numeros && parado && n > 1 && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
-  if (!estruturas.size) {
+  // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
+  if ([...estruturas.values()].every((d) => d.forma === 'árvore' && d.inferida)) {
     const raiz = raizDe(passos);
     if (raiz !== null && soArvore(passos, raiz)) return arranjoDaArvore(estreita, passos, raiz);
-    if (!objetos && recursao) return arranjoDosAndares(estreita);
   }
+  if (!estruturas.size && !objetos && recursao) return arranjoDosAndares(estreita);
   return arranjoGeral(vista, passos);
 }
 

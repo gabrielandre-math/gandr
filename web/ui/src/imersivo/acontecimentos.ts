@@ -654,7 +654,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const d = decisaoDe(controle[1], minha, a);
       if (d) {
         const sim = d.valor === 'verdadeiro';
-        por(k, 'decide', em(k + 1), 1200, [`${d.texto}? `, `${sim ? 'Sim' : 'Não'}.`], { decisao: d, usa, marco: 'comparação', pergunta: { texto: `${d.texto}?`, opcoes: ['Sim', 'Não'], certa: sim ? 0 : 1 } });
+        por(k, 'decide', em(k + 1), 1200, [`${d.pergunta} `, `${sim ? 'Sim' : 'Não'}.`], { decisao: d, usa, marco: 'comparação', pergunta: { texto: d.pergunta, opcoes: ['Sim', 'Não'], certa: sim ? 0 : 1 } });
         continue;
       }
     }
@@ -794,20 +794,28 @@ function pecasNovas(d: Desenho, a: Passo, b: Passo, pecas: Record<string, number
 }
 
 /** A condição que não é uma comparação só: `i < 3 e j < 2`, `nao achou`, `fila.vazio()`. */
-function decisaoDe(texto: string, c: Conta | undefined, p: Passo): { texto: string; valor: string } | null {
+function decisaoDe(texto: string, c: Conta | undefined, p: Passo): { texto: string; valor: string; pergunta: string } | null {
   const t = texto.replace(/\s*\{?\s*$/, '');
   const so = /^(nao\s+)?([\p{L}_][\p{L}\d_]*)$/u.exec(t);
   if (so) {
     const v = variavel(p, so[2]);
     if (v?.texto !== 'verdadeiro' && v?.texto !== 'falso') return null;
-    return { texto: t, valor: (v.texto === 'verdadeiro') === !so[1] ? 'verdadeiro' : 'falso' };
+    return { texto: t, pergunta: `${t}?`, valor: (v.texto === 'verdadeiro') === !so[1] ? 'verdadeiro' : 'falso' };
   }
   const u = c?.partes[c.partes.length - 1];
   if (!u || (u.valor !== 'verdadeiro' && u.valor !== 'falso')) return null;
   // cada comparação de dentro com os valores no lugar dos nomes
   let com = u.texto;
   for (const x of c!.partes) if (x !== u && x.com && dividir(x.texto)?.compara) com = com.replace(x.texto, x.com);
-  return { texto: com.length > 46 ? t : com, valor: u.valor };
+  const mostra = com.length > 46 ? t : com;
+  // `fila.vazio()` e `visitados.contem(vizinho)`, com o `nao` na frente ou não, têm pergunta em português
+  const m = /^(nao\s+)?([\p{L}_][\p{L}\d_]*)\.(vazio|contem)\(([^()]*)\)$/u.exec(t);
+  if (m?.[3] === 'vazio') return { texto: mostra, valor: u.valor, pergunta: m[1] ? `Ainda tem alguma coisa em ${m[2]}?` : `Não tem mais nada em ${m[2]}?` };
+  if (m?.[4]) {
+    const v = variavel(p, m[4])?.texto ?? m[4];
+    return { texto: t.replace(m[4], v), valor: u.valor, pergunta: `${v} ${m[1] ? 'ainda não' : 'já'} está em ${m[2]}?` };
+  }
+  return { texto: mostra, valor: u.valor, pergunta: `${mostra}?` };
 }
 
 /** O que a resposta quer dizer, quando os passos seguintes mostram. */
