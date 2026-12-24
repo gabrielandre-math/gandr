@@ -1739,17 +1739,18 @@ impl<'a> Leitor<'a> {
                 links.push((self.vars[*p].no, *no));
             }
         }
-        let mut candidatas: BTreeSet<usize> = BTreeSet::new();
-        for v in &self.vars {
-            candidatas.insert(self.achar(v.no));
+        // numa matriz que é um grafo, as linhas e as colunas são os mesmos
+        // vértices em toda parte do programa
+        for n in self.colecoes() {
+            if let Some((RedeNoCodigo::Matriz, vertices)) = self.vizinhanca(n) {
+                let pontas = self.casas.iter().filter(|c| self.achar(c.estrutura) == n);
+                let pontas: Vec<usize> = pontas.flat_map(|c| [c.linha.no, c.coluna.no]).collect();
+                for x in pontas.into_iter().chain(self.nos[n].indice) {
+                    self.unir(x, vertices);
+                }
+            }
         }
-        for n in self.campos.values().chain(self.campos_soltos.values()) {
-            candidatas.insert(self.achar(*n));
-        }
-        let candidatas: Vec<usize> = candidatas
-            .into_iter()
-            .filter(|n| self.nos[*n].item.is_some())
-            .collect();
+        let candidatas = self.colecoes();
         let achados: BTreeSet<usize> = self.subidas.iter().map(|n| self.achar(*n)).collect();
         let na_raiz =
             |l: &Self, xs: &BTreeSet<usize>, n: usize| xs.iter().any(|x| l.achar(*x) == n);
@@ -1895,6 +1896,15 @@ impl<'a> Leitor<'a> {
         ind
     }
 
+    /// As variáveis e os campos que guardam uma coleção.
+    fn colecoes(&self) -> Vec<usize> {
+        let campos = self.campos.values().chain(self.campos_soltos.values());
+        let nos = self.vars.iter().map(|v| v.no).chain(campos.copied());
+        let raizes: BTreeSet<usize> = nos.map(|n| self.achar(n)).collect();
+        let com_item = |n: &usize| self.nos[*n].item.is_some();
+        raizes.into_iter().filter(com_item).collect()
+    }
+
     /// O vetor é percorrido como árvore: quem está em `i` leva a `2*i + 1`.
     fn arvore_no_vetor(&self, n: usize) -> Option<usize> {
         let posicoes = self.achar(self.nos[n].indice?);
@@ -2037,6 +2047,17 @@ impl<'a> Leitor<'a> {
                 None => pontas.push((parte, quem, tratos.iter().collect())),
             }
         }
+        // na ordem em que foram declaradas, e não na do nome
+        let lugar = |p: &Parte| match p {
+            Parte::Campo(f) => {
+                let classe = self.nos[item].classe.as_ref();
+                let c = classe.and_then(|c| self.classes.get(c));
+                c.and_then(|c| c.membros.iter().position(|m| m.nome() == f))
+            }
+            Parte::Lugar(k) => Some(*k),
+            Parte::Inteiro => None,
+        };
+        pontas.sort_by_key(|(p, ..)| lugar(p));
         for (i, (de, a, ta)) in pontas.iter().enumerate() {
             for (para, b, tb) in &pontas[i + 1..] {
                 // dois objetos não são duas posições
@@ -2056,6 +2077,12 @@ impl<'a> Leitor<'a> {
                 if (contada || trocada) && !vertices.contains(a) {
                     continue;
                 }
+                // o que se chega a mudar é aonde a ligação leva: `dist[e.fim] = ...`
+                let muda = |t: &BTreeSet<&String>| t.iter().any(|x| x.starts_with("muda"));
+                let (de, para) = match muda(ta) && !muda(tb) {
+                    true => (para, de),
+                    false => (de, para),
+                };
                 let rede = RedeNoCodigo::Arestas {
                     de: (*de).clone(),
                     para: (*para).clone(),

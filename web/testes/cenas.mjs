@@ -169,6 +169,77 @@ escreva(contador);
   confere(atores.some(([k]) => /^vertice:\d+:bairro$/.test(k)) && !atores.some(([k]) => /^vertice:\d+:contador$/.test(k)), 'grafo: um contador não é tomado por vértice');
 }
 
+// a tabela que guarda vizinhos ganha o grafo ao lado, e os vértices não mudam de lugar quando uma ligação entra
+{
+  const codigo = `var ponte = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+funcao liga(a: inteiro, b: inteiro) {
+    ponte[a][b] = 1;
+    ponte[b][a] = 1;
+}
+liga(0, 1);
+liga(1, 2);
+liga(2, 3);
+var fui = [falso, falso, falso, falso];
+funcao anda(ilha: inteiro) {
+    fui[ilha] = verdadeiro;
+    para outra em 0..4 {
+        se ponte[ilha][outra] == 1 e nao fui[outra] { anda(outra); }
+    }
+}
+anda(0);
+escreva(fui);
+`;
+  const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, '', 0, 7);
+  const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+  const lugares = trecho.passos.flatMap((p) => p.desenhos.filter((d) => d.rotulo === 'grafo de ponte').map((d) => d.cena.pecas.filter((q) => q.tipo === 'circulo').map((q) => `${q.chave} ${q.cx} ${q.cy}`).sort().join(' | ')));
+  confere(lugares.length > 10 && new Set(lugares).size === 1, 'ilhas: cada vértice fica no mesmo lugar do começo ao fim', [...new Set(lugares)].slice(0, 2));
+  await assistir('ilhas', codigo, '', 1, (onde, arranjo, fim) => {
+    const discos = [...arranjo.atores(fim.para).values()].filter((a) => a.forma === 'disco');
+    confere(discos.length === 4 && discos.every((a) => a.usado === 1), `ilhas (${onde}): no fim, as quatro estão marcadas`, discos.map((a) => [a.texto, a.usado]));
+  });
+}
+
+// as frases de uma estrutura dizem o que a linha mudou na memória, e não o que mudou no desenho
+{
+  const codigo = `classe Elo {
+    letra: texto;
+    antes: Elo? = nulo;
+    depois: Elo? = nulo;
+    construtor(letra: texto) { isto.letra = letra; }
+}
+classe Fio {
+    ponta: Elo? = nulo;
+    rabo: Elo? = nulo;
+    prender(letra: texto) {
+        var e_ = novo Elo(letra);
+        se isto.rabo == nulo { isto.ponta = e_; isto.rabo = e_; retorna; }
+        e_.antes = isto.rabo;
+        isto.rabo!.depois = e_;
+        isto.rabo = e_;
+    }
+}
+classe Vaga { linha: inteiro; preco: inteiro; construtor(linha: inteiro, preco: inteiro) { isto.linha = linha; isto.preco = preco; } }
+var fio = novo Fio();
+fio.prender("a");
+fio.prender("b");
+fio.prender("c");
+var vagas = [novo Vaga(1, 9), novo Vaga(2, 4)];
+var guarda_ = vagas[0];
+vagas[0] = vagas[1];
+vagas[1] = guarda_;
+escreva(vagas[0].preco);
+vagas[0] = vagas[1];
+para _ em 0..2 { fio.prender("d"); }
+`;
+  const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, '', 0, 7);
+  const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+  const frases = m.acontecimentos(trecho).map((e) => e.frase.join('').trim());
+  confere(frases.includes('e_.antes agora aponta para b.') && frases.includes('depois de b agora aponta para c.') && frases.includes('rabo agora aponta para c.'), 'fio: cada linha diz o campo que mudou', frases.slice(0, 40));
+  confere(frases.includes('Tira o Vaga (1, 9) do lugar e guarda em guarda_.') && frases.includes('vagas[0] agora guarda Vaga (1, 9).'), 'vagas: a frase diz qual objeto foi para a casa', frases.filter((f) => /vaga/i.test(f)));
+  const falsas = frases.filter((f) => /trocaram|desfez|mesmo grupo|alto da árvore|^_ |entrou no (começo|fim)|continuou/.test(f));
+  confere(!falsas.length, 'fio: nenhuma frase sobre o desenho', falsas);
+}
+
 // o que a última linha do programa muda aparece no quadro final
 for (const [nome, codigo, espera] of [
   ['vetor', 'var notas = [5, 6, 7];\nnotas[1] = 42;\n', '42'],

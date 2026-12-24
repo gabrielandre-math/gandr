@@ -148,14 +148,22 @@ impl<'a> Ctx<'a> {
         Some(self.tabela(id, xs, None, None, false, "", "", id))
     }
 
-    /// Para onde o nó de uma corrente aponta.
+    /// Para onde o nó de uma corrente aponta: o `proximo` dele ou, com outro
+    /// nome, o único campo que guarda outro da mesma classe.
     fn seguinte(&self, id: u64) -> Option<&'a Visto> {
-        let p = self.papeis_de(id)?;
-        let campo = p.proximo.as_ref().or(match p.outras.as_slice() {
-            [c] => Some(c),
-            _ => None,
-        })?;
-        self.campo(self.montao.get(&id).copied()?, campo)
+        let c @ Caixa::Objeto { classe, campos } = self.montao.get(&id).copied()? else {
+            return None;
+        };
+        if let Some(p) = self.papeis_de(id).and_then(|p| p.proximo.clone()) {
+            return self.campo(c, &p);
+        }
+        let mesma = |n: &str| {
+            use super::reconhecer::TipoCampo::Classe;
+            matches!(self.classes.tipo(classe, n), Some(Classe(t)) if **t == **classe)
+        };
+        let mut ligas = campos.iter().filter(|(n, _)| mesma(n));
+        let (_, v) = ligas.next()?;
+        ligas.next().is_none().then_some(v)
     }
 
     #[allow(clippy::too_many_arguments)]

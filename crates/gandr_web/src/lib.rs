@@ -695,6 +695,8 @@ mod testes_entrada;
 #[cfg(test)]
 mod testes_fluxo;
 #[cfg(test)]
+mod testes_indicios;
+#[cfg(test)]
 mod testes_ligados;
 #[cfg(test)]
 mod testes_projeto;

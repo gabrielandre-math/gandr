@@ -115,6 +115,11 @@ const maiuscula = (s: string) => s && s[0].toUpperCase() + s.slice(1);
 export const cortar = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** O valor que um objeto mostra: o primeiro campo que não é outro objeto. */
+const nomeado = (v: Valor | undefined, p: Passo): string => {
+  const t = literal(v, p);
+  // sem um texto que o nomeie, valem os valores dele
+  return v && ehRef(v) && t === p.montao[String(v.ref)]?.classe ? dizerObjeto(v, p.montao) : t;
+};
 const literal = (v: Valor | undefined, p: Passo): string => {
   if (!v) return '';
   if (!ehRef(v)) return v.texto ?? 'nulo';
@@ -536,7 +541,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         } else if (velho?.cena && d.cena) {
           // só o que é da estrutura: um nome que andou não é uma mudança nela
           const so = (z: Desenho) => JSON.stringify(z.cena!.pecas.filter((q) => !q.chave?.startsWith('nome:')).map(({ uso: _, ...q }) => q));
-          if (so(d) === so(velho)) continue;
+          if (!d.doPrograma && so(d) === so(velho)) continue;
           const x = mudancasDaCena(d.cena, velho.cena);
           const textos = new Map(velho.cena.pecas.map((q) => [q.chave, q.texto]));
           const mexidas = d.cena.pecas.filter((q) => q.chave && !q.chave.startsWith('nome:') && (x.novas.has(q.chave) || (x.mudaram.has(q.chave) && textos.get(q.chave) !== q.texto) || q.uso === 'escrita')).map((q) => q.chave!);
@@ -686,7 +691,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const t = trocaEm(ps, k);
       if (t) {
         troca = t;
-        por(k, 'troca', em(k + 1), 800, [`Tira o ${literal(itens(a, t.id)![t.p], a)} do lugar e guarda em ${t.nome}.`, ''], { marco: 'troca' });
+        por(k, 'troca', em(k + 1), 800, [`Tira o ${nomeado(itens(a, t.id)![t.p], a)} do lugar e guarda em ${t.nome}.`, ''], { marco: 'troca' });
         contagem.troca++;
         continue;
       }
@@ -694,21 +699,21 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const v = itens(b, troca.id)!;
       if (troca.fase === 1) {
         troca = { ...troca, fase: 2 };
-        por(k, 'troca', em(k + 1), 800, [`O ${literal(v[troca.p], b)} passa por baixo, para a posição ${troca.p}.`, '']);
+        por(k, 'troca', em(k + 1), 800, [`O ${nomeado(v[troca.p], b)} passa por baixo, para a posição ${troca.p}.`, '']);
       } else {
         const t = troca;
         const atual = pecas[t.id].slice();
         if (atual.length) [atual[t.p], atual[t.q]] = [atual[t.q], atual[t.p]];
         pecas = { ...pecas, [t.id]: atual };
         troca = null;
-        por(k, 'troca', em(k + 1), 900, [`O ${literal(v[t.q], b)} entra na posição ${t.q}. Trocados.`, '']);
+        por(k, 'troca', em(k + 1), 900, [`O ${nomeado(v[t.q], b)} entra na posição ${t.q}. Trocados.`, '']);
       }
       continue;
     }
     const permuta = permutaEm(a, b);
     if (permuta) {
       const v = itens(b, permuta.id)!;
-      const [x, y] = [literal(v[permuta.q], b), literal(v[permuta.p], b)];
+      const [x, y] = [nomeado(v[permuta.q], b), nomeado(v[permuta.p], b)];
       const d = b.desenhos.find((z) => z.id === permuta.id)!;
       contagem.troca++;
       feitos.add(permuta.id);
