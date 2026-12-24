@@ -17,7 +17,12 @@ A cena só mostra o que a execução gravou. Quando o rastro não diz o que acon
 | Andou pela árvore | O nome da variável desce pela linha. O que não dá mais para alcançar escurece e a câmera fecha no que sobrou | os nós alcançáveis a partir da variável |
 | Decidiu com `e`, `ou` ou uma função | A condição aparece inteira, com os valores no lugar dos nomes, e depois Sim ou Não | a conta da linha |
 | Pôs ou tirou de uma estrutura | A peça entra ou sai por onde a estrutura deixa: a pilha por cima, a fila pelas pontas | o desenho da estrutura antes e depois |
-| Mudou uma ligação | A ponta da seta anda de um objeto para o outro | os campos do objeto |
+| Mudou uma ligação | A ponta da seta anda de um objeto para o outro, e a frase diz o campo: `a.prox agora aponta para o 7` | os campos do objeto, antes e depois da linha. Uma peça que o desenho pôs em outro lugar não é uma mudança |
+| Guardou vizinhos numa tabela | O grafo aparece ao lado da matriz, da lista de listas ou da lista de ligações. Os vértices não mudam de lugar quando uma ligação entra | o uso no código: o que se lê de `viz[a]` serve onde `a` serve. Uma tabela de contas, uma de distâncias ou uma foto continuam só tabelas |
+| Marcou quem já visitou, ou de onde veio | O vértice fica marcado e a ligação escolhida fica verde | o vetor, o conjunto ou o campo que o programa preenche com os mesmos vértices |
+| Usou um vetor como árvore | A árvore aparece ao lado do vetor | as contas `2*i + 1`, `2*i` e `(i - 1) / 2` nos índices |
+| Subiu por um vetor até a raiz | O vetor vira uma floresta, com a seta de cada um para quem está acima | `enquanto v[x] != x`. Um vetor `pai` que só guarda por onde a busca passou continua um vetor |
+| Mudou um valor dentro de um nó | Uma etiqueta curta ao lado do nó: `alt 2`, `nivel 1`. Uma cor pinta o nó. Um sinal só aparece quando está ligado | os campos simples que mudam depois de o objeto pronto |
 | Andou por um grafo | O vértice em que o programa está acende, o vizinho que ele olha fica cheio, e a ligação entre os dois fica verde. Os que já passaram ficam marcados, com as ligações por onde foram alcançados | o valor das variáveis: anda no grafo quem só guarda nome de vértice |
 | Chamou uma função anônima | Os parâmetros ficam num quadro à parte, e cada chamada traz valores novos | cada passo no corpo dela é uma chamada |
 | Leu letras de um texto | O texto abre em casas, uma letra em cada, com os índices embaixo | `palavra[i]` no código e o valor de `i` |
@@ -42,6 +47,11 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 É escolhido pelos dados, nunca pelo nome do programa. Uma tabela sozinha, um vetor de números sozinho, uma árvore de objetos sozinha e as chamadas sem estrutura têm cenário próprio. Todo o resto usa o cenário geral:
 
 - cada estrutura é um bloco, com o nome que tem no código;
+- uma lista fica numa linha só, na ordem das ligações, a partir do campo que a guarda; outra lista, ou um nó ainda solto, fica em outra linha;
+- numa lista de saltos, cada nó tem um andar para cada próximo;
+- um vetor com uma corrente em cada casa vira baldes, com a corrente saindo do balde;
+- numa trie, a letra da chave fica no nó, e o fim de uma palavra leva o nome do campo;
+- um nó se chama pelo campo que o programa compara ou usa como chave, nunca por um sim ou não;
 - listas, árvores, tabelas hash, heaps, grafos e as outras formas conhecidas aparecem com o mesmo desenho do passo a passo, com o reconhecimento de lá (`painel_da_cena`, no núcleo);
 - os outros objetos viram nós ou cartões ligados por setas;
 - variáveis simples ficam em caixas;
@@ -54,7 +64,7 @@ A primeira vez de cada coisa é devagar. O que se repete igual anda mais depress
 - **Estrutura enorme:** aparece a parte em uso, com o aviso de quais posições são.
 - **Muitas estruturas:** as que as linhas de agora usam ficam grandes. As outras viram uma linha com o nome e os valores, e voltam quando o programa mexe nelas.
 - **Verdadeiro e falso numa casa:** aparecem como V e F. Nas variáveis e na legenda, por extenso.
-- **Lista ligada num telefone:** desce a tela, um nó embaixo do outro, com os nomes do lado.
+- **Lista ligada num telefone:** desce a tela, um nó embaixo do outro, com os nomes do lado (`emPe.ts`). A de saltos continua deitada.
 - **Nomes de índices em casas vizinhas:** ficam em fileiras diferentes, sem encostar.
 - **Muitas chamadas abertas:** ficam as seis de baixo, e quantas esperam em cima.
 - **Cena maior que a tela:** a câmera vai até o que está em uso. No fim ela mostra tudo.

@@ -117,7 +117,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
         if (ligacao) break;
       }
       // a ligação que a linha leu na lista delas
-      const lidas = ligacao ? [] : d.cena!.pecas.filter((q) => q.tipo === 'linha' && q.uso === 'lida' && q.chave);
+      const lidas = ultima ? [] : d.cena!.pecas.filter((q) => q.tipo === 'linha' && q.uso === 'lida' && q.chave);
       if (lidas.length === 1) ligacao = lidas[0].chave!;
       if (ultima && !s.vistos.has(ultima.em) && ligacao) s.andadas = new Set([...s.andadas, ligacao]);
       // olhar um vizinho, ou todos num laço, não é estar nele

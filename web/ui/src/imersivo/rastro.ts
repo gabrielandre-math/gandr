@@ -81,6 +81,8 @@ export interface Desenho {
   rede?: Desenho;
   /** As caixas de uma lista ou árvore de nós feita no programa. */
   cobre?: number[];
+  /** Que nome aponta para que peça do desenho. */
+  apontam?: [string, string][];
   inferida?: boolean;
   /** Num grafo, o que as outras estruturas do programa dizem dele: a chave de cada vértice, quem já foi visitado, a ligação escolhida e as variáveis que dizem um vértice. */
   pintura?: { chaves: string[]; ponteiros: string[]; andam: string[]; vistos?: string[]; escolhidas?: string[] };

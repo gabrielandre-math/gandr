@@ -5,6 +5,7 @@
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { acomodarNomes, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { emPe } from './emPe';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 import { resumo } from '../paineis/usosDaGrade';
@@ -146,7 +147,8 @@ function medir(passos: Passo[], estreita: boolean): Tamanhos {
       maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
         const c = t.cena.get(d.id) || [0, 0];
-        t.cena.set(d.id, [Math.max(c[0], d.cena.largura), Math.max(c[1], d.cena.altura)]);
+        const agora = estreita ? emPe(d) : d.cena;
+        t.cena.set(d.id, [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
         continue;
       }
       for (const a of d.apontados ?? []) if (a.eixo === 0) maior(t.linha, d.id, a.nome.length);
@@ -354,7 +356,7 @@ const ANCORA: Record<string, Ator['anc']> = { middle: 'c', end: 'd' };
 
 /** Uma estrutura que o núcleo já desenhou: as mesmas peças, maiores e com volume. */
 function blocoDaCena(d: Desenho, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco {
-  const c = d.cena!;
+  const c = estreita ? emPe(d) : d.cena!;
   // um grafo muda de forma enquanto é montado: vale o tamanho de agora
   const [lw, lh] = (d.forma !== 'grafo' && t.cena.get(d.id)) || [c.largura, c.altura];
   // no telefone, uma larga cede espaço para o que está do lado; um grafo alto, para o que está embaixo

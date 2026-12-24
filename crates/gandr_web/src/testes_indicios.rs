@@ -88,8 +88,8 @@ fn passos(codigo: &str) -> Vec<Vec<Desenho>> {
 
 /// O desenho de `nome` no último passo que o mostra.
 fn no_fim(codigo: &str, nome: &str) -> Desenho {
-    let todos = passos(codigo).into_iter().flatten();
-    let achado = todos.filter(|d| d.nome == nome || d.titulo == nome).last();
+    let mut todos = passos(codigo).into_iter().rev().flatten();
+    let achado = todos.find(|d| d.nome == nome || d.titulo == nome);
     achado.unwrap_or_else(|| panic!("ninguém desenha {nome}"))
 }
 
