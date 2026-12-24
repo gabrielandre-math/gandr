@@ -6,6 +6,7 @@
 import { chaveDaCasa, cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { acomodarNomes, cantoLivre, fileiras, indicesNaCena, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
+import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 import { emCasa, emTexto, ehOpcao, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, fazerPlanta, type Bloco, type Peca as Montavel, type Planta } from './planta';
@@ -60,8 +61,8 @@ function medidaDaCasa(t: Tamanhos, id: number, estreita: boolean) {
 }
 /** Em quantas casas por linha `n` casas podem ser divididas: numa linha só, em duas, em três... */
 const divisoes = (n: number, linhas = 6) => [...new Set(Array.from({ length: Math.min(linhas, Math.ceil(n / 2)) || 1 }, (_, i) => Math.ceil(Math.max(1, n) / (i + 1))))];
-/** Um vetor maior do que isto mostra uma parte de cada vez. */
-const casasAVista = (estreita: boolean) => (estreita ? 40 : 60);
+/** Um vetor com mais casas do que isto mostra uma parte de cada vez: menos quando as casas são largas. */
+const casasAVista = (estreita: boolean, w: number) => Math.max(16, Math.floor((estreita ? 2700 : 4300) / (w + VAO)));
 /** Até este tanto de casas, o vetor fica numa linha só enquanto der para ler. */
 const CURTO = { pc: 16, telefone: 10 };
 
@@ -238,7 +239,7 @@ function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tam
   const maximo = Math.max(1, ...ds.map((d, i) => t.itens.get(d.id) || vs[i].length));
   const { w, cabe, tam } = ds.map((d) => medidaDaCasa(t, d.id, estreita)).reduce((a, b) => (b.w > a.w ? b : a));
   const comPosicao = ds[0].forma !== 'conjunto';
-  const cabem = Math.min(maximo, casasAVista(estreita));
+  const cabem = Math.min(maximo, casasAVista(estreita, w));
   const quem = ds.find((d) => d.marcas?.escritas.length || d.marcas?.lidas.length) ?? ds.find((d) => d.apontados?.length) ?? ds[0];
   const [de, ate] = janela(quem, 0, tamanho, cabem);
   const nomes = comPosicao ? Math.max(...ds.map((d) => t.nomes.get(d.id) || 0)) : 0;
@@ -261,7 +262,8 @@ function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tam
     return {
       w: W,
       h: H,
-      perde: linhas < 2 ? 0 : pequeno ? 0.5 + 0.1 * linhas : 0.04 * linhas,
+      // nomes compridos: quebrar em duas linhas custa menos do que encolher a letra
+      perde: linhas < 2 ? 0 : pequeno ? (w > 110 ? 0.1 : 0.34) + 0.08 * linhas : 0.04 * linhas,
       nomes: new Set(indices.map((a) => a.nome)),
       por(m, x, y) {
         const esq = x - W / 2 + margem;
@@ -338,7 +340,7 @@ function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Bloco[] {
     return {
       w: Math.max(W, 180),
       h: H,
-      perde: linhas < 2 ? 0 : maximo <= CURTO[estreita ? 'telefone' : 'pc'] ? 0.5 + 0.1 * linhas : 0.04 * linhas,
+      perde: linhas < 2 ? 0 : maximo <= CURTO[estreita ? 'telefone' : 'pc'] ? 0.34 + 0.08 * linhas : 0.04 * linhas,
       por(m, cx, cy) {
         const [x0, y0] = [cx - W / 2, cy - H / 2 + 44];
         m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: x0, y: cy - H / 2 + 12, anc: 'e', texto: x.nome, tam: 25, peso: 600, apagado: 0.2 }));
@@ -894,10 +896,13 @@ function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[]): Elenco 
     }
     if (pesos[pesos.length - 1]?.[1] !== n) pesos.push([p, n]);
   });
-  // o primeiro passo com quase todas as ligações: duas listas que vão se juntar ainda são duas
+  // o passo com mais ligações; em listas, o primeiro com quase todas: duas que vão se juntar ainda são duas
   const mais = Math.max(0, ...pesos.map(([, n]) => n));
-  const ref = pesos.find(([, n]) => n >= mais * 0.85)?.[0];
-  if (!ref) return null;
+  const cheio = pesos.findLast(([, n]) => n >= mais)?.[0];
+  if (!cheio) return null;
+  const quemSao = new Set(soltos(cheio));
+  const soListas = [...quemSao].every((id) => ligacoes(cheio, id, quemSao).length < 2);
+  const ref = soListas ? pesos.find(([, n]) => n >= mais * 0.85)![0] : cheio;
   const doRef = new Set(soltos(ref));
   // um vetor que guarda os objetos diz a ordem deles
   const ordem = new Map<number, number>();
@@ -1518,6 +1523,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return new Set(ys).size === ys.length;
   });
 
+  const planos = acharPlanos(passos);
+
   // ----- as peças de um passo -----
   type Montagem = Pick<Estado, 'passo' | 'pecas'>;
   /** As estruturas do passo que ficam grandes, cada uma com as formas que pode ter. */
@@ -1544,6 +1551,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       } else formas = p.montao[String(d.id)]?.entradas ? blocosDePares(d, e, t, estreita) : blocosDeCasas(juntos, e, t, estreita, guardam.has(d.id));
       ms.push({ formas, peso, ids: juntos.map((x) => x.id) });
     }
+    for (const x of planos) {
+      const b = blocoDoPlano(x, p);
+      if (b) ms.push({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.5 });
+    }
     for (const x of letras) if (!naTabela.has(x.nome)) ms.push({ formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
     return ms;
   };
@@ -1562,7 +1573,30 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const juntas = formas.flatMap((o, i) => (emColuna[i] ? [doLado(emPe, o)] : deitados.slice(0, 3).map((v) => emCimaDe(v, o))));
     ms[k] = { formas: juntas, peso: Math.max(ms[k].peso ?? 0, pesoDe(OBJETOS)), ids: ms[k].ids };
   };
-  const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...blocoDeObjetos(e, o, ultimo, soltos), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) }));
+  /** Que fichas existem: os objetos que passaram a ser linha de uma tabela não guardam mais o lugar do cartão. */
+  const faseDe = (p: Passo) => [...fichas.keys()].filter((id) => p.montao[String(id)]).join();
+  const recortes = new Map<string, { x: number; y: number; w: number; h: number }>();
+  if (fichas.size && objetos.length) {
+    const vivos = new Map<string, Set<number>>();
+    for (const p of passos) {
+      const f = faseDe(p);
+      const s = vivos.get(f) ?? vivos.set(f, new Set()).get(f)!;
+      for (const id of soltos(p)) s.add(id);
+    }
+    for (const [f, ids] of vivos)
+      objetos.forEach((o, i) => {
+        const ls = [...ids].flatMap((id) => o.onde.get(id) ?? []);
+        if (!ls.length) return;
+        const [x0, x1] = [o.emPe ? -o.w / 2 : Math.min(...ls.map((l) => l.x - l.w / 2)), Math.max(...ls.map((l) => l.x + l.w / 2))];
+        const [y0, y1] = [Math.max(-o.h / 2, Math.min(...ls.map((l) => l.y - l.h / 2)) - 62), Math.min(o.h / 2, Math.max(...ls.map((l) => l.y + l.h / 2)) + 14)];
+        recortes.set(`${f}/${i}`, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 });
+      });
+  }
+  const noRecorte = (b: Bloco, p: Passo, i: number): Bloco => {
+    const r = recortes.get(`${faseDe(p)}/${i}`);
+    return r ? { ...b, w: Math.max(200, r.w), h: r.h + (b.h - objetos[i].h), por: (m, x, y) => b.por(m, x - r.x, y - r.y) } : b;
+  };
+  const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...noRecorte(blocoDeObjetos(e, o, ultimo, soltos), e.passo, i), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) }));
   /** As caixas e as estruturas recolhidas, cada uma em mais de uma largura. */
   const formasDasCaixas = (cs: CaixaDeVariavel[], p: Passo, escondidas: number): Bloco[] => {
     const e = espacoEm(p);
@@ -1588,12 +1622,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** De cada passo, as estruturas que ficam grandes. As outras viram uma linha com o nome e os valores. */
   const grandes = new Map<number, Set<number>>();
   {
-    // para juntar o que o programa usa, a letra pode ficar um pouco menor; para mostrar o resto, não
-    const [bom, minimo] = estreita ? [0.38, 0.32] : [0.38, 0.3];
     const contas = new Map<string, number>();
     const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
     const letraCom = (p: Passo, ids: number[], quais: Set<number>) => {
-      const chave = `${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${ids.map((id) => `${quais.has(id) ? '+' : ''}${id}`)}/${emLetras(p).map((x) => x.nome)}`;
+      const chave = `${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${fichas.size ? faseDe(p) : ''}/${ids.map((id) => `${quais.has(id) ? '+' : ''}${id}`)}/${emLetras(p).map((x) => x.nome)}`;
       let r = contas.get(chave);
       if (r === undefined) {
         const e = { passo: p, pecas: {} };
@@ -1616,68 +1648,85 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       proximo.set(id, k);
       return xs[k] ?? Infinity;
     };
-    let quais = new Set<number>();
-    let antes = '';
-    const conhecidas = new Set<number>();
-    const doPasso: { ids: number[]; quais: Set<number> }[] = [];
-    passos.forEach((p, i) => {
-      const ids = idsDe(p);
-      const agora = usosEm[i];
-      const chave = ids.join();
-      const faltam = ids.filter((id) => !quais.has(id) && (agora.has(id) || !conhecidas.has(id)));
-      if (chave !== antes || faltam.length) {
-        antes = chave;
-        for (const id of faltam) conhecidas.add(id);
-        let novas = new Set([...quais, ...faltam]);
-        // quando não cabe, sai primeiro a que o programa vai demorar mais para usar de novo
-        for (;;) {
-          const letra = letraCom(p, ids, novas);
-          if (letra >= bom) break;
-          const saem = ids.filter((id) => novas.has(id) && !agora.has(id)).map((id) => [id, proximoUso(id, i)]).sort((a, b) => b[1] - a[1] || pesoDe(a[0]) - pesoDe(b[0]));
-          if (!saem.length) break;
-          // a que ainda vai ser usada só sai quando a letra fica pequena demais
-          if (saem[0][1] < Infinity && letra >= minimo) break;
-          const sem = new Set(novas);
-          sem.delete(saem[0][0]);
-          // tirar uma que não faz diferença só esconde
-          if (saem[0][1] === Infinity && letra >= minimo && letraCom(p, ids, sem) < letra * 1.12) break;
-          novas = sem;
-        }
-        quais = novas;
-      }
-      doPasso.push({ ids, quais });
-    });
-    // o que ficou de fora volta quando cabe no trecho inteiro em que estaria escondido
-    const todas = new Set(doPasso.flatMap((x) => x.ids));
-    for (const id of [...todas].sort((a, b) => pesoDe(b) - pesoDe(a))) {
-      for (let i = 0; i < doPasso.length; ) {
-        const fora = (k: number) => k < doPasso.length && doPasso[k].ids.includes(id) && !doPasso[k].quais.has(id);
-        if (!fora(i)) {
-          i++;
-          continue;
-        }
-        let ate = i;
-        let cabe = true;
-        let ja = '';
-        while (fora(ate)) {
-          const { ids, quais } = doPasso[ate];
-          const chave = `${ids}/${[...quais]}`;
-          if (cabe && chave !== ja) cabe = letraCom(passos[ate], ids, new Set([...quais, id])) >= bom;
-          ja = chave;
-          ate++;
-        }
-        if (cabe) {
-          const mais = new Map<Set<number>, Set<number>>();
-          for (let k = i; k < ate; k++) {
-            const x = doPasso[k];
-            if (!mais.has(x.quais)) mais.set(x.quais, new Set([...x.quais, id]));
-            x.quais = mais.get(x.quais)!;
+    /** O que fica grande em cada passo. Para juntar o que o programa usa, a letra desce até `minimo`; para mostrar o resto, até `bom`. */
+    const escolher = (bom: number, minimo: number) => {
+      let quais = new Set<number>();
+      let antes = '';
+      const conhecidas = new Set<number>();
+      proximo.clear();
+      const doPasso: { ids: number[]; quais: Set<number> }[] = [];
+      passos.forEach((p, i) => {
+        const ids = idsDe(p);
+        const agora = usosEm[i];
+        const chave = ids.join();
+        const faltam = ids.filter((id) => !quais.has(id) && (agora.has(id) || !conhecidas.has(id)));
+        if (chave !== antes || faltam.length) {
+          antes = chave;
+          for (const id of faltam) conhecidas.add(id);
+          let novas = new Set([...quais, ...faltam]);
+          // quando não cabe, sai primeiro a que o programa vai demorar mais para usar de novo
+          for (;;) {
+            const letra = letraCom(p, ids, novas);
+            if (letra >= bom) break;
+            const saem = ids.filter((id) => novas.has(id) && !agora.has(id)).map((id) => [id, proximoUso(id, i)]).sort((a, b) => b[1] - a[1] || pesoDe(a[0]) - pesoDe(b[0]));
+            if (!saem.length) break;
+            // a que ainda vai ser usada só sai quando a letra fica pequena demais
+            if (saem[0][1] < Infinity && letra >= minimo) break;
+            const sem = new Set(novas);
+            sem.delete(saem[0][0]);
+            // tirar uma que não faz diferença só esconde
+            if (saem[0][1] === Infinity && letra >= minimo && letraCom(p, ids, sem) < letra * 1.12) break;
+            novas = sem;
           }
+          quais = novas;
         }
-        i = ate;
+        doPasso.push({ ids, quais });
+      });
+      // o que ficou de fora volta quando cabe no trecho inteiro em que estaria escondido
+      const todas = new Set(doPasso.flatMap((x) => x.ids));
+      for (const id of [...todas].sort((a, b) => pesoDe(b) - pesoDe(a))) {
+        for (let i = 0; i < doPasso.length; ) {
+          const fora = (k: number) => k < doPasso.length && doPasso[k].ids.includes(id) && !doPasso[k].quais.has(id);
+          if (!fora(i)) {
+            i++;
+            continue;
+          }
+          let ate = i;
+          let cabe = true;
+          let ja = '';
+          while (fora(ate)) {
+            const { ids, quais } = doPasso[ate];
+            const chave = `${ids}/${[...quais]}`;
+            if (cabe && chave !== ja) cabe = letraCom(passos[ate], ids, new Set([...quais, id])) >= bom;
+            ja = chave;
+            ate++;
+          }
+          if (cabe) {
+            const mais = new Map<Set<number>, Set<number>>();
+            for (let k = i; k < ate; k++) {
+              const x = doPasso[k];
+              if (!mais.has(x.quais)) mais.set(x.quais, new Set([...x.quais, id]));
+              x.quais = mais.get(x.quais)!;
+            }
+          }
+          i = ate;
+        }
       }
+      let trocas = 0;
+      doPasso.forEach((x, i) => {
+        const antes = doPasso[i - 1];
+        if (antes && antes.quais !== x.quais && x.ids.some((id) => antes.ids.includes(id) && antes.quais.has(id) !== x.quais.has(id))) trocas++;
+      });
+      return { doPasso, trocas };
+    };
+    // uma letra um pouco menor o tempo todo incomoda menos do que estruturas que entram e saem
+    let melhor: ReturnType<typeof escolher> | null = null;
+    for (const [bom, minimo] of estreita ? [[0.38, 0.32], [0.32, 0.28], [0.29, 0.25]] : [[0.38, 0.3], [0.32, 0.27]]) {
+      const e = escolher(bom, minimo);
+      if (!melhor || e.trocas < melhor.trocas * 0.6) melhor = e;
+      if (melhor.trocas < 3) break;
     }
-    doPasso.forEach((x, i) => grandes.set(passos[i].passo, x.quais));
+    melhor!.doPasso.forEach((x, i) => grandes.set(passos[i].passo, x.quais));
   }
 
   const guardados = new WeakMap<Estado, { m: Atores; w: number; h: number }>();
@@ -1764,7 +1813,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const [w, h] = [Math.max(g.w + (estreita ? 36 : 110), estreita ? 400 : 700), Math.max(g.h + alto(e) + 16, estreita ? 520 : 430)];
       const y = -alto(e) / 2;
       const zoom = Math.min(vista.w / w, vista.h / h);
-      const legivel = estreita ? 0.28 : 0.3;
+      const legivel = estreita ? 0.25 : 0.27;
       // sem nada em uso numa cena grande, a câmera mostra o começo dela
       const a = focoDe(e) ?? [...g.m.values()].find((x) => x.forma !== 'aresta' && x.forma !== 'moldura');
       if (zoom >= legivel || !a || e.fim) return { x: 0, y, z: 0, w, h };

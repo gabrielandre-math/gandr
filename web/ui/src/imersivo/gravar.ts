@@ -163,6 +163,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
   const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const letras = letrasDe([codigo, ...Object.values(arquivos || {})]);
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
+  // `(ax, ay)` e `(x, y)`: o mesmo nome com x e com y
+  const planos = [...new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\(\s*([\p{L}\d_]*?)x([\d_]*)\s*,\s*([\p{L}\d_]*?)y([\d_]*)\s*\)\s*(?:=|em)\s*(?:isto\.)?([\p{L}_][\p{L}\d_]*)/giu)].filter(([, a, b, c, d]) => a === c && b === d).map((x) => x[5])))];
   const linhas = linhasDe({ codigo, arquivos });
   const respondidos: number[] = [];
   const daLinha = new Map<string, string[]>();
@@ -198,6 +200,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
           }
           p.letras = letras;
           p.usos = usos;
+          p.planos = planos;
           p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
