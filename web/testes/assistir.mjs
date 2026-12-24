@@ -136,11 +136,21 @@ try {
       const l = d.querySelector('.palco-lista:not([hidden]):not(.fechando)');
       if (!l) return null;
       const r = l.getBoundingClientRect(), b = d.querySelector('.palco-pular').getBoundingClientRect();
-      return { papel: l.getAttribute('role'), itens: [...l.querySelectorAll('[role=menuitemradio]')].map((x) => [x.children[1].textContent, x.getAttribute('aria-checked') === 'true', x.hasAttribute('aria-disabled')]), foco: d.activeElement.children[1]?.textContent, acima: r.bottom <= b.top, dentro: r.top >= 0 && r.left >= 0 && r.right <= j.innerWidth, aberto: d.querySelector('.palco-qual').getAttribute('aria-expanded') };
+      return { papel: l.getAttribute('role'), itens: [...l.querySelectorAll('[role=menuitemradio]')].map((x) => [x.children[1].textContent, x.getAttribute('aria-checked') === 'true', x.hasAttribute('aria-disabled')]), foco: d.activeElement.children[1]?.textContent, acima: r.bottom <= b.top, inteira: l.scrollHeight - l.clientHeight <= 1, dentro: r.top >= 0 && r.left >= 0 && r.right <= j.innerWidth, aberto: d.querySelector('.palco-qual').getAttribute('aria-expanded') };
     }`);
     await clicar('.palco-qual');
+    await esperar(300);
+    await clicar('.palco-item[data-valor="comparação"]');
+    await ate(`(j, d) => !d.querySelector('.palco-lista:not([hidden])')`, 'o clique no item fechar a lista');
+    await esperar(4500);
+    await tecla(' ');
+    const escolheu = await no(`(j, d) => [d.activeElement === d.querySelector('.palco-qual'), j.getComputedStyle(d.activeElement).outlineStyle, d.querySelector('.palco-tocar').dataset.estado]`);
+    confere(escolheu.join() === 'true,none,pausar', 'depois de escolher com o ponteiro, o espaço toca a cena', escolheu);
+    await tecla(' ');
+    await clicar('.palco-qual');
+    await esperar(300);
     const a = await lista();
-    confere(a?.papel === 'menu' && a.acima && a.dentro && a.aberto === 'true' && a.foco === 'Comparação', 'abre para cima, dentro da tela, no item escolhido', a);
+    confere(a?.papel === 'menu' && a.acima && a.inteira && a.dentro && a.aberto === 'true' && a.foco === 'Comparação', 'abre para cima, dentro da tela, no item escolhido', a);
     confere(a?.itens.filter((x) => x[1]).length === 1 && a.itens.some(([n, , d]) => n === 'Chamada' && d) && a.itens.some(([n, , d]) => n === 'Escrita' && !d), 'um item marcado, e o que o programa não tem fica desligado', a?.itens);
     await nav.foto('lista');
     const parado = await tempo();
@@ -162,7 +172,7 @@ try {
     await tecla('e');
     await tecla('Enter');
     await ate(`(j, d) => /escreve/.test(d.querySelector('.palco-fala').textContent)`, 'escolher pula até lá', 10000);
-    confere(await no(`(j, d) => d.querySelector('.palco-proxima').getAttribute('aria-label') === 'Próxima escrita' && d.querySelector('.palco-nomes .vale').textContent === 'Próxima escrita'`), 'o botão passa a dizer o novo salto');
+    confere(await no(`(j, d) => d.querySelector('.palco-proxima').getAttribute('aria-label') === 'Próxima escrita' && d.querySelector('.palco-nomes .e-vale').textContent === 'Próxima escrita'`), 'o botão passa a dizer o novo salto');
   });
 
   await cenario('as velocidades', async () => {
@@ -182,7 +192,7 @@ try {
     // o gesto anda, e o resto do tempo é parada para ler, com o aro do botão contando
     const amostras = [];
     for (let k = 0; k < 40; k++) {
-      amostras.push(await no(`(j, d) => [Number(d.querySelector('.palco-tempo:not(.palco-onde)').value), d.querySelector('.palco-tocar').classList.contains('lendo')]`));
+      amostras.push(await no(`(j, d) => [Number(d.querySelector('.palco-tempo:not(.palco-onde)').value), d.querySelector('.palco-tocar').classList.contains('e-lendo')]`));
       await esperar(180);
     }
     const lendo = amostras.filter(([, l]) => l).length;
@@ -214,7 +224,7 @@ try {
     await esperar(150);
     confere(await no(`(j, d) => d.querySelector('.palco-voltar').getAttribute('aria-disabled') === 'true'`), 'no começo não há para onde voltar');
     await tecla('ArrowRight');
-    confere(await no(`(j, d) => d.querySelector('.palco-avancar').classList.contains('apertado')`), 'o atalho acende o botão');
+    confere(await no(`(j, d) => d.querySelector('.palco-avancar').classList.contains('e-apertado')`), 'o atalho acende o botão');
     await esperar(100);
     await levar(0);
     await esperar(150);
@@ -239,7 +249,7 @@ try {
     await levar(0.1);
     await esperar(200);
     const aqui = await tempo();
-    confere(await no(`(j, d) => { const p = d.querySelector('.palco-controles .palco-marcas path'); return !p.classList.contains('relevo') && p.getAttribute('d').split('M').length > 10; }`), 'poucas marcas são riscos');
+    confere(await no(`(j, d) => { const p = d.querySelector('.palco-controles .palco-marcas path'); return !p.classList.contains('e-relevo') && p.getAttribute('d').split('M').length > 10; }`), 'poucas marcas são riscos');
     await nav.mouse([{ x: 700, y: 300 }, { ...(await em(BARRA, 0.6)), ms: 60 }]);
     await ate(`(j, d) => !!d.querySelector('.palco-previa.a-vista')`, 'a prévia aparecer');
     await esperar(300);
@@ -249,15 +259,15 @@ try {
     await nav.foto('previa');
     await nav.mouse([{ aperta: true }, { ...(await em(BARRA, 0.8)), ms: 250 }]);
     await esperar(200);
-    const arrasta = await no(`(j, d) => { const t = d.querySelector('.palco-tempo:not(.palco-onde)'); return [t.value / t.max, d.querySelector('${BARRA}').classList.contains('arrastando')]; }`);
+    const arrasta = await no(`(j, d) => { const t = d.querySelector('.palco-tempo:not(.palco-onde)'); return [t.value / t.max, d.querySelector('${BARRA}').classList.contains('e-arrastando')]; }`);
     confere(Math.abs(arrasta[0] - 0.8) < 0.03 && arrasta[1], 'arrastar leva a cena junto', arrasta);
     await nav.mouse([{ solta: true }, { x: 700, y: 300 }]);
     await esperar(300);
-    confere(await no(`(j, d) => !d.querySelector('.arrastando, .palco-previa.a-vista')`), 'soltar e sair esconde a prévia');
+    confere(await no(`(j, d) => !d.querySelector('.e-arrastando, .palco-previa.a-vista')`), 'soltar e sair esconde a prévia');
     // muitas marcas viram um relevo, e não um pente
     await abrir(programa('21-goteira-da-noite'));
     await assistir();
-    confere(await no(`(j, d) => d.querySelector('.palco-controles .palco-marcas path').classList.contains('relevo')`), 'muitas marcas viram relevo');
+    confere(await no(`(j, d) => d.querySelector('.palco-controles .palco-marcas path').classList.contains('e-relevo')`), 'muitas marcas viram relevo');
   });
 
   await cenario('a resposta do leia', async () => {
