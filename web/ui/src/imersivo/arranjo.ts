@@ -74,6 +74,9 @@ export interface Vista {
   /** Variáveis que não ganham caixa. */
   semCaixa?: string[];
 }
+/** O que a faixa da conta ocupa além de uma linha. */
+export const aMaisNaFaixa = (e: Estado, estreita: boolean) => ((e.placa?.[estreita ? 1 : 0] ?? 1) - 1) * (estreita ? 46 : 40);
+
 export interface Arranjo {
   cenario: Cenario;
   /** Quanto o fundo desce na tela a cada unidade: mostra a lateral de baixo (ou, negativo, a de cima). */
@@ -144,9 +147,52 @@ function caixaDeVariavel(m: Atores, nome: string, texto: string, x: number, y: n
   m.set(`nome:${nome}`, novo({ forma: 'texto', x, y: y - 64, texto: nome, tam: 24, apagado: 0.4, ...mais }));
 }
 
-function saidaDoPrograma(m: Atores, e: Estado, x: number, y: number, anc: Ator['anc'] = 'c', linhas = 3) {
-  const ls = e.saida.trimEnd().split('\n').filter(Boolean).slice(-linhas);
-  ls.forEach((t, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x, y: y + i * 40, texto: t, tam: 28, anc })));
+/** Uma linha da saída em pedaços de até `n` letras, cortada entre palavras quando dá. O resto entra recuado. */
+function dobrar(l: string, n: number): string[] {
+  if (l.length <= n) return [l];
+  const quebra = l.lastIndexOf(' ', n);
+  const k = quebra > n / 2 ? quebra : n;
+  return [l.slice(0, k).trimEnd(), ...dobrar(`  ${l.slice(k).trimStart()}`, n)];
+}
+
+/**
+ * As linhas da saída que cabem em `larg` por `alto`: a letra diminui um pouco,
+ * a linha comprida continua na de baixo e, se ainda assim faltar lugar, ficam as
+ * últimas inteiras e o título diz de quantas.
+ */
+export function saidaNoEspaco(saida: string, larg: number, alto: number, tam = 28): { linhas: string[]; tam: number; salto: number; titulo: string; larg: number } {
+  const ls = saida.trimEnd().split('\n').filter((l) => l.trim());
+  let melhor = { linhas: [] as string[], tam, salto: 0, titulo: '', larg: 0 };
+  for (const t of [1, 0.9, 0.8, 0.72].map((x) => x * tam)) {
+    const letras = Math.max(8, Math.floor(larg / (t * 0.6)));
+    const cabem = Math.max(1, Math.floor(alto / (t * 1.43)));
+    const linhas: string[] = [];
+    let ditas = 0;
+    let dobrou = false;
+    for (const l of ls.slice().reverse()) {
+      const ps = dobrar(l, letras);
+      if (linhas.length && linhas.length + ps.length > cabem) break;
+      dobrou ||= ps.length > 1;
+      // uma linha só, maior que o lugar todo: vai o começo dela
+      linhas.unshift(...(ps.length > cabem ? [...ps.slice(0, cabem - 1), `${ps[cabem - 1].slice(0, letras - 1)}…`] : ps));
+      ditas++;
+    }
+    const titulo = ditas < ls.length ? `${ditas === 1 ? 'a última linha' : 'as últimas linhas'} da saída, de ${ls.length.toLocaleString('pt-BR')}` : 'a saída do programa';
+    melhor = { linhas, tam: t, salto: t * 1.43, titulo, larg: Math.max(0, ...linhas.map((l) => l.length)) * t * 0.6 };
+    if (ditas === ls.length && !dobrou) break;
+  }
+  return melhor;
+}
+
+/** A saída na cena, a partir de `y` para baixo. No fim do programa ela cresce até `noFim` linhas, para cima quando `sobe`. */
+function saidaDoPrograma(m: Atores, e: Estado, x: number, y: number, larg: number, como: { anc?: Ator['anc']; linhas?: number; noFim?: number; sobe?: boolean } = {}) {
+  const { anc = 'c', linhas = 3, sobe } = como;
+  const s = saidaNoEspaco(e.saida, larg, (e.fim ? (como.noFim ?? linhas) : linhas) * 40.1);
+  const base = sobe ? y + (linhas - s.linhas.length) * s.salto : y;
+  // alinhadas pela esquerda, como no terminal
+  const x0 = anc === 'c' ? x - s.larg / 2 : x;
+  s.linhas.forEach((t, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: x0, y: base + i * s.salto, texto: t, tam: s.tam, anc: 'e' })));
+  if (e.fim && s.linhas.length) m.set('saida', novo({ forma: 'texto', x: x0, y: base - s.salto, texto: s.titulo, tam: 20, mono: false, apagado: 0.45, anc: 'e' }));
 }
 
 function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
@@ -190,8 +236,8 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
         js.forEach((a, k) => m.set(`indice:1:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: -lh / 2 - 90 - f[k] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
       soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(n).x, caixa(n).y));
-      if (estreita) saidaDoPrograma(m, e, -lw / 2, lado.y + 10, 'e');
-      else saidaDoPrograma(m, e, lado.x, 230);
+      if (estreita) saidaDoPrograma(m, e, -lw / 2, lado.y + (e.fim ? 40 : 10), e.fim ? lw : lw - 240, { anc: 'e', noFim: 7 });
+      else saidaDoPrograma(m, e, lado.x, 230, 400, { noFim: 6, sobe: true });
       return m;
     },
     camera: () => (estreita ? { x: -30, y: 70, z: 0, w: lw + 130, h: lh + 390 } : { x: lado.x / 2 - 30, y: -38, z: 0, w: lw + 430, h: lh + 170 }),
@@ -264,10 +310,10 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         j.forEach((a, i) => m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + f[i] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
       // o laço de fora: em que volta está
-      soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + soltas(e).slice(0, k).reduce((s, q) => s + (q.nome.length + 3 + q.valor.texto!.length) * 28 * 0.6 + 34, 0), y: teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
+      soltas(e).forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -(n * passo) / 2 + 10 + soltas(e).slice(0, k).reduce((s, q) => s + (q.nome.length + 3 + q.valor.texto!.length) * 28 * 0.6 + 34, 0), y: e.fim ? -alto - 40 : teto - 34 } : { x: -(n * passo) / 2 - lado + 20, y: -24 - k * 44 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam: 28, apagado: 0.35 })));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
-      if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158);
-      else saidaDoPrograma(m, e, 0, 142 + base, 'c', 1);
+      if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && soltas(e).length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
+      else saidaDoPrograma(m, e, 0, 142 + base, n * passo + 40, { linhas: 1 });
       return m;
     },
     camera(e) {
@@ -281,7 +327,8 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         const cima = Math.max(-teto + (estreita ? 72 : -40), par[0] + par[1] + 100);
         return { x: estreita ? 0 : k * 0.04 + meio, y: (130 + base - cima) / 2, z: 0, w: larga, h: cima + 130 + base };
       }
-      return { x: estreita ? 0 : k * 0.04 + meio, y: (teto + base) / 2 + (estreita ? 50 : 76), z: 0, w: larga, h: base - teto + (estreita ? 270 : 190) };
+      const mais = aMaisNaFaixa(e, estreita);
+      return { x: estreita ? 0 : k * 0.04 + meio, y: (teto + base - mais) / 2 + (estreita ? 50 : 76), z: 0, w: larga, h: base - teto + mais + (estreita ? 270 : 190) };
     },
     ponto(e) {
       const a = gradeDe(e.passo)?.apontados?.find((x) => x.valor >= 0 && x.valor < n);
@@ -474,7 +521,7 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
         m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: ax, y: ay + 52, z: -40, texto: x.nome, tam: 21, apagado: 0.35, camada: 2 }));
       });
       const n = e.saida.trimEnd().split('\n').filter(Boolean).length;
-      if (n && p.quadros.length < 2) saidaDoPrograma(m, e, 0, h / 2 + 34);
+      if (n && p.quadros.length < 2) saidaDoPrograma(m, e, 0, h / 2 + (e.fim ? 64 : 34), Math.max(em(e).w, 420), { noFim: 7 });
       return m;
     },
     camera(e) {
@@ -565,12 +612,15 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
         m.set(`var:${g.nome}`, novo({ forma: 'texto', x: inicio + nome.length * 18, y: gy, z, anc: 'e', texto: valor, tam: 30, peso: 600, camada: 50 }));
       });
       const desce = estreita ? fora.length * 42 : 0;
-      const ls = e.saida.trimEnd().split('\n').filter(Boolean).slice(-2);
-      ls.forEach((t, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: 0, y: y + h / 2 + 74 + desce + i * 44, z, texto: t.length > 30 ? `${t.slice(0, 29)}…` : t, tam: 36, peso: 600, camada: 50 })));
+      const sai = saidaNoEspaco(e.saida, w + 60, e.fim ? 176 : 88, 34);
+      const ls = sai.linhas;
+      const faltam = e.fim && sai.titulo !== 'a saída do programa';
+      if (faltam) m.set('saida', novo({ forma: 'texto', x: 0, y: y + h / 2 + 44 + desce, z, texto: sai.titulo, tam: 20, mono: false, apagado: 0.45, camada: 50 }));
+      ls.forEach((t, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -sai.larg / 2, y: y + h / 2 + 74 + desce + (faltam ? 10 : 0) + i * sai.salto, z, anc: 'e', texto: t, tam: sai.tam, peso: 600, camada: 50 })));
       // no fim, o que cada chamada devolveu
       if (e.fim && e.devolvidos.length) {
         const n = Math.min(8, e.devolvidos.length);
-        const [x, yy] = estreita ? [-w / 2 + 40, y + h / 2 + 136 + desce + (ls.length - 1) * 44] : [w / 2 + 70, y - ((n - 1) / 2) * 50 - 58];
+        const [x, yy] = estreita ? [-w / 2 + 40, y + h / 2 + 140 + desce + (ls.length - 1) * sai.salto] : [w / 2 + 70, y - ((n - 1) / 2) * 50 - 58];
         m.set('devolvidos', novo({ forma: 'texto', x, y: yy, z, anc: 'e', texto: e.devolvidos.length > 8 ? 'O que as últimas 8 chamadas devolveram' : 'O que cada chamada devolveu', mono: false, tam: 24, apagado: 0.35 }));
         e.devolvidos.slice(-8).forEach((t, i, xs) => {
           const dy = estreita ? yy + 48 + i * 40 : y + (i - (xs.length - 1) / 2) * 50;
@@ -582,8 +632,8 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
     camera(e) {
       const n = e.andares.length;
       const { y, z } = solo(n - 1, n);
-      const saidas = e.saida.trimEnd().split('\n').filter(Boolean).slice(-2).length;
-      const baixo = h / 2 + (saidas ? 86 + saidas * 44 : 60);
+      const sai = saidaNoEspaco(e.saida, w + 60, e.fim ? 176 : 88, 34);
+      const baixo = h / 2 + (sai.linhas.length ? 86 + sai.linhas.length * sai.salto : 60);
       let sobe = 0;
       for (let k = 1; k <= Math.min(ANDARES, n - 1); k++) {
         const s = 1150 / (1150 + k * dz);

@@ -1,7 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import { linhasDe, pedaco, type Conta, type Desenho, type Passo, type Peca, type Rastro } from './rastro';
+import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -52,6 +52,44 @@ function completar(passos: any[]): number {
     }
   });
   return valores;
+}
+
+/** `7.207276840888251` vira `7.2073`: a cena mostra até quatro casas, e o número inteiro fica na saída do programa. */
+function arredondar(t: string): string {
+  const n = Number(t);
+  const r = Math.abs(n) >= 0.001 || n === 0 ? n.toFixed(4) : n.toPrecision(2);
+  return /e/.test(r) ? r : r.replace(/0+$/, '').replace(/\.$/, '.0');
+}
+const LONGO = /-?\d+\.\d{5,}(?:e-?\d+)?/g;
+const curtos = (t: string) => (/["`]/.test(t) ? t : t.replace(LONGO, arredondar));
+
+function arredondarReais(p: Passo, feitas: Set<object>) {
+  const um = (v: Valor | undefined) => {
+    if (v?.tipo === 'real' && v.exato === undefined && v.texto!.length > 6) {
+      const curto = v.texto!.replace(LONGO, arredondar);
+      if (curto !== v.texto) [v.exato, v.texto] = [v.texto, curto];
+    }
+  };
+  for (const v of [...p.globais, ...p.quadros.flatMap((q) => q.variaveis)]) um(v.valor);
+  for (const c of Object.values(p.montao)) {
+    // um vetor que não mudou é o mesmo do passo de antes
+    if (feitas.has(c)) continue;
+    feitas.add(c);
+    c.itens?.forEach(um);
+    c.entradas?.forEach((par) => par.forEach(um));
+    if (c.campos) Object.values(c.campos).forEach(um);
+  }
+  for (const d of p.desenhos) for (const x of [d, d.rede]) for (const q of x?.cena?.pecas ?? []) if (q.texto) q.texto = curtos(q.texto);
+  const lido = (o: OperandoLido | undefined) => {
+    if (!o) return;
+    o.valor = curtos(o.valor);
+    if (o.conta) [o.conta.esq, o.conta.dir].forEach(lido);
+  };
+  for (const c of p.contas ?? []) {
+    for (const x of c.partes) [x.valor, x.com] = [curtos(x.valor), x.com && curtos(x.com)];
+    for (const q of c.perguntas ?? []) [q.esq, q.dir, q.vale, ...(q.args ?? [])].forEach(lido);
+    [...(c.calculos ?? []), c.olhado].forEach(lido);
+  }
 }
 
 /** Os nós que uma estrutura da biblioteca guarda por dentro já aparecem no desenho dela. */
@@ -274,10 +312,13 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
         de = j.ate;
       }
       const todos = depois ? [...passos, depois] : passos;
+      if (resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set());
       escolherFormas(todos, doAluno);
       fixarGrafos(todos);
       respondidos.sort((a, b) => a - b);
+      const feitas = new Set<object>();
       for (const p of todos) {
+        arredondarReais(p, feitas);
         cobrirInternos(p, doAluno);
         if (respondidos.length) p.saida = comRespostas(p.saida, respondidos);
       }
