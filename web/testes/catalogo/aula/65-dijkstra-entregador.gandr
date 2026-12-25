@@ -1,0 +1,39 @@
+// ruas de 1 a 6; tempo[i][j] = 0 quando nao ha rua
+const SEM = 9999;
+var tempo = [
+    [0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 7, 9, 0, 0, 14],
+    [0, 7, 0, 10, 15, 0, 0],
+    [0, 9, 10, 0, 11, 0, 2],
+    [0, 0, 15, 11, 0, 6, 0],
+    [0, 0, 0, 0, 6, 0, 9],
+    [0, 14, 0, 2, 0, 9, 0],
+];
+
+funcao maisPerto(minutos: inteiro[], fechado: logico[]): inteiro {
+    var b = 0;
+    para i de 1 ate 6 {
+        se nao fechado[i] e minutos[i] < minutos[b] { b = i; }
+    }
+    retorna b;
+}
+
+funcao entrega(padaria: inteiro): inteiro[] {
+    var minutos = vetor(7, SEM);
+    var fechado = vetor(7, falso);
+    minutos[padaria] = 0;
+    var b = maisPerto(minutos, fechado);
+    enquanto b != 0 {
+        fechado[b] = verdadeiro;
+        para i de 1 ate 6 {
+            se tempo[b][i] > 0 e minutos[b] + tempo[b][i] < minutos[i] {
+                minutos[i] = minutos[b] + tempo[b][i];
+            }
+        }
+        b = maisPerto(minutos, fechado);
+    }
+    retorna minutos;
+}
+
+var r = entrega(1);
+para casa de 1 ate 6 { escreva("casa", casa, "em", r[casa], "min"); }

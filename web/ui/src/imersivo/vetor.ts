@@ -9,6 +9,11 @@ import { cabeNoVetor, CASA, casasAVista, CURTO, divisoes, type EmLetras, emQueCa
 const voltaDaFila = (x0: number, x1: number, yDe: number, yAte: number, topo: number) =>
   novo({ forma: 'aresta', pontos: [[x1, yDe], [x1 + 16, yDe], [x1 + 16, topo], [x0 - 18, topo], [x0 - 18, yAte], [x0 - 3, yAte]], x: x1, y: yDe, w: 2.6, seta: 1, apagado: 0.5, camada: -1 });
 
+/**
+ * Um vetor curto quebrado em duas linhas parece uma matriz: ele fica numa linha
+ * só enquanto a letra continuar de um tamanho que se lê.
+ */
+const cabeNumaLinha = (n: number, w: number, estreita: boolean) => (n <= 8 && w <= (estreita ? 1180 : 3000)) || (n <= CURTO[estreita ? 'telefone' : 'pc'] && w <= (estreita ? 860 : 1700));
 /** A altura de uma casa quando falta lugar. */
 const BAIXA = 50;
 
@@ -58,11 +63,12 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const topoDoTitulo = doLado ? (fina ? 14 : 0) : fina ? 36 : 44;
     const H = topoDoTitulo + linhas * passoY + (linhas - 1) * (doLado ? 12 : junto ? 40 : 0) + (cortada ? 34 : 0);
     return {
+      id: `${linhas}${doLado ? 'l' : ''}${fina ? 'f' : ''}`,
       w: W,
       h: H,
       letra: tam / 30,
       // nomes compridos: quebrar em duas linhas custa menos do que encolher a letra
-      perde: (fina ? 0.03 : 0) + (linhas < 2 ? 0 : pequeno ? (w > 110 ? 0.16 : 0.5) + 0.08 * linhas : 0.04 * linhas),
+      perde: (fina ? 0.03 : 0) + (linhas < 2 ? 0 : naLinha < 2 ? 0.2 : pequeno ? (w > 110 ? 0.16 : 0.5) + 0.08 * linhas : 0.04 * linhas),
       nomes: escritos,
       por(m, x, y) {
         const esq = x - W / 2 + margem + fa;
@@ -114,6 +120,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const [passo, margem] = [alto + (figura ? 2 : VAO), 44 + larguraDe(t.maisNome.get(d.id) ?? 0, 26) + 16];
     const [W, H] = [Math.max(w, larguraDe(letrasDoTitulo, 25)) + margem, 44 + (antes ? 44 : 0) + cabem * passo + (depois ? 44 : 0) + (cortada ? 34 : 0)];
     return {
+      id: 'p',
       w: W,
       h: H,
       letra: tam / 30,
@@ -147,11 +154,14 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
   const daTabela = junto ? undefined : t.dobra.get(ds[0].id);
   if (daTabela && maximo <= cabem && cabem % daTabela === 0) return [forma(daTabela, cabem / daTabela, false), forma(daTabela, cabem / daTabela, false, true)].map((b, i) => ({ ...b, perde: i * 0.03 }));
   if (emPe && !junto) return [deCima(), ...divisoes(cabem).map((n) => forma(n, Math.ceil(cabem / n), false))];
-  return divisoes(cabem).flatMap((n) => {
+  const umaSo = cabeNumaLinha(maximo, (30 / baixa.tam) * maximo * (baixa.w + VAO) + (junto ? larguraDe(letrasDoTitulo, 25) + 34 : 0), estreita);
+  // no telefone, casas largas numa linha só ficam miúdas: uma embaixo da outra, como numa lista, a letra cresce
+  const lista = estreita && !junto && larga > 110 && maximo > 2 && maximo <= 10 ? [{ ...deCima(), perde: 0.12 }] : [];
+  return (umaSo ? [cabem] : divisoes(cabem)).flatMap((n) => {
     const linhas = Math.ceil(cabem / n);
     const normais = junto ? [forma(n, linhas, true), forma(n, linhas, false)] : [forma(n, linhas, false)];
     return [...normais, forma(n, linhas, true, true), forma(n, linhas, false, true)];
-  });
+  }).concat(lista);
 }
 
 /** Um texto que o programa lê letra por letra: uma casa para cada letra. */
@@ -161,10 +171,11 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
   const passoY = 72 + 44 + nomes * 32;
   const cortado = x.letras.length < x.total;
   const [antes, depois] = [t.antes, t.depois].map((q) => (q.has(x.nome) ? 52 : x.circular && !cortado ? 24 : 0));
-  return divisoes(maximo, 4).map((naLinha) => {
+  return (cabeNumaLinha(maximo, maximo * (w + VAO), estreita) ? [maximo] : divisoes(maximo, 4)).map((naLinha) => {
     const linhas = Math.ceil(maximo / naLinha);
     const [W, H] = [naLinha * (w + VAO) - VAO, 44 + linhas * passoY + (cortado ? 30 : 0)];
     return {
+      id: `${linhas}`,
       w: Math.max(W, 180) + antes + depois,
       h: H,
       perde: linhas < 2 ? 0 : maximo <= CURTO[estreita ? 'telefone' : 'pc'] ? 0.34 + 0.08 * linhas : 0.04 * linhas,

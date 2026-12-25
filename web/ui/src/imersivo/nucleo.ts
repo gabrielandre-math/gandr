@@ -86,6 +86,23 @@ export function dobrar(c: CenaDoNucleo, porLinha: number): CenaDoNucleo {
   return { largura, altura: c.altura + (dobras - 1) * alto, pecas };
 }
 
+/** Uma árvore de muitos andares com menos espaço entre um e outro: o tamanho dos nós não muda. */
+export function achatar(c: CenaDoNucleo): CenaDoNucleo | null {
+  const ys = fileirasDeNos(c).fs.map((f) => f.y);
+  if (ys.length < 5) return null;
+  const novos = ys.map((_, i) => ys[0] + ys.slice(1, i + 1).reduce((s, y, k) => s + Math.max(50, (y - ys[k]) * 0.76), 0));
+  const vai = (y: number) => {
+    const i = ys.reduce((m, r, k) => (Math.abs(r - y) < Math.abs(ys[m] - y) ? k : m), 0);
+    // o que está junto do nó anda com ele, e o que está no meio do caminho se aperta
+    if (Math.abs(y - ys[i]) <= 20 || y < ys[0] || y > ys[ys.length - 1]) return novos[i] + y - ys[i];
+    const k = y > ys[i] ? i : i - 1;
+    return novos[k] + 20 + ((y - ys[k] - 20) / Math.max(1, ys[k + 1] - ys[k] - 40)) * (novos[k + 1] - novos[k] - 40);
+  };
+  const sobra = ys[ys.length - 1] - novos[novos.length - 1];
+  if (sobra < 30) return null;
+  return { largura: c.largura, altura: c.altura - sobra, pecas: c.pecas.map((q) => (q.tipo === 'circulo' ? { ...q, cy: vai(q.cy!) } : q.tipo === 'linha' ? { ...q, pontos: q.pontos?.map(([x, y]): [number, number] => [x, vai(y)]) } : q.tipo === 'texto' ? { ...q, y: vai(q.y!) } : { ...q, y: vai(q.y! + (q.altura ?? 0) / 2) - (q.altura ?? 0) / 2 })) };
+}
+
 /** A árvore de um heap sem o vetor que o núcleo desenha embaixo dela. Nada quando a estrutura é outra. */
 export function soArvore(c: CenaDoNucleo): CenaDoNucleo | null {
   const doVetor = (q: Peca) => /^hv[vi]/.test(q.chave ?? '');
@@ -135,24 +152,29 @@ export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolea
   const c = cenasDe(t, p);
   const maior = c.cena.get(d.id) ?? [0, 0];
   const cheia: [number, number] = [Math.max(maior[0], inteira.largura), Math.max(maior[1], inteira.altura)];
-  const formas = [blocoDaCena(d, inteira, cheia, t, g, paresInteiros(d, p), daChamada.get(p))];
+  const formas: Bloco[] = [blocoDaCena(d, inteira, cheia, t, g, paresInteiros(d, p), daChamada.get(p))];
   // uma árvore que também mostra o vetor em que ela mora: quando falta lugar, fica só a árvore
   const so = soArvore(d.cena!);
   const lugarSo = c.soArvore.get(d.id);
   // vazio, o heap não tem árvore, mas guarda o mesmo lugar
-  if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, g, paresInteiros(d, p), daChamada.get(p)), perde: 0.12 });
+  if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, g, paresInteiros(d, p), daChamada.get(p)), id: 'so', perde: 0.12 });
+  // andares demais: eles se aproximam, para os nós não encolherem
+  const lugarBaixo = c.achatada.get(d.id);
+  if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira) ?? inteira, lugarBaixo, t, g, paresInteiros(d, p), daChamada.get(p)), id: 'achatada', perde: 0.05 });
   // uma árvore larga demais para a tela em pé: os filhos embaixo do pai, recuados
   const recuada = c.recuada.get(d.id);
   // com um filho sozinho o lado dele se perde: só quando de outro jeito a letra não se leria
   const seguro = !!recuada && recuada.contra < recuada.vezes * 0.4;
-  const lista = recuada && (seguro ? cheia[0] > 420 : cheia[0] > 620) ? deLado(d) : null;
-  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p)), perde: seguro ? 0.2 : 0.6 });
-  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, g, null, daChamada.get(p)), perde: 0.05 * (i + 1) }));
+  // vale a maior largura do programa inteiro: a árvore não pode ter esta forma só em uma parte dele
+  const larga = recuada ? Math.max(...t.fases.map((f) => f.cena.get(d.id)?.[0] ?? 0)) : 0;
+  const lista = recuada && larga > (seguro ? 420 : 620) ? deLado(d) : null;
+  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p)), id: 'recuada', perde: seguro ? 0.2 : 0.6 });
+  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, g, null, daChamada.get(p)), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
-  const menores = (b: Bloco) => (b.w > (estreita ? 560 : 1200) || b.h > (estreita ? 800 : 560) ? [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), k })) : []);
+  const menores = (b: Bloco) => [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), id: `${b.id ?? 0}/${k}`, k }));
   const lugarVirado = c.virados.get(d.id);
   const virado = lugarVirado ? (estreita ? (d.forma === 'árvore' ? (arvoresEmPe(d) ?? inteira) : grafoEmPe(d)) : (emDuasColunas(d) ?? inteira)) : null;
-  const outro = virado ? blocoDaCena(d, virado, lugarVirado!, t, g, null, daChamada.get(p)) : null;
+  const outro = virado ? { ...blocoDaCena(d, virado, lugarVirado!, t, g, null, daChamada.get(p)), id: 'virado' } : null;
   return [...formas, ...(outro ? [outro] : []), ...menores(formas[0]), ...(outro ? menores(outro) : [])];
 }
 

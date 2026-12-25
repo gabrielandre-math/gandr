@@ -1,0 +1,32 @@
+classe Node {
+    data: caractere;
+    next: Node? = nulo;
+    construtor(data: caractere) { isto.data = data; }
+}
+
+funcao build(word: texto, i: inteiro): Node? {
+    se i == tamanho(word) { retorna nulo; }
+    var node = novo Node(word[i]);
+    node.next = build(word, i + 1);
+    retorna node;
+}
+
+funcao reverse(node: Node): Node {
+    se var rest = node.next {
+        var head = reverse(rest);
+        rest.next = node;
+        node.next = nulo;
+        retorna head;
+    }
+    retorna node;
+}
+
+funcao spell(node: Node?): texto {
+    se node != nulo { retorna texto(node.data) + spell(node.next); }
+    retorna "";
+}
+
+var head = build("ROMA", 0)!;
+escreva(spell(head));
+head = reverse(head);
+escreva(spell(head));

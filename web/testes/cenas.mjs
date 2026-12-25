@@ -1481,6 +1481,90 @@ para cada f em formas { escreva(f.nome); }
   confere(['Roda', 'Placa'].every((n) => escritos.some((t) => t === n)), `vetor de objetos (${onde}): a classe de cada um`, escritos);
 }
 
+// cada estrutura e cada variável tem um lugar só, do começo ao fim, e um vetor curto fica numa linha
+{
+  const codigo = `funcao maiorAte(notas: inteiro[], fim: inteiro): inteiro {
+    var alto = notas[0];
+    para q em 1..fim { se notas[q] > alto { alto = notas[q]; } }
+    retorna alto;
+}
+var notas = [31, 8, 45, 12, 60, 27, 19, 50];
+var nomes = ["Lia", "Beto", "Nara", "Ciro", "Duda", "Edu", "Gil", "Hana"];
+var recordes: inteiro[] = [];
+var soma = 0;
+para vez de 2 ate 8 passo 2 {
+    var r = maiorAte(notas, vez);
+    recordes.adicionar(r);
+    soma += r;
+    escreva(nomes[vez - 1], soma);
+}
+`;
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const lugares = new Map();
+    for (const c of cenas.filter((x) => !x.ev.para.fim)) for (const [k, a] of c.atores) if (/^(peca|var):/.test(k)) lugares.set(k, new Set([...(lugares.get(k) ?? []), `${Math.round(a.x)},${Math.round(a.y)}`]));
+    const andam = [...lugares].filter(([, s]) => s.size > 1);
+    confere(!andam.length, `lugar fixo (${onde}): casas e caixas não andam pela cena`, andam.map(([k, s]) => [k, ...s]).slice(0, 5));
+    const vetores = new Map();
+    for (const [k, a] of cenas.at(-3).atores) if (k.startsWith('peca:')) vetores.set(k.split(':')[1], [...(vetores.get(k.split(':')[1]) ?? []), a]);
+    // no telefone, casas largas podem vir numa lista, uma embaixo da outra
+    confere(vetores.size === 3 && [...vetores.values()].every((xs) => ['x', 'y'].some((e) => new Set(xs.map((a) => Math.round(a[e]))).size === 1)), `lugar fixo (${onde}): vetor de oito casas não quebra em duas linhas`, [...vetores].map(([k, xs]) => [k, ...xs.map((a) => `${Math.round(a.x)},${Math.round(a.y)}`)]));
+  }
+}
+
+// uma grade feita de textos do mesmo tamanho fica em pé, com as letras alinhadas
+for (const { onde, cenas } of await cenasDe(`var chave = "LUAR";
+var segredo = "TENDADOSNOVEFRIO";
+var faixas: texto[] = [];
+para p em 0..4 { faixas.adicionar(segredo.fatiar(p * 4, p * 4 + 4)); }
+para c em 0..4 {
+    var coluna = "";
+    para cada f em faixas { coluna += texto(f[c]); }
+    escreva(chave[c], coluna);
+}
+`)) {
+  const casas = [...cenas.at(-3).atores].filter(([k, a]) => k.startsWith('peca:') && a.texto.length === 4).map(([, a]) => a);
+  confere(casas.length === 4 && new Set(casas.map((a) => Math.round(a.x))).size === 1 && !casas.some((a) => a.texto.includes('"')), `grade de textos (${onde}): uma linha embaixo da outra`, casas.map((a) => [a.texto, a.x, a.y]));
+}
+
+// uma medida só não liga dois pontos no plano
+for (const { onde, cenas } of await cenasDe(`var px = [1, 4, 9, 6];
+var py = [2, 7, 3, 8];
+var melhor = 0;
+para u em 0..4 { para w em 0..4 {
+    var vao = px[u] - px[w];
+    se vao > melhor e py[u] > 2 { melhor = vao; }
+} }
+escreva(melhor);
+`)) confere(!cenas.some((c) => [...c.atores.keys()].some((k) => /^plano:.*:par:/.test(k))), `plano (${onde}): sem reta entre dois pontos que a conta não liga`);
+
+// a saída aparece como no terminal: a linha em branco conta, e a tabulação alinha as colunas
+for (const { onde, cenas } of await cenasDe(`escreva("cha\\t3");
+escreva();
+escreva("biscoito\\t5");
+`)) {
+  const ls = [...cenas.at(-1).atores].filter(([k]) => k.startsWith('saida:')).map(([, a]) => a.texto);
+  confere(ls.length === 3 && ls[1] === '' && ls[0] === 'cha     3' && ls[2] === 'biscoito        5', `saída (${onde}): linha em branco e tabulação`, ls);
+}
+
+// nas barras, a bolinha vai para o nome que mudou
+for (const { onde, cenas, arranjo } of await cenasDe(`var alturas = [52, 17, 38, 24];
+var a = 0;
+var b = 3;
+enquanto a < b {
+    se alturas[a] > alturas[b] { a += 1; } senao { b -= 1; }
+}
+escreva(alturas[a]);
+`)) {
+  const errada = cenas.find((c) => {
+    const nome = /^(\S+) era \d/.exec(c.ev.frase.join(''))?.[1];
+    const q = nome && [...c.atores].find(([k]) => k.startsWith('indice:') && k.endsWith(`:${nome}`))?.[1];
+    if (!q) return false;
+    const onde = arranjo.ponto(c.ev.para);
+    return Math.hypot(onde.x - q.x, onde.y - q.y) > 60;
+  });
+  confere(!errada, `barras (${onde}): a bolinha fica do lado do nome que mudou`, errada?.ev.frase);
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');

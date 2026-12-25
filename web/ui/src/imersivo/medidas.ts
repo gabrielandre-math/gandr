@@ -7,7 +7,7 @@ import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor
 import { letrasDe } from './casas';
 import { emCasa, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
-import { dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
+import { achatar, dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
 
 export const CASA = 78;
 export const VAO = 7;
@@ -59,7 +59,7 @@ export interface Tamanhos {
   comColecao: Set<number>;
   /** As variáveis que já apontaram para uma linha e para uma coluna de cada tabela. */
   eixos: Map<number, [Set<string>, Set<string>]>;
-  /** Os vetores de textos do mesmo tamanho que formam um desenho, com uma linha embaixo da outra (`#..#`), e quantas letras cada linha tem. */
+  /** Os vetores de textos do mesmo tamanho que formam um quadro, com uma linha embaixo da outra (`#..#`), e quantas letras cada linha tem. */
   figuras: Map<number, number>;
   /** As estruturas que têm um desenho do núcleo em algum passo. */
   desenhadas: Set<number>;
@@ -103,6 +103,8 @@ export interface Cenas {
   dobradas: Map<number, { porLinha: number; w: number; h: number }[]>;
   /** O tamanho da árvore de um heap sem o vetor dele embaixo. */
   soArvore: Map<number, [number, number]>;
+  /** O tamanho da árvore de muitos andares com eles mais juntos. */
+  achatada: Map<number, [number, number]>;
   /** As árvores que podem virar uma lista recuada, e o maior que ela fica assim. */
   recuada: Map<number, { w: number; h: number; vezes: number; contra: number }>;
   /** Os grafos deitados que também podem ficar em pé, no telefone, e as listas que cabem duas por linha, no computador: o tamanho assim. */
@@ -121,7 +123,8 @@ export const emQueCasa = (k: number, naLinha: number, total: number): [number, n
 /** O tamanho de cada casa de um vetor. */
 export function medidaDaCasa(t: Tamanhos, id: number, estreita: boolean) {
   const maximo = t.itens.get(id) || 1;
-  return tamanhoDaCasa(t.letras.get(id) || 1, estreita ? 60 : maximo > 12 ? 64 : CASA, 26);
+  // com poucas casas, um texto comprido cabe inteiro
+  return tamanhoDaCasa(t.letras.get(id) || 1, estreita ? 60 : maximo > 12 ? 64 : CASA, 26, maximo < 5 ? 460 : undefined);
 }
 /** Em quantas casas por linha `n` casas podem ser divididas: numa linha só, em duas, em três... */
 export const divisoes = (n: number, linhas = 6) => [...new Set(Array.from({ length: Math.min(linhas, Math.ceil(n / 2)) || 1 }, (_, i) => Math.ceil(Math.max(1, n) / (i + 1))))];
@@ -369,7 +372,7 @@ function emFases(passos: Passo[], estreita: boolean): Passo[][] {
 
 /** O tamanho dos desenhos do núcleo nos passos de uma fase. */
 function medirCenas(passos: Passo[], estreita: boolean): Cenas {
-  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), recuada: new Map(), virados: new Map() };
+  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), recuada: new Map(), virados: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
   const vistos = new Set<unknown>();
@@ -398,6 +401,8 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
       }
       const colunas = estreita ? arvoresEmPe(d) : emDuasColunas(d);
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
+      const baixa = d.forma === 'árvore' ? achatar(agora) : null;
+      if (baixa) t.achatada.set(d.id, [Math.max(t.achatada.get(d.id)?.[0] ?? 0, baixa.largura), Math.max(t.achatada.get(d.id)?.[1] ?? 0, baixa.altura)]);
       const so = soArvore(d.cena);
       if (so) t.soArvore.set(d.id, [Math.max(t.soArvore.get(d.id)?.[0] ?? 0, so.largura), Math.max(t.soArvore.get(d.id)?.[1] ?? 0, so.altura)]);
       // o que é sempre uma fila, com no máximo um ou outro nó solto, pode dobrar
@@ -426,20 +431,33 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
   return t;
 }
 
-/** Quantas letras tem cada linha, quando os textos têm todos o mesmo tamanho e são feitos de poucos sinais; 0 quando não. */
-function figuraDe(xs: Valor[], antes?: number): number {
-  const ts = xs.map((x) => (x.tipo === 'texto' ? (x.texto ?? '').replace(/^"([\s\S]*)"$/, '$1') : ''));
-  const n = ts[0].length;
-  if (n < 4 || (antes !== undefined && antes !== n) || ts.some((t) => t.length !== n)) return 0;
-  const sinais = new Set(ts.join(''));
+/** De cada vetor de textos: se ele continua podendo ser um quadro, com uma linha embaixo da outra, e os tamanhos que as linhas já tiveram. */
+type Quadro = { serve: boolean; tamanhos: Set<number>; quase: boolean; sinais: boolean };
+/**
+ * Textos todos do mesmo tamanho são as linhas de um quadro: um desenho feito de
+ * poucos sinais (`#..#`), ou a grade de uma cifra. Um quadro em que o programa
+ * cola uma letra em cada linha passa por momentos com uma linha maior do que as
+ * outras; palavras soltas quase do mesmo tamanho não são isso.
+ */
+function verQuadro(q: Quadro, xs: Valor[]) {
+  const ts = xs.map((x) => (x.tipo === 'texto' ? (x.texto ?? '').replace(/^"([\s\S]*)"$/, '$1') : null));
+  if (ts.some((x) => x === null)) return void (q.serve = false);
+  const ns = ts.map((x) => x!.length);
+  const [a, b] = [Math.min(...ns), Math.max(...ns)];
+  if (b - a > 1) return void (q.serve = false);
+  if (a !== b) q.quase = true;
+  else if (ts.length > 2 || q.tamanhos.size) q.tamanhos.add(a);
   // palavras têm letras variadas; um desenho repete meia dúzia de sinais
-  return sinais.size <= 8 && [...sinais].some((c) => !/[\p{L}\d]/u.test(c)) ? n : 0;
+  const sinais = new Set(ts.join(''));
+  q.sinais &&= sinais.size <= 8 && [...sinais].some((c) => !/[\p{L}\d]/u.test(c));
 }
+const ehQuadro = (q: Quadro, itens: number) => q.serve && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
+  const quadros = new Map<number, Quadro>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
       const [n, c] = t.textos.get(x.nome) ?? [0, 0];
@@ -485,13 +503,17 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         if (o.entradas && xs.some((x) => ehRef(x) && p.montao[String(x.ref)]?.itens)) t.comColecao.add(d.id);
         if (pelaClasse(xs, p)) t.pelaClasse.add(d.id);
         const escrita = escritaDe(p, t.pelaClasse.has(d.id));
-        if (d.forma === 'vetor' && o.itens?.length) t.figuras.set(d.id, t.figuras.get(d.id) === 0 ? 0 : figuraDe(o.itens, t.figuras.get(d.id)));
+        if (d.forma === 'vetor' && o.itens?.length) {
+          const q = quadros.get(d.id) ?? { serve: true, tamanhos: new Set(), quase: false, sinais: true };
+          quadros.set(d.id, q);
+          if (q.serve) verQuadro(q, o.itens);
+        }
         for (const x of xs.slice(0, 300)) maior(t.letras, d.id, escrita(x).length);
         for (const e of (o.entradas || []).slice(0, 300)) maior(t.chaves, d.id, resumo(e[0], p.montao).length);
       }
     }
   }
-  for (const [id, n] of [...t.figuras]) if (!n || (t.itens.get(id) ?? 0) < 3) t.figuras.delete(id);
+  for (const [id, q] of quadros) if ((t.itens.get(id) ?? 0) > 2 && ehQuadro(q, t.itens.get(id)!)) t.figuras.set(id, Math.max(...q.tamanhos) + (q.quase ? 1 : 0));
   // com o tamanho das casas decidido, quantas fileiras de nomes cabem embaixo delas
   const quantas = (xs: { nome: string; valor: number }[], passoX: number) => 1 + Math.max(-1, ...fileirasEm(xs, 1e6, passoX));
   for (const p of passos) {

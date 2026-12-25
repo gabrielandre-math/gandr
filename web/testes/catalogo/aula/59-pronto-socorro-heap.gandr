@@ -1,0 +1,46 @@
+// menor numero = mais urgente; os dois vetores andam juntos
+var urgencia: inteiro[] = [];
+var paciente: texto[] = [];
+
+funcao trocaDeLugar(i: inteiro, j: inteiro) {
+    urgencia[i], urgencia[j] = urgencia[j], urgencia[i];
+    paciente[i], paciente[j] = paciente[j], paciente[i];
+}
+
+funcao chega(nome: texto, nivel: inteiro) {
+    urgencia.adicionar(nivel);
+    paciente.adicionar(nome);
+    var i = tamanho(urgencia) - 1;
+    enquanto i > 0 e urgencia[(i - 1) / 2] > urgencia[i] {
+        trocaDeLugar(i, (i - 1) / 2);
+        i = (i - 1) / 2;
+    }
+}
+
+funcao chama(): texto {
+    trocaDeLugar(0, tamanho(urgencia) - 1);
+    urgencia.removerUltimo();
+    var nome = paciente.removerUltimo();
+    desce(0);
+    retorna nome;
+}
+
+funcao desce(i: inteiro) {
+    var m = i;
+    para cada f em [2 * i + 1, 2 * i + 2] {
+        se f < tamanho(urgencia) e urgencia[f] < urgencia[m] { m = f; }
+    }
+    se m != i {
+        trocaDeLugar(i, m);
+        desce(m);
+    }
+}
+
+chega("Tito", 4);
+chega("Vera", 2);
+chega("Wando", 5);
+chega("Yara", 1);
+escreva(chama());
+chega("Ziraldo", 3);
+chega("Alba", 1);
+enquanto nao urgencia.vazio() { escreva(chama()); }

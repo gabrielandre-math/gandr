@@ -1,0 +1,16 @@
+var frase = "Universidade do Estado do Rio";
+var placar = {"a": 0, "e": 0, "i": 0, "o": 0, "u": 0};
+var consoantes = 0;
+para cada ch em frase.minusculo() {
+    var s = texto(ch);
+    se s == " " { continua; }
+    se s em placar {
+        placar[s] += 1;
+    } senao {
+        consoantes += 1;
+    }
+}
+para cada (letra, vezes) em placar {
+    escreva(letra, "#".repetir(vezes), vezes);
+}
+escreva("consoantes:", consoantes);

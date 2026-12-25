@@ -1,0 +1,30 @@
+const CAP = 6;
+funcao confere(expr: texto): texto {
+    var pilha = vetor(CAP, ` `);
+    var topo = -1;
+    para i em 0..tamanho(expr) {
+        var c = expr[i];
+        escolha c {
+            caso `(`, `[`, `{`: {
+                se topo == CAP - 1 { retorna "pilha cheia"; }
+                topo++;
+                pilha[topo] = c;
+            }
+            caso `)`, `]`, `}`: {
+                se topo < 0 { retorna "fecha sem abrir em " + texto(i); }
+                var abriu = pilha[topo];
+                topo--;
+                var par = texto(abriu) + texto(c);
+                se par != "()" e par != "[]" e par != "{}" {
+                    retorna "nao combina: " + par;
+                }
+            }
+            padrao: {}
+        }
+    }
+    retorna se topo == -1 { "certo" } senao { "faltou fechar " + texto(topo + 1) };
+}
+
+para cada x em ["{a[i] + (b)}", "(a + b]", "((x)", "y)"] {
+    escreva(x, "=>", confere(x));
+}

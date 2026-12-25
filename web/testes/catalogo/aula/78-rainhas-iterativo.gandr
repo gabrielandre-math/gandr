@@ -1,0 +1,27 @@
+// sem recursao: linha sobe quando da certo e desce quando acaba a coluna
+const N = 4;
+var col = vetor(N, -1);
+var linha = 0;
+var recuos = 0;
+
+funcao briga(l: inteiro, c: inteiro): logico {
+    para k em 0..l {
+        se col[k] == c ou absoluto(col[k] - c) == l - k { retorna verdadeiro; }
+    }
+    retorna falso;
+}
+
+enquanto linha >= 0 e linha < N {
+    var c = col[linha] + 1;
+    enquanto c < N e briga(linha, c) { c += 1; }
+    se c < N {
+        col[linha] = c;
+        linha += 1;
+    } senao {
+        col[linha] = -1;
+        linha -= 1;
+        recuos += 1;
+    }
+}
+escreva(col, "recuos:", recuos);
+para l em 0..N { escreva(". ".repetir(col[l]) + "R " + ". ".repetir(N - 1 - col[l])); }
