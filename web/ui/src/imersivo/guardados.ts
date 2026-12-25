@@ -63,7 +63,8 @@ export function acharGuardados(passos: Passo[], soltos: (p: Passo) => number[], 
         gs.set(id, g);
         g.ids.add(id);
         doDono.set(k, g);
-        if (g.dono !== dono || g.campo !== campo || fora.has(id) || d?.cena || d?.circular || (d && d.forma === 'matriz') || p.internos?.has(id)) naoServe.add(onde);
+        // a função que para e continua só tem cartão enquanto espera: o vetor dela tem o bloco dele o tempo todo
+        if (/\(\)$/.test(o!.classe ?? '') || g.dono !== dono || g.campo !== campo || fora.has(id) || d?.cena || d?.circular || (d && d.forma === 'matriz') || p.internos?.has(id)) naoServe.add(onde);
         if (d) {
           // com um nome só dela, é uma estrutura do programa que o objeto também guarda
           const t = vezes.get(id) ?? [0, 0];

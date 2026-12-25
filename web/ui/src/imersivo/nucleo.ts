@@ -415,7 +415,10 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
   const jaDita = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
   const enxuta = d.forma === 'grafo' && jaDita === undefined ? comLegenda(inteira) : null;
   const c = enxuta?.cena ?? inteira;
-  const legenda = jaDita ?? enxuta?.legenda;
+  const doNo = jaDita ?? enxuta?.legenda;
+  const campos = passo.montao[String(d.id)]?.campos;
+  const seus = d.notas?.flatMap((n) => (campos?.[n] && campos[n].tipo !== 'nulo' && (campos[n].texto ?? '').length < 16 ? [`${n} ${campos[n].texto}`] : [])).join(', ');
+  const legenda = seus === undefined ? doNo : [doNo, seus].filter(Boolean).join('   ');
   // a legenda dos nós tem uma linha só dela, embaixo do nome
   const alto = legenda !== undefined ? 60 : 34;
   const [w, h] = [lw * K, lh * K];
@@ -439,7 +442,7 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
       if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + alto) / 2 + 12, 'c');
       else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + alto) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
       const nome = m.get(`bloco:${d.id}`);
-      if (legenda && nome && lados.length) nota(m, `legenda:${d.id}`, legenda, nome.x, nome.y + 27, nome.anc);
+      if (legenda && nome && (lados.length || seus)) nota(m, `legenda:${d.id}`, legenda, nome.x, nome.y + 27, nome.anc);
       // o caminho que a linha fez pela estrutura
       const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
       // que variáveis estão neste vértice

@@ -1,0 +1,28 @@
+// de quantos jeitos da para cortar a palavra so em pedacos palindromos
+var jeitos = 0;
+
+funcao pal(s: texto): logico {
+    para i em 0..(tamanho(s) / 2) {
+        se s[i] != s[tamanho(s) - 1 - i] { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+funcao corta(resto: texto, feito: texto[]) {
+    se resto == "" {
+        jeitos += 1;
+        escreva(feito.juntar(" | "));
+        retorna;
+    }
+    para t de 1 ate tamanho(resto) {
+        var pedaco = resto.fatiar(0, t);
+        se pal(pedaco) {
+            feito.adicionar(pedaco);
+            corta(resto.fatiar(t, tamanho(resto)), feito);
+            feito.removerUltimo();
+        }
+    }
+}
+
+corta("arara", []);
+escreva("total", jeitos);

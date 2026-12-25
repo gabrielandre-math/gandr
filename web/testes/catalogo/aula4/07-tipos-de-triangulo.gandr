@@ -1,0 +1,32 @@
+var lados = [(3, 4, 5), (7, 7, 7), (1, 2, 8), (5, 5, 8), (6, 9, 7)];
+var naoForma = 0;
+para cada t em lados {
+    var (a, b, c) = t;
+    // poe o maior em a
+    se b > a {
+        var aux = a;
+        a = b;
+        b = aux;
+    }
+    se c > a {
+        var aux = a;
+        a = c;
+        c = aux;
+    }
+    var tipo1 = "";
+    var tipo2 = "";
+    se a >= b + c {
+        naoForma += 1;
+        escreva(t, "nao forma triangulo");
+        continua;
+    }
+    se a == b e b == c { tipo1 = "equilatero"; }
+    senao se a == b ou b == c ou a == c { tipo1 = "isosceles"; }
+    senao { tipo1 = "escaleno"; }
+
+    se a * a == b * b + c * c { tipo2 = "retangulo"; }
+    se a * a > b * b + c * c { tipo2 = "obtusangulo"; }
+    se a * a < b * b + c * c { tipo2 = "acutangulo"; }
+    escreva(t, tipo1, "e", tipo2);
+}
+escreva("nao formam:", naoForma);

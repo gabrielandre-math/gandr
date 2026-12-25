@@ -209,7 +209,9 @@ function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null 
   // uma função que anda por objetos já tem o desenho deles
   if (dela.some((c) => c.comObjeto || (c.pai && c.pai.funcao !== funcao && todasAcima(c).some((x) => x.funcao === funcao)))) return null;
   const nomes = [...(dela[0]?.recebeu.keys() ?? [])];
-  const variam = nomes.filter((n) => new Set(dela.map((c) => c.recebeu.get(n))).size > 1);
+  // o texto que o programa passa inteiro de uma chamada para a outra é o mesmo na árvore toda: não diz qual é qual
+  const mudam = nomes.filter((n) => dela.some((c) => c.pai?.funcao === funcao && c.pai.recebeu.get(n) !== c.recebeu.get(n)));
+  const variam = mudam.length ? mudam : nomes.filter((n) => new Set(dela.map((c) => c.recebeu.get(n))).size > 1);
   const cabe = (ns: string[]) => ns.length > 0 && dela.every((c) => ns.map((n) => c.recebeu.get(n) ?? '').join(', ').length <= 9);
   // dividir e juntar: cada chamada fica com um vetor só dela, e mostra o pedaço que recebeu e depois o que devolveu
   const pedaco = variam.length ? undefined : [...(dela[0]?.vetores.keys() ?? [])].find((n) => dela.every((c) => c.vetores.has(n)) && new Set(dela.map((c) => c.vetores.get(n)!.ref)).size === dela.length);

@@ -1,0 +1,55 @@
+// reorganiza o trem: primeiro os vagoes das posicoes impares, depois os das pares
+classe Vagao {
+    publico carga: texto;
+    publico engate: Vagao?;
+
+    construtor(carga: texto) {
+        isto.carga = carga;
+        isto.engate = nulo;
+    }
+}
+
+classe Trem {
+    privado locomotiva: Vagao? = nulo;
+    privado fim: Vagao? = nulo;
+
+    engatar(carga: texto) {
+        var v = novo Vagao(carga);
+        se isto.fim == nulo {
+            isto.locomotiva = v;
+        } senao {
+            isto.fim!.engate = v;
+        }
+        isto.fim = v;
+    }
+
+    separar() {
+        se isto.locomotiva == nulo { retorna; }
+        var impar = isto.locomotiva!;
+        var par = impar.engate;
+        var inicioPar = par;
+        enquanto par != nulo e par!.engate != nulo {
+            impar.engate = par!.engate;
+            impar = impar.engate!;
+            par!.engate = impar.engate;
+            par = impar.engate;
+        }
+        impar.engate = inicioPar;
+    }
+
+    paraTexto(): texto {
+        var s = "trem:";
+        var v = isto.locomotiva;
+        enquanto var w = v {
+            s += " [" + w.carga + "]";
+            v = w.engate;
+        }
+        retorna s;
+    }
+}
+
+var t = novo Trem();
+para cada c em ["soja", "milho", "ferro", "areia", "trigo", "cal", "ouro"] { t.engatar(c); }
+escreva(t);
+t.separar();
+escreva(t);

@@ -1,0 +1,53 @@
+classe Grafo {
+    n: inteiro;
+    m: logico[][];
+
+    construtor(n: inteiro) {
+        isto.n = n;
+        isto.m = vetor(n, vetor(n, falso));
+    }
+
+    liga(a: inteiro, b: inteiro) {
+        isto.m[a][b] = verdadeiro;
+        isto.m[b][a] = verdadeiro;
+    }
+
+    grau(v: inteiro): inteiro {
+        var g = 0;
+        para i em 0..isto.n { se isto.m[v][i] { g += 1; } }
+        retorna g;
+    }
+
+    complemento(): Grafo {
+        var c = novo Grafo(isto.n);
+        para i em 0..isto.n {
+            para j em i + 1..isto.n {
+                se nao isto.m[i][j] { c.liga(i, j); }
+            }
+        }
+        retorna c;
+    }
+
+    regular(): logico {
+        var g = isto.grau(0);
+        para i em 1..isto.n { se isto.grau(i) != g { retorna falso; } }
+        retorna verdadeiro;
+    }
+
+    imprime(titulo: texto) {
+        escreva(titulo);
+        para i em 0..isto.n {
+            var viz = [j para cada j em 0..isto.n se isto.m[i][j]];
+            escreva(" ", i, ":", viz.juntar(" "));
+        }
+        escreva("  regular?", isto.regular());
+    }
+}
+
+var g = novo Grafo(5);
+para i em 0..5 { g.liga(i, (i + 1) % 5); }
+g.imprime("ciclo de 5");
+var k = g.complemento();
+k.imprime("complemento");
+k.liga(0, 1);
+k.imprime("complemento com mais uma");

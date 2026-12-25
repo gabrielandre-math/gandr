@@ -1,0 +1,22 @@
+// cada bote leva no maximo duas pessoas e 100 kg
+var pesos = [70, 50, 80, 30, 45, 62, 25];
+const LIM = 100;
+pesos.ordenar();
+var leve = 0;
+var pesado = tamanho(pesos) - 1;
+var botes: texto[] = [];
+enquanto leve <= pesado {
+    se leve == pesado {
+        botes.adicionar(texto(pesos[leve]));
+        sustar;
+    }
+    se pesos[leve] + pesos[pesado] <= LIM {
+        botes.adicionar(texto(pesos[leve]) + "+" + texto(pesos[pesado]));
+        leve = leve + 1;
+    } senao {
+        botes.adicionar(texto(pesos[pesado]));
+    }
+    pesado = pesado - 1;
+}
+para i em 0..tamanho(botes) { escreva("bote", i + 1, "->", botes[i]); }
+escreva("minimo de botes:", tamanho(botes));

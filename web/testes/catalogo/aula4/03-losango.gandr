@@ -1,0 +1,24 @@
+const N = 4;
+var linha = 1;
+enquanto linha <= 2 * N - 1 {
+    var qtd: inteiro;
+    se linha <= N {
+        qtd = 2 * linha - 1;
+    } senao {
+        qtd = 2 * (2 * N - linha) - 1;
+    }
+    var brancos = (2 * N - 1 - qtd) / 2;
+    var s = "";
+    var c = 0;
+    enquanto c < brancos {
+        s += ".";
+        c += 1;
+    }
+    c = 0;
+    enquanto c < qtd {
+        s += "*";
+        c += 1;
+    }
+    escreva(s);
+    linha += 1;
+}

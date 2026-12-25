@@ -1,0 +1,18 @@
+// quantos caminhos do canto de cima ate o de baixo so indo p/ direita e p/ baixo
+var mapa = [
+    "..#.",
+    "....",
+    ".#..",
+    "....",
+];
+
+funcao anda(l: inteiro, c: inteiro): inteiro {
+    se l > 3 ou c > 3 { retorna 0; }
+    se mapa[l][c] == `#` { retorna 0; }
+    se l == 3 e c == 3 { retorna 1; }
+    var baixo = anda(l + 1, c);
+    var direita = anda(l, c + 1);
+    retorna baixo + direita;
+}
+
+escreva("caminhos:", anda(0, 0));

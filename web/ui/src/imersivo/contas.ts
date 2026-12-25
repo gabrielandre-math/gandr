@@ -8,6 +8,8 @@ import type { Conta, OperandoLido, PerguntaLida } from './rastro';
 export interface Linha {
   /** `e` ou `ou`, quando ela continua a linha de cima. */
   junta?: string;
+  /** A comparação com um `nao` na frente: `nao 18 % 2 == 1`. A resposta já é a do todo. */
+  nega?: boolean;
   esq?: Operando;
   op?: string;
   dir?: Operando;
@@ -210,7 +212,7 @@ export const ultimasQueCabem = (xs: string[], letras = 110) => {
 function pergunta(q: PerguntaLida, de: De): { antes: Feita; linha: Linha; frase: string; sim: boolean; nega: boolean } {
   const antes: Feita = { linhas: [], frases: [] };
   const doTodo = q.sim !== !!q.nega;
-  const nao = q.nega ? 'nao ' : '';
+  const [nao, naoDiz] = q.nega ? ['nao ', 'não '] : ['', ''];
   const nada = { antes, sim: doTodo, nega: !!q.nega };
   const fecho = (sim: boolean) => ({ junta: q.junta, fecho: sim ? 'Sim' : 'Não', bom: sim });
   if (q.op) {
@@ -230,16 +232,16 @@ function pergunta(q: PerguntaLida, de: De): { antes: Feita; linha: Linha; frase:
         antes.frases.push(...f.frases);
         (o === esq ? a : b).nome = o.valor;
       }
-    const linha: Linha = { ...fecho(q.sim), esq: a, op: q.op, dir: b };
+    const linha: Linha = { ...fecho(doTodo), ...(q.nega && { nega: true }), esq: a, op: q.op, dir: b };
     const nulo = dir.valor === 'nulo' || esq.valor === 'nulo';
     let frase: string;
     if (nulo && (dir.texto === 'nulo' || esq.texto === 'nulo') && /^[!=]=$/.test(q.op)) {
       const quem = dir.texto === 'nulo' ? esq : dir;
       [linha.esq, linha.dir] = [{ ...(quem === esq ? a : b), valor: cortar(quem.texto, LETRAS) }, { valor: 'nulo', nome: 'nulo', de: null }];
-      frase = q.op === '==' ? `${semSinal(quem.texto)} é nulo?` : `${semSinal(quem.texto)} é diferente de nulo?`;
-    } else if (resto) frase = `${mostrar(resto.esq)} dividido por ${mostrar(resto.dir)} deixa resto ${q.op === '==' ? '' : `${EM_PALAVRAS[q.op].replace(/^é /, '')} `}${b.valor}?`;
-    else if (/^(verdadeiro|falso)$/.test(dir.texto) && q.op === '==') frase = `${semSinal(esq.com ?? esq.texto)} é ${dir.texto}?`;
-    else frase = `${a.valor} ${EM_PALAVRAS[q.op]} ${b.valor}?`;
+      frase = q.op === '==' ? `${semSinal(quem.texto)} ${naoDiz}é nulo?` : `${semSinal(quem.texto)} ${naoDiz}é diferente de nulo?`;
+    } else if (resto) frase = `${mostrar(resto.esq)} dividido por ${mostrar(resto.dir)} ${naoDiz}deixa resto ${q.op === '==' ? '' : `${EM_PALAVRAS[q.op].replace(/^é /, '')} `}${b.valor}?`;
+    else if (/^(verdadeiro|falso)$/.test(dir.texto) && q.op === '==') frase = `${semSinal(esq.com ?? esq.texto)} ${naoDiz}é ${dir.texto}?`;
+    else frase = `${a.valor} ${naoDiz}${EM_PALAVRAS[q.op]} ${b.valor}?`;
     return { ...nada, linha, frase };
   }
   if (q.vale) {

@@ -1,0 +1,13 @@
+// quantos jeitos de achar a senha dentro da frase, sem mudar a ordem das letras
+funcao jeitos(frase: texto, i: inteiro, senha: texto, j: inteiro): inteiro {
+    se j == tamanho(senha) { retorna 1; }
+    se i == tamanho(frase) { retorna 0; }
+    var pula = jeitos(frase, i + 1, senha, j);
+    se frase[i] != senha[j] { retorna pula; }
+    var usa = jeitos(frase, i + 1, senha, j + 1);
+    retorna pula + usa;
+}
+
+para cada (f, s) em [("abab", "ab"), ("ovo", "o")] {
+    escreva(f, s, jeitos(f, 0, s, 0));
+}
