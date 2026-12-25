@@ -5,6 +5,8 @@
 import { alcance, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
 import { soltosDe } from './cartoes';
 import { arranjoGeral } from './geral';
+import { emEscala } from './planta';
+import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, variaveisEmEspera } from './medidas';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 
@@ -659,6 +661,13 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
     for (const g of p.globais) if (!ehRef(g.valor) && antes.globais.some((a) => a.nome === g.nome && a.valor.texto !== g.valor.texto)) contam.add(g.nome);
   });
   const [w, h] = estreita ? [520, 190] : [660, 190];
+  // a recursão que se divide mostra do lado o desenho de todas as chamadas; numa tela em pé ele só tem lugar no fim
+  const recursao = arvoreDeChamadas(passos);
+  const [mw, mh] = estreita ? [w, 420] : [780, 480];
+  const k0 = recursao ? Math.min(1.1, mw / recursao.w, mh / recursao.h) : 0;
+  const vale = k0 >= (estreita ? 0.6 : 0.58) ? recursao : undefined;
+  const chamadasDe = (e: Estado) => (vale && (!estreita || e.fim) ? blocoDasChamadas(vale, e) : null);
+  const aoLado = vale && !estreita ? vale.w * k0 + 70 : 0;
   // o andar que espera fica baixo: a chamada de um lado, a conta do outro
   const [hb, passoY, dz] = [104, 122, estreita ? 150 : 170];
   const solo = (d: number, n: number) => ({ y: d === n - 1 ? d * passoY + (d ? h / 2 - hb / 2 + 18 : 0) : d * passoY, z: -d * dz });
@@ -701,7 +710,13 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
       if (faltam) m.set('saida', novo({ forma: 'texto', x: 0, y: y + h / 2 + 44 + desce, z, texto: sai.titulo, tam: 20, mono: false, apagado: 0.45, camada: 50 }));
       ls.forEach((t, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -sai.larg / 2, y: y + h / 2 + 74 + desce + (faltam ? 10 : 0) + i * sai.salto, z, anc: 'e', texto: t, tam: sai.tam, peso: 600, camada: 50 })));
       // no fim, o que cada chamada devolveu
-      if (e.fim && e.devolvidos.length) {
+      const chamadas = chamadasDe(e);
+      if (chamadas) {
+        const n: Atores = new Map();
+        emEscala(chamadas, k0).por(n, estreita ? 0 : w / 2 + aoLado / 2 + 24, estreita ? y + h / 2 + 120 + desce + ls.length * sai.salto + (vale!.h * k0) / 2 : y - 20);
+        for (const [k, a] of n) m.set(k, { ...a, z: a.z + z, pontos: a.pontos, camada: a.camada + 50 });
+      }
+      if (e.fim && e.devolvidos.length && !chamadas) {
         const n = Math.min(8, e.devolvidos.length);
         const [x, yy] = estreita ? [-w / 2 + 40, y + h / 2 + 140 + desce + (ls.length - 1) * sai.salto] : [w / 2 + 70, y - ((n - 1) / 2) * 50 - 58];
         m.set('devolvidos', novo({ forma: 'texto', x, y: yy, z, anc: 'e', texto: e.devolvidos.length > 8 ? 'O que as últimas 8 chamadas devolveram' : 'O que cada chamada devolveu', mono: false, tam: 24, apagado: 0.35 }));
@@ -723,9 +738,10 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
         const acima = y - solo(n - 1 - k, n).y;
         sobe = Math.min(sobe, (baixo - (acima + hb / 2 + (k === ANDARES && n - 1 > ANDARES ? 84 : 26)) * s) / (1 + s));
       }
-      const lista = e.fim && !estreita && e.devolvidos.length > 0;
-      const mais = e.fim && estreita ? Math.min(8, e.devolvidos.length) * 40 + 84 : 0;
-      return { x: lista ? (e.devolvidos.length > 8 ? 270 : 190) : 0, y: y + sobe + mais / 2, z, w: w + (estreita ? 40 : 160) + (lista ? (e.devolvidos.length > 8 ? 570 : 420) : 0), h: 2 * (baixo - sobe) + mais };
+      const desenho = !!chamadasDe(e);
+      const lista = e.fim && !estreita && e.devolvidos.length > 0 && !desenho;
+      const mais = e.fim && estreita ? (desenho ? vale!.h * k0 + 50 : Math.min(8, e.devolvidos.length) * 40 + 84) : 0;
+      return { x: lista ? (e.devolvidos.length > 8 ? 270 : 190) : aoLado / 2, y: y + sobe + mais / 2, z, w: w + (estreita ? 40 : 160) + aoLado + (lista ? (e.devolvidos.length > 8 ? 570 : 420) : 0), h: 2 * (baixo - sobe) + mais };
     },
     ponto(e) {
       const { y, z } = solo(e.andares.length - 1, e.andares.length);

@@ -16,6 +16,7 @@ import { acharGuardados } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
 import { acharRetas, blocoDaReta } from './reta';
+import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
@@ -295,6 +296,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
 
   let ordemDaCena: 'altas' | 'dada' = 'dada';
+  /** Quem já tem um desenho por onde a recursão anda não precisa de outro. */
+  let recursao = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.forma === 'árvore' || d.forma === 'grafo' || d.forma === 'lista')) ? undefined : arvoreDeChamadas(passos);
+  const formasDasChamadas = (b: Bloco): Montavel => ({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
   /** De cada passo, as estruturas que ficam grandes. As outras viram uma linha com o nome e os valores. */
   const grandes = new Map<number, Set<number>>();
   {
@@ -437,6 +441,18 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (ms.length > 2) sobra += n * (plantaDe(ms, 'altas').nota - plantaDe(ms, 'dada').nota);
     }
     ordemDaCena = sobra > 0 ? 'altas' : 'dada';
+    // as chamadas de uma recursão que se divide só entram quando a letra do resto continua boa ou quase não muda
+    if (recursao) {
+      const lugar = formasDasChamadas({ w: recursao.w, h: recursao.h, letra: 0.8, por() {} });
+      const dentro = passos.flatMap((p, i) => (p.quadros.length > 1 ? [i] : []));
+      const xs = dentro.filter((_, k) => k % Math.ceil(dentro.length / 10) === 0);
+      const cabe = xs.filter((i) => {
+        const ms = montadas(passos[i], melhor!.doPasso[i].quais);
+        const com = plantaDe([...ms, lugar], ordemDaCena).menor;
+        return com >= (estreita ? 0.42 : 0.5) || com >= Math.max(plantaDe(ms, ordemDaCena).menor * 0.85, estreita ? 0.33 : 0.36);
+      });
+      if (!xs.length || cabe.length < xs.length) recursao = undefined;
+    }
   }
 
   const prontos = new WeakMap<Estado, { m: Atores; w: number; h: number }>();
@@ -497,6 +513,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (recolhidas.length) ms.push({ formas: formasDasRecolhidas(recolhidas), peso: 0.4 });
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length).filter((f) => f.w);
     if (dasCaixas.length) ms.push({ formas: dasCaixas, peso: 0.6 });
+    const chamadas = recursao && blocoDasChamadas(recursao, e);
+    if (chamadas) ms.push(formasDasChamadas(chamadas));
     const planta = plantaDe(ms, ordemDaCena, true);
     const melhor = { W: planta.w, H: planta.h };
     const m: Atores = new Map();
