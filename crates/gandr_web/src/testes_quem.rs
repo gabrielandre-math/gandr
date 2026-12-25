@@ -222,3 +222,26 @@ escreva(lista[i]);
     assert_eq!(apontam(fora, "lista", 4), ["i=1 longe"]);
     assert_eq!(apontam(fora, "lista", 7), ["i=1"]);
 }
+
+#[test]
+fn a_mesma_execucao_da_sempre_os_mesmos_ponteiros() {
+    // os limites passam por três contas antes de voltar para eles mesmos
+    let codigo = "funcao acha(v, x, a, b) {
+    se a > b { retorna -1; }
+    var passo_dado = (b - a) / 3;
+    var p = a + passo_dado;
+    var q = b - passo_dado;
+    se v[p] == x { retorna p; }
+    se v[q] == x { retorna q; }
+    se x < v[p] { retorna acha(v, x, a, p - 1); }
+    se x > v[q] { retorna acha(v, x, q + 1, b); }
+    retorna acha(v, x, p + 1, q - 1);
+}
+var alturas = [2, 5, 8, 11, 14, 17, 20, 23];
+escreva(acha(alturas, 14, 0, tamanho(alturas) - 1));
+";
+    for _ in 0..12 {
+        let em = apontam(codigo, "v", 2);
+        assert!(em[0].contains("a=0") && em[0].contains("b=7"), "{em:?}");
+    }
+}
