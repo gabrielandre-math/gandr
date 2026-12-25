@@ -1,0 +1,30 @@
+funcao bissexto(ano: inteiro): logico {
+    retorna ano % 4 == 0 e (ano % 100 != 0 ou ano % 400 == 0);
+}
+
+var ano = 2028;
+var mes = 2;
+var diasMes = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+se bissexto(ano) {
+    diasMes[1] = 29;
+}
+// 1/1/2024 foi segunda (1)
+var semana = 1;
+para a em 2024..ano {
+    semana += se bissexto(a) { 366 } senao { 365 };
+}
+para m em 0..mes - 1 {
+    semana += diasMes[m];
+}
+semana = semana % 7;
+escreva(" D  S  T  Q  Q  S  S");
+var linha = "   ".repetir(semana);
+para d de 1 ate diasMes[mes - 1] {
+    linha += "{:>2} ".formatar(d);
+    semana += 1;
+    se semana == 7 ou d == diasMes[mes - 1] {
+        escreva(linha.apararFim());
+        linha = "";
+        semana = 0;
+    }
+}

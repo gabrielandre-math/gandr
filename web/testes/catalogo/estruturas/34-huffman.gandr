@@ -1,0 +1,74 @@
+// codigos menores para as letras que aparecem mais
+classe Peso {
+    letra: texto;
+    freq: inteiro;
+    zero: Peso? = nulo;
+    um: Peso? = nulo;
+
+    construtor(letra: texto, freq: inteiro) {
+        isto.letra = letra;
+        isto.freq = freq;
+    }
+}
+
+funcao tirarMenor(lista: Peso[]): Peso {
+    var m = 0;
+    para i em 1..tamanho(lista) {
+        se lista[i].freq < lista[m].freq {
+            m = i;
+        }
+    }
+    retorna lista.remover(m);
+}
+
+var tabela: dicionario<texto, texto> = {};
+
+funcao darCodigos(p: Peso, codigo: texto) {
+    se p.zero == nulo {
+        tabela[p.letra] = codigo;
+    } senao {
+        darCodigos(p.zero!, codigo + "0");
+        darCodigos(p.um!, codigo + "1");
+    }
+}
+
+var mensagem = "abacaxada";
+var conta: dicionario<texto, inteiro> = {};
+para cada c em mensagem {
+    conta[texto(c)] = conta.obter(texto(c), 0) + 1;
+}
+escreva(conta);
+
+var floresta: Peso[] = [];
+para cada (letra, vezes) em conta {
+    floresta.adicionar(novo Peso(letra, vezes));
+}
+enquanto tamanho(floresta) > 1 {
+    var a = tirarMenor(floresta);
+    var b = tirarMenor(floresta);
+    var junto = novo Peso(a.letra + b.letra, a.freq + b.freq);
+    junto.zero = a;
+    junto.um = b;
+    floresta.adicionar(junto);
+    escreva("juntou", a.letra, "e", b.letra, "peso", junto.freq);
+}
+
+darCodigos(floresta[0], "");
+escreva(tabela);
+var bits = "";
+para cada c em mensagem {
+    bits += tabela[texto(c)];
+}
+escreva(bits, "->", tamanho(bits), "bits em vez de", tamanho(mensagem) * 8);
+
+// volta para o texto andando na arvore
+var lido = "";
+var pos = floresta[0];
+para cada bit em bits {
+    pos = se bit == `0` { pos.zero! } senao { pos.um! };
+    se pos.zero == nulo {
+        lido += pos.letra;
+        pos = floresta[0];
+    }
+}
+escreva("de volta:", lido);

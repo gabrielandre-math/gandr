@@ -1,0 +1,53 @@
+// heap minimo num vetor, com subir e descer
+var h: inteiro[] = [];
+
+funcao subir(pos: inteiro) {
+    var i = pos;
+    enquanto i > 0 {
+        var pai = (i - 1) / 2;
+        se h[pai] <= h[i] {
+            sustar;
+        }
+        h[pai], h[i] = h[i], h[pai];
+        i = pai;
+    }
+}
+
+funcao descer(pos: inteiro) {
+    var i = pos;
+    var n = tamanho(h);
+    enquanto 2 * i + 1 < n {
+        var menorFilho = 2 * i + 1;
+        se menorFilho + 1 < n e h[menorFilho + 1] < h[menorFilho] {
+            menorFilho += 1;
+        }
+        se h[i] <= h[menorFilho] {
+            sustar;
+        }
+        h[i], h[menorFilho] = h[menorFilho], h[i];
+        i = menorFilho;
+    }
+}
+
+funcao poe(x: inteiro) {
+    h.adicionar(x);
+    subir(tamanho(h) - 1);
+}
+
+funcao tiraMenor(): inteiro {
+    var menor = h[0];
+    var ultimo = h.removerUltimo();
+    se tamanho(h) > 0 {
+        h[0] = ultimo;
+        descer(0);
+    }
+    retorna menor;
+}
+
+para cada x em [15, 9, 21, 4, 12, 7, 2] {
+    poe(x);
+    escreva("pos", x, "->", h);
+}
+para vez de 1 ate 3 {
+    escreva("saiu", tiraMenor(), "->", h);
+}

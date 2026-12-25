@@ -3,6 +3,7 @@
 // leem o estado (estado.ts) e chamam as funções daqui.
 import { ehTelefone, semTeclado } from './telefone';
 import type { Relato } from './relato';
+import type { Fonte } from './imersivo/gravar';
 import { invoke } from '@tauri-apps/api/core';
 import type { EditorState } from '@codemirror/state';
 import { toast } from 'sonner';
@@ -1616,13 +1617,13 @@ function limparMemoria() {
 }
 
 /** Roda o programa gravando cada passo. Nada quando ele não compila ou a gravação para. */
-async function gravarPassos(): Promise<{ total: number; saida: string; erro: any; truncado: boolean } | null> {
+async function gravarPassos(entrada = ler().entrada, semente?: number): Promise<{ total: number; saida: string; erro: any; truncado: boolean } | null> {
   salvarAgora();
   const p = atual();
   definirRodando(true, 'Gravando os passos...');
   definir({ avisoRastro: '' });
   try {
-    const r = await execucao.chamar('viagemGravar', GP().paraVm(p), ler().entrada, 0);
+    const r = await execucao.chamar('viagemGravar', GP().paraVm(p), entrada, 0, semente);
     if (!r.compilou) {
       mostrarAba('Saida');
       definirSaida([]);
@@ -1664,7 +1665,7 @@ export async function passoAPasso() {
 }
 
 /** O arquivo com o modo imersivo só baixa quando alguém vai usar. */
-export const prepararAssistir = () => void import('./imersivo/abrir').catch(() => {});
+export const prepararAssistir = () => void Promise.all([import('./imersivo/abrir'), import('./explicar/abrir')]).catch(() => {});
 
 /** Grava a execução e mostra o algoritmo acontecendo, em tela cheia. */
 export async function assistir() {
@@ -1672,22 +1673,36 @@ export async function assistir() {
   const p = atual();
   // o botão apaga enquanto grava, e o foco sai dele
   const voltarPara = document.activeElement as HTMLElement | null;
-  const baixar = import('./imersivo/abrir').catch(() => null);
-  const r = await gravarPassos();
+  const baixar = Promise.all([import('./imersivo/abrir'), import('./explicar/abrir')]).then(([a, b]) => ({ ...a, ...b })).catch(() => null);
+  const semente = Math.floor(Math.random() * 2 ** 52);
+  const r = await gravarPassos(ler().entrada, semente);
   if (!r?.total) return;
   const m = await baixar;
   if (!m) return aviso('Não consegui baixar o modo de assistir. Confira a internet e tente de novo.');
-  const { id, gravados } = ler().rastro!;
   const arquivos = Object.fromEntries(p.arquivos.map((a) => [a.nome, a.texto]));
+  const fonte = (g: typeof r, entrada: string): Fonte =>
+    m.fonteDe((de, quantos) => execucao.chamar('viagemCenas', de, quantos), g, arquivos[p.principal] ?? '', arquivos, async (linha) => {
+      // roda de novo com mais uma resposta e a mesma sorte: até o `leia`, é a mesma execução
+      const mais = `${entrada && !entrada.endsWith('\n') ? `${entrada}\n` : entrada}${linha}\n`;
+      const g = await gravarPassos(mais, semente);
+      if (!g) return null;
+      id = ler().rastro!.id;
+      return fonte(g, mais);
+    });
+  let id = ler().rastro!.id;
+  // na prova, e quando o professor não deixa, a cena abre sem o painel de explicar
+  const explicar = ler().iaProva || ler().exercicio?.ia === 'nada' ? undefined : m.explicar(contextoDoExercicio);
   definir({ assistindo: true });
-  m.abrirPalco(document.body, p.nome, m.fonteDe((de, quantos) => execucao.chamar('viagemCenas', de, quantos), r, arquivos[p.principal] ?? '', arquivos), {
+  m.abrirPalco(document.body, p.nome, fonte(r, ler().entrada), {
     tema: ler().tema,
     menosMovimento: ler().preferencias.reduzirAnimacoes,
+    explicar,
     origens: (linha, arquivo) => (!arquivo || arquivo === atual().ativo ? ed.lugaresDosValores(linha) : []),
     aoSair: ({ passo, fim }) => {
       definir({ assistindo: false });
       // o editor fica na linha em que a cena parou
-      if (ler().rastro?.id === id) irParaPasso(fim ? gravados : passo);
+      const r = ler().rastro;
+      if (r?.id === id) irParaPasso(fim ? r.gravados : passo);
       voltarPara?.focus?.({ preventScroll: true });
     },
   });
@@ -2029,8 +2044,7 @@ export async function formatar() {
       return;
     }
     if (r.codigo === texto) return aviso('O código já está formatado.');
-    const pos = ed.editor()?.state.selection.main.head ?? 0;
-    ed.substituirTexto(r.codigo, pos);
+    ed.aplicarFormato(r.codigo);
     ed.focar();
     aviso('Código formatado.');
   } catch (e) {

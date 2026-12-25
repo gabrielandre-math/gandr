@@ -1,0 +1,47 @@
+classe Carta {
+    n: inteiro;
+    prox: Carta?;
+    construtor(n: inteiro, prox: Carta?) {
+        isto.n = n;
+        isto.prox = prox;
+    }
+}
+
+funcao cortarNoMeio(c: Carta): Carta? {
+    var lento = c;
+    var rapido = c.prox;
+    enquanto rapido != nulo e rapido!.prox != nulo {
+        lento = lento.prox!;
+        rapido = rapido!.prox!.prox;
+    }
+    var metade = lento.prox;
+    lento.prox = nulo;
+    retorna metade;
+}
+
+funcao fundir(a: Carta?, b: Carta?): Carta? {
+    se a == nulo { retorna b; }
+    se b == nulo { retorna a; }
+    se a!.n <= b!.n {
+        a!.prox = fundir(a!.prox, b);
+        retorna a;
+    }
+    b!.prox = fundir(a, b!.prox);
+    retorna b;
+}
+
+funcao ordenarLista(c: Carta?): Carta? {
+    se c == nulo ou c!.prox == nulo { retorna c; }
+    var outra = cortarNoMeio(c!);
+    retorna fundir(ordenarLista(c), ordenarLista(outra));
+}
+
+funcao mostra(c: Carta?): texto {
+    retorna se c == nulo { "fim" } senao { texto(c!.n) + " -> " + mostra(c!.prox) };
+}
+
+var mao: Carta? = nulo;
+para cada x em [4, 8, 1, 7, 3, 5] { mao = novo Carta(x, mao); }
+escreva(mostra(mao));
+mao = ordenarLista(mao);
+escreva(mostra(mao));

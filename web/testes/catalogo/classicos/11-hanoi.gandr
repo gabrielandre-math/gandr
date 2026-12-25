@@ -1,0 +1,24 @@
+var origem: inteiro[] = [];
+var auxiliar: inteiro[] = [];
+var destino: inteiro[] = [];
+var movimentos = 0;
+
+funcao mover(qtd: inteiro, de: inteiro[], para1: inteiro[], usando: inteiro[]) {
+    se qtd > 0 {
+        mover(qtd - 1, de, usando, para1);
+        var disco = de.removerUltimo();
+        para1.adicionar(disco);
+        movimentos += 1;
+        escreva("mov", movimentos, "disco", disco, "->", origem, auxiliar, destino);
+        mover(qtd - 1, usando, para1, de);
+    }
+}
+
+var discos = 3;
+enquanto discos >= 1 {
+    origem.adicionar(discos);
+    discos -= 1;
+}
+
+mover(3, origem, destino, auxiliar);
+escreva("terminou com", movimentos, "movimentos");

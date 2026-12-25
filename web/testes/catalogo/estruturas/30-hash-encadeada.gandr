@@ -1,0 +1,67 @@
+classe Item {
+    chave: texto;
+    valor: inteiro;
+    prox: Item?;
+
+    construtor(chave: texto, valor: inteiro, prox: Item?) {
+        isto.chave = chave;
+        isto.valor = valor;
+        isto.prox = prox;
+    }
+}
+
+const M = 5;
+var baldes: (Item?)[] = vetor(M, nulo);
+
+// mistura o codigo das letras para achar o balde
+funcao espalhar(chave: texto): inteiro {
+    var h = 0;
+    para cada c em chave {
+        h = (h * 3 + c.codigo()) % M;
+    }
+    retorna h;
+}
+
+funcao guarda(chave: texto, valor: inteiro) {
+    var b = espalhar(chave);
+    var it = baldes[b];
+    enquanto it != nulo {
+        se it!.chave == chave {
+            it!.valor = valor;
+            retorna;
+        }
+        it = it!.prox;
+    }
+    baldes[b] = novo Item(chave, valor, baldes[b]);
+}
+
+funcao pega(chave: texto): inteiro {
+    var it = baldes[espalhar(chave)];
+    enquanto it != nulo {
+        se it!.chave == chave {
+            retorna it!.valor;
+        }
+        it = it!.prox;
+    }
+    retorna -1;
+}
+
+guarda("uva", 7);
+guarda("kiwi", 3);
+guarda("pera", 9);
+guarda("figo", 4);
+guarda("caju", 6);
+guarda("uva", 12);
+
+para b em 0..M {
+    var linha = texto(b) + ":";
+    var it = baldes[b];
+    enquanto it != nulo {
+        linha += " " + it!.chave + "=" + texto(it!.valor);
+        it = it!.prox;
+    }
+    escreva(linha);
+}
+escreva("uva custa", pega("uva"));
+escreva("pera custa", pega("pera"));
+escreva("manga custa", pega("manga"));

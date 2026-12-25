@@ -1,0 +1,41 @@
+var pai = [i para cada i em 0..6];
+var altura = vetor(6, 1);
+var feito: (inteiro, inteiro)[] = [];
+
+funcao chefe(x: inteiro): inteiro {
+    var a = x;
+    enquanto pai[a] != a { a = pai[a]; }
+    retorna a;
+}
+
+funcao unir(x: inteiro, y: inteiro) {
+    var a = chefe(x);
+    var b = chefe(y);
+    se a == b {
+        feito.adicionar((-1, 0));
+        retorna;
+    }
+    se altura[a] < altura[b] { a, b = b, a; }
+    feito.adicionar((b, altura[a]));
+    pai[b] = a;
+    se altura[a] == altura[b] { altura[a] += 1; }
+}
+
+funcao desfazer() {
+    var (filho, h) = feito.removerUltimo();
+    se filho == -1 { retorna; }
+    altura[pai[filho]] = h;
+    pai[filho] = filho;
+}
+
+unir(0, 1);
+unir(2, 3);
+unir(1, 3);
+unir(4, 0);
+escreva("pai:", pai, "0 e 4 juntos?", chefe(0) == chefe(4));
+desfazer();
+escreva("pai:", pai, "0 e 4 juntos?", chefe(0) == chefe(4));
+desfazer();
+escreva("pai:", pai, "1 e 2 juntos?", chefe(1) == chefe(2));
+unir(5, 1);
+escreva("pai:", pai, "altura:", altura);

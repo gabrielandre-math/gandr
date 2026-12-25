@@ -1,0 +1,38 @@
+// em cada rodada, todo grupo escolhe a sua ligacao mais barata
+var ligacoes = [(0, 1, 7), (0, 3, 4), (1, 2, 11), (1, 3, 9), (2, 4, 5), (3, 4, 15), (3, 5, 6), (4, 5, 8)];
+var grupo = [0, 1, 2, 3, 4, 5];
+var quantos = 6;
+var custo = 0;
+
+enquanto quantos > 1 {
+    var barata = vetor(6, -1);
+    para i em 0..tamanho(ligacoes) {
+        var (a, b, p) = ligacoes[i];
+        se grupo[a] != grupo[b] {
+            para cada g em [grupo[a], grupo[b]] {
+                se barata[g] == -1 ou p < ligacoes[barata[g]].2 {
+                    barata[g] = i;
+                }
+            }
+        }
+    }
+    para g em 0..6 {
+        se barata[g] >= 0 {
+            var (a, b, p) = ligacoes[barata[g]];
+            se grupo[a] != grupo[b] {
+                var velho = grupo[b];
+                var fica = grupo[a];
+                para x em 0..6 {
+                    se grupo[x] == velho {
+                        grupo[x] = fica;
+                    }
+                }
+                quantos -= 1;
+                custo += p;
+                escreva("junta", a, b, "por", p);
+            }
+        }
+    }
+    escreva("grupos:", grupo);
+}
+escreva("custo:", custo);

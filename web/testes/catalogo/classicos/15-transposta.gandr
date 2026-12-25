@@ -1,0 +1,21 @@
+// transposta de matriz quadrada sem criar outra matriz
+var mat = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]];
+
+funcao mostra(m: inteiro[][]) {
+    para i em 0..tamanho(m) {
+        var linha = "";
+        para j em 0..tamanho(m[i]) {
+            linha += texto(m[i][j]) + "\t";
+        }
+        escreva(linha.aparar());
+    }
+}
+
+para i em 0..tamanho(mat) {
+    para (var j = i + 1; j < tamanho(mat); j++) {
+        var guarda = mat[i][j];
+        mat[i][j] = mat[j][i];
+        mat[j][i] = guarda;
+    }
+}
+mostra(mat);

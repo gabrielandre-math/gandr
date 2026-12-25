@@ -1,0 +1,9 @@
+funcao pagina(): texto {
+    var t = """
+    <h1>Ola "mundo" (1</h1>
+      <p>it's {{ x }}</p>
+    """;
+    var caminho = c"C:\pasta\";
+    retorna t + caminho;
+}
+escreva(pagina());

@@ -1,0 +1,11 @@
+var v = [5, 2, 7, 1, 6, 3, 4, 0];
+para casa em 0..3 {
+    var zeros: inteiro[] = [];
+    var uns: inteiro[] = [];
+    para cada x em v {
+        se (x >> casa) & 1 == 0 { zeros.adicionar(x); } senao { uns.adicionar(x); }
+    }
+    v = zeros.concatenar(uns);
+    escreva("bit", casa, zeros, uns);
+}
+escreva(v);

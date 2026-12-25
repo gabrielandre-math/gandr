@@ -1,0 +1,38 @@
+classe OrdenadorParImpar {
+    cartas: inteiro[];
+    trocas: inteiro = 0;
+
+    construtor(cartas: inteiro[]) {
+        isto.cartas = cartas;
+    }
+
+    // compara os pares que comecam em inicio, inicio + 2, ...
+    passada(inicio: inteiro): logico {
+        var mudou = falso;
+        var pos = inicio;
+        enquanto pos + 1 < tamanho(isto.cartas) {
+            se isto.cartas[pos] > isto.cartas[pos + 1] {
+                var c = isto.cartas[pos];
+                isto.cartas[pos] = isto.cartas[pos + 1];
+                isto.cartas[pos + 1] = c;
+                isto.trocas += 1;
+                mudou = verdadeiro;
+            }
+            pos += 2;
+        }
+        retorna mudou;
+    }
+
+    ordenarTudo() {
+        var deNovo = verdadeiro;
+        enquanto deNovo {
+            var a = isto.passada(1);
+            var b = isto.passada(0);
+            deNovo = a ou b;
+        }
+    }
+}
+
+var mao = novo OrdenadorParImpar([8, 3, 6, 1, 7, 2]);
+mao.ordenarTudo();
+escreva(mao.cartas, "com", mao.trocas, "trocas");

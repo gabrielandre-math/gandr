@@ -1,0 +1,7 @@
+funcao criar(): qualquer {
+    retorna {
+        "nome": "x",
+        "itens": [1, 2]
+    };
+}
+escreva(criar());

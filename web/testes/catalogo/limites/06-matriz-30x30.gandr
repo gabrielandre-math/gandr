@@ -1,0 +1,27 @@
+// mapa 30 por 30: marca a borda e as duas diagonais
+var n = 30;
+var mapa = [vetor(n, 0) para cada i em 0..n];
+para i em 0..n {
+    para j em 0..n {
+        se i == 0 ou j == 0 ou i == n - 1 ou j == n - 1 {
+            mapa[i][j] = 1;
+        } senao se i == j ou i + j == n - 1 {
+            mapa[i][j] = 2;
+        }
+    }
+}
+
+var borda = 0;
+var diagonais = 0;
+para i em 0..n {
+    para j em 0..n {
+        se mapa[i][j] == 1 {
+            borda += 1;
+        }
+        se mapa[i][j] == 2 {
+            diagonais += 1;
+        }
+    }
+}
+escreva("casas da borda:", borda);
+escreva("casas das diagonais:", diagonais);

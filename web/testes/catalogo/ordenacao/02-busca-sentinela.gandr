@@ -1,0 +1,19 @@
+// coloca o procurado no fim para nao precisar testar o tamanho
+funcao buscaSentinela(dados: inteiro[], chave: inteiro): inteiro {
+    var n = tamanho(dados);
+    dados.adicionar(chave);
+    var p = 0;
+    enquanto dados[p] != chave {
+        p++;
+    }
+    dados.removerUltimo();
+    se p == n {
+        retorna -1;
+    }
+    retorna p;
+}
+
+var senhas = [418, 77, 305, 912, 56, 230, 641];
+escreva("senha 56 na posicao", buscaSentinela(senhas, 56));
+escreva("senha 100 na posicao", buscaSentinela(senhas, 100));
+escreva("a lista continua igual:", senhas);

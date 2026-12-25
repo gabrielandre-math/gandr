@@ -1,0 +1,34 @@
+var valores = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+var letras = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"];
+
+funcao paraRomano(n: inteiro): texto {
+    var r = "";
+    para i em 0..tamanho(valores) {
+        enquanto n >= valores[i] {
+            r += letras[i];
+            n -= valores[i];
+        }
+    }
+    retorna r;
+}
+
+funcao deRomano(s: texto): inteiro {
+    var valor = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000};
+    var total = 0;
+    var anterior = 0;
+    para i de tamanho(s) - 1 ate 0 passo -1 {
+        var v = valor[texto(s[i])];
+        se v < anterior {
+            total -= v;
+        } senao {
+            total += v;
+            anterior = v;
+        }
+    }
+    retorna total;
+}
+
+para cada ano em [1994, 2026, 49] {
+    var rom = paraRomano(ano);
+    escreva(ano, rom, deRomano(rom));
+}

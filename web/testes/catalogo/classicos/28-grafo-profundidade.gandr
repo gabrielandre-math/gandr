@@ -1,0 +1,31 @@
+// amizades da turma: quem conhece quem
+var amigos: dicionario<texto, texto[]> = {
+    "ana": ["beto", "caio"],
+    "beto": ["ana", "duda"],
+    "caio": ["ana", "duda"],
+    "duda": ["beto", "caio", "eva"],
+    "eva": ["duda"],
+    "fabio": ["gil"],
+    "gil": ["fabio"]
+};
+var visitados: texto[] = [];
+
+funcao visita(pessoa: texto, nivel: inteiro) {
+    visitados.adicionar(pessoa);
+    escreva("  ".repetir(nivel) + pessoa);
+    para cada outro em amigos[pessoa] {
+        se nao visitados.inclui(outro) {
+            visita(outro, nivel + 1);
+        }
+    }
+}
+
+var grupos = 0;
+para cada nome em amigos.chaves() {
+    se nao visitados.inclui(nome) {
+        grupos += 1;
+        escreva("grupo", grupos);
+        visita(nome, 1);
+    }
+}
+escreva("ordem:", visitados.juntar(" "));

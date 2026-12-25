@@ -1,0 +1,49 @@
+classe Conta {
+    cor: texto;
+    seg: Conta? = nulo;
+    construtor(cor: texto) { isto.cor = cor; }
+}
+
+funcao montarColar(cores: texto[]): Conta {
+    var cab = novo Conta(cores[0]);
+    var ult = cab;
+    para i em 1..tamanho(cores) {
+        ult.seg = novo Conta(cores[i]);
+        ult = ult.seg!;
+    }
+    ult.seg = cab;
+    retorna cab;
+}
+
+funcao mostrar(titulo: texto, cab: Conta) {
+    var partes: texto[] = [];
+    var c = cab;
+    faca {
+        partes.adicionar(c.cor);
+        c = c.seg!;
+    } enquanto c != cab;
+    escreva(titulo, partes.juntar("-"));
+}
+
+// o rapido anda dois, o lento anda um: quando o rapido fecha a volta, o lento esta no meio
+funcao partir(cab: Conta): (Conta, Conta) {
+    var lento = cab;
+    var rapido = cab;
+    enquanto rapido.seg != cab e rapido.seg!.seg != cab {
+        lento = lento.seg!;
+        rapido = rapido.seg!.seg!;
+    }
+    se rapido.seg != cab {
+        rapido = rapido.seg!;
+    }
+    var outra = lento.seg!;
+    rapido.seg = outra;
+    lento.seg = cab;
+    retorna (cab, outra);
+}
+
+var colar = montarColar(["azul", "rosa", "verde", "ouro", "preto", "prata", "lilas"]);
+mostrar("inteiro:", colar);
+var (p1, p2) = partir(colar);
+mostrar("metade 1:", p1);
+mostrar("metade 2:", p2);

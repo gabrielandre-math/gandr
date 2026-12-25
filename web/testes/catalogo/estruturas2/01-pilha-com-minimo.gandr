@@ -1,0 +1,32 @@
+classe PilhaMin {
+    itens: inteiro[] = [];
+    menores: inteiro[] = [];
+
+    empilha(x: inteiro) {
+        isto.itens.adicionar(x);
+        se tamanho(isto.menores) == 0 ou x <= isto.menores.ultimo()! {
+            isto.menores.adicionar(x);
+        }
+    }
+
+    desempilha(): inteiro {
+        var x = isto.itens.removerUltimo();
+        se x == isto.menores.ultimo()! {
+            isto.menores.removerUltimo();
+        }
+        retorna x;
+    }
+
+    menor(): inteiro { retorna isto.menores.ultimo()!; }
+}
+
+var p = novo PilhaMin();
+para cada x em [8, 5, 9, 3, 3, 7] {
+    p.empilha(x);
+    escreva("entrou", x, "menor", p.menor());
+}
+para vezes de 1 ate 4 {
+    var x = p.desempilha();
+    escreva("saiu", x, "menor", p.menor());
+}
+escreva(p.itens, p.menores);

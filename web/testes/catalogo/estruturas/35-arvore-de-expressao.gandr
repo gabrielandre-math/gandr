@@ -1,0 +1,60 @@
+// conta em notacao polonesa reversa vira arvore
+classe abstrata Expr {
+    abstrato valor(): real;
+    abstrato mostra(): texto;
+}
+
+classe Num herda Expr {
+    n: real;
+
+    construtor(n: real) {
+        isto.n = n;
+    }
+
+    valor(): real { retorna isto.n; }
+    mostra(): texto { retorna formatar(isto.n, casas: 0); }
+}
+
+classe Conta herda Expr {
+    op: texto;
+    ladoA: Expr;
+    ladoB: Expr;
+
+    construtor(op: texto, ladoA: Expr, ladoB: Expr) {
+        isto.op = op;
+        isto.ladoA = ladoA;
+        isto.ladoB = ladoB;
+    }
+
+    valor(): real {
+        var x = isto.ladoA.valor();
+        var y = isto.ladoB.valor();
+        escolha isto.op {
+            caso "+": retorna x + y;
+            caso "-": retorna x - y;
+            caso "*": retorna x * y;
+            padrao: retorna x / y;
+        }
+    }
+
+    mostra(): texto {
+        retorna "(" + isto.ladoA.mostra() + " " + isto.op + " " + isto.ladoB.mostra() + ")";
+    }
+}
+
+funcao montar(rpn: texto): Expr {
+    var montagem: Expr[] = [];
+    para cada parte em rpn.dividir(" ") {
+        se "+-*/".contem(parte) {
+            var b = montagem.removerUltimo();
+            var a = montagem.removerUltimo();
+            montagem.adicionar(novo Conta(parte, a, b));
+        } senao {
+            montagem.adicionar(novo Num(real(parte)));
+        }
+    }
+    retorna montagem.removerUltimo();
+}
+
+var conta = montar("3 4 + 10 2 - * 7 /");
+escreva(conta.mostra(), "=", conta.valor());

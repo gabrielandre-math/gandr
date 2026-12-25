@@ -1,0 +1,16 @@
+// quem cuida de cada turno; dias e pessoas dao voltas de tamanhos diferentes
+var dias = ["seg", "ter", "qua", "qui", "sex"];
+var pessoas = ["Ana", "Rui", "Eva"];
+var plantoes: dicionario<texto, inteiro> = {};
+var i, j = 0, 0;
+var primeiraVolta = verdadeiro;
+enquanto primeiraVolta ou i != 0 ou j != 0 {
+    primeiraVolta = falso;
+    se dias[i] == "sex" {
+        plantoes[pessoas[j]] = plantoes.obter(pessoas[j], 0) + 1;
+        escreva("sexta com", pessoas[j]);
+    }
+    i = (i + 1) % tamanho(dias);
+    j = (j + 1) % tamanho(pessoas);
+}
+escreva(plantoes);

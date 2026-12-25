@@ -1,0 +1,26 @@
+// montinhos de cartas: poe no primeiro cujo topo nao e menor
+var cartas = [6, 3, 5, 10, 11, 2, 9, 4];
+var montes: inteiro[][] = [];
+para cada c em cartas {
+    var lo = 0;
+    var hi = tamanho(montes);
+    enquanto lo < hi {
+        var m = (lo + hi) / 2;
+        se montes[m].ultimo()! < c { lo = m + 1; } senao { hi = m; }
+    }
+    se lo == tamanho(montes) { montes.adicionar([]); }
+    montes[lo].adicionar(c);
+}
+escreva("montes:", montes);
+escreva("maior subida:", tamanho(montes));
+
+var pronto: inteiro[] = [];
+enquanto tamanho(montes) > 0 {
+    var qual = 0;
+    para i em 1..tamanho(montes) {
+        se montes[i].ultimo()! < montes[qual].ultimo()! { qual = i; }
+    }
+    pronto.adicionar(montes[qual].removerUltimo());
+    se montes[qual].vazio() { montes.remover(qual); }
+}
+escreva(pronto);

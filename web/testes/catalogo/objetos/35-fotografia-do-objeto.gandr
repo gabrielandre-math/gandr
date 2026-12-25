@@ -1,0 +1,37 @@
+// guarda copias do estado para voltar depois
+registro Foto {
+    vida: inteiro;
+    fase: inteiro;
+    mochila: texto[];
+}
+
+classe Heroi {
+    vida: inteiro = 10;
+    fase: inteiro = 1;
+    mochila: texto[] = [];
+    tira(): Foto {
+        retorna Foto(vida: isto.vida, fase: isto.fase, mochila: isto.mochila.copiar());
+    }
+    volta(f: Foto) {
+        isto.vida = f.vida;
+        isto.fase = f.fase;
+        isto.mochila = f.mochila.copiar();
+    }
+    paraTexto(): texto {
+        retorna "vida ${isto.vida} fase ${isto.fase} ${isto.mochila}";
+    }
+}
+
+var h = novo Heroi();
+h.mochila.adicionar("corda");
+var salvos = [h.tira()];
+h.fase = 2;
+h.mochila.adicionar("lanterna");
+salvos.adicionar(h.tira());
+h.vida = 0;
+h.mochila.limpar();
+escreva("morreu:", h);
+h.volta(salvos.ultimo());
+escreva("voltou:", h);
+h.volta(salvos[0]);
+escreva("do comeco:", h);

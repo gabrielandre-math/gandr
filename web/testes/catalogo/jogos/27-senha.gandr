@@ -1,0 +1,20 @@
+// pinos certos no lugar e fora do lugar
+var segredo = "4271";
+para cada palpite em ["1234", "4721", "4271"] {
+    var certos = 0;
+    var sobraS = vetor(10, 0);
+    var sobraP = vetor(10, 0);
+    para i em 0..4 {
+        se palpite[i] == segredo[i] {
+            certos += 1;
+        } senao {
+            sobraS[inteiro(segredo[i])] += 1;
+            sobraP[inteiro(palpite[i])] += 1;
+        }
+    }
+    var fora = 0;
+    para d em 0..10 {
+        fora += minimo(sobraS[d], sobraP[d]);
+    }
+    escreva(palpite, "no lugar", certos, "fora do lugar", fora);
+}

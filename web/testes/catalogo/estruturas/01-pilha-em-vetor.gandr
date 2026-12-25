@@ -1,0 +1,52 @@
+// converte um numero para binario guardando os restos numa pilha
+classe PilhaVetor {
+    itens: inteiro[];
+    topo: inteiro;
+
+    construtor(capacidade: inteiro) {
+        isto.itens = vetor(capacidade, 0);
+        isto.topo = 0;
+    }
+
+    cheia(): logico {
+        retorna isto.topo == tamanho(isto.itens);
+    }
+
+    vazia(): logico {
+        retorna isto.topo == 0;
+    }
+
+    empilha(valor: inteiro) {
+        se isto.cheia() {
+            escreva("pilha cheia,", valor, "ficou de fora");
+            retorna;
+        }
+        isto.itens[isto.topo] = valor;
+        isto.topo++;
+    }
+
+    desempilha(): inteiro {
+        isto.topo--;
+        var valor = isto.itens[isto.topo];
+        isto.itens[isto.topo] = 0;
+        retorna valor;
+    }
+}
+
+var restos = novo PilhaVetor(6);
+var numero = 26;
+enquanto numero > 0 {
+    restos.empilha(numero % 2);
+    numero = numero / 2;
+}
+escreva("por dentro:", restos.itens, "topo:", restos.topo);
+
+var binario = "";
+enquanto nao restos.vazia() {
+    binario += texto(restos.desempilha());
+}
+escreva("26 em binario:", binario);
+para k de 1 ate 7 {
+    restos.empilha(k * 10);
+}
+escreva("saiu", restos.desempilha(), "e depois", restos.desempilha());

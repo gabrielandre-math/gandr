@@ -1,0 +1,26 @@
+funcao mdc(a: inteiro, b: inteiro): inteiro {
+    retorna se b == 0 { a } senao { mdc(b, a % b) };
+}
+
+// cada elemento vai direto para a casa final, ciclo por ciclo
+funcao girar(v: texto[], d: inteiro) {
+    var n = tamanho(v);
+    var ciclos = mdc(n, d);
+    para comeco em 0..ciclos {
+        var guardado = v[comeco];
+        var buraco = comeco;
+        enquanto verdadeiro {
+            var origem = (buraco + d) % n;
+            se origem == comeco { sustar; }
+            v[buraco] = v[origem];
+            buraco = origem;
+        }
+        v[buraco] = guardado;
+        escreva("ciclo", comeco, v);
+    }
+}
+
+var letras = ["a", "b", "c", "d", "e", "f"];
+girar(letras, 2);
+var dias = ["seg", "ter", "qua", "qui", "sex"];
+girar(dias, 3);

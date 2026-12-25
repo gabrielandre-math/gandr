@@ -1,0 +1,11 @@
+// estado = resto da divisao por 3
+var tabela = [[0, 1], [2, 0], [1, 2]];
+para cada palavra em ["110", "1011", "1001"] {
+    var q = 0;
+    var trilha = "q0";
+    para cada bit em palavra {
+        q = tabela[q][se bit == `1` { 1 } senao { 0 }];
+        trilha += " -${bit}-> q${q}";
+    }
+    escreva(trilha, se q == 0 { "ACEITA" } senao { "recusa" });
+}

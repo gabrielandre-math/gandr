@@ -1,0 +1,45 @@
+classe Pilha {
+    dados: caractere[] = [];
+    topo: inteiro = -1;
+
+    empilhar(c: caractere) {
+        isto.topo += 1;
+        se isto.topo == tamanho(isto.dados) {
+            isto.dados.adicionar(c);
+        } senao {
+            isto.dados[isto.topo] = c;
+        }
+    }
+
+    desempilhar(): caractere {
+        var c = isto.dados[isto.topo];
+        isto.topo -= 1;
+        retorna c;
+    }
+
+    estaVazia(): logico {
+        retorna isto.topo == -1;
+    }
+}
+
+// confere se os parenteses e colchetes fecham direito
+funcao confere(expr: texto): logico {
+    var p = novo Pilha();
+    para cada c em expr {
+        se c == `(` ou c == `[` {
+            p.empilhar(c);
+        } senao se c == `)` ou c == `]` {
+            se p.estaVazia() {
+                retorna falso;
+            }
+            var abriu = p.desempilhar();
+            se c == `)` e abriu != `(` { retorna falso; }
+            se c == `]` e abriu != `[` { retorna falso; }
+        }
+    }
+    retorna p.estaVazia();
+}
+
+escreva("[a+(b*c)] :", confere("[a+(b*c)]"));
+escreva("(a+b]     :", confere("(a+b]"));
+escreva("((a)      :", confere("((a)"));

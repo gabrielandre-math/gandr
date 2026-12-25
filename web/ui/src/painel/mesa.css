@@ -290,7 +290,8 @@
 }
 /* nos campos do design system a moldura já mostra o foco: sem segunda borda por dentro */
 .ms .pc-entrada input:focus-visible,
-.ms .pc-entrada textarea:focus-visible {
+.ms .pc-entrada textarea:focus-visible,
+.ed-area:focus-visible {
   outline: none;
 }
 .ms-frase {
@@ -1549,6 +1550,14 @@
   }
   .ms-ferramentas .pc-campo, .ms-ferramentas-dir {
     width: 100%;
+  }
+  .ms-ferramentas-dir > .bt {
+    flex: none;
+  }
+  .ms-ferramentas-dir > .pc-campo {
+    flex: 1;
+    min-width: 0;
+    width: auto;
   }
   .ms-agora {
     grid-template-columns: repeat(2, minmax(0, 1fr));

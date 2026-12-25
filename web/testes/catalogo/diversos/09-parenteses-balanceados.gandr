@@ -1,0 +1,24 @@
+var testes = ["{[()]}", "([)]", "((", "a[b(c)]"];
+var pares = {`)`: `(`, `]`: `[`, `}`: `{`};
+
+para cada expr em testes {
+    var abertos: caractere[] = [];
+    var ok = verdadeiro;
+    para cada ch em expr {
+        se ch == `(` ou ch == `[` ou ch == `{` {
+            abertos.adicionar(ch);
+        } senao se pares.contem(ch) {
+            se tamanho(abertos) == 0 {
+                ok = falso;
+                sustar;
+            }
+            var topo = abertos.removerUltimo();
+            se topo != pares[ch] {
+                ok = falso;
+                sustar;
+            }
+        }
+    }
+    se tamanho(abertos) > 0 { ok = falso; }
+    escreva(expr, "->", ok);
+}

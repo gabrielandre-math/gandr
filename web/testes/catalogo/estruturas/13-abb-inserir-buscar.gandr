@@ -1,0 +1,65 @@
+// arvore binaria de busca, inserindo com laco
+classe NoAbb {
+    cpf: inteiro;
+    nome: texto;
+    esq: NoAbb? = nulo;
+    dir: NoAbb? = nulo;
+
+    construtor(cpf: inteiro, nome: texto) {
+        isto.cpf = cpf;
+        isto.nome = nome;
+    }
+}
+
+classe Cadastro {
+    raiz: NoAbb? = nulo;
+
+    inserir(cpf: inteiro, nome: texto) {
+        var novoNo = novo NoAbb(cpf, nome);
+        se isto.raiz == nulo {
+            isto.raiz = novoNo;
+            retorna;
+        }
+        var pai = isto.raiz!;
+        enquanto verdadeiro {
+            se cpf < pai.cpf {
+                se pai.esq == nulo {
+                    pai.esq = novoNo;
+                    retorna;
+                }
+                pai = pai.esq!;
+            } senao {
+                se pai.dir == nulo {
+                    pai.dir = novoNo;
+                    retorna;
+                }
+                pai = pai.dir!;
+            }
+        }
+    }
+
+    buscar(cpf: inteiro): texto {
+        var p = isto.raiz;
+        var comparou = 0;
+        enquanto p != nulo {
+            comparou += 1;
+            se p!.cpf == cpf {
+                retorna p!.nome + " em " + texto(comparou) + " comparacoes";
+            }
+            p = se cpf < p!.cpf { p!.esq } senao { p!.dir };
+        }
+        retorna "ninguem, " + texto(comparou) + " comparacoes";
+    }
+}
+
+var c = novo Cadastro();
+c.inserir(50, "Rita");
+c.inserir(25, "Joao");
+c.inserir(75, "Lia");
+c.inserir(10, "Caio");
+c.inserir(35, "Bia");
+c.inserir(60, "Igor");
+c.inserir(30, "Nina");
+escreva("30:", c.buscar(30));
+escreva("75:", c.buscar(75));
+escreva("65:", c.buscar(65));

@@ -1,0 +1,22 @@
+funcao mult(a: inteiro[][], b: inteiro[][]): inteiro[][] {
+    var c = [[0, 0], [0, 0]];
+    para i em 0..2 {
+        para j em 0..2 {
+            c[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j];
+        }
+    }
+    retorna c;
+}
+
+var n = 30;
+var resultado = [[1, 0], [0, 1]];
+var m = [[1, 1], [1, 0]];
+var ex = n;
+enquanto ex > 0 {
+    se ex % 2 == 1 {
+        resultado = mult(resultado, m);
+    }
+    m = mult(m, m);
+    ex = ex / 2;
+}
+escreva("fib(${n}) =", resultado[0][1]);

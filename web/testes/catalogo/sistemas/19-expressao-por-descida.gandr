@@ -1,0 +1,54 @@
+// expr = termo (+|- termo)*; termo = fator (*|/ fator)*; fator = numero ou (expr)
+classe Leitor {
+    fonte: texto;
+    i: inteiro = 0;
+
+    construtor(fonte: texto) {
+        isto.fonte = fonte.substituir(" ", "") + ";";
+    }
+
+    atual(): caractere {
+        retorna isto.fonte[isto.i];
+    }
+
+    expr(): inteiro {
+        var v = isto.termo();
+        enquanto isto.atual() == `+` ou isto.atual() == `-` {
+            var op = isto.atual();
+            isto.i += 1;
+            var d = isto.termo();
+            v = se op == `+` { v + d } senao { v - d };
+        }
+        retorna v;
+    }
+
+    termo(): inteiro {
+        var v = isto.fator();
+        enquanto isto.atual() == `*` ou isto.atual() == `/` {
+            var op = isto.atual();
+            isto.i += 1;
+            var d = isto.fator();
+            v = se op == `*` { v * d } senao { v / d };
+        }
+        retorna v;
+    }
+
+    fator(): inteiro {
+        se isto.atual() == `(` {
+            isto.i += 1;
+            var dentro = isto.expr();
+            isto.i += 1;
+            retorna dentro;
+        }
+        var n = 0;
+        enquanto isto.atual() >= `0` e isto.atual() <= `9` {
+            n = n * 10 + inteiro(isto.atual());
+            isto.i += 1;
+        }
+        retorna n;
+    }
+}
+
+para cada conta em ["2 + 3 * 4", "(12 - 4) / 2 * 3"] {
+    escreva(conta, "=", novo Leitor(conta).expr());
+}

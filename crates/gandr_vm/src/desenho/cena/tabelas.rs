@@ -172,7 +172,14 @@ pub(super) fn baldes(
 }
 
 /// União e busca: cada item com a seta para o pai, e embaixo o vetor `pai`.
-pub(super) fn floresta(m: &mut Montagem, x: f64, y: f64, pai: &[i64], itens: &[Elemento]) {
+pub(super) fn floresta(
+    m: &mut Montagem,
+    x: f64,
+    y: f64,
+    pai: &[i64],
+    itens: &[Elemento],
+    nome_do_vetor: &str,
+) {
     let a = Arvore::de_pais(pai, itens);
     // Cada item tem seu lugar fixo: a chave é o índice.
     let chaves: Vec<String> = (0..pai.len()).map(|i| format!("u{i}")).collect();
@@ -233,7 +240,8 @@ pub(super) fn floresta(m: &mut Montagem, x: f64, y: f64, pai: &[i64], itens: &[E
             ..Default::default()
         })
         .collect();
-    m.k("rotulo-pai").texto(x, h + 16.0, "pai", "start", true);
+    m.k("rotulo-pai")
+        .texto(x, h + 16.0, nome_do_vetor, "start", true);
     let chaves: Vec<String> = (0..valores.len()).map(|i| format!("up{i}")).collect();
     vetor(m, x, h + 24.0, &valores, &chaves, true, "up");
 }

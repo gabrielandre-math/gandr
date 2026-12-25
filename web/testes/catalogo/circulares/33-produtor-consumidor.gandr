@@ -1,0 +1,29 @@
+const LIMITE = 3;
+var esteira = vetor(LIMITE, 0);
+var escreveEm = 0;
+var leEm = 0;
+var ocupadas = 0;
+var produto = 1;
+// p tenta colocar, c tenta tirar
+para cada acao em "ppcppppccpccc" {
+    se acao == `p` {
+        se ocupadas == LIMITE {
+            escreva("produtor espera, esteira", esteira);
+            continua;
+        }
+        esteira[escreveEm] = produto;
+        produto += 1;
+        escreveEm = (escreveEm + 1) % LIMITE;
+        ocupadas += 1;
+    } senao {
+        se ocupadas == 0 {
+            escreva("consumidor espera");
+            continua;
+        }
+        escreva("consumiu", esteira[leEm]);
+        esteira[leEm] = 0;
+        leEm = (leEm + 1) % LIMITE;
+        ocupadas -= 1;
+    }
+}
+escreva("ficou", esteira);

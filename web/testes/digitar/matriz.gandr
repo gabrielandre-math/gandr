@@ -1,0 +1,11 @@
+var m = matriz(3, 3, 0);
+para i de 0 ate 2 {
+    para j de 0 ate 2 {
+        se i == j {
+            m[i][j] = 1;
+        } senao {
+            m[i][j] = 0;
+        }
+    }
+}
+escreva(m);

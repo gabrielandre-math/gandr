@@ -1,0 +1,52 @@
+classe Produto {
+    id: inteiro;
+    nome: texto;
+    setor: texto;
+    preco: real;
+    construtor(id: inteiro, nome: texto, setor: texto, preco: real) {
+        isto.id = id;
+        isto.nome = nome;
+        isto.setor = setor;
+        isto.preco = preco;
+    }
+}
+
+classe Repositorio {
+    privado dados: dicionario<inteiro, Produto> = {};
+    privado proximoId: inteiro = 1;
+
+    salvar(nome: texto, setor: texto, preco: real): inteiro {
+        isto.dados[isto.proximoId] = novo Produto(isto.proximoId, nome, setor, preco);
+        isto.proximoId += 1;
+        retorna isto.proximoId - 1;
+    }
+
+    buscar(teste: funcao(Produto): logico): Produto[] {
+        var achados: Produto[] = [];
+        para cada p em isto.dados.valores() {
+            se teste(p) {
+                achados.adicionar(p);
+            }
+        }
+        retorna achados;
+    }
+
+    apagar(id: inteiro): logico {
+        se nao isto.dados.contem(id) {
+            retorna falso;
+        }
+        isto.dados.remover(id);
+        retorna verdadeiro;
+    }
+}
+
+var repo = novo Repositorio();
+repo.salvar("caneta", "papelaria", 2.5);
+var idSuco = repo.salvar("suco", "bebidas", 7);
+repo.salvar("caderno", "papelaria", 18);
+repo.salvar("agua", "bebidas", 3);
+
+escreva("baratos:", repo.buscar(p => p.preco < 5).mapear(p => p.nome));
+escreva("papelaria:", repo.buscar(p => p.setor == "papelaria").mapear(p => p.nome));
+escreva("apagou:", repo.apagar(idSuco), repo.apagar(99));
+escreva("bebidas:", repo.buscar(p => p.setor == "bebidas").mapear(p => "${p.id} ${p.nome}"));

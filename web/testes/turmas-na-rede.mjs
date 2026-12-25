@@ -52,6 +52,21 @@ const apertar = (texto) => nav.ate(`(texto) => {
 }`, `o botão ${texto}`, 10000, texto);
 const ver = (texto, ms = 15000) => nav.ate(`(t) => document.body.innerText.includes(t)`, `aparecer ${texto}`, ms, texto);
 
+
+/** Nada cobre o painel ou menu aberto: os pontos de dentro dele são dele. */
+const naoCoberto = (sel) =>
+  nav.rodar(`(sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return 'não abriu';
+    const r = el.getBoundingClientRect();
+    const pontos = [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]];
+    for (const [x, y] of pontos) {
+      const alvo = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+      if (!alvo || !el.contains(alvo)) return 'coberto por ' + (alvo ? alvo.className || alvo.tagName : 'nada');
+    }
+    return 'ok';
+  }`, sel);
+
 try {
   confere(site && !/localhost/.test(site), 'o endereço é o do computador na rede', site ?? saida);
   nav = await abrirNavegador({ capturas: process.argv[3] || '', porta: 8160, site: `${site}/` });
@@ -81,6 +96,30 @@ try {
   await nav.ate(`() => !document.querySelector('.tm-atv-lista')`, 'a atividade ser publicada');
   confere(quantos > 0, `professor publicou ${titulo}`);
 
+  // o sino da mesa abre por cima de tudo e leva às notificações
+  await apertar('Visão geral');
+  await nav.ate(`() => document.querySelector('.ms-lado .nt-sino-botao')`, 'o sino da mesa');
+  const mesa = await nav.rodar(`() => location.pathname + location.search`);
+  await nav.rodar(`() => { document.querySelector('.ms-lado .nt-sino-botao').click(); return true; }`);
+  await esperar(500);
+  confere((await naoCoberto('.nt-painel')) === 'ok', 'nada cobre o painel do sino na mesa', await naoCoberto('.nt-painel'));
+  await nav.foto('professor-sino');
+  await nav.rodar(`() => { document.querySelector('.nt-painel-pe').click(); return true; }`);
+  await ver('Notificações');
+  confere(true, 'o painel do sino leva à página de notificações');
+  await nav.abrir(mesa);
+  // mensagens: o editor abre e o menu de modelos fica por cima
+  await nav.ate(`() => document.querySelector('.ms-nav')`, 'a mesa de novo', 15000);
+  await apertar('Mensagens');
+  await apertar('Nova mensagem');
+  await nav.ate(`() => document.querySelector('.ed-area')`, 'o editor da mensagem');
+  // o menu abre no aperto do ponteiro, como com o mouse de verdade
+  await nav.rodar(`() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Usar modelo'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); return true; }`);
+  await nav.ate(`() => document.querySelector('[role=menu]')`, 'o menu de modelos');
+  await esperar(300);
+  confere((await naoCoberto('[role=menu]')) === 'ok', 'nada cobre o menu de modelos', await naoCoberto('[role=menu]'));
+  await nav.rodar(`() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; }`);
+
   await nav.limparCookies();
 
   await nav.abrir('/editor/exemplos.js');
@@ -93,6 +132,11 @@ try {
   await ver(titulo);
   await nav.foto('aluno-turma');
   confere(true, 'aluno criou a conta com o código e vê a atividade');
+  // o aluno também tem o sino, e nada cobre o painel
+  await nav.rodar(`() => { document.querySelector('.nt-sino-botao').click(); return true; }`);
+  await esperar(500);
+  confere((await naoCoberto('.nt-painel')) === 'ok', 'nada cobre o painel do sino do aluno', await naoCoberto('.nt-painel'));
+  await nav.rodar(`() => { document.querySelector('.nt-sino-botao').click(); return true; }`);
   await nav.ate(`() => { const a = document.querySelector('a[href*="atividade="]'); a?.click(); return !!a; }`, 'o link da atividade');
   await nav.ate(`() => document.querySelector('#btEntregar')`, 'o editor abrir na atividade', 30000);
   await nav.ate(`() => document.querySelector('.cm-content')`, 'o editor');

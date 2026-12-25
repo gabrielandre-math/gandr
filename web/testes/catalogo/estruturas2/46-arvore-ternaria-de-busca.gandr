@@ -1,0 +1,35 @@
+classe Nt {
+    letra: caractere;
+    acaba: logico = falso;
+    menor: Nt? = nulo;
+    igual: Nt? = nulo;
+    maior: Nt? = nulo;
+    construtor(letra: caractere) { isto.letra = letra; }
+}
+
+funcao por(n: Nt?, p: texto, i: inteiro): Nt {
+    var a = se n == nulo { novo Nt(p[i]) } senao { n! };
+    se p[i] < a.letra {
+        a.menor = por(a.menor, p, i);
+    } senao se p[i] > a.letra {
+        a.maior = por(a.maior, p, i);
+    } senao se i + 1 < tamanho(p) {
+        a.igual = por(a.igual, p, i + 1);
+    } senao {
+        a.acaba = verdadeiro;
+    }
+    retorna a;
+}
+
+funcao listar(n: Nt?, ate2: texto) {
+    se n == nulo { retorna; }
+    listar(n!.menor, ate2);
+    var s = ate2 + texto(n!.letra);
+    se n!.acaba { escreva(s); }
+    listar(n!.igual, s);
+    listar(n!.maior, ate2);
+}
+
+var dic: Nt? = nulo;
+para cada p em ["mar", "mao", "lua", "mato", "sol"] { dic = por(dic, p, 0); }
+listar(dic, "");

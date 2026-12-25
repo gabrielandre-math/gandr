@@ -1,0 +1,50 @@
+// faltam tres casas; X joga e olha todos os finais
+var mesa = ["X", "O", "X", "O", "O", "", "", "X", ""];
+var trincas = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+var olhadas = 0;
+
+funcao quemGanhou(): texto {
+    para cada [a, b, c] em trincas {
+        se mesa[a] != "" e mesa[a] == mesa[b] e mesa[b] == mesa[c] {
+            retorna mesa[a];
+        }
+    }
+    retorna "";
+}
+
+funcao vale(vez: texto): inteiro {
+    olhadas += 1;
+    var g = quemGanhou();
+    se g == "X" { retorna 1; }
+    se g == "O" { retorna -1; }
+    se nao mesa.inclui("") { retorna 0; }
+    var melhor = se vez == "X" { -9 } senao { 9 };
+    para casa em 0..9 {
+        se mesa[casa] == "" {
+            mesa[casa] = vez;
+            se vez == "X" {
+                melhor = maximo(melhor, vale("O"));
+            } senao {
+                melhor = minimo(melhor, vale("X"));
+            }
+            mesa[casa] = "";
+        }
+    }
+    retorna melhor;
+}
+
+var jogada = -1;
+var nota = -9;
+para casa em 0..9 {
+    se mesa[casa] == "" {
+        mesa[casa] = "X";
+        var v = vale("O");
+        mesa[casa] = "";
+        escreva("jogar na", casa, "vale", v);
+        se v > nota {
+            nota = v;
+            jogada = casa;
+        }
+    }
+}
+escreva("melhor casa:", jogada, "posicoes olhadas:", olhadas);

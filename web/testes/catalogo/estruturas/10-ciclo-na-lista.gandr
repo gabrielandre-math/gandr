@@ -1,0 +1,50 @@
+// lebre e tartaruga
+classe Casa {
+    num: inteiro;
+    prox: Casa? = nulo;
+
+    construtor(num: inteiro) {
+        isto.num = num;
+    }
+}
+
+var casas: Casa[] = [];
+para i de 1 ate 7 {
+    casas.adicionar(novo Casa(i));
+}
+para i em 0..6 {
+    casas[i].prox = casas[i + 1];
+}
+
+funcao temCiclo(inicio: Casa): Casa? {
+    var tartaruga: Casa? = inicio;
+    var lebre: Casa? = inicio;
+    enquanto lebre != nulo e lebre!.prox != nulo {
+        tartaruga = tartaruga!.prox;
+        lebre = lebre!.prox!.prox;
+        se tartaruga == lebre {
+            retorna tartaruga;
+        }
+    }
+    retorna nulo;
+}
+
+funcao comecoDoCiclo(inicio: Casa, encontro: Casa): Casa {
+    var a = inicio;
+    var b = encontro;
+    enquanto a != b {
+        a = a.prox!;
+        b = b.prox!;
+    }
+    retorna a;
+}
+
+escreva("sem ligar o fim:", temCiclo(casas[0]) != nulo);
+
+// a ultima casa aponta de volta para a casa 3
+casas[6].prox = casas[2];
+var encontro = temCiclo(casas[0]);
+se encontro != nulo {
+    escreva("os dois se encontraram na casa", encontro!.num);
+    escreva("o ciclo comeca na casa", comecoDoCiclo(casas[0], encontro!).num);
+}

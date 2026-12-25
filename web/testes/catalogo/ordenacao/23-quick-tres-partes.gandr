@@ -1,0 +1,28 @@
+// bandeira holandesa: menores, iguais e maiores que o pivo
+funcao quickTres(cores: inteiro[], primeiro: inteiro, ultimo: inteiro) {
+    se primeiro >= ultimo {
+        retorna;
+    }
+    var pivo = cores[primeiro];
+    var menor = primeiro;
+    var olho = primeiro + 1;
+    var maior = ultimo;
+    enquanto olho <= maior {
+        se cores[olho] < pivo {
+            cores.trocar(menor, olho);
+            menor++;
+            olho++;
+        } senao se cores[olho] > pivo {
+            cores.trocar(olho, maior);
+            maior--;
+        } senao {
+            olho++;
+        }
+    }
+    quickTres(cores, primeiro, menor - 1);
+    quickTres(cores, maior + 1, ultimo);
+}
+
+var cores = [2, 3, 1, 2, 3, 2, 1, 2, 1];
+quickTres(cores, 0, tamanho(cores) - 1);
+escreva("faixas:", cores);

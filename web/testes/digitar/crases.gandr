@@ -1,0 +1,9 @@
+var p = [];
+para cada c em "a(b)" {
+    se c == `(` ou c == `[` ou c == `{` {
+        p.adicionar(c);
+    } senao se c == `)` ou c == `\`` {
+        p.limpar();
+    }
+}
+escreva(p);

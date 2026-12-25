@@ -1,0 +1,15 @@
+importar aleatorio;
+
+aleatorio.semente(42);
+var dardos = 40;
+var dentro = 0;
+para t de 1 ate dardos {
+    var x = aleatorio.real();
+    var y = aleatorio.real();
+    se x * x + y * y <= 1 {
+        dentro += 1;
+    }
+}
+var estimativa = 4.0 * dentro / dardos;
+escreva(dentro, "de", dardos, "dardos no alvo");
+escreva("pi vale mais ou menos", formatar(estimativa, casas: 2));

@@ -1,0 +1,65 @@
+importar aleatorio;
+
+enumeracao Naipe { Ouros, Copas, Espadas, Paus }
+
+classe Carta {
+    naipe: Naipe;
+    numero: inteiro;
+    construtor(naipe: Naipe, numero: inteiro) {
+        isto.naipe = naipe;
+        isto.numero = numero;
+    }
+    paraTexto(): texto {
+        retorna "${isto.numero} de ${isto.naipe}";
+    }
+}
+
+classe Baralho {
+    cartas: Carta[] = [];
+
+    construtor() {
+        para cada np em [Naipe.Ouros, Naipe.Copas, Naipe.Espadas, Naipe.Paus] {
+            para n de 1 ate 3 {
+                isto.cartas.adicionar(novo Carta(np, n));
+            }
+        }
+    }
+
+    embaralhar() {
+        para i de tamanho(isto.cartas) - 1 ate 1 passo -1 {
+            var j = aleatorio.inteiro(0, i);
+            var aux = isto.cartas[i];
+            isto.cartas[i] = isto.cartas[j];
+            isto.cartas[j] = aux;
+        }
+    }
+
+    comprar(): Carta {
+        retorna isto.cartas.removerUltimo();
+    }
+}
+
+classe Mao {
+    dono: texto;
+    cartas: Carta[] = [];
+    construtor(dono: texto) { isto.dono = dono; }
+    pontos(): inteiro {
+        var p = 0;
+        para cada c em isto.cartas { p += c.numero; }
+        retorna p;
+    }
+}
+
+aleatorio.semente(3);
+var monte = novo Baralho();
+monte.embaralhar();
+var jogadores = [novo Mao("Nina"), novo Mao("Tom")];
+para rodada de 1 ate 3 {
+    para cada jog em jogadores {
+        jog.cartas.adicionar(monte.comprar());
+    }
+}
+para cada jog em jogadores {
+    escreva(jog.dono, jog.cartas, "=", jog.pontos());
+}
+escreva("sobraram", tamanho(monte.cartas), "no monte");

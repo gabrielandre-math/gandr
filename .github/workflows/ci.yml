@@ -83,8 +83,18 @@ jobs:
         run: node web/testes/codigo.mjs
       - name: Autocompletar no nível do Rider
         run: node web/testes/completar.mjs
+      - name: Sugestões de código medidas nos programas do repositório
+        run: node web/testes/sugestoes.mjs
       - name: Teclas do editor (Enter, Tab, fechos e sugestões)
         run: node web/testes/teclas.mjs
+      - name: Programas escritos tecla por tecla, sem acertar espaço à mão
+        run: |
+          node web/testes/programas.mjs web/testes/digitar
+          TAB=1 node web/testes/programas.mjs web/testes/digitar
+          MEIO=8 node web/testes/programas.mjs web/testes/digitar
+          LISTA=1 node web/testes/programas.mjs web/testes/digitar
+      - name: Teclas ao acaso no editor
+        run: node web/testes/acaso.mjs 150
       - name: Contraste das cores
         run: node web/testes/contraste.mjs
       - name: Refatorações no editor
@@ -92,7 +102,10 @@ jobs:
       - name: Projeto inteiro no editor
         run: node web/testes/projeto.mjs
       - name: O modo de assistir em programas que ele nunca viu
-        run: node web/testes/cenas.mjs
+        run: |
+          node web/testes/cenas.mjs
+          node web/testes/marcos.mjs
+          node web/testes/alcance.mjs
       - name: Guardar o site como artefato
         uses: actions/upload-artifact@v4
         with:
@@ -155,6 +168,7 @@ jobs:
           node web/testes/telefone.mjs
           node web/testes/estruturas.mjs
           node web/testes/assistir.mjs
+          node web/testes/explicar.mjs
           node web/testes/editor-e-landing.mjs
       - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
         run: |

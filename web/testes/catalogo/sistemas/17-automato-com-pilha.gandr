@@ -1,0 +1,21 @@
+// aceita a^n b^n: empilha nos a, desempilha nos b
+funcao aceita(w: texto): logico {
+    var pilha = ["$"];
+    var fase = "lendo a";
+    para cada c em w {
+        se fase == "lendo a" e c == `a` {
+            pilha.adicionar("A");
+        } senao se c == `b` e pilha.ultimo() == "A" {
+            fase = "lendo b";
+            pilha.removerUltimo();
+        } senao {
+            escreva("  travou em", c, "com", pilha);
+            retorna falso;
+        }
+    }
+    retorna pilha.ultimo() == "$";
+}
+
+para cada w em ["aaabbb", "aabbb", "aab", "abab"] {
+    escreva(w, aceita(w));
+}

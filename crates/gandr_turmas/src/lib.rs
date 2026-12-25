@@ -26,6 +26,7 @@
 
 pub mod aleatorio;
 pub mod atividades;
+pub mod avisos;
 pub mod backup;
 pub mod banco;
 pub mod config;
@@ -37,6 +38,7 @@ pub mod imagens;
 pub mod instituicoes;
 pub mod isolamento;
 pub mod json;
+pub mod mensagens;
 pub mod mesa;
 pub mod notas;
 pub mod planilha;

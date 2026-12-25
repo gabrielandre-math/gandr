@@ -1,0 +1,19 @@
+funcao shellSort(v: inteiro[]) {
+    var h = tamanho(v) / 2;
+    enquanto h > 0 {
+        para i em h..tamanho(v) {
+            var chave = v[i];
+            var j = i;
+            enquanto j >= h e v[j - h] > chave {
+                v[j] = v[j - h];
+                j = j - h;
+            }
+            v[j] = chave;
+        }
+        escreva("distancia", h, "->", v);
+        h = h / 2;
+    }
+}
+
+var conchas = [62, 83, 18, 53, 95, 17, 7, 40];
+shellSort(conchas);

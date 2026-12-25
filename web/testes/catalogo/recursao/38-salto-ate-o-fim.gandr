@@ -1,0 +1,26 @@
+funcao saltos(alcance: inteiro[]): inteiro {
+    var total = 0;
+    var limite = 0;
+    var maisLonge = 0;
+    para i em 0..tamanho(alcance) - 1 {
+        se i + alcance[i] > maisLonge {
+            maisLonge = i + alcance[i];
+        }
+        se i == limite {
+            se maisLonge == i { retorna -1; }
+            total++;
+            limite = maisLonge;
+            escreva("salto", total, "alcanca ate", limite);
+        }
+    }
+    retorna total;
+}
+
+para cada pedras em [[2, 3, 1, 1, 4, 1, 1, 2], [3, 2, 1, 0, 4, 1]] {
+    var r = saltos(pedras);
+    se r < 0 {
+        escreva(pedras, "nao chega ao fim");
+    } senao {
+        escreva(pedras, "chega em", r, "saltos");
+    }
+}

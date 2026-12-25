@@ -1,0 +1,39 @@
+interface Lanche {
+    preco(): real;
+    nome(): texto;
+}
+
+classe Hamburguer implementa Lanche {
+    preco(): real { retorna 15; }
+    nome(): texto { retorna "hamburguer"; }
+}
+
+classe abstrata Extra implementa Lanche {
+    dentro: Lanche;
+    construtor(dentro: Lanche) { isto.dentro = dentro; }
+    abstrato preco(): real;
+    abstrato nome(): texto;
+}
+
+classe ComQueijo herda Extra {
+    construtor(l: Lanche) { super.construtor(l); }
+    @sobrescreve
+    preco(): real { retorna isto.dentro.preco() + 3; }
+    @sobrescreve
+    nome(): texto { retorna isto.dentro.nome() + " + queijo"; }
+}
+
+classe ComOvo herda Extra {
+    construtor(l: Lanche) { super.construtor(l); }
+    @sobrescreve
+    preco(): real { retorna isto.dentro.preco() + 2.5; }
+    @sobrescreve
+    nome(): texto { retorna isto.dentro.nome() + " + ovo"; }
+}
+
+var pedido: Lanche = novo Hamburguer();
+escreva(pedido.nome(), pedido.preco());
+pedido = novo ComQueijo(pedido);
+pedido = novo ComOvo(pedido);
+pedido = novo ComQueijo(pedido);
+escreva(pedido.nome(), pedido.preco());

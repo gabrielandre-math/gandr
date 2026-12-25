@@ -1,0 +1,15 @@
+// cafe esfriando: dT/dt = -k (T - ambiente)
+var temperatura = 90.0;
+var ambiente = 25.0;
+var k = 0.1;
+var dt = 2.0;
+var historico: real[] = [temperatura];
+var t = 0.0;
+enquanto temperatura > 40 {
+    var derivada = -k * (temperatura - ambiente);
+    temperatura += derivada * dt;
+    t += dt;
+    historico.adicionar(arredondar(temperatura, 1));
+}
+escreva(historico);
+escreva("da para beber depois de", t, "minutos");

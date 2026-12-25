@@ -1,0 +1,28 @@
+var mar = [
+    [1, 1, 0, 0, 1],
+    [0, 1, 0, 0, 0],
+    [0, 0, 0, 1, 1],
+    [1, 0, 0, 0, 1]
+];
+
+funcao afunda(l: inteiro, c: inteiro): inteiro {
+    se l < 0 ou c < 0 ou l >= 4 ou c >= 5 ou mar[l][c] == 0 {
+        retorna 0;
+    }
+    mar[l][c] = 0;
+    retorna 1 + afunda(l + 1, c) + afunda(l - 1, c) + afunda(l, c + 1) + afunda(l, c - 1);
+}
+
+var ilhas = 0;
+var maiorIlha = 0;
+para l em 0..4 {
+    para c em 0..5 {
+        se mar[l][c] == 1 {
+            var area = afunda(l, c);
+            ilhas += 1;
+            escreva("ilha", ilhas, "em", l, c, "com area", area);
+            maiorIlha = maximo(maiorIlha, area);
+        }
+    }
+}
+escreva("ilhas:", ilhas, "maior:", maiorIlha);

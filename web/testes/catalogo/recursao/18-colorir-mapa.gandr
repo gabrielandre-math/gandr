@@ -1,0 +1,43 @@
+var regioes = ["Serra", "Vale", "Porto", "Praia", "Centro", "Mata"];
+var fronteira = [
+    [0, 1, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1, 1],
+    [0, 0, 0, 1, 1, 0],
+    [0, 0, 1, 0, 1, 0],
+    [0, 1, 1, 1, 0, 1],
+    [1, 1, 0, 0, 1, 0]
+];
+var cores = ["verde", "azul", "rosa"];
+var desfez = 0;
+var pintado = vetor(tamanho(regioes), -1);
+
+funcao podePintar(r: inteiro, cor: inteiro): logico {
+    para viz em 0..tamanho(regioes) {
+        se fronteira[r][viz] == 1 e pintado[viz] == cor {
+            retorna falso;
+        }
+    }
+    retorna verdadeiro;
+}
+
+funcao pinta(r: inteiro, qtdCores: inteiro): logico {
+    se r == tamanho(regioes) { retorna verdadeiro; }
+    para cor em 0..qtdCores {
+        se podePintar(r, cor) {
+            pintado[r] = cor;
+            se pinta(r + 1, qtdCores) { retorna verdadeiro; }
+            pintado[r] = -1;
+            desfez++;
+        }
+    }
+    retorna falso;
+}
+
+se pinta(0, 3) {
+    para i em 0..tamanho(regioes) {
+        escreva(regioes[i], "->", cores[pintado[i]]);
+    }
+} senao {
+    escreva("3 cores nao bastam");
+}
+escreva("cores desfeitas:", desfez);

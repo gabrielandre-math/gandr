@@ -1,0 +1,40 @@
+var cartas = ["sol", "lua", "sol", "rio", "lua", "rio"];
+var viradas = vetor(6, falso);
+var lembra: dicionario<texto, inteiro> = {};
+var tentativas = 0;
+var proxima = 0;
+enquanto viradas.contar(verdadeiro) < 6 {
+    enquanto viradas[proxima] {
+        proxima += 1;
+    }
+    tentativas += 1;
+    var i = proxima;
+    var desenho = cartas[i];
+    proxima += 1;
+    var j = -1;
+    se lembra.contem(desenho) e lembra[desenho] != i {
+        j = lembra[desenho];
+    } senao {
+        lembra[desenho] = i;
+        j = proxima;
+        proxima += 1;
+        se cartas[j] != desenho e lembra.contem(cartas[j]) {
+            // na proxima vez ja sabe onde esta o par
+            var par = lembra[cartas[j]];
+            tentativas += 1;
+            viradas[par] = verdadeiro;
+            viradas[j] = verdadeiro;
+            escreva("lembrou", cartas[j], par, j);
+        } senao {
+            lembra[cartas[j]] = j;
+        }
+    }
+    se cartas[i] == cartas[j] {
+        viradas[i] = verdadeiro;
+        viradas[j] = verdadeiro;
+        escreva("par de", desenho, i, j);
+    } senao {
+        escreva("errou", cartas[i], cartas[j]);
+    }
+}
+escreva("tentativas:", tentativas);

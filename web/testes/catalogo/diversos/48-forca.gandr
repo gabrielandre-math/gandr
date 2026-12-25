@@ -1,0 +1,26 @@
+var secreta = "banana";
+var mostrada = vetor(tamanho(secreta), `_`);
+var erradas: texto[] = [];
+var vidas = 3;
+
+enquanto vidas > 0 e mostrada.inclui(`_`) {
+    var chute = leia("letra: ");
+    var acertos = 0;
+    para i em 0..tamanho(secreta) {
+        se texto(secreta[i]) == chute {
+            mostrada[i] = secreta[i];
+            acertos += 1;
+        }
+    }
+    se acertos == 0 {
+        vidas -= 1;
+        erradas.adicionar(chute);
+    }
+    escreva(mostrada.juntar(" "), "| vidas", vidas, "| erradas", erradas);
+}
+
+se vidas > 0 {
+    escreva("acertou a palavra!");
+} senao {
+    escreva("enforcado, era", secreta);
+}

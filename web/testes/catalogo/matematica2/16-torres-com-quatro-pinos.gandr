@@ -1,0 +1,33 @@
+var pinos: inteiro[][] = [[5, 4, 3, 2, 1], [], [], []];
+var movimentos = 0;
+
+funcao leva(de1: inteiro, para1: inteiro) {
+    pinos[para1].adicionar(pinos[de1].removerUltimo());
+    movimentos += 1;
+}
+
+funcao tres(n: inteiro, o: inteiro, d: inteiro, apoio: inteiro) {
+    se n > 0 {
+        tres(n - 1, o, apoio, d);
+        leva(o, d);
+        tres(n - 1, apoio, d, o);
+    }
+}
+
+funcao quatro(n: inteiro, o: inteiro, d: inteiro, a1: inteiro, a2: inteiro) {
+    se n == 0 {
+        retorna;
+    }
+    // quantos discos ficam para o fim: k com k(k+1)/2 perto de n
+    var k = 1;
+    enquanto k * (k + 1) / 2 < n {
+        k += 1;
+    }
+    quatro(n - k, o, a1, a2, d);
+    tres(k, o, d, a2);
+    quatro(n - k, a1, d, a2, o);
+}
+
+quatro(5, 0, 3, 1, 2);
+escreva(pinos);
+escreva("movimentos:", movimentos, "(com 3 pinos seriam 31)");

@@ -1,0 +1,40 @@
+// a arvore vem escrita em pre-ordem: 1x = folha x, 0 = no com dois filhos
+classe Galho {
+    simbolo: texto = "";
+    esq: Galho? = nulo;
+    dir: Galho? = nulo;
+}
+
+var molde = "01o01l01a1!";
+var lidos = 0;
+
+funcao monta(): Galho {
+    var g = novo Galho();
+    se molde[lidos] == `1` {
+        g.simbolo = texto(molde[lidos + 1]);
+        lidos += 2;
+    } senao {
+        lidos += 1;
+        g.esq = monta();
+        g.dir = monta();
+    }
+    retorna g;
+}
+
+var topo = monta();
+var bits = "010110111";
+var texto1 = "";
+var g = topo;
+para cada b em bits {
+    se b == `0` {
+        g = g.esq!;
+    } senao {
+        g = g.dir!;
+    }
+    se g.simbolo != "" {
+        texto1 += g.simbolo;
+        escreva("achou", g.simbolo);
+        g = topo;
+    }
+}
+escreva(texto1);

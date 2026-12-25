@@ -1,0 +1,33 @@
+// troca uma letra por vez sem sair do dicionario
+var palavras = ["gato", "pato", "rato", "roto", "pata", "rota", "rosa"];
+
+funcao diferencas(a: texto, b: texto): inteiro {
+    var d = 0;
+    para i em 0..tamanho(a) {
+        se a[i] != b[i] {
+            d += 1;
+        }
+    }
+    retorna d;
+}
+
+var fila = [["gato"]];
+var usadas = conjunto(["gato"]);
+var achou: texto[] = [];
+enquanto nao fila.vazio() e achou.vazio() {
+    var trilha = fila.remover(0);
+    var ultima = trilha.ultimo();
+    para cada p em palavras {
+        se nao usadas.contem(p) e diferencas(ultima, p) == 1 {
+            usadas.adicionar(p);
+            var maior = trilha.copiar();
+            maior.adicionar(p);
+            se p == "rota" {
+                achou = maior;
+                sustar;
+            }
+            fila.adicionar(maior);
+        }
+    }
+}
+escreva(achou.juntar(" -> "));

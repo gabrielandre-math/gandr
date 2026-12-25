@@ -1,0 +1,44 @@
+classe Pedido {
+    nome: texto;
+    urg: inteiro;
+    seguinte: Pedido?;
+    construtor(nome: texto, urg: inteiro, seguinte: Pedido?) {
+        isto.nome = nome;
+        isto.urg = urg;
+        isto.seguinte = seguinte;
+    }
+}
+
+classe FilaUrgente {
+    primeiro: Pedido? = nulo;
+
+    chegar(nome: texto, urg: inteiro) {
+        se isto.primeiro == nulo ou isto.primeiro!.urg < urg {
+            isto.primeiro = novo Pedido(nome, urg, isto.primeiro);
+            retorna;
+        }
+        var a = isto.primeiro!;
+        enquanto a.seguinte != nulo e a.seguinte!.urg >= urg {
+            a = a.seguinte!;
+        }
+        a.seguinte = novo Pedido(nome, urg, a.seguinte);
+    }
+
+    atender(): Pedido? {
+        var p = isto.primeiro;
+        se p != nulo { isto.primeiro = p!.seguinte; }
+        retorna p;
+    }
+}
+
+var pronto = novo FilaUrgente();
+pronto.chegar("gripe", 2);
+pronto.chegar("corte", 5);
+pronto.chegar("febre", 3);
+pronto.chegar("infarto", 9);
+pronto.chegar("tosse", 2);
+var p = pronto.atender();
+enquanto p != nulo {
+    escreva(p!.urg, p!.nome);
+    p = pronto.atender();
+}

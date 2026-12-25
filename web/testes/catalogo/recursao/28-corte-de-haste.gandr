@@ -1,0 +1,24 @@
+// preco[t] = quanto vale um pedaco de tamanho t
+var preco = [0, 1, 5, 8, 9, 10, 17, 17];
+var barra = 7;
+var ganho = vetor(barra + 1, 0);
+var corte = vetor(barra + 1, 0);
+
+para comprimento de 1 ate barra {
+    var top = 0;
+    para t de 1 ate comprimento {
+        var tentativa = preco[t] + ganho[comprimento - t];
+        se tentativa > top {
+            top = tentativa;
+            corte[comprimento] = t;
+        }
+    }
+    ganho[comprimento] = top;
+}
+
+escreva("ganho maximo:", ganho[barra]);
+var falta = barra;
+enquanto falta > 0 {
+    escreva("pedaco de", corte[falta], "por", preco[corte[falta]]);
+    falta = falta - corte[falta];
+}

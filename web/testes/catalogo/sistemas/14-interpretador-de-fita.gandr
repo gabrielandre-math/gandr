@@ -1,0 +1,36 @@
+// oito comandos sobre uma fita de numeros
+var codigo = "++++[>++++++++<-]>+.+.";
+var fita = vetor(5, 0);
+var pos = 0;
+var saida = "";
+var salto: dicionario<inteiro, inteiro> = {};
+var abertos: inteiro[] = [];
+para i em 0..tamanho(codigo) {
+    se codigo[i] == `[` {
+        abertos.adicionar(i);
+    } senao se codigo[i] == `]` {
+        var a = abertos.removerUltimo();
+        salto[a] = i;
+        salto[i] = a;
+    }
+}
+var ip = 0;
+enquanto ip < tamanho(codigo) {
+    escolha codigo[ip] {
+        caso `>`: pos += 1;
+        caso `<`: pos -= 1;
+        caso `+`: fita[pos] += 1;
+        caso `-`: fita[pos] -= 1;
+        caso `.`: saida += texto(caractere(fita[pos]));
+        caso `[`: {
+            se fita[pos] == 0 { ip = salto[ip]; }
+        }
+        caso `]`: {
+            se fita[pos] != 0 { ip = salto[ip]; }
+        }
+        padrao: escreva("ignorado");
+    }
+    ip += 1;
+}
+escreva("fita:", fita);
+escreva("saida:", saida);

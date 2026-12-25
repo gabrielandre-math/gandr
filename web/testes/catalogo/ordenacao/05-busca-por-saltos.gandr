@@ -1,0 +1,35 @@
+funcao menorEntre(a: inteiro, b: inteiro): inteiro {
+    se a < b { retorna a; }
+    retorna b;
+}
+
+funcao buscaSaltos(casas: inteiro[], numero: inteiro): inteiro {
+    var n = tamanho(casas);
+    // tamanho do salto: raiz de n
+    var salto = 1;
+    enquanto (salto + 1) * (salto + 1) <= n {
+        salto++;
+    }
+    var bloco = 0;
+    var limite = salto;
+    // pula de bloco em bloco enquanto o ultimo do bloco for menor
+    enquanto casas[menorEntre(limite, n) - 1] < numero {
+        bloco = limite;
+        limite += salto;
+        se bloco >= n {
+            retorna -1;
+        }
+    }
+    // agora anda casa por casa dentro do bloco
+    para k em bloco..menorEntre(limite, n) {
+        se casas[k] == numero {
+            retorna k;
+        }
+    }
+    retorna -1;
+}
+
+var rua = [10, 14, 22, 31, 38, 45, 57, 60, 72];
+escreva("casa 45 e a de posicao", buscaSaltos(rua, 45));
+escreva("casa 61 deu", buscaSaltos(rua, 61));
+escreva("casa 99 deu", buscaSaltos(rua, 99));

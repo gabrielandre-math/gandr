@@ -1,0 +1,43 @@
+// encaixa a primeira pedra que servir em qualquer ponta
+var mesa = [(6, 6)];
+var maos = [[(6, 3), (1, 1), (2, 5)], [(3, 4), (6, 1), (5, 5)]];
+var jogador = 0;
+var passou = 0;
+enquanto passou < 2 {
+    var esq = mesa.primeiro().0;
+    var dir = mesa.ultimo().1;
+    var jogou = falso;
+    para i em 0..tamanho(maos[jogador]) {
+        var (a, b) = maos[jogador][i];
+        se b == esq {
+            mesa.inserir(0, (a, b));
+            jogou = verdadeiro;
+        } senao se a == esq {
+            mesa.inserir(0, (b, a));
+            jogou = verdadeiro;
+        } senao se a == dir {
+            mesa.adicionar((a, b));
+            jogou = verdadeiro;
+        } senao se b == dir {
+            mesa.adicionar((b, a));
+            jogou = verdadeiro;
+        }
+        se jogou {
+            maos[jogador].remover(i);
+            sustar;
+        }
+    }
+    se jogou {
+        passou = 0;
+        escreva("jogador", jogador, mesa.mapear(p => "${p.0}:${p.1}").juntar(" "));
+        se maos[jogador].vazio() {
+            escreva("jogador", jogador, "bateu");
+            sustar;
+        }
+    } senao {
+        passou += 1;
+        escreva("jogador", jogador, "passa");
+    }
+    jogador = 1 - jogador;
+}
+escreva("sobrou", maos);

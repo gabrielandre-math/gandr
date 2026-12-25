@@ -1,0 +1,22 @@
+importar aleatorio;
+
+aleatorio.semente(5);
+var salto = {3: 11, 9: 2, 14: 19, 17: 7};
+var casas = [0, 0];
+var quem = 0;
+var rodadas = 0;
+enquanto casas[0] < 20 e casas[1] < 20 {
+    var d = aleatorio.inteiro(1, 6);
+    var alvo = casas[quem] + d;
+    var nota = "";
+    se salto.contem(alvo) {
+        nota = se salto[alvo] > alvo { "escada ate " } senao { "cobra ate " };
+        nota += texto(salto[alvo]);
+        alvo = salto[alvo];
+    }
+    casas[quem] = minimo(alvo, 20);
+    escreva("jogador", quem, "tirou", d, casas, nota);
+    quem = 1 - quem;
+    rodadas += 1;
+}
+escreva("ganhou o jogador", 1 - quem, "em", rodadas, "lances");

@@ -1,0 +1,29 @@
+importar { Fila } de estruturas;
+
+classe PilhaDeFilas {
+    principal: Fila<inteiro> = novo Fila<inteiro>();
+    apoio: Fila<inteiro> = novo Fila<inteiro>();
+
+    empilhar(x: inteiro) {
+        isto.apoio.enfileirar(x);
+        enquanto nao isto.principal.vazio() {
+            isto.apoio.enfileirar(isto.principal.desenfileirar());
+        }
+        var t = isto.principal;
+        isto.principal = isto.apoio;
+        isto.apoio = t;
+    }
+
+    desempilhar(): inteiro { retorna isto.principal.desenfileirar(); }
+    vazia(): logico { retorna isto.principal.vazio(); }
+}
+
+var livros = novo PilhaDeFilas();
+livros.empilhar(5);
+livros.empilhar(8);
+livros.empilhar(2);
+escreva("saiu", livros.desempilhar());
+livros.empilhar(9);
+enquanto nao livros.vazia() {
+    escreva("saiu", livros.desempilhar());
+}

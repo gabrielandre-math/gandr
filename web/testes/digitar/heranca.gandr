@@ -1,0 +1,14 @@
+abstrata classe Forma {
+    abstrata area(): real;
+}
+classe Quadrado herda Forma {
+    lado: real;
+    construtor(lado: real) {
+        isto.lado = lado;
+    }
+    @sobrescreve
+    area(): real {
+        retorna isto.lado ** 2;
+    }
+}
+escreva(novo Quadrado(2.0).area());

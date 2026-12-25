@@ -71,13 +71,20 @@ const abrir = (onde: HTMLElement, fonte: Fonte, o: OpcoesDaPagina) =>
 /** Roda o código e mostra ele acontecendo dentro de `onde`. Um erro no código chega como exceção, com a linha. */
 export async function assistir(onde: HTMLElement, codigo: string, o: OpcoesDaPagina = {}): Promise<Palco> {
   const chamar = await nucleo(new URL(o.base || '.', o.base ? document.baseURI : import.meta.url).href);
-  const r = await chamar('viagemGravar', { principal: 'principal.gandr', arquivos: { 'principal.gandr': codigo } }, o.entrada || '', o.limite || 0);
+  const semente = Math.floor(Math.random() * 2 ** 52);
+  const gravar = (entrada: string) => chamar('viagemGravar', { principal: 'principal.gandr', arquivos: { 'principal.gandr': codigo } }, entrada, o.limite || 0, semente);
+  const r = await gravar(o.entrada || '');
   if (!r.compilou) {
     const d = (r.diagnosticos || []).find((x: any) => x.severidade === 'erro');
     throw new Error(d ? `Linha ${d.linha}: ${d.mensagem}` : 'O programa tem erros.');
   }
   if (!r.total) throw new Error('O programa não tem nenhuma linha para rodar.');
-  return abrir(onde, fonteDe((de, quantos) => chamar('viagemCenas', de, quantos), r, codigo), o);
+  const fonte = (g: any, entrada: string): Fonte =>
+    fonteDe((de, quantos) => chamar('viagemCenas', de, quantos), g, codigo, undefined, async (linha) => {
+      const mais = `${entrada && !entrada.endsWith('\n') ? `${entrada}\n` : entrada}${linha}\n`;
+      return fonte(await gravar(mais), mais);
+    });
+  return abrir(onde, fonte(r, o.entrada || ''), o);
 }
 
 /** Guarda a execução inteira, para a página mostrar sem o Gandr. `chamar` é o núcleo que já gravou o programa. */

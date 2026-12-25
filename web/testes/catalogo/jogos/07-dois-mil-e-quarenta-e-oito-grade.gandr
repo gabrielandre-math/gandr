@@ -1,0 +1,32 @@
+// empurra a grade para cima, mexendo no proprio tabuleiro
+var g = [
+    [2, 0, 4, 0],
+    [2, 8, 0, 0],
+    [4, 8, 4, 2],
+    [0, 2, 0, 2]
+];
+var pontos = 0;
+para c em 0..4 {
+    var vaga = 0;
+    var podeJuntar = falso;
+    para l em 0..4 {
+        var peca = g[l][c];
+        se peca == 0 {
+            continua;
+        }
+        g[l][c] = 0;
+        se podeJuntar e g[vaga - 1][c] == peca {
+            g[vaga - 1][c] *= 2;
+            pontos += peca * 2;
+            podeJuntar = falso;
+        } senao {
+            g[vaga][c] = peca;
+            vaga += 1;
+            podeJuntar = verdadeiro;
+        }
+    }
+}
+para cada l em g {
+    escreva(l);
+}
+escreva("pontos:", pontos);

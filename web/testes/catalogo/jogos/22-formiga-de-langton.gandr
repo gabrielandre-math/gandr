@@ -1,0 +1,24 @@
+var n = 7;
+var chao = [vetor(n, 0) para cada i em 0..n];
+var l, c = 3, 3;
+var rumo = 0;
+var dl = [-1, 0, 1, 0];
+var dc = [0, 1, 0, -1];
+para volta de 1 ate 30 {
+    se chao[l][c] == 0 {
+        rumo = (rumo + 1) % 4;
+        chao[l][c] = 1;
+    } senao {
+        rumo = (rumo + 3) % 4;
+        chao[l][c] = 0;
+    }
+    l += dl[rumo];
+    c += dc[rumo];
+}
+para i em 0..n {
+    var s = "";
+    para j em 0..n {
+        s += se i == l e j == c { "@" } senao se chao[i][j] == 1 { "#" } senao { "." };
+    }
+    escreva(s);
+}

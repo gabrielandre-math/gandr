@@ -1,0 +1,22 @@
+funcao primo(n: inteiro): logico {
+    se n < 2 { retorna falso; }
+    se n == 2 { retorna verdadeiro; }
+    se n % 2 == 0 { retorna falso; }
+    var d = 3;
+    enquanto d * d <= n {
+        se n % d == 0 {
+            escreva("  ", n, "divide por", d);
+            retorna falso;
+        }
+        d += 2;
+    }
+    retorna verdadeiro;
+}
+
+para cada num em [1, 2, 49, 91, 97, 221] {
+    se primo(num) {
+        escreva(num, "e primo");
+    } senao {
+        escreva(num, "nao e primo");
+    }
+}

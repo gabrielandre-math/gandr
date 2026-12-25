@@ -1,0 +1,22 @@
+var contas = 0;
+
+funcao kar(x: inteiro, y: inteiro): inteiro {
+    se x < 10 ou y < 10 {
+        contas += 1;
+        retorna x * y;
+    }
+    var digitos = maximo(tamanho(texto(x)), tamanho(texto(y)));
+    var corte = 1;
+    para i em 0..digitos / 2 {
+        corte *= 10;
+    }
+    var a, b = x / corte, x % corte;
+    var c, d = y / corte, y % corte;
+    var alto = kar(a, c);
+    var baixo = kar(b, d);
+    var meio = kar(a + b, c + d) - alto - baixo;
+    retorna alto * corte * corte + meio * corte + baixo;
+}
+
+escreva("1234 x 5678 =", kar(1234, 5678));
+escreva("contas de um algarismo:", contas);

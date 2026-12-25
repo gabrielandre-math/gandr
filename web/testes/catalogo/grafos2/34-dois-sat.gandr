@@ -1,0 +1,46 @@
+// (a ou b) e (nao a ou c) e (nao b ou nao c); vertice 2i = variavel, 2i+1 = negada
+var clausulas = [(0, 2), (1, 4), (3, 5)];
+var nomes = ["a", "nao a", "b", "nao b", "c", "nao c"];
+var implica: inteiro[][] = [[] para cada i em 0..6];
+para cada (x, y) em clausulas {
+    implica[x ^ 1].adicionar(y);
+    implica[y ^ 1].adicionar(x);
+}
+para i em 0..6 {
+    escreva(nomes[i], "->", implica[i].mapear(j => nomes[j]));
+}
+
+var valor = vetor(6, falso);
+
+funcao puxa(lit: inteiro, trilha: inteiro[]): logico {
+    se valor[lit ^ 1] {
+        retorna falso;
+    }
+    se valor[lit] {
+        retorna verdadeiro;
+    }
+    valor[lit] = verdadeiro;
+    trilha.adicionar(lit);
+    para cada prox em implica[lit] {
+        se nao puxa(prox, trilha) {
+            retorna falso;
+        }
+    }
+    retorna verdadeiro;
+}
+
+var daCerto = verdadeiro;
+para v em 0..3 {
+    se nao valor[2 * v] e nao valor[2 * v + 1] {
+        var trilha: inteiro[] = [];
+        se nao puxa(2 * v, trilha) {
+            para cada t em trilha {
+                valor[t] = falso;
+            }
+            trilha.limpar();
+            daCerto = daCerto e puxa(2 * v + 1, trilha);
+        }
+    }
+}
+escreva("tem solucao?", daCerto);
+escreva("a =", valor[0], "b =", valor[2], "c =", valor[4]);

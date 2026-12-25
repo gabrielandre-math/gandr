@@ -174,6 +174,16 @@ impl Caixa {
             Caixa::Nativo(n) => n.tipo,
         }
     }
+
+    /// Quantos valores a caixa guarda.
+    pub fn casas(&self) -> usize {
+        match self {
+            Caixa::Vetor(xs) | Caixa::Tupla(xs) | Caixa::Conjunto(xs) => xs.len(),
+            Caixa::Dicionario(xs) => 2 * xs.len(),
+            Caixa::Objeto { campos, .. } => campos.len(),
+            Caixa::Funcao(_) | Caixa::Nativo(_) => 0,
+        }
+    }
 }
 
 /// Um quadro da pilha de chamadas.
@@ -206,6 +216,14 @@ pub struct Retrato {
     pub funcoes: HashMap<u64, FuncaoVista>,
     /// As classes como o código as declara (idem).
     pub classes: Rc<crate::desenho::reconhecer::Classes>,
+}
+
+impl Retrato {
+    /// A caixa do montão com este número.
+    pub fn caixa(&self, id: u64) -> Option<&Caixa> {
+        let i = self.montao.binary_search_by_key(&id, |(x, _)| *x).ok()?;
+        Some(&self.montao[i].1)
+    }
 }
 
 /// As casas de uma estrutura usadas pelo passo e as que já foram usadas no
@@ -241,6 +259,34 @@ pub struct Apontado {
     pub eixo: u8,
     pub nome: Txt,
     pub valor: i64,
+}
+
+/// O que só o modo de assistir mostra: as variáveis que dizem posição ficam à
+/// vista enquanto existem, com o trecho em que o programa trabalha.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DaCena {
+    pub apontados: Vec<Apontado>,
+    /// Desses, os que são campo de um objeto (`topo`), e não variável.
+    pub campos: Vec<(u64, Txt)>,
+    /// As casas que a volta de agora já percorreu (ou que uma recursão que
+    /// volta atrás escolheu e ainda não desfez), de cada vetor.
+    pub passadas: HashMap<u64, Vec<usize>>,
+    /// O trecho em uso de cada vetor (0) e das colunas de cada matriz (1);
+    /// vazio quando o começo passou do fim.
+    pub trechos: HashMap<(u64, u8), (i64, i64)>,
+    pub letras: Vec<LetrasVistas>,
+}
+
+/// Um texto que a função de agora lê letra por letra.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LetrasVistas {
+    /// Como o programa o chama: `t`, `isto.frase`.
+    pub nome: String,
+    /// Quantas letras ele tem.
+    pub total: usize,
+    pub marcas: Marcas<usize>,
+    pub apontados: Vec<(Txt, i64)>,
+    pub trecho: Option<(i64, i64)>,
 }
 
 /// Uma variável que serve de chave ou de argumento: o `atual` de `d[atual]`,
@@ -302,6 +348,7 @@ pub struct UsosVistos {
     pub comparou: bool,
     /// O passo usou casas demais para mostrar todas.
     pub demais: bool,
+    pub cena: DaCena,
 }
 
 /// Dá números pequenos e estáveis aos objetos entre um retrato e outro.
@@ -549,6 +596,71 @@ impl Vm {
         r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
         r.destaques = self.destaques_vistos(numeracao);
         r
+    }
+
+    /// Dá a cada valor o número que ele tinha em `antes`, o retrato deste
+    /// mesmo instante numa execução anterior do programa. Os objetos de classe
+    /// já se acham pela ordem de criação; um vetor, só pelo caminho que leva
+    /// a ele. Vale chamar antes do primeiro retrato com esta `numeracao`.
+    pub fn renumerar(&self, antes: &Retrato, numeracao: &mut Numeracao) {
+        let mut desta = numeracao.continuar();
+        let agora = self.retrato(&mut desta);
+        let mut pares: Vec<(u64, u64)> = Vec::new();
+        let mut feitos: HashMap<u64, u64> = HashMap::new();
+        let mut dados = std::collections::HashSet::new();
+        fn par(pares: &mut Vec<(u64, u64)>, a: &Visto, b: &Visto) {
+            if let (Visto::Ref(a), Visto::Ref(b)) = (a, b) {
+                pares.push((*a, *b));
+            }
+        }
+        fn nomeados(pares: &mut Vec<(u64, u64)>, a: &[(Txt, Visto)], b: &[(Txt, Visto)]) {
+            for ((m, x), (n, y)) in a.iter().zip(b) {
+                if m == n {
+                    par(pares, x, y);
+                }
+            }
+        }
+        for (a, b) in agora.quadros.iter().zip(&antes.quadros) {
+            nomeados(&mut pares, &a.variaveis, &b.variaveis);
+        }
+        nomeados(&mut pares, &agora.globais, &antes.globais);
+        while let Some((novo, velho)) = pares.pop() {
+            if feitos.contains_key(&novo) || !dados.insert(velho) {
+                continue;
+            }
+            feitos.insert(novo, velho);
+            if let (Some(a), Some(b)) = (agora.funcoes.get(&novo), antes.funcoes.get(&velho)) {
+                nomeados(&mut pares, &a.guarda, &b.guarda);
+            }
+            match (agora.caixa(novo), antes.caixa(velho)) {
+                (Some(Caixa::Vetor(a)), Some(Caixa::Vetor(b)))
+                | (Some(Caixa::Tupla(a)), Some(Caixa::Tupla(b)))
+                | (Some(Caixa::Conjunto(a)), Some(Caixa::Conjunto(b))) => {
+                    for (x, y) in a.iter().zip(b) {
+                        par(&mut pares, x, y);
+                    }
+                }
+                (Some(Caixa::Dicionario(a)), Some(Caixa::Dicionario(b))) => {
+                    for ((c, x), (d, y)) in a.iter().zip(b) {
+                        par(&mut pares, c, d);
+                        par(&mut pares, x, y);
+                    }
+                }
+                (Some(Caixa::Objeto { campos: a, .. }), Some(Caixa::Objeto { campos: b, .. })) => {
+                    nomeados(&mut pares, a, b)
+                }
+                _ => {}
+            }
+        }
+        // os objetos de classe têm o número pela ordem de criação
+        let de_classe: std::collections::HashSet<u64> = desta.objetos.values().copied().collect();
+        for (endereco, novo) in &desta.ids {
+            if let Some(velho) = feitos.get(novo).filter(|_| !de_classe.contains(novo)) {
+                numeracao.ids.insert(*endereco, *velho);
+                numeracao.lugares.insert(*velho, *endereco as u64);
+            }
+        }
+        numeracao.presos.append(&mut desta.presos);
     }
 
     /// Os parâmetros da função e as variáveis de fora que ela guarda.

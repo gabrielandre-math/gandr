@@ -1,0 +1,29 @@
+// chuta a posicao pela proporcao, como quem abre um dicionario
+var anos = [1950, 1958, 1962, 1970, 1994, 2002, 2010, 2022];
+var procurado = 1970;
+
+var baixo = 0;
+var alto = tamanho(anos) - 1;
+var resposta = -1;
+
+enquanto baixo <= alto e procurado >= anos[baixo] e procurado <= anos[alto] {
+    se anos[baixo] == anos[alto] {
+        se anos[baixo] == procurado {
+            resposta = baixo;
+        }
+        sustar;
+    }
+    var faixa = anos[alto] - anos[baixo];
+    var chute = baixo + (procurado - anos[baixo]) * (alto - baixo) / faixa;
+    escreva("chute na posicao", chute, "ano", anos[chute]);
+    se anos[chute] == procurado {
+        resposta = chute;
+        sustar;
+    }
+    se anos[chute] < procurado {
+        baixo = chute + 1;
+    } senao {
+        alto = chute - 1;
+    }
+}
+escreva("resposta:", resposta);

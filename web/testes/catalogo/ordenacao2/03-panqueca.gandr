@@ -1,0 +1,27 @@
+// so vale virar um pedaco do topo da pilha
+funcao virar(p: inteiro[], ate1: inteiro) {
+    var i = 0;
+    var j = ate1;
+    enquanto i < j {
+        p[i], p[j] = p[j], p[i];
+        i++;
+        j--;
+    }
+}
+
+var panquecas = [3, 6, 2, 7, 1, 5];
+para base de tamanho(panquecas) - 1 ate 1 passo -1 {
+    var maior = 0;
+    para i de 1 ate base {
+        se panquecas[i] > panquecas[maior] { maior = i; }
+    }
+    se maior != base {
+        se maior > 0 {
+            virar(panquecas, maior);
+            escreva("vira", maior + 1, panquecas);
+        }
+        virar(panquecas, base);
+        escreva("vira", base + 1, panquecas);
+    }
+}
+escreva("pronta:", panquecas);

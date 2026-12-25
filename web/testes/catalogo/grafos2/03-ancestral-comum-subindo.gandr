@@ -1,0 +1,38 @@
+var chefe = {
+    "Bia": "Ana", "Caio": "Ana", "Davi": "Bia", "Eva": "Bia",
+    "Fabio": "Davi", "Gil": "Caio"
+};
+
+funcao nivel(pessoa: texto): inteiro {
+    var p = pessoa;
+    var d = 0;
+    enquanto chefe.contem(p) {
+        p = chefe[p];
+        d += 1;
+    }
+    retorna d;
+}
+
+funcao chefeEmComum(a: texto, b: texto): texto {
+    var x = a;
+    var y = b;
+    var nx = nivel(x);
+    var ny = nivel(y);
+    enquanto nx > ny {
+        x = chefe[x];
+        nx -= 1;
+    }
+    enquanto ny > nx {
+        y = chefe[y];
+        ny -= 1;
+    }
+    enquanto x != y {
+        x = chefe[x];
+        y = chefe[y];
+    }
+    retorna x;
+}
+
+escreva("Fabio e Eva:", chefeEmComum("Fabio", "Eva"));
+escreva("Fabio e Gil:", chefeEmComum("Fabio", "Gil"));
+escreva("Davi e Fabio:", chefeEmComum("Davi", "Fabio"));

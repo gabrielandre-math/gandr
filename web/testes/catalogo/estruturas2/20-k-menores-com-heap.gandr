@@ -1,0 +1,28 @@
+// heap maximo de tamanho k: o topo e o pior dos escolhidos
+var tempos = [52, 48, 61, 45, 70, 43, 50, 47];
+var k = 3;
+var esc: inteiro[] = [];
+
+para cada t em tempos {
+    se tamanho(esc) < k {
+        esc.adicionar(t);
+        var i = tamanho(esc) - 1;
+        enquanto i > 0 e esc[i] > esc[(i - 1) / 2] {
+            var p = (i - 1) / 2;
+            esc[i], esc[p] = esc[p], esc[i];
+            i = p;
+        }
+    } senao se t < esc[0] {
+        escreva("sai", esc[0], "entra", t);
+        esc[0] = t;
+        var i = 0;
+        enquanto 2 * i + 1 < k {
+            var f = 2 * i + 1;
+            se f + 1 < k e esc[f + 1] > esc[f] { f += 1; }
+            se esc[i] >= esc[f] { sustar; }
+            esc[i], esc[f] = esc[f], esc[i];
+            i = f;
+        }
+    }
+}
+escreva("os", k, "menores tempos:", esc);

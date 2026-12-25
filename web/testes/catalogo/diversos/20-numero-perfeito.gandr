@@ -1,0 +1,22 @@
+funcao divisores(n: inteiro): inteiro[] {
+    var lista: inteiro[] = [];
+    para d de 1 ate n / 2 {
+        se n % d == 0 {
+            lista.adicionar(d);
+        }
+    }
+    retorna lista;
+}
+
+para cada n em [6, 12, 28] {
+    var divs = divisores(n);
+    var total = 0;
+    para cada d em divs { total += d; }
+    se total == n {
+        escreva(n, "perfeito:", divs);
+    } senao se total > n {
+        escreva(n, "abundante, soma", total);
+    } senao {
+        escreva(n, "deficiente, soma", total);
+    }
+}

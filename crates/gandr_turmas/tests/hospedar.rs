@@ -244,7 +244,20 @@ fn emails(pasta: &Path) -> Vec<String> {
                 .unwrap()
                 .replace("\r\n", "\n");
             let (cabecalhos, corpo) = t.split_once("\n\n").unwrap();
-            format!("{cabecalhos}\n\n{}", base64(corpo))
+            // com HTML, vale a parte em texto puro (a primeira)
+            let corpo = match cabecalhos
+                .split("boundary=\"")
+                .nth(1)
+                .and_then(|r| r.split('"').next())
+            {
+                Some(f) => {
+                    let parte = corpo.split(&format!("--{f}")).nth(1).unwrap_or("");
+                    let (_, b) = parte.split_once("\n\n").unwrap_or(("", ""));
+                    b.to_string()
+                }
+                None => corpo.to_string(),
+            };
+            format!("{cabecalhos}\n\n{}", base64(&corpo))
         })
         .collect();
     v.sort();
@@ -274,6 +287,12 @@ fn cena(nome: &str, extra: &str) -> Cena {
     let toml = format!(
         "[servidor]\nendereco = \"{ENDERECO}\"\nnome = \"Turmas da Escola\"\neditor = \"editor\"\nentregas = \"entregas\"\ndados = \"dados\"\n\n[email]\nmodo = \"arquivo\"\npasta = \"saida\"\nremetente = \"Turmas <turmas@exemplo.br>\"\naviso_de_prazo_horas = 24\n\n[backup]\npasta = \"copias\"\nhora_utc = 0\nmanter = 3\n{extra}"
     );
+    // "sem-email": o e-mail fica para a tela de e-mail do servidor
+    let toml = if extra == "sem-email" {
+        toml.replace("[email]\nmodo = \"arquivo\"\npasta = \"saida\"\nremetente = \"Turmas <turmas@exemplo.br>\"\naviso_de_prazo_horas = 24\n\n", "").replace("sem-email", "")
+    } else {
+        toml
+    };
     let config = Config::de_texto(&toml, &pasta).unwrap();
     let link = {
         let b = Banco::abrir_dados(&config.dados).unwrap();
@@ -783,4 +802,260 @@ fn saude_registro_instituicoes_e_backup() {
     assert_eq!(st, 200);
     let eva_id = b.conta_por_email("eva@aluno.br").unwrap().0.id;
     assert_eq!(b.instituicao_da_conta(eva_id), Some(uerj));
+}
+
+#[test]
+fn mensagem_do_professor_notificacao_resposta_e_preferencias() {
+    let mut c = cena("mensagens", "");
+    let (mut bruno, st, _) = c.aluno("Bruno Rocha", "bruno@aluno.test", true);
+    assert_eq!(st, 200);
+    let (mut carla, st, _) = c.aluno("Carla Souza", "carla@aluno.test", true);
+    assert_eq!(st, 200);
+    let t = c.turma.clone();
+    // a professora ficou sabendo das entradas, numa notificação só
+    let (_, n) = c.ana.conta(&c.s, "GET", "notificacoes", None);
+    let itens = valor(&n, &["itens"]).lista().unwrap().to_vec();
+    assert_eq!(itens.len(), 1, "{}", n.escrever());
+    assert!(
+        texto(&itens[0], &["titulo"]).starts_with("2 alunos entraram"),
+        "{}",
+        n.escrever()
+    );
+
+    // rascunho com campo, prévia, envio com 0 s de desfazer
+    let corpo = Json::ler(r#"[{"t":"p","c":[{"t":"texto","v":"Olá, "},{"t":"campo","nome":"primeiro_nome","reserva":"aluno"},{"t":"texto","v":". A prova muda de sala."}]}]"#).unwrap();
+    let rascunho = Json::objeto()
+        .com("tipo", "aviso")
+        .com("assunto", "Sala da prova")
+        .com("corpo", corpo)
+        .com("destino", Json::objeto().com("tipo", "turma"));
+    let (st, j) = c.ana.conta(
+        &c.s,
+        "POST",
+        &format!("turmas/{t}/mensagens/salvar"),
+        Some(rascunho.clone()),
+    );
+    assert_eq!(st, 200, "{}", j.escrever());
+    let id = inteiro(&j, &["id"]);
+    let (st, p) = c.ana.conta(
+        &c.s,
+        "POST",
+        &format!("turmas/{t}/mensagens/previa"),
+        Some(rascunho.com("id", id)),
+    );
+    assert_eq!(st, 200, "{}", p.escrever());
+    assert!(
+        texto(&p, &["texto"]).starts_with("Olá, Bruno."),
+        "{}",
+        p.escrever()
+    );
+    assert!(texto(&p, &["html"]).contains("prefers-color-scheme"));
+    let (st, j) = c.ana.conta(
+        &c.s,
+        "POST",
+        &format!("turmas/{t}/mensagens/enviar"),
+        Some(Json::objeto().com("id", id).com("desfazer", 0)),
+    );
+    assert_eq!(st, 200, "{}", j.escrever());
+    assert_eq!(inteiro(&j, &["para"]), 2);
+    let feito = c.trabalhar();
+    assert_eq!(inteiro(&feito, &["mensagens"]), 2, "{}", feito.escrever());
+
+    // cada um recebe o seu, só com o próprio endereço
+    let lista = emails(&c.saida());
+    let do_bruno: Vec<&String> = lista
+        .iter()
+        .filter(|m| m.contains("Sala da prova"))
+        .collect();
+    assert!(
+        do_bruno
+            .iter()
+            .any(|m| m.contains("To: bruno@aluno.test") && !m.contains("carla@")),
+        "{lista:?}"
+    );
+    assert!(
+        do_bruno.iter().any(|m| m.contains("Olá, Carla.")),
+        "{lista:?}"
+    );
+    assert!(lista
+        .iter()
+        .all(|m| !m.contains("Cc:") && !m.contains("Bcc:")));
+
+    // o aluno vê na central e abre: a professora vê "lida"
+    let (_, n) = bruno.conta(&c.s, "GET", "notificacoes", None);
+    assert_eq!(inteiro(&n, &["nao_lidas"]), 1, "{}", n.escrever());
+    assert!(n.escrever().contains("Olá, Bruno."), "{}", n.escrever());
+    let (_, ms) = bruno.conta(&c.s, "GET", &format!("turmas/{t}/mensagens"), None);
+    assert_eq!(valor(&ms, &["mensagens"]).lista().unwrap().len(), 1);
+    let (st, _) = bruno.conta(&c.s, "GET", &format!("mensagens/{id}"), None);
+    assert_eq!(st, 200);
+    let (_, d) = c
+        .ana
+        .conta(&c.s, "GET", &format!("turmas/{t}/mensagens/{id}"), None);
+    let dest = valor(&d, &["destinatarios"]).lista().unwrap();
+    assert!(
+        dest.iter()
+            .any(|x| texto(x, &["nome"]) == "Bruno Rocha" && !valor(x, &["lida"]).eh_nulo()),
+        "{}",
+        d.escrever()
+    );
+    // aviso não recebe resposta; a conversa do aluno chega à professora
+    let (st, _) = bruno.conta(
+        &c.s,
+        "POST",
+        &format!("mensagens/{id}/responder"),
+        Some(obj(&[("texto", "ok")])),
+    );
+    assert_eq!(st, 403);
+    let (st, j) = carla.conta(
+        &c.s,
+        "POST",
+        &format!("turmas/{t}/conversa"),
+        Some(obj(&[("texto", "Posso fazer a prova em outro horário?")])),
+    );
+    assert_eq!(st, 200, "{}", j.escrever());
+    let conversa = inteiro(&j, &["mensagem"]);
+    let (_, n) = c.ana.conta(&c.s, "GET", "notificacoes?aba=precisa", None);
+    assert!(
+        n.escrever().contains("Posso fazer a prova"),
+        "{}",
+        n.escrever()
+    );
+    let (st, _) = c.ana.conta(
+        &c.s,
+        "POST",
+        &format!("mensagens/{conversa}/responder"),
+        Some(
+            Json::objeto()
+                .com("texto", "Pode, na quinta.")
+                .com("aluno", carla_conta(&mut carla, &c.s)),
+        ),
+    );
+    assert_eq!(st, 200);
+    let (_, fio) = carla.conta(&c.s, "GET", &format!("mensagens/{conversa}"), None);
+    assert_eq!(
+        valor(&fio, &["fio"]).lista().unwrap().len(),
+        2,
+        "{}",
+        fio.escrever()
+    );
+    // outro aluno não vê a conversa
+    let (st, _) = bruno.conta(&c.s, "GET", &format!("mensagens/{conversa}"), None);
+    assert_eq!(st, 404);
+
+    // preferências: essencial não desliga; o aviso desliga pelo link do rodapé
+    let (st, _) = bruno.conta(
+        &c.s,
+        "POST",
+        "preferencias",
+        Some(obj(&[("tipo", "prova"), ("canal", "nada")])),
+    );
+    assert_eq!(st, 400);
+    let (st, _) = bruno.conta(
+        &c.s,
+        "POST",
+        "preferencias",
+        Some(obj(&[("tipo", "dica"), ("canal", "nada")])),
+    );
+    assert_eq!(st, 200);
+    let (st, _) = bruno.conta(
+        &c.s,
+        "POST",
+        "notificacoes/ler",
+        Some(Json::objeto().com("ids", Json::Lista(vec![]))),
+    );
+    assert_eq!(st, 200);
+    let (_, n) = bruno.conta(&c.s, "GET", "notificacoes", None);
+    assert_eq!(inteiro(&n, &["nao_lidas"]), 0);
+}
+
+fn carla_conta(n: &mut Navegador, s: &Servidor) -> i64 {
+    let (_, eu) = n.conta(s, "GET", "eu", None);
+    inteiro(&eu, &["conta", "id"])
+}
+
+#[test]
+fn email_pela_tela_guarda_a_senha_fora_do_banco() {
+    let mut c = cena("email-tela", "sem-email");
+    let (_, e) = c.ana.conta(&c.s, "GET", "servidor/email", None);
+    assert_eq!(texto(&e, &["origem"]), "nenhum");
+    let (st, e) = c.ana.conta(
+        &c.s,
+        "POST",
+        "servidor/email",
+        Some(obj(&[
+            ("modo", "smtp"),
+            ("servidor", "smtp.exemplo.test"),
+            ("seguranca", "starttls"),
+            ("usuario", "turmas@exemplo.test"),
+            ("senha", "segredo-do-smtp-123"),
+            ("remetente", "Turmas <turmas@exemplo.test>"),
+        ])),
+    );
+    assert_eq!(st, 200, "{}", e.escrever());
+    assert!(
+        !e.escrever().contains("segredo-do-smtp"),
+        "a senha não volta"
+    );
+    assert!(!valor(&e, &["senha_gravada"]).eh_nulo());
+    let arquivo = c.pasta.join("dados/segredos/smtp.senha");
+    assert_eq!(
+        std::fs::read_to_string(&arquivo).unwrap(),
+        "segredo-do-smtp-123"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&arquivo).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+    // o banco, o registro e a cópia de segurança não têm a senha
+    let banco = std::fs::read(c.pasta.join("dados/turmas.sqlite")).unwrap_or_default();
+    assert!(!String::from_utf8_lossy(&banco).contains("segredo-do-smtp"));
+    c.trabalhar();
+    for e in walk(&c.pasta.join("copias")) {
+        let t = std::fs::read(&e).unwrap_or_default();
+        assert!(
+            !String::from_utf8_lossy(&t).contains("segredo-do-smtp"),
+            "{}",
+            e.display()
+        );
+    }
+    // trocar o resto sem mandar a senha mantém a senha
+    let (st, _) = c.ana.conta(
+        &c.s,
+        "POST",
+        "servidor/email",
+        Some(obj(&[
+            ("modo", "arquivo"),
+            ("remetente", "Turmas <turmas@exemplo.test>"),
+        ])),
+    );
+    assert_eq!(st, 200);
+    assert!(arquivo.exists());
+    let (_, t) = c
+        .ana
+        .conta(&c.s, "POST", "servidor/email/testar", Some(Json::objeto()));
+    assert_eq!(valor(&t, &["ok"]).logico(), Some(true), "{}", t.escrever());
+    // aluno não configura
+    let (mut bruno, _, _) = c.aluno("Bruno Rocha", "bruno@aluno.test", true);
+    let (st, _) = bruno.conta(&c.s, "GET", "servidor/email", None);
+    assert_eq!(st, 403);
+}
+
+fn walk(p: &Path) -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if let Ok(d) = std::fs::read_dir(p) {
+        for e in d.flatten() {
+            let q = e.path();
+            if q.is_dir() {
+                v.extend(walk(&q));
+            } else {
+                v.push(q);
+            }
+        }
+    }
+    v
 }

@@ -1,0 +1,36 @@
+// # parede, espaco livre, S saida, . caminho
+var mapa = [
+    [`#`, `#`, `#`, `#`, `#`, `#`],
+    [`#`, ` `, ` `, `#`, ` `, `#`],
+    [`#`, `#`, ` `, `#`, ` `, `#`],
+    [`#`, ` `, ` `, ` `, ` `, `#`],
+    [`#`, ` `, `#`, `#`, `S`, `#`],
+    [`#`, `#`, `#`, `#`, `#`, `#`]
+];
+var passos = 0;
+
+funcao andar(l: inteiro, c: inteiro): logico {
+    se mapa[l][c] == `S` {
+        retorna verdadeiro;
+    }
+    se mapa[l][c] != ` ` {
+        retorna falso;
+    }
+    mapa[l][c] = `.`;
+    passos += 1;
+    se andar(l + 1, c) ou andar(l, c - 1) ou andar(l, c + 1) ou andar(l - 1, c) {
+        retorna verdadeiro;
+    }
+    mapa[l][c] = `x`;
+    retorna falso;
+}
+
+var achou = andar(1, 1);
+para cada linha em mapa {
+    escreva(linha.juntar(""));
+}
+se achou {
+    escreva("achou a saida depois de visitar", passos, "casas");
+} senao {
+    escreva("preso no labirinto");
+}

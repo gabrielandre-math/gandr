@@ -1,0 +1,42 @@
+// apaga trios, deixa cair e procura de novo
+var mina = [
+    [`r`, `g`, `b`, `g`],
+    [`r`, `b`, `b`, `g`],
+    [`r`, `r`, `r`, `b`],
+    [`b`, `b`, `g`, `g`]
+];
+var cascata = 0;
+var achou = verdadeiro;
+enquanto achou {
+    achou = falso;
+    para l em 0..4 {
+        para c em 0..2 {
+            var x = mina[l][c];
+            se x != `.` e mina[l][c + 1] == x e mina[l][c + 2] == x {
+                para k em c..c + 3 {
+                    mina[l][k] = `.`;
+                }
+                achou = verdadeiro;
+            }
+        }
+    }
+    se achou {
+        cascata += 1;
+        para c em 0..4 {
+            para l de 3 ate 1 passo -1 {
+                var acima = l;
+                enquanto acima >= 0 e mina[acima][c] == `.` {
+                    acima -= 1;
+                }
+                se acima >= 0 e acima != l {
+                    mina[l][c] = mina[acima][c];
+                    mina[acima][c] = `.`;
+                }
+            }
+        }
+        escreva("cascata", cascata);
+        para cada linha em mina {
+            escreva(linha.juntar(" "));
+        }
+    }
+}

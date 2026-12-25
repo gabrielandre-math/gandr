@@ -1,0 +1,29 @@
+// ordena pela unidade, depois dezena, depois centena
+funcao porDigito(nums: inteiro[], casa: inteiro): inteiro[] {
+    var cont = vetor(10, 0);
+    para cada x em nums {
+        cont[x / casa % 10] += 1;
+    }
+    para d de 1 ate 9 {
+        cont[d] += cont[d - 1];
+    }
+    var novoVet = vetor(tamanho(nums), 0);
+    para i de tamanho(nums) - 1 ate 0 passo -1 {
+        var digito = nums[i] / casa % 10;
+        cont[digito] -= 1;
+        novoVet[cont[digito]] = nums[i];
+    }
+    retorna novoVet;
+}
+
+var ceps = [170, 45, 75, 90, 802, 24, 2, 66];
+var maiorCep = ceps[0];
+para cada c em ceps {
+    se c > maiorCep { maiorCep = c; }
+}
+var casa = 1;
+enquanto maiorCep / casa > 0 {
+    ceps = porDigito(ceps, casa);
+    escreva("casa", casa, ceps);
+    casa *= 10;
+}

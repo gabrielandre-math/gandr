@@ -1,0 +1,17 @@
+var tabela = [5, -1, 2, -1];     // pagina -> moldura
+var tamPagina = 16;
+var falhas = 0;
+var livre = 7;
+para cada endereco em [3, 20, 37, 30, 63] {
+    var pagina = endereco / tamPagina;
+    var desloc = endereco % tamPagina;
+    se tabela[pagina] == -1 {
+        tabela[pagina] = livre;
+        livre += 1;
+        falhas += 1;
+        escreva("falha na pagina", pagina);
+    }
+    var fisico = tabela[pagina] * tamPagina + desloc;
+    escreva(endereco, "= pagina", pagina, "+", desloc, "-> fisico", fisico);
+}
+escreva("tabela:", tabela, "falhas:", falhas);

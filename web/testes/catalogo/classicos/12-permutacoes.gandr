@@ -1,0 +1,25 @@
+var letras = ["A", "B", "C"];
+var usado = [falso, falso, falso];
+var atual: texto[] = [];
+var total = 0;
+
+funcao permuta() {
+    se tamanho(atual) == tamanho(letras) {
+        total++;
+        escreva(atual.juntar(""));
+        retorna;
+    }
+    para i em 0..tamanho(letras) {
+        se usado[i] {
+            continua;
+        }
+        usado[i] = verdadeiro;
+        atual.adicionar(letras[i]);
+        permuta();
+        atual.removerUltimo();
+        usado[i] = falso;
+    }
+}
+
+permuta();
+escreva("total:", total);

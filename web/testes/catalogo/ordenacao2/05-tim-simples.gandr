@@ -1,0 +1,47 @@
+// corridas de 4 com insercao, depois intercala
+const CORRIDA = 4;
+
+funcao inserirTrecho(a: inteiro[], l: inteiro, r: inteiro) {
+    para i de l + 1 ate r {
+        var x = a[i];
+        var j = i - 1;
+        enquanto j >= l e a[j] > x {
+            a[j + 1] = a[j];
+            j--;
+        }
+        a[j + 1] = x;
+    }
+}
+
+funcao intercalar(a: inteiro[], l: inteiro, m: inteiro, r: inteiro) {
+    se a[m] <= a[m + 1] { retorna; }
+    var esq = a.fatiar(l, m + 1);
+    var i = 0;
+    var j = m + 1;
+    var k = l;
+    enquanto i < tamanho(esq) {
+        se j <= r e a[j] < esq[i] {
+            a[k] = a[j];
+            j++;
+        } senao {
+            a[k] = esq[i];
+            i++;
+        }
+        k++;
+    }
+}
+
+var nums = [9, 4, 7, 1, 8, 2, 6, 3, 5, 10];
+var n = tamanho(nums);
+para ini em 0..n passo CORRIDA {
+    inserirTrecho(nums, ini, minimo(ini + CORRIDA - 1, n - 1));
+}
+escreva("corridas:", nums);
+var larg = CORRIDA;
+enquanto larg < n {
+    para l em 0..(n - larg) passo 2 * larg {
+        intercalar(nums, l, l + larg - 1, minimo(l + 2 * larg - 1, n - 1));
+    }
+    escreva("largura", larg, nums);
+    larg *= 2;
+}

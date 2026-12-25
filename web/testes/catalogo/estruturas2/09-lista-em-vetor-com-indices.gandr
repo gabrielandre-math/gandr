@@ -1,0 +1,54 @@
+// no lugar de ponteiro, o numero da casa; -1 e o fim
+const NADA = -1;
+var valor = vetor(6, 0);
+var prox = [1, 2, 3, 4, 5, NADA];
+var livre = 0;
+var cabeca = NADA;
+
+funcao reservar(): inteiro {
+    var c = livre;
+    livre = prox[c];
+    retorna c;
+}
+
+funcao devolver(c: inteiro) {
+    prox[c] = livre;
+    livre = c;
+}
+
+funcao porNaFrente(x: inteiro) {
+    var c = reservar();
+    valor[c] = x;
+    prox[c] = cabeca;
+    cabeca = c;
+}
+
+funcao tirar(x: inteiro) {
+    var ant = NADA;
+    var c = cabeca;
+    enquanto c != NADA e valor[c] != x {
+        ant = c;
+        c = prox[c];
+    }
+    se c == NADA { retorna; }
+    se ant == NADA { cabeca = prox[c]; } senao { prox[ant] = prox[c]; }
+    devolver(c);
+}
+
+funcao percorre(): inteiro[] {
+    var r: inteiro[] = [];
+    var c = cabeca;
+    enquanto c != NADA {
+        r.adicionar(valor[c]);
+        c = prox[c];
+    }
+    retorna r;
+}
+
+para cada x em [7, 3, 9, 5] { porNaFrente(x); }
+escreva(percorre(), "prox", prox, "livre", livre);
+tirar(3);
+tirar(5);
+escreva(percorre(), "prox", prox, "livre", livre);
+porNaFrente(8);
+escreva(percorre(), "valor", valor);

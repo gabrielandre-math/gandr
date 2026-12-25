@@ -1,0 +1,16 @@
+importar matematica;
+
+// integral do seno de 0 a pi vale 2
+var n = 6;
+var h = matematica.pi / n;
+var pesos = vetor(n + 1, 1);
+para k de 1 ate n - 1 {
+    pesos[k] = se k % 2 == 1 { 4 } senao { 2 };
+}
+escreva("pesos", pesos);
+var acumulado = 0.0;
+para k em 0..=n {
+    acumulado += pesos[k] * matematica.seno(k * h);
+}
+var integral = acumulado * h / 3;
+escreva("integral:", formatar(integral, casas: 5));

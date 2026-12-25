@@ -1,0 +1,32 @@
+classe Item {
+    nome: texto;
+    peso: inteiro;
+    valor: inteiro;
+
+    construtor(nome: texto, peso: inteiro, valor: inteiro) {
+        isto.nome = nome;
+        isto.peso = peso;
+        isto.valor = valor;
+    }
+}
+
+var itens = [
+    novo Item("lanterna", 1, 3),
+    novo Item("barraca", 5, 9),
+    novo Item("corda", 3, 7),
+    novo Item("panela", 4, 6)
+];
+var cabe = 8;
+var dp = vetor(cabe + 1, 0);
+
+para cada it em itens {
+    // de tras para frente, para nao usar o mesmo item duas vezes
+    para w de cabe ate it.peso passo -1 {
+        var levando = dp[w - it.peso] + it.valor;
+        se levando > dp[w] {
+            dp[w] = levando;
+        }
+    }
+    escreva("{:<9}".formatar(it.nome), dp);
+}
+escreva("valor maximo:", dp[cabe]);

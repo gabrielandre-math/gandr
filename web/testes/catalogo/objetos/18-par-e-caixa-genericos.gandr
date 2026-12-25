@@ -1,0 +1,38 @@
+classe Caixa<T> {
+    privado dentro: T? = nulo;
+    guardar(x: T): logico {
+        se isto.dentro != nulo {
+            retorna falso;
+        }
+        isto.dentro = x;
+        retorna verdadeiro;
+    }
+    tirar(): T? {
+        var x = isto.dentro;
+        isto.dentro = nulo;
+        retorna x;
+    }
+}
+
+classe Par<A, B> {
+    esq: A;
+    dir: B;
+    construtor(esq: A, dir: B) {
+        isto.esq = esq;
+        isto.dir = dir;
+    }
+    vira(): Par<B, A> { retorna novo Par(isto.dir, isto.esq); }
+}
+
+var cofre = novo Caixa<Par<texto, inteiro>>();
+escreva(cofre.guardar(novo Par("chave", 42)));
+escreva(cofre.guardar(novo Par("outra", 1)));
+var p = cofre.tirar();
+se p != nulo {
+    var v = p!.vira();
+    escreva(v.esq + 1, v.dir);
+}
+escreva(cofre.tirar());
+var numeros = novo Caixa<inteiro>();
+numeros.guardar(7);
+escreva((numeros.tirar() ?? 0) * 2);

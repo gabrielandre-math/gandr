@@ -1,0 +1,36 @@
+// primeiro, melhor e pior encaixe com os mesmos pedidos
+var buracos = [100, 500, 200, 300, 600];
+var pedidos = [212, 417, 112, 426];
+
+funcao escolhe(livres: inteiro[], pedido: inteiro, jeito: texto): inteiro {
+    var bom = -1;
+    para i em 0..tamanho(livres) {
+        se livres[i] >= pedido {
+            se bom == -1 {
+                bom = i;
+                se jeito == "primeiro" {
+                    sustar;
+                }
+            } senao se jeito == "melhor" e livres[i] < livres[bom] {
+                bom = i;
+            } senao se jeito == "pior" e livres[i] > livres[bom] {
+                bom = i;
+            }
+        }
+    }
+    retorna bom;
+}
+
+para cada jeito em ["primeiro", "melhor", "pior"] {
+    var livres = buracos.copiar();
+    var semLugar = 0;
+    para cada p em pedidos {
+        var b = escolhe(livres, p, jeito);
+        se b == -1 {
+            semLugar += 1;
+        } senao {
+            livres[b] -= p;
+        }
+    }
+    escreva(jeito, "encaixe:", livres, "sem lugar:", semLugar);
+}

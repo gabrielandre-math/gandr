@@ -1,0 +1,43 @@
+classe Elevador {
+    andar: inteiro = 0;
+    sentido: inteiro = 1;
+    chamadas: conjunto<inteiro> = conjunto([]);
+    percorridos: inteiro = 0;
+
+    chamar(destino: inteiro) {
+        isto.chamadas.adicionar(destino);
+    }
+
+    temNaFrente(): logico {
+        para cada c em isto.chamadas {
+            se (c - isto.andar) * isto.sentido > 0 {
+                retorna verdadeiro;
+            }
+        }
+        retorna falso;
+    }
+
+    funcionar() {
+        enquanto tamanho(isto.chamadas) > 0 {
+            se isto.chamadas.contem(isto.andar) {
+                escreva("abriu no", isto.andar);
+                isto.chamadas.remover(isto.andar);
+                continua;
+            }
+            se nao isto.temNaFrente() {
+                isto.sentido = -isto.sentido;
+            }
+            isto.andar += isto.sentido;
+            isto.percorridos += 1;
+        }
+    }
+}
+
+var el = novo Elevador();
+el.andar = 3;
+el.chamar(5);
+el.chamar(1);
+el.chamar(4);
+el.chamar(7);
+el.funcionar();
+escreva("parado no", el.andar, "depois de", el.percorridos, "andares");

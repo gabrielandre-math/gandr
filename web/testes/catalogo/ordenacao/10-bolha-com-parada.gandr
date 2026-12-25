@@ -1,0 +1,23 @@
+// quase em ordem: para assim que uma volta nao troca nada
+funcao bolha(alturas: real[]): inteiro {
+    var voltas = 0;
+    var trocou = verdadeiro;
+    enquanto trocou {
+        trocou = falso;
+        voltas++;
+        para p em 0..tamanho(alturas) - voltas {
+            se alturas[p] > alturas[p + 1] {
+                var guarda = alturas[p];
+                alturas[p] = alturas[p + 1];
+                alturas[p + 1] = guarda;
+                trocou = verdadeiro;
+            }
+        }
+    }
+    retorna voltas;
+}
+
+var turma = [1.55, 1.62, 1.60, 1.71, 1.68, 1.80, 1.85];
+var quantas = bolha(turma);
+escreva(turma);
+escreva("precisou de", quantas, "voltas");

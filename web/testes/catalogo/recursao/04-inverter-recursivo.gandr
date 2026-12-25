@@ -1,0 +1,13 @@
+funcao aoContrario(t: texto): texto {
+    se tamanho(t) <= 1 {
+        retorna t;
+    }
+    var primeira = texto(t[0]);
+    var sobra = t.fatiar(1, tamanho(t));
+    retorna aoContrario(sobra) + primeira;
+}
+
+var palavra = "abacaxi";
+var virada = aoContrario(palavra);
+escreva(palavra, "virou", virada);
+escreva(aoContrario(virada) == palavra);

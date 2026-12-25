@@ -1,0 +1,40 @@
+// trie com todos os finais da palavra
+classe NoSuf {
+    filhos: dicionario<caractere, NoSuf> = {};
+    quantos: inteiro = 0;
+}
+
+var origem = novo NoSuf();
+var palavra = "abacab";
+
+para i em 0..tamanho(palavra) {
+    var a = origem;
+    para j em i..tamanho(palavra) {
+        var c = palavra[j];
+        se nao a.filhos.contem(c) {
+            a.filhos[c] = novo NoSuf();
+        }
+        a = a.filhos[c];
+        a.quantos += 1;
+    }
+}
+
+funcao vezes(p: texto): inteiro {
+    var a = origem;
+    para cada c em p {
+        se nao a.filhos.contem(c) { retorna 0; }
+        a = a.filhos[c];
+    }
+    retorna a.quantos;
+}
+
+funcao contarNos(a: NoSuf): inteiro {
+    var t = 0;
+    para cada (c, f) em a.filhos { t += 1 + contarNos(f); }
+    retorna t;
+}
+
+escreva("ab aparece", vezes("ab"));
+escreva("a aparece", vezes("a"));
+escreva("cb aparece", vezes("cb"));
+escreva("pedacos diferentes:", contarNos(origem));

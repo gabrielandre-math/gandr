@@ -1,0 +1,19 @@
+// cadastro de pessoas: texto, inteiro e real misturados
+var quantidade = leia.inteiro("Quantas pessoas? ");
+var nomes: texto[] = [];
+var idades: inteiro[] = [];
+var alturas: real[] = [];
+para i de 1 ate quantidade {
+    nomes.adicionar(leia("Nome: "));
+    idades.adicionar(leia.inteiro("Idade: "));
+    alturas.adicionar(leia.real("Altura: "));
+}
+escreva();
+var maisVelho = 0;
+para i em 0..tamanho(idades) {
+    se idades[i] > idades[maisVelho] {
+        maisVelho = i;
+    }
+    escreva(nomes[i], "tem", idades[i], "anos e", alturas[i], "m");
+}
+escreva("mais velho:", nomes[maisVelho]);

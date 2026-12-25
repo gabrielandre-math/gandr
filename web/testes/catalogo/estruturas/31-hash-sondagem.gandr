@@ -1,0 +1,55 @@
+// tabela hash com sondagem linear
+classe Estacionamento {
+    vagas: inteiro[];
+    LIVRE: inteiro = 0;
+    SAIU: inteiro = -1;
+
+    construtor(n: inteiro) {
+        isto.vagas = vetor(n, 0);
+    }
+
+    entrar(placa: inteiro) {
+        var n = tamanho(isto.vagas);
+        var i = placa % n;
+        var tentativas = 1;
+        enquanto isto.vagas[i] > 0 {
+            i = (i + 1) % n;
+            tentativas++;
+        }
+        isto.vagas[i] = placa;
+        escreva(placa, "queria", placa % n, "ficou na", i, "tentativas:", tentativas);
+    }
+
+    onde(placa: inteiro): inteiro {
+        var n = tamanho(isto.vagas);
+        para k em 0..n {
+            var i = (placa + k) % n;
+            se isto.vagas[i] == isto.LIVRE {
+                retorna -1;
+            }
+            se isto.vagas[i] == placa {
+                retorna i;
+            }
+        }
+        retorna -1;
+    }
+
+    sair(placa: inteiro) {
+        var i = isto.onde(placa);
+        se i >= 0 {
+            isto.vagas[i] = isto.SAIU;
+        }
+    }
+}
+
+var est = novo Estacionamento(7);
+para cada placa em [21, 15, 28, 8, 34] {
+    est.entrar(placa);
+}
+escreva(est.vagas);
+est.sair(15);
+escreva("saiu o 15:", est.vagas);
+escreva("o 8 esta na", est.onde(8));
+escreva("o 40 esta na", est.onde(40));
+est.entrar(22);
+escreva(est.vagas);

@@ -1,0 +1,39 @@
+var colunas: texto[][] = [[] para cada i em 0..6];
+var jogadas = [2, 3, 3, 4, 4, 5, 4, 5, 5, 0, 5];
+
+funcao em1(c: inteiro, h: inteiro): texto {
+    se c < 0 ou c > 5 ou h < 0 ou h >= tamanho(colunas[c]) {
+        retorna "";
+    }
+    retorna colunas[c][h];
+}
+
+funcao fechou(c: inteiro, h: inteiro, cor: texto): logico {
+    para cada (dc, dh) em [(1, 0), (0, 1), (1, 1), (1, -1)] {
+        var seguidas = 1;
+        para cada lado em [1, -1] {
+            var k = lado;
+            enquanto em1(c + k * dc, h + k * dh) == cor {
+                seguidas += 1;
+                k += lado;
+            }
+        }
+        se seguidas >= 4 {
+            retorna verdadeiro;
+        }
+    }
+    retorna falso;
+}
+
+para n em 0..tamanho(jogadas) {
+    var cor = se n % 2 == 0 { "V" } senao { "A" };
+    var c = jogadas[n];
+    colunas[c].adicionar(cor);
+    se n >= 6 e fechou(c, tamanho(colunas[c]) - 1, cor) {
+        escreva(cor, "ganhou na jogada", n + 1);
+        sustar;
+    }
+}
+para h de 4 ate 0 passo -1 {
+    escreva([se em1(c, h) == "" { "." } senao { em1(c, h) } para cada c em 0..6].juntar(" "));
+}

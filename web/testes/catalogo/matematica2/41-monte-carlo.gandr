@@ -1,0 +1,15 @@
+// chance de sair soma 7 com dois dados
+importar aleatorio;
+
+aleatorio.semente(2026);
+var vezes = 60;
+var somas = vetor(13, 0);
+para i em 0..vezes {
+    var d1 = aleatorio.inteiro(1, 6);
+    var d2 = aleatorio.inteiro(1, 6);
+    somas[d1 + d2] += 1;
+}
+para s de 2 ate 12 {
+    escreva("{:>2} {}".formatar(s, "*".repetir(somas[s])));
+}
+escreva("soma 7 em", 100 * somas[7] / vezes, "por cento (esperado 16)");

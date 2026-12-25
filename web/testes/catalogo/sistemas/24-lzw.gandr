@@ -1,0 +1,22 @@
+var frase = "banana_bandana";
+var codigos: dicionario<texto, inteiro> = {};
+para cada letra em frase {
+    codigos.definirSeAusente(texto(letra), tamanho(codigos));
+}
+var iniciais = codigos.chaves();
+escreva(iniciais);
+var saida: inteiro[] = [];
+var w = "";
+para cada letra em frase {
+    var junto = w + texto(letra);
+    se codigos.contem(junto) {
+        w = junto;
+    } senao {
+        saida.adicionar(codigos[w]);
+        codigos[junto] = tamanho(codigos);
+        w = texto(letra);
+    }
+}
+saida.adicionar(codigos[w]);
+escreva("saida:", saida);
+escreva("novos:", codigos.chaves().fatiar(tamanho(iniciais), tamanho(codigos)));

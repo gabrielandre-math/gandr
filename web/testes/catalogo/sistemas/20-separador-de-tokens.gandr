@@ -1,0 +1,34 @@
+var fonte = "se nota1>=7 { x = 10; }";
+var tokens: (texto, texto)[] = [];
+var k = 0;
+
+funcao ehLetra(c: caractere): logico { retorna c >= `a` e c <= `z`; }
+funcao ehNumero(c: caractere): logico { retorna c >= `0` e c <= `9`; }
+
+enquanto k < tamanho(fonte) {
+    var c = fonte[k];
+    var ini = k;
+    se c == ` ` {
+        k += 1;
+    } senao se ehLetra(c) {
+        enquanto k < tamanho(fonte) e (ehLetra(fonte[k]) ou ehNumero(fonte[k])) {
+            k += 1;
+        }
+        var lexema = fonte.fatiar(ini, k);
+        tokens.adicionar((se lexema == "se" { "PALAVRA" } senao { "NOME" }, lexema));
+    } senao se ehNumero(c) {
+        enquanto k < tamanho(fonte) e ehNumero(fonte[k]) {
+            k += 1;
+        }
+        tokens.adicionar(("NUMERO", fonte.fatiar(ini, k)));
+    } senao se c == `>` e fonte[k + 1] == `=` {
+        k += 2;
+        tokens.adicionar(("OPERADOR", ">="));
+    } senao {
+        k += 1;
+        tokens.adicionar(("SINAL", texto(c)));
+    }
+}
+para cada (classe1, lex) em tokens {
+    escreva("{:<9}{}".formatar(classe1, lex));
+}

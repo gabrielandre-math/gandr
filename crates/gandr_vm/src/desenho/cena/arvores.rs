@@ -218,8 +218,17 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
         let nome = nome_maior(i);
         let (mut e, mut d) = (meia, meia);
         // um rótulo comprido (`fim`) ao lado do nó pede lugar também
-        if let (None, Some(t)) = (a.nos[i].el.cor, &a.nos[i].el.rotulo) {
-            let w = meia + largura_texto(t, 12.0) - 10.0;
+        if let Some(t) = rotulo_visivel(&a.nos[i].el) {
+            let anotado = a.nos[i].el.anotado;
+            let maior = t.split('\n').map(|l| {
+                if anotado {
+                    // o Assistir escreve a anotação maior, com letras de largura igual
+                    l.chars().count() as f64 * 7.4 + 8.0
+                } else {
+                    largura_texto(l, 12.0) - 10.0
+                }
+            });
+            let w = meia + maior.fold(0.0, f64::max);
             if lados[i] == Lado::Esquerda {
                 e = e.max(w);
             } else {
@@ -348,7 +357,7 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
                 nx += largura_nome(nome) + 8.0;
             }
         }
-        if let (None, Some(rot)) = (el.cor, &el.rotulo) {
+        if let Some(rot) = rotulo_visivel(el) {
             // no ombro de fora do círculo, embaixo dos nomes
             let sobe = cy - f.alta * 0.5;
             let (rx, ancora) = if lados[i] == Lado::Esquerda {
@@ -356,8 +365,16 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
             } else {
                 (cx + f.meia + 2.0, "start")
             };
-            m.k(format!("{}.r", chaves[i]))
-                .texto(rx, sobe, rot, ancora, true);
+            for (k, linha) in rot.split('\n').enumerate() {
+                let sufixo = if k == 0 { String::new() } else { k.to_string() };
+                m.k(format!("{}.r{sufixo}", chaves[i])).texto(
+                    rx,
+                    sobe + k as f64 * 13.0,
+                    linha,
+                    ancora,
+                    true,
+                );
+            }
         }
     }
     // o índice que percorre as chaves fica embaixo delas, também na última linha
@@ -390,6 +407,13 @@ fn paginas(m: &mut Montagem, x: f64, y: f64, el: &Elemento, chave: &str) {
             );
         }
     }
+}
+
+/// O que vai escrito ao lado do nó: a palavra da cor não, que ele já é pintado.
+fn rotulo_visivel(el: &Elemento) -> Option<&String> {
+    el.rotulo
+        .as_ref()
+        .filter(|r| el.cor.is_none() || r.contains(' ') || r.contains('\n'))
 }
 
 /// Os pontos de uma linha entre dois círculos, sem entrar neles.

@@ -1,0 +1,18 @@
+var partes: inteiro[] = [];
+var quantas = 0;
+
+funcao reparte(falta: inteiro, maiorParte: inteiro) {
+    se falta == 0 {
+        quantas += 1;
+        escreva(partes.juntar(" + "));
+        retorna;
+    }
+    para x de minimo(falta, maiorParte) ate 1 passo -1 {
+        partes.adicionar(x);
+        reparte(falta - x, x);
+        partes.removerUltimo();
+    }
+}
+
+reparte(6, 6);
+escreva("formas:", quantas);

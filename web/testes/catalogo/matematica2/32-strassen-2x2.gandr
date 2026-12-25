@@ -1,0 +1,19 @@
+// 7 multiplicacoes em vez de 8
+funcao strassen(a: inteiro[][], b: inteiro[][]): inteiro[][] {
+    var m1 = (a[0][0] + a[1][1]) * (b[0][0] + b[1][1]);
+    var m2 = (a[1][0] + a[1][1]) * b[0][0];
+    var m3 = a[0][0] * (b[0][1] - b[1][1]);
+    var m4 = a[1][1] * (b[1][0] - b[0][0]);
+    var m5 = (a[0][0] + a[0][1]) * b[1][1];
+    var m6 = (a[1][0] - a[0][0]) * (b[0][0] + b[0][1]);
+    var m7 = (a[0][1] - a[1][1]) * (b[1][0] + b[1][1]);
+    escreva("parcelas:", [m1, m2, m3, m4, m5, m6, m7]);
+    retorna [
+        [m1 + m4 - m5 + m7, m3 + m5],
+        [m2 + m4, m1 - m2 + m3 + m6]
+    ];
+}
+
+var x = [[1, 3], [7, 5]];
+var y = [[6, 8], [4, 2]];
+escreva("produto:", strassen(x, y));

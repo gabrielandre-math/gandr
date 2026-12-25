@@ -1,0 +1,30 @@
+// quebrar parede custa 1, andar no corredor custa 0
+var planta = ["..#.", "#.#.", "##..", "...."];
+var lin = tamanho(planta);
+var col = tamanho(planta[0]);
+var quebras = [vetor(col, 99) para cada i em 0..lin];
+quebras[0][0] = 0;
+var deque = [(0, 0)];
+enquanto nao deque.vazio() {
+    var (i, j) = deque.remover(0);
+    para cada (di, dj) em [(1, 0), (0, 1), (-1, 0), (0, -1)] {
+        var a = i + di;
+        var b = j + dj;
+        se a < 0 ou b < 0 ou a >= lin ou b >= col {
+            continua;
+        }
+        var peso = se planta[a][b] == `#` { 1 } senao { 0 };
+        se quebras[i][j] + peso < quebras[a][b] {
+            quebras[a][b] = quebras[i][j] + peso;
+            se peso == 0 {
+                deque.inserir(0, (a, b));
+            } senao {
+                deque.adicionar((a, b));
+            }
+        }
+    }
+}
+para cada linha em quebras {
+    escreva(linha);
+}
+escreva("paredes quebradas ate o fim:", quebras[lin - 1][col - 1]);

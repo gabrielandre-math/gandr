@@ -1,0 +1,37 @@
+var campo = [
+    [`*`, `.`, `.`, `.`],
+    [`.`, `.`, `*`, `.`],
+    [`.`, `.`, `.`, `.`],
+    [`*`, `*`, `.`, `.`]
+];
+var alt = tamanho(campo);
+var larg = tamanho(campo[0]);
+var dl = [-1, -1, -1, 0, 0, 1, 1, 1];
+var dc = [-1, 0, 1, -1, 1, -1, 0, 1];
+
+// cada bomba avisa as oito casas em volta
+var avisos = [vetor(larg, 0) para cada i em 0..alt];
+para l em 0..alt {
+    para c em 0..larg {
+        se campo[l][c] != `*` { continua; }
+        para d em 0..8 {
+            var nl = l + dl[d];
+            var nc = c + dc[d];
+            se nl >= 0 e nl < alt e nc >= 0 e nc < larg {
+                avisos[nl][nc] += 1;
+            }
+        }
+    }
+}
+
+para l em 0..alt {
+    var linha = "";
+    para c em 0..larg {
+        se campo[l][c] == `*` {
+            linha += "* ";
+        } senao {
+            linha += texto(avisos[l][c]) + " ";
+        }
+    }
+    escreva(linha);
+}

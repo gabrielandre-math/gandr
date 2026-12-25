@@ -1,0 +1,50 @@
+// 4 rainhas: tab tem 0 (vazio) e 1 (rainha)
+var N = 4;
+var tab = [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0]
+];
+
+funcao podeColocar(lin: inteiro, col: inteiro): logico {
+    para i em 0..lin {
+        para j em 0..N {
+            se tab[i][j] == 1 {
+                se j == col ou lin - i == absoluto(col - j) {
+                    retorna falso;
+                }
+            }
+        }
+    }
+    retorna verdadeiro;
+}
+
+funcao resolve(lin: inteiro): logico {
+    se lin == N {
+        retorna verdadeiro;
+    }
+    var col = 0;
+    enquanto col < N {
+        se podeColocar(lin, col) {
+            tab[lin][col] = 1;
+            se resolve(lin + 1) {
+                retorna verdadeiro;
+            }
+            tab[lin][col] = 0;
+        }
+        col += 1;
+    }
+    retorna falso;
+}
+
+se resolve(0) {
+    para cada linha em tab {
+        para cada casa em linha {
+            se casa == 1 { escreva("R ", fim: ""); } senao { escreva(". ", fim: ""); }
+        }
+        escreva();
+    }
+} senao {
+    escreva("sem solucao");
+}

@@ -531,13 +531,13 @@ fn diferenca_json(antes: &Rc<Caixa>, agora: &Rc<Caixa>) -> Option<Json> {
     )
 }
 
-/// O retrato em JSON (o formato que o painel de memória lê). Com o retrato do
-/// passo de antes, os vetores grandes vão pela diferença.
-pub fn retrato_json(p: &Projeto, r: &Retrato, antes: Option<&Retrato>) -> (Json, Json, Json) {
-    let quadros = Json::Lista(
+/// A pilha de chamadas, sem os `pular` primeiros quadros.
+fn quadros_json(p: &Projeto, r: &Retrato, pular: usize) -> Json {
+    Json::Lista(
         r.quadros
             .iter()
             .enumerate()
+            .skip(pular)
             .map(|(i, q)| {
                 let (m, linha, _) = localizar(p, q.trecho);
                 let nome = if i == 0 {
@@ -556,7 +556,18 @@ pub fn retrato_json(p: &Projeto, r: &Retrato, antes: Option<&Retrato>) -> (Json,
                 j
             })
             .collect(),
-    );
+    )
+}
+
+/// O retrato em JSON (o formato que o painel de memória lê). Com o retrato do
+/// passo de antes, os vetores grandes vão pela diferença.
+fn retrato_json(
+    p: &Projeto,
+    r: &Retrato,
+    antes: Option<&Retrato>,
+    pular: usize,
+) -> (Json, Json, Json) {
+    let quadros = quadros_json(p, r, pular);
     let globais = variaveis_json(&r.globais);
     let mut montao = Json::objeto();
     for (id, c) in &r.montao {
@@ -583,8 +594,23 @@ pub fn passo_json(
     r: &Retrato,
     antes: Option<&Retrato>,
 ) -> Json {
+    passo_json_sem(p, trecho, saida, explicacao, r, antes, 0)
+}
+
+/// Como [`passo_json`], sem os `pular` primeiros quadros da pilha. Numa
+/// recursão de milhares de chamadas, quase todos são os do passo de antes, e
+/// quem lê já os tem.
+pub fn passo_json_sem(
+    p: &Projeto,
+    trecho: Span,
+    saida: &str,
+    explicacao: String,
+    r: &Retrato,
+    antes: Option<&Retrato>,
+    pular: usize,
+) -> Json {
     let (m, linha, coluna) = localizar(p, trecho);
-    let (quadros, globais, montao) = retrato_json(p, r, antes);
+    let (quadros, globais, montao) = retrato_json(p, r, antes, pular);
     let mut j = Json::objeto()
         .com("linha", linha)
         .com("coluna", coluna)

@@ -1,0 +1,27 @@
+var grade = [
+    [1, 2, 3, 4],
+    [12, 13, 14, 5],
+    [11, 16, 15, 6],
+    [10, 9, 8, 7]
+];
+var cima = 0;
+var baixo = tamanho(grade) - 1;
+var esquerda = 0;
+var direita = tamanho(grade[0]) - 1;
+var ordem: inteiro[] = [];
+
+enquanto cima <= baixo e esquerda <= direita {
+    para c de esquerda ate direita { ordem.adicionar(grade[cima][c]); }
+    cima += 1;
+    para l de cima ate baixo { ordem.adicionar(grade[l][direita]); }
+    direita -= 1;
+    se cima <= baixo {
+        para c de direita ate esquerda passo -1 { ordem.adicionar(grade[baixo][c]); }
+        baixo -= 1;
+    }
+    se esquerda <= direita {
+        para l de baixo ate cima passo -1 { ordem.adicionar(grade[l][esquerda]); }
+        esquerda += 1;
+    }
+}
+escreva(ordem);

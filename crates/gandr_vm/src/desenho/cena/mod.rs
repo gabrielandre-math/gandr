@@ -386,6 +386,7 @@ pub fn montar(d: &Desenho) -> Cena {
             fim,
             passeio,
         } => match passeio {
+            Some(p) if !p.torres.is_empty() => lista_de_saltos(&mut m, x, y, p),
             Some(p) => lista_do_passo(&mut m, x, y, *dupla, p),
             None => lista(&mut m, x, y, nos, *dupla, *volta, inicio, fim.as_ref()),
         },
@@ -417,7 +418,7 @@ pub fn montar(d: &Desenho) -> Cena {
             arestas,
             dirigido,
         } => grafo(&mut m, x, y, vertices, arestas, *dirigido),
-        Corpo::UniaoBusca { pai, itens } => floresta(&mut m, x, y, pai, itens),
+        Corpo::UniaoBusca { pai, itens, nome } => floresta(&mut m, x, y, pai, itens, nome),
         Corpo::Matriz(linhas) => matriz(&mut m, x, y, linhas),
         Corpo::Tabela(pares) => tabela(&mut m, x, y, pares),
         Corpo::Cartoes(c) => cartoes::cartoes(&mut m, x, y, c),
@@ -459,7 +460,10 @@ fn do_passo(e: &Elemento) -> bool {
 }
 
 /// As chaves dos elementos pela ordem em que aparecem (veja [`Ocorrencias`]).
-fn chaves_de<'a>(prefixo: &str, itens: impl IntoIterator<Item = &'a Elemento>) -> Vec<String> {
+pub(super) fn chaves_de<'a>(
+    prefixo: &str,
+    itens: impl IntoIterator<Item = &'a Elemento>,
+) -> Vec<String> {
     let mut o = Ocorrencias::default();
     itens.into_iter().map(|e| o.chave(prefixo, e)).collect()
 }
@@ -823,6 +827,7 @@ mod testes {
             legenda: Vec::new(),
             porque: String::new(),
             campos: Vec::new(),
+            pintura: Default::default(),
         }
     }
 

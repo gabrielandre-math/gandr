@@ -1,0 +1,13 @@
+funcao fat(n: inteiro): inteiro {
+    se n <= 1 { retorna 1; }
+    retorna n * fat(n - 1);
+}
+funcao hanoi(n: inteiro, a: texto, b: texto, c: texto) {
+    se n > 0 {
+        hanoi(n - 1, a, c, b);
+        escreva("${a} -> ${c}");
+        hanoi(n - 1, b, a, c);
+    }
+}
+hanoi(2, "A", "B", "C");
+escreva(fat(5));

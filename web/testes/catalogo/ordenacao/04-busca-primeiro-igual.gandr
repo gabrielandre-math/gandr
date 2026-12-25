@@ -1,0 +1,22 @@
+// primeira e ultima vez que a nota aparece no vetor ordenado
+funcao primeiraPosicao(notas: inteiro[], x: inteiro): inteiro {
+    var lo = 0;
+    var hi = tamanho(notas);
+    enquanto lo < hi {
+        var m = (lo + hi) / 2;
+        se notas[m] < x {
+            lo = m + 1;
+        } senao {
+            hi = m;
+        }
+    }
+    se lo < tamanho(notas) e notas[lo] == x {
+        retorna lo;
+    }
+    retorna -1;
+}
+
+var notas = [4, 5, 7, 7, 7, 7, 8, 9, 10];
+escreva("primeiro 7:", primeiraPosicao(notas, 7));
+escreva("primeiro 9:", primeiraPosicao(notas, 9));
+escreva("primeiro 6:", primeiraPosicao(notas, 6));

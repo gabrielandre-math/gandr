@@ -1,0 +1,33 @@
+var a = "BANANA";
+var b = "CABANA";
+var L = [vetor(tamanho(b) + 1, 0) para cada i em 0..=tamanho(a)];
+
+para i de 1 ate tamanho(a) {
+    para j de 1 ate tamanho(b) {
+        se a[i - 1] == b[j - 1] {
+            L[i][j] = L[i - 1][j - 1] + 1;
+        } senao se L[i - 1][j] >= L[i][j - 1] {
+            L[i][j] = L[i - 1][j];
+        } senao {
+            L[i][j] = L[i][j - 1];
+        }
+    }
+}
+
+// anda do canto de volta ate a borda
+var i = tamanho(a);
+var j = tamanho(b);
+var comum = "";
+enquanto i > 0 e j > 0 {
+    se a[i - 1] == b[j - 1] {
+        comum = texto(a[i - 1]) + comum;
+        i--;
+        j--;
+    } senao se L[i - 1][j] >= L[i][j - 1] {
+        i--;
+    } senao {
+        j--;
+    }
+}
+escreva("tamanho:", L[tamanho(a)][tamanho(b)]);
+escreva("subsequencia:", comum);

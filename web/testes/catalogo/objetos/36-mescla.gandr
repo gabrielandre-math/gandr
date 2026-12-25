@@ -1,0 +1,31 @@
+mescla ComHistorico {
+    historico: texto[] = [];
+    registra(oque: texto) {
+        isto.historico.adicionar("${tamanho(isto.historico) + 1}. ${oque}");
+    }
+}
+
+classe Porta mescla ComHistorico {
+    aberta: logico = falso;
+    alterna() {
+        isto.aberta = nao isto.aberta;
+        isto.registra(se isto.aberta { "abriu" } senao { "fechou" });
+    }
+}
+
+classe Cofre mescla ComHistorico {
+    senha: texto = "1987";
+    tenta(s: texto): logico {
+        isto.registra("tentou " + s);
+        retorna s == isto.senha;
+    }
+}
+
+var p = novo Porta();
+p.alterna();
+p.alterna();
+p.alterna();
+var c = novo Cofre();
+escreva(c.tenta("0000"), c.tenta("1987"));
+escreva(p.historico);
+escreva(c.historico);

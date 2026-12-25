@@ -3,15 +3,17 @@
 //
 // A regra é a tecla nunca surpreender. O Enter só aceita uma sugestão quando ela
 // muda alguma coisa; quem digita o fecho que o editor já pôs passa por cima dele
-// (o editor conta os pares, não importa quem os escreveu); o Tab leva ao recuo
-// certo, sai do parêntese ou anda até a próxima coluna, e Esc seguido de Tab sai
-// do editor, para quem navega só pelo teclado.
+// (o editor conta os pares, não importa quem os escreveu); o Tab no começo da
+// linha leva ao recuo certo e só passa dele se for apertado de novo, no meio dela
+// põe um espaço ou sai do parêntese, e Esc seguido de Tab sai do editor, para quem
+// navega só pelo teclado.
 import { EditorSelection, EditorState, Prec, type ChangeSpec, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, keymap, type Command, type ViewUpdate } from '@codemirror/view';
-import { getIndentation, indentRange, indentUnit } from '@codemirror/language';
-import { indentLess, indentMore, isolateHistory } from '@codemirror/commands';
+import { getIndentation, indentUnit } from '@codemirror/language';
+import { isolateHistory } from '@codemirror/commands';
 import { acceptCompletion, closeCompletion, completionKeymap, completionStatus, selectedCompletion } from '@codemirror/autocomplete';
 import { contarPares, estadoAntesDaLinha, situacaoEm, situacaoNaLinha, type Situacao } from './lexico';
+import { recuosCertos } from './gandr';
 import { classeDaOpcao, melhorPeloTexto, mudaOTexto } from './semantica';
 
 // ----- sugestões: Enter e Tab -------------------------------------------------------------------
@@ -25,11 +27,16 @@ const vigia = ViewPlugin.fromClass(
     /** Tab apertado com as sugestões a caminho: aceita a primeira quando elas chegarem. */
     tabEsperando: { pos: number; ate: number } | null = null;
     relogio: ReturnType<typeof setTimeout> | undefined;
+    /** Onde o último Tab deixou o cursor, já no recuo certo: o próximo passa dele. */
+    tabEm = -1;
+    /** O fim do espaço que o Tab pôs depois de uma palavra, como `retorna`. */
+    espacoEm = -1;
     constructor(readonly view: EditorView) {}
     update(u: ViewUpdate) {
       const era = completionStatus(u.startState);
       const agora = completionStatus(u.state);
       if (agora === 'active' && era !== 'active') this.aberta = Date.now();
+      if (u.docChanged || u.selectionSet) this.tabEm = this.espacoEm = -1;
       const e = this.tabEsperando;
       if (!e) return;
       if (u.docChanged || u.state.selection.main.head !== e.pos || Date.now() > e.ate) this.tabEsperando = null;
@@ -58,6 +65,9 @@ function aceitar(v: EditorView) {
   return acceptCompletion(v);
 }
 
+/** Palavras que nunca terminam uma linha: depois delas vem um espaço e mais alguma coisa. */
+const PEDE_MAIS = /(?:^|[^\p{L}\p{N}_.])(?:var|const(?:ante)?|retorna(?:r)?|novo|nova|caso|se|enquanto|para|em|de|at[eé]|passo|herda|implementa|fun[cç][aã]o|classe|interface|registro|enumera[cç][aã]o|importar|e|ou|n[aã]o)$/u;
+
 const enterNaLista: Command = (v) => {
   if (completionStatus(v.state) !== 'active') return false;
   const recente = Date.now() - (v.plugin(vigia)?.aberta ?? 0) < RECEM_ABERTA;
@@ -72,7 +82,19 @@ const enterNaLista: Command = (v) => {
 
 const tabNaLista: Command = (v) => {
   const s = completionStatus(v.state);
-  if (s === 'active') return aceitar(v);
+  if (s === 'active') {
+    if (aceitar(v)) return true;
+    // a palavra já estava inteira: o Tab só a confirma
+    const pos = v.state.selection.main.head;
+    const l = v.state.doc.lineAt(pos);
+    if (!v.state.selection.main.empty || v.state.selection.ranges.length > 1) return false;
+    if (!l.text.slice(pos - l.from) && PEDE_MAIS.test(l.text.slice(0, pos - l.from))) {
+      v.dispatch({ changes: { from: pos, insert: ' ' }, selection: { anchor: pos + 1 }, scrollIntoView: true, userEvent: 'input.type' });
+      const p = v.plugin(vigia);
+      if (p) p.espacoEm = pos + 1;
+    }
+    return true;
+  }
   if (s !== 'pending' || !v.state.selection.main.empty) return false;
   const pos = v.state.selection.main.head;
   const l = v.state.doc.lineAt(pos);
@@ -95,25 +117,19 @@ function cursorEm(v: EditorView, pos: number) {
   return true;
 }
 
-/** `)` ou `]` que já está ali: passa por cima quando os pares da linha já fecham. */
-function porCimaDoFecho(v: EditorView, pos: number, fecha: string) {
-  if (v.state.sliceDoc(pos, pos + 1) !== fecha) return false;
-  const l = v.state.doc.lineAt(pos);
-  const n = contarPares(l.text, ABRE[fecha], fecha, estadoAntesDaLinha(v.state, l.from));
-  return n <= 0 && cursorEm(v, pos + 1);
-}
-
-/** `}`: passa por cima da que o editor pôs, mesmo na linha de baixo (como no Visual Studio). */
-function porCimaDaChave(v: EditorView, pos: number, s: Situacao) {
+/** O fecho que já está ali, mesmo na linha de baixo (como no Visual Studio): passa por cima quando os pares já fecham. */
+function porCimaDoFecho(v: EditorView, pos: number, fecha: string, s: Situacao) {
   const doc = v.state.doc;
-  if (s.interpolado) return v.state.sliceDoc(pos, pos + 1) === '}' && cursorEm(v, pos + 1);
-  const adiante = /^\s*\}/.exec(doc.sliceString(pos, Math.min(doc.length, pos + 400)));
-  if (!adiante || contarPares(doc.toString(), '{', '}') > 0) return false;
-  const chave = pos + adiante[0].length - 1;
   const atual = doc.lineAt(pos);
+  if (fecha !== '}' && doc.sliceString(pos, pos + 1) === fecha)
+    return contarPares(atual.text, ABRE[fecha], fecha, estadoAntesDaLinha(v.state, atual.from)) <= 0 && cursorEm(v, pos + 1);
+  if (s.interpolado) return fecha === '}' && doc.sliceString(pos, pos + 1) === '}' && cursorEm(v, pos + 1);
+  const adiante = /^\s*([)\]}])/.exec(doc.sliceString(pos, Math.min(doc.length, pos + 400)));
+  if (!adiante || adiante[1] !== fecha || contarPares(doc.toString(), ABRE[fecha], fecha) > 0) return false;
+  const chave = pos + adiante[0].length - 1;
   const alvo = doc.lineAt(chave);
   if (alvo.number === atual.number) return cursorEm(v, chave + 1);
-  // as linhas vazias entre o cursor e a chave somem
+  // as linhas vazias entre o cursor e o fecho somem
   const emBranco = !atual.text.trim();
   const mudancas: ChangeSpec[] = emBranco ? [{ from: atual.from, to: alvo.from }] : alvo.number > atual.number + 1 ? [{ from: atual.to, to: alvo.from - 1 }] : [];
   const cs = v.state.changes(mudancas);
@@ -144,7 +160,27 @@ function pontoEVirgula(v: EditorView, pos: number) {
   return true;
 }
 
+/** `/` numa linha que só tem o ` * ` do editor: a pessoa quer fechar o comentário. */
+function fecharComentario(v: EditorView, pos: number) {
+  const doc = v.state.doc;
+  const l = doc.lineAt(pos);
+  if (!/^\s*\* $/.test(l.text) || pos !== l.to) return false;
+  const baixo = l.number < doc.lines ? doc.line(l.number + 1) : null;
+  const fecho = baixo && /^\s*\*\//.exec(baixo.text);
+  if (baixo && fecho) v.dispatch({ changes: { from: l.from, to: baixo.from }, selection: { anchor: l.from + fecho[0].length }, scrollIntoView: true, userEvent: 'input.type' });
+  else v.dispatch({ changes: { from: pos - 1, to: pos, insert: '/' }, selection: { anchor: pos }, scrollIntoView: true, userEvent: 'input.type' });
+  return true;
+}
+
 const CURVAS: Record<string, string> = { '“': '"', '”': '"', '„': '"', '‘': "'", '’': "'" };
+
+function literal(v: EditorView, pos: number, texto: string) {
+  v.dispatch({ changes: { from: pos, insert: texto }, selection: { anchor: pos + 1 }, scrollIntoView: true, userEvent: 'input.type' });
+  return true;
+}
+
+/** No meio das três aspas que fecham um texto de várias linhas. */
+const tresFechando = (st: EditorState, pos: number, aspa: string) => new RegExp(`${aspa}{3}`).test(st.sliceDoc(Math.max(0, pos - 2), pos + 2));
 
 function aoDigitar(v: EditorView, de: number, ate: number, texto: string): boolean {
   const st = v.state;
@@ -159,10 +195,18 @@ function aoDigitar(v: EditorView, de: number, ate: number, texto: string): boole
       : { changes: [{ from: de, insert: reta }, { from: ate, insert: reta }], selection: { anchor: de + 1, head: ate + 1 }, userEvent: 'input.type' });
     return true;
   }
-  if (!/[)\]};"'{(]/.test(texto)) return false;
+  if (sel.empty && v.plugin(vigia)?.espacoEm === de) {
+    // o espaço que o Tab pôs: quem digita o seu passa por cima, e o `;` fica no lugar dele
+    if (texto === ' ') return cursorEm(v, de);
+    if (texto === ';') {
+      v.dispatch({ changes: { from: de - 1, to: de, insert: ';' }, selection: { anchor: de }, scrollIntoView: true, userEvent: 'input.type' });
+      return true;
+    }
+  }
+  if (!/[)\]};"'`{([/]/.test(texto)) return false;
   const s = situacaoEm(st, de);
-  if (texto === '{') {
-    if (s.em !== 'texto' || st.sliceDoc(de - 1, de) !== '$') return false;
+  if (texto === '/') return sel.empty && s.em === 'comentario' && !s.linha && fecharComentario(v, de);
+  if (texto === '{' && s.em === 'texto' && s.aspa !== '`' && st.sliceDoc(de - 1, de) === '$') {
     // "${" dentro do texto fecha com a chave; com seleção, ela vira o valor
     v.dispatch({
       changes: [{ from: de, insert: '{' }, { from: ate, insert: '}' }],
@@ -171,18 +215,18 @@ function aoDigitar(v: EditorView, de: number, ate: number, texto: string): boole
     });
     return true;
   }
-  if (!sel.empty || texto === '(') return false;
-  if (texto === '"' || texto === "'") {
-    if (s.em === 'texto' && s.aspa === texto && st.sliceDoc(de, de + 1) === texto) return cursorEm(v, de + 1);
+  if (!sel.empty) return false;
+  // num texto ou comentário o parêntese é só um parêntese: não ganha par
+  if (/[([{]/.test(texto)) return s.em !== 'codigo' && literal(v, de, texto);
+  if (/["'`]/.test(texto)) {
+    if (s.em === 'texto' && s.aspa![0] === texto && st.sliceDoc(de, de + 1) === texto && (s.aspa!.length === 1 || s.fechado || tresFechando(st, de, texto))) return cursorEm(v, de + 1);
     if (s.em === 'codigo') return false;
     // dentro de um texto ou comentário a aspa é só uma aspa
-    v.dispatch({ changes: { from: de, insert: texto }, selection: { anchor: de + 1 }, scrollIntoView: true, userEvent: 'input.type' });
-    return true;
+    return literal(v, de, texto);
   }
   if (s.em !== 'codigo') return false;
   if (texto === ';') return pontoEVirgula(v, de);
-  if (texto === '}') return porCimaDaChave(v, de, s);
-  return porCimaDoFecho(v, de, texto);
+  return porCimaDoFecho(v, de, texto, s);
 }
 
 /**
@@ -246,11 +290,14 @@ const quebrarLinha: Command = (v) => {
       const fecho = depois.includes('*/') ? '' : '*/';
       return inserirLinha(v, pos, pos + (/^\s*/.exec(depois)![0].length), `${meio}\n${recuo} ${fecho}`, meio.length);
     }
-    const estrela = /^(\s*)(\/\*\*?|\*)(\s|$)/.exec(antes);
+    const estrela = /^(\s*)(\/\*\*|\*)(\s|$)/.exec(antes);
     if (estrela) return inserirLinha(v, pos, pos, `\n${estrela[1]}${estrela[2] === '*' ? '' : ' '}* `);
+    // num comentário simples o texto de baixo começa na mesma coluna do de cima
+    const simples = /^(\s*)\/\*(\s*)\S/.exec(antes);
+    if (simples) return inserirLinha(v, pos, pos + /^\s*/.exec(depois)![0].length, `\n${simples[1]}  ${simples[2]}`);
     return false;
   }
-  if (s.em === 'texto' && !s.interpolado && s.fechado && antes.length > s.inicio! + 1 && !/^["']/.test(depois) && !/(^|[^\\])(\\\\)*\\$/.test(antes)) {
+  if (s.em === 'texto' && /^["']$/.test(s.aspa!) && !s.interpolado && s.fechado && antes.length > s.inicio! + 1 && !/^["']/.test(depois) && !/(^|[^\\])(\\\\)*\\$/.test(antes)) {
     // um texto não atravessa a linha: vira dois, somados
     const dentroDeParenteses = contarPares(antes, '(', ')') > 0;
     const base = dentroDeParenteses ? ' '.repeat(s.inicio!) : recuo + st.facet(indentUnit);
@@ -269,26 +316,67 @@ function fechaAdiante(st: EditorState, pos: number) {
 
 // ----- Tab --------------------------------------------------------------------------------------
 
+/** Deixa a linha com `n` espaços no começo, sem mexer nos que já estão certos. */
+function recuar(l: { from: number; text: string }, n: number): ChangeSpec {
+  const tem = /^\s*/.exec(l.text)![0];
+  if (/[^ ]/.test(tem)) return { from: l.from, to: l.from + tem.length, insert: ' '.repeat(n) };
+  return n > tem.length ? { from: l.from, insert: ' '.repeat(n - tem.length) } : { from: l.from, to: l.from + tem.length - n };
+}
+
+/** Recua ou volta as linhas da seleção até o próximo múltiplo do recuo. */
+function mudarLinhas(v: EditorView, para: (recuo: number) => number, vazias: boolean) {
+  const st = v.state;
+  const mudancas: ChangeSpec[] = [];
+  let feita = -1;
+  for (const r of st.selection.ranges)
+    for (let p = r.from; p <= r.to; ) {
+      const l = st.doc.lineAt(p);
+      p = l.to + 1;
+      // a seleção que termina no começo de uma linha não inclui essa linha
+      if (l.from <= feita || (!r.empty && l.from === r.to && r.from < l.from) || (!vazias && !l.text.trim())) continue;
+      feita = l.from;
+      const recuo = /^\s*/.exec(l.text)![0].replace(/\t/g, '    ').length;
+      if (para(recuo) !== recuo) mudancas.push(recuar(l, para(recuo)));
+    }
+  if (mudancas.length) {
+    const cs = st.changes(mudancas);
+    v.dispatch({ changes: cs, selection: EditorSelection.create(st.selection.ranges.map((r) => EditorSelection.range(cs.mapPos(r.anchor, 1), cs.mapPos(r.head, 1))), st.selection.mainIndex), scrollIntoView: true, userEvent: 'input.indent' });
+  }
+  return true;
+}
+
+const tabComShift: Command = (v) => {
+  if (v.state.readOnly) return false;
+  const u = v.state.facet(indentUnit).length;
+  return mudarLinhas(v, (n) => Math.max(0, Math.ceil(n / u) - 1) * u, true);
+};
+
 const tab: Command = (v) => {
   const st = v.state;
   if (st.readOnly) return false;
-  if (st.selection.ranges.some((r) => !r.empty)) return indentMore(v);
   const unidade = st.facet(indentUnit).length;
+  const umNivel = (n: number) => (Math.floor(n / unidade) + 1) * unidade;
+  if (st.selection.ranges.some((r) => !r.empty)) return mudarLinhas(v, umNivel, false);
   if (st.selection.ranges.length === 1) {
     const pos = st.selection.main.head;
     const l = st.doc.lineAt(pos);
     const col = pos - l.from;
     const antes = l.text.slice(0, col);
-    if (!antes.trim()) {
-      // no começo da linha: direto para o recuo do bloco
-      const alvo = getIndentation(st, l.from) ?? 0;
+    const p = v.plugin(vigia);
+    if (!antes.trim() && situacaoEm(st, pos).em === 'codigo') {
+      // no começo da linha: o primeiro Tab leva ao recuo certo, o seguinte passa dele
       const recuo = /^\s*/.exec(l.text)![0].length;
-      if (col < alvo && (recuo < alvo || col < recuo)) {
-        const quanto = Math.max(alvo, recuo);
-        v.dispatch({ changes: { from: l.from, to: l.from + recuo, insert: ' '.repeat(quanto) }, selection: { anchor: l.from + quanto }, scrollIntoView: true, userEvent: 'input.indent' });
-        return true;
-      }
-    } else {
+      const deNovo = p?.tabEm === pos;
+      const vazia = recuo === l.text.length;
+      let alvo = getIndentation(st, l.from) ?? recuo;
+      if (deNovo) alvo = umNivel(recuo);
+      // numa linha vazia de `escolha` há dois lugares: o do `caso` e o do código dele
+      else if (vazia && col === alvo) alvo = Math.max(alvo, getIndentation(paraOCorpo(st, pos), l.from) ?? 0);
+      v.dispatch({ changes: alvo === recuo ? [] : recuar(l, alvo), selection: { anchor: l.from + alvo }, scrollIntoView: true, userEvent: 'input.indent' });
+      if (p) p.tabEm = l.from + alvo;
+      return true;
+    }
+    if (antes.trim()) {
       // antes do fecho: sai dele
       const prox = l.text[col];
       const s = situacaoNaLinha(l.text, col, estadoAntesDaLinha(st, l.from));
@@ -299,15 +387,29 @@ const tab: Command = (v) => {
       }
     }
   }
+  // no meio da linha: um espaço depois de uma palavra; outro Tab anda até a próxima coluna
   v.dispatch(
     st.changeByRange((r) => {
       const l = st.doc.lineAt(r.head);
-      const n = unidade - ((r.head - l.from) % unidade);
+      const col = r.head - l.from;
+      const n = /\S$/.test(l.text.slice(0, col)) ? 1 : unidade - (col % unidade);
       return { changes: { from: r.head, insert: ' '.repeat(n) }, range: EditorSelection.cursor(r.head + n) };
     }),
     { scrollIntoView: true, userEvent: 'input.indent' },
   );
+  const p = v.plugin(vigia);
+  const r = v.state.selection.main;
+  if (p && v.state.selection.ranges.length === 1 && r.head - st.selection.main.head === 1) p.espacoEm = r.head;
   return true;
+};
+
+/** O mesmo texto com uma palavra no cursor: onde ficaria o código, e não o próximo `caso`. */
+const paraOCorpo = (st: EditorState, pos: number) => st.update({ changes: { from: pos, insert: 'x' } }).state;
+
+/** Mover linhas com vários cursores e um deles na borda do arquivo: não há para onde ir, e o CodeMirror dá erro. */
+const naBorda = (cima: boolean): Command => (v) => {
+  const { doc, selection } = v.state;
+  return selection.ranges.length > 1 && selection.ranges.some((r) => (cima ? doc.lineAt(r.from).from === 0 : doc.lineAt(r.to).to === doc.length));
 };
 
 // ----- colar ------------------------------------------------------------------------------------
@@ -337,8 +439,19 @@ const recuarColado = EditorState.transactionFilter.of((tr) => {
   // a primeira linha só muda se o que foi colado começa nela
   const ini = primeira.text.slice(0, de - primeira.from).trim() ? primeira.to + 1 : primeira.from;
   if (ini >= ate) return tr;
-  const recuos = indentRange(st, ini, ate);
-  return recuos.empty ? tr : [tr, { changes: recuos, sequential: true }];
+  const deLinha = st.doc.lineAt(ini).number - 1;
+  const ateLinha = st.doc.lineAt(ate).number - 1;
+  // um arquivo grande não é relido inteiro: basta começar numa linha da primeira coluna
+  let inicio = Math.max(0, deLinha - 2000);
+  while (inicio > 0 && inicio < deLinha && !/^[^\s})\]]/.test(st.doc.line(inicio + 1).text)) inicio++;
+  const texto = [];
+  for (let i = inicio; i <= ateLinha; i++) texto.push(st.doc.line(i + 1).text);
+  const recuos: ChangeSpec[] = [];
+  recuosCertos(texto, deLinha - inicio, ateLinha - inicio).forEach((n, i) => {
+    const l = st.doc.line(deLinha + i + 1);
+    if (/^\s*/.exec(l.text)![0].length !== n && l.text.trim()) recuos.push(recuar(l, n));
+  });
+  return recuos.length ? [tr, { changes: recuos, sequential: true }] : tr;
 });
 
 // ----- desfazer ---------------------------------------------------------------------------------
@@ -369,7 +482,9 @@ export function teclas(): Extension[] {
     Prec.high(EditorView.inputHandler.of(aoDigitar)),
     keymap.of([
       { key: 'Enter', run: quebrarLinha },
-      { key: 'Tab', run: tab, shift: indentLess },
+      { key: 'Tab', run: tab, shift: tabComShift },
+      { key: 'Alt-ArrowUp', run: naBorda(true) },
+      { key: 'Alt-ArrowDown', run: naBorda(false) },
     ]),
   ];
 }

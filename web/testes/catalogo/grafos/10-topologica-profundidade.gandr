@@ -1,0 +1,29 @@
+// ordem de se vestir
+var antes: dicionario<texto, texto[]> = {
+    "camisa": ["gravata", "cinto"],
+    "gravata": ["paleto"],
+    "meia": ["sapato"],
+    "calca": ["sapato", "cinto"],
+    "cinto": ["paleto"],
+    "sapato": [],
+    "paleto": []
+};
+var feitos: conjunto<texto> = conjunto([]);
+var resultado: texto[] = [];
+
+funcao vestir(peca: texto) {
+    feitos.adicionar(peca);
+    para cada seguinte em antes[peca] {
+        se nao feitos.contem(seguinte) {
+            vestir(seguinte);
+        }
+    }
+    resultado.inserir(0, peca);
+}
+
+para cada (peca, _) em antes {
+    se nao feitos.contem(peca) {
+        vestir(peca);
+    }
+}
+escreva(resultado);

@@ -1,0 +1,22 @@
+var compra = 32;
+var pago = 100;
+var troco = pago - compra;
+var notas = [50, 20, 10, 5, 2, 1];
+var quantidade = [0, 0, 0, 0, 0, 0];
+
+escreva("troco de", troco, "reais");
+var i = 0;
+enquanto troco > 0 {
+    se troco >= notas[i] {
+        troco -= notas[i];
+        quantidade[i]++;
+    } senao {
+        i++;
+    }
+}
+
+para k em 0..tamanho(notas) {
+    se quantidade[k] > 0 {
+        escreva(quantidade[k], "de", notas[k]);
+    }
+}

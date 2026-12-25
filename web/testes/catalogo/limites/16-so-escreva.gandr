@@ -1,0 +1,12 @@
+// programa que so escreve, sem nenhuma variavel
+escreva("*********************");
+escreva("*  Cantina da Facul  *");
+escreva("*********************");
+escreva("pao de queijo\t4,50");
+escreva("cafe\t\t2,00");
+escreva("suco\t\t6,00");
+escreva();
+escreva("Aberto das", 8, "as", 22, "horas");
+escreva("10", "12", "2027", separador: "/");
+escreva("Bom ", fim: "");
+escreva("apetite!");

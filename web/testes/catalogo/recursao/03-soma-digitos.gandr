@@ -1,0 +1,17 @@
+funcao somaDigitos(valor: inteiro): inteiro {
+    se valor < 10 {
+        retorna valor;
+    }
+    var ultimo = valor % 10;
+    var resto = valor / 10;
+    retorna ultimo + somaDigitos(resto);
+}
+
+// soma ate sobrar um algarismo so
+var x = 987654;
+enquanto x >= 10 {
+    var s = somaDigitos(x);
+    escreva(x, "->", s);
+    x = s;
+}
+escreva("raiz digital:", x);

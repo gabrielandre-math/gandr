@@ -1,0 +1,27 @@
+// cada versao continua valendo porque ninguem muda os nos antigos
+classe Prato {
+    cor: texto;
+    baixo: Prato?;
+    construtor(cor: texto, baixo: Prato?) {
+        isto.cor = cor;
+        isto.baixo = baixo;
+    }
+}
+
+funcao poe(p: Prato?, cor: texto): Prato { retorna novo Prato(cor, p); }
+
+funcao ver(p: Prato?): texto {
+    retorna se p == nulo { "." } senao { p!.cor + " > " + ver(p!.baixo) };
+}
+
+var versoes: (Prato?)[] = [nulo];
+versoes.adicionar(poe(versoes[0], "azul"));
+versoes.adicionar(poe(versoes[1], "verde"));
+versoes.adicionar(poe(versoes[2], "rosa"));
+versoes.adicionar(versoes[3]!.baixo);
+versoes.adicionar(poe(versoes[4], "preto"));
+versoes.adicionar(poe(versoes[1], "branco"));
+para i em 0..tamanho(versoes) {
+    escreva("versao", i, ver(versoes[i]));
+}
+escreva("3 e 5 dividem o verde?", versoes[3]!.baixo == versoes[5]!.baixo);

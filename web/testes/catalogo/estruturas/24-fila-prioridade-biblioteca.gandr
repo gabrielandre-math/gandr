@@ -1,0 +1,24 @@
+#nivel estruturas
+importar { FilaDePrioridade } de estruturas;
+
+// menor prazo primeiro, contando os dias gastos
+var tarefas = novo FilaDePrioridade<texto>();
+var dias = {"redacao": 3, "lista": 1, "projeto": 5, "prova": 2, "seminario": 2};
+
+tarefas.enfileirar("projeto", 15);
+tarefas.enfileirar("lista", 2);
+tarefas.enfileirar("redacao", 6);
+tarefas.enfileirar("prova", 4);
+tarefas.enfileirar("seminario", 7);
+
+var hoje = 0;
+enquanto nao tarefas.vazio() {
+    var prazo = tarefas.prioridadeDaFrente();
+    var t = tarefas.desenfileirar();
+    hoje += dias[t];
+    se hoje <= prazo {
+        escreva(t, "pronta no dia", hoje);
+    } senao {
+        escreva(t, "atrasou, dia", hoje, "de", inteiro(prazo));
+    }
+}

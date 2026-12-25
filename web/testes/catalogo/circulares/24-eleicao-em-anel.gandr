@@ -1,0 +1,42 @@
+// cada maquina so fala com a vizinha da direita
+classe Maquina {
+    id: inteiro;
+    vizinha: Maquina? = nulo;
+    chegou: inteiro = 0;
+    lider: inteiro = -1;
+    construtor(id: inteiro) { isto.id = id; }
+}
+
+var ids = [4, 9, 2, 7, 5];
+var anel = [novo Maquina(x) para cada x em ids];
+para i em 0..tamanho(anel) {
+    anel[i].vizinha = anel[(i + 1) % tamanho(anel)];
+}
+
+var recados = 0;
+var eleita: Maquina? = nulo;
+var carregando = [m.id para cada m em anel];
+enquanto eleita == nulo {
+    para i em 0..tamanho(anel) {
+        se carregando[i] >= 0 {
+            anel[i].vizinha!.chegou = carregando[i];
+            recados++;
+        } senao {
+            anel[i].vizinha!.chegou = -1;
+        }
+    }
+    para i em 0..tamanho(anel) {
+        var m = anel[i];
+        se m.chegou == m.id {
+            eleita = m;
+        }
+        carregando[i] = se m.chegou > m.id { m.chegou } senao { -1 };
+    }
+    escreva("no caminho:", carregando);
+}
+var atual = eleita!;
+faca {
+    atual.lider = eleita!.id;
+    atual = atual.vizinha!;
+} enquanto atual != eleita!;
+escreva("lider:", eleita!.id, "recados:", recados);

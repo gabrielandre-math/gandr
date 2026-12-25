@@ -1,0 +1,12 @@
+funcao busca(v: inteiro[], alvo: inteiro): inteiro {
+    var i = 0;
+    var f = v.tamanho() - 1;
+    enquanto i <= f {
+        var m = (i + f) / 2;
+        se v[m] == alvo { retorna m; }
+        senao se v[m] < alvo { i = m + 1; }
+        senao { f = m - 1; }
+    }
+    retorna -1;
+}
+escreva(busca([1, 2, 3], 2));

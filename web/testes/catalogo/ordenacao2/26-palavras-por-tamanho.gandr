@@ -1,0 +1,18 @@
+var frase = "o rato roeu a roupa do rei de roma";
+var ps = frase.dividir(" ");
+var trocou = verdadeiro;
+var ate1 = tamanho(ps) - 1;
+enquanto trocou {
+    trocou = falso;
+    para i em 0..ate1 {
+        var a = ps[i];
+        var b = ps[i + 1];
+        se tamanho(a) > tamanho(b) ou (tamanho(a) == tamanho(b) e a > b) {
+            ps[i] = b;
+            ps[i + 1] = a;
+            trocou = verdadeiro;
+        }
+    }
+    ate1--;
+}
+escreva(ps);

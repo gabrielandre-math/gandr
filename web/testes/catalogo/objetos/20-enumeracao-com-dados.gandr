@@ -1,0 +1,28 @@
+enumeracao Evento {
+    Clique(x: inteiro, y: inteiro),
+    Tecla(letra: texto),
+    Sair
+}
+
+enumeracao Cor { Azul, Verde }
+
+var pontos: (inteiro, inteiro)[] = [];
+var digitado = "";
+var cor = Cor.Azul;
+var fila = [Evento.Clique(3, 4), Evento.Tecla("o"), Evento.Tecla("i"), Evento.Clique(0, 9), Evento.Tecla("t"), Evento.Sair];
+var ligado = verdadeiro;
+enquanto ligado {
+    var ev = fila.remover(0);
+    escolha ev {
+        caso Clique(x, y): pontos.adicionar((x, y));
+        caso Tecla(letra): {
+            se letra == "t" {
+                cor = se cor == Cor.Azul { Cor.Verde } senao { Cor.Azul };
+            } senao {
+                digitado += letra;
+            }
+        }
+        caso Sair: ligado = falso;
+    }
+    escreva(ev, "|", pontos, digitado, cor);
+}

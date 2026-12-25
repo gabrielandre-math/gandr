@@ -1,0 +1,14 @@
+var divida = 1000.0;
+var taxa = 0.05;
+var n = 5;
+var parcela = divida * taxa / (1 - (1 + taxa) ** -n);
+escreva("parcela fixa:", formatar(parcela, casas: 2));
+var jurosPagos = 0.0;
+para mes de 1 ate n {
+    var juros = divida * taxa;
+    var abate = parcela - juros;
+    divida -= abate;
+    jurosPagos += juros;
+    escreva("{} juros {:>6.2} abate {:>7.2} falta {:>7.2}".formatar(mes, juros, abate, absoluto(divida)));
+}
+escreva("juros no total:", formatar(jurosPagos, casas: 2));

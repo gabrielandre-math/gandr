@@ -1,0 +1,34 @@
+// soma maxima de um trecho: ou esta na esquerda, ou na direita, ou cruza o meio
+var saldo = [3, -5, 4, 2, -1, 6, -8, 2];
+
+funcao cruza(ini: inteiro, meio: inteiro, fim: inteiro): inteiro {
+    var soma = 0;
+    var melhorEsq = saldo[meio];
+    para i de meio ate ini passo -1 {
+        soma += saldo[i];
+        se soma > melhorEsq { melhorEsq = soma; }
+    }
+    soma = 0;
+    var melhorDir = saldo[meio + 1];
+    para i de meio + 1 ate fim {
+        soma += saldo[i];
+        se soma > melhorDir { melhorDir = soma; }
+    }
+    retorna melhorEsq + melhorDir;
+}
+
+funcao trecho(ini: inteiro, fim: inteiro): inteiro {
+    se ini == fim {
+        retorna saldo[ini];
+    }
+    var meio = (ini + fim) / 2;
+    var esq = trecho(ini, meio);
+    var dir = trecho(meio + 1, fim);
+    var meioTodo = cruza(ini, meio, fim);
+    escreva("[${ini}..${fim}] esquerda ${esq}, direita ${dir}, cruzando ${meioTodo}");
+    se esq >= dir e esq >= meioTodo { retorna esq; }
+    se dir >= meioTodo { retorna dir; }
+    retorna meioTodo;
+}
+
+escreva("melhor soma:", trecho(0, tamanho(saldo) - 1));

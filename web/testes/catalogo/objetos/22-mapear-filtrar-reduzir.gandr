@@ -1,0 +1,33 @@
+// as tres funcoes feitas a mao
+funcao transforma(v: inteiro[], f: funcao(inteiro): inteiro): inteiro[] {
+    var r: inteiro[] = [];
+    para cada x em v {
+        r.adicionar(f(x));
+    }
+    retorna r;
+}
+
+funcao seleciona(v: inteiro[], teste: funcao(inteiro): logico): inteiro[] {
+    var r: inteiro[] = [];
+    para cada x em v {
+        se teste(x) {
+            r.adicionar(x);
+        }
+    }
+    retorna r;
+}
+
+funcao dobra(v: inteiro[], inicio1: inteiro, op: funcao(inteiro, inteiro): inteiro): inteiro {
+    var acc = inicio1;
+    para cada x em v {
+        acc = op(acc, x);
+    }
+    retorna acc;
+}
+
+var v = [5, 2, 8, 1, 9, 4];
+var pares = seleciona(v, x => x % 2 == 0);
+var quadrados = transforma(pares, x => x * x);
+var soma = dobra(quadrados, 0, (a, b) => a + b);
+escreva(v, pares, quadrados, soma);
+escreva("maior:", dobra(v, v[0], (a, b) => se a > b { a } senao { b }));

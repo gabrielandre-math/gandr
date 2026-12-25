@@ -1,0 +1,23 @@
+// guarda so as ultimas 5 temperaturas
+const CAP = 5;
+var leituras = [21, 23, 22, 25, 27, 26, 24, 28];
+var buffer = vetor(CAP, 0);
+var pos = 0;
+var qtd = 0;
+
+para cada t em leituras {
+    se qtd == CAP {
+        escreva("perdeu", buffer[pos], "para guardar", t);
+    } senao {
+        qtd += 1;
+    }
+    buffer[pos] = t;
+    pos = (pos + 1) % CAP;
+}
+
+escreva("buffer:", buffer);
+var ordem = "";
+para k em 0..qtd {
+    ordem += texto(buffer[(pos + k) % CAP]) + " ";
+}
+escreva("da mais velha para a mais nova:", ordem);

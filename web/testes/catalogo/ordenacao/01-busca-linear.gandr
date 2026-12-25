@@ -1,0 +1,18 @@
+// procura um produto na lista de compras, um por um
+var compras = ["arroz", "feijao", "cafe", "leite", "pao", "queijo", "banana"];
+escreva("produto procurado:");
+var produto = leia();
+
+var onde = -1;
+para i em 0..tamanho(compras) {
+    se compras[i] == produto {
+        onde = i;
+        sustar;
+    }
+}
+
+se onde == -1 {
+    escreva(produto, "nao esta na lista");
+} senao {
+    escreva(produto, "esta na posicao", onde);
+}

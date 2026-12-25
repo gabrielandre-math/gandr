@@ -1,0 +1,9 @@
+// quantas arvores binarias com n nos
+var cat = vetor(8, 0);
+cat[0] = 1;
+para n de 1 ate 7 {
+    para esq em 0..n {
+        cat[n] += cat[esq] * cat[n - 1 - esq];
+    }
+}
+escreva(cat);

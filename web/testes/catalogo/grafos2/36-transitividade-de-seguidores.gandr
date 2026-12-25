@@ -1,0 +1,29 @@
+// se A segue B e B segue C, sugere C para A
+var segue: dicionario<texto, texto[]> = {
+    "ana": ["bia", "caio"],
+    "bia": ["caio", "davi"],
+    "caio": ["eva"],
+    "davi": ["ana", "eva"],
+    "eva": []
+};
+var trios = 0;
+var fechados = 0;
+para cada (pessoa, lista) em segue {
+    var pontos: dicionario<texto, inteiro> = {};
+    para cada amigo em lista {
+        para cada amigoDoAmigo em segue[amigo] {
+            se amigoDoAmigo == pessoa {
+                continua;
+            }
+            trios += 1;
+            se lista.inclui(amigoDoAmigo) {
+                fechados += 1;
+            } senao {
+                pontos[amigoDoAmigo] = pontos.obter(amigoDoAmigo, 0) + 1;
+            }
+        }
+    }
+    escreva("para", pessoa, "sugere", pontos);
+}
+escreva("trios:", trios, "fechados:", fechados);
+escreva("transitividade: ${100 * fechados / trios}%");

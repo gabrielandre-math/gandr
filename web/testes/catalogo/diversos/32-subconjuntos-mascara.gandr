@@ -1,0 +1,16 @@
+var sabores = ["uva", "limao", "caju", "manga"];
+var n = tamanho(sabores);
+var combinacoes: texto[][] = [];
+para masc em 0..(1 << n) {
+    var grupo: texto[] = [];
+    para bit em 0..n {
+        se (masc & (1 << bit)) != 0 {
+            grupo.adicionar(sabores[bit]);
+        }
+    }
+    combinacoes.adicionar(grupo);
+}
+para cada g em combinacoes {
+    escreva("{" + g.juntar(", ") + "}");
+}
+escreva("total:", tamanho(combinacoes));

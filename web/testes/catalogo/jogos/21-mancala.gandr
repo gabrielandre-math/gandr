@@ -1,0 +1,39 @@
+// semeadura em circulo; 0 a 3 sao minhas covas, 4 e meu poco, 5 a 8 do outro, 9 poco dele
+var covas = [3, 2, 3, 1, 0, 3, 3, 3, 3, 0];
+
+funcao semeia(cova: inteiro, poco: inteiro): logico {
+    var sementes = covas[cova];
+    covas[cova] = 0;
+    var i = cova;
+    var pocoAlheio = 13 - poco;
+    enquanto sementes > 0 {
+        i = (i + 1) % 10;
+        se i == pocoAlheio {
+            continua;
+        }
+        covas[i] += 1;
+        sementes -= 1;
+    }
+    se i != poco e covas[i] == 1 e (i < 4) == (poco == 4) {
+        var frente = 8 - i;
+        se covas[frente] > 0 {
+            escreva("  captura", covas[frente], "da cova", frente);
+            covas[poco] += covas[frente] + 1;
+            covas[frente] = 0;
+            covas[i] = 0;
+        }
+    }
+    retorna i == poco;
+}
+
+var minhas = [3, 0, 2];
+para cada cova em minhas {
+    escreva("semeia a cova", cova);
+    var deNovo = semeia(cova, 4);
+    escreva(covas, se deNovo { "joga de novo" } senao { "" });
+    se nao deNovo {
+        semeia(6, 9);
+        escreva(covas, "(outro jogou)");
+    }
+}
+escreva("placar:", covas[4], "a", covas[9]);

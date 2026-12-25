@@ -1,0 +1,17 @@
+// quadrados repetidos sem deixar o numero crescer
+var base = 7;
+var expoente = 45;
+var modulo1 = 13;
+var acc = 1;
+var b = base % modulo1;
+var ex = expoente;
+enquanto ex > 0 {
+    var bit = ex % 2;
+    se bit == 1 {
+        acc = acc * b % modulo1;
+    }
+    escreva("bit", bit, "quadrado", b, "acumulado", acc);
+    b = b * b % modulo1;
+    ex = ex / 2;
+}
+escreva("${base}^${expoente} mod ${modulo1} = ${acc}");

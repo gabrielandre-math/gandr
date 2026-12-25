@@ -1,0 +1,12 @@
+var nota1 = leia.real("Nota 1: ");
+var nota2 = leia.real("Nota 2: ");
+var media = (nota1 + nota2) / 2;
+se media >= 7 entao
+    escreva("aprovado");
+senao
+    se media >= 5 entao
+        escreva("recuperacao");
+    senao
+        escreva("reprovado");
+    fimse
+fimse

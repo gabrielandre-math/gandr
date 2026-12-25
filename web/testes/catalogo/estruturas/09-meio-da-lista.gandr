@@ -1,0 +1,34 @@
+classe Estacao {
+    nome: texto;
+    proxima: Estacao? = nulo;
+
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+}
+
+funcao linha(nomes: texto[]): Estacao {
+    var partida = novo Estacao(nomes[0]);
+    var ultima = partida;
+    para i em 1..tamanho(nomes) {
+        ultima.proxima = novo Estacao(nomes[i]);
+        ultima = ultima.proxima!;
+    }
+    retorna partida;
+}
+
+// um anda de uma em uma, o outro de duas em duas
+funcao acharMeio(partida: Estacao): Estacao {
+    var devagar = partida;
+    var rapido: Estacao? = partida;
+    enquanto rapido != nulo e rapido!.proxima != nulo {
+        devagar = devagar.proxima!;
+        rapido = rapido!.proxima!.proxima;
+    }
+    retorna devagar;
+}
+
+var metro = linha(["Uruguai", "Tijuca", "Estacio", "Central", "Carioca", "Gloria", "Botafogo"]);
+escreva("meio da linha 1:", acharMeio(metro).nome);
+var curta = linha(["Pavuna", "Iraja", "Maracana", "Cinelandia"]);
+escreva("meio da linha 2:", acharMeio(curta).nome);

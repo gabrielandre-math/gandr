@@ -1,0 +1,38 @@
+funcao procura(v: inteiro[], alvo: inteiro): inteiro {
+    var lo = 0;
+    var hi = tamanho(v) - 1;
+    enquanto lo <= hi {
+        var mid = (lo + hi) / 2;
+        se v[mid] == alvo { retorna mid; }
+        se v[lo] <= v[mid] {
+            se v[lo] <= alvo e alvo < v[mid] {
+                hi = mid - 1;
+            } senao {
+                lo = mid + 1;
+            }
+        } senao {
+            se v[mid] < alvo e alvo <= v[hi] {
+                lo = mid + 1;
+            } senao {
+                hi = mid - 1;
+            }
+        }
+    }
+    retorna -1;
+}
+
+funcao ondeGirou(v: inteiro[]): inteiro {
+    var a = 0;
+    var b = tamanho(v) - 1;
+    enquanto a < b {
+        var c = (a + b) / 2;
+        se v[c] > v[b] { a = c + 1; } senao { b = c; }
+    }
+    retorna a;
+}
+
+var girado = [40, 52, 67, 81, 3, 11, 18, 29];
+escreva("menor fica na casa", ondeGirou(girado));
+para cada q em [11, 67, 29, 50] {
+    escreva("procura", q, "casa", procura(girado, q));
+}

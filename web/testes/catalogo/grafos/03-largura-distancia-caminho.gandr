@@ -1,0 +1,29 @@
+// vetor de vetores de vizinhos
+funcao distancias(viz: inteiro[][], s: inteiro, pai: inteiro[]): inteiro[] {
+    var d = vetor(tamanho(viz), -1);
+    var espera = [s];
+    d[s] = 0;
+    enquanto nao espera.vazio() {
+        var v = espera.remover(0);
+        para cada w em viz[v] {
+            se d[w] == -1 {
+                d[w] = d[v] + 1;
+                pai[w] = v;
+                espera.adicionar(w);
+            }
+        }
+    }
+    retorna d;
+}
+
+var ruas = [[1, 3], [0, 2], [1, 5], [0, 4], [3, 5, 6], [2, 4, 6], [4, 5]];
+var veio = vetor(tamanho(ruas), -1);
+var d = distancias(ruas, 0, veio);
+escreva("quadras a partir da casa:", d);
+
+var destino = 6;
+var rota = [destino];
+enquanto veio[rota[0]] != -1 {
+    rota.inserir(0, veio[rota[0]]);
+}
+escreva("rota ate a escola:", rota.juntar(" -> "));

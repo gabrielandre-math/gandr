@@ -1,0 +1,42 @@
+var velha = [
+    [` `, ` `, ` `],
+    [` `, ` `, ` `],
+    [` `, ` `, ` `]
+];
+var jogadas = [(1, 1), (0, 0), (0, 1), (2, 1), (1, 0), (2, 0), (1, 2), (0, 2), (2, 2)];
+var linhasPossiveis = [
+    [(0, 0), (0, 1), (0, 2)], [(1, 0), (1, 1), (1, 2)], [(2, 0), (2, 1), (2, 2)],
+    [(0, 0), (1, 0), (2, 0)], [(0, 1), (1, 1), (2, 1)], [(0, 2), (1, 2), (2, 2)],
+    [(0, 0), (1, 1), (2, 2)], [(0, 2), (1, 1), (2, 0)]
+];
+
+funcao venceu(marca: caractere): logico {
+    para cada trinca em linhasPossiveis {
+        var iguais = 0;
+        para cada (l, c) em trinca {
+            se velha[l][c] == marca { iguais += 1; }
+        }
+        se iguais == 3 { retorna verdadeiro; }
+    }
+    retorna falso;
+}
+
+var vez = `X`;
+var ganhador = ` `;
+var feitas = 0;
+para cada (l, c) em jogadas {
+    velha[l][c] = vez;
+    feitas += 1;
+    // antes da quinta jogada ninguem fecha uma linha
+    se feitas >= 5 e venceu(vez) {
+        ganhador = vez;
+        sustar;
+    }
+    vez = se vez == `X` { `O` } senao { `X` };
+}
+para cada fila em velha { escreva(fila.juntar("|")); }
+se ganhador == ` ` {
+    escreva("deu velha");
+} senao {
+    escreva("ganhou", ganhador);
+}

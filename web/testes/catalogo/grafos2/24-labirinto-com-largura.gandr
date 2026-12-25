@@ -1,0 +1,37 @@
+var parede = `#`;
+var lab = ["E.#..", ".#...", "...#.", "#.#.S"];
+var altura = tamanho(lab);
+var largura = tamanho(lab[0]);
+var veioDe: dicionario<inteiro, inteiro> = {0: -1};
+var espera = [0];
+var saida = -1;
+
+enquanto nao espera.vazio() e saida < 0 {
+    var casa = espera.remover(0);
+    var l = casa / largura;
+    var c = casa % largura;
+    se lab[l][c] == `S` {
+        saida = casa;
+        sustar;
+    }
+    para cada (dl, dc) em [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+        var x = l + dl;
+        var y = c + dc;
+        se x >= 0 e x < altura e y >= 0 e y < largura {
+            var viz = x * largura + y;
+            se lab[x][y] != parede e nao veioDe.contem(viz) {
+                veioDe[viz] = casa;
+                espera.adicionar(viz);
+            }
+        }
+    }
+}
+
+var passos: inteiro[] = [];
+var p = saida;
+enquanto p != -1 {
+    passos.inserir(0, p);
+    p = veioDe[p];
+}
+escreva("casas do caminho:", passos);
+escreva("movimentos:", tamanho(passos) - 1);

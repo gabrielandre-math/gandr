@@ -1,0 +1,30 @@
+// em cada volta acha o menor e o maior e poe um em cada ponta
+var precos = [52, 45, 8, 30, 19, 11, 27, 3];
+var ini = 0;
+var ult = tamanho(precos) - 1;
+
+enquanto ini < ult {
+    var pMenor = ini;
+    var pMaior = ini;
+    para k de ini ate ult {
+        se precos[k] < precos[pMenor] {
+            pMenor = k;
+        }
+        se precos[k] > precos[pMaior] {
+            pMaior = k;
+        }
+    }
+    var x = precos[ini];
+    precos[ini] = precos[pMenor];
+    precos[pMenor] = x;
+    // se o maior estava no comeco, ele acabou de mudar de lugar
+    se pMaior == ini {
+        pMaior = pMenor;
+    }
+    x = precos[ult];
+    precos[ult] = precos[pMaior];
+    precos[pMaior] = x;
+    ini++;
+    ult--;
+}
+escreva("do mais barato ao mais caro:", precos);

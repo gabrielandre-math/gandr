@@ -1,0 +1,33 @@
+// dobra o limite ate passar do valor e depois faz a binaria no pedaco
+funcao binaria(v: inteiro[], x: inteiro, a: inteiro, b: inteiro): inteiro {
+    enquanto a <= b {
+        var c = (a + b) / 2;
+        se v[c] == x { retorna c; }
+        se v[c] < x {
+            a = c + 1;
+        } senao {
+            b = c - 1;
+        }
+    }
+    retorna -1;
+}
+
+funcao exponencial(v: inteiro[], x: inteiro): inteiro {
+    se v[0] == x {
+        retorna 0;
+    }
+    var borda = 1;
+    enquanto borda < tamanho(v) e v[borda] <= x {
+        borda = borda * 2;
+    }
+    var ultimo = borda;
+    se ultimo > tamanho(v) - 1 {
+        ultimo = tamanho(v) - 1;
+    }
+    retorna binaria(v, x, borda / 2, ultimo);
+}
+
+var pesos = [2, 5, 9, 12, 18, 24, 31, 40, 55];
+escreva("24 esta em", exponencial(pesos, 24));
+escreva("2 esta em", exponencial(pesos, 2));
+escreva("50 esta em", exponencial(pesos, 50));

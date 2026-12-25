@@ -1,13 +1,17 @@
 // Um leitor curto do Gandr, só para saber onde o cursor está: código, texto entre
 // aspas, `${}` dentro de um texto ou comentário. Segue as regras do realce
-// (gandr.ts): o texto não atravessa a linha e o comentário de bloco se aninha.
+// (gandr.ts): só o texto de três aspas atravessa a linha e o comentário de bloco
+// se aninha. Um caractere entre crases conta como texto.
+//
+// O que vem de antes da linha é um número: quantos comentários de bloco estão
+// abertos, ou `DE_TRES` (e `DE_TRES_SIMPLES`) dentro de um texto de três aspas.
 import type { EditorState } from '@codemirror/state';
 
 export interface Situacao {
   em: 'codigo' | 'texto' | 'comentario';
   /** Comentário de `//` (senão, de bloco). */
   linha?: boolean;
-  /** A aspa que abriu o texto e a coluna dela. */
+  /** A aspa que abriu o texto (três, no de várias linhas; a crase, num caractere) e a coluna dela. */
   aspa?: string;
   inicio?: number;
   /** O texto tem a aspa de fecho mais adiante na linha. */
@@ -15,6 +19,9 @@ export interface Situacao {
   /** Dentro de um `${}`. */
   interpolado?: boolean;
 }
+
+const DE_TRES = -1;
+const DE_TRES_SIMPLES = -2;
 
 type Passo = (i: number, c: string, s: Leitor) => boolean | void;
 
@@ -27,11 +34,12 @@ interface Leitor {
 
 /** Anda pelo texto; `aoVer` recebe cada caractere de código e devolve true para parar. */
 function ler(t: string, ate: number, comentario: number, aoVer?: Passo): Leitor {
-  const s: Leitor = { pilha: [], comentario, deLinha: false };
+  const s: Leitor = { pilha: [], comentario: Math.max(0, comentario), deLinha: false };
+  if (comentario < 0) s.pilha.push({ tipo: comentario === DE_TRES ? '"""' : "'''", em: 0, chaves: 0 });
   for (let i = 0; i < ate; i++) {
     const c = t[i];
     if (c === '\n') {
-      s.pilha = [];
+      s.pilha = s.pilha.slice(0, s.pilha.findIndex((p) => p.tipo.length === 3) + 1);
       s.deLinha = false;
       continue;
     }
@@ -48,16 +56,23 @@ function ler(t: string, ate: number, comentario: number, aoVer?: Passo): Leitor 
     }
     const topo = s.pilha[s.pilha.length - 1];
     if (topo && topo.tipo !== '$') {
-      if (c === '\\') i++;
-      else if (c === topo.tipo) s.pilha.pop();
-      else if (c === '$' && t[i + 1] === '{' && i + 1 < ate) {
+      const fim = topo.tipo === 'c"' ? '"' : topo.tipo;
+      if (c === '\\' && topo.tipo !== 'c"') i++;
+      else if (t.startsWith(fim, i) && i + fim.length <= ate) {
+        s.pilha.pop();
+        i += fim.length - 1;
+      } else if (c === '$' && topo.tipo !== '`' && topo.tipo !== 'c"' && t[i + 1] === '{' && i + 1 < ate) {
         s.pilha.push({ tipo: '$', em: i, chaves: 0 });
         i++;
       }
       continue;
     }
-    if (c === '"' || c === "'") s.pilha.push({ tipo: c, em: i, chaves: 0 });
-    else if (c === '/' && t[i + 1] === '/' && i + 1 < ate) {
+    if (c === '"' || c === "'" || c === '`') {
+      const tres = c !== '`' && t.startsWith(c + c + c, i) && i + 3 <= ate;
+      const cru = c === '"' && t[i - 1] === 'c' && !/[\p{L}\p{N}_]/u.test(t[i - 2] ?? '');
+      s.pilha.push({ tipo: tres ? c + c + c : cru ? 'c"' : c, em: i, chaves: 0 });
+      if (tres) i += 2;
+    } else if (c === '/' && t[i + 1] === '/' && i + 1 < ate) {
       s.deLinha = true;
       i++;
     } else if (c === '/' && t[i + 1] === '*' && i + 1 < ate) {
@@ -85,12 +100,13 @@ export function situacaoNaLinha(texto: string, col: number, comentario = 0): Sit
   const interpolado = s.pilha.some((p) => p.tipo === '$');
   const topo = s.pilha[s.pilha.length - 1];
   if (topo && topo.tipo !== '$') {
+    const aspa = topo.tipo === 'c"' ? '"' : topo.tipo;
     let fechado = false;
     for (let i = col; i < texto.length && !fechado; i++) {
       if (texto[i] === '\\') i++;
-      else fechado = texto[i] === topo.tipo;
+      else fechado = texto.startsWith(aspa, i);
     }
-    return { em: 'texto', aspa: topo.tipo, inicio: topo.em, fechado, interpolado };
+    return { em: 'texto', aspa, inicio: topo.em, fechado, interpolado };
   }
   return { em: 'codigo', interpolado };
 }
@@ -115,10 +131,13 @@ export function abertosEm(texto: string, pos: number): { c: string; em: number }
   return v;
 }
 
-/** Níveis de comentário de bloco abertos antes da linha que começa em `inicio`. */
+/** O que vem aberto de antes da linha que começa em `inicio`: comentários de bloco ou um texto de três aspas. */
 export function estadoAntesDaLinha(st: EditorState, inicio: number): number {
   const antes = trechoAntes(st, inicio, 20000);
-  return antes.includes('/*') ? ler(antes, antes.length, 0).comentario : 0;
+  if (!/\/\*|"{3}|'{3}/.test(antes)) return 0;
+  const s = ler(antes, antes.length, 0);
+  const texto = s.pilha.find((p) => p.tipo.length === 3)?.tipo;
+  return texto ? (texto[0] === '"' ? DE_TRES : DE_TRES_SIMPLES) : s.comentario;
 }
 
 /** O texto antes de `pos`, no máximo `n` caracteres, a partir do começo de uma linha. */

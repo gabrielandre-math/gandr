@@ -1,0 +1,37 @@
+funcao primos(): Iteravel<inteiro> {
+    var achados: inteiro[] = [];
+    var n = 2;
+    enquanto verdadeiro {
+        var serve = verdadeiro;
+        para cada p em achados {
+            se n % p == 0 {
+                serve = falso;
+                sustar;
+            }
+        }
+        se serve {
+            achados.adicionar(n);
+            produzir n;
+        }
+        n += 1;
+    }
+}
+
+funcao pares(fonte: Iteravel<inteiro>): Iteravel<(inteiro, inteiro)> {
+    var antes = 0;
+    para cada x em fonte {
+        se antes != 0 {
+            produzir (antes, x);
+        }
+        antes = x;
+    }
+}
+
+para cada (p, q) em pares(primos()) {
+    se p > 20 {
+        sustar;
+    }
+    se q - p == 2 {
+        escreva("gemeos:", p, q);
+    }
+}

@@ -1,0 +1,64 @@
+// arvore de segmentos com nos, guarda o minimo de cada trecho
+classe Trecho {
+    de_: inteiro;
+    ate_: inteiro;
+    menor: inteiro = 0;
+    metadeE: Trecho? = nulo;
+    metadeD: Trecho? = nulo;
+
+    construtor(de_: inteiro, ate_: inteiro, dados: inteiro[]) {
+        isto.de_ = de_;
+        isto.ate_ = ate_;
+        se de_ == ate_ {
+            isto.menor = dados[de_];
+        } senao {
+            var meio = (de_ + ate_) / 2;
+            isto.metadeE = novo Trecho(de_, meio, dados);
+            isto.metadeD = novo Trecho(meio + 1, ate_, dados);
+            isto.refazer();
+        }
+    }
+
+    refazer() {
+        var a = isto.metadeE!.menor;
+        var b = isto.metadeD!.menor;
+        isto.menor = se a < b { a } senao { b };
+    }
+
+    pergunta(x: inteiro, y: inteiro): inteiro {
+        se x <= isto.de_ e isto.ate_ <= y {
+            retorna isto.menor;
+        }
+        var resp = 1000;
+        var meio = (isto.de_ + isto.ate_) / 2;
+        se x <= meio {
+            resp = isto.metadeE!.pergunta(x, y);
+        }
+        se y > meio {
+            var outra = isto.metadeD!.pergunta(x, y);
+            se outra < resp { resp = outra; }
+        }
+        retorna resp;
+    }
+
+    atualiza(i: inteiro, valor: inteiro) {
+        se isto.de_ == isto.ate_ {
+            isto.menor = valor;
+            retorna;
+        }
+        se i <= (isto.de_ + isto.ate_) / 2 {
+            isto.metadeE!.atualiza(i, valor);
+        } senao {
+            isto.metadeD!.atualiza(i, valor);
+        }
+        isto.refazer();
+    }
+}
+
+var temperaturas = [21, 18, 25, 16, 19, 23, 27, 14];
+var arvore = novo Trecho(0, 7, temperaturas);
+escreva("minima geral:", arvore.menor);
+escreva("minima de 1 a 5:", arvore.pergunta(1, 5));
+arvore.atualiza(3, 24);
+escreva("minima de 1 a 5:", arvore.pergunta(1, 5));
+escreva("minima de 4 a 6:", arvore.pergunta(4, 6));

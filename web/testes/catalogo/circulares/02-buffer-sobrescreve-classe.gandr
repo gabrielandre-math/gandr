@@ -1,0 +1,41 @@
+classe Historico {
+    privado dados: texto[];
+    privado maisVelho: inteiro = 0;
+    privado cheias: inteiro = 0;
+
+    construtor(cap: inteiro) {
+        isto.dados = vetor(cap, "-");
+    }
+
+    anotar(msg: texto) {
+        var cap = tamanho(isto.dados);
+        var onde = (isto.maisVelho + isto.cheias) % cap;
+        isto.dados[onde] = msg;
+        se isto.cheias < cap {
+            isto.cheias++;
+        } senao {
+            isto.maisVelho = (isto.maisVelho + 1) % cap;
+        }
+    }
+
+    ultimas(k: inteiro): texto[] {
+        var saida: texto[] = [];
+        var cap = tamanho(isto.dados);
+        var atual = (isto.maisVelho + isto.cheias - 1) % cap;
+        enquanto k > 0 e tamanho(saida) < isto.cheias {
+            saida.adicionar(isto.dados[atual]);
+            atual = (atual - 1 + cap) % cap;
+            k--;
+        }
+        retorna saida;
+    }
+
+    comoEsta(): texto { retorna isto.dados.juntar(" | "); }
+}
+
+var log = novo Historico(4);
+para cada m em ["ligou", "entrou", "leu", "salvou", "imprimiu", "saiu"] {
+    log.anotar(m);
+    escreva(log.comoEsta());
+}
+escreva("ultimas 3:", log.ultimas(3));

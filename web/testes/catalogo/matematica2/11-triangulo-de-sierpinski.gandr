@@ -1,0 +1,12 @@
+var tam = 8;
+para i em 0..tam {
+    var linha = " ".repetir(tam - i - 1);
+    para j em 0..=i {
+        se i & j == j {
+            linha += "* ";
+        } senao {
+            linha += "  ";
+        }
+    }
+    escreva(linha.apararFim());
+}

@@ -1,0 +1,25 @@
+var arestas = [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4]];
+var nv = 5;
+var ne = tamanho(arestas);
+var inc = [vetor(ne, 0) para cada i em 0..nv];
+para e1 em 0..ne {
+    inc[arestas[e1][0]][e1] = 1;
+    inc[arestas[e1][1]][e1] = 1;
+}
+para cada linha em inc {
+    escreva(linha);
+}
+// soma da linha = grau; duas linhas com 1 na mesma coluna = vizinhos
+para v em 0..nv {
+    var viz: inteiro[] = [];
+    para e1 em 0..ne {
+        se inc[v][e1] == 1 {
+            para w em 0..nv {
+                se w != v e inc[w][e1] == 1 {
+                    viz.adicionar(w);
+                }
+            }
+        }
+    }
+    escreva("vertice", v, "grau", somar(inc[v]), "vizinhos", viz);
+}

@@ -1,0 +1,21 @@
+var pedidos = [98, 183, 37, 122, 14, 124, 65, 67];
+var cabeca = 53;
+var andado = 0;
+var ordenados = ordenado(pedidos);
+var subida: inteiro[] = [];
+var descida: inteiro[] = [];
+para cada trilha em ordenados {
+    se trilha >= cabeca {
+        subida.adicionar(trilha);
+    } senao {
+        descida.inserir(0, trilha);
+    }
+}
+escreva("sobe:", subida, "desce:", descida);
+para cada trilha em subida.concatenar(descida) {
+    var salto = absoluto(trilha - cabeca);
+    andado += salto;
+    escreva(cabeca, "->", trilha, "andou", salto);
+    cabeca = trilha;
+}
+escreva("total:", andado);

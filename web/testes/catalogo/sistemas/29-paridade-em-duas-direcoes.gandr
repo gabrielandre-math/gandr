@@ -1,0 +1,30 @@
+var bloco = [[1, 0, 1, 1], [0, 1, 1, 0], [1, 1, 0, 0]];
+
+funcao paridades(b: inteiro[][]): (inteiro[], inteiro[]) {
+    var porLinha = vetor(tamanho(b), 0);
+    var porColuna = vetor(tamanho(b[0]), 0);
+    para i em 0..tamanho(b) {
+        para j em 0..tamanho(b[0]) {
+            porLinha[i] = (porLinha[i] + b[i][j]) % 2;
+            porColuna[j] = (porColuna[j] + b[i][j]) % 2;
+        }
+    }
+    retorna (porLinha, porColuna);
+}
+
+var (l1, c1) = paridades(bloco);
+escreva("linhas", l1, "colunas", c1);
+bloco[1][2] = 0;     // ruido no cabo
+var (l2, c2) = paridades(bloco);
+escreva("linhas", l2, "colunas", c2);
+var lin = -1;
+var col = -1;
+para i em 0..tamanho(l1) {
+    se l1[i] != l2[i] { lin = i; }
+}
+para j em 0..tamanho(c1) {
+    se c1[j] != c2[j] { col = j; }
+}
+escreva("bit trocado em", lin, col);
+bloco[lin][col] = 1 - bloco[lin][col];
+escreva(bloco);

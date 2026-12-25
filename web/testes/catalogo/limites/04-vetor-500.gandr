@@ -1,0 +1,28 @@
+// crivo de Eratostenes ate 499
+var limite = 500;
+var primo = vetor(limite, verdadeiro);
+primo[0] = falso;
+primo[1] = falso;
+
+var p = 2;
+enquanto p * p < limite {
+    se primo[p] {
+        var multiplo = p * p;
+        enquanto multiplo < limite {
+            primo[multiplo] = falso;
+            multiplo += p;
+        }
+    }
+    p += 1;
+}
+
+var quantos = 0;
+var ultimoPrimo = 0;
+para i em 0..limite {
+    se primo[i] {
+        quantos += 1;
+        ultimoPrimo = i;
+    }
+}
+escreva("primos menores que 500:", quantos);
+escreva("o maior deles:", ultimoPrimo);

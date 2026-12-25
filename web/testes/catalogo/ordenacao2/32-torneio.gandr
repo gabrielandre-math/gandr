@@ -1,0 +1,23 @@
+// arvore de disputas: o menor ganha e so o caminho dele e refeito
+const INF = 999;
+var tempos = [54, 48, 61, 43, 57, 50, 45, 59];
+var n = tamanho(tempos);
+var chave = vetor(2 * n, INF);
+para i em 0..n { chave[n + i] = tempos[i]; }
+para i de n - 1 ate 1 passo -1 { chave[i] = minimo(chave[2 * i], chave[2 * i + 1]); }
+escreva("chave:", chave.fatiar(1, 2 * n));
+
+var chegada: inteiro[] = [];
+enquanto chave[1] != INF {
+    chegada.adicionar(chave[1]);
+    var i = 1;
+    enquanto i < n {
+        i = se chave[2 * i] == chave[i] { 2 * i } senao { 2 * i + 1 };
+    }
+    chave[i] = INF;
+    enquanto i > 1 {
+        i /= 2;
+        chave[i] = minimo(chave[2 * i], chave[2 * i + 1]);
+    }
+}
+escreva(chegada);

@@ -1,0 +1,45 @@
+classe Atividade {
+    nome: texto;
+    inicio: inteiro;
+    fim: inteiro;
+
+    construtor(nome: texto, inicio: inteiro, fim: inteiro) {
+        isto.nome = nome;
+        isto.inicio = inicio;
+        isto.fim = fim;
+    }
+}
+
+var agenda = [
+    novo Atividade("cinema", 13, 16),
+    novo Atividade("aula", 8, 10),
+    novo Atividade("treino", 9, 11),
+    novo Atividade("reuniao", 11, 14),
+    novo Atividade("almoco", 10, 12),
+    novo Atividade("show", 16, 20)
+];
+
+// insercao, pela hora em que termina
+para i em 1..tamanho(agenda) {
+    var atual = agenda[i];
+    var j = i - 1;
+    enquanto j >= 0 e agenda[j].fim > atual.fim {
+        agenda[j + 1] = agenda[j];
+        j--;
+    }
+    agenda[j + 1] = atual;
+}
+
+var escolhidas: Atividade[] = [];
+var livre = 0;
+para cada a em agenda {
+    se a.inicio >= livre {
+        escolhidas.adicionar(a);
+        livre = a.fim;
+    } senao {
+        escreva("bate horario:", a.nome);
+    }
+}
+para cada a em escolhidas {
+    escreva("${a.inicio}h as ${a.fim}h ${a.nome}");
+}

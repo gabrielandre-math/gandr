@@ -1,0 +1,25 @@
+// cada item vai direto para a faixa da sua dezena, sem vetor extra
+var v = [34, 12, 21, 37, 10, 25, 19, 31];
+var conta = vetor(4, 0);
+para cada x em v { conta[x / 10] += 1; }
+var prox = vetor(4, 0);
+var fim = vetor(4, 0);
+para d em 1..4 { prox[d] = prox[d - 1] + conta[d - 1]; }
+para d em 0..4 { fim[d] = prox[d] + conta[d]; }
+
+para d em 0..4 {
+    enquanto prox[d] < fim[d] {
+        var x = v[prox[d]];
+        var certo = x / 10;
+        se certo == d {
+            prox[d] += 1;
+        } senao {
+            var la = prox[certo];
+            v[prox[d]] = v[la];
+            v[la] = x;
+            prox[certo] += 1;
+            escreva(x, "vai para a casa", la, v);
+        }
+    }
+}
+escreva("dezenas juntas:", v);

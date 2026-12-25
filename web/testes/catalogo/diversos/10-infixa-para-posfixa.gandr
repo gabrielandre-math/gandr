@@ -1,0 +1,32 @@
+funcao forca(op: caractere): inteiro {
+    se op == `^` { retorna 3; }
+    se op == `*` ou op == `/` { retorna 2; }
+    se op == `+` ou op == `-` { retorna 1; }
+    retorna 0;
+}
+
+var conta = "a+b*(c-d)/e";
+var saida = "";
+var pilha: caractere[] = [];
+
+para cada t em conta {
+    se t == `(` {
+        pilha.adicionar(t);
+    } senao se t == `)` {
+        enquanto pilha.ultimo() != `(` {
+            saida += texto(pilha.removerUltimo());
+        }
+        pilha.removerUltimo();
+    } senao se forca(t) > 0 {
+        enquanto tamanho(pilha) > 0 e forca(pilha.ultimo()) >= forca(t) {
+            saida += texto(pilha.removerUltimo());
+        }
+        pilha.adicionar(t);
+    } senao {
+        saida += texto(t);
+    }
+}
+enquanto tamanho(pilha) > 0 {
+    saida += texto(pilha.removerUltimo());
+}
+escreva(conta, "vira", saida);

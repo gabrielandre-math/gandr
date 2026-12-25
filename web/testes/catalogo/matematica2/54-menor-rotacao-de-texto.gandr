@@ -1,0 +1,23 @@
+// menor giro de um colar de letras
+var colar = "cabac";
+var n = tamanho(colar);
+var a, b, k = 0, 1, 0;
+enquanto a < n e b < n e k < n {
+    var x = colar[(a + k) % n];
+    var y = colar[(b + k) % n];
+    se x == y {
+        k += 1;
+        continua;
+    }
+    se x > y {
+        a += k + 1;
+    } senao {
+        b += k + 1;
+    }
+    se a == b {
+        b += 1;
+    }
+    k = 0;
+}
+var s = minimo(a, b);
+escreva("comeca na letra", s, colar.fatiar(s, n) + colar.fatiar(0, s));

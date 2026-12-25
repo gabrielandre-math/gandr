@@ -1,0 +1,46 @@
+classe Reserva {
+    ini: inteiro;
+    fim: inteiro;
+    maxFim: inteiro;
+    esq: Reserva? = nulo;
+    dir: Reserva? = nulo;
+    construtor(ini: inteiro, fim: inteiro) {
+        isto.ini = ini;
+        isto.fim = fim;
+        isto.maxFim = fim;
+    }
+}
+
+funcao marcar(r: Reserva?, nova: Reserva): Reserva {
+    se r == nulo { retorna nova; }
+    var a = r!;
+    se nova.ini < a.ini { a.esq = marcar(a.esq, nova); } senao { a.dir = marcar(a.dir, nova); }
+    a.maxFim = maximo(a.maxFim, nova.fim);
+    retorna a;
+}
+
+funcao choque(r: Reserva?, ini: inteiro, fim: inteiro): Reserva? {
+    var a = r;
+    enquanto a != nulo {
+        se a!.ini < fim e ini < a!.fim { retorna a; }
+        se a!.esq != nulo e a!.esq!.maxFim > ini {
+            a = a!.esq;
+        } senao {
+            a = a!.dir;
+        }
+    }
+    retorna nulo;
+}
+
+var sala: Reserva? = nulo;
+para cada (i, f) em [(14, 16), (9, 10), (17, 21), (7, 8), (11, 13), (16, 17)] {
+    sala = marcar(sala, novo Reserva(i, f));
+}
+para cada (i, f) em [(12, 15), (10, 11), (20, 22), (13, 14)] {
+    var c = choque(sala, i, f);
+    se c == nulo {
+        escreva(i, "as", f, "livre");
+    } senao {
+        escreva(i, "as", f, "bate com", c!.ini, "as", c!.fim);
+    }
+}

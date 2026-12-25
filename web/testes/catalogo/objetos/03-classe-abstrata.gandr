@@ -1,0 +1,30 @@
+classe abstrata Bebida {
+    preparar() {
+        escreva("ferve a agua");
+        isto.colocar();
+        escreva("serve na xicara");
+        se isto.querAcucar() {
+            escreva("poe acucar");
+        }
+    }
+    abstrato colocar();
+    querAcucar(): logico { retorna verdadeiro; }
+}
+
+classe Cafe herda Bebida {
+    @sobrescreve
+    colocar() { escreva("passa o po no filtro"); }
+}
+
+classe Cha herda Bebida {
+    @sobrescreve
+    colocar() { escreva("mergulha o saquinho"); }
+    @sobrescreve
+    querAcucar(): logico { retorna falso; }
+}
+
+var pedidos: Bebida[] = [novo Cafe(), novo Cha()];
+para i em 0..tamanho(pedidos) {
+    escreva("pedido", i + 1);
+    pedidos[i].preparar();
+}

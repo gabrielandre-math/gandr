@@ -1,0 +1,40 @@
+// tabuleiro 3 x 4 com as casas numeradas de 0 a 11
+// pulos[x] = casas que o cavalo alcanca saindo de x
+var pulos = [
+    [6, 9],
+    [7, 8, 10],
+    [9, 4, 11],
+    [10, 5],
+    [10, 2],
+    [11, 3],
+    [8, 0],
+    [9, 1],
+    [1, 6],
+    [0, 2, 7],
+    [1, 3, 4],
+    [2, 5]
+];
+var ordem = [vetor(4, 0) para cada i em 0..3];
+var recuos = 0;
+
+funcao salta(x: inteiro, vez: inteiro): logico {
+    ordem[x / 4][x % 4] = vez;
+    se vez == 12 { retorna verdadeiro; }
+    para cada y em pulos[x] {
+        se ordem[y / 4][y % 4] == 0 e salta(y, vez + 1) {
+            retorna verdadeiro;
+        }
+    }
+    ordem[x / 4][x % 4] = 0;
+    recuos += 1;
+    retorna falso;
+}
+
+se salta(4, 1) {
+    para cada fila em ordem {
+        escreva("{:>3}{:>3}{:>3}{:>3}".formatar(fila[0], fila[1], fila[2], fila[3]));
+    }
+} senao {
+    escreva("nao deu");
+}
+escreva("recuos:", recuos);

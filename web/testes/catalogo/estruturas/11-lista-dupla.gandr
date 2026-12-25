@@ -1,0 +1,83 @@
+classe Faixa {
+    titulo: texto;
+    prev: Faixa? = nulo;
+    next: Faixa? = nulo;
+
+    construtor(titulo: texto) {
+        isto.titulo = titulo;
+    }
+}
+
+classe Playlist {
+    ini: Faixa? = nulo;
+    fim: Faixa? = nulo;
+    n: inteiro = 0;
+
+    adicionarNoFim(titulo: texto) {
+        var f = novo Faixa(titulo);
+        se isto.n == 0 {
+            isto.ini = f;
+        } senao {
+            f.prev = isto.fim;
+            isto.fim!.next = f;
+        }
+        isto.fim = f;
+        isto.n++;
+    }
+
+    procurar(titulo: texto): Faixa? {
+        var f = isto.ini;
+        enquanto f != nulo e f!.titulo != titulo {
+            f = f!.next;
+        }
+        retorna f;
+    }
+
+    tirar(titulo: texto) {
+        var f = isto.procurar(titulo);
+        se f == nulo {
+            escreva(titulo, "nao esta na lista");
+            retorna;
+        }
+        var esq = f!.prev;
+        var dir = f!.next;
+        se esq == nulo { isto.ini = dir; } senao { esq!.next = dir; }
+        se dir == nulo { isto.fim = esq; } senao { dir!.prev = esq; }
+        isto.n--;
+        escreva("tirou", titulo);
+    }
+
+    ida(): texto {
+        var s = "";
+        var f = isto.ini;
+        enquanto f != nulo {
+            s += f!.titulo + " ";
+            f = f!.next;
+        }
+        retorna s;
+    }
+
+    volta(): texto {
+        var s = "";
+        var f = isto.fim;
+        enquanto f != nulo {
+            s += f!.titulo + " ";
+            f = f!.prev;
+        }
+        retorna s;
+    }
+}
+
+var pl = novo Playlist();
+para cada m em ["Asa", "Beco", "Cais", "Drao", "Eva"] {
+    pl.adicionarNoFim(m);
+}
+escreva("ida:  ", pl.ida());
+pl.tirar("Cais");
+escreva("ida:  ", pl.ida());
+escreva("volta:", pl.volta());
+pl.tirar("Asa");
+pl.tirar("Eva");
+pl.tirar("Zoo");
+escreva("ida:  ", pl.ida());
+escreva("volta:", pl.volta());

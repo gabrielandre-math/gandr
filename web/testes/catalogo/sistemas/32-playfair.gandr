@@ -1,0 +1,35 @@
+// quadro 5x5 com a palavra chave; I e J dividem a casa
+var quadro: caractere[] = [];
+para cada c em "GANDRABCDEFGHIKLMNOPQRSTUVWXYZ" {
+    se nao quadro.inclui(c) {
+        quadro.adicionar(c);
+    }
+}
+para i em 0..5 {
+    escreva(quadro.fatiar(5 * i, 5 * i + 5).juntar(" "));
+}
+
+funcao cifraPar(a: caractere, b: caractere): texto {
+    var pa = quadro.indice(a)!;
+    var pb = quadro.indice(b)!;
+    var la, ca = pa / 5, pa % 5;
+    var lb, cb = pb / 5, pb % 5;
+    se la == lb {
+        ca, cb = (ca + 1) % 5, (cb + 1) % 5;
+    } senao se ca == cb {
+        la, lb = (la + 1) % 5, (lb + 1) % 5;
+    } senao {
+        ca, cb = cb, ca;
+    }
+    retorna texto(quadro[la * 5 + ca]) + texto(quadro[lb * 5 + cb]);
+}
+
+var claro = "PROVAHOJ";
+claro = claro.substituir("J", "I");
+var secreto = "";
+para i de 0 ate tamanho(claro) - 2 passo 2 {
+    var par = cifraPar(claro[i], claro[i + 1]);
+    escreva(claro.fatiar(i, i + 2), "->", par);
+    secreto += par;
+}
+escreva(secreto);

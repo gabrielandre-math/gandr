@@ -1,0 +1,439 @@
+// O painel Explicar do Assistir, num navegador de verdade e com um provedor de mentira: os marcos, a explicação de um
+// passo, a conferência, os erros, o telefone, sem IA conectada no navegador e no app, e a prova. Nada sai para a rede.
+//
+//   sh web/montar.sh
+//   node web/testes/explicar.mjs [pasta-das-capturas]
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { abrirNavegador, esperar } from './navegador-webkit.mjs';
+
+let falhas = 0;
+let total = 0;
+function confere(cond, mensagem, detalhe) {
+  total++;
+  if (cond) return;
+  falhas++;
+  console.log(`FALHOU: ${mensagem}${detalhe === undefined ? '' : `\n  ${JSON.stringify(detalhe)}`}`);
+}
+async function cenario(nome, f) {
+  try {
+    await f();
+  } catch (e) {
+    confere(false, nome, String(e.message || e));
+    await nav.foto(`falha-${nome.replace(/[^a-z]+/gi, '-').slice(0, 30)}`);
+  }
+}
+const dist = join(import.meta.dirname, '../dist');
+const PAGINA = join(dist, 'teste-explicar.html');
+const LANDING = join(dist, 'teste-explicar-fora.html');
+
+const PROGRAMA = `var notas = [5, 8, 3, 9, 2];
+para i em 0..4 {
+    para j em 0..(4 - i) {
+        se notas[j] > notas[j + 1] {
+            var guardada = notas[j];
+            notas[j] = notas[j + 1];
+            notas[j + 1] = guardada;
+        }
+    }
+}
+escreva(notas);
+`;
+
+/** O que o provedor de mentira responde, e o app de mentira (só quando a página abre com #app). Roda dentro da página. */
+function deMentira() {
+  const respostas = {
+    passo: 'A linha 4 olhou duas notas que estão lado a lado e perguntou se a da esquerda é maior que a da direita.\n\nComo a resposta foi sim, o programa entra no `se` e vai trocar as duas. É assim que as notas grandes vão andando para o fim, uma casa por vez.',
+    outro: 'Pense numa fila de crianças por altura. O professor olha duas que estão juntas e, se a da frente é mais alta, pede para as duas trocarem de lugar. Esta linha é o professor olhando.',
+    errada: 'Aqui `guardada` recebe 77, e depois `contador` muda.',
+    marcos: (n) => [
+      'O programa guarda as cinco notas numa fila, na ordem em que foram escritas. Ainda está tudo bagunçado: o 9 vem antes do 2.',
+      'O programa andou pela fila comparando cada nota com a vizinha. Toda vez que a da esquerda era maior, as duas trocavam. Com isso o 9, que é a maior, foi empurrado até o fim.',
+      'Mais uma passada pela fila, só que desta vez sem olhar o último lugar, porque o 9 já está nele. O 8 é o maior dos que sobraram e para logo antes do 9.',
+      'De novo a mesma ideia, com menos notas para olhar. O 5 chega na posição dele.',
+      'Sobraram só duas notas para comparar. Depois dela não tem mais nada fora de ordem.',
+      'Com a fila arrumada, o programa mostra as notas na tela, da menor para a maior.',
+      'Acabou. O programa não precisou de outra fila para arrumar as notas: só trocou vizinhas.',
+    ].slice(0, n).map((t, i) => `[${i + 1}] ${t}`).join('\n\n'),
+  };
+  window.modo = 'ok';
+  window.pedidos = [];
+  const responder = (usuario) => {
+    if (window.modo === 'errada') return respostas.errada;
+    if (/Explique os marcos/.test(usuario)) return respostas.marcos((usuario.match(/^\[\d+\] /gm) || []).length);
+    return /de outro jeito/.test(usuario) ? respostas.outro : respostas.passo;
+  };
+  const deVerdade = window.fetch;
+  window.fetch = async (url, o = {}) => {
+    const u = String(url?.url || url);
+    if (!/^https?:/.test(u) || u.startsWith(location.origin)) return deVerdade(url, o);
+    const sai = (j, status = 200) => new Response(JSON.stringify(j), { status });
+    if (/\/(api\/tags|models)/.test(u)) return sai({ models: [{ name: 'qwen2.5-coder:7b' }], data: [{ id: 'qwen2.5-coder:7b' }] });
+    const corpo = JSON.parse(o.body);
+    const usuario = corpo.messages.at(-1).content;
+    window.pedidos.push({ url: u, usuario, sistema: corpo.messages[0].content, chave: o.headers?.authorization });
+    if (window.modo === 'cai') throw new TypeError('sem rede');
+    if (window.modo === 'limite') return sai({ error: { message: 'too many' } }, 429);
+    await new Promise((ok, nao) => {
+      const t = setTimeout(ok, window.modo === 'lento' ? 60000 : 350);
+      o.signal?.addEventListener('abort', () => (clearTimeout(t), nao(new DOMException('parou', 'AbortError'))));
+    });
+    const texto = responder(usuario);
+    return sai({ message: { content: texto }, choices: [{ message: { content: texto } }] });
+  };
+  if (!location.hash.startsWith('#app')) return;
+  // o app: cada canal é um núcleo em wasm, e as contas são de mentira
+  const nucleos = {};
+  let cru = null;
+  const canal = (nome) => (nucleos[nome] ??= (async () => {
+    const original = GandrChamadas.criarApi;
+    if (!window.GandrNucleo && !window.criarGandr) await new Promise((ok) => { const s = document.createElement('script'); s.src = 'nucleo.js'; s.onload = ok; document.head.append(s); });
+    const modulo = await (window.moduloDoTeste ??= deVerdade('gandr.wasm').then((r) => r.arrayBuffer()).then((b) => WebAssembly.compile(b)));
+    GandrChamadas.criarApi = (t) => ((cru = t), original(t));
+    (window.criarGandr || window.GandrNucleo.criarGandr)(modulo);
+    GandrChamadas.criarApi = original;
+    return cru;
+  })());
+  window.contaDoChatGpt = { conectado: false, email: '', plano: false };
+  const comandos = {
+    gandr_chamar: async (a) => (await canal(a.canal))({ ...a }, () => null, () => {}),
+    arquivos_iniciais: () => [],
+    ia_prova_estado: () => location.hash === '#app-prova',
+    ia_chave: () => null,
+    ia_chatgpt_estado: () => JSON.stringify(window.contaDoChatGpt),
+    ia_claude_code_estado: () => JSON.stringify({ instalado: false, pronto: false, nota: 'Não achei o Claude Code neste computador. Instale e entre com /login.' }),
+    ia_chatgpt_entrar: () => new Promise((ok) => (window.entrou = () => { window.contaDoChatGpt = { conectado: true, email: 'aluna@exemplo.edu.br', plano: true }; ok('{"resultado":"ok"}'); })),
+    ia_modelos: () => JSON.stringify({ modelos: ['qwen2.5-coder:7b'], sugerido: 'qwen2.5-coder:7b' }),
+    ia_pedir: ({ pedido }) => { const p = JSON.parse(pedido); window.pedidos.push(p); return JSON.stringify({ texto: respostas.passo }); },
+  };
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+    transformCallback: () => 1,
+    invoke: async (nome, args) => (comandos[nome] ? comandos[nome](args) : null),
+  };
+}
+writeFileSync(PAGINA, readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', `<head><script src="chamadas.js"></script><script>(${deMentira})()</script>`));
+
+const nav = await abrirNavegador({ capturas: process.argv[2] || '', porta: 8197 });
+let onde = 'window';
+const no = (corpo, ...args) => nav.rodar(`(...a) => { const j = ${onde}, d = j.document; return (${corpo})(j, d, ...a); }`, ...args);
+const ate = (corpo, oQue, ms = 15000, ...args) => nav.ate(`(...a) => { const j = ${onde}, d = j.document; return (${corpo})(j, d, ...a); }`, oQue, ms, ...args);
+const COM_IA = { iaLigada: true, iaProvedor: 'ollama', iaModelo: 'qwen2.5-coder:7b' };
+
+/** Abre o editor com o programa, já na cena. */
+async function abrir({ telefone = false, tema = 'claro', pref = {}, app = '', animado = false, codigo = PROGRAMA } = {}) {
+  onde = 'window';
+  await nav.abrir('/versao.json');
+  await nav.rodar(`(tema, pref) => {
+    localStorage.clear();
+    localStorage.setItem('gandr.preferencias', JSON.stringify({ guiaVisto: true, ...pref }));
+    localStorage.setItem('gandr.tema', tema);
+  }`, tema, { reduzirAnimacoes: !animado, ...pref });
+  const endereco = `teste-explicar.html${app}`;
+  await nav.abrir(`/${endereco}`);
+  await nav.ate(`() => Object.keys(localStorage).some((k) => k.startsWith('gandr.projeto.'))`, 'o projeto aparecer', 30000);
+  await nav.rodar(`(codigo) => {
+    const k = Object.keys(localStorage).find((k) => k.startsWith('gandr.projeto.'));
+    const p = JSON.parse(localStorage[k]);
+    p.arquivos[0].texto = codigo;
+    sessionStorage.projeto = JSON.stringify([k, p]);
+  }`, codigo);
+  await nav.abrir('/versao.json');
+  await nav.rodar(`() => { const [k, p] = JSON.parse(sessionStorage.projeto); localStorage[k] = JSON.stringify(p); }`);
+  if (telefone) {
+    await nav.rodar(`(e) => { document.body.innerHTML = '<iframe id="telefone" src="' + e + '" style="border:0;width:390px;height:780px"></iframe>'; }`, endereco);
+    onde = `document.getElementById('telefone').contentWindow`;
+  } else await nav.abrir(`/${endereco}`);
+  await ate(`(j, d) => !!d.querySelector('#btAssistir:not([disabled])')`, 'o editor abrir', 30000);
+  await esperar(200);
+  await no(`(j, d) => { const b = d.querySelector('#btAssistir'); b.focus(); b.click(); }`);
+  await ate(`(j, d) => d.querySelector('.palco.aberto') && d.querySelector('.palco-espera').hidden`, 'a cena abrir', 30000);
+}
+const tecla = (k, mais = {}) => no(`(j, d, k, mais) => { (d.activeElement || d.body).dispatchEvent(new j.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...mais })); }`, k, mais);
+const clicar = async (q) => {
+  await ate(`(j, d, q) => !!d.querySelector(q)`, `achar ${q}`, 6000, q);
+  await no(`(j, d, q) => d.querySelector(q).click()`, q);
+};
+const texto = (q) => no(`(j, d, q) => d.querySelector(q)?.textContent ?? null`, q);
+const tem = (q) => no(`(j, d, q) => !!d.querySelector(q)`, q);
+const quantosPedidos = () => no(`(j) => j.pedidos.length`);
+const modo = (m) => no(`(j, d, m) => { j.modo = m; }`, m);
+const escrever = (q, v) => no(`(j, d, q, v) => { const i = d.querySelector(q); i.focus(); Object.getOwnPropertyDescriptor(j.HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new j.Event('input', { bubbles: true })); }`, q, v);
+const marcos = () => no(`(j, d) => [...d.querySelectorAll('.explicar-marcos li')].map((x) => [x.querySelector('button').textContent, x.className])`);
+/** Vai para o marco `n` (o primeiro é 0) e espera a cena chegar. */
+const irAoMarco = async (n) => {
+  await no(`(j, d, n) => d.querySelectorAll('.explicar-marcos li button')[n].click()`, n);
+  await ate(`(j, d, n) => d.querySelectorAll('.explicar-marcos li')[n].className === 'aqui'`, `a cena chegar ao marco ${n + 1}`, 8000, n);
+  await quieta();
+};
+/** Espera a cena parar de andar. */
+const quieta = async () => {
+  for (let v = -1, u = -2; v !== u; await esperar(160)) [u, v] = [v, await no(`(j, d) => Number(d.querySelector('.palco-tempo:not(.palco-onde)').value)`)];
+};
+/** Um passo para a frente, até o painel mostrar outro. */
+const avancar = async () => {
+  const antes = await texto('.explicar-onde p');
+  for (let k = 0; k < 4 && (await texto('.explicar-onde p')) === antes; k++) {
+    await no(`(j, d) => d.querySelector('.palco-avancar, [aria-label="Avançar um acontecimento"]').click()`);
+    await quieta();
+  }
+};
+const lugar = () => no(`(j, d) => { const q = (s) => d.querySelector(s)?.getBoundingClientRect(); const [p, x] = [q('.palco'), q('.explicar')]; return { cena: [p.width, p.height].map(Math.round), painel: x && [x.left, x.top, x.width, x.height].map(Math.round), tela: [j.innerWidth, j.innerHeight] }; }`);
+
+try {
+  await cenario('os marcos e o passo, com a IA conectada', async () => {
+    await abrir({ pref: COM_IA });
+    const antes = await lugar();
+    await tecla('e');
+    await ate(`(j, d) => !!d.querySelector('.explicar.aberto .explicar-frase')`, 'o painel abrir com a tecla E');
+    await esperar(300);
+    const l = await lugar();
+    confere(antes.cena[0] === l.tela[0] && l.cena[0] + l.painel[2] === l.tela[0] && l.painel[0] === l.cena[0] && l.painel[2] >= 372, 'de lado, e a cena fica com o resto', [antes, l]);
+    confere(await no(`(j, d) => d.querySelector('.palco-tocar').getAttribute('aria-label') !== 'Pausar'`), 'a cena para quando o painel abre');
+    confere(await no(`(j, d) => d.querySelector('.explicar').contains(d.activeElement)`), 'o foco entra no painel');
+    confere((await quantosPedidos()) === 0, 'nada é enviado sem pedir');
+    await clicar('#aba-marcos');
+    const ms = await marcos();
+    confere(ms.length >= 3 && ms.length <= 9 && ms.some(([t]) => /já est(á|ão) no lugar/.test(t)) && /^Fim/.test(ms.at(-1)[0]), 'de 3 a 9 marcos, tirados da execução', ms);
+    await irAoMarco(1);
+    await irAoMarco(3);
+    await irAoMarco(2);
+    confere((await marcos()).map((x) => x[1]).join() .startsWith('foi,foi,aqui,'), 'a cena vai e volta pelos marcos', await marcos());
+    // tocando, o marco de agora anda sozinho
+    await no(`(j, d) => d.querySelector('.palco-tocar').click()`);
+    await ate(`(j, d) => d.querySelectorAll('.explicar-marcos li.foi').length >= 3`, 'o marco acompanhar a cena', 40000);
+    await no(`(j, d) => d.querySelector('.palco-tocar').click()`);
+    await irAoMarco(1);
+
+    await clicar('#aba-passo');
+    // a pergunta que levou à troca
+    for (let k = 0; k < 30 && !/Sim\./.test(await texto('.explicar-frase')); k++) {
+      await avancar();
+    }
+    confere(/Nenhum valor mudou/.test(await texto('.explicar-conteudo')), 'uma pergunta não muda nada, e o painel diz', await texto('.explicar-conteudo'));
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('.explicar-espera')`, 'mostrar que espera');
+    confere(await no(`(j, d) => d.querySelector('.explicar-conversa [aria-live]').getAttribute('aria-busy') === 'true'`), 'o leitor de tela sabe que está esperando');
+    await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação chegar');
+    const p = await no(`(j) => j.pedidos[0]`);
+    confere(/Linha 4: se notas\[j\] > notas\[j \+ 1\]/.test(p.usuario) && /Valores antes: .*notas = \[/.test(p.usuario) && /  4 \| /.test(p.usuario), 'o pedido leva a linha, os valores e o código', p.usuario.slice(0, 900));
+    confere(/Nunca invente um valor/.test(p.sistema) && /começando a programar/.test(p.sistema), 'a instrução manda não inventar e falar simples');
+    confere(/existem na execução.*pode errar/.test(await texto('.explicar-conferido')) && /Ollama, qwen2.5-coder:7b, nível Médio/.test(await texto('.explicar-conferido')), 'diz o que foi conferido e quem respondeu', await texto('.explicar-conferido'));
+    await esperar(400);
+    await nav.foto('explicar-computador-resposta');
+    // de outro jeito
+    await no(`(j, d) => [...d.querySelectorAll('.explicar-sugestoes button')].find((b) => /outro jeito/.test(b.textContent)).click()`);
+    await ate(`(j, d) => d.querySelectorAll('.explicar-fala .explicar-texto').length === 2`, 'a segunda explicação');
+    confere(/O que a pessoa já leu/.test(await no(`(j) => j.pedidos[1].usuario`)), 'o segundo pedido leva o que já foi lido');
+    // pergunta escrita: as letras não mexem na cena
+    const passo = await texto('.explicar-onde span');
+    await escrever('#campoExplicar', 'por que não');
+    for (const k of [' ', 'n', 'q', 'e', 'ArrowRight']) await tecla(k);
+    await esperar(300);
+    confere((await texto('.explicar-onde span')) === passo && (await tem('.explicar.aberto')), 'quem escreve não aperta atalho');
+    await tecla('Enter');
+    await ate(`(j, d) => d.querySelectorAll('.explicar-fala .explicar-texto').length === 3`, 'a resposta da pergunta');
+    confere(/A pessoa pergunta: por que não/.test(await no(`(j) => j.pedidos[2].usuario`)), 'a pergunta do aluno vai no pedido');
+    // as respostas ficam no passo delas
+    await no(`(j, d) => d.querySelector('.palco-tempo:not(.palco-onde)').focus()`);
+    await tecla('ArrowRight');
+    await ate(`(j, d) => !d.querySelector('.explicar-fala')`, 'o outro passo não ter resposta');
+    await quieta();
+    await tecla('ArrowLeft');
+    await ate(`(j, d) => d.querySelectorAll('.explicar-fala').length === 3`, 'as respostas do passo continuarem lá');
+    confere((await quantosPedidos()) === 3, 'sem pedir de novo');
+
+    // os marcos explicados
+    await clicar('#aba-marcos');
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('.explicar-do-marco .explicar-texto')`, 'a explicação de cada marco');
+    await irAoMarco(2);
+    await no(`(j, d) => { d.querySelector('.palco').focus(); d.querySelector('.explicar-conteudo').scrollTo(0, 0); }`);
+    await esperar(500);
+    await nav.foto('explicar-computador-marcos');
+
+    // Esc recolhe, e só depois fecha a cena
+    await no(`(j, d) => d.querySelector('#aba-marcos').focus()`);
+    await tecla('Escape');
+    await ate(`(j, d) => !!d.querySelector('.explicar.recolhido')`, 'Esc recolher');
+    await esperar(400);
+    const r = await lugar();
+    confere(r.painel[2] === 60 && r.cena[0] === r.tela[0] - 60, 'recolhido, fica uma régua estreita', r);
+    await nav.foto('explicar-computador-recolhido');
+    confere(await no(`(j, d) => d.querySelector('.explicar').contains(d.activeElement)`), 'o foco fica no botão de abrir');
+    await no(`(j, d) => d.querySelectorAll('.explicar-trilho li button')[1].click()`);
+    await ate(`(j, d) => d.querySelectorAll('.explicar-trilho li button')[1].getAttribute('aria-current') === 'step'`, 'a régua também leva ao marco', 8000);
+    await tecla('Escape');
+    await ate(`(j, d) => !d.querySelector('.palco')`, 'o segundo Esc fechar a cena');
+  });
+
+  await cenario('a resposta errada, os erros e o cancelar', async () => {
+    await abrir({ pref: COM_IA, tema: 'escuro' });
+    await clicar('#btExplicarCena');
+    await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'o painel abrir pelo botão');
+    await modo('errada');
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('.explicar-conferido')`, 'a resposta');
+    confere(/Não achei na execução/.test(await texto('.explicar-conferido')) && (await no(`(j, d) => [...d.querySelectorAll('.duvida')].map((x) => x.textContent).join()`)) === '77,contador', 'aponta o que não existe na execução', [await texto('.explicar-conferido'), await no(`(j, d) => d.querySelector('.explicar-texto').innerHTML`)]);
+    await nav.foto('explicar-escuro-conferido');
+    const passar = async (m) => {
+      await modo(m);
+      await avancar();
+      await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'outro passo');
+      await clicar('#btPedirExplicacao');
+    };
+    await passar('limite');
+    await ate(`(j, d) => /limite da sua conta/i.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que o limite acabou');
+    confere(await no(`(j, d) => d.querySelector('.explicar-falha').getAttribute('role') === 'alert'`), 'o erro é anunciado');
+    await modo('ok');
+    await no(`(j, d) => d.querySelector('.explicar-falha button').click()`);
+    await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'tentar de novo funcionar');
+    await passar('cai');
+    await ate(`(j, d) => /não chegou/.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que não chegou');
+    await passar('lento');
+    await ate(`(j, d) => !!d.querySelector('.explicar-espera')`, 'esperar');
+    await no(`(j, d) => d.querySelector('.explicar-espera button').click()`);
+    await ate(`(j, d) => !d.querySelector('.explicar-fala') && !!d.querySelector('#btPedirExplicacao:not(:disabled)')`, 'cancelar voltar ao começo');
+  });
+
+  await cenario('sem IA, no navegador: explica o que dá e conecta sem fechar a cena', async () => {
+    await abrir({ pref: {} });
+    await clicar('#btExplicarCena');
+    await ate(`(j, d) => !!d.querySelector('.explicar-conectar')`, 'o convite para conectar');
+    await clicar('#aba-marcos');
+    await irAoMarco(2);
+    await clicar('#aba-passo');
+    await esperar(300);
+    const t = await texto('.explicar-conteudo');
+    confere(/só dá certo no app de computador/.test(t) && /some quando a página recarrega/.test(t) && !/Entrar$/.test(t), 'diz com clareza o que o navegador não faz', t);
+    confere(!(await tem('#btPedirExplicacao')) && (await tem('.explicar-frase')), 'o que o Gandr sabe continua ali');
+    await nav.foto('explicar-navegador-sem-ia');
+    await clicar('#btExplicarChave');
+    await ate(`(j, d) => !!d.querySelector('#dialogoPreferencias #provedor-gemini')`, 'as Preferências abrirem');
+    await esperar(500);
+    confere(await no(`(j, d) => !!d.elementFromPoint(j.innerWidth / 2, j.innerHeight / 2).closest('#dialogoPreferencias') && !!d.querySelector('.palco')`), 'por cima da cena, que continua aberta');
+    await clicar('#provedor-gemini');
+    await ate(`(j, d) => !!d.querySelector('#prefIaChave')`, 'o campo da chave');
+    await escrever('#prefIaChave', 'chave-inventada-para-teste');
+    await clicar('#btIaGuardarChave');
+    await ate(`(j, d) => !!d.querySelector('#prefIaChaveFinal')`, 'a chave guardada');
+    await no(`(j, d) => [...d.querySelectorAll('#dialogoPreferencias button')].find((b) => b.textContent === 'Pronto').click()`);
+    await ate(`(j, d) => !d.querySelector('#dialogoPreferencias') && !!d.querySelector('#btPedirExplicacao')`, 'seguir de onde parou');
+    confere((await quantosPedidos()) === 0, 'conectar não envia nada');
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('.janela-alerta')`, 'perguntar antes do primeiro envio');
+    confere(await no(`(j, d) => !!d.elementFromPoint(j.innerWidth / 2, j.innerHeight / 2).closest('.janela-alerta') && /valores do passo/.test(d.querySelector('.janela-alerta').textContent)`), 'a pergunta aparece por cima e diz o que vai');
+    await no(`(j, d) => [...d.querySelectorAll('.janela-alerta button')].pop().click()`);
+    await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação');
+    confere((await no(`(j) => j.pedidos[0].chave`)) === 'Bearer chave-inventada-para-teste', 'com a chave da aba');
+    // sem internet, o pedido nem sai
+    await no(`(j) => { Object.defineProperty(j.navigator, 'onLine', { configurable: true, get: () => false }); }`);
+    await no(`(j, d) => d.querySelector('.explicar-sugestoes button').click()`);
+    await ate(`(j, d) => /sem internet/.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que está sem internet');
+    confere((await quantosPedidos()) === 1, 'sem internet nada sai');
+  });
+
+  await cenario('sem IA, no app: a conta do plano', async () => {
+    await abrir({ app: '#app', tema: 'claro' });
+    await clicar('#btExplicarCena');
+    await ate(`(j, d) => !!d.querySelector('#btExplicarChatGpt') && /Não achei o Claude Code/.test(d.querySelector('.explicar-contas').textContent)`, 'as contas dos planos');
+    await clicar('#aba-marcos');
+    await irAoMarco(1);
+    await clicar('#aba-passo');
+    await esperar(300);
+    await nav.foto('explicar-app-sem-ia');
+    await clicar('#btExplicarChatGpt');
+    await ate(`(j, d) => /Esperando você entrar/.test(d.querySelector('.explicar-contas').textContent)`, 'esperar a entrada');
+    await no(`(j) => j.entrou()`);
+    await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'conectar e seguir de onde parou');
+    confere(await tem('.palco'), 'a cena não fechou');
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('.janela-alerta')`, 'perguntar antes do primeiro envio');
+    await no(`(j, d) => [...d.querySelectorAll('.janela-alerta button')].pop().click()`);
+    await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação pelo app');
+    const p = await no(`(j) => j.pedidos[0]`);
+    confere(p.tipo === 'passo' && p.provedor === 'chatgpt' && p.fatos.includes('Valores antes'), 'o app recebe os fatos', { ...p, codigo: '' });
+  });
+
+  await cenario('na prova não existe', async () => {
+    await abrir({ app: '#app-prova', pref: COM_IA });
+    await tecla('e');
+    await esperar(300);
+    confere(!(await tem('#btExplicarCena')) && !(await tem('.explicar')) && (await tem('.palco-tocar')), 'nem botão, nem tecla, nem painel');
+  });
+
+  await cenario('o telefone', async () => {
+    await abrir({ telefone: true, pref: COM_IA });
+    const topo = await no(`(j, d) => { const xs = [...d.querySelectorAll('.palco-topo button')].filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect()).sort((a, b) => a.left - b.left); return { cabe: xs[0].left >= 0 && xs.at(-1).right <= j.innerWidth, solto: xs.every((r, k) => !k || r.left >= xs[k - 1].right - 1), alvo: Math.min(...xs.map((r) => Math.min(r.width, r.height))) }; }`);
+    confere(topo.cabe && topo.solto && topo.alvo >= 40, 'o botão cabe no alto', topo);
+    await clicar('#btExplicarCena');
+    await ate(`(j, d) => !!d.querySelector('.explicar.folha.aberto')`, 'a folha abrir');
+    await esperar(500);
+    await clicar('#aba-marcos');
+    await irAoMarco(2);
+    await nav.foto('explicar-telefone-marcos');
+    await clicar('#aba-passo');
+    const l = await lugar();
+    confere(l.painel[1] + l.painel[3] === l.tela[1] && l.painel[1] >= l.tela[1] * 0.5 && l.cena[1] > l.tela[1] * 0.55, 'meia altura, com a cena à vista em cima', l);
+    const antes = await texto('.explicar-onde span');
+    await clicar('[aria-label="Próximo passo"]');
+    await ate(`(j, d, a) => d.querySelector('.explicar-onde span').textContent !== a`, 'andar um passo pela folha', 8000, antes);
+    for (let k = 0; k < 30 && !/Sim\./.test(await texto('.explicar-frase')); k++) await avancar();
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação no telefone');
+    await esperar(500);
+    await no(`(j, d) => { const c = d.querySelector('.explicar-conteudo'), t = d.querySelector('.explicar-fala'); c.scrollTop += t.getBoundingClientRect().top - c.getBoundingClientRect().top - 14; }`);
+    await esperar(200);
+    await nav.foto('explicar-telefone-resposta');
+    const alvos = await no(`(j, d) => [...d.querySelectorAll('.explicar button, .explicar input')].filter((x) => x.offsetParent && !x.matches('.explicar-puxador, .explicar-solto')).map((x) => [x.textContent || x.getAttribute('aria-label') || x.id, x.getBoundingClientRect()]).filter(([, r]) => r.height < 40 || r.right > j.innerWidth + 1 || r.left < -1).map(([n, r]) => [n, Math.round(r.height)])`);
+    confere(!alvos.length, 'alvos de dedo dentro da tela', alvos);
+    await clicar('[data-recolher]');
+    await ate(`(j, d) => !!d.querySelector('.explicar.folha.recolhido')`, 'recolher');
+    await esperar(300);
+    const r = await lugar();
+    confere(r.painel[3] === 58 && r.cena[1] === r.tela[1] - 58, 'recolhida, sobra a alça, e os controles voltam', r);
+    await nav.foto('explicar-telefone-recolhido');
+    await clicar('.explicar-alca');
+    await ate(`(j, d) => !!d.querySelector('.explicar.folha.aberto')`, 'a alça abrir de novo');
+    // sem IA, no telefone
+    await abrir({ telefone: true, tema: 'escuro' });
+    await clicar('#btExplicarCena');
+    await ate(`(j, d) => !!d.querySelector('.explicar-conectar')`, 'o convite no telefone');
+    await esperar(500);
+    await no(`(j, d) => { const c = d.querySelector('.explicar-conteudo'), t = d.querySelector('.explicar-conversa'); c.scrollTop += t.getBoundingClientRect().top - c.getBoundingClientRect().top - 6; }`);
+    await esperar(200);
+    await nav.foto('explicar-telefone-sem-ia');
+    // sem IA, no app
+  });
+
+  await cenario('telas do meio', async () => {
+    for (const [w, h, onde] of [[1280, 740, 'lado'], [1000, 740, 'folha']]) {
+      await nav.tamanho(w, h);
+      await abrir({ pref: COM_IA });
+      await clicar('#btExplicarCena');
+      await ate(`(j, d) => !!d.querySelector('.explicar.aberto')`, 'o painel abrir');
+      await esperar(500);
+      const l = await lugar();
+      const fora = await no(`(j, d) => { const p = d.querySelector('.palco').getBoundingClientRect(); return [...d.querySelectorAll('.palco-topo button, .palco-controles button')].filter((x) => x.offsetParent).map((x) => [x.textContent || x.getAttribute('aria-label'), x.getBoundingClientRect()]).filter(([, r]) => r.right > p.right + 1 || r.left < p.left - 1).map(([n]) => n); }`);
+      confere(await tem(`.explicar.${onde}`) && l.cena[0] >= 850 && !fora.length, `${w} por ${h}: o painel em ${onde}, e os controles cabem no que sobra`, [l, fora]);
+      await nav.foto(`meio-${w}`);
+    }
+    await nav.tamanho(1440, 900);
+  });
+
+  await cenario('fora do editor não aparece', async () => {
+    onde = 'window';
+    writeFileSync(LANDING, `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="imersivo.css"><body><div id="cena" style="width:900px;height:560px;position:relative"></div></body></html>`);
+    await nav.abrir('/teste-explicar-fora.html');
+    await nav.rodar(`async (codigo) => { const { assistir } = await import('/imersivo.js'); await assistir(document.getElementById('cena'), codigo, {}); }`, PROGRAMA);
+    await ate(`(j, d) => !!d.querySelector('.palco.aberto')`, 'a cena na página', 30000);
+    confere(!(await tem('#btExplicarCena')) && !/Explicar/.test(await texto('.palco')), 'sem botão na landing');
+    confere(!/iaRequisicao|explicar-/.test(readFileSync(join(dist, 'imersivo.js'), 'utf8')), 'o arquivo da landing não leva o painel');
+  });
+} finally {
+  rmSync(PAGINA, { force: true });
+  rmSync(LANDING, { force: true });
+  await nav.fechar();
+}
+console.log(`${total - falhas} de ${total} conferências`);
+process.exit(falhas ? 1 : 0);

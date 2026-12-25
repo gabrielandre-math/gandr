@@ -1,0 +1,49 @@
+// saque com erro proprio, tratado e com o bloco que sempre roda
+classe SaldoInsuficiente herda Erro {
+    falta: real;
+
+    construtor(falta: real) {
+        super.construtor("saldo insuficiente, faltam ${falta:.2}");
+        isto.falta = falta;
+    }
+}
+
+classe Conta {
+    dono: texto;
+    saldo: real;
+
+    construtor(dono: texto, saldo: real) {
+        isto.dono = dono;
+        isto.saldo = saldo;
+    }
+
+    sacar(valor: real) {
+        se valor <= 0 {
+            falhar ErroDeValor("valor invalido");
+        }
+        se valor > isto.saldo {
+            falhar novo SaldoInsuficiente(valor - isto.saldo);
+        }
+        isto.saldo -= valor;
+    }
+}
+
+funcao tentarSaque(conta: Conta, valor: real) {
+    tente {
+        conta.sacar(valor);
+    } pegue (erro: SaldoInsuficiente) {
+        escreva("negado:", erro.mensagem);
+    } pegue (erro) {
+        escreva("outro erro:", erro.mensagem);
+    } senao {
+        escreva("saque de", valor, "feito");
+    } finalmente {
+        escreva("saldo de", conta.dono, "agora:", conta.saldo);
+    }
+}
+
+var conta = novo Conta("Bia", 100);
+tentarSaque(conta, 30);
+tentarSaque(conta, 200);
+tentarSaque(conta, -5);
+tentarSaque(conta, 70);

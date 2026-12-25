@@ -1,0 +1,25 @@
+classe Config {
+    privado estatico unica: Config? = nulo;
+    valores: dicionario<texto, texto> = {};
+
+    estatico pega(): Config {
+        se Config.unica == nulo {
+            escreva("(criando a configuracao)");
+            Config.unica = novo Config();
+        }
+        retorna Config.unica!;
+    }
+}
+
+funcao telaDeAjustes() {
+    Config.pega().valores["tema"] = "escuro";
+}
+
+funcao telaInicial() {
+    escreva("tema:", Config.pega().valores.obter("tema", "claro"));
+}
+
+telaInicial();
+telaDeAjustes();
+telaInicial();
+escreva("e a mesma?", mesmo(Config.pega(), Config.pega()));

@@ -1,0 +1,24 @@
+funcao pente(lista: inteiro[]) {
+    var espaco = tamanho(lista);
+    var pronto = falso;
+    fazer {
+        espaco = espaco * 10 / 13;
+        se espaco < 1 {
+            espaco = 1;
+        }
+        pronto = espaco == 1;
+        para k em 0..tamanho(lista) - espaco {
+            var outro = k + espaco;
+            se lista[k] > lista[outro] {
+                var t = lista[k];
+                lista[k] = lista[outro];
+                lista[outro] = t;
+                pronto = falso;
+            }
+        }
+    } enquanto nao pronto;
+}
+
+var fios = [44, 7, 29, 3, 18, 35, 12, 1];
+pente(fios);
+escreva("fios penteados:", fios);

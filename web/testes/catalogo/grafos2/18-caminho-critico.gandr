@@ -1,0 +1,49 @@
+// quanto dura a obra e quais etapas nao podem atrasar
+classe Etapa {
+    nome: texto;
+    dias: inteiro;
+    antes: Etapa[];
+    cedo: inteiro = 0;
+    tarde: inteiro = 0;
+
+    construtor(nome: texto, dias: inteiro, antes: Etapa[]) {
+        isto.nome = nome;
+        isto.dias = dias;
+        isto.antes = antes;
+    }
+
+    fim(): inteiro { retorna isto.cedo + isto.dias; }
+}
+
+var fundacao = novo Etapa("fundacao", 5, []);
+var paredes = novo Etapa("paredes", 7, [fundacao]);
+var canos = novo Etapa("canos", 3, [fundacao]);
+var telhado = novo Etapa("telhado", 4, [paredes]);
+var pintura = novo Etapa("pintura", 2, [paredes, canos]);
+var obra = [fundacao, paredes, canos, telhado, pintura];
+
+var duracao = 0;
+para cada et em obra {
+    para cada a em et.antes {
+        et.cedo = maximo(et.cedo, a.fim());
+    }
+    duracao = maximo(duracao, et.fim());
+}
+para cada et em obra {
+    et.tarde = duracao - et.dias;
+}
+para i de tamanho(obra) - 1 ate 0 passo -1 {
+    para cada a em obra[i].antes {
+        a.tarde = minimo(a.tarde, obra[i].tarde - a.dias);
+    }
+}
+
+escreva("duracao:", duracao, "dias");
+para cada et em obra {
+    var folga = et.tarde - et.cedo;
+    se folga == 0 {
+        escreva(et.nome, "comeca no dia", et.cedo, "CRITICA");
+    } senao {
+        escreva(et.nome, "comeca no dia", et.cedo, "folga", folga);
+    }
+}

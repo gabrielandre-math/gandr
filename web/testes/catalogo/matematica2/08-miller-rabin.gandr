@@ -1,0 +1,43 @@
+funcao potMod(a: inteiro, e1: inteiro, n: inteiro): inteiro {
+    var r = 1;
+    var x = a % n;
+    var k = e1;
+    enquanto k > 0 {
+        se k % 2 == 1 { r = r * x % n; }
+        x = x * x % n;
+        k = k / 2;
+    }
+    retorna r;
+}
+
+funcao passaNoTeste(n: inteiro, a: inteiro): logico {
+    var d = n - 1;
+    var s = 0;
+    enquanto d % 2 == 0 {
+        d = d / 2;
+        s += 1;
+    }
+    var x = potMod(a, d, n);
+    se x == 1 ou x == n - 1 {
+        retorna verdadeiro;
+    }
+    para i de 1 ate s - 1 {
+        x = x * x % n;
+        se x == n - 1 {
+            retorna verdadeiro;
+        }
+    }
+    retorna falso;
+}
+
+para cada n em [221, 97, 561, 2047, 1009] {
+    var provavel = verdadeiro;
+    para cada testemunha em [2, 3] {
+        se nao passaNoTeste(n, testemunha) {
+            escreva(testemunha, "denuncia", n);
+            provavel = falso;
+            sustar;
+        }
+    }
+    escreva(n, se provavel { "parece primo" } senao { "e composto" });
+}

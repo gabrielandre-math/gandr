@@ -1,0 +1,17 @@
+var codigo = "abcaebdcb";
+var ultimaVez: dicionario<caractere, inteiro> = {};
+var de = 0;
+var melhorDe = 0;
+var melhorTam = 0;
+para ate1 em 0..tamanho(codigo) {
+    var c = codigo[ate1];
+    se ultimaVez.contem(c) e ultimaVez[c] >= de {
+        de = ultimaVez[c] + 1;
+    }
+    ultimaVez[c] = ate1;
+    se ate1 - de + 1 > melhorTam {
+        melhorTam = ate1 - de + 1;
+        melhorDe = de;
+    }
+}
+escreva("maior trecho sem repetir:", codigo.fatiar(melhorDe, melhorDe + melhorTam), "com", melhorTam);

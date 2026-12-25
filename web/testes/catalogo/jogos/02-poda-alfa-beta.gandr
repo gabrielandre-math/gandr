@@ -1,0 +1,29 @@
+// arvore de 3 em 3; as folhas estao no vetor
+var folhas = [3, 12, 8, 2, 4, 6, 14, 5, 2];
+var vistas: inteiro[] = [];
+
+funcao busca(no: inteiro, altura: inteiro, alfa: inteiro, beta: inteiro, maximiza: logico): inteiro {
+    se altura == 0 {
+        vistas.adicionar(folhas[no]);
+        retorna folhas[no];
+    }
+    var melhor = se maximiza { -99 } senao { 99 };
+    para f em 0..3 {
+        var v = busca(no * 3 + f, altura - 1, alfa, beta, nao maximiza);
+        se maximiza {
+            melhor = maximo(melhor, v);
+            alfa = maximo(alfa, v);
+        } senao {
+            melhor = minimo(melhor, v);
+            beta = minimo(beta, v);
+        }
+        se beta <= alfa {
+            escreva("poda: no", no, "alfa", alfa, "beta", beta);
+            sustar;
+        }
+    }
+    retorna melhor;
+}
+
+escreva("valor:", busca(0, 2, -99, 99, verdadeiro));
+escreva("folhas vistas:", vistas, "de", tamanho(folhas));

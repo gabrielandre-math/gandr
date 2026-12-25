@@ -1,0 +1,40 @@
+// o pisca-pisca: uma barra que deita e levanta; a borda fica sempre vazia
+var mundo = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 0, 0, 0]
+];
+
+funcao vizinhos(l: inteiro, c: inteiro): inteiro {
+    var vivos = -mundo[l][c];
+    para i de l - 1 ate l + 1 {
+        para j de c - 1 ate c + 1 {
+            vivos += mundo[i][j];
+        }
+    }
+    retorna vivos;
+}
+
+funcao mostrar() {
+    para cada fila em mundo {
+        escreva(fila.juntar(" ").substituir("0", ".").substituir("1", "#"));
+    }
+    escreva();
+}
+
+mostrar();
+para geracao de 1 ate 2 {
+    var amanha = [vetor(5, 0) para cada i em 0..5];
+    para l de 1 ate 3 {
+        para c de 1 ate 3 {
+            var viz = vizinhos(l, c);
+            se viz == 3 ou (viz == 2 e mundo[l][c] == 1) {
+                amanha[l][c] = 1;
+            }
+        }
+    }
+    mundo = amanha;
+    mostrar();
+}

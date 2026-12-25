@@ -1,0 +1,40 @@
+// as funcoes prontas da linguagem, com e sem comparador
+classe Livro {
+    titulo: texto;
+    ano: inteiro;
+
+    construtor(titulo: texto, ano: inteiro) {
+        isto.titulo = titulo;
+        isto.ano = ano;
+    }
+}
+
+funcao porAno(a: Livro, b: Livro): inteiro {
+    se a.ano != b.ano {
+        retorna a.ano - b.ano;
+    }
+    se a.titulo < b.titulo { retorna -1; }
+    se a.titulo > b.titulo { retorna 1; }
+    retorna 0;
+}
+
+var sorteados = [33, 5, 48, 12, 27];
+sorteados.ordenar();
+escreva("crescente:", sorteados);
+sorteados.ordenar((a, b) => b - a);
+escreva("decrescente:", sorteados);
+
+var estante = [
+    novo Livro("Vidas Secas", 1938),
+    novo Livro("Dom Casmurro", 1899),
+    novo Livro("Quincas Borba", 1891),
+    novo Livro("Capitaes da Areia", 1937),
+    novo Livro("Angustia", 1938),
+];
+estante.ordenar(porAno);
+para cada livro em estante {
+    escreva(livro.ano, livro.titulo);
+}
+
+estante.ordenarPor(l => tamanho(l.titulo));
+escreva("titulo mais curto:", estante[0].titulo);

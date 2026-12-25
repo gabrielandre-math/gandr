@@ -1,0 +1,31 @@
+// servidores e chaves no mesmo circulo de 0 a 59; a chave vai para o proximo no sentido horario
+var voltas = 60;
+var servidores: dicionario<inteiro, texto> = {8: "sp", 25: "rio", 47: "bh"};
+
+funcao lugar(chave: texto): inteiro {
+    var h = 7;
+    para cada c em chave { h = (h * 5 + c.codigo()) % voltas; }
+    retorna h;
+}
+
+funcao dono(p: inteiro): texto {
+    enquanto nao servidores.contem(p) {
+        p = (p + 1) % voltas;
+    }
+    retorna servidores[p];
+}
+
+var chaves = ["gil", "rui", "eva", "leo", "ivo"];
+var antes: dicionario<texto, texto> = {};
+para cada c em chaves {
+    antes[c] = dono(lugar(c));
+    escreva(c, "cai em", lugar(c), "fica em", antes[c]);
+}
+servidores.remover(47);
+escreva("bh caiu");
+para cada c em chaves {
+    var agora = dono(lugar(c));
+    se agora != antes[c] {
+        escreva(c, "mudou de", antes[c], "para", agora);
+    }
+}

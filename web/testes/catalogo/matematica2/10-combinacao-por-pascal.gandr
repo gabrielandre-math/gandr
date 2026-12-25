@@ -1,0 +1,17 @@
+// C(n,k) guardando numa linha so, de tras para frente
+funcao combina(n: inteiro, k: inteiro): inteiro {
+    var linha = vetor(k + 1, 0);
+    linha[0] = 1;
+    para i de 1 ate n {
+        var j = minimo(i, k);
+        enquanto j > 0 {
+            linha[j] += linha[j - 1];
+            j -= 1;
+        }
+        escreva("  ", linha);
+    }
+    retorna linha[k];
+}
+
+escreva("C(6,3) =", combina(6, 3));
+escreva("C(5,2) =", combina(5, 2));

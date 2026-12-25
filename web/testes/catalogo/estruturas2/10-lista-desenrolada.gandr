@@ -1,0 +1,42 @@
+// cada no guarda ate 3 numeros
+const CABEM = 3;
+
+classe Bloco {
+    vals: inteiro[] = [];
+    prox: Bloco? = nulo;
+}
+
+var primeiro = novo Bloco();
+
+funcao inserir(x: inteiro) {
+    var b = primeiro;
+    enquanto b.prox != nulo e b.prox!.vals[0] <= x {
+        b = b.prox!;
+    }
+    var i = 0;
+    enquanto i < tamanho(b.vals) e b.vals[i] < x { i++; }
+    b.vals.inserir(i, x);
+    se tamanho(b.vals) > CABEM {
+        var outro = novo Bloco();
+        outro.vals = b.vals.fatiar(2, 4);
+        b.vals = b.vals.fatiar(0, 2);
+        outro.prox = b.prox;
+        b.prox = outro;
+        escreva("dividiu ao inserir", x);
+    }
+}
+
+funcao mostra() {
+    var s = "";
+    var b: Bloco? = primeiro;
+    enquanto b != nulo {
+        s += texto(b!.vals) + " ";
+        b = b!.prox;
+    }
+    escreva(s);
+}
+
+para cada x em [20, 50, 10, 30, 40, 60, 35] {
+    inserir(x);
+}
+mostra();
