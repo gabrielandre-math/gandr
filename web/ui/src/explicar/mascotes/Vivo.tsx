@@ -5,7 +5,7 @@ import { Mascote, reduzirMascotes, rostoDe, type Opcoes } from './motor';
 import type { Expressao } from './jeitos';
 import type { Quem } from './formas';
 
-const SOBRA: [number, number] = [0.14, 0.4];
+const SOBRA: [number, number] = [0.22, 0.4];
 const LUGAR = { left: `${-SOBRA[0] * 100}%`, width: `${100 + 200 * SOBRA[0]}%`, height: `${100 + 100 * SOBRA[1]}%` };
 
 export function MascoteVivo({ quem, alca, className, ...op }: Omit<Opcoes, 'quem'> & { quem: Quem; alca?: RefObject<Mascote | null>; className?: string }) {

@@ -1,8 +1,11 @@
 // O desenho dos dez mascotes: um contorno de 240 pontos, uma cor e dois olhos brancos.
 export const PONTOS = 240;
 export type Ponto = [number, number];
-/** Um olho é um traço de ponta redonda, em ângulo sobre a bola: meio (x, y), comprimento, grossura, ângulo e curva. */
-export interface Olho { x: number; y: number; c: number; g: number; a: number; k: number }
+/**
+ * Um olho é um traço de ponta redonda, em ângulo sobre a bola: meio (x, y), comprimento, grossura, ângulo e curva.
+ * As pálpebras cobrem uma parte dele, de 0 a 1: a de baixo sobe quando ele ri, e a de cima desce, inclinada ou não.
+ */
+export interface Olho { x: number; y: number; c: number; g: number; a: number; k: number; baixo: number; cima: number; cai: number }
 export interface Ficha {
   cor: string;
   tinta: [number, number, number];
@@ -23,9 +26,11 @@ export interface Ficha {
   pressa: number;
   molejo: number;
   salto: number;
+  /** Corpos que se separam: cada pedaço anda com a parte de mesmo número. */
+  pedacos?: Ponto[][];
 }
 
-const TAU = Math.PI * 2;
+const PI = Math.PI, TAU = PI * 2;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const entre = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
@@ -87,6 +92,14 @@ function curvas(de: Ponto, cs: [Ponto, Ponto, Ponto][]): Ponto[] {
   return repartir(ps);
 }
 
+/** Um disco da pilha visto de lado: um traço grosso de ponta redonda. */
+const disco = (y: number, x: number, w: number, r: number): Ponto[] => {
+  const ps: Ponto[] = [];
+  for (const l of [1, -1]) for (let i = 0; i <= 24; i++) { const a = (l * PI) / 2 - (i / 24) * PI; ps.push([x + l * (w - r) + Math.cos(a) * r, y + Math.sin(a) * r]); }
+  return ps;
+};
+const DISCOS: [number, number, number][] = [[-0.6, -0.03, 0.92], [0.02, 0.05, 1.02], [0.62, -0.05, 0.86]];
+
 const FORMAS = {
   // uma vírgula
   broto: () => curvas([0.08, -0.92], [[[0.62, -0.92], [0.98, -0.55], [0.98, -0.03]], [[0.98, 0.62], [0.5, 1.02], [-0.38, 1.06]], [[-0.62, 1.07], [-0.68, 0.82], [-0.48, 0.7]], [[-0.36, 0.63], [-0.3, 0.56], [-0.28, 0.49]], [[-0.66, 0.4], [-0.86, 0.16], [-0.86, -0.12]], [[-0.86, -0.58], [-0.46, -0.92], [0.08, -0.92]]]),
@@ -134,10 +147,10 @@ type Cru = { cor: string; olhos: number[][]; bola: Ficha['bola']; mira: Ficha['m
 const CRU: Record<Quem, Cru> = {
   broto: { cor: '#17a566', olhos: [[-0.27, 0, 0.1, 0.3, 90, 0], [0.27, 0, 0.1, 0.3, 90, 0]], bola: [0.07, -0.02, 0.86, 0.82], mira: [0.56, 0.3], alcance: [1, 1, 0.45], pressa: 1.05, molejo: 1, salto: 1 },
   balao: { cor: '#ff6a13', olhos: [[-0.26, 0, 0.36, 0.17, 90, 0.13], [0.26, 0, 0.36, 0.17, 90, -0.13]], bola: [0, 0.13, 1, 0.74], mira: [-0.5, 0.12], alcance: [0.95, 0.9, 0.7], pressa: 0.82, molejo: 0.85, salto: 0.95 },
-  astro: { cor: '#ee3a34', olhos: [[-0.28, 0.05, 0.42, 0.25, 90, 0], [0.29, -0.06, 0.2, 0.25, 90, 0]], bola: [0, 0.04, 0.68, 0.66], mira: [-0.24, 0.16], alcance: [0.85, 0.8, 0.8], pressa: 1.12, molejo: 0.95, salto: 1.1 },
+  astro: { cor: '#ee3a34', olhos: [[-0.28, 0.05, 0.42, 0.25, 90, 0], [0.29, -0.06, 0.2, 0.25, 90, 0]], bola: [0, 0.04, 0.68, 0.66], mira: [-0.24, 0.16], alcance: [0.72, 0.8, 0.8], pressa: 1.12, molejo: 0.95, salto: 1.1 },
   seta: { cor: '#7446f5', olhos: [[-0.22, 0, 0.3, 0.18, 52, 0], [0.24, 0, 0.3, 0.18, 52, 0]], bola: [-0.1, 0.2, 0.74, 0.66], mira: [0.16, 0.12], alcance: [0.42, 0.3, 0.6], pressa: 1.3, molejo: 1.1, salto: 1.05 },
   zero: { cor: '#98245c', olhos: [[-0.31, 0, 0, 0.38, 0, 0], [0.31, 0, 0, 0.38, 0, 0]], bola: [0, 0.3, 0.7, 0.72], mira: [-0.42, 0.2], alcance: [0.95, 1, 1], pressa: 0.95, molejo: 1.35, salto: 0.8 },
-  pilha: { cor: '#f5ae00', olhos: [[-0.33, 0, 0.26, 0.18, 0, 0], [0.33, 0, 0.26, 0.18, 0, 0]], bola: [0.02, 0.02, 0.86, 0.86], mira: [0.44, 0.04], alcance: [0.75, 0.9, 1], pressa: 0.85, molejo: 0.9, salto: 0.75 },
+  pilha: { cor: '#f5ae00', olhos: [[-0.33, 0, 0.26, 0.18, 0, 0], [0.33, 0, 0.26, 0.18, 0, 0]], bola: [0.02, 0.02, 0.86, 0.86], mira: [0.44, 0.04], alcance: [0.7, 0.28, 0.4], pressa: 0.85, molejo: 0.9, salto: 0.75 },
   mais: { cor: '#2a5fff', olhos: [[-0.28, 0, 0, 0.4, 0, 0], [0.33, 0, 0.24, 0.18, 0, 0]], bola: [0, 0, 0.86, 0.86], mira: [0.4, 0.14], alcance: [0.8, 0.75, 0.55], pressa: 1.1, molejo: 1.2, salto: 0.95 },
   degrau: { cor: '#0d8c99', olhos: [[-0.36, 0.13, 0.36, 0.27, 90, 0], [0.36, -0.13, 0.36, 0.27, 90, 0]], bola: [-0.3, 0.38, 0.66, 0.5], mira: [0.2, 0.06], alcance: [0.8, 0.8, 0.8], pressa: 0.9, molejo: 1.1, salto: 0.85 },
   gomo: { cor: '#fb4f9b', olhos: [[-0.32, 0, 0.32, 0.16, 0, -0.12], [0.32, 0, 0.32, 0.16, 0, -0.12]], bola: [0, 0, 0.96, 0.74], mira: [-0.5, 0.2], alcance: [0.9, 0.85, 0.3], pressa: 0.95, molejo: 0.6, salto: 1.3 },
@@ -158,8 +171,9 @@ export function fichaDe(q: Quem): Ficha {
     f = {
       ...cru, pontos, chao, alto: Math.max(...pontos.map((p) => p[1])), largo: Math.max(...pontos.map((p) => Math.abs(p[0]))), pe: [(a + b) / 2, (b - a) / 2],
       tinta: [1, 3, 5].map((i) => parseInt(cru.cor.slice(i, i + 2), 16)) as Ficha['tinta'],
-      olhos: cru.olhos.map(([x, y, c, g, a2, k]) => ({ x, y, c, g, a: a2, k })) as Ficha['olhos'],
+      olhos: cru.olhos.map(([x, y, c, g, a2, k]) => ({ x, y, c, g, a: a2, k, baixo: 0, cima: 0, cai: 0 })) as Ficha['olhos'],
     };
+    if (q === 'pilha') f.pedacos = DISCOS.map(([y, x, w]) => disco(y, x, w, 0.36));
     prontas.set(q, f);
   }
   return f;
