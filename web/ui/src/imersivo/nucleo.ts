@@ -165,7 +165,9 @@ export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolea
   const recuada = c.recuada.get(d.id);
   // com um filho sozinho o lado dele se perde: só quando de outro jeito a letra não se leria
   const seguro = !!recuada && recuada.contra < recuada.vezes * 0.4;
-  const lista = recuada && (seguro ? cheia[0] > 420 : cheia[0] > 620) ? deLado(d) : null;
+  // vale a maior largura do programa inteiro: a árvore não pode ter esta forma só em uma parte dele
+  const larga = recuada ? Math.max(...t.fases.map((f) => f.cena.get(d.id)?.[0] ?? 0)) : 0;
+  const lista = recuada && larga > (seguro ? 420 : 620) ? deLado(d) : null;
   if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p)), id: 'recuada', perde: seguro ? 0.2 : 0.6 });
   c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, g, null, daChamada.get(p)), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
