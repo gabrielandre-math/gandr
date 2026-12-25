@@ -124,6 +124,8 @@ export interface TextoLido {
   marcas: { lidas: number[][]; passadas: number[][] };
   apontados: Apontado[];
   trecho?: [number, number];
+  /** Depois da última vem a primeira: `t[(i + 1) % n]`. */
+  circular?: boolean;
 }
 export interface Desenho {
   id: number;
@@ -139,6 +141,8 @@ export interface Desenho {
   /** O trecho em que a função trabalha, do primeiro ao último: o resto fica apagado. */
   trecho?: [number, number];
   trechoColunas?: [number, number];
+  /** O programa dá a volta nele: depois da última casa vem a primeira. */
+  circular?: boolean;
   /** As outras estruturas. */
   cena?: Cena;
   /** O grafo que uma matriz ou uma lista de arestas guarda. */

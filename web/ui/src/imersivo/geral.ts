@@ -27,6 +27,9 @@ const pelaClasse = (xs: Valor[], p: Passo) => {
 };
 /** Como cada casa se escreve. */
 const escritaDe = (p: Passo, porClasse: boolean) => (v: Valor) => (porClasse && ehRef(v) ? (p.montao[String(v.ref)]?.classe ?? emCasa(v, p)) : emCasa(v, p));
+/** Do fim de uma fila ao começo dela, por cima: o programa dá a volta ali. */
+const voltaDaFila = (x0: number, x1: number, yDe: number, yAte: number, topo: number) =>
+  novo({ forma: 'aresta', pontos: [[x1, yDe], [x1 + 16, yDe], [x1 + 16, topo], [x0 - 18, topo], [x0 - 18, yAte], [x0 - 3, yAte]], x: x1, y: yDe, w: 2.6, seta: 1, apagado: 0.5, camada: -1 });
 const larguraDe = (letras: number, tam: number) => letras * tam * 0.6;
 const num = (n: number) => n.toLocaleString('pt-BR');
 
@@ -96,6 +99,7 @@ interface EmLetras {
   indices: { nome: string; valor: number; campo?: boolean }[];
   passadas: number[][];
   trecho?: [number, number];
+  circular?: boolean;
 }
 /** O que quem chamou a função de agora deixou à vista enquanto espera por ela. */
 const daEspera = new WeakMap<Passo, { letras: EmLetras[]; desenhos: Set<number> }>();
@@ -162,7 +166,7 @@ function letrasDaFuncao(p: Passo): EmLetras[] {
     // um texto cortado ou com sinais escritos de outro jeito não tem as posições certas
     if (!todas.length || todas.length !== x.total) return [];
     const [de, ate] = janela({ marcas: { escritas: [], linhas: [], ...x.marcas }, apontados: x.apontados }, 0, todas.length, LETRAS);
-    return [{ nome: x.nome, letras: todas.slice(de, ate), de, total: todas.length, indices: x.apontados.filter((a) => a.valor >= Math.max(de, 0) - (de ? 0 : 1) && a.valor < ate + (ate === todas.length ? 1 : 0)), passadas: x.marcas.passadas, trecho: x.trecho }];
+    return [{ nome: x.nome, circular: x.circular, letras: todas.slice(de, ate), de, total: todas.length, indices: x.apontados.filter((a) => a.valor >= Math.max(de, 0) - (de ? 0 : 1) && a.valor < ate + (ate === todas.length ? 1 : 0)), passadas: x.marcas.passadas, trecho: x.trecho }];
   });
 }
 
@@ -336,7 +340,8 @@ function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tam
   const forma = (naLinha: number, linhas: number, doLado: boolean): Bloco => {
     const margem = doLado ? larguraDe(letrasDoTitulo, 25) + 34 : 0;
     const casas = Math.min(cabem, naLinha) * (w + VAO) - VAO;
-    const [fa, fd] = [antes, depois].map((q) => (q ? Math.min(w + VAO, 60) : 0));
+    const circular = !cortada && maximo > 1 && ds.some((d) => d.circular);
+    const [fa, fd] = [antes, depois].map((q) => (q ? Math.min(w + VAO, 60) : circular ? 22 : 0));
     // de uma casa até a do vetor de baixo, e de uma linha até a outra
     const passo = alto + (doLado ? VAO : 48);
     const passoY = (ds.length - 1) * passo + alto + (comPosicao ? 46 : VAO) + nomes * 32;
@@ -367,6 +372,8 @@ function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tam
           }
           if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: emX(de), y: emY(de, i), w, h: alto, oco: 1, apagado: 0.4, texto: '', tam: 20 }));
         });
+        // a seta corre rente às casas, entre elas e o nome
+        if (circular && tamanho > 1) m.set(`volta:${ds[0].id}`, voltaDaFila(esq, Math.max(emX(tamanho - 1), emX(Math.min(tamanho, naLinha) - 1)) + w / 2, emY(tamanho - 1, 0), emY(0, 0), topo - alto / 2 - 13));
         const numero = (k: number, cx: number, cy: number) => {
           const aqui = indices.filter((a) => a.valor === k);
           // a posição é uma só, mas quem procura a de cada vetor acha o lugar dela
@@ -435,7 +442,7 @@ function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Bloco[] {
   const w = LETRA;
   const passoY = 72 + 44 + nomes * 32;
   const cortado = x.letras.length < x.total;
-  const [antes, depois] = [t.antes, t.depois].map((q) => (q.has(x.nome) ? 52 : 0));
+  const [antes, depois] = [t.antes, t.depois].map((q) => (q.has(x.nome) ? 52 : x.circular && !cortado ? 24 : 0));
   return divisoes(maximo, 4).map((naLinha) => {
     const linhas = Math.ceil(maximo / naLinha);
     const [W, H] = [naLinha * (w + VAO) - VAO, 44 + linhas * passoY + (cortado ? 30 : 0)];
@@ -460,6 +467,7 @@ function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Bloco[] {
           m.set(`letra:${x.nome}:${k}`, novo({ x: px, y: py, w, h: 72, esp: 24, texto: l === ' ' ? '␣' : l, tam: 34, apagado: fora ? FORA : l === ' ' ? 0.5 : 0, usado: !fora && x.passadas.some(([a, b]) => k >= a && k <= b) ? 1 : 0, entra: [0, -60] }));
           numero(k, px, py);
         });
+        if (x.circular && !cortado && x.total > 1) m.set(`volta:${x.nome}`, voltaDaFila(x0, x0 + Math.min(naLinha, x.total) * (w + VAO) - VAO, y0 + Math.floor((x.total - 1) / naLinha) * passoY + 36, y0 + 36, y0 - 13));
         for (const k of [-1, x.total])
           if (x.indices.some((i) => i.valor === k)) {
             const [c, l] = emQueCasa(k < 0 ? k : k - x.de, naLinha, x.letras.length);

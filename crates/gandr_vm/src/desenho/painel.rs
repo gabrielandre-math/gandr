@@ -100,6 +100,9 @@ pub struct Painel {
     /// No modo de assistir, o que cada lista ou árvore de nós cobriu: quem
     /// tem um desenho próprio para ela devolve essas caixas.
     pub ligadas: Vec<(u64, Vec<u64>)>,
+    /// No modo de assistir, os vetores em que o programa dá a volta: depois da
+    /// última casa vem a primeira.
+    pub circulares: HashSet<u64>,
 }
 
 /// O que desenhar do retrato.
@@ -170,6 +173,8 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         }
     }
     let mut p = m.p;
+    let da_volta = m.papeis.iter().filter(|(_, ps)| ps.iter().any(|p| p.circular));
+    p.circulares = da_volta.map(|(id, _)| *id).collect();
     // sempre na mesma ordem, a de criação: o desenho não pula de lugar
     // quando uma função começa ou termina
     p.itens.sort_by_key(|i| (i.espera, i.id));
