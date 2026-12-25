@@ -102,6 +102,75 @@ export function semNomesNosNos(d: Desenho, nomes: Set<string>, onde: (nome: stri
   return { ...d, apontam, cena: { ...d.cena, pecas } };
 }
 
+/** O desenho com os nomes que apontam para os mesmos nós em `de`, cada um em cima dos que já estão ali. */
+function comOsPonteirosDe(d: Desenho, de: Desenho): Desenho {
+  const nos = new Map(d.cena!.pecas.filter((q) => q.chave && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
+  const la = new Map(de.cena!.pecas.filter((q) => q.chave).map((q) => [q.chave!, q]));
+  const tem = new Set((d.apontam ?? []).map(([nome]) => nome));
+  const novos = nomesDosNos(de).filter((x) => !tem.has(x.nome) && nos.has(x.no) && la.has(x.no) && la.has(x.texto));
+  if (!novos.length) return d;
+  const pecas = [...d.cena!.pecas];
+  for (const x of novos) {
+    const [[x0, y0], [x1, y1]] = [meio(la.get(x.no)!), meio(nos.get(x.no)!)];
+    const novo = levar(la.get(x.texto)!, x1 - x0, y1 - y0);
+    const ja = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < 40 && Math.abs(q.y! - novo.y!) < 32);
+    pecas.push(ja.length ? { ...novo, y: Math.min(...ja.map((q) => q.y!)) - 14 } : novo);
+    const linha = la.get(x.linha);
+    if (linha && !ja.length) pecas.push(levar(linha, x1 - x0, y1 - y0));
+  }
+  return { ...d, apontam: [...(d.apontam ?? []), ...novos.map((x): [string, string] => [x.nome, x.no])], cena: { ...d.cena!, pecas } };
+}
+
+/**
+ * `para cada x em lista`, com um iterador feito pelo aluno: ele não tem nome no
+ * programa, mas é ele que anda pelos nós. A lista percorrida fica na tela a
+ * volta inteira, com o ponteiro dele embaixo do nó, dentro e fora dos métodos.
+ */
+export function comIterador(passos: Passo[], linhas: (arquivo?: string) => string[]) {
+  const ehVolta = (p: Passo, k: number) => /^\s*para\b.*\bem\b/.test(linhas((p.quadros[k] as { arquivo?: string })?.arquivo ?? p.arquivo)[p.quadros[k]?.linha - 1] ?? '');
+  // por chamada: a última lista que ela mostrou, e o iterador da volta aberta nela
+  type Lista = Desenho & { ordem?: string[]; leu?: unknown };
+  type Uso = Peca & { marcas?: unknown[]; destaque?: unknown };
+  const vistas: (Lista[] | undefined)[] = [];
+  const voltas: ({ linha: number; lista: Lista; anda?: Desenho; acabou: boolean } | undefined)[] = [];
+  for (const p of passos) {
+    const fundo = p.quadros.length;
+    vistas.length = voltas.length = fundo;
+    const de = fundo - 2;
+    const metodo = p.quadros[fundo - 1]?.funcao;
+    if (de >= 0 && /^(temProximo|proximo)$/.test(metodo ?? '') && ehVolta(p, de)) {
+      const isto = variavel(p, 'isto');
+      const d = ehRef(isto) ? p.desenhos.find((x): x is Lista => x.id === isto.ref) : undefined;
+      const linha = p.quadros[de].linha;
+      const v = voltas[de]?.linha === linha ? voltas[de] : undefined;
+      const lista = v?.lista ?? (d?.cena && d.ordem?.length ? vistas[de]?.find((x) => x.forma === d.forma && d.ordem!.every((no) => x.ordem!.includes(no))) : undefined);
+      if (!lista) continue;
+      // fora do método, só os campos do iterador continuam existindo
+      const campos = p.montao[String((isto as { ref: number }).ref)]?.campos ?? {};
+      const locais = new Set((d?.apontam ?? []).flatMap(([n]) => (n.replace(/^isto\./, '') in campos ? [] : [n])));
+      voltas[de] = { linha, lista, anda: d?.cena && semNomesNosNos(d, locais, () => undefined), acabou: metodo === 'temProximo' };
+      if (!d) continue;
+      if (p.desenhos.some((x) => x.id === lista.id)) {
+        // o iterador chegou ao fim: não aponta para ninguém
+        if (!d.ordem?.length) p.desenhos = p.desenhos.filter((x) => x !== d);
+        continue;
+      }
+      // quem está aceso é o que o método leu
+      const usados = new Map((d.cena?.pecas ?? []).map((q): [string | undefined, Uso] => [q.chave, q]));
+      const pecas = lista.cena!.pecas.map((q) => ({ ...q, uso: usados.get(q.chave)?.uso, marcas: usados.get(q.chave)?.marcas ?? [], destaque: usados.get(q.chave)?.destaque ?? null }));
+      const limpa: Lista = { ...lista, nomes: [], deFora: lista.nomes[0] ?? lista.deFora, leu: d.leu, cena: { ...lista.cena!, pecas } };
+      const inteira = d.cena ? comOsPonteirosDe(limpa, d) : limpa;
+      p.desenhos = p.desenhos.map((x) => (x === d ? inteira : x));
+      p.cobertas = [...new Set([...(p.cobertas ?? []), ...(lista.cobre ?? [])])];
+      continue;
+    }
+    const v = voltas[fundo - 1];
+    if (v && (v.acabou || p.linha < v.linha)) voltas[fundo - 1] = undefined;
+    else if (v?.anda) p.desenhos = p.desenhos.map((x) => (x.id === v.lista.id && x.cena ? comOsPonteirosDe(x, v.anda!) : x));
+    vistas[fundo - 1] = p.desenhos.filter((x: Lista) => x.cena && x.ordem?.length);
+  }
+}
+
 /**
  * Na tabela de listas, o nome do índice fica do lado do número da casa: no fim
  * da corrente ele parece apontar para o último nó. O lugar dele à esquerda é o

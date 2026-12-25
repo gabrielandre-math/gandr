@@ -2,7 +2,7 @@
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
 import { anotarVertices, nomeNaLegenda } from './anotar';
-import { indicesNosBaldes, semNomesNosNos } from './nomes';
+import { comIterador, indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
@@ -560,6 +560,8 @@ function usosDe(codigos: string[]): Record<string, string[]> {
       por(nome, [a, b, c].join(' '));
       if (campo) por(campo.slice(1), [a, b, c].join(' '));
     }
+    // só o segundo índice, que é o que anda pelas colunas: em `grupos[p[k]]`, o `k` é a letra de `p`
+    for (const [, nome, x] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[(?:[^[\]]|\[[^[\]]*\])*\]\[([^[\]]*)\]/gu)) por(`${nome}[][]`, x);
     // `v[k]` dentro dos parênteses de uma chamada: `escreva(v[k], w[k])`
     for (const [, nome, x] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]/gu)) por(nome, x);
     for (const [, x, nome] of t.matchAll(/\bpara\s+(?:cada\s+)?(\([^)]*\)|[\p{L}_][\p{L}\d_]*)\s+em\s+(?:isto\.)?([\p{L}_][\p{L}\d_]*)/gu)) por(nome, x);
@@ -659,6 +661,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       umaLeituraSo(todos);
       prepararCasas(todos);
       nomesDeFora(todos);
+      comIterador(todos, linhas);
       escolherFormas(todos, doAluno);
       soNaArvore(todos);
       foraDoHeap(todos);
