@@ -286,8 +286,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   const chaveEm = (m: Atores, k: string): string | null => {
     if (m.has(k)) return k;
     if (k.startsWith('var:') && m.has(`var:isto.${k.slice(4)}`)) return `var:isto.${k.slice(4)}`;
-    const outro = apelidos.get(g!.a)?.get(k) ?? apelidos.get(g!.b)?.get(k);
-    if (outro && m.has(outro)) return outro;
+    for (const x of m === g!.b ? [g!.b, g!.a] : [g!.a, g!.b]) {
+      const outro = apelidos.get(x)?.get(k);
+      if (outro && m.has(outro)) return outro;
+    }
     // a variável que está escrita num vértice do grafo
     if (k.startsWith('var:')) for (const c of m.keys()) if (c.startsWith('vertice:') && c.endsWith(`:${k.slice(4)}`)) return c;
     // o campo de `isto` que ganhou uma caixa
@@ -856,7 +858,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   if (ev.tipo === 'troca') {
     const t = ev.para.troca || ev.de.troca!;
     // branco: a que saiu do lugar; verde: a que está sendo escrita no lugar novo
-    const [p, q] = [t.p, t.q].map((c) => at.get(chaveEm(at, `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`) ?? ''));
+    // na árvore sem o vetor, o valor novo de uma posição pode ser outro nó: vale o que está nela depois
+    const noDepois = (c: number) => at.get(apelidos.get(g.b)?.get(`peca:${t.id}:${ev.para.pecas[t.id]?.[c] ?? c}`) ?? '');
+    const [p, q] = [t.p, t.q].map((c) => at.get(chaveEm(at, `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`) ?? '') ?? noDepois(c));
     if (!p || !q) {
       // uma das casas está fora da parte visível de um vetor enorme
     } else if (!ev.de.troca) {
@@ -868,10 +872,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       // com o vetor em casas nada sai do lugar: quem acende é a casa que recebe o valor
       const [de, para] = [t.q, t.p].map((c) => `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`);
       const anda = Math.abs((g.a.get(de)?.x ?? 0) - (g.b.get(de)?.x ?? 0)) > 1;
-      (anda ? q : (at.get(para) ?? q)).verde = Math.min(parte(u, 0, 0.12), 1 - parte(u, 0.88, 1));
+      (anda ? q : (at.get(para) ?? noDepois(t.p) ?? q)).verde = Math.min(parte(u, 0, 0.12), 1 - parte(u, 0.88, 1));
     } else {
       p.uso = 1 - parte(u, 0, 0.3);
-      p.verde = Math.min(parte(u, 0, 0.3), 1 - parte(u, 0.82, 1));
+      (at.has(`peca:${t.id}:${ev.de.pecas[t.id]?.[t.p] ?? t.p}`) ? p : (noDepois(t.q) ?? p)).verde = Math.min(parte(u, 0, 0.3), 1 - parte(u, 0.82, 1));
     }
   }
 

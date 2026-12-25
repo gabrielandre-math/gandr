@@ -2,7 +2,7 @@
 // anotou: o campo do objeto que está num vetor, e não a posição dele; e o nó da
 // árvore que mora num vetor, junto com a casa.
 import { chaveDaCasa, type Acontecimento } from './acontecimentos';
-import { ehRef, variavel, type Passo, type Valor } from './rastro';
+import { ehRef, variavel, type Desenho, type Passo, type Valor } from './rastro';
 
 /** `processos[i].falta`: o objeto e o campo a que o código leva, na memória do passo. */
 export function campoLido(nome: string, p: Passo): { id: number; campo: string } | null {
@@ -35,9 +35,16 @@ export function semAsPosicoes(usa: string[], ev: Acontecimento): string[] {
   return usa.filter((k) => !deles.has(k));
 }
 
-const pares = new WeakMap<Passo, [string, string][]>();
+interface NoDaCasa {
+  no: string;
+  vetor: Desenho;
+  k: number;
+}
+const pares = new WeakMap<Passo, NoDaCasa[]>();
 /** Cada nó de uma árvore que mora num vetor, com a casa dele. */
-export function nosDasCasas(p: Passo, pecas: Record<string, number[]>): [string, string][] {
+export const nosDasCasas = (p: Passo, pecas: Record<string, number[]>): [string, string][] => nosDasPosicoes(p).map(({ no, vetor, k }) => [no, chaveDaCasa(vetor, p, pecas, 0, k)]);
+/** O mesmo, com a posição no lugar da peça que está nela agora. */
+export function nosDasPosicoes(p: Passo): NoDaCasa[] {
   let xs = pares.get(p);
   if (xs) return xs;
   xs = [];
@@ -48,8 +55,14 @@ export function nosDasCasas(p: Passo, pecas: Record<string, number[]>): [string,
     const nos = d.cena.pecas.filter((q) => q.tipo === 'circulo' && q.chave);
     if (!itens || !nos.length) continue;
     // o núcleo dá os nós na ordem das casas; a primeira pode ficar de fora, quando a raiz é a casa 1
-    const comeco = [0, 1].find((c) => nos.length + c <= itens.length && nos.every((q, k) => q.texto === (itens[k + c].texto ?? q.texto)));
-    if (comeco !== undefined) nos.forEach((q, k) => xs!.push([`cena:${d.id}:${q.chave}`, chaveDaCasa(vetor!, p, pecas, 0, k + comeco)]));
+    const serve = (c: number) => nos.length + c <= itens.length && nos.every((q, k) => q.texto === (itens[k + c].texto ?? q.texto));
+    let comeco = [0, 1].find(serve);
+    if (comeco === undefined) {
+      // o heap de um pedaço do vetor, `dados[ini + p]`: vale quando só há um pedaço com estes valores
+      const outros = Array.from({ length: Math.max(0, itens.length - nos.length - 1) }, (_, i) => i + 2).filter(serve);
+      if (outros.length === 1) comeco = outros[0];
+    }
+    if (comeco !== undefined) nos.forEach((q, k) => xs!.push({ no: `cena:${d.id}:${q.chave}`, vetor: vetor!, k: k + comeco! }));
   }
   pares.set(p, xs);
   return xs;
