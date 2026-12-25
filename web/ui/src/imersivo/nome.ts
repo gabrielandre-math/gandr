@@ -49,6 +49,11 @@ const escritos = new WeakMap<object, Map<string, string>>();
 function escritoNoNo(id: number, p: Olhar): string | undefined {
   let m = escritos.get(p);
   if (!m) escritos.set(p, (m = new Map((p.desenhos ?? []).flatMap((d) => d.cena?.pecas ?? []).flatMap((q) => (/^o\d+$/.test(q.chave ?? '') && q.texto ? [[q.chave!, q.texto] as [string, string]] : [])))));
+  // um nó com várias casas, a folha de uma árvore B: as chaves dele, em ordem
+  if (!m.has(`o${id}`)) {
+    const casas = (p.desenhos ?? []).flatMap((d) => (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.texto && q.chave?.startsWith(`o${id}:`))).map((q) => [q.x ?? 0, q.texto!] as const);
+    m.set(`o${id}`, casas.length > 1 && casas.length < 6 ? `[${casas.sort((a, b) => a[0] - b[0]).map(([, t]) => t).join(', ')}]` : '');
+  }
   return m.get(`o${id}`);
 }
 

@@ -133,20 +133,21 @@ const cadaUma = (xs: number[][] | undefined) => (xs ?? []).flatMap(([de, ate]) =
  * casa dele. Vale para o programa inteiro ou para nenhum passo.
  */
 function abrirDicionarios(passos: Passo[]) {
-  interface Visto { listas: boolean; pares: boolean; linhas: number; colunas: number; cheias: number; chaves: string[] }
+  interface Visto { listas: boolean; pares: boolean; fichas: boolean; linhas: number; colunas: number; cheias: number; chaves: string[] }
   const vistos = new Map<number, Visto>();
   const olhados = new Set<string>();
   for (const p of passos)
     for (const d of p.desenhos) {
       const xs = d.forma === 'dicionário' && !d.cena && !d.rede ? p.montao[String(d.id)]?.entradas : undefined;
       if (!xs) continue;
-      const v = vistos.get(d.id) ?? { listas: true, pares: true, linhas: 0, colunas: 0, cheias: 0, chaves: [] };
+      const v = vistos.get(d.id) ?? { listas: true, pares: true, fichas: false, linhas: 0, colunas: 0, cheias: 0, chaves: [] };
       vistos.set(d.id, v);
       if (!xs.length || (!v.listas && !v.pares)) continue;
       v.listas &&= !!d.abre;
       const dentro = xs.map(([, x]) => (ehRef(x) ? p.montao[String(x.ref)] : undefined));
       v.pares &&= dentro.every((o) => !!o?.entradas && o.entradas.every(([k, x]) => !ehRef(k) && !ehRef(x)));
       v.linhas = Math.max(v.linhas, xs.length);
+      v.fichas ||= dentro.some((o) => o?.itens?.some((x) => ehRef(x) && p.montao[String(x.ref)]?.campos));
       if (v.listas) v.colunas = Math.max(v.colunas, ...dentro.map((o) => o?.itens?.length ?? 0));
       if (!v.pares) continue;
       const assim = `${d.id}/${dentro.map((o) => o!.entradas!.map(([k]) => k.texto).join()).join('/')}`;
@@ -158,7 +159,7 @@ function abrirDicionarios(passos: Passo[]) {
   const abertos = new Map<number, 'listas' | 'pares'>();
   for (const [id, v] of vistos) {
     if (!v.linhas || v.linhas > LINHAS) continue;
-    if (v.listas && v.colunas > 1 && v.colunas <= COLUNAS) abertos.set(id, 'listas');
+    if (v.listas && (v.colunas > 1 || (v.fichas && v.colunas)) && v.colunas <= (v.fichas ? 6 : COLUNAS)) abertos.set(id, 'listas');
     else if (v.pares && !v.listas && v.linhas > 1 && v.chaves.length > 1 && v.chaves.length <= 8 && v.cheias > 0.5) abertos.set(id, 'pares');
   }
   if (!abertos.size) return;
@@ -173,9 +174,17 @@ function abrirDicionarios(passos: Passo[]) {
       const daChave: Apontado[] = (d.apontados ?? []).filter((a) => a.valor >= 0);
       const inteiras = cadaUma(d.marcas?.lidas);
       if (como === 'listas') {
-        const { grade, marcas, apontados } = d.abre ?? { grade: [], marcas: semMarcas(), apontados: [] };
+        const { grade: guardadas, marcas, apontados } = d.abre ?? { grade: [], marcas: semMarcas(), apontados: [] };
+        const grade = vistos.get(d.id)!.fichas ? guardadas.map((l, i) => linhaDeFichas(p, l, DOS_REGISTROS + d.id * 100 + i)) : guardadas;
         const mexidas = new Set([...marcas.lidas, ...marcas.escritas].map(([l]) => l));
         const todos = [...daChave, ...apontados.filter((a) => a.eixo || !daChave.some((b) => b.nome === a.nome))];
+        // `para cada c em pagina`: a variável que segura um objeto da tabela diz a casa dele
+        if (vistos.get(d.id)!.fichas)
+          for (const v of variaveisDe(p)) {
+            const l = ehRef(v.valor) ? guardadas.findIndex((g) => p.montao[String(g)]?.itens?.some((x) => x.ref === v.valor.ref)) : -1;
+            if (l < 0 || todos.some((a) => a.nome === v.nome)) continue;
+            todos.push({ nome: v.nome, eixo: 0, valor: l }, { nome: v.nome, eixo: 1, valor: p.montao[String(guardadas[l])].itens!.findIndex((x) => x.ref === v.valor.ref) });
+          }
         // `baldes[b][i]`: com a linha sabida, o outro índice diz a casa dela
         const naLinha = daChave.length === 1 ? (p.montao[String(grade[daChave[0].valor])]?.itens?.length ?? -1) : -1;
         const daqui = new Set((d.nomes[0] && p.usos?.[d.nomes[0].split('.').pop()!]) || []);
@@ -183,7 +192,7 @@ function abrirDicionarios(passos: Passo[]) {
           const n = v.valor.tipo === 'inteiro' ? Number(v.valor.texto) : -1;
           if (n >= 0 && n <= naLinha && daqui.has(v.nome) && !todos.some((a) => a.nome === v.nome)) todos.push({ nome: v.nome, eixo: 1, valor: n });
         }
-        return { ...d, forma: 'matriz', inteiro: d, grade, chavesDasLinhas, marcas: { ...marcas, linhas: inteiras.filter((l) => !mexidas.has(l)) }, apontados: todos };
+        return { ...d, forma: 'matriz', inteiro: d, grade, chavesDasLinhas, fichas: vistos.get(d.id)!.fichas ? guardadas : undefined, marcas: { ...marcas, linhas: inteiras.filter((l) => !mexidas.has(l)) }, apontados: todos };
       }
       const { chaves } = vistos.get(d.id)!;
       const marcas = semMarcas();
@@ -211,6 +220,19 @@ function abrirDicionarios(passos: Passo[]) {
     });
     if (naMao.size) p.desenhos = p.desenhos.filter((d) => !naMao.has(d.id));
   }
+}
+
+/** A linha de uma tabela que guarda objetos: cada casa tem o que ele guarda, `Ana 5550-2000`. O objeto já está ali, e não ganha outro cartão. */
+function linhaDeFichas(p: Passo, linha: number, id: number): number {
+  const itens = (p.montao[String(linha)]?.itens ?? []).map((v): Valor => {
+    const campos = ehRef(v) ? p.montao[String(v.ref)]?.campos : undefined;
+    if (!campos) return v;
+    p.cobertas = [...(p.cobertas ?? []), v.ref!];
+    const texto = Object.values(campos).flatMap((x) => (ehRef(x) ? (p.montao[String(x.ref)]?.itens ?? []) : [x])).filter((x) => x.tipo !== 'nulo').map((x) => semAspas(x.texto ?? '')).join(' ');
+    return { tipo: 'ficha', texto };
+  });
+  p.montao[String(id)] = { tipo: 'vetor', itens } as Caixa;
+  return id;
 }
 
 /** As partes de uma tupla, com as de outra que estiver dentro dela no lugar: `("seg", (9, 10))` tem três. */
@@ -263,7 +285,7 @@ function soUmaVez(passos: Passo[]) {
     const some = new Set<number>();
     for (const m of tabelas) {
       const linhas = p.desenhos.filter((d) => {
-        const l = d.forma === 'vetor' && !d.lista && !d.trecho ? m.grade!.indexOf(d.id) : -1;
+        const l = d.forma === 'vetor' && !d.lista && !d.trecho ? (m.fichas ?? m.grade)!.indexOf(d.id) : -1;
         return l >= 0 && m.apontados?.some((a) => a.eixo === 0 && a.valor === l && d.nomes.includes(a.nome)) && (d.apontados ?? []).every((a) => m.apontados!.some((b) => b.eixo === 1 && b.nome === a.nome && b.valor === a.valor));
       });
       // duas linhas com um índice cada uma (`a[i]` e `b[j]`): em cima da tabela não se vê de quem é cada um, e eles ficam só nos vetores

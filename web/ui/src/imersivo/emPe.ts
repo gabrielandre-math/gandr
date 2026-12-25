@@ -163,7 +163,7 @@ const deLadoProntas = new WeakMap<Cena, Recuada | null>();
 export function deLado(d: Desenho): Recuada | null {
   const c = d.cena!;
   let r = deLadoProntas.get(c);
-  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [])));
+  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [], !!d.irmaos)));
   return r;
 }
 /** A ligação de um irmão para o seguinte corre deitada, com os dois na mesma linha. */
@@ -171,9 +171,9 @@ export const deIrmao = (q: Peca) => q.tipo === 'linha' && !q.seta && /^o\d+>o\d+
 /** Quanto cada geração entra para a direita. */
 const RECUO = 34;
 
-function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
+function recuar(c: Cena, apontam: [string, string][], irmaos: boolean): Recuada | null {
   const nos = new Map(c.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
-  if (nos.size < 4) return null;
+  if (nos.size < (irmaos ? 1 : 4)) return null;
   const meio = (q: Peca) => (q.tipo === 'circulo' ? q.cx! : q.x! + q.largura! / 2);
   const larguraDe = (q: Peca) => (q.tipo === 'circulo' ? q.r! * 2 : q.largura!);
   const filhos = new Map<string, string[]>();
@@ -249,7 +249,7 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
     pecas.push({ ...q, pontos: [de, [largura, de[1]], [largura, para[1]], para] });
   }
   // um filho sozinho e de lado: a posição dele quer dizer alguma coisa
-  const deUm = [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
+  const deUm = !irmaos && [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
   return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}) } : null;
 }
 

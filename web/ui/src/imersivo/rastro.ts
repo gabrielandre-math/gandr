@@ -230,6 +230,8 @@ export interface Desenho {
   irmaos?: boolean;
   /** Numa tabela, as casas em que um objeto do programa está agora: `sala[robo.lin][robo.col]`. */
   ocupadas?: [number, number][];
+  /** Uma tabela em que cada casa tem o que um objeto guarda: os vetores que são as linhas dela. */
+  fichas?: number[];
   /** Quem é cada linha e cada coluna de uma tabela, quando um vetor de textos do programa diz: `times[i]` ao lado de `gols[i][j]`. */
   nomesDasLinhas?: string[];
   nomesDasColunas?: string[];
