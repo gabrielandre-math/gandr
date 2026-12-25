@@ -509,6 +509,8 @@ pub struct Pintura {
     /// Cada vértice mostra um número do programa: o que ele é não se confunde
     /// com por onde o programa passou.
     pub anotados: bool,
+    /// Numa árvore dentro de um vetor, quantas casas ainda são dela.
+    pub fim: Option<usize>,
 }
 
 /// Os lugares ocupados de uma fila circular com `capacidade` lugares.

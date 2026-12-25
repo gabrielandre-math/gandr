@@ -39,6 +39,11 @@ pub struct Papel {
     pub rede: Option<RedeNoCodigo>,
     /// Uma árvore dentro do vetor, com a raiz nesta posição (0 ou 1).
     pub arvore: Option<usize>,
+    /// Quantos filhos cada casa dela tem.
+    pub ramos: Option<usize>,
+    /// Até onde a árvore vai agora: a função, a variável que diz e se a casa
+    /// com esse número ainda conta (`2 * i + 1 < limite`).
+    pub fins: Vec<(String, String, bool)>,
     /// A casa `i` guarda quem está acima de `i`, e o programa sobe até a raiz.
     pub sobe: bool,
     /// De que família são as posições e os valores: duas estruturas com o
@@ -241,12 +246,14 @@ impl Indicios {
 
     /// Nada no código pede um desenho além do de sempre?
     pub fn vazio(&self) -> bool {
-        self.papeis
-            .iter()
-            .all(|p| {
-                p.rede.is_none() && p.arvore.is_none() && !p.sobe && !p.correntes && !p.anda
-                    && !p.circular
-            })
+        self.papeis.iter().all(|p| {
+            p.rede.is_none()
+                && p.arvore.is_none()
+                && !p.sobe
+                && !p.correntes
+                && !p.anda
+                && !p.circular
+        })
     }
 
     /// Os papéis de cada objeto do retrato, por todos os nomes que dão nele

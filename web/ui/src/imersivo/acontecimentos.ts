@@ -115,11 +115,35 @@ const semAspas = (s: string) => s.replace(/"/g, '');
 const maiuscula = (s: string) => s && s[0].toUpperCase() + s.slice(1);
 export const cortar = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
+/** O nó de cima, quando nada dele diz qual é. */
+const RAIZ = 'raiz';
+const escritos = new WeakMap<Passo, Map<number, string>>();
+/** O que o desenho escreve em cada nó: a letra que leva a ele, o par de campos que o separa dos irmãos. */
+function escritoNo(p: Passo, id: number): string | undefined {
+  let m = escritos.get(p);
+  if (!m) {
+    escritos.set(p, (m = new Map()));
+    for (const d of p.desenhos) {
+      // numa árvore em que a letra está em quem aponta, só a raiz não tem nenhuma
+      const vazios = d.cobre && d.forma === 'árvore' ? d.cena!.pecas.filter((q) => q.tipo === 'circulo' && !q.texto && /^o\d+$/.test(q.chave ?? '')) : [];
+      if (vazios.length === 1) m.set(Number(vazios[0].chave!.slice(1)), RAIZ);
+      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.papel !== 'livre' && !q.texto.includes(': ')) m.set(Number(q.chave!.slice(1)), q.texto);
+    }
+  }
+  return m.get(id);
+}
+
 /** O valor que um objeto mostra: o primeiro campo que não é outro objeto. */
 const literal = (v: Valor | undefined, p: Passo): string => {
   if (!v) return '';
   if (!ehRef(v)) return v.texto ?? 'nulo';
   const c = p.montao[String(v.ref)];
+  const noDesenho = c?.campos ? escritoNo(p, v.ref!) : undefined;
+  if (noDesenho && filhosDe(p, v.ref!).length + Object.values(c!.campos!).filter((x) => ehRef(x)).length) {
+    // o mesmo texto que o campo guarda sai como o programa o escreve, com as aspas
+    const campo = Object.values(c!.campos!).find((x) => !ehRef(x) && x.texto && x.texto.replace(/^["`](.*)["`]$/u, '$1') === noDesenho.replace(/^["`](.*)["`]$/u, '$1'));
+    return campo?.texto ?? (noDesenho === RAIZ || /^(-?[\d.]+|\(.*\)|\d+ a \d+)$/.test(noDesenho) || noDesenho === semDono(c!.classe ?? '') || c!.campos![noDesenho] !== undefined ? noDesenho : `"${noDesenho.replace(/^["`](.*)["`]$/u, '$1')}"`);
+  }
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
   // um nó se chama pelo valor que guarda; os outros objetos, pelo que identifica cada um
   const campo = filhosDe(p, v.ref!).length ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico') : undefined;
@@ -133,7 +157,7 @@ const comNome = (t: string, ps: Passo[]) => t.replace(/<([^<>#]*[^<># ]) #(\d+)>
   return p ? falar({ ref: Number(id) }, p) : tudo;
 });
 /** Uma frase sem o que é só da escrita do programa: o número do objeto e a crase em volta de uma letra. */
-const limpar = (t: string) => dito(t).replace(/<função anônima>/g, 'uma função anônima').replace(/<função ([^<>]+)>/g, 'a função $1').replace(/`([^`])`/g, '"$1"');
+const limpar = (t: string) => dito(t).replace(/<função anônima>/g, 'uma função anônima').replace(/<função ([^<>]+)>/g, 'a função $1').replace(/`([^`])`/g, '"$1"').replace(/\bno raiz\b/g, 'na raiz').replace(/(^|\s)o raiz\b/g, '$1a raiz').replace(/\bao raiz\b/g, 'à raiz').replace(/\bdo raiz\b/g, 'da raiz');
 /** Um objeto sem nenhum texto que diga qual é se apresenta pelos valores: `Ponto(2, 3)`. */
 const pelosCampos = (id: number, p: Passo): string | null => {
   const c = p.montao[String(id)];
@@ -146,6 +170,10 @@ const falar = (v: Valor, p: Passo): string => {
   const quem = classe && literal(v, p);
   if (!classe) return resumo(v, p.montao);
   const curta = semDono(classe);
+  if (quem === RAIZ) return 'a raiz';
+  // um número solto não diz o que é: vai com o nome do campo
+  const campo = /^-?[\d.]+$/.test(quem!) && !p.desenhos.some((d) => d.cobre?.includes(v.ref!)) ? Object.entries(p.montao[String(v.ref)]!.campos!).find(([, x]) => x.texto === quem)?.[0] : undefined;
+  if (campo && !/^(valor|chave|id|num|numero|n|v|x|dado|info|codigo|cod)_?$/i.test(campo)) return `${curta} com ${campo} ${quem}`;
   if (quem === curta) return pelosCampos(v.ref!, p) ?? curta;
   return quem!.startsWith('(') ? `${curta}${quem}` : `${curta} ${quem}`;
 };
@@ -892,7 +920,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const novo = indo !== null && !a.montao[String(indo)];
           por(k, 'anda', em(k + 1), 900, [indo === null ? `${x.nome} começa em nulo.` : novo && saida[saida.length - 1]?.tipo === 'nasce' ? `${x.nome} guarda esse objeto.` : !velha && nomeDele === b.montao[String(indo)]?.classe ? `${x.nome} é ${pelosCampos(indo!, b) ?? `um objeto ${nomeDele}`}.` : !velha && !filhosDe(b, indo!).length ? `${x.nome} é ${falar(x.valor, b)}.` : `${x.nome} ${velha ? 'vai para' : 'começa no'} ${literal(x.valor, b)}${raiz ? ', no alto da árvore' : ''}.`, ''], { alvo });
         } else if (!arvore) {
-          por(k, 'anda', em(k + 1), 1000, [indo === null ? `${x.nome} vai para nulo: não tem mais ninguém.` : nomeDela === nomeDele ? (falar(x.valor, b) !== falar({ ref: deLa }, b) ? `${x.nome} agora é ${falar(x.valor, b)}.` : `${x.nome} agora é outro ${nomeDele}.`) : `${x.nome} estava no ${literal({ ref: deLa }, b)} e agora está no ${literal(x.valor, b)}.`, ''], { alvo, marco: 'descida' });
+          por(k, 'anda', em(k + 1), 1000, [indo === null ? `${x.nome} vai para nulo: não tem mais ninguém.` : nomeDela === nomeDele ? (falar(x.valor, b) !== falar({ ref: deLa }, b) ? `${x.nome} agora é ${falar(x.valor, b)}.` : `${x.nome} agora é outro ${nomeDele}.`) : `${x.nome} estava no ${nomeDela} e agora está no ${nomeDele}.`, ''], { alvo, marco: 'descida' });
         } else {
           const lado = filhosDe(b, deLa).indexOf(indo);
           const campos = Object.entries(b.montao[String(deLa)]?.campos || {}).filter(([, v]) => v.tipo === 'nulo' || ehRef(v));
@@ -901,7 +929,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const fora = alcance(b, deLa).size - 1 - alcance(b, indo ?? undefined).size;
           const direcao = pelo ? `Vai pela ${pelo}` : 'Anda';
           por(k, 'anda', em(k + 1), 1300, [
-            indo === null ? `${direcao} do ${nomeDela}, e lá não tem ninguém.` : `${direcao}, até o ${literal(x.valor, b)}. `,
+            indo === null ? `${direcao} do ${nomeDela}, e lá não tem ninguém.` : `${direcao}${nomeDele === pelo ? '' : `, até o ${nomeDele}`}. `,
             indo !== null && fora > 0 ? (fora === 1 ? 'Um nó não precisa mais ser olhado.' : `${fora} nós não precisam mais ser olhados.`) : '',
           ], { alvo, marco: 'descida' });
         }

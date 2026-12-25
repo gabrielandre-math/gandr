@@ -626,9 +626,21 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
     /// Uns retratos da gravação, do começo ao fim da execução.
     pub fn amostra(&self, quantos: usize) -> Vec<Retrato> {
         let passo = self.retratos.len().div_ceil(quantos).max(1);
-        let mut v: Vec<Retrato> = self.retratos.values().rev().step_by(passo).cloned().collect();
+        let mut v: Vec<Retrato> = self
+            .retratos
+            .values()
+            .rev()
+            .step_by(passo)
+            .cloned()
+            .collect();
         v.reverse();
         v
+    }
+
+    /// O número que os retratos dão ao objeto de classe com este número de
+    /// criação (o que o programa escreve em `<No #4>`).
+    pub fn numero_do_objeto(&self, criacao: u64) -> Option<u64> {
+        self.numeracao.borrow().do_objeto(criacao)
     }
 
     /// A saída até o passo `k` (antes de ele executar).

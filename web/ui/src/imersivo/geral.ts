@@ -785,7 +785,9 @@ function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [num
       if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + 34) / 2 + 12, 'c');
       else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + 34) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
       // o caminho que a linha fez pela estrutura
-      const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
+      // a árvore de um vetor é o mesmo dado: a casa que a linha leu acende também nela
+      const doVetor = d.id >= 1e9 && d.forma === 'árvore';
+      const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(doVetor && p.uso === 'lida' ? { uso: 1 } : {}), ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
       // que variáveis estão neste vértice
       const nomesEm = (p: Peca, cx: number, cy: number, rx: number, ry: number) =>
         g?.agora.filter((a) => a.em === p.chave).forEach((a) => {
@@ -801,7 +803,8 @@ function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [num
         } else if (p.tipo === 'circulo') {
           const [cx, cy] = em(p.cx || 0, p.cy || 0);
           const r = (p.r || 17) * K;
-          m.set(chave, novo({ forma: 'disco', x: cx, y: cy, w: r * 2, h: r * 2, esp: 26, texto: p.texto || '', tam: letraDaPeca(p), cor: p.cor === 'vermelho' ? '#c4463d' : p.cor === 'preto' ? '#3b3934' : '', entra, ...noCaminho(p), ...noGrafo(g, d, p.chave) }));
+          const fora = p.papel === 'livre';
+          m.set(chave, novo({ forma: 'disco', x: cx, y: cy, w: r * 2, h: r * 2, esp: fora ? 0 : 26, oco: fora ? 1 : 0, apagado: fora ? 0.55 : 0, texto: p.texto || '', tam: letraDaPeca(p), cor: p.cor === 'vermelho' ? '#c4463d' : p.cor === 'preto' ? '#3b3934' : '', entra, ...noCaminho(p), ...noGrafo(g, d, p.chave) }));
           nomesEm(p, cx, cy, r, r);
         } else if (p.tipo === 'texto') {
           const [tx, ty] = em(p.x || 0, p.y || 0);

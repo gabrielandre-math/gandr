@@ -288,6 +288,33 @@ impl Modulo {
         }
         nomes
     }
+
+    /// Os campos das classes do arquivo que são da classe, e não de cada
+    /// objeto, e que podem mudar: `Conta.abertas`, na ordem do código.
+    pub fn campos_estaticos(&self) -> Vec<String> {
+        use gandr_sintaxe::ast::{InstrK, MembroK};
+        let mut nomes = Vec::new();
+        for i in &self.arvore.instrucoes {
+            let tipo = match &i.tipo {
+                InstrK::Exportar(dentro) => &dentro.tipo,
+                tipo => tipo,
+            };
+            let InstrK::Classe(c) = tipo else { continue };
+            for m in &c.membros {
+                if let MembroK::Campo {
+                    decl,
+                    constante: false,
+                    ..
+                } = &m.k
+                {
+                    if m.estatico || c.estatica {
+                        nomes.push(format!("{}.{}", c.nome.nome, decl.nome));
+                    }
+                }
+            }
+        }
+        nomes
+    }
 }
 
 /// Programa de um ou mais arquivos, pronto para rodar (dependências primeiro).

@@ -564,6 +564,9 @@ fn cena_do_painel(d: &Desenho) -> Json {
         }
         j.inserir("pintura", t);
     }
+    if let Some(n) = p.fim {
+        j.inserir("fim", n);
+    }
     if !d.campos.is_empty() {
         let campos = d
             .campos

@@ -21,6 +21,9 @@ use crate::Projeto;
 enum Conta {
     Dobro(i64),
     Metade(i64),
+    /// O mesmo com três ou mais filhos: `3*x + c` e `(x - c) / 3`.
+    Vezes(i64, i64),
+    Parte(i64, i64),
 }
 
 /// O que uma expressão vale para a análise.
@@ -68,6 +71,8 @@ struct Var {
     calculado: bool,
     da_volta: bool,
     resto_de: Option<usize>,
+    /// Num laço de contagem, a conta de onde ele para.
+    conta_fim: Option<(Conta, usize)>,
     /// O programa soma um nela, a cada volta.
     conta_um: bool,
 }
@@ -135,6 +140,9 @@ struct Leitor<'a> {
     contas: Vec<(usize, Conta, usize)>,
     /// `i = 2 * i + 1`.
     andadas: Vec<(usize, Conta)>,
+    /// `2 * i + 1 < limite`: a posição de onde a conta sai, a variável do
+    /// limite e se a casa com esse número ainda conta.
+    limites: BTreeSet<(usize, usize, bool)>,
     comparadas_consigo: BTreeSet<usize>,
     comparadas_com_nada: BTreeSet<usize>,
     /// Só com um número negativo ou com nulo, e só com zero.
@@ -792,14 +800,14 @@ impl<'a> Leitor<'a> {
                 corpo,
                 ..
             } => {
-                self.ler(inicio);
-                self.ler(fim);
+                let (de, ate) = (self.ler(inicio).conta, self.ler(fim).conta);
                 if let Some(p) = passo {
                     self.ler(p);
                 }
                 self.no_escopo(|l| {
                     let v = l.var(&var.nome);
                     l.vars[v].contador = true;
+                    (l.vars[v].conta, l.vars[v].conta_fim) = (de, ate);
                     l.instrucoes(&corpo.instrucoes);
                 });
             }
@@ -1464,7 +1472,8 @@ impl<'a> Leitor<'a> {
             _ => None,
         };
         self.posicoes.extend(de_onde.map(|p| (o.no, p)));
-        if let Some((c, de)) = i.conta {
+        let fim = i.var.and_then(|k| self.vars[k].conta_fim);
+        for (c, de) in i.conta.into_iter().chain(fim) {
             self.contas.push((o.no, c, de));
         }
         if self.eh_raiz(&i) {
@@ -1498,6 +1507,15 @@ impl<'a> Leitor<'a> {
         let conta = match (op, numero(a), numero(b)) {
             (OpBin::Mul, Some(2), _) => y.var.map(|v| (Conta::Dobro(0), v)),
             (OpBin::Mul, _, Some(2)) => x.var.map(|v| (Conta::Dobro(0), v)),
+            (OpBin::Mul, Some(k @ 3..=8), _) => y.var.map(|v| (Conta::Vezes(k, 0), v)),
+            (OpBin::Mul, _, Some(k @ 3..=8)) => x.var.map(|v| (Conta::Vezes(k, 0), v)),
+            (OpBin::Div | OpBin::DivInt, _, Some(k @ 3..=8)) => match &tirar(a).tipo {
+                ExprK::Binaria(OpBin::Sub, z, n) => match (numero(n), self.ler(z).var) {
+                    (Some(n), Some(v)) => Some((Conta::Parte(k, n), v)),
+                    _ => None,
+                },
+                _ => None,
+            },
             (OpBin::Soma, _, Some(n)) => mais(x.conta, n),
             (OpBin::Soma, Some(n), _) => mais(y.conta, n),
             (OpBin::Sub, _, Some(n)) => mais(x.conta, -n),
@@ -1570,6 +1588,15 @@ impl<'a> Leitor<'a> {
                         }
                     }
                 }
+            }
+            let (filho, limite, inclui) = match op {
+                OpCmp::Menor | OpCmp::MenorIgual => (&x, &y, *op == OpCmp::MenorIgual),
+                OpCmp::Maior | OpCmp::MaiorIgual => (&y, &x, *op == OpCmp::MaiorIgual),
+                _ => (&x, &x, false),
+            };
+            let conta = |v: &Val| v.conta.or_else(|| self.vars[v.var?].conta);
+            if let (Some((_, de)), Some(k), None) = (conta(filho), limite.var, conta(limite)) {
+                self.limites.insert((de, k, inclui));
             }
             match op {
                 OpCmp::Igual | OpCmp::Diferente => {
@@ -1866,19 +1893,28 @@ impl<'a> Leitor<'a> {
                 let une = na_raiz(&self, &self.unidas, n);
                 p.sobe = consigo || une && na_raiz(&self, &self.comparadas_com_nada, n);
             }
-            p.arvore = self.arvore_no_vetor(n);
+            (p.arvore, p.ramos) = self.arvore_no_vetor(n).unzip();
+            if p.arvore.is_some() {
+                let daqui = |de: &usize| Some(self.achar(self.vars[*de].no)) == p.posicoes;
+                let fins = self.limites.iter().filter(|(de, ..)| daqui(de));
+                p.fins = fins
+                    .map(|(_, k, inclui)| {
+                        let v = &self.vars[*k];
+                        (self.funcoes[v.funcao].nome.clone(), v.nome.clone(), *inclui)
+                    })
+                    .collect();
+            }
             p.troca = na_raiz(&self, &self.trocam, n);
             p.consulta = na_raiz(&self, &self.consultadas, n);
             // só o vetor em que o programa escolhe a casa por uma conta: o que
             // guarda os nós um depois do outro não é de baldes
             p.anda = achados.contains(&n);
             p.espera_negativo = na_raiz(&self, &self.comparadas_com_negativo, n);
-            p.espera_zero = na_raiz(&self, &self.comparadas_com_zero, n)
-                && !na_raiz(&self, &self.somadas, n);
+            p.espera_zero =
+                na_raiz(&self, &self.comparadas_com_zero, n) && !na_raiz(&self, &self.somadas, n);
             p.escrita = na_raiz(&self, &self.escritas, n);
-            p.so_ganha = na_raiz(&self, &self.crescem, n)
-                && !na_raiz(&self, &self.mexidas, n)
-                && !p.escrita;
+            p.so_ganha =
+                na_raiz(&self, &self.crescem, n) && !na_raiz(&self, &self.mexidas, n) && !p.escrita;
             let conta = |k: &usize| self.vars[*k].contador || self.vars[*k].conta_um;
             p.circular = self.posicoes.iter().any(|(o, de)| {
                 self.achar(*o) == n
@@ -2026,7 +2062,7 @@ impl<'a> Leitor<'a> {
     }
 
     /// O vetor é percorrido como árvore: quem está em `i` leva a `2*i + 1`.
-    fn arvore_no_vetor(&self, n: usize) -> Option<usize> {
+    fn arvore_no_vetor(&self, n: usize) -> Option<(usize, usize)> {
         let posicoes = self.achar(self.nos[n].indice?);
         let daqui = self
             .contas
@@ -2041,13 +2077,20 @@ impl<'a> Leitor<'a> {
         let contas: BTreeSet<Conta> = daqui.chain(andando).collect();
         let tem = |c: Conta| contas.contains(&c);
         if tem(Conta::Dobro(1)) && tem(Conta::Dobro(2)) || tem(Conta::Metade(1)) {
-            Some(0)
+            Some((0, 2))
         } else if tem(Conta::Dobro(0)) && tem(Conta::Dobro(1))
             || tem(Conta::Metade(0)) && (tem(Conta::Dobro(0)) || tem(Conta::Dobro(1)))
         {
-            Some(1)
+            Some((1, 2))
         } else {
-            None
+            // `3i + 1` até `3i + 3`, ou o pai em `(i - 1) / 3`
+            (3..=8)
+                .find(|&k| {
+                    tem(Conta::Parte(k, 1))
+                        || tem(Conta::Vezes(k, 1))
+                            && (tem(Conta::Vezes(k, 2)) || tem(Conta::Vezes(k, k)))
+                })
+                .map(|k| (0, k as usize))
         }
     }
 
@@ -2154,8 +2197,7 @@ impl<'a> Leitor<'a> {
         // vale é a ordem
         let elo = self.nos[item].classe.as_ref();
         let daqui = |xs: &BTreeSet<usize>| xs.iter().any(|x| self.achar(*x) == n);
-        if elo.is_some_and(|c| self.eh_elo(c))
-            || daqui(&self.pelo_comeco) && daqui(&self.pelo_fim)
+        if elo.is_some_and(|c| self.eh_elo(c)) || daqui(&self.pelo_comeco) && daqui(&self.pelo_fim)
         {
             return None;
         }
@@ -2274,6 +2316,7 @@ fn cita_codigo(e: &Expr) -> bool {
 fn mais(c: Option<(Conta, usize)>, n: i64) -> Option<(Conta, usize)> {
     match c {
         Some((Conta::Dobro(k), v)) => Some((Conta::Dobro(k + n), v)),
+        Some((Conta::Vezes(k, m), v)) => Some((Conta::Vezes(k, m + n), v)),
         _ => None,
     }
 }
