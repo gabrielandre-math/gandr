@@ -280,6 +280,37 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
     let x = x + sobra;
     let centro = |i: usize| (x + p.x[i] as f64, y0 + p.nivel[i] as f64 * entre);
     let altura_dos_nomes = |i: usize| linhas[i].len() as f64 * NOME;
+    // o filho do meio recebe a ligação bem em cima: havendo lugar do lado dele,
+    // os nomes ficam ali e a ligação chega inteira
+    let do_lado: Vec<bool> = (0..n)
+        .map(|i| {
+            let nome = nome_maior(i);
+            if lados[i] != Lado::Entre || nome == 0.0 || !alcancado[i] {
+                return false;
+            }
+            let (c, f) = (centro(i), &formas[i]);
+            let (esq, dir) = (c.0 - f.meia - 10.0 - nome, c.0 - f.meia - 4.0);
+            let meia = (linhas[i].len() as f64 * NOME / 2.0).max(8.0);
+            vivos.iter().all(|&j| {
+                let (o, g) = (centro(j), &formas[j]);
+                let livre = |x0: f64, x1: f64, y0: f64, y1: f64| {
+                    x1 < esq || x0 > dir || y1 < c.1 - meia || y0 > c.1 + meia
+                };
+                if j != i && !livre(o.0 - g.meia, o.0 + g.meia, o.1 - g.alta, o.1 + g.alta) {
+                    return false;
+                }
+                // a ligação que passa por ali, olhada em alguns pontos
+                p.pai[j].is_none_or(|k| {
+                    let a = centro(k);
+                    (0..=12).all(|t| {
+                        let t = f64::from(t) / 12.0;
+                        let (x, y) = (a.0 + (o.0 - a.0) * t, a.1 + (o.1 - a.1) * t);
+                        livre(x, x, y, y)
+                    })
+                })
+            })
+        })
+        .collect();
 
     for &i in &vivos {
         let Some(pai) = p.pai[i] else { continue };
@@ -302,7 +333,7 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
         } else {
             formas[pai].borda(c0, (c1.0 - c0.0, c1.1 - c0.1))
         };
-        let ate = if lados[i] == Lado::Entre && !a.nos[i].el.nomes.is_empty() {
+        let ate = if lados[i] == Lado::Entre && !a.nos[i].el.nomes.is_empty() && !do_lado[i] {
             (c1.0, c1.1 - formas[i].alta - altura_dos_nomes(i) - 5.0)
         } else {
             formas[i].borda(c1, (de.0 - c1.0, de.1 - c1.1))
@@ -367,6 +398,7 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
             m.ordem.push(chaves[i].clone());
         }
         let (tx, ancora) = match lados[i] {
+            Lado::Entre if do_lado[i] => (cx - f.meia - 6.0, "end"),
             Lado::Meio | Lado::Entre => (cx, "middle"),
             Lado::Esquerda => (cx + 1.0, "end"),
             // um filho único fica bem embaixo do pai: o nome sai do caminho
@@ -376,7 +408,11 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
             Lado::Direita => (cx - 1.0, "start"),
         };
         for (k, linha) in linhas[i].iter().enumerate() {
-            let ty = cy - f.alta - 6.0 - k as f64 * NOME;
+            let ty = if do_lado[i] {
+                cy + 4.0 + ((linhas[i].len() - 1) as f64 / 2.0 - k as f64) * NOME
+            } else {
+                cy - f.alta - 6.0 - k as f64 * NOME
+            };
             let w = largura_da_linha(linha);
             // do canto da linha para a direita, seja qual for o lado
             let mut nx = match ancora {

@@ -409,3 +409,60 @@ se f.topo > k { escreva(f.cheia()); }
     // `isto.topo` dentro da própria classe é só um contador
     assert_eq!(dados(1, "objeto"), None);
 }
+
+/// O último passo com um desenho desta forma, com as peças em texto.
+fn cena_do_fim(codigo: &str, forma: &str) -> String {
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(0, numero(&r, "total"));
+    let achada = lista(&j, "passos").iter().rev().find_map(|p| {
+        let ds = lista(p, "desenhos");
+        let d = ds
+            .iter()
+            .find(|d| d.obter("forma").and_then(Json::texto) == Some(forma))?;
+        Some(d.escrever())
+    });
+    viagem_fechar();
+    achada.unwrap_or_else(|| panic!("falta um desenho de {forma}"))
+}
+
+#[test]
+fn a_ligacao_que_volta_faz_da_outra_a_que_segue() {
+    let no = "classe Parada { nome: texto; volta: Parada? = nulo; vai: Parada? = nulo;
+    construtor(nome: texto) { isto.nome = nome; } }
+var a = novo Parada(\"um\");
+var b = novo Parada(\"dois\");
+a.vai = b;
+b.volta = a;
+escreva(a.nome);
+";
+    let d = cena_do_fim(no, "lista_dupla");
+    let (um, dois) = (d.find("um").unwrap(), d.find("dois").unwrap());
+    assert!(um < dois, "{d}");
+}
+
+#[test]
+fn a_tabela_de_listas_mostra_o_dado_da_chave() {
+    let codigo = "classe Conta { chave: texto; saldo: inteiro; seguinte: Conta?;
+    construtor(chave: texto, saldo: inteiro, seguinte: Conta?) {
+        isto.chave = chave; isto.saldo = saldo; isto.seguinte = seguinte; } }
+var gavetas: (Conta?)[] = vetor(2, nulo);
+gavetas[1] = novo Conta(\"eva\", 31, nulo);
+gavetas[1] = novo Conta(\"ivo\", 57, gavetas[1]);
+escreva(1);
+";
+    let d = cena_do_fim(codigo, "tabela_hash");
+    assert!(d.contains("eva") && d.contains(": 31"), "{d}");
+}
+
+#[test]
+fn a_opcao_de_uma_enumeracao_pinta_o_no() {
+    let codigo = "enumeracao Tom { Vermelho, Preto }
+classe Galho { valor: inteiro; tom: Tom; esq: Galho? = nulo; dir: Galho? = nulo;
+    construtor(valor: inteiro, tom: Tom) { isto.valor = valor; isto.tom = tom; } }
+var topo = novo Galho(9, Tom.Preto);
+topo.esq = novo Galho(4, Tom.Vermelho);
+escreva(topo.valor);
+";
+    let d = cena_do_fim(codigo, "árvore");
+    assert!(d.contains("vermelho") && d.contains("preto"), "{d}");
+}

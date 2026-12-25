@@ -50,6 +50,7 @@ export interface Opcoes {
   semLegenda?: boolean;
 }
 
+const semAspas = (t: string) => t.replace(/^["`]|["`]$/g, '');
 const F = 1150;
 /** Quantas letras o vão ocupa na conta que espera. */
 const LARGURA_DO_VAO = 2.4;
@@ -292,6 +293,14 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     for (const c of m.keys()) if (c.startsWith('cena:') && c.endsWith(`:o${k.slice(3)}`)) return c;
     return null;
   };
+  /** O campo de um nó que o núcleo desenhou está escrito do lado dele (`alt 2`): é ali que ele muda. */
+  const campoDoAlvo = /\.([\p{L}_][\p{L}\d_]*)$/u.exec(ev.alvo?.onde ?? '')?.[1] ?? /^([\p{L}_][\p{L}\d_]*) de /u.exec(ev.alvo?.onde ?? '')?.[1];
+  const notaDoCampo = (m: Atores, k: string): string | null => {
+    const no = /^(?:cena:\d+:o|valor:|no:)(\d+)(?::.*)?$/.exec(k)?.[1];
+    if (!no || !campoDoAlvo) return null;
+    for (const [c, a] of m) if (c.startsWith('cena:') && c.includes(`:o${no}.r`) && a.texto.startsWith(`${campoDoAlvo} `)) return c;
+    return null;
+  };
   /** `m[l / 2][c + k]`: quando a posição é uma conta, a casa é a que a linha leu, se foi uma só daquela estrutura. */
   const casaLida = (nome: string): string | null => {
     const raiz = /^([\p{L}_][\p{L}\d_.]*)\[/u.exec(nome)?.[1]?.split('.');
@@ -332,6 +341,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     if ('peca' in de) return chaveEm(g!.a, de.peca);
     if ('variavel' in de) return chaveEm(g!.a, `var:${de.variavel}`);
+    if ('no' in de) return chaveEm(g!.a, `no:${de.no}`) ?? (/^[\p{L}_][\p{L}\d_]*$/u.test(nome) ? chaveEm(g!.a, `var:${nome}`) : null);
     if ('objeto' in de) return chaveEm(g!.a, `valor:${de.objeto}:${nome.replace(/^.*\./, '')}`) ?? chaveEm(g!.a, `no:${de.objeto}`);
     const [id, l, c] = de.casa;
     return arranjo.cenario === 'matriz' ? `casa:${id}:${l}:${c}` : (chaveEm(g!.a, `peca:${id}:${ev.de.pecas[id]?.[c] ?? c}`) ?? chaveEm(g!.a, `casa:${id}:${l}:${c}`));
@@ -735,7 +745,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const chave = doOperando(ev.conta!.dir.de, ev.conta!.dir.nome);
     const casa = chave ? g.a.get(chave) : null;
     const doAlvo = ev.alvo?.variavel ? [`var:${ev.alvo.variavel}`] : ev.alvo?.pecas || [];
-    const chaveAlvo = doAlvo.map((k) => chaveEm(g!.b, k)).find(Boolean) ?? null;
+    const chaveAlvo = doAlvo.map((k) => notaDoCampo(g!.b, k) ?? chaveEm(g!.b, k)).find(Boolean) ?? null;
     // a caixa que já existe só se ajeita depois de o valor pousar: ele voa para onde ela está agora
     const cenaDoVoo = chaveAlvo && !nova && g.a.has(chaveAlvo) ? g.a : g.b;
     const caixa = chaveAlvo ? { ...cenaDoVoo.get(chaveAlvo)!, texto: g.b.get(chaveAlvo)!.texto } : undefined;
@@ -763,9 +773,12 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       }
       const b = at.get(chaveAlvo!);
       if (b) {
-        b.texto = u >= 0.85 ? caixa.texto : b.forma === 'texto' ? (g.a.get(chaveAlvo!)?.texto ?? '') : (ev.alvo?.era ?? '');
+        const antes = g.a.get(chaveAlvo!)?.texto;
+        // o valor de um campo que o nó não mostra nunca entra no lugar do nome dele
+        const semLugar = !!campoDoAlvo && /^cena:\d+:o\d+$/.test(chaveAlvo!) && caixa.forma !== 'texto' && semAspas(antes ?? '') !== semAspas(ev.alvo?.era ?? '');
+        b.texto = u >= 0.85 || semLugar ? caixa.texto : b.forma === 'texto' ? (antes ?? '') : (ev.alvo?.era ?? '');
         // o valor velho sai de baixo do novo quando os dois se encostam
-        if (t > 0 && t < 1 && !parado && b.forma !== 'texto' && Math.abs(vai(t).y - b.y) < b.tam * 1.6 && Math.abs(vai(t).x - b.x) < (b.w + ev.conta!.valor.length * b.tam * 0.6) / 2) b.texto = '';
+        if (t > 0 && t < 1 && !parado && b.forma !== 'texto' && !semLugar && Math.abs(vai(t).y - b.y) < b.tam * 1.6 && Math.abs(vai(t).x - b.x) < (b.w + ev.conta!.valor.length * b.tam * 0.6) / 2) b.texto = '';
         if (!g.a.has(chaveAlvo!)) b.alfa = parte(u, 0.6, 0.72);
         b.verde = parte(u, 0.83, 0.87) * (1 - 0.85 * parte(u, 0.93, 1));
         if (chaveAlvo !== chave) b.uso *= 1 - parte(u, 0.4, 0.5);
@@ -1035,6 +1048,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   // até onde essa faixa e a de cima cobrem a cena
   const daFaixa = passeia ? Math.max(0, ...todos.filter((x) => x.camada >= 80).map((x) => x.alfa)) : 0;
   const teto = Math.max(tela.topo + 14, entre(0, proj.ver({ x: cam.x, y: mesa.y + 74, z: 0 }).y + 28, prender(daFaixa * 3)));
+  let tapam: Tapa[] | undefined;
   for (const a of todos) {
     if (!faixa && a.camada >= 80) {
       const alfa = 0.92 * Math.max(...todos.filter((x) => x.camada >= 80).map((x) => x.alfa));
@@ -1045,7 +1059,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     // quando a câmera passeia por uma cena grande, o nome que ficaria cortado na beira some
     if (passeia && a.forma === 'texto') a.alfa *= naBeira(a, proj.ver(a), tela, teto);
-    if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela, passeia ? teto : 0);
+    if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela, passeia ? teto : 0, a.seta > 0 || a.setaInicio > 0 ? (tapam ??= quemTapa(todos, proj)) : undefined);
   }
 
   // o ponto verde: onde o programa está
@@ -1218,7 +1232,67 @@ function naBeira(a: Ator, f: { x: number; y: number; s: number }, tela: Tela, te
   return prender((folga + 4) / 10);
 }
 
-function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: number, saida: Traco[], tela: Tela, teto = 0) {
+/** Na tela, o que uma ponta de seta não pode ter por cima: a caixa com a lateral, a bola, o texto de um nó. */
+interface Tapa {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** As bolas da frente e do fundo. */
+  bolas?: [number, number, number][];
+}
+function quemTapa(todos: Ator[], proj: ReturnType<typeof projetor>): Tapa[] {
+  const ts: Tapa[] = [];
+  for (const a of todos) {
+    if (a.alfa < 0.35 || a.camada >= 60) continue;
+    const f = proj.ver(a);
+    if (a.forma === 'texto') {
+      if (!a.tapa || !a.texto) continue;
+      const w = (a.texto.length * (a.mono ? 0.6 : 0.52) + 0.4) * a.tam * f.s;
+      const x0 = f.x - (a.anc === 'c' ? w / 2 : a.anc === 'd' ? w : 0);
+      ts.push({ x0, x1: x0 + w, y0: f.y - a.tam * 0.55 * f.s, y1: f.y + a.tam * 0.5 * f.s });
+    } else if (a.forma === 'bloco' || a.forma === 'disco') {
+      const g = a.esp > 0 && a.oco < 0.5 ? proj.ver({ ...a, z: a.z + a.esp }) : f;
+      const [w, h] = [a.w / 2, (a.forma === 'disco' ? a.w : a.h) / 2];
+      ts.push({
+        x0: Math.min(f.x - w * f.s, g.x - w * g.s), x1: Math.max(f.x + w * f.s, g.x + w * g.s), y0: Math.min(f.y - h * f.s, g.y - h * g.s), y1: Math.max(f.y + h * f.s, g.y + h * g.s),
+        ...(a.forma === 'disco' ? { bolas: [[f.x, f.y, w * f.s], [g.x, g.y, w * g.s]] } : {}),
+      });
+    }
+  }
+  return ts;
+}
+const tapado = (ts: Tapa[], x: number, y: number, folga: number) => ts.some((t) => x > t.x0 - folga && x < t.x1 + folga && y > t.y0 - folga && y < t.y1 + folga && (!t.bolas || t.bolas.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + folga)));
+/** O caminho até onde a ponta fica inteira à vista. Quando só o bico cabe, até ele; sem lugar para nada, volta o caminho todo. */
+function atePonta(ps: [number, number][], ts: Tapa[], s: number): [number, number][] {
+  const livres = ps.filter((p, i) => !i || Math.hypot(p[0] - ps[i - 1][0], p[1] - ps[i - 1][1]) > 0.3);
+  if (livres.length < 2) return ps;
+  const tudo = livres.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - livres[i][0], p[1] - livres[i][1]), 0);
+  const [fim, folga] = [livres[livres.length - 1], 2.5 * s];
+  const alcance = Math.min(tudo - 14 * s, tudo * 0.8);
+  const perto = ts.filter((t) => fim[0] > t.x0 - alcance - 24 * s && fim[0] < t.x1 + alcance + 24 * s && fim[1] > t.y0 - alcance - 24 * s && fim[1] < t.y1 + alcance + 24 * s);
+  if (!perto.length) return livres;
+  const cada = Math.max(1, 2 * s);
+  let andou = 0;
+  let bico: [number, number][] | null = null;
+  for (let i = livres.length - 1; i > 0; i--) {
+    const [a, b] = [livres[i], livres[i - 1]];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [ux, uy] = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+    for (let k = 0; k < d; k += cada) {
+      if (andou + k > alcance) return bico ?? livres;
+      const p: [number, number] = [a[0] + ux * k, a[1] + uy * k];
+      if (tapado(perto, p[0], p[1], folga)) continue;
+      const [mx, my, l] = [p[0] + ux * 9 * s, p[1] + uy * 9 * s, 4 * s];
+      if (!tapado(perto, mx + uy * l, my - ux * l, 0) && !tapado(perto, mx - uy * l, my + ux * l, 0)) return [...livres.slice(0, i), p];
+      bico ??= [...livres.slice(0, i), p];
+    }
+    andou += d;
+  }
+  return bico ?? livres;
+}
+
+function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: number, saida: Traco[], tela: Tela, teto = 0, tapam?: Tapa[]) {
   const f = proj.ver(a);
   // a face de cima pega luz; a de baixo fica na sombra
   const t = vies < 0 ? { ...tema, lado: misturar(tema.bloco, tema.tinta, 0.16) } : tema;
@@ -1229,10 +1303,14 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     return;
   }
   if (a.forma === 'aresta') {
-    const pontos = (a.pontos ?? [[a.x, a.y], [a.x2, a.y2]]).map(([x, y]): [number, number] => {
+    let pontos = (a.pontos ?? [[a.x, a.y], [a.x2, a.y2]]).map(([x, y]): [number, number] => {
       const p = proj.ver({ x, y, z: a.pontos ? a.z : 0 });
       return [p.x, p.y];
     });
+    if (tapam) {
+      if (a.seta > 0) pontos = atePonta(pontos, tapam, f.s);
+      if (a.setaInicio > 0) pontos = atePonta(pontos.slice().reverse(), tapam, f.s).reverse();
+    }
     const cor = misturar(misturar(t.fraca, t.fundo, a.apagado * 0.95), t.verde, a.verde);
     const ponta = (p: [number, number], de: [number, number], alfa: number) => {
       const g = Math.atan2(p[1] - de[1], p[0] - de[0]);
@@ -1271,19 +1349,22 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   }
   const s = f.s;
   const cheio = a.cartao ? 0.22 : 1;
-  const frente = misturar(misturar(misturar(misturar(a.cor || t.bloco, t.fundo, 0.72 * a.raso), t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
+  // a cor que é um dado (rubro ou negro) não muda com a marca: quem acende é só o contorno
+  const chao = misturar(a.cor || t.bloco, t.fundo, 0.72 * a.raso);
+  const frente = a.cor ? chao : misturar(misturar(misturar(chao, t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
+  const marcado = a.cor ? Math.max(a.uso, Math.min(1, a.verde), a.usado * 0.4) : 0;
   const tinta = a.oco > 0.5 || contraste(frente, t.tinta) >= contraste(frente, t.noTinta) ? t.tinta : t.noTinta;
   const borda = misturar(misturar(t.borda, t.verde, Math.max(a.usado, a.verde)), t.tinta, a.uso);
   if (a.forma === 'disco') {
     const r = (a.w / 2) * s;
     if (a.oco > 0.5) saida.push({ o: 'cir', x: f.x, y: f.y, r, c: null, a: a.alfa, b: misturar(longe(t.fraca), t.tinta, a.uso), bw: 1.6, tr: true });
     else {
-      const lado = longe(misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
+      const lado = longe(a.cor ? misturar(a.cor, t.fundo, 0.55) : misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
       for (let i = 5; i > 0; i--) {
         const q = proj.ver({ ...a, z: a.z + (a.esp * i) / 5 });
         saida.push({ o: 'cir', x: q.x, y: q.y, r: (a.w / 2) * q.s, c: lado, a: a.alfa });
       }
-      saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado) * s) });
+      saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado + 4 * marcado) * s) });
     }
   } else {
     const [w, h] = [a.w * s, a.h * s];
