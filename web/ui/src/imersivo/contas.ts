@@ -60,8 +60,13 @@ const maiuscula = (s: string) => s && s[0].toUpperCase() + s.slice(1);
 export const ehObjeto = (t: string) => /^<.* #\d+>$/.test(t);
 const numero = (t: string) => /^-?\d+(\.\d+)?(e-?\d+)?$/.test(t);
 
+/** Um objeto escrito com os campos à vista: `Pais(nome: "Chile", ouro: 1)`. */
+const DADOS = /^\p{Lu}[\p{L}\d_.]*\([\p{L}_][\p{L}\d_]*: /u;
+/** Ele aparece pelo nome da variável ou, vindo de uma casa, pelo texto que ele guarda. */
+const dosDados = (o: OperandoLido) => cortar(/^[\p{L}_][\p{L}\d_]*$/u.test(o.texto) ? o.texto : (/: ("[^"]+")/.exec(o.valor)?.[1] ?? o.com ?? o.texto), LETRAS);
+
 /** O que aparece no lugar do nome: o valor, ou o próprio nome quando o valor é um objeto ou é comprido demais. */
-export const mostrar = (o: OperandoLido) => (o.quem ? cortar(o.quem, LETRAS) : ehObjeto(o.valor) || /^(função|<|\{|\[)/.test(o.valor) ? cortar(o.texto, LETRAS) : cortar(o.valor, LETRAS));
+export const mostrar = (o: OperandoLido) => (DADOS.test(o.valor) ? dosDados(o) : o.quem ? cortar(o.quem, LETRAS) : ehObjeto(o.valor) || /^(função|<|\{|\[)/.test(o.valor) ? cortar(o.texto, LETRAS) : cortar(o.valor, LETRAS));
 
 /** `3 vezes 4 dá 12.` */
 export function fraseDaConta(c: { esq: { valor: string }; op: string; dir: { valor: string }; valor: string }): string {
