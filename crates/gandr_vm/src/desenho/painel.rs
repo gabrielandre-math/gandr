@@ -166,11 +166,29 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
     // (só o de um nó: a estrutura que se arruma no próprio construtor aparece)
     let de_no = |q: &crate::QuadroVisto| {
         let isto = q.variaveis.iter().find(|(nome, _)| **nome == *"isto");
-        matches!(isto, Some((_, Visto::Ref(id))) if m.ctx.papeis_de(*id).is_some())
+        match isto {
+            Some((_, Visto::Ref(id))) if m.ctx.papeis_de(*id).is_some() => Some(*id),
+            _ => None,
+        }
     };
     let em_obra = r.quadros.iter().skip(1).rev();
-    let em_obra = em_obra.take_while(|q| cena && &*q.funcao == "construtor" && de_no(q));
-    let quadros = &r.quadros[..r.quadros.len() - em_obra.count()];
+    let em_obra = em_obra.take_while(|q| cena && &*q.funcao == "construtor");
+    let mut em_obra: Vec<u64> = em_obra.map_while(de_no).collect();
+    // um construtor que cria os filhos por dentro é o algoritmo, e não um detalhe:
+    // há outro aberto embaixo dele, ou ele já tem um filho que não recebeu
+    let fez_dentro = |id: &u64| {
+        let recebeu = r.quadros.last().map_or(&[][..], |q| &q.variaveis);
+        let filho = |v: &Visto| {
+            matches!(v, Visto::Ref(f) if m.ctx.papeis_de(*f).is_some())
+                && !recebeu.iter().any(|(_, x)| x == v)
+        };
+        matches!(m.ctx.montao.get(id), Some(Caixa::Objeto { campos, .. })
+            if campos.iter().any(|(_, v)| filho(v)))
+    };
+    if em_obra.iter().any(|id| *id != em_obra[0] || fez_dentro(id)) {
+        em_obra.clear();
+    }
+    let quadros = &r.quadros[..r.quadros.len() - em_obra.len()];
     let n = quadros.len();
     if let Some(q) = quadros.last() {
         for (nome, v) in &q.variaveis {

@@ -845,7 +845,12 @@ impl Vm {
                     _ => None,
                 }
             });
-            if let (Some(v), None) = (dela.next(), dela.next()) {
+            // no construtor, o que se monta é o próprio objeto
+            let achado = match &d.construcao {
+                Some(v) => Some(v.clone()),
+                None => dela.next().filter(|_| dela.next().is_none()),
+            };
+            if let Some(v) = achado {
                 let dono = self.ver(&Valor::Objeto(dono.clone()), numeracao, &mut Vec::new());
                 let monta = self.ver(&v, numeracao, &mut Vec::new());
                 if let (Visto::Ref(a), Visto::Ref(b)) = (dono, monta) {
