@@ -5,7 +5,7 @@ import type { Desenho, Passo } from './rastro';
 import { emCasa } from './nome';
 import type { Bloco } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
-import { type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, nota, num, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
+import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, nota, num, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
 
 /** Dicionário: a chave e o valor, um par ao lado do outro. */
 export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco[] {
@@ -13,7 +13,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
   const escrita = escritaDe(p, t.pelaClasse.has(d.id));
   const xs = p.montao[String(d.id)]?.entradas || [];
   const maximo = t.itens.get(d.id) || xs.length;
-  const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1)];
+  const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1, CASA, 30, t.comColecao.has(d.id) ? 560 : undefined)];
   const w = wc.w + 5 + wv.w;
   const cabem = Math.min(Math.max(1, maximo), estreita ? 20 : 30);
   const [de, ate] = janela(d, 0, xs.length, cabem);
@@ -64,11 +64,13 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
   // o lugar é o da maior que ela fica: as outras estruturas não andam enquanto ela cresce
   const [maisLinhas, maisColunas] = t.tabela.get(d.id) ?? [linhasDela.length, colunas];
   const LADO = 50;
-  return [false, true].map((junta) => {
+  // uma lista de listas mais alta do que a tela segue ao lado, como as colunas de um jornal
+  const quebras = t.desiguais.has(d.id) && !daLinha && !daColuna ? [2, 3, 4].filter((k) => maisLinhas / k >= 3 && maisLinhas > 6) : [];
+  return [1, ...quebras].flatMap((partes) => [false, true].map((junta) => {
     // muitas colunas ou linhas: casas menores, com a mesma letra
     const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30);
     const alto = junta ? 48 : 64;
-    const cabemL = estreita ? 16 : 14;
+    const cabemL = (estreita ? 16 : 14) * partes;
     const cabemC = Math.max(3, Math.floor((estreita ? 860 : 1500) / (w + VAO)));
     const [l0, l1] = janela(d, 0, linhasDela.length, cabemL);
     const [c0, c1] = janela(d, 1, colunas, cabemC);
@@ -77,24 +79,30 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const margem = 54 + larguraDe(Math.max(2, t.linha.get(d.id) ?? 0), 26) + (daLinha ? LADO : 0);
     // dois nomes na mesma coluna ficam um em cima do outro
     const cabeca = 44 + 76 + Math.max(0, (t.nomes.get(d.id) ?? 1) - 1) * 30 + (daColuna ? LADO : 0);
+    const porParte = Math.ceil(Math.min(cabemL, maisLinhas) / partes);
+    const inteira = Math.min(cabemC, maisColunas) * passoX + margem;
+    /** O canto da parte em que a linha `l` está, e a posição dela ali. */
+    const lugarDa = (l: number): [number, number] => [Math.floor((l - l0) / porParte) * (inteira + 24), (l - l0) % porParte];
     const parte = l1 - l0 < linhasDela.length || c1 - c0 < colunas;
-    const [W, H] = [Math.min(cabemC, maisColunas) * passoX + margem, cabeca + Math.min(cabemL, maisLinhas) * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
+    const [W, H] = [inteira * partes + 24 * (partes - 1), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
     const [is, js] = [0, 1].map((eixo) => (d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
     return {
       w: W,
       h: H,
       letra: (tam - 2) / 30,
-      perde: junta ? 0.06 : 0,
+      perde: (junta ? 0.06 : 0) + (partes - 1) * 0.02,
       nomes: new Set([...[...is, ...js].filter((a) => !a.campo).map((a) => a.nome), ...[daLinha, daColuna].flatMap((x) => (x ? [x.nome] : []))]),
       por(m, x, y) {
         titulo(m, d, x - W / 2 + margem, y - H / 2 + 12);
-        const x0 = x - W / 2 + margem + w / 2;
+        const primeira = x - W / 2 + margem + w / 2;
         const y0 = y - H / 2 + cabeca + alto / 2;
-        const doLado = x0 - w / 2 - 26 - (daLinha ? LADO : 0);
         const emCima = y0 - alto / 2 - 26 - (daColuna ? LADO : 0);
         const usada = (l: number, c: number) => !!d.marcas?.passadas.some((t) => t[0] === l && c >= t[1] && c <= t[2]);
         for (let l = l0; l < l1; l++) {
-          const cy = y0 + (l - l0) * passoY;
+          const [anda, posicao] = lugarDa(l);
+          const x0 = primeira + anda;
+          const doLado = x0 - w / 2 - 26 - (daLinha ? LADO : 0);
+          const cy = y0 + posicao * passoY;
           const deles = is.filter((a) => a.valor === l);
           const aqui = deles.length > 0;
           m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: doLado, y: cy, texto: String(l), tam: aqui ? 25 : 20, apagado: aqui ? 0 : 0.6 }));
@@ -111,12 +119,17 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
           if (!linhasDela[l].length) m.set(`vazia:${d.id}:${l}`, novo({ x: x0, y: cy, w, h: alto, oco: 1, apagado: 0.45 }));
         }
         const f = fileiras(js.map((a) => ({ nome: a.nome, x: a.valor * passoX })), 26);
+        // o nome da coluna fica em cima da parte em que a linha dela está
+        const [dela, emUso] = is.length ? [lugarDa(is[0].valor)[0], Math.floor((is[0].valor - l0) / porParte)] : [0, 0];
+        const x0 = primeira + dela;
+        for (let q = 0; q < Math.ceil((l1 - l0) / porParte); q++)
+          for (let c = c0; c < c1; c++) if (q !== emUso) m.set(`num:${d.id}:1:${c}:${q}`, novo({ forma: 'texto', x: primeira + q * (inteira + 24) + (c - c0) * passoX, y: emCima, texto: String(c), tam: 20, apagado: 0.6 }));
         for (let c = c0; c < c1 && linhasDela.length; c++) {
           const aqui = js.some((a) => a.valor === c);
           m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima, texto: String(c), tam: aqui ? 25 : 20, apagado: aqui ? 0 : 0.6 }));
           js.forEach((a, i) => a.valor === c && m.set(`indice:${d.id}:1:${a.nome}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima - 32 - f[i] * 30, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
         }
-        if (!linhasDela.length) m.set(`vazio:${d.id}`, novo({ x: x0, y: y0, w, h: alto, oco: 1, apagado: 0.4 }));
+        if (!linhasDela.length) m.set(`vazio:${d.id}`, novo({ x: primeira, y: y0, w, h: alto, oco: 1, apagado: 0.4 }));
         for (const [eixo, q] of [daLinha, daColuna].entries()) {
           if (!q) continue;
           const letras = q.letras;
@@ -133,5 +146,5 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
         if (parte) nota(m, `faixa:${d.id}`, `linhas ${l0} a ${l1 - 1} de ${num(linhasDela.length)}, colunas ${c0} a ${c1 - 1} de ${num(colunas)}`, x, y + H / 2 - 12);
       },
     };
-  });
+  }));
 }

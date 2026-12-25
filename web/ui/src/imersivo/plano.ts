@@ -59,6 +59,12 @@ const parDe = (v: Valor | undefined, p: Passo): [number, number] => {
 const rotuloDe = (o: Passo['montao'][string]) => Object.values(o.campos ?? {}).find((v) => v.tipo === 'texto' && v.texto && v.texto !== '""' && v.texto.length < 16)?.texto?.replace(/^"|"$/g, '');
 const indicesEm = (d: Desenho | undefined, k: number) => (d?.apontados ?? []).filter((a) => a.eixo === 0 && a.valor === k).map((a) => a.nome);
 
+/** `a[i] * b[i]`: os dois na mesma posição. */
+const vezes = (t: string, a: string, b: string) => {
+  const m = /^(.+?)\[(.+)\] \* (.+?)\[(.+)\]$/.exec(t);
+  return !!m && m[1] === a && m[3] === b && m[2] === m[4];
+};
+
 /** Os planos do trecho. Com uma tabela na tela, linha e coluna já têm onde aparecer. `juntos`: os vetores lidos com o mesmo índice. */
 export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new Map()): Plano[] {
   const candidatos: Candidato[] = [];
@@ -114,10 +120,10 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     const alvo = distancia.get(`${cx}/${cy}`)?.every((n) => !n.includes('.')) ? distancia.get(`${cx}/${cy}`)! : null;
     // `isto.canto.x + isto.largura`: um retângulo a partir de um ponto
     const lados = [cx, cy].map((c) => {
-      const r = new RegExp(`^(${NOME})\\.(${NOME})\\.${c.replace(/[[\]]/g, '\\$&')} \\+ \\1\\.(${NOME})$`, 'u');
-      return todas.map((t) => r.exec(t)).find(Boolean);
+      const r = new RegExp(`^(${NOME})\\.(${NOME})\\.${c.replace(/[[\]]/g, '\\$&')} \\+ (${NOME})\\.(${NOME})$`, 'u');
+      return todas.map((t) => r.exec(t)).find((m) => m && m[1] === m[3]);
     });
-    const quadro = lados[0] && lados[1] && lados[0][2] === lados[1][2] ? { canto: lados[0][2], w: lados[0][3], h: lados[1][3] } : null;
+    const quadro = lados[0] && lados[1] && lados[0][2] === lados[1][2] ? { canto: lados[0][2], w: lados[0][4], h: lados[1][4] } : null;
     candidatos.push({
       id: -10 - candidatos.length, titulo: `${classe} no plano`, paraBaixo: deLinha,
       pontos: (p) => {
@@ -229,8 +235,8 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     if (dy && naMesma(dx, dy)) deDois(nome, outro!);
     // `horas[i] * notas[i]` e `horas[i] ** 2`: a conta da reta que passa perto dos pontos
     for (const [b, d] of vetores) {
-      if (b === outro || !naMesma(dx, d) || !contas.has(`${nome}[i] ** 2`) && !todas.some((t) => new RegExp(`^${nome}\\[(.+)\\] (?:\\*\\* 2|\\* ${nome}\\[\\1\\])$`, 'u').test(t))) continue;
-      if (!todas.some((t) => new RegExp(`^${nome}\\[(.+)\\] \\* ${b}\\[\\1\\]$`, 'u').test(t))) continue;
+      if (b === outro || !naMesma(dx, d) || !contas.has(`${nome}[i] ** 2`) && !todas.some((t) => new RegExp(`^${nome}\\[.+\\] \\*\\* 2$`, 'u').test(t) || vezes(t, nome, nome))) continue;
+      if (!todas.some((t) => vezes(t, nome, b))) continue;
       const reta = todas.map((t) => new RegExp(`^(${NOME}) \\* ${nome}\\[.+\\] \\+ (${NOME})$`, 'u').exec(t) ?? new RegExp(`^(${NOME}) \\+ (${NOME}) \\* ${nome}\\[.+\\]$`, 'u').exec(t)?.slice().toSpliced(1, 2, ...(new RegExp(`^(${NOME}) \\+ (${NOME}) `, 'u').exec(t) ?? []).slice(1).reverse())).find(Boolean);
       deDois(nome, b, reta ? (p) => {
         const [m, n] = [reta[1], reta[2]].map((x) => numero(variaveisDe(p).find((v) => v.nome === x)?.valor));
@@ -266,9 +272,9 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
   }
 
   // ----- duas variáveis: `x * x + y * y <= 1` -----
-  const roda = todas.map((t) => new RegExp(`^(${NOME}) \\* \\1 \\+ (${NOME}) \\* \\2 <=? ([\\d.]+)$`, 'u').exec(t)).find(Boolean);
+  const roda = todas.map((t) => new RegExp(`^(${NOME}) \\* (${NOME}) \\+ (${NOME}) \\* (${NOME}) <=? ([\\d.]+)$`, 'u').exec(t)).find((m) => m && m[1] === m[2] && m[3] === m[4]);
   if (roda) {
-    const [texto, nx, ny, limite] = roda;
+    const [texto, nx, , ny, , limite] = roda;
     const jogados: { i: number; x: number; y: number }[] = [];
     passos.forEach((p, i) => {
       if (!p.contas.some((c) => c.partes.some((x) => x.texto === texto))) return;
