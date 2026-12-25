@@ -15,6 +15,7 @@ O aviso é respondido no próprio GitHub. Quando a correção sair, a falha vai 
 - Uma resposta de aluno que sai do ambiente isolado do corretor ou do editor: lê ou grava no disco, usa a rede ou roda outro programa.
 - Um jeito de ver os testes ocultos, mudar a nota ou entrar na conta de outra pessoa na plataforma de turmas.
 - Um arquivo `.gandr`, `.alg` ou `.por` que faz algo no computador só de ser aberto no editor.
+- Uma página, ou outro programa, que usa a sua conta de IA pelo app aberto sem você ter permitido.
 - Uma chave da ajuda da IA que aparece onde não devia, ou uma pergunta à IA que sai no modo prova.
 - Um pacote que passa pela conferência do `pacote.trava` com o conteúdo trocado.
 

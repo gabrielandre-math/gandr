@@ -16,9 +16,11 @@ import { comparar, contar, ladoALado, type LinhaLado } from '../diferenca';
 import type { Versao } from '../historico';
 import { Botao, BotaoIcone, CampoSenha, Escolha } from './ui';
 import { DialogoProblema } from './Problema';
-import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
-import { NATIVO } from '../nativo';
+import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode, desconectarDoGandr } from '../ia';
+import { NATIVO, desligarNavegadores, quantosNavegadores } from '../nativo';
+import { usePonte } from '../ponte';
 import { marcaDoProvedor } from '../marcas/ia';
+import { PlanoNoApp } from './PlanoNoApp';
 import { tocarAmostra, TIMBRES } from '../editor/digitacao';
 
 /** Guarda o último valor não nulo para a janela continuar desenhada enquanto fecha. */
@@ -138,7 +140,7 @@ function DialogoConfirmar() {
           <A.Description className="texto-alerta">{d.texto}</A.Description>
           <footer className="acoes-janela">
             <A.Cancel asChild>
-              <Botao variante="fantasma">Cancelar</Botao>
+              <Botao variante="fantasma">{d.cancelar || 'Cancelar'}</Botao>
             </A.Cancel>
             <A.Action asChild>
               <Botao variante={d.perigo ? 'perigo' : 'primario'} onClick={() => responder(true)}>{d.botao}</Botao>
@@ -395,18 +397,41 @@ function Provedor({ x, escolhido, titulo, linha, pronto, tamanho, classe }: {
   );
 }
 
-/** Os provedores em três grupos: o plano primeiro (só no app), depois o Ollama e, por último, as chaves de API. */
+/** Quem usa as contas: no navegador, de onde elas vêm; no app, os navegadores que a pessoa permitiu. */
+function LigacaoDoNavegador() {
+  const [quantos, setQuantos] = useState(0);
+  useEffect(() => {
+    if (NATIVO) void quantosNavegadores().then((n) => setQuantos(n || 0), () => {});
+  }, []);
+  if (NATIVO && !quantos) return null;
+  return (
+    <div className="linha-conta linha-ligacao" id="ligacaoDoNavegador">
+      <span>{NATIVO ? (quantos === 1 ? 'Um navegador pode usar estas contas.' : `${quantos} navegadores podem usar estas contas.`) : 'As contas vêm do Gandr aberto neste computador.'}</span>
+      <Botao variante="fantasma" id="btIaDesligarNavegador" onClick={() => { if (NATIVO) void desligarNavegadores().then(() => setQuantos(0)); else void desconectarDoGandr(); }}>Desconectar</Botao>
+    </div>
+  );
+}
+
+/** Os provedores em três grupos: o plano primeiro (no app ou no navegador conectado a ele), depois o Ollama e, por último, as chaves de API. */
 function EscolhaDoProvedor({ atual }: { atual: string }) {
   const provedores = useEstado((s) => s.iaProvedores);
   const contas = useEstado((s) => s.iaContas);
   const finais = useEstado((s) => s.iaFinais);
-  const planos = provedores.filter((x) => x.conta);
+  const ligada = usePonte((s) => s.estado === 'ligada');
+  const planos = provedores.filter((x) => x.conta && (NATIVO || ligada));
   const locais = provedores.filter((x) => x.local && !x.conta);
   const chaves = provedores.filter((x) => !x.local && !x.conta);
   useEffect(() => {
     if (planos.length > 0) void conferirClaudeCode();
   }, [planos.length]);
   return (
+    <>
+    {!NATIVO && !ligada && (
+      <section className="grupo-provedores grupo-plano-no-app" aria-labelledby="tituloPlanoNoApp">
+        <h4 id="tituloPlanoNoApp">Com o seu plano, sem chave</h4>
+        <PlanoNoApp id="btPrefApp" />
+      </section>
+    )}
     <div className="escolha-provedor" role="radiogroup" aria-label="Provedor da IA" id="escolhaProvedor">
       {planos.length > 0 && (
         <section className="grupo-provedores" aria-labelledby="tituloPlanos">
@@ -418,6 +443,7 @@ function EscolhaDoProvedor({ atual }: { atual: string }) {
               return <Provedor key={x.id} x={x} escolhido={atual === x.id} titulo={TITULO_DO_PLANO[x.id] || x.nome} linha={e.linha} pronto={e.pronto} tamanho={30} classe="provedor-plano" />;
             })}
           </div>
+          <LigacaoDoNavegador />
         </section>
       )}
       {locais.length > 0 && (
@@ -440,6 +466,7 @@ function EscolhaDoProvedor({ atual }: { atual: string }) {
         </section>
       )}
     </div>
+    </>
   );
 }
 

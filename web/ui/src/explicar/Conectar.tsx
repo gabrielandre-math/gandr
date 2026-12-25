@@ -1,13 +1,14 @@
 // Sem uma IA conectada: o que dá para fazer daqui, sem fechar a cena. No app,
-// a conta do plano; no navegador, a chave, e o caminho até o app.
+// a conta do plano; no navegador, a mesma conta pelo Gandr aberto no computador e,
+// depois, a chave.
 import { useEffect, useMemo } from 'react';
 import { ler, useEstado } from '../estado';
 import { abrirPreferenciasDaIa, cancelarEntrada, conferirClaudeCode, entrarChatGpt } from '../ia';
 import * as c from '../controle';
 import { NATIVO } from '../nativo';
+import { usePonte } from '../ponte';
 import { marcaDoProvedor } from '../marcas/ia';
-
-const PAGINA_DO_APP = 'https://github.com/gabrielandre-math/gandr/releases';
+import { PlanoNoApp } from '../componentes/PlanoNoApp';
 
 function Marca({ id }: { id: string }) {
   const html = useMemo(() => marcaDoProvedor(id), [id]);
@@ -67,24 +68,16 @@ function NoNavegador() {
   return (
     <>
       <p className="explicar-chamada">Conecte uma IA para pedir explicações.</p>
-      <div className="explicar-caminho">
-        <h4>Com o seu plano do ChatGPT ou do Claude</h4>
-        <p>O login com o seu plano funciona no app de computador.</p>
-        <p>Baixe este projeto, importe no app e clique em <strong>Assistir</strong>.</p>
-        <div className="explicar-fila">
-          <button type="button" id="btExplicarApp" className="explicar-botao forte" onClick={() => window.open(PAGINA_DO_APP, '_blank', 'noopener')}>Abrir a página do app</button>
-          <button type="button" id="btExplicarBaixar" className="explicar-botao" onClick={() => c.exportarProjeto('zip')}>Baixar este projeto</button>
-        </div>
-      </div>
-      <div className="explicar-caminho">
-        <h4>Com uma chave</h4>
-        <p>Crie a chave no site do provedor, que cobra pelo uso. Ela vale só para esta aba e é apagada quando você recarrega a página.</p>
-        <button type="button" id="btExplicarChave" className="explicar-botao" onClick={outrasFormas}>Escolher o provedor e colar a chave</button>
+      <PlanoNoApp id="btExplicarApp" />
+      <div className="explicar-chave">
+        <button type="button" id="btExplicarChave" className="explicar-solto" onClick={outrasFormas}>Usar uma chave de API aqui no navegador</button>
+        <p className="explicar-miudo">Crie a chave no site do provedor, que cobra pelo uso. Ela vale só para esta aba e é apagada quando você recarrega a página.</p>
       </div>
     </>
   );
 }
 
 export function Conectar() {
-  return <section className="explicar-conectar" aria-label="Conectar uma IA">{NATIVO ? <NoApp /> : <NoNavegador />}</section>;
+  const ligada = usePonte((s) => s.estado === 'ligada');
+  return <section className="explicar-conectar" aria-label="Conectar uma IA">{NATIVO || ligada ? <NoApp /> : <NoNavegador />}</section>;
 }

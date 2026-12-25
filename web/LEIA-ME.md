@@ -150,6 +150,8 @@ python3 web/servir.py 8000 web/pagina
 
 Os campos `landing` e `editor` do fluxo aceitam um commit cada um. Para publicar
 só a landing, escreva em `editor` o commit do editor que já está no ar.
+Quando os dois são diferentes, o `web/motor.sh` põe na landing, em `motor/`, o
+Assistir do commit dela, para as cenas não mudarem junto com o editor.
 
 ## Testes
 

@@ -7,8 +7,8 @@ name: Site e editor na web
 
 #
 # A landing e o editor podem sair de commits diferentes: para publicar só um
-# deles, escreva no campo do outro o commit que já está no ar. As gravações do
-# Assistir na landing usam o motor do editor, então confira os dois juntos.
+# deles, escreva no campo do outro o commit que já está no ar. Nesse caso a
+# landing leva em motor/ o Assistir do commit dela, e as cenas não mudam.
 
 on:
   workflow_dispatch:
@@ -52,6 +52,12 @@ jobs:
         with:
           ref: ${{ inputs.editor || github.sha }}
           path: editor
+      - name: Script do motor da landing
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: web/motor.sh
+          sparse-checkout-cone-mode: false
+          path: fluxo
       - name: Rust estável com o alvo wasm32
         run: |
           rustup update stable
@@ -67,10 +73,17 @@ jobs:
       - name: Testar o .wasm no Node
         working-directory: editor
         run: node web/testes/testar.mjs
+      - name: Montar o motor da landing, quando ela é de outro commit
+        if: inputs.landing != inputs.editor
+        # sem dividir a pasta target com o editor: o cargo reaproveitaria o .wasm dele
+        run: |
+          sh landing/web/montar.sh
+          mv landing/web/dist motor
       - name: Montar a pasta publicada
         run: |
           mv editor/web/dist landing/web/dist
           sh landing/web/pagina.sh pagina
+          if [ -d motor ]; then sh fluxo/web/motor.sh motor pagina; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: pagina
