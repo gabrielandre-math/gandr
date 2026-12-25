@@ -64,6 +64,17 @@ pub enum Conta {
     Faz(OpBin, Box<Conta>, Box<Conta>),
 }
 
+/// Um vetor que o programa lê como uma tabela, com `larg` casas em cada linha.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dobra {
+    pub funcao: usize,
+    pub base: Lugar,
+    pub larg: Conta,
+    /// Quem diz isso são `p / larg` e `p % larg`, que também tiram os
+    /// algarismos de um número: com duas linhas só, não dá para saber.
+    pub partida: bool,
+}
+
 /// O índice escrito como conta: em `v[mes - 1]`, quem aponta é `mes - 1`, e
 /// não `mes`.
 #[derive(Debug, Clone, PartialEq)]
@@ -120,7 +131,7 @@ pub struct Ponteiros {
     /// lidas com o mesmo índice são colunas da mesma tabela.
     pub indices: Vec<(Lugar, usize)>,
     /// `v[l * larg + c]`: o vetor guarda uma tabela com `larg` casas por linha.
-    pub dobras: Vec<(usize, Lugar, Conta)>,
+    pub dobras: Vec<Dobra>,
     /// As buscas pela metade num intervalo de números, sem vetor nenhum.
     pub retas: Vec<Reta>,
     /// Funções em que um campo é posição de outra estrutura, e não da que
@@ -1627,6 +1638,31 @@ impl<'a> Analise<'a> {
         }
     }
 
+    /// `se seguidas == juntas`, com `seguidas` um contador: `juntas` é quantos
+    /// se quer, e em `p - juntas + 1` não é uma posição como `p`.
+    fn eh_quantidade(&self, c: &Conclusoes, l: &Lugar) -> bool {
+        let conta = |x: &Lugar| {
+            let sobe = |d: &Def| match d {
+                Def::Anda => true,
+                Def::Soma(e, _) => numero(e).is_some(),
+                _ => false,
+            };
+            c.de(x).is_empty()
+                && self.defs.get(x).is_some_and(|ds| ds.iter().any(sobe))
+                && !self.voltas.iter().any(|v| v.var == *x)
+        };
+        !c.diretos.contains(l)
+            && self.comparacoes.iter().any(|x| {
+                let (a, b) = (self.lugar(x.em, x.esq), self.lugar(x.em, x.dir));
+                let outro = match (&a, &b) {
+                    (Some(a), Some(b)) if a == l => b,
+                    (Some(a), Some(b)) if b == l => a,
+                    _ => return false,
+                };
+                conta(outro)
+            })
+    }
+
     /// O mesmo, quando o código não deixa dúvida: `para` vale o que `de` vale,
     /// mesmo que tenha saído de dentro de uma estrutura.
     fn herdar(&self, c: &mut Conclusoes, de: &Lugar, para: &Lugar) {
@@ -2000,6 +2036,9 @@ impl<'a> Analise<'a> {
                 let (Some(de), Some(ate)) = (self.lugar(*f, de), self.lugar(*f, ate)) else {
                     continue;
                 };
+                if self.eh_quantidade(&c, &de) {
+                    continue;
+                }
                 if self.tipo(&de) >= Tipo::Dado
                     && !c.diretos.contains(&de)
                     && self.tipo(&ate) == Tipo::Livre
@@ -2098,8 +2137,8 @@ impl<'a> Analise<'a> {
     }
 
     /// As tabelas guardadas numa fileira só.
-    fn dobras(&self, c: &Conclusoes) -> Vec<(usize, Lugar, Conta)> {
-        let mut v: Vec<(usize, Lugar, Conta)> = Vec::new();
+    fn dobras(&self, c: &Conclusoes) -> Vec<Dobra> {
+        let mut v: Vec<Dobra> = Vec::new();
         for x in self.indices.iter().filter(|x| x.eixo == 0) {
             // também quando a conta foi guardada antes: `var pos = l * 5 + c`
             let guardada = self.lugar(x.em, x.expr).and_then(|l| {
@@ -2109,7 +2148,7 @@ impl<'a> Analise<'a> {
                     .and_then(|(em, _, e, _)| self.larga(*em, e))
             });
             // e quando a linha e a coluna saem da posição: `p / 5` e `p % 5`
-            let partida = || {
+            let separada = || {
                 let (f, l) = (self.funcao(x.em), self.lugar(x.em, x.expr)?);
                 let dela = |resto: bool, k: Option<&Conta>| {
                     let mut qs = self.quocientes.iter();
@@ -2126,21 +2165,33 @@ impl<'a> Analise<'a> {
                     Conta::Var(l) => l.escopo == Escopo::Global && self.constantes.contains(l),
                     _ => false,
                 };
+                let onde = (x.base.clone(), 0);
+                // `para k em p..p + n`: quem começa a volta também é posição
+                let posicao = |l: &Lugar| {
+                    c.de(l).contains(&onde)
+                        || self.voltas.iter().any(|v| {
+                            c.de(&v.var).contains(&onde)
+                                && self.lugar(v.em, v.inicio).as_ref() == Some(l)
+                        })
+                };
                 let dela = |resto: bool, k: Option<&Conta>| {
                     let mut qs = self.quocientes.iter();
                     qs.find(|q| {
-                        q.3 == resto
-                            && k.is_none_or(|k| q.2 == *k)
-                            && vale(&q.2)
-                            && c.de(&q.1).contains(&(x.base.clone(), 0))
+                        q.3 == resto && k.is_none_or(|k| q.2 == *k) && vale(&q.2) && posicao(&q.1)
                     })
                 };
                 let k = &dela(false, None)?.2;
                 dela(true, Some(k)).map(|q| q.2.clone())
             };
             let achada = self.larga(x.em, x.expr).or(guardada);
-            if let Some(k) = achada.or_else(partida).or_else(noutra) {
-                let y = (self.funcao(x.em), x.base.clone(), k);
+            let partida = achada.is_none();
+            if let Some(k) = achada.or_else(separada).or_else(noutra) {
+                let y = Dobra {
+                    funcao: self.funcao(x.em),
+                    base: x.base.clone(),
+                    larg: k,
+                    partida,
+                };
                 if !v.contains(&y) {
                     v.push(y);
                 }

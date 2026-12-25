@@ -556,7 +556,7 @@ function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
         const [px, py] = em(q);
         const usa = q.nomes.length > 0;
         const lado = q.quadrado && q.numero ? 40 : muitos ? 18 : 28;
-        m.set(`${c}:${q.k}`, novo({ forma: q.quadrado ? 'bloco' : 'disco', x: px, y: py, w: lado, h: lado, esp: 10, r: 5, usado: usa ? 1 : q.usado ? 0.7 : 0, camada: q.quadrado ? 1 : 0, ...(q.numero && lado > 18 ? { texto: q.numero, tam: q.quadrado ? 24 : 19 } : {}) }));
+        m.set(`${c}:${q.k}`, novo({ forma: q.quadrado ? 'bloco' : 'disco', x: px, y: py, w: lado, h: lado, esp: 10, r: 5, usado: usa ? 1 : q.usado ? 0.7 : 0, camada: q.quadrado ? 1 : 0, ...(q.numero && lado > 18 ? { texto: q.numero, tam: q.quadrado ? 26 : 24 } : {}) }));
         if (muitos && !usa) continue;
         // o nome fica do lado de fora do desenho primeiro, longe das ligações
         const s = px >= meio ? 1 : -1;
