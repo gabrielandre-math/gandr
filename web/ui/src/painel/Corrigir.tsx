@@ -125,7 +125,7 @@ function Fila({ fotos, atividadeId, maximo, tipo, contaInicial, agora, mudou }: 
                 setFicam(new Set());
               }}
               opcoes={[
-                { valor: 'avaliar', rotulo: 'Avaliar', conta: faltam },
+                { valor: 'avaliar', rotulo: 'Corrigir', conta: faltam },
                 { valor: 'entregaram', rotulo: 'Entregues', conta: entregaram },
                 { valor: 'todos', rotulo: 'Todos', conta: d.alunos.length },
               ]}
