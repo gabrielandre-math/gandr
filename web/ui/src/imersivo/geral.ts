@@ -100,6 +100,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const classeDe = classesDeFuncao(passos);
   /** O espaço das variáveis em cada largura é o do passo que tem mais: a cena não se mexe quando uma aparece. */
   const espacos = new Map<string, { w: number; h: number }[]>();
+  /** As variáveis de cada passo que têm caixa. */
+  const nomesDasCaixas = new Map<Passo, string[]>();
   /** Uma função que passa a maior parte do tempo sem nenhuma caixa não guarda o lugar delas: a estrutura fica no meio da tela. */
   const semCaixas = new Set<Passo>();
   const ordem = new Map<string, number>();
@@ -142,6 +144,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
       const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
+      nomesDasCaixas.set(p, cs.map((c) => c.nome));
       const classe = classeDe(p);
       const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null, total: 0 };
       vazios.set(classe, v);
@@ -485,7 +488,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const [i] of [...quando].sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (cortes.length < 11 && cortes.every((c) => Math.abs(c - i) >= Math.max(3, N * 0.03))) cortes.push(i);
     cortes.sort((a, b) => a - b);
     /** Dois passos com a mesma chave mostram as mesmas peças. */
-    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}`;
+    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}/${nomesDasCaixas.get(p)?.length ?? 0}`;
     interface Amostra {
       passos: Passo[];
       quantos: number;
@@ -511,7 +514,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         vistos.add(chave);
         x.passos.push(p);
       }
-      for (const x of m.values()) if (x.passos.length > 24) x.passos = Array.from({ length: 24 }, (_, k) => x.passos[Math.floor((k * x.passos.length) / 24)]);
+      for (const x of m.values())
+        if (x.passos.length > 24) {
+          const quantas = (p: Passo) => nomesDasCaixas.get(p)?.length ?? 0;
+          x.passos = [x.passos.reduce((a, b) => (quantas(b) > quantas(a) ? b : a)), ...Array.from({ length: 24 }, (_, k) => x.passos[Math.floor((k * x.passos.length) / 24)])];
+        }
       return m;
     });
     const vagasDe = (x: { passos: Passo[]; vagas: Map<string, Vagas> }, fora: Set<string>) => {
@@ -671,8 +678,15 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   }
 
   const abertos = new Map<Plano, Map<string, Plano>>();
+  /** A peça já tem uma vaga, e as caixas cabem na delas: um índice que saiu do vetor volta a ser uma caixa. */
+  const cabeNaVaga = (plano: Plano, x: Montavel) => {
+    const l = plano.lugares.get(x.papel);
+    const b = l && x.papel === 'caixas' ? x.formas[Number(l.id)] : undefined;
+    // por pouco, elas ficam um pouco menores no mesmo lugar, e a cena não anda
+    return !!l && (!b || Math.min(l.w / b.w, l.h / b.h) > 0.7);
+  };
   const comMais = (plano: Plano, ms: Montavel[]): Plano => {
-    const chave = ms.filter((x) => !plano.lugares.has(x.papel)).map((x) => x.papel).join();
+    const chave = ms.filter((x) => !cabeNaVaga(plano, x)).map((x) => x.papel).join();
     const deles = abertos.get(plano) ?? abertos.set(plano, new Map()).get(plano)!;
     let r = deles.get(chave);
     if (!r) {
@@ -736,7 +750,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const doPedaco = planosDe.get(moldeDe(p)) ?? planosPorNumero.get(p.passo) ?? planosDe.get(ultimo)!;
     const { ms, ds, tem, repetidas, cs, escondidas } = pecasDe(e, doPedaco.fora);
     // uma peça que nenhum passo da amostra mostrou: a cena abre lugar para ela
-    const plano = ms.every((x) => doPedaco.lugares.has(x.papel)) ? doPedaco : comMais(doPedaco, ms);
+    const plano = ms.every((x) => cabeNaVaga(doPedaco, x)) ? doPedaco : comMais(doPedaco, ms);
     const melhor = { W: plano.planta.w, H: plano.planta.h, doPedaco: plano === doPedaco };
     const m: Atores = new Map();
     for (const x of ms) {
@@ -744,7 +758,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (!l) continue;
       // as caixas se arrumam na vaga inteira, para ficarem no mesmo lugar em todas as funções
       if (x.papel === 'caixas') {
-        emEscala(blocoDeVariaveis(cs, LARGS[Number(l.id)], { w: l.w, h: l.h }, escondidas, vagasDasCaixas.get(classeDe(p))), l.escala).por(m, l.x, l.y);
+        const b = x.formas[Number(l.id)];
+        const k = Math.min(1, l.w / b.w, l.h / b.h);
+        emEscala(blocoDeVariaveis(cs, LARGS[Number(l.id)], { w: l.w / k, h: l.h / k }, escondidas, vagasDasCaixas.get(classeDe(p))), l.escala * k).por(m, l.x, l.y);
         continue;
       }
       const { b, k } = naVaga(x, l);

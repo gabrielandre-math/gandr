@@ -4,7 +4,7 @@ import { indicesNaCena, novo } from './arranjo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 import { emCasa, emTexto } from './nome';
 import type { Bloco } from './planta';
-import { emLetras, escritaDe, janela, larguraDe, moldeDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
+import { casasDoDesenho, emLetras, escritaDe, janela, larguraDe, moldeDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
 
 /** Quantas variáveis soltas cabem com letra legível. */
 export const MAXIMO_DE_CAIXAS = { pc: 24, telefone: 18 };
@@ -229,6 +229,15 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
     const [de, ate] = janela(d, 0, linhas.length, n, t, p);
     const casas = linhas.slice(de, ate).map((xs, i) => ({ chave: `linha:${d.id}:${de + i}`, texto: semOMeio(xs, p, letrasDaLinha, false), usado: d.marcas?.passadas.some(([l]) => l === de + i) ? 1 : 0, apagado: 0 }));
     return { id: d.id, nome, texto: '', tira: { casas, de, total: linhas.length, w, par: 0, n, vazia: `vazio:${d.id}` } };
+  }
+  // a fila, a pilha e o heap também continuam com as casas
+  const dela = casasDoDesenho(d);
+  if (dela) {
+    const [maximo, maior] = t.fileiras.get(d.id) ?? [dela.length, 1];
+    const { w, cabe } = tamanhoDaCasa(Math.min(16, maior || 1), TIRA, 18);
+    const n = Math.max(1, Math.min(Math.max(1, maximo), Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + VAO_DA_TIRA))));
+    const casas = dela.slice(0, n).map((q) => ({ chave: `cena:${d.id}:${q.chave}`, texto: cortar(q.texto ?? '', cabe), usado: 0, apagado: 0 }));
+    return { id: d.id, nome, texto: '', tira: { casas, de: 0, total: dela.length, w, par: 0, n, vazia: `vazio:${d.id}` } };
   }
   const pecas = d.cena?.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && (!q.papel || q.papel === 'valor'))) && q.texto).map((q) => q.texto!) ?? [];
   const texto = d.cena && !o?.itens ? osQueCabem([...new Set(pecas)], letras) || 'sem itens' : o?.itens && o.tipo !== 'tupla' ? semOMeio(o.itens, p, letras, o.tipo === 'conjunto') : o ? emTexto({ ref: d.id }, p) : '';

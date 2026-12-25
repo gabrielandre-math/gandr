@@ -95,9 +95,13 @@ export function emCimaDe(a: Bloco, b: Bloco, vao = 56): Bloco {
   return comoUm(a, b, Math.max(a.w, b.w), h, [0, (a.h - h) / 2], [0, (h - b.h) / 2]);
 }
 
-const [VX, VY] = [64, 40];
-/** Entre dois blocos empilhados na mesma coluna. */
-const VP = 34;
+/** O vão entre duas colunas (x), entre duas fileiras (y) e entre dois blocos da mesma coluna (p). No telefone cada um tira letra. */
+interface Vaos {
+  x: number;
+  y: number;
+  p: number;
+}
+const VAOS: Record<'pc' | 'telefone', Vaos> = { pc: { x: 64, y: 40, p: 34 }, telefone: { x: 46, y: 38, p: 34 } };
 
 /** Quantas vezes mais largo do que o de cima um bloco pode ser, do lado de um bem mais alto. */
 const MAIS_LARGO = 2.4;
@@ -124,23 +128,23 @@ interface Fileira {
 }
 
 /** Uma fileira com os blocos de `de` a `ate`, de altura `h`: um baixo cabe em cima do outro. Nada quando passa da largura. */
-function fileira(formas: Medido[][], de: number, ate: number, h: number, W: number): Fileira | null {
+function fileira(formas: Medido[][], de: number, ate: number, h: number, W: number, vaos: Vaos): Fileira | null {
   const colunas: Coluna[] = [];
   let w = 0;
   for (let i = de; i <= ate; i++) {
     const u = colunas[colunas.length - 1];
     // do lado de uma alta sobra altura: ali um mais largo também cabe embaixo do outro
     const sobra = colunas.length > 1 && Math.max(...colunas.map((c) => c.h)) > u.h * 1.6 ? MAIS_LARGO : 1.08;
-    const embaixo = u && formas[i].find((b) => u.h + VP + b.h <= h && b.w <= u.w * sobra && b.w >= u.w * 0.25 && w + Math.max(0, b.w - u.w) <= W);
+    const embaixo = u && formas[i].find((b) => u.h + vaos.p + b.h <= h && b.w <= u.w * sobra && b.w >= u.w * 0.25 && w + Math.max(0, b.w - u.w) <= W);
     if (embaixo) {
       w += Math.max(0, embaixo.w - u.w);
-      [u.w, u.h] = [Math.max(u.w, embaixo.w), u.h + VP + embaixo.h];
+      [u.w, u.h] = [Math.max(u.w, embaixo.w), u.h + vaos.p + embaixo.h];
       u.xs.push({ i, b: embaixo });
     } else {
       let b: Medido | null = null;
       for (const f of formas[i]) if (f.h <= h && (!b || f.w < b.w)) b = f;
       if (!b) return null;
-      w += b.w + (colunas.length ? VX : 0);
+      w += b.w + (colunas.length ? vaos.x : 0);
       colunas.push({ w: b.w, h: b.h, xs: [{ i, b }] });
     }
     if (w > W) return null;
@@ -160,10 +164,10 @@ function fileira(formas: Medido[][], de: number, ate: number, h: number, W: numb
 }
 
 /** As fileiras mais baixas que cabem na largura `W`, na ordem dada. */
-function empilhar(formas: Medido[][], W: number, porFileira: number): { fs: Fileira[]; h: number } | null {
+function empilhar(formas: Medido[][], W: number, porFileira: number, vaos: Vaos): { fs: Fileira[]; h: number } | null {
   const n = formas.length;
   const estreito = formas.map((xs) => Math.min(...xs.map((b) => b.w)));
-  const melhor: ({ h: number; f: Fileira | null; de: number } | null)[] = [{ h: -VY, f: null, de: 0 }];
+  const melhor: ({ h: number; f: Fileira | null; de: number } | null)[] = [{ h: -vaos.y, f: null, de: 0 }];
   for (let j = 1; j <= n; j++) {
     melhor[j] = null;
     const alturas = new Set<number>();
@@ -173,10 +177,10 @@ function empilhar(formas: Medido[][], W: number, porFileira: number): { fs: File
       const antes = melhor[i - 1];
       if (!antes) continue;
       for (const h of [...alturas].sort((a, b) => a - b)) {
-        if (melhor[j] && antes.h + VY + h >= melhor[j]!.h) break;
-        const f = fileira(formas, i - 1, j - 1, h, W);
+        if (melhor[j] && antes.h + vaos.y + h >= melhor[j]!.h) break;
+        const f = fileira(formas, i - 1, j - 1, h, W, vaos);
         if (!f) continue;
-        melhor[j] = { h: antes.h + VY + f.h, f, de: i - 1 };
+        melhor[j] = { h: antes.h + vaos.y + f.h, f, de: i - 1 };
         break;
       }
     }
@@ -209,11 +213,12 @@ const MAIOR = 1.75;
 /** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. */
 export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: 'melhor' | 'altas' | 'na ordem' | 'dada' = 'melhor', crescer = false): Planta {
   if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0 };
+  const vaos = VAOS[vista.estreita ? 'telefone' : 'pc'];
   const porFileira = vista.emPe ? 1 : 9;
   const legivel = LEGIVEL[vista.estreita ? 'telefone' : 'pc'];
   const tentar = (formas: Medido[][]) => {
     const cabe = (z: number) => {
-      const r = empilhar(formas, vista.w / z - folga.lados, porFileira);
+      const r = empilhar(formas, vista.w / z - folga.lados, porFileira, vaos);
       return r && r.h <= vista.h / z - folga.alto ? r : null;
     };
     let [ruim, bom] = [folga.maximo, 0.005];
@@ -283,13 +288,13 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
         // a principal cresce primeiro, e as outras não passam dela
         const limite = i === porUso[0] ? FOLGADA : Math.min(FOLGADA, 1.02 * zoom * escalas1[porUso[0]] * medidas[porUso[0]][formaDe.get(porUso[0])!].k * medidas[porUso[0]][formaDe.get(porUso[0])!].letra);
         const r = nova > MAIOR || zoom * b.k * b.letra * nova > limite ? null
-          : empilhar(ordem.map((j) => [medidas[j][formaDe.get(j)!]].map((m) => ({ ...m, w: m.w * tenta[j], h: m.h * tenta[j], k: m.k * tenta[j] }))), vista.w / zoom - folga.lados, porFileira);
+          : empilhar(ordem.map((j) => [medidas[j][formaDe.get(j)!]].map((m) => ({ ...m, w: m.w * tenta[j], h: m.h * tenta[j], k: m.k * tenta[j] }))), vista.w / zoom - folga.lados, porFileira, vaos);
         if (r && r.h <= vista.h / zoom - folga.alto) [escalas1[i], fs, melhor.h] = [nova, r.fs, r.h];
         else parados.add(i);
       }
   }
   // o que sobra de altura vira espaço entre as fileiras
-  const vy = VY + Math.min(50, Math.max(0, vista.h / zoom - folga.alto - melhor.h) / (fs.length + 1));
+  const vy = vaos.y + Math.min(50, Math.max(0, vista.h / zoom - folga.alto - melhor.h) / (fs.length + 1));
   const lugares: Lugar[] = [];
   const W = Math.max(...fs.map((f) => f.w));
   const H = fs.reduce((s, f) => s + f.h + vy, -vy);
@@ -300,9 +305,9 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
       let cy = y + (f.h - c.h) / 2;
       for (const { i, b } of c.xs) {
         lugares.push({ i: ordem[i], forma: b.f, escala: escalas1[ordem[i]], x: x + c.w / 2, y: cy + b.h / 2 });
-        cy += b.h + VP;
+        cy += b.h + vaos.p;
       }
-      x += c.w + VX;
+      x += c.w + vaos.x;
     }
     y += f.h + vy;
   }
