@@ -13,6 +13,7 @@
 //   node web/testes/sugestoes.mjs --tempo           só o tempo de resposta em arquivos grandes
 //   node web/testes/sugestoes.mjs --json saida.json grava os números
 //   ... --pasta conformidade,benchmarks             outros programas (com --amostra)
+//   ... --metade a                                  só metade deles (a ou b): numa se ajusta, na outra se confere
 //   ... --fonte pasta --wasm arquivo                mede outra versão do editor, para comparar
 //
 // Precisa do web/dist (sh web/montar.sh).
@@ -88,6 +89,8 @@ function programas() {
   for (const c of pastas ? [] : arquivosEm(join(raiz, 'docs', 'livro')))
     if (c.endsWith('.md'))
       [...readFileSync(c, 'utf8').matchAll(/^```gandr\n([\s\S]*?)^```/gm)].forEach((m, k) => v.push([`${relative(raiz, c)}#${k + 1}`, m[1]]));
+  const metade = opcao('metade', '');
+  if (metade) v.splice(0, v.length, ...v.filter((_, i) => i % 2 === (metade === 'a' ? 0 : 1)));
   // só os que compilam sozinhos: o livro também mostra erro de propósito
   return v.map(([n, t]) => [n, t.replace(/\r\n/g, '\n')]).filter(([, t]) => !g.verificar(t).some((d) => d.severidade === 'erro'));
 }
@@ -179,7 +182,9 @@ function palavrasDe(texto) {
       if (PALAVRAS.has(chave(p)) && tipo !== 'membro' && !s?.novo) tipo = 'palavra-chave';
       // no corpo de uma classe, a lista com os modificadores (privado, estatico) pode abrir
       const deMembro = s?.novo && (s.tipo === 'property' || s.tipo === 'method' || s.tipo === 'enumMember');
-      v.push({ de: i, palavra: p, classe: deMembro ? 'nome de membro' : s?.novo ? 'nome novo' : 'uso', tipo, interpolado, depoisDoPonto });
+      // quem deu o nome: o programa ou a linguagem
+      const dono = s && !s.padrao && tipo !== 'palavra-chave' && tipo !== 'módulo' ? 'nomes do programa' : 'da linguagem';
+      v.push({ de: i, palavra: p, dono, classe: deMembro ? 'nome de membro' : s?.novo ? 'nome novo' : 'uso', tipo, interpolado, depoisDoPonto });
     }
     return i + p.length;
   }
@@ -315,6 +320,7 @@ async function medir() {
   for (const [s, v] of Object.entries(situacoes)) {
     const total = novoTotal();
     const porTipo = {};
+    const porDono = {};
     for (let k = 0; k < v.length; k++) {
       const p = v[k];
       const antes = s === 'com erro' ? comErro(p.texto.slice(0, p.de), k) : p.texto.slice(0, p.de);
@@ -322,11 +328,13 @@ async function medir() {
       const m = await digitar(antes, p.palavra, depois, p.depoisDoPonto);
       somar(total, p.palavra, m, p.depoisDoPonto);
       somar((porTipo[p.tipo] ??= novoTotal()), p.palavra, m, p.depoisDoPonto);
+      somar((porDono[p.dono] ??= novoTotal()), p.palavra, m, p.depoisDoPonto);
+      if (p.dono === 'nomes do programa') somar((porDono[`  ${p.tipo} do programa`] ??= novoTotal()), p.palavra, m, p.depoisDoPonto);
       piores.push({ s, p, m });
     }
-    res[s] = { total, porTipo };
+    res[s] = { total, porTipo, porDono };
     console.log(linhaDe(s, total));
-    for (const [t, x] of Object.entries(porTipo).sort((a, b) => b[1].n - a[1].n)) console.log(linhaDe('  ' + t, x));
+    for (const [t, x] of [...Object.entries(porDono).sort((a, b) => b[1].n - a[1].n), ...Object.entries(porTipo).sort((a, b) => b[1].n - a[1].n)]) console.log(linhaDe('  ' + t, x));
   }
   // onde a lista não pode abrir
   const toa = {};
@@ -429,6 +437,14 @@ const SITUACOES = [
   ['variável do laço dentro dele', 'var total = 0;\nvar notas = [1, 2];\npara cada nota em notas {\n    total = total + n‸\n}', 'nota'],
   ['declaração múltipla', 'var linhas, colunas = 3, 4;\nescreva(linhas * c‸)', 'colunas'],
   ['a variável não aparece no próprio valor', 'var total = tot‸', null],
+  // o nome que a frase pede
+  ['o atributo recebe o parâmetro de mesmo nome', 'classe A {\n    numero: inteiro = 0;\n    nome: texto = "";\n    construtor(nome: texto, numero: inteiro) {\n        isto.numero = ‸\n    }\n}', 'numero'],
+  ['no construtor falta guardar o outro parâmetro', 'classe A {\n    nome: texto = "";\n    idade: inteiro = 0;\n    construtor(nome: texto, idade: inteiro) {\n        isto.nome = nome;\n        isto.‸\n    }\n}', 'idade'],
+  ['o argumento com o nome do parâmetro', 'funcao area(base: real, altura: real): real { retorna base * altura; }\nvar altura = 2.0;\nvar base = 3.0;\nescreva(area(base, ‸));', 'altura'],
+  ['a próxima da fila na mesma conta', 'var prova1 = 7.0;\nvar prova2 = 8.0;\nvar prova3 = 9.0;\nvar media = prova1 + ‸', 'prova2'],
+  ['o texto ao lado diz qual é', 'var total = 1;\nvar pares = 2;\nvar soma = 3;\nescreva("pares:", ‸);', 'pares'],
+  ['a condição pede o mesmo nome', 'var maior = 0;\nvar soma = 0;\nvar v = 5;\nse v > maior {\n    m‸\n}', 'maior'],
+  ['a variável que o laço vai somar', 'var soma = 0;\npara i de 1 ate 3 {\n    s‸\n}', 'soma'],
   ['interpolação', 'var nome = "Ana";\nescreva("oi ${n‸}");', 'nome'],
   ['variantes no caso', COR + 'escolha cor {\n    caso ‸\n}', 'Cor.Vermelho', ['Cor.Verde', 'Cor.Azul']],
   ['variante já usada não volta', COR + 'escolha cor {\n    caso Cor.Vermelho: escreva(1);\n    caso ‸\n}', 'Cor.Verde', ['Cor.Azul'], ['Cor.Vermelho']],
@@ -545,9 +561,9 @@ function lspItens(texto) {
 
 /** Em cada situação, o mínimo (em %) na amostra fixa. Subir quando a sugestão melhorar. */
 const LIMITES = {
-  completo: { primeira: [83, 93, 95], cinco: 97, ausente: 2, teclas: 59 },
-  cortado: { primeira: [82, 92, 95], cinco: 96, ausente: 3, teclas: 58 },
-  'com erro': { primeira: [81, 91, 94], cinco: 95, ausente: 4, teclas: 58 },
+  completo: { primeira: [85, 94, 96], cinco: 97, ausente: 2, teclas: 60, nomes: [34, 82] },
+  cortado: { primeira: [84, 93, 95], cinco: 96, ausente: 3, teclas: 59, nomes: [34, 81] },
+  'com erro': { primeira: [82, 92, 95], cinco: 95, ausente: 4, teclas: 58, nomes: [32, 80] },
 };
 
 function limites(res) {
@@ -557,6 +573,9 @@ function limites(res) {
   for (const [s, l] of Object.entries(LIMITES)) {
     const t = res[s].total;
     l.primeira.forEach((x, k) => p(t.um[k + 1], t.n) < x && falhou(`${s}: a palavra certa em primeiro com ${k + 1} letra(s) em ${pct(t.um[k + 1], t.n).trim()}%, e o mínimo é ${x}%`));
+    // os nomes que o próprio programa criou, sem nada digitado e com uma letra
+    const d = res[s].porDono['nomes do programa'];
+    l.nomes.forEach((x, k) => p(d.um[k], d.n) < x && falhou(`${s}: o nome do programa em primeiro com ${k} letra(s) em ${pct(d.um[k], d.n).trim()}%, e o mínimo é ${x}%`));
     if (p(t.cinco[1], t.n) < l.cinco) falhou(`${s}: entre as cinco com 1 letra em ${pct(t.cinco[1], t.n).trim()}%, e o mínimo é ${l.cinco}%`);
     if (p(t.falta[1], t.n) > l.ausente) falhou(`${s}: ausente em ${pct(t.falta[1], t.n).trim()}%, e o máximo é ${l.ausente}%`);
     if (p(t.letras - t.teclas, t.letras) < l.teclas) falhou(`${s}: teclas economizadas em ${pct(t.letras - t.teclas, t.letras).trim()}%, e o mínimo é ${l.teclas}%`);
