@@ -355,3 +355,57 @@ escreva(tres(4));
     assert!(dentro.count() > 0);
     viagem_fechar();
 }
+
+#[test]
+fn o_corpo_comprido_vem_inteiro_e_a_que_so_esta_rodando_traz_o_que_lembra() {
+    let codigo = "funcao liga(p: funcao(inteiro): inteiro, q: funcao(inteiro): inteiro): funcao(inteiro): inteiro {
+    retorna (x: inteiro) => q(p(x));
+}
+var bloco = funcao(a: inteiro, b: inteiro): inteiro { var maior = maximo(a, b); retorna maior * 2; };
+var tira = (z: inteiro) => z - 1;
+escreva(bloco(2, 5), liga(tira, tira)(8));
+";
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(0, numero(&r, "total"));
+    let ps = lista(&j, "passos");
+    let funcoes: Vec<String> = ps
+        .iter()
+        .filter_map(|p| p.obter("funcoes").map(Json::escrever))
+        .collect();
+    let tem = |t: &str| funcoes.iter().any(|c| c.contains(t));
+    assert!(
+        tem("(a, b) => { var maior = maximo(a, b); retorna maior * 2; }"),
+        "{funcoes:?}"
+    );
+    // `liga(tira, tira)(8)`: nenhuma variável a guarda, e `p` e `q` aparecem assim mesmo
+    assert!(tem("\"p\"") && tem("\"q\""), "{funcoes:?}");
+    viagem_fechar();
+}
+
+#[test]
+fn o_que_o_ou_pulou_no_meio_da_condicao_nao_e_o_resto_dela() {
+    let v = contas_de(
+        "classe Fila { topo: inteiro = 2; cheia(): logico { retorna isto.topo == 5; } }
+var t = [4, 8];
+var k = 0;
+se (k == 0 ou t[1] > 3) e t[k] < 6 { escreva(1); }
+se k == 0 ou t[1] > 3 { escreva(2); }
+var f = novo Fila();
+se f.topo > k { escreva(f.cheia()); }
+",
+    );
+    let da = |l: usize| {
+        let c = v.iter().find(|c| numero(c, "linha") == l);
+        c.unwrap_or_else(|| panic!("a linha {l}"))
+    };
+    assert_eq!(perguntas(da(4)), ["k=0 == 0=0 sim", "e t[k]=4 < 6=6 sim"]);
+    assert_eq!(da(4).obter("pulou"), None);
+    assert_eq!(da(5).obter("pulou").and_then(Json::logico), Some(true));
+    // das comparações, quais usaram o que está guardado numa estrutura
+    let dados = |l: usize, tipo: &str| da(l).obter("dosDados").map(|d| numero(d, tipo));
+    assert_eq!(dados(4, "vetor"), Some(1));
+    assert_eq!(dados(5, "vetor"), None);
+    assert_eq!(dados(7, "objeto"), Some(1));
+    // `isto.topo` dentro da própria classe é só um contador
+    assert_eq!(dados(1, "objeto"), None);
+}

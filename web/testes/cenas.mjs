@@ -234,7 +234,7 @@ para _ em 0..2 { fio.prender("d"); }
   const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, '', 0, 7);
   const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
   const frases = m.acontecimentos(trecho).map((e) => e.frase.join('').trim());
-  confere(frases.includes('e_.antes agora aponta para b.') && frases.includes('depois de b agora aponta para c.') && frases.includes('rabo agora aponta para c.'), 'fio: cada linha diz o campo que mudou', frases.slice(0, 40));
+  confere(frases.includes('e_.antes agora aponta para Elo "b".') && frases.includes('depois de b agora aponta para Elo "c".') && frases.includes('rabo agora aponta para Elo "c".'), 'fio: cada linha diz o campo que mudou', frases.slice(0, 40));
   confere(frases.includes('Guarda em guarda_ Vaga(1, 9) da posição 0.') && frases.includes('vagas[0] agora guarda Vaga(1, 9).'), 'vagas: a frase diz qual objeto foi para a casa', frases.filter((f) => /vaga/i.test(f)));
   const falsas = frases.filter((f) => /trocaram|trocam de|desfez|mesmo grupo|raiz da árvore|^_ |entrou no (começo|fim)|continuou|continua/.test(f));
   confere(!falsas.length, 'fio: nenhuma frase sobre o desenho', falsas);
@@ -389,6 +389,95 @@ var perto = 2.0 / 3.0;
   };
   const tem = (frases, f, como = f) => confere(frases.some((x) => x.includes(f)), `frases: ${como}`, frases);
   const nao = (frases, re, como) => confere(!frases.some((x) => re.test(x)), `frases: ${como}`, frases.filter((x) => re.test(x)));
+  {
+    // cada chamada diz em que objeto roda, a classe abstrata tem o nome dela, e o que a função escreve vem antes de ela voltar
+    const { frases, evs } = await contar(`classe abstrata Peca {
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+    monta() { isto.encaixa(); }
+    abstrato encaixa();
+    abstrato quanto(): inteiro;
+}
+classe Parafuso herda Peca {
+    g: inteiro;
+    construtor(nome: texto, g: inteiro) { super.construtor(nome); isto.g = g; }
+    encaixa() { escreva("gira", isto.nome); }
+    quanto(): inteiro { retorna isto.g; }
+}
+classe Kit herda Peca {
+    partes: Peca[] = [];
+    construtor(nome: texto) { super.construtor(nome); }
+    poe(x: Peca): Kit { isto.partes.adicionar(x); retorna isto; }
+    encaixa() { escreva("abre", isto.nome); }
+    quanto(): inteiro {
+        var t = 0;
+        para cada x em isto.partes { t += x.quanto(); }
+        retorna t;
+    }
+}
+var caixa = novo Kit("caixa");
+caixa.poe(novo Parafuso("fino", 2)).poe(novo Parafuso("grosso", 5));
+caixa.monta();
+escreva(caixa.quanto());
+`);
+    nao(frases, /abstrata|construtor/, 'nem a palavra abstrata nem o construtor aparecem como quem chama');
+    tem(frases, 'O programa chama caixa.poe("grosso").');
+    tem(frases, 'caixa.monta() chama Kit.encaixa().');
+    tem(frases, 'Kit "caixa".quanto() chama Parafuso "grosso".quanto(). Quando terminar, volta para Kit "caixa".quanto().');
+    const [escreveu, voltou] = [/escreve: abre caixa/, /^Kit\.encaixa\(\) terminou/].map((re) => frases.findIndex((f) => re.test(f)));
+    confere(escreveu >= 0 && escreveu < voltou, 'frases: o que a função escreve vem antes de ela terminar', frases);
+    confere(!evs.some((e) => e.para.andares.some((a) => /^devolve/.test(a.texto) && /monta/.test(a.titulo))), 'frases: uma chamada sozinha na linha não devolve nada', evs.flatMap((e) => e.para.andares.map((a) => a.texto)));
+  }
+  {
+    // listas e nós pelo valor, a variável de dentro com o nome de uma de fora, e o outro nome de um objeto sem texto
+    const { frases } = await contar(`classe Vao { valor: inteiro; seg: Vao? = nulo; construtor(valor: inteiro) { isto.valor = valor; } }
+classe Rolo { peso: texto = ""; dentro: inteiro[] = []; }
+funcao soma(v: Vao?): inteiro { se v == nulo { retorna 0; } retorna v!.valor + soma(v!.seg); }
+funcao outra(): Vao { var v = novo Vao(8); retorna v; }
+var v = novo Vao(6);
+v.seg = novo Vao(3);
+escreva(soma(v));
+var u = outra();
+var vazio = novo Rolo();
+var copia = vazio;
+var roda: inteiro[][] = [[], []];
+`);
+    tem(frases, 'O programa chama soma(6 → 3).');
+    tem(frases, 'soma(6 → 3) chama soma(Vao 3).');
+    nao(frases, /v apontava para/, 'a variável de dentro da função não é a de fora');
+    tem(frases, 'roda é um vetor com 2 vetores vazios.');
+  }
+  {
+    // o lado escolhido do `se ... senao` com o vão, a função guardada pelo corpo, e a que a função pronta chama
+    const { evs, frases, trecho } = await contar(`funcao tracos(n: inteiro): texto {
+    retorna se n < 3 { texto(n) } senao { tracos(n / 3) + texto(n % 3) };
+}
+funcao pares(v: inteiro[]): inteiro[] { retorna v.filtrar(x => x % 2 == 0); }
+var regra = funcao(a: inteiro, b: inteiro): inteiro { var d = a - b; retorna d * d; };
+escreva(tracos(5));
+escreva(pares([1, 4]).mapear(x => x + 1), regra(2, 5));
+escreva("(".tamanho() + tracos(1).tamanho());
+`);
+    const textos = evs.flatMap((e) => e.para.andares.map((a) => a.texto));
+    confere(textos.includes('\u25a2 + "2"'), 'frases: quem espera mostra o lado escolhido, com o vão', [...new Set(textos)]);
+    nao(frases, /O programa principal recebe o resultado [45]\b/, 'o item de mapear vai para o mapear');
+    const curtos = trecho.passos.flatMap((p) => Object.values(p.montao).map((c) => c.curto).filter(Boolean));
+    confere(curtos.some((c) => c === '(a, b) => { var d = a - b; retorna d * d; }'), 'frases: a função guardada mostra o corpo inteiro', [...new Set(curtos)]);
+  }
+  {
+    // `escolha` com dados diz o valor, e o número enorme não perde o expoente
+    const { frases } = await contar(`enumeracao Sinal { Pisca(vezes: inteiro), Apaga }
+var s = Sinal.Pisca(3);
+escolha s {
+    caso Pisca(n): escreva(n);
+    caso Apaga: escreva("nada");
+}
+var grande = 1234.5678;
+para _ em 0..4 { grande *= grande; }
+`);
+    tem(frases, 's é Pisca(3).');
+    confere(frases.some((f) => /dá \d(\.\d{1,4})?e\d+\./.test(f)) && !frases.some((f) => /\d\.\d{5,}e/.test(f)), 'frases: o número enorme arredonda a parte da frente', frases);
+  }
   {
     const { frases } = await contar(`para lata de 5 ate 3 passo -1 { escreva(lata); }
 para fora em 0..2 { para dentro em 0..2 { escreva(fora, dentro); } }
