@@ -649,3 +649,69 @@ enquanto i < 6 {
         antes = agora.min(7);
     }
 }
+
+/// Os passos de um programa pequeno, como a cena os recebe.
+fn passos(codigo: &str) -> Vec<Json> {
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let compilou = r.obter("compilou").and_then(Json::logico);
+    assert_eq!(compilou, Some(true), "{}", r.escrever());
+    lista(&viagem_cenas(0, 1000), "passos").to_vec()
+}
+
+fn na_linha(ps: &[Json], linha: i64) -> Vec<&Json> {
+    let dela = |p: &&Json| p.obter("linha").and_then(Json::inteiro) == Some(linha);
+    ps.iter().filter(dela).collect()
+}
+
+#[test]
+fn gerador_que_so_o_laco_segura_aparece_parado() {
+    let ps = passos(
+        "funcao degraus(topo: inteiro): Iteravel<inteiro> {
+    var pe = 1;
+    enquanto pe <= topo {
+        produzir pe;
+        pe += 2;
+    }
+}
+var alto = 0;
+para cada d em degraus(3) {
+    alto += d;
+}
+escreva(alto);
+",
+    );
+    let corpo = na_linha(&ps, 10);
+    assert_eq!(corpo.len(), 2);
+    for p in corpo {
+        let montao = p.obter("montao").unwrap().escrever();
+        assert!(montao.contains("degraus()"), "{montao}");
+        assert!(montao.contains("\"pe\""), "{montao}");
+    }
+    // depois do laço ele já entregou tudo
+    let fim = na_linha(&ps, 12)[0].obter("montao").unwrap().escrever();
+    assert!(!fim.contains("degraus()"), "{fim}");
+}
+
+#[test]
+fn objeto_ja_calculado_espera_a_outra_chamada_no_montao() {
+    let ps = passos(
+        "classe Peso {
+    kg: inteiro;
+    construtor(kg: inteiro) { isto.kg = kg; }
+}
+funcao faz(n: inteiro): Peso {
+    var p = novo Peso(n);
+    retorna p;
+}
+funcao soma(a: Peso, b: Peso): inteiro { retorna a.kg + b.kg; }
+escreva(soma(faz(41), faz(52)));
+",
+    );
+    // na segunda chamada, o primeiro Peso só existe na conta que espera
+    let segunda = na_linha(&ps, 7);
+    let montao = segunda[1].obter("montao").unwrap().escrever();
+    assert!(
+        montao.contains("\"41\"") && montao.contains("\"52\""),
+        "{montao}"
+    );
+}

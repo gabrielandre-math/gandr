@@ -2001,6 +2001,120 @@ escreva(tronco.n);
   confere(nos.length && nos.every(([, cor]) => cor), `cor do nó (${onde}): a tinta da enumeração pinta o nó em todos os passos`, nos.filter(([, cor]) => !cor).slice(0, 3));
 }
 
+// a lista que o laço percorre continua à vista enquanto roda a função chamada dentro dele
+for (const { onde, cenas } of await cenasDe(`funcao dobro(n: inteiro): inteiro {
+    var r = n + n;
+    retorna r;
+}
+var soma = 0;
+para cada peso em [4, 9, 6] { soma += dobro(peso); }
+escreva(soma);
+`)) {
+  const dentro = cenas.filter((c) => c.ev.para.passo.quadros.length > 1);
+  const some = dentro.filter((c) => ['4', '9', '6'].some((t) => ![...c.atores].some(([k, a]) => /^(casa|peca):/.test(k) && a.texto === t)));
+  confere(dentro.length > 3 && !some.length, `lista do laço (${onde}): não some durante a chamada`, some.length);
+}
+
+// o gerador que só o laço segura: parado, ele é um cartão com o que guarda
+for (const { onde, cenas } of await cenasDe(`funcao degraus(topo: inteiro): Iteravel<inteiro> {
+    var pe = 1;
+    enquanto pe <= topo { produzir pe; pe += 2; }
+}
+var alto = 0;
+para cada d em degraus(5) { alto += d; }
+escreva(alto);
+`)) {
+  const fora = cenas.filter((c) => c.ev.para.passo.quadros.length < 2 && c.ev.para.passo.daLinha?.includes('alto') && c.ev.para.passo.daLinha.includes('d'));
+  confere(fora.length && fora.every((c) => [...c.atores].some(([k, a]) => k.startsWith('classe:') && a.texto === 'degraus()')), `gerador parado (${onde}): o cartão dele fica à vista`, fora.length);
+}
+
+// um dicionário que ora parece um grafo, ora não, tem um desenho só
+for (const { onde, cenas } of await cenasDe(`var falta: dicionario<texto, conjunto<texto>> = { "bolo": #{"massa"}, "massa": #{"ovo"}, "ovo": conjunto([]) };
+enquanto nao falta.vazio() {
+    var livres = [k para cada (k, v) em falta se v.tamanho() == 0];
+    para cada k em livres { falta.remover(k); }
+    para cada v em falta.valores() { para cada k em livres { v.remover(k); } }
+}
+escreva("pronto");
+`)) {
+  const formas = new Map();
+  for (const c of cenas) for (const d of c.ev.para.passo.desenhos) if (d.nomes.includes('falta')) formas.set(d.forma, (formas.get(d.forma) ?? 0) + 1);
+  confere(formas.size === 1, `uma leitura só (${onde}): o dicionário não vai e volta entre pares e grafo`, [...formas]);
+}
+
+// uma árvore de muitos andares cresce para o lado na tela larga, com o primeiro filho em cima
+{
+  const { cenas } = (await cenasDe(`classe Galho { n: inteiro; esq: Galho? = nulo; dir: Galho? = nulo; construtor(n: inteiro) { isto.n = n; } }
+funcao planta(g: Galho?, n: inteiro): Galho {
+    se g == nulo { retorna novo Galho(n); }
+    se n < g!.n { g!.esq = planta(g!.esq, n); } senao { g!.dir = planta(g!.dir, n); }
+    retorna g!;
+}
+var pe: Galho? = nulo;
+var mudas = [50, 40, 60, 30, 25, 20, 15, 10];
+para cada n em mudas { pe = planta(pe, n); }
+escreva(pe!.n);
+`)).find((x) => x.onde === 'computador');
+  const [raiz, menor, maior, fundo] = ['50', '40', '60', '10'].map((t) => comTexto(cenas.at(-2), t));
+  confere(raiz.x < menor.x && Math.abs(menor.x - maior.x) < 1 && menor.y < maior.y && fundo.x > menor.x + 200, 'árvore funda no computador: a raiz à esquerda e os andares para o lado', [raiz.x, menor.x, maior.x, fundo.x]);
+}
+
+// a tabela escrita linha por linha fica na cena enquanto cresce
+for (const { onde, cenas } of await cenasDe(`para i de 1 ate 4 {
+    var linha = "";
+    para j de 1 ate 3 { linha += "{:>4}".formatar(i * j); }
+    escreva(linha);
+}
+`)) {
+  const c = cenas.find((x) => x.ev.para.saida.split('\n').length === 3 && !x.ev.para.fim);
+  const ls = c && [...c.atores].filter(([k]) => /^saida:\d+$/.test(k)).map(([, a]) => a.texto);
+  confere(ls?.join('|') === '   1   2   3|   2   4   6', `saída que cresce (${onde}): as linhas já escritas ficam à vista`, ls);
+  const noFim = [...cenas.at(-1).atores].filter(([k, a]) => k.startsWith('saida:') && a.texto === '   4   8  12').length;
+  confere(noFim === 1, `saída que cresce (${onde}): no fim ela aparece uma vez só`, noFim);
+}
+
+// o vetor em que a árvore de um heap mora não some no telefone
+{
+  const { cenas } = (await cenasDe(`funcao afunda(v: inteiro[], k: inteiro, n: inteiro) {
+    var i = k;
+    enquanto 2 * i + 1 < n {
+        var f = 2 * i + 1;
+        se f + 1 < n e v[f + 1] > v[f] { f += 1; }
+        se v[i] >= v[f] { sustar; }
+        v[i], v[f] = v[f], v[i];
+        i = f;
+    }
+}
+var fila = [12, 45, 7, 88, 31, 60, 23, 5];
+para k de 3 ate 0 passo -1 { afunda(fila, k, 8); }
+escreva(fila);
+`)).find((x) => x.onde === 'telefone');
+  const comArvore = cenas.filter((c) => c.ev.para.passo.desenhos.some((d) => d.cena));
+  const sem = comArvore.filter((c) => [...c.atores].filter(([k]) => /^(casa|peca):\d+:/.test(k)).length < 8);
+  confere(comArvore.length && !sem.length, 'heap no telefone: o vetor fica junto da árvore', [comArvore.length, sem.length]);
+}
+
+// as duas metades de uma recursão ficam cada uma no lugar dela, em todas as chamadas
+for (const { onde, cenas } of await cenasDe(`funcao junta(xs: inteiro[]): inteiro[] {
+    se xs.tamanho() < 2 { retorna xs; }
+    var m = xs.tamanho() / 2;
+    var a = junta(xs.fatiar(0, m));
+    var b = junta(xs.fatiar(m, xs.tamanho()));
+    var r: inteiro[] = [];
+    enquanto nao a.vazio() e nao b.vazio() {
+        se a[0] <= b[0] { r.adicionar(a.remover(0)); } senao { r.adicionar(b.remover(0)); }
+    }
+    retorna r + a + b;
+}
+escreva(junta([31, 8, 54, 12]));
+`)) {
+  const lados = cenas.flatMap((c) => {
+    const [a, b] = ['a', 'b'].map((n) => c.ev.para.passo.desenhos.find((d) => !d.espera && d.nomes.length === 1 && d.nomes[0] === n)).map((d) => d && c.atores.get(`bloco:${d.id}`));
+    return a && b ? [`${Math.sign(Math.round(a.x - b.x))} ${Math.sign(Math.round(a.y - b.y))}`] : [];
+  });
+  confere(lados.length > 10 && new Set(lados).size === 1, `metades (${onde}): cada uma no lugar dela em todas as chamadas`, [...new Set(lados)]);
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
