@@ -10,7 +10,7 @@ import { emCasa } from './nome';
 import { emEscala } from './planta';
 import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, variaveisEmEspera } from './medidas';
-import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
+import { recursaoEm, ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 
 export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
 export interface Ator {
@@ -897,7 +897,7 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     for (const d of p.desenhos) estruturas.set(d.id, d);
     objetos ||= soltosDe(p).length > 0;
     fundo = Math.max(fundo, p.quadros.length);
-    recursao ||= p.quadros.some((q, i) => i > 1 && q.funcao === p.quadros[i - 1].funcao);
+    recursao ||= recursaoEm(p);
   }
   // um texto lido letra por letra também é uma estrutura: ele aparece aberto em casas
   const comLetras = passos.some((p) => p.letras?.length);
