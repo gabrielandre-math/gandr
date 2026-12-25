@@ -1,0 +1,62 @@
+classe TreeNode {
+    key: inteiro;
+    h: inteiro = 1;
+    l: TreeNode? = nulo;
+    r: TreeNode? = nulo;
+    construtor(key: inteiro) { isto.key = key; }
+}
+
+funcao h(t: TreeNode?): inteiro { retorna t?.h ?? 0; }
+funcao fix(t: TreeNode) { t.h = 1 + maximo(h(t.l), h(t.r)); }
+
+funcao rotR(t: TreeNode): TreeNode {
+    var up = t.l!;
+    t.l = up.r;
+    up.r = t;
+    fix(t);
+    fix(up);
+    escreva("  gira", t.key, "para a direita");
+    retorna up;
+}
+
+funcao rotL(t: TreeNode): TreeNode {
+    var up = t.r!;
+    t.r = up.l;
+    up.l = t;
+    fix(t);
+    fix(up);
+    escreva("  gira", t.key, "para a esquerda");
+    retorna up;
+}
+
+funcao add(t: TreeNode?, key: inteiro): TreeNode {
+    se var n = t {
+        se key < n.key { n.l = add(n.l, key); } senao { n.r = add(n.r, key); }
+        fix(n);
+        var balance = h(n.l) - h(n.r);
+        se balance > 1 {
+            var left = n.l!;
+            se h(left.r) > h(left.l) { n.l = rotL(left); }
+            retorna rotR(n);
+        }
+        se balance < -1 {
+            var right = n.r!;
+            se h(right.l) > h(right.r) { n.r = rotR(right); }
+            retorna rotL(n);
+        }
+        retorna n;
+    }
+    retorna novo TreeNode(key);
+}
+
+funcao pre(t: TreeNode?): texto {
+    se var n = t { retorna texto(n.key) + " " + pre(n.l) + pre(n.r); }
+    retorna "";
+}
+
+var tree: TreeNode? = nulo;
+para cada key em [10, 20, 30, 5, 7, 25, 28] {
+    escreva("entra", key);
+    tree = add(tree, key);
+}
+escreva(pre(tree), "altura", h(tree));

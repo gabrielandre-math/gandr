@@ -1,0 +1,49 @@
+// sem classe: dado[i] e prox[i]; -1 e o fim. Os livres formam outra lista.
+var dado = vetor(7, "");
+var prox = [1, 2, 3, 4, 5, 6, -1];
+var livre = 0;
+var inicio = -1;
+
+funcao poeEmOrdem(nome: texto) {
+    var novoLugar = livre;
+    livre = prox[livre];
+    dado[novoLugar] = nome;
+    var ant = -1;
+    var atual = inicio;
+    enquanto atual != -1 e dado[atual] < nome {
+        ant = atual;
+        atual = prox[atual];
+    }
+    prox[novoLugar] = atual;
+    se ant == -1 { inicio = novoLugar; } senao { prox[ant] = novoLugar; }
+}
+
+funcao apaga(nome: texto) {
+    var ant = -1;
+    var atual = inicio;
+    enquanto atual != -1 e dado[atual] != nome {
+        ant = atual;
+        atual = prox[atual];
+    }
+    se atual == -1 { retorna; }
+    se ant == -1 { inicio = prox[atual]; } senao { prox[ant] = prox[atual]; }
+    dado[atual] = "";
+    prox[atual] = livre;
+    livre = atual;
+}
+
+funcao mostra() {
+    var i = inicio;
+    enquanto i != -1 {
+        escreva(dado[i], fim: " ");
+        i = prox[i];
+    }
+    escreva("| dado:", dado);
+}
+
+para cada nome em ["Otelo", "Bento", "Zulmira", "Helga"] { poeEmOrdem(nome); }
+mostra();
+apaga("Bento");
+apaga("Otelo");
+poeEmOrdem("Ciro");
+mostra();

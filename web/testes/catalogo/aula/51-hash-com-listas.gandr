@@ -1,0 +1,54 @@
+classe Ficha {
+    chave: texto;
+    telefone: inteiro;
+    seguinte: Ficha?;
+    construtor(chave: texto, telefone: inteiro, seguinte: Ficha?) {
+        isto.chave = chave;
+        isto.telefone = telefone;
+        isto.seguinte = seguinte;
+    }
+}
+
+const GAVETAS = 4;
+var arquivo: vetor<Ficha?> = [nulo para cada g em 0..GAVETAS];
+
+funcao gaveta(chave: texto): inteiro {
+    var soma = 0;
+    para cada c em chave { soma += c.codigo(); }
+    retorna soma % GAVETAS;
+}
+
+funcao procura(chave: texto): Ficha? {
+    var f = arquivo[gaveta(chave)];
+    enquanto var ficha = f {
+        se ficha.chave == chave { retorna ficha; }
+        f = ficha.seguinte;
+    }
+    retorna nulo;
+}
+
+funcao anota(chave: texto, telefone: inteiro) {
+    se var velha = procura(chave) {
+        velha.telefone = telefone;
+    } senao {
+        var g = gaveta(chave);
+        arquivo[g] = novo Ficha(chave, telefone, arquivo[g]);
+    }
+}
+
+anota("ana", 1111);
+anota("ivo", 2222);
+anota("nana", 3333);
+anota("naa", 4444);
+anota("rui", 5555);
+anota("ivo", 9999);
+para g em 0..GAVETAS {
+    var linha = texto(g) + ":";
+    var f = arquivo[g];
+    enquanto var x = f {
+        linha += " " + x.chave + "=" + texto(x.telefone);
+        f = x.seguinte;
+    }
+    escreva(linha);
+}
+escreva(procura("naa")?.telefone, procura("zeca")?.telefone);

@@ -1,0 +1,14 @@
+var saldos = [120.5, -33.0, 47.9, -80.25, 5.0, 210.0, -1.5, 64.0, 18.75];
+var saltos = [4, 2, 1];
+para cada h em saltos {
+    para (var inicio = h; inicio < saldos.tamanho(); inicio += 1) {
+        var x = saldos[inicio];
+        var vaga = inicio;
+        enquanto vaga >= h e saldos[vaga - h] > x {
+            saldos[vaga] = saldos[vaga - h];
+            vaga -= h;
+        }
+        saldos[vaga] = x;
+    }
+    escreva("salto", h, saldos);
+}

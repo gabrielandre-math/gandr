@@ -1,0 +1,22 @@
+funcao proximaLetra(frase: texto, i: inteiro, salto: inteiro): inteiro {
+    var p = i;
+    enquanto p >= 0 e p < tamanho(frase) e frase[p] == ` ` { p += salto; }
+    retorna p;
+}
+
+funcao espelhada(frase: texto): logico {
+    var esq = proximaLetra(frase, 0, 1);
+    var dir = proximaLetra(frase, tamanho(frase) - 1, -1);
+    enquanto esq < dir {
+        se frase[esq] != frase[dir] {
+            escreva("  difere:", frase[esq], frase[dir]);
+            retorna falso;
+        }
+        esq = proximaLetra(frase, esq + 1, 1);
+        dir = proximaLetra(frase, dir - 1, -1);
+    }
+    retorna verdadeiro;
+}
+
+escreva(espelhada("a base do teto desaba"));
+escreva(espelhada("arara azul"));

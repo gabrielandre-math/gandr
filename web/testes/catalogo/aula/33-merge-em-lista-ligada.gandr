@@ -1,0 +1,46 @@
+classe Elo {
+    peso: inteiro;
+    prox: Elo?;
+    construtor(peso: inteiro, prox: Elo?) {
+        isto.peso = peso;
+        isto.prox = prox;
+    }
+}
+
+funcao parte(inicio: Elo): Elo? {
+    var tartaruga = inicio;
+    var lebre = inicio.prox;
+    enquanto lebre != nulo e lebre.prox != nulo {
+        tartaruga = tartaruga.prox!;
+        lebre = lebre.prox!.prox;
+    }
+    var segunda = tartaruga.prox;
+    tartaruga.prox = nulo;
+    retorna segunda;
+}
+
+funcao costura(a: Elo?, b: Elo?): Elo? {
+    se a != nulo e b != nulo {
+        se a.peso <= b.peso {
+            a.prox = costura(a.prox, b);
+            retorna a;
+        }
+        b.prox = costura(a, b.prox);
+        retorna b;
+    }
+    retorna a ?? b;
+}
+
+funcao ordenaElos(inicio: Elo?): Elo? {
+    se inicio?.prox == nulo { retorna inicio; }
+    var outra = parte(inicio!);
+    retorna costura(ordenaElos(inicio), ordenaElos(outra));
+}
+
+var corrente = novo Elo(26, novo Elo(9, novo Elo(40, novo Elo(3, novo Elo(15, novo Elo(11, nulo))))));
+var anda = ordenaElos(corrente);
+enquanto anda != nulo {
+    escreva(anda.peso, fim: " ");
+    anda = anda.prox;
+}
+escreva();
