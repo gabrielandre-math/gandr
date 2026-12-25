@@ -1,0 +1,22 @@
+// Uma tabela larga: cada linha é uma banca, cada coluna é um dia.
+var dias = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
+var vendas = [
+    [12, 9, 14, 11, 20, 31, 25],
+    [7, 8, 6, 10, 15, 22, 19],
+    [18, 16, 13, 17, 21, 28, 30],
+    [5, 4, 9, 6, 12, 14, 11]
+];
+var totalDoDia = [0, 0, 0, 0, 0, 0, 0];
+var totalDaBanca: inteiro[] = [];
+para b em 0..4 {
+    var soma = 0;
+    para d em 0..7 {
+        soma += vendas[b][d];
+        totalDoDia[d] += vendas[b][d];
+    }
+    totalDaBanca.adicionar(soma);
+}
+var melhor = 0;
+para d em 1..7 { se totalDoDia[d] > totalDoDia[melhor] { melhor = d; } }
+escreva("bancas: ${totalDaBanca}");
+escreva("melhor dia: ${dias[melhor]} com ${totalDoDia[melhor]}");

@@ -1,0 +1,29 @@
+// Cada contato entra à esquerda ou à direita pela ordem do nome.
+classe Contato {
+    nome: texto;
+    ramal: inteiro;
+    antes: Contato?;
+    depois: Contato?;
+    construtor(nome: texto, ramal: inteiro) { isto.nome = nome; isto.ramal = ramal; isto.antes = nulo; isto.depois = nulo; }
+    guardar(outro: Contato) {
+        se outro.nome < isto.nome {
+            se isto.antes == nulo { isto.antes = outro; } senao { isto.antes!.guardar(outro); }
+        } senao {
+            se isto.depois == nulo { isto.depois = outro; } senao { isto.depois!.guardar(outro); }
+        }
+    }
+    listar(lista: texto[]) {
+        se isto.antes != nulo { isto.antes!.listar(lista); }
+        lista.adicionar("${isto.nome} ${isto.ramal}");
+        se isto.depois != nulo { isto.depois!.listar(lista); }
+    }
+}
+var agenda = novo Contato("Marta", 210);
+agenda.guardar(novo Contato("Dora", 118));
+agenda.guardar(novo Contato("Sergio", 305));
+agenda.guardar(novo Contato("Heitor", 122));
+agenda.guardar(novo Contato("Paula", 240));
+agenda.guardar(novo Contato("Beto", 101));
+var emOrdem: texto[] = [];
+agenda.listar(emOrdem);
+escreva(emOrdem);

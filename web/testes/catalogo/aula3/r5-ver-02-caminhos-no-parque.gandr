@@ -1,0 +1,31 @@
+// A fila guarda o caminho inteiro até cada lugar do parque.
+var trilhas = {
+    "portao": ["lago", "bosque"],
+    "lago": ["ponte", "bosque"],
+    "bosque": ["mirante"],
+    "ponte": ["mirante", "gruta"],
+    "mirante": ["gruta", "cachoeira"],
+    "gruta": ["cachoeira"],
+    "cachoeira": ["portao"]
+};
+var fila = [["portao"]];
+var vistos = conjunto(["portao"]);
+var melhor: texto[] = [];
+enquanto tamanho(fila) > 0 e tamanho(melhor) == 0 {
+    var caminho = fila.remover(0);
+    var onde = caminho[tamanho(caminho) - 1];
+    para cada lugar em trilhas[onde] {
+        se lugar == "cachoeira" {
+            melhor = caminho.copiar();
+            melhor.adicionar(lugar);
+            sustar;
+        }
+        se nao vistos.contem(lugar) {
+            vistos.adicionar(lugar);
+            var maior = caminho.copiar();
+            maior.adicionar(lugar);
+            fila.adicionar(maior);
+        }
+    }
+}
+escreva(melhor.juntar(" > "));

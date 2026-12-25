@@ -1,0 +1,28 @@
+// Os tempos das duas turmas já vêm em ordem. A classificação geral junta os dois.
+classe Corredor {
+    nome: texto;
+    segundos: inteiro;
+    construtor(nome: texto, segundos: inteiro) { isto.nome = nome; isto.segundos = segundos; }
+}
+funcao geral(manha: Corredor[], noite: Corredor[]): Corredor[] {
+    var ordem: Corredor[] = [];
+    var m = 0;
+    var n = 0;
+    enquanto m < tamanho(manha) ou n < tamanho(noite) {
+        se n == tamanho(noite) ou (m < tamanho(manha) e manha[m].segundos <= noite[n].segundos) {
+            ordem.adicionar(manha[m]);
+            m++;
+        } senao {
+            ordem.adicionar(noite[n]);
+            n++;
+        }
+    }
+    retorna ordem;
+}
+var turmaA = [novo Corredor("Ivo", 61), novo Corredor("Bia", 66), novo Corredor("Rui", 74)];
+var turmaB = [novo Corredor("Lia", 58), novo Corredor("Teo", 70)];
+var lugar = 1;
+para cada c em geral(turmaA, turmaB) {
+    escreva("${lugar}. ${c.nome} ${c.segundos} s");
+    lugar++;
+}

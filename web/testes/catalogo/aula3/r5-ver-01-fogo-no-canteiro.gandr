@@ -1,0 +1,30 @@
+// O fogo passa de um canteiro para os vizinhos a cada minuto. `agora` e `depois` se revezam.
+var agora = [
+    [`.`, `f`, `f`, `.`, `f`],
+    [`f`, `f`, `.`, `f`, `f`],
+    [`.`, `*`, `f`, `f`, `.`],
+    [`f`, `f`, `.`, `f`, `f`]
+];
+var minuto = 0;
+var ainda = verdadeiro;
+enquanto ainda {
+    ainda = falso;
+    var depois: caractere[][] = [];
+    para l em 0..4 {
+        var linha: caractere[] = [];
+        para c em 0..5 {
+            var canteiro = agora[l][c];
+            se canteiro == `*` { canteiro = `x`; }
+            senao se canteiro == `f` {
+                var perto = (l > 0 e agora[l - 1][c] == `*`) ou (l < 3 e agora[l + 1][c] == `*`) ou (c > 0 e agora[l][c - 1] == `*`) ou (c < 4 e agora[l][c + 1] == `*`);
+                se perto { canteiro = `*`; ainda = verdadeiro; }
+            }
+            linha.adicionar(canteiro);
+        }
+        depois.adicionar(linha);
+    }
+    agora = depois;
+    minuto++;
+}
+para cada linha em agora { escreva(linha.juntar(" ")); }
+escreva("minutos: ${minuto}");
