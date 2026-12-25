@@ -55,6 +55,11 @@ export function anotarForaDeUso(passos: Passo[]) {
     };
     const refs = (vs: typeof comObjeto) => vs.flatMap((v) => (ehRef(v.valor) ? [v.valor.ref] : []));
     const vivos = chegar([...refs(p.globais.filter((v) => !mortas.includes(v))), ...p.quadros.flatMap((q) => refs(q.variaveis))]);
+    // o laço chegou ao fim e ninguém segura mais nada: a corrente continua como estava
+    if (!vivos.size) {
+      if (guardado) p.sairam = guardado;
+      return;
+    }
     const sos = [...chegar(refs(mortas))].filter((id) => !vivos.has(id));
     for (const id of [...fora]) if (!sos.includes(id)) fora.delete(id);
     for (let mudou = true; mudou; ) {
@@ -333,7 +338,7 @@ export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh
           const base = { x: bx + bw / 2, y: by + bh / 2, w: bw, h: bh };
           if (p.tipo === 'moldura') m.set(chave, novo({ forma: 'moldura', ...base, abre: p.abertura === 'cima' ? 'cima' : p.abertura === 'lados' ? 'lados' : '', apagado: 0.2, camada: -2 }));
           else if (p.papel === 'etiqueta') m.set(chave, novo({ forma: 'texto', x: base.x, y: base.y, texto: p.texto || '', tam: 20, mono: false, apagado: 0.35, camada: 1, tapa: 1 }));
-          else if (p.papel === 'ponteiro') m.set(chave, novo({ ...base, esp: 18, texto: '•', tam: 30, apagado: 0.2 }));
+          else if (p.papel === 'ponteiro') m.set(chave, novo({ ...base, esp: 18, texto: '•', tam: 30, apagado: 0.2, ...longe(p.chave) }));
           else {
             const livre = p.papel === 'livre';
             m.set(chave, novo({ ...base, esp: livre ? 0 : 28, oco: livre ? 1 : 0, apagado: livre ? 0.3 : 0, r: 6, texto: p.texto || '', tam: letraDaPeca(p), entra, sai, ...noCaminho(p), ...noGrafo(g, d, p.chave), ...longe(p.chave) }));
