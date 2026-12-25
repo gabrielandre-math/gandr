@@ -3,7 +3,7 @@
 // passo de fora.
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
-import { comRegua } from './regua';
+import { comRegua, porCima } from './regua';
 import { prepararCasas } from './casas';
 import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
@@ -483,6 +483,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       comRegua(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
+      porCima(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
       semSobras(todos);

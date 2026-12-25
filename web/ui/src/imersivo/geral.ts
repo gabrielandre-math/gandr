@@ -446,7 +446,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         comDesenho.set(d.id, [n + 1, k + (ids.has(d.id + 1e9) ? 1 : 0)]);
       }
     }
-    const repetem = [...comDesenho].filter(([, [n, k]]) => k > n * 0.8).map(([id]) => id);
+    const repetem = [...comDesenho].filter(([, [n, k]]) => k > n * 0.6).map(([id]) => id);
     const comTudo = repetem.length ? media(melhor!) : 1;
     if (comTudo < (estreita ? 0.42 : 0.5)) {
       for (const id of repetem) noDesenho.add(id);
@@ -454,7 +454,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const e = escolher(estreita ? 0.38 : 0.42, 0.32, noDesenho);
       // um vetor curto ainda ensina onde cada nó mora: ele só sai quando a cena ganha com isso
       const curto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.includes(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12));
-      if (media(e) > comTudo * (curto ? 1.1 : 1.04)) {
+      if (media(e) > comTudo * (curto ? 1.1 : 1)) {
         melhor = e;
         for (const id of repetem) fora.add(id);
       } else {

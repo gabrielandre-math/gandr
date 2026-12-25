@@ -59,6 +59,8 @@ export interface Pilha {
   linhas: number;
   titulo: number;
   texto: number;
+  /** As funções que devolvem um valor. As outras só esperam e terminam. */
+  devolvem: Set<string>;
 }
 const pilhas = new WeakMap<Passo, Pilha>();
 const [LINHA_DA_PILHA, NA_PILHA] = [54, 6];
@@ -68,7 +70,8 @@ export function pilhaDe(passos: Passo[]): Pilha | undefined {
   return passos.some(recursaoEm) && !passos.some(mexe) ? pilhas.get(passos[0]) : undefined;
 }
 function medirPilha(passos: Passo[], evs: Acontecimento[]) {
-  const r: Pilha = { linhas: 0, titulo: 0, texto: 0 };
+  const r: Pilha = { linhas: 0, titulo: 0, texto: 0, devolvem: new Set() };
+  for (const { de, marco, valor } of evs) if (marco === 'retorno' && valor !== undefined) r.devolvem.add(de.andares[de.andares.length - 1].funcao);
   for (const { para } of evs)
     for (const [i, a] of para.andares.entries()) {
       if (!i) continue;
@@ -78,7 +81,7 @@ function medirPilha(passos: Passo[], evs: Acontecimento[]) {
   if (r.linhas > 2) pilhas.set(passos[0], r);
 }
 /** `t = "aab"  i = 0  p = …`: o que a chamada recebeu já está no nome dela. */
-const textoDaChamada = (t: string) => (t === VAO ? 'espera' : t.length > 24 && / = /.test(t) ? '' : cortar(t, 24));
+const textoDaChamada = (t: string, devolve: boolean) => (t === VAO || t === `devolve ${VAO}` ? 'espera' : (t.length > 24 && / = /.test(t)) || (!devolve && !/ = /.test(t)) ? '' : cortar(t, 24));
 export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
   const w = (a.titulo + a.texto) * 24 * 0.6 + 72;
   const alto = LINHA_DA_PILHA + 6;
@@ -98,7 +101,8 @@ export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
         const cy = y0 + 40 + k * alto + LINHA_DA_PILHA / 2;
         m.set(`pilha:${d}`, novo({ x, y: cy, w, h: LINHA_DA_PILHA, esp: em ? 26 : 14, r: 6, apagado: em ? 0 : 0.3 }));
         m.set(`titulo:pilha:${d}`, novo({ forma: 'texto', x: x - w / 2 + 20, y: cy, anc: 'e', texto: cortar(c.titulo, 30), tam: 24, peso: em ? 600 : 400, apagado: em ? 0 : 0.3, camada: 2 }));
-        if (textoDaChamada(c.texto)) m.set(`texto:pilha:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto: textoDaChamada(c.texto), tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
+        const texto = textoDaChamada(c.texto, a.devolvem.has(c.funcao));
+        if (texto) m.set(`texto:pilha:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto, tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
       });
     },
   };

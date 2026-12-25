@@ -1442,6 +1442,19 @@ escreva(classe1(18), classe1(40));
   }
 }
 {
+  // uma lista de casas posta em cima de uma tabela aparece nela, deslocada
+  const [{ cenas, onde }] = await cenasDe(`var piso = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+var movel = [(0, 0), (0, 1)];
+var baixo = 0;
+enquanto baixo < 2 { baixo += 1; }
+para cada (l, c) em movel { piso[l + baixo][c] = 5; }
+escreva(piso);
+`);
+  const tracejadas = (c) => [...c.atores].filter(([k, a]) => /^casa:/.test(k) && a.oco).map(([k]) => k.split(':').slice(2).join()).join(' ');
+  const vistas = [...new Set(cenas.map(tracejadas))].filter(Boolean);
+  confere(vistas.join('|') === '0,0 0,1|1,0 1,1|2,0 2,1' && !tracejadas(cenas.at(-1)), `lista em cima da tabela (${onde}): onde ela está agora`, vistas);
+}
+{
   // a parede de um mapa tem fundo próprio; o chão fica raso
   const [{ cenas, onde }] = await cenasDe(`var mapa = [['#', '#', '#'], ['#', ' ', '#'], ['#', ' ', '#']];
 var l = 1;

@@ -154,3 +154,36 @@ export function blocoDaRegua(r: Regua, estreita: boolean): Bloco {
     },
   };
 }
+
+const nomeEm = (d: Passo['desenhos'][number], nome: string) => d.nomes.some((n) => n === nome || n.endsWith(`.${nome}`));
+
+/**
+ * `para cada (l, c) em peca { … campo[l + y][c]`: uma lista de casas que se põe
+ * em cima de uma tabela, deslocada. A lista sozinha não diz onde ela cai; na
+ * tabela, as casas em que ela está agora ficam tracejadas.
+ */
+export function porCima(passos: Passo[], codigo: string) {
+  const limpo = codigo.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/gm, '');
+  const jeitos = [...limpo.matchAll(new RegExp(`para\\s+cada\\s*\\(\\s*(${NOME})\\s*,\\s*(${NOME})\\s*\\)\\s*em\\s+(?:isto\\.)?(${NOME})\\s*\\{(?=([\\s\\S]{0,240}))`, 'gu'))].flatMap((x) => {
+    const [abre, a, b, lista, corpo] = x;
+    const conta = (x: string) => `${x}(?:\\s*\\+\\s*(${NOME}))?`;
+    const m = new RegExp(`(?<![\\p{L}\\d_])(${NOME})\\[\\s*${conta(a)}\\s*\\]\\[\\s*${conta(b)}\\s*\\]`, 'u').exec(corpo);
+    if (!m || !(m[2] || m[3])) return [];
+    // depois da última vez que o programa põe a lista ali, ela não está mais em lugar nenhum
+    const linha = limpo.slice(0, x.index + abre.length + m.index).split('\n').length;
+    const ate = passos.findLastIndex((p) => p.linha === linha);
+    return [{ lista, tabela: m[1], desce: m[2], anda: m[3], ate: ate < 0 ? passos.length : ate }];
+  });
+  if (!jeitos.length) return;
+  passos.forEach((p, k) => {
+    for (const j of jeitos) {
+      if (k > j.ate) continue;
+      const [dl, dc] = [j.desce, j.anda].map((n) => (n ? numero(daqui(p, n)) : 0));
+      const d = p.desenhos.find((x) => x.forma === 'matriz' && x.grade && nomeEm(x, j.tabela));
+      const lista = p.desenhos.find((x) => nomeEm(x, j.lista));
+      if (!d || !lista || d.porCima || !Number.isInteger(dl) || !Number.isInteger(dc)) continue;
+      const pares = (p.montao[String(lista.id)]?.itens ?? []).map((v) => (ehRef(v) ? (p.montao[String(v.ref)]?.itens ?? []).map(numero) : []));
+      if (pares.length && pares.every((x) => x.length === 2 && x.every(Number.isInteger))) d.porCima = pares.map(([l, c]) => [l + dl, c + dc]);
+    }
+  });
+}
