@@ -644,6 +644,27 @@ para cada x em [14, 7, 31] { baldes[x % 3] += 1; }
 escreva(baldes);
 ";
     assert!(!escrito(baldes, "baldes").contains("circular"));
+    // o campo que só entra na conta também é uma casa do vetor
+    let campo = "classe Roda {
+    casas = [\"-\", \"-\", \"-\"];
+    comeco = 0;
+    cheias = 0;
+    por(x: texto) {
+        var onde = (isto.comeco + isto.cheias) % 3;
+        isto.casas[onde] = x;
+        se isto.cheias < 3 { isto.cheias += 1; } senao { isto.comeco = (isto.comeco + 1) % 3; }
+    }
+}
+var r = novo Roda();
+para cada x em [\"a\", \"b\", \"c\", \"d\"] { r.por(x); }
+escreva(r.comeco);
+";
+    let d = escrito(campo, "r.casas");
+    assert!(
+        d.contains("{\"nome\":\"comeco\",\"eixo\":0,\"valor\":1,\"campo\":true}"),
+        "{d}"
+    );
+    assert!(!d.contains("\"nome\":\"cheias\""), "{d}");
 }
 
 #[test]

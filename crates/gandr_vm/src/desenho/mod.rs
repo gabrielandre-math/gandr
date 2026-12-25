@@ -377,6 +377,8 @@ pub struct Passeio {
     /// Numa lista de saltos, as ligações de cada nó, do andar 0 para cima
     /// (vazio nas outras listas).
     pub torres: Vec<Vec<Seta>>,
+    /// Os nós soltos dividem as linhas (no modo de assistir).
+    pub lado_a_lado: bool,
 }
 
 /// Um balde da tabela hash, como o painel do passo a passo o mostra.
