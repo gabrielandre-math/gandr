@@ -11,6 +11,8 @@ export interface SaidaViva {
   letras: number;
   /** Cabe toda: no fim ela já está na cena. */
   inteira: boolean;
+  /** O passo da primeira linha escrita: antes dela não há lugar guardado. */
+  desde: number;
 }
 /** Vezes que a mesma linha de código tem de escrever para a saída ser uma coisa só. */
 const VEZES = 3;
@@ -34,9 +36,12 @@ export function acharSaidaViva(passos: Passo[], estreita: boolean): SaidaViva | 
   }
   if (![...deCada.values()].some((x) => x.vezes >= VEZES && (x.pedacos >= VEZES || x.figura * 2 >= x.vezes))) return null;
   const linhas = passos[passos.length - 1].saida.trimEnd().split('\n');
-  const [maisLinhas, maisLetras] = estreita ? [9, 34] : [10, 56];
   const letras = Math.max(...linhas.map((l) => l.replace(/\t/g, '        ').length));
-  return { linhas: Math.min(maisLinhas, linhas.length), letras: Math.min(maisLetras, Math.max(12, letras)), inteira: linhas.length <= maisLinhas && letras <= maisLetras };
+  // um desenho estreito e comprido, feito só de sinais, só se entende inteiro
+  const soSinais = linhas.every((l) => !/[\p{L}\d]/u.test(l)) && letras <= 24;
+  const [maisLinhas, maisLetras] = estreita ? [soSinais ? 18 : 9, 34] : [soSinais ? 18 : 10, 56];
+  const desde = passos[Math.max(0, passos.findIndex((p) => p.saida.length > 0) - 1)].passo;
+  return { linhas: Math.min(maisLinhas, linhas.length), letras: Math.min(maisLetras, Math.max(12, letras)), inteira: linhas.length <= maisLinhas && letras <= maisLetras, desde };
 }
 
 export const lugarDaSaida = (s: SaidaViva) => ({ w: s.letras * TAM * 0.6 + 12, h: 40 + s.linhas * SALTO });

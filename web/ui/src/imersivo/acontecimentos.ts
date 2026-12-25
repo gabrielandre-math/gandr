@@ -130,7 +130,34 @@ const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1
 const minuscula = (s: string) => s && s[0].toLowerCase() + s.slice(1);
 const semAspas = (s: string) => s.replace(/"/g, '');
 const maiuscula = (s: string) => s && s[0].toUpperCase() + s.slice(1);
-export const cortar = (s: string, n: number) => (s.length <= n ? s : /^[^"]*"[^"]*"$/.test(s) && s.indexOf('"') < n - 4 ? `${s.slice(0, n - 2)}…"` : `${s.slice(0, n - 1)}…`);
+export const cortar = (s: string, n: number) => (s.length <= n ? s : semOMeio(s, n) ?? (/^[^"]*"[^"]*"$/.test(s) && s.indexOf('"') < n - 4 ? `${s.slice(0, n - 2)}…"` : `${s.slice(0, n - 1)}…`));
+/** Uma lista ou uma tupla escrita que não cabe perde o meio: o começo diz de quem é, e o fim é o que muda de uma para a outra. */
+function semOMeio(s: string, n: number): string | null {
+  const fecha = { '[': ']', '(': ')' }[s[0]];
+  if (!fecha || !s.endsWith(fecha) || s.length > 400) return null;
+  const itens: string[] = [];
+  let [fundo, aspas, de] = [0, false, 1];
+  for (let i = 1; i < s.length; i++) {
+    if (s[i] === '"') aspas = !aspas;
+    if (aspas) continue;
+    if (/[[({]/.test(s[i])) fundo++;
+    else if ((s[i] === ',' && !fundo) || i === s.length - 1) { itens.push(s.slice(de, i).trim()); de = i + 1; }
+    else if (/[\])}]/.test(s[i])) fundo--;
+  }
+  if (fundo || itens.length < 2 || itens.some((x) => !x)) return null;
+  const [primeiro, ultimo] = [itens[0], itens[itens.length - 1]];
+  // quantos do fim cabem, sempre com o primeiro
+  for (let k = 2; k < itens.length; k++) {
+    const t = `${s[0]}${primeiro}, …, ${itens.slice(k).join(', ')}${fecha}`;
+    if (t.length <= n) return t;
+  }
+  // só dois, ou os dois compridos: o primeiro perde letras, e o último fica inteiro
+  const meio = itens.length > 2 ? ', …, ' : ', ';
+  const sobra = n - 2 - meio.length - ultimo.length;
+  const curto = primeiro.startsWith('"') ? `${primeiro.slice(0, Math.max(0, sobra - 2))}…"` : `${primeiro.slice(0, Math.max(0, sobra - 1))}…`;
+  if (sobra >= 4) return `${s[0]}${curto}${meio}${ultimo}${fecha}`;
+  return itens.length > 2 && ultimo.length + 5 <= n ? `${s[0]}…, ${ultimo}${fecha}` : null;
+}
 /** Um valor comprido em até `n` letras: uma lista perde os últimos itens, e não meio item. */
 export function encurtar(t: string, n: number): string {
   const inteiro = !/\.\.\.$/.test(t);

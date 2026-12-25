@@ -4,7 +4,7 @@ import { indicesNaCena, novo } from './arranjo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 import { asPontas, emCasa, emTexto } from './nome';
 import type { Bloco } from './planta';
-import { casasDoDesenho, emLetras, escritaDe, janela, larguraDe, moldeDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
+import { casasDoDesenho, comPares, emLetras, escritaDe, janela, larguraDe, moldeDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
 
 /** Quantas variáveis soltas cabem com letra legível. */
 export const MAXIMO_DE_CAIXAS = { pc: 24, telefone: 18 };
@@ -191,7 +191,7 @@ export function blocoDaAnonima(cs: CaixaDeVariavel[], maximo: number, nome: stri
 /** Uma lista que não cabe em `n` letras mostra o primeiro e os últimos: é no fim que o programa costuma pôr. */
 export function semOMeio(itens: Valor[], p: Passo, n: number, conjunto: boolean): string {
   const [abre, fecha] = conjunto ? ['{', '}'] : ['[', ']'];
-  const ts = itens.slice(0, 1).concat(itens.slice(1).slice(-12)).map((v) => emTexto(v, p, 1));
+  const ts = itens.slice(0, 1).concat(itens.slice(1).slice(-12)).map((v) => (v.tipo === 'lógico' ? emCasa(v, p) : emTexto(v, p, 1)));
   const inteiro = `${abre}${ts.join(', ')}${fecha}`;
   if (ts.length === itens.length && inteiro.length <= n) return inteiro;
   for (let k = 1; k < ts.length; k++) {
@@ -220,15 +220,18 @@ export function osQueCabem(xs: string[], letras: number): string {
   while (n > 0 && xs.slice(0, n).join(', ').length + conta(n).length > letras) n--;
   return n || xs.length !== 1 ? xs.slice(0, n).join(', ') + conta(n) : cortar(xs[0], letras);
 }
-export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Recolhida {
+export function recolher(desenho: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Recolhida {
   const p = e.passo;
+  const d = comPares(desenho, p);
   const o = p.montao[String(d.id)];
   const letras = estreita ? 30 : 38;
   const nome = d.rotulo ?? (d.deFora ? cortar(d.deFora, 18) : d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
   if (viraTira(d, p)) {
     const xs = o.itens ?? o.entradas!.map((x) => x[1]);
     const escrita = escritaDe(p, t.pelaClasse.has(d.id));
-    const { w, cabe } = tamanhoDaCasa(Math.min(16, t.letras.get(d.id) || 1), TIRA, 18);
+    // poucos itens compridos, como os caminhos de uma fila, usam a largura que sobra
+    const maisLetras = (quantos: number) => Math.max(16, Math.min(44, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / Math.max(1, quantos) / 13.2) - 3));
+    const { w, cabe } = tamanhoDaCasa(Math.min(o.entradas ? 16 : maisLetras(Math.min(3, t.itens.get(d.id) ?? 9)), t.letras.get(d.id) || 1), TIRA, 18, 640);
     const par = o.entradas ? Math.min(150, Math.max(TIRA, larguraDe(t.chaves.get(d.id) || 1, 22) + 16)) : 0;
     const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
     const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
@@ -242,7 +245,7 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
   if (d.forma === 'matriz' && !d.cena) {
     const linhas = d.grade!.map((l) => p.montao[String(l)]?.itens ?? []);
     const [maximo, colunas] = t.tabela.get(d.id) ?? [linhas.length, 1];
-    const letrasDaLinha = Math.min(estreita ? 24 : 30, colunas * (Math.min(12, t.letras.get(d.id) || 1) + 2));
+    const letrasDaLinha = Math.min(maximo < 4 ? 30 : estreita ? 24 : 30, colunas * (Math.min(12, t.letras.get(d.id) || 1) + 2));
     const w = Math.max(TIRA, larguraDe(letrasDaLinha, 24) + 12);
     const n = Math.min(Math.max(1, maximo), Math.max(1, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + VAO_DA_TIRA))));
     const [de, ate] = janela(d, 0, linhas.length, n, t, p);
@@ -253,7 +256,7 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
   const dela = casasDoDesenho(d);
   if (dela) {
     const [maximo, maior] = t.fileiras.get(d.id) ?? [dela.length, 1];
-    const { w, cabe } = tamanhoDaCasa(Math.min(16, maior || 1), TIRA, 18);
+    const { w, cabe } = tamanhoDaCasa(Math.min(24, maior || 1), TIRA, 18, 640);
     const n = Math.max(1, Math.min(Math.max(1, maximo), Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + VAO_DA_TIRA))));
     const casas = dela.slice(0, n).map((q) => ({ chave: `cena:${d.id}:${q.chave}`, texto: cortar(q.texto ?? '', cabe), usado: 0, apagado: 0 }));
     return { id: d.id, nome, texto: '', tira: { casas, de: 0, total: dela.length, w, par: 0, n, vazia: `vazio:${d.id}` } };

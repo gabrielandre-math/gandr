@@ -6,7 +6,7 @@ import { desviar } from './desvio';
 import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe } from './emPe';
 import { ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
-import { emCasa, nomeDeObjeto } from './nome';
+import { emCasa, emTexto, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
 import { achatar, dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
 
@@ -78,6 +78,7 @@ export interface Tamanhos {
   /** O trecho em fases, e o tamanho dos desenhos em cada uma: montar solto e usar ligado pedem lugares diferentes. */
   fases: Cenas[];
   faseDe: Map<Passo, number>;
+  porNumero: Map<number, Passo>;
   /** De cada estrutura que pode não caber inteira, o que tem de ficar à vista em cada passo: as linhas e as colunas, da mais importante para a menos. */
   alvos: Map<number, { passo: number; alvos: [number[], number[]]; n: [number, number] }[]>;
   /** Onde a parte à vista começa em cada passo, para cada tamanho dela. */
@@ -138,6 +139,47 @@ function umAvisoSo(c: Cena): Cena {
   if (!r) semAviso.set(c, (r = c.pecas.length < 4 && c.pecas.some((q) => q.texto === '(heap vazio)') ? { ...c, pecas: c.pecas.filter((q) => q.texto !== '(vazio)') } : c));
   return r;
 }
+/** Um par numa fila de prioridade chega cortado bem antes do número que decide: aqui ele volta inteiro. */
+function paresInteiros(d: Desenho, p: Passo): Map<string, string> | null {
+  if (!d.cena?.pecas.some((q) => q.texto?.startsWith('(') && q.texto.includes('…'))) return null;
+  const o = p.montao[String(d.id)];
+  const itens = o?.itens ?? Object.values(o?.campos ?? {}).flatMap((v) => (ehRef(v) ? [p.montao[String(v.ref)]?.itens ?? []] : [])).find((xs) => xs.length) ?? [];
+  const m = new Map<string, string>();
+  const vezes = new Map<string, number>();
+  for (const x of itens) {
+    const t = emTexto(x, p);
+    const vs = p.montao[String(x.ref)]?.itens?.map((v) => emTexto(v, p)) ?? [t];
+    // uma tupla dentro da outra vem só com as reticências
+    const veio = [...(p.montao[String(x.ref)]?.itens ? `(${p.montao[String(x.ref)]!.itens!.map((v, i) => (ehRef(v) && !p.montao[String(v.ref)]?.campos ? '…' : vs[i])).join(', ')})` : t)];
+    const letras = [...t];
+    const corte = veio.length > 16 ? `${veio.slice(0, 15).join('')}…` : veio.join('');
+    const n = vezes.get(corte) ?? 0;
+    vezes.set(corte, n + 1);
+    if (corte === t) continue;
+    // o que passa do lugar sai do primeiro valor, nunca do que decide
+    const sobra = letras.length - 24;
+    const curto = sobra > 0 && vs.length > 1 ? `(${[cortar(vs[0], Math.max(4, vs[0].length - sobra)), ...vs.slice(1)].join(', ')})` : t;
+    for (const k of ['hv', 'hvv']) m.set(`${k}${corte}#${n}`, curto);
+  }
+  return m;
+}
+const alargados = new WeakMap<Desenho, Desenho>();
+/** O desenho com os pares inteiros: as casas e os vãos ficam mais largos na medida do texto, para a letra não diminuir. */
+export function comPares(d: Desenho, p: Passo): Desenho {
+  if (!d.cena) return d;
+  let r = alargados.get(d);
+  if (r) return r;
+  r = d;
+  const inteiros = paresInteiros(d, p);
+  if (inteiros?.size) {
+    const pecas = d.cena.pecas.map((q) => (inteiros.has(q.chave ?? '') ? { ...q, texto: inteiros.get(q.chave!) } : q));
+    const k = Math.min(1.7, Math.max(1, ...pecas.map((q, i) => (q !== d.cena!.pecas[i] && q.largura ? (q.texto!.length * 0.6 * 21) / (q.largura * CRESCE * 0.86) : 1))));
+    const mais = <T,>(x: T) => (typeof x === 'number' ? x * k : x);
+    r = { ...d, cena: { ...d.cena, largura: d.cena.largura * k, pecas: k === 1 ? pecas : pecas.map((q) => ({ ...q, x: mais(q.x), cx: mais(q.cx), pontos: q.pontos?.map(([x, y]) => [x * k, y] as [number, number]), ...(q.tipo === 'caixa' ? { largura: mais(q.largura) } : {}) })) } };
+  }
+  alargados.set(d, r);
+  return r;
+}
 export const naTela = (d: Desenho, estreita: boolean) => desviar(umAvisoSo(estreita ? emPeNaTela(d) : apertar(d)));
 /** As casas de uma fila, de uma pilha ou de um heap, na ordem em que elas estão. Nada nos outros desenhos. */
 export function casasDoDesenho(d: Desenho): Peca[] | null {
@@ -147,7 +189,9 @@ export function casasDoDesenho(d: Desenho): Peca[] | null {
   const doVetor = casas.filter((q) => q.chave!.startsWith('hvv'));
   return doVetor.length ? doVetor : casas;
 }
-export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(moldeDe(p)) ?? 0];
+/** O passo do programa em que a cena de agora está. Quem volta de uma chamada mostra as variáveis de bem antes, mas as estruturas já são as de agora. */
+export const momentoDe = (t: Pick<Tamanhos, 'porNumero'>, p: Passo) => (p.molde && p.molde.passo < p.passo ? (t.porNumero.get(p.passo) ?? p.molde) : moldeDe(p));
+export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(momentoDe(t, p)) ?? 0];
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
 export const fileirasEm = (xs: { nome: string; valor: number }[], naLinha: number, passoX: number, total = Infinity) =>
@@ -454,7 +498,8 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
   const maisCheio = new Map<number, number>();
   const vistos = new Set<unknown>();
   for (const p of passos)
-    for (const d of p.desenhos) {
+    for (const desenho of p.desenhos) {
+      const d = comPares(desenho, p);
       if (!d.cena) continue;
       const c = t.cena.get(d.id) || [0, 0];
       const agora = naTela(d, estreita);
@@ -489,7 +534,8 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
     }
   // enquanto as listas são só uma ou duas, elas continuam como estão
   for (const p of passos)
-    for (const d of p.desenhos) {
+    for (const desenho of p.desenhos) {
+      const d = comPares(desenho, p);
       const [w, h] = t.virados.get(d.id) ?? [0, 0];
       if (!w || !d.cena || d.forma === 'grafo' || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d))) continue;
       const c = naTela(d, estreita);
@@ -536,7 +582,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), porNumero: new Map(passos.map((p) => [p.passo, p])), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
@@ -554,7 +600,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
         t.desenhadas.add(d.id);
-        const casas = casasDoDesenho(d);
+        const casas = casasDoDesenho(comPares(d, p));
         if (casas) t.fileiras.set(d.id, [Math.max(t.fileiras.get(d.id)?.[0] ?? 0, casas.length), Math.max(t.fileiras.get(d.id)?.[1] ?? 0, ...casas.map((q) => q.texto?.length ?? 0))]);
         continue;
       }
@@ -660,7 +706,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
 /** O que ainda tem no máximo metade das casas não precisa do lugar inteiro: a cena cresce uma vez só, e a letra é maior até lá. */
 function acharMetades(t: Tamanhos, passos: Passo[]) {
   const vidas = new Map<number, { de: number; n: [number, number][]; so: boolean }>();
-  for (const p of passos)
+  for (const [i, p] of passos.entries())
     for (const d of p.desenhos) {
       if (d.cena || !(d.forma === 'matriz' ? (t.tabela.get(d.id)?.[0] ?? 0) > 5 : (t.itens.get(d.id) ?? 0) > 5)) continue;
       const o = p.montao[String(d.id)];
@@ -668,7 +714,8 @@ function acharMetades(t: Tamanhos, passos: Passo[]) {
       const v = vidas.get(d.id) ?? vidas.set(d.id, { de: p.passo, n: [], so: true }).get(d.id)!;
       const antes = v.n[v.n.length - 1]?.[1] ?? 0;
       if (n < antes) v.so = false;
-      if (n !== antes || !v.n.length) v.n.push([p.passo, n]);
+      // quem escreve a casa nova é a linha de antes, e já nela a casa aparece
+      if (n !== antes || !v.n.length) v.n.push([passos[Math.max(0, i - 1)].passo, n]);
     }
   const fim = passos[passos.length - 1].passo;
   for (const [id, v] of vidas) {
@@ -686,7 +733,7 @@ function acharProntas(t: Tamanhos, passos: Passo[], estreita: boolean) {
   passos.forEach((p, i) => {
     for (const d of p.desenhos) {
       if (!d.cena || d.forma === 'grafo') continue;
-      const c = naTela(d, estreita);
+      const c = naTela(comPares(d, p), estreita);
       const v = vidas.get(d.id) ?? vidas.set(d.id, []).get(d.id)!;
       const u = v[v.length - 1];
       if (!u || u.w !== c.largura || u.h !== c.altura) v.push({ passo: p.passo, i, w: c.largura, h: c.altura });
@@ -704,9 +751,14 @@ function acharProntas(t: Tamanhos, passos: Passo[], estreita: boolean) {
     if (achou) t.prontas.set(id, achou);
   }
 }
-export const estaPronta = (t: Tamanhos, id: number, p: Passo) => { const m = t.prontas.get(id); return m && moldeDe(p).passo >= m.de ? m : undefined; };
+export const estaPronta = (t: Tamanhos, id: number, p: Passo) => { const m = t.prontas.get(id); return m && momentoDe(t, p).passo >= m.de ? m : undefined; };
 /** Está na parte em que ela ainda é pequena? */
-export const naMetade = (t: Tamanhos, id: number, p: Passo) => { const m = t.metade.get(id); return m && moldeDe(p).passo < m.ate ? m : undefined; };
+export const naMetade = (t: Tamanhos, id: number, p: Passo) => { 
+  const m = t.metade.get(id);
+  if (!m || momentoDe(t, p).passo >= m.ate) return undefined;
+  const o = p.montao[String(id)];
+  return ((o?.entradas ?? o?.itens)?.length ?? 0) > m.itens ? undefined : m;
+};
 
 /**
  * A estrutura que o programa cria de novo a cada volta, com o mesmo nome
