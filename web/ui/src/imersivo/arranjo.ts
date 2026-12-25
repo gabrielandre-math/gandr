@@ -1034,7 +1034,9 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     const n = vs[0]?.length ?? 0;
     const numeros = vs.every((v) => v.length === n && v.every((x) => (x.tipo === 'inteiro' || x.tipo === 'real') && Math.abs(Number(x.texto)) < 1e6 && x.texto!.length <= 5));
     const parado = passos.every((p) => p.desenhos.every((d) => !d.espera));
-    if (numeros && parado && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
+    // só lido por uma recursão que se divide, o assunto são as chamadas, e nas barras elas não aparecem
+    const deChamadas = !!arvoreDeChamadas(passos) && passos.every((p) => p.desenhos.every((d) => !d.marcas?.escritas.length));
+    if (numeros && parado && !deChamadas && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
   // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
   const raiz = arvoreSozinha(passos);

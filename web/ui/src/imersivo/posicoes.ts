@@ -25,6 +25,9 @@ function pedacos(codigo: string): Map<string, { params: string[]; corpo: string 
   let fora = codigo;
   for (const x of codigo.matchAll(new RegExp(`(?:fun[cç][aã]o\\s+)?(${NOME})\\s*\\(([^()]*)\\)[^{};=]*\\{`, 'gu'))) {
     if (/^(se|enquanto|para|escolha|repita|faca|faça|senao|cada)$/.test(x[1])) continue;
+    // `se livre(l, c) {` chama a função, e não a declara
+    const antes = codigo.slice(codigo.lastIndexOf('\n', x.index) + 1, x.index).trim();
+    if (!/^fun[cç][aã]o\b/.test(x[0]) && !/(^|[{};]|\b(publico|público|privado|protegido|estatico|estático|abstrato|sobrescreve))$/.test(antes)) continue;
     let i = x.index + x[0].length;
     for (let fundo = 1; i < codigo.length && fundo; i++) fundo += codigo[i] === '{' ? 1 : codigo[i] === '}' ? -1 : 0;
     const corpo = codigo.slice(x.index + x[0].length, i);
