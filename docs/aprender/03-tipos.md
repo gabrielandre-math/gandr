@@ -5,9 +5,9 @@ resumo: inteiro, real, texto, caractere, lógico e nulo, como saber o tipo de um
 livro: 02-tipos-e-operadores
 ---
 
-Todo valor tem um tipo, e o tipo diz o que dá para fazer com ele. O gandr.
-confere os tipos antes de rodar: somar um texto com um número sem converter
-é recusado na compilação, e não no meio da execução.
+Todo valor tem um tipo, e o tipo diz o que dá para fazer com ele. O Gandr
+confere os tipos antes de rodar: se você somar um texto com um número sem
+converter, o erro aparece antes de o programa começar.
 
 | Tipo | Exemplos | Para quê |
 |---|---|---|
@@ -54,8 +54,8 @@ escreva(inteiro.maximo);
 9223372036854775807
 ```
 
-Passar do limite do `inteiro` é um erro com explicação, e não um número
-negativo inesperado. Para números maiores existe `inteiroGrande`, com o
+Se a conta passar do limite do `inteiro`, o programa para e explica o erro.
+Para números maiores existe `inteiroGrande`, com o
 sufixo `g`:
 
 ```gandr

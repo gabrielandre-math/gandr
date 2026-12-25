@@ -5,9 +5,9 @@ resumo: Medir o custo de um algoritmo em operações, ver como ele cresce com co
 livro: 13-complexidade
 ---
 
-Medir em segundos engana: o mesmo programa roda em tempos diferentes em cada
-computador. O que não muda é **quantas operações** ele faz, e principalmente
-como esse número cresce quando a entrada cresce.
+O tempo em segundos muda de um computador para outro. Por isso a comparação é
+feita pelo **número de operações** e por como ele cresce quando a entrada
+aumenta.
 
 ## `contar operacoes`
 
@@ -38,13 +38,13 @@ contar operações (comparações + atribuições + acessos)
 ordem de crescimento estimada: O(n), linear
 ```
 
-Dez vezes mais elementos, dez vezes mais operações: crescimento linear,
-**O(n)**.
+Com dez vezes mais elementos, o programa faz dez vezes mais operações. Esse é o
+crescimento linear, **O(n)**.
 
 ## Laços dentro de laços
 
-Comparar cada elemento com todos os outros cresce com o quadrado: dez vezes
-mais elementos, cem vezes mais operações.
+Comparar cada elemento com todos os outros cresce com o quadrado. Com dez vezes
+mais elementos, são cem vezes mais operações.
 
 ```gandr
 funcao temRepetido(v: inteiro[]): logico {
@@ -99,7 +99,7 @@ ordem de crescimento estimada: O(log n), logarítmica
 ## Trocando o algoritmo
 
 A mesma pergunta, "tem repetido?", fica linear com um conjunto, que responde
-`contem` sem percorrer. `complexidade` dá o veredito direto:
+`contem` sem percorrer. `complexidade` mostra só o resultado:
 
 ```gandr
 funcao comLacos(v: inteiro[]): logico {

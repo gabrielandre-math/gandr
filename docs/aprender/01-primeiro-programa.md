@@ -1,15 +1,14 @@
 ---
 titulo: Primeiro programa
 parte: Primeiros passos
-resumo: Como um programa em gandr. é escrito e rodado, o que o escreva faz e como deixar comentários.
+resumo: Como um programa em Gandr é escrito e rodado, o que o escreva faz e como deixar comentários.
 livro: 01-variaveis
 ---
 
-Um programa em gandr. é um arquivo de texto com a extensão `.gandr`. As
-instruções rodam de cima para baixo. Não existe função `principal`: o
-arquivo já é o programa. Cada instrução termina com `;`, como em C# e
-Java. Se faltar, o editor sublinha o lugar e a lâmpada (`Alt Enter`) põe o
-`;` para você.
+Um programa em Gandr é um arquivo de texto com a extensão `.gandr`. As
+instruções rodam de cima para baixo, e você não precisa criar uma função
+`principal`. Cada instrução termina com `;`, como em C# e
+Java. Se faltar, o editor sublinha o lugar, e a lâmpada (`Alt Enter`) coloca o `;`.
 
 ```gandr
 escreva("Olá, mundo!");
@@ -79,7 +78,7 @@ No VisuAlg, `escreva` fica na mesma linha e `escreval` quebra. No Gandr o
 
 ## Comentários
 
-Comentários são ignorados pelo programa e servem para quem lê o código.
+O programa ignora os comentários. Eles ajudam quem lê o código.
 `//` comenta até o fim da linha; `/* ... */` comenta um trecho com várias
 linhas.
 
@@ -96,10 +95,10 @@ escreva(3 * 4);   // largura vezes altura
 
 ## Acentos são opcionais
 
-As palavras do gandr. têm acento, como em `funcao`, `senao` e `ate`, mas a
-forma sem acento e sem cedilha também vale: `funcao`, `senao`, `ate`,
-`faca`. Os nomes da biblioteca seguem a mesma regra (`maiusculo()` e
-`maiusculo()` são o mesmo método). As duas formas podem se misturar no mesmo
+As palavras do Gandr são escritas sem acento e sem cedilha: `funcao`, `senao`,
+`ate`, `faca`. Quem preferir pode escrever com acento, e o programa roda do
+mesmo jeito. Isso vale também para os nomes da biblioteca, como `maiusculo()`.
+As duas formas podem se misturar no mesmo
 arquivo, e o formatador não troca uma pela outra.
 
 ```gandr
@@ -116,7 +115,7 @@ SEM ACENTO TAMBÉM VALE!
 
 ## Erros comuns
 
-Texto precisa de aspas. Sem elas, o gandr. procura uma variável com aquele
+Texto precisa de aspas. Sem elas, o Gandr procura uma variável com aquele
 nome e avisa que ela não existe:
 
 ```gandr erro

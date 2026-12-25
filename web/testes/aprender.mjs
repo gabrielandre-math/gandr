@@ -260,7 +260,7 @@ for (const [id, texto] of Object.entries(fontes)) {
   const figuras = [...doc.querySelectorAll('.ap-artigo figure')];
   const idx = comErro.blocos.filter((b) => b.tipo === 'trecho').findIndex((b) => b.trecho.erro);
   figuras[idx]?.querySelector('.ap-acao-rodar')?.click();
-  confere(await ate(() => /Deu o erro que o texto mostra/.test(figuras[idx]?.textContent ?? '')), `tela: Rodar no trecho com erro (${comErro.id})`, figuras[idx]?.querySelector('.ap-confere')?.textContent);
+  confere(await ate(() => /O erro é o mesmo do texto/.test(figuras[idx]?.textContent ?? '')), `tela: Rodar no trecho com erro (${comErro.id})`, figuras[idx]?.querySelector('.ap-confere')?.textContent);
 
   // os desenhos: classes e memória
   for (const tipo of ['classes', 'memoria', 'fluxo']) {

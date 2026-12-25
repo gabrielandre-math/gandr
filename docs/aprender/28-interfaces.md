@@ -62,7 +62,7 @@ quadrado de lado 3.0
 ## Programando para a interface
 
 Uma função que recebe a interface funciona com qualquer classe que a cumpra,
-inclusive as que ainda nem foram escritas.
+inclusive as que você criar depois.
 
 ```gandr
 interface Notificador {

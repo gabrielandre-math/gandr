@@ -33,11 +33,11 @@ erro[E2001]: o operador `+` não funciona entre texto e inteiro
 | Gravidade e código | `erro[E2001]`: o mesmo problema tem sempre o mesmo código |
 | Título | o que está errado, em uma frase |
 | Local | arquivo, linha e coluna: `programa.gandr:2:9` |
-| Trecho | a linha, com `^^^` no culpado e `---` no contexto |
+| Trecho | a linha, com `^^^` no erro e `---` no que tem relação com ele |
 | Sugestão | a correção provável, quando há uma |
 | Saiba mais | o comando com a explicação longa |
 
-A correção aqui é a interpolação, que converte o número sozinha:
+A correção aqui é a interpolação, que converte o número automaticamente:
 
 ```gandr
 var idade = 20;
@@ -52,7 +52,7 @@ Ano que vem: 21
 
 | Família | Quando aparece | Exemplo |
 |---|---|---|
-| `E0` léxico | o texto nem forma palavras | texto sem aspas de fechamento |
+| `E0` léxico | o texto tem algo que o Gandr não reconhece | texto sem aspas de fechamento |
 | `E1` sintaxe | as palavras não formam instruções | bloco sem `}` |
 | `E2` significado e tipos | as instruções não fazem sentido | nome não definido, tipos que não combinam |
 | `E3` execução | o programa rodou e algo deu errado | posição fora do vetor |
@@ -65,7 +65,7 @@ impedem nada.
 
 ## Vários erros de uma vez
 
-Todos aparecem, na ordem do arquivo. Corrija sempre o primeiro antes: às
+Todos aparecem, na ordem do arquivo. Comece sempre pelo primeiro, porque às
 vezes ele causa os outros.
 
 ```gandr erro

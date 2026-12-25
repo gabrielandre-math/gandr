@@ -344,7 +344,7 @@ function painelUsos(view: EditorView, b: BuscaDeUsos): Panel {
   if (arquivos > 1) titulo.append(` em ${arquivos} arquivos`);
   const dica = document.createElement('span');
   dica.className = 'sem-usos-dica';
-  dica.textContent = 'Setas escolhem, Enter abre, Esc fecha';
+  dica.textContent = 'Use as setas para escolher, Enter para abrir e Esc para fechar';
   const fechar = document.createElement('button');
   fechar.type = 'button';
   fechar.className = 'sem-usos-fechar';
@@ -505,9 +505,9 @@ export type ModoAcoes = 'correcoes' | 'envolver' | 'refatorar' | 'gerar';
 
 const MODOS: Record<ModoAcoes, { tipos: string[]; vazio: string; rotulo: string }> = {
   correcoes: { tipos: ['quickfix', 'refactor.extract', 'refactor.inline', 'refactor.rewrite'], vazio: 'Nenhuma correção ou refatoração aqui.', rotulo: 'Correções e refatorações' },
-  envolver: { tipos: ['refactor.surround'], vazio: 'Selecione as linhas que quer envolver.', rotulo: 'Envolver com' },
+  envolver: { tipos: ['refactor.surround'], vazio: 'Selecione as linhas que você quer envolver.', rotulo: 'Envolver com' },
   refatorar: { tipos: ['refactor'], vazio: 'Nenhuma refatoração aqui.', rotulo: 'Refatorar' },
-  gerar: { tipos: ['source.generate'], vazio: 'Nada para gerar aqui. Ponha o cursor dentro de uma classe.', rotulo: 'Gerar' },
+  gerar: { tipos: ['source.generate'], vazio: 'Nada para gerar aqui. Coloque o cursor dentro de uma classe.', rotulo: 'Gerar' },
 };
 
 interface MenuCorrecoes {

@@ -36,7 +36,7 @@ export function FaixaProva() {
   async function terminar() {
     const faltam = prova!.questoes.length - entregues;
     const texto = faltam
-      ? `${faltam === 1 ? 'Uma questão ainda não foi entregue; o que estiver escrito nela' : `${faltam} questões ainda não foram entregues; o que estiver escrito nelas`} vai junto. Depois de terminar você não pode mais mudar as respostas.`
+      ? `${faltam === 1 ? 'Uma questão ainda não foi entregue. O que você escreveu nela será enviado.' : `${faltam} questões ainda não foram entregues. O que você escreveu nelas será enviado.`} Depois de terminar você não pode mais mudar as respostas.`
       : 'Depois de terminar você não pode mais mudar as respostas.';
     if (await c.confirmar('Terminar a prova?', texto, 'Terminar e entregar', false)) void terminarProva();
   }
@@ -47,12 +47,12 @@ export function FaixaProva() {
         <strong>{prova.titulo}</strong>
         {prova.situacao === 'espera' && (
           <span>
-            Começa {dia(prova.inicio)} às {hora(prova.inicio)}, daqui a {falta(prova.inicio - relogio)}. As questões aparecem sozinhas na hora.
+            Começa {dia(prova.inicio)} às {hora(prova.inicio)}, daqui a {falta(prova.inicio - relogio)}. As questões aparecem nesse horário.
           </span>
         )}
         {prova.situacao === 'aberta' && (
           <span>
-            {entregues} de {prova.questoes.length} entregues. Sem IA, sem Aprender{prova.bloquearColar ? ' e sem colar' : ''}. Entrega automática às {hora(prova.fim)}.
+            {entregues} de {prova.questoes.length} entregues. {prova.bloquearColar ? 'IA, Aprender e colar estão desligados' : 'IA e Aprender estão desligados'}. Entrega automática às {hora(prova.fim)}.
           </span>
         )}
         {prova.situacao === 'terminou' && <span>Prova encerrada. As respostas entregues já estão com o professor; pode fechar esta aba.</span>}

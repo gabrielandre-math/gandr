@@ -132,7 +132,7 @@ export function RespostaIa({ lugar }: { lugar: Resposta['lugar'] }) {
       )}
       <footer className="resposta-ia-rodape">
         <AjustesDaResposta pensando={r.estado === 'pensando'} />
-        <span>Resposta de {r.origem}, nível {NOME_NIVEL[r.nivel]}. A IA pode errar: confira com o código e com o Gandr.</span>
+        <span>Resposta de {r.origem}, nível {NOME_NIVEL[r.nivel]}. A IA pode errar. Confira antes de usar.</span>
       </footer>
     </motion.section>
   );

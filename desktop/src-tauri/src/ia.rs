@@ -174,7 +174,7 @@ pub fn chave_valida(chave: &str) -> Result<String, String> {
         return Err("Cole a chave.".into());
     }
     if c.chars().any(char::is_whitespace) || c.len() > 512 || !c.is_ascii() {
-        return Err("Essa chave não parece certa: ela não tem espaços nem acentos.".into());
+        return Err("A chave não pode ter espaços nem acentos.".into());
     }
     Ok(c.to_string())
 }
@@ -233,9 +233,12 @@ fn chave_para(
     if r.chave_cabecalho.is_none() {
         return Ok(None);
     }
-    let guardada = cofre
-        .ler(provedor)
-        .map_err(|e| erro("cofre", format!("Não consegui ler o cofre do sistema: {e}")))?;
+    let guardada = cofre.ler(provedor).map_err(|e| {
+        erro(
+            "cofre",
+            format!("Não foi possível ler o cofre do sistema: {e}"),
+        )
+    })?;
     let precisa = ia::provedor(provedor).is_some_and(|p| p.chave);
     match guardada {
         None if precisa => {

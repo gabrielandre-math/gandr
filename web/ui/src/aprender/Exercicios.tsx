@@ -32,7 +32,7 @@ function Linhas({ exercicios }: { exercicios: DadosExercicio[] }) {
                 </span>
               ) : a === 'comecou' ? (
                 <span className="ap-exercicio-estado">
-                  <CircleDashed size={13} aria-hidden /> começado
+                  <CircleDashed size={13} aria-hidden /> em andamento
                 </span>
               ) : null}
             </button>
@@ -104,7 +104,7 @@ export function PaginaExercicios() {
     <article className="ap-artigo ap-pagina-exercicios">
       <h1>Exercícios</h1>
       <p className="ap-lead">
-        São {todos.length} exercícios na ordem do livro. Cada um só usa o que já apareceu até o capítulo dele, abre no editor e é corrigido na hora.
+        São {todos.length} exercícios, na ordem do livro. Cada um usa só o que foi ensinado até aquele capítulo, e a correção é na hora.
         {feitos > 0 && ` Você já resolveu ${feitos}.`}
       </p>
       {proximo ? (

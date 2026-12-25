@@ -23,11 +23,11 @@
   <a href="https://gabrielandre-math.github.io/gandr/editor/"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/telas/memoria-escuro.png"><source media="(prefers-reduced-motion: reduce)" srcset="assets/telas/memoria-claro.png"><source media="(prefers-color-scheme: dark)" srcset="assets/telas/editor-escuro.webp"><img src="assets/telas/editor-claro.webp" alt="Animação do editor do Gandr: um algoritmo é digitado e executado, a memória e o fluxograma avançam passo a passo, o diagrama de classes se monta a partir do código, a aba Big O mede uma ordenação e uma árvore binária é desenhada" width="100%"></picture></a>
 </p>
 
-O Gandr confere os tipos antes de rodar, explica cada erro com a correção e mostra a memória do programa linha por linha. A sintaxe é próxima da de C# e Java, para a troca de linguagem depois ser fácil. Foi escrito do zero em Rust.
+O Gandr confere os tipos antes de rodar, explica cada erro e mostra a memória do programa linha por linha. A sintaxe é parecida com a de C# e Java, o que ajuda quem vai estudar essas linguagens depois. Foi escrito do zero em Rust.
 
 ## Começar
 
-**No navegador.** Abra o [editor](https://gabrielandre-math.github.io/gandr/editor/) e aperte Executar. Não precisa instalar nem criar conta: o programa roda no próprio navegador, e o projeto fica guardado nele. O botão Exemplos traz programas prontos, e o Aprender ensina a linguagem do começo.
+**No navegador.** Abra o [editor](https://gabrielandre-math.github.io/gandr/editor/) e aperte Executar. Não precisa instalar nem criar conta: o programa roda no próprio navegador, e o projeto fica guardado nele. O botão Exemplos tem programas prontos, e o Aprender ensina a linguagem desde o começo.
 
 **No computador.** Os executáveis de cada versão, para Linux, macOS e Windows, ficam na [página de lançamentos](https://github.com/gabrielandre-math/gandr/releases). Para ter a versão mais recente, instale o [Rust](https://www.rust-lang.org/pt-BR/tools/install) e compile:
 
@@ -77,14 +77,14 @@ São 212 códigos de erro, aviso e dica, e `gandr explicar` mostra a explicaçã
 
 ## O que dá para ver no editor
 
-**Algoritmos.** O teste de mesa mostra o que mudou em cada linha, e no modo Conferir é o aluno que preenche a tabela. A aba Big O roda a função com entradas cada vez maiores, conta as operações e compara a medida com o que se espera pela leitura do código.
+**Algoritmos.** O teste de mesa mostra o que mudou em cada linha, e no modo Conferir o aluno preenche a tabela. A aba Big O roda a função com entradas cada vez maiores, conta as operações e compara o resultado com a estimativa feita pelo código.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/teste-de-mesa-escuro.png"><img src="assets/telas/teste-de-mesa-claro.png" alt="Teste de mesa do editor, com uma linha para cada mudança e a casa do vetor que mudou em destaque" width="410"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/big-o-escuro.png"><img src="assets/telas/big-o-claro.png" alt="Aba Big O do editor, com o gráfico de operações de uma ordenação: quadrática com a entrada aleatória ou invertida e linear com a entrada já ordenada" width="410"></picture>
 </p>
 
-**Orientação a Objetos e Estruturas de Dados.** O diagrama de classes sai do código, assim como os outros 13 diagramas da UML 2.5. Pilhas, filas, listas, árvores e grafos são desenhados na tela com `desenhar(valor)`.
+**Orientação a Objetos e Estruturas de Dados.** O editor gera o diagrama de classes a partir do código, e também os outros 13 diagramas da UML 2.5. Pilhas, filas, listas, árvores e grafos são desenhados na tela com `desenhar(valor)`.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/telas/diagrama-escuro.png"><img src="assets/telas/diagrama-claro.png" alt="Diagrama de classes gerado do código, com uma interface, uma classe abstrata, duas classes que herdam dela e uma agregação" width="410"></picture>
@@ -93,7 +93,7 @@ São 212 códigos de erro, aviso e dica, e `gandr explicar` mostra a explicaçã
 
 ## Na sala de aula
 
-O professor escreve a disciplina no topo do arquivo, e o compilador recusa o que ainda não foi ensinado, dizendo em que disciplina aquilo entra:
+O professor escreve o nível da disciplina no topo do arquivo. Se o aluno usar algo que ainda não foi ensinado, o compilador recusa e diz em que disciplina aquilo aparece:
 
 | Nível | O que libera |
 |---|---|
@@ -105,9 +105,9 @@ O professor escreve a disciplina no topo do arquivo, e o compilador recusa o que
 - **Livro-texto:** [29 capítulos](docs/livro/LEIA-ME.md), de Algoritmos 1 a Estruturas de Dados, com 355 exemplos testados.
 - **Exercícios:** [123 exercícios](exercicios/LEIA-ME.md) por disciplina e assunto, prontos para o corretor.
 - **Corretor:** [`gandr corrigir`](docs/testes-e-corretor.md) corrige as respostas da turma com um comando, e há modo prova e aviso de respostas parecidas.
-- **Turmas:** a [plataforma de turmas](docs/turmas.md) reúne contas, atividades e notas, e o [painel do professor](docs/painel-do-professor.md) mostra onde a turma trava.
+- **Turmas:** a [plataforma de turmas](docs/turmas.md) reúne contas, atividades e notas, e o [painel do professor](docs/painel-do-professor.md) mostra em quais exercícios a turma tem mais dificuldade.
 
-Quem já tem material em outra linguagem pode abrir programas de VisuAlg, Portugol Studio, Delégua e [mais nove](docs/dialetos.md). Na hora de mudar, o Gandr [traduz o programa](docs/traducao.md) para Python, JavaScript ou Java.
+Quem já tem material em outra linguagem pode abrir programas de VisuAlg, Portugol Studio, Delégua e [mais nove](docs/dialetos.md). Quando a turma for para outra linguagem, o Gandr [traduz o programa](docs/traducao.md) para Python, JavaScript ou Java.
 
 ## Desempenho
 
@@ -118,7 +118,7 @@ Quem já tem material em outra linguagem pode abrir programas de VisuAlg, Portug
   </picture>
 </p>
 
-Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens, e o Gandr termina antes nos 11. Medido em 22/12/2026 (dicionários em 23/12) num Linux x64 (Intel Xeon 2,1 GHz), menor tempo de 5 rodadas, contando abrir o programa (no Java, a JVM). Os números e como repetir a medição estão em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md).
+Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três linguagens, e o Gandr foi o mais rápido em todos. Medido em 22/12/2026 (dicionários em 23/12) num Linux x64 (Intel Xeon 2,1 GHz), menor tempo de 5 rodadas, contando abrir o programa (no Java, a JVM). Os números e como repetir a medição estão em [`benchmarks/RESULTADOS.md`](benchmarks/RESULTADOS.md).
 
 ## Documentação
 
@@ -144,8 +144,6 @@ Os 11 programas de [`benchmarks/`](benchmarks) fazem a mesma coisa nas três lin
 | `gandr traduzir programa.gandr --para java` | traduz para Java (ou Python, JavaScript) |
 | `gandr compilar programa.gandr` | gera um executável |
 | `gandr` | abre o modo interativo |
-
-Todos os comandos em [`docs/linha-de-comando.md`](docs/linha-de-comando.md).
 
 Todos os comandos estão em [`docs/linha-de-comando.md`](docs/linha-de-comando.md).
 
@@ -208,7 +206,7 @@ Um programa passa por texto, tokens, árvore sintática, árvore verificada (com
 
 ## Como contribuir
 
-Relatos de erro, sugestões e exercícios de sala de aula são bem-vindos nas [issues](https://github.com/gabrielandre-math/gandr/issues). Para uma mudança grande, abra uma issue antes, para conversar. O que você envia entra pela mesma licença do projeto. Mensagens, comentários e documentação são escritos em português do Brasil.
+Relatos de erro, sugestões e exercícios de sala de aula são bem-vindos nas [issues](https://github.com/gabrielandre-math/gandr/issues). Antes de uma mudança grande, abra uma issue para conversar. O que você envia entra pela mesma licença do projeto. Mensagens, comentários e documentação são escritos em português do Brasil.
 
 Uma mudança no código só entra com estes três passos passando, e o CI roda os três a cada envio:
 
@@ -222,7 +220,7 @@ cargo test --workspace
 <summary><b>Como funciona a suíte de conformidade</b></summary>
 <br>
 
-`cargo test` inclui a suíte de conformidade: cada programa em `conformidade/` tem um `.saida` com a saída esperada e, quando for o caso, um `.entrada` com o que o aluno digita e um `.erros` com as mensagens exatas que o Gandr deve mostrar. Uma mudança que piore uma mensagem de erro quebra o teste do mesmo jeito que uma mudança que quebre um cálculo. Todo recurso novo vem com seus programas de conformidade, e todo erro novo vem com um código e uma explicação no catálogo.
+`cargo test` inclui a suíte de conformidade: cada programa em `conformidade/` tem um `.saida` com a saída esperada e, quando for o caso, um `.entrada` com o que o aluno digita e um `.erros` com as mensagens exatas que o Gandr deve mostrar. Se uma mudança alterar uma mensagem de erro ou o resultado de um cálculo, o teste falha. Todo recurso novo precisa de programas de conformidade, e todo erro novo precisa de um código e de uma explicação no catálogo.
 
 Para regenerar os arquivos esperados depois de uma mudança intencional nas mensagens:
 
@@ -242,7 +240,7 @@ O código do Gandr foi escrito do zero, em Rust, e funciona de outro jeito: conf
 
 Copyright (c) 2026 Gabriel André de Lima Silva.
 
-| O quê | Licença | Em poucas palavras |
+| O quê | Licença | Resumo |
 |---|---|---|
 | O código | [MPL 2.0](LICENSE) | pode usar, mudar e distribuir, até num produto pago; quem distribui um arquivo mudado do Gandr publica o código desse arquivo |
 | O livro ([`docs/livro`](docs/livro)) e os exercícios ([`exercicios`](exercicios)) | [CC BY-SA 4.0](docs/livro/LICENSE) | pode copiar, adaptar e imprimir para a turma, com o crédito ao autor e a mesma licença na versão adaptada |

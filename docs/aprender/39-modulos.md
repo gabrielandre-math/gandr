@@ -5,7 +5,7 @@ resumo: Usar os módulos prontos com importar, dividir o programa em arquivos co
 livro: 06-funcoes
 ---
 
-O que não é de uso diário fica em **módulos**, que entram no programa com
+Muitas funções prontas ficam em **módulos**, que você traz para o programa com
 `importar`. O nome do módulo vira um prefixo.
 
 ```gandr
