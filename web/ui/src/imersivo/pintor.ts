@@ -47,12 +47,17 @@ export function medidor(ctx: CanvasRenderingContext2D): Medir {
 
 /** Desenha os traços num canvas já na escala da tela. */
 export function pintar(ctx: CanvasRenderingContext2D, tracos: Traco[]) {
+  // trocar de letra custa mais do que escrever: só quando ela muda
+  let letra = '';
   for (const t of tracos) {
     if (t.a <= 0.004) continue;
     ctx.globalAlpha = Math.min(1, t.a);
     if (t.o === 'txt') {
-      ctx.font = `${t.w} ${t.t}px ${FONTES[t.f]}`;
-      aperto(ctx, t.w, t.t);
+      const desta = `${t.w} ${t.t}px ${FONTES[t.f]}`;
+      if (desta !== letra) {
+        ctx.font = letra = desta;
+        aperto(ctx, t.w, t.t);
+      }
       ctx.textAlign = ALINHA[t.al];
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = t.c;
