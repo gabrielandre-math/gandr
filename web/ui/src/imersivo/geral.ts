@@ -4,7 +4,7 @@
 // as peças no lugar; vetor, tupla, conjunto e dicionário são casas; e os
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
-import { nosDasCasas } from './acesos';
+import { nosDasPosicoes } from './acesos';
 import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, espacoDe, novo, saidaNoEspaco, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
@@ -361,22 +361,20 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const indicesNosNos = (m: Atores, ds: Desenho[], { passo: p, pecas }: Montagem) => {
     const casas: [string, string][] = [];
     for (const d of semOVetor(p, ds)) {
-      const comeco = `peca:${d.id}:`;
       const jaTem = new Set(ds.find((x) => x.id === d.id + 1e9)!.apontam?.map(([n]) => n));
-      for (const [no, casa] of nosDasCasas(p, pecas)) {
+      for (const { no, vetor, k: onde } of nosDasPosicoes(p)) {
         const a = m.get(no);
-        if (!a || !casa.startsWith(comeco) || !no.startsWith(`cena:${d.id + 1e9}:`)) continue;
-        const k = (pecas[d.id] ?? []).indexOf(Number(casa.slice(comeco.length)));
-        const onde = k < 0 ? Number(casa.slice(comeco.length)) : k;
+        if (!a || vetor.id !== d.id) continue;
+        const casa = chaveDaCasa(d, p, pecas, 0, onde);
         const [rx, ry] = [a.w / 2, a.h / 2];
         const aqui = (d.apontados ?? []).filter((x) => x.eixo === 0 && x.valor === onde && !jaTem.has(x.nome));
         // do lado contrário ao da ligação que chega do pai
         const doPai = [...m].find(([k]) => k.startsWith(`cena:${d.id + 1e9}:`) && k.endsWith(`>${no.split(':').pop()}`))?.[1].pontos?.[0][0];
         casas.push([casa, no]);
         const letra = Math.min(1, a.w / 73);
-        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + rx * 0.86 * (doPai !== undefined && doPai < a.x ? 1 : -1), y: a.y - ry * 0.98, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
+        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + (rx + (4 + 6 * `${onde}`.length) * letra) * (doPai !== undefined && doPai < a.x ? 1 : -1), y: a.y - ry * 0.5, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
         for (const x of aqui) {
-          const lugares: Ator['lugares'] = [[a.x, a.y - ry - 22, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
+          const lugares: Ator['lugares'] = [[a.x, a.y - ry - 27, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
           m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: a.x, y: lugares[0][1], texto: x.nome, tam: 24 * Math.max(0.8, letra), peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
         }
       }
@@ -400,7 +398,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // o que já tem o nome escrito em algum bloco à vista não ganha caixa
     const comNome = new Set([...ms.flatMap((m) => [...(m.formas[0].nomes ?? [])].filter((n) => m.formas.every((f) => !f.nomes || f.nomes.has(n)))), ...ds.flatMap((d) => (d.cena ? (d.apontados ?? []).filter((a) => !a.campo).map((a) => a.nome) : []))]);
     const seguros = new Set(variaveisDe(p).flatMap((v) => (ehRef(v.valor) && comNome.has(v.nome) ? [v.valor.ref] : [])));
-    const nosNos = new Set(semOVetor(p, ds).flatMap((d) => (d.apontados ?? []).map((a) => a.nome)));
+    const nosNos = new Set(semOVetor(p, ds).flatMap((d) => {
+      // o índice que passou do fim não tem nó: ele fica na caixa dele
+      const comNo = new Set(nosDasPosicoes(p).filter((x) => x.vetor.id === d.id).map((x) => x.k));
+      return (d.apontados ?? []).filter((a) => a.eixo === 0 && comNo.has(a.valor)).map((a) => a.nome);
+    }));
     const caixas = caixasDe(p, (id) => seguros.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
