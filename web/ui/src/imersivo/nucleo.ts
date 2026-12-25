@@ -505,6 +505,16 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
           }
         }
       });
+      // na lista recuada, o nome de uma fila de irmãos de dentro cairia em cima da linha da fila de fora, que já diz o mesmo
+      if (d.irmaos) {
+        const linhas = [...m.values()].flatMap((x) => (x.forma === 'aresta' && x.pontos && x.pontos.length > 3 ? [x.pontos] : []));
+        for (const [k, r] of [...m]) {
+          if (!k.startsWith('ramo:') || r.anc !== 'd') continue;
+          const esq = r.x - larguraDe((r.texto ?? '').length, r.tam);
+          const [cima, baixo] = [r.y - r.tam / 2, r.y + r.tam / 2];
+          if (linhas.some((ps) => ps.slice(1).some(([x, y], i) => x === ps[i][0] && x > esq && x < r.x && Math.max(y, ps[i][1]) > cima && Math.min(y, ps[i][1]) < baixo))) m.delete(k);
+        }
+      }
     },
   };
 }

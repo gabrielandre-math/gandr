@@ -1047,8 +1047,9 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     if (numeros && parado && !deChamadas && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
   // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
+  // aqui os nós são discos de um tamanho só: um nome comprido pede as caixas do núcleo
   const raiz = arvoreSozinha(passos);
-  if (raiz !== null) return arranjoDaArvore(estreita, passos, raiz);
+  if (raiz !== null && passos.every((p) => Object.keys(p.montao).every((id) => valorDoObjeto(p, Number(id)).length <= 4))) return arranjoDaArvore(estreita, passos, raiz);
   // um texto que as chamadas leem com um índice fica à vista, com ele embaixo; a pilha vai do lado
   if (!estruturas.size && !objetos && recursao && !passos.some((p) => p.quadros.length > 1 && p.letras?.some((x) => x.apontados.length))) return arranjoDosAndares(estreita, passos);
   return arranjoGeral(vista, passos);
