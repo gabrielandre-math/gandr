@@ -265,7 +265,7 @@ function deOndeSai(trecho: string, n: number, p: Passo, pecas: Record<string, nu
     const v = variavel(p, quem);
     const [o, d] = ehRef(v) ? [p.montao[String(v.ref)], p.desenhos.find((x) => x.id === v.ref)] : [];
     const c = o ? acha(o) : -1;
-    return d && c >= 0 ? { o: o!, c, pecas: [chaveDaCasa(d, p, pecas, 0, c)] } : null;
+    return c >= 0 ? { pecas: d ? [chaveDaCasa(d, p, pecas, 0, c)] : [] } : null;
   };
   if (nome === 'chaves') return ((x) => x && { de: dono, pecas: x.pecas })(casaDe(dono, (o) => (o.entradas && n < o.entradas.length ? n : -1)));
   if (nome === 'inverter') return ((x) => x && { de: dono, pecas: x.pecas })(casaDe(dono, (o) => (o.itens?.length ?? 0) - 1 - n));
@@ -282,8 +282,9 @@ function deOndeSai(trecho: string, n: number, p: Passo, pecas: Record<string, nu
 
 /** O valor de uma chave escrita no código: um nome, um valor ou textos emendados com `+`. */
 function textoPronto(t: string, p: Passo): string | null {
-  const xs = t.split(/\s+\+\s+/).map((x) => {
-    const [, nome] = /^(?:texto\()?([\p{L}_][\p{L}\d_]*)\)?$/u.exec(x) ?? [];
+  const xs = t.split(/\s+\+\s+/).map((y) => {
+    const x = /^texto\((.*)\)$/.exec(y)?.[1] ?? y;
+    const nome = /^[\p{L}_][\p{L}\d_]*$/u.exec(x)?.[0];
     const v = nome ? variavel(p, nome) : undefined;
     return nome ? (v && !ehRef(v) ? (v.texto ?? null) : null) : /^("[^"]*"|-?\d+)$/.test(x) ? x : null;
   });
@@ -858,6 +859,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const lidas = (espera: boolean) => b.desenhos.filter((d) => (espera || !d.espera) && d.grade).flatMap((d) => pecasDos(d, b, pecas, d.marcas?.lidas));
     const usa = [...lidas(false), ...(b.letras ?? []).flatMap((x) => x.marcas.lidas.flatMap(([de, ate]) => Array.from({ length: Math.min(20, ate - de + 1) }, (_, i) => `letra:${x.nome}:${de + i}`)))];
     const feitos = new Set<number>();
+    // o que mapear e filtrar juntaram já encheu item por item
+    const juntou = ps[k].pronta?.resultado?.id;
+    if (juntou !== undefined && b.pronta?.resultado?.id !== juntou) feitos.add(juntou);
     const ehFuncao = (v: Valor) => ehRef(v) && b.montao[String(v.ref)]?.tipo === 'funcao';
     // o fim de um procedimento: o que ele mudou aparece antes de ele voltar
     const noFim = voltou && !devolve;
@@ -1260,7 +1264,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         por(k, 'indice', agora(), aponta ? 520 : 760, [`${x.nome} ${primeira() ? 'começa em' : 'vai para'} ${encurtar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, marco: 'volta' });
       } else if (doLaco) {
         const saiu = deOndeSai(trecho, voltaDe(), a, pecas);
-        por(k, 'indice', agora(), 900, [`${x.nome} pega o ${primeira() ? 'primeiro' : 'próximo'} valor${saiu ? ` de ${encurtar(saiu.de, 24)}` : ''}: ${cortar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, usa: saiu?.pecas ?? usa, marco: 'volta' });
+        por(k, 'indice', agora(), 900, [`${x.nome} pega o ${primeira() ? 'primeiro' : 'próximo'} valor${saiu ? ` de ${encurtar(saiu.de, 24)}` : ''}: ${cortar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, usa: saiu?.pecas.length ? saiu.pecas : usa, marco: 'volta' });
       } else guardar(x.nome, velha?.valor, x.valor, { variavel: x.nome }, {});
     }
 

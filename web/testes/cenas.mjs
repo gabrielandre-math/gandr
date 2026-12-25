@@ -377,6 +377,128 @@ var perto = 2.0 / 3.0;
   }
 }
 
+// a frase diz o que aconteceu, e nunca outra coisa: um programa pequeno para cada regra
+{
+  const contar = async (codigo, entrada = '') => {
+    const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, entrada, 0, 7);
+    if (!r.compilou) confere(false, 'os programas das frases compilam', [codigo, r.diagnosticos]);
+    const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
+    const evs = m.acontecimentos(trecho);
+    return { evs, trecho, frases: evs.map((e) => e.frase.join('').replace(/\s+/g, ' ').trim()) };
+  };
+  const tem = (frases, f, como = f) => confere(frases.some((x) => x.includes(f)), `frases: ${como}`, frases);
+  const nao = (frases, re, como) => confere(!frases.some((x) => re.test(x)), `frases: ${como}`, frases.filter((x) => re.test(x)));
+  {
+    const { frases } = await contar(`para lata de 5 ate 3 passo -1 { escreva(lata); }
+para fora em 0..2 { para dentro em 0..2 { escreva(fora, dentro); } }
+`);
+    const doLaco = (n) => frases.filter((f) => f.startsWith(`${n} `));
+    confere(doLaco('lata').join('|') === 'lata começa em 5.|lata vai para 4.|lata vai para 3.', 'frases: o laço que desce começa uma vez só', doLaco('lata'));
+    confere(doLaco('dentro').map((f) => /primeiro/.test(f)).join() === 'true,false,true,false', 'frases: o laço de dentro recomeça a cada volta do de fora', doLaco('dentro'));
+  }
+  {
+    const { frases, evs } = await contar(`var balde = 7;
+var pote = 2;
+balde, pote = pote, balde;
+balde, pote = pote, balde % pote;
+var (peso, altura) = (61, 170);
+`);
+    tem(frases, 'balde e pote trocam os valores.');
+    tem(frases, 'Agora balde vale 7 e pote vale 2.');
+    const [p, q] = ['peso', 'altura'].map((n) => evs.findIndex((e) => e.frase[0].startsWith(`${n} começa`)));
+    confere(p >= 0 && q === p + 1 && !evs[p].para.passo.globais.concat(evs[p].para.passo.quadros.flatMap((x) => x.variaveis)).some((v) => v.nome === 'altura'), 'frases: as partes desmontadas aparecem uma a uma', frases);
+  }
+  {
+    const { frases } = await contar(`classe Fatia {
+    publico cima: inteiro;
+    publico baixo: inteiro;
+    construtor(cima: inteiro, baixo: inteiro) { isto.cima = cima; isto.baixo = baixo; }
+}
+funcao partir(n: inteiro): Fatia { retorna novo Fatia(n, n * 2); }
+funcao pontas(v: inteiro[]): (inteiro, inteiro) { retorna (v[0], v[tamanho(v) - 1]); }
+var metade = partir(3);
+var (a1, b1) = pontas([4, 8, 6]);
+`);
+    tem(frases, 'pontas([4, 8, 6]) devolve (4, 6).', 'a tupla devolvida aparece inteira');
+    nao(frases, /<|#\d/, 'nenhum número interno de objeto');
+    confere(frases.filter((f) => f.startsWith('Nasce um objeto Fatia')).length === 1, 'frases: um objeto nasce uma vez', frases);
+  }
+  {
+    const { frases } = await contar(`enumeracao Cor { Azul, Verde }
+classe Peca { publico cor: Cor; publico lado: inteiro; construtor(cor: Cor, lado: inteiro) { isto.cor = cor; isto.lado = lado; } }
+classe Caixa { publico pecas: Peca[] = []; construtor() { para k de 1 ate 2 { isto.pecas.adicionar(novo Peca(Cor.Azul, k)); } } }
+var brinquedo = novo Caixa();
+`);
+    const nasce = frases.filter((f) => f.startsWith('Nasce'));
+    confere(nasce.length === 3 && nasce[0].includes('cor Azul e lado 1') && nasce[2].includes('Caixa'), 'frases: quem constrói outros nasce depois deles, uma vez só', nasce);
+  }
+  {
+    const { frases, evs } = await contar(`var palpite = 0;
+palpite = leia.inteiro("quanto? ");
+`, '44\n');
+    const [p, q] = [frases.findIndex((f) => f.includes('escreve: quanto?')), frases.findIndex((f) => f === 'palpite recebe a resposta: 44.')];
+    confere(p >= 0 && q === p + 1 && evs[p].para.passo.globais.concat(evs[p].para.passo.quadros[0].variaveis).find((v) => v.nome === 'palpite').valor.texto === '0', 'frases: o leia pergunta antes de receber', frases);
+  }
+  {
+    const { frases } = await contar(`var dobro = (x: inteiro) => x * 2;
+var saltos = [3, 5];
+var maiores = saltos.mapear(s => s + 10);
+var alto = maximo(saltos[0], 4);
+var quase = 1.2 - 0.4 * 3;
+escreva(dobro(6), maiores, alto);
+`);
+    tem(frases, 'chama dobro(6)', 'a função guardada atende pelo nome da variável');
+    tem(frases, '6 vezes 2 dá 12.');
+    tem(frases, '3 mais 10 dá 13. 13 entra no resultado.');
+    tem(frases, '5 mais 10 dá 15. 15 entra no resultado.');
+    nao(frases, /maiores: entrou/, 'o que mapear juntou não entra de novo');
+    tem(frases, 'O maior entre 3 e 4 é 4.');
+    nao(frases, /anônima|e-1\d/, 'nem função anônima nem resto de conta com vírgula');
+  }
+  {
+    const { frases, evs } = await contar(`var vizinhos: dicionario<texto, texto[]> = {"p1": ["q", "r"], "z1": ["p"]};
+var agora = "p";
+para cada ir em vizinhos.obter(agora + texto(1), []) { escreva(ir); }
+var ida = [10, 20];
+var volta = [7];
+para cada km em ida.concatenar(volta) { escreva(km); }
+`);
+    tem(frases, 'ir pega o primeiro valor de vizinhos["p1"]: "q".');
+    tem(frases, 'km pega o próximo valor de ida: 20.');
+    tem(frases, 'km pega o próximo valor de volta: 7.');
+    const e = evs.find((x) => x.frase[0].includes('de vizinhos["p1"]'));
+    confere(e.usa.length === 1 && e.usa[0].includes('"p1"'), 'frases: a linha do dicionário de onde o valor saiu acende', e.usa);
+  }
+  {
+    const { frases } = await contar(`registro Time { nome: texto; pontos: inteiro; }
+funcao ganha(a: Time, b: Time): logico { retorna a.pontos > b.pontos; }
+var tabela = [Time("Leste", 4), Time("Oeste", 9)];
+var j = 0;
+var fora = Time("Norte", 6);
+se j >= 0 e ganha(fora, tabela[j]) { escreva("sobe"); }
+`).catch((e) => ({ frases: [String(e)] }));
+    tem(frases, 'ganha(fora, "Leste")?', 'o objeto numa pergunta aparece pelo nome, e não com todos os campos');
+  }
+  {
+    // a troca com o vetor em casas: acende quem recebe
+    const codigo = `var fila = ["dado", "bola", "anel"];
+var i = 0;
+var guarda = fila[i];
+fila[i] = fila[i + 1];
+fila[i + 1] = guarda;
+escreva(fila);
+`;
+    const { evs, trecho } = await contar(codigo);
+    const e = evs.find((x) => x.frase[0].includes('para a posição 0'));
+    for (const [onde, tela] of Object.entries(TELAS)) {
+      const t = m.quadro(m.arranjar(m.passosComFim(trecho), m.vistaDe(tela)), e, 0.5, '', { tema: m.TEMAS.escuro, tela, medir });
+      const verde = t.filter((x) => x.o === 'ret' && x.c === m.TEMAS.escuro.verde);
+      const casas = t.filter((x) => x.o === 'txt' && x.s === '"bola"').map((x) => x.x);
+      confere(verde.length && Math.abs(verde[0].x + verde[0].w / 2 - Math.min(...casas)) < verde[0].w, `troca em casas (${onde}): acende a casa que recebe o valor`, [verde, casas]);
+    }
+  }
+}
+
 // o que a última linha do programa muda aparece no quadro final
 for (const [nome, codigo, espera] of [
   ['vetor', 'var notas = [5, 6, 7];\nnotas[1] = 42;\n', '42'],
