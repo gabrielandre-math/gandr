@@ -14,7 +14,7 @@ use gandr_diagnosticos::{sem_acentos, CLASSES_ERRO};
 
 use crate::nativo::ValorNativo;
 use crate::valor::{Closure, Objeto};
-use crate::{ErroExec, Quadro, Resultado, Tratador, Valor, Vm};
+use crate::{ErroExec, Quadro, Resultado, Tratador, Txt, Valor, Vm};
 
 /// Onde um gerador parou: o `ip` logo depois do `produzir`, as posições
 /// locais e os `tente` abertos (o `ip` do `pegue` e a altura relativa).
@@ -72,6 +72,27 @@ impl ValorNativo for EstadoGerador {
 }
 
 impl Vm {
+    /// A função de um gerador parado e o que ela guarda até continuar.
+    pub(crate) fn guarda_do_gerador(&self, o: &Objeto) -> Option<(Txt, Vec<(Txt, Valor)>)> {
+        let n = self.gerador_de(o)?;
+        let fase = estado(&n).fase.try_borrow().ok()?;
+        let Fase::Pausado(p) = &*fase else {
+            return None;
+        };
+        let proto = &p.closure.proto;
+        let vive = |slot: usize| {
+            let (ini, fim) = proto.vida.get(slot).copied().unwrap_or((u32::MAX, 0));
+            // antes de começar, ela só tem o que recebeu
+            slot < proto.aridade as usize || (ini <= p.ip as u32 && (p.ip as u32) < fim)
+        };
+        let nomes = proto.nomes_locais.iter().enumerate();
+        let campos = nomes
+            .filter(|(s, n)| !n.is_empty() && !n.starts_with('(') && vive(*s))
+            .filter_map(|(s, n)| Some((n.clone(), p.pilha.get(s)?.clone())))
+            .collect();
+        Some((proto.nome.clone(), campos))
+    }
+
     fn classe_gerador(&mut self) -> Rc<crate::valor::ClasseRt> {
         if let Some(c) = &self.classe_gerador {
             return c.clone();

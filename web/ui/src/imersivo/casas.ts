@@ -67,13 +67,9 @@ function abrirListas(passos: Passo[]) {
   // numa recursão sem mais nada na tela, quem conta a história são os andares das chamadas
   const recursao = passos.some(recursaoEm);
   if (recursao && !passos.some((p) => p.desenhos.length || soltosDe(p).length)) return;
-  const topo = (p: Passo) => p.quadros[p.quadros.length - 1];
-  // enquanto espera por uma função que tem as próprias estruturas, a lista de quem chamou só tomaria o lugar delas
-  const cheias = new Set(passos.filter((p) => p.quadros.length > 1 && (p.letras?.length || p.reta || p.desenhos.some((d) => !d.espera))).map((p) => topo(p).funcao));
   const guardadas = new Map<string, Caixa>();
   for (const p of passos)
     for (const x of p.listas ?? []) {
-      if (x.espera && cheias.has(topo(p)?.funcao)) continue;
       const id = DAS_LISTAS + x.laco;
       const chave = `${id}/${x.itens.map((v) => v.texto).join()}`;
       if (!guardadas.has(chave)) guardadas.set(chave, { tipo: 'vetor', itens: x.itens } as Caixa);

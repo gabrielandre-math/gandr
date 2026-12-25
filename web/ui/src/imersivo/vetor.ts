@@ -161,7 +161,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
   const daTabela = junto ? undefined : t.dobra.get(ds[0].id);
   if (daTabela && maximo <= cabem && cabem % daTabela === 0) return [forma(daTabela, cabem / daTabela, false), forma(daTabela, cabem / daTabela, false, true)].map((b, i) => ({ ...b, perde: i * 0.03 }));
   if (emPe && !junto) return [deCima(), ...divisoes(cabem).map((n) => forma(n, Math.ceil(cabem / n), false))];
-  const umaSo = cabeNumaLinha(maximo, (30 / baixa.tam) * maximo * (baixa.w + VAO) + (junto ? larguraDe(letrasDoTitulo, 25) + 34 : 0), estreita);
+  const umaSo = (ds[0].lista && maximo <= CURTO[estreita ? 'telefone' : 'pc']) || cabeNumaLinha(maximo, (30 / baixa.tam) * maximo * (baixa.w + VAO) + (junto ? larguraDe(letrasDoTitulo, 25) + 34 : 0), estreita);
   // no telefone, casas largas numa linha só ficam miúdas: uma embaixo da outra, como numa lista, a letra cresce
   const lista = estreita && !junto && larga > 110 && maximo > 2 && maximo <= 10 ? [{ ...deCima(), perde: 0.12 }] : [];
   return (umaSo ? [cabem] : divisoes(cabem)).flatMap((n) => {

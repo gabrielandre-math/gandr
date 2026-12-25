@@ -78,7 +78,7 @@ export interface Plano {
 export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean): Plano {
   const papeis = [...vs.keys()];
   const formas = papeis.map((x) => [...vs.get(x)!.formas.values()].filter((f) => vs.get(x)!.maior.formas.has(f.id)).filter((f, i, fs) => !i || f.k < 1 || !fs.slice(0, i).some((g) => g.w <= f.w && g.h <= f.h && g.letra * g.k >= f.letra * f.k && g.perde <= f.perde)));
-  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x) })), vista, folgas, crescer ? 'melhor' : 'dada', crescer);
+  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x), fixa: x === 'recolhidas' })), vista, folgas, crescer ? 'melhor' : 'dada', crescer);
   return { vs, planta, fora: new Set(), lugares: new Map(planta.lugares.map((l) => { const f = formas[l.i][l.forma]; return [papeis[l.i], { ...l, id: f.id, w: f.w, h: f.h }]; })) };
 }
 
@@ -89,6 +89,48 @@ export function naVaga(m: Montavel, l: { id: string; w: number; h: number }): { 
   if (i >= 0) return { b: m.formas[i], k: encolhe(m.formas[i]) };
   const cabe = m.formas.find((b) => encolhe(b) > 0.99) ?? m.formas.reduce((a, b) => (encolhe(b) * (b.k ?? 1) > encolhe(a) * (a.k ?? 1) ? b : a));
   return { b: cabe, k: encolhe(cabe) };
+}
+
+/** Uma parte da planta: o centro e o tamanho. */
+export interface Enquadre {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** A câmera só muda quando a letra cresce bastante com isso. */
+const GANHO = 1.3;
+/**
+ * De cada passo, a parte da planta com o que está na tela por perto dele: até
+ * `perto` passos antes e depois. Quem vai e volta a toda hora conta sempre, e
+ * assim a câmera quase não se mexe. Nada quando a planta inteira serve.
+ */
+export function enquadrar(planos: Plano[], papeis: string[][], perto: number, folga: Folgas, vista: Vista): (Enquadre | undefined)[] {
+  const n = planos.length;
+  const zoom = (w: number, h: number) => Math.min(folga.maximo, vista.w / (w + folga.lados), vista.h / (h + folga.alto));
+  const conta = new Map<string, number>();
+  const r: { q: Enquadre; z: number }[] = [];
+  const feitos = new Map<Plano, Map<string, { q: Enquadre; z: number }>>();
+  const somar = (i: number, d: number) => i >= 0 && i < n && papeis[i].forEach((x) => conta.set(x, (conta.get(x) ?? 0) + d));
+  for (let i = 0; i < Math.min(perto, n); i++) somar(i, 1);
+  for (let i = 0; i < n; i++) {
+    somar(i + perto, 1);
+    somar(i - perto - 1, -1);
+    const plano = planos[i];
+    const quais = [...plano.lugares.keys()].filter((x) => (conta.get(x) ?? 0) > 0);
+    const deles = feitos.get(plano) ?? feitos.set(plano, new Map()).get(plano)!;
+    const chave = quais.join();
+    let f = deles.get(chave);
+    if (!f) {
+      const ls = quais.map((x) => plano.lugares.get(x)!);
+      const [x0, x1] = [Math.min(...ls.map((l) => l.x - (l.w * l.escala) / 2)), Math.max(...ls.map((l) => l.x + (l.w * l.escala) / 2))];
+      const [y0, y1] = [Math.min(...ls.map((l) => l.y - (l.h * l.escala) / 2)), Math.max(...ls.map((l) => l.y + (l.h * l.escala) / 2))];
+      const q = ls.length ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: plano.planta.w, h: plano.planta.h };
+      deles.set(chave, (f = { q, z: zoom(q.w, q.h) }));
+    }
+    r.push(f);
+  }
+  return r.map(({ q, z }, i) => (z > zoom(planos[i].planta.w, planos[i].planta.h) * GANHO ? q : undefined));
 }
 
 /** Onde vale dividir `n` passos, com o custo de cada pedaço e o preço de cada corte. */

@@ -176,6 +176,7 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   if (!v) return '';
   if (!ehRef(v)) return v.texto ?? 'nulo';
   const c = p.montao[String(v.ref)];
+  if (/\(\)$/.test(c?.classe ?? '')) return c!.classe!;
   const noDesenho = c?.campos ? escritoNo(p, v.ref!) : undefined;
   if (noDesenho && filhosDe(p, v.ref!).length + Object.values(c!.campos!).filter((x) => ehRef(x)).length) {
     // o mesmo texto que o campo guarda sai como o programa o escreve, com as aspas
@@ -1367,7 +1368,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const cobertas = new Set([...(a.cobertas || []), ...(b.cobertas || [])]);
       for (const [id, o] of Object.entries(b.montao)) {
         const v = a.montao[id];
-        if (!o.campos || !v?.campos || v === o || cobertas.has(Number(id)) || prontos.has(Number(id))) continue;
+        if (!o.campos || !v?.campos || v === o || cobertas.has(Number(id)) || prontos.has(Number(id)) || o.classe !== v.classe || /\(\)$/.test(o.classe ?? '')) continue;
         const escrito = /^([\p{L}\d_]+)[!?]?\./u.exec(trecho)?.[1];
         const quem = escrito && variavel(agora().passo, escrito)?.ref === Number(id) ? escrito : nomeDe(agora().passo, { ref: Number(id) });
         const nome = quem && quem !== 'isto' ? quem : o.classe && valorDoObjeto(a, Number(id)) !== o.classe ? `${o.classe} ${valorDoObjeto(a, Number(id))}` : (o.classe ?? 'objeto');

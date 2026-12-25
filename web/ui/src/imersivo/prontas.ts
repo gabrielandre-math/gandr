@@ -27,6 +27,8 @@ const PRONTAS = new Set(['mapear', 'filtrar', 'filtrarPor', 'reduzir', 'ordenar'
 export const compara = (nome: string) => COMPARA.test(nome);
 /** Um resultado maior que isto não cabe inteiro na cena enquanto enche. */
 const MAIOR = 60;
+/** Uma lista sem nome maior que isto tomaria a cena. */
+const PERCORRIDA = 20;
 
 interface Episodio extends Pronta {
   base: number;
@@ -41,6 +43,9 @@ interface Episodio extends Pronta {
   prontos: Map<number, number>;
   guardados: Map<number, { caixa: Caixa; desenho?: Desenho }>;
   arg?: Valor;
+  /** O que cada chamada recebeu e, em cada passo, em qual delas o programa está. */
+  args: Valor[];
+  vezEm: Map<number, number>;
 }
 
 /** O começo da linha `n` (a partir de 1) no texto inteiro. */
@@ -180,9 +185,11 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
           if (i >= 0) e.casas = [i];
         }
         e.arg = params[0]?.valor;
+        if (e.arg) e.args[e.vez] = e.arg;
       } else e = abertos[abertos.length - 1];
     }
     for (const x of daLinha) x.prontos.set(k, x.itens.length);
+    for (const x of abertos) x.vezEm.set(k, x.vez);
     if (!e) continue;
     if (B === e.base + 1) {
       b.pronta = { nome: e.nome, vez: e.vez, recebe: e.recebe, fonte: e.fonte, casas: e.casas };
@@ -212,6 +219,19 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
         const limpo = { ...desenho, marcas: desenho.marcas && { lidas: [], escritas: [], passadas: [], linhas: [] } };
         b.desenhos = b.desenhos.some((d) => d.id === id) ? b.desenhos.map((d) => (d.id === id ? limpo : d)) : [...b.desenhos, limpo];
       }
+  }
+  // `f(v).mapear(x => x + 1)`: a lista que `f` devolveu não tem nome, e continua à vista enquanto é percorrida
+  for (const e of todos) {
+    if (e.fonte !== undefined || !JUNTA.test(e.nome) || e.nome === 'pegarEnquanto' || e.args.length < 2 || e.args.length > PERCORRIDA || e.args.includes(undefined as never)) continue;
+    const id = 35e8 + e.de;
+    const caixa: Caixa = { tipo: 'vetor', itens: e.args };
+    for (const [k, vez] of e.vezEm) {
+      const p = passos[k];
+      if (e.args.some((v) => ehRef(v) && !p.montao[String(v.ref)])) continue;
+      p.montao[String(id)] = caixa;
+      p.desenhos = [...p.desenhos, { id, forma: 'vetor', grade: [], nomes: [], rotulo: `itens de ${e.nome}`, daVez: vez, marcas: { lidas: [], escritas: [], passadas: vez ? [[0, vez - 1]] : [], linhas: [] }, apontados: [] }];
+      p.cobertas = [...(p.cobertas ?? []), id];
+    }
   }
   const semNome = todos.filter((e) => JUNTA.test(e.nome) && e.itens.length && !e.resultado);
   for (const e of todos) {
@@ -245,7 +265,7 @@ function novo(onde: { abre: number; nome: string }, base: number, k: number, a: 
     if (c.itens && !c.itens.length && velha?.itens?.length) guardados.set(Number(id), { caixa: velha, desenho: a.desenhos.find((d) => d.id === Number(id)) });
   }
   const caixa = ehRef(v) ? (guardados.get(v.ref)?.caixa ?? b.montao[String(v.ref)]) : undefined;
-  return { nome: onde.nome, vez: 0, recebe: [], fonte: caixa?.itens ? v!.ref! : undefined, casas: [], base, abre: onde.abre, de: k, ate: Infinity, itens: [], porVez: [], prontos: new Map(), guardados };
+  return { nome: onde.nome, vez: 0, recebe: [], fonte: caixa?.itens ? v!.ref! : undefined, casas: [], base, abre: onde.abre, de: k, ate: Infinity, itens: [], porVez: [], prontos: new Map(), guardados, args: [], vezEm: new Map() };
 }
 
 /** O vetor novo que tem exatamente o que uma delas juntou é o resultado dela: ele enche já com o nome e no lugar dele. */

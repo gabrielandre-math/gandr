@@ -63,6 +63,8 @@ export function nomeDeObjeto(p: Olhar, id: number): string {
   const o = p.montao[String(id)];
   if (!o?.campos) return '';
   const classe = semDono(o.classe);
+  // a função que produz e está parada: ela é a chamada, e não o que guarda
+  if (/\(\)$/.test(classe)) return classe;
   const campos = Object.values(o.campos);
   const textoDe = (cs: Valor[]) => cs.find((v) => v.tipo === 'texto' && v.texto !== '""')?.texto;
   const seu = textoDe(campos);
