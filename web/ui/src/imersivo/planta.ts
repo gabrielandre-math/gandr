@@ -193,6 +193,30 @@ function empilhar(formas: Medido[][], W: number, porFileira: number, vaos: Vaos)
   return { fs, h: melhor[n]!.h };
 }
 
+/** Todas as ordens de `n` coisas, a dada primeiro. */
+const trocasDe = (n: number): number[][] => (n < 2 ? [Array.from({ length: n }, (_, i) => i)] : trocasDe(n - 1).flatMap((xs) => Array.from({ length: n }, (_, k) => [...xs.slice(0, n - 1 - k), n - 1, ...xs.slice(n - 1 - k)])));
+/** As mesmas fileiras, na ordem em que cada estrutura sai menos do lugar em que já estava. */
+function comoEstava(fs: Fileira[], onde: (i: number) => [number, number] | undefined, vaos: Vaos): Fileira[] {
+  /** A ordem que menos mexe, num eixo: `medida` é o tamanho de cada parte nele. */
+  const menosMexe = <X,>(xs: X[], medida: (x: X) => number, vao: number, dentro: (x: X) => number[], eixo: 0 | 1): X[] => {
+    if (xs.length < 2 || xs.length > 5 || !xs.some((x) => dentro(x).some((i) => onde(i)))) return xs;
+    const tudo = xs.reduce((n, x) => n + medida(x) + vao, -vao);
+    let [melhor, menos] = [xs, Infinity];
+    for (const troca of trocasDe(xs.length)) {
+      let [a, mexe] = [-tudo / 2, 0];
+      for (const k of troca) {
+        const c = (a + medida(xs[k]) / 2) / (tudo || 1);
+        for (const i of dentro(xs[k])) { const antes = onde(i); if (antes) mexe += Math.max(0, Math.abs(c - antes[eixo]) - 0.08); }
+        a += medida(xs[k]) + vao;
+      }
+      if (mexe < menos - 0.12) [melhor, menos] = [troca.map((k) => xs[k]), mexe];
+    }
+    return melhor;
+  };
+  const deFora = (f: Fileira) => f.colunas.flatMap((c) => c.xs.map((x) => x.i));
+  return menosMexe(fs, (f) => f.h, vaos.y, deFora, 1).map((f) => ({ ...f, colunas: menosMexe(f.colunas, (c) => c.w, vaos.x, (c) => c.xs.map((x) => x.i), 0) }));
+}
+
 export interface Folgas {
   /** O que sobra dos lados. */
   lados: number;
@@ -212,8 +236,8 @@ const LEGIVEL = { pc: 0.36, telefone: 0.335 };
 /** O mais que uma estrutura cresce no espaço que sobra. */
 const MAIOR = 1.75;
 
-/** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. */
-export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa' = 'melhor', crescer = false): Planta {
+/** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. `onde`: em que ponto da tela a peça já estava, de -0,5 a 0,5. */
+export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa' = 'melhor', crescer = false, onde?: (i: number) => [number, number] | undefined): Planta {
   if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0, ordem: 'dada' };
   // para só comparar divisões do trecho, uma conta mais curta basta
   const depressa = qual === 'depressa';
@@ -319,6 +343,7 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
       else podem.delete(i);
     }
   }
+  if (onde) fs = comoEstava(fs, (i) => onde(ordem[i]), vaos);
   // o que sobra de altura vira espaço entre as fileiras
   const vy = vaos.y + Math.min(50, Math.max(0, vista.h / zoom - folga.alto - melhor.h) / (fs.length + 1));
   const lugares: Lugar[] = [];

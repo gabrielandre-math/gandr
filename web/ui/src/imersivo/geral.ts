@@ -11,7 +11,7 @@ import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, recebidas, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, type Bloco, type Ordem } from './planta';
-import { cercoDe, comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
+import { cercoDe, comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, quantasMexem, unir, type Vagas } from './vagas';
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, osQueCabem, recolher, type Recolhida } from './caixas';
 import { atras, cruzam, pelosVaos } from './desvio';
 import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObjetos, soltosDe } from './cartoes';
@@ -795,6 +795,27 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + 0.2);
         if (!quebrou && depois.planta.nota > antes.planta.nota - PERDA_PELA_FORMA) finais.set(y, { ...depois, fora: y.fora });
       }
+    // de uma cena para a seguinte, cada estrutura fica onde estava sempre que a letra quase não perde com isso
+    const arrumados = new Set<Plano>();
+    let anterior: Plano | undefined;
+    for (const x of pedacos)
+      for (let i = x.de; i < x.ate; i++) {
+        const y = doPasso(x, i);
+        const agora = finais.get(y)!;
+        if (anterior && !arrumados.has(y) && quantasMexem(anterior, agora)) {
+          const formas = new Map([...agora.lugares].map(([papel, l]) => [papel, l.id]));
+          const [antes, pesos] = [anterior, pesosDe(x.de, x.ate, agora.vs)];
+          const vale = (z: Plano) => z.planta.nota - 0.1 * quantasMexem(antes, z);
+          let melhor = agora;
+          for (const ordem of new Set<Ordem>([agora.planta.ordem, 'dada', 'altas', 'largas', 'principal'])) {
+            const z = { ...planejar(agora.vs, pesos, vista, folgas, true, lugarDoPapel, { formas, ordem, antes }), fora: agora.fora };
+            if (vale(z) > vale(melhor) + 1e-6) melhor = z;
+          }
+          finais.set(y, melhor);
+        }
+        arrumados.add(y);
+        anterior = finais.get(y)!;
+      }
     for (const x of pedacos) {
       for (let i = x.de; i < x.ate; i++) planosDe.set(passos[i], finais.get(doPasso(x, i))!);
       // o lugar guardado para quem só aparece bem antes ou bem depois não precisa estar na tela: a câmera enquadra o que está em cena
@@ -827,7 +848,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       // a árvore inteira, no fim, toma o lugar do caminho aberto
       if (ms.some((x) => x.papel === 'chamadas:todas')) vs.delete('chamadas');
       juntar(vs, ms);
-      deles.set(chave, (r = { ...planejar(vs, new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)])), vista, folgas, true, lugarDoPapel), fora: plano.fora }));
+      deles.set(chave, (r = { ...planejar(vs, new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)])), vista, folgas, true, lugarDoPapel, { formas: new Map(), ordem: 'melhor', antes: plano }), fora: plano.fora }));
     }
     return r;
   };

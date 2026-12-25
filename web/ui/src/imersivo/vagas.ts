@@ -78,8 +78,20 @@ export interface Plano {
 /** O que o resto do programa já escolheu, para manter aqui quando dá: a forma de cada estrutura e a ordem delas. */
 export interface Fixas {
   formas: Map<string, string>;
-  ordem: Ordem;
+  ordem: Ordem | 'melhor';
+  /** Onde cada uma estava na cena de antes. */
+  antes?: Plano;
 }
+/** Em que ponto da tela, de -0,5 a 0,5, o plano põe cada papel. */
+export const lugarNaTela = (plano: Plano, papel: string): [number, number] | undefined => {
+  const l = plano.lugares.get(papel);
+  return l && [l.x / (plano.planta.w || 1), l.y / (plano.planta.h || 1)];
+};
+/** Quantas estruturas saem do lugar entre um plano e outro. */
+export const quantasMexem = (antes: Plano, depois: Plano) => [...depois.lugares.keys()].filter((papel) => {
+  const [a, b] = [lugarNaTela(antes, papel), lugarNaTela(depois, papel)];
+  return a && b && Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 0.22;
+}).length;
 export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
   // sempre na mesma ordem: a estrutura que segue na cena de um pedaço para o outro não troca de lado
   const papeis = [...vs.keys()].sort((a, b) => lugarDe(a) - lugarDe(b));
@@ -88,7 +100,7 @@ export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, fo
     const mesma = daVaga[i].filter((f) => f.id === fixas?.formas.get(x));
     return mesma.length ? mesma : daVaga[i];
   });
-  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x), ids: [...vs.get(x)!.ids], fixa: x === 'recolhidas' })), vista, folgas, !crescer ? 'depressa' : (fixas?.ordem ?? 'melhor'), crescer);
+  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x), ids: [...vs.get(x)!.ids], fixa: x === 'recolhidas' })), vista, folgas, !crescer ? 'depressa' : (fixas?.ordem ?? 'melhor'), crescer, fixas?.antes && ((i) => lugarNaTela(fixas.antes!, papeis[i])));
   return { vs, planta, fora: new Set(), lugares: new Map(planta.lugares.map((l) => { const f = formas[l.i][l.forma]; return [papeis[l.i], { ...l, id: f.id, w: f.w, h: f.h }]; })) };
 }
 
