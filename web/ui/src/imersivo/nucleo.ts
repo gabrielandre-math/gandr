@@ -156,7 +156,15 @@ export function achatar(c: CenaDoNucleo): CenaDoNucleo | null {
   };
   const sobra = ys[ys.length - 1] - novos[novos.length - 1];
   if (sobra < 30) return null;
-  return { largura: c.largura, altura: c.altura - sobra, pecas: c.pecas.map((q) => (q.tipo === 'circulo' ? { ...q, cy: vai(q.cy!) } : q.tipo === 'linha' ? { ...q, pontos: q.pontos?.map(([x, y]): [number, number] => [x, vai(y)]) } : q.tipo === 'texto' ? { ...q, y: vai(q.y!) } : { ...q, y: vai(q.y! + (q.altura ?? 0) / 2) - (q.altura ?? 0) / 2 })) };
+  // sem altura para dois nomes empilhados no mesmo nó, o de cima vai para o lado do outro
+  const nomes = c.pecas.filter((q) => q.tipo === 'texto' && q.ancora === 'start' && q.chave?.startsWith('nome:')).sort((a, b) => b.y! - a.y!);
+  const vaiPara = new Map<Peca, { x: number; y: number }>();
+  for (const [i, q] of nomes.entries()) {
+    const deBaixo = nomes.slice(0, i).filter((o) => o.x === q.x && o.y! - q.y! < 20 && !ys.some((y) => y > q.y! && y < o.y!)).pop();
+    if (deBaixo) vaiPara.set(q, { x: (vaiPara.get(deBaixo)?.x ?? deBaixo.x!) + ((deBaixo.texto ?? '').length + 1) * 7.4, y: vaiPara.get(deBaixo)?.y ?? deBaixo.y! });
+  }
+  const pecas = vaiPara.size ? c.pecas.map((q) => (vaiPara.has(q) ? { ...q, ...vaiPara.get(q)! } : q)) : c.pecas;
+  return { largura: c.largura, altura: c.altura - sobra, pecas: pecas.map((q) => (q.tipo === 'circulo' ? { ...q, cy: vai(q.cy!) } : q.tipo === 'linha' ? { ...q, pontos: q.pontos?.map(([x, y]): [number, number] => [x, vai(y)]) } : q.tipo === 'texto' ? { ...q, y: vai(q.y!) } : { ...q, y: vai(q.y! + (q.altura ?? 0) / 2) - (q.altura ?? 0) / 2 })) };
 }
 
 /** A árvore de um heap sem o vetor que o núcleo desenha embaixo dela. Nada quando a estrutura é outra. */

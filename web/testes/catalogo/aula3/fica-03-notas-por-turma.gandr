@@ -1,0 +1,18 @@
+// a funcao chamada dentro do laco nao apaga a lista que o laco percorre
+funcao media(notas: real[]): real {
+    var soma = 0.0;
+    para cada n em notas { soma += n; }
+    retorna soma / notas.tamanho();
+}
+var turmas: dicionario<texto, real[]> = {
+    "manha": [7.0, 8.5, 6.0],
+    "tarde": [9.0, 5.5],
+    "noite": [4.0, 7.5, 8.0, 6.5]
+};
+var medias: dicionario<texto, real> = {};
+para cada (nome, notas) em turmas { medias[nome] = media(notas); }
+var melhor = "";
+para cada (nome, m) em medias {
+    se melhor == "" ou m > medias[melhor] { melhor = nome; }
+}
+escreva("melhor media:", melhor);

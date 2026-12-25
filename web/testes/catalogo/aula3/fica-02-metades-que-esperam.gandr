@@ -1,0 +1,14 @@
+// a metade pronta espera a outra ficar pronta
+funcao arruma(xs: inteiro[]): inteiro[] {
+    se xs.tamanho() < 2 { retorna xs; }
+    var meio = xs.tamanho() / 2;
+    var esquerda = arruma(xs.fatiar(0, meio));
+    var direita = arruma(xs.fatiar(meio, xs.tamanho()));
+    var tudo: inteiro[] = [];
+    enquanto nao esquerda.vazio() e nao direita.vazio() {
+        se esquerda[0] >= direita[0] { tudo.adicionar(esquerda.remover(0)); }
+        senao { tudo.adicionar(direita.remover(0)); }
+    }
+    retorna tudo + esquerda + direita;
+}
+escreva(arruma([31, 8, 54, 12, 40, 27]));

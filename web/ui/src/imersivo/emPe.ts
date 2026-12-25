@@ -317,26 +317,29 @@ export function arvoreDeitada(d: Desenho): Cena | null {
   const c = d.cena!;
   let r = deitadas.get(c);
   if (r === undefined) {
-    const serve = d.forma === 'árvore' && !d.roda && c.pecas.every((q) => q.tipo !== 'caixa');
+    const serve = d.forma === 'árvore' && !d.roda;
     deitadas.set(c, (r = serve ? virarGrafo(comTextosEmbaixo(c), 1) : null));
   }
   return r;
 }
+/** Os nós de um desenho pelo centro: um nome comprido faz do círculo uma caixa. */
+const nosDaArvore = (c: Cena) => c.pecas.flatMap((q) => (q.tipo === 'circulo' ? [{ q, x: q.cx!, y: q.cy!, alto: q.r!, largo: q.r! }] : q.tipo === 'caixa' && q.papel !== 'etiqueta' && q.chave ? [{ q, x: q.x! + q.largura! / 2, y: q.y! + q.altura! / 2, alto: q.altura! / 2, largo: q.largura! / 2 }] : []));
 /** Em quantos andares os nós estão. */
-export const andaresDe = (c: Cena) => new Set(c.pecas.flatMap((q) => (q.tipo === 'circulo' ? [Math.round(q.cy!)] : []))).size;
+export const andaresDe = (c: Cena) => new Set(nosDaArvore(c).map((o) => Math.round(o.y))).size;
 /** O que se escreve do lado de um nó vai para baixo dele: do lado passa a ligação. */
 function comTextosEmbaixo(c: Cena): Cena {
-  const nos = c.pecas.filter((q) => q.tipo === 'circulo');
-  const usados = new Map<Peca, number>();
+  const nos = nosDaArvore(c);
+  const usados = new Map<unknown, number>();
   return {
     ...c,
     pecas: c.pecas.map((q) => {
       if (q.tipo !== 'texto' || q.x === undefined || !nos.length) return q;
-      const dono = nos.reduce((a, b) => (Math.hypot(b.cx! - q.x!, b.cy! - q.y!) < Math.hypot(a.cx! - q.x!, a.cy! - q.y!) ? b : a));
-      if (Math.abs(q.x - dono.cx!) < dono.r! * 0.8) return q;
+      const longe = (o: { x: number; y: number; largo: number }) => Math.hypot(Math.max(0, Math.abs(o.x - q.x!) - o.largo), o.y - q.y!);
+      const dono = nos.reduce((a, b) => (longe(b) < longe(a) ? b : a));
+      if (Math.abs(q.x - dono.x) < dono.largo * 0.8) return q;
       const n = usados.get(dono) ?? 0;
       usados.set(dono, n + 1);
-      return { ...q, x: dono.cx!, y: dono.cy! + dono.r! + 10 + n * 12, ancora: 'middle' };
+      return { ...q, x: dono.x, y: dono.y + dono.alto + 10 + n * 12, ancora: 'middle' };
     }),
   };
 }

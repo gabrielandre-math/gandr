@@ -108,6 +108,14 @@ export interface Enquadre {
   w: number;
   h: number;
 }
+/** A parte da planta em que estão as vagas `quais`. */
+export function cercoDe(plano: Plano, quais: string[]): Enquadre {
+  const ls = quais.flatMap((x) => plano.lugares.get(x) ?? []);
+  if (!ls.length) return { x: 0, y: 0, w: plano.planta.w, h: plano.planta.h };
+  const [x0, x1] = [Math.min(...ls.map((l) => l.x - (l.w * l.escala) / 2)), Math.max(...ls.map((l) => l.x + (l.w * l.escala) / 2))];
+  const [y0, y1] = [Math.min(...ls.map((l) => l.y - (l.h * l.escala) / 2)), Math.max(...ls.map((l) => l.y + (l.h * l.escala) / 2))];
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+}
 /** A câmera só muda quando a letra cresce bastante com isso. */
 const GANHO = 1.3;
 /**
@@ -132,10 +140,7 @@ export function enquadrar(planos: Plano[], papeis: string[][], perto: number, fo
     const chave = quais.join();
     let f = deles.get(chave);
     if (!f) {
-      const ls = quais.map((x) => plano.lugares.get(x)!);
-      const [x0, x1] = [Math.min(...ls.map((l) => l.x - (l.w * l.escala) / 2)), Math.max(...ls.map((l) => l.x + (l.w * l.escala) / 2))];
-      const [y0, y1] = [Math.min(...ls.map((l) => l.y - (l.h * l.escala) / 2)), Math.max(...ls.map((l) => l.y + (l.h * l.escala) / 2))];
-      const q = ls.length ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: plano.planta.w, h: plano.planta.h };
+      const q = cercoDe(plano, quais);
       deles.set(chave, (f = { q, z: zoom(q.w, q.h) }));
     }
     r.push(f);

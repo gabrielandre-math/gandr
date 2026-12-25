@@ -1,0 +1,21 @@
+// uma fila cresce enquanto o mapa das ruas e o que ja foi visto continuam a vista
+var ruas: dicionario<texto, texto[]> = {
+    "Portao": ["Bloco A", "Horta"],
+    "Bloco A": ["Portao", "Quadra", "Bloco B"],
+    "Horta": ["Portao", "Quadra"],
+    "Quadra": ["Bloco A", "Horta", "Patio"],
+    "Bloco B": ["Bloco A", "Patio"],
+    "Patio": ["Quadra", "Bloco B"]
+};
+var espera: texto[] = ["Portao"];
+var passos: dicionario<texto, inteiro> = {"Portao": 0};
+enquanto nao espera.vazio() {
+    var aqui = espera.remover(0);
+    para cada perto em ruas[aqui] {
+        se nao passos.contem(perto) {
+            passos[perto] = passos[aqui] + 1;
+            espera.adicionar(perto);
+        }
+    }
+}
+escreva("do portao ao patio:", passos["Patio"], "ruas");
