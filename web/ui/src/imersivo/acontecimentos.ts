@@ -1726,7 +1726,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   if (placa[1] > 1) for (const e of saida) [e.de.placa, e.para.placa] = [placa, placa];
   if (!saida.length) por(u, 'guarda', em(u), 1200, [ps[u].explicacao ? `${maiuscula(ps[u].explicacao)}.` : `O programa está na linha ${ps[u].linha}.`, '']);
   // com o trecho inteiro na mão, as chamadas de uma recursão que se divide
-  if (r.comeca && r.acaba) anotarRecursao(ps, saida);
+  if (r.comeca && r.acaba) anotarRecursao(ps, saida, (p) => de(p.arquivo)[p.linha - 1] ?? '');
   return saida;
 }
 

@@ -749,7 +749,7 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
   const recursao = arvoreDeChamadas(passos);
   const [mw, mh] = estreita ? [w, 420] : [780, 480];
   const k0 = recursao ? Math.min(1.1, mw / recursao.w, mh / recursao.h) : 0;
-  const vale = k0 >= (estreita ? 0.6 : 0.58) ? recursao : undefined;
+  const vale = recursao?.inteira && k0 >= (estreita ? 0.6 : 0.58) ? recursao : undefined;
   const chamadasDe = (e: Estado) => (vale && (!estreita || e.fim) ? blocoDasChamadas(vale, e) : null);
   const aoLado = vale && !estreita ? vale.w * k0 + 70 : 0;
   // o andar que espera fica baixo: a chamada de um lado, a conta do outro
