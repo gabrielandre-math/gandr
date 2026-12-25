@@ -187,6 +187,9 @@ struct Leitor<'a> {
     /// `d[b] = d[a] + p`, com `a` e `b` do mesmo item: a coleção dos itens e
     /// os dois vetores.
     leva: Vec<(usize, usize, usize)>,
+    /// Coleções em que o programa pergunta se as duas partes de um item são
+    /// iguais.
+    partes_iguais: BTreeSet<usize>,
     areas: Vec<Area>,
     /// `melhor = area`, `de = ini` e `ate = i - 1`: a variável, de quem ela
     /// recebe e quanto se soma.
@@ -1415,11 +1418,17 @@ impl<'a> Leitor<'a> {
             );
         }
         let v = self.ler(e);
-        let no = self.item(v.no);
+        // `para cada x em ordenado(xs)`: os itens são os de `xs`
+        let dono = match em_outra_ordem(e) {
+            Some(x) => self.ler(x).no,
+            None => v.no,
+        };
+        let (no, dentro) = (self.item(dono), self.item(v.no));
+        self.unir(no, dentro);
         (
             Val {
                 no,
-                origem: Some((v.no, Parte::Inteiro)),
+                origem: Some((dono, Parte::Inteiro)),
                 ..Default::default()
             },
             false,
@@ -1918,6 +1927,26 @@ impl<'a> Leitor<'a> {
         self.comparando = fora;
     }
 
+    /// `grupo[a] != grupo[b]` e `a == b`, com `a` e `b` do mesmo item.
+    fn anotar_partes(&mut self, a: &'a Expr, b: &'a Expr, x: &Val, y: &Val) {
+        let mesmo = |l: &Self, x: &Val, y: &Val| match (&x.origem, &y.origem) {
+            (Some((c, p)), Some((d, q))) if p != q && l.achar(*c) == l.achar(*d) => Some(*c),
+            _ => None,
+        };
+        self.partes_iguais.extend(mesmo(self, x, y));
+        let casa = |e: &'a Expr| match &sem_desembrulhar(e).tipo {
+            ExprK::Indice(o, i) => Some((&**o, &**i)),
+            _ => None,
+        };
+        if let (Some((o, i)), Some((m, j))) = (casa(a), casa(b)) {
+            let (i, j) = (self.ler(i), self.ler(j));
+            if let Some(c) = mesmo(self, &i, &j) {
+                let (o, m) = (self.ler(o).no, self.ler(m).no);
+                self.leva.push((c, o, m));
+            }
+        }
+    }
+
     /// A casa lida é comparada com um valor que não muda? Se ele está numa
     /// variável, só no fim se sabe: volta ela.
     fn valor_fixo(&self, e: &Expr, v: &Val) -> Option<Option<usize>> {
@@ -1943,6 +1972,9 @@ impl<'a> Leitor<'a> {
         let mut antes = a;
         for (op, b, _) in resto {
             let (x, y) = (self.ler(antes), self.ler(b));
+            if matches!(op, OpCmp::Igual | OpCmp::Diferente) {
+                self.anotar_partes(antes, b, &x, &y);
+            }
             if !matches!(
                 op,
                 OpCmp::Igual
@@ -3104,18 +3136,40 @@ impl<'a> Leitor<'a> {
         let outra = |c: usize| {
             let raiz = |x: Option<usize>| x.map(|x| self.achar(x));
             let (posicoes, valores) = (raiz(self.nos[c].indice), raiz(self.nos[c].item));
-            let marca = em(&self.perguntadas, c)
-                || em(&self.comparadas_com_negativo, c)
-                || posicoes == valores;
-            posicoes == Some(familia) && (marca || !medida && !em(&self.somadas, c))
-                || valores == Some(familia) && em(&self.consultadas, c)
+            // `preco[a] + preco[b]` só consulta uma tabela; quem marca por onde
+            // passou também escreve na casa da ponta
+            let muda = |t: &&String| {
+                let no = t.strip_prefix("muda ").and_then(|n| n.parse().ok());
+                no.is_some_and(|n: usize| self.achar(n) == c)
+            };
+            let marca = (em(&self.perguntadas, c) || em(&self.comparadas_com_negativo, c))
+                && ta.iter().chain(tb).any(muda);
+            posicoes == Some(familia) && (marca || posicoes == valores)
+                || valores == Some(familia) && em(&self.consultadas, c) && em(&self.crescem, c)
         };
         if self.colecoes().into_iter().any(|c| c != n && outra(c)) {
             return true;
         }
         let tem = |t: &BTreeSet<&String>, como: &str| t.iter().any(|x| x.starts_with(como));
-        let segue = |t, u| tem(t, "igual") && tem(u, "vai para");
-        !medida && (segue(ta, tb) || segue(tb, ta))
+        let segue =
+            |t, u| tem(t, "igual") && (tem(u, "vai para") || tem(u, "guarda") || tem(u, "muda"));
+        // `se a == b { pares += 1; }`: os dois números são comparados entre si
+        if em(&self.partes_iguais, n) {
+            return false;
+        }
+        if !medida && (segue(ta, tb) || segue(tb, ta)) {
+            return true;
+        }
+        // só conta quantas vezes cada ponta aparece: é o grau dela, a não ser
+        // que os números também procurem um preço numa tabela
+        let consulta = |c: usize| {
+            self.nos[c].indice.map(|x| self.achar(x)) == Some(familia)
+                && !em(&self.escritas, c)
+                && self.nos[c]
+                    .item
+                    .is_some_and(|x| em(&self.medidos, self.achar(x)))
+        };
+        tem(ta, "muda") && tem(tb, "muda") && !self.colecoes().into_iter().any(consulta)
     }
 
     /// Cada item tem duas pontas da mesma família, e as duas são usadas.
@@ -3252,6 +3306,19 @@ fn cita_codigo(e: &Expr) -> bool {
             !args.is_empty() && !matches!(&funcao.tipo, ExprK::Nome(n) if n == "tamanho")
         }
         _ => false,
+    }
+}
+
+/// O vetor de `ordenado(xs)`, `xs.ordenado()` e `xs.invertido()`.
+fn em_outra_ordem(e: &Expr) -> Option<&Expr> {
+    let ExprK::Chamada { funcao, args } = &sem_desembrulhar(e).tipo else {
+        return None;
+    };
+    let muda = |n: &str| matches!(n, "ordenado" | "invertido" | "copiar");
+    match &sem_desembrulhar(funcao).tipo {
+        ExprK::Nome(n) if muda(n) => args.first().map(|a| &a.valor),
+        ExprK::Membro { objeto, nome, .. } if muda(nome) => Some(objeto),
+        _ => None,
     }
 }
 

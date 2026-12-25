@@ -1,0 +1,19 @@
+// linhas de onibus em tres vetores: de onde sai, onde chega e quantos minutos leva
+var cidade = ["Tere", "Guapi", "Mage", "Rio"];
+var sai = [0, 0, 1, 2];
+var chega = [1, 2, 2, 3];
+var minutos = [40, 70, 20, 50];
+var tempo = vetor(4, 9999);
+tempo[0] = 0;
+var mudou = verdadeiro;
+enquanto mudou {
+    mudou = falso;
+    para k em 0..tamanho(sai) {
+        var total = tempo[sai[k]] + minutos[k];
+        se total < tempo[chega[k]] {
+            tempo[chega[k]] = total;
+            mudou = verdadeiro;
+        }
+    }
+}
+para c em 0..4 { escreva(cidade[c], tempo[c], "min"); }

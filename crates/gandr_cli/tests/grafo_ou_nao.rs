@@ -171,6 +171,45 @@ para d em 0..3 {
 escreva(frias);
 "#,
     ),
+    (
+        "codigos",
+        r#"var nomes = ["pastel", "suco", "coxinha", "bolo"];
+var preco = [7, 5, 6, 8];
+var pedidos = [(0, 1), (2, 1), (3, 3)];
+var vendidos = vetor(4, 0);
+var caixa = 0;
+para cada (comida, bebida) em pedidos {
+    caixa += preco[comida] + preco[bebida];
+    vendidos[comida] += 1;
+    vendidos[bebida] += 1;
+}
+escreva("no caixa:", caixa);
+para c em 0..4 { escreva(nomes[c], vendidos[c]); }
+"#,
+    ),
+    (
+        "circuito",
+        r#"var linhas = [verdadeiro, falso, verdadeiro, falso, falso, falso];
+var portas = [("e", 0, 1), ("ou", 1, 2), ("e", 3, 4)];
+var nova = 3;
+para cada (tipo, a, b) em portas {
+    var sai = linhas[a] e linhas[b];
+    se tipo == "ou" { sai = linhas[a] ou linhas[b]; }
+    linhas[nova] = sai;
+    nova += 1;
+}
+escreva("saida:", linhas[5]);
+
+var estoque = [[4, 0, 2], [1, 5, 0], [3, 3, 1]];
+var faltas = 0;
+para loja em 0..3 {
+    para item em 0..3 {
+        se estoque[loja][item] == 0 { faltas += 1; }
+    }
+}
+escreva("faltas:", faltas);
+"#,
+    ),
 ];
 
 const SAO: &[(&str, &str)] = &[
@@ -296,6 +335,50 @@ para cada (a, b) em cabos {
     var rb = chefeDe(b);
     se ra == rb { escreva("ciclo", a, b); } senao { chefe[rb] = ra; }
 }
+"#,
+    ),
+    (
+        "grupos-num-dicionario",
+        r#"var grupo = {"Rio": 0, "Mage": 1, "Tere": 2};
+var fibras = [("Rio", "Mage", 4), ("Mage", "Tere", 3), ("Rio", "Tere", 9)];
+var custo = 0;
+para cada (a, b, preco) em ordenado(fibras, chave: f => f.2) {
+    se grupo[a] != grupo[b] {
+        var velho = grupo[b];
+        var novo_grupo = grupo[a];
+        para cada (c, g) em grupo { se g == velho { grupo[c] = novo_grupo; } }
+        custo += preco;
+    }
+}
+escreva(custo);
+"#,
+    ),
+    (
+        "ordem-das-obras",
+        r#"var antes = [("base", "topo"), ("base", "meio"), ("meio", "topo")];
+var faltam = {"base": 0, "meio": 1, "topo": 2};
+var prontas = ["base"];
+enquanto tamanho(prontas) > 0 {
+    var feita = prontas.removerPrimeiro();
+    escreva(feita);
+    para cada (de, para_onde) em antes {
+        se de == feita {
+            faltam[para_onde] -= 1;
+            se faltam[para_onde] == 0 { prontas.adicionar(para_onde); }
+        }
+    }
+}
+"#,
+    ),
+    (
+        "quantas-ligacoes",
+        r#"var voos = [("Rio", "Natal"), ("Rio", "Belem"), ("Natal", "Belem")];
+var grau = {"Rio": 0, "Natal": 0, "Belem": 0};
+para cada (a, b) em voos {
+    grau[a] += 1;
+    grau[b] += 1;
+}
+escreva(grau);
 "#,
     ),
 ];

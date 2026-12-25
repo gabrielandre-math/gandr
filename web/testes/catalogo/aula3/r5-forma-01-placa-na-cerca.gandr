@@ -1,0 +1,21 @@
+// a maior placa que cabe na cerca, tentando todos os trechos
+funcao maiorPlaca(tabuas: inteiro[]): inteiro {
+    var maior = 0;
+    var esq = 0;
+    var dir = 0;
+    para a em 0..tamanho(tabuas) {
+        var baixa = tabuas[a];
+        para b em a..tamanho(tabuas) {
+            se tabuas[b] < baixa { baixa = tabuas[b]; }
+            var placa = baixa * (b - a + 1);
+            se placa > maior {
+                maior = placa;
+                esq = a;
+                dir = b;
+            }
+        }
+    }
+    escreva("da tabua", esq, "ate a", dir);
+    retorna maior;
+}
+escreva(maiorPlaca([3, 6, 5, 7, 2]));

@@ -1,0 +1,20 @@
+// cada porta le duas linhas do circuito e escreve o resultado numa linha nova
+var linhas = [verdadeiro, falso, verdadeiro, falso, falso, falso];
+var portas = [("e", 0, 1), ("ou", 1, 2), ("e", 3, 4)];
+var nova = 3;
+para cada (tipo, a, b) em portas {
+    var sai = linhas[a] e linhas[b];
+    se tipo == "ou" { sai = linhas[a] ou linhas[b]; }
+    linhas[nova] = sai;
+    nova += 1;
+}
+escreva("saida:", linhas[5]);
+
+var estoque = [[4, 0, 2], [1, 5, 0], [3, 3, 1]];
+var faltas = 0;
+para loja em 0..3 {
+    para item em 0..3 {
+        se estoque[loja][item] == 0 { faltas += 1; }
+    }
+}
+escreva("faltas:", faltas);
