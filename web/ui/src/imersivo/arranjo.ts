@@ -10,7 +10,7 @@ import { emCasa } from './nome';
 import { emEscala } from './planta';
 import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, variaveisEmEspera } from './medidas';
-import { ehRef, recebidas, recursaoEm, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
+import { ehRef, recebidas, recursaoEm, variaveisDe, ordemDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 
 export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
 export interface Ator {
@@ -544,7 +544,7 @@ export function raizDe(passos: Passo[], minimo = 2): number | null {
 
 function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arranjo {
   // um nó que já nasceu pode ficar um tempo sem nenhuma variável que o segure
-  const ordem = new Map(passos.map((p, i) => [p, i]));
+  const ordem = ordemDe(passos);
   const nascimentos = new Map<number, number>();
   passos.forEach((p, i) => {
     for (const id of Object.keys(p.montao).map(Number)) if (!nascimentos.has(id)) nascimentos.set(id, i);
