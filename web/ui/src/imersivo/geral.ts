@@ -11,7 +11,7 @@ import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, type Bloco } from './planta';
 import { comPapeis, dividir, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
-import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, recolher, type Recolhida } from './caixas';
+import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, recolher, type Recolhida } from './caixas';
 import { arrumarObjetos, atravessa, blocoDeObjetos, curva, type Objetos, reunirObjetos, soltosDe } from './cartoes';
 import { acharGuardados } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
@@ -94,11 +94,15 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** Uma função que passa um bom tempo sem nenhuma caixa não guarda o lugar delas: a estrutura fica no meio da tela. */
   const semCaixas = new Set<Passo>();
   const ordem = new Map<string, number>();
+  /** De cada função, as vagas das variáveis e a largura que a caixa de cada uma tem do começo ao fim. */
+  const vagasDasCaixas = new Map<string, VagasDasCaixas>();
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
   const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])));
   {
     for (const p of passos) for (const v of daEspera.get(p)?.variaveis ?? []) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
     const feitas = new Set<string>();
+    const grupos = new Map<string, CaixaDeVariavel[][]>();
+    const larguras = new Map<string, Map<string, number>>();
     const vazios = new Map<string, { passos: Passo[]; vezes: number; vazio: boolean | null }>();
     for (const p of passos) {
       for (const v of variaveisDe(p)) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
@@ -111,15 +115,28 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       vazios.set(classe, v);
       if (v.vazio !== !cs.length) [v.vazio, v.vezes] = [!cs.length, v.vezes + 1];
       if (!cs.length) v.passos.push(p);
-      const e = espacos.get(classe) ?? LARGS.map(() => ({ w: 0, h: 0 }));
-      espacos.set(classe, e);
-      const chave = `${classe}/${cs.map((c) => c.w).join()}`;
+      const l = larguras.get(classe) ?? larguras.set(classe, new Map()).get(classe)!;
+      for (const c of cs) l.set(c.nome, Math.max(l.get(c.nome) ?? 0, c.w));
+      const chave = `${classe}/${cs.map((c) => c.nome).join()}`;
       if (feitas.has(chave)) continue;
       feitas.add(chave);
-      LARGS.forEach((m, i) => {
-        const { w, h } = emLinhas(cs, m);
-        e[i] = { w: Math.max(e[i].w, w), h: Math.max(e[i].h, h) };
-      });
+      (grupos.get(classe) ?? grupos.set(classe, []).get(classe)!).push(cs);
+    }
+    // cada variável tem a vaga dela; duas que nunca aparecem juntas dividem a mesma
+    for (const [classe, gs] of grupos) {
+      const largura = larguras.get(classe)!;
+      const vizinhas = new Map<string, Set<string>>();
+      for (const g of gs) for (const c of g) for (const o of g) if (o !== c) (vizinhas.get(c.nome) ?? vizinhas.set(c.nome, new Set()).get(c.nome)!).add(o.nome);
+      const vagas: { nomes: string[]; w: number }[] = [];
+      for (const nome of [...largura.keys()].sort((a, b) => ordem.get(a)! - ordem.get(b)!)) {
+        const w = largura.get(nome)!;
+        const v = vagas.find((x) => x.nomes.every((n) => !vizinhas.get(nome)?.has(n)));
+        if (v) [v.nomes, v.w] = [[...v.nomes, nome], Math.max(v.w, w)];
+        else vagas.push({ nomes: [nome], w });
+      }
+      if (vagas.length <= MAXIMO) vagasDasCaixas.set(classe, { vagas, largura });
+      const molde = vagas.map((v) => ({ w: v.w }) as CaixaDeVariavel);
+      espacos.set(classe, LARGS.map((m) => (vagas.length <= MAXIMO ? emLinhas(molde, m) : gs.map((g) => emLinhas(g, m)).reduce((a, b) => ({ w: Math.max(a.w, b.w), h: Math.max(a.h, b.h) }), { w: 0, h: 0 }))));
     }
     // só quando as caixas não vão e voltam a toda hora
     for (const v of vazios.values()) if (v.vezes <= 5) for (const p of v.passos) semCaixas.add(p);
@@ -292,7 +309,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const e = espacoEm(p);
     return LARGS.map((m, i) => {
       const { w, h } = emLinhas(cs, m);
-      return blocoDeVariaveis(cs, m, { w: Math.max(e[i]?.w ?? 0, w), h: Math.max(e[i]?.h ?? 0, h) }, escondidas);
+      return blocoDeVariaveis(cs, m, { w: Math.max(e[i]?.w ?? 0, w), h: Math.max(e[i]?.h ?? 0, h) }, escondidas, vagasDasCaixas.get(classeDe(p)));
     });
   };
   const formasDasRecolhidas = (rs: Recolhida[]) => (estreita ? [780, 520] : [1300, 800, 500]).map((m) => blocoDeRecolhidas(rs, m, estreita ? 30 : 25));
@@ -546,7 +563,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (!l) continue;
       // as caixas se arrumam na vaga inteira, para ficarem no mesmo lugar em todas as funções
       if (x.papel === 'caixas') {
-        emEscala(blocoDeVariaveis(cs, LARGS[Number(l.id)], { w: l.w, h: l.h }, escondidas), l.escala).por(m, l.x, l.y);
+        emEscala(blocoDeVariaveis(cs, LARGS[Number(l.id)], { w: l.w, h: l.h }, escondidas, vagasDasCaixas.get(classeDe(p))), l.escala).por(m, l.x, l.y);
         continue;
       }
       const { b, k } = naVaga(x, l);
