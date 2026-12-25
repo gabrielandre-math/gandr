@@ -99,7 +99,7 @@ const dizMudanca = (m: Mudanca) => (m.antes === undefined ? `${m.nome} começou 
 
 /** As contas do passo com os números, como a faixa do alto mostra. */
 function contasDe(e: Acontecimento): string {
-  const linhas = e.linhas?.map((l) => `${l.esq?.valor ?? ''} ${l.op ?? ''} ${l.dir?.valor ?? ''} ${l.fecho}`.replace(/\s+/g, ' ').trim());
+  const linhas = e.linhas?.map((l) => `${l.junta ?? ''} ${l.nega ? 'nao' : ''} ${l.texto ?? (l.chama ? `${l.chama.nome}(${l.chama.args.map((x) => x.valor).join(', ')})` : `${l.esq?.valor ?? ''} ${l.op ?? ''} ${l.dir?.valor ?? ''}`)} ${l.fecho}`.replace(/\s+/g, ' ').trim());
   if (linhas?.length) return linhas.join('; ');
   const c = e.conta;
   return c ? `${c.esq.nome} ${c.op} ${c.dir.nome}, com os valores: ${c.esq.valor} ${c.op} ${c.dir.valor}, deu ${c.valor}` : '';
