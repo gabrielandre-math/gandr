@@ -56,6 +56,35 @@ export interface Tamanhos {
   fases: Cenas[];
   faseDe: Map<Passo, number>;
 }
+/** As linhas da tabela `d` que o programa também tem na mão com um nome: `balde = baldes[i]`. */
+export const linhasNaMao = (d: Desenho, p: Passo): { linha: Desenho; l: number }[] =>
+  d.forma !== 'matriz' ? [] : p.desenhos.flatMap((x) => {
+    const l = x.id === d.id || x.cena || x.forma !== 'vetor' ? -1 : d.grade!.indexOf(x.id);
+    return l < 0 ? [] : [{ linha: x, l }];
+  });
+const comLinhas = new WeakMap<Desenho, Desenho>();
+/** A tabela com o que se sabe das linhas dela que têm nome: o nome do lado da linha e os índices em cima das colunas. A linha não se repete à parte. */
+export function tabelaInteira(d: Desenho, p: Passo): Desenho {
+  if (d.forma !== 'matriz' || d.cena) return d;
+  let r = comLinhas.get(d);
+  if (r) return r;
+  r = d;
+  const quais = linhasNaMao(d, p);
+  if (quais.length) {
+    const apontados = [...(d.apontados ?? [])];
+    const juntar = (a: Apontado) => apontados.some((x) => x.nome === a.nome && x.eixo === a.eixo) || apontados.push(a);
+    const marcas = { lidas: [...(d.marcas?.lidas ?? [])], escritas: [...(d.marcas?.escritas ?? [])], passadas: [...(d.marcas?.passadas ?? [])], linhas: d.marcas?.linhas ?? [] };
+    for (const { linha: x, l } of quais) {
+      for (const nome of x.nomes) if (!/[.[]/.test(nome)) juntar({ nome, eixo: 0, valor: l });
+      for (const a of x.apontados ?? []) if (a.eixo === 0) juntar({ ...a, eixo: 1 });
+      for (const k of ['lidas', 'escritas', 'passadas'] as const)
+        for (const [a, b] of x.marcas?.[k] ?? []) if (!marcas[k].some((m) => m[0] === l && m[1] === a && m[2] === b)) marcas[k].push([l, a, b]);
+    }
+    r = { ...d, apontados, marcas };
+  }
+  comLinhas.set(d, r);
+  return r;
+}
 /** O maior que cada desenho do núcleo fica numa fase, em cada forma que ele pode ter. */
 export interface Cenas {
   cena: Map<number, [number, number]>;
@@ -306,7 +335,8 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       t.textos.set(x.nome, [Math.max(n, x.letras.length), c]);
       for (const i of x.indices) if (i.valor < 0 || i.valor >= x.total) (i.valor < 0 ? t.antes : t.depois).add(x.nome);
     }
-    for (const d of p.desenhos) {
+    for (const doNucleo of p.desenhos) {
+      const d = tabelaInteira(doNucleo, p);
       if (!t.ordem.has(d.id)) t.ordem.set(d.id, t.ordem.size);
       maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
@@ -350,7 +380,8 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       const [n, c] = t.textos.get(x.nome)!;
       t.textos.set(x.nome, [n, Math.max(c, quantas(x.indices.map((i) => ({ ...i, valor: i.valor - x.de })), LETRA + VAO))]);
     }
-    for (const d of p.desenhos) {
+    for (const doNucleo of p.desenhos) {
+      const d = tabelaInteira(doNucleo, p);
       if (d.apontados?.length && !d.cena && d.forma !== 'matriz') {
         const juntos = new Map<number, number>();
         const n = p.montao[String(d.id)]?.itens?.length ?? 0;

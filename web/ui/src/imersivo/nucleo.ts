@@ -99,8 +99,25 @@ export function soArvore(c: CenaDoNucleo): CenaDoNucleo | null {
   return { largura, altura: Math.min(...ys) - 30, pecas: pecas.map(andar) };
 }
 
+/** Numa fileira de baldes, o nome de quem segura um deles (`balde`) fica no fim da linha dele, do começo ao fim do laço. */
+function comBaldeNaMao(c: CenaDoNucleo, d: Desenho, p: Passo): CenaDoNucleo {
+  const linhas = p.montao[String(d.id)]?.itens;
+  if (!linhas || !c.pecas.some((q) => q.chave === 'bi0')) return c;
+  const mais = p.desenhos.flatMap((x): Peca[] => {
+    const l = x.id === d.id || x.cena ? -1 : linhas.findIndex((v) => v.ref === x.id);
+    const dono = l < 0 ? undefined : c.pecas.find((q) => q.chave === `b${l}`);
+    if (!dono) return [];
+    const daLinha = c.pecas.filter((q) => q.tipo === 'caixa' && Math.abs(q.y! - dono.y!) < 3);
+    const ja = c.pecas.find((q) => q.tipo === 'texto' && q.texto?.startsWith('←') && Math.abs(q.y! - 21 - dono.y!) < 6);
+    const fim = Math.max(...daLinha.map((q) => q.x! + q.largura!), ja ? ja.x! + ja.texto!.length * 7.4 : 0) + 10;
+    const nomes = x.nomes.filter((n) => !/[.[]/.test(n) && !c.pecas.some((q) => q.chave === `nome:${n}`));
+    return nomes.length ? [{ tipo: 'texto', x: fim, y: dono.y! + 21, texto: `${ja ? '' : '← '}${nomes.join(', ')}`, ancora: 'start', ativo: true, chave: `nome:${nomes[0]}` }] : [];
+  });
+  return mais.length ? { ...c, pecas: [...c.pecas, ...mais] } : c;
+}
+
 export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
-  const inteira = naTela(d, estreita);
+  const inteira = comBaldeNaMao(naTela(d, estreita), d, p);
   const c = cenasDe(t, p);
   const maior = c.cena.get(d.id) ?? [0, 0];
   const cheia: [number, number] = [Math.max(maior[0], inteira.largura), Math.max(maior[1], inteira.altura)];

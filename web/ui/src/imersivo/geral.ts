@@ -4,7 +4,7 @@
 // as peças no lugar; vetor, tupla, conjunto e dicionário são casas; e os
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
-import { aMaisNaFaixa, acomodarNomes, cantoLivre, novo, saidaNoEspaco, type Arranjo, type Atores, type Camera, type Vista } from './arranjo';
+import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, novo, saidaNoEspaco, type Arranjo, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
@@ -15,7 +15,7 @@ import { arrumarObjetos, atravessa, blocoDeObjetos, curva, type Objetos, reunirO
 import { acharGuardados } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
-import { anotarEspera, daEspera, emLetras, medir, nota } from './medidas';
+import { anotarEspera, daEspera, emLetras, linhasNaMao, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras } from './vetor';
@@ -141,9 +141,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       for (const d of p.desenhos) if (fichas.has(d.id)) ultimos.set(d.id, d);
       const faltam = [...ultimos.values()].filter((d) => p.montao[String(d.id)] && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: undefined, apontados: undefined, trecho: undefined }));
       // `_` diz que o valor não interessa
-      desenhosDe.set(p, [...p.desenhos.filter((d) => !guardados.has(d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)), ...faltam].sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
+      desenhosDe.set(p, [...p.desenhos.filter((d) => !guardados.has(d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)), ...faltam].map((d) => tabelaInteira(d, p)).sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
     }
   }
+  /** De cada vetor que é linha de uma tabela grande na tela, a tabela e a linha: ele não aparece de novo à parte. */
+  const naTabela = (p: Passo, quais?: Set<number>) => new Map(aVista(p).filter((d) => d.forma === 'matriz' && (!quais || quais.has(d.id))).flatMap((d) => linhasNaMao(d, p).map(({ linha, l }) => [linha.id, { tabela: d, l }] as const)));
   const aVista = (p: Passo) => desenhosDe.get(p) ?? p.desenhos.filter((d) => !d.espera && !guardados.has(d.id));
   const temObjetos = (p: Passo) => !!comLugar && soltos(p).some((id) => comLugar.has(id));
 
@@ -177,17 +179,18 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return new Set(ys).size === ys.length;
   });
 
-  const planos = acharPlanos(passos);
+  const planos = acharPlanos(passos, paralelos);
 
   // ----- as peças de um passo -----
   type Montagem = Pick<Estado, 'passo' | 'pecas'>;
   /** As estruturas do passo que ficam grandes, cada uma com as formas que pode ter. */
   const montagens = (e: Montagem, quais: Set<number> | undefined): Montavel[] => {
     const p = e.passo;
-    const ds = aVista(p).filter((d) => !quais || quais.has(d.id));
+    const repetidas = naTabela(p, quais);
+    const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
     const letras = emLetras(p);
     const usados = new Set<number>();
-    const naTabela = new Set<string>();
+    const comTabela = new Set<string>();
     const ms: Montavel[] = [];
     const g = grafos.get(p.passo);
     for (const d of ds) {
@@ -199,17 +202,17 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (fichas.has(d.id)) formas = (fichas.get(d.id)!.linhas > 8 ? [12, 8] : [12]).map((n) => ({ ...blocoDeFicha(d, e, fichas.get(d.id)!, t, n), perde: n < 12 ? 0.1 : 0 }));
       else if (d.cena) formas = blocosDaCena(d, p, t, estreita, g?.get(d.id));
       else if (d.forma === 'matriz' || (t.tabela.has(d.id) && !p.montao[String(d.id)]?.itens?.length)) {
-        const lados = ladosDe(d, p, t, letras.filter((x) => !naTabela.has(x.nome)));
-        for (const x of lados) if (x) naTabela.add(x.nome);
+        const lados = ladosDe(d, p, t, letras.filter((x) => !comTabela.has(x.nome)));
+        for (const x of lados) if (x) comTabela.add(x.nome);
         formas = blocosDeTabela(d, e, t, estreita, lados);
       } else formas = p.montao[String(d.id)]?.entradas ? blocosDePares(d, e, t, estreita) : blocosDeCasas(juntos, e, t, estreita, guardam.has(d.id));
       ms.push({ formas, peso, ids: juntos.map((x) => x.id) });
     }
     for (const x of planos) {
       const b = blocoDoPlano(x, p);
-      if (b) ms.push({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.5 });
+      if (b) ms.push({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.75 });
     }
-    for (const x of letras) if (!naTabela.has(x.nome)) ms.push({ formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
+    for (const x of letras) if (!comTabela.has(x.nome)) ms.push({ formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
     return ms;
   };
   /**
@@ -284,7 +287,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const e = { passo: p, pecas: {} };
       const ms = montagens(e, quais);
       if (quais.has(OBJETOS) && temObjetos(p)) comObjetos(ms, formasDosObjetos(e));
-      const rs = aVista(p).filter((d) => !quais.has(d.id)).map((d) => recolher(d, e, t, estreita));
+      const repetidas = naTabela(p, quais);
+      const rs = aVista(p).filter((d) => !quais.has(d.id) && !repetidas.has(d.id)).map((d) => recolher(d, e, t, estreita));
       if (rs.length) ms.push({ formas: formasDasRecolhidas(rs), peso: 0.4 });
       const cs = formasDasCaixas([], p, 0).filter((f) => f.w);
       if (cs.length) ms.push({ formas: cs, peso: 0.6 });
@@ -456,8 +460,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const porPecas = (e: Estado) => {
     const p = e.passo;
     const quais = grandes.get(p.passo);
-    const ds = aVista(p).filter((d) => !quais || quais.has(d.id));
-    const recolhidas = aVista(p).filter((d) => !ds.includes(d)).map((d) => recolher(d, e, t, estreita));
+    const repetidas = naTabela(p, quais);
+    const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
+    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id)).map((d) => recolher(d, e, t, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));
@@ -478,6 +483,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const melhor = { W: planta.w, H: planta.h };
     const m: Atores = new Map();
     for (const l of planta.lugares) emEscala(ms[l.i].formas[l.forma], l.escala).por(m, l.x, l.y);
+    if (repetidas.size)
+      apelidos.set(m, new Map([...repetidas].flatMap(([id, { tabela, l }]) => {
+        const x = p.desenhos.find((d) => d.id === id)!;
+        return [[`bloco:${id}`, `num:${tabela.id}:0:${l}`] as [string, string], ...(p.montao[String(id)]?.itens ?? []).slice(0, 300).flatMap((_, c): [string, string][] => [[chaveDaCasa(x, p, e.pecas, 0, c), `casa:${tabela.id}:${l}:${c}`], [`num:${id}:0:${c}`, `num:${tabela.id}:1:${c}`]])];
+      })));
     return { m, ds, tem, melhor };
   };
   const montar = (e: Estado) => {
@@ -529,7 +539,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const k = q.replace(/^valor:(\d+):.*$/, 'no:$1');
       // a variável que virou índice ou está num vértice não tem caixa: vale o nome dela
       const nome = k.startsWith('var:') ? k.slice(4) : '';
-      const a = m.get(k) ?? (k.startsWith('no:') ? [...m].find(([c]) => c.endsWith(`:o${k.slice(3)}`))?.[1] : nome ? [...m].find(([c]) => /^(indice|vertice):/.test(c) && c.endsWith(`:${nome}`))?.[1] : undefined)
+      const a = m.get(k) ?? m.get(apelidos.get(m)?.get(k) ?? '') ?? (k.startsWith('no:') ? [...m].find(([c]) => c.endsWith(`:o${k.slice(3)}`))?.[1] : nome ? [...m].find(([c]) => /^(indice|vertice):/.test(c) && c.endsWith(`:${nome}`))?.[1] : undefined)
         // numa estrutura que virou uma linha de texto, a bolinha fica na linha dela
         ?? m.get(`recolhida:${/^(?:casa|cena|bloco|num|peca|par):(\d+)/.exec(k)?.[1]}:nome`);
       if (a) return a;
