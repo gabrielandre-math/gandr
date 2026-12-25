@@ -14,7 +14,7 @@ import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
 import { comNomesDeQuemVoltou } from './nomes';
 import { comOsNomesDe } from './quemAponta';
-import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
+import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Apontado, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
 
@@ -1801,8 +1801,18 @@ function falhaDe(a: Passo, b: Passo, trecho: string): { diz: string; pegue: stri
 function semOsNomes(p: Passo, nomes: Set<string>, antes: { nome: string; valor: Valor }[]): Passo {
   const um = (vs: Passo['globais']) => vs.flatMap((v) => (nomes.has(v.nome) ? antes.filter((x) => x.nome === v.nome) : [v]));
   const quadros = p.quadros.map((q, i) => (i === p.quadros.length - 1 ? { ...q, variaveis: um(q.variaveis) } : q));
-  const desenhos = p.desenhos.map((d) => (d.apontados?.some((x) => nomes.has(x.nome)) ? { ...d, apontados: d.apontados.filter((x) => !nomes.has(x.nome)) } : d));
-  return { ...p, quadros, globais: p.quadros.length > 1 ? p.globais : um(p.globais), desenhos };
+  // o índice que ainda não andou continua na casa em que estava
+  const onde = <D extends { apontados?: Apontado[] }>(d: D): D =>
+    d.apontados?.some((x) => nomes.has(x.nome))
+      ? { ...d, apontados: d.apontados.flatMap((x) => {
+          if (!nomes.has(x.nome)) return [x];
+          // na lista do próprio laço ele diz em que item a volta está, e não quanto vale
+          if ('lista' in d && d.lista) return x.valor > 0 ? [{ ...x, valor: x.valor - 1 }] : [];
+          const v = antes.find((y) => y.nome === x.nome)?.valor;
+          return v?.tipo === 'inteiro' ? [{ ...x, valor: Number(v.texto) }] : [];
+        }) }
+      : d;
+  return { ...p, quadros, globais: p.quadros.length > 1 ? p.globais : um(p.globais), desenhos: p.desenhos.map(onde), letras: p.letras?.map(onde) };
 }
 
 /** A última linha de uma função já mudou a memória, mas quem apontava lá dentro ainda está no lugar. */

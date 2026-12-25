@@ -4,7 +4,8 @@
 // as peças no lugar; vetor, tupla, conjunto e dicionário são casas; e os
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
-import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, novo, saidaNoEspaco, type Arranjo, type Atores, type Camera, type Vista } from './arranjo';
+import { nosDasCasas } from './acesos';
+import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, novo, saidaNoEspaco, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
@@ -352,6 +353,30 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const pilha = recursao || andaPorNos ? undefined : pilhaDe(passos);
   const formasDasChamadas = (b: Bloco): Montavel => ({ papel: 'chamadas', formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
   const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
+  /** Os vetores que saíram da cena e deixaram no lugar a árvore que mora neles. */
+  const semOVetor = (p: Passo, ds: Desenho[]) => ds.flatMap((d) => (d.id < 1e9 || d.forma !== 'árvore' || ds.some((x) => x.id === d.id - 1e9) ? [] : p.desenhos.filter((x) => x.id === d.id - 1e9 && !x.cena)));
+  /** Sem o vetor, cada nó mostra a posição dele, e os índices apontam para os nós. */
+  const indicesNosNos = (m: Atores, ds: Desenho[], { passo: p, pecas }: Montagem) => {
+    for (const d of semOVetor(p, ds)) {
+      const comeco = `peca:${d.id}:`;
+      const jaTem = new Set(ds.find((x) => x.id === d.id + 1e9)!.apontam?.map(([n]) => n));
+      for (const [no, casa] of nosDasCasas(p, pecas)) {
+        const a = m.get(no);
+        if (!a || !casa.startsWith(comeco) || !no.startsWith(`cena:${d.id + 1e9}:`)) continue;
+        const k = (pecas[d.id] ?? []).indexOf(Number(casa.slice(comeco.length)));
+        const onde = k < 0 ? Number(casa.slice(comeco.length)) : k;
+        const [rx, ry] = [a.w / 2, a.h / 2];
+        const aqui = (d.apontados ?? []).filter((x) => x.eixo === 0 && x.valor === onde && !jaTem.has(x.nome));
+        // do lado contrário ao da ligação que chega do pai
+        const doPai = [...m].find(([k]) => k.startsWith(`cena:${d.id + 1e9}:`) && k.endsWith(`>${no.split(':').pop()}`))?.[1].pontos?.[0][0];
+        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + rx * 0.86 * (doPai !== undefined && doPai < a.x ? 1 : -1), y: a.y - ry * 0.98, texto: `${onde}`, tam: 20, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
+        for (const x of aqui) {
+          const lugares: Ator['lugares'] = [[a.x, a.y - ry - 22, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
+          m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: a.x, y: lugares[0][1], texto: x.nome, tam: 24, peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
+        }
+      }
+    }
+  };
   /** As peças de um passo, as que ficam grandes e as que viram uma linha. `soLugar`: só interessa o tamanho. */
   const pecasDe = (e: Montagem, fora: Set<string> | undefined, soLugar = false) => {
     const p = e.passo;
@@ -368,7 +393,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // o que já tem o nome escrito em algum bloco à vista não ganha caixa
     const comNome = new Set([...ms.flatMap((m) => [...(m.formas[0].nomes ?? [])].filter((n) => m.formas.every((f) => !f.nomes || f.nomes.has(n)))), ...ds.flatMap((d) => (d.cena ? (d.apontados ?? []).filter((a) => !a.campo).map((a) => a.nome) : []))]);
     const seguros = new Set(variaveisDe(p).flatMap((v) => (ehRef(v.valor) && comNome.has(v.nome) ? [v.valor.ref] : [])));
-    const caixas = caixasDe(p, (id) => seguros.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome));
+    const nosNos = new Set(semOVetor(p, ds).flatMap((d) => (d.apontados ?? []).map((a) => a.nome)));
+    const caixas = caixasDe(p, (id) => seguros.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
     if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: [blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24))] });
@@ -639,6 +665,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       for (const d of ds)
         if (!d.cena && !fichas.has(d.id) && temSetas(d.id))
           for (const { chave, a, pontos } of setasDe(m, d, e).setas) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
+    indicesNosNos(m, ds, e);
     // sem variável nem estrutura, o que aparece é a saída
     if (!m.size) {
       const s = saidaNoEspaco(e.saida, estreita ? 370 : 900, estreita ? 480 : 365, estreita ? 28 : 34);
@@ -682,9 +709,26 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const k = q.replace(/^valor:(\d+):.*$/, 'no:$1');
       // a variável que virou índice ou está num vértice não tem caixa: vale o nome dela
       const nome = k.startsWith('var:') ? k.slice(4) : '';
-      const a = m.get(k) ?? m.get(apelidos.get(m)?.get(k) ?? '') ?? (k.startsWith('no:') ? [...m].find(([c]) => c.endsWith(`:o${k.slice(3)}`))?.[1] : nome ? [...m].find(([c]) => /^(indice|vertice):/.test(c) && c.endsWith(`:${nome}`))?.[1] : undefined)
+      const a = m.get(k) ?? m.get(apelidos.get(m)?.get(k) ?? '') ?? (k.startsWith('no:') ? [...m].find(([c]) => c.endsWith(`:o${k.slice(3)}`))?.[1] : nome ? [...m].find(([c]) => /^(indice|vertice|cena:\d+:nome):/.test(c) && c.endsWith(`:${nome}`))?.[1] : undefined)
         // numa estrutura que virou uma linha de texto, a bolinha fica na linha dela
         ?? m.get(`recolhida:${/^(?:casa|cena|bloco|num|peca|par):(\d+)/.exec(k)?.[1]}:nome`);
+      if (a) return a;
+    }
+    // o que a linha usou não tem peça própria aqui: a bolinha fica no nome da estrutura dele, no do desenho que ela virou ou nas variáveis de quem está rodando
+    for (const q of e.foco) {
+      const id = Number(/^(?:chave:)?(?:casa|cena|bloco|num|peca|par|no|valor):(\d+)/.exec(q)?.[1] ?? -1);
+      const dela = [id, id % 1e9, (id % 1e9) + 1e9, (id % 1e9) + 2e9].map((x) => m.get(`bloco:${x}`)).find((x) => x && x.alfa > 0.1);
+      if (dela) return dela;
+      const quem = id < 0 ? undefined : variaveisDe(e.passo).find((v) => v.valor.ref === id)?.nome;
+      const nome = quem && [...m].find(([c]) => c.startsWith('nome:') || c.startsWith('var:') ? c.endsWith(`:${quem}`) : false)?.[1];
+      if (nome) return nome;
+    }
+    if (!e.foco.length) return null;
+    const nomes = [...(e.passo.daLinha ?? []), ...(e.passo.quadros[e.passo.quadros.length - 1]?.variaveis ?? []).map((v) => v.nome)];
+    for (const n of nomes) {
+      const v = variaveisDe(e.passo).find((x) => x.nome === n)?.valor;
+      const bloco = ehRef(v) ? (m.get(`bloco:${v.ref}`) ?? m.get(`bloco:${v.ref + 1e9}`)) : undefined;
+      const a = m.get(`var:${n}`) ?? bloco ?? [...m].find(([c]) => /^(indice|vertice|nome):/.test(c) && c.endsWith(`:${n}`))?.[1];
       if (a) return a;
     }
     return null;

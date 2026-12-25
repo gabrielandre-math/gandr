@@ -136,6 +136,8 @@ struct VoltaLida {
     chave: Option<Expr>,
     /// A lista ou o texto está escrito no próprio laço.
     escrita: bool,
+    /// Com `.enumerar()`: cada volta recebe a posição e o item.
+    em_pares: bool,
     /// De que estruturas à vista os itens saem, na ordem.
     fontes: Fontes,
 }
@@ -311,13 +313,17 @@ fn nomes_da_volta(a: &Alvo) -> Vec<(Option<usize>, String)> {
 }
 
 /// A lista que só o laço segura: escrita nele, `[3, 1, 2]`, ou feita ali de um
-/// texto, `conta.dividir(" ")`.
+/// texto, `conta.dividir(" ")`, ou o que uma função devolveu: `divisores(n)`.
 fn feita_ali(e: &Expr) -> bool {
     match &e.tipo {
         ExprK::Vetor(..) | ExprK::Texto(..) => true,
-        ExprK::Chamada { funcao, .. } => {
-            matches!(&funcao.tipo, ExprK::Membro { nome, .. } if matches!(nome.as_str(), "dividir" | "linhas" | "palavras"))
-        }
+        ExprK::Chamada { funcao, .. } => match &funcao.tipo {
+            ExprK::Membro { nome, .. } => {
+                matches!(nome.as_str(), "dividir" | "linhas" | "palavras")
+            }
+            ExprK::Nome(_) => true,
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -333,6 +339,7 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
         base: None,
         chave: None,
         escrita: feita_ali(e),
+        em_pares: false,
         fontes: fontes_da_volta(iteravel),
     };
     loop {
@@ -349,6 +356,8 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
                             }
                         }
                         e = sem_desembrulhar(objeto);
+                        v.em_pares = true;
+                        v.escrita = feita_ali(e);
                         continue;
                     }
                     ("itens" | "chaves" | "copiar" | "ordenado", []) => {
@@ -1268,8 +1277,13 @@ impl Acompanha {
                 .iter()
                 .filter_map(|n| Some((n.clone(), vm.inteiro_de(n)?)))
                 .collect();
-            if !vs.is_empty() {
-                q.das_voltas.insert(*l, vs);
+            // em `para cada (k, i) em ...`, o `k` muda antes do `i`: até lá vale o de antes
+            let antes = q.das_voltas.entry(*l).or_default();
+            for (n, x) in vs {
+                match antes.iter_mut().find(|(m, _)| *m == n) {
+                    Some(y) => y.1 = x,
+                    None => antes.push((n, x)),
+                }
             }
         }
         let nomes = q.funcao.and_then(|f| self.leituras.nomeadas.get(&f));

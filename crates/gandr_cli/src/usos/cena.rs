@@ -13,7 +13,7 @@ use gandr_vm::{
 };
 
 use super::{Acesso, Acompanha, Caminho, Fontes, Tipo, MAXIMO_PASSADAS};
-use crate::ponteiros::{Conta, Escopo, Lugar, Rotulo, Trecho};
+use crate::ponteiros::{Conta, Escopo, Lugar, Ponto, Rotulo, Trecho};
 
 type Montao<'a> = HashMap<u64, &'a Caixa>;
 
@@ -293,6 +293,9 @@ impl Acompanha {
                 if !p.so_em.is_empty() && !o.linha.is_some_and(entrou) {
                     continue;
                 }
+                if !self.vive(&o, f, p) {
+                    continue;
+                }
                 let nome = nome_de(&p.var);
                 if p.guardada {
                     u.cena.guardados.push((id, nome.clone()));
@@ -360,6 +363,26 @@ impl Acompanha {
                 break;
             }
         }
+    }
+
+    /// A variável, na vida em que está, é a que indexa a estrutura: num segundo
+    /// `para (i = 0; ...)`, o `i` já não aponta para o vetor do primeiro.
+    fn vive(&self, o: &Olhar, f: usize, p: &Ponto) -> bool {
+        let Some(v) = &p.vida else { return true };
+        let q = &self.quadros[o.k];
+        let daqui = |k: &&usize| self.leituras.lacos[**k].funcao == f;
+        let aberta = q.lacos.iter().rev().map(|(l, _)| l);
+        let mut aberta = aberta.filter(|l| v.lacos.contains(l));
+        let ultima = || {
+            v.lacos
+                .iter()
+                .filter(daqui)
+                .max_by_key(|l| (q.comecos.get(l), std::cmp::Reverse(**l)))
+        };
+        aberta
+            .next()
+            .or_else(ultima)
+            .is_none_or(|l| v.com.contains(l))
     }
 
     /// `predio[a][c][s]`: a tabela do andar `a` é a que `c` e `s` percorrem.
@@ -604,10 +627,24 @@ impl Acompanha {
             let [(None, nome)] = v.nomes.as_slice() else {
                 continue;
             };
-            let Some((itens, onde)) = self.usos.lista_da_volta(*desde, DA_LISTA_ESCRITA.end() + 1)
+            let Some((mut itens, onde, vetor)) =
+                self.usos.lista_da_volta(*desde, DA_LISTA_ESCRITA.end() + 1)
             else {
                 continue;
             };
+            // o vetor que a função devolveu e uma variável segura já está à vista
+            if vetor.is_some_and(|e| numeracao.numero(e).is_some()) {
+                continue;
+            }
+            if v.em_pares {
+                for x in &mut itens {
+                    if let Valor::Tupla(ys) = &*x {
+                        if let [_, y] = &ys[..] {
+                            *x = y.clone();
+                        }
+                    }
+                }
+            }
             if !DA_LISTA_ESCRITA.contains(&itens.len()) || !itens.iter().all(super::guardavel) {
                 continue;
             }
@@ -1183,7 +1220,7 @@ impl Acompanha {
                 let sombra = p.var.escopo == Escopo::Global
                     && k > 0
                     && o.da_chamada(&p.var.caminho[0]).is_some();
-                if sombra {
+                if sombra || !self.vive(&o, funcao, p) {
                     continue;
                 }
                 if let Some(v) = self.posicao(&o, funcao, &p.var) {
