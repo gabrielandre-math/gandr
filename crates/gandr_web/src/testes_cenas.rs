@@ -294,3 +294,64 @@ copos.adicionar(dobro(agua) + (agua & 4));
         ("dobro(agua)=10".into(), "+".into(), "agua & 4=4".into())
     );
 }
+
+#[test]
+fn o_que_a_linha_devolveu_vem_inteiro_e_as_contas_prontas_trazem_o_que_receberam() {
+    let v = contas_de(
+        "funcao pontas(v: inteiro[]): (inteiro, inteiro) {
+    retorna (v[0], v[0] + v[1]);
+}
+var (cedo, tarde) = pontas([4, 9]);
+var teto1 = maximo(cedo - 1, 7);
+var brilho = 3 + (se tarde > 10 { 5 } senao { 1 });
+",
+    );
+    let da = |linha: usize| v.iter().rfind(|c| numero(c, "linha") == linha).unwrap();
+    assert_eq!(texto(da(2), "deu"), "(4, 13)");
+    let maximo = lista(da(5), "calculos")
+        .into_iter()
+        .find(|x| texto(x, "pronta") == "maximo")
+        .expect("o maximo aberto");
+    let args: Vec<String> = lista(&maximo, "args")
+        .iter()
+        .map(|a| texto(a, "valor"))
+        .collect();
+    assert_eq!(
+        (args.join(" "), texto(&maximo, "valor")),
+        ("3 7".into(), "7".into())
+    );
+    // do `se` dentro da conta fica o lado que valeu, e a pergunta que o escolheu
+    let conta = lista(da(6), "calculos")[0].obter("conta").cloned().unwrap();
+    let (esq, dir) = (
+        valor(&conta, "esq"),
+        conta.obter("dir").map(|d| texto(d, "valor")),
+    );
+    assert_eq!((esq, dir), ("3=3".into(), Some("5".into())));
+    assert_eq!(perguntas(da(6)), ["tarde=13 > 10=10 sim"]);
+}
+
+#[test]
+fn uma_funcao_guardada_traz_o_corpo_e_quem_roda_diz_qual_delas_e() {
+    let codigo = "funcao soma(k: inteiro) { retorna (x: inteiro) => x + k; }
+var tres = soma(3);
+escreva(tres(4));
+";
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(0, numero(&r, "total"));
+    let ps = lista(&j, "passos");
+    let corpos: Vec<String> = ps
+        .iter()
+        .filter_map(|p| p.obter("funcoes").map(Json::escrever))
+        .collect();
+    assert!(
+        corpos.iter().any(|c| c.contains("x => x + k")),
+        "{corpos:?}"
+    );
+    let dentro = ps.iter().filter(|p| {
+        lista(p, "valores")
+            .last()
+            .is_some_and(|x| x.numero().is_some())
+    });
+    assert!(dentro.count() > 0);
+    viagem_fechar();
+}

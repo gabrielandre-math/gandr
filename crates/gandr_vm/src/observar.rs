@@ -160,6 +160,8 @@ impl NativoVisto {
 pub struct FuncaoVista {
     pub parametros: Vec<Txt>,
     pub guarda: Vec<(Txt, Visto)>,
+    /// Um trecho do corpo dela: por ele se acha a função no código.
+    pub onde: Span,
 }
 
 impl Caixa {
@@ -194,6 +196,9 @@ pub struct QuadroVisto {
     /// nos outros, a chamada que ainda não voltou).
     pub trecho: Span,
     pub variaveis: Vec<(Txt, Visto)>,
+    /// O número da função que roda aqui, quando ela é um valor do montão: é
+    /// por ele que se sabe por que nome ela foi chamada.
+    pub valor: Option<u64>,
 }
 
 /// A memória do programa num instante.
@@ -630,6 +635,7 @@ impl Vm {
                 funcao: p.nome.clone(),
                 trecho,
                 variaveis,
+                valor: None,
             });
         }
         for (i, nome) in self.nomes_globais.iter().enumerate() {
@@ -661,6 +667,25 @@ impl Vm {
             while k < pendentes.len() {
                 let (id, v) = pendentes[k].clone();
                 k += 1;
+                // e as que moram numa lista, num dicionário ou num campo
+                let mut guardadas: Vec<Valor> = Vec::new();
+                let mut olhar = |e: &Valor| {
+                    if closure_de(e).is_some() {
+                        guardadas.push(e.clone());
+                    }
+                };
+                match &v {
+                    Valor::Vetor(x) => x.borrow().iter().take(FUNCOES).for_each(&mut olhar),
+                    Valor::Dicionario(x) => {
+                        let d = x.borrow();
+                        d.entradas.iter().take(FUNCOES).for_each(|(_, e)| olhar(e));
+                    }
+                    Valor::Objeto(x) => x.campos.borrow().iter().for_each(&mut olhar),
+                    _ => {}
+                }
+                for e in &guardadas {
+                    self.ver(e, numeracao, &mut pendentes);
+                }
                 let Some(f) = closure_de(&v) else { continue };
                 if vistas.insert(id) {
                     let vista = self.funcao_vista(&f, numeracao, &mut pendentes);
@@ -669,6 +694,9 @@ impl Vm {
             }
         }
         r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
+        for (visto, q) in r.quadros.iter_mut().zip(&self.quadros) {
+            visto.valor = numeracao.numero(endereco(&q.closure));
+        }
         r.destaques = self.destaques_vistos(numeracao);
         if classes.iter().any(|c| !c.estaticos.borrow().is_empty()) {
             r.estaticos = self.estaticos(&classes, &r.montao, numeracao, &mut r.visualizar);
@@ -795,6 +823,13 @@ impl Vm {
                     (n, self.ver(&v, numeracao, pendentes))
                 })
                 .collect(),
+            // (o corpo que começa num `se` abre com instruções sem lugar no código)
+            onde: p
+                .spans
+                .iter()
+                .find(|s| s.fim > s.inicio)
+                .copied()
+                .unwrap_or_default(),
         }
     }
 
@@ -1011,6 +1046,9 @@ pub(crate) fn endereco_de(v: &Valor) -> Option<usize> {
         _ => None,
     }
 }
+
+/// Quantos itens de uma coleção são olhados atrás de funções guardadas nela.
+const FUNCOES: usize = 64;
 
 fn closure_de(v: &Valor) -> Option<Rc<crate::valor::Closure>> {
     match v {

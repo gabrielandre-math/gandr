@@ -203,7 +203,7 @@ function saidaDoPrograma(m: Atores, e: Estado, x: number, y: number, larg: numbe
   if (e.fim && s.linhas.length) m.set('saida', novo({ forma: 'texto', x: x0, y: base - s.salto, texto: s.titulo, tam: 20, mono: false, apagado: 0.45, anc: 'e' }));
 }
 
-function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
+function arranjoDaMatriz(estreita: boolean, ultimo: Passo, passos: Passo[]): Arranjo {
   const g = gradeDe(ultimo)!;
   const linhas = g.grade!.length;
   const colunas = Math.max(...g.grade!.map((l) => ultimo.montao[String(l)].itens!.length));
@@ -211,10 +211,22 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
   const [lw, lh] = [colunas * passo, linhas * passo];
   const cx = (c: number) => (c - (colunas - 1) / 2) * passo;
   const cy = (l: number) => (l - (linhas - 1) / 2) * passo;
-  // a conta e a soma ficam ao lado; numa tela em pé, embaixo
-  const lado = estreita ? { x: 0, y: lh / 2 + 150 } : { x: lw / 2 + 250, y: 0 };
-  const caixa = (i: number) => (estreita ? { x: lw / 2 - 80 - i * 190, y: lado.y + 10 } : { x: lado.x, y: 70 + i * 170 });
-  const mesa = estreita ? { x: -lw / 2 + 150, y: lado.y + 10, z: -40 } : { x: lado.x, y: -120, z: -40 };
+  // ao lado da tabela (numa tela em pé, embaixo) cada coisa tem o lugar dela, sem dividir com outra: a conta, as caixas e a saída
+  const quantas = Math.max(0, ...passos.map((p) => soltas({ passo: p }).length));
+  const porFila = estreita ? 3 : quantas > 2 ? 2 : 1;
+  const [FILA, LARGA] = [estreita ? 136 : 150, estreita ? Math.min(230, lw / 3) : 200];
+  const filas = Math.ceil(quantas / porFila);
+  const linhasDaSaida = passos.slice(0, -1).some((p) => p.saida.trim()) ? (estreita ? 2 : 3) : 0;
+  /** O lugar da conta. No fim ele é da saída, que numa tela em pé empurra as caixas para baixo. */
+  const daConta = (e: Estado) => (e.fim && estreita ? 290 : (estreita ? 112 : 124) + aMaisNaFaixa(e, estreita));
+  const tudo = (e: Estado) => daConta(e) + filas * FILA + (linhasDaSaida ? linhasDaSaida * 40 + 26 : 0);
+  const topoDoLado = (e: Estado) => (estreita ? lh / 2 + 46 : -tudo(e) / 2);
+  const ladoX = estreita ? 0 : lw / 2 + 250;
+  const caixa = (e: Estado, i: number) => {
+    const l = Math.floor(i / porFila);
+    const nela = Math.min(porFila, soltas(e).length - l * porFila);
+    return { x: ladoX + ((i % porFila) - (nela - 1) / 2) * LARGA, y: topoDoLado(e) + daConta(e) + l * FILA + 96 };
+  };
   const apontados = (e: Estado, eixo: number) => (gradeDe(e.passo)?.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= 0 && a.valor < (eixo ? colunas : linhas));
   const apontado = (e: Estado, eixo: number) => apontados(e, eixo)[0];
   return {
@@ -243,19 +255,23 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo): Arranjo {
         const f = fileiras(js.map((a) => ({ nome: a.nome, x: cx(a.valor) })), 32);
         js.forEach((a, k) => m.set(`indice:1:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: -lh / 2 - 90 - f[k] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
-      soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(n).x, caixa(n).y));
-      if (estreita) saidaDoPrograma(m, e, -lw / 2, lado.y + (e.fim ? 40 : 10), e.fim ? lw : lw - 240, { anc: 'e', noFim: 7 });
-      else saidaDoPrograma(m, e, lado.x, 230, 400, { noFim: 6, sobe: true });
+      soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(e, n).x, caixa(e, n).y));
+      // no fim não há mais conta: a saída cresce para o lugar dela
+      if (e.fim) saidaDoPrograma(m, e, ladoX, topoDoLado(e) + (estreita ? 56 : daConta(e) - 6 * 40 + 20), estreita ? lw : 440, { linhas: 6, sobe: !estreita });
+      else if (linhasDaSaida) saidaDoPrograma(m, e, ladoX, topoDoLado(e) + daConta(e) + filas * FILA + 44, estreita ? lw : 440, { linhas: linhasDaSaida });
       return m;
     },
-    camera: () => (estreita ? { x: -30, y: 70, z: 0, w: lw + 130, h: lh + 390 } : { x: lado.x / 2 - 30, y: -38, z: 0, w: lw + 430, h: lh + 170 }),
+    camera(e) {
+      if (estreita) return { x: -30, y: tudo(e) / 2 - 32, z: 0, w: lw + 130, h: lh + tudo(e) + 176 };
+      return { x: ladoX / 2 - 30, y: -20, z: 0, w: lw + 430, h: Math.max(lh + 170, tudo(e) + 70) };
+    },
     ponto(e) {
       const [i, j] = [apontado(e, 0), apontado(e, 1)];
       if (i && j) return { x: cx(j.valor) + CASA / 2 - 14, y: cy(i.valor) - CASA / 2 + 14, z: -30 };
       if (i) return { x: -lw / 2 - 84, y: cy(i.valor) - 34, z: -30 };
       return { x: -lw / 2 - 34, y: -lh / 2 - 34, z: -30 };
     },
-    mesa: () => mesa,
+    mesa: (e) => ({ x: ladoX, y: topoDoLado(e) + daConta(e) / 2, z: 0 }),
   };
 }
 
@@ -360,7 +376,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && simples.length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
-      else saidaDoPrograma(m, e, 0, legenda + 44, n * passo + 40, { linhas: 1 });
+      else saidaDoPrograma(m, e, 0, legenda + 58, n * passo + 40, { linhas: 1 });
       return m;
     },
     camera(e) {
@@ -898,8 +914,7 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     const p = passos[passos.length - 1];
     const linhas = uma.grade!.map((l) => p.montao[String(l)]?.itens ?? []);
     const curtos = linhas.every((l) => l.length === linhas[0].length && l.length > 0 && l.every((x) => !ehRef(x) && (x.texto ?? '').length <= 4));
-    // numa tela em pé a conta passa por cima da segunda caixa
-    if (curtos && linhas.length <= (estreita ? 7 : 9) && linhas[0].length <= (estreita ? 7 : 12) && simplesCabem(passos, estreita ? 1 : 3) && gradeDe(p)) return arranjoDaMatriz(estreita, p);
+    if (curtos && linhas.length <= (estreita ? 7 : 9) && linhas[0].length <= (estreita ? 7 : 12) && simplesCabem(passos, 3) && gradeDe(p)) return arranjoDaMatriz(estreita, p, passos);
   }
   if (uma?.forma === 'vetor') {
     const vs = passos.flatMap((p) => (p.desenhos.some((d) => d.id === uma.id) ? [p.montao[String(uma.id)]?.itens ?? []] : []));

@@ -15,6 +15,9 @@ const aperto = (ctx: CanvasRenderingContext2D, peso: number, tam: number) => {
   if ('letterSpacing' in ctx) ctx.letterSpacing = peso === PESO_DA_FRASE ? `${tam * APERTO}px` : '0px';
 };
 
+/** Na letra da frase, `* * *` perde asteriscos: ela junta os vizinhos numa ligadura. Cada um vai sozinho. */
+const separados = (s: string) => s.split(/(\*)/).filter(Boolean);
+
 export type Medir = (s: string, tam: number, peso: number) => number;
 
 const FONTES = { m: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace", o: "Onest, system-ui, -apple-system, 'Segoe UI', sans-serif" };
@@ -34,7 +37,7 @@ export function medidor(ctx: CanvasRenderingContext2D): Medir {
     if (v === undefined) {
       ctx.font = `${peso} ${tam}px ${FONTES.o}`;
       aperto(ctx, peso, tam);
-      v = ctx.measureText(s).width;
+      v = s.includes('*') ? separados(s).reduce((n, x) => n + ctx.measureText(x).width, 0) : ctx.measureText(s).width;
       if (guardadas.size > 3000) guardadas = new Map();
       guardadas.set(k, v);
     }
@@ -53,6 +56,14 @@ export function pintar(ctx: CanvasRenderingContext2D, tracos: Traco[]) {
       ctx.textAlign = ALINHA[t.al];
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = t.c;
+      if (t.f === 'o' && t.s.includes('*')) {
+        const ps = separados(t.s).map((x) => [x, ctx.measureText(x).width] as const);
+        const w = ps.reduce((n, [, l]) => n + l, 0);
+        let x = t.x - (t.al === 'c' ? w / 2 : t.al === 'd' ? w : 0);
+        ctx.textAlign = 'left';
+        for (const [y, l] of ps) (ctx.fillText(y, x, t.y), (x += l));
+        continue;
+      }
       ctx.fillText(t.s, t.x, t.y);
       continue;
     }

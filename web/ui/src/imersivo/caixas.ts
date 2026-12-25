@@ -91,12 +91,11 @@ export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: {
 /** Os parâmetros de uma função anônima só existem na chamada dela: ficam num quadro à parte. */
 export const nomesDaAnonima = (p: Passo) => {
   const q = p.quadros[p.quadros.length - 1];
-  return new Set(q?.funcao === 'anônima' ? q.variaveis.map((v) => v.nome) : []);
+  return new Set(q?.funcao === 'anônima' ? q.variaveis.slice(0, q.proprias).map((v) => v.nome) : []);
 };
-export function blocoDaAnonima(cs: CaixaDeVariavel[], maximo: number): Bloco {
+export function blocoDaAnonima(cs: CaixaDeVariavel[], maximo: number, nome: string): Bloco {
   const { w, h } = emLinhas(cs, maximo);
   const b = blocoDeVariaveis(cs, maximo, { w, h });
-  const nome = 'função anônima';
   const [W, H] = [Math.max(w + 56, larguraDe(nome.length, 20) + 40), h + 50];
   return {
     w: W,
