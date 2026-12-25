@@ -5,11 +5,12 @@ import type { Desenho, Passo } from './rastro';
 import { emCasa } from './nome';
 import type { Bloco } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
-import { type EmLetras, FORA, foraDoTrecho, janela, larguraDe, nota, num, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
+import { type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, nota, num, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
 
 /** Dicionário: a chave e o valor, um par ao lado do outro. */
 export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco[] {
   const p = e.passo;
+  const escrita = escritaDe(p, t.pelaClasse.has(d.id));
   const xs = p.montao[String(d.id)]?.entradas || [];
   const maximo = t.itens.get(d.id) || xs.length;
   const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1)];
@@ -32,7 +33,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
           const cy = y - H / 2 + 44 + h / 2 + ((k - de) % linhas) * passoY;
           const chave = chaveDaCasa(d, p, e.pecas, 0, k);
           m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(resumo(xs[k][0], p.montao), wc.cabe), tam: wc.tam - 2, apagado: 0.3, entra: [-60, 0] }));
-          m.set(chave, novo({ x: x0 + wc.w + 5 + wv.w / 2, y: cy, w: wv.w, h, esp: 26, texto: cortar(emCasa(xs[k][1], p), wv.cabe), tam: wv.tam - 1, entra: [60, 0] }));
+          m.set(chave, novo({ x: x0 + wc.w + 5 + wv.w / 2, y: cy, w: wv.w, h, esp: 26, texto: cortar(escrita(xs[k][1]), wv.cabe), tam: wv.tam - 1, entra: [60, 0] }));
         }
         if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: x - W / 2 + w / 2, y: y - H / 2 + 44 + h / 2, w, h, oco: 1, apagado: 0.4 }));
         if (ate - de < xs.length) nota(m, `faixa:${d.id}`, `${num(de + 1)} a ${num(ate)} de ${num(xs.length)} chaves`, x, y + H / 2 - 12);
