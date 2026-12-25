@@ -792,6 +792,18 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     return r;
   };
 
+  /** O método está escrito em mais de uma classe? Aí o nome sozinho não diz qual versão roda. */
+  const varias = new Map<string, boolean>();
+  const emVarias = (arquivo: string | undefined, metodo: string): boolean => {
+    const chave = `${arquivo} ${metodo}`;
+    let r = varias.get(chave);
+    if (r === undefined) {
+      const escreve = new RegExp(`(?:^|[{};]|\\s)${literalmente(metodo)}\\s*\\([^()]*\\)\\s*(?::[^{};]*)?\\{`, 'u');
+      const classes = de(arquivo).flatMap((l, i) => (escreve.test(l) && !/^\s*(se|enquanto|para|senao)\b/.test(l) ? [classeNaLinha(arquivo, i + 1)] : []));
+      varias.set(chave, (r = new Set(classes.filter(Boolean)).size > 1));
+    }
+    return r;
+  };
   const tituloDe = (p: Passo, i: number, params?: Variavel[]) => {
     const q = p.quadros[i];
     const isto = q.variaveis.find((v) => v.nome === 'isto')?.valor;
@@ -818,7 +830,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const mesmoDono = ehRef(isto) && deCima?.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === isto.ref);
     // num método que passa de um objeto para outro, o nome da variável seria o mesmo em todas as chamadas
     const deQuem = !ehRef(isto) ? null : porOutro ? identidade(isto.ref, p) : dono || mesmoDono ? null : entreVarios(isto.ref, p, escrita);
-    const quem = deQuem ?? (dono && dono !== 'isto' ? dono : mesmoDono && deCima?.funcao !== nome && (!deCima!.linha || classeNaLinha(p.arquivo, deCima!.linha) === escrita) ? '' : (escrita ?? ''));
+    const quem = deQuem ?? (dono && dono !== 'isto' ? dono : mesmoDono && deCima?.funcao !== nome && !emVarias(p.arquivo, nome) && (!deCima!.linha || classeNaLinha(p.arquivo, deCima!.linha) === escrita) ? '' : (escrita ?? ''));
     const lida = !args.length && ehRef(isto) && deCima && ehPropriedade(de(p.arquivo)[deCima.linha - 1] || '', nome);
     return `${quem ? `${quem}.` : ''}${nome}${lida ? '' : `(${params ? args.join(', ') : '…'})`}`;
   };
