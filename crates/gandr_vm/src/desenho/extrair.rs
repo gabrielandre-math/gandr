@@ -52,6 +52,7 @@ impl<'a> Ctx<'a> {
     pub(super) fn novo(r: &'a Retrato) -> Ctx<'a> {
         Ctx {
             montao: mapa_montao(r),
+            idades: &r.idades,
             formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
             classes: &r.classes,
             usos: None,
@@ -170,6 +171,8 @@ impl<'a> Ctx<'a> {
 
 pub(super) struct Ctx<'a> {
     pub(super) montao: HashMap<u64, &'a Caixa>,
+    /// Em que ordem os objetos foram criados, por identificador.
+    pub(super) idades: &'a [(u64, u64)],
     pub(super) formas: HashMap<&'a str, &'a Visualizar>,
     pub(super) classes: &'a Classes,
     /// O que o passo leu e escreveu, só no painel do passo a passo.

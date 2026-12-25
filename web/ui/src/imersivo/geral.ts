@@ -17,8 +17,9 @@ import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObje
 import { acharGuardados } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
+import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
-import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
+import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, pilhaDe } from './recursao';
 import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, anotarForaDeUso, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
@@ -26,7 +27,7 @@ import { blocosDeCasas, blocosDeLetras } from './vetor';
 
 const OBJETOS = -1;
 /** O peso de quem não é estrutura do programa. */
-const PESOS: Record<string, number> = { caixas: 0.3, recolhidas: 0.2, chamadas: 0.55, plano: 0.75, reta: 0.8, anonima: 0.4, letras: 0 };
+const PESOS: Record<string, number> = { caixas: 0.3, recolhidas: 0.2, chamadas: 0.55, plano: 0.75, reta: 0.8, regua: 0.75, anonima: 0.4, letras: 0 };
 
 export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const { estreita } = vista;
@@ -96,10 +97,32 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** Uma função que passa um bom tempo sem nenhuma caixa não guarda o lugar delas: a estrutura fica no meio da tela. */
   const semCaixas = new Set<Passo>();
   const ordem = new Map<string, number>();
+  /** As que já se leem inteiras no grafo ou na árvore delas: a mesma informação duas vezes só cabe numa cena folgada, e quem sai é a tabela, não o desenho. */
+  const repetem = new Set<number>();
+  /** Um vetor curto ainda ensina onde cada nó mora: ele só sai quando a cena ganha com isso. */
+  let comVetorCurto = false;
+  {
+    const comDesenho = new Map<number, [number, number]>();
+    for (const p of passos) {
+      const ids = new Set(p.desenhos.map((d) => d.id));
+      for (const d of p.desenhos) {
+        if (d.id >= 1e9 || d.forma === 'matriz') continue;
+        const [n, k] = comDesenho.get(d.id) ?? [0, 0];
+        comDesenho.set(d.id, [n + 1, k + (ids.has(d.id + 1e9) ? 1 : 0)]);
+      }
+    }
+    for (const [id, [n, k]] of comDesenho) if (k > n * 0.6) repetem.add(id);
+    comVetorCurto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.has(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12));
+    for (const p of passos) if (p.regua?.toda.id !== undefined) repetem.add(p.regua.toda.id);
+  }
+  /** O que uma tabela dessas guarda: com ela fora da cena, a variável que aponta para lá ganha uma caixa. */
+  const daRepetida = new Set(passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : [])))));
   /** De cada função, as vagas das variáveis e a largura que a caixa de cada uma tem do começo ao fim. */
   const vagasDasCaixas = new Map<string, VagasDasCaixas>();
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
-  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])));
+  // na lista e na árvore guardadas em vetores, e nas casas de um nó, o nome já está no lugar que ele diz
+  const nosEmVetores = (p: Passo, quais?: Set<number>) => p.desenhos.flatMap((d) => (!d.pintura && d.cena && (!quais || quais.has(d.id)) ? (d.apontam ?? []).flatMap(([nome, em]) => (/^o\d+:/.test(em) || (d.id > 1e9 && d.id < 2e9) ? [nome] : [])) : []));
+  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
   {
     for (const p of passos) for (const v of daEspera.get(p)?.variaveis ?? []) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
     const feitas = new Set<string>();
@@ -111,7 +134,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const noVertice = nosVertices(p);
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
-      const cs = caixasDe(p, (id) => naFicha.has(id) || guardados.has(id) || !!comLugar?.has(id), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
+      const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
       const classe = classeDe(p);
       const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null };
       vazios.set(classe, v);
@@ -262,6 +285,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const b = blocoDaReta(reta, p, estreita);
       ms.push({ papel: 'reta', formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.8 });
     }
+    const naReta = p.regua && blocoDaRegua(p.regua, estreita);
+    if (naReta) ms.push({ papel: 'regua', formas: [naReta, ...[0.8, 0.64].map((k) => ({ ...emEscala(naReta, k), k }))], peso: 0.75 });
     for (const x of letras) if (!comTabela.has(x.nome)) ms.push({ papel: `letras:${x.nome}`, formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
     return ms;
   };
@@ -319,7 +344,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const MESA = estreita ? 132 : 146;
   const folgas = { lados: estreita ? 36 : 110, alto: MESA + 16, maximo: estreita ? 0.95 : 1 };
   /** Quem já tem um desenho por onde a recursão anda não precisa de outro. */
-  let recursao = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.forma === 'árvore' || d.forma === 'grafo' || d.forma === 'lista')) ? undefined : arvoreDeChamadas(passos);
+  const andaPorNos = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
+  let recursao = andaPorNos ? undefined : arvoreDeChamadas(passos);
+  let noFim: typeof recursao;
+  const pilha = recursao || andaPorNos ? undefined : pilhaDe(passos);
   const formasDasChamadas = (b: Bloco): Montavel => ({ papel: 'chamadas', formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
   const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
   /** As peças de um passo, as que ficam grandes e as que viram uma linha. `soLugar`: só interessa o tamanho. */
@@ -328,7 +356,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const quais = fora?.size ? new Set(idsDe(p).filter((id) => !fora.has(papelDe(id)))) : undefined;
     const repetidas = naTabela(p, quais);
     const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
-    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id)).map((d) => recolher(d, e, t, estreita));
+    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id) && !(repetem.has(d.id) && (p.regua?.toda.id === d.id || ds.some((x) => x.id === d.id + 1e9)))).map((d) => recolher(d, e, t, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));
@@ -345,8 +373,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (recolhidas.length) ms.push({ papel: 'recolhidas', formas: formasDasRecolhidas(recolhidas), peso: 0.4 });
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length);
     if (dasCaixas[0].w) ms.push({ papel: 'caixas', formas: dasCaixas, peso: 0.6 });
-    const chamadas = !soLugar && recursao && blocoDasChamadas(recursao, e as Estado);
+    const fim = !soLugar && (e as Estado).fim;
+    const chamadas = soLugar ? null : recursao ? blocoDasChamadas(recursao, e as Estado) : noFim && fim ? blocoDasChamadas(noFim, e as Estado) : null;
     if (chamadas) ms.push(formasDasChamadas(chamadas));
+    if (pilha && !fim) ms.push(formasDasChamadas(blocoDaPilha(pilha, e as Estado)));
     return { ms: comPapeis(ms), ds, tem, repetidas, cs, escondidas: soltas.length - cs.length };
   };
 
@@ -428,6 +458,12 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         return { ...planejar(vs, pesos(vs), vista, folgas, false), fora };
       };
       let plano = planoCom(new Set());
+      const { menor: comTudo } = plano.planta;
+      const daTabela = [...repetem].map(papelDe).filter((x) => plano.vs.has(x));
+      if (daTabela.length && comTudo < (estreita ? 0.42 : 0.5)) {
+        const sem = planoCom(new Set(daTabela));
+        if (sem.planta.menor > comTudo * (comVetorCurto ? 1.1 : 1)) plano = sem;
+      }
       let perdido = 0;
       // o que não cabe com letra de ler: sai primeiro o que o programa não usa neste pedaço
       const doPedaco = new Set(xs.flatMap((x) => [...vagasDe(x, new Set())].flatMap(([, v]) => [...v.ids].map(papelDe))));
@@ -479,10 +515,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const novas = usam.map((x) => ({ x, ...com(x) }));
       const cabem = novas.every(({ x, vs, pesos }) => {
         const { menor } = planejar(vs, pesos, vista, folgas, false).planta;
-        return menor >= (estreita ? 0.42 : 0.5) || menor >= Math.max(x.planta.menor * 0.85, estreita ? 0.33 : 0.36);
+        return menor >= (estreita ? 0.33 : 0.5) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
       });
-      if (!cabem) recursao = undefined;
-      else for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true), fora: x.fora });
+      if (!cabem) {
+        // numa tela em pé que não a comporta, ela fica para o fim, quando as estruturas de dentro já saíram
+        if (estreita) noFim = recursao;
+        recursao = undefined;
+      } else for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true), fora: x.fora });
     }
     const pesosDe = (de: number, ate: number, vs: Vagas) => {
       const usos = new Map<string, number>();
