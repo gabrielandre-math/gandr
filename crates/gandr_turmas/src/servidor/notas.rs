@@ -191,7 +191,7 @@ impl Servidor {
             format!(
                 "Backup da turma {} ({}), gerado em {} (UTC).\r\n\r\n\
                  turma.json: a turma, quem está nela, as atividades, as provas, as notas,\r\n\
-                 as notas mudadas à mão com o motivo e as dicas.\r\n\
+                 as notas alteradas pelo professor com o motivo e as dicas.\r\n\
                  entregas.json: todas as entregas, com o código e a correção.\r\n\
                  notas.csv e notas.xlsx: o livro de notas para abrir no Excel.\r\n\
                  exercicios/: os exercícios que a turma usa, com os testes ocultos e o gabarito.\r\n",
@@ -508,7 +508,7 @@ pub(super) fn livro_pdf(livro: &Livro) -> Vec<u8> {
         y,
         8.5,
         false,
-        "* nota mudada à mão pelo professor (o motivo está na planilha .xlsx). Média de 0 a 10, pesada pelo peso de cada atividade.",
+        "* nota alterada pelo professor (o motivo está na planilha .xlsx). Média de 0 a 10, ponderada pelo peso de cada atividade.",
         true,
     );
     paginas.push(atual);

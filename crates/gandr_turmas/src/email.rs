@@ -295,39 +295,39 @@ pub fn testar_conexao(c: &EmailConfig) -> Result<(), String> {
 pub fn traduzir_erro_smtp(erro: &str) -> String {
     let e = erro.to_lowercase();
     let claro = if e.contains("could not resolve") || e.contains("resolve host") {
-        "Não encontrei esse servidor. Confira o endereço do servidor de e-mail."
+        "Servidor de e-mail não encontrado. Confira o endereço."
     } else if e.contains("connection refused")
         || e.contains("failed to connect")
         || e.contains("couldn't connect")
     {
         "Não foi possível conectar ao servidor. Confira o endereço e a porta."
     } else if e.contains("timed out") || e.contains("timeout") {
-        "O servidor não respondeu a tempo. Confira a porta e se a rede da faculdade libera a saída."
+        "O servidor não respondeu. Confira a porta ou fale com a TI."
     } else if e.contains("smtpclientauthentication")
         || e.contains("smtp auth") && e.contains("disabled")
     {
-        "O Microsoft 365 está com o envio por senha desligado nesta caixa. Peça à TI para ligar o \"Authenticated SMTP\"."
+        "O envio por senha está desativado nesta caixa do Microsoft 365. Peça à TI para ativar o \"Authenticated SMTP\"."
     } else if e.contains("application-specific password") || e.contains("534") {
-        "O Gmail pede uma senha de app. Crie uma em Conta Google, Segurança, Senhas de app, e use no lugar da senha."
+        "O Gmail exige uma senha de app. Crie em Conta do Google, Segurança, Senhas de app."
     } else if e.contains("login denied")
         || e.contains("535")
         || e.contains("authentication")
         || e.contains("auth") && e.contains("fail")
     {
-        "Usuário ou senha recusados. No Gmail use uma senha de app; no Microsoft 365, confira se o envio por senha está ligado."
+        "Usuário ou senha incorretos. No Gmail, use uma senha de app."
     } else if e.contains("ssl")
         || e.contains("tls")
         || e.contains("certificate")
         || e.contains("handshake")
     {
-        "A conexão segura falhou. Na porta 587 use STARTTLS; na 465, TLS."
+        "Falha na conexão segura. Na porta 587, use STARTTLS. Na 465, use TLS."
     } else if e.contains("550")
         || e.contains("553")
         || e.contains("sender")
         || e.contains("not owned")
         || e.contains("send as")
     {
-        "O servidor recusou o remetente. Esta conta não pode enviar como esse endereço."
+        "Esta conta não tem permissão para enviar com esse remetente."
     } else if e.contains("552") || e.contains("mailbox full") || e.contains("quota") {
         "A caixa de quem recebe está cheia."
     } else if e.contains("421")
@@ -335,11 +335,11 @@ pub fn traduzir_erro_smtp(erro: &str) -> String {
         || e.contains("try again")
         || e.contains("rate")
     {
-        "O servidor pediu para esperar. O Gandr tenta de novo sozinho."
+        "O servidor pediu para aguardar. O envio será tentado de novo."
     } else if e.contains("variável de ambiente") || e.contains("arquivo da senha") {
-        "A senha do servidor de e-mail não está disponível. Grave a senha de novo na tela de e-mail."
+        "A senha do e-mail não foi encontrada. Digite a senha de novo na tela de e-mail."
     } else if e.contains("curl") && e.contains("instalado") {
-        "O programa curl não está instalado no computador do servidor."
+        "O curl não está instalado no servidor."
     } else {
         "O servidor de e-mail recusou o envio."
     };

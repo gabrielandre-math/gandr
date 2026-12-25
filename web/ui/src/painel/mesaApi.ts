@@ -121,11 +121,11 @@ export interface ComentarioGuardado {
 
 /** As palavras de cada situação, na grade e na legenda. */
 export const NOME_DO_ESTADO: Record<Estado, string> = {
-  completa: 'nota cheia',
+  completa: 'nota máxima',
   parcial: 'entregou',
-  avaliar: 'avaliar à mão',
-  travou: 'erro, sem entrega',
-  abriu: 'abriu, sem entregar',
+  avaliar: 'falta corrigir',
+  travou: 'não conseguiu entregar',
+  abriu: 'abriu e não entregou',
   fazendo: 'fazendo agora',
   faltou: 'não entregou',
   nao_abriu: 'não abriu',

@@ -110,7 +110,7 @@ export function AbaProvas({ inicio, recarregar }: { inicio: Inicio; recarregar: 
                   </Botao>
                 }
               >
-                Ou crie uma nova, com a janela de início e fim e as questões do banco.
+                Ou crie uma nova.
               </Vazio>
             )}
           </motion.div>
@@ -133,7 +133,7 @@ function FormDaProva({ inicio, prova, gravou, cancelar }: { inicio: Inicio; prov
   const avisar = useAvisos();
   const minutos = Math.max(0, Math.round((doCampo(fim) - doCampo(comeco)) / 60));
   const erroTitulo = tentou && !titulo.trim() ? 'Dê um título à prova.' : null;
-  const erroFim = minutos <= 0 ? 'O fim vem antes do começo.' : null;
+  const erroFim = minutos <= 0 ? 'O fim precisa ser depois do início.' : null;
   const erroQuestoes = tentou && !questoes.length;
 
   const gravar = async () => {
@@ -151,7 +151,7 @@ function FormDaProva({ inicio, prova, gravou, cancelar }: { inicio: Inicio; prov
       }),
     );
     if (!p) return;
-    avisar({ tipo: 'certo', texto: prova ? `Mudanças em ${p.titulo} gravadas` : `Prova ${p.titulo} criada para ${dataHora(p.inicio)}` });
+    avisar({ tipo: 'certo', texto: prova ? `${p.titulo} salva` : `Prova ${p.titulo} criada para ${dataHora(p.inicio)}` });
     gravou(p);
   };
 
@@ -161,7 +161,7 @@ function FormDaProva({ inicio, prova, gravou, cancelar }: { inicio: Inicio; prov
       <section className="pt-secao">
         <header>
           <h2>Quando</h2>
-          <p>A prova abre e fecha sozinha nesses horários, no fuso deste computador.</p>
+          <p>A prova abre e fecha automaticamente nesses horários.</p>
         </header>
         <div className="pt-secao-corpo">
           <Campo rotulo="Título" value={titulo} erro={erroTitulo} onChange={(e) => setTitulo(e.target.value)} />
@@ -175,7 +175,7 @@ function FormDaProva({ inicio, prova, gravou, cancelar }: { inicio: Inicio; prov
       <section className="pt-secao">
         <header>
           <h2>Questões</h2>
-          <p>{questoes.length ? `${questoes.length === 1 ? '1 marcada' : `${questoes.length} marcadas`}, na ordem em que você marcou.` : 'Marque os exercícios do banco, na ordem da prova.'}</p>
+          <p>{questoes.length ? `${questoes.length === 1 ? '1 questão marcada' : `${questoes.length} questões marcadas`}, na ordem em que você marcou.` : 'Marque os exercícios do banco na ordem da prova.'}</p>
         </header>
         <div className="pt-secao-corpo">
           {inicio.exercicios.length === 0 ? (
@@ -187,7 +187,7 @@ function FormDaProva({ inicio, prova, gravou, cancelar }: { inicio: Inicio; prov
                 </Botao>
               }
             >
-              Cada questão da prova é um exercício do banco.
+              As questões da prova vêm do banco de exercícios.
             </Vazio>
           ) : (
             <ul className={`pt-questoes ${erroQuestoes ? 'com-erro' : ''}`}>
@@ -228,16 +228,16 @@ function FormDaProva({ inicio, prova, gravou, cancelar }: { inicio: Inicio; prov
       <section className="pt-secao">
         <header>
           <h2>Regras</h2>
-          <p>A IA e o Aprender ficam desligados durante a prova.</p>
+          <p>Durante a prova, a IA e o Aprender ficam desligados.</p>
         </header>
         <div className="pt-secao-corpo pt-chaves">
-          <Chave ligada={aleatoria} aoMudar={setAleatoria} nota="Cada aluno recebe as questões numa ordem.">
+          <Chave ligada={aleatoria} aoMudar={setAleatoria}>
             Ordem das questões diferente para cada aluno
           </Chave>
           <Chave ligada={bloquear} aoMudar={setBloquear}>
-            Recusar colagem de texto de fora do editor
+            Bloquear colar texto de fora do editor
           </Chave>
-          <p className="pt-mudo pt-nota">A resposta de cada questão é entregue sozinha quando o tempo acaba. Sair da janela e colar de fora ficam no relatório.</p>
+          <p className="pt-mudo pt-nota">As respostas são entregues automaticamente quando o tempo acaba. O relatório mostra quem saiu da janela ou colou texto de fora.</p>
         </div>
       </section>
 
@@ -248,8 +248,8 @@ function FormDaProva({ inicio, prova, gravou, cancelar }: { inicio: Inicio; prov
           </Botao>
         )}
         <Botao type="submit" variante="primario" disabled={gravando.andando}>
-          <TextoDaAcao estado={gravando.estado} certo={prova ? 'Gravado' : 'Criada'}>
-            {prova ? 'Gravar as mudanças' : 'Criar a prova'}
+          <TextoDaAcao estado={gravando.estado} certo={prova ? 'Salvo' : 'Criada'}>
+            {prova ? 'Salvar' : 'Criar a prova'}
           </TextoDaAcao>
         </Botao>
       </div>
@@ -288,7 +288,7 @@ function DetalheDaProvaVista({ prova, agora, editar }: { prova: Prova; agora: nu
             {prova.exercicios.length === 1 ? '1 questão' : `${prova.exercicios.length} questões`}
             {prova.aleatoria ? ' em ordem aleatória' : ''}.
           </p>
-          <p className="pt-mudo">Os alunos veem esta prova nas atividades da turma.{s.tom === 'vivo' && ' A lista se atualiza sozinha a cada 20 segundos.'}</p>
+          <p className="pt-mudo">Os alunos veem esta prova nas atividades da turma.{s.tom === 'vivo' && ' A lista atualiza a cada 20 segundos.'}</p>
         </div>
         <div className="pt-acoes">
           <Botao icone={<Pencil size={14} />} onClick={editar}>
@@ -321,7 +321,7 @@ function DetalheDaProvaVista({ prova, agora, editar }: { prova: Prova; agora: nu
                 { valor: d.alunos.length, rotulo: 'alunos começaram' },
                 { valor: terminaram, rotulo: 'entregaram tudo' },
                 { valor: media, casas: 1, rotulo: 'média, de 0 a 10' },
-                { valor: suspeitos, rotulo: suspeitos === 1 ? 'caso para olhar' : 'casos para olhar', tom: suspeitos ? 'erro' : undefined },
+                { valor: suspeitos, rotulo: suspeitos === 1 ? 'caso para conferir' : 'casos para conferir', tom: suspeitos ? 'erro' : undefined },
               ]}
             />
             {s.tom === 'vivo' && d.alunos.length > 0 && (
@@ -334,7 +334,7 @@ function DetalheDaProvaVista({ prova, agora, editar }: { prova: Prova; agora: nu
             )}
             {d.alunos.length === 0 ? (
               <Vazio titulo="Ninguém começou a prova ainda">
-                {s.tom === 'agendado' ? `Ela abre em ${dataHora(prova.inicio)}. Os alunos aparecem aqui assim que abrem.` : s.tom === 'vivo' ? 'Os alunos aparecem aqui assim que abrem a prova.' : 'A prova acabou sem nenhum aluno.'}
+                {s.tom === 'agendado' ? `A prova abre em ${dataHora(prova.inicio)}.` : s.tom === 'vivo' ? 'Os alunos aparecem aqui quando abrirem a prova.' : 'Nenhum aluno fez a prova.'}
               </Vazio>
             ) : (
               <div className="pt-grade-rolagem">
@@ -354,7 +354,7 @@ function DetalheDaProvaVista({ prova, agora, editar }: { prova: Prova; agora: nu
                         Nota
                       </th>
                       <th scope="col">Tempo</th>
-                      <th scope="col">Para olhar</th>
+                      <th scope="col">Conferir</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -412,18 +412,18 @@ export function Similaridade({ prova, questoes }: { prova?: number; questoes: { 
       <header className="pt-similaridade-topo">
         <div>
           <h2 className="pt-h2">Respostas parecidas</h2>
-          <p className="pt-mudo">Pares com mais de 50% de semelhança. O código inicial da questão não conta.</p>
+          <p className="pt-mudo">Duplas com mais de 50% de semelhança, sem contar o código inicial.</p>
         </div>
         {questoes.length > 1 && <Selecao rotulo="Questão" valor={q} aoMudar={setQ} opcoes={questoes.map((x, i) => ({ valor: x.id, rotulo: `Q${i + 1}, ${x.titulo}` }))} />}
       </header>
       <Situacao carregando={r.carregando && !d} erro={r.erro} tentar={r.recarregar} esqueleto={<EsqueletoDeTabela linhas={4} colunas={2} />}>
         {d &&
           (d.pares.length === 0 ? (
-            <p className="pt-texto">{d.respostas < 2 ? 'Menos de duas respostas entregues nesta questão.' : `Nenhum par passa de 50% de semelhança entre as ${d.respostas} respostas.`}</p>
+            <p className="pt-texto">{d.respostas < 2 ? 'Menos de duas respostas entregues nesta questão.' : `Nenhuma dupla passou de 50% de semelhança nas ${d.respostas} respostas.`}</p>
           ) : (
             <div className="pt-pares">
               <ListaDeEscolha
-                rotulo="Pares de respostas parecidas"
+                rotulo="Respostas parecidas"
                 escolhido={String(par)}
                 aoEscolher={(id) => setPar(Number(id))}
                 itens={d.pares.map((p, i) => ({
@@ -439,7 +439,7 @@ export function Similaridade({ prova, questoes }: { prova?: number; questoes: { 
                     <span className="pt-par-nota">
                       <Progresso rotulo="Semelhança" fina valor={p.semelhanca} maximo={1} tom={p.como_gabarito ? 'neutro' : p.semelhanca >= 0.8 ? 'erro' : 'aviso'} />
                       <span>
-                        {Math.round(p.semelhanca * 100)}% parecidas{p.como_gabarito ? ', as duas iguais à solução de referência' : ''}
+                        {Math.round(p.semelhanca * 100)}% parecidas{p.como_gabarito ? ', as duas parecidas com o gabarito' : ''}
                       </span>
                     </span>
                   ),
@@ -457,9 +457,8 @@ export function Similaridade({ prova, questoes }: { prova?: number; questoes: { 
                       <Codigo texto={atual.b.codigo} marcas={marcasB} />
                     </div>
                     <p className="pt-mudo pt-nota">
-                      {atual.como_gabarito && 'As duas respostas se parecem com a solução de referência tanto quanto uma com a outra, então este par não entra nos casos para olhar. '}
-                      Os trechos marcados têm a mesma sequência de símbolos, mesmo com nomes de variáveis trocados. Semelhança alta é um motivo para conversar com os alunos, não
-                      uma prova de cópia.
+                      {atual.como_gabarito && 'As duas respostas são tão parecidas com o gabarito quanto entre si, por isso não entram na lista para conferir. '}
+                      Os trechos marcados são iguais, sem contar os nomes das variáveis. Semelhança alta não prova cópia.
                     </p>
                   </motion.div>
                 )}

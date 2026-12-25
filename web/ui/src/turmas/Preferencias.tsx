@@ -18,7 +18,7 @@ const HORAS_CHEIAS = Array.from({ length: 24 }, (_, i) => ({ valor: String(i), r
 
 function opcoesDoCanal(t: TipoDeAviso, comPadrao?: boolean) {
   const base = CANAIS.filter((c) => !(t.essencial && c.id === 'nada')).map((c) => ({ valor: c.id, rotulo: c.rotulo, nota: c.nota }));
-  return comPadrao ? [{ valor: '', rotulo: 'Igual ao geral', nota: 'Segue a escolha de cima.' }, ...base] : base;
+  return comPadrao ? [{ valor: '', rotulo: 'Igual ao geral', nota: '' }, ...base] : base;
 }
 
 export function Preferencias({ voltar }: { voltar: () => void }) {
@@ -55,7 +55,7 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
   const silenciar = (turma: string, silenciada: boolean) => {
     if (!p) return;
     setP({ ...p, silenciadas: silenciada ? [...p.silenciadas, turma] : p.silenciadas.filter((t) => t !== turma) });
-    conta('POST', 'preferencias/silenciar', { turma, silenciada }).then(() => salvo(silenciada ? 'Turma em silêncio' : 'A turma volta a avisar'), falhou);
+    conta('POST', 'preferencias/silenciar', { turma, silenciada }).then(() => salvo(silenciada ? 'Turma silenciada' : 'Notificações da turma ligadas'), falhou);
   };
   const ligarNavegador = async (v: boolean) => {
     if (!v) {
@@ -64,16 +64,16 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
       return;
     }
     if (typeof Notification === 'undefined') {
-      avisar({ texto: 'Este navegador não mostra avisos fora da página.', tipo: 'erro' });
+      avisar({ texto: 'Este navegador não mostra notificações.', tipo: 'erro' });
       return;
     }
     const r = await Notification.requestPermission();
     if (r === 'granted') {
       localStorage.setItem(CHAVE_DO_NAVEGADOR, '1');
       setNavegador(true);
-      new Notification('Pronto', { body: 'Os avisos do Gandr aparecem assim quando a página estiver em segundo plano.' });
+      new Notification('Gandr', { body: 'As notificações do navegador estão ligadas.' });
     } else {
-      avisar({ texto: 'O navegador não deixou. Libere as notificações para este site nas configurações dele e tente de novo.', tipo: 'erro', tempo: 9 });
+      avisar({ texto: 'O navegador bloqueou as notificações. Libere nas configurações do navegador e tente de novo.', tipo: 'erro', tempo: 9 });
     }
   };
 
@@ -82,7 +82,7 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
       <div className="nt-pagina-topo">
         <div>
           <h1>Notificações e e-mail</h1>
-          <p className="pn-texto-2">Escolha onde cada aviso chega. Vale para todas as suas turmas, e dá para mudar uma turma só.</p>
+          <p className="pn-texto-2">Vale para todas as turmas. Em Por turma, dá para mudar uma turma só.</p>
         </div>
         <BotaoIcone rotulo="Fechar" variante="fantasma" tamanho="p" onClick={voltar} icone={<X size={15} />} />
       </div>
@@ -92,9 +92,9 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
         <Esqueleto linhas={8} alto={40} />
       ) : (
         <>
-          {!p.email_ligado && <p className="pf-aviso">Este servidor ainda não manda e-mail. Tudo continua chegando aqui no Gandr, e as escolhas de e-mail passam a valer quando ele for configurado.</p>}
+          {!p.email_ligado && <p className="pf-aviso">Este servidor ainda não envia e-mail. Por enquanto, as notificações chegam só no Gandr.</p>}
           <div className="pf-bloco">
-            <h2>O que avisar</h2>
+            <h2>Notificações</h2>
             <ul className="pf-tipos">
               {p.tipos.map((t) => (
                 <li key={t.id} className="pf-tipo">
@@ -109,7 +109,7 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
                     </strong>
                     <span className="pn-texto-3">{t.porque}</span>
                   </div>
-                  <Selecao rotulo={`Onde avisar: ${t.nome}`} tamanho="p" valor={t.canal} opcoes={opcoesDoCanal(t)} aoMudar={(v) => mudarCanal(t.id, v)} />
+                  <Selecao rotulo={`Como receber: ${t.nome}`} tamanho="p" valor={t.canal} opcoes={opcoesDoCanal(t)} aoMudar={(v) => mudarCanal(t.id, v)} />
                 </li>
               ))}
             </ul>
@@ -132,7 +132,7 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
                           </motion.span>
                           <span>
                             <strong>{t.titulo}</strong>
-                            <span className="pn-texto-3">{silenciada ? 'Em silêncio: só no Gandr, menos o que não desliga' : mudadas ? `${mudadas} ${mudadas === 1 ? 'aviso diferente' : 'avisos diferentes'} do geral` : 'Igual ao geral'}</span>
+                            <span className="pn-texto-3">{silenciada ? 'Silenciada: só no Gandr' : mudadas ? `${mudadas} ${mudadas === 1 ? 'aviso diferente' : 'avisos diferentes'} do geral` : 'Igual ao geral'}</span>
                           </span>
                         </button>
                         <Chave ligada={silenciada} aoMudar={(v) => silenciar(t.id, v)}>
@@ -163,7 +163,7 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
           <div className="pf-bloco">
             <h2>Quando</h2>
             <div className="pf-linha">
-              <Chave ligada={p.descanso_ligado} aoMudar={(v) => geral({ descanso_ligado: v })} nota="Os e-mails esperam o fim do descanso. Prazo e prova chegam a qualquer hora.">
+              <Chave ligada={p.descanso_ligado} aoMudar={(v) => geral({ descanso_ligado: v })} nota="Avisos de prazo e de prova chegam a qualquer hora.">
                 Horário de descanso
               </Chave>
               <div className={`pf-horas ${p.descanso_ligado ? '' : 'desligado'}`}>
@@ -176,18 +176,18 @@ export function Preferencias({ voltar }: { voltar: () => void }) {
             <div className="pf-linha">
               <div className="pf-tipo-nome">
                 <strong>Hora do resumo do dia</strong>
-                <span className="pn-texto-3">Um e-mail só, com o que você deixou para o resumo. Não sai se não houver nada.</span>
+                <span className="pn-texto-3">Não é enviado se não houver nada.</span>
               </div>
               <Selecao rotulo="Hora do resumo" tamanho="p" valor={String(p.resumo_hora)} opcoes={HORAS_CHEIAS} aoMudar={(v) => geral({ resumo_hora: Number(v) })} />
             </div>
             <div className="pf-linha">
-              <Chave ligada={p.email_sempre} aoMudar={(v) => geral({ email_sempre: v })} nota="Sem isso, o e-mail só sai se o aviso ficar 10 minutos sem ler aqui.">
-                Mandar o e-mail na hora
+              <Chave ligada={p.email_sempre} aoMudar={(v) => geral({ email_sempre: v })} nota="Desligado, o e-mail só é enviado se a notificação não for lida em 10 minutos.">
+                Enviar o e-mail na hora
               </Chave>
             </div>
             <div className="pf-linha">
-              <Chave ligada={navegador} aoMudar={(v) => void ligarNavegador(v)} nota="Mostra o aviso no canto da tela quando o Gandr estiver aberto em outra aba. Vale só para este navegador.">
-                Avisar também pelo navegador
+              <Chave ligada={navegador} aoMudar={(v) => void ligarNavegador(v)} nota="Só neste navegador.">
+                Notificações do navegador
               </Chave>
             </div>
           </div>

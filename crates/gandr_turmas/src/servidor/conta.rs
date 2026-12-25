@@ -252,9 +252,7 @@ impl Servidor {
             return Ok(match r {
                 Ok(nome) => Resposta::texto(
                     200,
-                    format!(
-                        "Pronto: \"{nome}\" não chega mais por e-mail. Continua na plataforma.\n"
-                    ),
+                    format!("Pronto. Você não recebe mais \"{nome}\" por e-mail, só no Gandr.\n"),
                 ),
                 Err(e) => Resposta::texto(400, format!("{e}\n")),
             });
@@ -329,7 +327,7 @@ impl Servidor {
                 if !self.email_ligado() {
                     return Err(falha(
                         503,
-                        "este servidor não manda e-mail; peça um link de senha nova ao professor ou a quem cuida do servidor",
+                        "este servidor não envia e-mail. Peça ao professor um link para trocar a senha",
                     ));
                 }
                 let j = corpo(p)?;
@@ -346,7 +344,7 @@ impl Servidor {
                 if self.bloqueado(&chaves) {
                     return Err(falha(
                         429,
-                        "muitos pedidos de senha nova; espere 15 minutos e confira a caixa de entrada e o spam",
+                        "muitos pedidos seguidos. Espere 15 minutos e confira a caixa de entrada e o spam",
                     ));
                 }
                 self.anotar_falha(&chaves);
@@ -364,9 +362,9 @@ impl Servidor {
                         contas::link_da_tela(&self.interno.config.endereco, "senha", &codigo);
                     self.mandar_email(
                         &conta.email,
-                        "Senha nova",
+                        "Troca de senha",
                         &format!(
-                            "Olá, {}.\n\nAlguém pediu uma senha nova para a sua conta. Para escolher a senha, abra o link abaixo. Ele vale por 1 hora e funciona uma vez só:\n\n{link}\n\nSe não foi você, ignore esta mensagem: a senha atual continua valendo.",
+                            "Olá, {}.\n\nRecebemos um pedido para trocar a senha da sua conta. Para escolher a nova senha, abra o link abaixo. Ele vale por 1 hora:\n\n{link}\n\nSe não foi você, ignore este e-mail.",
                             hospedagem::primeiro_nome(&conta.nome)
                         ),
                         "senha",
@@ -391,7 +389,7 @@ impl Servidor {
                 if conta.professor() {
                     return Err(falha(
                         403,
-                        "a conta de professor é excluída por quem cuida do servidor (gandr turmas conta excluir)",
+                        "para excluir uma conta de professor, fale com a TI da faculdade",
                     ));
                 }
                 let j = corpo(p)?;
@@ -420,7 +418,7 @@ impl Servidor {
                 if self.bloqueado(&chaves) {
                     return Err(falha(
                         429,
-                        "muitas tentativas erradas; espere 15 minutos ou peça um link de senha nova",
+                        "muitas tentativas erradas. Espere 15 minutos ou peça um link para trocar a senha",
                     ));
                 }
                 let conta = match b.conta_por_email(&email) {
@@ -471,7 +469,7 @@ impl Servidor {
                 let c = b.convite(&contas::resumo(&codigo), agora).ok_or_else(|| {
                     falha(
                         404,
-                        "o convite expirou ou já foi usado; peça outro a quem convidou",
+                        "o convite expirou ou já foi usado. Peça outro a quem convidou",
                     )
                 })?;
                 ok(c.json())
@@ -490,7 +488,7 @@ impl Servidor {
                 if b.convite(&resumo, agora).is_none() {
                     return Err(falha(
                         404,
-                        "o convite expirou ou já foi usado; peça outro a quem convidou",
+                        "o convite expirou ou já foi usado. Peça outro a quem convidou",
                     ));
                 }
                 let phc = contas::cifrar_senha(&senha).map_err(|e| falha(500, e))?;
@@ -552,7 +550,7 @@ impl Servidor {
                 let codigo = p.parametro("codigo").unwrap_or_default();
                 let l = b
                     .link_de_senha(&contas::resumo(&codigo), agora)
-                    .ok_or_else(|| falha(404, "o link expirou ou já foi usado; peça outro"))?;
+                    .ok_or_else(|| falha(404, "o link expirou ou já foi usado. Peça outro"))?;
                 ok(Json::objeto()
                     .com("nome", l.conta.nome.as_str())
                     .com("email", l.conta.email.as_str())
@@ -564,7 +562,7 @@ impl Servidor {
                 let resumo = contas::resumo(&campo(&j, "codigo"));
                 let l = b
                     .link_de_senha(&resumo, agora)
-                    .ok_or_else(|| falha(404, "o link expirou ou já foi usado; peça outro"))?;
+                    .ok_or_else(|| falha(404, "o link expirou ou já foi usado. Peça outro"))?;
                 let senha = campo(&j, "senha");
                 contas::validar_senha(&senha, &l.conta.email).map_err(|e| falha(400, e))?;
                 let phc = contas::cifrar_senha(&senha).map_err(|e| falha(500, e))?;
@@ -767,7 +765,10 @@ impl Servidor {
                     .email_efetivo()
                     .ok_or_else(|| falha(409, "configure o e-mail antes de testar"))?;
                 match crate::email::testar_conexao(&e) {
-                    Ok(()) => ok(Json::objeto().com("ok", true).com("texto", "Conectou, a conexão segura funcionou e o servidor aceitou o usuário e a senha.")),
+                    Ok(()) => ok(Json::objeto().com("ok", true).com(
+                        "texto",
+                        "Conexão feita. O servidor aceitou o usuário e a senha.",
+                    )),
                     Err(e) => ok(Json::objeto().com("ok", false).com("texto", e)),
                 }
             }
@@ -783,14 +784,14 @@ impl Servidor {
                 let m = crate::email::Mensagem {
                     para: para.clone(),
                     assunto: format!("Teste de e-mail do Gandr de {}", self.interno.config.nome),
-                    corpo: format!("Este é um teste mandado por {} na tela de e-mail do servidor. Se chegou, os avisos das turmas vão chegar também.", conta.nome),
+                    corpo: format!("Este é um e-mail de teste enviado por {}. Se você recebeu, o envio de e-mails das turmas está funcionando.", conta.nome),
                     tipo: "teste".into(),
                     ..Default::default()
                 };
                 let id = format!("gandr-teste-{agora}");
                 let texto = crate::email::montar(&e.remetente, &m, agora, &id);
                 match crate::email::enviar(&e, &para, &texto, &id) {
-                    Ok(()) => ok(Json::objeto().com("ok", true).com("texto", format!("O servidor aceitou o e-mail para {para}. Confira a caixa de entrada e a de spam."))),
+                    Ok(()) => ok(Json::objeto().com("ok", true).com("texto", format!("E-mail de teste enviado para {para}. Confira a caixa de entrada e o spam."))),
                     Err(x) => ok(Json::objeto().com("ok", false).com("texto", crate::email::traduzir_erro_smtp(&x))),
                 }
             }
@@ -863,7 +864,7 @@ impl Servidor {
         if msg.tipo == "aviso" && !professor {
             return Err(falha(
                 403,
-                "o aviso da turma não recebe resposta; mande uma mensagem ao professor",
+                "este aviso não aceita resposta. Use Falar com o professor",
             ));
         }
         let aluno = if professor {
@@ -989,7 +990,7 @@ impl Servidor {
     /// arquivo dos segredos e não volta.
     fn gravar_email_pela_tela(&self, conta: &Conta, j: &Json) -> Result<(), String> {
         if self.interno.config.email.is_some() {
-            return Err("o e-mail deste servidor está no turmas.toml; mude por lá".into());
+            return Err("o e-mail deste servidor está no turmas.toml. Altere por lá".into());
         }
         let b = self.interno.banco.as_ref().ok_or("sem banco")?;
         let antes = b.email_da_tela();
@@ -1009,7 +1010,7 @@ impl Servidor {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'))
         {
-            return Err("o servidor é só o nome da máquina, como smtp.gmail.com".into());
+            return Err("no servidor, informe só o endereço, como smtp.gmail.com".into());
         }
         let seguranca = match campo(j, "seguranca").as_str() {
             "tls" => "tls",
@@ -1030,7 +1031,7 @@ impl Servidor {
             Some(campo(j, "responder_para").trim().to_string()).filter(|s| !s.is_empty());
         if let Some(r) = &responder {
             contas::normalizar_email(r)
-                .map_err(|_| "o endereço de resposta não parece um e-mail".to_string())?;
+                .map_err(|_| "o endereço de resposta não é um e-mail válido".to_string())?;
         }
         let mut senha_quando = antes.as_ref().and_then(|a| a.senha_quando);
         if let Some(senha) = j

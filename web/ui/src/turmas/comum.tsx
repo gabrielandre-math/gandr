@@ -116,7 +116,7 @@ export function BotaoTema() {
   );
 }
 
-export function CampoSenha({ rotulo, valor, mudar, nova, id, erro, foco }: { rotulo: string; valor: string; mudar: (v: string) => void; nova?: boolean; id: string; erro?: string | null; foco?: boolean }) {
+export function CampoSenha({ rotulo, valor, mudar, nova, id, erro, foco, placeholder, ajuda, opcional, autoComplete }: { rotulo: string; valor: string; mudar: (v: string) => void; nova?: boolean; id: string; erro?: string | null; foco?: boolean; placeholder?: string; ajuda?: string; opcional?: boolean; autoComplete?: string }) {
   const [ver, setVer] = useState(false);
   return (
     <Campo
@@ -125,14 +125,15 @@ export function CampoSenha({ rotulo, valor, mudar, nova, id, erro, foco }: { rot
       type={ver ? 'text' : 'password'}
       value={valor}
       onChange={(e) => mudar(e.target.value)}
-      autoComplete={nova ? 'new-password' : 'current-password'}
+      autoComplete={autoComplete ?? (nova ? 'new-password' : 'current-password')}
       minLength={nova ? SENHA_MINIMA : undefined}
       maxLength={256}
-      required
+      required={!opcional}
+      placeholder={placeholder}
       autoFocus={foco}
       erro={erro}
       certo={!!nova && valor.length >= SENHA_MINIMA && !erro}
-      ajuda={nova && valor.length > 0 && valor.length < SENHA_MINIMA ? `Faltam ${SENHA_MINIMA - valor.length} caracteres.` : undefined}
+      ajuda={nova && valor.length > 0 && valor.length < SENHA_MINIMA ? `Faltam ${SENHA_MINIMA - valor.length} caracteres.` : ajuda}
       depois={
         <Botao variante="fantasma" tamanho="p" className="tm-ver" icone={ver ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => setVer((v) => !v)} aria-pressed={ver} aria-controls={id}>
           {ver ? 'Esconder' : 'Mostrar'}
@@ -191,7 +192,7 @@ export function BotaoCopiar({ texto, rotulo = 'Copiar', primario, aviso }: { tex
       onClick={() =>
         void copiar(texto).then((foi) => {
           if (!foi) {
-            avisar({ texto: 'Não deu para copiar. Selecione o texto e copie à mão.', tipo: 'erro' });
+            avisar({ texto: 'Não foi possível copiar. Selecione o texto e copie.', tipo: 'erro' });
             return;
           }
           setCopiado(true);
@@ -282,7 +283,7 @@ export function MinhaFoto({ nome, chave, foto, colegas, mudou, nota }: { nome: s
               void tirar.rodar(async () => {
                 await conta('POST', 'eu/foto/apagar', {});
                 mudou(null, colegas);
-                avisar({ texto: 'Foto tirada. Agora aparecem as suas iniciais.', tipo: 'certo' });
+                avisar({ texto: 'Foto removida', tipo: 'certo' });
               })
             }
           >
@@ -290,7 +291,7 @@ export function MinhaFoto({ nome, chave, foto, colegas, mudou, nota }: { nome: s
           </Botao>
         )}
         <Erro texto={tirar.erro} />
-        <Chave ligada={colegas} aoMudar={(v) => void mudarColegas(v)} desligada={chaveIndo} nota="Os professores da turma veem sempre. Os colegas só veem se a turma permitir e esta chave estiver ligada.">
+        <Chave ligada={colegas} aoMudar={(v) => void mudarColegas(v)} desligada={chaveIndo} nota="Os professores sempre veem. Os colegas só veem se a turma permitir.">
           Colegas podem ver minha foto
         </Chave>
         {nota && <p className="tm-dica">{nota}</p>}

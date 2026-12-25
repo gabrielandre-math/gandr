@@ -198,7 +198,7 @@ function PainelDoSino({ mudou, verTudo, fechar }: { mudou: () => void; verTudo: 
     <>
       <div className="nt-painel-topo">
         <Abas
-          rotulo="Quais notificações"
+          rotulo="Mostrar"
           valor={aba}
           aoMudar={setAba}
           abas={[
@@ -255,12 +255,12 @@ function PainelDoSino({ mudou, verTudo, fechar }: { mudou: () => void; verTudo: 
 
 function VazioDaAba({ aba }: { aba: Aba }) {
   return (
-    <Vazio titulo={aba === 'precisa' ? 'Nada esperando por você' : aba === 'arquivadas' ? 'Nenhuma arquivada' : 'Sem notificações por enquanto'}>
+    <Vazio titulo={aba === 'precisa' ? 'Nada pendente' : aba === 'arquivadas' ? 'Nenhuma arquivada' : 'Nenhuma notificação'}>
       {aba === 'precisa'
-        ? 'Entregas para avaliar à mão, perguntas de alunos e e-mails que falharam aparecem aqui.'
+        ? 'Entregas para corrigir e perguntas de alunos aparecem aqui.'
         : aba === 'arquivadas'
-          ? 'O que você arquivar fica aqui por 90 dias.'
-          : 'Quando um aluno entregar, perguntar ou um prazo chegar perto, aparece aqui.'}
+          ? 'As notificações arquivadas ficam aqui por 90 dias.'
+          : ''}
     </Vazio>
   );
 }
@@ -319,7 +319,7 @@ function useLista(aba: Aba, filtros: { turma?: string; tipo?: string; naoLidas?:
         () => {
           mudou();
           avisar({
-            texto: arquivada ? (ids.length === 1 ? 'Notificação arquivada' : `${ids.length} arquivadas`) : 'Voltou para a lista',
+            texto: arquivada ? (ids.length === 1 ? 'Notificação arquivada' : `${ids.length} arquivadas`) : 'Notificação desarquivada',
             tipo: 'certo',
             desfazer: () => {
               arquivarNotificacoes(ids, !arquivada).then(() => {
@@ -445,7 +445,7 @@ function ItemDaLista({
           <span className="nt-item-meta">
             {n.turma_titulo ? `${n.turma_titulo}, ` : ''}
             {haQuanto(n.criada)}
-            {n.essencial && <span className="nt-item-essencial">, aviso que não desliga</span>}
+            {n.essencial && <span className="nt-item-essencial">, não pode ser desligada</span>}
           </span>
         </span>
       </button>
@@ -459,7 +459,7 @@ function ItemDaLista({
           icone={n.lida ? <span className="nt-bola" aria-hidden /> : <Check size={14} />}
         />
         <BotaoIcone
-          rotulo={arquivadas ? 'Tirar do arquivo' : 'Arquivar'}
+          rotulo={arquivadas ? 'Desarquivar' : 'Arquivar'}
           teclas={compacto ? undefined : ['E']}
           variante="fantasma"
           tamanho="p"
@@ -521,7 +521,7 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
         <div>
           <h1>Notificações</h1>
           <p className="pn-texto-2">
-            {lista ? (lista.nao_lidas ? `${lista.nao_lidas} sem ler` : 'Tudo lido') : ' '}
+            {lista ? (lista.nao_lidas ? `${lista.nao_lidas} sem ler` : 'Todas lidas') : ' '}
             {lista?.precisa ? `, ${lista.precisa} ${lista.precisa === 1 ? 'precisa' : 'precisam'} de você` : ''}
           </p>
         </div>
@@ -548,7 +548,7 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
       </div>
       <div className="nt-filtros">
         <Abas
-          rotulo="Quais notificações"
+          rotulo="Mostrar"
           valor={aba}
           aoMudar={(a) => {
             setAba(a);
@@ -592,11 +592,11 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
             ]}
           />
           <Chave ligada={naoLidas} aoMudar={setNaoLidas}>
-            Só sem ler
+            Só não lidas
           </Chave>
         </div>
       </div>
-      {lista?.em_prova && <p className="nt-prova">Você está numa prova: até ela acabar, só aparece o que é da prova.</p>}
+      {lista?.em_prova && <p className="nt-prova">Durante a prova, só aparece o que é da prova.</p>}
       <div className="nt-pagina-lista">
         {erro ? (
           <ErroDeCarga mensagem={erro} tentar={recarregar} />

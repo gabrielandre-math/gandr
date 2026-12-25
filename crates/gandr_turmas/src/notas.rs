@@ -333,7 +333,7 @@ impl Livro {
                 larguras,
             },
             Aba {
-                nome: "Notas mudadas à mão".into(),
+                nome: "Notas alteradas pelo professor".into(),
                 linhas: historico,
                 larguras: vec![18.0, 28.0, 28.0, 10.0, 10.0, 50.0, 24.0],
             },

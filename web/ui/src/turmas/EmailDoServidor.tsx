@@ -8,7 +8,7 @@ import { Check, FlaskConical, Send, Trash2, X } from 'lucide-react';
 import { Botao, BotaoIcone, Campo, ErroDeCarga, Esqueleto, Janela, Segmento, Selecao, useAcao, useAvisos } from '../componentes/ui';
 import { conta, dataHora, type Conta } from './api';
 import type { EmailDaTela } from './avisos';
-import { MOLA } from './comum';
+import { CampoSenha, MOLA } from './comum';
 
 interface Provedor {
   id: string;
@@ -27,10 +27,10 @@ const PROVEDORES: Provedor[] = [
     porta: 587,
     seguranca: 'starttls',
     ajuda: [
-      'O usuário é o e-mail inteiro da conta que vai mandar.',
-      'A senha não é a da conta: é uma senha de app, criada em Conta do Google, Segurança, Senhas de app. Ela só aparece com a verificação em duas etapas ligada.',
-      'No Workspace da instituição, o administrador pode ter desligado as senhas de app. Nesse caso, peça a ele.',
-      'O Gmail gratuito manda até umas 500 mensagens por dia.',
+      'O usuário é o endereço de e-mail completo.',
+      'A senha é uma senha de app, criada em Conta do Google, Segurança, Senhas de app. Exige a verificação em duas etapas ligada.',
+      'No Workspace da instituição, se não houver a opção de senha de app, fale com a TI.',
+      'O Gmail gratuito envia até cerca de 500 e-mails por dia.',
     ],
   },
   {
@@ -40,9 +40,9 @@ const PROVEDORES: Provedor[] = [
     porta: 587,
     seguranca: 'starttls',
     ajuda: [
-      'O usuário é o e-mail inteiro da conta que vai mandar.',
-      'O administrador precisa ter ligado o "SMTP autenticado" para essa caixa.',
-      'A Microsoft anunciou que deixa de aceitar usuário e senha no SMTP no fim de janeiro de 2027. Até lá funciona; depois, o caminho é o servidor da instituição.',
+      'O usuário é o endereço de e-mail completo.',
+      'A TI precisa ativar o "SMTP autenticado" para essa caixa.',
+      'A Microsoft vai deixar de aceitar usuário e senha no SMTP no fim de janeiro de 2027. Depois disso, use o servidor da instituição.',
     ],
   },
   {
@@ -52,17 +52,17 @@ const PROVEDORES: Provedor[] = [
     porta: 587,
     seguranca: 'starttls',
     ajuda: [
-      'Peça à equipe de TI: o endereço do servidor de saída (SMTP), a porta, o tipo de conexão segura e uma conta para o Gandr mandar.',
-      'O mais comum é a porta 587 com STARTTLS. A 465 usa TLS desde o começo.',
-      'Uma conta só para o Gandr, como turmas@sua-instituicao.br, deixa claro quem manda e não mistura com a sua caixa.',
+      'Peça à TI o endereço do servidor SMTP, a porta, o tipo de conexão segura e uma conta para o Gandr.',
+      'O mais comum é a porta 587 com STARTTLS.',
+      'Use uma conta só para o Gandr, como turmas@sua-instituicao.br.',
     ],
   },
 ];
 
 const SEGURANCA = [
   { valor: 'starttls', rotulo: 'STARTTLS', nota: 'Porta 587, a mais comum.' },
-  { valor: 'tls', rotulo: 'TLS desde o começo', nota: 'Porta 465.' },
-  { valor: 'nenhuma', rotulo: 'Sem conexão segura', nota: 'Só para servidor dentro da rede da instituição.' },
+  { valor: 'tls', rotulo: 'TLS', nota: 'Porta 465.' },
+  { valor: 'nenhuma', rotulo: 'Sem conexão segura', nota: 'Só para servidor na rede interna.' },
 ];
 
 interface Formulario {
@@ -142,7 +142,7 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
       <div className="nt-pagina-topo">
         <div>
           <h1>E-mail do servidor</h1>
-          <p className="pn-texto-2">Por onde saem os avisos e as mensagens das turmas. Sem e-mail, tudo continua chegando aqui no Gandr.</p>
+          <p className="pn-texto-2">Conta usada para enviar os e-mails das turmas.</p>
         </div>
         <BotaoIcone rotulo="Fechar" variante="fantasma" tamanho="p" onClick={voltar} icone={<X size={15} />} />
       </div>
@@ -155,24 +155,24 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
           <div className={`em-situacao ${e.ligado ? 'ligado' : ''}`}>
             <span className="em-luz" aria-hidden />
             <div>
-              <strong>{e.ligado ? (e.modo === 'arquivo' ? 'Modo de teste: os e-mails viram arquivos' : `Mandando por ${e.servidor}`) : 'O servidor ainda não manda e-mail'}</strong>
+              <strong>{e.ligado ? (e.modo === 'arquivo' ? 'Modo de teste: os e-mails são salvos como arquivos' : `Enviando por ${e.servidor}`) : 'E-mail não configurado'}</strong>
               <span className="pn-texto-3">
                 {e.situacao
-                  ? `${e.situacao.enviados} ${e.situacao.enviados === 1 ? 'enviado' : 'enviados'}, ${e.situacao.pendentes} na fila${e.situacao.falhas ? `, ${e.situacao.falhas} com falha` : ''}`
-                  : 'Nada mandado ainda'}
-                {e.atualizado && e.por ? `. Mudado por ${e.por} em ${dataHora(e.atualizado)}` : ''}
+                  ? `${e.situacao.enviados} ${e.situacao.enviados === 1 ? 'enviado' : 'enviados'}, ${e.situacao.pendentes} na fila${e.situacao.falhas ? `, ${e.situacao.falhas} não enviados` : ''}`
+                  : 'Nenhum e-mail enviado'}
+                {e.atualizado && e.por ? `. Alterado por ${e.por} em ${dataHora(e.atualizado)}` : ''}
               </span>
               {e.situacao?.ultimo_erro && <span className="em-erro">Último erro: {e.situacao.ultimo_erro}</span>}
             </div>
           </div>
-          {doToml && <p className="pf-aviso">Este servidor tem o e-mail no arquivo turmas.toml. Para mudar, edite o arquivo e reinicie o servidor. Os testes abaixo funcionam.</p>}
+          {doToml && <p className="pf-aviso">O e-mail deste servidor está no arquivo turmas.toml. Para mudar, edite o arquivo e reinicie o servidor.</p>}
 
           {!doToml && (
             <form className="em-form" onSubmit={enviar} noValidate>
               <div className="pf-bloco">
-                <h2>Como mandar</h2>
+                <h2>Envio</h2>
                 <Segmento
-                  rotulo="Como mandar"
+                  rotulo="Envio"
                   valor={f.modo}
                   aoMudar={(m) => mudar({ modo: m })}
                   opcoes={[
@@ -183,7 +183,7 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
                 <AnimatePresence mode="wait" initial={false}>
                   {f.modo === 'arquivo' ? (
                     <motion.p key="arq" className="em-nota" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-                      Ninguém recebe nada: cada e-mail vira um arquivo em <span className="tm-mono">{e.pasta_de_teste}</span>, para conferir o texto antes de ligar de verdade.
+                      Nenhum e-mail é enviado. Cada um é salvo como arquivo em <span className="tm-mono">{e.pasta_de_teste}</span>.
                     </motion.p>
                   ) : (
                     <motion.div key="smtp" className="em-provedores" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
@@ -222,14 +222,15 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
                   </div>
                   <div className="em-grade em-grade-2">
                     <Campo rotulo="Usuário" value={f.usuario} onChange={(x) => mudar({ usuario: x.target.value })} autoComplete="off" spellCheck={false} placeholder="turmas@instituicao.br" />
-                    <Campo
+                    <CampoSenha
+                      id="em-senha"
                       rotulo="Senha"
-                      type="password"
-                      value={f.senha}
-                      onChange={(x) => mudar({ senha: x.target.value })}
+                      valor={f.senha}
+                      mudar={(v) => mudar({ senha: v })}
+                      opcional
                       autoComplete="new-password"
                       placeholder={e.senha_gravada ? 'Deixe em branco para manter a atual' : ''}
-                      ajuda={e.senha_gravada ? `Guardada em ${dataHora(e.senha_gravada)}. Ela não volta para esta tela.` : 'Fica num arquivo à parte no servidor, fora do banco e das cópias.'}
+                      ajuda={e.senha_gravada ? `Salva em ${dataHora(e.senha_gravada)}.` : undefined}
                     />
                   </div>
                   {p && (
@@ -243,13 +244,13 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
               )}
 
               <div className="pf-bloco em-campos">
-                <h2>Quem manda</h2>
+                <h2>Remetente</h2>
                 <div className="em-grade em-grade-2">
-                  <Campo rotulo="Remetente" value={f.remetente} onChange={(x) => mudar({ remetente: x.target.value })} placeholder="Turmas de Computação <turmas@instituicao.br>" ajuda="O nome aparece na caixa de entrada; cada mensagem de professor sai com o nome dele e da turma." spellCheck={false} />
+                  <Campo rotulo="Remetente" value={f.remetente} onChange={(x) => mudar({ remetente: x.target.value })} placeholder="Turmas de Computação <turmas@instituicao.br>" ajuda="Nome que aparece na caixa de entrada dos alunos." spellCheck={false} />
                   <Campo rotulo="Respostas vão para (opcional)" value={f.responder_para} onChange={(x) => mudar({ responder_para: x.target.value })} placeholder="secretaria@instituicao.br" spellCheck={false} />
                 </div>
                 <div className="em-grade em-grade-ritmo">
-                  <Campo rotulo="E-mails por minuto" value={f.ritmo} inputMode="numeric" onChange={(x) => mudar({ ritmo: x.target.value.replace(/\D/g, '').slice(0, 3) })} ajuda="Devagar evita que o provedor bloqueie. 20 por minuto manda uma turma de 60 em 3 minutos." />
+                  <Campo rotulo="E-mails por minuto" value={f.ritmo} inputMode="numeric" onChange={(x) => mudar({ ritmo: x.target.value.replace(/\D/g, '').slice(0, 3) })} ajuda="Com 20 por minuto, uma turma de 60 alunos recebe em 3 minutos." />
                 </div>
               </div>
 
@@ -273,7 +274,7 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
               <div className="em-teste">
                 <div className="pf-tipo-nome">
                   <strong>Conexão</strong>
-                  <span className="pn-texto-3">Conecta, confere a conexão segura, o usuário e a senha, e sai sem mandar nada.</span>
+                  <span className="pn-texto-3">Confere o servidor, o usuário e a senha, sem enviar e-mail.</span>
                 </div>
                 <Botao
                   tamanho="p"
@@ -286,7 +287,7 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
                 </Botao>
               </div>
               <div className="em-teste">
-                <Campo rotulo="Mandar um e-mail de teste para" value={para} onChange={(x) => setPara(x.target.value)} type="email" spellCheck={false} />
+                <Campo rotulo="Enviar um e-mail de teste para" value={para} onChange={(x) => setPara(x.target.value)} type="email" spellCheck={false} />
                 <Botao
                   tamanho="p"
                   icone={<Send size={14} />}
@@ -294,7 +295,7 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
                   disabled={teste.andando || !para.includes('@')}
                   onClick={() => void teste.rodar(async () => setResultado(await conta<{ ok: boolean; texto: string }>('POST', 'servidor/email/teste', { para })))}
                 >
-                  Mandar teste
+                  Enviar teste
                 </Botao>
               </div>
               <AnimatePresence>
@@ -307,16 +308,12 @@ export function EmailDoServidor({ eu, voltar }: { eu: Conta; voltar: () => void 
             </div>
           )}
 
-          <p className="em-protecao pn-texto-3">
-            Como a senha fica guardada: num arquivo próprio no servidor, que só o programa do Gandr lê. Ela não entra no banco de dados, no registro de ações nem nas cópias de segurança, e
-            nenhuma tela a mostra de volta. Para trocar, digite a nova; para tirar, apague a configuração.
-          </p>
-
+          
           <Janela
             aberta={apagar}
             aoFechar={() => setApagar(false)}
             titulo="Apagar a configuração de e-mail?"
-            descricao="O servidor para de mandar e-mail e a senha guardada é apagada. Os avisos continuam no Gandr."
+            descricao="O servidor para de enviar e-mail. As notificações continuam no Gandr."
             acoes={
               <>
                 <Botao variante="fantasma" onClick={() => setApagar(false)}>

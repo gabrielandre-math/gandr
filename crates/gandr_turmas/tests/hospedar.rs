@@ -556,7 +556,7 @@ fn emails_de_senha_convite_e_prazo() {
     assert_eq!(lista.len(), 1);
     let m = &lista[0];
     assert!(m.contains("To: bruno@aluno.br"), "{m}");
-    assert!(m.contains("Subject: Senha nova"), "{m}");
+    assert!(m.contains("Subject: Troca de senha"), "{m}");
     assert!(
         m.contains("Turmas da Escola"),
         "a assinatura leva o nome do servidor"
