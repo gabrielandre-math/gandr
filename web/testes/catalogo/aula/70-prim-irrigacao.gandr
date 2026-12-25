@@ -1,0 +1,25 @@
+var custoCano = [
+    [0, 4, 0, 0, 8],
+    [4, 0, 8, 0, 11],
+    [0, 8, 0, 7, 2],
+    [0, 0, 7, 0, 9],
+    [8, 11, 2, 9, 0],
+];
+var molhado = conjunto([0]);
+var gasto = 0;
+enquanto tamanho(molhado) < tamanho(custoCano) {
+    var barato = 1000;
+    var deOnde, paraOnde = -1, -1;
+    para cada i em molhado {
+        para j em 0..tamanho(custoCano) {
+            var c = custoCano[i][j];
+            se c > 0 e c < barato e nao molhado.contem(j) {
+                barato, deOnde, paraOnde = c, i, j;
+            }
+        }
+    }
+    molhado.adicionar(paraOnde);
+    gasto += barato;
+    escreva("canteiro", deOnde, "->", paraOnde, "por", barato);
+}
+escreva("gasto", gasto);

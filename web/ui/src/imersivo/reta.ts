@@ -70,7 +70,9 @@ export function blocoDaReta(r: NaReta, p: Passo, estreita: boolean): Bloco {
       const marca = (k: 0 | 1 | 2, px: number, lado: -1 | 0 | 1) => {
         const [nome, texto] = [r.nomes[k], r.textos[k]];
         const w = Math.max(92, texto.length * 34 * 0.6 + 34, nome.length * 23 * 0.6 + 10);
-        const [bx, by] = [px + (lado * (w - 26)) / 2, k === 2 ? cy - 78 : cy + 100];
+        // quando as duas pontas se encontram, uma caixa fica do lado da outra
+        const junto = k === 2 ? 0 : Math.max(0, 40 - Math.abs(pb - pa)) / 2;
+        const [bx, by] = [px + lado * ((w - 26) / 2 + junto), k === 2 ? cy - 78 : cy + 100];
         const chave = daqui.has(nome) ? 'reta' : 'var';
         m.set(`reta:ponto:${k}`, novo({ forma: 'disco', x: px, y: cy, w: k === 2 ? 26 : 22, h: k === 2 ? 26 : 22, esp: 10, usado: k === 2 ? 1 : 0, camada: 1 }));
         m.set(`${chave}:${nome}`, novo({ x: bx, y: by, w, h: 66, esp: 26, texto, tam: 34 }));
@@ -86,6 +88,7 @@ export function blocoDaReta(r: NaReta, p: Passo, estreita: boolean): Bloco {
         const alt = y + H / 2 - 14;
         risco('reta:inteira', em0(r.todo[0]), em0(r.todo[1]), alt, { w: 2, apagado: 0.6 });
         risco('reta:pedaco', em0(r.a) - 2, em0(r.b) + 2, alt, { w: 7, verde: 0.8, camada: -1 });
+        nota('reta:inteira:nome', 'o intervalo inteiro', x, alt + 20);
         nota('reta:inteira:de', curto(r.todo[0]), em0(r.todo[0]) - 12, alt, 'd');
         nota('reta:inteira:ate', curto(r.todo[1]), em0(r.todo[1]) + 12, alt, 'e');
       }

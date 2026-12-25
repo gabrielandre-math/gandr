@@ -1,0 +1,32 @@
+// -1 vazio, -2 apagado
+const M = 7;
+var slot = vetor(M, -1);
+
+funcao put(key: inteiro) {
+    var i = key % M;
+    enquanto slot[i] >= 0 { i = (i + 1) % M; }
+    slot[i] = key;
+}
+
+funcao find(key: inteiro): inteiro {
+    var i = key % M;
+    var tries = 0;
+    enquanto slot[i] != -1 e tries < M {
+        se slot[i] == key { retorna i; }
+        i = (i + 1) % M;
+        tries++;
+    }
+    retorna -1;
+}
+
+funcao erase(key: inteiro) {
+    var i = find(key);
+    se i >= 0 { slot[i] = -2; }
+}
+
+para cada k em [15, 8, 22, 3, 1] { put(k); }
+escreva(slot);
+erase(8);
+escreva(slot, find(22), find(8));
+put(29);
+escreva(slot);

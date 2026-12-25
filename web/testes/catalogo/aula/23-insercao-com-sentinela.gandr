@@ -1,0 +1,14 @@
+/* a posicao 0 guarda a carta que esta na mao,
+   por isso o enquanto nao precisa testar i >= 1 */
+var carta = [0, 8, 3, 11, 5, 2, 9];
+var q = tamanho(carta) - 1;
+para vez de 2 ate q faca
+    carta[0] = carta[vez];
+    var buraco = vez;
+    enquanto carta[buraco - 1] > carta[0] faca
+        carta[buraco] = carta[buraco - 1];
+        buraco--;
+    fimenquanto
+    carta[buraco] = carta[0];
+fimpara
+escreva("mao:", carta.fatiar(1, q + 1));

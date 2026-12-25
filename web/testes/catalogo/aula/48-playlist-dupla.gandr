@@ -1,0 +1,59 @@
+classe Musica {
+    nome: texto;
+    volta: Musica? = nulo;
+    avanca: Musica? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Playlist {
+    privado borda: Musica = novo Musica("");
+    tocando: Musica? = nulo;
+
+    construtor() {
+        isto.borda.volta = isto.borda;
+        isto.borda.avanca = isto.borda;
+    }
+
+    privado liga(a: Musica, b: Musica) { a.avanca = b; b.volta = a; }
+
+    poe(nome: texto): Musica {
+        var m = novo Musica(nome);
+        var ultima = isto.borda.volta!;
+        isto.liga(ultima, m);
+        isto.liga(m, isto.borda);
+        retorna m;
+    }
+
+    tira(m: Musica) { isto.liga(m.volta!, m.avanca!); }
+
+    deTras(): texto[] {
+        var r: texto[] = [];
+        var m = isto.borda.volta!;
+        enquanto nao mesmo(m, isto.borda) {
+            r.adicionar(m.nome);
+            m = m.volta!;
+        }
+        retorna r;
+    }
+
+    daFrente(): texto[] {
+        var r: texto[] = [];
+        var m = isto.borda.avanca!;
+        enquanto nao mesmo(m, isto.borda) {
+            r.adicionar(m.nome);
+            m = m.avanca!;
+        }
+        retorna r;
+    }
+}
+
+var festa = novo Playlist();
+festa.poe("Aquarela");
+var pulada = festa.poe("Garota");
+festa.poe("Trem Bala");
+var ultima = festa.poe("Construcao");
+festa.tira(pulada);
+festa.tira(ultima);
+festa.poe("Alegria");
+escreva(festa.daFrente());
+escreva(festa.deTras());

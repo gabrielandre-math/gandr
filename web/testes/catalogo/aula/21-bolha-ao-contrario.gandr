@@ -1,0 +1,19 @@
+// posicoes 1 a 7; a menor idade sobe para a frente
+var idade = [0, 34, 12, 58, 9, 41, 27, 19];
+var n = 7;
+var feito = 1;
+var mexeu = verdadeiro;
+enquanto mexeu {
+    mexeu = falso;
+    para i de n ate feito + 1 passo -1 {
+        se idade[i - 1] > idade[i] {
+            var guarda = idade[i];
+            idade[i] = idade[i - 1];
+            idade[i - 1] = guarda;
+            mexeu = verdadeiro;
+        }
+    }
+    feito += 1;
+}
+para i de 1 ate n { escreva(idade[i], fim: " "); }
+escreva();

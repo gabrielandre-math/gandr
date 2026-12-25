@@ -1,0 +1,16 @@
+// girar k posicoes com tres inversoes
+funcao vira(v: caractere[], i: inteiro, j: inteiro) {
+    se i >= j { retorna; }
+    v[i], v[j] = v[j], v[i];
+    vira(v, i + 1, j - 1);
+}
+
+var cabines = "ABCDEFGH".caracteres();
+var k = 3;
+var n = tamanho(cabines);
+vira(cabines, 0, n - 1);
+escreva(cabines.juntar(""));
+vira(cabines, 0, k - 1);
+escreva(cabines.juntar(""));
+vira(cabines, k, n - 1);
+escreva(cabines.juntar(""));

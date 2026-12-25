@@ -1,0 +1,47 @@
+// no i: chave[i], esq[i], dir[i]; 0 quer dizer "ninguem"
+var chave = vetor(12, 0);
+var esq = vetor(12, 0);
+var dir = vetor(12, 0);
+var usados = 0;
+var raizDaArvore = 0;
+
+funcao insere(r: inteiro, k: inteiro): inteiro {
+    se r == 0 {
+        usados += 1;
+        chave[usados] = k;
+        retorna usados;
+    }
+    se k < chave[r] { esq[r] = insere(esq[r], k); }
+    senao { dir[r] = insere(dir[r], k); }
+    retorna r;
+}
+
+funcao arranca(r: inteiro, k: inteiro): inteiro {
+    se r == 0 { retorna 0; }
+    se k < chave[r] {
+        esq[r] = arranca(esq[r], k);
+    } senao se k > chave[r] {
+        dir[r] = arranca(dir[r], k);
+    } senao {
+        se esq[r] == 0 { retorna dir[r]; }
+        se dir[r] == 0 { retorna esq[r]; }
+        var p = esq[r];          // antecessor
+        enquanto dir[p] != 0 { p = dir[p]; }
+        chave[r] = chave[p];
+        esq[r] = arranca(esq[r], chave[p]);
+    }
+    retorna r;
+}
+
+funcao parenteses(r: inteiro): texto {
+    se r == 0 { retorna "."; }
+    se esq[r] == 0 e dir[r] == 0 { retorna texto(chave[r]); }
+    retorna "(${parenteses(esq[r])} ${chave[r]} ${parenteses(dir[r])})";
+}
+
+para cada k em [45, 20, 70, 10, 30, 60, 90, 25] { raizDaArvore = insere(raizDaArvore, k); }
+escreva(parenteses(raizDaArvore));
+para cada k em [10, 20, 45] {
+    raizDaArvore = arranca(raizDaArvore, k);
+    escreva("sem", k, parenteses(raizDaArvore));
+}

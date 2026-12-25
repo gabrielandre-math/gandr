@@ -38,9 +38,9 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       return !(p.cobertas || []).includes(v.valor.ref) || !!p.internos?.has(v.valor.ref);
     })
     .map((v) => {
-      const texto = pelasPontas(emTexto(v.valor, p), estreita ? 32 : 46);
+      const texto = pelasPontas(emTexto(v.valor, p), estreita ? 46 : 70);
       // um texto comprido vem em letra menor, para caber inteiro
-      const tam = texto.length > 20 ? 25 : 34;
+      const tam = texto.length > (estreita ? 32 : 46) ? 20 : texto.length > 20 ? 25 : 34;
       return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     });
 }
@@ -49,6 +49,11 @@ export const pelasPontas = (s: string, n: number) => {
   const fim = Math.floor(n * 0.45);
   return s.length > n ? `${s.slice(0, n - fim - 1)}…${s.slice(-fim)}` : s;
 };
+/** As vagas das variáveis de uma função, na ordem, e a largura da caixa de cada variável. */
+export interface VagasDasCaixas {
+  vagas: { nomes: string[]; w: number }[];
+  largura: Map<string, number>;
+}
 export const PASSO_DA_CAIXA = 122;
 /** As caixas em linhas de até `maximo` de largura. */
 export function emLinhas(cs: CaixaDeVariavel[], maximo: number): { linhas: CaixaDeVariavel[][]; w: number; h: number } {
@@ -69,18 +74,30 @@ export function emLinhas(cs: CaixaDeVariavel[], maximo: number): { linhas: Caixa
 /** As larguras em que as caixas podem ser arrumadas: numa linha só ou em várias, ao lado de uma estrutura. */
 export const LARGURAS = { pc: [1300, 900, 620, 340, 150], telefone: [1000, 700, 520, 340, 150] };
 /** As caixas com o nome em cima, no espaço que as variáveis ocupam no trecho. */
-export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: { w: number; h: number }, escondidas = 0): Bloco {
-  const { linhas, h } = emLinhas(vs, maximo);
+export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: { w: number; h: number }, escondidas = 0, fixas?: VagasDasCaixas): Bloco {
+  const vaga = (c: CaixaDeVariavel) => fixas?.vagas.findIndex((v) => v.nomes.includes(c.nome) && v.w >= c.w - 1) ?? -1;
+  const emVagas = !!fixas && vs.every((c) => vaga(c) >= 0);
+  // com vagas, uma variável que nasce ou some não empurra as outras
+  const { linhas, h } = emLinhas(emVagas ? fixas.vagas.map((v, i): CaixaDeVariavel => {
+    const c = vs.find((x) => vaga(x) === i);
+    return c ? { ...c, w: v.w } : { nome: '', texto: '', nulo: false, tam: 0, w: v.w };
+  }) : vs, maximo);
   return {
     ...lugar,
     por(m, x, y) {
       linhas.forEach((l, i) => {
         let cx = x - l.reduce((s, c) => s + c.w + 26, -26) / 2;
-        const cy = y - h / 2 + i * PASSO_DA_CAIXA + 42 + 36;
-        for (const c of l) {
+        const cy = y - (emVagas ? lugar.h : h) / 2 + i * PASSO_DA_CAIXA + 42 + 36;
+        for (const v of l) {
+          if (!v.nome) {
+            cx += v.w + 26;
+            continue;
+          }
+          const c = { ...v, w: emVagas ? Math.max(fixas.largura.get(v.nome) || 0, vs.find((o) => o.nome === v.nome)!.w) : v.w };
+          cx += (v.w - c.w) / 2;
           m.set(`var:${c.nome}`, novo({ x: cx + c.w / 2, y: cy, w: c.w, h: 72, esp: c.nulo ? 0 : 26, oco: c.nulo ? 1 : 0, apagado: c.nulo ? 0.35 : c.espera ? 0.55 : 0, texto: c.texto, tam: c.nulo ? 24 : c.tam }));
           m.set(`nome:${c.nome}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy - 58, texto: cortar(c.nome, Math.floor((c.w - 6) / 13.8)), tam: 23, apagado: c.espera ? 0.6 : 0.3 }));
-          cx += c.w + 26;
+          cx += c.w + (v.w - c.w) / 2 + 26;
         }
       });
       if (escondidas) nota(m, 'maisVariaveis', `mais ${escondidas} ${escondidas === 1 ? 'variável' : 'variáveis'}`, x, y + h / 2 + 8);
@@ -146,7 +163,7 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
     const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
     const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
     // sem nada em uso, o fim: é ali que o programa costuma pôr
-    const [de, ate] = janela(d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: xs.length - 1 }] }, 0, xs.length, n);
+    const [de, ate] = janela(d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: Math.min(xs.length - 1, d.marcas?.passadas.at(-1)?.[1] ?? Infinity) }] }, 0, xs.length, n);
     const usada = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
     const casas = xs.slice(de, ate).map((v, i) => ({ chave: chaveDaCasa(d, p, e.pecas, 0, de + i), texto: cortar(escrita(v), cabe), par: o.entradas ? cortar(emCasa(o.entradas[de + i][0], p), Math.floor((par - 12) / 13.2)) : undefined, usado: usada(de + i) ? 1 : 0, apagado: v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0 }));
     return { id: d.id, nome, texto: '', tira: { casas, de, total: xs.length, w, par, n, vazia: `vazio:${d.id}` } };
@@ -164,7 +181,7 @@ export function blocoDeRecolhidas(rs: Recolhida[], maximo: number, tam: number):
   const larguraDaTira = (t: NonNullable<Recolhida['tira']>) => t.n * (t.w + t.par + VAO_DA_TIRA) - VAO_DA_TIRA + (t.n < t.total ? 44 : 0);
   // o lugar de cada uma é sempre o mesmo, com muitos ou poucos itens
   for (const r of rs.slice(0, RECOLHIDAS)) {
-    const w = larguraDe(r.nome.length + 1, tam) + (r.tira ? larguraDaTira(r.tira) : larguraDe(r.texto.length, tam));
+    const w = larguraDe(r.nome.length + (r.tira ? 2 : 1), tam) + (r.tira ? larguraDaTira(r.tira) : larguraDe(r.texto.length, tam));
     if (!linhas.length || x + w > maximo) {
       linhas.push({ rs: [], h: 42 });
       x = 0;
@@ -188,7 +205,7 @@ export function blocoDeRecolhidas(rs: Recolhida[], maximo: number, tam: number):
         for (const { r, x } of l.rs) {
           const x0 = cx - larga / 2 + x;
           m.set(`recolhida:${r.id}:nome`, novo({ forma: 'texto', x: x0, y, anc: 'e', texto: r.nome, tam: r.tira ? Math.min(tam, 26) : tam, peso: 600, apagado: 0.2 }));
-          let x1 = x0 + larguraDe(r.nome.length + 1, tam);
+          let x1 = x0 + larguraDe(r.nome.length + (r.tira ? 2 : 1), tam);
           if (!r.tira) {
             m.set(`recolhida:${r.id}`, novo({ forma: 'texto', x: x1, y, anc: 'e', texto: r.texto, tam, apagado: 0.45 }));
             continue;

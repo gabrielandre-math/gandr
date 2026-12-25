@@ -1,0 +1,17 @@
+// linha 0 e coluna 0 sobram para os totais
+var manha = [[0, 0, 0, 0], [0, 12, 7, 3], [0, 5, 0, 9], [0, 8, 4, 6]];
+var tarde = [[0, 0, 0, 0], [0, 10, 2, 8], [0, 1, 6, 6], [0, 3, 9, 0]];
+var dia: inteiro[][] = [];
+para l em 0..4 { dia.adicionar(vetor(4, 0)); }
+para l de 1 ate 3 {
+    para c de 1 ate 3 {
+        dia[l][c] = manha[l][c] + tarde[l][c];
+        dia[l][0] += dia[l][c];
+        dia[0][c] += dia[l][c];
+        dia[0][0] += dia[l][c];
+    }
+}
+para cada fila em dia {
+    para cada valor em fila { escreva("{:>4}".formatar(valor), fim: ""); }
+    escreva();
+}
