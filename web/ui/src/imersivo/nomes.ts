@@ -1,6 +1,6 @@
 // Os nomes das variáveis em cima dos nós de um desenho do núcleo: qual é o da
 // chamada de agora, e para onde cada um volta quando uma chamada acaba.
-import { ehRef, variavel, type Desenho, type Passo, type Peca, type Valor } from './rastro';
+import { ehRef, variavel, type Caixa, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 /** De cada nome que aponta para um nó: o nome, o nó e a chave do texto dele. O segundo `p` da cena é `nome:p~1`. */
 export function nomesDosNos(d: Pick<Desenho, 'apontam'>): { nome: string; no: string; texto: string; linha: string }[] {
@@ -132,7 +132,7 @@ export function comIterador(passos: Passo[], linhas: (arquivo?: string) => strin
   type Lista = Desenho & { ordem?: string[]; leu?: unknown };
   type Uso = Peca & { marcas?: unknown[]; destaque?: unknown };
   const vistas: (Lista[] | undefined)[] = [];
-  const voltas: ({ linha: number; lista: Lista; anda?: Desenho; acabou: boolean } | undefined)[] = [];
+  const voltas: ({ linha: number; lista: Lista; anda?: Desenho; acabou: boolean; iterador: number; caixa: Caixa } | undefined)[] = [];
   for (const p of passos) {
     const fundo = p.quadros.length;
     vistas.length = voltas.length = fundo;
@@ -148,7 +148,7 @@ export function comIterador(passos: Passo[], linhas: (arquivo?: string) => strin
       // fora do método, só os campos do iterador continuam existindo
       const campos = p.montao[String((isto as { ref: number }).ref)]?.campos ?? {};
       const locais = new Set((d?.apontam ?? []).flatMap(([n]) => (n.replace(/^isto\./, '') in campos ? [] : [n])));
-      voltas[de] = { linha, lista, anda: d?.cena && semNomesNosNos(d, locais, () => undefined), acabou: metodo === 'temProximo' };
+      voltas[de] = { linha, lista, anda: d?.cena && semNomesNosNos(d, locais, () => undefined), acabou: metodo === 'temProximo', iterador: (isto as { ref: number }).ref, caixa: p.montao[String((isto as { ref: number }).ref)] };
       if (!d) continue;
       if (p.desenhos.some((x) => x.id === lista.id)) {
         // o iterador chegou ao fim: não aponta para ninguém
@@ -158,7 +158,7 @@ export function comIterador(passos: Passo[], linhas: (arquivo?: string) => strin
       // quem está aceso é o que o método leu
       const usados = new Map((d.cena?.pecas ?? []).map((q): [string | undefined, Uso] => [q.chave, q]));
       const pecas = lista.cena!.pecas.map((q) => ({ ...q, uso: usados.get(q.chave)?.uso, marcas: usados.get(q.chave)?.marcas ?? [], destaque: usados.get(q.chave)?.destaque ?? null }));
-      const limpa: Lista = { ...lista, nomes: [], deFora: lista.nomes[0] ?? lista.deFora, leu: d.leu, anda: d.id, cobre: [...new Set([...(lista.cobre ?? []), ...(d.cobre ?? []), d.id])], cena: { ...lista.cena!, pecas } };
+      const limpa: Lista = { ...lista, nomes: [], deFora: lista.nomes[0] ?? lista.deFora, leu: d.leu, anda: d.id, iterador: d.id, cobre: [...new Set([...(lista.cobre ?? []), ...(d.cobre ?? []), d.id])], cena: { ...lista.cena!, pecas } };
       const inteira = d.cena ? comOsPonteirosDe(limpa, d) : limpa;
       p.desenhos = p.desenhos.map((x) => (x === d ? inteira : x));
       p.cobertas = [...new Set([...(p.cobertas ?? []), ...(lista.cobre ?? [])])];
@@ -166,7 +166,12 @@ export function comIterador(passos: Passo[], linhas: (arquivo?: string) => strin
     }
     const v = voltas[fundo - 1];
     if (v && (v.acabou || p.linha < v.linha)) voltas[fundo - 1] = undefined;
-    else if (v?.anda) p.desenhos = p.desenhos.map((x) => (x.id === v.lista.id && x.cena ? comOsPonteirosDe(x, v.anda!) : x));
+    else if (v?.anda) {
+      // o iterador existe enquanto a volta dura, mesmo sem nenhuma variável que o segure
+      p.montao = { ...p.montao, [v.iterador]: v.caixa };
+      p.cobertas = [...(p.cobertas ?? []), v.iterador];
+      p.desenhos = p.desenhos.map((x) => (x.id === v.lista.id && x.cena ? { ...comOsPonteirosDe(x, v.anda!), iterador: v.iterador } : x));
+    }
     vistas[fundo - 1] = p.desenhos.filter((x: Lista) => x.cena && x.ordem?.length);
   }
 }
