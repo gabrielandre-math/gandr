@@ -228,6 +228,8 @@ export interface Desenho {
   chavesDasColunas?: string[];
   /** Numa árvore, o nó aponta para o primeiro filho, e cada filho para o irmão seguinte. */
   irmaos?: boolean;
+  /** Numa tabela, as casas em que um objeto do programa está agora: `sala[robo.lin][robo.col]`. */
+  ocupadas?: [number, number][];
   /** Quem é cada linha e cada coluna de uma tabela, quando um vetor de textos do programa diz: `times[i]` ao lado de `gols[i][j]`. */
   nomesDasLinhas?: string[];
   nomesDasColunas?: string[];

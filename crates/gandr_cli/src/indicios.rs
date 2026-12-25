@@ -269,6 +269,8 @@ struct Leitor<'a> {
     passadas_de_campo: Vec<(usize, String, String, String, String, String)>,
     /// `y = x.campo`: a função, a variável, `x` e o campo.
     tiradas: Vec<(usize, String, String, String)>,
+    /// `var x = novo No(...)`: a função e a variável.
+    novas: BTreeSet<(usize, String)>,
     /// `isto.primeiro = x.tras`: a classe, o campo e a ligação.
     pontas: Vec<(String, String, String)>,
     /// `x.prox[k] = y` ou `x.prox[k] = y.prox[k]`: a função, a classe, o
@@ -857,6 +859,9 @@ impl<'a> Leitor<'a> {
                     if let ExprK::Membro { objeto, nome, .. } = &sem_desembrulhar(e).tipo {
                         let tirada = (self.funcao, d.nome.clone(), gasto(objeto), nome.clone());
                         self.tiradas.push(tirada);
+                    }
+                    if matches!(e.tipo, ExprK::Novo { .. }) {
+                        self.novas.insert((self.funcao, d.nome.clone()));
                     }
                 }
                 let nada = valor.as_ref().filter(|_| *constante);
@@ -2558,6 +2563,9 @@ impl<'a> Leitor<'a> {
                 }
             }
         }
+        for (classe, campo) in self.viram() {
+            ind.campo_vira(classe, campo);
+        }
         for (classe, filho, irmao) in self.irmaos_em_fila() {
             ind.em_irmaos(&classe, &filho, &irmao);
         }
@@ -2580,6 +2588,24 @@ impl<'a> Leitor<'a> {
             }
         }
         ind
+    }
+
+    /// `atual.prox = antes` e `antes = atual`, ou `x.prox.prox = x`: a lista
+    /// está sendo virada. Com um `novo` no lugar do `atual`, quem chega só
+    /// entra na frente.
+    fn viram(&self) -> Vec<(&String, &String)> {
+        let vira = |(f, _, campo, x, y): &&(usize, String, String, String, String)| {
+            let segue = |(k, de, soma): &(usize, usize, i64)| {
+                let (v, d) = (&self.vars[*k], &self.vars[*de]);
+                *soma == 0 && v.funcao == *f && v.nome == *y && d.nome == *x
+            };
+            *x == format!("{y}.{campo}")
+                || !self.novas.contains(&(*f, x.clone())) && self.guardadas.iter().any(segue)
+        };
+        let viradas = self.apontadas.iter().filter(vira);
+        viradas
+            .map(|(_, classe, campo, ..)| (classe, campo))
+            .collect()
     }
 
     /// `novo.irmao = pai.filho` e depois `pai.filho = novo`: quem chega entra
