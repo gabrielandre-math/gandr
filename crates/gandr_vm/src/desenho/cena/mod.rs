@@ -1009,6 +1009,7 @@ mod testes {
                 no("Maria Aparecida de Souza", vec![None, None]),
             ],
             raizes: vec![0],
+            irmao: None,
             binaria: true,
             do_passo: false,
         }))

@@ -1284,9 +1284,7 @@ impl<'a> Leitor<'a> {
                 let onde = self.ler(i);
                 let vetor = self.ler(o).no;
                 self.escritas.insert(vetor);
-                if let Some(j) = onde.var {
-                    self.anotar_passagem(vetor, j, valor);
-                }
+                self.anotar_passagem(vetor, &onde, valor);
                 if soma {
                     self.somadas.insert(vetor);
                 }
@@ -1346,32 +1344,37 @@ impl<'a> Leitor<'a> {
         }
     }
 
-    /// `d[j] = d[i] + m[i][j]` e `novo[j] += velho[i] * m[i][j]`.
-    fn anotar_passagem(&mut self, vetor: usize, j: usize, valor: &'a Expr) {
+    /// `d[j] = d[i] + m[i][j]` e `novo[j] += velho[i] * m[i][j]`. As duas
+    /// pontas podem ser campos do item: `d[e.chega] = d[e.sai] + e.km`.
+    fn anotar_passagem(&mut self, vetor: usize, j: &Val, valor: &'a Expr) {
         let mut fila = vec![valor];
         let (mut casas, mut linhas) = (Vec::new(), Vec::new());
         while let Some(x) = fila.pop() {
             if let ExprK::Indice(o, i) = &x.tipo {
-                let i = self.ler(i).var;
+                let i = self.ler(i);
                 match &sem_desembrulhar(o).tipo {
                     ExprK::Indice(m, l) => {
                         let l = self.ler(l).var;
-                        casas.push((self.ler(m).no, l, i));
+                        casas.push((self.ler(m).no, l, i.var));
                     }
                     _ => linhas.push((self.ler(o).no, i)),
                 }
             }
             crate::lsp::refatorar::filhos(x, &mut fila);
         }
-        let de_onde = |l: &Self, k: usize| l.vars[k].origem.as_ref().map(|(c, _)| *c);
+        let de_onde = |l: &Self, v: &Val| {
+            let da_var = v.var.and_then(|k| l.vars[k].origem.clone());
+            v.origem.clone().or(da_var)
+        };
+        let chega = de_onde(self, j);
         for (v, i) in &linhas {
-            let i = i.filter(|i| *i != j).and_then(|i| de_onde(self, i));
-            if let (Some(c), Some(d)) = (i, de_onde(self, j)) {
-                if self.achar(c) == self.achar(d) {
+            if let (Some((c, p)), Some((d, q))) = (de_onde(self, i), &chega) {
+                if p != *q && self.achar(c) == self.achar(*d) {
                     self.leva.push((c, vetor, *v));
                 }
             }
         }
+        let Some(j) = j.var else { return };
         for (m, a, b) in casas {
             let outro = match (a, b) {
                 (Some(a), Some(b)) if a == j => b,
@@ -1380,7 +1383,7 @@ impl<'a> Leitor<'a> {
             };
             let daqui = linhas
                 .iter()
-                .filter(|(_, i)| *i == Some(outro) && outro != j);
+                .filter(|(_, i)| i.var == Some(outro) && outro != j);
             self.propaga.extend(daqui.map(|(v, _)| (m, vetor, *v)));
         }
     }
