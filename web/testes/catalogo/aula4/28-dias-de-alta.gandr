@@ -1,0 +1,23 @@
+#nivel estruturas
+importar { Pilha } de estruturas;
+
+// span da acao: ha quantos dias seguidos o preco nao passa do de hoje
+funcao spans(precos: inteiro[]): inteiro[] {
+    var resp: inteiro[] = [];
+    var p = novo Pilha<(inteiro, inteiro)>();   // (preco, span)
+    para cada hoje em precos {
+        var s = 1;
+        enquanto nao p.vazio() e p.topo().0 <= hoje {
+            s += p.desempilhar().1;
+        }
+        p.empilhar((hoje, s));
+        resp.adicionar(s);
+    }
+    retorna resp;
+}
+
+var acao = [100, 80, 60, 70, 60, 75, 85, 120];
+var sp = spans(acao);
+para i em 0..tamanho(acao) {
+    escreva("dia", i + 1, "preco", acao[i], "alta de", sp[i], "dia(s)");
+}

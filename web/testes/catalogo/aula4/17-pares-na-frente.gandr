@@ -1,0 +1,22 @@
+// pares em ordem crescente primeiro, depois impares em ordem decrescente
+funcao antes(a: inteiro, b: inteiro): logico {
+    se a % 2 == 0 e b % 2 == 0 {
+        retorna a < b;
+    }
+    se a % 2 != 0 e b % 2 != 0 {
+        retorna a > b;
+    }
+    retorna a % 2 == 0;
+}
+
+var lista = [15, 32, 7, 10, 98, 65, 4, 21];
+para i em 1..tamanho(lista) {
+    var chave = lista[i];
+    var j = i - 1;
+    enquanto j >= 0 e antes(chave, lista[j]) {
+        lista[j + 1] = lista[j];
+        j = j - 1;
+    }
+    lista[j + 1] = chave;
+}
+escreva(lista);

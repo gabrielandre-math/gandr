@@ -1,0 +1,55 @@
+// de que ilha se chega mais depressa em todas? o mapa das balsas e o das pontes que faltam
+classe Mapa {
+    qt: inteiro;
+    liga: logico[][];
+    construtor(qt: inteiro) {
+        isto.qt = qt;
+        isto.liga = vetor(qt, vetor(qt, falso));
+    }
+
+    rota(a: inteiro, b: inteiro) {
+        isto.liga[a][b] = verdadeiro;
+        isto.liga[b][a] = verdadeiro;
+    }
+
+    viagem(saida: inteiro): inteiro {
+        var longe = vetor(isto.qt, -1);
+        longe[saida] = 0;
+        var espera = [saida];
+        var ultima = saida;
+        enquanto tamanho(espera) > 0 {
+            ultima = espera.remover(0);
+            para z em 0..isto.qt {
+                se isto.liga[ultima][z] e longe[z] < 0 {
+                    longe[z] = longe[ultima] + 1;
+                    espera.adicionar(z);
+                }
+            }
+        }
+        retorna longe[ultima];
+    }
+
+    faltam(): Mapa {
+        var outro = novo Mapa(isto.qt);
+        para a em 0..isto.qt {
+            para b em a + 1..isto.qt {
+                se nao isto.liga[a][b] { outro.rota(a, b); }
+            }
+        }
+        retorna outro;
+    }
+}
+
+var balsas = novo Mapa(4);
+balsas.rota(0, 1);
+balsas.rota(1, 2);
+balsas.rota(2, 3);
+var boa = 0;
+var menor = 99;
+para i em 0..4 {
+    var custo = balsas.viagem(i);
+    se custo < menor { menor = custo; boa = i; }
+}
+escreva("sair da ilha", boa, "leva", menor);
+var pontes = balsas.faltam();
+escreva("sem balsa nenhuma, da ilha 0:", pontes.viagem(0));

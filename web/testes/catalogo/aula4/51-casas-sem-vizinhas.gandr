@@ -1,0 +1,22 @@
+// maior soma escolhendo casas sem pegar duas vizinhas
+var grana = [6, 7, 1, 30, 8, 2, 4];
+var n = tamanho(grana);
+var pd = vetor(n + 2, 0);
+para i de n - 1 ate 0 passo -1 faca
+    se grana[i] + pd[i + 2] > pd[i + 1] entao
+        pd[i] = grana[i] + pd[i + 2];
+    senao
+        pd[i] = pd[i + 1];
+    fimse
+fimpara
+escreva("total:", pd[0]);
+// quais casas
+var i = 0;
+enquanto i < n faca
+    se pd[i] != pd[i + 1] entao
+        escreva("casa", i, "com", grana[i]);
+        i = i + 2;
+    senao
+        i = i + 1;
+    fimse
+fimenquanto

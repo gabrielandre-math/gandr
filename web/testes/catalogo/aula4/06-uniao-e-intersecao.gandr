@@ -1,0 +1,28 @@
+var a = [4, 8, 1, 9, 3];
+var b = [9, 7, 4, 2, 1, 6];
+var inter: inteiro[] = [];
+var uni: inteiro[] = [];
+var soA: inteiro[] = [];
+
+funcao esta(v: inteiro[], x: inteiro): logico {
+    var achou = falso;
+    para i em 0..tamanho(v) {
+        se v[i] == x { achou = verdadeiro; }
+    }
+    retorna achou;
+}
+
+para i em 0..tamanho(a) {
+    uni.adicionar(a[i]);
+    se esta(b, a[i]) {
+        inter.adicionar(a[i]);
+    } senao {
+        soA.adicionar(a[i]);
+    }
+}
+para i em 0..tamanho(b) {
+    se nao esta(a, b[i]) { uni.adicionar(b[i]); }
+}
+escreva("A inter B =", inter);
+escreva("A uniao B =", uni);
+escreva("A - B =", soA);

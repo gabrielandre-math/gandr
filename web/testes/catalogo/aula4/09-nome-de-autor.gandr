@@ -1,0 +1,32 @@
+// passa "joaquim maria machado de assis" para "ASSIS, J. M. M."
+funcao referencia(nome: texto): texto {
+    var ps = nome.dividir(" ");
+    var ult = tamanho(ps) - 1;
+    var r = ps[ult].maiusculo() + ",";
+    var i = 0;
+    enquanto i < ult {
+        var p = ps[i];
+        se p == "de" ou p == "da" ou p == "dos" ou p == "do" {
+            i = i + 1;
+            continua;
+        }
+        r = r + " " + texto(p[0]).maiusculo() + ".";
+        i = i + 1;
+    }
+    retorna r;
+}
+
+var autores = [
+    "joaquim maria machado de assis",
+    "clarice lispector",
+    "carlos drummond de andrade",
+    "jorge amado",
+    "maria firmina dos reis",
+];
+var maior = "";
+para cada a em autores {
+    var ref = referencia(a);
+    escreva(ref);
+    se tamanho(ref) > tamanho(maior) { maior = ref; }
+}
+escreva("linha mais larga:", tamanho(maior), "letras");

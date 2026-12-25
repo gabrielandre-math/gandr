@@ -1,0 +1,30 @@
+// duas maquinas de senha que param e continuam: uma usa a outra
+funcao triangulares(): Iteravel<inteiro> {
+    var feitos: inteiro[] = [];
+    var passo = 1;
+    var soma = 0;
+    enquanto verdadeiro {
+        soma += passo;
+        feitos.adicionar(soma);
+        passo += 1;
+        produzir soma;
+    }
+}
+
+funcao impares(fonte: Iteravel<inteiro>): Iteravel<inteiro> {
+    var pulados = 0;
+    para cada x em fonte {
+        se nao (x % 2 == 1) {
+            pulados += 1;
+        } senao {
+            produzir x * 10 + pulados;
+        }
+    }
+}
+
+var chamadas: inteiro[] = [];
+para cada senha em impares(triangulares()) {
+    chamadas.adicionar(senha);
+    se tamanho(chamadas) == 4 { sustar; }
+}
+escreva(chamadas);

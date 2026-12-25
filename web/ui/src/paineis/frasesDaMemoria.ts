@@ -131,7 +131,7 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
     const igual = (x: Valor, y: Valor) => mesmoValor(x, y) || (ehRef(x) && ehRef(y) && !a.montao[String(x.ref)]?.campos && resumo(x, a.montao) === resumo(y, b.montao));
     if (ys.length === xs.length) {
       const difere = ys.flatMap((y, i) => (igual(xs[i], y) && !(ehRef(y) && b.montao[String(y.ref)]?.itens) ? [] : [i]));
-      if (difere.length === 2 && igual(xs[difere[0]], ys[difere[1]]) && igual(xs[difere[1]], ys[difere[0]])) saida.push({ lugar: onde, frase: `${em(onde).replace(/^./, (x) => x.toUpperCase())}, ${valor(ys[difere[0]], b.montao)} e ${valor(ys[difere[1]], b.montao)} trocam de lugar`, no });
+      if (difere.length === 2 && !igual(xs[difere[0]], ys[difere[0]]) && igual(xs[difere[0]], ys[difere[1]]) && igual(xs[difere[1]], ys[difere[0]])) saida.push({ lugar: onde, frase: `${em(onde).replace(/^./, (x) => x.toUpperCase())}, ${valor(ys[difere[0]], b.montao)} e ${valor(ys[difere[1]], b.montao)} trocam de lugar`, no });
       else if (oy.tipo !== 'conjunto') for (const i of difere.slice(0, 40)) comparar(`${onde}[${i}]`, xs[i], ys[i], no, fundo + 1);
       return;
     }
@@ -168,7 +168,10 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
       const era = (x.campos as Record<string, Valor>)[campo];
       // a coleção com desenho próprio diz ela mesma o que mudou
       if (era && ehRef(v) && ehRef(era) && v.ref === era.ref && falamPorSi.has(v.ref)) continue;
-      const onde = pelaLinha ? `${alvo}.${campo}` : dela && dela !== y.classe ? `${campo} de ${dela}` : campo;
+      // `9: 7` é o número da máquina e o recado que acabou de chegar: quem ela é não inclui o que mudou
+      const par = /^(.+): (-?[\d.]+)$/.exec(dela);
+      const dela1 = par && !ehRef(v) && v.texto === par[2] && era?.texto !== v.texto ? par[1] : dela;
+      const onde = pelaLinha ? `${alvo}.${campo}` : dela1 && dela1 !== y.classe ? `${campo} de ${dela1}` : campo;
       comparar(onde, era, v, id, 0);
     }
   }

@@ -1,0 +1,41 @@
+// cada digito num no, comecando pela unidade: 342 fica 2 -> 4 -> 3
+classe Dig {
+    d: inteiro;
+    seg: Dig? = nulo;
+    construtor(d: inteiro) { isto.d = d; }
+}
+
+funcao deNumero(n: inteiro): Dig {
+    var no = novo Dig(n % 10);
+    se n >= 10 { no.seg = deNumero(n / 10); }
+    retorna no;
+}
+
+funcao soma(a: Dig?, b: Dig?): Dig {
+    var cabeca = novo Dig(0);
+    var ult = cabeca;
+    var vaiUm = 0;
+    var p = a;
+    var q = b;
+    enquanto p != nulo ou q != nulo ou vaiUm > 0 {
+        var x = p?.d ?? 0;
+        var y = q?.d ?? 0;
+        var s = x + y + vaiUm;
+        vaiUm = s / 10;
+        var z = novo Dig(s % 10);
+        ult.seg = z;
+        ult = z;
+        p = p?.seg;
+        q = q?.seg;
+    }
+    retorna cabeca.seg!;
+}
+
+funcao mostra(n: Dig?): texto {
+    se n == nulo { retorna ""; }
+    retorna mostra(n!.seg) + texto(n!.d);
+}
+
+var r = soma(deNumero(9857), deNumero(468));
+escreva("9857 + 468 =", mostra(r));
+escreva("99 + 1 =", mostra(soma(deNumero(99), deNumero(1))));

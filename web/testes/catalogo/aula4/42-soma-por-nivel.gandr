@@ -1,0 +1,26 @@
+// arvore num vetor: filhos de i em 2i e 2i+1 (posicao 0 nao usa). -1 = nao tem
+var arv = [0, 7, 3, 9, 4, -1, 5, 8, 6, 2, -1, -1, -1, 1];
+var ultimo = tamanho(arv) - 1;
+
+funcao desceNivel(i: inteiro, nivel: inteiro, somas: inteiro[], largura: inteiro[]) {
+    se i > ultimo { retorna; }
+    se arv[i] == -1 { retorna; }
+    enquanto tamanho(somas) <= nivel {
+        somas.adicionar(0);
+        largura.adicionar(0);
+    }
+    somas[nivel] += arv[i];
+    largura[nivel] += 1;
+    desceNivel(2 * i, nivel + 1, somas, largura);
+    desceNivel(2 * i + 1, nivel + 1, somas, largura);
+}
+
+var S: inteiro[] = [];
+var L: inteiro[] = [];
+desceNivel(1, 0, S, L);
+var top = 0;
+para n em 0..tamanho(S) {
+    escreva("nivel", n, "soma", S[n], "nos", L[n]);
+    se S[n] > S[top] { top = n; }
+}
+escreva("nivel de maior soma:", top);

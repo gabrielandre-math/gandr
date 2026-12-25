@@ -1,0 +1,17 @@
+/* maior subsequencia palindroma (pode pular letras). T[i][j] = resposta para s[i..j] */
+var s = "socorro";
+var n = tamanho(s);
+var T = vetor(n, vetor(n, 0));
+para (var i = 0; i < n; i++) { T[i][i] = 1; }
+para (var len = 2; len <= n; len++) {
+    para (var i = 0; i + len <= n; i++) {
+        var j = i + len - 1;
+        se s[i] == s[j] {
+            T[i][j] = len == 2 ? 2 : T[i + 1][j - 1] + 2;
+        } senao {
+            T[i][j] = maximo(T[i + 1][j], T[i][j - 1]);
+        }
+    }
+}
+para i em 0..n { escreva(T[i].juntar(" ")); }
+escreva("maior:", T[0][n - 1]);

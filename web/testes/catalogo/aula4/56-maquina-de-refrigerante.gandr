@@ -1,0 +1,55 @@
+enumeracao Situacao { Parada, ComCredito, Vazia }
+
+classe Maquina {
+    privado sit: Situacao = Situacao.Parada;
+    privado credito: inteiro = 0;
+    privado latas: inteiro;
+    privado caixa: inteiro = 0;
+    estatico const PRECO: inteiro = 400;
+
+    construtor(latas: inteiro) { isto.latas = latas; }
+
+    moeda(cent: inteiro) {
+        escolha isto.sit {
+            caso Situacao.Vazia: escreva("devolveu a moeda de", cent);
+            padrao: {
+                isto.credito += cent;
+                isto.sit = Situacao.ComCredito;
+                escreva("credito", isto.credito);
+            }
+        }
+    }
+
+    botao() {
+        se isto.sit == Situacao.Parada {
+            escreva("ponha uma moeda");
+        } senao se isto.sit == Situacao.Vazia {
+            escreva("acabou");
+        } senao se isto.credito < Maquina.PRECO {
+            escreva("faltam", Maquina.PRECO - isto.credito);
+        } senao {
+            isto.latas -= 1;
+            isto.caixa += Maquina.PRECO;
+            var troco = isto.credito - Maquina.PRECO;
+            isto.credito = 0;
+            escreva("saiu uma lata, troco", troco);
+            isto.sit = se isto.latas == 0 { Situacao.Vazia } senao { Situacao.Parada };
+        }
+    }
+
+    resumo() { escreva(isto.sit, "latas:", isto.latas, "caixa:", isto.caixa); }
+}
+
+var m = novo Maquina(2);
+m.botao();
+m.moeda(200);
+m.botao();
+m.moeda(100);
+m.moeda(200);
+m.botao();
+m.resumo();
+m.moeda(500);
+m.botao();
+m.moeda(100);
+m.botao();
+m.resumo();

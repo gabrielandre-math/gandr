@@ -1,0 +1,63 @@
+// em qual casa fazer a festa para ninguem andar demais? BFS a partir de cada uma
+classe Casa {
+    dono: texto;
+    vizinhas: Casa[] = [];
+    longe: inteiro = -1;
+    construtor(dono: texto) { isto.dono = dono; }
+}
+
+classe Bairro {
+    casas: Casa[] = [];
+
+    nova(dono: texto): Casa {
+        var c = novo Casa(dono);
+        isto.casas.adicionar(c);
+        retorna c;
+    }
+
+    rua(a: Casa, b: Casa) {
+        a.vizinhas.adicionar(b);
+        b.vizinhas.adicionar(a);
+    }
+
+    maisLonge(origem: Casa): inteiro {
+        para cada c em isto.casas { c.longe = -1; }
+        origem.longe = 0;
+        var fila = [origem];
+        var i = 0;
+        enquanto i < tamanho(fila) {
+            var atual = fila[i];
+            i++;
+            para cada v em atual.vizinhas {
+                se v.longe < 0 {
+                    v.longe = atual.longe + 1;
+                    fila.adicionar(v);
+                }
+            }
+        }
+        retorna fila[tamanho(fila) - 1].longe;
+    }
+}
+
+var b = novo Bairro();
+var ivo = b.nova("Ivo");
+var lea = b.nova("Lea");
+var rui = b.nova("Rui");
+var zeca = b.nova("Zeca");
+var nair = b.nova("Nair");
+b.rua(ivo, lea);
+b.rua(lea, rui);
+b.rua(rui, zeca);
+b.rua(zeca, nair);
+b.rua(lea, zeca);
+var melhor = ivo;
+var menos = 99;
+para cada c em b.casas {
+    var d = b.maisLonge(c);
+    escreva("na casa de", c.dono, "o mais longe anda", d);
+    se d < menos {
+        menos = d;
+        melhor = c;
+    }
+}
+escreva("festa na casa de", melhor.dono);

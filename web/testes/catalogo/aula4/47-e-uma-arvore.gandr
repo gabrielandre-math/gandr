@@ -1,0 +1,30 @@
+// um grafo e arvore quando nenhuma ligacao fecha ciclo e no fim sobra um grupo so
+funcao raizDe(chefe: inteiro[], x: inteiro): inteiro {
+    var r = x;
+    enquanto chefe[r] >= 0 { r = chefe[r]; }
+    retorna r;
+}
+
+funcao ehArvore(n: inteiro, lig: (inteiro, inteiro)[]): texto {
+    var chefe = vetor(n, -1);     // negativo = raiz, com o tamanho do grupo
+    var grupos = n;
+    para cada (a, b) em lig {
+        var ra = raizDe(chefe, a);
+        var rb = raizDe(chefe, b);
+        se ra == rb { retorna "nao: a ligacao ${a}-${b} fecha ciclo"; }
+        se chefe[ra] > chefe[rb] {
+            var t = ra;
+            ra = rb;
+            rb = t;
+        }
+        chefe[ra] += chefe[rb];
+        chefe[rb] = ra;
+        grupos--;
+    }
+    se grupos > 1 { retorna "nao: ficaram ${grupos} pedacos"; }
+    retorna "sim";
+}
+
+escreva("caso 1:", ehArvore(6, [(0, 1), (1, 2), (3, 4), (4, 5), (2, 3)]));
+escreva("caso 2:", ehArvore(5, [(0, 1), (1, 2), (3, 4), (2, 0)]));
+escreva("caso 3:", ehArvore(5, [(0, 1), (3, 2), (1, 4)]));

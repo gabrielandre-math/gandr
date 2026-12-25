@@ -7,7 +7,7 @@
 import { novo, type Ator, type Atores } from './arranjo';
 import { numeroCurto } from './nome';
 import type { Bloco } from './planta';
-import { ehRef, variaveisDe, type Desenho, type Passo, type Valor } from './rastro';
+import { ehRef, variaveisDe, ordemDe, type Desenho, type Passo, type Valor } from './rastro';
 
 interface Ponto {
   /** Quem é: a posição no vetor, ou o número do objeto. */
@@ -46,7 +46,7 @@ export interface Plano {
   /** Os nomes que uma conta usa juntos, um menos o outro, nas duas medidas (`a/b`), e em que passos. */
   pares: Map<string, number[]>;
   /** O número de cada passo no trecho. */
-  quando: Map<Passo, number>;
+  quando: ReturnType<typeof ordemDe>;
 }
 type Candidato = Omit<Plano, 'limites' | 'pares' | 'quando'> & { cantos?: [number, number][]; minimo?: number };
 
@@ -139,7 +139,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     }
   }
   const todas = [...contas];
-  const quando = new Map(passos.map((p, i) => [p, i]));
+  const quando = ordemDe(passos);
   const vetorEm = (nome: string, p: Passo) => p.desenhos.find((x) => x.id === vetores.get(nome)!.id);
 
   // ----- objetos -----
