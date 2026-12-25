@@ -852,6 +852,15 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   let troca = null as Troca | null;
   const repetiu = new Map<string, number>();
   const contagem = { compara: 0, troca: 0, chama: 0 };
+  /** A última troca: em que vetores ela aconteceu, com quais posições e em que momento terminou. */
+  let ultimaTroca = { ids: new Set<number>(), par: '', fim: -1 };
+  /** `alturas` e `nomes` trocados nas mesmas duas posições, um logo depois do outro, são uma troca só. */
+  const contarTroca = ({ id, p, q }: { id: number; p: number; q: number }) => {
+    const par = [Math.min(p, q), Math.max(p, q)].join();
+    const mesma = ultimaTroca.par === par && !ultimaTroca.ids.has(id) && saida.slice(ultimaTroca.fim).every((e) => e.tipo === 'troca');
+    if (!mesma) contagem.troca++;
+    ultimaTroca = { ids: new Set([...(mesma ? ultimaTroca.ids : []), id]), par, fim: saida.length };
+  };
   /** Das comparações, as que usaram um valor guardado numa estrutura: são as que o algoritmo costuma contar. */
   const dosDados = new Map<string, number>();
   const contarComparacoes = (cs: Conta[]) => {
@@ -1617,17 +1626,17 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       }
       const t2 = trocaGuardada(ps, k, de(b.arquivo)[b.linha - 1] || '');
       if (t2) {
+        contarTroca(t2);
         troca = t2;
         por(k, 'troca', { ...estado, troca }, 700, [`${maiuscula(oValor(itens(a, t2.id)![t2.p], a))} da posição ${t2.p} já está guardado em ${t2.nome}.`, ''], { marco: 'troca' });
-        contagem.troca++;
       }
     }
     if (!troca) {
       const t = trocaEm(ps, k);
       if (t) {
+        contarTroca(t);
         troca = t;
         por(k, 'troca', em(k + 1), 800, [`Guarda em ${t.nome} ${oValor(itens(a, t.id)![t.p], a)} da posição ${t.p}.`, ''], { marco: 'troca' });
-        contagem.troca++;
         continue;
       }
     } else {
@@ -1642,6 +1651,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         pecas = { ...pecas, [t.id]: atual };
         troca = null;
         por(k, 'troca', em(k + 1), 900, [`A posição ${t.q} recebe ${oValor(v[t.q], b)} que estava em ${t.nome}. A troca terminou.`, '']);
+        ultimaTroca.fim = saida.length;
       }
       continue;
     }
@@ -1650,9 +1660,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const v = itens(b, permuta.id)!;
       const [x, y] = [oValor(v[permuta.q], b), oValor(v[permuta.p], b)];
       const d = b.desenhos.find((z) => z.id === permuta.id)!;
-      contagem.troca++;
+      contarTroca(permuta);
       feitos.add(permuta.id);
       por(k, 'permuta', em(k + 1), 1200, [`${maiuscula(x)} e ${y} trocam de lugar. `, `Agora ${y} está na posição ${permuta.p} e ${x} na ${permuta.q}.`], { alvo: { pecas: [chaveDaCasa(d, b, pecas, 0, permuta.p), chaveDaCasa(d, b, pecas, 0, permuta.q)] }, marco: 'troca' });
+      ultimaTroca.fim = saida.length;
     }
 
     // `var p` dentro de uma função é outra variável, mesmo quando fora dela existe uma com esse nome
