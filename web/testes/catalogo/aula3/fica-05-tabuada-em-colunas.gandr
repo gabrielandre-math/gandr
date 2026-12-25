@@ -1,0 +1,10 @@
+// a tabela escrita aos poucos fica a vista enquanto cresce
+var lados = [2, 3, 5, 7];
+para cada a em lados {
+    var linha = "";
+    para cada b em lados {
+        var produto = a * b;
+        linha += "{:>4}".formatar(produto);
+    }
+    escreva(linha);
+}

@@ -1,0 +1,30 @@
+// uma arvore com muitos andares cresce para o lado na tela larga
+classe Pasta {
+    nome: texto;
+    dentro: Pasta[] = [];
+    construtor(nome: texto) { isto.nome = nome; }
+}
+funcao guarda(casa: Pasta, caminho: texto) {
+    var aqui = casa;
+    para cada parte em caminho.dividir("/") {
+        var achou: Pasta? = nulo;
+        para cada p em aqui.dentro {
+            se p.nome == parte { achou = p; }
+        }
+        se achou == nulo {
+            achou = novo Pasta(parte);
+            aqui.dentro.adicionar(achou!);
+        }
+        aqui = achou!;
+    }
+}
+funcao altura(p: Pasta): inteiro {
+    var maior = 0;
+    para cada f em p.dentro { maior = maximo(maior, altura(f)); }
+    retorna maior + 1;
+}
+var casa = novo Pasta("casa");
+guarda(casa, "ana/fotos/praia/julho/dia2/sol");
+guarda(casa, "ana/notas");
+guarda(casa, "rui/fotos");
+escreva("andares:", altura(casa));

@@ -1,0 +1,15 @@
+// a funcao que para no meio continua a vista enquanto o resto do programa anda
+funcao parcelas(total: inteiro, vezes: inteiro): Iteravel<inteiro> {
+    var falta = total;
+    para i de vezes ate 1 passo -1 {
+        var parte = falta / i;
+        falta -= parte;
+        produzir parte;
+    }
+}
+var caixa: inteiro[] = [];
+para cada p em parcelas(100, 3) {
+    caixa.adicionar(p);
+    se p % 2 == 0 { escreva("parcela par:", p); }
+}
+escreva(caixa, caixa.somar());

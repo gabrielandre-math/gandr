@@ -13,7 +13,7 @@ use gandr_bytecode::Proto;
 use gandr_diagnosticos::Span;
 
 use crate::nativo::Vista;
-use crate::valor::Valor;
+use crate::valor::{Iterador, Valor};
 use crate::{ErroExec, Vm};
 use gandr_diagnosticos::visualizar::Visualizar;
 
@@ -763,6 +763,20 @@ impl Vm {
                 }
             }
         }
+        // o gerador que um `para cada` percorre sem nenhum nome: parado, é a função que espera
+        for (k, q) in self.quadros.iter().enumerate() {
+            let ate = self.quadros.get(k + 1).map_or(self.pilha.len(), |p| p.base);
+            for v in self.pilha.get(q.base..ate).unwrap_or_default() {
+                let Valor::Iter(it) = v else { continue };
+                // o que está rodando agora já tem o quadro dele
+                let Ok(it) = it.try_borrow() else { continue };
+                if let Iterador::Objeto(x @ Valor::Objeto(o)) = &*it {
+                    if self.guarda_do_gerador(o).is_some() {
+                        self.ver(x, numeracao, &mut pendentes);
+                    }
+                }
+            }
+        }
         let mut novas = self.caixas(pendentes, numeracao, visualizar);
         novas.retain(|(id, _)| montao.binary_search_by_key(id, |(x, _)| *x).is_err());
         EmConta {
@@ -896,6 +910,20 @@ impl Vm {
                 if !matches!(v, Valor::Ausente | Valor::Funcao(_) | Valor::Nativa(_)) {
                     let visto = self.ver(&v, numeracao, &mut pendentes);
                     campos.push((Txt::from(format!("{}.{n}", c.nome)), visto));
+                }
+            }
+        }
+        // o gerador que um `para cada` percorre sem nenhum nome: parado, é a função que espera
+        for (k, q) in self.quadros.iter().enumerate() {
+            let ate = self.quadros.get(k + 1).map_or(self.pilha.len(), |p| p.base);
+            for v in self.pilha.get(q.base..ate).unwrap_or_default() {
+                let Valor::Iter(it) = v else { continue };
+                // o que está rodando agora já tem o quadro dele
+                let Ok(it) = it.try_borrow() else { continue };
+                if let Iterador::Objeto(x @ Valor::Objeto(o)) = &*it {
+                    if self.guarda_do_gerador(o).is_some() {
+                        self.ver(x, numeracao, &mut pendentes);
+                    }
                 }
             }
         }
