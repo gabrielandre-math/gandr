@@ -92,7 +92,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     /** O canto da parte em que a linha `l` está, e a posição dela ali. */
     const lugarDa = (l: number): [number, number] => [Math.floor((l - l0) / porParte) * (inteira + 24), (l - l0) % porParte];
     const parte = l1 - l0 < linhasDela.length || c1 - c0 < colunas;
-    const [W, H] = [Math.max(inteira * partes + 24 * (partes - 1), margem + larguraDe(t.titulo.get(d.id) ?? 0, 25)), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
+    const [W, H] = [Math.max(inteira * partes + 24 * (partes - 1), margem + larguraDe(t.titulo.get(d.id) ?? 0, 25) - 60), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
     const [is, js] = [0, 1].map((eixo) => (d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
     return {
       id: `${partes}${junta ? 'j' : ''}`,

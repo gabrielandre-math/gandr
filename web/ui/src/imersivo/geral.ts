@@ -372,7 +372,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const doPai = [...m].find(([k]) => k.startsWith(`cena:${d.id + 1e9}:`) && k.endsWith(`>${no.split(':').pop()}`))?.[1].pontos?.[0][0];
         casas.push([casa, no]);
         const letra = Math.min(1, a.w / 73);
-        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + (rx + (4 + 6 * `${onde}`.length) * letra) * (doPai !== undefined && doPai < a.x ? 1 : -1), y: a.y - ry * 0.5, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
+        // numa folha, embaixo dela: do lado, o número bateria no da vizinha
+        const folha = ![...m.keys()].some((k) => k.startsWith(`cena:${d.id + 1e9}:${no.split(':').pop()}>`));
+        const doLado = (rx + (4 + 6 * `${onde}`.length) * letra) * (doPai !== undefined && doPai < a.x ? 1 : -1);
+        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + (folha ? 0 : doLado), y: folha ? a.y + ry + 14 * letra : a.y - ry * 0.5, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
         for (const x of aqui) {
           const lugares: Ator['lugares'] = [[a.x, a.y - ry - 27, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
           m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: a.x, y: lugares[0][1], texto: x.nome, tam: 24 * Math.max(0.8, letra), peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
