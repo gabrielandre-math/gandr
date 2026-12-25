@@ -1,0 +1,58 @@
+classe P {
+    v: inteiro;
+    e1: P? = nulo;
+    d1: P? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+}
+
+var raiz1 = novo P(16);
+para cada v em [9, 25, 4, 12, 20, 31] {
+    var a = raiz1;
+    enquanto verdadeiro {
+        se v < a.v {
+            se a.e1 == nulo { a.e1 = novo P(v); sustar; }
+            a = a.e1!;
+        } senao {
+            se a.d1 == nulo { a.d1 = novo P(v); sustar; }
+            a = a.d1!;
+        }
+    }
+}
+
+// em ordem sem recursao
+var espera: P[] = [];
+var atual: P? = raiz1;
+enquanto atual != nulo ou tamanho(espera) > 0 {
+    enquanto var x = atual {
+        espera.adicionar(x);
+        atual = x.e1;
+    }
+    var y = espera.removerUltimo();
+    escreva(y.v, fim: " ");
+    atual = y.d1;
+}
+escreva("(em ordem)");
+
+// pre ordem com a mesma pilha
+espera.adicionar(raiz1);
+enquanto nao espera.vazio() {
+    var y = espera.removerUltimo();
+    escreva(y.v, fim: " ");
+    se var d = y.d1 { espera.adicionar(d); }
+    se var q = y.e1 { espera.adicionar(q); }
+}
+escreva("(pre ordem)");
+
+// por nivel, um vetor para cada geracao
+var geracao = [raiz1];
+enquanto tamanho(geracao) > 0 {
+    var filhos: P[] = [];
+    para cada g em geracao {
+        escreva(g.v, fim: " ");
+        se var q = g.e1 { filhos.adicionar(q); }
+        se var d = g.d1 { filhos.adicionar(d); }
+    }
+    escreva("|", fim: " ");
+    geracao = filhos;
+}
+escreva("(niveis)");
