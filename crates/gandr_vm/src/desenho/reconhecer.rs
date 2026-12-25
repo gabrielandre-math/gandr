@@ -494,6 +494,11 @@ pub enum FormaDosNos {
     },
     /// Qualquer número de filhos, na ordem dos campos.
     Arvore,
+    /// O nó aponta para o primeiro filho, e cada filho para o irmão seguinte.
+    Irmaos {
+        filho: String,
+        irmao: String,
+    },
     /// Nós com vizinhos: um grafo.
     Grafo,
     /// O desenho neutro: cada ligação com o nome do campo.
@@ -520,6 +525,7 @@ pub fn forma_dos_nos(papeis: &[&Papeis], ligas: &[Liga]) -> (FormaDosNos, String
     match &f {
         FormaDosNos::Lista { proximo } => campos.push(proximo),
         FormaDosNos::ListaDupla { proximo, anterior } => campos.extend([&**proximo, anterior]),
+        FormaDosNos::Irmaos { filho, irmao } => campos.extend([&**filho, irmao]),
         FormaDosNos::Binaria { esquerda, direita } => campos.extend([&**esquerda, direita]),
         _ => {
             for p in papeis {

@@ -169,6 +169,9 @@ pub struct Arvore {
     pub binaria: bool,
     /// Desenhada no passo a passo: com lugar para os nomes das variáveis.
     pub do_passo: bool,
+    /// Os filhos de um nó estão em fila: ele aponta para o primeiro, e cada um
+    /// para o irmão seguinte. Valem o nome desta ligação e a largura dele.
+    pub irmao: Option<String>,
     /// Ligações para um nó que já tem o lugar dele: de quem, para quem e o uso.
     pub voltas: Vec<(usize, usize, Usado)>,
 }
@@ -203,6 +206,7 @@ impl Arvore {
             })
             .collect();
         Arvore {
+            irmao: None,
             nos,
             raizes: if n > 0 { vec![0] } else { Vec::new() },
             binaria: true,
@@ -268,6 +272,7 @@ impl Arvore {
             nos[lugar[&i]].filhos = filhos;
         }
         Arvore {
+            irmao: None,
             raizes: lugar.get(&0).copied().into_iter().collect(),
             nos,
             binaria: true,
@@ -326,6 +331,7 @@ impl Arvore {
             }
         }
         Arvore {
+            irmao: None,
             nos,
             raizes,
             binaria: false,

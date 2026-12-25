@@ -631,6 +631,9 @@ fn cena_do_painel(d: &Desenho) -> Json {
         let ordem = cena.ordem.iter().map(|k| Json::from(k.as_str()));
         j.inserir("ordem", Json::Lista(ordem.collect()));
     }
+    if matches!(&d.corpo, desenho::Corpo::Arvore(a) if a.irmao.is_some()) {
+        j.inserir("irmaos", true);
+    }
     if !d.porque.is_empty() {
         j.inserir("porque", d.porque.as_str());
     }

@@ -65,12 +65,15 @@ export function anotarNos(passos: Passo[]) {
 }
 /** De cada ligação de uma árvore de três ou mais ramos, o campo que leva ao filho. */
 function ramosDe(d: Desenho, c: CenaDoNucleo, p: Passo): Map<string, string> | null {
-  const ramos = d.forma === 'árvore' ? dosNos.get(p)?.ramos : undefined;
-  if (!ramos?.size) return null;
+  if (d.forma !== 'árvore') return null;
+  const ramos = dosNos.get(p)?.ramos;
+  const emFila = !!d.irmaos;
+  if (!ramos?.size && !emFila) return null;
   return new Map(c.pecas.flatMap((q) => {
     const [, a, b] = q.tipo === 'linha' ? (/^o(\d+)>o(\d+)$/.exec(q.chave ?? '') ?? []) : [];
     const o = p.montao[a];
-    const campo = o?.classe ? ramos.get(o.classe)?.find((n) => String(o.campos?.[n]?.ref) === b) : undefined;
+    // filho e irmão: sem o nome, um irmão pareceria mais um filho
+    const campo = emFila ? Object.keys(o?.campos ?? {}).find((n) => String(o.campos![n].ref) === b) : o?.classe ? ramos!.get(o.classe)?.find((n) => String(o.campos?.[n]?.ref) === b) : undefined;
     return campo ? [[q.chave!, campo] as const] : [];
   }));
 }
@@ -459,7 +462,10 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
         const ramo = ramos?.get(p.chave ?? '');
         // no meio da linha ou, se ali já tem um nome, mais perto do pai ou do lado
         const lugares: Ator['lugares'] = [[mx, my, 'c'], [mx + (ax - mx) * 0.4, my + (ay - my) * 0.4, 'c'], ...[1, -1].map((s): [number, number, Ator['anc']] => [mx + nx * 16 * s, my + ny * 16 * s, nx * s > 0 ? 'e' : 'd'])];
-        if (ramo) m.set(`ramo:${d.id}:${p.chave}`, novo({ forma: 'texto', x: mx, y: my, texto: ramo, tam: 19, apagado: 0.4, camada: 1, tapa: 1, lugares }));
+        // na lista recuada quem entra para a direita já é filho, e o nome que falta é o do irmão, do lado de fora da linha dele
+        if (ramo && d.irmaos && ps.length > 2) {
+          if (ps.length > 3) m.set(`ramo:${d.id}:${p.chave}`, novo({ forma: 'texto', x: mx - 8, y: my, anc: 'd', texto: ramo, tam: 19, apagado: 0.4, camada: 1 }));
+        } else if (ramo) m.set(`ramo:${d.id}:${p.chave}`, novo({ forma: 'texto', x: mx, y: my, texto: ramo, tam: 19, apagado: 0.4, camada: 1, tapa: 1, lugares }));
       };
       /** O nó que já saiu da estrutura, a ligação dele e o que está escrito nele. */
       const longe = (k = '') => (saiu && [...saiu].some((o) => k === o || k.startsWith(`${o}.`) || k.startsWith(`${o}>`) || k.startsWith(`${o}<`)) ? { apagado: 0.72 } : {});

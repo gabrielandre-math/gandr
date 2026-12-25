@@ -264,6 +264,11 @@ struct Leitor<'a> {
     /// `x.campo = y`, como está escrito: a classe, o campo, `x` e `y`, por
     /// função.
     apontadas: Vec<(usize, String, String, String, String)>,
+    /// `x.irmao = y.filho` e `y = x.irmao`, como estão escritos, por função: a
+    /// classe, `x`, o campo dele, `y` e o de `y` (vazio no segundo).
+    passadas_de_campo: Vec<(usize, String, String, String, String, String)>,
+    /// `y = x.campo`: a função, a variável, `x` e o campo.
+    tiradas: Vec<(usize, String, String, String)>,
     /// `isto.primeiro = x.tras`: a classe, o campo e a ligação.
     pontas: Vec<(String, String, String)>,
     /// `x.prox[k] = y` ou `x.prox[k] = y.prox[k]`: a função, a classe, o
@@ -531,8 +536,19 @@ impl<'a> Leitor<'a> {
         else {
             return;
         };
+        let escritos = (gasto(objeto), gasto(y));
         let (x, y) = (self.ler(objeto).no, self.ler(y).no);
         if let (Some(a), Some(b)) = (self.dona_de(x, nome), self.dona_de(y, g)) {
+            if a == b {
+                self.passadas_de_campo.push((
+                    self.funcao,
+                    a.clone(),
+                    escritos.0,
+                    nome.clone(),
+                    escritos.1,
+                    g.clone(),
+                ));
+            }
             if a != b {
                 self.pontas.push((a, nome.clone(), g.clone()));
             }
@@ -836,6 +852,12 @@ impl<'a> Leitor<'a> {
                 });
                 if let Some(t) = anotacao {
                     self.vestir(v.no, t);
+                }
+                if let (Alvo::Nome(d), Some(e)) = (alvo, valor) {
+                    if let ExprK::Membro { objeto, nome, .. } = &sem_desembrulhar(e).tipo {
+                        let tirada = (self.funcao, d.nome.clone(), gasto(objeto), nome.clone());
+                        self.tiradas.push(tirada);
+                    }
                 }
                 let nada = valor.as_ref().filter(|_| *constante);
                 let nada = nada.and_then(|e| self.nada_de(e, &v));
@@ -1185,7 +1207,9 @@ impl<'a> Leitor<'a> {
                 self.vars[k].da_volta |= v.da_volta || da_volta_de(valor, n);
                 self.vars[k].resto_de = self.vars[k].resto_de.or(v.resto_de);
                 // `x = x.prox`
-                if let ExprK::Membro { objeto, .. } = &sem_desembrulhar(valor).tipo {
+                if let ExprK::Membro { objeto, nome, .. } = &sem_desembrulhar(valor).tipo {
+                    let tirada = (self.funcao, n.clone(), gasto(objeto), nome.clone());
+                    self.tiradas.push(tirada);
                     if gasto(objeto) == *n {
                         self.anotar_andada(valor);
                     }
@@ -2534,6 +2558,9 @@ impl<'a> Leitor<'a> {
                 }
             }
         }
+        for (classe, filho, irmao) in self.irmaos_em_fila() {
+            ind.em_irmaos(&classe, &filho, &irmao);
+        }
         for ((classe, campo), n) in &self.campos {
             let raiz = &self.nos[self.achar(*n)];
             if raiz.item.is_none() && raiz.classe.is_none() {
@@ -2553,6 +2580,48 @@ impl<'a> Leitor<'a> {
             }
         }
         ind
+    }
+
+    /// `novo.irmao = pai.filho` e depois `pai.filho = novo`: quem chega entra
+    /// na frente da fila dos filhos. Ou o contrário, no fim dela: `c =
+    /// pai.filho`, `c = c.irmao` e `c.irmao = novo`. Numa rotação de árvore
+    /// binária o primeiro também acontece, com `y` tirado do próprio `x`.
+    fn irmaos_em_fila(&self) -> Vec<(String, String, String)> {
+        let mut r: Vec<(String, String, String)> = Vec::new();
+        for (f, classe, x, b, y, a) in &self.passadas_de_campo {
+            let aponta = |x: &str, campo: &str, y: &str| {
+                let mut todas = self.apontadas.iter();
+                todas.any(|(g, c, n, z, w)| g == f && c == classe && n == campo && z == x && w == y)
+            };
+            let gira = self
+                .tiradas
+                .iter()
+                .any(|(g, v, dono, campo)| g == f && v == y && dono == x && campo == b);
+            if a != b && aponta(y, a, x) && !gira {
+                r.push((classe.clone(), a.clone(), b.clone()));
+            }
+        }
+        for (f, c, dono, a) in &self.tiradas {
+            for (g, d, de, b) in &self.tiradas {
+                if f != g || c != d || c != de || dono == c || a == b {
+                    continue;
+                }
+                // `c.irmao = novo`, com `novo` que entra só ali
+                let mut todas = self.apontadas.iter();
+                let novo = todas.find(|(h, _, n, x, y)| {
+                    let vale = !y.contains(['.', '@']) && y != dono;
+                    h == f && n == b && x == c && vale
+                });
+                let dela = |c: &String| self.campos.contains_key(&(c.clone(), a.clone()));
+                if let Some((_, classe, ..)) = novo.filter(|x| dela(&x.1)) {
+                    r.push((classe.clone(), a.clone(), b.clone()));
+                }
+            }
+        }
+        // os dois campos trocando de papel são os lados de uma árvore
+        let espelho = r.clone();
+        r.retain(|(c, a, b)| !espelho.iter().any(|(d, x, y)| c == d && a == y && b == x));
+        r
     }
 
     /// `prox[i]`, `esq[i]` e `dir[i]`: a casa `i` é um nó, e o que ela guarda é

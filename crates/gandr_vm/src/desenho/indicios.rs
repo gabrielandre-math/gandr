@@ -159,6 +159,9 @@ pub struct Indicios {
     /// Vetores de ligações costurados andar por andar (`novo.prox[k] =
     /// p.prox[k]` e depois `p.prox[k] = novo`): os de uma lista de saltos.
     andares: HashSet<(String, String)>,
+    /// Classes em que o nó aponta para o primeiro filho e cada filho para o
+    /// irmão seguinte: os dois campos.
+    irmaos: HashMap<String, (String, String)>,
     /// Os inteiros em que o programa mexe bit por bit (`m | 1 << k`), pela
     /// função e pelo nome ou pela classe e pelo campo, e as variáveis que
     /// dizem o bit.
@@ -291,6 +294,16 @@ impl Indicios {
         self.pontas
             .get(&(dona.to_string(), campo.to_string()))
             .map(|s| s.as_str())
+    }
+
+    pub fn em_irmaos(&mut self, classe: &str, filho: &str, irmao: &str) {
+        let campos = (filho.to_string(), irmao.to_string());
+        self.irmaos.entry(classe.to_string()).or_insert(campos);
+    }
+
+    /// O campo do primeiro filho e o do irmão seguinte.
+    pub fn irmaos(&self, classe: &str) -> Option<&(String, String)> {
+        self.irmaos.get(classe)
     }
 
     pub fn campo_em_andares(&mut self, classe: &str, campo: &str) {
