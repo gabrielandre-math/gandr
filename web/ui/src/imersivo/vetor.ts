@@ -158,7 +158,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     // a coluna de um que ainda não nasceu já tem o lugar dela
     const cada = todas.map((id) => {
       const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(id) || 1, 56, 24);
-      return { id, w: Math.max(w, Math.min(150, larguraDe(t.titulo.get(id) ?? 0, 22) + 6)), cabe, tam };
+      return { id, w: Math.max(w, Math.min(190, larguraDe(t.titulo.get(id) ?? 0, 22) + 6)), cabe, tam };
     });
     const alto = 56;
     const passo = alto + VAO;
