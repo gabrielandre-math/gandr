@@ -111,6 +111,13 @@
   color: var(--texto-3);
   font-size: 13px;
 }
+.pc-entrada .pc-ver {
+  margin-right: -6px;
+  height: 26px;
+}
+.pc-entrada-mono input {
+  font: 12px/1.5 var(--mono);
+}
 .pc-entrada-certo {
   display: inline-flex;
   color: var(--verde);

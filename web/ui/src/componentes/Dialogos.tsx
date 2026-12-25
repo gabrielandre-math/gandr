@@ -14,7 +14,7 @@ import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
 import { comparar, contar, ladoALado, type LinhaLado } from '../diferenca';
 import type { Versao } from '../historico';
-import { Botao, BotaoIcone, Escolha } from './ui';
+import { Botao, BotaoIcone, CampoSenha, Escolha } from './ui';
 import { DialogoProblema } from './Problema';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
@@ -625,8 +625,7 @@ function GrupoIa() {
                   setErroChave(erro || '');
                   if (!erro) setChave('');
                 }}>
-                  <input id="prefIaChave" className="campo campo-mono" type="password" autoComplete="off" spellCheck={false}
-                    aria-label={`Chave da ${atual.nome}`} value={chave} onChange={(e) => setChave(e.target.value)} />
+                  <CampoSenha key={atual.id} id="prefIaChave" leitura={`Chave da ${atual.nome}`} valor={chave} mudar={setChave} autoComplete="off" opcional mono maximo={4096} />
                   <Botao variante="secundario" type="submit" id="btIaGuardarChave" disabled={!chave.trim()}>Guardar</Botao>
                 </form>
               )}
