@@ -1,6 +1,7 @@
 // Os objetos que ninguém desenha: cartões com os campos, ligados por setas.
 import { cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
+import { aoLongo, pelosVaos } from './desvio';
 import { ehRef, variaveisDe, type Passo } from './rastro';
 import { emTexto, ehOpcao } from './nome';
 import type { Bloco } from './planta';
@@ -547,6 +548,15 @@ export function curva(a: Lugar, b: Lugar, curvar: number): [number, number][] {
   return p;
 }
 
+/** Da casa que guarda o objeto, em `x`, até ele, numa reta que sai por baixo ou por cima do cartão. */
+export function daCasa(a: Lugar, b: Lugar, x: number): [number, number][] {
+  const s = Math.sign(b.y - a.y);
+  const ini: [number, number] = [x, a.y + s * (a.h / 2 + 5)];
+  const alvo = Math.max(b.x - b.w / 2 + 14, Math.min(b.x + b.w / 2 - 14, b.x + (x - b.x) * 0.5));
+  const fim: [number, number] = [alvo, b.y - s * (b.h / 2 + 9)];
+  return Array.from({ length: 9 }, (_, k): [number, number] => [ini[0] + ((fim[0] - ini[0]) * k) / 8, ini[1] + ((fim[1] - ini[1]) * k) / 8]);
+}
+
 export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, ultimo: Passo, soltos: (p: Passo) => number[]): Bloco {
   const p = e.passo;
   const H = o.h + (o.fora ? 34 : 0);
@@ -561,6 +571,9 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
       const nomes = new Map<number, string[]>();
       for (const v of variaveisDe(p)) if (ehRef(v.valor) && vivos.has(v.valor.ref)) nomes.set(v.valor.ref, [...(nomes.get(v.valor.ref) || []), v.nome]);
       const andou = new Set(p.objetos?.passadas || []);
+      /** Onde está, no cartão do dono, a casa que guarda cada objeto. */
+      const casaDe = new Map<string, number>();
+      const feitas: { de: number; pontos: [number, number][] }[] = [];
       for (const id of vivos) {
         const l = o.onde.get(id)!;
         const [cx, cy] = [x + l.x, y0 + l.y];
@@ -586,7 +599,7 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
             let base = topo + 50 + alto;
             for (const g of o.guardados.get(id) ?? []) {
               const t = medidaDoGuardado(g, o.largo);
-              porGuardado(m, g, t, e, esq + 18, base);
+              for (const [ref, { x: cx }] of porGuardado(m, g, t, e, esq + 18, base)) casaDe.set(`${id}.${g.campo}:${ref}`, cx);
               base += t.h + 4;
             }
             if (mais > 0) nota(m, `mais:${id}`, `mais ${mais} campos`, cx, cy + l.h / 2 + 16);
@@ -612,26 +625,28 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           // pelo lado livre: a primeira curva que não passa por dentro de outra caixa
           const daLista = o.emFilas && p.montao[String(id)]?.classe === p.montao[String(v.ref)]?.classe && Math.abs(l.y - b.y) > 10;
           const outras = [...vivos].filter((x) => x !== id && x !== v.ref).map((x) => ({ ...o.onde.get(x)!, x: x0 + o.onde.get(x)!.x, y: y0 + o.onde.get(x)!.y }));
-          let [pontos, pior] = [v.ref === id ? curva(la, { ...la, x: la.x + 1 }, 60) : curva(la, lb, longe ? 74 : volta ? 15 : 0), 0];
+          const casa = casaDe.get(`${id}.${campo}`);
+          const deOutros = feitas.flatMap((f) => (f.de === id ? [] : [f.pontos]));
+          const livre = (ps: [number, number][]) => !atravessa(ps, outras);
+          let pontos: [number, number][] | null = v.ref === id ? curva(la, { ...la, x: la.x + 1 }, 60) : null;
           // de uma linha da lista para a outra, pelo vão entre elas
-          const vao = daLista ? peloVao(la, lb) : null;
-          if (vao && !atravessa(vao, outras)) pontos = vao;
-          else if (v.ref !== id && outras.length && (pior = atravessa(pontos, outras)))
-            for (const c of [40, -40, 'vao', 90, -90, 150, -150, 220, -220, 300, -300]) {
-              const outra = typeof c === 'number' ? curva(la, lb, c) : peloVao(la, lb);
-              if (!outra) continue;
-              const n = atravessa(outra, outras);
-              if (n < pior) [pontos, pior] = [outra, n];
-              if (!pior) break;
-            }
+          if (!pontos && daLista) pontos = peloVao(la, lb);
+          if (!pontos && casa !== undefined && Math.abs(la.y - lb.y) > (la.h + lb.h) / 2 + 16) pontos = daCasa(la, lb, casa);
+          if (!pontos || !livre(pontos)) {
+            const mais = longe ? 74 : volta ? 15 : 0;
+            pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa);
+          }
+          feitas.push({ de: id, pontos });
           m.set(`liga:${id}:${campo}`, novo({ forma: 'aresta', pontos, x: cx, y: cy, w: 3.4, seta: 1, apagado: andou.has(id) && andou.has(v.ref) ? 0 : 0.28, verde: andou.has(id) && andou.has(v.ref) ? 1 : 0, camada: -1 }));
           // numa árvore de cartões curtos, o lado já diz de que campo é a ligação
           if (!l.no && !o.curtos && !campo.includes(':')) {
-            const lugares = [4, 3, 5, 2, 6].flatMap((k): NonNullable<Ator['lugares']> => {
-              const [px, py] = pontos[k];
+            const caminho = pontos;
+            const lugares = [0.5, 0.4, 0.6, 0.3, 0.7].flatMap((k): NonNullable<Ator['lugares']> => {
+              const [px, py] = aoLongo(caminho, k);
               return [[px, py - 16, 'c'], [px + 12, py, 'e'], [px - 12, py, 'd'], [px, py + 16, 'c']];
             });
-            for (const longe of [58, 100, 150]) lugares.push([pontos[4][0] + longe, pontos[4][1], 'e'], [pontos[4][0] - longe, pontos[4][1], 'd']);
+            const [mx, my] = aoLongo(caminho, 0.5);
+            for (const longe of [58, 100, 150]) lugares.push([mx + longe, my, 'e'], [mx - longe, my, 'd']);
             m.set(`rotulo:${id}:${campo}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], texto: campo, tam: 18, apagado: 0.45, camada: 1, lugares }));
           }
         }
