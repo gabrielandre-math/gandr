@@ -135,7 +135,7 @@
 .explicar-marca svg { width: 100%; height: 100%; display: block; }
 .explicar .plano-app { --texto: var(--tinta); --texto-2: var(--fraca); --superficie: var(--caixa); margin-top: 8px; }
 .explicar .plano-app li { padding: 14px 0; }
-.explicar .plano-app strong { font-size: 16px; }
+.explicar .plano-app li strong { font-size: 16px; }
 .explicar .plano-app :is(small, .plano-app-nota, .plano-app-saida p) { font-size: 14px; }
 .explicar .plano-app-nota { margin-top: 10px !important; }
 .explicar .plano-app-saida p { margin-top: 14px !important; padding-top: 13px; }

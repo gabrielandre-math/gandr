@@ -1,11 +1,14 @@
-// O plano do ChatGPT ou do Claude, visto do navegador: as mesmas linhas do app e um botão que leva o programa
-// para lá. O login não pode ser aqui: no ChatGPT, a resposta volta para um endereço do próprio computador, que só
-// o app recebe; o Claude só tem login pelos programas da Anthropic. Aparece no Explicar e nas Preferências.
-import { useEffect, useMemo, useState } from 'react';
+// O plano do ChatGPT ou do Claude, visto do navegador. O login não pode ser nesta página: no ChatGPT, a resposta volta
+// para um endereço do próprio computador; o Claude só tem login pelos programas da Anthropic. Quem faz isso é o Gandr
+// aberto no computador, e o botão Conectar liga a página a ele (ponte.ts). Onde isso não dá, resta abrir o programa no
+// app. Aparece no Explicar e nas Preferências, até a ligação ficar pronta.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, Link2 } from 'lucide-react';
+import { ArrowUpRight, Link2, Plug } from 'lucide-react';
 import * as c from '../controle';
+import { conectarAoGandr } from '../ia';
 import { marcaDoProvedor } from '../marcas/ia';
+import { pararDeLigar, SEM_PONTE, usePonte, type EstadoDaPonte } from '../ponte';
 import { Botao } from './ui';
 
 export const PAGINA_DO_APP = 'https://github.com/gabrielandre-math/gandr/releases';
@@ -31,7 +34,26 @@ function Linha({ id, nome, nota }: (typeof PLANOS)[number]) {
   );
 }
 
+const RECADOS: Partial<Record<EstadoDaPonte, string>> = {
+  procurando: 'Se o navegador perguntar, permita o acesso a este computador.',
+  fechado: 'O Gandr não está aberto neste computador. Abra o app e tente de novo.',
+  bloqueado: 'O navegador bloqueou o acesso a este computador. Libere nas permissões do site, ao lado do endereço, e tente de novo.',
+  recusado: 'O pedido foi recusado na janela do Gandr.',
+  prova: 'O Gandr está no modo prova, com a IA desligada.',
+};
+
+const DE_PARADA = 'O login é feito pelo Gandr aberto neste computador. Esta página não recebe a sua senha.';
+
+function Recado({ chave, erro, children }: { chave: string; erro?: boolean; children: ReactNode }) {
+  return (
+    <motion.p key={chave} className={`plano-app-nota ${erro ? 'com-erro' : ''}`} role="status" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
+      {children}
+    </motion.p>
+  );
+}
+
 export function PlanoNoApp({ id }: { id: string }) {
+  const { estado, codigo } = usePonte();
   // `undefined` enquanto prepara; `null` quando o projeto não cabe num link
   const [link, setLink] = useState<string | null | undefined>(undefined);
   const [chamou, setChamou] = useState(false);
@@ -43,30 +65,56 @@ export function PlanoNoApp({ id }: { id: string }) {
       vale = false;
     };
   }, []);
+  // fechar a tela no meio da pergunta desiste dela
+  useEffect(() => () => {
+    if (usePonte.getState().estado === 'perguntando') pararDeLigar();
+  }, []);
   const copiarLink = async () => {
     const { link: daWeb } = await c.gerarLink(false, true);
     await c.copiarTexto(daWeb, 'Link copiado. Abra no computador.');
   };
-  const grande = link === null && !SEM_APP;
+  const chamar = () => {
+    c.chamarApp(link!);
+    setChamou(true);
+  };
+  const falhou = estado === 'fechado' || estado === 'bloqueado' || estado === 'recusado' || estado === 'prova';
   return (
-    <div className="plano-app">
+    <div className="plano-app" data-estado={estado}>
       <ul>
         {PLANOS.map((p) => <Linha key={p.id} {...p} />)}
       </ul>
       {SEM_APP ? (
-        <Botao variante="primario" className="plano-app-botao" id={id} icone={<Link2 size={16} />} onClick={() => void copiarLink()}>Copiar link para o computador</Botao>
+        <>
+          <Botao variante="primario" className="plano-app-botao" id={id} icone={<Link2 size={16} />} onClick={() => void copiarLink()}>Copiar link para o computador</Botao>
+          <p className="plano-app-nota">O login com o seu plano funciona no computador. Abra o link lá e escolha Conectar.</p>
+        </>
+      ) : SEM_PONTE ? (
+        <>
+          <Botao variante="primario" className="plano-app-botao" id={id} icone={<ArrowUpRight size={16} />} disabled={!link} onClick={chamar}>Abrir no app</Botao>
+          <p className="plano-app-nota">O Safari não deixa esta página falar com o Gandr. Para usar o seu plano aqui, abra o editor no Chrome, no Edge ou no Firefox.</p>
+        </>
+      ) : estado === 'perguntando' ? (
+        <motion.div className="plano-app-codigo" role="status" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
+          <p>Na janela do Gandr, confira o código e clique em <strong>Permitir</strong>.</p>
+          <output aria-label={`Código ${codigo.split('').join(' ')}`}>{codigo}</output>
+          <Botao variante="secundario" id={`${id}Cancelar`} onClick={pararDeLigar}>Cancelar</Botao>
+        </motion.div>
       ) : (
-        <Botao variante="primario" className="plano-app-botao" id={id} icone={<ArrowUpRight size={16} />} disabled={!link}
-          onClick={() => { c.chamarApp(link!); setChamou(true); }}>Abrir no app</Botao>
+        <>
+          <Botao variante="primario" className="plano-app-botao" id={`${id}Conectar`} icone={<Plug size={16} />} carregando={estado === 'procurando'} disabled={estado === 'procurando'} onClick={() => void conectarAoGandr()}>
+            {estado === 'procurando' ? 'Procurando o Gandr' : falhou ? 'Tentar de novo' : 'Conectar'}
+          </Botao>
+          <Recado chave={estado} erro={falhou}>{RECADOS[estado] ?? DE_PARADA}</Recado>
+          <Botao variante="fantasma" className="plano-app-outro" id={id} icone={<ArrowUpRight size={15} />} disabled={!link} onClick={chamar}>Abrir este programa no app</Botao>
+        </>
       )}
-      <p className="plano-app-nota">{SEM_APP ? 'O login com o seu plano funciona no app de computador. Abra o link lá e escolha Abrir no app.' : 'O login com o seu plano funciona no app de computador.'}</p>
       <AnimatePresence initial={false}>
-        {(chamou || grande) && !SEM_APP && (
-          <motion.div className="plano-app-saida" role="status" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
-            <p>{grande ? 'Este projeto é grande demais para ir pelo link. Baixe o projeto e importe no app.' : 'O app não abriu? Instale o Gandr e tente de novo, ou baixe o projeto e importe no app.'}</p>
+        {(chamou || link === null || estado === 'fechado') && !SEM_APP && estado !== 'perguntando' && (
+          <motion.div className="plano-app-saida" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
+            <p>{link === null ? 'Este projeto é grande demais para ir pelo link. Baixe o projeto e importe no app.' : chamou ? 'O app não abriu? Instale o Gandr e tente de novo, ou baixe o projeto e importe no app.' : 'Ainda não tem o Gandr no computador?'}</p>
             <div>
               <Botao variante="secundario" id={`${id}Pagina`} onClick={() => window.open(PAGINA_DO_APP, '_blank', 'noopener')}>Baixar o app</Botao>
-              <Botao variante="secundario" id={`${id}Projeto`} onClick={() => c.exportarProjeto('zip')}>Baixar o projeto</Botao>
+              {(chamou || link === null) && <Botao variante="secundario" id={`${id}Projeto`} onClick={() => c.exportarProjeto('zip')}>Baixar o projeto</Botao>}
             </div>
           </motion.div>
         )}

@@ -2,12 +2,14 @@
 // resposta. O núcleo (gandr_cli::ia) monta o pedido HTTP e lê a resposta;
 // aqui só se envia. No app, quem envia é o Rust, que guarda a chave no cofre
 // do sistema; no navegador, é o fetch, e a chave fica só na memória desta aba.
+// As contas dos planos passam sempre pelo app: no navegador, pela ponte.ts.
 //
 // No modo prova nada disto é montado: os botões somem e o app recusa o envio
 // antes de abrir conexão.
 
 import { invoke } from '@tauri-apps/api/core';
-import { NATIVO } from './nativo';
+import { NATIVO, aoMudarContas } from './nativo';
+import { desligarPonte, ligarPonte, pedirAoGandr, ponteLigada, religarPonte, temPermissao } from './ponte';
 import { definir, ler, type ContasIa, type NivelIa, type Preferencias, type ProvedorIa, type RespostaIa } from './estado';
 
 type ChamarNucleo = (op: string, ...args: unknown[]) => Promise<any>;
@@ -21,15 +23,44 @@ export function configurarIa(chamar: ChamarNucleo) {
     invoke<boolean>('ia_prova_estado')
       .then((ligado) => ligado && definir({ iaProva: true, iaResposta: null }))
       .catch(() => {});
-  }
+    void aoMudarContas(() => void lerContaChatGpt());
+  } else void religarPonte().then((sim) => (sim ? lerContas() : undefined));
+}
+
+/** As contas dos planos podem ser usadas daqui: no app, ou no navegador ligado ao app. */
+export const temContas = () => NATIVO || ponteLigada();
+
+/** Um comando do app: direto, ou pela ponte quando o editor está no navegador. */
+async function noGandr(comando: string, metodo: 'GET' | 'POST', caminho: string, corpo: Record<string, unknown> = {}, sinal?: AbortSignal): Promise<any> {
+  if (NATIVO) return JSON.parse(await invoke<string>(comando, corpo));
+  const r = await pedirAoGandr<any>(metodo, caminho, corpo, sinal);
+  if (r.erro) throw r;
+  return r;
+}
+const dizer = (e: unknown) => (e as ErroIa)?.erro?.mensagem || (e as Error)?.message || String(e);
+
+async function lerContas() {
+  await carregarProvedores();
+  await Promise.all([lerContaChatGpt(), conferirClaudeCode()]);
+}
+
+/** Liga este navegador ao Gandr aberto no computador e lê as contas de lá. */
+export async function conectarAoGandr() {
+  if (await ligarPonte()) await lerContas();
+}
+
+export async function desconectarDoGandr() {
+  await desligarPonte();
+  contas({ chatgpt: null, claude: null, entrando: false, nota: '' });
+  await carregarProvedores();
 }
 
 async function carregarProvedores() {
   if (!nucleo) return;
   try {
     const r = await nucleo('iaProvedores');
-    // a conta do plano precisa do app: a página não recebe a volta da entrada
-    const lista = (r.provedores as ProvedorIa[]).filter((p) => NATIVO || !p.conta);
+    // a conta do plano precisa do app: a página não recebe a volta do login
+    const lista = (r.provedores as ProvedorIa[]).filter((p) => NATIVO || !p.conta || temPermissao());
     definir({ iaProvedores: lista });
     if (NATIVO) {
       for (const p of lista) if (p.chave || p.id === 'compativel') void lerFinalDaChave(p.id);
@@ -101,7 +132,7 @@ export async function apagarChave(provedor: string) {
   definir({ iaFinais: { ...ler().iaFinais, [provedor]: null } });
 }
 
-// ===== contas dos planos (só no app) =============================================================
+// ===== contas dos planos (no app, ou por ele) =============================================================
 
 function contas(mudar: Partial<ContasIa>) {
   definir({ iaContas: { ...ler().iaContas, ...mudar } });
@@ -109,7 +140,7 @@ function contas(mudar: Partial<ContasIa>) {
 
 async function lerContaChatGpt() {
   try {
-    contas({ chatgpt: JSON.parse(await invoke<string>('ia_chatgpt_estado')) });
+    contas({ chatgpt: await noGandr('ia_chatgpt_estado', 'GET', '/chatgpt') });
   } catch {
     contas({ chatgpt: null });
   }
@@ -127,29 +158,31 @@ const RESULTADOS_DA_ENTRADA: Record<string, string> = {
 
 /** Entra com a conta do ChatGPT pelo navegador do sistema. */
 export async function entrarChatGpt(outra = false) {
-  if (!NATIVO || ler().iaProva) return;
+  if (!temContas() || ler().iaProva) return;
   contas({ entrando: true, nota: '' });
   try {
-    const r = JSON.parse(await invoke<string>('ia_chatgpt_entrar', { outra }));
+    const r = await noGandr('ia_chatgpt_entrar', 'POST', '/chatgpt/entrar', { outra });
     const nota = r.erro ? r.erro.mensagem : r.resultado === 'ok' ? '' : (RESULTADOS_DA_ENTRADA[r.resultado] ?? RESULTADOS_DA_ENTRADA.erro);
     contas({ entrando: false, nota });
   } catch (e) {
-    contas({ entrando: false, nota: String(e) });
+    contas({ entrando: false, nota: dizer(e) });
   }
   await lerContaChatGpt();
 }
 
 export function cancelarEntrada() {
   if (NATIVO) void invoke('ia_chatgpt_cancelar').catch(() => {});
+  else void pedirAoGandr('POST', '/chatgpt/cancelar').catch(() => {});
 }
 
 export async function sairChatGpt() {
-  if (!NATIVO) return;
+  if (!temContas()) return;
   try {
-    await invoke('ia_chatgpt_sair');
+    if (NATIVO) await invoke('ia_chatgpt_sair');
+    else await noGandr('', 'POST', '/chatgpt/sair');
     contas({ nota: '' });
   } catch (e) {
-    contas({ nota: String(e) });
+    contas({ nota: dizer(e) });
   }
   definir({ iaModelos: { provedor: '', lista: [], sugerido: '', erro: '', buscando: false } });
   await lerContaChatGpt();
@@ -157,17 +190,18 @@ export async function sairChatGpt() {
 
 export function abrirUsoDoChatGpt() {
   if (NATIVO) void invoke('ia_chatgpt_uso').catch(() => {});
+  else window.open('https://chatgpt.com/settings/usage', '_blank', 'noopener');
 }
 
 /** Pergunta ao Claude Code deste computador como ele entrou. */
 export async function conferirClaudeCode() {
-  if (!NATIVO || ler().iaProva) return;
+  if (!temContas() || ler().iaProva) return;
   contas({ claude: null });
   try {
-    const r = JSON.parse(await invoke<string>('ia_claude_code_estado'));
+    const r = await noGandr('ia_claude_code_estado', 'GET', '/claude');
     contas({ claude: r.erro ? { instalado: false, pronto: false, nota: r.erro.mensagem } : r });
   } catch (e) {
-    contas({ claude: { instalado: false, pronto: false, nota: String(e) } });
+    contas({ claude: { instalado: false, pronto: false, nota: dizer(e) } });
   }
 }
 
@@ -239,6 +273,13 @@ function pedidoBase(tipo: string, extra: Record<string, unknown>) {
 async function pedir(pedido: Record<string, any>, sinal?: AbortSignal): Promise<string> {
   if (ler().iaProva) throw { erro: { codigo: 'modo_prova', mensagem: 'A IA fica desligada no modo prova.' } };
   if (ler().exercicio?.ia === 'nada') throw { erro: { codigo: 'exercicio_sem_ia', mensagem: 'O professor desligou a ajuda da IA neste exercício.' } };
+  if (!NATIVO && contaDePlano(ler())) {
+    try {
+      return (await noGandr('', 'POST', '/pedir', pedido, sinal)).texto as string;
+    } catch (e) {
+      throw sinal?.aborted ? CANCELADO : e;
+    }
+  }
   if (NATIVO) {
     // o app não interrompe o que já saiu: quem desiste só deixa de esperar
     const desistiu = new Promise<never>((_, nao) => sinal?.addEventListener('abort', () => nao(CANCELADO)));
@@ -460,6 +501,7 @@ export async function buscarModelos() {
   try {
     let r: { modelos?: string[]; sugerido?: string | null } & ErroIa;
     if (NATIVO) r = JSON.parse(await invoke<string>('ia_modelos', { provedor: p.id, endereco }));
+    else if (p.conta) r = await noGandr('', 'POST', '/modelos', { provedor: p.id });
     else {
       const req: Requisicao & ErroIa = await nucleo('iaModelosRequisicao', p.id, endereco);
       if (req.erro) throw req;

@@ -14,6 +14,7 @@ pub mod ia;
 pub mod iniciais;
 #[cfg(target_os = "linux")]
 mod links;
+pub mod navegador;
 pub mod painel;
 pub mod pastas;
 mod versao;
@@ -40,17 +41,25 @@ pub const PEDIR_ENTRADA: &str = "gandr-pedir-entrada";
 pub const SAIDA: &str = "gandr-saida";
 /// Evento que avisa a página de que o sistema mandou abrir arquivos.
 pub const ABRIR: &str = "gandr-abrir";
+/// Evento que mostra na janela o pedido de um editor aberto no navegador.
+pub const LIGAR: &str = "gandr-ligar-navegador";
+/// Evento que avisa a página de que uma conta de IA mudou por fora dela.
+pub const CONTAS: &str = "gandr-contas";
 
 /// Arquivos, pastas e links que o sistema mandou abrir e a página ainda não pegou.
 struct Pendentes(Mutex<Vec<Pedido>>);
 
-/// Guarda os pedidos, avisa a página e traz a janela para a frente.
-fn receber(app: &AppHandle, pedidos: Vec<Pedido>) {
+fn trazer_a_janela(app: &AppHandle) {
     if let Some(j) = app.get_webview_window("main") {
         let _ = j.unminimize();
         let _ = j.show();
         let _ = j.set_focus();
     }
+}
+
+/// Guarda os pedidos, avisa a página e traz a janela para a frente.
+fn receber(app: &AppHandle, pedidos: Vec<Pedido>) {
+    trazer_a_janela(app);
     if pedidos.is_empty() {
         return;
     }
@@ -432,6 +441,108 @@ fn abrir_relato(endereco: String) -> Result<(), String> {
     chatgpt::abrir_no_navegador(&endereco)
 }
 
+// ===== as contas para o editor no navegador ======================================================
+
+#[derive(Clone, Serialize)]
+struct PedidoDeLigar<'a> {
+    pergunta: &'a str,
+    codigo: &'a str,
+    origem: &'a str,
+}
+
+/// O app de verdade por trás do servidor do navegador.
+struct Janela(AppHandle);
+
+impl navegador::App for Janela {
+    fn em_prova(&self) -> bool {
+        self.0.state::<ia::Ia>().prova.ativa()
+    }
+    fn perguntar(&self, pergunta: &str, codigo: &str, origem: &str) {
+        trazer_a_janela(&self.0);
+        let _ = self.0.emit(
+            LIGAR,
+            PedidoDeLigar {
+                pergunta,
+                codigo,
+                origem,
+            },
+        );
+    }
+    fn desistir(&self, pergunta: &str) {
+        let _ = self.0.emit(
+            LIGAR,
+            PedidoDeLigar {
+                pergunta,
+                codigo: "",
+                origem: "",
+            },
+        );
+    }
+    fn chatgpt(&self) -> String {
+        let ia = self.0.state::<ia::Ia>();
+        ia.chatgpt.estado(ia.cofre.as_ref())
+    }
+    fn chatgpt_entrar(&self, outra: bool) -> String {
+        let ia = self.0.state::<ia::Ia>();
+        let r =
+            tauri::async_runtime::block_on(ia.chatgpt.entrar(&ia.prova, ia.cofre.as_ref(), outra));
+        // a tela do app mostra a mesma conta
+        let _ = self.0.emit(CONTAS, ());
+        r
+    }
+    fn chatgpt_cancelar(&self) {
+        self.0.state::<ia::Ia>().chatgpt.cancelar();
+    }
+    fn chatgpt_sair(&self) -> String {
+        let ia = self.0.state::<ia::Ia>();
+        let r = tauri::async_runtime::block_on(ia.chatgpt.sair(&ia.prova, ia.cofre.as_ref()));
+        let _ = self.0.emit(CONTAS, ());
+        match r {
+            Ok(()) => "{}".into(),
+            Err(e) => ia::erro("cofre", e).json().escrever(),
+        }
+    }
+    fn claude(&self) -> String {
+        let ia = self.0.state::<ia::Ia>();
+        tauri::async_runtime::block_on(claude_code::estado(&ia.prova))
+    }
+    fn modelos(&self, provedor: &str) -> String {
+        let ia = self.0.state::<ia::Ia>();
+        tauri::async_runtime::block_on(ia::modelos(
+            &ia.prova,
+            ia.cofre.as_ref(),
+            &ia.chatgpt,
+            provedor,
+            "",
+        ))
+    }
+    fn pedir(&self, pedido: &str) -> String {
+        let ia = self.0.state::<ia::Ia>();
+        tauri::async_runtime::block_on(ia::pedir(&ia.prova, ia.cofre.as_ref(), &ia.chatgpt, pedido))
+    }
+}
+
+/// A resposta da pessoa ao pedido de um editor no navegador.
+#[tauri::command]
+fn navegador_responder(
+    nav: State<'_, Arc<navegador::Navegador>>,
+    pergunta: String,
+    permitir: bool,
+) -> bool {
+    nav.responder(&pergunta, permitir)
+}
+
+/// Quantos navegadores podem usar as contas deste computador.
+#[tauri::command]
+fn navegador_quantos(nav: State<'_, Arc<navegador::Navegador>>) -> usize {
+    nav.quantos()
+}
+
+#[tauri::command]
+fn navegador_desligar(nav: State<'_, Arc<navegador::Navegador>>) {
+    nav.desligar_todos();
+}
+
 /// O app foi aberto no modo prova (`--prova` ou `GANDR_PROVA`).
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 fn em_prova() -> bool {
@@ -492,6 +603,21 @@ pub fn rodar() {
             if !cfg!(feature = "e2e") {
                 std::thread::spawn(links::registrar);
             }
+            let nav = Arc::new(navegador::Navegador::carregar(
+                app.path()
+                    .app_data_dir()
+                    .ok()
+                    .map(|d| d.join("navegadores.json")),
+            ));
+            app.manage(nav.clone());
+            // no modo prova o editor do navegador não tem com quem falar
+            if !cfg!(feature = "e2e") && !app.state::<ia::Ia>().prova.ativa() {
+                navegador::servir(
+                    &navegador::PORTAS,
+                    nav,
+                    Arc::new(Janela(app.handle().clone())),
+                );
+            }
             #[cfg(feature = "e2e")]
             e2e::preparar(app);
             Ok(())
@@ -520,6 +646,9 @@ pub fn rodar() {
             ia_chatgpt_sair,
             ia_chatgpt_uso,
             ia_claude_code_estado,
+            navegador_responder,
+            navegador_quantos,
+            navegador_desligar,
             versao_nova,
             versao_nova_abrir,
             abrir_relato,

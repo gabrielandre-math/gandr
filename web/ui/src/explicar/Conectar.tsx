@@ -1,10 +1,12 @@
 // Sem uma IA conectada: o que dá para fazer daqui, sem fechar a cena. No app,
-// a conta do plano; no navegador, o plano pelo app e, depois, a chave.
+// a conta do plano; no navegador, a mesma conta pelo Gandr aberto no computador e,
+// depois, a chave.
 import { useEffect, useMemo } from 'react';
 import { ler, useEstado } from '../estado';
 import { abrirPreferenciasDaIa, cancelarEntrada, conferirClaudeCode, entrarChatGpt } from '../ia';
 import * as c from '../controle';
 import { NATIVO } from '../nativo';
+import { usePonte } from '../ponte';
 import { marcaDoProvedor } from '../marcas/ia';
 import { PlanoNoApp } from '../componentes/PlanoNoApp';
 
@@ -76,5 +78,6 @@ function NoNavegador() {
 }
 
 export function Conectar() {
-  return <section className="explicar-conectar" aria-label="Conectar uma IA">{NATIVO ? <NoApp /> : <NoNavegador />}</section>;
+  const ligada = usePonte((s) => s.estado === 'ligada');
+  return <section className="explicar-conectar" aria-label="Conectar uma IA">{NATIVO || ligada ? <NoApp /> : <NoNavegador />}</section>;
 }

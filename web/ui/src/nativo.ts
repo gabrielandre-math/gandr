@@ -184,6 +184,14 @@ export type Inicial =
 export const arquivosIniciais = () => invoke<Inicial[]>('arquivos_iniciais');
 /** Avisa quando o sistema manda abrir mais arquivos com o app já aberto (macOS). */
 export const aoAbrirDoSistema = (f: () => void) => listen('gandr-abrir', () => f());
+/** Um editor aberto no navegador quer usar as contas daqui. Sem código, a pergunta deixou de valer. */
+export const aoPedirParaLigar = (f: (p: { pergunta: string; codigo: string; origem: string }) => void) =>
+  listen<{ pergunta: string; codigo: string; origem: string }>('gandr-ligar-navegador', (e) => f(e.payload));
+export const responderNavegador = (pergunta: string, permitir: boolean) => invoke<boolean>('navegador_responder', { pergunta, permitir });
+export const quantosNavegadores = () => invoke<number>('navegador_quantos');
+export const desligarNavegadores = () => invoke('navegador_desligar');
+/** O login do ChatGPT mudou por fora desta janela (pelo editor no navegador). */
+export const aoMudarContas = (f: () => void) => listen('gandr-contas', () => f());
 export const lerPasta = (raiz: string) => invoke<PastaAberta>('ler_pasta', { raiz });
 export const gravarPasta = (
   raiz: string,

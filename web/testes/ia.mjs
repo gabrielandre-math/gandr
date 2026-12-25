@@ -117,6 +117,7 @@ const pacote = await build({
       import * as ia from './ia';
       import { useEstado } from './estado';
       import { CaixaErro } from './paineis/comum';
+      import { usePonte } from './ponte';
       import { Exercicio } from './paineis/Exercicio';
       import { RespostaIa } from './paineis/RespostaIa';
       import { Rodape } from './componentes/Rodape';
@@ -135,6 +136,7 @@ const pacote = await build({
       };
       window.__ia = ia;
       window.__estado = useEstado;
+      window.__ponte = usePonte;
       window.__montar = (el, caixa) => {
         const r = createRoot(el);
         flushSync(() => r.render(h('div', null, h(CaixaErro, { caixa }), h(Exercicio), h(RespostaIa, { lugar: 'Problemas' }), h(RespostaIa, { lugar: 'Exercicio' }), h(Rodape))));
@@ -299,7 +301,7 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   confere(radios()[0].id === 'provedor-ollama' && radios()[0].getAttribute('aria-checked') === 'true', 'o Ollama vem antes das chaves e começa escolhido');
   confere(!d.getElementById('prefIaProvedor'), 'a lista de escolha antiga saiu');
   const plano = d.querySelector('.plano-app');
-  confere(/Plano do ChatGPT/.test(plano?.textContent) && /Plano do Claude/.test(plano.textContent) && d.getElementById('btPrefApp')?.textContent === 'Abrir no app', 'no navegador o plano aparece antes, com o botão Abrir no app', plano?.textContent);
+  confere(/Plano do ChatGPT/.test(plano?.textContent) && /Plano do Claude/.test(plano.textContent) && d.getElementById('btPrefAppConectar')?.textContent === 'Conectar', 'no navegador o plano aparece antes, com o botão Conectar', plano?.textContent);
   d.getElementById('provedor-anthropic').click();
   await espera(20);
   confere(est.getState().preferencias.iaProvedor === 'anthropic' && d.getElementById('provedor-anthropic').getAttribute('aria-checked') === 'true', 'clicar no cartão escolhe o provedor');
@@ -315,7 +317,7 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   confere(campoChave().type === 'password' && !d.getElementById('prefIaChaveFinal'), 'Esconder volta a cobrir a chave, sem guardar nada');
   confere(d.getElementById('provedor-compativel')?.textContent.includes('Outro endereço'), 'o compatível aparece como outro endereço');
 
-  // No app chegam as contas dos planos: vêm primeiro, com o estado de cada uma.
+  // No app, e no navegador ligado a ele, chegam as contas dos planos: vêm primeiro, com o estado de cada uma.
   const doApp = [
     { id: 'chatgpt', nome: 'ChatGPT', endereco: '', chave: false, onde_criar: '', descricao: 'pelo plano', local: false, conta: true },
     { id: 'claude-plano', nome: 'Claude Code', endereco: '', chave: false, onde_criar: '', descricao: 'pelo plano', local: false, conta: true },
@@ -325,6 +327,12 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
     iaContas: { chatgpt: { conectado: true, email: 'gab@gandr.dev', plano: true }, claude: { instalado: true, pronto: false, nota: 'Falta entrar no Claude Code.' }, entrando: false, nota: '' },
   });
   await espera(20);
+  confere(!d.getElementById('tituloPlanos'), 'sem a ligação com o app, a conta não vira opção no navegador');
+  w.__ponte.setState({ estado: 'ligada' });
+  await espera(20);
+  est.setState({ iaContas: { ...est.getState().iaContas, claude: { instalado: true, pronto: false, nota: 'Falta entrar no Claude Code.' } } });
+  await espera(20);
+  confere(!d.querySelector('.plano-app') && !!d.getElementById('btIaDesligarNavegador'), 'com a ligação, o convite sai e aparece Desconectar');
   confere(!!d.getElementById('tituloPlanos') && radios()[0].id === 'provedor-chatgpt' && radios()[1].id === 'provedor-claude-plano', 'no app o plano vem primeiro', radios().map((b) => b.id));
   const cg = d.getElementById('provedor-chatgpt').textContent;
   confere(/Plano do ChatGPT/.test(cg) && /Entrou como gab@gandr\.dev/.test(cg) && /conectado/.test(cg), 'o cartão do ChatGPT diz com que conta entrou', cg);
