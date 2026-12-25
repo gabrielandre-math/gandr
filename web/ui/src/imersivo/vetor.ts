@@ -74,7 +74,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
       h: H,
       letra: tam / 30,
       // nomes compridos: quebrar em duas linhas custa menos do que encolher a letra
-      perde: (fina ? 0.03 : 0) + (linhas < 2 ? 0 : naLinha < 2 ? 0.2 : pequeno ? (w > 110 ? 0.16 : 0.5) + 0.08 * linhas : 0.04 * linhas),
+      perde: (fina ? 0.03 : 0) + (linhas < 2 ? 0 : naLinha < 2 ? 0.2 : pequeno ? (w > 110 ? 0.28 : 0.5) + 0.08 * linhas : 0.04 * linhas),
       nomes: escritos,
       por(m, x, y) {
         const esq = x - W / 2 + margem + fa;

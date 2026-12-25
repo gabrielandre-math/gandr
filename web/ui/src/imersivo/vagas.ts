@@ -75,10 +75,20 @@ export interface Plano {
   /** O que não cabe grande neste pedaço. */
   fora: Set<string>;
 }
-export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean): Plano {
-  const papeis = [...vs.keys()];
-  const formas = papeis.map((x) => [...vs.get(x)!.formas.values()].filter((f) => vs.get(x)!.maior.formas.has(f.id)).filter((f, i, fs) => !i || f.k < 1 || !fs.slice(0, i).some((g) => g.w <= f.w && g.h <= f.h && g.letra * g.k >= f.letra * f.k && g.perde <= f.perde)));
-  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x), fixa: x === 'recolhidas' })), vista, folgas, crescer ? 'melhor' : 'dada', crescer);
+/** O que o resto do programa já escolheu, para manter aqui quando dá: a forma de cada estrutura, e se as altas vêm primeiro. */
+export interface Fixas {
+  formas: Map<string, string>;
+  altas: boolean;
+}
+export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
+  // sempre na mesma ordem: a estrutura que segue na cena de um pedaço para o outro não troca de lado
+  const papeis = [...vs.keys()].sort((a, b) => lugarDe(a) - lugarDe(b));
+  const daVaga = papeis.map((x) => [...vs.get(x)!.formas.values()].filter((f) => vs.get(x)!.maior.formas.has(f.id)).filter((f, i, fs) => !i || f.k < 1 || !fs.slice(0, i).some((g) => g.w <= f.w && g.h <= f.h && g.letra * g.k >= f.letra * f.k && g.perde <= f.perde)));
+  const formas = papeis.map((x, i) => {
+    const mesma = daVaga[i].filter((f) => f.id === fixas?.formas.get(x));
+    return mesma.length ? mesma : daVaga[i];
+  });
+  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x), fixa: x === 'recolhidas' })), vista, folgas, !crescer ? 'dada' : !fixas ? 'melhor' : fixas.altas ? 'altas' : 'na ordem', crescer);
   return { vs, planta, fora: new Set(), lugares: new Map(planta.lugares.map((l) => { const f = formas[l.i][l.forma]; return [papeis[l.i], { ...l, id: f.id, w: f.w, h: f.h }]; })) };
 }
 

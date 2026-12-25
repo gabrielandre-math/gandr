@@ -372,6 +372,35 @@ function soNaArvore(passos: Passo[]) {
   }
 }
 
+/**
+ * Um dicionário que ora se lê como grafo, ora não (enquanto o programa tira e
+ * põe chaves) trocaria de desenho a toda hora: ele fica dicionário do começo ao fim.
+ */
+function umaLeituraSo(passos: Passo[]) {
+  const vistos = new Map<number, { forma: string; vezes: number }>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (!p.montao[String(d.id)]?.entradas) continue;
+      const v = vistos.get(d.id) ?? vistos.set(d.id, { forma: d.forma, vezes: 0 }).get(d.id)!;
+      if (v.forma !== d.forma) [v.forma, v.vezes] = [d.forma, v.vezes + 1];
+    }
+  const variam = new Set([...vistos].filter(([, v]) => v.vezes > 1).map(([id]) => id));
+  if (!variam.size) return;
+  for (const p of passos) {
+    const viram = p.desenhos.filter((d) => variam.has(d.id) && d.forma === 'grafo');
+    if (!viram.length) continue;
+    const semMarcas = () => ({ grade: [], marcas: { lidas: [], escritas: [], passadas: [], linhas: [] }, apontados: [] });
+    const deDentro = new Set(viram.flatMap((d) => p.montao[String(d.id)].entradas!.flatMap(([, v]) => (ehRef(v) ? [v.ref] : []))));
+    p.cobertas = p.cobertas?.filter((id) => !deDentro.has(id));
+    p.desenhos = p.desenhos.map((d) => (viram.includes(d) ? ({ ...semMarcas(), id: d.id, forma: 'dicionário', nomes: d.nomes, espera: d.espera, deFora: d.deFora } as unknown as Desenho) : d));
+    // o valor que uma variável de agora segura também aparece, como nos outros passos
+    for (const v of p.quadros[p.quadros.length - 1]?.variaveis ?? p.globais) {
+      const c = ehRef(v.valor) && deDentro.has(v.valor.ref) ? p.montao[String(v.valor.ref)] : undefined;
+      if (c && !p.desenhos.some((d) => d.id === v.valor.ref)) p.desenhos.push({ ...semMarcas(), id: v.valor.ref, forma: c.tipo, nomes: [v.nome] } as unknown as Desenho);
+    }
+  }
+}
+
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
@@ -559,6 +588,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       const todos = depois ? [...passos, depois] : passos;
       if (depois) depois.contas = resto;
       const restos = new Set<string>();
+      umaLeituraSo(todos);
       prepararCasas(todos);
       nomesDeFora(todos);
       escolherFormas(todos, doAluno);
