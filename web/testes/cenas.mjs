@@ -2677,6 +2677,27 @@ para cada (dia, aulas) em semana { para cada a em aulas { escreva(dia, a.sala, a
   confere(chaves.join() === 'seg,ter' && casas.length === 3 && casas.some(([k, t]) => k === '0:1' && t.includes('A4') && t.includes('14')), `semana (${onde}): uma fileira por dia, com sala e hora`, [chaves, casas]);
 }
 
+// um nó que guarda várias chaves atende por elas: a frase diz as chaves, e não o nome da classe
+for (const { onde, cenas } of await cenasDe(`classe Gaveta {
+    chaves: inteiro[];
+    seguinte: Gaveta?;
+    construtor(chaves: inteiro[]) { isto.chaves = chaves; isto.seguinte = nulo; }
+}
+var a = novo Gaveta([5, 10]);
+var b = novo Gaveta([20, 25, 30]);
+a.seguinte = b;
+var g: Gaveta? = a;
+var soma = 0;
+enquanto g != nulo {
+    para cada x em g!.chaves { soma += x; }
+    g = g!.seguinte;
+}
+escreva(soma);
+`)) {
+  const andou = cenas.filter((c) => c.ev.frase && /seguinte/.test(JSON.stringify(c.ev.frase)));
+  confere(andou.some((c) => /20, 25, 30/.test(JSON.stringify(c.ev.frase))), `gavetas (${onde}): a frase chama o nó pelas chaves`, andou.map((c) => c.ev.frase));
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
