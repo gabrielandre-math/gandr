@@ -1,7 +1,7 @@
 // A cena num instante: função pura do acontecimento e de quanto dele já passou.
 // O mesmo instante dá sempre os mesmos traços, então voltar é só correr o
 // tempo para trás, e um quadro pode ser conferido fora do navegador.
-import { cortar, VAO, type Acontecimento, type Operando, type Origem } from './acontecimentos';
+import { cortar, soONome, VAO, type Acontecimento, type Operando, type Origem } from './acontecimentos';
 import type { Linha } from './contas';
 import { letrasDaCena } from './letras';
 import { variavel } from './rastro';
@@ -1080,7 +1080,7 @@ function trilhaDeChamadas(ev: Acontecimento, v: number, o: Opcoes, saida: Traco[
   const tam = tela.w < 700 ? 14 : 17;
   const cw = tam * 0.6;
   const dispor = (as: Acontecimento['de']['andares']) => {
-    const ts = as.slice(1).map((a) => cortarChamada(a.titulo, 30));
+    const ts = as.slice(1).map((a) => cortarChamada(a.titulo, tela.w < 700 ? 30 : 46));
     const larg = tela.w - 40;
     const escondidas = (n: number) => `mais ${n} ${n === 1 ? 'chamada' : 'chamadas'}`;
     // o lugar de dizer quantas ficaram de fora
@@ -1149,8 +1149,7 @@ export function cortarChamada(titulo: string, n: number): string {
   const m = /^(.*?)\((.*)\)$/.exec(titulo);
   if (titulo.length <= n || !m) return cortar(titulo, n);
   // `Galho "Vila Isabel".altura()`: o nome do objeto e o do método dizem mais do que a classe
-  const semClasse = /^\p{Lu}[\p{L}\d_]* (?=["\d-])/u.exec(titulo)?.[0].length ?? 0;
-  if (semClasse) return cortarChamada(titulo.slice(semClasse), n);
+  if (soONome(titulo) !== titulo) return cortarChamada(soONome(titulo), n);
   // vírgula dentro de aspas ou de outro valor não separa argumentos
   const args = m[2].match(/(?:"[^"]*"?|`[^`]*`?|\([^()]*\)|\[[^\]]*\]|[^,])+/g)?.map((x) => x.trim()) ?? [];
   const junto = () => `${m[1]}(${args.join(', ')})`;
@@ -1165,7 +1164,8 @@ export function cortarChamada(titulo: string, n: number): string {
       args[quem[1]] = `${x.slice(0, Math.max(fica, x.length - sobra - 1))}…`;
       if (args[quem[1]].length >= quem[0]) break;
     }
-  return cortar(junto(), n);
+  // um número pela metade diria outro valor: sem lugar para eles, fica só o nome
+  return junto().length > n && m[1].length + 3 <= n ? `${m[1]}(…)` : cortar(junto(), n);
 }
 
 /** O espaço da cena, entre a barra de cima e a legenda. */
