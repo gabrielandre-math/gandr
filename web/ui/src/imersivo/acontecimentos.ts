@@ -149,7 +149,7 @@ function semOMeio(s: string, n: number): string | null {
   // numa tupla cada lugar tem um significado: quem perde letras são os textos compridos, e os números ficam
   if (fecha === ')') {
     const curto = (x: string, k: number) => (x.length > k ? `${x.slice(0, k - 2)}…"` : x);
-    for (let k = Math.max(...itens.map((x) => x.length)) - 1; k > 5; k--) {
+    for (let k = Math.max(...itens.map((x) => x.length)) - 1; k > 3; k--) {
       const t = `(${itens.map((x) => (/^"[^"]*"$/.test(x) ? curto(x, k) : x)).join(', ')})`;
       if (t.length <= n) return t;
     }
