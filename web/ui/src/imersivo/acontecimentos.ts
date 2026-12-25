@@ -3,6 +3,7 @@
 // um acontecimento por volta. Só entra o que foi lido, escrito ou calculado:
 // quando três atribuições formam uma troca, é porque os valores gravados
 // mostram isso, e não por causa do nome do programa.
+import { anotarRecursao } from './recursao';
 import { fraseDaCena } from '../paineis/frasesDaCena';
 import { mudancasDaMemoria } from '../paineis/frasesDaMemoria';
 import { mudancasDaCena } from '../paineis/mudancasDaCena';
@@ -980,6 +981,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   }
   if (placa[1] > 1) for (const e of saida) [e.de.placa, e.para.placa] = [placa, placa];
   if (!saida.length) por(u, 'guarda', em(u), 1200, [ps[u].explicacao ? `${maiuscula(ps[u].explicacao)}.` : 'O programa está aqui.', '']);
+  // com o trecho inteiro na mão, as chamadas de uma recursão que se divide
+  if (r.comeca && r.acaba) anotarRecursao(ps, saida);
   return saida;
 }
 

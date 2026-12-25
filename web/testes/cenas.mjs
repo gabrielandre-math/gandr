@@ -1008,6 +1008,27 @@ escreva(tamanho(frase));
   }
 }
 
+// a recursão que se divide mostra o desenho de todas as chamadas, com o que cada uma devolveu
+{
+  const [{ cenas, onde }] = await cenasDe(`funcao escadas(degraus: inteiro): inteiro {
+    se degraus <= 1 { retorna 1; }
+    retorna escadas(degraus - 1) + escadas(degraus - 2);
+}
+escreva(escadas(4));
+`);
+  const nos = (c) => [...c.atores].filter(([k]) => k.startsWith('chamada:'));
+  const valores = (c) => [...c.atores].filter(([k]) => k.startsWith('devolveu:')).sort((a, b) => a[0].split(':')[1] - b[0].split(':')[1]).map(([, a]) => a.texto);
+  confere(nos(cenas.at(-1)).length === 9 && valores(cenas.at(-1)).join() === '5,3,2,1,1,1,2,1,1', `chamadas (${onde}): as nove, cada uma com o valor dela`, [nos(cenas.at(-1)).length, valores(cenas.at(-1))]);
+  confere(cenas.slice(1, -3).every((c) => nos(c).filter(([, a]) => a.uso > 0).length === 1), `chamadas (${onde}): só a de agora fica acesa`);
+  const onde1 = new Map(cenas.flatMap(nos).map(([k, a]) => [k, a.texto]));
+  confere([...onde1.values()].join() === '4,3,2,1,0,1,2,1,0', `chamadas (${onde}): na ordem em que foram feitas`, [...onde1.values()]);
+}
+{
+  for (const { onde, cenas } of await cenasDe(`funcao conta(n: inteiro): inteiro { se n == 0 { retorna 0; } retorna 1 + conta(n - 1); }
+escreva(conta(4));
+`)) confere(!cenas.some((c) => [...c.atores.keys()].some((k) => k.startsWith('chamada:'))), `chamadas (${onde}): uma fila de chamadas já se lê nos andares`);
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
