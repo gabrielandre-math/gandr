@@ -72,7 +72,9 @@ function arredondar(t: string): string {
   return /e/.test(r) ? r : r.replace(/0+$/, '').replace(/\.$/, '.0');
 }
 const LONGO = /-?\d+\.\d{5,}(?:e-?\d+)?/g;
-const curtos = (t: string) => (/["`]/.test(t) ? t : t.replace(LONGO, arredondar));
+/** `"[\"corda\"]"`: a barra é só do jeito de escrever o texto no programa, e não faz parte dele. */
+const semBarras = (t: string) => (t.includes('\\"') ? t.replaceAll('\\"', '"') : t);
+const curtos = (t: string) => (/["`]/.test(t) ? semBarras(t) : t.replace(LONGO, arredondar));
 
 /**
  * `0.6 + 0.6 - 1.2` dá `-2.2e-16` no computador: perto do que entrou na conta,
@@ -110,6 +112,7 @@ function arredondarReais(p: Passo, feitas: Set<object>, restos: Set<string>, ant
     }
   }
   const um = (v: Valor | undefined) => {
+    if (v?.tipo === 'texto') v.texto = semBarras(v.texto!);
     if (v?.tipo === 'real' && v.exato === undefined && v.texto!.length > 6) {
       const curto = restos.has(v.texto!) ? '0.0' : v.texto!.replace(LONGO, arredondar);
       if (curto !== v.texto) [v.exato, v.texto] = [v.texto, curto];
@@ -125,6 +128,27 @@ function arredondarReais(p: Passo, feitas: Set<object>, restos: Set<string>, ant
     if (c.campos) Object.values(c.campos).forEach(um);
   }
   for (const d of p.desenhos) for (const x of [d, d.rede]) for (const q of x?.cena?.pecas ?? []) if (q.texto) q.texto = curtos(q.texto);
+}
+
+/** O heap se desenha em árvore e em vetor: vazio, um aviso só basta. */
+function umAvisoDeVazio(passos: Passo[]) {
+  for (const p of passos) for (const d of p.desenhos) if (d.cena?.pecas.some((q) => q.chave === 'vazio~1')) d.cena.pecas = d.cena.pecas.filter((q) => !/^vazio~\d+$/.test(q.chave ?? ''));
+}
+
+/** O último de uma corrente de classes diferentes pode não ter o campo que liga: ele não ganha a casa da seta nem o nulo. */
+function semSetaDeQuemNaoLiga(passos: Passo[]) {
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (!/^lista/.test(d.forma) || !d.cena?.pecas.some((q) => q.chave === 'nulo-depois')) continue;
+      const nos = new Set(d.cena.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [q.chave!.slice(1)] : [])));
+      const naoLigam = [...nos].filter((id) => {
+        const cs = Object.values(p.montao[id]?.campos ?? { falta: { tipo: 'nulo' } as Valor });
+        return !cs.some((v) => (ehRef(v) ? nos.has(String(v.ref)) : v.tipo === 'nulo'));
+      });
+      if (!naoLigam.length) continue;
+      const fora = new Set(naoLigam.map((id) => `o${id}.p`));
+      d.cena.pecas = d.cena.pecas.filter((q) => !fora.has(q.chave ?? '') && !/^nulo-depois/.test(q.chave ?? ''));
+    }
 }
 
 /** Uma função sem nome aparece pelo que faz: `x => x + n (n = 3)`. */
@@ -583,6 +607,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       porCima(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
+      umAvisoDeVazio(todos);
+      semSetaDeQuemNaoLiga(todos);
       semSobras(todos);
       abrirConstrutores(todos, linhas);
       dentroDasProntas(todos, linhas);
