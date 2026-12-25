@@ -15,6 +15,7 @@ import { arrumarObjetos, atravessa, blocoDeObjetos, curva, type Objetos, reunirO
 import { acharGuardados } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
+import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
 import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, pilhaDe } from './recursao';
 import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
@@ -240,6 +241,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const b = blocoDaReta(reta, p, estreita);
       ms.push({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.8 });
     }
+    const naReta = p.regua && blocoDaRegua(p.regua, estreita);
+    if (naReta) ms.push({ formas: [naReta, ...[0.8, 0.64].map((k) => ({ ...emEscala(naReta, k), k }))], peso: 0.75 });
     for (const x of letras) if (!comTabela.has(x.nome)) ms.push({ formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
     return ms;
   };
