@@ -173,10 +173,10 @@ export function comPares(d: Desenho, p: Passo, estreita: boolean): Desenho {
   let r = prontos.get(d);
   if (r) return r;
   r = d;
-  const inteiros = paresInteiros(d, p, estreita ? 23 : 28);
+  const inteiros = paresInteiros(d, p, estreita ? 23 : 32);
   if (inteiros?.size) {
     const pecas = d.cena.pecas.map((q) => (inteiros.has(q.chave ?? '') ? { ...q, texto: inteiros.get(q.chave!) } : q));
-    const k = Math.min(estreita ? 1.55 : 1.9, Math.max(1, ...pecas.map((q, i) => (q !== d.cena!.pecas[i] && q.largura ? (q.texto!.length * 0.6 * 21) / (q.largura * CRESCE * 0.86) : 1))));
+    const k = Math.min(estreita ? 1.55 : 2.15, Math.max(1, ...pecas.map((q, i) => (q !== d.cena!.pecas[i] && q.largura ? (q.texto!.length * 0.6 * 21) / (q.largura * CRESCE * 0.86) : 1))));
     const mais = <T,>(x: T) => (typeof x === 'number' ? x * k : x);
     r = { ...d, cena: { ...d.cena, largura: d.cena.largura * k, pecas: k === 1 ? pecas : pecas.map((q) => ({ ...q, x: mais(q.x), cx: mais(q.cx), pontos: q.pontos?.map(([x, y]) => [x * k, y] as [number, number]), ...(q.tipo === 'caixa' ? { largura: mais(q.largura) } : {}) })) } };
   }
