@@ -1,0 +1,52 @@
+// duas estruturas juntas: fila de espera por livro e pilha para desfazer
+classe Livro {
+    titulo: texto;
+    com: texto = "";
+    espera: texto[] = [];
+    construtor(titulo: texto) { isto.titulo = titulo; }
+}
+
+classe Balcao {
+    privado acervo: dicionario<texto, Livro> = {};
+    privado desfazer: (texto, texto)[] = [];
+
+    cadastra(titulo: texto) { isto.acervo[titulo] = novo Livro(titulo); }
+
+    pede(quem: texto, titulo: texto) {
+        var l = isto.acervo[titulo];
+        se l.com == "" {
+            l.com = quem;
+            isto.desfazer.empilhar((quem, titulo));
+            escreva(quem, "levou", titulo);
+        } senao {
+            l.espera.adicionar(quem);
+            escreva(quem, "espera", titulo, "na posicao", tamanho(l.espera));
+        }
+    }
+
+    devolve(titulo: texto) {
+        var l = isto.acervo[titulo];
+        l.com = "";
+        se nao l.espera.vazio() { isto.pede(l.espera.removerPrimeiro(), titulo); }
+    }
+
+    desfaz() {
+        se isto.desfazer.vazio() { escreva("nada a desfazer"); retorna; }
+        var (quem, titulo) = isto.desfazer.removerUltimo();
+        escreva("desfeito:", quem, titulo);
+        isto.devolve(titulo);
+    }
+}
+
+var b = novo Balcao();
+b.cadastra("Vidas Secas");
+b.cadastra("Iracema");
+b.pede("Rita", "Vidas Secas");
+b.pede("Saulo", "Vidas Secas");
+b.pede("Teca", "Iracema");
+b.pede("Uira", "Vidas Secas");
+b.desfaz();
+b.desfaz();
+b.desfaz();
+b.desfaz();
+b.desfaz();

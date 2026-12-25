@@ -1,0 +1,52 @@
+classe Equipe {
+    publico nome: texto;
+    publico forca: inteiro;
+    construtor(nome: texto, forca: inteiro) {
+        isto.nome = nome;
+        isto.forca = forca;
+    }
+}
+
+// uma partida e um no da arvore: os dois lados vem de outras partidas
+classe Partida {
+    privado casa: Partida? = nulo;
+    privado fora: Partida? = nulo;
+    privado vencedor: Equipe? = nulo;
+
+    construtor(equipes: Equipe[], inicio: inteiro, fim: inteiro) {
+        se inicio == fim {
+            isto.vencedor = equipes[inicio];
+        } senao {
+            var meio = (inicio + fim) / 2;
+            isto.casa = novo Partida(equipes, inicio, meio);
+            isto.fora = novo Partida(equipes, meio + 1, fim);
+        }
+    }
+
+    publico jogar(fase: inteiro): Equipe {
+        se isto.vencedor == nulo {
+            var a = isto.casa!.jogar(fase + 1);
+            var b = isto.fora!.jogar(fase + 1);
+            isto.vencedor = se a.forca >= b.forca { a } senao { b };
+            escreva("  ".repetir(fase) + "${a.nome} x ${b.nome} -> ${isto.vencedor!.nome}");
+        }
+        retorna isto.vencedor!;
+    }
+}
+
+classe Torneio {
+    privado final_: Partida;
+    construtor(equipes: Equipe[]) {
+        isto.final_ = novo Partida(equipes, 0, equipes.tamanho() - 1);
+    }
+    publico realizar() {
+        escreva("campeao:", isto.final_.jogar(0).nome);
+    }
+}
+
+novo Torneio([
+    novo Equipe("Bangu", 61), novo Equipe("Olaria", 58),
+    novo Equipe("Madureira", 73), novo Equipe("Portuguesa", 70),
+    novo Equipe("Bonsucesso", 64), novo Equipe("Campo Grande", 66),
+    novo Equipe("Sao Cristovao", 80)
+]).realizar();

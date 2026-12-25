@@ -1,0 +1,19 @@
+// jogo da guerra: cada um vira a carta de cima, a maior leva as duas
+var montes = [[11, 2, 4, 7], [7, 4, 12, 9]];
+var mesa: inteiro[] = [];
+var rodada = 0;
+
+enquanto nao montes[0].vazio() e nao montes[1].vazio() {
+    rodada += 1;
+    var a = montes[0].removerPrimeiro();
+    var b = montes[1].removerPrimeiro();
+    mesa.adicionar(maximo(a, b), minimo(a, b));
+    se a == b {
+        escreva("rodada ${rodada}: ${a} x ${b} empatou, mesa com ${tamanho(mesa)}");
+        continua;
+    }
+    var ganhou = se a > b { 0 } senao { 1 };
+    enquanto nao mesa.vazio() { montes[ganhou].adicionar(mesa.removerPrimeiro()); }
+    escreva("rodada ${rodada}: ${a} x ${b} vai para ${"AB"[ganhou]}   A=${montes[0]} B=${montes[1]}");
+}
+escreva(se montes[1].vazio() { "A venceu" } senao { "B venceu" });

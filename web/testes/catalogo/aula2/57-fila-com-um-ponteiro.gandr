@@ -1,0 +1,40 @@
+// questao 2: fila guardando so UM ponteiro (o ultimo, que aponta para o primeiro)
+classe Elo {
+    dado: inteiro;
+    prox: Elo? = nulo;
+    construtor(dado: inteiro) { isto.dado = dado; }
+}
+
+classe Fila {
+    privado ult: Elo? = nulo;
+
+    entra(x: inteiro) {
+        var z = novo Elo(x);
+        z.prox = isto.ult?.prox ?? z;
+        se var u = isto.ult { u.prox = z; }
+        isto.ult = z;
+    }
+
+    sai(): inteiro {
+        se isto.ult == nulo { falhar "fila vazia"; }
+        var prim = isto.ult!.prox!;
+        se mesmo(prim, isto.ult!) { isto.ult = nulo; } senao { isto.ult!.prox = prim.prox; }
+        retorna prim.dado;
+    }
+
+    // leva o primeiro para o fim mexendo em um ponteiro so
+    gira() { isto.ult = isto.ult?.prox; }
+}
+
+var f = novo Fila();
+f.entra(3);
+f.entra(5);
+f.entra(8);
+f.gira();
+escreva(f.sai(), f.sai());
+f.entra(13);
+tente {
+    enquanto verdadeiro { escreva(f.sai()); }
+} pegue (erro) {
+    escreva("parou:", erro.mensagem);
+}

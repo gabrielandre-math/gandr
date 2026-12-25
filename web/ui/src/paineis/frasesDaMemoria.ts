@@ -32,17 +32,33 @@ const simples = (v: Valor) => !ehRef(v) && v.tipo !== 'nulo';
 /** Os campos que costumam dizer quem o objeto é, antes dos outros. */
 const DE_NOME = /^(nome|rotulo|titulo|valor|dado|info|chave|item|letra|id|cidade|numero)$/i;
 
+/** O que um nó sem texto nem número próprio guarda: `[20, 50]`, a primeira lista dele, se ela só tem valores soltos. */
+export function valoresDoNo(id: number, m: Montao): string | undefined {
+  const campos = Object.values((m[String(id)]?.campos ?? {}) as Record<string, Valor>);
+  if (campos.some((v) => simples(v) && v.tipo !== 'lógico')) return undefined;
+  const dela = campos.find((v) => ehRef(v) && m[String(v.ref)]?.itens);
+  return dela && ehRef(dela) && m[String(dela.ref)]!.itens!.every((x: Valor) => !ehRef(x)) ? resumo(dela, m) : undefined;
+}
 /** Como um objeto se chama na frase: o que o desenho escreve nele, ou o texto ou número que ele guarda. */
 export function quemE(id: number, m: Montao, noDesenho: Map<number, string>): string {
   const escrito = noDesenho.get(id);
-  if (escrito) return aVista(escrito);
+  // o par `5: "corte"` que o desenho escreve no nó: quem diz qual ele é é o texto
+  if (escrito) return aVista(/^[^"]+: ("[^"]+")$/.exec(escrito)?.[1] ?? escrito);
   const o = m[String(id)];
   if (!o?.campos) return o ? resumo({ ref: id } as Valor, m) : '';
   const cs = Object.entries(o.campos as Record<string, Valor>).filter(([, v]) => simples(v) && v.tipo !== 'lógico');
   const c = cs.find(([n]) => DE_NOME.test(n)) ?? cs.find(([, v]) => v.tipo === 'texto') ?? cs[0];
   // um objeto que liga dois outros se chama pelo que alcança: `Ligacao para trem, peso 4`
-  const alcanca = Object.values(o.campos as Record<string, Valor>).find((v) => ehRef(v) && noDesenho.has(v.ref));
+  // (um nó que liga outros nós não: ele é um deles, e se chama pelo valor que guarda)
+  const alcanca = Object.values(o.campos as Record<string, Valor>).find((v) => ehRef(v) && noDesenho.has(v.ref) && m[String(v.ref)]?.classe !== o.classe);
   if (alcanca && ehRef(alcanca)) return [`${o.classe} para ${aVista(noDesenho.get(alcanca.ref)!)}`, ...cs.slice(0, 1).map(([n, v]) => `${n} ${semAspas(v.texto ?? '')}`)].join(', ');
+  // sem texto, o outro número que ele guarda diz qual é: `Corda com peso 8`
+  if (c && c[1].texto === '""') {
+    const outro = cs.find(([, v]) => /^(inteiro|real)$/.test(v.tipo ?? '') && Number(v.texto) !== 0);
+    return outro ? `${o.classe} com ${outro[0]} ${outro[1].texto}` : `${o.classe} sem ${c[0]}`;
+  }
+  const guarda = c ? undefined : valoresDoNo(id, m);
+  if (guarda) return `${o.classe} ${guarda === '[]' ? 'vazio' : guarda}`;
   return c ? semAspas(c[1].texto ?? '') : (o.classe ?? 'objeto');
 }
 
@@ -64,6 +80,9 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
   const numero = (t: string) => /^-?[\d.,]+$/.test(t);
   const para = (v: Valor, m: Montao) => {
     const t = valor(v, m);
+    const o = ehRef(v) ? m[String(v.ref)] : undefined;
+    // um objeto de nome próprio vem com a classe, como nas outras frases: `Pedido "corte"`
+    if (o?.classe && Object.values(o.campos as Record<string, Valor>).some((x) => x.tipo === 'texto' && x.texto === `"${t}"`)) return `${o.classe.split('.').pop()} "${t}"`;
     return t === (m[String((v as any).ref)]?.classe ?? '\0') ? `outro ${t}` : numero(t) ? `o ${t}` : t;
   };
 

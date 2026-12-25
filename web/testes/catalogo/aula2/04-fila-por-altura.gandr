@@ -1,0 +1,28 @@
+// colocar os alunos em ordem de altura para a foto
+// eu comparo cada um com todos os que estao depois dele
+var nomes = ["Bia", "Caio", "Duda", "Enzo", "Fabi", "Gil"];
+var alturas = [165, 180, 158, 172, 150, 169];
+var ajuda1 = 0;
+var ajuda2 = "";
+var trocas = 0;
+
+para i de 0 ate 4 {
+    para j de i + 1 ate 5 {
+        se alturas[j] < alturas[i] {
+            ajuda1 = alturas[i];
+            alturas[i] = alturas[j];
+            alturas[j] = ajuda1;
+
+            ajuda2 = nomes[i];
+            nomes[i] = nomes[j];
+            nomes[j] = ajuda2;
+
+            trocas = trocas + 1;
+        }
+    }
+}
+
+para i de 0 ate 5 {
+    escreva(nomes[i], alturas[i]);
+}
+escreva("trocas feitas:", trocas);

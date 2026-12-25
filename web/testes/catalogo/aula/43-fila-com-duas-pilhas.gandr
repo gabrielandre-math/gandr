@@ -1,0 +1,26 @@
+classe FilaPelaPilha {
+    privado entrada: inteiro[] = [];
+    privado saida: inteiro[] = [];
+    viradas: inteiro = 0;
+
+    entra(x: inteiro) { isto.entrada.empilhar(x); }
+
+    sai(): inteiro {
+        se isto.saida.vazio() {
+            isto.viradas += 1;
+            enquanto nao isto.entrada.vazio() {
+                isto.saida.empilhar(isto.entrada.removerUltimo());
+            }
+        }
+        retorna isto.saida.removerUltimo();
+    }
+}
+
+var pedidos = novo FilaPelaPilha();
+pedidos.entra(501);
+pedidos.entra(502);
+pedidos.entra(503);
+escreva(pedidos.sai());
+pedidos.entra(504);
+escreva(pedidos.sai(), pedidos.sai(), pedidos.sai());
+escreva("viradas:", pedidos.viradas);

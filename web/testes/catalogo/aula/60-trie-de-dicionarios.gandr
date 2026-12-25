@@ -1,0 +1,35 @@
+classe Letra {
+    filhas: dicionario<caractere, Letra> = {};
+    fim: logico = falso;
+}
+
+var comeco = novo Letra();
+funcao ensina(palavra: texto) {
+    var l = comeco;
+    para cada c em palavra {
+        se nao l.filhas.contem(c) { l.filhas[c] = novo Letra(); }
+        l = l.filhas[c];
+    }
+    l.fim = verdadeiro;
+}
+
+funcao completa(l: Letra, ate_aqui: texto, achadas: texto[]) {
+    se l.fim { achadas.adicionar(ate_aqui); }
+    para cada (c, filha) em l.filhas { completa(filha, ate_aqui + texto(c), achadas); }
+}
+
+funcao sugere(prefixo: texto): texto[] {
+    var l = comeco;
+    para cada c em prefixo {
+        se nao l.filhas.contem(c) { retorna []; }
+        l = l.filhas[c];
+    }
+    var achadas: texto[] = [];
+    completa(l, prefixo, achadas);
+    retorna achadas;
+}
+
+para cada p em ["cafe", "cafeteira", "casa", "cama", "bolo"] { ensina(p); }
+escreva(sugere("caf"));
+escreva(sugere("ca"));
+escreva(sugere("x"));

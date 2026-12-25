@@ -1,0 +1,26 @@
+// questao 5: cifra da cerca (3 trilhos) sem montar a matriz.
+// cada posicao recebe o numero do trilho e a leitura e feita trilho por trilho
+funcao posicoes(n: inteiro, trilhos: inteiro): inteiro[] {
+    var volta = 2 * trilhos - 2;
+    var ordem: inteiro[] = [];
+    para t em 0..trilhos {
+        para i em 0..n {
+            se i % volta == t ou i % volta == volta - t { ordem.adicionar(i); }
+        }
+    }
+    retorna ordem;
+}
+
+funcao cifra(s: texto, trilhos: inteiro): texto {
+    retorna [texto(s[i]) para cada i em posicoes(tamanho(s), trilhos)].juntar("");
+}
+
+funcao decifra(s: texto, trilhos: inteiro): texto {
+    var volta = vetor(tamanho(s), "");
+    para cada (k, i) em posicoes(tamanho(s), trilhos).enumerar() { volta[i] = texto(s[k]); }
+    retorna volta.juntar("");
+}
+
+var segredo = cifra("PROVADIFICIL", 3);
+escreva(segredo);
+escreva(decifra(segredo, 3));

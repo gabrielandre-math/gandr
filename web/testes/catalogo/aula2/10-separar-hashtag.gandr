@@ -1,0 +1,26 @@
+// da para separar a hashtag em palavras conhecidas?
+var conhecidas = #{"bom", "dia", "di", "a", "ani", "animado", "mado", "e"};
+var memo: dicionario<inteiro, texto[]?> = {:};
+
+funcao separa(s: texto, i: inteiro): texto[]? {
+    se i == tamanho(s) { retorna []; }
+    se i em memo { retorna memo[i]; }
+    var resposta: texto[]? = nulo;
+    para j em i + 1..=tamanho(s) {
+        var pedaco = s[i:j];
+        se pedaco em conhecidas {
+            var resto = separa(s, j);
+            se resto != nulo {
+                resposta = [pedaco] + resto;
+                sustar;
+            }
+        }
+    }
+    memo[i] = resposta;
+    retorna resposta;
+}
+
+escreva(separa("bomdiaanimado", 0));
+memo.limpar();
+escreva(separa("bomdiax", 0) ?? ["nao deu"]);
+escreva("posicoes testadas:", memo.chaves());

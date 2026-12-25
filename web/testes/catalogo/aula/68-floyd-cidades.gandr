@@ -1,0 +1,23 @@
+var nomes = ["Tere", "Petro", "Friburgo", "Mage"];
+const LONGE = 999;
+var km = [[0, 55, 80, 40], [55, 0, LONGE, 35], [80, LONGE, 0, LONGE], [40, 35, LONGE, 0]];
+km[1][0] = 90;       // obra na descida: a volta ficou longa
+var salto = [[j para cada j em 0..4] para cada i em 0..4];
+para meio em 0..4 {
+    para de1 em 0..4 {
+        para ate1 em 0..4 {
+            se km[de1][meio] + km[meio][ate1] < km[de1][ate1] {
+                km[de1][ate1] = km[de1][meio] + km[meio][ate1];
+                salto[de1][ate1] = salto[de1][meio];
+            }
+        }
+    }
+}
+para cada linha em km { escreva(linha); }
+var onde = 1;
+escreva(nomes[onde], fim: "");
+enquanto onde != 2 {
+    onde = salto[onde][2];
+    escreva(" >", nomes[onde], fim: "");
+}
+escreva(" =", km[1][2], "km");

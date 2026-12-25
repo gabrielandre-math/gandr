@@ -1,0 +1,35 @@
+// can we split the kids in two teams so that rivals never play together?
+const NO_TEAM = -1;
+
+funcao splitIntoTeams(rivalsOfChild: inteiro[][]): inteiro[]? {
+    var teamOfChild = vetor(rivalsOfChild.tamanho(), NO_TEAM);
+    para firstChild em 0..rivalsOfChild.tamanho() {
+        se teamOfChild[firstChild] != NO_TEAM { continua; }
+        teamOfChild[firstChild] = 0;
+        var childrenToVisit = [firstChild];
+        enquanto nao childrenToVisit.vazio() {
+            var currentChild = childrenToVisit.removerUltimo();
+            para cada rivalChild em rivalsOfChild[currentChild] {
+                se teamOfChild[rivalChild] == NO_TEAM {
+                    teamOfChild[rivalChild] = 1 - teamOfChild[currentChild];
+                    childrenToVisit.adicionar(rivalChild);
+                } senao se teamOfChild[rivalChild] == teamOfChild[currentChild] {
+                    retorna nulo;
+                }
+            }
+        }
+    }
+    retorna teamOfChild;
+}
+
+var peacefulClass = [[1, 3], [0, 2], [1, 3], [0, 2], [5], [4]];
+var difficultClass = [[1, 2], [0, 2], [0, 1, 3], [2]];
+
+para cada rivalsOfChild em [peacefulClass, difficultClass] {
+    var teamOfChild = splitIntoTeams(rivalsOfChild);
+    se teamOfChild == nulo {
+        escreva("impossible to split");
+    } senao {
+        escreva("teams:", teamOfChild);
+    }
+}

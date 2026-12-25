@@ -1,0 +1,22 @@
+funcao tarifa(idade: inteiro, estudante: logico, domingo: logico): real {
+    const CHEIA = 4.80;
+    se idade < 6 ou idade >= 65 { retorna 0.0; }
+    var valor = CHEIA;
+    se estudante {
+        valor = CHEIA / 2;
+    } senao se domingo {
+        valor = CHEIA - 1.30;
+    }
+    retorna valor;
+}
+
+var passageiros = [(4, falso, falso), (17, verdadeiro, falso), (30, falso, verdadeiro),
+                   (71, falso, falso), (42, falso, falso)];
+var catraca = 0.0;
+para cada (anos, estuda, dom) em passageiros {
+    var t = tarifa(anos, estuda, dom);
+    catraca += t;
+    var rotulo = se t == 0.0 { "gratis" } senao se t < 3.0 { "meia" } senao { "paga" };
+    escreva(anos, "anos:", rotulo, formatar(t, casas: 2));
+}
+escreva("total do onibus:", formatar(catraca, casas: 2));

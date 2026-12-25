@@ -1,0 +1,66 @@
+classe Cliente {
+    nome: texto { obter; }
+    chegada: inteiro { obter; }
+    duracao: inteiro { obter; }
+
+    construtor(nome: texto, chegada: inteiro, duracao: inteiro) {
+        isto.nome = nome;
+        isto.chegada = chegada;
+        isto.duracao = duracao;
+    }
+}
+
+classe Caixa {
+    numero: inteiro { obter; }
+    privado cliente: Cliente? = nulo;
+    privado liberaEm: inteiro = 0;
+
+    construtor(numero: inteiro) { isto.numero = numero; }
+
+    publico livre(agora: inteiro): logico { retorna agora >= isto.liberaEm; }
+
+    publico atender(cliente: Cliente, agora: inteiro) {
+        isto.cliente = cliente;
+        isto.liberaEm = agora + cliente.duracao;
+        escreva("t=${agora}: caixa ${isto.numero} chama ${cliente.nome}");
+    }
+}
+
+classe Agencia {
+    privado caixas: Caixa[] = [];
+    privado fila: Cliente[] = [];
+    privado esperaTotal: inteiro = 0;
+
+    construtor(quantos: inteiro) {
+        para i de 1 ate quantos { isto.caixas.adicionar(novo Caixa(i)); }
+    }
+
+    publico simular(chegadas: Cliente[]) {
+        var proximo = 0;
+        var tempo = 0;
+        enquanto proximo < chegadas.tamanho() ou nao isto.fila.vazio() {
+            enquanto proximo < chegadas.tamanho() e chegadas[proximo].chegada == tempo {
+                isto.fila.adicionar(chegadas[proximo]);
+                proximo++;
+            }
+            para cada caixa em isto.caixas {
+                se caixa.livre(tempo) e nao isto.fila.vazio() {
+                    var c = isto.fila.removerPrimeiro();
+                    isto.esperaTotal += tempo - c.chegada;
+                    caixa.atender(c, tempo);
+                }
+            }
+            tempo++;
+        }
+        escreva("espera media: ${real(isto.esperaTotal) / chegadas.tamanho():.2}");
+    }
+}
+
+var agencia = novo Agencia(2);
+agencia.simular([
+    novo Cliente("Paula", 0, 4),
+    novo Cliente("Quirino", 0, 2),
+    novo Cliente("Rosa", 1, 3),
+    novo Cliente("Saul", 1, 1),
+    novo Cliente("Tania", 5, 2)
+]);

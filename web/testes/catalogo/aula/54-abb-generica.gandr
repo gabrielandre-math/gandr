@@ -1,0 +1,39 @@
+classe Galho<T: Comparavel<T>> {
+    x: T;
+    menor: Galho<T>? = nulo;
+    maior: Galho<T>? = nulo;
+    construtor(x: T) { isto.x = x; }
+
+    planta(y: T) {
+        se y < isto.x {
+            se var m = isto.menor { m.planta(y); } senao { isto.menor = novo Galho<T>(y); }
+        } senao {
+            se var m = isto.maior { m.planta(y); } senao { isto.maior = novo Galho<T>(y); }
+        }
+    }
+
+    visita(faz: funcao(T)) {
+        se var m = isto.menor { m.visita(faz); }
+        faz(isto.x);
+        se var m = isto.maior { m.visita(faz); }
+    }
+
+    altura(): inteiro {
+        retorna 1 + maximo(isto.menor?.altura() ?? 0, isto.maior?.altura() ?? 0);
+    }
+}
+
+var bairros = novo Galho<texto>("Madureira");
+para cada b em ["Campo Grande", "Tijuca", "Bangu", "Meier", "Vila Isabel", "Deodoro"] {
+    bairros.planta(b);
+}
+var lista: texto[] = [];
+bairros.visita((b: texto) => { lista.adicionar(b); });
+escreva(lista);
+escreva("altura", bairros.altura());
+
+var temperaturas = novo Galho<real>(21.5);
+temperaturas.planta(-3.0);
+temperaturas.planta(30.25);
+temperaturas.visita((t: real) => { escreva(t, fim: " "); });
+escreva();

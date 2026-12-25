@@ -1,0 +1,33 @@
+// minimum number of rooms so that no meeting has to wait
+registro Meeting { subject: texto; startHour: inteiro; endHour: inteiro; }
+
+funcao assignMeetingRooms(requestedMeetings: Meeting[]): inteiro {
+    var meetingsByStart = requestedMeetings.ordenadoPor((meeting) => meeting.startHour);
+    var roomFreeAtHour: inteiro[] = [];
+    para cada currentMeeting em meetingsByStart {
+        var chosenRoom = -1;
+        para roomNumber em 0..roomFreeAtHour.tamanho() {
+            se roomFreeAtHour[roomNumber] <= currentMeeting.startHour {
+                chosenRoom = roomNumber;
+                sustar;
+            }
+        }
+        se chosenRoom == -1 {
+            roomFreeAtHour.adicionar(0);
+            chosenRoom = roomFreeAtHour.tamanho() - 1;
+        }
+        roomFreeAtHour[chosenRoom] = currentMeeting.endHour;
+        escreva("room ${chosenRoom + 1}: ${currentMeeting.subject} (${currentMeeting.startHour}-${currentMeeting.endHour})");
+    }
+    retorna roomFreeAtHour.tamanho();
+}
+
+var requestedMeetings = [
+    Meeting("budget", 9, 12),
+    Meeting("hiring", 13, 15),
+    Meeting("daily", 9, 10),
+    Meeting("design", 10, 13),
+    Meeting("retro", 11, 14),
+    Meeting("demo", 14, 16)
+];
+escreva("rooms needed:", assignMeetingRooms(requestedMeetings));

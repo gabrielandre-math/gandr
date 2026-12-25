@@ -1,0 +1,43 @@
+/* lista dupla sem ponteiro: val, ant e prox; posicao 0 e o no cabeca */
+const MAX = 10;
+var val = vetor(MAX, 0);
+var ant = vetor(MAX, 0);
+var prox = vetor(MAX, 0);
+var livre = 1;
+
+funcao insere_depois(p: int, v: int): int {
+    var q = livre;
+    livre++;
+    val[q] = v;
+    ant[q] = p;
+    prox[q] = prox[p];
+    ant[prox[p]] = q;
+    prox[p] = q;
+    retorna q;
+}
+
+funcao tira(p: int) {
+    prox[ant[p]] = prox[p];
+    ant[prox[p]] = ant[p];
+}
+
+funcao mostra() {
+    para (var p = prox[0]; p != 0; p = prox[p]) { escreva(val[p], fim: " "); }
+    escreva("|", fim: " ");
+    para (var p = ant[0]; p != 0; p = ant[p]) { escreva(val[p], fim: " "); }
+    escreva();
+}
+
+var a = insere_depois(0, 10);
+var b = insere_depois(a, 20);
+var c = insere_depois(b, 40);
+insere_depois(b, 30);
+insere_depois(0, 5);
+mostra();
+tira(b);
+mostra();
+tira(c);
+tira(prox[0]);
+mostra();
+escreva("prox:", prox);
+escreva("ant: ", ant);

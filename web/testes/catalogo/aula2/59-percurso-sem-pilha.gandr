@@ -1,0 +1,36 @@
+// questao 4: percurso em ordem sem recursao e sem pilha.
+// o antecessor empresta a direita vazia para servir de volta
+classe P {
+    v: inteiro;
+    e1: P?;
+    d1: P?;
+    construtor(v: inteiro, e1: P? = nulo, d1: P? = nulo) {
+        isto.v = v;
+        isto.e1 = e1;
+        isto.d1 = d1;
+    }
+}
+
+var t = novo P(8, novo P(4, novo P(2), novo P(6)), novo P(12, novo P(10), nulo));
+var x: P? = t;
+var fios = 0;
+enquanto x != nulo {
+    se x!.e1 == nulo {
+        escreva(x!.v, fim: " ");
+        x = x!.d1;
+        continua;
+    }
+    var a = x!.e1!;
+    enquanto a.d1 != nulo e nao mesmo(a.d1!, x!) { a = a.d1!; }
+    se a.d1 == nulo {
+        a.d1 = x;
+        fios += 1;
+        x = x!.e1;
+    } senao {
+        a.d1 = nulo;
+        escreva(x!.v, fim: " ");
+        x = x!.d1;
+    }
+}
+escreva();
+escreva("fios emprestados:", fios);

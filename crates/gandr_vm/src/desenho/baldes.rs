@@ -242,9 +242,14 @@ impl<'a> Ctx<'a> {
                 baldes,
                 encadeada,
                 de_nos: encadeada
-                    && matches!(self.classes.tipo(classe, campo),
+                    && (matches!(self.classes.tipo(classe, campo),
                     Some(super::reconhecer::TipoCampo::Vetor(t))
-                        if matches!(&**t, super::reconhecer::TipoCampo::Classe(_))),
+                        if matches!(&**t, super::reconhecer::TipoCampo::Classe(_)))
+                        // o vetor solto não diz a classe: vale o que está nele
+                        || self.usos.is_some()
+                            && !xs.iter().any(|x| {
+                                matches!(self.caixa(x), Some(Caixa::Vetor(_) | Caixa::Conjunto(_)))
+                            })),
                 fora: xs.len() - (ate - de),
             },
             legenda: self.legenda.clone(),
@@ -340,7 +345,18 @@ impl<'a> Ctx<'a> {
                 let papeis = self.papeis_de(*id).unwrap_or_default();
                 let achar = |nomes: &[&str]| nomes.iter().find_map(|n| self.campo(c, n));
                 let chave = achar(&["chave", "key", "k", "nome"]);
-                let valor = achar(&["valor", "value", "v", "dado", "info"]);
+                let mut valor = achar(&["valor", "value", "v", "dado", "info"]);
+                if self.usos.is_some() && chave.is_some() && valor.is_none() {
+                    // o único outro dado do nó é o que a chave guarda
+                    let mut dados = campos.iter().filter(|(n, v)| {
+                        matches!(v, Visto::Simples { tipo, .. } if *tipo != "nulo")
+                            && !["chave", "key", "k", "nome"].contains(&normal(n).as_str())
+                    });
+                    valor = match (dados.next(), dados.next()) {
+                        (Some((_, v)), None) => Some(v),
+                        _ => None,
+                    };
+                }
                 e.texto = match (chave, valor) {
                     (Some(k), Some(v)) => format!("{}: {}", self.resumo(k), self.resumo(v)),
                     (Some(v), None) | (None, Some(v)) => self.resumo(v),

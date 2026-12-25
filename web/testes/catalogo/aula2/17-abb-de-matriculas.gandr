@@ -1,0 +1,91 @@
+classe NoArvore {
+    publico matricula: inteiro;
+    publico aluno: texto;
+    publico esquerda: NoArvore? = nulo;
+    publico direita: NoArvore? = nulo;
+
+    construtor(matricula: inteiro, aluno: texto) {
+        isto.matricula = matricula;
+        isto.aluno = aluno;
+    }
+}
+
+classe Cadastro {
+    privado raiz: NoArvore? = nulo;
+
+    publico matricular(matricula: inteiro, aluno: texto) {
+        isto.raiz = isto.inserirRec(isto.raiz, matricula, aluno);
+    }
+
+    privado inserirRec(noOuNulo: NoArvore?, matricula: inteiro, aluno: texto): NoArvore {
+        se noOuNulo == nulo { retorna novo NoArvore(matricula, aluno); }
+        var no = noOuNulo!;
+        se matricula < no.matricula {
+            no.esquerda = isto.inserirRec(no.esquerda, matricula, aluno);
+        } senao se matricula > no.matricula {
+            no.direita = isto.inserirRec(no.direita, matricula, aluno);
+        } senao {
+            no.aluno = aluno;
+        }
+        retorna no;
+    }
+
+    publico trancar(matricula: inteiro) {
+        isto.raiz = isto.removerRec(isto.raiz, matricula);
+    }
+
+    privado removerRec(noOuNulo: NoArvore?, matricula: inteiro): NoArvore? {
+        se noOuNulo == nulo { retorna nulo; }
+        var no = noOuNulo!;
+        se matricula < no.matricula {
+            no.esquerda = isto.removerRec(no.esquerda, matricula);
+        } senao se matricula > no.matricula {
+            no.direita = isto.removerRec(no.direita, matricula);
+        } senao {
+            se no.esquerda == nulo { retorna no.direita; }
+            se no.direita == nulo { retorna no.esquerda; }
+            var sucessor = isto.menor(no.direita!);
+            no.matricula = sucessor.matricula;
+            no.aluno = sucessor.aluno;
+            no.direita = isto.removerRec(no.direita, sucessor.matricula);
+        }
+        retorna no;
+    }
+
+    privado menor(no: NoArvore): NoArvore {
+        var atual = no;
+        enquanto atual.esquerda != nulo { atual = atual.esquerda!; }
+        retorna atual;
+    }
+
+    publico listar() {
+        isto.emOrdem(isto.raiz);
+        escreva("fim da lista");
+    }
+
+    privado emOrdem(no: NoArvore?) {
+        se no != nulo {
+            isto.emOrdem(no.esquerda);
+            escreva(no.matricula, no.aluno);
+            isto.emOrdem(no.direita);
+        }
+    }
+}
+
+classe Programa {
+    estatico principal() {
+        var cadastro = novo Cadastro();
+        cadastro.matricular(300, "Igor");
+        cadastro.matricular(120, "Luana");
+        cadastro.matricular(450, "Mateus");
+        cadastro.matricular(400, "Nina");
+        cadastro.matricular(500, "Otavio");
+        cadastro.matricular(120, "Luana Dias");
+        cadastro.listar();
+        cadastro.trancar(300);
+        cadastro.trancar(120);
+        cadastro.listar();
+    }
+}
+
+Programa.principal();

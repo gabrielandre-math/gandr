@@ -1,0 +1,41 @@
+// comandos: A anda, E vira a esquerda, D vira a direita
+var mapa = [
+    [`.`, `*`, `.`, `.`],
+    [`.`, `#`, `*`, `.`],
+    [`*`, `.`, `.`, `.`]
+];
+const SETAS = "^>v<";
+var linha, coluna = 0, 0;
+var virado = 1;
+var moedas, batidas = 0, 0;
+
+funcao desenha() {
+    para l em 0..3 {
+        var s = "";
+        para c em 0..4 { s += texto(se l == linha e c == coluna { SETAS[virado] } senao { mapa[l][c] }); }
+        escreva(s);
+    }
+    escreva("moedas: ${moedas}  batidas: ${batidas}\n");
+}
+
+var comandos = leia("programa: ");
+escreva();
+desenha();
+para cada cmd em comandos {
+    escolha cmd {
+        caso `E`: virado = (virado + 3) % 4;
+        caso `D`: virado = (virado + 1) % 4;
+        caso `A`: {
+            var nl = linha + [-1, 0, 1, 0][virado];
+            var nc = coluna + [0, 1, 0, -1][virado];
+            se nao (0 <= nl < 3 e 0 <= nc < 4) ou mapa[nl][nc] == `#` {
+                batidas += 1;
+            } senao {
+                linha, coluna = nl, nc;
+                se mapa[nl][nc] == `*` { moedas += 1; mapa[nl][nc] = `.`; }
+            }
+        }
+        padrao: escreva("nao entendi", cmd);
+    }
+}
+desenha();

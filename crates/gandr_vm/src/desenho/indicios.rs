@@ -39,6 +39,13 @@ pub enum RedeNoCodigo {
     DoisLados,
 }
 
+/// Que ponta de cada ligação um vetor guarda.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ponta {
+    pub chegada: bool,
+    pub dirigida: bool,
+}
+
 /// O papel de uma estrutura no programa.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Papel {
@@ -50,6 +57,9 @@ pub struct Papel {
     /// Até onde a árvore vai agora: a função, a variável que diz e se a casa
     /// com esse número ainda conta (`2 * i + 1 < limite`).
     pub fins: Vec<(String, String, bool)>,
+    /// A árvore ocupa só um pedaço do vetor, `v[ini + 2 * p + 1]`: a função, a
+    /// variável que diz onde ele começa e a que diz quantas casas ele tem.
+    pub pedacos: Vec<(String, String, String, bool)>,
     /// A casa `i` guarda quem está acima de `i`, e o programa sobe até a raiz.
     pub sobe: bool,
     /// De que família são as posições e os valores: duas estruturas com o
@@ -80,6 +90,17 @@ pub struct Papel {
     pub so_ganha: bool,
     /// Depois da última casa vem a primeira: `v[(i + 1) % n]`.
     pub circular: bool,
+    /// Cada casa é um nó e guarda o número de outro (`prox`, `esq`, `dir`): é
+    /// uma lista ou uma árvore escrita em vetores.
+    pub em_nos: bool,
+    /// Nessa lista, nessa árvore ou nessa rede, o zero quer dizer "ninguém".
+    pub zero_e_ninguem: bool,
+    /// Uma das pontas de uma lista de ligações escrita em vetores: em
+    /// `custo[origem[a]]` e `custo[destino[a]]`, a ligação `a` sai da casa de
+    /// um e chega na do outro.
+    pub ponta: Option<Ponta>,
+    /// Os vértices começam no 0: o programa conta com eles a partir dele.
+    pub do_zero: bool,
 }
 
 /// O papel de cada variável e de cada campo do programa.
@@ -95,6 +116,8 @@ pub struct Indicios {
     /// Das que andam pela rede, a família: não é a de um laço que só olha um
     /// por um.
     andam: HashMap<(String, String), Vec<usize>>,
+    /// As que só contam: a de um laço e a que ganha um a cada volta.
+    contam: HashSet<(String, String)>,
     /// Os campos que mudam depois de o objeto pronto, e se um lógico também é
     /// apagado; os que o programa compara para pôr em ordem.
     mudam: HashMap<(String, String), bool>,
@@ -168,6 +191,16 @@ impl Indicios {
             self.andam.entry(nome.clone()).or_default().push(familia);
         }
         self.familias.entry(nome).or_default().push(familia);
+    }
+
+    pub fn so_conta(&mut self, funcao: &str, nome: &str) {
+        self.contam.insert((funcao.to_string(), nome.to_string()));
+    }
+
+    /// A variável só conta, e não segura um item da estrutura?
+    pub fn conta(&self, funcao: &str, nome: &str) -> bool {
+        self.contam
+            .contains(&(funcao.to_string(), nome.to_string()))
     }
 
     /// A variável é quem anda pelos vértices desta família?
@@ -289,10 +322,13 @@ impl Indicios {
         self.papeis.iter().all(|p| {
             p.rede.is_none()
                 && p.arvore.is_none()
+                && p.pedacos.is_empty()
                 && !p.sobe
                 && !p.correntes
                 && !p.anda
                 && !p.circular
+                && !p.em_nos
+                && p.ponta.is_none()
         })
     }
 

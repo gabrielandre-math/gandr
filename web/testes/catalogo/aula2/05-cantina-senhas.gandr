@@ -1,0 +1,22 @@
+// fila da cantina: quem chega vai para o fim, quem e atendido sai do comeco
+var fila = ["Ana", "Beto", "Carla"];
+var atendidos = 0;
+var minuto = 1;
+
+enquanto tamanho(fila) > 0 {
+    // no minuto 2 e no minuto 4 chega mais gente
+    se minuto == 2 {
+        fila.adicionar("Davi");
+    }
+    se minuto == 4 {
+        fila.adicionar("Elisa");
+        fila.adicionar("Fred");
+    }
+
+    var pessoa = fila[0];
+    fila.removerPrimeiro();
+    atendidos = atendidos + 1;
+    escreva("minuto", minuto, "atendeu", pessoa, "e ficaram", tamanho(fila));
+    minuto = minuto + 1;
+}
+escreva("Acabou a fila. Atendidos:", atendidos);

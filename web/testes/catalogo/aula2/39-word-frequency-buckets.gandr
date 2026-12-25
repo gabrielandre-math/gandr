@@ -1,0 +1,49 @@
+// hash map written from scratch, separate chaining with linked entries
+classe WordEntry {
+    storedWord: texto;
+    occurrenceCount: inteiro = 1;
+    nextEntry: WordEntry?;
+
+    construtor(storedWord: texto, nextEntry: WordEntry?) {
+        isto.storedWord = storedWord;
+        isto.nextEntry = nextEntry;
+    }
+}
+
+const NUMBER_OF_BUCKETS = 5;
+var bucketHeads: vetor<WordEntry?> = [nulo, nulo, nulo, nulo, nulo];
+
+funcao calculateBucketIndex(wordToHash: texto): inteiro {
+    var accumulatedHash = 0;
+    para cada currentLetter em wordToHash {
+        accumulatedHash = (accumulatedHash * 31 + currentLetter.codigo()) % NUMBER_OF_BUCKETS;
+    }
+    retorna accumulatedHash;
+}
+
+funcao countWord(wordToCount: texto) {
+    var bucketIndex = calculateBucketIndex(wordToCount);
+    var currentEntry = bucketHeads[bucketIndex];
+    enquanto currentEntry != nulo {
+        se currentEntry.storedWord == wordToCount {
+            currentEntry.occurrenceCount += 1;
+            retorna;
+        }
+        currentEntry = currentEntry.nextEntry;
+    }
+    bucketHeads[bucketIndex] = novo WordEntry(wordToCount, bucketHeads[bucketIndex]);
+}
+
+para cada currentWord em "to be or not to be that is the question".dividir(" ") {
+    countWord(currentWord);
+}
+
+para bucketIndex em 0..NUMBER_OF_BUCKETS {
+    var bucketDescription = "";
+    var currentEntry = bucketHeads[bucketIndex];
+    enquanto currentEntry != nulo {
+        bucketDescription += " ${currentEntry.storedWord}=${currentEntry.occurrenceCount}";
+        currentEntry = currentEntry.nextEntry;
+    }
+    escreva("bucket ${bucketIndex}:${bucketDescription}");
+}

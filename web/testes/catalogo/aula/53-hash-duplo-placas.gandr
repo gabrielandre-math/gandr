@@ -1,0 +1,22 @@
+// a segunda funcao decide o tamanho do pulo
+var patio: vetor<texto?> = [nulo para cada i em 0..11];
+var vagas = tamanho(patio);
+
+var h1 = (placa: texto) => inteiro(placa.fatiar(3, 7)) % 11;
+var h2 = (placa: texto) => 7 - inteiro(placa.fatiar(3, 7)) % 7;
+
+funcao estaciona(placa: texto) {
+    var v = h1(placa);
+    var pulo = h2(placa);
+    var batidas = 0;
+    enquanto patio[v] != nulo {
+        v = (v + pulo) % vagas;
+        batidas += 1;
+    }
+    patio[v] = placa;
+    escreva(placa, "vaga", v, "batidas", batidas);
+}
+
+para cada placa em ["KQX1050", "LTR2041", "ABC0016", "RIO3310", "GAV0027", "JKL0049"] {
+    estaciona(placa);
+}

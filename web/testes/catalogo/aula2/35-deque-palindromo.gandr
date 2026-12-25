@@ -1,0 +1,47 @@
+classe N {
+    c: texto;
+    a: N? = nulo;
+    p: N? = nulo;
+    construtor(c: texto) { isto.c = c; }
+}
+
+classe D {
+    i: N? = nulo;
+    f: N? = nulo;
+    n: inteiro = 0;
+
+    poe(c: texto) {
+        var x = novo N(c);
+        x.a = isto.f;
+        se isto.f == nulo { isto.i = x; } senao { isto.f!.p = x; }
+        isto.f = x;
+        isto.n += 1;
+    }
+
+    frente(): texto {
+        var x = isto.i!;
+        isto.i = x.p;
+        se isto.i == nulo { isto.f = nulo; } senao { isto.i!.a = nulo; }
+        isto.n -= 1;
+        retorna x.c;
+    }
+
+    tras(): texto {
+        var x = isto.f!;
+        isto.f = x.a;
+        se isto.f == nulo { isto.i = nulo; } senao { isto.f!.p = nulo; }
+        isto.n -= 1;
+        retorna x.c;
+    }
+}
+
+funcao g(s: texto): logico {
+    var d = novo D();
+    para cada c em s { se c != ` ` { d.poe(texto(c)); } }
+    enquanto d.n > 1 {
+        se d.frente() != d.tras() { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+para cada s em ["ame o poema", "casaco", "asa"] { escreva(s, g(s)); }
