@@ -1,0 +1,22 @@
+// intervalo aberto a direita: [de, antes)
+funcao ondeEsta(estante: texto[], titulo: texto, inicio: inteiro, depois: inteiro): inteiro? {
+    se inicio >= depois { retorna nulo; }
+    var central = inicio + (depois - inicio) / 2;
+    escreva("  olha", estante[central]);
+    se estante[central] == titulo { retorna central; }
+    se titulo < estante[central] {
+        retorna ondeEsta(estante, titulo, inicio, central);
+    }
+    retorna ondeEsta(estante, titulo, central + 1, depois);
+}
+
+const ESTANTE = ["Capitaes da Areia", "Dom Casmurro", "Gabriela", "Iracema", "Macunaima",
+                 "O Cortico", "Quincas Borba", "Senhora", "Vidas Secas"];
+para cada pedido em ["Iracema", "Sagarana"] {
+    escreva("pedido:", pedido);
+    se var pos = ondeEsta(ESTANTE, pedido, 0, tamanho(ESTANTE)) {
+        escreva("  prateleira", pos);
+    } senao {
+        escreva("  emprestado ou nao existe");
+    }
+}

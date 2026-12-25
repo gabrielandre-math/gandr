@@ -1,0 +1,27 @@
+classe Crianca {
+    apelido: texto;
+    aoLado: Crianca?;
+    construtor(apelido: texto) {
+        isto.apelido = apelido;
+        isto.aoLado = nulo;
+    }
+}
+
+var primeira = novo Crianca("Ana");
+var ultima = primeira;
+para cada a em ["Beto", "Cida", "Davi", "Elis", "Fabio"] {
+    var c = novo Crianca(a);
+    ultima.aoLado = c;
+    ultima = c;
+}
+ultima.aoLado = primeira;    // fecha a roda
+
+var antes = ultima;
+const PULOS = 3;
+enquanto nao mesmo(antes, antes.aoLado!) {
+    para i de 1 ate PULOS - 1 { antes = antes.aoLado!; }
+    var fora = antes.aoLado!;
+    escreva("queimou", fora.apelido);
+    antes.aoLado = fora.aoLado;
+}
+escreva("ganhou", antes.apelido);

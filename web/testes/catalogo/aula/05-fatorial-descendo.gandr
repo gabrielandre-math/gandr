@@ -1,0 +1,10 @@
+// 7! como produto que vai caindo, mostrando a conta
+var n <- 7;
+var conta <- texto(n);
+var produto <- n;
+enquanto n > 1 {
+    n <- n - 1;
+    produto <- produto * n;
+    conta <- conta + " x " + texto(n);
+}
+escreva(conta, "=", produto);

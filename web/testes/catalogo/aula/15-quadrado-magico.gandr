@@ -1,0 +1,15 @@
+const M = [[2, 7, 6], [9, 5, 1], [4, 3, 8]];
+
+funcao linhaSoma(i: inteiro): inteiro { retorna somar(M[i]); }
+funcao colunaSoma(j: inteiro): inteiro { retorna M[0][j] + M[1][j] + M[2][j]; }
+funcao descendo(i: inteiro): inteiro { retorna se i == 3 { 0 } senao { M[i][i] + descendo(i + 1) }; }
+funcao subindo(i: inteiro): inteiro { retorna se i < 0 { 0 } senao { M[i][2 - i] + subindo(i - 1) }; }
+
+var alvo = descendo(0);
+var magico = subindo(2) == alvo;
+para k de 0 ate 2 {
+    escreva("linha", k, linhaSoma(k), "coluna", k, colunaSoma(k));
+    se linhaSoma(k) != alvo ou colunaSoma(k) != alvo { magico = falso; }
+}
+escreva("diagonais", descendo(0), subindo(2));
+escreva(se magico { "e magico" } senao { "nao e magico" });

@@ -1,0 +1,29 @@
+var guiche = vetor(5, "");
+var frente = 0;
+var quantos = 0;
+
+funcao chega(nome: texto): logico {
+    se quantos == tamanho(guiche) {
+        escreva(nome, "nao coube");
+        retorna falso;
+    }
+    guiche[(frente + quantos) % 5] = nome;
+    quantos += 1;
+    retorna verdadeiro;
+}
+
+funcao atende(): texto {
+    var nome = guiche[frente];
+    guiche[frente] = "";
+    frente = (frente + 1) % 5;
+    quantos -= 1;
+    retorna nome;
+}
+
+para cada nome em ["Nair", "Otto", "Pilar", "Quim"] { chega(nome); }
+escreva("saiu", atende());
+escreva("saiu", atende());
+para cada nome em ["Rosa", "Saul", "Tais", "Ulisses"] { chega(nome); }
+escreva(guiche, "frente", frente);
+enquanto quantos > 0 { escreva(atende(), fim: " "); }
+escreva();

@@ -1,0 +1,21 @@
+// caixa da padaria: quanto devolver e em quais cedulas e moedas
+const PRECO_PAO = 85;       // centavos
+const PRECO_LEITE = 549;
+
+variavel paes = leia.inteiro();
+variavel leites = leia.inteiro();
+variavel pago = leia.real();
+
+variavel conta = paes * PRECO_PAO + leites * PRECO_LEITE;
+variavel troco = inteiro(arredondar(pago * 100)) - conta;
+escreva("conta: ${conta / 100.0:.2}");
+escreva("troco: ${troco / 100.0:.2}");
+
+variavel resta = troco;
+escreva("notas de 10:", resta / 1000);
+resta %= 1000;
+escreva("notas de 5:", resta / 500);
+resta %= 500;
+escreva("moedas de 1:", resta / 100);
+resta %= 100;
+escreva("moedas de 25:", resta / 25, "sobram", resta % 25, "centavos");

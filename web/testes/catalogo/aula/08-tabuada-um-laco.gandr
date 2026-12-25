@@ -1,0 +1,11 @@
+// tabuada do 6 ao 8 com um laco so
+var a = 6;
+var b = 1;
+enquanto a <= 8 {
+    escreva("${a}x${b}=${a * b}", fim: se b == 5 { "\n" } senao { "  " });
+    b += 1;
+    se b > 5 {
+        b = 1;
+        a += 1;
+    }
+}

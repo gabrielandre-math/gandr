@@ -25,7 +25,7 @@ export function nomesDeFora(d: Desenho, p: Passo): string[] {
 }
 
 const meio = (q: Peca): [number, number] => (q.tipo === 'circulo' ? [q.cx!, q.cy!] : [q.x! + (q.largura ?? 0) / 2, q.y! + (q.altura ?? 0) / 2]);
-const levar = (q: Peca, dx: number, dy: number): Peca => ({ ...q, ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([x, y]): [number, number] => [x + dx, y + dy]) });
+const levar = (q: Peca, dx: number, dy: number): Peca => ({ ...q, ...(q.cx === undefined ? {} : { cx: q.cx + dx, cy: q.cy! + dy }), ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([x, y]): [number, number] => [x + dx, y + dy]) });
 
 /**
  * O desenho `d`, da chamada que acabou, com os nomes de quem voltou a rodar:
@@ -62,4 +62,48 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
     if (linha && !n) pecas.push(levar(linha, x1 - x0, y1 - y0));
   }
   return { ...d, apontam: vao.map((x): [string, string] => [x.nome, x.no]), cena: { ...d.cena, pecas } };
+}
+
+/**
+ * Na tabela de listas, o nome do índice fica do lado do número da casa: no fim
+ * da corrente ele parece apontar para o último nó. O lugar dele à esquerda é o
+ * mesmo em todos os passos, para nada andar.
+ */
+export function indicesNosBaldes(passos: Passo[]): void {
+  const daCasa = (d: Desenho) => d.cena!.pecas.filter((q) => q.tipo === 'texto' && /^bi\d+$/.test(q.chave ?? ''));
+  const nomes = (d: Desenho) => nomesDosNos(d).filter((x) => /^b\d+$/.test(x.no));
+  const largura = (x: { nome: string }) => x.nome.length * 7.4 + 8;
+  const lugar = new Map<number, number>();
+  const vistos = new Set<unknown>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.forma !== 'tabela_hash' || !d.cena || vistos.has(d.cena)) continue;
+      vistos.add(d.cena);
+      // com mais de uma coluna de casas, o lado do número é da coluna vizinha
+      if (new Set(daCasa(d).map((q) => q.x)).size !== 1) continue;
+      const porCasa = new Map<string, number>();
+      for (const x of nomes(d)) porCasa.set(x.no, (porCasa.get(x.no) ?? 0) + largura(x));
+      lugar.set(d.id, Math.max(lugar.get(d.id) ?? 0, ...porCasa.values()));
+    }
+  const prontas = new Map<unknown, NonNullable<Desenho['cena']>>();
+  const mudar = (d: Desenho): Desenho => {
+    const dx = d.cena && d.forma === 'tabela_hash' ? lugar.get(d.id) : 0;
+    if (!dx) return d;
+    let cena = prontas.get(d.cena);
+    if (!cena) {
+      const pecas = d.cena!.pecas.map((q) => levar(q, dx, 0));
+      const usado = new Map<string, number>();
+      for (const x of nomes(d)) {
+        const k = pecas.findIndex((q) => q.chave === x.texto);
+        const numero = pecas.find((q) => q.chave === `bi${x.no.slice(1)}`);
+        if (k < 0 || !numero) continue;
+        const fim = usado.get(x.no) ?? numero.x! - (numero.texto ?? '').length * 6.8 - 8;
+        usado.set(x.no, fim - largura(x));
+        pecas[k] = { ...pecas[k], x: fim, y: numero.y, texto: x.nome, ancora: 'end' };
+      }
+      prontas.set(d.cena, (cena = { ...d.cena!, largura: d.cena!.largura + dx, pecas }));
+    }
+    return { ...d, cena };
+  };
+  for (const p of passos) if (p.desenhos.some((d) => lugar.get(d.id))) p.desenhos = p.desenhos.map(mudar);
 }

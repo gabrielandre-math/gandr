@@ -1,0 +1,21 @@
+// grupo[i] e pintado de novo a cada juncao, sem arvore de uniao
+var cabos = [(8, "A", "B"), (3, "B", "C"), (6, "A", "D"), (5, "C", "D"), (9, "D", "E"), (4, "B", "D"), (7, "C", "E")];
+cabos.ordenar((a: (inteiro, texto, texto), b: (inteiro, texto, texto)) => a.0 - b.0);
+var grupo = {"A": 1, "B": 2, "C": 3, "D": 4, "E": 5};
+var metros = 0;
+var postos = 0;
+para cada (tam, x, y) em cabos {
+    se postos == 4 { sustar; }
+    se grupo[x] == grupo[y] {
+        escreva("pula", x + y);
+        continua;
+    }
+    var antigo = grupo[y];
+    para cada bairro em grupo.chaves() {
+        se grupo[bairro] == antigo { grupo[bairro] = grupo[x]; }
+    }
+    metros += tam;
+    postos++;
+    escreva("puxa", x + y, tam);
+}
+escreva("total", metros);

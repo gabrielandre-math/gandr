@@ -1,0 +1,26 @@
+// filhos de p: 2p e 2p + 1
+funcao afunda(h: inteiro[], p: inteiro, n: inteiro) {
+    var pai = p;
+    var filho = 2 * pai;
+    var x = h[pai];
+    enquanto filho <= n {
+        se filho < n e h[filho + 1] > h[filho] { filho++; }
+        se x >= h[filho] { sustar; }
+        h[pai] = h[filho];
+        pai = filho;
+        filho = 2 * pai;
+    }
+    h[pai] = x;
+}
+
+var h = [-1, 42, 17, 63, 8, 55, 29, 71];
+const N = 7;
+para p de N / 2 ate 1 passo -1 { afunda(h, p, N); }
+escreva("heap:", h.fatiar(1, N + 1));
+para fim de N ate 2 passo -1 {
+    var topo = h[1];
+    h[1] = h[fim];
+    h[fim] = topo;
+    afunda(h, 1, fim - 1);
+}
+escreva("ordenado:", h.fatiar(1, N + 1));

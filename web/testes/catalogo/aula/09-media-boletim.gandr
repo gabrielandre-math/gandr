@@ -1,0 +1,17 @@
+// termina com -1; descarta a menor nota
+var soma = 0.0;
+var lidas = 0;
+var pior = 11.0;
+var nota = leia.real();
+enquanto nota != -1.0 {
+    se nota < 0 ou nota > 10 {
+        escreva("nota ignorada:", nota);
+    } senao {
+        soma += nota;
+        lidas++;
+        se nota < pior { pior = nota; }
+    }
+    nota = leia.real();
+}
+escreva("media simples:", formatar(soma / lidas, casas: 2));
+escreva("sem a pior:", formatar((soma - pior) / (lidas - 1), casas: 2));

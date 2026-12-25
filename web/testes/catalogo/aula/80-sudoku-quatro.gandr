@@ -1,0 +1,29 @@
+var S = [[1, 0, 0, 0], [0, 0, 3, 0], [0, 4, 0, 0], [0, 0, 0, 2]];
+
+funcao podePor(l: inteiro, c: inteiro, d: inteiro): logico {
+    para k em 0..4 {
+        se S[l][k] == d ou S[k][c] == d { retorna falso; }
+        se S[l / 2 * 2 + k / 2][c / 2 * 2 + k % 2] == d { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+funcao resolve(casa: inteiro): logico {
+    se casa == 16 { retorna verdadeiro; }
+    var l, c = casa / 4, casa % 4;
+    se S[l][c] != 0 { retorna resolve(casa + 1); }
+    para d de 1 ate 4 {
+        se podePor(l, c, d) {
+            S[l][c] = d;
+            se resolve(casa + 1) { retorna verdadeiro; }
+            S[l][c] = 0;
+        }
+    }
+    retorna falso;
+}
+
+se resolve(0) {
+    para cada fila em S { escreva(fila.juntar(" ")); }
+} senao {
+    escreva("sem solucao");
+}

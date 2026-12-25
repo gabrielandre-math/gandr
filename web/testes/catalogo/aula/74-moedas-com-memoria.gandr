@@ -1,0 +1,19 @@
+var memo: dicionario<inteiro, inteiro> = {0: 0};
+const MOEDAS = [1, 4, 6];
+
+funcao minimasMoedas(valor: inteiro): inteiro {
+    se valor em memo { retorna memo[valor]; }
+    var melhor = 1000;
+    para cada m em MOEDAS {
+        se m <= valor {
+            var tenta = 1 + minimasMoedas(valor - m);
+            se tenta < melhor { melhor = tenta; }
+        }
+    }
+    memo[valor] = melhor;
+    retorna melhor;
+}
+
+escreva("8 centavos em", minimasMoedas(8), "moedas");
+escreva("13 centavos em", minimasMoedas(13), "moedas");
+escreva("guardados:", tamanho(memo));

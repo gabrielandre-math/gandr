@@ -1,0 +1,26 @@
+funcao encolhe(s: texto): texto {
+    se s == "" { retorna ""; }
+    var iguais = 1;
+    enquanto iguais < tamanho(s) e s[iguais] == s[0] { iguais += 1; }
+    var pedaco = texto(s[0]) + (se iguais > 1 { texto(iguais) } senao { "" });
+    retorna pedaco + encolhe(s.fatiar(iguais, tamanho(s)));
+}
+
+funcao estica(s: texto): texto {
+    var r = "";
+    var ultima = "";
+    para cada c em s {
+        se c >= `0` e c <= `9` {
+            r += ultima.repetir(inteiro(texto(c)) - 1);
+        } senao {
+            ultima = texto(c);
+            r += ultima;
+        }
+    }
+    retorna r;
+}
+
+var dna = "AAAATTGCCCCCA";
+var curto = encolhe(dna);
+escreva(curto, tamanho(dna), "->", tamanho(curto));
+escreva("volta igual?", estica(curto) == dna);

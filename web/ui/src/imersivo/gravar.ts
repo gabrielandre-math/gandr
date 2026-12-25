@@ -2,6 +2,7 @@
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
 import { anotarVertices } from './anotar';
+import { indicesNosBaldes } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
@@ -477,6 +478,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       casasDosBits(todos);
       anotarVertices(todos);
       fixarGrafos(todos);
+      indicesNosBaldes(todos);
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
