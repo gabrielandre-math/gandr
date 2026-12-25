@@ -61,6 +61,7 @@ export function asPontas(p: Olhar, id: number): [number, number] | null {
   return a && a === b && a !== o!.classe ? [refs[0].ref, refs[1].ref] : null;
 }
 
+const COMPRIDOS = 12;
 /** Mais letras do que isso os valores de um objeto não dizem quem ele é. */
 const CURTO = 16;
 /**
@@ -77,7 +78,9 @@ export function nomeDeObjeto(p: Olhar, id: number): string {
   if (liga) {
     const numeros = campos.filter((v) => !ehRef(v) && (v.tipo === 'inteiro' || v.tipo === 'real'));
     const [a, b] = liga.map((x) => nomeDeObjeto(p, x).replace(/^"(.*)"$/, '$1'));
-    return `${a} - ${b}${numeros.length === 1 ? `: ${numeroCurto(numeros[0].texto ?? '')}` : ''}`;
+    // dois nomes compridos não cabem numa casa: cada um vira as primeiras letras, `Bibl. - Secr.: 3`
+    const curto = (t: string) => (a.length + b.length > COMPRIDOS && t.length > 6 ? `${t.slice(0, 4)}.` : t);
+    return `${curto(a)} - ${curto(b)}${numeros.length === 1 ? `: ${numeroCurto(numeros[0].texto ?? '')}` : ''}`;
   }
   const textoDe = (cs: Valor[]) => cs.find((v) => v.tipo === 'texto' && v.texto !== '""')?.texto;
   const seu = textoDe(campos);
@@ -125,6 +128,11 @@ export function emCasa(v: Valor, p: Olhar): string {
   const curto = ehRef(v) ? (p.montao[String(v.ref)] as { curto?: string } | undefined)?.curto : undefined;
   if (curto && curto.length > 34) return `${curto.slice(0, 33)}…`;
   const o = v.ref === undefined || v.ref === null ? undefined : p.montao[String(v.ref)];
+  // três valores ou mais: a casa já os separa do resto, e sem os parênteses e as aspas a letra fica maior
+  if (o?.tipo === 'tupla' && o.itens!.length > 2 && o.itens!.every((x) => !ehRef(x))) {
+    const inteiro = emTexto(v, p);
+    return inteiro.length > 8 ? o.itens!.map((x) => emCasa(x, p).replace(/^"(.+)"$/, '$1')).join(', ') : inteiro;
+  }
   // numa tupla, `verdadeiro` por extenso empurra os outros valores para fora da casa
   if (o?.tipo === 'tupla' && o.itens?.some((x) => x.tipo === 'lógico')) return `(${o.itens.map((x) => emCasa(x, p)).join(', ')})`;
   return emTexto(v, p);

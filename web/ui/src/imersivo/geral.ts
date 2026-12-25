@@ -216,7 +216,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const homonimo = (d: Desenho, p: Passo) => {
     const q = p.quadros[p.quadros.length - 1];
     const s = p.quadros.length > 1 ? proprios.get(q.funcao) : undefined;
-    return !!s && d.nomes.length > 0 && d.nomes.every((n) => s.has(n)) && !q.variaveis.some((v) => ehRef(v.valor) && (v.valor.ref === d.id % 1e9 || (d.id > 1e10 && p.cobertas?.includes(v.valor.ref))));
+    return !!s && !d.cobre && d.nomes.length > 0 && d.nomes.every((n) => n !== 'isto' && s.has(n)) && !q.variaveis.some((v) => ehRef(v.valor) && (v.valor.ref === d.id % 1e9 || (d.id > 1e10 && p.cobertas?.includes(v.valor.ref)) || d.cena?.pecas.some((x) => x.chave === `o${v.valor.ref}`)));
   };
   {
     const ultimos = new Map<number, Desenho>();
