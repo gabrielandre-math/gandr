@@ -40,13 +40,15 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   let guardados = acharGuardados(passos, soltos, fichas);
   /** As arrumações dos cartões, da mais larga para a mais estreita. */
+  let raros = new Set<number>();
   const arrumacoes = (): Objetos[] => {
     const elenco = reunirObjetos(passos, soltos, guardados);
+    raros = new Set(elenco && elenco.usados.length > elenco.raros.size ? [...elenco.raros, ...[...elenco.lugarDe].flatMap(([a, b]) => (elenco.raros.has(b) ? [a] : []))] : []);
     const os: Objetos[] = [];
     if (!elenco) return os;
     // cada objeto do vetor na sua linha, do lado da casa que o guarda
     if (elenco.noVetor.size > 1 && elenco.noVetor.size < 8) os.push(arrumarObjetos(elenco, estreita ? 600 : 1000, false, false, true));
-    const larguras: [number, boolean][] = estreita ? [[600, true], [900, true], [1100, false], [760, false], [480, false]] : [[1500, false], [1050, false], [700, false], [420, false]];
+    const larguras: [number, boolean][] = estreita ? [[600, true], [900, true], [1100, false], [760, false], [480, false]] : [[1500, false], [1050, false], [700, false], [420, false], ...(guardados.size ? ([[1500, true], [1000, true]] as [number, boolean][]) : [])];
     for (const curtos of elenco.usados.length > 6 && elenco.umaClasse && !guardados.size ? [false, true] : [false])
       for (const [larg, descendo] of larguras) {
         const o = arrumarObjetos(elenco, larg, descendo, curtos);
@@ -225,10 +227,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const juntas = formas.flatMap((o, i) => (emColuna[i] ? [doLado(emPe, o)] : deitados.slice(0, 3).map((v) => emCimaDe(v, o))));
     ms[k] = { formas: juntas, peso: Math.max(ms[k].peso ?? 0, pesoDe(OBJETOS)), ids: ms[k].ids };
   };
-  /** Que fichas existem: os objetos que passaram a ser linha de uma tabela não guardam mais o lugar do cartão. */
-  const faseDe = (p: Passo) => [...fichas.keys()].filter((id) => p.montao[String(id)]).join();
+  /** Que fichas existem, e se há algum objeto passageiro: quem virou linha de uma tabela ou ainda não nasceu não guarda o lugar do cartão. */
+  const faseDe = (p: Passo) => [...fichas.keys()].filter((id) => p.montao[String(id)]).join() + (raros.size && soltos(p).some((id) => raros.has(id)) ? '!' : '');
   const recortes = new Map<string, { x: number; y: number; w: number; h: number }>();
-  if (fichas.size && objetos.length) {
+  if ((fichas.size || raros.size) && objetos.length) {
     const vivos = new Map<string, Set<number>>();
     for (const p of passos) {
       const f = faseDe(p);
@@ -277,12 +279,12 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   {
     const contas = new Map<string, number>();
     const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
-    const chaveCom = (p: Passo, ids: number[], quais: Set<number>) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${fichas.size ? faseDe(p) : ''}/${ids.map((id) => `${quais.has(id) ? '+' : ''}${id}`)}/${emLetras(p).map((x) => x.nome)}`;
+    const chaveCom = (p: Passo, ids: number[], quais: Set<number>) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${ids.map((id) => `${quais.has(id) ? '+' : ''}${id}`)}/${emLetras(p).map((x) => x.nome)}`;
     const montadas = (p: Passo, quais: Set<number>) => {
       const e = { passo: p, pecas: {} };
       const ms = montagens(e, quais);
       if (quais.has(OBJETOS) && temObjetos(p)) comObjetos(ms, formasDosObjetos(e));
-      const rs = aVista(p).filter((d) => !quais.has(d.id)).map((d) => recolher(d, p, estreita));
+      const rs = aVista(p).filter((d) => !quais.has(d.id)).map((d) => recolher(d, e, t, estreita));
       if (rs.length) ms.push({ formas: formasDasRecolhidas(rs), peso: 0.4 });
       const cs = formasDasCaixas([], p, 0).filter((f) => f.w);
       if (cs.length) ms.push({ formas: cs, peso: 0.6 });
@@ -385,15 +387,15 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     }
     // ainda entram e saem demais, ou a letra fica miúda no telefone: as menos usadas ficam numa linha de texto do começo ao fim, com os valores
     /** O quanto a letra fica abaixo da de ler, somando os passos. */
-    const miudos = (e: ReturnType<typeof escolher>) => (estreita ? e.doPasso.reduce((s, x, i) => s + Math.min(1, 3 * Math.max(0, 1 - letraCom(passos[i], x.ids, x.quais) / 0.31)), 0) / passos.length : 0);
+    const miudos = (e: ReturnType<typeof escolher>) => e.doPasso.reduce((s, x, i) => s + Math.min(1, 3 * Math.max(0, 1 - letraCom(passos[i], x.ids, x.quais) / (estreita ? 0.36 : 0.4))), 0) / passos.length;
     const defeito = (e: ReturnType<typeof escolher>) => e.trocas * 1.5 + miudos(e) * 40;
     const fora = new Set<number>();
     // uma que passa pela tela e some não é a que ocupa o lugar, e uma tabela, uma fila ou uma árvore em texto não diz nada
     const presente = new Map<number, number>();
     for (const x of melhor!.doPasso) for (const id of x.ids) presente.set(id, (presente.get(id) ?? 0) + 1);
-    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && !t.tabela.has(id) && !t.desenhadas.has(id) && pesoDe(id) < 0.6 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
+    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && !t.tabela.has(id) && !t.desenhadas.has(id) && pesoDe(id) < 0.85 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
     let atual = defeito(melhor!);
-    while (atual > Math.max(4, passos.length / 30) && pouco.length && fora.size < 4) {
+    while (atual > 4 && pouco.length && fora.size < 6) {
       fora.add(pouco.shift()!);
       const e = escolher(estreita ? 0.32 : 0.34, estreita ? 0.29 : 0.3, fora);
       const d = defeito(e);
@@ -455,7 +457,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const p = e.passo;
     const quais = grandes.get(p.passo);
     const ds = aVista(p).filter((d) => !quais || quais.has(d.id));
-    const recolhidas = aVista(p).filter((d) => !ds.includes(d)).map((d) => recolher(d, p, estreita));
+    const recolhidas = aVista(p).filter((d) => !ds.includes(d)).map((d) => recolher(d, e, t, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));

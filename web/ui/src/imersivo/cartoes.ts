@@ -76,6 +76,8 @@ export interface Elenco {
   guardados: Map<number, Guardado[]>;
   /** As classes em que algum objeto tem mais de um valor: todos eles são cartões. */
   comCampos: Set<string>;
+  /** Os lugares que quase nunca têm alguém, como o de um erro. */
+  raros: Set<number>;
 }
 export const LIMITE = 40;
 /** O construtor deste objeto ainda está rodando? */
@@ -216,7 +218,12 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
     for (const f of filas) for (const [primeiro, ...outros] of f) for (const id of outros) lugarDe.set(id, primeiro);
   }
   for (const [a, b] of lugarDe) letras.set(b, Math.max(letras.get(b) ?? 0, letras.get(a) ?? 0));
-  const usados = ids.filter((id) => !lugarDe.has(id));
+  const lugares = ids.filter((id) => !lugarDe.has(id));
+  const presenca = new Map<number, number>();
+  for (const p of passos) for (const l of new Set(soltos(p).map((id) => lugarDe.get(id) ?? id))) presenca.set(l, (presenca.get(l) ?? 0) + 1);
+  const raros = new Set(passos.length < 20 ? [] : lugares.filter((id) => presenca.get(id)! < passos.length * 0.12 && !dono.has(id) && !ordem.has(id)));
+  // eles ficam por último: enquanto não aparecem, o lugar deles é das outras coisas
+  const usados = [...lugares.filter((id) => !raros.has(id)), ...lugares.filter((id) => raros.has(id))];
   // só a ligação que falta num nó não se escreve; a de um objeto comum aparece como `nulo`
   const semValor = new Set([...ligam].filter((k) => deNos.has(k.slice(0, k.lastIndexOf('.')))));
   const altos = new Map<number, number>();
@@ -234,7 +241,7 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
   for (const g of new Set(gs.values())) guardados.set(g.dono, [...(guardados.get(g.dono) ?? []), g]);
   const classes = new Map<string, number>();
   for (const id of usados) classes.set(depois.get(id)!.montao[String(id)].classe ?? '', (classes.get(depois.get(id)!.montao[String(id)].classe ?? '') ?? 0) + 1);
-  return { filas: filas?.map((f) => f.map(([id]) => id)) ?? null, deNos, umaClasse: classes.size === 1, noVetor: new Set(doVetor), ref, depois, letras, usados: usados.slice(0, LIMITE), lugarDe, extras, fora: Math.max(0, usados.length - LIMITE), ligam: semValor, passos, altos, guardados, comCampos };
+  return { filas: filas?.map((f) => f.map(([id]) => id)) ?? null, deNos, umaClasse: classes.size === 1, noVetor: new Set(doVetor), ref, depois, letras, usados: usados.slice(0, LIMITE), lugarDe, extras, fora: Math.max(0, usados.length - LIMITE), ligam: semValor, passos, altos, guardados, comCampos, raros };
 }
 
 /**
@@ -407,7 +414,7 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
     base = linha?.ate ?? fundo;
   };
   // numa tela em pé, o que é ligado e não é árvore desce em vez de quebrar a linha
-  const emPe = descendo && usados.some((id) => saem.get(id)!.length) && !usados.some((id) => new Set(saem.get(id)).size > 1 && !saem.get(id)!.some((f) => saem.get(f)?.includes(id)));
+  const emPe = descendo && !guardados.size && usados.some((id) => saem.get(id)!.length) && !usados.some((id) => new Set(saem.get(id)).size > 1 && !saem.get(id)!.some((f) => saem.get(f)?.includes(id)));
   const margem = emPe ? 24 + larguraDe(Math.max(0, ...passos.flatMap((q) => variaveisDe(q).filter((v) => ehRef(v.valor) && quem.has(v.valor.ref)).map((v) => v.nome.length))), 25) : 0;
   for (const r of raizes) {
     if (onde.has(r)) continue;
@@ -439,6 +446,31 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
     }
     const cols: number[][] = [];
     for (const id of fila) (cols[coluna.get(id)!] ||= []).push(id);
+    if (descendo && guardados.size && cols.length > 1) {
+      // quem guarda em cima, e os objetos guardados embaixo, lado a lado
+      const linhas = cols.flatMap((col) => {
+        const ls: number[][] = [[]];
+        let w = 0;
+        for (const id of col) {
+          if (w && w + tam.get(id)!.w > maximo) [w] = [0, ls.push([])];
+          ls[ls.length - 1].push(id);
+          w += tam.get(id)!.w + 50;
+        }
+        return ls;
+      });
+      let cy = base + 62;
+      for (const l of linhas) {
+        let x = -l.reduce((s, id) => s + tam.get(id)!.w + 50, -50) / 2;
+        for (const id of l) {
+          const t = tam.get(id)!;
+          onde.set(id, { ...t, x: x + t.w / 2, y: cy + t.h / 2 });
+          x += t.w + 50;
+        }
+        cy += Math.max(...l.map((id) => tam.get(id)!.h)) + 84;
+      }
+      encostar(fila, base, false);
+      continue;
+    }
     if (emPe) {
       // uma lista desce a tela: a seta vai sempre para o de baixo
       let cy = base + 14;
