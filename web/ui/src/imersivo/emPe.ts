@@ -295,18 +295,21 @@ function empilhar(c: Cena, apontam: [string, string][]): Cena | null {
   return { ...c, largura, altura: y, pecas };
 }
 
-const grafosProntos = new WeakMap<Cena, Cena | null>();
+const [grafosEmPe, grafosDeitados] = [new WeakMap<Cena, Cena | null>(), new WeakMap<Cena, Cena | null>()];
 /**
  * Um grafo deitado, numa tela em pé: as linhas de vértices viram colunas, com
  * os textos em pé como estavam. Nada quando ele já não é largo.
  */
-export function grafoEmPe(d: Desenho): Cena | null {
+export const grafoEmPe = (d: Desenho) => grafoVirado(d, grafosEmPe, d.cena!.largura > d.cena!.altura * 1.15);
+/** Um grafo mais alto do que largo, numa tela deitada: as colunas de vértices viram linhas, e a tela, que é larga, mostra o grafo maior. */
+export const grafoDeitado = (d: Desenho) => grafoVirado(d, grafosDeitados, d.cena!.altura > d.cena!.largura * 0.95);
+function grafoVirado(d: Desenho, prontos: WeakMap<Cena, Cena | null>, serve: boolean): Cena | null {
   if (d.roda) return null;
   const c = d.cena!;
-  let r = grafosProntos.get(c);
+  let r = prontos.get(c);
   if (r === undefined) {
-    const virado = c.largura > c.altura * 1.15 ? virarGrafo(c) : null;
-    grafosProntos.set(c, (r = virado && desviar(virado)));
+    const virado = serve ? virarGrafo(c) : null;
+    prontos.set(c, (r = virado && desviar(virado)));
   }
   return r;
 }

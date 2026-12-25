@@ -3,7 +3,7 @@
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
 import { desviar } from './desvio';
-import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
+import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe } from './emPe';
 import { ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
 import { emCasa, nomeDeObjeto } from './nome';
@@ -459,7 +459,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       if (d.forma === 'grafo') {
         // enquanto é montado, um grafo é uma fileira de vértices soltos, bem mais larga: vale a forma com mais ligações
         const cheio = d.cena.pecas.reduce((n, q) => n + (q.tipo === 'linha' ? 1 : ehNo(q) ? 1e3 : 0), 0);
-        const virado = estreita ? grafoEmPe(d) : null;
+        const virado = estreita ? grafoEmPe(d) : grafoDeitado(d);
         if (cheio > (maisCheio.get(d.id) ?? 0)) t.virados.delete(d.id);
         if (virado && cheio >= (maisCheio.get(d.id) ?? 0)) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, virado.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, virado.altura)]);
         if (cheio >= (maisCheio.get(d.id) ?? 0)) t.cena.set(d.id, cheio > (maisCheio.get(d.id) ?? 0) ? [agora.largura, agora.altura] : [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
@@ -489,7 +489,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
   for (const p of passos)
     for (const d of p.desenhos) {
       const [w, h] = t.virados.get(d.id) ?? [0, 0];
-      if (!w || !d.cena || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d))) continue;
+      if (!w || !d.cena || d.forma === 'grafo' || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d))) continue;
       const c = naTela(d, estreita);
       t.virados.set(d.id, [Math.max(w, c.largura), Math.max(h, c.altura)]);
     }

@@ -69,7 +69,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (!elenco) return os;
     // cada objeto do vetor na sua linha, do lado da casa que o guarda
     if (elenco.noVetor.size > 1 && elenco.noVetor.size < 8) os.push(arrumarObjetos(elenco, estreita ? 600 : 1000, false, false, true));
-    const larguras: [number, boolean][] = estreita ? [[600, true], [900, true], [1100, false], [760, false], [480, false], ...(elenco.usados.length > 8 ? ([[1500, true]] as [number, boolean][]) : [])] : [[1500, false], [1050, false], [700, false], [420, false], ...(guardados.size ? ([[1500, true], [1000, true]] as [number, boolean][]) : [])];
+    const larguras: [number, boolean][] = estreita ? [[600, true], [900, true], [1100, false], [760, false], [480, false], ...(elenco.usados.length > 8 ? ([[1500, true]] as [number, boolean][]) : [])] : [...(elenco.usados.length > 2 ? ([[2900, false], [2100, false]] as [number, boolean][]) : []), [1500, false], [1050, false], [700, false], [420, false], ...(guardados.size ? ([[1500, true], [1000, true]] as [number, boolean][]) : [])];
     for (const curtos of elenco.usados.length > 6 && elenco.umaClasse && !guardados.size ? [false, true] : [false])
       for (const [larg, descendo] of larguras) {
         const o = arrumarObjetos(elenco, larg, descendo, curtos);
