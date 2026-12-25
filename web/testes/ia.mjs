@@ -302,6 +302,15 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   await espera(20);
   confere(est.getState().preferencias.iaProvedor === 'anthropic' && d.getElementById('provedor-anthropic').getAttribute('aria-checked') === 'true', 'clicar no cartão escolhe o provedor');
   confere(!!d.getElementById('prefIaChave'), 'com um provedor de chave aparece o campo da chave');
+  const campoChave = () => d.getElementById('prefIaChave');
+  const olho = () => campoChave().parentElement.querySelector('.pc-ver');
+  confere(campoChave().type === 'password' && olho()?.textContent === 'Mostrar', 'a chave começa escondida, com o botão Mostrar');
+  olho().click();
+  await espera(20);
+  confere(campoChave().type === 'text' && olho().textContent === 'Esconder', 'Mostrar deixa ler a chave');
+  olho().click();
+  await espera(20);
+  confere(campoChave().type === 'password' && !d.getElementById('prefIaChaveFinal'), 'Esconder volta a cobrir a chave, sem guardar nada');
   confere(d.getElementById('provedor-compativel')?.textContent.includes('Outro endereço'), 'o compatível aparece como outro endereço');
 
   // No app chegam as contas dos planos: vêm primeiro, com o estado de cada uma.
