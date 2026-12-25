@@ -19,7 +19,7 @@ import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
 import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
-import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, pilhaDe } from './recursao';
+import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, blocoDoCaminho, pilhaDe } from './recursao';
 import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, anotarForaDeUso, anotarNos, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
@@ -368,10 +368,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const folgas = { lados: estreita ? 36 : 110, alto: MESA + 16, maximo: estreita ? 0.95 : 1 };
   /** Quem já tem um desenho por onde a recursão anda não precisa de outro. */
   const andaPorNos = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
-  let recursao = andaPorNos ? undefined : arvoreDeChamadas(passos);
-  let noFim: typeof recursao;
+  const recursao = andaPorNos ? undefined : arvoreDeChamadas(passos);
+  /** Como as chamadas aparecem: todas, só o caminho aberto, todas mas só no fim, ou nada. */
+  let chamadasEm: 'todas' | 'caminho' | 'no fim' | null = null;
   const pilha = recursao || andaPorNos ? undefined : pilhaDe(passos);
-  const formasDasChamadas = (b: Bloco): Montavel => ({ papel: 'chamadas', formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
+  const formasDasChamadas = (b: Bloco, papel = 'chamadas'): Montavel => ({ papel, formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
   const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
   /** As peças de um passo, as que ficam grandes e as que viram uma linha. `soLugar`: só interessa o tamanho. */
   const pecasDe = (e: Montagem, fora: Set<string> | undefined, soLugar = false) => {
@@ -397,8 +398,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length);
     if (dasCaixas[0].w) ms.push({ papel: 'caixas', formas: dasCaixas, peso: 0.6 });
     const fim = !soLugar && (e as Estado).fim;
-    const chamadas = soLugar ? null : recursao ? blocoDasChamadas(recursao, e as Estado) : noFim && fim ? blocoDasChamadas(noFim, e as Estado) : null;
-    if (chamadas) ms.push(formasDasChamadas(chamadas));
+    const chamadas = soLugar ? null : !recursao || (chamadasEm === 'no fim' && !fim) || !chamadasEm ? null : (chamadasEm === 'caminho' && !(fim && recursao.inteira) ? blocoDoCaminho : blocoDasChamadas)(recursao, e as Estado);
+    if (chamadas) ms.push(formasDasChamadas(chamadas, fim && recursao?.inteira && chamadasEm !== 'todas' ? 'chamadas:todas' : 'chamadas'));
     if (pilha && !fim) ms.push(formasDasChamadas(blocoDaPilha(pilha, e as Estado)));
     return { ms: comPapeis(ms), ds, tem, repetidas, cs, escondidas: soltas.length - cs.length };
   };
@@ -528,23 +529,26 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const pedacos = ks.slice(1).map((b, j) => ({ de: cortes[ks[j]], ate: cortes[b], ...melhorDe(ks[j], b) }));
     const finais = new Map<Plano, Plano>();
     if (recursao) {
-      const lugar = formasDasChamadas({ w: recursao.w, h: recursao.h, letra: 0.8, por() {} });
-      const com = (x: Plano) => {
+      const com = (x: Plano, { w, h }: { w: number; h: number }) => {
         const vs = unir([x.vs]);
-        juntar(vs, [lugar]);
+        juntar(vs, [formasDasChamadas({ w, h, letra: 0.8, por() {} })]);
         return { vs, pesos: new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? 1 : (PESOS[papel] ?? 0.6)])) };
       };
       const usam = pedacos.flatMap((x) => (x.planos.size ? [...x.planos.values()] : [x.junta.plano]));
-      const novas = usam.map((x) => ({ x, ...com(x) }));
-      const cabem = novas.every(({ x, vs, pesos }) => {
-        const { menor } = planejar(vs, pesos, vista, folgas, false).planta;
-        return menor >= (estreita ? 0.33 : 0.5) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
-      });
-      if (!cabem) {
-        // numa tela em pé que não a comporta, ela fica para o fim, quando as estruturas de dentro já saíram
-        if (estreita) noFim = recursao;
-        recursao = undefined;
-      } else for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true), fora: x.fora });
+      // a árvore inteira ou, se ela não couber com letra de ler, só o caminho aberto
+      for (const como of ['todas', 'caminho'] as const) {
+        if (chamadasEm || (como === 'todas' && !recursao.inteira)) continue;
+        const novas = usam.map((x) => ({ x, ...com(x, como === 'todas' ? recursao : recursao.caminho) }));
+        const cabem = novas.every(({ x, vs, pesos }) => {
+          const { menor } = planejar(vs, pesos, vista, folgas, false).planta;
+          return menor >= (estreita ? 0.33 : como === 'todas' ? 0.5 : 0.46) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
+        });
+        if (!cabem) continue;
+        chamadasEm = como;
+        for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true), fora: x.fora });
+      }
+      // sem lugar para nenhuma das duas, ela fica para o fim, quando as estruturas de dentro já saíram
+      if (!chamadasEm && recursao.inteira) chamadasEm = 'no fim';
     }
     const pesosDe = (de: number, ate: number, vs: Vagas) => {
       const usos = new Map<string, number>();
@@ -572,6 +576,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     let r = deles.get(chave);
     if (!r) {
       const vs = unir([plano.vs]);
+      // a árvore inteira, no fim, toma o lugar do caminho aberto
+      if (ms.some((x) => x.papel === 'chamadas:todas')) vs.delete('chamadas');
       juntar(vs, ms);
       deles.set(chave, (r = { ...planejar(vs, new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)])), vista, folgas, true), fora: plano.fora }));
     }
