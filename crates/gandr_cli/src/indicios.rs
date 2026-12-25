@@ -165,6 +165,8 @@ struct Leitor<'a> {
     campos_da_volta: BTreeSet<(String, String)>,
     posicoes: Vec<(usize, Posicao)>,
     subidas: BTreeSet<usize>,
+    /// `sala = portas[sala][k]`: quem está em `sala` passa para um da lista.
+    passeios: BTreeSet<usize>,
     unidas: BTreeSet<usize>,
     /// Variáveis que subiram por um vetor até a raiz.
     raizes: BTreeSet<usize>,
@@ -193,6 +195,8 @@ struct Leitor<'a> {
     /// `x.prox[k] = y` ou `x.prox[k] = y.prox[k]`: a função, a classe, o
     /// campo, `k`, `x`, `y` e se o valor é a mesma casa de `y`.
     costuras: Vec<Costura>,
+    /// `m & (1 << k)`: os inteiros usados como um conjunto de bits e o `k`.
+    bits: BTreeMap<(String, String), BTreeSet<String>>,
     no_construtor: bool,
     /// Vetores em que o programa escreve numa casa escolhida (`v[i] = x`).
     casas_postas: BTreeSet<usize>,
@@ -1034,6 +1038,23 @@ impl<'a> Leitor<'a> {
         }
     }
 
+    /// Em `m[x][k]` e em `m[x].obter(k, 0)`, a estrutura, quando `x` é a
+    /// variável `de`.
+    fn linha_de(&mut self, e: &'a Expr, de: usize) -> Option<usize> {
+        let linha = match &sem_desembrulhar(e).tipo {
+            ExprK::Indice(linha, _) => linha,
+            ExprK::Chamada { funcao, .. } => match &sem_desembrulhar(funcao).tipo {
+                ExprK::Membro { objeto, nome, .. } if nome == "obter" => objeto,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let ExprK::Indice(m, x) = &sem_desembrulhar(linha).tipo else {
+            return None;
+        };
+        (self.ler(x).var == Some(de)).then(|| self.ler(m).no)
+    }
+
     fn atribuir(&mut self, alvo: &'a Expr, soma: bool, valor: &'a Expr) {
         let v = self.ler(valor);
         let alvo = sem_desembrulhar(alvo);
@@ -1064,6 +1085,9 @@ impl<'a> Leitor<'a> {
                     self.vars[k].conta.get_or_insert((c, de));
                 }
                 // `x = pai[x]`: subiu uma ligação
+                if let Some(m) = self.linha_de(valor, k) {
+                    self.passeios.insert(m);
+                }
                 if let ExprK::Indice(o, i) = &sem_desembrulhar(valor).tipo {
                     if self.ler(i).var == Some(k) {
                         let o = self.ler(o).no;
@@ -1499,6 +1523,7 @@ impl<'a> Leitor<'a> {
             ExprK::Inteiro(n) => Some(*n),
             _ => None,
         };
+        self.anotar_bits(op, a, b);
         let (x, y) = (self.ler(a), self.ler(b));
         if op == OpBin::Coalescencia {
             self.unir(x.no, y.no);
@@ -1541,6 +1566,51 @@ impl<'a> Leitor<'a> {
             da_volta,
             resto_de: x.var.filter(|_| op == OpBin::Resto),
             ..Default::default()
+        }
+    }
+
+    /// `m & (1 << k)`, `m | 1 << k`, `m & ~(1 << k)` e `m >> k & 1`.
+    fn anotar_bits(&mut self, op: OpBin, a: &Expr, b: &Expr) {
+        if !matches!(op, OpBin::BitE | OpBin::BitOu | OpBin::BitXou) {
+            return;
+        }
+        let nome = |e: &Expr| match &tirar(e).tipo {
+            ExprK::Nome(n) => Some(n.clone()),
+            _ => None,
+        };
+        let um = |e: &Expr| matches!(tirar(e).tipo, ExprK::Inteiro(1));
+        let desloca = |e: &Expr| {
+            let e = match &tirar(e).tipo {
+                ExprK::Unaria(OpUn::BitNao, x) => tirar(x),
+                _ => tirar(e),
+            };
+            match &e.tipo {
+                ExprK::Binaria(OpBin::DeslEsq, u, k) if um(u) => nome(k),
+                _ => None,
+            }
+        };
+        let mut achados: Vec<(&Expr, String)> = Vec::new();
+        for (x, y) in [(a, b), (b, a)] {
+            if let Some(k) = desloca(y) {
+                achados.push((x, k));
+            }
+            if let (ExprK::Binaria(OpBin::DeslDir, m, k), true) = (&tirar(x).tipo, um(y)) {
+                achados.extend(nome(k).map(|k| (&**m, k)));
+            }
+        }
+        for (m, k) in achados {
+            let dono = match &tirar(m).tipo {
+                ExprK::Nome(n) => Some((self.funcoes[self.funcao].nome.clone(), n.clone())),
+                ExprK::Membro { objeto, nome, .. } if matches!(&tirar(objeto).tipo, ExprK::Nome(n) if n == "isto") =>
+                {
+                    let c = self.classe.clone().unwrap_or_default();
+                    Some((format!(".{c}"), nome.clone()))
+                }
+                _ => None,
+            };
+            if let Some(d) = dono {
+                self.bits.entry(d).or_default().insert(k);
+            }
         }
     }
 
@@ -1961,6 +2031,34 @@ impl<'a> Leitor<'a> {
                 }
             }
         }
+        // quem ficou com quem: `dono[vaga] = quem`, com `vaga` da lista de `quem`
+        for &n in &candidatas {
+            let Some(dentro) = papeis[&n].valores else {
+                continue;
+            };
+            // em `gosto[r][k]` só as casas lidas dizem de quem são as linhas
+            let das_casas = || {
+                let mut daqui = self.casas.iter().filter(|c| self.achar(c.estrutura) == n);
+                daqui.next().map(|c| self.achar(c.linha.no))
+            };
+            let de = papeis[&n].posicoes.or_else(das_casas);
+            let (Some(de), Some(para)) = (de, self.nos[dentro].item) else {
+                continue;
+            };
+            let para = self.achar(para);
+            let livres = |f: usize| papeis.values().all(|p| p.vertices != Some(f));
+            let par = |p: &Papel| {
+                p.escrita
+                    && (p.posicoes == Some(para) && p.valores == Some(de)
+                        || p.posicoes == Some(de) && p.valores == Some(para))
+            };
+            if de != para && livres(de) && livres(para) && papeis.values().any(par) {
+                if let Some(p) = papeis.get_mut(&n) {
+                    (p.rede, p.vertices) = (Some(RedeNoCodigo::DoisLados), Some(para));
+                    p.posicoes = Some(de);
+                }
+            }
+        }
         // as listas de vizinhos de dentro de cada rede
         let de_rede: BTreeSet<usize> = papeis
             .iter()
@@ -1969,6 +2067,9 @@ impl<'a> Leitor<'a> {
             .map(|i| self.achar(i))
             .collect();
         let mut ind = Indicios::default();
+        for ((dono, nome), quais) in std::mem::take(&mut self.bits) {
+            ind.em_bits(&dono, &nome, quais);
+        }
         let numeros: BTreeMap<usize, usize> =
             papeis.into_iter().map(|(n, p)| (n, ind.papel(p))).collect();
         let mut de: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -2126,6 +2227,10 @@ impl<'a> Leitor<'a> {
                 return Some((RedeNoCodigo::Vizinhos(parte.clone()), linhas?));
             }
         }
+        // o valor lido da linha de `a` vira a próxima linha
+        if na_lista(self, &self.passeios) && linhas.is_none_or(|l| l == item) {
+            return Some((RedeNoCodigo::Vizinhos(Parte::Inteiro), item));
+        }
         if self.calculada(n) {
             return None;
         }
@@ -2143,10 +2248,21 @@ impl<'a> Leitor<'a> {
                     .any(|d| d.decide && d.linha.var == c.coluna.var && d.coluna.var != c.linha.var)
             })
             .map(|c| self.achar(c.coluna.no));
+        // `m[a][i]` e `m[i][a]`, com `a` que não é só a conta de um laço
+        let dos_dois_lados = pares()
+            .filter(|c| c.linha.var.is_some_and(|a| !self.vars[a].contador))
+            .find(|c| {
+                pares().any(|d| {
+                    d.linha.var == c.coluna.var
+                        && d.linha.var.is_some()
+                        && d.coluna.var == c.linha.var
+                })
+            })
+            .map(|c| self.achar(c.linha.no));
         // `linha = m[a]` e depois `linha[b]`
         let colunas = self.nos[dentro].indice.map(|i| self.achar(i));
         let em_linhas = linhas.filter(|_| colunas == linhas);
-        let vertices = ligada.or(seguida).or(em_linhas)?;
+        let vertices = ligada.or(seguida).or(em_linhas).or(dos_dois_lados)?;
         Some((RedeNoCodigo::Matriz, vertices))
     }
 

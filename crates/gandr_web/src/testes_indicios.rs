@@ -473,3 +473,227 @@ escreva(\"fim\");
     assert_eq!(d.forma, "árvore");
     assert_eq!(d.ligacoes(), ["caixa>5", "caixa>8"]);
 }
+
+/// Os textos e papéis das peças do que vai ao lado de `nome`, no último passo.
+fn escrito(codigo: &str, nome: &str) -> String {
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let total = r.obter("total").and_then(Json::numero).unwrap_or(0.0) as usize;
+    let j = viagem_cenas(0, total);
+    let ps = lista(&j, "passos");
+    let mut ds = ps.iter().rev().flat_map(|p| lista(p, "desenhos"));
+    let dele = |d: &Json| lista(d, "nomes").iter().any(|n| n.texto() == Some(nome));
+    ds.find(dele).map(|d| d.escrever()).unwrap_or_default()
+}
+
+#[test]
+fn casas_que_dizem_a_proxima_viram_caminho() {
+    let volta = "var passa = [2, 0, 1, -1];
+var quem = 0;
+para k em 0..3 { quem = passa[quem]; }
+escreva(quem);
+";
+    let d = no_fim(volta, "passa");
+    assert_eq!(d.ao_lado, "grafo");
+    assert_eq!(d.ligacoes(), ["0>2", "1>0", "2>1"]);
+    let d = no_fim(
+        "var avisa = {\"Bia\": \"Leo\", \"Leo\": \"Nara\", \"Nara\": \"\"};
+var x = \"Bia\";
+enquanto x != \"\" { escreva(x); x = avisa[x]; }
+",
+        "avisa",
+    );
+    // o texto vazio é o fim, e não alguém
+    assert_eq!(d.ligacoes(), ["Bia>Leo", "Leo>Nara"]);
+    // a posição guardada noutro vetor não é um caminho dele
+    let d = no_fim(
+        "var lugar = [2, 0, 1];
+var soma = 0;
+para i em 0..3 { soma += lugar[i]; }
+escreva(soma);
+",
+        "lugar",
+    );
+    assert_eq!(d.ao_lado, "");
+}
+
+#[test]
+fn quem_sai_de_uma_casa_para_outra_da_lista_dela_anda_num_grafo() {
+    let d = no_fim(
+        "var saidas = [[1, 2], [2], [0, 1]];
+var aqui = 0;
+para k em 0..4 { aqui = saidas[aqui][k % tamanho(saidas[aqui])]; }
+escreva(aqui);
+",
+        "saidas",
+    );
+    assert_eq!(d.ao_lado, "grafo");
+    // com a chave escrita na ligação, quando a lista é um dicionário
+    let d = no_fim(
+        "var vai = [{\"a\": 1}, {\"a\": 1, \"b\": 2}, {\"b\": 0}];
+var estado = 0;
+para cada c em [\"a\", \"b\", \"b\"] { estado = vai[estado][c]; }
+escreva(estado);
+",
+        "vai",
+    );
+    assert_eq!(d.ao_lado, "grafo");
+    assert!(d.textos().contains(&"b"), "{:?}", d.textos());
+}
+
+#[test]
+fn quem_fica_com_quem_tem_dois_lados() {
+    let d = no_fim(
+        "var gente = [\"Ivo\", \"Lu\"];
+var podem = [[0, 1], [0, 2]];
+var chave = [-1, -1, -1];
+para pessoa em 0..2 {
+    para cada sala em podem[pessoa] {
+        se chave[sala] == -1 { chave[sala] = pessoa; sustar; }
+    }
+}
+escreva(gente[chave[0]], chave);
+",
+        "podem",
+    );
+    assert_eq!(d.ao_lado, "grafo");
+    assert_eq!(d.ligacoes(), ["Ivo>0", "Ivo>1", "Lu>0", "Lu>2"]);
+    let p = d.pintura.expect("tem pintura");
+    assert_eq!(lista(&p, "escolhidas").len(), 2, "{}", p.escrever());
+}
+
+#[test]
+fn heap_de_tres_filhos_e_quem_ja_saiu_dele() {
+    let descer = |filhos: &str| {
+        format!(
+            "funcao afunda(v: inteiro[], i: inteiro, fim: inteiro) {{
+    var maior = i;
+    {filhos}
+    se maior != i {{ v[i], v[maior] = v[maior], v[i]; afunda(v, maior, fim); }}
+}}
+var tempos = [9, 8, 7, 1, 2];
+v();
+funcao v() {{
+    para f de 4 ate 3 passo -1 {{
+        tempos[0], tempos[f] = tempos[f], tempos[0];
+        afunda(tempos, 0, f);
+    }}
+}}
+escreva(tempos);
+"
+        )
+    };
+    let dois = descer(
+        "var c = 2 * i + 1;
+    var d = 2 * i + 2;
+    se c < fim e v[c] > v[maior] { maior = c; }
+    se d < fim e v[d] > v[maior] { maior = d; }",
+    );
+    let tres = descer(
+        "para f de 3 * i + 1 ate 3 * i + 3 {
+        se f < fim e v[f] > v[maior] { maior = f; }
+    }",
+    );
+    for (codigo, ligacoes) in [(&dois, 4), (&tres, 4)] {
+        assert_eq!(no_fim(codigo, "tempos").ao_lado, "árvore");
+        assert_eq!(no_fim(codigo, "tempos").ligacoes().len(), ligacoes);
+        // a volta de `f = 3` acabou: as casas 3 e 4 já não são do heap
+        let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+        let total = r.obter("total").and_then(Json::numero).unwrap_or(0.0) as usize;
+        let todos = viagem_cenas(0, total).escrever();
+        assert!(todos.contains("\"fim\":3"), "o fim chega à cena");
+        assert!(todos.contains("\"papel\":\"livre\""));
+    }
+}
+
+#[test]
+fn campo_da_classe_aparece_com_as_variaveis() {
+    let codigo = "classe Fila {
+    estatico criadas = 0;
+    estatico constante MAXIMO = 9;
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; Fila.criadas += 1; }
+}
+var a = novo Fila(\"pao\");
+var b = novo Fila(\"queijo\");
+escreva(Fila.criadas);
+";
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let total = r.obter("total").and_then(Json::numero).unwrap_or(0.0) as usize;
+    let j = viagem_cenas(0, total);
+    let nomes = |p: &Json| -> Vec<String> {
+        lista(p, "globais")
+            .iter()
+            .map(|g| texto(g, "nome"))
+            .collect()
+    };
+    let fim = lista(&j, "passos").last().map(nomes).unwrap_or_default();
+    assert!(fim.contains(&"Fila.criadas".into()), "{fim:?}");
+    assert!(!fim.contains(&"Fila.MAXIMO".into()), "{fim:?}");
+}
+
+#[test]
+fn vetor_que_da_a_volta_diz_que_da() {
+    let redondo = "var turno = [\"Ana\", \"Caio\", \"Bia\"];
+var vez = 0;
+para k em 0..5 { escreva(turno[vez]); vez = (vez + 1) % tamanho(turno); }
+";
+    assert!(escrito(redondo, "turno").contains("\"circular\":true"));
+    // o resto de um valor qualquer escolhe um balde: não é uma volta
+    let baldes = "var baldes = [0, 0, 0];
+para cada x em [14, 7, 31] { baldes[x % 3] += 1; }
+escreva(baldes);
+";
+    assert!(!escrito(baldes, "baldes").contains("circular"));
+}
+
+#[test]
+fn o_numero_de_cada_vertice_vai_embaixo_dele() {
+    let d = no_fim(
+        "var perto = [[1, 2], [0], [0]];
+var longe = [-1, -1, -1];
+longe[0] = 0;
+var fila = [0];
+enquanto tamanho(fila) > 0 {
+    var a = fila.removerPrimeiro();
+    para cada b em perto[a] {
+        se longe[b] == -1 { longe[b] = longe[a] + 1; fila.adicionar(b); }
+    }
+}
+escreva(longe);
+",
+        "perto",
+    );
+    assert!(d.textos().contains(&"longe 1"), "{:?}", d.textos());
+}
+
+#[test]
+fn classes_que_se_apontam_nao_viram_grafo() {
+    let codigo = "classe Turma { nome: texto; alunos: Aluno[] = []; construtor(nome: texto) { isto.nome = nome; } }
+classe Aluno {
+    nome: texto;
+    turma: Turma;
+    construtor(nome: texto, turma: Turma) { isto.nome = nome; isto.turma = turma; turma.alunos.adicionar(isto); }
+}
+var t = novo Turma(\"3B\");
+var a = novo Aluno(\"Davi\", t);
+var b = novo Aluno(\"Sol\", t);
+escreva(tamanho(t.alunos));
+";
+    assert!(passos(codigo).iter().flatten().all(|d| d.forma != "grafo"));
+}
+
+#[test]
+fn o_no_que_volta_para_outro_aparece_uma_vez_so() {
+    let d = no_fim(
+        "classe Casa { valor: inteiro; esq: Casa?; dir: Casa?; construtor(valor: inteiro) { isto.valor = valor; } }
+var topo = novo Casa(8);
+topo.esq = novo Casa(3);
+topo.dir = novo Casa(12);
+topo.esq!.dir = topo.dir;
+escreva(topo.valor);
+",
+        "Casa",
+    );
+    let doze = d.textos().iter().filter(|t| **t == "12").count();
+    assert_eq!(doze, 1, "{:?}", d.textos());
+}

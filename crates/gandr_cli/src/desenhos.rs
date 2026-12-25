@@ -553,6 +553,12 @@ fn cena_do_painel(d: &Desenho) -> Json {
         if let Some(v) = &p.escolhidas {
             t.inserir("escolhidas", lista(v));
         }
+        if p.dois_lados {
+            let pares = p.apontam.iter();
+            let pares =
+                pares.map(|(n, c)| Json::Lista(vec![Json::from(&**n), Json::from(c.as_str())]));
+            t.inserir("apontam", Json::Lista(pares.collect()));
+        }
         if p.da_lista {
             t.inserir("daLista", true);
         }
@@ -636,7 +642,73 @@ pub fn letras_da_cena_json(r: &Retrato) -> Option<Json> {
         }
         j
     };
-    (!ls.is_empty()).then(|| Json::Lista(ls.iter().map(um).collect()))
+    let mut todas: Vec<Json> = ls.iter().map(um).collect();
+    todas.extend(bits_da_cena(r));
+    (!todas.is_empty()).then_some(Json::Lista(todas))
+}
+
+/// Os inteiros que a função de agora usa como um conjunto de bits: uma casa
+/// para cada bit, a do 0 primeiro.
+fn bits_da_cena(r: &Retrato) -> Vec<Json> {
+    let Some(q) = r.quadros.last() else {
+        return Vec::new();
+    };
+    let ind = &r.classes.indicios;
+    let funcao = match r.quadros.len() {
+        1 => "",
+        _ => nome_da_funcao(&q.funcao),
+    };
+    let numero = |v: &Visto| match v {
+        Visto::Simples { texto, tipo } if *tipo == "inteiro" => texto.parse::<u32>().ok(),
+        _ => None,
+    };
+    let mut achados: Vec<(String, u32, &[String])> = Vec::new();
+    let daqui = q.variaveis.iter().map(|x| (funcao, x));
+    for (f, (n, v)) in daqui.chain(r.globais.iter().map(|x| ("", x))) {
+        if let (Some(quais), Some(x)) = (ind.bits_de(f, n), numero(v)) {
+            if !achados.iter().any(|a| *a.0 == **n) {
+                achados.push((n.to_string(), x, quais));
+            }
+        }
+        if let ("isto", Visto::Ref(id)) = (&**n, v) {
+            let Some(Caixa::Objeto { classe, campos }) = r.caixa(*id) else {
+                continue;
+            };
+            for (c, v) in campos {
+                if let (Some(quais), Some(x)) = (ind.bits_de(&format!(".{classe}"), c), numero(v)) {
+                    achados.push((format!("isto.{c}"), x, quais));
+                }
+            }
+        }
+    }
+    let valor = |n: &str| {
+        let achado = q
+            .variaveis
+            .iter()
+            .chain(&r.globais)
+            .find(|(m, _)| **m == *n);
+        achado.and_then(|(_, v)| numero(v))
+    };
+    let em_json = |(nome, x, quais): (String, u32, &[String])| {
+        let bits = (u32::BITS - x.leading_zeros()) as usize;
+        let apontados: Vec<Json> = quais
+            .iter()
+            .filter_map(|k| Some((k, valor(k).filter(|v| *v < 32)?)))
+            .map(|(k, v)| {
+                Json::objeto()
+                    .com("nome", k.as_str())
+                    .com("eixo", 0usize)
+                    .com("valor", v as usize)
+            })
+            .collect();
+        Json::objeto()
+            .com("nome", nome.as_str())
+            .com("bits", x as usize)
+            .com("total", bits)
+            .com("marcas", marcas_json(&Default::default()))
+            .com("apontados", Json::Lista(apontados))
+    };
+    achados.into_iter().map(em_json).collect()
 }
 
 fn trecho_json((de, ate): (i64, i64)) -> Json {

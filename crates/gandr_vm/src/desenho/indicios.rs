@@ -31,6 +31,10 @@ pub enum RedeNoCodigo {
         para: Parte,
         dirigida: bool,
     },
+    /// `serve[a]` é a lista de quem `a` pode ter, e esses são de outra
+    /// família: um desenho de dois lados. O programa guarda noutro vetor quem
+    /// ficou com quem.
+    DoisLados,
 }
 
 /// O papel de uma estrutura no programa.
@@ -104,9 +108,25 @@ pub struct Indicios {
     /// Vetores de ligações costurados andar por andar (`novo.prox[k] =
     /// p.prox[k]` e depois `p.prox[k] = novo`): os de uma lista de saltos.
     andares: HashSet<(String, String)>,
+    /// Os inteiros em que o programa mexe bit por bit (`m | 1 << k`), pela
+    /// função e pelo nome ou pela classe e pelo campo, e as variáveis que
+    /// dizem o bit.
+    bits: HashMap<(String, String), Vec<String>>,
 }
 
 impl Indicios {
+    /// `dono` é a função da variável ou, com um ponto na frente, a classe do
+    /// campo.
+    pub fn em_bits(&mut self, dono: &str, nome: &str, quais: impl IntoIterator<Item = String>) {
+        let chave = (dono.to_string(), nome.to_string());
+        self.bits.entry(chave).or_default().extend(quais);
+    }
+
+    pub fn bits_de(&self, dono: &str, nome: &str) -> Option<&[String]> {
+        let chave = (dono.to_string(), nome.to_string());
+        self.bits.get(&chave).map(Vec::as_slice)
+    }
+
     pub fn papel(&mut self, p: Papel) -> usize {
         self.papeis.push(p);
         self.papeis.len() - 1

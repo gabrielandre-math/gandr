@@ -81,6 +81,19 @@ pub(super) fn dispor(
     pares.sort_unstable();
     pares.dedup();
     let anda = dirigido && !pares.is_empty() && camadas(n, &pares).is_some();
+    if let Some(k) = dois_lados(n, &pares).filter(|_| dirigido) {
+        let altura = (n - k).max(k);
+        return (0..n)
+            .map(|v| {
+                let (lado, i, quantos) = if v < k { (0, v, k) } else { (1, v - k, n - k) };
+                let desce = (altura - quantos) as f64 / 2.0 + i as f64;
+                (
+                    forma.rx + lado as f64 * (2.0 * forma.rx + 110.0 + folga),
+                    forma.ry + desce * (2.0 * forma.ry + 22.0),
+                )
+            })
+            .collect();
+    }
     let malha = Malha {
         forma,
         coluna: 2.0 * forma.rx + 46.0 + folga,
@@ -154,6 +167,16 @@ pub(super) fn dispor(
         *p = (p.0 - x0, p.1 - y0);
     }
     pontos
+}
+
+/// Os primeiros `k` vértices só têm ligações que saem, e para os outros: de um
+/// lado quem escolhe, do outro o que cada um pode ter. Com menos de duas saídas
+/// de alguém, é uma árvore ou um caminho qualquer.
+fn dois_lados(n: usize, pares: &[(usize, usize)]) -> Option<usize> {
+    let k = pares.iter().map(|p| p.0).max()? + 1;
+    let primeiro = pares.iter().map(|p| p.1).min()?;
+    let todos = (0..k).all(|v| pares.iter().any(|p| p.0 == v));
+    (primeiro >= k && k >= 2 && n - k >= 2 && todos && pares.len() > n - k).then_some(k)
 }
 
 /// O preço de uma aresta por cima de um vértice que não é dela.

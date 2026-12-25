@@ -98,17 +98,20 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const topo = p.quadros.length - 1;
       const agora: { nome: string; em: string; i: number }[] = [];
       const vivas = new Set<string>();
+      const apontam = d.pintura?.apontam && new Map(d.pintura.apontam);
       let base = -1;
       for (const q of doPasso(p))
         for (const v of q.vs) {
           const t = texto(v.valor);
-          if (t === null || !peca.has(t) || !andaEm(d.id, q.funcao, v.nome, p.usos)) continue;
+          // nos dois lados há um vértice 0: o núcleo diz qual é o da variável
+          const ali = apontam?.get(v.nome);
+          if (t === null || (apontam ? !ali || (q.fundo !== topo && q.vs !== p.globais) : !peca.has(t) || !andaEm(d.id, q.funcao, v.nome, p.usos))) continue;
           base = base < 0 ? q.fundo : Math.min(base, q.fundo);
           const k = `${q.fundo}/${v.nome}`;
           vivas.add(k);
           const antes = s.quando.get(k);
           if (!antes || antes[0] !== t) s.quando.set(k, [t, i]);
-          if (q.fundo === topo || q.vs === p.globais) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: peca.get(t)!, i: s.quando.get(k)![1] });
+          if (q.fundo === topo || q.vs === p.globais) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: ali ?? peca.get(t)!, i: s.quando.get(k)![1] });
         }
       for (const k of [...s.quando.keys()]) if (!vivas.has(k)) s.quando.delete(k);
       // uma busca que terminou, dentro de uma função, e outra que começa: as marcas são da nova
@@ -139,7 +142,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       }
       if (ultima && !s.vistos.has(ultima.em) && ligacao) s.andadas = new Set([...s.andadas, ligacao]);
       // olhar um vizinho, ou todos num laço, não é estar nele
-      const estao = daLista ? [] : d.pintura?.ponteiros.length ? agora.filter((a) => d.pintura!.andam.includes(a.nome)) : agora;
+      const estao = daLista || apontam ? [] : d.pintura?.ponteiros.length ? agora.filter((a) => d.pintura!.andam.includes(a.nome)) : agora;
       if (estao.some((a) => !s!.vistos.has(a.em))) s.vistos = new Set([...s.vistos, ...estao.map((a) => a.em)]);
       // quando o programa anota quem já visitou, vale o que ele anotou, e fica até ele começar outra vez
       const { vistos, escolhidas } = d.pintura ?? {};
@@ -147,7 +150,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       if (escolhidas) s.escolhidas = new Set(escolhidas);
       // com um número por vértice à vista, a cor de quem já passou se leria como o número dele
       const vistosAgora = s.anotados ?? (anotados ? new Set<string>() : s.vistos);
-      const andadas = s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados ? new Set<string>() : s.andadas);
+      const andadas = s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados || apontam ? new Set<string>() : s.andadas);
       m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: vistosAgora, andadas });
     }
     if (m.size) saida.set(p.passo, m);

@@ -511,6 +511,10 @@ pub struct Pintura {
     pub anotados: bool,
     /// Numa árvore dentro de um vetor, quantas casas ainda são dela.
     pub fim: Option<usize>,
+    /// Os vértices são de dois lados, com números que se repetem: que variável
+    /// está em que vértice.
+    pub dois_lados: bool,
+    pub apontam: Vec<(Txt, String)>,
 }
 
 /// Os lugares ocupados de uma fila circular com `capacidade` lugares.
