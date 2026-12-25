@@ -413,6 +413,23 @@ export function semConstrutores(passos: Passo[]) {
 }
 
 /**
+ * O vetor que uma função parada guarda não some quando quem está rodando não
+ * chega nele por um nome: ela continua dele na próxima vez.
+ */
+export function vetoresDasPausadas(passos: Passo[]) {
+  const vistos = new Map<number, Desenho>();
+  for (const p of passos) {
+    for (const d of p.desenhos) if (d.forma === 'vetor' && d.grade) vistos.set(d.id, d);
+    if (!vistos.size) continue;
+    const daqui = new Set([...p.desenhos.map((d) => d.id), ...p.desenhos.flatMap((d) => d.cobre ?? [])]);
+    const faltam = Object.values(p.montao).flatMap((o) => (o.campos && o.classe?.endsWith('()') ? Object.values(o.campos).filter((v) => ehRef(v) && vistos.has(v.ref) && !daqui.has(v.ref)).map((v) => v.ref!) : []));
+    if (!faltam.length) continue;
+    p.desenhos = [...p.desenhos, ...[...new Set(faltam)].map((id) => ({ ...vistos.get(id)!, apontados: [], marcas: { lidas: [], escritas: [], passadas: [], linhas: [] } }))];
+    p.cobertas = [...new Set([...(p.cobertas ?? []), ...faltam])];
+  }
+}
+
+/**
  * Uma função que produz aos poucos volta a rodar no começo do laço em que
  * parou: enquanto ele não pega o próximo valor, as variáveis de dentro dele
  * ainda são as do cartão que ela tinha enquanto esperava.
