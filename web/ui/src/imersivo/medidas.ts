@@ -123,7 +123,8 @@ export const emQueCasa = (k: number, naLinha: number, total: number): [number, n
 /** O tamanho de cada casa de um vetor. */
 export function medidaDaCasa(t: Tamanhos, id: number, estreita: boolean) {
   const maximo = t.itens.get(id) || 1;
-  return tamanhoDaCasa(t.letras.get(id) || 1, estreita ? 60 : maximo > 12 ? 64 : CASA, 26);
+  // com poucas casas, um texto comprido cabe inteiro
+  return tamanhoDaCasa(t.letras.get(id) || 1, estreita ? 60 : maximo > 12 ? 64 : CASA, 26, maximo < 5 ? 460 : undefined);
 }
 /** Em quantas casas por linha `n` casas podem ser divididas: numa linha só, em duas, em três... */
 export const divisoes = (n: number, linhas = 6) => [...new Set(Array.from({ length: Math.min(linhas, Math.ceil(n / 2)) || 1 }, (_, i) => Math.ceil(Math.max(1, n) / (i + 1))))];
