@@ -131,6 +131,8 @@ function TopoDaTurma({ t }: { t: DetalhesDaTurma }) {
   const sub = useTransform(scrollY, [0, faixa * 0.5], [1, 0], { clamp: true });
   const subAltura = useTransform(scrollY, [0, faixa * 0.5], [20, 0], { clamp: true });
   const logo = useTransform(scrollY, [0, faixa], [1, 0.7], { clamp: true });
+  // na capa presa e baixa, a logo sai antes de chegar no nome
+  const logoVisivel = useTransform(scrollY, [0, faixa * 0.55], [1, 0], { clamp: true });
   // gruda logo abaixo da barra do topo, que muda de altura no celular
   const [topo, setTopo] = useState(64);
   useLayoutEffect(() => {
@@ -157,7 +159,7 @@ function TopoDaTurma({ t }: { t: DetalhesDaTurma }) {
         </motion.p>
       </CapaDaTurma>
       {ap?.logo && (
-        <motion.div className="tm-turma-logo" style={reduzido ? undefined : { scale: logo }}>
+        <motion.div className="tm-turma-logo" style={reduzido ? undefined : { scale: logo, opacity: logoVisivel }}>
           <LogoDaTurma aparencia={ap} altura={34} />
         </motion.div>
       )}
