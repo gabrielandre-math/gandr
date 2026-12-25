@@ -1,0 +1,38 @@
+/// Constroi um heap de maximo em O(n), comecando pelo ultimo pai.
+
+/// Diz se todo filho e menor ou igual ao seu pai.
+funcao respeitaHeap(valores: inteiro[]): logico {
+    para filho de 1 ate valores.tamanho() - 1 {
+        se valores[filho] > valores[(filho - 1) / 2] { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+/// Afunda o valor da posicao `pai` ate ele ficar acima de filhos menores.
+funcao afundar(valores: inteiro[], pai: inteiro) {
+    const ultimo = valores.tamanho() - 1;
+    var atual = pai;
+    enquanto 2 * atual + 1 <= ultimo {
+        var maiorFilho = 2 * atual + 1;
+        se maiorFilho < ultimo e valores[maiorFilho + 1] > valores[maiorFilho] {
+            maiorFilho += 1;
+        }
+        se valores[atual] >= valores[maiorFilho] { retorna; }
+        valores.trocar(atual, maiorFilho);
+        atual = maiorFilho;
+    }
+}
+
+funcao construirHeap(valores: inteiro[]) {
+    const ultimoPai = valores.tamanho() / 2 - 1;
+    para pai de ultimoPai ate 0 passo -1 {
+        afundar(valores, pai);
+        escreva("depois do pai ${pai}: ${valores}");
+    }
+}
+
+var precos = [12, 48, 25, 70, 31, 90, 18, 65, 55];
+escreva("ja era heap?", respeitaHeap(precos));
+construirHeap(precos);
+escreva("virou heap?", respeitaHeap(precos));
+assercao precos[0] == maximo(precos), "a raiz precisa ser o maior";

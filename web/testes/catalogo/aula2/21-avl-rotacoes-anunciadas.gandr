@@ -1,0 +1,87 @@
+/**
+ * Arvore AVL com as rotacoes anunciadas.
+ * Invariante: em todo no, as alturas dos dois lados diferem em no maximo 1.
+ */
+classe NoAVL {
+    chave: inteiro;
+    altura: inteiro = 1;
+    esquerda: NoAVL? = nulo;
+    direita: NoAVL? = nulo;
+
+    construtor(chave: inteiro) { isto.chave = chave; }
+
+    /// Altura da direita menos altura da esquerda.
+    balanco(): inteiro {
+        retorna alturaDe(isto.direita) - alturaDe(isto.esquerda);
+    }
+
+    atualizarAltura() {
+        isto.altura = 1 + maximo(alturaDe(isto.esquerda), alturaDe(isto.direita));
+    }
+}
+
+funcao alturaDe(no: NoAVL?): inteiro {
+    retorna no?.altura ?? 0;
+}
+
+/// O filho da direita sobe e `no` desce para a esquerda.
+funcao girarParaEsquerda(no: NoAVL): NoAVL {
+    var filho = no.direita!;
+    escreva("  giro a esquerda: ${filho.chave} sobe, ${no.chave} desce");
+    no.direita = filho.esquerda;
+    filho.esquerda = no;
+    no.atualizarAltura();
+    filho.atualizarAltura();
+    retorna filho;
+}
+
+/// O filho da esquerda sobe e `no` desce para a direita.
+funcao girarParaDireita(no: NoAVL): NoAVL {
+    var filho = no.esquerda!;
+    escreva("  giro a direita: ${filho.chave} sobe, ${no.chave} desce");
+    no.esquerda = filho.direita;
+    filho.direita = no;
+    no.atualizarAltura();
+    filho.atualizarAltura();
+    retorna filho;
+}
+
+funcao equilibrar(no: NoAVL): NoAVL {
+    no.atualizarAltura();
+    se no.balanco() > 1 {
+        se no.direita!.balanco() < 0 { no.direita = girarParaDireita(no.direita!); }
+        retorna girarParaEsquerda(no);
+    }
+    se no.balanco() < -1 {
+        se no.esquerda!.balanco() > 0 { no.esquerda = girarParaEsquerda(no.esquerda!); }
+        retorna girarParaDireita(no);
+    }
+    retorna no;
+}
+
+funcao inserir(raiz: NoAVL?, chave: inteiro): NoAVL {
+    se raiz == nulo { retorna novo NoAVL(chave); }
+    var no = raiz!;
+    se chave < no.chave {
+        no.esquerda = inserir(no.esquerda, chave);
+    } senao {
+        no.direita = inserir(no.direita, chave);
+    }
+    retorna equilibrar(no);
+}
+
+/// Mostra a arvore deitada: a raiz fica na margem e a direita em cima.
+funcao mostrarDeitada(no: NoAVL?, nivel: inteiro) {
+    se no != nulo {
+        mostrarDeitada(no.direita, nivel + 1);
+        escreva("    ".repetir(nivel) + texto(no.chave));
+        mostrarDeitada(no.esquerda, nivel + 1);
+    }
+}
+
+var arvore: NoAVL? = nulo;
+para cada chave em [15, 25, 35, 10, 12, 30] {
+    escreva("inserir", chave);
+    arvore = inserir(arvore, chave);
+}
+mostrarDeitada(arvore, 0);

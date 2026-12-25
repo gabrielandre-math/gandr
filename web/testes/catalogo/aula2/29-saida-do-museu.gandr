@@ -1,0 +1,55 @@
+funcao principal() {
+    var planta = [
+        "S.#..",
+        "..#.#",
+        "#...."  ,
+        "..#.X"
+    ];
+    var passos: inteiro[][] = [];
+    para i de 0 ate 3 { passos.adicionar(vetor(5, -1)); }
+    var filaL = vetor(20, 0);
+    var filaC = vetor(20, 0);
+    var ini = 0;
+    var fim = 1;
+    passos[0][0] = 0;
+    var dl = [0, 1, 0, -1];
+    var dc = [1, 0, -1, 0];
+    var saidaL = -1;
+    var saidaC = -1;
+    enquanto ini < fim e saidaL == -1 {
+        var l = filaL[ini];
+        var c = filaC[ini];
+        ini += 1;
+        se planta[l][c] == `X` {
+            saidaL = l;
+            saidaC = c;
+        } senao {
+            para k de 0 ate 3 {
+                var nl = l + dl[k];
+                var nc = c + dc[k];
+                se nl >= 0 e nl < 4 e nc >= 0 e nc < 5 {
+                    se planta[nl][nc] != `#` e passos[nl][nc] == -1 {
+                        passos[nl][nc] = passos[l][c] + 1;
+                        filaL[fim] = nl;
+                        filaC[fim] = nc;
+                        fim += 1;
+                    }
+                }
+            }
+        }
+    }
+    se saidaL == -1 {
+        escreva("nao tem saida");
+    } senao {
+        escreva("saida em", passos[saidaL][saidaC], "passos");
+    }
+    para i de 0 ate 3 {
+        var desenho = "";
+        para j de 0 ate 4 {
+            se passos[i][j] == -1 { desenho += " " + texto(planta[i][j]); }
+            senao { desenho += " " + texto(passos[i][j]); }
+        }
+        escreva(desenho);
+    }
+}
+principal();

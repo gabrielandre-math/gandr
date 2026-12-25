@@ -1,0 +1,30 @@
+// testa se duas expressoes logicas sao iguais em todas as linhas da tabela
+var nomes = {verdadeiro: "V", falso: "F"};
+var expressoes: dicionario<texto, funcao(logico, logico, logico): logico> = {
+    "p -> (q -> r)": (p, q, r) => nao p ou (nao q ou r),
+    "(p e q) -> r": (p, q, r) => nao (p e q) ou r,
+    "(p -> q) -> r": (p, q, r) => nao (nao p ou q) ou r
+};
+
+var colunas: dicionario<texto, texto> = {n: "" para cada n em expressoes.chaves()};
+escreva("p q r |", expressoes.chaves().juntar(" | "));
+para cada p em [verdadeiro, falso] {
+    para cada q em [verdadeiro, falso] {
+        para cada r em [verdadeiro, falso] {
+            var linha = "${nomes[p]} ${nomes[q]} ${nomes[r]} |";
+            para cada (nome, conta) em expressoes {
+                var v = nomes[conta(p, q, r)];
+                colunas[nome] += v;
+                linha += v.centralizar(tamanho(nome) + 2) + "|";
+            }
+            escreva(linha);
+        }
+    }
+}
+
+var iguais: dicionario<texto, texto[]> = {:};
+para cada (nome, coluna) em colunas {
+    iguais.definirSeAusente(coluna, []);
+    iguais[coluna].adicionar(nome);
+}
+para cada (coluna, grupo) em iguais { escreva(coluna, "=>", grupo); }

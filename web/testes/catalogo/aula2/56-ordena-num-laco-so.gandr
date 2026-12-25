@@ -1,0 +1,14 @@
+// questao 1: ordene usando UM unico laco e nenhuma funcao pronta
+var v = [4, 1, 7, 3, 9, 2];
+var i = 0;
+var fim = 5;
+enquanto fim > 0 {
+    se v[i] > v[i + 1] {
+        v[i] = v[i] + v[i + 1];
+        v[i + 1] = v[i] - v[i + 1];
+        v[i] = v[i] - v[i + 1];
+    }
+    i = (i + 1) % fim;
+    se i == 0 { fim -= 1; }
+}
+escreva(v);

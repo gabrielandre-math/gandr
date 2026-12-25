@@ -1,0 +1,28 @@
+// o que precisa vir antes de cada peca
+var antes: dicionario<texto, conjunto<texto>> = {
+    "sapato": #{"meia", "calca"},
+    "calca": #{"cueca"},
+    "cinto": #{"calca", "camisa"},
+    "paleto": #{"cinto", "gravata"},
+    "gravata": #{"camisa"}
+};
+
+// inclui as pecas que so aparecem do lado direito
+para cada pecas em antes.valores() {
+    para cada p em pecas { antes.definirSeAusente(p, conjunto([])); }
+}
+
+var rodada = 1;
+enquanto nao antes.vazio() {
+    var prontas = [peca para cada (peca, falta) em antes se falta.tamanho() == 0];
+    se prontas.vazio() {
+        escreva("tem volta entre", antes.chaves());
+        sustar;
+    }
+    escreva("${rodada}a rodada:", prontas.juntar(", "));
+    para cada p em prontas { antes.remover(p); }
+    para cada falta em antes.valores() {
+        para cada p em prontas { falta.remover(p); }
+    }
+    rodada += 1;
+}

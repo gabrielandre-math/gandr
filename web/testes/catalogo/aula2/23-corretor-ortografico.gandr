@@ -1,0 +1,54 @@
+/**
+ * Distancia de edicao com a lista de correcoes.
+ * custo[i][j] = menor numero de mudancas para levar as i primeiras letras
+ * de `errada` as j primeiras letras de `certa`.
+ */
+funcao tabelaDeCustos(errada: texto, certa: texto): inteiro[][] {
+    var custo = [[0 para cada j em 0..=certa.tamanho()] para cada i em 0..=errada.tamanho()];
+    para i de 0 ate errada.tamanho() { custo[i][0] = i; }
+    para j de 0 ate certa.tamanho() { custo[0][j] = j; }
+
+    para i de 1 ate errada.tamanho() {
+        para j de 1 ate certa.tamanho() {
+            const troca = se errada[i - 1] == certa[j - 1] { 0 } senao { 1 };
+            custo[i][j] = minimo(
+                custo[i - 1][j - 1] + troca,
+                custo[i - 1][j] + 1,
+                custo[i][j - 1] + 1
+            );
+        }
+    }
+    retorna custo;
+}
+
+/// Volta do canto da tabela ate o comeco anotando cada mudanca.
+funcao correcoes(errada: texto, certa: texto, custo: inteiro[][]): texto[] {
+    var passos: texto[] = [];
+    var i = errada.tamanho();
+    var j = certa.tamanho();
+    enquanto i > 0 ou j > 0 {
+        se i > 0 e j > 0 e errada[i - 1] == certa[j - 1] e custo[i][j] == custo[i - 1][j - 1] {
+            i -= 1;
+            j -= 1;
+        } senao se i > 0 e j > 0 e custo[i][j] == custo[i - 1][j - 1] + 1 {
+            passos.adicionar("trocar ${errada[i - 1]} por ${certa[j - 1]}");
+            i -= 1;
+            j -= 1;
+        } senao se i > 0 e custo[i][j] == custo[i - 1][j] + 1 {
+            passos.adicionar("apagar ${errada[i - 1]}");
+            i -= 1;
+        } senao {
+            passos.adicionar("colocar ${certa[j - 1]}");
+            j -= 1;
+        }
+    }
+    passos.inverter();
+    retorna passos;
+}
+
+const errada = "ecessao";
+const certa = "excecao";
+var custo = tabelaDeCustos(errada, certa);
+para cada linha em custo { escreva(linha); }
+escreva("mudancas:", custo[errada.tamanho()][certa.tamanho()]);
+para cada passo_ em correcoes(errada, certa, custo) { escreva("-", passo_); }

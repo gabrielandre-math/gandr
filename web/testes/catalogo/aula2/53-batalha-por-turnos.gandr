@@ -1,0 +1,50 @@
+// quem tem o menor "relogio" age primeiro; heroi rapido joga mais vezes
+classe Lutador {
+    nome: texto;
+    vida: inteiro;
+    ataque: inteiro;
+    demora: inteiro;
+    relogio: inteiro;
+    time: inteiro;
+
+    construtor(nome: texto, time: inteiro, vida: inteiro, ataque: inteiro, demora: inteiro) {
+        isto.nome = nome;
+        isto.time = time;
+        isto.vida = vida;
+        isto.ataque = ataque;
+        isto.demora = demora;
+        isto.relogio = demora;
+    }
+
+    bate(alvo: Lutador) {
+        alvo.vida = maximo(0, alvo.vida - isto.ataque);
+        escreva("[${isto.relogio}] ${isto.nome} bate em ${alvo.nome} (${alvo.vida})");
+        isto.relogio += isto.demora;
+    }
+}
+
+var arena = [
+    novo Lutador("Ninja", 0, 12, 4, 2),
+    novo Lutador("Tanque", 0, 30, 7, 5),
+    novo Lutador("Ogro", 1, 20, 8, 4),
+    novo Lutador("Goblin", 1, 6, 3, 3)
+];
+
+enquanto verdadeiro {
+    var vez = arena[0];
+    para cada l em arena { se l.relogio < vez.relogio { vez = l; } }
+    // bate no inimigo com menos vida
+    var alvo: Lutador? = nulo;
+    para cada l em arena {
+        se l.time != vez.time e (alvo == nulo ou l.vida < alvo!.vida) { alvo = l; }
+    }
+    se alvo == nulo {
+        escreva("vitoria do time de", vez.nome);
+        sustar;
+    }
+    vez.bate(alvo!);
+    se alvo!.vida == 0 {
+        escreva("    ${alvo!.nome} caiu");
+        arena.remover(arena.indice(alvo!)!);
+    }
+}

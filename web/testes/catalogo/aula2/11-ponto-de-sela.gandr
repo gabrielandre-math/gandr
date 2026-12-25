@@ -1,0 +1,27 @@
+/* matriz guardada num vetor so: m[i * COL + j]
+   ponto de sela = menor da linha e maior da coluna */
+const LIN = 4;
+const COL = 4;
+var m = [9, 6, 7, 8,
+         3, 5, 2, 4,
+         8, 6, 9, 7,
+         1, 4, 3, 2];
+var i: int = 0;
+var j: int = 0;
+var k: int = 0;
+var achou: int = 0;
+
+para (i = 0; i < LIN; i++) {
+    var c = 0;
+    para (j = 1; j < COL; j++) {
+        se m[i * COL + j] < m[i * COL + c] { c = j; }
+    }
+    para (k = 0; k < LIN; k++) {
+        se m[k * COL + c] > m[i * COL + c] { sustar; }
+    }
+    se k == LIN {
+        escreva("sela em [${i}][${c}] = ${m[i * COL + c]}");
+        achou++;
+    }
+}
+escreva("total:", achou);

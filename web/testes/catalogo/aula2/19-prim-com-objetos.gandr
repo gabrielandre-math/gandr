@@ -1,0 +1,74 @@
+classe Vertice {
+    publico nome: texto;
+    publico visitado: logico = falso;
+    publico arestas: Aresta[] = [];
+
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Aresta {
+    publico origem: Vertice;
+    publico destino: Vertice;
+    publico custo: inteiro;
+
+    construtor(origem: Vertice, destino: Vertice, custo: inteiro) {
+        isto.origem = origem;
+        isto.destino = destino;
+        isto.custo = custo;
+    }
+}
+
+classe Grafo {
+    privado vertices: Vertice[] = [];
+
+    publico criarVertice(nome: texto): Vertice {
+        var v = novo Vertice(nome);
+        isto.vertices.adicionar(v);
+        retorna v;
+    }
+
+    publico ligar(a: Vertice, b: Vertice, custo: inteiro) {
+        a.arestas.adicionar(novo Aresta(a, b, custo));
+        b.arestas.adicionar(novo Aresta(b, a, custo));
+    }
+
+    publico arvoreMinima(): Aresta[] {
+        var escolhidas: Aresta[] = [];
+        isto.vertices[0].visitado = verdadeiro;
+        enquanto escolhidas.tamanho() < isto.vertices.tamanho() - 1 {
+            var melhor: Aresta? = nulo;
+            para cada v em isto.vertices {
+                se nao v.visitado { continua; }
+                para cada a em v.arestas {
+                    se nao a.destino.visitado e (melhor == nulo ou a.custo < melhor!.custo) {
+                        melhor = a;
+                    }
+                }
+            }
+            melhor!.destino.visitado = verdadeiro;
+            escolhidas.adicionar(melhor!);
+        }
+        retorna escolhidas;
+    }
+}
+
+var rede = novo Grafo();
+var sala = rede.criarVertice("Sala");
+var lab = rede.criarVertice("Lab");
+var bib = rede.criarVertice("Biblioteca");
+var sec = rede.criarVertice("Secretaria");
+var aud = rede.criarVertice("Auditorio");
+rede.ligar(sala, lab, 4);
+rede.ligar(sala, bib, 8);
+rede.ligar(lab, bib, 3);
+rede.ligar(lab, sec, 7);
+rede.ligar(bib, sec, 2);
+rede.ligar(sec, aud, 5);
+rede.ligar(bib, aud, 9);
+
+var total = 0;
+para cada a em rede.arvoreMinima() {
+    escreva("${a.origem.nome} - ${a.destino.nome}: ${a.custo} m");
+    total += a.custo;
+}
+escreva("cabo total: ${total} m");

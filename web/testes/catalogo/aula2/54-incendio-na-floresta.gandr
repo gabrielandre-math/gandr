@@ -1,0 +1,41 @@
+// T arvore, ~ agua, * fogo, x queimado; o fogo passa para os vizinhos a cada minuto
+var floresta = [
+    "TT~T".caracteres(),
+    "*TTT".caracteres()
+];
+var minuto = 0;
+var acendeu = falso;
+
+funcao vizinhoComFogo(l: inteiro, c: inteiro): logico {
+    para cada (dl, dc) em [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+        var a = l + dl;
+        var b = c + dc;
+        se 0 <= a < 2 e 0 <= b < 4 {
+            se floresta[a][b] == `*` { retorna verdadeiro; }
+        }
+    }
+    retorna falso;
+}
+
+funcao mostra() {
+    escreva("minuto ${minuto}:", [l.juntar("") para cada l em floresta].juntar("  "));
+}
+
+mostra();
+repita {
+    var depois = clonar(floresta);
+    acendeu = falso;
+    para l em 0..2 {
+        para c em 0..4 {
+            se floresta[l][c] == `*` { depois[l][c] = `x`; }
+            se floresta[l][c] == `T` e vizinhoComFogo(l, c) {
+                depois[l][c] = `*`;
+                acendeu = verdadeiro;
+            }
+        }
+    }
+    floresta = depois;
+    minuto += 1;
+    mostra();
+} ate nao acendeu;
+escreva("o fogo apagou no minuto", minuto);

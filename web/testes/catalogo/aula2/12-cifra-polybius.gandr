@@ -1,0 +1,35 @@
+/* quadrado de Polybius 5x5, I e J na mesma casa */
+const N = 5;
+var tab = vetor(25, 0);
+var msg = "ATAQUEHOJE";
+var saida = vetor(20, 0);
+var n = 0;
+var i = 0;
+var p = 0;
+
+// monta a tabela com os codigos das letras, pulando o J
+para (var c = 65; c <= 90; c++) {
+    se c != 74 {
+        tab[p] = c;
+        p++;
+    }
+}
+
+para (i = 0; i < tamanho(msg); i++) {
+    var c = msg[i].codigo();
+    se c == 74 { c = 73; }
+    p = 0;
+    enquanto tab[p] != c { p++; }
+    saida[n] = p / N + 1;
+    saida[n + 1] = p % N + 1;
+    n += 2;
+}
+para (i = 0; i < n; i += 2) { escreva(saida[i], saida[i + 1], separador: "", fim: " "); }
+escreva();
+
+// volta
+para (i = 0; i < n; i += 2) {
+    p = (saida[i] - 1) * N + saida[i + 1] - 1;
+    escreva(caractere(tab[p]), fim: "");
+}
+escreva();
