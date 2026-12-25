@@ -1,0 +1,17 @@
+// Cada dupla tem nome, vitórias, saldo e se ainda está no torneio, em quatro vetores.
+var duplas = ["Bia e Leo", "Caio e Nina", "Ivo e Rosa", "Duda e Tom", "Lia e Rui"];
+var vitorias = [2, 4, 1, 4, 3];
+var saldo = [5, 9, -7, 12, 1];
+var dentro = [verdadeiro, verdadeiro, verdadeiro, verdadeiro, verdadeiro];
+para vez em 0..3 {
+    var pior = -1;
+    para d em 0..tamanho(duplas) {
+        se dentro[d] {
+            se pior == -1 ou vitorias[d] < vitorias[pior] ou (vitorias[d] == vitorias[pior] e saldo[d] < saldo[pior]) {
+                pior = d;
+            }
+        }
+    }
+    dentro[pior] = falso;
+    escreva("sai", duplas[pior]);
+}

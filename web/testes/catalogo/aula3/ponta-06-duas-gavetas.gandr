@@ -1,0 +1,38 @@
+// Duas gavetas da mesma classe: a de fichas e a de chaves, cada uma com a própria contagem.
+classe Papel {
+    var escrito: texto;
+    var baixo: Papel?;
+    construtor(t: texto, baixo: Papel?) {
+        isto.escrito = t;
+        isto.baixo = baixo;
+    }
+}
+classe Gaveta {
+    var cima: Papel?;
+    var quantos: inteiro;
+    construtor() {
+        isto.cima = nulo;
+        isto.quantos = 0;
+    }
+    guarda(t: texto) {
+        isto.cima = novo Papel(t, isto.cima);
+        isto.quantos += 1;
+    }
+    tira(): texto {
+        se isto.cima == nulo {
+            retorna "nada";
+        }
+        var t = isto.cima!.escrito;
+        isto.cima = isto.cima!.baixo;
+        isto.quantos -= 1;
+        retorna t;
+    }
+}
+var fichas = novo Gaveta();
+var chaves = novo Gaveta();
+fichas.guarda("azul");
+fichas.guarda("rosa");
+chaves.guarda("porta");
+fichas.guarda(chaves.tira());
+chaves.guarda(fichas.tira());
+escreva(fichas.quantos, chaves.quantos);
