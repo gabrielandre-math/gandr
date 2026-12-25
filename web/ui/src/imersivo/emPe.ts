@@ -302,7 +302,7 @@ const [grafosEmPe, grafosDeitados] = [new WeakMap<Cena, Cena | null>(), new Weak
  */
 export const grafoEmPe = (d: Desenho) => grafoVirado(d, grafosEmPe, d.cena!.largura > d.cena!.altura * 1.15);
 /** Um grafo mais alto do que largo, numa tela deitada: as colunas de vértices viram linhas, e a tela, que é larga, mostra o grafo maior. */
-export const grafoDeitado = (d: Desenho) => grafoVirado(d, grafosDeitados, d.cena!.altura > d.cena!.largura * 0.95);
+export const grafoDeitado = (d: Desenho) => grafoVirado(d, grafosDeitados, d.cena!.altura > 250 && d.cena!.altura > d.cena!.largura * 0.95);
 function grafoVirado(d: Desenho, prontos: WeakMap<Cena, Cena | null>, serve: boolean): Cena | null {
   if (d.roda) return null;
   const c = d.cena!;

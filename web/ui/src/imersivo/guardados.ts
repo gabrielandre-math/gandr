@@ -5,7 +5,7 @@ import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { novo, type Atores } from './arranjo';
 import { escritaDe, FORA, foraDoTrecho, larguraDe, pelaClasse, tamanhoDaCasa } from './medidas';
 import { emCasa } from './nome';
-import { ehRef, type Desenho, type Passo, type Valor } from './rastro';
+import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor } from './rastro';
 
 export interface Guardado {
   /** A coleção, ou as coleções que passam por este campo: uma cópia nova fica no lugar da antiga. */
@@ -21,6 +21,8 @@ export interface Guardado {
   indices: boolean;
   /** Os objetos que passam por ela, na ordem em que entram. */
   itens: Set<number>;
+  /** Destes, os que não têm cartão: são linhas da ficha de outro vetor, e quem os segura aparece aqui, embaixo da casa. */
+  semCartao?: Set<number>;
   /** Objetos de classes diferentes sem nome próprio: a classe diz mais do que os números. */
   porClasse: boolean;
 }
@@ -126,9 +128,38 @@ export function medidaDoGuardado(g: Guardado, maximo: number): Medida {
   return { w: Math.max(nome, x + porLinha * cada), h: y + linhas * passo + 5, casa, chave, cabe, porLinha, linhas, passo, x, y };
 }
 
-const apontadosEm = (g: Guardado, d: Desenho | undefined) => (d?.apontados ?? []).filter((a) => a.eixo === 0 && a.valor >= 0 && a.valor < g.n);
+const apontadosEm = (g: Guardado, d: Desenho | undefined, p: Passo): Apontado[] => {
+  const js = (d?.apontados ?? []).filter((a) => a.eixo === 0 && a.valor >= 0 && a.valor < g.n);
+  if (!g.semCartao?.size) return js;
+  const xs = itensDe(p.montao[String(colecaoDe(g, p))]);
+  return [...js, ...variaveisDe(p).flatMap((v): Apontado[] => {
+    const k = ehRef(v.valor) && g.semCartao!.has(v.valor.ref) ? xs.findIndex((x) => x.ref === v.valor.ref) : -1;
+    return k < 0 || k >= g.n || js.some((a) => a.nome === v.nome) ? [] : [{ nome: v.nome, eixo: 0, valor: k }];
+  })];
+};
+/** O que está em cada ficha e também numa coleção de um cartão, e quantos sobram para esperar embaixo da ficha. */
+export function repartir(passos: Passo[], fichas: Map<number, { membros: Set<number>; foraDela: number }>, gs: Guardados) {
+  if (!fichas.size || !gs.size) return;
+  const grupos = [...new Set(gs.values())];
+  for (const g of grupos) g.semCartao = new Set([...g.itens].filter((x) => [...fichas.values()].some((f) => f.membros.has(x))));
+  const comEles = grupos.filter((g) => g.semCartao!.size);
+  if (!comEles.length) return;
+  const mais = new Map<number, number>();
+  for (const p of passos) {
+    const seguros = new Set(variaveisDe(p).flatMap((v) => (ehRef(v.valor) ? [v.valor.ref] : [])));
+    const guardados = new Set<number>();
+    for (const g of comEles) for (const x of itensDe(p.montao[String(colecaoDe(g, p))])) if (ehRef(x) && g.semCartao!.has(x.ref)) { guardados.add(x.ref); g.indices ||= seguros.has(x.ref); }
+    for (const [id, f] of fichas) {
+      const dentro = new Set(p.montao[String(id)]?.itens?.map((x) => x.ref));
+      mais.set(id, Math.max(mais.get(id) ?? 0, [...f.membros].filter((x) => seguros.has(x) && !dentro.has(x) && !guardados.has(x) && p.montao[String(x)]).length));
+    }
+  }
+  for (const [id, f] of fichas) f.foraDela = Math.min(f.foraDela, mais.get(id) ?? 0);
+}
+/** Os objetos que alguma coleção de cartão mostra neste passo. */
+export const nosGuardados = (gs: Guardados, p: Passo) => new Set([...new Set(gs.values())].flatMap((g) => (g.semCartao?.size ? itensDe(p.montao[String(colecaoDe(g, p))]).flatMap((x) => (ehRef(x) && g.semCartao!.has(x.ref) ? [x.ref] : [])) : [])));
 /** As variáveis que aparecem embaixo de uma casa dela. */
-export const nomesNoGuardado = (g: Guardado, p: Passo) => apontadosEm(g, p.desenhos.find((d) => d.id === colecaoDe(g, p))).filter((a) => !a.campo).map((a) => a.nome);
+export const nomesNoGuardado = (g: Guardado, p: Passo) => apontadosEm(g, p.desenhos.find((d) => d.id === colecaoDe(g, p)), p).filter((a) => !a.campo).map((a) => a.nome);
 
 /** As casas da coleção, a partir do canto (`x0`, `y0`) do lugar dela no cartão. Responde onde está a casa de cada objeto que ela guarda. */
 export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, 'passo' | 'pecas'>, x0: number, y0: number): Map<number, { x: number; k: number }> {
@@ -143,7 +174,7 @@ export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, '
   m.set(`bloco:${id}`, novo({ forma: 'texto', x: x0, y: y0 + (t.y ? 10 : ALTO / 2), z: -2, anc: 'e', texto: g.campo, tam: LETRA, apagado: 0.35, camada: 1 }));
   const cada = t.casa + (t.chave ? t.chave + 17 : VAO);
   const em = (k: number): [number, number] => [x0 + t.x + (k % t.porLinha) * cada + (t.chave ? t.chave + 3 : 0) + t.casa / 2, y0 + t.y + Math.floor(k / t.porLinha) * t.passo + ALTO / 2];
-  const apontados = apontadosEm(g, d);
+  const apontados = apontadosEm(g, d, p);
   const usada = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
   xs.slice(0, g.n).forEach((v, k) => {
     const [x, y] = em(k);

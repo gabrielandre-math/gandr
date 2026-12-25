@@ -15,8 +15,8 @@ import { cercoDe, comPapeis, dividir, type Enquadre, enquadrar, type Fixas, junt
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, osQueCabem, recolher, type Recolhida } from './caixas';
 import { atras, cruzam, pelosVaos } from './desvio';
 import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObjetos, soltosDe } from './cartoes';
-import { acharGuardados, medidaDoGuardado } from './guardados';
-import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
+import { acharGuardados, medidaDoGuardado, nosGuardados, repartir } from './guardados';
+import { acharFichas, blocosDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
 import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
@@ -58,6 +58,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   let jaNasLinhas = new WeakMap<Passo, Set<number>>();
   const nasLinhas = (p: Passo) => jaNasLinhas.get(p) ?? jaNasLinhas.set(p, nasFichas(p, fichas)).get(p)!;
   let guardados = acharGuardados(passos, soltos, fichas);
+  repartir(passos, fichas, guardados);
   /** A coleção que aparece dentro do cartão do objeto que a guarda. Quando o objeto vira uma lista ou uma árvore, não há mais cartão, e ela tem o bloco dela; num grafo, ela já está nas ligações. */
   const noCartao = (p: Passo, id: number) => guardados.has(id) && !p.desenhos.some((d) => !!d.cena && d.forma !== 'grafo' && d.id === guardados.get(id)!.dono);
   /** As arrumações dos cartões, da mais larga para a mais estreita. */
@@ -89,6 +90,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       jaSoltos = new WeakMap();
       jaNasLinhas = new WeakMap();
       guardados = acharGuardados(passos, soltos, fichas);
+      repartir(passos, fichas, guardados);
       objetos = arrumacoes();
     }
   }
@@ -388,7 +390,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       for (const x of juntos) usados.add(x.id);
       const peso = Math.max(...juntos.map((x) => pesoDe(x.id)));
       let formas: Bloco[];
-      if (fichas.has(d.id)) formas = (fichas.get(d.id)!.linhas > 8 ? [12, 8] : [12]).map((n) => ({ ...blocoDeFicha(d, e, fichas.get(d.id)!, t, n), perde: n < 12 ? 0.1 : 0 }));
+      if (fichas.has(d.id)) formas = blocosDeFicha(d, e, fichas.get(d.id)!, t, estreita, nosGuardados(guardados, p));
       else if (d.cena) formas = blocosDaCena(d, p, t, estreita, g?.get(d.id));
       else if (d.forma === 'matriz' || (t.tabela.has(d.id) && !p.montao[String(d.id)]?.itens?.length)) {
         const lados = ladosDe(d, p, t, letras.filter((x) => !comTabela.has(x.nome)));
