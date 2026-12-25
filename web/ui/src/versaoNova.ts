@@ -23,9 +23,9 @@ export async function procurarVersaoNova(agora = Date.now()) {
   lembrar(ULTIMA_VEZ, String(agora));
   const nova = await invoke<string | null>('versao_nova').catch(() => null);
   if (!nova || ler().iaProva) return;
-  toast(`Saiu o Gandr ${nova}`, {
+  toast(`Nova versão do Gandr: ${nova}`, {
     id: 'versao-nova',
-    description: 'Instale por cima do atual. Seus programas continuam aqui.',
+    description: 'Instale por cima da atual. Seus programas não são apagados.',
     duration: Infinity,
     closeButton: true,
     action: { label: 'Baixar', onClick: () => void invoke('versao_nova_abrir').catch(() => {}) },

@@ -67,7 +67,7 @@ async function carregar(modulo) {
   try {
     if (!(modulo instanceof WebAssembly.Module)) {
       const resposta = await fetch('gandr.wasm');
-      if (!resposta.ok) throw new Error(`não consegui baixar gandr.wasm (HTTP ${resposta.status})`);
+      if (!resposta.ok) throw new Error(`não foi possível baixar gandr.wasm (HTTP ${resposta.status})`);
       modulo = await WebAssembly.compile(await resposta.arrayBuffer());
     }
     gandr = GandrNucleo.criarGandr(modulo);

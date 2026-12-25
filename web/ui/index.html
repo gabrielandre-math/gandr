@@ -47,7 +47,7 @@
       }
       window.gandrVelho = velho;
       window.gandrSemRede = function () {
-        avisar('O editor não terminou de baixar', 'A internet caiu ou está muito lenta. O seu código guardado neste navegador não se perdeu.');
+        avisar('O editor não terminou de baixar', 'A internet caiu ou está muito lenta. O seu código continua guardado neste navegador.');
       };
       var antigo = !('noModule' in document.createElement('script')) || typeof WebAssembly !== 'object' || typeof Worker !== 'function' || typeof BigInt !== 'function';
       if (antigo) document.addEventListener('DOMContentLoaded', velho);

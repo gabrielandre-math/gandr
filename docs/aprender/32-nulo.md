@@ -106,10 +106,10 @@ Recife nulo
 sem endereço
 ```
 
-## `!`: certeza de que tem valor
+## `!`: quando você sabe que tem valor
 
-`x!` desembrulha o opcional. Se for nulo, o programa para com uma mensagem
-clara. Use só quando o nulo seria um erro de lógica.
+`x!` usa o valor do opcional. Se for nulo, o programa para com uma mensagem de
+erro. Use só quando o nulo seria um erro de lógica.
 
 ```gandr erro
 var v = [3, 5, 8];

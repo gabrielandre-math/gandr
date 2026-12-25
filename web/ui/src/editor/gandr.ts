@@ -435,7 +435,7 @@ export const TRECHOS: Completion[] = [
 /** Depois do `}` de um `se`: o `senao` já com o bloco. */
 export const TRECHO_SENAO = trecho('senao', 'bloco', 'senao {\n\t${}\n}');
 /** No corpo de uma classe. */
-export const TRECHO_CONSTRUTOR = trecho('construtor', 'como o objeto nasce', 'construtor(${1}) {\n\t${2}\n}');
+export const TRECHO_CONSTRUTOR = trecho('construtor', 'roda quando o objeto é criado', 'construtor(${1}) {\n\t${2}\n}');
 
 /**
  * Escreve o nome da função já com os parênteses: o cursor fica dentro quando ela

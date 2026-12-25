@@ -60,7 +60,7 @@ export function Problemas() {
         </AnimatePresence>
         {!todos.length ? (
           <Vazio icone={<Check size={22} />} titulo="Nenhum problema">
-            <p id="semProblemas">O Gandr verifica o código enquanto você digita. Erros e avisos aparecem aqui e sublinhados no editor.</p>
+            <p id="semProblemas">O Gandr verifica o código enquanto você digita. Os erros e os avisos aparecem aqui e ficam sublinhados no editor.</p>
           </Vazio>
         ) : (
           <ul className="lista-problemas" id="listaProblemas">

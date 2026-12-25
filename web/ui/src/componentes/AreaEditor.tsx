@@ -120,9 +120,9 @@ function Entrada({ painel }: { painel: React.RefObject<PanelImperativeHandle | n
         <button type="button" className="entrada-titulo" onClick={() => (painel.current?.isCollapsed() ? painel.current.expand() : painel.current?.collapse())}>
           <ChevronDown size={14} className="entrada-seta" />
           <label htmlFor="entrada">Entrada</label>
-          <span className="entrada-nota">{linhas ? `${linhas} ${linhas === 1 ? 'linha' : 'linhas'} para o leia()` : 'o que o leia() recebe, uma resposta por linha'}</span>
+          <span className="entrada-nota">{linhas ? `${linhas} ${linhas === 1 ? 'linha' : 'linhas'} para o leia()` : 'respostas para o leia(), uma por linha'}</span>
         </button>
-        <Dica texto="Quando a entrada acaba, o programa pergunta na Saída">
+        <Dica texto="Quando a entrada acabar, o programa pergunta na aba Saída">
           <span className="entrada-dica"><CornerDownLeft size={12} /> interativo</span>
         </Dica>
       </div>
