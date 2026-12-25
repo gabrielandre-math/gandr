@@ -11,11 +11,12 @@ enviado a um servidor; tudo fica no seu computador. Funciona em qualquer
 navegador atual, inclusive em computadores de laboratório sem permissão de
 instalação.
 
-O endereço é [gabrielandre-math.github.io/gandr/editor](https://gabrielandre-math.github.io/gandr/editor/).
+O endereço é
+[gabrielandre-math.github.io/gandr/editor](https://gabrielandre-math.github.io/gandr/editor/).
 
-Para ter o seu próprio, o professor (ou você mesmo) monta o site com `sh web/montar.sh` e o serve com
-`python3 web/servir.py`; o arquivo `web/LEIA-ME.md` do repositório explica os
-detalhes e como hospedar.
+Para ter o seu próprio, o professor (ou você mesmo) monta o site com
+`sh web/montar.sh` e o serve com `python3 web/servir.py`; o arquivo
+`web/LEIA-ME.md` do repositório explica os detalhes e como hospedar.
 
 ## B.2 A tela
 
@@ -35,14 +36,14 @@ detalhes e como hospedar.
 - **Passo a passo**: a execução vira uma linha do tempo. As setas do teclado
   avançam e voltam; o painel de memória mostra a pilha de chamadas, as
   variáveis, os objetos e as referências entre eles, destacando o que mudou.
-- **Paradas**: clique ao lado do número da linha (ou F9) para marcar uma
-  parada; F8 vai até a próxima e Shift+F8 volta à anterior. O botão direito
-  na marca (ou Shift+F9) abre a parada para pôr uma **condição** (`i == 3`),
-  a **passagem** em que ela vale (`3`, `>= 3`, `== 3` ou `% 2`) ou uma
-  **mensagem de registro** (`i = {i}, total = {total}`): com mensagem, a
-  parada escreve e segue sem parar, e as mensagens aparecem em Registros, no
-  painel de memória, com o passo de cada uma. Condição e passagem contam a
-  partir do começo da execução, mesmo quando você volta no tempo.
+- **Pontos de parada**: clique ao lado do número da linha (ou F9) para marcar
+  um ponto de parada. F8 vai até o próximo e Shift+F8 volta ao anterior. Com o
+  botão direito na marca (ou Shift+F9), você define uma **condição**
+  (`i == 3`), uma **contagem** (`3`, `>= 3`, `== 3` ou `% 2`) ou um
+  **registro** (`i = {i}, total = {total}`). Com um registro, o programa
+  escreve a mensagem e continua, e as mensagens aparecem em Registros, no
+  painel de memória. A condição e a contagem valem a partir do começo da
+  execução, mesmo quando você volta alguns passos.
 - **Observar**: no painel de memória, escreva expressões (`total / n`,
   `v[i]`, `conta.saldo`) e veja o valor delas em cada passo. Com o mouse
   parado num nome do código, o valor dele no passo aparece em cima da
@@ -106,9 +107,9 @@ fixos, sem conversa livre.
 - **Pedir uma dica**, no painel do exercício: o próximo passo, sem a
   resposta.
 
-Em Preferências, na parte **Ajuda da IA**, escolha o provedor e quanto a IA
-pode mostrar. Assim que o provedor está pronto (chave guardada, conta
-conectada ou Ollama aberto), a lista de modelos vem sozinha e o recomendado
+Em Preferências, na parte **Ajuda da IA**, escolha o provedor e o nível de
+ajuda. Assim que o provedor está pronto (chave guardada, conta
+conectada ou Ollama aberto), a lista de modelos é carregada automaticamente e o recomendado
 fica escolhido; se nenhum modelo foi escolhido ainda, o primeiro pedido faz o
 mesmo, sem passar por Preferências. Na lista, **Outro modelo...** abre um
 campo para digitar o nome. Nos modelos que pensam antes de responder (a linha
@@ -165,9 +166,10 @@ no modo prova, nenhuma conexão sai dele.
 
 Depois da primeira visita, o editor abre e funciona sem internet: rodar,
 corrigir exercícios, ler o livro e o passo a passo. Só a ajuda da IA e as
-atividades de turma precisam dela. Quando sai uma versão nova, o editor troca
-sozinho ao abrir; se você já estiver digitando, aparece um aviso e a troca
-espera você aceitar. O seu código continua no navegador nos dois casos.
+atividades de turma precisam dela. Quando sai uma versão nova, o editor é
+atualizado automaticamente ao abrir. Se você já estiver digitando, aparece um
+aviso e a atualização espera você aceitar. O seu código continua no navegador
+nos dois casos.
 
 ## B.7 Limitações
 

@@ -96,7 +96,7 @@ function Quadro({ titulo, linha, biblioteca, espera, variaveis, montao, classe, 
     <section className={`quadro ${classe}`}>
       <header className="cabecalho">
         <span className="nome-funcao" title={titulo}>{titulo}</span>
-        {biblioteca ? <span className="linha-quadro" title="Função da biblioteca">{biblioteca}</span> : linha ? <span className="linha-quadro" title={espera && `Parada aqui até ${espera} terminar`}>{`linha ${linha}${espera ? ', espera' : ''}`}</span> : null}
+        {biblioteca ? <span className="linha-quadro" title="Função da biblioteca">{biblioteca}</span> : linha ? <span className="linha-quadro" title={espera && `Esperando ${espera} terminar`}>{`linha ${linha}${espera ? ', espera' : ''}`}</span> : null}
       </header>
       {!variaveis.length ? (
         <div className="sem-variaveis">sem variáveis</div>
@@ -401,8 +401,8 @@ export function Memoria() {
   if (!rastro || !rastro.total || !p) {
     return (
       <div className="painel-memoria" id="memoriaVazia">
-        <Vazio icone={<Footprints size={22} />} titulo="Veja a memória mudar a cada linha">
-          <p>O passo a passo grava a execução. Depois você anda no tempo e vê as variáveis, a pilha de chamadas e os objetos com setas.</p>
+        <Vazio icone={<Footprints size={22} />} titulo="Acompanhe a memória linha por linha">
+          <p>Rode o passo a passo para ver as variáveis, a pilha de chamadas e os objetos em cada linha do programa.</p>
           <Botao variante="primario" id="btPassoVazio" icone={<Footprints size={15} />} onClick={c.passoAPasso} disabled={rodando}>
             Rodar passo a passo
           </Botao>
@@ -458,7 +458,7 @@ export function Memoria() {
                   <Switch.Root className="chave" id="mReferencias" checked={verReferencias} onCheckedChange={(v) => c.mudarPreferencias({ verReferencias: v })}>
                     <Switch.Thumb className="chave-bola" />
                   </Switch.Root>
-                  Ver como fica guardado
+                  Mostrar referências
                 </label>
               ) : null}
             </h3>

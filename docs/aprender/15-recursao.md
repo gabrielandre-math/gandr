@@ -52,8 +52,8 @@ escreva(fib(5));
 ```
 
 O número de chamadas cresce quase como 2ⁿ. Para `n = 40` são centenas de
-milhões. Guardar os resultados já calculados resolve: o decorador
-`@memorizar` faz isso sozinho.
+milhões. Para resolver, guarde os resultados já calculados. O decorador
+`@memorizar` faz isso automaticamente.
 
 ```gandr
 @memorizar
@@ -102,7 +102,7 @@ oãsrucer
 
 ## Torre de Hanói
 
-O exemplo clássico em que a recursão é a solução mais natural:
+Um exemplo clássico em que a recursão é a solução mais simples:
 
 ```gandr
 funcao hanoi(n: inteiro, origem: texto, destino: texto, auxiliar: texto) {
@@ -130,7 +130,7 @@ disco 1 de A para C
 ## Erros comuns
 
 Sem caso base, ou com um passo que não diminui o problema, a recursão não
-para. O gandr. interrompe quando a pilha de chamadas fica funda demais e
+para. O Gandr interrompe quando a pilha de chamadas fica funda demais e
 mostra onde:
 
 ```gandr erro

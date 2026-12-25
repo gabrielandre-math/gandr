@@ -1397,7 +1397,7 @@ impl<'c> Verificador<'c> {
                     _ => d,
                 },
             };
-            d = d.explicando("no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos");
+            d = d.explicando("no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não são convertidos para lógico automaticamente");
             self.erro(d);
         }
     }
@@ -1923,19 +1923,19 @@ impl<'c> Verificador<'c> {
     fn sugestao_conversao(&self, d: Diagnostico, de: &Tipo, para: &Tipo) -> Diagnostico {
         match (de, para) {
             (Tipo::Real, Tipo::Inteiro) => d
-                .explicando("real não vira inteiro sozinho, porque perderia a parte fracionária")
+                .explicando("real não é convertido para inteiro automaticamente, porque perderia a parte fracionária")
                 .sugerindo("para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))"),
             (Tipo::Texto, Tipo::Inteiro) => d.sugerindo("para converter texto em número use inteiro(valor)"),
             (Tipo::Texto, Tipo::Real) => d.sugerindo("para converter texto em número use real(valor)"),
             (Tipo::Real | Tipo::Texto, Tipo::Decimal) => d
-                .explicando("real e texto não viram decimal sozinhos; a conversão precisa ficar à vista")
+                .explicando("real e texto não são convertidos para decimal automaticamente; escreva a conversão no código")
                 .sugerindo("converta com decimal(valor), por exemplo decimal(\"19.90\")"),
             (Tipo::Real | Tipo::Texto | Tipo::Decimal, Tipo::Grande) => d.sugerindo("converta com inteiroGrande(valor)"),
             (Tipo::Grande, Tipo::Inteiro) => d
-                .explicando("inteiroGrande não vira inteiro sozinho, porque o valor pode não caber em 64 bits")
+                .explicando("inteiroGrande não é convertido para inteiro automaticamente, porque o valor pode não caber em 64 bits")
                 .sugerindo("converta com inteiro(valor), que para com E3001 se não couber"),
             (Tipo::Decimal, Tipo::Inteiro) => d
-                .explicando("decimal não vira inteiro sozinho, porque perderia as casas depois da vírgula")
+                .explicando("decimal não é convertido para inteiro automaticamente, porque perderia as casas depois da vírgula")
                 .sugerindo("converta com inteiro(valor), que descarta as casas"),
             (Tipo::Grande | Tipo::Decimal, Tipo::Real) => d.sugerindo("converta com real(valor), que dá o real mais próximo"),
             (Tipo::Texto, Tipo::Caractere) => d.sugerindo("um caractere fica entre aspas simples: 'a'"),

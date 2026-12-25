@@ -67,7 +67,7 @@ function Diagrama({ trecho }: { trecho: Trecho }) {
     <figure className="ap-diagrama" ref={ref} data-tipo={trecho.diagrama}>
       <div className={`ap-diagrama-tela ${trecho.diagrama === 'memoria' ? '' : 'diagrama-svg'}`} aria-busy={!pronto && !falha}>
         {falha ? (
-          <p className="ap-diagrama-falha">Não deu para desenhar: {falha}</p>
+          <p className="ap-diagrama-falha">Não foi possível desenhar: {falha}</p>
         ) : retrato ? (
           <DesenhoMemoria retrato={retrato} />
         ) : svg ? (
@@ -115,7 +115,7 @@ export function TrechoGandr({ trecho, titulo }: { trecho: Trecho; titulo: string
       setCopiado(true);
       setTimeout(() => setCopiado(false), 1600);
     } else {
-      setFalha('O navegador não deixou copiar. Selecione o código e copie com Ctrl+C.');
+      setFalha('O navegador bloqueou a cópia. Selecione o código e copie com Ctrl+C.');
     }
   };
   const aoAbrir = async () => {
@@ -160,12 +160,12 @@ export function TrechoGandr({ trecho, titulo }: { trecho: Trecho; titulo: string
           {rodada ? (
             <motion.div key="rodou" className="ap-rodada" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               {rodada.falhou ? <Resultado rotulo="Erro" texto={rodada.erros} tom="erro" /> : <Resultado rotulo="Saída" texto={rodada.saida.replace(/\n$/, '')} />}
-              {rodada.falhou && rodada.saida && <Resultado rotulo="Saída antes" texto={rodada.saida.replace(/\n$/, '')} />}
+              {rodada.falhou && rodada.saida && <Resultado rotulo="Saída antes do erro" texto={rodada.saida.replace(/\n$/, '')} />}
               <p className={`ap-confere ${bate ? 'ap-confere-sim' : 'ap-confere-nao'}`} role="status">
                 {bate ? <Check size={14} aria-hidden /> : <X size={14} aria-hidden />}
-                {bate ? (trecho.erro ? 'Deu o erro que o texto mostra.' : 'Igual à saída do texto.') : 'Diferente do texto. Veja o esperado abaixo.'}
+                {bate ? (trecho.erro ? 'O erro é o mesmo do texto.' : 'Igual à saída do texto.') : 'Diferente do texto. Veja abaixo o resultado esperado.'}
                 <button type="button" className="ap-limpar" onClick={() => setRodada(null)}>
-                  Voltar ao esperado
+                  Limpar resultado
                 </button>
               </p>
               {!bate && (trecho.erro ? <Resultado rotulo="Esperado" texto={trecho.erroEsperado ?? ''} tom="erro" /> : <Resultado rotulo="Esperado" texto={trecho.saida ?? ''} />)}

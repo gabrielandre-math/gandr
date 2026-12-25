@@ -5,9 +5,8 @@ resumo: Declarar funções com parâmetros e retorno, tipos, valores padrão, ar
 livro: 06-funcoes
 ---
 
-Uma função dá nome a um trecho de código que se repete ou que merece ser
-pensado separado. Ela é declarada com `funcao` (ou `funcao`) e chamada pelo
-nome.
+Uma função dá nome a um trecho de código que se repete ou que faz uma tarefa
+específica. Ela é declarada com `funcao` e chamada pelo nome.
 
 ```gandr
 funcao saudar(nome) {

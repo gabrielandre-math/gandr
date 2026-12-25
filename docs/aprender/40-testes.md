@@ -5,8 +5,8 @@ resumo: Conferir o próprio código com asserção, exemplos na documentação e
 livro: 06-funcoes
 ---
 
-Testar é escrever, em código, o que a função deveria fazer, e deixar o
-computador conferir sempre que algo mudar.
+Um teste é um código que confere se a função faz o que deveria. Você roda os
+testes de novo sempre que mudar alguma coisa.
 
 ## `assercao`
 

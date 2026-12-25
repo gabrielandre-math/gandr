@@ -15,15 +15,15 @@ function DuasAbas() {
         <motion.section key="duas" id="faixaDuasAbas" className="faixa-guarda" role="status" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
           <div className="faixa-guarda-texto">
             <strong>
-              {d.arquivos.join(', ')} {d.arquivos.length === 1 ? 'mudou' : 'mudaram'} aqui e em outra aba, de jeitos diferentes.
+              {d.arquivos.join(', ')} {d.arquivos.length === 1 ? 'foi alterado' : 'foram alterados'} nesta aba e também em outra.
             </strong>
-            <span>As duas versões estão guardadas. A desta aba continua aberta, com o nome {d.copia}.</span>
+            <span>As duas versões foram guardadas. A desta aba continua aberta com o nome {d.copia}.</span>
           </div>
           <Botao variante="secundario" tamanho="p" id="btOutraVersao" onClick={() => c.abrirProjeto(d.original.id)}>
             Abrir a outra versão
           </Botao>
           <Botao variante="fantasma" tamanho="p" id="btSeguirAqui" onClick={() => definir({ duasAbas: null })}>
-            Seguir nesta
+            Continuar nesta
           </Botao>
         </motion.section>
       )}
@@ -49,7 +49,7 @@ function VersaoNova() {
         <motion.section key="versao" id="faixaVersao" className="faixa-guarda" role="status" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
           <div className="faixa-guarda-texto">
             <strong>Há uma versão nova do editor.</strong>
-            <span>A página recarrega e seu código continua aqui. Se deixar para depois, a troca acontece quando você abrir o editor de novo.</span>
+            <span>A página vai recarregar e o seu código continua guardado. Se deixar para depois, a atualização é feita na próxima vez que você abrir o editor.</span>
           </div>
           <Botao variante="secundario" tamanho="p" id="btAtualizarEditor" onClick={() => { c.salvarAgora(); atualizarEditor(); }}>
             Atualizar
@@ -84,9 +84,9 @@ function SemGuarda() {
             <span>
               {perdendo
                 ? bloqueada
-                  ? 'Este navegador não deixa o editor guardar nada, talvez por ser uma janela anônima. Baixe uma cópia antes de fechar a aba.'
+                  ? 'Este navegador bloqueou o armazenamento. Isso acontece em janelas anônimas. Baixe uma cópia antes de fechar a aba.'
                   : 'O navegador está sem espaço. Baixe uma cópia antes de fechar a aba, ou apague projetos que não usa.'
-                : 'Seu código continua guardado, num espaço reserva. Baixe uma cópia por garantia e apague projetos que não usa.'}
+                : 'Seu código continua guardado, mas o espaço está acabando. Baixe uma cópia por garantia e apague projetos que não usa.'}
             </span>
           </div>
           {!bloqueada && (

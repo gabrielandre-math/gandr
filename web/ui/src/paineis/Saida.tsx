@@ -336,7 +336,7 @@ export async function salvarSaida() {
     const onde = NATIVO ? await salvarPartes('saida.txt', partes) : await baixar('saida.txt', new Blob(partes, { type: 'text/plain;charset=utf-8' }));
     if (onde) c.aviso(NATIVO ? `Saída salva em ${onde}` : 'Saída salva em saida.txt');
   } catch (e) {
-    c.aviso(`Não consegui salvar a saída: ${(e as Error)?.message || e}`);
+    c.aviso(`Não foi possível salvar a saída: ${(e as Error)?.message || e}`);
   }
 }
 
@@ -371,7 +371,7 @@ export function Saida() {
         {!semTexto && buffer.linhas > 1 && <span className="contagem-saida">{buffer.linhas.toLocaleString('pt-BR')} linhas</span>}
         {antiga && !semTexto && !rodando && (
           <span className="saida-antiga" role="status" title={`O código mudou depois desta execução. ${teclaCtrl}+Enter roda a versão atual.`}>
-            de antes da última mudança no código
+            anterior à última mudança no código
           </span>
         )}
         <span className="espaco" />
@@ -402,9 +402,9 @@ export function Saida() {
               </div>
             ) : (
               <div className="rolagem">
-                <Vazio icone={<Terminal size={22} />} titulo="Nada escrito ainda">
+                <Vazio icone={<Terminal size={22} />} titulo="Nenhuma saída ainda">
                   <p>
-                    {semTeclado() ? <>Toque em Executar para rodar o programa.</> : <>Rode o programa com <kbd>{teclaCtrl}</kbd> <kbd>Enter</kbd>.</>} O que ele escrever aparece aqui, e o <code>leia()</code> pergunta aqui quando a entrada acaba.
+                    {semTeclado() ? <>Toque em Executar para rodar o programa.</> : <>Rode o programa com <kbd>{teclaCtrl}</kbd> <kbd>Enter</kbd>.</>} O que ele escrever aparece aqui. As respostas do <code>leia()</code> também são digitadas aqui.
                   </p>
                 </Vazio>
               </div>
@@ -423,7 +423,7 @@ export function Saida() {
             <p key={`${d.arquivo}:${d.linha}`}>
               <LinkLinha linha={d.linha!} coluna={d.coluna} arquivo={d.arquivo}>{`Linha ${d.linha}`}</LinkLinha>
               <span>
-                calcula um valor e não mostra. {d.sugestao && <ComCodigo texto={d.sugestao[0].toUpperCase() + d.sugestao.slice(1)} />}
+                calcula um valor, mas não mostra. {d.sugestao && <ComCodigo texto={d.sugestao[0].toUpperCase() + d.sugestao.slice(1)} />}
               </span>
               <button type="button" className="bt bt-fantasma bt-p" onClick={() => c.corrigirNaLinha(d)}>
                 <span className="bt-texto">Corrigir</span>

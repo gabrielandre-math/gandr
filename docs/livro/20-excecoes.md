@@ -7,7 +7,7 @@
 
 ## 20.1 Quando algo dá errado
 
-Um programa encontra situações que não pode resolver sozinho: o usuário
+Um programa encontra situações que não consegue resolver: o usuário
 digitou letras onde se esperava um número, um arquivo não existe, um saque é
 maior que o saldo. Sem tratamento, o programa para com a mensagem de erro.
 Com **exceções**, o ponto onde o problema é descoberto **lança** um erro, e um

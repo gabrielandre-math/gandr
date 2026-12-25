@@ -904,6 +904,8 @@ fn resumo(c: &Correcao) -> String {
     for o in c.observacoes.iter().take(3) {
         // cada observação vira uma frase: "Não compilou (...)."
         let o = o.trim().trim_end_matches('.');
+        // o marcador interno vira a frase que o aluno e o professor leem
+        let o = &o.replacen("falta avaliar à mão", "o professor ainda vai corrigir", 1);
         let mut letras = o.chars();
         if let Some(primeira) = letras.next() {
             partes.push(format!("{}{}.", primeira.to_uppercase(), letras.as_str()));

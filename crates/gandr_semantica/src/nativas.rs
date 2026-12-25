@@ -411,7 +411,7 @@ nativas! {
     "arquivos.apagar" => "(caminho: texto): vazio", "Apaga o arquivo ou a pasta vazia.";
     "arquivos.listar" => "(pasta: texto = nulo): texto[]", "Os nomes dentro da pasta (a atual se omitida), em ordem alfabética.";
     "arquivos.abrir" => "(caminho: texto, modo: texto = nulo): Arquivo",
-        "Abre o arquivo para ler (\"l\", o padrão), escrever do zero (\"e\") ou acrescentar (\"a\"). Use com `tendo arquivos.abrir(c) como arq { ... }` para fechar sozinho.";
+        "Abre o arquivo para ler (\"l\", o padrão), escrever do zero (\"e\") ou acrescentar (\"a\"). Use com `tendo arquivos.abrir(c) como arq { ... }` para fechar automaticamente.";
     "arquivos.caminho", variadico 0 => "(partes: qualquer): texto", "Junta as partes de um caminho com a barra do sistema: arquivos.caminho(\"dados\", \"notas.csv\").";
     "arquivos.nome" => "(caminho: texto): texto", "O nome do arquivo, sem as pastas: \"notas.csv\".";
     "arquivos.extensao" => "(caminho: texto): texto", "A extensão, sem o ponto: \"csv\" (vazio se não houver).";
@@ -471,7 +471,7 @@ nativas! {
     "rede.cliente" => "(urlBase: texto = nulo, cabecalhos: qualquer = nulo, tempoLimite: inteiro = nulo): ClienteHttp",
         "Um cliente HTTP que guarda a URL base, cabeçalhos e tempo limite: c.obter(\"/alunos\"), c.enviar(\"/alunos\", dados), c.cabecalho(\"Authorization\", \"...\").";
     "rede.conectar" => "(host: texto, porta: inteiro, tempoLimite: inteiro = nulo): Conexao",
-        "Abre uma conexão TCP: escreva com escrever(t) ou escreverLinha(t), leia com lerLinha(), ler() ou lerTudo() e feche com fechar() (o `tendo` fecha sozinho).";
+        "Abre uma conexão TCP: escreva com escrever(t) ou escreverLinha(t), leia com lerLinha(), ler() ou lerTudo() e feche com fechar() (o `tendo` fecha automaticamente).";
     "rede.ouvir" => "(porta: inteiro, endereco: texto = nulo): Servidor",
         "Abre um servidor TCP na porta (só para esta máquina, 127.0.0.1, se o endereço for omitido; \"0.0.0.0\" aceita de fora). Use aceitar() para esperar cada conexão; a porta 0 deixa o sistema escolher, e porta() diz qual foi.";
     "rede.servirHttp" => "(porta: qualquer, tratador: qualquer, maximo: inteiro = nulo, endereco: texto = nulo): inteiro",
@@ -772,7 +772,7 @@ nativas! {
     "memoria" => "(): vazio",
         "Escreve o estado atual da memória: a pilha de chamadas com as variáveis de cada função, as globais e os objetos do montão.";
     "coletarCiclos" => "(): inteiro",
-        "Roda agora o coletor de ciclos e devolve quantos valores ele liberou: vetores, objetos e dicionários que só seguravam uns aos outros (a.outro = b, b.outro = a) e que nenhuma variável alcança mais. O coletor também roda sozinho de tempos em tempos.";
+        "Roda agora o coletor de ciclos e devolve quantos valores ele liberou: vetores, objetos e dicionários que só seguravam uns aos outros (a.outro = b, b.outro = a) e que nenhuma variável alcança mais. O coletor também roda automaticamente de tempos em tempos.";
     "desenhar" => "(valor: qualquer, formato: texto = nulo): texto?",
         "Desenha a estrutura: vetores com índices, e objetos de classes marcadas com @visualizar (lista como caixas e setas, árvore, grafo, heap, tabela hash, pilha, fila). Sem formato, escreve o desenho em texto; com formato: \"svg\", devolve o SVG.";
     "destacar" => "(estrutura: qualquer, rotulo: texto, valor: qualquer): vazio",
@@ -1239,7 +1239,7 @@ metodos! {
     Arquivo."terminou" => "(): logico", "Verdadeiro se já leu tudo.";
     Arquivo."escrever" => "(conteudo: qualquer): vazio", "Escreve no arquivo, sem quebra de linha.";
     Arquivo."escreverLinha" => "(conteudo: qualquer = nulo): vazio", "Escreve no arquivo e quebra a linha.";
-    Arquivo."finalizar" => "(): vazio", "Fecha o arquivo (o `tendo` chama sozinho no fim do bloco).";
+    Arquivo."finalizar" => "(): vazio", "Fecha o arquivo (o `tendo` chama automaticamente no fim do bloco).";
     Arquivo."fechar" => "(): vazio", "O mesmo que finalizar.";
     Arquivo."fechado" => "(): logico", "Verdadeiro se o arquivo já foi fechado.";
     Arquivo."caminho" => "(): texto", "O caminho do arquivo.";
@@ -1314,7 +1314,7 @@ metodos! {
     Conexao."remoto" => "(): texto", "O endereço e a porta do outro lado: \"127.0.0.1:50312\".";
     Conexao."local" => "(): texto", "O endereço e a porta deste lado.";
     Conexao."fechar" => "(): vazio", "Fecha a conexão.";
-    Conexao."finalizar" => "(): vazio", "O mesmo que fechar (o `tendo` chama sozinho no fim do bloco).";
+    Conexao."finalizar" => "(): vazio", "O mesmo que fechar (o `tendo` chama automaticamente no fim do bloco).";
     Conexao."fechada" => "(): logico", "Verdadeiro se a conexão já foi fechada.";
 
     Servidor."aceitar" => "(): Conexao", "Espera alguém conectar e devolve a conexão.";

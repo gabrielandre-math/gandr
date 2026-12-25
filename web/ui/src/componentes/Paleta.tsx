@@ -25,7 +25,7 @@ const NOMES_ABA: Record<Aba, string> = {
   Saida: 'Saída',
   Problemas: 'Problemas',
   Memoria: 'Memória',
-  Fluxo: 'Fluxograma vivo',
+  Fluxo: 'Fluxograma passo a passo',
   Mesa: 'Teste de mesa',
   Complexidade: 'Big O: operações por tamanho da entrada',
   Diagramas: 'Diagramas',
@@ -73,7 +73,7 @@ export function Paleta() {
           <Command label="Comandos" loop>
             <div className="paleta-busca">
               <Search size={16} aria-hidden />
-              <Command.Input placeholder="O que você quer fazer?" autoFocus value={busca} onValueChange={setBusca} />
+              <Command.Input placeholder="Procurar comando, arquivo ou exemplo" autoFocus value={busca} onValueChange={setBusca} />
               <kbd>Esc</kbd>
             </div>
             <Command.List className="paleta-lista">
@@ -83,8 +83,8 @@ export function Paleta() {
                 <Item valor="passo a passo memória" icone={<Footprints size={15} />} teclas={[ctrl, 'Shift', 'Enter']} onSelect={fazer(c.passoAPasso)}>Passo a passo</Item>
                 <Item valor="assistir algoritmo visualizar animação imersivo tela cheia" icone={<MonitorPlay size={15} />} teclas={['F7']} onSelect={fazer(c.assistir)}>Assistir ao algoritmo</Item>
                 <Item valor="histórico local versões comparar restaurar arquivo history" icone={<History size={15} />} onSelect={fazer(() => c.abrirHistorico())}>Histórico local do arquivo</Item>
-                <Item valor="parada linha marcar tirar breakpoint" icone={<CircleDot size={15} />} teclas={['F9']} onSelect={fazer(c.alternarParadaDoCursor)}>Marcar ou tirar a parada da linha</Item>
-                <Item valor="parada condição contagem registro breakpoint logpoint" icone={<CircleDot size={15} />} teclas={['Shift', 'F9']} onSelect={fazer(c.editarParadaDoCursor)}>Condição, passagem ou registro da parada</Item>
+                <Item valor="parada linha marcar tirar breakpoint" icone={<CircleDot size={15} />} teclas={['F9']} onSelect={fazer(c.alternarParadaDoCursor)}>Marcar ou tirar o ponto de parada da linha</Item>
+                <Item valor="parada condição contagem registro breakpoint logpoint" icone={<CircleDot size={15} />} teclas={['Shift', 'F9']} onSelect={fazer(c.editarParadaDoCursor)}>Condição, contagem ou registro do ponto de parada</Item>
                 <Item valor="formatar código" icone={<Wand2 size={15} />} teclas={['Shift', 'Alt', 'F']} onSelect={fazer(c.formatar)}>Formatar o código</Item>
                 <Item valor="rodar testes do projeto" icone={<FlaskConical size={15} />} onSelect={fazer(() => c.rodarTestesDoProjeto(false, ''))}>Rodar os testes do projeto</Item>
                 {emExercicio && <Item valor="testar exercício" icone={<GraduationCap size={15} />} onSelect={fazer(c.testarExercicio)}>Testar o exercício</Item>}
@@ -137,7 +137,7 @@ export function Paleta() {
               </Command.Group>
               <Command.Group heading="Aprender">
                 <Item valor="exercícios exercicios praticar lista resolver banco" icone={<ListChecks size={15} />} onSelect={fazer(() => abrirAprender('exercicios'))}>Exercícios do livro</Item>
-                <Item valor="aprender gandr ajuda tutorial documentação" icone={<GraduationCap size={15} />} teclas={['F1']} onSelect={fazer(() => abrirAprender(''))}>Aprender gandr.</Item>
+                <Item valor="aprender gandr ajuda tutorial documentação" icone={<GraduationCap size={15} />} teclas={['F1']} onSelect={fazer(() => abrirAprender(''))}>Aprender Gandr</Item>
                 {topicos.map((t) => (
                   <Item key={t.id} valor={`aprender ${t.parte} ${t.titulo}`} icone={<GraduationCap size={15} />} onSelect={fazer(() => abrirAprender(t.id))}>
                     Aprender: {t.titulo}
@@ -151,7 +151,7 @@ export function Paleta() {
                   {pref.densidade === 'compacta' ? 'Sair do modo compacto' : 'Modo compacto'}
                 </Item>
                 <Item valor="barra só ícones" icone={<PanelTop size={15} />} onSelect={fazer(() => c.mudarPreferencias({ barraSoIcones: !pref.barraSoIcones }))}>
-                  {pref.barraSoIcones ? 'Mostrar os nomes nos botões de cima' : 'Botões de cima só com ícones'}
+                  {pref.barraSoIcones ? 'Mostrar os nomes na barra superior' : 'Barra superior só com ícones'}
                 </Item>
                 <Item valor="relatar problema erro defeito bug ajuda contato" icone={<MessageSquareWarning size={15} />} onSelect={fazer(() => definir({ dialogo: { tipo: 'problema' } }))}>Relatar um problema</Item>
                 <Item valor="animar digitação animação letras cursor flow" icone={<Keyboard size={15} />} onSelect={fazer(() => c.mudarPreferencias({ animarDigitacao: !pref.animarDigitacao }))}>

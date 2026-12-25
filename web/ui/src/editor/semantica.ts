@@ -996,7 +996,7 @@ async function irParaDefinicao(view: EditorView, pos = view.state.selection.main
   const nome: string | undefined = loc?.uri ?? loc?.targetUri;
   const trecho: IntervaloLsp | undefined = loc?.targetSelectionRange ?? loc?.range ?? loc?.targetRange;
   if (!nome || !trecho) {
-    avisar(view, 'Não achei onde isto foi declarado.');
+    avisar(view, 'A declaração deste nome não foi encontrada.');
     return true;
   }
   if (nome === fonte.ativo()) {
@@ -1052,7 +1052,7 @@ function painelRenomear(view: EditorView, r: Renomeacao): Panel {
   rotulo.append(campo);
   const dica = document.createElement('span');
   dica.className = r.erro ? 'sem-renomear-erro' : 'sem-renomear-dica';
-  dica.textContent = r.erro || 'Enter troca em todo o projeto, Esc cancela';
+  dica.textContent = r.erro || 'Enter renomeia em todo o projeto, Esc cancela';
   dom.append(rotulo, dica);
   const fechar = () => {
     view.dispatch({ effects: renomearEfeito.of(null) });
@@ -1083,12 +1083,12 @@ function painelRenomear(view: EditorView, r: Renomeacao): Panel {
 async function aplicarRenomear(view: EditorView, r: Renomeacao, novo: string, dica: HTMLElement) {
   if (!fonte) return;
   dica.className = 'sem-renomear-dica';
-  dica.textContent = 'Trocando…';
+  dica.textContent = 'Renomeando...';
   const texto = view.state.doc.toString();
   const res = await consultarComErro(texto, 'textDocument/rename', { position: paraLsp(view.state.doc, r.pos), newName: novo });
   if (typeof res === 'string' || !res) {
     dica.className = 'sem-renomear-erro';
-    dica.textContent = typeof res === 'string' ? res : 'Não consegui renomear agora.';
+    dica.textContent = typeof res === 'string' ? res : 'Não foi possível renomear agora.';
     return;
   }
   if (view.state.doc.toString() !== texto) return; // o texto mudou no meio

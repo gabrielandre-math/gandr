@@ -33,7 +33,7 @@ export function LinhaDoTempo({ prefixo, linha }: { prefixo: string; linha?: numb
         <BotaoIcone rotulo={`Parada anterior (${dicaParada})`} teclas={['Shift', 'F8']} icone={<ChevronsLeft size={15} />} onClick={() => void c.irParaParada(true)} disabled={i <= rastro.primeiro} id={`${prefixo}ParadaAntes`} />
         <BotaoIcone rotulo="Passo anterior" teclas={['←']} icone={<StepBack size={15} />} onClick={() => c.andarPasso(-1)} disabled={i <= rastro.primeiro} id={`${prefixo}Voltar`} />
         <BotaoIcone
-          rotulo={tocando ? 'Pausar' : 'Tocar os passos'}
+          rotulo={tocando ? 'Pausar' : 'Reproduzir'}
           teclas={['Espaço']}
           variante="secundario"
           className="bt-tocar"
@@ -45,7 +45,7 @@ export function LinhaDoTempo({ prefixo, linha }: { prefixo: string; linha?: numb
         <BotaoIcone rotulo={`Próxima parada (${dicaParada})`} teclas={['F8']} icone={<ChevronsRight size={15} />} onClick={() => void c.irParaParada(false)} disabled={i === n - 1} id={`${prefixo}ParadaDepois`} />
         <BotaoIcone rotulo="Último passo" teclas={['End']} icone={<SkipForward size={15} />} onClick={() => c.irParaPasso(n - 1)} disabled={i === n - 1} id={`${prefixo}Fim`} />
         <MenuRaiz>
-          <Dica texto="Velocidade do Tocar">
+          <Dica texto="Velocidade da reprodução">
             <MenuGatilho asChild>
               <Botao variante="fantasma" className="bt-velocidade" id={`${prefixo}Velocidade`} aria-label={`Velocidade: ${velocidade} passos por segundo`}>
                 {velocidade}/s

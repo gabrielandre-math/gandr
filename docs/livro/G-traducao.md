@@ -269,7 +269,7 @@ antes de traduzir.
 
 - **Inteiros sem limite.** No Gandr, passar de 64 bits é o erro E3001; em
   Python e no `BigInt` do JavaScript, o número só cresce. No Java é o
-  contrário: o `long` dá a volta em silêncio, e `9223372036854775807 + 1`
+  contrário: o `long` dá a volta sem avisar, e `9223372036854775807 + 1`
   vira `-9223372036854775808`.
 - **Índices negativos.** `v[-1]` é erro no Gandr; em Python é o último
   elemento. As leituras traduzidas passam pelo apoio e dão o mesmo erro, mas

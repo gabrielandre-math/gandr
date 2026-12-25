@@ -163,7 +163,7 @@ function Palpite({ f, medidas }: { f: FuncaoBigO; medidas: MedidaBigO[] }) {
   return (
     <div className="bigo-palpite" id="bigoPalpite">
       <p>
-        <span className="bigo-rotulo-texto">Palpite pela leitura do código</span>{' '}
+        <span className="bigo-rotulo-texto">Estimativa pelo código</span>{' '}
         <strong>{f.palpite.notacao}</strong>, {f.palpite.motivo}
         {linhas.length > 0 && (
           <>
@@ -183,10 +183,10 @@ function Palpite({ f, medidas }: { f: FuncaoBigO; medidas: MedidaBigO[] }) {
         const abaixo = posicao(m.ajuste!.notacao) < posicao(f.palpite.notacao);
         return (
           <p key={m.caso.chave} className="bigo-discorda" data-caso={m.caso.chave}>
-            Com a entrada {m.caso.rotulo}, a medida dá <strong>{m.ajuste!.notacao}</strong> e a leitura dá <strong>{f.palpite.notacao}</strong>.{' '}
+            Com a entrada {m.caso.rotulo}, a medição deu <strong>{m.ajuste!.notacao}</strong> e a estimativa pelo código é <strong>{f.palpite.notacao}</strong>.{' '}
             {abaixo
-              ? 'A leitura supõe que cada laço roda até o fim; com esta entrada algum laço para antes.'
-              : 'A medida cresce mais rápido do que os laços sugerem: confira a recursão e as funções chamadas.'}
+              ? 'A estimativa considera que todos os laços vão até o fim, e com esta entrada algum deles para antes.'
+              : 'O número de operações cresceu mais do que a estimativa. Veja se a função usa recursão ou chama outras funções.'}
           </p>
         );
       })}
@@ -236,20 +236,20 @@ function Notas({ f, medidas }: { f: FuncaoBigO; medidas: MedidaBigO[] }) {
   const orcamento = medidas[0]?.orcamento;
   return (
     <ul className="bigo-notas" id="bigoNotas">
-      <li>A ordem medida é um ajuste aos pontos medidos, não uma prova. Operações são comparações, atribuições e acessos a vetores e campos.</li>
+      <li>A ordem é uma estimativa feita com os pontos medidos. Contam como operações as comparações, as atribuições e os acessos a vetores e campos.</li>
       {f.biblioteca.length > 0 && (
         <li>
-          O que roda dentro de {f.biblioteca.map((b, i) => (
+          As operações de {f.biblioteca.map((b, i) => (
             <span key={b}>{i > 0 && (i === f.biblioteca.length - 1 ? ' e ' : ', ')}<code>{b}</code></span>
-          ))} é da biblioteca e não entra na conta.
+          ))} são da biblioteca e não entram na conta.
         </li>
       )}
-      <li>O tempo depende da máquina e do navegador; a ordem sai das contagens, não do tempo.</li>
-      {exponencial && <li>O(2ⁿ) só aparece com n pequeno: a medida para quando o próximo n passaria do limite.</li>}
+      <li>O tempo depende do computador e do navegador. A ordem é calculada só pelo número de operações.</li>
+      {exponencial && <li>Funções O(2ⁿ) só são medidas com n pequeno, porque passam logo do limite.</li>}
       {orcamento && medidas.some((m) => m.parada?.tipo !== 'erro' && m.parada) && (
-        <li>Cada medida pode gastar até {milhar(orcamento)} passos da máquina; casos lentos param antes de 100.000.</li>
+        <li>Cada medição tem um limite de {milhar(orcamento)} passos, então funções lentas param antes de n = 100.000.</li>
       )}
-      {topo && <li>O código de fora das funções parou com erro ({topo}). As funções declaradas antes dele foram medidas assim mesmo.</li>}
+      {topo && <li>O código de fora das funções parou com erro ({topo}). As funções declaradas antes dele foram medidas mesmo assim.</li>}
     </ul>
   );
 }
@@ -303,8 +303,7 @@ function ForaDaMedida({ funcoes }: { funcoes: FuncaoBigO[] }) {
   return (
     <div className="bigo-sem-entrada bigo-fora" id="bigoForaDaMedida">
       <p>
-        {fora.length > 1 ? 'Estas funções não entram' : 'Esta função não entra'} porque o editor não sabe montar a entrada para cada n. Ele monta sozinho
-        um vetor de inteiros e um inteiro n; para o resto, você escreve a função que monta.
+        {fora.length > 1 ? 'Estas funções não entram' : 'Esta função não entra'} porque o editor só cria a entrada automaticamente quando ela é um vetor de inteiros ou um inteiro n. Para os outros casos, escreva uma função que cria a entrada.
       </p>
       <ul>
         {fora.map((f) => (
@@ -316,7 +315,7 @@ function ForaDaMedida({ funcoes }: { funcoes: FuncaoBigO[] }) {
       {exemplo && (
         <>
           <p>
-            Para medir <code>{exemplo.nome}</code>, cole esta função no arquivo. A lista atualiza sozinha.
+            Para medir <code>{exemplo.nome}</code>, cole esta função no arquivo. A lista é atualizada automaticamente.
           </p>
           <pre>
             <code>{geradorDeExemplo(exemplo.nome, exemplo.parametros)}</code>
@@ -372,7 +371,7 @@ function Comparar({ bigO, rodando }: { bigO: BigO; rodando: boolean }) {
                   />
                   {marcada ? <Traco cor={cor(f.nome)} /> : <span className="bigo-traco" />}
                   <code>{f.nome}</code>
-                  <span className="bigo-escolha-palpite">{pode ? `pela leitura ${f.palpite.notacao}` : 'não dá para medir'}</span>
+                  <span className="bigo-escolha-palpite">{pode ? `estimativa ${f.palpite.notacao}` : 'não dá para medir'}</span>
                 </label>
               </li>
             );
@@ -403,7 +402,7 @@ function Comparar({ bigO, rodando }: { bigO: BigO; rodando: boolean }) {
               <code>{f.nome}</code>
             </span>
           ))}{' '}
-          {outrasEntradas.length > 1 ? 'recebem' : 'recebe'} outra entrada e {outrasEntradas.length > 1 ? 'são medidas' : 'é medida'} com {outrasEntradas.length > 1 ? 'as suas' : 'a sua'}.
+          {outrasEntradas.length > 1 ? 'não usam' : 'não usa'} esta opção, porque {outrasEntradas.length > 1 ? 'têm' : 'tem'} outro tipo de entrada.
         </p>
       )}
 
@@ -429,17 +428,14 @@ function Comparar({ bigO, rodando }: { bigO: BigO; rodando: boolean }) {
             marcas={marcasDosCruzamentos(series)}
           />
           <p className="nota bigo-escala">
-            Cada curva é uma função{casoUsado && comVetor ? `, com vetores na ordem ${casoUsado.rotulo}` : ''}. Os pontos são as medidas e a curva forte é a ordem ajustada a eles; as finas são as
-            referências. Na escala logarítmica a inclinação de cada curva é o seu expoente: quanto mais inclinada, mais rápido cresce. Onde duas curvas se cruzam, a que era mais
-            barata passa a ser a mais cara.
+            Cada curva é uma função{casoUsado && comVetor ? `, com vetores na ordem ${casoUsado.rotulo}` : ''}. Os pontos são os valores medidos, a linha grossa é a ordem estimada e as linhas finas servem de comparação. Na escala logarítmica, quanto mais inclinada a curva, mais rápido ela cresce. Quando duas curvas se cruzam, a função que fazia menos operações passa a fazer mais.
           </p>
           <AnaliseBigO series={series} ladoALado />
         </>
       ) : (
         !cmp.medindo && (
           <p className="nota" id="bigoCompararVazio">
-            Marque as funções e clique em Medir. Cada uma roda com n de 10 a 100.000 e a mesma entrada; depois o gráfico põe as curvas juntas e a análise diz qual cresce mais
-            rápido e a partir de que n.
+            Marque as funções e clique em Medir. Todas rodam com a mesma entrada, com n de 10 a 100.000, e o gráfico mostra qual cresce mais rápido.
           </p>
         )
       )}
@@ -467,7 +463,7 @@ export function Complexidade() {
       <div className="painel-bigo" id="bigoVazio">
         <Vazio icone={<ChartSpline size={22} />} titulo="Meça o Big O das suas funções">
           <p>
-            Escreva uma função que receba um vetor de inteiros ou um inteiro n. A IDE roda a função com n de 10 a 100.000, conta as operações e compara com o que os laços do código sugerem.
+            Escreva uma função que receba um vetor de inteiros ou um inteiro n. O editor roda a função com n de 10 a 100.000, conta as operações e calcula o Big O.
           </p>
         </Vazio>
       </div>
@@ -527,7 +523,7 @@ export function Complexidade() {
               <p>Não dá para medir esta função ainda: {f.motivo}.</p>
               {f.parametros.length > 0 && (
                 <>
-                  <p>Cole no arquivo uma função que monta a entrada de tamanho n, como esta. A lista atualiza sozinha e a função passa a ter o que medir.</p>
+                  <p>Cole no arquivo uma função que cria a entrada de tamanho n, como esta. Depois disso, a função pode ser medida.</p>
                   <pre>
                     <code>{geradorDeExemplo(f.nome, f.parametros)}</code>
                   </pre>
@@ -547,7 +543,7 @@ export function Complexidade() {
             <>
               <GraficoBigO medidas={medidas} ordem={ordem} cores={COR} chave={f.nome} marcas={marcasDosCruzamentos(series)} />
               <p className="nota bigo-escala">
-                Os pontos são as medidas e a curva forte é a ordem ajustada a eles. As curvas finas, O(1), O(log n), O(n), O(n log n) e O(n²), saem do primeiro ponto medido para comparar. Na escala logarítmica cada potência de n vira uma reta, mais inclinada quanto maior a potência; na linear dá para ver o quanto cada uma cresce.
+                Os pontos são os valores medidos e a linha grossa é a ordem estimada. As linhas finas, O(1), O(log n), O(n), O(n log n) e O(n²), servem de comparação. Na escala logarítmica, quanto mais inclinada a curva, mais rápido ela cresce.
               </p>
               <div className={`bigo-casos casos-${f.casos.length}`} id="bigoCasos">
                 {f.casos.map((k) => (

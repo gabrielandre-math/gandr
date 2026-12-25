@@ -318,7 +318,7 @@ export const NATIVAS: { nome: string; assinatura: string; doc: string }[] = [
  {
   "nome": "coletarCiclos",
   "assinatura": "(): inteiro",
-  "doc": "Roda agora o coletor de ciclos e devolve quantos valores ele liberou: vetores, objetos e dicionários que só seguravam uns aos outros (a.outro = b, b.outro = a) e que nenhuma variável alcança mais. O coletor também roda sozinho de tempos em tempos."
+  "doc": "Roda agora o coletor de ciclos e devolve quantos valores ele liberou: vetores, objetos e dicionários que só seguravam uns aos outros (a.outro = b, b.outro = a) e que nenhuma variável alcança mais. O coletor também roda automaticamente de tempos em tempos."
  },
  {
   "nome": "desenhar",

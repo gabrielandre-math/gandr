@@ -253,7 +253,7 @@ pub fn estouro_inteiro(l: Largura, n: i64) -> (String, String, String) {
             l.faixa_escrita()
         ),
         format!(
-            "{} é um inteiro de {} bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria {} em silêncio",
+            "{} é um inteiro de {} bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria {} sem avisar",
             l.nome(),
             l.bits(),
             l.volta(n)
@@ -286,7 +286,7 @@ pub fn estouro_real(x: f64) -> (String, String, String) {
             "estouro: {} não cabe em float (até cerca de 3.4e38)",
             real_escrito(x)
         ),
-        "float é um real de 32 bits; o C# guardaria infinito em silêncio, e o Gandr para antes"
+        "float é um real de 32 bits; o C# guardaria infinito sem avisar, e o Gandr para antes"
             .into(),
         "use double ou real, que vão até cerca de 1.8e308".into(),
     )

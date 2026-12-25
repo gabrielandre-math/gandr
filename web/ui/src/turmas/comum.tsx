@@ -3,14 +3,14 @@
 // texto e a minha foto. Tudo montado com as peças de componentes/ui.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, Eye, EyeOff, Moon, Sun, Trash2 } from 'lucide-react';
+import { Check, Copy, Moon, Sun, Trash2 } from 'lucide-react';
 
 import { copiar } from '../util';
-import { Botao, BotaoIcone, Campo, Chave, ErroDeCarga, Esqueleto, Marcar, Pessoa, useAcao, useAvisos } from '../componentes/ui';
+import { Botao, BotaoIcone, Chave, ErroDeCarga, Esqueleto, Marcar, Pessoa, useAcao, useAvisos } from '../componentes/ui';
+export { CampoSenha, SENHA_MINIMA } from '../componentes/ui';
 import { conta, infoDoServidor, type InfoDoServidor, type Termos } from './api';
 import { EnviarImagem } from './EnviarImagem';
 
-export const SENHA_MINIMA = 8;
 export const MOLA = [0.22, 1, 0.36, 1] as const;
 
 /** O que o servidor diz de si (`GET servidor`); `null` enquanto carrega. */
@@ -112,33 +112,6 @@ export function BotaoTema() {
         trocarTema();
         setVez((x) => x + 1);
       }}
-    />
-  );
-}
-
-export function CampoSenha({ rotulo, valor, mudar, nova, id, erro, foco, placeholder, ajuda, opcional, autoComplete }: { rotulo: string; valor: string; mudar: (v: string) => void; nova?: boolean; id: string; erro?: string | null; foco?: boolean; placeholder?: string; ajuda?: string; opcional?: boolean; autoComplete?: string }) {
-  const [ver, setVer] = useState(false);
-  return (
-    <Campo
-      id={id}
-      rotulo={rotulo}
-      type={ver ? 'text' : 'password'}
-      value={valor}
-      onChange={(e) => mudar(e.target.value)}
-      autoComplete={autoComplete ?? (nova ? 'new-password' : 'current-password')}
-      minLength={nova ? SENHA_MINIMA : undefined}
-      maxLength={256}
-      required={!opcional}
-      placeholder={placeholder}
-      autoFocus={foco}
-      erro={erro}
-      certo={!!nova && valor.length >= SENHA_MINIMA && !erro}
-      ajuda={nova && valor.length > 0 && valor.length < SENHA_MINIMA ? `Faltam ${SENHA_MINIMA - valor.length} caracteres.` : ajuda}
-      depois={
-        <Botao variante="fantasma" tamanho="p" className="tm-ver" icone={ver ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => setVer((v) => !v)} aria-pressed={ver} aria-controls={id}>
-          {ver ? 'Esconder' : 'Mostrar'}
-        </Botao>
-      }
     />
   );
 }

@@ -1,9 +1,10 @@
 // Peças pequenas usadas em todo o editor: botões, dica de atalho, menus.
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Select from '@radix-ui/react-select';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { Campo } from './pecas';
 
 type Variante = 'primario' | 'secundario' | 'fantasma' | 'perigo';
 
@@ -156,3 +157,38 @@ export function Escolha({ id, rotulo, valor, opcoes, aoMudar, aoAbrir, compacta,
 }
 
 export * from './pecas';
+
+// ----- senha -------------------------------------------------------------------------------
+
+export const SENHA_MINIMA = 8;
+
+/** Senha ou chave, com o botão Mostrar. Sem `rotulo`, `leitura` diz o nome do campo ao leitor de tela. */
+export function CampoSenha({ rotulo, leitura, valor, mudar, nova, id, erro, foco, placeholder, ajuda, opcional, autoComplete, mono, maximo = 256 }: { rotulo?: string; leitura?: string; valor: string; mudar: (v: string) => void; nova?: boolean; id: string; erro?: string | null; foco?: boolean; placeholder?: string; ajuda?: string; opcional?: boolean; autoComplete?: string; mono?: boolean; maximo?: number }) {
+  const [ver, setVer] = useState(false);
+  return (
+    <Campo
+      id={id}
+      rotulo={rotulo}
+      aria-label={leitura}
+      className={mono ? 'pc-entrada-mono' : ''}
+      spellCheck={false}
+      type={ver ? 'text' : 'password'}
+      value={valor}
+      onChange={(e) => mudar(e.target.value)}
+      autoComplete={autoComplete ?? (nova ? 'new-password' : 'current-password')}
+      minLength={nova ? SENHA_MINIMA : undefined}
+      maxLength={maximo}
+      required={!opcional}
+      placeholder={placeholder}
+      autoFocus={foco}
+      erro={erro}
+      certo={!!nova && valor.length >= SENHA_MINIMA && !erro}
+      ajuda={nova && valor.length > 0 && valor.length < SENHA_MINIMA ? `Faltam ${SENHA_MINIMA - valor.length} caracteres.` : ajuda}
+      depois={
+        <Botao variante="fantasma" tamanho="p" className="pc-ver" icone={ver ? <EyeOff size={14} /> : <Eye size={14} />} onClick={() => setVer((v) => !v)} aria-pressed={ver} aria-controls={id}>
+          {ver ? 'Esconder' : 'Mostrar'}
+        </Botao>
+      }
+    />
+  );
+}

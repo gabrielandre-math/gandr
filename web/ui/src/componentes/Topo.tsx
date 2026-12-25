@@ -176,12 +176,12 @@ function TopoLargo() {
             {rodando ? 'Rodando' : 'Executar'}
           </Botao>
         </Dica>
-        <Dica texto="Gravar a execução e ver a memória" teclas={[teclaCtrl, 'Shift', 'Enter']}>
+        <Dica texto="Executar linha por linha e ver a memória" teclas={[teclaCtrl, 'Shift', 'Enter']}>
           <Botao id="btPasso" aria-label="Passo a passo" icone={<Footprints size={15} />} disabled={rodando || !pronto} onClick={c.passoAPasso}>
             Passo a passo
           </Botao>
         </Dica>
-        <Dica texto="Ver o algoritmo acontecendo, em tela cheia" teclas={['F7']}>
+        <Dica texto="Ver a animação do algoritmo em tela cheia" teclas={['F7']}>
           <Botao id="btAssistir" aria-label="Assistir" icone={<MonitorPlay size={15} />} disabled={rodando || !pronto} onClick={c.assistir} onPointerEnter={c.prepararAssistir} onFocus={c.prepararAssistir}>
             Assistir
           </Botao>
@@ -206,14 +206,14 @@ function TopoLargo() {
 
       <div className="topo-dir">
         {!emProva && (
-          <Dica texto="Aprender gandr.: a linguagem em tópicos, com exemplos que rodam" teclas={['F1']}>
+          <Dica texto="Aprender a linguagem, com exemplos que você pode rodar" teclas={['F1']}>
             <Botao variante="fantasma" icone={<GraduationCap size={16} />} id="btAprender" aria-label="Aprender" onClick={() => abrirAprender()} onPointerEnter={prepararAprender} onFocus={prepararAprender}>
               Aprender
             </Botao>
           </Dica>
         )}
         {!emProva && !emAtividade && (
-          <Dica texto="Exercícios na ordem do livro, corrigidos na hora">
+          <Dica texto="Exercícios do livro, com correção na hora">
             <Botao variante="fantasma" icone={<ListChecks size={16} />} id="btExercicios" aria-label="Exercícios" onClick={() => abrirAprender('exercicios')} onPointerEnter={prepararAprender} onFocus={prepararAprender}>
               Exercícios
             </Botao>

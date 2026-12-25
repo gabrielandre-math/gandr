@@ -63,8 +63,8 @@ escreva(dia[2].celsius, Temperatura.media(dia));
 
 ## Constantes da classe
 
-Um valor que nunca muda e vale para todos os objetos fica bem como estático
-constante.
+Um valor que nunca muda e vale para todos os objetos pode ser declarado como
+estático e constante.
 
 ```gandr
 classe Circulo {

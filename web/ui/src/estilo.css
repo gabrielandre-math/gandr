@@ -6836,7 +6836,7 @@ body:has(#erroExecucao.erro-saida, #formLeia) [data-sonner-toaster][data-x-posit
   display: flex;
   gap: 8px;
 }
-.linha-chave-nova .campo {
+.linha-chave-nova .pc-campo {
   flex: 1;
   min-width: 0;
 }

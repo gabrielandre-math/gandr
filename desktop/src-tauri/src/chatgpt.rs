@@ -174,7 +174,7 @@ impl ChatGpt {
         let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| {
             erro(
                 "desconectado",
-                format!("Não consegui abrir a volta da entrada: {e}"),
+                format!("Não foi possível receber a resposta do login: {e}"),
             )
         })?;
         let porta = ouvinte.local_addr().map(|a| a.port()).unwrap_or(0);
@@ -211,7 +211,7 @@ impl ChatGpt {
         (self.abrir)(&endereco).map_err(|e| {
             erro(
                 "desconectado",
-                format!("Não consegui abrir o navegador: {e}"),
+                format!("Não foi possível abrir o navegador: {e}"),
             )
         })?;
 
@@ -359,7 +359,7 @@ impl ChatGpt {
             }
             Err(Falha::Recusa(c)) => Err(erro(
                 "provedor_recusou",
-                format!("O ChatGPT recusou a renovação da entrada ({c})."),
+                format!("O ChatGPT não renovou o login ({c})."),
             )),
             Err(Falha::Rede(e)) => Err(e),
         }
@@ -410,7 +410,7 @@ impl ChatGpt {
         let rede = |e: reqwest::Error| {
             Falha::Rede(erro(
                 if e.is_timeout() { "demorou" } else { "desconectado" },
-                "Não consegui falar com a OpenAI (auth.openai.com). Confira a internet e tente de novo.",
+                "Não foi possível conectar à OpenAI (auth.openai.com). Confira a internet e tente de novo.",
             ))
         };
         let cliente = cliente_http().map_err(Falha::Rede)?;
@@ -437,7 +437,7 @@ impl ChatGpt {
             if status.is_server_error() {
                 return Err(Falha::Rede(erro(
                     "provedor_falhou",
-                    format!("A OpenAI está com problema agora (resposta {status}). Tente de novo em alguns minutos."),
+                    format!("A OpenAI está com problemas agora (resposta {status}). Tente de novo em alguns minutos."),
                 )));
             }
             return Err(Falha::Recusa(if codigo.is_empty() {
@@ -486,14 +486,14 @@ fn entrar_primeiro() -> ErroDaIa {
 fn entrar_de_novo() -> ErroDaIa {
     erro(
         "entrar_de_novo",
-        "O ChatGPT pediu uma entrada nova. Em Preferências, na parte Ajuda da IA, use Continuar com o ChatGPT.",
+        "O ChatGPT pediu um novo login. Em Preferências, na parte Ajuda da IA, use Continuar com o ChatGPT.",
     )
 }
 
 fn sem_plano() -> ErroDaIa {
     erro(
         "sem_plano",
-        "A conta entrou, mas o uso do plano não foi liberado para o gandr. Em Preferências, entre de novo e aceite o uso do plano.",
+        "O login funcionou, mas o uso do plano não foi autorizado. Em Preferências, entre de novo e aceite o uso do plano.",
     )
 }
 
@@ -510,7 +510,7 @@ fn guardar(cofre: &dyn Cofre, conta: &Conta) -> Result<(), ErroDaIa> {
     cofre.gravar(ENTRADA_CONTA, &conta.escrever()).map_err(|e| {
         erro(
             "cofre",
-            format!("Não consegui gravar no cofre do sistema: {e}"),
+            format!("Não foi possível gravar no cofre do sistema: {e}"),
         )
     })
 }
@@ -525,7 +525,12 @@ fn conta_de(cofre: &dyn Cofre) -> Option<Conta> {
 
 /// O identificador opaco deste computador, criado uma vez e guardado.
 fn hospedeiro(cofre: &dyn Cofre) -> Result<String, ErroDaIa> {
-    let ler = |e: String| erro("cofre", format!("Não consegui ler o cofre do sistema: {e}"));
+    let ler = |e: String| {
+        erro(
+            "cofre",
+            format!("Não foi possível ler o cofre do sistema: {e}"),
+        )
+    };
     if let Some(h) = cofre.ler(ENTRADA_HOSPEDEIRO).map_err(ler)? {
         if h.starts_with("urn:uuid:") {
             return Ok(h);
@@ -679,7 +684,7 @@ fn formulario(campos: &[(&str, String)]) -> String {
         .join("&")
 }
 
-const PAGINA_DA_VOLTA: &str = "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>gandr.</title><body style=\"font:16px system-ui,sans-serif;margin:4rem auto;max-width:28rem;color:#161614\"><p><strong>gandr.</strong></p><p>Pronto. Pode fechar esta aba e voltar para o gandr.</p></body></html>";
+const PAGINA_DA_VOLTA: &str = "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>gandr.</title><body style=\"font:16px system-ui,sans-serif;margin:4rem auto;max-width:28rem;color:#161614\"><p><strong>gandr.</strong></p><p>Pronto. Pode fechar esta aba e voltar para o Gandr.</p></body></html>";
 
 /// Espera a volta do navegador em `/auth/callback` e devolve os parâmetros.
 fn esperar_volta(ouvinte: &TcpListener, cancelar: &AtomicBool) -> Option<HashMap<String, String>> {

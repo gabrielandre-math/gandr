@@ -7,7 +7,7 @@ livro: 26-arvores
 
 Uma árvore binária é feita de nós com até dois filhos, `esquerda` e
 `direita`. O nó do topo é a **raiz**; os nós sem filhos são **folhas**. Uma
-expressão como `(2 + 3) * 4` vira uma árvore naturalmente.
+expressão como `(2 + 3) * 4` pode ser representada como árvore.
 
 ```gandr
 classe No {
@@ -40,8 +40,7 @@ desenhar(t);
 2   3
 ```
 
-`@visualizar(como: "árvore")` ensina o `desenhar` a mostrar a classe como
-árvore.
+`@visualizar(como: "árvore")` faz o `desenhar` mostrar a classe como árvore.
 
 ## Percursos
 
@@ -168,7 +167,7 @@ verdadeiro falso
 
 ## Erros comuns
 
-Esquecer o caso do nó nulo faz a recursão ler campo de nada:
+Se você esquecer o caso do nó nulo, a recursão tenta ler o campo de um nó que não existe:
 
 ```gandr erro
 classe No {

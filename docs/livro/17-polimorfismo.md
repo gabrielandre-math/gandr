@@ -189,7 +189,7 @@ verdadeiro falso verdadeiro
 
 Guardar o dinheiro em centavos inteiros evita os erros de arredondamento dos
 reais, um cuidado que todo sistema financeiro toma. E `ordenado` funcionou
-sozinho, porque usa o `operador <` da classe.
+sem nenhum código a mais, porque usa o `operador <` da classe.
 
 ## 17.4 Sobrecarga de métodos
 
@@ -308,8 +308,8 @@ escreva(aplicarDuasVezes((x: inteiro) => x + 10, 5));
   para os quais ela dá verdadeiro; `reduzir` combina todos num valor só.
 - O tipo de uma função se escreve `funcao(inteiro): inteiro`.
 
-Uma função criada dentro de outra se lembra das variáveis de onde nasceu,
-mesmo depois que a de fora terminou. Isso se chama **fechamento**:
+Uma função criada dentro de outra continua usando as variáveis da função de
+fora, mesmo depois que ela terminou. Isso se chama **fechamento**:
 
 ```gandr
 funcao criarContador(): funcao(): inteiro {
