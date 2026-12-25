@@ -111,8 +111,9 @@ enum Tipo {
     Campo,
     /// `para x em v`.
     Volta,
-    /// `g.vizinhos(x)`: um método que consulta os campos do objeto.
-    Metodo,
+    /// `g.vizinhos(x)`: um método que consulta os campos do objeto. Os que
+    /// procuram num texto (`digitos.encontrar(c)`) abrem ele em letras.
+    Metodo { procura: bool },
 }
 
 /// Uma variável usada como chave ou argumento, e de quê.
@@ -131,6 +132,8 @@ struct VoltaLida {
     base: Option<Caminho>,
     /// O `k` de `d[k]` e de `g.f(k)`.
     chave: Option<Expr>,
+    /// A lista ou o texto está escrito no próprio laço.
+    escrita: bool,
 }
 
 /// Um lugar do código que usa uma estrutura.
@@ -258,6 +261,7 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
         nomes: Vec::new(),
         base: None,
         chave: None,
+        escrita: matches!(e.tipo, ExprK::Vetor(..) | ExprK::Texto(..)),
     };
     loop {
         match &e.tipo {
@@ -659,9 +663,13 @@ impl Leituras {
                                 }
                                 if let Some(base) = base {
                                     nomes.push(vec![ns]);
+                                    let procura = chamado.is_some_and(|n| {
+                                        ["encontrar", "encontrarUltimo", "contem", "inclui"]
+                                            .contains(&n.as_str())
+                                    });
                                     l.acessos.push(Acesso {
                                         base,
-                                        tipo: Tipo::Metodo,
+                                        tipo: Tipo::Metodo { procura },
                                         funcao,
                                         lacos,
                                         percorre: None,
@@ -985,8 +993,9 @@ struct Quadro {
     das_voltas: HashMap<usize, Vec<(String, i64)>>,
     /// Quando cada laço começou pela última vez, mesmo os que já fecharam.
     comecos: HashMap<usize, u32>,
-    /// A linha em que a chamada está.
+    /// A linha em que a chamada está, e a que ela rodou antes desta.
     linha: Option<Span>,
+    antes: Option<Span>,
 }
 
 /// A função e os laços em volta de um trecho.
@@ -1045,6 +1054,7 @@ impl Acompanha {
                 das_voltas: HashMap::new(),
                 comecos: HashMap::new(),
                 linha: None,
+                antes: None,
             });
         }
     }
@@ -1106,7 +1116,7 @@ impl Acompanha {
             q.desde = agora;
         }
         q.funcao = Some(lugar.0);
-        q.linha = Some(trecho);
+        q.antes = q.linha.replace(trecho);
         let iguais = q
             .lacos
             .iter()
@@ -1189,7 +1199,7 @@ impl Acompanha {
                 }
                 continue;
             }
-            if matches!(a.tipo, Tipo::Metodo) {
+            if matches!(a.tipo, Tipo::Metodo { .. }) {
                 // `g.vizinhos(x)` consulta o que o objeto guarda: valem os
                 // campos que têm forma de adjacência
                 if let Some(Visto::Ref(id)) = a.base.seguir(r, &montao) {
@@ -1431,7 +1441,7 @@ impl Acompanha {
     ) {
         let mut por_nome: Vec<(String, Txt, Vec<&Acesso>)> = Vec::new();
         for a in leituras.acessos.iter().filter(|a| a.funcao == funcao) {
-            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo) {
+            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo { .. }) {
                 continue;
             }
             let Some(gandr_vm::Valor::Texto(t)) = a.base.valor(vm) else {

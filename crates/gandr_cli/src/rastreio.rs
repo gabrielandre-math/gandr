@@ -432,7 +432,7 @@ pub(crate) fn fatos_entre(
     fatos
 }
 
-fn visto_json(v: &Visto) -> Json {
+pub(crate) fn visto_json(v: &Visto) -> Json {
     match v {
         Visto::Simples { texto, tipo } => Json::objeto().com("tipo", *tipo).com("texto", texto),
         Visto::Ref(id) => Json::objeto().com("ref", *id),

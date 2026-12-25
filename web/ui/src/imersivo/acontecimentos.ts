@@ -490,8 +490,12 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   /** Em que linha está um quadro que espera. */
   const linhaDaConta = (c: Conta, a: Passo) => ({ linha: c.linha, trecho: pedaco(de(a.arquivo)[c.linha - 1] || '', c.coluna) });
 
+  /** O último passo de cada chamada aberta, pela altura dela na pilha. */
+  const porAltura: Passo[] = [];
   for (let k = 0; k + 1 < ps.length; k++) {
     let a = ps[k];
+    porAltura.length = Math.min(porAltura.length, a.quadros.length);
+    porAltura[a.quadros.length] = a;
     const b = ps[k + 1];
     const antesDaqui = saida.length;
     const l = de(a.arquivo)[a.linha - 1] || '';
@@ -748,7 +752,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const deCima = andares[andares.length - 2];
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${cortar(v, 22)}`];
         const cheio = deCima.texto.includes(VAO) ? deCima.texto.replace(VAO, cortar(v ?? '', 22)) : deCima.texto;
-        const antigo = { ...a, quadros: a.quadros.slice(0, d) };
+        const antigo = deVoltaA(a, d, porAltura[d]);
         const daVolta = c && contaDe(c, antigo, pecas);
         const conta = daVolta && !daVolta.compara ? daVolta.conta : undefined;
         const ultima = d === ate && !emenda;
@@ -1008,7 +1012,19 @@ function aindaDentro(a: Passo, b: Passo): Passo {
     const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     return antes ? { ...d, nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
-  return { ...b, quadros: a.quadros, desenhos, letras: a.letras };
+  return { ...b, quadros: a.quadros, desenhos, letras: a.letras, reta: a.reta, molde: a };
+}
+
+/** Uma chamada acabou e quem esperava recebe o valor: a memória é a de agora, e os índices e o trecho são os de quem voltou a rodar. */
+function deVoltaA(a: Passo, fundo: number, quem: Passo | undefined): Passo {
+  const p: Passo = { ...a, quadros: a.quadros.slice(0, fundo) };
+  if (!quem) return p;
+  const desenhos = a.desenhos.map((d) => {
+    const dele = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
+    if (!dele) return d.espera ? d : { ...d, espera: true, apontados: [], trecho: undefined, trechoColunas: undefined };
+    return { ...d, nomes: dele.nomes, espera: dele.espera, apontados: dele.apontados, trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
+  });
+  return { ...p, desenhos, letras: quem.letras, reta: quem.reta, molde: quem };
 }
 
 /** O que a resposta quer dizer, quando os passos seguintes mostram. */

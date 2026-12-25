@@ -44,6 +44,39 @@ pub struct Ponto {
     pub eixo: u8,
     /// O programa usa -1 nela para dizer que ainda não achou nada.
     pub sem_lugar: bool,
+    /// Só guarda uma posição por onde outra variável passou (`melhor = i`).
+    pub guardada: bool,
+    /// Não indexa nada: só limita quem indexa.
+    pub fraca: bool,
+    /// Os trechos do código em que ela indexa, quando são todos de um `se` que
+    /// acaba em `retorna`: na chamada que não entra ali, ela não é posição.
+    pub so_em: Vec<(u32, u32)>,
+}
+
+/// A posição que uma conta dá.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Conta {
+    Numero(i64),
+    Var(Lugar),
+    Tamanho(Lugar),
+    /// `ordem[i]`: a posição está guardada em outro vetor.
+    Casa(Lugar, Box<Conta>),
+    Faz(OpBin, Box<Conta>, Box<Conta>),
+}
+
+/// O índice escrito como conta: em `v[mes - 1]`, quem aponta é `mes - 1`, e
+/// não `mes`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rotulo {
+    pub funcao: usize,
+    pub base: Lugar,
+    pub eixo: u8,
+    pub texto: String,
+    /// `None`: só a execução sabe quanto deu (`v[lugar(i, j)]`).
+    pub conta: Option<Conta>,
+    /// Os laços em volta.
+    pub lacos: Vec<usize>,
+    pub onde: Span,
 }
 
 /// `de` e `ate` limitam o trecho de `base` em que a função trabalha.
@@ -68,7 +101,32 @@ pub struct Trecho {
 pub struct Ponteiros {
     pub pontos: Vec<Ponto>,
     pub trechos: Vec<Trecho>,
+    pub rotulos: Vec<Rotulo>,
+    /// Os índices de cada estrutura (o número de cada variável ou conta): duas
+    /// lidas com o mesmo índice são colunas da mesma tabela.
+    pub indices: Vec<(Lugar, usize)>,
+    /// `v[l * larg + c]`: o vetor guarda uma tabela com `larg` casas por linha.
+    pub dobras: Vec<(usize, Lugar, Conta)>,
+    /// As buscas pela metade num intervalo de números, sem vetor nenhum.
+    pub retas: Vec<Reta>,
+    /// Funções em que um campo é posição de outra estrutura, e não da que
+    /// costuma ser (`velhas[(isto.ini + i) % n]`, com o vetor novo já no lugar).
+    pub fora: HashSet<(usize, Lugar)>,
+    /// As estruturas lidas com linha e coluna.
+    pub com_coluna: Vec<Lugar>,
 }
+
+/// `de` e `ate` fecham em volta do que se procura, sempre pelo `meio`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reta {
+    pub funcao: usize,
+    pub de: Lugar,
+    pub ate: Lugar,
+    pub meio: Lugar,
+}
+
+/// As letras do rótulo mais comprido que cabe embaixo de uma casa.
+const MAXIMO_DO_ROTULO: usize = 15;
 
 /// O que se sabe de uma variável pelo que ela recebe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -119,6 +177,10 @@ struct Indexado<'a> {
     expr: &'a Expr,
     em: usize,
     lacos: Vec<usize>,
+    /// O bloco de um `se` que acaba em `retorna` e tem o acesso dentro.
+    so_em: Option<(u32, u32)>,
+    /// `t.fatiar(de, ate)`: o começo e o fim de um pedaço.
+    fatia: bool,
 }
 
 struct Volta<'a> {
@@ -194,6 +256,12 @@ struct Analise<'a> {
     passos: HashSet<Lugar>,
     /// As que aparecem sozinhas entre colchetes.
     indexam: HashSet<Lugar>,
+    /// `x -= h`: quem anda e quanto.
+    andam: HashSet<(Lugar, Lugar)>,
+    /// Quantas vezes o código lê cada variável.
+    vezes: HashMap<Lugar, usize>,
+    /// O bloco que acaba em `retorna` em volta do nó de agora.
+    so_em: Option<(u32, u32)>,
 }
 
 /// O que é preciso saber das leituras: o número de cada função e de cada laço
@@ -242,6 +310,44 @@ fn caminho(e: &Expr) -> Option<Vec<String>> {
         ExprK::Desembrulhar(x) => caminho(x),
         _ => None,
     }
+}
+
+/// `r - l - 1`: a distância entre duas posições, com um tanto a mais ou a menos.
+fn eh_distancia(e: &Expr) -> bool {
+    match &sem_desembrulhar(e).tipo {
+        ExprK::Binaria(OpBin::Sub, a, b) => {
+            numero(b).is_none() && !eh_tamanho(sem_desembrulhar(a)) || eh_distancia(a)
+        }
+        ExprK::Binaria(OpBin::Soma, a, b) if numero(b).is_some() => eh_distancia(a),
+        _ => false,
+    }
+}
+
+/// As variáveis de uma conta.
+fn variaveis_da<'c>(c: &'c Conta, saida: &mut Vec<&'c Lugar>) {
+    match c {
+        Conta::Var(l) => saida.push(l),
+        Conta::Casa(_, i) => variaveis_da(i, saida),
+        Conta::Faz(_, a, b) => {
+            variaveis_da(a, saida);
+            variaveis_da(b, saida);
+        }
+        Conta::Numero(_) | Conta::Tamanho(_) => {}
+    }
+}
+
+/// O trecho do código como o aluno o escreveu, quando é curto.
+fn escrito(p: &Projeto, e: &Expr) -> Option<String> {
+    let (de, ate) = chave(e.span);
+    let fim = |m: &crate::Modulo| m.base + m.fonte.texto.len() as u32;
+    let m = p.modulos.iter().find(|m| de >= m.base && ate <= fim(m))?;
+    let t = m
+        .fonte
+        .texto
+        .get((de - m.base) as usize..(ate - m.base) as usize)?;
+    let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+    let t = t.replace("isto.", "");
+    (t.chars().count() <= MAXIMO_DO_ROTULO).then_some(t)
 }
 
 fn numero(e: &Expr) -> Option<i64> {
@@ -476,7 +582,9 @@ impl<'a> Analise<'a> {
             ExprK::Binaria(OpBin::Sub, a, b) => {
                 match (self.tipo_de(em, a), self.tipo_de(em, b)) {
                     // a última posição
-                    (Tipo::Tamanho, Tipo::Fixo) if numero(b).is_some() => Tipo::Livre,
+                    (Tipo::Tamanho, Tipo::Fixo) if numero(b).is_some() && !eh_distancia(a) => {
+                        Tipo::Livre
+                    }
                     (Tipo::Nada, x) | (x, Tipo::Nada) => x,
                     (Tipo::Livre | Tipo::Tamanho, Tipo::Livre | Tipo::Dado) => Tipo::Tamanho,
                     (x, _) => x,
@@ -533,22 +641,26 @@ impl<'a> Analise<'a> {
 
     /// O tipo de cada variável, pelo que ela recebe no programa inteiro.
     fn descobrir_tipos(&mut self) {
-        let mut passos: HashSet<Lugar> = HashSet::new();
+        let mut andam: HashSet<(Lugar, Lugar)> = HashSet::new();
         for (l, ds) in &self.defs {
             for d in ds {
-                match d {
-                    Def::Soma(e, f) => passos.extend(self.lugar(*f, e)),
-                    Def::Expr(e, f) => {
-                        if let ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) = &e.tipo {
-                            if self.lugar(*f, a).as_ref() == Some(l) {
-                                passos.extend(self.lugar(*f, b));
-                            }
+                let quanto = match d {
+                    Def::Soma(e, f) => self.lugar(*f, e),
+                    Def::Expr(e, f) => match &e.tipo {
+                        ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b)
+                            if self.lugar(*f, a).as_ref() == Some(l) =>
+                        {
+                            self.lugar(*f, b)
                         }
-                    }
-                    _ => {}
-                }
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                andam.extend(quanto.map(|q| (l.clone(), q)));
             }
         }
+        let mut passos: HashSet<Lugar> = andam.iter().map(|(_, q)| q.clone()).collect();
+        self.andam = andam;
         // quem indexa ou é a volta de um laço diz posição, mesmo se também é somado
         let sozinhas = self.indices.iter().filter_map(|x| self.lugar(x.em, x.expr));
         self.indexam = sozinhas.collect();
@@ -663,6 +775,14 @@ impl<'a> Analise<'a> {
             ExprK::Desembrulhar(x) => self.posicoes(em, x),
             ExprK::Binaria(OpBin::Soma, a, b) => {
                 let mut v = Vec::new();
+                // em `no * 3 + f`, o `f` só diz qual dos três
+                let produto = |x: &Expr| {
+                    matches!(&sem_desembrulhar(x).tipo, ExprK::Binaria(OpBin::Mul, p, q)
+                        if numero(p).is_none() || numero(q).is_none())
+                };
+                if (produto(a) && numero(b).is_none()) || (produto(b) && numero(a).is_none()) {
+                    return v;
+                }
                 for x in [a, b] {
                     if self.tipo_de(em, x) == Tipo::Livre {
                         v.extend(self.posicoes(em, x));
@@ -677,6 +797,13 @@ impl<'a> Analise<'a> {
                 v
             }
             ExprK::Binaria(OpBin::Sub, a, _) => self.posicoes(em, a),
+            // `(ini + k) % n`: numa roda, a conta também sai de `ini`
+            ExprK::Binaria(OpBin::Resto, a, _)
+                if matches!(&sem_desembrulhar(a).tipo, ExprK::Binaria(OpBin::Soma, _, k)
+                    if numero(k).is_none()) =>
+            {
+                self.posicoes(em, a)
+            }
             ExprK::Ternario(_, a, b) | ExprK::Coalescencia(a, b) => {
                 let mut v = self.posicoes(em, a);
                 v.extend(self.posicoes(em, b));
@@ -703,7 +830,9 @@ impl<'a> Analise<'a> {
             return Vec::new();
         }
         let mut v = self.posicoes(em, e);
-        v.retain(|l| self.tipo(l) == Tipo::Livre);
+        v.retain(|l| {
+            self.tipo(l) == Tipo::Livre || self.tipo(l) == Tipo::Dado && self.indexam.contains(l)
+        });
         v
     }
 }
@@ -740,6 +869,9 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
         tipos: HashMap::new(),
         passos: HashSet::new(),
         indexam: HashSet::new(),
+        andam: HashSet::new(),
+        vezes: HashMap::new(),
+        so_em: None,
     };
     // primeiro, de quem é cada nome
     for (m, &principal) in p.modulos.iter().zip(n.principais) {
@@ -820,9 +952,18 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
                     _ => {}
                 }
             }
+            an.so_em = que_retorna(antes);
             match pilha[pilha.len() - 1] {
                 No::I(i) => an.instrucao(i, em, lacos, n),
-                No::E(e) => an.expressao(e, antes.last(), em, lacos),
+                No::E(e) => {
+                    if let Some(l) = matches!(e.tipo, ExprK::Nome(_))
+                        .then(|| an.lugar(em, e))
+                        .flatten()
+                    {
+                        *an.vezes.entry(l).or_default() += 1;
+                    }
+                    an.expressao(e, antes.last(), em, lacos)
+                }
                 No::F(f) => {
                     if let CorpoFuncao::Expr(e) = &f.corpo {
                         let k = an.funcao(em);
@@ -871,6 +1012,28 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
         }
     }
     an
+}
+
+/// O bloco de um `se`, fora de laços, que acaba em `retorna` e tem o nó dentro.
+fn que_retorna(antes: &[No]) -> Option<(u32, u32)> {
+    let desde = antes.iter().rposition(|x| matches!(x, No::F(_)))? + 1;
+    let laco = |x: &No| {
+        matches!(x, No::I(i) if matches!(i.tipo, InstrK::Enquanto { .. } | InstrK::Fazer { .. }
+            | InstrK::Repita { .. } | InstrK::ParaNumerico { .. } | InstrK::ParaCada { .. }
+            | InstrK::ParaC { .. }))
+    };
+    if antes[desde..].iter().any(laco) {
+        return None;
+    }
+    antes[desde..]
+        .windows(2)
+        .find_map(|x| match (&x[0], &x[1]) {
+            (No::I(i), No::B(b)) if matches!(i.tipo, InstrK::Se { .. }) => {
+                let ultima = b.instrucoes.last()?;
+                matches!(ultima.tipo, InstrK::Retorna(_)).then(|| chave(b.span))
+            }
+            _ => None,
+        })
 }
 
 fn do_param(funcao: usize, nome: &str) -> Lugar {
@@ -1156,6 +1319,8 @@ impl<'a> Analise<'a> {
                         expr,
                         em,
                         lacos: lacos.clone(),
+                        so_em: self.so_em,
+                        fatia: false,
                     });
                 }
             }
@@ -1175,6 +1340,8 @@ impl<'a> Analise<'a> {
                         expr,
                         em,
                         lacos: lacos.clone(),
+                        so_em: self.so_em,
+                        fatia: true,
                     });
                 }
             }
@@ -1196,6 +1363,8 @@ impl<'a> Analise<'a> {
                                     expr: &a.valor,
                                     em,
                                     lacos: lacos.clone(),
+                                    so_em: self.so_em,
+                                    fatia: matches!(nome.as_str(), "fatiar" | "subtexto"),
                                 });
                             }
                         }
@@ -1372,57 +1541,61 @@ impl<'a> Analise<'a> {
         }
     }
 
+    /// O mesmo, quando o código não deixa dúvida: `para` vale o que `de` vale,
+    /// mesmo que tenha saído de dentro de uma estrutura.
+    fn herdar(&self, c: &mut Conclusoes, de: &Lugar, para: &Lugar) {
+        if self.tipo(para) != Tipo::Dado
+            || c.diretos.contains(para)
+            || self.constantes.contains(para)
+        {
+            return;
+        }
+        // o que já foi somado ou comparado como valor não vira posição
+        let ds = self.defs.get(para).into_iter().flatten();
+        if ds.clone().any(|d| matches!(d, Def::Soma(..) | Def::Escala)) {
+            return;
+        }
+        for (base, eixo) in c.de(de) {
+            c.por(para, &base, eixo);
+        }
+    }
+
     fn ligar(&self, c: &mut Conclusoes, a: &Lugar, b: &Lugar, mesmo_fixo: bool) {
         self.passar(c, a, b, mesmo_fixo);
         self.passar(c, b, a, mesmo_fixo);
     }
 
-    /// Quem indexa direto, `v[i]` e `v[i + 1]`, e quem é o começo numa soma
-    /// de duas variáveis, `v[i + j]`.
+    /// Quem indexa direto, `v[i]`, e quem é o começo numa soma de duas
+    /// variáveis, `v[i + j]`. Numa conta, o nome sozinho não aponta.
     fn diretos(&self, c: &mut Conclusoes) {
-        let mut duvidas: Vec<&Indexado<'a>> = Vec::new();
         for (l, base) in &self.enumeram {
             c.por(l, base, 0);
             c.diretos.insert(l.clone());
         }
+        let mut somas: Vec<(&Indexado<'a>, Lugar, Lugar)> = Vec::new();
         for x in &self.indices {
-            let ls = if meio(x.expr).is_some() {
-                self.que_andam(x.em, x.expr)
-            } else if caminho(x.expr).is_some() {
-                let mut v = self.posicoes(x.em, x.expr);
-                v.retain(|l| !self.constantes.contains(l));
-                v
-            } else {
-                let soma_de_dois = matches!(&sem_desembrulhar(x.expr).tipo,
-                    ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b)
-                        if numero(a).is_none() && numero(b).is_none());
-                if soma_de_dois {
-                    duvidas.push(x);
-                    continue;
+            if meio(x.expr).is_some() {
+                for l in self.que_andam(x.em, x.expr) {
+                    c.por(&l, &x.base, x.eixo);
                 }
-                let mut v = self.posicoes(x.em, x.expr);
-                v.retain(|l| matches!(self.tipo(l), Tipo::Livre | Tipo::Dado));
-                v
-            };
-            for l in ls {
-                c.por(&l, &x.base, x.eixo);
-                if meio(x.expr).is_none() {
+            } else if caminho(x.expr).is_some() {
+                let l = self.lugar(x.em, x.expr);
+                let serve = |l: &Lugar| {
+                    !self.constantes.contains(l) && !(x.fatia && self.tipo(l) == Tipo::Tamanho)
+                };
+                if let Some(l) = l.filter(serve) {
+                    c.por(&l, &x.base, x.eixo);
                     c.diretos.insert(l);
                 }
+            } else if let Some((a, b)) = self.soma_de_dois(x.em, x.expr) {
+                somas.push((x, a, b));
             }
         }
         let certos = c.diretos.clone();
-        for x in duvidas {
-            let mut ls = self.posicoes(x.em, x.expr);
-            ls.retain(|l| self.tipo(l) == Tipo::Livre);
-            if ls
-                .iter()
-                .any(|l| c.de(l).contains(&(x.base.clone(), x.eixo)))
-            {
+        for (x, a, b) in somas {
+            let onde = (x.base.clone(), x.eixo);
+            if [&a, &b].iter().any(|l| c.de(l).contains(&onde)) {
                 continue;
-            }
-            if ls.iter().any(|l| !certos.contains(l)) {
-                ls.retain(|l| !certos.contains(l));
             }
             // a que muda no laço mais de fora diz onde começa; a outra, quanto andou
             let fundo = |l: &Lugar| {
@@ -1432,11 +1605,181 @@ impl<'a> Analise<'a> {
                     .rposition(|k| ms.is_some_and(|ms| ms.iter().any(|m| m.contains(k))))
                     .map_or(0, |k| k + 1)
             };
-            if let Some(l) = ls.into_iter().min_by_key(fundo) {
+            let l = match (certos.contains(&a), certos.contains(&b)) {
+                // cada uma já é a posição de outra estrutura: aqui só vale a soma
+                (true, true) => continue,
+                (true, false) => b,
+                (false, true) => a,
+                (false, false) if fundo(&a) < fundo(&b) => a,
+                (false, false) if fundo(&b) < fundo(&a) => b,
+                _ => continue,
+            };
+            if self.tipo(&l) == Tipo::Livre || self.vai_ate_o_fim(&l, &x.base) {
                 c.por(&l, &x.base, x.eixo);
                 c.diretos.insert(l);
             }
         }
+    }
+
+    /// `enquanto p < tamanho(v)`: a variável anda pelas casas de `v`.
+    fn vai_ate_o_fim(&self, l: &Lugar, base: &Lugar) -> bool {
+        self.comparacoes.iter().any(|x| {
+            [(x.esq, x.dir), (x.dir, x.esq)].iter().any(|(a, b)| {
+                self.lugar(x.em, a).as_ref() == Some(l)
+                    && matches!(self.conta(x.em, b), Some(Conta::Tamanho(v)) if v == *base)
+            })
+        })
+    }
+
+    /// As duas variáveis de `a + b`, `a + b + 1` e `(a + b) % n`.
+    fn soma_de_dois(&self, em: usize, e: &'a Expr) -> Option<(Lugar, Lugar)> {
+        match &sem_desembrulhar(e).tipo {
+            ExprK::Binaria(OpBin::Resto, a, _) => self.soma_de_dois(em, a),
+            ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) if numero(b).is_some() => {
+                self.soma_de_dois(em, a)
+            }
+            ExprK::Binaria(OpBin::Soma, a, b) => {
+                let (a, b) = (self.lugar(em, a)?, self.lugar(em, b)?);
+                (a != b && ![&a, &b].iter().any(|l| self.constantes.contains(l))).then_some((a, b))
+            }
+            _ => None,
+        }
+    }
+
+    /// A conta de um índice, para fazer de novo com os valores de cada passo.
+    fn conta(&self, em: usize, e: &'a Expr) -> Option<Conta> {
+        let e = sem_desembrulhar(e);
+        if let Some(n) = numero(e) {
+            return Some(Conta::Numero(n));
+        }
+        if eh_tamanho(e) {
+            let ExprK::Chamada { funcao: f, args } = &e.tipo else {
+                return None;
+            };
+            let de = match (&f.tipo, args.as_slice()) {
+                (ExprK::Membro { objeto, .. }, []) => &**objeto,
+                (_, [a]) => &a.valor,
+                _ => return None,
+            };
+            return Some(Conta::Tamanho(self.lugar(em, de)?));
+        }
+        match &e.tipo {
+            ExprK::Nome(_) | ExprK::Membro { .. } => Some(Conta::Var(self.lugar(em, e)?)),
+            ExprK::Indice(v, i) => Some(Conta::Casa(
+                self.lugar(em, v)?,
+                Box::new(self.conta(em, i)?),
+            )),
+            ExprK::Binaria(
+                op @ (OpBin::Soma
+                | OpBin::Sub
+                | OpBin::Mul
+                | OpBin::Div
+                | OpBin::DivInt
+                | OpBin::Resto
+                | OpBin::DeslEsq
+                | OpBin::DeslDir),
+                a,
+                b,
+            ) => Some(Conta::Faz(
+                *op,
+                Box::new(self.conta(em, a)?),
+                Box::new(self.conta(em, b)?),
+            )),
+            _ => None,
+        }
+    }
+
+    /// Os índices escritos como conta. Quando todas as variáveis dela já
+    /// apontam sozinhas para a estrutura (`v[i]` e `v[i + 1]`), a vizinha não
+    /// precisa de outro nome.
+    fn rotulos(&self, p: &Projeto) -> Vec<Rotulo> {
+        let mut sozinhas: HashSet<(Lugar, &Lugar, u8)> = HashSet::new();
+        for (l, base) in &self.enumeram {
+            sozinhas.insert((l.clone(), base, 0));
+        }
+        for x in &self.indices {
+            sozinhas.extend(self.lugar(x.em, x.expr).map(|l| (l, &x.base, x.eixo)));
+        }
+        let mut rs: Vec<Rotulo> = Vec::new();
+        for x in &self.indices {
+            if caminho(x.expr).is_some() || meio(x.expr).is_some() || numero(x.expr).is_some() {
+                continue;
+            }
+            let conta = self.conta(x.em, x.expr);
+            if let Some(c) = &conta {
+                let mut vs = Vec::new();
+                variaveis_da(c, &mut vs);
+                vs.retain(|l| !self.constantes.contains(*l));
+                let ja = |l: &&Lugar| sozinhas.contains(&((*l).clone(), &x.base, x.eixo));
+                if vs.is_empty() || !matches!(c, Conta::Casa(..)) && vs.iter().all(ja) {
+                    continue;
+                }
+            } else if !matches!(sem_desembrulhar(x.expr).tipo, ExprK::Chamada { .. }) {
+                continue;
+            }
+            let Some(texto) = escrito(p, x.expr) else {
+                continue;
+            };
+            rs.push(Rotulo {
+                funcao: self.funcao(x.em),
+                base: x.base.clone(),
+                eixo: x.eixo,
+                texto,
+                conta,
+                lacos: x.lacos.clone(),
+                onde: x.expr.span,
+            });
+        }
+        // com `ini + f` à vista, `ini + f + 1` é a vizinha dela
+        let base_de = |r: &Rotulo| match &r.conta {
+            Some(Conta::Faz(OpBin::Soma | OpBin::Sub, a, b)) if matches!(**b, Conta::Numero(_)) => {
+                Some((**a).clone())
+            }
+            _ => None,
+        };
+        let vizinha: Vec<bool> = rs
+            .iter()
+            .map(|r| {
+                let Some(a) = base_de(r) else { return false };
+                let mesma = |y: &&Rotulo| {
+                    (y.funcao, &y.base, y.eixo) == (r.funcao, &r.base, r.eixo)
+                        && r.lacos.starts_with(&y.lacos)
+                };
+                rs.iter()
+                    .filter(mesma)
+                    .any(|y| y.conta.as_ref() == Some(&a))
+            })
+            .collect();
+        let mut k = 0;
+        rs.retain(|_| {
+            k += 1;
+            !vizinha[k - 1]
+        });
+        rs
+    }
+
+    /// O número de cada índice, sozinho ou em conta, das estruturas lidas com ele.
+    fn indices_de_cada(&self, rs: &[Rotulo]) -> Vec<(Lugar, usize)> {
+        let mut quem: HashMap<(usize, Option<Lugar>, String), usize> = HashMap::new();
+        let mut v: Vec<(Lugar, usize)> = Vec::new();
+        let mut por = |base: &Lugar, k: (usize, Option<Lugar>, String)| {
+            let n = quem.len();
+            v.push((base.clone(), *quem.entry(k).or_insert(n)));
+        };
+        for (l, base) in &self.enumeram {
+            por(base, (0, Some(l.clone()), String::new()));
+        }
+        for x in self.indices.iter().filter(|x| x.eixo == 0) {
+            if let Some(l) = self.lugar(x.em, x.expr) {
+                por(&x.base, (0, Some(l), String::new()));
+            }
+        }
+        for r in rs.iter().filter(|r| r.eixo == 0) {
+            por(&r.base, (r.funcao, None, r.texto.clone()));
+        }
+        v.sort_by(|a, b| (&a.0.caminho, a.1).cmp(&(&b.0.caminho, b.1)));
+        v.dedup();
+        v
     }
 
     /// Em `j = i + larg`, só o `i` diz posição: o que já indexa ou, sem
@@ -1445,6 +1788,9 @@ impl<'a> Analise<'a> {
         let mut ls = self.que_andam(em, e);
         // `i + larg - 1` também é a soma de dois
         let mut dentro = sem_desembrulhar(e);
+        if let ExprK::Binaria(OpBin::Resto, a, _) = &dentro.tipo {
+            dentro = sem_desembrulhar(a);
+        }
         while let ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) = &dentro.tipo {
             if numero(b).is_none() {
                 break;
@@ -1472,6 +1818,12 @@ impl<'a> Analise<'a> {
         for _ in 0..10 {
             c.mudou = false;
             for (f, l, e, _) in &self.atribuicoes {
+                // `var i = a`: quem dá o valor de um índice também é posição
+                if c.diretos.contains(l) {
+                    if let Some(q) = self.lugar(*f, e) {
+                        self.herdar(&mut c, l, &q);
+                    }
+                }
                 if matches!(self.tipo_de(*f, e), Tipo::Fixo | Tipo::Tamanho) {
                     // `var i = ini`, com `ini` um parâmetro que só recebe números
                     if let Some(q) = self.lugar(*f, e) {
@@ -1495,7 +1847,18 @@ impl<'a> Analise<'a> {
                 for q in &comecos {
                     self.passar(&mut c, &v.var, q, true);
                 }
+                // `para i de a ate b`, com o par tirado de uma pilha
+                if let (Some(a), Some(b)) = (self.lugar(v.em, v.inicio), self.lugar(v.em, v.fim)) {
+                    self.herdar(&mut c, &v.var, &a);
+                    self.herdar(&mut c, &v.var, &b);
+                }
+                // `0..ciclos`, com um número que não muda, é quantas voltas dar
+                let parado = |l: &Lugar| self.mudam.get(l).is_none_or(|ms| ms.len() < 2);
+                let conta_voltas = v.aberto && numero(v.inicio) == Some(0);
                 for q in &self.posicoes(v.em, v.fim) {
+                    if conta_voltas && parado(q) {
+                        continue;
+                    }
                     self.passar(&mut c, &v.var, q, !comecos.is_empty());
                 }
             }
@@ -1529,6 +1892,7 @@ impl<'a> Analise<'a> {
                         c.por(&de, &base, eixo);
                     }
                 }
+                self.herdar(&mut c, &de, &ate);
             }
             for x in &self.chamadas {
                 self.pela_chamada(&mut c, x);
@@ -1552,7 +1916,10 @@ impl<'a> Analise<'a> {
         for &k in &ch.alvos {
             for (em, r) in self.retornos.get(&k).into_iter().flatten() {
                 for q in self.que_andam(*em, r) {
-                    if !c.diretos.contains(l) && self.tipo(l) == Tipo::Livre {
+                    // `a = indiceDe(nomes, x)`: a posição é a mesma, mesmo que
+                    // `a` também indexe outra estrutura
+                    let a_mesma = caminho(r).is_some() && caminho(e).is_none();
+                    if (a_mesma || !c.diretos.contains(l)) && self.tipo(l) == Tipo::Livre {
                         for (base, eixo) in c.de(&q) {
                             if let Some(b) = self.para_quem_chamou(ch, k, &base) {
                                 c.por(l, &b, eixo);
@@ -1578,15 +1945,17 @@ impl<'a> Analise<'a> {
                 if self.tipo_de(x.em, a) != Tipo::Livre {
                     continue;
                 }
+                // em `buscar(v, i - 1)`, quem chega como posição é a conta
+                let sozinho = caminho(a).is_some();
                 for q in self.que_andam(x.em, a) {
-                    for (base, eixo) in c.de(&p) {
+                    for (base, eixo) in c.de(&p).into_iter().filter(|_| sozinho) {
                         if let Some(b) = self.para_quem_chamou(x, k, &base) {
                             c.por(&q, &b, eixo);
                         }
                     }
                     if c.diretos.contains(&p) {
                         // dentro da função ela indexa
-                        if !c.de(&q).is_empty() {
+                        if sozinho && !c.de(&q).is_empty() {
                             c.diretos.insert(q);
                         }
                         continue;
@@ -1594,6 +1963,278 @@ impl<'a> Analise<'a> {
                     for (base, eixo) in c.de(&q) {
                         if let Some(b) = self.para_a_chamada(x, k, &base) {
                             c.por(&p, &b, eixo);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// As tabelas guardadas numa fileira só.
+    fn dobras(&self) -> Vec<(usize, Lugar, Conta)> {
+        let mut v: Vec<(usize, Lugar, Conta)> = Vec::new();
+        for x in self.indices.iter().filter(|x| x.eixo == 0) {
+            // também quando a conta foi guardada antes: `var pos = l * 5 + c`
+            let guardada = self.lugar(x.em, x.expr).and_then(|l| {
+                let da_funcao = |em: &usize| self.funcao(*em) == self.funcao(x.em);
+                let mut ds = self.atribuicoes.iter();
+                ds.find(|(em, m, e, _)| *m == l && da_funcao(em) && self.larga(*em, e).is_some())
+                    .and_then(|(em, _, e, _)| self.larga(*em, e))
+            });
+            if let Some(k) = self.larga(x.em, x.expr).or(guardada) {
+                let y = (self.funcao(x.em), x.base.clone(), k);
+                if !v.contains(&y) {
+                    v.push(y);
+                }
+            }
+        }
+        v
+    }
+
+    /// O `larg` de `l * larg + c`: a linha é uma variável, e a coluna é outra.
+    fn larga(&self, em: usize, e: &'a Expr) -> Option<Conta> {
+        let ExprK::Binaria(OpBin::Soma, a, c) = &sem_desembrulhar(e).tipo else {
+            return None;
+        };
+        let ExprK::Binaria(OpBin::Mul, p, q) = &sem_desembrulhar(a).tipo else {
+            return None;
+        };
+        self.lugar(em, c)?;
+        let anda = |e: &'a Expr| {
+            let l = self.lugar(em, e);
+            l.is_some_and(|l| !self.constantes.contains(&l) && self.tipo(&l) != Tipo::Tamanho)
+        };
+        let parada = |e: &'a Expr| {
+            numero(e).is_some()
+                || self.lugar(em, e).is_some_and(|l| {
+                    self.constantes.contains(&l) || self.mudam.get(&l).is_none_or(|ms| ms.len() < 2)
+                })
+        };
+        if anda(p) && parada(q) {
+            self.conta(em, q)
+        } else if anda(q) && parada(p) {
+            self.conta(em, p)
+        } else {
+            None
+        }
+    }
+
+    /// `meio = (a + b) / 2`, com um dos dois virando o `meio` (ou a função se
+    /// chamando com ele), quando nem `a` nem `b` são posição de vetor.
+    fn retas(&self, c: &Conclusoes) -> Vec<Reta> {
+        let mut rs: Vec<Reta> = Vec::new();
+        for (em, m, e, _) in &self.atribuicoes {
+            let Some((a, b)) = meio(e) else { continue };
+            let (Some(a), Some(b)) = (self.lugar(*em, a), self.lugar(*em, b)) else {
+                continue;
+            };
+            let f = self.funcao(*em);
+            if a == b || [&a, &b, m].iter().any(|l| !c.de(l).is_empty()) {
+                continue;
+            }
+            let tem_o_meio = |em: usize, e: &'a Expr| {
+                let mut e = sem_desembrulhar(e);
+                while let ExprK::Binaria(OpBin::Soma | OpBin::Sub, x, _) = &e.tipo {
+                    e = sem_desembrulhar(x);
+                }
+                self.lugar(em, e).as_ref() == Some(m)
+            };
+            let aperta = self
+                .atribuicoes
+                .iter()
+                .any(|(em, l, e, _)| (*l == a || *l == b) && tem_o_meio(*em, e));
+            let desce = self.chamadas.iter().any(|x| {
+                self.funcao(x.em) == f
+                    && x.alvos.contains(&f)
+                    && x.args.iter().any(|a| tem_o_meio(x.em, a))
+            });
+            let r = Reta {
+                funcao: f,
+                de: a,
+                ate: b,
+                meio: m.clone(),
+            };
+            if (aperta || desce) && !rs.contains(&r) {
+                rs.push(r);
+            }
+        }
+        // o palpite de uma pessoa: `menor = palpite + 1` e `maior = palpite - 1`
+        let pulos: Vec<(usize, &Lugar, Lugar, i64)> = self
+            .atribuicoes
+            .iter()
+            .filter_map(|(em, l, e, _)| {
+                let e = sem_desembrulhar(e);
+                let (m, k) = match &e.tipo {
+                    ExprK::Binaria(op @ (OpBin::Soma | OpBin::Sub), x, k) => {
+                        let k = numero(k)?;
+                        (x, if *op == OpBin::Soma { k } else { -k })
+                    }
+                    _ => return Some((self.funcao(*em), l, self.lugar(*em, e)?, 0)),
+                };
+                Some((self.funcao(*em), l, self.lugar(*em, m)?, k))
+            })
+            .collect();
+        for (f, a, m, sobe) in &pulos {
+            for (g, b, n, desce) in &pulos {
+                let livres = [*a, *b, m].iter().all(|l| c.de(l).is_empty());
+                let abre = sobe > desce && *sobe >= 0 && *desce <= 0;
+                let ja = rs
+                    .iter()
+                    .any(|r| r.funcao == *f && (r.de == **a || r.ate == **b));
+                if f == g && m == n && a != b && *a != m && *b != m && abre && livres && !ja {
+                    rs.push(Reta {
+                        funcao: *f,
+                        de: (*a).clone(),
+                        ate: (*b).clone(),
+                        meio: m.clone(),
+                    });
+                }
+            }
+        }
+        rs
+    }
+
+    /// Os campos que uma função só usa para ler uma estrutura que não é a deles.
+    fn campos_de_outra(&self, c: &Conclusoes) -> HashSet<(usize, Lugar)> {
+        let (mut em_outra, mut na_deles) = (HashSet::new(), HashSet::new());
+        for x in &self.indices {
+            let mut vs = Vec::new();
+            let conta = self.conta(x.em, x.expr);
+            conta.iter().for_each(|k| variaveis_da(k, &mut vs));
+            for l in vs {
+                if !matches!(l.escopo, Escopo::Classe(_)) || !c.fatos.contains_key(l) {
+                    continue;
+                }
+                let k = (self.funcao(x.em), l.clone());
+                if c.de(l).iter().any(|(b, _)| *b == x.base) {
+                    na_deles.insert(k);
+                } else {
+                    em_outra.insert(k);
+                }
+            }
+        }
+        em_outra.retain(|k| !na_deles.contains(k));
+        em_outra
+    }
+
+    /// `var l = a`: daí em diante quem anda é o `l`, e o `a` da função fica
+    /// parado. (Um campo ou uma variável de fora, como o começo de uma lista,
+    /// continua dizendo a posição.)
+    fn so_da_o_valor(&self, a: &Lugar) -> bool {
+        let Escopo::Funcao(f) = a.escopo else {
+            return false;
+        };
+        let sozinha = |em: usize, e: &'a Expr| self.lugar(em, e).as_ref() == Some(a);
+        let copiada = self
+            .atribuicoes
+            .iter()
+            .any(|(em, l, e, _)| l != a && self.funcao(*em) == f && sozinha(*em, e));
+        let comparada = self
+            .comparacoes
+            .iter()
+            .any(|x| self.funcao(x.em) == f && (sozinha(x.em, x.esq) || sozinha(x.em, x.dir)));
+        let limita = self
+            .voltas
+            .iter()
+            .any(|v| self.funcao(v.em) == f && (sozinha(v.em, v.inicio) || sozinha(v.em, v.fim)));
+        copiada && !comparada && !limita && !self.so_guarda_de(a)
+    }
+
+    /// Recebe a posição de outra variável no meio do caminho.
+    fn so_guarda_de(&self, a: &Lugar) -> bool {
+        self.mudam.contains_key(a)
+    }
+
+    /// `melhor = i`: a variável só guarda por onde outra passou.
+    fn so_guarda(&self, c: &Conclusoes, l: &Lugar) -> bool {
+        // (um pedaço tirado no fim, `v.fatiar(melhor, melhor + k)`, não conta)
+        let indexa = |x: &Indexado<'a>| !x.fatia && self.lugar(x.em, x.expr).as_ref() == Some(l);
+        if self.indices.iter().any(indexa) || self.eh_param(l) {
+            return false;
+        }
+        let ds = self.defs.get(l).map_or(&[][..], Vec::as_slice);
+        ds.iter().all(|d| matches!(d, Def::Expr(..)))
+            && ds.iter().any(|d| match d {
+                Def::Expr(e, em) => {
+                    let mut ls = self.posicoes(*em, e).into_iter();
+                    ls.any(|q| c.diretos.contains(&q))
+                }
+                _ => false,
+            })
+    }
+
+    /// `se altura == 0 { retorna folhas[no]; }`: os blocos em que `var` indexa
+    /// `base`, quando ela não a indexa em mais lugar nenhum da função.
+    fn so_em_quem_entra(&self, var: &Lugar, base: &Lugar, eixo: u8) -> Vec<(u32, u32)> {
+        let mut v = Vec::new();
+        for x in &self.indices {
+            if x.base != *base || x.eixo != eixo {
+                continue;
+            }
+            if self.lugar(x.em, x.expr).as_ref() != Some(var) {
+                continue;
+            }
+            match x.so_em {
+                Some(b) => v.push(b),
+                None => return Vec::new(),
+            }
+        }
+        v
+    }
+
+    /// Duas recursões que descem do mesmo jeito (`montar(no, a, b)` e
+    /// `somar(no, a, b, ...)`, as duas por `arv[no]` e pelo meio de `a` e `b`)
+    /// falam do mesmo trecho: o vetor que uma indexa vale para a outra.
+    fn mesma_descida(&self, c: &mut Conclusoes) {
+        let mut descem: Vec<(usize, Lugar, Lugar, HashSet<&Lugar>)> = Vec::new();
+        for (em, a, b, _) in &self.meios {
+            let f = self.funcao(*em);
+            let (Some(a), Some(b)) = (self.lugar(*em, a), self.lugar(*em, b)) else {
+                continue;
+            };
+            let chama_a_si = self
+                .chamadas
+                .iter()
+                .any(|x| self.funcao(x.em) == f && x.alvos.contains(&f));
+            if !self.eh_param(&a) || !self.eh_param(&b) || !chama_a_si {
+                continue;
+            }
+            let por_no = self.indices.iter().filter(|x| {
+                let no = self.lugar(x.em, x.expr);
+                self.funcao(x.em) == f
+                    && x.eixo == 0
+                    && no.is_some_and(|l| self.eh_param(&l) && l != a && l != b)
+            });
+            descem.push((f, a.clone(), b.clone(), por_no.map(|x| &x.base).collect()));
+        }
+        for (f, a, b, bases) in &descem {
+            for (g, x, y, outras) in &descem {
+                if f == g || bases.is_disjoint(outras) {
+                    continue;
+                }
+                for (de, para) in [(a, x), (b, y)] {
+                    for (base, eixo) in c.de(de) {
+                        if !matches!(base.escopo, Escopo::Funcao(_)) {
+                            c.por(para, &base, eixo);
+                        }
+                    }
+                }
+                // `fim < a ou b < ini`: o trecho pedido se compara com o do nó
+                for q in &self.comparacoes {
+                    if self.funcao(q.em) != *g {
+                        continue;
+                    }
+                    let (Some(e), Some(d)) = (self.lugar(q.em, q.esq), self.lugar(q.em, q.dir))
+                    else {
+                        continue;
+                    };
+                    for (de, para) in [(&e, &d), (&d, &e)] {
+                        if (de == x || de == y) && self.eh_param(para) && para != x && para != y {
+                            for (base, eixo) in c.de(de) {
+                                if !matches!(base.escopo, Escopo::Funcao(_)) {
+                                    c.por(para, &base, eixo);
+                                }
+                            }
                         }
                     }
                 }
@@ -1611,9 +2252,9 @@ impl<'a> Analise<'a> {
         };
         // o que não muda depois que a função começa vale do começo ao fim dela
         let quieto = |l: &Lugar| param(l) && !self.mudam.contains_key(l);
-        let muda_em_laco = |l: &Lugar| {
+        let muda_no = |l: &Lugar, laco: usize| {
             let ms = self.mudam.get(l);
-            ms.is_some_and(|ms| ms.iter().any(|m| !m.is_empty()))
+            ms.is_some_and(|ms| ms.iter().any(|m| m.contains(&laco)))
         };
         for v in &self.voltas {
             for a in self.posicoes(v.em, v.inicio) {
@@ -1687,6 +2328,16 @@ impl<'a> Analise<'a> {
                 } else {
                     (ate, de)
                 };
+                // `fim < a`: um limite do trecho comparado com o de outro trecho
+                let de_outro = pares.iter().any(|p| {
+                    self.funcao(p.em) == self.funcao(x.em)
+                        && p.laco.is_none()
+                        && [&p.de, &p.ate].iter().any(|l| [de, ate].contains(l))
+                        && (&p.de, &p.ate) != (de, ate)
+                });
+                if de_outro {
+                    continue;
+                }
                 pares.push(Par {
                     em: x.em,
                     de: de.clone(),
@@ -1697,10 +2348,13 @@ impl<'a> Analise<'a> {
                 });
                 continue;
             }
-            if x.do_laco.is_none() || matches!(x.op, OpCmp::Igual | OpCmp::Diferente) {
+            let Some(laco) = x.do_laco else { continue };
+            if matches!(x.op, OpCmp::Igual | OpCmp::Diferente) {
                 continue;
             }
-            if muda_em_laco(de) && muda_em_laco(ate) {
+            // os dois apertam o trecho no mesmo laço; quem só anda até um
+            // limite parado não limita nada
+            if muda_no(de, laco) && muda_no(ate, laco) {
                 pares.push(Par {
                     em: x.em,
                     de: de.clone(),
@@ -1711,23 +2365,43 @@ impl<'a> Analise<'a> {
                 });
             }
             // `var i = ini; enquanto i <= fim`: o trecho começa em `ini`
-            for (f, l, e, _) in &self.atribuicoes {
-                if self.funcao(*f) != self.funcao(x.em) || (l != de && l != ate) {
+            for (f, l, e, lacos) in &self.atribuicoes {
+                if self.funcao(*f) != self.funcao(x.em)
+                    || (l != de && l != ate)
+                    || lacos.contains(&laco) && !self.abre_o_laco(l, laco, lacos)
+                {
                     continue;
                 }
                 let outro = if l == de { ate } else { de };
                 for q in self.posicoes(*f, e) {
-                    if quieto(&q) && quieto(outro) && q != *outro {
-                        let (de, ate) = if l == de { (&q, outro) } else { (outro, &q) };
-                        pares.push(Par {
-                            em: *f,
-                            de: de.clone(),
-                            ate: ate.clone(),
-                            laco: None,
-                            tamanho: None,
-                            aberto: false,
-                        });
+                    // `var i = a; var j = b`: os dois andam, e o trecho é de `a` a `b`
+                    let outro = if muda_no(outro, laco) {
+                        // só quando o par ainda vale depois (`ordenar(v, a, j)`);
+                        // num par que só começa a volta, quem aperta são os dois
+                        let vale = |l: &Lugar| self.vezes.get(l).is_some_and(|n| *n > 1);
+                        self.copia_de(outro, laco, lacos)
+                            .filter(|b| vale(b) || vale(&q))
+                    } else {
+                        Some(outro.clone())
+                    };
+                    let Some(outro) = outro else { continue };
+                    if muda_no(&q, laco) || q == outro {
+                        continue;
                     }
+                    let (de, ate) = if l == de { (&q, &outro) } else { (&outro, &q) };
+                    let em_volta = lacos.iter().rev().find(|l| **l != laco);
+                    pares.push(Par {
+                        em: *f,
+                        de: de.clone(),
+                        ate: ate.clone(),
+                        laco: if quieto(de) && quieto(ate) {
+                            None
+                        } else {
+                            Some(em_volta.copied().unwrap_or(laco))
+                        },
+                        tamanho: None,
+                        aberto: false,
+                    });
                 }
             }
         }
@@ -1783,6 +2457,23 @@ impl<'a> Analise<'a> {
         pares
     }
 
+    /// `para (var i = ini; ...)`: o começo do laço, que não é uma mudança dele.
+    fn abre_o_laco(&self, l: &Lugar, laco: usize, lacos: &[usize]) -> bool {
+        lacos.last() == Some(&laco)
+            && l.onde.is_some()
+            && self.mudam.get(l).is_some_and(|ms| ms.len() > 1)
+    }
+
+    /// `var j = b`, antes do laço e nos mesmos laços de fora: o `b`.
+    fn copia_de(&self, l: &Lugar, laco: usize, lacos: &[usize]) -> Option<Lugar> {
+        let mut antes = self
+            .atribuicoes
+            .iter()
+            .filter(|(_, x, _, ls)| x == l && ls == lacos && !ls.contains(&laco));
+        let (em, _, e, _) = antes.next()?;
+        self.lugar(*em, e)
+    }
+
     fn vista_da_funcao(&self, k: usize) -> Option<usize> {
         self.vistas.iter().position(|v| v.blocos[0] == (k, None))
     }
@@ -1797,7 +2488,11 @@ impl<'a> Analise<'a> {
             let (Some(a), Some(k)) = (self.lugar(x.em, a), self.lugar(x.em, k)) else {
                 continue;
             };
-            let tamanho = matches!(self.tipo(&k), Tipo::Fixo | Tipo::Tamanho);
+            // `j -= h`: o tanto que se anda não é o tamanho de janela nenhuma
+            let tamanho = matches!(self.tipo(&k), Tipo::Fixo | Tipo::Tamanho)
+                && !self.andam.contains(&(a.clone(), k.clone()))
+                // `v[i + salto]`, com o salto dobrando: são só duas casas
+                && (*op == OpBin::Sub || self.mudam.get(&k).is_none_or(|ms| ms.len() < 2));
             let sozinho = |y: &&Indexado| {
                 y.base == x.base
                     && y.lacos == x.lacos
@@ -1847,9 +2542,25 @@ impl<'a> Analise<'a> {
 pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
     let mut an = coletar(p, n);
     an.descobrir_tipos();
-    let c = an.concluir();
+    let mut c = an.concluir();
+    an.mesma_descida(&mut c);
     let mut r = Ponteiros::default();
-    for par in an.pares() {
+    let pares = an.pares();
+    // `const NADA = -1; var cabeca = NADA`
+    let sem = an.atribuicoes.iter().filter(|(em, _, e, _)| {
+        let c = an.lugar(*em, e).filter(|l| an.constantes.contains(l));
+        c.is_some_and(|l| an.sem_lugar.contains(&l))
+    });
+    let sem: Vec<Lugar> = sem.map(|(_, l, ..)| l.clone()).collect();
+    an.sem_lugar.extend(sem);
+    let limita = |l: &Lugar| pares.iter().any(|p| p.de == *l || p.ate == *l);
+    let mut limites: HashSet<Lugar> = HashSet::new();
+    for l in c.fatos.keys() {
+        if limita(l) {
+            limites.insert(l.clone());
+        }
+    }
+    for par in pares {
         if par.de == par.ate {
             continue;
         }
@@ -1879,13 +2590,34 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
         }
     }
     for (var, fatos) in &c.fatos {
+        let direta = c.diretos.contains(var);
+        if !direta && !limites.contains(var) && an.so_da_o_valor(var) {
+            continue;
+        }
         for (base, eixo) in fatos {
             r.pontos.push(Ponto {
                 var: var.clone(),
                 base: base.clone(),
                 eixo: *eixo,
                 sem_lugar: an.sem_lugar.contains(var),
+                fraca: !direta && !limites.contains(var),
+                guardada: !limites.contains(var) && an.so_guarda(&c, var),
+                so_em: if limites.contains(var) {
+                    Vec::new()
+                } else {
+                    an.so_em_quem_entra(var, base, *eixo)
+                },
             });
+        }
+    }
+    r.rotulos = an.rotulos(p);
+    r.indices = an.indices_de_cada(&r.rotulos);
+    r.fora = an.campos_de_outra(&c);
+    r.retas = an.retas(&c);
+    r.dobras = an.dobras();
+    for x in an.indices.iter().filter(|x| x.eixo == 1) {
+        if !r.com_coluna.contains(&x.base) {
+            r.com_coluna.push(x.base.clone());
         }
     }
     // a ordem em que saem é sempre a mesma: a dos nomes
