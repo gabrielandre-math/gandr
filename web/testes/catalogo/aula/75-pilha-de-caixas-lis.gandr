@@ -1,0 +1,18 @@
+var altura = [5, 2, 8, 6, 3, 6, 9, 7];
+var n = tamanho(altura);
+var cresce = vetor(n, 1);
+var anterior = vetor(n, -1);
+var fimDaMelhor = 0;
+para i em 1..n {
+    para j em 0..i {
+        se altura[j] < altura[i] e cresce[j] + 1 > cresce[i] {
+            cresce[i] = cresce[j] + 1;
+            anterior[i] = j;
+        }
+    }
+    se cresce[i] > cresce[fimDaMelhor] { fimDaMelhor = i; }
+}
+escreva(cresce);
+var serie: inteiro[] = [];
+para (var i = fimDaMelhor; i != -1; i = anterior[i]) { serie.inserir(0, altura[i]); }
+escreva("maior crescente:", serie);

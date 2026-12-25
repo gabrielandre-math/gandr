@@ -106,5 +106,8 @@ export function emCasa(v: Valor, p: Olhar): string {
   // numa casa a função cabe quando é curta; o corpo inteiro fica na caixa da variável
   const curto = ehRef(v) ? (p.montao[String(v.ref)] as { curto?: string } | undefined)?.curto : undefined;
   if (curto && curto.length > 34) return `${curto.slice(0, 33)}…`;
+  const o = v.ref === undefined || v.ref === null ? undefined : p.montao[String(v.ref)];
+  // numa tupla, `verdadeiro` por extenso empurra os outros valores para fora da casa
+  if (o?.tipo === 'tupla' && o.itens?.some((x) => x.tipo === 'lógico')) return `(${o.itens.map((x) => emCasa(x, p)).join(', ')})`;
   return emTexto(v, p);
 }

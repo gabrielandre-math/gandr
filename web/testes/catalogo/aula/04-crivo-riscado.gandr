@@ -1,0 +1,18 @@
+var riscado = [falso para cada i em 0..=40];
+riscado[0] = verdadeiro;
+riscado[1] = verdadeiro;
+var p = 2;
+repita {
+    se nao riscado[p] {
+        para multiplo de p * p ate 40 passo p {
+            riscado[multiplo] = verdadeiro;
+        }
+    }
+    p += 1;
+} ate p * p > 40;
+var saida = "";
+para n de 40 ate 0 passo -1 {
+    se riscado[n] { continua; }
+    saida = texto(n) + " " + saida;
+}
+escreva(saida.aparar());

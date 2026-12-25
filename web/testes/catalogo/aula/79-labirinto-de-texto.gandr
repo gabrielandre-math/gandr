@@ -1,0 +1,25 @@
+var mapa = [
+    "#######",
+    "#i.#..#",
+    "#..#.##",
+    "##...s#",
+    "#######",
+];
+var casa = [linha.caracteres() para cada linha em mapa];
+var passos = 0;
+
+funcao anda(l: inteiro, c: inteiro): logico {
+    se casa[l][c] == `s` { retorna verdadeiro; }
+    se casa[l][c] == `#` ou casa[l][c] == `+` ou casa[l][c] == `x` { retorna falso; }
+    casa[l][c] = `+`;
+    passos += 1;
+    // norte, leste, sul, oeste
+    se anda(l - 1, c) ou anda(l, c + 1) ou anda(l + 1, c) ou anda(l, c - 1) {
+        retorna verdadeiro;
+    }
+    casa[l][c] = `x`;
+    retorna falso;
+}
+
+escreva(se anda(1, 1) { "saiu" } senao { "preso" }, "depois de", passos, "casas");
+para cada l em casa { escreva(l.juntar("")); }
