@@ -76,7 +76,7 @@ function abrirListas(passos: Passo[]) {
       p.montao[String(id)] = guardadas.get(chave)!;
       p.desenhos = [
         ...p.desenhos,
-        { id, forma: 'vetor', nomes: [], rotulo: `para cada ${x.nome}`, lista: true, grade: [], espera: x.espera, marcas: { lidas: [], escritas: [], passadas: x.onde ? [[0, x.onde - 1]] : [], linhas: [] }, apontados: [{ nome: x.nome, eixo: 0, valor: x.onde }] },
+        { id, forma: 'vetor', nomes: [], rotulo: `para cada ${x.nome}`, lista: true, grade: [], espera: x.espera, marcas: { lidas: [], escritas: [], passadas: x.onde ? [[0, x.onde - 1]] : [], linhas: [] }, apontados: [{ nome: x.nome, eixo: 0, valor: x.onde, item: true }] },
       ];
     }
 }

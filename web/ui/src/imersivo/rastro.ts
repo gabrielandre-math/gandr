@@ -130,6 +130,8 @@ export interface Apontado {
   nome: string;
   eixo: number;
   valor: number;
+  /** Em `para cada x em v`, a casa do item que ela recebeu: o valor dela não é a posição. */
+  item?: boolean;
   /** É um campo do objeto (`topo`), e não uma variável da função. */
   campo?: boolean;
   /** Só guarda uma posição por onde outra passou (`melhor = i`). */
