@@ -606,10 +606,18 @@ impl<'a> Ctx<'a> {
                 Visto::Simples { texto, tipo } if *tipo != "nulo" => {
                     Some((c, texto.as_str(), *tipo))
                 }
+                // a opção de uma enumeração é um valor, como um número
+                Visto::Ref(i) => match self.montao.get(i).copied() {
+                    Some(Caixa::Objeto { classe, campos }) if campos.is_empty() => {
+                        let (_, opcao) = classe.rsplit_once('.')?;
+                        Some((c, opcao, "opção"))
+                    }
+                    _ => None,
+                },
                 _ => None,
             })
             .collect();
-        let poucos = simples.iter().filter(|(.., t)| *t != "lógico").count() <= 2;
+        let poucos = simples.iter().filter(|(.., t)| *t != "lógico").count() <= 3;
         let mut linhas: Vec<(bool, String)> = Vec::new();
         for (c, texto, tipo) in simples {
             let n = normal(c);

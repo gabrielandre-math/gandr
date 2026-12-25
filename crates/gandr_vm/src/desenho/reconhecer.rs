@@ -219,6 +219,9 @@ const PROXIMO: &[&str] = &[
     "proximo", "proxima", "prox", "next", "seguinte", "sucessor", "depois", "elo",
 ];
 const ANTERIOR: &[&str] = &["anterior", "ant", "prev", "previous", "antecessor", "antes"];
+/// Nomes que só querem dizer "o de trás" ao lado de outra ligação: sozinho,
+/// `volta` pode ser o `proximo` de uma roda.
+const PARA_TRAS: &[&str] = &["volta", "atras", "tras", "detras", "recua"];
 const ESQUERDA: &[&str] = &[
     "esquerda",
     "esquerdo",
@@ -402,6 +405,21 @@ pub fn papeis<'a>(
             p.filhos.push(nome.to_string());
         } else {
             simples.push((nome.to_string(), v));
+        }
+    }
+    // duas ligações, e o nome de uma diz que ela volta: a outra é a que segue
+    let de_tras = p
+        .outras
+        .iter()
+        .position(|n| PARA_TRAS.contains(&normal(n).as_str()));
+    if let (Some(k), None, None, None) = (de_tras, &p.anterior, &p.esquerda, &p.direita) {
+        match (p.proximo.is_some(), p.outras.len()) {
+            (true, 1) => p.anterior = p.outras.pop(),
+            (false, 2) => {
+                p.anterior = Some(p.outras.remove(k));
+                p.proximo = p.outras.pop();
+            }
+            _ => {}
         }
     }
     // o que a marca da classe diz vence

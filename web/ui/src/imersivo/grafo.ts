@@ -82,7 +82,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     return r;
   };
 
-  interface Andamento { vistos: Set<string>; andadas: Set<string>; quando: Map<string, [string, number]>; base: number; acabou: boolean; anotados?: Set<string>; escolhidas?: Set<string>; ligacoes: Set<string>; aceitas: Set<string>; grupos?: number; naMao: string | null }
+  interface Andamento { vistos: Set<string>; andadas: Set<string>; quando: Map<string, [string, number, string | null]>; base: number; acabou: boolean; anotados?: Set<string>; escolhidas?: Set<string>; ligacoes: Set<string>; aceitas: Set<string>; grupos?: number; naMao: string | null; agora: { nome: string; em: string; i: number; veio: string | null }[] }
   /** As funções que se chamam de novo antes de terminar. */
   const recursivas = new Set<string>();
   for (const p of passos) p.quadros.forEach((q, i) => p.quadros.findIndex((o) => o.funcao === q.funcao) < i && recursivas.add(q.funcao));
@@ -106,12 +106,22 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     if (n === notas.length) porGrupo.add(d.id);
     return porGrupo.has(d.id) ? n : undefined;
   };
+  /** Os nomes que cada função usa: de dois grafos dos mesmos vértices, anda-se só no que a função de agora lê. */
+  const usa = new Map<string, Set<string>>();
+  const funcaoDe = (p: Passo) => p.quadros[p.quadros.length - 1]?.funcao ?? '';
+  for (const p of passos) for (const n of p.daLinha ?? []) (usa.get(funcaoDe(p)) ?? usa.set(funcaoDe(p), new Set()).get(funcaoDe(p))!).add(n);
+  const parado = (p: Passo, d: Desenho): boolean => {
+    const le = (x: Desenho) => x.nomes.some((n) => usa.get(funcaoDe(p))?.has(n.split('.').pop()!));
+    if (p.quadros.length < 2 || le(d)) return false;
+    const vs = (x: Desenho) => x.cena!.pecas.filter(vertice).map((q) => q.texto).sort().join('|');
+    return grafosDe(p).some((o) => o !== d && le(o) && vs(o) === vs(d));
+  };
   const estados = new Map<number, Andamento>();
   passos.forEach((p, i) => {
     const m = new Map<number, NoGrafo>();
     for (const d of grafosDe(p)) {
       let s = estados.get(d.id);
-      if (!s) estados.set(d.id, (s = { vistos: new Set(), andadas: new Set(), quando: new Map(), base: -1, acabou: false, ligacoes: new Set(), aceitas: new Set(), naMao: null }));
+      if (!s) estados.set(d.id, (s = { vistos: new Set(), andadas: new Set(), quando: new Map(), base: -1, acabou: false, ligacoes: new Set(), aceitas: new Set(), naMao: null, agora: [] }));
       const peca = pecasDe(d);
       const ligadas = new Map(d.cena!.pecas.flatMap((q) => (q.tipo === 'linha' && q.chave ? [[q.chave, !!q.seta] as const] : [])));
       // montar o grafo não é andar por ele: cada ligação que nasce apaga as marcas
@@ -120,7 +130,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
         [s.vistos, s.andadas] = [new Set(), new Set()];
       }
       const topo = p.quadros.length - 1;
-      const agora: { nome: string; em: string; i: number }[] = [];
+      const agora: { nome: string; em: string; i: number; veio: string | null }[] = [];
       const vivas = new Set<string>();
       const apontam = d.pintura?.apontam && new Map(d.pintura.apontam);
       // o grafo que sai de um vetor: o índice dele marca o vértice, sem contar como visita
@@ -139,9 +149,18 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
           const k = `${q.fundo}/${v.nome}`;
           vivas.add(k);
           const antes = s.quando.get(k);
-          if (!antes || antes[0] !== t) s.quando.set(k, [t, i]);
-          if (q.fundo === topo || q.vs === p.globais || d.pintura?.deTodos) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: ali ?? peca.get(t)!, i: s.quando.get(k)![1] });
+          // em `p = prox[p]` ela anda sozinha: a ligação é a do lugar de antes para o de agora
+          const anda = antes && (passos[i - 1]?.daLinha ?? []).filter((n) => n === v.nome).length > 1 ? (peca.get(antes[0]) ?? null) : null;
+          if (!antes || antes[0] !== t) s.quando.set(k, [t, i, anda]);
+          if (q.fundo === topo || q.vs === p.globais || d.pintura?.deTodos) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: ali ?? peca.get(t)!, i: s.quando.get(k)![1], veio: s.quando.get(k)![2] });
         }
+      // a variável do laço que a linha acabou de olhar continua no vértice, mesmo quando a resposta tira o programa dali
+      const daAnterior = new Set(passos[i - 1]?.quadros.length === p.quadros.length ? passos[i - 1].daLinha : []);
+      for (const [nome, em] of apontam || d.pintura?.daLista ? [] : (d.apontam ?? [])) {
+        const antes = s.agora.find((a) => a.nome === nome && a.em === em);
+        if (antes && daAnterior.has(nome) && !agora.some((a) => a.nome === nome)) agora.push({ ...antes });
+      }
+      s.agora = [...agora];
       for (const k of [...s.quando.keys()]) if (!vivas.has(k)) s.quando.delete(k);
       // uma busca que terminou, dentro de uma função, e outra que começa: as marcas são da nova
       if (base < 0 && s.base > 0) s.acabou = true;
@@ -154,8 +173,8 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const { daLista, anotados } = d.pintura ?? {};
       // com direção, a ligação não junta grupos: o número de cada vértice é outra coisa
       const grupos = d.pintura?.grupos ?? (daLista && ![...ligadas.values()].includes(true) ? gruposDe(d) : undefined);
-      for (const o of daLista ? [] : outras) {
-        const [ida, volta] = [`${o.em}>${ultima.em}`, `${ultima.em}>${o.em}`];
+      for (const de of daLista || !ultima ? [] : [...(ultima.veio && ultima.veio !== ultima.em ? [ultima.veio] : []), ...outras.map((o) => o.em)]) {
+        const [ida, volta] = [`${de}>${ultima.em}`, `${ultima.em}>${de}`];
         ligacao = ligadas.has(ida) ? ida : ligadas.get(volta) === false ? volta : null;
         if (ligacao) break;
       }
@@ -187,6 +206,10 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       }
       const vistosAgora = s.anotados ?? (anotados ? new Set<string>() : s.vistos);
       const andadas = s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados || apontam ? new Set<string>() : s.andadas);
+      if (parado(p, d)) {
+        m.set(d.id, { agora: [], ligacao: null, vistos: new Set(), andadas: new Set() });
+        continue;
+      }
       m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: vistosAgora, andadas });
     }
     if (m.size) saida.set(p.passo, m);
