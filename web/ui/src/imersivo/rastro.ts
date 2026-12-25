@@ -164,6 +164,10 @@ export interface Desenho {
   forma: string;
   nomes: string[];
   titulo?: string;
+  /** O item em que está o `para cada` que percorre o dicionário ou o conjunto. */
+  daVez?: number;
+  /** O mesmo num vetor, que já marca as casas lidas: diz só que parte dele fica à vista. */
+  naVolta?: number;
   /** De uma chamada que espera: não é o que a função de agora vê. */
   espera?: boolean;
   /** Vetor, matriz, tupla, conjunto e dicionário. */
@@ -248,6 +252,8 @@ export interface Passo {
   molde?: Passo;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
+  /** As variáveis do bloco que a linha de antes fechou: a cena ainda mostra, mas a linha de agora já não vê. */
+  saindo?: string[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
@@ -328,6 +334,8 @@ export function variaveisDe(p: Passo): Variavel[] {
 }
 /** O que a chamada recebeu, sem o que a função já lembrava. */
 export const recebidas = (q: Quadro): Variavel[] => q.variaveis.slice(0, (q.proprias ?? q.variaveis.length) - (q.lembra ?? 0));
+/** As que a linha de agora vê: sem as que saíram com a de antes. */
+export const variaveisVivas = (p: Passo) => (p.saindo ? variaveisDe(p).filter((v) => !p.saindo!.includes(v.nome)) : variaveisDe(p));
 export const variavel = (p: Passo, nome: string) => variaveisDe(p).find((v) => v.nome === nome)?.valor;
 
 /** O passo está no corpo de uma função anônima de uma expressão só, `(x) => x + 1`: cada passo ali é uma chamada nova. */

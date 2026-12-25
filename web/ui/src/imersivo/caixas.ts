@@ -146,8 +146,8 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
     const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
     const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
     // sem nada em uso, o fim: é ali que o programa costuma pôr
-    const [de, ate] = janela(d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: xs.length - 1 }] }, 0, xs.length, n);
-    const usada = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
+    const [de, ate] = janela((d.daVez ?? d.naVolta) !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: xs.length - 1 }] }, 0, xs.length, n);
+    const usada = (k: number) => (d.daVez !== undefined ? k <= d.daVez : !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b));
     const casas = xs.slice(de, ate).map((v, i) => ({ chave: chaveDaCasa(d, p, e.pecas, 0, de + i), texto: cortar(escrita(v), cabe), par: o.entradas ? cortar(emCasa(o.entradas[de + i][0], p), Math.floor((par - 12) / 13.2)) : undefined, usado: usada(de + i) ? 1 : 0, apagado: v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0 }));
     return { id: d.id, nome, texto: '', tira: { casas, de, total: xs.length, w, par, n, vazia: `vazio:${d.id}` } };
   }

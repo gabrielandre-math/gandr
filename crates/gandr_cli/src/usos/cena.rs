@@ -12,7 +12,7 @@ use gandr_vm::{
     UsosVistos, Valor, Visto, Vm,
 };
 
-use super::{Acesso, Acompanha, Caminho, Tipo, MAXIMO_PASSADAS};
+use super::{Acesso, Acompanha, Caminho, Fontes, Tipo, MAXIMO_PASSADAS};
 use crate::ponteiros::{Conta, Escopo, Lugar, Rotulo, Trecho};
 
 type Montao<'a> = HashMap<u64, &'a Caixa>;
@@ -73,6 +73,9 @@ struct Olhar<'a, 'm> {
     k: usize,
     /// A linha em que a chamada está.
     linha: Option<Span>,
+    /// A linha que ela acabou de rodar e as variáveis que saíram com ela.
+    antes: Option<Span>,
+    saindo: &'m [(Txt, Valor)],
     r: &'a Retrato,
     montao: &'m Montao<'a>,
 }
@@ -93,8 +96,10 @@ impl<'a> Olhar<'a, '_> {
     /// A linha está dentro do bloco que declara a variável: em outro laço, um
     /// `i` é outro `i`.
     fn existe(&self, l: &Lugar) -> bool {
-        l.onde
-            .is_none_or(|(de, ate)| self.linha.is_some_and(|s| s.inicio >= de && s.fim <= ate))
+        let Some((de, ate)) = l.onde else { return true };
+        let em = |s: Option<Span>| s.is_some_and(|s| s.inicio >= de && s.fim <= ate);
+        let saiu = || self.saindo.iter().any(|(n, _)| **n == *l.caminho[0]);
+        em(self.linha) || em(self.antes) && saiu()
     }
 
     /// O valor do lugar, visto da função `funcao`.
@@ -152,18 +157,35 @@ impl Acompanha {
         self.indices_da_cena(r, montao, u);
         self.trechos_da_cena(r, montao, u);
         self.passadas_da_cena(r, numeracao, montao, u);
+        self.voltas_da_cena(r, montao, u);
         self.letras_da_cena(vm, r, montao, u);
         self.listas_da_cena(vm, numeracao, u);
         self.retas_da_cena(r, montao, u);
     }
 
-    fn olhar<'a, 'm>(&self, k: usize, r: &'a Retrato, montao: &'m Montao<'a>) -> Olhar<'a, 'm> {
+    fn olhar<'a, 'm>(&'m self, k: usize, r: &'a Retrato, montao: &'m Montao<'a>) -> Olhar<'a, 'm> {
         Olhar {
             k,
             linha: self.quadros[k].linha,
+            antes: self.quadros[k].antes,
+            saindo: if k + 1 == self.quadros.len() {
+                &self.quadros[k].saindo
+            } else {
+                &[]
+            },
             r,
             montao,
         }
+    }
+
+    /// O valor de um caminho na função que está rodando, também o que saiu
+    /// com a linha de antes.
+    fn valor_de(&self, vm: &Vm, c: &Caminho) -> Option<Valor> {
+        c.valor(vm).or_else(|| {
+            let saindo = &self.quadros.last()?.saindo;
+            let v = saindo.iter().find(|(n, _)| **n == *c.raiz)?;
+            c.campos.is_empty().then(|| v.1.clone())
+        })
     }
 
     /// O valor inteiro de uma variável; a de um `para` aberto vale também no
@@ -879,6 +901,70 @@ impl Acompanha {
         }
     }
 
+    /// O que um `para cada` já percorreu de estruturas que a linha não lê casa
+    /// por casa: os pares de um dicionário e as partes de `a.concatenar(b)`.
+    fn voltas_da_cena<'a>(&'a self, r: &'a Retrato, montao: &Montao<'a>, u: &mut UsosVistos) {
+        for (o, f) in self.chamadas(r, montao) {
+            for (laco, desde) in self.quadros[o.k].lacos.iter().rev() {
+                let Some(v) = self.leituras.voltas.iter().find(|v| v.laco == *laco) else {
+                    continue;
+                };
+                if self.leituras.lacos[*laco].funcao != f || v.fontes == Fontes::Nenhuma {
+                    continue;
+                }
+                let Some((onde, total)) = self.usos.lugar_da_volta(*desde) else {
+                    continue;
+                };
+                let itens = |c: &Caminho| match o.do_codigo(c)? {
+                    Visto::Ref(id) => Some((*id, montao.get(id).copied()?)),
+                    Visto::Simples { .. } => None,
+                };
+                let mut passou = |id: u64, casas: Vec<usize>| {
+                    if !casas.is_empty() {
+                        u.cena.passadas.entry(id).or_insert(casas);
+                    }
+                };
+                match &v.fontes {
+                    Fontes::Uma(c) => match itens(c) {
+                        Some((id, Caixa::Dicionario(xs))) if xs.len() == total => {
+                            u.cena.da_vez.entry(id).or_insert(onde);
+                        }
+                        Some((id, Caixa::Conjunto(xs) | Caixa::Vetor(xs))) if xs.len() == total => {
+                            u.cena.da_vez.entry(id).or_insert(onde);
+                        }
+                        _ => {}
+                    },
+                    Fontes::AoContrario(c) => {
+                        if let Some((id, Caixa::Vetor(xs))) = itens(c) {
+                            if xs.len() == total {
+                                passou(id, (total - 1 - onde..total).collect());
+                            }
+                        }
+                    }
+                    Fontes::Juntas(cs) => {
+                        let partes: Option<Vec<(u64, usize)>> = cs
+                            .iter()
+                            .map(|c| match itens(c)? {
+                                (id, Caixa::Vetor(xs)) => Some((id, xs.len())),
+                                _ => None,
+                            })
+                            .collect();
+                        let partes = partes.unwrap_or_default();
+                        if partes.iter().map(|x| x.1).sum::<usize>() != total {
+                            continue;
+                        }
+                        let mut antes = 0;
+                        for (id, n) in partes {
+                            passou(id, (0..n).take_while(|k| antes + k <= onde).collect());
+                            antes += n;
+                        }
+                    }
+                    Fontes::Nenhuma => {}
+                }
+            }
+        }
+    }
+
     fn letras_da_cena<'a>(
         &'a self,
         vm: &Vm,
@@ -901,7 +987,7 @@ impl Acompanha {
             let nome = a.base.nome();
             if let Some(x) = textos.iter_mut().find(|x| x.0 == nome) {
                 x.2.push(a);
-            } else if let Some(Valor::Texto(t)) = a.base.valor(vm) {
+            } else if let Some(Valor::Texto(t)) = self.valor_de(vm, &a.base) {
                 textos.push((nome, t, vec![a]));
             }
         }
@@ -911,7 +997,7 @@ impl Acompanha {
             };
             let nome = base.nome();
             if textos.iter().all(|x| x.0 != nome) {
-                if let Some(Valor::Texto(t)) = base.valor(vm) {
+                if let Some(Valor::Texto(t)) = self.valor_de(vm, base) {
                     textos.push((nome, t, Vec::new()));
                 }
             }
@@ -1012,6 +1098,25 @@ impl Acompanha {
                 let onde = aberto.and_then(|(_, desde)| self.usos.letra_da_volta(&t, *desde));
                 if let (Some(onde), [c]) = (onde, l.lacos[laco].dele.as_slice()) {
                     x.apontados.push((Txt::from(c.as_str()), onde as i64));
+                }
+            }
+            // `para c em t.minusculo()`: as mesmas letras, uma por uma
+            for (y, desde) in self.quadros[k].lacos.iter().rev() {
+                let v = l.voltas.iter().find(|v| v.laco == *y);
+                let dele = |c: &Caminho| c.nome() == x.nome;
+                let Some(v) = v.filter(|v| matches!(&v.fontes, Fontes::Uma(c) if dele(c))) else {
+                    continue;
+                };
+                let Some((onde, n)) = self.usos.lugar_da_volta(*desde) else {
+                    continue;
+                };
+                let nome = v.nomes.last().map(|(_, n)| n.as_str());
+                let ja = |c: &str| x.apontados.iter().any(|(n, _)| **n == *c);
+                if let Some(c) = nome.filter(|c| n == total && !ja(c)) {
+                    x.apontados.push((Txt::from(c), onde as i64));
+                    if x.marcas.passadas.is_empty() {
+                        x.marcas.passadas = (0..=onde).collect();
+                    }
                 }
             }
             let trechos = l.ponteiros.trechos.iter();

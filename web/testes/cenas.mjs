@@ -1123,7 +1123,7 @@ enquanto baixo < alto {
 escreva(baixo);
 `)) {
     const x = (c, n) => [...c.atores].find(([k, a]) => /^(nome|reta:nome):/.test(k) && a.texto === n)?.[1].x;
-    const nela = cenas.filter((c) => linha(c) === 6 && x(c, 'palpite') !== undefined);
+    const nela = cenas.filter((c) => linha(c) === 6 && c.ev.tipo === 'compara' && x(c, 'palpite') !== undefined);
     confere(nela.length > 4 && nela.every((c) => x(c, 'baixo') <= x(c, 'palpite') && x(c, 'palpite') <= x(c, 'alto')), `reta da busca (${onde}): o meio fica entre os limites`, nela.length);
   }
 
