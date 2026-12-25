@@ -485,6 +485,20 @@ turmas["sala B"] = [1, 2];
     nao(frases, /um objeto Trecho|vetores vazios|aponta para \[\]/, 'o nó de lista e o dicionário de vetores não perdem o nome');
   }
   {
+    // o que se anota embaixo do vértice vem de um dicionário: a frase é a dele, e o grafo não "mudou"
+    const { frases } = await contar(`importar { Grafo } de estruturas;
+var bairro = novo Grafo<texto>();
+bairro.adicionarAresta("praca", "feira", 2);
+bairro.adicionarAresta("feira", "porto", 3);
+var passos: dicionario<texto, inteiro> = {"praca": 0};
+passos["feira"] = 1;
+passos["porto"] = 2;
+escreva(passos["porto"]);
+`);
+    tem(frases, 'passos["feira"] começa com o valor 1.');
+    nao(frases, / mudou\.$/, 'nenhuma frase diz só que o desenho mudou');
+  }
+  {
     // `escolha` com dados diz o valor, e o número enorme não perde o expoente
     const { frases } = await contar(`enumeracao Sinal { Pisca(vezes: inteiro), Apaga }
 var s = Sinal.Pisca(3);

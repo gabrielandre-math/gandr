@@ -1306,6 +1306,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           });
           const [agora1, antes1] = [d.inteiro ?? d, velho.inteiro ?? velho];
           const frase = fraseDaCena(agora1, antes1, !!b.comparou, false, b, a) || curto;
+          // o dado escrito embaixo do vértice vem de outra variável, e é ela que tem a frase
+          const semNotas = (z: Desenho) => z.cena!.pecas.filter((q) => !/^nome:|\.r\d+$/.test(q.chave ?? '')).map((q) => `${q.chave} ${q.texto ?? ''}`).join('\n');
+          if (!frase && semNotas(d) === semNotas(velho)) continue;
           const nome = d.rotulo ?? d.nomes[0] ?? d.titulo ?? d.forma;
           por(k, 'muda', agora(), 1200, [!frase ? `${nome} mudou.` : nome === 'isto' || frase.startsWith(nome) ? frase : `Em ${nome}, ${d.cena.pecas.some((q) => q.texto && semAspas(frase).startsWith(semAspas(q.texto))) ? frase : minuscula(frase)}`, ''], { alvo: { onde: nome, pecas: mexidas.map((c) => `cena:${d.id}:${c}`) }, marco: 'mudança' });
         }
