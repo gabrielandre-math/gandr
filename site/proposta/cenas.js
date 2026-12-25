@@ -813,17 +813,18 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const onde = (y, t, mais = 0) => ({ y, x: codigo[y].indexOf(t) + mais });
   const conta = codigo.findIndex((l) => l.includes('soma = soma')), laco = codigo.findIndex((l) => l.startsWith('para')), se = conta - 1, fala = codigo.length - 1;
   const texto = (y, de, ate) => { const x = codigo[y].indexOf(de), n = codigo[y].lastIndexOf(ate) - x + 1; return { y, x, n, d: trecho(n) }; };
+  // ninguém para em cima do código: ficam à direita das linhas curtas ou embaixo do programa
   // de onde cada um sai e o lugar dele no código: [coluna, linha em que pisa, altura em linhas], ou na beira da janela: { x, h }; no fim, [x, altura, na frente], e no celular [x, chão, altura, na frente]
   const TURMA = [
-    { q: 'broto', ...onde(1, ','), d: LETRA[','], nomes: ['Kiwi', 'Tico', 'Limão'], banco: [20.5, 0.96, 2.5], celular: [23, 0.96, 2.6], grupo: [0.5, 0.35, 5], grupoCel: [0.5, 0.955, 0.17, 5] },
-    { q: 'astro', ...onde(conta, '*'), d: LETRA['*'], nomes: ['Pimenta', 'Lola', 'Cereja'], banco: [27.5, laco + 1, 2.3], celular: [27, laco + 1, 2.3], grupo: [0.385, 0.2, 4], grupoCel: [0.71, 1.03, 0.1, 6] },
-    { q: 'zero', ...onde(laco, '0'), d: LETRA['0'], nomes: ['Beto', 'Amora', 'Bit'], banco: [35, laco + 1, 2.8], celular: [34.6, laco + 1, 2.7], grupo: [0.69, 0.37, 3], grupoCel: [0.53, 0.79, 0.15, 3] },
-    { q: 'mais', ...onde(conta, '+'), d: LETRA['+'], nomes: ['Anil', 'Zeca', 'Cruzeta'], banco: [12.5, fala, 1.9], celular: [12, fala, 1.9], grupo: [0.225, 0.17, 4], grupoCel: [0.29, 1.02, 0.085, 6] },
-    { q: 'gomo', ...onde(se, ' e ', 1), d: LETRA.e, nomes: ['Chiclete', 'Rosita', 'Pudim'], banco: [21.5, fala, 1.7], celular: [22, fala, 1.7], grupo: [0.785, 0.15, 4], grupoCel: [0.92, 1.03, 0.075, 6] },
-    { q: 'degrau', y: conta, x: 0, n: 7, d: trecho(7.4), nomes: ['Tuca', 'Jade', 'Bloco'], banco: [48.5, conta + 1, 2.3], celular: [32, fala, 1.8], grupo: [0.315, 0.35, 3], grupoCel: [0.2, 0.8, 0.13, 3] },
-    { q: 'pilha', ...texto(2, '[', ']'), nomes: ['Milho', 'Panqueca', 'Duda'], banco: { x: 0.12, h: 0.33 }, celular: { x: 0.2, h: 0.19 }, grupo: [0.12, 0.31, 3], grupoCel: [0.13, 0.92, 0.125, 4] },
-    { q: 'balao', ...texto(fala, '"', '"'), nomes: ['Caju', 'Nina', 'Abóbora'], banco: [35.5, fala + 1.15, 2.7], celular: [34.5, fala + 2.75, 2.6], grupo: [0.89, 0.3, 3], grupoCel: [0.84, 0.81, 0.12, 3] },
-    { q: 'pasta', el: aba, d: PASTA, nomes: ['Céu', 'Nico', 'Dora'], banco: { x: 0.885, h: 0.27 }, celular: { x: 0.8, h: 0.16 }, grupo: [0.62, 0.18, 4], grupoCel: [0.87, 0.94, 0.11, 4] },
+    { q: 'broto', ...onde(1, ','), d: LETRA[','], nomes: ['Kiwi', 'Tico', 'Limão'], banco: [26.6, 0.94, 2.4], celular: [37, 2, 2.15], grupo: [0.5, 0.35, 5], grupoCel: [0.5, 0.955, 0.17, 5] },
+    { q: 'astro', ...onde(conta, '*'), d: LETRA['*'], nomes: ['Pimenta', 'Lola', 'Cereja'], banco: [30.3, laco + 1, 2.3], celular: [29.3, laco + 1, 1.95], grupo: [0.385, 0.2, 4], grupoCel: [0.71, 1.03, 0.1, 6] },
+    { q: 'zero', ...onde(laco, '0'), d: LETRA['0'], nomes: ['Beto', 'Amora', 'Bit'], banco: [37.6, laco + 1, 2.7], celular: [38, laco + 1, 2.1], grupo: [0.69, 0.37, 3], grupoCel: [0.53, 0.79, 0.15, 3] },
+    { q: 'mais', ...onde(conta, '+'), d: LETRA['+'], nomes: ['Anil', 'Zeca', 'Cruzeta'], banco: [13.5, fala + 4, 1.9], celular: [14, fala + 4.2, 1.6], grupo: [0.225, 0.17, 4], grupoCel: [0.29, 1.02, 0.085, 6] },
+    { q: 'gomo', ...onde(se, ' e ', 1), d: LETRA.e, nomes: ['Chiclete', 'Rosita', 'Pudim'], banco: [21.3, fala + 4, 1.75], celular: [22.2, fala + 4.2, 1.35], grupo: [0.785, 0.15, 4], grupoCel: [0.92, 1.03, 0.075, 6] },
+    { q: 'degrau', y: conta, x: 0, n: 7, d: trecho(7.4), nomes: ['Tuca', 'Jade', 'Bloco'], banco: [48.5, conta + 1, 2.3], celular: [31.2, fala + 4.2, 1.6], grupo: [0.315, 0.35, 3], grupoCel: [0.2, 0.8, 0.13, 3] },
+    { q: 'pilha', ...texto(2, '[', ']'), nomes: ['Milho', 'Panqueca', 'Duda'], banco: { x: 0.12, h: 0.33 }, celular: { x: 0.2, h: 0.17 }, grupo: [0.12, 0.31, 3], grupoCel: [0.13, 0.92, 0.125, 4] },
+    { q: 'balao', ...texto(fala, '"', '"'), nomes: ['Caju', 'Nina', 'Abóbora'], banco: [29.7, fala + 4, 2.1], celular: [39.6, fala + 4.2, 1.7], grupo: [0.89, 0.3, 3], grupoCel: [0.84, 0.81, 0.12, 3] },
+    { q: 'pasta', el: aba, d: PASTA, nomes: ['Céu', 'Nico', 'Dora'], banco: { x: 0.9, h: 0.25 }, celular: { x: 0.8, h: 0.16 }, grupo: [0.62, 0.18, 4], grupoCel: [0.87, 0.94, 0.11, 4] },
     { q: 'seta', el: ponteiro, d: PONTEIRO, nomes: ['Uva', 'Pipa', 'Zuca'], banco: [44, 1.4, 2.7], celular: { x: 0.52, h: 0.12 }, grupo: [0.055, 0.2, 4], grupoCel: [0.08, 1.02, 0.1, 5] },
   ];
   // o pedaço de cada um fica com a cor dele depois que ele sai
