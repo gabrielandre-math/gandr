@@ -42,8 +42,10 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
     .map((v) => {
       const curto = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;
       if (curto && curto.length > 20) {
-        const linhas = emAteTres(curto, estreita ? 34 : 38);
-        const tam = linhas.length > 2 ? 20 : 23;
+        // no telefone, a linha mais curta deixa a letra maior; o corpo comprido usa a linha toda
+        const curtas = emAteTres(curto, 27);
+        const linhas = estreita && !curtas.some((l) => l.endsWith('…')) ? curtas : emAteTres(curto, estreita ? 34 : 38);
+        const tam = linhas === curtas ? 25 : linhas.length > 2 ? 21 : 23;
         return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
       }
       const texto = pelasPontas(emTexto(v.valor, p), estreita ? 46 : 70);
@@ -54,16 +56,29 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
 }
 /** Um pedaço de código em até três linhas de `n` letras, quebrado entre as palavras: só o que passa disso é cortado. */
 export function emAteTres(s: string, n: number): string[] {
-  const linhas = [''];
-  for (const x of s.split(' ')) {
-    const u = linhas[linhas.length - 1];
-    if (!u) linhas[linhas.length - 1] = x;
-    else if (u.length + 1 + x.length <= n) linhas[linhas.length - 1] = `${u} ${x}`;
-    else linhas.push(x);
+  const quebrar = (n: number) => {
+    const linhas = [''];
+    for (const x of s.split(' ')) {
+      const u = linhas[linhas.length - 1];
+      if (!u) linhas[linhas.length - 1] = x;
+      else if (u.length + 1 + x.length <= n) linhas[linhas.length - 1] = `${u} ${x}`;
+      else linhas.push(x);
+    }
+    return linhas;
+  };
+  let linhas = quebrar(n);
+  if (linhas.length > 3) {
+    const ficam = linhas.slice(0, 3).map((l) => cortar(l, n));
+    ficam[2] = `${ficam[2].replace(/…$/, '').slice(0, n - 1)}…`;
+    return ficam;
   }
-  const ficam = linhas.slice(0, 3).map((l) => cortar(l, n));
-  if (linhas.length > 3) ficam[2] = `${ficam[2].replace(/…$/, '').slice(0, n - 1)}…`;
-  return ficam;
+  // a chave que fecha não fica sozinha embaixo: a linha de cima desce uma parte para junto dela
+  for (let k = Math.max(...linhas.map((l) => l.length)) - 1; k > 0 && /^[\])};]+$/u.test(linhas[linhas.length - 1]); k--) {
+    const outra = quebrar(k);
+    if (outra.length > linhas.length || outra.some((l) => l.length > k)) break;
+    linhas = outra;
+  }
+  return linhas.map((l) => cortar(l, n));
 }
 /** Um texto que não cabe perde o meio: o começo diz qual ele é, e o fim é onde ele cresce. */
 export const pelasPontas = (s: string, n: number) => {
@@ -116,8 +131,10 @@ export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: {
           }
           const c = { ...v, w: emVagas ? Math.max(fixas.largura.get(v.nome) || 0, vs.find((o) => o.nome === v.nome)!.w) : v.w };
           cx += (v.w - c.w) / 2;
-          m.set(`var:${c.nome}`, novo({ x: cx + c.w / 2, y: cy, w: c.w, h: 72, esp: c.nulo ? 0 : 26, oco: c.nulo ? 1 : 0, apagado: c.nulo ? 0.35 : c.espera ? 0.55 : 0, texto: c.texto, tam: c.nulo ? 24 : c.tam }));
-          c.linhas?.forEach((l, n, ls) => m.set(`valor:corpo.${c.nome}:${n}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy + (n - (ls.length - 1) / 2) * c.tam * 1.12, texto: l, tam: c.tam, apagado: c.espera ? 0.4 : 0, camada: 3 })));
+          // três linhas pedem uma caixa mais alta, que cresce para baixo e deixa o nome livre
+          const mais = (c.linhas?.length ?? 0) > 2 ? 12 : 0;
+          m.set(`var:${c.nome}`, novo({ x: cx + c.w / 2, y: cy + mais / 2, w: c.w, h: 72 + mais, esp: c.nulo ? 0 : 26, oco: c.nulo ? 1 : 0, apagado: c.nulo ? 0.35 : c.espera ? 0.55 : 0, texto: c.texto, tam: c.nulo ? 24 : c.tam }));
+          c.linhas?.forEach((l, n, ls) => m.set(`valor:corpo.${c.nome}:${n}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy + mais / 2 + (n - (ls.length - 1) / 2) * c.tam * 1.08, texto: l, tam: c.tam, apagado: c.espera ? 0.4 : 0, camada: 3 })));
           m.set(`nome:${c.nome}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy - 58, texto: cortar(c.nome, Math.floor((c.w - 6) / 13.8)), tam: 23, apagado: c.espera ? 0.6 : 0.3 }));
           cx += c.w + (v.w - c.w) / 2 + 26;
         }

@@ -919,6 +919,21 @@ para cada v em [5, 2, 8] { copa = por(copa, v); }
 `);
   confere([...vazia[0].atores.values()].some((a) => a.texto === 'copa') && [...vazia[0].atores.values()].some((a) => a.texto === 'nulo'), 'árvore antes do primeiro nó: a variável aparece, vazia', [...vazia[0].atores.keys()]);
 
+  // o corpo de uma função guardada cabe na caixa dela, sem uma chave sozinha na última linha
+  const corpos = await doTelefone(`var feitos: texto[] = [];
+var guarda = funcao(b: texto) { feitos.adicionar(b); };
+var conta = funcao(p: texto): inteiro { retorna 7 - inteiro(p.fatiar(3, 7)) % 7; };
+guarda("a");
+escreva(conta("abc1050"));
+`);
+  for (const nome of ['guarda', 'conta']) {
+    const c = corpos.at(-1).atores;
+    const caixa = c.get(`var:${nome}`);
+    const linhas = [...c].filter(([k]) => k.startsWith(`valor:corpo.${nome}:`)).map(([, x]) => x);
+    confere(linhas.length > 1 && linhas.every((l) => l.texto.length > 2), `função guardada no telefone: ${nome} em linhas inteiras`, linhas.map((l) => l.texto));
+    confere(linhas.every((l) => Math.abs(l.y - caixa.y) + l.tam / 2 <= caixa.h / 2 + 1), `função guardada no telefone: as linhas de ${nome} cabem na caixa`, linhas.map((l) => [l.y, l.tam, caixa.y, caixa.h]));
+  }
+
   const cheia = await doTelefone(`var bairros = ["Centro", "Lapa", "Gloria", "Catete", "Tijuca"];
 var ruas = [(0, 1), (1, 2), (2, 3), (3, 4)];
 var chegam = [0, 0, 0, 0, 0];
