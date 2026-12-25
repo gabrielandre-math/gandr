@@ -1,0 +1,14 @@
+var leituras = leia.reais();
+var media = 0.0;
+var m2 = 0.0;
+var qtd = 0;
+// numa passada so, atualizando a media
+para cada x em leituras {
+    qtd += 1;
+    var delta = x - media;
+    media += delta / qtd;
+    m2 += delta * (x - media);
+    escreva(qtd, "leituras, media", formatar(media, casas: 3));
+}
+escreva("variancia:", formatar(m2 / qtd, casas: 3));
+escreva("desvio:", formatar(raiz(m2 / qtd), casas: 3));

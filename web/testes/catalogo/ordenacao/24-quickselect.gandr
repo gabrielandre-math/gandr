@@ -1,0 +1,33 @@
+// acha o k-esimo menor sem ordenar tudo
+var tempos = [54, 12, 88, 31, 7, 46, 23];
+escreva("qual colocado?");
+var k = leia.inteiro();
+
+var esq = 0;
+var dir = tamanho(tempos) - 1;
+var alvo = k - 1;
+var resposta = -1;
+
+enquanto resposta == -1 {
+    var pivo = tempos[dir];
+    var parede = esq;
+    para i em esq..dir {
+        se tempos[i] < pivo {
+            var s = tempos[i];
+            tempos[i] = tempos[parede];
+            tempos[parede] = s;
+            parede++;
+        }
+    }
+    tempos[dir] = tempos[parede];
+    tempos[parede] = pivo;
+
+    se parede == alvo {
+        resposta = tempos[parede];
+    } senao se parede < alvo {
+        esq = parede + 1;
+    } senao {
+        dir = parede - 1;
+    }
+}
+escreva("o tempo do", k, "o colocado foi", resposta);

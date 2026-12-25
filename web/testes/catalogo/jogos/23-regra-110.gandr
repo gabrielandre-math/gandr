@@ -1,0 +1,14 @@
+var regra = 110;
+var celulas = vetor(16, 0);
+celulas[15] = 1;
+para geracao em 0..7 {
+    escreva([se x == 1 { "#" } senao { "." } para cada x em celulas].juntar(""));
+    var proxima = vetor(16, 0);
+    para i em 0..16 {
+        var esq = se i > 0 { celulas[i - 1] } senao { 0 };
+        var dir = se i < 15 { celulas[i + 1] } senao { 0 };
+        var padraoLido = esq * 4 + celulas[i] * 2 + dir;
+        proxima[i] = regra >> padraoLido & 1;
+    }
+    celulas = proxima;
+}

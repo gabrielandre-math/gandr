@@ -1,0 +1,31 @@
+// cada tarefa leva um dia; so rende se ficar pronta no prazo
+var nomes = ["site", "logo", "video", "prova", "mapa", "cartaz"];
+var prazo = [2, 1, 2, 4, 1, 4];
+var premio = [100, 19, 60, 40, 25, 15];
+var feita = vetor(tamanho(nomes), falso);
+var dias = ["-", "-", "-", "-"];
+var recebido = 0;
+
+para rodada em 0..tamanho(nomes) {
+    // a de maior premio que ainda nao foi olhada
+    var t = -1;
+    para i em 0..tamanho(nomes) {
+        se nao feita[i] e (t == -1 ou premio[i] > premio[t]) {
+            t = i;
+        }
+    }
+    feita[t] = verdadeiro;
+
+    var d = prazo[t] - 1;
+    enquanto d >= 0 e dias[d] != "-" {
+        d--;
+    }
+    se d >= 0 {
+        dias[d] = nomes[t];
+        recebido += premio[t];
+    } senao {
+        escreva("sem dia para", nomes[t]);
+    }
+}
+escreva(dias);
+escreva("premio total:", recebido);

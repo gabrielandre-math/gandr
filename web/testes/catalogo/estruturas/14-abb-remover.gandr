@@ -1,0 +1,66 @@
+classe Ramo {
+    chave: inteiro;
+    e1: Ramo? = nulo;
+    d1: Ramo? = nulo;
+
+    construtor(chave: inteiro) {
+        isto.chave = chave;
+    }
+}
+
+funcao insere(r: Ramo?, k: inteiro): Ramo {
+    se r == nulo {
+        retorna novo Ramo(k);
+    }
+    var no = r!;
+    se k < no.chave {
+        no.e1 = insere(no.e1, k);
+    } senao {
+        no.d1 = insere(no.d1, k);
+    }
+    retorna no;
+}
+
+funcao remove(r: Ramo?, k: inteiro): Ramo? {
+    se r == nulo {
+        retorna nulo;
+    }
+    var no = r!;
+    se k < no.chave {
+        no.e1 = remove(no.e1, k);
+    } senao se k > no.chave {
+        no.d1 = remove(no.d1, k);
+    } senao se no.e1 == nulo {
+        retorna no.d1;
+    } senao se no.d1 == nulo {
+        retorna no.e1;
+    } senao {
+        // dois filhos: sobe o menor do lado direito
+        var sucessor = no.d1!;
+        enquanto sucessor.e1 != nulo {
+            sucessor = sucessor.e1!;
+        }
+        no.chave = sucessor.chave;
+        no.d1 = remove(no.d1, sucessor.chave);
+    }
+    retorna no;
+}
+
+funcao comParenteses(r: Ramo?): texto {
+    se r == nulo {
+        retorna "";
+    }
+    retorna "(" + comParenteses(r!.e1) + texto(r!.chave) + comParenteses(r!.d1) + ")";
+}
+
+var arv: Ramo? = nulo;
+para cada k em [50, 30, 80, 20, 40, 70, 90, 60] {
+    arv = insere(arv, k);
+}
+escreva(comParenteses(arv));
+arv = remove(arv, 20);
+escreva("sem o 20 (folha):", comParenteses(arv));
+arv = remove(arv, 30);
+escreva("sem o 30 (um filho):", comParenteses(arv));
+arv = remove(arv, 50);
+escreva("sem o 50 (dois filhos):", comParenteses(arv));

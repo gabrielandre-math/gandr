@@ -1,0 +1,37 @@
+enumeracao Cor {
+    Verde,
+    Amarelo,
+    Vermelho
+}
+
+funcao seguinte(c: Cor): Cor {
+    escolha c {
+        caso Cor.Verde: retorna Cor.Amarelo;
+        caso Cor.Amarelo: retorna Cor.Vermelho;
+        caso Cor.Vermelho: retorna Cor.Verde;
+    }
+}
+
+funcao duracao(c: Cor): inteiro {
+    escolha c {
+        caso Cor.Verde: retorna 4;
+        caso Cor.Amarelo: retorna 1;
+        caso Cor.Vermelho: retorna 3;
+    }
+}
+
+var luz = Cor.Verde;
+var resta = duracao(luz);
+var passaram = 0;
+para segundo de 1 ate 12 {
+    se luz == Cor.Verde {
+        passaram += 2;
+    }
+    resta -= 1;
+    se resta == 0 {
+        luz = seguinte(luz);
+        resta = duracao(luz);
+        escreva("aos", segundo, "s ficou", luz);
+    }
+}
+escreva("passaram", passaram, "carros");

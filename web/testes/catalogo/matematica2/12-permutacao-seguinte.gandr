@@ -1,0 +1,30 @@
+funcao seguinte(v: inteiro[]): logico {
+    var i = tamanho(v) - 2;
+    enquanto i >= 0 e v[i] >= v[i + 1] {
+        i -= 1;
+    }
+    se i < 0 {
+        retorna falso;
+    }
+    var j = tamanho(v) - 1;
+    enquanto v[j] <= v[i] {
+        j -= 1;
+    }
+    v[i], v[j] = v[j], v[i];
+    var a = i + 1;
+    var b = tamanho(v) - 1;
+    enquanto a < b {
+        v[a], v[b] = v[b], v[a];
+        a += 1;
+        b -= 1;
+    }
+    retorna verdadeiro;
+}
+
+var senha = [1, 3, 4, 2];
+var n = 1;
+escreva(n, senha);
+enquanto n < 6 e seguinte(senha) {
+    n += 1;
+    escreva(n, senha);
+}

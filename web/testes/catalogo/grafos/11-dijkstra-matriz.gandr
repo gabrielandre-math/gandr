@@ -1,0 +1,45 @@
+const LONGE = 999;
+
+funcao maisPerto(custo: inteiro[], pronto: logico[]): inteiro {
+    var esc = -1;
+    para i em 0..tamanho(custo) {
+        se nao pronto[i] {
+            se esc == -1 ou custo[i] < custo[esc] {
+                esc = i;
+            }
+        }
+    }
+    retorna esc;
+}
+
+funcao menorCusto(w: inteiro[][], origem: inteiro): inteiro[] {
+    var n = tamanho(w);
+    var custo = vetor(n, LONGE);
+    var pronto = vetor(n, falso);
+    custo[origem] = 0;
+    para k em 0..n {
+        var u = maisPerto(custo, pronto);
+        pronto[u] = verdadeiro;
+        para v em 0..n {
+            se w[u][v] != 0 {
+                var novoCusto = custo[u] + w[u][v];
+                se novoCusto < custo[v] {
+                    custo[v] = novoCusto;
+                }
+            }
+        }
+    }
+    retorna custo;
+}
+
+var frete = [
+    [0, 7, 2, 0, 0],
+    [7, 0, 3, 4, 0],
+    [2, 3, 0, 9, 8],
+    [0, 4, 9, 0, 1],
+    [0, 0, 8, 1, 0]
+];
+var resp = menorCusto(frete, 0);
+para i em 0..tamanho(resp) {
+    escreva("ate", i, "custa", resp[i]);
+}

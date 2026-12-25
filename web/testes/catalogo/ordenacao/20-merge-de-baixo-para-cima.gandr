@@ -1,0 +1,35 @@
+// sem recursao: blocos de 1, depois de 2, depois de 4
+funcao menorDos(a: inteiro, b: inteiro): inteiro {
+    retorna a < b ? a : b;
+}
+
+var origem = [9, 4, 7, 1, 8, 2, 6];
+var destino = vetor(tamanho(origem), 0);
+var n = tamanho(origem);
+var largura = 1;
+
+enquanto largura < n {
+    var comeco = 0;
+    enquanto comeco < n {
+        var meio = menorDos(comeco + largura, n);
+        var limite = menorDos(comeco + 2 * largura, n);
+        var x = comeco;
+        var y = meio;
+        para k em comeco..limite {
+            se x < meio e (y >= limite ou origem[x] <= origem[y]) {
+                destino[k] = origem[x];
+                x += 1;
+            } senao {
+                destino[k] = origem[y];
+                y += 1;
+            }
+        }
+        comeco += 2 * largura;
+    }
+    // os dois vetores trocam de papel
+    var aux = origem;
+    origem = destino;
+    destino = aux;
+    largura *= 2;
+}
+escreva(origem);

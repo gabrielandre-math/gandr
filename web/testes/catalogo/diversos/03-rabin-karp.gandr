@@ -1,0 +1,37 @@
+const BASE = 31;
+const PRIMO = 17;
+var livro = "macacocapaca";
+var alvo = "capa";
+var m = tamanho(alvo);
+
+var peso = 1;
+para i em 1..m {
+    peso = (peso * BASE) % PRIMO;
+}
+
+var hAlvo = 0;
+var hJanela = 0;
+para i em 0..m {
+    hAlvo = (hAlvo * BASE + alvo[i].codigo()) % PRIMO;
+    hJanela = (hJanela * BASE + livro[i].codigo()) % PRIMO;
+}
+
+var falsos = 0;
+para ini em 0..tamanho(livro) - m + 1 {
+    se hJanela == hAlvo {
+        // o resumo bateu, confere letra por letra
+        se livro.fatiar(ini, ini + m) == alvo {
+            escreva("achou na posicao", ini);
+        } senao {
+            falsos += 1;
+        }
+    }
+    se ini + m < tamanho(livro) {
+        hJanela = (hJanela - livro[ini].codigo() * peso) % PRIMO;
+        se hJanela < 0 {
+            hJanela += PRIMO;
+        }
+        hJanela = (hJanela * BASE + livro[ini + m].codigo()) % PRIMO;
+    }
+}
+escreva("alarmes falsos:", falsos);

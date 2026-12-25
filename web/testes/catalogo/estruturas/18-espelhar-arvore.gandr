@@ -1,0 +1,35 @@
+classe Bola {
+    cor: texto;
+    filhoE: Bola? = nulo;
+    filhoD: Bola? = nulo;
+
+    construtor(cor: texto) {
+        isto.cor = cor;
+    }
+
+    espelhar() {
+        var aux = isto.filhoE;
+        isto.filhoE = isto.filhoD;
+        isto.filhoD = aux;
+        se isto.filhoE != nulo { isto.filhoE!.espelhar(); }
+        se isto.filhoD != nulo { isto.filhoD!.espelhar(); }
+    }
+
+    descrever(nivel: inteiro) {
+        escreva("  ".repetir(nivel) + isto.cor);
+        se isto.filhoE != nulo { isto.filhoE!.descrever(nivel + 1); }
+        se isto.filhoD != nulo { isto.filhoD!.descrever(nivel + 1); }
+    }
+}
+
+var natal = novo Bola("estrela");
+natal.filhoE = novo Bola("vermelha");
+natal.filhoD = novo Bola("azul");
+natal.filhoE!.filhoE = novo Bola("verde");
+natal.filhoE!.filhoD = novo Bola("prata");
+natal.filhoD!.filhoD = novo Bola("dourada");
+
+natal.descrever(0);
+natal.espelhar();
+escreva("--- no espelho ---");
+natal.descrever(0);

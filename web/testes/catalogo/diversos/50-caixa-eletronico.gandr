@@ -1,0 +1,31 @@
+var cedulas = [100, 50, 20, 10];
+var gaveta = [1, 1, 3, 2];
+
+funcao saque(valor: inteiro): logico {
+    var falta = valor;
+    var separadas = vetor(tamanho(cedulas), 0);
+    para i em 0..tamanho(cedulas) {
+        enquanto falta >= cedulas[i] e separadas[i] < gaveta[i] {
+            falta -= cedulas[i];
+            separadas[i] += 1;
+        }
+    }
+    se falta > 0 {
+        escreva("nao da para pagar", valor);
+        retorna falso;
+    }
+    para i em 0..tamanho(cedulas) {
+        gaveta[i] -= separadas[i];
+        se separadas[i] > 0 {
+            escreva("  ", separadas[i], "de", cedulas[i]);
+        }
+    }
+    retorna verdadeiro;
+}
+
+var pedidos = [180, 35, 60, 40];
+para cada p em pedidos {
+    escreva("pedido de", p);
+    saque(p);
+}
+escreva("sobrou na gaveta:", gaveta);

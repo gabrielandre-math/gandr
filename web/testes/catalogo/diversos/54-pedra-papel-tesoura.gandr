@@ -1,0 +1,17 @@
+var opcoes = ["pedra", "papel", "tesoura"];
+var lia = [0, 1, 2, 2, 1];
+var gil = [2, 1, 0, 1, 0];
+var placar = {"Lia": 0, "Gil": 0, "empate": 0};
+
+para r em 0..tamanho(lia) {
+    var dif = (lia[r] - gil[r] + 3) % 3;
+    var quem = "empate";
+    se dif == 1 {
+        quem = "Lia";
+    } senao se dif == 2 {
+        quem = "Gil";
+    }
+    placar[quem] += 1;
+    escreva(opcoes[lia[r]], "x", opcoes[gil[r]], "->", quem);
+}
+escreva(placar);

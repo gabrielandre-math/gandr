@@ -1,0 +1,57 @@
+// conjunto de inteiros em vetor sempre ordenado
+classe MeuConjunto {
+    elems: inteiro[] = [];
+
+    privado lugar(x: inteiro): inteiro {
+        var a, b = 0, tamanho(isto.elems);
+        enquanto a < b {
+            var m = (a + b) / 2;
+            se isto.elems[m] < x { a = m + 1; } senao { b = m; }
+        }
+        retorna a;
+    }
+
+    pertence(x: inteiro): logico {
+        var p = isto.lugar(x);
+        retorna p < tamanho(isto.elems) e isto.elems[p] == x;
+    }
+
+    incluir(x: inteiro) {
+        se nao isto.pertence(x) {
+            isto.elems.inserir(isto.lugar(x), x);
+        }
+    }
+
+    unido(outro: MeuConjunto): MeuConjunto {
+        var r = novo MeuConjunto();
+        para cada x em isto.elems { r.elems.adicionar(x); }
+        para cada x em outro.elems { r.incluir(x); }
+        retorna r;
+    }
+
+    comum(outro: MeuConjunto): MeuConjunto {
+        var r = novo MeuConjunto();
+        para cada x em isto.elems {
+            se outro.pertence(x) { r.elems.adicionar(x); }
+        }
+        retorna r;
+    }
+
+    paraTexto(): texto {
+        retorna "{" + isto.elems.juntar(", ") + "}";
+    }
+}
+
+var pares = novo MeuConjunto();
+para cada x em [8, 2, 6, 2, 4, 8] {
+    pares.incluir(x);
+}
+var tres = novo MeuConjunto();
+para cada x em [9, 3, 6] {
+    tres.incluir(x);
+}
+escreva("pares:", pares);
+escreva("de tres:", tres);
+escreva("uniao:", pares.unido(tres));
+escreva("em comum:", pares.comum(tres));
+escreva("5 pertence?", pares.pertence(5));

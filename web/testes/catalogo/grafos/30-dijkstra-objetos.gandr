@@ -1,0 +1,73 @@
+classe Ligacao {
+    destino: No;
+    tempo: inteiro;
+    construtor(destino: No, tempo: inteiro) {
+        isto.destino = destino;
+        isto.tempo = tempo;
+    }
+}
+
+classe No {
+    nome: texto;
+    saidas: Ligacao[] = [];
+    minutos: inteiro = 999;
+    visitado: logico = falso;
+    anterior: No? = nulo;
+
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+
+    vaiPara(outro: No, tempo: inteiro) {
+        isto.saidas.adicionar(novo Ligacao(outro, tempo));
+    }
+}
+
+funcao maisRapido(nos: No[]): No? {
+    var menor: No? = nulo;
+    para cada x em nos {
+        se nao x.visitado {
+            se menor == nulo {
+                menor = x;
+            } senao se x.minutos < menor!.minutos {
+                menor = x;
+            }
+        }
+    }
+    retorna menor;
+}
+
+var casa = novo No("casa");
+var ponto = novo No("ponto");
+var trem = novo No("trem");
+var centro = novo No("centro");
+var uerj = novo No("uerj");
+casa.vaiPara(ponto, 5);
+casa.vaiPara(trem, 15);
+ponto.vaiPara(trem, 6);
+ponto.vaiPara(centro, 40);
+trem.vaiPara(centro, 20);
+trem.vaiPara(uerj, 35);
+centro.vaiPara(uerj, 10);
+
+var nos = [uerj, trem, casa, centro, ponto];
+casa.minutos = 0;
+para k em 0..tamanho(nos) {
+    var agora = maisRapido(nos)!;
+    agora.visitado = verdadeiro;
+    para cada lig em agora.saidas {
+        var t = agora.minutos + lig.tempo;
+        se t < lig.destino.minutos {
+            lig.destino.minutos = t;
+            lig.destino.anterior = agora;
+        }
+    }
+}
+
+var rota = uerj.nome;
+var p = uerj.anterior;
+enquanto p != nulo {
+    rota = p!.nome + " > " + rota;
+    p = p!.anterior;
+}
+escreva(rota, "em", uerj.minutos, "minutos");

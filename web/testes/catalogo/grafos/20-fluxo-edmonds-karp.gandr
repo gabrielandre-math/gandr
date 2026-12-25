@@ -1,0 +1,48 @@
+// canos de agua: da caixa (0) ate a casa (4)
+var cap = [
+    [0, 5, 4, 0, 0],
+    [0, 0, 3, 3, 0],
+    [0, 0, 0, 2, 4],
+    [0, 0, 0, 0, 6],
+    [0, 0, 0, 0, 0]
+];
+var fonte = 0;
+var sumidouro = 4;
+
+funcao acharCaminho(): inteiro[] {
+    var pai = vetor(5, -1);
+    pai[fonte] = fonte;
+    var fila = [fonte];
+    enquanto nao fila.vazio() e pai[sumidouro] == -1 {
+        var u = fila.remover(0);
+        para v em 0..5 {
+            se pai[v] == -1 e cap[u][v] > 0 {
+                pai[v] = u;
+                fila.adicionar(v);
+            }
+        }
+    }
+    retorna pai;
+}
+
+var fluxo = 0;
+var pai = acharCaminho();
+enquanto pai[sumidouro] != -1 {
+    var gargalo = 100;
+    var v = sumidouro;
+    enquanto v != fonte {
+        gargalo = minimo(gargalo, cap[pai[v]][v]);
+        v = pai[v];
+    }
+    v = sumidouro;
+    enquanto v != fonte {
+        var u = pai[v];
+        cap[u][v] -= gargalo;
+        cap[v][u] += gargalo;
+        v = u;
+    }
+    fluxo += gargalo;
+    escreva("passou mais", gargalo);
+    pai = acharCaminho();
+}
+escreva("fluxo maximo:", fluxo);

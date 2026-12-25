@@ -1,0 +1,10 @@
+funcao fat(n: inteiro): inteiro {
+    se n <= 1 {
+        retorna 1;
+    }
+    var menor = fat(n - 1);
+    retorna n * menor;
+}
+
+var num = leia.inteiro("numero: ");
+escreva("fatorial de", num, "=", fat(num));

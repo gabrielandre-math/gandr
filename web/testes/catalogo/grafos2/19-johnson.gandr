@@ -1,0 +1,52 @@
+// pesos negativos viram positivos e ai cada origem usa a menor distancia
+const INF = 9999;
+var arestas = [(0, 1, 3), (1, 2, -2), (2, 0, 2), (0, 2, 4)];
+var n = 3;
+
+// 1: potencial de cada vertice
+var h = vetor(n, 0);
+para volta em 0..n {
+    para cada (u, v, w) em arestas {
+        se h[u] + w < h[v] {
+            h[v] = h[u] + w;
+        }
+    }
+}
+escreva("potencial:", h);
+
+// 2: pesos novos
+var peso = [vetor(n, INF) para cada i em 0..n];
+para cada (u, v, w) em arestas {
+    peso[u][v] = w + h[u] - h[v];
+}
+escreva("pesos novos:", peso);
+
+// 3: uma busca por origem
+funcao menores(s: inteiro): inteiro[] {
+    var d = vetor(n, INF);
+    var ok = vetor(n, falso);
+    d[s] = 0;
+    para t em 0..n {
+        var u = -1;
+        para i em 0..n {
+            se nao ok[i] e (u == -1 ou d[i] < d[u]) {
+                u = i;
+            }
+        }
+        ok[u] = verdadeiro;
+        para v em 0..n {
+            se d[u] + peso[u][v] < d[v] {
+                d[v] = d[u] + peso[u][v];
+            }
+        }
+    }
+    retorna d;
+}
+
+para s em 0..n {
+    var d = menores(s);
+    para v em 0..n {
+        d[v] = d[v] - h[s] + h[v];
+    }
+    escreva("de", s, ":", d);
+}

@@ -1,0 +1,18 @@
+// igual ao caderno: cada algarismo com cada algarismo
+funcao vezes(x: texto, y: texto): texto {
+    var casas = vetor(tamanho(x) + tamanho(y), 0);
+    para i de tamanho(x) - 1 ate 0 passo -1 {
+        para j de tamanho(y) - 1 ate 0 passo -1 {
+            var t = inteiro(x[i]) * inteiro(y[j]) + casas[i + j + 1];
+            casas[i + j + 1] = t % 10;
+            casas[i + j] += t / 10;
+        }
+        escreva(x[i], casas);
+    }
+    enquanto tamanho(casas) > 1 e casas[0] == 0 {
+        casas.remover(0);
+    }
+    retorna casas.juntar("");
+}
+
+escreva("4739 x 286 =", vezes("4739", "286"));

@@ -1,0 +1,16 @@
+var limite = 30;
+var riscado = vetor(limite + 1, falso);
+riscado[0] = verdadeiro;
+riscado[1] = verdadeiro;
+var p = 2;
+enquanto p * p <= limite {
+    se nao riscado[p] {
+        para m de p * p ate limite passo p {
+            riscado[m] = verdadeiro;
+        }
+        escreva("risquei os multiplos de", p);
+    }
+    p += 1;
+}
+var primos = [i para cada i em 0..=limite se nao riscado[i]];
+escreva(primos);

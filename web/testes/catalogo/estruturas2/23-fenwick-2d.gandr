@@ -1,0 +1,40 @@
+const N = 4;
+var bit = [vetor(N + 1, 0) para cada i em 0..(N + 1)];
+
+funcao plantar(l: inteiro, c: inteiro, q: inteiro) {
+    var i = l;
+    enquanto i <= N {
+        var j = c;
+        enquanto j <= N {
+            bit[i][j] += q;
+            j += j & -j;
+        }
+        i += i & -i;
+    }
+}
+
+funcao ate1(l: inteiro, c: inteiro): inteiro {
+    var s = 0;
+    var i = l;
+    enquanto i > 0 {
+        var j = c;
+        enquanto j > 0 {
+            s += bit[i][j];
+            j -= j & -j;
+        }
+        i -= i & -i;
+    }
+    retorna s;
+}
+
+funcao canteiro(l1: inteiro, c1: inteiro, l2: inteiro, c2: inteiro): inteiro {
+    retorna ate1(l2, c2) - ate1(l1 - 1, c2) - ate1(l2, c1 - 1) + ate1(l1 - 1, c1 - 1);
+}
+
+plantar(1, 1, 5);
+plantar(2, 3, 2);
+plantar(3, 2, 7);
+plantar(4, 4, 1);
+para cada linha em bit { escreva(linha); }
+escreva("canteiro (2,2) a (3,3):", canteiro(2, 2, 3, 3));
+escreva("tudo:", ate1(4, 4));

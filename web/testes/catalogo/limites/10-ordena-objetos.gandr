@@ -1,0 +1,37 @@
+// ordena alunos pela nota, da maior para a menor (selecao)
+classe Aluno {
+    nome: texto;
+    nota: real;
+
+    construtor(nome: texto, nota: real) {
+        isto.nome = nome;
+        isto.nota = nota;
+    }
+}
+
+var turma = [
+    novo Aluno("Ana", 7.5),
+    novo Aluno("Bruno", 9.2),
+    novo Aluno("Carla", 5.8),
+    novo Aluno("Davi", 8.1),
+    novo Aluno("Elisa", 9.9),
+    novo Aluno("Fabio", 6.4),
+];
+
+para i em 0..tamanho(turma) - 1 {
+    var melhor = i;
+    para j em (i + 1)..tamanho(turma) {
+        se turma[j].nota > turma[melhor].nota {
+            melhor = j;
+        }
+    }
+    se melhor != i {
+        var aux = turma[i];
+        turma[i] = turma[melhor];
+        turma[melhor] = aux;
+    }
+}
+
+para i em 0..tamanho(turma) {
+    escreva("${i + 1} lugar: ${turma[i].nome} com ${turma[i].nota:.1}");
+}

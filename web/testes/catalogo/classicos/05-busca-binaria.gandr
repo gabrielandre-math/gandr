@@ -1,0 +1,24 @@
+funcao busca(v: inteiro[], x: inteiro, inicio: inteiro, final: inteiro): inteiro {
+    se inicio > final {
+        retorna -1;
+    }
+    var meio = (inicio + final) / 2;
+    escreva("olhando a posicao", meio);
+    se v[meio] == x {
+        retorna meio;
+    }
+    se x < v[meio] {
+        retorna busca(v, x, inicio, meio - 1);
+    }
+    retorna busca(v, x, meio + 1, final);
+}
+
+var matriculas = [102, 115, 130, 148, 151, 176, 190, 203, 221];
+var procurado = 190;
+var pos = busca(matriculas, procurado, 0, tamanho(matriculas) - 1);
+se pos >= 0 {
+    escreva("achei", procurado, "na posicao", pos);
+} senao {
+    escreva("nao achei");
+}
+escreva("busca do 120 deu", busca(matriculas, 120, 0, tamanho(matriculas) - 1));

@@ -1,0 +1,29 @@
+// funcoes guardadas em variaveis e passadas para outras
+var numeros = [3, 8, 1, 10, 7, 4];
+var dobro = funcao(x: inteiro) { retorna x * 2; };
+var ePar = (x) => x % 2 == 0;
+
+var dobrados = numeros.mapear(dobro);
+var pares = numeros.filtrar(ePar);
+var soma = numeros.reduzir((total, x) => total + x, 0);
+escreva("dobrados:", dobrados);
+escreva("pares:", pares);
+escreva("soma:", soma);
+
+var resposta = numeros.filtrar((x) => x > 3).mapear((x) => x * x).reduzir((a, b) => a + b, 0);
+escreva("soma dos quadrados dos maiores que 3:", resposta);
+
+// a funcao de dentro lembra o contador de fora
+funcao criarContador(): funcao(): inteiro {
+    var contador = 0;
+    retorna () => {
+        contador += 1;
+        retorna contador;
+    };
+}
+
+var proximo = criarContador();
+var outro = criarContador();
+proximo();
+proximo();
+escreva("contadores:", proximo(), outro());

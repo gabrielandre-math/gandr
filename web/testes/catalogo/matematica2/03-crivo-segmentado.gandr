@@ -1,0 +1,30 @@
+// primos de 50 a 80 usando so os primos pequenos
+var de1 = 50;
+var ate1 = 80;
+var pequenos: inteiro[] = [];
+para x em 2..=9 {
+    var ehPrimo = verdadeiro;
+    para cada q em pequenos {
+        se x % q == 0 {
+            ehPrimo = falso;
+        }
+    }
+    se ehPrimo {
+        pequenos.adicionar(x);
+    }
+}
+escreva("base:", pequenos);
+var trecho = vetor(ate1 - de1 + 1, 1);
+para cada q em pequenos {
+    var inicio1 = (de1 + q - 1) / q * q;
+    para m de inicio1 ate ate1 passo q {
+        trecho[m - de1] = 0;
+    }
+    escreva(q, trecho.juntar(""));
+}
+para i em 0..tamanho(trecho) {
+    se trecho[i] == 1 {
+        escreva(de1 + i, fim: " ");
+    }
+}
+escreva();

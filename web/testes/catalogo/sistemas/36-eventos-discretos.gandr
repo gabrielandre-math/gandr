@@ -1,0 +1,36 @@
+// posto de lavagem com uma vaga: a agenda diz o que acontece depois
+var agenda: (inteiro, texto, inteiro)[] = [];
+
+funcao marca(quando: inteiro, oque: texto, carro: inteiro) {
+    var i = 0;
+    enquanto i < tamanho(agenda) e agenda[i].0 <= quando {
+        i += 1;
+    }
+    agenda.inserir(i, (quando, oque, carro));
+}
+
+marca(0, "chega", 1);
+marca(3, "chega", 2);
+marca(4, "chega", 3);
+marca(20, "chega", 4);
+var ocupado = falso;
+var fila: inteiro[] = [];
+var chegou: dicionario<inteiro, inteiro> = {};
+var espera = 0;
+enquanto nao agenda.vazio() {
+    var (t, oque, carro) = agenda.remover(0);
+    se oque == "chega" {
+        chegou[carro] = t;
+        fila.adicionar(carro);
+    } senao {
+        ocupado = falso;
+    }
+    escreva("t=${t} carro ${carro} ${oque}, fila", fila);
+    se nao ocupado e nao fila.vazio() {
+        var prox = fila.remover(0);
+        ocupado = verdadeiro;
+        espera += t - chegou[prox];
+        marca(t + 6, "sai", prox);
+    }
+}
+escreva("espera somada:", espera);

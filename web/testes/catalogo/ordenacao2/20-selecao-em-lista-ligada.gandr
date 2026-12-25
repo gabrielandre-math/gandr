@@ -1,0 +1,49 @@
+classe Peca {
+    num: inteiro;
+    prox: Peca? = nulo;
+    construtor(num: inteiro) { isto.num = num; }
+}
+
+classe Fileira {
+    primeira: Peca? = nulo;
+
+    por(num: inteiro) {
+        var p = novo Peca(num);
+        p.prox = isto.primeira;
+        isto.primeira = p;
+    }
+
+    ordenar1() {
+        var lugar = isto.primeira;
+        enquanto lugar != nulo {
+            var menor = lugar!;
+            var olha = lugar!.prox;
+            enquanto olha != nulo {
+                se olha!.num < menor.num { menor = olha!; }
+                olha = olha!.prox;
+            }
+            se menor != lugar {
+                var t = menor.num;
+                menor.num = lugar!.num;
+                lugar!.num = t;
+            }
+            lugar = lugar!.prox;
+        }
+    }
+
+    mostra(): texto {
+        var s = "";
+        var p = isto.primeira;
+        enquanto p != nulo {
+            s += "[" + texto(p!.num) + "]";
+            p = p!.prox;
+        }
+        retorna s;
+    }
+}
+
+var f = novo Fileira();
+para cada x em [14, 3, 22, 9, 17] { f.por(x); }
+escreva(f.mostra());
+f.ordenar1();
+escreva(f.mostra());

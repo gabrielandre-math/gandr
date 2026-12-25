@@ -1,0 +1,45 @@
+// uma casa fica sempre vazia para separar cheia de vazia
+classe FilaAnel {
+    vet: inteiro[];
+    ini: inteiro = 0;
+    fim: inteiro = 0;
+
+    construtor(cap: inteiro) {
+        isto.vet = vetor(cap + 1, 0);
+    }
+
+    avanca(p: inteiro): inteiro {
+        retorna se p + 1 == tamanho(isto.vet) { 0 } senao { p + 1 };
+    }
+
+    vazia(): logico { retorna isto.ini == isto.fim; }
+    cheia(): logico { retorna isto.avanca(isto.fim) == isto.ini; }
+
+    enfileira(x: inteiro) {
+        se isto.cheia() {
+            escreva("nao coube", x);
+            retorna;
+        }
+        isto.vet[isto.fim] = x;
+        isto.fim = isto.avanca(isto.fim);
+    }
+
+    desenfileira(): inteiro {
+        var x = isto.vet[isto.ini];
+        isto.ini = isto.avanca(isto.ini);
+        retorna x;
+    }
+}
+
+var senhas = novo FilaAnel(4);
+para s de 101 ate 105 {
+    senhas.enfileira(s);
+}
+escreva("chamou", senhas.desenfileira());
+escreva("chamou", senhas.desenfileira());
+senhas.enfileira(106);
+senhas.enfileira(107);
+escreva("ini", senhas.ini, "fim", senhas.fim);
+enquanto nao senhas.vazia() {
+    escreva("chamou", senhas.desenfileira());
+}

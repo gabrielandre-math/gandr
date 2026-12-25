@@ -1,0 +1,20 @@
+importar aleatorio;
+aleatorio.semente(15);
+
+funcao emOrdem(v: inteiro[]): logico {
+    para i em 1..tamanho(v) {
+        se v[i - 1] > v[i] { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+var cartas = [3, 1, 4, 2];
+var tentativas = 0;
+enquanto nao emOrdem(cartas) e tentativas < 30 {
+    para i de tamanho(cartas) - 1 ate 1 passo -1 {
+        var j = aleatorio.inteiro(0, i);
+        cartas[i], cartas[j] = cartas[j], cartas[i];
+    }
+    tentativas++;
+}
+escreva(cartas, "depois de", tentativas, "embaralhadas");

@@ -1,0 +1,26 @@
+// quem consegue mandar recado para quem, passando por outros
+var alcanca = [
+    [falso, verdadeiro, falso, falso, falso],
+    [falso, falso, verdadeiro, falso, falso],
+    [falso, falso, falso, falso, verdadeiro],
+    [verdadeiro, falso, falso, falso, falso],
+    [falso, verdadeiro, falso, falso, falso]
+];
+var n = tamanho(alcanca);
+
+para meio em 0..n {
+    para a em 0..n {
+        se alcanca[a][meio] {
+            para b em 0..n {
+                se alcanca[meio][b] {
+                    alcanca[a][b] = verdadeiro;
+                }
+            }
+        }
+    }
+}
+
+para a em 0..n {
+    var destinos = [b para cada b em 0..n se alcanca[a][b]];
+    escreva(a, "alcanca", destinos);
+}

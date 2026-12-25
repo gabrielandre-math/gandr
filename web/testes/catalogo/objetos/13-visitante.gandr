@@ -1,0 +1,50 @@
+interface Visitante {
+    noNumero(n: Numero): texto;
+    naSoma(s: Soma): texto;
+}
+
+interface Expr {
+    aceita(v: Visitante): texto;
+}
+
+classe Numero implementa Expr {
+    valor: inteiro;
+    construtor(valor: inteiro) { isto.valor = valor; }
+    aceita(v: Visitante): texto { retorna v.noNumero(isto); }
+}
+
+classe Soma implementa Expr {
+    a: Expr;
+    b: Expr;
+    construtor(a: Expr, b: Expr) {
+        isto.a = a;
+        isto.b = b;
+    }
+    aceita(v: Visitante): texto { retorna v.naSoma(isto); }
+}
+
+classe Impressor implementa Visitante {
+    noNumero(n: Numero): texto { retorna texto(n.valor); }
+    naSoma(s: Soma): texto {
+        retorna "(" + s.a.aceita(isto) + " + " + s.b.aceita(isto) + ")";
+    }
+}
+
+classe Calculador implementa Visitante {
+    total: inteiro = 0;
+    noNumero(n: Numero): texto {
+        isto.total += n.valor;
+        retorna "";
+    }
+    naSoma(s: Soma): texto {
+        s.a.aceita(isto);
+        s.b.aceita(isto);
+        retorna "";
+    }
+}
+
+var conta = novo Soma(novo Soma(novo Numero(2), novo Numero(5)), novo Numero(9));
+escreva(conta.aceita(novo Impressor()));
+var calc = novo Calculador();
+conta.aceita(calc);
+escreva("total", calc.total);

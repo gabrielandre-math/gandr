@@ -1,0 +1,18 @@
+var senhas = [15, 12, 18, 12, 14, 17];
+var menor = senhas[0];
+var maior = senhas[0];
+para cada s em senhas {
+    menor = minimo(menor, s);
+    maior = maximo(maior, s);
+}
+var casas: inteiro[][] = [[] para cada i em 0..(maior - menor + 1)];
+para cada s em senhas { casas[s - menor].adicionar(s); }
+escreva(casas);
+var i = 0;
+para cada casa em casas {
+    para cada s em casa {
+        senhas[i] = s;
+        i++;
+    }
+}
+escreva(senhas);

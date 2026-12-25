@@ -1,0 +1,31 @@
+// matriz de 0 e 1, o vetor q faz papel de fila com dois indices
+var m = [
+    [0, 1, 1, 0, 0, 0],
+    [1, 0, 0, 1, 0, 0],
+    [1, 0, 0, 1, 1, 0],
+    [0, 1, 1, 0, 0, 1],
+    [0, 0, 1, 0, 0, 1],
+    [0, 0, 0, 1, 1, 0]
+];
+var n = tamanho(m);
+var q = vetor(n, -1);
+var marcado = vetor(n, falso);
+var ini = 0;
+var fim = 0;
+
+q[fim] = 0;
+fim++;
+marcado[0] = verdadeiro;
+
+enquanto ini < fim {
+    var x = q[ini];
+    ini++;
+    para y em 0..n {
+        se m[x][y] == 1 e nao marcado[y] {
+            marcado[y] = verdadeiro;
+            q[fim] = y;
+            fim++;
+        }
+    }
+}
+escreva("visitei nesta ordem:", q);

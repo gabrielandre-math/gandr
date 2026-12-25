@@ -1,0 +1,36 @@
+classe Elo {
+    peso: inteiro;
+    seg: Elo? = nulo;
+    construtor(peso: inteiro) { isto.peso = peso; }
+}
+
+var ini = novo Elo(6);
+var ult = ini;
+para cada p em [2, 9, 4, 1, 7] {
+    ult.seg = novo Elo(p);
+    ult = ult.seg!;
+}
+
+var pronta: Elo? = nulo;
+var solto: Elo? = ini;
+enquanto solto != nulo {
+    var resto = solto!.seg;
+    se pronta == nulo ou solto!.peso < pronta!.peso {
+        solto!.seg = pronta;
+        pronta = solto;
+    } senao {
+        var a = pronta!;
+        enquanto a.seg != nulo e a.seg!.peso < solto!.peso {
+            a = a.seg!;
+        }
+        solto!.seg = a.seg;
+        a.seg = solto;
+    }
+    solto = resto;
+}
+var s = "";
+enquanto pronta != nulo {
+    s += texto(pronta!.peso) + " ";
+    pronta = pronta!.seg;
+}
+escreva(s);

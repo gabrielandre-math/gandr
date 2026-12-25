@@ -1,0 +1,26 @@
+// 4 bits de dados + 3 de paridade; acha e conserta 1 erro
+var dados = [1, 0, 1, 1];
+var h = vetor(8, 0);
+h[3] = dados[0];
+h[5] = dados[1];
+h[6] = dados[2];
+h[7] = dados[3];
+h[1] = h[3] ^ h[5] ^ h[7];
+h[2] = h[3] ^ h[6] ^ h[7];
+h[4] = h[5] ^ h[6] ^ h[7];
+escreva("enviado: ", h.fatiar(1, 8));
+
+h[6] = 1 - h[6];
+escreva("recebido:", h.fatiar(1, 8));
+
+var sindrome = 0;
+para pos de 1 ate 7 {
+    se h[pos] == 1 {
+        sindrome = sindrome ^ pos;
+    }
+}
+escreva("erro na posicao", sindrome);
+se sindrome > 0 {
+    h[sindrome] = 1 - h[sindrome];
+}
+escreva("corrigido:", h.fatiar(1, 8));

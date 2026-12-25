@@ -1,0 +1,32 @@
+// boletim com uma variavel para cada coisa
+var nome = "Ana Clara";
+var matricula = 20271;
+var idade = 19;
+var turno = `N`;
+var bolsista = verdadeiro;
+var prova1 = 7.5;
+var prova2 = 6.0;
+var prova3 = 8.0;
+var trabalho1 = 9.0;
+var trabalho2 = 8.5;
+var trabalho3 = 10.0;
+var pesoProva = 3;
+var pesoTrabalho = 1;
+var faltasMarco = 2;
+var faltasAbril = 0;
+var faltasMaio = 5;
+var faltasJunho = 1;
+var aulas = 60;
+var somaProvas = prova1 + prova2 + prova3;
+var somaTrabalhos = trabalho1 + trabalho2 + trabalho3;
+var pesos = 3 * pesoProva + 3 * pesoTrabalho;
+var media = (somaProvas * pesoProva + somaTrabalhos * pesoTrabalho) / pesos;
+var faltas = faltasMarco + faltasAbril + faltasMaio + faltasJunho;
+var frequencia = (aulas - faltas) * 100.0 / aulas;
+var aprovada = media >= 7 e frequencia >= 75;
+
+escreva("aluna:", nome, "matricula:", matricula, "idade:", idade);
+escreva("turno:", turno, "bolsista:", bolsista);
+escreva("media:", formatar(media, casas: 2));
+escreva("frequencia:", formatar(frequencia, casas: 1));
+escreva("aprovada:", aprovada);

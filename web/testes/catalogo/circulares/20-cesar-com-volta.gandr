@@ -1,0 +1,18 @@
+funcao cifrar(msg: texto, chave: inteiro): texto {
+    var saida = "";
+    para cada ch em msg {
+        se ch >= `a` e ch <= `z` {
+            var posicao = ch.codigo() - 97;
+            var nova = (posicao + chave) % 26;
+            se nova < 0 { nova += 26; }
+            saida += texto(caractere(97 + nova));
+        } senao {
+            saida += texto(ch);
+        }
+    }
+    retorna saida;
+}
+
+var segredo = cifrar("zebra no xerox", 4);
+escreva(segredo);
+escreva(cifrar(segredo, -4));

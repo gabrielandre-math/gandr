@@ -1,0 +1,13 @@
+var precos = [[2, 5, 3], [4, 1, 6]];
+var pedido = [[1, 0], [2, 3], [0, 4]];
+var res = [vetor(2, 0) para cada i em 0..2];
+para i em 0..2 {
+    para j em 0..2 {
+        var s = 0;
+        para k em 0..3 {
+            s += precos[i][k] * pedido[k][j];
+        }
+        res[i][j] = s;
+    }
+}
+escreva(res);

@@ -1,0 +1,15 @@
+var setas = [("Rio", "Recife"), ("Natal", "Recife"), ("Rio", "Natal"), ("Belem", "Rio"), ("Recife", "Belem"), ("Natal", "Rio"), ("Belem", "Recife")];
+var chegam: dicionario<texto, inteiro> = {};
+var partem: dicionario<texto, inteiro> = {};
+para cada (origem, destino) em setas {
+    partem[origem] = partem.obter(origem, 0) + 1;
+    chegam[destino] = chegam.obter(destino, 0) + 1;
+}
+var campea = "";
+para cada (cidade, qtd) em chegam {
+    escreva(cidade, "recebe", qtd, "manda", partem.obter(cidade, 0));
+    se campea == "" ou qtd > chegam[campea] {
+        campea = cidade;
+    }
+}
+escreva("mais voos chegando:", campea);

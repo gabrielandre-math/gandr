@@ -1,0 +1,22 @@
+var frase = "o sapo nao lava o pe nao lava porque nao quer";
+var palavras = frase.dividir(" ");
+var vezes: dicionario<texto, inteiro> = {};
+
+para cada p em palavras {
+    se vezes.contem(p) {
+        vezes[p] = vezes[p] + 1;
+    } senao {
+        vezes[p] = 1;
+    }
+}
+
+var maisUsada = "";
+var maior = 0;
+para cada (palavra, qtd) em vezes {
+    escreva(palavra, "=", qtd);
+    se qtd > maior {
+        maior = qtd;
+        maisUsada = palavra;
+    }
+}
+escreva("a mais usada foi", maisUsada);

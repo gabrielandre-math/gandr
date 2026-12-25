@@ -1,0 +1,22 @@
+var moedas = [1, 4, 5];
+var valor = 13;
+var infinito = 999;
+var minimoAte = vetor(valor + 1, infinito);
+var ultima = vetor(valor + 1, 0);
+minimoAte[0] = 0;
+
+para v de 1 ate valor {
+    para cada m em moedas {
+        se m <= v e minimoAte[v - m] + 1 < minimoAte[v] {
+            minimoAte[v] = minimoAte[v - m] + 1;
+            ultima[v] = m;
+        }
+    }
+}
+
+escreva("moedas usadas:", minimoAte[valor]);
+var resta = valor;
+enquanto resta > 0 {
+    escreva("uma de", ultima[resta]);
+    resta -= ultima[resta];
+}

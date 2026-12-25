@@ -1,0 +1,22 @@
+funcao saoAnagramas(p1: texto, p2: texto): logico {
+    se tamanho(p1) != tamanho(p2) {
+        retorna falso;
+    }
+    var letras = vetor(26, 0);
+    para cada c em p1 {
+        letras[c.codigo() - `a`.codigo()] += 1;
+    }
+    para cada c em p2 {
+        var pos = c.codigo() - `a`.codigo();
+        letras[pos] -= 1;
+        se letras[pos] < 0 {
+            retorna falso;
+        }
+    }
+    retorna verdadeiro;
+}
+
+escreva("amor / roma:", saoAnagramas("amor", "roma"));
+escreva("pedra / padre:", saoAnagramas("pedra", "padre"));
+escreva("casa / caso:", saoAnagramas("casa", "caso"));
+escreva("sol / sola:", saoAnagramas("sol", "sola"));

@@ -1,0 +1,28 @@
+// residentes propoem, hospitais trocam se aparecer alguem melhor
+var residentes = ["Lia", "Max", "Nina"];
+var hospitais = ["Norte", "Sul", "Leste"];
+var gostoR = [[0, 1, 2], [0, 2, 1], [0, 1, 2]];
+var gostoH = [[2, 0, 1], [0, 1, 2], [1, 0, 2]];
+var vaga = vetor(3, -1);
+var proximoPedido = vetor(3, 0);
+var soltos = [0, 1, 2];
+
+enquanto nao soltos.vazio() {
+    var r = soltos.remover(0);
+    var h = gostoR[r][proximoPedido[r]];
+    proximoPedido[r] += 1;
+    se vaga[h] == -1 {
+        vaga[h] = r;
+        escreva(hospitais[h], "aceita", residentes[r]);
+    } senao se gostoH[h].indice(r)! < gostoH[h].indice(vaga[h])! {
+        escreva(hospitais[h], "troca", residentes[vaga[h]], "por", residentes[r]);
+        soltos.adicionar(vaga[h]);
+        vaga[h] = r;
+    } senao {
+        escreva(hospitais[h], "recusa", residentes[r]);
+        soltos.adicionar(r);
+    }
+}
+para h em 0..3 {
+    escreva(hospitais[h], "=", residentes[vaga[h]]);
+}

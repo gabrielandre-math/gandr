@@ -1,0 +1,29 @@
+// jarros de 4 e 3 litros: como medir 2 litros
+var comecou = "0,0";
+var veio: dicionario<texto, texto> = {comecou: ""};
+var fila = [(0, 0)];
+var fim = "";
+enquanto nao fila.vazio() e fim == "" {
+    var (g, p) = fila.remover(0);
+    var aqui = "${g},${p}";
+    se g == 2 {
+        fim = aqui;
+        continua;
+    }
+    var cabeNoP = minimo(g, 3 - p);
+    var cabeNoG = minimo(p, 4 - g);
+    var opcoes = [(4, p), (g, 3), (0, p), (g, 0), (g - cabeNoP, p + cabeNoP), (g + cabeNoG, p - cabeNoG)];
+    para cada (a, b) em opcoes {
+        var chave = "${a},${b}";
+        se nao veio.contem(chave) {
+            veio[chave] = aqui;
+            fila.adicionar((a, b));
+        }
+    }
+}
+var roteiro: texto[] = [];
+enquanto fim != "" {
+    roteiro.inserir(0, fim);
+    fim = veio[fim];
+}
+escreva(roteiro.juntar(" -> "));

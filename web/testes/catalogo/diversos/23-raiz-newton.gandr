@@ -1,0 +1,13 @@
+funcao raizNewton(a: real, erro: real): real {
+    var chute = a / 2;
+    var volta = 0;
+    enquanto absoluto(chute * chute - a) > erro {
+        chute = (chute + a / chute) / 2;
+        volta += 1;
+        escreva("volta", volta, "chute", formatar(chute, casas: 6));
+    }
+    retorna chute;
+}
+
+var r = raizNewton(50.0, 0.0001);
+escreva("raiz de 50 =", formatar(r, casas: 4));

@@ -1,0 +1,38 @@
+// n pessoas em roda, sai uma a cada k
+classe Pessoa {
+    numero: inteiro;
+    vizinha: Pessoa? = nulo;
+
+    construtor(numero: inteiro) {
+        isto.numero = numero;
+    }
+}
+
+funcao montarRoda(n: inteiro): Pessoa {
+    var primeira = novo Pessoa(1);
+    var ultima = primeira;
+    para i de 2 ate n {
+        var p = novo Pessoa(i);
+        ultima.vizinha = p;
+        ultima = p;
+    }
+    ultima.vizinha = primeira;
+    retorna ultima;
+}
+
+var n = 8;
+var k = 3;
+var antes = montarRoda(n);
+var saida: inteiro[] = [];
+
+enquanto antes.vizinha != antes {
+    para volta de 1 ate k - 1 {
+        antes = antes.vizinha!;
+    }
+    var fora = antes.vizinha!;
+    saida.adicionar(fora.numero);
+    antes.vizinha = fora.vizinha;
+}
+
+escreva("ordem de saida:", saida);
+escreva("sobrou a pessoa", antes.numero);

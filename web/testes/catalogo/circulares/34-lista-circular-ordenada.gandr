@@ -1,0 +1,42 @@
+classe No {
+    v: inteiro;
+    p: No? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+}
+
+// a cabeca pode ser qualquer no da roda
+funcao inserir(cab: No?, v: inteiro): No {
+    var nv = novo No(v);
+    se cab == nulo {
+        nv.p = nv;
+        retorna nv;
+    }
+    var a = cab!;
+    faca {
+        var b = a.p!;
+        var cabe = a.v <= v e v <= b.v;
+        var virada = a.v > b.v;
+        se cabe ou (virada e (v >= a.v ou v <= b.v)) {
+            sustar;
+        }
+        a = b;
+    } enquanto a != cab!;
+    nv.p = a.p;
+    a.p = nv;
+    retorna cab!;
+}
+
+var cab: No? = nulo;
+para cada x em [30, 10, 50, 20, 40, 5] {
+    cab = inserir(cab, x);
+}
+var menor = cab!;
+enquanto menor.p!.v > menor.v { menor = menor.p!; }
+menor = menor.p!;
+var s = texto(menor.v);
+var q = menor.p!;
+enquanto q != menor {
+    s += " " + texto(q.v);
+    q = q.p!;
+}
+escreva(s);

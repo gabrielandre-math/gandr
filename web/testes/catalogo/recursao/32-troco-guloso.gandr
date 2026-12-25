@@ -1,0 +1,18 @@
+funcao darTroco(centavos: inteiro): dicionario<inteiro, inteiro> {
+    var saida: dicionario<inteiro, inteiro> = {};
+    para cada moeda em [100, 50, 25, 10, 5, 1] {
+        enquanto centavos >= moeda {
+            saida[moeda] = saida.obter(moeda, 0) + 1;
+            centavos -= moeda;
+        }
+    }
+    retorna saida;
+}
+
+var troco = darTroco(289);
+var total = 0;
+para cada (moeda, vezes) em troco {
+    escreva(vezes, "x", moeda, "centavos");
+    total += vezes;
+}
+escreva("moedas no total:", total);

@@ -1,0 +1,51 @@
+classe abstrata Forma {
+    abstrato area(): real;
+    abstrato lados(): inteiro;
+}
+
+classe Retangulo herda Forma {
+    b: real;
+    h: real;
+    construtor(b: real, h: real) {
+        isto.b = b;
+        isto.h = h;
+    }
+    @sobrescreve
+    area(): real { retorna isto.b * isto.h; }
+    @sobrescreve
+    lados(): inteiro { retorna 4; }
+}
+
+classe Triangulo herda Forma {
+    base: real;
+    altura: real;
+    construtor(base: real, altura: real) {
+        isto.base = base;
+        isto.altura = altura;
+    }
+    @sobrescreve
+    area(): real { retorna isto.base * isto.altura / 2; }
+    @sobrescreve
+    lados(): inteiro { retorna 3; }
+}
+
+classe Disco herda Forma {
+    raio: real;
+    construtor(raio: real) { isto.raio = raio; }
+    @sobrescreve
+    area(): real { retorna 3.14 * isto.raio ** 2; }
+    @sobrescreve
+    lados(): inteiro { retorna 0; }
+}
+
+var figuras: Forma[] = [novo Retangulo(3, 4), novo Disco(2), novo Triangulo(6, 5)];
+var maior = figuras[0];
+var soma = 0.0;
+para cada f em figuras {
+    soma += f.area();
+    se f.area() > maior.area() {
+        maior = f;
+    }
+    escreva(tipo de f, f.lados(), "lados, area", formatar(f.area(), casas: 2));
+}
+escreva("soma", formatar(soma, casas: 2), "maior", tipo de maior);

@@ -1,0 +1,28 @@
+classe Diagonal {
+    d: inteiro[];
+    construtor(d: inteiro[]) { isto.d = d; }
+
+    ler(i: inteiro, j: inteiro): inteiro {
+        retorna se i == j { isto.d[i] } senao { 0 };
+    }
+
+    // so a diagonal importa na conta
+    vezes(m: inteiro[][]): inteiro[][] {
+        var r: inteiro[][] = [];
+        para i em 0..tamanho(isto.d) {
+            var linha = vetor(tamanho(m[i]), 0);
+            para j em 0..tamanho(m[i]) {
+                linha[j] = isto.d[i] * m[i][j];
+            }
+            r.adicionar(linha);
+        }
+        retorna r;
+    }
+}
+
+var escala = novo Diagonal([2, 3, 10]);
+escreva(escala.ler(1, 1), escala.ler(0, 2));
+var pontos = [[1, 4, 2, 0], [5, 1, 3, 2], [1, 1, 0, 7]];
+para cada linha em escala.vezes(pontos) {
+    escreva(linha);
+}

@@ -1,0 +1,30 @@
+// numeros grandes e reais com muitas casas
+var grande = 1;
+para i de 1 ate 62 {
+    grande *= 2;
+}
+escreva("2 elevado a 62:", grande);
+
+var fatorial = 1;
+para i de 2 ate 20 {
+    fatorial *= i;
+}
+escreva("20 fatorial:", fatorial);
+
+var negativo = -grande;
+var pi = 3.141592653589793;
+var terco = 1.0 / 3;
+var pequeno = 1.0;
+para i de 1 ate 30 {
+    pequeno /= 10;
+}
+var gigante = 1.0;
+para i de 1 ate 30 {
+    gigante *= 12345.678;
+}
+escreva(negativo);
+escreva(pi, terco, terco * pi);
+escreva(pequeno);
+escreva(gigante);
+var medidas = [pi, terco, pequeno, gigante, 0.1 + 0.2];
+escreva(medidas);

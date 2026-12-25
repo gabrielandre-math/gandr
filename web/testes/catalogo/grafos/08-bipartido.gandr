@@ -1,0 +1,38 @@
+// da para dividir a turma em dois times sem brigas no mesmo time?
+funcao dividir(brigas: dicionario<texto, texto[]>, time: dicionario<texto, inteiro>): logico {
+    para cada aluno em brigas.chaves() {
+        se time.contem(aluno) {
+            continua;
+        }
+        time[aluno] = 1;
+        var fila = [aluno];
+        enquanto tamanho(fila) > 0 {
+            var a = fila.remover(0);
+            para cada b em brigas[a] {
+                se nao time.contem(b) {
+                    time[b] = 3 - time[a];
+                    fila.adicionar(b);
+                } senao se time[b] == time[a] {
+                    escreva("nao da:", a, "e", b);
+                    retorna falso;
+                }
+            }
+        }
+    }
+    retorna verdadeiro;
+}
+
+var turma = {
+    "Ana": ["Beto", "Davi"],
+    "Beto": ["Ana", "Carla"],
+    "Carla": ["Beto", "Davi"],
+    "Davi": ["Ana", "Carla", "Eva"],
+    "Eva": ["Davi"]
+};
+var times: dicionario<texto, inteiro> = {};
+escreva(dividir(turma, times), times);
+
+turma["Eva"].adicionar("Ana");
+turma["Ana"].adicionar("Eva");
+var outros: dicionario<texto, inteiro> = {};
+escreva(dividir(turma, outros));

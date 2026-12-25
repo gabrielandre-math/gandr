@@ -1,0 +1,14 @@
+// o gnomo anda para frente se esta certo e volta trocando se esta errado
+var vasos = [4, 7, 2, 9, 5, 3];
+var gnomo = 0;
+enquanto gnomo < tamanho(vasos) {
+    se gnomo == 0 ou vasos[gnomo - 1] <= vasos[gnomo] {
+        gnomo += 1;
+    } senao {
+        var vaso = vasos[gnomo];
+        vasos[gnomo] = vasos[gnomo - 1];
+        vasos[gnomo - 1] = vaso;
+        gnomo -= 1;
+    }
+}
+escreva(vasos);

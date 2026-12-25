@@ -1,0 +1,28 @@
+importar { FilaDePrioridade } de estruturas;
+
+// simulacao de um caixa: chega cliente, comeca, termina
+var agenda = novo FilaDePrioridade<texto>();
+var espera: texto[] = [];
+var ocupado = falso;
+var demora = {"Ari": 4, "Bel": 3, "Ciro": 2, "Dora": 1};
+agenda.enfileirar("chega Ari", 0);
+agenda.enfileirar("chega Bel", 1);
+agenda.enfileirar("chega Ciro", 2);
+agenda.enfileirar("chega Dora", 9);
+
+enquanto nao agenda.vazio() {
+    var agora = agenda.prioridadeDaFrente();
+    var partes = agenda.desenfileirar().dividir(" ");
+    var quem = partes[1];
+    escreva("t =", agora, partes[0], quem);
+    se partes[0] == "chega" {
+        espera.adicionar(quem);
+    } senao {
+        ocupado = falso;
+    }
+    se nao ocupado e tamanho(espera) > 0 {
+        var prox = espera.removerPrimeiro();
+        ocupado = verdadeiro;
+        agenda.enfileirar("termina " + prox, agora + demora[prox]);
+    }
+}

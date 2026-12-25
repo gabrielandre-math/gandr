@@ -1,0 +1,23 @@
+var ganhos = [8, -4, 3, -5, 4, -2, 6];
+var atualMax = 0;
+var melhorMax = ganhos[0];
+var atualMin = 0;
+var piorMin = ganhos[0];
+var total = 0;
+
+para cada g em ganhos {
+    atualMax = maximo(atualMax + g, g);
+    melhorMax = maximo(melhorMax, atualMax);
+    atualMin = minimo(atualMin + g, g);
+    piorMin = minimo(piorMin, atualMin);
+    total += g;
+}
+escreva("sem dar a volta:", melhorMax);
+escreva("pior trecho do meio:", piorMin);
+var dandoVolta = total - piorMin;
+escreva("dando a volta:", dandoVolta);
+se melhorMax < 0 {
+    escreva("resposta:", melhorMax);
+} senao {
+    escreva("resposta:", maximo(melhorMax, dandoVolta));
+}

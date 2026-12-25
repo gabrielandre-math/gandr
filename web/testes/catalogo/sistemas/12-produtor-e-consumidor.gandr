@@ -1,0 +1,33 @@
+// padaria: balcao com 3 lugares, um passo por vez
+var balcao = vetor(3, "");
+var entra = 0;
+var sai = 0;
+var ocupados = 0;
+var feito = 0;
+var vendido = 0;
+var turno = "PPPPCPCCPCCC";
+para cada quem em turno {
+    se quem == `P` {
+        se ocupados == 3 {
+            escreva("padeiro espera, balcao cheio");
+        } senao {
+            feito += 1;
+            balcao[entra] = "pao" + texto(feito);
+            entra = (entra + 1) % 3;
+            ocupados += 1;
+            escreva("sai do forno", balcao);
+        }
+    } senao {
+        se ocupados == 0 {
+            escreva("cliente espera, balcao vazio");
+        } senao {
+            var levou = balcao[sai];
+            balcao[sai] = "";
+            sai = (sai + 1) % 3;
+            ocupados -= 1;
+            vendido += 1;
+            escreva("cliente leva", levou, balcao);
+        }
+    }
+}
+escreva("feitos", feito, "vendidos", vendido, "no balcao", ocupados);

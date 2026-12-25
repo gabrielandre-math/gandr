@@ -1,0 +1,20 @@
+var multiplicacoes = 0;
+
+funcao elevado(base: inteiro, expoente: inteiro): inteiro {
+    se expoente == 0 {
+        retorna 1;
+    }
+    var metade = elevado(base, expoente / 2);
+    multiplicacoes = multiplicacoes + 1;
+    se expoente % 2 == 0 {
+        retorna metade * metade;
+    }
+    multiplicacoes = multiplicacoes + 1;
+    retorna metade * metade * base;
+}
+
+escreva("2 elevado a 10 =", elevado(2, 10));
+escreva("contas feitas:", multiplicacoes);
+multiplicacoes = 0;
+escreva("3 elevado a 5 =", elevado(3, 5));
+escreva("contas feitas:", multiplicacoes);

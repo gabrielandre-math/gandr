@@ -1,0 +1,37 @@
+var viz = [[1, 2, 3], [0, 2, 4], [0, 1, 3, 4], [0, 2, 4], [1, 2, 3]];
+var cor = vetor(5, 0);
+var voltas = 0;
+
+funcao pode(v: inteiro, c: inteiro): logico {
+    para cada w em viz[v] {
+        se cor[w] == c {
+            retorna falso;
+        }
+    }
+    retorna verdadeiro;
+}
+
+funcao pinta(v: inteiro, k: inteiro): logico {
+    se v == tamanho(viz) {
+        retorna verdadeiro;
+    }
+    para c de 1 ate k {
+        se pode(v, c) {
+            cor[v] = c;
+            se pinta(v + 1, k) {
+                retorna verdadeiro;
+            }
+            cor[v] = 0;
+            voltas += 1;
+        }
+    }
+    retorna falso;
+}
+
+var k = 1;
+enquanto nao pinta(0, k) {
+    escreva(k, "cores nao bastam");
+    k += 1;
+}
+escreva("com", k, "cores:", cor);
+escreva("voltas atras:", voltas);

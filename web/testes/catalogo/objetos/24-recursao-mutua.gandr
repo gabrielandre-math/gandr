@@ -1,0 +1,27 @@
+funcao par(n: inteiro): logico {
+    se n == 0 { retorna verdadeiro; }
+    retorna impar(n - 1);
+}
+
+funcao impar(n: inteiro): logico {
+    se n == 0 { retorna falso; }
+    retorna par(n - 1);
+}
+
+escreva("7 e par?", par(7));
+escreva("4 e par?", par(4));
+
+// sequencias de Hofstadter: uma chama a outra
+funcao fem(n: inteiro): inteiro {
+    retorna se n == 0 { 1 } senao { n - masc(fem(n - 1)) };
+}
+funcao masc(n: inteiro): inteiro {
+    retorna se n == 0 { 0 } senao { n - fem(masc(n - 1)) };
+}
+var f: inteiro[] = [];
+var m: inteiro[] = [];
+para i em 0..6 {
+    f.adicionar(fem(i));
+    m.adicionar(masc(i));
+}
+escreva(f, m);

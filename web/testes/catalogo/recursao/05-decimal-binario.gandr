@@ -1,0 +1,14 @@
+var bits: inteiro[] = [];
+
+funcao converte(n: inteiro) {
+    se n >= 2 {
+        converte(n / 2);
+    }
+    bits.adicionar(n % 2);
+}
+
+para cada dec em [6, 25, 100] {
+    bits = [];
+    converte(dec);
+    escreva(dec, "=", bits.juntar(""));
+}

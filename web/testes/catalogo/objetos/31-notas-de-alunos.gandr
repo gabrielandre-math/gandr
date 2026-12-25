@@ -1,0 +1,40 @@
+classe Estudante {
+    nome: texto;
+    notas: real[];
+    faltas: inteiro;
+    construtor(nome: texto, notas: real[], faltas: inteiro) {
+        isto.nome = nome;
+        isto.notas = notas;
+        isto.faltas = faltas;
+    }
+    media(): real {
+        // a menor nota nao conta
+        var soma = 0.0;
+        var menor = isto.notas[0];
+        para cada n em isto.notas {
+            soma += n;
+            menor = minimo(menor, n);
+        }
+        retorna (soma - menor) / (tamanho(isto.notas) - 1);
+    }
+    situacao(): texto {
+        se isto.faltas > 15 { retorna "reprovado por falta"; }
+        se isto.media() >= 7 { retorna "aprovado"; }
+        se isto.media() >= 4 { retorna "prova final"; }
+        retorna "reprovado";
+    }
+}
+
+var turma = [
+    novo Estudante("Ana", [8, 6.5, 9], 4),
+    novo Estudante("Beto", [5, 7, 4], 0),
+    novo Estudante("Caio", [9, 9, 10], 18),
+    novo Estudante("Duda", [2, 3, 1], 6)
+];
+var contas: dicionario<texto, inteiro> = {};
+para cada e1 em turma {
+    var s = e1.situacao();
+    contas[s] = contas.obter(s, 0) + 1;
+    escreva("{:<5}{:>5.1} {}".formatar(e1.nome, e1.media(), s));
+}
+escreva(contas);

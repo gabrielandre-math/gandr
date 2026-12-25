@@ -1,0 +1,33 @@
+// cabo de rede entre os predios, gastando o minimo
+var metros = [
+    [0, 4, 0, 0, 7],
+    [4, 0, 8, 5, 3],
+    [0, 8, 0, 2, 0],
+    [0, 5, 2, 0, 6],
+    [7, 3, 0, 6, 0]
+];
+var n = 5;
+var ligado = vetor(n, falso);
+ligado[0] = verdadeiro;
+var gasto = 0;
+
+para vez de 1 ate n - 1 {
+    var menor = 1000;
+    var de = -1;
+    var ate_ = -1;
+    para i em 0..n {
+        se ligado[i] {
+            para j em 0..n {
+                se nao ligado[j] e metros[i][j] > 0 e metros[i][j] < menor {
+                    menor = metros[i][j];
+                    de = i;
+                    ate_ = j;
+                }
+            }
+        }
+    }
+    ligado[ate_] = verdadeiro;
+    gasto += menor;
+    escreva("cabo", de, "-", ate_, "com", menor);
+}
+escreva("total:", gasto);

@@ -1,0 +1,64 @@
+classe Produto {
+    descricao: texto;
+    preco: real;
+    construtor(descricao: texto, preco: real) {
+        isto.descricao = descricao;
+        isto.preco = preco;
+    }
+}
+
+classe ItemDoCarrinho {
+    produto: Produto;
+    qtd: inteiro;
+    construtor(produto: Produto, qtd: inteiro) {
+        isto.produto = produto;
+        isto.qtd = qtd;
+    }
+    subtotal(): real {
+        retorna isto.produto.preco * isto.qtd;
+    }
+}
+
+classe Carrinho {
+    itens: ItemDoCarrinho[] = [];
+
+    colocar(p: Produto, qtd: inteiro) {
+        para cada it em isto.itens {
+            se it.produto == p {
+                it.qtd += qtd;
+                retorna;
+            }
+        }
+        isto.itens.adicionar(novo ItemDoCarrinho(p, qtd));
+    }
+
+    tirar(p: Produto) {
+        para i em 0..tamanho(isto.itens) {
+            se isto.itens[i].produto == p {
+                isto.itens.remover(i);
+                retorna;
+            }
+        }
+    }
+
+    total(): real {
+        var t = 0.0;
+        para cada it em isto.itens { t += it.subtotal(); }
+        se t > 100 { t = t * 0.9; }
+        retorna t;
+    }
+}
+
+var arroz = novo Produto("arroz", 25);
+var cafe = novo Produto("cafe", 18.5);
+var bala = novo Produto("bala", 0.5);
+var car = novo Carrinho();
+car.colocar(arroz, 2);
+car.colocar(cafe, 2);
+car.colocar(bala, 10);
+car.colocar(arroz, 1);
+car.tirar(bala);
+para cada it em car.itens {
+    escreva("{:<8}{:>3}{:>9.2}".formatar(it.produto.descricao, it.qtd, it.subtotal()));
+}
+escreva("total com desconto:", formatar(car.total(), casas: 2));

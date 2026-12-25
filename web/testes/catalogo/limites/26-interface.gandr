@@ -1,0 +1,40 @@
+// classes diferentes no mesmo vetor, todas sabem calcular a area
+interface Forma {
+    area(): real;
+    nome(): texto;
+}
+
+classe Quadrado implementa Forma {
+    lado: real;
+    construtor(lado: real) { isto.lado = lado; }
+    area(): real { retorna isto.lado * isto.lado; }
+    nome(): texto { retorna "quadrado"; }
+}
+
+classe Circulo implementa Forma {
+    raio: real;
+    construtor(raio: real) { isto.raio = raio; }
+    area(): real { retorna 3.14159 * isto.raio * isto.raio; }
+    nome(): texto { retorna "circulo"; }
+}
+
+classe Retangulo implementa Forma {
+    base: real;
+    altura: real;
+    construtor(base: real, altura: real) {
+        isto.base = base;
+        isto.altura = altura;
+    }
+    area(): real { retorna isto.base * isto.altura; }
+    nome(): texto { retorna "retangulo"; }
+}
+
+var formas: Forma[] = [novo Quadrado(3), novo Circulo(2), novo Retangulo(4, 2.5), novo Quadrado(1.5)];
+var maior = formas[0];
+para cada f em formas {
+    escreva(f.nome(), "de area", formatar(f.area(), casas: 2));
+    se f.area() > maior.area() {
+        maior = f;
+    }
+}
+escreva("maior:", maior.nome());

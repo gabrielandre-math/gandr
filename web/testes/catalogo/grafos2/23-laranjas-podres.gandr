@@ -1,0 +1,30 @@
+// 2 podre, 1 boa, 0 vazio; a cada minuto a podre estraga as vizinhas
+var caixote = [[2, 1, 1], [1, 1, 0], [0, 1, 1]];
+var podres: (inteiro, inteiro)[] = [];
+var boas = 0;
+para i em 0..3 {
+    para j em 0..3 {
+        se caixote[i][j] == 2 {
+            podres.adicionar((i, j));
+        } senao se caixote[i][j] == 1 {
+            boas += 1;
+        }
+    }
+}
+var minutos = 0;
+enquanto boas > 0 e nao podres.vazio() {
+    var proximas: (inteiro, inteiro)[] = [];
+    para cada (i, j) em podres {
+        para cada (x, y) em [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)] {
+            se 0 <= x < 3 e 0 <= y < 3 e caixote[x][y] == 1 {
+                caixote[x][y] = 2;
+                boas -= 1;
+                proximas.adicionar((x, y));
+            }
+        }
+    }
+    podres = proximas;
+    minutos += 1;
+    escreva("minuto", minutos, caixote);
+}
+escreva(se boas == 0 { "tudo podre em " + texto(minutos) } senao { "sobrou laranja boa" });

@@ -1,0 +1,30 @@
+const DIGITOS = "0123456789ABCDEF";
+
+funcao paraBase(valor: inteiro, base: inteiro): texto {
+    se valor == 0 { retorna "0"; }
+    var restos: caractere[] = [];
+    var q = valor;
+    enquanto q > 0 {
+        restos.adicionar(DIGITOS[q % base]);
+        q /= base;
+    }
+    var s = "";
+    para i de tamanho(restos) - 1 ate 0 passo -1 {
+        s += texto(restos[i]);
+    }
+    retorna s;
+}
+
+funcao paraDecimal(num: texto, base: inteiro): inteiro {
+    var total = 0;
+    para cada d em num {
+        total = total * base + DIGITOS.encontrar(texto(d))!;
+    }
+    retorna total;
+}
+
+escreva("45 na base 2:", paraBase(45, 2));
+escreva("45 na base 8:", paraBase(45, 8));
+escreva("2748 na base 16:", paraBase(2748, 16));
+escreva("101101 da base 2:", paraDecimal("101101", 2));
+escreva("ABC da base 16:", paraDecimal("ABC", 16));

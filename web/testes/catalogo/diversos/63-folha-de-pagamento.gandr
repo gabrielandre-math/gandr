@@ -1,0 +1,72 @@
+classe abstrata Funcionario {
+    nome: texto;
+    protegido salarioBase: real;
+
+    construtor(nome: texto, salarioBase: real) {
+        isto.nome = nome;
+        isto.salarioBase = salarioBase;
+    }
+
+    abstrato salario(): real;
+
+    desconto(): real {
+        var bruto = isto.salario();
+        se bruto > 3000 {
+            retorna bruto * 0.11;
+        }
+        retorna bruto * 0.08;
+    }
+}
+
+classe Horista herda Funcionario {
+    horas: inteiro;
+    construtor(nome: texto, porHora: real, horas: inteiro) {
+        super.construtor(nome, porHora);
+        isto.horas = horas;
+    }
+    @sobrescreve
+    salario(): real {
+        var extras = maximo(0, isto.horas - 160);
+        retorna isto.salarioBase * (isto.horas + extras * 0.5);
+    }
+}
+
+classe Vendedor herda Funcionario {
+    vendas: real[];
+    construtor(nome: texto, fixoMes: real, vendas: real[]) {
+        super.construtor(nome, fixoMes);
+        isto.vendas = vendas;
+    }
+    @sobrescreve
+    salario(): real {
+        var comissao = 0.0;
+        para cada v em isto.vendas { comissao += v * 0.05; }
+        retorna isto.salarioBase + comissao;
+    }
+}
+
+classe Gerente herda Funcionario {
+    equipe: Funcionario[] = [];
+    construtor(nome: texto, fixoMes: real) {
+        super.construtor(nome, fixoMes);
+    }
+    @sobrescreve
+    salario(): real {
+        retorna isto.salarioBase + 200 * tamanho(isto.equipe);
+    }
+}
+
+var ze = novo Horista("Ze", 15, 170);
+var lu = novo Vendedor("Lu", 1500, [8000.0, 12000.0]);
+var rita = novo Gerente("Rita", 5000);
+rita.equipe.adicionar(ze);
+rita.equipe.adicionar(lu);
+
+var folha: Funcionario[] = [ze, lu, rita];
+var totalFolha = 0.0;
+para cada f em folha {
+    var liquido = f.salario() - f.desconto();
+    totalFolha += liquido;
+    escreva("{:<6}{:>10.2}{:>10.2}".formatar(f.nome, f.salario(), liquido));
+}
+escreva("total da folha:", formatar(totalFolha, casas: 2));

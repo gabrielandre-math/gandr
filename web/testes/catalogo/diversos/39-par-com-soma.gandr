@@ -1,0 +1,20 @@
+var precos = [2, 5, 8, 11, 14, 17, 24];
+var vale = 25;
+var i = 0;
+var j = tamanho(precos) - 1;
+var achou = falso;
+enquanto i < j e nao achou {
+    var soma = precos[i] + precos[j];
+    se soma == vale {
+        achou = verdadeiro;
+    } senao se soma < vale {
+        i += 1;
+    } senao {
+        j -= 1;
+    }
+}
+se achou {
+    escreva(precos[i], "+", precos[j], "=", vale);
+} senao {
+    escreva("nenhum par soma", vale);
+}

@@ -1,0 +1,27 @@
+#nivel estruturas
+importar { Grafo, Pilha } de estruturas;
+
+var trilha = novo Grafo<texto>();
+trilha.adicionarAresta("portaria", "lago");
+trilha.adicionarAresta("portaria", "mirante");
+trilha.adicionarAresta("lago", "gruta");
+trilha.adicionarAresta("gruta", "cachoeira");
+trilha.adicionarAresta("mirante", "cachoeira");
+trilha.adicionarAresta("cachoeira", "pico");
+
+var p = novo Pilha<texto>();
+var passei: texto[] = [];
+p.empilhar("portaria");
+enquanto nao p.vazio() {
+    var aqui = p.desempilhar();
+    se passei.inclui(aqui) {
+        continua;
+    }
+    passei.adicionar(aqui);
+    para cada lugar em trilha.vizinhos(aqui) {
+        se nao passei.inclui(lugar) {
+            p.empilhar(lugar);
+        }
+    }
+}
+escreva("passeio:", passei);

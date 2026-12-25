@@ -1,0 +1,87 @@
+interface Tributavel {
+    imposto(): real;
+}
+
+classe Conta {
+    dono: texto;
+    protegido saldo: real = 0;
+
+    construtor(dono: texto) {
+        isto.dono = dono;
+    }
+
+    depositar(valor: real) {
+        se valor <= 0 {
+            escreva("deposito invalido");
+            retorna;
+        }
+        isto.saldo += valor;
+    }
+
+    sacar(valor: real): logico {
+        se valor > isto.saldo {
+            escreva(isto.dono, "nao tem saldo para sacar", valor);
+            retorna falso;
+        }
+        isto.saldo -= valor;
+        retorna verdadeiro;
+    }
+
+    verSaldo(): real {
+        retorna isto.saldo;
+    }
+}
+
+classe ContaCorrente herda Conta implementa Tributavel {
+    limite: real;
+
+    construtor(dono: texto, limite: real) {
+        super.construtor(dono);
+        isto.limite = limite;
+    }
+
+    // conta corrente pode ficar negativa ate o limite
+    @sobrescreve
+    sacar(valor: real): logico {
+        se valor > isto.saldo + isto.limite {
+            escreva(isto.dono, "passou do limite");
+            retorna falso;
+        }
+        isto.saldo -= valor;
+        retorna verdadeiro;
+    }
+
+    imposto(): real {
+        se isto.saldo <= 0 { retorna 0; }
+        retorna isto.saldo * 0.1;
+    }
+}
+
+classe Poupanca herda Conta {
+    construtor(dono: texto) {
+        super.construtor(dono);
+    }
+
+    render(taxa: real) {
+        isto.depositar(isto.saldo * taxa / 100);
+    }
+}
+
+var cc = novo ContaCorrente("Marina", 100);
+var pp = novo Poupanca("Joao");
+var contas: Conta[] = [cc, pp];
+
+para cada c em contas {
+    c.depositar(200);
+    c.sacar(250);
+}
+cc.sacar(80);
+cc.depositar(150);
+pp.render(5);
+pp.depositar(-3);
+
+para cada c em contas {
+    escreva(c.dono, "->", c.verSaldo());
+}
+var devedor: Tributavel = cc;
+escreva("imposto:", devedor.imposto());

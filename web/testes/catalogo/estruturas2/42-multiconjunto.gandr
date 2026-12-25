@@ -1,0 +1,35 @@
+classe Sacola {
+    qtd: dicionario<texto, inteiro> = {};
+    total: inteiro = 0;
+
+    por(x: texto) {
+        isto.qtd[x] = isto.qtd.obter(x, 0) + 1;
+        isto.total++;
+    }
+
+    tirar(x: texto): logico {
+        se nao isto.qtd.contem(x) { retorna falso; }
+        isto.qtd[x] -= 1;
+        isto.total--;
+        se isto.qtd[x] == 0 { isto.qtd.remover(x); }
+        retorna verdadeiro;
+    }
+}
+
+funcao emComum(a: Sacola, b: Sacola): Sacola {
+    var r = novo Sacola();
+    para cada (x, q) em a.qtd {
+        para i em 0..minimo(q, b.qtd.obter(x, 0)) { r.por(x); }
+    }
+    retorna r;
+}
+
+var feira1 = novo Sacola();
+var feira2 = novo Sacola();
+para cada f em ["uva", "pera", "uva", "caju", "uva"] { feira1.por(f); }
+para cada f em ["uva", "caju", "caju", "uva"] { feira2.por(f); }
+escreva(feira1.qtd, feira2.qtd);
+escreva("em comum:", emComum(feira1, feira2).qtd);
+escreva("tirou pera?", feira1.tirar("pera"), "de novo?", feira1.tirar("pera"));
+feira1.tirar("uva");
+escreva(feira1.qtd, "total", feira1.total);

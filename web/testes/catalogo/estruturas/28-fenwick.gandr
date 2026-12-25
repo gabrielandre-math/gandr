@@ -1,0 +1,37 @@
+// arvore de Fenwick (BIT): soma de prefixo
+funcao ultimoBit(i: inteiro): inteiro {
+    var p = 1;
+    enquanto i % (p * 2) == 0 {
+        p *= 2;
+    }
+    retorna p;
+}
+
+var gols = [3, 1, 4, 1, 5, 2, 6, 2];
+var bit = vetor(tamanho(gols) + 1, 0);
+
+funcao somaEm(pos: inteiro, delta: inteiro) {
+    var i = pos;
+    enquanto i < tamanho(bit) {
+        bit[i] += delta;
+        i += ultimoBit(i);
+    }
+}
+
+funcao ate_o(pos: inteiro): inteiro {
+    var total, i = 0, pos;
+    enquanto i > 0 {
+        total += bit[i];
+        i -= ultimoBit(i);
+    }
+    retorna total;
+}
+
+para i em 0..tamanho(gols) {
+    somaEm(i + 1, gols[i]);
+}
+escreva("bit:", bit);
+escreva("gols ate o jogo 7:", ate_o(7));
+escreva("gols do jogo 3 ao 6:", ate_o(6) - ate_o(2));
+somaEm(3, 2);
+escreva("corrigido o jogo 3:", ate_o(6) - ate_o(2));

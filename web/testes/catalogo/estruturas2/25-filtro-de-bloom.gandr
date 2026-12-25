@@ -1,0 +1,34 @@
+// pode dizer "talvez" por engano, mas nunca erra um "nao"
+var bits = vetor(16, falso);
+
+funcao marcas(palavra: texto): inteiro[] {
+    var h1 = 0;
+    var h2 = 1;
+    para cada c em palavra {
+        h1 = (h1 * 3 + c.codigo()) % 16;
+        h2 = (h2 * 7 + c.codigo()) % 16;
+    }
+    retorna [h1, h2];
+}
+
+funcao guardar(palavra: texto) {
+    para cada m em marcas(palavra) { bits[m] = verdadeiro; }
+}
+
+funcao talvezTenha(palavra: texto): logico {
+    para cada m em marcas(palavra) {
+        se nao bits[m] { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+para cada site em ["loja", "banco", "blog"] {
+    guardar(site);
+    escreva(site, "marca", marcas(site));
+}
+var desenho = "";
+para cada b em bits { desenho += se b { "1" } senao { "0" }; }
+escreva(desenho);
+para cada s em ["banco", "jogo", "radio", "mapa"] {
+    escreva(s, "->", se talvezTenha(s) { "talvez" } senao { "com certeza nao" });
+}

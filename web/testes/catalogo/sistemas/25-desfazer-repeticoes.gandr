@@ -1,0 +1,15 @@
+var pacote = "3a1b12c2d";
+var solto = "";
+var vezes = 0;
+para cada c em pacote {
+    se c >= `0` e c <= `9` {
+        vezes = vezes * 10 + inteiro(c);
+    } senao {
+        para k em 0..vezes {
+            solto += texto(c);
+        }
+        escreva(vezes, "x", c, "->", solto);
+        vezes = 0;
+    }
+}
+escreva("tamanho", tamanho(solto));

@@ -1,0 +1,42 @@
+classe Aresta {
+    de: inteiro;
+    para_: inteiro;
+    peso: inteiro;
+
+    construtor(de: inteiro, para_: inteiro, peso: inteiro) {
+        isto.de = de;
+        isto.para_ = para_;
+        isto.peso = peso;
+    }
+}
+
+const INFINITO = 1000;
+var arestas = [
+    novo Aresta(3, 4, 2),
+    novo Aresta(1, 3, 2),
+    novo Aresta(2, 1, -3),
+    novo Aresta(0, 1, 4),
+    novo Aresta(0, 2, 5),
+    novo Aresta(2, 4, 7)
+];
+var saldo = vetor(5, INFINITO);
+saldo[0] = 0;
+
+var volta = 0;
+var mudou = verdadeiro;
+enquanto mudou e volta < 5 {
+    mudou = falso;
+    volta += 1;
+    para cada a em arestas {
+        se saldo[a.de] != INFINITO e saldo[a.de] + a.peso < saldo[a.para_] {
+            saldo[a.para_] = saldo[a.de] + a.peso;
+            mudou = verdadeiro;
+        }
+    }
+    escreva("volta", volta, saldo);
+}
+se mudou {
+    escreva("ciclo negativo");
+} senao {
+    escreva("distancias finais:", saldo);
+}

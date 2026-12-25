@@ -1,0 +1,34 @@
+classe Processo {
+    nome: texto;
+    falta: inteiro;
+    terminou: inteiro = 0;
+    construtor(nome: texto, falta: inteiro) {
+        isto.nome = nome;
+        isto.falta = falta;
+    }
+}
+
+const QUANTUM = 2;
+var prontos = [novo Processo("editor", 3), novo Processo("musica", 5), novo Processo("antivirus", 2), novo Processo("jogo", 4)];
+var relogio = 0;
+var linhaDoTempo = "";
+var acabados: Processo[] = [];
+
+enquanto tamanho(prontos) > 0 {
+    var p = prontos.removerPrimeiro();
+    var usa = minimo(QUANTUM, p.falta);
+    p.falta -= usa;
+    relogio += usa;
+    linhaDoTempo += texto(p.nome[0]).repetir(usa);
+    se p.falta > 0 {
+        prontos.adicionar(p);
+    } senao {
+        p.terminou = relogio;
+        acabados.adicionar(p);
+        escreva(p.nome, "terminou em", relogio);
+    }
+}
+escreva(linhaDoTempo);
+var soma = 0;
+para cada p em acabados { soma += p.terminou; }
+escreva("media de termino:", soma / 4.0);

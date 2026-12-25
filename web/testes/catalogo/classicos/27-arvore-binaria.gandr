@@ -1,0 +1,64 @@
+classe Folha {
+    chave: inteiro;
+    menorLado: Folha?;
+    maiorLado: Folha?;
+
+    construtor(chave: inteiro) {
+        isto.chave = chave;
+        isto.menorLado = nulo;
+        isto.maiorLado = nulo;
+    }
+
+    inserir(nova: inteiro) {
+        se nova < isto.chave {
+            se isto.menorLado == nulo {
+                isto.menorLado = novo Folha(nova);
+            } senao {
+                isto.menorLado!.inserir(nova);
+            }
+        } senao {
+            se isto.maiorLado == nulo {
+                isto.maiorLado = novo Folha(nova);
+            } senao {
+                isto.maiorLado!.inserir(nova);
+            }
+        }
+    }
+}
+
+funcao preOrdem(f: Folha?) {
+    se f == nulo { retorna; }
+    escreva(f!.chave, fim: " ");
+    preOrdem(f!.menorLado);
+    preOrdem(f!.maiorLado);
+}
+
+funcao emOrdem(f: Folha?) {
+    se f == nulo { retorna; }
+    emOrdem(f!.menorLado);
+    escreva(f!.chave, fim: " ");
+    emOrdem(f!.maiorLado);
+}
+
+funcao posOrdem(f: Folha?) {
+    se f == nulo { retorna; }
+    posOrdem(f!.menorLado);
+    posOrdem(f!.maiorLado);
+    escreva(f!.chave, fim: " ");
+}
+
+var raizArvore = novo Folha(40);
+var entrada = [20, 60, 10, 30, 50, 70];
+para cada valor em entrada {
+    raizArvore.inserir(valor);
+}
+
+escreva("pre: ", fim: "");
+preOrdem(raizArvore);
+escreva();
+escreva("em: ", fim: "");
+emOrdem(raizArvore);
+escreva();
+escreva("pos: ", fim: "");
+posOrdem(raizArvore);
+escreva();

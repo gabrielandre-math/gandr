@@ -1,0 +1,27 @@
+funcao ehPalindromo(p: texto): logico {
+    var esq = 0;
+    var dir = tamanho(p) - 1;
+    var igual = verdadeiro;
+    enquanto esq < dir e igual {
+        se p[esq] == ` ` {
+            esq += 1;
+        } senao se p[dir] == ` ` {
+            dir -= 1;
+        } senao se p[esq] != p[dir] {
+            igual = falso;
+        } senao {
+            esq += 1;
+            dir -= 1;
+        }
+    }
+    retorna igual;
+}
+
+var testes = ["arara", "a base do teto desaba", "caderno"];
+para cada t em testes {
+    se ehPalindromo(t) {
+        escreva(t, "-> sim");
+    } senao {
+        escreva(t, "-> nao");
+    }
+}

@@ -1,0 +1,18 @@
+// jogo de cartas: +1 anda, "pula" salta um, "inverte" muda o sentido
+var jogadores = ["Rui", "Lara", "Davi", "Mel", "Teo"];
+var cartas = ["7", "inverte", "4", "pula", "2", "inverte", "9", "pula", "1"];
+var vez = 0;
+var sentido = 1;
+var total = tamanho(jogadores);
+
+para cada carta em cartas {
+    escreva(jogadores[vez], "jogou", carta);
+    var andar = 1;
+    se carta == "inverte" {
+        sentido = -sentido;
+    } senao se carta == "pula" {
+        andar = 2;
+    }
+    vez = (vez + sentido * andar + total) % total;
+}
+escreva("agora e a vez de", jogadores[vez]);

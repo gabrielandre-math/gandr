@@ -1,0 +1,117 @@
+// insercao na arvore rubro-negra
+classe NoRN {
+    chave: inteiro;
+    rubro: logico = verdadeiro;
+    pai: NoRN? = nulo;
+    esq: NoRN? = nulo;
+    dir: NoRN? = nulo;
+
+    construtor(chave: inteiro) {
+        isto.chave = chave;
+    }
+}
+
+classe RubroNegra {
+    raiz: NoRN? = nulo;
+
+    privado trocaFilho(velho: NoRN, atual: NoRN) {
+        var p = velho.pai;
+        atual.pai = p;
+        se p == nulo {
+            isto.raiz = atual;
+        } senao se p!.esq == velho {
+            p!.esq = atual;
+        } senao {
+            p!.dir = atual;
+        }
+        velho.pai = atual;
+    }
+
+    privado rodaEsq(x: NoRN) {
+        var y = x.dir!;
+        x.dir = y.esq;
+        se y.esq != nulo { y.esq!.pai = x; }
+        isto.trocaFilho(x, y);
+        y.esq = x;
+        escreva("  roda", x.chave, "a esquerda");
+    }
+
+    privado rodaDir(x: NoRN) {
+        var y = x.esq!;
+        x.esq = y.dir;
+        se y.dir != nulo { y.dir!.pai = x; }
+        isto.trocaFilho(x, y);
+        y.dir = x;
+        escreva("  roda", x.chave, "a direita");
+    }
+
+    inserir(k: inteiro) {
+        escreva("insere", k);
+        var z = novo NoRN(k);
+        var y: NoRN? = nulo;
+        var x = isto.raiz;
+        enquanto x != nulo {
+            y = x;
+            x = se k < x!.chave { x!.esq } senao { x!.dir };
+        }
+        z.pai = y;
+        se y == nulo {
+            isto.raiz = z;
+        } senao se k < y!.chave {
+            y!.esq = z;
+        } senao {
+            y!.dir = z;
+        }
+        isto.consertar(z);
+    }
+
+    privado consertar(novoNo: NoRN) {
+        var z = novoNo;
+        enquanto z.pai != nulo e z.pai!.rubro {
+            var pai = z.pai!;
+            var avo = pai.pai!;
+            var paiNaEsquerda = avo.esq == pai;
+            var tio = se paiNaEsquerda { avo.dir } senao { avo.esq };
+            se tio != nulo e tio!.rubro {
+                escreva("  tio rubro, troca as cores");
+                pai.rubro = falso;
+                tio!.rubro = falso;
+                avo.rubro = verdadeiro;
+                z = avo;
+            } senao se paiNaEsquerda {
+                se z == pai.dir {
+                    isto.rodaEsq(pai);
+                    pai = z;
+                }
+                pai.rubro = falso;
+                avo.rubro = verdadeiro;
+                isto.rodaDir(avo);
+                z = pai;
+            } senao {
+                se z == pai.esq {
+                    isto.rodaDir(pai);
+                    pai = z;
+                }
+                pai.rubro = falso;
+                avo.rubro = verdadeiro;
+                isto.rodaEsq(avo);
+                z = pai;
+            }
+        }
+        isto.raiz!.rubro = falso;
+    }
+}
+
+funcao mostra(n: NoRN?, nivel: inteiro) {
+    se n != nulo {
+        mostra(n!.dir, nivel + 1);
+        escreva("    ".repetir(nivel) + texto(n!.chave) + (se n!.rubro { "r" } senao { "n" }));
+        mostra(n!.esq, nivel + 1);
+    }
+}
+
+var t = novo RubroNegra();
+para cada k em [10, 20, 30, 15, 12, 40, 50] {
+    t.inserir(k);
+}
+mostra(t.raiz, 0);

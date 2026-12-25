@@ -1,0 +1,31 @@
+// cada casa da roda guarda os alarmes daquele segundo
+var casas = 6;
+var roda: texto[][] = [[] para cada i em 0..casas];
+var voltasQueFaltam: dicionario<texto, inteiro> = {};
+
+funcao agendar(nome: texto, espera: inteiro, agora: inteiro) {
+    roda[(agora + espera) % casas].adicionar(nome);
+    voltasQueFaltam[nome] = (espera - 1) / casas;
+}
+
+agendar("cafe", 2, 0);
+agendar("bolo", 9, 0);
+agendar("ovo", 4, 0);
+agendar("arroz", 6, 0);
+
+para seg de 1 ate 10 {
+    var mao = seg % casas;
+    var ficam: texto[] = [];
+    para cada nome em roda[mao] {
+        se voltasQueFaltam[nome] == 0 {
+            escreva("segundo", seg, "toca", nome);
+        } senao {
+            voltasQueFaltam[nome] -= 1;
+            ficam.adicionar(nome);
+        }
+    }
+    roda[mao] = ficam;
+    se seg == 3 {
+        agendar("cha", 5, seg);
+    }
+}

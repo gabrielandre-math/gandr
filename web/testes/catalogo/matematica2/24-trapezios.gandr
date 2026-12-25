@@ -1,0 +1,18 @@
+funcao altura(x: real): real {
+    retorna x * x + 1;
+}
+
+funcao area(a: real, b: real, fatias: inteiro): real {
+    var h = (b - a) / fatias;
+    var s = (altura(a) + altura(b)) / 2;
+    para i de 1 ate fatias - 1 {
+        s += altura(a + i * h);
+    }
+    retorna s * h;
+}
+
+// valor certo: 12
+para cada f em [1, 2, 4, 8, 16] {
+    var r = area(0, 3, f);
+    escreva(f, "fatias:", formatar(r, casas: 4), "erro", formatar(r - 12, casas: 4));
+}

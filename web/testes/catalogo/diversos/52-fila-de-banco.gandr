@@ -1,0 +1,32 @@
+// um caixa so; o relogio anda de minuto em minuto
+var nomes = ["Ana", "Beto", "Caio", "Duda", "Edu"];
+var chegada = [0, 1, 2, 7, 8];
+var demora = [3, 2, 1, 2, 1];
+
+var espera: inteiro[] = [];
+var relogio = 0;
+var proxChegar = 0;
+var atendendo = -1;
+var livreEm = 0;
+var atendidos = 0;
+var somaEspera = 0;
+
+enquanto atendidos < tamanho(nomes) {
+    enquanto proxChegar < tamanho(nomes) e chegada[proxChegar] == relogio {
+        espera.adicionar(proxChegar);
+        proxChegar += 1;
+    }
+    se atendendo != -1 e relogio == livreEm {
+        escreva(relogio, "min:", nomes[atendendo], "saiu");
+        atendendo = -1;
+        atendidos += 1;
+    }
+    se atendendo == -1 e tamanho(espera) > 0 {
+        atendendo = espera.remover(0);
+        livreEm = relogio + demora[atendendo];
+        somaEspera += relogio - chegada[atendendo];
+        escreva(relogio, "min:", nomes[atendendo], "no caixa, fila com", tamanho(espera));
+    }
+    relogio += 1;
+}
+escreva("espera media:", real(somaEspera) / tamanho(nomes));

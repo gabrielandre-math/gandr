@@ -1,0 +1,50 @@
+// aproveita os pedacos que ja vieram em ordem
+var fila = [3, 7, 9, 2, 5, 8, 1, 4, 6];
+
+funcao pedacos(v: inteiro[]): inteiro[][] {
+    var ps: inteiro[][] = [[v[0]]];
+    para i em 1..tamanho(v) {
+        se v[i] < v[i - 1] { ps.adicionar([]); }
+        ps[tamanho(ps) - 1].adicionar(v[i]);
+    }
+    retorna ps;
+}
+
+funcao junta(a: inteiro[], b: inteiro[]): inteiro[] {
+    var r: inteiro[] = [];
+    var i = 0;
+    var j = 0;
+    enquanto i < tamanho(a) e j < tamanho(b) {
+        se a[i] <= b[j] {
+            r.adicionar(a[i]);
+            i++;
+        } senao {
+            r.adicionar(b[j]);
+            j++;
+        }
+    }
+    enquanto i < tamanho(a) {
+        r.adicionar(a[i]);
+        i++;
+    }
+    enquanto j < tamanho(b) {
+        r.adicionar(b[j]);
+        j++;
+    }
+    retorna r;
+}
+
+var ps = pedacos(fila);
+enquanto tamanho(ps) > 1 {
+    escreva(ps);
+    var novos: inteiro[][] = [];
+    para i em 0..tamanho(ps) passo 2 {
+        se i + 1 < tamanho(ps) {
+            novos.adicionar(junta(ps[i], ps[i + 1]));
+        } senao {
+            novos.adicionar(ps[i]);
+        }
+    }
+    ps = novos;
+}
+escreva(ps[0]);

@@ -334,7 +334,7 @@ function Mudou({ f, pergunta }: { f: Fatos; pergunta: boolean }) {
   return (
     <table className="explicar-mudou">
       <caption>O que mudou</caption>
-      <thead className="so-para-leitor"><tr><th>Nome</th><th>Antes</th><th>Depois</th></tr></thead>
+      <thead><tr><th><span className="so-para-leitor">Nome</span></th><th>Antes</th><th>Depois</th></tr></thead>
       <tbody>
         {f.mudou.slice(0, 6).map((m) => (
           <tr key={m.nome}>

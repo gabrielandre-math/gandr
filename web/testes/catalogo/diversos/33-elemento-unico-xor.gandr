@@ -1,0 +1,6 @@
+var meias = [4, 9, 7, 4, 2, 9, 7];
+var x = 0;
+para i em 0..tamanho(meias) {
+    x = x ^ meias[i];
+}
+escreva("a meia sem par e a", x);

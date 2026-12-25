@@ -1,0 +1,58 @@
+classe Vagao {
+    carga: inteiro;
+    antes: Vagao;
+    depois: Vagao;
+
+    construtor(carga: inteiro) {
+        isto.carga = carga;
+        isto.antes = isto;
+        isto.depois = isto;
+    }
+
+    // encaixa outro logo depois deste
+    engatar(outro: Vagao) {
+        outro.depois = isto.depois;
+        outro.antes = isto;
+        isto.depois.antes = outro;
+        isto.depois = outro;
+    }
+
+    soltar(): Vagao {
+        isto.antes.depois = isto.depois;
+        isto.depois.antes = isto.antes;
+        retorna isto.depois;
+    }
+}
+
+funcao horario(v: Vagao): inteiro[] {
+    var r = [v.carga];
+    var a = v.depois;
+    enquanto a != v {
+        r.adicionar(a.carga);
+        a = a.depois;
+    }
+    retorna r;
+}
+
+funcao antiHorario(v: Vagao): inteiro[] {
+    var r = [v.carga];
+    var a = v.antes;
+    enquanto a != v {
+        r.adicionar(a.carga);
+        a = a.antes;
+    }
+    retorna r;
+}
+
+var trem = novo Vagao(10);
+trem.engatar(novo Vagao(40));
+trem.engatar(novo Vagao(30));
+trem.engatar(novo Vagao(20));
+trem.antes.engatar(novo Vagao(50));
+escreva("horario:", horario(trem));
+escreva("anti:", antiHorario(trem));
+var tirado = trem.depois.depois;
+tirado.soltar();
+escreva("sem", tirado.carga, horario(trem));
+trem = trem.soltar();
+escreva("sem o primeiro", horario(trem), antiHorario(trem));

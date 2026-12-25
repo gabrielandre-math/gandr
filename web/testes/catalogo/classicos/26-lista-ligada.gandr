@@ -1,0 +1,67 @@
+classe Aluno {
+    nome: texto;
+    prox: Aluno? = nulo;
+
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+}
+
+classe Chamada {
+    primeiro: Aluno? = nulo;
+
+    // coloca em ordem alfabetica
+    inserir(nome: texto) {
+        var novoAluno = novo Aluno(nome);
+        var ant: Aluno? = nulo;
+        var p = isto.primeiro;
+        enquanto p != nulo e p!.nome < nome {
+            ant = p;
+            p = p!.prox;
+        }
+        novoAluno.prox = p;
+        se ant == nulo {
+            isto.primeiro = novoAluno;
+        } senao {
+            ant!.prox = novoAluno;
+        }
+    }
+
+    remover(nome: texto): logico {
+        var ant: Aluno? = nulo;
+        var p = isto.primeiro;
+        enquanto p != nulo {
+            se p!.nome == nome {
+                se ant == nulo {
+                    isto.primeiro = p!.prox;
+                } senao {
+                    ant!.prox = p!.prox;
+                }
+                retorna verdadeiro;
+            }
+            ant = p;
+            p = p!.prox;
+        }
+        retorna falso;
+    }
+
+    mostrar() {
+        var p = isto.primeiro;
+        enquanto p != nulo {
+            escreva(p!.nome, fim: " -> ");
+            p = p!.prox;
+        }
+        escreva("fim");
+    }
+}
+
+var chamada = novo Chamada();
+chamada.inserir("Davi");
+chamada.inserir("Bruna");
+chamada.inserir("Lucas");
+chamada.inserir("Carla");
+chamada.mostrar();
+escreva("tirou Carla?", chamada.remover("Carla"));
+escreva("tirou Pedro?", chamada.remover("Pedro"));
+escreva("tirou Bruna?", chamada.remover("Bruna"));
+chamada.mostrar();

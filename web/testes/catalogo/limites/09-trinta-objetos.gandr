@@ -1,0 +1,37 @@
+// 30 produtos guardados numa lista
+classe Produto {
+    codigo: inteiro;
+    nome: texto;
+    preco: real;
+    estoque: inteiro;
+
+    construtor(codigo: inteiro, nome: texto, preco: real, estoque: inteiro) {
+        isto.codigo = codigo;
+        isto.nome = nome;
+        isto.preco = preco;
+        isto.estoque = estoque;
+    }
+
+    valorEmEstoque(): real {
+        retorna isto.preco * isto.estoque;
+    }
+}
+
+var tipos = ["caneta", "caderno", "borracha", "regua", "mochila"];
+var produtos: Produto[] = [];
+para i de 1 ate 30 {
+    var nome = tipos[i % 5] + " " + texto(i);
+    produtos.adicionar(novo Produto(i, nome, i * 1.5, (i * 7) % 13));
+}
+
+var total = 0.0;
+var semEstoque = 0;
+para cada p em produtos {
+    total += p.valorEmEstoque();
+    se p.estoque == 0 {
+        semEstoque += 1;
+        escreva("acabou:", p.nome);
+    }
+}
+escreva("produtos:", tamanho(produtos), "sem estoque:", semEstoque);
+escreva("valor total:", formatar(total, casas: 2));

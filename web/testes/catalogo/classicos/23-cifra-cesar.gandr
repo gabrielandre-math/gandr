@@ -1,0 +1,19 @@
+funcao cifrar(mensagem: texto, chave: inteiro): texto {
+    var saida = "";
+    para i em 0..tamanho(mensagem) {
+        var letra = mensagem[i];
+        se letra >= `a` e letra <= `z` {
+            var num = letra.codigo() - 97;
+            num = (num + chave + 26) % 26;
+            saida += texto(caractere(num + 97));
+        } senao {
+            saida += texto(letra);
+        }
+    }
+    retorna saida;
+}
+
+var original = "prova de xadrez";
+var secreta = cifrar(original, 3);
+escreva("cifrada:", secreta);
+escreva("decifrada:", cifrar(secreta, -3));

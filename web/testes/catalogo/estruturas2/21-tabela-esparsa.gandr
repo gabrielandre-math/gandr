@@ -1,0 +1,25 @@
+// menor valor de qualquer trecho com duas olhadas
+var v = [7, 2, 9, 4, 6, 1, 8, 3];
+var n = tamanho(v);
+var tab = [v.copiar()];
+var salto = 1;
+enquanto 2 * salto <= n {
+    var acima = tab[tamanho(tab) - 1];
+    var linha: inteiro[] = [];
+    para i em 0..(n - 2 * salto + 1) {
+        linha.adicionar(minimo(acima[i], acima[i + salto]));
+    }
+    tab.adicionar(linha);
+    salto *= 2;
+}
+para cada linha em tab { escreva(linha); }
+
+funcao menorEntre(a: inteiro, b: inteiro): inteiro {
+    var nivel = 0;
+    enquanto (2 << nivel) <= b - a + 1 { nivel++; }
+    retorna minimo(tab[nivel][a], tab[nivel][b - (1 << nivel) + 1]);
+}
+
+escreva("1 a 4:", menorEntre(1, 4));
+escreva("2 a 4:", menorEntre(2, 4));
+escreva("0 a 7:", menorEntre(0, 7));

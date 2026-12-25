@@ -1,0 +1,40 @@
+var amigos = {
+    "Ana": ["Bia", "Caio"],
+    "Bia": ["Ana", "Davi"],
+    "Caio": ["Ana", "Eva"],
+    "Davi": ["Bia", "Fred"],
+    "Eva": ["Caio", "Gabi"],
+    "Fred": ["Davi", "Gabi"],
+    "Gabi": ["Eva", "Fred"]
+};
+
+funcao distancia(origem: texto, destino: texto): inteiro {
+    var daqui = {origem: 0};
+    var dela = {destino: 0};
+    var frente1 = [origem];
+    var frente2 = [destino];
+    enquanto nao frente1.vazio() e nao frente2.vazio() {
+        se tamanho(frente1) > tamanho(frente2) {
+            frente1, frente2 = frente2, frente1;
+            daqui, dela = dela, daqui;
+        }
+        var nova: texto[] = [];
+        para cada p em frente1 {
+            para cada outro em amigos[p] {
+                se dela.contem(outro) {
+                    escreva("encontro em", outro);
+                    retorna daqui[p] + 1 + dela[outro];
+                }
+                se nao daqui.contem(outro) {
+                    daqui[outro] = daqui[p] + 1;
+                    nova.adicionar(outro);
+                }
+            }
+        }
+        frente1 = nova;
+    }
+    retorna -1;
+}
+
+escreva("Ana ate Gabi:", distancia("Ana", "Gabi"));
+escreva("Bia ate Eva:", distancia("Bia", "Eva"));

@@ -1,0 +1,19 @@
+// um texto bem comprido guardado numa variavel so
+var historia = "era uma vez um gato que morava no telhado da escola e gostava de ouvir as aulas de algoritmos pela janela aberta. era uma vez um gato que morava no telhado da escola e gostava de ouvir as aulas de algoritmos pela janela aberta. era uma vez um gato que morava no telhado da escola e gostava de ouvir as aulas de algoritmos pela janela aberta. era uma vez um gato que morava no telhado da escola e gostava de ouvir as aulas de algoritmos pela janela aberta. era uma vez um gato que morava no telhado da escola e gostava de ouvir as aulas de algoritmos pela janela aberta. era uma vez um gato que morava no telhado da escola e gostava de ouvir as aulas de algoritmos pela janela aberta.";
+var palavras = historia.dividir(" ");
+var gatos = 0;
+var maior = "";
+para cada palavra em palavras {
+    se palavra == "gato" {
+        gatos += 1;
+    }
+    se tamanho(palavra) > tamanho(maior) {
+        maior = palavra;
+    }
+}
+escreva("letras:", tamanho(historia));
+escreva("palavras:", tamanho(palavras));
+escreva("a palavra gato aparece", gatos, "vezes");
+escreva("maior palavra:", maior);
+historia = historia + " " + historia.maiusculo();
+escreva("depois de dobrar:", tamanho(historia));

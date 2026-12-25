@@ -1,0 +1,19 @@
+// desce o morro f(x, y) = (x-3)^2 + 2(y+1)^2
+var x = 0.0;
+var y = 2.0;
+var ritmo = 0.2;
+var voltas = 0;
+enquanto verdadeiro {
+    var gx = 2 * (x - 3);
+    var gy = 4 * (y + 1);
+    se absoluto(gx) + absoluto(gy) < 0.05 {
+        sustar;
+    }
+    x -= ritmo * gx;
+    y -= ritmo * gy;
+    voltas += 1;
+    se voltas % 3 == 0 {
+        escreva("volta", voltas, "em", formatar(x, casas: 3), formatar(y, casas: 3));
+    }
+}
+escreva("fundo do vale perto de", arredondar(x, 1), arredondar(y, 1));

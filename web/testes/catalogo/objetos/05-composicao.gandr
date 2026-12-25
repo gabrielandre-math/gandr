@@ -1,0 +1,42 @@
+// o computador cria e controla as pecas dele
+classe Bateria {
+    carga: inteiro = 3;
+    gasta(): logico {
+        se isto.carga == 0 {
+            retorna falso;
+        }
+        isto.carga -= 1;
+        retorna verdadeiro;
+    }
+}
+
+classe Tela {
+    acesa: logico = falso;
+}
+
+classe Celular {
+    bateria: Bateria;
+    tela: Tela;
+    construtor() {
+        isto.bateria = novo Bateria();
+        isto.tela = novo Tela();
+    }
+    usar(app: texto) {
+        se isto.bateria.gasta() {
+            isto.tela.acesa = verdadeiro;
+            escreva("abriu", app, "carga", isto.bateria.carga);
+        } senao {
+            isto.tela.acesa = falso;
+            escreva("sem bateria para", app);
+        }
+    }
+}
+
+var meu = novo Celular();
+var dela = novo Celular();
+meu.usar("mapa");
+dela.usar("camera");
+para cada app em ["musica", "chat", "jogo"] {
+    meu.usar(app);
+}
+escreva("tela minha:", meu.tela.acesa, "tela dela:", dela.tela.acesa);

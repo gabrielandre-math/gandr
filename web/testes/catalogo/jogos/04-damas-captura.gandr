@@ -1,0 +1,43 @@
+// b captura p pulando por cima; se cair com outro na frente, continua
+var tab = [
+    [`.`, `.`, `.`, `.`, `.`, `.`],
+    [`.`, `p`, `.`, `.`, `p`, `.`],
+    [`.`, `.`, `.`, `.`, `.`, `.`],
+    [`.`, `.`, `p`, `.`, `.`, `.`],
+    [`.`, `b`, `.`, `.`, `.`, `b`],
+    [`.`, `.`, `.`, `.`, `.`, `.`]
+];
+
+funcao mostra() {
+    para cada l em tab {
+        escreva(l.juntar(" "));
+    }
+    escreva();
+}
+
+funcao dentro(l: inteiro, c: inteiro): logico {
+    retorna 0 <= l < 6 e 0 <= c < 6;
+}
+
+funcao captura(l: inteiro, c: inteiro): (inteiro, inteiro)? {
+    para cada (dl, dc) em [(-1, -1), (-1, 1), (1, -1), (1, 1)] {
+        var fl = l + 2 * dl;
+        var fc = c + 2 * dc;
+        se dentro(fl, fc) e tab[l + dl][c + dc] == `p` e tab[fl][fc] == `.` {
+            tab[l][c] = `.`;
+            tab[l + dl][c + dc] = `.`;
+            tab[fl][fc] = `b`;
+            retorna (fl, fc);
+        }
+    }
+    retorna nulo;
+}
+
+mostra();
+var onde = captura(4, 1);
+enquanto onde != nulo {
+    escreva("pulou para", onde);
+    mostra();
+    onde = captura(onde!.0, onde!.1);
+}
+escreva("sem mais capturas");

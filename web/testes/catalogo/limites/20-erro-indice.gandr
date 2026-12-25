@@ -1,0 +1,8 @@
+// erro de proposito: o laco passa uma posicao do fim do vetor
+var precos = [10.0, 25.5, 7.9, 3.0];
+var total = 0.0;
+para i de 0 ate tamanho(precos) {
+    total += precos[i];
+    escreva("ate a posicao", i, "deu", total);
+}
+escreva("total:", total);

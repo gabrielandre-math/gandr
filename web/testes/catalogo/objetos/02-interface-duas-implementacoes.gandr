@@ -1,0 +1,44 @@
+interface Pagamento {
+    pagar(valor: real): logico;
+}
+
+classe Cartao implementa Pagamento {
+    limite: real;
+    construtor(limite: real) { isto.limite = limite; }
+    pagar(valor: real): logico {
+        se valor > isto.limite {
+            retorna falso;
+        }
+        isto.limite -= valor;
+        retorna verdadeiro;
+    }
+}
+
+classe Dinheiro implementa Pagamento {
+    notas: inteiro[];
+    construtor(notas: inteiro[]) { isto.notas = notas; }
+    pagar(valor: real): logico {
+        se somar(isto.notas) < valor {
+            retorna falso;
+        }
+        var entregue = 0;
+        enquanto entregue < valor {
+            entregue += isto.notas.removerUltimo();
+        }
+        se entregue > valor {
+            escreva("  troco de", formatar(entregue - valor, casas: 2));
+        }
+        retorna verdadeiro;
+    }
+}
+
+funcao caixa(meio: Pagamento, valor: real) {
+    escreva(valor, se meio.pagar(valor) { "pago" } senao { "recusado" });
+}
+
+var cartao = novo Cartao(100);
+var bolso = novo Dinheiro([10, 20, 50]);
+caixa(cartao, 70.5);
+caixa(cartao, 40);
+caixa(bolso, 63);
+caixa(bolso, 30);

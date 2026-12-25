@@ -1,0 +1,51 @@
+// uma cresce da esquerda, a outra da direita
+var espaco = vetor(7, 0);
+var topoA = -1;
+var topoB = tamanho(espaco);
+
+funcao poeA(x: inteiro) {
+    se topoA + 1 == topoB {
+        escreva("sem espaco para", x);
+        retorna;
+    }
+    topoA++;
+    espaco[topoA] = x;
+}
+
+funcao poeB(x: inteiro) {
+    se topoB - 1 == topoA {
+        escreva("sem espaco para", x);
+        retorna;
+    }
+    topoB--;
+    espaco[topoB] = x;
+}
+
+funcao tiraA(): inteiro {
+    var x = espaco[topoA];
+    espaco[topoA] = 0;
+    topoA--;
+    retorna x;
+}
+
+funcao tiraB(): inteiro {
+    var x = espaco[topoB];
+    espaco[topoB] = 0;
+    topoB++;
+    retorna x;
+}
+
+poeA(1);
+poeB(91);
+poeA(2);
+poeB(92);
+poeA(3);
+poeA(4);
+poeB(93);
+escreva(espaco);
+poeA(5);
+escreva("tirou de A", tiraA());
+poeB(94);
+escreva(espaco);
+escreva("tirou de B", tiraB(), tiraB());
+escreva(espaco);

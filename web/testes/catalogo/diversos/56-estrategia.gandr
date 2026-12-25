@@ -1,0 +1,44 @@
+interface Ordem {
+    vemAntes(a: texto, b: texto): logico;
+}
+
+classe Alfabetica implementa Ordem {
+    vemAntes(a: texto, b: texto): logico {
+        retorna a < b;
+    }
+}
+
+classe PorTamanho implementa Ordem {
+    vemAntes(a: texto, b: texto): logico {
+        retorna tamanho(a) < tamanho(b);
+    }
+}
+
+classe Lista {
+    nomes: texto[];
+    criterio: Ordem;
+
+    construtor(nomes: texto[], criterio: Ordem) {
+        isto.nomes = nomes;
+        isto.criterio = criterio;
+    }
+
+    arrumar() {
+        para i em 1..tamanho(isto.nomes) {
+            var item = isto.nomes[i];
+            var j = i - 1;
+            enquanto j >= 0 e isto.criterio.vemAntes(item, isto.nomes[j]) {
+                isto.nomes[j + 1] = isto.nomes[j];
+                j -= 1;
+            }
+            isto.nomes[j + 1] = item;
+        }
+    }
+}
+
+var frutas = novo Lista(["jabuticaba", "uva", "caju", "ameixa"], novo Alfabetica());
+frutas.arrumar();
+escreva("alfabetica:", frutas.nomes);
+frutas.criterio = novo PorTamanho();
+frutas.arrumar();
+escreva("por tamanho:", frutas.nomes);

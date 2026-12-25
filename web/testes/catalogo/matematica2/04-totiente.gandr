@@ -1,0 +1,30 @@
+funcao phi(n: inteiro): inteiro {
+    var resposta = n;
+    var resto = n;
+    var f = 2;
+    enquanto f * f <= resto {
+        se resto % f == 0 {
+            enquanto resto % f == 0 {
+                resto = resto / f;
+            }
+            resposta -= resposta / f;
+        }
+        f += 1;
+    }
+    se resto > 1 {
+        resposta -= resposta / resto;
+    }
+    retorna resposta;
+}
+
+para cada n em [9, 12, 17, 36, 100] {
+    escreva("phi(${n}) =", phi(n));
+}
+// confere no braco com 12
+var conta = 0;
+para k de 1 ate 12 {
+    se (12).mdc(k) == 1 {
+        conta += 1;
+    }
+}
+escreva("contando:", conta);

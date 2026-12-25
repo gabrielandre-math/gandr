@@ -1,0 +1,61 @@
+// os ponteiros vazios da direita viram fio para o proximo em ordem
+classe NoFio {
+    k: inteiro;
+    esq: NoFio? = nulo;
+    dir: NoFio? = nulo;
+    fio: logico = falso;
+    construtor(k: inteiro) { isto.k = k; }
+}
+
+var topo: NoFio? = nulo;
+
+funcao inserir(k: inteiro) {
+    var nv = novo NoFio(k);
+    se topo == nulo {
+        topo = nv;
+        retorna;
+    }
+    var a = topo!;
+    enquanto verdadeiro {
+        se k < a.k {
+            se a.esq == nulo {
+                a.esq = nv;
+                nv.dir = a;
+                nv.fio = verdadeiro;
+                retorna;
+            }
+            a = a.esq!;
+        } senao {
+            se a.dir == nulo ou a.fio {
+                nv.dir = a.dir;
+                nv.fio = a.fio;
+                a.dir = nv;
+                a.fio = falso;
+                retorna;
+            }
+            a = a.dir!;
+        }
+    }
+}
+
+funcao maisAEsquerda(n: NoFio): NoFio {
+    var m = n;
+    enquanto m.esq != nulo { m = m.esq!; }
+    retorna m;
+}
+
+para cada k em [50, 30, 70, 20, 40, 60] { inserir(k); }
+
+// em ordem sem pilha e sem recursao
+var s = "";
+var atual: NoFio? = maisAEsquerda(topo!);
+enquanto atual != nulo {
+    var no = atual!;
+    s += texto(no.k) + (se no.fio { " ~ " } senao { " " });
+    se no.fio ou no.dir == nulo {
+        atual = no.dir;
+    } senao {
+        atual = maisAEsquerda(no.dir!);
+    }
+}
+escreva(s);

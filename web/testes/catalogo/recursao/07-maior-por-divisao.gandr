@@ -1,0 +1,17 @@
+funcao maiorDe(lista: inteiro[], esq: inteiro, dir: inteiro): inteiro {
+    se esq == dir {
+        retorna lista[esq];
+    }
+    var meio = (esq + dir) / 2;
+    var ladoEsq = maiorDe(lista, esq, meio);
+    var ladoDir = maiorDe(lista, meio + 1, dir);
+    se ladoEsq > ladoDir {
+        retorna ladoEsq;
+    } senao {
+        retorna ladoDir;
+    }
+}
+
+var temperaturas = [18, 27, 22, 35, 9, 31, 24, 30];
+var pico = maiorDe(temperaturas, 0, tamanho(temperaturas) - 1);
+escreva("maior temperatura:", pico);

@@ -1,0 +1,16 @@
+// roda a vez; carta de pular e de inverter mudam a ordem
+var roda = ["Ana", "Beto", "Cris", "Davi"];
+var vez = 0;
+var sentido = 1;
+var cartas = ["5", "pula", "7", "inverte", "2", "pula", "9"];
+para cada carta em cartas {
+    escreva(roda[vez], "joga", carta);
+    var anda = 1;
+    escolha carta {
+        caso "pula": anda = 2;
+        caso "inverte": sentido = -sentido;
+        padrao: anda = 1;
+    }
+    vez = (vez + sentido * anda + 2 * tamanho(roda)) % tamanho(roda);
+}
+escreva("agora e a vez de", roda[vez]);

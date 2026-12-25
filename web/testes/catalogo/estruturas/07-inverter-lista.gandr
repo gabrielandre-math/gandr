@@ -1,0 +1,44 @@
+classe Elo {
+    letra: caractere;
+    depois: Elo?;
+
+    construtor(letra: caractere, depois: Elo?) {
+        isto.letra = letra;
+        isto.depois = depois;
+    }
+}
+
+funcao montar(palavra: texto): Elo? {
+    var ponta: Elo? = nulo;
+    para i de tamanho(palavra) - 1 ate 0 passo -1 {
+        ponta = novo Elo(palavra[i], ponta);
+    }
+    retorna ponta;
+}
+
+funcao ler(ponta: Elo?): texto {
+    var junta = "";
+    var elo = ponta;
+    enquanto elo != nulo {
+        junta += texto(elo!.letra);
+        elo = elo!.depois;
+    }
+    retorna junta;
+}
+
+funcao virar(ponta: Elo?): Elo? {
+    var virada: Elo? = nulo;
+    var atual = ponta;
+    enquanto atual != nulo {
+        var guarda = atual!.depois;
+        atual!.depois = virada;
+        virada = atual;
+        atual = guarda;
+    }
+    retorna virada;
+}
+
+var corrente = montar("ROMAS");
+escreva("antes: ", ler(corrente));
+corrente = virar(corrente);
+escreva("depois:", ler(corrente));

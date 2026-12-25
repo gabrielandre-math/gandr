@@ -1,0 +1,47 @@
+// sai quem foi menos usado; no empate, o mais antigo
+classe Entrada {
+    valor: texto;
+    usos: inteiro = 1;
+    quando: inteiro;
+    construtor(valor: texto, quando: inteiro) {
+        isto.valor = valor;
+        isto.quando = quando;
+    }
+}
+
+var cache: dicionario<inteiro, Entrada> = {};
+var relogio = 0;
+
+funcao consultar(k: inteiro): texto {
+    relogio++;
+    se nao cache.contem(k) {
+        retorna "(nada)";
+    }
+    cache[k].usos += 1;
+    cache[k].quando = relogio;
+    retorna cache[k].valor;
+}
+
+funcao guardar(k: inteiro, v: texto) {
+    relogio++;
+    se tamanho(cache) == 3 e nao cache.contem(k) {
+        var pior = -1;
+        para cada (c, ent) em cache {
+            se pior == -1 ou ent.usos < cache[pior].usos ou (ent.usos == cache[pior].usos e ent.quando < cache[pior].quando) {
+                pior = c;
+            }
+        }
+        escreva("sai", cache[pior].valor, "com", cache[pior].usos, "uso(s)");
+        cache.remover(pior);
+    }
+    cache[k] = novo Entrada(v, relogio);
+}
+
+guardar(1, "gato");
+guardar(2, "cao");
+guardar(3, "ave");
+escreva(consultar(1), consultar(1), consultar(3));
+guardar(4, "peixe");
+escreva(consultar(2), consultar(4), consultar(4));
+guardar(5, "sapo");
+para cada (c, ent) em cache { escreva(c, ent.valor, ent.usos); }

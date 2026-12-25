@@ -1,0 +1,29 @@
+var idades = [19, 22, 19, 31, 20, 19, 22, 24];
+var soma = 0;
+para cada x em idades {
+    soma += x;
+}
+escreva("media:", real(soma) / tamanho(idades));
+
+var ord = idades.copiar();
+para i em 1..tamanho(ord) {
+    var x = ord[i];
+    var j = i - 1;
+    enquanto j >= 0 e ord[j] > x {
+        ord[j + 1] = ord[j];
+        j -= 1;
+    }
+    ord[j + 1] = x;
+}
+var meio = tamanho(ord) / 2;
+escreva(ord, "mediana:", (ord[meio - 1] + ord[meio]) / 2.0);
+
+var freq: dicionario<inteiro, inteiro> = {};
+var moda = idades[0];
+para cada x em idades {
+    freq[x] = freq.obter(x, 0) + 1;
+    se freq[x] > freq[moda] {
+        moda = x;
+    }
+}
+escreva(freq, "moda:", moda);

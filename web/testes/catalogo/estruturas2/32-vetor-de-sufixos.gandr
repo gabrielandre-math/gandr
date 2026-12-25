@@ -1,0 +1,33 @@
+var txt = "banana";
+var suf = [i para cada i em 0..tamanho(txt)];
+
+// insercao comparando os finais da palavra
+para i em 1..tamanho(suf) {
+    var x = suf[i];
+    var j = i - 1;
+    enquanto j >= 0 e txt.fatiar(suf[j], 6) > txt.fatiar(x, 6) {
+        suf[j + 1] = suf[j];
+        j--;
+    }
+    suf[j + 1] = x;
+}
+para cada s em suf { escreva(s, txt.fatiar(s, 6)); }
+
+funcao procura(p: texto): inteiro[] {
+    var lo = 0;
+    var hi = tamanho(suf);
+    enquanto lo < hi {
+        var m = (lo + hi) / 2;
+        se txt.fatiar(suf[m], 6) < p { lo = m + 1; } senao { hi = m; }
+    }
+    var r: inteiro[] = [];
+    enquanto lo < tamanho(suf) e txt.fatiar(suf[lo], 6).comecaCom(p) {
+        r.adicionar(suf[lo]);
+        lo++;
+    }
+    retorna r;
+}
+
+escreva("ana em", procura("ana"));
+escreva("na em", procura("na"));
+escreva("bo em", procura("bo"));

@@ -1,0 +1,23 @@
+var a = "98765432109876";
+var b = "9999888877";
+var da = [inteiro(c) para cada c em a.inverter()];
+var db = [inteiro(c) para cada c em b.inverter()];
+var soma: inteiro[] = [];
+var vai = 0;
+var i = 0;
+enquanto i < tamanho(da) ou i < tamanho(db) ou vai > 0 {
+    var s = vai;
+    se i < tamanho(da) {
+        s += da[i];
+    }
+    se i < tamanho(db) {
+        s += db[i];
+    }
+    soma.adicionar(s % 10);
+    vai = s / 10;
+    i += 1;
+}
+soma = soma.inverter();
+escreva(a);
+escreva("+", b);
+escreva("=", soma.juntar(""));

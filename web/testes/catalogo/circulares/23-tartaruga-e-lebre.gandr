@@ -1,0 +1,35 @@
+// x vira (x * x + 1) resto 51: toda sequencia assim acaba num ciclo
+funcao prox(x: inteiro): inteiro {
+    retorna (x * x + 1) % 51;
+}
+
+var x0 = 3;
+var tartaruga = prox(x0);
+var lebre = prox(prox(x0));
+enquanto tartaruga != lebre {
+    tartaruga = prox(tartaruga);
+    lebre = prox(prox(lebre));
+}
+escreva("encontraram em", tartaruga);
+
+var entrada = 0;
+tartaruga = x0;
+enquanto tartaruga != lebre {
+    tartaruga = prox(tartaruga);
+    lebre = prox(lebre);
+    entrada++;
+}
+var volta = 1;
+lebre = prox(tartaruga);
+enquanto lebre != tartaruga {
+    lebre = prox(lebre);
+    volta++;
+}
+escreva("ciclo comeca no termo", entrada, "com tamanho", volta);
+var s = "";
+var t = x0;
+para i em 0..(entrada + volta + 2) {
+    s += texto(t) + " ";
+    t = prox(t);
+}
+escreva(s);

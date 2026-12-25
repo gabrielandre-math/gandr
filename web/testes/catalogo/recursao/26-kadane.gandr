@@ -1,0 +1,22 @@
+var lucro = [-2, 4, -1, 3, -7, 5, 2, -1, 3];
+var aqui = lucro[0];
+var campeao = lucro[0];
+var comeco = 0;
+var deOnde = 0;
+var ateOnde = 0;
+
+para dia em 1..tamanho(lucro) {
+    se aqui < 0 {
+        aqui = lucro[dia];
+        comeco = dia;
+    } senao {
+        aqui += lucro[dia];
+    }
+    se aqui > campeao {
+        campeao = aqui;
+        deOnde = comeco;
+        ateOnde = dia;
+    }
+}
+escreva("melhor soma:", campeao);
+escreva("do dia", deOnde, "ao dia", ateOnde, lucro.fatiar(deOnde, ateOnde + 1));

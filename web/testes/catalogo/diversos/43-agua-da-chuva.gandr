@@ -1,0 +1,23 @@
+var muro = [0, 3, 1, 0, 2, 4, 1, 2, 0];
+var agua = vetor(tamanho(muro), 0);
+var e1 = 0;
+var d1 = tamanho(muro) - 1;
+var tetoE = 0;
+var tetoD = 0;
+var total = 0;
+enquanto e1 < d1 {
+    se muro[e1] < muro[d1] {
+        tetoE = maximo(tetoE, muro[e1]);
+        agua[e1] = tetoE - muro[e1];
+        total += agua[e1];
+        e1 += 1;
+    } senao {
+        tetoD = maximo(tetoD, muro[d1]);
+        agua[d1] = tetoD - muro[d1];
+        total += agua[d1];
+        d1 -= 1;
+    }
+}
+escreva("muro:", muro);
+escreva("agua:", agua);
+escreva("guardou", total, "blocos de agua");

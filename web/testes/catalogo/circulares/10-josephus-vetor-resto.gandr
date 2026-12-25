@@ -1,0 +1,19 @@
+var roda = [1, 2, 3, 4, 5, 6, 7];
+var k = 3;
+var i = 0;
+var saiu: inteiro[] = [];
+enquanto tamanho(roda) > 1 {
+    i = (i + k - 1) % tamanho(roda);
+    saiu.adicionar(roda[i]);
+    roda.remover(i);
+    escreva("restam", roda);
+}
+escreva("ordem de saida:", saiu);
+escreva("sobrou", roda[0]);
+
+// a mesma resposta pela formula
+var f = 0;
+para n de 2 ate 7 {
+    f = (f + k) % n;
+}
+escreva("pela formula:", f + 1);

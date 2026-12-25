@@ -165,7 +165,7 @@ try {
       await tecla(k);
       passeio.push((await lista()).foco);
     }
-    confere(passeio.join() === 'Comparação,Mudança de valor,Escrita,Criação,Comparação,Criação,Comparação,Escrita,Criação,Comparação', 'setas, Home, End e a letra', passeio);
+    confere(passeio.join() === 'Comparação,Mudança de valor,Volta do laço,Criação,Comparação,Criação,Comparação,Escrita,Criação,Comparação', 'setas, Home, End e a letra', passeio);
     await tecla('Escape');
     confere(await no(`(j, d) => !!d.querySelector('.palco') && d.activeElement === d.querySelector('.palco-qual') && d.activeElement.getAttribute('aria-expanded') === 'false'`), 'Esc fecha a lista, e não a cena, e o foco volta ao botão');
     await tecla('ArrowUp');

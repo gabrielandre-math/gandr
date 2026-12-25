@@ -1,0 +1,11 @@
+var numero = 6;
+var fat = 1;
+var conta = "";
+para i de numero ate 1 passo -1 faca
+    fat = fat * i;
+    conta = conta + texto(i);
+    se i > 1 entao
+        conta = conta + " x ";
+    fimse
+fimpara
+escreva(conta, "=", fat);

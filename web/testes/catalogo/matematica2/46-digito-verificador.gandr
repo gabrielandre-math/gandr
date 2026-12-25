@@ -1,0 +1,17 @@
+// numero inventado, so para a conta
+var base = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+para rodada em 1..=2 {
+    var soma = 0;
+    var peso = tamanho(base) + 1;
+    para cada alg em base {
+        soma += alg * peso;
+        peso -= 1;
+    }
+    var resto = soma * 10 % 11;
+    se resto == 10 {
+        resto = 0;
+    }
+    escreva("soma", soma, "digito", resto);
+    base.adicionar(resto);
+}
+escreva("completo:", base.juntar(""));

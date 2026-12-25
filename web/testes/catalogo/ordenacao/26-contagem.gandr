@@ -1,0 +1,21 @@
+// notas de 0 a 5: conta quantas de cada e devolve no lugar certo
+var estrelas = [3, 1, 5, 0, 3, 2, 5, 1, 3];
+var quantos = vetor(6, 0);
+
+para cada nota em estrelas {
+    quantos[nota] += 1;
+}
+escreva("contagem:", quantos);
+
+// soma acumulada: onde termina cada nota
+para c em 1..tamanho(quantos) {
+    quantos[c] += quantos[c - 1];
+}
+
+var saida = vetor(tamanho(estrelas), 0);
+para (var i = tamanho(estrelas) - 1; i >= 0; i--) {
+    var nota = estrelas[i];
+    quantos[nota]--;
+    saida[quantos[nota]] = nota;
+}
+escreva("ordenado:", saida);

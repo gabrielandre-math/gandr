@@ -1,0 +1,34 @@
+classe Fr {
+    num: inteiro;
+    den: inteiro;
+
+    construtor(num: inteiro, den: inteiro) {
+        var a = num;
+        var b = den;
+        enquanto b != 0 {
+            a, b = b, a % b;
+        }
+        isto.num = num / a;
+        isto.den = den / a;
+    }
+
+    operador +(o: Fr): Fr {
+        retorna novo Fr(isto.num * o.den + o.num * isto.den, isto.den * o.den);
+    }
+
+    operador *(o: Fr): Fr {
+        retorna novo Fr(isto.num * o.num, isto.den * o.den);
+    }
+
+    paraTexto(): texto {
+        retorna "${isto.num}/${isto.den}";
+    }
+}
+
+var receita = [novo Fr(1, 2), novo Fr(1, 3), novo Fr(1, 12), novo Fr(1, 4)];
+var total = novo Fr(0, 1);
+para cada f em receita {
+    total = total + f;
+    escreva("+", f, "=", total);
+}
+escreva("dobro da receita:", total * novo Fr(2, 1));

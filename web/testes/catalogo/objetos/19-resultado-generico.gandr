@@ -1,0 +1,34 @@
+classe Resultado<T> {
+    valor: T?;
+    falha: texto;
+    construtor(valor: T?, falha: texto) {
+        isto.valor = valor;
+        isto.falha = falha;
+    }
+    deuCerto(): logico { retorna isto.falha == ""; }
+    seguir(f: funcao(T): Resultado<T>): Resultado<T> {
+        se nao isto.deuCerto() {
+            retorna isto;
+        }
+        retorna f(isto.valor!);
+    }
+}
+
+funcao ler(s: texto): Resultado<inteiro> {
+    se s.eNumero() {
+        retorna novo Resultado<inteiro>(inteiro(s), "");
+    }
+    retorna novo Resultado<inteiro>(nulo, "'" + s + "' nao e numero");
+}
+
+funcao metade(n: inteiro): Resultado<inteiro> {
+    se n % 2 != 0 {
+        retorna novo Resultado<inteiro>(nulo, texto(n) + " e impar");
+    }
+    retorna novo Resultado<inteiro>(n / 2, "");
+}
+
+para cada s em ["48", "20", "doze", "6"] {
+    var r = ler(s).seguir(metade).seguir(metade);
+    escreva(s, "->", se r.deuCerto() { texto(r.valor!) } senao { "falhou: " + r.falha });
+}

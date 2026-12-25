@@ -1,0 +1,48 @@
+classe Urna {
+    privado votos: dicionario<texto, inteiro> = {};
+    privado jaVotou: texto[] = [];
+    nulos: inteiro = 0;
+
+    construtor(chapas: texto[]) {
+        para cada c em chapas {
+            isto.votos[c] = 0;
+        }
+    }
+
+    vota(eleitor: texto, chapa: texto) {
+        se isto.jaVotou.inclui(eleitor) {
+            falhar ErroDeValor(eleitor + " ja votou");
+        }
+        isto.jaVotou.adicionar(eleitor);
+        se isto.votos.contem(chapa) {
+            isto.votos[chapa] += 1;
+        } senao {
+            isto.nulos += 1;
+        }
+    }
+
+    apura(): (texto, inteiro)[] {
+        var placar: (texto, inteiro)[] = [];
+        para cada (c, n) em isto.votos {
+            placar.adicionar((c, n));
+        }
+        retorna placar.ordenadoPorDecrescente(p => p.1);
+    }
+}
+
+var u = novo Urna(["Raiz", "Folha", "Broto"]);
+para cada (quem, em1) em [("t1", "Folha"), ("t2", "Raiz"), ("t3", "Folha"), ("t1", "Raiz"), ("t4", "Pedra"), ("t5", "Broto"), ("t6", "Folha")] {
+    tente {
+        u.vota(quem, em1);
+    } pegue (erro) {
+        escreva("recusado:", erro.mensagem);
+    }
+}
+var validos = 0;
+para cada (c, n) em u.apura() {
+    validos += n;
+    escreva("{:<6}{} {}".formatar(c, "#".repetir(n), n));
+}
+var (vence, n) = u.apura()[0];
+escreva("nulos", u.nulos);
+escreva(se 2 * n > validos { vence + " vence no primeiro turno" } senao { "segundo turno" });

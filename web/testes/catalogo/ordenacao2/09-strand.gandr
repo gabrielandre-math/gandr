@@ -1,0 +1,26 @@
+var resto = [5, 1, 4, 7, 2, 9, 3, 8];
+var pronto: inteiro[] = [];
+enquanto nao resto.vazio() {
+    // puxa um fio que so cresce
+    var fio = [resto.removerPrimeiro()];
+    var sobra: inteiro[] = [];
+    para cada x em resto {
+        se x > fio.ultimo()! { fio.adicionar(x); } senao { sobra.adicionar(x); }
+    }
+    resto = sobra;
+    escreva("fio", fio);
+    var junto: inteiro[] = [];
+    var i = 0;
+    var j = 0;
+    enquanto i < tamanho(pronto) ou j < tamanho(fio) {
+        se j == tamanho(fio) ou (i < tamanho(pronto) e pronto[i] <= fio[j]) {
+            junto.adicionar(pronto[i]);
+            i++;
+        } senao {
+            junto.adicionar(fio[j]);
+            j++;
+        }
+    }
+    pronto = junto;
+}
+escreva(pronto);

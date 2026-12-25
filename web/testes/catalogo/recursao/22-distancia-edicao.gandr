@@ -1,0 +1,28 @@
+funcao menorDe3(x: inteiro, y: inteiro, z: inteiro): inteiro {
+    var m = x;
+    se y < m { m = y; }
+    se z < m { m = z; }
+    retorna m;
+}
+
+funcao distancia(origem: texto, destino: texto): inteiro {
+    var custo: inteiro[][] = [];
+    para i em 0..=tamanho(origem) {
+        custo.adicionar(vetor(tamanho(destino) + 1, 0));
+        custo[i][0] = i;
+    }
+    para j em 0..=tamanho(destino) {
+        custo[0][j] = j;
+    }
+    para i em 1..=tamanho(origem) {
+        para j em 1..=tamanho(destino) {
+            var troca = 1;
+            se origem[i - 1] == destino[j - 1] { troca = 0; }
+            custo[i][j] = menorDe3(custo[i - 1][j] + 1, custo[i][j - 1] + 1, custo[i - 1][j - 1] + troca);
+        }
+    }
+    para cada linha em custo { escreva(linha); }
+    retorna custo[tamanho(origem)][tamanho(destino)];
+}
+
+escreva("prato -> gatos:", distancia("prato", "gatos"));

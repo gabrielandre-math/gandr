@@ -1,0 +1,29 @@
+// pivo e o ultimo elemento
+funcao particiona(arr: inteiro[], baixo: inteiro, alto: inteiro): inteiro {
+    var pivo = arr[alto];
+    var i = baixo - 1;
+    para j em baixo..alto {
+        se arr[j] <= pivo {
+            i++;
+            var tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+    }
+    var tmp = arr[i + 1];
+    arr[i + 1] = arr[alto];
+    arr[alto] = tmp;
+    retorna i + 1;
+}
+
+funcao quickSort(arr: inteiro[], baixo: inteiro, alto: inteiro) {
+    se baixo < alto {
+        var p = particiona(arr, baixo, alto);
+        quickSort(arr, baixo, p - 1);
+        quickSort(arr, p + 1, alto);
+    }
+}
+
+var arr = [10, 80, 30, 90, 40, 50, 70];
+quickSort(arr, 0, tamanho(arr) - 1);
+escreva("ordenado:", arr);

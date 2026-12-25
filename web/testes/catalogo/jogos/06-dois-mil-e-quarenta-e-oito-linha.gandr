@@ -1,0 +1,22 @@
+funcao empurra(linha: inteiro[]): inteiro[] {
+    var cheios = [x para cada x em linha se x != 0];
+    var sai: inteiro[] = [];
+    var i = 0;
+    enquanto i < tamanho(cheios) {
+        se i + 1 < tamanho(cheios) e cheios[i] == cheios[i + 1] {
+            sai.adicionar(cheios[i] * 2);
+            i += 2;
+        } senao {
+            sai.adicionar(cheios[i]);
+            i += 1;
+        }
+    }
+    enquanto tamanho(sai) < tamanho(linha) {
+        sai.adicionar(0);
+    }
+    retorna sai;
+}
+
+para cada l em [[2, 0, 2, 4], [2, 2, 2, 2], [4, 0, 0, 8], [0, 0, 4, 4]] {
+    escreva(l, "=>", empurra(l));
+}

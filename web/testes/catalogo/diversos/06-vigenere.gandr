@@ -1,0 +1,20 @@
+var clara = "ATAQUEAGORA";
+var senha = "SOL";
+var cifrada: caractere[] = [];
+var volta: caractere[] = [];
+
+var k = 0;
+para cada letra em clara {
+    var a = letra.codigo() - 65;
+    var b = senha[k % 3].codigo() - 65;
+    cifrada.adicionar(caractere((a + b) % 26 + 65));
+    k += 1;
+}
+escreva("cifrada:", cifrada.juntar(""));
+
+para i em 0..tamanho(cifrada) {
+    var c = cifrada[i].codigo() - 65;
+    var d = senha[i % tamanho(senha)].codigo() - 65;
+    volta.adicionar(caractere((c - d + 26) % 26 + 65));
+}
+escreva("de volta:", volta.juntar(""));

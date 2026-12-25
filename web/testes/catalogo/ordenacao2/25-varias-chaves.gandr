@@ -1,0 +1,26 @@
+// mais ouro primeiro; empate no ouro vai para prata, depois nome
+registro Pais {
+    nome: texto;
+    ouro: inteiro;
+    prata: inteiro;
+}
+
+funcao vemAntes(a: Pais, b: Pais): logico {
+    se a.ouro != b.ouro { retorna a.ouro > b.ouro; }
+    se a.prata != b.prata { retorna a.prata > b.prata; }
+    retorna a.nome < b.nome;
+}
+
+var quadro = [Pais("Chile", 1, 2), Pais("Brasil", 3, 1), Pais("Peru", 1, 4), Pais("Cuba", 3, 5), Pais("Bolivia", 1, 2)];
+para i em 1..tamanho(quadro) {
+    var atual = quadro[i];
+    var j = i - 1;
+    enquanto j >= 0 e vemAntes(atual, quadro[j]) {
+        quadro[j + 1] = quadro[j];
+        j--;
+    }
+    quadro[j + 1] = atual;
+}
+para i em 0..tamanho(quadro) {
+    escreva(i + 1, quadro[i].nome, quadro[i].ouro, quadro[i].prata);
+}

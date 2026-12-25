@@ -1,0 +1,22 @@
+var sites = ["wiki", "jornal", "blog", "loja"];
+// links[i] = para onde o site i aponta
+var links = [[1], [0, 2], [0], [0, 2]];
+var nota = vetor(4, 0.25);
+var amortece = 0.85;
+
+para volta de 1 ate 6 {
+    var nova = vetor(4, (1 - amortece) / 4);
+    para i em 0..4 {
+        var fatia = nota[i] / tamanho(links[i]);
+        para cada alvo em links[i] {
+            nova[alvo] += amortece * fatia;
+        }
+    }
+    nota = nova;
+}
+
+para i em 0..4 {
+    escreva(sites[i], formatar(nota[i], casas: 3));
+}
+var topo = nota.indice(nota.maximo());
+escreva("primeiro na busca:", sites[topo!]);

@@ -1,0 +1,37 @@
+// sistema com a coluna do resultado no fim; a primeira linha obriga uma troca
+var mat = [
+    [0.0, 2.0, 1.0, 7.0],
+    [2.0, 1.0, -1.0, 1.0],
+    [4.0, -2.0, 3.0, 9.0]
+];
+const N = 3;
+var inc = vetor(N, 0.0);
+
+para col em 0..N {
+    var pivo = col;
+    para lin em col + 1..N {
+        se absoluto(mat[lin][col]) > absoluto(mat[pivo][col]) {
+            pivo = lin;
+        }
+    }
+    se pivo != col {
+        var tmp = mat[col];
+        mat[col] = mat[pivo];
+        mat[pivo] = tmp;
+    }
+    para lin em col + 1..N {
+        var fator = mat[lin][col] / mat[col][col];
+        para k em col..N + 1 {
+            mat[lin][k] -= fator * mat[col][k];
+        }
+    }
+}
+
+para i de N - 1 ate 0 passo -1 {
+    var soma = mat[i][N];
+    para j em i + 1..N {
+        soma -= mat[i][j] * inc[j];
+    }
+    inc[i] = soma / mat[i][i];
+}
+escreva("x =", formatar(inc[0], casas: 2), "y =", formatar(inc[1], casas: 2), "z =", formatar(inc[2], casas: 2));

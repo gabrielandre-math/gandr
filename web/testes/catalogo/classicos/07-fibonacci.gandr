@@ -1,0 +1,18 @@
+var chamadas = 0;
+
+funcao fib(n: inteiro): inteiro {
+    chamadas += 1;
+    se n == 0 {
+        retorna 0;
+    } senao se n == 1 {
+        retorna 1;
+    } senao {
+        var anterior = fib(n - 1);
+        var antesDele = fib(n - 2);
+        retorna anterior + antesDele;
+    }
+}
+
+var resposta = fib(6);
+escreva("fib(6) =", resposta);
+escreva("chamou a funcao", chamadas, "vezes");

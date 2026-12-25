@@ -1,0 +1,17 @@
+var vendas = [4, 2, 9, 7, 1, 8, 3, 6];
+var k = 3;
+var janela = 0;
+para d em 0..k {
+    janela += vendas[d];
+}
+var melhor = janela;
+var melhorIni = 0;
+para d em k..tamanho(vendas) {
+    janela += vendas[d];
+    janela -= vendas[d - k];
+    se janela > melhor {
+        melhor = janela;
+        melhorIni = d - k + 1;
+    }
+}
+escreva("melhores dias:", vendas.fatiar(melhorIni, melhorIni + k), "somam", melhor);

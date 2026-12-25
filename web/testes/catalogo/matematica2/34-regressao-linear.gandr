@@ -1,0 +1,22 @@
+// horas de estudo e nota
+var horas = [1.0, 2.0, 3.0, 5.0, 6.0, 8.0];
+var notas = [3.0, 4.5, 5.0, 7.0, 7.5, 9.5];
+var n = tamanho(horas);
+var sx, sy = 0.0, 0.0;
+var sxy, sxx = 0.0, 0.0;
+para i em 0..n {
+    sx += horas[i];
+    sy += notas[i];
+    sxy += horas[i] * notas[i];
+    sxx += horas[i] ** 2;
+}
+var incl = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+var base = (sy - incl * sx) / n;
+escreva("nota = ${incl:.3} * horas + ${base:.3}");
+var erro2 = 0.0;
+para i em 0..n {
+    var previsto = incl * horas[i] + base;
+    erro2 += (notas[i] - previsto) ** 2;
+}
+escreva("erro quadrado:", formatar(erro2, casas: 3));
+escreva("com 7 horas:", formatar(incl * 7 + base, casas: 1));

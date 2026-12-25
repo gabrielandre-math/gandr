@@ -1,0 +1,25 @@
+var paginas = [3, 8, 14, 21, 27, 35, 42, 58, 63];
+var alvo = 35;
+
+var esq = 0;
+var dir = tamanho(paginas) - 1;
+var achou = falso;
+var tentativas = 0;
+
+enquanto esq <= dir e nao achou {
+    var meio = esq + (dir - esq) / 2;
+    tentativas += 1;
+    se paginas[meio] == alvo {
+        achou = verdadeiro;
+        escreva("pagina", alvo, "na posicao", meio);
+    } senao se paginas[meio] < alvo {
+        esq = meio + 1;
+    } senao {
+        dir = meio - 1;
+    }
+}
+
+se nao achou {
+    escreva("pagina", alvo, "nao existe");
+}
+escreva("tentativas:", tentativas);

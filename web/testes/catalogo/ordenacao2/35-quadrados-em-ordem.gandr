@@ -1,0 +1,17 @@
+// quadrados em ordem com dois ponteiros
+var nums = [-7, -4, -1, 0, 3, 5, 9];
+var r = vetor(tamanho(nums), 0);
+var a = 0;
+var b = tamanho(nums) - 1;
+para k de tamanho(nums) - 1 ate 0 passo -1 {
+    var qa = nums[a] * nums[a];
+    var qb = nums[b] * nums[b];
+    se qa > qb {
+        r[k] = qa;
+        a++;
+    } senao {
+        r[k] = qb;
+        b--;
+    }
+}
+escreva(r);

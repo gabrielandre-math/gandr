@@ -1,0 +1,64 @@
+// fila de duas pontas com vetor circular
+classe Deque {
+    itens: inteiro[];
+    inicio: inteiro = 0;
+    qtd: inteiro = 0;
+    max: inteiro;
+
+    construtor(max: inteiro) {
+        isto.max = max;
+        isto.itens = vetor(max, 0);
+    }
+
+    entraAtras(x: inteiro) {
+        se isto.qtd == isto.max {
+            escreva("cheia, nao deu para colocar", x);
+            retorna;
+        }
+        var lugar = (isto.inicio + isto.qtd) % isto.max;
+        isto.itens[lugar] = x;
+        isto.qtd++;
+    }
+
+    entraFrente(x: inteiro) {
+        se isto.qtd == isto.max {
+            escreva("cheia, nao deu para colocar", x);
+            retorna;
+        }
+        isto.inicio = (isto.inicio - 1 + isto.max) % isto.max;
+        isto.itens[isto.inicio] = x;
+        isto.qtd++;
+    }
+
+    saiFrente(): inteiro {
+        var x = isto.itens[isto.inicio];
+        isto.itens[isto.inicio] = 0;
+        isto.inicio = (isto.inicio + 1) % isto.max;
+        isto.qtd--;
+        retorna x;
+    }
+
+    saiAtras(): inteiro {
+        var ultimo = (isto.inicio + isto.qtd - 1) % isto.max;
+        var x = isto.itens[ultimo];
+        isto.itens[ultimo] = 0;
+        isto.qtd--;
+        retorna x;
+    }
+}
+
+var d = novo Deque(5);
+d.entraAtras(10);
+d.entraAtras(20);
+d.entraFrente(5);
+d.entraFrente(1);
+d.entraAtras(30);
+d.entraAtras(99);
+escreva("por dentro:", d.itens);
+escreva("saiu da frente:", d.saiFrente());
+escreva("saiu de tras:", d.saiAtras());
+escreva("sobraram", d.qtd);
+enquanto d.qtd > 0 {
+    escreva(d.saiFrente(), fim: " ");
+}
+escreva();

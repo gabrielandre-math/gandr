@@ -1,0 +1,24 @@
+var bolas = ["b", "v", "a", "a", "v", "b", "a", "v"];
+var baixo = 0;
+var meio = 0;
+var alto = tamanho(bolas) - 1;
+enquanto meio <= alto {
+    escolha bolas[meio] {
+        caso "v": {
+            var t = bolas[baixo];
+            bolas[baixo] = bolas[meio];
+            bolas[meio] = t;
+            baixo++;
+            meio++;
+        }
+        caso "b": meio++;
+        padrao: {
+            var t = bolas[alto];
+            bolas[alto] = bolas[meio];
+            bolas[meio] = t;
+            alto--;
+        }
+    }
+}
+escreva(bolas);
+escreva("brancas da casa", baixo, "ate", alto);

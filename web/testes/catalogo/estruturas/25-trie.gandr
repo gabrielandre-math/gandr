@@ -1,0 +1,60 @@
+// trie: um filho para cada letra
+classe Letra {
+    filhos: dicionario<caractere, Letra> = {};
+    fimDePalavra: logico = falso;
+}
+
+var trie = novo Letra();
+
+funcao guardar(palavra: texto) {
+    var no = trie;
+    para cada c em palavra {
+        se nao no.filhos.contem(c) {
+            no.filhos[c] = novo Letra();
+        }
+        no = no.filhos[c];
+    }
+    no.fimDePalavra = verdadeiro;
+}
+
+funcao tem(palavra: texto): logico {
+    var no = trie;
+    para cada c em palavra {
+        se nao no.filhos.contem(c) {
+            retorna falso;
+        }
+        no = no.filhos[c];
+    }
+    retorna no.fimDePalavra;
+}
+
+funcao juntarPalavras(no: Letra, ate_aqui: texto, achadas: texto[]) {
+    se no.fimDePalavra {
+        achadas.adicionar(ate_aqui);
+    }
+    para cada (c, filho) em no.filhos {
+        juntarPalavras(filho, ate_aqui + texto(c), achadas);
+    }
+}
+
+funcao completar(comeco: texto): texto[] {
+    var no = trie;
+    para cada c em comeco {
+        se nao no.filhos.contem(c) {
+            retorna [];
+        }
+        no = no.filhos[c];
+    }
+    var achadas: texto[] = [];
+    juntarPalavras(no, comeco, achadas);
+    retorna achadas;
+}
+
+para cada p em ["cama", "caro", "carta", "sol", "sola", "car"] {
+    guardar(p);
+}
+escreva("tem sol?", tem("sol"));
+escreva("tem cam?", tem("cam"));
+escreva("tem sal?", tem("sal"));
+escreva("completar car:", completar("car"));
+escreva("completar so:", completar("so"));

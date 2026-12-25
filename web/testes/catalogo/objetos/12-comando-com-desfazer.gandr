@@ -1,0 +1,58 @@
+interface Comando {
+    executa();
+    reverte();
+}
+
+classe Quadro {
+    texto1: texto = "";
+}
+
+classe Escrever implementa Comando {
+    alvo: Quadro;
+    oque: texto;
+    construtor(alvo: Quadro, oque: texto) {
+        isto.alvo = alvo;
+        isto.oque = oque;
+    }
+    executa() { isto.alvo.texto1 += isto.oque; }
+    reverte() {
+        var t = isto.alvo.texto1;
+        isto.alvo.texto1 = t.fatiar(0, tamanho(t) - tamanho(isto.oque));
+    }
+}
+
+classe Limpar implementa Comando {
+    alvo: Quadro;
+    guardado: texto = "";
+    construtor(alvo: Quadro) { isto.alvo = alvo; }
+    executa() {
+        isto.guardado = isto.alvo.texto1;
+        isto.alvo.texto1 = "";
+    }
+    reverte() { isto.alvo.texto1 = isto.guardado; }
+}
+
+var q = novo Quadro();
+var feitos: Comando[] = [];
+var desfeitos: Comando[] = [];
+
+funcao roda(c: Comando) {
+    c.executa();
+    feitos.adicionar(c);
+    desfeitos.limpar();
+    escreva("[" + q.texto1 + "]");
+}
+
+roda(novo Escrever(q, "bom "));
+roda(novo Escrever(q, "dia"));
+roda(novo Limpar(q));
+para i em 0..2 {
+    var c = feitos.removerUltimo();
+    c.reverte();
+    desfeitos.adicionar(c);
+    escreva("desfaz [" + q.texto1 + "]");
+}
+var volta = desfeitos.removerUltimo();
+volta.executa();
+feitos.adicionar(volta);
+escreva("refaz  [" + q.texto1 + "]");

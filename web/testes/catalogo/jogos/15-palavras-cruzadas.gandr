@@ -1,0 +1,53 @@
+// casas _ esperam letra; tenta cada palavra em cada vao
+var grade = [
+    [`_`, `_`, `_`, `_`],
+    [`#`, `#`, `_`, `#`],
+    [`#`, `#`, `_`, `#`],
+    [`#`, `#`, `_`, `#`]
+];
+var vaos = [(0, 0, 0, 1), (0, 2, 1, 0)];     // linha, coluna, passo
+var palavras = ["PATO", "LUPA"];
+var recuos = 0;
+
+funcao tenta(v: inteiro): logico {
+    se v == tamanho(vaos) {
+        retorna verdadeiro;
+    }
+    var (l, c, dl, dc) = vaos[v];
+    para p em 0..tamanho(palavras) {
+        var w = palavras[p];
+        se w == "" {
+            continua;
+        }
+        var antes: caractere[] = [];
+        var serve = verdadeiro;
+        para i em 0..4 {
+            var casa = grade[l + dl * i][c + dc * i];
+            antes.adicionar(casa);
+            se casa != `_` e casa != w[i] {
+                serve = falso;
+            }
+        }
+        se serve {
+            para i em 0..4 {
+                grade[l + dl * i][c + dc * i] = w[i];
+            }
+            palavras[p] = "";
+            se tenta(v + 1) {
+                retorna verdadeiro;
+            }
+            recuos += 1;
+            palavras[p] = w;
+            para i em 0..4 {
+                grade[l + dl * i][c + dc * i] = antes[i];
+            }
+        }
+    }
+    retorna falso;
+}
+
+escreva("resolveu?", tenta(0));
+para cada linha em grade {
+    escreva(linha.juntar(" "));
+}
+escreva("recuos:", recuos);

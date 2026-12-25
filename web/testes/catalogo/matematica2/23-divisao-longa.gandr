@@ -1,0 +1,15 @@
+var dividendo = "98765";
+var divisor = 37;
+var quociente = "";
+var resto = 0;
+para cada alg em dividendo {
+    resto = resto * 10 + inteiro(alg);
+    var vezes = 0;
+    enquanto resto >= divisor {
+        resto -= divisor;
+        vezes += 1;
+    }
+    quociente += texto(vezes);
+    escreva("baixa o", alg, "cabe", vezes, "sobra", resto);
+}
+escreva(dividendo, "/", divisor, "=", inteiro(quociente), "resto", resto);

@@ -1,0 +1,25 @@
+// metodo siames: sobe e vai para a direita; se ocupado, desce
+var lado = 5;
+var q = [vetor(lado, 0) para cada i em 0..lado];
+var lin = 0;
+var col = lado / 2;
+para num de 1 ate lado * lado {
+    q[lin][col] = num;
+    var proxL = (lin - 1 + lado) % lado;
+    var proxC = (col + 1) % lado;
+    se q[proxL][proxC] != 0 {
+        proxL = (lin + 1) % lado;
+        proxC = col;
+    }
+    lin = proxL;
+    col = proxC;
+}
+
+para cada fila em q {
+    var soma = 0;
+    para cada v em fila {
+        escreva("{:>3}".formatar(v), fim: "");
+        soma += v;
+    }
+    escreva("  soma", soma);
+}

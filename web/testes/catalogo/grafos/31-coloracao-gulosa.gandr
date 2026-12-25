@@ -1,0 +1,27 @@
+#nivel estruturas
+importar { Grafo } de estruturas;
+
+// estados vizinhos nao podem ter a mesma cor no mapa
+var brasil = novo Grafo<texto>();
+para cada (x, y) em [("RJ", "SP"), ("RJ", "MG"), ("RJ", "ES"), ("SP", "MG"), ("MG", "ES"), ("SP", "PR"), ("MG", "BA"), ("ES", "BA")] {
+    brasil.adicionarAresta(x, y);
+}
+var nomes = ["azul", "verde", "rosa", "cinza"];
+var cor: dicionario<texto, inteiro> = {};
+
+para cada uf em brasil.vertices() {
+    var usada = vetor(4, falso);
+    para cada viz em brasil.vizinhos(uf) {
+        se cor.contem(viz) {
+            usada[cor[viz]] = verdadeiro;
+        }
+    }
+    var k = 0;
+    enquanto usada[k] {
+        k++;
+    }
+    cor[uf] = k;
+}
+para cada (uf, k) em cor {
+    escreva(uf, nomes[k]);
+}

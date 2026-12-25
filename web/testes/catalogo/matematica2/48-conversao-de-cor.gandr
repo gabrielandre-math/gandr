@@ -1,0 +1,26 @@
+var digitos = "0123456789ABCDEF";
+
+funcao paraHex(r: inteiro, g: inteiro, b: inteiro): texto {
+    var s = "#";
+    para cada canal em [r, g, b] {
+        s += texto(digitos[canal / 16]) + texto(digitos[canal % 16]);
+    }
+    retorna s;
+}
+
+funcao deHex(cor: texto): inteiro[] {
+    var canais: inteiro[] = [];
+    para i de 1 ate 5 passo 2 {
+        var alto = digitos.encontrar(texto(cor[i]))!;
+        var baixo = digitos.encontrar(texto(cor[i + 1]))!;
+        canais.adicionar(alto * 16 + baixo);
+    }
+    retorna canais;
+}
+
+var h = paraHex(255, 140, 26);
+escreva("rgb(255, 140, 26) =", h);
+var c = deHex("#2E8B57");
+escreva("#2E8B57 =", c);
+var cinza = (c[0] * 30 + c[1] * 59 + c[2] * 11) / 100;
+escreva("em cinza:", paraHex(cinza, cinza, cinza));

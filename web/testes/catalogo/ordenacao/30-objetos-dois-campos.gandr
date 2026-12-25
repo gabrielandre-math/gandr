@@ -1,0 +1,42 @@
+// campeonato: mais pontos primeiro; no empate, maior saldo de gols
+classe Time {
+    nome: texto;
+    pontos: inteiro;
+    saldo: inteiro;
+
+    construtor(nome: texto, pontos: inteiro, saldo: inteiro) {
+        isto.nome = nome;
+        isto.pontos = pontos;
+        isto.saldo = saldo;
+    }
+
+    ganhaDe(outro: Time): logico {
+        se isto.pontos != outro.pontos {
+            retorna isto.pontos > outro.pontos;
+        }
+        retorna isto.saldo > outro.saldo;
+    }
+}
+
+var tabela = [
+    novo Time("Azulao", 7, 2),
+    novo Time("Unidos", 10, 1),
+    novo Time("Leste", 7, 5),
+    novo Time("Vila", 4, -3),
+    novo Time("Porto", 10, 6),
+    novo Time("Serra", 7, 3),
+];
+
+para i em 1..tamanho(tabela) {
+    var time = tabela[i];
+    var j = i - 1;
+    enquanto j >= 0 e time.ganhaDe(tabela[j]) {
+        tabela[j + 1] = tabela[j];
+        j--;
+    }
+    tabela[j + 1] = time;
+}
+
+para cada t em tabela {
+    escreva(t.nome, t.pontos, "pontos, saldo", t.saldo);
+}

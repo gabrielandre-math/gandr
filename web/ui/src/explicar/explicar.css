@@ -43,7 +43,8 @@
 .explicar-abas { flex: 1; display: flex; gap: 18px; align-self: stretch; }
 .explicar-abas button { position: relative; padding: 0 8px; margin: 0 -8px; border: 0; background: none; color: var(--fraca); font-weight: 550; white-space: nowrap; }
 .explicar-abas button[aria-selected='true'], .explicar-abas button:hover { color: var(--tinta); }
-.explicar-abas button:focus-visible { outline-offset: -6px; border-radius: 14px; }
+.explicar-abas button:focus-visible { outline: none; }
+.explicar-abas button:focus-visible::after { content: ''; position: absolute; inset: 9px -4px; border: 2px solid var(--tinta); border-radius: 12px; }
 .explicar-abas i { position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: var(--tinta); }
 .explicar-abas button:active:enabled { transform: none; }
 .explicar-conteudo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 22px; scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
@@ -60,6 +61,7 @@
 .explicar-mudou { width: 100%; margin-top: 16px; border-collapse: collapse; font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 13.5px; table-layout: fixed; }
 .explicar-mudou caption { text-align: left; font: 550 14px Onest, system-ui, sans-serif; color: var(--fraca); padding-bottom: 5px; }
 .explicar-mudou :is(th, td) { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-top: 1px solid var(--borda); overflow-wrap: anywhere; font-weight: 400; }
+.explicar-mudou thead th { border-top: 0; padding: 0 0 5px; font: 500 13px Onest, system-ui, sans-serif; color: var(--fraca); }
 .explicar-mudou tbody th { width: 34%; font-weight: 600; }
 .explicar-mudou td:nth-child(2) { color: var(--fraca); }
 .explicar-mudou td:nth-child(3) { color: var(--verde-texto); font-weight: 600; padding-right: 0; }

@@ -1,0 +1,19 @@
+var m = [[4.0, 7.0], [2.0, 6.0]];
+var det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+se det == 0 {
+    escreva("nao tem inversa");
+} senao {
+    var inv = [[m[1][1] / det, -m[0][1] / det], [-m[1][0] / det, m[0][0] / det]];
+    escreva("det:", det);
+    escreva("inversa:", inv);
+    var prova = [vetor(2, 0.0), vetor(2, 0.0)];
+    para i em 0..2 {
+        para j em 0..2 {
+            para k em 0..2 {
+                prova[i][j] += m[i][k] * inv[k][j];
+            }
+            prova[i][j] = arredondar(prova[i][j], 3) + 0.0;
+        }
+    }
+    escreva("prova:", prova);
+}

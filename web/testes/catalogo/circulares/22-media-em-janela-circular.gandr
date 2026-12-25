@@ -1,0 +1,12 @@
+var precos = [10, 12, 11, 15, 18, 14, 13, 19];
+var janela = vetor(3, 0);
+var somaJ = 0;
+para i em 0..tamanho(precos) {
+    var lugar = i % 3;
+    somaJ -= janela[lugar];
+    janela[lugar] = precos[i];
+    somaJ += precos[i];
+    se i >= 2 {
+        escreva("dia", i + 1, "janela", janela, "media", "${somaJ / 3.0:.2}");
+    }
+}

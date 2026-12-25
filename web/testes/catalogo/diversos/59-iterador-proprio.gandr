@@ -1,0 +1,53 @@
+// percorre a playlist pulando as musicas marcadas
+classe Musica {
+    titulo: texto;
+    pular: logico;
+    construtor(titulo: texto, pular: logico) {
+        isto.titulo = titulo;
+        isto.pular = pular;
+    }
+}
+
+classe Tocador implementa Iterador<Musica> {
+    faixas: Musica[];
+    pos: inteiro = 0;
+
+    construtor(faixas: Musica[]) {
+        isto.faixas = faixas;
+    }
+
+    temProximo(): logico {
+        enquanto isto.pos < tamanho(isto.faixas) e isto.faixas[isto.pos].pular {
+            isto.pos += 1;
+        }
+        retorna isto.pos < tamanho(isto.faixas);
+    }
+
+    proximo(): Musica {
+        var m = isto.faixas[isto.pos];
+        isto.pos += 1;
+        retorna m;
+    }
+}
+
+classe Playlist implementa Iteravel<Musica> {
+    faixas: Musica[] = [];
+
+    colocar(titulo: texto, pular: logico) {
+        isto.faixas.adicionar(novo Musica(titulo, pular));
+    }
+
+    iterador(): Iterador<Musica> {
+        retorna novo Tocador(isto.faixas);
+    }
+}
+
+var lista = novo Playlist();
+lista.colocar("Aquarela", falso);
+lista.colocar("Propaganda", verdadeiro);
+lista.colocar("Trem das Onze", falso);
+lista.colocar("Vinheta", verdadeiro);
+
+para cada m em lista {
+    escreva("tocando", m.titulo);
+}

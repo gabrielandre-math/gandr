@@ -1,0 +1,64 @@
+classe Pagina {
+    nome: texto;
+    links: Pagina[] = [];
+    num: inteiro = -1;
+    baixo: inteiro = -1;
+    empilhada: logico = falso;
+
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+}
+
+var conta = 0;
+var pilha: Pagina[] = [];
+var grupos: texto[] = [];
+
+funcao tarjan(p: Pagina) {
+    p.num = conta;
+    p.baixo = conta;
+    conta += 1;
+    pilha.adicionar(p);
+    p.empilhada = verdadeiro;
+    para cada q em p.links {
+        se q.num == -1 {
+            tarjan(q);
+            p.baixo = minimo(p.baixo, q.baixo);
+        } senao se q.empilhada {
+            p.baixo = minimo(p.baixo, q.num);
+        }
+    }
+    se p.baixo == p.num {
+        var nomes = "";
+        var sai = pilha.removerUltimo();
+        sai.empilhada = falso;
+        nomes = sai.nome;
+        enquanto sai != p {
+            sai = pilha.removerUltimo();
+            sai.empilhada = falso;
+            nomes = nomes + " " + sai.nome;
+        }
+        grupos.adicionar(nomes);
+    }
+}
+
+var home = novo Pagina("home");
+var blog = novo Pagina("blog");
+var post = novo Pagina("post");
+var loja = novo Pagina("loja");
+var carrinho = novo Pagina("carrinho");
+var suporte = novo Pagina("suporte");
+home.links = [blog, loja];
+blog.links = [post];
+post.links = [home];
+loja.links = [carrinho, suporte];
+carrinho.links = [loja];
+
+para cada p em [home, blog, post, loja, carrinho, suporte] {
+    se p.num == -1 {
+        tarjan(p);
+    }
+}
+para cada g em grupos {
+    escreva("grupo:", g);
+}

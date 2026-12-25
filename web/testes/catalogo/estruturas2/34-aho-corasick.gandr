@@ -1,0 +1,47 @@
+// procura varias palavras numa passada so
+var filho: dicionario<caractere, inteiro>[] = [{}];
+var volta = [0];
+var acha: texto[][] = [[]];
+
+funcao cadastra(p: texto) {
+    var s = 0;
+    para cada c em p {
+        se nao filho[s].contem(c) {
+            filho.adicionar({});
+            volta.adicionar(0);
+            acha.adicionar([]);
+            filho[s][c] = tamanho(filho) - 1;
+        }
+        s = filho[s][c];
+    }
+    acha[s].adicionar(p);
+}
+
+funcao ligarVoltas() {
+    var fila: inteiro[] = [];
+    para cada (c, f) em filho[0] { fila.adicionar(f); }
+    enquanto tamanho(fila) > 0 {
+        var s = fila.removerPrimeiro();
+        para cada (c, f) em filho[s] {
+            var v = volta[s];
+            enquanto v != 0 e nao filho[v].contem(c) { v = volta[v]; }
+            volta[f] = filho[v].obter(c, 0);
+            para cada p em acha[volta[f]] { acha[f].adicionar(p); }
+            fila.adicionar(f);
+        }
+    }
+}
+
+para cada p em ["ela", "elas", "la", "cola"] { cadastra(p); }
+ligarVoltas();
+escreva("volta:", volta);
+var est = 0;
+var frase = "colaelas";
+para i em 0..tamanho(frase) {
+    var c = frase[i];
+    enquanto est != 0 e nao filho[est].contem(c) { est = volta[est]; }
+    est = filho[est].obter(c, 0);
+    para cada p em acha[est] {
+        escreva(p, "termina na letra", i);
+    }
+}

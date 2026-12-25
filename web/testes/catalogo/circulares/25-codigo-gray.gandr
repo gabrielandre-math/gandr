@@ -1,0 +1,23 @@
+// cada codigo muda um bit so, e o ultimo volta para o primeiro
+funcao gray(bits: inteiro): texto[] {
+    se bits == 1 { retorna ["0", "1"]; }
+    var menor = gray(bits - 1);
+    var todos1: texto[] = [];
+    para cada g em menor { todos1.adicionar("0" + g); }
+    para i de tamanho(menor) - 1 ate 0 passo -1 {
+        todos1.adicionar("1" + menor[i]);
+    }
+    retorna todos1;
+}
+
+var lista = gray(3);
+escreva(lista);
+para i em 0..tamanho(lista) {
+    var a = lista[i];
+    var b = lista[(i + 1) % tamanho(lista)];
+    var muda = 0;
+    para p em 0..3 {
+        se a[p] != b[p] { muda = p; }
+    }
+    escreva(a, "->", b, "muda o bit", muda);
+}

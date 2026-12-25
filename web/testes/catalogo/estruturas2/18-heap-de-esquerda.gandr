@@ -1,0 +1,38 @@
+// tudo se resolve juntando dois montes pelo lado direito
+classe Monte {
+    v: inteiro;
+    s: inteiro = 1;
+    esq: Monte? = nulo;
+    dir: Monte? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+}
+
+funcao rank(m: Monte?): inteiro { retorna se m == nulo { 0 } senao { m!.s }; }
+
+funcao juntar(a: Monte?, b: Monte?): Monte? {
+    se a == nulo { retorna b; }
+    se b == nulo { retorna a; }
+    var x = a!;
+    var y = b!;
+    se y.v < x.v { x, y = y, x; }
+    x.dir = juntar(x.dir, y);
+    se rank(x.esq) < rank(x.dir) {
+        var t = x.esq;
+        x.esq = x.dir;
+        x.dir = t;
+    }
+    x.s = rank(x.dir) + 1;
+    retorna x;
+}
+
+var m1: Monte? = nulo;
+para cada v em [8, 3, 17, 10] { m1 = juntar(m1, novo Monte(v)); }
+var m2: Monte? = nulo;
+para cada v em [6, 21, 4] { m2 = juntar(m2, novo Monte(v)); }
+var tudo = juntar(m1, m2);
+var ordem: inteiro[] = [];
+enquanto tudo != nulo {
+    ordem.adicionar(tudo!.v);
+    tudo = juntar(tudo!.esq, tudo!.dir);
+}
+escreva(ordem);

@@ -1,0 +1,15 @@
+importar aleatorio;
+
+aleatorio.semente(7);
+var portas = [[1, 2], [0, 2, 3], [0, 1, 4], [1, 4], [2, 3]];
+var visitas = vetor(5, 0);
+var sala = 0;
+para t de 1 ate 40 {
+    visitas[sala] += 1;
+    var sorteio = aleatorio.inteiro(0, tamanho(portas[sala]) - 1);
+    sala = portas[sala][sorteio];
+}
+escreva("parou na sala", sala);
+para i em 0..5 {
+    escreva("sala", i, "#".repetir(visitas[i]), visitas[i]);
+}
