@@ -61,6 +61,8 @@ export class Palco {
   raiz: HTMLElement;
   private fonte: Fonte;
   private trecho: Trecho | null = null;
+  /** O trecho seguinte que já foi buscado. */
+  private adiantado = -1;
   /** Onde começam os trechos já vistos, para voltar por eles. */
   private vistos: number[] = [];
   private carregando = 0;
@@ -207,21 +209,25 @@ export class Palco {
     const vez = ++this.carregando;
     this.tocar(false);
     this.fecharPergunta();
-    const espera = setTimeout(() => {
-      this.pecas.espera.hidden = false;
-      this.raiz.classList.add('e-carregando');
-    }, this.trecho ? 160 : 0);
+    // montar a cena ocupa a página: o aviso tem de estar na tela antes, senão ela só parece travada
+    this.pecas.espera.textContent = this.trecho ? 'Preparando o próximo trecho...' : 'Preparando a animação...';
+    this.pecas.espera.hidden = false;
+    this.raiz.classList.add('e-carregando');
+    if (this.trecho) await new Promise<void>((ok) => {
+      requestAnimationFrame(() => setTimeout(ok, 0));
+      // numa aba que não está à vista os quadros não vêm
+      setTimeout(ok, 120);
+    });
+    if (vez !== this.carregando) return;
     let t: Trecho;
     try {
       t = await this.fonte.pedir(de);
     } catch (e) {
-      clearTimeout(espera);
       if (vez !== this.carregando) return;
       this.pecas.espera.hidden = false;
       this.pecas.espera.textContent = `Não foi possível abrir a animação: ${(e as Error).message}`;
       return;
     }
-    clearTimeout(espera);
     if (vez !== this.carregando) return;
     if (!t.passos.length) {
       this.pecas.espera.hidden = false;
@@ -928,6 +934,10 @@ export class Palco {
         // o programa continua: o trecho seguinte entra sozinho
         if (this.trecho && !this.trecho.acaba) void this.abrirTrecho(this.trecho.ate);
       }
+    }
+    if (this.tocando && this.trecho && !this.trecho.acaba && (this.total - this.t) / this.andando < 12000 && this.adiantado !== this.trecho.ate) {
+      this.adiantado = this.trecho.ate;
+      void this.fonte.adiantar?.(this.adiantado).catch(() => null);
     }
     if (this.trecho?.pede && this.noFim && !this.corrida && this.pergunta === null) this.abrirResposta();
     if (this.perguntar && this.t > antes && this.pergunta === null && !(c && c.ritmo > 2 && c.depois)) {

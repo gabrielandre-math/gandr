@@ -73,16 +73,19 @@ export function misturar(a: string, b: string, u: number) {
   if (u <= 0) return a;
   if (u >= 1) return b;
   const [x, y] = [rgb(a), rgb(b)];
-  return '#' + x.map((v, i) => Math.round(entre(v, y[i], u)).toString(16).padStart(2, '0')).join('');
+  // sem listas no meio do caminho: numa grade de 900 casas isto roda milhares de vezes por quadro
+  return '#' + ((1 << 24) | (Math.round(entre(x[0], y[0], u)) << 16) | (Math.round(entre(x[1], y[1], u)) << 8) | Math.round(entre(x[2], y[2], u))).toString(16).slice(1);
 }
 
+const LUZ = Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
 const claridade = (c: string) => {
-  const [r, g, b] = rgb(c).map((v) => (v / 255 <= 0.04 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const v = rgb(c);
+  return 0.2126 * LUZ[v[0]] + 0.7152 * LUZ[v[1]] + 0.0722 * LUZ[v[2]];
 };
 function contraste(a: string, b: string) {
-  const [x, y] = [claridade(a) + 0.05, claridade(b) + 0.05];
-  return Math.max(x / y, y / x);
+  const x = claridade(a) + 0.05;
+  const y = claridade(b) + 0.05;
+  return x > y ? x / y : y / x;
 }
 
 /** Quando o resultado aparece, em cada tipo: antes disso dá para perguntar. */
@@ -98,6 +101,15 @@ const MUDANCA: Partial<Record<Acontecimento['tipo'], [number, number]>> = {
 
 const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'raso', 'x2', 'y2', 'seta', 'setaInicio', 'camada'] as const;
 
+type Numero = (typeof NUMEROS)[number];
+/** O que muda numa peça entre dois estados. A lista é a mesma em todos os quadros do mesmo momento. */
+const mudancas = new WeakMap<Ator, { y: Ator; quais: Numero[] }>();
+function oQueMuda(x: Ator, y: Ator): Numero[] {
+  let r = mudancas.get(x);
+  if (r?.y !== y) mudancas.set(x, (r = { y, quais: NUMEROS.filter((c) => x[c] !== y[c]) }));
+  return r!.quais;
+}
+
 function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Atores {
   const m: Atores = new Map();
   for (const [k, x] of a) {
@@ -111,7 +123,7 @@ function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Ator
       continue;
     }
     const n = { ...(u < 0.5 ? x : y) };
-    for (const c of NUMEROS) n[c] = entre(x[c], y[c], parado && 'xyzwh'.includes(c[0]) ? (u < 0.5 ? 0 : 1) : u);
+    for (const c of oQueMuda(x, y)) n[c] = entre(x[c], y[c], parado && 'xyzwh'.includes(c[0]) ? (u < 0.5 ? 0 : 1) : u);
     if (x.texto !== y.texto) n.texto = u < 0.5 ? x.texto : y.texto;
     if (x.pontos && y.pontos) n.pontos = parado || x.pontos.length !== y.pontos.length ? (u < 0.5 ? x.pontos : y.pontos) : x.pontos.map(([a, b], i) => [entre(a, y.pontos![i][0], u), entre(b, y.pontos![i][1], u)]);
     m.set(k, n);
@@ -1297,7 +1309,7 @@ function quemTapa(todos: Ator[], proj: ReturnType<typeof projetor>): Tapa[] {
       const x0 = f.x - (a.anc === 'c' ? w / 2 : a.anc === 'd' ? w : 0);
       ts.push({ x0, x1: x0 + w, y0: f.y - a.tam * 0.55 * f.s, y1: f.y + a.tam * 0.5 * f.s });
     } else if (a.forma === 'bloco' || a.forma === 'disco') {
-      const g = a.esp > 0 && a.oco < 0.5 ? proj.ver({ ...a, z: a.z + a.esp }) : f;
+      const g = a.esp > 0 && a.oco < 0.5 ? proj.ver({ x: a.x, y: a.y, z: a.z + a.esp }) : f;
       const [w, h] = [a.w / 2, (a.forma === 'disco' ? a.w : a.h) / 2];
       ts.push({
         x0: Math.min(f.x - w * f.s, g.x - w * g.s), x1: Math.max(f.x + w * f.s, g.x + w * g.s), y0: Math.min(f.y - h * f.s, g.y - h * g.s), y1: Math.max(f.y + h * f.s, g.y + h * g.s),
@@ -1406,7 +1418,7 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     else {
       const lado = longe(a.cor ? misturar(a.cor, t.fundo, 0.55) : misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
       for (let i = 5; i > 0; i--) {
-        const q = proj.ver({ ...a, z: a.z + (a.esp * i) / 5 });
+        const q = proj.ver({ x: a.x, y: a.y, z: a.z + (a.esp * i) / 5 });
         saida.push({ o: 'cir', x: q.x, y: q.y, r: (a.w / 2) * q.s, c: lado, a: a.alfa });
       }
       saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado + 4 * marcado) * s) });
@@ -1417,7 +1429,7 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     if (a.oco > 0.5) saida.push({ o: 'ret', x, y, w, h, r: a.r, c: null, a: a.alfa, b: misturar(longe(t.fraca), t.tinta, a.uso), bw: 1.6, tr: true });
     else {
       if (a.esp > 0) {
-        const q = proj.ver({ ...a, z: a.z + a.esp });
+        const q = proj.ver({ x: a.x, y: a.y, z: a.z + a.esp });
         const [bw, bh] = [a.w * q.s, a.h * q.s];
         const [bx, by] = [q.x - bw / 2, q.y - bh / 2];
         const lado = longe(misturar(misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7), misturar(t.verde, '#000000', 0.45), Math.min(1, a.verde)));

@@ -22,6 +22,8 @@ export interface Fonte {
   /** Como a execução acaba: com um erro, sem parar sozinha (a gravação é que parou) ou no fim do programa. */
   acaba?: 'pede' | 'erro' | 'sem parar' | 'cortada' | 'fim';
   pedir(de: number): Promise<Trecho>;
+  /** Busca antes da hora o que o trecho que começa em `de` vai pedir: quando a cena chega nele, só falta montar. */
+  adiantar?(de: number): Promise<void>;
   /** Quando o programa espera um `leia`: a mesma execução com mais uma resposta. */
   responder?(linha: string): Promise<Fonte | null>;
 }
@@ -511,6 +513,14 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
   // `(ax, ay)` e `(x, y)`: o mesmo nome com x e com y
   const planos = [...new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\(\s*([\p{L}\d_]*?)x([\d_]*)\s*,\s*([\p{L}\d_]*?)y([\d_]*)\s*\)\s*(?:=|em)\s*(?:isto\.)?([\p{L}_][\p{L}\d_]*)/giu)].filter(([, a, b, c, d]) => a === c && b === d).map((x) => x[5])))];
   const linhas = linhasDe({ codigo, arquivos });
+  // os pedidos que o trecho seguinte vai fazer; só os de um trecho, para não guardar o programa inteiro
+  let adiantados = new Map<number, Promise<any>>();
+  const buscar = (de: number) => {
+    const ja = adiantados.get(de);
+    // quem usa a resposta mexe nela: cada uma serve uma vez só
+    adiantados.delete(de);
+    return ja ?? pedir(de, POR_PEDIDO);
+  };
   const respondidos: number[] = [];
   const daLinha = new Map<string, string[]>();
   const nomesDaLinha = (p: Passo) => {
@@ -525,6 +535,17 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
     total: g.total,
     responder,
     acaba: g.erro?.codigo === 'E3030' && responder ? 'pede' : g.truncado ? (g.erro ? 'sem parar' : 'cortada') : g.erro ? 'erro' : 'fim',
+    async adiantar(inicio) {
+      if (adiantados.has(inicio)) return;
+      const daqui = (adiantados = new Map<number, Promise<any>>());
+      for (let [de, n] = [inicio, 0]; de < g.total && n < POR_TRECHO && daqui === adiantados; ) {
+        const resposta = Promise.resolve(pedir(de, POR_PEDIDO));
+        daqui.set(de, resposta);
+        const j = await resposta;
+        if (j.ate <= de) return;
+        [de, n] = [j.ate, n + j.passos.length];
+      }
+    },
     async pedir(inicio) {
       const passos: Passo[] = [];
       let resto: Conta[] = [];
@@ -532,7 +553,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       let valores = 0;
       let depois: Passo | undefined;
       while (de < g.total && passos.length < POR_TRECHO && valores < VALORES) {
-        const j = await pedir(de, POR_PEDIDO);
+        const j = await buscar(de);
         depois = j.depois;
         const vieram: Passo[] = depois ? [...j.passos, depois] : j.passos;
         valores += completar(vieram);
