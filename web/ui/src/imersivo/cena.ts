@@ -794,7 +794,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       // no fim do gesto, o índice que andou já saiu da casa antiga
       const c = at.get(chave!);
       if (c && (arranjo.cenario === 'matriz' || arranjo.cenario === 'colunas')) c.usado = Math.max(c.usado, parte(u, 0.4, 0.6));
-      if (c) c.uso *= 1 - parte(u, 0.45, 0.62);
+      // duas casas na mesma conta, `minimo(v[a], v[b])`: as duas ficam acesas até o resultado
+      const outra = doOperando(ev.conta!.esq.de, ev.conta!.esq.nome);
+      if (c && !(outra && outra !== chave && /^(peca|casa|cena|par):/.test(outra))) c.uso *= 1 - parte(u, 0.45, 0.62);
     }
     if (caixa) {
       const t = anda(parte(u, 0.7, 0.86));
