@@ -253,6 +253,45 @@ function origem(texto: string, p: Passo, partes: Conta['partes'], pecas: Record<
   return null;
 }
 
+/**
+ * Num `para cada` sobre o que uma chamada pronta devolve, de que casa à vista o
+ * valor da volta `n` saiu: `d.obter(k)` e `d.chaves()` são do dicionário, e
+ * `a.concatenar(b)` e `a.inverter()` percorrem os próprios vetores.
+ */
+function deOndeSai(trecho: string, n: number, p: Passo, pecas: Record<string, number[]>): { de: string; pecas: string[] } | null {
+  const [, dono, nome, args] = /\bem\s+([\p{L}_][\p{L}\d_]*)\.(concatenar|obter|chaves|inverter)\((.*)\)\s*(?:\{|faca)?\s*$/u.exec(trecho) ?? [];
+  if (!dono) return null;
+  const casaDe = (quem: string, acha: (o: Passo['montao'][string]) => number) => {
+    const v = variavel(p, quem);
+    const [o, d] = ehRef(v) ? [p.montao[String(v.ref)], p.desenhos.find((x) => x.id === v.ref)] : [];
+    const c = o ? acha(o) : -1;
+    return d && c >= 0 ? { o: o!, c, pecas: [chaveDaCasa(d, p, pecas, 0, c)] } : null;
+  };
+  if (nome === 'chaves') return ((x) => x && { de: dono, pecas: x.pecas })(casaDe(dono, (o) => (o.entradas && n < o.entradas.length ? n : -1)));
+  if (nome === 'inverter') return ((x) => x && { de: dono, pecas: x.pecas })(casaDe(dono, (o) => (o.itens?.length ?? 0) - 1 - n));
+  if (nome === 'concatenar') {
+    const v = variavel(p, dono);
+    const antes = ehRef(v) ? (p.montao[String(v.ref)]?.itens?.length ?? -1) : -1;
+    if (antes < 0 || !/^[\p{L}_][\p{L}\d_]*$/u.test(args)) return null;
+    const quem = n < antes ? dono : args;
+    return ((x) => x && { de: quem, pecas: x.pecas })(casaDe(quem, (o) => (n - (n < antes ? 0 : antes) < (o.itens?.length ?? 0) ? n - (n < antes ? 0 : antes) : -1)));
+  }
+  const chave = textoPronto(/^(?:[^,()]|\([^()]*\))*/.exec(args)![0].trim(), p);
+  return chave === null ? null : ((x) => x && { de: `${dono}[${chave}]`, pecas: x.pecas })(casaDe(dono, (o) => o.entradas?.findIndex(([c]) => resumo(c, p.montao) === chave) ?? -1));
+}
+
+/** O valor de uma chave escrita no código: um nome, um valor ou textos emendados com `+`. */
+function textoPronto(t: string, p: Passo): string | null {
+  const xs = t.split(/\s+\+\s+/).map((x) => {
+    const [, nome] = /^(?:texto\()?([\p{L}_][\p{L}\d_]*)\)?$/u.exec(x) ?? [];
+    const v = nome ? variavel(p, nome) : undefined;
+    return nome ? (v && !ehRef(v) ? (v.texto ?? null) : null) : /^("[^"]*"|-?\d+)$/.test(x) ? x : null;
+  });
+  if (xs.some((x) => x === null)) return null;
+  if (xs.length === 1) return xs[0];
+  return xs.some((x) => x![0] === '"') ? `"${xs.map((x) => x!.replace(/^["`]|["`]$/g, '')).join('')}"` : null;
+}
+
 /** Um objeto que a linha comparou ou passou adiante aparece pelo que diz qual é: `Lia`, e não `dele`. */
 function nomearObjetos(c: Conta, p: Passo) {
   const um = (o: OperandoLido | undefined) => {
@@ -648,6 +687,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   let quieto = -1;
   /** Os laços que já deram a primeira volta. */
   const deram = new Set<string>();
+  const dadas = new Map<string, number>();
   /** Onde acaba o corpo do laço que começa em `ini`. */
   const fimDoCorpo = (p: Passo, ini: number) => {
     const chave = `${p.arquivo}:${ini}`;
@@ -680,6 +720,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     } else if (ondeEstava === undefined ? r.comeca || a.quadros.length > 1 : ondeEstava < ondeEsta || ondeEstava > fimDoCorpo(a, ondeEsta)) deram.delete(laco);
     else if (ondeEstava === undefined) deram.add(laco);
     const primeira = () => !deram.has(laco);
+    /** Quantas voltas ele já deu desta vez. */
+    const voltaDe = () => (primeira() ? 0 : (dadas.get(laco) ?? 0));
     anteriores.length = a.quadros.length;
     anteriores[a.quadros.length] = ondeEsta;
     const antesDaqui = saida.length;
@@ -1204,12 +1246,16 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const aponta = b.desenhos.some((d) => d.apontados?.some((z) => z.nome === x.nome));
         por(k, 'indice', agora(), aponta ? 520 : 760, [`${x.nome} ${primeira() ? 'começa em' : 'vai para'} ${encurtar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, marco: 'volta' });
       } else if (doLaco) {
-        por(k, 'indice', agora(), 900, [`${x.nome} pega o ${primeira() ? 'primeiro' : 'próximo'} valor: ${cortar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, usa, marco: 'volta' });
+        const saiu = deOndeSai(trecho, voltaDe(), a, pecas);
+        por(k, 'indice', agora(), 900, [`${x.nome} pega o ${primeira() ? 'primeiro' : 'próximo'} valor${saiu ? ` de ${encurtar(saiu.de, 24)}` : ''}: ${cortar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, usa: saiu?.pecas ?? usa, marco: 'volta' });
       } else guardar(x.nome, velha?.valor, x.valor, { variavel: x.nome }, {});
     }
 
     porVir = new Set();
-    if (mudaram.length) deram.add(laco);
+    if (mudaram.length) {
+      deram.add(laco);
+      dadas.set(laco, voltaDe() + 1);
+    }
     if (!noFim) porDentro();
 
     if (b.saida.length > a.saida.length) {

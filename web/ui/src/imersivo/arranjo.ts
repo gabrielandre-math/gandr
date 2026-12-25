@@ -356,7 +356,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && simples.length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
-      else saidaDoPrograma(m, e, 0, legenda + 44, n * passo + 40, { linhas: 1 });
+      else saidaDoPrograma(m, e, 0, legenda + 58, n * passo + 40, { linhas: 1 });
       return m;
     },
     camera(e) {

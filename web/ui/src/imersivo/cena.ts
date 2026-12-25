@@ -385,7 +385,27 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     if (arranjo.cenario !== 'colunas') return;
     const alta = Math.max(0, ...[...at.values()].map((a) => (a.alto && Math.abs(a.x - mesa.x) < w / 2 + a.w ? a.h * 1.13 + 58 : 0)));
     const teto = cam.y - cam.h / 2 + 12;
-    mesa.y = Math.max(teto + h / 2, Math.min(mesa.y, -alta - h / 2 - 6));
+    mesa.y = Math.min(mesa.y, -alta - h / 2 - 6);
+    // no telefone as variáveis ficam escritas em cima das barras: a faixa fica ao lado delas ou por cima
+    const proj0 = projetor(cam, tela, 0);
+    const direita = cam.x + tela.w / 2 / proj0.ver(mesa).s - w / 2 - 14;
+    // a faixa está mais perto de quem olha do que o texto: os dois se medem na distância dela
+    const k = proj0.ver({ x: 0, y: 0, z: 0 }).s / proj0.ver(mesa).s;
+    const [emX, emY] = [(x: number) => cam.x + (x - cam.x) * k, (y: number) => cam.y + (y - cam.y) * k];
+    const cobre = (a: Ator) => {
+      const [e, d, t, p] = espacoDe(a);
+      return emX(a.x - e) < mesa.x + w / 2 && emX(a.x + d) > mesa.x - w / 2 && emY(a.y - t) < mesa.y + h / 2 + 6 && emY(a.y + p) > mesa.y - h / 2 - 6;
+    };
+    const textos = [...at.values()].filter((a) => a.forma === 'texto' && a.texto && a.alfa > 0 && a.anc === 'e');
+    const cobertos = textos.filter(cobre);
+    if (cobertos.length) {
+      const ao = Math.max(...cobertos.map((a) => emX(a.x + espacoDe(a)[1]))) + 16 + w / 2;
+      const acima = Math.min(...textos.map((a) => emY(a.y - espacoDe(a)[2]))) - h / 2 - 8;
+      if (ao <= direita) mesa.x = ao;
+      else if (acima - h / 2 >= teto) mesa.y = acima;
+      else for (const a of cobertos) a.alfa *= 1 - parte(u, 0.1, 0.2) + parte(u, 0.9, 1);
+    }
+    mesa.y = Math.max(teto + h / 2, mesa.y);
   };
   /** Ao lado de uma tabela, a faixa começa depois da última coluna. */
   const beiraDaTabela = () => 16 + Math.max(...[...g!.a].map(([k, a]) => (k.startsWith('casa:') ? a.x + a.w / 2 : -Infinity)));
@@ -400,7 +420,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const c = ev.conta!;
     let T = andares ? 56 : arranjo.cenario === 'arvore' ? 34 : arranjo.cenario === 'matriz' && estreita ? 38 : 46;
     // uma conta comprida diminui até caber na tela
-    const letras = c0Letras(ev.conta!) + fecho.length * 0.8;
+    const letras = c0Letras(ev.conta!) + fecho.length * (ehTexto(fecho) ? 1.08 : 0.8);
     T = Math.min(T, (larguraDaFaixa(projetor(cam, tela, 0).ver(mesa).s) - 40) / (letras * 0.6 + 2.6));
     const tn = T * (arranjo.cenario === 'arvore' ? 0.5 : 0.42);
     // o nome de cada valor em cima dele, quando ele não é o próprio número
