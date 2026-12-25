@@ -194,12 +194,17 @@ const paradas = new WeakMap<Passo, EmLetras[]>();
 export const emLetras = (p: Passo): EmLetras[] => [...letrasDaFuncao(p), ...(daEspera.get(moldeDe(p))?.letras ?? []), ...(paradas.get(moldeDe(p)) ?? [])];
 
 /** Um texto que chega a ser maior do que isto, de quem só vai usá-lo depois, tomaria o lugar da função de agora. */
-const BREVE = 14;
-/** Diz se, depois do passo `i`, a chamada aberta na altura `k` ainda passa por uma linha com aquele nome. Um texto comprido não conta. */
+const BREVE = 7;
+/**
+ * Diz se, depois do passo `i`, a chamada aberta na altura `k` ainda vai ler
+ * aquele nome. O laço que volta ao começo, `para cada x em v`, dá outro valor a
+ * `x` sem ler o de agora. Um texto comprido não conta.
+ */
 function ultimoUso(passos: Passo[]): (i: number, k: number, nome: string) => boolean {
   let proxima = 0;
   const abertas: number[] = [];
-  const ate = new Map<string, number>();
+  /** De cada nome de cada chamada, os passos que falam dele, e se é para lhe dar outro valor. */
+  const falam = new Map<string, { i: number; troca: boolean }[]>();
   const compridas = new Set<string>();
   const quais = passos.map((p, i) => {
     const n = p.quadros.length;
@@ -207,11 +212,26 @@ function ultimoUso(passos: Passo[]): (i: number, k: number, nome: string) => boo
     // (outra função na mesma altura é outra chamada)
     if (i && abertas.length === n && passos[i - 1].quadros[n - 1]?.funcao !== p.quadros[n - 1]?.funcao) abertas.pop();
     while (abertas.length < n) abertas.push(proxima++);
-    for (const nome of p.daLinha ?? []) ate.set(`${abertas[n - 1]} ${nome}`, i);
+    const ns = p.daLinha ?? [];
+    const fim = ns[0] === 'para' ? ns.findIndex((x) => x === 'em' || x === 'de') : ns[0] === 'var' ? 2 : 0;
+    for (const [j, nome] of ns.entries()) {
+      const k = `${abertas[n - 1]} ${nome}`;
+      (falam.get(k) ?? falam.set(k, []).get(k)!).push({ i, troca: j < fim && !ns.includes(nome, fim) });
+    }
     for (const v of p.quadros[n - 1]?.variaveis ?? []) if ((v.valor.texto?.length ?? 0) > BREVE) compridas.add(`${abertas[n - 1]} ${v.nome}`);
     return abertas.slice(0, -1);
   });
-  return (i, k, nome) => (ate.get(`${quais[i][k]} ${nome}`) ?? -1) > i && !compridas.has(`${quais[i][k]} ${nome}`);
+  // os passos vêm em ordem: cada nome só anda para a frente na lista dele
+  const onde = new Map<string, number>();
+  return (i, k, nome) => {
+    const quem = `${quais[i][k]} ${nome}`;
+    const xs = falam.get(quem);
+    if (!xs || compridas.has(quem)) return false;
+    let j = onde.get(quem) ?? 0;
+    while (j < xs.length && xs[j].i <= i) j++;
+    onde.set(quem, j);
+    return j < xs.length && !xs[j].troca;
+  };
 }
 
 /**
