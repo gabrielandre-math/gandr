@@ -57,6 +57,11 @@ fn ainda_nao(v: &Visto) -> bool {
     }
 }
 
+/// Quem não é vértice nenhum: `-1`, nulo e, se o programa o usa assim, o zero.
+fn ninguem(v: &Visto, zero: bool) -> bool {
+    ainda_nao(v) || zero && inteiro(v) == Some(0)
+}
+
 fn numero_ou_nada(v: &Visto) -> bool {
     matches!(v, Visto::Simples { tipo, .. } if matches!(*tipo, "inteiro" | "real" | "nulo"))
 }
@@ -309,7 +314,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// Como o programa chama a estrutura agora.
-    fn nome_dela(&self, r: &Retrato, id: u64) -> Option<String> {
+    pub(super) fn nome_dela(&self, r: &Retrato, id: u64) -> Option<String> {
         let eh = |v: &Visto| matches!(v, Visto::Ref(i) if *i == id);
         let nos_quadros = r.quadros.iter().rev().flat_map(|q| &q.variaveis);
         let achado = nos_quadros
@@ -591,6 +596,12 @@ impl<'a> Ctx<'a> {
         todos: &Papeis<'_>,
     ) -> Option<Desenho> {
         let papeis = todos.get(&id)?;
+        if papeis
+            .iter()
+            .any(|p| p.ponta.is_some_and(|p| !p.chegada))
+        {
+            return self.rede_das_pontas(r, id, xs, todos);
+        }
         let papel = papeis.iter().find(|p| p.rede.is_some())?;
         let familias: Vec<usize> = papeis.iter().filter_map(|p| p.vertices).collect();
         let quantos = match papel.rede {
@@ -604,10 +615,12 @@ impl<'a> Ctx<'a> {
         let mut rede = match papel.rede.as_ref()? {
             RedeNoCodigo::DoisLados => return None,
             RedeNoCodigo::Matriz => self.rede_da_matriz(id, xs)?,
-            RedeNoCodigo::Vizinhos(p) => self.rede_dos_vizinhos(id, xs, p)?,
-            RedeNoCodigo::Estados => self.rede_dos_estados(id, xs)?,
+            RedeNoCodigo::Vizinhos(p) => {
+                self.rede_dos_vizinhos(id, xs, p, papel.zero_e_ninguem)?
+            }
+            RedeNoCodigo::Estados => self.rede_dos_estados(id, xs, papel.zero_e_ninguem)?,
             RedeNoCodigo::Arestas { de, para, dirigida } => {
-                let mut rede = self.rede_das_ligacoes(r, id, xs, (de, para), com.casas)?;
+                let mut rede = self.rede_das_ligacoes(r, id, xs, (de, para), (com.casas, papel.do_zero))?;
                 rede.dirigida = Some(*dirigida);
                 rede
             }
@@ -634,6 +647,60 @@ impl<'a> Ctx<'a> {
         }
         self.notas_nos_vertices(r, &com, &mut d, pelo_numero);
         Some(d)
+    }
+
+    /// O grafo que o código diz que o dicionário guarda: cada chave com a lista
+    /// de quem ela alcança, na forma que o programa deu a cada item.
+    pub(super) fn rede_do_dicionario(
+        &self,
+        id: u64,
+        xs: &'a [(Visto, Visto)],
+        todos: &Papeis<'_>,
+    ) -> Option<Desenho> {
+        let papeis = todos.get(&id)?;
+        let (papel, ponta) = papeis.iter().find_map(|p| match &p.rede {
+            Some(RedeNoCodigo::Vizinhos(ponta)) => Some((p, ponta)),
+            _ => None,
+        })?;
+        let mut rede = Rede {
+            porque: "cada chave guarda os vizinhos dela".into(),
+            ..Default::default()
+        };
+        if let Parte::Lugar(k) = ponta {
+            rede.no_par = *k;
+        }
+        for (k, _) in xs {
+            self.vertice_da_rede(k, &mut rede);
+        }
+        for (k, vs) in xs {
+            let de = rede.por_texto[&self.texto_de_chave(k)];
+            let (Visto::Ref(l), Some(Caixa::Vetor(ys) | Caixa::Conjunto(ys))) =
+                (vs, self.caixa(vs))
+            else {
+                return None;
+            };
+            rede.vizinhancas.insert(*l, de);
+            for (i, y) in ys.iter().enumerate() {
+                let quem = self.parte(y, ponta)?;
+                if self.colecao(quem) {
+                    return None;
+                }
+                let peso = self.peso_do_item(y, &[ponta]).map(|p| self.resumo(p));
+                let para = self.vertice_da_rede(quem, &mut rede);
+                rede.arestas
+                    .push((de, para, peso, self.uso_da_casa(*l, i)));
+            }
+        }
+        if rede.arestas.is_empty()
+            || rede.vertices.len() > VERTICES
+            || rede.arestas.len() > LIGACOES
+        {
+            return None;
+        }
+        if papel.duas_vias {
+            rede.dirigida = Some(false);
+        }
+        Some(self.desenho_da_rede(id, rede, None))
     }
 
     /// As chaves das ligações que estes itens dizem.
@@ -784,8 +851,8 @@ impl<'a> Ctx<'a> {
 
     /// `estado = m[estado][entrada]`: uma seta de cada linha para a que a casa
     /// guarda, com a coluna escrita nela quando toda linha tem as mesmas.
-    fn rede_dos_estados(&self, id: u64, xs: &'a [Visto]) -> Option<Rede> {
-        let mut rede = self.rede_dos_vizinhos(id, xs, &Parte::Inteiro)?;
+    fn rede_dos_estados(&self, id: u64, xs: &'a [Visto], zero_e_ninguem: bool) -> Option<Rede> {
+        let mut rede = self.rede_dos_vizinhos(id, xs, &Parte::Inteiro, zero_e_ninguem)?;
         let linha = |x: &Visto| match self.caixa(x) {
             Some(Caixa::Vetor(ys)) => Some(ys.len()),
             _ => None,
@@ -799,20 +866,88 @@ impl<'a> Ctx<'a> {
         }
         rede.dirigida = Some(true);
         rede.porque = "a casa da linha i diz para onde ir de i".into();
-        let mut na_linha = vec![0; xs.len()];
+        let mut colunas = Vec::new();
         for x in xs {
             let Some(Caixa::Vetor(ys)) = self.caixa(x) else {
                 return None;
             };
-            if ys.iter().any(ainda_nao) {
-                return Some(rede);
-            }
+            let com_alguem = ys.iter().enumerate();
+            let com_alguem = com_alguem.filter(|(_, y)| !ninguem(y, zero_e_ninguem));
+            colunas.extend(com_alguem.map(|(k, _)| k.to_string()));
         }
-        for (de, _, peso, _) in &mut rede.arestas {
-            *peso = Some(na_linha[*de].to_string());
-            na_linha[*de] += 1;
+        for ((_, _, peso, _), coluna) in rede.arestas.iter_mut().zip(colunas) {
+            *peso = Some(coluna);
         }
         Some(rede)
+    }
+
+    /// A lista de ligações com um vetor para cada ponta: `origem[a]`,
+    /// `destino[a]` e, num terceiro, o peso.
+    fn rede_das_pontas(
+        &self,
+        r: &Retrato,
+        id: u64,
+        saem: &'a [Visto],
+        todos: &Papeis<'_>,
+    ) -> Option<Desenho> {
+        let papel = todos[&id].iter().find(|p| p.ponta.is_some())?;
+        let (ligacoes, vertices) = (papel.posicoes?, papel.valores?);
+        let vetor = |x: &u64| match self.montao.get(x).copied() {
+            Some(Caixa::Vetor(ys)) if ys.len() == saem.len() => Some(ys),
+            _ => None,
+        };
+        let mut ids: Vec<&u64> = todos.keys().filter(|x| **x != id).collect();
+        ids.sort_unstable();
+        let chegada = |x: &&&u64| {
+            let ps = &todos[**x];
+            ps.iter().any(|p| p.ponta.is_some_and(|p| p.chegada))
+        };
+        let chega = **ids.iter().find(chegada)?;
+        let chegam = vetor(&chega)?;
+        let do_peso = |x: &&&u64| {
+            todos[**x]
+                .iter()
+                .any(|p| p.posicoes == Some(ligacoes) && p.ponta.is_none())
+        };
+        let peso = ids.iter().filter(do_peso).find_map(|x| {
+            let ys = vetor(x)?;
+            let conta = |y: &Visto| eh_tipo(y, "inteiro") || eh_tipo(y, "real");
+            ys.iter().all(conta).then_some((**x, ys))
+        });
+        let familias = [vertices];
+        let com = self.companheiras(r.quadros.last(), id, &familias, 0, todos);
+        let pontas = saem.iter().chain(chegam.iter());
+        let maior = pontas.map(inteiro).collect::<Option<Vec<i64>>>()?;
+        let maior = maior.into_iter().max()?;
+        let n = (usize::try_from(maior).ok()? + 1).max(com.casas);
+        if n > VERTICES || saem.len() > LIGACOES {
+            return None;
+        }
+        let mut rede = Rede {
+            porque: "cada casa é uma ligação".into(),
+            dirigida: Some(papel.ponta?.dirigida),
+            ..Default::default()
+        };
+        self.numerados(0, n, &mut rede);
+        for (k, (a, b)) in saem.iter().zip(chegam).enumerate() {
+            let peso = peso.map(|(_, ys)| self.resumo(&ys[k]));
+            let uso = self.uso_da_casa(id, k).max(self.uso_da_casa(chega, k));
+            rede.arestas
+                .push((posicao(a, n)?, posicao(b, n)?, peso, uso));
+        }
+        if let Some((_, nomes)) = &com.nomes {
+            for (v, t) in rede.vertices.iter_mut().zip(nomes) {
+                v.texto = t.clone();
+            }
+        }
+        let mut d = self.desenho_da_rede(id, rede, None);
+        d.pintura = self.pintar(r, &d, &com, &familias, true);
+        d.pintura.da_lista = true;
+        self.notas_nos_vertices(r, &com, &mut d, true);
+        if let (Some(a), Some(b)) = (self.nome_dela(r, id), self.nome_dela(r, chega)) {
+            d.titulo = format!("{a} e {b}");
+        }
+        Some(d)
     }
 
     fn rede_da_matriz(&self, id: u64, xs: &'a [Visto]) -> Option<Rede> {
@@ -868,7 +1003,13 @@ impl<'a> Ctx<'a> {
         Some(rede)
     }
 
-    fn rede_dos_vizinhos(&self, id: u64, xs: &'a [Visto], ponta: &Parte) -> Option<Rede> {
+    fn rede_dos_vizinhos(
+        &self,
+        id: u64,
+        xs: &'a [Visto],
+        ponta: &Parte,
+        zero_e_ninguem: bool,
+    ) -> Option<Rede> {
         let mut rede = Rede {
             porque: "a casa i guarda os vizinhos de i".into(),
             ..Default::default()
@@ -894,7 +1035,7 @@ impl<'a> Ctx<'a> {
             };
             rede.vizinhancas.insert(*l, de);
             for (k, y) in ys.iter().enumerate() {
-                if *ponta == Parte::Inteiro && ainda_nao(y) {
+                if *ponta == Parte::Inteiro && ninguem(y, zero_e_ninguem) {
                     continue;
                 }
                 let para = posicao(self.parte(y, ponta)?, xs.len())?;
@@ -914,7 +1055,7 @@ impl<'a> Ctx<'a> {
         id: u64,
         xs: &'a [Visto],
         (de, para): (&Parte, &Parte),
-        casas: usize,
+        (casas, do_zero): (usize, bool),
     ) -> Option<Rede> {
         let modelo = xs.first()?;
         let mesma_forma = |v: &Visto| match (self.caixa(modelo), self.caixa(v)) {
@@ -1006,7 +1147,7 @@ impl<'a> Ctx<'a> {
                 return None;
             }
             // quem conta de 1 não tem o zero: o vértice é o texto dele
-            let comeca = usize::from(menor > 0);
+            let comeca = usize::from(menor > 0 && !do_zero);
             rede.por_numero = comeca == 0;
             for i in comeca..n {
                 self.vertice_da_rede(&numero(i), &mut rede);

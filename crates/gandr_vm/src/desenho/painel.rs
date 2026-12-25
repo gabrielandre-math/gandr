@@ -15,6 +15,7 @@ use super::extrair::Ctx;
 use super::indicios::{nome_da_funcao, RedeNoCodigo};
 use super::ligados::{Dona, Solto};
 use super::no_codigo::Papeis;
+use super::nos_em_vetores::NosEmVetores;
 use super::reconhecer::FormasDasClasses;
 use super::redes::Semente;
 use super::{Corpo, Desenho};
@@ -155,8 +156,10 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         } else {
             HashMap::new()
         },
+        em_vetores: Vec::new(),
         p: Painel::default(),
     };
+    m.em_vetores = m.ctx.nos_em_vetores(r, &m.papeis);
     let n = r.quadros.len();
     if let Some(q) = r.quadros.last() {
         for (nome, v) in &q.variaveis {
@@ -243,6 +246,8 @@ struct Montador<'a> {
     cena: bool,
     /// O que o código faz com cada estrutura (só no modo de assistir).
     papeis: Papeis<'a>,
+    /// As listas e árvores guardadas em vetores.
+    em_vetores: Vec<NosEmVetores>,
     p: Painel,
 }
 
@@ -554,6 +559,9 @@ impl<'a> Montador<'a> {
 
     /// O grafo ou a árvore que o código revela numa coleção que o nome não diz.
     fn rede_pelo_uso(&self, id: u64, c: &'a Caixa) -> Option<Desenho> {
+        if let Some(g) = self.em_vetores.iter().find(|g| g.vetores.contains(&id)) {
+            return g.desenho.clone().filter(|_| g.primeiro == id);
+        }
         let Caixa::Vetor(xs) = c else {
             return self.ctx.caminho_do_papel(self.r, id, c, &self.papeis);
         };
@@ -1140,7 +1148,10 @@ impl<'a> Montador<'a> {
             return true;
         }
         let mut d = match c {
-            Caixa::Dicionario(_) => self.ctx.grafo_de(v, nome, self.dona),
+            Caixa::Dicionario(xs) => self
+                .ctx
+                .grafo_de(v, nome, self.dona)
+                .or_else(|| self.ctx.rede_do_dicionario(id, xs, &self.papeis)),
             Caixa::Vetor(xs) => self
                 .ctx
                 .tabela_da_variavel(id, xs, nome)
@@ -1163,7 +1174,12 @@ impl<'a> Montador<'a> {
                 d.pintura = self.ctx.pintura_do_grafo(self.r, id, &mut d, &self.papeis);
             }
             self.cobrir(v, 2);
-            if let (true, Corpo::Baldes { .. }) = (self.cena, &d.corpo) {
+            // o item de um dicionário de vizinhos já é a ligação
+            let das_ligacoes = match &d.corpo {
+                Corpo::Grafo { vertices, .. } => vertices.iter().all(|v| v.id.is_none()),
+                _ => false,
+            };
+            if self.cena && (das_ligacoes || matches!(d.corpo, Corpo::Baldes { .. })) {
                 self.cobrir_tudo(id);
             }
             self.por(id, nome, espera, Conteudo::Cena(Box::new(d)));
