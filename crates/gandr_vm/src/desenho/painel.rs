@@ -134,6 +134,7 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
     let mut ctx = Ctx::novo(r);
     ctx.usos = Some(&r.usos);
     ctx.cena = cena;
+    ctx.no_ar = cena.then_some(&r.no_ar);
     let mut m = Montador {
         r,
         ctx,
@@ -160,8 +161,18 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         p: Painel::default(),
     };
     m.em_vetores = m.ctx.nos_em_vetores(r, &m.papeis);
-    let n = r.quadros.len();
-    if let Some(q) = r.quadros.last() {
+    // a cena não mostra o construtor por dentro: enquanto ele roda, quem fala é
+    // a linha que criou o objeto, com o que ela já tem pronto
+    // (só o de um nó: a estrutura que se arruma no próprio construtor aparece)
+    let de_no = |q: &crate::QuadroVisto| {
+        let isto = q.variaveis.iter().find(|(nome, _)| **nome == *"isto");
+        matches!(isto, Some((_, Visto::Ref(id))) if m.ctx.papeis_de(*id).is_some())
+    };
+    let em_obra = r.quadros.iter().skip(1).rev();
+    let em_obra = em_obra.take_while(|q| cena && &*q.funcao == "construtor" && de_no(q));
+    let quadros = &r.quadros[..r.quadros.len() - em_obra.count()];
+    let n = quadros.len();
+    if let Some(q) = quadros.last() {
         for (nome, v) in &q.variaveis {
             m.visitar(v, nome, 0, false);
         }
@@ -170,10 +181,10 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
     for (nome, v) in &r.globais {
         m.visitar(v, nome, 0, false);
     }
-    for q in r.quadros[..n.saturating_sub(1)].iter().rev() {
+    for q in quadros[..n.saturating_sub(1)].iter().rev() {
         // a chamada de agora pode ter só um nulo na mão: a estrutura que as
         // outras da mesma recursão percorrem continua à vista
-        let da_recursao = r.quadros.last().is_some_and(|t| t.funcao == q.funcao);
+        let da_recursao = quadros.last().is_some_and(|t| t.funcao == q.funcao);
         for (nome, v) in &q.variaveis {
             if let (true, true, Visto::Ref(id)) = (cena, da_recursao, v) {
                 m.da_recursao.insert(*id);
@@ -182,6 +193,17 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         }
     }
     if cena {
+        // as chamadas de fora primeiro: os pedaços soltos ficam na ordem em
+        // que a recursão desce
+        m.global = false;
+        for (id, _) in &r.no_ar.soltos {
+            m.visitar(&Visto::Ref(*id), "", 0, false);
+        }
+        for (nome, v) in r.quadros[n..].iter().flat_map(|q| &q.variaveis) {
+            if matches!(v, Visto::Ref(id) if **nome != *"isto" && m.ctx.papeis_de(*id).is_some()) {
+                m.visitar(v, "", 0, false);
+            }
+        }
         m.ligadas();
     } else {
         m.campos_dos_comuns();

@@ -122,6 +122,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
                 continue;
             };
             r.com_estaticos(&das_classes);
+            r.com_os_no_ar();
             let saindo = r.com_saindo();
             // depois do retrato: é ele que numera os objetos
             da_biblioteca.iter_mut().for_each(|c| com_os_numeros(v, c));

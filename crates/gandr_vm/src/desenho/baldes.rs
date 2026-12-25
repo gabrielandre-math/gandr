@@ -344,7 +344,7 @@ impl<'a> Ctx<'a> {
                 e.id = Some(*id);
                 let papeis = self.papeis_de(*id).unwrap_or_default();
                 let achar = |nomes: &[&str]| nomes.iter().find_map(|n| self.campo(c, n));
-                let chave = achar(&["chave", "key", "k", "nome"]);
+                let mut chave = achar(&["chave", "key", "k", "nome"]);
                 let mut valor = achar(&["valor", "value", "v", "dado", "info"]);
                 if self.usos.is_some() && chave.is_some() && valor.is_none() {
                     // o único outro dado do nó é o que a chave guarda
@@ -356,6 +356,12 @@ impl<'a> Ctx<'a> {
                         (Some((_, v)), None) => Some(v),
                         _ => None,
                     };
+                }
+                if self.cena && chave.is_none() && valor.is_none() {
+                    // nenhum nome conhecido: o campo que diz quem é o nó e o outro dado dele
+                    let nome = self.campo_que_nomeia(c, &papeis, true);
+                    chave = nome.as_deref().and_then(|n| self.campo(c, n));
+                    valor = nome.and_then(|n| self.outro_dado(c, &papeis, &n));
                 }
                 e.texto = match (chave, valor) {
                     (Some(k), Some(v)) => format!("{}: {}", self.resumo(k), self.resumo(v)),
