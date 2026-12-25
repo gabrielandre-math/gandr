@@ -1,13 +1,12 @@
 // Sem uma IA conectada: o que dá para fazer daqui, sem fechar a cena. No app,
-// a conta do plano; no navegador, a chave, e o caminho até o app.
+// a conta do plano; no navegador, o plano pelo app e, depois, a chave.
 import { useEffect, useMemo } from 'react';
 import { ler, useEstado } from '../estado';
 import { abrirPreferenciasDaIa, cancelarEntrada, conferirClaudeCode, entrarChatGpt } from '../ia';
 import * as c from '../controle';
 import { NATIVO } from '../nativo';
 import { marcaDoProvedor } from '../marcas/ia';
-
-const PAGINA_DO_APP = 'https://github.com/gabrielandre-math/gandr/releases';
+import { PlanoNoApp } from '../componentes/PlanoNoApp';
 
 function Marca({ id }: { id: string }) {
   const html = useMemo(() => marcaDoProvedor(id), [id]);
@@ -66,20 +65,11 @@ function NoApp() {
 function NoNavegador() {
   return (
     <>
-      <p className="explicar-chamada">Para uma IA explicar este passo, conecte a sua.</p>
-      <div className="explicar-caminho">
-        <h4>Com a conta do seu plano</h4>
-        <p>Entrar com o plano do ChatGPT ou do Claude só dá certo no app de computador. Aqui no navegador, não.</p>
-        <p>Baixe este projeto, importe no app e aperte <strong>Assistir</strong> lá.</p>
-        <div className="explicar-fila">
-          <button type="button" id="btExplicarApp" className="explicar-botao forte" onClick={() => window.open(PAGINA_DO_APP, '_blank', 'noopener')}>Ver a página do app</button>
-          <button type="button" id="btExplicarBaixar" className="explicar-botao" onClick={() => c.exportarProjeto('zip')}>Baixar este projeto</button>
-        </div>
-      </div>
-      <div className="explicar-caminho">
-        <h4>Com uma chave, aqui mesmo</h4>
-        <p>A chave se cria na página do provedor, que cobra pelo uso. Ela fica só nesta aba e some quando a página recarrega.</p>
-        <button type="button" id="btExplicarChave" className="explicar-botao" onClick={outrasFormas}>Escolher o provedor e colar a chave</button>
+      <p className="explicar-chamada">Conecte uma IA para pedir explicações.</p>
+      <PlanoNoApp id="btExplicarApp" />
+      <div className="explicar-chave">
+        <button type="button" id="btExplicarChave" className="explicar-solto" onClick={outrasFormas}>Usar uma chave de API aqui no navegador</button>
+        <p className="explicar-miudo">Crie a chave no site do provedor, que cobra pelo uso. Ela vale só para esta aba e é apagada quando você recarrega a página.</p>
       </div>
     </>
   );

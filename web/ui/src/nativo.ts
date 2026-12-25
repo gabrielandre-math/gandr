@@ -179,6 +179,7 @@ export const abrirPasta = () => invoke<PastaAberta | null>('abrir_pasta');
 export type Inicial =
   | { tipo: 'arquivo'; nome: string; texto: string }
   | { tipo: 'pasta'; pasta: PastaAberta }
+  | { tipo: 'link'; fragmento: string; assistir: boolean }
   | { tipo: 'erro'; caminho: string; mensagem: string };
 export const arquivosIniciais = () => invoke<Inicial[]>('arquivos_iniciais');
 /** Avisa quando o sistema manda abrir mais arquivos com o app já aberto (macOS). */

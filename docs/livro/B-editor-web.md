@@ -155,7 +155,9 @@ paga vem primeiro, sem chave:
   o login que você fez nele (`claude` e depois `/login`). O app não vê nem
   guarda o token do Claude; o uso conta no limite do seu plano.
 
-No navegador, só a chave de API e o Ollama.
+No navegador, dá para usar a chave de API e o Ollama. O login com o plano só
+funciona no app, e o botão **Abrir no app** leva o programa que está na tela
+para lá. O app abre o código e pergunta antes de rodar.
 
 Num exercício com `modo_prova = true` (apêndice F), a ajuda não existe: os
 botões não são montados, o app recusa qualquer envio antes de abrir conexão e

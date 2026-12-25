@@ -11,6 +11,11 @@ O que muda em relação ao navegador:
 - **Salvar.** `Ctrl+S` grava na pasta do projeto; fora de uma pasta, abre a janela do sistema para escolher onde salvar.
 - **Abrir com.** `gandr-ide prova.alg` (ou "Abrir com" no sistema) abre o arquivo num projeto só dele. Arquivos do VisuAlg e do
   Portugol são traduzidos para Gandr ao abrir; os gravados em Windows-1252 são lidos certo.
+- **Abrir no app.** O botão do editor web chama `gandr://abrir?p=...`, com o projeto dentro do link, no formato de
+  `web/compartilhar.js`. O sistema entrega o link ao app (os instaladores registram o nome; o AppImage registra ao abrir). Qualquer
+  página pode chamar um link desses, então o app só aceita esse formato, abre o código como projeto novo e pergunta antes de rodar.
+  No modo prova, o link é recusado.
+- **Uma janela só.** No Windows e no Linux, abrir outro arquivo ou link com o app aberto usa a janela que já existe.
 - **Parar.** O botão Parar interrompe o programa na hora, inclusive um `tempo.dormir` longo, sem recarregar o núcleo.
 - **Ajuda da IA.** Quem envia o pedido é o app (em Rust), não a página: a página não tem permissão de rede. A chave fica no cofre
   do sistema (Chaves do macOS, Gerenciador de Credenciais do Windows ou o chaveiro do Linux), nunca num arquivo do projeto, e a

@@ -1,9 +1,12 @@
 //! Arquivos e pastas que o sistema manda abrir: os caminhos passados ao
 //! programa (`gandr-ide prova.alg`, "Abrir com" no Windows e no Linux) e os
-//! que o macOS entrega depois que o app já abriu.
+//! que o macOS entrega depois que o app já abriu. E os links `gandr://abrir`,
+//! que o botão Abrir no app do editor web usa para trazer o programa para cá.
 //!
 //! Um arquivo é lido uma vez e entra no projeto como texto; uma pasta passa a
 //! ser permitida e abre como projeto, igual à escolhida na janela do sistema.
+//! Um link só traz texto: qualquer página pode chamar um, então aqui ele é
+//! conferido por inteiro, e a página abre o código sem rodar nada.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,17 +18,88 @@ use crate::pastas::{self, PastaAberta, Permitidas, MAIOR_ARQUIVO};
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "tipo", rename_all = "lowercase")]
 pub enum Inicial {
-    Arquivo { nome: String, texto: String },
-    Pasta { pasta: PastaAberta },
-    Erro { caminho: String, mensagem: String },
+    Arquivo {
+        nome: String,
+        texto: String,
+    },
+    Pasta {
+        pasta: PastaAberta,
+    },
+    /// O projeto comprimido de um link (`p=...`, o formato de web/compartilhar.js).
+    Link {
+        fragmento: String,
+        assistir: bool,
+    },
+    Erro {
+        caminho: String,
+        mensagem: String,
+    },
 }
 
-/// Os caminhos da linha de comando (sem o próprio programa e sem opções).
-pub fn caminhos_da_linha(args: impl IntoIterator<Item = String>) -> Vec<PathBuf> {
+/// O que o sistema mandou abrir e a página ainda não pegou.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pedido {
+    Caminho(PathBuf),
+    Link(String),
+}
+
+/// O nome que o app registra no sistema (tauri.conf.json, `deep-link`).
+pub const ESQUEMA: &str = "gandr:";
+/// O maior link aceito. O projeto dentro dele ainda passa pelo limite de web/compartilhar.js.
+const MAIOR_LINK: usize = 1 << 20;
+
+fn e_link(a: &str) -> bool {
+    a.get(..ESQUEMA.len())
+        .is_some_and(|e| e.eq_ignore_ascii_case(ESQUEMA))
+}
+
+/// Lê `gandr://abrir?p=...&assistir=1`. O que não for exatamente isso é recusado.
+pub fn ler_link(link: &str) -> Result<Inicial, String> {
+    let recusa = || "o link não é de um programa do Gandr".to_string();
+    if link.len() > MAIOR_LINK {
+        return Err("o link é grande demais".into());
+    }
+    if !e_link(link) {
+        return Err(recusa());
+    }
+    let (acao, dados) = link[ESQUEMA.len()..].split_once('?').ok_or_else(recusa)?;
+    // o Windows põe uma barra depois do nome
+    if !acao.trim_matches('/').eq_ignore_ascii_case("abrir") {
+        return Err(recusa());
+    }
+    let mut projeto = None;
+    let mut assistir = false;
+    for parte in dados.split('&') {
+        match parte.split_once('=') {
+            Some(("p", v)) => projeto = Some(v),
+            Some(("assistir", v)) => assistir = v == "1",
+            _ => return Err(recusa()),
+        }
+    }
+    let p = projeto.ok_or_else(recusa)?;
+    let certo = p.len() > 1
+        && matches!(p.as_bytes()[0], b'd' | b'l')
+        && p.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if !certo {
+        return Err("o link está cortado ou corrompido".into());
+    }
+    Ok(Inicial::Link {
+        fragmento: format!("p={p}"),
+        assistir,
+    })
+}
+
+/// O que veio na linha de comando (sem o próprio programa e sem opções). Os
+/// caminhos relativos valem a partir de `pasta`, a de quem chamou.
+pub fn pedidos_da_linha(args: impl IntoIterator<Item = String>, pasta: &Path) -> Vec<Pedido> {
     args.into_iter()
         .skip(1)
         .filter(|a| !a.starts_with('-'))
-        .map(PathBuf::from)
+        .map(|a| match e_link(&a) {
+            true => Pedido::Link(a),
+            false => Pedido::Caminho(pasta.join(a)),
+        })
         .collect()
 }
 
@@ -63,11 +137,20 @@ fn ler_arquivo(caminho: &Path) -> Result<String, String> {
     Ok(decodificar(&bytes))
 }
 
-/// Lê cada caminho. Pastas ficam permitidas para o app gravar nelas.
-pub fn abrir(caminhos: &[PathBuf], permitidas: &mut Permitidas) -> Vec<Inicial> {
-    caminhos
+/// Lê cada pedido. Pastas ficam permitidas para o app gravar nelas; um link nunca permite nada.
+pub fn abrir(pedidos: &[Pedido], permitidas: &mut Permitidas) -> Vec<Inicial> {
+    pedidos
         .iter()
-        .map(|c| {
+        .map(|p| {
+            let c = match p {
+                Pedido::Caminho(c) => c,
+                Pedido::Link(l) => {
+                    return ler_link(l).unwrap_or_else(|mensagem| Inicial::Erro {
+                        caminho: "o link".into(),
+                        mensagem,
+                    })
+                }
+            };
             let erro = |mensagem: String| Inicial::Erro {
                 caminho: c.to_string_lossy().into_owned(),
                 mensagem,
@@ -105,11 +188,56 @@ mod testes {
 
     #[test]
     fn so_caminhos_entram() {
-        let a = ["gandr-ide", "--x", "prova.alg", "pasta"].map(String::from);
+        let a = ["gandr-ide", "--x", "prova.alg", "GANDR://abrir?p=dA"].map(String::from);
         assert_eq!(
-            caminhos_da_linha(a),
-            vec![PathBuf::from("prova.alg"), PathBuf::from("pasta")]
+            pedidos_da_linha(a, Path::new("aula")),
+            vec![
+                Pedido::Caminho(Path::new("aula").join("prova.alg")),
+                Pedido::Link("GANDR://abrir?p=dA".into())
+            ]
         );
+    }
+
+    #[test]
+    fn le_o_link_do_editor_web() {
+        let certo = |assistir| {
+            Ok(Inicial::Link {
+                fragmento: "p=dAb_9-".into(),
+                assistir,
+            })
+        };
+        assert_eq!(ler_link("gandr://abrir?p=dAb_9-&assistir=1"), certo(true));
+        assert_eq!(ler_link("gandr://abrir/?p=dAb_9-"), certo(false));
+        assert_eq!(ler_link("Gandr:abrir?assistir=0&p=dAb_9-"), certo(false));
+    }
+
+    #[test]
+    fn recusa_link_que_nao_e_de_programa() {
+        for l in [
+            "",
+            "gandr:",
+            "gandr://abrir",
+            "gandr://abrir?",
+            "gandr://abrir?p=",
+            "gandr://abrir?p=d",
+            "gandr://abrir?p=xAAAA",
+            "gandr://abrir?p=dAA AA",
+            "gandr://abrir?p=dAA%20--prova",
+            "gandr://abrir?p=dAA\" --prova",
+            "gandr://abrir?p=dAAção",
+            "gandr://apagar?p=dAAAA",
+            "gandr://abrir?p=dAAAA&pasta=/etc",
+            "gandr://abrir?p=dAAAA#x",
+            "file:///etc/passwd",
+            "çççççç",
+        ] {
+            assert!(ler_link(l).is_err(), "{l}");
+        }
+        assert!(ler_link(&format!("gandr://abrir?p=d{}", "A".repeat(MAIOR_LINK))).is_err());
+        // um link estragado vira aviso e não mexe nas pastas permitidas
+        let mut p = Permitidas::carregar(None);
+        let r = abrir(&[Pedido::Link("gandr://abrir?p=x".into())], &mut p);
+        assert!(matches!(&r[0], Inicial::Erro { caminho, .. } if caminho == "o link"));
     }
 
     #[test]
@@ -130,10 +258,10 @@ mod testes {
         let mut p = Permitidas::carregar(None);
         let r = abrir(
             &[
-                dir.join("conta.alg"),
-                dir.join("proj"),
-                dir.join("foto.png"),
-                dir.join("sumiu.alg"),
+                Pedido::Caminho(dir.join("conta.alg")),
+                Pedido::Caminho(dir.join("proj")),
+                Pedido::Caminho(dir.join("foto.png")),
+                Pedido::Caminho(dir.join("sumiu.alg")),
             ],
             &mut p,
         );
