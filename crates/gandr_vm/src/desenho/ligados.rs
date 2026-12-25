@@ -835,6 +835,11 @@ impl<'a> Ctx<'a> {
             Some(Caixa::Objeto { classe, .. }) => Some(&**classe),
             _ => None,
         };
+        // filhos de uma classe só, ligados pelo tipo dela, são da mesma família
+        let parentes = |a: &str, b: &str| {
+            let de = |c: &str| self.classes.tipo_da_ligacao(c).filter(|_| self.cena);
+            self.classes.aparentadas(a, b) || de(a).is_some_and(|t| de(b) == Some(t))
+        };
         // de quem é cada grupo de nós
         let mut do_grupo: BTreeMap<u64, Vec<&Dona>> = BTreeMap::new();
         let mut vazias: Vec<&Dona> = Vec::new();
@@ -860,7 +865,7 @@ impl<'a> Ctx<'a> {
             let aqui = soltos.iter().any(|s| !s.espera && grupos.achar(s.no) == r);
             let das_donas: Vec<u64> = do_grupo
                 .iter()
-                .filter(|(&g, _)| familia(g).is_some_and(|c| self.classes.aparentadas(classe, c)))
+                .filter(|(&g, _)| familia(g).is_some_and(|c| parentes(classe, c)))
                 .map(|(&g, _)| g)
                 .collect();
             let do_metodo = das_donas
@@ -873,7 +878,7 @@ impl<'a> Ctx<'a> {
                     !d.espera
                         && self
                             .classe_do_no(d.id)
-                            .is_some_and(|c| self.classes.aparentadas(classe, &c))
+                            .is_some_and(|c| parentes(classe, &c))
                 })
                 .collect();
             let vazia = da_familia
@@ -893,7 +898,7 @@ impl<'a> Ctx<'a> {
                     let outro = sem_dona
                         .iter()
                         .copied()
-                        .find(|&o| familia(o).is_some_and(|c| self.classes.aparentadas(classe, c)));
+                        .find(|&o| familia(o).is_some_and(|c| parentes(classe, c)));
                     match outro {
                         Some(o) => grupos.unir(o, r),
                         None => sem_dona.push(r),

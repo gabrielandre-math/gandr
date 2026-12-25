@@ -119,13 +119,13 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
           const t = texto(v.valor);
           // nos dois lados há um vértice 0: o núcleo diz qual é o da variável
           const ali = apontam?.get(v.nome);
-          if (t === null || (apontam ? !ali || (q.fundo !== topo && q.vs !== p.globais) : !peca.has(t) || !andaEm(d.id, q.funcao, v.nome, p.usos))) continue;
+          if (t === null || (apontam ? !ali || (q.fundo !== topo && q.vs !== p.globais && !d.pintura?.deTodos) : !peca.has(t) || !andaEm(d.id, q.funcao, v.nome, p.usos))) continue;
           base = base < 0 ? q.fundo : Math.min(base, q.fundo);
           const k = `${q.fundo}/${v.nome}`;
           vivas.add(k);
           const antes = s.quando.get(k);
           if (!antes || antes[0] !== t) s.quando.set(k, [t, i]);
-          if (q.fundo === topo || q.vs === p.globais) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: ali ?? peca.get(t)!, i: s.quando.get(k)![1] });
+          if (q.fundo === topo || q.vs === p.globais || d.pintura?.deTodos) if (!agora.some((a) => a.nome === v.nome)) agora.push({ nome: v.nome, em: ali ?? peca.get(t)!, i: s.quando.get(k)![1] });
         }
       for (const k of [...s.quando.keys()]) if (!vivas.has(k)) s.quando.delete(k);
       // uma busca que terminou, dentro de uma função, e outra que começa: as marcas são da nova
