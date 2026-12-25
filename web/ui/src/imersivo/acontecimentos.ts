@@ -1986,9 +1986,11 @@ const dizPosicao = (p: Passo, d: Desenho) => (nome: string) => {
 
 /** Os nomes de uma estrutura na última linha da função: o campo que a guarda agora e as variáveis da função que ainda apontam para ela. */
 const comAsDela = (novo: Desenho, antes: Desenho, p: Passo) => {
-  if (!novo.deFora) return novo.deFora;
-  const dela = antes.nomes.filter((n) => variavel(p, n)?.ref === novo.id);
-  return [...new Set([...novo.deFora.split(' e '), ...dela])].join(' e ');
+  const isto = variavel(p, 'isto')?.ref;
+  // de volta a quem chamou, `mesa.dentro` já é o nome que ela tem: vale o mesmo aqui, onde `mesa` é o `isto`
+  const doCampo = novo.deFora?.split(' e ') ?? (isto === undefined ? [] : novo.nomes.filter((n) => n.includes('.') && !n.startsWith('isto.') && p.globais.concat(...p.quadros.map((q) => q.variaveis)).some((v) => v.nome === n.split('.')[0] && v.valor.ref === isto)));
+  if (!doCampo.length) return novo.deFora;
+  return [...new Set([...doCampo, ...antes.nomes.filter((n) => variavel(p, n)?.ref === novo.id)])].join(' e ');
 };
 
 /** A última linha de uma função já mudou a memória, mas quem apontava lá dentro ainda está no lugar. */
