@@ -40,6 +40,8 @@ export interface Andar {
   tem?: string;
 }
 export const VAO = '\u25a2';
+/** `Galho "Bangu".altura()` sem a classe, para quando falta lugar: `"Bangu".altura()`. */
+export const soONome = (titulo: string) => titulo.replace(/^\p{Lu}[\p{L}\d_]* (?=["\d-])/u, '');
 
 /** A troca em andamento: o valor de `p` está guardado fora, em `nome`. */
 export interface Troca {
@@ -1437,9 +1439,12 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const segue = aosPoucos && recebidas(novo).some((v) => v.nome !== 'isto' && !geradora(b, novo.funcao)!.includes(v.nome));
         if (!segue) contagem.chama++;
         caminho = [];
+        // numa recursão de nomes compridos a frase cita três chamadas: a classe já está na cena
+        const longa = recursiva && deCima.titulo.length * 2 + titulo.length > 72;
+        const diz = (t: string) => (longa && /"/.test(t) ? soONome(t) : t);
         por(k, 'chama', em(k + 1), 1500, [
-          `${pronta ?? (deCima.titulo === 'programa principal' ? 'O programa' : deCima.titulo)} ${aosPoucos ? `pede ${segue ? 'o próximo' : 'o primeiro'} valor de` : verbo} ${titulo}. `,
-          segue ? 'A função continua de onde parou.' : recursiva ? `Quando terminar, volta para ${deCima.titulo}.` : com ? `${simples.length > 1 ? 'Parâmetros' : 'Parâmetro'}: ${com}.` : '',
+          `${pronta ?? (deCima.titulo === 'programa principal' ? 'O programa' : diz(deCima.titulo))} ${aosPoucos ? `pede ${segue ? 'o próximo' : 'o primeiro'} valor de` : verbo} ${diz(titulo)}. `,
+          segue ? 'A função continua de onde parou.' : recursiva ? `Quando terminar, volta para ${diz(deCima.titulo)}.` : com ? `${simples.length > 1 ? 'Parâmetros' : 'Parâmetro'}: ${com}.` : '',
         ], { marco: 'chamada', usa: emenda ? undefined : lidas(true), ...((emenda || a !== ps[k]) && q ? { linha: q.linha, trecho: [0, 999] as [number, number] } : {}) });
       }
       continue;
