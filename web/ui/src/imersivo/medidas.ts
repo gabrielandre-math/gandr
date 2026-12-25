@@ -4,7 +4,7 @@ import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
 import { desviar } from './desvio';
 import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
-import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
+import { ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
 import { emCasa, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
@@ -58,6 +58,8 @@ export interface Tamanhos {
   desiguais: Set<number>;
   /** Os dicionários que guardam coleções. */
   comColecao: Set<number>;
+  /** Da fila, da pilha e do heap: o mais de casas que cada um chega a ter, e as letras da maior. */
+  fileiras: Map<number, [number, number]>;
   /** As variáveis que já apontaram para uma linha e para uma coluna de cada tabela. */
   eixos: Map<number, [Set<string>, Set<string>]>;
   /** Os vetores de textos do mesmo tamanho que formam um quadro, com uma linha embaixo da outra (`#..#`), e quantas letras cada linha tem. */
@@ -122,7 +124,22 @@ export interface Cenas {
   virados: Map<number, [number, number]>;
 }
 /** O desenho como ele cabe na tela: a lista desce, no telefone, e fica com as setas curtas, no computador. */
-export const naTela = (d: Desenho, estreita: boolean) => desviar(estreita ? emPeNaTela(d) : apertar(d));
+const semAviso = new WeakMap<Cena, Cena>();
+/** Vazio, o heap não tem árvore nem vetor: um aviso basta. */
+function umAvisoSo(c: Cena): Cena {
+  let r = semAviso.get(c);
+  if (!r) semAviso.set(c, (r = c.pecas.length < 4 && c.pecas.some((q) => q.texto === '(heap vazio)') ? { ...c, pecas: c.pecas.filter((q) => q.texto !== '(vazio)') } : c));
+  return r;
+}
+export const naTela = (d: Desenho, estreita: boolean) => desviar(umAvisoSo(estreita ? emPeNaTela(d) : apertar(d)));
+/** As casas de uma fila, de uma pilha ou de um heap, na ordem em que elas estão. Nada nos outros desenhos. */
+export function casasDoDesenho(d: Desenho): Peca[] | null {
+  if (!/^(fila|pilha|deque|heap)$/.test(d.forma)) return null;
+  const casas = (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor' && q.chave);
+  // o heap é desenhado duas vezes, como árvore e como vetor: contam as do vetor
+  const doVetor = casas.filter((q) => q.chave!.startsWith('hvv'));
+  return doVetor.length ? doVetor : casas;
+}
 export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(moldeDe(p)) ?? 0];
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
@@ -489,7 +506,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const quadros = new Map<number, Quadro>();
@@ -506,6 +523,8 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
         t.desenhadas.add(d.id);
+        const casas = casasDoDesenho(d);
+        if (casas) t.fileiras.set(d.id, [Math.max(t.fileiras.get(d.id)?.[0] ?? 0, casas.length), Math.max(t.fileiras.get(d.id)?.[1] ?? 0, ...casas.map((q) => q.texto?.length ?? 0))]);
         continue;
       }
       const naLinha = new Map<number, number>();

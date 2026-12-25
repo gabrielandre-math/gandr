@@ -363,9 +363,15 @@ function virarGrafo(c: Cena, minimo = 2): Cena | null {
   }));
   const fundo = linhas ? Math.min(26, 12 * linhas - 4) : minimo < 2 && c.pecas.some((q) => q.tipo === 'texto') ? 14 : 0;
   const xs = [...nos.values()];
-  const pares = xs.flatMap((a, i) => xs.slice(i + 1).map((b) => ({ dx: Math.abs(a.y - b.y), dy: Math.abs(a.x - b.x), w: (a.w + b.w) / 2, h: (a.h + b.h) / 2 + fundo })));
+  const escrito = new Map<No, number>();
+  for (const q of c.pecas) {
+    const no = q.tipo === 'texto' ? nos.get((q.chave ?? '').replace(/\.r\d*$/, '')) : undefined;
+    if (no) escrito.set(no, Math.max(escrito.get(no) ?? 0, (q.texto?.length ?? 0) * 6.8 - 22));
+  }
+  const larguraDo = (o: No) => Math.max(o.w, escrito.get(o) ?? 0);
+  const pares = xs.flatMap((a, i) => xs.slice(i + 1).map((b) => ({ dx: Math.abs(a.y - b.y), dy: Math.abs(a.x - b.x), w: (larguraDo(a) + larguraDo(b)) / 2, h: (a.h + b.h) / 2 + fundo })));
   // sem peso no meio da ligação nem texto embaixo, os vértices chegam mais perto
-  const vao = linhas || c.pecas.some((q) => q.papel === 'etiqueta' && q.texto) ? 34 : 22;
+  const vao = linhas || c.pecas.some((q) => q.papel === 'etiqueta' && q.texto) ? 34 : 28;
   let [kx, ky] = [0.5, minimo < 2 || linhas ? 0.62 : 0.4];
   for (const p of pares) if (p.dy * ky < p.h + 18 && p.dx > 4) kx = Math.max(kx, (p.w + 30) / p.dx);
   for (const p of pares) if (p.dx * kx < p.w + 14) ky = Math.max(ky, (p.h + vao) / Math.max(1, p.dy));
