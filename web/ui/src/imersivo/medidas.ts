@@ -3,7 +3,7 @@
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
 import { desviar } from './desvio';
-import { apertar, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
+import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
 import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
 import { emCasa, nomeDeObjeto } from './nome';
@@ -403,8 +403,10 @@ function emFases(passos: Passo[], estreita: boolean): Passo[][] {
   return ks.slice(1).map((ate, i) => passos.slice(ks[i], ate));
 }
 
+/** A partir de quantos andares uma árvore fica melhor deitada numa tela deitada. */
+const FUNDA = 7;
 /** O tamanho dos desenhos do núcleo nos passos de uma fase. */
-function medirCenas(passos: Passo[], estreita: boolean): Cenas {
+function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Cenas {
   const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), recuada: new Map(), virados: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
@@ -432,7 +434,7 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
         if (r) [m.w, m.h] = [Math.max(m.w, r.largura), Math.max(m.h, r.altura)];
         t.recuada.set(d.id, m);
       }
-      const colunas = estreita ? arvoresEmPe(d) : emDuasColunas(d);
+      const colunas = estreita ? arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d);
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
       const baixa = d.forma === 'árvore' ? achatar(agora) : null;
       if (baixa) t.achatada.set(d.id, [Math.max(t.achatada.get(d.id)?.[0] ?? 0, baixa.largura), Math.max(t.achatada.get(d.id)?.[1] ?? 0, baixa.altura)]);
@@ -447,7 +449,7 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
   for (const p of passos)
     for (const d of p.desenhos) {
       const [w, h] = t.virados.get(d.id) ?? [0, 0];
-      if (!w || !d.cena || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : emDuasColunas(d))) continue;
+      if (!w || !d.cena || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d))) continue;
       const c = naTela(d, estreita);
       t.virados.set(d.id, [Math.max(w, c.largura), Math.max(h, c.altura)]);
     }
@@ -572,9 +574,11 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       }
     }
   }
+  /** As árvores que chegam a ter muitos andares e são mais altas do que largas. */
+  const fundas = new Set(estreita ? [] : passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'árvore' && d.cena && d.cena.altura > d.cena.largura * 0.8 && andaresDe(d.cena) >= FUNDA && arvoreDeitada(d) ? [d.id] : []))));
   t.fases = emFases(passos, estreita).map((ps, i) => {
     for (const p of ps) t.faseDe.set(p, i);
-    return medirCenas(ps, estreita);
+    return medirCenas(ps, estreita, fundas);
   });
   // se a árvore pode vir recuada, isso vale do começo ao fim
   const recuos = new Map<number, [number, number]>();

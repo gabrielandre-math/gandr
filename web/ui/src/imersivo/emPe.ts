@@ -1,7 +1,7 @@
 // No telefone, uma lista ligada desce a tela: cada nó embaixo do anterior, com
 // os nomes à esquerda. O núcleo desenha a lista deitada; aqui as mesmas peças,
 // com as mesmas chaves, mudam de lugar.
-import { comPesosLivres } from './desvio';
+import { desviar } from './desvio';
 import { nomesDosNos } from './nomes';
 import type { Cena, Desenho, Peca } from './rastro';
 
@@ -306,9 +306,39 @@ export function grafoEmPe(d: Desenho): Cena | null {
   let r = grafosProntos.get(c);
   if (r === undefined) {
     const virado = c.largura > c.altura * 1.15 ? virarGrafo(c) : null;
-    grafosProntos.set(c, (r = virado && comPesosLivres(virado)));
+    grafosProntos.set(c, (r = virado && desviar(virado)));
   }
   return r;
+}
+
+const deitadas = new WeakMap<Cena, Cena | null>();
+/** Uma árvore de muitos andares, numa tela deitada: a raiz fica à esquerda e os filhos à direita do pai, o primeiro em cima. */
+export function arvoreDeitada(d: Desenho): Cena | null {
+  const c = d.cena!;
+  let r = deitadas.get(c);
+  if (r === undefined) {
+    const serve = d.forma === 'árvore' && !d.roda && c.pecas.every((q) => q.tipo !== 'caixa');
+    deitadas.set(c, (r = serve ? virarGrafo(comTextosEmbaixo(c), 1) : null));
+  }
+  return r;
+}
+/** Em quantos andares os nós estão. */
+export const andaresDe = (c: Cena) => new Set(c.pecas.flatMap((q) => (q.tipo === 'circulo' ? [Math.round(q.cy!)] : []))).size;
+/** O que se escreve do lado de um nó vai para baixo dele: do lado passa a ligação. */
+function comTextosEmbaixo(c: Cena): Cena {
+  const nos = c.pecas.filter((q) => q.tipo === 'circulo');
+  const usados = new Map<Peca, number>();
+  return {
+    ...c,
+    pecas: c.pecas.map((q) => {
+      if (q.tipo !== 'texto' || q.x === undefined || !nos.length) return q;
+      const dono = nos.reduce((a, b) => (Math.hypot(b.cx! - q.x!, b.cy! - q.y!) < Math.hypot(a.cx! - q.x!, a.cy! - q.y!) ? b : a));
+      if (Math.abs(q.x - dono.cx!) < dono.r! * 0.8) return q;
+      const n = usados.get(dono) ?? 0;
+      usados.set(dono, n + 1);
+      return { ...q, x: dono.cx!, y: dono.cy! + dono.r! + 10 + n * 12, ancora: 'middle' };
+    }),
+  };
 }
 
 interface No {
@@ -318,25 +348,27 @@ interface No {
   h: number;
   redondo: boolean;
 }
-function virarGrafo(c: Cena): Cena | null {
+function virarGrafo(c: Cena, minimo = 2): Cena | null {
   const nos = new Map<string, No>();
   for (const q of c.pecas) {
     if (!q.chave || q.papel === 'etiqueta') continue;
     if (q.tipo === 'circulo') nos.set(q.chave, { x: q.cx!, y: q.cy!, w: q.r! * 2, h: q.r! * 2, redondo: true });
     else if (q.tipo === 'caixa') nos.set(q.chave, { x: q.x! + q.largura! / 2, y: q.y! + q.altura! / 2, w: q.largura!, h: q.altura!, redondo: false });
   }
-  if (nos.size < 3) return null;
+  if (nos.size < minimo) return null;
   // o que fica escrito embaixo de um vértice também precisa de lugar
   const linhas = Math.max(0, ...c.pecas.map((q) => {
     const m = q.tipo === 'texto' ? /\.r(\d*)$/.exec(q.chave ?? '') : null;
     return m ? Number(m[1] || 0) + 1 : 0;
   }));
-  const fundo = linhas ? Math.min(26, 12 * linhas - 4) : 0;
+  const fundo = linhas ? Math.min(26, 12 * linhas - 4) : minimo < 2 && c.pecas.some((q) => q.tipo === 'texto') ? 14 : 0;
   const xs = [...nos.values()];
   const pares = xs.flatMap((a, i) => xs.slice(i + 1).map((b) => ({ dx: Math.abs(a.y - b.y), dy: Math.abs(a.x - b.x), w: (a.w + b.w) / 2, h: (a.h + b.h) / 2 + fundo })));
-  let [kx, ky] = [0.5, 0.62];
+  // sem peso no meio da ligação nem texto embaixo, os vértices chegam mais perto
+  const vao = linhas || c.pecas.some((q) => q.papel === 'etiqueta' && q.texto) ? 34 : 22;
+  let [kx, ky] = [0.5, minimo < 2 || linhas ? 0.62 : 0.4];
   for (const p of pares) if (p.dy * ky < p.h + 18 && p.dx > 4) kx = Math.max(kx, (p.w + 30) / p.dx);
-  for (const p of pares) if (p.dx * kx < p.w + 14) ky = Math.max(ky, (p.h + 34) / Math.max(1, p.dy));
+  for (const p of pares) if (p.dx * kx < p.w + 14) ky = Math.max(ky, (p.h + vao) / Math.max(1, p.dy));
   if (kx > 3 || ky > 3) return null;
   const vira = (o: { x: number; y: number }) => ({ x: o.y * kx, y: o.x * ky });
   const novos = new Map([...nos].map(([k, o]) => [k, { ...o, ...vira(o) }]));
