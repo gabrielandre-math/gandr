@@ -89,7 +89,7 @@ export const instanteDaPergunta = (ev: Acontecimento) => (RESULTADO[ev.tipo] ?? 
 
 /** Em que parte do acontecimento as peças vão do lugar de antes para o de depois. */
 const MUDANCA: Partial<Record<Acontecimento['tipo'], [number, number]>> = {
-  cria: [0.0, 0.3], nasce: [0, 0.8], indice: [0, 0.85], compara: [0.86, 1], conta: [0.8, 0.95], guarda: [0.05, 0.6], troca: [0.05, 0.85],
+  cria: [0.0, 0.3], nasce: [0, 0.8], indice: [0, 0.85], compara: [0.86, 1], conta: [0.86, 0.98], guarda: [0.05, 0.6], troca: [0.05, 0.85],
   muda: [0.12, 0.7], permuta: [0.06, 0.8], decide: [0.3, 0.6], erro: [0, 0.3],
   anda: [0.08, 0.72], chama: [0.32, 0.9], devolve: [0.1, 0.6], volta: [0.02, 0.5], escreve: [0.05, 0.6], fim: [0, 0.6],
 };
@@ -173,7 +173,7 @@ const ehTexto = (fecho: string) => /^= ["`]/.test(fecho);
  * Por onde o resultado vai da faixa até o destino sem passar por cima de outra
  * caixa: desce por um vão entre elas, anda por cima do nome do destino e pousa.
  */
-function caminhoLivre(ini: Ponto, fim: Ponto, meia: number, alvo: Ator, m: Atores, chave: string, nome: string | undefined, baixo: number): (k: number) => Ponto {
+function caminhoLivre(ini: Ponto, fim: Ponto, meia: number, alvo: Ator, m: Atores, chave: string, nome: string | undefined, baixo: number): (k: number) => Ponto & { alfa: number } {
   const outros = [...m].flatMap(([k, a]) => {
     if (a.alfa < 0.3 || k === chave || a.camada < 0 || a.forma === 'aresta' || a.forma === 'moldura' || (a.forma === 'texto' && !a.texto) || k === `nome:${nome}`) return [];
     if (a.forma === 'texto') {
@@ -215,7 +215,10 @@ function caminhoLivre(ini: Ponto, fim: Ponto, meia: number, alvo: Ator, m: Atore
     const i = Math.max(1, ate.findIndex((x) => x >= d));
     const v = ps.length < 2 ? 1 : (d - ate[i - 1]) / Math.max(0.01, ate[i] - ate[i - 1]);
     const [p, q] = [ps[i - 1], ps[i] ?? ps[i - 1]];
-    return { x: entre(p[0], q[0], v), y: entre(p[1], q[1], v), z: entre(ini.z, fim.z, k) };
+    const [x, y] = [entre(p[0], q[0], v), entre(p[1], q[1], v)];
+    // sem vão por onde passar, ele some atrás de quem está no caminho e reaparece do outro lado
+    const vao = Math.min(12, ...outros.map((o) => Math.max(o.x0 - x - meia, x - meia - o.x1, o.y0 - y - alto, y - alto - o.y1)));
+    return { x, y, z: entre(ini.z, fim.z, k), alfa: prender((vao + 2) / 6) };
   };
 }
 
@@ -236,7 +239,7 @@ function quebrar(texto: string, tam: number, peso: number, larg: number, medir: 
   return linhas;
 }
 
-const cache = new WeakMap<Acontecimento, { arranjo: Arranjo; a: Atores; b: Atores; ca: Camera; cb: Camera; vai?: (k: number) => Ponto }>();
+const cache = new WeakMap<Acontecimento, { arranjo: Arranjo; a: Atores; b: Atores; ca: Camera; cb: Camera; vai?: (k: number) => Ponto & { alfa: number } }>();
 
 export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCodigo: string, o: Opcoes): Traco[] {
   const { tema, tela, medir } = o;
@@ -544,7 +547,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       partes.forEach((x, j) => por([...(j ? [] : junta), { s: x, w: x.length * 0.6, q: l.texto === undefined && !j ? { ...l.esq!, valor: x } : undefined }], j === partes.length - 1));
     });
     // lado a lado ou empilhadas: o arranjo que deixa a letra maior
-    const cabeH = andares ? 150 : 118 + aMaisNaFaixa(ev.para, estreita);
+    // (com mais de uma linha, sobra um vão para o nome da peça que sobe não encostar nela)
+    const mais = aMaisNaFaixa(ev.para, estreita);
+    const cabeH = andares ? 150 : (mais ? 106 : 118) + mais;
     const juntas = filas.every((f) => !f.bits) && filas.length === ls.length;
     let melhor = { T: 0, cols: 1, wc: [] as number[], altos: [] as number[] };
     for (let cols = 1; cols <= (juntas ? filas.length : 1); cols++) {
@@ -706,7 +711,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const casa = chave ? g.a.get(chave) : null;
     const doAlvo = ev.alvo?.variavel ? [`var:${ev.alvo.variavel}`] : ev.alvo?.pecas || [];
     const chaveAlvo = doAlvo.map((k) => chaveEm(g!.b, k)).find(Boolean) ?? null;
-    const caixa = chaveAlvo ? g.b.get(chaveAlvo) : undefined;
+    // a caixa que já existe só se ajeita depois de o valor pousar: ele voa para onde ela está agora
+    const cenaDoVoo = chaveAlvo && !nova && g.a.has(chaveAlvo) ? g.a : g.b;
+    const caixa = chaveAlvo ? { ...cenaDoVoo.get(chaveAlvo)!, texto: g.b.get(chaveAlvo)!.texto } : undefined;
     if (casa) {
       chegarPerto(casa, anda(Math.min(parte(u, 0, 0.25), 1 - parte(u, 0.6, 1))), 0.16);
       // no fim do gesto, o índice que andou já saiu da casa antiga
@@ -719,8 +726,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       const ini = { ...r.resultado, z: mesa.z };
       // em `perto = 0.67`, escrito sem caixa, o valor chega no lugar dele, depois do nome
       const chega = caixa.forma === 'texto' && caixa.anc === 'e' ? { ...caixa, x: caixa.x + (caixa.texto.length - ev.conta!.valor.length / 2) * caixa.tam * 0.6 } : caixa;
-      const vai = (g!.vai ??= caminhoLivre(ini, chega, ev.conta!.valor.length * Math.min(27, caixa.tam) * 0.32, caixa, g!.b, chaveAlvo!, ev.alvo?.variavel, r.baixo));
-      if (t > 0 && t < 1 && !parado) soltos.push(texto(ev.conta!.valor, vai(t), t < 0.8 ? entre(r.T, Math.min(27, caixa.tam), Math.min(1, t * 3)) : entre(Math.min(27, caixa.tam), caixa.tam, (t - 0.8) * 5), { verde: 1, camada: 95 }));
+      const vai = (g!.vai ??= caminhoLivre(ini, chega, ev.conta!.valor.length * Math.min(27, caixa.tam) * 0.32, caixa, cenaDoVoo, chaveAlvo!, ev.alvo?.variavel, r.baixo));
+      if (t > 0 && t < 1 && !parado) soltos.push(texto(ev.conta!.valor, vai(t), t < 0.8 ? entre(r.T, Math.min(27, caixa.tam), Math.min(1, t * 3)) : entre(Math.min(27, caixa.tam), caixa.tam, (t - 0.8) * 5), { verde: 1, camada: 95, alfa: t < 0.85 ? vai(t).alfa : Math.max(vai(t).alfa, (t - 0.85) * 7) }));
       // o destino tem nome o tempo todo: ele só clareia no instante em que o valor passa por cima
       const nome = ev.alvo?.variavel ? at.get(`nome:${ev.alvo.variavel}`) : undefined;
       if (nome && t > 0 && t < 1 && !parado) {
