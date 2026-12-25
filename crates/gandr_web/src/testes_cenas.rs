@@ -498,3 +498,30 @@ escreva(topo.valor);
     let d = cena_do_fim(codigo, "árvore");
     assert!(d.contains("vermelho") && d.contains("preto"), "{d}");
 }
+
+/// Numa tabela, a linha que não mudou não vai de novo a cada passo, e a que
+/// mudou leva só a casa nova.
+#[test]
+fn a_linha_parada_da_tabela_vai_uma_vez_so() {
+    let codigo = "var mesa = [[1, 2, 3, 4], [5, 6, 7, 8]];
+mesa[0][2] = 9;
+escreva(mesa[0][2]);
+";
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(0, numero(&r, "total"));
+    let passos = lista(&j, "passos");
+    let linhas = |k: usize| -> Vec<(bool, usize)> {
+        let Some(Json::Objeto(caixas)) = passos[k].obter("montao") else {
+            return Vec::new();
+        };
+        let inteira = |c: &Json| c.obter("itens").is_some();
+        caixas
+            .iter()
+            .filter(|(_, c)| lista(c, "itens").len() == 4 || numero(c, "tamanho") == 4)
+            .map(|(_, c)| (inteira(c), lista(c, "muda").len()))
+            .collect()
+    };
+    assert_eq!(linhas(1), [(true, 0), (true, 0)]);
+    assert_eq!(linhas(2), [(false, 1), (false, 0)]);
+    viagem_fechar();
+}
