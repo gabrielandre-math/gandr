@@ -270,6 +270,9 @@ struct Analise<'a> {
     contagens: Vec<(usize, &'a Expr, &'a Expr, Vec<usize>)>,
     meios: Vec<(usize, &'a Expr, &'a Expr, Vec<usize>)>,
     tipos: HashMap<Lugar, Tipo>,
+    /// As primeiras voltas da busca dos tipos: nem tudo o que cada variável
+    /// recebe já foi visto.
+    cedo: bool,
     /// Quanto outra variável anda de cada vez: o `salto` de `limite += salto`.
     passos: HashSet<Lugar>,
     /// As que aparecem sozinhas entre colchetes.
@@ -578,6 +581,12 @@ impl<'a> Analise<'a> {
         (saem.len() > 1).then_some(saem)
     }
 
+    /// A variável recebe mais coisas, que podem ainda não ter sido vistas.
+    fn muda_ainda(&self, em: usize, e: &Expr) -> bool {
+        let l = numero(e).is_none().then(|| self.lugar(em, e)).flatten();
+        l.is_some_and(|l| self.defs.get(&l).is_some_and(|ds| ds.len() > 1))
+    }
+
     /// O tipo do que a expressão dá, com o que já se sabe das variáveis.
     fn tipo_de(&self, em: usize, e: &'a Expr) -> Tipo {
         if numero(e).is_some() {
@@ -615,6 +624,8 @@ impl<'a> Analise<'a> {
                     }
                     (Tipo::Nada, x) | (x, Tipo::Nada) => x,
                     (Tipo::Livre | Tipo::Tamanho, Tipo::Livre | Tipo::Dado) => Tipo::Tamanho,
+                    // `ate - de` com `de` ainda só no 0 da primeira chamada
+                    (Tipo::Livre, Tipo::Fixo) if self.cedo && self.muda_ainda(em, b) => Tipo::Nada,
                     (x, _) => x,
                 }
             }
@@ -697,11 +708,15 @@ impl<'a> Analise<'a> {
             passos.remove(&v.var);
         }
         self.passos = passos;
-        let lugares: Vec<Lugar> = self.defs.keys().cloned().collect();
+        // sempre na mesma ordem: numa recursão, o que cada variável é depende
+        // do que já se sabe das outras
+        let mut lugares: Vec<Lugar> = self.defs.keys().cloned().collect();
+        lugares.sort_by_cached_key(|l| format!("{l:?}"));
         for l in &lugares {
             self.tipos.insert(l.clone(), Tipo::Nada);
         }
-        for _ in 0..12 {
+        for volta in 0..24 {
+            self.cedo = volta < 12;
             let mut mudou = false;
             for l in &lugares {
                 let novo = self.tipo_pelas_defs(l);
@@ -715,7 +730,7 @@ impl<'a> Analise<'a> {
                 let novo = novo.unwrap_or(Tipo::Dado);
                 mudou |= std::mem::replace(&mut self.devolvem[k], novo) != novo;
             }
-            if !mudou {
+            if !mudou && !self.cedo {
                 break;
             }
         }
@@ -895,6 +910,7 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
         contagens: Vec::new(),
         meios: Vec::new(),
         tipos: HashMap::new(),
+        cedo: false,
         passos: HashSet::new(),
         indexam: HashSet::new(),
         andam: HashSet::new(),
@@ -2773,9 +2789,12 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
             r.com_coluna.push(x.base.clone());
         }
     }
-    // a ordem em que saem é sempre a mesma: a dos nomes
-    r.pontos.sort_by(|a, b| {
-        (&a.var.caminho, &a.base.caminho, a.eixo).cmp(&(&b.var.caminho, &b.base.caminho, b.eixo))
+    // a ordem em que saem é sempre a mesma: a dos nomes e, com o mesmo nome,
+    // a variável da função antes do campo
+    r.pontos.sort_by_cached_key(|p| {
+        let campo = matches!(p.var.escopo, Escopo::Classe(_));
+        let nomes = (p.var.caminho.clone(), p.base.caminho.clone(), p.eixo, campo);
+        (nomes, format!("{:?} {:?}", p.var, p.base))
     });
     r
 }
