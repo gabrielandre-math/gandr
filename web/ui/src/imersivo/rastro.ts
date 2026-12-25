@@ -226,6 +226,8 @@ export interface Desenho {
   /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
   chavesDasLinhas?: string[];
   chavesDasColunas?: string[];
+  /** Uma função pronta ainda está enchendo este vetor: nenhuma variável o guarda. */
+  enche?: boolean;
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }

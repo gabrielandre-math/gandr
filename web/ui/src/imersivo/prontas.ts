@@ -222,7 +222,7 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
       if (k >= e.ate) continue;
       const p = passos[k];
       p.montao[String(r.id)] = { tipo: 'vetor', itens: e.itens.slice(0, n) };
-      p.desenhos = [...p.desenhos.filter((d) => d.id !== r.id), { id: r.id, forma: 'vetor', grade: [], nomes: [r.nome], marcas: { lidas: [], escritas: [], passadas: [], linhas: [] }, apontados: [] }];
+      p.desenhos = [...p.desenhos.filter((d) => d.id !== r.id), { id: r.id, forma: 'vetor', grade: [], nomes: [r.nome], enche: true, marcas: { lidas: [], escritas: [], passadas: [], linhas: [] }, apontados: [] }];
       p.cobertas = [...(p.cobertas ?? []), r.id];
       if (p.pronta && p.pronta.nome === e.nome) [p.pronta.resultado, p.pronta.depois] = [{ ...r, quantos: n }, e.itens.slice(0, e.porVez[p.pronta.vez] ?? n)];
     }
