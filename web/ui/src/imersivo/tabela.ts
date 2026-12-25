@@ -122,6 +122,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
         const emCima = y0 - alto / 2 - 26 - (daColuna ? LADO : 0);
         const chao = chaoDe(d, p);
         const usada = (l: number, c: number) => !!d.marcas?.passadas.some((t) => t[0] === l && c >= t[1] && c <= t[2]);
+        const ocupada = (l: number, c: number) => !!d.ocupadas?.some(([i, j]) => i === l && j === c);
         for (let l = l0; l < l1; l++) {
           const [anda, posicao] = lugarDa(l);
           const x0 = primeira + anda;
@@ -140,7 +141,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
           for (let c = c0; c < Math.min(c1, linhasDela[l].length); c++) {
             const fora = foraDoTrecho(d.trecho, l, is) || foraDoTrecho(d.trechoColunas, c, js);
             const texto = chao ? letraDoMapa(linhasDela[l][c]).trim() : emCasa(linhasDela[l][c], p);
-            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: x0 + (c - c0) * passoX, y: cy, w, h: alto, ...(chao?.has(letraDoMapa(linhasDela[l][c])) ? { esp: 0, raso: 1 } : { esp: 24 }), texto: texto === '␣' ? '' : cortar(texto, cabe), tam: tam - 2, apagado: fora ? FORA : texto === '␣' || (linhasDela[l][c].texto === 'falso' && linhasDela[l][c].tipo === 'lógico') ? 0.5 : 0, usado: usada(l, c) && !fora ? 1 : 0, ...(d.porCima?.some(([x, z]) => x === l && z === c) ? { oco: 1 } : {}), z: aqui && js.some((a) => a.valor === c) ? -12 : 0 }));
+            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: x0 + (c - c0) * passoX, y: cy, w, h: alto, ...(chao?.has(letraDoMapa(linhasDela[l][c])) && !ocupada(l, c) ? { esp: 0, raso: 1 } : { esp: 24 }), texto: texto === '␣' ? '' : cortar(texto, cabe), tam: tam - 2, apagado: fora ? FORA : texto === '␣' || (linhasDela[l][c].texto === 'falso' && linhasDela[l][c].tipo === 'lógico') ? 0.5 : 0, usado: (usada(l, c) || ocupada(l, c)) && !fora ? 1 : 0, ...(d.porCima?.some(([x, z]) => x === l && z === c) ? { oco: 1 } : {}), z: ocupada(l, c) || (aqui && js.some((a) => a.valor === c)) ? -12 : 0 }));
           }
           // uma linha sem nenhuma casa ainda é uma linha
           if (!linhasDela[l].length) m.set(`vazia:${d.id}:${l}`, novo({ x: x0, y: cy, w, h: alto - 8, oco: 1, apagado: 0.45 }));

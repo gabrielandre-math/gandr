@@ -1629,7 +1629,12 @@ impl<'a> Ctx<'a> {
         let resto = outras
             .iter()
             .position(|(v, alvo)| alvo.is_none() && (prefixo.is_some() || v.len() > 1));
-        let invertendo = anterior.is_none() && sozinha && resto.is_some();
+        // dois pedaços soltos também existem enquanto as listas são montadas
+        let vira = !self.cena || {
+            let classe = self.montao.get(&cabeca).map_or("", |c| classe_de(c));
+            self.classes.indicios.vira(classe, proximo)
+        };
+        let invertendo = anterior.is_none() && sozinha && resto.is_some() && vira;
         let mut fila: Vec<(u64, bool, bool)> = Vec::new();
         let mut usadas: Vec<usize> = Vec::new();
         if invertendo {

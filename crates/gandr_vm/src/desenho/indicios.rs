@@ -159,6 +159,8 @@ pub struct Indicios {
     /// Vetores de ligações costurados andar por andar (`novo.prox[k] =
     /// p.prox[k]` e depois `p.prox[k] = novo`): os de uma lista de saltos.
     andares: HashSet<(String, String)>,
+    /// Os campos que o programa vira para trás, na inversão de uma lista.
+    viram: HashSet<(String, String)>,
     /// Classes em que o nó aponta para o primeiro filho e cada filho para o
     /// irmão seguinte: os dois campos.
     irmaos: HashMap<String, (String, String)>,
@@ -294,6 +296,16 @@ impl Indicios {
         self.pontas
             .get(&(dona.to_string(), campo.to_string()))
             .map(|s| s.as_str())
+    }
+
+    pub fn campo_vira(&mut self, classe: &str, campo: &str) {
+        self.viram.insert((classe.to_string(), campo.to_string()));
+    }
+
+    /// O programa inverte a lista que anda por este campo?
+    pub fn vira(&self, classe: &str, campo: &str) -> bool {
+        self.viram
+            .contains(&(classe.to_string(), campo.to_string()))
     }
 
     pub fn em_irmaos(&mut self, classe: &str, filho: &str, irmao: &str) {
