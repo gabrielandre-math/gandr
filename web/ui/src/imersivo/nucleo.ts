@@ -7,7 +7,7 @@ import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
 import { emTexto } from './nome';
 import { nomesDeFora } from './nomes';
 import { emEscala, type Bloco } from './planta';
-import { cenasDe, CRESCE, larguraDe, naTela, nota, type Tamanhos, titulo } from './medidas';
+import { cenasDe, CRESCE, estaPronta, larguraDe, naTela, nota, type Tamanhos, titulo } from './medidas';
 
 export const ANCORA: Record<string, Ator['anc']> = { middle: 'c', end: 'd' };
 
@@ -119,6 +119,7 @@ export function anotarForaDeUso(passos: Passo[]) {
   let guardado: Set<string> | null = null;
   let anterior = '';
   passos.forEach((p, i) => {
+    if (p.soPassou) return;
     const comObjeto = p.globais.filter((v) => ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos);
     // no fim, vale o que se sabia na última vez em que uma delas foi usada
     const ate = Math.min(i, Math.max(-1, ...p.globais.flatMap((v) => (deObjeto.has(v.nome) ? [ultima.get(v.nome) ?? -1] : []))));
@@ -328,12 +329,13 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   const d = umAvisoSo(desenho);
   const todas = comNomesInteiros(comBaldeNaMao(naTela(d, estreita), d, p), p);
   // muitos nós que já saíram, cada um ainda ligado a quem ficou, cobririam de setas a estrutura em uso
-  const soltas = (p.sairam?.size ?? 0) > 1 ? new Set(todas.pecas.flatMap((q) => (q.tipo === 'linha' && p.sairam!.has(/^(o\d+)[<>]/.exec(q.chave ?? '')?.[1] ?? '') ? [q] : []))) : null;
+  const soltas = (p.sairam?.size ?? 0) > 1 && !p.soPassou ? new Set(todas.pecas.flatMap((q) => (q.tipo === 'linha' && p.sairam!.has(/^(o\d+)[<>]/.exec(q.chave ?? '')?.[1] ?? '') ? [q] : []))) : null;
   const inteira = soltas?.size ? { ...todas, pecas: todas.pecas.filter((q) => !soltas.has(q)) } : todas;
   const deFora = nomesDeFora(d, p);
   const apagadas = deFora.length ? new Set([...(p.sairam ?? []), ...deFora]) : p.sairam;
   const c = cenasDe(t, p);
-  const maior = c.cena.get(d.id) ?? [0, 0];
+  const pronta = estaPronta(t, d.id, p);
+  const maior = pronta ? [pronta.w, pronta.h] : (c.cena.get(d.id) ?? [0, 0]);
   const cheia: [number, number] = [Math.max(maior[0], inteira.largura), Math.max(maior[1], inteira.altura)];
   const formas: Bloco[] = [blocoDaCena(d, inteira, cheia, t, p, g, paresInteiros(d, p), daChamada.get(p), apagadas)];
   // uma árvore que também mostra o vetor em que ela mora: quando falta lugar, fica só a árvore

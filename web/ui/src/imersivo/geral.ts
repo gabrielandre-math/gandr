@@ -22,7 +22,7 @@ import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
 import { acharSaidaViva, blocoDaSaida, lugarDaSaida, type SaidaViva } from './saida';
 import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, blocoDoCaminho, pilhaDe } from './recursao';
-import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, igualar, medir, naMetade, nota, tabelaInteira } from './medidas';
+import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, estaPronta, moldeDe, emLetras, linhasNaMao, medidaDaCasa, igualar, medir, naMetade, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, anotarForaDeUso, anotarNos, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras, EM_COLUNAS } from './vetor';
@@ -46,12 +46,15 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const t = medir(passos, estreita);
   let fichas = acharFichas(passos, estreita);
   let jaSoltos = new WeakMap<Passo, number[]>();
+  // `Cabo(0, 1, 4)` numa lista que já é um grafo na tela: a ligação é o objeto, e a casa dele diz os valores. O cartão e a seta repetiriam tudo
+  const ligacoesDoGrafo = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'vetor' && !d.cena && p.desenhos.some((x) => x.id === d.id + 1e9 && x.forma === 'grafo') ? (p.montao[String(d.id)]?.itens ?? []).flatMap((x) => (ehRef(x) ? [x.ref] : [])) : []))));
+  const emCartao = (p: Passo) => (ligacoesDoGrafo.size ? soltosDe(p).filter((id) => !ligacoesDoGrafo.has(id)) : soltosDe(p));
   /** Os objetos em cartões: os que nenhum desenho nem ficha mostra. */
   const soltos = (p: Passo) => {
     let ids = jaSoltos.get(p);
     if (!ids) {
       const f = nasFichas(p, fichas);
-      jaSoltos.set(p, (ids = f.size ? soltosDe(p).filter((id) => !f.has(id)) : soltosDe(p)));
+      jaSoltos.set(p, (ids = f.size ? emCartao(p).filter((id) => !f.has(id)) : emCartao(p)));
     }
     return ids;
   };
@@ -76,7 +79,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const o = arrumarObjetos(elenco, larg, descendo, curtos);
         if (!os.some((x) => Math.abs(x.w - o.w) < 4 && Math.abs(x.h - o.h) < 4)) os.push(o);
       }
-    return os;
+    // um embaixo do outro, o nome fica do lado; lado a lado, a largura é dos cartões
+    const ladoALado = (o: Objetos) => { const ys = [...new Set(o.onde.values())].map((l) => Math.round(l.y)); return new Set(ys).size < ys.length; };
+    return estreita ? os.map((o) => ({ ...o, nomesEmPe: ladoALado(o) })) : os;
   };
   let objetos = arrumacoes();
   // cartões demais para a tela: os que estão num vetor viram uma tabela
@@ -245,8 +250,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const valem = daEspera.get(p)?.desenhos;
       for (const d of p.desenhos) if (fichas.has(d.id)) ultimos.set(d.id, d);
       const faltam = [...ultimos.values()].filter((d) => p.montao[String(d.id)] && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: undefined, apontados: undefined, trecho: undefined }));
+      // a árvore que ainda não tem nada não ocupa lugar do lado da que já está sendo montada
+      const vazia = (d: Desenho) => d.forma === 'árvore' && !!d.cena && !d.cena.pecas.some((q) => q.tipo !== 'texto');
+      const temOutra = p.desenhos.some((d) => d.cena && !vazia(d));
       // `_` diz que o valor não interessa
-      desenhosDe.set(p, [...p.desenhos.filter((d) => !naoCabem.has(d.id) && !noCartao(p, d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)).filter((d) => !homonimo(d, p)), ...faltam].map((d) => tabelaInteira(d, p)).sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
+      desenhosDe.set(p, [...p.desenhos.filter((d) => !(temOutra && vazia(d)) && !naoCabem.has(d.id) && !noCartao(p, d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)).filter((d) => !homonimo(d, p)), ...faltam].map((d) => tabelaInteira(d, p)).sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
     }
   }
   /** De cada vetor que é linha de uma tabela grande na tela, a tabela e a linha: ele não aparece de novo à parte. */
@@ -580,12 +588,12 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const [m, vale] of [[nasce, 2], [some, 2], [usa, 1]] as const) for (const i of m.values()) if (i > 0 && i < N) quando.set(i, (quando.get(i) ?? 0) + vale);
     passos.forEach((p, i) => i && t.faseDe.get(p) !== t.faseDe.get(passos[i - 1]) && quando.set(i, (quando.get(i) ?? 0) + 3));
     // e onde uma que só cresce passa da metade
-    for (const { ate } of t.metade.values()) { const i = passos.findIndex((p) => p.passo >= ate); if (i > 0) quando.set(i, (quando.get(i) ?? 0) + 2); }
+    for (const { ate } of [...t.metade.values(), ...[...t.prontas.values()].map((x) => ({ ate: x.de }))]) { const i = passos.findIndex((p) => p.passo >= ate); if (i > 0) quando.set(i, (quando.get(i) ?? 0) + 2); }
     const cortes: number[] = [0, N];
     for (const [i] of [...quando].sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (cortes.length < 11 && cortes.every((c) => Math.abs(c - i) >= Math.max(3, N * 0.03))) cortes.push(i);
     cortes.sort((a, b) => a - b);
     /** Dois passos com a mesma chave mostram as mesmas peças. */
-    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}${naMetade(t, d.id, p) ? 'm' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}/${nomesDasCaixas.get(p)?.length ?? 0}/${p.desenhos.reduce((n, d) => n + (d.apontados?.length ?? 0), 0)}`;
+    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}${naMetade(t, d.id, p) ? 'm' : ''}${estaPronta(t, d.id, p) ? 'p' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}/${nomesDasCaixas.get(p)?.length ?? 0}/${p.desenhos.reduce((n, d) => n + (d.apontados?.length ?? 0), 0)}`;
     interface Amostra {
       passos: Passo[];
       quantos: number;
@@ -652,7 +660,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         if (sem.planta.menor > comTudo * (comVetorCurto ? 1.1 : comTudo < (estreita ? 0.42 : 0.5) ? 1 : 1.08)) plano = sem;
       }
       // a lista de um laço que só espera a chamada de dentro é a primeira a ceder o lugar
-      const deLaco = [...plano.vs].flatMap(([papel, v]) => ([...v.ids].some((id) => listas.has(id)) ? [papel] : []));
+      const deLaco = [...plano.vs].flatMap(([papel, v]) => ([...v.ids].some((id) => listas.has(id)) && !v.ids.has(OBJETOS) ? [papel] : []));
       if (deLaco.length && plano.planta.menor < BOM) {
         const sem = planoCom(new Set([...plano.fora, ...deLaco]));
         if (sem.planta.menor > plano.planta.menor * 1.02) plano = sem;
@@ -666,7 +674,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const podem = [...doPedaco].filter((x) => x !== papelDe(OBJETOS)).sort((x, y) => emUso(x) - emUso(y) || Number(perdeForma(x)) - Number(perdeForma(y)));
       // um só recolhido às vezes não basta para a letra crescer, mas dois ou três juntos sim
       let tentados: string[] = [];
+      // a última cena nunca fica só com linhas de texto: o que sobra nela é o resultado
+      const doFim = b === cortes.length - 1 && (de === undefined || de === classeDe(ultimo)) ? papeisEm[N - 1] : new Set<string>();
       for (const x of podem) {
+        if (doFim.has(x) && [...doFim].every((y) => y === x || plano.fora.has(y) || tentados.includes(y))) continue;
         const parte = emUso(x);
         const { menor } = plano.planta;
         if (doPedaco.size - plano.fora.size < 2 || menor >= BOM) break;
