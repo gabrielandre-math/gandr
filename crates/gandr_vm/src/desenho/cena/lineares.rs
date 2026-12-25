@@ -753,6 +753,9 @@ impl Posto {
     }
 }
 
+/// Até onde vai uma linha de nós soltos.
+const LADO_A_LADO: f64 = 620.0;
+
 /// Lista ligada no passo a passo: em cima a sequência que começa na cabeça;
 /// embaixo, os nós que não estão nela (um recém-criado, um que acabou de
 /// sair). Cada ligação vai para onde está guardada, o nulo inclusive.
@@ -907,6 +910,13 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
             .filter(|&b| alvo.is_none() && nos[b].andar == 0);
         let rx = antes.map_or(rx, |b| postos[b].xv + postos[b].w - 8.0 - PONTEIRO / 2.0);
         let nulos = proxima(fim).is_some_and(|s| s.para.is_none());
+        // vários nós ainda soltos vão lado a lado, e não um por linha
+        let depois = linhas.last().and_then(|l| {
+            let ate = l.iter().map(|(_, q)| *q).fold(0.0, f64::max);
+            (p.lado_a_lado && alvo.is_none() && antes.is_none() && ate + total < LADO_A_LADO)
+                .then_some(ate + recuo(i0) + 12.0)
+        });
+        let rx = depois.unwrap_or(rx);
         let espaco = (
             rx - recuo(i0) - 12.0,
             rx + total + if nulos { NULO } else { 0.0 } + 12.0,

@@ -502,10 +502,22 @@ fn apontados_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
             }
         }
     }
+    // onde a roda de um objeto começa: ele soma a outra conta antes de virar
+    // posição, mas é uma casa deste vetor
+    let mut da_roda: Vec<Txt> = Vec::new();
+    if let ("vetor", true, Some(Caixa::Vetor(xs))) = (g.forma, cena, r.caixa(g.id)) {
+        for (nome, valor) in comecos_da_roda(r, g.id, xs.len()) {
+            if !v.iter().any(|(n, ..)| *n == nome) {
+                v.push((nome.clone(), 0, valor));
+                da_roda.push(nome);
+            }
+        }
+    }
     Json::Lista(
         v.into_iter()
             .map(|(nome, eixo, valor)| {
-                let campo = cena && r.usos.cena.campos.contains(&(g.id, nome.clone()));
+                let campo = da_roda.contains(&nome)
+                    || cena && r.usos.cena.campos.contains(&(g.id, nome.clone()));
                 let mut j = Json::objeto()
                     .com("nome", &*nome)
                     .com("eixo", usize::from(eixo))
@@ -517,6 +529,40 @@ fn apontados_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
             })
             .collect(),
     )
+}
+
+/// Os campos que dizem uma posição que dá a volta, quando o vetor é o único do
+/// objeto que os guarda.
+fn comecos_da_roda(r: &Retrato, id: u64, casas: usize) -> Vec<(Txt, i64)> {
+    let ind = &r.classes.indicios;
+    if !ind.tem_voltas() {
+        return Vec::new();
+    }
+    let eh = |v: &Visto| matches!(v, Visto::Ref(x) if *x == id);
+    let vetor =
+        |v: &Visto| matches!(v, Visto::Ref(x) if matches!(r.caixa(*x), Some(Caixa::Vetor(_))));
+    let dono = r.montao.iter().find_map(|(_, c)| match &**c {
+        Caixa::Objeto { classe, campos } if campos.iter().any(|(_, v)| eh(v)) => {
+            Some((classe, campos))
+        }
+        _ => None,
+    });
+    let Some((classe, campos)) =
+        dono.filter(|(_, cs)| cs.iter().filter(|(_, v)| vetor(v)).count() == 1)
+    else {
+        return Vec::new();
+    };
+    let quais: Vec<&str> = ind.voltas_da_classe(classe).collect();
+    let daqui = campos.iter().filter(|(n, _)| quais.contains(&&**n));
+    daqui
+        .filter_map(|(n, v)| match v {
+            Visto::Simples { texto, .. } => {
+                let k: i64 = texto.parse().ok()?;
+                (0..casas as i64).contains(&k).then(|| (n.clone(), k))
+            }
+            Visto::Ref(_) => None,
+        })
+        .collect()
 }
 
 /// Um desenho do painel: o de sempre, com a frase que diz de onde veio a

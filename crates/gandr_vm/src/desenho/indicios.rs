@@ -114,9 +114,27 @@ pub struct Indicios {
     /// função e pelo nome ou pela classe e pelo campo, e as variáveis que
     /// dizem o bit.
     bits: HashMap<(String, String), Vec<String>>,
+    /// Os campos que guardam uma posição que dá a volta: `isto.comeco =
+    /// (isto.comeco + 1) % n`.
+    da_volta: HashSet<(String, String)>,
 }
 
 impl Indicios {
+    pub fn campo_da_volta(&mut self, classe: &str, campo: &str) {
+        self.da_volta
+            .insert((classe.to_string(), campo.to_string()));
+    }
+
+    /// Os campos de `classe` que guardam uma posição que dá a volta.
+    pub fn voltas_da_classe<'s>(&'s self, classe: &'s str) -> impl Iterator<Item = &'s str> {
+        let daqui = self.da_volta.iter().filter(move |(c, _)| c == classe);
+        daqui.map(|(_, campo)| campo.as_str())
+    }
+
+    pub fn tem_voltas(&self) -> bool {
+        !self.da_volta.is_empty()
+    }
+
     /// `dono` é a função da variável ou, com um ponto na frente, a classe do
     /// campo.
     pub fn em_bits(&mut self, dono: &str, nome: &str, quais: impl IntoIterator<Item = String>) {

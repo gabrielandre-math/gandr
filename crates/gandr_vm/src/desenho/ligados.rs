@@ -1616,6 +1616,7 @@ impl<'a> Ctx<'a> {
                 .unwrap_or_default(),
             fim: None,
             passeio: Some(Passeio {
+                lado_a_lado: self.cena,
                 nos: m.nos,
                 setas: m.setas,
                 ..Default::default()
@@ -1737,6 +1738,7 @@ impl<'a> Ctx<'a> {
             inicio: String::new(),
             fim: None,
             passeio: Some(Passeio {
+                lado_a_lado: self.cena,
                 nos,
                 setas: Vec::new(),
                 torres,

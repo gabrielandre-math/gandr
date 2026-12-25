@@ -2113,6 +2113,9 @@ impl<'a> Leitor<'a> {
             for k in self.ordenam.iter().filter(|k| herda(k)) {
                 ind.campo_ordena(c, &k.1);
             }
+            for k in self.campos_da_volta.iter().filter(|k| herda(k)) {
+                ind.campo_da_volta(c, &k.1);
+            }
             for k in self.andados.iter().filter(|k| herda(k)) {
                 ind.campo_andado(c, &k.1);
             }
