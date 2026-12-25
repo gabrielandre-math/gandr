@@ -2029,8 +2029,7 @@ export async function formatar() {
       return;
     }
     if (r.codigo === texto) return aviso('O código já está formatado.');
-    const pos = ed.editor()?.state.selection.main.head ?? 0;
-    ed.substituirTexto(r.codigo, pos);
+    ed.aplicarFormato(r.codigo);
     ed.focar();
     aviso('Código formatado.');
   } catch (e) {
