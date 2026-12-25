@@ -10,7 +10,7 @@ import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { varianteSemDados } from '../paineis/valores';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, ultimasQueCabem, type Feita, type Linha } from './contas';
-import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
+import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
 import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
 import { comOsNomesDe } from './quemAponta';
@@ -176,7 +176,8 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   if (!v) return '';
   if (!ehRef(v)) return v.texto ?? 'nulo';
   const c = p.montao[String(v.ref)];
-  const noDesenho = c?.campos ? escritoNo(p, v.ref!) : undefined;
+  const escrito = c?.campos ? escritoNo(p, v.ref!) : undefined;
+  const noDesenho = escrito && !veioDepois(p, v.ref!, escrito) ? escrito : undefined;
   if (noDesenho && filhosDe(p, v.ref!).length + Object.values(c!.campos!).filter((x) => ehRef(x)).length) {
     // o mesmo texto que o campo guarda sai como o programa o escreve, com as aspas
     const [seu, corte] = [noDesenho.replace(/^["`]|["`]$/gu, ''), /…["`]?$/u.test(noDesenho)];
@@ -203,7 +204,7 @@ const limpar = (t: string) => dito(t).replace(/<função anônima>/g, 'uma funç
 /** Um objeto sem nenhum texto que diga qual é se apresenta pelos valores: `Ponto(2, 3)`. */
 const pelosCampos = (id: number, p: Passo): string | null => {
   const c = p.montao[String(id)];
-  const simples = Object.values(c?.campos ?? {}).filter((v) => !ehRef(v) && v.tipo !== 'nulo' && !/^(verdadeiro|falso|<.*>)$/.test(v.texto ?? '')).slice(0, 3);
+  const simples = Object.entries(c?.campos ?? {}).flatMap(([n, v]) => (p.semNome?.has(`${c!.classe}.${n}`) ? [] : [v])).filter((v) => !ehRef(v) && v.tipo !== 'nulo' && !/^(verdadeiro|falso|<.*>)$/.test(v.texto ?? '')).slice(0, 3);
   return c?.classe && simples.length ? `${c.classe}(${simples.map((v) => cortar(v.texto!, 12)).join(', ')})` : null;
 };
 /** Um nó cujo texto está vazio se diz por outro campo: `Corda com peso 8`, `Galho sem simbolo`. */
@@ -247,7 +248,7 @@ const oValor = (v: Valor, p: Passo): string => {
 /** Um nó: `o 9`, `Letra "c"`, `Galho sem simbolo`. */
 const oNo = (v: Valor, p: Passo) => {
   const quem = literal(v, p);
-  return /^"?\[\]"?$/.test(quem) ? 'um nó vazio' : /^["[]/.test(quem) ? falar(v, p) : `o ${quem}`;
+  return /^"?\[\]"?$/.test(quem) ? 'um nó vazio' : /^["[]| - /.test(quem) ? falar(v, p) : `o ${quem}`;
 };
 /** Outro nome do mesmo objeto, na função que está rodando: uma variável ou um campo de `isto`. */
 const outroNome = (id: number, p: Passo, menos: string): string | null => {
@@ -1369,7 +1370,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const mexidas = d.cena.pecas.filter((q) => q.chave && !q.chave.startsWith('nome:') && (x.novas.has(q.chave) || (x.mudaram.has(q.chave) && textos.get(q.chave) !== q.texto) || q.uso === 'escrita')).map((q) => q.chave!);
           if (d.doPrograma) {
             const doNo = (z: Desenho) => z.cena!.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [[Number(q.chave!.slice(1)), q.texto ?? ''] as [number, string]] : []));
-            const escritos = new Map([...doNo(velho), ...doNo(d)]);
+            const escritos = new Map([...doNo(velho), ...doNo(d)].filter(([n, t]) => t !== 'nulo' && !veioDepois(b, n, t)));
             const ms = mudancasDaMemoria([...escritos.keys(), ...(velho.cobre ?? []), ...(d.cobre ?? []), d.id], { id: d.id, nome: d.nomes[0] ?? d.titulo ?? '' }, b, prontos.size ? { ...a, montao: { ...a.montao, ...Object.fromEntries([...prontos].flatMap((id) => (b.montao[String(id)] ? [[String(id), b.montao[String(id)]]] : []))) }, ...(voltou && recebe ? { quadros: b.quadros } : {}) } : voltou && recebe ? { ...a, quadros: b.quadros } : a, trecho, escritos, new Set(b.desenhos.filter((z) => z.id !== d.id && a.desenhos.some((y) => y.id === z.id)).map((z) => z.id)));
             const alvo = { onde: ms[0]?.lugar, pecas: [...new Set([...ms.map((m) => `cena:${d.id}:o${m.no}`), ...mexidas.map((c) => `cena:${d.id}:${c}`)])] };
             if (ms.length === 1 && ms[0].onde && ms[0].eh) guardar(ms[0].onde, ms[0].era, ms[0].eh, alvo, {});

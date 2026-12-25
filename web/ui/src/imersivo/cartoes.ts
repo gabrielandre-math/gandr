@@ -2,9 +2,9 @@
 import { cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
 import { aoLongo, pelosVaos } from './desvio';
-import { ehRef, variaveisDe, type Passo } from './rastro';
+import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
 import { ehConstrutor } from './prontas';
-import { emTexto, ehOpcao } from './nome';
+import { emTexto, ehOpcao, nomeDeObjeto } from './nome';
 import type { Bloco } from './planta';
 import { larguraDe, nota, num } from './medidas';
 import { colecaoDe, itensDe, medidaDoGuardado, nomesNoGuardado, porGuardado, type Guardado, type Guardados } from './guardados';
@@ -28,6 +28,7 @@ export interface Objetos {
   emPe: boolean;
   /** Os campos que levam a outro objeto (`No.prox`): vazios, eles não são um dado. */
   ligam: Set<string>;
+  nasLinhas: NasLinhas;
   /** Cartões sem o nome da classe e com a letra dos campos menor: muitos iguais numa árvore. */
   curtos: boolean;
   /** Os que um vetor guarda. */
@@ -64,6 +65,7 @@ export interface Elenco {
   extras: Map<number, number[]>;
   fora: number;
   ligam: Set<string>;
+  nasLinhas: NasLinhas;
   /** As classes cujos objetos levam a outro da mesma: só eles são nós. Quem guarda a lista é um cartão. */
   deNos: Set<string>;
   /** As listas ligadas, cada uma na ordem das ligações. */
@@ -84,10 +86,15 @@ export interface Elenco {
 export const LIMITE = 40;
 /** O construtor deste objeto ainda está rodando? */
 const emObra = (p: Passo, id: number) => p.quadros.some((q) => ehConstrutor(q.funcao) && q.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === id));
+/** Os objetos que aparecem como linhas de uma tabela em cada passo. */
+export type NasLinhas = (p: Passo) => Set<number>;
+/** O campo leva a um objeto que já está numa tabela: em vez da seta, o cartão diz o nome dele. */
+const peloNome = (p: Passo, id: number, v: Valor, linhas: NasLinhas) => ehRef(v) && linhas(p).has(v.ref) && p.montao[String(v.ref)]?.classe !== p.montao[String(id)].classe && nomeDeObjeto(p, v.ref).startsWith('"');
 /** O que um cartão escreve: os campos com um valor, sem a ligação de um nó que não leva a lugar nenhum nem o que o erro guarda para si. */
-export const camposDoCartao = (p: Passo, id: number, ligam: Set<string>) => {
+export const camposDoCartao = (p: Passo, id: number, ligam: Set<string>, linhas: NasLinhas) => {
   // no meio do construtor, um campo nulo é só um que ainda não foi preenchido
-  const cs = emObra(p, id) ? camposSimples(p, id).filter(([, v]) => v.tipo !== 'nulo') : camposSimples(p, id);
+  const todos = Object.entries(p.montao[String(id)]?.campos ?? {}).filter(([, v]) => !ehRef(v) || ehOpcao(p, v.ref) || peloNome(p, id, v, linhas));
+  const cs = emObra(p, id) ? todos.filter(([, v]) => v.tipo !== 'nulo') : todos;
   const nomes = Object.keys(p.montao[String(id)]?.campos ?? {});
   const erro = nomes.includes('mensagem') && nomes.includes('pilha');
   return cs.filter(([n, v]) => (v.tipo !== 'nulo' || (!ligam.has(`${p.montao[String(id)].classe}.${n}`) && !(erro && n === 'causa'))) && !(erro && n === 'pilha'));
@@ -113,8 +120,8 @@ function linhasDoValor(t: string): string[] {
   return linhas.length <= LINHAS ? linhas : [`…${linhas[linhas.length - LINHAS].slice(1)}`, ...linhas.slice(1 - LINHAS)];
 }
 /** Cada campo do cartão, com o alto dele a partir do primeiro. */
-function linhasDoCartao(p: Passo, id: number, ligam: Set<string>): { campos: { nome: string; linhas: string[]; y: number }[]; h: number; mais: number } {
-  const cs = camposDoCartao(p, id, ligam);
+function linhasDoCartao(p: Passo, id: number, ligam: Set<string>, linhasDe: NasLinhas): { campos: { nome: string; linhas: string[]; y: number }[]; h: number; mais: number } {
+  const cs = camposDoCartao(p, id, ligam, linhasDe);
   let h = 0;
   const campos = cs.slice(0, CAMPOS).map(([nome, v]) => {
     const linhas = linhasDoValor(emTexto(v, p));
@@ -124,7 +131,7 @@ function linhasDoCartao(p: Passo, id: number, ligam: Set<string>): { campos: { n
   });
   return { campos, h, mais: cs.length - campos.length };
 }
-export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], gs: Guardados): Elenco | null {
+export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], gs: Guardados, nasLinhas: NasLinhas): Elenco | null {
   const pesos: [Passo, number][] = [];
   const nasce = new Map<number, number>();
   const morre = new Map<number, number>();
@@ -150,7 +157,7 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
       vistos.add(o);
       if (ls.some(([, v]) => p.montao[String(v.ref)]?.classe === o.classe)) deNos.add(o.classe ?? '');
       for (const [campo, v] of ls) if (ligam.add(`${o.classe}.${campo}`) && !dono.has(v.ref) && v.ref !== id) dono.set(v.ref, `${id}.${campo}`);
-      letras.set(id, Math.max(letras.get(id) ?? 0, ...camposDoCartao(p, id, new Set()).slice(0, CAMPOS).map(([n, v]) => {
+      letras.set(id, Math.max(letras.get(id) ?? 0, ...camposDoCartao(p, id, new Set(), nasLinhas).slice(0, CAMPOS).map(([n, v]) => {
         const t = emTexto(v, p).length;
         return t > NA_LINHA ? Math.max(n.length, Math.min(POR_LINHA, t) + 1) : n.length + t + 3;
       })));
@@ -242,13 +249,13 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
       medidos.add(p.montao[String(id)]);
       const lugar = lugarDe.get(id) ?? id;
       if (camposSimples(p, id).filter(([, v]) => v.tipo !== 'nulo').length > 1) comCampos.add(p.montao[String(id)].classe ?? '');
-      altos.set(lugar, Math.max(altos.get(lugar) ?? 0, linhasDoCartao(p, id, semValor).h));
+      altos.set(lugar, Math.max(altos.get(lugar) ?? 0, linhasDoCartao(p, id, semValor, nasLinhas).h));
     }
   const guardados = new Map<number, Guardado[]>();
   for (const g of new Set(gs.values())) guardados.set(g.dono, [...(guardados.get(g.dono) ?? []), g]);
   const classes = new Map<string, number>();
   for (const id of usados) classes.set(depois.get(id)!.montao[String(id)].classe ?? '', (classes.get(depois.get(id)!.montao[String(id)].classe ?? '') ?? 0) + 1);
-  return { filas: filas?.map((f) => f.map(([id]) => id)) ?? null, deNos, umaClasse: classes.size === 1, noVetor: new Set(doVetor), ref, depois, letras, usados: usados.slice(0, LIMITE), lugarDe, extras, fora: Math.max(0, usados.length - LIMITE), ligam: semValor, passos, altos, guardados, comCampos, raros };
+  return { filas: filas?.map((f) => f.map(([id]) => id)) ?? null, deNos, umaClasse: classes.size === 1, noVetor: new Set(doVetor), ref, depois, letras, usados: usados.slice(0, LIMITE), lugarDe, extras, fora: Math.max(0, usados.length - LIMITE), ligam: semValor, nasLinhas, passos, altos, guardados, comCampos, raros };
 }
 
 /**
@@ -362,7 +369,7 @@ export function emFilas(filas: number[][], usados: number[], tam: Map<number, Om
 }
 
 /** Onde cada objeto do trecho fica, do começo ao fim, numa cena com `maximo` de largura: quando uma ligação muda, só a seta se mexe. */
-export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras, fora, ligam, noVetor, deNos, filas, passos, altos, guardados, comCampos }: Elenco, maximo: number, descendo: boolean, curtos: boolean, umPorLinha = false): Objetos {
+export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras, fora, ligam, nasLinhas, noVetor, deNos, filas, passos, altos, guardados, comCampos }: Elenco, maximo: number, descendo: boolean, curtos: boolean, umPorLinha = false): Objetos {
   const quem = new Set(usados);
   const largoDoGuardado = Math.max(420, Math.min(680, maximo - 60));
   // de quem é apontado, e as classes que guardam objetos de outra classe
@@ -381,7 +388,7 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
     const dele = guardados.get(id) ?? [];
     if (s.length <= 1 && mesma && !dele.length && !comCampos.has(de.montao[String(id)].classe ?? '') && (deNos.has(de.montao[String(id)].classe ?? '') || Object.keys(de.montao[String(id)].campos ?? {}).length > 1)) return { w: Math.max(84, larguraDe(Math.min(12, valorDoObjeto(de, id).length), 33) + 30), h: 84, no: true };
     if (curtos) {
-      const cs = camposDoCartao(de, id, ligam).slice(0, CAMPOS);
+      const cs = camposDoCartao(de, id, ligam, nasLinhas).slice(0, CAMPOS);
       return { w: Math.max(84, ...cs.map(([n, v]) => n.length * 10.8 + Math.max(3, Math.min(16, emTexto(v, de).length)) * 15 + 34)), h: 18 + Math.max(1, cs.length) * 31, no: false };
     }
     const largo = Math.max((de.montao[String(id)].classe || '').length + 2, letras.get(id) ?? 0);
@@ -397,7 +404,7 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
   const pronto = filas && emFilas(filas, usados, tam, maximo);
   if (pronto) {
     for (const [a, b] of lugarDe) if (pronto.onde.has(b)) pronto.onde.set(a, pronto.onde.get(b)!);
-    return { ...pronto, fora, emPe: false, ligam, curtos, doVetor: noVetor, emFilas: true, guardados, largo: largoDoGuardado };
+    return { ...pronto, fora, emPe: false, ligam, nasLinhas, curtos, doVetor: noVetor, emFilas: true, guardados, largo: largoDoGuardado };
   }
   const saem = new Map(usados.map((id) => [id, [...new Set([...ligacoes(p, id, quem).map(([, v]) => v.ref), ...(extras.get(id) ?? []), ...(guardados.get(id) ?? []).flatMap((g) => [...g.itens]).map((x) => lugarDe.get(x) ?? x)].filter((x) => x !== id && quem.has(x)))]]));
   const entram = new Map<number, number>();
@@ -516,7 +523,7 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
   const h = Math.max(...[...onde.values()].map((o) => o.y + o.h / 2)) + 14;
   for (const o of onde.values()) [o.x, o.y] = [o.x - largura / 2, o.y - h / 2];
   for (const [a, b] of lugarDe) if (onde.has(b)) onde.set(a, onde.get(b)!);
-  return { onde, w: largura, h, fora, emPe, ligam, curtos, doVetor: noVetor, guardados, largo: largoDoGuardado };
+  return { onde, w: largura, h, fora, emPe, ligam, nasLinhas, curtos, doVetor: noVetor, guardados, largo: largoDoGuardado };
 }
 
 /** De uma fileira para a outra pelo vão entre elas: desce, anda de lado e entra por cima. Nada quando não há vão. */
@@ -590,12 +597,12 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           if (!o.curtos) m.set(`classe:${id}`, novo({ forma: 'texto', x: cx - l.w / 2 + 18, y: cy - l.h / 2 + 28, z: -2, anc: 'e', texto: de.montao[String(id)].classe || '', tam: 21, apagado: 0.45, camada: 1 }));
           const [esq, dir, topo] = [cx - l.w / 2, cx + l.w / 2, cy - l.h / 2];
           if (o.curtos)
-            camposDoCartao(de, id, o.ligam).slice(0, CAMPOS).forEach(([n, v], i) => {
+            camposDoCartao(de, id, o.ligam, o.nasLinhas).slice(0, CAMPOS).forEach(([n, v], i) => {
               m.set(`campo:${id}:${n}`, novo({ forma: 'texto', x: esq + 10, y: topo + 24 + i * 31, z: -2, anc: 'e', texto: n, tam: 18, apagado: 0.35, camada: 1 }));
               m.set(`valor:${id}:${n}`, novo({ forma: 'texto', x: dir - 10, y: topo + 24 + i * 31, z: -2, anc: 'd', texto: cortar(emTexto(v, de), 16), tam: 24, peso: 600, camada: 1 }));
             });
           else {
-            const { campos, h: alto, mais } = linhasDoCartao(de, id, o.ligam);
+            const { campos, h: alto, mais } = linhasDoCartao(de, id, o.ligam, o.nasLinhas);
             for (const { nome, linhas, y: dy } of campos) {
               const fy = topo + 66 + dy;
               m.set(`campo:${id}:${nome}`, novo({ forma: 'texto', x: esq + 18, y: fy, z: -2, anc: 'e', texto: nome, tam: 22, apagado: 0.35, camada: 1 }));

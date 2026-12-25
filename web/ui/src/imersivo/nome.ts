@@ -52,6 +52,24 @@ function escritoNoNo(id: number, p: Olhar): string | undefined {
   return m.get(`o${id}`);
 }
 
+/** O nó escreve o que está num campo que só é preenchido depois (o vencedor da partida): isso não é o nome dele. */
+export const veioDepois = (p: Olhar, id: number, texto: string) => {
+  const o = p.montao[String(id)];
+  return !!p.semNome?.size && Object.entries(o?.campos ?? {}).some(([n, v]) => p.semNome!.has(`${o!.classe}.${n}`) && (ehRef(v) ? !!p.montao[String(v.ref)]?.campos && nomeDeObjeto(p, v.ref).startsWith(texto.replace(/…$/u, '')) : v.texto === texto));
+};
+/** Um nó que mostra o objeto de um campo escreve o nome dele: a classe só tomaria o lugar das letras. */
+export function semClasseNosNos(passos: Passo[]) {
+  for (const p of passos)
+    for (const d of p.desenhos)
+      for (const q of d.cena?.pecas ?? []) {
+        const o = q.texto && /^o\d+$/.test(q.chave ?? '') ? p.montao[q.chave!.slice(1)] : undefined;
+        if (!o?.campos || !/^\p{Lu}/u.test(q.texto!)) continue;
+        const v = Object.values(o.campos).find((x) => ehRef(x) && p.montao[String(x.ref)]?.campos && p.montao[String(x.ref)].classe !== o.classe && q.texto!.startsWith(`${semDono(p.montao[String(x.ref)].classe)} `));
+        const nome = v && ehRef(v) ? nomeDeObjeto(p, v.ref) : '';
+        if (nome.startsWith('"')) q.texto = nome.length > 17 ? `${nome.slice(0, 16)}…` : nome;
+      }
+}
+
 /** Mais letras do que isso os valores de um objeto não dizem quem ele é. */
 const CURTO = 16;
 /**
@@ -78,7 +96,7 @@ function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe:
     const t = dentro?.campos && dentro.classe !== o.classe ? textoDe(serve(dentro)) : undefined;
     return t ? [{ t, classe: dentro!.classe, ref: v.ref }] : [];
   });
-  const simples = Object.values(o.campos!).filter((v) => !ehRef(v) && ['inteiro', 'real', 'caractere'].includes(v.tipo ?? '')).map((v) => numeroCurto(v.texto ?? '').replace(/^`([^`])`$/u, '$1'));
+  const simples = campos.filter((v) => !ehRef(v) && ['inteiro', 'real', 'caractere'].includes(v.tipo ?? '')).map((v) => numeroCurto(v.texto ?? '').replace(/^`([^`])`$/u, '$1'));
   // dois campos que levam a objetos da mesma classe: ele é a ligação entre os dois
   if (levados.length === 2 && levados[0].classe === levados[1].classe && levados[0].ref !== levados[1].ref) {
     const limpo = (t: string) => t.replace(/^["`]|["`]$/gu, '');
@@ -89,7 +107,7 @@ function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe:
   const junto = [simples.join(', '), ...opcoes].filter(Boolean).join(' ');
   if (junto && junto.length <= CURTO) return junto;
   const noNo = escritoNoNo(id, p);
-  return [simples[0], opcoes[0]].filter(Boolean).join(' ') || (noNo && noNo !== 'nulo' ? noNo : classe);
+  return [simples[0], opcoes[0]].filter(Boolean).join(' ') || (noNo && noNo !== 'nulo' && !veioDepois(p, id, noNo) ? noNo : classe);
 }
 
 /**
@@ -100,6 +118,8 @@ function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe:
 export function anotarNomes(passos: Passo[]) {
   const semNome = new Set<string>();
   const comClasse = new Set<string>();
+  /** De cada classe, os números que mudam depois que o objeto nasceu. */
+  const mudam = new Map<string, Set<string>>();
   const antes = new Map<string, Passo['montao'][string]>();
   const vazio = (v: Valor) => !ehRef(v) && (v.tipo === 'nulo' || v.texto === '""');
   for (const p of passos) {
@@ -113,9 +133,15 @@ export function anotarNomes(passos: Passo[]) {
       for (const [n, v] of Object.entries(o.campos)) {
         const x = velha.campos[n];
         if (!x || semNome.has(`${o.classe}.${n}`)) continue;
+        if (!ehRef(v) && !ehRef(x) && v.texto !== x.texto && v.tipo !== 'texto') (mudam.get(o.classe ?? '') ?? mudam.set(o.classe ?? '', new Set()).get(o.classe ?? '')!).add(n);
         if (ehRef(v) || ehRef(x) ? v.ref !== x.ref && p.montao[String(v.ref ?? x.ref)]?.classe !== o.classe : v.tipo === 'texto' && vazio(x) && !vazio(v)) semNome.add(`${o.classe}.${n}`);
       }
     }
+  }
+  // o caixa 2 é o caixa 2 com qualquer saldo: quem tem um número que o identifica se chama só por ele
+  for (const o of antes.values()) {
+    const m = mudam.get(o.classe ?? '');
+    if (m && Object.entries(o.campos!).some(([n, v]) => !m.has(n) && v.tipo === 'inteiro' && /^(numero|num|id|codigo|cod|chave|conta)_?$/i.test(n))) for (const n of m) semNome.add(`${o.classe}.${n}`);
   }
   if (semNome.size) for (const p of passos) p.semNome = semNome;
   const vistos = new Set<unknown>();
