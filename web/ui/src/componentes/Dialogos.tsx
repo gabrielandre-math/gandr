@@ -190,7 +190,7 @@ function DialogoProjetos() {
       )}
       {!c.noApp && (
         <p className="nota" id="ondeFicam">
-          {persistente ? 'Os projetos ficam só neste navegador, que prometeu não apagar.' : 'Os projetos ficam só neste navegador, que pode apagar o que passa dias sem uso. Baixe uma cópia do que importa.'}
+          {persistente ? 'Os projetos ficam guardados só neste navegador.' : 'Os projetos ficam guardados só neste navegador, e ele pode apagar tudo se você passar muitos dias sem abrir o editor. Baixe uma cópia dos mais importantes.'}
         </p>
       )}
       <footer className="acoes-janela">
@@ -236,13 +236,13 @@ function DialogoCompartilhar() {
     setR(null);
     c.gerarLink(oQue === 'arquivo', comEntrada)
       .then((x) => vivo && setR(x))
-      .catch((e) => vivo && setR({ link: '', nota: `Não consegui gerar o link: ${(e as Error).message}` }));
+      .catch((e) => vivo && setR({ link: '', nota: `Não foi possível gerar o link: ${(e as Error).message}` }));
     return () => {
       vivo = false;
     };
   }, [aberta, oQue, comEntrada]);
   return (
-    <Janela aberta={aberta} aoFechar={fechar} titulo="Compartilhar por link" id="dialogoCompartilhar" descricao="O código vai comprimido dentro do próprio link: nada é enviado a servidor nenhum. Quem abrir o link recebe uma cópia.">
+    <Janela aberta={aberta} aoFechar={fechar} titulo="Compartilhar por link" id="dialogoCompartilhar" descricao="O código vai dentro do próprio link e não é enviado para nenhum servidor. Quem abrir o link recebe uma cópia.">
       <Radio.Root className="escolhas" value={oQue} onValueChange={(v) => setOQue(v as 'arquivo' | 'projeto')} aria-label="O que vai no link">
         <label className="escolha">
           <Radio.Item value="arquivo" className="radio"><Radio.Indicator className="radio-ponto" /></Radio.Item>
@@ -286,7 +286,7 @@ function DialogoTraducao() {
     setR(null);
     c.traduzirPara(alvo)
       .then((x) => vivo && setR(x))
-      .catch((e) => vivo && setR({ codigo: '', nota: `Não consegui traduzir: ${(e as Error).message}` }));
+      .catch((e) => vivo && setR({ codigo: '', nota: `Não foi possível traduzir: ${(e as Error).message}` }));
     return () => {
       vivo = false;
     };
@@ -369,14 +369,14 @@ const TITULO_DO_PLANO: Record<string, string> = { chatgpt: 'Plano do ChatGPT', '
 function estadoDoPlano(id: string, contas: ContasIa): { linha: string; pronto: boolean } {
   if (id === 'chatgpt') {
     const g = contas.chatgpt;
-    if (contas.entrando) return { linha: 'Esperando você entrar no navegador', pronto: false };
+    if (contas.entrando) return { linha: 'Esperando o login no navegador', pronto: false };
     if (g?.conectado && g.plano) return { linha: g.email ? `Entrou como ${g.email}` : 'Conta conectada', pronto: true };
-    if (g?.conectado) return { linha: 'Entrou, sem liberar o uso do plano', pronto: false };
-    return { linha: 'Entra pela página da OpenAI', pronto: false };
+    if (g?.conectado) return { linha: 'Falta autorizar o uso do plano', pronto: false };
+    return { linha: 'Login na página da OpenAI', pronto: false };
   }
   const cl = contas.claude;
-  if (!cl) return { linha: 'Conferindo o Claude Code deste computador', pronto: false };
-  return { linha: cl.pronto ? 'Pelo Claude Code deste computador' : cl.nota, pronto: cl.pronto };
+  if (!cl) return { linha: 'Procurando o Claude Code neste computador', pronto: false };
+  return { linha: cl.pronto ? 'Usa o Claude Code deste computador' : cl.nota, pronto: cl.pronto };
 }
 
 function Provedor({ x, escolhido, titulo, linha, pronto, tamanho, classe }: {
@@ -410,8 +410,8 @@ function EscolhaDoProvedor({ atual }: { atual: string }) {
     <div className="escolha-provedor" role="radiogroup" aria-label="Provedor da IA" id="escolhaProvedor">
       {planos.length > 0 && (
         <section className="grupo-provedores" aria-labelledby="tituloPlanos">
-          <h4 id="tituloPlanos">Pelo seu plano, sem chave</h4>
-          <p className="nota">A entrada é na página ou no programa da própria empresa, e o uso sai do plano que você já paga.</p>
+          <h4 id="tituloPlanos">Com o seu plano, sem chave</h4>
+          <p className="nota">O login é feito no site ou no programa da própria empresa, e o uso é descontado do plano que você já paga.</p>
           <div className="provedores-planos">
             {planos.map((x) => {
               const e = estadoDoPlano(x.id, contas);
@@ -431,7 +431,7 @@ function EscolhaDoProvedor({ atual }: { atual: string }) {
       {chaves.length > 0 && (
         <section className="grupo-provedores" aria-labelledby="tituloChaves">
           <h4 id="tituloChaves">Com chave de API</h4>
-          <p className="nota">A chave se cria na página de cada provedor, e o uso é cobrado por lá.</p>
+          <p className="nota">Você cria a chave no site do provedor, e é ele que cobra pelo uso.</p>
           <div className="provedores-chave">
             {chaves.map((x) => (
               <Provedor key={x.id} x={x} escolhido={atual === x.id} titulo={x.id === 'compativel' ? 'Outro endereço' : x.nome} pronto={!!finais[x.id]} tamanho={18} classe="provedor-chave" />
@@ -450,7 +450,7 @@ function ContaChatGpt() {
       <span className="rotulo">Conta</span>
       {entrando ? (
         <div className="linha-conta">
-          <span id="iaEsperandoNavegador">Esperando você entrar no navegador.</span>
+          <span id="iaEsperandoNavegador">Esperando o login no navegador.</span>
           <Botao variante="fantasma" id="btIaCancelarEntrada" onClick={cancelarEntrada}>Cancelar</Botao>
         </div>
       ) : chatgpt?.conectado ? (
@@ -462,9 +462,9 @@ function ContaChatGpt() {
       ) : (
         <>
         <ol className="passos-conta">
-          <li>O botão abre a página da OpenAI no navegador.</li>
-          <li>Lá você escolhe a conta e libera o uso do plano para o gandr.</li>
-          <li>De volta ao gandr, a conta aparece aqui, pronta.</li>
+          <li>Clique no botão para abrir a página da OpenAI no navegador.</li>
+          <li>Escolha a conta e autorize o Gandr a usar o seu plano.</li>
+          <li>Volte para o Gandr. A conta vai aparecer aqui.</li>
         </ol>
         <div className="linha-conta">
           <Botao variante="primario" id="btIaEntrarChatGpt" icone={<Marca id="chatgpt" tamanho={16} />} onClick={() => void entrarChatGpt(false)}>Continuar com o ChatGPT</Botao>
@@ -475,8 +475,8 @@ function ContaChatGpt() {
       {nota && <p className="nota nota-erro" role="alert">{nota}</p>}
       <p className="nota">
         {chatgpt?.conectado && !chatgpt.plano
-          ? 'A conta entrou, mas o uso do plano não foi liberado. Saia e entre de novo, aceitando o uso do plano.'
-          : 'A entrada abre o navegador. O uso conta no limite do seu plano do ChatGPT, e a entrada fica no cofre do sistema.'}
+          ? 'O login funcionou, mas o uso do plano não foi autorizado. Saia, entre de novo e aceite o uso do plano.'
+          : 'O login é feito no navegador e fica guardado no cofre de senhas do sistema. O uso conta no limite do seu plano do ChatGPT.'}
       </p>
     </div>
   );
@@ -488,11 +488,11 @@ function ContaClaudeCode() {
     <div className="campo-pref" id="contaClaudeCode">
       <span className="rotulo">Claude Code</span>
       <div className="linha-conta">
-        <span id="iaEstadoClaudeCode">{claude ? claude.nota : 'Conferindo o Claude Code deste computador.'}</span>
-        <Botao variante="fantasma" id="btIaConferirClaude" disabled={!claude} onClick={() => void conferirClaudeCode()}>Conferir de novo</Botao>
+        <span id="iaEstadoClaudeCode">{claude ? claude.nota : 'Procurando o Claude Code neste computador.'}</span>
+        <Botao variante="fantasma" id="btIaConferirClaude" disabled={!claude} onClick={() => void conferirClaudeCode()}>Procurar de novo</Botao>
       </div>
-      <p className="nota">O gandr roda o Claude Code com o login que você fez nele, sem ver nem guardar o token. O uso conta no limite do seu plano.</p>
-      <p className="nota">A Anthropic não deixa um app de terceiro ter um botão próprio de entrar com o Claude. A entrada é no Claude Code: no terminal, rode <code>claude</code> e use <code>/login</code>.</p>
+      <p className="nota">O Gandr usa o Claude Code com o login que você já fez nele, e não lê nem guarda esse login. O uso conta no limite do seu plano.</p>
+      <p className="nota">A Anthropic não permite que outros programas tenham um botão de login do Claude. Faça o login pelo Claude Code: no terminal, rode <code>claude</code> e use <code>/login</code>.</p>
     </div>
   );
 }
@@ -535,7 +535,7 @@ function CampoModelo() {
           </div>
         )}
         {modelos.provedor === p.iaProvedor && modelos.erro && <p className="nota nota-erro" role="alert">{modelos.erro}</p>}
-        {!manual && modelos.sugerido && <p className="nota">{lista.length === 1 ? 'O provedor aceita 1 modelo.' : `O provedor aceita ${lista.length} modelos.`} O recomendado responde bem sem gastar demais.</p>}
+        {!manual && modelos.sugerido && <p className="nota">{lista.length === 1 ? 'O provedor aceita 1 modelo.' : `O provedor aceita ${lista.length} modelos.`} O recomendado responde bem e gasta pouco.</p>}
       </div>
       {esforcos && (
         <div className="campo-pref">
@@ -545,7 +545,7 @@ function CampoModelo() {
               opcoes={esforcos.opcoes.map((e) => ({ valor: e, rotulo: ROTULO_ESFORCO[e], nota: e === esforcos.padrao ? 'padrão' : undefined }))}
               aoMudar={mudarEsforco} />
           </div>
-          <p className="nota">Mais esforço faz o modelo pensar antes de responder: a resposta demora mais e gasta mais do plano ou da conta.</p>
+          <p className="nota">Com mais esforço, o modelo pensa mais antes de responder. A resposta demora mais e gasta mais do seu plano ou do seu saldo.</p>
         </div>
       )}
     </>
@@ -579,7 +579,7 @@ function GrupoIa() {
   if (prova) {
     return (
       <div className="grupo-pref">
-        <p className="nota-pref" id="notaIaProva">Modo prova ligado: a IA fica desligada até o app fechar.</p>
+        <p className="nota-pref" id="notaIaProva">O modo prova está ligado. A IA fica desligada até você fechar o app.</p>
       </div>
     );
   }
@@ -589,7 +589,7 @@ function GrupoIa() {
     <>
       <div className="grupo-pref grupo-chaves">
         <Chave id="prefIaLigada" marcado={p.iaLigada} aoMudar={(v) => c.mudarPreferencias({ iaLigada: v })}>
-          Mostrar os botões da IA embaixo dos erros, no exercício e no trecho selecionado
+          Mostrar os botões da IA nos erros, nos exercícios e no código selecionado
         </Chave>
       </div>
       {p.iaLigada && atual && (
@@ -597,7 +597,7 @@ function GrupoIa() {
           <EscolhaDoProvedor atual={atual.id} />
           <p className="nota-pref">
             {atual.descricao}
-            {atual.onde_criar && <> {atual.chave ? 'A chave se cria em' : atual.conta ? 'Instale em' : 'Baixe em'} <code>{atual.onde_criar}</code>.</>}
+            {atual.onde_criar && <> {atual.chave ? 'Crie a chave em' : atual.conta ? 'Instale em' : 'Baixe em'} <code>{atual.onde_criar}</code>.</>}
           </p>
           {atual.id === 'chatgpt' && <ContaChatGpt />}
           {atual.id === 'claude-plano' && <ContaClaudeCode />}
@@ -615,7 +615,7 @@ function GrupoIa() {
               <span className="rotulo">Chave</span>
               {final ? (
                 <div className="linha-chave-guardada">
-                  <span id="prefIaChaveFinal">Guardada, termina em <code>{final}</code></span>
+                  <span id="prefIaChaveFinal">Chave guardada, com final <code>{final}</code></span>
                   <Botao variante="fantasma" id="btIaApagarChave" onClick={() => void apagarChave(atual.id)}>Apagar</Botao>
                 </div>
               ) : (
@@ -633,14 +633,14 @@ function GrupoIa() {
               {erroChave && <p className="nota nota-erro" role="alert">{erroChave}</p>}
               <p className="nota">
                 {NATIVO
-                  ? 'Fica no cofre do sistema (Chaves do macOS, Gerenciador de Credenciais do Windows ou o chaveiro do Linux), nunca num arquivo do projeto.'
-                  : 'No navegador, a chave fica só nesta aba e some ao recarregar a página.'}
+                  ? 'A chave fica no cofre de senhas do sistema (Chaves do macOS, Gerenciador de Credenciais do Windows ou chaveiro do Linux) e não vai junto com o projeto.'
+                  : 'No navegador, a chave vale só para esta aba e é apagada quando você recarrega a página.'}
               </p>
             </div>
           )}
           <CampoModelo />
           <div className="campo-pref">
-            <span className="rotulo" id="rotuloNivelIa">Quanto a IA pode mostrar</span>
+            <span className="rotulo" id="rotuloNivelIa">Nível de ajuda</span>
             <Radio.Root className="escolhas" value={p.iaNivel} onValueChange={(v) => c.mudarPreferencias({ iaNivel: v as typeof p.iaNivel })} aria-labelledby="rotuloNivelIa">
               {NIVEIS_IA.map((n) => (
                 <label className="escolha" key={n.valor}>
@@ -652,11 +652,11 @@ function GrupoIa() {
           </div>
           <p className="nota-pref" id="notaIaDestino">
             {atual.local
-              ? 'Tudo fica neste computador: o código e a pergunta vão só para o Ollama.'
+              ? 'O código e a pergunta vão só para o Ollama, que roda neste computador.'
               : atual.id === 'claude-plano'
-                ? 'Antes do primeiro envio, a tela mostra o que sai do computador e vai para a Anthropic, pelo Claude Code.'
-                : `Antes do primeiro envio, a tela mostra o que sai do computador e vai para ${atual.nome}.`}
-            {' '}No exercício em modo prova, a IA não aparece.
+                ? 'Antes do primeiro envio, o Gandr mostra o que vai ser enviado para a Anthropic pelo Claude Code.'
+                : `Antes do primeiro envio, o Gandr mostra o que vai ser enviado para ${atual.nome}.`}
+            {' '}No modo prova, a IA não aparece.
           </p>
         </div>
       )}
@@ -668,10 +668,10 @@ function GrupoIa() {
 const SECOES_PREF = [
   { id: 'secaoAparencia', nome: 'Aparência', icone: <Palette size={15} /> },
   { id: 'secaoEditor', nome: 'Editor', icone: <SquareCode size={15} /> },
-  { id: 'secaoTrechos', nome: 'Trechos', icone: <Braces size={15} /> },
-  { id: 'secaoDigitar', nome: 'Ao digitar', icone: <Keyboard size={15} /> },
+  { id: 'secaoTrechos', nome: 'Trechos de código', icone: <Braces size={15} /> },
+  { id: 'secaoDigitar', nome: 'Digitação', icone: <Keyboard size={15} /> },
   { id: 'secaoIa', nome: 'Ajuda da IA', icone: <MessageCircleQuestion size={15} /> },
-  ...(NATIVO ? [{ id: 'secaoVersao', nome: 'Versão nova', icone: <Download size={15} /> }] : []),
+  ...(NATIVO ? [{ id: 'secaoVersao', nome: 'Atualizações', icone: <Download size={15} /> }] : []),
 ];
 
 function Secao({ id, titulo, resumo, children }: { id: string; titulo: string; resumo: string; children: ReactNode }) {
@@ -745,7 +745,7 @@ function DialogoPreferencias() {
   return (
     <Janela aberta={aberta} aoFechar={fechar} titulo="Preferências" largura="xg" id="dialogoPreferencias">
       <CorpoPreferencias>
-      <Secao id="secaoAparencia" titulo="Aparência" resumo="Família de cores, as duas fontes e o tamanho da barra de cima.">
+      <Secao id="secaoAparencia" titulo="Aparência" resumo="Cores, fontes e barra superior.">
       <div className="grupo-pref">
         <div className="familias" role="radiogroup" aria-label="Família de cores">
           {c.FAMILIAS.map((f) => (
@@ -776,17 +776,17 @@ function DialogoPreferencias() {
       </div>
       <div className="grupo-pref grupo-chaves">
         <Chave id="prefLigaduras" marcado={p.ligaduras} aoMudar={(v) => c.mudarPreferencias({ ligaduras: v })}>
-          Juntar símbolos como =&gt; e != no código (nas fontes que têm ligaduras)
+          Usar ligaduras (=&gt; e != aparecem como um símbolo só, se a fonte tiver)
         </Chave>
         <Chave id="prefCompacto" marcado={p.densidade === 'compacta'} aoMudar={(v) => c.mudarPreferencias({ densidade: v ? 'compacta' : 'confortavel' })}>
-          Modo compacto: botões e barras menores, mais espaço para o código
+          Modo compacto, com botões e barras menores
         </Chave>
         <Chave id="prefSoIcones" marcado={p.barraSoIcones} aoMudar={(v) => c.mudarPreferencias({ barraSoIcones: v })}>
-          Barra de cima só com ícones (o nome aparece ao passar o mouse)
+          Barra superior só com ícones (o nome aparece ao passar o mouse)
         </Chave>
       </div>
       </Secao>
-      <Secao id="secaoEditor" titulo="Editor" resumo="Letra do código, nível dos arquivos novos, a entrada do programa e as dicas em cinza.">
+      <Secao id="secaoEditor" titulo="Editor" resumo="Tamanho da letra, nível dos arquivos novos, entrada do programa e dicas no código.">
       <div className="grupo-pref">
         <div className="linha-pref">
           <span>Tamanho da letra do código</span>
@@ -823,44 +823,44 @@ function DialogoPreferencias() {
       </div>
       <div className="grupo-pref grupo-chaves">
         <Chave id="prefEntradaInterativa" marcado={p.entradaInterativa} aoMudar={(v) => c.mudarPreferencias({ entradaInterativa: v })}>
-          Quando o campo de entrada acabar, o programa pergunta na Saída
+          Quando a entrada acabar, o programa pergunta na aba Saída
         </Chave>
         <Chave id="prefMostrarEntrada" marcado={p.mostrarEntrada} aoMudar={(v) => c.mudarPreferencias({ mostrarEntrada: v })}>
           Mostrar o campo de entrada embaixo do editor
         </Chave>
         <Chave id="prefLembrarPainel" marcado={p.lembrarPainel} aoMudar={(v) => c.mudarPreferencias({ lembrarPainel: v })}>
-          Abrir no último painel usado (Saída, Memória, Terminal...)
+          Abrir o editor no último painel usado
         </Chave>
         <Chave id="prefDicasNoCodigo" marcado={p.dicasNoCodigo} aoMudar={(v) => c.mudarPreferencias({ dicasNoCodigo: v })}>
-          Dicas no código: o tipo depois de var e o nome do parâmetro, em cinza
+          Mostrar em cinza o tipo das variáveis e o nome dos parâmetros
         </Chave>
         <Chave id="prefReduzirAnimacoes" marcado={p.reduzirAnimacoes} aoMudar={(v) => c.mudarPreferencias({ reduzirAnimacoes: v })}>
-          Reduzir animações: as estruturas e os painéis mudam sem deslizar
+          Reduzir animações
         </Chave>
       </div>
       </Secao>
-      <Secao id="secaoTrechos" titulo="Trechos" resumo="Seus atalhos: o gatilho aparece no autocompletar e vira código com campos.">
+      <Secao id="secaoTrechos" titulo="Trechos de código" resumo="Crie atalhos para os códigos que você mais usa.">
         <GrupoTrechos />
       </Secao>
-      <Secao id="secaoDigitar" titulo="Ao digitar" resumo="Animação das letras e som de teclado, com cinco sons para escolher.">
+      <Secao id="secaoDigitar" titulo="Digitação" resumo="Animação das letras e som de teclado.">
         <GrupoDigitacao />
       </Secao>
-      <Secao id="secaoIa" titulo="Ajuda da IA" resumo="Provedor, nível de ajuda e o que sai do computador antes de cada pergunta.">
+      <Secao id="secaoIa" titulo="Ajuda da IA" resumo="Escolha o provedor, o modelo e o nível de ajuda.">
         <GrupoIa />
       </Secao>
       {NATIVO && (
-        <Secao id="secaoVersao" titulo="Versão nova" resumo="O aviso de que saiu uma versão do Gandr.">
+        <Secao id="secaoVersao" titulo="Atualizações" resumo="Aviso de nova versão do Gandr.">
           <div className="grupo-pref grupo-chaves">
             <Chave id="prefVersaoNova" marcado={p.avisarVersaoNova} aoMudar={(v) => c.mudarPreferencias({ avisarVersaoNova: v })}>
               Avisar quando sair uma versão nova
             </Chave>
-            <p className="nota nota-pref">Uma vez por dia o app olha a página de lançamentos no GitHub. Nada seu vai junto, e nada é instalado sozinho. No modo prova ele não olha.</p>
+            <p className="nota nota-pref">O app consulta a página de versões no GitHub uma vez por dia e não envia dados seus. Você decide quando instalar. No modo prova, a consulta fica desligada.</p>
           </div>
         </Secao>
       )}
       </CorpoPreferencias>
       <footer className="acoes-janela rodape-pref">
-        <p className="nota rodape-pref-nota">Ficam guardadas neste navegador, junto com o último projeto aberto. A chave da IA não fica aqui.</p>
+        <p className="nota rodape-pref-nota">As preferências ficam guardadas neste navegador. A chave da IA não é guardada junto.</p>
         <Botao variante="fantasma" id="btPreferenciasPadrao" onClick={c.preferenciasPadrao}>Voltar ao padrão</Botao>
         <Botao variante="primario" onClick={fechar}>Pronto</Botao>
       </footer>
@@ -877,18 +877,18 @@ function GrupoTrechos() {
   return (
     <div className="grupo-pref" id="grupoTrechos">
       <p className="nota nota-pref">
-        Escreva o gatilho no código e escolha o trecho na lista. Use <code>{'${1:nome}'}</code> para um campo que você preenche e passa com Tab, e <code>$0</code> para onde o cursor termina.
+        Digite o atalho no código e escolha o trecho na lista. Use <code>{'${1:nome}'}</code> para marcar um campo (Tab passa para o próximo) e <code>$0</code> para marcar onde o cursor vai ficar no fim.
       </p>
       {trechos.map((t, k) => (
         <div className="trecho-pref" key={k}>
           <div className="linha-trecho-pref">
-            <input className="campo campo-mono" aria-label="Gatilho" placeholder="gatilho" spellCheck={false} autoComplete="off" value={t.gatilho}
+            <input className="campo campo-mono" aria-label="Atalho" placeholder="atalho" spellCheck={false} autoComplete="off" value={t.gatilho}
               onChange={(e) => mudar(k, { gatilho: e.target.value })} />
             <input className="campo" aria-label="Descrição" placeholder="descrição" autoComplete="off" value={t.descricao || ''}
               onChange={(e) => mudar(k, { descricao: e.target.value })} />
             <BotaoIcone rotulo="Apagar o trecho" onClick={() => c.mudarPreferencias({ trechos: trechos.filter((_, i) => i !== k) })}><Trash2 size={14} /></BotaoIcone>
           </div>
-          <textarea className="campo campo-mono" aria-label="Corpo do trecho" rows={3} spellCheck={false} value={t.corpo}
+          <textarea className="campo campo-mono" aria-label="Código do trecho" rows={3} spellCheck={false} value={t.corpo}
             onChange={(e) => mudar(k, { corpo: e.target.value })} />
         </div>
       ))}
@@ -916,18 +916,18 @@ function GrupoDigitacao() {
   return (
     <div className="grupo-pref grupo-chaves" id="grupoDigitacao">
       <Chave id="prefAnimarDigitacao" marcado={p.animarDigitacao} aoMudar={(v) => c.mudarPreferencias({ animarDigitacao: v })}>
-        Animar o que você digita: cada letra surge suave e o cursor desliza até o lugar
+        Animar as letras e o cursor enquanto você digita
       </Chave>
       {p.animarDigitacao && parada && (
         <p className="nota nota-pref" id="notaDigitacaoParada">
-          {p.reduzirAnimacoes ? 'Parada enquanto Reduzir animações estiver ligado.' : 'Parada porque o sistema pede menos movimento.'}
+          {p.reduzirAnimacoes ? 'A animação não aparece enquanto "Reduzir animações" estiver ligado.' : 'A animação não aparece porque o seu sistema está configurado para reduzir movimento.'}
         </p>
       )}
       <Chave id="prefSomDigitacao" marcado={p.somDigitacao} aoMudar={(v) => {
         c.mudarPreferencias({ somDigitacao: v });
         if (v) tocarAmostra(p.timbreDigitacao);
       }}>
-        Som de teclado bem baixo enquanto você digita
+        Tocar som de teclado enquanto você digita
       </Chave>
       {p.somDigitacao && (
         <div className="volume-digitacao">
@@ -960,7 +960,7 @@ function GrupoDigitacao() {
             <Slider.Track className="trilha-fundo"><Slider.Range className="trilha-feita" /></Slider.Track>
             <Slider.Thumb className="trilha-pegador" id="prefVolumeDigitacao" aria-label="Volume do som de teclado" />
           </Slider.Root>
-          <p className="nota nota-pref">{prova ? 'Mudo agora: no modo prova o teclado não faz som.' : 'No modo prova o teclado fica mudo.'}</p>
+          <p className="nota nota-pref">{prova ? 'O som está desligado por causa do modo prova.' : 'No modo prova, o som fica desligado.'}</p>
         </div>
       )}
     </div>
@@ -1051,7 +1051,7 @@ function DialogoAssinatura() {
     void c.consultarLspComErro('gandr/assinatura', { position: atual.posicao }).then((r) => {
       if (!vivo) return;
       if (!r || typeof r.erro === 'string') {
-        setErro(r?.erro || 'Não consegui ler a assinatura agora.');
+        setErro(r?.erro || 'Não foi possível ler a assinatura agora.');
         return;
       }
       const i = r as InfoAssinatura;
@@ -1114,7 +1114,7 @@ function DialogoAssinatura() {
     const r = await c.consultarLspComErro('gandr/mudarAssinatura', corpo);
     setOcupado(false);
     if (!r || typeof r.erro === 'string') {
-      setErro(r?.erro || 'Não consegui mudar a assinatura agora.');
+      setErro(r?.erro || 'Não foi possível mudar a assinatura agora.');
       return;
     }
     fechar();
@@ -1174,7 +1174,7 @@ function DialogoAssinatura() {
                 </label>
               )}
             </div>
-            <p className="rotulo">Fica assim</p>
+            <p className="rotulo">Como vai ficar</p>
             <pre className="previa-assinatura"><code>{previaAssinatura(info, linhas, retorno)}</code></pre>
             {alcance && <p className="nota">{alcance}</p>}
             {info.aviso && <p className="erro-campo" role="alert">{info.aviso}</p>}
@@ -1247,8 +1247,8 @@ function DialogoHistorico() {
   const vistas = useMemo(() => (inteiro ? linhas : comContexto(linhas)), [linhas, inteiro]);
   const conta = contar(trechos);
   return (
-    <Janela aberta={!!atual} aoFechar={fechar} titulo={`Histórico local de ${d?.arquivo ?? ''}`} largura="xg" id="janelaHistorico" descricao="Uma versão a cada vez que o arquivo muda (as mudanças de um mesmo minuto ficam juntas). À esquerda a versão escolhida, à direita o arquivo agora.">
-      {versoes && versoes.length === 0 && <p className="nota" id="historicoVazio">Ainda não há versões antigas deste arquivo. Elas aparecem aqui conforme você edita.</p>}
+    <Janela aberta={!!atual} aoFechar={fechar} titulo={`Histórico local de ${d?.arquivo ?? ''}`} largura="xg" id="janelaHistorico" descricao="O editor guarda uma versão quando o arquivo muda, no máximo uma por minuto. À esquerda fica a versão escolhida e à direita, o arquivo atual.">
+      {versoes && versoes.length === 0 && <p className="nota" id="historicoVazio">Este arquivo ainda não tem versões antigas. Elas aparecem aqui conforme você edita.</p>}
       {versoes && versoes.length > 0 && (
         <div className="historico">
           <ol className="historico-lista" aria-label="Versões">
@@ -1272,7 +1272,7 @@ function DialogoHistorico() {
           <div className="historico-comparacao">
             <div className="historico-barra">
               <span className="nota">
-                {conta.postas || conta.tiradas ? `${conta.postas} ${conta.postas === 1 ? 'linha entrou' : 'linhas entraram'} e ${conta.tiradas} ${conta.tiradas === 1 ? 'saiu' : 'saíram'} desde esta versão.` : 'Igual ao arquivo de agora.'}
+                {conta.postas || conta.tiradas ? `${conta.postas} ${conta.postas === 1 ? 'linha adicionada' : 'linhas adicionadas'} e ${conta.tiradas} ${conta.tiradas === 1 ? 'removida' : 'removidas'} desde esta versão.` : 'Igual ao arquivo atual.'}
               </span>
               <Botao variante="fantasma" tamanho="p" aria-pressed={inteiro} onClick={() => setInteiro(!inteiro)}>{inteiro ? 'Só as mudanças' : 'Arquivo inteiro'}</Botao>
               <Botao variante="primario" tamanho="p" id="btRestaurarVersao" disabled={!v || (!conta.postas && !conta.tiradas)} onClick={() => d && v && c.restaurarVersao(d.arquivo, v)}>Restaurar esta versão</Botao>

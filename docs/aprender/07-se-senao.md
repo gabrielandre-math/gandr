@@ -5,8 +5,8 @@ resumo: Decidir o que rodar com se, senão e senão se, com chaves ou no estilo 
 livro: 04-condicionais
 ---
 
-O `se` roda um bloco só quando a condição é verdadeira. O `senao` é o
-caminho contrário. A condição não precisa de parênteses.
+O `se` roda um bloco só quando a condição é verdadeira. O `senao` roda quando
+ela é falsa. A condição não precisa de parênteses.
 
 ```gandr
 var nota = 6.5;
@@ -47,8 +47,7 @@ chegou ali, a primeira já deu falso.
 ## Estilo se ... então ... fimse
 
 O mesmo `se` pode ser escrito com palavras, como no VisuAlg e no Portugol.
-`entao` abre o bloco e `fimse` fecha. As formas sem acento (`entao`,
-`senao`) também valem, e os dois estilos convivem no mesmo arquivo.
+`entao` abre o bloco e `fimse` fecha. Você pode usar os dois estilos no mesmo arquivo.
 
 ```gandr
 var idade = 17;
@@ -140,7 +139,7 @@ erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro
 2 | se quantidade {
   |    ^^^^^^^^^^ isto é inteiro
   |
-  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos
+  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não são convertidos para lógico automaticamente
   = sugestão: compare explicitamente, por exemplo `x != 0`
   = saiba mais: gandr explicar E2010
 

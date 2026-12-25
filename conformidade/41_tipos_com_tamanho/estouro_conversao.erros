@@ -4,7 +4,7 @@ erro[E3026]: estouro: 3000000000 não cabe em int (-2147483648 a 2147483647)
 2 | escreva(int(3000000000.0));
   |         ^^^^^^^^^^^^^^^^^ o erro aconteceu aqui
   |
-  = explicação: int é um inteiro de 32 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria -1294967296 em silêncio
+  = explicação: int é um inteiro de 32 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria -1294967296 sem avisar
   = sugestão: use um tipo maior (long ou inteiro) ou confira o valor antes de guardar
   = saiba mais: gandr explicar E3026
 

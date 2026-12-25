@@ -50,7 +50,7 @@ export function Terminal() {
   }, [texto]);
 
   const continuacao = texto.includes('\n');
-  const situacao = ocupado ? 'Avaliando...' : continuacao ? 'Continue o bloco; Enter numa linha que fecha avalia.' : 'Digite uma expressão ou declaração e tecle Enter.';
+  const situacao = ocupado ? 'Executando...' : continuacao ? 'Continue o bloco. Ele roda quando você fechar a última chave.' : 'Digite uma expressão ou declaração e tecle Enter.';
 
   const aoTeclar = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const t = e.currentTarget;
@@ -108,10 +108,10 @@ export function Terminal() {
         <Botao variante="fantasma" tamanho="p" id="btPararTerminal" icone={<Square size={12} fill="currentColor" />} disabled={!ocupado} onClick={c.pararTerminal}>
           Parar
         </Botao>
-        <Botao variante="fantasma" tamanho="p" id="btReiniciarTerminal" title="Esquece tudo o que foi declarado (:limpar)" icone={<RotateCcw size={14} />} onClick={c.reiniciarTerminal}>
+        <Botao variante="fantasma" tamanho="p" id="btReiniciarTerminal" title="Apaga tudo o que foi declarado (:limpar)" icone={<RotateCcw size={14} />} onClick={c.reiniciarTerminal}>
           Recomeçar
         </Botao>
-        <Botao variante="fantasma" tamanho="p" id="btLimparTerminal" title="Limpa a tela; as declarações continuam valendo" icone={<Eraser size={14} />} onClick={c.limparTelaTerminal}>
+        <Botao variante="fantasma" tamanho="p" id="btLimparTerminal" title="Limpa a tela e mantém o que foi declarado" icone={<Eraser size={14} />} onClick={c.limparTelaTerminal}>
           Limpar tela
         </Botao>
       </div>
@@ -147,7 +147,7 @@ export function Terminal() {
         </div>
       </div>
       <p className="nota dica-terminal">
-        Enter avalia; Shift+Enter quebra a linha; blocos com <code>{'{'}</code> continuam até fechar; setas trazem os comandos anteriores. <code>:ajuda</code> mostra os comandos.
+        Enter executa e Shift+Enter quebra a linha. Blocos com <code>{'{'}</code> continuam até você fechar. As setas trazem os comandos anteriores, e <code>:ajuda</code> mostra a lista de comandos.
       </p>
     </div>
   );

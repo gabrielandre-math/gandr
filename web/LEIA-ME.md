@@ -306,7 +306,7 @@ Vetor, matriz, tupla, conjunto e dicionário vêm sem `cena`: o desenho traz
 eixo e o valor), e a página desenha as casas a partir do `montao`
 (`Grade.tsx`). Uma faixa de 200 casas por vez fica na tela. `cobertas` diz
 que caixas do montão a grade já mostra: elas e as setas só aparecem com
-"Ver como fica guardado". Um vetor com 64 posições ou mais viaja como a
+"Mostrar referências". Um vetor com 64 posições ou mais viaja como a
 diferença para o passo anterior (`completarVetores`, em `controle.ts`).
 
 Outros três jeitos também vêm sem `cena`: `tabela` (vetor, tupla, conjunto ou
@@ -430,7 +430,7 @@ fragmento sai da barra de endereço logo depois de aberto.
 ## Preferências
 
 O botão **Preferências** abre uma janela larga (até 960 px) com as seções
-Aparência, Editor, Ao digitar e Ajuda da IA numa coluna à esquerda: clicar numa
+Aparência, Editor, Trechos de código, Digitação e Ajuda da IA numa coluna à esquerda: clicar numa
 seção rola até ela, e a seção visível fica marcada enquanto você rola. "Voltar
 ao padrão" e "Pronto" ficam num rodapé fixo. Abaixo de 720 px as seções viram
 uma linha em cima do conteúdo. A janela traz o tamanho da letra (do código, da
@@ -442,7 +442,7 @@ editor abre no último painel usado. As mudanças valem na hora e ficam em
 o id do último projeto aberto, que é o que o editor reabre ao começar.
 "Voltar ao padrão" desfaz tudo menos o último projeto.
 
-Em **Ao digitar** ficam duas chaves. "Animar o que você digita" (ligada por
+Em **Digitação** ficam duas chaves. "Animar as letras e o cursor enquanto você digita" (ligada por
 padrão): cada letra nova surge com um fade de 240 ms e sobe 1,5 px, os símbolos
 só aparecem (para não desfazer as ligaduras como `=>`), e o cursor desliza até
 a posição nova e pisca suave. Colar, desfazer e trocar de arquivo não animam, e

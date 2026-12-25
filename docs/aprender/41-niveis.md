@@ -7,8 +7,8 @@ livro: E-niveis
 
 O Gandr acompanha as disciplinas do curso. Um arquivo pode declarar o seu
 nível na primeira linha, e o que for de uma disciplina mais adiante é
-recusado com uma explicação. Assim, quem está em Algoritmos 1 não tropeça em
-classes sem querer, e o professor sabe o que cada exercício pode usar.
+recusado com uma explicação. Assim, quem está em Algoritmos 1 não usa classes
+sem querer, e o professor controla o que cada exercício pode usar.
 
 | Nível | Disciplina | O que libera |
 |---|---|---|
@@ -96,7 +96,7 @@ erro[E2050]: `novo` não faz parte de Algoritmos 2
 
 ## Modo prova
 
-No modo prova, que o professor liga para a turma, o editor funciona sem
-ajuda de fora: o limite de passos vem ligado, para um laço infinito não
-travar a máquina, e os recursos que o professor desligar ficam de fora. Fora
-do modo prova, o programa usa a máquina inteira, sem limite artificial.
+O professor liga o modo prova para a turma. Nele, a ajuda da IA fica desligada,
+assim como os outros recursos que o professor escolher. O programa também tem
+um limite de passos, para um laço infinito não travar o computador. Fora do
+modo prova, esse limite não existe.

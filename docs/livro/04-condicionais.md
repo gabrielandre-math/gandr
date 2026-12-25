@@ -261,7 +261,7 @@ erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro
 2 | se n {
   |    ^ isto é inteiro
   |
-  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos
+  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não são convertidos para lógico automaticamente
   = sugestão: compare explicitamente, por exemplo `x != 0`
   = saiba mais: gandr explicar E2010
 

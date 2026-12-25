@@ -39,7 +39,7 @@ escreva();
 
 ## Estilo para ... faça ... fimpara
 
-Com palavras, como no VisuAlg. `ate` e `faca` sem acento também valem.
+Com palavras, como no VisuAlg.
 
 ```gandr
 var soma = 0;

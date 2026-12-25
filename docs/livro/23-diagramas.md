@@ -122,7 +122,7 @@ classDiagram
     Funcionario o-- "*" Pessoa : dependentes
 ```
 
-Repare no que o Gandr deduziu sozinho: `nome` é protegido (`#`), `salario` é
+Repare no que o Gandr deduziu do código: `nome` é protegido (`#`), `salario` é
 privado (`-`), `descricao` é abstrato na mãe, `Funcionario` herda de `Pessoa`
 e implementa `Pagavel`, e o campo `dependentes: Pessoa[]` virou uma agregação
 com multiplicidade `*`. Outros formatos:
@@ -251,7 +251,7 @@ Na IDE, a aba **Diagramas** é também um editor. O seletor lista os 14
 diagramas e os fluxogramas; **Gerar do código** (ou **Gerar da execução**)
 desenha a partir do programa, e o desenho fica guardado no projeto em
 `diagramas/<tipo>.uml.json`, junto do código. O diagrama de classes não
-precisa do botão: ele se refaz sozinho pelo código cada vez que você executa
+precisa do botão: ele é refeito automaticamente cada vez que você executa
 ou salva, e ao abrir a aba se o código mudou.
 
 - **Peças.** A barra à esquerda tem as peças do diagrama aberto: classe,
@@ -273,7 +273,7 @@ ou salva, e ao abrir a aba se o código mudou.
 - **Gerar de novo.** Depois de mexer no código, gerar outra vez mantém as
   posições do que você arrumou à mão. O que foi desenhado e não existe no
   código sai, e o aviso diz quantos elementos saíram; Ctrl+Z traz de volta.
-- **Classes sozinhas.** A atualização automática do diagrama de classes
+- **Classes atualizadas pelo editor.** A atualização automática do diagrama de classes
   também mantém as posições. Uma classe que saiu do código sai do desenho;
   o que você desenhou à mão e nunca veio do código fica, com as ligações.
   Se o programa tem erro, nada muda e nenhum aviso aparece: o último

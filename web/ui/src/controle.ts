@@ -54,11 +54,11 @@ function guardarPreferencias() {
 
 /** Famílias de cores. Cada uma tem versão clara e escura no estilo.css ([data-familia]). */
 export const FAMILIAS: { valor: string; rotulo: string; nota: string }[] = [
-  { valor: 'gandr', rotulo: 'Gandr', nota: 'papel e tinta, verde da marca' },
-  { valor: 'grafite', rotulo: 'Grafite', nota: 'cinza frio, azul' },
-  { valor: 'areia', rotulo: 'Areia', nota: 'quente, terracota' },
+  { valor: 'gandr', rotulo: 'Gandr', nota: 'tons neutros e verde' },
+  { valor: 'grafite', rotulo: 'Grafite', nota: 'cinza e azul' },
+  { valor: 'areia', rotulo: 'Areia', nota: 'bege e terracota' },
   { valor: 'oceano', rotulo: 'Oceano', nota: 'verde-azulado' },
-  { valor: 'ameixa', rotulo: 'Ameixa', nota: 'roxo discreto' },
+  { valor: 'ameixa', rotulo: 'Ameixa', nota: 'tons de roxo' },
 ];
 
 export const FONTES_INTERFACE: { valor: string; rotulo: string; pilha: string }[] = [
@@ -157,8 +157,8 @@ export function convidarParaGuia() {
 export function fecharGuia(concluido = false) {
   definir({ guia: null });
   if (!ler().preferencias.guiaVisto) mudarPreferencias({ guiaVisto: true });
-  if (concluido) toast.success('Pronto, esse é o essencial.', { description: ehTelefone() ? 'Os exercícios estão no botão embaixo.' : `O guia continua em ${teclaCtrl}+K, "Mostrar o guia".` });
-  else if (!ehTelefone()) toast('O guia fica na paleta de comandos', { description: `${teclaCtrl}+K e procure "guia".` });
+  if (concluido) toast.success('Guia concluído.', { description: ehTelefone() ? 'Para praticar, toque em Exercícios.' : `Para abrir de novo, aperte ${teclaCtrl}+K e procure "guia".` });
+  else if (!ehTelefone()) toast('Guia fechado', { description: `Para abrir de novo, aperte ${teclaCtrl}+K e procure "guia".` });
 }
 
 /** Troca a família de cores com o mesmo círculo da troca de tema, nascendo de onde se clicou. */
@@ -196,8 +196,8 @@ function porQueNaoCarregou(erro: string) {
     [1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 3, 1, 0, 0, 10, 13, 1, 11, 0, 65, 0, 65, 0, 65, 0, 252, 11, 0, 11],
     [1, 5, 1, 96, 0, 1, 111, 3, 2, 1, 0, 10, 6, 1, 4, 0, 208, 111, 11],
   ].every((corpo) => WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, ...corpo])));
-  if (!NATIVO && !serve) return 'Dá para escrever, mas não para rodar: este navegador é antigo para o Gandr. Atualize o navegador ou use outro (Chrome ou Edge 96, Firefox 79, Safari 15, ou mais novo).';
-  if (!NATIVO && /fetch|network|rede|HTTP|Load failed|baixar/i.test(erro)) return 'O Gandr não terminou de baixar: a internet caiu ou está muito lenta. O seu código está guardado.';
+  if (!NATIVO && !serve) return 'Este navegador é antigo demais para rodar os programas. Atualize o navegador ou use outro (Chrome ou Edge 96, Firefox 79, Safari 15 ou mais novo).';
+  if (!NATIVO && /fetch|network|rede|HTTP|Load failed|baixar/i.test(erro)) return 'O Gandr não terminou de baixar porque a internet caiu ou está muito lenta. O seu código está guardado.';
   return `O Gandr não carregou: ${erro}`;
 }
 
@@ -358,7 +358,7 @@ function gravarProjeto() {
   if (guardado && guardado.marca !== minha) {
     if (!receberDaOutraAba(guardado)) return false;
   } else if (!guardado && minha) {
-    aviso('Este projeto tinha sumido do navegador. Ele continua aberto aqui e foi guardado de novo; baixe uma cópia por garantia.', 9000);
+    aviso('Este projeto foi apagado do navegador, mas continuava aberto aqui e foi guardado de novo. Baixe uma cópia por garantia.', 9000);
   }
   if (!semMudancaAqui()) pedirQueNaoApague();
   projeto.alterado = Date.now();
@@ -458,7 +458,7 @@ function gravarResposta() {
   if (guardada !== null && guardada !== respostaConhecida && guardada !== inicial) {
     const p = GP().novoProjeto(`${dados.titulo} (outra aba)`, [{ nome: projetoExercicio.arquivos[0].nome, texto: guardada }]);
     salvarMarcado(p);
-    aviso(`Este exercício estava aberto em outra aba com outra resposta. A daqui continua, e a outra ficou no projeto "${p.nome}".`, 10000);
+    aviso(`Este exercício estava aberto em outra aba com outra resposta. A resposta desta aba continua aqui, e a outra foi guardada no projeto "${p.nome}".`, 10000);
   }
   guarda.guardar(chave, texto);
   respostaConhecida = texto;
@@ -489,7 +489,7 @@ async function lembrarDeBaixar() {
   const baixado = Number(recordar('gandr.copiaBaixada')) || 0;
   if (!projeto.alterado || baixado > projeto.alterado) return;
   lembrar('gandr.lembreteDeCopia', String(Date.now()));
-  toast('Seu código fica só neste navegador, que pode apagar o que passa dias sem uso.', {
+  toast('Seu código fica guardado só neste navegador, e ele pode apagar tudo se você passar muitos dias sem abrir o editor.', {
     duration: 15000,
     action: { label: 'Baixar cópia', onClick: () => baixarTudo() },
   });
@@ -623,11 +623,11 @@ function gravarNaPasta(p: Projeto) {
       const novos = r.conflitos.filter((c) => !conflitosAvisados.has(c));
       novos.forEach((c) => conflitosAvisados.add(c));
       if (novos.length)
-        aviso(`${novos.join(', ')} mudou no disco por fora do editor e ficou como estava. Abra a pasta de novo para ver a versão do disco.`, 8000);
-      if (r.erros.length) aviso(`Não consegui gravar na pasta: ${r.erros[0]}`, 7000);
+        aviso(`${novos.join(', ')} foi alterado por outro programa, e o editor não gravou por cima. Abra a pasta de novo para ver a versão atual.`, 8000);
+      if (r.erros.length) aviso(`Não foi possível gravar na pasta: ${r.erros[0]}`, 7000);
       if (p === projeto) salvarMarcado(p);
     } catch (e) {
-      aviso(`Não consegui gravar na pasta: ${(e as Error)?.message || e}`, 7000);
+      aviso(`Não foi possível gravar na pasta: ${(e as Error)?.message || e}`, 7000);
     }
   });
   return gravacaoNaPasta;
@@ -684,7 +684,7 @@ export async function abrirPastaDoComputador() {
   try {
     lida = await abrirPasta();
   } catch (e) {
-    aviso(`Não consegui abrir a pasta: ${(e as Error)?.message || e}`, 7000);
+    aviso(`Não foi possível abrir a pasta: ${(e as Error)?.message || e}`, 7000);
     return;
   }
   if (lida) abrirPastaLida(lida);
@@ -697,7 +697,7 @@ function abrirPastaLida(lida: PastaAberta) {
   p.disco = Object.fromEntries(lida.arquivos.map((a) => [a.caminho, a.texto]));
   trocarProjeto(p);
   const fora = lida.ignorados ? `; ${plural(lida.ignorados, 'arquivo ficou', 'arquivos ficaram')} de fora (grandes demais ou binários)` : '';
-  aviso(lida.arquivos.length ? `Pasta aberta: ${lida.nome} (${plural(lida.arquivos.length, 'arquivo', 'arquivos')})${fora}` : `Pasta aberta: ${lida.nome}. Ela não tinha programas; o primeiro arquivo vai ser gravado lá.`, 5000);
+  aviso(lida.arquivos.length ? `Pasta aberta: ${lida.nome} (${plural(lida.arquivos.length, 'arquivo', 'arquivos')})${fora}` : `Pasta aberta: ${lida.nome}. Ela não tinha programas. O primeiro arquivo vai ser gravado nela.`, 5000);
 }
 
 function trocarProjeto(novo: Projeto) {
@@ -736,7 +736,7 @@ export function abrirProjeto(id: string) {
   definir({ duasAbas: null });
   const p = armazem.carregar(id);
   definir({ dialogo: null });
-  if (!p) return aviso('Não consegui ler esse projeto.');
+  if (!p) return aviso('Não foi possível ler esse projeto.');
   trocarProjeto(p);
   aviso(`Projeto aberto: ${p.nome}`);
 }
@@ -805,7 +805,7 @@ export async function renomearArquivo(antigo: string) {
   const nomes = projeto.arquivos.map((a) => a.nome);
   const nome = await pedirTexto({
     titulo: 'Renomear arquivo',
-    rotulo: 'Novo nome (os importar que usam o nome antigo não mudam sozinhos)',
+    rotulo: 'Novo nome (você precisa atualizar os importar que usam o nome antigo)',
     valor: antigo,
     validar: (t) => GP().validarNomeArquivo(t, nomes, antigo),
     botao: 'Renomear',
@@ -848,7 +848,7 @@ export function definirPrincipal(nome: string) {
   delete projeto.temporario;
   publicarProjeto();
   salvarAgora();
-  aviso(`${nome} agora é o arquivo principal: é ele que Executar e Passo a passo rodam.`);
+  aviso(`${nome} agora é o arquivo principal. Executar e Passo a passo rodam esse arquivo.`);
 }
 
 export function exportarProjeto(tipo: 'zip' | 'json') {
@@ -866,7 +866,7 @@ export function exportarProjeto(tipo: 'zip' | 'json') {
 function avisarSalvo(salvo: Promise<string | null>, texto: (onde: string) => string) {
   salvo.then(
     (onde) => onde && aviso(texto(onde)),
-    (e) => aviso(`Não consegui salvar: ${(e as Error)?.message || e}`, 7000),
+    (e) => aviso(`Não foi possível salvar: ${(e as Error)?.message || e}`, 7000),
   );
 }
 
@@ -879,7 +879,7 @@ export async function importarProjeto() {
     trocarProjeto(p);
     aviso(`Projeto importado: ${p.nome} (${plural(p.arquivos.length, 'arquivo', 'arquivos')})`);
   } catch (e) {
-    aviso(`Não consegui importar o projeto: ${(e as Error).message}`, 7000);
+    aviso(`Não foi possível importar o projeto: ${(e as Error).message}`, 7000);
   }
 }
 
@@ -972,7 +972,7 @@ export function irParaTrecho(nome: string, trecho: ed.IntervaloLsp) {
 }
 
 /** Shift+F12 e Alt+Enter do editor, para a paleta. */
-const soNoCodigo = (f: () => unknown) => (GP().ehDados(atual().ativo) ? aviso('Isso só vale num arquivo de código.') : f());
+const soNoCodigo = (f: () => unknown) => (GP().ehDados(atual().ativo) ? aviso('Isso só funciona em arquivos de código.') : f());
 export const encontrarUsos = () => soNoCodigo(() => ed.encontrarUsos());
 export const corrigirAqui = () => soNoCodigo(() => ed.corrigirAqui());
 /** Envolver com (Ctrl+Alt+T), Refatorar (Ctrl+Alt+Shift+T) e Gerar (Alt+Insert). */
@@ -1040,7 +1040,7 @@ function aoMudarCodigo(o: { troca?: boolean; mudou?: boolean }) {
   }
   if (o.mudou && ler().rastro) {
     ed.destacarLinha(null);
-    definir({ avisoRastro: 'O código mudou depois desta gravação. Clique em Passo a passo de novo para ver o programa atual.' });
+    definir({ avisoRastro: 'O código mudou. Clique em Passo a passo de novo para ver a versão atual.' });
   }
 }
 
@@ -1092,7 +1092,7 @@ async function verificarAgora() {
           codigo: 'proibida',
           severidade: 'aviso' as const,
           mensagem: `este exercício não permite usar \`${u.nome}\``,
-          sugestao: 'resolva sem essa função: o exercício não aceita o uso dela',
+          sugestao: 'resolva o exercício sem usar essa função',
           linha: u.linha,
           coluna: u.coluna,
           fim: u.fim,
@@ -1109,7 +1109,7 @@ async function verificarAgora() {
       },
     });
   } catch (e) {
-    definir({ verificacao: { texto: `não consegui verificar: ${(e as Error).message}`, tom: 'ruim' } });
+    definir({ verificacao: { texto: `não foi possível verificar: ${(e as Error).message}`, tom: 'ruim' } });
   }
 }
 
@@ -1119,7 +1119,7 @@ export async function explicarCodigo(codigo: string) {
     definir({ explicacao: { codigo: r.codigo, titulo: r.titulo || 'código desconhecido', texto: r.explicacao || 'Não há explicação para este código.' } });
     mostrarAba('Problemas');
   } catch (e) {
-    aviso(`não consegui explicar: ${(e as Error).message}`);
+    aviso(`Não foi possível explicar: ${(e as Error).message}`);
   }
 }
 
@@ -1472,7 +1472,7 @@ function passoFinal(r: Gravacao, ultimo: any) {
     fatos.push(`escreveu "${curto.replace(/\n/g, '⏎')}"`);
   }
   if (r.erro) fatos.push(`o programa parou com o erro ${r.erro.codigo}: ${r.erro.mensagem}`);
-  else if (r.truncado) fatos.push('a gravação parou aqui (passos demais), mas o programa continuou até o fim');
+  else if (r.truncado) fatos.push('o passo a passo chegou ao limite de passos, mas o programa rodou até o fim');
   else fatos.push('o programa terminou');
   const lugar = lugarDoPasso(ultimo);
   // o último passo gravado pode ser o de uma função da biblioteca, que já voltou
@@ -1534,7 +1534,7 @@ export function lugarDoPasso(p: any): { linha: number; arquivo: string } {
 
 function gravacaoPerdida() {
   pararReproducao();
-  definir({ avisoRastro: 'A gravação foi descartada (o programa foi parado ou o editor recomeçou). Clique em Passo a passo de novo.' });
+  definir({ avisoRastro: 'O passo a passo foi interrompido. Clique em Passo a passo de novo.' });
 }
 
 /** Pede ao núcleo a janela que cobre o passo pedido, se faltar. */
@@ -1620,7 +1620,7 @@ function limparMemoria() {
 async function gravarPassos(entrada = ler().entrada, semente?: number): Promise<{ total: number; saida: string; erro: any; truncado: boolean } | null> {
   salvarAgora();
   const p = atual();
-  definirRodando(true, 'Gravando os passos...');
+  definirRodando(true, 'Preparando o passo a passo...');
   definir({ avisoRastro: '' });
   try {
     const r = await execucao.chamar('viagemGravar', GP().paraVm(p), entrada, 0, semente);
@@ -1644,14 +1644,14 @@ async function gravarPassos(entrada = ler().entrada, semente?: number): Promise<
     definir({
       rastro: { id, total: gravados ? gravados + 1 : 0, primeiro: Number(r.primeiro) || 0, saida: r.saida, erro: r.erro, truncado: r.truncado, gravados },
       passo: 0,
-      avisoRastro: r.truncado ? `Só os primeiros ${gravados.toLocaleString('pt-BR')} passos foram gravados. Para ver mais, diminua o programa ou a entrada.` : '',
+      avisoRastro: r.truncado ? `O passo a passo mostra só os primeiros ${gravados.toLocaleString('pt-BR')} passos. Para ver até o fim, use uma entrada menor.` : '',
     });
     if (gravados) irParaPasso(Number(r.primeiro) || 0);
     else aviso('O programa não tem passos para mostrar.');
-    definirRodando(false, `Gravados ${gravados.toLocaleString('pt-BR')} passos. Use as setas para andar no tempo.`);
+    definirRodando(false, `Passo a passo pronto, com ${gravados.toLocaleString('pt-BR')} passos. Use as setas para avançar e voltar.`);
     return { total: gravados, saida: r.saida || '', erro: r.erro, truncado: !!r.truncado };
   } catch (e) {
-    if ((e as ErroParado).parado) definirRodando(false, 'Gravação interrompida.');
+    if ((e as ErroParado).parado) definirRodando(false, 'Passo a passo interrompido.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
     return null;
   }
@@ -1678,7 +1678,7 @@ export async function assistir() {
   const r = await gravarPassos(ler().entrada, semente);
   if (!r?.total) return;
   const m = await baixar;
-  if (!m) return aviso('Não consegui baixar o modo de assistir. Confira a internet e tente de novo.');
+  if (!m) return aviso('Não foi possível baixar o Assistir. Confira a internet e tente de novo.');
   const arquivos = Object.fromEntries(p.arquivos.map((a) => [a.nome, a.texto]));
   const fonte = (g: typeof r, entrada: string): Fonte =>
     m.fonteDe((de, quantos) => execucao.chamar('viagemCenas', de, quantos), g, arquivos[p.principal] ?? '', arquivos, async (linha) => {
@@ -1898,7 +1898,7 @@ export async function irParaParada(paraTras: boolean) {
     irParaPasso(alvo);
     const fim = paradasMarcadas().length
       ? 'Nenhuma parada até o fim do programa.'
-      : 'Fim do programa. Para parar no meio, marque linhas clicando ao lado do número (ou com F9).';
+      : 'Fim do programa. Para parar no meio, clique ao lado do número da linha ou use F9.';
     const frase = p.motivo === 'fim' ? fim : p.motivo === 'erro' ? fraseDeErro(p) : FRASES_DE_PARADA[p.motivo];
     if (frase) avisoDeParada(frase, p.motivo === 'fim' || p.motivo === 'erro' ? 5000 : 2500);
   } catch {
@@ -2034,7 +2034,7 @@ export async function exportarMesa() {
 // ===== formatar ==============================================================================
 
 export async function formatar() {
-  if (GP().ehDados(atual().ativo)) return aviso('Este é um arquivo de dados. O formatador cuida só do código.');
+  if (GP().ehDados(atual().ativo)) return aviso('O formatador só funciona em arquivos de código.');
   try {
     const texto = ed.texto();
     const r = await auxiliar.chamar('formatar', texto);
@@ -2048,7 +2048,7 @@ export async function formatar() {
     ed.focar();
     aviso('Código formatado.');
   } catch (e) {
-    aviso(`não consegui formatar: ${(e as Error).message}`);
+    aviso(`Não foi possível formatar: ${(e as Error).message}`);
   }
 }
 
@@ -2107,7 +2107,7 @@ async function desenharArvoreDeChamadas(pedido: number) {
     let nota = r.chamadas === 1 ? '1 chamada de função.' : `${r.chamadas} chamadas de funções.`;
     if (r.omitidas) nota += ` Mais ${r.omitidas} não couberam no desenho.`;
     if (!r.chamadas) nota = 'O programa não chamou nenhuma função escrita nele.';
-    nota += ' A árvore usa só o campo de entrada (não pergunta).';
+    nota += ' Para montar a árvore, o programa lê só o campo de entrada.';
     definir({ diagramaSvg: svgSeguro(r.svg), diagramaEstado: 'pronto', diagramaNota: nota });
   } catch (e) {
     if ((e as ErroParado).parado) {
@@ -2115,7 +2115,7 @@ async function desenharArvoreDeChamadas(pedido: number) {
       falhaDiagrama('Interrompido.');
     } else {
       definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
-      falhaDiagrama(`não consegui desenhar: ${(e as Error).message}`);
+      falhaDiagrama(`Não foi possível desenhar: ${(e as Error).message}`);
     }
   }
 }
@@ -2137,7 +2137,7 @@ export async function desenharDiagrama() {
     if (!r.svg) return falhaDiagrama(r.erro || 'Não foi possível desenhar.');
     definir({ diagramaSvg: svgSeguro(r.svg), diagramaEstado: 'pronto', diagramaErros: [] });
   } catch (e) {
-    falhaDiagrama(`não consegui desenhar: ${(e as Error).message}`);
+    falhaDiagrama(`Não foi possível desenhar: ${(e as Error).message}`);
   }
 }
 
@@ -2246,8 +2246,8 @@ export async function gerarUml(tipo: string, foco: string): Promise<ResultadoUml
       return { erro: 'O programa tem erros. Corrija antes de gerar o diagrama.', erros: (r.diagnosticos || []).filter((d: Diagnostico) => d.severidade === 'erro') };
     }
     if (!r.diagrama) {
-      if (pelaExecucao) definirRodando(false, r.erro || 'Não consegui gerar o diagrama.', 'ruim');
-      return { erro: r.erro || 'Não consegui gerar o diagrama.', erros: [] };
+      if (pelaExecucao) definirRodando(false, r.erro || 'Não foi possível gerar o diagrama.', 'ruim');
+      return { erro: r.erro || 'Não foi possível gerar o diagrama.', erros: [] };
     }
     if (pelaExecucao) definirRodando(false, 'Diagrama gerado pela execução.');
     return { diagrama: typeof r.diagrama === 'string' ? JSON.parse(r.diagrama) : r.diagrama };
@@ -2257,7 +2257,7 @@ export async function gerarUml(tipo: string, foco: string): Promise<ResultadoUml
       return { erro: 'Interrompido.', erros: [] };
     }
     if (pelaExecucao) definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
-    return { erro: `não consegui gerar o diagrama: ${(e as Error).message}`, erros: [] };
+    return { erro: `não foi possível gerar o diagrama: ${(e as Error).message}`, erros: [] };
   }
 }
 
@@ -2352,9 +2352,9 @@ export async function abrirExemplo(ex: Exemplo) {
     p.temporario = true;
     p.entrada = ex.entrada || '';
     trocarProjeto(p);
-    aviso(`Exemplo aberto: ${ex.titulo}. Ele vira um projeto guardado quando você mudar algo.`);
+    aviso(`Exemplo aberto: ${ex.titulo}. Quando você mudar algo, ele será guardado como projeto.`);
   } catch (e) {
-    aviso(`não consegui abrir o exemplo: ${(e as Error).message}`);
+    aviso(`Não foi possível abrir o exemplo: ${(e as Error).message}`);
   }
 }
 
@@ -2368,7 +2368,7 @@ export async function abrirTrechoNoEditor(titulo: string, arquivos: Arquivo[], e
   p.temporario = true;
   p.entrada = entrada;
   trocarProjeto(p);
-  aviso(`Aberto no editor: ${titulo}. Ele vira um projeto guardado quando você mudar algo.`);
+  aviso(`Aberto no editor: ${titulo}. Quando você mudar algo, ele será guardado como projeto.`);
   return true;
 }
 
@@ -2384,7 +2384,7 @@ export async function abrirArquivoDoComputador() {
     const g = await paraGandr(f.name, await lerArquivo(f));
     if (g && (await adicionarAoProjeto(g.nome, g.texto))) aviso(g.aviso, 5000);
   } catch (e) {
-    aviso(`não consegui abrir: ${(e as Error).message}`);
+    aviso(`Não foi possível abrir: ${(e as Error).message}`);
   }
 }
 
@@ -2401,7 +2401,7 @@ async function paraGandr(nomeArquivo: string, texto: string): Promise<{ nome: st
   if (r.codigo === null) {
     const primeiro = (r.diagnosticos || []).find((d: Diagnostico) => d.severidade === 'erro');
     const onde = primeiro && primeiro.linha ? ` (linha ${primeiro.linha}: ${primeiro.mensagem})` : '';
-    aviso(`Não consegui traduzir ${nomeArquivo}${onde}.`, 6000);
+    aviso(`Não foi possível traduzir ${nomeArquivo}${onde}.`, 6000);
     return null;
   }
   const avisos = (r.diagnosticos || []).length;
@@ -2420,7 +2420,7 @@ async function abrirComoProjeto(nomeArquivo: string, texto: string) {
   const p = GP().novoProjeto(nomeArquivo, [{ nome, texto: g.texto }], nome) as Projeto;
   p.temporario = true;
   trocarProjeto(p);
-  aviso(`${g.aviso} Ele vira um projeto guardado quando você mudar algo.`, 5000);
+  aviso(`${g.aviso} Quando você mudar algo, ele será guardado como projeto.`, 5000);
 }
 
 /** Abre o que o sistema mandou abrir no app (linha de comando, "Abrir com"). */
@@ -2431,9 +2431,9 @@ async function abrirDoSistema() {
     try {
       if (i.tipo === 'pasta') abrirPastaLida(i.pasta);
       else if (i.tipo === 'arquivo') await abrirComoProjeto(i.nome, i.texto);
-      else aviso(`Não consegui abrir ${i.caminho}: ${i.mensagem}`, 7000);
+      else aviso(`Não foi possível abrir ${i.caminho}: ${i.mensagem}`, 7000);
     } catch (e) {
-      aviso(`não consegui abrir: ${(e as Error).message}`);
+      aviso(`Não foi possível abrir: ${(e as Error).message}`);
     }
   }
 }
@@ -2486,7 +2486,7 @@ export async function gerarLink(soArquivo: boolean, comEntrada: boolean) {
   const link = url.href;
   const kb = (link.length / 1024).toFixed(1).replace('.', ',');
   const nota = link.length > 8000
-    ? `O link tem ${kb} KB. Alguns aplicativos cortam links tão longos; se der problema, exporte o projeto como .zip.`
+    ? `O link tem ${kb} KB. Alguns aplicativos cortam links tão longos. Se der problema, exporte o projeto como .zip.`
     : `O link tem ${link.length} caracteres.`;
   return { link, nota, arquivo: p.ativo, total: p.arquivos.length };
 }
@@ -2530,7 +2530,7 @@ export function dadosDoRelato(): Relato {
 }
 
 export function abrirRelato(endereco: string) {
-  if (NATIVO) void invoke('abrir_relato', { endereco }).catch(() => aviso('Não consegui abrir o navegador. Copie o texto do relato.', 6000));
+  if (NATIVO) void invoke('abrir_relato', { endereco }).catch(() => aviso('Não foi possível abrir o navegador. Copie o texto do relato.', 6000));
   else window.open(endereco, '_blank', 'noopener');
 }
 
@@ -2558,7 +2558,7 @@ async function projetoDoLink() {
     aviso(`Projeto do link aberto: ${p.nome}. Ele é guardado neste navegador quando você mudar algo.`, 6000);
     return true;
   } catch (e) {
-    aviso(`Não consegui abrir o link: ${(e as Error).message}`, 7000);
+    aviso(`Não foi possível abrir o link: ${(e as Error).message}`, 7000);
     return false;
   } finally {
     const url = new URL(location.href);
@@ -2656,7 +2656,7 @@ export async function abrirExercicioDoComputador() {
     abrirExercicio(JSON.parse(await lerArquivo(f)), f.name);
     aviso(`Exercício aberto: ${exercicioAtual!.dados.titulo}`);
   } catch (e) {
-    aviso(`Não consegui abrir o exercício: ${(e as Error).message}`, 6000);
+    aviso(`Não foi possível abrir o exercício: ${(e as Error).message}`, 6000);
   }
 }
 
@@ -2755,7 +2755,7 @@ async function exercicioDaUrl() {
     abrirExercicio(await r.json(), url.href);
     return true;
   } catch (e) {
-    aviso(`Não consegui abrir o exercício: ${(e as Error).message}`, 7000);
+    aviso(`Não foi possível abrir o exercício: ${(e as Error).message}`, 7000);
     return false;
   }
 }
@@ -2806,7 +2806,7 @@ export function abrirTerminal() {
   if (!trabalhadorTerminal) {
     trabalhadorTerminal = new Trabalhador('terminal');
     definir({ terminalIniciado: true });
-    linhaTerminal('info', 'Terminal do Gandr: o que você declarar aqui continua valendo nos comandos seguintes. Digite :ajuda para os comandos.');
+    linhaTerminal('info', 'Terminal do Gandr. O que você declara aqui vale para os próximos comandos. Digite :ajuda para ver a lista de comandos.');
   }
 }
 
@@ -2818,7 +2818,7 @@ export async function reiniciarTerminal() {
     trabalhadorTerminal.reiniciar();
     ocupado(false);
   } else await trabalhadorTerminal.chamar('replReiniciar');
-  linhaTerminal('info', 'Sessão recomeçada: as declarações anteriores foram esquecidas.');
+  linhaTerminal('info', 'O terminal foi reiniciado e as declarações anteriores foram apagadas.');
 }
 
 export const limparTelaTerminal = () => definir({ terminalLinhas: [] });
@@ -2830,11 +2830,11 @@ export function pararTerminal() {
 function comandoDoTerminal(t: string) {
   if (t === ':ajuda') {
     linhaTerminal('info', [
-      'Escreva declarações (var, const, funcao, classe...) e expressões; o valor de uma expressão aparece logo abaixo.',
+      'Digite declarações (var, const, funcao, classe...) ou expressões. O valor da expressão aparece logo abaixo.',
       'Blocos com { continuam na linha seguinte até fechar.',
-      ':limpar   esquece tudo o que foi declarado',
+      ':limpar   apaga tudo o que foi declarado',
       ':tela     limpa a tela',
-      'O terminal não lê a entrada: leia() aqui avisa que a entrada acabou.',
+      'O leia() não funciona no terminal.',
     ].join('\n'));
     return true;
   }
@@ -2847,7 +2847,7 @@ function comandoDoTerminal(t: string) {
     return true;
   }
   if (t === ':sair' || t === ':q') {
-    linhaTerminal('info', 'No navegador o terminal continua aberto; use :limpar para recomeçar.');
+    linhaTerminal('info', 'Para recomeçar, use :limpar.');
     return true;
   }
   return false;
@@ -2893,7 +2893,7 @@ export async function enviarTerminal(texto: string): Promise<string> {
     return '';
   } catch (e) {
     ocupado(false);
-    if ((e as ErroParado).parado) linhaTerminal('erro', 'Parado. A sessão foi recomeçada (as declarações anteriores foram esquecidas).');
+    if ((e as ErroParado).parado) linhaTerminal('erro', 'Comando interrompido. O terminal foi reiniciado e as declarações anteriores foram apagadas.');
     else linhaTerminal('erro', `Falha: ${(e as Error).message}`);
     return texto;
   }
@@ -3269,16 +3269,16 @@ export async function medirComparacao() {
       const erro = r.erro || (!r.pontos ? r.diagnosticos?.[0]?.mensagem || 'o programa não compilou' : '');
       if (erro) {
         mudar({ medindo: null, erro: `${f.nome}: ${erro}` });
-        definirRodando(false, `Não consegui medir ${f.nome}.`, 'ruim');
+        definirRodando(false, `Não foi possível medir ${f.nome}.`, 'ruim');
         return;
       }
       definir((s) => ({ bigO: { ...s.bigO, comparar: { ...s.bigO.comparar, medidas: { ...s.bigO.comparar.medidas, [f.nome]: r as MedidaBigO } } } }));
     }
     mudar({ medindo: null });
-    definirRodando(false, `Comparação de ${fs.length} funções pronta.`, 'bom');
+    definirRodando(false, `Comparação de ${fs.length} funções concluída.`, 'bom');
   } catch (e) {
     mudar({ medindo: null });
-    if ((e as ErroParado).parado) definirRodando(false, 'Medida interrompida.');
+    if ((e as ErroParado).parado) definirRodando(false, 'Medição interrompida.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
   }
 }
@@ -3301,16 +3301,16 @@ export async function medirComplexidade() {
       const r = await execucao.chamar('complexidadeMedir', projeto, f.nome, caso.chave);
       if (r.erro) {
         definir((s) => ({ bigO: { ...s.bigO, medindo: null, erro: r.erro } }));
-        definirRodando(false, `Não consegui medir ${f.nome}.`, 'ruim');
+        definirRodando(false, `Não foi possível medir ${f.nome}.`, 'ruim');
         return;
       }
       definir((s) => ({ bigO: { ...s.bigO, medidas: { ...s.bigO.medidas, [caso.chave]: r as MedidaBigO } } }));
     }
     definir((s) => ({ bigO: { ...s.bigO, medindo: null } }));
-    definirRodando(false, `Medida de ${f.nome} pronta.`, 'bom');
+    definirRodando(false, `Medição de ${f.nome} concluída.`, 'bom');
   } catch (e) {
     definir((s) => ({ bigO: { ...s.bigO, medindo: null } }));
-    if ((e as ErroParado).parado) definirRodando(false, 'Medida interrompida.');
+    if ((e as ErroParado).parado) definirRodando(false, 'Medição interrompida.');
     else definirRodando(false, `Falha: ${(e as Error).message}`, 'ruim');
   }
 }

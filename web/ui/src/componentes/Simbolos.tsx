@@ -138,7 +138,7 @@ export function Simbolos() {
         <D.Content className="paleta paleta-simbolos" aria-label={titulo}>
           <D.Title className="so-leitor">{titulo}</D.Title>
           <D.Description className="so-leitor">
-            {modo === 'projeto' ? 'Escreva parte do nome ou as iniciais de uma função, classe, método ou variável do projeto.' : 'As funções, classes, campos e métodos do arquivo aberto.'}
+            {modo === 'projeto' ? 'Digite parte do nome ou as iniciais de uma função, classe, método ou variável do projeto.' : 'As funções, classes, campos e métodos do arquivo aberto.'}
           </D.Description>
           <Command label={titulo} loop shouldFilter={modo === 'arquivo'}>
             <div className="paleta-busca">
@@ -146,7 +146,7 @@ export function Simbolos() {
               <Command.Input
                 value={busca}
                 onValueChange={setBusca}
-                placeholder={modo === 'projeto' ? 'Símbolo do projeto (iniciais valem: cC acha contaCorrente)' : 'Símbolo deste arquivo'}
+                placeholder={modo === 'projeto' ? 'Símbolo do projeto (aceita iniciais: cC encontra contaCorrente)' : 'Símbolo deste arquivo'}
                 autoFocus
               />
               <kbd>Esc</kbd>

@@ -205,7 +205,7 @@ const projeto = (codigo) => JSON.stringify({ principal: 'p.gandr', arquivos: { '
   const { Tooltip, createElement, createRoot, flushSync, Saida, saidaDoPrograma, definir } = w.__teste;
   const raiz = createRoot(w.document.getElementById('raiz'));
   flushSync(() => raiz.render(createElement(Tooltip.Provider, null, createElement(Saida))));
-  confere(w.document.body.textContent.includes('Nada escrito ainda'), 'sem saída mostra o aviso de vazio');
+  confere(w.document.body.textContent.includes('Nenhuma saída ainda'), 'sem saída mostra o aviso de vazio');
   const linhas = [];
   for (let i = 1; i <= 200_000; i++) linhas.push(`linha ${i}`);
   saidaDoPrograma.escrever(linhas.join('\n') + '\n');

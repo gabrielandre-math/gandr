@@ -137,7 +137,7 @@ function painelHierarquia(view: EditorView, h: Hierarquia): Panel {
     b.addEventListener('click', () => s !== h.sentido && mostrarHierarquia(view, { ...h, sentido: s }));
     abas.append(b);
   }
-  const dica = el('span', 'sem-usos-dica', 'Setas andam e abrem os ramos, Enter abre, Esc fecha');
+  const dica = el('span', 'sem-usos-dica', 'Use as setas para navegar, Enter para abrir e Esc para fechar');
   topo.append(h3, abas, dica, botaoFechar(`Fechar a ${titulo.toLowerCase()}`, () => mostrarHierarquia(view, null)));
   const arvore = el('div', 'sem-usos-lista sem-hier-arvore');
   arvore.tabIndex = 0;
@@ -282,7 +282,7 @@ async function abrirHierarquia(view: EditorView, modo: ModoHierarquia) {
   const r = await consultar(doc.toString(), pedido, { position: paraLsp(doc, view.state.selection.main.head) });
   const raiz = Array.isArray(r) ? r[0] : null;
   if (!raiz?.name) {
-    avisar(view, modo === 'tipos' ? 'Ponha o cursor no nome de uma classe ou interface.' : 'Ponha o cursor no nome de uma função ou método.');
+    avisar(view, modo === 'tipos' ? 'Coloque o cursor no nome de uma classe ou interface.' : 'Coloque o cursor no nome de uma função ou método.');
     return true;
   }
   mostrarHierarquia(view, { modo, sentido: modo === 'tipos' ? 'abaixo' : 'acima', raiz });
@@ -540,7 +540,7 @@ function painelBusca(view: EditorView, b: BuscaEmArquivos): Panel {
     mais = null;
     achados = typeof r === 'string' ? [] : r;
     if (typeof r === 'string') resumo.textContent = `Expressão regular inválida: ${r}`;
-    else if (!b.termo) resumo.textContent = 'Digite o que procurar.';
+    else if (!b.termo) resumo.textContent = 'Digite o que você quer procurar.';
     else if (!r.length) resumo.textContent = 'Nada encontrado nos arquivos do projeto.';
     else {
       const arquivos = new Set(r.map((a) => a.arquivo)).size;

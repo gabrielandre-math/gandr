@@ -56,7 +56,7 @@
     if (!carregando) {
       carregando = (async () => {
         const r = await raiz.fetch(enderecoDoWasm());
-        if (!r.ok) throw new Error(`não consegui baixar o gandr.wasm (HTTP ${r.status})`);
+        if (!r.ok) throw new Error(`não foi possível baixar o gandr.wasm (HTTP ${r.status})`);
         modulo = await WebAssembly.compile(await r.arrayBuffer());
         return modulo;
       })();

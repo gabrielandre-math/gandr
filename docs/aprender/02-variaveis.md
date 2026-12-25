@@ -35,7 +35,7 @@ escreva(contador);
 
 ## Tipo escrito ou deduzido
 
-Quando você escreve `var idade = 19`, o gandr. deduz que `idade` é um
+Quando você escreve `var idade = 19`, o Gandr deduz que `idade` é um
 `inteiro`. Também dá para escrever o tipo depois de dois pontos. Isso ajuda
 quem lê e faz o compilador recusar um valor de outro tipo:
 
@@ -50,9 +50,9 @@ escreva(curso, altura, matriculado);
 Computação 1.72 verdadeiro
 ```
 
-Uma variável com tipo escrito pode nascer sem valor e receber o valor
+Uma variável com tipo escrito pode ser criada sem valor e receber o valor
 depois. Se ela for lida antes disso, vale o padrão do tipo (`0`, `""` ou
-`falso`), e o editor mostra uma dica, porque quase sempre é esquecimento.
+`falso`), e o editor mostra uma dica, porque quase sempre isso é um esquecimento.
 
 ```gandr
 var media: real;
@@ -79,8 +79,8 @@ escreva(pontos);
 29
 ```
 
-`++` e `--` são instruções, e não expressões: `i++` sozinho na linha vale,
-mas `v[i++]` não.
+`++` e `--` só podem ser usados como instrução: `i++` numa linha funciona, mas
+`v[i++]` não.
 
 ## Várias variáveis de uma vez
 
