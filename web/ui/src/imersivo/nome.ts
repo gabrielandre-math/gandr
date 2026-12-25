@@ -70,6 +70,9 @@ export function semClasseNosNos(passos: Passo[]) {
       }
 }
 
+/** `Sala - Lab: 4`: o objeto que só liga dois de outra classe não é um nó, mesmo com um campo ainda nulo. */
+export const ehLigacao = (p: Olhar, id: number) => / - /.test(nomeDeObjeto(p, id)) && !Object.values(p.montao[String(id)]?.campos ?? {}).some((v) => v.tipo === 'texto' && / - /.test(v.texto ?? ''));
+
 /** Mais letras do que isso os valores de um objeto não dizem quem ele é. */
 const CURTO = 16;
 /**

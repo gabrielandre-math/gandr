@@ -1,0 +1,34 @@
+#nivel estruturas
+importar { FilaDePrioridade } de estruturas;
+
+enumeracao Aviso { Resolvido(minutos: inteiro), Adiado(motivo: texto), Nenhum }
+
+funcao resumo(a: Aviso): texto {
+    escolha a {
+        caso Aviso.Resolvido(m): retorna "em ${m} min";
+        caso Aviso.Adiado(porque): retorna "adiado: ${porque}";
+        caso Aviso.Nenhum: retorna "sem resposta";
+    }
+}
+
+var fila = novo FilaDePrioridade<texto>();
+var frases: texto[] = [];
+
+funcao atender(chamado: texto, urgencia: inteiro): Aviso {
+    se urgencia == 1 { retorna Aviso.Resolvido(urgencia * 15); }
+    se urgencia == 2 { retorna Aviso.Adiado("sem \"tecnico\""); }
+    retorna Aviso.Nenhum;
+}
+
+fila.enfileirar("tela azul", 2);
+fila.enfileirar("sem rede", 1);
+fila.enfileirar("trocar mouse", 3);
+
+enquanto nao fila.vazio() {
+    var urgencia = inteiro(fila.prioridadeDaFrente());
+    var chamado = fila.desenfileirar();
+    var aviso = atender(chamado, urgencia);
+    frases.adicionar("${chamado}: ${resumo(aviso)}");
+}
+
+para cada f em frases { escreva(f); }
