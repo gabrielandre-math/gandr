@@ -226,6 +226,9 @@ export interface Desenho {
   /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
   chavesDasLinhas?: string[];
   chavesDasColunas?: string[];
+  /** Quem é cada linha e cada coluna de uma tabela, quando um vetor de textos do programa diz: `times[i]` ao lado de `gols[i][j]`. */
+  nomesDasLinhas?: string[];
+  nomesDasColunas?: string[];
   /** Uma função pronta ainda está enchendo este vetor: nenhuma variável o guarda. */
   enche?: boolean;
   /** Num grafo, de quem é o valor escrito embaixo de cada vértice, quando o nome é comprido demais para se repetir em todos. Vazio: agora não há nenhum. */

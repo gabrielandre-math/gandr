@@ -66,6 +66,10 @@ pub struct Papel {
     /// mesmo número aqui falam das mesmas coisas (`visto[v]` e `viz[v]`).
     pub posicoes: Option<usize>,
     pub valores: Option<usize>,
+    /// As famílias das linhas e das colunas, numa estrutura lida em
+    /// `m[i][j]`: um vetor de nomes da mesma família diz quem é cada uma.
+    pub linhas: Vec<usize>,
+    pub colunas: Vec<usize>,
     /// A família dos vértices da rede.
     pub vertices: Option<usize>,
     /// O programa liga sempre nos dois sentidos.
@@ -329,6 +333,7 @@ impl Indicios {
                 && !p.circular
                 && !p.em_nos
                 && p.ponta.is_none()
+                && p.linhas.is_empty()
         })
     }
 

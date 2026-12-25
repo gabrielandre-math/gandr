@@ -460,6 +460,7 @@ fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
                 linhas: Vec::new(),
                 rede: None,
                 rotulos: Vec::new(),
+                nomes: Default::default(),
             };
             dentro.push(Json::Lista(vec![
                 Json::from(*id),
@@ -497,6 +498,7 @@ fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
         linhas: linhas.collect::<Option<_>>()?,
         rede: None,
         rotulos: Vec::new(),
+        nomes: Default::default(),
     };
     let grade = g.linhas.iter().map(|&l| Json::from(l)).collect();
     Some(
@@ -916,6 +918,12 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         let rs = g.rotulos.iter().map(|t| Json::from(t.as_str()));
                         j.inserir("rotulos", Json::Lista(rs.collect()));
                     }
+                    for (qual, ns) in ["nomesDasLinhas", "nomesDasColunas"].iter().zip(&g.nomes) {
+                        if !ns.is_empty() {
+                            let ns = ns.iter().map(|t| Json::from(t.as_str()));
+                            j.inserir(qual, Json::Lista(ns.collect()));
+                        }
+                    }
                     if let Some(n) = r.usos.cena.da_vez.get(&g.id).filter(|_| cena) {
                         // num vetor as casas já lidas dizem onde o laço está
                         let nome = if matches!(g.forma, "dicionário" | "conjunto") {
@@ -941,6 +949,7 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         linhas: Vec::new(),
                         rede: None,
                         rotulos: Vec::new(),
+                        nomes: Default::default(),
                     };
                     let mut j = Json::objeto()
                         .com("id", t.id)

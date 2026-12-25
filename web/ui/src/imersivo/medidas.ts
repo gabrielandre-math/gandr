@@ -27,6 +27,8 @@ export const pelaClasse = (xs: Valor[], p: Passo) => {
 };
 /** Como cada casa se escreve. */
 export const escritaDe = (p: Passo, porClasse: boolean) => (v: Valor) => (porClasse && ehRef(v) ? (p.montao[String(v.ref)]?.classe ?? emCasa(v, p)) : emCasa(v, p));
+/** O número da linha e, ao lado, de quem ela é. */
+export const linhasComNome = (d: Desenho) => d.nomesDasLinhas?.map((n, l) => `${l} ${cortar(n, 12)}`);
 export const larguraDe = (letras: number, tam: number) => letras * tam * 0.6;
 export const num = (n: number) => n.toLocaleString('pt-BR');
 
@@ -550,6 +552,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         t.tabela.set(d.id, [Math.max(l, deCada.length), Math.max(c, ...deCada)]);
         if (new Set(deCada).size > 1) t.desiguais.add(d.id);
         for (const c of d.chavesDasLinhas ?? []) maior(t.chaves, d.id, c.length);
+        for (const c of linhasComNome(d) ?? []) maior(t.chaves, d.id, c.length);
         for (const c of d.chavesDasColunas ?? []) maior(t.letras, d.id, Math.min(12, c.length));
       }
       const ids = d.forma === 'matriz' ? d.grade! : [d.id];
