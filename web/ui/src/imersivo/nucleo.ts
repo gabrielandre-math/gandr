@@ -6,7 +6,7 @@ import { noGrafo, type NoGrafo } from './grafo';
 import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
 import { nomesDeFora } from './nomes';
 import { emEscala, type Bloco } from './planta';
-import { cenasDe, comPares, CRESCE, estaPronta, larguraDe, naTela, nota, type Tamanhos, titulo } from './medidas';
+import { cenasDe, comPares, CRESCE, estaPronta, larguraDe, naTela, type Tamanhos, titulo } from './medidas';
 
 export const ANCORA: Record<string, Ator['anc']> = { middle: 'c', end: 'd' };
 
@@ -389,13 +389,13 @@ export const letraDaCena = (c: CenaDoNucleo) => {
 
 export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, passo: Passo, g?: NoGrafo, chamada?: number, saiu?: Set<string>): Bloco {
   const K = CRESCE;
-  const embaixo = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
-  const jaDita = inteira.aoLado ? embaixo?.replace(/^embaixo/, 'junto do nó') : embaixo;
+  const jaDita = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
   const enxuta = d.forma === 'grafo' && jaDita === undefined ? comLegenda(inteira) : null;
   const c = enxuta?.cena ?? inteira;
-  const legenda = jaDita ?? enxuta?.legenda;
+  const dita = jaDita ?? enxuta?.legenda;
+  const legenda = inteira.aoLado ? dita?.replace(/^embaixo/, 'junto do nó') : dita;
   // a legenda dos nós tem uma linha só dela, embaixo do nome
-  const alto = legenda !== undefined ? 60 : 34;
+  const alto = legenda !== undefined ? 64 : 34;
   const [w, h] = [lw * K, lh * K];
   const ramos = ramosDe(d, c, passo);
   const pilha = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'cima');
@@ -404,7 +404,7 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
   const entra: [number, number] = pilha ? [0, -150] : fila ? [150, 0] : [0, -60];
   const sai: [number, number] = pilha ? [0, -150] : fila ? [-150, 0] : [0, -60];
   return {
-    w: Math.max(w, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180, legenda ? larguraDe(legenda.length, 20) : 0),
+    w: Math.max(w, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180, legenda ? larguraDe(legenda.length, 23) : 0),
     h: h + alto,
     letra: letraDaCena(c),
     por(m, x, y) {
@@ -417,7 +417,7 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
       if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + alto) / 2 + 12, 'c');
       else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + alto) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
       const nome = m.get(`bloco:${d.id}`);
-      if (legenda && nome && lados.length) nota(m, `legenda:${d.id}`, legenda, nome.x, nome.y + 27, nome.anc);
+      if (legenda && nome && lados.length) m.set(`legenda:${d.id}`, novo({ forma: 'texto', x: nome.x, y: nome.y + 29, texto: legenda, tam: 24, mono: false, apagado: 0.25, anc: nome.anc }));
       // o caminho que a linha fez pela estrutura
       const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
       // que variáveis estão neste vértice

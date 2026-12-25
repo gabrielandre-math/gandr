@@ -168,14 +168,19 @@ export function porPosicoes(passos: Passo[], codigo: string) {
       }
       const passadas: number[][] = [];
       const com = objetos.filter((x) => doCodigo(d, x.tabela));
+      /** Onde está cada objeto que mora numa casa, com os campos que dizem isso e o nome que fica. */
+      const moram = new Map<number, { nome: string; l: number; c: number; campos: [string, string] }>();
       if (com.length)
-        for (const v of vs) {
+        for (const v of [...vs].sort((a, b) => Number(a.nome === 'isto') - Number(b.nome === 'isto'))) {
           const o = ehRef(v.valor) ? p.montao[String(v.valor.ref)] : undefined;
           const x = o?.campos && com.find((y) => y.l in o.campos! && y.c in o.campos!);
           if (!x) continue;
           const [l, c] = [inteiro(o!.campos![x.l]), inteiro(o!.campos![x.c])];
           // `atual.l` já está na borda: `atual` diria a mesma coisa outra vez
-          if (!d.apontados?.some((a) => a.nome.startsWith(`${v.nome}.`))) por(v.nome, v.nome, l, c);
+          if (!moram.has(v.valor.ref!) && !d.apontados?.some((a) => a.nome.startsWith(`${v.nome}.`))) {
+            por(v.nome, v.nome, l, c);
+            if (cabe(l, c)) moram.set(v.valor.ref!, { nome: v.nome, l, c, campos: [x.l, x.c] });
+          }
           // quem volta pelas ligações (`x = x.pai`) deixa o caminho aceso
           if (!andam.has(v.nome) || !cabe(l, c)) continue;
           const k = `${d.id}/${v.nome}`;
@@ -205,6 +210,10 @@ export function porPosicoes(passos: Passo[], codigo: string) {
       const achadas = palavraEm(p, anterior, d, letras);
       for (const [l, c] of achadas) passadas.push([l, c, c]);
       if (!apontados.length && !passadas.length) return d;
+      // `robo`, `isto`, `lin` e `col` são a mesma coisa dita quatro vezes: fica o nome do objeto, e o que aponta para outra casa
+      const doObjeto = [...moram.values()];
+      const repete = (a: Apontado) => doObjeto.some((o) => a.nome !== o.nome && a.valor === (a.eixo ? o.c : o.l) && (a.limite || a.campo || a.nome.split('.').pop() === o.campos[a.eixo ? 1 : 0]));
+      if (doObjeto.length) d = { ...d, apontados: d.apontados?.filter((a) => !repete(a)) };
       const marcas = d.marcas ?? { lidas: [], escritas: [], passadas: [], linhas: [] };
       return { ...d, ...(apontados.length ? { apontados: [...(d.apontados ?? []), ...apontados] } : {}), ...(passadas.length ? { marcas: { ...marcas, passadas: [...marcas.passadas, ...passadas] } } : {}) };
     });
