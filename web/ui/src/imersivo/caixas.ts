@@ -142,6 +142,8 @@ export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: {
   }) : vs, maximo);
   return {
     ...lugar,
+    // a letra da caixa já é maior do que a de uma casa
+    letra: Math.min(34, ...vs.flatMap((c) => (c.nulo || !c.tam ? [] : [c.tam]))) / 30,
     por(m, x, y) {
       linhas.forEach((l, i) => {
         let cx = x - l.reduce((s, c) => s + c.w + 26, -26) / 2;

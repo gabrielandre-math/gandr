@@ -53,8 +53,12 @@ export interface Tamanhos {
   titulo: Map<number, number>;
   /** O mais de linhas e de colunas que cada tabela chega a ter. */
   tabela: Map<number, [number, number]>;
+  /** Das que só crescem: até que passo ficam com no máximo metade do que vão ter, e o tamanho até lá. */
+  metade: Map<number, { ate: number; itens: number; tabela: [number, number] }>;
   /** Os vetores que guardam uma tabela, com o tanto de casas de cada linha dela. */
   dobra: Map<number, number>;
+  /** Destes, os que são lidos com `l * largura + c`: as letras dos nomes que param juntos numa linha, e quantos param na mesma coluna. */
+  linhaEColuna: Map<number, [number, number]>;
   /** As tabelas em que cada linha tem o seu tamanho: uma lista de listas. */
   desiguais: Set<number>;
   /** Os dicionários que guardam coleções. */
@@ -359,6 +363,24 @@ export function letrasDaFuncao(p: Passo): EmLetras[] {
   });
 }
 
+/** `la * 5 + ca` diz uma linha e uma coluna da tabela que mora no vetor; `5 * i`, só a linha. */
+export function linhaEColuna(a: Apontado): [string, string | null] | null {
+  const m = /^\(?([^()]+?)\)? \* (\S+)(?: \+ (.+))?$/u.exec(a.nome);
+  if (!m || (!m[3] && /^[^\d]/.test(m[1]))) return null;
+  return m[3] ? [m[1], m[3]] : [m[2], null];
+}
+/** Os nomes das linhas e os das colunas de um vetor em que mora uma tabela de `largura` colunas, cada um uma vez. */
+export function emLinhasEColunas(xs: Apontado[], largura: number): [{ nome: string; valor: number }[], { nome: string; valor: number }[]] {
+  const [ls, cs] = [new Map<string, number>(), new Map<string, number>()];
+  for (const a of xs) {
+    const [l, c] = linhaEColuna(a) ?? [];
+    if (!l) continue;
+    ls.set(l, Math.floor(a.valor / largura));
+    if (c) cs.set(c, a.valor % largura);
+  }
+  return [[...ls].map(([nome, valor]) => ({ nome, valor })), [...cs].map(([nome, valor]) => ({ nome, valor }))];
+}
+
 /** Um índice à vista: em cima de uma casa ou uma antes da primeira ou depois da última. */
 export const cabeNoVetor = (a: Apontado, n: number) => a.eixo === 0 && a.valor >= -1 && a.valor <= n;
 /** Está fora do trecho em que a função trabalha? A posição que uma variável aponta (o pivô, no fim do trecho) está em jogo. */
@@ -511,7 +533,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
@@ -582,6 +604,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       }
     }
   }
+  acharMetades(t, passos);
   for (const [id, q] of quadros) if ((t.itens.get(id) ?? 0) > 2 && ehQuadro(q, t.itens.get(id)!)) {
     t.figuras.set(id, Math.max(...q.tamanhos) + (q.quase ? 1 : 0));
     if (!q.sinais && !q.quase && t.itens.get(id)! > 8) t.dePalavras.add(id);
@@ -608,6 +631,15 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       }
     }
   }
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      const pares = d.dobra ? (d.apontados ?? []).flatMap((a) => linhaEColuna(a) ?? []) : [];
+      if (!pares.length) continue;
+      const conta = (quais: { nome: string; valor: number }[], de: (n: string) => number) => Math.max(0, ...quais.map((x) => quais.filter((y) => y.valor === x.valor).reduce((n, y) => n + de(y.nome), 0)));
+      const [ls, cs] = emLinhasEColunas(d.apontados!, d.dobra!);
+      const antes = t.linhaEColuna.get(d.id) ?? [0, 0];
+      t.linhaEColuna.set(d.id, [Math.max(antes[0], conta(ls, (n) => n.length + 1)), Math.max(antes[1], conta(cs, () => 1))]);
+    }
   /** As árvores que chegam a ter muitos andares e são mais altas do que largas. */
   const fundas = new Set(estreita ? [] : passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'árvore' && d.cena && d.cena.altura > d.cena.largura * 0.8 && andaresDe(d.cena) >= FUNDA && arvoreDeitada(d) ? [d.id] : []))));
   t.fases = emFases(passos, estreita).map((ps, i) => {
@@ -620,6 +652,32 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   for (const f of t.fases) for (const [id, m] of f.recuada) [m.vezes, m.contra] = recuos.get(id)!;
   return t;
 }
+
+/** O que ainda tem no máximo metade das casas não precisa do lugar inteiro: a cena cresce uma vez só, e a letra é maior até lá. */
+function acharMetades(t: Tamanhos, passos: Passo[]) {
+  const vidas = new Map<number, { de: number; n: [number, number][]; so: boolean }>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.cena || !(d.forma === 'matriz' ? (t.tabela.get(d.id)?.[0] ?? 0) > 5 : (t.itens.get(d.id) ?? 0) > 5)) continue;
+      const o = p.montao[String(d.id)];
+      const n = d.forma === 'matriz' ? d.grade!.length : (o?.itens ?? o?.entradas)?.length ?? 0;
+      const v = vidas.get(d.id) ?? vidas.set(d.id, { de: p.passo, n: [], so: true }).get(d.id)!;
+      const antes = v.n[v.n.length - 1]?.[1] ?? 0;
+      if (n < antes) v.so = false;
+      if (n !== antes || !v.n.length) v.n.push([p.passo, n]);
+    }
+  const fim = passos[passos.length - 1].passo;
+  for (const [id, v] of vidas) {
+    const total = v.n[v.n.length - 1][1];
+    const metade = Math.ceil(total / 2);
+    const ate = v.n.find(([, n]) => n > metade)?.[0] ?? v.de;
+    if (!v.so || (ate - v.de) * 5 < fim - v.de) continue;
+    const [l, c] = t.tabela.get(id) ?? [0, 0];
+    t.metade.set(id, { ate, itens: metade, tabela: [Math.min(l, metade), c] });
+  }
+}
+/** Está na parte em que ela ainda é pequena? */
+export const naMetade = (t: Tamanhos, id: number, p: Passo) => { const m = t.metade.get(id); return m && moldeDe(p).passo < m.ate ? m : undefined; };
 
 /**
  * A estrutura que o programa cria de novo a cada volta, com o mesmo nome

@@ -10,7 +10,7 @@ import { andarNosGrafos } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, recebidas, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
-import { doLado, emCimaDe, emEscala, type Bloco } from './planta';
+import { doLado, emCimaDe, emEscala, type Bloco, type Ordem } from './planta';
 import { cercoDe, comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, osQueCabem, recolher, type Recolhida } from './caixas';
 import { atras, cruzam, pelosVaos } from './desvio';
@@ -22,7 +22,7 @@ import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
 import { acharSaidaViva, blocoDaSaida, lugarDaSaida, type SaidaViva } from './saida';
 import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, blocoDoCaminho, pilhaDe } from './recursao';
-import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, igualar, medir, nota, tabelaInteira } from './medidas';
+import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, igualar, medir, naMetade, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, anotarForaDeUso, anotarNos, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras, EM_COLUNAS } from './vetor';
@@ -577,11 +577,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const quando = new Map<number, number>();
     for (const [m, vale] of [[nasce, 2], [some, 2], [usa, 1]] as const) for (const i of m.values()) if (i > 0 && i < N) quando.set(i, (quando.get(i) ?? 0) + vale);
     passos.forEach((p, i) => i && t.faseDe.get(p) !== t.faseDe.get(passos[i - 1]) && quando.set(i, (quando.get(i) ?? 0) + 3));
+    // e onde uma que só cresce passa da metade
+    for (const { ate } of t.metade.values()) { const i = passos.findIndex((p) => p.passo >= ate); if (i > 0) quando.set(i, (quando.get(i) ?? 0) + 2); }
     const cortes: number[] = [0, N];
     for (const [i] of [...quando].sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (cortes.length < 11 && cortes.every((c) => Math.abs(c - i) >= Math.max(3, N * 0.03))) cortes.push(i);
     cortes.sort((a, b) => a - b);
     /** Dois passos com a mesma chave mostram as mesmas peças. */
-    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}/${nomesDasCaixas.get(p)?.length ?? 0}/${p.desenhos.reduce((n, d) => n + (d.apontados?.length ?? 0), 0)}`;
+    const oQueMostra = (p: Passo) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}${naMetade(t, d.id, p) ? 'm' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}/${nomesDasCaixas.get(p)?.length ?? 0}/${p.desenhos.reduce((n, d) => n + (d.apontados?.length ?? 0), 0)}`;
     interface Amostra {
       passos: Passo[];
       quantos: number;
@@ -760,22 +762,22 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const doPasso = (x: (typeof pedacos)[number], i: number) => x.planos.get(classeDe(passos[i])) ?? x.junta.plano;
     // a mesma estrutura fica na mesma forma do começo ao fim: a da maior parte dos passos, onde a letra não perde com isso
     const formasDe = new Map<string, Map<string, number>>();
-    let comAltas = 0;
+    const ordens = new Map<Ordem, number>();
     for (const x of pedacos)
       for (let i = x.de; i < x.ate; i++) {
         const y = doPasso(x, i);
         if (!finais.has(y)) finais.set(y, { ...planejar(y.vs, pesosDe(x.de, x.ate, y.vs), vista, folgas, true, lugarDoPapel), fora: y.fora });
-        comAltas += finais.get(y)!.planta.altas ? 1 : -1;
+        ordens.set(finais.get(y)!.planta.ordem, (ordens.get(finais.get(y)!.planta.ordem) ?? 0) + 1);
         for (const [papel, l] of finais.get(y)!.lugares) {
           const deles = formasDe.get(papel) ?? formasDe.set(papel, new Map()).get(papel)!;
           deles.set(l.id, (deles.get(l.id) ?? 0) + (papeisEm[i].has(papel) ? 1 : 0.1));
         }
       }
-    const fixas: Fixas = { formas: new Map([...formasDe].map(([papel, deles]) => [papel, [...deles].reduce((a, b) => (b[1] > a[1] ? b : a))[0]])), altas: comAltas > 0 };
+    const fixas: Fixas = { formas: new Map([...formasDe].map(([papel, deles]) => [papel, [...deles].reduce((a, b) => (b[1] > a[1] ? b : a))[0]])), ordem: [...ordens].reduce((a, b) => (b[1] > a[1] ? b : a))[0] };
     for (const x of pedacos)
       for (const y of new Set(x.planos.size ? [...x.planos.values()] : [x.junta.plano])) {
         const antes = finais.get(y);
-        if (!antes || (!!antes.planta.altas === fixas.altas && ![...antes.lugares].some(([papel, l]) => fixas.formas.get(papel) !== l.id))) continue;
+        if (!antes || (antes.planta.ordem === fixas.ordem && ![...antes.lugares].some(([papel, l]) => fixas.formas.get(papel) !== l.id))) continue;
         const depois = planejar(antes.vs, pesosDe(x.de, x.ate, antes.vs), vista, folgas, true, lugarDoPapel, fixas);
         const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + 0.2);
         if (!quebrou && depois.planta.nota > antes.planta.nota - PERDA_PELA_FORMA) finais.set(y, { ...depois, fora: y.fora });

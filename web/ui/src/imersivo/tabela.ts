@@ -6,14 +6,14 @@ import { chaoDe, letraDoMapa } from './casas';
 import { emCasa } from './nome';
 import type { Bloco } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
-import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, noBloco, nota, num, sozinho, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
+import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, naMetade, noBloco, nota, num, sozinho, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
 
 /** Dicionário: a chave e o valor, um par ao lado do outro. */
 export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco[] {
   const p = e.passo;
   const escrita = escritaDe(p, t.pelaClasse.has(d.id));
   const xs = p.montao[String(d.id)]?.entradas || [];
-  const maximo = t.itens.get(d.id) || xs.length;
+  const maximo = naMetade(t, d.id, p)?.itens || t.itens.get(d.id) || xs.length;
   const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1, CASA, 30, t.comColecao.has(d.id) ? 560 : undefined)];
   const w = wc.w + 5 + wv.w;
   const cabem = Math.min(Math.max(1, maximo), estreita ? 20 : 30);
@@ -64,7 +64,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
   const linhasDela = (d.grade ?? []).map((l) => p.montao[String(l)]?.itens || []);
   const colunas = Math.max(1, ...linhasDela.map((l) => l.length));
   // o lugar é o da maior que ela fica: as outras estruturas não andam enquanto ela cresce
-  const [maisLinhas, maisColunas] = t.tabela.get(d.id) ?? [linhasDela.length, colunas];
+  const [maisLinhas, maisColunas] = naMetade(t, d.id, p)?.tabela ?? t.tabela.get(d.id) ?? [linhasDela.length, colunas];
   const LADO = 50;
   // uma lista de listas mais alta do que a tela segue ao lado, como as colunas de um jornal
   const quebras = t.desiguais.has(d.id) && !daLinha && !daColuna ? [2, 3, 4].filter((k) => maisLinhas / k >= 3 && maisLinhas > 6) : [];
