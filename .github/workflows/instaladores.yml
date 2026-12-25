@@ -74,6 +74,12 @@ jobs:
         shell: bash
         working-directory: desktop/src-tauri
         run: ../../web/ui/node_modules/.bin/tauri build --target ${{ matrix.alvo }} --config ../instalador/avisos.json
+      - name: Conferir o link gandr:// no .deb (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb -x desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/deb/*.deb "$RUNNER_TEMP/deb"
+          grep -r "x-scheme-handler/gandr" "$RUNNER_TEMP/deb/usr/share/applications"
+          grep -rE "^Exec=.*%[uU]" "$RUNNER_TEMP/deb/usr/share/applications"
       # Sem uma assinatura inteira, mesmo a local ("-" no tauri.conf.json), o macOS
       # diz que o app baixado está danificado e só oferece a Lixeira.
       - name: Conferir a assinatura local e abrir o app (macOS)
@@ -83,6 +89,8 @@ jobs:
           app=$(find desktop/src-tauri/target/${{ matrix.alvo }}/release/bundle/dmg -name '*.dmg')
           hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/gandr" "$app"
           codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/gandr/Gandr.app"
+          # o link gandr:// do botão Abrir no app
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$RUNNER_TEMP/gandr/Gandr.app/Contents/Info.plist")" = gandr
           "$RUNNER_TEMP/gandr/Gandr.app/Contents/MacOS/gandr-ide" & pid=$!
           sleep 8
           kill -0 $pid && kill $pid

@@ -19,6 +19,7 @@ import { DialogoProblema } from './Problema';
 import { NIVEIS_IA, guardarChave, apagarChave, buscarModelos, garantirModelo, provedorPronto, esforcosDoModelo, esforcoAtual, mudarModelo, mudarEsforco, opcoesDeModelo, ROTULO_ESFORCO, entrarChatGpt, cancelarEntrada, sairChatGpt, abrirUsoDoChatGpt, conferirClaudeCode } from '../ia';
 import { NATIVO } from '../nativo';
 import { marcaDoProvedor } from '../marcas/ia';
+import { PlanoNoApp } from './PlanoNoApp';
 import { tocarAmostra, TIMBRES } from '../editor/digitacao';
 
 /** Guarda o último valor não nulo para a janela continuar desenhada enquanto fecha. */
@@ -138,7 +139,7 @@ function DialogoConfirmar() {
           <A.Description className="texto-alerta">{d.texto}</A.Description>
           <footer className="acoes-janela">
             <A.Cancel asChild>
-              <Botao variante="fantasma">Cancelar</Botao>
+              <Botao variante="fantasma">{d.cancelar || 'Cancelar'}</Botao>
             </A.Cancel>
             <A.Action asChild>
               <Botao variante={d.perigo ? 'perigo' : 'primario'} onClick={() => responder(true)}>{d.botao}</Botao>
@@ -407,6 +408,13 @@ function EscolhaDoProvedor({ atual }: { atual: string }) {
     if (planos.length > 0) void conferirClaudeCode();
   }, [planos.length]);
   return (
+    <>
+    {!NATIVO && (
+      <section className="grupo-provedores grupo-plano-no-app" aria-labelledby="tituloPlanoNoApp">
+        <h4 id="tituloPlanoNoApp">Com o seu plano, sem chave</h4>
+        <PlanoNoApp id="btPrefApp" />
+      </section>
+    )}
     <div className="escolha-provedor" role="radiogroup" aria-label="Provedor da IA" id="escolhaProvedor">
       {planos.length > 0 && (
         <section className="grupo-provedores" aria-labelledby="tituloPlanos">
@@ -440,6 +448,7 @@ function EscolhaDoProvedor({ atual }: { atual: string }) {
         </section>
       )}
     </div>
+    </>
   );
 }
 

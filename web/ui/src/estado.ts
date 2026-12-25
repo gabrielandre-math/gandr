@@ -397,6 +397,8 @@ export interface Confirmacao {
   texto: string;
   botao: string;
   perigo?: boolean;
+  /** O botão que não faz a ação (padrão: Cancelar). */
+  cancelar?: string;
   resolver: (sim: boolean) => void;
 }
 
