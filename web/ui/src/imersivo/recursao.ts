@@ -306,6 +306,21 @@ function porChamada(m: Atores, a: ArvoreDeChamadas, c: Chamada, q: { agora: numb
 }
 
 /** O desenho das chamadas já feitas num estado. Nada antes da primeira. */
+/** Num andar em que os nomes dos galhos não cabem um do lado do outro, nenhum aparece: os de cima já dizem qual é qual. */
+function semNomesEncostados(m: Atores) {
+  const andares = new Map<number, { k: string; de: number; ate: number }[]>();
+  for (const [k, a] of m) {
+    if (!k.startsWith('galho:chamada:')) continue;
+    const w = larguraDe(a.texto.length, a.tam);
+    const y = Math.round(a.y);
+    andares.set(y, [...(andares.get(y) ?? []), { k, de: a.anc === 'd' ? a.x - w : a.x, ate: a.anc === 'd' ? a.x : a.x + w }]);
+  }
+  for (const xs of andares.values()) {
+    xs.sort((a, b) => a.de - b.de);
+    if (xs.some((x, i) => i && x.de < xs[i - 1].ate + 4)) for (const x of xs) m.delete(x.k);
+  }
+}
+
 export function blocoDasChamadas(a: ArvoreDeChamadas, e: Estado): Bloco | null {
   const q = quando.get(e);
   const raiz = q && a.raizes.findLast((r) => r.nasce <= q.agora);
@@ -325,6 +340,7 @@ export function blocoDasChamadas(a: ArvoreDeChamadas, e: Estado): Bloco | null {
         const pai = a.raizes.includes(c) ? undefined : c.pai && a.lugares.get(c.pai);
         porChamada(m, a, c, q, [x0 + l.x, y0 + l.y], pai ? [x0 + pai.x, y0 + pai.y] : undefined);
       });
+      semNomesEncostados(m);
     },
   };
 }
