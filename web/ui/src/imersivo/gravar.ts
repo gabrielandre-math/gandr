@@ -3,7 +3,7 @@
 // passo de fora.
 import { prepararCasas } from './casas';
 import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
-import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
+import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -139,6 +139,12 @@ function mostrarFuncoes(p: Passo & { funcoes?: Record<string, { codigo?: string;
     const lembra = (p.funcoes?.[String(id)]?.guarda ?? []).filter(([n]) => !q?.variaveis.some((v) => v.nome === n) && !p.globais.some((g) => g.nome === n));
     if (q && lembra.length) p.quadros = p.quadros.map((x, n) => (n === i ? { ...q, lembra: lembra.length, variaveis: [...q.variaveis, ...lembra.map(([nome, v]) => ({ nome, valor: { ...v } }))] } : x));
   });
+}
+
+/** O campo que só a máquina entende (`estado: <gerador>`) não diz nada na ficha do objeto. */
+function semPorDentro(p: Passo) {
+  for (const o of Object.values(p.montao))
+    for (const [n, v] of Object.entries(o.campos ?? {})) if (!ehRef(v) && v.tipo !== 'texto' && /^<[^<>]+>$/.test(v.texto ?? '')) delete o.campos![n];
 }
 
 /** Os nós que uma estrutura da biblioteca guarda por dentro já aparecem no desenho dela. */
@@ -372,6 +378,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       escolherFormas(todos, doAluno);
       fixarGrafos(todos);
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
+      todos.forEach(semPorDentro);
       semSobras(todos);
       dentroDasProntas(todos, linhas);
       semConstrutores(todos);
