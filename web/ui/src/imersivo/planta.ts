@@ -192,8 +192,11 @@ const FOLGADA = 0.6;
 /** Menor do que isto a letra passa a ser difícil: nenhuma estrutura encolhe para outra crescer. */
 const LEGIVEL = 0.33;
 
-/** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. */
-export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: 'melhor' | 'altas' | 'dada' = 'melhor'): Planta {
+/** O mais que uma estrutura cresce no espaço que sobra. */
+const MAIOR = 1.75;
+
+/** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. */
+export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: 'melhor' | 'altas' | 'dada' = 'melhor', crescer = false): Planta {
   if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0 };
   const porFileira = vista.emPe ? 1 : 9;
   const tentar = (formas: Medido[][]) => {
@@ -218,8 +221,9 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
   const soma = pesos.reduce((a, b) => a + b, 0);
   const fraco = pecas.map((p) => (p.peso ?? 1) < POUCO_USO);
   const medidas = pecas.map((p) => p.formas.map((b, f): Medido => ({ f, w: b.w, h: b.h, k: b.k ?? 1, letra: b.letra ?? 1, perde: b.perde ?? 0 })));
-  // primeiro só as formas que não perdem nada; depois as quebradas; por fim as de letra menor
-  const modos = [(b: Medido) => b.k === 1 && !b.perde, (b: Medido) => b.k === 1, () => true].map((serve) => medidas.map((xs) => (xs.some(serve) ? xs.filter(serve) : xs.slice(0, 1))));
+  // primeiro só as formas que não perdem nada; depois as de casa baixa e as quebradas; por fim as de letra menor
+  const ate = (perde: number) => (b: Medido) => b.k === 1 && b.perde <= perde;
+  const modos = [ate(0), ate(0.05), ate(0.3), ate(9), () => true].map((serve) => medidas.map((xs) => (xs.some(serve) ? xs.filter(serve) : xs.slice(0, 1))));
   const quantas = (m: Medido[][]) => m.reduce((n, xs) => n + xs.length, 0);
   const escalas = [(_: number) => 1, ...(fraco.some(Boolean) && fraco.some((x) => !x) ? [0.8, 0.66].map((k) => (i: number) => (fraco[i] ? k : 1)) : [])];
   const ordens = [pecas.map((_, i) => i)];
@@ -242,7 +246,26 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
         if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, fs: r.fs, h: r.h, zoom: r.zoom, menor: Math.min(...letras.map(([, z], k) => (escala(ordem[k]) < 1 ? z / (vista.estreita ? 0.9 : 0.75) : z))), ordem, escala };
       }
   if (!melhor) return { lugares: pecas.map((_, i) => ({ i, forma: 0, escala: 1, x: 0, y: 0 })), w: 0, h: 0, menor: 0, nota: -99 };
-  const { fs, zoom, menor, ordem, escala } = melhor;
+  const { zoom, menor, ordem } = melhor;
+  let { fs } = melhor;
+  const escalas1 = pecas.map((_, i) => melhor!.escala(i));
+  if (crescer) {
+    // o que sobra da tela vai para as mais usadas primeiro, sem mudar o tamanho das outras
+    const formaDe = new Map(fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [ordem[x.i], x.b.f] as const))));
+    const parados = new Set<number>();
+    const porUso = pecas.map((_, i) => i).sort((a, b) => pesos[b] - pesos[a]);
+    while (parados.size < pecas.length)
+      for (const i of porUso) {
+        if (parados.has(i)) continue;
+        const b = medidas[i][formaDe.get(i)!];
+        const nova = escalas1[i] * 1.1;
+        const tenta = escalas1.map((k, j) => (j === i ? nova : k));
+        const r = nova > MAIOR || zoom * b.k * b.letra * nova > FOLGADA ? null
+          : empilhar(ordem.map((j) => [medidas[j][formaDe.get(j)!]].map((m) => ({ ...m, w: m.w * tenta[j], h: m.h * tenta[j], k: m.k * tenta[j] }))), vista.w / zoom - folga.lados, porFileira);
+        if (r && r.h <= vista.h / zoom - folga.alto) [escalas1[i], fs, melhor.h] = [nova, r.fs, r.h];
+        else parados.add(i);
+      }
+  }
   // o que sobra de altura vira espaço entre as fileiras
   const vy = VY + Math.min(50, Math.max(0, vista.h / zoom - folga.alto - melhor.h) / (fs.length + 1));
   const lugares: Lugar[] = [];
@@ -254,7 +277,7 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
     for (const c of f.colunas) {
       let cy = y + (f.h - c.h) / 2;
       for (const { i, b } of c.xs) {
-        lugares.push({ i: ordem[i], forma: b.f, escala: escala(ordem[i]), x: x + c.w / 2, y: cy + b.h / 2 });
+        lugares.push({ i: ordem[i], forma: b.f, escala: escalas1[ordem[i]], x: x + c.w / 2, y: cy + b.h / 2 });
         cy += b.h + VP;
       }
       x += c.w + VX;
