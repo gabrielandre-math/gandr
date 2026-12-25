@@ -206,14 +206,25 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
     const par = o.entradas ? Math.min(150, Math.max(TIRA, larguraDe(t.chaves.get(d.id) || 1, 22) + 16)) : 0;
     const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
     const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
-    // sem nada em uso, o fim: é ali que o programa costuma pôr
-    const [de, ate] = janela((d.daVez ?? d.naVolta) !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: Math.min(xs.length - 1, d.marcas?.passadas.at(-1)?.[1] ?? Infinity) }] }, 0, xs.length, n);
+    // sem nada que se saiba dela, o fim: é ali que o programa costuma pôr
+    const [de, ate] = janela(t.alvos.has(d.id) ? d : { apontados: [{ nome: '', eixo: 0, valor: xs.length - 1 }] }, 0, xs.length, n, t, p);
     const usada = (k: number) => (d.daVez !== undefined ? k <= d.daVez : !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b));
     const casas = xs.slice(de, ate).map((v, i) => ({ chave: chaveDaCasa(d, p, e.pecas, 0, de + i), texto: cortar(escrita(v), cabe), par: o.entradas ? cortar(emCasa(o.entradas[de + i][0], p), Math.floor((par - 12) / 13.2)) : undefined, usado: usada(de + i) ? 1 : 0, apagado: v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0 }));
     return { id: d.id, nome, texto: '', tira: { casas, de, total: xs.length, w, par, n, vazia: `vazio:${d.id}` } };
   }
+  // de uma tabela, cada linha dela vira uma casa: ainda se vê quantas são e o que há em cada uma
+  if (d.forma === 'matriz' && !d.cena) {
+    const linhas = d.grade!.map((l) => p.montao[String(l)]?.itens ?? []);
+    const [maximo, colunas] = t.tabela.get(d.id) ?? [linhas.length, 1];
+    const letrasDaLinha = Math.min(estreita ? 24 : 30, colunas * (Math.min(12, t.letras.get(d.id) || 1) + 2));
+    const w = Math.max(TIRA, larguraDe(letrasDaLinha, 24) + 12);
+    const n = Math.min(Math.max(1, maximo), Math.max(1, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + VAO_DA_TIRA))));
+    const [de, ate] = janela(d, 0, linhas.length, n, t, p);
+    const casas = linhas.slice(de, ate).map((xs, i) => ({ chave: `linha:${d.id}:${de + i}`, texto: semOMeio(xs, p, letrasDaLinha, false), usado: d.marcas?.passadas.some(([l]) => l === de + i) ? 1 : 0, apagado: 0 }));
+    return { id: d.id, nome, texto: '', tira: { casas, de, total: linhas.length, w, par: 0, n, vazia: `vazio:${d.id}` } };
+  }
   const pecas = d.cena?.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && (!q.papel || q.papel === 'valor'))) && q.texto).map((q) => q.texto!) ?? [];
-  const texto = d.forma === 'matriz' ? `${d.grade!.length} linhas` : d.cena && !o?.itens ? [...new Set(pecas)].join(', ') || 'sem itens' : o?.itens && o.tipo !== 'tupla' ? semOMeio(o.itens, p, letras, o.tipo === 'conjunto') : o ? emTexto({ ref: d.id }, p) : '';
+  const texto = d.cena && !o?.itens ? [...new Set(pecas)].join(', ') || 'sem itens' : o?.itens && o.tipo !== 'tupla' ? semOMeio(o.itens, p, letras, o.tipo === 'conjunto') : o ? emTexto({ ref: d.id }, p) : '';
   return { id: d.id, nome, texto: cortar(texto, letras) };
 }
 /** Quantas ficam à vista recolhidas; das outras fica a conta. */

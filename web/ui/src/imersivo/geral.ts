@@ -20,7 +20,7 @@ import { acharParalelos, classesDeFuncao } from './juntos';
 import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
 import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, pilhaDe } from './recursao';
-import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
+import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, igualar, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, anotarForaDeUso, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras } from './vetor';
@@ -112,7 +112,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       }
     }
     for (const [id, [n, k]] of comDesenho) if (k > n * 0.6) repetem.add(id);
-    comVetorCurto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.has(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12));
+    // o de listas ou dicionários de vizinhos só repete as ligações
+    comVetorCurto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.has(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12 && !p.montao[String(d.id)]?.itens?.some((v) => ehRef(v) && (p.montao[String(v.ref)]?.itens || p.montao[String(v.ref)]?.entradas))));
     for (const p of passos) if (p.regua?.toda.id !== undefined) repetem.add(p.regua.toda.id);
   }
   /** O que uma tabela dessas guarda: com ela fora da cena, a variável que aponta para lá ganha uma caixa. */
@@ -219,18 +220,55 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** O papel de cada estrutura: a que nasce de novo em outra chamada, com o mesmo nome, é a mesma peça da cena. */
   const papeis = new Map<number, string>([[OBJETOS, 'objetos']]);
   for (const p of passos) for (const d of p.desenhos) if (!papeis.get(d.id)?.includes(':') && (d.rotulo || d.nomes[0])) papeis.set(d.id, `${d.cena ? 'd' : d.forma === 'matriz' ? 'm' : 'v'}:${d.rotulo ?? d.nomes[0].split('.').pop()}`);
+  // um desenho sem nome de variável é o dos objetos de uma classe
+  for (const p of passos) for (const d of p.desenhos) if (d.cena && !papeis.has(d.id)) papeis.set(d.id, `d:${(d.titulo || d.forma).replace(/\s*#\d+$/, '')}`);
+  // duas de mesmo nome à vista ao mesmo tempo (a de quem chamou e a da função) são papéis diferentes, e cada uma guarda o seu
+  {
+    const comQuem = new Map<number, Set<number>>();
+    for (const p of passos) {
+      const porPapel = new Map<string, number[]>();
+      for (const d of p.desenhos) porPapel.set(papeis.get(d.id) ?? '', [...(porPapel.get(papeis.get(d.id) ?? '') ?? []), d.id]);
+      for (const ids of porPapel.values()) if (ids.length > 1) for (const a of ids) for (const b of ids) if (a !== b) (comQuem.get(a) ?? comQuem.set(a, new Set()).get(a)!).add(b);
+    }
+    for (const id of [...comQuem.keys()].sort((a, b) => (t.ordem.get(a) ?? 0) - (t.ordem.get(b) ?? 0))) {
+      const deles = new Set([...comQuem.get(id)!].map((x) => papeis.get(x)));
+      if ([...comQuem.get(id)!].every((x) => (t.ordem.get(x) ?? 0) > (t.ordem.get(id) ?? 0))) continue;
+      let papel = papeis.get(id) ?? 'v:';
+      while (deles.has(papel)) papel += "'";
+      papeis.set(id, papel);
+    }
+  }
   const papelDe = (id: number) => papeis.get(id) ?? 'v:';
+  /** Os objetos que são nós de cada desenho: as casas de um nó com vários valores levam o número dele na chave. */
+  const nosDe = new WeakMap<object, Set<number>>();
+  const temObjeto = (d: Desenho, quais: Set<number>) => {
+    if (!d.cena || !quais.size) return false;
+    let ids = nosDe.get(d.cena);
+    if (!ids) nosDe.set(d.cena, (ids = new Set(d.cena.pecas.flatMap((q) => { const o = /^o(\d+)(?![\d>])/.exec(q.chave ?? ''); return o ? [Number(o[1])] : []; }))));
+    return [...quais].some((id) => ids.has(id));
+  };
+  /** Os desenhos por onde a função de agora anda: um parâmetro ou uma variável dela está num nó, mesmo que esta linha não o cite. */
+  const naMao = (p: Passo) => {
+    const q = p.quadros[p.quadros.length - 1];
+    if (p.quadros.length < 2 || !q) return [];
+    const seguros = new Set(q.variaveis.flatMap((v) => (ehRef(v.valor) ? [v.valor.ref] : [])));
+    return aVista(p).filter((d) => d.cena && (seguros.has(d.id) || temObjeto(d, seguros))).map((d) => d.id);
+  };
+  /** Os papéis que em algum momento são um desenho ou uma tabela: recolhidos, eles perdem a forma. */
+  const comForma = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.cena || d.forma === 'matriz' ? [papelDe(d.id)] : []))));
+  igualar(t, papeis);
   const usadas = (p: Passo) => {
     const nomes = new Set(p.daLinha);
     const s = new Set<number>();
-    // os objetos que as variáveis da linha seguram, como peças de um desenho
-    const seguros = new Set(variaveisDe(p).filter((v) => nomes.has(v.nome) && ehRef(v.valor)).map((v) => `o${v.valor.ref}`));
-    for (const d of aVista(p)) if ((seguros.size && d.cena?.pecas.some((q) => seguros.has(q.chave ?? ''))) || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p.passo)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
+    // os objetos que as variáveis da linha seguram, e os que ela leu ou mudou, como peças de um desenho
+    const seguros = new Set([...variaveisDe(p).filter((v) => nomes.has(v.nome) && ehRef(v.valor)).map((v) => v.valor.ref!), ...(p.objetos?.escritas ?? []), ...(p.objetos?.lidas ?? [])]);
+    for (const d of aVista(p)) if (temObjeto(d, seguros) || d.apontam?.some(([n]) => nomes.has(n.split('.').pop()!)) || d.daVez !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p.passo)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
     for (const [id, f] of fichas) if (aVista(p).some((d) => d.id === id) && ([...(p.objetos?.escritas ?? []), ...(p.objetos?.lidas ?? [])].some((x) => f.membros.has(x)) || variaveisDe(p).some((v) => nomes.has(v.nome) && ehRef(v.valor) && f.membros.has(v.valor.ref)))) s.add(id);
     if (temObjetos(p) && (p.desenhos.some((d) => guardados.has(d.id) && (d.marcas?.lidas.length || d.marcas?.escritas.length)) || p.objetos?.escritas.length || p.objetos?.lidas.length || variaveisDe(p).some((v) => nomes.has(v.nome) && ehRef(v.valor) && comLugar!.has(v.valor.ref)))) s.add(OBJETOS);
     return s;
   };
   const daLinhaDe = passos.map(usadas);
+  const naMaoDe = passos.map(naMao);
   /** Em que passos cada estrutura entra na linha. */
   const quandoUsa = new Map<number, number[]>();
   daLinhaDe.forEach((s, i) => s.forEach((id) => (quandoUsa.get(id) ?? quandoUsa.set(id, []).get(id)!).push(i)));
@@ -414,6 +452,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       quantos: number;
       vagas: Map<string, Vagas>;
       usos: Map<string, number>;
+      /** Em quantos passos a função de agora segura cada desenho. */
+      maos: Map<string, number>;
     }
     /** De cada pedaço sem corte e de cada função, os passos que mostram coisas diferentes. */
     const amostra = cortes.slice(1).map((ate, j) => {
@@ -422,10 +462,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       for (let i = cortes[j]; i < ate; i++) {
         const p = passos[i];
         const c = classeDe(p);
-        const x: Amostra = m.get(c) ?? { passos: [], quantos: 0, vagas: new Map(), usos: new Map() };
+        const x: Amostra = m.get(c) ?? { passos: [], quantos: 0, vagas: new Map(), usos: new Map(), maos: new Map() };
         m.set(c, x);
         x.quantos++;
         for (const u of usadosEm[i]) x.usos.set(u, (x.usos.get(u) ?? 0) + 1);
+        for (const u of new Set(naMaoDe[i].map(papelDe))) x.maos.set(u, (x.maos.get(u) ?? 0) + 1);
         const chave = `${t.faseDe.get(p)}/${c}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}`;
         if (vistos.has(chave)) continue;
         vistos.add(chave);
@@ -462,24 +503,34 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       let plano = planoCom(new Set());
       const { menor: comTudo } = plano.planta;
       const daTabela = [...repetem].map(papelDe).filter((x) => plano.vs.has(x));
-      if (daTabela.length && comTudo < (estreita ? 0.42 : 0.5)) {
+      if (daTabela.length && comTudo < (comVetorCurto ? (estreita ? 0.42 : 0.5) : 0.6)) {
         const sem = planoCom(new Set(daTabela));
-        if (sem.planta.menor > comTudo * (comVetorCurto ? 1.1 : 1)) plano = sem;
+        if (sem.planta.menor > comTudo * (comVetorCurto ? 1.1 : comTudo < (estreita ? 0.42 : 0.5) ? 1 : 1.08)) plano = sem;
       }
       let perdido = 0;
       // o que não cabe com letra de ler: sai primeiro o que o programa não usa neste pedaço
       const doPedaco = new Set(xs.flatMap((x) => [...vagasDe(x, new Set())].flatMap(([, v]) => [...v.ids].map(papelDe))));
-      const podem = [...doPedaco].filter((x) => x !== papelDe(OBJETOS)).sort((x, y) => (usos.get(x) ?? 0) - (usos.get(y) ?? 0));
+      const emUso = (x: string) => Math.max(usos.get(x) ?? 0, xs.reduce((n, y) => n + (y.maos.get(x) ?? 0), 0) * 0.5) / quantos;
+      // o vetor recolhido ainda mostra as casas; o desenho e a tabela perdem a forma, e por isso ficam até o último caso
+      const perdeForma = (x: string) => comForma.has(x);
+      const podem = [...doPedaco].filter((x) => x !== papelDe(OBJETOS)).sort((x, y) => emUso(x) - emUso(y) || Number(perdeForma(x)) - Number(perdeForma(y)));
+      // um só recolhido às vezes não basta para a letra crescer, mas dois ou três juntos sim
+      let tentados: string[] = [];
       for (const x of podem) {
-        const parte = (usos.get(x) ?? 0) / quantos;
+        const parte = emUso(x);
         const { menor } = plano.planta;
-        if (menor >= BOM || doPedaco.size - plano.fora.size < 2) break;
+        if (doPedaco.size - plano.fora.size < 2 || menor >= BOM) break;
         // o que a linha usa só vira uma linha de texto em último caso
-        if (parte > 0 && (menor >= MINIMO * (parte < 0.06 ? 1 : parte < 0.15 ? 0.86 : 0.72) || usos.get(x)! >= mais * 0.5)) break;
-        const sem = planoCom(new Set([...plano.fora, x]));
-        if (sem.planta.menor < menor * 1.08) continue;
+        const limite = parte > 0 ? MINIMO * (perdeForma(x) ? 0.72 : parte < 0.06 ? 1 : parte < 0.15 ? 0.86 : 0.72) : perdeForma(x) ? MINIMO * 0.86 : BOM;
+        if (menor >= limite || (usos.get(x) ?? 0) >= mais * 0.5) continue;
+        const sem = planoCom(new Set([...plano.fora, ...tentados, x]));
+        if (sem.planta.menor < menor * 1.08) {
+          if (!parte && !perdeForma(x)) tentados.push(x);
+          continue;
+        }
         plano = sem;
-        perdido += 0.06 + parte * 2;
+        perdido += (perdeForma(x) ? 0.12 : 0.06) * (1 + tentados.length) + parte * 2;
+        tentados = [];
       }
       // o lugar guardado para quem só aparece em outra parte deste pedaço é um buraco na cena
       const area = (papel: string) => plano.vs.get(papel)?.maior.area ?? 0;

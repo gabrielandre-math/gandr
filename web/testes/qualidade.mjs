@@ -30,6 +30,10 @@ const MEDIDAS = {
   voa: 'no meio do gesto, texto fora da tela',
   sobre: 'textos ou caixas um em cima do outro',
   quebrado: 'vetor de até 8 casas em mais de uma linha',
+  texto: 'estrutura que a linha usa virou uma linha de texto',
+  janela: 'casa lida ou escrita fora da parte à vista',
+  miuda: 'letra miúda na estrutura que a linha usa',
+  pulsa: 'estrutura que muda de tamanho sem crescer',
 };
 
 if (isMainThread) {
@@ -116,10 +120,11 @@ function estruturasDe(at) {
   for (const [k, a] of at) {
     const dono = donoDe(k);
     if (!dono || !ehPeca(a) || a.alfa < 0.3 || dono[1] === 'chave') continue;
-    const e = es.get(dono[0]) ?? { tipo: dono[1], n: 0, xs: new Set(), ys: new Set(), cerco: [Infinity, -Infinity, Infinity, -Infinity] };
+    const e = es.get(dono[0]) ?? { tipo: dono[1], n: 0, xs: new Set(), ys: new Set(), letra: Infinity, cerco: [Infinity, -Infinity, Infinity, -Infinity] };
     es.set(dono[0], e);
     const c = cercoDe(a);
     e.n++;
+    if (a.texto) e.letra = Math.min(e.letra, a.tam);
     e.xs.add(Math.round(a.x));
     // as barras têm alturas diferentes, com o pé na mesma linha
     e.ys.add(Math.round(a.y + a.h / 2));
@@ -199,6 +204,30 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
     if (livre > 0.35) achou('letra', `${menor[0].toFixed(1)} px em ${menor[1]} "${menor[2]}", ${Math.round(livre * 100)}% livre`);
   }
 
+  // o que a linha usa está na tela, grande e com a casa da vez à vista
+  if (!e.para.fim) {
+    const p = e.para.passo;
+    const daqui = new Set(codigo.slice(...e.trecho).replace(/"[^"]*"/g, '').match(/[\p{L}_][\p{L}\d_]*/gu) ?? []);
+    const seguros = new Set(m.variaveisDe(p).filter((v) => daqui.has(v.nome) && m.ehRef(v.valor)).map((v) => `o${v.valor.ref}`));
+    const usa = (d) => d.daVez !== undefined || d.naVolta !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => daqui.has(n.split('.').pop())) || (d.cena && seguros.size > 0 && d.cena.pecas.some((q) => seguros.has(q.chave)));
+    const tamanhoDe = new Map();
+    for (const [z, k] of letras) {
+      const dono = donoDe(k)?.[0];
+      if (dono) tamanhoDe.set(dono, Math.min(tamanhoDe.get(dono) ?? Infinity, z));
+    }
+    for (const d of p.desenhos) {
+      const casas = [...(d.marcas?.lidas ?? []), ...(d.marcas?.escritas ?? [])];
+      if (d.espera || !usa(d)) continue;
+      const linha = at.get(`recolhida:${d.id}`);
+      if (linha) achou('texto', `${d.nomes[0] ?? d.forma} "${linha.texto}"`);
+      const z = Math.min(...[d.id, d.id + 1e9].map((id) => tamanhoDe.get(String(id)) ?? Infinity));
+      if (z < minimo) achou('miuda', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}`);
+      if (d.cena || linha || !estruturas.has(String(d.id)) || p.montao[String(d.id)]?.entradas) continue;
+      const some = casas.find((t) => (d.forma === 'matriz' ? t[0] < d.grade.length && t[1] < (p.montao[String(d.grade[t[0]])]?.itens?.length ?? 0) && !at.has(`casa:${d.id}:${t[0]}:${t[1]}`) : t[0] < (p.montao[String(d.id)]?.itens?.length ?? 0) && !at.has(m.chaveDaCasa(d, p, e.para.pecas, 0, t[0]))));
+      if (some) achou('janela', `${d.nomes[0] ?? d.forma}[${some.slice(0, -1)}]`);
+    }
+  }
+
   // as ligações
   for (const [k, a] of arestas) {
     // o desenho de um plano e a régua passam mesmo por cima dos pontos
@@ -231,7 +260,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
   }
 
   // a mesma estrutura, do mesmo tamanho, arrumada de outro jeito
-  const agora = { estruturas, zoom, cam };
+  const agora = { estruturas, zoom, cam, px };
   if (antes) {
     const naTela = (c, x) => [(((x[0] + x[1]) / 2 - c.cam.x) * c.zoom) / vista.w, (((x[2] + x[3]) / 2 - c.cam.y) * c.zoom) / vista.h];
     for (const [id, x] of estruturas) {
@@ -242,6 +271,8 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
         achou('forma', `${id}: ${y.tipo} ${y.ys.size}x${y.xs.size}, agora ${x.tipo} ${x.ys.size}x${x.xs.size}`);
         continue;
       }
+      const vezes = (x.letra * px) / (y.letra * antes.px);
+      if (vezes < 0.8 || vezes > 1.25) achou('pulsa', `${id}: letra de ${(y.letra * antes.px).toFixed(1)} px para ${(x.letra * px).toFixed(1)}`);
       if (cam.passeia || antes.cam.passeia) continue;
       const [p, q] = [naTela(agora, x.cerco), naTela(antes, y.cerco)];
       if (Math.abs(p[0] - q[0]) > 0.25 || Math.abs(p[1] - q[1]) > 0.25) achou('lugar', `${id}: de ${q.map((n) => n.toFixed(2))} para ${p.map((n) => n.toFixed(2))}`);

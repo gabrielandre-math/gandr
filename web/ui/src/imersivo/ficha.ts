@@ -15,6 +15,8 @@ export interface Ficha {
   letras: number[];
   /** O mais de linhas de uma vez, com os que esperam fora do vetor. */
   linhas: number;
+  /** Quantos campos não couberam: nenhuma linha os usa. */
+  escondidos: number;
   foraDela: number;
   classes: Set<string>;
 }
@@ -44,7 +46,7 @@ export function acharFichas(passos: Passo[], estreita: boolean, comLigacoes = fa
       const o = p.montao[String(d.id)];
       if (d.forma !== 'vetor' || d.cena || naoServe.has(d.id) || !o?.itens?.length || vistos.has(o)) continue;
       vistos.add(o);
-      const f = fs.get(d.id) ?? { campos: [], membros: new Set(), letras: [], linhas: 0, foraDela: 0, classes: new Set() };
+      const f = fs.get(d.id) ?? { campos: [], membros: new Set(), letras: [], linhas: 0, escondidos: 0, foraDela: 0, classes: new Set() };
       const serve = o.itens.every((x) => {
         const c = ehRef(x) ? p.montao[String(x.ref)] : undefined;
         if (!c?.campos || nos.has(`o${x.ref}`) || (donos.get(x.ref!) ?? d.id) !== d.id) return x.tipo === 'nulo';
@@ -86,11 +88,18 @@ export function acharFichas(passos: Passo[], estreita: boolean, comLigacoes = fa
       f.linhas = Math.max(f.linhas, no.itens?.length ?? 0);
     }
   // o que passa da largura fica de fora, a não ser que o programa use mais do que o resto
+  const citados = new Set(passos.flatMap((p) => p.daLinha ?? []));
   for (const [id, f] of fs) {
-    let w = 0;
-    const cabem = f.campos.findIndex((_, k) => (w += larguraDe(f.letras[k], 24) + 34) > (estreita ? 700 : 1100));
-    if (cabem === 0 || !f.campos.length) fs.delete(id);
-    else if (cabem > 0) [f.campos, f.letras] = [f.campos.slice(0, cabem), f.letras.slice(0, cabem)];
+    const larga = () => f.letras.reduce((s, n) => s + larguraDe(n, 24) + 34, 0);
+    // sai primeiro o que nenhuma linha usa: a coluna que o programa lê não pode faltar
+    while (f.campos.length > 1 && larga() > (estreita ? 820 : 1200)) {
+      const k = f.campos.findLastIndex((c) => !citados.has(c));
+      if (k < 0 && larga() <= (estreita ? 1000 : 1500)) break;
+      const fora = k < 0 ? f.campos.length - 1 : k;
+      [f.campos, f.letras] = [f.campos, f.letras].map((xs) => (xs as unknown[]).filter((_, i) => i !== fora)) as [string[], number[]];
+      f.escondidos++;
+    }
+    if (!f.campos.length || larga() > (estreita ? 1000 : 1500)) fs.delete(id);
   }
   return fs;
 }
@@ -104,9 +113,7 @@ export function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: 
   const dentro = new Set(xs.map((x) => x.ref));
   const nomes = new Map<number, string[]>();
   for (const v of variaveisDe(p)) if (ehRef(v.valor) && f.membros.has(v.valor.ref)) nomes.set(v.valor.ref, [...(nomes.get(v.valor.ref) ?? []), v.nome]);
-  // sem índice, a janela segue o objeto que uma variável segura
-  const naMao = xs.findIndex((x) => ehRef(x) && nomes.has(x.ref));
-  const [de, ate] = janela(!d.apontados?.length && naMao >= 0 ? { ...d, marcas: undefined, apontados: [{ nome: '', eixo: 0, valor: naMao }] } : d, 0, xs.length, cabem);
+  const [de, ate] = janela(d, 0, xs.length, cabem, t, p);
   // um objeto que uma variável segura e o vetor não tem (ainda, ou no meio de uma troca) espera embaixo
   const fora = [...f.membros].filter((id) => p.montao[String(id)] && !dentro.has(id) && nomes.has(id)).slice(-2);
   const larguras = f.letras.map((n) => larguraDe(n, 24) + 34);
@@ -131,6 +138,7 @@ export function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: 
       titulo(m, d, x0, topo + 12);
       const colunas = larguras.map((_, k) => x0 + 60 + larguras.slice(0, k).reduce((a, b) => a + b, 0) + 18);
       f.campos.forEach((c, k) => m.set(`coluna:${d.id}:${c}`, novo({ forma: 'texto', x: colunas[k], y: topo + 60, anc: 'e', texto: c, tam: 21, apagado: 0.35 })));
+      if (f.escondidos) nota(m, `campos:${d.id}`, `mais ${f.escondidos} ${f.escondidos === 1 ? 'campo' : 'campos'}`, x0 + 60 + larga, topo + 12, 'd');
       const linha = (id: number, cy: number, copia: string) => {
         const o = p.montao[String(id)];
         const passou = andou.has(id) ? 1 : 0;

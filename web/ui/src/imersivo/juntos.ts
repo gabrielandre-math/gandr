@@ -13,7 +13,7 @@ export function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
   const apontam = new Map<string, number>();
   const apontados = new Map<number, number>();
   /** Os que nascem vazios e só crescem, e em quantas posições cada um andou junto com cada variável. */
-  const cresce = new Map<number, { antes: number; so: boolean; com: Map<number, [number, number, Set<number>]> }>();
+  const cresce = new Map<number, { antes: number; so: boolean; cresceu: number; com: Map<number, [number, number, Set<number>]> }>();
   for (const p of passos) {
     const onde = new Map<string, number[]>();
     for (const d of p.desenhos) if (d.forma === 'vetor' && !d.cena) for (const a of d.apontados ?? []) if (a.eixo === 0) onde.set(`${a.nome}=${a.valor}`, [...(onde.get(`${a.nome}=${a.valor}`) ?? []), d.id]);
@@ -23,9 +23,12 @@ export function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
     for (const d of p.desenhos) {
       if (d.forma !== 'vetor' || d.cena) continue;
       const n = p.montao[String(d.id)]?.itens?.length ?? 0;
-      const c = cresce.get(d.id) ?? { antes: n, so: n === 0, com: new Map() };
+      const c = cresce.get(d.id) ?? { antes: n, so: n === 0, cresceu: 0, com: new Map() };
       cresce.set(d.id, c);
       if (n < c.antes || n > c.antes + 1) c.so = false;
+      // -1: também perde itens
+      if (n < c.antes) c.cresceu = -1;
+      else if (n > c.antes && c.cresceu >= 0) c.cresceu++;
       c.antes = n;
       if (c.so) for (const [k, ids] of onde) for (const id of ids) {
         const v = Number(k.split('=').pop());
@@ -58,8 +61,10 @@ export function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
   for (const [k, [sim, total]] of juntos) {
     const [a, b] = k.split('/').map(Number);
     if (naoServe.has(a) || naoServe.has(b) || visto.get(a)!.itens < 2) continue;
-    // tamanhos diferentes também casam as colunas quando a mesma variável anda nos dois quase o tempo todo
-    const andam = (apontam.get(k) ?? 0) > 7 && apontam.get(k)! >= 0.7 * Math.min(apontados.get(a)!, apontados.get(b)!);
+    // tamanhos diferentes também casam as colunas quando a mesma variável anda nos dois quase o tempo todo;
+    // a lista de respostas, que só ganha itens no fim, não: a posição dela não é a dos outros
+    const respostas = [a, b].some((x) => (cresce.get(x)?.cresceu ?? 0) > 2) && visto.get(a)!.itens !== visto.get(b)!.itens;
+    const andam = !respostas && (apontam.get(k) ?? 0) > 7 && apontam.get(k)! >= 0.7 * Math.min(apontados.get(a)!, apontados.get(b)!);
     if ((visto.get(a)!.itens !== visto.get(b)!.itens || sim < total * 0.6) && !andam) continue;
     if (![...(indices.get(a) ?? [])].some((x) => indices.get(b)?.has(x)) || !apontam.has(k)) continue;
     // quem já tem par traz o grupo inteiro
