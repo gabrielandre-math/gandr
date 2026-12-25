@@ -144,6 +144,9 @@ pub struct Ponteiros {
     pub aneis: Vec<Anel>,
     /// As variáveis de fora que cada função lê.
     pub leem: HashSet<(usize, Lugar)>,
+    /// De cada nome declarado dentro de um bloco, os trechos em que ele vale:
+    /// ali, uma variável de fora com o mesmo nome fica escondida.
+    pub de_dentro: HashMap<String, Vec<(u32, u32)>>,
 }
 
 /// `de` e `ate` fecham em volta do que se procura, sempre pelo `meio`.
@@ -1558,7 +1561,12 @@ impl<'a> Analise<'a> {
             return Vec::new();
         };
         let anda = |k: &usize| ms.iter().any(|m| m.contains(k));
-        let mut v: Vec<usize> = self.trechos_dos_lacos.keys().copied().filter(anda).collect();
+        let mut v: Vec<usize> = self
+            .trechos_dos_lacos
+            .keys()
+            .copied()
+            .filter(anda)
+            .collect();
         v.sort_by_key(|k| self.trechos_dos_lacos[k].0.inicio);
         let lado = v.clone();
         v.retain(|k| {
@@ -1588,7 +1596,8 @@ impl<'a> Analise<'a> {
         if lacos.len() < 2 {
             return None;
         }
-        let desta = |ls: &[usize], k: usize| ls.iter().rev().find(|x| lacos.contains(x)) == Some(&k);
+        let desta =
+            |ls: &[usize], k: usize| ls.iter().rev().find(|x| lacos.contains(x)) == Some(&k);
         let com: Vec<usize> = lacos
             .iter()
             .copied()
@@ -1621,7 +1630,9 @@ impl<'a> Analise<'a> {
                             let mut xs = self.nomes_em(c.em, c.esq);
                             xs.extend(self.nomes_em(c.em, c.dir));
                             // `i < n` não liga `i` a tudo o que se compara com `n`
-                            xs.retain(|x| self.tipo(x) == Tipo::Livre && !self.constantes.contains(x));
+                            xs.retain(|x| {
+                                self.tipo(x) == Tipo::Livre && !self.constantes.contains(x)
+                            });
                             liga(xs);
                         }
                     }
@@ -1651,11 +1662,17 @@ impl<'a> Analise<'a> {
     }
 
     fn dentro_do_laco(&self, x: usize, k: usize) -> bool {
-        x == k || self.trechos_dos_lacos.get(&x).is_some_and(|(_, ls)| ls.contains(&k))
+        x == k
+            || self
+                .trechos_dos_lacos
+                .get(&x)
+                .is_some_and(|(_, ls)| ls.contains(&k))
     }
 
     fn trecho_no_laco(&self, s: Span, k: usize) -> bool {
-        self.trechos_dos_lacos.get(&k).is_some_and(|(t, _)| dentro(s, *t))
+        self.trechos_dos_lacos
+            .get(&k)
+            .is_some_and(|(t, _)| dentro(s, *t))
     }
 
     /// O laço em que a variável recomeçou, para o que está nestes laços.
@@ -2952,6 +2969,11 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
     r.dobras = an.dobras();
     r.aneis = an.aneis();
     r.leem = std::mem::take(&mut an.leem);
+    for ((_, trecho), nomes) in &an.locais {
+        for n in trecho.iter().flat_map(|_| nomes) {
+            r.de_dentro.entry(n.clone()).or_default().extend(*trecho);
+        }
+    }
     for x in an.indices.iter().filter(|x| x.eixo == 1) {
         if !r.com_coluna.contains(&x.base) {
             r.com_coluna.push(x.base.clone());

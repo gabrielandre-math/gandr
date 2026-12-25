@@ -299,9 +299,7 @@ impl Usos {
         let it = p.quem.upgrade()?;
         let it = it.borrow();
         match &*it {
-            Iterador::Vetor(v, i) if *i > 0 => {
-                Some((endereco(&Valor::Vetor(v.clone()))?, *i - 1))
-            }
+            Iterador::Vetor(v, i) if *i > 0 => Some((endereco(&Valor::Vetor(v.clone()))?, *i - 1)),
             _ => None,
         }
     }

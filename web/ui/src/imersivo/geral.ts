@@ -610,7 +610,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const [e, r, t, b] = espacoDe(a);
       return [{ x: a.x + (r - e) / 2, y: a.y + (b - t) / 2, w: e + r, h: t + b, nome: k.startsWith('indice:') }];
     });
-    const feitos: [number, number][][] = [];
+    // as ligações entre os cartões já estão desenhadas: esta não passa por cima delas quando há outro caminho
+    const feitos: [number, number][][] = [...m].flatMap(([k, a]) => (a.forma === 'aresta' && a.pontos && k.startsWith('liga:') && !k.startsWith('liga:peca:') && !k.startsWith('liga:casa:') ? [a.pontos] : []));
     const setas = pares.map(({ chave, a, b }) => {
       // a casa com o que está escrito embaixo dela, ou do lado
       const embaixo = escritos.filter((x) => Math.abs(x.x - a.x) < a.w / 2 + 4 && x.y > a.y && x.y - a.y < a.h / 2 + 100);
@@ -622,8 +623,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const desce = b.y - b.h / 2 >= casa.y + casa.h / 2 + 12;
       const reta = desce ? daCasa(casa, { ...b, no: true }, a.x) : curva(casa, { ...b, no: true }, 0);
       const duras = nela.filter((c) => !('nome' in c));
-      const ruim = atras(reta.slice(1, -1), nela, 4) > 6 || feitos.some((f) => cruzam(reta, f));
-      const pontos = ruim ? pelosVaos(casa, b, nela, feitos) : reta;
+      const tapada = atras(reta.slice(1, -1), nela, 4) > 6;
+      const cruzes = (ps: [number, number][]) => feitos.filter((f) => cruzam(ps, f)).length;
+      const quantas = cruzes(reta);
+      let pontos = tapada || quantas ? pelosVaos(casa, b, nela, feitos, undefined, pares.length < 9 ? [18, 28, 40] : undefined) : reta;
+      if (!tapada && quantas && cruzes(pontos) >= quantas) pontos = reta;
       feitos.push(pontos);
       return { chave, a, b, pontos, presa: atras(pontos.slice(1, -1), duras, 0) > 8 };
     });

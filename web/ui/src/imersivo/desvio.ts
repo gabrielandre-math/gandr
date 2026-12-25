@@ -227,20 +227,22 @@ export function cantosMacios(ps: Ponto[]): Ponto[] {
  * lado, anda por um corredor e entra pelo lado livre do outro. `sai` é o ponto
  * de onde a seta parte, quando ela é de uma casa que está dentro do cartão.
  */
-export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = [], sai?: number): Ponto[] {
+export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = [], sai?: number, faixas = [18, 28]): Ponto[] {
   const F = 5;
   // o último trecho cabe a ponta
   const ENTRA = [24, 36, 13];
   const [ae, ad, ac, ab] = [a.x - a.w / 2, a.x + a.w / 2, a.y - a.h / 2, a.y + a.h / 2];
   const [be, bd, bc, bb] = [b.x - b.w / 2, b.x + b.w / 2, b.y - b.h / 2, b.y + b.h / 2];
   const todos = [a, b, ...outros];
-  const colunas = [...new Set(todos.flatMap((o) => [18, 28].flatMap((f) => [o.x - o.w / 2 - f, o.x + o.w / 2 + f])).map(Math.round))];
+  const colunas = [...new Set(todos.flatMap((o) => faixas.flatMap((f) => [o.x - o.w / 2 - f, o.x + o.w / 2 + f])).map(Math.round))];
   const fileiras = [...new Set(todos.flatMap((o) => [18, 28].flatMap((f) => [o.y - o.h / 2 - f, o.y + o.h / 2 + f])).map(Math.round))];
   const x0 = sai ?? a.x;
   const xb = Math.max(be + Math.min(20, b.w / 3), Math.min(bd - Math.min(20, b.w / 3), x0));
   const candidatos: Ponto[][] = [];
   const porCima: [Ponto, number][] = [[[x0, ab + F], 1], [[x0, ac - F], -1]];
-  const chegaEm: [Ponto, number][] = [[[b.x, bc - F], -1], [[xb, bc - F], -1], [[b.x, bb + F], 1]];
+  // a um quarto da largura, quando do meio dele já sai ou chega outra
+  const quarto = Math.max(be + 14, b.x - b.w * 0.27);
+  const chegaEm: [Ponto, number][] = [[[b.x, bc - F], -1], [[xb, bc - F], -1], [[b.x, bb + F], 1], [[quarto, bb + F], 1]];
   const ladosDeA: [Ponto, number][] = sai === undefined ? [[[ad + F, a.y], 1], [[ae - F, a.y], -1]] : [];
   const ladosDeB: [Ponto, number][] = [[[bd + F, b.y], 1], [[be - F, b.y], -1]];
   for (const [p, s] of porCima)
@@ -268,7 +270,7 @@ export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = 
   for (const { ps, base } of pesados) {
     if (melhor && base >= melhor.nota) break;
     const limpo = ps.filter((p, i) => !i || Math.hypot(p[0] - ps[i - 1][0], p[1] - ps[i - 1][1]) > 0.5);
-    let nota = base + atras(limpo, outros, 4) * 40 + atras(limpo.slice(1, -1), [a, b], 0) * 40;
+    let nota = base + atras(limpo, outros, 4) * 40 + (atras(limpo.slice(1, -1), [b], 0) + atras(limpo.slice(1, -1), [a], 6)) * 40;
     if (melhor && nota >= melhor.nota) continue;
     // rente a um cartão ele parece sair dele, e junto de outro caminho os dois se leem como um só
     const [junto, corta] = comOutros(limpo, tracos);
