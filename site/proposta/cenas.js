@@ -35,7 +35,18 @@ if (!calmo) document.head.insertAdjacentHTML('beforeend', `<style>${LOGO.css.rep
 heroi.classList.add('tocando');
 const fim = $('#logo-fim');
 fim.innerHTML = logoParada;
-new IntersectionObserver((es) => es.forEach((e) => fim.classList.toggle('tocando', e.isIntersecting)), { threshold: 0.35 }).observe(fim);
+// depois de se montar, a logo grande acorda: o ponto vira o Broto. Na do começo ele volta a ser o ponto quando a rolagem anda
+const vivaHeroi = window.LogoViva?.(heroi, { cor: '#34c27f' }), vivaFim = window.LogoViva?.(fim, { cor: '#34c27f' });
+let horaHeroi = 0, horaFim = 0;
+const acordarHeroi = (espera) => { clearTimeout(horaHeroi); horaHeroi = setTimeout(() => { if (scrollY > 4) return; if (+getComputedStyle($('.bola', heroi)).opacity < 0.5) return acordarHeroi(250); heroi.classList.remove('tocando'); vivaHeroi?.acordar(); }, espera); };
+if (document.readyState === 'complete') acordarHeroi(2300); else addEventListener('load', () => acordarHeroi(2300));
+addEventListener('scroll', () => { if (scrollY > 4) { clearTimeout(horaHeroi); horaHeroi = 0; } else if (!horaHeroi) acordarHeroi(500); }, { passive: true });
+addEventListener('pointermove', (e) => { vivaHeroi?.olharPara(e.clientX, e.clientY); vivaFim?.olharPara(e.clientX, e.clientY); }, { passive: true });
+new IntersectionObserver((es) => es.forEach((e) => {
+  fim.classList.toggle('tocando', e.isIntersecting);
+  clearTimeout(horaFim);
+  if (e.isIntersecting) horaFim = setTimeout(() => { fim.classList.remove('tocando'); vivaFim?.acordar(); }, calmo ? 0 : 1900); else vivaFim?.apagar();
+}), { threshold: 0.35 }).observe(fim);
 
 /* ----------------------------------------------------- imagens sob demanda */
 const grande = innerWidth * Math.min(devicePixelRatio, 2) > 1000 ? 2048 : 1100;
@@ -572,7 +583,9 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     if (estreita() && !porLinha[linhaViva][1]) return { x: 11, y: $('.trecho').getBoundingClientRect().top + 10, d: t > 3.8 ? d : 0, cor: VERDE };
     return { x: r.left - (estreita() ? 11 : r.height * 0.75), y: r.top + r.height / 2, d: Math.min(d, r.height * 0.55), cor: VERDE };
   };
-  alvos.tomada.origem = () => { const r = $('circle', bola).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width }; };
+  let doBroto = null;
+  gsap.ticker.add(() => { if (tl.time() > 0.05 && vivaHeroi?.acordado) { doBroto = vivaHeroi.lugar; vivaHeroi.apagar(); } });
+  alvos.tomada.origem = () => { if (doBroto) { const o = doBroto; doBroto = null; return o; } const r = $('circle', bola).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width }; };
   // no quarto a imagem balança um pouco e acompanha o rato, então é pintada a cada quadro
   gsap.ticker.add(() => { if (((casa ? casa.u : est.cam) < 1 || est.sobe > 0) && !quadra.classList.contains('longe')) camera(); });
   sec.emCasa = (u, p, pagina) => {
@@ -887,7 +900,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const claro = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   function escolher(a) {
     escolhido = a;
-    const cor = motorPronto ? a.f.cor : '#17a566';
+    const cor = motorPronto ? a.f.cor : VERDE_ESCURO;
     quadra.style.setProperty('--mc', cor);
     quadra.style.setProperty('--mt', claro(cor) > 0.19 ? '#161614' : '#ffffff');
     ideias.innerHTML = a.nomes.map((n) => `<button type="button">${n}</button>`).join('');
@@ -1206,7 +1219,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const t = tl.time();
     if (t >= BATE || !W) return null;
     const v = pela(camera(t), TURMA[0].origem), u = calmo ? 0 : Math.max(0, (t - BATE + 0.3) / 0.3), cima = H * (estreita() ? 0.3 : 0.25);
-    return { x: v.x + v.e * 0.2, y: entre(cima, v.y - v.e * 0.7, u * u), d: estreita() ? 16 : 24, cor: '#17a566' };
+    return { x: v.x + v.e * 0.2, y: entre(cima, v.y - v.e * 0.7, u * u), d: estreita() ? 16 : 24, cor: VERDE_ESCURO };
   };
   sec.pontoDaCena = () => (motorPronto ? { x: escolhido.s.x, y: escolhido.s.y, d: 14 } : null);
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { ratoEm = performance.now(); rx = e.clientX; ry = e.clientY; } }, { passive: true });
@@ -1625,9 +1638,9 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
 /* =============================================================== para quem */
 if (!calmo) $$('.quem h2, .quem li, .baixar h2, .sistemas label').forEach((el) => gsap.from(el, { y: 34, opacity: 0, duration: 0.7, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }));
 
-/* no fim da página, os dez sobem na beira e se despedem; quem troca de sistema ou copia o comando ganha um pulo */
+/* no fim da página, os outros nove sobem na beira, em cima da logo em que o Broto acorda, e se despedem; quem troca de sistema ou copia o comando ganha um pulo */
 {
-  const sec = $('#baixar'), ALTO = { pilha: 1, astro: 0.98, balao: 1, zero: 1.16, broto: 1.12, gomo: 0.72, seta: 0.96, degrau: 0.86, mais: 0.84, pasta: 0.8 };
+  const sec = $('#baixar'), ALTO = { pilha: 1, astro: 0.98, balao: 1, zero: 1.16, gomo: 0.72, seta: 0.96, degrau: 0.86, mais: 0.84, pasta: 0.8 };
   const turma = Object.keys(ALTO).map((quem, i) => ({ i, h: ALTO[quem], eu: COMPANHIA.ator(sec, quem, { seguir: true }) }));
   let chegou = 0;
   const pular = (gesto, passo) => { if (chegou) turma.forEach((a) => setTimeout(() => a.eu.m?.gesto(gesto), Math.abs(a.i - 4) * passo)); };
@@ -1641,7 +1654,7 @@ if (!calmo) $$('.quem h2, .quem li, .baixar h2, .sistemas label').forEach((el) =
     if (!perto && !turma[0].eu.dentro) return;
     const W = sec.clientWidth, lado = parseFloat(getComputedStyle(sec).paddingLeft), util = W - lado * (estreita() ? 0.9 : 2), alto = Math.min(estreita() ? 46 : 112, util / 11.5);
     for (const a of turma) {
-      const x = (W - util) / 2 + (util * (a.i + 0.5)) / 10, h = alto * a.h, foi = chegou && agora - chegou > Math.abs(a.i - 4.5) * 80;
+      const x = (W - util) / 2 + (util * (a.i + 0.5)) / 9, h = alto * a.h, foi = chegou && agora - chegou > Math.abs(a.i - 4) * 80;
       a.eu.andar(foi ? { x, chao: sec.clientHeight + 1, h } : null, agora, { x, y: sec.clientHeight + alto, h });
       if (foi) a.eu.papel(chegou, 'parado', 'cumprimenta');
     }
