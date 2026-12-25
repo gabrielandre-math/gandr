@@ -12,6 +12,7 @@ import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade }
 import { comoSeDiz, contaDaLinha, contasDe, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, type Feita, type Linha } from './contas';
 import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
 import { compara as comparaDois } from './prontas';
+import { comNomesDeQuemVoltou } from './nomes';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
@@ -1515,7 +1516,7 @@ function deVoltaA(a: Passo, fundo: number, quem: Passo | undefined): Passo {
   const desenhos = a.desenhos.map((d) => {
     const dele = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     if (!dele) return d.espera ? d : { ...d, espera: true, apontados: [], trecho: undefined, trechoColunas: undefined };
-    return { ...d, nomes: dele.nomes, espera: dele.espera, apontados: agora(dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
+    return { ...comNomesDeQuemVoltou(d, dele, p), nomes: dele.nomes, espera: dele.espera, apontados: agora(dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
   });
   return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: agora(x.apontados)! })), reta: quem.reta, molde: quem };
 }

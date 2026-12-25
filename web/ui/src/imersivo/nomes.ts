@@ -1,0 +1,65 @@
+// Os nomes das variáveis em cima dos nós de um desenho do núcleo: qual é o da
+// chamada de agora, e para onde cada um volta quando uma chamada acaba.
+import { ehRef, variavel, type Desenho, type Passo, type Peca } from './rastro';
+
+/** De cada nome que aponta para um nó: o nome, o nó e a chave do texto dele. O segundo `p` da cena é `nome:p~1`. */
+export function nomesDosNos(d: Pick<Desenho, 'apontam'>): { nome: string; no: string; texto: string; linha: string }[] {
+  const vezes = new Map<string, number>();
+  return (d.apontam ?? []).map(([nome, no]) => {
+    const n = vezes.get(nome) ?? 0;
+    vezes.set(nome, n + 1);
+    const mais = n ? `~${n}` : '';
+    return { nome, no, texto: `nome:${nome}${mais}`, linha: `nome:${nome}.l${mais}` };
+  });
+}
+
+/** Com dois nomes iguais à vista, os que são de outra chamada: só o da chamada de agora fica forte. */
+export function nomesDeFora(d: Desenho, p: Passo): string[] {
+  const ns = nomesDosNos(d);
+  const iguais = ns.filter((x) => ns.some((o) => o !== x && o.nome === x.nome && o.no !== x.no));
+  if (!iguais.length) return [];
+  return iguais.flatMap((x) => {
+    const v = variavel(p, x.nome);
+    return ehRef(v) && x.no !== `o${v.ref}` && iguais.some((o) => o.nome === x.nome && o.no === `o${v.ref}`) ? [x.texto, x.linha] : [];
+  });
+}
+
+const meio = (q: Peca): [number, number] => (q.tipo === 'circulo' ? [q.cx!, q.cy!] : [q.x! + (q.largura ?? 0) / 2, q.y! + (q.altura ?? 0) / 2]);
+const levar = (q: Peca, dx: number, dy: number): Peca => ({ ...q, ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([x, y]): [number, number] => [x + dx, y + dy]) });
+
+/**
+ * O desenho `d`, da chamada que acabou, com os nomes de quem voltou a rodar:
+ * cada um no nó em que a variável dele está agora. `dele` é o desenho da última
+ * vez em que quem voltou estava falando.
+ */
+export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desenho {
+  if (!d.cena || !dele.cena || d.cena === dele.cena || (!d.apontam && !dele.apontam)) return d;
+  const nos = new Map(d.cena.pecas.filter((q) => q.chave && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
+  const antigos = new Map(dele.cena.pecas.filter((q) => q.chave).map((q) => [q.chave!, q]));
+  const vao = nomesDosNos(dele).flatMap((x) => {
+    const v = variavel(p, x.nome);
+    const no = /^o\d+$/.test(x.no) && ehRef(v) && !nomesDosNos(dele).some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
+    return nos.has(no) ? [{ ...x, no, era: x.no }] : [];
+  });
+  const assim = (xs: { nome: string; no: string }[]) => xs.map((x) => `${x.nome}>${x.no}`).sort().join();
+  if (assim(vao) === assim(nomesDosNos(d))) return d;
+  const deNomes = new Set(nomesDosNos(d).flatMap((x) => [x.texto, x.linha]));
+  const pecas = d.cena.pecas.filter((q) => !deNomes.has(q.chave ?? ''));
+  /** Quantos nomes cada nó já tem, para o próximo ficar em cima. */
+  const postos = new Map<string, number>();
+  for (const x of vao) {
+    const [texto, antes, agora] = [antigos.get(x.texto), antigos.get(x.era), nos.get(x.no)!];
+    if (!texto || !antes) continue;
+    const [[x0, y0], [x1, y1]] = [meio(antes), meio(agora)];
+    const n = postos.get(x.no) ?? 0;
+    postos.set(x.no, n + 1);
+    const novo = levar(texto, x1 - x0, y1 - y0);
+    // outro nome já está ali
+    const ja = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < 40 && Math.abs(q.y! - novo.y!) < 13);
+    const paraCima = novo.y! < y1;
+    pecas.push(ja.length ? { ...novo, y: paraCima ? Math.min(...ja.map((q) => q.y!)) - 14 : Math.max(...ja.map((q) => q.y!)) + 14 } : novo);
+    const linha = antigos.get(x.linha);
+    if (linha && !n) pecas.push(levar(linha, x1 - x0, y1 - y0));
+  }
+  return { ...d, apontam: vao.map((x): [string, string] => [x.nome, x.no]), cena: { ...d.cena, pecas } };
+}
