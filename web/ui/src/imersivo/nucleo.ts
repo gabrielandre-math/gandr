@@ -283,6 +283,41 @@ function comBaldeNaMao(c: CenaDoNucleo, d: Desenho, p: Passo): CenaDoNucleo {
   return mais.length ? { ...c, pecas: [...c.pecas, ...mais] } : c;
 }
 
+const ehNota = (q: Peca) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '');
+const enxutas = new WeakMap<object, { cena: CenaDoNucleo; legenda: string } | null>();
+/**
+ * `distancia 4` embaixo de cada vértice: quando o nome, repetido em todos, taparia outra nota, um
+ * vértice ou o peso de uma aresta, cada um fica só com o valor, e o nome é dito uma vez, embaixo do título.
+ * A conta usa um valor de três letras, para o desenho não trocar de jeito no meio do programa.
+ */
+function comLegenda(c: CenaDoNucleo): { cena: CenaDoNucleo; legenda: string } | null {
+  const ja = enxutas.get(c);
+  if (ja !== undefined) return ja;
+  const conta = () => {
+    const notas = c.pecas.filter(ehNota);
+    const nomes = new Set(notas.map((q) => /^([\p{L}\d_]+…?) \S+$/u.exec(q.texto ?? '')?.[1]));
+    const [nome] = nomes;
+    if (nomes.size !== 1 || !nome || !notas.length) return null;
+    // aqui a letra da nota tem 24, e a medida do núcleo é a da tela dividida por CRESCE
+    const meia = larguraDe(nome.length + 4, 24) / CRESCE / 2;
+    const larga = meia * 2 > 34 * 2.6;
+    // conta como se todos já tivessem a nota: ela chega aos poucos
+    const donos = c.pecas.filter((q) => q.tipo === 'circulo' && q.chave);
+    const batem = donos.map((q) => ({ x: q.cx!, y: q.cy! + q.r! + 13, dono: q })).some((q) =>
+      [...c.pecas.filter((o) => !ehNota(o)), ...donos.map((o): Peca => ({ tipo: 'texto', chave: '.r0', x: o.cx!, y: o.cy! + o.r! + 13 }))].some((o) => {
+        const peso = o.papel === 'etiqueta';
+        if (o === q.dono || (ehNota(o) && o.x === q.x && o.y === q.y) || /^nome:/.test(o.chave ?? '') || !(peso || o.tipo === 'texto' || o.tipo === 'circulo')) return false;
+        const [ox, oy, om, oa] = peso ? [o.x! + o.largura! / 2, o.y! + o.altura! / 2 + 4, o.largura! / 2, o.altura! / 2 + 5] : o.tipo === 'circulo' ? [o.cx!, o.cy!, o.r!, o.r! + 6] : [o.x!, o.y!, ehNota(o) ? meia : ((o.texto ?? '').length * 7.4) / 2, 11];
+        return Math.abs(oy - q.y! + (o.tipo === 'circulo' ? 5 : 0)) < oa && Math.abs(ox - q.x!) < om + meia + 2;
+      }),
+    );
+    return larga || batem ? { cena: { ...c, pecas: c.pecas.map((q) => (ehNota(q) ? { ...q, texto: q.texto!.slice(nome.length + 1) } : q)) }, legenda: `embaixo: ${nome}` } : null;
+  };
+  const r = conta();
+  enxutas.set(c, r);
+  return r;
+}
+
 /** O heap vazio avisa duas vezes, na árvore e no vetor em que ela mora: basta uma. */
 function umAvisoSo(d: Desenho): Desenho {
   const ps = d.cena!.pecas;
@@ -372,9 +407,12 @@ export const letraDaCena = (c: CenaDoNucleo) => {
   return ls.length ? Math.max(0.7, Math.min(1, ls.reduce((a, b) => a + b, 0) / ls.length / 30)) : 1;
 };
 
-export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, passo: Passo, g?: NoGrafo, inteiros?: Map<string, string> | null, chamada?: number, saiu?: Set<string>): Bloco {
+export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, passo: Passo, g?: NoGrafo, inteiros?: Map<string, string> | null, chamada?: number, saiu?: Set<string>): Bloco {
   const K = CRESCE;
-  const legenda = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
+  const jaDita = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
+  const enxuta = d.forma === 'grafo' && jaDita === undefined ? comLegenda(inteira) : null;
+  const c = enxuta?.cena ?? inteira;
+  const legenda = jaDita ?? enxuta?.legenda;
   // a legenda dos nós tem uma linha só dela, embaixo do nome
   const alto = legenda !== undefined ? 60 : 34;
   const [w, h] = [lw * K, lh * K];
@@ -400,9 +438,7 @@ export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh
       const nome = m.get(`bloco:${d.id}`);
       if (legenda && nome && lados.length) nota(m, `legenda:${d.id}`, legenda, nome.x, nome.y + 27, nome.anc);
       // o caminho que a linha fez pela estrutura
-      // a árvore de um vetor é o mesmo dado: a casa que a linha leu acende também nela
-      const doVetor = d.id >= 1e9 && d.forma === 'árvore';
-      const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(doVetor && p.uso === 'lida' ? { uso: 1 } : {}), ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
+      const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
       // que variáveis estão neste vértice
       const nomesEm = (p: Peca, cx: number, cy: number, rx: number, ry: number) =>
         g?.agora.filter((a) => a.em === p.chave && a.nome !== '_').forEach((a) => {

@@ -501,15 +501,19 @@ fn caixa_json(c: &Caixa) -> Json {
 
 /// Vetores deste tamanho para cima vão pela diferença de um passo ao outro.
 const VETOR_GRANDE: usize = 64;
+/// O mesmo, para a cena: numa tabela de 30 por 30 cada linha é um vetor
+/// pequeno, e mandar todas de novo a cada passo custava mais do que rodar o
+/// programa.
+const VETOR_DA_CENA: usize = 4;
 
 /// Um vetor grande que pouco mudou desde o passo anterior:
 /// `{"tipo": "vetor", "tamanho": n, "muda": [[posição, valor]...]}`. Sem isso,
 /// um vetor de 50 mil posições iria inteiro em cada passo.
-fn diferenca_json(antes: &Rc<Caixa>, agora: &Rc<Caixa>) -> Option<Json> {
+fn diferenca_json(antes: &Rc<Caixa>, agora: &Rc<Caixa>, minimo: usize) -> Option<Json> {
     let (Caixa::Vetor(a), Caixa::Vetor(b)) = (&**antes, &**agora) else {
         return None;
     };
-    if b.len() < VETOR_GRANDE || a.len() < VETOR_GRANDE {
+    if b.len() < minimo || a.len() < minimo {
         return None;
     }
     let mut muda = Vec::new();
@@ -566,6 +570,7 @@ fn retrato_json(
     r: &Retrato,
     antes: Option<&Retrato>,
     pular: usize,
+    minimo: usize,
 ) -> (Json, Json, Json) {
     let quadros = quadros_json(p, r, pular);
     let globais = variaveis_json(&r.globais);
@@ -576,7 +581,7 @@ fn retrato_json(
             Some(&a.montao[i].1)
         });
         let caixa = velha
-            .and_then(|v| diferenca_json(v, c))
+            .and_then(|v| diferenca_json(v, c, minimo))
             .unwrap_or_else(|| caixa_json(c));
         montao.inserir(&id.to_string(), caixa);
     }
@@ -594,11 +599,13 @@ pub fn passo_json(
     r: &Retrato,
     antes: Option<&Retrato>,
 ) -> Json {
-    passo_json_sem(p, trecho, saida, explicacao, r, antes, 0)
+    let memoria = retrato_json(p, r, antes, 0, VETOR_GRANDE);
+    com_memoria(p, trecho, saida, explicacao, memoria)
 }
 
-/// Como [`passo_json`], sem os `pular` primeiros quadros da pilha. Numa
-/// recursão de milhares de chamadas, quase todos são os do passo de antes, e
+/// Como [`passo_json`], para a cena: sem os `pular` primeiros quadros da
+/// pilha, e com a diferença também nos vetores pequenos. Numa recursão de
+/// milhares de chamadas, quase todos os quadros são os do passo de antes, e
 /// quem lê já os tem.
 pub fn passo_json_sem(
     p: &Projeto,
@@ -609,8 +616,18 @@ pub fn passo_json_sem(
     antes: Option<&Retrato>,
     pular: usize,
 ) -> Json {
+    let memoria = retrato_json(p, r, antes, pular, VETOR_DA_CENA);
+    com_memoria(p, trecho, saida, explicacao, memoria)
+}
+
+fn com_memoria(
+    p: &Projeto,
+    trecho: Span,
+    saida: &str,
+    explicacao: String,
+    (quadros, globais, montao): (Json, Json, Json),
+) -> Json {
     let (m, linha, coluna) = localizar(p, trecho);
-    let (quadros, globais, montao) = retrato_json(p, r, antes, pular);
     let mut j = Json::objeto()
         .com("linha", linha)
         .com("coluna", coluna)

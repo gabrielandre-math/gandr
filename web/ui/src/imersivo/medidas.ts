@@ -19,6 +19,7 @@ export const LARGA = 210;
 
 /** Num vetor com objetos de classes diferentes e sem nome, a classe diz mais do que os números. Quem está desenhado ao lado já se reconhece pelo valor. */
 export const pelaClasse = (xs: Valor[], p: Passo) => {
+  if (!ehRef(xs[0]) && !xs.slice(0, 60).some(ehRef)) return false;
   const os = xs.slice(0, 60).flatMap((x) => (ehRef(x) && p.montao[String(x.ref)]?.campos ? [x.ref] : []));
   if (new Set(os.map((id) => p.montao[String(id)].classe)).size < 2) return false;
   const aoLado = new Set(p.desenhos.flatMap((d) => (d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : [])).filter((q) => q.texto).map((q) => q.chave));
@@ -484,7 +485,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
 }
 
 /** De cada vetor de textos: se ele continua podendo ser um quadro, com uma linha embaixo da outra, e os tamanhos que as linhas já tiveram. */
-type Quadro = { serve: boolean; tamanhos: Set<number>; quase: boolean; sinais: boolean };
+type Quadro = { serve: boolean; tamanhos: Set<number>; quase: boolean; sinais: boolean; itens?: number; cresce?: boolean; palavras?: boolean };
 /**
  * Textos todos do mesmo tamanho são as linhas de um quadro: um desenho feito de
  * poucos sinais (`#..#`), ou a grade de uma cifra. Um quadro em que o programa
@@ -501,14 +502,19 @@ function verQuadro(q: Quadro, xs: Valor[]) {
   else if (ts.length > 2 || q.tamanhos.size) q.tamanhos.add(a);
   // palavras têm letras variadas; um desenho repete meia dúzia de sinais
   const sinais = new Set(ts.join(''));
+  // uma lista que vai ganhando palavras de letras até ficar bem mais alta do que larga é uma lista de palavras, e não uma grade
+  if (q.itens !== undefined && q.itens !== xs.length) q.cresce = true;
+  q.itens = xs.length;
+  q.palavras = (q.palavras ?? true) && [...sinais].every((c) => /\p{L}/u.test(c));
   q.sinais &&= sinais.size <= 8 && [...sinais].some((c) => !/[\p{L}\d]/u.test(c));
 }
-const ehQuadro = (q: Quadro, itens: number) => q.serve && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
+const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
+  const ultimos = new Map<string, Valor[]>();
   const quadros = new Map<number, Quadro>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
@@ -562,7 +568,16 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
           quadros.set(d.id, q);
           if (q.serve) verQuadro(q, o.itens);
         }
-        for (const x of xs.slice(0, 300)) maior(t.letras, d.id, escrita(x).length);
+        // num vetor que muda uma casa por passo, só a casa nova ainda não foi medida
+        let maisComprido = 0;
+        const antes = ultimos.get(`${d.id}/${id}`);
+        ultimos.set(`${d.id}/${id}`, xs);
+        for (let i = 0; i < xs.length && i < 300; i++) {
+          const x = xs[i];
+          if (antes && antes[i] === x && x.texto !== undefined) continue;
+          maisComprido = Math.max(maisComprido, escrita(x).length);
+        }
+        maior(t.letras, d.id, maisComprido);
         for (const e of (o.entradas || []).slice(0, 300)) maior(t.chaves, d.id, resumo(e[0], p.montao).length);
       }
     }

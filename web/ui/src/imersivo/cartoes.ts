@@ -1,7 +1,7 @@
 // Os objetos que ninguém desenha: cartões com os campos, ligados por setas.
 import { cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
-import { aoLongo, pelosVaos } from './desvio';
+import { aoLongo, cantosMacios, cruzam, pelosVaos } from './desvio';
 import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
 import { ehConstrutor } from './prontas';
 import { emTexto, ehOpcao, nomeDeObjeto } from './nome';
@@ -85,6 +85,8 @@ export interface Elenco {
   raros: Set<number>;
 }
 export const LIMITE = 40;
+/** Mais setas do que isto numa cena só se cruzam sem dizer de quem é cada uma. */
+const MUITAS_SETAS = 6;
 /** O construtor deste objeto ainda está rodando? */
 const emObra = (p: Passo, id: number) => p.quadros.some((q) => ehConstrutor(q.funcao) && q.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === id));
 /** Os objetos que aparecem como linhas de uma tabela em cada passo. */
@@ -562,6 +564,12 @@ export function curva(a: Lugar, b: Lugar, curvar: number): [number, number][] {
   return p;
 }
 
+/** O cartão que aponta para si mesmo: a seta sai de um lado, dá a volta por fora e entra por baixo. */
+function alca(a: Lugar): [number, number][] {
+  const [dx, dy] = [a.x + a.w / 2, a.y + a.h / 2];
+  const [fora, entra, sai] = [dx + 16, a.x + a.w * 0.24, dy - Math.min(26, a.h * 0.3)];
+  return cantosMacios([[dx + 5, sai], [fora, sai], [fora, dy + 36], [entra, dy + 36], [entra, dy + 9]]);
+}
 /** Da casa que guarda o objeto, em `x`, até ele, numa reta que sai por baixo ou por cima do cartão. */
 export function daCasa(a: Lugar, b: Lugar, x: number): [number, number][] {
   const s = Math.sign(b.y - a.y);
@@ -585,6 +593,8 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
       const nomes = new Map<number, string[]>();
       for (const v of variaveisDe(p)) if (ehRef(v.valor) && vivos.has(v.valor.ref)) nomes.set(v.valor.ref, [...(nomes.get(v.valor.ref) || []), v.nome]);
       const andou = new Set(p.objetos?.passadas || []);
+      const tocados = new Set([...(p.objetos?.lidas ?? []), ...(p.objetos?.escritas ?? [])]);
+      const quantas = [...vivos].reduce((n, id) => n + ligacoes(p, id, vivos).length + (o.guardados.get(id) ?? []).reduce((k, g) => k + itensDe(p.montao[String(colecaoDe(g, p))]).filter((v) => ehRef(v) && vivos.has(v.ref)).length, 0), 0);
       /** Onde está, no cartão do dono, a casa que guarda cada objeto. */
       const casaDe = new Map<string, number>();
       const feitas: { de: number; pontos: [number, number][] }[] = [];
@@ -625,13 +635,14 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
         else
           quemAponta.forEach((n) => {
             const [topo, lado] = [cy - l.h / 2 - 24, l.w / 2 + 16];
-            const lugares: Ator['lugares'] = [[cx, topo, 'c'], [cx, topo - 30, 'c'], ...(o.emFilas ? [[cx - lado, cy, 'd']] as NonNullable<Ator['lugares']> : []), [cx + lado, cy, 'e'], [cx - lado, cy, 'd'], [cx, cy + l.h / 2 + 30, 'c'], [cx + lado, cy + 29, 'e'], [cx - lado, cy + 29, 'd'], [cx, topo - 58, 'c']];
+            const lugares: Ator['lugares'] = [[cx, topo, 'c'], [cx, topo - 30, 'c'], ...(o.emFilas ? [] : [[cx, topo - 58, 'c']] as NonNullable<Ator['lugares']>), ...(o.emFilas ? [[cx - lado, cy, 'd']] as NonNullable<Ator['lugares']> : []), [cx + lado, cy, 'e'], [cx - lado, cy, 'd'], [cx, cy + l.h / 2 + 30, 'c'], [cx + lado, cy + 29, 'e'], [cx - lado, cy + 29, 'd'], [cx, topo - 58, 'c']];
             m.set(`nome:${n}`, novo({ forma: 'texto', x: cx, y: topo, texto: n, tam: 25, peso: 700, camada: 5, tapa: 1, lugares }));
           });
         const la = { ...l, x: cx, y: cy };
         // os objetos da coleção que está neste cartão também são ligações dele
         const daColecao = (o.guardados.get(id) ?? []).flatMap((g) => [...new Set(itensDe(p.montao[String(colecaoDe(g, p))]).flatMap((v) => (ehRef(v) && vivos.has(v.ref) && v.ref !== id ? [v.ref] : [])))].map((ref): [string, { ref: number }] => [`${g.campo}:${ref}`, { ref }]));
         for (const [campo, v] of [...ligacoes(p, id, vivos), ...daColecao]) {
+          const daCasaDele = campo.includes(':');
           const b = o.onde.get(v.ref)!;
           const lb = { ...b, x: x + b.x, y: y0 + b.y };
           const volta = ligacoes(p, v.ref, vivos).some(([, z]) => z.ref === id);
@@ -639,19 +650,31 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           // pelo lado livre: a primeira curva que não passa por dentro de outra caixa
           const daLista = o.emFilas && p.montao[String(id)]?.classe === p.montao[String(v.ref)]?.classe && Math.abs(l.y - b.y) > 10;
           const outras = [...vivos].filter((x) => x !== id && x !== v.ref).map((x) => ({ ...o.onde.get(x)!, x: x0 + o.onde.get(x)!.x, y: y0 + o.onde.get(x)!.y }));
+          // em pé, os nomes ficam do lado esquerdo dos cartões: uma seta que passasse ali riscaria todos
+          if (o.emPe) for (const [x, ns] of nomes) {
+            const n = o.onde.get(x)!;
+            const w = larguraDe(Math.max(...ns.map((t) => t.length)), 25);
+            // com o vetor deles do lado esquerdo, o vão é das setas que vêm dele
+            const vao = o.doVetor.size ? 90 : 8;
+            outras.push({ ...n, x: x0 + n.x - n.w / 2 - 14 - (w + vao) / 2 + 4, y: y0 + n.y, w: w + vao, h: ns.length * 29, no: true });
+          }
           const casa = casaDe.get(`${id}.${campo}`);
           const deOutros = feitas.flatMap((f) => (f.de === id ? [] : [f.pontos]));
           const livre = (ps: [number, number][]) => !atravessa(ps, outras);
-          let pontos: [number, number][] | null = v.ref === id ? curva(la, { ...la, x: la.x + 1 }, 60) : null;
+          let pontos: [number, number][] | null = v.ref === id ? alca(la) : null;
           // de uma linha da lista para a outra, pelo vão entre elas
           if (!pontos && daLista) pontos = peloVao(la, lb);
           if (!pontos && casa !== undefined && Math.abs(la.y - lb.y) > (la.h + lb.h) / 2 + 16) pontos = daCasa(la, lb, casa);
           if (!pontos || !livre(pontos)) {
             const mais = longe ? 74 : volta ? 15 : 0;
             pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa);
+            // sem corredor livre rente aos cartões, um mais para fora
+            if (o.emPe && (!livre(pontos) || deOutros.some((f) => cruzam(pontos!, f)))) pontos = pelosVaos(la, lb, outras, deOutros, casa, [18, 28, 38]);
           }
           feitas.push({ de: id, pontos });
-          m.set(`liga:${id}:${campo}`, novo({ forma: 'aresta', pontos, x: cx, y: cy, w: 3.4, seta: 1, apagado: andou.has(id) && andou.has(v.ref) ? 0 : 0.28, verde: andou.has(id) && andou.has(v.ref) ? 1 : 0, camada: -1 }));
+          // muitas setas ao mesmo tempo não se seguem com os olhos: as de quem a linha não usa ficam ao fundo
+          const emUso = (andou.has(id) && andou.has(v.ref)) || tocados.has(v.ref) || nomes.has(v.ref);
+          m.set(`liga:${id}:${campo}`, novo({ forma: 'aresta', pontos, x: cx, y: cy, w: 3.4, seta: 1, apagado: andou.has(id) && andou.has(v.ref) ? 0 : daCasaDele && quantas > MUITAS_SETAS && !emUso ? 0.74 : 0.28, verde: andou.has(id) && andou.has(v.ref) ? 1 : 0, camada: -1 }));
           // numa árvore de cartões curtos, o lado já diz de que campo é a ligação
           if (!l.no && !o.curtos && !campo.includes(':')) {
             const caminho = pontos;

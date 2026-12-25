@@ -73,16 +73,19 @@ export function misturar(a: string, b: string, u: number) {
   if (u <= 0) return a;
   if (u >= 1) return b;
   const [x, y] = [rgb(a), rgb(b)];
-  return '#' + x.map((v, i) => Math.round(entre(v, y[i], u)).toString(16).padStart(2, '0')).join('');
+  // sem listas no meio do caminho: numa grade de 900 casas isto roda milhares de vezes por quadro
+  return '#' + ((1 << 24) | (Math.round(entre(x[0], y[0], u)) << 16) | (Math.round(entre(x[1], y[1], u)) << 8) | Math.round(entre(x[2], y[2], u))).toString(16).slice(1);
 }
 
+const LUZ = Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
 const claridade = (c: string) => {
-  const [r, g, b] = rgb(c).map((v) => (v / 255 <= 0.04 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const v = rgb(c);
+  return 0.2126 * LUZ[v[0]] + 0.7152 * LUZ[v[1]] + 0.0722 * LUZ[v[2]];
 };
 function contraste(a: string, b: string) {
-  const [x, y] = [claridade(a) + 0.05, claridade(b) + 0.05];
-  return Math.max(x / y, y / x);
+  const x = claridade(a) + 0.05;
+  const y = claridade(b) + 0.05;
+  return x > y ? x / y : y / x;
 }
 
 /** Quando o resultado aparece, em cada tipo: antes disso dá para perguntar. */
@@ -98,6 +101,15 @@ const MUDANCA: Partial<Record<Acontecimento['tipo'], [number, number]>> = {
 
 const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'raso', 'x2', 'y2', 'seta', 'setaInicio', 'camada'] as const;
 
+type Numero = (typeof NUMEROS)[number];
+/** O que muda numa peça entre dois estados. A lista é a mesma em todos os quadros do mesmo momento. */
+const mudancas = new WeakMap<Ator, { y: Ator; quais: Numero[] }>();
+function oQueMuda(x: Ator, y: Ator): Numero[] {
+  let r = mudancas.get(x);
+  if (r?.y !== y) mudancas.set(x, (r = { y, quais: NUMEROS.filter((c) => x[c] !== y[c]) }));
+  return r!.quais;
+}
+
 function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Atores {
   const m: Atores = new Map();
   for (const [k, x] of a) {
@@ -111,7 +123,7 @@ function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Ator
       continue;
     }
     const n = { ...(u < 0.5 ? x : y) };
-    for (const c of NUMEROS) n[c] = entre(x[c], y[c], parado && 'xyzwh'.includes(c[0]) ? (u < 0.5 ? 0 : 1) : u);
+    for (const c of oQueMuda(x, y)) n[c] = entre(x[c], y[c], parado && 'xyzwh'.includes(c[0]) ? (u < 0.5 ? 0 : 1) : u);
     if (x.texto !== y.texto) n.texto = u < 0.5 ? x.texto : y.texto;
     if (x.pontos && y.pontos) n.pontos = parado || x.pontos.length !== y.pontos.length ? (u < 0.5 ? x.pontos : y.pontos) : x.pontos.map(([a, b], i) => [entre(a, y.pontos![i][0], u), entre(b, y.pontos![i][1], u)]);
     m.set(k, n);
@@ -286,8 +298,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   const chaveEm = (m: Atores, k: string): string | null => {
     if (m.has(k)) return k;
     if (k.startsWith('var:') && m.has(`var:isto.${k.slice(4)}`)) return `var:isto.${k.slice(4)}`;
-    const outro = apelidos.get(g!.a)?.get(k) ?? apelidos.get(g!.b)?.get(k);
-    if (outro && m.has(outro)) return outro;
+    for (const x of m === g!.b ? [g!.b, g!.a] : [g!.a, g!.b]) {
+      const outro = apelidos.get(x)?.get(k);
+      if (outro && m.has(outro)) return outro;
+    }
     // a variável que está escrita num vértice do grafo
     if (k.startsWith('var:')) for (const c of m.keys()) if (c.startsWith('vertice:') && c.endsWith(`:${k.slice(4)}`)) return c;
     // o campo de `isto` que ganhou uma caixa
@@ -398,12 +412,24 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     for (const n of vem) vir(n, -quanto);
   };
+  /** Numa grade, com outra casa ou um número logo em cima, ela sobe só um pouco: mais do que isso taparia a de cima. */
+  const altura = (a: Ator) => {
+    if (a.forma !== 'bloco' || a.cartao) return 42;
+    const topo = a.y - a.h / 2;
+    for (const [k, n] of at) {
+      if (n === a || n.alfa < 0.3 || Math.abs(n.x - a.x) > (n.w + a.w) / 2 - 4) continue;
+      const fundo = n.forma === 'bloco' ? n.y + n.h / 2 : /^(num|indice):/.test(k) ? n.y + n.tam * 0.5 : Infinity;
+      if (fundo <= topo + 2 && fundo > topo - 13) return 15;
+    }
+    return 42;
+  };
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
   const trazer = (a: Ator, quanto: number) => {
     const sobe = chega(quanto);
-    comNomes(a, 42 * sobe);
+    const alto = arranjo.cenario === 'geral' ? altura(a) : 42;
+    comNomes(a, alto * sobe);
     // a mesma peça nos dois lados da conta sobe uma vez só
-    const z = -(arranjo.cenario === 'matriz' || arranjo.cenario === 'geral' ? 42 : 80) * sobe;
+    const z = -(arranjo.cenario === 'matriz' || arranjo.cenario === 'geral' ? alto : 80) * sobe;
     if (a.z <= z) return;
     aproximar(a, z);
     if (arranjo.cenario === 'colunas') a.y -= (30 + a.h * 0.036) * sobe;
@@ -703,8 +729,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     for (const a of pecasDo(usa)) {
       const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.7, 0.92));
       a.uso = Math.max(a.uso, acende);
-      if (a.forma !== 'texto') comNomes(a, 30 * chega(acende));
-      aproximar(a, a.z - 30 * chega(acende));
+      const alto = Math.min(30, arranjo.cenario === 'geral' ? altura(a) : 30);
+      if (a.forma !== 'texto') comNomes(a, alto * chega(acende));
+      aproximar(a, a.z - alto * chega(acende));
     }
   else if (usa?.length && ev.conta && !parado) {
     // numa conta, as outras casas que a linha leu acendem sem sair do lugar
@@ -843,7 +870,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   if (ev.tipo === 'troca') {
     const t = ev.para.troca || ev.de.troca!;
     // branco: a que saiu do lugar; verde: a que está sendo escrita no lugar novo
-    const [p, q] = [t.p, t.q].map((c) => at.get(chaveEm(at, `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`) ?? ''));
+    // na árvore sem o vetor, o valor novo de uma posição pode ser outro nó: vale o que está nela depois
+    const noDepois = (c: number) => at.get(apelidos.get(g.b)?.get(`peca:${t.id}:${ev.para.pecas[t.id]?.[c] ?? c}`) ?? '');
+    const [p, q] = [t.p, t.q].map((c) => at.get(chaveEm(at, `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`) ?? '') ?? noDepois(c));
     if (!p || !q) {
       // uma das casas está fora da parte visível de um vetor enorme
     } else if (!ev.de.troca) {
@@ -855,10 +884,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       // com o vetor em casas nada sai do lugar: quem acende é a casa que recebe o valor
       const [de, para] = [t.q, t.p].map((c) => `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`);
       const anda = Math.abs((g.a.get(de)?.x ?? 0) - (g.b.get(de)?.x ?? 0)) > 1;
-      (anda ? q : (at.get(para) ?? q)).verde = Math.min(parte(u, 0, 0.12), 1 - parte(u, 0.88, 1));
+      (anda ? q : (at.get(para) ?? noDepois(t.p) ?? q)).verde = Math.min(parte(u, 0, 0.12), 1 - parte(u, 0.88, 1));
     } else {
       p.uso = 1 - parte(u, 0, 0.3);
-      p.verde = Math.min(parte(u, 0, 0.3), 1 - parte(u, 0.82, 1));
+      (at.has(`peca:${t.id}:${ev.de.pecas[t.id]?.[t.p] ?? t.p}`) ? p : (noDepois(t.q) ?? p)).verde = Math.min(parte(u, 0, 0.3), 1 - parte(u, 0.82, 1));
     }
   }
 
@@ -1284,7 +1313,7 @@ function quemTapa(todos: Ator[], proj: ReturnType<typeof projetor>): Tapa[] {
       const x0 = f.x - (a.anc === 'c' ? w / 2 : a.anc === 'd' ? w : 0);
       ts.push({ x0, x1: x0 + w, y0: f.y - a.tam * 0.55 * f.s, y1: f.y + a.tam * 0.5 * f.s });
     } else if (a.forma === 'bloco' || a.forma === 'disco') {
-      const g = a.esp > 0 && a.oco < 0.5 ? proj.ver({ ...a, z: a.z + a.esp }) : f;
+      const g = a.esp > 0 && a.oco < 0.5 ? proj.ver({ x: a.x, y: a.y, z: a.z + a.esp }) : f;
       const [w, h] = [a.w / 2, (a.forma === 'disco' ? a.w : a.h) / 2];
       ts.push({
         x0: Math.min(f.x - w * f.s, g.x - w * g.s), x1: Math.max(f.x + w * f.s, g.x + w * g.s), y0: Math.min(f.y - h * f.s, g.y - h * g.s), y1: Math.max(f.y + h * f.s, g.y + h * g.s),
@@ -1393,7 +1422,7 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     else {
       const lado = longe(a.cor ? misturar(a.cor, t.fundo, 0.55) : misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
       for (let i = 5; i > 0; i--) {
-        const q = proj.ver({ ...a, z: a.z + (a.esp * i) / 5 });
+        const q = proj.ver({ x: a.x, y: a.y, z: a.z + (a.esp * i) / 5 });
         saida.push({ o: 'cir', x: q.x, y: q.y, r: (a.w / 2) * q.s, c: lado, a: a.alfa });
       }
       saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado + 4 * marcado) * s) });
@@ -1404,7 +1433,7 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     if (a.oco > 0.5) saida.push({ o: 'ret', x, y, w, h, r: a.r, c: null, a: a.alfa, b: misturar(longe(t.fraca), t.tinta, a.uso), bw: 1.6, tr: true });
     else {
       if (a.esp > 0) {
-        const q = proj.ver({ ...a, z: a.z + a.esp });
+        const q = proj.ver({ x: a.x, y: a.y, z: a.z + a.esp });
         const [bw, bh] = [a.w * q.s, a.h * q.s];
         const [bx, by] = [q.x - bw / 2, q.y - bh / 2];
         const lado = longe(misturar(misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7), misturar(t.verde, '#000000', 0.45), Math.min(1, a.verde)));

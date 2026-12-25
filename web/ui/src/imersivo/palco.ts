@@ -61,6 +61,10 @@ export class Palco {
   raiz: HTMLElement;
   private fonte: Fonte;
   private trecho: Trecho | null = null;
+  /** O trecho seguinte que já foi buscado. */
+  private adiantado = -1;
+  /** O momento cuja cena já foi montada antes da hora. */
+  private montada = -1;
   /** Onde começam os trechos já vistos, para voltar por eles. */
   private vistos: number[] = [];
   private carregando = 0;
@@ -207,21 +211,25 @@ export class Palco {
     const vez = ++this.carregando;
     this.tocar(false);
     this.fecharPergunta();
-    const espera = setTimeout(() => {
-      this.pecas.espera.hidden = false;
-      this.raiz.classList.add('e-carregando');
-    }, this.trecho ? 160 : 0);
+    // montar a cena ocupa a página: o aviso tem de estar na tela antes, senão ela só parece travada
+    this.pecas.espera.textContent = this.trecho ? 'Preparando o próximo trecho...' : 'Preparando a animação...';
+    this.pecas.espera.hidden = false;
+    this.raiz.classList.add('e-carregando');
+    if (this.trecho) await new Promise<void>((ok) => {
+      requestAnimationFrame(() => setTimeout(ok, 0));
+      // numa aba que não está à vista os quadros não vêm
+      setTimeout(ok, 120);
+    });
+    if (vez !== this.carregando) return;
     let t: Trecho;
     try {
       t = await this.fonte.pedir(de);
     } catch (e) {
-      clearTimeout(espera);
       if (vez !== this.carregando) return;
       this.pecas.espera.hidden = false;
       this.pecas.espera.textContent = `Não foi possível abrir a animação: ${(e as Error).message}`;
       return;
     }
-    clearTimeout(espera);
     if (vez !== this.carregando) return;
     if (!t.passos.length) {
       this.pecas.espera.hidden = false;
@@ -929,6 +937,10 @@ export class Palco {
         if (this.trecho && !this.trecho.acaba) void this.abrirTrecho(this.trecho.ate);
       }
     }
+    if (this.tocando && this.trecho && !this.trecho.acaba && (this.total - this.t) / this.andando < 12000 && this.adiantado !== this.trecho.ate) {
+      this.adiantado = this.trecho.ate;
+      void this.fonte.adiantar?.(this.adiantado).catch(() => null);
+    }
     if (this.trecho?.pede && this.noFim && !this.corrida && this.pergunta === null) this.abrirResposta();
     if (this.perguntar && this.t > antes && this.pergunta === null && !(c && c.ritmo > 2 && c.depois)) {
       const { i } = this.onde();
@@ -968,6 +980,11 @@ export class Palco {
       void esperarLetras().then(() => (this.sujo = true));
     }
     pintar(ctx, quadro(this.arranjo, ev, u, this.linhas(ev.arquivo)[ev.linha - 1] ?? '', { tema, tela, medir: this.medir, olhar: this.olhando, origens: i === 0 ? this.origens.map(([x, y]): [number, number] => [x / (tela.aumento ?? 1), y / (tela.aumento ?? 1)]) : undefined, parado: this.calmo }));
+    // no fim do gesto nada se mexe: é a hora de montar a cena seguinte, para o gesto dela começar sem engasgo
+    if (this.tocando && u > 0.9 && this.montada !== i + 1 && this.evs[i + 1]) {
+      this.montada = i + 1;
+      setTimeout(() => this.evs[i + 1] && this.arranjo.atores(this.evs[i + 1].para), 0);
+    }
     if (!this.barra.arrastando) this.barra.campo.value = String(Math.round(this.t));
     this.barra.por(this.t);
     if (this.faladoDe === i) {

@@ -11,6 +11,8 @@ export const MAXIMO_DE_CAIXAS = { pc: 24, telefone: 18 };
 
 export interface CaixaDeVariavel {
   nome: string;
+  /** O que se lê em cima da caixa, quando não é o nome: `numeros.quantos` no lugar de `isto.quantos`. */
+  rotulo?: string;
   texto: string;
   nulo: boolean;
   w: number;
@@ -46,20 +48,33 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       const temPeca = p.desenhos.some((d) => d.cena?.pecas.some((q) => q.chave === `o${v.valor.ref}`));
       return !(p.cobertas || []).includes(v.valor.ref) || !!p.internos?.has(v.valor.ref) || (!!o.campos && !temPeca && !!asPontas(p, v.valor.ref));
     })
-    .map((v) => {
-      const curto = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;
-      if (curto && curto.length > 20) {
-        // no telefone, a linha mais curta deixa a letra maior; o corpo comprido usa a linha toda
-        const curtas = emAteTres(curto, 27);
-        const linhas = estreita && !curtas.some((l) => l.endsWith('…')) ? curtas : emAteTres(curto, estreita ? 34 : 38);
-        const tam = linhas === curtas ? 25 : linhas.length > 2 ? 21 : 23;
-        return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
-      }
-      const texto = pelasPontas(emTexto(v.valor, p), estreita ? 46 : 70);
-      // um texto comprido vem em letra menor, para caber inteiro
-      const tam = texto.length > (estreita ? 32 : 46) ? 20 : texto.length > 20 ? 25 : 34;
-      return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+    .map((v): CaixaDeVariavel => {
+      const rotulo = v.nome.startsWith('isto.') ? doDono(p, v.nome) : undefined;
+      const c = umaCaixa(v);
+      return rotulo ? { ...c, rotulo, w: Math.max(c.w, larguraDe(Math.min(rotulo.length, estreita ? 26 : 40), 23) + 10) } : c;
     });
+  function umaCaixa(v: Variavel): CaixaDeVariavel {
+    const curto = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;
+    if (curto && curto.length > 20) {
+      // no telefone, a linha mais curta deixa a letra maior; o corpo comprido usa a linha toda
+      const curtas = emAteTres(curto, 27);
+      const linhas = estreita && !curtas.some((l) => l.endsWith('…')) ? curtas : emAteTres(curto, estreita ? 34 : 38);
+      const tam = linhas === curtas ? 25 : linhas.length > 2 ? 21 : 23;
+      return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+    }
+    const texto = pelasPontas(emTexto(v.valor, p), estreita ? 46 : 70);
+    // um texto comprido vem em letra menor, para caber inteiro
+    const tam = texto.length > (estreita ? 32 : 46) ? 20 : texto.length > 20 ? 25 : 34;
+    return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+  }
+}
+/** Com dois objetos da mesma classe à vista, `isto.quantos` não diz de qual: vale o nome que quem chamou dá a ele. */
+function doDono(p: Passo, nome: string): string | undefined {
+  const isto = variaveisDe(p).find((v) => v.nome === 'isto')?.valor;
+  const classe = ehRef(isto) ? p.montao[String(isto.ref)]?.classe : undefined;
+  if (!classe || Object.values(p.montao).filter((o) => o.classe === classe).length < 2) return undefined;
+  const dono = [...p.quadros.slice(0, -1).reverse().flatMap((q) => q.variaveis), ...p.globais].find((v) => v.nome !== 'isto' && v.valor.ref === isto!.ref)?.nome;
+  return dono && `${dono}.${nome.slice(5)}`;
 }
 /** Um pedaço de código em até três linhas de `n` letras, quebrado entre as palavras: só o que passa disso é cortado. */
 export function emAteTres(s: string, n: number): string[] {
@@ -142,7 +157,7 @@ export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: {
           const mais = (c.linhas?.length ?? 0) > 2 ? 12 : 0;
           m.set(`var:${c.nome}`, novo({ x: cx + c.w / 2, y: cy + mais / 2, w: c.w, h: 72 + mais, esp: c.nulo ? 0 : 26, oco: c.nulo ? 1 : 0, apagado: c.nulo ? 0.35 : c.espera ? 0.55 : 0, texto: c.texto, tam: c.nulo ? 24 : c.tam }));
           c.linhas?.forEach((l, n, ls) => m.set(`valor:corpo.${c.nome}:${n}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy + mais / 2 + (n - (ls.length - 1) / 2) * c.tam * 1.08, texto: l, tam: c.tam, apagado: c.espera ? 0.4 : 0, camada: 3 })));
-          m.set(`nome:${c.nome}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy - 58, texto: cortar(c.nome, Math.floor((c.w - 6) / 13.8)), tam: 23, apagado: c.espera ? 0.6 : 0.3 }));
+          m.set(`nome:${c.nome}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy - 58, texto: cortar(c.rotulo ?? c.nome, Math.floor((c.w - 6) / 13.8)), tam: 23, apagado: c.espera ? 0.6 : 0.3 }));
           cx += c.w + (v.w - c.w) / 2 + 26;
         }
       });

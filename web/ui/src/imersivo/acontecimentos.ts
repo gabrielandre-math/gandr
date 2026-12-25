@@ -368,6 +368,8 @@ function deOndeSai(trecho: string, n: number, p: Passo, pecas: Record<string, nu
     const v = variavel(p, quem);
     const [o, d] = ehRef(v) ? [p.montao[String(v.ref)], p.desenhos.find((x) => x.id === v.ref)] : [];
     const c = o ? acha(o) : -1;
+    // num dicionário de vetores a chave é uma linha: `d.obter(k)` leva à casa da volta nessa linha
+    if (c >= 0 && d?.forma === 'matriz') return { pecas: [nome === 'obter' ? `casa:${d.id}:${c}:${n}` : `num:${d.id}:0:${c}`] };
     return c >= 0 ? { pecas: d ? [chaveDaCasa(d, p, pecas, 0, c)] : [] } : null;
   };
   if (nome === 'chaves') return ((x) => x && { de: dono, pecas: x.pecas })(casaDe(dono, (o) => (o.entradas && n < o.entradas.length ? n : -1)));
@@ -1486,7 +1488,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const curto = encurtar(v, 22);
           andares = [...andares.slice(0, -1), { ...saiu, texto: curto, inteiro: undefined }];
           // `(x) => x + n`: a conta acabou de dizer quanto deu
-          if (!item && !(seta && (minha?.calculos?.length || minha?.perguntas?.length))) por(k, 'devolve', { ...estado, andares }, 900, [`${saiu.titulo} devolve ${encurtar(v, 60)}.`, ''], { marco: 'retorno', valor: curto, todo: v });
+          if (!item && !(seta && (minha?.calculos?.length || minha?.perguntas?.length))) por(k, 'devolve', { ...estado, andares }, 900, [`${saiu.titulo} devolve ${encurtar(v, 60)}.`, ''], { marco: 'retorno', valor: curto, todo: v, usa: lidas(true) });
         }
         const deCima = andares[andares.length - 2];
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${encurtar(v, 22)}`];
@@ -1951,6 +1953,8 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
     montao: voltam.length ? { ...p.montao, ...Object.fromEntries(voltam.map((id) => [id, antes.montao[String(id)]])) } : p.montao,
     molde: p.molde ?? p,
   };
+  // o índice que ainda não andou continua na letra em que estava
+  if (mudou && p.letras?.some((l) => l.apontados?.some((y) => nomes.has(y.nome)))) r.letras = p.letras.map((l) => ({ ...l, apontados: l.apontados?.flatMap((y) => (nomes.has(y.nome) ? (antes.letras?.find((x) => x.nome === l.nome)?.apontados?.filter((z) => z.nome === y.nome) ?? []) : [y])) }));
   const deles = comOQueGuardam(r, antes, velhas);
   const aponta = (nome: string) => velhas.find((v) => v.nome === nome)?.valor;
   r.desenhos = [...p.desenhos, ...deles].map((d) => {
