@@ -158,10 +158,10 @@ impl Servidor {
                 conta: a.conta,
                 tipo: "prazo",
                 turma: Some(turma.clone()),
-                titulo: format!("Prazo de \"{}\" chegando", a.titulo),
+                titulo: format!("Prazo de \"{}\" perto do fim", a.titulo),
                 titulo_varios: None,
                 texto: format!(
-                    "Olá, {}. A atividade \"{}\", da turma {}, fecha em {} e ainda não tem entrega sua.",
+                    "Olá, {}. O prazo da atividade \"{}\", da turma {}, termina em {} e você ainda não entregou.",
                     primeiro_nome(&a.nome),
                     a.titulo,
                     a.turma,

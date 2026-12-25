@@ -330,6 +330,11 @@ select {
 button {
   cursor: pointer;
 }
+/* o Edge põe um olho próprio no campo de senha; os nossos campos já têm o botão Mostrar */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
 code,
 kbd,
 pre {

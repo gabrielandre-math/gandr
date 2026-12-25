@@ -15,7 +15,7 @@ const nota = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2
 const MOMENTO: Record<MinhasNotas['notas'][number]['momento'], string> = {
   antes: 'Ainda não abriu',
   no_prazo: 'Aberta',
-  atrasada: 'Prazo passou',
+  atrasada: 'Prazo encerrado, aceita atraso',
   encerrada: 'Encerrada',
 };
 
@@ -48,7 +48,7 @@ export function AreaDoAluno({ t, eu }: { t: DetalhesDaTurma; eu: Conta }) {
           <MinhasNotasDaTurma d={d} />
           <MinhasEntregas id={id} entregas={d.entregas} />
           {d.dicas.length > 0 && (
-            <Secao titulo="Dicas do professor" texto="O que o professor mandou sobre os seus exercícios, da mais nova para a mais antiga.">
+            <Secao titulo="Dicas do professor" >
               <ul className="tm-dicas">
                 {d.dicas.map((x, i) => (
                   <motion.li key={x.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.04, duration: 0.24, ease: MOLA }}>
@@ -73,7 +73,7 @@ function FotoNaTurma({ t, eu }: { t: DetalhesDaTurma; eu: Conta }) {
   const [colegas, setColegas] = useState(!!t.minha_foto?.colegas_veem);
   const turmaMostra = t.aparencia?.fotos_colegas !== false;
   return (
-    <Secao titulo="Minha foto" texto="Ajuda o professor a saber quem é quem. A foto é opcional; sem ela aparecem as suas iniciais.">
+    <Secao titulo="Minha foto" texto="Opcional.">
       <MinhaFoto
         nome={eu.nome}
         chave={eu.id}
@@ -83,7 +83,7 @@ function FotoNaTurma({ t, eu }: { t: DetalhesDaTurma; eu: Conta }) {
           setFoto(f);
           setColegas(c);
         }}
-        nota={turmaMostra ? undefined : 'Nesta turma, o professor não mostra as fotos para os colegas, com a chave ligada ou não.'}
+        nota={turmaMostra ? undefined : 'Nesta turma, os colegas não veem as fotos.'}
       />
     </Secao>
   );
@@ -94,7 +94,7 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
   return (
     <Secao
       titulo="Minhas notas"
-      texto="A média vai de 0 a 10 e cada atividade pesa o que o professor definiu. Atividade sem entrega só conta zero depois que encerra."
+      texto="Atividade sem entrega conta zero depois de encerrada."
       acao={
         <div className="tm-media" aria-live="polite">
           <span>Média</span>
@@ -104,7 +104,7 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
       }
     >
       {notas.length === 0 ? (
-        <Vazio titulo="Nenhuma atividade publicada">Quando o professor publicar uma atividade, a nota dela aparece aqui.</Vazio>
+        <Vazio titulo="Nenhuma atividade publicada">As notas aparecem aqui quando o professor publicar uma atividade.</Vazio>
       ) : (
         <div className="pn-tabela-rolagem">
           <table className="tm-tabela tm-notas-aluno">
@@ -127,7 +127,7 @@ function MinhasNotasDaTurma({ d }: { d: MinhasNotas }) {
                     </span>
                     {n.motivo && (
                       <span className="tm-motivo">
-                        O professor mudou a nota{n.calculada != null ? ` de ${nota(n.calculada)}` : ''}: {n.motivo}
+                        Nota alterada pelo professor{n.calculada != null ? ` (era ${nota(n.calculada)})` : ''}: {n.motivo}
                       </span>
                     )}
                   </td>
@@ -169,7 +169,7 @@ function MinhasEntregas({ id, entregas }: { id: string; entregas: MinhaEntrega[]
       const x = await conta<EntregaComCodigo>('GET', `turmas/${encodeURIComponent(id)}/entregas/${e.id}`);
       const link = await linkDoTesteDeMesa(x.codigo, '', `Entrega de ${e.titulo || e.titulo_do_exercicio}`);
       if (link) window.open(link, '_blank', 'noopener');
-      else avisar({ texto: 'O editor não carregou o módulo do link. Recarregue a página e tente de novo.', tipo: 'erro' });
+      else avisar({ texto: 'Não foi possível abrir o editor. Recarregue a página.', tipo: 'erro' });
     } catch (x) {
       avisar({ texto: (x as Error).message, tipo: 'erro' });
     } finally {
@@ -177,9 +177,9 @@ function MinhasEntregas({ id, entregas }: { id: string; entregas: MinhaEntrega[]
     }
   };
   return (
-    <Secao titulo="Minhas entregas" texto="Cada envio fica guardado com o código. Abra no teste de mesa para rever o que entregou, passo a passo.">
+    <Secao titulo="Minhas entregas" >
       {entregas.length === 0 ? (
-        <Vazio titulo="Nenhuma entrega ainda">Abra uma atividade no editor e entregue. Cada envio fica guardado aqui com o código e a nota.</Vazio>
+        <Vazio titulo="Nenhuma entrega ainda">Suas entregas aparecem aqui.</Vazio>
       ) : (
         <>
           <div className="pn-tabela-rolagem">
@@ -228,7 +228,7 @@ function MinhasEntregas({ id, entregas }: { id: string; entregas: MinhaEntrega[]
           </div>
           {entregas.length > PRIMEIRAS && (
             <Botao variante="fantasma" tamanho="p" className="tm-mais" icone={<ChevronDown size={14} className={todas ? 'tm-virada' : ''} />} onClick={() => setTodas((v) => !v)}>
-              {todas ? 'Mostrar só as mais novas' : `Mostrar todas as ${entregas.length}`}
+              {todas ? 'Mostrar menos' : `Mostrar todas as ${entregas.length}`}
             </Botao>
           )}
         </>

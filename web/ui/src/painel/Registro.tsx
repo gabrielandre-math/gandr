@@ -18,24 +18,41 @@ interface Acao {
 
 const NOMES: [RegExp, string][] = [
   [/^atividades$/, 'Publicou uma atividade'],
-  [/^atividades\/\d+\/editar$/, 'Mudou uma atividade'],
+  [/^atividades\/\d+\/editar$/, 'Editou uma atividade'],
   [/^atividades\/\d+\/apagar$/, 'Apagou uma atividade'],
-  [/^dados$/, 'Mudou os dados da turma'],
-  [/^codigo$/, 'Gerou outro código de entrada'],
-  [/^codigo\/ativo$/, 'Ligou ou desligou o código de entrada'],
+  [/^dados$/, 'Editou os dados da turma'],
+  [/^codigo$/, 'Gerou um novo código da turma'],
+  [/^codigo\/ativo$/, 'Ativou ou desativou o código da turma'],
   [/^convite-professor$/, 'Convidou um professor'],
   [/^alunos\/importar$/, 'Importou a lista de alunos'],
-  [/^alunos\/remover$/, 'Tirou um aluno da turma'],
-  [/^alunos\/matricula$/, 'Mudou uma matrícula'],
-  [/^alunos\/senha$/, 'Gerou um link de senha nova'],
+  [/^alunos\/remover$/, 'Removeu um aluno da turma'],
+  [/^alunos\/matricula$/, 'Alterou uma matrícula'],
+  [/^alunos\/senha$/, 'Gerou um link para trocar a senha'],
   [/^arquivar$/, 'Arquivou ou reabriu a turma'],
   [/^chave-app$/, 'Gerou uma chave do app'],
   [/^chave-app\/apagar$/, 'Apagou uma chave do app'],
-  [/^nota$/, 'Deu uma nota à mão'],
-  [/^dica$/, 'Mandou uma dica'],
+  [/^nota$/, 'Alterou uma nota'],
+  [/^dica$/, 'Enviou uma dica'],
   [/^exercicio\/salvar$/, 'Salvou um exercício'],
-  [/^prova$/, 'Gravou uma prova'],
+  [/^prova$/, 'Salvou uma prova'],
+  [/^alunos\/foto$/, 'Trocou a foto de um aluno'],
+  [/^alunos\/foto\/apagar$/, 'Removeu a foto de um aluno'],
+  [/^aparencia$/, 'Alterou a aparência da turma'],
+  [/^imagem$/, 'Enviou uma imagem da turma'],
+  [/^imagem\/apagar$/, 'Removeu uma imagem da turma'],
+  [/^fotos-colegas$/, 'Mudou quem vê as fotos dos alunos'],
+  [/^mensagens\/enviar$/, 'Enviou ou agendou uma mensagem'],
+  [/^mensagens\/teste$/, 'Enviou um e-mail de teste'],
+  [/^mensagens\/cancelar$/, 'Cancelou um envio agendado'],
+  [/^mensagens\/apagar$/, 'Apagou um rascunho'],
+  [/^mensagens\/reenviar$/, 'Reenviou e-mails que não chegaram'],
+  [/^modelos\/salvar$/, 'Salvou um modelo de mensagem'],
+  [/^modelos\/apagar$/, 'Apagou um modelo de mensagem'],
+  [/^regras\/salvar$/, 'Alterou uma mensagem automática'],
 ];
+
+/** Consultas e o salvamento do rascunho não mudam nada na turma: ficam fora da lista. */
+const SO_CONSULTA = /^(mensagens\/(salvar|previa|destinatarios)|regras\/ensaiar)$/;
 
 interface Registro {
   acoes: Acao[];
@@ -61,7 +78,7 @@ export function textoDoDetalhe(a: Acao, r: Registro): string {
     }
   }
   if (!d || typeof d !== 'object') return '';
-  const pessoa = (id: unknown) => r.pessoas?.[String(id).replace(/^conta:/, '')] ?? 'um aluno que saiu';
+  const pessoa = (id: unknown) => r.pessoas?.[String(id).replace(/^conta:/, '')] ?? 'aluno removido da turma';
   const partes: string[] = [];
   const atividade = d.atividade ?? /^atividades\/(\d+)\//.exec(a.acao)?.[1];
   if (typeof d.titulo === 'string' && d.titulo) partes.push(d.titulo);
@@ -78,7 +95,7 @@ export function textoDoDetalhe(a: Acao, r: Registro): string {
   if (typeof d.ativo === 'boolean') partes.push(d.ativo ? 'ligou' : 'desligou');
   if (typeof d.arquivada === 'boolean') partes.push(d.arquivada ? 'arquivou' : 'reabriu');
   if (typeof d.nota === 'number') partes.push(`nota ${String(d.nota).replace('.', ',')}`);
-  else if (d.nota === null) partes.push('voltou para a nota do corretor');
+  else if (d.nota === null) partes.push('voltou para a nota automática');
   const texto = [d.motivo, d.texto].find((x) => typeof x === 'string' && x);
   return partes.join(', ') + (texto ? `${partes.length ? ': ' : ''}${texto}` : '');
 }
@@ -108,7 +125,7 @@ export function AbaRegistro() {
   const r = useDados(() => api<Registro>('GET', 'registro'), []);
   const [tipo, setTipo] = useState<Tipo>('tudo');
   const busca = useBusca();
-  const acoes = useMemo(() => (r.dados?.acoes ?? []).map((a, i) => ({ a, i, tipo: tipoDaAcao(a.acao), detalhe: r.dados ? textoDoDetalhe(a, r.dados) : '' })), [r.dados]);
+  const acoes = useMemo(() => (r.dados?.acoes ?? []).filter((a) => !SO_CONSULTA.test(a.acao)).map((a, i) => ({ a, i, tipo: tipoDaAcao(a.acao), detalhe: r.dados ? textoDoDetalhe(a, r.dados) : '' })), [r.dados]);
   const conta = useMemo(() => {
     const c: Record<Tipo, number> = { tudo: acoes.length, notas: 0, atividades: 0, alunos: 0, turma: 0 };
     for (const x of acoes) c[x.tipo]++;
@@ -120,12 +137,11 @@ export function AbaRegistro() {
       <Situacao carregando={r.carregando && !r.dados} erro={r.erro} tentar={r.recarregar} esqueleto={<EsqueletoDeTabela colunas={4} linhas={8} />}>
         {r.dados &&
           (acoes.length === 0 ? (
-            <Vazio titulo="Nenhuma mudança registrada ainda">Publicar, editar, importar alunos e dar nota aparecem aqui, com quem fez e quando.</Vazio>
+            <Vazio titulo="Nenhuma alteração registrada">As alterações dos professores na turma aparecem aqui.</Vazio>
           ) : (
             <>
               <p className="pt-texto">
-                {acoes.length === 1 ? 'A última mudança feita' : `As últimas ${acoes.length} mudanças feitas`} pelos professores nesta turma. Senhas, códigos, links e listas de
-                alunos ficam de fora.
+                {acoes.length === 1 ? 'Última alteração' : `Últimas ${acoes.length} alterações`} dos professores nesta turma.
               </p>
               <div className="pt-ferramentas">
                 <Segmento rotulo="Que mudanças mostrar" valor={tipo} aoMudar={setTipo} opcoes={TIPOS.filter((t) => t.valor === 'tudo' || conta[t.valor]).map((t) => ({ ...t, conta: conta[t.valor] }))} />

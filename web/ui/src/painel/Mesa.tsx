@@ -278,7 +278,7 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
                     <div className="ms-cabeca">
                       <div>
                         <h1>Mensagens</h1>
-                        <p className="pn-texto-2">Avisos e mensagens para a turma, cada aluno com a sua. Chegam no Gandr e por e-mail.</p>
+                        <p className="pn-texto-2">Os alunos recebem no Gandr e por e-mail.</p>
                       </div>
                     </div>
                     <AbaMensagens mesa={m} inicio={inicio} destino={destino} ir={ir} />
@@ -317,6 +317,7 @@ interface Item {
   id: string;
   texto: string;
   detalhe: string;
+  teclas?: string[];
   destino: Destino;
 }
 
@@ -329,7 +330,8 @@ function Busca({ mesa, fechar, ir }: { mesa: DadosDaMesa; fechar: () => void; ir
     const partes: Item[] = PARTES.filter((p) => p.id !== 'turma' || TURMA).map((p) => ({
       id: `p:${p.id}`,
       texto: p.rotulo,
-      detalhe: p.atalho ? `parte, ${p.atalho}` : 'parte',
+      detalhe: '',
+      teclas: p.atalho?.split(' '),
       destino: { parte: p.id },
     }));
     const alunos: Item[] = mesa.alunos.map((a) => ({
@@ -389,8 +391,8 @@ function Busca({ mesa, fechar, ir }: { mesa: DadosDaMesa; fechar: () => void; ir
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Parte, aluno ou atividade"
-            aria-label="Parte, aluno ou atividade"
+            placeholder="Buscar página, aluno ou atividade"
+            aria-label="Buscar página, aluno ou atividade"
             onKeyDown={(e) => {
               if (e.key === 'Escape') fechar();
               else if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(itens.length - 1, s + 1)));
@@ -409,7 +411,7 @@ function Busca({ mesa, fechar, ir }: { mesa: DadosDaMesa; fechar: () => void; ir
                   {i.id.startsWith('a:') && <Pessoa nome={i.texto} chave={Number(i.id.slice(2))} foto={mesa.fotos?.[i.id.slice(2)]} tamanho={22} />}
                   {i.texto}
                 </span>
-                <span className="ms-mudo ms-busca-detalhe">{i.detalhe}</span>
+                {i.teclas ? <Atalho teclas={i.teclas} /> : <span className="ms-mudo ms-busca-detalhe">{i.detalhe}</span>}
               </button>
             </li>
           ))}

@@ -291,6 +291,7 @@
 /* nos campos do design system a moldura já mostra o foco: sem segunda borda por dentro */
 .ms .pc-entrada input:focus-visible,
 .ms .pc-entrada textarea:focus-visible,
+.ms .ms-busca-campo input:focus-visible,
 .ed-area:focus-visible {
   outline: none;
 }
@@ -1659,7 +1660,8 @@
   background: var(--superficie-3);
 }
 .ms-busca-texto,
-.ms-busca-detalhe {
+.ms-busca-detalhe,
+.ms-busca-lista .atalho {
   position: relative;
   display: inline-flex;
   align-items: center;

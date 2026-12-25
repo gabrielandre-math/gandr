@@ -73,7 +73,7 @@ try {
 
   await nav.abrir(link);
   await escrever('Senha, com', 'uma senha comprida 1');
-  await escrever('Senha de novo', 'uma senha comprida 1');
+  await escrever('Confirme a senha', 'uma senha comprida 1');
   await apertar('Criar a senha e entrar');
   await apertar('Nova turma');
   await escrever('Nome da turma', 'Algoritmos da noite');
@@ -128,7 +128,7 @@ try {
   await escrever('E-mail', 'beto@aluno.br');
   await escrever('Senha, com', 'outra senha comprida 2');
   await apertar('Li e aceito').catch(() => {});
-  await apertar('Criar a conta de aluno');
+  await apertar('Criar a conta e entrar');
   await ver(titulo);
   await nav.foto('aluno-turma');
   confere(true, 'aluno criou a conta com o código e vê a atividade');

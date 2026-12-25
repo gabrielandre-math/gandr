@@ -11,7 +11,7 @@ const MAIOR_ARQUIVO = 12 * 1024 * 1024;
 
 /** Lê o arquivo escolhido, arrastado ou colado como imagem. */
 export async function lerImagem(arquivo: File | Blob): Promise<HTMLImageElement> {
-  if (arquivo.size > MAIOR_ARQUIVO) throw new Error('A imagem passa de 12 MB. Escolha uma menor.');
+  if (arquivo.size > MAIOR_ARQUIVO) throw new Error('A imagem tem mais de 12 MB. Escolha uma menor.');
   // confere pelo começo do arquivo, não pelo nome
   const cabeca = new Uint8Array(await arquivo.slice(0, 512).arrayBuffer());
   const texto = new TextDecoder().decode(cabeca).trimStart().toLowerCase();
@@ -29,7 +29,7 @@ export async function lerImagem(arquivo: File | Blob): Promise<HTMLImageElement>
     // numa tag <img>, o SVG não roda script nem busca nada de fora
     await new Promise<void>((ok, erro) => {
       img.onload = () => ok();
-      img.onerror = () => erro(new Error('Não deu para abrir esta imagem.'));
+      img.onerror = () => erro(new Error('Não foi possível abrir esta imagem.'));
       img.src = url;
     });
     if (svg && (!img.naturalWidth || !img.naturalHeight)) {
@@ -136,7 +136,7 @@ function tirarBranco(c: HTMLCanvasElement) {
 
 /** Base64 do canvas, sem o prefixo, e o tamanho em bytes. */
 export async function paraEnviar(c: HTMLCanvasElement, tipo: 'image/png' | 'image/jpeg', qualidade = 0.86) {
-  const blob: Blob = await new Promise((ok, erro) => c.toBlob((b) => (b ? ok(b) : erro(new Error('Não deu para preparar a imagem.'))), tipo, qualidade));
+  const blob: Blob = await new Promise((ok, erro) => c.toBlob((b) => (b ? ok(b) : erro(new Error('Não foi possível enviar a imagem.'))), tipo, qualidade));
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
