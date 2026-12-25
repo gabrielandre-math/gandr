@@ -880,6 +880,17 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
   }
   // um texto lido letra por letra também é uma estrutura: ele aparece aberto em casas
   const comLetras = passos.some((p) => p.letras?.length);
+  // a lista do laço que monta a árvore não tira dela a cena: o valor da vez continua à vista
+  if (!passos.some((p) => p.reta) && passos.some((p) => p.desenhos.some((d) => d.lista))) {
+    const sem = passos.map((p): Passo => {
+      const ls = p.desenhos.filter((d) => d.lista).map((d) => String(d.id));
+      return ls.length ? { ...p, desenhos: p.desenhos.filter((d) => !d.lista), montao: Object.fromEntries(Object.entries(p.montao).filter(([id]) => !ls.includes(id))) } : p;
+    });
+    if (arvoreSozinha(sem) !== null) {
+      sem.forEach((q, i) => Object.assign(passos[i], { desenhos: q.desenhos, montao: q.montao }));
+      return escolher(passos, vista);
+    }
+  }
   // a lista de um laço e a reta de uma busca só o cenário geral põe na tela
   if (passos.some((p) => p.reta || p.desenhos.some((d) => d.lista))) return arranjoGeral(vista, passos);
   const uma = estruturas.size === 1 && !objetos && !comLetras ? [...estruturas.values()][0] : null;
@@ -898,10 +909,8 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     if (numeros && parado && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
   // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
-  if ([...estruturas.values()].every((d) => d.forma === 'árvore' && d.inferida)) {
-    const raiz = raizDe(passos);
-    if (raiz !== null && soArvore(passos, raiz)) return arranjoDaArvore(estreita, passos, raiz);
-  }
+  const raiz = arvoreSozinha(passos);
+  if (raiz !== null) return arranjoDaArvore(estreita, passos, raiz);
   if (!estruturas.size && !objetos && recursao) return arranjoDosAndares(estreita, passos);
   return arranjoGeral(vista, passos);
 }
@@ -936,6 +945,13 @@ const simplesCabem = (passos: Passo[], n: number) =>
     const vs = [...variaveisDe(p), ...variaveisEmEspera(p)].filter((v) => !ehRef(v.valor) && !indices.has(v.nome));
     return vs.length <= n && vs.every((v) => (v.valor.texto ?? '').length <= 10);
   });
+
+/** A raiz da árvore de nós que é a única coisa na cena. */
+function arvoreSozinha(passos: Passo[]): number | null {
+  if (!passos.every((p) => p.desenhos.every((d) => d.forma === 'árvore' && d.inferida))) return null;
+  const raiz = raizDe(passos);
+  return raiz !== null && soArvore(passos, raiz) ? raiz : null;
+}
 
 /** Todos os objetos são nós de uma árvore só, sem volta nem nó com dois pais, e os nomes e valores cabem nos nós. */
 function soArvore(passos: Passo[], raiz: number): boolean {
