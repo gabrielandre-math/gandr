@@ -6,7 +6,7 @@ import { chaoDe, letraDoMapa } from './casas';
 import { emCasa } from './nome';
 import type { Bloco } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
-import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, noBloco, nota, num, sozinho, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
+import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, linhasComNome, noBloco, nota, num, sozinho, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
 
 /** Dicionário: a chave e o valor, um par ao lado do outro. */
 export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco[] {
@@ -80,9 +80,13 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const [c0, c1] = janela(d, 1, colunas, cabemC, t, p);
     const [passoX, passoY] = [w + VAO, alto + VAO];
     // a chave de cada linha, quando a tabela vem de um dicionário, e a de cada coluna
-    const nomeDaLinha = (l: number) => (d.chavesDasLinhas ? cortar(d.chavesDasLinhas[l] ?? '', 16) : String(l));
-    const nomeDaColuna = (c: number) => (d.chavesDasColunas ? cortar(d.chavesDasColunas[c] ?? '', Math.max(4, Math.floor(w / 12.4))) : String(c));
-    const daChave = d.chavesDasLinhas ? Math.max(0, larguraDe(Math.max(2, Math.min(16, t.chaves.get(d.id) ?? 2)), 25) - 8) : 0;
+    const chaves = d.chavesDasLinhas ?? linhasComNome(d);
+    const naColuna = Math.max(4, Math.floor(w / 12.4));
+    // o nome da coluna só vale inteiro: cortado, o número dela diz mais
+    const deColuna = d.chavesDasColunas ?? (d.nomesDasColunas?.every((n) => n.length <= naColuna) ? d.nomesDasColunas : undefined);
+    const nomeDaLinha = (l: number) => (chaves ? cortar(chaves[l] ?? '', 16) : String(l));
+    const nomeDaColuna = (c: number) => (deColuna ? cortar(deColuna[c] ?? '', naColuna) : String(c));
+    const daChave = chaves ? Math.max(0, larguraDe(Math.max(2, Math.min(16, t.chaves.get(d.id) ?? 2)), 25) - 8) : 0;
     // o nome do índice da linha fica à esquerda do número dela
     const margem = daChave + 54 + larguraDe(Math.max(2, t.linha.get(d.id) ?? 0), 26) + (daLinha ? LADO : 0);
     // dois nomes na mesma coluna ficam um em cima do outro
@@ -125,7 +129,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
           const cy = y0 + posicao * passoY;
           const deles = is.filter((a) => a.valor === l);
           const aqui = deles.length > 0;
-          m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: d.chavesDasLinhas ? doLado + 13 : doLado, y: cy, texto: nomeDaLinha(l), tam: aqui || d.chavesDasLinhas ? 25 : 20, apagado: aqui ? 0 : d.chavesDasLinhas ? 0.25 : 0.6, ...(d.chavesDasLinhas ? { anc: 'd' as const } : {}) }));
+          m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: chaves ? doLado + 13 : doLado, y: cy, texto: nomeDaLinha(l), tam: aqui || chaves ? 25 : 20, apagado: aqui ? 0 : chaves ? 0.25 : 0.6, ...(chaves ? { anc: 'd' as const } : {}) }));
           let ox = doLado - 20 - daChave;
           // com um espaço só entre eles, `l + desce` e `desce` se leriam como uma conta
           deles.forEach((a, i) => {
@@ -149,7 +153,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
           for (let c = c0; c < c1; c++) if (q !== emUso) m.set(`num:${d.id}:1:${c}:${q}`, novo({ forma: 'texto', x: primeira + q * (inteira + 24) + (c - c0) * passoX, y: emCima, texto: nomeDaColuna(c), tam: 20, apagado: 0.6 }));
         for (let c = c0; c < c1 && linhasDela.length; c++) {
           const aqui = js.some((a) => a.valor === c);
-          m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima, texto: nomeDaColuna(c), tam: aqui ? 25 : 20, apagado: aqui ? 0 : d.chavesDasColunas ? 0.25 : 0.6 }));
+          m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima, texto: nomeDaColuna(c), tam: aqui ? 25 : 20, apagado: aqui ? 0 : deColuna ? 0.25 : 0.6 }));
           js.forEach((a, i) => a.valor === c && m.set(`indice:${d.id}:1:${a.nome}`, novo({ forma: 'texto', x: sozinho(js, f, a) ? noBloco(x0 + (c - c0) * passoX, a.nome, x, W) : x0 + (c - c0) * passoX, y: emCima - 32 - f[i] * 30, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
         }
         if (!linhasDela.length) m.set(`vazio:${d.id}`, novo({ x: primeira, y: y0, w, h: alto, oco: 1, apagado: 0.4 }));

@@ -47,6 +47,9 @@ pub struct Grade {
     pub rede: Option<Box<Desenho>>,
     /// O nome de cada linha e coluna (os vértices), no lugar dos números.
     pub rotulos: Vec<String>,
+    /// Na cena, o nome de cada linha e o de cada coluna, quando um vetor de
+    /// textos do programa os guarda.
+    pub nomes: [Vec<String>; 2],
 }
 
 /// Objetos com os mesmos campos dentro de um vetor (ou de um dicionário,
@@ -359,6 +362,7 @@ impl<'a> Montador<'a> {
                 linhas,
                 rede,
                 rotulos: Vec::new(),
+                nomes: Default::default(),
             })
         };
         match c {
@@ -497,6 +501,7 @@ impl<'a> Montador<'a> {
                 linhas,
                 rede,
                 rotulos: Vec::new(),
+                nomes: Default::default(),
             })
         };
         let forma = match c {
@@ -516,7 +521,12 @@ impl<'a> Montador<'a> {
                     .filter_map(|x| self.caixa(x).map(|(i, _)| i))
                     .collect();
                 self.p.cobertas.extend(&linhas);
-                self.por(id, nome, espera, grade("matriz", linhas));
+                let nomes = self.nomes_da_matriz(id, xs);
+                let mut g = grade("matriz", linhas);
+                if let Conteudo::Grade(g) = &mut g {
+                    g.nomes = nomes;
+                }
+                self.por(id, nome, espera, g);
                 return;
             }
             Caixa::Vetor(_) => "vetor",
@@ -594,6 +604,36 @@ impl<'a> Montador<'a> {
                 Some((_, c @ Caixa::Tupla(_))) => self.nos_guardados(c, espera),
                 _ => {}
             }
+        }
+    }
+
+    /// Quem é cada linha e cada coluna: `times[i]` ao lado de `gols[i][j]`.
+    fn nomes_da_matriz(&self, id: u64, xs: &[Visto]) -> [Vec<String>; 2] {
+        let largura = |x: &Visto| match self.caixa(x) {
+            Some((_, Caixa::Vetor(ys))) => ys.len(),
+            _ => 0,
+        };
+        let papeis = self.papeis.get(&id).into_iter().flatten();
+        let (mut linhas, mut colunas) = (Vec::new(), Vec::new());
+        for p in papeis.clone() {
+            linhas.extend(&p.linhas);
+            colunas.extend(&p.colunas);
+        }
+        let colunas_dela = xs.first().map_or(0, largura);
+        let dois_lados = papeis
+            .clone()
+            .any(|p| p.rede == Some(super::indicios::RedeNoCodigo::DoisLados));
+        let certa = xs.iter().all(|x| largura(x) == colunas_dela);
+        let nomes = |fs: &[usize], n: usize| {
+            let achados = self.ctx.nomes_das_posicoes(fs, n, &self.papeis);
+            achados.filter(|_| certa).unwrap_or_default()
+        };
+        let r = [nomes(&linhas, xs.len()), nomes(&colunas, colunas_dela)];
+        // numa tabela quadrada os dois lados costumam ser as mesmas coisas: um
+        // só com nome parece engano
+        match r.iter().filter(|n| !n.is_empty()).count() {
+            1 if xs.len() == colunas_dela && !dois_lados => Default::default(),
+            _ => r,
         }
     }
 
@@ -836,6 +876,7 @@ impl<'a> Montador<'a> {
                         linhas: Vec::new(),
                         rede: None,
                         rotulos: Vec::new(),
+                        nomes: Default::default(),
                     }),
                 );
                 return true;
@@ -1386,6 +1427,7 @@ impl<'a> Montador<'a> {
                 id: dados,
                 forma: "matriz",
                 rotulos: self.ctx.rotulos_de(id, linhas.len()).unwrap_or_default(),
+                nomes: Default::default(),
                 linhas,
                 rede: Some(Box::new(d)),
             })
