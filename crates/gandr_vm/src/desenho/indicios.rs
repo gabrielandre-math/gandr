@@ -46,6 +46,21 @@ pub struct Ponta {
     pub dirigida: bool,
 }
 
+/// Um trecho de alturas: das casas `ini` até `fim + falta`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Faixa {
+    pub funcao: String,
+    pub ini: String,
+    pub fim: String,
+    pub falta: i64,
+    /// A variável que diz a altura do retângulo que o programa está medindo.
+    pub altura: Option<String>,
+    /// Ou a que guarda a maior área que ele já achou.
+    pub area: Option<String>,
+    /// A altura é a menor das duas pontas: o que cabe é o vão entre elas.
+    pub entre: bool,
+}
+
 /// O papel de uma estrutura no programa.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Papel {
@@ -70,6 +85,13 @@ pub struct Papel {
     /// `m[i][j]`: um vetor de nomes da mesma família diz quem é cada uma.
     pub linhas: Vec<usize>,
     pub colunas: Vec<usize>,
+    /// Os itens são alturas: o programa multiplica um deles pela distância
+    /// entre duas posições. E os trechos que ele mede.
+    pub barras: bool,
+    pub faixas: Vec<Faixa>,
+    /// A pilha escrita num vetor: a função e a variável que diz a última casa
+    /// ocupada. O que sobrou depois dela não vale mais.
+    pub topo: Option<(String, String)>,
     /// A família dos vértices da rede.
     pub vertices: Option<usize>,
     /// O programa liga sempre nos dois sentidos.
@@ -334,6 +356,8 @@ impl Indicios {
                 && !p.em_nos
                 && p.ponta.is_none()
                 && p.linhas.is_empty()
+                && !p.barras
+                && p.topo.is_none()
         })
     }
 
