@@ -8,7 +8,7 @@ import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
 import { comRegua, porCima } from './regua';
 import { prepararCasas } from './casas';
-import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
+import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -346,11 +346,15 @@ const nomeDaRede = (d: Desenho) => {
 function nomesDeFora(passos: Passo[]) {
   for (const p of passos)
     for (const d of p.desenhos) {
-      const campo = d.nomes.map((n) => /^isto\.([^.]+)$/.exec(n)?.[1]).find(Boolean);
-      if (!campo) continue;
-      const dono = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].find((v) => v.nome !== 'isto' && ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id);
-      const nome = dono && `${dono.nome}.${campo}`;
-      if (nome && d.nomes.every((n) => n.startsWith('isto.') || n === nome)) d.deFora = nome;
+      if (!d.nomes.some((n) => n.startsWith('isto.'))) continue;
+      const vs = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].filter((v) => v.nome !== 'isto' && ehRef(v.valor));
+      const deQuem = (campo: string) => vs.find((v) => p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id)?.nome;
+      const nomes = d.nomes.map((n) => {
+        const campo = /^isto\.([^.]+)$/.exec(n)?.[1];
+        const dono = campo && deQuem(campo);
+        return dono ? `${dono}.${campo}` : n;
+      });
+      if (nomes.join() !== d.nomes.join()) d.deFora = [...new Set(nomes)].join(' e ');
     }
 }
 
@@ -403,8 +407,9 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        // o núcleo ainda escreve na árvore o índice que saiu com a linha de antes
-        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (p.saindo?.includes(n) && !d.apontados?.some((a) => a.nome === n) ? [n] : [])));
+        // o núcleo ainda escreve na árvore o índice de um bloco que já fechou
+        const existe = (n: string) => [p.globais, ...p.quadros.map((q) => q.variaveis)].some((vs) => vs.some((v) => v.nome === n || (v.nome === 'isto' && ehRef(v.valor) && !!p.montao[String(v.valor.ref)]?.campos?.[n.replace(/^isto\./, '')])));
+        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (existe(n) ? [] : [n])));
         const ao = { ...(saiu.size ? semNomesNosNos(d.rede, saiu, () => undefined) : d.rede), id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
@@ -578,6 +583,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
       semSobras(todos);
+      abrirConstrutores(todos, linhas);
       dentroDasProntas(todos, linhas);
       semConstrutores(todos);
       if (!depois && resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set(), restos);
