@@ -1047,7 +1047,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     if (t < CONTA + 0.86) return ['explica', 'falando'];
     if (t < ERRO + 0.04) return ['certo', 'falando', 'aceno'];
     if (t < ARRUMA + 0.05) return ['erro', 'preocupado'];
-    return ['arrumou', 'falando', 'comemora'];
+    return ['arrumou', 'falando', 'orgulhoso']; // aqui o rosto enche a janela: no comemora os olhos dão a volta e somem na borda
   }
   function reger(a, t, agora) {
     const [nome, humor, gesto] = papelDe(a, t);
@@ -1178,7 +1178,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
         }
         if (v0 > 420 && s.vy < v0 * 0.55) { s.da += 0.95 * Math.min(1.25, a.peso); if (a.peso > 1.2) tremer(a, v0); }
       }
-      a.m.op.salto = a !== escolhido || t < PAROU || t > VOLTA ? 1 : t > ENTRA ? 0.14 : 0.3;
+      a.m.op.salto = t < PAROU || t > VOLTA ? 1 : a !== escolhido ? 0.3 : t > ENTRA ? 0.14 : 0.12; // aqui há texto em cima deles
       reger(a, t, agora);
       if (!calmo || trocouAto) {
         const p = mira(a, t, agora);
@@ -1395,7 +1395,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const t = tl.time(), d = estreita() ? 11 : 15, python = t > 3.15, y = t < 1.15 ? 0 : t < 1.45 ? 1 : t < 1.7 ? 4 : t < 1.9 ? 7 : t < 2.6 ? 4 : t < 3.15 ? 7 : t < 3.75 ? 2 : 4;
     [...antigo.children].forEach((l, i) => l.classList.toggle('viva', i === (python ? NO_PYTHON : IGUAL)[y]));
     const l = cod.linha(y);
-    return { ...l, d, cor: VERDE_ESCURO, broto: estreita() ? 0 : 42, olha: { x: l.x + innerWidth * 0.2, y: l.y }, humor: t > 1.9 && t < 2.35 ? 'curioso' : t > 3.4 ? 'parado cumprimenta' : 'parado' };
+    return { ...l, x: estreita() ? l.x : Math.max(30, l.x), d, cor: VERDE_ESCURO, broto: estreita() ? 0 : 42, olha: { x: l.x + innerWidth * 0.2, y: l.y }, humor: t > 1.9 && t < 2.35 ? 'curioso' : t > 3.4 ? 'parado cumprimenta' : 'parado' };
   };
 }
 
