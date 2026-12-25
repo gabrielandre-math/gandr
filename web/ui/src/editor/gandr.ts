@@ -2,7 +2,7 @@
 // recuo pelas chaves, dobra de blocos e autocompletar com palavras
 // reservadas, funções do padrão, módulos, trechos prontos e os nomes do
 // próprio programa.
-import { StreamLanguage, HighlightStyle, syntaxHighlighting, foldService, LanguageSupport, type StringStream } from '@codemirror/language';
+import { StreamLanguage, HighlightStyle, syntaxHighlighting, foldService, LanguageSupport, StringStream, type StreamParser } from '@codemirror/language';
 import { tags as t, Tag } from '@lezer/highlight';
 import { pickedCompletion, snippetCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { NATIVAS, MODULOS } from './nativas';
@@ -38,23 +38,43 @@ const TIPOS_ESCRITOS = ['inteiro', 'real', 'texto', 'logico', 'caractere', 'vazi
 export const interpolacao = Tag.define();
 
 interface EstadoLexico {
-  pilha: ('"' | "'" | 'int')[];
+  /** Textos abertos, de fora para dentro: a aspa (três, se o texto tem várias linhas), a crase de um caractere ou `int`, um `${`. */
+  pilha: string[];
   chaves: number[]; // profundidade de { } dentro de cada interpolação
   comentario: number; // profundidade de /* */ aninhados
-  nivel: number; // ( [ { abertos no código, para o recuo
-  casos: number[]; // o nível de cada `caso` aberto: as linhas dele ganham um recuo
-  continua: boolean; // a última coisa escrita foi um operador: a conta segue na linha de baixo
+  abertos: Aberto[]; // o que está aberto no código, para o recuo
+  recuo: number; // o recuo da linha de agora
+  ultimo: string; // o fim do código já lido: `;`, `{` ou um operador, que segue na linha de baixo
+  ternarios: number; // `?` de uma escolha entre dois valores à espera do `:`
+  cadeia: number; // quantos abertos havia numa linha de `.metodo()`; -1 fora de uma
+}
+
+/** Um `(`, `[`, `{` ou bloco de palavras (`entao`, `faca`, `repita`, `escolha`) ainda sem fecho. */
+interface Aberto {
+  readonly t: '(' | '[' | '{' | 'entao' | 'faca' | 'repita' | 'escolha';
+  /** O recuo da linha que abriu: o que está dentro fica um nível depois dela, e o fecho volta para ela. */
+  readonly recuo: number;
+  /** De uma `escolha`: se o último `caso` tem o código na linha de baixo. */
+  readonly caso?: 'nenhum' | 'embaixo' | 'ao lado';
+  readonly cadeia: number;
+  /** O `(` do `para (inicio; teste; passo)`. */
+  readonly para?: boolean;
 }
 
 const RE_NOME = /^[\p{L}_][\p{L}\p{N}_]*/u;
-/** Um `caso` ou `padrao` com o código na linha de baixo. */
-const RE_CASO = /^\s*(?:(?:caso(?![\p{L}\p{N}_])|padr[aã]o\s*:).*:\s*(?:\/\/.*)?$|padr[aã]o\s*:\s*(?:\/\/.*)?$|outrocaso\s*:?\s*(?:\/\/.*)?$)/u;
-/** O começo de outro `caso`: volta ao recuo da `escolha`. */
+/** Um `caso` ou `padrao` com o código na linha de baixo; no `escolha ... fimescolha` o `:` é opcional. */
+const RE_CASO = /^\s*(?:(?:caso(?![\p{L}\p{N}_])|padr[aã]o\s*:).*:\s*(?:\/\/.*)?$|padr[aã]o\s*:\s*(?:\/\/.*)?$|(?:outrocaso|caso(?![\p{L}\p{N}_])[^:]*)\s*:?\s*(?:\/\/.*)?$)/u;
+/** O começo de um `caso`. */
 const RE_COMECA_CASO = /^\s*(?:caso(?![\p{L}\p{N}_])|padr[aã]o\s*:|outrocaso(?![\p{L}\p{N}_]))/u;
 const RE_NUMERO = /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/;
 
+// O fecho de um comentário ou texto é um pedaço à parte: assim o recuo de uma linha
+// quebrada logo antes dele ainda sabe que está lá dentro.
+
 function comentarioDeBloco(stream: StringStream, s: EstadoLexico) {
+  const inicio = stream.pos;
   while (!stream.eol()) {
+    if (s.comentario === 1 && stream.pos > inicio && stream.match('*/', false)) break;
     if (stream.match('/*')) s.comentario++;
     else if (stream.match('*/')) {
       s.comentario--;
@@ -65,33 +85,60 @@ function comentarioDeBloco(stream: StringStream, s: EstadoLexico) {
 }
 
 function dentroDeTexto(stream: StringStream, s: EstadoLexico, aspa: string) {
-  if (stream.match('${')) {
+  const cru = aspa === '`' || aspa === 'c"';
+  const fim = aspa === 'c"' ? '"' : aspa;
+  if (!cru && stream.match('${')) {
     s.pilha.push('int');
     s.chaves.push(0);
     return 'interpolacao';
   }
+  const inicio = stream.pos;
   while (!stream.eol()) {
     const c = stream.peek();
-    if (c === '\\') {
+    if (c === '\\' && aspa !== 'c"') {
       stream.next();
       stream.next();
       continue;
     }
-    if (c === aspa) {
-      stream.next();
+    if (stream.match(fim, false)) {
+      if (stream.pos > inicio) break;
+      stream.match(fim);
       s.pilha.pop();
       break;
     }
-    if (c === '$' && stream.string.charAt(stream.pos + 1) === '{') break;
+    if (!cru && c === '$' && stream.string.charAt(stream.pos + 1) === '{') break;
     stream.next();
   }
   return 'string';
 }
 
-/** Fecha os `caso` de níveis mais fundos do que o de agora. */
-function fecharCasos(s: EstadoLexico) {
-  while (s.casos.length && s.casos[s.casos.length - 1] > s.nivel) s.casos.pop();
+const ABRE: Record<string, Aberto['t']> = { ')': '(', ']': '[', '}': '{' };
+
+/** Quem um fecho encerra: o par dele mais próximo. Um `(` esquecido no caminho não atrapalha, um bloco sim. */
+function quemFecha(abertos: Aberto[], palavra: string): number {
+  const par = ABRE[palavra];
+  for (let i = abertos.length - 1; i >= 0; i--) {
+    const t = abertos[i].t;
+    if (par ? t === par : t.length > 1 && serve(t, palavra)) return i;
+    if (t === '{' || (par && par !== '{' && t.length > 1)) return -1;
+  }
+  return -1;
 }
+
+function serve(bloco: string, palavra: string) {
+  if (palavra === 'ate') return bloco === 'repita';
+  if (palavra === 'senao' || palavra === 'fimse') return bloco === 'entao';
+  return palavra === 'fimescolha' ? bloco === 'escolha' : bloco === 'faca';
+}
+
+function fechar(s: EstadoLexico, palavra: string, comecoDaLinha: boolean) {
+  const i = quemFecha(s.abertos, palavra);
+  if (i < 0) return;
+  if (comecoDaLinha) s.cadeia = s.abertos[i].cadeia;
+  s.abertos.length = i;
+}
+
+const abrir = (s: EstadoLexico, t: Aberto['t'], mais?: Partial<Aberto>) => s.abertos.push({ t, recuo: s.recuo, cadeia: s.cadeia, ...mais });
 
 function codigo(stream: StringStream, s: EstadoLexico) {
   if (stream.eatSpace()) return null;
@@ -105,10 +152,10 @@ function codigo(stream: StringStream, s: EstadoLexico) {
     return comentarioDeBloco(stream, s);
   }
   const c = stream.peek() || '';
-  if (c === '"' || c === "'") {
-    stream.next();
-    s.pilha.push(c);
-    return dentroDeTexto(stream, s, c);
+  const aspa = (stream.match(/^(?:"""|'''|c"|["'`])/) as RegExpMatchArray | null)?.[0];
+  if (aspa) {
+    s.pilha.push(aspa);
+    return 'string';
   }
   if (c === '#') {
     stream.next();
@@ -148,10 +195,16 @@ function codigo(stream: StringStream, s: EstadoLexico) {
       }
       s.chaves[i]--;
     }
-  } else if (c === '{' || c === '(' || c === '[') s.nivel++;
-  else if (c === '}' || c === ')' || c === ']') {
-    s.nivel = Math.max(0, s.nivel - 1);
-    fecharCasos(s);
+  } else if (c === '{' || c === '(' || c === '[') {
+    const antes = stream.string.slice(0, stream.start);
+    if (c === '{' && /(?<![\p{L}\p{N}_.])escolh(?:a|er)(?![\p{L}\p{N}_])[^{};]*$/u.test(antes)) abrir(s, c, { caso: 'nenhum' });
+    else abrir(s, c, c === '(' && /(?<![\p{L}\p{N}_.])para\s*$/u.test(antes) ? { para: true } : undefined);
+  } else if (ABRE[c]) fechar(s, c, !stream.string.slice(0, stream.start).trim());
+  else if (c === ';') {
+    // a instrução acabou: um `(` ou `[` ainda aberto foi esquecido e não empurra as linhas de baixo
+    let i = s.abertos.length;
+    while (i && /[([]/.test(s.abertos[i - 1].t) && !s.abertos[i - 1].para) i--;
+    if (!i || !s.abertos[i - 1].para) s.abertos.length = i;
   }
   if (/[+\-*/%=<>!&|^~?:]/.test(c)) return 'operator';
   if (/[{}()[\]]/.test(c)) return 'bracket';
@@ -169,59 +222,147 @@ const chaveAdiante = (stream: StringStream) => /^\s*\{/.test(stream.string.slice
  */
 function recuoDePalavra(stream: StringStream, s: EstadoLexico, chave: string) {
   const comecoDaLinha = stream.string.slice(0, stream.start).trim() === '';
-  if (chave === 'entao') s.nivel++;
-  else if ((chave === 'faca' || chave === 'repita') && !chaveAdiante(stream)) s.nivel++;
-  else if (chave === 'escolha' && !stream.string.slice(stream.pos).includes('{')) s.nivel++;
-  else if (/^fim(para|enquanto|se|escolha)$/.test(chave) || (chave === 'ate' && comecoDaLinha)) {
-    s.nivel = Math.max(0, s.nivel - 1);
-    fecharCasos(s);
-  }
+  if (chave === 'entao' || chave === 'faca' || chave === 'repita') {
+    if (!chaveAdiante(stream)) abrir(s, chave);
+  } else if (chave === 'escolha') {
+    if (!stream.string.slice(stream.pos).includes('{')) abrir(s, chave, { caso: 'nenhum' });
+  } else if (chave === 'senao') {
+    // o `senao` de `se ... entao` fecha um bloco e abre outro
+    if (quemFecha(s.abertos, chave) >= 0) {
+      fechar(s, chave, comecoDaLinha);
+      abrir(s, 'entao');
+    }
+  } else if (/^fim(para|enquanto|se|escolha)$/.test(chave) || (chave === 'ate' && comecoDaLinha)) fechar(s, chave, comecoDaLinha);
 }
 
-/** Linhas que voltam um nível: fechamentos e as palavras que fecham um bloco. */
-const RE_FECHA = /^\s*([}\])]|(fimpara|fimenquanto|fimse|fimescolha|outrocaso)(?![\p{L}\p{N}_])|sen[aã]o\s*$|at[eé](?![\p{L}\p{N}_]))/u;
+/** O fecho no começo da linha, se houver: `}`, `)`, `]` ou a palavra que encerra o bloco. */
+function fechoNoComeco(texto: string): string | null {
+  const m = /^\s*(?:([}\])])|(fimpara|fimenquanto|fimse|fimescolha|sen[aã]o|at[eé])(?![\p{L}\p{N}_]))/u.exec(texto);
+  return m && (m[1] || semAcentos(m[2]));
+}
 
-export const gandrStream = StreamLanguage.define<EstadoLexico>({
+/** Uma declaração na primeira coluna: o que ficou aberto acima dela foi esquecido. */
+const RE_DO_COMECO = /^(?:(?:abstrat[ao]\s+)?(?:fun[cç][aã]o\s+[\p{L}_]|classe\s|interface\s|registro\s|enumera[cç][aã]o\s)|importar\s)/u;
+
+/** O operador no fim da linha deixa a conta para a linha de baixo. */
+const RE_SEGUE = /(?:[+\-*/\\%^=&|<]|\s>|>=|>>|(?<![\p{L}\p{N}_)\]])!|\.)$/u;
+const RE_NAO_SEGUE = /(?:\+\+|--|=>|->|\.\*)$/;
+
+const segue = (ultimo: string) => /^(?:e|ou|\?|:)$/.test(ultimo) || (RE_SEGUE.test(ultimo) && !RE_NAO_SEGUE.test(ultimo));
+
+const leitor: StreamParser<EstadoLexico> = {
   name: 'gandr',
-  startState: () => ({ pilha: [], chaves: [], comentario: 0, nivel: 0, casos: [], continua: false }),
-  copyState: (s) => ({ ...s, pilha: s.pilha.slice(), chaves: s.chaves.slice(), casos: s.casos.slice() }),
+  startState: () => ({ pilha: [], chaves: [], comentario: 0, abertos: [], recuo: 0, ultimo: '', ternarios: 0, cadeia: -1 }),
+  copyState: (s) => ({ ...s, pilha: s.pilha.slice(), chaves: s.chaves.slice(), abertos: s.abertos.slice() }),
   token(stream, s) {
-    // texto sem fechar para no fim da linha (como no compilador)
+    // texto sem fechar para no fim da linha (como no compilador), menos o de três aspas
     if (stream.sol() && s.pilha.length) {
-      s.pilha = [];
-      s.chaves = [];
+      s.pilha = s.pilha.slice(0, s.pilha.findIndex((p) => p.length === 3 && p !== 'int') + 1);
+      s.chaves = s.chaves.slice(0, s.pilha.filter((p) => p === 'int').length);
     }
     if (s.comentario > 0) return comentarioDeBloco(stream, s);
-    if (stream.sol() && RE_COMECA_CASO.test(stream.string)) {
-      while (s.casos.length && s.casos[s.casos.length - 1] >= s.nivel) s.casos.pop();
-      if (RE_CASO.test(stream.string)) s.casos.push(s.nivel);
-    }
+    if (stream.sol() && !s.pilha.length && /\S/.test(stream.string)) comecarLinha(stream, s);
     const topo = s.pilha[s.pilha.length - 1];
-    if (topo === '"' || topo === "'") return dentroDeTexto(stream, s, topo);
+    if (topo && topo !== 'int') return dentroDeTexto(stream, s, topo);
     const tipo = codigo(stream, s);
     if (tipo && tipo !== 'comment' && !s.pilha.length) {
       const t = stream.current();
-      s.continua = tipo === 'operator' ? !/[?:!]/.test(t) && !/(?:\+\+|--)$/.test(stream.string.slice(0, stream.pos)) : tipo === 'keyword' && /^(?:e|ou)$/.test(t);
+      if (t === '?' && /\s\?$/.test(stream.string.slice(0, stream.pos))) {
+        s.ternarios++;
+        s.ultimo = t;
+      } else if (t === ':' && s.ternarios) {
+        s.ternarios--;
+        s.ultimo = t;
+      } else if (t === '?' || t === ':') s.ultimo = '';
+      else {
+        if (/[;{}]/.test(t)) s.ternarios = 0;
+        s.ultimo = tipo === 'operator' || tipo === 'punctuation' ? stream.string.slice(Math.max(0, stream.pos - 2), stream.pos) : t;
+        // o nome depois do ponto pode ser igual a uma palavra: `x.e`
+        if (tipo !== 'keyword' && /^(?:e|ou)$/.test(t)) s.ultimo = '';
+      }
     }
     return tipo;
   },
   indent(s, textoDepois, cx) {
-    if (s.comentario > 0) return null;
-    const fecha = RE_FECHA.test(textoDepois) ? 1 : 0;
-    const nivel = Math.max(0, s.nivel - fecha);
-    // o `caso` do nível que esta linha fecha, ou que outro `caso` encerra, não conta
-    const limite = fecha ? nivel : RE_COMECA_CASO.test(textoDepois) ? s.nivel - 1 : s.nivel;
-    const casos = s.casos.filter((n) => n <= limite).length;
-    const segue = !fecha && (s.continua || /^\s*\.[\p{L}_]/u.test(textoDepois)) ? 1 : 0;
-    return (nivel + casos + segue) * cx.unit;
+    if (s.comentario > 0 || s.pilha.some((p) => p === '"""' || p === "'''")) return null;
+    const vazia = !textoDepois.trim();
+    const fecho = fechoNoComeco(textoDepois);
+    if (fecho) {
+      const i = quemFecha(s.abertos, fecho);
+      if (i >= 0) return s.abertos[i].recuo;
+    }
+    const topo = s.abertos[s.abertos.length - 1];
+    const base = topo ? topo.recuo + cx.unit : 0;
+    if (topo?.caso) {
+      if (RE_COMECA_CASO.test(textoDepois)) return base;
+      // linha vazia: o lugar do próximo `caso`, ou do código do `caso` que ficou aberto
+      if (vazia && topo.caso !== 'embaixo') return base;
+      return base + cx.unit;
+    }
+    // depois de `.metodo()` sem `;`, a cadeia ainda pode seguir
+    if (vazia && s.cadeia === s.abertos.length && !/;$/.test(s.ultimo)) return s.recuo;
+    return base + (segue(s.ultimo) || /^\s*\??\.[\p{L}_]/u.test(textoDepois) ? cx.unit : 0);
   },
   languageData: {
     commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
-    closeBrackets: { brackets: ['(', '[', '{', '"', "'"] },
-    indentOnInput: /^\s*(?:[}\])]|fimpara|fimenquanto|fimse|fimescolha|outrocaso|senão|senao|at[eé] |caso [^:]*:|padr[aã]o\s*:|\.[\p{L}_])$/u,
+    closeBrackets: { brackets: ['(', '[', '{', '"', "'", '`', '"""', "'''"] },
+    indentOnInput: /^\s*(?:[}\])]|fimpara|fimenquanto|fimse|fimescolha|outrocaso|senão|senao|at[eé] |caso |padr[aã]o\s*:|\??\.[\p{L}_])$/u,
   },
   tokenTable: { interpolacao, function: t.function(t.variableName) },
-});
+};
+
+function comecarLinha(stream: StringStream, s: EstadoLexico) {
+  s.recuo = stream.indentation();
+  if (s.recuo === 0 && RE_DO_COMECO.test(stream.string)) s.abertos = [];
+  s.cadeia = /^\s*\??\.[\p{L}_]/u.test(stream.string) ? s.abertos.length : -1;
+  const i = s.abertos.length - 1;
+  if (s.abertos[i]?.caso && RE_COMECA_CASO.test(stream.string)) {
+    const comDoisPontos = s.abertos[i].t === '{';
+    const embaixo = RE_CASO.test(stream.string) && (!comDoisPontos || /:\s*(?:\/\/.*)?$/.test(stream.string));
+    s.abertos[i] = { ...s.abertos[i], caso: embaixo ? 'embaixo' : 'ao lado' };
+  }
+}
+
+export const gandrStream = StreamLanguage.define<EstadoLexico>(leitor);
+
+function lerLinha(s: EstadoLexico, linha: string, recuo?: number) {
+  const stream = new StringStream(linha, 4, 4, recuo);
+  while (!stream.eol()) {
+    stream.start = stream.pos;
+    leitor.token(stream, s);
+  }
+}
+
+/**
+ * O recuo certo de cada linha de `de` a `ate` (contadas do zero), como no formatador: cada
+ * linha é medida contra o recuo novo das de cima, não contra o que elas tinham. Dentro de
+ * um comentário de bloco as linhas acompanham a que o abriu.
+ */
+export function recuosCertos(linhas: string[], de: number, ate: number): number[] {
+  const s = leitor.startState!(4);
+  const cx = { unit: 4 } as Parameters<NonNullable<StreamParser<EstadoLexico>['indent']>>[2];
+  for (let i = 0; i < de; i++) lerLinha(s, linhas[i]);
+  const r: number[] = [];
+  const soComentario: number[] = [];
+  let desvio = 0;
+  for (let i = de; i <= ate; i++) {
+    const linha = linhas[i];
+    const tinha = /^ */.exec(linha)![0].length;
+    const certo = linha.trim() ? leitor.indent!(s, linha.trimStart(), cx) as number | null : 0;
+    // o texto de várias linhas não muda: os espaços são dele
+    r.push(certo ?? (s.comentario ? Math.max(0, tinha + desvio) : tinha));
+    if (certo !== null && linha.trim()) desvio = certo - tinha;
+    lerLinha(s, linha, r[r.length - 1]);
+    if (certo === null || !linha.trim()) continue;
+    // um comentário sozinho fica com a linha que ele explica, a de baixo
+    if (/^\s*(?:\/\/|\/\*.*\*\/\s*$)/.test(linha)) soComentario.push(r.length - 1);
+    else {
+      if (!fechoNoComeco(linha)) for (const k of soComentario) r[k] = certo;
+      soComentario.length = 0;
+    }
+  }
+  return r;
+}
 
 export const realceGandr = HighlightStyle.define([
   { tag: t.comment, color: 'var(--c-com)', fontStyle: 'italic' },
