@@ -261,7 +261,7 @@ export class Mascote {
   /** O ângulo de cada parte neste quadro. Dois braços vizinhos nunca fecham o vão entre eles. */
   private angulos: number[] = [];
   private medirPartes() {
-    const ps = PARTES[this.quem], n = ps.length, a = (this.angulos = this.soltas.map((q, j) => dobra(ps[j], q.v.a)));
+    const ps = PARTES[this.quem] ?? [], n = ps.length, a = (this.angulos = this.soltas.map((q, j) => dobra(ps[j], q.v.a)));
     if (VAO[this.quem]) for (let vez = 0; vez < 3; vez++) for (let j = 0; j < n; j++) { const k = (j + 1) % n, passa = a[k] - a[j] - VAO[this.quem]!; if (passa > 0) { a[j] += passa / 2; a[k] -= passa / 2; } }
   }
   /** A volta inteira mais perto, contando o embalo: quem é interrompido girando termina para o lado em que ia. */
