@@ -492,6 +492,31 @@ se j >= 0 e ganha(fora, tabela[j]) { escreva("sobe"); }
     tem(frases, 'ganha(fora, "Leste")?', 'o objeto numa pergunta aparece pelo nome, e não com todos os campos');
   }
   {
+    // quem usa `produzir` entrega um valor e espera: não termina, e o que tem por dentro não é argumento
+    const { frases } = await contar(`funcao tresEmTres(ate1: inteiro): Iteravel<inteiro> {
+    var passo1 = 3;
+    enquanto passo1 <= ate1 { produzir passo1; passo1 += 3; }
+}
+para cada bloco em tresEmTres(6) { escreva(bloco); }
+`);
+    tem(frases, 'O programa pede um valor a tresEmTres(6).');
+    tem(frases, 'tresEmTres(6) entrega 3. Ela para aqui');
+    tem(frases, 'pede o próximo valor a tresEmTres(6). Ela continua de onde parou.');
+    tem(frases, 'tresEmTres(6) não tem mais o que entregar.');
+    tem(frases, '1 chamada.', 'pedir o próximo não é chamar de novo');
+  }
+  {
+    const { frases } = await contar(`classe Fruta { publico nome: texto; construtor(nome: texto) { isto.nome = nome; } }
+var pera = novo Fruta("pera");
+var cesta = [novo Fruta("uva"), pera];
+para i em 0..2 { se cesta[i] == pera { escreva(i); } }
+var recado = "bom dia, turma";
+recado += " da tarde";
+`);
+    tem(frases, '"uva" é igual a "pera"?', 'o objeto lido de uma casa aparece pelo nome');
+    nao(frases, /^recado era/, 'o texto que cresceu não é repetido inteiro');
+  }
+  {
     // a troca com o vetor em casas: acende quem recebe
     const codigo = `var fila = ["dado", "bola", "anel"];
 var i = 0;
