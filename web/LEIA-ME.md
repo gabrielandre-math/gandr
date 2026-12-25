@@ -148,6 +148,9 @@ sh web/pagina.sh
 python3 web/servir.py 8000 web/pagina
 ```
 
+Os campos `landing` e `editor` do fluxo aceitam um commit cada um. Para publicar
+só a landing, escreva em `editor` o commit do editor que já está no ar.
+
 ## Testes
 
 ```sh
