@@ -1,7 +1,7 @@
 // Vetor, tupla, conjunto e o texto lido letra por letra: casas em linha.
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { novo } from './arranjo';
-import type { Apontado, Desenho } from './rastro';
+import type { Apontado, Desenho, Valor } from './rastro';
 import type { Bloco } from './planta';
 import { cabeNoVetor, CASA, casasAVista, CURTO, divisoes, type EmLetras, emQueCasa, escritaDe, fileirasEm, FORA, foraDoTrecho, janela, larguraDe, LETRA, medidaDaCasa, nota, num, tamanhoDaCasa, type Tamanhos, textoDoTitulo, titulo, VAO } from './medidas';
 
@@ -98,10 +98,13 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
   };
   const cortada = maximo > cabem;
   // as casas de quem guarda objetos ficam uma embaixo da outra, cada uma do lado do cartão dela
+  const figura = t.figuras.get(ds[0].id);
   const deCima = (): Bloco => {
-    const [w, cabe, tam, alto] = [larga, cabeNaLarga, tamDaLarga, altoDaLarga];
+    // num desenho feito de textos, as letras de uma linha caem embaixo das da outra
+    const [w, cabe, tam, alto] = figura ? [figura * 26 * 0.6 + 28, figura, 26, 40] : [larga, cabeNaLarga, tamDaLarga, altoDaLarga];
+    const escrita = figura ? (x: Valor) => (x.texto ?? '').replace(/^"([\s\S]*)"$/, '$1') : escritas[0];
     const [d, xs] = [ds[0], vs[0]];
-    const [passo, margem] = [alto + VAO, 44 + larguraDe(t.maisNome.get(d.id) ?? 0, 26) + 16];
+    const [passo, margem] = [alto + (figura ? 2 : VAO), 44 + larguraDe(t.maisNome.get(d.id) ?? 0, 26) + 16];
     const [W, H] = [Math.max(w, larguraDe(letrasDoTitulo, 25)) + margem, 44 + (antes ? 44 : 0) + cabem * passo + (depois ? 44 : 0) + (cortada ? 34 : 0)];
     return {
       w: W,
@@ -119,7 +122,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
           if (!casa && !aqui.length) continue;
           const cy = topo + (k < 0 ? -alto / 2 - 24 : casa ? (k - de) * passo : (k - de) * passo - alto / 2 + 18);
           const fora = foraDoTrecho(d.trecho, k, indices);
-          if (casa) m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: cx, y: cy, w, h: alto, esp: 28, texto: cortar(escritas[0](xs[k]), cabe), tam, apagado: fora ? FORA : 0, usado: usadas(k) && !fora ? 1 : 0, entra: [0, 60], sai: [0, 60] }));
+          if (casa) m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: cx, y: cy, w, h: alto, esp: figura ? 8 : 28, texto: cortar(escrita(xs[k]), cabe), tam, apagado: fora ? FORA : 0, usado: usadas(k) && !fora ? 1 : 0, entra: [0, 60], sai: [0, 60] }));
           m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: cx - w / 2 - 22, y: cy, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
           let ox = cx - w / 2 - 40;
           for (const a of aqui) {
@@ -132,6 +135,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
       },
     };
   };
+  if (figura && !junto) return [deCima()];
   if (emPe && !junto) return [deCima(), ...divisoes(cabem).map((n) => forma(n, Math.ceil(cabem / n), false))];
   return divisoes(cabem).flatMap((n) => {
     const linhas = Math.ceil(cabem / n);

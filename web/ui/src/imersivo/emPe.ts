@@ -189,6 +189,57 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
   return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}) } : null;
 }
 
+const florestas = new WeakMap<Cena, Cena | null>();
+/** Várias árvores lado a lado, numa tela em pé: uma embaixo da outra. Nada quando a árvore é uma só. */
+export function arvoresEmPe(d: Desenho): Cena | null {
+  const c = d.cena!;
+  let r = florestas.get(c);
+  if (r === undefined) florestas.set(c, (r = d.forma === 'árvore' ? empilhar(c, d.apontam ?? []) : null));
+  return r;
+}
+function empilhar(c: Cena, apontam: [string, string][]): Cena | null {
+  const nos = c.pecas.filter((q) => q.chave && (q.tipo === 'circulo' || q.tipo === 'caixa'));
+  const chefe = new Map(nos.map((q) => [q.chave!, q.chave!]));
+  const raiz = (k: string): string => (chefe.get(k) === k ? k : raiz(chefe.get(k)!));
+  const donoDe = (q: Peca): string | undefined => {
+    const k = q.chave ?? '';
+    if (chefe.has(k)) return k;
+    if (q.tipo === 'linha') return [...chefe.keys()].find((n) => k.startsWith(`${n}>`));
+    const dono = /^(o\d+)\.r\d*$/.exec(k)?.[1] ?? apontam.find(([nome]) => k === `nome:${nome}`)?.[1];
+    return dono && chefe.has(dono) ? dono : undefined;
+  };
+  for (const q of c.pecas) {
+    const a = donoDe(q);
+    if (!a) return null;
+    if (q.tipo !== 'linha') continue;
+    const b = q.chave!.slice(a.length + 1);
+    if (!chefe.has(b)) return null;
+    chefe.set(raiz(b), raiz(a));
+  }
+  const grupos = new Map<string, { pecas: Peca[]; x0: number; x1: number; y0: number; y1: number }>();
+  for (const q of c.pecas) {
+    const k = raiz(donoDe(q)!);
+    const g = grupos.get(k) ?? { pecas: [], x0: Infinity, x1: 0, y0: Infinity, y1: 0 };
+    grupos.set(k, g);
+    g.pecas.push(q);
+    const letras = (q.texto ?? '').length * LETRA;
+    const [x, y, w, h] = q.tipo === 'circulo' ? [q.cx! - q.r!, q.cy! - q.r!, q.r! * 2, q.r! * 2]
+      : q.tipo === 'texto' ? [q.x! - (q.ancora === 'end' ? letras : q.ancora === 'middle' ? letras / 2 : 0), q.y! - 12, letras, 16]
+        : q.tipo === 'caixa' ? [q.x!, q.y!, q.largura!, q.altura!] : [q.pontos![0][0], q.pontos![0][1], 0, 0];
+    [g.x0, g.x1, g.y0, g.y1] = [Math.min(g.x0, x), Math.max(g.x1, x + w), Math.min(g.y0, y), Math.max(g.y1, y + h)];
+  }
+  if (grupos.size < 2) return null;
+  const gs = [...grupos.values()].sort((a, b) => a.x0 - b.x0);
+  const largura = Math.max(...gs.map((g) => g.x1 - g.x0)) + 20;
+  let y = 12;
+  const pecas = gs.flatMap((g) => {
+    const [dx, dy] = [(largura - g.x1 - g.x0) / 2, y - g.y0];
+    y += g.y1 - g.y0 + 20;
+    return g.pecas.map((q): Peca => ({ ...q, ...(q.cx === undefined ? {} : { cx: q.cx + dx, cy: q.cy! + dy }), ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([a, b]): [number, number] => [a + dx, b + dy]) }));
+  });
+  return { ...c, largura, altura: y, pecas };
+}
+
 const grafosProntos = new WeakMap<Cena, Cena | null>();
 /**
  * Um grafo deitado, numa tela em pé: as linhas de vértices viram colunas, com

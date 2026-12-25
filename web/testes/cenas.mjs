@@ -499,7 +499,7 @@ escreva(onde);
     const hs = [...atores].filter(([k]) => k.startsWith('peca:')).map(([, a]) => a.h);
     confere(arranjo.cenario === 'colunas' && /a partir de 1\d\d/.test(nome?.texto ?? ''), `barras (${onde}): o nome do vetor e o começo delas`, nome?.texto);
     confere(Math.max(...hs) > 1.8 * Math.min(...hs), `barras (${onde}): a diferença se vê`, hs);
-    confere([...atores.values()].some((a) => a.texto === 'alvo = 170' && a.tam >= 30), `barras (${onde}): o valor procurado em letra de ler`);
+    confere(atores.get('var:alvo')?.texto === '170' && atores.get('var:alvo').tam >= 30 && [...atores.values()].some((a) => a.texto === 'alvo'), `barras (${onde}): o valor procurado em letra de ler`);
     const p = arranjo.ponto(ev.para);
     const i = [...atores].find(([k]) => /^indice:\d+:i$/.test(k))?.[1];
     confere(Math.abs(p.y - i.y) > i.tam * 0.8, `barras (${onde}): a bolinha não tapa o nome do índice`, [p, i.y]);

@@ -899,7 +899,12 @@ function saoGrandezas(passos: Passo[], d: Desenho, vs: Valor[][]): boolean {
   const indices = new Set(passos.flatMap((p) => p.desenhos.flatMap((x) => (x.apontados ?? []).map((a) => a.nome))));
   for (const p of passos) for (const v of variaveisDe(p)) if (!indices.has(v.nome) && !ehRef(v.valor) && valores.has(v.valor.texto)) guardam.add(v.nome);
   const doVetor = (t: string) => [...nomes].some((n) => new RegExp(`(^|\\.)${n}\\[`).test(t)) || (guardam.has(t) && ([...nomes].some((n) => usos[n]?.includes(t)) || passos.some((p) => p.contas.some((c) => c.partes.some((x) => x.texto.includes('[') && [...nomes].some((n) => x.texto.startsWith(`${n}[`)))))));
-  return passos.some((p) => p.contas.some((c) => c.perguntas?.some((q) => q.op && /[<>]/.test(q.op) && q.esq && q.dir && (doVetor(q.esq.texto) || doVetor(q.dir.texto)))));
+  // procurar um valor também compara medidas; com um algarismo só, o mais provável é um código
+  const medidas = vs.some((v) => v.some((x) => Number(x.texto) >= 10));
+  const procura = (q: { op?: string; esq?: { texto: string }; dir?: { texto: string } }) => medidas && q.op === '==' && [[q.esq, q.dir], [q.dir, q.esq]].some(([x, y]) => doVetor(x!.texto) && /^[\p{L}_][\p{L}\p{N}_]*$/u.test(y!.texto));
+  return passos.some((p) => p.contas.some((c) => c.perguntas?.some((q) => q.op && q.esq && q.dir && (/[<>]/.test(q.op) ? doVetor(q.esq.texto) || doVetor(q.dir.texto) : procura(q)))
+    // `(v[i] > v[k]) == sobe`: a comparação é um pedaço da pergunta
+    || c.partes.some((x) => { const m = /^([^<>=]+) [<>]=? ([^<>=]+)$/.exec(x.texto); return !!m && (doVetor(m[1]) || doVetor(m[2])); })));
 }
 
 /** As variáveis simples cabem ao lado da estrutura, sem cobrir nada. */
