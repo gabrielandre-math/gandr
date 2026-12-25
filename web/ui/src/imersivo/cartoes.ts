@@ -1,7 +1,7 @@
 // Os objetos que ninguém desenha: cartões com os campos, ligados por setas.
 import { cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
-import { aoLongo, cantosMacios, pelosVaos } from './desvio';
+import { aoLongo, cantosMacios, cruzam, pelosVaos } from './desvio';
 import { ehRef, variaveisDe, type Passo } from './rastro';
 import { emTexto, ehOpcao } from './nome';
 import type { Bloco } from './planta';
@@ -651,7 +651,9 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           if (!pontos && casa !== undefined && Math.abs(la.y - lb.y) > (la.h + lb.h) / 2 + 16) pontos = daCasa(la, lb, casa);
           if (!pontos || !livre(pontos)) {
             const mais = longe ? 74 : volta ? 15 : 0;
-            pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa, o.emPe ? [18, 28, 44] : undefined);
+            pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa);
+            // sem corredor livre rente aos cartões, um mais para fora
+            if (o.emPe && (!livre(pontos) || deOutros.some((f) => cruzam(pontos!, f)))) pontos = pelosVaos(la, lb, outras, deOutros, casa, [18, 28, 44]);
           }
           feitas.push({ de: id, pontos });
           // muitas setas ao mesmo tempo não se seguem com os olhos: as de quem a linha não usa ficam ao fundo

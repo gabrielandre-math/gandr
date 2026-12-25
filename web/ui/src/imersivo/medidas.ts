@@ -469,13 +469,13 @@ function verQuadro(q: Quadro, xs: Valor[]) {
   else if (ts.length > 2 || q.tamanhos.size) q.tamanhos.add(a);
   // palavras têm letras variadas; um desenho repete meia dúzia de sinais
   const sinais = new Set(ts.join(''));
-  // uma lista que vai ganhando palavras de letras, todas do mesmo tamanho, é uma lista de palavras
+  // uma lista que vai ganhando palavras de letras até ficar bem mais alta do que larga é uma lista de palavras, e não uma grade
   if (q.itens !== undefined && q.itens !== xs.length) q.cresce = true;
   q.itens = xs.length;
   q.palavras = (q.palavras ?? true) && [...sinais].every((c) => /\p{L}/u.test(c));
   q.sinais &&= sinais.size <= 8 && [...sinais].some((c) => !/[\p{L}\d]/u.test(c));
 }
-const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
+const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), parou: new WeakMap(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };

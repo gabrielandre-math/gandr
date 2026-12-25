@@ -30,7 +30,7 @@ const BAIXA = 50;
  * paralelos, lidos com o mesmo índice, ficam um embaixo do outro com as mesmas
  * colunas, e a posição aparece uma vez só.
  */
-export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean, emPe = false): Bloco[] {
+export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean, emPe = false, grupo = ds.map((d) => d.id)): Bloco[] {
   const p = e.passo;
   const vs = ds.map((d) => p.montao[String(d.id)]?.itens || []);
   const escritas = ds.map((d) => escritaDe(p, t.pelaClasse.has(d.id)));
@@ -158,19 +158,21 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
       },
     };
   };
+  const todas = grupo.length < 7 ? [...grupo].sort((a, b) => (t.ordem.get(a) ?? 0) - (t.ordem.get(b) ?? 0)) : ds.map((d) => d.id);
   /** Vetores paralelos em pé: cada um é uma coluna da largura dele, e a posição é a da linha. */
   const emColunas = (): Bloco => {
-    const cada = ds.map((d) => {
-      const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, 56, 24);
-      const nome = textoDoTitulo(d);
-      return { w: Math.max(w, Math.min(150, larguraDe(nome.length, 22) + 6)), cabe, tam, nome };
+    // a coluna de um que ainda não nasceu já tem o lugar dela
+    const cada = todas.map((id) => {
+      const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(id) || 1, 56, 24);
+      return { id, w: Math.max(w, Math.min(150, larguraDe(t.titulo.get(id) ?? 0, 22) + 6)), cabe, tam };
     });
     const alto = 56;
     const passo = alto + VAO;
-    const margem = 44 + larguraDe(Math.max(0, ...ds.map((d) => t.maisNome.get(d.id) ?? 0)), 26) + 16;
-    const [cima, baixo] = [44 + (antes ? 40 : 0), depois ? 40 : 0];
+    const margem = 44 + larguraDe(Math.max(0, ...todas.map((id) => t.maisNome.get(id) ?? 0)), 26) + 16;
+    const linhas = Math.max(...todas.map((id) => t.itens.get(id) ?? 0), maximo);
+    const [cima, baixo] = [44 + (todas.some((id) => t.antes.has(id)) ? 40 : 0), todas.some((id) => t.depois.has(id)) ? 40 : 0];
     const W = margem + cada.reduce((n, c) => n + c.w + 14, -14);
-    const H = cima + maximo * passo + baixo;
+    const H = cima + linhas * passo + baixo;
     return {
       id: 'c',
       w: W,
@@ -180,11 +182,11 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
       por(m, x, y) {
         const topo = y - H / 2 + cima + alto / 2;
         let esq = x - W / 2 + margem;
+        const meio = new Map(cada.map((c) => [c.id, (esq += c.w + 14) - 14 - c.w / 2]));
         ds.forEach((d, i) => {
-          const c = cada[i];
-          const cx = esq + c.w / 2;
-          esq += c.w + 14;
-          m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: cx, y: y - H / 2 + 12, texto: cortar(c.nome, Math.floor((c.w + 8) / 13.2)), tam: 22, peso: 600, apagado: 0.2 }));
+          const c = cada.find((c) => c.id === d.id)!;
+          const cx = meio.get(d.id)!;
+          m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: cx, y: y - H / 2 + 12, texto: cortar(textoDoTitulo(d), Math.floor((c.w + 8) / 13.2)), tam: 22, peso: 600, apagado: 0.2 }));
           vs[i].forEach((v, k) => {
             const fora = foraDoTrecho(d.trecho, k, indices);
             const passada = !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
@@ -221,7 +223,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const linhas = Math.ceil(cabem / n);
     const normais = junto ? [forma(n, linhas, true), forma(n, linhas, false)] : [forma(n, linhas, false)];
     return [...normais, forma(n, linhas, true, true), forma(n, linhas, false, true)];
-  }).concat(lista, estreita && junto && maximo > 2 && maximo <= EM_COLUNAS && ds.some((d) => medidaDaCasa(t, d.id, true).w > 96) ? [{ ...emColunas(), perde: 0.05 }] : []);
+  }).concat(lista, estreita && todas.length > 1 && maximo > 2 && todas.every((id) => (t.itens.get(id) ?? 0) <= EM_COLUNAS) && todas.some((id) => medidaDaCasa(t, id, true).w > 96) ? [{ ...emColunas(), perde: 0.05 }] : []);
 }
 
 /** Um texto que o programa lê letra por letra: uma casa para cada letra. */
