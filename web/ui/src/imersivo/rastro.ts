@@ -210,6 +210,8 @@ export interface Desenho {
   inteiro?: Desenho;
   /** O nome dele visto de fora do método: `altos.v` no lugar de `isto.v`. */
   deFora?: string;
+  /** O iterador que anda por esta lista, enquanto um método dele roda. */
+  anda?: number;
   /** Numa tabela, as casas em que uma lista de casas do programa está agora. */
   porCima?: number[][];
   /** O nome no alto do bloco, quando não é o da variável. */
@@ -286,6 +288,8 @@ export interface Passo {
   /** Os campos (`Caixa.cliente`) que não dizem quem o objeto é, e as classes que vão junto do nome. */
   semNome?: Set<string>;
   comClasse?: Set<string>;
+  /** As classes em que o primeiro texto se repete: o nome leva os dois primeiros. */
+  comDois?: Set<string>;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
   /** As variáveis do bloco que a linha de antes fechou: a cena ainda mostra, mas a linha de agora já não vê. */

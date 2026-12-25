@@ -158,7 +158,7 @@ export function comIterador(passos: Passo[], linhas: (arquivo?: string) => strin
       // quem está aceso é o que o método leu
       const usados = new Map((d.cena?.pecas ?? []).map((q): [string | undefined, Uso] => [q.chave, q]));
       const pecas = lista.cena!.pecas.map((q) => ({ ...q, uso: usados.get(q.chave)?.uso, marcas: usados.get(q.chave)?.marcas ?? [], destaque: usados.get(q.chave)?.destaque ?? null }));
-      const limpa: Lista = { ...lista, nomes: [], deFora: lista.nomes[0] ?? lista.deFora, leu: d.leu, cena: { ...lista.cena!, pecas } };
+      const limpa: Lista = { ...lista, nomes: [], deFora: lista.nomes[0] ?? lista.deFora, leu: d.leu, anda: d.id, cobre: [...new Set([...(lista.cobre ?? []), ...(d.cobre ?? []), d.id])], cena: { ...lista.cena!, pecas } };
       const inteira = d.cena ? comOsPonteirosDe(limpa, d) : limpa;
       p.desenhos = p.desenhos.map((x) => (x === d ? inteira : x));
       p.cobertas = [...new Set([...(p.cobertas ?? []), ...(lista.cobre ?? [])])];
