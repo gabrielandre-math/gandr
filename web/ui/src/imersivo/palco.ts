@@ -63,6 +63,8 @@ export class Palco {
   private trecho: Trecho | null = null;
   /** O trecho seguinte que já foi buscado. */
   private adiantado = -1;
+  /** O momento cuja cena já foi montada antes da hora. */
+  private montada = -1;
   /** Onde começam os trechos já vistos, para voltar por eles. */
   private vistos: number[] = [];
   private carregando = 0;
@@ -978,6 +980,11 @@ export class Palco {
       void esperarLetras().then(() => (this.sujo = true));
     }
     pintar(ctx, quadro(this.arranjo, ev, u, this.linhas(ev.arquivo)[ev.linha - 1] ?? '', { tema, tela, medir: this.medir, olhar: this.olhando, origens: i === 0 ? this.origens.map(([x, y]): [number, number] => [x / (tela.aumento ?? 1), y / (tela.aumento ?? 1)]) : undefined, parado: this.calmo }));
+    // no fim do gesto nada se mexe: é a hora de montar a cena seguinte, para o gesto dela começar sem engasgo
+    if (this.tocando && u > 0.9 && this.montada !== i + 1 && this.evs[i + 1]) {
+      this.montada = i + 1;
+      setTimeout(() => this.evs[i + 1] && this.arranjo.atores(this.evs[i + 1].para), 0);
+    }
     if (!this.barra.arrastando) this.barra.campo.value = String(Math.round(this.t));
     this.barra.por(this.t);
     if (this.faladoDe === i) {
