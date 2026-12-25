@@ -293,6 +293,18 @@ try {
       confere(depois === antes, 'depois de uns segundos sem novidade, nenhum desenho a mais', [antes, depois]);
     });
 
+    await cenario('no exercício, o aviso de internet não deixa um buraco', async () => {
+      await LUGARES['exercicio-certo']({ pref });
+      const esquerda = () => no(`(j, d) => { const c = d.querySelector('#exResolvido'); return [...c.children].find((x) => !x.matches('.mascote-aqui')).getBoundingClientRect().left - c.getBoundingClientRect().left; }`);
+      const antes = await esquerda();
+      await no(`(j) => j.semRede(true)`);
+      await ate(`(j, d) => !!d.querySelector('.torrada-mascote canvas')`, 'o aviso');
+      await esperar(900);
+      await foto('exercicio-sem-internet');
+      const depois = await esquerda();
+      confere(antes > 60 && depois < 24, 'o texto ocupa o lugar dele', [antes, depois]);
+    });
+
     await cenario('o de trás volta quando a janela fecha', async () => {
       await LUGARES.busca({ pref });
       await esperar(500);
