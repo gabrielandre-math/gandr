@@ -818,6 +818,15 @@ impl Leituras {
                                         ["encontrar", "encontrarUltimo", "contem", "inclui"]
                                             .contains(&n.as_str())
                                     });
+                                    // `t.fatiar(v[j], n)`: o número guardado em `v` é um lugar de `t`
+                                    let guardado = chamado.is_some_and(|n| n == "fatiar")
+                                        && args.first().is_some_and(|a| {
+                                            matches!(
+                                                sem_desembrulhar(&a.valor).tipo,
+                                                ExprK::Indice { .. }
+                                            )
+                                        });
+                                    let procura = procura || guardado;
                                     l.acessos.push(Acesso {
                                         base,
                                         tipo: Tipo::Metodo { procura },

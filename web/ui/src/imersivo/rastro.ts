@@ -2,6 +2,7 @@
 // pilha, as globais, o montão, o que a linha leu e escreveu e as contas dela.
 // Nada aqui sabe o nome do algoritmo.
 import type { Pronta } from './prontas';
+import type { Regua } from './regua';
 
 export interface Valor {
   tipo?: string;
@@ -200,10 +201,12 @@ export interface Desenho {
   doPrograma?: boolean;
   /** O desenho como o núcleo mandou, para a frase do passo. */
   inteiro?: Desenho;
+  /** O nome dele visto de fora do método: `altos.v` no lugar de `isto.v`. */
+  deFora?: string;
+  /** Numa tabela, as casas em que uma lista de casas do programa está agora. */
+  porCima?: number[][];
   /** O nome no alto do bloco, quando não é o da variável. */
   rotulo?: string;
-  /** `altos.v`: o nome que ela tem fora do método, onde é `isto.v`. */
-  dito?: string;
   /** Uma lista que dá a volta, em roda: a da tela deitada e a da tela em pé. */
   roda?: { deitada: Cena; emPe: Cena };
   /** Com que índices o programa lê o vetor, cada um pelo número dele. */
@@ -212,6 +215,13 @@ export interface Desenho {
   dobra?: number;
   /** O vetor de textos é um quadro de letras: `[linha, de, até]` do que a linha leu e do que já foi visitado. */
   letreiro?: { lidas: number[][]; passadas: number[][] };
+  /** Um dicionário em que cada chave guarda um vetor: as linhas dele como uma tabela, com o que a linha do código fez em cada uma. */
+  abre?: { grade: number[]; marcas: NonNullable<Desenho['marcas']>; apontados: Apontado[] };
+  /** O que o passo fez dentro dos valores de um dicionário, pelo número de cada um. */
+  dentro?: [number, NonNullable<Desenho['marcas']>][];
+  /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
+  chavesDasLinhas?: string[];
+  chavesDasColunas?: string[];
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }
@@ -256,6 +266,8 @@ export interface Passo {
   letras?: TextoLido[];
   listas?: ListaEscrita[];
   reta?: Intervalo;
+  /** Um número entre os de uma lista, ou andando até eles. */
+  regua?: Regua;
   /** Num momento entre dois passos, o passo de quem está falando: é dele que a cena copia o que fica à vista. */
   molde?: Passo;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
@@ -312,6 +324,13 @@ export function passosComFim(r: Rastro): Passo[] {
 const comFim = new WeakMap<Rastro, Passo[]>();
 /** Como [`passosComFim`], com as chamadas dos construtores. */
 export function passosCrus(r: Rastro): Passo[] {
+  let ps = crus.get(r);
+  if (!ps) crus.set(r, (ps = comODoFim(r)));
+  return ps;
+}
+/** Guardados: o passo do fim é montado uma vez só, e o que a cena anota nele vale para quem o pede depois. */
+const crus = new WeakMap<Rastro, Passo[]>();
+function comODoFim(r: Rastro): Passo[] {
   const u = r.passos[r.passos.length - 1];
   if (!u || !r.acaba || r.erro) return r.passos;
   // cada passo mostra a memória antes da linha dele: o que a última linha mudou só aparece em `depois`
@@ -445,3 +464,6 @@ export function pedaco(linha: string, coluna: number): [number, number] {
   });
   return [de, ate];
 }
+
+/** Uma função aberta duas vezes ao mesmo tempo: ela chama a si mesma, direto ou por outra que a chama de volta. */
+export const recursaoEm = (p: Passo) => new Set(p.quadros.slice(1).map((q) => q.funcao)).size < p.quadros.length - 1;

@@ -1625,6 +1625,20 @@ impl<'a> Analise<'a> {
             c.por(l, base, 0);
             c.diretos.insert(l.clone());
         }
+        // `var p = v.indice(x)`: a resposta é uma posição de `v`
+        for (f, l, e, _) in &self.atribuicoes {
+            let ExprK::Chamada { funcao: func, .. } = &sem_desembrulhar(e).tipo else {
+                continue;
+            };
+            let ExprK::Membro { objeto, nome, .. } = &func.tipo else {
+                continue;
+            };
+            let acha = ["indice", "encontrar", "encontrarUltimo"].contains(&nome.as_str());
+            if let Some(base) = self.lugar(*f, objeto).filter(|_| acha) {
+                c.por(l, &base, 0);
+                c.diretos.insert(l.clone());
+            }
+        }
         let mut somas: Vec<(&Indexado<'a>, Lugar, Lugar)> = Vec::new();
         for x in &self.indices {
             if meio(x.expr).is_some() {
