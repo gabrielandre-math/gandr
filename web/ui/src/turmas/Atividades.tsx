@@ -38,7 +38,9 @@ function situacaoDaAtividade(a: Atividade): string {
 
 function oQue(a: Atividade): string {
   if (a.tipo === 'prova') return `Prova, ${a.questoes ?? 0} ${a.questoes === 1 ? 'questão' : 'questões'}`;
-  return a.titulo_do_exercicio && a.titulo_do_exercicio !== a.titulo ? `Exercício ${a.titulo_do_exercicio}` : 'Exercício';
+  // sem título no catálogo, o servidor manda o caminho interno (turma-.../notas): esse não aparece
+  const titulo = a.titulo_do_exercicio && !/[/\\]|^turma-/.test(a.titulo_do_exercicio) ? a.titulo_do_exercicio : '';
+  return titulo && titulo !== a.titulo ? `Exercício ${titulo}` : 'Exercício';
 }
 
 // ----- aluno ---------------------------------------------------------------------------------

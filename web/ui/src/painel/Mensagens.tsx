@@ -36,6 +36,7 @@ import { conta } from '../turmas/api';
 import {
   acaoDaTurma,
   assuntoLegivel,
+  nomeDoCampo,
   haQuanto,
   SITUACOES,
   textoDoCorpo,
@@ -45,6 +46,7 @@ import {
   type Destino as DestinoDaMensagem,
   type Mensagem,
   type Modelo,
+  type Pedaco,
   type Previa,
   type Regra,
   type Resposta,
@@ -147,8 +149,8 @@ function ListaDeMensagens({ ir, mesa }: { ir: (d: Destino) => void; mesa: Mesa }
                 <motion.li key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.025, duration: 0.2, ease: MOLA }}>
                   <button type="button" className="mg-linha" onClick={() => ir({ parte: 'mensagens', mensagem: m.id })}>
                     <span className="mg-linha-texto">
-                      <strong>{m.assunto ? assuntoLegivel(m.assunto) : 'Sem assunto'}</strong>
-                      <span className="mg-linha-resumo">{m.resumo || 'Sem texto ainda'}</span>
+                      <strong>{m.assunto ? <ComCampos texto={m.assunto} m={m} mesa={mesa} /> : 'Sem assunto'}</strong>
+                      <span className="mg-linha-resumo">{m.tipo === 'conversa' ? m.resumo || 'Conversa' : m.corpo.length ? <ResumoDoCorpo m={m} mesa={mesa} /> : 'Sem texto ainda'}</span>
                     </span>
                     <span className="mg-linha-para pn-texto-2">{m.tipo === 'conversa' ? m.autor_nome : paraQuem(m.destino, mesa, m.atividade)}</span>
                     <EstadoDaLinha m={m} />
@@ -164,30 +166,90 @@ function ListaDeMensagens({ ir, mesa }: { ir: (d: Destino) => void; mesa: Mesa }
 }
 
 function EstadoDaLinha({ m }: { m: Mensagem }) {
-  if (m.estado === 'rascunho') return <span className="mg-linha-estado pn-texto-3">Mudado {haQuanto(m.atualizada)}</span>;
-  if (m.estado === 'agendada' || m.estado === 'enviando')
-    return (
-      <span className="mg-linha-estado agendada">
+  // três células de largura fixa: leitura, respostas ou falhas, quando
+  let leitura: React.ReactNode = null;
+  let extra: React.ReactNode = null;
+  let quando: React.ReactNode = null;
+  if (m.estado === 'rascunho') quando = <span className="pn-texto-3">Mudado {haQuanto(m.atualizada)}</span>;
+  else if (m.estado === 'agendada' || m.estado === 'enviando')
+    leitura = (
+      <span className="mg-agendada">
         <Clock size={12} aria-hidden /> {m.sai ? haQuantoFuturo(m.sai) : 'saindo'}
       </span>
     );
-  if (m.tipo === 'conversa')
-    return (
-      <span className="mg-linha-estado">
-        {m.respostas ?? 0} {(m.respostas ?? 0) === 1 ? 'mensagem' : 'mensagens'}, {haQuanto(m.atualizada)}
-      </span>
-    );
-  const para = m.para ?? 0;
-  return (
-    <span className="mg-linha-estado">
+  else if (m.tipo === 'conversa') {
+    extra = (m.respostas ?? 0) > 0 && <span className="mg-respostas">{m.respostas} {m.respostas === 1 ? 'mensagem' : 'mensagens'}</span>;
+    quando = haQuanto(m.atualizada);
+  } else {
+    const para = m.para ?? 0;
+    leitura = (
       <span className="mg-lidas">
         <span className="mg-lidas-barra" style={{ ['--p' as string]: para ? `${((m.lidas ?? 0) / para) * 100}%` : '0%' }} aria-hidden />
         Leram {m.lidas ?? 0} de {para}
       </span>
-      {(m.falhas ?? 0) > 0 && <span className="mg-falhas">{m.falhas} sem e-mail</span>}
-      {(m.respostas ?? 0) > 0 && <span className="mg-respostas">{m.respostas} {m.respostas === 1 ? 'resposta' : 'respostas'}</span>}
-      <span className="pn-texto-3">{m.enviada ? haQuanto(m.enviada) : ''}</span>
-    </span>
+    );
+    extra =
+      (m.falhas ?? 0) > 0 ? (
+        <span className="mg-falhas">{m.falhas} sem e-mail</span>
+      ) : (m.respostas ?? 0) > 0 ? (
+        <span className="mg-respostas">
+          {m.respostas} {m.respostas === 1 ? 'resposta' : 'respostas'}
+        </span>
+      ) : null;
+    quando = m.enviada ? haQuanto(m.enviada) : '';
+  }
+  return (
+    <>
+      <span className="mg-celula mg-celula-leitura">{leitura}</span>
+      <span className="mg-celula mg-celula-extra">{extra}</span>
+      <span className="mg-celula mg-celula-quando pn-texto-3">{quando}</span>
+    </>
+  );
+}
+
+/** Um campo trocado pelo que ele vale na mensagem toda (a atividade, a turma,
+ *  o prazo); os que mudam de aluno para aluno aparecem como peça. */
+function valorFixo(nome: string, m: Mensagem, mesa: Mesa): string | null {
+  const a = m.atividade ? mesa.atividades.find((x) => x.id === m.atividade) : undefined;
+  if (nome === 'atividade') return a?.titulo.split(':')[0] ?? null;
+  if (nome === 'prazo' && a?.prazo)
+    return new Date(a.prazo * 1000).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  if (nome === 'professor') return m.autor_nome;
+  if (nome === 'link') return 'link da atividade';
+  return null;
+}
+
+function ComCampos({ texto, m, mesa }: { texto: string; m: Mensagem; mesa: Mesa }) {
+  const partes = texto.split(/(\{\w+\})/g);
+  return (
+    <>
+      {partes.map((p, i) => {
+        const c = /^\{(\w+)\}$/.exec(p)?.[1];
+        if (!c) return <span key={i}>{p}</span>;
+        const v = valorFixo(c, m, mesa);
+        return v ? <span key={i}>{v}</span> : <span key={i} className="cp-campo">{nomeDoCampo(c)}</span>;
+      })}
+    </>
+  );
+}
+
+function ResumoDoCorpo({ m, mesa }: { m: Mensagem; mesa: Mesa }) {
+  const pedacos: Pedaco[] = [];
+  for (const b of m.corpo) {
+    if (b.t === 'p') pedacos.push(...b.c, { t: 'texto', v: ' ' });
+    else if (b.t === 'lista') b.itens.forEach((it) => pedacos.push(...it, { t: 'texto', v: ' ' }));
+    else pedacos.push({ t: 'texto', v: `${b.texto} ` });
+    if (pedacos.length > 40) break;
+  }
+  return (
+    <>
+      {pedacos.map((p, i) => {
+        if (p.t === 'texto') return <span key={i}>{p.v}</span>;
+        if (p.t === 'link') return <span key={i}>{p.v || p.href}</span>;
+        const v = valorFixo(p.nome, m, mesa);
+        return v ? <span key={i}>{v}</span> : <span key={i} className="cp-campo">{nomeDoCampo(p.nome)}</span>;
+      })}
+    </>
   );
 }
 
@@ -297,7 +359,9 @@ function Acompanhamento({ d, mesa, ir, recarregar }: { d: Detalhe; mesa: Mesa; i
         )}
       </div>
       <header className="mg-cabeca">
-        <h2>{assuntoLegivel(d.assunto)}</h2>
+        <h2>
+          <ComCampos texto={d.assunto} m={d} mesa={mesa} />
+        </h2>
         <p className="pn-texto-2">
           {d.tipo === 'conversa'
             ? `Conversa aberta por ${d.autor_nome} ${haQuanto(d.criada)}`

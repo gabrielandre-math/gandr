@@ -207,9 +207,11 @@ export const nomeDoCampo = (id: string) => CAMPOS.find((c) => c.id === id)?.nome
 /** O assunto com os campos escritos por extenso: "{atividade}" vira "[Atividade]". */
 export const assuntoLegivel = (a: string, campos?: Record<string, string>) => a.replace(/\{(\w+)\}/g, (x, c: string) => campos?.[c] ?? (CAMPOS.some((k) => k.id === c) ? `[${nomeDoCampo(c)}]` : x));
 
-/** O texto puro de um corpo, para resumo e contagem. */
-export function textoDoCorpo(corpo: Bloco[]) {
-  const ped = (l: Pedaco[]) => l.map((p) => (p.t === 'campo' ? `[${nomeDoCampo(p.nome)}]` : p.v)).join('');
+/** O texto puro de um corpo, para resumo e contagem. Com `campos`, cada campo
+ *  vira o valor de quem lê (ou o texto de reserva). */
+export function textoDoCorpo(corpo: Bloco[], campos?: Record<string, string>) {
+  const ped = (l: Pedaco[]) =>
+    l.map((p) => (p.t === 'campo' ? (campos ? (p.nome === 'link' ? '' : campos[p.nome] ?? p.reserva) : `[${nomeDoCampo(p.nome)}]`) : p.v)).join('');
   return corpo
     .map((b) => (b.t === 'p' ? ped(b.c) : b.t === 'lista' ? b.itens.map(ped).join('\n') : b.texto))
     .join('\n')

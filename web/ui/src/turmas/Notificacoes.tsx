@@ -3,6 +3,7 @@
 // tudo, filtros e atalhos. A contagem chega sozinha: a página fica esperando
 // a próxima novidade no servidor (até 25 s por pedido) e pede de novo.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Archive, ArchiveRestore, Bell, BellOff, Check, CheckCheck, Settings2, X } from 'lucide-react';
 import { Abas, Atalho, Botao, BotaoIcone, Chave, Esqueleto, ErroDeCarga, Pessoa, Selecao, useAvisos, Vazio } from '../componentes/ui';
@@ -49,7 +50,10 @@ async function mostrarNoNavegador() {
   const l = await notificacoes('tudo', { naoLidas: true }).catch(() => null);
   const n = l?.itens[0];
   if (!n) return;
-  const aviso = new Notification(n.titulo, { body: n.texto, tag: `gandr-${n.id}` });
+  const aviso = new Notification(n.titulo, {
+    body: n.texto,
+    tag: `gandr-${n.id}`,
+  });
   aviso.onclick = () => {
     window.focus();
     abrirNotificacao(n);
@@ -67,10 +71,13 @@ export function useContagem() {
     };
   }, []);
   const mudou = useCallback(() => {
-    conta<Contagem>('GET', 'notificacoes/esperar?segundos=0').then((x) => {
-      atual = x;
-      ouvintes.forEach((f) => f(x));
-    }, () => {});
+    conta<Contagem>('GET', 'notificacoes/esperar?segundos=0').then(
+      (x) => {
+        atual = x;
+        ouvintes.forEach((f) => f(x));
+      },
+      () => {},
+    );
   }, []);
   return { contagem: c, mudou };
 }
@@ -90,6 +97,7 @@ export function Sino({ verTudo, compacto }: { verTudo: () => void; compacto?: bo
   const [aberto, setAberto] = useState(false);
   const [lugar, setLugar] = useState<{ top: number; left: number } | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
+  const painel = useRef<HTMLDivElement>(null);
   // o painel sai da coluna da mesa (que corta o que passa da borda): fica preso à janela
   const abrir = () => {
     const r = raiz.current?.getBoundingClientRect();
@@ -110,7 +118,11 @@ export function Sino({ verTudo, compacto }: { verTudo: () => void; compacto?: bo
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => {
-      if (raiz.current && !raiz.current.contains(e.target as Node)) setAberto(false);
+      const alvo = e.target as Node;
+      if (raiz.current?.contains(alvo) || painel.current?.contains(alvo)) return;
+      // um menu ou janela aberta de dentro do painel fica num portal próprio
+      if ((alvo as HTMLElement).closest?.('[role=menu], [role=dialog], .pc-avisos')) return;
+      setAberto(false);
     };
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
     document.addEventListener('mousedown', fora);
@@ -122,13 +134,7 @@ export function Sino({ verTudo, compacto }: { verTudo: () => void; compacto?: bo
   }, [aberto]);
   return (
     <div className={`nt-sino ${compacto ? 'compacto' : ''}`} ref={raiz}>
-      <button
-        type="button"
-        className={`nt-sino-botao ${aberto ? 'aberto' : ''}`}
-        aria-expanded={aberto}
-        aria-label={n ? `Notificações, ${n} sem ler` : 'Notificações'}
-        onClick={abrir}
-      >
+      <button type="button" className={`nt-sino-botao ${aberto ? 'aberto' : ''}`} aria-expanded={aberto} aria-label={n ? `Notificações, ${n} sem ler` : 'Notificações'} onClick={abrir}>
         <motion.span key={pulso} className="nt-sino-icone" animate={pulso ? { rotate: [0, -16, 13, -8, 5, 0] } : undefined} transition={{ duration: 0.6 }}>
           <Bell size={16} aria-hidden />
         </motion.span>
@@ -148,29 +154,38 @@ export function Sino({ verTudo, compacto }: { verTudo: () => void; compacto?: bo
           )}
         </AnimatePresence>
       </button>
-      <AnimatePresence>
-        {aberto && (
-          <motion.div
-            className="nt-painel"
-            style={lugar ? { top: lugar.top, left: lugar.left } : undefined}
-            role="dialog"
-            aria-label="Notificações"
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12 } }}
-            transition={{ duration: 0.2, ease: MOLA }}
-          >
-            <PainelDoSino
-              mudou={mudou}
-              verTudo={() => {
-                setAberto(false);
-                verTudo();
+      {createPortal(
+        <AnimatePresence>
+          {aberto && (
+            <motion.div
+              ref={painel}
+              className="nt-painel"
+              style={lugar ? { top: lugar.top, left: lugar.left } : undefined}
+              role="dialog"
+              aria-label="Notificações"
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{
+                opacity: 0,
+                y: -4,
+                scale: 0.98,
+                transition: { duration: 0.12 },
               }}
-              fechar={() => setAberto(false)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+              transition={{ duration: 0.2, ease: MOLA }}
+            >
+              <PainelDoSino
+                mudou={mudou}
+                verTudo={() => {
+                  setAberto(false);
+                  verTudo();
+                }}
+                fechar={() => setAberto(false)}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }
@@ -187,12 +202,32 @@ function PainelDoSino({ mudou, verTudo, fechar }: { mudou: () => void; verTudo: 
           valor={aba}
           aoMudar={setAba}
           abas={[
-            { valor: 'tudo', rotulo: 'Tudo', conta: lista && aba === 'tudo' ? lista.nao_lidas : undefined },
-            { valor: 'precisa', rotulo: 'Precisa de você', conta: lista?.precisa || undefined },
+            {
+              valor: 'tudo',
+              rotulo: 'Tudo',
+              conta: lista && aba === 'tudo' ? lista.nao_lidas : undefined,
+            },
+            {
+              valor: 'precisa',
+              rotulo: 'Precisa de você',
+              conta: lista?.precisa || undefined,
+            },
           ]}
         />
         <div className="nt-painel-acoes">
-          <BotaoIcone rotulo="Marcar todas como lidas" variante="fantasma" tamanho="p" disabled={!lista?.nao_lidas} onClick={() => ler(itens.filter((x) => !x.lida).map((x) => x.id), true)} icone={<CheckCheck size={15} />} />
+          <BotaoIcone
+            rotulo="Marcar todas como lidas"
+            variante="fantasma"
+            tamanho="p"
+            disabled={!lista?.nao_lidas}
+            onClick={() =>
+              ler(
+                itens.filter((x) => !x.lida).map((x) => x.id),
+                true,
+              )
+            }
+            icone={<CheckCheck size={15} />}
+          />
           <BotaoIcone rotulo="Preferências de notificação" variante="fantasma" tamanho="p" onClick={() => location.assign('turmas.html#preferencias')} icone={<Settings2 size={15} />} />
         </div>
       </div>
@@ -261,7 +296,14 @@ function useLista(aba: Aba, filtros: { turma?: string; tipo?: string; naoLidas?:
     (ids: number[], lida: boolean) => {
       if (!ids.length) return;
       const agora = Date.now() / 1000;
-      setLista((l) => l && { ...l, itens: l.itens.map((x) => (ids.includes(x.id) ? { ...x, lida: lida ? agora : null } : x)), nao_lidas: Math.max(0, l.nao_lidas + (lida ? -ids.length : ids.length)) });
+      setLista(
+        (l) =>
+          l && {
+            ...l,
+            itens: l.itens.map((x) => (ids.includes(x.id) ? { ...x, lida: lida ? agora : null } : x)),
+            nao_lidas: Math.max(0, l.nao_lidas + (lida ? -ids.length : ids.length)),
+          },
+      );
       lerNotificacoes(ids, lida).then(mudou, (e: Error) => {
         avisar({ texto: e.message, tipo: 'erro' });
         recarregar();
@@ -338,7 +380,12 @@ function Itens({
                   layout
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: 24, height: 0, transition: { duration: 0.18 } }}
+                  exit={{
+                    opacity: 0,
+                    x: 24,
+                    height: 0,
+                    transition: { duration: 0.18 },
+                  }}
                   transition={{ duration: 0.2, ease: MOLA }}
                 >
                   <ItemDaLista n={n} ler={ler} arquivar={arquivar} abrir={abrir} compacto={compacto} focado={foco === n.id} arquivadas={arquivadas} />
@@ -403,8 +450,22 @@ function ItemDaLista({
         </span>
       </button>
       <div className="nt-item-acoes">
-        <BotaoIcone rotulo={n.lida ? 'Marcar como não lida' : 'Marcar como lida'} teclas={compacto ? undefined : ['U']} variante="fantasma" tamanho="p" onClick={() => ler([n.id], !n.lida)} icone={n.lida ? <span className="nt-bola" aria-hidden /> : <Check size={14} />} />
-        <BotaoIcone rotulo={arquivadas ? 'Tirar do arquivo' : 'Arquivar'} teclas={compacto ? undefined : ['E']} variante="fantasma" tamanho="p" onClick={() => arquivar([n.id], !arquivadas)} icone={arquivadas ? <ArchiveRestore size={14} /> : <Archive size={14} />} />
+        <BotaoIcone
+          rotulo={n.lida ? 'Marcar como não lida' : 'Marcar como lida'}
+          teclas={compacto ? undefined : ['U']}
+          variante="fantasma"
+          tamanho="p"
+          onClick={() => ler([n.id], !n.lida)}
+          icone={n.lida ? <span className="nt-bola" aria-hidden /> : <Check size={14} />}
+        />
+        <BotaoIcone
+          rotulo={arquivadas ? 'Tirar do arquivo' : 'Arquivar'}
+          teclas={compacto ? undefined : ['E']}
+          variante="fantasma"
+          tamanho="p"
+          onClick={() => arquivar([n.id], !arquivadas)}
+          icone={arquivadas ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+        />
       </div>
     </div>
   );
@@ -419,9 +480,15 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
   const [tipo, setTipo] = useState('');
   const [naoLidas, setNaoLidas] = useState(false);
   const [foco, setFoco] = useState<number | undefined>();
-  const [opcoes, setOpcoes] = useState<{ turmas: { id: string; titulo: string }[]; tipos: { id: string; nome: string }[] } | null>(null);
+  const [opcoes, setOpcoes] = useState<{
+    turmas: { id: string; titulo: string }[];
+    tipos: { id: string; nome: string }[];
+  } | null>(null);
   useEffect(() => {
-    conta<{ turmas: { id: string; titulo: string }[]; tipos: { id: string; nome: string }[] }>('GET', 'preferencias').then(setOpcoes, () => {});
+    conta<{
+      turmas: { id: string; titulo: string }[];
+      tipos: { id: string; nome: string }[];
+    }>('GET', 'preferencias').then(setOpcoes, () => {});
   }, []);
   const { lista, erro, recarregar, ler, arquivar } = useLista(aba, { turma, tipo, naoLidas }, mudou);
   const itens = lista?.itens ?? [];
@@ -440,7 +507,11 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
       mover(1);
       arquivar([n.id], aba !== 'arquivadas');
     } else if (e.key === 'u' && n) ler([n.id], !n.lida);
-    else if (e.key === 'U' && e.shiftKey) ler(itens.filter((x) => !x.lida).map((x) => x.id), true);
+    else if (e.key === 'U' && e.shiftKey)
+      ler(
+        itens.filter((x) => !x.lida).map((x) => x.id),
+        true,
+      );
     else return;
     e.preventDefault();
   };
@@ -455,7 +526,18 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
           </p>
         </div>
         <div className="nt-pagina-acoes">
-          <Botao variante="fantasma" tamanho="p" icone={<CheckCheck size={14} />} disabled={!lista?.nao_lidas} onClick={() => ler(itens.filter((x) => !x.lida).map((x) => x.id), true)}>
+          <Botao
+            variante="fantasma"
+            tamanho="p"
+            icone={<CheckCheck size={14} />}
+            disabled={!lista?.nao_lidas}
+            onClick={() =>
+              ler(
+                itens.filter((x) => !x.lida).map((x) => x.id),
+                true,
+              )
+            }
+          >
             Marcar todas como lidas
           </Botao>
           <Botao variante="secundario" tamanho="p" icone={<Settings2 size={14} />} onClick={() => (location.hash = 'preferencias')}>
@@ -474,7 +556,11 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
           }}
           abas={[
             { valor: 'tudo', rotulo: 'Tudo' },
-            { valor: 'precisa', rotulo: 'Precisa de você', conta: lista?.precisa || undefined },
+            {
+              valor: 'precisa',
+              rotulo: 'Precisa de você',
+              conta: lista?.precisa || undefined,
+            },
             { valor: 'arquivadas', rotulo: 'Arquivadas' },
           ]}
         />
@@ -484,14 +570,26 @@ export function CentralDeNotificacoes({ voltar }: { voltar: () => void }) {
             tamanho="p"
             valor={turma || 'todas'}
             aoMudar={(v) => setTurma(v === 'todas' ? '' : v)}
-            opcoes={[{ valor: 'todas', rotulo: 'Todas as turmas' }, ...(opcoes?.turmas ?? []).map((t) => ({ valor: t.id, rotulo: t.titulo }))]}
+            opcoes={[
+              { valor: 'todas', rotulo: 'Todas as turmas' },
+              ...(opcoes?.turmas ?? []).map((t) => ({
+                valor: t.id,
+                rotulo: t.titulo,
+              })),
+            ]}
           />
           <Selecao
             rotulo="Tipo"
             tamanho="p"
             valor={tipo || 'todos'}
             aoMudar={(v) => setTipo(v === 'todos' ? '' : v)}
-            opcoes={[{ valor: 'todos', rotulo: 'Todos os tipos' }, ...(opcoes?.tipos ?? []).map((t) => ({ valor: t.id, rotulo: t.nome }))]}
+            opcoes={[
+              { valor: 'todos', rotulo: 'Todos os tipos' },
+              ...(opcoes?.tipos ?? []).map((t) => ({
+                valor: t.id,
+                rotulo: t.nome,
+              })),
+            ]}
           />
           <Chave ligada={naoLidas} aoMudar={setNaoLidas}>
             Só sem ler

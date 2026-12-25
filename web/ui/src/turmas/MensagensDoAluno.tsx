@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { MessageSquarePlus } from 'lucide-react';
 import { AreaDeTexto, Botao, Campo, ErroDeCarga, Esqueleto, Janela, useAcao, useAvisos } from '../componentes/ui';
 import { conta, type Conta } from './api';
-import { assuntoLegivel, haQuanto, type Mensagem, type Resposta } from './avisos';
+import { assuntoLegivel, haQuanto, textoDoCorpo, type Mensagem, type Resposta } from './avisos';
 import { CorpoLido } from './Corpo';
 import { Fio } from './Fio';
 import { MOLA, Secao } from './comum';
@@ -72,7 +72,7 @@ export function MensagensDoAluno({ turma, eu }: { turma: string; eu: Conta }) {
                   <span className="ma-ponto" aria-hidden />
                   <span className="ma-texto">
                     <strong>{assuntoLegivel(m.assunto, m.campos)}</strong>
-                    {!aberto && <span className="ma-resumo">{m.tipo === 'conversa' ? m.fio[m.fio.length - 1]?.texto : m.resumo}</span>}
+                    {!aberto && <span className="ma-resumo">{m.tipo === 'conversa' ? m.fio[m.fio.length - 1]?.texto : textoDoCorpo(m.corpo, m.campos).replace(/\s+/g, ' ')}</span>}
                   </span>
                   <span className="ma-meta pn-texto-3">
                     {ROTULO[m.tipo]}, {m.tipo === 'conversa' ? 'você' : m.autor_nome}, {haQuanto(m.enviada ?? m.criada)}
