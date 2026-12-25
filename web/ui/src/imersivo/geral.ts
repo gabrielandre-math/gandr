@@ -85,7 +85,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const largos = g.filter((id) => casaDe(id) > fina * 2.4 && (t.itens.get(id) ?? 0) > 5);
     // no telefone, em pé, cada um tem a largura dele: eles continuam juntos, com as mesmas linhas
     const emPe = estreita && largos.length === 1 && g.length < 6 && g.every((id) => (t.itens.get(id) ?? 0) <= EM_COLUNAS) && g.reduce((n, id) => n + casaDe(id) + 14, 0) < 620;
-    return largos.length && !emPe ? [g.filter((id) => !largos.includes(id)), largos] : [g];
+    // no computador, seis nomes compridos ainda cabem numa linha só
+    const deitados = !estreita && g.length < 6 && Math.max(...g.map((id) => t.itens.get(id) ?? 0)) * (Math.max(...g.map(casaDe)) + 4) < 1300;
+    return largos.length && !emPe && !deitados ? [g.filter((id) => !largos.includes(id)), largos] : [g];
   });
   const paralelos = new Map(separados.flatMap((g) => g.map((id) => [id, g] as const)));
   const comLugar = objetos[0]?.onde;
@@ -277,7 +279,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const lados = ladosDe(d, p, t, letras.filter((x) => !comTabela.has(x.nome)));
         for (const x of lados) if (x) comTabela.add(x.nome);
         formas = blocosDeTabela(d, e, t, estreita, lados);
-      } else formas = p.montao[String(d.id)]?.entradas ? blocosDePares(d, e, t, estreita) : blocosDeCasas(juntos, e, t, estreita, guardam.has(d.id));
+      } else formas = p.montao[String(d.id)]?.entradas ? blocosDePares(d, e, t, estreita) : blocosDeCasas(juntos, e, t, estreita, guardam.has(d.id), paralelos.get(d.id));
       ms.push({ papel: paralelos.has(d.id) ? `v:${paralelos.get(d.id)!.map(papelDe).join()}` : papelDe(d.id), formas, peso, ids: juntos.map((x) => x.id) });
     }
     for (const x of planos) {
