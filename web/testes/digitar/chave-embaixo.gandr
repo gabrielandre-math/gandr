@@ -1,0 +1,12 @@
+funcao f(x: inteiro)
+{
+    se x > 0
+    {
+        escreva(x);
+    }
+    senao
+    {
+        escreva(-x);
+    }
+}
+f(2);

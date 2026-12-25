@@ -1,0 +1,10 @@
+var dia = 3;
+escolha dia
+    caso 1:
+        escreva("domingo");
+    caso 2, 3:
+        escreva("segunda ou terca");
+        escreva("comeco da semana");
+    outrocaso
+        escreva("outro dia");
+fimescolha

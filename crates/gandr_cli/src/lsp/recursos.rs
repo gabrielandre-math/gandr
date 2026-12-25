@@ -659,6 +659,7 @@ const PALAVRAS: &[&str] = &[
     "fimse",
     "enquanto",
     "fimenquanto",
+    "faca",
     "fazer",
     "repita",
     "ate",
@@ -716,6 +717,11 @@ const PALAVRAS: &[&str] = &[
     "tudo",
     "é",
     "tipo",
+    "modulo",
+    "tarefa",
+    "aguardar",
+    "paralelo",
+    "medir",
 ];
 
 const TIPOS_BASICOS: &[&str] = &[
@@ -727,6 +733,8 @@ const TIPOS_BASICOS: &[&str] = &[
     "vazio",
     "dicionario",
     "conjunto",
+    "decimal",
+    "inteiroGrande",
     "qualquer",
 ];
 
@@ -990,6 +998,12 @@ pub(super) fn inicio_da_palavra(texto: &str, pos: usize) -> usize {
 /// As letras de `digitado` aparecem em `rotulo` nessa ordem (sem olhar
 /// maiúsculas nem acentos)?
 pub(super) fn letras_em_ordem(rotulo: &str, digitado: &str) -> bool {
+    if rotulo.is_ascii() && digitado.is_ascii() {
+        let mut r = rotulo.bytes();
+        return digitado
+            .bytes()
+            .all(|c| r.any(|x| x.eq_ignore_ascii_case(&c)));
+    }
     let r = sem_acentos(rotulo).to_lowercase();
     let mut r = r.chars();
     sem_acentos(digitado)
@@ -1069,6 +1083,14 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
                 for m in MODULOS_PADRAO {
                     v.push(item(m, 9, Some("biblioteca padrão".into()), None));
                 }
+                for m in gandr_padrao_gandr::MODULOS {
+                    v.push(item(
+                        m.nome,
+                        9,
+                        Some("biblioteca padrão".into()),
+                        Some(m.resumo.into()),
+                    ));
+                }
             }
             if apos_de {
                 for a in arquivos_vizinhos(doc) {
@@ -1099,6 +1121,9 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
                     if let Some(canon) = modulo_padrao(m) {
                         return resposta_lista(nativas_do_espaco(canon));
                     }
+                    if let Some(e) = gandr_padrao_gandr::modulo(m) {
+                        return resposta_lista(c::exportacoes_embutidas(e));
+                    }
                     if let Some(est) = estado(doc) {
                         let alvo = format!("{}.gandr", m.trim_end_matches(".gandr"));
                         if let Some(md) = est
@@ -1111,13 +1136,23 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
                         }
                     }
                 }
+                // ainda sem o `de`: o que os módulos embutidos têm, com o nome de cada um
+                return resposta_lista(
+                    gandr_padrao_gandr::MODULOS
+                        .iter()
+                        .flat_map(c::exportacoes_embutidas)
+                        .collect(),
+                );
             }
         }
     }
 
+    let conserto = c::analise_consertada(s, doc, palavra, pos);
+    let consertada = conserto.as_ref();
+
     // objeto.|
     if antes_palavra.ends_with('.') && !antes_palavra.ends_with("..") {
-        let (membros, tipo) = completar_membro(s, doc, palavra, pos);
+        let (membros, tipo) = completar_membro(s, doc, palavra, pos, consertada);
         let mut v: Vec<Json> = membros
             .into_iter()
             .enumerate()
@@ -1125,9 +1160,15 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
             .collect();
         v.extend(c::posfixos(doc, palavra - 1, pos, tipo.as_ref(), snippets));
         let ini_expr = c::inicio_da_expressao(texto, palavra - 1);
-        let ini_e = estado(doc).map_or(ini_expr, |e| no_estado(e, texto, ini_expr));
-        let esperado = c::tipo_esperado(s, doc, p, estado(doc), ini_expr, ini_e);
+        let est = consertada.or(estado(doc));
+        let ini_e = est.map_or(ini_expr, |e| no_estado(e, texto, ini_expr));
+        let esperado = c::tipo_esperado(s, doc, p, est, ini_expr, ini_e);
         c::pelo_tipo(&mut v, esperado.as_deref());
+        c::fora_do_nivel(
+            &mut v,
+            c::nivel_de(estado(doc)),
+            c::Onde::Membro(tipo.as_ref()),
+        );
         return resposta_lista(v);
     }
 
@@ -1135,8 +1176,8 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     let mut v = Vec::new();
     let mut vistos = HashSet::new();
     let depois_de_novo = antes_palavra.trim_end().ends_with("novo");
-    let depois_de_dois_pontos = antes_palavra.trim_end().ends_with(':');
-    let est = estado(doc);
+    let depois_de_dois_pontos = c::lugar_de_tipo(texto, palavra);
+    let est = consertada.or(estado(doc));
     // a análise pode ser de um texto um pouco mais velho (o servidor não
     // espera a nova para completar): as posições dela vêm de `no_estado`
     let palavra_e = est.map_or(palavra, |e| no_estado(e, texto, palavra));
@@ -1155,6 +1196,7 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     }
     if !depois_de_novo && !depois_de_dois_pontos {
         v.extend(c::membros_a_gerar(doc, est, palavra, snippets));
+        v.extend(c::variantes_no_caso(doc, est, palavra));
         v.extend(c::argumentos_nomeados(s, doc, p, palavra));
     }
     if let Some(est) = est {
@@ -1163,10 +1205,28 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
             if d.span.inicio as usize >= palavra_e && d.span.inicio as usize <= pos_e {
                 continue; // a própria palavra sendo digitada
             }
+            if matches!(d.especie, Especie::Variavel | Especie::Constante)
+                && c::no_proprio_valor(est, d.span.fim as usize, palavra_e)
+            {
+                continue; // `var x = |`: o x ainda não existe
+            }
             if depois_de_novo && !matches!(d.especie, Especie::Classe(_)) {
                 continue;
             }
-            if vistos.insert(d.nome.clone()) {
+            // dentro de `Mapa`, a classe aninhada `Mapa.Ponto` é só `Ponto`
+            let nome = match d.nome.rsplit_once('.') {
+                Some((fora, curto))
+                    if est.indice.decls.values().any(|f| {
+                        f.nome == fora
+                            && matches!(f.especie, Especie::Classe(_))
+                            && (f.inteiro.inicio..=f.inteiro.fim).contains(&(palavra_e as u32))
+                    }) =>
+                {
+                    curto
+                }
+                _ => &d.nome,
+            };
+            if vistos.insert(nome.to_string()) {
                 let ini = d.span.inicio as usize;
                 let (cat, dist) = match d.especie {
                     Especie::Variavel | Especie::Constante | Especie::Parametro
@@ -1176,11 +1236,21 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
                     }
                     _ => (c::DO_ARQUIVO, 0),
                 };
-                let j = item(&d.nome, tipo_item(d.especie), tipo_util(&d.tipo), None);
+                let j = item(nome, tipo_item(d.especie), tipo_util(&d.tipo), None);
                 v.push(c::ordenado(j, cat, dist));
             }
         }
+        for j in c::importados(est, depois_de_novo || depois_de_dois_pontos) {
+            let n = j.obter("label").and_then(Json::texto).unwrap_or("");
+            if vistos.insert(n.to_string()) {
+                v.push(c::ordenado(j, c::DO_ARQUIVO, 0));
+            }
+        }
         for cl in &est.an.ctx.classes {
+            if cl.eh_erro && cl.embutida && vistos.insert(cl.nome.clone()) {
+                let j = item(&cl.nome, 7, Some("erro da linguagem".into()), None);
+                v.push(c::ordenado(j, c::BIBLIOTECA, 1));
+            }
             if !cl.eh_erro && cl.embutida && vistos.insert(cl.nome.clone()) {
                 let j = item(&cl.nome, 7, Some("classe embutida".into()), None);
                 v.push(c::ordenado(j, c::BIBLIOTECA, 0));
@@ -1188,6 +1258,7 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
         }
     }
     if depois_de_novo {
+        c::fora_do_nivel(&mut v, c::nivel_de(estado(doc)), c::Onde::Nome);
         return resposta_lista(v);
     }
     if depois_de_dois_pontos {
@@ -1215,9 +1286,20 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
                 v.push(c::ordenado(j, c::DO_ARQUIVO, 1));
             }
         }
+        // as classes sem objeto nenhum para guardar não cabem num tipo, nem as funções
+        v.retain(|j| {
+            !matches!(
+                j.obter("kind").and_then(Json::inteiro),
+                Some(2 | 3 | 5 | 6 | 9 | 21)
+            )
+        });
+        v.push(c::ordenado(item("funcao", 14, None, None), c::PALAVRA, 0));
+        c::fora_do_nivel(&mut v, c::nivel_de(estado(doc)), c::Onde::Nome);
+        return resposta_lista(v);
     }
+    let digitado = &texto[palavra..pos];
     for n in NATIVAS.iter().filter(|n| !n.nome.contains('.')) {
-        if vistos.insert(n.nome.to_string()) {
+        if vistos.insert(n.nome.to_string()) && letras_em_ordem(n.nome, digitado) {
             let (k, det) = if n.assinatura.starts_with(':') {
                 (21, format!("{}{}", n.nome, n.assinatura))
             } else {
@@ -1237,7 +1319,7 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
         vistos.insert(m.to_string());
     }
     for pl in PALAVRAS {
-        if vistos.insert(pl.to_string()) {
+        if vistos.insert(pl.to_string()) && letras_em_ordem(pl, digitado) {
             v.push(c::ordenado(item(pl, 14, None, None), c::PALAVRA, 0));
         }
     }
@@ -1245,7 +1327,6 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     // só o que pode combinar com o que já foi digitado (as letras em ordem):
     // num projeto grande a lista inteira tem milhares de nomes, e o editor
     // filtra o resto sozinho conforme a palavra cresce
-    let digitado = &texto[palavra..pos];
     if !digitado.is_empty() {
         v.retain(|j| {
             let r = j
@@ -1258,7 +1339,19 @@ pub fn completar(s: &Servidor, doc: &Documento, p: &Json, opcoes: &Opcoes) -> Js
     }
     let esperado = c::tipo_esperado(s, doc, p, est, palavra, palavra_e);
     c::pelo_tipo(&mut v, esperado.as_deref());
-    resposta_lista(v)
+    let nivel = c::nivel_de(estado(doc));
+    c::fora_do_nivel(&mut v, nivel, c::Onde::Nome);
+    let r = resposta_lista(v);
+    match nivel {
+        Some(n) => r.com(
+            "gandr",
+            Json::objeto().com(
+                "foraDoNivel",
+                Json::Lista(c::nomes_fora_do_nivel(n, PALAVRAS)),
+            ),
+        ),
+        None => r,
+    }
 }
 
 fn completar_membro(
@@ -1266,6 +1359,7 @@ fn completar_membro(
     doc: &Documento,
     palavra: usize,
     pos: usize,
+    consertada: Option<&Estado>,
 ) -> (Vec<Json>, Option<Tipo>) {
     let texto = &doc.texto;
     let ponto = palavra - 1;
@@ -1289,7 +1383,7 @@ fn completar_membro(
     // o tipo do objeto pelos nomes da análise que já existe (a mais nova,
     // mesmo que de um texto um pouco mais velho, e a última sem erro de
     // sintaxe): responde sem analisar o arquivo de novo
-    for est in [doc.estado.as_deref(), doc.bom.as_deref()]
+    for est in [consertada, doc.estado.as_deref(), doc.bom.as_deref()]
         .into_iter()
         .flatten()
     {
@@ -1302,19 +1396,27 @@ fn completar_membro(
     t2.push_str(&texto[..palavra]);
     t2.push_str("__completar");
     t2.push_str(&texto[pos..]);
-    let est2 = s.analisar_texto(doc, &t2);
+    let nova;
+    let est2 = match consertada {
+        // o texto consertado já tem o nome de mentira neste lugar
+        Some(e) => e,
+        None => {
+            nova = s.analisar_texto(doc, &t2);
+            &nova
+        }
+    };
     let mut visto: Option<Tipo> = None;
     if let Some(t) = est2.indice.receptores.get(&(palavra as u32)) {
         if !matches!(t, Tipo::Erro) {
             visto = Some(t.clone());
-            let v = membros_do_tipo(&est2, t, palavra);
+            let v = membros_do_tipo(est2, t, palavra);
             if !v.is_empty() {
                 return (v, visto);
             }
         }
     }
     // módulo do usuário importado inteiro
-    for est in [Some(&est2), estado(doc)].into_iter().flatten() {
+    for est in [Some(est2), estado(doc)].into_iter().flatten() {
         let principal = est.an.principal();
         if let Some(d) = est
             .indice
@@ -1403,7 +1505,7 @@ fn pedacos_da_expressao(expr: &str) -> Option<Vec<(&str, Vec<u8>)>> {
             }
         }
         v.push((nome, sufixos));
-        if i < b.len() && b[i] == b'?' {
+        if i < b.len() && matches!(b[i], b'?' | b'!') {
             i += 1;
         }
         if i == b.len() {
@@ -1413,18 +1515,6 @@ fn pedacos_da_expressao(expr: &str) -> Option<Vec<(&str, Vec<u8>)>> {
             return None;
         }
         i += 1;
-    }
-}
-
-fn tem_generico(t: &Tipo) -> bool {
-    match t {
-        Tipo::Generico(..) | Tipo::Var(_) => true,
-        Tipo::Vetor(a) | Tipo::Opcional(a) | Tipo::Conjunto(a) | Tipo::Tarefa(a) => tem_generico(a),
-        Tipo::Dicionario(a, b) => tem_generico(a) || tem_generico(b),
-        Tipo::Tupla(v) => v.iter().any(tem_generico),
-        Tipo::Funcao(p, r) => p.iter().any(tem_generico) || tem_generico(r),
-        Tipo::Objeto(rc) | Tipo::Classe(rc) => rc.args.iter().any(tem_generico),
-        _ => false,
     }
 }
 
@@ -1444,6 +1534,155 @@ fn depois_do_sufixo(t: Tipo, s: u8) -> Option<Tipo> {
     }
 }
 
+/// O tipo escrito numa assinatura da biblioteca (`texto[]`, `inteiro?`). `T` é o
+/// elemento do vetor (ou o valor do dicionário) e `K` a chave.
+fn tipo_escrito(s: &str, base: Option<&Tipo>) -> Option<Tipo> {
+    let s = s.trim();
+    if let Some(r) = s.strip_suffix("[]") {
+        return Some(Tipo::Vetor(Box::new(
+            tipo_escrito(r, base).unwrap_or(Tipo::Qualquer),
+        )));
+    }
+    if let Some(r) = s.strip_suffix('?') {
+        return Some(Tipo::Opcional(Box::new(tipo_escrito(r, base)?)));
+    }
+    Some(match s {
+        "texto" => Tipo::Texto,
+        "inteiro" => Tipo::Inteiro,
+        "real" => Tipo::Real,
+        "logico" => Tipo::Logico,
+        "caractere" => Tipo::Caractere,
+        "intervalo" => Tipo::Intervalo,
+        "T" | "V" => match base? {
+            Tipo::Vetor(e) | Tipo::Conjunto(e) | Tipo::Dicionario(_, e) => (**e).clone(),
+            _ => return None,
+        },
+        "K" => match base? {
+            Tipo::Dicionario(k, _) => (**k).clone(),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// O que devolve uma função ou um método da biblioteca com esta assinatura.
+fn retorno_escrito(assinatura: &str, base: Option<&Tipo>) -> Option<Tipo> {
+    let i = assinatura.rfind("): ")?;
+    tipo_escrito(&assinatura[i + 3..], base)
+}
+
+/// A classe em volta da posição: pelos trechos da análise ou, num programa pela
+/// metade, pelo cabeçalho da chave que ainda está aberta.
+fn tipo_da_classe_em_volta(est: &Estado, texto: &str, pos: usize) -> Option<Tipo> {
+    let ctx = &est.an.ctx;
+    let id = match super::completar::classe_do_metodo(texto, pos)
+        .and_then(|n| super::indice::classe_por_nome(ctx, &n))
+    {
+        Some(id) => id,
+        None => *classes_em(est, no_estado(est, texto, pos)).first()?,
+    };
+    let global = ctx.classes.get(id as usize)?.global;
+    match &ctx.globais.get(global as usize)?.tipo {
+        Tipo::Classe(rc) | Tipo::Objeto(rc) => Some(Tipo::Objeto(rc.clone())),
+        _ => None,
+    }
+}
+
+/// A classe como valor (`Conta.total`), pelo nome.
+fn tipo_da_classe(ctx: &gandr_semantica::Contexto, nome: &str) -> Option<Tipo> {
+    let id = super::indice::classe_por_nome(ctx, nome)?;
+    let global = ctx.classes.get(id as usize)?.global;
+    match &ctx.globais.get(global as usize)?.tipo {
+        t @ Tipo::Classe(rc) if rc.id == id => Some(t.clone()),
+        _ => None,
+    }
+}
+
+/// O tipo de `a.b(x)[i]`, seguindo os nomes que a análise conhece, sem analisar
+/// de novo. `None` quando a expressão foge do que dá para seguir assim.
+pub(super) fn tipo_da_expressao(est: &Estado, texto: &str, ini: usize, fim: usize) -> Option<Tipo> {
+    let expr = texto.get(ini..fim)?;
+    if expr.len() > 1 && expr.starts_with('"') && expr[1..].find('"') == Some(expr.len() - 2) {
+        return Some(Tipo::Texto);
+    }
+    let pedacos = pedacos_da_expressao(expr)?;
+    let pos_e = no_estado(est, texto, ini) as u32;
+    let principal = est.an.principal();
+    let ctx = &est.an.ctx;
+    let (primeiro, sufixos) = pedacos.first()?;
+    let mut resto = &pedacos[1..];
+    let mut t = if *primeiro == "isto" {
+        tipo_da_classe_em_volta(est, texto, ini)?
+    } else if *primeiro == "super" {
+        let Tipo::Objeto(rc) = tipo_da_classe_em_volta(est, texto, ini)? else {
+            return None;
+        };
+        Tipo::Objeto(ctx.classes.get(rc.id as usize)?.pai.clone()?)
+    } else if let Some(d) = est
+        .indice
+        .visiveis(principal, pos_e)
+        .into_iter()
+        .find(|d| d.nome == *primeiro)
+    {
+        if d.especie == Especie::Modulo {
+            return None;
+        }
+        match &d.tipo {
+            Some(t) => t.clone(),
+            None => tipo_da_classe(ctx, &d.nome)?,
+        }
+    } else if let Some(t) = tipo_da_classe(ctx, primeiro) {
+        t
+    } else {
+        // função da biblioteca: `leia()`, `leia.inteiro()`, `aleatorio.escolher(v)`
+        let (nome, chamada) = match (sufixos.is_empty(), resto.split_first()) {
+            (true, Some(((m, s), r))) => {
+                resto = r;
+                (format!("{}.{m}", modulo_padrao(primeiro)?), s)
+            }
+            _ => (sem_acentos(primeiro), sufixos),
+        };
+        let n = NATIVAS.iter().find(|n| n.nome == nome)?;
+        let (_, outros) = chamada.split_first().filter(|(c, _)| **c == b'(')?;
+        let mut t = retorno_escrito(n.assinatura, None)?;
+        for s in outros {
+            t = depois_do_sufixo(t, *s)?;
+        }
+        return tipo_dos_pedacos(ctx, t, resto);
+    };
+    for s in sufixos {
+        t = depois_do_sufixo(t, *s)?;
+    }
+    tipo_dos_pedacos(ctx, t, resto)
+}
+
+fn tipo_dos_pedacos(
+    ctx: &gandr_semantica::Contexto,
+    mut t: Tipo,
+    pedacos: &[(&str, Vec<u8>)],
+) -> Option<Tipo> {
+    for (nome, sufixos) in pedacos {
+        let base = match t {
+            Tipo::Opcional(t) => *t,
+            t => t,
+        };
+        let mut sufixos = sufixos.as_slice();
+        t = match membro_do_tipo(ctx, &base, nome) {
+            Some((_, _, tm, _, _)) => tm,
+            None => {
+                let m = metodos_de(receptor_de(&base)?).find(|m| m.nome == sem_acentos(nome))?;
+                let (_, outros) = sufixos.split_first().filter(|(c, _)| **c == b'(')?;
+                sufixos = outros;
+                retorno_escrito(m.assinatura, Some(&base))?
+            }
+        };
+        for s in sufixos {
+            t = depois_do_sufixo(t, *s)?;
+        }
+    }
+    Some(ctx.resolver(&t))
+}
+
 /// Membros para `expressão.` a partir dos nomes que a análise conhece, sem
 /// analisar de novo. `None` quando a expressão foge do que dá para seguir
 /// assim (o autocompletar então analisa o texto de verdade).
@@ -1452,59 +1691,61 @@ fn membros_pela_analise(
     texto: &str,
     ponto: usize,
 ) -> Option<(Vec<Json>, Option<Tipo>)> {
-    use super::completar as c;
-    let ini = c::inicio_da_expressao(texto, ponto);
-    let pedacos = pedacos_da_expressao(texto.get(ini..ponto)?)?;
-    let pos_e = no_estado(est, texto, ini) as u32;
-    let principal = est.an.principal();
-    let ctx = &est.an.ctx;
-    let (primeiro, sufixos) = pedacos.first()?;
-    let mut t = if *primeiro == "isto" {
-        let classe = est
+    let ini = super::completar::inicio_da_expressao(texto, ponto);
+    let expr = texto.get(ini..ponto)?;
+    let pos_e = no_estado(est, texto, ini);
+    if expr.chars().all(eh_letra) {
+        let modulo = est
             .indice
-            .decls
-            .values()
-            .filter(|d| matches!(d.especie, Especie::Classe(_)) && d.modulo == principal)
-            .filter(|d| d.inteiro.inicio <= pos_e && pos_e <= d.inteiro.fim)
-            .min_by_key(|d| d.inteiro.fim - d.inteiro.inicio)?;
-        match classe.tipo.clone()? {
-            Tipo::Classe(rc) | Tipo::Objeto(rc) => Tipo::Objeto(rc),
-            _ => return None,
-        }
-    } else {
-        let d = est
-            .indice
-            .visiveis(principal, pos_e)
+            .visiveis(est.an.principal(), pos_e as u32)
             .into_iter()
-            .find(|d| d.nome == *primeiro)?;
-        if d.especie == Especie::Modulo {
-            if pedacos.len() == 1 && sufixos.is_empty() {
-                let chave = est.indice.apelidos.get(&d.span.inicio)?;
-                return Some((exportados(est, chave), None));
-            }
-            return None;
-        }
-        d.tipo.clone()?
-    };
-    for s in sufixos {
-        t = depois_do_sufixo(t, *s)?;
-    }
-    for (nome, sufixos) in &pedacos[1..] {
-        let base = match t {
-            Tipo::Opcional(t) => *t,
-            t => t,
-        };
-        let (_, _, tm, _, _) = membro_do_tipo(ctx, &base, nome)?;
-        t = tm;
-        for s in sufixos {
-            t = depois_do_sufixo(t, *s)?;
+            .find(|d| d.nome == expr && d.especie == Especie::Modulo);
+        if let Some(d) = modulo {
+            let chave = est.indice.apelidos.get(&d.span.inicio)?;
+            return Some((exportados(est, chave), None));
         }
     }
-    let t = ctx.resolver(&t);
-    if tem_generico(&t) || matches!(t, Tipo::Erro | Tipo::Qualquer | Tipo::Nulo | Tipo::Nunca) {
+    let t = tipo_da_expressao(est, texto, ini, ponto)?;
+    if matches!(
+        t,
+        Tipo::Generico(..) | Tipo::Var(_) | Tipo::Erro | Tipo::Qualquer | Tipo::Nulo | Tipo::Nunca
+    ) {
         return None;
     }
-    let v = membros_do_tipo(est, &t, pos_e as usize);
+    let mut ver_de = pos_e;
+    if expr == "isto" || expr == "super" {
+        // numa classe ainda sem o `}`, a posição pode ficar fora do trecho dela: o
+        // último lugar dela diz o que é privado e já se pode usar
+        if let Some(Tipo::Objeto(dona)) = tipo_da_classe_em_volta(est, texto, ini) {
+            let span = est.an.ctx.classes[dona.id as usize].span;
+            let fim = est
+                .indice
+                .decls
+                .values()
+                .find(|d| {
+                    matches!(d.especie, Especie::Classe(_)) && (d.span == span || d.inteiro == span)
+                })
+                .map(|d| d.inteiro.fim as usize);
+            ver_de = fim.map_or(pos_e, |f| f.min(pos_e));
+        }
+    }
+    let mut v = membros_do_tipo(est, &t, ver_de);
+    if expr == "super" {
+        // antes do resto: é a primeira linha do construtor da filha
+        if let Tipo::Objeto(rc) = &t {
+            if let Some(c) = est
+                .an
+                .ctx
+                .classes
+                .get(rc.id as usize)
+                .and_then(|c| c.construtor.as_ref())
+            {
+                let sig = format!("construtor{}", assinatura_de(&c.sig));
+                v.insert(0, item("construtor", 2, Some(sig), None));
+            }
+        }
+        v.retain(|j| j.obter("kind").and_then(Json::inteiro) == Some(2));
+    }
     if v.is_empty() {
         return None;
     }

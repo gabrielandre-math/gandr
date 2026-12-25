@@ -1,0 +1,6 @@
+var v = [3, 1, 2];
+var dobros = v.mapear(funcao(x) {
+    var y = x * 2;
+    retorna y;
+});
+escreva(dobros);

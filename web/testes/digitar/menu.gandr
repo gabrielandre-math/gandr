@@ -1,0 +1,12 @@
+var opcao = 0;
+faca {
+    escreva("1. entrar");
+    escreva("2. sair");
+    opcao = leia.inteiro("Opcao: ");
+    escolha opcao {
+        caso 1:
+            escreva("entrou");
+        caso 2: escreva("tchau");
+        padrao: escreva("invalida");
+    }
+} enquanto opcao != 2;

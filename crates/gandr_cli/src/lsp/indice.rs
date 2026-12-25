@@ -605,6 +605,12 @@ impl Coletor<'_> {
                     self.expr(m);
                 }
             }
+            // `var a, b = 1, 2` vem num bloco sem trecho: os nomes valem no escopo de fora
+            InstrK::Bloco(b) if b.span == Span::new(0, 0) => {
+                for i in &b.instrucoes {
+                    self.instr(i);
+                }
+            }
             InstrK::Bloco(b) => self.bloco(b),
             InstrK::Classe(c) => self.classe(c, i.span),
             InstrK::Tente {

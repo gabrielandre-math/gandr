@@ -1,0 +1,13 @@
+funcao soma(a: inteiro, b: inteiro, c: inteiro): inteiro {
+    retorna a + b + c;
+}
+var r = soma(
+    1,
+    soma(
+        2,
+        3,
+        4
+    ),
+    5
+);
+escreva(r);

@@ -1,0 +1,6 @@
+var nome = "Ana";
+var idade = 20;
+escreva("Oi, ${nome}! Voce tem ${idade + 1} anos.");
+escreva('aspas "duplas" dentro');
+escreva("d'agua (sem fechar", "chave { solta");
+escreva("fim: ${nome.maiusculo()}");

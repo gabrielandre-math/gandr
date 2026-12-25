@@ -15,6 +15,7 @@ use gandr_turmas::atividades::{Alvo, Atividade};
 use gandr_turmas::banco::{Banco, NovaEntrega, Prova};
 use gandr_turmas::contas::{self, Conta};
 use gandr_turmas::demonstracao::{self, DOMINIO, MARCA};
+use gandr_turmas::imagens::{self, Dono, Uso};
 use gandr_turmas::json::Json;
 use gandr_turmas::servidor::{nome_de_arquivo, pasta_da_turma};
 use gandr_turmas::{tempo, Config, Exercicios, Nota};
@@ -807,6 +808,45 @@ fn montar(
             )?;
         }
     }
+    // os erros que muitos cometem numa turma de verdade, antes de acertar
+    // (ou não): ler uma entrada a mais, esquecer de declarar, dividir por
+    // zero quando a lista vem vazia e misturar texto com número
+    let lista2 = |horas: i64| abre2 + horas * HORA;
+    let comuns: [(usize, &str, &str, i64, i64); 19] = [
+        (DIEGO, &soma, "E3030", 6, primeira[DIEGO] - 50 * 60),
+        (ELISA, &soma, "E3030", 6, primeira[ELISA] - 40 * 60),
+        (RAFAELA, &soma, "E3030", 5, primeira[RAFAELA] - 35 * 60),
+        (BRENO, &soma, "E3030", 6, primeira[BRENO] - 45 * 60),
+        (JOAO, &soma, "E3030", 6, primeira[JOAO] - 30 * 60),
+        (CARLA, &soma, "E3030", 5, primeira[CARLA] - 55 * 60),
+        (MARIANA, &soma, "E2101", 4, primeira[MARIANA] - 25 * 60),
+        (FABIO, &soma, "E2101", 5, primeira[FABIO] - 20 * 60),
+        (OLIVIA, &soma, "E2101", 3, primeira[OLIVIA] - 15 * 60),
+        (CARLA, &notas, "E3002", 6, lista2(38)),
+        (HEITOR, &notas, "E3002", 6, lista2(49)),
+        (BRUNO, &notas, "E3002", 7, lista2(31)),
+        (LUCAS, &notas, "E3002", 7, lista2(23)),
+        (TATIANE, &notas, "E3002", 6, lista2(45)),
+        (ANA, &notas, "E3002", 6, lista2(28)),
+        (MARIANA, &notas, "E2003", 4, lista2(50)),
+        (WAGNER, &notas, "E2003", 4, lista2(55)),
+        (DIEGO, &notas, "E2003", 5, lista2(44)),
+        (FABIO, &notas, "E3002", 6, lista2(58)),
+    ];
+    for (i, ex, erro, linha, quando) in comuns {
+        m.b.registrar_abertura(&m.turma, &alunos[i].1, ex, quando - 10 * 60)?;
+        for n in 0..2 {
+            m.b.gravar_evento(
+                &m.turma,
+                &alunos[i].1,
+                ex,
+                quando + n * 4 * 60,
+                "execucao",
+                Some(erro),
+                Some(linha),
+            )?;
+        }
+    }
     m.dica(
         &notas,
         &alunos[BRUNO],
@@ -834,6 +874,41 @@ fn montar(
         b.marcar_visto(&turma.id, aluno.0.id, agora - (1 + i as i64 % 6) * HORA * 7);
     }
     b.marcar_visto(&turma.id, professor.id, agora - HORA);
+
+    // a escola inventada da demonstração: logo desenhada, capa da galeria e a
+    // cor tirada da logo; 7 alunos com ilustração no lugar da foto
+    let logo = |bytes: &[u8], uso| -> Result<(), String> {
+        let limpa = imagens::limpar(bytes, uso)?;
+        b.guardar_imagem(&Dono::Turma(turma.id.clone()), uso, &limpa, criada)?;
+        Ok(())
+    };
+    logo(include_bytes!("demonstracao/logo.png"), Uso::Logo)?;
+    logo(
+        include_bytes!("demonstracao/logo-escuro.png"),
+        Uso::LogoEscuro,
+    )?;
+    b.definir_aparencia(&turma.id, Some("arvore"), 0.5, Some("#6d3fc0"))?;
+    const ILUSTRACOES: [&[u8]; 7] = [
+        include_bytes!("demonstracao/aluno-1.jpg"),
+        include_bytes!("demonstracao/aluno-2.jpg"),
+        include_bytes!("demonstracao/aluno-3.jpg"),
+        include_bytes!("demonstracao/aluno-4.jpg"),
+        include_bytes!("demonstracao/aluno-5.jpg"),
+        include_bytes!("demonstracao/aluno-6.jpg"),
+        include_bytes!("demonstracao/aluno-7.jpg"),
+    ];
+    for (k, i) in [ANA, CARLA, DIEGO, ISABELA, LUCAS, OLIVIA, TATIANE]
+        .into_iter()
+        .enumerate()
+    {
+        let limpa = imagens::limpar(ILUSTRACOES[k], Uso::Foto)?;
+        b.guardar_imagem(
+            &Dono::Conta(alunos[i].0.id),
+            Uso::Foto,
+            &limpa,
+            criada + HORA,
+        )?;
+    }
 
     let entregas = m.entregas;
     Ok(Montado {

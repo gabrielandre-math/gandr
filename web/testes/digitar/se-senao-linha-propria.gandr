@@ -1,0 +1,10 @@
+funcao sinal(x: inteiro): texto {
+    se x > 0 {
+        retorna "positivo";
+    } senao se x < 0 {
+        retorna "negativo";
+    } senao {
+        retorna "zero";
+    }
+}
+escreva(sinal(3));

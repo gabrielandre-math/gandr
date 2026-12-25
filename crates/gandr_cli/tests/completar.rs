@@ -359,3 +359,147 @@ fn quando_depois_do_pegue() {
     let v = completar(&[], "p.gandr", "var quantos = 1;\nescreva(q‸);\n");
     assert!(!em_ordem(&v).first().is_some_and(|r| r == "quando"));
 }
+
+/// Os rótulos dos itens.
+fn rotulos(v: &[Json]) -> Vec<&str> {
+    v.iter().map(|j| txt(j, "label")).collect()
+}
+
+const CONTA: &str = "classe Conta {\n    privado saldo: real = 0.0;\n    titular: texto = \"\";\n    construtor(titular: texto) { isto.titular = titular; }\n    depositar(valor: real) { isto.saldo += valor; }\n}\n";
+
+#[test]
+fn programa_pela_metade_nao_perde_variaveis_nem_membros() {
+    // a linha de cima ficou pela metade
+    for ruim in [
+        "var x = ",
+        "escreva(\"oi\"",
+        "se x > 0",
+        "x = (1 + ",
+        "para cada em v {}",
+    ] {
+        let v = completar(
+            &[],
+            "p.gandr",
+            &format!("{CONTA}var c = novo Conta(\"a\");\nvar total = 1;\n{ruim}\nescreva(‸);\n"),
+        );
+        let r = rotulos(&v);
+        assert!(r.contains(&"total") && r.contains(&"c"), "{ruim}: {r:?}");
+        let v = completar(
+            &[],
+            "p.gandr",
+            &format!("{CONTA}var c = novo Conta(\"a\");\n{ruim}\nc.‸\n"),
+        );
+        assert!(rotulos(&v).contains(&"depositar"), "{ruim}: {v:?}");
+    }
+    // os blocos em volta ainda não foram fechados
+    let v = completar(
+        &[],
+        "p.gandr",
+        &format!(
+            "{CONTA}funcao f(c: Conta) {{\n    var perto = 1;\n    se perto > 0 {{\n        ‸"
+        ),
+    );
+    let r = rotulos(&v);
+    assert!(r.contains(&"perto") && r.contains(&"c"), "{r:?}");
+    let v = completar(
+        &[],
+        "p.gandr",
+        "classe A {\n    privado nome: texto = \"\";\n    f() {\n        isto.‸",
+    );
+    assert!(rotulos(&v).contains(&"nome"), "{v:?}");
+}
+
+#[test]
+fn membros_do_que_a_biblioteca_devolve() {
+    let v = completar(&[], "p.gandr", "leia().dividir(\" \").‸\n");
+    assert!(rotulos(&v).contains(&"mapear"), "{v:?}");
+    let v = completar(&[], "p.gandr", "\"abc\".‸\n");
+    assert!(rotulos(&v).contains(&"maiusculo"), "{v:?}");
+}
+
+#[test]
+fn super_oferece_o_construtor_e_os_metodos_da_mae() {
+    let v = completar(
+        &[],
+        "p.gandr",
+        &format!("{CONTA}classe Especial herda Conta {{\n    construtor() {{\n        super.‸\n    }}\n}}\n"),
+    );
+    let r = rotulos(&v);
+    assert_eq!(r[0], "construtor", "{r:?}");
+    assert!(r.contains(&"depositar"), "{r:?}");
+    assert!(!r.contains(&"saldo"), "{r:?}");
+}
+
+#[test]
+fn variantes_da_enumeracao_no_caso() {
+    let base = "enumeracao Cor { Vermelho, Verde, Azul }\nvar cor = Cor.Verde;\nescolha cor {\n    caso Cor.Verde: escreva(1);\n";
+    let v = completar(&[], "p.gandr", &format!("{base}    caso ‸\n}}\n"));
+    assert_eq!(categoria(&v, "Cor.Vermelho"), '0');
+    assert_eq!(categoria(&v, "Cor.Azul"), '0');
+    assert!(!rotulos(&v).contains(&"Cor.Verde"), "{v:?}");
+}
+
+#[test]
+fn depois_de_dois_pontos_so_tipos_e_so_onde_cabe_um_tipo() {
+    let v = completar(&[], "p.gandr", "var x: ‸\n");
+    let r = rotulos(&v);
+    assert!(r.contains(&"inteiro") && !r.contains(&"escreva"), "{r:?}");
+    for (programa, tem) in [
+        ("escolha 1 {\n    caso 1: ‸\n}\n", "escreva"),
+        (
+            "funcao f(a: inteiro, liga: logico) { }\nf(1, liga: ‸);\n",
+            "verdadeiro",
+        ),
+        ("var n = 1;\nvar d = {\"a\": ‸};\n", "n"),
+    ] {
+        let v = completar(&[], "p.gandr", programa);
+        assert!(rotulos(&v).contains(&tem), "{programa}: {v:?}");
+    }
+}
+
+#[test]
+fn nomes_que_faltavam_na_lista() {
+    // a declaração múltipla vale no escopo de fora
+    let v = completar(&[], "p.gandr", "var linhas, colunas = 3, 4;\nescreva(‸);\n");
+    let r = rotulos(&v);
+    assert!(r.contains(&"linhas") && r.contains(&"colunas"), "{r:?}");
+    // o nome ainda não existe no próprio valor
+    let v = completar(&[], "p.gandr", "var total = ‸;\n");
+    assert!(!rotulos(&v).contains(&"total"));
+    // o que veio de um módulo embutido, e o módulo na lista do `importar`
+    let v = completar(
+        &[],
+        "p.gandr",
+        "importar { Pilha } de estruturas;\nvar p = novo ‸\n",
+    );
+    let r = rotulos(&v);
+    assert!(r.contains(&"Pilha") && r.contains(&"ErroDeValor"), "{r:?}");
+    let v = completar(&[], "p.gandr", "importar { ‸ } de estruturas;\n");
+    assert!(rotulos(&v).contains(&"Fila"), "{v:?}");
+    let v = completar(&[], "p.gandr", "importar { Pilha } de ‸\n");
+    assert!(rotulos(&v).contains(&"estruturas"), "{v:?}");
+    // argumentos com nome depois de vários valores soltos
+    let v = completar(&[], "p.gandr", "escreva(1, 2, 3, ‸);\n");
+    assert!(rotulos(&v).contains(&"separador:"), "{v:?}");
+    // a classe aninhada tem o nome curto dentro da de fora
+    let v = completar(
+        &[],
+        "p.gandr",
+        "classe Mapa {\n    classe Ponto { }\n    f(): texto {\n        var p = novo ‸;\n        retorna \"\";\n    }\n}\n",
+    );
+    assert!(rotulos(&v).contains(&"Ponto"), "{v:?}");
+}
+
+#[test]
+fn o_que_o_nivel_nao_permite_vai_para_o_fim() {
+    let v = completar(&[], "p.gandr", "#nivel algoritmos1\n‸\n");
+    assert_eq!(categoria(&v, "classe"), '9');
+    assert_eq!(categoria(&v, "mapear"), '9');
+    assert_ne!(categoria(&v, "escreva"), '9');
+    assert_ne!(categoria(&v, "enquanto"), '9');
+    let v = completar(&[], "p.gandr", "#nivel algoritmos1\nvar t = \"a\";\nt.‸\n");
+    assert_eq!(categoria(&v, "dividir"), '9');
+    assert_ne!(categoria(&v, "maiusculo"), '9');
+    let v = completar(&[], "p.gandr", "#nivel poo\n‸\n");
+    assert_ne!(categoria(&v, "classe"), '9');
+}

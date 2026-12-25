@@ -2044,8 +2044,7 @@ export async function formatar() {
       return;
     }
     if (r.codigo === texto) return aviso('O código já está formatado.');
-    const pos = ed.editor()?.state.selection.main.head ?? 0;
-    ed.substituirTexto(r.codigo, pos);
+    ed.aplicarFormato(r.codigo);
     ed.focar();
     aviso('Código formatado.');
   } catch (e) {
@@ -2539,6 +2538,8 @@ async function projetoDoLink() {
   if (!/(^#|&)p=/.test(location.hash)) return false;
   // o painel do professor abre uma entrega com "&aba=Mesa" para repeti-la no teste de mesa
   const aba = /(?:^#|&)aba=([A-Za-z]+)/.exec(location.hash)?.[1] as Aba | undefined;
+  // e com "&assistir=1" para abrir a entrega já tocando no modo de assistir
+  const tocar = /(?:^#|&)assistir=1(?:&|$)/.test(location.hash);
   try {
     const d = await GC().projetoDoFragmento(location.hash);
     if (!d) return false;
@@ -2553,6 +2554,7 @@ async function projetoDoLink() {
     p.entrada = d.entrada;
     trocarProjeto(p);
     if (aba && (ABAS as readonly string[]).includes(aba)) mostrarAba(aba);
+    if (tocar) setTimeout(() => void assistir(), 0);
     aviso(`Projeto do link aberto: ${p.nome}. Ele é guardado neste navegador quando você mudar algo.`, 6000);
     return true;
   } catch (e) {

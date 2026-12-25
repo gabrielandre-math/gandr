@@ -242,6 +242,35 @@ também no app do computador. Só
 professores da turma entram; o app do Gandr no computador continua entrando
 pela chave do app.
 
+## Aparência da turma e fotos
+
+Em Configurações, no painel, o professor põe a logo da escola ou da
+faculdade (com uma segunda versão para o tema escuro, se a primeira sumir no
+fundo escuro), escolhe a capa da turma entre as da galeria do Gandr (desenhos
+feitos de estruturas de verdade: árvore de busca, ordenação, busca em largura,
+pilha de chamadas, tabela da programação dinâmica e fila circular) ou envia
+uma imagem e ajusta a posição, e define a cor de destaque, que pode vir da
+logo. A prévia mostra a tela de entrada, o cartão na lista de turmas e o menu
+do professor, no claro e no escuro. As cores de situação (erro, nota cheia,
+avaliar à mão) não mudam. A logo e a capa aparecem na entrada pelo código, na
+lista de turmas, no topo da turma e no menu do professor.
+
+Cada conta pode ter uma foto, opcional; sem foto aparecem as iniciais. O aluno
+põe e tira a sua em Meus dados ou na turma. O professor também põe ou tira a
+foto de um aluno da turma e importa várias de uma vez pela matrícula (o nome
+do arquivo é a matrícula, como `2026021001.jpg`). Quem vê a foto: a própria
+pessoa e os professores das turmas em que ela está. Os colegas só veem se a
+turma permitir (desligado por padrão; deixe desligado em turma com menores de
+idade) e o aluno quiser. A foto do professor aparece para a turma.
+
+As imagens ficam no banco do servidor, entram na cópia diária e não saem
+dele. O navegador redesenha a imagem antes de enviar (o que já tira a
+localização e os outros dados escondidos e converte SVG em PNG); o servidor
+só aceita PNG e JPEG, confere o tipo pelo conteúdo, limita o tamanho (foto
+400 KB, logo 700 KB, capa 1,5 MB, até 4096 pixels de lado) e tira de novo os
+pedaços com metadados (EXIF, XMP, IPTC, comentários e textos do PNG). A foto
+aparece em Meus dados e some quando a conta é excluída.
+
 ## Entrar na turma
 
 O aluno entra de três jeitos: pelo link ou código da turma, criando a conta
@@ -380,9 +409,9 @@ todos veem os termos novos na próxima entrada e aceitam de novo.
 
 Em Minhas turmas, o botão "Meus dados" baixa tudo o que o servidor guarda da
 conta num arquivo JSON (`meus-dados.json`): a conta, as turmas, as entregas
-com o código, as notas do professor, os eventos do editor e as dicas. O aluno também exclui a própria conta
+com o código, as notas do professor, os eventos do editor, as dicas e o endereço da foto. O aluno também exclui a própria conta
 ali, confirmando a senha; somem a conta, as entregas, as notas, os eventos, as
-dicas, as sessões e as respostas guardadas. A conta de professor só sai pelo terminal, porque as
+dicas, as sessões, a foto e as respostas guardadas. A conta de professor só sai pelo terminal, porque as
 turmas dela têm outros alunos:
 
 ```sh

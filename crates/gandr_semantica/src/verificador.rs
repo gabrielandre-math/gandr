@@ -36,6 +36,7 @@ pub use poo::{
     ClasseCompilada, InfoCampo, InfoClasse, InfoExtensao, InfoGenerico, InfoMetodo, InfoVariante,
     TesteTipo,
 };
+pub use redefinicoes::metodo_de_texto_basico;
 
 /// A que um nome se refere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

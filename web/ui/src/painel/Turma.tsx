@@ -2,9 +2,11 @@
 // tentativas, o tempo até a primeira entrega e a última atividade. Um clique
 // no aluno abre as entregas dele, com o código, a saída e os testes.
 import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
+import { ExternalLink, Search, X } from 'lucide-react';
+import { Botao, BotaoIcone, Campo, Pessoa, Progresso, useAcao, Vazio } from '../componentes/ui';
 import { api, type Celula, type DoAluno, type Entrega, type Inicio, type Turma } from './api';
-import { Barra, Codigo, Contador, duracao, linkDoTesteDeMesa, num, quando, Situacao, useDados } from './comum';
+import { Abre, CelulaClicavel, Codigo, duracao, EsqueletoDeTabela, Link, linkDoTesteDeMesa, ListaDeEscolha, num, quando, Resumo, Situacao, useBusca, useDados } from './comum';
 
 function tomDaNota(c?: Celula) {
   if (!c || c.nota === null || c.maximo === null) return 'vazia';
@@ -15,7 +17,7 @@ function tomDaNota(c?: Celula) {
 
 export function AbaTurma({ inicio }: { inicio: Inicio }) {
   const t = useDados(() => api<Turma>('GET', 'turma'), []);
-  const [busca, setBusca] = useState('');
+  const busca = useBusca();
   const [aberto, setAberto] = useState<string | null>(null);
   const d = t.dados;
   const mapa = useMemo(() => {
@@ -27,126 +29,113 @@ export function AbaTurma({ inicio }: { inicio: Inicio }) {
   const resumo = useMemo(() => {
     if (!d) return null;
     const comNota = d.celulas.filter((c) => c.nota !== null && c.maximo);
-    const media = comNota.length ? comNota.reduce((s, c) => s + (c.nota! / c.maximo!) * 10, 0) / comNota.length : 0;
+    const media = comNota.length ? comNota.reduce((s, c) => s + (c.nota! / c.maximo!) * 10, 0) / comNota.length : null;
     const entregas = d.celulas.reduce((s, c) => s + c.tentativas, 0);
     const porExercicio = colunas.map((e) => {
       const cs = d.celulas.filter((c) => c.exercicio === e.id);
       const completos = cs.filter((c) => c.nota !== null && c.maximo !== null && c.nota >= c.maximo).length;
       return { id: e.id, completos };
     });
-    return { media, entregas, porExercicio, temNota: comNota.length > 0 };
+    return { media, entregas, porExercicio };
   }, [d, colunas]);
-  const alunos = (d?.alunos || [])
-    .filter((a) => !busca.trim() || a.nome.toLowerCase().includes(busca.trim().toLowerCase()))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const alunos = (d?.alunos || []).filter((a) => busca.bate(a.nome, a.usuario)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return (
-    <Situacao carregando={t.carregando && !d} erro={t.erro}>
-      {d && resumo && (
-        <>
-          <section className="pn-numeros" aria-label="Resumo da turma">
-            <div>
-              <strong>
-                <Contador valor={d.alunos.length} />
-              </strong>
-              <span>alunos abriram alguma atividade</span>
-            </div>
-            <div>
-              <strong>
-                <Contador valor={colunas.length} />
-              </strong>
-              <span>exercícios com atividade</span>
-            </div>
-            <div>
-              <strong>
-                <Contador valor={resumo.entregas} />
-              </strong>
-              <span>entregas corrigidas</span>
-            </div>
-            <div>
-              <strong>{resumo.temNota ? <Contador valor={resumo.media} casas={1} /> : 'sem nota'}</strong>
-              <span>média da turma, de 0 a 10</span>
-            </div>
-          </section>
-          {d.alunos.length === 0 ? (
-            <p className="pn-situacao">Ninguém abriu uma atividade desta turma ainda. Os alunos aparecem aqui quando abrem um exercício do Gandr pela plataforma.</p>
-          ) : (
-            <>
-              <div className="pn-barra-de-busca">
-                <input className="pn-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar aluno" aria-label="Procurar aluno" />
-                <span className="pn-texto-3">Clique no nome para ver as entregas.</span>
-              </div>
-              <div className="pn-tabela-rolagem">
-                <table className="pn-tabela pn-matriz">
-                  <thead>
-                    <tr>
-                      <th scope="col">Aluno</th>
-                      {colunas.map((e, i) => {
-                        const p = resumo.porExercicio[i];
-                        return (
-                          <th key={e.id} scope="col" title={e.id}>
-                            <span className="pn-th-titulo">{e.titulo}</span>
-                            <span className="pn-th-barra">
-                              <Barra fracao={d.alunos.length ? p.completos / d.alunos.length : 0} ordem={i} />
-                              <span>
+    <div className="pt">
+      <Situacao carregando={t.carregando && !d} erro={t.erro} tentar={t.recarregar} esqueleto={<EsqueletoDeTabela resumo colunas={5} />}>
+        {d && resumo && (
+          <>
+            <Resumo
+              rotulo="Resumo da turma"
+              itens={[
+                { valor: d.alunos.length, rotulo: 'alunos abriram alguma atividade' },
+                { valor: colunas.length, rotulo: 'exercícios com atividade' },
+                { valor: resumo.entregas, rotulo: 'entregas corrigidas' },
+                { valor: resumo.media, casas: 1, rotulo: 'média da turma, de 0 a 10' },
+              ]}
+            />
+            {d.alunos.length === 0 ? (
+              <Vazio titulo="Ninguém abriu uma atividade ainda">Os alunos aparecem aqui quando abrem um exercício do Gandr pela plataforma.</Vazio>
+            ) : (
+              <>
+                <div className="pt-ferramentas">
+                  <Campo antes={<Search size={14} />} value={busca.termo} onChange={(e) => busca.setTermo(e.target.value)} placeholder="Procurar aluno" aria-label="Procurar aluno" />
+                  <span className="pt-mudo">Clique no nome para ver as entregas.</span>
+                </div>
+                <div className="pt-grade-rolagem">
+                  <table className="pt-grade">
+                    <thead>
+                      <tr>
+                        <th scope="col" className="pt-col-aluno">
+                          Aluno
+                        </th>
+                        {colunas.map((e, i) => {
+                          const p = resumo.porExercicio[i];
+                          return (
+                            <th key={e.id} scope="col" title={e.id}>
+                              <span className="pt-th-titulo">{e.titulo}</span>
+                              <Progresso rotulo={`Alunos com nota máxima em ${e.titulo}`} fina valor={p.completos} maximo={Math.max(1, d.alunos.length)} />
+                              <span className="pt-th-meta">
                                 {p.completos} de {d.alunos.length} com nota máxima
                               </span>
-                            </span>
-                          </th>
-                        );
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {alunos.map((a) => (
-                      <tr key={a.usuario} className={aberto === a.usuario ? 'aberta' : ''}>
-                        <th scope="row">
-                          <button
-                            type="button"
-                            className="pn-nome"
-                            onClick={() => setAberto(aberto === a.usuario ? null : a.usuario)}
-                            aria-expanded={aberto === a.usuario}
-                          >
-                            {a.nome || a.usuario}
-                          </button>
-                          <span className="pn-texto-3">visto {quando(a.visto, inicio.agora)}</span>
-                        </th>
-                        {colunas.map((e) => {
-                          const c = mapa.get(`${a.usuario}\n${e.id}`);
-                          const tom = tomDaNota(c);
-                          return (
-                            <td key={e.id} className={`pn-celula pn-${tom}`}>
-                              {!c ? (
-                                <span className="pn-texto-3">não abriu</span>
-                              ) : (
-                                <>
-                                  <strong>{c.nota === null ? 'sem entrega' : `${num(c.nota)} de ${num(c.maximo || 0)}`}</strong>
-                                  <span>
-                                    {c.tentativas === 1 ? '1 tentativa' : `${c.tentativas} tentativas`}
-                                    {c.ate_entregar !== null && c.tentativas > 0 ? `, 1ª entrega em ${duracao(c.ate_entregar)}` : ''}
-                                  </span>
-                                  <span className="pn-texto-3">{quando(c.ultima, inicio.agora)}</span>
-                                </>
-                              )}
-                            </td>
+                            </th>
                           );
                         })}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <AnimatePresence>
-                {aberto && (
-                  <motion.div key={aberto} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                    <DetalheDoAluno usuario={aberto} titulos={new Map(d.exercicios.map((e) => [e.id, e.titulo]))} agora={inicio.agora} fechar={() => setAberto(null)} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </>
-          )}
-        </>
-      )}
-    </Situacao>
+                    </thead>
+                    <tbody>
+                      {alunos.map((a) => (
+                        <motion.tr key={a.usuario} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} className={aberto === a.usuario ? 'aberta' : ''}>
+                          <th scope="row" className="pt-col-aluno pt-col-clicavel">
+                            <CelulaClicavel rotulo={`Entregas de ${a.nome || a.usuario}`} escolhida={aberto === a.usuario} expande={aberto === a.usuario} aoClicar={() => setAberto(aberto === a.usuario ? null : a.usuario)}>
+                              <span className="pt-aluno">
+                                <Pessoa nome={a.nome || a.usuario} chave={a.usuario.replace(/^conta:/, '')} tamanho={28} />
+                                <span className="pt-aluno-texto">
+                                  <span>{a.nome || a.usuario}</span>
+                                  <span className="pt-mudo">visto {quando(a.visto, inicio.agora)}</span>
+                                </span>
+                              </span>
+                            </CelulaClicavel>
+                          </th>
+                          {colunas.map((e) => {
+                            const c = mapa.get(`${a.usuario}\n${e.id}`);
+                            return (
+                              <td key={e.id} className={`pt-nota pt-nota-${tomDaNota(c)}`}>
+                                <span className="pt-celula-dentro">
+                                  {!c ? (
+                                    <span className="pt-mudo">não abriu</span>
+                                  ) : (
+                                    <>
+                                      <strong>{c.nota === null ? 'sem entrega' : `${num(c.nota)} de ${num(c.maximo || 0)}`}</strong>
+                                      <span>
+                                        {c.tentativas === 1 ? '1 tentativa' : `${c.tentativas} tentativas`}
+                                        {c.ate_entregar !== null && c.tentativas > 0 ? `, 1ª entrega em ${duracao(c.ate_entregar)}` : ''}
+                                      </span>
+                                      <span className="pt-mudo">{quando(c.ultima, inicio.agora)}</span>
+                                    </>
+                                  )}
+                                </span>
+                              </td>
+                            );
+                          })}
+                        </motion.tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!alunos.length && (
+                    <p className="pt-vazio-curto">
+                      Nenhum aluno com "{busca.termo}". <Link aoClicar={() => busca.setTermo('')}>Limpar a busca</Link>
+                    </p>
+                  )}
+                </div>
+                <Abre aberto={!!aberto}>
+                  {aberto && <DetalheDoAluno key={aberto} usuario={aberto} titulos={new Map(d.exercicios.map((e) => [e.id, e.titulo]))} agora={inicio.agora} fechar={() => setAberto(null)} />}
+                </Abre>
+              </>
+            )}
+          </>
+        )}
+      </Situacao>
+    </div>
   );
 }
 
@@ -158,43 +147,50 @@ function DetalheDoAluno({ usuario, titulos, agora, fechar }: { usuario: string; 
   const atual = entregas.find((e) => e.id === sel) || entregas[0];
   const erros = d ? d.eventos.filter((e) => e.erro) : [];
   return (
-    <section className="pn-aluno" aria-label="Entregas do aluno">
-      <Situacao carregando={r.carregando && !d} erro={r.erro}>
+    <section className="pt-detalhe" aria-label="Entregas do aluno">
+      <Situacao carregando={r.carregando && !d} erro={r.erro} tentar={r.recarregar} esqueleto={<EsqueletoDeTabela linhas={4} colunas={2} />}>
         {d && (
           <>
-            <header className="pn-aluno-topo">
-              <div>
-                <h2>{d.aluno.nome}</h2>
-                <p className="pn-texto-2">
-                  {entregas.length === 1 ? '1 entrega' : `${entregas.length} entregas`}, {erros.length === 1 ? '1 erro ao rodar' : `${erros.length} erros ao rodar`}
-                  {erros.length > 0 && `, o mais comum ${maisComum(erros.map((e) => e.erro!))}`}
-                </p>
-              </div>
-              <button type="button" className="bt bt-fantasma bt-p" onClick={fechar}>
-                Fechar
-              </button>
+            <header className="pt-detalhe-topo">
+              <span className="pt-aluno">
+                <Pessoa nome={d.aluno.nome} chave={usuario.replace(/^conta:/, '')} tamanho={36} />
+                <span className="pt-aluno-texto">
+                  <span className="pt-titulo">{d.aluno.nome}</span>
+                  <span className="pt-mudo">
+                    {entregas.length === 1 ? '1 entrega' : `${entregas.length} entregas`}, {erros.length === 1 ? '1 erro ao rodar' : `${erros.length} erros ao rodar`}
+                    {erros.length > 0 && `, o mais comum ${maisComum(erros.map((e) => e.erro!))}`}
+                  </span>
+                </span>
+              </span>
+              <BotaoIcone rotulo="Fechar" icone={<X size={16} />} onClick={fechar} />
             </header>
             {entregas.length === 0 ? (
-              <p className="pn-situacao">Nenhuma entrega ainda.</p>
+              <Vazio titulo="Nenhuma entrega ainda">As entregas aparecem aqui assim que o aluno entrega pelo editor.</Vazio>
             ) : (
-              <div className="pn-aluno-corpo">
-                <ol className="pn-entregas">
-                  {entregas.map((e) => (
-                    <li key={e.id}>
-                      <button type="button" className={e.id === atual?.id ? 'ativa' : ''} onClick={() => setSel(e.id)}>
-                        <span>{titulos.get(e.exercicio) || e.exercicio}</span>
-                        <strong className={e.nota >= e.maximo ? 'pn-ok' : e.nota <= 0 ? 'pn-ruim' : ''}>
+              <div className="pt-detalhe-corpo">
+                <ListaDeEscolha
+                  rotulo="Entregas"
+                  escolhido={atual ? String(atual.id) : null}
+                  aoEscolher={(id) => setSel(Number(id))}
+                  itens={entregas.map((e) => ({
+                    id: String(e.id),
+                    titulo: titulos.get(e.exercicio) || e.exercicio,
+                    nota: (
+                      <>
+                        <b className={e.nota >= e.maximo ? 'pt-tom-verde' : e.nota <= 0 ? 'pt-tom-erro' : ''}>
                           {num(e.nota)} de {num(e.maximo)}
-                        </strong>
-                        <span className="pn-texto-3">
-                          {quando(e.quando, agora)}
-                          {e.prova ? ', na prova' : ''}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-                {atual && <UmaEntrega e={atual} nome={d.aluno.nome} />}
+                        </b>
+                        , {quando(e.quando, agora)}
+                        {e.prova ? ', na prova' : ''}
+                      </>
+                    ),
+                  }))}
+                />
+                {atual && (
+                  <motion.div key={atual.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>
+                    <UmaEntrega e={atual} nome={d.aluno.nome} />
+                  </motion.div>
+                )}
               </div>
             )}
           </>
@@ -214,56 +210,66 @@ function UmaEntrega({ e, nome }: { e: Entrega; nome: string }) {
   const casos = e.detalhes?.casos || [];
   const falhou = casos.find((c) => !c.passou);
   const linhaComErro = e.detalhes?.erros?.[0]?.linha;
-  const abrir = async (entrada: string) => {
-    const link = await linkDoTesteDeMesa(e.codigo, entrada, `Entrega de ${nome}`);
-    if (link) window.open(link, '_blank', 'noopener');
-  };
+  const abrindo = useAcao();
+  const abrir = (entrada: string) =>
+    abrindo.rodar(async () => {
+      const link = await linkDoTesteDeMesa(e.codigo, entrada, `Entrega de ${nome}`);
+      if (!link) throw new Error('O módulo do link do editor não carregou. Recarregue a página.');
+      window.open(link, '_blank', 'noopener');
+    });
   return (
-    <div className="pn-entrega">
-      <div className="pn-entrega-topo">
+    <div className="pt-entrega">
+      <div className="pt-entrega-topo">
         <p>{e.resumo}</p>
-        <button type="button" className="bt bt-secundario bt-p" onClick={() => abrir(falhou?.entrada || casos[0]?.entrada || '')}>
+        <Botao icone={<ExternalLink size={14} />} carregando={abrindo.andando} onClick={() => void abrir(falhou?.entrada || casos[0]?.entrada || '')}>
           Abrir no teste de mesa
-        </button>
+        </Botao>
       </div>
+      {abrindo.erro && (
+        <p className="pt-erro" role="alert">
+          {abrindo.erro}
+        </p>
+      )}
       <Codigo texto={e.codigo} destaque={linhaComErro} />
       {(e.detalhes?.diagnosticos || []).length > 0 && <pre className="pn-diagnosticos">{e.detalhes!.diagnosticos!.join('\n\n')}</pre>}
       {casos.length > 0 && (
-        <table className="pn-tabela pn-casos">
-          <thead>
-            <tr>
-              <th scope="col">Teste</th>
-              <th scope="col">Entrada</th>
-              <th scope="col">Esperado</th>
-              <th scope="col">Saiu</th>
-            </tr>
-          </thead>
-          <tbody>
-            {casos.map((c, i) => (
-              <tr key={i} className={c.passou ? 'passou' : 'falhou'}>
-                <th scope="row">
-                  <span className={c.passou ? 'pn-ok' : 'pn-ruim'}>{c.passou ? 'passou' : 'falhou'}</span> {c.nome}
-                  {c.oculto && <span className="pn-texto-3"> (oculto)</span>}
-                  {c.motivo && <span className="pn-motivo">{c.motivo}</span>}
-                </th>
-                <td>
-                  <pre>{c.entrada || ' '}</pre>
-                </td>
-                <td>
-                  <pre>{c.esperado}</pre>
-                </td>
-                <td>
-                  <pre>{c.obtido}</pre>
-                  {!c.passou && (
-                    <button type="button" className="bt bt-fantasma bt-p" onClick={() => abrir(c.entrada)}>
-                      Repetir este no teste de mesa
-                    </button>
-                  )}
-                </td>
+        <div className="pt-grade-rolagem">
+          <table className="pt-grade pt-grade-casos">
+            <thead>
+              <tr>
+                <th scope="col">Teste</th>
+                <th scope="col">Entrada</th>
+                <th scope="col">Esperado</th>
+                <th scope="col">Saiu</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {casos.map((c, i) => (
+                <tr key={i} className={c.passou ? 'passou' : 'falhou'}>
+                  <th scope="row">
+                    <span className={c.passou ? 'pt-tom-verde' : 'pt-tom-erro'}>{c.passou ? 'passou' : 'falhou'}</span> {c.nome}
+                    {c.oculto && <span className="pt-mudo"> oculto</span>}
+                    {c.motivo && <span className="pt-caso-motivo">{c.motivo}</span>}
+                  </th>
+                  <td>
+                    <pre>{c.entrada || ' '}</pre>
+                  </td>
+                  <td>
+                    <pre>{c.esperado}</pre>
+                  </td>
+                  <td>
+                    <pre>{c.obtido}</pre>
+                    {!c.passou && (
+                      <Botao tamanho="p" variante="fantasma" onClick={() => void abrir(c.entrada)}>
+                        Repetir no teste de mesa
+                      </Botao>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
