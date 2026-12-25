@@ -112,6 +112,10 @@ export function anotarVertices(passos: Passo[]): void {
   }
   if (!servem.size) return;
   const feitos = new Map<unknown, Map<string, Desenho>>();
+  /** Os nomes que cada função usa. */
+  const usa = new Map<string, Set<string>>();
+  const funcaoDe = (p: Passo) => p.quadros[p.quadros.length - 1]?.funcao ?? '';
+  for (const p of passos) for (const n of p.daLinha ?? []) (usa.get(funcaoDe(p)) ?? usa.set(funcaoDe(p), new Set()).get(funcaoDe(p))!).add(n);
   for (const p of passos) {
     const nomes = doPasso.get(p);
     if (!nomes) continue;
@@ -124,7 +128,10 @@ export function anotarVertices(passos: Passo[]): void {
       for (const q of d.cena.pecas) if (ehNota(q)) linhas.set(q.chave!.replace(/\.r\d+$/, ''), Math.max(linhas.get(q.chave!.replace(/\.r\d+$/, '')) ?? 0, Number(/\d+$/.exec(q.chave!)![0]) + 1));
       const jaTem = Math.max(0, ...linhas.values());
       // quem já foi visitado é a cor do vértice: um sim que chega a todos não separa ninguém
-      const quais = [...m].filter(([id, x]) => nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`) && (x.tipo === 'sim' ? x.variam.has('verdadeiro') && !x.cheio : x.variam.size > 1 || x.muda));
+      const todas = [...m].filter(([id, x]) => nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`) && (x.tipo === 'sim' ? x.variam.has('verdadeiro') && !x.cheio : x.variam.size > 1 || x.muda));
+      // numa função, o que ela não usa é de outra parte do programa
+      const daqui = todas.filter(([id]) => usa.get(funcaoDe(p))?.has(nomes.get(id)!));
+      const quais = p.quadros.length > 1 && daqui.length ? daqui : todas;
       const notas: Peca[] = [];
       let k = jaTem;
       for (const [id, x] of quais.sort((a, b) => Number(b[1].muda) - Number(a[1].muda) || a[0] - b[0])) {
@@ -132,11 +139,13 @@ export function anotarVertices(passos: Passo[]): void {
         if (k >= LINHAS || (x.tipo === 'medida' && !x.muda && k > 1)) continue;
         const r = doVertice(p, d, id, x.nome, vertices, ponteiros.get(d.id)!);
         if (!r) continue;
+        // o nome é o de agora: na função, `times` se chama `time`
+        const nome = nomes.get(id)!;
         for (const q of vertices) {
           const t = r.de.get(q.chave!);
           if (t === undefined || (x.tipo === 'sim' && t !== 'verdadeiro')) continue;
           const [cx, fundo] = q.tipo === 'circulo' ? [q.cx!, q.cy! + q.r!] : [q.x! + q.largura! / 2, q.y! + q.altura!];
-          notas.push({ tipo: 'texto', chave: `${q.chave}.r${k}`, x: cx, y: fundo + 13 + k * ALTO, texto: x.tipo === 'sim' ? x.nome : `${x.nome} ${t}`, ancora: 'middle', pequeno: true } as Peca);
+          notas.push({ tipo: 'texto', chave: `${q.chave}.r${k}`, x: cx, y: fundo + 13 + k * ALTO, texto: x.tipo === 'sim' ? nome : `${nome} ${t}`, ancora: 'middle', pequeno: true } as Peca);
         }
         k++;
       }

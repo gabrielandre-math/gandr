@@ -7,7 +7,7 @@ import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
 import { emTexto } from './nome';
 import { nomesDeFora } from './nomes';
 import { emEscala, type Bloco } from './planta';
-import { cenasDe, CRESCE, larguraDe, naTela, type Tamanhos, titulo } from './medidas';
+import { cenasDe, CRESCE, larguraDe, naTela, nota, type Tamanhos, titulo } from './medidas';
 
 export const ANCORA: Record<string, Ator['anc']> = { middle: 'c', end: 'd' };
 
@@ -24,6 +24,55 @@ export function anotarChamadas(passos: Passo[]) {
     const v = nos.find((x) => x.nome === 'isto') ?? nos[0];
     if (v) daChamada.set(p, v.valor.ref!);
   }
+}
+
+/** O que os nós do programa dizem deles, igual do começo ao fim: por que campo sai cada filho e o que é cada número escrito no nó. */
+interface DosNos {
+  /** De cada classe com três ou mais campos que levam a outro nó, esses campos. */
+  ramos: Map<string, string[]>;
+  /** De cada desenho com `2: 3` nos nós, os dois campos. */
+  legenda: Map<number, string>;
+}
+const dosNos = new WeakMap<Passo, DosNos>();
+const semAspas = (t = '') => t.replace(/^["`]([\s\S]*)["`]$/, '$1');
+export function anotarNos(passos: Passo[]) {
+  const campos = new Map<string, Set<string>>();
+  const pares = new Map<number, Map<string, number>>();
+  const feitas = new Set<unknown>();
+  for (const p of passos) {
+    for (const d of p.desenhos) {
+      if (!d.cena || !d.doPrograma || feitas.has(d.cena)) continue;
+      feitas.add(d.cena);
+      for (const q of d.cena.pecas) {
+        // só os campos por onde a árvore desce: o que volta para o pai não é um ramo
+        const [, a, b] = (d.forma === 'árvore' && q.tipo === 'linha' && /^o(\d+)>o(\d+)$/.exec(q.chave ?? '')) || [];
+        const pai = a ? p.montao[a] : undefined;
+        if (pai?.classe) for (const [n, v] of Object.entries(pai.campos ?? {})) if (ehRef(v) && String(v.ref) === b) (campos.get(pai.classe) ?? campos.set(pai.classe, new Set()).get(pai.classe)!).add(n);
+        const m = q.tipo === 'caixa' && /^o\d+$/.test(q.chave ?? '') ? /^(.+): (.+)$/.exec(q.texto ?? '') : null;
+        const o = m && p.montao[q.chave!.slice(1)];
+        if (!o?.campos) continue;
+        const quem = (t: string) => Object.entries(o.campos!).filter(([, v]) => !ehRef(v) && v.tipo !== 'nulo' && semAspas(v.texto) === semAspas(t)).map(([n]) => n);
+        const votos = pares.get(d.id) ?? pares.set(d.id, new Map()).get(d.id)!;
+        for (const a of quem(m![1])) for (const b of quem(m![2])) if (a !== b) votos.set(`${a}: ${b}`, (votos.get(`${a}: ${b}`) ?? 0) + 1);
+      }
+    }
+  }
+  const r: DosNos = {
+    ramos: new Map([...campos].filter(([, s]) => s.size > 2).map(([c, s]) => [c, [...s]])),
+    legenda: new Map([...pares].flatMap(([id, v]) => (v.size ? [[id, [...v].sort((a, b) => b[1] - a[1])[0][0]] as const] : []))),
+  };
+  if (r.ramos.size || r.legenda.size) for (const p of passos) dosNos.set(p, r);
+}
+/** De cada ligação de uma árvore de três ou mais ramos, o campo que leva ao filho. */
+function ramosDe(d: Desenho, c: CenaDoNucleo, p: Passo): Map<string, string> | null {
+  const ramos = d.forma === 'árvore' ? dosNos.get(p)?.ramos : undefined;
+  if (!ramos?.size) return null;
+  return new Map(c.pecas.flatMap((q) => {
+    const [, a, b] = q.tipo === 'linha' ? (/^o(\d+)>o(\d+)$/.exec(q.chave ?? '') ?? []) : [];
+    const o = p.montao[a];
+    const campo = o?.classe ? ramos.get(o.classe)?.find((n) => String(o.campos?.[n]?.ref) === b) : undefined;
+    return campo ? [[q.chave!, campo] as const] : [];
+  }));
 }
 
 /**
@@ -70,7 +119,8 @@ export function anotarForaDeUso(passos: Passo[]) {
         if (irmaos.some((f) => vivos.has(f) || fora.has(f)) || [...fora].some((f) => filhosDe(p, f).includes(id))) mudou = !!fora.add(id);
       }
     }
-    if (!fora.size) return;
+    // o último nó também saiu: ninguém ficou para se separar dos outros
+    if (!fora.size || (fora.size === sos.length && !vivos.size)) return;
     const chave = [...fora].join();
     if (chave !== anterior || !guardado) [anterior, guardado] = [chave, new Set([...fora].map((id) => `o${id}`))];
     p.sairam = guardado;
@@ -210,15 +260,15 @@ export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolea
   const c = cenasDe(t, p);
   const maior = c.cena.get(d.id) ?? [0, 0];
   const cheia: [number, number] = [Math.max(maior[0], inteira.largura), Math.max(maior[1], inteira.altura)];
-  const formas: Bloco[] = [blocoDaCena(d, inteira, cheia, t, g, paresInteiros(d, p), daChamada.get(p), apagadas)];
+  const formas: Bloco[] = [blocoDaCena(d, inteira, cheia, t, p, g, paresInteiros(d, p), daChamada.get(p), apagadas)];
   // uma árvore que também mostra o vetor em que ela mora: quando falta lugar, fica só a árvore
   const so = soArvore(d.cena!);
   const lugarSo = c.soArvore.get(d.id);
   // vazio, o heap não tem árvore, mas guarda o mesmo lugar
-  if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, g, paresInteiros(d, p), daChamada.get(p), apagadas), id: 'so', perde: 0.12 });
+  if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, p, g, paresInteiros(d, p), daChamada.get(p), apagadas), id: 'so', perde: 0.12 });
   // andares demais: eles se aproximam, para os nós não encolherem
   const lugarBaixo = c.achatada.get(d.id);
-  if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira) ?? inteira, lugarBaixo, t, g, paresInteiros(d, p), daChamada.get(p), apagadas), id: 'achatada', perde: 0.05 });
+  if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira) ?? inteira, lugarBaixo, t, p, g, paresInteiros(d, p), daChamada.get(p), apagadas), id: 'achatada', perde: 0.05 });
   // uma árvore larga demais para a tela em pé: os filhos embaixo do pai, recuados
   const recuada = c.recuada.get(d.id);
   // com um filho sozinho o lado dele se perde: só quando de outro jeito a letra não se leria
@@ -226,13 +276,13 @@ export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolea
   // vale a maior largura do programa inteiro: a árvore não pode ter esta forma só em uma parte dele
   const larga = recuada ? Math.max(...t.fases.map((f) => f.cena.get(d.id)?.[0] ?? 0)) : 0;
   const lista = recuada && larga > (seguro ? 420 : 620) ? deLado(d) : null;
-  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p), apagadas), id: 'recuada', perde: seguro ? 0.2 : 0.6 });
-  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, g, null, daChamada.get(p), apagadas), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
+  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, p, g, null, daChamada.get(p), apagadas), id: 'recuada', perde: seguro ? 0.2 : 0.6 });
+  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, p, g, null, daChamada.get(p), apagadas), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   const menores = (b: Bloco) => [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), id: `${b.id ?? 0}/${k}`, k }));
   const lugarVirado = c.virados.get(d.id);
   const virado = lugarVirado ? (estreita ? (d.forma === 'árvore' ? (arvoresEmPe(d) ?? inteira) : grafoEmPe(d)) : (emDuasColunas(d) ?? inteira)) : null;
-  const outro = virado ? { ...blocoDaCena(d, virado, lugarVirado!, t, g, null, daChamada.get(p), apagadas), id: 'virado' } : null;
+  const outro = virado ? { ...blocoDaCena(d, virado, lugarVirado!, t, p, g, null, daChamada.get(p), apagadas), id: 'virado' } : null;
   return [...formas, ...(outro ? [outro] : []), ...menores(formas[0]), ...(outro ? menores(outro) : [])];
 }
 
@@ -282,27 +332,33 @@ export const letraDaCena = (c: CenaDoNucleo) => {
   return ls.length ? Math.max(0.7, Math.min(1, ls.reduce((a, b) => a + b, 0) / ls.length / 30)) : 1;
 };
 
-export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, g?: NoGrafo, inteiros?: Map<string, string> | null, chamada?: number, saiu?: Set<string>): Bloco {
+export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, passo: Passo, g?: NoGrafo, inteiros?: Map<string, string> | null, chamada?: number, saiu?: Set<string>): Bloco {
   const K = CRESCE;
+  const legenda = dosNos.get(passo)?.legenda.get(d.id);
+  // a legenda dos nós tem uma linha só dela, embaixo do nome
+  const alto = legenda ? 60 : 34;
   const [w, h] = [lw * K, lh * K];
+  const ramos = ramosDe(d, c, passo);
   const pilha = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'cima');
   const fila = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'lados');
   // a pilha cresce para cima e a fila para o lado: o que já estava não sai do lugar
   const entra: [number, number] = pilha ? [0, -150] : fila ? [150, 0] : [0, -60];
   const sai: [number, number] = pilha ? [0, -150] : fila ? [-150, 0] : [0, -60];
   return {
-    w: Math.max(w, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
-    h: h + 34,
+    w: Math.max(w, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180, legenda ? larguraDe(legenda.length, 20) : 0),
+    h: h + alto,
     letra: letraDaCena(c),
     por(m, x, y) {
       const x0 = fila ? x - w / 2 : x - (c.largura * K) / 2;
-      const y0 = pilha ? y + (h + 34) / 2 - c.altura * K : y - (h + 34) / 2 + 34;
+      const y0 = pilha ? y + (h + alto) / 2 - c.altura * K : y - (h + alto) / 2 + alto;
       const em = (px: number, py: number): [number, number] => [x0 + px * K, y0 + py * K];
       // o nome fica em cima do que a estrutura mostra agora
       const lados = c.pecas.flatMap((p) => (p.tipo === 'circulo' ? [p.cx! - p.r!, p.cx! + p.r!] : p.tipo === 'caixa' || p.tipo === 'moldura' ? [p.x!, p.x! + (p.largura || 0)] : []));
       const so = c.pecas.find((p) => p.tipo === 'texto');
-      if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + 34) / 2 + 12, 'c');
-      else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + 34) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
+      if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + alto) / 2 + 12, 'c');
+      else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + alto) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
+      const nome = m.get(`bloco:${d.id}`);
+      if (legenda && nome && lados.length) nota(m, `legenda:${d.id}`, legenda, nome.x, nome.y + 27, nome.anc);
       // o caminho que a linha fez pela estrutura
       // a árvore de um vetor é o mesmo dado: a casa que a linha leu acende também nela
       const doVetor = d.id >= 1e9 && d.forma === 'árvore';
@@ -313,6 +369,20 @@ export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh
           const lugares: Ator['lugares'] = [[cx, cy - ry - 22, 'c'], [cx + rx + 14, cy, 'e'], [cx - rx - 14, cy, 'd'], [cx, cy + ry + 34, 'c'], [cx, cy - ry - 49, 'c'], [cx + rx + 14, cy + 27, 'e'], [cx - rx - 14, cy + 27, 'd'], [cx, cy + ry + 61, 'c'], [cx, cy - ry - 76, 'c']];
           m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: lugares[0][1], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
         });
+      /** Que variáveis guardam esta ligação e, com três ou mais filhos diferentes, por que campo ela sai. */
+      const nomesNaLigacao = (p: Peca, ps: [number, number][]) => {
+        const k = Math.floor((ps.length - 1) / 2);
+        const [[ax, ay], [bx, by]] = [ps[k], ps[k + 1]];
+        const [mx, my] = ps.length % 2 ? ps[(ps.length - 1) / 2] : [(ax + bx) / 2, (ay + by) / 2];
+        const dist = Math.hypot(bx - ax, by - ay) || 1;
+        const [nx, ny] = [-(by - ay) / dist, (bx - ax) / dist];
+        g?.naLigacao?.filter((a) => a.em === p.chave).forEach((a, i) => {
+          const lugares: Ator['lugares'] = [1, -1].map((s) => [mx + nx * 26 * s, my + ny * 26 * s + i * 26, nx * s > 0.3 ? 'e' : nx * s < -0.3 ? 'd' : 'c']);
+          m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
+        });
+        const ramo = ramos?.get(p.chave ?? '');
+        if (ramo) m.set(`ramo:${d.id}:${p.chave}`, novo({ forma: 'texto', x: mx, y: my, texto: ramo, tam: 19, apagado: 0.4, camada: 1, tapa: 1 }));
+      };
       /** O nó que já saiu da estrutura, a ligação dele e o que está escrito nele. */
       const longe = (k = '') => (saiu && [...saiu].some((o) => k === o || k.startsWith(`${o}.`) || k.startsWith(`${o}>`) || k.startsWith(`${o}<`)) ? { apagado: 0.72 } : {});
       semRepetir(c.pecas).forEach((q: Peca, i) => {
@@ -320,7 +390,9 @@ export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh
         const chave = `cena:${d.id}:${p.chave || `p${i}`}`;
         if (p.tipo === 'linha') {
           const pontos = (p.pontos || []).map(([a, b]) => em(a, b));
-          if (pontos.length > 1) m.set(chave, novo({ forma: 'aresta', pontos, x: pontos[0][0], y: pontos[0][1], w: 3.4, seta: p.seta ? 1 : 0, setaInicio: p.setaInicio ? 1 : 0, apagado: 0.25, camada: -1, ...noGrafo(g, d, p.chave), ...longe(p.chave) }));
+          const espera = p.uso === 'espera';
+          if (pontos.length > 1) nomesNaLigacao(p, pontos);
+          if (pontos.length > 1) m.set(chave, novo({ forma: 'aresta', pontos, x: pontos[0][0], y: pontos[0][1], w: 3.4, seta: p.seta ? 1 : 0, setaInicio: p.setaInicio ? 1 : 0, apagado: espera ? 0.4 : 0.25, oco: espera ? 1 : 0, camada: -1, ...noGrafo(g, d, p.chave), ...longe(p.chave) }));
         } else if (p.tipo === 'circulo') {
           const [cx, cy] = em(p.cx || 0, p.cy || 0);
           const r = (p.r || 17) * K;

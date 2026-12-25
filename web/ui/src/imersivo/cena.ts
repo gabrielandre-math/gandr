@@ -1354,7 +1354,7 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
       const r = Math.min(d, 12 * f.s) / d;
       pontos[pontos.length - 1] = [q[0] + (p[0] - q[0]) * r, q[1] + (p[1] - q[1]) * r];
     }
-    saida.push({ o: 'lin', p: pontos, c: misturar(misturar(t.fraca, t.fundo, a.apagado * 0.95), t.verde, a.verde), a: a.alfa, l: Math.max(1.2, (a.w + 3 * a.verde) * f.s) });
+    saida.push({ o: 'lin', p: pontos, c: misturar(misturar(t.fraca, t.fundo, a.apagado * 0.95), t.verde, a.verde), a: a.alfa, l: Math.max(1.2, (a.w + 3 * a.verde) * f.s), ...(a.oco > 0.5 ? { tr: true } : {}) });
     return;
   }
   if (a.forma === 'texto') {
