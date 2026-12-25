@@ -1,0 +1,22 @@
+var a = [5, 2, 8, 6, 3, 6, 9, 7];
+var t: inteiro[] = [];
+var u: inteiro[] = [];
+var p = vetor(8, -1);
+
+para i em 0..8 {
+    var l = 0;
+    var r = tamanho(t);
+    enquanto l < r {
+        var m = (l + r) / 2;
+        se a[t[m]] < a[i] { l = m + 1; } senao { r = m; }
+    }
+    se l > 0 { p[i] = t[l - 1]; }
+    se l == tamanho(t) { t.adicionar(i); } senao { t[l] = i; }
+}
+
+var k = t.ultimo();
+enquanto k != -1 {
+    u.inserir(0, a[k]);
+    k = p[k];
+}
+escreva(tamanho(t), u);

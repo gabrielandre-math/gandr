@@ -1,0 +1,109 @@
+// O lugar de cada estrutura, escolhido uma vez para um bom pedaço do programa:
+// cada uma tem uma vaga do maior tamanho que ela alcança ali, e fica nela do
+// começo ao fim. O trecho só é dividido quando a cena de antes e a de depois
+// pedem tamanhos bem diferentes.
+import type { Vista } from './arranjo';
+import { fazerPlanta, type Bloco, type Folgas, type Lugar, type Peca, type Planta } from './planta';
+
+/** Uma peça de um passo, com o papel dela: a mesma estrutura, ou a de mesmo nome em outra chamada. */
+export type Montavel = Peca & { papel: string };
+interface Forma {
+  id: string;
+  w: number;
+  h: number;
+  k: number;
+  letra: number;
+  perde: number;
+}
+interface Vaga {
+  formas: Map<string, Forma>;
+  ids: Set<number>;
+  /** As formas da peça quando ela é maior: um vetor vazio que vira uma fileira de listas é medido pela fileira. */
+  maior: { area: number; formas: Set<string> };
+}
+const areaDe = (m: Montavel) => Math.min(...m.formas.filter((b) => (b.k ?? 1) === 1).map((b) => b.w * b.h));
+/** As vagas de um pedaço do trecho, e o que dá para recolher. */
+export type Vagas = Map<string, Vaga>;
+const idDaForma = (b: Bloco, i: number) => b.id ?? String(i);
+
+/** Duas peças com o mesmo papel à vista ao mesmo tempo ficam cada uma na sua vaga. */
+export function comPapeis(ms: Montavel[]): Montavel[] {
+  const usados = new Set<string>();
+  for (const m of ms) {
+    while (usados.has(m.papel)) m.papel += '+';
+    usados.add(m.papel);
+  }
+  return ms;
+}
+
+/** Cada vaga cresce até caber a peça. */
+export function juntar(vs: Vagas, ms: Montavel[]) {
+  for (const m of ms) {
+    const v = vs.get(m.papel) ?? { formas: new Map(), ids: new Set(), maior: { area: 0, formas: new Set() } };
+    vs.set(m.papel, v);
+    m.ids?.forEach((id) => v.ids.add(id));
+    const area = areaDe(m);
+    if (area > v.maior.area) v.maior = { area, formas: new Set(m.formas.map(idDaForma)) };
+    m.formas.forEach((b, i) => {
+      const f = v.formas.get(idDaForma(b, i));
+      if (!f) v.formas.set(idDaForma(b, i), { id: idDaForma(b, i), w: b.w, h: b.h, k: b.k ?? 1, letra: b.letra ?? 1, perde: b.perde ?? 0 });
+      else [f.w, f.h, f.letra] = [Math.max(f.w, b.w), Math.max(f.h, b.h), Math.min(f.letra, b.letra ?? 1)];
+    });
+  }
+}
+export function unir(todas: Vagas[]): Vagas {
+  const r: Vagas = new Map();
+  for (const vs of todas)
+    for (const [papel, v] of vs) {
+      const u = r.get(papel) ?? { formas: new Map(), ids: new Set(), maior: v.maior };
+      if (v.maior.area > u.maior.area) u.maior = v.maior;
+      r.set(papel, u);
+      v.ids.forEach((id) => u.ids.add(id));
+      for (const [id, f] of v.formas) {
+        const g = u.formas.get(id);
+        u.formas.set(id, g ? { ...g, w: Math.max(g.w, f.w), h: Math.max(g.h, f.h), letra: Math.min(g.letra, f.letra), perde: Math.max(g.perde, f.perde) } : f);
+      }
+    }
+  return r;
+}
+
+export interface Plano {
+  planta: Planta;
+  /** De cada papel, o lugar e a forma escolhida, com o tamanho da vaga. */
+  lugares: Map<string, Lugar & { id: string; w: number; h: number }>;
+  vs: Vagas;
+  /** O que não cabe grande neste pedaço. */
+  fora: Set<string>;
+}
+export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean): Plano {
+  const papeis = [...vs.keys()];
+  const formas = papeis.map((x) => [...vs.get(x)!.formas.values()].filter((f) => vs.get(x)!.maior.formas.has(f.id)).filter((f, i, fs) => !i || f.k < 1 || !fs.slice(0, i).some((g) => g.w <= f.w && g.h <= f.h && g.letra * g.k >= f.letra * f.k && g.perde <= f.perde)));
+  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x) })), vista, folgas, crescer ? 'melhor' : 'dada', crescer);
+  return { vs, planta, fora: new Set(), lugares: new Map(planta.lugares.map((l) => { const f = formas[l.i][l.forma]; return [papeis[l.i], { ...l, id: f.id, w: f.w, h: f.h }]; })) };
+}
+
+/** A forma da peça para a vaga dela, e quanto ela encolhe se for maior do que a vaga. */
+export function naVaga(m: Montavel, l: { id: string; w: number; h: number }): { b: Bloco; k: number } {
+  const encolhe = (b: Bloco) => Math.min(1, l.w / b.w, l.h / b.h);
+  const i = m.formas.findIndex((b, j) => idDaForma(b, j) === l.id);
+  if (i >= 0) return { b: m.formas[i], k: encolhe(m.formas[i]) };
+  const cabe = m.formas.find((b) => encolhe(b) > 0.99) ?? m.formas.reduce((a, b) => (encolhe(b) * (b.k ?? 1) > encolhe(a) * (a.k ?? 1) ? b : a));
+  return { b: cabe, k: encolhe(cabe) };
+}
+
+/** Onde vale dividir `n` passos, com o custo de cada pedaço e o preço de cada corte. */
+export function dividir(cortes: number[], custo: (a: number, b: number) => number, preco: number): number[] {
+  const ks = cortes;
+  const melhor: { c: number; de: number }[] = [{ c: -preco, de: 0 }];
+  for (let j = 1; j < ks.length; j++) {
+    melhor[j] = { c: Infinity, de: 0 };
+    for (let i = 0; i < j; i++) {
+      if (melhor[i].c + preco >= melhor[j].c) continue;
+      const c = melhor[i].c + preco + custo(i, j);
+      if (c < melhor[j].c) melhor[j] = { c, de: i };
+    }
+  }
+  const r = [ks.length - 1];
+  while (r[0] > 0) r.unshift(melhor[r[0]].de);
+  return r;
+}

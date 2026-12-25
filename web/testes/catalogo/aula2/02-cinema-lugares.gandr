@@ -1,0 +1,37 @@
+// sala de cinema: 0 = livre, 1 = ocupado
+// o usuario digita fila e cadeira ate digitar 0 na fila
+var sala = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0]
+];
+sala[1][2] = 1;
+sala[3][0] = 1;
+
+var fila = leia.inteiro("Fila: ");
+enquanto fila != 0 faca
+    var cadeira = leia.inteiro("Cadeira: ");
+    se sala[fila - 1][cadeira - 1] == 1 entao
+        escreva("Esse lugar ja foi vendido");
+    senao
+        sala[fila - 1][cadeira - 1] = 1;
+        escreva("Vendido!");
+    fimse
+    fila = leia.inteiro("Fila: ");
+fimenquanto
+
+var ocupados = 0;
+para l de 0 ate 3 faca
+    var desenho = "";
+    para c de 0 ate 4 faca
+        se sala[l][c] == 1 entao
+            desenho = desenho + "X";
+            ocupados = ocupados + 1;
+        senao
+            desenho = desenho + ".";
+        fimse
+    fimpara
+    escreva("Fila", l + 1, desenho);
+fimpara
+escreva("Total ocupado:", ocupados);

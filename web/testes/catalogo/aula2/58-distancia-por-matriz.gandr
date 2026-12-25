@@ -1,0 +1,25 @@
+// questao 3: distancia em grafo sem fila e sem recursao.
+// o vetor "onde" diz em quais vertices da para estar depois de k passos
+const N = 6;
+var liga = [
+    [0, 1, 1, 0, 0, 0],
+    [0, 0, 0, 1, 0, 0],
+    [0, 0, 0, 1, 1, 0],
+    [0, 0, 0, 0, 0, 1],
+    [0, 0, 0, 1, 0, 0],
+    [0, 0, 0, 0, 0, 0]
+];
+var onde = [1, 0, 0, 0, 0, 0];
+var k = 0;
+enquanto onde[N - 1] == 0 e k < N {
+    var proximo = vetor(N, 0);
+    para j de 0 ate N - 1 {
+        para i de 0 ate N - 1 {
+            proximo[j] += onde[i] * liga[i][j];
+        }
+    }
+    onde = proximo;
+    k += 1;
+    escreva("apos", k, "passo(s):", onde);
+}
+escreva("distancia", k, "por", onde[N - 1], "caminhos diferentes");

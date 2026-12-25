@@ -1,0 +1,39 @@
+funcao principal() {
+    var mes = 2;
+    var ano = 2028;
+    var nomes = ["", "janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho",
+                 "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    // conta os dias desde 1 de janeiro de 2024, que foi uma segunda
+    var dias = 0;
+    var a = 2024;
+    enquanto a < ano {
+        se a % 4 == 0 e a % 100 != 0 ou a % 400 == 0 { dias += 366; } senao { dias += 365; }
+        a += 1;
+    }
+    var m = 1;
+    var doMes = 31;
+    enquanto m < mes {
+        dias += doMes;
+        m += 1;
+        escolha m {
+            caso 4, 6, 9, 11: doMes = 30;
+            caso 2: doMes = se ano % 4 == 0 e ano % 100 != 0 ou ano % 400 == 0 { 29 } senao { 28 };
+            padrao: doMes = 31;
+        }
+    }
+    var coluna = (dias + 1) % 7;     // 0 = domingo
+    escreva("${nomes[mes]} de ${ano}".centralizar(21));
+    escreva(" D  S  T  Q  Q  S  S");
+    var linha = "   ".repetir(coluna);
+    para d de 1 ate doMes {
+        linha += "{:>2} ".formatar(d);
+        coluna += 1;
+        se coluna == 7 {
+            escreva(linha);
+            linha = "";
+            coluna = 0;
+        }
+    }
+    se linha != "" { escreva(linha); }
+}
+principal();

@@ -1,0 +1,42 @@
+// remonta uma arvore so com os percursos em pre-ordem e em ordem
+classe Galho {
+    letra: texto;
+    esq: Galho?;
+    dir: Galho?;
+    construtor(letra: texto, esq: Galho?, dir: Galho?) {
+        isto.letra = letra;
+        isto.esq = esq;
+        isto.dir = dir;
+    }
+}
+
+funcao monta(pre: texto, em_: texto): Galho? {
+    se pre == "" { retorna nulo; }
+    var corte = 0;
+    enquanto em_[corte] != pre[0] { corte += 1; }
+    retorna novo Galho(
+        texto(pre[0]),
+        monta(pre[1:corte + 1], em_[:corte]),
+        monta(pre[corte + 1:], em_[corte + 1:])
+    );
+}
+
+funcao pos(g: Galho?): texto {
+    se g != nulo { retorna pos(g.esq) + pos(g.dir) + g.letra; }
+    retorna "";
+}
+
+// devolve o ancestral comum mais baixo
+funcao encontro(g: Galho?, a: texto, b: texto): Galho? {
+    se g == nulo { retorna nulo; }
+    se g!.letra == a ou g!.letra == b { retorna g; }
+    var e_ = encontro(g!.esq, a, b);
+    var d_ = encontro(g!.dir, a, b);
+    se e_ != nulo e d_ != nulo { retorna g; }
+    retorna e_ ?? d_;
+}
+
+var arvore = monta("FBADCEGIH", "ABCDEFGHI");
+escreva("pos-ordem:", pos(arvore));
+escreva("A e E se encontram em", encontro(arvore, "A", "E")!.letra);
+escreva("C e H se encontram em", encontro(arvore, "C", "H")!.letra);

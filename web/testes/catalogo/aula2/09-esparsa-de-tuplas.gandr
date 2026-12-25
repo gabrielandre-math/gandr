@@ -1,0 +1,26 @@
+// matriz esparsa: so guarda o que nao e zero, a chave e (linha, coluna)
+tipo Esparsa = dicionario<(inteiro, inteiro), inteiro>;
+
+funcao soma(a: Esparsa, b: Esparsa): Esparsa {
+    var r: Esparsa = {pos: v para cada (pos, v) em a};
+    para cada (pos, v) em b {
+        r[pos] = r.obter(pos, 0) + v;
+        se r[pos] == 0 { r.remover(pos); }
+    }
+    retorna r;
+}
+
+funcao produto(a: Esparsa, b: Esparsa): Esparsa {
+    var r: Esparsa = {:};
+    para cada ((i, k), x) em a {
+        para cada ((k2, j), y) em b {
+            se k == k2 { r[(i, j)] = r.obter((i, j), 0) + x * y; }
+        }
+    }
+    retorna r;
+}
+
+var a: Esparsa = {(0, 0): 2, (1, 3): 5, (3, 1): -4};
+var b: Esparsa = {(0, 2): 7, (1, 0): 3, (3, 1): 4, (3, 3): 1};
+escreva("a + b =", soma(a, b));
+escreva("a * b =", produto(a, b));

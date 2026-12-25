@@ -1,0 +1,15 @@
+var medias = [0.78, 0.17, 0.39, 0.26, 0.72, 0.94, 0.21, 0.12];
+var baldes: dicionario<inteiro, real[]> = {};
+para b de 0 ate 4 { baldes[b] = []; }
+para cada m em medias {
+    var b = inteiro(m * 5);
+    var i = 0;
+    enquanto i < tamanho(baldes[b]) e baldes[b][i] < m { i += 1; }
+    baldes[b].inserir(i, m);
+}
+var pronta: real[] = [];
+para b de 0 ate 4 {
+    escreva("balde", b, baldes[b]);
+    pronta = pronta.concatenar(baldes[b]);
+}
+escreva(pronta);

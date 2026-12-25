@@ -703,6 +703,8 @@ mod testes_ponteiros;
 #[cfg(test)]
 mod testes_projeto;
 #[cfg(test)]
+mod testes_quem;
+#[cfg(test)]
 mod testes_redes;
 #[cfg(test)]
 mod testes_terminal;

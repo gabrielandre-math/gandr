@@ -1,0 +1,32 @@
+var linhas = {
+    "Central": ["Uruguaiana", "Cinelandia", "Praca Onze"],
+    "Uruguaiana": ["Central", "Carioca"],
+    "Carioca": ["Uruguaiana", "Cinelandia"],
+    "Cinelandia": ["Central", "Carioca", "Gloria"],
+    "Praca Onze": ["Central", "Estacio"],
+    "Estacio": ["Praca Onze"],
+    "Gloria": ["Cinelandia", "Catete"],
+    "Catete": ["Gloria"]
+};
+
+funcao caminho(g: dicionario<texto, texto[]>, inicio: texto, fim: texto): texto[] {
+    // cada item da fila ja e o caminho inteiro ate ali
+    var fila = [[inicio]];
+    var vistos = #{inicio};
+    enquanto nao fila.vazio() {
+        var trajeto = fila.removerPrimeiro();
+        var aqui = trajeto.ultimo();
+        se aqui == fim { retorna trajeto; }
+        para cada viz em g[aqui] {
+            se viz nao em vistos {
+                vistos.adicionar(viz);
+                fila.adicionar(trajeto + [viz]);
+            }
+        }
+    }
+    retorna [];
+}
+
+var c = caminho(linhas, "Estacio", "Catete");
+escreva(c.juntar(" > "));
+escreva("paradas:", tamanho(c) - 1);

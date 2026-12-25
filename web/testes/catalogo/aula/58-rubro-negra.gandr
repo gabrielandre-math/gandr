@@ -1,0 +1,62 @@
+// inclinada para a esquerda: o filho vermelho fica do lado esquerdo
+enumeracao Cor { Vermelha, Preta }
+
+classe Ninho {
+    ave: inteiro;
+    cor: Cor = Cor.Vermelha;
+    esq: Ninho? = nulo;
+    dir: Ninho? = nulo;
+    construtor(ave: inteiro) { isto.ave = ave; }
+}
+
+funcao vermelha(n: Ninho?): logico {
+    se var x = n { retorna x.cor == Cor.Vermelha; }
+    retorna falso;
+}
+
+funcao giraEsquerda(n: Ninho): Ninho {
+    var sobe = n.dir!;
+    n.dir = sobe.esq;
+    sobe.esq = n;
+    sobe.cor = n.cor;
+    n.cor = Cor.Vermelha;
+    retorna sobe;
+}
+
+funcao giraDireita(n: Ninho): Ninho {
+    var sobe = n.esq!;
+    n.esq = sobe.dir;
+    sobe.dir = n;
+    sobe.cor = n.cor;
+    n.cor = Cor.Vermelha;
+    retorna sobe;
+}
+
+funcao bota(n: Ninho?, ave: inteiro): Ninho {
+    se n == nulo { retorna novo Ninho(ave); }
+    var t = n!;
+    se ave < t.ave { t.esq = bota(t.esq, ave); } senao { t.dir = bota(t.dir, ave); }
+    se vermelha(t.dir) e nao vermelha(t.esq) { t = giraEsquerda(t); }
+    se vermelha(t.esq) e vermelha(t.esq!.esq) { t = giraDireita(t); }
+    se vermelha(t.esq) e vermelha(t.dir) {
+        t.cor = Cor.Vermelha;
+        t.esq!.cor = Cor.Preta;
+        t.dir!.cor = Cor.Preta;
+    }
+    retorna t;
+}
+
+funcao mostra(n: Ninho?): texto {
+    se var x = n {
+        var marca = se x.cor == Cor.Vermelha { "v" } senao { "p" };
+        retorna "[" + mostra(x.esq) + texto(x.ave) + marca + mostra(x.dir) + "]";
+    }
+    retorna "";
+}
+
+var copa: Ninho? = nulo;
+para cada ave em [19, 5, 11, 40, 33, 2] {
+    copa = bota(copa, ave);
+    copa!.cor = Cor.Preta;
+    escreva(ave, mostra(copa));
+}

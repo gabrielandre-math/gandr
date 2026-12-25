@@ -355,3 +355,146 @@ escreva(tres(4));
     assert!(dentro.count() > 0);
     viagem_fechar();
 }
+
+#[test]
+fn o_corpo_comprido_vem_inteiro_e_a_que_so_esta_rodando_traz_o_que_lembra() {
+    let codigo = "funcao liga(p: funcao(inteiro): inteiro, q: funcao(inteiro): inteiro): funcao(inteiro): inteiro {
+    retorna (x: inteiro) => q(p(x));
+}
+var bloco = funcao(a: inteiro, b: inteiro): inteiro { var maior = maximo(a, b); retorna maior * 2; };
+var tira = (z: inteiro) => z - 1;
+escreva(bloco(2, 5), liga(tira, tira)(8));
+";
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(0, numero(&r, "total"));
+    let ps = lista(&j, "passos");
+    let funcoes: Vec<String> = ps
+        .iter()
+        .filter_map(|p| p.obter("funcoes").map(Json::escrever))
+        .collect();
+    let tem = |t: &str| funcoes.iter().any(|c| c.contains(t));
+    assert!(
+        tem("(a, b) => { var maior = maximo(a, b); retorna maior * 2; }"),
+        "{funcoes:?}"
+    );
+    // `liga(tira, tira)(8)`: nenhuma variável a guarda, e `p` e `q` aparecem assim mesmo
+    assert!(tem("\"p\"") && tem("\"q\""), "{funcoes:?}");
+    viagem_fechar();
+}
+
+#[test]
+fn o_que_o_ou_pulou_no_meio_da_condicao_nao_e_o_resto_dela() {
+    let v = contas_de(
+        "classe Fila { topo: inteiro = 2; cheia(): logico { retorna isto.topo == 5; } }
+var t = [4, 8];
+var k = 0;
+se (k == 0 ou t[1] > 3) e t[k] < 6 { escreva(1); }
+se k == 0 ou t[1] > 3 { escreva(2); }
+var f = novo Fila();
+se f.topo > k { escreva(f.cheia()); }
+",
+    );
+    let da = |l: usize| {
+        let c = v.iter().find(|c| numero(c, "linha") == l);
+        c.unwrap_or_else(|| panic!("a linha {l}"))
+    };
+    assert_eq!(perguntas(da(4)), ["k=0 == 0=0 sim", "e t[k]=4 < 6=6 sim"]);
+    assert_eq!(da(4).obter("pulou"), None);
+    assert_eq!(da(5).obter("pulou").and_then(Json::logico), Some(true));
+    // das comparações, quais usaram o que está guardado numa estrutura
+    let dados = |l: usize, tipo: &str| da(l).obter("dosDados").map(|d| numero(d, tipo));
+    assert_eq!(dados(4, "vetor"), Some(1));
+    assert_eq!(dados(5, "vetor"), None);
+    assert_eq!(dados(7, "objeto"), Some(1));
+    // `isto.topo` dentro da própria classe é só um contador
+    assert_eq!(dados(1, "objeto"), None);
+}
+
+/// Um laço que chama a biblioteca passa de uma janela de reexecução para
+/// outra no meio dela: a variável continua com o mesmo valor, sem parecer nova.
+#[test]
+fn o_que_nasceu_no_meio_continua_o_mesmo() {
+    let codigo = "importar { FilaDePrioridade } de estruturas;
+var vistos: inteiro[] = [];
+var fila = novo FilaDePrioridade<inteiro>();
+para i em 1..=30 {
+    fila.enfileirar(i, 40 - i);
+    vistos.adicionar(i);
+}
+escreva(tamanho(vistos));
+";
+    let total = numero(&viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0), "total");
+    assert!(total > 600, "precisa de mais de uma janela: {total}");
+    let mut numeros = std::collections::BTreeSet::new();
+    let mut de = 0;
+    while de < total {
+        let j = viagem_cenas(de, 100);
+        for p in lista(&j, "passos") {
+            for g in lista(&p, "globais") {
+                if g.obter("nome").and_then(Json::texto) == Some("vistos") {
+                    let valor = g.obter("valor").expect("toda variável tem valor");
+                    numeros.insert(numero(valor, "ref"));
+                }
+            }
+        }
+        de = numero(&j, "ate");
+    }
+    assert_eq!(numeros.len(), 1, "{numeros:?}");
+}
+
+/// O último passo com um desenho desta forma, com as peças em texto.
+fn cena_do_fim(codigo: &str, forma: &str) -> String {
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    let j = viagem_cenas(0, numero(&r, "total"));
+    let achada = lista(&j, "passos").iter().rev().find_map(|p| {
+        let ds = lista(p, "desenhos");
+        let d = ds
+            .iter()
+            .find(|d| d.obter("forma").and_then(Json::texto) == Some(forma))?;
+        Some(d.escrever())
+    });
+    viagem_fechar();
+    achada.unwrap_or_else(|| panic!("falta um desenho de {forma}"))
+}
+
+#[test]
+fn a_ligacao_que_volta_faz_da_outra_a_que_segue() {
+    let no = "classe Parada { nome: texto; volta: Parada? = nulo; vai: Parada? = nulo;
+    construtor(nome: texto) { isto.nome = nome; } }
+var a = novo Parada(\"um\");
+var b = novo Parada(\"dois\");
+a.vai = b;
+b.volta = a;
+escreva(a.nome);
+";
+    let d = cena_do_fim(no, "lista_dupla");
+    let (um, dois) = (d.find("um").unwrap(), d.find("dois").unwrap());
+    assert!(um < dois, "{d}");
+}
+
+#[test]
+fn a_tabela_de_listas_mostra_o_dado_da_chave() {
+    let codigo = "classe Conta { chave: texto; saldo: inteiro; seguinte: Conta?;
+    construtor(chave: texto, saldo: inteiro, seguinte: Conta?) {
+        isto.chave = chave; isto.saldo = saldo; isto.seguinte = seguinte; } }
+var gavetas: (Conta?)[] = vetor(2, nulo);
+gavetas[1] = novo Conta(\"eva\", 31, nulo);
+gavetas[1] = novo Conta(\"ivo\", 57, gavetas[1]);
+escreva(1);
+";
+    let d = cena_do_fim(codigo, "tabela_hash");
+    assert!(d.contains("eva") && d.contains(": 31"), "{d}");
+}
+
+#[test]
+fn a_opcao_de_uma_enumeracao_pinta_o_no() {
+    let codigo = "enumeracao Tom { Vermelho, Preto }
+classe Galho { valor: inteiro; tom: Tom; esq: Galho? = nulo; dir: Galho? = nulo;
+    construtor(valor: inteiro, tom: Tom) { isto.valor = valor; isto.tom = tom; } }
+var topo = novo Galho(9, Tom.Preto);
+topo.esq = novo Galho(4, Tom.Vermelho);
+escreva(topo.valor);
+";
+    let d = cena_do_fim(codigo, "árvore");
+    assert!(d.contains("vermelho") && d.contains("preto"), "{d}");
+}

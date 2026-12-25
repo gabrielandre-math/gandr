@@ -1,8 +1,12 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
+import { anotarVertices } from './anotar';
+import { indicesNosBaldes } from './nomes';
+import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
+import { comRegua, porCima } from './regua';
 import { prepararCasas } from './casas';
 import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
@@ -61,6 +65,8 @@ function completar(passos: any[]): number {
 /** `7.207276840888251` vira `7.2073`: a cena mostra até quatro casas, e o número inteiro fica na saída do programa. */
 function arredondar(t: string): string {
   const n = Number(t);
+  // o expoente é o que diz o tamanho do número: quem se arredonda é a parte da frente
+  if (Math.abs(n) >= 1e15) return n.toExponential(4).replace(/\.?0+e/, 'e').replace('e+', 'e');
   const r = Math.abs(n) >= 0.001 || n === 0 ? n.toFixed(4) : n.toPrecision(2);
   return /e/.test(r) ? r : r.replace(/0+$/, '').replace(/\.$/, '.0');
 }
@@ -182,11 +188,20 @@ function fixarGrafos(passos: Passo[]) {
   const vertices = (d: Desenho) => d.cena!.pecas.filter(eVertice);
   const deles = new Map<number, { modelo: Desenho; nota: number; todos: Set<string> }>();
   const vistos = new Map<unknown, Desenho>();
+  // entre dois passos com tantas ligações, vale a forma em que o trecho fica mais tempo
+  const formaDe = new Map<unknown, string>();
+  const tempo = new Map<string, number>();
+  const forma = (d: Desenho) => {
+    let f = formaDe.get(d.cena);
+    if (f === undefined) formaDe.set(d.cena, (f = `${d.id}/${d.cena!.pecas.flatMap((q) => (q.tipo === 'linha' ? [q.chave] : [])).sort().join()}`));
+    return f;
+  };
+  for (const p of passos) for (const d of p.desenhos) if (d.forma === 'grafo' && d.cena) tempo.set(forma(d), (tempo.get(forma(d)) ?? 0) + 1);
   for (const p of passos)
     for (const d of p.desenhos) {
       if (d.forma !== 'grafo' || !d.cena) continue;
       const vs = vertices(d);
-      const nota = vs.length * 1e6 + linhas(d);
+      const nota = vs.length * 1e6 + linhas(d) + tempo.get(forma(d))! / (passos.length + 1);
       const g = deles.get(d.id);
       if (!g) deles.set(d.id, { modelo: d, nota, todos: new Set(vs.map((q) => q.chave!)) });
       else {
@@ -194,12 +209,12 @@ function fixarGrafos(passos: Passo[]) {
         if (nota > g.nota) [g.modelo, g.nota] = [d, nota];
       }
     }
-  const moldes = new Map<number, { onde: Map<string, Peca>; tracos: Map<string, Peca>; cena: NonNullable<Desenho['cena']> }>();
+  const moldes = new Map<number, { onde: Map<string, Peca>; tracos: Map<string, Peca>; cena: NonNullable<Desenho['cena']>; arcos: Map<string, [number, number][]> }>();
   for (const [id, { modelo, todos }] of deles) {
     const onde = new Map(vertices(modelo).map((q) => [q.chave!, q]));
     // um grafo que troca de vértices, ou que mostra um trecho por vez, segue o núcleo
     if ([...todos].some((k) => !onde.has(k)) || modelo.cena!.pecas.some((q) => q.chave === 'sobra')) continue;
-    moldes.set(id, { onde, tracos: new Map(modelo.cena!.pecas.filter((q) => q.chave && !eVertice(q)).map((q) => [q.chave!, q])), cena: modelo.cena! });
+    moldes.set(id, { onde, tracos: new Map(modelo.cena!.pecas.filter((q) => q.chave && !eVertice(q)).map((q) => [q.chave!, q])), cena: modelo.cena!, arcos: new Map() });
   }
   // dois grafos dos mesmos vértices ficam iguais: o de menos ligações usa o lugar do outro
   const notas = (id: number) => deles.get(id)!.modelo.cena!.pecas.filter((q) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '')).length;
@@ -246,6 +261,13 @@ function fixarGrafos(passos: Passo[]) {
           const [ux, uy] = [(bx - ax) / dist, (by - ay) / dist];
           const [i, f, lado] = [beira(va, ux, uy), beira(vb, ux, uy), outra ? 6 : 0];
           pontos = [[ax + ux * i - uy * lado, ay + uy * i + ux * lado], [bx - ux * f - uy * lado, by - uy * f + ux * lado]];
+          // por cima de outro vértice, ela passa por fora, sempre pelo mesmo lado
+          const doMolde = [...m.onde.values(), ...m.tracos.values()];
+          if (atras(pontos, noCaminho([...m.onde.values()], a, b), -2) >= 8) {
+            const jaFeito = m.arcos.get(q.chave!);
+            pontos = jaFeito ?? arco(pesoDe(va), pesoDe(vb), noCaminho(doMolde, a, b), [...m.arcos.values()]);
+            m.arcos.set(q.chave!, pontos);
+          }
         }
         novas.set(q.chave!, pontos);
         return { ...q, pontos };
@@ -283,6 +305,71 @@ function fixarGrafos(passos: Passo[]) {
       if (!r) vistos.set(d, (r = mudar(d)));
       return r;
     });
+  // os arcos que passam por fora pedem lugar em todo passo, para os vértices não se mexerem quando um aparece
+  const maiores = new Map([...moldes].flatMap(([id, m]) => {
+    const ps = [...m.arcos.values()].flat();
+    if (!ps.length) return [];
+    const [xs, ys] = [0, 1].map((i) => ps.map((p) => p[i]));
+    const vs = [...m.onde.values()].map(pesoDe);
+    const arcos: [number, number] = [Math.max(0, Math.min(...vs.map((v) => v.y - v.h / 2)) - Math.min(...ys)), Math.max(0, Math.max(...ys) - Math.max(...vs.map((v) => v.y + v.h / 2)))];
+    return [[id, { arcos, dx: Math.max(0, 5 - Math.min(...xs)), dy: Math.max(0, 5 - Math.min(...ys)), w: Math.max(...xs) + 6, h: Math.max(...ys) + 6 }] as const];
+  }));
+  const feitos = new Map<unknown, Desenho>();
+  if (maiores.size)
+    for (const p of passos)
+      p.desenhos = p.desenhos.map((d) => {
+        const x = d.forma === 'grafo' ? maiores.get(d.id) : undefined;
+        if (!x) return d;
+        let r = feitos.get(d);
+        if (!r) {
+          const { cena: c } = d;
+          const pecas = c!.pecas.map((q): Peca => ({ ...q, ...(q.x === undefined ? {} : { x: q.x + x.dx, y: q.y! + x.dy }), ...(q.cx === undefined ? {} : { cx: q.cx + x.dx, cy: q.cy! + x.dy }), pontos: q.pontos?.map(([a, b]): [number, number] => [a + x.dx, b + x.dy]) }));
+          feitos.set(d, (r = { ...d, cena: { ...c!, arcos: x.arcos, largura: Math.max(c!.largura, x.w) + x.dx, altura: Math.max(c!.altura, x.h) + x.dy, pecas } }));
+        }
+        return r;
+      });
+}
+
+/** `grafo de m`, `árvore de heap` e, quando os vetores é que fazem os nós, `lista em prox`. */
+const nomeDaRede = (d: Desenho) => {
+  const { forma, titulo } = d.rede!;
+  if (forma === 'árvore' && titulo === 'árvore no vetor') return `árvore de ${d.deFora ?? d.nomes[0] ?? ''}`;
+  return forma === 'grafo' ? `grafo de ${/ e /.test(titulo ?? '') ? titulo : (d.deFora ?? d.nomes[0] ?? '')}` : `${forma === 'árvore' ? 'árvore' : 'lista'} em ${titulo ?? ''}`;
+};
+
+/**
+ * O vetor que é um campo do objeto se chama `altos.v` o programa inteiro, também
+ * dentro do método, onde o código escreve `isto.v`: com dois objetos da mesma
+ * classe, o nome de dentro serviria aos dois.
+ */
+function nomesDeFora(passos: Passo[]) {
+  const nomes = new Map<number, string>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (nomes.has(d.id) || !d.nomes.length || !d.nomes.every((n) => /^isto\.[^.]+$/.test(n))) continue;
+      const campo = d.nomes[0].slice(5);
+      const dono = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].find((v) => v.nome !== 'isto' && ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id);
+      if (dono) nomes.set(d.id, `${dono.nome}.${campo}`);
+    }
+  if (nomes.size) for (const p of passos) for (const d of p.desenhos) if (nomes.has(d.id) && d.nomes.every((n) => n.startsWith('isto.') || n === nomes.get(d.id))) d.deFora = nomes.get(d.id);
+}
+
+/** Os objetos de um vetor que já é uma árvore estão nos nós dela, com o nome e o campo que decide a ordem: o cartão de cada um seria a mesma coisa de novo. */
+function soNaArvore(passos: Passo[]) {
+  const dela = new Set<number>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.id < 1e9 || d.forma !== 'árvore' || !d.nomes.some((n) => n.includes('.'))) continue;
+      for (const v of p.montao[String(d.id - 1e9)]?.itens ?? []) {
+        const cs = ehRef(v) ? Object.values(p.montao[String(v.ref)]?.campos ?? {}) : [];
+        if (cs.length && cs.length <= 3 && !cs.some(ehRef)) dela.add(v.ref!);
+      }
+    }
+  if (!dela.size) return;
+  for (const p of passos) {
+    const aqui = [...dela].filter((id) => p.montao[String(id)] && !p.cobertas?.includes(id));
+    if (aqui.length) [p.cobertas, p.internos] = [[...(p.cobertas ?? []), ...aqui], new Set([...(p.internos ?? []), ...aqui])];
+  }
 }
 
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
@@ -316,7 +403,7 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `${d.rede.forma === 'grafo' ? 'grafo' : 'árvore'} de ${d.nomes[0] ?? ''}` };
+        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
@@ -343,6 +430,46 @@ function foraDoHeap(passos: Passo[]) {
       if (d.fim !== undefined || !dele?.size) return d;
       return { ...d, cena: { ...d.cena, pecas: d.cena.pecas.map((q) => (dele.has(q.chave!) ? { ...q, papel: 'livre' } : q)) } };
     });
+}
+
+/** A fila que dá a volta continua com as mesmas casas vazias enquanto uma função mexe nela, menos as que ela acabou de escrever. */
+function vagasDosAneis(passos: Passo[]) {
+  const antes = new Map<number, number[]>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (d.vagas) antes.set(d.id, d.vagas);
+      const vs = d.vagas ?? antes.get(d.id);
+      if (!vs || d.vagas) return d;
+      const ficam = vs.filter((k) => !d.marcas?.escritas.some(([de, ate]) => k >= de && k <= ate));
+      antes.set(d.id, ficam);
+      return { ...d, vagas: ficam };
+    });
+}
+
+/**
+ * Onde as letras de um texto ficam na borda da tabela que o programa enche com
+ * elas: `m[i][j]` escrito junto de `a[i - 1]` põe a primeira letra na linha 1,
+ * e junto de `a[i]`, na linha 0.
+ */
+function bordasDe(codigos: string[]): Record<string, number> {
+  const m: Record<string, number> = Object.create(null);
+  const conta = (t: string): [string, number] | null => {
+    const x = /^\s*([\p{L}_][\p{L}\d_]*)\s*(?:([+-])\s*(\d+))?\s*$/u.exec(t);
+    return x ? [x[1], x[3] ? (x[2] === '-' ? -1 : 1) * Number(x[3]) : 0] : null;
+  };
+  for (const t of codigos) {
+    const lidas = [...t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\](?!\s*\[)/gu)].flatMap((x) => {
+      const c = t[x.index! - 1] === ']' ? null : conta(x[2]);
+      return c ? [{ texto: x[1], nome: c[0], k: c[1], onde: x.index! }] : [];
+    });
+    for (const w of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]\[([^[\]]+)\]\s*=(?!=)/gu))
+      [w[2], w[3]].forEach((i, eixo) => {
+        const c = conta(i);
+        // as letras lidas mais perto da escrita, com o mesmo índice
+        for (const l of c ? lidas.filter((x) => x.nome === c[0] && x.texto !== w[1]).sort((a, b) => Math.abs(a.onde - w.index!) - Math.abs(b.onde - w.index!)) : []) m[`${w[1]}/${l.texto}/${eixo}`] ??= c![1] - l.k;
+      });
+  }
+  return m;
 }
 
 /** Com que variáveis o código mexe em cada nome: `g.vizinhos(x)`, `m[x][y]`, `para v em g.vizinhos(x)`. */
@@ -378,8 +505,9 @@ function comRespostas(saida: string, onde: number[]): string {
 
 /** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>, responder?: (linha: string) => Promise<Fonte | null>): Fonte {
-  const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
+  const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+(?:abstrata\s+)?([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
+  const casam = bordasDe([codigo, ...Object.values(arquivos || {})]);
   // `(ax, ay)` e `(x, y)`: o mesmo nome com x e com y
   const planos = [...new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\(\s*([\p{L}\d_]*?)x([\d_]*)\s*,\s*([\p{L}\d_]*?)y([\d_]*)\s*\)\s*(?:=|em)\s*(?:isto\.)?([\p{L}_][\p{L}\d_]*)/giu)].filter(([, a, b, c, d]) => a === c && b === d).map((x) => x[5])))];
   const linhas = linhasDe({ codigo, arquivos });
@@ -416,6 +544,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
             resto = [];
           }
           p.usos = usos;
+          p.casam = casam;
           p.planos = planos;
           p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
@@ -431,12 +560,19 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       if (depois) depois.contas = resto;
       const restos = new Set<string>();
       prepararCasas(todos);
+      nomesDeFora(todos);
       escolherFormas(todos, doAluno);
+      soNaArvore(todos);
       foraDoHeap(todos);
+      vagasDosAneis(todos);
       casasDosBits(todos);
+      anotarVertices(todos);
       fixarGrafos(todos);
+      indicesNosBaldes(todos);
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
+      comRegua(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
+      porCima(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
       semSobras(todos);

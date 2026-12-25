@@ -1,10 +1,11 @@
 // A cena num instante: função pura do acontecimento e de quanto dele já passou.
 // O mesmo instante dá sempre os mesmos traços, então voltar é só correr o
 // tempo para trás, e um quadro pode ser conferido fora do navegador.
-import { cortar, VAO, type Acontecimento, type Operando, type Origem } from './acontecimentos';
+import { cortar, soONome, VAO, type Acontecimento, type Operando, type Origem } from './acontecimentos';
 import type { Linha } from './contas';
 import { letrasDaCena } from './letras';
 import { variavel } from './rastro';
+import { campoLido, nosDasCasas, semAsPosicoes } from './acesos';
 import { apelidos, aMaisNaFaixa, espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
 
@@ -50,6 +51,7 @@ export interface Opcoes {
   semLegenda?: boolean;
 }
 
+const semAspas = (t: string) => t.replace(/^["`]|["`]$/g, '');
 const F = 1150;
 /** Quantas letras o vão ocupa na conta que espera. */
 const LARGURA_DO_VAO = 2.4;
@@ -94,7 +96,7 @@ const MUDANCA: Partial<Record<Acontecimento['tipo'], [number, number]>> = {
   anda: [0.08, 0.72], chama: [0.32, 0.9], devolve: [0.1, 0.6], volta: [0.02, 0.5], escreve: [0.05, 0.6], fim: [0, 0.6],
 };
 
-const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'x2', 'y2', 'seta', 'setaInicio', 'camada'] as const;
+const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'raso', 'x2', 'y2', 'seta', 'setaInicio', 'camada'] as const;
 
 function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Atores {
   const m: Atores = new Map();
@@ -283,13 +285,25 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   /** A chave de uma peça, do jeito que este cenário a conhece. */
   const chaveEm = (m: Atores, k: string): string | null => {
     if (m.has(k)) return k;
+    if (k.startsWith('var:') && m.has(`var:isto.${k.slice(4)}`)) return `var:isto.${k.slice(4)}`;
     const outro = apelidos.get(g!.a)?.get(k) ?? apelidos.get(g!.b)?.get(k);
     if (outro && m.has(outro)) return outro;
     // a variável que está escrita num vértice do grafo
     if (k.startsWith('var:')) for (const c of m.keys()) if (c.startsWith('vertice:') && c.endsWith(`:${k.slice(4)}`)) return c;
+    // o campo de `isto` que ganhou uma caixa
+    const campo = /^valor:(\d+):([^:]+)$/.exec(k);
+    if (campo && Number(campo[1]) === variavel(ev.de.passo, 'isto')?.ref && m.has(`var:isto.${campo[2]}`)) return `var:isto.${campo[2]}`;
     if (!k.startsWith('no:')) return null;
     // um objeto que o núcleo desenhou: `o7` numa das estruturas
     for (const c of m.keys()) if (c.startsWith('cena:') && c.endsWith(`:o${k.slice(3)}`)) return c;
+    return null;
+  };
+  /** O campo de um nó que o núcleo desenhou está escrito do lado dele (`alt 2`): é ali que ele muda. */
+  const campoDoAlvo = /\.([\p{L}_][\p{L}\d_]*)$/u.exec(ev.alvo?.onde ?? '')?.[1] ?? /^([\p{L}_][\p{L}\d_]*) de /u.exec(ev.alvo?.onde ?? '')?.[1];
+  const notaDoCampo = (m: Atores, k: string): string | null => {
+    const no = /^(?:cena:\d+:o|valor:|no:)(\d+)(?::.*)?$/.exec(k)?.[1];
+    if (!no || !campoDoAlvo) return null;
+    for (const [c, a] of m) if (c.startsWith('cena:') && c.includes(`:o${no}.r`) && a.texto.startsWith(`${campoDoAlvo} `)) return c;
     return null;
   };
   /** `m[l / 2][c + k]`: quando a posição é uma conta, a casa é a que a linha leu, se foi uma só daquela estrutura. */
@@ -302,7 +316,13 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     return lidas.length === 1 ? chaveEm(g!.a, lidas[0]) : null;
   };
   // de onde sai cada operando
-  const doOperando = (de: Origem, nome = ''): string | null => quemE(de, nome) ?? casaLida(nome);
+  const doOperando = (de: Origem, nome = ''): string | null => campoEm(nome) ?? quemE(de, nome) ?? casaLida(nome);
+  /** `processos[i].falta`: é o campo daquele objeto, quando ele está escrito na cena. */
+  const campoEm = (nome: string): string | null => {
+    const x = nome.includes('].') ? campoLido(nome, ev.de.passo) : null;
+    return x && chaveEm(g!.a, `valor:${x.id}:${x.campo}`);
+  };
+  const usa = ev.usa && semAsPosicoes(ev.usa, ev);
   const quemE = (de: Origem, nome: string): string | null => {
     if (!de) {
       // uma letra de um texto: `palavra[i]`, `palavra[n - 1]`
@@ -332,6 +352,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     if ('peca' in de) return chaveEm(g!.a, de.peca);
     if ('variavel' in de) return chaveEm(g!.a, `var:${de.variavel}`);
+    if ('no' in de) return chaveEm(g!.a, `no:${de.no}`) ?? (/^[\p{L}_][\p{L}\d_]*$/u.test(nome) ? chaveEm(g!.a, `var:${nome}`) : null);
     if ('objeto' in de) return chaveEm(g!.a, `valor:${de.objeto}:${nome.replace(/^.*\./, '')}`) ?? chaveEm(g!.a, `no:${de.objeto}`);
     const [id, l, c] = de.casa;
     return arranjo.cenario === 'matriz' ? `casa:${id}:${l}:${c}` : (chaveEm(g!.a, `peca:${id}:${ev.de.pecas[id]?.[c] ?? c}`) ?? chaveEm(g!.a, `casa:${id}:${l}:${c}`));
@@ -388,7 +409,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     if (arranjo.cenario === 'colunas') a.y -= (30 + a.h * 0.036) * sobe;
   };
 
-  const c0Letras = (c: NonNullable<Acontecimento['conta']>) => [c.esq, c.dir].reduce((n, q) => n + Math.max(q.valor.length, (q.nome === q.valor ? 0 : q.nome.length) * 0.46 + 0.4), c.op.length);
+  const c0Letras = (c: NonNullable<Acontecimento['conta']>) => [c.esq, c.dir].reduce((n, q) => n + Math.max(q.valor.length, (q.nome === q.valor ? 0 : (q.dito ?? q.nome).length) * 0.46 + 0.4), c.op.length);
 
   let pontoNoMeio: { em: number; p: Ponto }[] = [];
 
@@ -428,15 +449,21 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   const larguraDaFaixa = (s: number) => (andares ? Math.min(g!.a.get(`andar:${ev.de.andares.length - 1}`)?.w ?? 520, tela.w / s) : arranjo.cenario === 'matriz' && !estreita ? cam.x + tela.w / 2 / s - 14 - beiraDaTabela() : tela.w / s);
 
   // a conta: os valores saem de onde moram e se encontram
-  const contar = (fecho: string, positivo: boolean, voo: boolean) => {
-    const c = ev.conta!;
+  const contar = (fecho: string, positivo: boolean, voo: boolean): ReturnType<typeof contarLinhas> => {
+    let c = ev.conta!;
+    const escala = projetor(cam, tela, 0).ver(mesa).s;
+    // quem encurta é o nome em cima do valor, e nunca os números
+    const dizLetras = [c.esq, c.dir].map((q) => (q.nome === q.valor ? '' : cortar(q.nome, Math.max(10, Math.ceil(q.valor.length * 2.2)))));
+    if ([c.esq, c.dir].some((q, i) => dizLetras[i] && dizLetras[i] !== q.nome) && (c0Letras(c) * 0.6 + 2.6) * 30 > larguraDaFaixa(escala) - 40) c = { ...c, esq: { ...c.esq, dito: dizLetras[0] || undefined }, dir: { ...c.dir, dito: dizLetras[1] || undefined } } as typeof c;
     let T = andares ? 56 : arranjo.cenario === 'arvore' ? 34 : arranjo.cenario === 'matriz' && estreita ? 38 : 46;
     // uma conta comprida diminui até caber na tela
-    const letras = c0Letras(ev.conta!) + fecho.length * (ehTexto(fecho) ? 1.08 : 0.8);
-    T = Math.min(T, (larguraDaFaixa(projetor(cam, tela, 0).ver(mesa).s) - 40) / (letras * 0.6 + 2.6));
+    const letras = c0Letras(c) + fecho.length * (ehTexto(fecho) ? 1.08 : 0.8);
+    T = Math.min(T, (larguraDaFaixa(escala) - 40) / (letras * 0.6 + 2.6));
+    // nem assim ela se lê numa linha só: os dois lados e o resultado vão um embaixo do outro
+    if (!andares && T * escala * (tela.aumento ?? 1) < (estreita ? 16 : 18)) return contarLinhas([{ esq: c.esq, op: c.op, dir: c.dir, fecho, bom: positivo }]);
     const tn = T * (arranjo.cenario === 'arvore' ? 0.5 : 0.42);
     // o nome de cada valor em cima dele, quando ele não é o próprio número
-    const nome = (q: { valor: string; nome: string } | null) => (q && q.nome !== q.valor ? q.nome : '');
+    const nome = (q: Operando | null) => (q && q.nome !== q.valor ? (q.dito ?? q.nome) : '');
     const larg = (s: string, n = '') => Math.max(s.length * T * 0.6, n.length * tn * 0.6 + (n ? tn * 0.5 : 0));
     const conta = fecho[0] === '=';
     const Tf = conta ? T * 1.06 : T * 0.86;
@@ -535,12 +562,20 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
         return;
       }
       if (l.op) {
-        const lado = (q: Operando): Pedaco => ({ s: q.valor, q, w: Math.max(q.valor.length * 0.6, q.nome === q.valor ? 0 : Math.min(q.nome.length, 24) * 0.25 + 0.2) });
-        por([...junta, lado(l.esq!), { s: l.op, w: l.op.length * 0.6, fraco: true }, lado(l.dir!)], true);
+        const lado = (q: Operando): Pedaco => ({ s: q.valor, q, w: Math.max(q.valor.length * 0.6, q.nome === q.valor ? 0 : Math.min((q.dito ?? q.nome).length, 24) * 0.25 + 0.2) });
+        const op: Pedaco = { s: l.op, w: l.op.length * 0.6, fraco: true };
+        const [a, b] = [lado(l.esq!), lado(l.dir!)];
+        const [cabem, fecho] = [letrasNaLinha * 0.6, larguraDoFecho(l.fecho) * 0.92 + 0.55];
+        const daJunta = junta.reduce((n, p) => n + p.w + 0.4, 0);
+        // comprida demais para uma linha: o resultado desce, e, se ainda não couber, o segundo valor também
+        if (daJunta + a.w + b.w + op.w + 0.8 + fecho <= cabem) por([...junta, a, op, b], true);
+        else if (daJunta + a.w + b.w + op.w + 0.8 <= cabem) (por([...junta, a, op, b], false), por([], true));
+        else if (b.w + op.w + 0.4 + fecho <= cabem) (por([...junta, a], false), por([op, b], true));
+        else (por([...junta, a], false), por([op, b], false), por([], true));
         return;
       }
       if (l.chama) {
-        const lado = (q: Operando): Pedaco => ({ s: q.valor, q, w: Math.max(q.valor.length * 0.6, q.nome === q.valor ? 0 : Math.min(q.nome.length, 24) * 0.25 + 0.2) });
+        const lado = (q: Operando): Pedaco => ({ s: q.valor, q, w: Math.max(q.valor.length * 0.6, q.nome === q.valor ? 0 : Math.min((q.dito ?? q.nome).length, 24) * 0.25 + 0.2) });
         const solto = (s: string): Pedaco => ({ s, w: s.length * 0.6, fraco: true });
         por([...junta, solto(`${l.chama.nome}(`), ...l.chama.args.flatMap((q, j) => (j ? [solto(','), lado(q)] : [lado(q)])), solto(')')], true);
         return;
@@ -600,7 +635,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
         const fim = { x: x + (p.w * T) / 2, y, z: mesa.z };
         x += (p.w + 0.4) * T;
         if (f.r && j === 1) resultado = { x: fim.x, y };
-        const nome = p.q && p.q.nome !== p.q.valor ? cortar(p.q.nome, 24) : '';
+        const nome = p.q && p.q.nome !== p.q.valor ? cortar(p.q.dito ?? p.q.nome, 24) : '';
         if (nome) soltos.push(texto(nome, { ...fim, y: y - T * 0.84 }, tn, { alfa: parte(u, t0 + 0.04, t1) * some, camada: 91, peso: 500, apagado: 0.34 }));
         const chave = p.q ? doOperando(p.q.de, p.q.nome) : null;
         const casa = chave ? g!.a.get(chave) : null;
@@ -633,6 +668,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     });
     const canto = { x: mesa.x - placaW / 2, y: topo, z: mesa.z - 2 };
     if (!andares) pontoNoMeio = [{ em: 0.3, p: canto }, { em: 0.85, p: canto }];
+    // uma conta de duas linhas usa o lugar das variáveis do cartão
+    else if (placaH > 112) for (const [k, a] of at) if (/^(nome|var):[^:]+$/.test(k) && Math.abs(a.y - mesa.y) < 110 && Math.abs(a.x - mesa.x) < 330) a.alfa *= 1 - Math.min(parte(u, 0.02, 0.08), 1 - parte(u, 0.95, 1));
     return { resultado, T, baixo: topo + placaH };
   };
   /** O que está escrito no andar dá lugar à conta enquanto ela aparece. */
@@ -662,19 +699,19 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   // o que a linha leu, sem conta nenhuma, só acende
-  if (ev.usa?.length && ev.tipo !== 'conta' && ev.tipo !== 'compara' && !parado)
-    for (const a of pecasDo(ev.usa)) {
+  if (usa?.length && ev.tipo !== 'conta' && ev.tipo !== 'compara' && !parado)
+    for (const a of pecasDo(usa)) {
       const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.7, 0.92));
       a.uso = Math.max(a.uso, acende);
       if (a.forma !== 'texto') comNomes(a, 30 * chega(acende));
       aproximar(a, a.z - 30 * chega(acende));
     }
-  else if (ev.usa?.length && ev.conta && !parado) {
+  else if (usa?.length && ev.conta && !parado) {
     // numa conta, as outras casas que a linha leu acendem sem sair do lugar
     const nela = new Set([ev.conta.esq, ev.conta.dir].map((q) => doOperando(q.de, q.nome)));
     const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.86, 0.98));
-    for (const k of ev.usa) if (!nela.has(k) && at.has(k)) at.get(k)!.uso = Math.max(at.get(k)!.uso, acende * 0.6);
-  } else if (ev.usa?.length && parado) for (const a of pecasDo(ev.usa)) a.uso = 1 - parte(u, 0.9, 1);
+    for (const k of usa) if (!nela.has(k) && at.has(k)) at.get(k)!.uso = Math.max(at.get(k)!.uso, acende * 0.6);
+  } else if (usa?.length && parado) for (const a of pecasDo(usa)) a.uso = 1 - parte(u, 0.9, 1);
 
   // de um `para x em v`: o valor sai da casa e vai para a variável
   if (ev.tipo === 'indice' && ev.usa?.length === 1 && ev.alvo?.variavel && !parado) {
@@ -721,7 +758,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const chave = doOperando(ev.conta!.dir.de, ev.conta!.dir.nome);
     const casa = chave ? g.a.get(chave) : null;
     const doAlvo = ev.alvo?.variavel ? [`var:${ev.alvo.variavel}`] : ev.alvo?.pecas || [];
-    const chaveAlvo = doAlvo.map((k) => chaveEm(g!.b, k)).find(Boolean) ?? null;
+    const chaveAlvo = doAlvo.map((k) => notaDoCampo(g!.b, k) ?? chaveEm(g!.b, k)).find(Boolean) ?? null;
     // a caixa que já existe só se ajeita depois de o valor pousar: ele voa para onde ela está agora
     const cenaDoVoo = chaveAlvo && !nova && g.a.has(chaveAlvo) ? g.a : g.b;
     const caixa = chaveAlvo ? { ...cenaDoVoo.get(chaveAlvo)!, texto: g.b.get(chaveAlvo)!.texto } : undefined;
@@ -749,12 +786,18 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       }
       const b = at.get(chaveAlvo!);
       if (b) {
-        b.texto = u >= 0.85 ? caixa.texto : b.forma === 'texto' ? (g.a.get(chaveAlvo!)?.texto ?? '') : (ev.alvo?.era ?? '');
+        const antes = g.a.get(chaveAlvo!)?.texto;
+        // o valor de um campo que o nó não mostra nunca entra no lugar do nome dele
+        const semLugar = !!campoDoAlvo && /^cena:\d+:o\d+$/.test(chaveAlvo!) && caixa.forma !== 'texto' && semAspas(antes ?? '') !== semAspas(ev.alvo?.era ?? '');
+        b.texto = u >= 0.85 || semLugar ? caixa.texto : b.forma === 'texto' ? (antes ?? '') : (ev.alvo?.era ?? '');
+        // o valor velho sai de baixo do novo quando os dois se encostam
+        if (t > 0 && t < 1 && !parado && b.forma !== 'texto' && !semLugar && Math.abs(vai(t).y - b.y) < b.tam * 1.6 && Math.abs(vai(t).x - b.x) < (b.w + ev.conta!.valor.length * b.tam * 0.6) / 2) b.texto = '';
         if (!g.a.has(chaveAlvo!)) b.alfa = parte(u, 0.6, 0.72);
         b.verde = parte(u, 0.83, 0.87) * (1 - 0.85 * parte(u, 0.93, 1));
         if (chaveAlvo !== chave) b.uso *= 1 - parte(u, 0.4, 0.5);
       }
-      pontoNoMeio = [{ em: 0.14, p: casa ? { ...casa, y: casa.y - casa.h / 2 } : caixa }, { em: 0.42, p: pontoNoMeio[0].p }, { em: 0.7, p: pontoNoMeio[0].p }, { em: 0.86, p: { x: caixa.x - caixa.w / 2 - 4, y: caixa.y - caixa.h / 2 + 14, z: -30 } }];
+      const parada = pontoNoMeio[0]?.p ?? caixa;
+      pontoNoMeio = [{ em: 0.14, p: casa ? { ...casa, y: casa.y - casa.h / 2 } : caixa }, { em: 0.42, p: parada }, { em: 0.7, p: parada }, { em: 0.86, p: { x: caixa.x - caixa.w / 2 - 4, y: caixa.y - caixa.h / 2 + 14, z: -30 } }];
     }
   }
 
@@ -920,6 +963,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const c = at.get(`texto:${d - 1}`)!;
     const i = molde.indexOf(VAO);
     const cheio = molde.replace(VAO, valor);
+    // `resto = 6` acabou de ser escrito no meio do cartão: só depois ele desce para junto das outras
+    const chegou = /^([\p{L}_][\p{L}\d_]*) = \u25a2$/u.exec(molde)?.[1];
+    for (const k of chegou ? [`nome:${chegou}`, `var:${chegou}`] : []) if (at.has(k)) at.get(k)!.alfa *= parte(u, 0.92, 1);
     // o andar de cima abre enquanto o valor sobe
     const T = entre(cima.tam, Math.min(58, (g.b.get(`andar:${d - 1}`)!.w - 60) / (Math.max(1, cheio.length) * 0.6)), v);
     const cx = T * 0.6;
@@ -956,7 +1002,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     const t = at.get(`texto:${d}`);
     if (t) t.alfa = 0;
-    pontoNoMeio = [{ em: 0.46, p: { x: Math.min(W / 2 + 44, 240), y: ay, z: az - 4 } }, { em: 0.8, p: { x: Math.min(W / 2 + 44, 240), y: ay, z: az - 4 } }];
+    // ao lado do que foi escrito ou, se ele ocupa o cartão todo, no canto de cima
+    const meio = g.b.get(`andar:${d - 1}`)!;
+    const p = W / 2 + 44 <= meio.w / 2 - 24 ? { x: W / 2 + 44, y: ay, z: az - 4 } : { x: meio.x + meio.w / 2 - 30, y: meio.y - meio.h / 2 + 32, z: az - 4 };
+    pontoNoMeio = [{ em: 0.46, p }, { em: 0.8, p }];
   }
 
   // fora dos andares, o que a chamada devolveu vai para a linha da saída
@@ -1001,9 +1050,25 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
   }
 
+  // a árvore que mora num vetor mostra as mesmas marcas que ele, no mesmo instante
+  for (const [no, casa] of nosDasCasas(ev.para.passo, ev.para.pecas)) {
+    const [a, b] = [at.get(no), at.get(casa)];
+    if (a && b) [a.uso, a.verde, a.usado] = [b.uso, b.verde, b.usado];
+  }
+  // o campo em uso, no cartão ou na tabela, acende como uma casa
+  for (const [k, a] of at) if (a.uso > 0 && a.forma === 'texto' && k.startsWith('valor:')) a.tapa = 2;
+
   // projeção e desenho
   const proj = projetor(cam, tela, arranjo.vies, parado ? undefined : o.olhar);
   const tracos: Traco[] = [];
+  // o que voa e o que a faixa mostra ficam sempre inteiros na tela
+  for (const a of soltos) {
+    if (a.camada < 60 || a.anc !== 'c' || a.alfa < 0.01) continue;
+    const p = proj.ver(a);
+    const meia = ((a.forma === 'texto' ? (a.mono ? a.texto.length * a.tam * 0.6 : medir(a.texto, a.tam, a.peso)) : a.w) * p.s) / 2;
+    if (!meia || meia * 2 > tela.w - 12) continue;
+    a.x += (Math.max(0, 6 + meia - p.x) - Math.max(0, p.x + meia - (tela.w - 6))) / p.s;
+  }
   const todos = [...at.values(), ...soltos].sort((a, b) => a.camada - b.camada || b.z - a.z);
   // quando a cena passa por baixo da faixa da conta, um fundo separa as duas
   const passeia = g.ca.passeia || g.cb.passeia;
@@ -1011,6 +1076,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   // até onde essa faixa e a de cima cobrem a cena
   const daFaixa = passeia ? Math.max(0, ...todos.filter((x) => x.camada >= 80).map((x) => x.alfa)) : 0;
   const teto = Math.max(tela.topo + 14, entre(0, proj.ver({ x: cam.x, y: mesa.y + 74, z: 0 }).y + 28, prender(daFaixa * 3)));
+  let tapam: Tapa[] | undefined;
   for (const a of todos) {
     if (!faixa && a.camada >= 80) {
       const alfa = 0.92 * Math.max(...todos.filter((x) => x.camada >= 80).map((x) => x.alfa));
@@ -1021,7 +1087,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     // quando a câmera passeia por uma cena grande, o nome que ficaria cortado na beira some
     if (passeia && a.forma === 'texto') a.alfa *= naBeira(a, proj.ver(a), tela, teto);
-    if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela, passeia ? teto : 0);
+    if (a.alfa > 0.004) desenhar(a, proj, tema, arranjo.vies, tracos, tela, passeia ? teto : 0, a.seta > 0 || a.setaInicio > 0 ? (tapam ??= quemTapa(todos, proj)) : undefined);
   }
 
   // o ponto verde: onde o programa está
@@ -1056,7 +1122,7 @@ function trilhaDeChamadas(ev: Acontecimento, v: number, o: Opcoes, saida: Traco[
   const tam = tela.w < 700 ? 14 : 17;
   const cw = tam * 0.6;
   const dispor = (as: Acontecimento['de']['andares']) => {
-    const ts = as.slice(1).map((a) => cortarChamada(a.titulo, 30));
+    const ts = as.slice(1).map((a) => cortarChamada(a.titulo, tela.w < 700 ? 30 : 46));
     const larg = tela.w - 40;
     const escondidas = (n: number) => `mais ${n} ${n === 1 ? 'chamada' : 'chamadas'}`;
     // o lugar de dizer quantas ficaram de fora
@@ -1069,8 +1135,11 @@ function trilhaDeChamadas(ev: Acontecimento, v: number, o: Opcoes, saida: Traco[
     // quem espera mostra a conta que ficou aberta, com o vão, enquanto couber: a de quem chamou primeiro
     let curto = false;
     for (let i = ts.length - 2; i >= Math.max(0, ts.length - 4); i--) {
-      const conta = as[i + 1].texto.replace(/^[^=<>!()]+ = (?=.*\u25a2)/, '');
-      if (!conta.includes(VAO) || /^devolve /.test(conta) || conta === VAO) break;
+      let conta = as[i + 1].texto.replace(/^[^=<>!()]+ = (?=.*\u25a2)/, '');
+      // sem conta nenhuma em volta da chamada, o que ela já tinha guardado: `v = 2  op = "+"`
+      if (/^(devolve )?\u25a2$/.test(conta)) conta = as[i + 1].tem ?? '';
+      else if (!conta.includes(VAO)) break;
+      if (!conta) continue;
       const t = `${ts[i]}: ${conta}`;
       // para ela caber, as chamadas mais de fora viram um número
       const usam = [...ts.slice(i + 1), t].reduce((n, x) => n + (x.length + 3) * cw, -3 * cw);
@@ -1107,9 +1176,12 @@ function trilhaDeChamadas(ev: Acontecimento, v: number, o: Opcoes, saida: Traco[
     const em = entre(p?.em ?? 0, q?.em ?? 0, v);
     if (k !== '0' && k !== 'mais') saida.push({ o: 'txt', s: '›', x: x - 2 * cw, y, t: tam, f: 'm', w: 500, c: tema.fraca, a: alfa * 0.8, al: 'e' });
     const c = misturar(tema.fraca, tema.tinta, em);
-    saida.push({ o: 'txt', s: t.replace(VAO, ' '), x, y, t: tam, f: 'm', w: em > 0.5 ? 650 : 450, c, a: alfa, al: 'e' });
-    // o vão da conta que espera, no lugar da letra
+    // o vão da conta que espera, no lugar da letra: o que vem antes e o que vem depois são escritos cada um no seu lugar,
+    // porque em letra pequena o navegador arredonda a largura de cada letra, e o vão cairia em cima da vírgula
     const vao = t.indexOf(VAO);
+    const escrever = (s: string, onde: number) => s && saida.push({ o: 'txt', s, x: onde, y, t: tam, f: 'm', w: em > 0.5 ? 650 : 450, c, a: alfa, al: 'e' });
+    escrever(vao < 0 ? t : t.slice(0, vao), x);
+    if (vao >= 0) escrever(t.slice(vao + 1), x + (vao + 1) * cw);
     if (vao >= 0) saida.push({ o: 'ret', x: x + (vao + 0.04) * cw, y: y - tam * 0.7, w: cw * 0.92, h: cw * 1.15, r: 2, c: null, a: alfa, b: tema.tinta, bw: 1.4 });
   }
 }
@@ -1118,6 +1190,8 @@ function trilhaDeChamadas(ev: Acontecimento, v: number, o: Opcoes, saida: Traco[
 export function cortarChamada(titulo: string, n: number): string {
   const m = /^(.*?)\((.*)\)$/.exec(titulo);
   if (titulo.length <= n || !m) return cortar(titulo, n);
+  // `Galho "Vila Isabel".altura()`: o nome do objeto e o do método dizem mais do que a classe
+  if (soONome(titulo) !== titulo) return cortarChamada(soONome(titulo), n);
   // vírgula dentro de aspas ou de outro valor não separa argumentos
   const args = m[2].match(/(?:"[^"]*"?|`[^`]*`?|\([^()]*\)|\[[^\]]*\]|[^,])+/g)?.map((x) => x.trim()) ?? [];
   const junto = () => `${m[1]}(${args.join(', ')})`;
@@ -1129,10 +1203,13 @@ export function cortarChamada(titulo: string, n: number): string {
       const quem = args.map((x, i) => [x.length, i]).filter(([k, i]) => serve(args[i]) && k > fica + 1).sort((a, b) => b[0] - a[0])[0];
       if (!quem) break;
       const x = args[quem[1]].replace(/…$/, '');
-      args[quem[1]] = `${x.slice(0, Math.max(fica, x.length - sobra - 1))}…`;
+      // uma lista cortada continua fechada: `[3, 5…]`
+      const fim = { '[': ']', '(': ')' }[x[0]] ?? '';
+      args[quem[1]] = `${x.replace(/…?[\])]$/, fim ? '' : '$&').slice(0, Math.max(fica, x.length - sobra - 1 - fim.length))}…${fim}`;
       if (args[quem[1]].length >= quem[0]) break;
     }
-  return cortar(junto(), n);
+  // um número pela metade diria outro valor: sem lugar para eles, fica só o nome
+  return junto().length > n && m[1].length + 3 <= n ? `${m[1]}(…)` : cortar(junto(), n);
 }
 
 /** O espaço da cena, entre a barra de cima e a legenda. */
@@ -1183,7 +1260,67 @@ function naBeira(a: Ator, f: { x: number; y: number; s: number }, tela: Tela, te
   return prender((folga + 4) / 10);
 }
 
-function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: number, saida: Traco[], tela: Tela, teto = 0) {
+/** Na tela, o que uma ponta de seta não pode ter por cima: a caixa com a lateral, a bola, o texto de um nó. */
+interface Tapa {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** As bolas da frente e do fundo. */
+  bolas?: [number, number, number][];
+}
+function quemTapa(todos: Ator[], proj: ReturnType<typeof projetor>): Tapa[] {
+  const ts: Tapa[] = [];
+  for (const a of todos) {
+    if (a.alfa < 0.35 || a.camada >= 60) continue;
+    const f = proj.ver(a);
+    if (a.forma === 'texto') {
+      if (!a.tapa || !a.texto) continue;
+      const w = (a.texto.length * (a.mono ? 0.6 : 0.52) + 0.4) * a.tam * f.s;
+      const x0 = f.x - (a.anc === 'c' ? w / 2 : a.anc === 'd' ? w : 0);
+      ts.push({ x0, x1: x0 + w, y0: f.y - a.tam * 0.55 * f.s, y1: f.y + a.tam * 0.5 * f.s });
+    } else if (a.forma === 'bloco' || a.forma === 'disco') {
+      const g = a.esp > 0 && a.oco < 0.5 ? proj.ver({ ...a, z: a.z + a.esp }) : f;
+      const [w, h] = [a.w / 2, (a.forma === 'disco' ? a.w : a.h) / 2];
+      ts.push({
+        x0: Math.min(f.x - w * f.s, g.x - w * g.s), x1: Math.max(f.x + w * f.s, g.x + w * g.s), y0: Math.min(f.y - h * f.s, g.y - h * g.s), y1: Math.max(f.y + h * f.s, g.y + h * g.s),
+        ...(a.forma === 'disco' ? { bolas: [[f.x, f.y, w * f.s], [g.x, g.y, w * g.s]] } : {}),
+      });
+    }
+  }
+  return ts;
+}
+const tapado = (ts: Tapa[], x: number, y: number, folga: number) => ts.some((t) => x > t.x0 - folga && x < t.x1 + folga && y > t.y0 - folga && y < t.y1 + folga && (!t.bolas || t.bolas.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + folga)));
+/** O caminho até onde a ponta fica inteira à vista. Quando só o bico cabe, até ele; sem lugar para nada, volta o caminho todo. */
+function atePonta(ps: [number, number][], ts: Tapa[], s: number): [number, number][] {
+  const livres = ps.filter((p, i) => !i || Math.hypot(p[0] - ps[i - 1][0], p[1] - ps[i - 1][1]) > 0.3);
+  if (livres.length < 2) return ps;
+  const tudo = livres.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - livres[i][0], p[1] - livres[i][1]), 0);
+  const [fim, folga] = [livres[livres.length - 1], 2.5 * s];
+  const alcance = Math.min(tudo - 14 * s, tudo * 0.8);
+  const perto = ts.filter((t) => fim[0] > t.x0 - alcance - 24 * s && fim[0] < t.x1 + alcance + 24 * s && fim[1] > t.y0 - alcance - 24 * s && fim[1] < t.y1 + alcance + 24 * s);
+  if (!perto.length) return livres;
+  const cada = Math.max(1, 2 * s);
+  let andou = 0;
+  let bico: [number, number][] | null = null;
+  for (let i = livres.length - 1; i > 0; i--) {
+    const [a, b] = [livres[i], livres[i - 1]];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [ux, uy] = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+    for (let k = 0; k < d; k += cada) {
+      if (andou + k > alcance) return bico ?? livres;
+      const p: [number, number] = [a[0] + ux * k, a[1] + uy * k];
+      if (tapado(perto, p[0], p[1], folga)) continue;
+      const [mx, my, l] = [p[0] + ux * 9 * s, p[1] + uy * 9 * s, 4 * s];
+      if (!tapado(perto, mx + uy * l, my - ux * l, 0) && !tapado(perto, mx - uy * l, my + ux * l, 0)) return [...livres.slice(0, i), p];
+      bico ??= [...livres.slice(0, i), p];
+    }
+    andou += d;
+  }
+  return bico ?? livres;
+}
+
+function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: number, saida: Traco[], tela: Tela, teto = 0, tapam?: Tapa[]) {
   const f = proj.ver(a);
   // a face de cima pega luz; a de baixo fica na sombra
   const t = vies < 0 ? { ...tema, lado: misturar(tema.bloco, tema.tinta, 0.16) } : tema;
@@ -1194,10 +1331,14 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
     return;
   }
   if (a.forma === 'aresta') {
-    const pontos = (a.pontos ?? [[a.x, a.y], [a.x2, a.y2]]).map(([x, y]): [number, number] => {
+    let pontos = (a.pontos ?? [[a.x, a.y], [a.x2, a.y2]]).map(([x, y]): [number, number] => {
       const p = proj.ver({ x, y, z: a.pontos ? a.z : 0 });
       return [p.x, p.y];
     });
+    if (tapam) {
+      if (a.seta > 0) pontos = atePonta(pontos, tapam, f.s);
+      if (a.setaInicio > 0) pontos = atePonta(pontos.slice().reverse(), tapam, f.s).reverse();
+    }
     const cor = misturar(misturar(t.fraca, t.fundo, a.apagado * 0.95), t.verde, a.verde);
     const ponta = (p: [number, number], de: [number, number], alfa: number) => {
       const g = Math.atan2(p[1] - de[1], p[0] - de[0]);
@@ -1218,11 +1359,11 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   }
   if (a.forma === 'texto') {
     // sobre verde cheio o texto escurece (verde > 1)
-    const c = a.verde > 1 ? t.noVerde : misturar(misturar(t.tinta, t.fundo, a.apagado * 0.72), t.verde, Math.min(1, a.verde));
+    const c = a.verde > 1 ? t.noVerde : a.tapa > 1 && a.uso > 0.5 ? t.fundo : misturar(misturar(t.tinta, t.fundo, a.apagado * 0.72), t.verde, Math.min(1, a.verde));
     if (a.tapa) {
       const [w, h] = [(a.texto.length * (a.mono ? 0.6 : 0.52) + 0.7) * a.tam * f.s, a.tam * 1.25 * f.s];
       const sobra = a.tam * 0.35 * f.s;
-      saida.push({ o: 'ret', x: a.anc === 'c' ? f.x - w / 2 : a.anc === 'e' ? f.x - sobra : f.x + sobra - w, y: f.y - h / 2, w, h, r: 0, c: t.fundo, a: a.alfa });
+      saida.push({ o: 'ret', x: a.anc === 'c' ? f.x - w / 2 : a.anc === 'e' ? f.x - sobra : f.x + sobra - w, y: f.y - h / 2, w, h, r: a.tapa > 1 ? 4 : 0, c: a.tapa > 1 ? t.tinta : t.fundo, a: a.alfa * (a.tapa > 1 ? a.uso : 1) });
     }
     saida.push({ o: 'txt', s: a.texto, x: f.x, y: f.y + a.tam * f.s * 0.35, t: a.tam * f.s, f: a.mono ? 'm' : 'o', w: a.peso, c, a: a.alfa, al: a.anc });
     return;
@@ -1236,19 +1377,22 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   }
   const s = f.s;
   const cheio = a.cartao ? 0.22 : 1;
-  const frente = misturar(misturar(misturar(a.cor || t.bloco, t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
+  // a cor que é um dado (rubro ou negro) não muda com a marca: quem acende é só o contorno
+  const chao = misturar(a.cor || t.bloco, t.fundo, 0.72 * a.raso);
+  const frente = a.cor ? chao : misturar(misturar(misturar(chao, t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
+  const marcado = a.cor ? Math.max(a.uso, Math.min(1, a.verde), a.usado * 0.4) : 0;
   const tinta = a.oco > 0.5 || contraste(frente, t.tinta) >= contraste(frente, t.noTinta) ? t.tinta : t.noTinta;
   const borda = misturar(misturar(t.borda, t.verde, Math.max(a.usado, a.verde)), t.tinta, a.uso);
   if (a.forma === 'disco') {
     const r = (a.w / 2) * s;
     if (a.oco > 0.5) saida.push({ o: 'cir', x: f.x, y: f.y, r, c: null, a: a.alfa, b: misturar(longe(t.fraca), t.tinta, a.uso), bw: 1.6, tr: true });
     else {
-      const lado = longe(misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
+      const lado = longe(a.cor ? misturar(a.cor, t.fundo, 0.55) : misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
       for (let i = 5; i > 0; i--) {
         const q = proj.ver({ ...a, z: a.z + (a.esp * i) / 5 });
         saida.push({ o: 'cir', x: q.x, y: q.y, r: (a.w / 2) * q.s, c: lado, a: a.alfa });
       }
-      saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado) * s) });
+      saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado + 4 * marcado) * s) });
     }
   } else {
     const [w, h] = [a.w * s, a.h * s];
@@ -1296,8 +1440,10 @@ function legenda(ev: Acontecimento, u: number, quando: number, linha: string, o:
     tam = Math.max((estreita ? 13 : 14) / z, larg / ((t.length - recuo) * 0.6));
     const n = Math.floor(larg / (tam * 0.6));
     if (t.length - recuo > n) {
-      ini = Math.max(recuo, Math.min(de, t.length - n));
+      // do começo da linha, sempre que o pedaço que roda couber junto
+      ini = Math.min(ate, t.length) - recuo < n ? recuo : Math.max(recuo, Math.min(de - 1, t.length - n));
       t = t.slice(0, ini + n - 1) + (t.length > ini + n - 1 ? '…' : '');
+      if (ini > recuo) t = `${t.slice(0, ini)}…${t.slice(ini + 1)}`;
     }
   }
   de = Math.max(ini, de);
@@ -1314,7 +1460,8 @@ function legenda(ev: Acontecimento, u: number, quando: number, linha: string, o:
   por(ate, t.length, tema.fraca, 400);
   // a frase
   let T = letras.frase / z;
-  const cheia = (ev.frase[0] + ev.frase[1]).trim();
+  // um texto curto do programa não quebra no meio: `"  20"` perderia as aspas do começo
+  const cheia = (ev.frase[0] + ev.frase[1]).trim().replace(/"[^"]{1,24}"/g, (x) => x.replaceAll(' ', '\u00a0'));
   let linhas = quebrar(cheia, T, letras.peso, larg, medir);
   // o lugar é de duas linhas: uma frase mais comprida diminui até caber
   while (linhas.length * T > (2 * letras.frase) / z + 0.1 && T > 13 / z) linhas = quebrar(cheia, (T *= 0.95), letras.peso, larg, medir);

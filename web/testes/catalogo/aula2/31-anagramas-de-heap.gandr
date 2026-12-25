@@ -1,0 +1,25 @@
+var v = ["R", "O", "D", "A"];
+var c = vetor(4, 0);
+var n = 4;
+var k = 1;
+var i = 0;
+var t = "";
+var s = [v.juntar("")];
+
+enquanto i < n {
+    se c[i] < i {
+        var j = se i % 2 == 0 { 0 } senao { c[i] };
+        t = v[j];
+        v[j] = v[i];
+        v[i] = t;
+        k += 1;
+        s.adicionar(v.juntar(""));
+        c[i] += 1;
+        i = 0;
+    } senao {
+        c[i] = 0;
+        i += 1;
+    }
+}
+escreva(k);
+para (i = 0; i < k; i += 6) { escreva(s[i:i + 6].juntar(" ")); }

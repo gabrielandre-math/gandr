@@ -2,6 +2,7 @@
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { fileiras, novo } from './arranjo';
 import type { Desenho, Passo } from './rastro';
+import { chaoDe, letraDoMapa } from './casas';
 import { emCasa } from './nome';
 import type { Bloco } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
@@ -23,6 +24,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
     const W = colunas * passoX - 40;
     const H = 44 + linhas * passoY + (maximo > cabem ? 34 : 0);
     return {
+      id: `${colunas}`,
       w: Math.max(W, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
       h: H,
       letra: (Math.min(wc.tam - 1, wv.tam) - 1) / 30,
@@ -32,7 +34,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
           const x0 = x - W / 2 + Math.floor((k - de) / linhas) * passoX;
           const cy = y - H / 2 + 44 + h / 2 + ((k - de) % linhas) * passoY;
           const chave = chaveDaCasa(d, p, e.pecas, 0, k);
-          m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(resumo(xs[k][0], p.montao), wc.cabe), tam: wc.tam - 2, apagado: 0.3, entra: [-60, 0] }));
+          m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(resumo(xs[k][0], p.montao), wc.cabe), tam: wc.tam - 2, apagado: d.daVez === undefined || k > d.daVez ? 0.3 : 0, uso: k === d.daVez ? 1 : 0, usado: d.daVez !== undefined && k < d.daVez ? 1 : 0, entra: [-60, 0] }));
           m.set(chave, novo({ x: x0 + wc.w + 5 + wv.w / 2, y: cy, w: wv.w, h, esp: 26, texto: cortar(escrita(xs[k][1]), wv.cabe), tam: wv.tam - 1, entra: [60, 0] }));
         }
         if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: x - W / 2 + w / 2, y: y - H / 2 + 44 + h / 2, w, h, oco: 1, apagado: 0.4 }));
@@ -70,13 +72,19 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     // muitas colunas ou linhas: casas menores, com a mesma letra
     const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30);
     const alto = junta ? 48 : 64;
-    const cabemL = (estreita ? 16 : 14) * partes;
-    const cabemC = Math.max(3, Math.floor((estreita ? 860 : 1500) / (w + VAO)));
+    // por poucas linhas ou colunas a mais, a tabela inteira um pouco menor vale mais do que uma parte dela
+    const comFolga = (tudo: number, cabem: number, folga: number) => (tudo <= Math.ceil(cabem * folga) ? Math.max(tudo, cabem) : cabem);
+    const cabemL = comFolga(maisLinhas, (estreita ? 16 : 14) * partes, 1.18);
+    const cabemC = comFolga(maisColunas, Math.max(3, Math.floor((estreita ? 860 : 1500) / (w + VAO))), 1.36);
     const [l0, l1] = janela(d, 0, linhasDela.length, cabemL);
     const [c0, c1] = janela(d, 1, colunas, cabemC);
     const [passoX, passoY] = [w + VAO, alto + VAO];
+    // a chave de cada linha, quando a tabela vem de um dicionário, e a de cada coluna
+    const nomeDaLinha = (l: number) => (d.chavesDasLinhas ? cortar(d.chavesDasLinhas[l] ?? '', 16) : String(l));
+    const nomeDaColuna = (c: number) => (d.chavesDasColunas ? cortar(d.chavesDasColunas[c] ?? '', Math.max(4, Math.floor(w / 12.4))) : String(c));
+    const daChave = d.chavesDasLinhas ? Math.max(0, larguraDe(Math.max(2, Math.min(16, t.chaves.get(d.id) ?? 2)), 25) - 8) : 0;
     // o nome do índice da linha fica à esquerda do número dela
-    const margem = 54 + larguraDe(Math.max(2, t.linha.get(d.id) ?? 0), 26) + (daLinha ? LADO : 0);
+    const margem = daChave + 54 + larguraDe(Math.max(2, t.linha.get(d.id) ?? 0), 26) + (daLinha ? LADO : 0);
     // dois nomes na mesma coluna ficam um em cima do outro
     const cabeca = 44 + 76 + Math.max(0, (t.nomes.get(d.id) ?? 1) - 1) * 30 + (daColuna ? LADO : 0);
     const porParte = Math.ceil(Math.min(cabemL, maisLinhas) / partes);
@@ -87,6 +95,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const [W, H] = [inteira * partes + 24 * (partes - 1), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
     const [is, js] = [0, 1].map((eixo) => (d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
     return {
+      id: `${partes}${junta ? 'j' : ''}`,
       w: W,
       h: H,
       letra: (tam - 2) / 30,
@@ -97,6 +106,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
         const primeira = x - W / 2 + margem + w / 2;
         const y0 = y - H / 2 + cabeca + alto / 2;
         const emCima = y0 - alto / 2 - 26 - (daColuna ? LADO : 0);
+        const chao = chaoDe(d, p);
         const usada = (l: number, c: number) => !!d.marcas?.passadas.some((t) => t[0] === l && c >= t[1] && c <= t[2]);
         for (let l = l0; l < l1; l++) {
           const [anda, posicao] = lugarDa(l);
@@ -105,35 +115,38 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
           const cy = y0 + posicao * passoY;
           const deles = is.filter((a) => a.valor === l);
           const aqui = deles.length > 0;
-          m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: doLado, y: cy, texto: String(l), tam: aqui ? 25 : 20, apagado: aqui ? 0 : 0.6 }));
-          let ox = doLado - 20;
+          m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: d.chavesDasLinhas ? doLado + 13 : doLado, y: cy, texto: nomeDaLinha(l), tam: aqui || d.chavesDasLinhas ? 25 : 20, apagado: aqui ? 0 : d.chavesDasLinhas ? 0.25 : 0.6, ...(d.chavesDasLinhas ? { anc: 'd' as const } : {}) }));
+          let ox = doLado - 20 - daChave;
           for (const a of deles) {
             m.set(`indice:${d.id}:0:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto: a.nome, tam: 26, peso: 700, camada: 3 }));
             ox -= larguraDe(a.nome.length + 1, 26);
           }
           for (let c = c0; c < Math.min(c1, linhasDela[l].length); c++) {
             const fora = foraDoTrecho(d.trecho, l, is) || foraDoTrecho(d.trechoColunas, c, js);
-            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: x0 + (c - c0) * passoX, y: cy, w, h: alto, esp: 24, texto: cortar(emCasa(linhasDela[l][c], p), cabe), tam: tam - 2, apagado: fora ? FORA : linhasDela[l][c].texto === 'falso' && linhasDela[l][c].tipo === 'lógico' ? 0.5 : 0, usado: usada(l, c) && !fora ? 1 : 0, z: aqui && js.some((a) => a.valor === c) ? -12 : 0 }));
+            const texto = chao ? letraDoMapa(linhasDela[l][c]).trim() : emCasa(linhasDela[l][c], p);
+            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: x0 + (c - c0) * passoX, y: cy, w, h: alto, ...(chao?.has(letraDoMapa(linhasDela[l][c])) ? { esp: 0, raso: 1 } : { esp: 24 }), texto: texto === '␣' ? '' : cortar(texto, cabe), tam: tam - 2, apagado: fora ? FORA : texto === '␣' || (linhasDela[l][c].texto === 'falso' && linhasDela[l][c].tipo === 'lógico') ? 0.5 : 0, usado: usada(l, c) && !fora ? 1 : 0, ...(d.porCima?.some(([x, z]) => x === l && z === c) ? { oco: 1 } : {}), z: aqui && js.some((a) => a.valor === c) ? -12 : 0 }));
           }
           // uma linha sem nenhuma casa ainda é uma linha
-          if (!linhasDela[l].length) m.set(`vazia:${d.id}:${l}`, novo({ x: x0, y: cy, w, h: alto, oco: 1, apagado: 0.45 }));
+          if (!linhasDela[l].length) m.set(`vazia:${d.id}:${l}`, novo({ x: x0, y: cy, w, h: alto - 8, oco: 1, apagado: 0.45 }));
         }
         const f = fileiras(js.map((a) => ({ nome: a.nome, x: a.valor * passoX })), 26);
         // o nome da coluna fica em cima da parte em que a linha dela está
         const [dela, emUso] = is.length ? [lugarDa(is[0].valor)[0], Math.floor((is[0].valor - l0) / porParte)] : [0, 0];
         const x0 = primeira + dela;
         for (let q = 0; q < Math.ceil((l1 - l0) / porParte); q++)
-          for (let c = c0; c < c1; c++) if (q !== emUso) m.set(`num:${d.id}:1:${c}:${q}`, novo({ forma: 'texto', x: primeira + q * (inteira + 24) + (c - c0) * passoX, y: emCima, texto: String(c), tam: 20, apagado: 0.6 }));
+          for (let c = c0; c < c1; c++) if (q !== emUso) m.set(`num:${d.id}:1:${c}:${q}`, novo({ forma: 'texto', x: primeira + q * (inteira + 24) + (c - c0) * passoX, y: emCima, texto: nomeDaColuna(c), tam: 20, apagado: 0.6 }));
         for (let c = c0; c < c1 && linhasDela.length; c++) {
           const aqui = js.some((a) => a.valor === c);
-          m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima, texto: String(c), tam: aqui ? 25 : 20, apagado: aqui ? 0 : 0.6 }));
+          m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima, texto: nomeDaColuna(c), tam: aqui ? 25 : 20, apagado: aqui ? 0 : d.chavesDasColunas ? 0.25 : 0.6 }));
           js.forEach((a, i) => a.valor === c && m.set(`indice:${d.id}:1:${a.nome}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima - 32 - f[i] * 30, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
         }
         if (!linhasDela.length) m.set(`vazio:${d.id}`, novo({ x: primeira, y: y0, w, h: alto, oco: 1, apagado: 0.4 }));
         for (const [eixo, q] of [daLinha, daColuna].entries()) {
           if (!q) continue;
           const letras = q.letras;
-          const sobra = (eixo ? colunas : linhasDela.length) - letras.length;
+          const folga = (eixo ? colunas : linhasDela.length) - letras.length;
+          const dito = d.nomes.map((n) => p.casam?.[`${n.split('.').pop()}/${q.nome}/${eixo}`]).find((x) => x === 0 || x === 1);
+          const sobra = folga === 1 ? (dito ?? 1) : folga;
           const [de, ate, aqui] = eixo ? [c0, c1, js] : [l0, l1, is];
           letras.forEach((l, k) => {
             const n = k + sobra;

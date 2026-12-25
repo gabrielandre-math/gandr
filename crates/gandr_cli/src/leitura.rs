@@ -114,11 +114,13 @@ pub struct Leitura {
     pub perguntas: Vec<Pergunta>,
     /// Quanto deu a condição inteira.
     pub vale: Option<bool>,
-    /// O `e` ou o `ou` decidiu antes de olhar tudo.
+    /// A última pergunta decidiu a condição dela antes de o resto ser olhado.
     pub pulou: bool,
     /// As contas que não estão numa pergunta: `a + b` em `v.adicionar(a + b)`.
     pub contas: Vec<Operando>,
     pub comparacoes: usize,
+    /// Das comparações, quantas usaram um valor guardado em cada tipo de estrutura.
+    pub dos_dados: Vec<(&'static str, usize)>,
     /// Num `escolha`: o que foi olhado e o caso em que entrou (vazio: nenhum).
     pub caso: Option<(Operando, String)>,
     /// O valor inteiro do lado direito ou do `retorna`: `(2, 0, 1)`.
@@ -155,6 +157,7 @@ fn sem_acento(t: &str) -> String {
 pub(crate) fn ler(p: &Projeto, trecho: Span, m: &Montagem, depois: Option<Span>) -> Leitura {
     let mut l = Leitura {
         comparacoes: m.comparacoes,
+        dos_dados: m.dos_dados.clone(),
         ..Leitura::default()
     };
     let Some(modulo) = p.modulos.iter().rfind(|x| x.base <= trecho.inicio) else {
@@ -176,6 +179,7 @@ pub(crate) fn ler(p: &Projeto, trecho: Span, m: &Montagem, depois: Option<Span>)
         m,
         l: &mut l,
         do_aluno: &do_aluno,
+        parou: None,
     };
     percorrer(&modulo.arvore.instrucoes, &mut |no| {
         let No::Instr(i) = no else { return };
@@ -260,6 +264,7 @@ pub(crate) fn ler(p: &Projeto, trecho: Span, m: &Montagem, depois: Option<Span>)
                 m,
                 l: &mut l,
                 do_aluno: &do_aluno,
+                parou: None,
             };
             leitor.valor(Papel::Retorna, e);
         }
@@ -271,6 +276,8 @@ struct Leitor<'a, 'm> {
     m: &'a Montagem<'m>,
     l: &'a mut Leitura,
     do_aluno: &'a std::collections::HashSet<String>,
+    /// Quantas perguntas havia quando o `e` ou o `ou` deixou um lado de fora.
+    parou: Option<usize>,
 }
 
 /// `(e)` e `nao nao e`: a expressão de dentro e se sobrou um `nao`.
@@ -301,7 +308,15 @@ impl Leitor<'_, '_> {
     fn condicao(&mut self, papel: Papel, e: &Expr) {
         self.l.papel = papel;
         self.l.vale = self.m.valor(e).and_then(logico);
+        self.inteira(e);
+    }
+
+    /// Uma condição inteira. Em `(a ou b) e c`, o que o `ou` pulou não é o
+    /// fim dela: `c` ainda foi olhado.
+    fn inteira(&mut self, e: &Expr) {
+        self.parou = None;
         self.perguntar(e, false, None);
+        self.l.pulou = self.parou == Some(self.l.perguntas.len());
     }
 
     fn valor(&mut self, papel: Papel, e: &Expr) {
@@ -312,7 +327,7 @@ impl Leitor<'_, '_> {
         let (dentro, _) = sem_nao(e);
         if matches!(dentro.tipo, ExprK::Logica(..) | ExprK::Comparacao(..)) {
             self.l.vale = self.m.valor(e).and_then(logico);
-            self.perguntar(e, false, None);
+            self.inteira(e);
         } else {
             self.recolher(e);
         }
@@ -339,7 +354,7 @@ impl Leitor<'_, '_> {
                 if self.m.valor(b).is_some() {
                     self.perguntar(b, nega, Some(liga));
                 } else {
-                    self.l.pulou = true;
+                    self.parou = Some(self.l.perguntas.len());
                 }
             }
             ExprK::Comparacao(a, cadeia) => {
@@ -348,7 +363,7 @@ impl Leitor<'_, '_> {
                 let mut junta = junta;
                 for (op, dir, s) in cadeia {
                     let Some(v) = self.m.anotado(*s).and_then(logico) else {
-                        self.l.pulou = true;
+                        self.parou = Some(self.l.perguntas.len());
                         break;
                     };
                     let (Some(x), Some(y)) = (self.operando(esq), self.operando(dir)) else {
@@ -442,7 +457,7 @@ impl Leitor<'_, '_> {
             },
             ExprK::Ternario(c, a, b) => {
                 self.l.vale = self.m.valor(c).and_then(logico);
-                self.perguntar(c, false, None);
+                self.inteira(c);
                 self.recolher(a);
                 self.recolher(b);
             }
@@ -493,7 +508,7 @@ impl Leitor<'_, '_> {
     /// As perguntas de cada `se c { a } senao { b }` de dentro de uma conta.
     fn escolhas(&mut self, e: &Expr) {
         if let ExprK::Ternario(c, a, b) = &e.tipo {
-            self.perguntar(c, false, None);
+            self.inteira(c);
             self.escolhas(a);
             self.escolhas(b);
             return;
@@ -581,11 +596,7 @@ impl Leitor<'_, '_> {
     }
 }
 
-/// Mais letras do que isto o corpo de uma função não cabe numa casa.
-const CORPO: usize = 34;
-
-/// As funções sem nome que o programa guardou: o corpo delas, quando é curto,
-/// e as variáveis de fora que cada uma lembra.
+/// As funções sem nome que o programa guardou: o corpo delas e as variáveis de fora que cada uma lembra.
 pub fn funcoes_json(
     p: &Projeto,
     r: &Retrato,
@@ -598,7 +609,10 @@ pub fn funcoes_json(
     let mut ids: Vec<_> = r.funcoes.iter().collect();
     ids.sort_by_key(|(id, _)| **id);
     for (id, f) in ids {
-        if !matches!(r.caixa(*id), Some(Caixa::Funcao(n)) if &**n == "anônima") {
+        // (sem caixa: ela só está rodando, e nada a guarda)
+        if !matches!(r.caixa(*id), None | Some(Caixa::Funcao(_)))
+            || matches!(r.caixa(*id), Some(Caixa::Funcao(n)) if &**n != "anônima")
+        {
             continue;
         }
         let guarda = f
@@ -643,9 +657,15 @@ fn corpo_da_funcao(p: &Projeto, onde: Span) -> Option<String> {
                 .strip_prefix("retorna ")
                 .and_then(|c| c.strip_suffix(';'))
                 .filter(|c| !c.contains([';', '{']));
-            (antes, so.unwrap_or("{"))
+            (
+                antes,
+                so.map_or_else(|| format!("{{ {corpo} }}"), String::from),
+            )
         }
-        None => t.split_once("=>")?,
+        None => {
+            let (antes, corpo) = t.split_once("=>")?;
+            (antes, corpo.to_string())
+        }
     };
     // os tipos dos parâmetros ficam no código: aqui interessa a conta
     let dentro = antes.trim().trim_start_matches('(').split(')').next()?;
@@ -659,12 +679,7 @@ fn corpo_da_funcao(p: &Projeto, onde: Span) -> Option<String> {
         [um] => um.to_string(),
         _ => format!("({})", nomes.join(", ")),
     };
-    let t = format!("{recebe} => {corpo}");
-    Some(if corpo.starts_with('{') || t.chars().count() > CORPO {
-        format!("funcao({})", nomes.join(", "))
-    } else {
-        t
-    })
+    Some(format!("{recebe} => {corpo}"))
 }
 
 fn operando_json(o: &Operando) -> Json {
@@ -746,6 +761,13 @@ impl Leitura {
         }
         if self.comparacoes > 0 {
             j.inserir("comparacoes", self.comparacoes);
+        }
+        if !self.dos_dados.is_empty() {
+            let mut d = Json::objeto();
+            for (tipo, n) in &self.dos_dados {
+                d.inserir(tipo, *n);
+            }
+            j.inserir("dosDados", d);
         }
         if let Some(v) = &self.deu {
             j.inserir("deu", v.as_str());

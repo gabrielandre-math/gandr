@@ -1,0 +1,27 @@
+funcao swap(grid: texto[][], r: inteiro, c: inteiro) {
+    var keep = grid[r][c];
+    grid[r][c] = grid[c][r];
+    grid[c][r] = keep;
+}
+
+funcao transpose(grid: texto[][]) {
+    var r = tamanho(grid) - 1;
+    enquanto r > 0 {
+        var c = r - 1;
+        enquanto c >= 0 {
+            swap(grid, r, c);
+            c -= 1;
+        }
+        r -= 1;
+    }
+}
+
+funcao show(grid: texto[][]) {
+    para cada row em grid { escreva(row.juntar(" ")); }
+    escreva("--");
+}
+
+var board = [["a", "b", "c", "d"], ["e", "f", "g", "h"], ["i", "j", "k", "l"], ["m", "n", "o", "p"]];
+show(board);
+transpose(board);
+show(board);

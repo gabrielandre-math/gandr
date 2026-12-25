@@ -66,6 +66,15 @@ function emVoltaDe(t: string, pos: number): { abre: number; nome: string } | nul
   return null;
 }
 
+/** A função pronta em que está escrita a função anônima que roda agora: `mapear`, em `f(v).mapear(x => x + 1)`. */
+export function prontaEmVolta(p: Passo, linhas: (arquivo?: string) => string[]): string | null {
+  const [dela, q] = p.quadros.slice(-2);
+  if (q?.funcao !== 'anônima') return null;
+  const t = linhas(p.arquivo);
+  const onde = emVoltaDe(t.join('\n'), comeco(t, p.linha) + p.coluna - 1);
+  return onde && onde.abre >= comeco(t, dela.linha) && PRONTAS.has(onde.nome) ? onde.nome : null;
+}
+
 function caminho(p: Passo, fundo: number, t: string): Valor | undefined {
   const [raiz, ...campos] = t.split('.');
   let v = [...(p.quadros[fundo - 1]?.variaveis ?? []), ...p.globais].find((x) => x.nome === raiz)?.valor;
@@ -121,7 +130,9 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
     }
     if (B < 2) continue;
     // a chamada nova: um quadro a mais, ou o mesmo quadro depois de a anterior devolver
-    const nova = B === a.quadros.length + 1 || (!!e && B === e.base + 1 && a.quadros.length >= B && (a.quadros.length > B ? false : devolvido(b.contas, B) !== undefined || recomecou(a, b)));
+    // (`f(v).mapear(x => x + 1)`: a primeira começa no passo em que `f` devolve)
+    const outra = b.quadros[B - 1].funcao === 'anônima' && a.quadros.length >= B && a.quadros[B - 1].funcao !== 'anônima';
+    const nova = B === a.quadros.length + 1 || outra || (!!e && B === e.base + 1 && a.quadros.length >= B && (a.quadros.length > B ? false : devolvido(b.contas, B) !== undefined || recomecou(a, b)));
     if (nova) {
       const f = b.quadros[B - 1].funcao;
       const t = linhas(b.arquivo);
@@ -202,9 +213,10 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
         b.desenhos = b.desenhos.some((d) => d.id === id) ? b.desenhos.map((d) => (d.id === id ? limpo : d)) : [...b.desenhos, limpo];
       }
   }
+  const semNome = todos.filter((e) => JUNTA.test(e.nome) && e.itens.length && !e.resultado);
   for (const e of todos) {
     if (!JUNTA.test(e.nome) || !e.itens.length || e.itens.length > MAIOR) continue;
-    const r = e.resultado ?? { id: 3e9 + e.de, nome: 'resultado', quantos: 0 };
+    const r = e.resultado ?? { id: 3e9 + e.de, nome: semNome.some((x) => x.nome !== e.nome && passos[x.de].linha === passos[e.de].linha) ? `resultado de ${e.nome}` : 'resultado', quantos: 0 };
     for (const [k, n] of e.prontos) {
       if (k >= e.ate) continue;
       const p = passos[k];

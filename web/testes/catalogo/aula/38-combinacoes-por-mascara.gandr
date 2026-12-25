@@ -1,0 +1,18 @@
+// cada numero de 0 a 15 diz, em binario, quem entra na dupla
+var monitores = ["Ari", "Bel", "Ciro", "Duda"];
+var duplas = 0;
+para mascara de 0 ate 15 {
+    var resto = mascara;
+    var escolhidos: texto[] = [];
+    var quem = 0;
+    enquanto resto > 0 {
+        se resto % 2 == 1 { escolhidos.adicionar(monitores[quem]); }
+        resto = resto / 2;
+        quem = quem + 1;
+    }
+    se escolhidos.tamanho() == 2 {
+        duplas = duplas + 1;
+        escreva(escolhidos.juntar(" e "));
+    }
+}
+escreva(duplas, "duplas");

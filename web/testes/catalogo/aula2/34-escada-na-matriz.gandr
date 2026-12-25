@@ -1,0 +1,32 @@
+var m = [
+    [2, 5, 9, 14],
+    [4, 7, 12, 18],
+    [8, 11, 16, 21],
+    [13, 17, 20, 25]
+];
+var n = 4;
+
+funcao b(x: inteiro): (inteiro, inteiro) {
+    var i = 0;
+    var j = n - 1;
+    enquanto i < n e j >= 0 {
+        se m[i][j] == x { retorna (i, j); }
+        se m[i][j] > x { j -= 1; } senao { i += 1; }
+    }
+    retorna (-1, -1);
+}
+
+// quantos sao menores que x
+funcao c(x: inteiro): inteiro {
+    var j = n - 1;
+    var s = 0;
+    para i em 0..n {
+        enquanto j >= 0 e m[i][j] >= x { j -= 1; }
+        s += j + 1;
+    }
+    retorna s;
+}
+
+escreva(b(11));
+escreva(b(10));
+escreva(c(12), c(100));

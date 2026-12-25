@@ -1,0 +1,43 @@
+classe Vagao {
+    carga: inteiro = 0;
+    engate: Vagao? = nulo;
+}
+
+// a locomotiva nunca sai: insercao e remocao nao tem caso especial
+var locomotiva = novo Vagao();
+
+funcao engata(carga: inteiro) {
+    var v = locomotiva;
+    enquanto v.engate != nulo e v.engate!.carga < carga { v = v.engate!; }
+    var n = novo Vagao();
+    n.carga = carga;
+    n.engate = v.engate;
+    v.engate = n;
+}
+
+funcao solta(carga: inteiro): logico {
+    var v = locomotiva;
+    enquanto var seguinte = v.engate {
+        se seguinte.carga == carga {
+            v.engate = seguinte.engate;
+            retorna verdadeiro;
+        }
+        v = seguinte;
+    }
+    retorna falso;
+}
+
+funcao composicao(): texto {
+    var s = "loco";
+    var v = locomotiva.engate;
+    enquanto var x = v {
+        s += "-" + texto(x.carga);
+        v = x.engate;
+    }
+    retorna s;
+}
+
+para cada t em [40, 15, 60, 25] { engata(t); }
+escreva(composicao());
+escreva(solta(15), solta(60), solta(99));
+escreva(composicao());

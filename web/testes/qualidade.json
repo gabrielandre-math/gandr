@@ -1,0 +1,14 @@
+{
+"letra":{"computador":[42,364],"telefone":[121,2167]},
+"seta":{"computador":[0,0],"telefone":[0,0]},
+"ponta":{"computador":[7,52],"telefone":[4,20]},
+"escondida":{"computador":[34,302],"telefone":[38,333]},
+"some":{"computador":[12,16],"telefone":[12,16]},
+"forma":{"computador":[20,128],"telefone":[39,132]},
+"lugar":{"computador":[70,140],"telefone":[100,194]},
+"cortado":{"computador":[16,290],"telefone":[25,416]},
+"apertado":{"computador":[0,0],"telefone":[0,0]},
+"voa":{"computador":[2,2],"telefone":[2,2]},
+"sobre":{"computador":[8,16],"telefone":[8,37]},
+"quebrado":{"computador":[19,262],"telefone":[43,797]}
+}

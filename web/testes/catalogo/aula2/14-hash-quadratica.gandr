@@ -1,0 +1,35 @@
+/* tabela fechada, tentativa k olha a casa (h + k*k) % M */
+const M = 11;
+const VAZIO = -1;
+var tab = vetor(M, VAZIO);
+var colisoes = 0;
+
+funcao insere(x: int): int {
+    var h = x % M;
+    para (var k = 0; k < M; k++) {
+        var pos = (h + k * k) % M;
+        se tab[pos] == VAZIO {
+            tab[pos] = x;
+            retorna pos;
+        }
+        colisoes++;
+    }
+    retorna -1;
+}
+
+funcao busca(x: int): int {
+    para (var k = 0; k < M; k++) {
+        var pos = (x % M + k * k) % M;
+        se tab[pos] == x { retorna pos; }
+        se tab[pos] == VAZIO { retorna -1; }
+    }
+    retorna -1;
+}
+
+var chaves = [22, 41, 53, 46, 30, 13, 1, 67];
+para (var i = 0; i < 8; i++) {
+    escreva(chaves[i], "->", insere(chaves[i]));
+}
+escreva(tab);
+escreva("colisoes", colisoes);
+escreva("67 em", busca(67), " 99 em", busca(99));

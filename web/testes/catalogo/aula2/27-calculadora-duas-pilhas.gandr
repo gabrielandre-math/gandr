@@ -1,0 +1,36 @@
+funcao principal() {
+    var conta = leia();
+    var numeros: inteiro[] = [];
+    var sinais: texto[] = [];
+    var i = 0;
+    conta = "(" + conta.substituirTodos(" ", "") + ")";
+    enquanto i < conta.tamanho() {
+        var c = texto(conta[i]);
+        se c >= "0" e c <= "9" {
+            var n = 0;
+            enquanto conta[i] >= `0` e conta[i] <= `9` {
+                n = n * 10 + conta[i].codigo() - 48;
+                i += 1;
+            }
+            numeros.empilhar(n);
+            continua;
+        }
+        se c != "(" {
+            // antes de guardar o sinal, resolve os que valem igual ou mais
+            enquanto sinais.ultimo() != "(" e (c == ")" ou c == "+" ou c == "-" ou sinais.ultimo() == "*" ou sinais.ultimo() == "/") {
+                var s = sinais.removerUltimo();
+                var y = numeros.removerUltimo();
+                var x = numeros.removerUltimo();
+                se s == "+" { numeros.empilhar(x + y); }
+                se s == "-" { numeros.empilhar(x - y); }
+                se s == "*" { numeros.empilhar(x * y); }
+                se s == "/" { numeros.empilhar(x / y); }
+                escreva("  ${x} ${s} ${y} = ${numeros.ultimo()}");
+            }
+        }
+        se c == ")" { sinais.removerUltimo(); } senao { sinais.empilhar(c); }
+        i += 1;
+    }
+    escreva("resultado:", numeros[0]);
+}
+principal();

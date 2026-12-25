@@ -219,6 +219,9 @@ const PROXIMO: &[&str] = &[
     "proximo", "proxima", "prox", "next", "seguinte", "sucessor", "depois", "elo",
 ];
 const ANTERIOR: &[&str] = &["anterior", "ant", "prev", "previous", "antecessor", "antes"];
+/// Nomes que só querem dizer "o de trás" ao lado de outra ligação: sozinho,
+/// `volta` pode ser o `proximo` de uma roda.
+const PARA_TRAS: &[&str] = &["volta", "atras", "tras", "detras", "recua"];
 const ESQUERDA: &[&str] = &[
     "esquerda",
     "esquerdo",
@@ -404,6 +407,21 @@ pub fn papeis<'a>(
             simples.push((nome.to_string(), v));
         }
     }
+    // duas ligações, e o nome de uma diz que ela volta: a outra é a que segue
+    let de_tras = p
+        .outras
+        .iter()
+        .position(|n| PARA_TRAS.contains(&normal(n).as_str()));
+    if let (Some(k), None, None, None) = (de_tras, &p.anterior, &p.esquerda, &p.direita) {
+        match (p.proximo.is_some(), p.outras.len()) {
+            (true, 1) => p.anterior = p.outras.pop(),
+            (false, 2) => {
+                p.anterior = Some(p.outras.remove(k));
+                p.proximo = p.outras.pop();
+            }
+            _ => {}
+        }
+    }
     // o que a marca da classe diz vence
     if let Some(f) = forma.filter(|f| f.forma.nome == "nó" && !f.inferida) {
         let nomeado = |o: &str| {
@@ -487,6 +505,8 @@ pub enum FormaDosNos {
 pub struct Liga {
     pub de: u64,
     pub para: u64,
+    /// Quem ela aponta foi criado depois de quem a tem.
+    pub para_mais_novo: bool,
     pub campo: String,
 }
 
@@ -668,12 +688,16 @@ fn inversos(a: &str, b: &str, ligas: &[Liga]) -> bool {
 
 /// Dos dois campos de uma lista dupla, qual anda para a frente: o que leva do
 /// nó mais antigo ao mais novo na maior parte das ligações.
-fn para_frente<'a>(a: &'a String, b: &'a String, ligas: &[Liga]) -> (&'a String, &'a String) {
+pub(super) fn para_frente<'a>(
+    a: &'a String,
+    b: &'a String,
+    ligas: &[Liga],
+) -> (&'a String, &'a String) {
     let sobe = |c: &str| {
         ligas
             .iter()
             .filter(|l| l.campo == c)
-            .map(|l| if l.para > l.de { 1i64 } else { -1 })
+            .map(|l| if l.para_mais_novo { 1i64 } else { -1 })
             .sum::<i64>()
     };
     if sobe(b) > sobe(a) {
@@ -711,6 +735,7 @@ mod testes {
         Liga {
             de,
             para,
+            para_mais_novo: para > de,
             campo: campo.into(),
         }
     }

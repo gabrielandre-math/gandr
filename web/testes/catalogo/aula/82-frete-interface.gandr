@@ -1,0 +1,39 @@
+interface Frete {
+    preco(kg: real): real;
+    nome(): texto;
+}
+
+classe Moto implementa Frete {
+    preco(kg: real): real { retorna se kg <= 5 { 12.0 } senao { 9999.0 }; }
+    nome(): texto { retorna "moto"; }
+}
+
+classe Correio implementa Frete {
+    privado faixas: (real, real)[] = [(1.0, 15.0), (10.0, 28.0), (30.0, 61.0)];
+    preco(kg: real): real {
+        para cada (ate1, valor) em isto.faixas {
+            se kg <= ate1 { retorna valor; }
+        }
+        retorna 9999.0;
+    }
+    nome(): texto { retorna "correio"; }
+}
+
+classe Carreta implementa Frete {
+    preco(kg: real): real { retorna 40 + 0.8 * kg; }
+    nome(): texto { retorna "carreta"; }
+}
+
+funcao maisBarato(opcoes: Frete[], kg: real): Frete {
+    var vence = opcoes[0];
+    para cada o em opcoes {
+        se o.preco(kg) < vence.preco(kg) { vence = o; }
+    }
+    retorna vence;
+}
+
+var opcoes: Frete[] = [novo Carreta(), novo Correio(), novo Moto()];
+para cada kg em [2.5, 9.0, 25.0, 30.0] {
+    var f = maisBarato(opcoes, kg);
+    escreva(kg, "kg vai de", f.nome(), "por", formatar(f.preco(kg), casas: 2));
+}

@@ -249,6 +249,21 @@ impl Usos {
             .letra
     }
 
+    /// Em que item está o `para cada` que começou logo depois da vez `desde`, e
+    /// quantos itens ele percorre.
+    pub fn lugar_da_volta(&self, desde: u32) -> Option<(usize, usize)> {
+        let m = self.percorridos.borrow();
+        let p = m.values().filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        let it = p.quem.upgrade()?;
+        let it = it.borrow();
+        let (i, n) = match &*it {
+            Iterador::Vetor(v, i) => (*i, v.borrow().len()),
+            Iterador::Lista(xs, i) => (*i, xs.len()),
+            _ => return None,
+        };
+        (i > 0 && i <= n).then(|| (i - 1, n))
+    }
+
     /// O que percorre o `para cada` que começou logo depois da vez `desde`, com
     /// a posição do item de agora: é como se vê uma lista escrita no próprio
     /// laço, que nenhuma variável segura. Vêm no máximo `limite` itens.

@@ -1,0 +1,18 @@
+// quem[i] passa o plantao para depois[i]
+var quem = ["Lara", "Meire", "Nilo", "Oto", "Paula"];
+var depois = [1, 2, 3, 4, 0];
+var antes = [4, 0, 1, 2, 3];
+
+funcao folga(i: inteiro) {
+    depois[antes[i]] = depois[i];
+    antes[depois[i]] = antes[i];
+}
+
+funcao escala(de0: inteiro, dias: inteiro): texto[] {
+    retorna se dias == 0 { [] } senao { [quem[de0]].concatenar(escala(depois[de0], dias - 1)) };
+}
+
+escreva(escala(2, 7));
+folga(3);
+folga(0);
+escreva(escala(2, 7));

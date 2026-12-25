@@ -1,0 +1,26 @@
+var disciplinas = ["Calc 1", "Prog 1", "Prog 2", "Estruturas", "Discreta", "Grafos"];
+var requisito = [(1, 2), (2, 3), (4, 5), (3, 5), (1, 4)];     // (antes, depois)
+var faltam = vetor(tamanho(disciplinas), 0);
+para cada (_, depois) em requisito { faltam[depois] += 1; }
+
+var feitas = 0;
+var periodo = 1;
+enquanto feitas < tamanho(disciplinas) {
+    var agora: inteiro[] = [];
+    para d em 0..tamanho(disciplinas) {
+        se faltam[d] == 0 { agora.adicionar(d); }
+    }
+    se agora.vazio() {
+        escreva("grade impossivel");
+        sustar;
+    }
+    para cada d em agora {
+        faltam[d] = -1;
+        feitas += 1;
+        para cada (antes, depois) em requisito {
+            se antes == d { faltam[depois] -= 1; }
+        }
+    }
+    escreva("periodo", periodo, [disciplinas[d] para cada d em agora]);
+    periodo += 1;
+}

@@ -2,6 +2,7 @@
 // pilha, as globais, o montão, o que a linha leu e escreveu e as contas dela.
 // Nada aqui sabe o nome do algoritmo.
 import type { Pronta } from './prontas';
+import type { Regua } from './regua';
 
 export interface Valor {
   tipo?: string;
@@ -85,6 +86,8 @@ export interface Conta {
   calculos?: OperandoLido[];
   /** Quantas comparações a linha fez. */
   comparacoes?: number;
+  /** Quantas delas usaram um valor guardado em cada tipo de estrutura. */
+  dosDados?: Record<string, number>;
   /** O valor inteiro do lado direito ou do `retorna`. */
   deu?: string;
   /** Num `escolha`, o que foi olhado e o caso em que entrou (vazio: nenhum). */
@@ -118,6 +121,8 @@ export interface Cena {
   largura: number;
   altura: number;
   pecas: Peca[];
+  /** Num grafo que não muda de lugar, o quanto os arcos dele chegam a subir acima dos vértices e a descer abaixo deles. */
+  arcos?: [number, number];
 }
 /** Uma variável que diz uma posição: 0 é a posição (ou a linha), 1 é a coluna. */
 export interface Apontado {
@@ -130,6 +135,8 @@ export interface Apontado {
   guarda?: boolean;
   /** Não indexa nada: só limita quem indexa. */
   limite?: boolean;
+  /** É de quem chamou, ou de fora, e a função de agora não usa: continua à vista, mas não conta como casa em uso. */
+  longe?: boolean;
 }
 /** A lista escrita num `para cada` aberto, e em que item ele está. */
 export interface ListaEscrita {
@@ -164,6 +171,10 @@ export interface Desenho {
   forma: string;
   nomes: string[];
   titulo?: string;
+  /** O item em que está o `para cada` que percorre o dicionário ou o conjunto. */
+  daVez?: number;
+  /** O mesmo num vetor, que já marca as casas lidas: diz só que parte dele fica à vista. */
+  naVolta?: number;
   /** De uma chamada que espera: não é o que a função de agora vê. */
   espera?: boolean;
   /** Vetor, matriz, tupla, conjunto e dicionário. */
@@ -175,6 +186,8 @@ export interface Desenho {
   trechoColunas?: [number, number];
   /** O programa dá a volta nele: depois da última casa vem a primeira. */
   circular?: boolean;
+  /** As casas vazias de uma fila que dá a volta no vetor. */
+  vagas?: number[];
   /** As outras estruturas. */
   cena?: Cena;
   /** O grafo que uma matriz ou uma lista de arestas guarda. */
@@ -192,6 +205,10 @@ export interface Desenho {
   doPrograma?: boolean;
   /** O desenho como o núcleo mandou, para a frase do passo. */
   inteiro?: Desenho;
+  /** O nome dele visto de fora do método: `altos.v` no lugar de `isto.v`. */
+  deFora?: string;
+  /** Numa tabela, as casas em que uma lista de casas do programa está agora. */
+  porCima?: number[][];
   /** O nome no alto do bloco, quando não é o da variável. */
   rotulo?: string;
   /** Uma lista que dá a volta, em roda: a da tela deitada e a da tela em pé. */
@@ -202,6 +219,13 @@ export interface Desenho {
   dobra?: number;
   /** O vetor de textos é um quadro de letras: `[linha, de, até]` do que a linha leu e do que já foi visitado. */
   letreiro?: { lidas: number[][]; passadas: number[][] };
+  /** Um dicionário em que cada chave guarda um vetor: as linhas dele como uma tabela, com o que a linha do código fez em cada uma. */
+  abre?: { grade: number[]; marcas: NonNullable<Desenho['marcas']>; apontados: Apontado[] };
+  /** O que o passo fez dentro dos valores de um dicionário, pelo número de cada um. */
+  dentro?: [number, NonNullable<Desenho['marcas']>][];
+  /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
+  chavesDasLinhas?: string[];
+  chavesDasColunas?: string[];
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }
@@ -228,6 +252,8 @@ export interface Passo {
   desenhos: Desenho[];
   /** Os objetos do montão que algum desenho já mostra. */
   cobertas?: number[];
+  /** Os campos simples de `isto` que a função usa e o desenho dele não mostra: cada um ganha uma caixa. */
+  semLugar?: string[];
   /** Desses, os que são peça de dentro de uma estrutura da biblioteca. */
   internos?: Set<number>;
   /** As contas das linhas que terminaram neste passo, da mais de dentro para a mais de fora. */
@@ -244,12 +270,20 @@ export interface Passo {
   letras?: TextoLido[];
   listas?: ListaEscrita[];
   reta?: Intervalo;
+  /** Um número entre os de uma lista, ou andando até eles. */
+  regua?: Regua;
   /** Num momento entre dois passos, o passo de quem está falando: é dele que a cena copia o que fica à vista. */
   molde?: Passo;
+  /** Os nós que já saíram da estrutura: ninguém mais chega neles, e eles ainda apontam para quem ficou. */
+  sairam?: Set<string>;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
+  /** As variáveis do bloco que a linha de antes fechou: a cena ainda mostra, mas a linha de agora já não vê. */
+  saindo?: string[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
+  /** Em que linha (ou coluna) de cada tabela a primeira letra de um texto fica, quando o código diz: `len[i][j]` com `a[i]` é 0. */
+  casam?: Record<string, number>;
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
   usos?: Record<string, string[]>;
 }
@@ -296,13 +330,25 @@ export function passosComFim(r: Rastro): Passo[] {
 const comFim = new WeakMap<Rastro, Passo[]>();
 /** Como [`passosComFim`], com as chamadas dos construtores. */
 export function passosCrus(r: Rastro): Passo[] {
+  let ps = crus.get(r);
+  if (!ps) crus.set(r, (ps = comODoFim(r)));
+  return ps;
+}
+/** Guardados: o passo do fim é montado uma vez só, e o que a cena anota nele vale para quem o pede depois. */
+const crus = new WeakMap<Rastro, Passo[]>();
+function comODoFim(r: Rastro): Passo[] {
   const u = r.passos[r.passos.length - 1];
   if (!u || !r.acaba || r.erro) return r.passos;
+  // o passo do fim é um só: o que a cena anota nele vale para quem o lê depois
+  const pronto = fins.get(r);
+  if (pronto) return [...r.passos, pronto];
   // cada passo mostra a memória antes da linha dele: o que a última linha mudou só aparece em `depois`
   const memoria = r.depois ? { ...r.depois, desenhos: comIndices(r.depois, u), quadros: u.quadros.slice(0, 1).map((q) => ({ ...q, variaveis: [] })) } : { quadros: u.quadros.slice(0, 1), desenhos: u.desenhos.filter((d) => !d.espera) };
   const fim: Passo = { ...u, cena: undefined, pronta: undefined, valores: undefined, ...memoria, passo: u.passo + 1, saida: r.saida, contas: r.fim, objetos: { lidas: [], escritas: [], passadas: [] } };
+  fins.set(r, fim);
   return [...r.passos, fim];
 }
+const fins = new WeakMap<Rastro, Passo>();
 
 /** As linhas do arquivo em que o passo está. */
 export function linhasDe(r: Pick<Rastro, 'codigo' | 'arquivos'>): (arquivo?: string) => string[] {
@@ -328,6 +374,8 @@ export function variaveisDe(p: Passo): Variavel[] {
 }
 /** O que a chamada recebeu, sem o que a função já lembrava. */
 export const recebidas = (q: Quadro): Variavel[] => q.variaveis.slice(0, (q.proprias ?? q.variaveis.length) - (q.lembra ?? 0));
+/** As que a linha de agora vê: sem as que saíram com a de antes. */
+export const variaveisVivas = (p: Passo) => (p.saindo ? variaveisDe(p).filter((v) => !p.saindo!.includes(v.nome)) : variaveisDe(p));
 export const variavel = (p: Passo, nome: string) => variaveisDe(p).find((v) => v.nome === nome)?.valor;
 
 /** O passo está no corpo de uma função anônima de uma expressão só, `(x) => x + 1`: cada passo ali é uma chamada nova. */
@@ -427,3 +475,6 @@ export function pedaco(linha: string, coluna: number): [number, number] {
   });
   return [de, ate];
 }
+
+/** Uma função aberta duas vezes ao mesmo tempo: ela chama a si mesma, direto ou por outra que a chama de volta. */
+export const recursaoEm = (p: Passo) => new Set(p.quadros.slice(1).map((q) => q.funcao)).size < p.quadros.length - 1;

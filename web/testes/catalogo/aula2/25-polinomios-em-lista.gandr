@@ -1,0 +1,76 @@
+/// Polinomio guardado como lista ligada de termos, do maior expoente ao menor.
+classe Termo {
+    coeficiente: inteiro;
+    expoente: inteiro;
+    seguinte: Termo? = nulo;
+
+    construtor(coeficiente: inteiro, expoente: inteiro) {
+        isto.coeficiente = coeficiente;
+        isto.expoente = expoente;
+    }
+}
+
+classe Polinomio {
+    privado inicio: Termo = novo Termo(0, 999);   // no de apoio, nunca aparece
+
+    /// Soma um termo no lugar certo; termo que zera sai da lista.
+    acumular(coeficiente: inteiro, expoente: inteiro): Polinomio {
+        var antes = isto.inicio;
+        enquanto antes.seguinte != nulo e antes.seguinte!.expoente > expoente {
+            antes = antes.seguinte!;
+        }
+        se antes.seguinte != nulo e antes.seguinte!.expoente == expoente {
+            const termo = antes.seguinte!;
+            termo.coeficiente += coeficiente;
+            se termo.coeficiente == 0 { antes.seguinte = termo.seguinte; }
+        } senao {
+            const novoTermo = novo Termo(coeficiente, expoente);
+            novoTermo.seguinte = antes.seguinte;
+            antes.seguinte = novoTermo;
+        }
+        retorna isto;
+    }
+
+    vezes(outro: Polinomio): Polinomio {
+        const produto = novo Polinomio();
+        var a = isto.inicio.seguinte;
+        enquanto a != nulo {
+            var b = outro.inicio.seguinte;
+            enquanto b != nulo {
+                produto.acumular(a.coeficiente * b.coeficiente, a.expoente + b.expoente);
+                b = b.seguinte;
+            }
+            a = a.seguinte;
+        }
+        retorna produto;
+    }
+
+    valorEm(x: inteiro): inteiro {
+        var total = 0;
+        var t = isto.inicio.seguinte;
+        enquanto t != nulo {
+            total += t.coeficiente * x ** t.expoente;
+            t = t.seguinte;
+        }
+        retorna total;
+    }
+
+    paraTexto(): texto {
+        var partes: texto[] = [];
+        var t = isto.inicio.seguinte;
+        enquanto t != nulo {
+            partes.adicionar("${t.coeficiente}x^${t.expoente}");
+            t = t.seguinte;
+        }
+        retorna partes.juntar(" + ");
+    }
+}
+
+const p = novo Polinomio().acumular(2, 1).acumular(3, 2).acumular(-1, 0);
+const q = novo Polinomio().acumular(1, 1).acumular(-2, 0);
+escreva("p =", p);
+escreva("q =", q);
+const r = p.vezes(q);
+escreva("p * q =", r);
+assercao r.valorEm(3) == p.valorEm(3) * q.valorEm(3), "conferencia em x = 3";
+escreva("conferido em x = 3:", r.valorEm(3));

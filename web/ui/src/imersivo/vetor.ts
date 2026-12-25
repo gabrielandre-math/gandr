@@ -9,6 +9,17 @@ import { cabeNoVetor, CASA, casasAVista, CURTO, divisoes, type EmLetras, emQueCa
 const voltaDaFila = (x0: number, x1: number, yDe: number, yAte: number, topo: number) =>
   novo({ forma: 'aresta', pontos: [[x1, yDe], [x1 + 16, yDe], [x1 + 16, topo], [x0 - 18, topo], [x0 - 18, yAte], [x0 - 3, yAte]], x: x1, y: yDe, w: 2.6, seta: 1, apagado: 0.5, camada: -1 });
 
+/**
+ * Um vetor curto quebrado em duas linhas parece uma matriz: ele fica numa linha
+ * só enquanto a letra continuar de um tamanho que se lê.
+ */
+const cabeNumaLinha = (n: number, w: number, estreita: boolean) => (n <= 8 && w <= (estreita ? 1180 : 3000)) || (n <= CURTO[estreita ? 'telefone' : 'pc'] && w <= (estreita ? 860 : 1700));
+/** Um nome comprido na primeira ou na última casa, `j % tamanho(chave)`, chega para dentro do vetor em vez de invadir o vizinho. */
+const noBloco = (x: number, nome: string, meio: number, W: number) => {
+  const sobra = W / 2 - larguraDe(nome.length, 26) / 2;
+  return nome.length < 8 ? x : sobra <= 0 ? meio : Math.min(meio + sobra, Math.max(meio - sobra, x));
+};
+const sozinho = <T,>(xs: T[], fileira: number[], a: T) => xs.every((o, i) => o === a || fileira[i] !== fileira[xs.indexOf(a)]);
 /** A altura de uma casa quando falta lugar. */
 const BAIXA = 50;
 
@@ -58,11 +69,12 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const topoDoTitulo = doLado ? (fina ? 14 : 0) : fina ? 36 : 44;
     const H = topoDoTitulo + linhas * passoY + (linhas - 1) * (doLado ? 12 : junto ? 40 : 0) + (cortada ? 34 : 0);
     return {
+      id: `${linhas}${doLado ? 'l' : ''}${fina ? 'f' : ''}`,
       w: W,
       h: H,
       letra: tam / 30,
       // nomes compridos: quebrar em duas linhas custa menos do que encolher a letra
-      perde: (fina ? 0.03 : 0) + (linhas < 2 ? 0 : pequeno ? (w > 110 ? 0.16 : 0.5) + 0.08 * linhas : 0.04 * linhas),
+      perde: (fina ? 0.03 : 0) + (linhas < 2 ? 0 : naLinha < 2 ? 0.2 : pequeno ? (w > 110 ? 0.16 : 0.5) + 0.08 * linhas : 0.04 * linhas),
       nomes: escritos,
       por(m, x, y) {
         const esq = x - W / 2 + margem + fa;
@@ -74,10 +86,11 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
           const xs = vs[i];
           if (doLado) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: esq - fa - 34, y: emY(de, i), anc: 'd', texto: textoDoTitulo(d), tam: 25, peso: 600, apagado: 0.2 }));
           else titulo(m, d, esq, emY(de, i) - alto / 2 - (junto || fina ? 22 : 32), 'e', W - fa - fd);
-          const usadas = new Set((d.marcas?.passadas || []).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b, ate) - Math.max(a, de) + 1) }, (_, j) => Math.max(a, de) + j)));
+          const usadas = new Set((d.daVez !== undefined ? [[0, d.daVez]] : d.marcas?.passadas || []).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b, ate) - Math.max(a, de) + 1) }, (_, j) => Math.max(a, de) + j)));
           for (let k = de; k < Math.min(ate, xs.length); k++) {
             const fora = foraDoTrecho(d.trecho, k, indices);
-            m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: emX(k), y: emY(k, i), w, h: alto, esp: fina ? 18 : 28, texto: cortar(escritas[i](xs[k]), cabe), tam, apagado: fora ? FORA : xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) && !fora ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
+            const vaga = !!d.vagas?.includes(k);
+            m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: emX(k), y: emY(k, i), w, h: alto, esp: vaga ? 0 : fina ? 18 : 28, oco: vaga ? 1 : 0, texto: cortar(escritas[i](xs[k]), cabe), tam, apagado: vaga ? 0.45 : fora ? FORA : xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) && !fora && !vaga && k !== d.daVez ? 1 : 0, uso: k === d.daVez ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
           }
           if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: emX(de), y: emY(de, i), w, h: alto, oco: 1, apagado: 0.4, texto: '', tam: 20 }));
         });
@@ -87,7 +100,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
           const aqui = indices.filter((a) => a.valor === k);
           // a posição é uma só, mas quem procura a de cada vetor acha o lugar dela
           ds.forEach((d, i) => m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: cx, y: cy + doNumero, texto: num(k), tam: aqui.length ? (fina ? 22 : 25) : fina ? 18 : 20, apagado: aqui.length ? 0 : 0.6, alfa: i ? 0 : 1 })));
-          aqui.forEach((a) => m.set(`indice:${ds[0].id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: cy + doNome + f[indices.indexOf(a)] * (fina ? 29 : 32), texto: a.nome, tam: fina ? 25 : 26, peso: 700, camada: 3 })));
+          aqui.forEach((a) => m.set(`indice:${ds[0].id}:${a.nome}`, novo({ forma: 'texto', x: sozinho(indices, f, a) ? noBloco(cx, a.nome, x, W) : cx, y: cy + doNome + f[indices.indexOf(a)] * (fina ? 29 : 32), texto: a.nome, tam: fina ? 25 : 26, peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 })));
         };
         if (comPosicao) {
           for (let k = de; k < ate; k++) numero(k, emX(k), emY(k, ds.length - 1) + alto / 2);
@@ -114,6 +127,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const [passo, margem] = [alto + (figura ? 2 : VAO), 44 + larguraDe(t.maisNome.get(d.id) ?? 0, 26) + 16];
     const [W, H] = [Math.max(w, larguraDe(letrasDoTitulo, 25)) + margem, 44 + (antes ? 44 : 0) + cabem * passo + (depois ? 44 : 0) + (cortada ? 34 : 0)];
     return {
+      id: 'p',
       w: W,
       h: H,
       letra: tam / 30,
@@ -133,7 +147,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
           m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: cx - w / 2 - 22, y: cy, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
           let ox = cx - w / 2 - 40;
           for (const a of aqui) {
-            m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto: a.nome, tam: 26, peso: 700, camada: 3 }));
+            m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto: a.nome, tam: 26, peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 }));
             ox -= larguraDe(a.nome.length + 1, 26);
           }
         }
@@ -147,11 +161,14 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
   const daTabela = junto ? undefined : t.dobra.get(ds[0].id);
   if (daTabela && maximo <= cabem && cabem % daTabela === 0) return [forma(daTabela, cabem / daTabela, false), forma(daTabela, cabem / daTabela, false, true)].map((b, i) => ({ ...b, perde: i * 0.03 }));
   if (emPe && !junto) return [deCima(), ...divisoes(cabem).map((n) => forma(n, Math.ceil(cabem / n), false))];
-  return divisoes(cabem).flatMap((n) => {
+  const umaSo = cabeNumaLinha(maximo, (30 / baixa.tam) * maximo * (baixa.w + VAO) + (junto ? larguraDe(letrasDoTitulo, 25) + 34 : 0), estreita);
+  // no telefone, casas largas numa linha só ficam miúdas: uma embaixo da outra, como numa lista, a letra cresce
+  const lista = estreita && !junto && larga > 110 && maximo > 2 && maximo <= 10 ? [{ ...deCima(), perde: 0.12 }] : [];
+  return (umaSo ? [cabem] : divisoes(cabem)).flatMap((n) => {
     const linhas = Math.ceil(cabem / n);
     const normais = junto ? [forma(n, linhas, true), forma(n, linhas, false)] : [forma(n, linhas, false)];
     return [...normais, forma(n, linhas, true, true), forma(n, linhas, false, true)];
-  });
+  }).concat(lista);
 }
 
 /** Um texto que o programa lê letra por letra: uma casa para cada letra. */
@@ -160,11 +177,14 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
   const w = LETRA;
   const passoY = 72 + 44 + nomes * 32;
   const cortado = x.letras.length < x.total;
-  const [antes, depois] = [t.antes, t.depois].map((q) => (q.has(x.nome) ? 52 : x.circular && !cortado ? 24 : 0));
-  return divisoes(maximo, 4).map((naLinha) => {
+  // os bits vão na ordem em que se escreve o número, com a casa 0 à direita, iguais aos da conta
+  const deBits = x.bits !== undefined;
+  const [antes, depois] = (deBits ? [t.depois, t.antes] : [t.antes, t.depois]).map((q) => (q.has(x.nome) ? 52 : x.circular && !cortado ? 24 : 0));
+  return (cabeNumaLinha(maximo, maximo * (w + VAO), estreita) ? [maximo] : divisoes(maximo, 4)).map((naLinha) => {
     const linhas = Math.ceil(maximo / naLinha);
     const [W, H] = [naLinha * (w + VAO) - VAO, 44 + linhas * passoY + (cortado ? 30 : 0)];
     return {
+      id: `${linhas}`,
       w: Math.max(W, 180) + antes + depois,
       h: H,
       perde: linhas < 2 ? 0 : maximo <= CURTO[estreita ? 'telefone' : 'pc'] ? 0.34 + 0.08 * linhas : 0.04 * linhas,
@@ -176,11 +196,12 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
         const numero = (k: number, px: number, py: number) => {
           const aqui = x.indices.filter((i) => i.valor === k);
           m.set(`num:${x.nome}:${k}`, novo({ forma: 'texto', x: px, y: py + 58, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
-          aqui.forEach((a) => m.set(`indice:${x.nome}:${a.nome}`, novo({ forma: 'texto', x: px, y: py + 88 + f[x.indices.indexOf(a)] * 32, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
+          aqui.forEach((a) => m.set(`indice:${x.nome}:${a.nome}`, novo({ forma: 'texto', x: sozinho(x.indices, f, a) ? noBloco(px, a.nome, cx, Math.max(W, 180) + antes + depois) : px, y: py + 88 + f[x.indices.indexOf(a)] * 32, texto: a.nome, tam: 26, peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 })));
         };
         x.letras.forEach((l, i) => {
           const k = x.de + i;
-          const [px, py] = [x0 + (i % naLinha) * (w + VAO) + w / 2, y0 + Math.floor(i / naLinha) * passoY + 36];
+          const lugar = deBits ? x.letras.length - 1 - i : i;
+          const [px, py] = [x0 + (lugar % naLinha) * (w + VAO) + w / 2, y0 + Math.floor(lugar / naLinha) * passoY + 36];
           const fora = foraDoTrecho(x.trecho, k, x.indices);
           m.set(`letra:${x.nome}:${k}`, novo({ x: px, y: py, w, h: 72, esp: 24, texto: l === ' ' ? '␣' : l, tam: 34, apagado: fora ? FORA : l === ' ' || (x.bits !== undefined && l === '0') ? 0.5 : 0, usado: !fora && x.passadas.some(([a, b]) => k >= a && k <= b) ? 1 : 0, entra: [0, -60] }));
           numero(k, px, py);
@@ -188,7 +209,7 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
         if (x.circular && !cortado && x.total > 1) m.set(`volta:${x.nome}`, voltaDaFila(x0, x0 + Math.min(naLinha, x.total) * (w + VAO) - VAO, y0 + Math.floor((x.total - 1) / naLinha) * passoY + 36, y0 + 36, y0 - 13));
         for (const k of [-1, x.total])
           if (x.indices.some((i) => i.valor === k)) {
-            const [c, l] = emQueCasa(k < 0 ? k : k - x.de, naLinha, x.letras.length);
+            const [c, l] = emQueCasa(deBits ? (k < 0 ? x.letras.length : -1) : k < 0 ? k : k - x.de, naLinha, x.letras.length);
             numero(k, c < 0 ? x0 - antes / 2 : c >= naLinha ? x0 + W + depois / 2 : x0 + c * (w + VAO) + w / 2, y0 + l * passoY + 36);
           }
         if (cortado) nota(m, `faixa:${x.nome}`, `letras ${num(x.de)} a ${num(x.de + x.letras.length - 1)} de ${num(x.total)}`, x0 + W / 2, cy + H / 2 - 12);
