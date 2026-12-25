@@ -126,6 +126,8 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     const quadro = lados[0] && lados[1] && lados[0][2] === lados[1][2] ? { canto: lados[0][2], w: lados[0][4], h: lados[1][4] } : null;
     candidatos.push({
       id: -10 - candidatos.length, titulo: `${classe} no plano`, paraBaixo: deLinha,
+      // a distância entre dois pontos já é uma figura
+      minimo: distancia.has(`${cx}/${cy}`) ? 2 : POUCOS,
       pontos: (p) => {
         const nomes = new Map<number, string[]>();
         const q = p.quadros[p.quadros.length - 1];
