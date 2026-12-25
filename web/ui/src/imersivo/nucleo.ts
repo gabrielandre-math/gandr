@@ -5,6 +5,7 @@ import { arvoresEmPe, deLado, emDuasColunas, grafoEmPe } from './emPe';
 import { noGrafo, type NoGrafo } from './grafo';
 import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
 import { emTexto } from './nome';
+import { nomesDeFora } from './nomes';
 import { emEscala, type Bloco } from './planta';
 import { cenasDe, CRESCE, larguraDe, naTela, type Tamanhos, titulo } from './medidas';
 
@@ -182,27 +183,29 @@ function comBaldeNaMao(c: CenaDoNucleo, d: Desenho, p: Passo): CenaDoNucleo {
 
 export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
   const inteira = comNomesInteiros(comBaldeNaMao(naTela(d, estreita), d, p), p);
+  const deFora = nomesDeFora(d, p);
+  const apagadas = deFora.length ? new Set([...(p.sairam ?? []), ...deFora]) : p.sairam;
   const c = cenasDe(t, p);
   const maior = c.cena.get(d.id) ?? [0, 0];
   const cheia: [number, number] = [Math.max(maior[0], inteira.largura), Math.max(maior[1], inteira.altura)];
-  const formas = [blocoDaCena(d, inteira, cheia, t, g, paresInteiros(d, p), daChamada.get(p), p.sairam)];
+  const formas = [blocoDaCena(d, inteira, cheia, t, g, paresInteiros(d, p), daChamada.get(p), apagadas)];
   // uma árvore que também mostra o vetor em que ela mora: quando falta lugar, fica só a árvore
   const so = soArvore(d.cena!);
   const lugarSo = c.soArvore.get(d.id);
   // vazio, o heap não tem árvore, mas guarda o mesmo lugar
-  if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, g, paresInteiros(d, p), daChamada.get(p), p.sairam), perde: 0.12 });
+  if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, g, paresInteiros(d, p), daChamada.get(p), apagadas), perde: 0.12 });
   // uma árvore larga demais para a tela em pé: os filhos embaixo do pai, recuados
   const recuada = c.recuada.get(d.id);
   // com um filho sozinho o lado dele se perde: só quando de outro jeito a letra não se leria
   const seguro = !!recuada && recuada.contra < recuada.vezes * 0.4;
   const lista = recuada && (seguro ? cheia[0] > 420 : cheia[0] > 620) ? deLado(d) : null;
-  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p), p.sairam), perde: seguro ? 0.2 : 0.6 });
-  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, g, null, daChamada.get(p), p.sairam), perde: 0.05 * (i + 1) }));
+  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p), apagadas), perde: seguro ? 0.2 : 0.6 });
+  c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, g, null, daChamada.get(p), apagadas), perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   const menores = (b: Bloco) => (b.w > (estreita ? 560 : 1200) || b.h > (estreita ? 800 : 560) ? [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), k })) : []);
   const lugarVirado = c.virados.get(d.id);
   const virado = lugarVirado ? (estreita ? (d.forma === 'árvore' ? (arvoresEmPe(d) ?? inteira) : grafoEmPe(d)) : (emDuasColunas(d) ?? inteira)) : null;
-  const outro = virado ? blocoDaCena(d, virado, lugarVirado!, t, g, null, daChamada.get(p), p.sairam) : null;
+  const outro = virado ? blocoDaCena(d, virado, lugarVirado!, t, g, null, daChamada.get(p), apagadas) : null;
   return [...formas, ...(outro ? [outro] : []), ...menores(formas[0]), ...(outro ? menores(outro) : [])];
 }
 
@@ -301,7 +304,7 @@ export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh
           const [tx, ty] = em(p.x || 0, p.y || 0);
           // o que o programa anota num nó (`nivel 2`) é para ler
           const nota = /\.r\d*$/.test(p.chave ?? '');
-          m.set(chave, novo({ forma: 'texto', x: tx + (nota ? (p.ancora === 'end' ? -7 : p.ancora === 'start' ? 7 : 0) : 0), y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((nota ? 24 : p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : nota ? 0.15 : 0.45, tapa: nota ? 1 : 0, anc: ANCORA[p.ancora || ''] ?? 'e', camada: p.ativo ? 5 : 0, ...longe(p.chave) }));
+          m.set(chave, novo({ forma: 'texto', x: tx + (nota ? (p.ancora === 'end' ? -7 : p.ancora === 'start' ? 7 : 0) : 0), y: ty - (p.pequeno ? 7 : 9), texto: p.texto || '', tam: ((nota ? 24 : p.pequeno ? 20 : 26) * K) / CRESCE, peso: p.ativo ? 700 : 500, apagado: p.ativo ? 0 : nota ? 0.15 : 0.45, tapa: nota ? 1 : 0, anc: ANCORA[p.ancora || ''] ?? 'e', camada: p.ativo ? 5 : 0, ...longe(p.chave), ...(p.ativo && saiu?.has(p.chave ?? '') ? { apagado: 0.6 } : {}) }));
         } else {
           const [bw, bh] = [(p.largura || 0) * K, (p.altura || 0) * K];
           const [bx, by] = em(p.x || 0, p.y || 0);

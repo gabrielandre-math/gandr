@@ -2,6 +2,7 @@
 // os nomes à esquerda. O núcleo desenha a lista deitada; aqui as mesmas peças,
 // com as mesmas chaves, mudam de lugar.
 import { comPesosLivres } from './desvio';
+import { nomesDosNos } from './nomes';
 import type { Cena, Desenho, Peca } from './rastro';
 
 const VAO = 24;
@@ -27,7 +28,8 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
   const daFila = nos.filter((q) => q.y! < alto + 4).sort((a, b) => a.x! - b.x!);
   const soltos = nos.filter((q) => q.y! >= alto + 4).sort((a, b) => a.y! - b.y! || a.x! - b.x!);
   const nomes = new Map<string, string[]>();
-  for (const [nome, chave] of apontam) nomes.set(chave, [...(nomes.get(chave) ?? []), nome]);
+  // o texto de cada nome: o segundo `p` da cena tem a chave dele
+  for (const { no, texto } of nomesDosNos({ apontam })) nomes.set(no, [...(nomes.get(no) ?? []), texto.slice(5)]);
 
   const largura = Math.max(...nos.map((q) => q.largura!));
   const altura = nos[0].altura!;

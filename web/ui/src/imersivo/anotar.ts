@@ -13,12 +13,19 @@ const ehNota = (q: Peca) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '');
 /** As coleções que a função de agora alcança por um nome: as variáveis dela, as do programa e os campos dos objetos na mão. */
 function colecoes(p: Passo): Map<number, string> {
   const m = new Map<number, string>();
+  // de dois com o mesmo nome, vale o da chamada de agora
+  const usados = new Set<string>();
+  const por = (id: number, nome: string) => {
+    if (m.has(id) || usados.has(nome)) return;
+    usados.add(nome);
+    m.set(id, nome);
+  };
   const vs = [...(p.quadros[p.quadros.length - 1]?.variaveis ?? []), ...p.globais];
   for (const { nome, valor } of vs) {
     if (!ehRef(valor)) continue;
     const c = p.montao[String(valor.ref)];
-    if (c?.itens || c?.entradas) m.has(valor.ref) || m.set(valor.ref, nome);
-    else for (const [campo, v] of Object.entries(c?.campos ?? {})) if (ehRef(v) && !m.has(v.ref)) m.set(v.ref, campo);
+    if (c?.itens || c?.entradas) por(valor.ref, nome);
+    else for (const [campo, v] of Object.entries(c?.campos ?? {})) if (ehRef(v)) por(v.ref, campo);
   }
   return m;
 }
@@ -46,6 +53,8 @@ function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Pec
   const sim = xs.every((v) => v.tipo === 'lógico');
   // com nomes nos vértices, só o sim e não: o número de cada um o núcleo já escreve quando ele muda
   if (!sim && !(xs.every((v) => v.tipo === 'inteiro') && vertices.every((q) => /^\d+$/.test(q.texto ?? '')))) return null;
+  // `pai[v]`: o número é o de outro vértice, e isso é uma ligação
+  if (!sim && xs.every((v) => Number(v.texto) >= -1 && Number(v.texto) < xs.length)) return null;
   return { tipo: sim ? 'sim' : 'medida', de: new Map(xs.map((v, i) => [d.pintura!.chaves[i], limpo(v)])), cheio: sim && xs.every((v) => v.texto === 'verdadeiro') };
 }
 
