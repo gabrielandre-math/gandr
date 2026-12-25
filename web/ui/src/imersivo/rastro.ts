@@ -118,6 +118,8 @@ export interface Cena {
   largura: number;
   altura: number;
   pecas: Peca[];
+  /** Num grafo que não muda de lugar, o quanto os arcos dele chegam a subir acima dos vértices e a descer abaixo deles. */
+  arcos?: [number, number];
 }
 /** Uma variável que diz uma posição: 0 é a posição (ou a linha), 1 é a coluna. */
 export interface Apontado {
