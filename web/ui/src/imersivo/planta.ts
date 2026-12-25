@@ -99,6 +99,9 @@ const [VX, VY] = [64, 40];
 /** Entre dois blocos empilhados na mesma coluna. */
 const VP = 34;
 
+/** Quantas vezes mais largo do que o de cima um bloco pode ser, do lado de um bem mais alto. */
+const MAIS_LARGO = 2.4;
+
 interface Medido {
   /** A forma, na lista da peça. */
   f: number;
@@ -126,7 +129,9 @@ function fileira(formas: Medido[][], de: number, ate: number, h: number, W: numb
   let w = 0;
   for (let i = de; i <= ate; i++) {
     const u = colunas[colunas.length - 1];
-    const embaixo = u && formas[i].find((b) => u.h + VP + b.h <= h && b.w <= u.w * 1.08 && b.w >= u.w * 0.25);
+    // do lado de uma alta sobra altura: ali um mais largo também cabe embaixo do outro
+    const sobra = colunas.length > 1 && Math.max(...colunas.map((c) => c.h)) > u.h * 1.6 ? MAIS_LARGO : 1.08;
+    const embaixo = u && formas[i].find((b) => u.h + VP + b.h <= h && b.w <= u.w * sobra && b.w >= u.w * 0.25 && w + Math.max(0, b.w - u.w) <= W);
     if (embaixo) {
       w += Math.max(0, embaixo.w - u.w);
       [u.w, u.h] = [Math.max(u.w, embaixo.w), u.h + VP + embaixo.h];
