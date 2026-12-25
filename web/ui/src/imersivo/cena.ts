@@ -291,8 +291,18 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
 
   /** Os nomes em volta de uma peça vêm com ela, sem ficar por trás. */
   const comNomes = (a: Ator, quanto: number) => {
+    // chegar perto também afasta do meio da tela: a peça volta para cima do lugar dela, e quem vem junto anda o mesmo tanto
+    const k = arranjo.cenario === 'colunas' ? 0 : -quanto / (F + a.z - cam.z);
+    const [dx, dy] = [(a.x - cam.x) * k, (a.y - cam.y) * k];
+    const vir = (n: Ator, z: number) => {
+      if (n.z > z) [n.x, n.y] = [n.x + dx, n.y + dy];
+      n.z = Math.min(n.z, z);
+    };
     // os campos escritos num cartão sobem com ele
-    if (a.cartao) for (const n of at.values()) if (n.forma === 'texto' && n.camada === 1 && Math.abs(n.x - a.x) < a.w / 2 && Math.abs(n.y - a.y) < a.h / 2) [n.z, n.camada] = [Math.min(n.z, -quanto - 2), 3.1];
+    if (a.cartao) for (const n of at.values()) if (n.forma === 'texto' && n.camada === 1 && Math.abs(n.x - a.x) < a.w / 2 && Math.abs(n.y - a.y) < a.h / 2) {
+      vir(n, -quanto - 2);
+      n.camada = 3.1;
+    }
     const nomes = [...at.values()].filter((n) => n.camada >= 5 && n.camada < 6 && n.forma === 'texto');
     const vem = nomes.filter((n) => Math.abs(n.x - a.x) < a.w / 2 + 30 && Math.abs(n.y - a.y) < a.h / 2 + 60);
     // um nome em cima do outro: a pilha vem inteira
@@ -302,7 +312,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       const [e, d] = espacoDe(n);
       if (n.x - e < a.x + a.w / 2 + 14 && n.x + d > a.x - a.w / 2 - 14) vem.push(n);
     }
-    for (const n of vem) n.z = Math.min(n.z, -quanto);
+    for (const n of vem) vir(n, -quanto);
+    [a.x, a.y] = [a.x + dx, a.y + dy];
   };
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
   const trazer = (a: Ator, quanto: number) => {
@@ -372,7 +383,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
             const sobe = chega(acende);
             trazer(a, acende);
             const nome = chave.startsWith('var:') ? at.get(`nome:${chave.slice(4)}`) : null;
-            if (nome) nome.z -= 42 * sobe;
+            // no cenário geral o nome já veio com a caixa
+            if (nome && nome.z > -42 * sobe) nome.z = -42 * sobe;
             if (arranjo.cenario === 'colunas') a.x += (i ? -1 : 1) * 9 * chega(acende) * Math.sign((g!.a.get(doOperando(c.dir.de, c.dir.nome) || '')?.x ?? 0) - (g!.a.get(doOperando(c.esq.de, c.esq.nome) || '')?.x ?? 0));
           }
           if (a.forma !== 'texto') a.camada = Math.max(a.camada, 3);

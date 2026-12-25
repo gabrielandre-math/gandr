@@ -17,7 +17,7 @@ import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
 import { acharRetas, blocoDaReta } from './reta';
 import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
-import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medir, nota, tabelaInteira } from './medidas';
+import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras } from './vetor';
@@ -71,7 +71,14 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       objetos = arrumacoes();
     }
   }
-  const paralelos = new Map(acharParalelos(passos, fichas).flatMap((g) => g.map((id) => [id, g] as const)));
+  // casas bem mais largas do que as dos outros esticariam todas: esses ficam à parte
+  const casaDe = (id: number) => medidaDaCasa(t, id, estreita).w;
+  const separados = acharParalelos(passos, fichas).flatMap((g) => {
+    const fina = Math.min(...g.map(casaDe));
+    const largos = g.filter((id) => casaDe(id) > fina * 2.4 && (t.itens.get(id) ?? 0) > 5);
+    return largos.length ? [g.filter((id) => !largos.includes(id)), largos] : [g];
+  });
+  const paralelos = new Map(separados.flatMap((g) => g.map((id) => [id, g] as const)));
   const comLugar = objetos[0]?.onde;
   const grafos = andarNosGrafos(passos);
   const ultimo = passos[passos.length - 1];
