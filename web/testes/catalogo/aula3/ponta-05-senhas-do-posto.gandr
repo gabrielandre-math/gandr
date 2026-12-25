@@ -1,0 +1,41 @@
+// O posto atende primeiro a senha mais urgente: um heap mínimo dentro de um vetor.
+var senhas: inteiro[] = [];
+funcao sobe(k: inteiro) {
+    var filho = k;
+    enquanto filho > 0 {
+        var acima = (filho - 1) / 2;
+        se senhas[acima] <= senhas[filho] {
+            retorna;
+        }
+        var guarda = senhas[acima];
+        senhas[acima] = senhas[filho];
+        senhas[filho] = guarda;
+        filho = acima;
+    }
+}
+funcao desce() {
+    var acima = 0;
+    enquanto 2 * acima + 1 < tamanho(senhas) {
+        var menor = 2 * acima + 1;
+        se menor + 1 < tamanho(senhas) e senhas[menor + 1] < senhas[menor] {
+            menor += 1;
+        }
+        se senhas[acima] <= senhas[menor] {
+            retorna;
+        }
+        var guarda = senhas[acima];
+        senhas[acima] = senhas[menor];
+        senhas[menor] = guarda;
+        acima = menor;
+    }
+}
+para cada s em [42, 17, 30, 8, 25, 11] {
+    senhas.adicionar(s);
+    sobe(tamanho(senhas) - 1);
+}
+enquanto tamanho(senhas) > 3 {
+    escreva("atende", senhas[0]);
+    senhas[0] = senhas[tamanho(senhas) - 1];
+    senhas.remover(tamanho(senhas) - 1);
+    desce();
+}

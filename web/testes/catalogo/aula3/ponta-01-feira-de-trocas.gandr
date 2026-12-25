@@ -1,0 +1,29 @@
+// Duas barracas da feira juntam os preços em ordem numa lista só.
+var frutas: inteiro[] = [3, 8, 12, 20];
+var doces: inteiro[] = [5, 6, 15];
+var tudo: inteiro[] = [];
+var i = 0;
+var j = 0;
+enquanto i < tamanho(frutas) e j < tamanho(doces) {
+    se frutas[i] <= doces[j] {
+        tudo.adicionar(frutas[i]);
+        i += 1;
+    } senao {
+        tudo.adicionar(doces[j]);
+        j += 1;
+    }
+}
+enquanto i < tamanho(frutas) {
+    tudo.adicionar(frutas[i]);
+    i += 1;
+}
+enquanto j < tamanho(doces) {
+    tudo.adicionar(doces[j]);
+    j += 1;
+}
+// o mesmo i agora percorre a lista pronta
+var soma = 0;
+para i em 0..tamanho(tudo) {
+    soma += tudo[i];
+}
+escreva(tudo, soma);

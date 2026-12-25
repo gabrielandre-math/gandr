@@ -1,0 +1,27 @@
+// Moradores guardam o vizinho de confiança: alguns apontam para o mesmo, um aponta para si.
+classe Morador {
+    var nome: texto;
+    var recados: inteiro;
+    var confia: Morador?;
+    construtor(nome: texto) {
+        isto.nome = nome;
+        isto.recados = 0;
+        isto.confia = nulo;
+    }
+}
+var ana = novo Morador("Ana");
+var beto = novo Morador("Beto");
+var cida = novo Morador("Cida");
+var davi = novo Morador("Davi");
+ana.confia = cida;
+beto.confia = cida;
+cida.confia = davi;
+davi.confia = davi;
+var predio = [ana, beto, cida, davi];
+para cada m em predio {
+    var quem = m.confia!;
+    quem.recados += 1;
+}
+para cada m em predio {
+    escreva(m.nome, m.recados);
+}
