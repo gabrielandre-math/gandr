@@ -5,6 +5,7 @@ import * as c from '../../controle';
 import { useEstado } from '../../estado';
 import { Campo } from '../../componentes/pecas';
 import type { Quem } from './formas';
+import { Firme } from './frente';
 import type { Mascote } from './motor';
 import { arrumarNome, escolhido, MAX_NOME, nomeDe, nomeServe, pessoaDe, TURMA } from './turma';
 import { MascoteVivo } from './Vivo';
@@ -28,6 +29,7 @@ export default function EscolherMascote() {
   };
   return (
     <>
+      <Firme />
       <div className="mascotes-pref" role="radiogroup" aria-label="Mascote" ref={grade}
         onKeyDown={(e) => {
           const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
