@@ -367,7 +367,8 @@ impl<'a> Ctx<'a> {
         }
         let de_rede =
             |p: &&Papel| p.vertices == Some(familia) || p.sobe && p.posicoes == Some(familia);
-        if todos.values().flatten().any(de_rede) {
+        let da_biblioteca = r.visualizar.iter().any(|(_, f)| f.forma.nome == "grafo");
+        if da_biblioteca || todos.values().flatten().any(de_rede) {
             return None;
         }
         let mut rede = Rede {
@@ -416,7 +417,9 @@ impl<'a> Ctx<'a> {
             }
             _ => return None,
         }
-        if rede.arestas.is_empty() {
+        // só pares, cada um a volta do outro (`[` e o `]` dele): ninguém anda
+        let ida: HashSet<(usize, usize)> = rede.arestas.iter().map(|a| (a.0, a.1)).collect();
+        if rede.vertices.len() < 3 && ida.iter().all(|(a, b)| ida.contains(&(*b, *a))) {
             return None;
         }
         if let (true, Some(nomes)) = (rede.por_numero, &com.nomes) {
@@ -430,6 +433,132 @@ impl<'a> Ctx<'a> {
         // as ligações já são as do vetor: nenhuma foi escolhida
         d.pintura.escolhidas = None;
         self.notas_nos_vertices(r, &com, &mut d, pelo_numero);
+        Some(d)
+    }
+
+    /// De um lado quem escolhe, do outro o que cada um pode ter; a ligação de
+    /// quem já ficou com quem é a escolhida.
+    fn dois_lados(
+        &self,
+        r: &Retrato,
+        id: u64,
+        xs: &'a [Visto],
+        papel: &Papel,
+        todos: &Papeis<'_>,
+    ) -> Option<Desenho> {
+        let (esquerda, direita) = (papel.posicoes?, papel.vertices?);
+        let antes = |(outro, ps): (&u64, &Vec<&Papel>)| {
+            *outro < id && ps.iter().any(|p| p.rede == Some(RedeNoCodigo::DoisLados))
+        };
+        if xs.len() < 2 || todos.iter().any(antes) {
+            return None;
+        }
+        let mut pares: Vec<(usize, usize)> = Vec::new();
+        for (de, x) in xs.iter().enumerate() {
+            let Some(Caixa::Vetor(ys) | Caixa::Conjunto(ys)) = self.caixa(x) else {
+                return None;
+            };
+            for y in ys {
+                pares.push((de, posicao(y, VERTICES)?));
+            }
+        }
+        // os vetores dos dois lados: os nomes, quem já foi olhado e os pares
+        let mut ids: Vec<&u64> = todos.keys().collect();
+        ids.sort_unstable();
+        let vetor = |x: &u64| match self.montao.get(x).copied() {
+            Some(Caixa::Vetor(ys)) if !ys.is_empty() => Some(ys),
+            _ => None,
+        };
+        let de_lado = |x: &u64, f: usize| todos[x].iter().any(|p| p.posicoes == Some(f));
+        let maior = pares.iter().map(|p| p.1 + 1).max()?;
+        let casas = ids.iter().filter(|x| de_lado(x, direita));
+        let casas = casas.filter_map(|x| vetor(x)).map(Vec::len).max();
+        let m = casas.unwrap_or(0).max(maior);
+        let n = xs.len();
+        if n + m > VERTICES {
+            return None;
+        }
+        let nomes = |f: usize, quantos: usize| -> Option<Vec<String>> {
+            ids.iter().filter(|x| de_lado(x, f)).find_map(|x| {
+                let ys = vetor(x).filter(|ys| ys.len() == quantos)?;
+                let textos = ys.iter().all(|y| eh_tipo(y, "texto"));
+                textos.then(|| ys.iter().map(|y| sem_aspas(&self.resumo(y))).collect())
+            })
+        };
+        let numeros = |quantos: usize| (0..quantos).map(|i| i.to_string()).collect();
+        let da_esquerda: Vec<String> = nomes(esquerda, n).unwrap_or_else(|| numeros(n));
+        let da_direita: Vec<String> = nomes(direita, m).unwrap_or_else(|| numeros(m));
+        let mut rede = Rede {
+            porque: "de um lado cada casa, do outro o que ela guarda".into(),
+            dirigida: Some(true),
+            ..Default::default()
+        };
+        for (i, t) in da_esquerda.iter().chain(&da_direita).enumerate() {
+            rede.vertices.push(Elemento {
+                texto: t.clone(),
+                ..Default::default()
+            });
+            rede.por_texto.insert(format!("lado {i}"), i);
+        }
+        for (de, para) in &pares {
+            rede.arestas.push((*de, n + para, None, Usado::Nao));
+        }
+        let mut d = self.desenho_da_rede(id, rede, None);
+        let Corpo::Grafo { vertices, .. } = &d.corpo else {
+            return None;
+        };
+        let chaves = chaves_de("g", vertices);
+        let mut p = Pintura::default();
+        for x in ids {
+            let Some(ys) = vetor(x) else { continue };
+            let lado = [(esquerda, 0, direita, n), (direita, n, esquerda, 0)]
+                .into_iter()
+                .find(|(f, ..)| de_lado(x, *f));
+            let Some((_, base, outro, na_outra)) = lado else {
+                continue;
+            };
+            if ys.iter().all(|y| eh_tipo(y, "lógico")) {
+                let ja = ys.iter().enumerate().filter(
+                    |(_, y)| matches!(y, Visto::Simples { texto, .. } if texto == "verdadeiro"),
+                );
+                let ja = ja.filter_map(|(i, _)| chaves.get(base + i).cloned());
+                p.vistos.get_or_insert_with(Vec::new).extend(ja);
+            } else if todos[x]
+                .iter()
+                .any(|p| p.escrita && p.valores == Some(outro))
+                && p.escolhidas.is_none()
+            {
+                let ligada = ys.iter().enumerate().filter_map(|(i, y)| {
+                    let (a, b) = (base + i, na_outra + posicao(y, VERTICES)?);
+                    let (a, b) = (chaves.get(a.min(b))?, chaves.get(a.max(b))?);
+                    Some(format!("{a}>{b}"))
+                });
+                p.escolhidas = Some(ligada.collect());
+            }
+        }
+        // as variáveis de agora, cada uma do lado de que ela fala
+        let indicios = &self.classes.indicios;
+        let topo = r.quadros.len().saturating_sub(1);
+        let quadro = r.quadros.last();
+        let funcao = quadro
+            .filter(|_| topo > 0)
+            .map_or("", |q| nome_da_funcao(&q.funcao));
+        let daqui = quadro.into_iter().flat_map(|q| &q.variaveis);
+        let daqui = daqui.map(|(nome, v)| (funcao, nome, v));
+        for (f, nome, v) in daqui.chain(r.globais.iter().map(|(nome, v)| ("", nome, v))) {
+            let Some(k) = posicao(v, VERTICES) else {
+                continue;
+            };
+            for (lado, base, quantos) in [(esquerda, 0, n), (direita, n, m)] {
+                let novo = !p.apontam.iter().any(|(x, _)| x == nome);
+                if novo && k < quantos && indicios.eh_da_familia(f, nome, &[lado]) {
+                    p.apontam.push((nome.clone(), chaves[base + k].clone()));
+                }
+            }
+        }
+        p.chaves = chaves;
+        p.dois_lados = true;
+        d.pintura = p;
         Some(d)
     }
 
@@ -448,8 +577,12 @@ impl<'a> Ctx<'a> {
             Some(RedeNoCodigo::Arestas { .. }) => 0,
             _ => xs.len(),
         };
+        if papel.rede == Some(RedeNoCodigo::DoisLados) {
+            return self.dois_lados(r, id, xs, papel, todos);
+        }
         let com = self.companheiras(id, &familias, quantos, todos);
         let mut rede = match papel.rede.as_ref()? {
+            RedeNoCodigo::DoisLados => return None,
             RedeNoCodigo::Matriz => self.rede_da_matriz(id, xs)?,
             RedeNoCodigo::Vizinhos(p) => self.rede_dos_vizinhos(id, xs, p)?,
             RedeNoCodigo::Arestas { de, para, dirigida } => {
@@ -616,8 +749,7 @@ impl<'a> Ctx<'a> {
             chaves,
             grupos: com.grupos,
             anotados: !com.notas.is_empty(),
-            da_lista: false,
-            fim: None,
+            ..Default::default()
         }
     }
 
@@ -692,12 +824,25 @@ impl<'a> Ctx<'a> {
             rede.no_par = *k;
         }
         for (de, x) in xs.iter().enumerate() {
+            // `filho[s]['a'] = 3`: a chave vai escrita na ligação
+            if let (Visto::Ref(l), Some(Caixa::Dicionario(ys))) = (x, self.caixa(x)) {
+                rede.vizinhancas.insert(*l, de);
+                for (k, y) in ys {
+                    let para = posicao(y, xs.len())?;
+                    let nome = sem_aspas(&self.resumo(k));
+                    rede.arestas.push((de, para, Some(nome), Usado::Nao));
+                }
+                continue;
+            }
             let (Visto::Ref(l), Some(Caixa::Vetor(ys) | Caixa::Conjunto(ys))) = (x, self.caixa(x))
             else {
                 return None;
             };
             rede.vizinhancas.insert(*l, de);
             for (k, y) in ys.iter().enumerate() {
+                if *ponta == Parte::Inteiro && ainda_nao(y) {
+                    continue;
+                }
                 let para = posicao(self.parte(y, ponta)?, xs.len())?;
                 let peso = self.peso_do_item(y, &[ponta]).map(|p| self.resumo(p));
                 rede.arestas.push((de, para, peso, self.uso_da_casa(*l, k)));

@@ -236,6 +236,14 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   }
 }
 
+/** Um conjunto de bits tem sempre as mesmas casas: as do maior número que ele guarda e as que o programa olha. */
+function casasDosBits(passos: Passo[]) {
+  let maior = 4;
+  const de = (p: Passo) => (p.letras ?? []).filter((x) => x.bits !== undefined);
+  for (const p of passos) for (const x of de(p)) maior = Math.max(maior, x.total, ...x.apontados.map((a) => a.valor + 1));
+  for (const p of passos) for (const x of de(p)) x.total = Math.min(maior, 32);
+}
+
 /** Quem saiu do heap continua fora dele quando a função que sabe onde ele acaba termina. */
 function foraDoHeap(passos: Passo[]) {
   const fora = new Map<number, Set<string>>();
@@ -335,6 +343,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       if (resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set());
       escolherFormas(todos, doAluno);
       foraDoHeap(todos);
+      casasDosBits(todos);
       fixarGrafos(todos);
       emRodas(todos);
       respondidos.sort((a, b) => a - b);

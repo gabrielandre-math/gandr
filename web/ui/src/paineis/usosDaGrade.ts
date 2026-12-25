@@ -156,13 +156,13 @@ export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | 
   const eram = velho && (velho.itens || velho.entradas || []).length;
   if (antes && !velho) return 'Criada neste passo.';
   if (velho && n !== eram) {
-    if (!obj.itens || !velho.itens || matriz) return n > eram ? `Entrou ${n - eram === 1 ? 'um item' : `${n - eram} itens`}.` : `Saiu ${eram - n === 1 ? 'um item' : `${eram - n} itens`}.`;
+    if (!obj.itens || !velho.itens || (matriz && !naCena)) return n > eram ? `Entrou ${n - eram === 1 ? 'um item' : `${n - eram} itens`}.` : `Saiu ${eram - n === 1 ? 'um item' : `${eram - n} itens`}.`;
     let i = 0;
     while (i < Math.min(n, eram) && mesmoValor(obj.itens[i], velho.itens[i])) i++;
     const dif = Math.abs(n - eram);
     const quem = n > eram ? obj.itens.slice(i, i + dif) : velho.itens.slice(i, i + dif);
     if (dif > 3) return n > eram ? `Entraram ${dif} itens.` : `Saíram ${dif} itens.`;
-    const textos = lista(quem.map((x: Valor) => resumo(x, n > eram ? montao : antes!)));
+    const textos = lista(quem.map((x: Valor) => resumo(x, n > eram ? montao : antes!)).map((t: string) => (naCena && t === '[]' ? 'um vetor vazio' : naCena && t === '{}' ? 'um dicionário vazio' : t)));
     return `${n > eram ? (dif > 1 ? 'Entraram' : 'Entrou') : dif > 1 ? 'Saíram' : 'Saiu'} ${textos}.`;
   }
   if (velho && obj.itens && !matriz && velho.itens.some((x: Valor, i: number) => !mesmoValor(x, obj.itens[i]))) return 'Os valores mudaram de lugar.';

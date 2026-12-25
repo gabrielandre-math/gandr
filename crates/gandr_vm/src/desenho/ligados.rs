@@ -1182,6 +1182,12 @@ impl<'a> Ctx<'a> {
             ),
             ligas: &todas,
             de_fora: comecos_de_fora(&daqui),
+            guardados: if self.cena {
+                let sem_nome = daqui.iter().filter(|s| s.nome.is_empty());
+                sem_nome.map(|s| s.no).collect()
+            } else {
+                Vec::new()
+            },
             esperam: daqui.iter().filter(|s| s.espera).map(|s| s.no).collect(),
         };
         let mistura = nos
@@ -1832,8 +1838,18 @@ impl<'a> Ctx<'a> {
             }
             x
         };
-        let comecos: Vec<u64> = raiz
+        // uma floresta guardada num vetor fica na ordem das casas dele
+        let em_casas = g
+            .guardados
+            .iter()
+            .copied()
+            .filter(|n| filhos.contains_key(n));
+        let em_casas: Vec<u64> = em_casas.map(subir).collect();
+        let varias = em_casas.iter().any(|r| *r != em_casas[0]);
+        let comecos: Vec<u64> = em_casas
             .into_iter()
+            .filter(|_| varias)
+            .chain(raiz)
             .chain(entradas.iter().copied())
             .chain(g.de_fora.iter().copied())
             .map(subir)
@@ -2295,6 +2311,8 @@ struct Grupo<'g> {
     /// Nós de variáveis globais e das funções que esperam, a que mais parece
     /// o começo primeiro.
     de_fora: Vec<u64>,
+    /// Os nós que uma coleção guarda, na ordem das casas.
+    guardados: Vec<u64>,
     /// Nós das chamadas que esperam: o caminho da recursão.
     esperam: HashSet<u64>,
 }

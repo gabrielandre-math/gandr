@@ -148,6 +148,7 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         dentro: HashSet::new(),
         em_tabela: HashSet::new(),
         em_fila: Vec::new(),
+        da_recursao: HashSet::new(),
         cena,
         papeis: if cena {
             r.classes.indicios.no_retrato(r)
@@ -167,7 +168,13 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         m.visitar(v, nome, 0, false);
     }
     for q in r.quadros[..n.saturating_sub(1)].iter().rev() {
+        // a chamada de agora pode ter só um nulo na mão: a estrutura que as
+        // outras da mesma recursão percorrem continua à vista
+        let da_recursao = r.quadros.last().is_some_and(|t| t.funcao == q.funcao);
         for (nome, v) in &q.variaveis {
+            if let (true, true, Visto::Ref(id)) = (cena, da_recursao, v) {
+                m.da_recursao.insert(*id);
+            }
             m.visitar(v, nome, 0, true);
         }
     }
@@ -229,6 +236,9 @@ struct Montador<'a> {
     em_tabela: HashSet<u64>,
     /// Vetores com objetos de classes diferentes.
     em_fila: Vec<u64>,
+    /// O que as chamadas que esperam da mesma função têm na mão (só no modo
+    /// de assistir).
+    da_recursao: HashSet<u64>,
     /// Só o que o modo de assistir não desenha sozinho.
     cena: bool,
     /// O que o código faz com cada estrutura (só no modo de assistir).
@@ -1363,10 +1373,11 @@ impl<'a> Montador<'a> {
                 self.p.ligadas.push((l.id, novas));
             }
             self.posicao.insert(l.id, self.p.itens.len());
+            let a_vista = l.cobre.iter().any(|id| self.da_recursao.contains(id));
             self.p.itens.push(Item {
                 id: l.id,
                 nomes: l.nomes,
-                espera: l.espera,
+                espera: l.espera && !a_vista,
                 conteudo: Conteudo::Cena(Box::new(l.desenho)),
             });
         }

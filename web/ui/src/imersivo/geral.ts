@@ -100,6 +100,7 @@ interface EmLetras {
   passadas: number[][];
   trecho?: [number, number];
   circular?: boolean;
+  bits?: number;
 }
 /** O que quem chamou a função de agora deixou à vista enquanto espera por ela. */
 const daEspera = new WeakMap<Passo, { letras: EmLetras[]; desenhos: Set<number> }>();
@@ -162,11 +163,11 @@ function textoDe(p: Passo, nome: string): string | null {
 /** Os textos que a função de agora lê letra por letra. */
 function letrasDaFuncao(p: Passo): EmLetras[] {
   return (p.letras ?? []).flatMap((x) => {
-    const todas = letrasDe(textoDe(p, x.nome) ?? '');
+    const todas = x.bits === undefined ? letrasDe(textoDe(p, x.nome) ?? '') : [...x.bits.toString(2).padStart(x.total, '0')].reverse();
     // um texto cortado ou com sinais escritos de outro jeito não tem as posições certas
     if (!todas.length || todas.length !== x.total) return [];
     const [de, ate] = janela({ marcas: { escritas: [], linhas: [], ...x.marcas }, apontados: x.apontados }, 0, todas.length, LETRAS);
-    return [{ nome: x.nome, circular: x.circular, letras: todas.slice(de, ate), de, total: todas.length, indices: x.apontados.filter((a) => a.valor >= Math.max(de, 0) - (de ? 0 : 1) && a.valor < ate + (ate === todas.length ? 1 : 0)), passadas: x.marcas.passadas, trecho: x.trecho }];
+    return [{ nome: x.nome, circular: x.circular, bits: x.bits, letras: todas.slice(de, ate), de, total: todas.length, indices: x.apontados.filter((a) => a.valor >= Math.max(de, 0) - (de ? 0 : 1) && a.valor < ate + (ate === todas.length ? 1 : 0)), passadas: x.marcas.passadas, trecho: x.trecho }];
   });
 }
 
@@ -453,7 +454,7 @@ function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Bloco[] {
       nomes: new Set([x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)]),
       por(m, cx, cy) {
         const [x0, y0] = [cx - W / 2 + (antes - depois) / 2, cy - H / 2 + 44];
-        m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: x0, y: cy - H / 2 + 12, anc: 'e', texto: x.nome, tam: 25, peso: 600, apagado: 0.2 }));
+        m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: x0, y: cy - H / 2 + 12, anc: 'e', texto: x.bits === undefined ? x.nome : `${x.nome} = ${num(x.bits)}`, tam: 25, peso: 600, apagado: 0.2 }));
         const f = fileirasEm(x.indices.map((i) => ({ ...i, valor: i.valor - x.de })), naLinha, w + VAO, x.letras.length);
         const numero = (k: number, px: number, py: number) => {
           const aqui = x.indices.filter((i) => i.valor === k);
@@ -464,7 +465,7 @@ function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Bloco[] {
           const k = x.de + i;
           const [px, py] = [x0 + (i % naLinha) * (w + VAO) + w / 2, y0 + Math.floor(i / naLinha) * passoY + 36];
           const fora = foraDoTrecho(x.trecho, k, x.indices);
-          m.set(`letra:${x.nome}:${k}`, novo({ x: px, y: py, w, h: 72, esp: 24, texto: l === ' ' ? '␣' : l, tam: 34, apagado: fora ? FORA : l === ' ' ? 0.5 : 0, usado: !fora && x.passadas.some(([a, b]) => k >= a && k <= b) ? 1 : 0, entra: [0, -60] }));
+          m.set(`letra:${x.nome}:${k}`, novo({ x: px, y: py, w, h: 72, esp: 24, texto: l === ' ' ? '␣' : l, tam: 34, apagado: fora ? FORA : l === ' ' || (x.bits !== undefined && l === '0') ? 0.5 : 0, usado: !fora && x.passadas.some(([a, b]) => k >= a && k <= b) ? 1 : 0, entra: [0, -60] }));
           numero(k, px, py);
         });
         if (x.circular && !cortado && x.total > 1) m.set(`volta:${x.nome}`, voltaDaFila(x0, x0 + Math.min(naLinha, x.total) * (w + VAO) - VAO, y0 + Math.floor((x.total - 1) / naLinha) * passoY + 36, y0 + 36, y0 - 13));
