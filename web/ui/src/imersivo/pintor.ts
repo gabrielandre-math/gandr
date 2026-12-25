@@ -73,6 +73,19 @@ export function pintar(ctx: CanvasRenderingContext2D, tracos: Traco[]) {
       continue;
     }
     ctx.beginPath();
+    if (t.o === 'ret' && t.b && t.c && !t.tr && t.a >= 1 && t.w > 8 && t.h > 8) {
+      // a borda e o miolo cheios, um dentro do outro: o mesmo desenho do traço em volta, por dois terços do tempo
+      const m = (t.bw || 1) / 2;
+      const r = Math.max(0, Math.min(t.r, t.w / 2, t.h / 2));
+      ctx.roundRect(t.x - m, t.y - m, t.w + 2 * m, t.h + 2 * m, r + m);
+      ctx.fillStyle = t.b;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(t.x + m, t.y + m, t.w - 2 * m, t.h - 2 * m, Math.max(0, r - m));
+      ctx.fillStyle = t.c;
+      ctx.fill();
+      continue;
+    }
     if (t.o === 'ret') ctx.roundRect(t.x, t.y, Math.max(0, t.w), Math.max(0, t.h), Math.max(0, Math.min(t.r, t.w / 2, t.h / 2)));
     else if (t.o === 'cir') ctx.arc(t.x, t.y, Math.max(0, t.r), 0, 7);
     else if (t.o === 'eli') ctx.ellipse(t.x, t.y, Math.max(0, t.rx), Math.max(0, t.ry), t.g, 0, 7);
@@ -94,9 +107,9 @@ export function pintar(ctx: CanvasRenderingContext2D, tracos: Traco[]) {
     if ((t.o === 'ret' || t.o === 'cir') && t.b) {
       ctx.lineWidth = t.bw || 1;
       ctx.strokeStyle = t.b;
-      ctx.setLineDash(t.tr ? [5, 5] : []);
+      if (t.tr) ctx.setLineDash([5, 5]);
       ctx.stroke();
-      ctx.setLineDash([]);
+      if (t.tr) ctx.setLineDash([]);
     }
   }
   ctx.globalAlpha = 1;
