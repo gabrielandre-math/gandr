@@ -13,7 +13,7 @@ erro[E2010]: a condição do `se` precisa ser lógica, mas é inteiro
 4 | escreva([x para cada x em 0..3 se x]);
   |                                   ^ isto é inteiro
   |
-  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não viram lógico sozinhos
+  = explicação: no Gandr, só verdadeiro e falso servem de condição; números, textos e vetores não são convertidos para lógico automaticamente
   = sugestão: compare explicitamente, por exemplo `x != 0`
   = saiba mais: gandr explicar E2010
 

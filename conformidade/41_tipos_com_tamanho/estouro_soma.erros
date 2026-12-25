@@ -4,7 +4,7 @@ erro[E3026]: estouro: 32800 não cabe em short (-32768 a 32767)
 2 | s += 800;
   | ^ o erro aconteceu aqui
   |
-  = explicação: short é um inteiro de 16 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria -32736 em silêncio
+  = explicação: short é um inteiro de 16 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria -32736 sem avisar
   = sugestão: use um tipo maior (int, long ou inteiro) ou confira o valor antes de guardar
   = saiba mais: gandr explicar E3026
 
