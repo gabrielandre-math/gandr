@@ -409,7 +409,10 @@ impl Acompanha {
     /// mexe nela, a conta ainda não fecha.
     fn aneis_da_cena<'a>(&'a self, r: &'a Retrato, montao: &Montao<'a>, u: &mut UsosVistos) {
         for x in &self.leituras.ponteiros.aneis {
-            let mexe = |q: &super::Quadro| q.funcao.is_some_and(|f| x.mudam.contains(&f));
+            // antes da primeira linha dela, a função ainda não mudou nada
+            let mexe = |q: &super::Quadro| {
+                q.funcao.is_some_and(|f| x.mudam.contains(&f)) && q.antes.is_some()
+            };
             if self.quadros.iter().any(mexe) {
                 continue;
             }

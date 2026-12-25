@@ -285,6 +285,9 @@ struct Analise<'a> {
     leem: HashSet<(usize, Lugar)>,
     /// Em que funções cada lugar muda.
     mudam_em: HashSet<(usize, Lugar)>,
+    /// `p / n` e `p % n`, em que função: com os dois, `p` é a posição numa
+    /// tabela de `n` colunas.
+    quocientes: Vec<(usize, Lugar, Conta, bool)>,
     /// O que se tira de uma soma: o `v[d - k]` de `soma -= v[d - k]`.
     descontam: Vec<Span>,
     /// O bloco que acaba em `retorna` em volta do nó de agora.
@@ -917,6 +920,7 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
         vezes: HashMap::new(),
         leem: HashSet::new(),
         mudam_em: HashSet::new(),
+        quocientes: Vec::new(),
         descontam: Vec::new(),
         so_em: None,
     };
@@ -1012,6 +1016,16 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
                             an.leem.insert((k, l.clone()));
                         }
                         *an.vezes.entry(l).or_default() += 1;
+                    }
+                    if let ExprK::Binaria(op @ (OpBin::Div | OpBin::DivInt | OpBin::Resto), a, b) =
+                        &e.tipo
+                    {
+                        if let (Some(l), Some(k)) = (an.lugar(em, a), an.conta(em, b)) {
+                            let k = (an.funcao(em), l, k, matches!(op, OpBin::Resto));
+                            if !an.quocientes.contains(&k) {
+                                an.quocientes.push(k);
+                            }
+                        }
                     }
                     an.expressao(e, antes.last(), em, lacos)
                 }
@@ -1261,7 +1275,11 @@ impl<'a> Analise<'a> {
                     match (a, v) {
                         (Alvo::Nome(d), Some(v)) => {
                             let l = self.do_nome(em, &d.nome);
-                            if *constante {
+                            // a que nasce de novo a cada volta do laço muda como
+                            // qualquer outra: `const meio = (a + b) / 2`
+                            let muda =
+                                meio(v).is_some() || !lacos.is_empty() && numero(v).is_none();
+                            if *constante && !muda {
                                 self.constantes.extend(l.clone());
                             }
                             self.definir(l, Def::Expr(v, em), &lacos);
@@ -2080,7 +2098,17 @@ impl<'a> Analise<'a> {
                 ds.find(|(em, m, e, _)| *m == l && da_funcao(em) && self.larga(*em, e).is_some())
                     .and_then(|(em, _, e, _)| self.larga(*em, e))
             });
-            if let Some(k) = self.larga(x.em, x.expr).or(guardada) {
+            // e quando a linha e a coluna saem da posição: `p / 5` e `p % 5`
+            let partida = || {
+                let (f, l) = (self.funcao(x.em), self.lugar(x.em, x.expr)?);
+                let dela = |resto: bool, k: Option<&Conta>| {
+                    let mut qs = self.quocientes.iter();
+                    qs.find(|q| q.0 == f && q.1 == l && q.3 == resto && k.is_none_or(|k| q.2 == *k))
+                };
+                let k = &dela(false, None)?.2;
+                dela(true, Some(k)).map(|q| q.2.clone())
+            };
+            if let Some(k) = self.larga(x.em, x.expr).or(guardada).or_else(partida) {
                 let y = (self.funcao(x.em), x.base.clone(), k);
                 if !v.contains(&y) {
                     v.push(y);

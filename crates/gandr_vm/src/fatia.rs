@@ -63,6 +63,23 @@ fn limite(v: &Valor, o_que: &str) -> Resultado<Option<i64>> {
     }
 }
 
+/// As posições que a fatia lê: nenhuma quando ela não pode ser feita.
+pub fn lidas(colecao: &Valor, inicio: &Valor, fim: &Valor, passo: &Valor) -> Vec<usize> {
+    let n = match colecao {
+        Valor::Vetor(v) => v.borrow().len(),
+        Valor::Texto(t) => t.chars().count(),
+        _ => 0,
+    };
+    let (Ok(i), Ok(j), Ok(k)) = (
+        limite(inicio, "inicio"),
+        limite(fim, "fim"),
+        limite(passo, "passo"),
+    ) else {
+        return Vec::new();
+    };
+    posicoes(n, i, j, k).unwrap_or_default()
+}
+
 /// `colecao[inicio:fim:passo]`; limites ausentes chegam como nulo.
 pub fn fatiar(colecao: &Valor, inicio: &Valor, fim: &Valor, passo: &Valor) -> Resultado<Valor> {
     let (i, j, k) = (

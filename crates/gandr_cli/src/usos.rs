@@ -109,6 +109,8 @@ fn variavel<'a>(r: &'a Retrato, nome: &str) -> Option<&'a Visto> {
 enum Tipo {
     /// `v[i]`, `m[i][j]`: as variáveis de cada índice (`None`: uma conta).
     Indice(Vec<Option<String>>),
+    /// `t[i:j]`: um pedaço dela.
+    Fatia,
     /// `no.valor`: o campo lido de uma variável.
     Campo,
     /// `para x em v`.
@@ -775,6 +777,20 @@ impl Leituras {
                                     passada: None,
                                 });
                             }
+                            ExprK::Fatia { objeto, .. } => {
+                                let Some(base) = Caminho::de(objeto) else {
+                                    return;
+                                };
+                                nomes.push(Vec::new());
+                                l.acessos.push(Acesso {
+                                    base,
+                                    tipo: Tipo::Fatia,
+                                    funcao,
+                                    lacos,
+                                    percorre: None,
+                                    passada: None,
+                                });
+                            }
                             ExprK::Chamada { funcao: f, args } => {
                                 let chamado = match &f.tipo {
                                     ExprK::Nome(n) => Some(n),
@@ -818,15 +834,8 @@ impl Leituras {
                                         ["encontrar", "encontrarUltimo", "contem", "inclui"]
                                             .contains(&n.as_str())
                                     });
-                                    // `t.fatiar(v[j], n)`: o número guardado em `v` é um lugar de `t`
-                                    let guardado = chamado.is_some_and(|n| n == "fatiar")
-                                        && args.first().is_some_and(|a| {
-                                            matches!(
-                                                sem_desembrulhar(&a.valor).tipo,
-                                                ExprK::Indice { .. }
-                                            )
-                                        });
-                                    let procura = procura || guardado;
+                                    // `t.fatiar(i, j)`: um pedaço dele, como `t[i:j]`
+                                    let procura = procura || chamado.is_some_and(|n| n == "fatiar");
                                     l.acessos.push(Acesso {
                                         base,
                                         tipo: Tipo::Metodo { procura },
@@ -1400,7 +1409,7 @@ impl Acompanha {
         let mut por_estrutura: BTreeMap<u64, Vec<&Acesso>> = BTreeMap::new();
         let mut de_objetos: Vec<&Acesso> = Vec::new();
         for a in leituras.acessos_de(funcao, &lacos) {
-            if matches!(a.tipo, Tipo::Campo) {
+            if matches!(a.tipo, Tipo::Campo | Tipo::Fatia) {
                 if a.base.raiz != "isto" {
                     de_objetos.push(a);
                 }
@@ -1656,7 +1665,7 @@ impl Acompanha {
     ) {
         let mut por_nome: Vec<(String, Txt, Vec<&Acesso>)> = Vec::new();
         for a in leituras.acessos.iter().filter(|a| a.funcao == funcao) {
-            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo { .. }) {
+            if matches!(a.tipo, Tipo::Campo | Tipo::Fatia | Tipo::Metodo { .. }) {
                 continue;
             }
             let Some(gandr_vm::Valor::Texto(t)) = a.base.valor(vm) else {
