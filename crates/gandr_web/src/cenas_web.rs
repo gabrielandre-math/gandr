@@ -122,6 +122,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
                 continue;
             };
             r.com_estaticos(&das_classes);
+            let saindo = r.com_saindo();
             // depois do retrato: é ele que numera os objetos
             da_biblioteca.iter_mut().for_each(|c| com_os_numeros(v, c));
             // a pilha vai pela diferença: `mesmos` quadros são os do passo de antes
@@ -140,6 +141,10 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             );
             if mesmos > 0 {
                 j.inserir("mesmos", mesmos);
+            }
+            if !saindo.is_empty() {
+                let nomes = saindo.iter().map(|n| Json::from(&**n));
+                j.inserir("saindo", Json::Lista(nomes.collect()));
             }
             s.com_formas(&r);
             let (desenhos, cobertas) = painel_da_cena_json(&r);

@@ -143,6 +143,7 @@ fn retratos_numerados(
                 let mut numeracao = self.numeracao.borrow_mut();
                 let mut retrato = vm.retrato(&mut numeracao);
                 retrato.classes = self.usos.classes();
+                self.usos.saindo(vm, &mut retrato, &mut numeracao);
                 retrato.usos = self.usos.vistos(vm, &retrato, &numeracao);
                 let mut retratos = self.retratos.borrow_mut();
                 if let Some((_, antes)) = retratos.last() {

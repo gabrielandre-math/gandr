@@ -871,6 +871,15 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         let rs = g.rotulos.iter().map(|t| Json::from(t.as_str()));
                         j.inserir("rotulos", Json::Lista(rs.collect()));
                     }
+                    if let Some(n) = r.usos.cena.da_vez.get(&g.id).filter(|_| cena) {
+                        // num vetor as casas já lidas dizem onde o laço está
+                        let nome = if matches!(g.forma, "dicionário" | "conjunto") {
+                            "daVez"
+                        } else {
+                            "naVolta"
+                        };
+                        j.inserir(nome, *n);
+                    }
                     if matches!(g.forma, "dicionário" | "conjunto") {
                         extras_das_chaves(r, g, &mut j);
                     }

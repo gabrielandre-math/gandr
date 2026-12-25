@@ -74,10 +74,10 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
           const xs = vs[i];
           if (doLado) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: esq - fa - 34, y: emY(de, i), anc: 'd', texto: textoDoTitulo(d), tam: 25, peso: 600, apagado: 0.2 }));
           else titulo(m, d, esq, emY(de, i) - alto / 2 - (junto || fina ? 22 : 32), 'e', W - fa - fd);
-          const usadas = new Set((d.marcas?.passadas || []).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b, ate) - Math.max(a, de) + 1) }, (_, j) => Math.max(a, de) + j)));
+          const usadas = new Set((d.daVez !== undefined ? [[0, d.daVez]] : d.marcas?.passadas || []).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.min(b, ate) - Math.max(a, de) + 1) }, (_, j) => Math.max(a, de) + j)));
           for (let k = de; k < Math.min(ate, xs.length); k++) {
             const fora = foraDoTrecho(d.trecho, k, indices);
-            m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: emX(k), y: emY(k, i), w, h: alto, esp: fina ? 18 : 28, texto: cortar(escritas[i](xs[k]), cabe), tam, apagado: fora ? FORA : xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) && !fora ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
+            m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: emX(k), y: emY(k, i), w, h: alto, esp: fina ? 18 : 28, texto: cortar(escritas[i](xs[k]), cabe), tam, apagado: fora ? FORA : xs[k].texto === 'falso' && xs[k].tipo === 'lógico' ? 0.5 : 0, usado: usadas.has(k) && !fora && k !== d.daVez ? 1 : 0, uso: k === d.daVez ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
           }
           if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: emX(de), y: emY(de, i), w, h: alto, oco: 1, apagado: 0.4, texto: '', tam: 20 }));
         });

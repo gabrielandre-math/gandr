@@ -531,12 +531,12 @@ export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30, larga = L
 };
 
 /** Em que parte de uma estrutura enorme a linha está mexendo. */
-export function janela(d: Pick<Desenho, 'marcas' | 'apontados'> & { forma?: string }, eixo: 0 | 1, total: number, cabem: number): [number, number] {
+export function janela(d: Pick<Desenho, 'marcas' | 'apontados' | 'daVez' | 'naVolta'> & { forma?: string }, eixo: 0 | 1, total: number, cabem: number): [number, number] {
   if (total <= cabem) return [0, total];
   const m = d.marcas;
   const t = [...(m?.escritas || []), ...(m?.lidas || [])][0];
   const doTrecho = t && (d.forma === 'matriz' ? t[eixo] : t[0]);
-  const alvo = doTrecho ?? d.apontados?.find((a) => a.eixo === eixo && a.valor >= 0 && a.valor < total)?.valor ?? 0;
+  const alvo = (eixo ? undefined : (d.daVez ?? d.naVolta)) ?? doTrecho ?? d.apontados?.find((a) => a.eixo === eixo && a.valor >= 0 && a.valor < total)?.valor ?? 0;
   // anda aos pulos, para a cena não deslizar a cada passo
   const pulo = Math.max(1, Math.floor(cabem / 2));
   const de = Math.min(total - cabem, Math.max(0, Math.floor(alvo / pulo) * pulo - Math.floor(pulo / 2)));
