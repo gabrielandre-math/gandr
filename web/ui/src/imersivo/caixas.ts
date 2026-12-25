@@ -4,7 +4,7 @@ import { indicesNaCena, novo } from './arranjo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 import { emCasa, emTexto } from './nome';
 import type { Bloco } from './planta';
-import { emLetras, escritaDe, janela, larguraDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
+import { emLetras, escritaDe, janela, larguraDe, moldeDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
 
 /** Quantas variáveis soltas cabem com letra legível. */
 export const MAXIMO_DE_CAIXAS = { pc: 24, telefone: 18 };
@@ -22,7 +22,10 @@ export interface CaixaDeVariavel {
 export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>): CaixaDeVariavel[] {
   const indices = nomesNaCena ?? new Set([...indicesNaCena(p), ...emLetras(p).flatMap((x) => [x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)])]);
   const esperam = new Set<Variavel>(variaveisEmEspera(p));
-  return [...variaveisDe(p), ...esperam]
+  const isto = variaveisDe(p).find((v) => v.nome === 'isto')?.valor;
+  const seus = ehRef(isto) ? p.montao[String(isto.ref)]?.campos : undefined;
+  const semLugar = (moldeDe(p).semLugar ?? []).flatMap((c) => (seus?.[c] ? [{ nome: `isto.${c}`, valor: seus[c] }] : []));
+  return [...variaveisDe(p), ...semLugar, ...esperam]
     // `_` diz que o valor não interessa
     .filter((v) => v.nome !== '_')
     .sort((a, b) => (ordem?.get(a.nome) ?? 0) - (ordem?.get(b.nome) ?? 0))
@@ -137,7 +140,7 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
   const p = e.passo;
   const o = p.montao[String(d.id)];
   const letras = estreita ? 30 : 38;
-  const nome = d.rotulo ?? (d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+  const nome = d.rotulo ?? (d.dito ? cortar(d.dito, 18) : d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
   if (viraTira(d, p)) {
     const xs = o.itens ?? o.entradas!.map((x) => x[1]);
     const escrita = escritaDe(p, t.pelaClasse.has(d.id));

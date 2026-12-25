@@ -148,11 +148,11 @@ export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, '
     const [x, y] = em(k);
     const chave = chaveDaCasa(d, p, e.pecas, 0, k);
     const fora = foraDoTrecho(d.trecho, k, apontados);
-    if (o.entradas) m.set(`chave:${chave}`, novo({ x: x - t.casa / 2 - 3 - t.chave / 2, y, z: -3, w: t.chave, h: ALTO, esp: 10, texto: chaveEscrita(o.entradas[k][0], p), tam: LETRA, apagado: 0.3, camada: 1 }));
+    if (o.entradas) m.set(`chave:${chave}`, novo({ x: x - t.casa / 2 - 3 - t.chave / 2, y, z: -3, w: t.chave, h: ALTO, esp: 10, texto: chaveEscrita(o.entradas[k][0], p), tam: LETRA, apagado: d.daVez === undefined || k > d.daVez ? 0.3 : 0, uso: k === d.daVez ? 1 : 0, usado: d.daVez !== undefined && k < d.daVez ? 1 : 0, camada: 1 }));
     m.set(chave, novo({ x, y, z: -3, w: t.casa, h: ALTO, esp: 12, texto: cortar(escrita(v), t.cabe), tam: 23, apagado: fora ? FORA : 0, usado: usada(k) && !fora ? 1 : 0, camada: 1, entra: [0, -50], sai: [0, -50] }));
   });
   if (!xs.length) m.set(`vazio:${id}`, novo({ x: x0 + t.x + 26, y: y0 + t.y + ALTO / 2, z: -3, w: 52, h: ALTO - 6, oco: 1, apagado: 0.45, camada: 1 }));
   const porCasa = new Map<number, string[]>();
   for (const a of apontados) porCasa.set(a.valor, [...(porCasa.get(a.valor) ?? []), a.nome]);
-  for (const [k, ns] of porCasa) ns.forEach((n, i) => m.set(`indice:${id}:${n}`, novo({ forma: 'texto', x: em(k)[0] + (i - (ns.length - 1) / 2) * larguraDe(n.length + 1, 22), y: em(k)[1] + ALTO / 2 + 16, z: -3, texto: n, tam: 22, peso: 700, camada: 3 })));
+  for (const [k, ns] of porCasa) ns.forEach((n, i) => m.set(`indice:${id}:${n}`, novo({ forma: 'texto', x: em(k)[0] + (i - (ns.length - 1) / 2) * larguraDe(n.length + 1, 22), y: em(k)[1] + ALTO / 2 + 16, z: -3, texto: n, tam: 22, peso: 700, apagado: apontados.some((a) => a.nome === n && a.longe) ? 0.55 : 0, camada: 3 })));
 }

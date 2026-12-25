@@ -67,23 +67,27 @@ export function blocoDaReta(r: NaReta, p: Passo, estreita: boolean): Bloco {
       // os limites de antes, quando já ficaram para trás
       if (r.de < r.a) nota('reta:de', curto(r.de), em(r.de), cy - 24);
       if (r.ate > r.b) nota('reta:ate', curto(r.ate), em(r.ate), cy - 24);
+      // os dois limites no mesmo número: uma caixa só, com os dois nomes
+      const juntos = r.a === r.b;
       const marca = (k: 0 | 1 | 2, px: number, lado: -1 | 0 | 1) => {
         const [nome, texto] = [r.nomes[k], r.textos[k]];
-        const w = Math.max(92, texto.length * 34 * 0.6 + 34, nome.length * 23 * 0.6 + 10);
+        const escrito = juntos && k === 0 ? `${r.nomes[0]}, ${r.nomes[1]}` : nome;
+        const w = Math.max(92, texto.length * 34 * 0.6 + 34, escrito.length * 25 * 0.6 + 10);
         const [bx, by] = [px + (lado * (w - 26)) / 2, k === 2 ? cy - 78 : cy + 100];
         const chave = daqui.has(nome) ? 'reta' : 'var';
         m.set(`reta:ponto:${k}`, novo({ forma: 'disco', x: px, y: cy, w: k === 2 ? 26 : 22, h: k === 2 ? 26 : 22, esp: 10, usado: k === 2 ? 1 : 0, camada: 1 }));
         m.set(`${chave}:${nome}`, novo({ x: bx, y: by, w, h: 66, esp: 26, texto, tam: 34 }));
-        m.set(`${chave === 'var' ? 'nome' : 'reta:nome'}:${nome}`, novo({ forma: 'texto', x: bx, y: k === 2 ? by - 54 : by - 56, texto: nome, tam: 25, peso: 700, apagado: 0.1, camada: 3 }));
+        m.set(`${chave === 'var' ? 'nome' : 'reta:nome'}:${nome}`, novo({ forma: 'texto', x: bx, y: k === 2 ? by - 54 : by - 56, texto: escrito, tam: 25, peso: 700, apagado: 0.1, camada: 3 }));
       };
       const trocados = r.a > r.b;
-      marca(0, pa, trocados ? 1 : -1);
-      marca(1, pb, trocados ? -1 : 1);
+      marca(0, pa, juntos ? 0 : trocados ? 1 : -1);
+      if (!juntos) marca(1, pb, trocados ? -1 : 1);
       if (r.meio !== null) marca(2, em(r.meio), 0);
       // chegou perto: em baixo, a reta inteira e o pedacinho que resta dela
       if (r.de > r.todo[0] || r.ate < r.todo[1]) {
         const em0 = (n: number) => x + ((n - r.todo[0]) / (r.todo[1] - r.todo[0]) - 0.5) * largo * 0.6;
         const alt = y + H / 2 - 14;
+        nota('reta:inteira:nome', 'o intervalo do começo', x, alt - 18);
         risco('reta:inteira', em0(r.todo[0]), em0(r.todo[1]), alt, { w: 2, apagado: 0.6 });
         risco('reta:pedaco', em0(r.a) - 2, em0(r.b) + 2, alt, { w: 7, verde: 0.8, camada: -1 });
         nota('reta:inteira:de', curto(r.todo[0]), em0(r.todo[0]) - 12, alt, 'd');

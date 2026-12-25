@@ -123,13 +123,18 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const agora: { nome: string; em: string; i: number }[] = [];
       const vivas = new Set<string>();
       const apontam = d.pintura?.apontam && new Map(d.pintura.apontam);
+      // o grafo que sai de um vetor: o índice dele marca o vértice, sem contar como visita
+      // (o valor lido de uma casa, `para cada r em m[p]`, pode ser só um número parecido)
+      const indexam = new Set(p.desenhos.flatMap((x) => (x.apontados ?? []).map((a) => a.nome)));
+      const marcam = new Map((d.apontam ?? []).filter(([nome]) => indexam.has(nome)));
+      const soMarcam = new Set<string>();
       let base = -1;
       for (const q of doPasso(p))
         for (const v of q.vs) {
           const t = texto(v.valor);
           // nos dois lados há um vértice 0: o núcleo diz qual é o da variável
           const ali = apontam?.get(v.nome);
-          if (t === null || (apontam ? !ali || (q.fundo !== topo && q.vs !== p.globais && !d.pintura?.deTodos) : !peca.has(t) || !andaEm(d.id, q.funcao, v.nome, p.usos))) continue;
+          if (t === null || (apontam ? !ali || (q.fundo !== topo && q.vs !== p.globais && !d.pintura?.deTodos) : !peca.has(t) || !(andaEm(d.id, q.funcao, v.nome, p.usos) || (marcam.get(v.nome) === peca.get(t) && soMarcam.add(v.nome))))) continue;
           base = base < 0 ? q.fundo : Math.min(base, q.fundo);
           const k = `${q.fundo}/${v.nome}`;
           vivas.add(k);
@@ -167,7 +172,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       }
       if (ultima && !s.vistos.has(ultima.em) && ligacao) s.andadas = new Set([...s.andadas, ligacao]);
       // olhar um vizinho, ou todos num laço, não é estar nele
-      const estao = daLista || apontam ? [] : d.pintura?.ponteiros.length ? agora.filter((a) => d.pintura!.andam.includes(a.nome)) : agora;
+      const estao = daLista || apontam ? [] : d.pintura?.ponteiros.length ? agora.filter((a) => d.pintura!.andam.includes(a.nome)) : agora.filter((a) => !soMarcam.has(a.nome));
       if (estao.some((a) => !s!.vistos.has(a.em))) s.vistos = new Set([...s.vistos, ...estao.map((a) => a.em)]);
       // quando o programa anota quem já visitou, vale o que ele anotou, e fica até ele começar outra vez
       const { vistos, escolhidas } = d.pintura ?? {};

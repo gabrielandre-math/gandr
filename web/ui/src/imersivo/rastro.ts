@@ -130,6 +130,8 @@ export interface Apontado {
   guarda?: boolean;
   /** Não indexa nada: só limita quem indexa. */
   limite?: boolean;
+  /** É de quem chamou, ou de fora, e a função de agora não usa: continua à vista, mas não conta como casa em uso. */
+  longe?: boolean;
 }
 /** A lista escrita num `para cada` aberto, e em que item ele está. */
 export interface ListaEscrita {
@@ -179,6 +181,8 @@ export interface Desenho {
   trechoColunas?: [number, number];
   /** O programa dá a volta nele: depois da última casa vem a primeira. */
   circular?: boolean;
+  /** As casas vazias de uma fila que dá a volta no vetor. */
+  vagas?: number[];
   /** As outras estruturas. */
   cena?: Cena;
   /** O grafo que uma matriz ou uma lista de arestas guarda. */
@@ -198,6 +202,8 @@ export interface Desenho {
   inteiro?: Desenho;
   /** O nome no alto do bloco, quando não é o da variável. */
   rotulo?: string;
+  /** `altos.v`: o nome que ela tem fora do método, onde é `isto.v`. */
+  dito?: string;
   /** Uma lista que dá a volta, em roda: a da tela deitada e a da tela em pé. */
   roda?: { deitada: Cena; emPe: Cena };
   /** Com que índices o programa lê o vetor, cada um pelo número dele. */
@@ -232,6 +238,8 @@ export interface Passo {
   desenhos: Desenho[];
   /** Os objetos do montão que algum desenho já mostra. */
   cobertas?: number[];
+  /** Os campos simples de `isto` que a função usa e o desenho dele não mostra: cada um ganha uma caixa. */
+  semLugar?: string[];
   /** Desses, os que são peça de dentro de uma estrutura da biblioteca. */
   internos?: Set<number>;
   /** As contas das linhas que terminaram neste passo, da mais de dentro para a mais de fora. */
@@ -256,6 +264,8 @@ export interface Passo {
   saindo?: string[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
+  /** Em que linha (ou coluna) de cada tabela a primeira letra de um texto fica, quando o código diz: `len[i][j]` com `a[i]` é 0. */
+  casam?: Record<string, number>;
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
   usos?: Record<string, string[]>;
 }

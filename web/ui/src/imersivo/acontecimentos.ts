@@ -475,9 +475,23 @@ function permutaEm(a: Passo, b: Passo): { id: number; p: number; q: number; nome
 /** Os textos que não são código: `"a(b"`. */
 const TEXTO_OU_NOME = /"[^"]*"|[\p{L}_][\p{L}\d_]*(?!\s*[\p{L}\d_(.])/gu;
 
+/** `se n < 2 { "1" } senao { bits(n / 2) + "0" }`: quem chamou está no segundo ramo, e só ele espera o valor. */
+function ramoEm(t: string, onde: number): string {
+  let [comeco, fundo] = [-1, 0];
+  for (let i = onde; i >= 0 && comeco < 0; i--) if (t[i] === '}') fundo++; else if (t[i] === '{' && t[i - 1] !== '$' && !fundo--) comeco = i + 1;
+  if (comeco < 0) return t;
+  fundo = 1;
+  let fim = comeco;
+  for (; fim < t.length && fundo; fim++) fundo += t[fim] === '{' ? 1 : t[fim] === '}' ? -1 : 0;
+  return fundo ? t : t.slice(comeco, fim - 1).trim();
+}
+
 /** A expressão `t` com os valores no lugar dos nomes e um vão no lugar da primeira chamada a `funcao`. */
-function abrirVao(t: string, funcao: string, p: Passo): { antes: string; vao: string } {
-  const m = new RegExp(`(?:^|[^\\p{L}\\d_.!?])((?:[\\p{L}\\d_!?]+\\.)*${literalmente(funcao)}\\()`, 'u').exec(t);
+function abrirVao(tudo: string, funcao: string, p: Passo): { antes: string; vao: string } {
+  const chama = new RegExp(`(?:^|[^\\p{L}\\d_.!?])((?:[\\p{L}\\d_!?]+\\.)*${literalmente(funcao)}\\()`, 'u');
+  const la = chama.exec(tudo);
+  const t = la && /^se\s/.test(tudo) ? ramoEm(tudo, la.index + 1) : tudo;
+  const m = t === tudo ? la : chama.exec(t);
   if (!m) return { antes: '\u0000', vao: VAO };
   let i = m.index + m[0].length;
   const comeca = i - m[1].length;
@@ -537,7 +551,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       let dentro: { nome: string; fundo: number } | null = null;
       cs = de(arquivo).map((l) => {
         const t = l.replace(/"[^"]*"|\/\/.*$/g, '');
-        const nome = /\bclasse\s+([\p{L}_][\p{L}\d_]*)/u.exec(t)?.[1];
+        const nome = /\bclasse\s+(?:abstrata\s+)?([\p{L}_][\p{L}\d_]*)/u.exec(t)?.[1];
         if (nome && !dentro) dentro = { nome, fundo };
         const daqui = dentro?.nome;
         fundo += (t.match(/\{/g)?.length ?? 0) - (t.match(/\}/g)?.length ?? 0);
@@ -842,7 +856,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           feitas.add(daLinha);
         }
         prontos.add(fazendo);
-        por(k, 'nasce', em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
+        por(k, 'nasce', quem && B < A - 1 ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b, fazendo) : b, a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
           alvo: { objeto: fazendo, pecas: [`no:${fazendo}`] },
           marco: 'criação',
           ...(quem ? { linha: quem.linha, trecho: [0, 999] as [number, number] } : {}),
@@ -1133,7 +1147,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const deCima = andares[andares.length - 2];
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${encurtar(v, 22)}`];
         const cheio = deCima.texto.includes(VAO) ? deCima.texto.replace(VAO, encurtar(v ?? '', 22)) : deCima.texto;
-        const antigo = deVoltaA(a, d, porAltura[d]);
+        const antigo = deVoltaA(devolve || falhou !== null ? a : jaMudou(a, b), d, porAltura[d]);
         const daVolta = c && contaDe(c, antigo, pecas);
         const conta = daVolta && !daVolta.compara && !/ operador |^operador /.test(` ${saiu.funcao}`) ? daVolta.conta : undefined;
         const ultima = d === ate && !emenda;
@@ -1200,7 +1214,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           continue;
         }
         const nomeDela = nomeDaChamada(b, i);
-        const e = abrirVao(base, nomeDela.replace(/^.*\./, ''), fora);
+        const curto = nomeDela.replace(/^.*\./, '');
+        // `retorna se ... { } senao { f(x) }`: a chamada está depois do trecho, num dos ramos
+        const e = abrirVao(!emenda && /^retorna\s+se\s/.test(trecho) && !base.includes(`${curto}(`) ? l.slice(l.indexOf(trecho)).replace(/^retorna\s+/, '') : base, curto, fora);
         const simples = recebidas(novo).filter((v) => !ehRef(v.valor));
         andares = [...andares.slice(0, -1), { ...deCima, texto: cortar(e.vao, 40) }, { funcao: nomeDela, titulo, texto: resumoDoQuadro(novo.variaveis) }];
         if (i < B - 1) continue;
@@ -1502,6 +1518,33 @@ function aindaDentro(a: Passo, b: Passo): Passo {
     return antes ? { ...comOsNomesDe(d, antes), nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
   return { ...b, quadros: a.quadros, desenhos, letras: a.letras, reta: a.reta, molde: a };
+}
+
+/** A função que criou o objeto também acabou na mesma linha: as variáveis dela, que a linha usou, ainda estão à vista. */
+function comQuemCriou(b: Passo, a: Passo, fundo: number, quem: Passo | undefined): Passo {
+  if (!quem || fundo < 2) return b;
+  const desenhos = b.desenhos.map((d) => {
+    const antes = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
+    return antes ? comOsNomesDe(d, antes) : d;
+  });
+  return { ...b, quadros: a.quadros.slice(0, fundo), desenhos, molde: b };
+}
+
+/** `versoes.adicionar(poe(...))`: enquanto a função só criou o objeto, o vetor de quem chamou ainda não o tem. */
+function semQuemRecebe(a: Passo, b: Passo, novo: number): Passo {
+  const cedo = Object.keys(b.montao).filter((id) => b.montao[id].itens?.some((v) => ehRef(v) && v.ref === novo) && a.montao[id]?.itens);
+  if (!cedo.length) return b;
+  const desenhos = b.desenhos.map((d) => (cedo.includes(String(d.id)) && a.desenhos.find((x) => x.id === d.id && x.forma === d.forma)) || d);
+  return { ...b, montao: { ...b.montao, ...Object.fromEntries(cedo.map((id) => [id, a.montao[id]])) }, desenhos };
+}
+
+/** Uma função que não devolve nada termina com a última linha dela feita: o que essa linha mudou já aparece mudado. */
+function jaMudou(a: Passo, b: Passo): Passo {
+  const desenhos = a.desenhos.map((d) => {
+    const novo = b.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
+    return novo ? { ...comOsNomesDe(novo, d), nomes: d.nomes, espera: d.espera, apontados: d.apontados, trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
+  });
+  return { ...a, montao: { ...a.montao, ...b.montao }, globais: b.globais, desenhos };
 }
 
 /** Uma chamada acabou e quem esperava recebe o valor: a memória é a de agora, e os índices e o trecho são os de quem voltou a rodar. */

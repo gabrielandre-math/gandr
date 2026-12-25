@@ -24,6 +24,8 @@ export function comOsNomesDe(d: Desenho, antes: Desenho): Desenho {
     if (!la || !aqui || !texto) continue;
     const [[x0, y0], [x1, y1]] = [centro(la), centro(aqui)];
     const novo = andar(texto, x1 - x0, y1 - y0);
+    // no lugar dele nasceu uma peça: escrito em cima dela, ninguém o leria
+    if (pecas.some((q) => q.tipo === 'caixa' && Math.abs(q.x! + q.largura! / 2 - novo.x!) < q.largura! / 2 + 4 + novo.texto!.length * 7 && Math.abs(q.y! + q.altura! / 2 - novo.y!) < q.altura! / 2)) continue;
     // outro nome já está ali: um em cima do outro, sem mais uma seta
     const ja = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < 40 && Math.abs(q.y! - novo.y!) < 14);
     const emCima = novo.y! < y1;
