@@ -36,9 +36,14 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
   if (!d.cena || !dele.cena || d.cena === dele.cena || (!d.apontam && !dele.apontam)) return d;
   const nos = new Map(d.cena.pecas.filter((q) => q.chave && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
   const antigos = new Map(dele.cena.pecas.filter((q) => q.chave).map((q) => [q.chave!, q]));
-  const vao = nomesDosNos(dele).flatMap((x) => {
-    const v = variavel(p, x.nome);
-    const no = /^o\d+$/.test(x.no) && ehRef(v) && !nomesDosNos(dele).some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
+  // `inicio` e `isto.inicio` são o campo do objeto de quem voltou, ou do que está desenhado
+  const isto = variavel(p, 'isto');
+  const campos = [ehRef(isto) ? isto.ref : undefined, d.id].flatMap((id): Record<string, Valor>[] => (p.montao[String(id)]?.campos ? [p.montao[String(id)].campos!] : []));
+  const eram = nomesDosNos(dele);
+  const vao = eram.flatMap((x) => {
+    const campo = x.nome.replace(/^isto\./, '');
+    const v = variavel(p, x.nome) ?? campos.map((c) => c[campo]).find(Boolean);
+    const no = /^o\d+$/.test(x.no) && ehRef(v) && !eram.some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
     return nos.has(no) ? [{ ...x, no, era: x.no }] : [];
   });
   const assim = (xs: { nome: string; no: string }[]) => xs.map((x) => `${x.nome}>${x.no}`).sort().join();
