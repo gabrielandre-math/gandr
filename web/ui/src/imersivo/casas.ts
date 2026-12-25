@@ -1,7 +1,7 @@
 // O que a cena abre em casas além do que o programa guarda num vetor: o mapa
 // feito de textos, que vira um quadro de letras, e a lista escrita no próprio
 // `para cada`, que nenhuma variável segura.
-import { soltosDe } from './geral';
+import { soltosDe } from './cartoes';
 import type { Desenho, Passo, Valor } from './rastro';
 
 const separar = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });

@@ -1,0 +1,158 @@
+// A coleção que é campo de um objeto fica dentro do cartão dele: a lista de
+// jogadores do time, o dicionário de contas do banco. Assim ela tem sempre dono,
+// e o cartão nunca fica vazio do lado dela.
+import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
+import { novo, type Atores } from './arranjo';
+import { escritaDe, FORA, foraDoTrecho, larguraDe, pelaClasse, tamanhoDaCasa } from './medidas';
+import { emCasa } from './nome';
+import { ehRef, type Desenho, type Passo, type Valor } from './rastro';
+
+export interface Guardado {
+  /** A coleção, ou as coleções que passam por este campo: uma cópia nova fica no lugar da antiga. */
+  ids: Set<number>;
+  dono: number;
+  campo: string;
+  /** O mais de itens que ela chega a ter, e as letras do maior deles. */
+  n: number;
+  letras: number;
+  /** Num dicionário, as letras da maior chave. */
+  chaves: number;
+  /** Alguma variável aponta para uma posição dela. */
+  indices: boolean;
+  /** Os objetos que passam por ela, na ordem em que entram. */
+  itens: Set<number>;
+  /** Objetos de classes diferentes sem nome próprio: a classe diz mais do que os números. */
+  porClasse: boolean;
+}
+/** Pelo número da coleção. */
+export type Guardados = Map<number, Guardado>;
+/** A coleção que está no campo agora. */
+export const colecaoDe = (g: Guardado, p: Passo): number => p.montao[String(g.dono)]?.campos?.[g.campo]?.ref ?? -1;
+
+/** Mais itens do que isto pedem um bloco só para eles. */
+const MUITOS = 9;
+const ALTO = 44;
+const VAO = 5;
+const LETRA = 22;
+
+export const itensDe = (o: Passo['montao'][string] | undefined): Valor[] => o?.itens ?? o?.entradas?.map((e) => e[1]) ?? [];
+/** Uma chave escrita na casa dela. */
+const chaveEscrita = (v: Valor, p: Passo) => cortar(emCasa(v, p), 14);
+
+/** As coleções do trecho que moram no cartão do dono. O que vale para um objeto vale para todos da mesma classe. */
+export function acharGuardados(passos: Passo[], soltos: (p: Passo) => number[], fora: { has(id: number): boolean }): Guardados {
+  const gs: Guardados = new Map();
+  const doDono = new Map<string, Guardado>();
+  const naoServe = new Set<string>();
+  const doCampo = new Map<number, string>();
+  const vistos = new Set<unknown>();
+  const vezes = new Map<number, [number, number]>();
+  for (const p of passos) {
+    const desenhada = new Map(p.desenhos.map((d) => [d.id, d]));
+    for (const dono of soltos(p)) {
+      const o = p.montao[String(dono)];
+      for (const [campo, v] of Object.entries(o?.campos ?? {})) {
+        const c = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+        if (!c || c.campos || (!c.itens && !c.entradas)) continue;
+        const id = v.ref!;
+        const onde = `${o!.classe}.${campo}`;
+        doCampo.set(id, onde);
+        const d = desenhada.get(id);
+        const k = `${dono}.${campo}`;
+        const g = gs.get(id) ?? doDono.get(k) ?? { ids: new Set(), dono, campo, n: 0, letras: 1, chaves: 0, indices: false, itens: new Set(), porClasse: false };
+        gs.set(id, g);
+        g.ids.add(id);
+        doDono.set(k, g);
+        if (g.dono !== dono || g.campo !== campo || fora.has(id) || d?.cena || (d && d.forma === 'matriz') || p.internos?.has(id)) naoServe.add(onde);
+        if (d) {
+          // com um nome só dela, é uma estrutura do programa que o objeto também guarda
+          const t = vezes.get(id) ?? [0, 0];
+          vezes.set(id, [t[0] + (d.nomes.some((n) => !n.includes('.')) ? 1 : 0), t[1] + 1]);
+          if (d.apontados?.length) g.indices = true;
+        }
+        if (vistos.has(c)) continue;
+        vistos.add(c);
+        const xs = itensDe(c);
+        g.n = Math.max(g.n, xs.length);
+        g.porClasse ||= pelaClasse(xs, p);
+        let classe = 0;
+        for (const x of xs) {
+          const dentro = ehRef(x) ? p.montao[String(x.ref)] : undefined;
+          if (dentro?.campos) g.itens.add(x.ref!);
+          else if (dentro && (dentro.entradas || (dentro.itens?.length ?? 0) > 3)) naoServe.add(onde);
+          g.letras = Math.max(g.letras, emCasa(x, p).length);
+          if (dentro?.classe) classe = Math.max(classe, dentro.classe.length);
+        }
+        if (g.porClasse) g.letras = Math.max(g.letras, classe);
+        for (const [k] of c.entradas ?? []) g.chaves = Math.max(g.chaves, chaveEscrita(k, p).length);
+        if (g.n > MUITOS) naoServe.add(onde);
+      }
+    }
+  }
+  // o mesmo objeto numa coleção de fora, ou a coleção com dois nomes, continua no bloco dela
+  for (const [id, [comNome, todas]] of vezes) if (comNome > todas * 0.4) naoServe.add(doCampo.get(id)!);
+  for (const [id, onde] of doCampo) if (naoServe.has(onde)) gs.delete(id);
+  return gs;
+}
+
+interface Medida {
+  w: number;
+  h: number;
+  casa: number;
+  chave: number;
+  cabe: number;
+  porLinha: number;
+  linhas: number;
+  /** De uma linha de casas até a outra. */
+  passo: number;
+  /** Onde as casas começam, depois do nome do campo. */
+  x: number;
+  y: number;
+}
+/** O espaço da coleção no cartão, com até `maximo` de largura. */
+export function medidaDoGuardado(g: Guardado, maximo: number): Medida {
+  const { w: casa, cabe } = tamanhoDaCasa(Math.min(24, g.letras), ALTO, 18);
+  const chave = g.chaves ? Math.max(ALTO, larguraDe(g.chaves, LETRA) + 18) : 0;
+  const cada = casa + (chave ? chave + 3 : 0) + (chave ? 14 : VAO);
+  const nome = larguraDe(g.campo.length, LETRA) + 16;
+  const n = Math.max(1, g.n);
+  // o nome em cima quando do lado dele só caberia uma casa
+  const emCima = Math.floor((maximo - nome) / cada) < Math.min(2, n);
+  const x = emCima ? 0 : nome;
+  const porLinha = Math.min(n, Math.max(1, Math.floor((maximo - x) / cada)));
+  const linhas = Math.ceil(n / porLinha);
+  const passo = ALTO + 7 + (g.indices ? 26 : 0);
+  const y = emCima ? 28 : 0;
+  return { w: Math.max(nome, x + porLinha * cada), h: y + linhas * passo + 5, casa, chave, cabe, porLinha, linhas, passo, x, y };
+}
+
+const apontadosEm = (g: Guardado, d: Desenho | undefined) => (d?.apontados ?? []).filter((a) => a.eixo === 0 && a.valor >= 0 && a.valor < g.n);
+/** As variáveis que aparecem embaixo de uma casa dela. */
+export const nomesNoGuardado = (g: Guardado, p: Passo) => apontadosEm(g, p.desenhos.find((d) => d.id === colecaoDe(g, p))).filter((a) => !a.campo).map((a) => a.nome);
+
+/** As casas da coleção, a partir do canto (`x0`, `y0`) do lugar dela no cartão. */
+export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, 'passo' | 'pecas'>, x0: number, y0: number): void {
+  const p = e.passo;
+  const id = colecaoDe(g, p);
+  const o = p.montao[String(id)];
+  if (!o) return;
+  const escrita = escritaDe(p, g.porClasse);
+  const d: Desenho = p.desenhos.find((x) => x.id === id) ?? { id, forma: o.entradas ? 'dicionário' : (o.tipo ?? 'vetor'), nomes: [] };
+  const xs = itensDe(o);
+  m.set(`bloco:${id}`, novo({ forma: 'texto', x: x0, y: y0 + (t.y ? 10 : ALTO / 2), z: -2, anc: 'e', texto: g.campo, tam: LETRA, apagado: 0.35, camada: 1 }));
+  const cada = t.casa + (t.chave ? t.chave + 17 : VAO);
+  const em = (k: number): [number, number] => [x0 + t.x + (k % t.porLinha) * cada + (t.chave ? t.chave + 3 : 0) + t.casa / 2, y0 + t.y + Math.floor(k / t.porLinha) * t.passo + ALTO / 2];
+  const apontados = apontadosEm(g, d);
+  const usada = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
+  xs.slice(0, g.n).forEach((v, k) => {
+    const [x, y] = em(k);
+    const chave = chaveDaCasa(d, p, e.pecas, 0, k);
+    const fora = foraDoTrecho(d.trecho, k, apontados);
+    if (o.entradas) m.set(`chave:${chave}`, novo({ x: x - t.casa / 2 - 3 - t.chave / 2, y, z: -3, w: t.chave, h: ALTO, esp: 10, texto: chaveEscrita(o.entradas[k][0], p), tam: LETRA, apagado: 0.3, camada: 1 }));
+    m.set(chave, novo({ x, y, z: -3, w: t.casa, h: ALTO, esp: 12, texto: cortar(escrita(v), t.cabe), tam: 23, apagado: fora ? FORA : 0, usado: usada(k) && !fora ? 1 : 0, camada: 1, entra: [0, -50], sai: [0, -50] }));
+  });
+  if (!xs.length) m.set(`vazio:${id}`, novo({ x: x0 + t.x + 26, y: y0 + t.y + ALTO / 2, z: -3, w: 52, h: ALTO - 6, oco: 1, apagado: 0.45, camada: 1 }));
+  const porCasa = new Map<number, string[]>();
+  for (const a of apontados) porCasa.set(a.valor, [...(porCasa.get(a.valor) ?? []), a.nome]);
+  for (const [k, ns] of porCasa) ns.forEach((n, i) => m.set(`indice:${id}:${n}`, novo({ forma: 'texto', x: em(k)[0] + (i - (ns.length - 1) / 2) * larguraDe(n.length + 1, 22), y: em(k)[1] + ALTO / 2 + 16, z: -3, texto: n, tam: 22, peso: 700, camada: 3 })));
+}

@@ -1,6 +1,9 @@
 // Pontos no plano: quando o programa usa dois números de cada item como
-// coordenadas (`p.x` e `p.y`, `var (ax, ay) = pts[a]`, `xs[i]` com `ys[i]`),
-// a cena mostra também onde eles ficam, com o par em uso ligado.
+// coordenadas, a cena mostra também onde eles ficam, com o par em uso ligado.
+// Quem diz que são coordenadas é a conta, e nunca o nome: a distância de um par
+// a outro, o par que cada posição de dois vetores forma, o passo de uma casa
+// para a do lado. Dois números que só dizem linha e coluna de uma tabela, ou
+// dois vértices, não vão para o plano.
 import { novo, type Ator, type Atores } from './arranjo';
 import { numeroCurto } from './nome';
 import type { Bloco } from './planta';
@@ -13,30 +16,65 @@ interface Ponto {
   y: number;
   nomes: string[];
   usado: boolean;
+  /** O nome que ele tem no programa: sem ele, aparecem as coordenadas. */
+  rotulo?: string;
+  /** De uma segunda lista, ou o ponto procurado: um quadrado. */
+  quadrado?: boolean;
+  apagado?: number;
+}
+interface Traco {
+  k: string;
+  pontos: [number, number][];
+  verde?: number;
+  apagado?: number;
 }
 export interface Plano {
   id: number;
   titulo: string;
   pontos(p: Passo): Ponto[];
+  tracos?(p: Passo): Traco[];
   /** O menor x, o maior x, o menor y e o maior y do trecho inteiro. */
   limites: [number, number, number, number];
   /** Linhas crescem para baixo; num plano, y cresce para cima. */
   paraBaixo: boolean;
+  /** Um tabuleiro: cada posição é uma casa. */
+  casas?: boolean;
 }
+type Candidato = Omit<Plano, 'limites'> & { cantos?: [number, number][]; minimo?: number };
 
 const PARES = [['x', 'y'], ['px', 'py'], ['posx', 'posy'], ['linha', 'coluna'], ['lin', 'col']];
 const numero = (v: Valor | undefined) => (v && (v.tipo === 'inteiro' || v.tipo === 'real') ? Number(v.texto) : NaN);
+const finito = (q: { x: number; y: number }) => Number.isFinite(q.x) && Number.isFinite(q.y);
 /** Menos pontos do que isso não formam uma figura. */
 const POUCOS = 3;
-const MUITOS = 40;
+const MUITOS = 60;
+const NOME = '[\\p{L}_][\\p{L}\\d_]*';
 
-/** Os planos do trecho. Com uma tabela na tela, linha e coluna já têm onde aparecer. */
-export function acharPlanos(passos: Passo[]): Plano[] {
-  const candidatos: Omit<Plano, 'limites'>[] = [];
+/** O par que `v` guarda: uma tupla ou um vetor de dois números. */
+const parDe = (v: Valor | undefined, p: Passo): [number, number] => {
+  const xs = ehRef(v) ? p.montao[String(v.ref)]?.itens : undefined;
+  return xs?.length === 2 ? [numero(xs[0]), numero(xs[1])] : [NaN, NaN];
+};
+/** O texto que diz quem é o objeto, sem as aspas. */
+const rotuloDe = (o: Passo['montao'][string]) => Object.values(o.campos ?? {}).find((v) => v.tipo === 'texto' && v.texto && v.texto !== '""' && v.texto.length < 16)?.texto?.replace(/^"|"$/g, '');
+const indicesEm = (d: Desenho | undefined, k: number) => (d?.apontados ?? []).filter((a) => a.eixo === 0 && a.valor === k).map((a) => a.nome);
+
+/** `a[i] * b[i]`: os dois na mesma posição. */
+const vezes = (t: string, a: string, b: string) => {
+  const m = /^(.+?)\[(.+)\] \* (.+?)\[(.+)\]$/.exec(t);
+  return !!m && m[1] === a && m[3] === b && m[2] === m[4];
+};
+
+/** Os planos do trecho. Com uma tabela na tela, linha e coluna já têm onde aparecer. `juntos`: os vetores lidos com o mesmo índice. */
+export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new Map()): Plano[] {
+  const candidatos: Candidato[] = [];
   const temTabela = passos.some((p) => p.desenhos.some((d) => d.forma === 'matriz'));
   const vetores = new Map<string, Desenho>();
   const classes = new Map<string, [string, string]>();
+  /** Tudo o que o programa calculou, como está no código. */
+  const contas = new Set<string>();
   for (const p of passos) {
+    for (const c of p.contas) for (const x of c.partes) contas.add(x.texto);
     for (const d of p.desenhos) if (d.forma === 'vetor' && !d.cena) for (const n of d.nomes) if (!vetores.has(n)) vetores.set(n, d);
     for (const o of Object.values(p.montao)) {
       if (!o.campos || !o.classe || classes.has(o.classe)) continue;
@@ -47,96 +85,348 @@ export function acharPlanos(passos: Passo[]): Plano[] {
       classes.set(o.classe, nomes && !outros.length && (par![0] !== 'linha' && par![0] !== 'lin' || !temTabela) ? nomes : ['', '']);
     }
   }
+  const todas = [...contas];
+  const vetorEm = (nome: string, p: Passo) => p.desenhos.find((x) => x.id === vetores.get(nome)!.id);
+
+  // ----- objetos -----
+  /** `(f.peso - peso) ** 2 + (f.doce - doce) ** 2`: que campos entram na distância, e as variáveis do outro lado dela. */
+  const distancia = new Map<string, [string, string]>();
+  const deCampo = new RegExp(`(?<![\\w.\\]])${NOME}\\.(${NOME}|${NOME}\\[[01]\\]) - (${NOME}(?:\\.${NOME})*)`, 'gu');
+  for (const t of todas) {
+    const m = [...t.matchAll(deCampo)].map((x) => [x[1], x[2]] as const);
+    const campos = [...new Set(m.map((x) => x[0]))];
+    if (campos.length === 2) distancia.set(campos.join('/'), campos.map((c) => m.find((x) => x[0] === c)![1]) as [string, string]);
+  }
+  for (const [classe, xy] of [...classes]) {
+    if (xy[0]) continue;
+    const o = passos.flatMap((p) => Object.values(p.montao)).find((x) => x.classe === classe);
+    for (const k of distancia.keys()) {
+      const [a, b] = k.split('/');
+      const temOsDois = [a, b].every((c) => o?.campos && c.replace(/\[[01]\]$/, '') in o.campos);
+      if (temOsDois) classes.set(classe, [a, b]);
+    }
+  }
+  /** O valor de `peso` ou de `c[0]` no objeto. */
+  const noCampo = (o: Passo['montao'][string], campo: string, p: Passo): number => {
+    const m = /^(.*)\[([01])\]$/.exec(campo);
+    if (!m) return numero(o.campos?.[campo]);
+    const v = o.campos?.[m[1]];
+    return parDe(v, p)[Number(m[2])];
+  };
   for (const [classe, [cx, cy]] of classes) {
     if (!cx) continue;
     const deLinha = /^lin/i.test(cx);
+    // o ponto de que se mede a distância, quando ele são duas variáveis
+    const alvo = distancia.get(`${cx}/${cy}`)?.every((n) => !n.includes('.')) ? distancia.get(`${cx}/${cy}`)! : null;
+    // `isto.canto.x + isto.largura`: um retângulo a partir de um ponto
+    const lados = [cx, cy].map((c) => {
+      const r = new RegExp(`^(${NOME})\\.(${NOME})\\.${c.replace(/[[\]]/g, '\\$&')} \\+ (${NOME})\\.(${NOME})$`, 'u');
+      return todas.map((t) => r.exec(t)).find((m) => m && m[1] === m[3]);
+    });
+    const quadro = lados[0] && lados[1] && lados[0][2] === lados[1][2] ? { canto: lados[0][2], w: lados[0][4], h: lados[1][4] } : null;
     candidatos.push({
       id: -10 - candidatos.length, titulo: `${classe} no plano`, paraBaixo: deLinha,
+      // a distância entre dois pontos já é uma figura
+      minimo: distancia.has(`${cx}/${cy}`) ? 2 : POUCOS,
       pontos: (p) => {
         const nomes = new Map<number, string[]>();
         const q = p.quadros[p.quadros.length - 1];
         for (const v of [...(q?.variaveis ?? []), ...variaveisDe(p)]) if (ehRef(v.valor) && !nomes.get(v.valor.ref)?.includes(v.nome)) nomes.set(v.valor.ref, [...(nomes.get(v.valor.ref) ?? []), v.nome]);
         const andou = new Set(p.objetos?.passadas ?? []);
-        return Object.entries(p.montao).filter(([, o]) => o.classe === classe).map(([id, o]) => {
-          const [a, b] = [numero(o.campos?.[cx]), numero(o.campos?.[cy])];
-          return { k: `o${id}`, x: deLinha ? b : a, y: deLinha ? a : b, nomes: nomes.get(Number(id)) ?? [], usado: andou.has(Number(id)) };
+        const ps: Ponto[] = Object.entries(p.montao).filter(([, o]) => o.classe === classe).map(([id, o]) => {
+          const [a, b] = [noCampo(o, cx, p), noCampo(o, cy, p)];
+          return { k: `o${id}`, x: deLinha ? b : a, y: deLinha ? a : b, nomes: nomes.get(Number(id)) ?? [], usado: andou.has(Number(id)), rotulo: rotuloDe(o) };
         });
+        if (alvo) {
+          const [x, y] = alvo.map((n) => numero(q?.variaveis.find((v) => v.nome === n)?.valor));
+          ps.push({ k: 'alvo', x, y, nomes: [], usado: true, quadrado: true });
+        }
+        return ps;
       },
+      tracos: quadro
+        ? (p) => Object.entries(p.montao).flatMap(([id, o]) => {
+            const canto = o.campos?.[quadro.canto];
+            const c = ehRef(canto) ? p.montao[String(canto.ref)] : undefined;
+            const [w, h] = [numero(o.campos?.[quadro.w]), numero(o.campos?.[quadro.h])];
+            if (!c || c.classe !== classe || !(w > 0) || !(h > 0)) return [];
+            const [x, y] = [noCampo(c, cx, p), noCampo(c, cy, p)];
+            return [{ k: `quadro${id}`, pontos: [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]] as [number, number][], apagado: 0.1 }];
+          })
+        : undefined,
     });
   }
-  const indicesEm = (d: Desenho | undefined, k: number) => (d?.apontados ?? []).filter((a) => a.eixo === 0 && a.valor === k).map((a) => a.nome);
-  // `var (ax, ay) = pts[a]`
-  for (const nome of passos[0]?.planos ?? []) {
-    if (!vetores.has(nome)) continue;
+
+  // ----- listas de pares -----
+  const lista = (nome: string, p: Passo, quadrado = false, chave = ''): Ponto[] => {
+    const v = vetores.get(nome)!;
+    const d = vetorEm(nome, p);
+    const usadas = d?.marcas?.lidas.length ? d.marcas.lidas : [];
+    return (p.montao[String(v.id)]?.itens ?? []).map((x, k) => {
+      const [a, b] = parDe(x, p);
+      return { k: `${chave}${k}`, x: a, y: b, nomes: indicesEm(d, k), usado: usadas.some(([i, j]) => k >= i && k <= j), quadrado };
+    });
+  };
+  /** O caminho por onde passou cada item de uma lista que troca de lugar no plano. */
+  const rastros = (nome: string) => {
+    const v = vetores.get(nome)!;
+    const onde = new Map<number, { i: number; ponto: [number, number] }[]>();
+    passos.forEach((p, i) => (p.montao[String(v.id)]?.itens ?? []).forEach((x, k) => {
+      const [a, b] = parDe(x, p);
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return;
+      const ps = onde.get(k) ?? onde.set(k, []).get(k)!;
+      const u = ps[ps.length - 1]?.ponto;
+      if (!u || u[0] !== a || u[1] !== b) ps.push({ i, ponto: [a, b] });
+    }));
+    return onde;
+  };
+  const quando = new Map(passos.map((p, i) => [p, i]));
+  // `pontos[i].0 - centros[c].0`
+  const pares = new Map<string, string[]>();
+  for (const t of todas) {
+    const m = new RegExp(`^(${NOME})\\[.+?\\]\\.0 - (${NOME})\\[.+?\\]\\.0$`, 'u').exec(t);
+    if (m && vetores.has(m[1]) && vetores.has(m[2]) && todas.some((x) => x.startsWith(`${m[1]}[`) && x.includes(`.1 - ${m[2]}[`))) pares.set(m[1], [...new Set([...(pares.get(m[1]) ?? [m[1]]), m[2]])]);
+  }
+  for (const [a, [, b]] of pares) {
+    const donos = b ? [...(juntos.get(vetores.get(a)!.id) ?? [])].filter((id) => id !== vetores.get(a)!.id) : [];
+    const caminhos = b ? rastros(b) : null;
     candidatos.push({
-      id: vetores.get(nome)!.id, titulo: `${nome} no plano`, paraBaixo: false,
-      pontos: (p) => {
-        const d = p.desenhos.find((x) => x.id === vetores.get(nome)!.id);
-        return (p.montao[String(vetores.get(nome)!.id)]?.itens ?? []).map((v, k) => {
-          const xs = ehRef(v) ? p.montao[String(v.ref)]?.itens : undefined;
-          return { k: `${k}`, x: numero(xs?.[0]), y: xs?.length === 2 ? numero(xs[1]) : NaN, nomes: indicesEm(d, k), usado: false };
-        });
-      },
+      id: vetores.get(a)!.id, titulo: `${a}${b ? ` e ${b}` : ''} no plano`, paraBaixo: false,
+      pontos: (p) => [...lista(a, p), ...(b ? lista(b, p, true, 'b') : [])],
+      tracos: b
+        ? (p) => {
+            const [xs, ys] = [lista(a, p), lista(b, p)];
+            // de cada ponto até o centro que o vetor do lado diz que é o dele
+            const donoDe = donos.map((id) => p.montao[String(id)]?.itens).find((v) => v?.length === xs.length && v.every((x) => x.tipo === 'inteiro' && Number(x.texto) >= -1 && Number(x.texto) < ys.length));
+            const i = quando.get(p) ?? Infinity;
+            return [
+              ...(donoDe ?? []).flatMap((v, k): Traco[] => (ys[Number(v.texto)] ? [{ k: `dono${k}`, pontos: [[xs[k].x, xs[k].y], [ys[Number(v.texto)].x, ys[Number(v.texto)].y]], apagado: 0.55 }] : [])),
+              ...[...caminhos!].flatMap(([k, ps]): Traco[] => {
+                const ate = ps.filter((x) => x.i <= i).map((x) => x.ponto);
+                return ate.length > 1 ? [{ k: `rastro${k}`, pontos: ate, verde: 0.7 }] : [];
+              }),
+            ];
+          }
+        : undefined,
     });
   }
-  // `xs[i]` com `ys[i]`
+  // `var (ax, ay) = pts[a]`, com a diferença de dois deles numa conta
+  const subtrai = todas.some((t) => new RegExp(`^${NOME} - ${NOME}$`, 'u').test(t));
+  for (const nome of passos[0]?.planos ?? []) {
+    if (!vetores.has(nome) || !subtrai || pares.has(nome)) continue;
+    candidatos.push({ id: vetores.get(nome)!.id, titulo: `${nome} no plano`, paraBaixo: false, pontos: (p) => lista(nome, p).map((q) => ({ ...q, usado: false })) });
+  }
+
+  // ----- dois vetores -----
+  const naMesma = (a: Desenho, b: Desenho) => a.id !== b.id && !!juntos.get(a.id)?.includes(b.id);
+  const deDois = (a: string, b: string, tracos?: Candidato['tracos']) => {
+    const [dx, dy] = [vetores.get(a)!, vetores.get(b)!];
+    candidatos.push({
+      id: dx.id, titulo: `${a} e ${b} no plano`, paraBaixo: false, tracos,
+      pontos: (p) => {
+        const [xs, ys] = [p.montao[String(dx.id)]?.itens ?? [], p.montao[String(dy.id)]?.itens ?? []];
+        const ds = [dx, dy].map((d) => p.desenhos.find((x) => x.id === d.id));
+        return xs.slice(0, ys.length).map((v, k) => ({ k: `${k}`, x: numero(v), y: numero(ys[k]), nomes: [...new Set(ds.flatMap((d) => indicesEm(d, k)))], usado: false }));
+      },
+    });
+  };
   for (const [nome, dx] of vetores) {
+    // `xs[i]` com `ys[i]`
     const par = /^(.*)x(s?)$/i.exec(nome);
     const outro = par && nome.replace(/x(s?)$/i, (t) => (t[0] === 'x' ? 'y' : 'Y') + t.slice(1));
     const dy = outro ? vetores.get(outro) : undefined;
-    if (!dy) continue;
-    candidatos.push({
-      id: dx.id, titulo: `${nome} e ${outro} no plano`, paraBaixo: false,
-      pontos: (p) => {
-        const [a, b] = [p.montao[String(dx.id)]?.itens ?? [], p.montao[String(dy.id)]?.itens ?? []];
-        const ds = [dx, dy].map((d) => p.desenhos.find((x) => x.id === d.id));
-        return a.slice(0, b.length).map((v, k) => ({ k: `${k}`, x: numero(v), y: numero(b[k]), nomes: [...new Set(ds.flatMap((d) => indicesEm(d, k)))], usado: false }));
-      },
-    });
+    if (dy && naMesma(dx, dy)) deDois(nome, outro!);
+    // `horas[i] * notas[i]` e `horas[i] ** 2`: a conta da reta que passa perto dos pontos
+    for (const [b, d] of vetores) {
+      if (b === outro || !naMesma(dx, d) || !contas.has(`${nome}[i] ** 2`) && !todas.some((t) => new RegExp(`^${nome}\\[.+\\] \\*\\* 2$`, 'u').test(t) || vezes(t, nome, nome))) continue;
+      if (!todas.some((t) => vezes(t, nome, b))) continue;
+      const reta = todas.map((t) => new RegExp(`^(${NOME}) \\* ${nome}\\[.+\\] \\+ (${NOME})$`, 'u').exec(t) ?? new RegExp(`^(${NOME}) \\+ (${NOME}) \\* ${nome}\\[.+\\]$`, 'u').exec(t)?.slice().toSpliced(1, 2, ...(new RegExp(`^(${NOME}) \\+ (${NOME}) `, 'u').exec(t) ?? []).slice(1).reverse())).find(Boolean);
+      deDois(nome, b, reta ? (p) => {
+        const [m, n] = [reta[1], reta[2]].map((x) => numero(variaveisDe(p).find((v) => v.nome === x)?.valor));
+        const xs = (p.montao[String(dx.id)]?.itens ?? []).map(numero);
+        if (!Number.isFinite(m) || !Number.isFinite(n) || !xs.length) return [];
+        return [{ k: 'reta', pontos: [Math.min(...xs), Math.max(...xs)].map((x): [number, number] => [x, m * x + n]), verde: 0.8 }];
+      } : undefined);
+    }
   }
-  return candidatos.flatMap((c) => {
+
+  // ----- uma lista de casas que anda: `cobra[0].0 + dl` -----
+  const anda = [...vetores.keys()].find((n) => [0, 1].every((k) => todas.some((t) => t.startsWith(`${n}[`) && t.includes(`].${k} + `))));
+  if (anda) {
+    const dePares = (n: string) => {
+      let algum = false;
+      return passos.every((p) => (p.montao[String(vetores.get(n)!.id)]?.itens ?? []).every((v) => {
+        const [a, b] = parDe(v, p);
+        algum = true;
+        return Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0 && a < 20 && b < 20;
+      })) && algum;
+    };
+    const listas = [anda, ...[...vetores.keys()].filter((n) => n !== anda && dePares(n))].slice(0, 2);
+    const vez = (p: Passo) => variaveisDe(p).flatMap((v) => (ehRef(v.valor) && p.montao[String(v.valor.ref)]?.tipo === 'tupla' ? [{ nome: v.nome, par: parDe(v.valor, p) }] : [])).filter((v) => v.par.every(Number.isInteger));
+    if (dePares(anda))
+      candidatos.push({
+        id: vetores.get(anda)!.id, titulo: listas.join(' e '), paraBaixo: true, casas: true, minimo: 1,
+        pontos: (p) => {
+          const virar = (q: Ponto): Ponto => ({ ...q, x: q.y, y: q.x });
+          const ps = [...lista(anda, p, true).map(virar), ...(listas[1] ? lista(listas[1], p, false, 'b').map(virar) : [])];
+          return [...ps, ...vez(p).filter((v) => !ps.some((q) => q.y === v.par[0] && q.x === v.par[1])).slice(0, 1).map((v): Ponto => ({ k: 'vez', x: v.par[1], y: v.par[0], nomes: [v.nome], usado: false, apagado: 1 }))];
+        },
+      });
+  }
+
+  // ----- duas variáveis: `x * x + y * y <= 1` -----
+  const roda = todas.map((t) => new RegExp(`^(${NOME}) \\* (${NOME}) \\+ (${NOME}) \\* (${NOME}) <=? ([\\d.]+)$`, 'u').exec(t)).find((m) => m && m[1] === m[2] && m[3] === m[4]);
+  if (roda) {
+    const [texto, nx, , ny, , limite] = roda;
+    const jogados: { i: number; x: number; y: number }[] = [];
+    passos.forEach((p, i) => {
+      if (!p.contas.some((c) => c.partes.some((x) => x.texto === texto))) return;
+      // a conta terminou neste passo, com os valores que o passo de antes já tinha
+      const [x, y] = [nx, ny].map((n) => numero(variaveisDe(passos[i - 1] ?? p).find((v) => v.nome === n)?.valor));
+      if (Number.isFinite(x) && Number.isFinite(y)) jogados.push({ i, x, y });
+    });
+    const raio = Math.sqrt(Number(limite));
+    const negativo = jogados.some((q) => q.x < 0 || q.y < 0);
+    if (jogados.length > 3)
+      candidatos.push({
+        id: -5, titulo: `${nx} e ${ny} no plano`, paraBaixo: false, minimo: 0,
+        cantos: negativo ? [[-raio, -raio], [raio, raio]] : [[0, 0], [raio, raio]],
+        pontos: (p) => {
+          const i = quando.get(p) ?? Infinity;
+          const feitos = jogados.filter((q) => q.i <= i);
+          const [x, y] = [nx, ny].map((n) => numero(variaveisDe(p).find((v) => v.nome === n)?.valor));
+          const u = feitos[feitos.length - 1];
+          const agora = Number.isFinite(x) && Number.isFinite(y) && !(u && u.x === x && u.y === y);
+          return [...feitos.map((q, k): Ponto => ({ k: `${k}`, x: q.x, y: q.y, nomes: [], usado: q.x * q.x + q.y * q.y <= raio * raio, rotulo: '' })), ...(agora ? [{ k: `${feitos.length}`, x, y, nomes: [`${nx}, ${ny}`], usado: false }] : [])];
+        },
+        tracos: () => [{ k: 'arco', pontos: Array.from({ length: negativo ? 49 : 25 }, (_, k) => (k * Math.PI) / (negativo ? 24 : 48)).map((a): [number, number] => [raio * Math.cos(a), raio * Math.sin(a)]), apagado: 0.2 }],
+      });
+  }
+
+  // ----- a ordem dos pontos numa lista: um caminho -----
+  const ordens = [...vetores].filter(([, d]) => {
+    let antes = 0;
+    let cresce = true;
+    let mais = 0;
+    for (const p of passos) {
+      const xs = p.montao[String(d.id)]?.itens;
+      if (!xs) continue;
+      if (xs.length < antes || xs.length > antes + 1 || xs.some((x) => x.tipo !== 'inteiro')) cresce = false;
+      antes = xs.length;
+      mais = Math.max(mais, xs.length);
+    }
+    return cresce && mais > 2;
+  });
+  const comCaminho = (c: Candidato): Candidato => {
+    const usam = ordens.filter(([nome, d]) => vetores.get(nome) === d && !juntos.get(c.id)?.includes(d.id) && passos[0]?.usos && Object.values(vetores.get(c.titulo.split(' ')[0])?.nomes ?? []).some((n) => passos[0].usos![n]?.length));
+    if (c.casas || c.id < 0 || !usam.length) return c;
+    const antes = c.tracos;
+    return {
+      ...c,
+      tracos: (p) => {
+        const ps = c.pontos(p);
+        return [...(antes?.(p) ?? []), ...usam.flatMap(([, d]): Traco[] => {
+          const ks = (p.montao[String(d.id)]?.itens ?? []).map((x) => Number(x.texto));
+          return ks.length > 1 && ks.every((k) => ps[k]) && new Set(ks).size === ks.length ? [{ k: `caminho${d.id}`, pontos: ks.map((k): [number, number] => [ps[k].x, ps[k].y]), verde: 0.8 }] : [];
+        })];
+      },
+    };
+  };
+
+  const feitos = new Set<number>();
+  return candidatos.flatMap((q) => {
+    if (feitos.has(q.id)) return [];
+    const c = comCaminho(q);
     const lim: Plano['limites'] = [Infinity, -Infinity, Infinity, -Infinity];
+    const cabe = (x: number, y: number) => ([lim[0], lim[1], lim[2], lim[3]] = [Math.min(lim[0], x), Math.max(lim[1], x), Math.min(lim[2], y), Math.max(lim[3], y)]);
+    for (const [x, y] of c.cantos ?? []) cabe(x, y);
+    if (c.casas) cabe(0, 0);
     let mais = 0;
     let antes = '';
     for (const p of passos) {
-      const chave = Object.keys(p.montao).join();
-      const ps = c.pontos(p).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
-      if (chave === antes && ps.length === mais) continue;
+      const ps = c.pontos(p).filter(finito);
+      const chave = ps.map((x) => `${x.x},${x.y}`).join();
+      if (chave === antes) continue;
       antes = chave;
       mais = Math.max(mais, ps.length);
       if (mais > MUITOS) return [];
-      for (const q of ps) [lim[0], lim[1], lim[2], lim[3]] = [Math.min(lim[0], q.x), Math.max(lim[1], q.x), Math.min(lim[2], q.y), Math.max(lim[3], q.y)];
+      // num tabuleiro, um passo para fora não aumenta o tabuleiro
+      for (const x of ps) if (!c.casas || (x.x >= 0 && x.y >= 0 && x.k !== 'vez')) cabe(x.x, x.y);
+      for (const t of c.tracos?.(p) ?? []) for (const [x, y] of t.pontos) cabe(x, y);
     }
-    return mais >= POUCOS && (lim[1] > lim[0] || lim[3] > lim[2]) ? [{ ...c, limites: lim }] : [];
+    if (mais < (c.minimo ?? POUCOS) || !(lim[1] > lim[0] || lim[3] > lim[2])) return [];
+    feitos.add(q.id);
+    return [{ ...c, limites: lim }];
   });
 }
 
-const LADO = 400;
+const LADO = 420;
+const CASA_DO_TABULEIRO = 76;
 export function blocoDoPlano(plano: Plano, p: Passo): Bloco | null {
-  const ps = plano.pontos(p).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
-  if (ps.length < 2) return null;
-  const [x0, x1, y0, y1] = plano.limites;
-  const k = LADO / Math.max(x1 - x0, y1 - y0);
-  const [w, h] = [Math.max(160, (x1 - x0) * k), Math.max(160, (y1 - y0) * k)];
-  const [W, H] = [w + 190, h + 170];
+  const ps = plano.pontos(p).filter(finito);
+  // o lugar é dele do começo ao fim, enquanto o que ele mostra existe
+  if (!ps.length && !plano.tracos?.(p).length) return null;
+  return plano.casas ? tabuleiro(plano, ps) : noPlano(plano, ps, p);
+}
+
+/** Cada par numa casa de um quadriculado, a linha de cima para baixo. */
+function tabuleiro(plano: Plano, ps: Ponto[]): Bloco {
+  const [cs, ls] = [plano.limites[1] + 1, plano.limites[3] + 1];
+  const u = Math.max(46, Math.min(CASA_DO_TABULEIRO, 560 / Math.max(cs, ls)));
+  const [W, H] = [cs * u + 90, ls * u + 100];
   return {
     w: W,
     h: H,
+    letra: 0.8,
+    por(m, cx, cy) {
+      const c = `plano:${plano.id}`;
+      const em = (x: number, y: number): [number, number] => [cx + 20 + (x - (cs - 1) / 2) * u, cy + 34 + (y - (ls - 1) / 2) * u];
+      m.set(`${c}:titulo`, novo({ forma: 'texto', x: cx + 20, y: cy - H / 2 + 12, texto: plano.titulo, tam: 25, peso: 600, apagado: 0.2 }));
+      for (let l = 0; l < ls; l++) m.set(`${c}:y${l}`, novo({ forma: 'texto', x: em(-0.5, l)[0] - 18, y: em(0, l)[1], texto: String(l), tam: 20, apagado: 0.6 }));
+      for (let k = 0; k < cs; k++) m.set(`${c}:x${k}`, novo({ forma: 'texto', x: em(k, 0)[0], y: em(0, -0.5)[1] - 16, texto: String(k), tam: 20, apagado: 0.6 }));
+      for (let l = 0; l < ls; l++) for (let k = 0; k < cs; k++) m.set(`${c}:casa${l}:${k}`, novo({ x: em(k, l)[0], y: em(k, l)[1], w: u - 5, h: u - 5, esp: 6, apagado: 0.62, camada: -1 }));
+      for (const q of ps) {
+        if (q.x < 0 || q.y < 0 || q.x >= cs || q.y >= ls) continue;
+        const [x, y] = em(q.x, q.y);
+        if (q.k === 'vez') m.set(`${c}:vez`, novo({ x, y, w: u - 8, h: u - 8, oco: 1, texto: q.nomes[0].length < 5 ? q.nomes[0] : '', tam: 18, camada: 1 }));
+        else if (q.quadrado) m.set(`${c}:${q.k}`, novo({ x, y, w: u - 8, h: u - 8, esp: 22, r: 6, usado: 1, texto: q.k, tam: 26, camada: 2 }));
+        else m.set(`${c}:${q.k}`, novo({ forma: 'disco', x, y, w: u * 0.5, h: u * 0.5, esp: 12, camada: 1 }));
+      }
+    },
+  };
+}
+
+function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
+  const [x0, x1, y0, y1] = plano.limites;
+  // com medidas muito diferentes nos dois eixos, cada um tem a escala dele
+  const [dx, dy] = [x1 - x0 || 1, y1 - y0 || 1];
+  const iguais = Math.max(dx, dy) < Math.min(dx, dy) * 4 || x1 === x0 || y1 === y0;
+  const [kx, ky] = iguais ? [LADO / Math.max(x1 - x0, y1 - y0), LADO / Math.max(x1 - x0, y1 - y0)] : [LADO / dx, (LADO * 0.75) / dy];
+  const [w, h] = [Math.max(170, (x1 - x0) * kx), Math.max(170, (y1 - y0) * ky)];
+  const [W, H] = [w + 190, h + 170];
+  const muitos = ps.length > 14;
+  return {
+    w: W,
+    h: H,
+    letra: 0.78,
     por(m: Atores, cx, cy) {
       const [ex, ey] = [cx - w / 2 + 10, cy + 20];
-      const em = (q: { x: number; y: number }): [number, number] => [ex + (q.x - x0) * k + (w - (x1 - x0) * k) / 2, ey + (plano.paraBaixo ? 1 : -1) * ((q.y - y0) * k - ((y1 - y0) * k) / 2)];
+      const em = (q: { x: number; y: number }): [number, number] => [ex + (q.x - x0) * kx + (w - (x1 - x0) * kx) / 2, ey + (plano.paraBaixo ? 1 : -1) * ((q.y - y0) * ky - ((y1 - y0) * ky) / 2)];
       const c = `plano:${plano.id}`;
-      m.set(`${c}:titulo`, novo({ forma: 'texto', x: cx, y: cy - H / 2 + 12, texto: plano.titulo, tam: 23, mono: false, apagado: 0.3 }));
+      m.set(`${c}:titulo`, novo({ forma: 'texto', x: cx, y: cy - H / 2 + 12, texto: plano.titulo, tam: 24, mono: false, apagado: 0.3 }));
       // os dois eixos, com o menor e o maior valor de cada um
       const [esq, dir, cima, baixo] = [ex - 46, ex + w + 40, ey - h / 2 - 46, ey + h / 2 + 40];
       const pe = plano.paraBaixo ? cima : baixo;
       m.set(`${c}:eixos`, novo({ forma: 'aresta', pontos: [[esq, plano.paraBaixo ? baixo : cima], [esq, pe], [dir, pe]], x: esq, y: pe, w: 2, apagado: 0.5, camada: -2 }));
-      const marca = (n: string, texto: number, x: number, y: number, anc: Ator['anc'] = 'c') => m.set(`${c}:${n}`, novo({ forma: 'texto', x, y, texto: numeroCurto(String(texto)), tam: 19, apagado: 0.55, anc }));
-      const fora = plano.paraBaixo ? -18 : 20;
+      const marca = (n: string, texto: number, x: number, y: number, anc: Ator['anc'] = 'c') => m.set(`${c}:${n}`, novo({ forma: 'texto', x, y, texto: numeroCurto(String(texto)), tam: 22, apagado: 0.45, anc }));
+      const fora = plano.paraBaixo ? -20 : 22;
       marca('x0', x0, em({ x: x0, y: y0 })[0], pe + fora);
       if (x1 > x0) marca('x1', x1, em({ x: x1, y: y0 })[0], pe + fora);
       marca('y0', y0, esq - 10, em({ x: x0, y: y0 })[1], 'd');
       if (y1 > y0) marca('y1', y1, esq - 10, em({ x: x0, y: y1 })[1], 'd');
+      for (const t of plano.tracos?.(p) ?? []) {
+        const pontos = t.pontos.map(([x, y]) => em({ x, y }));
+        if (pontos.length > 1) m.set(`${c}:${t.k}`, novo({ forma: 'aresta', pontos, x: pontos[0][0], y: pontos[0][1], w: 3.2, verde: t.verde ?? 0, apagado: t.apagado ?? 0, camada: -1 }));
+      }
       // o caminho entre os pontos que a função de agora tem na mão
       const daqui = p.quadros[p.quadros.length - 1]?.variaveis.map((v) => v.nome) ?? [];
       const naMao = daqui.flatMap((n) => ps.find((q) => q.nomes.includes(n)) ?? []).filter((q, i, xs) => xs.indexOf(q) === i);
@@ -145,13 +435,20 @@ export function blocoDoPlano(plano: Plano, p: Passo): Bloco | null {
           const [a, b] = [em(naMao[i - 1]), em(naMao[i])];
           m.set(`${c}:par:${i}`, novo({ forma: 'aresta', pontos: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], x: a[0], y: a[1], w: 3.4, verde: 0.8, camada: -1 }));
         }
+      const meio = [ps.reduce((s, q) => s + em(q)[0], 0) / Math.max(1, ps.length), 0][0];
       for (const q of ps) {
         const [px, py] = em(q);
         const usa = q.nomes.length > 0;
-        m.set(`${c}:${q.k}`, novo({ forma: 'disco', x: px, y: py, w: 26, h: 26, esp: 10, usado: usa ? 1 : q.usado ? 0.6 : 0 }));
-        const lugares: [number, number, Ator['anc']][] = [[px + 22, py - 14, 'e'], [px - 22, py - 14, 'd'], [px + 22, py + 16, 'e'], [px - 22, py + 16, 'd'], [px, py - 32, 'c'], [px, py + 34, 'c'], [px + 22, py - 38, 'e'], [px - 22, py + 40, 'd']];
-        const nome = usa ? q.nomes.slice(0, 2).join(', ') : `(${numeroCurto(String(plano.paraBaixo ? q.y : q.x))}, ${numeroCurto(String(plano.paraBaixo ? q.x : q.y))})`;
-        m.set(`${c}:${q.k}:${usa ? 'nome' : 'valor'}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: nome, tam: usa ? 24 : 19, peso: usa ? 700 : 500, apagado: usa ? 0 : 0.45, camada: usa ? 5 : 1, tapa: 1, lugares }));
+        const lado = muitos ? 18 : 28;
+        m.set(`${c}:${q.k}`, novo({ forma: q.quadrado ? 'bloco' : 'disco', x: px, y: py, w: lado, h: lado, esp: 10, r: 5, usado: usa ? 1 : q.usado ? 0.7 : 0, camada: q.quadrado ? 1 : 0 }));
+        if (muitos && !usa) continue;
+        // o nome fica do lado de fora do desenho primeiro, longe das ligações
+        const s = px >= meio ? 1 : -1;
+        const [e, d]: [Ator['anc'], Ator['anc']] = s > 0 ? ['e', 'd'] : ['d', 'e'];
+        const lugares: [number, number, Ator['anc']][] = [[px + s * 24, py - 15, e], [px + s * 24, py + 17, e], [px, py - 34, 'c'], [px, py + 36, 'c'], [px - s * 24, py - 15, d], [px - s * 24, py + 17, d], [px + s * 24, py - 40, e], [px - s * 24, py + 42, d]];
+        const coordenadas = `(${numeroCurto(String(plano.paraBaixo ? q.y : q.x))}, ${numeroCurto(String(plano.paraBaixo ? q.x : q.y))})`;
+        const nome = usa ? q.nomes.slice(0, 2).join(', ') : (q.rotulo ?? coordenadas);
+        if (nome) m.set(`${c}:${q.k}:${usa ? 'nome' : 'valor'}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: nome, tam: usa ? 26 : 22, peso: usa ? 700 : 500, apagado: usa ? 0 : 0.35, camada: usa ? 5 : 1, tapa: 1, lugares }));
       }
     },
   };
