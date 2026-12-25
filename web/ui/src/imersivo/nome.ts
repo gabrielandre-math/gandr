@@ -52,6 +52,16 @@ function escritoNoNo(id: number, p: Olhar): string | undefined {
   return m.get(`o${id}`);
 }
 
+/** Um objeto que liga dois da mesma classe, que não é a dele (`Aresta` com `origem` e `destino`): quem são os dois. */
+export function asPontas(p: Olhar, id: number): [number, number] | null {
+  const o = p.montao[String(id)];
+  const refs = Object.values(o?.campos ?? {}).filter(ehRef).filter((v) => p.montao[String(v.ref)]?.campos && !ehOpcao(p, v.ref));
+  if (refs.length !== 2) return null;
+  const [a, b] = refs.map((v) => p.montao[String(v.ref)].classe);
+  return a && a === b && a !== o!.classe ? [refs[0].ref, refs[1].ref] : null;
+}
+
+const COMPRIDOS = 12;
 /** Mais letras do que isso os valores de um objeto não dizem quem ele é. */
 const CURTO = 16;
 /**
@@ -66,6 +76,14 @@ export function nomeDeObjeto(p: Olhar, id: number): string {
   // a função que produz e está parada: ela é a chamada, e não o que guarda
   if (/\(\)$/.test(classe)) return classe;
   const campos = Object.values(o.campos);
+  const liga = asPontas(p, id);
+  if (liga) {
+    const numeros = campos.filter((v) => !ehRef(v) && (v.tipo === 'inteiro' || v.tipo === 'real'));
+    const [a, b] = liga.map((x) => nomeDeObjeto(p, x).replace(/^"(.*)"$/, '$1'));
+    // dois nomes compridos não cabem numa casa: cada um vira as primeiras letras, `Bibl. - Secr.: 3`
+    const curto = (t: string) => (a.length + b.length > COMPRIDOS && t.length > 6 ? `${t.slice(0, 4)}.` : t);
+    return `${curto(a)} - ${curto(b)}${numeros.length === 1 ? `: ${numeroCurto(numeros[0].texto ?? '')}` : ''}`;
+  }
   const textoDe = (cs: Valor[]) => cs.find((v) => v.tipo === 'texto' && v.texto !== '""')?.texto;
   const seu = textoDe(campos);
   if (seu) return seu;
@@ -76,6 +94,9 @@ export function nomeDeObjeto(p: Olhar, id: number): string {
   }
   const simples = campos.filter((v) => !ehRef(v) && ['inteiro', 'real', 'caractere'].includes(v.tipo ?? '')).map((v) => numeroCurto(v.texto ?? '').replace(/^`([^`])`$/u, '$1'));
   const opcoes = campos.flatMap((v) => (ehRef(v) && ehOpcao(p, v.ref) ? [semDono(p.montao[String(v.ref)].classe!)] : []));
+  // um nó com dois números, `2: 3`: a frase diz o mesmo que está escrito nele
+  const noNo = simples.length > 1 ? escritoNoNo(id, p) : undefined;
+  if (noNo && /^-?[\d.]+: -?[\d.]+$/.test(noNo)) return noNo;
   const junto = [simples.join(', '), ...opcoes].filter(Boolean).join(' ');
   if (junto && junto.length <= CURTO) return junto;
   return [simples[0], opcoes[0]].filter(Boolean).join(' ') || (escritoNoNo(id, p) ?? classe);
@@ -109,6 +130,11 @@ export function emCasa(v: Valor, p: Olhar): string {
   const curto = ehRef(v) ? (p.montao[String(v.ref)] as { curto?: string } | undefined)?.curto : undefined;
   if (curto && curto.length > 34) return `${curto.slice(0, 33)}…`;
   const o = v.ref === undefined || v.ref === null ? undefined : p.montao[String(v.ref)];
+  // três valores ou mais: a casa já os separa do resto, e sem os parênteses e as aspas a letra fica maior
+  if (o?.tipo === 'tupla' && o.itens!.length > 2 && o.itens!.every((x) => !ehRef(x))) {
+    const inteiro = emTexto(v, p);
+    return inteiro.length > 8 ? o.itens!.map((x) => emCasa(x, p).replace(/^"(.+)"$/, '$1')).join(', ') : inteiro;
+  }
   // numa tupla, `verdadeiro` por extenso empurra os outros valores para fora da casa
   if (o?.tipo === 'tupla' && o.itens?.some((x) => x.tipo === 'lógico')) return `(${o.itens.map((x) => emCasa(x, p)).join(', ')})`;
   return emTexto(v, p);

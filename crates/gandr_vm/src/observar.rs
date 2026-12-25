@@ -9,7 +9,7 @@ use crate::{Fina, Txt};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gandr_bytecode::Proto;
+use gandr_bytecode::{Constante, Op, Proto};
 use gandr_diagnosticos::Span;
 
 use crate::nativo::Vista;
@@ -177,6 +177,24 @@ impl Caixa {
         }
     }
 
+    /// Os objetos que ela guarda.
+    fn refs(&self, mut f: impl FnMut(u64)) {
+        let mut ver = |v: &Visto| {
+            if let Visto::Ref(id) = v {
+                f(*id);
+            }
+        };
+        match self {
+            Caixa::Vetor(xs) | Caixa::Tupla(xs) | Caixa::Conjunto(xs) => xs.iter().for_each(ver),
+            Caixa::Dicionario(xs) => xs.iter().for_each(|(k, v)| {
+                ver(k);
+                ver(v);
+            }),
+            Caixa::Objeto { campos, .. } => campos.iter().for_each(|(_, v)| ver(v)),
+            Caixa::Funcao(_) | Caixa::Nativo(_) => {}
+        }
+    }
+
     /// Quantos valores a caixa guarda.
     pub fn casas(&self) -> usize {
         match self {
@@ -228,9 +246,23 @@ pub struct Retrato {
     /// Os objetos que só a conta de uma linha que espera segura (idem): em
     /// `juntar(ordenar(a), ordenar(b))`, o resultado de `ordenar(a)`.
     pub em_conta: EmConta,
+    /// Os objetos que nenhuma variável segura ainda (idem).
+    pub no_ar: NoAr,
     /// Em que ordem os objetos de classe foram criados, por identificador: o
     /// identificador só diz a ordem em que cada um foi visto.
     pub idades: Vec<(u64, u64)>,
+}
+
+/// O que uma linha pela metade tem na mão: os objetos já prontos que esperam o
+/// resto dos argumentos, com a altura da chamada que os guarda, e os que a
+/// chamada de dentro está montando para um campo (`g.esq = monta()`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NoAr {
+    pub soltos: Vec<(u64, usize)>,
+    /// O dono, o campo que espera e o objeto que a chamada de dentro monta.
+    pub prometidos: Vec<(u64, Txt, u64)>,
+    montao: Vec<(u64, Rc<Caixa>)>,
+    idades: Vec<(u64, u64)>,
 }
 
 /// As variáveis que deixaram de existir com a última linha do bloco delas, com
@@ -246,8 +278,7 @@ pub struct Saindo {
 /// montão a que só eles levam.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EmConta {
-    pub valores: Vec<Visto>,
-    pub montao: Vec<(u64, Rc<Caixa>)>,
+    montao: Vec<(u64, Rc<Caixa>)>,
 }
 
 /// `Conta.abertas`, `Config.unica`: o nome com o da classe, o valor e as
@@ -278,7 +309,9 @@ impl Retrato {
 
     /// Junta ao montão o que a conta de uma linha que espera segura.
     pub fn com_em_conta(&mut self) {
-        let novas = std::mem::take(&mut self.em_conta.montao);
+        let mut novas = std::mem::take(&mut self.em_conta.montao);
+        // os nós já podem ter vindo com o desenho deles
+        novas.retain(|(id, _)| self.caixa(*id).is_none());
         if !novas.is_empty() {
             self.montao.extend(novas);
             self.montao.sort_by_key(|(id, _)| *id);
@@ -300,6 +333,41 @@ impl Retrato {
             self.montao.sort_by_key(|(id, _)| *id);
         }
         nomes
+    }
+
+    /// Põe à vista os nós prontos que a linha ainda não guardou. Os outros
+    /// objetos do meio de uma conta continuam de fora.
+    pub fn com_os_no_ar(&mut self) {
+        let mut ar = std::mem::take(&mut self.no_ar);
+        let classes = &self.classes;
+        ar.soltos.retain(|(id, _)| {
+            let i = ar.montao.binary_search_by_key(id, |(x, _)| *x);
+            i.is_ok_and(|i| match &*ar.montao[i].1 {
+                Caixa::Objeto { classe, .. } => {
+                    classes.conhece(classe) && classes.tipo_da_ligacao(classe).is_some()
+                }
+                _ => false,
+            })
+        });
+        let mut fila: Vec<u64> = ar.soltos.iter().map(|(id, _)| *id).collect();
+        let mut chegam = std::collections::HashSet::new();
+        while let Some(id) = fila.pop() {
+            let Ok(i) = ar.montao.binary_search_by_key(&id, |(x, _)| *x) else {
+                continue;
+            };
+            if chegam.insert(id) {
+                ar.montao[i].1.refs(|x| fila.push(x));
+            }
+        }
+        ar.montao.retain(|(id, _)| chegam.contains(id));
+        ar.idades.retain(|(id, _)| chegam.contains(id));
+        if !ar.montao.is_empty() {
+            self.montao.append(&mut ar.montao);
+            self.montao.sort_by_key(|(id, _)| *id);
+            self.idades.append(&mut ar.idades);
+            self.idades.sort_unstable();
+        }
+        self.no_ar = ar;
     }
 
     /// A caixa do montão com este número.
@@ -735,6 +803,7 @@ impl Vm {
         r.destaques = self.destaques_vistos(numeracao);
         if self.vistas {
             r.em_conta = self.em_conta(&r.montao, numeracao, &mut r.visualizar);
+            r.no_ar = self.no_ar(&r.montao, numeracao, &mut r.visualizar);
         }
         if classes.iter().any(|c| !c.estaticos.borrow().is_empty()) {
             r.estaticos = self.estaticos(&classes, &r.montao, numeracao, &mut r.visualizar);
@@ -753,13 +822,12 @@ impl Vm {
         /// Uma recursão funda guarda muitos; bastam os de perto.
         const DE_PERTO: usize = 24;
         let mut pendentes = Vec::new();
-        let mut valores = Vec::new();
         for q in self.quadros.windows(2).rev().take(DE_PERTO) {
             let de = q[0].base + q[0].closure.proto.nlocais as usize;
             let conta = self.pilha.get(de..q[1].base).unwrap_or_default();
             for v in conta {
                 if matches!(v, Valor::Objeto(_)) {
-                    valores.push(self.ver(v, numeracao, &mut pendentes));
+                    self.ver(v, numeracao, &mut pendentes);
                 }
             }
         }
@@ -779,10 +847,88 @@ impl Vm {
         }
         let mut novas = self.caixas(pendentes, numeracao, visualizar);
         novas.retain(|(id, _)| montao.binary_search_by_key(id, |(x, _)| *x).is_err());
-        EmConta {
-            valores,
-            montao: novas,
+        EmConta { montao: novas }
+    }
+
+    /// Os objetos que só a conta de uma linha segura: ficam na pilha depois das
+    /// variáveis da função, até a linha usar todos.
+    fn no_ar(
+        &self,
+        montao: &[(u64, Rc<Caixa>)],
+        numeracao: &mut Numeracao,
+        visualizar: &mut Vec<(Txt, Rc<Visualizar>)>,
+    ) -> NoAr {
+        let mut ar = NoAr::default();
+        let mut pendentes = Vec::new();
+        let total = self.quadros.len();
+        for (k, q) in self.quadros.iter().enumerate() {
+            let p = &q.closure.proto;
+            let de = q.base + (p.nlocais as usize).max(p.aridade as usize);
+            let dentro = self.quadros.get(k + 1);
+            // o que vem depois é da chamada de dentro, com ela mesma antes
+            let ate = dentro.map_or(self.pilha.len(), |d| d.base.saturating_sub(1));
+            for v in self.pilha.get(de..ate).into_iter().flatten() {
+                if !matches!(v, Valor::Objeto(o) if o.variante.is_none()) {
+                    continue;
+                }
+                if let Visto::Ref(id) = self.ver(v, numeracao, &mut pendentes) {
+                    if montao.binary_search_by_key(&id, |(x, _)| *x).is_err()
+                        && !ar.soltos.iter().any(|(x, _)| *x == id)
+                    {
+                        ar.soltos.push((id, k));
+                    }
+                }
+            }
+            let (Some(d), Some(Op::GuardaNome(c)), Some(Valor::Objeto(dono))) = (
+                dentro,
+                p.codigo.get(q.ip),
+                self.pilha.get(ate.wrapping_sub(1)),
+            ) else {
+                continue;
+            };
+            let Some(Constante::Texto(campo)) = p.constantes.get(*c as usize) else {
+                continue;
+            };
+            // a variável da chamada de dentro que guarda o que ela monta
+            let pd = &d.closure.proto;
+            let pos = if k + 2 == total {
+                d.ip
+            } else {
+                d.ip.saturating_sub(1)
+            } as u32;
+            let mut dela = pd.nomes_locais.iter().enumerate().filter_map(|(i, nome)| {
+                let (ini, fim) = pd.vida.get(i).copied().unwrap_or((u32::MAX, u32::MAX));
+                if i < pd.aridade as usize || nome.is_empty() || pos < ini || pos >= fim {
+                    return None;
+                }
+                match desembrulhar(self.pilha.get(d.base + i)?) {
+                    v @ Valor::Objeto(_) => Some(v),
+                    _ => None,
+                }
+            });
+            // no construtor, o que se monta é o próprio objeto
+            let achado = match &d.construcao {
+                Some(v) => Some(v.clone()),
+                None => dela.next().filter(|_| dela.next().is_none()),
+            };
+            if let Some(v) = achado {
+                let dono = self.ver(&Valor::Objeto(dono.clone()), numeracao, &mut Vec::new());
+                let monta = self.ver(&v, numeracao, &mut Vec::new());
+                if let (Visto::Ref(a), Visto::Ref(b)) = (dono, monta) {
+                    ar.prometidos.push((a, Txt::from(&**campo), b));
+                }
+            }
         }
+        if !ar.soltos.is_empty() {
+            ar.montao = self.caixas(pendentes, numeracao, visualizar);
+            ar.montao
+                .retain(|(id, _)| montao.binary_search_by_key(id, |(x, _)| *x).is_err());
+            let ids = ar.montao.iter().map(|(id, _)| *id);
+            ar.idades = ids
+                .filter_map(|id| Some((id, numeracao.lugar(id)?)))
+                .collect();
+        }
+        ar
     }
 
     /// O que uma função guarda também tem caixa no montão.

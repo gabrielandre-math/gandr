@@ -5,6 +5,8 @@
 import { ehRef, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 const LINHAS = 3;
+/** Um nome destes embaixo de cada vértice encosta no do vizinho: ele vai uma vez só para a legenda. */
+const COMPRIDO = 8;
 const ALTO = 13;
 const limpo = (v: Valor | undefined) => (v?.texto ?? '').replace(/^["`]([\s\S]*)["`]$/, '$1');
 const ehVertice = (q: Peca) => !!q.chave && (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && !/^o\d+$/.test(q.chave);
@@ -112,6 +114,10 @@ export function anotarVertices(passos: Passo[]): void {
   }
   if (!servem.size) return;
   const feitos = new Map<unknown, Map<string, Desenho>>();
+  /** Os nomes que cada função usa. */
+  const usa = new Map<string, Set<string>>();
+  const funcaoDe = (p: Passo) => p.quadros[p.quadros.length - 1]?.funcao ?? '';
+  for (const p of passos) for (const n of p.daLinha ?? []) (usa.get(funcaoDe(p)) ?? usa.set(funcaoDe(p), new Set()).get(funcaoDe(p))!).add(n);
   for (const p of passos) {
     const nomes = doPasso.get(p);
     if (!nomes) continue;
@@ -124,7 +130,10 @@ export function anotarVertices(passos: Passo[]): void {
       for (const q of d.cena.pecas) if (ehNota(q)) linhas.set(q.chave!.replace(/\.r\d+$/, ''), Math.max(linhas.get(q.chave!.replace(/\.r\d+$/, '')) ?? 0, Number(/\d+$/.exec(q.chave!)![0]) + 1));
       const jaTem = Math.max(0, ...linhas.values());
       // quem já foi visitado é a cor do vértice: um sim que chega a todos não separa ninguém
-      const quais = [...m].filter(([id, x]) => nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`) && (x.tipo === 'sim' ? x.variam.has('verdadeiro') && !x.cheio : x.variam.size > 1 || x.muda));
+      const todas = [...m].filter(([id, x]) => nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`) && (x.tipo === 'sim' ? x.variam.has('verdadeiro') && !x.cheio : x.variam.size > 1 || x.muda));
+      // numa função, o que ela não usa é de outra parte do programa
+      const daqui = todas.filter(([id]) => usa.get(funcaoDe(p))?.has(nomes.get(id)!));
+      const quais = p.quadros.length > 1 && daqui.length ? daqui : todas;
       const notas: Peca[] = [];
       let k = jaTem;
       for (const [id, x] of quais.sort((a, b) => Number(b[1].muda) - Number(a[1].muda) || a[0] - b[0])) {
@@ -132,11 +141,13 @@ export function anotarVertices(passos: Passo[]): void {
         if (k >= LINHAS || (x.tipo === 'medida' && !x.muda && k > 1)) continue;
         const r = doVertice(p, d, id, x.nome, vertices, ponteiros.get(d.id)!);
         if (!r) continue;
+        // o nome é o de agora: na função, `times` se chama `time`
+        const nome = nomes.get(id)!;
         for (const q of vertices) {
           const t = r.de.get(q.chave!);
           if (t === undefined || (x.tipo === 'sim' && t !== 'verdadeiro')) continue;
           const [cx, fundo] = q.tipo === 'circulo' ? [q.cx!, q.cy! + q.r!] : [q.x! + q.largura! / 2, q.y! + q.altura!];
-          notas.push({ tipo: 'texto', chave: `${q.chave}.r${k}`, x: cx, y: fundo + 13 + k * ALTO, texto: x.tipo === 'sim' ? x.nome : `${x.nome} ${t}`, ancora: 'middle', pequeno: true } as Peca);
+          notas.push({ tipo: 'texto', chave: `${q.chave}.r${k}`, x: cx, y: fundo + 13 + k * ALTO, texto: x.tipo === 'sim' ? nome : `${nome} ${t}`, ancora: 'middle', pequeno: true } as Peca);
         }
         k++;
       }
@@ -154,4 +165,33 @@ export function anotarVertices(passos: Passo[]): void {
       return r;
     });
   }
+}
+
+/** Quando a única nota dos vértices tem um nome comprido, o nome sai de baixo de cada um e vai para a legenda do grafo; embaixo fica só o valor. */
+export function nomeNaLegenda(passos: Passo[]): void {
+  const parte = (q: Peca) => /^([\p{L}_][\p{L}\d_]*) (.+)$/u.exec(q.texto ?? '');
+  const notasDe = (d: Desenho) => d.cena!.pecas.filter((q) => ehNota(q) && !/^o\d/.test(q.chave!));
+  const servem = new Map<number, boolean>();
+  const vistas = new Map<unknown, string | null>();
+  const grafos = (p: Passo) => p.desenhos.filter((d) => d.forma === 'grafo' && d.cena);
+  for (const p of passos)
+    for (const d of grafos(p)) {
+      if (servem.get(d.id) === false || vistas.has(d.cena)) continue;
+      const nomes = new Set(notasDe(d).map((q) => (/\.r0$/.test(q.chave!) ? parte(q)?.[1] : undefined)));
+      const [nome] = nomes;
+      vistas.set(d.cena, nome ?? null);
+      if (nomes.size) servem.set(d.id, nomes.size === 1 && !!nome && (servem.get(d.id) || nome.length >= COMPRIDO));
+    }
+  if (![...servem.values()].some(Boolean)) return;
+  const feitos = new Map<unknown, Desenho['cena']>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (!servem.get(d.id) || d.forma !== 'grafo' || !d.cena) return d;
+      // o lugar da legenda fica guardado do começo ao fim
+      const embaixo = vistas.get(d.cena) ?? '';
+      if (!embaixo) return { ...d, embaixo };
+      const cena = feitos.get(d.cena) ?? { ...d.cena, pecas: d.cena.pecas.map((q) => (ehNota(q) ? { ...q, texto: parte(q)![2] } : q)) };
+      feitos.set(d.cena, cena);
+      return { ...d, embaixo, cena };
+    });
 }

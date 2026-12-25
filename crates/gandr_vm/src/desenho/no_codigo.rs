@@ -1199,8 +1199,13 @@ impl<'a> Ctx<'a> {
             let Some(i) = e.indice else { continue };
             e.texto = self.quem_e(&xs[i]);
             // a árvore se arruma por um campo que não é o nome: ele vai junto
-            if let Some((nome, valor)) = self.o_que_decide(&xs[i], &e.texto) {
-                e.rotulo = Some(format!("{} {valor}", nome.trim_end_matches('_')));
+            let decidem = self.o_que_decide(&xs[i], &e.texto);
+            if !decidem.is_empty() {
+                let linhas: Vec<String> = decidem
+                    .iter()
+                    .map(|(nome, valor)| format!("{} {valor}", nome.trim_end_matches('_')))
+                    .collect();
+                e.rotulo = Some(linhas.join("\n"));
                 e.anotado = true;
             }
             if !troca {
@@ -1242,22 +1247,26 @@ impl<'a> Ctx<'a> {
         })
     }
 
-    /// O campo que o programa compara para pôr os objetos em ordem, quando não
-    /// é o que os nomeia (`texto`).
-    fn o_que_decide(&self, v: &Visto, texto: &str) -> Option<(String, String)> {
-        let Caixa::Objeto { classe, campos } = self.caixa(v)? else {
-            return None;
+    /// Os campos que o programa compara para pôr os objetos em ordem, menos o
+    /// que os nomeia (`texto`): o segundo é o que desempata.
+    fn o_que_decide(&self, v: &Visto, texto: &str) -> Vec<(String, String)> {
+        let Some(Caixa::Objeto { classe, campos }) = self.caixa(v) else {
+            return Vec::new();
         };
-        campos.iter().find_map(|(c, v)| match v {
-            Visto::Simples { texto: t, tipo }
-                if matches!(*tipo, "inteiro" | "real")
-                    && self.classes.indicios.ordena(classe, c)
-                    && t != texto =>
-            {
-                Some((c.to_string(), t.clone()))
-            }
-            _ => None,
-        })
+        campos
+            .iter()
+            .filter_map(|(c, v)| match v {
+                Visto::Simples { texto: t, tipo }
+                    if matches!(*tipo, "inteiro" | "real")
+                        && self.classes.indicios.ordena(classe, c)
+                        && t != texto =>
+                {
+                    Some((c.to_string(), t.clone()))
+                }
+                _ => None,
+            })
+            .take(if self.cena { 2 } else { 1 })
+            .collect()
     }
 
     /// Um valor em poucas letras; um objeto, pelo texto ou número que o
