@@ -755,6 +755,11 @@ impl<'a> Ctx<'a> {
         for e in itens.iter_mut().filter(|e| !e.resto) {
             let Some(i) = e.indice else { continue };
             e.texto = self.quem_e(&xs[i]);
+            // a árvore se arruma por um campo que não é o nome: ele vai junto
+            if let Some((nome, valor)) = self.o_que_decide(&xs[i], &e.texto) {
+                e.rotulo = Some(format!("{} {valor}", nome.trim_end_matches('_')));
+                e.anotado = true;
+            }
             if !troca {
                 e.id = Some(DAS_CASAS + id * 1024 + i as u64);
             }
@@ -777,6 +782,24 @@ impl<'a> Ctx<'a> {
             .into(),
             campos: Vec::new(),
             pintura: Pintura::default(),
+        })
+    }
+
+    /// O campo que o programa compara para pôr os objetos em ordem, quando não
+    /// é o que os nomeia (`texto`).
+    fn o_que_decide(&self, v: &Visto, texto: &str) -> Option<(String, String)> {
+        let Caixa::Objeto { classe, campos } = self.caixa(v)? else {
+            return None;
+        };
+        campos.iter().find_map(|(c, v)| match v {
+            Visto::Simples { texto: t, tipo }
+                if matches!(*tipo, "inteiro" | "real")
+                    && self.classes.indicios.ordena(classe, c)
+                    && t != texto =>
+            {
+                Some((c.to_string(), t.clone()))
+            }
+            _ => None,
         })
     }
 

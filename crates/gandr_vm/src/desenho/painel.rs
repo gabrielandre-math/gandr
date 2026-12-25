@@ -15,6 +15,7 @@ use super::extrair::Ctx;
 use super::indicios::RedeNoCodigo;
 use super::ligados::{Dona, Solto};
 use super::no_codigo::Papeis;
+use super::reconhecer::FormasDasClasses;
 use super::redes::Semente;
 use super::{Corpo, Desenho};
 use crate::nativo::Vista;
@@ -114,6 +115,18 @@ pub fn painel(r: &Retrato) -> Painel {
 /// estruturas da biblioteca. Os objetos do programa ele mesmo desenha.
 pub fn painel_da_cena(r: &Retrato) -> Painel {
     montar(r, true)
+}
+
+/// A forma que os nós de cada classe têm na maior parte destes retratos.
+pub fn formas_do_programa<'r>(
+    classes: &super::reconhecer::Classes,
+    retratos: impl Iterator<Item = &'r Retrato>,
+) -> FormasDasClasses {
+    *classes.votos.borrow_mut() = Some(HashMap::new());
+    for r in retratos {
+        montar(r, true);
+    }
+    classes.apurar()
 }
 
 fn montar(r: &Retrato, cena: bool) -> Painel {

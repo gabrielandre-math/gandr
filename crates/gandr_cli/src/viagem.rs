@@ -623,6 +623,14 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         self.retratos.len()
     }
 
+    /// Uns retratos da gravação, do começo ao fim da execução.
+    pub fn amostra(&self, quantos: usize) -> Vec<Retrato> {
+        let passo = self.retratos.len().div_ceil(quantos).max(1);
+        let mut v: Vec<Retrato> = self.retratos.values().rev().step_by(passo).cloned().collect();
+        v.reverse();
+        v
+    }
+
     /// A saída até o passo `k` (antes de ele executar).
     pub fn saida_ate(&self, k: usize) -> &str {
         let n = self.marcos.get(k).map(|m| m.saida).unwrap_or(0);

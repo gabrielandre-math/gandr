@@ -93,6 +93,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             if mesmos > 0 {
                 j.inserir("mesmos", mesmos);
             }
+            s.com_formas(&r);
             let (desenhos, cobertas) = painel_da_cena_json(&r);
             j.inserir("desenhos", desenhos);
             j.inserir("cobertas", cobertas);
@@ -121,6 +122,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             if let (Some(k), Some(r)) = (anterior, v.retrato_do_fim()) {
                 let trecho = v.marcos[k].trecho;
                 let mut f = passo_json(p, trecho, &v.saida, String::new(), &r, antes.as_ref());
+                s.com_formas(&r);
                 let (desenhos, cobertas) = painel_da_cena_json(&r);
                 f.inserir("desenhos", desenhos);
                 f.inserir("cobertas", cobertas);
