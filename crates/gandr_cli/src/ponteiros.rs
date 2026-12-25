@@ -77,6 +77,8 @@ pub struct Rotulo {
     /// Os laços em volta.
     pub lacos: Vec<usize>,
     pub onde: Span,
+    /// `i + j + 1`, com `i + j` já à vista: só aparece na linha que a usa.
+    pub vizinha: bool,
 }
 
 /// `de` e `ate` limitam o trecho de `base` em que a função trabalha.
@@ -1441,6 +1443,8 @@ impl<'a> Analise<'a> {
 /// O que se conclui, até não sair mais nada de novo.
 struct Conclusoes {
     fatos: HashMap<Lugar, Fatos>,
+    /// Limites de um trecho pedido, que não é o em que a chamada trabalha.
+    pedidos: HashSet<Lugar>,
     diretos: HashSet<Lugar>,
     mudou: bool,
 }
@@ -1728,6 +1732,7 @@ impl<'a> Analise<'a> {
                 conta,
                 lacos: x.lacos.clone(),
                 onde: x.expr.span,
+                vizinha: false,
             });
         }
         // com `ini + f` à vista, `ini + f + 1` é a vizinha dela
@@ -1750,11 +1755,9 @@ impl<'a> Analise<'a> {
                     .any(|y| y.conta.as_ref() == Some(&a))
             })
             .collect();
-        let mut k = 0;
-        rs.retain(|_| {
-            k += 1;
-            !vizinha[k - 1]
-        });
+        for (r, v) in rs.iter_mut().zip(vizinha) {
+            r.vizinha = v;
+        }
         rs
     }
 
@@ -1811,6 +1814,7 @@ impl<'a> Analise<'a> {
     fn concluir(&self) -> Conclusoes {
         let mut c = Conclusoes {
             fatos: HashMap::new(),
+            pedidos: HashSet::new(),
             diretos: HashSet::new(),
             mudou: false,
         };
@@ -2230,6 +2234,7 @@ impl<'a> Analise<'a> {
                     };
                     for (de, para) in [(&e, &d), (&d, &e)] {
                         if (de == x || de == y) && self.eh_param(para) && para != x && para != y {
+                            c.pedidos.insert(para.clone());
                             for (base, eixo) in c.de(de) {
                                 if !matches!(base.escopo, Escopo::Funcao(_)) {
                                     c.por(para, &base, eixo);
@@ -2601,7 +2606,8 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
                 eixo: *eixo,
                 sem_lugar: an.sem_lugar.contains(var),
                 fraca: !direta && !limites.contains(var),
-                guardada: !limites.contains(var) && an.so_guarda(&c, var),
+                guardada: c.pedidos.contains(var)
+                    || !limites.contains(var) && an.so_guarda(&c, var),
                 so_em: if limites.contains(var) {
                     Vec::new()
                 } else {

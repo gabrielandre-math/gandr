@@ -227,7 +227,10 @@ function origem(texto: string, p: Passo, partes: Conta['partes'], pecas: Record<
       return i < 0 ? null : { peca: chaveDaCasa(d, p, pecas, 0, i) };
     }
     const is = [...com.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
-    if (is.length === 1) return { casa: [v.ref, 0, is[0]] };
+    // uma linha inteira de uma tabela não sai de nenhuma casa
+    const [m, l] = d ? [] : p.desenhos.flatMap((x) => (x.forma === 'matriz' && x.grade!.includes(v.ref) ? [[x.id, x.grade!.indexOf(v.ref)]] : []))[0] ?? [];
+    if (is.length === 1 && m !== undefined) return { casa: [m, l!, is[0]] };
+    if (is.length === 1) return d?.forma === 'matriz' ? null : { casa: [v.ref, 0, is[0]] };
     if (is.length === 2) return { casa: [v.ref, is[0], is[1]] };
   }
   return null;
@@ -594,7 +597,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     let mostrada = false;
     /** A variável que recebeu o que a chamada devolveu, dita na própria volta. */
     let jaGuardou = '';
-    const lidas = (espera: boolean) => b.desenhos.filter((d) => (espera || !d.espera) && d.grade).flatMap((d) => pecasDos(d, b, pecas, d.marcas?.lidas));
+    // a linha que saiu inteira da tabela (`para cada [a, b] em pares`) acende inteira
+    const inteiras = (d: Desenho) => (d.forma === 'matriz' && !d.letreiro && d.marcas?.linhas.length === 1 && !d.marcas.lidas.length ? d.marcas.linhas : []).map((l) => [l, 0, (b.montao[String(d.grade![l])]?.itens?.length ?? 0) - 1]);
+    const lidas = (espera: boolean) => b.desenhos.filter((d) => (espera || !d.espera) && d.grade).flatMap((d) => pecasDos(d, b, pecas, [...(d.marcas?.lidas ?? []), ...inteiras(d)]));
     const usa = [...lidas(false), ...(b.letras ?? []).flatMap((x) => x.marcas.lidas.flatMap(([de, ate]) => Array.from({ length: Math.min(20, ate - de + 1) }, (_, i) => `letra:${x.nome}:${de + i}`)))];
     const feitos = new Set<number>();
     // o fim de um procedimento: o que ele mudou aparece antes de ele voltar
@@ -662,6 +667,18 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const mudou = d.marcas?.escritas.length || tam(m) !== tam(n) || (m !== n && !!m.itens && !!n.itens && d.forma !== 'matriz' && m.itens.some((x, i) => !mesmoValor(x, n.itens![i])));
           if (!mudou) continue;
           const escritas = pecasDos(d, b, pecas, d.marcas?.escritas);
+          // num quadro de letras, o que o programa guarda é uma linha inteira
+          const daLinha = d.letreiro && d.forma === 'matriz' ? [...new Set(d.marcas!.escritas.map((t) => t[0]))] : [];
+          const [eram, sao] = [m?.itens ?? [], n.itens ?? []];
+          if (daLinha.length === 1 && eram.length === sao.length) {
+            guardar(`${d.nomes[0]}[${daLinha[0]}]`, eram[daLinha[0]], sao[daLinha[0]], { pecas: escritas }, {});
+            continue;
+          }
+          if (d.letreiro && sao.length === eram.length + 1 && eram.every((x, i) => mesmoValor(x, sao[i]))) {
+            const l = eram.length;
+            por(k, 'muda', agora(), 1000, [`${d.nomes[0] ?? 'o quadro'}: entrou a linha ${l}, ${falar(sao[l], b)}.`, ''], { alvo: { pecas: d.forma === 'matriz' ? pecasDos(d, b, pecas, [[l, 0, 59]]).filter((q) => Number(q.split(':')[3]) < (b.montao[String(d.grade![l])]?.itens?.length ?? 0)) : [] }, usa, marco: 'mudança' });
+            continue;
+          }
           if (escritas.length === 1 && d.forma !== 'conjunto') {
             // uma casa só: dá para mostrar a conta que levou a ela
             const [t0, t1] = [d.marcas!.escritas[0], n];
@@ -911,7 +928,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         }
       } else if (/^para\b/.test(trecho) && !doLaco) {
         const aponta = b.desenhos.some((d) => d.apontados?.some((z) => z.nome === x.nome));
-        por(k, 'indice', em(k + 1), aponta ? 520 : 760, [`${x.nome} ${velha || x.valor.texto !== '0' ? 'vai para' : 'começa em'} ${x.valor.texto}.`, ''], { alvo: { variavel: x.nome }, marco: 'volta' });
+        por(k, 'indice', em(k + 1), aponta ? 520 : 760, [`${x.nome} ${velha || x.valor.texto !== '0' ? 'vai para' : 'começa em'} ${x.valor.texto}.`, ''], { alvo: { variavel: x.nome }, ...(b.desenhos.some((d) => !d.espera && inteiras(d).length) && { usa }), marco: 'volta' });
       } else if (doLaco) {
         por(k, 'indice', em(k + 1), 900, [`${x.nome} pega o próximo valor: ${cortar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, usa, marco: 'volta' });
       } else guardar(x.nome, velha?.valor, x.valor, { variavel: x.nome }, {});
@@ -1019,12 +1036,20 @@ function aindaDentro(a: Passo, b: Passo): Passo {
 function deVoltaA(a: Passo, fundo: number, quem: Passo | undefined): Passo {
   const p: Passo = { ...a, quadros: a.quadros.slice(0, fundo) };
   if (!quem) return p;
+  // o campo ou a variável de fora que a chamada mudou já aponta para o lugar novo
+  const isto = variavel(p, 'isto');
+  const campos = ehRef(isto) ? a.montao[String(isto.ref)]?.campos : undefined;
+  const agora = <T extends { nome: string; valor: number }>(xs: T[] | undefined): T[] | undefined =>
+    xs?.map((x) => {
+      const v = variavel(p, x.nome) ?? campos?.[x.nome.replace(/^isto\./, '')];
+      return v?.tipo === 'inteiro' && Number(v.texto) !== x.valor ? { ...x, valor: Number(v.texto) } : x;
+    });
   const desenhos = a.desenhos.map((d) => {
     const dele = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     if (!dele) return d.espera ? d : { ...d, espera: true, apontados: [], trecho: undefined, trechoColunas: undefined };
-    return { ...d, nomes: dele.nomes, espera: dele.espera, apontados: dele.apontados, trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
+    return { ...d, nomes: dele.nomes, espera: dele.espera, apontados: agora(dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
   });
-  return { ...p, desenhos, letras: quem.letras, reta: quem.reta, molde: quem };
+  return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: agora(x.apontados)! })), reta: quem.reta, molde: quem };
 }
 
 /** O que a resposta quer dizer, quando os passos seguintes mostram. */

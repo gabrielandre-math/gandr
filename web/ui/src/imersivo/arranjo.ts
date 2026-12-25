@@ -3,7 +3,7 @@
 // sempre o mesmo arranjo, e a peça leva a chave dela de um estado para o outro:
 // é isso que deixa a cena andar para a frente e para trás.
 import { alcance, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
-import { arranjoGeral, soltosDe } from './geral';
+import { anotarEspera, arranjoGeral, soltosDe, variaveisEmEspera } from './geral';
 import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
 
 export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
@@ -121,7 +121,7 @@ export function indicesNaCena(p: Passo): Set<string> {
 function soltas(e: Pick<Estado, 'passo'> & Partial<Estado>) {
   const p = e.passo;
   const indices = indicesNaCena(p);
-  return variaveisDe(p).filter((v) => !ehRef(v.valor) && !indices.has(v.nome) && v.nome !== e.troca?.nome && v.valor.tipo !== 'nulo');
+  return [...variaveisDe(p), ...variaveisEmEspera(p)].filter((v) => !ehRef(v.valor) && !indices.has(v.nome) && v.nome !== e.troca?.nome && v.valor.tipo !== 'nulo');
 }
 
 /** Em que fileira cada nome fica embaixo das casas: dois que se encostariam ficam um embaixo do outro. */
@@ -331,12 +331,13 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       }
       // as variáveis simples: o valor procurado, a volta do laço de fora
       const simples = soltas(e);
+      const esperam = new Set(variaveisEmEspera(e.passo));
       const largas = simples.map((v) => (v.nome.length + 3 + v.valor.texto!.length) * 0.6);
       const tam = estreita ? Math.min(LETRA, (Math.max(n * passo, 420) - 34 * simples.length) / Math.max(1, largas.reduce((a, b) => a + b, 0))) : LETRA;
       // a coluna erguida na troca sobe até perto delas, com o nome de quem a segura em cima
       const xs = e.passo.montao[String(g.id)]?.itens;
       const emCima = e.troca && xs ? Math.min(teto - 34, -altura(xs[e.troca.p].texto!) - altura(xs[e.troca.q].texto!) - 130) : teto - 34;
-      simples.forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, w) => s + w * tam + 34, 0), y: e.fim ? -alto - 40 : emCima } : { x: -(n * passo) / 2 - lado + 20, y: -28 - (simples.length - 1 - k) * 58 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam, peso: 600, apagado: 0.12 })));
+      simples.forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, w) => s + w * tam + 34, 0), y: e.fim ? -alto - 40 : emCima } : { x: -(n * passo) / 2 - lado + 20, y: -28 - (simples.length - 1 - k) * 58 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam, peso: 600, apagado: esperam.has(v) ? 0.55 : 0.12 })));
       if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && simples.length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
@@ -832,6 +833,7 @@ function abrirPara(c: Camera, m: Atores, vista: Vista): Camera {
 }
 
 function escolher(passos: Passo[], vista: Vista): Arranjo {
+  anotarEspera(passos);
   const { estreita } = vista;
   const estruturas = new Map<number, Desenho>();
   let objetos = false;
@@ -874,7 +876,7 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
 const simplesCabem = (passos: Passo[], n: number) =>
   passos.every((p) => {
     const indices = new Set(p.desenhos.flatMap((d) => (d.apontados || []).map((a) => a.nome)));
-    const vs = variaveisDe(p).filter((v) => !ehRef(v.valor) && !indices.has(v.nome));
+    const vs = [...variaveisDe(p), ...variaveisEmEspera(p)].filter((v) => !ehRef(v.valor) && !indices.has(v.nome));
     return vs.length <= n && vs.every((v) => (v.valor.texto ?? '').length <= 10);
   });
 

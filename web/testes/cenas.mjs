@@ -728,6 +728,123 @@ separa(notas, 0, 4);
   }
 }
 
+// casas, índices e textos: cada nome só na casa que ele diz, e o que o programa ainda usa continua à vista
+{
+  const de = (c, re) => [...c.atores].filter(([k]) => re.test(k));
+  const textos = (c, re) => de(c, re).map(([, a]) => a.texto).join('');
+  const linha = (c) => c.ev.linha;
+
+  // o índice que é uma conta aponta a casa da conta; o nome sozinho, não
+  for (const { onde, cenas } of await cenasDe(`var chuva = [3, 0, 7, 2];
+var soma = 0;
+para dia de 1 ate 4 {
+    soma += chuva[dia - 1];
+}
+escreva(soma);
+`)) {
+    const nomes = new Set(cenas.flatMap((c) => de(c, /^indice:/).map(([, a]) => a.texto)));
+    confere(nomes.has('dia - 1') && !nomes.has('dia'), `conta no índice (${onde}): só a conta aponta`, [...nomes]);
+  }
+
+  // um mapa feito de textos é um quadro de letras, e a linha trocada inteira acende inteira
+  for (const { onde, cenas } of await cenasDe(`var horta = ["..x.", ".xx.", "...."];
+var pes = 0;
+para l em 0..3 {
+    para c em 0..4 {
+        se horta[l][c] == \`x\` { pes += 1; }
+    }
+}
+horta[1] = "oooo";
+escreva(pes);
+`)) {
+    const com = cenas.filter((c) => c.ev.para.passo.desenhos.length);
+    confere(com.every((c) => textos(c, /^casa:/).length === 12), `mapa de textos (${onde}): 12 letras em todos os passos`, com.map((c) => textos(c, /^casa:/).length));
+    const lendo = cenas.find((c) => linha(c) === 5 && c.ev.usa?.length === 1);
+    confere(lendo && /^casa:\d+:0:0$/.test(lendo.ev.usa[0]), `mapa de textos (${onde}): a letra lida acende na linha e na coluna dela`, lendo?.ev.usa);
+    const muda = cenas.find((c) => linha(c) === 8 && c.ev.tipo === 'guarda');
+    confere(muda?.ev.alvo.pecas.length === 4 && muda.ev.frase[0].startsWith('horta[1] era'), `mapa de textos (${onde}): a linha guardada muda inteira`, [muda?.ev.alvo, muda?.ev.frase]);
+  }
+
+  // a lista escrita no próprio laço e o texto que ele lê ficam na tela, também dentro da função chamada
+  for (const { onde, cenas } of await cenasDe(`funcao vogal(c: caractere): logico { retorna c == \`a\` ou c == \`o\`; }
+funcao vogais(t: texto): inteiro {
+    var n = 0;
+    para i em 0..tamanho(t) { se vogal(t[i]) { n += 1; } }
+    retorna n;
+}
+para cada fruta em ["caju", "coco"] { escreva(vogais(fruta)); }
+`)) {
+    const dentro = cenas.filter((c) => c.ev.para.passo.quadros.at(-1)?.funcao === 'vogal' && c.ev.de.passo.quadros.at(-1)?.funcao === 'vogal');
+    confere(dentro.length > 4 && dentro.every((c) => ['caju', 'coco'].includes(textos(c, /^letra:/))), `texto aberto (${onde}): continua aberto na função auxiliar`, dentro.map((c) => textos(c, /^letra:/)));
+    confere(dentro.every((c) => de(c, /^indice:|^nome:/).some(([, a]) => a.texto === 'i')), `texto aberto (${onde}): o índice de quem chamou continua no lugar`);
+  }
+  for (const { onde, cenas } of await cenasDe(`var maior = 0;
+para cada peso em [4, 11, 6] {
+    se peso > maior { maior = peso; }
+}
+`)) {
+    const volta = cenas.filter((c) => linha(c) === 3);
+    confere(volta.length > 3 && volta.every((c) => [...c.atores.values()].filter((a) => ['4', '11', '6'].includes(a.texto) && a.forma !== 'texto').length >= 3), `lista do laço (${onde}): os itens ficam à vista`);
+  }
+
+  // dois limites que se apertam sem vetor nenhum: uma reta com o meio
+  for (const { onde, cenas } of await cenasDe(`var baixo = 1;
+var alto = 64;
+var segredo = 23;
+enquanto baixo < alto {
+    var palpite = (baixo + alto) / 2;
+    se palpite < segredo { baixo = palpite + 1; } senao { alto = palpite; }
+}
+escreva(baixo);
+`)) {
+    const x = (c, n) => [...c.atores].find(([k, a]) => /^(nome|reta:nome):/.test(k) && a.texto === n)?.[1].x;
+    const nela = cenas.filter((c) => linha(c) === 6 && x(c, 'palpite') !== undefined);
+    confere(nela.length > 4 && nela.every((c) => x(c, 'baixo') <= x(c, 'palpite') && x(c, 'palpite') <= x(c, 'alto')), `reta da busca (${onde}): o meio fica entre os limites`, nela.length);
+  }
+
+  // quem espera uma conta continua à vista, e na volta a linha e os índices são os dele
+  for (const { onde, cenas } of await cenasDe(`funcao dobro(x: inteiro): inteiro { var r = x * 2; retorna r; }
+funcao junta(v: inteiro[]): inteiro {
+    var total = 5;
+    para j em 0..tamanho(v) { total += dobro(v[j]); }
+    retorna total;
+}
+var caixas = [3, 8];
+escreva(junta(caixas));
+`)) {
+    const dentro = cenas.filter((c) => linha(c) === 1 && c.ev.de.passo.quadros.at(-1)?.funcao === 'dobro');
+    confere(dentro.length > 3 && dentro.every((c) => c.atores.has('var:total')), `quem espera (${onde}): total não some`);
+    const volta = cenas.filter((c) => linha(c) === 4 && c.ev.para.passo.quadros.at(-1)?.funcao === 'junta');
+    confere(volta.length > 3 && volta.every((c) => !c.ev.para.passo.desenhos.some((d) => d.apontados?.some((a) => a.nome === 'x'))), `volta de chamada (${onde}): os índices são de quem chamou`);
+  }
+
+  // a linha da tabela com nome próprio não aparece outra vez como vetor, e a que vem inteira acende inteira
+  for (const { onde, cenas } of await cenasDe(`var salas = [[4, 1], [7, 9], [2, 6]];
+var maior = 0;
+para cada sala em salas {
+    para k em 0..2 { se sala[k] > maior { maior = sala[k]; } }
+}
+`)) {
+    const c4 = cenas.filter((c) => linha(c) === 4);
+    confere(c4.length > 5 && c4.every((c) => c.ev.para.passo.desenhos.length === 1), `linha da tabela (${onde}): uma vez só`, c4.map((c) => c.ev.para.passo.desenhos.length));
+    const pega = cenas.filter((c) => linha(c) === 3 && c.ev.usa?.length);
+    confere(pega.length === 3 && pega.every((c) => c.ev.usa.length === 2), `linha da tabela (${onde}): a que o laço pega acende inteira`, pega.map((c) => c.ev.usa));
+  }
+
+  // um número que não é vértice não aponta nenhum
+  for (const { onde, cenas } of await cenasDe(`var rua: dicionario<inteiro, inteiro[]> = { 1: [2], 2: [1, 3], 3: [2] };
+funcao anda(casa: inteiro, veio: inteiro) {
+    para cada outra em rua[casa] {
+        se outra != veio { anda(outra, casa); }
+    }
+}
+anda(1, 0);
+`)) {
+    const zero = cenas.filter((c) => c.ev.para.passo.quadros.at(-1)?.variaveis.some((v) => v.nome === 'veio' && v.valor.texto === '0'));
+    confere(zero.length > 2 && zero.every((c) => ![...c.atores.keys()].some((k) => /^vertice:.*:veio$/.test(k))), `vértice que não existe (${onde}): o 0 não aponta`, zero.length);
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
