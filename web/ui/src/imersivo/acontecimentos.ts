@@ -304,6 +304,22 @@ export function chaveDaCasa(d: Desenho, p: Passo, pecas: Record<string, number[]
   return `peca:${d.id}:${pecas[d.id]?.[c] ?? c}`;
 }
 
+/**
+ * O objeto de que a linha fala: o da primeira variável escrita nela que guarda
+ * um. Em `x.r`, o `r` é um campo, e não a variável de fora com o mesmo nome.
+ * Sem linha (a chamada acabou de começar), o que a função recebeu.
+ */
+function objetoDaLinha(p: Passo, linha: string): number | undefined {
+  const objeto = (v: Valor | undefined) => (ehRef(v) && p.montao[String(v.ref)]?.campos ? v.ref : undefined);
+  for (const [n] of linha.replace(/"[^"]*"/g, '""').matchAll(/(?<![\p{L}\d_.])[\p{L}_][\p{L}\d_]*/gu)) {
+    const id = objeto(variavel(p, n));
+    if (id !== undefined) return id;
+  }
+  if (p.quadros.length < 2) return undefined;
+  const daqui = recebidas(p.quadros[p.quadros.length - 1]);
+  return objeto((daqui.find((v) => v.nome !== 'isto' && objeto(v.valor) !== undefined) ?? daqui.find((v) => v.nome === 'isto'))?.valor);
+}
+
 /** As peças de uns trechos de casas, até um tanto que dá para acender. */
 function pecasDos(d: Desenho, p: Passo, pecas: Record<string, number[]>, trechos: number[][] | undefined): string[] {
   const xs: string[] = [];
@@ -920,6 +936,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     repetiu.set(chave, n + 1);
     const novas = [...(extra.alvo?.pecas || []), ...(extra.usa || [])];
     if (!novas.length && extra.alvo?.variavel) novas.push(`var:${extra.alvo.variavel}`);
+    // sem peça nenhuma em uso, a atenção vai para o objeto da linha: na chamada nova, o que ela recebeu
+    const objeto = novas.length || tipo === 'fim' ? undefined : objetoDaLinha(para.passo, trecho.length && tipo !== 'chama' ? (de(p.arquivo)[p.linha - 1] || '').slice(...trecho) : '');
+    if (objeto !== undefined) novas.push(`no:${objeto}`);
     if (novas.length) para = { ...para, foco: (foco = novas.slice(0, 12)) };
     const ler = Math.min(4200, (frase[0].length + frase[1].length) * 34 + 500);
     saida.push({ k, tipo, linha: p.linha, arquivo: p.arquivo, trecho, de: estado, para, frase, dura: Math.max(Math.max(base, ler) * 0.8 ** n, base * 0.45), marco: null, ...recebe, ...extra, ...(novaVolta || extra.marco === 'volta' || extra.volta ? { volta: true } : {}) });
