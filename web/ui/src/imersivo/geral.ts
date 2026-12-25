@@ -9,7 +9,7 @@ import { deLado, emPe as emPeNaTela } from './emPe';
 import { andarNosGrafos, noGrafo, type NoGrafo } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Peca, type Valor } from './rastro';
-import { emCasa, emTexto, ehOpcao, nomeDeObjeto } from './nome';
+import { emCasa, emTexto, ehOpcao, nomeDeObjeto, nomeDaChamada } from './nome';
 import { doLado, emCimaDe, emEscala, fazerPlanta, type Bloco, type Peca as Montavel, type Planta } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
 
@@ -1562,12 +1562,11 @@ function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: { w: num
 /** Os parâmetros de uma função anônima só existem na chamada dela: ficam num quadro à parte. */
 const nomesDaAnonima = (p: Passo) => {
   const q = p.quadros[p.quadros.length - 1];
-  return new Set(q?.funcao === 'anônima' ? q.variaveis.map((v) => v.nome) : []);
+  return new Set(q?.funcao === 'anônima' ? q.variaveis.slice(0, q.proprias).map((v) => v.nome) : []);
 };
-function blocoDaAnonima(cs: CaixaDeVariavel[], maximo: number): Bloco {
+function blocoDaAnonima(cs: CaixaDeVariavel[], maximo: number, nome: string): Bloco {
   const { w, h } = emLinhas(cs, maximo);
   const b = blocoDeVariaveis(cs, maximo, { w, h });
-  const nome = 'função anônima';
   const [W, H] = [Math.max(w + 56, larguraDe(nome.length, 20) + 40), h + 50];
   return {
     w: W,
@@ -2111,7 +2110,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const caixas = caixasDe(p, (id) => seguros.has(id) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
-    if (soltas.length < caixas.length) ms.push({ formas: [blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo)] });
+    if (soltas.length < caixas.length) ms.push({ formas: [blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24))] });
     if (recolhidas.length) ms.push({ formas: formasDasRecolhidas(recolhidas), peso: 0.4 });
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length).filter((f) => f.w);
     if (dasCaixas.length) ms.push({ formas: dasCaixas, peso: 0.6 });

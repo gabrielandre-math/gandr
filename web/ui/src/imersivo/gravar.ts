@@ -1,6 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
+import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -63,10 +64,44 @@ function arredondar(t: string): string {
 const LONGO = /-?\d+\.\d{5,}(?:e-?\d+)?/g;
 const curtos = (t: string) => (/["`]/.test(t) ? t : t.replace(LONGO, arredondar));
 
-function arredondarReais(p: Passo, feitas: Set<object>) {
+/**
+ * `0.6 + 0.6 - 1.2` dá `-2.2e-16` no computador: perto do que entrou na conta,
+ * é zero, e quem confere no papel acha zero.
+ */
+const ehResto = (a: string, b: string, r: string) => /e-|\d\.0{8}/.test(r) && Math.abs(Number(r)) < 1e-12 * Math.max(Math.abs(Number(a)), Math.abs(Number(b)));
+
+function arredondarReais(p: Passo, feitas: Set<object>, restos: Set<string>, anterior?: Passo) {
+  const lido = (o: OperandoLido | undefined) => {
+    if (!o) return;
+    if (o.conta) {
+      const { esq, op, dir } = o.conta;
+      if (/^[+-]$/.test(op) && ehResto(esq.valor, dir.valor, o.valor)) restos.add(o.valor);
+      [esq, dir].forEach(lido);
+    }
+    [...(o.args ?? []), ...(o.dentro ?? [])].forEach(lido);
+    const curto = restos.has(o.valor) ? '0.0' : curtos(o.valor);
+    if (curto !== o.valor) [o.exato, o.valor] = [o.valor, curto];
+  };
+  for (const c of p.contas ?? []) {
+    for (const q of c.perguntas ?? []) [q.esq, q.dir, q.vale, ...(q.args ?? [])].forEach(lido);
+    [...(c.calculos ?? []), c.olhado].forEach(lido);
+    // a conta de uma linha `soma -= x` não vem aberta: os dois lados estão nas partes
+    for (const x of c.partes) [x.valor, x.com] = [restos.has(x.valor) ? '0.0' : curtos(x.valor), x.com && curtos(x.com)];
+    if (c.deu) c.deu = restos.has(c.deu) ? '0.0' : curtos(c.deu);
+  }
+  // `divida -= parte` não vem na conta: o valor de antes está no passo anterior
+  if (anterior) {
+    const comparar = (x: Valor | undefined, y: Valor | undefined) => x?.tipo === 'real' && y?.tipo === 'real' && y.exato === undefined && ehResto(x.exato ?? x.texto!, '0', y.texto!) && restos.add(y.texto!);
+    const [q, r] = [p, anterior].map((z) => z.quadros[z.quadros.length - 1]?.variaveis ?? []);
+    for (const [agora, antes] of [[q, r], [p.globais, anterior.globais]]) for (const v of agora) if (v.valor.tipo === 'real') comparar(antes.find((x) => x.nome === v.nome)?.valor, v.valor);
+    for (const [id, c] of Object.entries(p.montao)) {
+      const velha = anterior.montao[id];
+      if (velha && velha !== c && c.itens?.length === velha.itens?.length) c.itens?.forEach((v, i) => comparar(velha.itens![i], v));
+    }
+  }
   const um = (v: Valor | undefined) => {
     if (v?.tipo === 'real' && v.exato === undefined && v.texto!.length > 6) {
-      const curto = v.texto!.replace(LONGO, arredondar);
+      const curto = restos.has(v.texto!) ? '0.0' : v.texto!.replace(LONGO, arredondar);
       if (curto !== v.texto) [v.exato, v.texto] = [v.texto, curto];
     }
   };
@@ -80,16 +115,29 @@ function arredondarReais(p: Passo, feitas: Set<object>) {
     if (c.campos) Object.values(c.campos).forEach(um);
   }
   for (const d of p.desenhos) for (const x of [d, d.rede]) for (const q of x?.cena?.pecas ?? []) if (q.texto) q.texto = curtos(q.texto);
-  const lido = (o: OperandoLido | undefined) => {
-    if (!o) return;
-    o.valor = curtos(o.valor);
-    if (o.conta) [o.conta.esq, o.conta.dir].forEach(lido);
-  };
-  for (const c of p.contas ?? []) {
-    for (const x of c.partes) [x.valor, x.com] = [curtos(x.valor), x.com && curtos(x.com)];
-    for (const q of c.perguntas ?? []) [q.esq, q.dir, q.vale, ...(q.args ?? [])].forEach(lido);
-    [...(c.calculos ?? []), c.olhado].forEach(lido);
+}
+
+/** Uma função sem nome aparece pelo que faz: `x => x + n (n = 3)`. */
+function mostrarFuncoes(p: Passo & { funcoes?: Record<string, { codigo?: string; guarda: [string, Valor][] }> }, antes?: Passo) {
+  for (const [id, f] of Object.entries(p.funcoes ?? {})) {
+    const c = p.montao[id];
+    if (!c) continue;
+    // no fim do programa, os nomes do que ela lembra já não estão na memória
+    const velha = antes?.montao[id]?.curto;
+    if (!f.guarda.length && velha?.endsWith(')')) {
+      c.curto = velha;
+      continue;
+    }
+    const simples = f.guarda.filter(([, v]) => v.texto !== undefined);
+    const guarda = simples.length ? ` (${simples.slice(0, 3).map(([n, v]) => `${n} = ${curtos(v.texto!)}`).join(', ')})` : '';
+    c.curto = f.codigo || guarda ? `${f.codigo ?? 'função'}${guarda}` : undefined;
   }
+  // o que a função lembra também é variável dela enquanto ela roda
+  p.valores?.forEach((id, i) => {
+    const q = p.quadros[i];
+    const lembra = (p.funcoes?.[String(id)]?.guarda ?? []).filter(([n]) => !q?.variaveis.some((v) => v.nome === n) && !p.globais.some((g) => g.nome === n));
+    if (q && lembra.length) p.quadros = p.quadros.map((x, n) => (n === i ? { ...q, lembra: lembra.length, variaveis: [...q.variaveis, ...lembra.map(([nome, v]) => ({ nome, valor: { ...v } }))] } : x));
+  });
 }
 
 /** Os nós que uma estrutura da biblioteca guarda por dentro já aparecem no desenho dela. */
@@ -317,13 +365,21 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
         de = j.ate;
       }
       const todos = depois ? [...passos, depois] : passos;
-      if (resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set());
+      if (depois) depois.contas = resto;
+      const restos = new Set<string>();
       escolherFormas(todos, doAluno);
       fixarGrafos(todos);
+      todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
+      semSobras(todos);
+      dentroDasProntas(todos, linhas);
+      semConstrutores(todos);
+      if (!depois && resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set(), restos);
       respondidos.sort((a, b) => a - b);
       const feitas = new Set<object>();
+      let anterior: Passo | undefined;
       for (const p of todos) {
-        arredondarReais(p, feitas);
+        arredondarReais(p, feitas, restos, anterior);
+        anterior = p;
         cobrirInternos(p, doAluno);
         if (respondidos.length) p.saida = comRespostas(p.saida, respondidos);
       }
