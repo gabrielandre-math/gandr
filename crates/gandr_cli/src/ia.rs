@@ -284,6 +284,8 @@ pub struct Pedido {
     pub pergunta: String,
     /// A explicação que ele já leu, para a nova ser outra.
     pub anterior: String,
+    /// O jeito de explicar do mascote que o estudante escolheu; vazio é o de sempre.
+    pub jeito: String,
     /// Segunda tentativa, depois de uma resposta em outra língua.
     pub insistir: bool,
     pub exercicio: Option<PedidoDeExercicio>,
@@ -362,6 +364,7 @@ impl Pedido {
             fatos: texto_de(&j, "fatos"),
             pergunta: texto_de(&j, "pergunta"),
             anterior: texto_de(&j, "anterior"),
+            jeito: texto_de(&j, "jeito"),
             insistir: j.obter("insistir").and_then(Json::logico).unwrap_or(false),
             exercicio: (tipo == TipoDePedido::Exercicio).then(|| {
                 let e = j.obter("exercicio").cloned().unwrap_or(Json::objeto());
@@ -536,6 +539,19 @@ fn regra_da_execucao(n: Nivel) -> &'static str {
     }
 }
 
+/// O jeito de explicar de cada mascote do Assistir. Um jeito que este Gandr
+/// não conhece fica com o de sempre. As regras de cima continuam valendo.
+fn jeito_de_explicar(jeito: &str) -> &'static str {
+    match jeito {
+        "direto" => " Jeito de explicar: vá direto. Diga primeiro o que mudou, com o valor, e depois o motivo, em uma ou duas frases.",
+        "calmo" => " Jeito de explicar: vá devagar, na ordem em que as coisas acontecem, como quem explica a alguém que nunca programou. Diga o que é cada parte da linha antes de dizer o resultado.",
+        "pergunta" => " Jeito de explicar: comece com uma pergunta curta sobre este passo, que o aluno consiga responder olhando os valores da tela, e responda logo em seguida. Esta é a única pergunta que você pode fazer por conta própria.",
+        "detalhe" => " Jeito de explicar: conte também em que ordem as partes da linha são calculadas e em que caso o programa faria outra coisa nesta linha, usando só os nomes e os valores dos fatos.",
+        "teste" => " Jeito de explicar: explique em poucas frases e termine com um teste: diga em que linha o aluno pode mudar um valor e o que ele deve observar quando executar de novo. Não escreva o valor novo nem o resultado.",
+        _ => "",
+    }
+}
+
 /// O que vai como instrução de sistema.
 pub fn instrucao(p: &Pedido) -> String {
     if p.tipo == TipoDePedido::Exercicio {
@@ -548,7 +564,11 @@ pub fn instrucao(p: &Pedido) -> String {
         return s;
     }
     let mut s = if p.tipo.da_execucao() {
-        format!("{INSTRUCAO_EXECUCAO}{}", regra_da_execucao(p.nivel))
+        format!(
+            "{INSTRUCAO_EXECUCAO}{}{}",
+            regra_da_execucao(p.nivel),
+            jeito_de_explicar(&p.jeito)
+        )
     } else {
         format!("{MONITOR}{}", p.nivel.regra())
     };
@@ -1891,6 +1911,11 @@ mod testes {
         let s = instrucao(&p);
         assert!(s.contains("Nunca invente um valor") && s.contains("Nível de ajuda: médio"));
         assert!(!s.contains("monitor de programação") && !s.contains("exercício avaliado"));
+        // o mascote muda o jeito, e só um que existe
+        assert!(!s.contains("Jeito de explicar"));
+        let calmo = instrucao(&ler("passo", r#","jeito":"calmo""#));
+        assert!(calmo.contains("Jeito de explicar: vá devagar") && calmo.contains("Nunca invente"));
+        assert_eq!(instrucao(&ler("passo", r#","jeito":"grite""#)), s);
         // outro jeito leva o que já foi lido; uma pergunta vem no lugar
         let de_novo = mensagem(&ler("passo", r#","anterior":"Guardou o maior.""#));
         assert!(de_novo.contains("Guardou o maior.") && de_novo.contains("de outro jeito"));

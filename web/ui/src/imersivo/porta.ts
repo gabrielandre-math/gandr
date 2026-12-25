@@ -14,6 +14,8 @@ export interface CenaAberta {
   tocando(): boolean;
   pausar(): void;
   andar(lado: 1 | -1): void;
+  /** As perguntas da cena que o aluno já respondeu, e quantas ele acertou. */
+  respostas(): { certas: number; total: number };
   /** Leva a cena até um acontecimento e para nele. */
   irPara(i: number): void;
   /** O lugar da cena mudou de tamanho. */
