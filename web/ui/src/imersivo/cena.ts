@@ -1231,7 +1231,9 @@ export function cortarChamada(titulo: string, n: number): string {
   const args = m[2].match(/(?:"[^"]*"?|`[^`]*`?|\([^()]*\)|\[[^\]]*\]|[^,])+/g)?.map((x) => x.trim()) ?? [];
   const junto = () => `${m[1]}(${args.join(', ')})`;
   const ehNome = (x: string) => /^[\p{L}_][\p{L}\d_.]*…?$/u.test(x) && !/^(verdadeiro|falso|nulo)$/.test(x);
-  for (const [serve, fica] of [[ehNome, 3], [ehNome, 0], [(x: string) => /^["`(\[]/.test(x) || / /.test(x), 5]] as [(x: string) => boolean, number][])
+  const comprido = (x: string) => /^["`(\[]/.test(x) || / /.test(x);
+  // `casa(…, 5, …, 4)`: numa recursão são os números que dizem qual chamada é
+  for (const [serve, fica] of [[ehNome, 3], [ehNome, 0], [comprido, 5], [(x: string) => comprido(x) || ehNome(x), 0]] as [(x: string) => boolean, number][])
     for (;;) {
       const sobra = junto().length - n;
       if (sobra <= 0) return junto();
@@ -1241,6 +1243,8 @@ export function cortarChamada(titulo: string, n: number): string {
       // uma lista cortada continua fechada: `[3, 5…]`
       const fim = { '[': ']', '(': ')' }[x[0]] ?? '';
       args[quem[1]] = `${x.replace(/…?[\])]$/, fim ? '' : '$&').slice(0, Math.max(fica, x.length - sobra - 1 - fim.length))}…${fim}`;
+      // só a aspa de abrir não diz nada
+      args[quem[1]] = args[quem[1]].replace(/^["`(\[]…[\])]?$/, '…');
       if (args[quem[1]].length >= quem[0]) break;
     }
   // um número pela metade diria outro valor: sem lugar para eles, fica só o nome
