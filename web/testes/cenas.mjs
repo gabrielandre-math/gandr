@@ -15,7 +15,7 @@ const web = join(import.meta.dirname, '..');
 const pedir = createRequire(join(web, 'ui/package.json'));
 const pasta = mkdtempSync(join(tmpdir(), 'cenas-'));
 await pedir('esbuild').build({
-  stdin: { contents: ['acontecimentos', 'arranjo', 'cena', 'gravar', 'letras', 'rastro'].map((n) => `export * from './${n}';`).join('') + `export { resumo } from '../paineis/usosDaGrade';`, resolveDir: join(web, 'ui/src/imersivo'), loader: 'ts' },
+  stdin: { contents: ['acontecimentos', 'arranjo', 'cena', 'gravar', 'letras', 'rastro'].map((n) => `export * from './${n}';`).join('') + `export { atras, pelosVaos } from './desvio'; export { resumo } from '../paineis/usosDaGrade';`, resolveDir: join(web, 'ui/src/imersivo'), loader: 'ts' },
   bundle: true, format: 'esm', outfile: join(pasta, 'motor.mjs'), logLevel: 'error',
 });
 const m = await import(pathToFileURL(join(pasta, 'motor.mjs')).href);
@@ -2002,6 +2002,14 @@ escreva(tronco.n);
 `)) {
   const nos = cenas.slice(5).flatMap((c) => [...c.atores].filter(([k, a]) => /^cena:\d+:o\d+$/.test(k) && /^\d+$/.test(a.texto)).map(([, a]) => [a.texto, a.cor]));
   confere(nos.length && nos.every(([, cor]) => cor), `cor do nó (${onde}): a tinta da enumeração pinta o nó em todos os passos`, nos.filter(([, cor]) => !cor).slice(0, 3));
+}
+
+// a seta sai da casa quase embaixo de um corredor: com um cartão no meio, ela dá a volta
+for (const sai of [39.3, 40, 40.4]) {
+  const cartao = ([x, y, w, h]) => ({ x, y, w, h });
+  const [de, ate, ...noMeio] = [[96, -437, 692, 453], [431, 604, 213, 96], [335, 15, 689, 283], [335, 318, 367, 156], [-298, 634, 620, 156], [-273, -11, 427, 232], [-112, 356, 427, 232]].map(cartao);
+  const n = m.atras(m.pelosVaos(de, ate, noMeio, [], sai), noMeio, -2);
+  confere(n < 1, `setas: a que sai de ${sai} não passa por dentro do cartão`, n);
 }
 
 // o mesmo nome em dois laços: o índice aponta só para o vetor que a volta de agora percorre
