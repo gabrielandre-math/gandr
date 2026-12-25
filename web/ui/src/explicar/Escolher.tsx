@@ -6,6 +6,7 @@ import { useEstado } from '../estado';
 import * as c from '../controle';
 import type { Quem } from './mascotes/formas';
 import type { Mascote } from './mascotes/motor';
+import { Firme } from './mascotes/frente';
 import { MascoteVivo } from './mascotes/Vivo';
 import { arrumarNome, escolhido, MAX_NOME, nomeDe, nomeServe, pessoaDe, TURMA } from './mascotes/turma';
 import { falarFrase, pararLeitura } from './voz';
@@ -56,7 +57,7 @@ export function Escolher({ deLado, dizer, fim, voltar }: { deLado: boolean; /** 
           <>
             <h3>{PERGUNTA.quem}</h3>
             <p className="explicar-miudo">Cada um explica de um jeito. Dá para trocar depois.</p>
-            <MascoteVivo quem={quem} alca={palco} className="escolher-palco" folga={1.22} />
+            <Firme /><MascoteVivo quem={quem} alca={palco} className="escolher-palco" folga={1.22} />
           </>
         )}
         <div className="escolher-grade" role="radiogroup" aria-label={PERGUNTA.quem} ref={grade} onKeyDown={teclas}>
@@ -112,7 +113,7 @@ function Nome({ quem, deLado, palco, inicial, voltar, pronto }: { quem: Quem; de
   return (
     <form className="escolher do-nome" onSubmit={enviar} noValidate>
       <div className="escolher-rolo">
-        <MascoteVivo quem={quem} alca={palco} className="escolher-palco" folga={1.22} />
+        <Firme /><MascoteVivo quem={quem} alca={palco} className="escolher-palco" folga={1.22} />
         {deLado && <h3><label htmlFor="nomeDoMascote">{PERGUNTA.nome}</label></h3>}
         <div className="escolher-nomes" role="group" aria-label="Sugestões de nome">
           {[pessoa.nome, ...pessoa.nomes].map((n) => (

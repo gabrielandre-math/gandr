@@ -3208,10 +3208,14 @@ kbd,
 }
 .sugestao {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   margin: 4px 0;
   color: var(--texto-2);
+}
+.sugestao > svg {
+  flex: none;
+  margin-top: 0.22em;
 }
 .pilha-chamadas {
   margin: 6px 0;
@@ -9087,6 +9091,16 @@ button.ir-teste:hover {
 .topo-meio #btAssistir {
   border-radius: 0 10px 10px 0;
   margin-right: 6px;
+}
+.topo-telefone .topo-meio #btPasso {
+  border-left: 1px solid var(--bt-borda);
+  border-radius: 10px 0 0 10px;
+}
+.topo-telefone .topo-meio .bt-rodar {
+  border-radius: 10px 10px 10px 4px;
+}
+.topo-telefone .topo-meio #btTestar {
+  margin-left: 6px;
 }
 .topo-meio #btPasso:hover:not(:disabled),
 .topo-meio #btAssistir:hover:not(:disabled) {

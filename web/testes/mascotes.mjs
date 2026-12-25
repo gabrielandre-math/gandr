@@ -17,8 +17,10 @@ function confere(cond, mensagem, detalhe) {
   console.log(`FALHOU: ${mensagem}${detalhe === undefined ? '' : `\n  ${JSON.stringify(detalhe)}`}`);
 }
 const dist = join(import.meta.dirname, '../dist');
-const PAGINA = join(dist, 'teste-mascotes.html');
-const LENTA = join(dist, 'teste-mascotes-lenta.html');
+// PARTE=1/3 roda só um terço dos lugares, para três rodarem ao mesmo tempo
+const [parte, partes] = (process.env.PARTE || '1/1').split('/').map(Number);
+const PAGINA = join(dist, `teste-mascotes-${parte}.html`);
+const LENTA = join(dist, `teste-mascotes-lenta-${parte}.html`);
 
 /** A prova de mentira, a rede que cai, e um contador do que os mascotes desenham. Roda dentro da página. */
 function deMentira() {
@@ -59,7 +61,7 @@ writeFileSync(PAGINA, html);
 writeFileSync(LENTA, html.replace(/<script[^>]*src="\.?\/?app\.js"[^>]*><\/script>/, ''));
 
 const pasta = process.argv[2] || '';
-const nav = await abrirNavegador({ capturas: pasta, porta: 8207 });
+const nav = await abrirNavegador({ capturas: pasta, porta: 8207 + parte });
 let onde = 'window';
 const no = (corpo, ...args) => nav.rodar(`(...a) => { const j = ${onde}, d = j.document; return (${corpo})(j, d, ...a); }`, ...args);
 const ate = (corpo, oQue, ms = 15000, ...args) => nav.ate(`(...a) => { const j = ${onde}, d = j.document; return (${corpo})(j, d, ...a); }`, oQue, ms, ...args);
@@ -85,7 +87,7 @@ async function abrir({ telefone = false, tema = 'claro', pref = {}, busca = '', 
     localStorage.setItem('gandr.tema', tema);
     for (const [k, v] of Object.entries(guarda)) localStorage.setItem(k, v);
   }`, tema, { reduzirAnimacoes: !animado, ...pref }, guarda, manter);
-  const endereco = `teste-mascotes.html${busca}`;
+  const endereco = `teste-mascotes-${parte}.html${busca}`;
   if (telefone) {
     await nav.rodar(`(e) => { document.body.innerHTML = '<iframe id="telefone" src="' + e + '" style="border:0;width:390px;height:780px"></iframe>'; document.body.style.margin = 0; }`, endereco);
     onde = `document.getElementById('telefone').contentWindow`;
@@ -184,7 +186,7 @@ const LUGARES = {
 };
 
 try {
-  const todos = Object.keys(LUGARES);
+  const todos = Object.keys(LUGARES).filter((_, i) => i % partes === parte - 1);
   const pref = { mascote: 'balao', mascoteNomes: { balao: 'Caju' } };
   for (const nome of todos) {
     for (const op of [{ pref }, { pref, tema: 'escuro' }, { pref, telefone: true }, ...(pasta ? [{ pref, telefone: true, tema: 'escuro' }] : [])]) {
@@ -196,6 +198,14 @@ try {
         const fora = await no(`(j, d) => [...d.querySelectorAll('.mascote-aqui')].filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect()).filter((r) => r.left < 0 || r.right > j.innerWidth + 1).length`);
         const naAreaDoCodigo = await tem('.cm-editor .mascote');
         const rolaDeLado = await no(`(j, d) => { for (let e = d.querySelector('.mascote-aqui'); e; e = e.parentElement) if (/auto|scroll/.test(j.getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1) return e.className; return ''; }`);
+        const aVista = await no(`(j, d) => [...d.querySelectorAll('.mascote-aqui')].filter((x) => x.offsetParent && j.getComputedStyle(x).opacity > 0.05).length`);
+        confere(aVista === (nome === 'preferencias' ? 0 : 1), `${nome}: um mascote por vez`, aVista);
+        if (nome === 'erro') confere(await no(`(j, d) => d.querySelector('.sugestao svg').getBoundingClientRect().width >= 13`), 'a lâmpada da sugestão tem o tamanho dela');
+        if (op.telefone && /exercicio|saida/.test(nome)) {
+          const bts = await no(`(j, d) => [...d.querySelectorAll('.topo-meio .bt')].map((b) => { const r = b.getBoundingClientRect(), e = j.getComputedStyle(b); return { e: r.left, d: r.right, cantos: [e.borderTopLeftRadius, e.borderTopRightRadius, e.borderBottomRightRadius] }; })`);
+          const solto = bts.slice(2);
+          confere(solto.every((b, i) => b.cantos.every((c) => parseFloat(c) >= 4) && b.e - bts[i + 1].d >= 4), `${nome}: os botões do alto ficam separados e redondos`, bts);
+        }
         confere(!rolaDeLado, `${nome}: a tela não rola para o lado`, rolaDeLado);
         confere(!fora && !naAreaDoCodigo, `${nome}: cabe na tela e fica fora do código`, { fora, naAreaDoCodigo });
       });
@@ -213,74 +223,99 @@ try {
     });
   }
 
-  await cenario('a abertura', async () => {
-    onde = 'window';
-    for (const [tema, liga, quem = pref] of [['claro', true, {}], ['claro', true], ['escuro', true], ['claro', false]]) {
-      await nav.abrir('/versao.json');
-      await nav.rodar(`(tema, p) => { localStorage.clear(); localStorage.setItem('gandr.tema', tema); localStorage.setItem('gandr.preferencias', JSON.stringify(p)); }`, tema, { guiaVisto: true, ...quem, mascoteNoEditor: liga });
-      await nav.abrir('/teste-mascotes-lenta.html');
-      await esperar(1600);
-      const achou = await tem('.partida .partida-mascote');
-      confere(achou === liga, liga ? 'quem espera vê o mascote' : 'desligado, a abertura fica como era', achou);
-      if (liga) confere(await nav.rodar(`() => { const t = document.querySelector('.partida-mascote'); return t.getContext('2d').getImageData(0, 0, t.width, t.height).data.some((v) => v); }`), `ele está desenhado ${quem === pref ? '' : 'mesmo para quem ainda não escolheu'}`);
-      opcoes = { tema, fora: !liga };
-      await foto('abertura');
-    }
-    await nav.rodar(`() => window.gandrSemRede()`);
-    await esperar(500);
-    confere(/não terminou de baixar/.test(await nav.rodar(`() => document.body.textContent`)), 'a falha da abertura continua dizendo o que houve');
-  });
+  if (parte === 1) {
+    await cenario('a abertura', async () => {
+      onde = 'window';
+      for (const [tema, liga, quem = pref] of [['claro', true, {}], ['claro', true], ['escuro', true], ['claro', false]]) {
+        await nav.abrir('/versao.json');
+        await nav.rodar(`(tema, p) => { localStorage.clear(); localStorage.setItem('gandr.tema', tema); localStorage.setItem('gandr.preferencias', JSON.stringify(p)); }`, tema, { guiaVisto: true, ...quem, mascoteNoEditor: liga });
+        await nav.abrir(`/teste-mascotes-lenta-${parte}.html`);
+        await esperar(1600);
+        const achou = await tem('.partida .partida-mascote');
+        confere(achou === liga, liga ? 'quem espera vê o mascote' : 'desligado, a abertura fica como era', achou);
+        if (liga) confere(await nav.rodar(`() => { const t = document.querySelector('.partida-mascote'); return t.getContext('2d').getImageData(0, 0, t.width, t.height).data.some((v) => v); }`), `ele está desenhado ${quem === pref ? '' : 'mesmo para quem ainda não escolheu'}`);
+        opcoes = { tema, fora: !liga };
+        await foto('abertura');
+      }
+      await nav.rodar(`() => window.gandrSemRede()`);
+      await esperar(500);
+      confere(/não terminou de baixar/.test(await nav.rodar(`() => document.body.textContent`)), 'a falha da abertura continua dizendo o que houve');
+    });
 
-  await cenario('na prova ele não aparece, e depois sim', async () => {
-    for (const tema of ['claro', 'escuro']) {
-      await abrir({ pref, tema, busca: '?atividade=7' });
-      await ate(`(j, d) => !!d.querySelector('.faixa-prova.aberta')`, 'a prova');
-      await esperar(500);
-      await no(`(j, d) => [...d.querySelectorAll('[role=tab]')].find((x) => /Saída/.test(x.textContent))?.dispatchEvent(new j.MouseEvent('mousedown', { bubbles: true, button: 0 }))`);
-      await esperar(500);
-      confere((await quantos()) === 0, 'nenhum mascote durante a prova', await quantos());
-      await foto('prova-aberta');
+    await cenario('na prova ele não aparece, e depois sim', async () => {
+      for (const tema of ['claro', 'escuro']) {
+        await abrir({ pref, tema, busca: '?atividade=7' });
+        await ate(`(j, d) => !!d.querySelector('.faixa-prova.aberta')`, 'a prova');
+        await esperar(500);
+        await no(`(j, d) => [...d.querySelectorAll('[role=tab]')].find((x) => /Saída/.test(x.textContent))?.dispatchEvent(new j.MouseEvent('mousedown', { bubbles: true, button: 0 }))`);
+        await esperar(500);
+        confere((await quantos()) === 0, 'nenhum mascote durante a prova', await quantos());
+        await foto('prova-aberta');
+        await no(`(j) => j.semRede(true)`);
+        await esperar(300);
+        confere(!(await no(`(j, d) => /Você está sem internet/.test(d.querySelector('[data-sonner-toaster]')?.textContent || '')`)), 'na prova o aviso da internet fica só no rodapé');
+        await no(`(j) => j.semRede(false)`);
+        await apertar('Terminar prova');
+        await apertar('Terminar e entregar');
+        await ate(`(j, d) => !!d.querySelector('.faixa-prova.terminou .mascote canvas')`, 'o mascote depois da prova');
+        await esperar(700);
+        await foto('prova-entregue');
+      }
+    });
+
+    await cenario('sem escolher ninguém, é o Broto, e o nome só aparece quando há um', async () => {
+      await LUGARES['saida-vazia']({});
+      await ate(`(j, d) => !!d.querySelector('.vazio .mascote canvas')`, 'o mascote');
+      confere(!(await tem('.mascote-aqui-nome')), 'sem nome dado, nada escrito embaixo');
+      await LUGARES['saida-vazia']({ pref });
+      await ate(`(j, d) => d.querySelector('.vazio .mascote-aqui-nome')?.textContent === 'Caju'`, 'o nome que o aluno deu');
+    });
+
+    await cenario('escolher e dar nome nas Preferências', async () => {
+      await LUGARES.preferencias({});
+      await no(`(j, d) => d.querySelector('.mascotes-pref [data-quem=pilha]').click()`);
+      await escrever('#prefNomeMascote', 'Panqueca');
+      const p = () => no(`(j) => JSON.parse(j.localStorage['gandr.preferencias'])`);
+      confere((await p()).mascote === 'pilha' && (await p()).mascoteNomes.pilha === 'Panqueca', 'guarda quem e o nome', await p());
+      await escrever('#prefNomeMascote', '123');
+      confere((await p()).mascoteNomes.pilha === 'Panqueca' && (await tem('#prefNomeMascote[aria-invalid=true]')), 'nome sem letra não entra');
+      await clicar('#prefMascoteNoEditor');
+      confere((await p()).mascoteNoEditor === false && (await quantos()) === 0, 'desliga na hora');
+    });
+
+    await cenario('parado, ele não gasta', async () => {
+      await LUGARES['saida-vazia']({ animado: true, pref });
+      await ate(`(j) => j.desenhos > 20`, 'ele se mexer');
+      await esperar(12500);
+      const antes = await no(`(j) => j.desenhos`);
+      await esperar(1500);
+      const depois = await no(`(j) => j.desenhos`);
+      confere(depois === antes, 'depois de uns segundos sem novidade, nenhum desenho a mais', [antes, depois]);
+    });
+
+    await cenario('no exercício, o aviso de internet não deixa um buraco', async () => {
+      await LUGARES['exercicio-certo']({ pref });
+      const esquerda = () => no(`(j, d) => { const c = d.querySelector('#exResolvido'); return [...c.children].find((x) => !x.matches('.mascote-aqui')).getBoundingClientRect().left - c.getBoundingClientRect().left; }`);
+      const antes = await esquerda();
       await no(`(j) => j.semRede(true)`);
-      await esperar(300);
-      confere(!(await no(`(j, d) => /Você está sem internet/.test(d.querySelector('[data-sonner-toaster]')?.textContent || '')`)), 'na prova o aviso da internet fica só no rodapé');
-      await no(`(j) => j.semRede(false)`);
-      await apertar('Terminar prova');
-      await apertar('Terminar e entregar');
-      await ate(`(j, d) => !!d.querySelector('.faixa-prova.terminou .mascote canvas')`, 'o mascote depois da prova');
-      await esperar(700);
-      await foto('prova-entregue');
-    }
-  });
+      await ate(`(j, d) => !!d.querySelector('.torrada-mascote canvas')`, 'o aviso');
+      await esperar(900);
+      await foto('exercicio-sem-internet');
+      const depois = await esquerda();
+      confere(antes > 60 && depois < 24, 'o texto ocupa o lugar dele', [antes, depois]);
+    });
 
-  await cenario('sem escolher ninguém, é o Broto, e o nome só aparece quando há um', async () => {
-    await LUGARES['saida-vazia']({});
-    await ate(`(j, d) => !!d.querySelector('.vazio .mascote canvas')`, 'o mascote');
-    confere(!(await tem('.mascote-aqui-nome')), 'sem nome dado, nada escrito embaixo');
-    await LUGARES['saida-vazia']({ pref });
-    await ate(`(j, d) => d.querySelector('.vazio .mascote-aqui-nome')?.textContent === 'Caju'`, 'o nome que o aluno deu');
-  });
-
-  await cenario('escolher e dar nome nas Preferências', async () => {
-    await LUGARES.preferencias({});
-    await no(`(j, d) => d.querySelector('.mascotes-pref [data-quem=pilha]').click()`);
-    await escrever('#prefNomeMascote', 'Panqueca');
-    const p = () => no(`(j) => JSON.parse(j.localStorage['gandr.preferencias'])`);
-    confere((await p()).mascote === 'pilha' && (await p()).mascoteNomes.pilha === 'Panqueca', 'guarda quem e o nome', await p());
-    await escrever('#prefNomeMascote', '123');
-    confere((await p()).mascoteNomes.pilha === 'Panqueca' && (await tem('#prefNomeMascote[aria-invalid=true]')), 'nome sem letra não entra');
-    await clicar('#prefMascoteNoEditor');
-    confere((await p()).mascoteNoEditor === false && (await quantos()) === 0, 'desliga na hora');
-  });
-
-  await cenario('parado, ele não gasta', async () => {
-    await LUGARES['saida-vazia']({ animado: true, pref });
-    await ate(`(j) => j.desenhos > 20`, 'ele se mexer');
-    await esperar(12500);
-    const antes = await no(`(j) => j.desenhos`);
-    await esperar(1500);
-    const depois = await no(`(j) => j.desenhos`);
-    confere(depois === antes, 'depois de uns segundos sem novidade, nenhum desenho a mais', [antes, depois]);
-  });
+    await cenario('o de trás volta quando a janela fecha', async () => {
+      await LUGARES.busca({ pref });
+      await esperar(500);
+      const atras = `(j, d) => +j.getComputedStyle(d.querySelector('.vazio .mascote-aqui')).opacity`;
+      confere((await no(atras)) === 0, 'com a busca aberta, o da saída some');
+      await no(`(j, d) => d.querySelector('.paleta input').dispatchEvent(new j.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+      await ate(`(j, d) => !d.querySelector('.paleta')`, 'a busca fechar');
+      await esperar(500);
+      confere((await no(atras)) === 1, 'fechada, ele volta', await no(atras));
+    });
+  }
 } finally {
   rmSync(PAGINA, { force: true });
   rmSync(LENTA, { force: true });
