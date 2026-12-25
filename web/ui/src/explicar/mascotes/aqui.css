@@ -1,6 +1,8 @@
 .mascote { display: block; position: relative; }
 .mascote canvas { position: absolute; bottom: 0; display: block; pointer-events: none; }
 .mascote-aqui { flex: none; display: inline-flex; flex-direction: column; align-items: center; user-select: none; -webkit-user-select: none; }
+.mascote-aqui { transition: opacity 0.2s; }
+.mascote-aqui.atras { opacity: 0; pointer-events: none; }
 .mascote-aqui > span:first-child, .mascote-aqui .mascote { display: block; width: 100%; }
 .mascote-aqui .mascote { height: 100%; }
 .mascote-aqui-nome { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 560; line-height: 1.5; color: var(--texto-3); }
