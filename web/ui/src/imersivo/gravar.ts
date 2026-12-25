@@ -309,6 +309,24 @@ function nomesDeFora(passos: Passo[]) {
   if (nomes.size) for (const p of passos) for (const d of p.desenhos) if (nomes.has(d.id) && d.nomes.every((n) => n.startsWith('isto.') || n === nomes.get(d.id))) d.deFora = nomes.get(d.id);
 }
 
+/** Os objetos de um vetor que já é uma árvore estão nos nós dela, com o nome e o campo que decide a ordem: o cartão de cada um seria a mesma coisa de novo. */
+function soNaArvore(passos: Passo[]) {
+  const dela = new Set<number>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.id < 1e9 || d.forma !== 'árvore' || !d.nomes.some((n) => n.includes('.'))) continue;
+      for (const v of p.montao[String(d.id - 1e9)]?.itens ?? []) {
+        const cs = ehRef(v) ? Object.values(p.montao[String(v.ref)]?.campos ?? {}) : [];
+        if (cs.length && cs.length <= 3 && !cs.some(ehRef)) dela.add(v.ref!);
+      }
+    }
+  if (!dela.size) return;
+  for (const p of passos) {
+    const aqui = [...dela].filter((id) => p.montao[String(id)] && !p.cobertas?.includes(id));
+    if (aqui.length) [p.cobertas, p.internos] = [[...(p.cobertas ?? []), ...aqui], new Set([...(p.internos ?? []), ...aqui])];
+  }
+}
+
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
@@ -457,6 +475,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       prepararCasas(todos);
       nomesDeFora(todos);
       escolherFormas(todos, doAluno);
+      soNaArvore(todos);
       foraDoHeap(todos);
       casasDosBits(todos);
       fixarGrafos(todos);

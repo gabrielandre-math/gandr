@@ -314,6 +314,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const formasDasChamadas = (b: Bloco): Montavel => ({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
   /** De cada passo, as estruturas que ficam grandes. As outras viram uma linha com o nome e os valores. */
   const grandes = new Map<number, Set<number>>();
+  /** As que já se leem inteiras no grafo ou na árvore delas: recolhidas, nem a linha de texto aparece. */
+  const noDesenho = new Set<number>();
   {
     const contas = new Map<string, number>();
     const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
@@ -323,7 +325,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const ms = montagens(e, quais);
       if (quais.has(OBJETOS) && temObjetos(p)) comObjetos(ms, formasDosObjetos(e));
       const repetidas = naTabela(p, quais);
-      const rs = aVista(p).filter((d) => !quais.has(d.id) && !repetidas.has(d.id)).map((d) => recolher(d, e, t, estreita));
+      const rs = aVista(p).filter((d) => !quais.has(d.id) && !repetidas.has(d.id) && !(noDesenho.has(d.id) && quais.has(d.id + 1e9))).map((d) => recolher(d, e, t, estreita));
       if (rs.length) ms.push({ formas: formasDasRecolhidas(rs), peso: 0.4 });
       const cs = formasDasCaixas([], p, 0).filter((f) => f.w);
       if (cs.length) ms.push({ formas: cs, peso: 0.6 });
@@ -382,7 +384,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       });
       // o que ficou de fora volta quando cabe no trecho inteiro em que estaria escondido
       const todas = new Set(doPasso.flatMap((x) => x.ids));
-      for (const id of [...todas].sort((a, b) => pesoDe(b) - pesoDe(a))) {
+      for (const id of [...todas].filter((id) => !noDesenho.has(id)).sort((a, b) => pesoDe(b) - pesoDe(a))) {
         for (let i = 0; i < doPasso.length; ) {
           const fora = (k: number) => k < doPasso.length && doPasso[k].ids.includes(id) && !doPasso[k].quais.has(id);
           if (!fora(i)) {
@@ -429,10 +431,37 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const miudos = (e: ReturnType<typeof escolher>) => e.doPasso.reduce((s, x, i) => s + Math.min(1, 3 * Math.max(0, 1 - letraCom(passos[i], x.ids, x.quais) / (estreita ? 0.36 : 0.4))), 0) / passos.length;
     const defeito = (e: ReturnType<typeof escolher>) => e.trocas * 1.5 + miudos(e) * 40;
     const fora = new Set<number>();
+    // o grafo do dicionário, a árvore do vetor: a mesma informação duas vezes só cabe numa cena folgada, e quem recolhe é a tabela, não o desenho
+    const media = (e: ReturnType<typeof escolher>) => e.doPasso.reduce((s, x, i) => s + letraCom(passos[i], x.ids, x.quais), 0) / passos.length;
+    const comDesenho = new Map<number, [number, number]>();
+    for (const p of passos) {
+      const ids = new Set(p.desenhos.map((d) => d.id));
+      for (const d of p.desenhos) {
+        if (d.id >= 1e9 || d.forma === 'matriz') continue;
+        const [n, k] = comDesenho.get(d.id) ?? [0, 0];
+        comDesenho.set(d.id, [n + 1, k + (ids.has(d.id + 1e9) ? 1 : 0)]);
+      }
+    }
+    const repetem = [...comDesenho].filter(([, [n, k]]) => k > n * 0.8).map(([id]) => id);
+    const comTudo = repetem.length ? media(melhor!) : 1;
+    if (comTudo < (estreita ? 0.42 : 0.5)) {
+      for (const id of repetem) noDesenho.add(id);
+      contas.clear();
+      const e = escolher(estreita ? 0.38 : 0.42, 0.32, noDesenho);
+      // um vetor curto ainda ensina onde cada nó mora: ele só sai quando a cena ganha com isso
+      const curto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.includes(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12));
+      if (media(e) > comTudo * (curto ? 1.1 : 1.04)) {
+        melhor = e;
+        for (const id of repetem) fora.add(id);
+      } else {
+        noDesenho.clear();
+        contas.clear();
+      }
+    }
     // uma que passa pela tela e some não é a que ocupa o lugar, e uma tabela, uma fila ou uma árvore em texto não diz nada
     const presente = new Map<number, number>();
     for (const x of melhor!.doPasso) for (const id of x.ids) presente.set(id, (presente.get(id) ?? 0) + 1);
-    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && !t.tabela.has(id) && !t.desenhadas.has(id) && pesoDe(id) < 0.85 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
+    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && !fora.has(id) && !t.tabela.has(id) && !t.desenhadas.has(id) && pesoDe(id) < 0.85 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
     let atual = defeito(melhor!);
     while (atual > 4 && pouco.length && fora.size < 6) {
       fora.add(pouco.shift()!);
@@ -513,7 +542,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const quais = grandes.get(moldeDe(p).passo);
     const repetidas = naTabela(p, quais);
     const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
-    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id)).map((d) => recolher(d, e, t, estreita));
+    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id) && !(noDesenho.has(d.id) && ds.some((x) => x.id === d.id + 1e9))).map((d) => recolher(d, e, t, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));
