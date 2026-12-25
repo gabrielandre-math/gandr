@@ -99,7 +99,9 @@ try {
     await tocar('#teclaDesfazer');
     confere((await codigo()) === antes, 'desfazer volta o texto');
     await tocar('#teclaTab');
-    confere((await codigo()) !== antes, 'Tab recua');
+    confere((await codigo()) === antes, 'Tab numa linha já no recuo certo não a tira do lugar', await codigo());
+    await tocar('#teclaTab');
+    confere((await codigo()) === `    ${antes}`, 'Tab de novo passa um nível', await codigo());
     await tocar('#teclaDesfazer');
     await tocar('#teclaFechar');
     await altura(740);
