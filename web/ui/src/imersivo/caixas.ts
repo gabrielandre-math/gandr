@@ -15,6 +15,8 @@ export interface CaixaDeVariavel {
   nulo: boolean;
   w: number;
   tam: number;
+  /** Uma função guardada: o corpo dela em até três linhas. */
+  linhas?: string[];
   /** De quem chamou a função de agora, e ainda vai ser usada na linha que espera. */
   espera?: boolean;
 }
@@ -38,11 +40,30 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       return !(p.cobertas || []).includes(v.valor.ref) || !!p.internos?.has(v.valor.ref);
     })
     .map((v) => {
+      const curto = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;
+      if (curto && curto.length > 20) {
+        const linhas = emAteTres(curto, estreita ? 34 : 38);
+        const tam = linhas.length > 2 ? 20 : 23;
+        return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+      }
       const texto = pelasPontas(emTexto(v.valor, p), estreita ? 32 : 46);
       // um texto comprido vem em letra menor, para caber inteiro
       const tam = texto.length > 20 ? 25 : 34;
       return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     });
+}
+/** Um pedaço de código em até três linhas de `n` letras, quebrado entre as palavras: só o que passa disso é cortado. */
+export function emAteTres(s: string, n: number): string[] {
+  const linhas = [''];
+  for (const x of s.split(' ')) {
+    const u = linhas[linhas.length - 1];
+    if (!u) linhas[linhas.length - 1] = x;
+    else if (u.length + 1 + x.length <= n) linhas[linhas.length - 1] = `${u} ${x}`;
+    else linhas.push(x);
+  }
+  const ficam = linhas.slice(0, 3).map((l) => cortar(l, n));
+  if (linhas.length > 3) ficam[2] = `${ficam[2].replace(/…$/, '').slice(0, n - 1)}…`;
+  return ficam;
 }
 /** Um texto que não cabe perde o meio: o começo diz qual ele é, e o fim é onde ele cresce. */
 export const pelasPontas = (s: string, n: number) => {
@@ -79,6 +100,7 @@ export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: {
         const cy = y - h / 2 + i * PASSO_DA_CAIXA + 42 + 36;
         for (const c of l) {
           m.set(`var:${c.nome}`, novo({ x: cx + c.w / 2, y: cy, w: c.w, h: 72, esp: c.nulo ? 0 : 26, oco: c.nulo ? 1 : 0, apagado: c.nulo ? 0.35 : c.espera ? 0.55 : 0, texto: c.texto, tam: c.nulo ? 24 : c.tam }));
+          c.linhas?.forEach((l, n, ls) => m.set(`valor:corpo.${c.nome}:${n}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy + (n - (ls.length - 1) / 2) * c.tam * 1.12, texto: l, tam: c.tam, apagado: c.espera ? 0.4 : 0, camada: 3 })));
           m.set(`nome:${c.nome}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy - 58, texto: cortar(c.nome, Math.floor((c.w - 6) / 13.8)), tam: 23, apagado: c.espera ? 0.6 : 0.3 }));
           cx += c.w + 26;
         }

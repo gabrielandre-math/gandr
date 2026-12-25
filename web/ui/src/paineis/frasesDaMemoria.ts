@@ -41,8 +41,14 @@ export function quemE(id: number, m: Montao, noDesenho: Map<number, string>): st
   const cs = Object.entries(o.campos as Record<string, Valor>).filter(([, v]) => simples(v) && v.tipo !== 'lógico');
   const c = cs.find(([n]) => DE_NOME.test(n)) ?? cs.find(([, v]) => v.tipo === 'texto') ?? cs[0];
   // um objeto que liga dois outros se chama pelo que alcança: `Ligacao para trem, peso 4`
-  const alcanca = Object.values(o.campos as Record<string, Valor>).find((v) => ehRef(v) && noDesenho.has(v.ref));
+  // (um nó que liga outros nós não: ele é um deles, e se chama pelo valor que guarda)
+  const alcanca = Object.values(o.campos as Record<string, Valor>).find((v) => ehRef(v) && noDesenho.has(v.ref) && m[String(v.ref)]?.classe !== o.classe);
   if (alcanca && ehRef(alcanca)) return [`${o.classe} para ${aVista(noDesenho.get(alcanca.ref)!)}`, ...cs.slice(0, 1).map(([n, v]) => `${n} ${semAspas(v.texto ?? '')}`)].join(', ');
+  // sem texto, o outro número que ele guarda diz qual é: `Corda com peso 8`
+  if (c && c[1].texto === '""') {
+    const outro = cs.find(([, v]) => /^(inteiro|real)$/.test(v.tipo ?? '') && Number(v.texto) !== 0);
+    return outro ? `${o.classe} com ${outro[0]} ${outro[1].texto}` : `${o.classe} sem ${c[0]}`;
+  }
   return c ? semAspas(c[1].texto ?? '') : (o.classe ?? 'objeto');
 }
 

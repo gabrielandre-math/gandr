@@ -61,6 +61,8 @@ function completar(passos: any[]): number {
 /** `7.207276840888251` vira `7.2073`: a cena mostra até quatro casas, e o número inteiro fica na saída do programa. */
 function arredondar(t: string): string {
   const n = Number(t);
+  // o expoente é o que diz o tamanho do número: quem se arredonda é a parte da frente
+  if (Math.abs(n) >= 1e15) return n.toExponential(4).replace(/\.?0+e/, 'e').replace('e+', 'e');
   const r = Math.abs(n) >= 0.001 || n === 0 ? n.toFixed(4) : n.toPrecision(2);
   return /e/.test(r) ? r : r.replace(/0+$/, '').replace(/\.$/, '.0');
 }

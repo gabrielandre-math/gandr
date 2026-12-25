@@ -33,6 +33,8 @@ pub(crate) struct Montagem<'a> {
     pub(crate) partes: Vec<Parte>,
     /// Quantas comparações a linha fez: as que o `e` e o `ou` pularam não contam.
     pub(crate) comparacoes: usize,
+    /// Quantas delas usaram um valor guardado em cada tipo de estrutura.
+    pub(crate) dos_dados: Vec<(&'static str, usize)>,
 }
 
 /// As partes da instrução em `trecho`, na ordem em que foram calculadas.
@@ -79,6 +81,7 @@ pub(crate) fn montagem<'a>(
         prontos: HashMap::new(),
         partes: Vec::new(),
         comparacoes: 0,
+        dos_dados: Vec::new(),
     };
     // as expressões de fora da instrução: as de dentro vêm por elas
     let mut fim = trecho.inicio;
@@ -161,7 +164,22 @@ impl<'a> Montagem<'a> {
         }
         let valor = match &e.tipo {
             ExprK::Logica(op, ..) => logica(*op, &valores),
-            ExprK::Comparacao(_, cadeia) => {
+            ExprK::Comparacao(a, cadeia) => {
+                let mut esq = &**a;
+                for (_, dir, s) in cadeia {
+                    if self.anotado(*s).is_none() {
+                        break;
+                    }
+                    let nulo = [esq, dir].iter().any(|x| matches!(x.tipo, ExprK::Nulo));
+                    let tipo = self.de_estrutura(esq).or_else(|| self.de_estrutura(dir));
+                    if let Some(t) = tipo.filter(|_| !nulo) {
+                        match self.dos_dados.iter_mut().find(|(x, _)| *x == t) {
+                            Some((_, n)) => *n += 1,
+                            None => self.dos_dados.push((t, 1)),
+                        }
+                    }
+                    esq = dir;
+                }
                 let passos: Vec<&str> = cadeia
                     .iter()
                     .filter_map(|(_, _, s)| self.anotado(*s))
@@ -189,6 +207,24 @@ impl<'a> Montagem<'a> {
             });
         }
         Some(valor)
+    }
+
+    /// De que tipo de estrutura sai o valor comparado: `v[i]`, `p.idade`. O
+    /// índice, `i`, e um campo do próprio objeto, `isto.topo`, são só contadores.
+    fn de_estrutura(&self, e: &Expr) -> Option<&'static str> {
+        match &e.tipo {
+            ExprK::Indice(o, _) => Some(match self.valor(o)?.chars().next() {
+                Some('"') => "texto",
+                Some('{') => "dicionario",
+                _ => "vetor",
+            }),
+            ExprK::Membro { objeto, .. } if !matches!(&objeto.tipo, ExprK::Nome(n) if n == "isto") => {
+                Some("objeto")
+            }
+            ExprK::Binaria(_, a, b) => self.de_estrutura(a).or_else(|| self.de_estrutura(b)),
+            ExprK::Unaria(_, x) | ExprK::Desembrulhar(x) => self.de_estrutura(x),
+            _ => None,
+        }
     }
 
     /// `v`, `isto.itens` ou `m[2]`: o nome da estrutura com os valores nos

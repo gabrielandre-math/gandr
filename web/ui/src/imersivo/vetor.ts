@@ -160,7 +160,9 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
   const w = LETRA;
   const passoY = 72 + 44 + nomes * 32;
   const cortado = x.letras.length < x.total;
-  const [antes, depois] = [t.antes, t.depois].map((q) => (q.has(x.nome) ? 52 : x.circular && !cortado ? 24 : 0));
+  // os bits vão na ordem em que se escreve o número, com a casa 0 à direita, iguais aos da conta
+  const deBits = x.bits !== undefined;
+  const [antes, depois] = (deBits ? [t.depois, t.antes] : [t.antes, t.depois]).map((q) => (q.has(x.nome) ? 52 : x.circular && !cortado ? 24 : 0));
   return divisoes(maximo, 4).map((naLinha) => {
     const linhas = Math.ceil(maximo / naLinha);
     const [W, H] = [naLinha * (w + VAO) - VAO, 44 + linhas * passoY + (cortado ? 30 : 0)];
@@ -180,7 +182,8 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
         };
         x.letras.forEach((l, i) => {
           const k = x.de + i;
-          const [px, py] = [x0 + (i % naLinha) * (w + VAO) + w / 2, y0 + Math.floor(i / naLinha) * passoY + 36];
+          const lugar = deBits ? x.letras.length - 1 - i : i;
+          const [px, py] = [x0 + (lugar % naLinha) * (w + VAO) + w / 2, y0 + Math.floor(lugar / naLinha) * passoY + 36];
           const fora = foraDoTrecho(x.trecho, k, x.indices);
           m.set(`letra:${x.nome}:${k}`, novo({ x: px, y: py, w, h: 72, esp: 24, texto: l === ' ' ? '␣' : l, tam: 34, apagado: fora ? FORA : l === ' ' || (x.bits !== undefined && l === '0') ? 0.5 : 0, usado: !fora && x.passadas.some(([a, b]) => k >= a && k <= b) ? 1 : 0, entra: [0, -60] }));
           numero(k, px, py);
@@ -188,7 +191,7 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
         if (x.circular && !cortado && x.total > 1) m.set(`volta:${x.nome}`, voltaDaFila(x0, x0 + Math.min(naLinha, x.total) * (w + VAO) - VAO, y0 + Math.floor((x.total - 1) / naLinha) * passoY + 36, y0 + 36, y0 - 13));
         for (const k of [-1, x.total])
           if (x.indices.some((i) => i.valor === k)) {
-            const [c, l] = emQueCasa(k < 0 ? k : k - x.de, naLinha, x.letras.length);
+            const [c, l] = emQueCasa(deBits ? (k < 0 ? x.letras.length : -1) : k < 0 ? k : k - x.de, naLinha, x.letras.length);
             numero(k, c < 0 ? x0 - antes / 2 : c >= naLinha ? x0 + W + depois / 2 : x0 + c * (w + VAO) + w / 2, y0 + l * passoY + 36);
           }
         if (cortado) nota(m, `faixa:${x.nome}`, `letras ${num(x.de)} a ${num(x.de + x.letras.length - 1)} de ${num(x.total)}`, x0 + W / 2, cy + H / 2 - 12);

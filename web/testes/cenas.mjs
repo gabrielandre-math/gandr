@@ -325,14 +325,15 @@ enquanto bola + 1 < 3 e (bola < 0 ou potes[bola] > 3) {
 se potes[2] % 2 == 0 { escreva("par"); }
 `);
     tem(frases, '0 é menor que 3? Sim. E -1 é menor que 0? Sim. O resto da condição não é testado. Então o laço continua.');
-    tem(frases, 'aberto[1] é verdadeiro? Sim. O resto da condição não é testado. Então não entra no se.');
-    tem(frases, 'aberto[2] é verdadeiro? Não. E 4 está em potes? Sim. Então entra no se.');
+    tem(frases, 'aberto[1] é falso? Não. O resto da condição não é testado. Então não entra no se.');
+    tem(frases, 'aberto[2] é falso? Sim. E 4 está em potes? Sim. Então entra no se.');
     tem(frases, '2 dividido por 2 deixa resto 0? Sim.');
     // quatro olhadas no enquanto (2, 3, 3 e 1 comparações) e a do resto
-    tem(frases, 'Foram 10 comparações.');
+    // (três delas com `potes[bola]`)
+    tem(frases, 'Foram 10 comparações (3 com itens de vetor).');
     confere(!frases.some((f) => /potes\[bola|\be nao\b/.test(f)), 'a pergunta não vem em código', frases);
-    const e = evs.find((x) => x.linhas?.length === 2 && x.linhas[0].texto === 'aberto[2]');
-    confere(e?.linhas[0].fecho === 'Não' && e.linhas[1].junta === 'e' && e.linhas[1].fecho === 'Sim', 'a faixa tem uma linha por pergunta', e?.linhas);
+    const e = evs.find((x) => x.linhas?.length === 2 && x.linhas[0].texto === 'nao aberto[2]');
+    confere(e?.linhas[0].fecho === 'Sim' && e.linhas[1].junta === 'e' && e.linhas[1].fecho === 'Sim', 'a faixa tem uma linha por pergunta', e?.linhas);
   }
   {
     const { evs, frases } = await contar(`funcao caixa(lado: inteiro, alto: inteiro): inteiro { retorna lado * alto; }

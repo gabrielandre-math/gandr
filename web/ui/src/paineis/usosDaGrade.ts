@@ -69,6 +69,8 @@ export function dizerObjeto(v: Valor, montao: Montao): string {
   return `${o.classe.split('.').pop()}(${simples.map((x) => x.texto).join(', ')})`;
 }
 
+const emPoucas: Dizer = (v, m) => resumo(v, m);
+
 export type Marca = 'lida' | 'escrita' | 'passada';
 
 /** As casas marcadas, pela chave `linha:coluna` (num vetor, `0:posição`). O uso do passo cobre o rastro. */
@@ -99,11 +101,15 @@ const quantas = (trechos: number[][]) => trechos.reduce((s, t) => s + t[t.length
 
 const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
 
-/** O que a linha que acabou de rodar fez nesta estrutura, em palavras. */
-export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, comparou: boolean, naCena = false): string {
+/** Como um valor se chama na frase. */
+export type Dizer = (v: Valor, montao: Montao) => string;
+
+/** O que a linha que acabou de rodar fez nesta estrutura, em palavras. `resumo` é como quem mostra a frase chama os valores. */
+export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, comparou: boolean, naCena = false, dizer?: Dizer): string {
+  const resumo: Dizer = dizer ?? emPoucas;
   const nome = d.nomes[0];
   if (d.forma === 'dicionário' || d.forma === 'conjunto') {
-    const f = fraseDeChaves(d, montao, antes, naCena);
+    const f = fraseDeChaves(d, montao, antes, naCena, resumo);
     if (f) return f;
   }
   // na cena a frase vem sozinha, sem o título do painel: ela mesma diz em que estrutura foi
@@ -137,7 +143,7 @@ export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | 
         if (!v) return `${chamar(c)} ${naCena ? 'recebe' : 'recebeu'} ${valer(c)}`;
         const novo = dic ? obj.entradas[c[1]]?.[1] : itensDe(montao, c[0])?.[c[1]];
         // um objeto não vira outro: a casa é que passa a guardar outro
-        if (naCena && ehRef(novo) && montao[String(novo.ref)]?.campos) return `${chamar(c)} agora guarda ${mesmoValor(v, novo) ? 'o mesmo ' : ''}${dizerObjeto(novo, montao)}`;
+        if (naCena && ehRef(novo) && montao[String(novo.ref)]?.campos) return `${chamar(c)} agora guarda ${mesmoValor(v, novo) ? 'o mesmo ' : ''}${dizer ? resumo(novo, montao) : dizerObjeto(novo, montao)}`;
         const t = resumo(v, antes || {});
         if (naCena) return t === valer(c) ? `${chamar(c)} continua com ${t}` : `${chamar(c)} era ${t} e agora é ${valer(c)}`;
         return t === valer(c) ? `${chamar(c)} continuou ${t}` : `${chamar(c)} foi de ${t} para ${valer(c)}`;

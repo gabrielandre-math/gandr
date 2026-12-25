@@ -85,6 +85,8 @@ export interface Conta {
   calculos?: OperandoLido[];
   /** Quantas comparações a linha fez. */
   comparacoes?: number;
+  /** Quantas delas usaram um valor guardado em cada tipo de estrutura. */
+  dosDados?: Record<string, number>;
   /** O valor inteiro do lado direito ou do `retorna`. */
   deu?: string;
   /** Num `escolha`, o que foi olhado e o caso em que entrou (vazio: nenhum). */

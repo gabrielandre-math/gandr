@@ -376,7 +376,12 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && simples.length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
-      else saidaDoPrograma(m, e, 0, legenda + 58, n * passo + 40, { linhas: 1 });
+      else {
+        // embaixo do nome do vetor, a última linha escrita passaria pelo valor dele: ela diz que é a saída
+        saidaDoPrograma(m, e, 36, legenda + 58, n * passo - 32, { linhas: 1 });
+        const s = m.get('saida:0');
+        if (s) m.set('saida', novo({ forma: 'texto', x: s.x - 14, y: s.y, texto: 'saída', tam: 22, mono: false, apagado: 0.45, anc: 'd' }));
+      }
       return m;
     },
     camera(e) {
