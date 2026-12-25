@@ -3,7 +3,8 @@
 // sempre o mesmo arranjo, e a peça leva a chave dela de um estado para o outro:
 // é isso que deixa a cena andar para a frente e para trás.
 import { alcance, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
-import { arranjoGeral, soltosDe } from './geral';
+import { soltosDe } from './cartoes';
+import { arranjoGeral } from './geral';
 import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
 
 export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
