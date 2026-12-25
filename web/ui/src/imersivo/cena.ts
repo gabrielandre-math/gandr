@@ -637,7 +637,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const sim = ev.conta!.valor === 'verdadeiro';
     contar(sim ? 'Sim' : 'Não', sim, true);
     esconderDoAndar();
-    if (arranjo.cenario === 'matriz' && sim) {
+    // `linha == coluna`: a casa das duas; de outra comparação qualquer não sai casa nenhuma
+    const eixoDe = (de: Origem) => (de && 'indice' in de ? ev.de.passo.desenhos.flatMap((x) => x.apontados ?? []).find((x) => x.nome === de.indice)?.eixo : undefined);
+    if (arranjo.cenario === 'matriz' && sim && eixoDe(ev.conta!.esq.de) === 0 && eixoDe(ev.conta!.dir.de) === 1) {
       const [i, j] = [ev.conta!.esq, ev.conta!.dir].map((x) => Number(x.valor));
       const casa = [...at.keys()].find((k) => k.startsWith('casa:') && k.endsWith(`:${i}:${j}`));
       if (casa) at.get(casa)!.uso = Math.max(at.get(casa)!.uso, 0.9 * parte(u, quando, quando + 0.1));
@@ -748,8 +750,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   if (ev.tipo === 'guarda' || ev.tipo === 'indice') {
-    const b = ev.alvo?.variavel ? at.get(`var:${ev.alvo.variavel}`) : pecasDo(ev.alvo?.pecas)[0];
-    if (b && ev.tipo === 'guarda') b.verde = parte(u, 0.3, 0.45) * (1 - parte(u, 0.7, 1));
+    const guardou = ev.tipo !== 'guarda' ? [] : ev.alvo?.variavel ? [at.get(`var:${ev.alvo.variavel}`)] : pecasDo(ev.alvo?.pecas);
+    for (const b of guardou) if (b) b.verde = parte(u, 0.3, 0.45) * (1 - parte(u, 0.7, 1));
   }
 
   if (ev.tipo === 'cria') {

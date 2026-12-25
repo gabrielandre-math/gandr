@@ -1,6 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
+import { prepararCasas } from './casas';
 import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
@@ -367,6 +368,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       const todos = depois ? [...passos, depois] : passos;
       if (depois) depois.contas = resto;
       const restos = new Set<string>();
+      prepararCasas(todos);
       escolherFormas(todos, doAluno);
       fixarGrafos(todos);
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
