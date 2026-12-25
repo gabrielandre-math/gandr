@@ -65,7 +65,7 @@ export const PARTES: Record<Quem, Parte[]> = {
     parte((_, y, f) => Math.sin(Math.PI * Math.min(1, Math.max(0, (y - f.chao) / (f.alto - f.chao)))), [0, 0], [260, 6], [0.2, -0.3, 0.1]), // a barriga, no contrapé
   ],
   pasta: [
-    parte((x, y) => suave(y, 0.42, 0.78) * suave(-x, -0.08, 0.3), [-0.95, 0.42], [210, 8], [0.6, 0.4, 0.45]), // a aba
+    parte((x, y) => suave(y, 0.42, 0.78) * suave(-x, -0.08, 0.3), [-0.95, 0.42], [210, 8], [0.4, 0.3, 0.12], [0.09, 0.26]), // a aba, que nunca baixa até a tampa
     parte((_, y, f) => suave(y, f.chao, f.alto), [0, -0.7], [170, 10], [0.22, 0.26, 0.12]), // a tampa
   ],
 };
