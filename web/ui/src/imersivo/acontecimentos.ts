@@ -38,6 +38,8 @@ export interface Andar {
   inteiro?: string;
   /** O que ela já guardou quando chamou a de baixo: `v = 2  op = "+"`. */
   tem?: string;
+  /** Os nomes do que ela recebeu. */
+  recebeu?: string[];
 }
 export const VAO = '\u25a2';
 /** `Galho "Bangu".altura()` sem a classe, para quando falta lugar: `"Bangu".altura()`. */
@@ -669,7 +671,11 @@ const argumento = (v: Variavel, fora: Passo, p: Passo, seChama: boolean, escrito
   const eNome = !!escrito && /^[\p{L}_][\p{L}\d_]*$/u.test(escrito);
   // a função escrita ali mesmo atende pelo nome do parâmetro: a caixa dele mostra o que ela faz
   if (o?.tipo === 'funcao' || o?.curto) return cortar(eNome ? escrito! : (nome ?? (o.nome && o.nome !== 'anônima' ? o.nome : v.nome)), 14);
-  if (!o?.classe) return eNome ? cortar(escrito!, 14) : nome && (!escrito || new RegExp(`(^|[^\\p{L}\\d_.])${literalmente(nome)}($|[^\\p{L}\\d_])`, 'u').test(escrito)) ? cortar(nome, 14) : encurtar(falar(v.valor, p), 16);
+  if (!o?.classe) {
+    // `f(v)` e `f(isto.itens)` vão pelo nome; `f(ordena(v))` e `f(v[0..3])`, pelo que tem dentro
+    const escritoNome = escrito === undefined ? nome : /^(?:[\p{L}_][\p{L}\d_]*\.)*([\p{L}_][\p{L}\d_]*)$/u.exec(escrito)?.[1];
+    return escritoNome ? cortar(escritoNome, 14) : encurtar(falar(v.valor, p), 16);
+  }
   if (!seChama && eNome) return cortar(escrito!, 14);
   const fila = seChama ? emFila(v.valor.ref!, p) : null;
   if (fila) return fila;
@@ -1427,7 +1433,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const simples = recebidas(novo).filter((v) => !ehRef(v.valor));
         // o que a chamada devolver é o que esta devolve
         const conta = e.vao === VAO && /^retorna\b/.test(emenda ? doQuadro(i) : trecho) ? `devolve ${VAO}` : e.vao;
-        andares = [...andares.slice(0, -1), { ...deCima, texto: comOVao(conta, 40), inteiro: conta, tem: i === fora.quadros.length && q ? resumoDoQuadro(q.variaveis.slice(recebidas(q).length).filter((v) => !new RegExp(`^${literalmente(v.nome)}\\s*=`, 'u').test(conta))) : undefined }, { funcao: nomeDela, titulo, texto: resumoDoQuadro(novo.variaveis) }];
+        andares = [...andares.slice(0, -1), { ...deCima, texto: comOVao(conta, 40), inteiro: conta, tem: i === fora.quadros.length && q ? resumoDoQuadro(q.variaveis.filter((v) => !deCima.recebeu?.includes(v.nome) && !new RegExp(`^${literalmente(v.nome)}\\s*=`, 'u').test(conta))) : undefined }, { funcao: nomeDela, titulo, texto: resumoDoQuadro(novo.variaveis), recebeu: recebidas(novo).map((v) => v.nome) }];
         if (i < B - 1) continue;
         const recursiva = q?.funcao === novo.funcao && deCima.titulo !== 'programa principal' && novo.funcao !== 'anônima';
         const naLinha = (q && q.linha ? de(a.arquivo)[q.linha - 1] : l) || '';

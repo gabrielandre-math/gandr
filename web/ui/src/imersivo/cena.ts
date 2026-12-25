@@ -1161,7 +1161,9 @@ export function cortarChamada(titulo: string, n: number): string {
       const quem = args.map((x, i) => [x.length, i]).filter(([k, i]) => serve(args[i]) && k > fica + 1).sort((a, b) => b[0] - a[0])[0];
       if (!quem) break;
       const x = args[quem[1]].replace(/…$/, '');
-      args[quem[1]] = `${x.slice(0, Math.max(fica, x.length - sobra - 1))}…`;
+      // uma lista cortada continua fechada: `[3, 5…]`
+      const fim = { '[': ']', '(': ')' }[x[0]] ?? '';
+      args[quem[1]] = `${x.replace(/…?[\])]$/, fim ? '' : '$&').slice(0, Math.max(fica, x.length - sobra - 1 - fim.length))}…${fim}`;
       if (args[quem[1]].length >= quem[0]) break;
     }
   // um número pela metade diria outro valor: sem lugar para eles, fica só o nome
