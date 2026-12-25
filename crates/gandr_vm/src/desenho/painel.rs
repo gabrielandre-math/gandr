@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::cartoes::{Cartoes, Comum};
 use super::extrair::Ctx;
+use super::indicios::RedeNoCodigo;
 use super::ligados::{Dona, Solto};
 use super::no_codigo::Papeis;
 use super::redes::Semente;
@@ -1092,7 +1093,10 @@ impl<'a> Montador<'a> {
                 .ctx
                 .tabela_da_variavel(id, xs, nome)
                 .or_else(|| self.correntes_pelo_uso(id, xs))
-                .or_else(|| self.ctx.grafo_de(v, nome, self.dona))
+                .or_else(|| match self.de_ligacoes(id) {
+                    true => None,
+                    false => self.ctx.grafo_de(v, nome, self.dona),
+                })
                 .or_else(|| match self.cena {
                     true => self.floresta_pelo_uso(id, xs, nome),
                     false => self.ctx.uniao_da_variavel(id, xs, nome),
@@ -1104,7 +1108,7 @@ impl<'a> Montador<'a> {
         };
         if let Some(mut d) = d.take() {
             if self.cena && d.forma == "grafo" {
-                d.pintura = self.ctx.pintura_do_grafo(self.r, id, &d, &self.papeis);
+                d.pintura = self.ctx.pintura_do_grafo(self.r, id, &mut d, &self.papeis);
             }
             self.cobrir(v, 2);
             if let (true, Corpo::Baldes { .. }) = (self.cena, &d.corpo) {
@@ -1114,6 +1118,15 @@ impl<'a> Montador<'a> {
             return true;
         }
         false
+    }
+
+    /// O código diz que cada item da coleção é uma ligação?
+    fn de_ligacoes(&self, id: u64) -> bool {
+        let papeis = self.papeis.get(&id);
+        papeis.is_some_and(|ps| {
+            ps.iter()
+                .any(|p| matches!(p.rede, Some(RedeNoCodigo::Arestas { .. })))
+        })
     }
 
     /// O vetor em que o programa sobe de casa em casa até a raiz. Um vetor
@@ -1201,7 +1214,7 @@ impl<'a> Montador<'a> {
         };
         let conteudo = if let Some(mut d) = self.ctx.grafo_de(v, "grafo", Some(id)) {
             if let (true, Some((i, _))) = (self.cena, self.caixa(v)) {
-                d.pintura = self.ctx.pintura_do_grafo(self.r, i, &d, &self.papeis);
+                d.pintura = self.ctx.pintura_do_grafo(self.r, i, &mut d, &self.papeis);
             }
             d.id = Some(id);
             d.campos = self.ctx.campos_simples(id);

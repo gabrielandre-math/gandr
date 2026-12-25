@@ -62,6 +62,8 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
         valores.get(k)!.add(t ?? '\0');
       }
   const anda = new Map<string, boolean>();
+  /** Os grafos de uma lista de ligações: um número ali é o da ligação. */
+  const deLista = new Set(passos.flatMap((p) => grafosDe(p).filter((d) => d.pintura?.daLista).map((d) => d.id)));
   const andaEm = (id: number, funcao: string, nome: string, usos: Record<string, string[]> | undefined) => {
     const k = `${id}/${funcao}/${nome}`;
     let r = anda.get(k);
@@ -70,7 +72,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       // a que o código usa como vértice pode começar sem nenhum: `-1`
       if (ponteiros.get(id)?.has(`${funcao}/${nome}`)) return anda.set(k, xs.some((x) => vertices.get(id)!.has(x))), anda.get(k)!;
       // um número que o código não usa como vértice não está em nenhum
-      if (ponteiros.has(id) && xs.every((x) => /^-?\d+$/.test(x))) return anda.set(k, false), false;
+      if ((ponteiros.has(id) || deLista.has(id)) && xs.every((x) => /^-?\d+$/.test(x))) return anda.set(k, false), false;
       const so = xs.length > 1 && xs.every((x) => vertices.get(id)!.has(x));
       // um número pode ser só um contador: ele conta quando o código o usa no grafo
       const numero = xs.every((x) => /^-?\d+$/.test(x));
@@ -79,15 +81,20 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     return r;
   };
 
-  interface Andamento { vistos: Set<string>; andadas: Set<string>; quando: Map<string, [string, number]>; base: number; acabou: boolean; anotados?: Set<string>; escolhidas?: Set<string> }
+  interface Andamento { vistos: Set<string>; andadas: Set<string>; quando: Map<string, [string, number]>; base: number; acabou: boolean; anotados?: Set<string>; escolhidas?: Set<string>; ligacoes: Set<string>; aceitas: Set<string>; grupos?: number; naMao: string | null }
   const estados = new Map<number, Andamento>();
   passos.forEach((p, i) => {
     const m = new Map<number, NoGrafo>();
     for (const d of grafosDe(p)) {
       let s = estados.get(d.id);
-      if (!s) estados.set(d.id, (s = { vistos: new Set(), andadas: new Set(), quando: new Map(), base: -1, acabou: false }));
+      if (!s) estados.set(d.id, (s = { vistos: new Set(), andadas: new Set(), quando: new Map(), base: -1, acabou: false, ligacoes: new Set(), aceitas: new Set(), naMao: null }));
       const peca = pecasDe(d);
       const ligadas = new Map(d.cena!.pecas.flatMap((q) => (q.tipo === 'linha' && q.chave ? [[q.chave, !!q.seta] as const] : [])));
+      // montar o grafo não é andar por ele: cada ligação que nasce apaga as marcas
+      if ([...ligadas.keys()].some((k) => !s!.ligacoes.has(k))) {
+        s.ligacoes = new Set([...s.ligacoes, ...ligadas.keys()]);
+        [s.vistos, s.andadas] = [new Set(), new Set()];
+      }
       const topo = p.quadros.length - 1;
       const agora: { nome: string; em: string; i: number }[] = [];
       const vivas = new Set<string>();
@@ -111,23 +118,37 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       agora.sort((a, b) => b.i - a.i);
       const [ultima, ...outras] = agora;
       let ligacao: string | null = null;
-      for (const o of outras) {
+      // numa lista de ligações, quem está em jogo é a que o programa tem na mão
+      const { daLista, anotados, grupos } = d.pintura ?? {};
+      for (const o of daLista ? [] : outras) {
         const [ida, volta] = [`${o.em}>${ultima.em}`, `${ultima.em}>${o.em}`];
         ligacao = ligadas.has(ida) ? ida : ligadas.get(volta) === false ? volta : null;
         if (ligacao) break;
       }
       // a ligação que a linha leu na lista delas
-      const lidas = ultima ? [] : d.cena!.pecas.filter((q) => q.tipo === 'linha' && q.uso === 'lida' && q.chave);
+      const lidas = ultima && !daLista ? [] : d.cena!.pecas.filter((q) => q.tipo === 'linha' && q.uso === 'lida' && q.chave);
       if (lidas.length === 1) ligacao = lidas[0].chave!;
+      if (daLista) {
+        // juntou dois grupos com ela na mão: foi aceita, e fica
+        const juntou = grupos !== undefined && s.grupos !== undefined && grupos < s.grupos;
+        if (grupos !== undefined && s.grupos !== undefined && grupos > s.grupos) s.aceitas = new Set();
+        const qual = ligacao ?? s.naMao;
+        if (juntou && qual) s.aceitas = new Set([...s.aceitas, qual]);
+        if (grupos !== undefined) s.grupos = grupos;
+        s.naMao = ligacao ?? s.naMao;
+      }
       if (ultima && !s.vistos.has(ultima.em) && ligacao) s.andadas = new Set([...s.andadas, ligacao]);
       // olhar um vizinho, ou todos num laço, não é estar nele
-      const estao = d.pintura?.ponteiros.length ? agora.filter((a) => d.pintura!.andam.includes(a.nome)) : agora;
+      const estao = daLista ? [] : d.pintura?.ponteiros.length ? agora.filter((a) => d.pintura!.andam.includes(a.nome)) : agora;
       if (estao.some((a) => !s!.vistos.has(a.em))) s.vistos = new Set([...s.vistos, ...estao.map((a) => a.em)]);
       // quando o programa anota quem já visitou, vale o que ele anotou, e fica até ele começar outra vez
       const { vistos, escolhidas } = d.pintura ?? {};
       if (vistos) s.anotados = new Set(vistos);
       if (escolhidas) s.escolhidas = new Set(escolhidas);
-      m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: s.anotados ?? s.vistos, andadas: s.escolhidas ?? (s.anotados ? new Set() : s.andadas) });
+      // com um número por vértice à vista, a cor de quem já passou se leria como o número dele
+      const vistosAgora = s.anotados ?? (anotados ? new Set<string>() : s.vistos);
+      const andadas = s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados ? new Set<string>() : s.andadas);
+      m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: vistosAgora, andadas });
     }
     if (m.size) saida.set(p.passo, m);
   });

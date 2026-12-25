@@ -37,6 +37,10 @@ struct Val {
     chamada: Option<usize>,
     /// Saiu de uma conta.
     calculado: bool,
+    /// Saiu de uma conta que dá a volta: `(i + 1) % n`.
+    da_volta: bool,
+    /// O campo de onde veio, com a classe que o declara.
+    campo: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -60,6 +64,7 @@ struct Var {
     origem: Option<(usize, Parte)>,
     chamada: Option<usize>,
     calculado: bool,
+    da_volta: bool,
 }
 
 #[derive(Debug, Default)]
@@ -74,6 +79,13 @@ struct FuncaoLida {
 }
 
 type Costura = (usize, String, String, String, String, String, bool);
+
+/// Quem disse a posição lida.
+enum Posicao {
+    DaVolta,
+    Var(usize),
+    Campo((String, String)),
+}
 
 /// `m[a][b]` no código.
 struct Casa {
@@ -118,6 +130,25 @@ struct Leitor<'a> {
     andadas: Vec<(usize, Conta)>,
     comparadas_consigo: BTreeSet<usize>,
     comparadas_com_nada: BTreeSet<usize>,
+    /// Só com um número negativo ou com nulo, e só com zero.
+    comparadas_com_negativo: BTreeSet<usize>,
+    comparadas_com_zero: BTreeSet<usize>,
+    /// Vetores em que o programa soma na casa (`grau[v] += 1`).
+    somadas: BTreeSet<usize>,
+    /// Vetores em que ele escreve de qualquer jeito.
+    escritas: BTreeSet<usize>,
+    /// Coleções que ganham itens no fim, e as que ganham de outro jeito ou
+    /// perdem algum.
+    crescem: BTreeSet<usize>,
+    mexidas: BTreeSet<usize>,
+    /// Coleções de que o programa olha o primeiro item, e as de que olha o
+    /// último.
+    pelo_comeco: BTreeSet<usize>,
+    pelo_fim: BTreeSet<usize>,
+    /// Os campos que guardam uma conta que dá a volta, e por onde cada
+    /// estrutura é lida.
+    campos_da_volta: BTreeSet<(String, String)>,
+    posicoes: Vec<(usize, Posicao)>,
     subidas: BTreeSet<usize>,
     unidas: BTreeSet<usize>,
     /// Variáveis que subiram por um vetor até a raiz.
@@ -720,6 +751,11 @@ impl<'a> Leitor<'a> {
             },
             InstrK::Incremento { alvo, .. } => {
                 self.anotar_mudanca(alvo, None);
+                if let ExprK::Indice(o, _) = &sem_desembrulhar(alvo).tipo {
+                    let o = self.ler(o).no;
+                    self.escritas.insert(o);
+                    self.somadas.insert(o);
+                }
                 self.ler(alvo);
             }
             InstrK::Se { cond, entao, senao } => {
@@ -919,6 +955,7 @@ impl<'a> Leitor<'a> {
                 let x = &mut self.vars[k];
                 (x.conta, x.origem, x.chamada, x.calculado) =
                     (v.conta, v.origem, v.chamada, v.calculado);
+                x.da_volta |= v.da_volta;
             }
             Alvo::Tupla(xs, _) => {
                 for (k, x) in xs.iter().enumerate() {
@@ -990,6 +1027,7 @@ impl<'a> Leitor<'a> {
                 if soma {
                     return;
                 }
+                self.vars[k].da_volta |= v.da_volta;
                 // `x = x.prox`
                 if let ExprK::Membro { objeto, .. } = &sem_desembrulhar(valor).tipo {
                     if gasto(objeto) == *n {
@@ -1031,6 +1069,11 @@ impl<'a> Leitor<'a> {
             ExprK::Indice(o, i) => {
                 let a = self.ler(alvo);
                 let onde = self.ler(i);
+                let vetor = self.ler(o).no;
+                self.escritas.insert(vetor);
+                if soma {
+                    self.somadas.insert(vetor);
+                }
                 if let Some(origem) = onde.origem {
                     let muda = format!("muda {}", self.ler(o).no);
                     self.tratos.entry(origem).or_default().insert(muda);
@@ -1072,6 +1115,9 @@ impl<'a> Leitor<'a> {
             }
             _ => {
                 let a = self.ler(alvo);
+                if v.da_volta {
+                    self.campos_da_volta.extend(a.campo.clone());
+                }
                 self.unir(a.no, v.no);
             }
         }
@@ -1159,6 +1205,8 @@ impl<'a> Leitor<'a> {
                     var: Some(k),
                     chamada: x.chamada,
                     calculado: x.calculado,
+                    da_volta: x.da_volta,
+                    campo: None,
                 }
             }
             ExprK::Desembrulhar(x) => self.ler(x),
@@ -1232,6 +1280,7 @@ impl<'a> Leitor<'a> {
                 let no = self.campo(o.no, nome);
                 Val {
                     no,
+                    campo: self.dona_de(o.no, nome).map(|c| (c, nome.clone())),
                     origem: match o.origem {
                         Some((c, Parte::Inteiro)) => Some((c, Parte::Campo(nome.clone()))),
                         _ => None,
@@ -1392,6 +1441,13 @@ impl<'a> Leitor<'a> {
         let d = self.indice(o.no);
         self.usar(&i, format!("posição de {}", o.no));
         self.unir(d, i.no);
+        let de_onde = match (i.da_volta && i.var.is_none(), i.var, i.campo.clone()) {
+            (true, ..) => Some(Posicao::DaVolta),
+            (_, Some(k), _) => Some(Posicao::Var(k)),
+            (_, _, Some(c)) => Some(Posicao::Campo(c)),
+            _ => None,
+        };
+        self.posicoes.extend(de_onde.map(|p| (o.no, p)));
         if let Some((c, de)) = i.conta {
             self.contas.push((o.no, c, de));
         }
@@ -1438,10 +1494,17 @@ impl<'a> Leitor<'a> {
             },
             _ => None,
         };
+        let da_volta = match op {
+            OpBin::Resto => da_volta(a),
+            // `(i + 1) % n + base` continua dando a volta; `(i + 1) % n - x`
+            // é outra conta
+            _ => false,
+        };
         Val {
             no: self.novo(),
             conta,
             calculado: true,
+            da_volta,
             ..Default::default()
         }
     }
@@ -1467,6 +1530,15 @@ impl<'a> Leitor<'a> {
                 if nada {
                     let o = self.ler(o).no;
                     self.comparadas_com_nada.insert(o);
+                    let igual = matches!(op, OpCmp::Igual | OpCmp::Diferente);
+                    match outro.tipo {
+                        ExprK::Inteiro(_) if igual => self.comparadas_com_zero.insert(o),
+                        // `dist[v] < 0` e `dist[v] >= 0`
+                        ExprK::Inteiro(_) if !matches!(op, OpCmp::Menor | OpCmp::MaiorIgual) => {
+                            false
+                        }
+                        _ => self.comparadas_com_negativo.insert(o),
+                    };
                 }
             }
             if matches!(
@@ -1558,6 +1630,16 @@ impl<'a> Leitor<'a> {
             }
         }
         let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
+        match nome.as_str() {
+            "adicionar" | "empilhar" | "enfileirar" => self.crescem.insert(o.no),
+            "inserir" | "ordenar" | "inverter" | "limpar" => self.mexidas.insert(o.no),
+            n if n.starts_with("remover") || n.starts_with("desen") || n.starts_with("desem") => {
+                self.mexidas.insert(o.no)
+            }
+            "primeiro" => self.pelo_comeco.insert(o.no),
+            "ultimo" | "último" => self.pelo_fim.insert(o.no),
+            _ => false,
+        };
         match (nome.as_str(), lidos.as_slice()) {
             (
                 "adicionar" | "enfileirar" | "empilhar" | "contem" | "contém" | "inclui" | "tem",
@@ -1772,6 +1854,22 @@ impl<'a> Leitor<'a> {
             p.consulta = na_raiz(&self, &self.consultadas, n);
             // só o vetor em que o programa escolhe a casa por uma conta: o que
             // guarda os nós um depois do outro não é de baldes
+            p.anda = achados.contains(&n);
+            p.espera_negativo = na_raiz(&self, &self.comparadas_com_negativo, n);
+            p.espera_zero = na_raiz(&self, &self.comparadas_com_zero, n)
+                && !na_raiz(&self, &self.somadas, n);
+            p.escrita = na_raiz(&self, &self.escritas, n);
+            p.so_ganha = na_raiz(&self, &self.crescem, n)
+                && !na_raiz(&self, &self.mexidas, n)
+                && !p.escrita;
+            p.circular = self.posicoes.iter().any(|(o, de)| {
+                self.achar(*o) == n
+                    && match de {
+                        Posicao::DaVolta => true,
+                        Posicao::Var(k) => self.vars[*k].da_volta,
+                        Posicao::Campo(c) => self.campos_da_volta.contains(c),
+                    }
+            });
             p.correntes = na_raiz(&self, &self.casas_postas, n)
                 && self.nos[n]
                     .item
@@ -2029,6 +2127,16 @@ impl<'a> Leitor<'a> {
         vertices: &BTreeSet<usize>,
     ) -> Option<(RedeNoCodigo, usize)> {
         let item = self.achar(self.nos[n].item?);
+        // objetos que já se ligam uns aos outros não precisam de um número
+        // para isso; e de uma sequência em que se olham as duas pontas o que
+        // vale é a ordem
+        let elo = self.nos[item].classe.as_ref();
+        let daqui = |xs: &BTreeSet<usize>| xs.iter().any(|x| self.achar(*x) == n);
+        if elo.is_some_and(|c| self.eh_elo(c))
+            || daqui(&self.pelo_comeco) && daqui(&self.pelo_fim)
+        {
+            return None;
+        }
         let mut pontas: Vec<(&Parte, usize, BTreeSet<&String>)> = Vec::new();
         for ((c, parte), tratos) in &self.tratos {
             if self.achar(*c) != n {
@@ -2093,6 +2201,21 @@ impl<'a> Leitor<'a> {
         }
         None
     }
+}
+
+/// `i + 1`, `inicio + k`, `i - 1 + n`: um passo dado a partir de uma posição.
+/// Com uma multiplicação no meio é o espalhamento de uma chave.
+fn da_volta(e: &Expr) -> bool {
+    fn so_soma(e: &Expr) -> bool {
+        match &tirar(e).tipo {
+            ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) => so_soma(a) && so_soma(b),
+            ExprK::Binaria(OpBin::Resto, a, _) => so_soma(a),
+            ExprK::Binaria(..) => false,
+            ExprK::Chamada { args, .. } => args.len() <= 1,
+            _ => true,
+        }
+    }
+    matches!(&tirar(e).tipo, ExprK::Binaria(OpBin::Soma | OpBin::Sub, ..)) && so_soma(e)
 }
 
 /// `conta + n`, quando a conta é um dobro.

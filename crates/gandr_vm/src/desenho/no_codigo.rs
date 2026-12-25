@@ -33,6 +33,32 @@ struct Companheiras {
     pais: Option<Vec<(String, String)>>,
     /// Quantas casas elas têm.
     casas: usize,
+    /// Quem já foi alcançado, quando só um vetor de números o diz.
+    pelo_numero: Option<HashSet<String>>,
+    /// O número que cada vetor guarda para cada vértice (`dist`, `cor`): o
+    /// objeto do montão e o texto de cada chave.
+    notas: Vec<(u64, Vec<(String, String)>)>,
+    /// Os itens que o programa foi escolhendo entre as ligações.
+    escolhidos: Option<Vec<Visto>>,
+    /// Quantas raízes tem a floresta que junta os vértices em grupos.
+    grupos: Option<usize>,
+}
+
+/// Vetores de números que cabem embaixo de cada vértice.
+const NOTAS: usize = 2;
+
+/// Um número que quer dizer "ainda não".
+fn ainda_nao(v: &Visto) -> bool {
+    match v {
+        Visto::Simples { texto, tipo } => {
+            *tipo == "nulo" || texto.starts_with('-') || texto.contains("infinit")
+        }
+        Visto::Ref(_) => false,
+    }
+}
+
+fn numero_ou_nada(v: &Visto) -> bool {
+    matches!(v, Visto::Simples { tipo, .. } if matches!(*tipo, "inteiro" | "real" | "nulo"))
 }
 
 fn inteiro(v: &Visto) -> Option<i64> {
@@ -105,6 +131,54 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// O que um vetor (ou dicionário) com um número por vértice conta sobre
+    /// eles: o número, quem já foi alcançado e quem é o chefe de quem.
+    fn anotar_companheira(
+        &self,
+        r: &mut Companheiras,
+        x: u64,
+        papeis: &[&Papel],
+        pares: &[(String, &Visto)],
+    ) {
+        if pares.is_empty() || !pares.iter().all(|(_, v)| numero_ou_nada(v)) {
+            return;
+        }
+        if papeis.iter().any(|p| p.sobe) {
+            let raiz = |(k, v): &&(String, &Visto)| {
+                ainda_nao(v) || matches!(v, Visto::Simples { texto, .. } if texto == k)
+            };
+            r.grupos.get_or_insert(pares.iter().filter(raiz).count());
+            return;
+        }
+        let sabe = |f: fn(&Papel) -> bool| papeis.iter().any(|p| f(p));
+        let feitos: Option<HashSet<String>> = if sabe(|p| p.espera_negativo) {
+            let ja = pares.iter().filter(|(_, v)| !ainda_nao(v));
+            Some(ja.map(|(k, _)| k.clone()).collect())
+        } else if sabe(|p| p.espera_zero && p.escrita) {
+            let ja = pares
+                .iter()
+                .filter(|(_, v)| !matches!(v, Visto::Simples { texto, .. } if eh_zero(texto)));
+            Some(ja.map(|(k, _)| k.clone()).collect())
+        } else {
+            None
+        };
+        if let Some(feitos) = feitos {
+            r.pelo_numero.get_or_insert(feitos);
+        }
+        // quem é filho de quem já é a ligação acesa
+        let de_pai = papeis.iter().any(|p| p.posicoes == p.valores);
+        if !de_pai && sabe(|p| p.escrita) && r.notas.len() < NOTAS {
+            let textos = pares.iter().map(|(k, v)| {
+                let t = match ainda_nao(v) {
+                    true => "?".to_string(),
+                    false => self.resumo(v),
+                };
+                (k.clone(), t)
+            });
+            r.notas.push((x, textos.collect()));
+        }
+    }
+
     fn companheiras(
         &self,
         id: u64,
@@ -113,6 +187,10 @@ impl<'a> Ctx<'a> {
         todos: &Papeis<'_>,
     ) -> Companheiras {
         let mut r = Companheiras::default();
+        let ligacoes: Option<usize> = todos
+            .get(&id)
+            .and_then(|ps| ps.iter().find(|p| matches!(p.rede, Some(RedeNoCodigo::Arestas { .. }))))
+            .and_then(|p| p.valores);
         let mut ids: Vec<&u64> = todos.keys().filter(|x| **x != id).collect();
         ids.sort_unstable();
         let daqui = |f: Option<usize>| f.is_some_and(|f| familias.contains(&f));
@@ -120,6 +198,12 @@ impl<'a> Ctx<'a> {
             let papeis = &todos[x];
             let por_posicao = papeis.iter().any(|p| daqui(p.posicoes));
             let por_valor = papeis.iter().any(|p| daqui(p.valores));
+            if ligacoes.is_some() && papeis.iter().any(|p| p.valores == ligacoes && p.so_ganha) {
+                if let Some(Caixa::Vetor(ys)) = self.montao.get(x).copied() {
+                    r.escolhidos.get_or_insert(ys.clone());
+                }
+                continue;
+            }
             if !por_posicao && !por_valor {
                 continue;
             }
@@ -143,13 +227,20 @@ impl<'a> Ctx<'a> {
                                 vistos.insert(i.to_string());
                             }
                         }
-                    } else if por_valor && papeis.iter().all(|p| p.rede.is_none()) {
+                    } else if por_valor
+                        && papeis.iter().all(|p| p.rede.is_none() && !p.sobe && !p.so_ganha)
+                    {
                         let pais = ys.iter().enumerate().filter_map(|(i, y)| {
                             posicao(y, ys.len())
                                 .filter(|p| *p != i)
                                 .map(|p| (p.to_string(), i.to_string()))
                         });
                         r.pais.get_or_insert(pais.collect());
+                    }
+                    if papeis.iter().all(|p| p.rede.is_none() && !p.so_ganha) {
+                        let pares: Vec<(String, &Visto)> =
+                            ys.iter().enumerate().map(|(i, y)| (i.to_string(), y)).collect();
+                        self.anotar_companheira(&mut r, *x, papeis, &pares);
                     }
                 }
                 Some(Caixa::Conjunto(ys)) if por_valor => {
@@ -168,6 +259,10 @@ impl<'a> Ctx<'a> {
                     } else if por_valor && papeis.iter().all(|p| p.rede.is_none()) {
                         let pais = ys.iter().map(|(k, v)| (texto(v), texto(k)));
                         r.pais.get_or_insert(pais.collect());
+                    } else {
+                        let pares: Vec<(String, &Visto)> =
+                            ys.iter().map(|(k, v)| (texto(k), v)).collect();
+                        self.anotar_companheira(&mut r, *x, papeis, &pares);
                     }
                 }
                 Some(Caixa::Vetor(ys))
@@ -179,7 +274,57 @@ impl<'a> Ctx<'a> {
                 _ => {}
             }
         }
+        if r.vistos.is_none() {
+            r.vistos = r.pelo_numero.take();
+        }
         r
+    }
+
+    /// Como o programa chama a estrutura agora.
+    fn nome_dela(&self, r: &Retrato, id: u64) -> Option<String> {
+        let eh = |v: &Visto| matches!(v, Visto::Ref(i) if *i == id);
+        let nos_quadros = r.quadros.iter().rev().flat_map(|q| &q.variaveis);
+        let achado = nos_quadros
+            .chain(&r.globais)
+            .find(|(_, v)| eh(v))
+            .map(|(n, _)| n.to_string());
+        achado.or_else(|| {
+            r.montao.iter().find_map(|(_, c)| match &**c {
+                Caixa::Objeto { campos, .. } => campos
+                    .iter()
+                    .find(|(_, v)| eh(v))
+                    .map(|(n, _)| n.to_string()),
+                _ => None,
+            })
+        })
+    }
+
+    /// Embaixo de cada vértice, o número que os outros vetores guardam para
+    /// ele: `dist 4`.
+    fn notas_nos_vertices(&self, r: &Retrato, com: &Companheiras, d: &mut Desenho, pelo_numero: bool) {
+        let Corpo::Grafo { vertices, .. } = &mut d.corpo else {
+            return;
+        };
+        for (id, textos) in &com.notas {
+            let Some(nome) = self.nome_dela(r, *id) else {
+                continue;
+            };
+            for (i, v) in vertices.iter_mut().enumerate().filter(|(_, v)| !v.resto) {
+                let k = match pelo_numero {
+                    true => i.to_string(),
+                    false => v.texto.clone(),
+                };
+                let Some((_, t)) = textos.iter().find(|(c, _)| *c == k) else {
+                    continue;
+                };
+                let linha = format!("{nome} {t}");
+                v.rotulo = Some(match v.rotulo.take() {
+                    Some(r) if v.anotado => format!("{r}\n{linha}"),
+                    _ => linha,
+                });
+                v.anotado = true;
+            }
+        }
     }
 
     /// O grafo que o código diz que `id` guarda.
@@ -221,7 +366,44 @@ impl<'a> Ctx<'a> {
         let pelo_numero = rede.por_numero;
         let mut d = self.desenho_da_rede(id, rede, None);
         d.pintura = self.pintar(r, &d, &com, &familias, pelo_numero);
+        if let RedeNoCodigo::Arestas { de, para, .. } = papel.rede.as_ref()? {
+            d.pintura.da_lista = true;
+            if let Some(itens) = &com.escolhidos {
+                d.pintura.escolhidas = Some(self.ligacoes_dos_itens(&d, itens, (de, para)));
+            }
+        }
+        self.notas_nos_vertices(r, &com, &mut d, pelo_numero);
         Some(d)
+    }
+
+    /// As chaves das ligações que estes itens dizem.
+    fn ligacoes_dos_itens(
+        &self,
+        d: &Desenho,
+        itens: &[Visto],
+        (de, para): (&Parte, &Parte),
+    ) -> Vec<String> {
+        let Corpo::Grafo {
+            vertices, arestas, ..
+        } = &d.corpo
+        else {
+            return Vec::new();
+        };
+        let chaves = chaves_de("g", vertices);
+        let onde = |v: &Visto| {
+            let t = sem_aspas(&self.texto_de_chave(v));
+            vertices.iter().position(|q| q.texto == t)
+        };
+        itens
+            .iter()
+            .filter_map(|x| {
+                let (a, b) = (onde(self.parte(x, de)?)?, onde(self.parte(x, para)?)?);
+                let liga = arestas
+                    .iter()
+                    .find(|x| (x.de, x.para) == (a, b) || (x.de, x.para) == (b, a))?;
+                Some(format!("{}>{}", chaves[liga.de], chaves[liga.para]))
+            })
+            .collect()
     }
 
     /// A pintura de um grafo que já tinha desenho próprio.
@@ -229,7 +411,7 @@ impl<'a> Ctx<'a> {
         &self,
         r: &Retrato,
         id: u64,
-        d: &Desenho,
+        d: &mut Desenho,
         todos: &Papeis<'_>,
     ) -> Pintura {
         let familias: Vec<usize> = todos
@@ -246,7 +428,9 @@ impl<'a> Ctx<'a> {
             _ => 0,
         };
         let com = self.companheiras(id, &familias, n, todos);
-        self.pintar(r, d, &com, &familias, false)
+        let p = self.pintar(r, d, &com, &familias, false);
+        self.notas_nos_vertices(r, &com, d, false);
+        p
     }
 
     /// O que já foi visitado e por onde, com as chaves das peças. Com
@@ -324,6 +508,9 @@ impl<'a> Ctx<'a> {
             ponteiros,
             andam,
             chaves,
+            grupos: com.grupos,
+            anotados: !com.notas.is_empty(),
+            da_lista: false,
         }
     }
 
@@ -512,8 +699,10 @@ impl<'a> Ctx<'a> {
             if menor < 0 || n > VERTICES {
                 return None;
             }
-            // quem conta de 1 não tem o zero
-            for i in 0..n {
+            // quem conta de 1 não tem o zero: o vértice é o texto dele
+            let comeca = usize::from(menor > 0);
+            rede.por_numero = comeca == 0;
+            for i in comeca..n {
                 self.vertice_da_rede(&numero(i), &mut rede);
             }
         } else {
