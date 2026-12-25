@@ -581,6 +581,31 @@ function ladoEscolhido(linha: string, de: number, funcao: string): string | null
   return null;
 }
 
+/** `para cada v em xs { m = junta(m, v); }`: de uma linha com o bloco dentro, só a instrução que chama. */
+function instrucaoCom(t: string, funcao: string): string {
+  if (!/^(para|enquanto|se|senao)\b/.test(t)) return t;
+  const m = new RegExp(`(?:^|[^\\p{L}\\d_])${literalmente(funcao)}\\(`, 'u').exec(t);
+  if (!m) return t;
+  const la = m.index + 1;
+  let [de, ate, aspas] = [-1, t.length, ''];
+  const abertas: number[] = [];
+  for (let i = 0; i < t.length; i++) {
+    if (aspas) aspas = t[i] === aspas ? '' : aspas;
+    else if (/["`]/.test(t[i])) aspas = t[i];
+    else if (t[i] === '{') abertas.push(i);
+    else if (t[i] === '}' || t[i] === ';') {
+      if (i > la) {
+        ate = i;
+        break;
+      }
+      if (t[i] === '}') abertas.pop();
+      de = i;
+    }
+    if (i === la) de = abertas.length ? Math.max(de, abertas[abertas.length - 1]) : -1;
+  }
+  return de < 0 ? t : t.slice(de + 1, ate).trim();
+}
+
 /** A expressão `t` com os valores no lugar dos nomes e um vão no lugar da primeira chamada a `funcao`. */
 function abrirVao(t: string, funcao: string, p: Passo): { antes: string; vao: string } {
   const m = new RegExp(`(?:^|[^\\p{L}\\d_.!?])((?:[\\p{L}\\d_!?]+\\.)*${literalmente(funcao)}\\()`, 'u').exec(t);
@@ -605,7 +630,8 @@ function abrirVao(t: string, funcao: string, p: Passo): { antes: string; vao: st
   const pronto = (s: string) => s.replace(/(^|[^\p{L}\d_.])texto\((\d{1,6})(?: ([%+*]) (\d{1,6}))?\)/gu, (tudo, antes: string, x: string, op?: string, y?: string) => (op === '%' && !Number(y) ? tudo : `${antes}"${!op ? x : op === '%' ? Number(x) % Number(y) : op === '+' ? Number(x) + Number(y) : Number(x) * Number(y)}"`));
   const [a, z] = [trocar(t.slice(0, comeca)), pronto(trocar(t.slice(i)))];
   // `x = f(3)`: quem recebe é o nome, e não o valor que ele tinha
-  const [guarda] = /^(?:(?:var|const)\s+)?[\p{L}_](?:[^=<>"'(]*?[^=<>"'(!+*/%-])?=(?!=)\s*/u.exec(t.slice(0, comeca)) ?? [''];
+  // (e o nome que o `para` dá a cada item também não é o valor que o item de antes tinha)
+  const [guarda] = /^para\s+(?:cada\s+)?(?:\([^()]*\)|[\p{L}_][\p{L}\d_]*)\s+em\s+/u.exec(t.slice(0, comeca)) ?? /^(?:(?:var|const)\s+)?[\p{L}_](?:[^=<>"'(]*?[^=<>"'(!+*/%-])?=(?!=)\s*/u.exec(t.slice(0, comeca)) ?? [''];
   const nome = guarda.replace(/^(var|const)\s+/, '').replace(/\s*:[^=]*=/, ' =');
   const so = guarda ? `${nome}${trocar(t.slice(guarda.length, comeca))}` : a;
   return { antes: `${so}\u0000${z}`, vao: `${so}${VAO}${z}` };
@@ -1458,7 +1484,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const nomeDela = nomeDaChamada(b, i);
         const deQual = nomeDela.replace(/^.*\./, '');
         const inteira = emenda || !/(^retorna|[=(,+*/[-])\s*se\s/.test(trecho) ? null : ladoEscolhido(l, Math.max(0, l.indexOf(trecho.trim())), deQual);
-        const base = emenda ? (deCima.inteiro ?? deCima.texto) : (inteira ?? trecho).trim().replace(/;$/, '').replace(/^(retorna|se|enquanto|senao se)\s+/, '');
+        const base = emenda ? (deCima.inteiro ?? deCima.texto) : instrucaoCom((inteira ?? trecho).trim(), deQual).replace(/;$/, '').replace(/^(retorna|se|enquanto|senao se)\s+/, '');
         if (b.pronta && novo.funcao === 'anônima' && i === B - 1) {
           andares = [...andares, { funcao: novo.funcao, titulo: b.pronta.nome, texto: '' }];
           pegarItem(k, b);

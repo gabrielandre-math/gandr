@@ -499,6 +499,19 @@ escreva(passos["porto"]);
     nao(frases, / mudou\.$/, 'nenhuma frase diz só que o desenho mudou');
   }
   {
+    // com o bloco na linha do laço, só a instrução que chama espera; e os nomes do item não viram o valor do item de antes
+    const { evs } = await contar(`funcao dobra(x: inteiro): inteiro { retorna x * 2; }
+funcao pares(n: inteiro): (inteiro, inteiro)[] { retorna [(n, 1), (n, 2)]; }
+var s = 0;
+para i em 1..3 { s = dobra(i); }
+para cada (p, q) em pares(5) { s += p * q; }
+para cada (p, q) em pares(6) { s += p * q; }
+`);
+    const textos = [...new Set(evs.flatMap((e) => e.para.andares.map((a) => a.texto)))];
+    confere(textos.includes('s = \u25a2'), 'frases: na linha do laço, só a instrução que chama', textos);
+    confere(textos.includes('para cada (p, q) em \u25a2') && !textos.some((t) => /^para (?:i|cada \(\d)/.test(t)), 'frases: o nome do item não é trocado pelo valor', textos);
+  }
+  {
     // `escolha` com dados diz o valor, e o número enorme não perde o expoente
     const { frases } = await contar(`enumeracao Sinal { Pisca(vezes: inteiro), Apaga }
 var s = Sinal.Pisca(3);
