@@ -2,7 +2,7 @@
 // o título, a nota, a janela de uma estrutura enorme e os textos lidos letra por letra.
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
-import { deLado, emPe as emPeNaTela } from './emPe';
+import { apertar, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
 import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor } from './rastro';
 import { emCasa, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
@@ -30,7 +30,6 @@ export interface Tamanhos {
   itens: Map<number, number>;
   letras: Map<number, number>;
   chaves: Map<number, number>;
-  cena: Map<number, [number, number]>;
   ordem: Map<number, number>;
   /** Quantos índices param na mesma casa de uma vez (numa tabela, na mesma coluna). */
   nomes: Map<number, number>;
@@ -43,21 +42,35 @@ export interface Tamanhos {
   linha: Map<number, number>;
   /** As letras dos nomes que param juntos numa casa. */
   maisNome: Map<number, number>;
-  /** As dobras de uma fila de nós comprida: quantos nós por linha e o maior que ela fica assim. */
-  dobradas: Map<number, { porLinha: number; w: number; h: number }[]>;
   /** Os vetores em que cada objeto é escrito pela classe dele, do começo ao fim. */
   pelaClasse: Set<number>;
   /** As letras do nome da estrutura. */
   titulo: Map<number, number>;
-  /** O tamanho da árvore de um heap sem o vetor dele embaixo. */
-  soArvore: Map<number, [number, number]>;
-  /** As árvores que podem virar uma lista recuada, e o maior que ela fica assim. */
-  recuada: Map<number, { w: number; h: number; vezes: number; contra: number }>;
   /** O mais de linhas e de colunas que cada tabela chega a ter. */
   tabela: Map<number, [number, number]>;
   /** As variáveis que já apontaram para uma linha e para uma coluna de cada tabela. */
   eixos: Map<number, [Set<string>, Set<string>]>;
+  /** As estruturas que têm um desenho do núcleo em algum passo. */
+  desenhadas: Set<number>;
+  /** O trecho em fases, e o tamanho dos desenhos em cada uma: montar solto e usar ligado pedem lugares diferentes. */
+  fases: Cenas[];
+  faseDe: Map<Passo, number>;
 }
+/** O maior que cada desenho do núcleo fica numa fase, em cada forma que ele pode ter. */
+export interface Cenas {
+  cena: Map<number, [number, number]>;
+  /** As dobras de uma fila de nós comprida: quantos nós por linha e o maior que ela fica assim. */
+  dobradas: Map<number, { porLinha: number; w: number; h: number }[]>;
+  /** O tamanho da árvore de um heap sem o vetor dele embaixo. */
+  soArvore: Map<number, [number, number]>;
+  /** As árvores que podem virar uma lista recuada, e o maior que ela fica assim. */
+  recuada: Map<number, { w: number; h: number; vezes: number; contra: number }>;
+  /** Os grafos deitados que também podem ficar em pé, no telefone, e as listas que cabem duas por linha, no computador: o tamanho assim. */
+  virados: Map<number, [number, number]>;
+}
+/** O desenho como ele cabe na tela: a lista desce, no telefone, e fica com as setas curtas, no computador. */
+export const naTela = (d: Desenho, estreita: boolean) => (estreita ? emPeNaTela(d) : apertar(d));
+export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(p) ?? 0];
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
 export const fileirasEm = (xs: { nome: string; valor: number }[], naLinha: number, passoX: number, total = Infinity) =>
@@ -167,12 +180,125 @@ export const cabeNoVetor = (a: Apontado, n: number) => a.eixo === 0 && a.valor >
 export const foraDoTrecho = (t: [number, number] | undefined, k: number, apontados: Pick<Apontado, 'valor'>[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k);
 export const FORA = 0.72;
 
-export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), cena: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), dobradas: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), soArvore: new Map(), recuada: new Map(), antes: new Set(), depois: new Set() };
-  const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
-  const vistos = new Set<unknown>();
+/**
+ * O trecho dividido onde os desenhos mudam muito de tamanho de uma vez: os nós
+ * soltos, enquanto são criados, e a lista deles, depois. Cada corte move a cena,
+ * e por isso só vale quando o que se ganha de letra é bastante, por bastante tempo.
+ */
+function emFases(passos: Passo[], estreita: boolean): Passo[][] {
+  const N = passos.length;
+  if (N < 24 || !passos.some((p) => p.desenhos.some((d) => d.cena))) return [passos];
+  // o que importa é o lado que aperta: a tela deitada é bem mais larga do que alta
+  const razao = estreita ? 1 : 2.8;
+  const POUCO = estreita ? 150 : 110;
+  const partes = Math.min(48, Math.floor(N / 6));
+  const corte = (i: number) => Math.round((i * N) / partes);
+  const tamanhos = Array.from({ length: partes }, (_, i) => {
+    const m = new Map<number, number>();
+    const vistos = new Set<unknown>();
+    for (const p of passos.slice(corte(i), corte(i + 1)))
+      for (const d of p.desenhos) {
+        if (!d.cena || d.forma === 'grafo' || vistos.has(d.cena)) continue;
+        vistos.add(d.cena);
+        const { largura: w, altura: h } = naTela(d, estreita);
+        const fs = estreita || w < 420 ? 9 : fileirasDeNos(d.cena).fs.length;
+        // uma fila comprida pode dobrar
+        const m1 = Math.min(Math.max(w / razao, h), fs === 1 ? Math.max(w / 2 / razao, h * 2) : Infinity, !estreita && emDuasColunas(d) ? Math.max((w * 2) / razao, h * 0.6) : Infinity);
+        m.set(d.id, Math.max(m.get(d.id) ?? POUCO, m1));
+      }
+    return m;
+  });
+  /** O quanto a fase aperta: a soma, passo a passo, do maior que cada desenho fica nela. */
+  const aperto = (a: number, b: number) => {
+    const m = new Map<number, [number, number]>();
+    for (let i = a; i < b; i++) for (const [id, x] of tamanhos[i]) {
+      const [n, k] = m.get(id) ?? [0, 0];
+      m.set(id, [Math.max(n, x), k + 1]);
+    }
+    return Math.max(0, ...[...m.values()].map(([n, k]) => k * Math.log(n / POUCO)));
+  };
+  const minimo = Math.max(1, Math.ceil(partes * 0.12));
+  const maiorEm = (a: number, b: number) => Math.max(POUCO, ...tamanhos.slice(a, b).flatMap((m) => [...m.values()]));
+  /** Encolher no meio do programa incomoda mais do que crescer. */
+  const preco = (a: number, k: number, b: number) => (maiorEm(k, b) > maiorEm(a, k) ? 0.24 : 0.12) * partes;
+  let melhor = { custo: aperto(0, partes), cortes: [] as number[] };
+  for (let i = minimo; i <= partes - minimo; i++) {
+    const um = aperto(0, i) + preco(0, i, partes);
+    const c = um + aperto(i, partes);
+    if (c < melhor.custo) melhor = { custo: c, cortes: [i] };
+    if (um >= melhor.custo) continue;
+    for (let j = i + minimo; j <= partes - minimo; j++) {
+      const d = um + aperto(i, j) + preco(i, j, partes) + aperto(j, partes);
+      if (d < melhor.custo) melhor = { custo: d, cortes: [i, j] };
+    }
+  }
+  const ks = [0, ...melhor.cortes.map(corte), N];
+  return ks.slice(1).map((ate, i) => passos.slice(ks[i], ate));
+}
+
+/** O tamanho dos desenhos do núcleo nos passos de uma fase. */
+function medirCenas(passos: Passo[], estreita: boolean): Cenas {
+  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), recuada: new Map(), virados: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
+  const vistos = new Set<unknown>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (!d.cena) continue;
+      const c = t.cena.get(d.id) || [0, 0];
+      const agora = naTela(d, estreita);
+      if (d.forma === 'grafo') {
+        // enquanto é montado, um grafo é uma fileira de vértices soltos, bem mais larga: vale a forma com mais ligações
+        const cheio = d.cena.pecas.reduce((n, q) => n + (q.tipo === 'linha' ? 1 : ehNo(q) ? 1e3 : 0), 0);
+        const virado = estreita ? grafoEmPe(d) : null;
+        if (cheio > (maisCheio.get(d.id) ?? 0)) t.virados.delete(d.id);
+        if (virado && cheio >= (maisCheio.get(d.id) ?? 0)) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, virado.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, virado.altura)]);
+        if (cheio >= (maisCheio.get(d.id) ?? 0)) t.cena.set(d.id, cheio > (maisCheio.get(d.id) ?? 0) ? [agora.largura, agora.altura] : [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
+        maisCheio.set(d.id, Math.max(cheio, maisCheio.get(d.id) ?? 0));
+      } else t.cena.set(d.id, [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
+      if (estreita && d.forma === 'árvore') {
+        const r = deLado(d);
+        const m = t.recuada.get(d.id) ?? { w: 0, h: 0, vezes: 0, contra: 0 };
+        m.vezes++;
+        // um filho sozinho, de um lado do pai, diz se é o esquerdo ou o direito: só passa enquanto a árvore é montada
+        if (!r || r.deUm) m.contra++;
+        if (r) [m.w, m.h] = [Math.max(m.w, r.largura), Math.max(m.h, r.altura)];
+        t.recuada.set(d.id, m);
+      }
+      const colunas = estreita ? null : emDuasColunas(d);
+      if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
+      const so = soArvore(d.cena);
+      if (so) t.soArvore.set(d.id, [Math.max(t.soArvore.get(d.id)?.[0] ?? 0, so.largura), Math.max(t.soArvore.get(d.id)?.[1] ?? 0, so.altura)]);
+      // o que é sempre uma fila, com no máximo um ou outro nó solto, pode dobrar
+      const { fs, maior: m } = fileirasDeNos(d.cena);
+      const soltos = fs.reduce((n, f, i) => n + (i === m ? 0 : f.nos.length), 0);
+      emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
+    }
+  // enquanto as listas são só uma ou duas, elas continuam como estão
+  if (!estreita)
+    for (const p of passos)
+      for (const d of p.desenhos) {
+        const [w, h] = t.virados.get(d.id) ?? [0, 0];
+        if (!w || !d.cena || emDuasColunas(d)) continue;
+        const c = apertar(d);
+        t.virados.set(d.id, [Math.max(w, c.largura), Math.max(h, c.altura)]);
+      }
+  for (const [id, n] of emFila) if (n > 3) t.dobradas.set(id, [2, 3, 4].filter((k) => n / k >= 1.5).map((k) => ({ porLinha: Math.ceil(n / k), w: 0, h: 0 })));
+  for (const p of passos)
+    for (const d of p.desenhos)
+      if (d.cena && !vistos.has(d.cena)) {
+        vistos.add(d.cena);
+        for (const x of t.dobradas.get(d.id) ?? []) {
+          const c = dobrar(naTela(d, false), x.porLinha);
+          [x.w, x.h] = [Math.max(x.w, c.largura), Math.max(x.h, c.altura)];
+        }
+      }
+  return t;
+}
+
+export function medir(passos: Passo[], estreita: boolean): Tamanhos {
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), antes: new Set(), depois: new Set() };
+  const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
@@ -184,29 +310,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       if (!t.ordem.has(d.id)) t.ordem.set(d.id, t.ordem.size);
       maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
-        const c = t.cena.get(d.id) || [0, 0];
-        const agora = estreita ? emPeNaTela(d) : d.cena;
-        if (d.forma === 'grafo') {
-          // enquanto é montado, um grafo é uma fileira de vértices soltos, bem mais larga: vale a forma com mais ligações
-          const cheio = d.cena.pecas.reduce((n, q) => n + (q.tipo === 'linha' ? 1 : ehNo(q) ? 1e3 : 0), 0);
-          if (cheio >= (maisCheio.get(d.id) ?? 0)) t.cena.set(d.id, cheio > (maisCheio.get(d.id) ?? 0) ? [agora.largura, agora.altura] : [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
-          maisCheio.set(d.id, Math.max(cheio, maisCheio.get(d.id) ?? 0));
-        } else t.cena.set(d.id, [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
-        if (estreita && d.forma === 'árvore') {
-          const r = deLado(d);
-          const m = t.recuada.get(d.id) ?? { w: 0, h: 0, vezes: 0, contra: 0 };
-          m.vezes++;
-          // um filho sozinho, de um lado do pai, diz se é o esquerdo ou o direito: só passa enquanto a árvore é montada
-          if (!r || r.deUm) m.contra++;
-          if (r) [m.w, m.h] = [Math.max(m.w, r.largura), Math.max(m.h, r.altura)];
-          t.recuada.set(d.id, m);
-        }
-        const so = soArvore(d.cena);
-        if (so) t.soArvore.set(d.id, [Math.max(t.soArvore.get(d.id)?.[0] ?? 0, so.largura), Math.max(t.soArvore.get(d.id)?.[1] ?? 0, so.altura)]);
-        // o que é sempre uma fila, com no máximo um ou outro nó solto, pode dobrar
-        const { fs, maior: m } = fileirasDeNos(d.cena);
-        const soltos = fs.reduce((n, f, i) => n + (i === m ? 0 : f.nos.length), 0);
-        emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
+        t.desenhadas.add(d.id);
         continue;
       }
       const naLinha = new Map<number, number>();
@@ -239,7 +343,6 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       }
     }
   }
-  for (const [id, n] of emFila) if (n > 3) t.dobradas.set(id, [2, 3, 4].filter((k) => n / k >= 1.5).map((k) => ({ porLinha: Math.ceil(n / k), w: 0, h: 0 })));
   // com o tamanho das casas decidido, quantas fileiras de nomes cabem embaixo delas
   const quantas = (xs: { nome: string; valor: number }[], passoX: number) => 1 + Math.max(-1, ...fileirasEm(xs, 1e6, passoX));
   for (const p of passos) {
@@ -248,13 +351,6 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       t.textos.set(x.nome, [n, Math.max(c, quantas(x.indices.map((i) => ({ ...i, valor: i.valor - x.de })), LETRA + VAO))]);
     }
     for (const d of p.desenhos) {
-      if (d.cena && !vistos.has(d.cena)) {
-        vistos.add(d.cena);
-        for (const x of t.dobradas.get(d.id) ?? []) {
-          const c = dobrar(d.cena, x.porLinha);
-          [x.w, x.h] = [Math.max(x.w, c.largura), Math.max(x.h, c.altura)];
-        }
-      }
       if (d.apontados?.length && !d.cena && d.forma !== 'matriz') {
         const juntos = new Map<number, number>();
         const n = p.montao[String(d.id)]?.itens?.length ?? 0;
@@ -268,6 +364,14 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       }
     }
   }
+  t.fases = emFases(passos, estreita).map((ps, i) => {
+    for (const p of ps) t.faseDe.set(p, i);
+    return medirCenas(ps, estreita);
+  });
+  // se a árvore pode vir recuada, isso vale do começo ao fim
+  const recuos = new Map<number, [number, number]>();
+  for (const f of t.fases) for (const [id, m] of f.recuada) recuos.set(id, [(recuos.get(id)?.[0] ?? 0) + m.vezes, (recuos.get(id)?.[1] ?? 0) + m.contra]);
+  for (const f of t.fases) for (const [id, m] of f.recuada) [m.vezes, m.contra] = recuos.get(id)!;
   return t;
 }
 

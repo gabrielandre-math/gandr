@@ -261,10 +261,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const folgas = { lados: estreita ? 36 : 110, alto: MESA + 16, maximo: estreita ? 0.95 : 1 };
   const plantas = new Map<string, Planta>();
   /** O mesmo conjunto, do mesmo tamanho, tem sempre a mesma planta. */
-  const plantaDe = (ms: Montavel[], ordem: 'melhor' | 'altas' | 'dada' = 'melhor'): Planta => {
-    const chave = ordem + ms.map((m) => `${Math.round((m.peso ?? 0) * 20)}:${m.formas.map((f) => `${Math.round(f.w)}x${Math.round(f.h)}`).join()}`).join('|');
+  const plantaDe = (ms: Montavel[], ordem: 'melhor' | 'altas' | 'dada' = 'melhor', crescer = false): Planta => {
+    const chave = ordem + (crescer ? '+' : '') + ms.map((m) => `${Math.round((m.peso ?? 0) * 20)}:${m.formas.map((f) => `${Math.round(f.w)}x${Math.round(f.h)}`).join()}`).join('|');
     let r = plantas.get(chave);
-    if (!r) plantas.set(chave, (r = fazerPlanta(ms, vista, folgas, ordem)));
+    if (!r) plantas.set(chave, (r = fazerPlanta(ms, vista, folgas, ordem, crescer)));
     return r;
   };
 
@@ -274,7 +274,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   {
     const contas = new Map<string, number>();
     const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
-    const chaveCom = (p: Passo, ids: number[], quais: Set<number>) => `${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${fichas.size ? faseDe(p) : ''}/${ids.map((id) => `${quais.has(id) ? '+' : ''}${id}`)}/${emLetras(p).map((x) => x.nome)}`;
+    const chaveCom = (p: Passo, ids: number[], quais: Set<number>) => `${t.faseDe.get(p)}/${classeDe(p)}${semCaixas.has(p) ? '-' : ''}/${fichas.size ? faseDe(p) : ''}/${ids.map((id) => `${quais.has(id) ? '+' : ''}${id}`)}/${emLetras(p).map((x) => x.nome)}`;
     const montadas = (p: Passo, quais: Set<number>) => {
       const e = { passo: p, pecas: {} };
       const ms = montagens(e, quais);
@@ -310,7 +310,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       passos.forEach((p, i) => {
         const ids = idsDe(p);
         const agora = usosEm[i];
-        const chave = ids.join();
+        const chave = `${t.faseDe.get(p)}/${ids}`;
         const faltam = ids.filter((id) => !quais.has(id) && !fora.has(id) && (agora.has(id) || !conhecidas.has(id)));
         if (chave !== antes || faltam.length) {
           antes = chave;
@@ -350,7 +350,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
           let ja = '';
           while (fora(ate)) {
             const { ids, quais } = doPasso[ate];
-            const chave = `${ids}/${[...quais]}`;
+            const chave = `${t.faseDe.get(passos[ate])}/${ids}/${[...quais]}`;
             if (cabe && chave !== ja) cabe = letraCom(passos[ate], ids, new Set([...quais, id])) >= bom;
             ja = chave;
             ate++;
@@ -388,7 +388,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // uma que passa pela tela e some não é a que ocupa o lugar, e uma tabela, uma fila ou uma árvore em texto não diz nada
     const presente = new Map<number, number>();
     for (const x of melhor!.doPasso) for (const id of x.ids) presente.set(id, (presente.get(id) ?? 0) + 1);
-    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && !t.tabela.has(id) && !t.cena.has(id) && pesoDe(id) < 0.6 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
+    const pouco = [...presente.keys()].filter((id) => id !== OBJETOS && !t.tabela.has(id) && !t.desenhadas.has(id) && pesoDe(id) < 0.6 && presente.get(id)! > passos.length * 0.2).sort((a, b) => pesoDe(a) - pesoDe(b));
     let atual = defeito(melhor!);
     while (atual > Math.max(4, passos.length / 30) && pouco.length && fora.size < 4) {
       fora.add(pouco.shift()!);
@@ -436,7 +436,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (recolhidas.length) ms.push({ formas: formasDasRecolhidas(recolhidas), peso: 0.4 });
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length).filter((f) => f.w);
     if (dasCaixas.length) ms.push({ formas: dasCaixas, peso: 0.6 });
-    const planta = plantaDe(ms, ordemDaCena);
+    const planta = plantaDe(ms, ordemDaCena, true);
     const melhor = { W: planta.w, H: planta.h };
     const m: Atores = new Map();
     for (const l of planta.lugares) emEscala(ms[l.i].formas[l.forma], l.escala).por(m, l.x, l.y);
