@@ -146,6 +146,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   /** O que a função de agora vê e o que ficou de quem espera por ela, mais as fichas dos objetos com que ela trabalha. */
   const desenhosDe = new Map<Passo, Desenho[]>();
+  // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
+  const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
   {
     const ultimos = new Map<number, Desenho>();
     for (const p of passos) {
@@ -153,7 +155,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       for (const d of p.desenhos) if (fichas.has(d.id)) ultimos.set(d.id, d);
       const faltam = [...ultimos.values()].filter((d) => p.montao[String(d.id)] && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: undefined, apontados: undefined, trecho: undefined }));
       // `_` diz que o valor não interessa
-      desenhosDe.set(p, [...p.desenhos.filter((d) => !guardados.has(d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)), ...faltam].map((d) => tabelaInteira(d, p)).sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
+      desenhosDe.set(p, [...p.desenhos.filter((d) => !naoCabem.has(d.id) && !guardados.has(d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)), ...faltam].map((d) => tabelaInteira(d, p)).sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
     }
   }
   /** De cada vetor que é linha de uma tabela grande na tela, a tabela e a linha: ele não aparece de novo à parte. */

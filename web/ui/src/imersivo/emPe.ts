@@ -144,10 +144,18 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
   const filhos = new Map<string, string[]>();
   const temPai = new Set<string>();
   const linhas = new Map<string, Peca>();
+  const voltas: [string, string, Peca][] = [];
+  const beiras = new Map<string, [number, number]>();
   for (const q of c.pecas) {
     if (q.tipo !== 'linha') continue;
     const [, a, b] = /^(o\d+)>(o\d+)$/.exec(q.chave ?? '') ?? [];
-    if (!nos.has(a) || !nos.has(b) || temPai.has(b)) return null;
+    if (!nos.has(a) || !nos.has(b)) return null;
+    // quem mais aponta para um nó que já tem lugar chega nele por fora
+    if (q.seta) {
+      voltas.push([a, b, q]);
+      continue;
+    }
+    if (temPai.has(b)) return null;
     temPai.add(b);
     linhas.set(b, q);
     filhos.set(a, [...(filhos.get(a) ?? []), b]);
@@ -175,6 +183,7 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
       dir += n.texto!.length * (n.ativo ? LETRA : 6.8) + 9;
     }
     largura = Math.max(largura, dir);
+    beiras.set(k, [dir, cy]);
     y += altura + 6;
     feitos++;
     const desce = x + Math.min(16, w / 2);
@@ -185,6 +194,12 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
     }
   };
   for (const r of daEsquerda([...nos.keys()].filter((k) => !temPai.has(k)))) por(r, 10);
+  for (const [a, b, q] of voltas) {
+    const [de, para] = [beiras.get(a), beiras.get(b)];
+    if (!de || !para) return null;
+    largura += 12;
+    pecas.push({ ...q, pontos: [de, [largura, de[1]], [largura, para[1]], para] });
+  }
   // um filho sozinho e de lado: a posição dele quer dizer alguma coisa
   const deUm = [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
   return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}) } : null;
@@ -345,7 +360,8 @@ const apertadas = new WeakMap<Cena, Cena>();
 /** Uma lista deitada, com o vão entre os nós do tamanho da seta. O resto continua igual. */
 export function apertar(d: Desenho): Cena {
   const c = d.cena!;
-  if (d.forma !== 'lista' && d.forma !== 'lista_dupla') return c;
+  // numa roda, o vão é a própria roda
+  if (d.roda || (d.forma !== 'lista' && d.forma !== 'lista_dupla')) return c;
   let r = apertadas.get(c);
   if (!r) apertadas.set(c, (r = semVaos(c)));
   return r;
@@ -375,7 +391,7 @@ const colunasProntas = new WeakMap<Cena, Cena | null>();
 export function emDuasColunas(d: Desenho): Cena | null {
   const c = apertar(d);
   let r = colunasProntas.get(c);
-  if (r === undefined) colunasProntas.set(c, (r = d.forma === 'lista' ? lado(c) : null));
+  if (r === undefined) colunasProntas.set(c, (r = d.forma === 'lista' && !d.roda ? lado(c) : null));
   return r;
 }
 function lado(c: Cena): Cena | null {
