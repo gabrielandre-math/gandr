@@ -298,6 +298,8 @@ const ligarIa = (w) => w.__c.mudarPreferencias({ iaLigada: true, iaProvedor: 'op
   confere(radios().length === 10 && !d.getElementById('tituloPlanos'), 'no navegador a escolha mostra os dez provedores, sem o grupo do plano', radios().map((b) => b.id));
   confere(radios()[0].id === 'provedor-ollama' && radios()[0].getAttribute('aria-checked') === 'true', 'o Ollama vem antes das chaves e começa escolhido');
   confere(!d.getElementById('prefIaProvedor'), 'a lista de escolha antiga saiu');
+  const plano = d.querySelector('.plano-app');
+  confere(/Plano do ChatGPT/.test(plano?.textContent) && /Plano do Claude/.test(plano.textContent) && d.getElementById('btPrefApp')?.textContent === 'Abrir no app', 'no navegador o plano aparece antes, com o botão Abrir no app', plano?.textContent);
   d.getElementById('provedor-anthropic').click();
   await espera(20);
   confere(est.getState().preferencias.iaProvedor === 'anthropic' && d.getElementById('provedor-anthropic').getAttribute('aria-checked') === 'true', 'clicar no cartão escolhe o provedor');

@@ -12,6 +12,8 @@ pub mod claude_code;
 mod e2e;
 pub mod ia;
 pub mod iniciais;
+#[cfg(target_os = "linux")]
+mod links;
 pub mod painel;
 pub mod pastas;
 mod versao;
@@ -25,7 +27,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use canais::Canal;
 use gandr_web::despachar::Chamada;
-use iniciais::Inicial;
+use iniciais::{Inicial, Pedido};
 use pastas::{Gravacao, Gravar, PastaAberta, Permitidas, Remover};
 
 /// Muda a cada montagem de web/dist (build.rs), para o Cargo recompilar o app
@@ -39,8 +41,22 @@ pub const SAIDA: &str = "gandr-saida";
 /// Evento que avisa a página de que o sistema mandou abrir arquivos.
 pub const ABRIR: &str = "gandr-abrir";
 
-/// Caminhos que o sistema mandou abrir e a página ainda não pegou.
-struct Pendentes(Mutex<Vec<PathBuf>>);
+/// Arquivos, pastas e links que o sistema mandou abrir e a página ainda não pegou.
+struct Pendentes(Mutex<Vec<Pedido>>);
+
+/// Guarda os pedidos, avisa a página e traz a janela para a frente.
+fn receber(app: &AppHandle, pedidos: Vec<Pedido>) {
+    if let Some(j) = app.get_webview_window("main") {
+        let _ = j.unminimize();
+        let _ = j.show();
+        let _ = j.set_focus();
+    }
+    if pedidos.is_empty() {
+        return;
+    }
+    app.state::<Pendentes>().0.lock().unwrap().extend(pedidos);
+    let _ = app.emit(ABRIR, ());
+}
 
 #[derive(Clone, Serialize)]
 struct PedidoDeEntrada<'a> {
@@ -240,14 +256,14 @@ fn gravar_pasta(
     Ok(pastas::gravar_pasta(&raiz, &gravar, &remover))
 }
 
-/// Os arquivos e pastas que o sistema mandou abrir desde a última chamada.
+/// Os arquivos, pastas e links que o sistema mandou abrir desde a última chamada.
 #[tauri::command]
 fn arquivos_iniciais(
     pendentes: State<'_, Pendentes>,
     permitidas: State<'_, Mutex<Permitidas>>,
 ) -> Vec<Inicial> {
-    let caminhos = std::mem::take(&mut *pendentes.0.lock().unwrap());
-    iniciais::abrir(&caminhos, &mut permitidas.lock().unwrap())
+    let pedidos = std::mem::take(&mut *pendentes.0.lock().unwrap());
+    iniciais::abrir(&pedidos, &mut permitidas.lock().unwrap())
 }
 
 // ===== ajuda da IA ===============================================================================
@@ -416,8 +432,26 @@ fn abrir_relato(endereco: String) -> Result<(), String> {
     chatgpt::abrir_no_navegador(&endereco)
 }
 
+/// O app foi aberto no modo prova (`--prova` ou `GANDR_PROVA`).
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn em_prova() -> bool {
+    ia::Prova::pela_linha(std::env::args(), std::env::var("GANDR_PROVA").ok(), None).ativa()
+}
+
 pub fn rodar() {
     let construtor = tauri::Builder::default();
+    // No Windows e no Linux, abrir um arquivo ou um link com o app aberto começa
+    // outro processo: ele passa o pedido para a janela que já existe e fecha. O
+    // modo prova fica de fora, para `--prova` nunca cair numa janela com a IA.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    let construtor = if em_prova() || cfg!(feature = "e2e") {
+        construtor
+    } else {
+        construtor.plugin(tauri_plugin_single_instance::init(|app, args, pasta| {
+            let pasta = PathBuf::from(pasta);
+            receber(app, iniciais::pedidos_da_linha(args, &pasta));
+        }))
+    };
     #[cfg(feature = "e2e")]
     let construtor = construtor.on_page_load(e2e::ao_carregar);
     construtor
@@ -450,9 +484,14 @@ pub fn rodar() {
                 cofre: Box::new(ia::CofreDoSistema),
                 chatgpt: chatgpt::ChatGpt::da_openai(),
             });
-            app.manage(Pendentes(Mutex::new(iniciais::caminhos_da_linha(
+            app.manage(Pendentes(Mutex::new(iniciais::pedidos_da_linha(
                 std::env::args(),
+                &std::env::current_dir().unwrap_or_default(),
             ))));
+            #[cfg(target_os = "linux")]
+            if !cfg!(feature = "e2e") {
+                std::thread::spawn(links::registrar);
+            }
             #[cfg(feature = "e2e")]
             e2e::preparar(app);
             Ok(())
@@ -498,15 +537,17 @@ pub fn rodar() {
         .build(tauri::generate_context!())
         .expect("o app do Gandr não abriu")
         .run(|_app, _evento| {
-            // No macOS os arquivos abertos pelo Finder chegam com o app aberto.
+            // No macOS os arquivos do Finder e os links chegam por aqui, também com o app aberto.
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = _evento {
-                let caminhos: Vec<PathBuf> =
-                    urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
-                if !caminhos.is_empty() {
-                    _app.state::<Pendentes>().0.lock().unwrap().extend(caminhos);
-                    let _ = _app.emit(ABRIR, ());
-                }
+                let pedidos = urls
+                    .iter()
+                    .filter_map(|u| match u.scheme() {
+                        "file" => u.to_file_path().ok().map(Pedido::Caminho),
+                        _ => Some(Pedido::Link(u.to_string())),
+                    })
+                    .collect();
+                receber(_app, pedidos);
             }
         });
 }
