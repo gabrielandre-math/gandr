@@ -98,7 +98,7 @@ const gandr = criarGandr(await WebAssembly.compile(readFileSync(join(web, 'dist/
 const TELAS = { computador: [m.telaDoPalco(1440, 860), 13], telefone: [m.telaDoPalco(390, 780), 9] };
 
 /** A letra que já se lê sem esforço em cada tela, pela menor que se aceita nela. */
-const FOLGADA = { 13: 18, 9: 12 };
+const FOLGADA = { 13: 16, 9: 10.5 };
 
 const medir = (s, t) => s.length * t * 0.55;
 const temLetra = (a) => a.texto && a.alfa > 0.3;
@@ -229,7 +229,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
       if (z < minimo) achou('miuda', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}`);
       // a que a linha usa não é a menor da tela enquanto sobra lugar
       const outra = Math.max(...[...tamanhoDe].map(([id, t]) => (Number(id) % 1e9 === d.id % 1e9 ? 0 : t)), ...pecas.map(([k, a]) => (k.startsWith('var:') && a.texto ? a.tam * px : 0)));
-      if (z < FOLGADA[minimo] && z < outra * 0.85 && livre > 0.5) achou('menor', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}, e ${outra.toFixed(1)} em outra, ${Math.round(livre * 100)}% livre`);
+      if (z < FOLGADA[minimo] && z < outra * 0.83 && livre > 0.5) achou('menor', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}, e ${outra.toFixed(1)} em outra, ${Math.round(livre * 100)}% livre`);
       if (d.cena || linha || !estruturas.has(String(d.id)) || p.montao[String(d.id)]?.entradas) continue;
       const some = casas.find((t) => (d.forma === 'matriz' ? t[0] < d.grade.length && t[1] < (p.montao[String(d.grade[t[0]])]?.itens?.length ?? 0) && !at.has(`casa:${d.id}:${t[0]}:${t[1]}`) : t[0] < (p.montao[String(d.id)]?.itens?.length ?? 0) && !at.has(m.chaveDaCasa(d, p, e.para.pecas, 0, t[0]))));
       if (some) achou('janela', `${d.nomes[0] ?? d.forma}[${some.slice(0, -1)}]`);

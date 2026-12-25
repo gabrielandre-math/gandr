@@ -3,7 +3,7 @@
 // começo ao fim. O trecho só é dividido quando a cena de antes e a de depois
 // pedem tamanhos bem diferentes.
 import type { Vista } from './arranjo';
-import { fazerPlanta, type Bloco, type Folgas, type Lugar, type Peca, type Planta } from './planta';
+import { fazerPlanta, type Bloco, type Folgas, type Lugar, type Ordem, type Peca, type Planta } from './planta';
 
 /** Uma peça de um passo, com o papel dela: a mesma estrutura, ou a de mesmo nome em outra chamada. */
 export type Montavel = Peca & { papel: string };
@@ -75,10 +75,10 @@ export interface Plano {
   /** O que não cabe grande neste pedaço. */
   fora: Set<string>;
 }
-/** O que o resto do programa já escolheu, para manter aqui quando dá: a forma de cada estrutura, e se as altas vêm primeiro. */
+/** O que o resto do programa já escolheu, para manter aqui quando dá: a forma de cada estrutura e a ordem delas. */
 export interface Fixas {
   formas: Map<string, string>;
-  altas: boolean;
+  ordem: Ordem;
 }
 export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
   // sempre na mesma ordem: a estrutura que segue na cena de um pedaço para o outro não troca de lado
@@ -88,7 +88,7 @@ export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, fo
     const mesma = daVaga[i].filter((f) => f.id === fixas?.formas.get(x));
     return mesma.length ? mesma : daVaga[i];
   });
-  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x), fixa: x === 'recolhidas' })), vista, folgas, !crescer ? 'dada' : !fixas ? 'melhor' : fixas.altas ? 'altas' : 'na ordem', crescer);
+  const planta = fazerPlanta(papeis.map((x, i) => ({ formas: formas[i], peso: pesos.get(x), ids: [...vs.get(x)!.ids], fixa: x === 'recolhidas' })), vista, folgas, !crescer ? 'depressa' : (fixas?.ordem ?? 'melhor'), crescer);
   return { vs, planta, fora: new Set(), lugares: new Map(planta.lugares.map((l) => { const f = formas[l.i][l.forma]; return [papeis[l.i], { ...l, id: f.id, w: f.w, h: f.h }]; })) };
 }
 

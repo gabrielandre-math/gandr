@@ -38,6 +38,8 @@ export interface Lugar {
   x: number;
   y: number;
 }
+/** A ordem em que as estruturas entram na planta: a dada, as mais altas primeiro, a mais alta seguida das mais largas ou a principal na frente. */
+export type Ordem = 'dada' | 'altas' | 'largas' | 'principal';
 export interface Planta {
   lugares: Lugar[];
   w: number;
@@ -46,8 +48,8 @@ export interface Planta {
   menor: number;
   /** O quanto a planta agrada: letra grande no que o programa mais usa, sem quebrar nem apertar. */
   nota: number;
-  /** As mais altas vieram primeiro, fora da ordem dada. */
-  altas?: boolean;
+  /** Em que ordem elas vieram. */
+  ordem: Ordem;
 }
 
 /** O bloco inteiro maior ou menor. */
@@ -211,22 +213,25 @@ const LEGIVEL = { pc: 0.36, telefone: 0.335 };
 const MAIOR = 1.75;
 
 /** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. */
-export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: 'melhor' | 'altas' | 'na ordem' | 'dada' = 'melhor', crescer = false): Planta {
-  if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0 };
+export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: Ordem | 'melhor' | 'depressa' = 'melhor', crescer = false): Planta {
+  if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0, ordem: 'dada' };
+  // para só comparar divisões do trecho, uma conta mais curta basta
+  const depressa = qual === 'depressa';
   const vaos = VAOS[vista.estreita ? 'telefone' : 'pc'];
   const porFileira = vista.emPe ? 1 : 9;
   const legivel = LEGIVEL[vista.estreita ? 'telefone' : 'pc'];
-  const tentar = (formas: Medido[][]) => {
+  /** `perto`: o zoom que já serviu para uma planta quase igual. */
+  const tentar = (formas: Medido[][], perto = 0) => {
     const cabe = (z: number) => {
       const r = empilhar(formas, vista.w / z - folga.lados, porFileira, vaos);
       return r && r.h <= vista.h / z - folga.alto ? r : null;
     };
-    let [ruim, bom] = [folga.maximo, 0.005];
+    let [ruim, bom] = [perto ? Math.min(folga.maximo, perto * 1.25) : folga.maximo, perto ? perto * 0.8 : 0.005];
     let r = cabe(ruim);
     if (r) return { ...r, zoom: ruim };
     r = cabe(bom);
     if (!r) return null;
-    for (let k = 0; k < (qual === 'dada' ? 6 : 8); k++) {
+    for (let k = 0; k < (depressa ? 6 : perto ? 5 : 8); k++) {
       const z = Math.sqrt(ruim * bom);
       const x = cabe(z);
       if (x) [bom, r] = [z, x];
@@ -245,53 +250,74 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
   // a que o programa mais usa é a principal: para ela crescer, as outras encolhem
   const mais = Math.max(...pesos);
   const deLado = pesos.map((p, i) => !pecas[i].fixa && p < mais * 0.8);
-  // para só comparar divisões do trecho, uma conta mais curta basta
-  const depressa = qual === 'dada';
   const escalas = [(_: number) => 1, ...[fraco, deLado].flatMap((quem, j) => (quem.some(Boolean) && quem.some((x) => !x) && (!j || quem.some((x, i) => x !== fraco[i])) ? (depressa ? [0.7] : [0.8, 0.66, ...(j ? [0.54] : [])]).map((k) => (i: number) => (quem[i] ? k : 1)) : []))];
-  const ordens = [pecas.map((_, i) => i)];
-  if (!vista.emPe && pecas.length > 2 && qual !== 'dada' && qual !== 'na ordem') {
-    // outra ordem (as altas juntas) só quando a cena fica bem maior
-    const altas = [...ordens[0]].sort((a, b) => medidas[b][0].h - medidas[a][0].h);
-    if (qual === 'altas') ordens[0] = altas;
-    else if (altas.some((x, i) => x !== i)) ordens.push(altas);
-  }
-  let melhor: { nota: number; fs: Fileira[]; h: number; zoom: number; menor: number; ordem: number[]; escala: (i: number) => number } | null = null;
+  const dada = pecas.map((_, i) => i);
+  const maiores = (de: (b: Medido) => number) => [...dada].sort((a, b) => de(medidas[b][0]) - de(medidas[a][0]));
+  const deQue: Record<Ordem, () => number[]> = { dada: () => dada, altas: () => maiores((b) => b.h), largas: () => { const alta = maiores((b) => b.h)[0]; return [alta, ...maiores((b) => b.w).filter((i) => i !== alta)]; }, principal: () => [...dada].sort((a, b) => Number(pesos[b] >= mais - 1e-9) - Number(pesos[a] >= mais - 1e-9)) };
+  // outra ordem só quando a cena fica bem maior
+  const nomes: Ordem[] = vista.emPe || pecas.length < 3 || depressa ? ['dada'] : qual === 'melhor' ? ['dada', 'altas', 'largas', 'principal'] : [qual as Ordem];
+  const ordens = nomes.map((nome) => ({ nome, ordem: deQue[nome]() })).filter((x, i, xs) => !xs.slice(0, i).some((y) => y.ordem.join() === x.ordem.join()));
+  interface Achada { nota: number; fs: Fileira[]; h: number; zoom: number; menor: number; ordem: number[]; nome: Ordem; quais: Medido[][]; escalas: number[] }
+  const avaliar = (quais: Medido[][], nome: Ordem, ordem: number[], escalas: number[], perto = 0): Achada | null => {
+    const r = tentar(ordem.map((i) => (escalas[i] === 1 ? quais[i] : quais[i].map((b) => ({ ...b, w: b.w * escalas[i], h: b.h * escalas[i], k: b.k * escalas[i] })))), perto);
+    if (!r) return null;
+    const letras = r.fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [pesos[ordem[x.i]], r.zoom * x.b.k * x.b.letra, x.b.perde, ordem[x.i]])));
+    // letra maior do que a de ler com folga não vale o aperto das outras, e a menor de todas conta mais
+    const menor = Math.min(...letras.map(([, z]) => z));
+    // nenhuma outra com a letra maior do que a da principal
+    const principal = Math.max(...letras.map(([p, z]) => (p >= mais - 1e-9 ? z : 0)));
+    const sombra = letras.reduce((s, [p, z]) => s + (z > principal * 1.05 ? p * Math.log(z / principal) : 0), 0) / soma;
+    // nem outra que o programa usa bem menor do que a maior de todas
+    // (a que só recebe o resultado é pouco usada e é o que se quer ver: aqui todas as do programa contam igual)
+    const maiorDeTodas = Math.max(...letras.map(([, z]) => z));
+    const some = letras.reduce((s, [p, z, , i]) => s + (pecas[i].ids?.length ? mais : p) * Math.max(0, Math.log(Math.min(maiorDeTodas, FOLGADA) / z) - 0.12), 0) / soma;
+    // as caixas das variáveis não passam das estruturas: depois disso, o tamanho delas não ensina mais nada
+    const estrutura = Math.min(...letras.map(([, z, , i]) => (pecas[i].ids?.length ? z : Infinity)));
+    const exagero = Number.isFinite(estrutura) ? letras.reduce((s, [p, z, , i]) => s + (pecas[i].ids?.length ? 0 : p * Math.max(0, Math.log(z / estrutura) - 0.15)), 0) / soma : 0;
+    const nota = letras.reduce((s, [p, z, perde]) => s + p * (Math.log(Math.min(z, FOLGADA)) + 0.15 * Math.log(z) + 9 * Math.min(0, Math.log(z / legivel)) - perde), 0) / soma + 0.35 * Math.log(Math.min(menor, FOLGADA)) + 4 * Math.min(0, Math.log(menor / legivel)) - (nome !== 'dada' ? 0.1 : 0) - (principal < FOLGADA * 0.8 ? 2 * sombra : 0) - 1.2 * some - 1.5 * exagero;
+    return { nota, fs: r.fs, h: r.h, zoom: r.zoom, menor: Math.min(...letras.map(([, z], k) => (escalas[ordem[k]] < 1 ? z / (vista.estreita ? 0.9 : 0.75) : z))), ordem, nome, quais, escalas };
+  };
+  let melhor: Achada | null = null;
   for (const quais of modos.filter((m, i) => !i || quantas(m) > quantas(modos[i - 1])))
-    for (const [o, ordem] of ordens.entries())
+    for (const { nome, ordem } of ordens)
       for (const escala of escalas) {
-        const r = tentar(ordem.map((i) => quais[i].map((b) => ({ ...b, w: b.w * escala(i), h: b.h * escala(i), k: b.k * escala(i) }))));
-        if (!r) continue;
-        const letras = r.fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [pesos[ordem[x.i]], r.zoom * x.b.k * x.b.letra, x.b.perde])));
-        // letra maior do que a de ler com folga não vale o aperto das outras, e a menor de todas conta mais
-        const menor = Math.min(...letras.map(([, z]) => z));
-        // nenhuma outra com a letra maior do que a da principal
-        const principal = Math.max(...letras.map(([p, z]) => (p >= mais - 1e-9 ? z : 0)));
-        const sombra = letras.reduce((s, [p, z]) => s + (z > principal * 1.05 ? p * Math.log(z / principal) : 0), 0) / soma;
-        const nota = letras.reduce((s, [p, z, perde]) => s + p * (Math.log(Math.min(z, FOLGADA)) + 0.15 * Math.log(z) + 9 * Math.min(0, Math.log(z / legivel)) - perde), 0) / soma + 0.35 * Math.log(Math.min(menor, FOLGADA)) + 4 * Math.min(0, Math.log(menor / legivel)) - (o || qual === 'altas' ? 0.1 : 0) - (principal < FOLGADA * 0.8 ? 2 * sombra : 0);
-        if (!melhor || nota > melhor.nota + 1e-6) melhor = { nota, fs: r.fs, h: r.h, zoom: r.zoom, menor: Math.min(...letras.map(([, z], k) => (escala(ordem[k]) < 1 ? z / (vista.estreita ? 0.9 : 0.75) : z))), ordem, escala };
+        const x = avaliar(quais, nome, ordem, pecas.map((_, i) => escala(i)));
+        if (x && (!melhor || x.nota > melhor.nota + 1e-6)) melhor = x;
       }
-  if (!melhor) return { lugares: pecas.map((_, i) => ({ i, forma: 0, escala: 1, x: 0, y: 0 })), w: 0, h: 0, menor: 0, nota: -99 };
+  // cada uma um pouco maior ou menor, enquanto a planta melhora: a grande cede lugar para a que ficou pequena
+  if (crescer && melhor && pecas.length > 1 && pecas.length < 10)
+    for (let volta = 0; volta < 10; volta++) {
+      const antes: Achada = melhor;
+      for (const [i, p] of pecas.entries())
+        for (const vezes of p.fixa ? [] : [0.86, 1 / 0.86]) {
+          const nova = antes.escalas[i] * vezes;
+          if (nova < 0.5 || nova > MAIOR) continue;
+          const x = avaliar(antes.quais, antes.nome, antes.ordem, antes.escalas.map((k, j) => (j === i ? nova : k)), antes.zoom);
+          if (x && x.nota > melhor.nota + 0.004) melhor = x;
+        }
+      if (melhor === antes) break;
+    }
+  if (!melhor) return { lugares: pecas.map((_, i) => ({ i, forma: 0, escala: 1, x: 0, y: 0 })), w: 0, h: 0, menor: 0, nota: -99, ordem: 'dada' };
   const { zoom, menor, ordem } = melhor;
   let { fs } = melhor;
-  const escalas1 = pecas.map((_, i) => melhor!.escala(i));
+  const escalas1 = [...melhor.escalas];
   if (crescer) {
-    // o que sobra da tela vai para as mais usadas primeiro, sem mudar o tamanho das outras
-    const formaDe = new Map(fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [ordem[x.i], x.b.f] as const))));
-    const parados = new Set<number>();
-    const porUso = pecas.map((_, i) => i).sort((a, b) => pesos[b] - pesos[a]);
-    while (parados.size < pecas.length)
-      for (const i of porUso) {
-        if (parados.has(i)) continue;
-        const b = medidas[i][formaDe.get(i)!];
-        const nova = escalas1[i] * 1.1;
-        const tenta = escalas1.map((k, j) => (j === i ? nova : k));
-        // a principal cresce primeiro, e as outras não passam dela
-        const limite = i === porUso[0] ? FOLGADA : Math.min(FOLGADA, 1.02 * zoom * escalas1[porUso[0]] * medidas[porUso[0]][formaDe.get(porUso[0])!].k * medidas[porUso[0]][formaDe.get(porUso[0])!].letra);
-        const r = nova > MAIOR || zoom * b.k * b.letra * nova > limite ? null
-          : empilhar(ordem.map((j) => [medidas[j][formaDe.get(j)!]].map((m) => ({ ...m, w: m.w * tenta[j], h: m.h * tenta[j], k: m.k * tenta[j] }))), vista.w / zoom - folga.lados, porFileira, vaos);
-        if (r && r.h <= vista.h / zoom - folga.alto) [escalas1[i], fs, melhor.h] = [nova, r.fs, r.h];
-        else parados.add(i);
-      }
+    // o que sobra da tela vai sempre para a que está com a letra menor: nenhuma fica pequena do lado de outra grande
+    const formaDe = new Map(fs.flatMap((f) => f.colunas.flatMap((c) => c.xs.map((x) => [ordem[x.i], medidas[ordem[x.i]][x.b.f]] as const))));
+    const letraDe = (i: number) => zoom * formaDe.get(i)!.k * formaDe.get(i)!.letra * escalas1[i];
+    // com a mesma letra, cresce primeiro a que o programa mais usa
+    const vez = (i: number) => letraDe(i) * (1 + 0.25 * (1 - pesos[i] / mais));
+    const podem = new Set(pecas.map((_, i) => i));
+    while (podem.size) {
+      const i = [...podem].reduce((a, b) => (vez(b) < vez(a) ? b : a));
+      const nova = escalas1[i] * 1.06;
+      // quem não é a principal não passa muito da que ficou menor
+      const teto = pesos[i] >= mais - 1e-9 ? FOLGADA : Math.min(FOLGADA, 1.08 * Math.min(...pecas.map((p, j) => (p.fixa || j === i ? Infinity : letraDe(j)))));
+      const r = nova > MAIOR || letraDe(i) * 1.06 > teto ? null
+        : empilhar(ordem.map((j) => { const [m, k] = [formaDe.get(j)!, j === i ? nova : escalas1[j]]; return [{ ...m, w: m.w * k, h: m.h * k, k: m.k * k }]; }), vista.w / zoom - folga.lados, porFileira, vaos);
+      if (r && r.h <= vista.h / zoom - folga.alto) [escalas1[i], fs, melhor.h] = [nova, r.fs, r.h];
+      else podem.delete(i);
+    }
   }
   // o que sobra de altura vira espaço entre as fileiras
   const vy = vaos.y + Math.min(50, Math.max(0, vista.h / zoom - folga.alto - melhor.h) / (fs.length + 1));
@@ -311,5 +337,5 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
     }
     y += f.h + vy;
   }
-  return { lugares, w: W, h: H, menor, nota: melhor.nota, altas: ordem.some((x, i) => x !== i) };
+  return { lugares, w: W, h: H, menor, nota: melhor.nota, ordem: melhor.nome };
 }
