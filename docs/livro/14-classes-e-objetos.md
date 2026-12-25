@@ -97,7 +97,7 @@ construtor.
 ## 14.3 Campos que não existem
 
 Em muitas linguagens dinâmicas, `isto.sado = 10` (com o nome errado) cria
-um campo novo em silêncio. No Gandr, só existem os campos declarados:
+um campo novo sem avisar. No Gandr, só existem os campos declarados:
 
 ```gandr erro
 classe Conta {

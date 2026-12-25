@@ -205,7 +205,7 @@ function Busca({ topicos, campo }: { topicos: Topico[]; campo: React.RefObject<H
             transition={{ duration: 0.14 }}
           >
             {achados.length === 0 ? (
-              <p className="ap-achados-vazio">Nada com "{consulta.trim()}". Tente outra palavra ou o código do erro.</p>
+              <p className="ap-achados-vazio">Nenhum resultado para "{consulta.trim()}". Tente outra palavra ou o código do erro.</p>
             ) : (
               achados.map((a, i) => (
                 <button
@@ -297,8 +297,7 @@ function Inicio({ aoAbrirLivro }: { aoAbrirLivro: () => void }) {
         Aprender <Logo />
       </h1>
       <p className="ap-lead">
-        A linguagem inteira em {TOPICOS.length} tópicos curtos, do primeiro <code className="ap-cod">escreva</code> até classes, árvores e testes. São {programas} programas: cada um
-        roda aqui mesmo, mostra a saída que o texto promete e abre no editor para você mexer.
+        {TOPICOS.length} tópicos curtos, do primeiro <code className="ap-cod">escreva</code> até classes, árvores e testes. Os {programas} programas de exemplo rodam aqui na página, e você pode abrir qualquer um no editor para mudar.
       </p>
       <div className="ap-sumario">
         {grupos.map((g) => (
@@ -319,7 +318,7 @@ function Inicio({ aoAbrirLivro }: { aoAbrirLivro: () => void }) {
       </div>
       <p className="ap-rodape-inicio">
         <BookOpen size={15} aria-hidden />
-        Quer a versão longa, com exercícios? O livro tem 29 capítulos e 8 apêndices.
+        O livro explica tudo com mais detalhes e tem exercícios. São 29 capítulos e 8 apêndices.
         <button type="button" className="ap-link" onClick={() => { aoAbrirLivro(); irPara('livro/01-variaveis'); }}>
           Abrir o livro no capítulo 1
         </button>
@@ -347,7 +346,7 @@ function Artigo({ topico, lista, livro }: { topico: Topico; lista: Topico[]; liv
       {topico.livro && (
         <p className="ap-no-livro">
           <BookOpen size={15} aria-hidden />
-          Com mais calma e exercícios: capítulo {numero ? Number(numero) : topico.livro} do livro{capitulo ? `, ${capitulo.titulo.replace(/^\d+\.\s*/, '')}` : ''}.
+          Mais detalhes e exercícios no capítulo {numero ? Number(numero) : topico.livro} do livro{capitulo ? `, ${capitulo.titulo.replace(/^\d+\.\s*/, '')}` : ''}.
           <button type="button" className="ap-link" onClick={() => irPara(`livro/${topico.livro}`)}>
             Abrir o capítulo
           </button>
@@ -475,7 +474,7 @@ export default function Aprender() {
       className="aprender"
       role="dialog"
       aria-modal="true"
-      aria-label="Aprender gandr."
+      aria-label="Aprender Gandr"
       tabIndex={-1}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}

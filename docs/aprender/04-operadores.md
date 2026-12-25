@@ -170,7 +170,8 @@ erro[E2011]: `e` liga condições lógicas, mas isto é inteiro
 2 erros encontrados; o programa não foi executado.
 ```
 
-Quem vem de C ou Java escreve `&&`, que não existe no gandr.: o certo é `e` (e `ou` no lugar de `||`).
+Quem vem de C ou Java escreve `&&`, que não existe no Gandr: o certo é `e` (e
+`ou` no lugar de `||`).
 
 ```gandr erro
 var a = verdadeiro;

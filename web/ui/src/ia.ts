@@ -42,8 +42,8 @@ async function carregarProvedores() {
 
 export const NIVEIS_IA: { valor: NivelIa; rotulo: string; nota: string }[] = [
   { valor: 'pistas', rotulo: 'Pistas', nota: 'Só perguntas e pistas, sem código.' },
-  { valor: 'medio', rotulo: 'Médio', nota: 'A explicação e o caminho, com uma linha de código no máximo.' },
-  { valor: 'completo', rotulo: 'Completo', nota: 'A explicação inteira, com o trecho corrigido quando ajudar.' },
+  { valor: 'medio', rotulo: 'Médio', nota: 'Explicação do problema, com no máximo uma linha de código.' },
+  { valor: 'completo', rotulo: 'Completo', nota: 'Explicação completa, com o código corrigido quando for preciso.' },
 ];
 
 /** O provedor escolhido em Preferências. */
@@ -84,14 +84,14 @@ async function lerFinalDaChave(provedor: string) {
 export async function guardarChave(provedor: string, chave: string): Promise<string | null> {
   const limpa = chave.trim();
   if (!limpa) return 'Cole a chave.';
-  if (/\s/.test(limpa)) return 'Essa chave não parece certa: ela não tem espaços.';
+  if (/\s/.test(limpa)) return 'A chave não pode ter espaços.';
   try {
     const final = NATIVO ? await invoke<string>('ia_chave_gravar', { provedor, chave: limpa }) : limpa.slice(-4);
     if (!NATIVO) chavesDaAba.set(provedor, limpa);
     definir({ iaFinais: { ...ler().iaFinais, [provedor]: final } });
     return null;
   } catch (e) {
-    return `Não consegui guardar a chave: ${String(e)}`;
+    return `Não foi possível guardar a chave: ${String(e)}`;
   }
 }
 
@@ -116,13 +116,13 @@ async function lerContaChatGpt() {
 }
 
 const RESULTADOS_DA_ENTRADA: Record<string, string> = {
-  'sem-plano': 'A conta entrou, mas o uso do plano não foi liberado para o gandr. Entre de novo e aceite o uso do plano.',
-  recusado: 'A entrada foi recusada no navegador.',
+  'sem-plano': 'O login funcionou, mas o uso do plano não foi autorizado. Entre de novo e aceite o uso do plano.',
+  recusado: 'O login foi recusado no navegador.',
   cancelado: '',
-  expirado: 'A entrada passou do tempo. Tente de novo.',
-  'outra-conta': 'O navegador entrou com outra conta. Use Entrar com outra conta.',
-  incompleto: 'A entrada não terminou. Tente de novo.',
-  erro: 'A entrada não deu certo. Tente de novo.',
+  expirado: 'O login demorou demais. Tente de novo.',
+  'outra-conta': 'O login foi feito com outra conta. Clique em "Entrar com outra conta".',
+  incompleto: 'O login não foi concluído. Tente de novo.',
+  erro: 'O login não funcionou. Tente de novo.',
 };
 
 /** Entra com a conta do ChatGPT pelo navegador do sistema. */
@@ -280,7 +280,7 @@ async function avisarDestino(confirmar: (titulo: string, texto: string, botao: s
   if (ler().preferencias.iaAvisados.includes(marca)) return true;
   const sim = await confirmar(
     `Enviar para ${destino || p.nome}?`,
-    `O arquivo aberto e o erro (ou o trecho, ou o enunciado do exercício, ou os valores do passo que está na cena) vão para ${destino || 'o endereço escolhido'}, do provedor ${p.nome}, ${p.conta ? 'pelo seu plano' : 'com a sua chave'}. Nada mais sai do computador. Com o Ollama, tudo fica nesta máquina.`,
+    `O arquivo aberto e o que você pediu para explicar (erro, trecho, enunciado do exercício ou valores do passo) serão enviados para ${destino || 'o endereço escolhido'}, do provedor ${p.nome}, ${p.conta ? 'pelo seu plano' : 'com a sua chave'}. Nada além disso é enviado. Se preferir não enviar nada, use o Ollama, que roda no seu computador.`,
     'Enviar',
     false,
   );
@@ -317,7 +317,7 @@ export async function pedirAjuda(tipo: RespostaIa['tipo'], titulo: string, lugar
       definir({
         iaResposta: {
           tipo, titulo, lugar, estado: 'erro', acao: 'preferencias', origem: p.nome, nivel: nivelIa(), id: ++seq,
-          texto: motivo ? `Não consegui a lista de modelos do ${p.nome}: ${motivo}` : `O ${p.nome} não listou nenhum modelo. Escolha um em Preferências.`,
+          texto: motivo ? `Não foi possível carregar a lista de modelos do ${p.nome}: ${motivo}` : `O ${p.nome} não listou nenhum modelo. Escolha um em Preferências.`,
         },
       });
       return;

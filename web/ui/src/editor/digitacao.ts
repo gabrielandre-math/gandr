@@ -261,11 +261,11 @@ const RECEITAS: Record<TimbreDigitacao, Receita> = {
 
 /** Os sons para escolher, na ordem das Preferências. */
 export const TIMBRES: { id: TimbreDigitacao; nome: string; descricao: string }[] = [
-  { id: 'suave', nome: 'Suave', descricao: 'Estalo abafado e curto, quase só o toque.' },
-  { id: 'mecanico', nome: 'Mecânico', descricao: 'Clique e a tecla batendo no fundo, como um teclado mecânico.' },
-  { id: 'madeira', nome: 'Madeira', descricao: 'Toque oco e redondo, cada tecla numa nota.' },
-  { id: 'maquina', nome: 'Máquina de escrever', descricao: 'Batida seca no papel; o Enter toca a campainha.' },
-  { id: 'gota', nome: 'Gota', descricao: 'Um plim curto que sobe, sem estalo.' },
+  { id: 'suave', nome: 'Suave', descricao: 'Baixo e curto.' },
+  { id: 'mecanico', nome: 'Mecânico', descricao: 'Como um teclado mecânico.' },
+  { id: 'madeira', nome: 'Madeira', descricao: 'Batida em madeira, com uma nota por tecla.' },
+  { id: 'maquina', nome: 'Máquina de escrever', descricao: 'Com campainha no Enter.' },
+  { id: 'gota', nome: 'Gota', descricao: 'Som curto e agudo.' },
 ];
 
 /** Toca uma tecla. `forcar` ignora a preferência (a amostra nas Preferências); `timbre` troca o som escolhido. */

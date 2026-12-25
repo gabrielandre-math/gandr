@@ -91,8 +91,8 @@ escreva(aplicarDuasVezes((n) => n * n, 3));
 
 ## Fechamentos
 
-Uma função criada dentro de outra lembra as variáveis de onde nasceu, mesmo
-depois que a de fora terminou. Isso se chama fechamento.
+Uma função criada dentro de outra continua usando as variáveis da função de
+fora, mesmo depois que ela terminou. Isso se chama fechamento.
 
 ```gandr
 funcao criarContador(): () => inteiro {
@@ -118,7 +118,7 @@ escreva(outro());
 ```
 
 Cada chamada de `criarContador` cria um `total` novo, por isso os dois
-contadores não se misturam.
+contadores são independentes.
 
 ## Erros comuns
 

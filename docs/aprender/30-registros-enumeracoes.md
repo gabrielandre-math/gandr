@@ -33,8 +33,7 @@ Ponto(x: 1.0, y: 5.0) Ponto(x: 1.0, y: 2.0)
 ```
 
 `p.com(y: 5)` cria uma cópia com o campo trocado; o original fica igual.
-Registros servem bem para dados que só são carregados de um lado para o
-outro: uma coordenada, uma data, uma linha de tabela.
+Use registros para dados simples, como uma coordenada, uma data ou uma linha de tabela.
 
 ## Enumerações
 

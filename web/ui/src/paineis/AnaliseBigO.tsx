@@ -140,7 +140,7 @@ function Resumo({ series }: { series: SerieBigO[] }) {
         {d && d.razao > 1.05 ? (
           <>
             {' '}
-            Muda só a quantidade: com n = {milhar(d.n)}, <Ref s={rapido} /> faz {vezesRedondo(d.razao)} vezes mais operações que <Ref s={devagar} />.
+            Com n = {milhar(d.n)}, <Ref s={rapido} /> faz {vezesRedondo(d.razao)} vezes mais operações que <Ref s={devagar} />.
           </>
         ) : (
           ' Fazem quase o mesmo número de operações.'
@@ -156,8 +156,7 @@ function Resumo({ series }: { series: SerieBigO[] }) {
     const d = distancia(antes, depois);
     linhas.push(
       <li key={`c${c.antes}${c.depois}${c.n}`}>
-        Com n até uns {milhar(arredondar(c.n))}, <Ref s={antes} /> faz menos operações que <Ref s={depois} />. Acima disso, <Ref s={depois} /> ganha
-        {d && d.razao > 1.5 ? `: com n = ${milhar(d.n)}, faz ${vezesRedondo(d.razao)} vezes menos.` : '.'}
+        Com n até uns {milhar(arredondar(c.n))}, <Ref s={antes} /> faz menos operações que <Ref s={depois} />. A partir daí, <Ref s={depois} /> faz menos operações{d && d.razao > 1.5 ? `: ${vezesRedondo(d.razao)} vezes menos com n = ${milhar(d.n)}.` : '.'}
       </li>,
     );
   }
@@ -200,7 +199,7 @@ function Resumo({ series }: { series: SerieBigO[] }) {
       <li key={`p${n}`}>
         {varias ? 'As medidas ' : 'A medida '}
         {casos ? (varias ? 'com as entradas ' : 'com ') : 'de '}
-        {nomes} {varias ? 'pararam' : 'parou'} em n = {milhar(n)} para não demorar. Daí para cima, os números são estimados pela curva.
+        {nomes} {varias ? 'pararam' : 'parou'} em n = {milhar(n)} para não demorar. A partir daí, os números são uma estimativa.
       </li>,
     );
   }
@@ -226,7 +225,7 @@ function LadoALado({ series }: { series: SerieBigO[] }) {
                 <Nome s={s} />
               </th>
             ))}
-            <th scope="col" title="a que mais faz dividida pela que menos faz, neste n">maior ÷ menor</th>
+            <th scope="col" title="o maior número de operações dividido pelo menor, neste n">maior ÷ menor</th>
           </tr>
         </thead>
         <tbody>
@@ -260,15 +259,14 @@ function Metodo({ series }: { series: SerieBigO[] }) {
       <summary>Como isso é calculado</summary>
       <div className="bigo-detalhes-corpo">
         <p>
-          Para cada n, a função roda de verdade e o editor conta as operações: comparações, atribuições, acessos ao vetor e chamadas. Depois ele procura
-          a ordem que melhor explica esses números.
+          O editor roda a função com cada n e conta as comparações, as atribuições, os acessos ao vetor e as chamadas. Depois procura a ordem que mais se aproxima desses números.
         </p>
         <p>
           <strong>Expoente k.</strong> Na escala logarítmica do gráfico, cada curva vira quase uma reta, e k é a inclinação dela. Perto de 0 é O(1) ou
           O(log n), perto de 1 é O(n), um pouco acima de 1 é O(n log n) e perto de 2 é O(n²).
         </p>
         <p>
-          <strong>R².</strong> Vai de 0 a 1 e diz o quanto a ordem escolhida encaixa nos pontos medidos. Perto de 1, encaixa bem.
+          <strong>R².</strong> Vai de 0 a 1 e mostra o quanto os pontos medidos seguem a ordem escolhida. Quanto mais perto de 1, melhor.
         </p>
         <p>
           <strong>n 10 vezes maior.</strong> Compara duas medidas: em O(n) as operações crescem 10 vezes, em O(n²) crescem 100 vezes e em O(log n)
@@ -313,7 +311,7 @@ export function AnaliseBigO({ series, ladoALado }: { series: SerieBigO[]; ladoAL
     <section className="bigo-analise" id="bigoAnalise">
       {medidas.length > 1 && (
         <>
-          <h3>O que dá para concluir</h3>
+          <h3>Conclusão</h3>
           <Resumo series={medidas} />
         </>
       )}

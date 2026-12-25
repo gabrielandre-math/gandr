@@ -147,8 +147,8 @@ function DesenhoDoNucleo() {
               <i /><i /><i />
             </motion.div>
           ) : (
-            <Vazio key="vazio" icone={<Shapes size={22} />} titulo="Desenhe o seu código">
-              <p>O fluxograma de cada função ou a árvore das chamadas de uma execução.</p>
+            <Vazio key="vazio" icone={<Shapes size={22} />} titulo="Diagramas do seu código">
+              <p>Veja o fluxograma de uma função ou a árvore de chamadas do programa.</p>
             </Vazio>
           )}
         </AnimatePresence>

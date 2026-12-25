@@ -5,8 +5,8 @@ resumo: Tratar objetos de classes diferentes pela classe mãe, classes e método
 livro: 17-polimorfismo
 ---
 
-Polimorfismo é chamar o mesmo método em objetos de classes diferentes e cada
-um responder do seu jeito. Quem chama não precisa saber qual classe é.
+Polimorfismo é chamar o mesmo método em objetos de classes diferentes, e cada
+classe ter a sua versão dele. Quem chama não precisa saber qual classe é.
 
 ```gandr diagrama=classes
 classe abstrata Animal {

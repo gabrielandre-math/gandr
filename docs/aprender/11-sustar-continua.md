@@ -84,7 +84,7 @@ erro[E1006]: `sustar` fora de um laço
 1 erro encontrado; o programa não foi executado.
 ```
 
-Quem vem de outras linguagens escreve `break`. O gandr. aponta a palavra
+Quem vem de outras linguagens escreve `break`. O Gandr aponta a palavra
 certa:
 
 ```gandr erro

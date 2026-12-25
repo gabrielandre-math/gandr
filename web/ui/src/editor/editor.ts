@@ -93,9 +93,9 @@ function limpar(op: OpcoesParada): OpcoesParada {
 function descreverParada(op: OpcoesParada): string {
   const partes: string[] = [];
   if (op.condicao) partes.push(`quando ${op.condicao}`);
-  if (op.contagem) partes.push(`na passagem ${op.contagem}`);
-  if (op.registro) return `Registra "${op.registro}"${partes.length ? ` ${partes.join(', ')}` : ''} sem parar. Botão direito edita.`;
-  return partes.length ? `Para ${partes.join(', ')}. Botão direito edita.` : 'Para aqui. Botão direito põe condição, contagem ou registro.';
+  if (op.contagem) partes.push(`na contagem ${op.contagem}`);
+  if (op.registro) return `Registra "${op.registro}"${partes.length ? ` ${partes.join(', ')}` : ''} sem parar. Clique com o botão direito para editar.`;
+  return partes.length ? `Para ${partes.join(', ')}. Clique com o botão direito para editar.` : 'O programa para aqui. Clique com o botão direito para definir condição, contagem ou registro.';
 }
 
 class MarcaParada extends GutterMarker {
@@ -170,7 +170,7 @@ function painelParada(view: EditorView, pos: number): Panel {
   dom.className = 'sem-renomear editar-parada';
   const titulo = document.createElement('span');
   titulo.className = 'editar-parada-titulo';
-  titulo.textContent = `Parada da linha ${linha}`;
+  titulo.textContent = `Ponto de parada da linha ${linha}`;
   const campo = (rotulo: string, valor: string | undefined, dica: string) => {
     const l = document.createElement('label');
     l.textContent = rotulo;
@@ -183,17 +183,17 @@ function painelParada(view: EditorView, pos: number): Panel {
     return { l, c };
   };
   const cond = campo('Condição', op.condicao, 'i == 3 e total > 10');
-  const cont = campo('Passagem', op.contagem, '3, >= 3 ou % 2');
+  const cont = campo('Contagem', op.contagem, '3, >= 3 ou % 2');
   const reg = campo('Registro', op.registro, 'i = {i}');
   cont.c.style.minWidth = '90px';
   cont.c.style.width = '90px';
   const dica = document.createElement('span');
   dica.className = 'sem-renomear-dica';
-  dica.textContent = 'Com registro, escreve a mensagem e não para. Enter guarda, Esc fecha.';
+  dica.textContent = 'Com um registro, o programa escreve a mensagem e continua. Enter salva, Esc fecha.';
   const tirar = document.createElement('button');
   tirar.type = 'button';
   tirar.className = 'editar-parada-tirar';
-  tirar.textContent = 'Tirar parada';
+  tirar.textContent = 'Remover';
   dom.append(titulo, cond.l, cont.l, reg.l, tirar, dica);
   const fechar = () => {
     view.dispatch({ effects: editarParadaEfeito.of(null) });
@@ -216,7 +216,7 @@ function painelParada(view: EditorView, pos: number): Panel {
     const contagem = novo.contagem.trim();
     if (contagem && !/^(>=|==|>|=|%)?\s*\d+$/.test(contagem)) {
       dica.className = 'sem-renomear-erro';
-      dica.textContent = 'A passagem é um número, ou >= 3, == 3, > 3 ou % 2.';
+      dica.textContent = 'A contagem precisa ser um número, ou algo como >= 3, == 3, > 3 ou % 2.';
       return;
     }
     view.dispatch({ effects: [definirParadaEfeito.of({ pos: inicio(), op: novo }), editarParadaEfeito.of(null)] });
@@ -372,15 +372,15 @@ const regua = ViewPlugin.fromClass(
 
 const frases = EditorState.phrases.of({
   'Find': 'Procurar',
-  'Replace': 'Trocar',
+  'Replace': 'Substituir',
   'next': 'próximo',
   'previous': 'anterior',
   'all': 'todos',
-  'match case': 'maiúsculas',
+  'match case': 'diferenciar maiúsculas',
   'regexp': 'expressão regular',
   'by word': 'palavra inteira',
-  'replace': 'trocar',
-  'replace all': 'trocar todos',
+  'replace': 'substituir',
+  'replace all': 'substituir tudo',
   'close': 'fechar',
   'current match': 'ocorrência atual',
   'on line': 'na linha',

@@ -91,7 +91,7 @@ function Resolvido({ id }: { id: string }) {
           {proximoCapitulo
             ? `Este era o último do capítulo ${capitulo.numero}. O próximo é ${proximoCapitulo.titulo}.`
             : proximo
-              ? `A seguir: ${proximo.titulo}.`
+              ? `Próximo: ${proximo.titulo}.`
               : 'Este era o último exercício do livro.'}
         </span>
       </div>
@@ -142,7 +142,7 @@ export function Exercicio() {
   let resumo: string;
   let tom = '';
   if (rodandoEx) resumo = 'Rodando os testes...';
-  else if (!ex.testes.length) resumo = 'Este exercício não traz testes públicos.';
+  else if (!ex.testes.length) resumo = 'Este exercício não tem testes públicos.';
   else if (!resultados) resumo = `${ex.testes.length} ${ex.testes.length === 1 ? 'teste' : 'testes'}. Clique em Testar para rodar.`;
   else {
     const passaram = resultados.filter((r) => r.passou).length;
@@ -266,7 +266,7 @@ export function Exercicio() {
               if (!r.passou) {
                 if (!r.compilou) motivo = 'o programa tem erros de compilação';
                 else if (r.erro) motivo = `o programa parou com o erro ${r.erro.codigo}: ${r.erro.mensagem}`;
-                else if (oculto(i)) motivo = 'este caso não está no enunciado: pense em zero, negativos, repetidos e listas com um item só';
+                else if (oculto(i)) motivo = 'este caso não está no enunciado. Teste com zero, números negativos, valores repetidos e listas com um item só';
                 else motivo = c.primeiraDiferenca(r.esperado, r.obtido);
               }
               return (
