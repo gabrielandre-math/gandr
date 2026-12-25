@@ -228,7 +228,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       return;
     }
     const [emPe, ...deitados] = ms[k].formas;
-    const juntas = formas.flatMap((o, i) => (emColuna[i] ? [doLado(emPe, o)] : deitados.slice(0, 3).map((v) => emCimaDe(v, o))));
+    // a tabela de objetos também pode ficar em cima dos cartões que não são linha dela
+    const ficha = ms[k].ids?.some((id) => fichas.has(id));
+    const juntas = formas.flatMap((o, i) => (ficha ? [doLado(emPe, o), emCimaDe(emPe, o)] : emColuna[i] ? [doLado(emPe, o)] : deitados.slice(0, 3).map((v) => emCimaDe(v, o))));
     ms[k] = { formas: juntas, peso: Math.max(ms[k].peso ?? 0, pesoDe(OBJETOS)), ids: ms[k].ids };
   };
   /** Que fichas existem, e se há algum objeto passageiro: quem virou linha de uma tabela ou ainda não nasceu não guarda o lugar do cartão. */
