@@ -1,0 +1,19 @@
+// agrupa palavras que usam as mesmas letras
+funcao chave(p: texto): texto {
+    retorna ordenado([texto(c) para cada c em p]).juntar("");
+}
+
+var palavras = ["amor", "roma", "lata", "ramo", "alta", "sol", "mora", "talo"];
+var grupos: dicionario<texto, texto[]> = {:};
+
+para cada p em palavras {
+    var k = chave(p);
+    se k nao em grupos { grupos[k] = []; }
+    grupos[k].adicionar(p);
+}
+
+para cada (k, g) em grupos {
+    escreva("${k} -> ${g.juntar(", ")}");
+}
+var maiores = [g para cada g em grupos.valores() se tamanho(g) > 1];
+escreva(tamanho(maiores), "grupos com mais de uma palavra");

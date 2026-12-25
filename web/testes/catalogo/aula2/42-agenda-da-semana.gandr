@@ -1,0 +1,34 @@
+// agenda: dia -> lista de (inicio, fim, assunto), sempre em ordem e sem choque
+var agenda: dicionario<texto, (inteiro, inteiro, texto)[]> = {"seg": [], "ter": []};
+
+funcao marcar(dia: texto, novo_: (inteiro, inteiro, texto)): texto {
+    var (ini, fim, assunto) = novo_;
+    var lugar = 0;
+    para cada (i, f, outro) em agenda[dia] {
+        se ini < f e i < fim { retorna "${assunto} bate com ${outro}"; }
+        se f <= ini { lugar += 1; }
+    }
+    agenda[dia].inserir(lugar, novo_);
+    retorna "${assunto} marcado";
+}
+
+funcao buracos(dia: texto): (inteiro, inteiro)[] {
+    var livres: (inteiro, inteiro)[] = [];
+    var agora = 8;
+    para cada (ini, fim, _) em agenda[dia] {
+        se ini > agora { livres.adicionar((agora, ini)); }
+        agora = fim;
+    }
+    se agora < 18 { livres.adicionar((agora, 18)); }
+    retorna livres;
+}
+
+var pedidos = [
+    ("seg", (14, 16, "aula")), ("seg", (9, 10, "dentista")), ("seg", (15, 17, "banco")),
+    ("ter", (8, 12, "estagio")), ("seg", (10, 12, "estudo")), ("ter", (11, 13, "almoco"))
+];
+para cada (dia, pedido) em pedidos { escreva(dia, marcar(dia, pedido)); }
+para cada (dia, lista) em agenda {
+    escreva(dia, lista);
+    escreva("   livre:", buracos(dia));
+}

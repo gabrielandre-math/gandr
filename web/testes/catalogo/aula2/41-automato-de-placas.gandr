@@ -1,0 +1,26 @@
+// automato que reconhece placas: antiga (LLLNNNN) e nova (LLLNLNN)
+// transicoes[(estado, tipo da letra)] = proximo estado
+var transicoes: dicionario<(texto, texto), texto> = {
+    ("inicio", "L"): "l1", ("l1", "L"): "l2", ("l2", "L"): "l3", ("l3", "N"): "n1",
+    ("n1", "N"): "a2", ("a2", "N"): "a3", ("a3", "N"): "antiga",
+    ("n1", "L"): "m2", ("m2", "N"): "m3", ("m3", "N"): "nova"
+};
+var finais = {"antiga": "placa antiga", "nova": "placa Mercosul"};
+
+funcao classifica(entrada: texto): (texto, texto) {
+    var estado = "inicio";
+    var rastro = estado;
+    para cada c em entrada {
+        var tipo_ = se c.eDigito() { "N" } senao { "L" };
+        var chave = (estado, tipo_);
+        se chave nao em transicoes { retorna ("recusada", "${rastro} >${c}< parou"); }
+        estado = transicoes[chave];
+        rastro += " " + estado;
+    }
+    retorna (finais.obter(estado, "incompleta"), rastro);
+}
+
+para cada placa em ["KXR4821", "RIO2A18", "AB12", "LMN45"] {
+    var (resultado, rastro) = classifica(placa);
+    escreva("${placa}: ${resultado}  [${rastro}]");
+}

@@ -1,0 +1,18 @@
+// quero achar a maior nota e a segunda maior da turma
+var notas = [6, 9, 4, 7, 9, 8, 3];
+var maior = 0;
+var segunda = 0;
+
+para i de 0 ate 6 faca
+    se notas[i] > maior entao
+        segunda = maior;
+        maior = notas[i];
+    senao
+        se notas[i] > segunda e notas[i] != maior entao
+            segunda = notas[i];
+        fimse
+    fimse
+fimpara
+
+escreva("Maior nota:", maior);
+escreva("Segunda maior:", segunda);

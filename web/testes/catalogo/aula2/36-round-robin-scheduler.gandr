@@ -1,0 +1,51 @@
+// CPU scheduler: each process gets a fixed slice of time
+classe ProcessNode {
+    processName: texto;
+    remainingTime: inteiro;
+    nextProcess: ProcessNode? = nulo;
+
+    construtor(processName: texto, remainingTime: inteiro) {
+        isto.processName = processName;
+        isto.remainingTime = remainingTime;
+    }
+}
+
+const TIME_SLICE = 3;
+var lastProcess: ProcessNode? = nulo;
+
+funcao addProcess(processName: texto, totalTime: inteiro) {
+    var newProcess = novo ProcessNode(processName, totalTime);
+    se lastProcess == nulo {
+        newProcess.nextProcess = newProcess;
+    } senao {
+        newProcess.nextProcess = lastProcess!.nextProcess;
+        lastProcess!.nextProcess = newProcess;
+    }
+    lastProcess = newProcess;
+}
+
+funcao runEverything() {
+    var elapsedTime = 0;
+    enquanto lastProcess != nulo {
+        var currentProcess = lastProcess!.nextProcess!;
+        var usedTime = minimo(TIME_SLICE, currentProcess.remainingTime);
+        elapsedTime += usedTime;
+        currentProcess.remainingTime -= usedTime;
+        se currentProcess.remainingTime > 0 {
+            lastProcess = currentProcess;
+        } senao {
+            escreva(currentProcess.processName, "finished at", elapsedTime);
+            se currentProcess.nextProcess == currentProcess {
+                lastProcess = nulo;
+            } senao {
+                lastProcess!.nextProcess = currentProcess.nextProcess;
+            }
+        }
+    }
+}
+
+addProcess("browser", 7);
+addProcess("editor", 3);
+addProcess("music", 5);
+addProcess("backup", 8);
+runEverything();

@@ -1,0 +1,22 @@
+funcao merge_sort(xs: inteiro[]): inteiro[] {
+    se tamanho(xs) <= 1 { retorna xs; }
+    var meio = tamanho(xs) / 2;
+    var a = merge_sort(xs[:meio]);
+    var b = merge_sort(xs[meio:]);
+    var out: inteiro[] = [];
+    var i, j = 0, 0;
+    enquanto i < tamanho(a) e j < tamanho(b) {
+        se a[i] <= b[j] {
+            out.adicionar(a[i]);
+            i += 1;
+        } senao {
+            out.adicionar(b[j]);
+            j += 1;
+        }
+    }
+    retorna out + a[i:] + b[j:];
+}
+
+var dados = [34, 7, 23, 32, 5, 62, 7, 1];
+escreva(merge_sort(dados));
+escreva("original continua:", dados);

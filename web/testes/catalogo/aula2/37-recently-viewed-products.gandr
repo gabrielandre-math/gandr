@@ -1,0 +1,75 @@
+// keeps only the most recently viewed products
+classe ProductEntry {
+    productCode: inteiro;
+    productTitle: texto;
+    newerEntry: ProductEntry? = nulo;
+    olderEntry: ProductEntry? = nulo;
+
+    construtor(productCode: inteiro, productTitle: texto) {
+        isto.productCode = productCode;
+        isto.productTitle = productTitle;
+    }
+}
+
+classe RecentlyViewedCache {
+    privado entriesByCode: dicionario<inteiro, ProductEntry> = {:};
+    privado newestEntry: ProductEntry? = nulo;
+    privado oldestEntry: ProductEntry? = nulo;
+    privado maximumSize: inteiro;
+
+    construtor(maximumSize: inteiro) { isto.maximumSize = maximumSize; }
+
+    privado detachEntry(entryToDetach: ProductEntry) {
+        var newerNeighbor = entryToDetach.newerEntry;
+        var olderNeighbor = entryToDetach.olderEntry;
+        se newerNeighbor != nulo { newerNeighbor.olderEntry = olderNeighbor; }
+        senao { isto.newestEntry = olderNeighbor; }
+        se olderNeighbor != nulo { olderNeighbor.newerEntry = newerNeighbor; }
+        senao { isto.oldestEntry = newerNeighbor; }
+    }
+
+    privado placeAsNewest(entryToPlace: ProductEntry) {
+        entryToPlace.newerEntry = nulo;
+        entryToPlace.olderEntry = isto.newestEntry;
+        se isto.newestEntry != nulo { isto.newestEntry!.newerEntry = entryToPlace; }
+        isto.newestEntry = entryToPlace;
+        se isto.oldestEntry == nulo { isto.oldestEntry = entryToPlace; }
+    }
+
+    viewProduct(productCode: inteiro, productTitle: texto) {
+        se productCode em isto.entriesByCode {
+            var existingEntry = isto.entriesByCode[productCode];
+            isto.detachEntry(existingEntry);
+            isto.placeAsNewest(existingEntry);
+        } senao {
+            se isto.entriesByCode.tamanho() == isto.maximumSize {
+                var discardedEntry = isto.oldestEntry!;
+                isto.detachEntry(discardedEntry);
+                isto.entriesByCode.remover(discardedEntry.productCode);
+                escreva("discarded:", discardedEntry.productTitle);
+            }
+            var createdEntry = novo ProductEntry(productCode, productTitle);
+            isto.entriesByCode[productCode] = createdEntry;
+            isto.placeAsNewest(createdEntry);
+        }
+    }
+
+    printHistory() {
+        var currentEntry = isto.newestEntry;
+        enquanto currentEntry != nulo {
+            escreva(currentEntry.productTitle, fim: "; ");
+            currentEntry = currentEntry.olderEntry;
+        }
+        escreva();
+    }
+}
+
+var viewedProducts = novo RecentlyViewedCache(3);
+viewedProducts.viewProduct(11, "lamp");
+viewedProducts.viewProduct(22, "chair");
+viewedProducts.viewProduct(33, "desk");
+viewedProducts.viewProduct(11, "lamp");
+viewedProducts.printHistory();
+viewedProducts.viewProduct(44, "shelf");
+viewedProducts.viewProduct(55, "mirror");
+viewedProducts.printHistory();

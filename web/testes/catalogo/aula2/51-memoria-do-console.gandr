@@ -1,0 +1,52 @@
+// memoria do video game: 12 casas, cada letra e um jogo carregado
+var ram = vetor(12, ".");
+
+funcao carregar(jogo: texto, tam: inteiro): logico {
+    // procura o menor buraco em que o jogo cabe
+    var melhorInicio, melhorTam = -1, 99;
+    var i = 0;
+    enquanto i < 12 {
+        se ram[i] != "." { i += 1; continua; }
+        var j = i;
+        enquanto j < 12 e ram[j] == "." { j += 1; }
+        se j - i >= tam e j - i < melhorTam { melhorInicio = i; melhorTam = j - i; }
+        i = j;
+    }
+    se melhorInicio == -1 { retorna falso; }
+    para k em 0..tam { ram[melhorInicio + k] = jogo; }
+    retorna verdadeiro;
+}
+
+funcao fechar(jogo: texto) {
+    para i em 0..12 { se ram[i] == jogo { ram[i] = "."; } }
+}
+
+// empurra tudo para a esquerda e deixa um buraco so no fim
+funcao arrumar() {
+    var destino = 0;
+    para i em 0..12 {
+        se ram[i] != "." {
+            ram[destino], ram[i] = ram[i], ram[destino];
+            destino += 1;
+        }
+    }
+}
+
+funcao tela(titulo: texto) { escreva("${ram.juntar("")}  ${titulo}"); }
+
+carregar("A", 4);
+carregar("B", 2);
+carregar("C", 3);
+carregar("D", 1);
+tela("quatro jogos");
+fechar("A");
+fechar("C");
+tela("fechou A e C");
+carregar("E", 2);
+tela("E entrou no menor buraco");
+se nao carregar("F", 5) {
+    arrumar();
+    tela("F nao coube, arrumou");
+    carregar("F", 5);
+}
+tela("F carregado");

@@ -1,0 +1,22 @@
+// separa as palavras na mao, letra por letra, sem usar dividir
+var frase = "o rato roeu a roupa vermelha do rei";
+var palavra = "";
+var melhor = "";
+var quantas = 0;
+
+frase = frase + " ";
+para i de 0 ate tamanho(frase) - 1 {
+    var letra = frase[i];
+    se letra == ` ` {
+        quantas = quantas + 1;
+        se tamanho(palavra) > tamanho(melhor) {
+            melhor = palavra;
+        }
+        palavra = "";
+    } senao {
+        palavra = palavra + texto(letra);
+    }
+}
+
+escreva("A frase tem", quantas, "palavras");
+escreva("A mais comprida e", melhor, "com", tamanho(melhor), "letras");

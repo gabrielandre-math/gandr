@@ -1,0 +1,89 @@
+classe No {
+    publico valor: texto;
+    publico proximo: No? = nulo;
+
+    construtor(valor: texto) {
+        isto.valor = valor;
+    }
+}
+
+classe IteradorDaLista implementa Iterador<texto> {
+    privado atual: No?;
+
+    construtor(inicio: No?) {
+        isto.atual = inicio;
+    }
+
+    publico temProximo(): logico {
+        retorna isto.atual != nulo;
+    }
+
+    publico proximo(): texto {
+        var no = isto.atual!;
+        isto.atual = no.proximo;
+        retorna no.valor;
+    }
+}
+
+classe ListaEncadeada implementa Iteravel<texto> {
+    privado primeiro: No? = nulo;
+    privado ultimo: No? = nulo;
+    privado quantidade: inteiro = 0;
+
+    publico adicionarNoFim(valor: texto) {
+        var novoNo = novo No(valor);
+        se isto.ultimo == nulo {
+            isto.primeiro = novoNo;
+        } senao {
+            isto.ultimo!.proximo = novoNo;
+        }
+        isto.ultimo = novoNo;
+        isto.quantidade += 1;
+    }
+
+    publico removerValor(valor: texto): logico {
+        var anterior: No? = nulo;
+        var atual = isto.primeiro;
+        enquanto atual != nulo {
+            se atual.valor == valor {
+                se anterior == nulo {
+                    isto.primeiro = atual.proximo;
+                } senao {
+                    anterior.proximo = atual.proximo;
+                }
+                se atual.proximo == nulo { isto.ultimo = anterior; }
+                isto.quantidade -= 1;
+                retorna verdadeiro;
+            }
+            anterior = atual;
+            atual = atual.proximo;
+        }
+        retorna falso;
+    }
+
+    publico obter tamanhoAtual: inteiro { retorna isto.quantidade; }
+
+    publico iterador(): Iterador<texto> {
+        retorna novo IteradorDaLista(isto.primeiro);
+    }
+}
+
+classe Principal {
+    estatico executar() {
+        var compras = novo ListaEncadeada();
+        compras.adicionarNoFim("arroz");
+        compras.adicionarNoFim("feijao");
+        compras.adicionarNoFim("cafe");
+        compras.adicionarNoFim("sal");
+        escreva("removeu sal?", compras.removerValor("sal"));
+        escreva("removeu ovo?", compras.removerValor("ovo"));
+        compras.adicionarNoFim("queijo");
+        compras.removerValor("arroz");
+        para cada item em compras {
+            escreva("-", item);
+        }
+        escreva("itens:", compras.tamanhoAtual);
+    }
+}
+
+Principal.executar();

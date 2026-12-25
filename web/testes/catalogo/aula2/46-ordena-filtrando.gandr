@@ -1,0 +1,24 @@
+// ordenar sem trocar nada de lugar: menores + iguais + maiores
+funcao filtra(v: real[], teste: funcao(real): logico, i: inteiro): real[] {
+    se i == tamanho(v) { retorna []; }
+    var resto = filtra(v, teste, i + 1);
+    se teste(v[i]) { retorna [v[i]] + resto; }
+    retorna resto;
+}
+
+funcao ordena(v: real[]): real[] {
+    se tamanho(v) < 2 { retorna v; }
+    var meio = v[tamanho(v) / 2];
+    retorna ordena(filtra(v, (x: real) => x < meio, 0)) +
+        filtra(v, (x: real) => x == meio, 0) +
+        ordena(filtra(v, (x: real) => x > meio, 0));
+}
+
+funcao crescente(v: real[], i: inteiro): logico {
+    retorna i >= tamanho(v) - 1 ou (v[i] <= v[i + 1] e crescente(v, i + 1));
+}
+
+var precos = [7.5, 3.2, 9.9, 3.2, 5.0, 1.8];
+var pronto = ordena(precos);
+escreva(pronto);
+escreva("em ordem?", crescente(precos, 0), crescente(pronto, 0));

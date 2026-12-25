@@ -1,0 +1,24 @@
+// huffman sem montar arvore: cada grupo e (peso, letras) e, ao juntar dois
+// grupos, as letras de um ganham 0 na frente e as do outro ganham 1
+var frase = "abacaxi da baia";
+var contagem: dicionario<texto, inteiro> = {:};
+para cada c em frase { contagem[texto(c)] = contagem.obter(texto(c), 0) + 1; }
+
+var grupos = [(peso, letra) para cada (letra, peso) em contagem];
+var codigo = {letra: "" para cada letra em contagem.chaves()};
+
+enquanto tamanho(grupos) > 1 {
+    grupos = grupos.ordenadoPor((g) => g.0);
+    var (peso0, letras0) = grupos[0];
+    var (peso1, letras1) = grupos[1];
+    para cada c em letras0 { codigo[texto(c)] = "0" + codigo[texto(c)]; }
+    para cada c em letras1 { codigo[texto(c)] = "1" + codigo[texto(c)]; }
+    grupos = grupos[2:] + [(peso0 + peso1, letras0 + letras1)];
+}
+
+var bits = 0;
+para cada (letra, cod) em codigo {
+    escreva("'${letra}' x${contagem[letra]} ${cod}");
+    bits += contagem[letra] * tamanho(cod);
+}
+escreva("com 8 bits por letra:", 8 * tamanho(frase), " com huffman:", bits);

@@ -1,0 +1,29 @@
+// todas as trilhas do acampamento ate o mirante, com a distancia
+var trilhas = {
+    "camp": [("rio", 2), ("mata", 5)],
+    "rio": [("mata", 1), ("gruta", 7)],
+    "mata": [("gruta", 3), ("mirante", 9)],
+    "gruta": [("mirante", 2), ("rio", 7)],
+    "mirante": []
+};
+var menor = 9999;
+var melhorTrilha = "";
+
+funcao anda(lugar: texto, percurso: texto[], km: inteiro): inteiro {
+    se lugar == "mirante" {
+        escreva("${percurso.juntar(" > ")} (${km} km)");
+        se km < menor {
+            menor = km;
+            melhorTrilha = percurso.juntar(" > ");
+        }
+        retorna 1;
+    }
+    var achadas = 0;
+    para cada (viz, d) em trilhas[lugar] {
+        se viz nao em percurso { achadas += anda(viz, percurso + [viz], km + d); }
+    }
+    retorna achadas;
+}
+
+escreva("trilhas possiveis:", anda("camp", ["camp"], 0));
+escreva("a mais curta:", melhorTrilha, menor);

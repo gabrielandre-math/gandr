@@ -1,0 +1,18 @@
+// quais cedulas usar para dar o valor exato, com a menor quantidade?
+funcao melhor(notas: inteiro[], i: inteiro, falta: inteiro): inteiro[]? {
+    se falta == 0 { retorna []; }
+    se i == tamanho(notas) ou falta < 0 { retorna nulo; }
+    var sem = melhor(notas, i + 1, falta);
+    var com = melhor(notas, i + 1, falta - notas[i]);
+    se com == nulo { retorna sem; }
+    var usando = [notas[i]] + com!;
+    se sem != nulo {
+        se tamanho(sem) <= tamanho(usando) { retorna sem; }
+    }
+    retorna usando;
+}
+
+var cofre = [20, 5, 10, 2, 5];
+escreva("22:", melhor(cofre, 0, 22) ?? []);
+escreva("15:", melhor(cofre, 0, 15) ?? []);
+se melhor(cofre, 0, 8) == nulo { escreva("8: impossivel"); }

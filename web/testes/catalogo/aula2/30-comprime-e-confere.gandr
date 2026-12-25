@@ -1,0 +1,40 @@
+funcao principal() {
+    // comprime a imagem preto e branco: so guarda o tamanho dos trechos,
+    // comecando sempre pelo branco
+    var imagem = ["..####..", "########", "#......#", "...##..."];
+    var pacote: inteiro[] = [];
+    var linhas_antes = 0;
+    var cor = `.`;
+    var trecho = 0;
+    para cada linha em imagem {
+        para cada ponto em linha {
+            linhas_antes += 1;
+            se ponto == cor {
+                trecho += 1;
+            } senao {
+                pacote.adicionar(trecho);
+                trecho = 1;
+                cor = ponto;
+            }
+        }
+    }
+    pacote.adicionar(trecho);
+    escreva("pontos:", linhas_antes, "numeros no pacote:", tamanho(pacote));
+    escreva(pacote);
+
+    // agora volta e compara com o original
+    var tudo = "";
+    cor = `.`;
+    para cada n em pacote {
+        tudo += texto(cor).repetir(n);
+        cor = se cor == `.` { `#` } senao { `.` };
+    }
+    var certo = verdadeiro;
+    para i de 0 ate 3 {
+        var pedaco = tudo.fatiar(i * 8, i * 8 + 8);
+        escreva(pedaco);
+        se pedaco != imagem[i] { certo = falso; }
+    }
+    escreva(se certo { "voltou igual" } senao { "algo se perdeu" });
+}
+principal();

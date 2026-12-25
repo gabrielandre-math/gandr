@@ -1,0 +1,27 @@
+/// Primeira posicao cujo valor e maior ou igual ao alvo.
+/// Se todos forem menores, devolve o tamanho do vetor.
+funcao limiteInferior(valores: inteiro[], alvo: inteiro): inteiro {
+    var inicio = 0;
+    var fim = valores.tamanho();
+    // tudo antes de `inicio` e menor; de `fim` em diante e maior ou igual
+    enquanto inicio < fim {
+        const meio = (inicio + fim) / 2;
+        se valores[meio] < alvo {
+            inicio = meio + 1;
+        } senao {
+            fim = meio;
+        }
+    }
+    retorna inicio;
+}
+
+/// Conta as repeticoes sem percorrer o vetor.
+funcao vezes(valores: inteiro[], alvo: inteiro): inteiro {
+    retorna limiteInferior(valores, alvo + 1) - limiteInferior(valores, alvo);
+}
+
+const idades = [17, 18, 18, 18, 19, 20, 20, 23, 31];
+para cada idade em [18, 20, 23, 25] {
+    escreva("${idade} anos: ${vezes(idades, idade)} aluno(s)");
+}
+escreva("menores de 20:", limiteInferior(idades, 20));

@@ -1,0 +1,53 @@
+// lista ligada em que tudo e resolvido por recursao, sem nenhum laco
+classe Conta {
+    cor: texto;
+    resto: Conta?;
+    construtor(cor: texto, resto: Conta?) {
+        isto.cor = cor;
+        isto.resto = resto;
+    }
+}
+
+funcao mostra(c: Conta?): texto {
+    se c != nulo { retorna c.cor + " " + mostra(c.resto); }
+    retorna "fim";
+}
+
+funcao poeEmOrdem(c: Conta?, cor: texto): Conta {
+    se c != nulo e c!.cor < cor {
+        c!.resto = poeEmOrdem(c!.resto, cor);
+        retorna c!;
+    }
+    retorna novo Conta(cor, c);
+}
+
+funcao semACor(c: Conta?, cor: texto): Conta? {
+    se c == nulo { retorna nulo; }
+    var resto = semACor(c!.resto, cor);
+    se c!.cor == cor { retorna resto; }
+    c!.resto = resto;
+    retorna c;
+}
+
+funcao quantas(c: Conta?): inteiro {
+    retorna se c == nulo { 0 } senao { 1 + quantas(c!.resto) };
+}
+
+// junta alternando uma conta de cada colar
+funcao trancar(a: Conta?, b: Conta?): Conta? {
+    se a == nulo { retorna b; }
+    a!.resto = trancar(b, a!.resto);
+    retorna a;
+}
+
+var colar: Conta? = nulo;
+colar = poeEmOrdem(colar, "rosa");
+colar = poeEmOrdem(colar, "azul");
+colar = poeEmOrdem(colar, "verde");
+colar = poeEmOrdem(colar, "rosa");
+escreva(mostra(colar), quantas(colar));
+colar = semACor(colar, "rosa");
+escreva(mostra(colar), quantas(colar));
+var outro = novo Conta("ouro", novo Conta("prata", novo Conta("cobre", nulo)));
+colar = trancar(colar, outro);
+escreva(mostra(colar), quantas(colar));
