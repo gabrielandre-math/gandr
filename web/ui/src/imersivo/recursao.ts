@@ -129,6 +129,7 @@ export function anotarRecursao(passos: Passo[], evs: Acontecimento[], linhaDo: (
   const todas: Chamada[] = [];
   const pilha: Chamada[] = [];
   let agora = 0;
+  const doLaco = new Set(passos.flatMap((p) => /^\s*para\s+(?:cada\s+)?([\p{L}_][\p{L}\d_]*)\s+(?:em|de)\b/u.exec(linhaDo(p))?.[1] ?? []));
   const estados = new Map<Estado, { agora: number; aberta: Chamada[] }>();
   for (const ev of evs) {
     if (!estados.has(ev.de)) estados.set(ev.de, { agora, aberta: pilha.slice() });
@@ -164,7 +165,7 @@ export function anotarRecursao(passos: Passo[], evs: Acontecimento[], linhaDo: (
     estados.set(ev.para, { agora, aberta: pilha.slice() });
   }
   medirPilha(passos, evs);
-  const a = montar(todas);
+  const a = montar(todas, doLaco);
   if (!a) return;
   doTrecho.set(passos[0], a);
   for (const [e, { agora, aberta }] of estados) quando.set(e, { agora, aberta: aberta.findLast((c) => a.dela.has(c)) ?? null });
@@ -181,17 +182,21 @@ function quemGuarda(linha: string, funcao: string): string | undefined {
  * chamou tem um valor diferente em cada uma, e só cresce, é ela que diz qual é
  * qual: a casa que o laço está experimentando.
  */
-function deQualVolta(dela: Chamada[], irmas: Chamada[][], mostra: string[]): string | undefined {
+function deQualVolta(dela: Chamada[], irmas: Chamada[][], mostra: string[], doLaco: Set<string>): string | undefined {
   const igual = (c: Chamada) => mostra.map((n) => c.recebeu.get(n)).join();
   const grupos = irmas.filter((xs) => xs.length > 1);
   if (!grupos.some((xs) => new Set(xs.map(igual)).size < xs.length)) return undefined;
   const cresce = (n: string) => grupos.every((xs) => xs.every((c, i) => /^-?\d+$/.test(c.deQuem.get(n) ?? '') && (!i || Number(c.deQuem.get(n)) > Number(xs[i - 1].deQuem.get(n)))));
-  const nomes = [...(dela[0]?.deQuem.keys() ?? [])].filter((n) => !mostra.includes(n) && dela.every((c) => (c.deQuem.get(n)?.length ?? 9) < 5) && cresce(n));
-  return nomes.length === 1 ? nomes[0] : undefined;
+  // a primeira de todas pode ter saído de fora do laço
+  const filhas = dela.filter((c) => c.pai?.funcao === c.funcao);
+  const nomes = [...(filhas[0]?.deQuem.keys() ?? [])].filter((n) => !mostra.includes(n) && filhas.every((c) => (c.deQuem.get(n)?.length ?? 9) < 5) && cresce(n));
+  // um contador também só cresce: na dúvida, vale a variável do laço
+  const certos = nomes.length > 1 ? nomes.filter((n) => doLaco.has(n)) : nomes;
+  return certos.length === 1 ? certos[0] : undefined;
 }
 
 /** A função que mais se divide, quando as chamadas dela cabem num desenho. */
-function montar(todas: Chamada[]): ArvoreDeChamadas | null {
+function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null {
   const divide = new Map<string, number>();
   for (const c of todas) if (c.filhas.filter((f) => f.funcao === c.funcao).length > 1) divide.set(c.funcao, (divide.get(c.funcao) ?? 0) + 1);
   const funcao = [...divide].sort((x, y) => y[1] - x[1])[0]?.[0];
@@ -214,11 +219,11 @@ function montar(todas: Chamada[]): ArvoreDeChamadas | null {
   if (!pedaco) for (const c of dela) if (/^\[/.test(c.valor ?? '')) c.valor = semColchetes(c.valor!) || '[]';
   const filhasDe = (c: Chamada) => c.filhas.filter((f) => f.funcao === funcao);
   const irmas = [raizes.every((r) => !r.pai) ? raizes : [], ...dela.map(filhasDe)];
-  const volta = pedaco ? undefined : deQualVolta(dela, irmas, mostra);
+  const volta = pedaco ? undefined : deQualVolta(dela, irmas, mostra, doLaco);
   const escreve = volta ? [volta, ...mostra] : mostra;
   const grupos = irmas.slice(1).filter((xs) => xs.length > 1);
   const comNome = grupos.every((xs) => new Set(xs.map((c) => c.guardaEm)).size === xs.length && xs.every((c) => c.guardaEm && c.guardaEm.length > 1));
-  const escrito = (c: Chamada, acabou: boolean) => (pedaco ? (acabou ? devolveu(c) : undefined) ?? c.vetores.get(pedaco)!.texto : escreve.map((n) => (n === volta ? c.deQuem : c.recebeu).get(n) ?? '').join(', '));
+  const escrito = (c: Chamada, acabou: boolean) => (pedaco ? (acabou ? devolveu(c) : undefined) ?? c.vetores.get(pedaco)!.texto : escreve.flatMap((n) => (n === volta ? (c.deQuem.get(n) ?? []) : [c.recebeu.get(n) ?? ''])).join(', '));
   const letrasDe = (c: Chamada) => Math.max(escrito(c, false).length, escrito(c, true).length);
   const letras = Math.max(...dela.map(letrasDe));
   const largura = (c: Chamada) => Math.max(50, (pedaco ? letrasDe(c) : letras) * 24 * 0.6 + 24);
