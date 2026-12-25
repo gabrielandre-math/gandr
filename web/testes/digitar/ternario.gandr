@@ -1,0 +1,6 @@
+var x = 5;
+var t = x > 3 ? "maior" : "menor";
+var u = x > 3 ?
+    "a" :
+    "b";
+escreva(t, u);

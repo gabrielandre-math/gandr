@@ -1,0 +1,11 @@
+funcao processar(v: inteiro[]) {
+    v.mapear(funcao(x) {
+        se x > 1 {
+            retorna x;
+        }
+        retorna 0;
+    }).paraCada(funcao(x) {
+        escreva(x);
+    });
+}
+processar([1, 2]);

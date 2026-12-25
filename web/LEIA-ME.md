@@ -457,20 +457,35 @@ O editor segue o VS Code e o Rider; onde os dois diferem, vale o que está aqui.
   inteira (`faca`, `entao`, uma variável), só quebra a linha. No meio de um
   comentário continua o comentário, no meio de um texto divide em dois com `+`,
   e `/**` abre o bloco de documentação.
-- **Tab** aceita a sugestão, anda pelos campos de um trecho, vai para o recuo do
-  bloco no começo da linha, sai de `)`, `]` e das aspas e, no resto, anda até a
-  próxima coluna. Com seleção, recua as linhas. **Esc e depois Tab** sai do
-  editor, para quem usa só o teclado.
-- **Fechos**: digitar `)`, `]`, `}` ou a aspa que já está ali passa por cima. O
-  editor conta os pares: quando falta um, ele entra. A `}` da linha de baixo
-  também conta, como no Visual Studio.
+- **Tab** aceita a sugestão, anda pelos campos de um trecho e sai de `)`, `]` e
+  das aspas. No começo da linha leva ao recuo certo, para a frente ou para trás;
+  se já está nele, não sai do lugar, e apertado de novo passa um nível. No meio
+  da linha põe um espaço, e de novo anda até a próxima coluna. Com seleção, recua
+  as linhas. **Shift+Tab** e **Backspace** voltam um nível. **Esc e depois Tab**
+  sai do editor, para quem usa só o teclado.
+- **Recuo**: o de cada linha sai do que está aberto acima dela, como no
+  formatador, e parte do recuo da linha que abriu. `}`, `)`, `]`, `fimse`,
+  `senao`, `caso` e `.metodo()` vão para o lugar assim que são digitados. Um `(`
+  esquecido não empurra as linhas de baixo.
+- **Fechos**: digitar `)`, `]`, `}` ou a aspa que já está ali passa por cima,
+  mesmo na linha de baixo, como no Visual Studio. O editor conta os pares: quando
+  falta um, ele entra. Num texto ou comentário o parêntese não ganha par.
 - **`;`** dentro dos parênteses de uma chamada vai para o fim da linha; Ctrl+Z
   devolve para onde foi digitado.
 - **Ctrl+.** (Cmd+. no Mac) ou Alt+Enter abre as correções da linha.
-- **Ctrl+Z** volta palavra por palavra.
+- **Ctrl+Z** volta palavra por palavra, e uma formatação inteira de uma vez.
+- **Erros**: a linha pela metade só fica vermelha depois de um segundo e meio
+  parada, com o `;` no fim ou quando o cursor sai dela.
 
-O código está em `web/ui/src/editor/teclas.ts` e `lexico.ts`, o teste em
-`web/testes/teclas.mjs`, e as correções em `crates/gandr_cli/src/lsp/consertos.rs`.
+O código está em `web/ui/src/editor/`: `teclas.ts`, `lexico.ts`, o recuo em
+`gandr.ts` e os traços dos blocos em `guias.ts`. As correções ficam em
+`crates/gandr_cli/src/lsp/consertos.rs`. Os testes:
+
+- `web/testes/teclas.mjs`: cada tecla num caso pequeno.
+- `web/testes/programas.mjs`: escreve os programas de `exemplos/`, `exercicios/` e
+  `web/testes/digitar/` tecla por tecla e exige o texto do formatador, sem nenhuma
+  tecla gasta com espaço.
+- `web/testes/acaso.mjs`: teclas ao acaso, com as regras que nunca podem falhar.
 
 ## Exercícios
 

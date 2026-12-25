@@ -1,0 +1,7 @@
+para cada n em [1, 2, 3] {
+    se n == 2 { continua; }
+    escreva(n);
+}
+para cada (i, n) em [5, 6].enumerar() {
+    escreva(i, n);
+}
