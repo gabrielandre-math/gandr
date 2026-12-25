@@ -1,12 +1,13 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import { anotarVertices } from './anotar';
+import { anotarVertices, nomeNaLegenda } from './anotar';
 import { indicesNosBaldes } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
 import { comRegua, porCima } from './regua';
+import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
 import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
@@ -588,12 +589,14 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);
+      nomeNaLegenda(todos);
       fixarGrafos(todos);
       indicesNosBaldes(todos);
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       comRegua(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       porCima(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
+      porPosicoes(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
       semSobras(todos);

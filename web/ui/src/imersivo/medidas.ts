@@ -481,7 +481,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), parou: new WeakMap(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
-  const ultimos = new Map<number, Valor[]>();
+  const ultimos = new Map<string, Valor[]>();
   const mexeu = new Map<number, number>();
   const compridos = new Map<number, number>();
   const quadros = new Map<number, Quadro>();
@@ -545,8 +545,8 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         }
         // num vetor que muda uma casa por passo, só a casa nova ainda não foi medida
         let maisComprido = 0;
-        const antes = ultimos.get(id);
-        if (ids.length === 1) ultimos.set(id, xs);
+        const antes = ultimos.get(`${d.id}/${id}`);
+        ultimos.set(`${d.id}/${id}`, xs);
         for (let i = 0; i < xs.length && i < 300; i++) {
           const x = xs[i];
           if (antes && antes[i] === x && x.texto !== undefined) continue;

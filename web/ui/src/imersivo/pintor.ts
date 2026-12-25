@@ -7,7 +7,7 @@ export type Traco =
   | { o: 'pol'; p: [number, number][]; c: string; a: number }
   | { o: 'cir'; x: number; y: number; r: number; c: string | null; a: number; b?: string; bw?: number; tr?: boolean }
   | { o: 'eli'; x: number; y: number; rx: number; ry: number; g: number; c: string; a: number }
-  | { o: 'lin'; p: [number, number][]; c: string; a: number; l: number }
+  | { o: 'lin'; p: [number, number][]; c: string; a: number; l: number; tr?: boolean }
   | { o: 'txt'; s: string; x: number; y: number; t: number; f: 'm' | 'o'; w: number; c: string; a: number; al: 'e' | 'c' | 'd' };
 
 // só a frase vem neste peso, e ela é um pouco mais apertada
@@ -97,7 +97,9 @@ export function pintar(ctx: CanvasRenderingContext2D, tracos: Traco[]) {
       ctx.lineCap = ctx.lineJoin = 'round';
       ctx.lineWidth = t.l;
       ctx.strokeStyle = t.c;
+      ctx.setLineDash(t.tr ? [t.l * 2.5, t.l * 3] : []);
       ctx.stroke();
+      ctx.setLineDash([]);
       continue;
     }
     if (t.c) {

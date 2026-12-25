@@ -2,6 +2,7 @@
 // as variáveis já passaram, o de agora e a ligação que leva de um ao outro.
 // Quem decide é o valor: uma variável anda no grafo quando tudo o que ela
 // guarda é nome de vértice.
+import { asPontas } from './nome';
 import { ehRef, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 export interface NoGrafo {
@@ -12,6 +13,8 @@ export interface NoGrafo {
   vistos: Set<string>;
   /** As ligações por onde cada vértice foi alcançado pela primeira vez. */
   andadas: Set<string>;
+  /** As variáveis que guardam uma ligação, com a chave da linha dela. */
+  naLigacao?: { nome: string; em: string }[];
 }
 
 /** O que diz em que vértice a variável está: o texto dela, ou o objeto. */
@@ -113,7 +116,54 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
   const parado = (p: Passo, d: Desenho): boolean => {
     const le = (x: Desenho) => x.nomes.some((n) => usa.get(funcaoDe(p))?.has(n.split('.').pop()!));
     if (p.quadros.length < 2 || le(d)) return false;
-    return grafosDe(p).some((o) => o !== d && le(o));
+    const vs = (x: Desenho) => new Set(x.cena!.pecas.filter(vertice).map((q) => q.texto));
+    const daqui = vs(d);
+    return grafosDe(p).some((o) => {
+      if (o === d || !le(o)) return false;
+      const la = vs(o);
+      const [menor, maior] = la.size < daqui.size ? [la, daqui] : [daqui, la];
+      return [...menor].every((t) => maior.has(t));
+    });
+  };
+  /** De cada conjunto de vértices com mais de um grafo, os que a última linha que leu algum deles usou. */
+  const emUso = new Map<string, Set<number>>();
+  const verticesDe = (d: Desenho) => d.cena!.pecas.filter(vertice).map((q) => q.texto).sort().join('|');
+  const outroEmUso = (p: Passo, d: Desenho) => {
+    const irmaos = grafosDe(p).filter((o) => verticesDe(o) === verticesDe(d));
+    if (irmaos.length < 2) return false;
+    const lidos = irmaos.filter((o) => o.nomes.some((n) => p.daLinha?.includes(n.split('.').pop()!)));
+    if (lidos.length) emUso.set(verticesDe(d), new Set(lidos.map((o) => o.id)));
+    const u = emUso.get(verticesDe(d));
+    return !!u && !u.has(d.id) && irmaos.some((o) => u.has(o.id));
+  };
+  /** A ligação que a linha leu numa casa da matriz do grafo: nula quando ela leu e não há ligação ali. */
+  const lidaNaMatriz = (p: Passo, d: Desenho, ligadas: Map<string, boolean>): string | null | undefined => {
+    const m = p.desenhos.find((x) => x.id === d.id - 1e9 && x.forma === 'matriz');
+    const casas = (m?.marcas?.lidas ?? []).filter((t) => t.length === 3 && t[1] === t[2]);
+    const chaves = d.pintura?.chaves;
+    if (!casas.length || !chaves?.length) return undefined;
+    for (const [l, c] of casas.reverse()) {
+      const [ida, volta] = [`${chaves[l]}>${chaves[c]}`, `${chaves[c]}>${chaves[l]}`];
+      if (ligadas.has(ida)) return ida;
+      if (ligadas.get(volta) === false) return volta;
+    }
+    return null;
+  };
+  /** Os objetos que são uma ligação do grafo (`Aresta` com origem e destino), nas variáveis e nas listas que o programa enche com eles. */
+  const comLigacoes = (p: Passo, ligadas: Map<string, boolean>) => {
+    const linha = (v: Valor) => {
+      const pontas = ehRef(v) ? asPontas(p, v.ref) : null;
+      const [ida, volta] = pontas ? [`o${pontas[0]}>o${pontas[1]}`, `o${pontas[1]}>o${pontas[0]}`] : ['', ''];
+      return ligadas.has(ida) ? ida : ligadas.get(volta) === false ? volta : null;
+    };
+    const vs = [...(p.quadros[p.quadros.length - 1]?.variaveis ?? []), ...p.globais];
+    const uma = vs.flatMap((v) => {
+      const em = linha(v.valor);
+      return em ? [{ nome: v.nome, em }] : [];
+    });
+    // uma lista com todas não escolheu nenhuma
+    const listas = vs.flatMap((v) => (ehRef(v.valor) ? [p.montao[String(v.valor.ref)]?.itens ?? []] : [])).map((xs) => xs.map(linha)).filter((ls) => ls.length && ls.every(Boolean) && new Set(ls).size < ligadas.size);
+    return { uma, escolhidas: listas.length === 1 ? (listas[0] as string[]) : [] };
   };
   const estados = new Map<number, Andamento>();
   passos.forEach((p, i) => {
@@ -183,6 +233,9 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       // a ligação que a linha leu na lista delas
       const lidas = ultima && !daLista ? [] : d.cena!.pecas.filter((q) => q.tipo === 'linha' && q.uso === 'lida' && q.chave);
       if (lidas.length === 1) ligacao = lidas[0].chave!;
+      const naMatriz = lidaNaMatriz(p, d, ligadas);
+      if (naMatriz !== undefined) ligacao = naMatriz;
+      const objetos = comLigacoes(p, ligadas);
       if (daLista) {
         // juntou dois grupos com ela na mão: foi aceita, e fica
         const juntou = grupos !== undefined && s.grupos !== undefined && grupos < s.grupos;
@@ -207,12 +260,12 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
         if (naRecursao.has(d.id)) [s.vistos, s.andadas] = [aberto.vistos, aberto.andadas];
       }
       const vistosAgora = s.anotados ?? (anotados ? new Set<string>() : s.vistos);
-      const andadas = s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados || apontam ? new Set<string>() : s.andadas);
-      if (parado(p, d)) {
+      const andadas = objetos.escolhidas.length ? new Set(objetos.escolhidas) : s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados || apontam ? new Set<string>() : s.andadas);
+      if (outroEmUso(p, d) || parado(p, d)) {
         m.set(d.id, { agora: [], ligacao: null, vistos: new Set(), andadas: new Set() });
         continue;
       }
-      m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: vistosAgora, andadas });
+      m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: vistosAgora, andadas, naLigacao: objetos.uma });
     }
     if (m.size) saida.set(p.passo, m);
   });

@@ -27,6 +27,32 @@ fn no_fim(codigo: &str) -> Vec<Json> {
     }
 }
 
+/// Os desenhos de cada passo, do primeiro ao último.
+fn em_cada_passo(codigo: &str) -> Vec<Vec<Json>> {
+    let ler = |_: &Path| None;
+    let p = gandr_cli::compilar_projeto(Path::new("p.gandr"), "p.gandr", codigo, &ler)
+        .unwrap_or_else(|(_, d)| panic!("{d:?}"));
+    let opcoes = OpcoesViagem {
+        semente: Some(7),
+        ..OpcoesViagem::default()
+    };
+    let v = viagem::gravar(Box::new(p), "", &opcoes);
+    let passos = (0..v.marcos.len()).filter_map(|k| v.retrato_com_usos(k));
+    let desenhos = passos.map(|r| match painel_da_cena_json(&r).0 {
+        Json::Lista(ds) => ds,
+        _ => Vec::new(),
+    });
+    desenhos.collect()
+}
+
+fn nomes(d: &Json) -> Vec<String> {
+    let ns = d.obter("nomes").and_then(Json::lista).unwrap_or(&[]);
+    ns.iter()
+        .filter_map(Json::texto)
+        .map(String::from)
+        .collect()
+}
+
 fn texto<'a>(j: &'a Json, chave: &str) -> &'a str {
     j.obter(chave).and_then(Json::texto).unwrap_or_default()
 }
@@ -218,4 +244,155 @@ enquanto x != nulo {
         .filter(|t| ["soja", "milho", "cafe"].contains(&t.as_str()))
         .collect();
     assert_eq!(ordem, ["soja", "milho", "cafe"]);
+}
+
+/// O que cada nome aponta num vetor, no passo que `quando` escolhe.
+fn aponta_no(codigo: &str, vetor: &str, quando: impl Fn(&Json) -> bool) -> Vec<(String, i64)> {
+    for ds in em_cada_passo(codigo) {
+        let Some(d) = ds.iter().find(|d| nomes(d).iter().any(|n| n == vetor)) else {
+            continue;
+        };
+        if quando(d) {
+            let xs = d.obter("apontados").and_then(Json::lista).unwrap_or(&[]);
+            let um = |a: &Json| {
+                let v = a.obter("valor").and_then(Json::numero).unwrap_or(-1.0);
+                (texto(a, "nome").to_string(), v as i64)
+            };
+            return xs.iter().map(um).collect();
+        }
+    }
+    Vec::new()
+}
+
+/// Uma casa de cada vez, com a fileira e a cadeira tiradas da posição que a função devolveu.
+const FILEIRAS: &str = "const N = 3;
+var xs = [0, 1, 0, 0, 0, 1, 0, 0, 0];
+funcao acha(quer: inteiro): inteiro {
+    var c = 0;
+    para p em 0..tamanho(xs) {
+        se xs[p] == 0 { c += 1; } senao { c = 0; }
+        se c == quer { retorna p - quer + 1; }
+    }
+    retorna -1;
+}
+para cada g em [2, 3] {
+    var q = acha(g);
+    escreva(q / N, q % N);
+    para k em q..q + g { xs[k] = 7; }
+}
+";
+
+#[test]
+fn quantos_se_quer_nao_e_uma_posicao() {
+    for ds in em_cada_passo(FILEIRAS) {
+        for d in ds.iter().filter(|d| nomes(d).iter().any(|n| n == "xs")) {
+            let xs = d.obter("apontados").and_then(Json::lista).unwrap_or(&[]);
+            let quais: Vec<&str> = xs.iter().map(|a| texto(a, "nome")).collect();
+            assert!(
+                !quais.contains(&"quer") && !quais.contains(&"g"),
+                "{quais:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn posicao_partida_em_linha_e_coluna_dobra_o_vetor() {
+    let dobra = |codigo: &str, vetor: &str| {
+        let passos = em_cada_passo(codigo);
+        let mut ds = passos.iter().flatten();
+        ds.find(|d| nomes(d).iter().any(|n| n == vetor) && d.obter("dobra").is_some())
+            .and_then(|d| d.obter("dobra").and_then(Json::numero))
+    };
+    assert_eq!(dobra(FILEIRAS, "xs"), Some(3.0));
+    // com duas linhas só, `n / 10` e `n % 10` podem ser os algarismos de um número
+    let digitos = "var nomes = [\"a\", \"b\", \"c\", \"d\"];
+funcao diz(n: inteiro): texto { retorna nomes[n] + texto(n / 2) + texto(n % 2); }
+escreva(diz(3));
+";
+    assert_eq!(dobra(digitos, "nomes"), None);
+}
+
+#[test]
+fn meio_que_nasce_a_cada_volta_e_os_limites_apontam_o_vetor() {
+    let codigo = "funcao onde(xs: inteiro[], alvo: inteiro): inteiro {
+    var ini = 0;
+    var fim = tamanho(xs);
+    enquanto ini < fim {
+        const meio = (ini + fim) / 2;
+        se xs[meio] < alvo { ini = meio + 1; } senao { fim = meio; }
+    }
+    retorna ini;
+}
+const notas = [2, 4, 4, 7, 9];
+escreva(onde(notas, 7));
+";
+    let tres = |d: &Json| {
+        let xs = d.obter("apontados").and_then(Json::lista).unwrap_or(&[]);
+        xs.len() == 3
+    };
+    let mut xs = aponta_no(codigo, "xs", tres);
+    xs.sort();
+    let espera = [("fim", 5), ("ini", 0), ("meio", 2)];
+    assert_eq!(xs, espera.map(|(n, v)| (n.to_string(), v)));
+}
+
+#[test]
+fn pedaco_do_vetor_marca_as_casas_lidas() {
+    let ds = em_cada_passo("var xs = [5, 6, 7, 8, 9];\nvar ys = xs[1:4];\nescreva(ys);\n");
+    let lidas = ds.iter().flatten().find_map(|d| {
+        let m = d.obter("marcas")?.obter("lidas")?.lista()?;
+        (nomes(d).contains(&"xs".to_string()) && !m.is_empty()).then(|| format!("{m:?}"))
+    });
+    let lidas = lidas.expect("a fatia lê o vetor");
+    assert!(lidas.contains('1') && lidas.contains('3'), "{lidas}");
+}
+
+#[test]
+fn estrutura_em_construcao_aparece_por_pedacos() {
+    let codigo = "classe Galho {
+    v: inteiro;
+    esq: Galho?;
+    dir: Galho?;
+    construtor(v: inteiro, esq: Galho?, dir: Galho?) { isto.v = v; isto.esq = esq; isto.dir = dir; }
+}
+var t = novo Galho(8, novo Galho(3, nulo, nulo), novo Galho(9, nulo, nulo));
+escreva(t.v);
+";
+    // antes de a variável existir, os filhos prontos já estão à vista
+    let cedo = em_cada_passo(codigo).into_iter().any(|ds| {
+        let mut arvores = ds.iter().filter(|d| !pecas(d).is_empty());
+        arvores.any(|d| {
+            let (_, escritos) = resumo(d);
+            tem(&escritos, &["3", "9"]) && !tem(&escritos, &["8"])
+        })
+    });
+    assert!(cedo, "os pedaços só aparecem no fim");
+}
+
+#[test]
+fn no_mostra_a_chave_e_o_dado_que_decide() {
+    let ds = no_fim(
+        r#"classe Ficha {
+    nome: texto;
+    urgencia: inteiro;
+    prox: Ficha? = nulo;
+    construtor(nome: texto, urgencia: inteiro) { isto.nome = nome; isto.urgencia = urgencia; }
+}
+var frente: Ficha? = nulo;
+funcao chega(nome: texto, urgencia: inteiro) {
+    var nova = novo Ficha(nome, urgencia);
+    se frente == nulo ou urgencia > frente!.urgencia { nova.prox = frente; frente = nova; retorna; }
+    var a = frente!;
+    enquanto a.prox != nulo e a.prox!.urgencia >= urgencia { a = a.prox!; }
+    nova.prox = a.prox;
+    a.prox = nova;
+}
+chega("gil", 2);
+chega("bia", 5);
+chega("leo", 3);
+"#,
+    );
+    let (_, escritos) = resumo(ds.iter().find(|d| !pecas(d).is_empty()).expect("a lista"));
+    assert!(tem(&escritos, &["gil", "bia", "2", "5"]), "{escritos:?}");
 }

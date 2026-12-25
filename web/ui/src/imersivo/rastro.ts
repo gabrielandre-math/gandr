@@ -226,6 +226,8 @@ export interface Desenho {
   /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
   chavesDasLinhas?: string[];
   chavesDasColunas?: string[];
+  /** Num grafo, de quem é o valor escrito embaixo de cada vértice, quando o nome é comprido demais para se repetir em todos. Vazio: agora não há nenhum. */
+  embaixo?: string;
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }
