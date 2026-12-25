@@ -385,7 +385,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 }
 
 /* ----------------------------------------------------------------- fim */
-.fim { position: relative; z-index: 14; background: var(--noite); padding: clamp(110px, 20vh, 220px) var(--lado) 28px; }
+.fim { position: relative; overflow: hidden; z-index: 14; background: var(--noite); padding: clamp(110px, 20vh, 220px) var(--lado) 28px; }
 .fim-chamada { font-size: clamp(20px, 1.9vw, 29px); letter-spacing: -0.018em; }
 .fim-codigo { margin-top: 18px; font-size: clamp(20px, 4.6vw, 74px); line-height: 1.2; letter-spacing: -0.03em; }
 .fim-codigo b { font-weight: 640; } .fim-codigo i { font-style: normal; color: var(--c-txt); }
