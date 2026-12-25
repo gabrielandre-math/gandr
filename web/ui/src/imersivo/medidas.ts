@@ -48,6 +48,10 @@ export interface Tamanhos {
   titulo: Map<number, number>;
   /** O mais de linhas e de colunas que cada tabela chega a ter. */
   tabela: Map<number, [number, number]>;
+  /** As tabelas em que cada linha tem o seu tamanho: uma lista de listas. */
+  desiguais: Set<number>;
+  /** Os dicionários que guardam coleções. */
+  comColecao: Set<number>;
   /** As variáveis que já apontaram para uma linha e para uma coluna de cada tabela. */
   eixos: Map<number, [Set<string>, Set<string>]>;
   /** Os vetores de textos do mesmo tamanho que formam um desenho, com uma linha embaixo da outra (`#..#`), e quantas letras cada linha tem. */
@@ -395,7 +399,7 @@ function figuraDe(xs: Valor[], antes?: number): number {
 }
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), antes: new Set(), depois: new Set() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   for (const p of passos) {
@@ -425,7 +429,9 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       }
       if (d.forma === 'matriz') {
         const [l, c] = t.tabela.get(d.id) ?? [1, 1];
-        t.tabela.set(d.id, [Math.max(l, d.grade!.length), Math.max(c, ...d.grade!.map((x) => p.montao[String(x)]?.itens?.length ?? 0))]);
+        const deCada = d.grade!.map((x) => p.montao[String(x)]?.itens?.length ?? 0);
+        t.tabela.set(d.id, [Math.max(l, deCada.length), Math.max(c, ...deCada)]);
+        if (new Set(deCada).size > 1) t.desiguais.add(d.id);
       }
       const ids = d.forma === 'matriz' ? d.grade! : [d.id];
       for (const id of ids) {
@@ -435,6 +441,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         (medidos.get(d.id) ?? medidos.set(d.id, new Set()).get(d.id)!).add(o);
         const xs = o.itens || (o.entradas || []).map((e) => e[1]);
         maior(t.itens, d.id, xs.length);
+        if (o.entradas && xs.some((x) => ehRef(x) && p.montao[String(x.ref)]?.itens)) t.comColecao.add(d.id);
         if (pelaClasse(xs, p)) t.pelaClasse.add(d.id);
         const escrita = escritaDe(p, t.pelaClasse.has(d.id));
         if (d.forma === 'vetor' && o.itens?.length) t.figuras.set(d.id, t.figuras.get(d.id) === 0 ? 0 : figuraDe(o.itens, t.figuras.get(d.id)));
@@ -477,10 +484,10 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   return t;
 }
 
-export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30) => {
+export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30, larga = LARGA + 120) => {
   // um texto comprido vem em letra um pouco menor, e a casa cresce até um limite
   const tam = letras > 10 ? 24 : 30;
-  const w = Math.min(tam < 30 ? LARGA + 120 : LARGA, Math.max(casa, larguraDe(letras, tam) + folga));
+  const w = Math.min(tam < 30 ? larga : LARGA, Math.max(casa, larguraDe(letras, tam) + folga));
   return { w, tam, cabe: Math.floor((w - Math.min(18, folga - 2)) / (tam * 0.6)) };
 };
 
