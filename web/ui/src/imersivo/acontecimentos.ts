@@ -157,7 +157,7 @@ const limpar = (t: string) => dito(t).replace(/<função anônima>/g, 'uma funç
 /** Um objeto sem nenhum texto que diga qual é se apresenta pelos valores: `Ponto(2, 3)`. */
 const pelosCampos = (id: number, p: Passo): string | null => {
   const c = p.montao[String(id)];
-  const simples = Object.values(c?.campos ?? {}).filter((v) => !ehRef(v) && v.tipo !== 'nulo' && !/^(verdadeiro|falso)$/.test(v.texto ?? '')).slice(0, 3);
+  const simples = Object.values(c?.campos ?? {}).filter((v) => !ehRef(v) && v.tipo !== 'nulo' && !/^(verdadeiro|falso|<.*>)$/.test(v.texto ?? '')).slice(0, 3);
   return c?.classe && simples.length ? `${c.classe}(${simples.map((v) => cortar(v.texto!, 12)).join(', ')})` : null;
 };
 /** Um valor dito por inteiro: `3`, `No 9`, `Ponto(2, 3)`. */
@@ -173,7 +173,7 @@ const falar = (v: Valor, p: Passo): string => {
 const oValor = (v: Valor, p: Passo): string => {
   const quem = literal(v, p);
   const c = ehRef(v) ? p.montao[String(v.ref)]?.classe : undefined;
-  return c && (quem === semDono(c) || quem.startsWith('(')) ? falar(v, p) : `o ${quem}`;
+  return c && (quem === semDono(c) || quem.startsWith('(')) ? falar(v, p) : /^[[{]/.test(quem) ? quem : `o ${quem}`;
 };
 export const valorDoObjeto = (p: Passo, id: number) => literal({ ref: id }, p);
 
@@ -296,6 +296,20 @@ function textoPronto(t: string, p: Passo): string | null {
   return xs.some((x) => x![0] === '"') ? `"${xs.map((x) => x!.replace(/^["`]|["`]$/g, '')).join('')}"` : null;
 }
 
+/** Onde fecha a primeira chave aberta depois de `ini`. */
+function fimDasChaves(t: string, ini: number): number {
+  let fundo = 0;
+  let aspas = false;
+  let i = ini;
+  for (; i < t.length; i++) {
+    if (t[i] === '"') aspas = !aspas;
+    if (aspas) continue;
+    if (t[i] === '{') fundo++;
+    else if (t[i] === '}' && --fundo <= 0) break;
+  }
+  return i;
+}
+
 /** Um objeto que a linha comparou ou passou adiante aparece pelo que diz qual é: `Lia`, e não `dele`. */
 function nomearObjetos(c: Conta, p: Passo) {
   const um = (o: OperandoLido | undefined) => {
@@ -304,6 +318,9 @@ function nomearObjetos(c: Conta, p: Passo) {
       const [nome, ...campos] = o.texto.replace(/[!?]/g, '').split('.');
       let v = variavel(p, nome);
       for (const x of campos) v = ehRef(v) ? p.montao[String(v.ref)]?.campos?.[x] : undefined;
+      // `itens[i].produto`: o valor traz o número do objeto
+      const numero = / #(\d+)>$/.exec(o.valor)?.[1];
+      if (!ehRef(v) && numero && o.valor.startsWith(`<${p.montao[numero]?.classe} #`)) v = { ref: Number(numero) };
       const classe = ehRef(v) ? p.montao[String(v.ref)]?.classe : undefined;
       if (classe) {
         const quem = literal(v, p);
@@ -495,12 +512,28 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   };
   /** `obter temperatura`: lida sem parênteses, como um campo. */
   const ehPropriedade = (linha: string, nome: string) => new RegExp(`\\.${literalmente(nome)}(?![\\p{L}\\d_]|\\s*\\()`, 'u').test(linha) && !new RegExp(`(?:^|[^\\p{L}\\d_])${literalmente(nome)}\\s*\\(`, 'u').test(linha);
+  const entregam = new Map<string, string[] | null>();
+  /** O que recebe a função que entrega valores aos poucos, com `produzir`; nulo para as outras. */
+  const geradora = (p: Passo, nome: string): string[] | null => {
+    const chave = `${p.arquivo}:${nome}`;
+    let recebe = entregam.get(chave);
+    if (recebe === undefined) {
+      const t = de(p.arquivo).join('\n');
+      const ini = t.includes('produzir') ? t.search(new RegExp(`(^|\\s)${literalmente(nome)}\\s*\\([^)]*\\)[^{;=]*\\{`, 'u')) : -1;
+      const corpo = ini < 0 ? '' : t.slice(ini, fimDasChaves(t, ini));
+      recebe = /\bproduzir\b/.test(corpo) ? (/\(([^)]*)\)/.exec(corpo)?.[1] ?? '').split(',').map((x) => x.split(':')[0].trim()).filter(Boolean) : null;
+      entregam.set(chave, recebe);
+    }
+    return recebe;
+  };
+
   const tituloDe = (p: Passo, i: number, params?: { nome: string; valor: Valor }[]) => {
     const q = p.quadros[i];
     const isto = q.variaveis.find((v) => v.nome === 'isto')?.valor;
     const fora = i > 0 ? { ...p, quadros: p.quadros.slice(0, i) } : p;
     const dono = ehRef(isto) ? nomeDe(fora, isto) : undefined;
-    const args = (params || []).filter((v) => v.nome !== 'isto').map((v) => (ehRef(v.valor) ? argumento(v.valor, fora, p, q.funcao) : cortar(v.valor.texto!, 14)));
+    const aosPoucos = geradora(p, q.funcao);
+    const args = (params || []).filter((v) => v.nome !== 'isto' && (!aosPoucos || aosPoucos.includes(v.nome))).map((v) => (ehRef(v.valor) ? argumento(v.valor, fora, p, q.funcao) : cortar(v.valor.texto!, 14)));
     const nome = q.funcao === 'anônima' ? nomeDaChamada(p, i) : q.funcao;
     const operador = /^operador\s*(\S+)$/.exec(nome)?.[1];
     if (operador && params) return args.length ? `${dono ?? semDono(p.montao[String(isto?.ref)]?.classe)} ${operador} ${args[0]}` : `${operador}${dono ?? ''}`;
@@ -698,16 +731,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     let fim = fins.get(chave);
     if (fim !== undefined) return fim;
     const t = de(p.arquivo).join('\n');
-    let fundo = 0;
-    let aspas = false;
-    let i = ini;
-    for (; i < t.length; i++) {
-      if (t[i] === '"') aspas = !aspas;
-      if (aspas) continue;
-      if (t[i] === '{') fundo++;
-      else if (t[i] === '}' && --fundo <= 0) break;
-    }
-    fins.set(chave, (fim = i));
+    fins.set(chave, (fim = fimDasChaves(t, ini)));
     return fim;
   };
 
@@ -913,7 +937,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const mesmoValor = era !== undefined && era === novo;
         const pouco = mesmoValor && velho!.exato !== valor.exato;
         const respondeu = /^leia\b[^()]*\([^()]*\)$/.test(fonte);
-        por(k, 'guarda', agora(), 900, [respondeu ? `${nome} recebe a resposta: ${cortar(novo, 40)}.` : pouco ? `${nome} muda tão pouco que ainda é ${cortar(novo, 40)}, arredondando.` : mesmoValor ? `${nome} continua ${cortar(novo, 40)}.` : era !== undefined ? `${nome} era ${cortar(era, 40)} e agora é ${cortar(novo, 40)}.` : `${nome} ${velho ? 'agora é' : 'começa em'} ${cortar(novo, 60)}.`, ''], { alvo: { ...alvo, era }, usa, marco: velho ? 'mudança' : null, ...extra });
+        por(k, 'guarda', agora(), 900, [respondeu ? `${nome} recebe a resposta: ${cortar(novo, 40)}.` : pouco ? `${nome} muda tão pouco que ainda é ${cortar(novo, 40)}, arredondando.` : mesmoValor ? `${nome} continua ${cortar(novo, 40)}.` : era !== undefined && era.length > 12 && novo.startsWith(era.slice(0, -1)) ? `${nome} ganhou no fim ${encurtar(`"${novo.slice(era.length - 1)}`, 40)}.` : era !== undefined ? `${nome} era ${cortar(era, 40)} e agora é ${cortar(novo, 40)}.` : `${nome} ${velho ? 'agora é' : 'começa em'} ${cortar(novo, 60)}.`, ''], { alvo: { ...alvo, era }, usa, marco: velho ? 'mudança' : null, ...extra });
         return;
       }
       const alt = alternativas(conta.valor, [conta.dir.valor, conta.esq.valor, String(Number(conta.valor) + 1)]);
@@ -1082,7 +1106,12 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const [diz, fim] = fraseDoItem(a.pronta, a, v);
           por(k, 'volta', para, 1300, [comparaDois(a.pronta.nome) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), marco: 'retorno', ...lugar });
         } else if (falhou !== null) por(k, 'volta', para, 1300, d === A - 1 ? [`${saiu.titulo} falhou${falhou.diz ? `: ${falhou.diz}` : ''}. `, d === ate ? falhou.pegue : ''] : [`${saiu.titulo} para também: o erro passa por ela. `, d === ate ? falhou.pegue : ''], { marco: 'retorno', ...lugar });
-        else if (v === undefined) por(k, 'volta', para, 620, [`${saiu.titulo} terminou. Volta para ${quem}.`, ''], { marco: 'retorno', ...lugar });
+        else if (v === undefined && d === A - 1 && geradora(a, a.quadros[A - 1].funcao)) {
+          const oque = /^\s*produzir\s+(.*?)\s*;?$/.exec(trecho)?.[1];
+          const partes = oque?.replace(/^\((.*)\)$/, '$1').split(/\s*,\s*/).map((x) => variavel(a, x)?.texto ?? (/^-?[\d.]+$|^"[^"]*"$/.test(x) ? x : undefined)) ?? [];
+          const vale = partes.length && partes.every((x) => x !== undefined) ? (oque![0] === '(' ? `(${partes.join(', ')})` : partes[0]!) : null;
+          por(k, 'volta', para, 1300, oque ? [`${saiu.titulo} entrega ${vale === null ? 'mais um valor' : encurtar(vale, 40)}. `, 'Ela para aqui e espera o próximo pedido.'] : [`${saiu.titulo} não tem mais o que entregar.`, ''], { marco: 'retorno', ...lugar });
+        } else if (v === undefined) por(k, 'volta', para, 620, [`${saiu.titulo} terminou. Volta para ${quem}.`, ''], { marco: 'retorno', ...lugar });
         else
           por(k, 'volta', para, 1500, conta
             ? [`O ${encurtar(v, 22)} sobe para ${quem}, que estava esperando. `, fraseDaConta(conta)]
@@ -1128,11 +1157,14 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const pronta = b.pronta?.nome ?? funcaoPronta(naLinha, novo.funcao);
         const verbo = !titulo.endsWith(')') && ehPropriedade(naLinha, novo.funcao) ? 'lê' : /^operador /.test(novo.funcao) ? 'faz a conta' : 'chama';
         const com = lista(simples.slice(0, 4).map((v) => `${v.nome} = ${cortar(v.valor.texto!, 18)}`));
-        contagem.chama++;
+        const aosPoucos = !!geradora(b, novo.funcao);
+        // quem entrega aos poucos já rodou um pedaço quando tem mais variáveis do que recebeu
+        const segue = aosPoucos && recebidas(novo).some((v) => v.nome !== 'isto' && !geradora(b, novo.funcao)!.includes(v.nome));
+        if (!segue) contagem.chama++;
         caminho = [];
         por(k, 'chama', em(k + 1), 1500, [
-          `${pronta ?? (deCima.titulo === 'programa principal' ? 'O programa' : deCima.titulo)} ${verbo} ${titulo}. `,
-          recursiva ? 'Desce um andar, e a conta de cima fica esperando.' : com ? `Começa com ${com}.` : '',
+          `${pronta ?? (deCima.titulo === 'programa principal' ? 'O programa' : deCima.titulo)} ${aosPoucos ? `pede ${segue ? 'o próximo' : 'um'} valor a` : verbo} ${titulo}. `,
+          segue ? 'Ela continua de onde parou.' : recursiva ? 'Desce um andar, e a conta de cima fica esperando.' : com ? `Começa com ${com}.` : '',
         ], { marco: 'chamada', usa: emenda ? undefined : lidas(true), ...((emenda || a !== ps[k]) && q ? { linha: q.linha, trecho: [0, 999] as [number, number] } : {}) });
       }
       continue;
