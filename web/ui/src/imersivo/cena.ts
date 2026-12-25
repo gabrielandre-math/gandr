@@ -571,7 +571,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     type Fila = { pedacos: Pedaco[]; l: Linha; i: number; fecha: boolean; nomes: boolean; w: number; bits?: string; nome?: string; r?: boolean };
     const filas: Fila[] = [];
     ls.forEach((l, i) => {
-      const junta: Pedaco[] = l.junta && i ? [{ s: l.junta, w: l.junta.length * 0.6, fraco: true }] : [];
+      const junta: Pedaco[] = [i ? l.junta : '', l.nega ? 'nao' : ''].flatMap((s) => (s ? [{ s, w: s.length * 0.6, fraco: true }] : []));
       const por = (pedacos: Pedaco[], fecha: boolean, mais: Partial<Fila> = {}) =>
         filas.push({ pedacos, l, i, fecha, nomes: pedacos.some((p) => p.q && p.q.nome !== p.q.valor), w: pedacos.reduce((n, p) => n + p.w, 0) + Math.max(0, pedacos.length - 1) * 0.4 + (fecha && l.fecho ? 0.55 + larguraDoFecho(l.fecho) * 0.92 : 0), ...mais });
       if (l.bits) {

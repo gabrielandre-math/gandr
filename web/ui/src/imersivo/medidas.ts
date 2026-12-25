@@ -193,14 +193,36 @@ const paradas = new WeakMap<Passo, EmLetras[]>();
 /** Os textos que a função de agora lê letra por letra, os de quem espera por ela e os que só continuam abertos. */
 export const emLetras = (p: Passo): EmLetras[] => [...letrasDaFuncao(p), ...(daEspera.get(moldeDe(p))?.letras ?? []), ...(paradas.get(moldeDe(p)) ?? [])];
 
+/** Um texto que chega a ser maior do que isto, de quem só vai usá-lo depois, tomaria o lugar da função de agora. */
+const BREVE = 14;
+/** Diz se, depois do passo `i`, a chamada aberta na altura `k` ainda passa por uma linha com aquele nome. Um texto comprido não conta. */
+function ultimoUso(passos: Passo[]): (i: number, k: number, nome: string) => boolean {
+  let proxima = 0;
+  const abertas: number[] = [];
+  const ate = new Map<string, number>();
+  const compridas = new Set<string>();
+  const quais = passos.map((p, i) => {
+    const n = p.quadros.length;
+    abertas.length = Math.min(abertas.length, n);
+    // (outra função na mesma altura é outra chamada)
+    if (i && abertas.length === n && passos[i - 1].quadros[n - 1]?.funcao !== p.quadros[n - 1]?.funcao) abertas.pop();
+    while (abertas.length < n) abertas.push(proxima++);
+    for (const nome of p.daLinha ?? []) ate.set(`${abertas[n - 1]} ${nome}`, i);
+    for (const v of p.quadros[n - 1]?.variaveis ?? []) if ((v.valor.texto?.length ?? 0) > BREVE) compridas.add(`${abertas[n - 1]} ${v.nome}`);
+    return abertas.slice(0, -1);
+  });
+  return (i, k, nome) => (ate.get(`${quais[i][k]} ${nome}`) ?? -1) > i && !compridas.has(`${quais[i][k]} ${nome}`);
+}
+
 /**
  * Numa função que só faz uma conta, a tabela e os textos de quem espera o
  * resultado continuam na tela, com os índices no lugar. Numa recursão vale só a
  * chamada de agora, senão as metades de cada andar se amontoam.
  */
 export function anotarEspera(passos: Passo[]) {
+  const usa = ultimoUso(passos);
   const viam: { letras: EmLetras[]; desenhos: Map<number, Desenho>; daLinha: string[]; recebidos: Set<string | undefined> }[] = [];
-  for (const p of passos) {
+  for (const [agora, p] of passos.entries()) {
     const n = p.quadros.length;
     viam.length = Math.min(viam.length, n);
     // o que chegou inteiro num parâmetro já está na tela com o nome dele
@@ -221,9 +243,9 @@ export function anotarEspera(passos: Passo[]) {
           nomes.add(x.nome);
         }
       for (const [id, d] of viam[k]?.desenhos ?? []) if (!quais.has(id)) quais.set(id, d);
-      // as contas de quem chamou: a linha que espera ainda vai usar estas variáveis
+      // as contas de quem chamou: a linha que espera, ou uma depois dela, ainda vai usar estas variáveis
       for (const v of p.quadros[k].variaveis)
-        if (viam[k]?.daLinha.includes(v.nome) && !viam[k + 1]?.recebidos.has(v.valor.texto) && !ehRef(v.valor) && v.valor.tipo !== 'nulo' && !daqui.has(v.nome) && !globais.has(v.nome)) {
+        if ((viam[k]?.daLinha.includes(v.nome) ? !viam[k + 1]?.recebidos.has(v.valor.texto) : usa(agora, k, v.nome)) && !ehRef(v.valor) && v.valor.tipo !== 'nulo' && !daqui.has(v.nome) && !globais.has(v.nome)) {
           daqui.add(v.nome);
           variaveis.push(v);
         }

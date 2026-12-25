@@ -411,3 +411,21 @@ export function semConstrutores(passos: Passo[]) {
     p.cena = { ...p, quadros: p.quadros.slice(0, n), montao };
   }
 }
+
+/**
+ * Uma função que produz aos poucos volta a rodar no começo do laço em que
+ * parou: enquanto ele não pega o próximo valor, as variáveis de dentro dele
+ * ainda são as do cartão que ela tinha enquanto esperava.
+ */
+export function voltamDaPausa(passos: Passo[]) {
+  for (let k = 1; k < passos.length; k++) {
+    const [a, b] = [passos[k - 1], passos[k]];
+    const q = b.quadros[b.quadros.length - 1];
+    if (b.quadros.length !== a.quadros.length + 1 || !q) continue;
+    const parada = Object.values(a.montao).find((o) => o.campos && o.classe?.endsWith('()') && `${q.funcao}()`.endsWith(o.classe) && q.variaveis.every((v) => !o.campos![v.nome] || igual(o.campos![v.nome], v.valor)));
+    const voltam = Object.entries(parada?.campos ?? {}).filter(([n, v]) => !(ehRef(v) && !b.montao[String(v.ref)]) && !q.variaveis.some((x) => x.nome === n)).map(([nome, valor]) => ({ nome, valor }));
+    if (!voltam.length) continue;
+    b.quadros = [...b.quadros.slice(0, -1), { ...q, variaveis: [...q.variaveis, ...voltam] }];
+    b.saindo = [...(b.saindo ?? []), ...voltam.map((v) => v.nome)];
+  }
+}

@@ -168,7 +168,10 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
       const era = (x.campos as Record<string, Valor>)[campo];
       // a coleção com desenho próprio diz ela mesma o que mudou
       if (era && ehRef(v) && ehRef(era) && v.ref === era.ref && falamPorSi.has(v.ref)) continue;
-      const onde = pelaLinha ? `${alvo}.${campo}` : dela && dela !== y.classe ? `${campo} de ${dela}` : campo;
+      // `9: 7` é o número da máquina e o recado que acabou de chegar: quem ela é não inclui o que mudou
+      const par = /^(.+): (-?[\d.]+)$/.exec(dela);
+      const dela1 = par && !ehRef(v) && v.texto === par[2] && era?.texto !== v.texto ? par[1] : dela;
+      const onde = pelaLinha ? `${alvo}.${campo}` : dela1 && dela1 !== y.classe ? `${campo} de ${dela1}` : campo;
       comparar(onde, era, v, id, 0);
     }
   }

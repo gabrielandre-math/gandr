@@ -66,6 +66,7 @@ export interface PerguntaLida {
   args?: OperandoLido[];
 }
 export interface Conta {
+  arquivo?: string;
   linha: number;
   coluna: number;
   /** O passo que começou a linha. */
