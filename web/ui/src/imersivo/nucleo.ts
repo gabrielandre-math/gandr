@@ -304,9 +304,7 @@ export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh
       if (lados.length) titulo(m, d, em((Math.min(...lados) + Math.max(...lados)) / 2, 0)[0], y - (h + 34) / 2 + 12, 'c');
       else titulo(m, d, em(so?.x || 0, 0)[0], y - (h + 34) / 2 + 12, ANCORA[so?.ancora || ''] ?? 'e');
       // o caminho que a linha fez pela estrutura
-      // a árvore de um vetor é o mesmo dado: a casa que a linha leu acende também nela
-      const doVetor = d.id >= 1e9 && d.forma === 'árvore';
-      const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(doVetor && p.uso === 'lida' ? { uso: 1 } : {}), ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
+      const noCaminho = (p: Peca) => (d.forma === 'grafo' ? {} : { ...(p.uso === 'passada' ? { usado: 1 } : {}), ...(chamada !== undefined && p.chave === `o${chamada}` ? { uso: 0.16 } : {}) });
       // que variáveis estão neste vértice
       const nomesEm = (p: Peca, cx: number, cy: number, rx: number, ry: number) =>
         g?.agora.filter((a) => a.em === p.chave && a.nome !== '_').forEach((a) => {

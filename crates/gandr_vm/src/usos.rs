@@ -290,6 +290,22 @@ impl Usos {
         }
     }
 
+    /// O endereço do vetor que esse `para cada` percorre e a posição do item
+    /// de agora: também o de `d[k]` e o de `g.vizinhos(x)`.
+    pub fn vetor_da_volta(&self, desde: u32) -> Option<(usize, usize)> {
+        let m = self.percorridos.borrow();
+        let vivos = m.values().filter(|p| p.quem.strong_count() > 0);
+        let p = vivos.filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        let it = p.quem.upgrade()?;
+        let it = it.borrow();
+        match &*it {
+            Iterador::Vetor(v, i) if *i > 0 => {
+                Some((endereco(&Valor::Vetor(v.clone()))?, *i - 1))
+            }
+            _ => None,
+        }
+    }
+
     /// Uma casa passa de `antes` para `novo`: é uma escolha, ou a volta atrás.
     fn escolher(&self, vetor: usize, casa: usize, antes: &Valor, novo: &Valor) {
         let (vez, fundo) = (self.vez.get(), self.fundo.get());
