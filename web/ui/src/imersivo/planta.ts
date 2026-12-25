@@ -27,6 +27,8 @@ export interface Peca<B extends Medida = Bloco> {
   peso?: number;
   /** As estruturas do programa que estão nela. */
   ids?: number[];
+  /** Já vem com a letra pequena: não encolhe para outra crescer. */
+  fixa?: boolean;
 }
 /** Onde fica a peça `i`, em que forma e em que tamanho. */
 export interface Lugar {
@@ -222,7 +224,7 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
   };
   const pesos = pecas.map((p) => 0.35 + (p.peso ?? 0.4));
   const soma = pesos.reduce((a, b) => a + b, 0);
-  const fraco = pecas.map((p) => (p.peso ?? 1) < POUCO_USO);
+  const fraco = pecas.map((p) => !p.fixa && (p.peso ?? 1) < POUCO_USO);
   const medidas = pecas.map((p) => p.formas.map((b, f): Medido => ({ f, w: b.w, h: b.h, k: b.k ?? 1, letra: b.letra ?? 1, perde: b.perde ?? 0 })));
   // primeiro só as formas que não perdem nada; depois as de casa baixa e as quebradas; por fim as de letra menor
   const ate = (perde: number) => (b: Medido) => b.k === 1 && b.perde <= perde;
@@ -230,7 +232,7 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
   const quantas = (m: Medido[][]) => m.reduce((n, xs) => n + xs.length, 0);
   // a que o programa mais usa é a principal: para ela crescer, as outras encolhem
   const mais = Math.max(...pesos);
-  const deLado = pesos.map((p) => p < mais * 0.8);
+  const deLado = pesos.map((p, i) => !pecas[i].fixa && p < mais * 0.8);
   // para só comparar divisões do trecho, uma conta mais curta basta
   const depressa = qual === 'dada';
   const escalas = [(_: number) => 1, ...[fraco, deLado].flatMap((quem, j) => (quem.some(Boolean) && quem.some((x) => !x) && (!j || quem.some((x, i) => x !== fraco[i])) ? (depressa ? [0.7] : [0.8, 0.66, ...(j ? [0.54] : [])]).map((k) => (i: number) => (quem[i] ? k : 1)) : []))];

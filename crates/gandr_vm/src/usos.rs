@@ -106,6 +106,8 @@ struct Percorrido {
     quem: std::rc::Weak<RefCell<Iterador>>,
     /// Quando começou.
     vez: u32,
+    /// A altura da pilha em que ele roda.
+    altura: usize,
     /// A letra da volta de agora.
     letra: Option<usize>,
 }
@@ -251,9 +253,12 @@ impl Usos {
 
     /// Em que item está o `para cada` que começou logo depois da vez `desde`, e
     /// quantos itens ele percorre.
-    pub fn lugar_da_volta(&self, desde: u32) -> Option<(usize, usize)> {
+    pub fn lugar_da_volta(&self, desde: u32, altura: usize) -> Option<(usize, usize)> {
         let m = self.percorridos.borrow();
-        let p = m.values().filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        // o de uma chamada feita no cabeçalho do laço já acabou, ou é de outra altura
+        let deste =
+            |p: &&Percorrido| p.vez > desde && p.altura == altura && p.quem.strong_count() > 0;
+        let p = m.values().filter(deste).min_by_key(|p| p.vez)?;
         let it = p.quem.upgrade()?;
         let it = it.borrow();
         let (i, n) = match &*it {
@@ -266,18 +271,28 @@ impl Usos {
 
     /// O que percorre o `para cada` que começou logo depois da vez `desde`, com
     /// a posição do item de agora: é como se vê uma lista escrita no próprio
-    /// laço, que nenhuma variável segura. Vêm no máximo `limite` itens.
-    pub fn lista_da_volta(&self, desde: u32, limite: usize) -> Option<(Vec<Valor>, usize)> {
+    /// laço, que nenhuma variável segura. Vêm no máximo `limite` itens e, no
+    /// fim, o endereço do vetor, para saber se ele já está à vista.
+    pub fn lista_da_volta(
+        &self,
+        desde: u32,
+        altura: usize,
+        limite: usize,
+    ) -> Option<(Vec<Valor>, usize, Option<usize>)> {
         let m = self.percorridos.borrow();
-        let p = m.values().filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        // o de uma chamada feita no cabeçalho do laço já acabou, ou é de outra altura
+        let deste =
+            |p: &&Percorrido| p.vez > desde && p.altura == altura && p.quem.strong_count() > 0;
+        let p = m.values().filter(deste).min_by_key(|p| p.vez)?;
         let it = p.quem.upgrade()?;
         let it = it.borrow();
         match &*it {
             Iterador::Vetor(v, i) if *i > 0 => {
-                Some((v.borrow().iter().take(limite).cloned().collect(), *i - 1))
+                let itens = v.borrow().iter().take(limite).cloned().collect();
+                Some((itens, *i - 1, Some(Rc::as_ptr(v) as *const u8 as usize)))
             }
             Iterador::Lista(xs, i) if *i > 0 => {
-                Some((xs.iter().take(limite).cloned().collect(), *i - 1))
+                Some((xs.iter().take(limite).cloned().collect(), *i - 1, None))
             }
             _ => None,
         }
@@ -478,7 +493,7 @@ impl Usos {
     }
 
     /// Um laço `para cada` começou a percorrer um texto (`None`: outra coisa).
-    pub(crate) fn percorrer(&self, it: &Valor, texto: Option<Txt>) {
+    pub(crate) fn percorrer(&self, it: &Valor, texto: Option<Txt>, altura: usize) {
         let Valor::Iter(it) = it else { return };
         let e = Rc::as_ptr(it) as *const u8 as usize;
         let vez = self.proxima();
@@ -494,6 +509,7 @@ impl Usos {
                 texto,
                 quem,
                 vez,
+                altura,
                 letra,
             },
         );

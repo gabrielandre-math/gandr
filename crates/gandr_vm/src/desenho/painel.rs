@@ -182,6 +182,18 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         }
     }
     if cena {
+        // o nó que só a conta de quem espera segura continua no desenho dos outros
+        for v in &r.em_conta.valores {
+            match m.caixa(v) {
+                Some((no, _)) if m.ctx.papeis_de(no).is_some() => m.soltos.push(Solto {
+                    no,
+                    nome: String::new(),
+                    espera: true,
+                    de_fora: false,
+                }),
+                _ => {}
+            }
+        }
         m.ligadas();
     } else {
         m.campos_dos_comuns();

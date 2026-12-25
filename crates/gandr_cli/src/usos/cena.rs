@@ -161,7 +161,7 @@ impl Acompanha {
         self.passadas_da_cena(r, numeracao, montao, u);
         self.voltas_da_cena(r, montao, u);
         self.letras_da_cena(vm, r, montao, u);
-        self.listas_da_cena(vm, numeracao, u);
+        self.listas_da_cena(vm, numeracao, montao, u);
         self.retas_da_cena(r, montao, u);
     }
 
@@ -586,10 +586,11 @@ impl Acompanha {
         }
     }
 
-    /// `para cada x em [3, 1, 2]`: a lista e onde o laço está nela.
-    fn listas_da_cena(&self, vm: &Vm, numeracao: &Numeracao, u: &mut UsosVistos) {
+    /// `para cada x em [3, 1, 2]` e `para cada x em f(y)`: a lista que nenhuma
+    /// variável segura e onde o laço está nela.
+    fn listas_da_cena(&self, vm: &Vm, numeracao: &Numeracao, montao: &Montao, u: &mut UsosVistos) {
         let l = &self.leituras;
-        if !l.voltas.iter().any(|v| v.escrita) {
+        if !l.voltas.iter().any(|v| v.escrita || v.de_chamada) {
             return;
         }
         for (k, q) in self.quadros.iter().enumerate() {
@@ -597,25 +598,55 @@ impl Acompanha {
             let Some((laco, desde)) = q.lacos.first() else {
                 continue;
             };
-            let escrita = |v: &&super::VoltaLida| v.escrita && v.laco == *laco;
-            let Some(v) = l.voltas.iter().find(escrita) else {
+            let sem_nome = |v: &&super::VoltaLida| (v.escrita || v.de_chamada) && v.laco == *laco;
+            let Some(v) = l.voltas.iter().find(sem_nome) else {
                 continue;
             };
-            let [(None, nome)] = v.nomes.as_slice() else {
-                continue;
+            let nome = match v.nomes.as_slice() {
+                [] => continue,
+                [(None, nome)] => nome.clone(),
+                ns => {
+                    let ns: Vec<&str> = ns.iter().map(|(_, n)| n.as_str()).collect();
+                    format!("({})", ns.join(", "))
+                }
             };
-            let Some((itens, onde)) = self.usos.lista_da_volta(*desde, DA_LISTA_ESCRITA.end() + 1)
+            let Some((itens, onde, lugar)) =
+                self.usos
+                    .lista_da_volta(*desde, k + 1, DA_LISTA_ESCRITA.end() + 1)
             else {
                 continue;
             };
-            if !DA_LISTA_ESCRITA.contains(&itens.len()) || !itens.iter().all(super::guardavel) {
+            // a que uma variável ou uma estrutura também segura já está na tela
+            let vista = lugar.and_then(|e| numeracao.numero(e));
+            if vista.is_some_and(|id| montao.contains_key(&id)) {
                 continue;
             }
-            let ver = |x: &Valor| vm.visto_sem_seguir(x, numeracao);
+            let ver = |x: &Valor| {
+                let x = match x {
+                    Valor::Tupla(par) if v.enumerada && par.len() == 2 => &par[1],
+                    _ => x,
+                };
+                // a tupla escrita por extenso, mesmo quando já tem número
+                match super::guardavel(x) {
+                    true => vm.visto_por_extenso(x),
+                    false => vm.visto_sem_seguir(x, numeracao),
+                }
+            };
+            let itens: Vec<(Visto, bool)> = itens
+                .iter()
+                .map(|x| (ver(x), super::guardavel(x)))
+                .collect();
+            let serve = |(x, simples): &(Visto, bool)| match x {
+                Visto::Ref(id) => matches!(montao.get(id), Some(Caixa::Objeto { .. })),
+                _ => *simples,
+            };
+            if !DA_LISTA_ESCRITA.contains(&itens.len()) || !itens.iter().all(serve) {
+                continue;
+            }
             u.cena.listas.push(ListaDaVolta {
                 laco: *laco,
                 nome: Txt::from(nome.as_str()),
-                itens: itens.iter().map(ver).collect(),
+                itens: itens.into_iter().map(|(x, _)| x).collect(),
                 onde,
                 espera: k + 1 < self.quadros.len(),
             });
@@ -1032,7 +1063,7 @@ impl Acompanha {
                 if self.leituras.lacos[*laco].funcao != f || v.fontes == Fontes::Nenhuma {
                     continue;
                 }
-                let Some((onde, total)) = self.usos.lugar_da_volta(*desde) else {
+                let Some((onde, total)) = self.usos.lugar_da_volta(*desde, o.k + 1) else {
                     continue;
                 };
                 let itens = |c: &Caminho| match o.do_codigo(c)? {
@@ -1227,7 +1258,7 @@ impl Acompanha {
                 let Some(v) = v.filter(|v| matches!(&v.fontes, Fontes::Uma(c) if dele(c))) else {
                     continue;
                 };
-                let Some((onde, n)) = self.usos.lugar_da_volta(*desde) else {
+                let Some((onde, n)) = self.usos.lugar_da_volta(*desde, k + 1) else {
                     continue;
                 };
                 let nome = v.nomes.last().map(|(_, n)| n.as_str());

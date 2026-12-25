@@ -279,6 +279,7 @@ export function anotarEsquecidos(passos: Passo[]) {
       }
     }
   }
+  const citados = new Set([...usam.values()].flatMap((s) => [...s]));
   const novo = (id: number, nome: string, antes: Passo | undefined, p: Passo): Desenho => {
     const [a, b] = [antes, p].map((x) => x?.montao[String(id)]?.itens ?? []);
     const escritas = b.flatMap((v, k) => (antes?.montao[String(id)] && a[k]?.texto !== v.texto ? [[k, k]] : []));
@@ -297,6 +298,11 @@ export function anotarEsquecidos(passos: Passo[]) {
     for (const d of [...p.desenhos]) {
       const o = d.cena ? p.montao[String(d.id)] : undefined;
       for (const [campo, v] of Object.entries(o?.campos ?? {})) {
+        if (d.forma !== 'grafo' && ehRef(v) && p.montao[String(v.ref)]?.entradas && citados.has(campo) && !p.desenhos.some((x) => x.id === v.ref)) {
+          // o dicionário que o objeto guarda ao lado da lista, e que o programa consulta
+          p.desenhos.push({ ...novo(v.ref, `${d.nomes[0] ? `${d.nomes[0]}.` : ''}${campo}`, undefined, p), forma: 'dicionário', espera: d.espera });
+          continue;
+        }
         if (!ehRef(v) || mostra.get(`${d.id}.${campo}`) !== false || p.desenhos.some((x) => x.id === v.ref)) continue;
         // só quando se sabe qual é o que o desenho mostra
         if ([...mostra].some(([k, sim]) => sim && k.startsWith(`${d.id}.`))) p.desenhos.push({ ...novo(v.ref, `${d.nomes[0] ? `${d.nomes[0]}.` : ''}${campo}`, passos[i - 1], p), espera: d.espera });
@@ -613,7 +619,7 @@ export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30, larga = L
  */
 function alvosDasJanelas(passos: Passo[]): Tamanhos['alvos'] {
   const r: Tamanhos['alvos'] = new Map();
-  const MUITAS = 7;
+  const MUITAS = 1;
   const grandes = new Set<number>();
   const valores = new Map<string, Set<number>>();
   const tamanhoDe = (p: Passo, d: Desenho) => (d.forma === 'matriz' ? Math.max(d.grade!.length, ...d.grade!.slice(0, 3).map((l) => p.montao[String(l)]?.itens?.length ?? 0)) : ((p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas)?.length ?? 0));

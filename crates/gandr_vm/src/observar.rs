@@ -225,6 +225,9 @@ pub struct Retrato {
     pub estaticos: Estaticos,
     /// As variáveis do bloco que a linha de antes fechou (idem).
     pub saindo: Saindo,
+    /// Os objetos que só a conta de uma linha que espera segura (idem): em
+    /// `juntar(ordenar(a), ordenar(b))`, o resultado de `ordenar(a)`.
+    pub em_conta: EmConta,
     /// Em que ordem os objetos de classe foram criados, por identificador: o
     /// identificador só diz a ordem em que cada um foi visto.
     pub idades: Vec<(u64, u64)>,
@@ -237,6 +240,14 @@ pub struct Saindo {
     pub variaveis: Vec<(Txt, Visto)>,
     pub montao: Vec<(u64, Rc<Caixa>)>,
     pub funcoes: HashMap<u64, FuncaoVista>,
+}
+
+/// Os objetos já calculados que esperam o resto da linha, com as caixas do
+/// montão a que só eles levam.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EmConta {
+    pub valores: Vec<Visto>,
+    pub montao: Vec<(u64, Rc<Caixa>)>,
 }
 
 /// `Conta.abertas`, `Config.unica`: o nome com o da classe, o valor e as
@@ -261,6 +272,15 @@ impl Retrato {
         }
         if algum {
             self.montao.extend(e.montao);
+            self.montao.sort_by_key(|(id, _)| *id);
+        }
+    }
+
+    /// Junta ao montão o que a conta de uma linha que espera segura.
+    pub fn com_em_conta(&mut self) {
+        let novas = std::mem::take(&mut self.em_conta.montao);
+        if !novas.is_empty() {
+            self.montao.extend(novas);
             self.montao.sort_by_key(|(id, _)| *id);
         }
     }
@@ -713,10 +733,42 @@ impl Vm {
             visto.valor = numeracao.numero(endereco(&q.closure));
         }
         r.destaques = self.destaques_vistos(numeracao);
+        if self.vistas {
+            r.em_conta = self.em_conta(&r.montao, numeracao, &mut r.visualizar);
+        }
         if classes.iter().any(|c| !c.estaticos.borrow().is_empty()) {
             r.estaticos = self.estaticos(&classes, &r.montao, numeracao, &mut r.visualizar);
         }
         r
+    }
+
+    /// O que a linha de cada chamada que espera já calculou e ainda não usou:
+    /// está na pilha, depois das variáveis dela.
+    fn em_conta(
+        &self,
+        montao: &[(u64, Rc<Caixa>)],
+        numeracao: &mut Numeracao,
+        visualizar: &mut Vec<(Txt, Rc<Visualizar>)>,
+    ) -> EmConta {
+        /// Uma recursão funda guarda muitos; bastam os de perto.
+        const DE_PERTO: usize = 24;
+        let mut pendentes = Vec::new();
+        let mut valores = Vec::new();
+        for q in self.quadros.windows(2).rev().take(DE_PERTO) {
+            let de = q[0].base + q[0].closure.proto.nlocais as usize;
+            let conta = self.pilha.get(de..q[1].base).unwrap_or_default();
+            for v in conta {
+                if matches!(v, Valor::Objeto(_)) {
+                    valores.push(self.ver(v, numeracao, &mut pendentes));
+                }
+            }
+        }
+        let mut novas = self.caixas(pendentes, numeracao, visualizar);
+        novas.retain(|(id, _)| montao.binary_search_by_key(id, |(x, _)| *x).is_err());
+        EmConta {
+            valores,
+            montao: novas,
+        }
     }
 
     /// O que uma função guarda também tem caixa no montão.
@@ -1033,6 +1085,18 @@ impl Vm {
                         })
                         .collect(),
                 ),
+                // parado, o gerador é a função que espera para continuar
+                Valor::Objeto(o) if self.vistas && self.gerador_de(o).is_some() => {
+                    let (nome, campos) = self.guarda_do_gerador(o).unwrap_or_default();
+                    let ver = |(n, v): (Txt, Valor)| (n, self.ver(&v, numeracao, &mut pendentes));
+                    Caixa::Objeto {
+                        classe: match nome.is_empty() {
+                            true => o.classe.nome.clone(),
+                            false => Txt::from(format!("{nome}()")),
+                        },
+                        campos: campos.into_iter().map(ver).collect(),
+                    }
+                }
                 Valor::Objeto(o) => {
                     crate::desenho::anotar_forma(&o.classe, visualizar);
                     let campos = o.campos.borrow();
@@ -1105,10 +1169,15 @@ impl Vm {
         let v = desembrulhar(v);
         match numero_de(&v, numeracao) {
             Some(id) => Visto::Ref(id),
-            None => Visto::Simples {
-                texto: v.exibir_literal(&self.nomes_nativas),
-                tipo: v.nome_tipo(),
-            },
+            None => self.visto_por_extenso(&v),
+        }
+    }
+
+    /// O valor escrito inteiro, como o programa o escreveria.
+    pub fn visto_por_extenso(&self, v: &Valor) -> Visto {
+        Visto::Simples {
+            texto: v.exibir_literal(&self.nomes_nativas),
+            tipo: v.nome_tipo(),
         }
     }
 

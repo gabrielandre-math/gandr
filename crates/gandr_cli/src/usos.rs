@@ -136,6 +136,10 @@ struct VoltaLida {
     chave: Option<Expr>,
     /// A lista ou o texto está escrito no próprio laço.
     escrita: bool,
+    /// O laço percorre o que uma chamada devolveu: a lista pode não ter nome.
+    de_chamada: bool,
+    /// `.enumerar()`: cada item vem com o número dele na frente.
+    enumerada: bool,
     /// De que estruturas à vista os itens saem, na ordem.
     fontes: Fontes,
 }
@@ -333,6 +337,8 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
         base: None,
         chave: None,
         escrita: feita_ali(e),
+        de_chamada: false,
+        enumerada: false,
         fontes: fontes_da_volta(iteravel),
     };
     loop {
@@ -343,6 +349,7 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
                 };
                 match (nome.as_str(), args.as_slice()) {
                     ("enumerar", []) => {
+                        v.enumerada = true;
                         if let Alvo::Tupla(xs, _) = alvo {
                             if let [_, item] = xs.as_slice() {
                                 alvo = item;
@@ -370,6 +377,8 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
         }
         break;
     }
+    v.de_chamada =
+        v.fontes == Fontes::Nenhuma && matches!(&sem_desembrulhar(e).tipo, ExprK::Chamada { .. });
     v.nomes = nomes_da_volta(alvo);
     v
 }

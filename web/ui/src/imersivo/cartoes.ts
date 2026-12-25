@@ -44,7 +44,8 @@ export const camposSimples = (p: Passo, id: number) => Object.entries(p.montao[S
 /** Os objetos que nenhum desenho mostra. A opção de uma enumeração é um valor, escrito onde ele é usado. */
 export const soltosDe = (p: Passo): number[] => {
   const c = new Set(p.cobertas || []);
-  return Object.keys(p.montao).map(Number).filter((id) => p.montao[String(id)].campos && !c.has(id) && !ehOpcao(p, id));
+  // o gerador que está rodando não guarda nada: as variáveis dele estão na tela
+  return Object.keys(p.montao).map(Number).filter((id) => p.montao[String(id)].campos && !c.has(id) && !ehOpcao(p, id) && p.montao[String(id)].classe !== 'Gerador');
 };
 export const ligacoes = (p: Passo, id: number, quem: { has(id: number): boolean }) => Object.entries(p.montao[String(id)]?.campos || {}).filter((x): x is [string, { ref: number }] => ehRef(x[1]) && quem.has(x[1].ref));
 

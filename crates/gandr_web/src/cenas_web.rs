@@ -123,6 +123,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             };
             r.com_estaticos(&das_classes);
             let saindo = r.com_saindo();
+            r.com_em_conta();
             // depois do retrato: é ele que numera os objetos
             da_biblioteca.iter_mut().for_each(|c| com_os_numeros(v, c));
             // a pilha vai pela diferença: `mesmos` quadros são os do passo de antes

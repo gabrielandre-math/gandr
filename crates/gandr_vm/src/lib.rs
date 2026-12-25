@@ -2737,7 +2737,7 @@ impl Vm {
                     };
                     let it = Valor::Iter(Rc::new(RefCell::new(it)));
                     if let Some(u) = &self.usos {
-                        u.percorrer(&it, texto);
+                        u.percorrer(&it, texto, self.quadros.len());
                     }
                     self.pilha[base + slot as usize] = it;
                 }

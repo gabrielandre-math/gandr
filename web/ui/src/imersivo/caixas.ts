@@ -233,7 +233,7 @@ export function blocoDeRecolhidas(rs: Recolhida[], maximo: number, tam: number):
   const linhas: { rs: { r: Recolhida; x: number }[]; h: number }[] = [];
   let x = 0;
   let larga = 0;
-  const larguraDaTira = (t: NonNullable<Recolhida['tira']>) => t.n * (t.w + t.par + VAO_DA_TIRA) - VAO_DA_TIRA + (t.n < t.total ? 44 : 0);
+  const larguraDaTira = (t: NonNullable<Recolhida['tira']>) => t.n * (t.w + t.par + VAO_DA_TIRA) - VAO_DA_TIRA + (t.n < t.total ? 82 : 0);
   // o lugar de cada uma é sempre o mesmo, com muitos ou poucos itens
   for (const r of rs.slice(0, RECOLHIDAS)) {
     const w = larguraDe(r.nome.length + (r.tira ? 2 : 1), tam) + (r.tira ? larguraDaTira(r.tira) : larguraDe(r.texto.length, tam));
@@ -266,14 +266,16 @@ export function blocoDeRecolhidas(rs: Recolhida[], maximo: number, tam: number):
             continue;
           }
           const t = r.tira;
-          if (t.de > 0) m.set(`recolhida:${r.id}:antes`, novo({ forma: 'texto', x: x1 - 6, y, anc: 'd', texto: '…', tam: 24, apagado: 0.4 }));
+          // quantas ficaram de fora de cada lado
+          if (t.de > 0) m.set(`recolhida:${r.id}:antes`, novo({ forma: 'texto', x: x1 + 24, y, anc: 'd', texto: `+${t.de}`, tam: 21, apagado: 0.4 }));
+          if (t.n < t.total) x1 += 30;
           for (const c of t.casas) {
             if (c.par !== undefined) m.set(`chave:${c.chave}`, novo({ x: x1 + t.par / 2, y, w: t.par - 3, h: TIRA, esp: 12, texto: c.par, tam: 22, apagado: 0.3 }));
             m.set(c.chave, novo({ x: x1 + t.par + t.w / 2, y, w: t.w, h: TIRA, esp: 16, texto: c.texto, tam: 24, usado: c.usado, apagado: c.apagado, entra: [30, 0], sai: [-30, 0] }));
             x1 += t.w + t.par + VAO_DA_TIRA;
           }
           if (!t.casas.length) m.set(t.vazia, novo({ x: x1 + t.w / 2, y, w: t.w, h: TIRA, oco: 1, apagado: 0.4 }));
-          if (t.de + t.casas.length < t.total) m.set(`recolhida:${r.id}:depois`, novo({ forma: 'texto', x: x1 + 4, y, anc: 'e', texto: '…', tam: 24, apagado: 0.4 }));
+          if (t.de + t.casas.length < t.total) m.set(`recolhida:${r.id}:depois`, novo({ forma: 'texto', x: x1 + 4, y, anc: 'e', texto: `+${t.total - t.de - t.casas.length}`, tam: 21, apagado: 0.4 }));
         }
       }
       if (rs.length > RECOLHIDAS) nota(m, 'maisRecolhidas', `mais ${rs.length - RECOLHIDAS} estruturas`, cx, cy + H / 2 - 20);
