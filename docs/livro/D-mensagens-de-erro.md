@@ -140,7 +140,7 @@ erro[E1026]: número com vírgula no lugar do ponto
 2 erros encontrados; o programa não foi executado.
 ```
 
-**Usar uma variável antes de declará-la.** Toda variável nasce com `var` (ou
+**Usar uma variável antes de declará-la.** Toda variável é criada com `var` (ou
 `const`):
 
 ```gandr erro

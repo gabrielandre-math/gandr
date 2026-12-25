@@ -79,7 +79,7 @@ async function lerSessao(): Promise<boolean> {
     csrf = j.csrf || '';
     return true;
   } catch (e) {
-    aviso(`Não consegui falar com o servidor das turmas: ${(e as Error).message}`, 9000);
+    aviso(`Não foi possível conectar ao servidor das turmas: ${(e as Error).message}`, 9000);
     return false;
   }
 }
@@ -133,7 +133,7 @@ export async function abrirAtividade(): Promise<boolean> {
   try {
     info = await pedir('info');
   } catch (e) {
-    aviso(`Não consegui abrir a atividade: ${(e as Error).message}`, 9000);
+    aviso(`Não foi possível abrir a atividade: ${(e as Error).message}`, 9000);
     return false;
   }
   guardarInfo(info);
@@ -147,7 +147,7 @@ export async function abrirAtividade(): Promise<boolean> {
     abrir(j, urlAtividade('exercicio'));
     return true;
   } catch (e) {
-    aviso(`Não consegui abrir o exercício: ${(e as Error).message}`, 7000);
+    aviso(`Não foi possível abrir o exercício: ${(e as Error).message}`, 7000);
     return false;
   }
 }
@@ -277,7 +277,7 @@ async function comecarProva(): Promise<boolean> {
   try {
     j = await pedir('prova');
   } catch (e) {
-    aviso(`Não consegui abrir a prova: ${(e as Error).message}`, 9000);
+    aviso(`Não foi possível abrir a prova: ${(e as Error).message}`, 9000);
     return false;
   } finally {
     lendo = false;
@@ -366,7 +366,7 @@ export async function abrirQuestao(id: string) {
     const chave = chaveAtual();
     if (chave) guardarChave(id, chave);
   } catch (e) {
-    aviso(`Não consegui abrir a questão: ${(e as Error).message}`, 7000);
+    aviso(`Não foi possível abrir a questão: ${(e as Error).message}`, 7000);
   }
 }
 
@@ -408,6 +408,6 @@ export async function terminarProva(automatico = false) {
     // o fim do horário fecha a prova no servidor de qualquer jeito
   }
   mudarProva({ situacao: 'terminou', entregando: false });
-  if (falhas.length) aviso(`Não consegui entregar: ${falhas.join(', ')}. Avise o professor.`, 12000);
+  if (falhas.length) aviso(`Não foi possível entregar: ${falhas.join(', ')}. Avise o professor.`, 12000);
   else aviso(automatico ? 'O tempo acabou e suas respostas foram entregues.' : 'Prova entregue.', 8000);
 }

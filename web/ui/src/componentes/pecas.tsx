@@ -714,7 +714,7 @@ export function ErroDeCarga({ mensagem, tentar }: { mensagem: string; tentar?: (
     <motion.div className="pc-erro-carga" role="alert" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
       <AlertTriangle size={16} aria-hidden />
       <span>
-        <strong>Não deu para carregar.</strong> {mensagem}
+        <strong>Não foi possível carregar.</strong> {mensagem}
       </span>
       {tentar && (
         <button type="button" className="bt bt-secundario bt-p" onClick={tentar}>

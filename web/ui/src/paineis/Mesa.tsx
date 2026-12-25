@@ -250,9 +250,9 @@ export function Mesa() {
     return (
       <div className="painel-mesa" id="mesaVazia">
         <Vazio icone={<Table2 size={22} />} titulo="Faça o teste de mesa do programa">
-          <p>Cada linha da tabela mostra o que uma linha de código mudou. No modo conferir, você preenche antes e o editor aponta o primeiro valor diferente.</p>
+          <p>Cada linha da tabela mostra o que uma linha do código mudou. No modo Conferir, você preenche a tabela e o editor mostra o primeiro valor errado.</p>
           <Botao variante="primario" id="btMesaVazia" icone={<Table2 size={15} />} onClick={c.passoAPasso} disabled={rodando}>
-            Gravar e montar a tabela
+            Montar a tabela
           </Botao>
         </Vazio>
       </div>
@@ -390,7 +390,7 @@ export function Mesa() {
       {conferindo && erro && linhaDoErro && (
         <div className="mesa-veredito errado" id="mesaVeredito" role="status">
           <span>
-            {erro.vazio ? `Falta ${nomeDoErro} depois da linha ${linhaDoErro.linha}.` : `Linha ${linhaDoErro.linha} do código: ${nomeDoErro} não fica com esse valor.`} A linha está marcada no editor.
+            {erro.vazio ? `Falta ${nomeDoErro} depois da linha ${linhaDoErro.linha}.` : `O valor de ${nomeDoErro} depois da linha ${linhaDoErro.linha} não é esse.`} A linha está marcada no editor.
           </span>
           {!erro.vazio && (
             <button type="button" className="mesa-revelar" onClick={() => setRevelar(!revelar)}>
@@ -470,7 +470,7 @@ export function Mesa() {
           </div>
         )}
         {!conferindo && linhas.length >= c.MAXIMO_LINHAS_MESA && (
-          <p className="mesa-nota">A tabela mostra as primeiras {fmt(c.MAXIMO_LINHAS_MESA)} linhas. O CSV traz o resto.</p>
+          <p className="mesa-nota">A tabela mostra as primeiras {fmt(c.MAXIMO_LINHAS_MESA)} linhas. As outras estão no CSV.</p>
         )}
         {!linhas.length && mesa && !mesa.carregando && mesa.proximo === null && <p className="mesa-nota">Nenhuma variável mudou e nada foi escrito.</p>}
       </div>

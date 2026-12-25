@@ -171,8 +171,8 @@ dá para sacar até 70
 
 ## Erros comuns
 
-Um erro que ninguém trata para o programa e mostra onde nasceu e por onde
-passou:
+Um erro que ninguém trata para o programa e mostra onde aconteceu e quais
+funções foram chamadas até ali:
 
 ```gandr erro
 funcao validarIdade(idade: inteiro) {

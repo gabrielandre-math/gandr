@@ -187,7 +187,7 @@ const proibidos = /[\u2014\u2013\u00b7]/;
   confere(d.querySelectorAll('#bigoLadoALado .bigo-menor').length >= 9, 'comparar: a menor de cada n em destaque');
   const conc = d.getElementById('bigoConclusoes')?.textContent || '';
   confere(/^A que cresce mais rápido é ordenarPorInsercao, como O\(n²\)\. A que cresce mais devagar é buscaBinaria, como O\(log n\)\./.test(conc), 'comparar: o resumo começa por quem cresce mais rápido', conc);
-  confere(/Com n até uns \d+, ordenarPorInsercao faz menos operações que ordenarPorIntercalacao\. Acima disso, ordenarPorIntercalacao ganha: com n = 3\.000, faz \d+ vezes menos\./.test(conc), 'comparar: a partir de que n vale trocar', conc);
+  confere(/Com n até uns \d+, ordenarPorInsercao faz menos operações que ordenarPorIntercalacao\. A partir daí, ordenarPorIntercalacao faz menos operações: \d+ vezes menos com n = 3\.000\./.test(conc), 'comparar: a partir de que n vale trocar', conc);
   confere(/Com n = 1 milhão, ordenarPorInsercao faria cerca de 2 trilhões de operações, e buscaBinaria, cerca de \d+\./.test(conc), 'comparar: a distância com n = 1 milhão, em números redondos', conc);
   confere(d.querySelectorAll('#bigoConclusoes li').length <= 4, 'comparar: no máximo quatro frases no resumo', d.querySelectorAll('#bigoConclusoes li').length);
   confere(!d.querySelector('#bigoConclusoes svg, #bigoConclusoes code'), 'comparar: o resumo sem traço nem código em cada nome');

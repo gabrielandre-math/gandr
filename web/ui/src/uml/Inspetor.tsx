@@ -122,7 +122,7 @@ function InspetorDiagrama({ d, mudar }: { d: Diagrama; mudar: Mudar }) {
         <dt><kbd>Ctrl</kbd> <kbd>D</kbd></dt><dd>Duplicar</dd>
         <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Desfazer</dd>
         <dt><kbd>Alt</kbd></dt><dd>Mover sem a grade</dd>
-        <dt><kbd>Espaço</kbd></dt><dd>Arrastar a lousa</dd>
+        <dt><kbd>Espaço</kbd></dt><dd>Mover a área de desenho</dd>
         <dt><kbd>1</kbd> <kbd>0</kbd></dt><dd>Caber, tamanho original</dd>
       </dl>
     </div>
@@ -263,7 +263,7 @@ function InspetorNo({ d, n, mudar, refNome }: { d: Diagrama; n: No; mudar: Mudar
             ))}
             {n.forma === 'fragmento' && (
               <p className="nota">
-                Cada guarda abre um operando; as linhas tracejadas entre eles podem ser arrastadas na lousa.
+                Cada guarda abre um operando; as linhas tracejadas entre eles podem ser arrastadas no desenho.
               </p>
             )}
           </div>

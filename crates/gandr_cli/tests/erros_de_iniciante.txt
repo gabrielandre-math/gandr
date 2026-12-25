@@ -628,7 +628,7 @@ erro[E2003]: tipo incompatível na atribuição
   |        |
   |        a variável é inteiro
   |
-  = explicação: real não vira inteiro sozinho, porque perderia a parte fracionária
+  = explicação: real não é convertido para inteiro automaticamente, porque perderia a parte fracionária
   = sugestão: para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))
   = saiba mais: gandr explicar E2003
 
@@ -1096,7 +1096,7 @@ erro[E2101]: `break` não foi definido
 3 |   caso 1: escreva("um"); break;
   |                          ^^^^^ nome desconhecido
   |
-  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina automaticamente
   = saiba mais: gandr explicar E2101
 
 erro[E2101]: `break` não foi definido
@@ -1105,7 +1105,7 @@ erro[E2101]: `break` não foi definido
 4 |   caso 2: escreva("dois"); break;
   |                            ^^^^^ nome desconhecido
   |
-  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina automaticamente
   = saiba mais: gandr explicar E2101
 
 #### a78 repeat until (Pascal)
@@ -1485,7 +1485,7 @@ erro[E2101]: `interrompa` não foi definido
 1 | para i de 1 ate 5 { se i == 3 { interrompa; } }
   |                                 ^^^^^^^^^^ nome desconhecido
   |
-  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina automaticamente
   = saiba mais: gandr explicar E2101
 
 #### b03 pare (Portugol)
@@ -1497,7 +1497,7 @@ erro[E2101]: `pare` não foi definido
 1 | para i de 1 ate 5 { se i == 3 { pare; } }
   |                                 ^^^^ nome desconhecido
   |
-  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina automaticamente
   = saiba mais: gandr explicar E2101
 
 #### b04 break (C)
@@ -1509,7 +1509,7 @@ erro[E2101]: `break` não foi definido
 1 | para i de 1 ate 5 { se i == 3 { break; } }
   |                                 ^^^^^ nome desconhecido
   |
-  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina automaticamente
   = saiba mais: gandr explicar E2101
 
 #### b05 nao com exclamacao (C)

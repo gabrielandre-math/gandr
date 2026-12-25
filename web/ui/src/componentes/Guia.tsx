@@ -29,25 +29,25 @@ export const PASSOS: Passo[] = [
   {
     alvo: '.codigo .cm-editor',
     titulo: 'Mude e rode de novo',
-    texto: 'Troque um texto entre aspas no código e rode outra vez. A saída aparece no painel ao lado.',
+    texto: 'Troque um texto entre aspas no código e rode de novo. A saída aparece no painel ao lado.',
     feito: rodouDeNovo,
   },
   {
     alvo: '#btPasso',
-    titulo: 'Veja a memória mudando',
-    texto: 'Passo a passo grava cada linha. Depois avance com as setas e veja as variáveis mudarem na Memória.',
+    titulo: 'Acompanhe a memória',
+    texto: 'Clique em Passo a passo e avance com as setas do teclado. As variáveis aparecem na aba Memória.',
     feito: (s, inicio) => !!s.rastro && s.passo >= 2 && (s.rastro !== inicio.rastro || s.passo !== inicio.passo),
   },
   {
     alvo: '#abaDiagramas',
-    titulo: 'O desenho do programa',
-    texto: 'A aba Diagramas desenha as classes, as chamadas e as estruturas do seu código. Abra a aba.',
+    titulo: 'Veja os diagramas',
+    texto: 'Abra a aba Diagramas para ver o diagrama de classes, o fluxograma e as chamadas do seu código.',
     feito: (s) => s.painel === 'Diagramas',
   },
   {
     alvo: '.gatilho-paleta',
-    titulo: 'Tudo num atalho',
-    texto: `${teclaCtrl}+K procura qualquer comando: arquivos, exemplos, exercícios e este guia.`,
+    titulo: 'Procure comandos',
+    texto: `Aperte ${teclaCtrl}+K para procurar comandos, arquivos, exemplos e exercícios. Você também abre este guia por lá.`,
     feito: (s) => s.paleta,
   },
 ];
@@ -63,13 +63,13 @@ export const PASSOS_TELEFONE: Passo[] = [
   {
     alvo: '#irCodigo',
     titulo: 'Mude e rode de novo',
-    texto: 'Volte para o Código, troque um texto entre aspas e toque em Executar outra vez.',
+    texto: 'Volte para a aba Código, troque um texto entre aspas e toque em Executar de novo.',
     feito: rodouDeNovo,
   },
   {
     alvo: '#btPasso',
-    titulo: 'Veja a memória mudando',
-    texto: 'Este botão grava cada linha do programa. Depois avance com as setas e veja as variáveis mudarem.',
+    titulo: 'Acompanhe a memória',
+    texto: 'Toque neste botão e avance com as setas para ver as variáveis mudarem.',
     feito: (s, inicio) => !!s.rastro && s.passo >= 2 && (s.rastro !== inicio.rastro || s.passo !== inicio.passo),
   },
 ];
@@ -195,7 +195,7 @@ export function Guia() {
           {convite ? (
             <>
               <p className="guia-titulo">Primeira vez no Gandr?</p>
-              <p className="guia-texto" aria-live="polite">São {telefone ? 'três' : 'cinco'} passos curtos, fazendo de verdade aqui no editor. Dá para sair a qualquer hora.</p>
+              <p className="guia-texto" aria-live="polite">O guia tem {telefone ? 'três' : 'cinco'} passos curtos, feitos aqui no editor. Você pode sair quando quiser.</p>
               <div className="guia-acoes">
                 <Botao variante="fantasma" tamanho="p" id="guiaAgoraNao" onClick={() => c.fecharGuia(false)}>Agora não</Botao>
                 <Botao variante="primario" tamanho="p" id="guiaComecar" autoFocus onClick={c.abrirGuia}>Começar</Botao>

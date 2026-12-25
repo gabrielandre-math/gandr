@@ -206,7 +206,7 @@
     let dados;
     if (metodo === 'l') dados = lzDescomprimir(bytes);
     else if (metodo === 'd') {
-      if (!temDeflate()) throw new Error('este navegador não sabe abrir links comprimidos com deflate; use um navegador atualizado');
+      if (!temDeflate()) throw new Error('este navegador é antigo demais para abrir o link. Use um navegador atualizado');
       try {
         dados = await inflar(bytes);
       } catch (e) {
@@ -247,7 +247,7 @@
     } catch (e) {
       throw new Error(e instanceof SyntaxError ? 'o link está corrompido' : e.message);
     }
-    if (!d || d.v !== 1 || !d.a || typeof d.a !== 'object') throw new Error('o link é de uma versão do editor que não conheço');
+    if (!d || d.v !== 1 || !d.a || typeof d.a !== 'object') throw new Error('o link foi feito em outra versão do editor e não pode ser aberto nesta');
     const arquivos = Object.entries(d.a)
       .filter(([nome, texto]) => typeof nome === 'string' && typeof texto === 'string')
       .map(([nome, texto]) => ({ nome, texto }));

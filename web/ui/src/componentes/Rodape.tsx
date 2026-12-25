@@ -58,7 +58,7 @@ export function Rodape() {
         {cursor.selecionados ? ` (${cursor.selecionados} selecionados)` : ''}
       </span>
       {cursor.selecionados > 0 && <BotaoIa id="btIaTrecho" aoClicar={() => void c.explicarTrechoComIa()}>Explicar trecho</BotaoIa>}
-      {semInternet && <span id="semInternet" className="versao" title="O editor funciona sem internet. Só a ajuda da IA e a turma precisam dela.">sem internet</span>}
+      {semInternet && <span id="semInternet" className="versao" title="Você está sem internet. O editor continua funcionando, menos a ajuda da IA e as turmas.">sem internet</span>}
       <button type="button" className="relatar" id="btRelatar" onClick={() => definir({ dialogo: { tipo: 'problema' } })}>Relatar um problema</button>
       {versao && <span className="versao">gandr {versao}</span>}
     </footer>

@@ -53,7 +53,7 @@ const hoje = 1_800_000_000_000;
   const a = abrir();
   await a.procurarVersaoNova(hoje);
   const [t] = a.avisos();
-  confere(t?.title === 'Saiu o Gandr 1.0.1', 'o aviso diz o número da versão', t?.title);
+  confere(t?.title === 'Nova versão do Gandr: 1.0.1', 'o aviso diz o número da versão', t?.title);
   confere(t?.duration === Infinity, 'o aviso espera o aluno fechar');
   confere(a.chamadas.length === 1, 'só pergunta a versão', a.chamadas);
   t?.action?.onClick();

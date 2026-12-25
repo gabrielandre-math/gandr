@@ -39,7 +39,7 @@ export function desenhar(t: Trecho): Promise<string> {
       if (t.diagrama === 'classes') r = await w.chamar('diagramaClasses', t.codigo);
       else if (t.diagrama === 'fluxo') r = await w.chamar('fluxograma', t.codigo, t.funcao ?? '');
       else r = await w.chamar('arvoreChamadas', { principal: PRINCIPAL, arquivos: arquivosDo(t) }, t.entrada ?? '', 0, SEMENTE);
-      if (!r.svg) throw new Error(r.erro || 'não deu para desenhar');
+      if (!r.svg) throw new Error(r.erro || 'não foi possível desenhar');
       return limparSvg(r.svg);
     })();
     p.catch(() => memoDesenho.delete(chave));

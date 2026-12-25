@@ -148,7 +148,7 @@ catalogo! {
     "O valor passado para a função não é do tipo que o parâmetro espera.\n\nErrado:\n    função dobro(x: inteiro): inteiro { retorna x * 2 }\n    escreva(dobro(\"3\"))\n\nCerto:\n    escreva(dobro(3))\n    escreva(dobro(inteiro(\"3\")))";
 
     "E2003", "tipo incompatível na atribuição",
-    "A variável foi declarada com um tipo e recebeu um valor de outro tipo. Um `real` pode ter parte fracionária, e guardá-lo num `inteiro` perderia essa parte, por isso o Gandr não deixa (na Delégua isso passa em silêncio).\n\nErrado:\n    var total: inteiro = 7.5\n\nCerto:\n    var total: inteiro = truncar(7.5)\n    var total: real = 7.5";
+    "A variável foi declarada com um tipo e recebeu um valor de outro tipo. Um `real` pode ter parte fracionária, e guardá-lo num `inteiro` perderia essa parte, por isso o Gandr não deixa (na Delégua isso passa sem aviso).\n\nErrado:\n    var total: inteiro = 7.5\n\nCerto:\n    var total: inteiro = truncar(7.5)\n    var total: real = 7.5";
 
     "E2004", "retorno de tipo incompatível",
     "A função declara que devolve um tipo, mas o `retorna` entrega outro.\n\nErrado:\n    função média(a: inteiro, b: inteiro): inteiro { retorna (a + b) / 2.0 }   // com 2.0 a conta dá real\n\nCerto:\n    função média(a: inteiro, b: inteiro): inteiro { retorna (a + b) / 2 }     // divisão inteira\n    função média(a: inteiro, b: inteiro): real { retorna (a + b) / 2.0 }";
@@ -361,7 +361,7 @@ catalogo! {
     "Uma função com `produzir` é um gerador: cada `produzir` entrega um item e pausa a função até o próximo pedido. Por isso o tipo de retorno é `Iteravel<T>` (ou `Iterador<T>`), e o `retorna` só encerra, sem valor.\n\nErrado:\n    função pares(n: inteiro): inteiro {\n        para i de 0 até n { produzir i * 2; }\n        retorna 0;\n    }\n\nCerto:\n    função pares(n: inteiro): Iterável<inteiro> {\n        para i de 0 até n { produzir i * 2; }\n    }\n    para cada p em pares(5) { escreva(p); }\n\nUm gerador também não roda em `paralelo` nem dentro de uma função de uma linha.";
 
     "E3001", "estouro de inteiro",
-    "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado em silêncio, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
+    "O resultado não cabe num `inteiro` de 64 bits (o maior é 9223372036854775807). Em vez de dar um número errado, o Gandr para e avisa. Fatoriais passam do limite a partir de 21!.\n\nPara números maiores, use `inteiroGrande`, que não tem limite (literal com sufixo g, como `1g`, ou a conversão `inteiroGrande(n)`), ou `real` (aproximado).";
 
     "E3002", "divisão por zero",
     "Não existe divisão por zero. Verifique o divisor antes de dividir:\n\n    se n != 0 { escreva(soma / n) }";
@@ -427,7 +427,7 @@ catalogo! {
     "O programa rodou por mais tempo do que o limite configurado (no corretor, `limite_tempo_ms` do exercicio.toml). Pode ser um laço que nunca termina, um algoritmo lento demais para o tamanho da entrada ou uma espera longa com `tempo.dormir`.\n\nConfira a condição de parada dos laços, troque o algoritmo por um mais eficiente (por exemplo, busca binária no lugar de busca linear) e tire as esperas que o exercício não pede.";
 
     "E3026", "estouro de tipo com tamanho",
-    "Um valor calculado ao rodar não coube no tipo com tamanho do lugar onde ia ser guardado: um `byte` que passou de 255, um `int` que passou de 2147483647, um `float` que passou de 3.4e38. O Gandr confere a faixa antes de guardar e para, como o C# faz dentro de um bloco `checked`. Sem `checked`, o C# daria a volta na faixa e guardaria outro número em silêncio (255 + 1 vira 0 num `byte`); a mensagem mostra esse número.\n\nO Gandr confere variáveis, parâmetros, campos, retornos, elementos guardados por índice e os métodos `adicionar`, `empilhar` e `inserir` de vetores. Um valor que já vem de um lugar com o mesmo tipo, ou com um tipo menor (um `byte` guardado num `int`), não é conferido de novo.\n\nErrado:\n    var b: byte = 250;\n    para (var k = 0; k < 10; k++) { b++; }\n\nCerto:\n    var b: int = 250;\n    para (var k = 0; k < 10; k++) { b++; }";
+    "Um valor calculado ao rodar não coube no tipo com tamanho do lugar onde ia ser guardado: um `byte` que passou de 255, um `int` que passou de 2147483647, um `float` que passou de 3.4e38. O Gandr confere a faixa antes de guardar e para, como o C# faz dentro de um bloco `checked`. Sem `checked`, o C# daria a volta na faixa e guardaria outro número sem avisar (255 + 1 vira 0 num `byte`); a mensagem mostra esse número.\n\nO Gandr confere variáveis, parâmetros, campos, retornos, elementos guardados por índice e os métodos `adicionar`, `empilhar` e `inserir` de vetores. Um valor que já vem de um lugar com o mesmo tipo, ou com um tipo menor (um `byte` guardado num `int`), não é conferido de novo.\n\nErrado:\n    var b: byte = 250;\n    para (var k = 0; k < 10; k++) { b++; }\n\nCerto:\n    var b: int = 250;\n    para (var k = 0; k < 10; k++) { b++; }";
 
     "E3030", "a entrada acabou",
     "O programa pediu mais dados com leia() do que foram digitados ou fornecidos no arquivo de entrada.";
@@ -496,7 +496,7 @@ catalogo! {
     "O gráfico recebeu dados que não dá para desenhar: rótulos e valores de tamanhos diferentes, valores que não são números, uma pizza com valor negativo ou sem nenhum valor positivo, ou uma série de outro tipo de gráfico.\n\nErrado:\n    grafico.barras([\"jan\", \"fev\"], [10])\n\nCerto:\n    grafico.barras([\"jan\", \"fev\"], [10, 12])";
 
     "E3091", "gerador esgotado ou reentrante",
-    "O gerador já entregou todos os itens e recebeu outro pedido de `proximo()`, ou pediu o próximo item a si mesmo enquanto ainda rodava.\n\nConfira antes de pedir:\n    var it = pares(3).iterador();\n    enquanto it.temProximo() { escreva(it.proximo()); }\n\nOu percorra com `para cada`, que para sozinho no fim.";
+    "O gerador já entregou todos os itens e recebeu outro pedido de `proximo()`, ou pediu o próximo item a si mesmo enquanto ainda rodava.\n\nConfira antes de pedir:\n    var it = pares(3).iterador();\n    enquanto it.temProximo() { escreva(it.proximo()); }\n\nOu percorra com `para cada`, que para automaticamente no fim.";
 
     "E3120", "biblioteca nativa sem permissão",
     "O programa usa um bloco `externo`, que chama funções de uma biblioteca em C. Uma função em C roda fora das proteções do Gandr: pode ler e apagar arquivos, travar o programa ou corromper a memória se for declarada com os tipos errados. Por isso essa porta vem fechada.\n\nNo terminal, quem roda o programa abre a porta:\n    gandr executar --permitir-ffi programa.gandr\n    gandr compilar --permitir-ffi programa.gandr -o programa\n\nNum projeto com pacote.toml, a permissão pode ficar no arquivo:\n    [permissões]\n    ffi = true\n\nO corretor automático, os testes, o modo isolado e o editor web recusam sempre, mesmo com permissão.";

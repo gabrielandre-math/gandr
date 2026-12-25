@@ -107,7 +107,9 @@ async fn chamar_em(
         if e.is_timeout() {
             format!("o servidor {endereco} demorou demais para responder")
         } else {
-            format!("não consegui falar com o servidor {endereco}; confira o endereço e a rede")
+            format!(
+                "não foi possível conectar ao servidor {endereco}. Confira o endereço e a internet"
+            )
         }
     })?;
     let status = r.status().as_u16();

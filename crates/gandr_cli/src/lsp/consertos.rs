@@ -142,7 +142,7 @@ pub(crate) fn consertar(d: &Diagnostico, texto: &str, ini: usize, fim: usize) ->
         return um("Usar aspas retas".into(), trocas);
     }
 
-    // `break` num `escolha` sobra: cada `caso` já termina sozinho
+    // `break` num `escolha` sobra: cada `caso` já termina automaticamente
     if matches!(atual, "break" | "pare" | "interrompa") {
         let ultimo = |p: &str| antes.rfind(p).unwrap_or(0);
         let laco = ["enquanto", "para ", "repita"]

@@ -157,8 +157,8 @@ escreva(preco * quantidade, 1 + 2.5);
 ### Limites dos números
 
 O inteiro tem 64 bits: vai de -9223372036854775808 a 9223372036854775807. Se
-uma conta passar disso, o Gandr para com uma mensagem, em vez de dar um
-resultado errado em silêncio, como fazem C e Java:
+uma conta passar disso, o Gandr para com uma mensagem. Em C e Java, a conta
+daria um resultado errado sem nenhum aviso:
 
 ```gandr erro
 var grande = inteiro.maximo;
@@ -276,7 +276,7 @@ erro[E2105]: 300 não cabe em byte (0 a 255)
 ```
 
 Um valor calculado ao rodar é conferido quando é guardado. O C# daria a volta
-na faixa em silêncio (200 + 100 num `byte` vira 44); o Gandr para e mostra o
+na faixa sem avisar (200 + 100 num `byte` vira 44). O Gandr para e mostra o
 número que o C# guardaria:
 
 ```gandr erro
@@ -292,7 +292,7 @@ erro[E3026]: estouro: 300 não cabe em byte (0 a 255)
 2 | cor = cor + 100;
   |       ^^^^^^^^^ o erro aconteceu aqui
   |
-  = explicação: byte é um inteiro de 8 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria 44 em silêncio
+  = explicação: byte é um inteiro de 8 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria 44 sem avisar
   = sugestão: use um tipo maior (short, int ou inteiro) ou confira o valor antes de guardar
   = saiba mais: gandr explicar E3026
 ```
@@ -480,7 +480,7 @@ erro[E2003]: tipo incompatível na atribuição
   |            |
   |            a variável é inteiro
   |
-  = explicação: real não vira inteiro sozinho, porque perderia a parte fracionária
+  = explicação: real não é convertido para inteiro automaticamente, porque perderia a parte fracionária
   = sugestão: para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))
   = saiba mais: gandr explicar E2003
 

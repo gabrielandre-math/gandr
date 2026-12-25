@@ -253,8 +253,8 @@ export function Fluxo() {
   if (!rastro || !rastro.total) {
     return (
       <div className="painel-fluxo" id="fluxoVazio">
-        <Vazio icone={<Footprints size={22} />} titulo="Veja os fluxogramas andarem">
-          <p>O passo a passo grava a execução. Aqui o fluxograma de cada função fica lado a lado, a caixa da linha que vai rodar fica acesa e cada caixa e cada seta contam quantas vezes rodaram até o passo.</p>
+        <Vazio icone={<Footprints size={22} />} titulo="Acompanhe a execução no fluxograma">
+          <p>Rode o passo a passo para ver o fluxograma de cada função. A caixa da linha atual fica destacada, e os números mostram quantas vezes cada parte já rodou.</p>
           <Botao variante="primario" id="btPassoFluxo" icone={<Footprints size={15} />} onClick={c.passoAPasso} disabled={rodando}>
             Rodar passo a passo
           </Botao>
@@ -333,7 +333,7 @@ export function Fluxo() {
         <AnimatePresence mode="wait" initial={false}>
           {f && f.erro ? (
             <motion.p key="erro" className="nota erro-diagrama" id="fErro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              Não deu para desenhar os fluxogramas: {f.erro}
+              Não foi possível desenhar os fluxogramas: {f.erro}
             </motion.p>
           ) : temDesenho ? (
             <motion.div key={`quadro-${f!.rastro}`} className="diagrama-camada" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduzido ? 0 : 0.16 }}>
@@ -367,7 +367,7 @@ export function Fluxo() {
                       {k.svg ? (
                         <div className="diagrama-svg" style={{ left: lugar.dx, top: CABECA }} dangerouslySetInnerHTML={{ __html: k.svg }} />
                       ) : (
-                        <p className="nota erro-cartao">Não deu para desenhar esta função{k.erro ? `: ${k.erro}` : ''}</p>
+                        <p className="nota erro-cartao">Não foi possível desenhar esta função{k.erro ? `: ${k.erro}` : ''}</p>
                       )}
                     </section>
                   );

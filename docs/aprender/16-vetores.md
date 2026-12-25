@@ -23,8 +23,8 @@ quantidade: 4
 [7.5, 9.0, 6.5, 8.5]
 ```
 
-`desenhar` mostra o vetor como caixas com as posições embaixo. Vale usar
-sempre que bater a dúvida sobre o que tem dentro.
+`desenhar` mostra o vetor como caixas com as posições embaixo. Use quando
+quiser conferir o que há no vetor.
 
 ```gandr
 var v = [3, 1, 4, 1, 5];

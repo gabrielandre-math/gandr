@@ -18,7 +18,7 @@ erro[E2003]: tipo incompatível na atribuição
   |        |
   |        a variável é decimal
   |
-  = explicação: real e texto não viram decimal sozinhos; a conversão precisa ficar à vista
+  = explicação: real e texto não são convertidos para decimal automaticamente; escreva a conversão no código
   = sugestão: converta com decimal(valor), por exemplo decimal("19.90")
   = saiba mais: gandr explicar E2003
 
@@ -75,7 +75,7 @@ erro[E2003]: tipo incompatível na atribuição
   |        |
   |        a variável é inteiro
   |
-  = explicação: decimal não vira inteiro sozinho, porque perderia as casas depois da vírgula
+  = explicação: decimal não é convertido para inteiro automaticamente, porque perderia as casas depois da vírgula
   = sugestão: converta com inteiro(valor), que descarta as casas
   = saiba mais: gandr explicar E2003
 

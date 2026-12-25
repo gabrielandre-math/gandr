@@ -386,7 +386,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
     try {
       novo = ler(r.diagrama);
     } catch (e) {
-      setFalha({ erro: `O núcleo devolveu um diagrama que não pôde ser lido: ${(e as Error).message}`, erros: [] });
+      setFalha({ erro: `O diagrama gerado não pôde ser lido: ${(e as Error).message}`, erros: [] });
       return;
     }
     if (tipo === 'classes') c.marcarClassesGeradas(novo);
@@ -447,7 +447,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
       aplicar(novo, dRef.current);
       setAviso('');
     } catch (e) {
-      c.aviso(`Não consegui abrir: ${(e as Error).message}`, 6000);
+      c.aviso(`Não foi possível abrir: ${(e as Error).message}`, 6000);
     }
   };
   const limpar = () => {
@@ -1128,8 +1128,8 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
               <strong>{t.nome}</strong>
               <p>
                 {t.execucao
-                  ? 'Gere pela execução do programa ou desenhe com as peças à esquerda.'
-                  : 'Gere a partir do código ou desenhe com as peças à esquerda.'}
+                  ? 'Gere o diagrama rodando o programa ou desenhe com as peças à esquerda.'
+                  : 'Gere o diagrama a partir do código ou desenhe com as peças à esquerda.'}
                 {tipo === 'sequencia' ? ' Para uma mensagem, use Ligar e arraste de uma linha de vida para outra.' : ''}
               </p>
               <Botao variante="secundario" tamanho="p" icone={t.execucao ? <Play size={14} /> : <Code2 size={14} />} onClick={() => void gerar()} disabled={t.execucao && rodando}>
@@ -1152,7 +1152,7 @@ export function EditorUml({ tipo, seletor }: { tipo: string; seletor: ReactNode 
             )}
             <span className="uml-divisor" />
             {pecas.map((p, i) => (
-              <Dica key={`${p.forma}${i}`} texto={`${p.rotulo}: clique na lousa para pôr. Com Shift, põe vários.`} lado="right">
+              <Dica key={`${p.forma}${i}`} texto={`${p.rotulo}: clique na área de desenho para colocar. Com Shift, você coloca vários.`} lado="right">
                 <button
                   type="button"
                   className="uml-ferramenta"

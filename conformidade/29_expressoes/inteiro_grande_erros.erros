@@ -18,7 +18,7 @@ erro[E2003]: tipo incompatível na atribuição
   |        |
   |        a variável é inteiro
   |
-  = explicação: inteiroGrande não vira inteiro sozinho, porque o valor pode não caber em 64 bits
+  = explicação: inteiroGrande não é convertido para inteiro automaticamente, porque o valor pode não caber em 64 bits
   = sugestão: converta com inteiro(valor), que para com E3001 se não couber
   = saiba mais: gandr explicar E2003
 

@@ -85,7 +85,7 @@ function EstruturaDeCena({ d, antes, criada, p, ant }: { d: any; antes: any | nu
     <figure className="estrutura" data-desenho={d.id} data-forma={d.forma} title="Clique duas vezes para ver em texto" onDoubleClick={() => setTexto(!texto)}>
       <figcaption>
         <Nome nomes={d.nomes} titulo={classe || forma} />
-        <span className="estrutura-forma" title={d.inferida ? 'O editor descobriu a forma sozinho. Para escolher outra, marque a classe com @visualizar.' : undefined}>
+        <span className="estrutura-forma" title={d.inferida ? 'Este desenho foi escolhido automaticamente. Para usar outro, marque a classe com @visualizar.' : undefined}>
           {d.nomes?.length && classe && semAcento(classe) !== semAcento(forma) ? `${classe}${classe.startsWith(`${forma} `) ? '' : ', '}` : ''}
           {[classe.startsWith(`${forma} `) ? '' : forma, d.porque].filter(Boolean).join(', ').replace(/`/g, '')}
         </span>
@@ -212,7 +212,7 @@ export function Estruturas({ p, ant, id, titulo = 'Estruturas' }: { p: any; ant:
       {daqui.map(desenhar)}
       {esperam.length > 0 && (
         <button type="button" className="estruturas-esperam" aria-expanded={abertas} onClick={() => setAbertas(!abertas)}>
-          {abertas ? 'Esconder' : 'Mostrar'} {esperam.length === 1 ? 'a estrutura' : `as ${esperam.length} estruturas`} das chamadas que esperam
+          {abertas ? 'Esconder' : 'Mostrar'} {esperam.length === 1 ? 'a estrutura' : `as ${esperam.length} estruturas`} das chamadas em espera
         </button>
       )}
       {abertas && esperam.map(desenhar)}

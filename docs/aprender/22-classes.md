@@ -44,7 +44,7 @@ Dentro de um método, `isto` é o objeto que recebeu a chamada. Em
 
 ## Campos com valor inicial
 
-Um campo pode nascer com valor. Aí a classe nem precisa de construtor.
+Um campo pode ter um valor inicial. Nesse caso, a classe não precisa de construtor.
 
 ```gandr
 classe Contador {
@@ -75,7 +75,7 @@ escreva(c.valor);
 ## Objetos dentro de objetos
 
 Um campo pode guardar outro objeto, ou um vetor de objetos. Um carrinho de
-compras tem itens; cada item sabe o próprio subtotal.
+compras tem itens; cada item calcula o próprio subtotal.
 
 ```gandr diagrama=classes
 classe Item {

@@ -33,8 +33,7 @@ o laço acima nunca terminaria.
 
 ## Estilo enquanto ... faça ... fimenquanto
 
-Com palavras, `faca` abre o corpo e `fimenquanto` fecha. `faca` sem cedilha
-também vale.
+Com palavras, `faca` abre o corpo e `fimenquanto` fecha.
 
 ```gandr
 var n = 37;
@@ -56,7 +55,7 @@ Collatz de 37 chega a 1 em 21 passos
 
 ## Lendo até um valor de parada
 
-Um uso comum: ler valores até aparecer um que avisa o fim, como `-1`.
+Um uso comum é ler valores até aparecer um que indica o fim, como `-1`.
 
 ```gandr
 var soma = 0.0;

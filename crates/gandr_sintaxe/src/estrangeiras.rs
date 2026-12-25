@@ -40,7 +40,7 @@ pub fn estrangeira(palavra: &str) -> Option<Estrangeira> {
         "elif" | "elseif" | "elsif" | "senaose" => c("senao se", "em Gandr é `senao se`: `se x > 0 { ... } senao se x < 0 { ... }`"),
         "return" | "retorne" | "retornar" | "retorno" => c("retorna", "em Gandr a função devolve o valor com `retorna`: `retorna x * 2`"),
         "break" | "quebrar" | "quebra" | "pare" | "parar" | "interromper" | "interrompa" => {
-            c("sustar", "em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho")
+            c("sustar", "em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina automaticamente")
         }
         "continue" => c("continua", "em Gandr a próxima volta do laço começa com `continua`"),
         "yield" => c("produzir", "em Gandr o gerador entrega cada item com `produzir`: `produzir x;` numa função que devolve `Iteravel<T>`"),

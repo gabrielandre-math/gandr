@@ -6,8 +6,7 @@ livro: 04-condicionais
 ---
 
 `escolha` compara um valor com uma lista de casos e roda o primeiro que
-combina. É o `switch` de C e Java, sem a necessidade de `break`: cada caso
-termina sozinho.
+combina. É parecido com o `switch` de C e Java, mas não precisa de `break`.
 
 ```gandr
 var dia = 3;
