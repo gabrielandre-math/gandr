@@ -219,8 +219,10 @@ const falar = (v: Valor, p: Passo): string => {
   const quem = classe && literal(v, p);
   if (!classe) return resumo(v, p.montao);
   const curta = semDono(classe);
-  if (quem === RAIZ) return 'a raiz';
-  if (quem === '""') return semTexto(v.ref!, p);
+  // (um nó que tem um texto, e ele está vazio, tem outro jeito de se dizer)
+  const comTexto = Object.values(caixa!.campos ?? {}).some((x) => x.texto === '""');
+  if (quem === RAIZ && !comTexto) return 'a raiz';
+  if (quem === '""' || quem === RAIZ) return semTexto(v.ref!, p);
   if (ehOpcao(p, v.ref!)) return curta;
   // um número solto não diz o que é: vai com o nome do campo
   const campo = /^-?[\d.]+$/.test(quem!) && !p.desenhos.some((d) => d.cobre?.includes(v.ref!)) ? Object.entries(p.montao[String(v.ref)]!.campos!).find(([, x]) => x.texto === quem)?.[0] : undefined;
@@ -624,8 +626,9 @@ const emFila = (id: number, p: Passo): string | null => {
 const identidade = (id: number, p: Passo): string | null => {
   const quem = literal({ ref: id }, p);
   const classe = p.montao[String(id)]?.classe;
-  if (quem === RAIZ) return RAIZ;
-  if (quem === '""') return semTexto(id, p) === semDono(classe) ? null : semTexto(id, p);
+  const comTexto = Object.values(p.montao[String(id)]?.campos ?? {}).some((x) => x.texto === '""');
+  if (quem === RAIZ && !comTexto) return RAIZ;
+  if (quem === '""' || quem === RAIZ) return semTexto(id, p) === semDono(classe) ? null : semTexto(id, p);
   if (quem === semDono(classe)) {
     // uma página de árvore se chama pelas chaves que guarda: `Pagina [30, 50]`
     const chaves = Object.values(p.montao[String(id)]?.campos ?? {}).map((v) => (ehRef(v) ? p.montao[String(v.ref)]?.itens : undefined)).find((xs) => xs?.length && xs.length < 5 && xs.every((x) => !ehRef(x) && x.tipo !== 'nulo'));
@@ -681,7 +684,7 @@ const argumento = (v: Variavel, fora: Passo, p: Passo, seChama: boolean, escrito
   if (fila) return fila;
   const quem = identidade(v.valor.ref!, p);
   // um nome próprio já basta: `visitar("loja")`
-  if (quem && /^["`]/.test(literal(v.valor, p))) return cortar(literal(v.valor, p), 16);
+  if (quem && /^["`](?!["`]$)/.test(literal(v.valor, p))) return cortar(literal(v.valor, p), 16);
   return cortar(quem ?? (escrito && escrito.length <= 14 ? escrito : (nome ?? falar(v.valor, p))), 22);
 };
 
@@ -1389,7 +1392,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         else
           por(k, 'volta', para, 1500, conta
             ? [`${principal ? 'O programa principal' : quem} recebe o resultado ${encurtar(v, 22)}. `, fraseDaConta(conta)]
-            : [`${pronta ?? (principal ? 'O programa principal' : quem)} recebe ${/^(a|uma) função\b/.test(v) ? '' : 'o resultado '}${encurtar(v, 60)}${guardado ? ` e guarda em ${guardado}` : ''}.`, ''],
+            : [`${pronta ?? (principal ? 'O programa principal' : quem)} recebe ${/^(?:(?:a|uma) função|a raiz)\b/.test(v) ? '' : 'o resultado '}${encurtar(v, 60)}${guardado ? ` e guarda em ${guardado}` : ''}.`, ''],
           { conta, valor: encurtar(v, 22), ...lugar, marco: 'retorno', pergunta: alt ? { texto: `Quanto dá ${conta!.esq.valor} ${comoSeDiz(conta!.op)} ${conta!.dir.valor}?`, ...alt } : undefined });
         // `se f(a) * f(b) <= 0`: com o valor em mãos, a pergunta. Só `se ehPrimo(n)` a volta já respondeu
         const so = c?.perguntas?.length === 1 && !!c.perguntas[0].chama && !c.perguntas[0].nega;
