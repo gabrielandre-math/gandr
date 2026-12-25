@@ -396,3 +396,98 @@ chega("leo", 3);
     let (_, escritos) = resumo(ds.iter().find(|d| !pecas(d).is_empty()).expect("a lista"));
     assert!(tem(&escritos, &["gil", "bia", "2", "5"]), "{escritos:?}");
 }
+
+/// O desenho que traz este campo, em algum passo do programa.
+fn que_tem(codigo: &str, campo: &str) -> Option<Json> {
+    let mut todos = em_cada_passo(codigo).into_iter().flatten();
+    todos.find(|d| d.obter(campo).is_some())
+}
+
+#[test]
+fn primeiro_filho_e_proximo_irmao_e_uma_familia() {
+    let no = "classe Pasta {
+    nome: texto; dentro: Pasta? = nulo; aoLado: Pasta? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+var casa = novo Pasta(\"casa\");
+var fotos = novo Pasta(\"fotos\");
+var notas = novo Pasta(\"notas\");
+casa.dentro = fotos;
+fotos.aoLado = notas;
+";
+    let a_mao = format!(
+        "{no}funcao mostra(p: Pasta) {{
+    escreva(p.nome);
+    var f = p.dentro;
+    enquanto f != nulo {{ mostra(f!); f = f!.aoLado; }}
+}}
+mostra(casa);
+"
+    );
+    assert!(que_tem(&a_mao, "irmaos").is_some());
+    let na_fila = format!(
+        "{no}funcao guarda(mae: Pasta, nova: Pasta) {{
+    nova.aoLado = mae.dentro;
+    mae.dentro = nova;
+}}
+guarda(casa, novo Pasta(\"jogos\"));
+"
+    );
+    assert!(que_tem(&na_fila, "irmaos").is_some());
+    // dois filhos de verdade, percorridos do mesmo jeito, continuam árvore de dois lados
+    let dois = "classe Galho {
+    n: inteiro; esq: Galho? = nulo; dir: Galho? = nulo;
+    construtor(n: inteiro) { isto.n = n; }
+}
+var raizDela = novo Galho(5);
+raizDela.esq = novo Galho(2);
+raizDela.dir = novo Galho(8);
+funcao soma(g: Galho?): inteiro {
+    se g == nulo { retorna 0; }
+    retorna g!.n + soma(g!.esq) + soma(g!.dir);
+}
+escreva(soma(raizDela));
+";
+    assert!(que_tem(dois, "irmaos").is_none());
+}
+
+#[test]
+fn altura_vezes_largura_pede_barras() {
+    let codigo = "var predios = [2, 5, 4, 6, 1];
+var melhor = 0;
+para c em 0..5 {
+    var menor = predios[c];
+    para f em c..5 {
+        se predios[f] < menor { menor = predios[f]; }
+        var area = menor * (f - c + 1);
+        se area > melhor { melhor = area; }
+    }
+}
+escreva(melhor);
+";
+    assert!(que_tem(codigo, "barras").is_some());
+    // preço vezes quantidade é conta, e não área
+    let conta = "var preco = [7, 5, 6];
+var levou = [1, 2, 4];
+var total = 0;
+para k em 0..3 { total += preco[k] * levou[k]; }
+escreva(total);
+";
+    assert!(que_tem(conta, "barras").is_none());
+}
+
+#[test]
+fn vetor_com_topo_e_uma_pilha() {
+    let codigo = "var pratos = vetor(4, 0);
+var topo = -1;
+para x em [7, 3, 9] { topo += 1; pratos[topo] = x; }
+enquanto topo >= 0 { escreva(pratos[topo]); topo -= 1; }
+";
+    assert!(que_tem(codigo, "topo").is_some());
+    let conta = "var notas = vetor(4, 0);
+var k = 0;
+enquanto k < 4 { notas[k] = k * 2; k += 1; }
+escreva(notas);
+";
+    assert!(que_tem(conta, "topo").is_none());
+}

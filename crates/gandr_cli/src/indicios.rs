@@ -898,10 +898,10 @@ impl<'a> Leitor<'a> {
                         self.anotar_troca(x, y);
                     }
                     for (x, y) in a.iter().zip(b) {
-                        self.atribuir(x, false, y);
+                        self.atribuir(x, None, y);
                     }
                 }
-                _ => self.atribuir(alvo, op.is_some(), valor),
+                _ => self.atribuir(alvo, *op, valor),
             },
             InstrK::Incremento { alvo, delta } => {
                 self.anotar_mudanca(alvo, None);
@@ -1196,7 +1196,8 @@ impl<'a> Leitor<'a> {
         (self.ler(x).var == Some(de)).then(|| self.ler(m).no)
     }
 
-    fn atribuir(&mut self, alvo: &'a Expr, soma: bool, valor: &'a Expr) {
+    fn atribuir(&mut self, alvo: &'a Expr, op: Option<OpBin>, valor: &'a Expr) {
+        let soma = op.is_some();
         let v = self.ler(valor);
         let alvo = sem_desembrulhar(alvo);
         self.anotar_mudanca(alvo, Some(valor));
@@ -1208,7 +1209,10 @@ impl<'a> Leitor<'a> {
                 let k = self.achar_var(n);
                 if soma {
                     self.vars[k].muda = true;
-                    self.vars[k].conta_um |= matches!(valor.tipo, ExprK::Inteiro(1));
+                    let um = matches!(valor.tipo, ExprK::Inteiro(1));
+                    self.vars[k].conta_um |= um;
+                    self.vars[k].sobe |= um && op == Some(OpBin::Soma);
+                    self.vars[k].desce |= um && op == Some(OpBin::Sub);
                     return;
                 }
                 self.vars[k].muda = true;
@@ -2673,6 +2677,26 @@ impl<'a> Leitor<'a> {
                 let dela = |c: &String| self.campos.contains_key(&(c.clone(), a.clone()));
                 if let Some((_, classe, ..)) = novo.filter(|x| dela(&x.1)) {
                     r.push((classe.clone(), a.clone(), b.clone()));
+                }
+            }
+        }
+        // `f = no.filho`, a mesma função para `f`, e `f = f.irmao`
+        for (f, c, dono, a) in &self.tiradas {
+            let anda = |(g, d, de, b): &&(usize, String, String, String)| {
+                f == g && c == d && c == de && dono != c && a != b
+            };
+            let desce = self
+                .passadas
+                .iter()
+                .any(|(g, v, p)| g == f && self.vars[*p].funcao == *f && self.vars[*v].nome == *c);
+            for (.., b) in self.tiradas.iter().filter(anda).filter(|_| desce) {
+                let tem = |classe: &String, campo: &String| {
+                    let chave = (classe.clone(), campo.clone());
+                    self.campos.contains_key(&chave)
+                };
+                let donas = self.classes.keys().filter(|k| tem(k, a) && tem(k, b));
+                if let [classe] = donas.collect::<Vec<_>>().as_slice() {
+                    r.push(((*classe).clone(), a.clone(), b.clone()));
                 }
             }
         }
