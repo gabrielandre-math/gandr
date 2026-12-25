@@ -285,6 +285,13 @@ function fixarGrafos(passos: Passo[]) {
     });
 }
 
+/** `grafo de m`, `árvore de heap` e, quando os vetores é que fazem os nós, `lista em prox`. */
+const nomeDaRede = (d: Desenho) => {
+  const { forma, titulo } = d.rede!;
+  if (forma === 'árvore' && titulo === 'árvore no vetor') return `árvore de ${d.nomes[0] ?? ''}`;
+  return forma === 'grafo' ? `grafo de ${/ e /.test(titulo ?? '') ? titulo : (d.nomes[0] ?? '')}` : `${forma === 'árvore' ? 'árvore' : 'lista'} em ${titulo ?? ''}`;
+};
+
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
@@ -316,7 +323,7 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `${d.rede.forma === 'grafo' ? 'grafo' : 'árvore'} de ${d.nomes[0] ?? ''}` };
+        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
