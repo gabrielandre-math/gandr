@@ -56,6 +56,8 @@ export interface Opcoes {
   salto?: number;
   /** Cochila depois de um tempo sem nada acontecer. */
   cochila?: boolean;
+  /** Depois de tantos segundos sem novidade ele para de se mexer, e volta com um gesto ou um toque. */
+  descansa?: number;
   /** Fica quieto: um quadro só, sem relógio. */
   quieto?: boolean;
 }
@@ -135,7 +137,7 @@ export class Mascote {
   }
   /** Um gesto toca uma vez e devolve o humor. */
   gesto(g: Gesto) {
-    if (quietos() || this.op.quieto) return this;
+    if (quietos() || this.op.quieto) { if (this.op.descansa) { this.gestoAtual = g; this.sujo = true; acordar(); } return this; }
     this.gestoAtual = g;
     this.mexeu = relogio;
     if (this.humorAtual === 'dormindo') this.humorAtual = 'parado';
@@ -174,7 +176,11 @@ export class Mascote {
     this.olhar(dx / (Math.abs(dx) + 160) * 1.25, dy / (Math.abs(dy) + 160) * 1.15);
   }
   /** Uma tecla: ele dá uma quicadinha. */
-  toque() { this.d.amassa = (this.d.amassa ?? 0) + 1.5; this.despertar(); }
+  toque() { this.d.amassa = (this.d.amassa ?? 0) + 1.5; this.despertar(); acordar(); }
+  /** Já está parado num canto: para no meio de nada, com os olhos abertos. */
+  get descansando() {
+    return !!this.op.descansa && !this.gestoAtual && !this.mania && !this.de && this.piscando <= 0 && this.v.fecha > 0.97 && relogio - this.mexeu > this.op.descansa && Math.abs(this.d.amassa ?? 0) + Math.abs(this.d.gira ?? 0) + Math.abs(this.d.vira ?? 0) < 0.05;
+  }
   private despertar() {
     this.mexeu = relogio;
     if (this.humorAtual === 'dormindo') { this.humorAtual = 'parado'; this.gesto('acorda'); }
@@ -260,6 +266,10 @@ export class Mascote {
   }
   /** O ângulo de cada parte neste quadro. Dois braços vizinhos nunca fecham o vão entre eles. */
   private angulos: number[] = [];
+  /** Quanto os olhos estão afastados da borda agora. */
+  private recuo = [0, 0];
+  /** Desenha uma pose só, sem o quadro de antes. */
+  private parado = false;
   private medirPartes() {
     const ps = PARTES[this.quem] ?? [], n = ps.length, a = (this.angulos = this.soltas.map((q, j) => dobra(ps[j], q.v.a)));
     if (VAO[this.quem]) for (let vez = 0; vez < 3; vez++) for (let j = 0; j < n; j++) { const k = (j + 1) % n, passa = a[k] - a[j] - VAO[this.quem]!; if (passa > 0) { a[j] += passa / 2; a[k] -= passa / 2; } }
@@ -349,12 +359,15 @@ export class Mascote {
     const casa = pedacos ? pedacos[1] : ps, olhos = this.os.map((o) => this.olhoEm(o, noOlho, e / dpr));
     // os dois olhos andam juntos para dentro quando um chega perto da borda
     let rx = 0, ry = 0;
-    for (let vez = 0; vez < 4; vez++) {
-      let dx = 0, dy = 0;
-      for (const o of olhos) if (o) { const [x, y] = paraDentro(o, casa, MARGEM * e, rx, ry); dx += x; dy += y; }
-      if (Math.abs(dx) + Math.abs(dy) < 0.2) break;
-      rx += dx * 0.8; ry += dy * 0.8;
+    for (let vez = 0; vez < 7; vez++) {
+      let anda = 0;
+      for (const o of olhos) if (o) { const [x, y] = paraDentro(o, casa, MARGEM * e, rx, ry); rx += x * 0.7; ry += y * 0.7; anda += Math.abs(x) + Math.abs(y); }
+      if (anda < 0.2) break;
     }
+    // aos poucos: sem isso, os olhos tremem quando a borda mais perto muda de lado
+    const quanta = this.parado ? 1 : 0.38;
+    this.recuo[0] += (rx / e - this.recuo[0]) * quanta; this.recuo[1] += (ry / e - this.recuo[1]) * quanta;
+    rx = this.recuo[0] * e; ry = this.recuo[1] * e;
     for (const o of olhos) if (o) {
       for (const q of o) { q[0] += rx; q[1] += ry; }
       this.quadro.olhos.push(o);
@@ -392,10 +405,14 @@ export class Mascote {
     }
     let frente = false;
     let meioX = 0, meioY = 0;
+    // o olho em arco estreita por igual perto da borda: na bola, uma perna sairia mais comprida que a outra
+    const arco = Math.abs(o.a) < 45 ? entre(Math.abs(o.k) / 0.07, 0, 1) : 0, ox = o.x * afasta, oy = o.y, aperto = Math.max(0.42, Math.cos(ox + vira));
+    const X0 = Math.sin(ox) * Math.cos(oy), W0 = Math.cos(ox) * Math.cos(oy) * cx - Math.sin(oy) * sx, meio = [X0 * cy + W0 * sy, Math.sin(oy) * cx + Math.cos(ox) * Math.cos(oy) * sx];
     const la = pts.map(([x, y]): Ponto => {
       const X = Math.sin(x) * Math.cos(y), Y0 = Math.sin(y), Z0 = Math.cos(x) * Math.cos(y), Z1 = Z0 * cx - Y0 * sx;
       let xx = X * cy + Z1 * sy, yy = Y0 * cx + Z0 * sx;
       if (Z1 * cy - X * sy < 0) { const r = Math.hypot(xx, yy) || 1; xx = (xx / r) * 1.02; yy = (yy / r) * 1.02; } else frente = true;
+      if (arco) { xx = mix(xx, meio[0] + (x - ox) * aperto, arco); yy = mix(yy, meio[1] + (y - oy) * 0.94, arco); }
       xx = b.bola[0] + xx * b.bola[2]; yy = b.bola[1] + yy * b.bola[3];
       meioX += xx / pts.length; meioY += yy / pts.length;
       return [xx, yy];
@@ -410,7 +427,7 @@ export class Mascote {
     if (ehGesto(e)) this.gestoAtual = e; else { this.gestoAtual = null; this.humorAtual = e; }
     this.desde = relogio; this.voltas = this.paraOnde();
     for (let q = 0; q < t; q += 1 / 60) { relogio += 1 / 60; this.pisca = 9; this.piscando = 0; this.proxima = relogio + 9; this.andar(1 / 60); }
-    this.desenhar();
+    this.parado = true; this.desenhar(); this.parado = false;
   }
 }
 /** A hora de cada expressão que serve para uma figura parada. */
@@ -443,6 +460,8 @@ function quadro(agora: number) {
   for (const m of vivos.values()) {
     if (!m.visto || !m.canvas.isConnected) continue;
     if (parado || m.op.quieto) { if (m.sujo) { m.sujo = false; m.posar(m.expressao); } continue; }
+    if (m.descansando && !m.sujo) continue;
+    m.sujo = false;
     m.andar(dt); m.desenhar(); anda = true;
   }
   if (anda) acordar();

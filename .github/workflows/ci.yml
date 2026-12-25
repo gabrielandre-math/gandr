@@ -172,6 +172,7 @@ jobs:
           node web/testes/estruturas.mjs
           node web/testes/assistir.mjs
           node web/testes/explicar.mjs
+          node web/testes/mascotes.mjs
           node web/testes/editor-e-landing.mjs
       - name: Os dois transportes dão as mesmas respostas (wasm e nativo)
         run: |

@@ -118,6 +118,7 @@ export function mudarPreferencias(mudanca: Partial<Preferencias>) {
   p.mascote = String(p.mascote || '');
   p.mascoteNomes = p.mascoteNomes && typeof p.mascoteNomes === 'object' && !Array.isArray(p.mascoteNomes) ? Object.fromEntries(Object.entries(p.mascoteNomes).filter(([, n]) => typeof n === 'string')) : {};
   p.lerExplicacao = !!p.lerExplicacao;
+  p.mascoteNoEditor = p.mascoteNoEditor !== false;
   p.trechos = Array.isArray(p.trechos)
     ? p.trechos
         .filter((t) => t && typeof t.gatilho === 'string' && typeof t.corpo === 'string')

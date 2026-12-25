@@ -1010,3 +1010,12 @@ button.ap-arquivo:hover {
     font-size: 0;
   }
 }
+/* no celular o campo é estreito, e o resultado usa a largura da tela */
+@media (max-width: 700px) {
+  .ap-achados {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+  }
+}

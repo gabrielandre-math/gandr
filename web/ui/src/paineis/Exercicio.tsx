@@ -12,6 +12,7 @@ import { Botao } from '../componentes/ui';
 import { ComCodigo, LinkLinha } from './comum';
 import { Detalhe } from './Testes';
 import { BotaoIa, RespostaIa } from './RespostaIa';
+import { MascoteAqui } from '../explicar/mascotes/Aqui';
 
 const visivel = (s: string) => s.replace(/ /g, '·').replace(/\t/g, '→');
 
@@ -78,13 +79,14 @@ function LugarNoBanco({ id }: { id: string }) {
   );
 }
 
-function Resolvido({ id }: { id: string }) {
+function Resolvido({ id, agora }: { id: string; agora: boolean }) {
   const capitulos = useBanco((s) => s.capitulos);
   const lugar = lugarDe(capitulos, id);
   if (!lugar) return null;
   const { capitulo, proximo, proximoCapitulo } = lugar;
   return (
     <motion.section id="exResolvido" className="exercicio-resolvido" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+      <MascoteAqui lado={76} gesto={agora ? 'comemora' : 'orgulhoso'} />
       <div>
         <strong>Resolvido.</strong>
         <span>
@@ -152,6 +154,8 @@ export function Exercicio() {
     resumo = `${passaram} de ${resultados.length} testes passaram (peso ${pesoOk} de ${pesoTotal}).`;
   }
 
+  // acertou tudo num exercício do banco: quem comemora é o aviso lá de cima
+  const reage = tom === 'falhou' || (tom === 'tudo-certo' && !ex.id);
   const oculto = (i: number) => ex.testes[i]?.oculto;
   return (
     <div className="painel-exercicio">
@@ -201,7 +205,7 @@ export function Exercicio() {
         </div>
       </header>
 
-      {ex.id && (tom === 'tudo-certo' || (!resultados && andamentoDe(progresso, ex) === 'feito')) && <Resolvido id={ex.id} />}
+      {ex.id && (tom === 'tudo-certo' || (!resultados && andamentoDe(progresso, ex) === 'feito')) && <Resolvido id={ex.id} agora={tom === 'tudo-certo'} />}
 
       {entrega && (
         <motion.p id="exEntrega" className="nota entrega" aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
@@ -247,8 +251,9 @@ export function Exercicio() {
       <article id="exEnunciado" className="enunciado" dangerouslySetInnerHTML={{ __html: enunciado }} />
 
       <h3 className="titulo-secao">{ex.id ? 'Testes' : 'Testes públicos'}</h3>
-      <motion.div key={resumo} id="exResumo" className={`resumo-testes ${tom}`} aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
-        {resumo}
+      <motion.div key={resumo} id="exResumo" className={`resumo-testes ${tom} ${reage ? 'com-mascote' : ''}`} aria-live="polite" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
+        {reage && <MascoteAqui lado={60} gesto={tom === 'falhou' ? 'confuso' : 'comemora'} vez={resultados} />}
+        <span>{resumo}</span>
       </motion.div>
       <ol id="exTestes" className="lista-testes">
         {!resultados
