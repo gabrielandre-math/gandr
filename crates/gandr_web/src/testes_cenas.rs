@@ -355,3 +355,35 @@ escreva(tres(4));
     assert!(dentro.count() > 0);
     viagem_fechar();
 }
+
+/// Um laço que chama a biblioteca passa de uma janela de reexecução para
+/// outra no meio dela: a variável continua com o mesmo valor, sem parecer nova.
+#[test]
+fn o_que_nasceu_no_meio_continua_o_mesmo() {
+    let codigo = "importar { FilaDePrioridade } de estruturas;
+var vistos: inteiro[] = [];
+var fila = novo FilaDePrioridade<inteiro>();
+para i em 1..=30 {
+    fila.enfileirar(i, 40 - i);
+    vistos.adicionar(i);
+}
+escreva(tamanho(vistos));
+";
+    let total = numero(&viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0), "total");
+    assert!(total > 600, "precisa de mais de uma janela: {total}");
+    let mut numeros = std::collections::BTreeSet::new();
+    let mut de = 0;
+    while de < total {
+        let j = viagem_cenas(de, 100);
+        for p in lista(&j, "passos") {
+            for g in lista(&p, "globais") {
+                if g.obter("nome").and_then(Json::texto) == Some("vistos") {
+                    let valor = g.obter("valor").expect("toda variável tem valor");
+                    numeros.insert(numero(valor, "ref"));
+                }
+            }
+        }
+        de = numero(&j, "ate");
+    }
+    assert_eq!(numeros.len(), 1, "{numeros:?}");
+}
