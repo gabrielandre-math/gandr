@@ -153,12 +153,14 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   }
   /** O que uma tabela dessas guarda: com ela fora da cena, a variável que aponta para lá ganha uma caixa. */
   const daRepetida = new Set(passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : [])))));
+  // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
+  const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
   /** De cada função, as vagas das variáveis e a largura que a caixa de cada uma tem do começo ao fim. */
   const vagasDasCaixas = new Map<string, VagasDasCaixas>();
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
   // na lista e na árvore guardadas em vetores, e nas casas de um nó, o nome já está no lugar que ele diz
-  const nosEmVetores = (p: Passo, quais?: Set<number>) => p.desenhos.flatMap((d) => (!d.pintura && d.cena && (!quais || quais.has(d.id)) ? (d.apontam ?? []).flatMap(([nome, em]) => (/^o\d+:/.test(em) || (d.id > 1e9 && d.id < 2e9) ? [nome] : [])) : []));
-  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
+  const nosEmVetores = (p: Passo, quais?: Set<number>) => p.desenhos.flatMap((d) => (!d.pintura && d.cena && !naoCabem.has(d.id) && (!quais || quais.has(d.id)) ? (d.apontam ?? []).flatMap(([nome, em]) => (/^o\d+:/.test(em) || (d.id > 1e9 && d.id < 2e9) ? [nome] : [])) : []));
+  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!naoCabem.has(id) && (!quais || quais.has(id)) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
   {
     for (const p of passos) for (const v of daEspera.get(p)?.variaveis ?? []) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
     const feitas = new Set<string>();
@@ -229,8 +231,6 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   /** O que a função de agora vê e o que ficou de quem espera por ela, mais as fichas dos objetos com que ela trabalha. */
   const desenhosDe = new Map<Passo, Desenho[]>();
-  // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
-  const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
   /** Os nomes que cada função cria para si: enquanto ela roda, o vetor de fora com o mesmo nome não é o que o código diz. */
   const proprios = new Map<string, Set<string>>();
   for (const p of passos) {
@@ -689,8 +689,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const quando = new Map<number, number>();
     for (const [m, vale] of [[nasce, 2], [some, 2], [usa, 1]] as const) for (const i of m.values()) if (i > 0 && i < N) quando.set(i, (quando.get(i) ?? 0) + vale);
     passos.forEach((p, i) => i && t.faseDe.get(p) !== t.faseDe.get(passos[i - 1]) && quando.set(i, (quando.get(i) ?? 0) + 3));
-    // e onde uma que só cresce passa da metade
-    for (const { ate } of [...t.metade.values(), ...[...t.prontas.values()].map((x) => ({ ate: x.de }))]) { const i = passos.findIndex((p) => p.passo >= ate); if (i > 0) quando.set(i, (quando.get(i) ?? 0) + 2); }
+    // e onde uma que só cresce passa da metade: entre dois cortes vizinhos vale este, e a cena muda junto com ela
+    for (const { ate } of [...t.metade.values(), ...[...t.prontas.values()].map((x) => ({ ate: x.de }))]) { const i = passos.findIndex((p) => p.passo >= ate); if (i > 0) quando.set(i, (quando.get(i) ?? 0) + 3); }
     // e onde começa a saída que é o resultado
     const viva = acharSaidaViva(passos, estreita);
     const primeira = viva ? passos.findIndex((p) => p.passo >= viva.desde) : 0;
@@ -931,16 +931,50 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (lista > arvore) deles.set('recuada', Infinity); else deles.delete('recuada');
     }
     const fixas: Fixas = { formas: new Map([...formasDe].map(([papel, deles]) => [papel, [...deles].reduce((a, b) => (b[1] > a[1] ? b : a))[0]])), ordem: [...ordens].reduce((a, b) => (b[1] > a[1] ? b : a))[0] };
-    for (const x of pedacos)
-      for (const y of new Set(x.planos.size ? [...x.planos.values()] : [x.junta.plano])) {
-        const antes = finais.get(y);
-        if (!antes || (antes.planta.ordem === fixas.ordem && ![...antes.lugares].some(([papel, l]) => fixas.formas.get(papel) !== l.id))) continue;
-        const depois = planejar(antes.vs, pesosDe(x.de, x.ate, antes.vs), vista, folgas, true, lugarDoPapel, fixas);
-        // deitado ou em pé é o que mais muda a cara de um vetor ou de uma tabela: para isso a letra cede mais
-        const virou = [...depois.lugares].some(([papel, l]) => /^p/.test(l.id) !== /^p/.test(antes.lugares.get(papel)?.id ?? ''));
-        const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + (virou ? 0.4 : 0.2));
-        if (!quebrou && depois.planta.nota > antes.planta.nota - (virou ? 0.8 : PERDA_PELA_FORMA)) finais.set(y, { ...depois, fora: y.fora });
+    const usados = pedacos.flatMap((x) => [...new Set(x.planos.size ? [...x.planos.values()] : [x.junta.plano])].flatMap((y) => (finais.has(y) ? [{ y, antes: finais.get(y)!, pesos: pesosDe(x.de, x.ate, finais.get(y)!.vs) }] : [])));
+    const emPe = (forma?: string) => /^p/.test(forma ?? '');
+    /** O plano com essas formas, se a letra não perde demais com elas. */
+    const comFormas = ({ y, antes, pesos }: (typeof usados)[number], quais: Fixas) => {
+      const depois = { ...planejar(antes.vs, pesos, vista, folgas, true, lugarDoPapel, quais), fora: y.fora };
+      // deitado ou em pé é o que mais muda a cara de um vetor ou de uma tabela: para isso a letra cede mais
+      const virou = [...depois.lugares].some(([papel, l]) => emPe(l.id) !== emPe(antes.lugares.get(papel)?.id));
+      const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + (virou ? 0.4 : 0.2));
+      return !quebrou && depois.planta.nota > antes.planta.nota - (virou ? 0.8 : PERDA_PELA_FORMA) ? depois : null;
+    };
+    for (const u of usados) {
+      const { y, antes } = u;
+      if (antes.planta.ordem === fixas.ordem && ![...antes.lugares].some(([papel, l]) => fixas.formas.get(papel) !== l.id)) continue;
+      let depois = comFormas(u, fixas);
+      // quando não dá para todas de uma vez, uma por uma: as que viram, primeiro
+      if (!depois) {
+        const vira = (papel: string) => Number(emPe(antes.lugares.get(papel)?.id) !== emPe(fixas.formas.get(papel)));
+        let formas = new Map<string, string>();
+        for (const papel of [...antes.lugares].filter(([papel, l]) => /^[vm]:/.test(papel) && fixas.formas.has(papel) && fixas.formas.get(papel) !== l.id).map(([papel]) => papel).sort((a, b) => vira(b) - vira(a))) {
+          const com = new Map(formas).set(papel, fixas.formas.get(papel)!);
+          const z = comFormas(u, { formas: com, ordem: 'melhor' });
+          if (z) [depois, formas] = [z, com];
+        }
       }
+      if (depois) finais.set(y, depois);
+    }
+    // a que ainda está deitada numa cena e em pé em outra fica do jeito que serve para todas, se houver um
+    for (const papel of formasDe.keys()) {
+      const onde = usados.filter(({ y }) => finais.get(y)!.lugares.has(papel));
+      const agora = new Set(onde.map(({ y }) => finais.get(y)!.lugares.get(papel)!.id));
+      if (!/^[vm]:/.test(papel) || new Set([...agora].map(emPe)).size < 2) continue;
+      for (const forma of agora) {
+        const novos = onde.map((u) => {
+          const z = finais.get(u.y)!;
+          if (emPe(z.lugares.get(papel)!.id) === emPe(forma)) return z;
+          // as outras como estão ou, se assim não couber, do jeito que der sem virar nenhuma
+          const livre = () => { const x = comFormas({ ...u, antes: z }, { formas: new Map([[papel, forma]]), ordem: 'melhor' }); return x && [...x.lugares].every(([q, l]) => q === papel || emPe(l.id) === emPe(z.lugares.get(q)?.id)) ? x : null; };
+          return comFormas({ ...u, antes: z }, { formas: new Map([...z.lugares].map(([x, l]) => [x, x === papel ? forma : l.id])), ordem: 'melhor' }) ?? livre();
+        });
+        if (novos.some((z) => !z || emPe(z.lugares.get(papel)!.id) !== emPe(forma))) continue;
+        onde.forEach(({ y }, i) => finais.set(y, novos[i]!));
+        break;
+      }
+    }
     // de uma cena para a seguinte, cada estrutura fica onde estava sempre que a letra quase não perde com isso
     const arrumados = new Set<Plano>();
     let anterior: Plano | undefined;
@@ -951,11 +985,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         if (anterior && !arrumados.has(y) && quantasMexem(anterior, agora)) {
           const formas = new Map([...agora.lugares].map(([papel, l]) => [papel, l.id]));
           const [antes, pesos] = [anterior, pesosDe(x.de, x.ate, agora.vs)];
-          const vale = (z: Plano) => z.planta.nota - 0.1 * quantasMexem(antes, z);
+          // entre duas funções que se alternam, ela sairia do lugar a cada chamada
+          const preso = x.planos.size > 1 ? 2.5 : 1;
+          const vale = (z: Plano) => z.planta.nota - 0.1 * preso * quantasMexem(antes, z);
           let melhor = agora;
           for (const ordem of new Set<Ordem>([agora.planta.ordem, 'dada', 'altas', 'largas', 'principal'])) {
             const z = { ...planejar(agora.vs, pesos, vista, folgas, true, lugarDoPapel, { formas, ordem, antes }), fora: agora.fora };
-            if (vale(z) > vale(melhor) + 1e-6 && z.planta.menor > agora.planta.menor * 0.9 && z.planta.nota > agora.planta.nota - 0.15) melhor = z;
+            if (vale(z) > vale(melhor) + 1e-6 && z.planta.menor > agora.planta.menor * 0.9 && z.planta.nota > agora.planta.nota - 0.15 * preso) melhor = z;
           }
           finais.set(y, melhor);
         }
@@ -998,7 +1034,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       // a árvore inteira, no fim, toma o lugar do caminho aberto
       if (ms.some((x) => x.papel === 'chamadas:todas')) vs.delete('chamadas');
       juntar(vs, ms);
-      deles.set(chave, (r = { ...planejar(vs, new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)])), vista, folgas, true, lugarDoPapel, { formas: new Map(), ordem: 'melhor', antes: plano }), fora: plano.fora }));
+      const pesos = new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)]));
+      const abre = (formas: Map<string, string>) => ({ ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel, { formas, ordem: 'melhor', antes: plano }), fora: plano.fora });
+      // as que já estavam ficam do jeito que estavam, se a letra não perde com isso
+      const [mesmas, livre] = [abre(new Map([...plano.lugares].flatMap(([papel, l]) => (/^[vmd]:/.test(papel) ? [[papel, l.id] as const] : [])))), abre(new Map())];
+      deles.set(chave, (r = mesmas.planta.menor >= livre.planta.menor * 0.85 ? mesmas : livre));
     }
     return r;
   };
@@ -1040,7 +1080,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       let pontos = tapada || quantas ? pelosVaos(casa, b, nela, feitos, undefined, pares.length < 9 ? [18, 28, 40] : undefined) : reta;
       if (!tapada && quantas && cruzes(pontos) >= quantas) pontos = reta;
       feitos.push(pontos);
-      return { chave, a, b, k, para, pontos, presa: atras(pontos.slice(1, -1), duras, 0) > 8 };
+      return { chave, a, b, k, para, pontos, presa: atras(pontos.slice(1, -1), duras, 0) > 8, corta: atras(pontos, duras, 0) > 8 };
     });
     // muitas setas que se cruzam não dizem mais de quem é cada uma
     const cruzadas = setas.length > 7 ? setas.filter(({ a, b }, i) => setas.slice(0, i).some((o) => (Math.abs(a.y - o.a.y) < 4 ? (o.a.x - a.x) * (o.b.x - b.x) : (o.a.y - a.y) * (o.b.y - b.y)) < 0)).length : 0;
@@ -1051,7 +1091,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** As setas de uma coleção estão lá do começo ao fim, ou não estão: quem decide é uma amostra do trecho. */
   /**
    * Quando a casa já traz escrito o que só um cartão tem e alguma seta teria de
-   * dar a volta, as que repetem o que está escrito saem: fica a da casa em uso.
+   * dar a volta ou passar por dentro de outra peça, as que repetem o que está
+   * escrito saem: fica a da casa em uso, se o caminho dela for livre.
    */
   const semAsDitas = (m: Atores, d: Desenho, setas: ReturnType<typeof setasDe>['setas']) => {
     const rodeia = (ps: [number, number][]) => {
@@ -1061,8 +1102,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const donos = new Map<string, Set<string>>();
     for (const [q, x] of m) if (q.startsWith('valor:')) (donos.get(x.texto) ?? donos.set(x.texto, new Set()).get(x.texto)!).add(q.split(':')[1]);
     const usadas = new Set([...(d.marcas?.lidas ?? []), ...(d.marcas?.escritas ?? [])].map((x) => x[x.length - 1]));
-    const dita = ({ a, k, para }: (typeof setas)[number]) => !usadas.has(k) && donos.get(a.texto)?.size === 1 && donos.get(a.texto)!.has(String(para));
-    return setas.some((x) => dita(x) && rodeia(x.pontos)) ? setas.filter((x) => !dita(x)) : setas;
+    const dita = ({ a, k, para, corta }: (typeof setas)[number]) => (corta || !usadas.has(k)) && donos.get(a.texto)?.size === 1 && donos.get(a.texto)!.has(String(para));
+    return setas.some((x) => dita(x) && (x.corta || rodeia(x.pontos))) ? setas.filter((x) => !dita(x)) : setas;
   };
   const temSetas = (id: number): boolean => {
     if (!decididas) {

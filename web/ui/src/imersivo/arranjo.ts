@@ -933,6 +933,7 @@ export function acomodarNomes(m: Atores) {
     else if (a.forma !== 'aresta' && a.forma !== 'chao' && a.forma !== 'moldura') ocupado.push(caixa(a));
   }
   const tracos = [...m.values()].flatMap((a) => (a.forma === 'aresta' && a.pontos && a.alfa > 0.1 ? [a.pontos] : []));
+  const pontas = [...m.values()].flatMap((a) => (a.forma === 'aresta' && a.pontos?.length && a.alfa > 0.1 && a.seta ? [a.pontos[a.pontos.length - 1]] : []));
   /** Quanto dos traços o texto taparia. */
   const tapa = (x0: number, x1: number, y0: number, y1: number) => {
     let n = 0;
@@ -969,7 +970,8 @@ export function acomodarNomes(m: Atores) {
       const aqui = caixa({ ...a, x: l[0], y: l[1], anc: l[2] });
       const perto = dele ? ate(aqui, dele) : 0;
       const duvida = dele && perto < 60 && nos.some((q) => q !== dele && ate(aqui, q) < perto + 12) ? 500 : 0;
-      const nota = pior + Math.max(0, tapa(x0 + 3, x1 - 3, y0, y1) * 4 - (i ? 0 : 60)) + duvida;
+      const ponta = pontas.some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1 + 6) ? 160 : 0;
+      const nota = pior + ponta + Math.max(0, tapa(x0 + 3, x1 - 3, y0, y1) * 4 - (i ? 0 : 60)) + duvida;
       if (nota < melhor - 1) [melhor, onde, bate] = [nota, l, pior];
     });
     [a.x, a.y, a.anc] = onde;

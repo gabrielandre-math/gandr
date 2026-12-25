@@ -182,7 +182,8 @@ function notasLivres(c: Cena): Cena {
     const livre = (p: Peso, angulo: number, abre: number) => {
       const perto = Math.min(Math.PI, ...saem.map((a) => Math.abs(Math.atan2(Math.sin(a - angulo), Math.cos(a - angulo)))));
       const bate = [...nos.filter((x) => x !== no).map(pesoDe), ...postos].some((x) => Math.abs(x.x - p.x) < (x.w + p.w) / 2 + 3 && Math.abs(x.y - p.y) < (x.h + p.h) / 2 + 2);
-      return (perto > abre ? 1 : perto / abre) - (bate ? 5 : 0) - Math.min(0.6, linhas.reduce((n, q) => n + atras(q.pontos!, [p], 0), 0) / 40);
+      const ponta = linhas.some((q) => q.seta && Math.abs(q.pontos![q.pontos!.length - 1][0] - p.x) < p.w / 2 + 3 && Math.abs(q.pontos![q.pontos!.length - 1][1] - p.y) < p.h / 2 + 6);
+      return (perto > abre ? 1 : perto / abre) - (bate ? 5 : 0) - (ponta ? 0.5 : 0) - Math.min(0.6, linhas.reduce((n, q) => n + atras(q.pontos!, [p], 0), 0) / 40);
     };
     const embaixo: Peso = { x: o.x, y: o.y + o.h / 2 + 5 + h / 2, w, h };
     const lugares: [Peso, number, number, 'middle' | 'start' | 'end'][] = [
@@ -190,12 +191,15 @@ function notasLivres(c: Cena): Cena {
       [{ x: o.x + o.w / 2 + 5 + w / 2, y: o.y, w, h }, 0, 0.5, 'start'],
       [{ x: o.x - o.w / 2 - 5 - w / 2, y: o.y, w, h }, Math.PI, 0.5, 'end'],
       [{ x: o.x, y: o.y - o.h / 2 - 5 - h / 2, w, h }, -Math.PI / 2, 0.95, 'middle'],
+      // em cima, encostado num canto do nó: a seta entra pelo outro
+      [{ x: o.x - o.w / 2 + w / 2 - 6, y: o.y - o.h / 2 - 5 - h / 2, w, h }, -Math.PI * 0.72, 0.8, 'start'],
+      [{ x: o.x + o.w / 2 - w / 2 + 6, y: o.y - o.h / 2 - 5 - h / 2, w, h }, -Math.PI * 0.28, 0.8, 'end'],
     ];
     // um texto comprido na beira alarga o desenho, e a letra de tudo diminui: ali ele só vai quando embaixo não dá mesmo
     const notasDe = lugares.map(([p, a, abre], i) => livre(p, a, abre) - (i && notas.some((q) => q.texto!.length > 5) && (p.x - w / 2 < 0 || p.x + w / 2 > c.largura) ? 0.45 : 0));
     // embaixo é o de sempre: outro lado só quando ali a ligação atrapalha de verdade
     let k = 0;
-    if (notasDe[0] < 0.9) for (let i = 1; i < 4; i++) if (notasDe[i] > notasDe[k] + 0.25) k = i;
+    if (notasDe[0] < 0.9) for (let i = 1; i < lugares.length; i++) if (notasDe[i] > notasDe[k] + 0.25) k = i;
     const [p, , , ancora] = lugares[k];
     postos.push(p);
     if (!k) continue;

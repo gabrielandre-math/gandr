@@ -25,6 +25,7 @@ const MEDIDAS = {
   some: 'variável que some no passo que a usa',
   forma: 'estrutura que troca de forma sem crescer',
   lugar: 'estrutura que troca de lugar sem crescer',
+  passa: 'variável que passa para outra estrutura e troca de lugar',
   cortado: 'texto cortado com espaço do lado',
   apertado: 'texto maior do que a caixa dele',
   voa: 'no meio do gesto, texto fora da tela',
@@ -294,7 +295,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
       const [x, y] = [estruturas.get(id), antes.estruturas.get(era)];
       if (era === undefined || era === id || !x || !y || x.tipo !== y.tipo || x.n !== y.n || cam.passeia || antes.cam.passeia) continue;
       const [p, q] = [naTela(agora, x.cerco), naTela(antes, y.cerco)];
-      if (Math.abs(p[0] - q[0]) > 0.25 || Math.abs(p[1] - q[1]) > 0.25) achou('lugar', `${nome}: de ${q.map((n) => n.toFixed(2))} para ${p.map((n) => n.toFixed(2))}`);
+      if (Math.abs(p[0] - q[0]) > 0.25 || Math.abs(p[1] - q[1]) > 0.25) achou('passa', `${nome}: de ${q.map((n) => n.toFixed(2))} para ${p.map((n) => n.toFixed(2))}`);
     }
   }
 
