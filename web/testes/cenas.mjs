@@ -645,7 +645,7 @@ var j = 0;
 var fora = Time("Norte", 6);
 se j >= 0 e ganha(fora, tabela[j]) { escreva("sobe"); }
 `).catch((e) => ({ frases: [String(e)] }));
-    tem(frases, 'ganha(fora, "Leste") devolve verdadeiro?', 'o objeto numa pergunta aparece pelo nome, e não com todos os campos');
+    tem(frases, 'O programa chama ganha(fora, "Leste").', 'o objeto numa pergunta aparece pelo nome, e não com todos os campos');
   }
   {
     // quem usa `produzir` entrega um valor e espera: não termina, e o que tem por dentro não é argumento

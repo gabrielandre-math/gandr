@@ -1092,6 +1092,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   };
 
   /** A conta de cada linha pelo passo que a começou: a de uma linha que chama só fica pronta depois da volta. */
+  // (o que dois objetos somam é outro objeto: quem mostra é a chamada do operador)
+  for (const p of ps) for (const c of p.contas) if (c.calculos?.some((x) => ehObjeto(x.valor) || ehDados(x))) c.calculos = c.calculos.filter((x) => !ehObjeto(x.valor) && !ehDados(x));
   const daqueleComeco = new Map(ps.flatMap((p) => p.contas.map((c): [number, Conta] => [c.passo, c])));
   /** Quantas perguntas de cada linha já apareceram antes de ela chamar. */
   const perguntadas = new Map<Conta, number>();
@@ -1155,7 +1157,6 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       estado = em(k + 1);
       continue;
     }
-    for (const c of b.contas) if (c.calculos?.some((x) => ehObjeto(x.valor))) c.calculos = c.calculos.filter((x) => !ehObjeto(x.valor));
     contarComparacoes(b.contas);
     for (const c of b.contas) if (c.perguntas) nomearObjetos(c, c.fundo < a.quadros.length ? { ...a, quadros: a.quadros.slice(0, c.fundo) } : a);
     seguirPecas(a, b);
@@ -1202,6 +1203,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           feitas.add(daLinha);
         }
         prontos.add(fazendo);
+        /** De volta a quem o criou, o objeto já tem o que a última linha do construtor guardou nele. */
+        const comPronto = (p: Passo): Passo => ({ ...p, quadros: p.quadros.slice(0, A), linha: quem!.linha, montao: onde.montao[String(fazendo)] ? { ...p.montao, [fazendo]: onde.montao[String(fazendo)] } : p.montao });
         por(k, 'nasce', quem && quem.funcao !== 'construtor' && (B < A - 1 || acabou) ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b.cena ?? b, fazendo) : (b.cena ?? b), a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b.cena ?? b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
           alvo: { objeto: fazendo, pecas: [`no:${fazendo}`] },
           marco: 'criação',
@@ -1210,7 +1213,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         if (acabou) {
           passou = true;
           A--;
-          a = { ...a, quadros: a.quadros.slice(0, A), linha: quem.linha };
+          a = comPronto(a);
           dentro = a.quadros[A - 1];
           trecho = (de(a.arquivo)[quem.linha - 1] || '').replace(/^.*?\b(?=retorna\b)/, '');
           recebe = { linha: quem.linha, trecho: [0, 999] };
@@ -1220,7 +1223,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           if (quem && topo.funcao !== 'construtor' && B >= A) {
             passou = true;
             A--;
-            a = { ...a, quadros: a.quadros.slice(0, A), linha: quem.linha };
+            a = comPronto(a);
             dentro = a.quadros[A - 1];
             trecho = (de(a.arquivo)[quem.linha - 1] || '').trim().replace(/^.*?\b(?=retorna\b)/, '');
           }
@@ -1783,6 +1786,14 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       feitos.add(permuta.id);
       por(k, 'permuta', em(k + 1), 1200, [`${maiuscula(x)} e ${y} trocam de lugar. `, `Agora ${y} está na posição ${permuta.p} e ${x} na ${permuta.q}.`], { alvo: { pecas: [chaveDaCasa(d, b, pecas, 0, permuta.p), chaveDaCasa(d, b, pecas, 0, permuta.q)] }, marco: 'troca' });
       ultimaTroca.fim = saida.length;
+    }
+
+    // `var x = fila.remover(0)`: o item sai da fila, e só depois a variável o recebe
+    const saem = !voltou && fonte ? mudadosNaLinha(a, b, fonte) : null;
+    const itensDe = (p: Passo, id: number) => (p.montao[String(id)]?.itens ?? p.montao[String(id)]?.entradas ?? []).length;
+    if (saem && [...saem].some((id) => itensDe(b, id) < itensDe(a, id))) {
+      porDentro((id) => saem.has(id));
+      for (const id of saem) feitos.add(id);
     }
 
     // `var p` dentro de uma função é outra variável, mesmo quando fora dela existe uma com esse nome
