@@ -216,7 +216,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const homonimo = (d: Desenho, p: Passo) => {
     const q = p.quadros[p.quadros.length - 1];
     const s = p.quadros.length > 1 ? proprios.get(q.funcao) : undefined;
-    return !!s && d.nomes.length > 0 && d.nomes.every((n) => s.has(n)) && !q.variaveis.some((v) => ehRef(v.valor) && v.valor.ref === d.id % 1e9);
+    return !!s && d.nomes.length > 0 && d.nomes.every((n) => s.has(n)) && !q.variaveis.some((v) => ehRef(v.valor) && (v.valor.ref === d.id % 1e9 || (d.id > 1e10 && p.cobertas?.includes(v.valor.ref))));
   };
   {
     const ultimos = new Map<number, Desenho>();
@@ -249,7 +249,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const s = new Set<number>();
     // os objetos que as variáveis da linha seguram, como peças de um desenho
     const seguros = new Set(variaveisDe(p).filter((v) => nomes.has(v.nome) && ehRef(v.valor)).map((v) => `o${v.valor.ref}`));
-    for (const d of aVista(p)) if ((seguros.size && d.cena?.pecas.some((q) => seguros.has(q.chave ?? ''))) || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p.passo)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
+    // ou os que ela leu e mudou pelos campos, mesmo vindo de um vetor: `mato[i].vezes`
+    const tocados = [...seguros].map((x) => Number(x.slice(1))).concat(p.objetos?.lidas ?? [], p.objetos?.escritas ?? []);
+    for (const d of aVista(p)) if ((tocados.length && d.cobre && tocados.some((id) => d.cobre!.includes(id))) || (seguros.size && d.cena?.pecas.some((q) => seguros.has(q.chave ?? ''))) || d.marcas?.lidas.length || d.marcas?.escritas.length || d.nomes.some((n) => nomes.has(n.split('.').pop()!)) || grafos.get(p.passo)?.get(d.id)?.agora.some((a) => nomes.has(a.nome))) s.add(d.id);
     for (const [id, f] of fichas) if (aVista(p).some((d) => d.id === id) && ([...(p.objetos?.escritas ?? []), ...(p.objetos?.lidas ?? [])].some((x) => f.membros.has(x)) || variaveisDe(p).some((v) => nomes.has(v.nome) && ehRef(v.valor) && f.membros.has(v.valor.ref)))) s.add(id);
     if (temObjetos(p) && (p.desenhos.some((d) => guardados.has(d.id) && (d.marcas?.lidas.length || d.marcas?.escritas.length)) || p.objetos?.escritas.length || p.objetos?.lidas.length || variaveisDe(p).some((v) => nomes.has(v.nome) && ehRef(v.valor) && comLugar!.has(v.valor.ref)))) s.add(OBJETOS);
     return s;

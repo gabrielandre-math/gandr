@@ -1,0 +1,19 @@
+// o primeiro valor maior que x: os limites sao posicoes do vetor
+funcao primeiroMaior(xs: inteiro[], x: inteiro): inteiro {
+    var baixo = 0;
+    var alto = tamanho(xs);
+    enquanto baixo < alto {
+        const centro = (baixo + alto) / 2;
+        se xs[centro] > x { alto = centro; } senao { baixo = centro + 1; }
+    }
+    retorna baixo;
+}
+
+const alturas = [150, 155, 155, 160, 172, 180];
+var frase = "ana subiu a serra";
+para cada x em [155, 180] {
+    escreva("maior que", x, "comeca na posicao", primeiroMaior(alturas, x));
+}
+const corte = frase[4:9];
+escreva(corte, tamanho(corte));
+escreva(alturas[primeiroMaior(alturas, 155):]);

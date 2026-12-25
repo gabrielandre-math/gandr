@@ -388,7 +388,9 @@ export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh
           m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
         });
         const ramo = ramos?.get(p.chave ?? '');
-        if (ramo) m.set(`ramo:${d.id}:${p.chave}`, novo({ forma: 'texto', x: mx, y: my, texto: ramo, tam: 19, apagado: 0.4, camada: 1, tapa: 1 }));
+        // no meio da linha ou, se ali já tem um nome, mais perto do pai ou do lado
+        const lugares: Ator['lugares'] = [[mx, my, 'c'], [mx + (ax - mx) * 0.4, my + (ay - my) * 0.4, 'c'], ...[1, -1].map((s): [number, number, Ator['anc']] => [mx + nx * 16 * s, my + ny * 16 * s, nx * s > 0 ? 'e' : 'd'])];
+        if (ramo) m.set(`ramo:${d.id}:${p.chave}`, novo({ forma: 'texto', x: mx, y: my, texto: ramo, tam: 19, apagado: 0.4, camada: 1, tapa: 1, lugares }));
       };
       /** O nó que já saiu da estrutura, a ligação dele e o que está escrito nele. */
       const longe = (k = '') => (saiu && [...saiu].some((o) => k === o || k.startsWith(`${o}.`) || k.startsWith(`${o}>`) || k.startsWith(`${o}<`)) ? { apagado: 0.72 } : {});
