@@ -364,7 +364,8 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
                         e = sem_desembrulhar(objeto);
                         continue;
                     }
-                    (_, [k]) => {
+                    // `d.obter(k, [])`: a segunda parte é só o que vale sem a chave
+                    (_, [k]) | ("obter", [k, _]) => {
                         v.base = Caminho::de(objeto);
                         v.chave = Some(k.valor.clone());
                     }

@@ -357,6 +357,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const semOVetor = (p: Passo, ds: Desenho[]) => ds.flatMap((d) => (d.id < 1e9 || d.forma !== 'árvore' || ds.some((x) => x.id === d.id - 1e9) ? [] : p.desenhos.filter((x) => x.id === d.id - 1e9 && !x.cena)));
   /** Sem o vetor, cada nó mostra a posição dele, e os índices apontam para os nós. */
   const indicesNosNos = (m: Atores, ds: Desenho[], { passo: p, pecas }: Montagem) => {
+    const casas: [string, string][] = [];
     for (const d of semOVetor(p, ds)) {
       const comeco = `peca:${d.id}:`;
       const jaTem = new Set(ds.find((x) => x.id === d.id + 1e9)!.apontam?.map(([n]) => n));
@@ -369,13 +370,17 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const aqui = (d.apontados ?? []).filter((x) => x.eixo === 0 && x.valor === onde && !jaTem.has(x.nome));
         // do lado contrário ao da ligação que chega do pai
         const doPai = [...m].find(([k]) => k.startsWith(`cena:${d.id + 1e9}:`) && k.endsWith(`>${no.split(':').pop()}`))?.[1].pontos?.[0][0];
-        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + rx * 0.86 * (doPai !== undefined && doPai < a.x ? 1 : -1), y: a.y - ry * 0.98, texto: `${onde}`, tam: 20, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
+        casas.push([casa, no]);
+        const letra = Math.min(1, a.w / 73);
+        m.set(`num:${d.id}:0:${onde}`, novo({ forma: 'texto', x: a.x + rx * 0.86 * (doPai !== undefined && doPai < a.x ? 1 : -1), y: a.y - ry * 0.98, texto: `${onde}`, tam: 20 * letra, apagado: aqui.length ? 0 : 0.45, camada: 1 }));
         for (const x of aqui) {
           const lugares: Ator['lugares'] = [[a.x, a.y - ry - 22, 'c'], [a.x + rx + 12, a.y, 'e'], [a.x - rx - 12, a.y, 'd'], [a.x, a.y + ry + 32, 'c'], [a.x, a.y - ry - 49, 'c'], [a.x + rx + 12, a.y + 27, 'e'], [a.x - rx - 12, a.y + 27, 'd']];
-          m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: a.x, y: lugares[0][1], texto: x.nome, tam: 24, peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
+          m.set(`indice:${d.id}:${x.nome}`, novo({ forma: 'texto', x: a.x, y: lugares[0][1], texto: x.nome, tam: 24 * Math.max(0.8, letra), peso: 700, apagado: x.longe ? 0.55 : 0, camada: 5, tapa: 1, lugares }));
         }
       }
     }
+    // o que a linha leu do vetor acende no nó
+    if (casas.length) apelidos.set(m, new Map([...(apelidos.get(m) ?? []), ...casas]));
   };
   /** As peças de um passo, as que ficam grandes e as que viram uma linha. `soLugar`: só interessa o tamanho. */
   const pecasDe = (e: Montagem, fora: Set<string> | undefined, soLugar = false) => {

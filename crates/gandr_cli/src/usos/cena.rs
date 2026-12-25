@@ -160,6 +160,7 @@ impl Acompanha {
         self.aneis_da_cena(r, montao, u);
         self.passadas_da_cena(r, numeracao, montao, u);
         self.voltas_da_cena(r, montao, u);
+        self.dentro_da_cena(numeracao, montao, u);
         self.letras_da_cena(vm, r, montao, u);
         self.listas_da_cena(vm, numeracao, u);
         self.retas_da_cena(r, montao, u);
@@ -1117,6 +1118,31 @@ impl Acompanha {
                         }
                     }
                     Fontes::Nenhuma => {}
+                }
+            }
+        }
+    }
+
+    /// `para cada x em d[k]` e `para cada x em g.vizinhos(k)`: o que a volta
+    /// já percorreu do vetor que a estrutura guarda.
+    fn dentro_da_cena(&self, numeracao: &Numeracao, montao: &Montao, u: &mut UsosVistos) {
+        for q in &self.quadros {
+            for (laco, desde) in &q.lacos {
+                let l = &self.leituras;
+                if !l.voltas.iter().any(|v| v.laco == *laco && v.chave.is_some()) {
+                    continue;
+                }
+                let Some((e, onde)) = self.usos.vetor_da_volta(*desde) else {
+                    continue;
+                };
+                let Some(id) = numeracao.numero(e) else {
+                    continue;
+                };
+                if matches!(montao.get(&id), Some(Caixa::Vetor(xs)) if onde < xs.len()) {
+                    u.cena
+                        .passadas
+                        .entry(id)
+                        .or_insert_with(|| (0..=onde).collect());
                 }
             }
         }
