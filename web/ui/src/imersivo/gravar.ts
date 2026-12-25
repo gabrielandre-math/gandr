@@ -10,7 +10,7 @@ import { anotarNomes, semClasseNosNos } from './nome';
 import { comRegua, porCima } from './regua';
 import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
-import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores } from './prontas';
+import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores, voltamDaPausa } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -658,6 +658,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       todos.forEach(semPorDentro);
       semSetaDeQuemNaoLiga(todos);
       semSobras(todos);
+      voltamDaPausa(todos);
       abrirConstrutores(todos, linhas);
       dentroDasProntas(todos, linhas);
       semClasseNosNos(todos);
