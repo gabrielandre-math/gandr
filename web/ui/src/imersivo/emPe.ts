@@ -9,6 +9,7 @@ const LETRA = 7.4;
 const prontas = new WeakMap<Cena, Cena>();
 
 export function emPe(d: Desenho): Cena {
+  if (d.roda) return d.roda.emPe;
   const c = d.cena!;
   if (d.forma !== 'lista' && d.forma !== 'lista_dupla') return c;
   let r = prontas.get(c);

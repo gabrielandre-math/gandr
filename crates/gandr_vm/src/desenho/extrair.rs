@@ -58,6 +58,7 @@ impl<'a> Ctx<'a> {
             cena: false,
             papeis_da_classe: Default::default(),
             campos_chave: Default::default(),
+            associacoes: Default::default(),
             legenda: Vec::new(),
             destaques: Vec::new(),
         }
@@ -181,6 +182,8 @@ pub(super) struct Ctx<'a> {
     /// Por classe, o campo que repete a chave do dicionário que guarda o
     /// objeto: `mapa[chave] = novo Entrada(chave, valor)`.
     pub(super) campos_chave: std::cell::OnceCell<HashMap<&'a str, &'a str>>,
+    /// Os objetos desta classe, na lista de um da outra, são ligações dele?
+    pub(super) associacoes: std::cell::RefCell<HashMap<(String, String), bool>>,
     pub(super) legenda: Vec<Txt>,
     /// Valores destacados (vetores já abertos), com o índice do rótulo.
     destaques: Vec<(usize, Visto)>,

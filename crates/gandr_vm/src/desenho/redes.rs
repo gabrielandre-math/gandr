@@ -200,6 +200,8 @@ impl<'a> Ctx<'a> {
         let sabido = diz(nome, DE_GRAFO) || self.de_classe_grafo(dona);
         let rede = match self.caixa(v)? {
             Caixa::Dicionario(xs) => self.rede_de_dicionario(*id, xs, sabido)?,
+            // `arestas = [[0, 1], [0, 2]]`: cada linha é uma ligação
+            Caixa::Vetor(xs) if diz(nome, &["aresta", "edge"]) && self.de_pares(xs) => return None,
             Caixa::Vetor(xs) if sabido && !xs.is_empty() && !self.quadrada(xs) => {
                 self.rede_de_vetor(*id, xs)?
             }
@@ -229,7 +231,13 @@ impl<'a> Ctx<'a> {
         } else {
             return None;
         };
-        Some(self.desenho_da_rede(*id, rede, dona))
+        let da_lista = rede.porque.starts_with("cada casa");
+        let mut d = self.desenho_da_rede(*id, rede, dona);
+        if let (true, Corpo::Grafo { vertices, .. }) = (self.cena && da_lista, &d.corpo) {
+            d.pintura.chaves = super::cena::chaves_de("g", vertices);
+            d.pintura.da_lista = true;
+        }
+        Some(d)
     }
 
     /// O objeto que guarda o campo é de uma classe `Grafo`?
@@ -241,6 +249,17 @@ impl<'a> Ctx<'a> {
             }
             _ => false,
         }
+    }
+
+    /// Vetores ou tuplas de dois valores simples, todos.
+    fn de_pares(&self, xs: &[Visto]) -> bool {
+        xs.len() > 1
+            && xs.iter().all(|x| match self.caixa(x) {
+                Some(Caixa::Vetor(ys) | Caixa::Tupla(ys)) => {
+                    ys.len() == 2 && ys.iter().all(|y| matches!(y, Visto::Simples { .. }))
+                }
+                _ => false,
+            })
     }
 
     /// `n` vetores de `n` valores simples.
@@ -547,6 +566,64 @@ impl<'a> Ctx<'a> {
         })
     }
 
+    /// Os objetos da classe `item`, guardados numa lista de `vertice`, ligam um
+    /// vértice a outro? `Livro` diz com que `Leitor` está, e o leitor guarda os
+    /// livros dele: o livro volta para quem o guarda, não leva a outro leitor.
+    fn liga_vertices(&self, vertice: &str, item: &str) -> bool {
+        if !self.cena {
+            return true;
+        }
+        let chave = (vertice.to_string(), item.to_string());
+        if let Some(&r) = self.associacoes.borrow().get(&chave) {
+            return r;
+        }
+        let (mut volta, mut segue) = (false, false);
+        for (id, c) in &self.montao {
+            let Caixa::Objeto { classe, campos } = c else {
+                continue;
+            };
+            if **classe != *vertice {
+                continue;
+            }
+            let itens = campos.iter().filter_map(|(_, v)| match self.caixa(v) {
+                Some(Caixa::Vetor(ys)) => Some(ys),
+                _ => None,
+            });
+            for y in itens.flatten() {
+                let Some(Caixa::Objeto { classe: e, campos }) = self.caixa(y) else {
+                    continue;
+                };
+                if **e != *item {
+                    continue;
+                }
+                for (_, v) in campos {
+                    let Visto::Ref(i) = v else { continue };
+                    if matches!(self.caixa(v), Some(Caixa::Objeto { classe: k, .. }) if self.classes.aparentadas(vertice, k))
+                    {
+                        volta |= i == id;
+                        segue |= i != id;
+                    }
+                }
+            }
+        }
+        // com as listas ainda vazias, quem decide é a classe: uma ligação não
+        // guarda uma lista nem um nome, e não troca de destino
+        let de_ligacao = || {
+            self.classes.campos_vazios(item).iter().all(|(c, _)| {
+                match self.classes.tipo(item, c) {
+                    Some(TipoCampo::Vetor(_) | TipoCampo::Dicionario(_)) => false,
+                    Some(TipoCampo::Classe(t)) if self.classes.aparentadas(vertice, t) => {
+                        !self.classes.indicios.muda(item, c)
+                    }
+                    _ => !NOME_DO_VERTICE[..1].contains(&normal(c).as_str()) && normal(c) != "titulo",
+                }
+            })
+        };
+        let r = segue || !volta && de_ligacao();
+        self.associacoes.borrow_mut().insert(chave, r);
+        r
+    }
+
     /// O campo com as arestas do vértice `id`: uma lista de objetos que
     /// guardam outro vértice da mesma família.
     fn campo_das_arestas(&self, id: u64) -> Option<(&'a Txt, u64, &'a [Visto])> {
@@ -560,7 +637,9 @@ impl<'a> Ctx<'a> {
             let declarada = match self.classes.tipo(classe, c) {
                 Some(TipoCampo::Vetor(t)) => match &**t {
                     TipoCampo::Classe(e) => {
-                        !self.classes.aparentadas(classe, e) && self.aponta_para(e, classe)
+                        !self.classes.aparentadas(classe, e)
+                            && self.aponta_para(e, classe)
+                            && self.liga_vertices(classe, e)
                     }
                     _ => false,
                 },
@@ -585,7 +664,7 @@ impl<'a> Ctx<'a> {
         let Some(Caixa::Objeto { classe: e, campos }) = self.caixa(x) else {
             return None;
         };
-        if self.classes.aparentadas(classe, e) {
+        if self.classes.aparentadas(classe, e) || !self.liga_vertices(classe, e) {
             return None;
         }
         let vertices: Vec<(String, u64)> = campos
@@ -1034,7 +1113,12 @@ impl<'a> Ctx<'a> {
             }
         };
         let daqui = |e: u64| e == id || Some(e) == dona || r.vizinhancas.contains_key(&e);
+        let de_ligacoes = r.porque.starts_with("cada casa");
         for x in &u.nomeadas {
+            // a posição numa lista de ligações é o número de uma ligação
+            if de_ligacoes && x.estrutura == Some(id) {
+                continue;
+            }
             let numero = matches!(&x.valor, Visto::Simples { tipo, .. } if *tipo == "inteiro");
             let serve = !numero
                 || x.estrutura.is_some_and(|e| {

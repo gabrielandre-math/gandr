@@ -1,6 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
+import { emRodas } from './roda';
 import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -120,7 +121,8 @@ function semNomes(d: Desenho): Desenho {
  */
 function fixarGrafos(passos: Passo[]) {
   const eVertice = (q: Peca) => !!q.chave && (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel !== 'etiqueta'));
-  const linhas = (d: Desenho) => d.cena!.pecas.filter((q) => q.tipo === 'linha').length;
+  // quem tem os números embaixo dos vértices já guarda o lugar deles
+  const linhas = (d: Desenho) => d.cena!.pecas.filter((q) => q.tipo === 'linha').length * 100 + Math.min(99, d.cena!.pecas.filter((q) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '')).length);
   const vertices = (d: Desenho) => d.cena!.pecas.filter(eVertice);
   const deles = new Map<number, { modelo: Desenho; nota: number; todos: Set<string> }>();
   const vistos = new Map<unknown, Desenho>();
@@ -128,7 +130,7 @@ function fixarGrafos(passos: Passo[]) {
     for (const d of p.desenhos) {
       if (d.forma !== 'grafo' || !d.cena) continue;
       const vs = vertices(d);
-      const nota = vs.length * 1e4 + linhas(d);
+      const nota = vs.length * 1e6 + linhas(d);
       const g = deles.get(d.id);
       if (!g) deles.set(d.id, { modelo: d, nota, todos: new Set(vs.map((q) => q.chave!)) });
       else {
@@ -320,6 +322,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       if (resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set());
       escolherFormas(todos, doAluno);
       fixarGrafos(todos);
+      emRodas(todos);
       respondidos.sort((a, b) => a - b);
       const feitas = new Set<object>();
       for (const p of todos) {

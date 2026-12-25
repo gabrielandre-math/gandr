@@ -552,6 +552,15 @@ fn cena_do_painel(d: &Desenho) -> Json {
         if let Some(v) = &p.escolhidas {
             t.inserir("escolhidas", lista(v));
         }
+        if p.da_lista {
+            t.inserir("daLista", true);
+        }
+        if p.anotados {
+            t.inserir("anotados", true);
+        }
+        if let Some(n) = p.grupos {
+            t.inserir("grupos", n);
+        }
         j.inserir("pintura", t);
     }
     if !d.campos.is_empty() {

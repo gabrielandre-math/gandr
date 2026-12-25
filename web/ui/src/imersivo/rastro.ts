@@ -149,13 +149,15 @@ export interface Desenho {
   apontam?: [string, string][];
   inferida?: boolean;
   /** Num grafo, o que as outras estruturas do programa dizem dele: a chave de cada vértice, quem já foi visitado, a ligação escolhida e as variáveis que dizem um vértice. */
-  pintura?: { chaves: string[]; ponteiros: string[]; andam: string[]; vistos?: string[]; escolhidas?: string[] };
+  pintura?: { chaves: string[]; ponteiros: string[]; andam: string[]; vistos?: string[]; escolhidas?: string[]; daLista?: boolean; anotados?: boolean; grupos?: number };
   /** Feito das classes e das coleções do programa, e não das da biblioteca: a frase sai da memória. */
   doPrograma?: boolean;
   /** O desenho como o núcleo mandou, para a frase do passo. */
   inteiro?: Desenho;
   /** O nome no alto do bloco, quando não é o da variável. */
   rotulo?: string;
+  /** Uma lista que dá a volta, em roda: a da tela deitada e a da tela em pé. */
+  roda?: { deitada: Cena; emPe: Cena };
 }
 export interface Passo {
   /** O número do passo na execução inteira. */

@@ -1069,6 +1069,21 @@ impl<'a> Ctx<'a> {
                 });
             }
         }
+        // só um dos dois tem um nome conhecido (`seg` e `ant`)
+        let sem_lados = p.filhos.is_empty()
+            && [&p.esquerda, &p.direita, &p.pai].iter().all(|x| x.is_none());
+        let par = |a: &String, b: &String| {
+            (sem_lados && ind.em_par(classe, a) && ind.em_par(classe, b)).then(|| {
+                FormaDosNos::ListaDupla {
+                    proximo: a.clone(),
+                    anterior: b.clone(),
+                }
+            })
+        };
+        match (&p.proximo, &p.anterior, p.outras.as_slice()) {
+            (Some(a), None, [b]) | (None, Some(b), [a]) => return par(a, b),
+            _ => {}
+        }
         let nomeadas = [&p.proximo, &p.anterior, &p.esquerda, &p.direita, &p.pai];
         let ([a, b], true, true) = (
             p.outras.as_slice(),

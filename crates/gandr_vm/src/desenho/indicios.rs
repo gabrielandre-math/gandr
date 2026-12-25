@@ -56,6 +56,19 @@ pub struct Papel {
     /// Cada casa guarda o começo de uma corrente de nós (os baldes de uma
     /// tabela de espalhamento).
     pub correntes: bool,
+    /// O programa anda de casa em casa pelo valor delas: `v = pai[v]`.
+    pub anda: bool,
+    /// O programa pergunta se a casa guarda um número negativo ou nulo: é o
+    /// jeito dele de dizer "ainda não".
+    pub espera_negativo: bool,
+    /// O mesmo, com o zero, num vetor em que ele só guarda, sem somar.
+    pub espera_zero: bool,
+    /// O programa escreve em casas escolhidas dela.
+    pub escrita: bool,
+    /// Ela só ganha itens, um por vez: é o que o programa vai escolhendo.
+    pub so_ganha: bool,
+    /// Depois da última casa vem a primeira: `v[(i + 1) % n]`.
+    pub circular: bool,
 }
 
 /// O papel de cada variável e de cada campo do programa.
@@ -230,7 +243,10 @@ impl Indicios {
     pub fn vazio(&self) -> bool {
         self.papeis
             .iter()
-            .all(|p| p.rede.is_none() && p.arvore.is_none() && !p.sobe && !p.correntes)
+            .all(|p| {
+                p.rede.is_none() && p.arvore.is_none() && !p.sobe && !p.correntes && !p.anda
+                    && !p.circular
+            })
     }
 
     /// Os papéis de cada objeto do retrato, por todos os nomes que dão nele

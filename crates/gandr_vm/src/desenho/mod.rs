@@ -496,6 +496,14 @@ pub struct Pintura {
     pub andam: Vec<Txt>,
     /// A chave de cada vértice, na ordem do número dele.
     pub chaves: Vec<String>,
+    /// O grafo é o de uma lista de ligações: quem está em jogo é um item dela.
+    pub da_lista: bool,
+    /// Em quantos grupos o programa já juntou os vértices, quando uma floresta
+    /// o diz.
+    pub grupos: Option<usize>,
+    /// Cada vértice mostra um número do programa: o que ele é não se confunde
+    /// com por onde o programa passou.
+    pub anotados: bool,
 }
 
 /// Os lugares ocupados de uma fila circular com `capacidade` lugares.
