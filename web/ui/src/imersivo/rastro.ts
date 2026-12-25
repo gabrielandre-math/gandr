@@ -280,6 +280,8 @@ export interface Passo {
   molde?: Passo;
   /** Os nós que já saíram da estrutura: ninguém mais chega neles, e eles ainda apontam para quem ficou. */
   sairam?: Set<string>;
+  /** Eles não foram tirados: o programa só passou por eles, e as ligações continuam. */
+  soPassou?: boolean;
   /** Os campos (`Caixa.cliente`) que não dizem quem o objeto é, e as classes que vão junto do nome. */
   semNome?: Set<string>;
   comClasse?: Set<string>;
@@ -352,10 +354,32 @@ function comODoFim(r: Rastro): Passo[] {
   // cada passo mostra a memória antes da linha dele: o que a última linha mudou só aparece em `depois`
   const memoria = r.depois ? { ...r.depois, desenhos: comIndices(r.depois, u), quadros: u.quadros.slice(0, 1).map((q) => ({ ...q, variaveis: [] })) } : { quadros: u.quadros.slice(0, 1), desenhos: u.desenhos.filter((d) => !d.espera) };
   const fim: Passo = { ...u, cena: undefined, pronta: undefined, valores: undefined, ...memoria, passo: u.passo + 1, saida: r.saida, contas: r.fim, objetos: { lidas: [], escritas: [], passadas: [] } };
+  comOResultado(fim, r.passos);
   fins.set(r, fim);
   return [...r.passos, fim];
 }
 const fins = new WeakMap<Rastro, Passo>();
+/** Um desenho como ele estava, sem os nomes nem o que a linha fazia nele. */
+const parado = (d: Desenho): Desenho => ({ ...d, marcas: undefined, apontados: undefined, apontam: undefined, trecho: undefined, daVez: undefined, nomes: [], cena: { ...d.cena!, pecas: d.cena!.pecas.filter((q) => !q.chave?.startsWith('nome:')).map((q) => ({ ...q, uso: undefined, ativo: undefined })) } });
+const nosDe = (ds: Desenho[]) => new Set(ds.flatMap((d) => (d.cena?.pecas ?? []).flatMap((q) => (q.tipo !== 'linha' && /^o\d+$/.test(q.chave ?? '') ? [q.chave!] : []))));
+/** A última cena guarda a estrutura que o programa montou, mesmo quando nenhuma variável chega mais nela inteira. */
+function comOResultado(fim: Passo, passos: Passo[]) {
+  const comCena = (p: Passo) => p.desenhos.filter((d) => d.cena && !d.espera);
+  const trocar = (x: Passo, sairam?: Set<string>) => Object.assign(fim, { desenhos: [...fim.desenhos.filter((d) => !d.cena), ...comCena(x).map(parado)], montao: { ...x.montao, ...fim.montao }, cobertas: [...new Set([...(x.cobertas ?? []), ...(fim.cobertas ?? [])])], ...(sairam ? { sairam, soPassou: true } : {}) });
+  // `novo Torneio(...).realizar()`: nenhuma variável segura a árvore, e ela é o resultado
+  if (!fim.desenhos.length && !fim.globais.some((v) => ehRef(v.valor))) {
+    const x = passos.findLast((p) => comCena(p).length > 0);
+    if (x) trocar(x);
+    return;
+  }
+  // o laço que só percorre a lista passa pelos nós e os deixa para trás: eles continuam lá, apagados, porque nada mudou neles
+  const ficam = nosDe(fim.desenhos);
+  if (!ficam.size) return;
+  const mudou = passos.findLastIndex((p) => !!p.objetos?.escritas.length) + 1;
+  const x = passos[mudou];
+  const eram = x ? nosDe(comCena(x)) : ficam;
+  if (eram.size > ficam.size && [...ficam].every((k) => eram.has(k))) trocar(x, new Set([...eram].filter((k) => !ficam.has(k))));
+}
 
 /** As linhas do arquivo em que o passo está. */
 export function linhasDe(r: Pick<Rastro, 'codigo' | 'arquivos'>): (arquivo?: string) => string[] {

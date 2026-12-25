@@ -55,6 +55,8 @@ export interface Tamanhos {
   tabela: Map<number, [number, number]>;
   /** Das que só crescem: até que passo ficam com no máximo metade do que vão ter, e o tamanho até lá. */
   metade: Map<number, { ate: number; itens: number; tabela: [number, number] }>;
+  /** Dos desenhos que ficam menores depois de prontos (o nó solto que entrou na lista): a partir de que passo, e o maior que ficam daí em diante. */
+  prontas: Map<number, { de: number; w: number; h: number }>;
   /** Os vetores que guardam uma tabela, com o tanto de casas de cada linha dela. */
   dobra: Map<number, number>;
   /** Destes, os que são lidos com `l * largura + c`: as letras dos nomes que param juntos numa linha, e quantos param na mesma coluna. */
@@ -493,7 +495,8 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       const c = naTela(d, estreita);
       t.virados.set(d.id, [Math.max(w, c.largura), Math.max(h, c.altura)]);
     }
-  for (const [id, n] of emFila) if (n > 3) t.dobradas.set(id, [2, 3, 4].filter((k) => n / k >= 1.5).map((k) => ({ porLinha: Math.ceil(n / k), w: 0, h: 0 })));
+  // uma fila de poucos nós não se quebra: numa linha só se vê que é uma lista
+  for (const [id, n] of emFila) if (n > 5) t.dobradas.set(id, [2, 3, 4].filter((k) => n / k >= 1.5).map((k) => ({ porLinha: Math.ceil(n / k), w: 0, h: 0 })));
   for (const p of passos)
     for (const d of p.desenhos)
       if (d.cena && !vistos.has(d.cena)) {
@@ -533,7 +536,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras && itens > 2 * Math.max(0, ...q.tamanhos)) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), metade: new Map(), prontas: new Map(), dobra: new Map(), linhaEColuna: new Map(), desiguais: new Set(), comColecao: new Set(), fileiras: new Map(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
@@ -646,6 +649,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
     for (const p of ps) t.faseDe.set(p, i);
     return medirCenas(ps, estreita, fundas);
   });
+  acharProntas(t, passos, estreita);
   // se a árvore pode vir recuada, isso vale do começo ao fim
   const recuos = new Map<number, [number, number]>();
   for (const f of t.fases) for (const [id, m] of f.recuada) recuos.set(id, [(recuos.get(id)?.[0] ?? 0) + m.vezes, (recuos.get(id)?.[1] ?? 0) + m.contra]);
@@ -676,6 +680,31 @@ function acharMetades(t: Tamanhos, passos: Passo[]) {
     t.metade.set(id, { ate, itens: metade, tabela: [Math.min(l, metade), c] });
   }
 }
+/** Enquanto uma lista é montada, o nó novo espera solto embaixo dela. Pronta, ela não precisa mais desse lugar. */
+function acharProntas(t: Tamanhos, passos: Passo[], estreita: boolean) {
+  const vidas = new Map<number, { passo: number; i: number; w: number; h: number }[]>();
+  passos.forEach((p, i) => {
+    for (const d of p.desenhos) {
+      if (!d.cena || d.forma === 'grafo') continue;
+      const c = naTela(d, estreita);
+      const v = vidas.get(d.id) ?? vidas.set(d.id, []).get(d.id)!;
+      const u = v[v.length - 1];
+      if (!u || u.w !== c.largura || u.h !== c.altura) v.push({ passo: p.passo, i, w: c.largura, h: c.altura });
+    }
+  });
+  for (const [id, v] of vidas) {
+    const area = Math.max(...v.map((x) => x.w)) * Math.max(...v.map((x) => x.h));
+    let achou: { de: number; w: number; h: number } | undefined;
+    let [w, h] = [0, 0];
+    for (let k = v.length - 1; k > 0; k--) {
+      [w, h] = [Math.max(w, v[k].w), Math.max(h, v[k].h)];
+      if (w * h > area * 0.72) break;
+      if (passos.length - v[k].i >= Math.max(20, passos.length * 0.15)) achou = { de: v[k].passo, w, h };
+    }
+    if (achou) t.prontas.set(id, achou);
+  }
+}
+export const estaPronta = (t: Tamanhos, id: number, p: Passo) => { const m = t.prontas.get(id); return m && moldeDe(p).passo >= m.de ? m : undefined; };
 /** Está na parte em que ela ainda é pequena? */
 export const naMetade = (t: Tamanhos, id: number, p: Passo) => { const m = t.metade.get(id); return m && moldeDe(p).passo < m.ate ? m : undefined; };
 
