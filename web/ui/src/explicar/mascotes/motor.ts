@@ -27,6 +27,8 @@ export interface Opcoes {
   folga?: number;
   /** Quanto o canvas passa da caixa dele, dos lados e em cima, para o pulo e a inclinação não serem cortados. */
   sobra?: [number, number];
+  /** Quanto do pulo aparece, de 0 a 1: um rosto que enche a janela quase não sai do lugar. */
+  salto?: number;
   /** Cochila depois de um tempo sem nada acontecer. */
   cochila?: boolean;
   /** Fica quieto: um quadro só, sem relógio. */
@@ -202,7 +204,7 @@ export class Mascote {
   desenhar() {
     const { canvas: cv, ctx, v, corpo: b, f, quem } = this;
     if (!ctx) return;
-    const { folga = 1.24, sombra = true, sobra: [lados, cima] = [0, 0] } = this.op;
+    const { folga = 1.24, sombra = true, sobra: [lados, cima] = [0, 0], salto = 1 } = this.op, vy = v.y * salto;
     const dpr = Math.min(devicePixelRatio || 1, 3), W = Math.round((cv.clientWidth || 100) * dpr), H = Math.round((cv.clientHeight || 100) * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     ctx.clearRect(0, 0, W, H);
@@ -219,7 +221,7 @@ export class Mascote {
       x *= 1 + mu * (0.13 * (1 - u) * (1 - u) - 0.09 * u); h -= mu * 0.17 * h * (0.4 + 0.6 * u) + mu * 0.018 * u * Math.cos(x * 2.6);
       y = h * alto; x += this.topo * u * u * 0.9 + 0.006 * Math.sin(relogio * 2.2 + y * 3 + semente);
       x *= 1 + v.amassa * 0.75; y *= 1 - v.amassa;
-      return [cx + (cs * x - sn * y) * e, chaoY - (sn * x + cs * y + v.y) * e - sobra];
+      return [cx + (cs * x - sn * y) * e, chaoY - (sn * x + cs * y + vy) * e - sobra];
     };
     if (sombra) {
       const s = 1 - entre(v.y, 0, 1) * 0.75;
@@ -231,7 +233,7 @@ export class Mascote {
     const ps = b.ps.map(([x, y]) => lugar(...mexido(gc * x - gs * y, gs * x + gc * y)));
     let baixo = -Infinity;
     for (const q of ps) if (q[1] > baixo) baixo = q[1];
-    sobra = baixo - (chaoY - v.y * e);
+    sobra = baixo - (chaoY - vy * e);
     for (const q of ps) q[1] -= sobra;
     for (const q of this.bolinhas) if (q.r > 0.004 && q.o > 0.01) { // atrás do corpo, para não cobrir os olhos
       const [x, y] = q.presa ? lugar(q.x, q.y) : [cx + q.x * e, chaoY - (q.y - b.chao) * e];
@@ -290,7 +292,7 @@ export class Mascote {
   }
 }
 /** A hora de cada expressão que serve para uma figura parada. */
-const POSE_FIXA: Partial<Record<Expressao, number>> = { preocupado: 1.5, comemora: 0.4, cumprimenta: 0.75, ideia: 1.55, surpreso: 0.32, confuso: 0.8, orgulhoso: 0.8, acorda: 0.25, aceno: 0.55, dormindo: 3, pensando: 0.9 };
+const POSE_FIXA: Partial<Record<Expressao, number>> = { preocupado: 1.5, comemora: 0.4, cumprimenta: 0.75, ideia: 1.55, surpreso: 0.32, confuso: 0.8, orgulhoso: 0.8, acorda: 0.25, aceno: 0.55, pulo: 0.37, dormindo: 3, pensando: 0.9 };
 
 // ===== o relógio de todos ========================================================================
 const vivos = new Map<HTMLCanvasElement, Mascote>();

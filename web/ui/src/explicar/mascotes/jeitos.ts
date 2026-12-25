@@ -42,10 +42,10 @@ export interface Instante {
 }
 export type Mania = 'olha' | 'inclina' | 'proprio' | 'pisca' | 'estica';
 export type Humor = 'parado' | 'ouvindo' | 'curioso' | 'pensando' | 'falando' | 'preocupado' | 'dormindo';
-export type Gesto = 'cumprimenta' | 'ideia' | 'surpreso' | 'comemora' | 'orgulhoso' | 'confuso' | 'acorda' | 'aceno';
+export type Gesto = 'cumprimenta' | 'ideia' | 'surpreso' | 'comemora' | 'orgulhoso' | 'confuso' | 'acorda' | 'aceno' | 'pulo';
 export type Expressao = Humor | Gesto;
 /** Quanto dura cada gesto, em segundos. Depois ele volta para o humor em que estava. */
-export const DURACAO: Record<Gesto, number> = { cumprimenta: 2.3, ideia: 2, surpreso: 1.2, comemora: 2.64, orgulhoso: 2.6, confuso: 2.4, acorda: 0.9, aceno: 1.1 };
+export const DURACAO: Record<Gesto, number> = { cumprimenta: 2.3, ideia: 2, surpreso: 1.2, comemora: 2.64, orgulhoso: 2.6, confuso: 2.4, acorda: 0.9, aceno: 1.1, pulo: 0.86 };
 
 const seno = Math.sin;
 /** O valor da última pose que já começou. */
@@ -236,6 +236,15 @@ const JEITOS: Record<Expressao, (s: Instante) => void> = {
     const { p, os, t } = s;
     p.sobe = em(t, [0, 0.35], [0.14, -0.34], [0.4, 0.26], [0.6, -0.05], [0.75, 0.15]); p.amassa = em(t, [0, -0.08], [0.14, 0.17], [0.4, -0.1], [0.6, 0.06], [0.75, 0]);
     if (t > 0.3) rindo(os);
+  },
+
+  pulo(s) { // um pulo só, sem festa
+    const { p, os, t, f } = s, no = 0.13, ar = 0.48;
+    if (t < no) p.amassa = 0.28;
+    else if (t < no + ar) { const q = (t - no) / ar; p.y = 4 * q * (1 - q) * 0.4 * f.salto; p.amassa = -0.22 * Math.cos(q * Math.PI); }
+    else p.amassa = 0.18;
+    p.sobe = 0.16; p.proprio = t >= no && t < no + ar ? 0.9 : 0;
+    rindo(os);
   },
 };
 export const EXPRESSOES = Object.keys(JEITOS) as Expressao[];
