@@ -62,9 +62,9 @@ export interface Pilha {
 }
 const pilhas = new WeakMap<Passo, Pilha>();
 const [LINHA_DA_PILHA, NA_PILHA] = [54, 6];
-/** Só quando as chamadas não mexem em nenhuma estrutura: aí o assunto do programa são elas. */
+/** Só quando as chamadas não mexem em nenhuma estrutura, a não ser ler as letras de um texto: aí o assunto do programa são elas. */
 export function pilhaDe(passos: Passo[]): Pilha | undefined {
-  const mexe = (p: Passo) => p.quadros.length > 1 && (!!p.reta || !!p.letras?.length || p.desenhos.some((d) => d.marcas?.lidas.length || d.marcas?.escritas.length));
+  const mexe = (p: Passo) => p.quadros.length > 1 && (!!p.reta || p.desenhos.some((d) => d.marcas?.lidas.length || d.marcas?.escritas.length));
   return passos.some(recursaoEm) && !passos.some(mexe) ? pilhas.get(passos[0]) : undefined;
 }
 function medirPilha(passos: Passo[], evs: Acontecimento[]) {
@@ -73,10 +73,12 @@ function medirPilha(passos: Passo[], evs: Acontecimento[]) {
     for (const [i, a] of para.andares.entries()) {
       if (!i) continue;
       r.linhas = Math.max(r.linhas, Math.min(i, NA_PILHA));
-      [r.titulo, r.texto] = [Math.max(r.titulo, Math.min(a.titulo.length, 24)), Math.max(r.texto, Math.min(a.texto.length, 24))];
+      [r.titulo, r.texto] = [Math.max(r.titulo, Math.min(a.titulo.length, 30)), Math.max(r.texto, Math.min(a.texto.length, 24))];
     }
   if (r.linhas > 2) pilhas.set(passos[0], r);
 }
+/** `t = "aab"  i = 0  p = …`: o que a chamada recebeu já está no nome dela. */
+const textoDaChamada = (t: string) => (t === VAO ? 'espera' : t.length > 24 && / = /.test(t) ? '' : cortar(t, 24));
 export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
   const w = (a.titulo + a.texto) * 24 * 0.6 + 72;
   const alto = LINHA_DA_PILHA + 6;
@@ -95,8 +97,8 @@ export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
         const em = d === abertas.length - 1;
         const cy = y0 + 40 + k * alto + LINHA_DA_PILHA / 2;
         m.set(`pilha:${d}`, novo({ x, y: cy, w, h: LINHA_DA_PILHA, esp: em ? 26 : 14, r: 6, apagado: em ? 0 : 0.3 }));
-        m.set(`pilha:nome:${d}`, novo({ forma: 'texto', x: x - w / 2 + 20, y: cy, anc: 'e', texto: cortar(c.titulo, 24), tam: 24, peso: em ? 600 : 400, apagado: em ? 0 : 0.3, camada: 2 }));
-        if (c.texto) m.set(`pilha:texto:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto: c.texto === VAO ? 'espera' : cortar(c.texto, 24), tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
+        m.set(`pilha:nome:${d}`, novo({ forma: 'texto', x: x - w / 2 + 20, y: cy, anc: 'e', texto: cortar(c.titulo, 30), tam: 24, peso: em ? 600 : 400, apagado: em ? 0 : 0.3, camada: 2 }));
+        if (textoDaChamada(c.texto)) m.set(`pilha:texto:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto: textoDaChamada(c.texto), tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
       });
     },
   };
