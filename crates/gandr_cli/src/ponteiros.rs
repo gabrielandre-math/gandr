@@ -51,6 +51,19 @@ pub struct Ponto {
     /// Os trechos do código em que ela indexa, quando são todos de um `se` que
     /// acaba em `retorna`: na chamada que não entra ali, ela não é posição.
     pub so_em: Vec<(u32, u32)>,
+    /// O programa usa a mesma variável em mais de um laço, cada vez do começo.
+    pub vida: Option<Vida>,
+}
+
+/// As vidas de uma variável que recomeça: em `para (i = 0; ...)` depois de
+/// outro `para (i = 0; ...)`, o `i` do segundo não aponta para o vetor que só
+/// o primeiro percorre.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Vida {
+    /// Os laços em que ela recomeça, na ordem do código.
+    pub lacos: Vec<usize>,
+    /// Desses, os que usam a estrutura com ela.
+    pub com: Vec<usize>,
 }
 
 /// A posição que uma conta dá.
@@ -289,6 +302,12 @@ struct Analise<'a> {
     descontam: Vec<Span>,
     /// O bloco que acaba em `retorna` em volta do nó de agora.
     so_em: Option<(u32, u32)>,
+    /// O trecho de cada laço e os laços em volta dele.
+    trechos_dos_lacos: HashMap<usize, (Span, Vec<usize>)>,
+    /// `x = e` com um valor que não depende de `x`: onde, e em que laços.
+    recomecam: HashMap<Lugar, Vec<(Span, Vec<usize>)>>,
+    /// O `i = 0` do cabeçalho de um `para`, e o laço.
+    no_cabecalho: HashMap<(u32, u32), usize>,
 }
 
 /// O que é preciso saber das leituras: o número de cada função e de cada laço
@@ -919,6 +938,9 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
         mudam_em: HashSet::new(),
         descontam: Vec::new(),
         so_em: None,
+        trechos_dos_lacos: HashMap::new(),
+        recomecam: HashMap::new(),
+        no_cabecalho: HashMap::new(),
     };
     // primeiro, de quem é cada nome
     for (m, &principal) in p.modulos.iter().zip(n.principais) {
@@ -1141,6 +1163,10 @@ impl<'a> Analise<'a> {
                 self.sem_lugar.insert(l.clone());
             }
             self.atribuicoes.push((*f, l.clone(), e, lacos.to_vec()));
+            if !self.nomes_em(*f, e).contains(&l) {
+                let xs = self.recomecam.entry(l.clone()).or_default();
+                xs.push((e.span, lacos.to_vec()));
+            }
         }
         self.mudam
             .entry(l.clone())
@@ -1241,6 +1267,15 @@ impl<'a> Analise<'a> {
         n: &Numeros,
     ) {
         let laco = n.lacos.get(&chave(i.span)).copied();
+        if let Some(k) = laco {
+            self.trechos_dos_lacos.insert(k, (i.span, lacos.clone()));
+            if let InstrK::ParaC {
+                inicio: Some(x), ..
+            } = &i.tipo
+            {
+                self.no_cabecalho.insert(chave(x.span), k);
+            }
+        }
         lacos.extend(laco);
         match &i.tipo {
             InstrK::Var {
@@ -1500,6 +1535,135 @@ impl<'a> Analise<'a> {
         if let Some((a, b)) = meio(e) {
             self.meios.push((em, a, b, lacos));
         }
+    }
+}
+
+impl<'a> Analise<'a> {
+    /// As variáveis que aparecem numa expressão.
+    fn nomes_em(&self, em: usize, e: &Expr) -> HashSet<Lugar> {
+        let mut v = HashSet::new();
+        let mut fila = vec![e];
+        while let Some(e) = fila.pop() {
+            v.extend(self.lugar(em, e));
+            if !matches!(e.tipo, ExprK::Lambda(_)) {
+                crate::lsp::refatorar::filhos(e, &mut fila);
+            }
+        }
+        v
+    }
+
+    /// Os laços em que a variável recomeça de um valor novo e anda, na ordem do código.
+    fn vidas_de(&self, l: &Lugar) -> Vec<usize> {
+        let (Some(rs), Some(ms)) = (self.recomecam.get(l), self.mudam.get(l)) else {
+            return Vec::new();
+        };
+        let anda = |k: &usize| ms.iter().any(|m| m.contains(k));
+        let mut v: Vec<usize> = self.trechos_dos_lacos.keys().copied().filter(anda).collect();
+        v.sort_by_key(|k| self.trechos_dos_lacos[k].0.inicio);
+        let lado = v.clone();
+        v.retain(|k| {
+            let (s, fora) = &self.trechos_dos_lacos[k];
+            rs.iter().any(|(r, lacos)| {
+                // `para (i = 0; ...)`
+                let abre = |(de, ate): &(u32, u32)| r.inicio >= *de && r.fim <= *ate;
+                if self.no_cabecalho.iter().any(|(x, y)| y == k && abre(x)) {
+                    return true;
+                }
+                // `i = 0;` logo antes do laço, sem outro que ande com ela no meio
+                lacos == fora
+                    && r.fim <= s.inicio
+                    && !lado.iter().any(|x| {
+                        let (t, _) = &self.trechos_dos_lacos[x];
+                        t.inicio >= r.fim && t.fim <= s.inicio
+                    })
+            })
+        });
+        v
+    }
+
+    /// Em que vidas de `l` a estrutura é usada com ela, ou com quem sai dela.
+    /// Nada quando não há o que separar.
+    fn vida(&self, l: &Lugar, base: &Lugar, eixo: u8) -> Option<Vida> {
+        let lacos = self.vidas_de(l);
+        if lacos.len() < 2 {
+            return None;
+        }
+        let desta = |ls: &[usize], k: usize| ls.iter().rev().find(|x| lacos.contains(x)) == Some(&k);
+        let com: Vec<usize> = lacos
+            .iter()
+            .copied()
+            .filter(|&k| {
+                let mut dela = HashSet::from([l.clone()]);
+                for _ in 0..4 {
+                    let antes = dela.len();
+                    let mut liga = |xs: HashSet<Lugar>| {
+                        if !xs.is_disjoint(&dela) {
+                            dela.extend(xs);
+                        }
+                    };
+                    for (em, x, e, ls) in &self.atribuicoes {
+                        if desta(ls, k) {
+                            let mut xs = self.nomes_em(*em, e);
+                            xs.insert(x.clone());
+                            liga(xs);
+                        }
+                    }
+                    for v in &self.voltas {
+                        if v.laco.is_some_and(|x| self.dentro_do_laco(x, k)) {
+                            let mut xs = self.nomes_em(v.em, v.inicio);
+                            xs.extend(self.nomes_em(v.em, v.fim));
+                            xs.insert(v.var.clone());
+                            liga(xs);
+                        }
+                    }
+                    for c in &self.comparacoes {
+                        if self.trecho_no_laco(c.esq.span, k) {
+                            let mut xs = self.nomes_em(c.em, c.esq);
+                            xs.extend(self.nomes_em(c.em, c.dir));
+                            // `i < n` não liga `i` a tudo o que se compara com `n`
+                            xs.retain(|x| self.tipo(x) == Tipo::Livre && !self.constantes.contains(x));
+                            liga(xs);
+                        }
+                    }
+                    if dela.len() == antes {
+                        break;
+                    }
+                }
+                let indexa = self.indices.iter().any(|x| {
+                    x.base == *base
+                        && x.eixo == eixo
+                        && desta(&x.lacos, k)
+                        && !self.nomes_em(x.em, x.expr).is_disjoint(&dela)
+                });
+                // passada a uma função, quem indexa é ela
+                let passa = || {
+                    self.chamadas.iter().any(|c| {
+                        c.args.iter().any(|a| {
+                            self.trecho_no_laco(a.span, k)
+                                && !self.nomes_em(c.em, a).is_disjoint(&dela)
+                        })
+                    })
+                };
+                indexa || passa()
+            })
+            .collect();
+        (!com.is_empty() && com.len() < lacos.len()).then_some(Vida { lacos, com })
+    }
+
+    fn dentro_do_laco(&self, x: usize, k: usize) -> bool {
+        x == k || self.trechos_dos_lacos.get(&x).is_some_and(|(_, ls)| ls.contains(&k))
+    }
+
+    fn trecho_no_laco(&self, s: Span, k: usize) -> bool {
+        self.trechos_dos_lacos.get(&k).is_some_and(|(t, _)| dentro(s, *t))
+    }
+
+    /// O laço em que a variável recomeçou, para o que está nestes laços.
+    fn vida_em(&self, l: &Lugar, lacos: &[usize]) -> Option<usize> {
+        let vs = self.vidas_de(l);
+        (vs.len() > 1)
+            .then(|| lacos.iter().rev().find(|x| vs.contains(x)).copied())
+            .flatten()
     }
 }
 
@@ -1842,9 +2006,11 @@ impl<'a> Analise<'a> {
 
     /// O número de cada índice, sozinho ou em conta, das estruturas lidas com ele.
     fn indices_de_cada(&self, rs: &[Rotulo]) -> Vec<(Lugar, usize)> {
-        let mut quem: HashMap<(usize, Option<Lugar>, String), usize> = HashMap::new();
+        // o número da função ou o do laço em que a variável recomeçou
+        type Quem = (usize, Option<Lugar>, String);
+        let mut quem: HashMap<Quem, usize> = HashMap::new();
         let mut v: Vec<(Lugar, usize)> = Vec::new();
-        let mut por = |base: &Lugar, k: (usize, Option<Lugar>, String)| {
+        let mut por = |base: &Lugar, k: Quem| {
             let n = quem.len();
             v.push((base.clone(), *quem.entry(k).or_insert(n)));
         };
@@ -1853,7 +2019,8 @@ impl<'a> Analise<'a> {
         }
         for x in self.indices.iter().filter(|x| x.eixo == 0) {
             if let Some(l) = self.lugar(x.em, x.expr) {
-                por(&x.base, (0, Some(l), String::new()));
+                let vida = self.vida_em(&l, &x.lacos).map_or(0, |k| k + 1);
+                por(&x.base, (vida, Some(l), String::new()));
             }
         }
         for r in rs.iter().filter(|r| r.eixo == 0) {
@@ -2774,6 +2941,7 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
                 } else {
                     an.so_em_quem_entra(var, base, *eixo)
                 },
+                vida: an.vida(var, base, *eixo),
             });
         }
     }

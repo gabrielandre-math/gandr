@@ -136,6 +136,9 @@ pub struct Usos {
     limpar_em: Cell<usize>,
 }
 
+/// Os itens de um `para cada`, a posição do de agora e o endereço do vetor.
+pub type ListaPercorrida = (Vec<Valor>, usize, Option<usize>);
+
 impl Usos {
     /// O número do último uso: o que vier depois é maior que ele.
     pub fn agora(&self) -> u32 {
@@ -253,7 +256,8 @@ impl Usos {
     /// quantos itens ele percorre.
     pub fn lugar_da_volta(&self, desde: u32) -> Option<(usize, usize)> {
         let m = self.percorridos.borrow();
-        let p = m.values().filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        let vivos = m.values().filter(|p| p.quem.strong_count() > 0);
+        let p = vivos.filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
         let it = p.quem.upgrade()?;
         let it = it.borrow();
         let (i, n) = match &*it {
@@ -266,18 +270,21 @@ impl Usos {
 
     /// O que percorre o `para cada` que começou logo depois da vez `desde`, com
     /// a posição do item de agora: é como se vê uma lista escrita no próprio
-    /// laço, que nenhuma variável segura. Vêm no máximo `limite` itens.
-    pub fn lista_da_volta(&self, desde: u32, limite: usize) -> Option<(Vec<Valor>, usize)> {
+    /// laço, que nenhuma variável segura. Vêm no máximo `limite` itens e, se
+    /// ela é um vetor, o endereço dele.
+    pub fn lista_da_volta(&self, desde: u32, limite: usize) -> Option<ListaPercorrida> {
         let m = self.percorridos.borrow();
-        let p = m.values().filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        let vivos = m.values().filter(|p| p.quem.strong_count() > 0);
+        let p = vivos.filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
         let it = p.quem.upgrade()?;
         let it = it.borrow();
         match &*it {
             Iterador::Vetor(v, i) if *i > 0 => {
-                Some((v.borrow().iter().take(limite).cloned().collect(), *i - 1))
+                let itens = v.borrow().iter().take(limite).cloned().collect();
+                Some((itens, *i - 1, endereco(&Valor::Vetor(v.clone()))))
             }
             Iterador::Lista(xs, i) if *i > 0 => {
-                Some((xs.iter().take(limite).cloned().collect(), *i - 1))
+                Some((xs.iter().take(limite).cloned().collect(), *i - 1, None))
             }
             _ => None,
         }
