@@ -3,6 +3,7 @@
 // passo de fora.
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
+import { prepararCasas } from './casas';
 import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -358,6 +359,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       }
       const todos = depois ? [...passos, depois] : passos;
       if (resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set());
+      prepararCasas(todos);
       escolherFormas(todos, doAluno);
       foraDoHeap(todos);
       casasDosBits(todos);

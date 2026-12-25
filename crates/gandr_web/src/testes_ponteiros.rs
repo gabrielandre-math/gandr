@@ -337,3 +337,315 @@ dobrar(mesa, 1, 4);
     // o mesmo da linha que chamou
     assert_eq!(na(2), na(8));
 }
+
+/// Os nomes que apontam para `nome` enquanto a linha `linha` está para rodar.
+fn apontam(codigo: &str, nome: &str, linha: i64) -> Vec<String> {
+    let v = vistas(codigo, nome);
+    let nela = v.iter().filter(|(l, _)| *l == linha);
+    nela.map(|(_, d)| ponteiros(d)).collect()
+}
+
+#[test]
+fn indice_em_conta_aponta_com_a_conta_e_nao_com_o_nome() {
+    let codigo = "var chuva = [30, 12, 8, 21];
+para dia de 1 ate 4 {
+    escreva(dia, chuva[dia - 1]);
+}
+";
+    let ps = apontam(codigo, "chuva", 3);
+    assert_eq!(ps, ["dia - 1=0", "dia - 1=1", "dia - 1=2", "dia - 1=3"]);
+}
+
+#[test]
+fn a_vizinha_de_quem_ja_aponta_nao_ganha_outro_nome() {
+    let codigo = "var pesos = [4, 1, 3];
+para p em 0..2 {
+    se pesos[p] > pesos[p + 1] { escreva(p); }
+}
+";
+    let mut ps = apontam(codigo, "pesos", 3);
+    ps.dedup();
+    assert_eq!(ps, ["p=0", "p=1"]);
+}
+
+#[test]
+fn numa_tabela_em_fileira_a_coluna_sozinha_nao_aponta() {
+    let codigo = "var mapa = vetor(12, 0);
+para lin em 0..3 {
+    para col em 0..4 {
+        mapa[lin * 4 + col] = lin;
+    }
+}
+";
+    let v = vistas(codigo, "mapa");
+    let na = |l: i64| v.iter().filter(move |(x, _)| *x == l);
+    let ps: Vec<String> = na(4).map(|(_, d)| ponteiros(d)).collect();
+    assert_eq!(ps[5], "lin * 4 + col=5");
+    assert!(ps.iter().all(|p| p.starts_with("lin * 4 + col=")));
+    assert!(na(4).all(|(_, d)| d.obter("dobra").and_then(Json::inteiro) == Some(4)));
+}
+
+#[test]
+fn numero_de_voltas_e_distancia_nao_apontam() {
+    let codigo = "funcao quantas(n: inteiro): inteiro { retorna n / 2; }
+var fila = [5, 6, 7, 8];
+var voltas = quantas(4);
+para k em 0..voltas { fila[k] += 1; }
+";
+    let v = vistas(codigo, "fila");
+    assert!(v.iter().all(|(_, d)| !ponteiros(d).contains("voltas")));
+    // `h` é quanto se anda, e nada fica apagado por causa dele
+    let codigo = "var ondas = [9, 4, 7, 1, 8, 2];
+var h = 3;
+enquanto h > 0 {
+    para m em h..6 {
+        var x = ondas[m];
+        var q = m;
+        enquanto q >= h e ondas[q - h] > x {
+            ondas[q] = ondas[q - h];
+            q = q - h;
+        }
+        ondas[q] = x;
+    }
+    h = h / 2;
+}
+";
+    let v = vistas(codigo, "ondas");
+    assert!(v.iter().all(|(_, d)| trecho(d).is_empty()));
+    assert!(v.iter().any(|(_, d)| ponteiros(d).contains("q - h=")));
+    let sozinho = |p: String| p.replace("q - h", "").contains("h=");
+    assert!(v.iter().all(|(_, d)| !sozinho(ponteiros(d))));
+}
+
+#[test]
+fn trecho_e_dos_limites_e_nao_de_quem_anda_entre_eles() {
+    let codigo = "var copas = [3, 1, 4, 1, 5];
+var esq = 1;
+var dir = 4;
+enquanto esq < dir {
+    para (var k = esq; k < dir; k++) { copas[k] += 1; }
+    dir--;
+    esq++;
+}
+";
+    let v = vistas(codigo, "copas");
+    let ts: Vec<String> = v.iter().map(|(_, d)| trecho(d)).collect();
+    assert!(ts.contains(&"[1,4]".to_string()), "{ts:?}");
+    assert!(ts.contains(&"[2,3]".to_string()), "{ts:?}");
+    assert!(!ts.contains(&"[2,4]".to_string()), "{ts:?}");
+}
+
+#[test]
+fn par_tirado_de_uma_pilha_limita_o_vetor() {
+    let codigo = "var notas = [4, 2, 9, 1];
+var falta = [(0, 3)];
+enquanto tamanho(falta) > 0 {
+    var (p, u) = falta.removerUltimo();
+    var a = p;
+    var b = u;
+    enquanto a < b {
+        notas[a] += notas[b];
+        a++;
+        b--;
+    }
+    se p < u { falta.adicionar((p, b)); }
+}
+";
+    let v = vistas(codigo, "notas");
+    let na: Vec<&Json> = v.iter().filter(|(l, _)| *l == 8).map(|(_, d)| d).collect();
+    assert!(ponteiros(na[0]).contains("p=0") && ponteiros(na[0]).contains("u=3"));
+    assert!(v.iter().any(|(_, d)| trecho(d) == "[0,1]"));
+}
+
+#[test]
+fn quem_guarda_a_melhor_posicao_nao_segura_o_trecho() {
+    let codigo = "var alt = [2, 7, 5, 9];
+var topo = 0;
+para i em 0..4 {
+    se alt[i] > alt[topo] { topo = i; }
+}
+var onde = 0;
+para i em 0..4 { se alt[i] == 5 { onde = i; } }
+escreva(alt[topo], onde);
+";
+    let v = vistas(codigo, "alt");
+    let guarda = |nome: &str| {
+        let ds = v.iter().flat_map(|(_, d)| lista(d, "apontados"));
+        ds.filter(|a| a.obter("nome").and_then(Json::texto) == Some(nome))
+            .any(|a| a.obter("guarda").is_some())
+    };
+    assert!(guarda("onde"));
+    assert!(!guarda("topo"));
+}
+
+#[test]
+fn posicao_do_caso_base_so_aponta_na_chamada_que_chega_nele() {
+    let codigo = "var pontas = [4, 8, 1, 6];
+funcao soma(galho: inteiro, alto: inteiro): inteiro {
+    se alto == 0 {
+        retorna pontas[galho];
+    }
+    retorna soma(galho * 2, alto - 1) + soma(galho * 2 + 1, alto - 1);
+}
+escreva(soma(0, 2));
+";
+    assert_eq!(
+        apontam(codigo, "pontas", 4),
+        ["galho=0", "galho=1", "galho=2", "galho=3"]
+    );
+    assert!(apontam(codigo, "pontas", 6).iter().all(|p| p.is_empty()));
+}
+
+#[test]
+fn mapa_de_textos_vira_quadro_de_letras() {
+    let codigo = "var planta = [\"#..\", \"..#\"];
+var livres = 0;
+para l em 0..2 {
+    para c em 0..3 {
+        se planta[l][c] == `.` { livres += 1; }
+    }
+}
+var nomes = [\"ana\", \"bia\"];
+escreva(nomes[1]);
+";
+    let v = vistas(codigo, "planta");
+    let lidas: Vec<String> = v
+        .iter()
+        .filter_map(|(_, d)| d.obter("letreiro"))
+        .map(|l| l.obter("lidas").unwrap().escrever())
+        .collect();
+    assert!(lidas.contains(&"[[1,2,2]]".to_string()), "{lidas:?}");
+    assert!(v.iter().any(|(_, d)| ponteiros(d) == "C:c=2 l=1"));
+    // uma lista de nomes do mesmo tamanho continua uma lista
+    assert!(vistas(codigo, "nomes")
+        .iter()
+        .all(|(_, d)| d.obter("letreiro").is_none()));
+}
+
+/// O que os passos trazem no campo `campo`, um por passo que o tem.
+fn campos(codigo: &str, campo: &str) -> Vec<Json> {
+    let r = viagem_gravar(&ProjetoWeb::de_um(codigo), "", 0);
+    assert_eq!(r.obter("compilou").and_then(Json::logico), Some(true));
+    let j = viagem_cenas(0, 1000);
+    let ps = lista(&j, "passos").iter();
+    ps.filter_map(|p| p.obter(campo)).cloned().collect()
+}
+
+#[test]
+fn lista_escrita_no_laco_diz_onde_esta() {
+    let codigo = "var total = 0;
+para cada moeda em [50, 25, 10] {
+    total += moeda;
+}
+var caixa = [1, 2];
+para cada x em caixa { total += x; }
+";
+    let ls = campos(codigo, "listas");
+    let onde = |j: &Json| {
+        j.lista().unwrap()[0]
+            .obter("onde")
+            .and_then(Json::inteiro)
+            .unwrap()
+    };
+    let mut ks: Vec<i64> = ls.iter().map(onde).collect();
+    ks.dedup();
+    assert_eq!(ks, [0, 1, 2]);
+    // a de `caixa` já aparece com o nome dela
+    assert!(ls.iter().all(|j| j.lista().unwrap().len() == 1));
+}
+
+#[test]
+fn busca_pela_metade_sem_vetor_tem_a_reta() {
+    let raiz = "var lo = 0.0;
+var hi = 9.0;
+var centro = 0.0;
+enquanto hi - lo > 1 {
+    centro = (lo + hi) / 2;
+    se centro * centro > 9 { hi = centro; } senao { lo = centro; }
+}
+";
+    let r = campos(raiz, "reta");
+    assert_eq!(
+        r[0].obter("nomes").unwrap().escrever(),
+        "[\"lo\",\"hi\",\"centro\"]"
+    );
+    // uma média, e o meio de um vetor, não são isso
+    let media = "var a = 3; var b = 9; var m = (a + b) / 2; escreva(m);";
+    assert!(campos(media, "reta").is_empty());
+    assert!(campos(PROCURAR, "reta").is_empty());
+}
+
+#[test]
+fn rotulo_do_campo_segue_o_vetor_que_a_linha_le() {
+    let codigo = "classe Roda {
+    lugares: inteiro[];
+    ini: inteiro;
+    construtor() { isto.lugares = [1, 2, 3]; isto.ini = 2; }
+    primeiro(): inteiro { retorna isto.lugares[isto.ini]; }
+    estica() {
+        var antigos = isto.lugares;
+        isto.lugares = vetor(6, 0);
+        para k em 0..3 {
+            isto.lugares[k] = antigos[(isto.ini + k) % 3];
+        }
+        isto.ini = 0;
+    }
+}
+var r = novo Roda();
+escreva(r.primeiro());
+r.estica();
+escreva(r.primeiro());
+";
+    let nela = apontam(codigo, "isto.lugares", 10);
+    assert!(
+        !nela.is_empty() && nela.iter().all(|p| !p.contains("ini")),
+        "{nela:?}"
+    );
+    assert_eq!(apontam(codigo, "antigos", 10)[1], "(ini + k) % 3=0");
+}
+
+#[test]
+fn a_volta_de_fora_apaga_o_que_a_de_antes_percorreu() {
+    let codigo = "var notas = [5, 3, 8, 1];
+para p em 0..2 {
+    var menor = notas[p];
+    var k = 3;
+    enquanto k > p {
+        se notas[k] < menor { menor = notas[k]; }
+        k--;
+    }
+    escreva(menor);
+}
+";
+    let v = vistas(codigo, "notas");
+    let em = |linha: i64| -> Vec<String> {
+        let da_linha = v.iter().filter(|(l, _)| *l == linha);
+        da_linha.map(|(_, d)| marca(d, "passadas")).collect()
+    };
+    // no `para`, a segunda volta começa limpa; depois do laço de dentro, o que
+    // ele olhou continua à vista
+    assert!(em(3).iter().all(|m| m == "[]"), "{:?}", em(3));
+    assert_eq!(em(9), ["[[1,3]]", "[[2,3]]"]);
+}
+
+#[test]
+fn indice_que_so_anda_para_a_frente_nao_recomeca_a_passada() {
+    let codigo = "var fila = [1, 2, 9, 3, 9, 4];
+var i = 0;
+var grupos = 0;
+enquanto i < 6 {
+    enquanto i < 6 e fila[i] < 9 { i++; }
+    grupos++;
+    i++;
+}
+";
+    let v = vistas(codigo, "fila");
+    let ultima = v.iter().rfind(|(l, _)| *l == 6).unwrap();
+    assert_eq!(marca(&ultima.1, "passadas"), "[[0,5]]");
+    let mut antes = 0;
+    for (_, d) in &v[..v.len() - 1] {
+        let agora = marca(d, "passadas").len();
+        assert!(agora >= antes, "o verde sumiu no meio: {}", d.escrever());
+        antes = agora.min(7);
+    }
+}

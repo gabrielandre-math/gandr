@@ -5,7 +5,7 @@ import { cortar, VAO, type Acontecimento, type Operando, type Origem } from './a
 import type { Linha } from './contas';
 import { letrasDaCena } from './letras';
 import { variavel } from './rastro';
-import { aMaisNaFaixa, espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { apelidos, aMaisNaFaixa, espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
 
 export interface Tema {
@@ -227,6 +227,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   /** A chave de uma peça, do jeito que este cenário a conhece. */
   const chaveEm = (m: Atores, k: string): string | null => {
     if (m.has(k)) return k;
+    const outro = apelidos.get(g!.a)?.get(k) ?? apelidos.get(g!.b)?.get(k);
+    if (outro && m.has(outro)) return outro;
     // a variável que está escrita num vértice do grafo
     if (k.startsWith('var:')) for (const c of m.keys()) if (c.startsWith('vertice:') && c.endsWith(`:${k.slice(4)}`)) return c;
     if (!k.startsWith('no:')) return null;
@@ -289,8 +291,18 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
 
   /** Os nomes em volta de uma peça vêm com ela, sem ficar por trás. */
   const comNomes = (a: Ator, quanto: number) => {
+    // chegar perto também afasta do meio da tela: a peça volta para cima do lugar dela, e quem vem junto anda o mesmo tanto
+    const k = arranjo.cenario === 'colunas' ? 0 : -quanto / (F + a.z - cam.z);
+    const [dx, dy] = [(a.x - cam.x) * k, (a.y - cam.y) * k];
+    const vir = (n: Ator, z: number) => {
+      if (n.z > z) [n.x, n.y] = [n.x + dx, n.y + dy];
+      n.z = Math.min(n.z, z);
+    };
     // os campos escritos num cartão sobem com ele
-    if (a.cartao) for (const n of at.values()) if (n.forma === 'texto' && n.camada === 1 && Math.abs(n.x - a.x) < a.w / 2 && Math.abs(n.y - a.y) < a.h / 2) [n.z, n.camada] = [Math.min(n.z, -quanto - 2), 3.1];
+    if (a.cartao) for (const n of at.values()) if (n.forma === 'texto' && n.camada === 1 && Math.abs(n.x - a.x) < a.w / 2 && Math.abs(n.y - a.y) < a.h / 2) {
+      vir(n, -quanto - 2);
+      n.camada = 3.1;
+    }
     const nomes = [...at.values()].filter((n) => n.camada >= 5 && n.camada < 6 && n.forma === 'texto');
     const vem = nomes.filter((n) => Math.abs(n.x - a.x) < a.w / 2 + 30 && Math.abs(n.y - a.y) < a.h / 2 + 60);
     // um nome em cima do outro: a pilha vem inteira
@@ -300,7 +312,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       const [e, d] = espacoDe(n);
       if (n.x - e < a.x + a.w / 2 + 14 && n.x + d > a.x - a.w / 2 - 14) vem.push(n);
     }
-    for (const n of vem) n.z = Math.min(n.z, -quanto);
+    for (const n of vem) vir(n, -quanto);
+    [a.x, a.y] = [a.x + dx, a.y + dy];
   };
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
   const trazer = (a: Ator, quanto: number) => {
@@ -370,7 +383,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
             const sobe = chega(acende);
             trazer(a, acende);
             const nome = chave.startsWith('var:') ? at.get(`nome:${chave.slice(4)}`) : null;
-            if (nome) nome.z -= 42 * sobe;
+            // no cenário geral o nome já veio com a caixa
+            if (nome && nome.z > -42 * sobe) nome.z = -42 * sobe;
             if (arranjo.cenario === 'colunas') a.x += (i ? -1 : 1) * 9 * chega(acende) * Math.sign((g!.a.get(doOperando(c.dir.de, c.dir.nome) || '')?.x ?? 0) - (g!.a.get(doOperando(c.esq.de, c.esq.nome) || '')?.x ?? 0));
           }
           if (a.forma !== 'texto') a.camada = Math.max(a.camada, 3);
@@ -521,7 +535,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const sim = ev.conta!.valor === 'verdadeiro';
     contar(sim ? 'Sim' : 'Não', sim, true);
     esconderDoAndar();
-    if (arranjo.cenario === 'matriz' && sim) {
+    // `linha == coluna`: a casa das duas; de outra comparação qualquer não sai casa nenhuma
+    const eixoDe = (de: Origem) => (de && 'indice' in de ? ev.de.passo.desenhos.flatMap((x) => x.apontados ?? []).find((x) => x.nome === de.indice)?.eixo : undefined);
+    if (arranjo.cenario === 'matriz' && sim && eixoDe(ev.conta!.esq.de) === 0 && eixoDe(ev.conta!.dir.de) === 1) {
       const [i, j] = [ev.conta!.esq, ev.conta!.dir].map((x) => Number(x.valor));
       const casa = [...at.keys()].find((k) => k.startsWith('casa:') && k.endsWith(`:${i}:${j}`));
       if (casa) at.get(casa)!.uso = Math.max(at.get(casa)!.uso, 0.9 * parte(u, quando, quando + 0.1));
@@ -639,8 +655,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   if (ev.tipo === 'guarda' || ev.tipo === 'indice') {
-    const b = ev.alvo?.variavel ? at.get(`var:${ev.alvo.variavel}`) : pecasDo(ev.alvo?.pecas)[0];
-    if (b && ev.tipo === 'guarda') b.verde = parte(u, 0.3, 0.45) * (1 - parte(u, 0.7, 1));
+    const guardou = ev.tipo !== 'guarda' ? [] : ev.alvo?.variavel ? [at.get(`var:${ev.alvo.variavel}`)] : pecasDo(ev.alvo?.pecas);
+    for (const b of guardou) if (b) b.verde = parte(u, 0.3, 0.45) * (1 - parte(u, 0.7, 1));
   }
 
   if (ev.tipo === 'cria') {
@@ -680,7 +696,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   if (ev.tipo === 'troca') {
     const t = ev.para.troca || ev.de.troca!;
     // branco: a que saiu do lugar; verde: a que está sendo escrita no lugar novo
-    const [p, q] = [t.p, t.q].map((c) => at.get(`peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`));
+    const [p, q] = [t.p, t.q].map((c) => at.get(chaveEm(at, `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`) ?? ''));
     if (!p || !q) {
       // uma das casas está fora da parte visível de um vetor enorme
     } else if (!ev.de.troca) {

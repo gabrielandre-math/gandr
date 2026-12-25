@@ -5,18 +5,29 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use gandr_diagnosticos::Span;
+use gandr_sintaxe::ast::OpBin;
 use gandr_vm::usos::Uso;
 use gandr_vm::{
-    Apontado, Caixa, LetrasVistas, Numeracao, Retrato, Txt, UsosVistos, Valor, Visto, Vm,
+    Apontado, Caixa, LetrasVistas, Letreiro, ListaDaVolta, Numeracao, Reta, Retrato, Txt,
+    UsosVistos, Valor, Visto, Vm,
 };
 
 use super::{Acesso, Acompanha, Caminho, Tipo, MAXIMO_PASSADAS};
-use crate::ponteiros::{Escopo, Lugar, Trecho};
+use crate::ponteiros::{Conta, Escopo, Lugar, Rotulo, Trecho};
 
 type Montao<'a> = HashMap<u64, &'a Caixa>;
 
 /// Objetos com ponteiros próprios (uma pilha com `topo`) que um passo mostra.
 const MAXIMO_DE_OBJETOS: usize = 64;
+
+/// Uma lista escrita no próprio laço, para aparecer: de quantos a quantos itens.
+const DA_LISTA_ESCRITA: std::ops::RangeInclusive<usize> = 2..=20;
+
+/// Rótulos de conta (`i + j`) numa estrutura ao mesmo tempo.
+const MAXIMO_DE_ROTULOS: usize = 3;
+
+/// O maior desenho de letras que vira grade: linhas e colunas.
+const MAXIMO_DO_LETREIRO: (usize, usize) = (60, 80);
 
 /// O valor a que o caminho leva a partir de `v`, campo por campo.
 fn seguir<'a>(mut v: &'a Visto, campos: &[String], montao: &Montao<'a>) -> Option<&'a Visto> {
@@ -136,10 +147,14 @@ impl Acompanha {
         if r.quadros.is_empty() || r.quadros.len() != self.quadros.len() {
             return;
         }
+        self.letreiros_da_cena(vm, r, montao, u);
         self.pontos_da_cena(r, montao, u);
+        self.indices_da_cena(r, montao, u);
         self.trechos_da_cena(r, montao, u);
         self.passadas_da_cena(r, numeracao, montao, u);
         self.letras_da_cena(vm, r, montao, u);
+        self.listas_da_cena(vm, numeracao, u);
+        self.retas_da_cena(r, montao, u);
     }
 
     fn olhar<'a, 'm>(&self, k: usize, r: &'a Retrato, montao: &'m Montao<'a>) -> Olhar<'a, 'm> {
@@ -202,6 +217,7 @@ impl Acompanha {
     fn pontos_da_cena<'a>(&'a self, r: &'a Retrato, montao: &Montao<'a>, u: &mut UsosVistos) {
         let topo = self.quadros.len() - 1;
         let pontos = &self.leituras.ponteiros.pontos;
+        let letreiros: HashSet<u64> = u.cena.letreiros.keys().copied().collect();
         let vetor = |v: &Visto, eixo: u8| -> Option<u64> {
             let Visto::Ref(id) = v else { return None };
             let Some(Caixa::Vetor(xs)) = montao.get(id) else {
@@ -209,7 +225,7 @@ impl Acompanha {
             };
             // uma coluna só existe quando cada casa é uma linha
             let linha = |x: &Visto| matches!(x, Visto::Ref(l) if matches!(montao.get(l), Some(Caixa::Vetor(_))));
-            (eixo == 0 || xs.first().is_some_and(linha)).then_some(*id)
+            (eixo == 0 || letreiros.contains(id) || xs.first().is_some_and(linha)).then_some(*id)
         };
         let mut donas: HashSet<u64> = HashSet::new();
         for (o, f) in self.chamadas(r, montao) {
@@ -244,10 +260,27 @@ impl Acompanha {
                 if p.sem_lugar && valor < 0 {
                     continue;
                 }
+                // `folhas[no]` só na chamada que chega lá
+                let entrou = |s: Span| {
+                    p.so_em
+                        .iter()
+                        .any(|(de, ate)| s.inicio >= *de && s.fim <= *ate)
+                };
+                if !p.so_em.is_empty() && !o.linha.is_some_and(entrou) {
+                    continue;
+                }
+                let nome = nome_de(&p.var);
+                if p.guardada {
+                    u.cena.guardados.push((id, nome.clone()));
+                }
+                if p.fraca {
+                    u.cena.fracos.push((id, nome.clone()));
+                }
                 let campo = matches!(p.var.escopo, Escopo::Classe(_));
-                por(u, id, p.eixo, nome_de(&p.var), valor, campo);
+                por(u, id, p.eixo, nome, valor, campo);
                 destas.insert(id);
             }
+            self.rotulos_da_cena(&o, f, &vetor, montao, &donas, u);
             donas.extend(destas);
             donas.extend(self.usadas_por(&o, f));
         }
@@ -262,6 +295,8 @@ impl Acompanha {
         if campos.is_empty() {
             return;
         }
+        let agora = self.quadros[topo].funcao;
+        let fora = &self.leituras.ponteiros.fora;
         let objetos = r.montao.iter().filter_map(|(id, c)| match &**c {
             Caixa::Objeto { classe, .. } => Some((Visto::Ref(*id), classe)),
             _ => None,
@@ -270,7 +305,9 @@ impl Acompanha {
         for (v, classe) in objetos {
             let mut tem = false;
             for (p, c) in &campos {
-                if !self.leituras.vem_de(classe, c) {
+                if !self.leituras.vem_de(classe, c)
+                    || agora.is_some_and(|f| fora.contains(&(f, p.var.clone())))
+                {
                     continue;
                 }
                 let base = seguir_de(&v, &p.base.caminho, montao).and_then(|b| vetor(b, p.eixo));
@@ -287,6 +324,323 @@ impl Acompanha {
                 break;
             }
         }
+    }
+
+    /// Quanto dá a conta de um índice agora.
+    fn fazer(&self, o: &Olhar, f: usize, c: &Conta) -> Option<i64> {
+        let itens = |l: &Lugar| match o.valor(f, l)? {
+            Visto::Ref(id) => match o.montao.get(id).copied()? {
+                Caixa::Vetor(xs) => Some(xs),
+                _ => None,
+            },
+            Visto::Simples { .. } => None,
+        };
+        match c {
+            Conta::Numero(n) => Some(*n),
+            Conta::Var(l) => self.posicao(o, f, l),
+            Conta::Tamanho(l) => match o.valor(f, l)? {
+                Visto::Simples { texto, tipo } if *tipo == "texto" => {
+                    let t = texto.trim_matches('"');
+                    (!t.contains('\\')).then(|| letras(t) as i64)
+                }
+                _ => itens(l).map(|xs| xs.len() as i64),
+            },
+            Conta::Casa(l, i) => {
+                let i = usize::try_from(self.fazer(o, f, i)?).ok()?;
+                inteiro(itens(l)?.get(i)?)
+            }
+            Conta::Faz(op, a, b) => {
+                let (a, b) = (self.fazer(o, f, a)?, self.fazer(o, f, b)?);
+                match op {
+                    OpBin::Soma => a.checked_add(b),
+                    OpBin::Sub => a.checked_sub(b),
+                    OpBin::Mul => a.checked_mul(b),
+                    OpBin::Div | OpBin::DivInt => a.checked_div(b),
+                    OpBin::Resto => a.checked_rem(b),
+                    OpBin::DeslEsq => a.checked_shl(u32::try_from(b).ok()?),
+                    OpBin::DeslDir => a.checked_shr(u32::try_from(b).ok()?),
+                    _ => None,
+                }
+            }
+        }
+    }
+
+    /// O rótulo vale agora: a chamada está nos laços dele, e no mais de dentro.
+    fn em_uso(&self, o: &Olhar, r: &Rotulo) -> bool {
+        let abertos = &self.quadros[o.k].lacos;
+        let dentro = r.lacos.iter().all(|l| abertos.iter().any(|(x, _)| x == l));
+        if r.vizinha && !self.na_linha(o, r) {
+            return false;
+        }
+        dentro && (r.lacos.last() == abertos.last().map(|(l, _)| l) || self.na_linha(o, r))
+    }
+
+    /// A linha de agora, ou a que acabou de rodar, tem o acesso do rótulo.
+    fn na_linha(&self, o: &Olhar, r: &Rotulo) -> bool {
+        let q = &self.quadros[o.k];
+        let linhas = [q.linha, q.antes];
+        linhas.iter().flatten().any(|s| super::dentro(r.onde, *s))
+    }
+
+    /// As casas que uma conta dá, com a conta escrita embaixo: `mes - 1`.
+    fn rotulos_da_cena(
+        &self,
+        o: &Olhar,
+        f: usize,
+        vetor: &dyn Fn(&Visto, u8) -> Option<u64>,
+        montao: &Montao,
+        donas: &HashSet<u64>,
+        u: &mut UsosVistos,
+    ) {
+        let topo = self.quadros.len() - 1;
+        let mut achados: Vec<(bool, u64, &Rotulo, i64)> = Vec::new();
+        for x in self
+            .leituras
+            .ponteiros
+            .rotulos
+            .iter()
+            .filter(|x| x.funcao == f)
+        {
+            if !self.em_uso(o, x) {
+                continue;
+            }
+            // na chamada de cima, os mesmos nomes são de outras variáveis
+            let outra = Olhar { k: topo, ..*o };
+            if o.k != topo && x.conta.as_ref().is_none_or(|c| escondida(&outra, c)) {
+                continue;
+            }
+            let Some(id) = o.valor(f, &x.base).and_then(|v| vetor(v, x.eixo)) else {
+                continue;
+            };
+            if donas.contains(&id) {
+                continue;
+            }
+            let valor = match &x.conta {
+                Some(c) => self.fazer(o, f, c),
+                None => self.casa_usada(o, x, id, u),
+            };
+            let Some(Caixa::Vetor(xs)) = montao.get(&id) else {
+                continue;
+            };
+            let quantas = match (x.eixo, xs.first()) {
+                (0, _) => xs.len(),
+                (_, Some(Visto::Ref(l))) => match montao.get(l) {
+                    Some(Caixa::Vetor(ys)) => ys.len(),
+                    _ => 0,
+                },
+                (_, Some(Visto::Simples { texto, .. })) => letras(texto.trim_matches('"')),
+                _ => 0,
+            };
+            if let Some(v) = valor.filter(|v| *v >= 0 && (*v as usize) < quantas) {
+                achados.push((!self.na_linha(o, x), id, x, v));
+            }
+        }
+        achados.sort_by_key(|(longe, ..)| *longe);
+        let mut quantos: HashMap<(u64, u8), usize> = HashMap::new();
+        for (_, id, x, v) in achados {
+            let n = quantos.entry((id, x.eixo)).or_default();
+            let ja = u
+                .cena
+                .apontados
+                .iter()
+                .any(|a| a.estrutura == id && a.eixo == x.eixo && *a.nome == *x.texto);
+            if !ja && *n < MAXIMO_DE_ROTULOS {
+                *n += 1;
+                por(u, id, x.eixo, Txt::from(x.texto.as_str()), v, false);
+            }
+        }
+    }
+
+    /// `dados[lugar(i, j)]`: a única casa que a linha usou.
+    fn casa_usada(&self, o: &Olhar, x: &Rotulo, id: u64, u: &UsosVistos) -> Option<i64> {
+        let q = &self.quadros[o.k];
+        if x.eixo != 0 || !q.antes.is_some_and(|s| super::dentro(x.onde, s)) {
+            return None;
+        }
+        let m = u.casas.get(&id)?;
+        match (m.lidas.as_slice(), m.escritas.as_slice()) {
+            ([k], []) | ([], [k]) => Some(*k as i64),
+            _ => None,
+        }
+    }
+
+    /// `para cada x em [3, 1, 2]`: a lista e onde o laço está nela.
+    fn listas_da_cena(&self, vm: &Vm, numeracao: &Numeracao, u: &mut UsosVistos) {
+        let l = &self.leituras;
+        if !l.voltas.iter().any(|v| v.escrita) {
+            return;
+        }
+        for (k, q) in self.quadros.iter().enumerate() {
+            // só o laço de fora: a lista curta de um de dentro começa de novo toda hora
+            let Some((laco, desde)) = q.lacos.first() else {
+                continue;
+            };
+            let escrita = |v: &&super::VoltaLida| v.escrita && v.laco == *laco;
+            let Some(v) = l.voltas.iter().find(escrita) else {
+                continue;
+            };
+            let [(None, nome)] = v.nomes.as_slice() else {
+                continue;
+            };
+            let Some((itens, onde)) = self.usos.lista_da_volta(*desde, DA_LISTA_ESCRITA.end() + 1)
+            else {
+                continue;
+            };
+            if !DA_LISTA_ESCRITA.contains(&itens.len()) || !itens.iter().all(super::guardavel) {
+                continue;
+            }
+            let ver = |x: &Valor| vm.visto_sem_seguir(x, numeracao);
+            u.cena.listas.push(ListaDaVolta {
+                laco: *laco,
+                nome: Txt::from(nome.as_str()),
+                itens: itens.iter().map(ver).collect(),
+                onde,
+                espera: k + 1 < self.quadros.len(),
+            });
+        }
+    }
+
+    /// A bissecção e o jogo de adivinhar: os limites da chamada mais de dentro
+    /// que tem um intervalo desses.
+    fn retas_da_cena(&self, r: &Retrato, montao: &Montao, u: &mut UsosVistos) {
+        let retas = &self.leituras.ponteiros.retas;
+        if retas.is_empty() {
+            return;
+        }
+        for (o, f) in self.chamadas(r, montao) {
+            for x in retas.iter().filter(|x| x.funcao == f) {
+                let valor = |l: &Lugar| o.valor(f, l).cloned();
+                let valores = [valor(&x.de), valor(&x.ate), valor(&x.meio)];
+                if valores[0].is_none() || valores[1].is_none() {
+                    continue;
+                }
+                u.cena.retas.push(Reta {
+                    nomes: [nome_de(&x.de), nome_de(&x.ate), nome_de(&x.meio)],
+                    valores,
+                    espera: o.k + 1 < self.quadros.len(),
+                });
+                return;
+            }
+        }
+    }
+
+    /// Com que índices o programa lê cada vetor à vista.
+    fn indices_da_cena<'a>(&'a self, r: &'a Retrato, montao: &Montao<'a>, u: &mut UsosVistos) {
+        for (o, f) in self.chamadas(r, montao) {
+            for (base, n) in &self.leituras.ponteiros.indices {
+                if let Some(Visto::Ref(id)) = o.valor(f, base) {
+                    let v = u.cena.indices.entry(*id).or_default();
+                    if !v.contains(n) {
+                        v.push(*n);
+                    }
+                }
+            }
+        }
+        for (o, f) in self.chamadas(r, montao) {
+            for (_, base, k) in self.leituras.ponteiros.dobras.iter().filter(|x| x.0 == f) {
+                let (Some(Visto::Ref(id)), Some(k)) = (o.valor(f, base), self.fazer(&o, f, k))
+                else {
+                    continue;
+                };
+                let Some(Caixa::Vetor(xs)) = montao.get(id) else {
+                    continue;
+                };
+                let k = usize::try_from(k).unwrap_or(0);
+                if (2..=16).contains(&k) && xs.len() > k && xs.len() % k == 0 {
+                    u.cena.dobras.insert(*id, k);
+                }
+            }
+        }
+        for v in u.cena.indices.values_mut() {
+            v.sort_unstable();
+        }
+    }
+
+    /// Os vetores de textos do mesmo tamanho que são um quadro de letras: o
+    /// programa os lê como linha e coluna, ou eles são feitos de sinais.
+    fn letreiros_da_cena<'a>(
+        &'a self,
+        vm: &Vm,
+        r: &'a Retrato,
+        montao: &Montao<'a>,
+        u: &mut UsosVistos,
+    ) {
+        let quadros: Vec<(u64, usize, usize)> = {
+            let mut com_coluna: HashSet<u64> = HashSet::new();
+            for (o, f) in self.chamadas(r, montao) {
+                for base in &self.leituras.ponteiros.com_coluna {
+                    if let Some(Visto::Ref(id)) = o.valor(f, base) {
+                        com_coluna.insert(*id);
+                    }
+                }
+            }
+            let vetores = r.montao.iter().filter_map(|(id, c)| match &**c {
+                Caixa::Vetor(xs) => Some((*id, xs)),
+                _ => None,
+            });
+            vetores
+                .filter_map(|(id, xs)| {
+                    let (l, c) = quadro_de_letras(xs, com_coluna.contains(&id))?;
+                    Some((id, l, c))
+                })
+                .collect()
+        };
+        if quadros.is_empty() {
+            return;
+        }
+        let (usos, _) = self.usos.do_passo();
+        for (id, l, c) in quadros {
+            let mut x = Letreiro::default();
+            if let Some(linhas) = u.casas.get(&id).map(|m| m.lidas.clone()) {
+                let textos = self.linhas_de_letras(vm, r, montao, id);
+                for uso in &usos {
+                    let Uso::Letra { texto, casa } = uso else {
+                        continue;
+                    };
+                    let da_linha = |k: &&usize| textos.get(**k).is_some_and(|t| t == texto);
+                    if let Some(k) = linhas.iter().find(da_linha) {
+                        if *casa < c && !x.lidas.contains(&(*k, *casa)) {
+                            x.lidas.push((*k, *casa));
+                        }
+                    }
+                }
+            }
+            x.passadas = visitadas(r, montao, l, c);
+            u.cena.letreiros.insert(id, x);
+        }
+    }
+
+    /// O endereço de cada linha do quadro `id`, pelo nome que o segura agora.
+    fn linhas_de_letras(&self, vm: &Vm, r: &Retrato, montao: &Montao, id: u64) -> Vec<usize> {
+        let nomes = r.quadros.last().into_iter().flat_map(|q| &q.variaveis);
+        for (nome, v) in nomes.chain(&r.globais) {
+            let direto = matches!(v, Visto::Ref(x) if *x == id);
+            let campo = match v {
+                Visto::Ref(x) if !direto => match montao.get(x) {
+                    Some(Caixa::Objeto { campos, .. }) => campos
+                        .iter()
+                        .find(|(_, y)| matches!(y, Visto::Ref(y) if *y == id))
+                        .map(|(n, _)| n.to_string()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if !direto && campo.is_none() {
+                continue;
+            }
+            let c = Caminho {
+                raiz: nome.to_string(),
+                campos: campo.into_iter().collect(),
+            };
+            if let Some(Valor::Vetor(xs)) = c.valor(vm) {
+                let endereco = |x: &Valor| match x {
+                    Valor::Texto(t) => Txt::endereco(t),
+                    _ => 0,
+                };
+                return xs.borrow().iter().map(endereco).collect();
+            }
+        }
+        Vec::new()
     }
 
     /// Do menor começo ao maior fim, entre os pares que valem agora.
@@ -310,7 +664,8 @@ impl Acompanha {
                 continue;
             };
             match &t.tamanho {
-                Some(k) if t.de == *k => de = ate - de + 1,
+                // a casa que sai da janela também está em uso
+                Some(k) if t.de == *k => de = ate - de,
                 Some(_) => ate = de + ate - 1,
                 None => {}
             }
@@ -376,7 +731,7 @@ impl Acompanha {
     /// Desde quando contar o que o laço `l`, aberto na chamada `k`, percorreu.
     fn comeco(&self, k: usize, l: usize) -> Option<u32> {
         let q = &self.quadros[k];
-        let este = q.lacos.iter().find(|(x, _)| *x == l)?.1;
+        let este = *q.comecos.get(&l)?;
         let antes = self.leituras.continua.get(&l).into_iter().flatten();
         Some(
             antes
@@ -386,16 +741,37 @@ impl Acompanha {
     }
 
     /// O começo da passada mais de dentro entre os acessos a uma estrutura.
-    fn passada(&self, k: usize, acessos: &[&Acesso]) -> Option<u32> {
-        let fundo = |l: usize| self.leituras.lacos[l].dentro_de.len();
-        acessos
-            .iter()
-            .filter_map(|a| {
-                let l = a.passada?;
-                Some((fundo(l), self.comeco(k, l)?))
+    /// A que terminou nesta volta do laço de fora continua à vista; quando a
+    /// volta seguinte começa, o que ela percorreu se apaga.
+    /// Sem nenhuma, quem decide é a função inteira.
+    fn passada(&self, k: usize, acessos: &[&Acesso]) -> Option<Option<u32>> {
+        let q = &self.quadros[k];
+        let lacos = &self.leituras.lacos;
+        let aberto = |l: usize| q.lacos.iter().find(|(x, _)| *x == l).map(|(_, v)| *v);
+        let das = || acessos.iter().filter_map(|a| a.passada);
+        let deste = das()
+            .filter(|&l| aberto(l).is_some())
+            .max_by_key(|&l| (lacos[l].dentro_de.len(), self.comeco(k, l)));
+        // os laços de dentro deste que já fecharam
+        let desde = deste.and_then(aberto).unwrap_or(0);
+        let de_dentro = || {
+            das().filter(|&l| {
+                aberto(l).is_none()
+                    && deste.is_none_or(|x| lacos[l].dentro_de.contains(&x))
+                    && lacos[l].dentro_de.iter().any(|&x| aberto(x).is_some())
+                    && q.comecos.get(&l).is_some_and(|&c| c >= desde)
             })
-            .max()
-            .map(|(_, v)| v)
+        };
+        let desta_volta = de_dentro()
+            .filter(|&l| {
+                let fora = lacos[l].dentro_de.iter().rfind(|&&x| aberto(x).is_some());
+                fora.and_then(|x| q.voltas.get(x)) <= q.comecos.get(&l)
+            })
+            .max_by_key(|l| q.comecos.get(l));
+        if desta_volta.is_none() && de_dentro().next().is_some() {
+            return Some(None);
+        }
+        Some(self.comeco(k, desta_volta.or(deste)?))
     }
 
     fn passadas_da_cena<'a>(
@@ -471,7 +847,7 @@ impl Acompanha {
             let lacos: Vec<usize> = self.quadros[o.k].lacos.iter().map(|(l, _)| *l).collect();
             let mut por_id: BTreeMap<u64, Vec<&Acesso>> = BTreeMap::new();
             for a in l.acessos_de(f, &lacos) {
-                if matches!(a.tipo, Tipo::Campo | Tipo::Metodo) {
+                if matches!(a.tipo, Tipo::Campo | Tipo::Metodo { .. }) {
                     continue;
                 }
                 if let Some(id) = id_de(&o, &a.base) {
@@ -480,7 +856,7 @@ impl Acompanha {
             }
             for (id, acessos) in por_id {
                 if let Some(desde) = self.passada(o.k, &acessos) {
-                    marcar(id, Some((desde, De::Chamada(o.k))));
+                    marcar(id, desde.map(|v| (v, De::Chamada(o.k))));
                 }
             }
         }
@@ -494,7 +870,7 @@ impl Acompanha {
         let o = self.olhar(topo, r, montao);
         let lacos: Vec<usize> = q.lacos.iter().map(|(l, _)| *l).collect();
         for a in l.acessos_de(f, &lacos) {
-            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo) {
+            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo { .. }) {
                 continue;
             }
             if let Some(id) = id_de(&o, &a.base) {
@@ -519,7 +895,7 @@ impl Acompanha {
         // os textos abertos em letras, com quem os lê
         let mut textos: Vec<(String, Txt, Vec<&Acesso>)> = Vec::new();
         for a in l.acessos.iter().filter(|a| a.funcao == funcao) {
-            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo) {
+            if matches!(a.tipo, Tipo::Campo | Tipo::Metodo { procura: false }) {
                 continue;
             }
             let nome = a.base.nome();
@@ -535,6 +911,30 @@ impl Acompanha {
             };
             let nome = base.nome();
             if textos.iter().all(|x| x.0 != nome) {
+                if let Some(Valor::Texto(t)) = base.valor(vm) {
+                    textos.push((nome, t, Vec::new()));
+                }
+            }
+        }
+        // `isto.fonte`, lido com `isto.i`: aberto em qualquer método da classe
+        let classe = match o.da_chamada("isto") {
+            Some(Visto::Ref(id)) => match montao.get(id) {
+                Some(Caixa::Objeto { classe, .. }) => Some(classe.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        for p in l.ponteiros.pontos.iter().filter(|p| p.eixo == 0) {
+            let (Escopo::Classe(_), Escopo::Classe(c)) = (&p.var.escopo, &p.base.escopo) else {
+                continue;
+            };
+            let base = Caminho {
+                raiz: "isto".to_string(),
+                campos: p.base.caminho.clone(),
+            };
+            let nome = base.nome();
+            let desta = classe.as_ref().is_some_and(|x| l.vem_de(x, c));
+            if desta && textos.iter().all(|x| x.0 != nome) {
                 if let Some(Valor::Texto(t)) = base.valor(vm) {
                     textos.push((nome, t, Vec::new()));
                 }
@@ -559,7 +959,7 @@ impl Acompanha {
                     }
                 }
             }
-            if let Some(desde) = self.passada(k, &acessos) {
+            if let Some(desde) = self.passada(k, &acessos).flatten() {
                 x.marcas.passadas = self.usos.casas_na_altura(e, desde, k + 1);
                 x.marcas.passadas.truncate(MAXIMO_PASSADAS);
             }
@@ -582,9 +982,27 @@ impl Acompanha {
                 }
                 if let Some(v) = self.posicao(&o, funcao, &p.var) {
                     let nome = nome_de(&p.var);
+                    if p.guardada {
+                        x.guardados.push(nome.clone());
+                    }
                     if !(p.sem_lugar && v < 0) && x.apontados.iter().all(|(n, _)| *n != nome) {
                         x.apontados.push((nome, v));
                     }
+                }
+            }
+            // `t[i - 1]`: a conta aponta para a letra que ela dá
+            for r in l.ponteiros.rotulos.iter().filter(|r| r.funcao == funcao) {
+                let quantos = x.apontados.len();
+                if quantos >= MAXIMO_DE_ROTULOS + 2 || r.eixo != 0 || !eh_ele(&r.base) {
+                    continue;
+                }
+                let conta = r.conta.as_ref().filter(|_| self.em_uso(&o, r));
+                let Some(v) = conta.and_then(|c| self.fazer(&o, funcao, c)) else {
+                    continue;
+                };
+                let ja = x.apontados.iter().any(|(n, _)| **n == *r.texto);
+                if !ja && v >= 0 && (v as usize) < total {
+                    x.apontados.push((Txt::from(r.texto.as_str()), v));
                 }
             }
             // `para c em t`: `c` está na letra da volta
@@ -604,6 +1022,82 @@ impl Acompanha {
             u.cena.letras.push(x);
         }
     }
+}
+
+/// Alguma variável da conta tem o nome de uma da chamada de cima.
+fn escondida(topo: &Olhar, c: &Conta) -> bool {
+    let sombra = |l: &Lugar| {
+        !matches!(l.escopo, Escopo::Classe(_)) && topo.da_chamada(&l.caminho[0]).is_some()
+    };
+    match c {
+        Conta::Numero(_) => false,
+        Conta::Var(l) | Conta::Tamanho(l) => sombra(l),
+        Conta::Casa(l, i) => sombra(l) || escondida(topo, i),
+        Conta::Faz(_, a, b) => escondida(topo, a) || escondida(topo, b),
+    }
+}
+
+/// As linhas e colunas de um vetor de textos do mesmo tamanho. Sem uma leitura
+/// por linha e coluna, só quando metade das letras é sinal: `"#..#"`.
+fn quadro_de_letras(xs: &[Visto], com_coluna: bool) -> Option<(usize, usize)> {
+    let (max_l, max_c) = MAXIMO_DO_LETREIRO;
+    if xs.len() < 2 || xs.len() > max_l {
+        return None;
+    }
+    let mut tamanho = None;
+    let (mut sinais, mut todas) = (0, 0);
+    for x in xs {
+        let Visto::Simples { texto, tipo } = x else {
+            return None;
+        };
+        let t = texto.strip_prefix('"')?.strip_suffix('"')?;
+        if *tipo != "texto" || t.contains('\\') {
+            return None;
+        }
+        let n = letras(t);
+        if *tamanho.get_or_insert(n) != n || n < 2 || n > max_c {
+            return None;
+        }
+        todas += t.chars().count();
+        // `(0,1)` e `10:30` são escrita, e não desenho
+        let sinal = |c: &char| !c.is_alphanumeric() && !"(),:;[]{}'".contains(*c);
+        sinais += t.chars().filter(sinal).count();
+    }
+    let n = tamanho?;
+    (com_coluna || n >= 3 && sinais * 2 >= todas).then_some((xs.len(), n))
+}
+
+/// As casas de um quadro de `l` por `c` que uma tabela do mesmo tamanho, ou um
+/// conjunto de posições, diz que já foram visitadas.
+fn visitadas(r: &Retrato, montao: &Montao, l: usize, c: usize) -> Vec<(usize, usize)> {
+    let sim = |x: &Visto| matches!(x, Visto::Simples { texto, .. } if texto == "verdadeiro");
+    let logico = |x: &Visto| matches!(x, Visto::Simples { tipo, .. } if *tipo == "lógico");
+    for (_, caixa) in &r.montao {
+        let mut v = Vec::new();
+        match &**caixa {
+            // uma tabela de `verdadeiro` e `falso`
+            Caixa::Vetor(xs) if xs.len() == l && xs.iter().all(|x| matches!(x, Visto::Ref(_))) => {
+                for (i, x) in xs.iter().enumerate() {
+                    let Visto::Ref(id) = x else { continue };
+                    let Some(Caixa::Vetor(ys)) = montao.get(id) else {
+                        continue;
+                    };
+                    if ys.len() == c && ys.iter().all(logico) {
+                        v.extend((0..c).filter(|&k| sim(&ys[k])).map(|k| (i, k)));
+                    }
+                }
+            }
+            // a mesma tabela numa fileira só
+            Caixa::Vetor(xs) if xs.len() == l * c && xs.iter().all(logico) => {
+                v.extend((0..l * c).filter(|&k| sim(&xs[k])).map(|k| (k / c, k % c)));
+            }
+            _ => continue,
+        }
+        if !v.is_empty() {
+            return v;
+        }
+    }
+    Vec::new()
 }
 
 /// O trecho, se ele deixa alguma casa de fora.
