@@ -1,6 +1,7 @@
 // Como a cena chama um valor quando só cabe uma palavra ou duas. O mesmo
 // objeto tem o mesmo nome numa casa, numa ficha, num cartão e numa frase.
 import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
+import { parCurto } from '../paineis/usosDaGrade';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
@@ -189,7 +190,7 @@ export function emTexto(v: Valor | undefined, p: Olhar, nivel = 0): string {
   if (!o) return `#${v.ref}`;
   if (o.campos) return ehOpcao(p, v.ref) ? semDono(o.classe!) : nomeDeObjeto(p, v.ref);
   if (o.curto) return o.curto;
-  if (nivel > 1) return '…';
+  if (nivel > 1) return parCurto(o, (x) => emTexto(x, p, nivel)) ?? '…';
   const itens = (xs: Valor[]) => xs.slice(0, 6).map((x) => emTexto(x, p, nivel + 1)).join(', ') + (xs.length > 6 ? ', …' : '');
   if (o.tipo === 'vetor') return `[${itens(o.itens ?? [])}]`;
   if (o.tipo === 'tupla') return `(${itens(o.itens ?? [])})`;

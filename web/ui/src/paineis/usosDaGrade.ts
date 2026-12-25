@@ -39,6 +39,12 @@ export interface DesenhoDeGrade {
 export const ehRef = (v: Valor) => v && typeof v === 'object' && v.ref !== undefined && v.ref !== null;
 export const mesmoValor = (a: Valor, b: Valor) => (ehRef(a) || ehRef(b) ? a?.ref === b?.ref : a?.tipo === b?.tipo && a?.texto === b?.texto);
 
+/** Uma tupla pequena guardada dentro de outra, `(("A", "B"), 4)`: escrita por inteiro, porque é ela que diz o que o item é. */
+export function parCurto(o: { tipo?: string; itens?: Valor[] }, escrever: (v: Valor) => string): string | null {
+  if (o.tipo !== 'tupla' || !o.itens?.length || o.itens.length > 4 || o.itens.some((x) => ehRef(x))) return null;
+  const t = `(${o.itens.map(escrever).join(', ')})`;
+  return t.length <= 24 ? t : null;
+}
 /** O valor em poucas letras: `3`, `"ana"`, `(1, 2)`, `Aluno #4`. */
 export function resumo(v: Valor, montao: Montao, nivel = 0): string {
   if (!ehRef(v)) return v?.texto ?? 'nulo';
@@ -46,7 +52,7 @@ export function resumo(v: Valor, montao: Montao, nivel = 0): string {
   if (!o) return `#${v.ref}`;
   if (o.classe) return varianteSemDados(o) ? o.classe : nomeDoObjeto(o);
   if (o.curto) return o.curto;
-  if (nivel > 1) return '…';
+  if (nivel > 1) return parCurto(o, (x) => resumo(x, montao, nivel)) ?? '…';
   const itens = (xs: Valor[]) => xs.slice(0, 6).map((x) => resumo(x, montao, nivel + 1)).join(', ') + (xs.length > 6 ? ', …' : '');
   if (o.tipo === 'vetor') return `[${itens(o.itens)}]`;
   if (o.tipo === 'tupla') return `(${itens(o.itens)})`;

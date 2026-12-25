@@ -108,8 +108,8 @@ export const nasFichas = (p: Passo, fs: Fichas) => new Set([...fs].flatMap(([id,
 
 /** As formas da ficha: uma embaixo da outra ou, na tela larga, em duas ou três colunas; só uma parte de cada vez em último caso. */
 export function blocosDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: Ficha, t: Tamanhos, estreita: boolean, emOutra: Set<number>): Bloco[] {
-  const formas: [number, number][] = [[14, 1], ...(estreita || f.linhas < 9 ? [] : [[28, 2], ...(f.linhas < 12 ? [] : [[42, 3]])] as [number, number][]), ...(f.linhas > 8 ? [[8, 1]] as [number, number][] : [])];
-  return formas.map(([maximo, partes]) => ({ ...blocoDeFicha(d, e, f, t, maximo, partes, emOutra), id: `${maximo}`, perde: (partes - 1) * 0.02 + (f.linhas > maximo ? (estreita ? 0.1 : 0.9) : 0) }));
+  const formas: [number, number][] = [[14, 1], ...(estreita || f.linhas < 9 ? [] : [[28, 2], ...(f.linhas < 12 ? [] : [[42, 3]])] as [number, number][]), ...(f.linhas > 8 ? [[8, 1]] as [number, number][] : []), ...(estreita && f.linhas > 5 ? [[5, 1]] as [number, number][] : [])];
+  return formas.map(([maximo, partes]) => ({ ...blocoDeFicha(d, e, f, t, maximo, partes, emOutra), id: `${maximo}`, perde: (partes - 1) * 0.02 + (f.linhas > maximo ? (estreita ? (maximo < 8 ? 0.28 : 0.1) : 0.9) : 0) }));
 }
 
 function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: Ficha, t: Tamanhos, maximo: number, partes: number, emOutra: Set<number>): Bloco {
