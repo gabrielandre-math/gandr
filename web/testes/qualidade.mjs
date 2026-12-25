@@ -263,7 +263,9 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
   }
 
   // uma coisa em cima da outra
-  const doCartao = (k) => /^(valor|campo|classe|coluna|devolveu|quadro|titulo|texto|andar):/.test(k);
+  // nos andares, as variáveis de cada chamada também ficam escritas no cartão dela
+  const andares = [...at.keys()].some((k) => k.startsWith('andar:'));
+  const doCartao = (k) => /^(valor|campo|classe|coluna|devolveu|quadro|titulo|texto|andar):/.test(k) || (andares && /^(nome|var):/.test(k));
   busca: for (let i = 0; i < textos.length; i++) {
     const [k, a, c] = textos[i];
     if (k.startsWith('plano:')) continue;

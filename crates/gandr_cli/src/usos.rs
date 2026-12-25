@@ -136,6 +136,61 @@ struct VoltaLida {
     chave: Option<Expr>,
     /// A lista ou o texto está escrito no próprio laço.
     escrita: bool,
+    /// De que estruturas à vista os itens saem, na ordem.
+    fontes: Fontes,
+}
+
+/// De onde saem os itens de um `para cada`: a volta `n` é a posição `n` delas.
+#[derive(Debug, Clone, PartialEq)]
+enum Fontes {
+    Nenhuma,
+    /// `d`, `d.itens()`, `v.copiar()`, `t.minusculo()`.
+    Uma(Caminho),
+    /// `v.inverter()`.
+    AoContrario(Caminho),
+    /// `a.concatenar(b)`.
+    Juntas(Vec<Caminho>),
+}
+
+fn fontes_da_volta(e: &Expr) -> Fontes {
+    let e = sem_desembrulhar(e);
+    if let Some(c) = Caminho::de(e) {
+        return Fontes::Uma(c);
+    }
+    let juntar = |a: &Expr, b: &Expr| {
+        let em_ordem = |f: Fontes| match f {
+            Fontes::Uma(c) => Some(vec![c]),
+            Fontes::Juntas(cs) => Some(cs),
+            _ => None,
+        };
+        let ds = em_ordem(fontes_da_volta(a)).zip(em_ordem(fontes_da_volta(b)));
+        ds.map_or(Fontes::Nenhuma, |(mut a, b)| {
+            a.extend(b);
+            Fontes::Juntas(a)
+        })
+    };
+    match &e.tipo {
+        ExprK::Chamada { funcao, args } => {
+            let ExprK::Membro { objeto, nome, .. } = &funcao.tipo else {
+                return Fontes::Nenhuma;
+            };
+            match (nome.as_str(), args.as_slice()) {
+                (
+                    "enumerar" | "itens" | "chaves" | "valores" | "copiar" | "minusculo"
+                    | "maiusculo" | "caracteres" | "letras",
+                    [],
+                ) => fontes_da_volta(objeto),
+                ("inverter" | "inverso" | "invertido", []) => match fontes_da_volta(objeto) {
+                    Fontes::Uma(c) => Fontes::AoContrario(c),
+                    _ => Fontes::Nenhuma,
+                },
+                ("concatenar", [b]) => juntar(objeto, &b.valor),
+                _ => Fontes::Nenhuma,
+            }
+        }
+        ExprK::Binaria(gandr_sintaxe::ast::OpBin::Soma, a, b) => juntar(a, b),
+        _ => Fontes::Nenhuma,
+    }
 }
 
 /// Um lugar do código que usa uma estrutura.
@@ -255,6 +310,18 @@ fn nomes_da_volta(a: &Alvo) -> Vec<(Option<usize>, String)> {
     }
 }
 
+/// A lista que só o laço segura: escrita nele, `[3, 1, 2]`, ou feita ali de um
+/// texto, `conta.dividir(" ")`.
+fn feita_ali(e: &Expr) -> bool {
+    match &e.tipo {
+        ExprK::Vetor(..) | ExprK::Texto(..) => true,
+        ExprK::Chamada { funcao, .. } => {
+            matches!(&funcao.tipo, ExprK::Membro { nome, .. } if matches!(nome.as_str(), "dividir" | "linhas" | "palavras"))
+        }
+        _ => false,
+    }
+}
+
 /// O que o `para cada` percorre: `v`, `d[k]`, `g.vizinhos(k)`, também com
 /// `.enumerar()`, `.itens()` ou `.chaves()` no fim.
 fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
@@ -265,7 +332,8 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
         nomes: Vec::new(),
         base: None,
         chave: None,
-        escrita: matches!(e.tipo, ExprK::Vetor(..) | ExprK::Texto(..)),
+        escrita: feita_ali(e),
+        fontes: fontes_da_volta(iteravel),
     };
     loop {
         match &e.tipo {
@@ -1109,6 +1177,10 @@ struct Quadro {
     /// A linha em que a chamada está, e a que ela rodou antes desta.
     linha: Option<Span>,
     antes: Option<Span>,
+    /// A instrução em que ela está.
+    instrucao: Option<u32>,
+    /// As variáveis do bloco que a linha de antes fechou.
+    saindo: Vec<(Txt, Valor)>,
 }
 
 /// A função e os laços em volta de um trecho.
@@ -1169,6 +1241,8 @@ impl Acompanha {
                 voltas: HashMap::new(),
                 linha: None,
                 antes: None,
+                instrucao: None,
+                saindo: Vec::new(),
             });
         }
     }
@@ -1229,7 +1303,13 @@ impl Acompanha {
             q.comecos.clear();
             q.voltas.clear();
             q.desde = agora;
+            q.instrucao = None;
         }
+        let instrucao = vm.instrucao();
+        q.saindo = q
+            .instrucao
+            .replace(instrucao)
+            .map_or_else(Vec::new, |antes| vm.saindo(antes));
         q.funcao = Some(lugar.0);
         q.antes = q.linha.replace(trecho);
         let iguais = q
@@ -1248,6 +1328,13 @@ impl Acompanha {
             if !dentro(trecho, self.leituras.lacos[l].corpo) || !q.voltas.contains_key(&l) {
                 q.voltas.insert(l, agora);
             }
+        }
+    }
+
+    /// Guarda no retrato as variáveis que saem com a linha de antes.
+    pub fn saindo(&self, vm: &Vm, r: &mut Retrato, numeracao: &mut Numeracao) {
+        if let Some(q) = self.quadros.last().filter(|q| !q.saindo.is_empty()) {
+            vm.com_as_que_saem(&q.saindo, r, numeracao);
         }
     }
 
@@ -1372,7 +1459,15 @@ impl Acompanha {
             }
         }
         self.nomear(vm, r, funcao, &lacos, numeracao, &montao, &mut u);
-        self.da_cena(vm, r, numeracao, &montao, &mut u);
+        if r.saindo.variaveis.is_empty() {
+            self.da_cena(vm, r, numeracao, &montao, &mut u);
+        } else {
+            // a cena mostra o que a linha que acabou de rodar ainda via
+            let mut com = r.clone();
+            com.com_saindo();
+            let montao = com.montao.iter().map(|(id, c)| (*id, &**c)).collect();
+            self.da_cena(vm, &com, numeracao, &montao, &mut u);
+        }
         u
     }
 

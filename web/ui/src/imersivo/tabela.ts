@@ -34,7 +34,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
           const x0 = x - W / 2 + Math.floor((k - de) / linhas) * passoX;
           const cy = y - H / 2 + 44 + h / 2 + ((k - de) % linhas) * passoY;
           const chave = chaveDaCasa(d, p, e.pecas, 0, k);
-          m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(resumo(xs[k][0], p.montao), wc.cabe), tam: wc.tam - 2, apagado: 0.3, entra: [-60, 0] }));
+          m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(resumo(xs[k][0], p.montao), wc.cabe), tam: wc.tam - 2, apagado: d.daVez === undefined || k > d.daVez ? 0.3 : 0, uso: k === d.daVez ? 1 : 0, usado: d.daVez !== undefined && k < d.daVez ? 1 : 0, entra: [-60, 0] }));
           m.set(chave, novo({ x: x0 + wc.w + 5 + wv.w / 2, y: cy, w: wv.w, h, esp: 26, texto: cortar(escrita(xs[k][1]), wv.cabe), tam: wv.tam - 1, entra: [60, 0] }));
         }
         if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: x - W / 2 + w / 2, y: y - H / 2 + 44 + h / 2, w, h, oco: 1, apagado: 0.4 }));
@@ -144,7 +144,9 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
         for (const [eixo, q] of [daLinha, daColuna].entries()) {
           if (!q) continue;
           const letras = q.letras;
-          const sobra = (eixo ? colunas : linhasDela.length) - letras.length;
+          const folga = (eixo ? colunas : linhasDela.length) - letras.length;
+          const dito = d.nomes.map((n) => p.casam?.[`${n.split('.').pop()}/${q.nome}/${eixo}`]).find((x) => x === 0 || x === 1);
+          const sobra = folga === 1 ? (dito ?? 1) : folga;
           const [de, ate, aqui] = eixo ? [c0, c1, js] : [l0, l1, is];
           letras.forEach((l, k) => {
             const n = k + sobra;

@@ -5,6 +5,7 @@ import { cortar, soONome, VAO, type Acontecimento, type Operando, type Origem } 
 import type { Linha } from './contas';
 import { letrasDaCena } from './letras';
 import { variavel } from './rastro';
+import { campoLido, nosDasCasas, semAsPosicoes } from './acesos';
 import { apelidos, aMaisNaFaixa, espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
 
@@ -284,10 +285,14 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   /** A chave de uma peça, do jeito que este cenário a conhece. */
   const chaveEm = (m: Atores, k: string): string | null => {
     if (m.has(k)) return k;
+    if (k.startsWith('var:') && m.has(`var:isto.${k.slice(4)}`)) return `var:isto.${k.slice(4)}`;
     const outro = apelidos.get(g!.a)?.get(k) ?? apelidos.get(g!.b)?.get(k);
     if (outro && m.has(outro)) return outro;
     // a variável que está escrita num vértice do grafo
     if (k.startsWith('var:')) for (const c of m.keys()) if (c.startsWith('vertice:') && c.endsWith(`:${k.slice(4)}`)) return c;
+    // o campo de `isto` que ganhou uma caixa
+    const campo = /^valor:(\d+):([^:]+)$/.exec(k);
+    if (campo && Number(campo[1]) === variavel(ev.de.passo, 'isto')?.ref && m.has(`var:isto.${campo[2]}`)) return `var:isto.${campo[2]}`;
     if (!k.startsWith('no:')) return null;
     // um objeto que o núcleo desenhou: `o7` numa das estruturas
     for (const c of m.keys()) if (c.startsWith('cena:') && c.endsWith(`:o${k.slice(3)}`)) return c;
@@ -311,7 +316,13 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     return lidas.length === 1 ? chaveEm(g!.a, lidas[0]) : null;
   };
   // de onde sai cada operando
-  const doOperando = (de: Origem, nome = ''): string | null => quemE(de, nome) ?? casaLida(nome);
+  const doOperando = (de: Origem, nome = ''): string | null => campoEm(nome) ?? quemE(de, nome) ?? casaLida(nome);
+  /** `processos[i].falta`: é o campo daquele objeto, quando ele está escrito na cena. */
+  const campoEm = (nome: string): string | null => {
+    const x = nome.includes('].') ? campoLido(nome, ev.de.passo) : null;
+    return x && chaveEm(g!.a, `valor:${x.id}:${x.campo}`);
+  };
+  const usa = ev.usa && semAsPosicoes(ev.usa, ev);
   const quemE = (de: Origem, nome: string): string | null => {
     if (!de) {
       // uma letra de um texto: `palavra[i]`, `palavra[n - 1]`
@@ -657,6 +668,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     });
     const canto = { x: mesa.x - placaW / 2, y: topo, z: mesa.z - 2 };
     if (!andares) pontoNoMeio = [{ em: 0.3, p: canto }, { em: 0.85, p: canto }];
+    // uma conta de duas linhas usa o lugar das variáveis do cartão
+    else if (placaH > 112) for (const [k, a] of at) if (/^(nome|var):[^:]+$/.test(k) && Math.abs(a.y - mesa.y) < 110 && Math.abs(a.x - mesa.x) < 330) a.alfa *= 1 - Math.min(parte(u, 0.02, 0.08), 1 - parte(u, 0.95, 1));
     return { resultado, T, baixo: topo + placaH };
   };
   /** O que está escrito no andar dá lugar à conta enquanto ela aparece. */
@@ -686,19 +699,19 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   }
 
   // o que a linha leu, sem conta nenhuma, só acende
-  if (ev.usa?.length && ev.tipo !== 'conta' && ev.tipo !== 'compara' && !parado)
-    for (const a of pecasDo(ev.usa)) {
+  if (usa?.length && ev.tipo !== 'conta' && ev.tipo !== 'compara' && !parado)
+    for (const a of pecasDo(usa)) {
       const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.7, 0.92));
       a.uso = Math.max(a.uso, acende);
       if (a.forma !== 'texto') comNomes(a, 30 * chega(acende));
       aproximar(a, a.z - 30 * chega(acende));
     }
-  else if (ev.usa?.length && ev.conta && !parado) {
+  else if (usa?.length && ev.conta && !parado) {
     // numa conta, as outras casas que a linha leu acendem sem sair do lugar
     const nela = new Set([ev.conta.esq, ev.conta.dir].map((q) => doOperando(q.de, q.nome)));
     const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.86, 0.98));
-    for (const k of ev.usa) if (!nela.has(k) && at.has(k)) at.get(k)!.uso = Math.max(at.get(k)!.uso, acende * 0.6);
-  } else if (ev.usa?.length && parado) for (const a of pecasDo(ev.usa)) a.uso = 1 - parte(u, 0.9, 1);
+    for (const k of usa) if (!nela.has(k) && at.has(k)) at.get(k)!.uso = Math.max(at.get(k)!.uso, acende * 0.6);
+  } else if (usa?.length && parado) for (const a of pecasDo(usa)) a.uso = 1 - parte(u, 0.9, 1);
 
   // de um `para x em v`: o valor sai da casa e vai para a variável
   if (ev.tipo === 'indice' && ev.usa?.length === 1 && ev.alvo?.variavel && !parado) {
@@ -783,7 +796,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
         b.verde = parte(u, 0.83, 0.87) * (1 - 0.85 * parte(u, 0.93, 1));
         if (chaveAlvo !== chave) b.uso *= 1 - parte(u, 0.4, 0.5);
       }
-      pontoNoMeio = [{ em: 0.14, p: casa ? { ...casa, y: casa.y - casa.h / 2 } : caixa }, { em: 0.42, p: pontoNoMeio[0].p }, { em: 0.7, p: pontoNoMeio[0].p }, { em: 0.86, p: { x: caixa.x - caixa.w / 2 - 4, y: caixa.y - caixa.h / 2 + 14, z: -30 } }];
+      const parada = pontoNoMeio[0]?.p ?? caixa;
+      pontoNoMeio = [{ em: 0.14, p: casa ? { ...casa, y: casa.y - casa.h / 2 } : caixa }, { em: 0.42, p: parada }, { em: 0.7, p: parada }, { em: 0.86, p: { x: caixa.x - caixa.w / 2 - 4, y: caixa.y - caixa.h / 2 + 14, z: -30 } }];
     }
   }
 
@@ -949,6 +963,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const c = at.get(`texto:${d - 1}`)!;
     const i = molde.indexOf(VAO);
     const cheio = molde.replace(VAO, valor);
+    // `resto = 6` acabou de ser escrito no meio do cartão: só depois ele desce para junto das outras
+    const chegou = /^([\p{L}_][\p{L}\d_]*) = \u25a2$/u.exec(molde)?.[1];
+    for (const k of chegou ? [`nome:${chegou}`, `var:${chegou}`] : []) if (at.has(k)) at.get(k)!.alfa *= parte(u, 0.92, 1);
     // o andar de cima abre enquanto o valor sobe
     const T = entre(cima.tam, Math.min(58, (g.b.get(`andar:${d - 1}`)!.w - 60) / (Math.max(1, cheio.length) * 0.6)), v);
     const cx = T * 0.6;
@@ -985,7 +1002,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     const t = at.get(`texto:${d}`);
     if (t) t.alfa = 0;
-    pontoNoMeio = [{ em: 0.46, p: { x: Math.min(W / 2 + 44, 240), y: ay, z: az - 4 } }, { em: 0.8, p: { x: Math.min(W / 2 + 44, 240), y: ay, z: az - 4 } }];
+    // ao lado do que foi escrito ou, se ele ocupa o cartão todo, no canto de cima
+    const meio = g.b.get(`andar:${d - 1}`)!;
+    const p = W / 2 + 44 <= meio.w / 2 - 24 ? { x: W / 2 + 44, y: ay, z: az - 4 } : { x: meio.x + meio.w / 2 - 30, y: meio.y - meio.h / 2 + 32, z: az - 4 };
+    pontoNoMeio = [{ em: 0.46, p }, { em: 0.8, p }];
   }
 
   // fora dos andares, o que a chamada devolveu vai para a linha da saída
@@ -1029,6 +1049,14 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       soltos.push(texto(parado ? s : s.slice(0, Math.ceil(s.length * parte(u, 0.12, 0.5))), { ...mesa, x: mesa.x - w / 2 }, T, { anc: 'e', alfa: a, camada: 91, peso: 500 }));
     }
   }
+
+  // a árvore que mora num vetor mostra as mesmas marcas que ele, no mesmo instante
+  for (const [no, casa] of nosDasCasas(ev.para.passo, ev.para.pecas)) {
+    const [a, b] = [at.get(no), at.get(casa)];
+    if (a && b) [a.uso, a.verde, a.usado] = [b.uso, b.verde, b.usado];
+  }
+  // o campo em uso, no cartão ou na tabela, acende como uma casa
+  for (const [k, a] of at) if (a.uso > 0 && a.forma === 'texto' && k.startsWith('valor:')) a.tapa = 2;
 
   // projeção e desenho
   const proj = projetor(cam, tela, arranjo.vies, parado ? undefined : o.olhar);
@@ -1331,11 +1359,11 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   }
   if (a.forma === 'texto') {
     // sobre verde cheio o texto escurece (verde > 1)
-    const c = a.verde > 1 ? t.noVerde : misturar(misturar(t.tinta, t.fundo, a.apagado * 0.72), t.verde, Math.min(1, a.verde));
+    const c = a.verde > 1 ? t.noVerde : a.tapa > 1 && a.uso > 0.5 ? t.fundo : misturar(misturar(t.tinta, t.fundo, a.apagado * 0.72), t.verde, Math.min(1, a.verde));
     if (a.tapa) {
       const [w, h] = [(a.texto.length * (a.mono ? 0.6 : 0.52) + 0.7) * a.tam * f.s, a.tam * 1.25 * f.s];
       const sobra = a.tam * 0.35 * f.s;
-      saida.push({ o: 'ret', x: a.anc === 'c' ? f.x - w / 2 : a.anc === 'e' ? f.x - sobra : f.x + sobra - w, y: f.y - h / 2, w, h, r: 0, c: t.fundo, a: a.alfa });
+      saida.push({ o: 'ret', x: a.anc === 'c' ? f.x - w / 2 : a.anc === 'e' ? f.x - sobra : f.x + sobra - w, y: f.y - h / 2, w, h, r: a.tapa > 1 ? 4 : 0, c: a.tapa > 1 ? t.tinta : t.fundo, a: a.alfa * (a.tapa > 1 ? a.uso : 1) });
     }
     saida.push({ o: 'txt', s: a.texto, x: f.x, y: f.y + a.tam * f.s * 0.35, t: a.tam * f.s, f: a.mono ? 'm' : 'o', w: a.peso, c, a: a.alfa, al: a.anc });
     return;
