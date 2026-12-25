@@ -86,9 +86,17 @@
 .explicar-do-marco > * { padding-bottom: 12px !important; color: color-mix(in srgb, var(--tinta) 84%, var(--caixa)); }
 
 /* a explicação */
+.explicar-corpo-dentro { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.explicar-titulo { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
 .explicar-conversa { margin-top: 20px; border-top: 1px solid var(--borda); padding-top: 18px; }
-.explicar-fala + .explicar-fala { margin-top: 20px; padding-top: 18px; border-top: 1px dashed var(--borda); }
-.explicar-fala > h4 { font-size: 15px; font-weight: 620; margin-bottom: 6px; }
+.explicar-fala + .explicar-fala { margin-top: 26px; }
+.explicar-pergunta { width: fit-content; max-width: 84%; margin-left: auto !important; padding: 9px 15px !important; border-radius: 19px 19px 6px 19px; background: var(--suave); font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.explicar-dele { display: flex; gap: 11px; margin-top: 16px; }
+.explicar-dele > div { flex: 1; min-width: 0; }
+.mascote { display: block; position: relative; }
+.mascote canvas { position: absolute; bottom: 0; display: block; pointer-events: none; }
+.mascote-rosto { flex: none; width: 34px; height: 34px; margin-top: -4px; }
+.explicar-nome { display: block; font-size: 14.5px; font-weight: 620; line-height: 26px; }
 .explicar-texto { font-size: 16px; line-height: 1.6; }
 .explicar-do-marco .explicar-texto { font-size: 15px; }
 .explicar-texto > * + * { margin-top: 10px !important; }
@@ -97,20 +105,98 @@
 .palco .explicar-texto :not(pre) > code { background: var(--suave); border-radius: 5px; padding: 1px 5px; }
 .explicar-texto pre { overflow-x: auto; padding: 11px 13px; border: 1px solid var(--borda); border-radius: 4px 12px 12px 12px; font-size: 13.5px; }
 .explicar-texto .duvida { background: none; color: inherit; text-decoration: underline wavy var(--aviso) 1.5px; text-underline-offset: 3px; }
-.explicar-conferido { margin-top: 12px !important; font-size: 13.5px; line-height: 1.5; color: var(--fraca); }
+/* a palavra que está sendo lida */
+::highlight(gandr-lendo) { background: #1f9e6638; color: inherit; }
+
+.explicar-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 8px 0 0 -10px; }
+.explicar-acoes button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--fraca); font-size: 14px; font-weight: 520; }
+.explicar-acoes button[aria-pressed='true'] { color: var(--verde-texto); }
+.explicar-acoes button.duvidoso { color: var(--aviso); }
+.explicar-acoes button svg:last-child:not(:first-child) { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.explicar-acoes [aria-expanded='true'] svg { transform: rotate(180deg); }
+.explicar-dobra { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s, visibility 0s 0.26s; }
+.explicar-dobra[data-aberta] { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+.explicar-dobra > * { min-height: 0; overflow: hidden; }
+.explicar-conferido { font-size: 13.5px; line-height: 1.5; color: var(--fraca); }
+.explicar-dobra[data-aberta] .explicar-conferido { padding-top: 6px; }
 .explicar-conferido.duvidoso { color: var(--aviso); }
 .explicar-origem { color: var(--fraca); }
 .explicar-pedir { text-align: center; }
-.explicar-miudo { font-size: 13.5px; color: var(--fraca); margin-top: 9px !important; }
+.explicar-miudo { text-wrap: balance; font-size: 13.5px; color: var(--fraca); margin-top: 9px !important; }
 .explicar-miudo .explicar-solto { padding: 0; }
-.explicar-sugestoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.explicar-sugestoes .explicar-botao { font-size: 14px; padding: 6px 13px; }
-.explicar-campo { display: flex; gap: 8px; margin-top: 14px; }
-.explicar-campo input { flex: 1; height: 44px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 12px 5px 5px 12px; background: none; color: var(--tinta); font-size: 16px; transition: border-color 0.15s; }
-.explicar-campo input::placeholder { color: var(--fraca); opacity: 1; }
-.explicar-campo input:hover { border-color: var(--fraca); }
-.explicar-campo input:focus-visible { border-color: var(--tinta); outline: 1px solid var(--tinta); outline-offset: 0; }
-.explicar-campo .explicar-botao { min-height: 44px; border-radius: 5px 12px 12px 5px; }
+.explicar-miudo.ruim { color: var(--errado); }
+.explicar-sugestoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.explicar-sugestoes .explicar-botao { font-size: 14px; padding: 6px 14px; border-radius: 20px; }
+
+/* o pé: o mascote em cima do campo, a voz e o nível ao lado dele */
+.explicar-pe { flex: none; position: relative; padding: 0 14px 14px; }
+.explicar-pe::before { content: ''; position: absolute; left: 0; right: 10px; bottom: 100%; height: 26px; background: linear-gradient(transparent, var(--caixa)); pointer-events: none; }
+.palco[data-tema='escuro'] .explicar-pe::before { background: linear-gradient(transparent, #161614); }
+.explicar-mascote { container-type: inline-size; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.explicar-lugar-do-campo { min-width: 0; }
+.explicar-bicho { position: relative; min-width: 0; display: flex; align-items: flex-end; gap: 2px; padding: 0; border: 0; background: none; font-weight: 600; font-size: 14.5px; }
+.explicar-bicho .mascote { flex: none; width: 98px; height: 100px; margin: 0 -8px -6px -8px; }
+.explicar-bicho span:last-child:not(.mascote) { min-width: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; margin-bottom: 7px; padding: 0 9px; border-radius: 10px; transition: background-color 0.15s; }
+.explicar-bicho svg { flex: none; color: var(--fraca); }
+.explicar-bicho b { min-width: 0; font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* com o painel estreito, o nível de ajuda fica só nas Preferências */
+@container (max-width: 400px) { .explicar-ajuste.do-nivel { display: none; } }
+.explicar .explicar-bicho:active:enabled { transform: none; }
+.explicar-ajustes { flex: none; display: flex; gap: 2px; margin-bottom: 7px; }
+.explicar-ajuste { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 9px; border: 0; border-radius: 10px; background: none; color: var(--fraca); font-size: 14px; font-weight: 520; white-space: nowrap; }
+.explicar-ajuste[aria-pressed='true'] { color: var(--verde-texto); }
+.explicar-ajuste[data-state='open'] { background: var(--suave); color: var(--tinta); }
+.explicar-campo { display: flex; align-items: flex-end; gap: 6px; padding: 5px 5px 5px 16px; border: 1px solid var(--borda); border-radius: 23px 23px 23px 23px; background: var(--caixa); transition: border-color 0.18s, box-shadow 0.18s; }
+.palco[data-tema='escuro'] .explicar-campo { background: #1f1f1c; }
+.explicar-campo textarea { flex: 1; min-width: 0; min-height: 34px; padding: 6px 0; border: 0; outline: 0; resize: none; background: none; color: var(--tinta); font: inherit; font-size: 16px; line-height: 22px; overflow-y: auto; scrollbar-width: none; }
+.explicar-campo textarea::placeholder { color: var(--fraca); opacity: 1; }
+.explicar-campo:hover { border-color: var(--fraca); }
+.explicar-campo:focus-within { border-color: var(--tinta); box-shadow: 0 0 0 1px var(--tinta); }
+.explicar-enviar { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--tinta); color: var(--caixa); }
+.explicar .explicar-enviar:disabled { opacity: 1; background: var(--aperto); color: var(--fraca); }
+.explicar-aviso { display: flex; align-items: flex-start; gap: 6px; overflow: hidden; font-size: 14px; line-height: 1.45; }
+.explicar-aviso p { flex: 1; padding: 10px 0 8px 2px; }
+@media (hover: hover) {
+  .explicar-acoes button:hover, .explicar-ajuste:hover, .explicar-bicho:hover span:not(.mascote) { background: var(--suave); }
+  .explicar-acoes button:not(.duvidoso, [aria-pressed='true']):hover, .explicar-ajuste:not([aria-pressed='true']):hover { color: var(--tinta); }
+  .explicar-enviar:hover:enabled { background: color-mix(in srgb, var(--tinta) 84%, var(--caixa)); }
+}
+
+/* escolher o mascote e o nome */
+.escolher { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.escolher-rolo { flex: 1; overflow: hidden auto; padding: 20px 20px 14px; scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
+.escolher h3 { margin: 0; font-size: 22px; font-weight: 620; line-height: 1.25; letter-spacing: -0.018em; }
+.escolher h3 + .explicar-miudo { margin-top: 5px !important; font-size: 14.5px; }
+.escolher-palco { display: block; width: 236px; height: 200px; margin: 46px auto 4px; }
+.escolher-grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 10px -8px 0; }
+.escolher-grade button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 0 7px; border: 0; border-radius: 14px; background: none; color: var(--fraca); font-size: 13.5px; font-weight: 520; line-height: 1.3; }
+.escolher-grade button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.escolher-bicho { width: 100%; max-width: 74px; }
+.escolher-bicho .mascote { display: block; width: 100%; height: 62px; opacity: 0.94; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.escolher-grade [aria-checked='true'] { background: var(--suave); color: var(--tinta); font-weight: 640; }
+.escolher-grade [aria-checked='true'] .mascote { opacity: 1; }
+.escolher-grade button:focus-visible { outline: 2px solid var(--tinta); outline-offset: -2px; }
+.escolher-jeito { margin-top: 14px !important; min-height: 48px; font-size: 15.5px; text-align: center; text-wrap: balance; }
+.escolher-jeito strong { font-weight: 640; }
+.escolher-jeito strong::after { content: '. '; }
+.escolher-pe { flex: none; display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--borda); }
+.escolher-pe .explicar-botao { min-height: 46px; border-radius: 14px; }
+.escolher-pe .forte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.escolher-nomes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.escolher-nomes .explicar-botao { border-radius: 20px; }
+.escolher-nomes [aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--caixa); }
+.escolher-campo { display: flex; align-items: center; gap: 4px; margin-top: 12px; padding: 0 5px 0 0; border: 1px solid var(--borda); border-radius: 14px; transition: border-color 0.18s, box-shadow 0.18s; }
+.escolher-campo:hover { border-color: var(--fraca); }
+.escolher-campo:focus-within { border-color: var(--tinta); box-shadow: 0 0 0 1px var(--tinta); }
+.escolher-campo:has([aria-invalid='true']) { border-color: var(--errado); box-shadow: 0 0 0 1px var(--errado); }
+.escolher-campo input { flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 0; outline: 0; background: none; color: var(--tinta); font: inherit; font-size: 18px; font-weight: 560; }
+.explicar :is(.escolher-campo input, .explicar-campo textarea):focus-visible { outline: none; }
+.escolher-campo input::placeholder { color: var(--fraca); font-weight: 450; opacity: 1; }
+@media (hover: hover) {
+  .escolher-grade button:hover { background: var(--suave); color: var(--tinta); }
+  .escolher-grade button:hover .mascote { transform: translateY(-3px) scale(1.06); }
+  .escolher-nomes [aria-pressed='true']:hover:enabled { background: var(--tinta); }
+}
 
 .explicar-espera { display: flex; align-items: center; gap: 10px; color: var(--fraca); }
 .explicar-espera p { flex: 1; font-variant-numeric: tabular-nums; }
@@ -162,6 +248,26 @@
 .explicar-puxador { position: absolute; z-index: 1; left: 50%; top: 0; width: 120px; height: 24px; margin-left: -60px; border: 0; background: none; touch-action: none; }
 .explicar-puxador i, .explicar-alca i { position: absolute; left: 50%; top: 7px; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--borda); }
 .folha .explicar-cabeca { height: 60px; padding-top: 10px; }
+/* na folha, o mascote fica pequeno ao lado do campo, e a voz do outro lado */
+.folha .explicar-pe { display: grid; grid-template-columns: auto 1fr auto; align-items: end; column-gap: 4px; padding: 0 max(8px, calc(50% - 322px)) 9px; }
+.folha .explicar-mascote { container-type: normal; display: contents; }
+.folha .explicar-aviso { grid-column: 1 / -1; padding-left: 8px; }
+.folha .explicar-bicho .mascote { width: 56px; height: 52px; margin: 0 0 -2px; }
+.folha .explicar-ajustes { order: 3; margin: 0 0 1px; }
+.folha .explicar-ajuste { width: 44px; height: 44px; padding: 0; }
+.folha .escolher-rolo { padding: 8px max(16px, calc(50% - 310px)); }
+.folha .do-nome .escolher-rolo { display: grid; grid-template-columns: 92px 1fr; align-items: center; align-content: start; column-gap: 8px; }
+.folha .escolher-palco { grid-row: 1; width: 104px; height: 88px; margin: 0 -4px 0 -8px; }
+.folha .escolher-campo { grid-area: 1 / 2; margin: 0; }
+.folha .escolher-nomes { grid-column: 1 / -1; margin-top: 8px; }
+.folha .do-nome .explicar-miudo { grid-column: 1 / -1; }
+.folha .mascote-rosto { display: none; }
+.folha .explicar-dele { margin-top: 12px; }
+.folha .escolher-bicho .mascote { height: 56px; }
+.folha .escolher-jeito { margin-top: 6px !important; min-height: 0; }
+.folha .escolher-grade { margin-top: 0; gap: 2px 4px; }
+.folha .escolher-grade button { padding: 2px 0 4px; }
+.folha .escolher-pe { padding: 8px max(16px, calc(50% - 310px)) 10px; }
 .explicar-alca { position: absolute; inset: 0; width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 16px 0; border: 0; background: none; text-align: left; touch-action: none; }
 .explicar-alca-texto { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .explicar-alca b { font-weight: 550; color: var(--fraca); margin-right: 6px; font-variant-numeric: tabular-nums; }
@@ -178,6 +284,10 @@
   .folha .explicar-conteudo { padding: 14px 16px 20px; }
   .explicar-botao { min-height: 44px; }
   .explicar-acao { width: 44px; height: 44px; }
+  .explicar-enviar { width: 40px; height: 40px; }
+  .explicar-campo { border-radius: 26px; }
+  .explicar-campo textarea { min-height: 40px; padding: 9px 0; }
+  .explicar-acoes button { min-height: 44px; }
   .explicar-abas { gap: 14px; }
   .explicar-abas button { font-size: 14.5px; }
 }

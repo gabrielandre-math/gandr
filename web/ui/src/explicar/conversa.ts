@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from 'react';
 import type { NivelIa } from '../estado';
 import { perguntarDaExecucao } from '../ia';
+import type { Quem } from './mascotes/formas';
+import type { Jeito } from './mascotes/turma';
 import { conferir, type Conferencia } from './conferir';
 
 export interface Fala {
@@ -17,6 +19,8 @@ export interface Fala {
   /** O código do erro, para a tela saber o que oferecer. */
   codigo?: string;
   desde: number;
+  /** Qual mascote respondeu. */
+  quem: Quem;
 }
 export interface Pedido {
   tipo: 'passo' | 'marcos';
@@ -59,17 +63,17 @@ export const useFalas = (chave: string) => useSyncExternalStore(ouvir, () => fal
 /** A chave do passo que espera resposta agora: vai um pedido por vez. */
 export const useEsperando = () => useSyncExternalStore(ouvir, () => esperando?.chave ?? null);
 
-export async function perguntar(p: Pedido, pergunta = '') {
+export async function perguntar(p: Pedido, pergunta = '', de: { quem: Quem; jeito: Jeito } = { quem: 'broto', jeito: 'direto' }) {
   if (esperando) return;
   const id = ++seq;
   const parar = new AbortController();
   esperando = { chave: p.chave, id, parar };
   const antes = falasDe(p.chave).filter((f) => f.estado === 'pronto');
-  trocar(p.chave, [...antes, { id, pergunta, estado: 'pensando', texto: '', origem: '', desde: Date.now() }]);
+  trocar(p.chave, [...antes, { id, pergunta, estado: 'pensando', texto: '', origem: '', desde: Date.now(), quem: de.quem }]);
   const lido = antes.map((f) => f.texto).slice(-2).join('\n\n');
   const outroJeito = pergunta === DE_OUTRO_JEITO;
   try {
-    const r = await perguntarDaExecucao(p.tipo, { arquivo: p.arquivo, codigo: p.codigo, fatos: p.fatos, anterior: pergunta ? lido : '', pergunta: outroJeito ? '' : pergunta, ...p.exercicio }, parar.signal);
+    const r = await perguntarDaExecucao(p.tipo, { arquivo: p.arquivo, codigo: p.codigo, fatos: p.fatos, anterior: pergunta ? lido : '', pergunta: outroJeito ? '' : pergunta, jeito: de.jeito, ...p.exercicio }, parar.signal);
     const sabido = [p.fatos, p.codigo, pergunta].join('\n');
     mudar(p.chave, id, { estado: 'pronto', texto: r.texto, origem: r.origem, nivel: r.nivel, conferencia: conferir(r.texto, sabido, p.valores, p.codigo.split('\n').length) });
   } catch (e) {

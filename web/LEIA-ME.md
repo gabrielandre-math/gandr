@@ -27,7 +27,9 @@ O que o editor faz:
   página);
 - Explicar (E, dentro do Assistir): um painel ao lado da cena com o que o passo
   mudou e os marcos da execução, tirados da gravação, e a explicação da IA que o
-  aluno conectou, só quando ele pede (some na prova);
+  aluno conectou, só quando ele pede (some na prova). Quem explica é um dos dez
+  mascotes de `ui/src/explicar/mascotes`, desenhados em canvas, com o nome que o
+  aluno der, e a resposta pode ser lida com a voz em português do aparelho;
 - passo a passo com painel de memória: linha do tempo, voltar e avançar (setas do
   teclado), pilha de chamadas, variáveis globais, objetos, vetores e dicionários
   com setas para as referências e destaque do que mudou em cada passo;

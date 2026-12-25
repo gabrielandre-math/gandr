@@ -125,7 +125,7 @@ let onde = 'window';
 let linkDoApp = '';
 const no = (corpo, ...args) => nav.rodar(`(...a) => { const j = ${onde}, d = j.document; return (${corpo})(j, d, ...a); }`, ...args);
 const ate = (corpo, oQue, ms = 15000, ...args) => nav.ate(`(...a) => { const j = ${onde}, d = j.document; return (${corpo})(j, d, ...a); }`, oQue, ms, ...args);
-const COM_IA = { iaLigada: true, iaProvedor: 'ollama', iaModelo: 'qwen2.5-coder:7b' };
+const COM_IA = { iaLigada: true, iaProvedor: 'ollama', iaModelo: 'qwen2.5-coder:7b', mascote: 'broto' };
 
 /** Abre o editor com o programa, já na cena. */
 async function abrir({ telefone = false, tema = 'claro', pref = {}, app = '', animado = false, codigo = PROGRAMA } = {}) {
@@ -165,7 +165,12 @@ const texto = (q) => no(`(j, d, q) => d.querySelector(q)?.textContent ?? null`, 
 const tem = (q) => no(`(j, d, q) => !!d.querySelector(q)`, q);
 const quantosPedidos = () => no(`(j) => j.pedidos.length`);
 const modo = (m) => no(`(j, d, m) => { j.modo = m; }`, m);
-const escrever = (q, v) => no(`(j, d, q, v) => { const i = d.querySelector(q); i.focus(); Object.getOwnPropertyDescriptor(j.HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new j.Event('input', { bubbles: true })); }`, q, v);
+const escrever = (q, v) => no(`(j, d, q, v) => { const i = d.querySelector(q); i.focus(); Object.getOwnPropertyDescriptor(i.constructor.prototype, 'value').set.call(i, v); i.dispatchEvent(new j.Event('input', { bubbles: true })); }`, q, v);
+/** Quem acabou de conectar escolhe o mascote antes da primeira explicação. */
+const pularMascote = async () => {
+  await clicar('#btPularMascote');
+  await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'seguir para a explicação');
+};
 const marcos = () => no(`(j, d) => [...d.querySelectorAll('.explicar-marcos li')].map((x) => [x.querySelector('button').textContent, x.className])`);
 /** Vai para o marco `n` (o primeiro é 0) e espera a cena chegar. */
 const irAoMarco = async (n) => {
@@ -305,6 +310,75 @@ try {
     await ate(`(j, d) => !d.querySelector('.palco')`, 'o segundo Esc fechar a cena');
   });
 
+  await cenario('escolher o mascote e o nome', async () => {
+    await abrir({ pref: { ...COM_IA, mascote: '' } });
+    await clicar('#btExplicarCena');
+    await ate(`(j, d) => d.querySelectorAll('.escolher-grade [role="radio"]').length === 10`, 'os dez para escolher');
+    const marcado = () => no(`(j, d) => [...d.querySelectorAll('.escolher-grade [aria-checked="true"]')].map((b) => b.dataset.quem).join()`);
+    confere((await marcado()) === 'broto' && (await no(`(j, d) => d.activeElement.dataset.quem`)) === 'broto', 'o Broto já vem marcado, com o foco nele', await marcado());
+    const passo = await texto('.palco-tempo:not(.palco-onde)');
+    await tecla('ArrowDown');
+    await tecla('ArrowRight');
+    confere((await marcado()) === 'mais' && (await texto('.palco-tempo:not(.palco-onde)')) === passo, 'as setas trocam de mascote, e não de passo', await marcado());
+    await esperar(900);
+    await nav.foto('mascote-escolher');
+    await clicar('#btEscolherMascote');
+    await ate(`(j, d) => !!d.querySelector('#nomeDoMascote')`, 'perguntar o nome');
+    await escrever('#nomeDoMascote', '!!!');
+    await clicar('#btGuardarNome');
+    confere(await no(`(j, d) => !!d.querySelector('#nomeDoMascote[aria-invalid="true"]') && /pelo menos uma letra/.test(d.querySelector('.escolher').textContent)`), 'um nome sem letra não passa');
+    await no(`(j, d) => [...d.querySelectorAll('.escolher-nomes button')].find((b) => b.textContent === 'Zeca').click()`);
+    confere((await texto('#btGuardarNome')) === 'Ficar com Zeca', 'a sugestão entra no campo', await texto('#btGuardarNome'));
+    await esperar(700);
+    await nav.foto('mascote-nome');
+    await clicar('#btGuardarNome');
+    await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'seguir para a explicação');
+    const guardado = await no(`(j) => { const p = JSON.parse(j.localStorage['gandr.preferencias']); return [p.mascote, p.mascoteNomes.mais]; }`);
+    confere(guardado.join() === 'mais,Zeca', 'a escolha e o nome ficam guardados', guardado);
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação');
+    confere((await texto('.explicar-nome')) === 'Zeca' && /ordem/.test(await no(`(j) => j.pedidos[0].sistema`)), 'quem responde é o escolhido, e o jeito dele vai no pedido', await no(`(j) => j.pedidos[0].sistema.slice(-400)`));
+    await clicar('#btTrocarMascote');
+    await ate(`(j, d) => d.querySelector('#btPularMascote')?.textContent === 'Cancelar'`, 'trocar depois');
+    await clicar('#btPularMascote');
+    await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'cancelar volta para a conversa');
+  });
+
+  await cenario('ouvir a explicação', async () => {
+    await abrir({ pref: COM_IA });
+    await no(`(j) => {
+      j.vozes = []; j.lidas = [];
+      const s = { getVoices: () => j.vozes, addEventListener: (n, f) => j.setTimeout(f, 50), speaking: false, cancel: () => { s.atual?.onend && j.clearTimeout(s.t); s.atual = null; }, speak: (u) => {
+        if (!u.text.trim()) return;
+        j.lidas.push(u.text); s.atual = u; u.onstart?.({});
+        s.t = j.setTimeout(() => { u.onboundary?.({ name: 'word', charIndex: 12 }); s.t = j.setTimeout(() => u.onend?.({}), 500); }, 200);
+      } };
+      Object.defineProperty(j, 'speechSynthesis', { configurable: true, value: s });
+      j.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+    }`);
+    await clicar('#btExplicarCena');
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => !!d.querySelector('[data-ouvir]')`, 'o botão Ouvir');
+    confere((await no(`(j) => j.lidas.length`)) === 0, 'nada é lido sem pedir');
+    await clicar('[data-ouvir]');
+    await ate(`(j, d) => /Não achei uma voz em português/.test(d.querySelector('.explicar-aviso')?.textContent || '')`, 'sem voz, explicar o que falta');
+    await esperar(300);
+    await nav.foto('voz-falta');
+    await no(`(j) => { j.vozes = [{ name: 'Luciana', lang: 'pt-BR' }]; }`);
+    await clicar('[data-ouvir]');
+    await ate(`(j, d) => d.querySelector('[data-ouvir]').textContent === 'Parar' && !d.querySelector('.explicar-aviso')`, 'ler, com o botão de parar');
+    await esperar(330);
+    await nav.foto('voz-lendo');
+    await ate(`(j, d) => d.querySelector('[data-ouvir]').textContent === 'Ouvir'`, 'terminar de ler');
+    confere((await no(`(j) => j.lidas.length`)) === 2, 'um parágrafo de cada vez', await no(`(j) => j.lidas`));
+    await clicar('#btLerSempre');
+    await esperar(100);
+    await no(`(j, d) => d.querySelector('.explicar-sugestoes button').click()`);
+    await ate(`(j) => j.lidas.length === 3`, 'com a voz ligada, a resposta nova já é lida');
+    await avancar();
+    confere(await no(`(j, d) => !d.querySelector('[data-ouvir][aria-pressed="true"]') && JSON.parse(j.localStorage['gandr.preferencias']).lerExplicacao`), 'mudar de passo para a leitura, e a escolha fica guardada');
+  });
+
   await cenario('a resposta errada, os erros e o cancelar', async () => {
     await abrir({ pref: COM_IA, tema: 'escuro' });
     await clicar('#btExplicarCena');
@@ -367,7 +441,8 @@ try {
     await clicar('#btIaGuardarChave');
     await ate(`(j, d) => !!d.querySelector('#prefIaChaveFinal')`, 'a chave guardada');
     await no(`(j, d) => [...d.querySelectorAll('#dialogoPreferencias button')].find((b) => b.textContent === 'Pronto').click()`);
-    await ate(`(j, d) => !d.querySelector('#dialogoPreferencias') && !!d.querySelector('#btPedirExplicacao')`, 'seguir de onde parou');
+    await ate(`(j, d) => !d.querySelector('#dialogoPreferencias') && !!d.querySelector('.escolher')`, 'perguntar quem vai explicar');
+    await pularMascote();
     confere((await quantosPedidos()) === 0, 'conectar não envia nada');
     await clicar('#btPedirExplicacao');
     await ate(`(j, d) => !!d.querySelector('.janela-alerta')`, 'perguntar antes do primeiro envio');
@@ -394,7 +469,7 @@ try {
     await clicar('#btExplicarChatGpt');
     await ate(`(j, d) => /Esperando o login/.test(d.querySelector('.explicar-contas').textContent)`, 'esperar a entrada');
     await no(`(j) => j.entrou()`);
-    await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'conectar e seguir de onde parou');
+    await pularMascote();
     confere(await tem('.palco'), 'a cena não fechou');
     await clicar('#btPedirExplicacao');
     await ate(`(j, d) => !!d.querySelector('.janela-alerta')`, 'perguntar antes do primeiro envio');
@@ -423,7 +498,7 @@ try {
       await esperar(300);
       await nav.foto('ponte-contas');
       await clicar('#btExplicarChatGpt');
-      await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'entrar e seguir de onde parou');
+      await pularMascote();
       await clicar('#btPedirExplicacao');
       await ate(`(j, d) => !!d.querySelector('.janela-alerta')`, 'perguntar antes do primeiro envio');
       await no(`(j, d) => [...d.querySelectorAll('.janela-alerta button')].pop().click()`);
@@ -503,7 +578,7 @@ try {
     await no(`(j, d) => { const c = d.querySelector('.explicar-conteudo'), t = d.querySelector('.explicar-fala'); c.scrollTop += t.getBoundingClientRect().top - c.getBoundingClientRect().top - 14; }`);
     await esperar(200);
     await nav.foto('explicar-telefone-resposta');
-    const alvos = await no(`(j, d) => [...d.querySelectorAll('.explicar button, .explicar input')].filter((x) => x.offsetParent && !x.matches('.explicar-puxador, .explicar-solto')).map((x) => [x.textContent || x.getAttribute('aria-label') || x.id, x.getBoundingClientRect()]).filter(([, r]) => r.height < 40 || r.right > j.innerWidth + 1 || r.left < -1).map(([n, r]) => [n, Math.round(r.height)])`);
+    const alvos = await no(`(j, d) => [...d.querySelectorAll('.explicar button, .explicar textarea')].filter((x) => x.offsetParent && !x.matches('.explicar-puxador, .explicar-solto')).map((x) => [x.textContent || x.getAttribute('aria-label') || x.id, x.getBoundingClientRect()]).filter(([, r]) => r.height < 40 || r.right > j.innerWidth + 1 || r.left < -1).map(([n, r]) => [n, Math.round(r.height)])`);
     confere(!alvos.length, 'alvos de dedo dentro da tela', alvos);
     await clicar('[data-recolher]');
     await ate(`(j, d) => !!d.querySelector('.explicar.folha.recolhido')`, 'recolher');
@@ -513,6 +588,17 @@ try {
     await nav.foto('explicar-telefone-recolhido');
     await clicar('.explicar-alca');
     await ate(`(j, d) => !!d.querySelector('.explicar.folha.aberto')`, 'a alça abrir de novo');
+    // escolher o mascote no telefone
+    await abrir({ telefone: true, pref: { ...COM_IA, mascote: '' } });
+    await clicar('#btExplicarCena');
+    await ate(`(j, d) => !!d.querySelector('.escolher-grade')`, 'escolher no telefone');
+    await esperar(700);
+    const pes = await no(`(j, d) => [...d.querySelectorAll('.escolher button')].map((x) => x.getBoundingClientRect()).filter((r) => r.height < 40 || r.right > j.innerWidth + 1 || r.left < -1).length`);
+    confere(!pes, 'na escolha, alvos de dedo dentro da tela', pes);
+    await nav.foto('mascote-escolher-telefone');
+    await clicar('#btEscolherMascote');
+    await esperar(600);
+    await nav.foto('mascote-nome-telefone');
     // sem IA, no telefone
     await abrir({ telefone: true, tema: 'escuro' });
     await clicar('#btExplicarCena');
