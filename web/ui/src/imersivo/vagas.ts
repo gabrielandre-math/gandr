@@ -20,6 +20,8 @@ interface Vaga {
   ids: Set<number>;
   /** As formas da peça quando ela é maior: um vetor vazio que vira uma fileira de listas é medido pela fileira. */
   maior: { area: number; formas: Set<string> };
+  /** O mesmo de cada estrutura que passa pela vaga: a forma escolhida tem de servir para todas as grandes. */
+  deCada: Map<string, { area: number; formas: Set<string> }>;
 }
 const areaDe = (m: Montavel) => Math.min(...m.formas.filter((b) => (b.k ?? 1) === 1).map((b) => b.w * b.h));
 /** As vagas de um pedaço do trecho, e o que dá para recolher. */
@@ -39,11 +41,12 @@ export function comPapeis(ms: Montavel[]): Montavel[] {
 /** Cada vaga cresce até caber a peça. */
 export function juntar(vs: Vagas, ms: Montavel[]) {
   for (const m of ms) {
-    const v = vs.get(m.papel) ?? { formas: new Map(), ids: new Set(), maior: { area: 0, formas: new Set() } };
+    const v = vs.get(m.papel) ?? { formas: new Map(), ids: new Set(), deCada: new Map(), maior: { area: 0, formas: new Set() } };
     vs.set(m.papel, v);
     m.ids?.forEach((id) => v.ids.add(id));
-    const area = areaDe(m);
-    if (area > v.maior.area) v.maior = { area, formas: new Set(m.formas.map(idDaForma)) };
+    const essa = { area: areaDe(m), formas: new Set(m.formas.map(idDaForma)) };
+    if (essa.area > v.maior.area) v.maior = essa;
+    if (m.ids && essa.area > (v.deCada.get(m.ids.join())?.area ?? 0)) v.deCada.set(m.ids.join(), essa);
     m.formas.forEach((b, i) => {
       const f = v.formas.get(idDaForma(b, i));
       if (!f) v.formas.set(idDaForma(b, i), { id: idDaForma(b, i), w: b.w, h: b.h, k: b.k ?? 1, letra: b.letra ?? 1, perde: b.perde ?? 0 });
@@ -55,10 +58,11 @@ export function unir(todas: Vagas[]): Vagas {
   const r: Vagas = new Map();
   for (const vs of todas)
     for (const [papel, v] of vs) {
-      const u = r.get(papel) ?? { formas: new Map(), ids: new Set(), maior: v.maior };
+      const u = r.get(papel) ?? { formas: new Map(), ids: new Set(), deCada: new Map(), maior: v.maior };
       if (v.maior.area > u.maior.area) u.maior = v.maior;
       r.set(papel, u);
       v.ids.forEach((id) => u.ids.add(id));
+      for (const [id, x] of v.deCada) if (x.area > (u.deCada.get(id)?.area ?? 0)) u.deCada.set(id, x);
       for (const [id, f] of v.formas) {
         const g = u.formas.get(id);
         u.formas.set(id, g ? { ...g, w: Math.max(g.w, f.w), h: Math.max(g.h, f.h), letra: Math.min(g.letra, f.letra), perde: Math.max(g.perde, f.perde) } : f);
@@ -92,10 +96,16 @@ export const quantasMexem = (antes: Plano, depois: Plano) => [...depois.lugares.
   const [a, b] = [lugarNaTela(antes, papel), lugarNaTela(depois, papel)];
   return a && b && Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 0.22;
 }).length;
+/** As formas da vaga: as da maior estrutura que passa por ela e, se der, só as que as outras grandes também têm. */
+function formasDaVaga(v: Vaga): Forma[] {
+  const [grandes, dela] = [[...v.deCada.values()].filter((x) => x.area * 3 > v.maior.area), [...v.formas.values()].filter((f) => v.maior.formas.has(f.id))];
+  const deTodas = grandes.length > 1 ? dela.filter((f) => grandes.every((x) => x.formas.has(f.id))) : [];
+  return deTodas.length ? deTodas : dela;
+}
 export function planejar(vs: Vagas, pesos: Map<string, number>, vista: Vista, folgas: Folgas, crescer: boolean, lugarDe: (papel: string) => number = () => 0, fixas?: Fixas): Plano {
   // sempre na mesma ordem: a estrutura que segue na cena de um pedaço para o outro não troca de lado
   const papeis = [...vs.keys()].sort((a, b) => lugarDe(a) - lugarDe(b));
-  const daVaga = papeis.map((x) => [...vs.get(x)!.formas.values()].filter((f) => vs.get(x)!.maior.formas.has(f.id)).filter((f, i, fs) => !i || f.k < 1 || !fs.slice(0, i).some((g) => g.w <= f.w && g.h <= f.h && g.letra * g.k >= f.letra * f.k && g.perde <= f.perde)));
+  const daVaga = papeis.map((x) => formasDaVaga(vs.get(x)!).filter((f, i, fs) => !i || f.k < 1 || !fs.slice(0, i).some((g) => g.w <= f.w && g.h <= f.h && g.letra * g.k >= f.letra * f.k && g.perde <= f.perde)));
   const formas = papeis.map((x, i) => {
     const mesma = daVaga[i].filter((f) => f.id === fixas?.formas.get(x));
     return mesma.length ? mesma : daVaga[i];

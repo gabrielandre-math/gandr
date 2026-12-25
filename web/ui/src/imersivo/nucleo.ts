@@ -423,7 +423,7 @@ export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [
       // que variáveis estão neste vértice
       const nomesEm = (p: Peca, cx: number, cy: number, rx: number, ry: number) =>
         g?.agora.filter((a) => a.em === p.chave && a.nome !== '_').forEach((a) => {
-          const lugares: Ator['lugares'] = [[cx, cy - ry - 22, 'c'], [cx + rx + 14, cy, 'e'], [cx - rx - 14, cy, 'd'], [cx, cy + ry + 34, 'c'], [cx, cy - ry - 49, 'c'], [cx + rx + 14, cy + 27, 'e'], [cx - rx - 14, cy + 27, 'd'], [cx, cy + ry + 61, 'c'], [cx, cy - ry - 76, 'c']];
+          const lugares: Ator['lugares'] = [[cx, cy - ry - 22, 'c'], [cx + rx + 14, cy, 'e'], [cx - rx - 14, cy, 'd'], [cx, cy + ry + 34, 'c'], [cx, cy - ry - 49, 'c'], [cx + rx + 14, cy + 27, 'e'], [cx - rx - 14, cy + 27, 'd'], [cx, cy + ry + 61, 'c'], [cx, cy - ry - 76, 'c'], [cx + 12, cy - ry - 18, 'e'], [cx - 12, cy - ry - 18, 'd']];
           m.set(`vertice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx, y: lugares[0][1], texto: a.nome, tam: 23, peso: 700, camada: 5, tapa: 1, lugares }));
         });
       /** Que variáveis guardam esta ligação e, com três ou mais filhos diferentes, por que campo ela sai. */

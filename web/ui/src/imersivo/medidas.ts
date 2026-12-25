@@ -589,6 +589,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<string, Valor[]>();
   const quadros = new Map<number, Quadro>();
+  const crescem = new Set<number>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
       const [n, c] = t.textos.get(x.nome) ?? [0, 0];
@@ -640,6 +641,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
           const q = quadros.get(d.id) ?? { serve: true, tamanhos: new Set(), quase: false, sinais: true };
           quadros.set(d.id, q);
           if (q.serve) verQuadro(q, o.itens);
+          if (t.itens.get(d.id)! > o.itens.length || (ultimos.get(`${d.id}/${id}`)?.length ?? o.itens.length) !== o.itens.length) crescem.add(d.id);
         }
         // num vetor que muda uma casa por passo, só a casa nova ainda não foi medida
         let maisComprido = 0;
@@ -658,7 +660,8 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   acharMetades(t, passos);
   for (const [id, q] of quadros) if ((t.itens.get(id) ?? 0) > 2 && ehQuadro(q, t.itens.get(id)!)) {
     t.figuras.set(id, Math.max(...q.tamanhos) + (q.quase ? 1 : 0));
-    if (!q.sinais && !q.quase && t.itens.get(id)! > 8) t.dePalavras.add(id);
+    // um quadro de letras nasce pronto: o que cresce uma palavra por vez é uma lista de palavras
+    if (!q.sinais && !q.quase && (t.itens.get(id)! > 8 || crescem.has(id))) t.dePalavras.add(id);
   }
   // com o tamanho das casas decidido, quantas fileiras de nomes cabem embaixo delas
   const quantas = (xs: { nome: string; valor: number }[], passoX: number) => 1 + Math.max(-1, ...fileirasEm(xs, 1e6, passoX));
