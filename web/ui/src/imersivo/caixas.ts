@@ -1,10 +1,10 @@
 // As variáveis em caixas e as estruturas que não cabem grandes.
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { indicesNaCena, novo } from './arranjo';
-import { ehRef, variaveisDe, type Desenho, type Passo, type Valor } from './rastro';
+import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 import { emCasa, emTexto } from './nome';
 import type { Bloco } from './planta';
-import { emLetras, escritaDe, janela, larguraDe, nota, tamanhoDaCasa, type Tamanhos } from './medidas';
+import { emLetras, escritaDe, janela, larguraDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
 
 /** Quantas variáveis soltas cabem com letra legível. */
 export const MAXIMO_DE_CAIXAS = { pc: 24, telefone: 18 };
@@ -15,11 +15,14 @@ export interface CaixaDeVariavel {
   nulo: boolean;
   w: number;
   tam: number;
+  /** De quem chamou a função de agora, e ainda vai ser usada na linha que espera. */
+  espera?: boolean;
 }
 /** As variáveis da função que está rodando que não aparecem em nenhum bloco. */
 export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>): CaixaDeVariavel[] {
   const indices = nomesNaCena ?? new Set([...indicesNaCena(p), ...emLetras(p).flatMap((x) => [x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)])]);
-  return variaveisDe(p)
+  const esperam = new Set<Variavel>(variaveisEmEspera(p));
+  return [...variaveisDe(p), ...esperam]
     // `_` diz que o valor não interessa
     .filter((v) => v.nome !== '_')
     .sort((a, b) => (ordem?.get(a.nome) ?? 0) - (ordem?.get(b.nome) ?? 0))
@@ -38,7 +41,7 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       const texto = pelasPontas(emTexto(v.valor, p), estreita ? 32 : 46);
       // um texto comprido vem em letra menor, para caber inteiro
       const tam = texto.length > 20 ? 25 : 34;
-      return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+      return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', espera: esperam.has(v), w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     });
 }
 /** Um texto que não cabe perde o meio: o começo diz qual ele é, e o fim é onde ele cresce. */
@@ -75,8 +78,8 @@ export function blocoDeVariaveis(vs: CaixaDeVariavel[], maximo: number, lugar: {
         let cx = x - l.reduce((s, c) => s + c.w + 26, -26) / 2;
         const cy = y - h / 2 + i * PASSO_DA_CAIXA + 42 + 36;
         for (const c of l) {
-          m.set(`var:${c.nome}`, novo({ x: cx + c.w / 2, y: cy, w: c.w, h: 72, esp: c.nulo ? 0 : 26, oco: c.nulo ? 1 : 0, apagado: c.nulo ? 0.35 : 0, texto: c.texto, tam: c.nulo ? 24 : c.tam }));
-          m.set(`nome:${c.nome}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy - 58, texto: cortar(c.nome, Math.floor((c.w - 6) / 13.8)), tam: 23, apagado: 0.3 }));
+          m.set(`var:${c.nome}`, novo({ x: cx + c.w / 2, y: cy, w: c.w, h: 72, esp: c.nulo ? 0 : 26, oco: c.nulo ? 1 : 0, apagado: c.nulo ? 0.35 : c.espera ? 0.55 : 0, texto: c.texto, tam: c.nulo ? 24 : c.tam }));
+          m.set(`nome:${c.nome}`, novo({ forma: 'texto', x: cx + c.w / 2, y: cy - 58, texto: cortar(c.nome, Math.floor((c.w - 6) / 13.8)), tam: 23, apagado: c.espera ? 0.6 : 0.3 }));
           cx += c.w + 26;
         }
       });

@@ -508,10 +508,18 @@ pub(super) fn pilha_do_passo(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento
         Some((e, resto)) if e.livre && !e.resto && e.indice.is_none() => (Some(e), resto),
         _ => (None, itens),
     };
+    // e o topo logo depois da última casa, em cima dela
+    let (teto, itens) = match itens.split_last() {
+        Some((e, resto)) if e.livre && !e.resto && e.indice.is_none() && chao.is_none() => {
+            (Some(e), resto)
+        }
+        _ => (None, itens),
+    };
     if itens.is_empty() {
         vazio(m, x, y, "pilha vazia");
         return;
     }
+    let y = if teto.is_some() { y + 24.0 } else { y };
     let com_posicao = itens.iter().any(|e| e.indice.is_some());
     let chaves: Vec<String> = if com_posicao {
         // o lugar é fixo: o valor muda dentro dele
@@ -541,6 +549,7 @@ pub(super) fn pilha_do_passo(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento
     let topo_da = |i: usize| y + FOLGA + (n - 1 - i) as f64 * passo;
     let ultimo = itens.iter().rposition(|e| !e.livre);
     let tem_topo = chao.is_some()
+        || teto.is_some()
         || itens.iter().any(|e| {
             e.nomes
                 .iter()
@@ -584,6 +593,9 @@ pub(super) fn pilha_do_passo(m: &mut Montagem, x: f64, y: f64, itens: &[Elemento
     for (i, (e, c)) in itens.iter().zip(&chaves).enumerate() {
         let do_topo = !tem_topo && ultimo == Some(i);
         ao_lado(topo_da(i) + ALTURA / 2.0, &e.nomes, do_topo, c);
+    }
+    if let Some(e) = teto {
+        ao_lado(y - 12.0, &e.nomes, false, "teto");
     }
     if let Some(e) = chao {
         ao_lado(
