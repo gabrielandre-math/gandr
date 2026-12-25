@@ -205,7 +205,7 @@
     await dormir(100);
     $('#btConferir').click();
     await esperar(() => $('#mesaVeredito'), 5000, 'o veredito');
-    confere(/Linha 4 do código: v/.test($('#mesaVeredito').textContent), 'o conferir aponta a primeira célula errada e a linha que a mudou', $('#mesaVeredito').textContent);
+    confere(/O valor de v depois da linha 4 não é esse/.test($('#mesaVeredito').textContent), 'o conferir aponta a primeira célula errada e a linha que a mudou', $('#mesaVeredito').textContent);
     confere(campos[3].closest('td').classList.contains('errada'), 'a célula errada fica marcada');
     await capturar('8-mesa-conferir');
     preencher(campos[3], '[2, 5, 8]');
