@@ -3,6 +3,7 @@ import { cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
 import { aoLongo, pelosVaos } from './desvio';
 import { ehRef, variaveisDe, type Passo } from './rastro';
+import { ehConstrutor } from './prontas';
 import { emTexto, ehOpcao } from './nome';
 import type { Bloco } from './planta';
 import { larguraDe, nota, num } from './medidas';
@@ -82,7 +83,7 @@ export interface Elenco {
 }
 export const LIMITE = 40;
 /** O construtor deste objeto ainda está rodando? */
-const emObra = (p: Passo, id: number) => p.quadros.some((q) => q.funcao === 'construtor' && q.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === id));
+const emObra = (p: Passo, id: number) => p.quadros.some((q) => ehConstrutor(q.funcao) && q.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === id));
 /** O que um cartão escreve: os campos com um valor, sem a ligação de um nó que não leva a lugar nenhum nem o que o erro guarda para si. */
 export const camposDoCartao = (p: Passo, id: number, ligam: Set<string>) => {
   // no meio do construtor, um campo nulo é só um que ainda não foi preenchido

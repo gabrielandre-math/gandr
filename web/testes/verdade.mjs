@@ -193,7 +193,9 @@ async function olhar(p) {
       const [tipo, id, ...resto] = chave.split(':');
       const texto = ator.texto ?? '';
       if (tipo === 'bloco' && s.montao[id] && Number(id) < 2e9) {
-        for (const n of texto.replace(/, com as barras.*/, '').split(' e ')) {
+        // `a.principal e apoio`: os dois são de `a`
+        const dono = /^([\p{L}_][\p{L}\d_]*\.)/u.exec(texto)?.[1];
+        for (const n of texto.replace(/, com as barras.*/, '').split(' e ').map((x, k) => (k && dono && caminho(s, dono + x)?.length ? dono + x : x))) {
           if (!/^[\p{L}_][\p{L}\d_]*([.[].*)?$/u.test(n)) continue;
           const vs = caminho(s, n) && [s, ...obra].flatMap((x) => caminho(x, n) ?? []);
           const conhecido = !n.startsWith('resultado') && (/[.[]/.test(n) || s.desenhos.some((d) => d.id === Number(id) && d.nomes.includes(n)));

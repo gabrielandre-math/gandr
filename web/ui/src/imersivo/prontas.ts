@@ -283,6 +283,75 @@ export function semSobras(passos: Passo[]) {
   }
 }
 
+/** Um construtor, fechado ou passo a passo. */
+export const ehConstrutor = (funcao: string | undefined) => funcao === 'construtor' || /^novo /.test(funcao ?? '');
+/** Quantos objetos de cada classe se vê montar por dentro. */
+const [MONTADOS, CONTADOS] = [3, 6];
+/**
+ * O construtor que só guarda o que recebeu é um momento só: o objeto aparece
+ * pronto. O que decide quanto rodar, faz conta ou muda algo que não é do
+ * objeto tem o que mostrar: alguns rodam linha por linha, como uma função
+ * chamada `novo Fr`.
+ */
+export function abrirConstrutores(passos: Passo[], linhas: (arquivo?: string) => string[]) {
+  const de = new Map<string | undefined, { classe: string; ini: number; fim: number; quantos: number }[]>();
+  const abertos = (arquivo?: string) => {
+    let xs = de.get(arquivo);
+    if (xs) return xs;
+    de.set(arquivo, (xs = []));
+    const t = linhas(arquivo).map((l) => l.replace(/"[^"]*"/g, (x) => '"'.repeat(x.length)).replace(/\/\/.*$/, '')).join('\n');
+    const linhaDe = (i: number) => t.slice(0, i).split('\n').length;
+    for (const m of t.matchAll(/\bconstrutor\s*\(/g)) {
+      const classe = [...t.slice(0, m.index).matchAll(/\bclasse\s+(?:(?:abstrata|selada|final)\s+)?([\p{L}_][\p{L}\d_]*)/gu)].at(-1)?.[1];
+      const abre = t.indexOf('{', m.index);
+      if (!classe || abre < 0) continue;
+      let [fundo, i] = [0, abre];
+      do fundo += t[i] === '{' ? 1 : t[i] === '}' ? -1 : 0;
+      while (fundo && ++i < t.length);
+      const corpo = t.slice(abre + 1, i);
+      // quem monta outros por dentro (os nós de uma árvore) já aparece pelos objetos que nascem
+      if (/\bnovo\s/.test(corpo)) continue;
+      const seus = new Set(['isto', ...[...corpo.matchAll(/\b(?:var|const)\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])]);
+      const escreve = [...corpo.matchAll(/(?:^|[;{}\n])\s*([\p{L}_][\p{L}\d_]*)[\p{L}\d_.[\]!]*\s*(?:[-+*/%]|\*\*)?=(?![=>])/gu)].some((x) => !seus.has(x[1]));
+      const decide = /\b(?:enquanto|repita|fazer)\b/.test(corpo);
+      const conta = /\bisto\.[\p{L}_][\p{L}\d_]*\s*=(?!=)[^;\n]*[\p{L}\d_)\]]\s*[-+*/%]\s*[\p{L}\d_(]/u.test(corpo.replace(/\([^()]*\)/g, '()'));
+      if (escreve || decide || conta) xs.push({ classe, ini: linhaDe(m.index), fim: linhaDe(i), quantos: escreve ? CONTADOS : MONTADOS });
+    }
+    return xs;
+  };
+  /** De cada classe, os objetos na ordem em que nasceram, e quantos passos cada um levou. */
+  const vistos = new Map<string, Map<number, number>>();
+  const deQuem = (p: Passo, q: Passo['quadros'][number]) => {
+    const x = abertos(p.arquivo).find((y) => q.linha >= y.ini && q.linha <= y.fim);
+    const id = q.variaveis.find((v) => v.nome === 'isto')?.valor.ref;
+    return x && id !== undefined && id !== null && p.montao[String(id)]?.classe === x.classe ? { x, id } : null;
+  };
+  for (const p of passos)
+    for (const q of p.quadros) {
+      const y = q.funcao === 'construtor' ? deQuem(p, q) : null;
+      if (!y) continue;
+      const ids = vistos.get(y.x.classe) ?? vistos.set(y.x.classe, new Map()).get(y.x.classe)!;
+      ids.set(y.id, (ids.get(y.id) ?? 0) + 1);
+    }
+  /** Os que se vê montar: os primeiros, e o que mais deu trabalho no lugar do último deles. */
+  const escolhidos = new Map([...vistos].map(([classe, ids]) => {
+    const quantos = [...de.values()].flat().find((x) => x.classe === classe)!.quantos;
+    const maior = [...ids].reduce((m, y) => (y[1] > m[1] ? y : m));
+    return [classe, new Set(ids.size <= quantos ? ids.keys() : [...[...ids.keys()].slice(0, quantos - 1), maior[0]])] as const;
+  }));
+  if (!escolhidos.size) return;
+  for (const p of passos) {
+    if (!p.quadros.some((q) => q.funcao === 'construtor')) continue;
+    let fechado = false;
+    p.quadros = p.quadros.map((q) => {
+      if (q.funcao !== 'construtor') return q;
+      const y = fechado ? null : deQuem(p, q);
+      fechado ||= !y || !escolhidos.get(y.x.classe)?.has(y.id);
+      return fechado ? q : { ...q, funcao: `novo ${y!.x.classe}` };
+    });
+  }
+}
+
 /** Enquanto um construtor roda, a cena é a de quem o chamou: o objeto só aparece pronto, e o que ficou pronto antes dele não some. */
 export function semConstrutores(passos: Passo[]) {
   /** Os objetos prontos que a linha ainda não guardou em lugar nenhum, e a altura da pilha dela. */
@@ -295,15 +364,17 @@ export function semConstrutores(passos: Passo[]) {
     if (k) {
       const a = passos[k - 1];
       const u = a.quadros.length;
-      const deste = u > 1 && a.quadros[u - 1].funcao === 'construtor' ? a.quadros[u - 1].variaveis.find((v) => v.nome === 'isto')?.valor.ref : undefined;
+      const deste = u > 1 && ehConstrutor(a.quadros[u - 1].funcao) ? a.quadros[u - 1].variaveis.find((v) => v.nome === 'isto')?.valor.ref : undefined;
       const agora = p.quadros[p.quadros.length - 1]?.variaveis.find((v) => v.nome === 'isto')?.valor.ref;
       if (deste !== undefined && deste !== null && agora !== deste && p.quadros.length <= u) {
         if (!prontos.length) {
           base = u;
-          while (base > 1 && a.quadros[base - 1].funcao === 'construtor') base--;
+          while (base > 1 && ehConstrutor(a.quadros[base - 1].funcao)) base--;
         }
         const id = String(deste);
         const onde = [p, ...passos.slice(k + 1, k + 40), passos[passos.length - 1], a].find((x) => x.montao[id]) ?? a;
+        // o que se viu montar continua na memória, para a última linha dele aparecer
+        if (!p.montao[id] && onde.montao[id] && a.quadros[u - 1].funcao !== 'construtor') p.montao = { ...p.montao, [id]: onde.montao[id] };
         // o que vai morar no desenho de uma lista ou de uma árvore já nasce lá
         if (onde.montao[id] && !(onde.cobertas ?? []).includes(deste)) prontos.push({ id, caixa: onde.montao[id] });
       }

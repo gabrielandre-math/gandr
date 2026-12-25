@@ -586,7 +586,9 @@ export function janela(d: Pick<Desenho, 'marcas' | 'apontados' | 'daVez' | 'naVo
 
 export const nota = (m: Atores, chave: string, texto: string, x: number, y: number, anc: Ator['anc'] = 'c') => m.set(chave, novo({ forma: 'texto', x, y, texto, tam: 20, mono: false, apagado: 0.45, anc }));
 
-export const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.deFora ? cortar(d.deFora, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+/** `a.principal e a.apoio` vira `a.principal e apoio`: o dono é o mesmo. */
+const semRepetir = (t: string) => t.split(' e ').map((n, i, xs) => (i && n.includes('.') && n.split('.')[0] === xs[0].split('.')[0] ? n.slice(n.indexOf('.') + 1) : n)).join(' e ');
+export const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.deFora ? cortar(semRepetir(d.deFora), 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
 /** O nome da estrutura, como está no código. `W` é a largura do que fica embaixo: um nome mais largo do que isso fica no meio. */
 export function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 'e', W = Infinity) {
   const t = textoDoTitulo(d);
