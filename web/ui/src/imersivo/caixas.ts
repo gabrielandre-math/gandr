@@ -35,12 +35,17 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       return !(p.cobertas || []).includes(v.valor.ref) || !!p.internos?.has(v.valor.ref);
     })
     .map((v) => {
-      const texto = cortar(emTexto(v.valor, p), estreita ? 32 : 46);
+      const texto = pelasPontas(emTexto(v.valor, p), estreita ? 32 : 46);
       // um texto comprido vem em letra menor, para caber inteiro
       const tam = texto.length > 20 ? 25 : 34;
       return { nome: v.nome, texto, tam, nulo: v.valor.tipo === 'nulo', w: Math.max(92, larguraDe(texto.length, tam) + 34, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     });
 }
+/** Um texto que não cabe perde o meio: o começo diz qual ele é, e o fim é onde ele cresce. */
+export const pelasPontas = (s: string, n: number) => {
+  const fim = Math.floor(n * 0.45);
+  return s.length > n ? `${s.slice(0, n - fim - 1)}…${s.slice(-fim)}` : s;
+};
 export const PASSO_DA_CAIXA = 122;
 /** As caixas em linhas de até `maximo` de largura. */
 export function emLinhas(cs: CaixaDeVariavel[], maximo: number): { linhas: CaixaDeVariavel[][]; w: number; h: number } {
