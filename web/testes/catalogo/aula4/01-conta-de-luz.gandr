@@ -1,0 +1,33 @@
+// Lista 1, questao 7: conta de luz por faixa de consumo
+var leituraAntiga = leia.inteiro("leitura anterior: ");
+var leituraNova = leia.inteiro("leitura atual: ");
+var bandeira = leia("bandeira (V/A/R): ");
+escreva();
+
+var consumo = leituraNova - leituraAntiga;
+var valor = 0.0;
+se consumo <= 100 {
+    valor = consumo * 0.50;
+} senao {
+    se consumo <= 200 {
+        valor = 100 * 0.50 + (consumo - 100) * 0.75;
+    } senao {
+        valor = 100 * 0.50 + 100 * 0.75 + (consumo - 200) * 1.10;
+    }
+}
+escreva("consumo:", consumo, "kWh");
+escreva("sem bandeira:", formatar(valor, casas: 2));
+
+var extra = 0.0;
+se bandeira == "A" {
+    extra = valor * 0.05;
+}
+se bandeira == "R" {
+    extra = valor * 0.10;
+}
+valor = valor + extra;
+se valor < 30 {
+    valor = 30.0;
+}
+escreva("extra da bandeira:", formatar(extra, casas: 2));
+escreva("total: R$", formatar(valor, casas: 2));

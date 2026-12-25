@@ -1,0 +1,26 @@
+var A = [2, 9, 14];
+var B = [1, 9, 20, 21];
+var C = [5, 6];
+var D: inteiro[] = [];
+var i, j, k = 0, 0, 0;
+const INF = 999999;
+
+enquanto i < tamanho(A) ou j < tamanho(B) ou k < tamanho(C) {
+    var x = INF;
+    var y = INF;
+    var z = INF;
+    se i < tamanho(A) { x = A[i]; }
+    se j < tamanho(B) { y = B[j]; }
+    se k < tamanho(C) { z = C[k]; }
+    se x <= y e x <= z {
+        D.adicionar(x);
+        i++;
+    } senao se y <= x e y <= z {
+        D.adicionar(y);
+        j++;
+    } senao {
+        D.adicionar(z);
+        k++;
+    }
+}
+escreva(D);

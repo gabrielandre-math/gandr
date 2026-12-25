@@ -1,0 +1,27 @@
+var pais = ["BRA", "ARG", "CHI", "URU", "PER", "COL"];
+var ouro = [3, 1, 3, 0, 1, 1];
+var prata = [2, 4, 2, 1, 4, 0];
+var bronze = [5, 2, 6, 0, 1, 9];
+var n = 6;
+
+funcao vemAntes(i: inteiro, j: inteiro): logico {
+    se ouro[i] != ouro[j] { retorna ouro[i] > ouro[j]; }
+    se prata[i] != prata[j] { retorna prata[i] > prata[j]; }
+    retorna bronze[i] > bronze[j];
+}
+
+para i de 0 ate n - 2 {
+    var m = i;
+    para j de i + 1 ate n - 1 {
+        se vemAntes(j, m) { m = j; }
+    }
+    se m != i {
+        var x = pais[i]; pais[i] = pais[m]; pais[m] = x;
+        var y = ouro[i]; ouro[i] = ouro[m]; ouro[m] = y;
+        y = prata[i]; prata[i] = prata[m]; prata[m] = y;
+        y = bronze[i]; bronze[i] = bronze[m]; bronze[m] = y;
+    }
+}
+para i de 0 ate n - 1 {
+    escreva(texto(i + 1) + "o", pais[i], ouro[i], prata[i], bronze[i]);
+}

@@ -195,7 +195,7 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
             let Some(f) = f else { continue };
             lados[*f] = if k == 0 && (a.binaria || quantos > 1) {
                 Lado::Esquerda
-            } else if k + 1 == no.filhos.len() {
+            } else if k + 1 == no.filhos.len() || a.irmao.is_some() {
                 Lado::Direita
             } else {
                 Lado::Entre
@@ -251,7 +251,11 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
         }
         (-(e.ceil() as i64), d.ceil() as i64)
     };
-    let p = dispor_com_folga(a, &folga, ENTRE_NOS, 32);
+    // entre dois irmãos em fila cabe o nome da ligação
+    let entre_irmaos = a.irmao.as_ref().map_or(ENTRE_NOS, |n| {
+        ENTRE_NOS.max((n.chars().count() as f64 * 6.4 + 20.0) as i64)
+    });
+    let p = dispor_com_folga(a, &folga, entre_irmaos, 32);
     let alcancado: Vec<bool> = (0..n)
         .map(|i| a.raizes.contains(&i) || p.pai[i].is_some())
         .collect();
@@ -315,6 +319,24 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
     for &i in &vivos {
         let Some(pai) = p.pai[i] else { continue };
         let (c0, c1) = (centro(pai), centro(i));
+        let irmaos: Vec<usize> = a.nos[pai].filhos.iter().flatten().copied().collect();
+        let antes = irmaos.iter().position(|x| *x == i).filter(|k| *k > 0);
+        if let (Some(k), true) = (antes, a.irmao.is_some()) {
+            // o irmão de antes é quem aponta para ele
+            let antes = irmaos[k - 1];
+            let c = centro(antes);
+            m.u(a.nos[i].uso_ligacao);
+            m.k(format!("{}>{}", chaves[antes], chaves[i])).linha(
+                vec![
+                    formas[antes].borda(c, (1.0, 0.0)),
+                    formas[i].borda(c1, (-1.0, 0.0)),
+                ],
+                false,
+                false,
+                Vec::new(),
+            );
+            continue;
+        }
         let com_chaves = !a.nos[pai].el.celulas.is_empty();
         let de = if com_chaves {
             // o filho `k` de uma página sai de entre as chaves `k - 1` e `k`

@@ -1,0 +1,37 @@
+// cada ponte aguenta um peso. qual o caminhao mais pesado que vai de 0 a 5?
+var de = [0, 0, 1, 1, 2, 3, 3, 4];
+var pra = [1, 2, 2, 3, 4, 4, 5, 5];
+var carga = [9, 5, 8, 4, 7, 10, 3, 6];
+var n = 6;
+var cap = vetor(n, 0);
+var veioDe = vetor(n, -1);
+var fechado = vetor(n, falso);
+cap[0] = 999;
+para volta de 1 ate n {
+    var u = -1;
+    para i de 0 ate n - 1 {
+        se nao fechado[i] e (u == -1 ou cap[i] > cap[u]) { u = i; }
+    }
+    fechado[u] = verdadeiro;
+    se u == 5 { sustar; }
+    para a de 0 ate tamanho(de) - 1 {
+        var v = -1;
+        se de[a] == u { v = pra[a]; }
+        se pra[a] == u { v = de[a]; }
+        se v != -1 e nao fechado[v] {
+            var passa = minimo(cap[u], carga[a]);
+            se passa > cap[v] {
+                cap[v] = passa;
+                veioDe[v] = u;
+            }
+        }
+    }
+}
+escreva("aguenta ate", cap[5], "toneladas");
+var rota = "5";
+var x = 5;
+enquanto veioDe[x] != -1 {
+    x = veioDe[x];
+    rota = texto(x) + " - " + rota;
+}
+escreva(rota);

@@ -1,0 +1,17 @@
+// ha um caminho do gato ate o leite? procura casa por casa
+var porao = [
+    ["g", ".", "x"],
+    ["x", ".", "."],
+    [".", "x", "l"],
+];
+var pisou = vetor(3, vetor(3, falso));
+
+funcao procura(i: inteiro, j: inteiro): logico {
+    se i < 0 ou j < 0 ou i > 2 ou j > 2 { retorna falso; }
+    se porao[i][j] == "x" ou pisou[i][j] { retorna falso; }
+    se porao[i][j] == "l" { retorna verdadeiro; }
+    pisou[i][j] = verdadeiro;
+    retorna procura(i + 1, j) ou procura(i, j + 1) ou procura(i - 1, j) ou procura(i, j - 1);
+}
+
+escreva("chega no leite?", procura(0, 0));

@@ -1,0 +1,20 @@
+// A=1, B=2, ..., Z=26. de quantas formas da para ler o recado?
+funcao formas(cod: texto): inteiro {
+    var f = vetor(tamanho(cod) + 1, 0);
+    f[0] = 1;
+    para i de 1 ate tamanho(cod) {
+        var um = inteiro(texto(cod[i - 1]));
+        se um != 0 { f[i] += f[i - 1]; }
+        se i >= 2 {
+            var dois = inteiro(cod.fatiar(i - 2, i));
+            se dois >= 10 e dois <= 26 { f[i] += f[i - 2]; }
+        }
+    }
+    escreva(cod, f);
+    retorna f[tamanho(cod)];
+}
+
+para cada r em ["2612", "1201", "303", "11111"] {
+    var q = formas(r);
+    se q == 0 { escreva("  nao da para ler"); } senao { escreva("  da para ler de", q, "jeito(s)"); }
+}

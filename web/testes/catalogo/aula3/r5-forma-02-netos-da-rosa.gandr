@@ -1,0 +1,38 @@
+// a familia da avo Rosa: o primeiro filho de cada um e o irmao que vem depois
+classe Pessoa {
+    nome: texto;
+    primogenito: Pessoa? = nulo;
+    seguinte: Pessoa? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+
+    teve(nome: texto): Pessoa {
+        var nova = novo Pessoa(nome);
+        se isto.primogenito == nulo {
+            isto.primogenito = nova;
+        } senao {
+            var ultima = isto.primogenito!;
+            enquanto ultima.seguinte != nulo { ultima = ultima.seguinte!; }
+            ultima.seguinte = nova;
+        }
+        retorna nova;
+    }
+
+    netos(): inteiro {
+        var n = 0;
+        var f = isto.primogenito;
+        enquanto f != nulo {
+            var g = f!.primogenito;
+            enquanto g != nulo { n += 1; g = g!.seguinte; }
+            f = f!.seguinte;
+        }
+        retorna n;
+    }
+}
+var rosa = novo Pessoa("Rosa");
+var joao = rosa.teve("Joao");
+var ines = rosa.teve("Ines");
+rosa.teve("Caio");
+joao.teve("Bia");
+joao.teve("Davi");
+ines.teve("Lia");
+escreva("Rosa tem", rosa.netos(), "netos");

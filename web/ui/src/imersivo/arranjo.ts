@@ -10,7 +10,7 @@ import { emCasa } from './nome';
 import { emEscala } from './planta';
 import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, variaveisEmEspera } from './medidas';
-import { ehRef, recebidas, recursaoEm, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
+import { ehRef, recebidas, recursaoEm, variaveisDe, ordemDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 
 export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
 export interface Ator {
@@ -316,7 +316,9 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   const nums = passos.flatMap((p) => (p.montao[String(g.id)]?.itens || []).map((v) => Number(v.texto)));
   const maior = Math.max(...nums, Math.min(...nums) < 0 ? 0 : -Infinity);
   // valores quase iguais dariam barras quase iguais: elas começam num número redondo perto do menor, e a cena diz qual
-  const piso = pisoDasBarras(nums);
+  const comRetangulos = passos.some((p) => gradeDe(p)?.barras?.length);
+  // um retângulo medido vai do chão até a altura dele: o chão tem de valer zero
+  const piso = comRetangulos ? null : pisoDasBarras(nums);
   const menor = piso ?? Math.min(0, ...nums);
   const [larg, passo] = estreita ? [104, 124] : [120, 146];
   const alto = estreita ? 380 : 310;
@@ -374,6 +376,12 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
           m.set(`peca:${d.id}:${pecas[k]}`, novo({ x: cx(onde), y: -h / 2 - ergue, z: fora ? -50 : 0, w: larg, h, esp: 60, r: 5, texto, tam: LETRA_DA_BARRA, alto: 1, uso: fora ? 1 : 0, apagado: longe ? 0.72 : 0, usado: !fora && !longe && dentro(d.marcas?.passadas, 0, onde) ? 1 : 0, camada: fora ? 2 : 0 }));
           if (fora) m.set('guardado', novo({ forma: 'texto', x: cx(onde), y: -h - ergue - 30, z: -50, texto: t!.nome, tam: 26, peso: 600, camada: 3 }));
         });
+        for (const r of d.barras ?? []) {
+          const h = altura(String(r.altura));
+          const [a, b] = [cx(r.de), cx(r.ate)];
+          m.set(`retangulo:${d.id}:${r.area ? 'maior' : 'agora'}`, novo({ x: (a + b) / 2, y: -h / 2, w: b - a + (r.entre ? 0 : larg + 10), h: h + 10, r: 7, oco: 1, camada: 2, uso: r.area ? 0 : 1 }));
+          if (r.area) m.set(`area:${d.id}`, novo({ forma: 'texto', x: (a + b) / 2, y: -alto - 34, texto: r.area, tam: 30, peso: 600, camada: 3 }));
+        }
         if (t) {
           const h = altura(v[t.fase === 1 ? t.p : t.q].texto!);
           m.set('vaga', novo({ x: cx(t.fase === 1 ? t.p : t.q), y: -h / 2, w: larg, h, r: 5, oco: 1, apagado: 0.4, camada: -0.5 }));
@@ -544,7 +552,7 @@ export function raizDe(passos: Passo[], minimo = 2): number | null {
 
 function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arranjo {
   // um nó que já nasceu pode ficar um tempo sem nenhuma variável que o segure
-  const ordem = new Map(passos.map((p, i) => [p, i]));
+  const ordem = ordemDe(passos);
   const nascimentos = new Map<number, number>();
   passos.forEach((p, i) => {
     for (const id of Object.keys(p.montao).map(Number)) if (!nascimentos.has(id)) nascimentos.set(id, i);
@@ -1055,8 +1063,9 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     if (numeros && parado && !deChamadas && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
   // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
+  // aqui os nós são discos de um tamanho só: um nome comprido pede as caixas do núcleo
   const raiz = arvoreSozinha(passos);
-  if (raiz !== null) return arranjoDaArvore(estreita, passos, raiz);
+  if (raiz !== null && passos.every((p) => Object.keys(p.montao).every((id) => valorDoObjeto(p, Number(id)).length <= 4))) return arranjoDaArvore(estreita, passos, raiz);
   // um texto que as chamadas leem com um índice fica à vista, com ele embaixo; a pilha vai do lado
   if (!estruturas.size && !objetos && recursao && !passos.some((p) => p.quadros.length > 1 && p.letras?.some((x) => x.apontados.length))) return arranjoDosAndares(estreita, passos);
   return arranjoGeral(vista, passos);
@@ -1095,7 +1104,7 @@ const simplesCabem = (passos: Passo[], n: number) =>
 
 /** A raiz da árvore de nós que é a única coisa na cena. */
 function arvoreSozinha(passos: Passo[]): number | null {
-  if (!passos.every((p) => p.desenhos.every((d) => d.forma === 'árvore' && d.inferida))) return null;
+  if (!passos.every((p) => p.desenhos.every((d) => d.forma === 'árvore' && d.inferida && !d.irmaos))) return null;
   const raiz = raizDe(passos);
   return raiz !== null && soArvore(passos, raiz) ? raiz : null;
 }

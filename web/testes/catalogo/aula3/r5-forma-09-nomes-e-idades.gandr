@@ -1,0 +1,14 @@
+// pares de nome e idade: quem e o mais novo e quantos tem a mesma idade dele
+var turma = [("Ivo", 12), ("Lara", 9), ("Nei", 15), ("Rui", 9)];
+var (novinho, menos) = turma[0];
+para cada (nome, idade) em turma {
+    se idade < menos {
+        novinho = nome;
+        menos = idade;
+    }
+}
+var iguais = 0;
+para cada (nome, idade) em turma {
+    se idade == menos { iguais += 1; }
+}
+escreva(novinho, menos, iguais);

@@ -188,6 +188,47 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Os textos de um vetor, quando cada um é o nome de uma posição só.
+    fn nomes_do_vetor(&self, ys: &[Visto]) -> Option<Vec<String>> {
+        let nomes = ys.iter().map(|y| match y {
+            Visto::Simples { tipo, .. } if *tipo == "texto" => sem_aspas(&self.resumo(y)),
+            _ => {
+                let t = self.resumo(y);
+                let letra = t.strip_prefix('`').and_then(|t| t.strip_suffix('`'));
+                letra.unwrap_or(&t).to_string()
+            }
+        });
+        let nomes: Vec<String> = nomes.collect();
+        let sem_repetir: HashSet<&String> = nomes.iter().collect();
+        (sem_repetir.len() == nomes.len()).then_some(nomes)
+    }
+
+    /// O nome de cada linha (ou de cada coluna) de uma tabela: o do vetor de
+    /// textos que o programa lê na mesma posição.
+    pub(super) fn nomes_das_posicoes(
+        &self,
+        familias: &[usize],
+        n: usize,
+        todos: &Papeis<'_>,
+    ) -> Option<Vec<String>> {
+        let mut achados: Vec<Vec<String>> = Vec::new();
+        for (x, papeis) in todos {
+            let daqui = |p: &&Papel| p.posicoes.is_some_and(|f| familias.contains(&f));
+            if !papeis.iter().any(daqui) || papeis.iter().any(|p| p.troca || p.escrita) {
+                continue;
+            }
+            let Some(Caixa::Vetor(ys)) = self.montao.get(x).copied() else {
+                continue;
+            };
+            let texto = |y: &Visto| eh_tipo(y, "texto") || eh_tipo(y, "caractere");
+            if n > 1 && ys.len() == n && ys.iter().all(texto) {
+                achados.push(self.nomes_do_vetor(ys)?);
+            }
+        }
+        // dois vetores de nomes: não se sabe qual vale
+        achados.pop().filter(|_| achados.is_empty())
+    }
+
     fn companheiras(
         &self,
         topo: Option<&QuadroVisto>,
@@ -236,12 +277,12 @@ impl<'a> Ctx<'a> {
                     if n > 0 && ys.len() != n {
                         continue;
                     }
-                    if ys.iter().all(|y| eh_tipo(y, "texto")) {
-                        let nomes: Vec<String> =
-                            ys.iter().map(|y| sem_aspas(&self.resumo(y))).collect();
-                        let sem_repetir: HashSet<&String> = nomes.iter().collect();
-                        if sem_repetir.len() == nomes.len() {
-                            // os nomes não mudam no meio: os do vetor mais antigo
+                    if ys
+                        .iter()
+                        .all(|y| eh_tipo(y, "texto") || eh_tipo(y, "caractere"))
+                    {
+                        // os nomes não mudam no meio: os do vetor mais antigo
+                        if let Some(nomes) = self.nomes_do_vetor(ys) {
                             if r.nomes.as_ref().is_none_or(|(outro, _)| x < outro) {
                                 r.nomes = Some((*x, nomes));
                             }
@@ -390,8 +431,11 @@ impl<'a> Ctx<'a> {
         if todos.iter().any(antes) {
             return None;
         }
-        let de_rede =
-            |p: &&Papel| p.vertices == Some(familia) || p.sobe && p.posicoes == Some(familia);
+        let de_rede = |p: &&Papel| {
+            p.vertices == Some(familia)
+                || p.sobe && p.posicoes == Some(familia)
+                || p.ponta.is_some() && p.valores == Some(familia)
+        };
         let da_biblioteca = r.visualizar.iter().any(|(_, f)| f.forma.nome == "grafo");
         if da_biblioteca || todos.values().flatten().any(de_rede) {
             return None;

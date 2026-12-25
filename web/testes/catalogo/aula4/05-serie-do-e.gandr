@@ -1,0 +1,18 @@
+/* e^x pela serie de Taylor, parando quando o termo fica pequeno */
+funcao expo(x: real, eps: real): real {
+    var soma = 1.0;
+    var termo = 1.0;
+    var n = 1;
+    fazer {
+        termo = termo * x / n;
+        soma = soma + termo;
+        n = n + 1;
+    } enquanto absoluto(termo) > eps;
+    escreva("  usou", n, "termos");
+    retorna soma;
+}
+
+para cada x em [0.0, 1.0, -1.0, 2.0] {
+    var r = expo(x, 0.0001);
+    escreva("e^" + texto(x), "=", formatar(r, casas: 4));
+}

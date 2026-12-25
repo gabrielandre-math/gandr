@@ -163,21 +163,26 @@ const deLadoProntas = new WeakMap<Cena, Recuada | null>();
 export function deLado(d: Desenho, p?: Pick<Passo, 'montao'>): Recuada | null {
   const c = d.cena!;
   let r = deLadoProntas.get(c);
-  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [], (pai, filho) => Object.entries(p?.montao[pai.slice(1)]?.campos ?? {}).find(([, v]) => ehRef(v) && `o${v.ref}` === filho)?.[0])));
+  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [], !!d.irmaos, (pai, filho) => Object.entries(p?.montao[pai.slice(1)]?.campos ?? {}).find(([, v]) => ehRef(v) && `o${v.ref}` === filho)?.[0])));
   return r;
 }
+/** A ligação de um irmão para o seguinte corre deitada, com os dois na mesma linha. */
+export const deIrmao = (q: Peca) => q.tipo === 'linha' && !q.seta && /^o\d+>o\d+$/.test(q.chave ?? '') && q.pontos?.length === 2 && Math.abs(q.pontos[0][1] - q.pontos[1][1]) < 1;
 /** Quanto cada geração entra para a direita. */
 const RECUO = 34;
 
-function recuar(c: Cena, apontam: [string, string][], campoDe: (pai: string, filho: string) => string | undefined): Recuada | null {
+function recuar(c: Cena, apontam: [string, string][], irmaos: boolean, campoDe: (pai: string, filho: string) => string | undefined): Recuada | null {
   const nos = new Map(c.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
   if (!nos.size) return null;
   const meio = (q: Peca) => (q.tipo === 'circulo' ? q.cx! : q.x! + q.largura! / 2);
+  const larguraDe = (q: Peca) => (q.tipo === 'circulo' ? q.r! * 2 : q.largura!);
   const filhos = new Map<string, string[]>();
   const temPai = new Set<string>();
   const linhas = new Map<string, Peca>();
   const voltas: [string, string, Peca][] = [];
   const beiras = new Map<string, [number, number]>();
+  /** De cada nó, o irmão que ele aponta. */
+  const irmao = new Map<string, string>();
   for (const q of c.pecas) {
     if (q.tipo !== 'linha') continue;
     const [, a, b] = /^(o\d+)>(o\d+)$/.exec(q.chave ?? '') ?? [];
@@ -190,6 +195,10 @@ function recuar(c: Cena, apontam: [string, string][], campoDe: (pai: string, fil
     if (temPai.has(b)) return null;
     temPai.add(b);
     linhas.set(b, q);
+    if (deIrmao(q)) {
+      irmao.set(a, b);
+      continue;
+    }
     filhos.set(a, [...(filhos.get(a) ?? []), b]);
   }
   const notas = new Map<string, Peca[]>();
@@ -201,7 +210,7 @@ function recuar(c: Cena, apontam: [string, string][], campoDe: (pai: string, fil
   }
   const daEsquerda = (xs: string[]) => xs.sort((a, b) => meio(nos.get(a)!) - meio(nos.get(b)!));
   // dois filhos no máximo: um é o da esquerda e o outro o da direita, e na lista quem diz isso é o nome do campo
-  const deDois = [...filhos.values()].every((fs) => fs.length < 3);
+  const deDois = !irmaos && [...filhos.values()].every((fs) => fs.length < 3);
   const campos = new Map(deDois ? [...filhos].flatMap(([pai, fs]) => fs.flatMap((f) => { const nome = campoDe(pai, f); return nome && nome.length < 9 ? [[f, nome] as const] : []; })) : []);
   const recuo = Math.max(RECUO, 24 + Math.max(0, ...[...campos.values()].map((n) => n.length)) * 5.6);
   const pecas: Peca[] = [];
@@ -209,7 +218,7 @@ function recuar(c: Cena, apontam: [string, string][], campoDe: (pai: string, fil
   let [y, largura, feitos] = [24, 0, 0];
   const por = (k: string, x: number) => {
     const q = nos.get(k)!;
-    const w = q.tipo === 'circulo' ? q.r! * 2 : q.largura!;
+    const w = larguraDe(q);
     const cy = y + altura / 2;
     pecas.push(q.tipo === 'circulo' ? { ...q, cx: x + w / 2, cy } : { ...q, x, y: cy - q.altura! / 2 });
     let dir = x + w + 7;
@@ -230,6 +239,13 @@ function recuar(c: Cena, apontam: [string, string][], campoDe: (pai: string, fil
       const alvo = y + altura / 2;
       pecas.push({ ...linhas.get(f)!, pontos: [[desce, cy + altura / 2], [desce, alvo], [x + recuo, alvo]] });
       por(f, x + recuo);
+      // os irmãos em fila: cada um desce até o seguinte, no mesmo recuo
+      for (let k = f, s = irmao.get(k); s; [k, s] = [s, irmao.get(s)]) {
+        const [de, ate, fora] = [beiras.get(k)![1], y + altura / 2, x + recuo - 9];
+        // por fora, à esquerda: por dentro desce a ligação para os filhos
+        pecas.push({ ...linhas.get(s)!, pontos: [[x + recuo, de + 4], [fora, de + 4], [fora, ate], [x + recuo, ate]] });
+        por(s, x + recuo);
+      }
     }
   };
   for (const r of daEsquerda([...nos.keys()].filter((k) => !temPai.has(k)))) por(r, 10);
@@ -240,7 +256,7 @@ function recuar(c: Cena, apontam: [string, string][], campoDe: (pai: string, fil
     pecas.push({ ...q, pontos: [de, [largura, de[1]], [largura, para[1]], para] });
   }
   // um filho sozinho e de lado: a posição dele quer dizer alguma coisa
-  const deUm = [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
+  const deUm = !irmaos && [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
   return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}), ...(deDois ? { deDois } : {}), ...(nos.size < 4 ? { poucos: true } : {}) } : null;
 }
 

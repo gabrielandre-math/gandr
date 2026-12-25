@@ -46,6 +46,21 @@ pub struct Ponta {
     pub dirigida: bool,
 }
 
+/// Um trecho de alturas: das casas `ini` até `fim + falta`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Faixa {
+    pub funcao: String,
+    pub ini: String,
+    pub fim: String,
+    pub falta: i64,
+    /// A variável que diz a altura do retângulo que o programa está medindo.
+    pub altura: Option<String>,
+    /// Ou a que guarda a maior área que ele já achou.
+    pub area: Option<String>,
+    /// A altura é a menor das duas pontas: o que cabe é o vão entre elas.
+    pub entre: bool,
+}
+
 /// O papel de uma estrutura no programa.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Papel {
@@ -66,6 +81,17 @@ pub struct Papel {
     /// mesmo número aqui falam das mesmas coisas (`visto[v]` e `viz[v]`).
     pub posicoes: Option<usize>,
     pub valores: Option<usize>,
+    /// As famílias das linhas e das colunas, numa estrutura lida em
+    /// `m[i][j]`: um vetor de nomes da mesma família diz quem é cada uma.
+    pub linhas: Vec<usize>,
+    pub colunas: Vec<usize>,
+    /// Os itens são alturas: o programa multiplica um deles pela distância
+    /// entre duas posições. E os trechos que ele mede.
+    pub barras: bool,
+    pub faixas: Vec<Faixa>,
+    /// A pilha escrita num vetor: a função e a variável que diz a última casa
+    /// ocupada. O que sobrou depois dela não vale mais.
+    pub topo: Option<(String, String)>,
     /// A família dos vértices da rede.
     pub vertices: Option<usize>,
     /// O programa liga sempre nos dois sentidos.
@@ -133,6 +159,11 @@ pub struct Indicios {
     /// Vetores de ligações costurados andar por andar (`novo.prox[k] =
     /// p.prox[k]` e depois `p.prox[k] = novo`): os de uma lista de saltos.
     andares: HashSet<(String, String)>,
+    /// Os campos que o programa vira para trás, na inversão de uma lista.
+    viram: HashSet<(String, String)>,
+    /// Classes em que o nó aponta para o primeiro filho e cada filho para o
+    /// irmão seguinte: os dois campos.
+    irmaos: HashMap<String, (String, String)>,
     /// Os inteiros em que o programa mexe bit por bit (`m | 1 << k`), pela
     /// função e pelo nome ou pela classe e pelo campo, e as variáveis que
     /// dizem o bit.
@@ -267,6 +298,26 @@ impl Indicios {
             .map(|s| s.as_str())
     }
 
+    pub fn campo_vira(&mut self, classe: &str, campo: &str) {
+        self.viram.insert((classe.to_string(), campo.to_string()));
+    }
+
+    /// O programa inverte a lista que anda por este campo?
+    pub fn vira(&self, classe: &str, campo: &str) -> bool {
+        self.viram
+            .contains(&(classe.to_string(), campo.to_string()))
+    }
+
+    pub fn em_irmaos(&mut self, classe: &str, filho: &str, irmao: &str) {
+        let campos = (filho.to_string(), irmao.to_string());
+        self.irmaos.entry(classe.to_string()).or_insert(campos);
+    }
+
+    /// O campo do primeiro filho e o do irmão seguinte.
+    pub fn irmaos(&self, classe: &str) -> Option<&(String, String)> {
+        self.irmaos.get(classe)
+    }
+
     pub fn campo_em_andares(&mut self, classe: &str, campo: &str) {
         self.andares.insert((classe.to_string(), campo.to_string()));
     }
@@ -329,6 +380,9 @@ impl Indicios {
                 && !p.circular
                 && !p.em_nos
                 && p.ponta.is_none()
+                && p.linhas.is_empty()
+                && !p.barras
+                && p.topo.is_none()
         })
     }
 

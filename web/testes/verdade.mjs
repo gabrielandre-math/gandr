@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // O que a cena mostra é o que o programa gravou: em todo passo de todo programa do catálogo,
 // cada nome em cima de uma estrutura é o de quem guarda aquela referência, e cada valor de
-// variável, campo e casa é o da memória daquele passo.
+// variável, campo e casa é o da memória daquele passo. E o que a frase diz também: os números e os
+// nomes de cada pergunta e de cada conta são os da memória, a conta fecha, e a resposta é a da condição.
 //   sh web/montar.sh && node web/testes/verdade.mjs [familia ou pedaço do nome]
 //   --quais=titulo    todos os programas com esse defeito (ou --quais=todas)
 //   --todos           todos os momentos, também na cena arrumada (sem isso, até 90 de cada programa)
@@ -26,6 +27,14 @@ const REGRAS = {
   estado: 'depois do último momento de uma linha, a memória é a de depois dela',
   cedo: 'o valor novo só aparece no momento em que é guardado',
   veio: 'um valor é o de antes ou o de depois da linha',
+  resposta: 'a resposta de uma pergunta da frase é a dos números dela',
+  condicao: 'o que a frase diz que o programa faz depois é o que a condição decidiu',
+  soma: 'a conta da frase fecha',
+  operando: 'cada lado de uma conta ou pergunta é o valor que aquele nome tem na cena',
+  mudou: 'o valor que a frase diz que uma variável tinha ou passou a ter é o da memória',
+  devolve: 'o valor que a frase diz que voltou é o que a função devolveu',
+  colecao: 'o item que a frase diz que entrou ou saiu entrou ou saiu daquela coleção',
+  escrita: 'a frase está inteira e concorda com o número',
 };
 
 if (isMainThread) {
@@ -113,6 +122,144 @@ function escrito(texto, v) {
   return t !== '' && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= Math.max(0.006, Math.abs(y) * 0.006);
 }
 
+const NOME = String.raw`(?:[\p{L}_][\p{L}\d_]*(?:\.[\p{L}_][\p{L}\d_]*|\[[^\]]*\])*)`;
+const VALOR = String.raw`("[^"]*"(?=[ .,?]|$)|\x60[^\x60]\x60|-?\d+(?:\.\d+)?(?:e[-+]?\d+)?|verdadeiro|falso|nulo)`;
+/** O valor de `v[j + 1]`, `isto.topo`, `p!.dado`: o caminho com as contas dos índices feitas naquela memória. */
+function valorDe(p, nome) {
+  const partes = [...nome.replace(/[!?]/g, '').matchAll(/^([\p{L}_][\p{L}\d_]*)|\.([\p{L}_][\p{L}\d_]*)|\[([^[\]]*(?:\[[^[\]]*\][^[\]]*)*)\]/gu)];
+  if (!partes.length || partes.map((x) => x[0]).join('') !== nome.replace(/[!?]/g, '')) return null;
+  const direto = daqui(p).find((v) => v.nome === partes[0][1])?.valor ?? valoresDe(p, partes[0][1])[0];
+  let v = direto;
+  for (const x of partes.slice(1)) {
+    const o = ehRef(v) ? p.montao[v.ref] : undefined;
+    if (!o) return null;
+    if (x[2]) v = o.campos?.[x[2]];
+    else {
+      const i = indiceDe(p, x[3]);
+      if (i === null) return null;
+      v = o.itens ? o.itens[i < 0 ? o.itens.length + Number(i) : Number(i)] : o.entradas?.find(([c]) => c.texto === i)?.[1];
+    }
+    if (!v) return null;
+  }
+  return v ?? null;
+}
+/** Quanto dá o que está escrito entre os colchetes. */
+function indiceDe(p, t) {
+  if (/^"[^"]*"$|^-?\d+$/.test(t.trim())) return t.trim();
+  let falta = false;
+  const s = t.replace(new RegExp(NOME, 'gu'), (n) => {
+    const v = valorDe(p, n);
+    if (!v || ehRef(v)) falta = true;
+    return v?.texto ?? '';
+  });
+  if (falta) return null;
+  if (!/^[-+*/% \d()]+$/.test(s)) return /^("[^"]*"|\`.\`)$/.test(s) ? s : null;
+  // a divisão do Gandr entre inteiros joga fora o resto
+  const f = (x) => {
+    let y = x;
+    while (/\(([^()]*)\)/.test(y)) y = y.replace(/\(([^()]*)\)/, (_, d) => f(d));
+    for (const ops of ['*/%', '+-']) {
+      const e = new RegExp(`(-?\\d+)\\s*([${ops.replace('-', '\\-')}])\\s*(-?\\d+)`);
+      while (e.test(y)) y = y.replace(e, (_, a, o, b) => String(o === '*' ? a * b : o === '/' ? Math.trunc(a / b) : o === '%' ? a % b : o === '+' ? Number(a) + Number(b) : a - b));
+    }
+    return y.trim();
+  };
+  const r = f(s);
+  return /^-?\d+$/.test(r) ? r : null;
+}
+/** O número da frase é este valor? Um real aparece com quatro casas. */
+const perto = (a, b) => a === b || (a !== '' && b !== '' && Number.isFinite(Number(a)) && Number.isFinite(Number(b)) && Math.abs(Number(a) - Number(b)) <= Math.max(0.00011, Math.abs(Number(b)) * 1e-4));
+const semCrase = (t) => t.replace(/^`(.)`$/u, '"$1"');
+const mesmoTexto = (dito, v) => {
+  if (!v || ehRef(v) || dito.includes('…')) return true;
+  const [a, b] = [semCrase(dito), semCrase(v.texto ?? 'nulo')];
+  return a === b || perto(a, b) || (v.exato !== undefined && perto(a, String(v.exato)));
+};
+const COMPARA = { 'é igual a': (a, b) => a === b, 'é diferente de': (a, b) => a !== b, 'é menor que': (a, b) => a < b, 'é maior que': (a, b) => a > b, 'é menor ou igual a': (a, b) => a <= b, 'é maior ou igual a': (a, b) => a >= b };
+const FAZ = { mais: (a, b) => a + b, menos: (a, b) => a - b, vezes: (a, b) => a * b, 'dividido por': (a, b) => a / b, 'elevado a': (a, b) => a ** b };
+
+/** O que a frase de um momento diz, conferido com a memória dele. `falhou(regra, o que está errado)`. */
+function conferirFrase(e, b, falhou) {
+  const frase = e.frase.join('');
+  const [antes, s] = [e.de.passo, e.para.passo];
+  if (/undefined|NaN|\[object| null\b/.test(frase.replace(/"[^"]*"/g, ''))) falhou('escrita', 'um valor que não existe');
+  if (/Foram 1 |Foi (?!1 )\d/.test(frase)) falhou('escrita', 'o verbo não concorda com o número');
+  // `3 é maior que 5? Não.`
+  for (const [, x, nega, op, y, sim] of frase.matchAll(new RegExp(`(?:^|[ .])${VALOR} (não )?(${Object.keys(COMPARA).sort((a, b) => b.length - a.length).join('|')}) ${VALOR}\\? (Sim|Não)`, 'gu'))) {
+    const [m, n] = [x, y].map((t) => (/^-?[\d.]/.test(t) ? Number(t) : semCrase(t)));
+    if (typeof m !== typeof n || (typeof m === 'string' && !/^é (igual|diferente)/.test(op))) continue;
+    // dois reais que só diferem depois da quarta casa aparecem iguais
+    if (typeof m === 'number' && m === n && /\.\d{4}/.test(x)) continue;
+    if ((COMPARA[op](m, n) !== !!nega) !== (sim === 'Sim')) falhou('resposta', `${x} ${nega ?? ''}${op} ${y}? ${sim}`);
+  }
+  for (const [, x, y, nega, op, z, sim] of frase.matchAll(new RegExp(`(-?\\d+) dividido por (-?\\d+) (não )?deixa resto (?:(${Object.keys(COMPARA).map((t) => t.slice(3).trim()).sort((a, b) => b.length - a.length).join('|')}) )?(-?\\d+)\\? (Sim|Não)`, 'gu')))
+    if ((COMPARA[`é ${op ?? 'igual a'}`](x % y, Number(z)) !== !!nega) !== (sim === 'Sim')) falhou('resposta', `${x} % ${y} ${nega ?? ''}${op ?? '=='} ${z}? ${sim}`);
+  // `3 vezes 4 dá 12`
+  for (const [, x, op, y, z, sobra] of frase.matchAll(/(-?\d+(?:\.\d+)?) (mais|menos|vezes|dividido por|elevado a) (-?\d+(?:\.\d+)?) dá (-?\d+(?:\.\d+)?)(?![\d.e]*e)(?:, e sobram? (\d+))?/g)) {
+    const certo = FAZ[op](Number(x), Number(y));
+    const inteira = op === 'dividido por' && [x, y, z].every((t) => !t.includes('.'));
+    if (!inteira && [x, y, z].some((t) => /\.\d{4}/.test(t))) continue;
+    if (inteira ? Math.trunc(certo) !== Number(z) && Math.floor(certo) !== Number(z) : Math.abs(certo - Number(z)) > Math.max(0.001, Math.abs(certo) * 1e-3)) falhou('soma', `${x} ${op} ${y} dá ${z}`);
+    if (sobra && Number(x) - Number(y) * Number(z) !== Number(sobra)) falhou('soma', `${x} ${op} ${y} deixa ${sobra}`);
+  }
+  for (const [, x, y, z] of frase.matchAll(/(-?\d+) dividido por (-?\d+) deixa resto (-?\d+)\./g)) if (x % y !== Number(z) && ((x % y) + Number(y)) % y !== Number(z)) falhou('soma', `${x} % ${y} dá ${z}`);
+  for (const [, qual, xs, r] of frase.matchAll(/O (maior|menor) entre ([-\d., e]+?) é (-?[\d.]+)\.(?!\d)/g)) {
+    const ns = xs.split(/, | e /).map(Number);
+    if (ns.every(Number.isFinite) && !perto(String(Math[qual === 'maior' ? 'max' : 'min'](...ns)), r)) falhou('soma', `o ${qual} entre ${xs} é ${r}`);
+  }
+  // cada lado com um nome: o valor é o que a cena mostra naquele nome
+  const pergunta = /^(compara|decide)$/.test(e.tipo);
+  const lados = [...(e.linhas ?? []), ...(e.conta && !e.linhas ? [e.conta] : [])].flatMap((l) => [l.esq, l.dir, ...(l.chama?.args ?? [])]).filter((o) => o?.nome && o.nome !== o.valor && new RegExp(`^${VALOR}$`, 'u').test(o.valor));
+  for (const o of lados) {
+    const p = pergunta ? s : antes;
+    const v = valorDe(p, o.nome);
+    if (v && !mesmoTexto(o.valor, v) && !(p !== s && mesmoTexto(o.valor, valorDe(s, o.nome) ?? { ref: 0 }))) falhou('operando', `${o.nome} aparece como ${o.valor} e na cena é ${v.texto}`);
+  }
+  // o que o programa faz depois
+  const vai = / Então (entra no se|não entra no se|vai para o senao|o laço continua|o laço termina)\./.exec(frase)?.[1];
+  const c = b.contas.find((x) => x.vale !== undefined && x.linha === e.linha && /^(se|enquanto|faz|ate)$/.test(x.papel ?? ''));
+  if (vai && c && (/^(entra no se|o laço continua)$/.test(vai) ? c.vale !== (c.papel !== 'ate') : c.vale === (c.papel !== 'ate'))) falhou('condicao', `${vai}, e a condição é ${c.vale ? 'verdadeira' : 'falsa'}`);
+  if (pergunta && c && c.perguntas?.length === 1 && c.papel !== 'ate' && /(Sim|Não)\./.test(e.frase[1]) && e.frase[1].startsWith('Sim') !== c.vale) falhou('condicao', `a resposta é ${e.frase[1].slice(0, 3)}, e a condição é ${c.vale ? 'verdadeira' : 'falsa'}`);
+  // `x era 3 e agora é 5`, `x começa com o valor 3`
+  const diz = (re, ks) => {
+    const x = new RegExp(`^${re}\\.?`, 'u').exec(frase);
+    if (!x) return;
+    const nome = x[1];
+    if (ks.era && !mesmoTexto(x[ks.era], valorDe(antes, nome) ?? { ref: 0 })) falhou('mudou', `${nome} era ${x[ks.era]}, e na cena de antes é ${valorDe(antes, nome).texto}`);
+    if (!mesmoTexto(x[ks.eh], valorDe(s, nome) ?? { ref: 0 })) falhou('mudou', `${nome} é ${x[ks.eh]}, e na cena é ${valorDe(s, nome).texto}`);
+  };
+  diz(`(${NOME}) era ${VALOR} e agora é ${VALOR}`, { era: 2, eh: 3 });
+  diz(`(${NOME}) (?:começa com o valor|passa a valer|continua com o valor|continua|agora é) ${VALOR}`, { eh: 2 });
+  diz(`(${NOME}) recebe o (?:primeiro|próximo) valor[^:]*: ${VALOR}`, { eh: 2 });
+  const [, campo, dela, , fica] = new RegExp(`^([\\p{L}_][\\p{L}\\d_]*) de (.+?) era ${VALOR} e agora é ${VALOR}\\.`, 'u').exec(frase) ?? [];
+  if (campo) {
+    const eEle = (o) => o.campos?.[campo] && mesmoTexto(fica, o.campos[campo]);
+    if (!Object.values(s.montao).some(eEle)) falhou('mudou', `nenhum ${campo} é ${fica}`);
+    // quem ele é não pode ser dito com o valor que acabou de mudar
+    if (new RegExp(`: ${fica.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`).test(dela)) falhou('mudou', `${dela} já tem o valor novo no nome`);
+  }
+  // o que voltou
+  const deu = b.contas.filter((x) => x.papel === 'retorna' && x.deu !== undefined).map((x) => x.deu);
+  const voltou = new RegExp(`devolve ${VALOR}\\.$`, 'u').exec(frase)?.[1];
+  if (e.tipo === 'devolve' && voltou && !voltou.includes('…') && deu.length && !deu.some((t) => semCrase(t) === semCrase(voltou) || perto(voltou, t))) falhou('devolve', `devolve ${voltou}, e a linha deu ${deu.join(' ou ')}`);
+  // quem recebe a resposta de um operador é quem escreveu o operador
+  const operou = e.de.andares?.at(-1)?.funcao;
+  const sinal = /^operador\s*(\S+)$/.exec(operou ?? '')?.[1];
+  if (e.tipo === 'volta' && sinal && /^O programa principal recebe/.test(frase) && !e.codigo.replace(/"[^"]*"|=>/g, '').includes(sinal)) falhou('devolve', `quem recebe o resultado de ${sinal} é a função pronta, e não o programa`);
+  // `Adiciona 3 no fim de v`, `Remove 7 do começo de fila`
+  const [, faz, item, ponta, dono] = new RegExp(`^(Adiciona|Remove) ${VALOR} (no fim de|do fim de|do começo de|em|de) (${NOME})\\.$`, 'u').exec(frase) ?? [];
+  const onde = dono && valorDe(s, dono);
+  const eram = dono && valorDe(antes, dono);
+  if (faz && ehRef(onde) && ehRef(eram) && s.montao[onde.ref]?.itens && antes.montao[eram.ref]?.itens) {
+    const [xs, ys] = [antes.montao[eram.ref].itens, s.montao[onde.ref].itens];
+    const cresce = faz === 'Adiciona';
+    const lista = cresce ? ys : xs;
+    const quem = ponta === 'do começo de' ? [lista[0]] : /fim/.test(ponta) ? [lista.at(-1)] : lista;
+    if (cresce ? ys.length !== xs.length + 1 : ys.length !== xs.length - 1) falhou('colecao', `${dono} tinha ${xs.length} itens e tem ${ys.length}`);
+    else if (!quem.some((v) => v && mesmoTexto(item, v))) falhou('colecao', `${item} não está ${ponta === 'do começo de' ? 'no começo' : /fim/.test(ponta) ? 'no fim' : 'em'} ${dono}`);
+  }
+}
+
 async function olhar(p) {
   const falhas = {};
   const arquivo = join(catalogo, `${p}.gandr`);
@@ -122,6 +269,7 @@ async function olhar(p) {
   if (!r.compilou || !r.total) return { p, erro: 'não compila' };
   const trecho = await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0);
   const evs = m.acontecimentos(trecho);
+  const linhas = codigo.split('\n');
   const ps = m.passosCrus(trecho);
   const arranjo = m.arranjar(m.passosComFim(trecho), VISTA);
   const salto = workerData.tudo ? 1 : Math.max(1, Math.floor(evs.length / MOMENTOS));
@@ -134,6 +282,13 @@ async function olhar(p) {
     const crus = [ps[e.k], ps[e.k + 1]].filter(Boolean);
     const [a, b] = crus.map((x) => x.cena ?? x);
     if (!b) return;
+    conferirFrase({ ...e, codigo: linhas[e.linha - 1] ?? '' }, crus.at(-1), falhou);
+    // um objeto que as duas memórias conhecem não aparece com um valor de outro passo
+    for (const [id, o] of Object.entries(s.montao)) {
+      const dos = [a, b, ...crus.filter((x) => x.cena)].map((x) => x.montao[id]).filter((x) => x?.campos);
+      if (!o.campos || !dos.length || dos.includes(o) || b.montao[id] === o) continue;
+      for (const [n, v] of Object.entries(o.campos)) if (!ehRef(v) && !dos.some((x) => !x.campos[n] || igual(x.campos[n], v))) falhou('veio', `${n} do ${id} vale ${v.texto}`);
+    }
     // a cena esconde o construtor que está rodando: o que ele guarda se confere na memória inteira
     const obra = crus.filter((x) => x.cena);
     // a memória do momento é a de antes ou a de depois da linha

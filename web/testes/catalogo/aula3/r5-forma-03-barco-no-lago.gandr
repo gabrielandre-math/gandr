@@ -1,0 +1,25 @@
+// o barco vai para o lado que a corrente manda, ate sair do lago ou voltar a um lugar
+classe Barco {
+    y: inteiro;
+    x: inteiro;
+    construtor(y: inteiro, x: inteiro) {
+        isto.y = y;
+        isto.x = x;
+    }
+}
+
+var lago = [
+    [`>`, `>`, `v`, `~`],
+    [`~`, `~`, `v`, `~`],
+    [`~`, `<`, `<`, `~`],
+];
+var barco = novo Barco(0, 0);
+var remadas = 0;
+enquanto lago[barco.y][barco.x] != `~` e remadas < 10 {
+    var corrente = lago[barco.y][barco.x];
+    se corrente == `>` { barco.x += 1; }
+    se corrente == `<` { barco.x -= 1; }
+    se corrente == `v` { barco.y += 1; }
+    remadas += 1;
+}
+escreva("parou em", barco.y, barco.x, "depois de", remadas);

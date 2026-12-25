@@ -1,0 +1,26 @@
+/* por + ou - entre os numeros para chegar no alvo */
+var d = [5, 3, 2, 8, 4];
+const ALVO = 6;
+var sinais = vetor(5, `+`);
+var achou = 0;
+var chamadas = 0;
+
+funcao tenta(i: inteiro, soma: inteiro) {
+    chamadas++;
+    se i == tamanho(d) {
+        se soma == ALVO {
+            achou++;
+            var linha = texto(d[0]);
+            para k em 1..tamanho(d) { linha += " " + texto(sinais[k]) + " " + texto(d[k]); }
+            escreva(linha, "=", soma);
+        }
+    } senao {
+        sinais[i] = `+`;
+        tenta(i + 1, soma + d[i]);
+        sinais[i] = `-`;
+        tenta(i + 1, soma - d[i]);
+    }
+}
+
+tenta(1, d[0]);
+escreva("solucoes:", achou, "chamadas:", chamadas);

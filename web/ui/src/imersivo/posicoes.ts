@@ -7,6 +7,9 @@ import { ehRef, recebidas, variaveisDe, type Apontado, type Desenho, type Operan
 
 const NOME = '[\\p{L}_][\\p{L}\\d_]*';
 const inteiro = (v: Valor | undefined) => (v?.tipo === 'inteiro' ? Number(v.texto) : NaN);
+/** Cada casa é uma letra só, ou um lógico: um lugar por onde se passa. */
+const ehMapa = (d: Desenho, p: Passo, logico = false) => d.grade!.every((id) => (p.montao[String(id)]?.itens ?? []).every((v) => (logico && v.tipo === 'lógico') || v.tipo === 'caractere' || (v.tipo === 'texto' && [...(v.texto ?? '')].length < 4)));
+const variavelSolta = (vs: { nome: string }[], nome: string) => vs.some((v) => v.nome === nome);
 const doCodigo = (d: Desenho, nome: string) => d.nomes.some((n) => n === nome || n.endsWith(`.${nome}`));
 
 interface Par {
@@ -132,7 +135,13 @@ export function porPosicoes(passos: Passo[], codigo: string) {
   if (!passos.some((p) => p.desenhos.some((d) => d.forma === 'matriz' && d.grade))) return;
   const limpo = semTextos;
   const partes = pedacos(limpo);
-  const pares = acharPares(partes).filter((p) => p.leva);
+  const todos = acharPares(partes);
+  const pares = todos.filter((p) => p.leva);
+  // `anda(l + 1, c)` dentro de `anda`, que lê `mapa[l][c]`: cada chamada aberta está numa casa
+  const descem = todos.filter((x) => {
+    const f = partes.get(x.funcao);
+    return !!x.funcao && !!f?.params.includes(x.l) && f.params.includes(x.c) && new RegExp(`(?<![\\p{L}\\d_])${x.funcao}\\s*\\(`, 'u').test(f.corpo);
+  });
   const objetos = comCampos(limpo);
   // `casa = l * largura + c`, com a linha e a coluna lidas na tabela
   const inteiros = [...limpo.matchAll(new RegExp(`(${NOME})\\s*=\\s*(${NOME})\\s*\\*\\s*(${NOME}|\\d+)\\s*\\+\\s*(${NOME})\\s*;`, 'gu'))].map((m) => ({ nome: m[1], l: m[2], larg: m[3], c: m[4] }));
@@ -167,19 +176,23 @@ export function porPosicoes(passos: Passo[], codigo: string) {
         por(x.l, x.c, inteiro(valor(x.l)), inteiro(valor(x.c)));
       }
       const passadas: number[][] = [];
+      /** Os objetos que estão numa casa, com um nome só para cada um. */
+      const ocupam = new Map<number, { nome: string; l: number; c: number }>();
+      let ditos = d.apontados ?? [];
       const com = objetos.filter((x) => doCodigo(d, x.tabela));
-      /** Onde está cada objeto que mora numa casa, com os campos que dizem isso e o nome que fica. */
-      const moram = new Map<number, { nome: string; l: number; c: number; campos: [string, string] }>();
       if (com.length)
         for (const v of [...vs].sort((a, b) => Number(a.nome === 'isto') - Number(b.nome === 'isto'))) {
           const o = ehRef(v.valor) ? p.montao[String(v.valor.ref)] : undefined;
           const x = o?.campos && com.find((y) => y.l in o.campos! && y.c in o.campos!);
           if (!x) continue;
           const [l, c] = [inteiro(o!.campos![x.l]), inteiro(o!.campos![x.c])];
-          // `atual.l` já está na borda: `atual` diria a mesma coisa outra vez
-          if (!moram.has(v.valor.ref!) && !d.apontados?.some((a) => a.nome.startsWith(`${v.nome}.`))) {
-            por(v.nome, v.nome, l, c);
-            if (cabe(l, c)) moram.set(v.valor.ref!, { nome: v.nome, l, c, campos: [x.l, x.c] });
+          // `isto` e os campos dele são outros nomes de quem já está ali
+          // `barco.y` já está na borda: `barco` diria a mesma coisa outra vez, e só a casa acende
+          if (cabe(l, c) && d.apontados?.some((a) => a.nome.startsWith(`${v.nome}.`))) ocupam.set(v.valor.ref!, { nome: '', l, c });
+          else if (cabe(l, c) && (ocupam.get(v.valor.ref!)?.nome ?? 'isto') === 'isto') {
+            ocupam.set(v.valor.ref!, { nome: v.nome, l, c });
+            const dele = (a: Apontado) => a.nome === (a.eixo ? x.c : x.l) && a.valor === (a.eixo ? c : l) && !variavelSolta(vs, a.nome);
+            ditos = ditos.filter((a) => a.nome !== 'isto' && !dele(a));
           }
           // quem volta pelas ligações (`x = x.pai`) deixa o caminho aceso
           if (!andam.has(v.nome) || !cabe(l, c)) continue;
@@ -189,6 +202,17 @@ export function porPosicoes(passos: Passo[], codigo: string) {
           if (rota.antes !== v.valor.ref) rota.casas = [...rota.casas, [l, c]];
           rota.antes = v.valor.ref!;
         }
+      // o caminho das chamadas abertas, num mapa: numa tabela de contas a casa acesa quer dizer que já tem valor
+      const aberta = (x: Desenho) => descem.find((y) => doCodigo(x, y.tabela) && p.quadros.some((q) => q.funcao.split('.').pop() === y.funcao));
+      const serve = ehMapa(d, p) || (ehMapa(d, p, true) && !p.desenhos.some((x) => x.forma === 'matriz' && x.grade && ehMapa(x, p) && aberta(x)));
+      const desce = !passadas.length && serve ? aberta(d) : undefined;
+      if (desce)
+        for (const q of p.quadros) {
+          if (q.funcao.split('.').pop() !== desce.funcao) continue;
+          const [l, c] = [desce.l, desce.c].map((n) => inteiro(q.variaveis.find((v) => v.nome === n)?.valor));
+          if (cabe(l, c)) passadas.push([l, c, c]);
+        }
+      for (const { nome, l, c } of ocupam.values()) if (nome) por(nome, nome, l, c);
       for (const [k, rota] of rotas) if (k.startsWith(`${d.id}/`) && rota.casas.length > 1) passadas.push(...rota.casas.map(([l, c]) => [l, c, c]));
       // as casas que o programa guarda como um número só: as que já viu e, no fim, as do caminho
       const larg = linhas[0];
@@ -209,13 +233,11 @@ export function porPosicoes(passos: Passo[], codigo: string) {
       // a palavra que casa com as casas: a letra `k` dela fica acesa junto com a casa em que foi achada
       const achadas = palavraEm(p, anterior, d, letras);
       for (const [l, c] of achadas) passadas.push([l, c, c]);
-      if (!apontados.length && !passadas.length) return d;
-      // `robo`, `isto`, `lin` e `col` são a mesma coisa dita quatro vezes: fica o nome do objeto, e o que aponta para outra casa
-      const doObjeto = [...moram.values()];
-      const repete = (a: Apontado) => doObjeto.some((o) => a.nome !== o.nome && a.valor === (a.eixo ? o.c : o.l) && (a.limite || a.campo || a.nome.split('.').pop() === o.campos[a.eixo ? 1 : 0]));
-      if (doObjeto.length) d = { ...d, apontados: d.apontados?.filter((a) => !repete(a)) };
-      const marcas = d.marcas ?? { lidas: [], escritas: [], passadas: [], linhas: [] };
-      return { ...d, ...(apontados.length ? { apontados: [...(d.apontados ?? []), ...apontados] } : {}), ...(passadas.length ? { marcas: { ...marcas, passadas: [...marcas.passadas, ...passadas] } } : {}) };
+      if (!apontados.length && !passadas.length && !ocupam.size) return d;
+      const daLinha = d.marcas ?? { lidas: [], escritas: [], passadas: [], linhas: [] };
+      // com o caminho na tela, uma casa só olhada pareceria parte dele
+      const marcas = desce ? { ...daLinha, passadas: [] } : daLinha;
+      return { ...d, ...(ocupam.size ? { ocupadas: [...ocupam.values()].map(({ l, c }): [number, number] => [l, c]) } : {}), ...(apontados.length || ditos !== d.apontados ? { apontados: [...ditos, ...apontados] } : {}), ...(passadas.length ? { marcas: { ...marcas, passadas: [...marcas.passadas, ...passadas] } } : {}) };
     });
     anterior = p;
   }

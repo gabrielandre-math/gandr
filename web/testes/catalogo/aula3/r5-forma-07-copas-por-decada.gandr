@@ -1,0 +1,17 @@
+// o ano vira a posicao da decada: 1958 cai na casa 5
+var anos = [1958, 1962, 1970, 1994, 2002];
+var decadas = vetor(11, 0);
+para cada ano em anos {
+    var casa = (ano - 1900) / 10;
+    decadas[casa] += 1;
+}
+var maior = 0;
+para d em 0..11 {
+    se decadas[d] > decadas[maior] { maior = d; }
+}
+escreva("decada com mais:", 1900 + maior * 10);
+var espera = 0;
+para k em 1..tamanho(anos) {
+    se anos[k] - anos[k - 1] > espera { espera = anos[k] - anos[k - 1]; }
+}
+escreva("maior espera:", espera);

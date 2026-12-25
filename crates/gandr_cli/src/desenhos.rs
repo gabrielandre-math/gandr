@@ -460,6 +460,9 @@ fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
                 linhas: Vec::new(),
                 rede: None,
                 rotulos: Vec::new(),
+                nomes: Default::default(),
+                barras: None,
+                topo: None,
             };
             dentro.push(Json::Lista(vec![
                 Json::from(*id),
@@ -484,9 +487,22 @@ fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
         Visto::Ref(id) => matches!(r.caixa(*id), Some(Caixa::Tupla(ys)) if ys.iter().all(simples)),
         Visto::Simples { .. } => false,
     };
+    // um contato com o nome e os telefones cabe numa casa
+    let lista_curta = |v: &Visto| match v {
+        Visto::Ref(id) => matches!(r.caixa(*id), Some(Caixa::Vetor(ys)) if ys.iter().all(simples)),
+        Visto::Simples { .. } => true,
+    };
+    let ficha = |v: &Visto| match v {
+        Visto::Ref(id) => {
+            matches!(r.caixa(*id), Some(Caixa::Objeto { campos, .. }) if campos.len() < 5 && campos.iter().all(|(_, x)| lista_curta(x)))
+        }
+        Visto::Simples { .. } => false,
+    };
     let linhas = xs.iter().map(|(_, v)| match v {
         Visto::Ref(id) => match r.caixa(*id) {
-            Some(Caixa::Vetor(ys)) if ys.iter().all(|y| simples(y) || tupla(y)) => Some(*id),
+            Some(Caixa::Vetor(ys)) if ys.iter().all(|y| simples(y) || tupla(y) || ficha(y)) => {
+                Some(*id)
+            }
             _ => None,
         },
         Visto::Simples { .. } => None,
@@ -497,6 +513,9 @@ fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
         linhas: linhas.collect::<Option<_>>()?,
         rede: None,
         rotulos: Vec::new(),
+        nomes: Default::default(),
+        barras: None,
+        topo: None,
     };
     let grade = g.linhas.iter().map(|&l| Json::from(l)).collect();
     Some(
@@ -624,6 +643,9 @@ fn cena_do_painel(d: &Desenho) -> Json {
     if !cena.ordem.is_empty() {
         let ordem = cena.ordem.iter().map(|k| Json::from(k.as_str()));
         j.inserir("ordem", Json::Lista(ordem.collect()));
+    }
+    if matches!(&d.corpo, desenho::Corpo::Arvore(a) if a.irmao.is_some()) {
+        j.inserir("irmaos", true);
     }
     if !d.porque.is_empty() {
         j.inserir("porque", d.porque.as_str());
@@ -916,6 +938,33 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         let rs = g.rotulos.iter().map(|t| Json::from(t.as_str()));
                         j.inserir("rotulos", Json::Lista(rs.collect()));
                     }
+                    if let Some(k) = g.topo {
+                        j.inserir("topo", k);
+                    }
+                    if let Some(a) = &g.barras {
+                        let rs = a.retangulos.iter().map(|x| {
+                            let mut j = Json::objeto()
+                                .com("de", x.de)
+                                .com("ate", x.ate)
+                                .com("altura", x.altura)
+                                .com("entre", x.entre);
+                            if let Some((n, v)) = &x.area {
+                                j.inserir("area", format!("{n} {v}"));
+                            }
+                            j
+                        });
+                        j.inserir("barras", Json::Lista(rs.collect()));
+                        let ps = a.pontas.iter().map(|(n, k)| {
+                            Json::Lista(vec![Json::from(n.as_str()), Json::from(*k)])
+                        });
+                        j.inserir("pontas", Json::Lista(ps.collect()));
+                    }
+                    for (qual, ns) in ["nomesDasLinhas", "nomesDasColunas"].iter().zip(&g.nomes) {
+                        if !ns.is_empty() {
+                            let ns = ns.iter().map(|t| Json::from(t.as_str()));
+                            j.inserir(qual, Json::Lista(ns.collect()));
+                        }
+                    }
                     if let Some(n) = r.usos.cena.da_vez.get(&g.id).filter(|_| cena) {
                         // num vetor as casas já lidas dizem onde o laço está
                         let nome = if matches!(g.forma, "dicionário" | "conjunto") {
@@ -941,6 +990,9 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         linhas: Vec::new(),
                         rede: None,
                         rotulos: Vec::new(),
+                        nomes: Default::default(),
+                        barras: None,
+                        topo: None,
                     };
                     let mut j = Json::objeto()
                         .com("id", t.id)

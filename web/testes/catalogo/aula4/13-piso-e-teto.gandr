@@ -1,0 +1,48 @@
+// horarios (em minutos) dos onibus, em ordem. qual foi o ultimo e qual e o proximo?
+var saidas = [360, 395, 430, 480, 540, 615, 700, 810];
+
+funcao piso(v: inteiro[], x: inteiro): inteiro {
+    var l = 0;
+    var r = tamanho(v) - 1;
+    var resp = -1;
+    enquanto l <= r {
+        var mid = (l + r) / 2;
+        se v[mid] <= x {
+            resp = mid;
+            l = mid + 1;
+        } senao {
+            r = mid - 1;
+        }
+    }
+    retorna resp;
+}
+
+funcao teto(v: inteiro[], x: inteiro): inteiro {
+    var l = 0;
+    var r = tamanho(v) - 1;
+    var resp = tamanho(v);
+    enquanto l <= r {
+        var mid = (l + r) / 2;
+        se v[mid] >= x {
+            resp = mid;
+            r = mid - 1;
+        } senao {
+            l = mid + 1;
+        }
+    }
+    retorna resp;
+}
+
+funcao hora(m: inteiro): texto {
+    var mm = texto(m % 60);
+    se tamanho(mm) == 1 { mm = "0" + mm; }
+    retorna texto(m / 60) + ":" + mm;
+}
+
+para cada agora em [500, 430, 350, 900] {
+    var p = piso(saidas, agora);
+    var t = teto(saidas, agora);
+    var ant = se p == -1 { "nenhum" } senao { hora(saidas[p]) };
+    var prox = se t == tamanho(saidas) { "so amanha" } senao { hora(saidas[t]) };
+    escreva("agora", hora(agora), "| anterior", ant, "| proximo", prox);
+}

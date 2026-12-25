@@ -3,7 +3,7 @@
 // só vê a do programa rodando. Aqui cada chamada ganha o item que a função
 // pronta pegou, o que ela já juntou e o vetor como ele estava antes.
 import { nomeDaChamada } from './nome';
-import { ehRef, type Caixa, type Conta, type Desenho, type Passo, type Valor } from './rastro';
+import { ehRef, recebidas, type Caixa, type Conta, type Desenho, type Passo, type Valor } from './rastro';
 
 /** Uma chamada feita por uma função pronta, no passo em que ela começa e nos seguintes. */
 export interface Pronta {
@@ -24,7 +24,8 @@ export interface Pronta {
 const JUNTA = /^(mapear|transformar|filtrar|filtrarPor|pegarEnquanto)$/;
 const COMPARA = /^(ordenar|ordenado|ordenada)$/;
 const PRONTAS = new Set(['mapear', 'filtrar', 'filtrarPor', 'reduzir', 'ordenar', 'ordenado', 'algum', 'todos', 'ordenarPor', 'ordenadoPor', 'ordenadoPorDecrescente', 'agrupar', 'agruparPor', 'distintosPor', 'pegarEnquanto', 'pularEnquanto', 'maximoPor', 'máximoPor', 'minimoPor', 'mínimoPor', 'contarQuando', 'mapearEAchatar', 'paraDicionario', 'paraDicionário', 'encontrar', 'encontrarIndice', 'encontrarÍndice', 'encontrarUltimo', 'encontrarÚltimo', 'encontrarUltimoIndice', 'encontrarÚltimoÍndice', 'paraCada']);
-export const compara = (nome: string) => COMPARA.test(nome);
+/** Dois itens por vez. Com `chave: (c) => c.preco` ela pega um só, e pede a chave dele. */
+export const compara = (x: Pick<Pronta, 'nome' | 'recebe'>) => COMPARA.test(x.nome) && x.recebe.length > 1;
 /** Um resultado maior que isto não cabe inteiro na cena enquanto enche. */
 const MAIOR = 60;
 /** Uma lista sem nome maior que isto tomaria a cena. */
@@ -171,11 +172,11 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
           todos.push(e);
           daLinha.push(e);
         } else e.vez++;
-        const params = b.quadros[B - 1].variaveis;
-        e.recebe = params.slice(0, compara(e.nome) || e.nome === 'reduzir' ? 2 : 1).map((v) => v.nome);
+        const params = recebidas(b.quadros[B - 1]);
+        e.recebe = params.slice(0, COMPARA.test(e.nome) || e.nome === 'reduzir' ? 2 : 1).map((v) => v.nome);
         const itens = e.fonte === undefined ? undefined : (e.guardados.get(e.fonte)?.caixa ?? b.montao[String(e.fonte)])?.itens;
         e.casas = [];
-        if (itens && compara(e.nome)) {
+        if (itens && compara(e)) {
           const i = itens.findIndex((x) => igual(x, params[0]?.valor));
           const j = itens.findIndex((x, n) => n !== i && igual(x, params[1]?.valor));
           e.casas = [i, j].filter((n) => n >= 0);
@@ -408,5 +409,40 @@ export function semConstrutores(passos: Passo[]) {
     const fora = new Set(p.quadros.slice(n).flatMap((q) => q.variaveis.filter((v) => v.nome === 'isto').map((v) => String(v.valor.ref))));
     const montao = Object.fromEntries([...Object.entries(p.montao).filter(([id]) => !fora.has(id)), ...prontos.filter((x) => !fora.has(x.id)).map((x) => [x.id, p.montao[x.id]?.campos ? p.montao[x.id] : x.caixa])]);
     p.cena = { ...p, quadros: p.quadros.slice(0, n), montao };
+  }
+}
+
+/**
+ * O vetor que uma função parada guarda não some quando quem está rodando não
+ * chega nele por um nome: ela continua dele na próxima vez.
+ */
+export function vetoresDasPausadas(passos: Passo[]) {
+  const vistos = new Map<number, Desenho>();
+  for (const p of passos) {
+    for (const d of p.desenhos) if (d.forma === 'vetor' && d.grade) vistos.set(d.id, d);
+    if (!vistos.size) continue;
+    const daqui = new Set([...p.desenhos.map((d) => d.id), ...p.desenhos.flatMap((d) => d.cobre ?? [])]);
+    const faltam = Object.values(p.montao).flatMap((o) => (o.campos && o.classe?.endsWith('()') ? Object.entries(o.campos).flatMap(([n, v]) => (ehRef(v) && vistos.has(v.ref) && !daqui.has(v.ref) ? [[v.ref, `${n} de ${o.classe}`] as [number, string]] : [])) : []));
+    if (!faltam.length) continue;
+    p.desenhos = [...p.desenhos, ...[...new Map(faltam)].map(([id, rotulo]) => ({ ...vistos.get(id)!, nomes: [], deFora: undefined, rotulo, apontados: [], marcas: { lidas: [], escritas: [], passadas: [], linhas: [] } }))];
+    p.cobertas = [...new Set([...(p.cobertas ?? []), ...faltam.map(([id]) => id)])];
+  }
+}
+
+/**
+ * Uma função que produz aos poucos volta a rodar no começo do laço em que
+ * parou: enquanto ele não pega o próximo valor, as variáveis de dentro dele
+ * ainda são as do cartão que ela tinha enquanto esperava.
+ */
+export function voltamDaPausa(passos: Passo[]) {
+  for (let k = 1; k < passos.length; k++) {
+    const [a, b] = [passos[k - 1], passos[k]];
+    const q = b.quadros[b.quadros.length - 1];
+    if (b.quadros.length !== a.quadros.length + 1 || !q) continue;
+    const parada = Object.values(a.montao).find((o) => o.campos && o.classe?.endsWith('()') && `${q.funcao}()`.endsWith(o.classe) && q.variaveis.every((v) => !o.campos![v.nome] || igual(o.campos![v.nome], v.valor)));
+    const voltam = Object.entries(parada?.campos ?? {}).filter(([n, v]) => !(ehRef(v) && !b.montao[String(v.ref)]) && !q.variaveis.some((x) => x.nome === n)).map(([nome, valor]) => ({ nome, valor }));
+    if (!voltam.length) continue;
+    b.quadros = [...b.quadros.slice(0, -1), { ...q, variaveis: [...q.variaveis, ...voltam] }];
+    b.saindo = [...(b.saindo ?? []), ...voltam.map((v) => v.nome)];
   }
 }

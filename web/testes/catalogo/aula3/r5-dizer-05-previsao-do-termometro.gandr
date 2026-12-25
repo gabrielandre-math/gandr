@@ -1,0 +1,32 @@
+// a menor leitura sobe na arvore, e cada estacao fala a propria unidade
+classe Estacao {
+    nome: texto;
+    leituras: inteiro[];
+    construtor(nome: texto, leituras: inteiro[]) {
+        isto.nome = nome;
+        isto.leituras = leituras;
+    }
+    proxima(): inteiro { retorna isto.leituras.remover(0); }
+    celsius(): inteiro { retorna (isto.proxima() - 32) * 5 / 9; }
+}
+
+funcao resumo(a: inteiro, b: inteiro): inteiro[][] {
+    retorna [
+        [a + b, a - b],
+        [a * 2, b * 2]
+    ];
+}
+
+var norte = novo Estacao("norte", [104, 86]);
+var sul = novo Estacao("sul", [50, 77]);
+const LIVRE = 999;
+var placar = vetor(8, LIVRE);
+placar[4] = norte.celsius();
+placar[5] = sul.celsius();
+placar[6] = norte.celsius();
+placar[7] = sul.celsius();
+para i de 3 ate 1 passo -1 {
+    placar[i] = minimo(placar[2 * i], placar[2 * i + 1]);
+}
+escreva("menor", placar[1]);
+escreva(resumo(placar[2], placar[3]));
