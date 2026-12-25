@@ -9,7 +9,7 @@ import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { varianteSemDados } from '../paineis/valores';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { comoSeDiz, contaDaLinha, contasDe, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, type Feita, type Linha } from './contas';
-import { emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
+import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
 import { compara as comparaDois } from './prontas';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor } from './rastro';
 
@@ -752,12 +752,14 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // o construtor inteiro vira um acontecimento só: o objeto aparece pronto, já ligado aos outros
     const fazendo = dentro?.funcao === 'construtor' ? isto(dentro) : undefined;
     if (fazendo !== undefined) {
-      if (topo?.funcao !== 'construtor' || isto(topo) !== fazendo) {
+      // (o construtor que chama outro ainda não acabou)
+      const segue = b.quadros[A - 1]?.funcao === 'construtor' && isto(b.quadros[A - 1]) === fazendo;
+      if (!segue && (topo?.funcao !== 'construtor' || isto(topo) !== fazendo)) {
         const quem = a.quadros[A - 2];
         // enquanto nenhuma variável o segura, o objeto só reaparece no rastro mais adiante
         const onde = [b, ...ps.slice(k + 2, k + 40), ps[ps.length - 1], a].find((p) => p.montao[String(fazendo)]) ?? a;
         const ligado = filhosDe(onde, fazendo).filter((x) => x !== null).map((x) => literal({ ref: x! }, onde));
-        const simples = Object.entries(onde.montao[String(fazendo)]?.campos || {}).filter(([, v]) => !ehRef(v) && v.tipo !== 'nulo');
+        const simples = Object.entries(onde.montao[String(fazendo)]?.campos || {}).flatMap(([n, v]) => (ehRef(v) ? (ehOpcao(onde, v.ref) ? [[n, { texto: semDono(onde.montao[String(v.ref)].classe) }] as [string, Valor]] : []) : v.tipo === 'nulo' ? [] : [[n, v] as [string, Valor]]));
         const valor = simples.length === 1 ? simples[0][1].texto! : lista(simples.slice(0, 3).map(([n, v]) => `${n} ${cortar(v.texto!, 20)}`));
         const c = classe(onde, fazendo) ?? 'objeto';
         // `retorna novo No(3)`: com o objeto pronto, a função que o criou também acabou
@@ -897,7 +899,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         // `var p = isto.topo`: de onde veio o valor já está escrito na linha
         const mesmoValor = era !== undefined && era === novo;
         const pouco = mesmoValor && velho!.exato !== valor.exato;
-        por(k, 'guarda', agora(), 900, [pouco ? `${nome} muda tão pouco que ainda é ${cortar(novo, 40)}, arredondando.` : mesmoValor ? `${nome} continua ${cortar(novo, 40)}.` : era !== undefined ? `${nome} era ${cortar(era, 40)} e agora é ${cortar(novo, 40)}.` : `${nome} ${velho ? 'agora é' : 'começa em'} ${cortar(novo, 60)}.`, ''], { alvo: { ...alvo, era }, usa, marco: velho ? 'mudança' : null, ...extra });
+        const respondeu = /^leia\b[^()]*\([^()]*\)$/.test(fonte);
+        por(k, 'guarda', agora(), 900, [respondeu ? `${nome} recebe a resposta: ${cortar(novo, 40)}.` : pouco ? `${nome} muda tão pouco que ainda é ${cortar(novo, 40)}, arredondando.` : mesmoValor ? `${nome} continua ${cortar(novo, 40)}.` : era !== undefined ? `${nome} era ${cortar(era, 40)} e agora é ${cortar(novo, 40)}.` : `${nome} ${velho ? 'agora é' : 'começa em'} ${cortar(novo, 60)}.`, ''], { alvo: { ...alvo, era }, usa, marco: velho ? 'mudança' : null, ...extra });
         return;
       }
       const alt = alternativas(conta.valor, [conta.dir.valor, conta.esq.valor, String(Number(conta.valor) + 1)]);
@@ -1186,6 +1189,16 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       return !((velha && mesmo(velha.valor, x.valor)) || /^_+$/.test(x.nome) || x.nome === jaGuardou);
     });
     const eraDe = (nome: string) => va.find((v) => v.nome === nome)?.valor;
+    const escrever = (para: Estado) => {
+      const veio = b.saida.slice(a.saida.length);
+      const t = veio.trim();
+      const pulou = veio.split('\n').length - 1;
+      const c = voltou ? b.contas.find((x) => x.fundo === B && x.passo !== a.passo) : undefined;
+      por(k, 'escreve', para, 1300, [t ? `O programa escreve: ${cortar(t.replace(/\n+/g, ' / '), 90)}` : pulou ? 'O programa pula uma linha.' : `O programa escreve ${veio.length === 1 ? 'um espaço' : `${veio.length} espaços`}.`, ''], { usa, marco: 'escrita', ...(c ? linhaDaConta(c, a) : {}) });
+    };
+    // o `leia` pergunta antes de receber: a variável só muda depois
+    const perguntou = !voltou && !chamou && b.saida.length > a.saida.length && /\bleia\b/.test(trecho);
+    if (perguntou) escrever({ ...estado, saida: b.saida });
     // `a, b = b, a % b`: as contas usam os valores de antes, e as duas mudam juntas
     if (mudaram.length > 1 && !/^(para|var|const)\b/.test(trecho) && /^[^=<>!"(]+,[^=<>!"]+=(?!=)/.test(trecho) && mudaram.every((x) => eraDe(x.nome))) {
       const [x, y] = mudaram;
@@ -1258,13 +1271,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     }
     if (!noFim) porDentro();
 
-    if (b.saida.length > a.saida.length) {
-      const veio = b.saida.slice(a.saida.length);
-      const t = veio.trim();
-      const pulou = veio.split('\n').length - 1;
-      const c = voltou ? b.contas.find((x) => x.fundo === B && x.passo !== a.passo) : undefined;
-      por(k, 'escreve', em(k + 1), 1300, [t ? `O programa escreve: ${cortar(t.replace(/\n+/g, ' / '), 90)}` : pulou ? 'O programa pula uma linha.' : `O programa escreve ${veio.length === 1 ? 'um espaço' : `${veio.length} espaços`}.`, ''], { usa, marco: 'escrita', ...(c ? linhaDaConta(c, a) : {}) });
-    }
+    if (b.saida.length > a.saida.length && !perguntou) escrever(em(k + 1));
     if (B > 1 && andares.length === B && saida.length > antesDaqui && !voltou) {
       const texto = resumoDoQuadro(topo.variaveis);
       if (texto && texto !== andares[B - 1].texto) {
