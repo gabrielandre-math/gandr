@@ -749,7 +749,7 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
   const recursao = arvoreDeChamadas(passos);
   const [mw, mh] = estreita ? [w, 420] : [780, 480];
   const k0 = recursao ? Math.min(1.1, mw / recursao.w, mh / recursao.h) : 0;
-  const vale = k0 >= (estreita ? 0.6 : 0.58) ? recursao : undefined;
+  const vale = recursao?.inteira && k0 >= (estreita ? 0.6 : 0.58) ? recursao : undefined;
   const chamadasDe = (e: Estado) => (vale && (!estreita || e.fim) ? blocoDasChamadas(vale, e) : null);
   const aoLado = vale && !estreita ? vale.w * k0 + 70 : 0;
   // o andar que espera fica baixo: a chamada de um lado, a conta do outro
@@ -1034,7 +1034,9 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     const n = vs[0]?.length ?? 0;
     const numeros = vs.every((v) => v.length === n && v.every((x) => (x.tipo === 'inteiro' || x.tipo === 'real') && Math.abs(Number(x.texto)) < 1e6 && x.texto!.length <= 5));
     const parado = passos.every((p) => p.desenhos.every((d) => !d.espera));
-    if (numeros && parado && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
+    // só lido por uma recursão que se divide, o assunto são as chamadas, e nas barras elas não aparecem
+    const deChamadas = !!arvoreDeChamadas(passos) && passos.every((p) => p.desenhos.every((d) => !d.marcas?.escritas.length));
+    if (numeros && parado && !deChamadas && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
   // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
   const raiz = arvoreSozinha(passos);

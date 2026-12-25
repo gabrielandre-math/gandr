@@ -46,8 +46,8 @@ use gandr_bytecode::{Constante, Op, Proto, ESPALHADA};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
     Alteracao, Apontado, Caixa, Contadores, Controle, DaCena, FuncaoVista, LetrasVistas, Letreiro,
-    ListaDaVolta, Marcas, NativoVisto, Nomeada, Numeracao, Observador, QuadroVisto, Reta, Retrato,
-    TextoVisto, UsosVistos, Visto, Volta,
+    ListaDaVolta, Marcas, NativoVisto, NoAr, Nomeada, Numeracao, Observador, QuadroVisto, Reta,
+    Retrato, TextoVisto, UsosVistos, Visto, Volta,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -3014,6 +3014,9 @@ impl Vm {
                     let fim = self.pop();
                     let inicio = self.pop();
                     let c = self.pop();
+                    if let Some(u) = &self.usos {
+                        u.fatia(&c, fatia::lidas(&c, &inicio, &fim, &passo).into_iter());
+                    }
                     let r = tentar!(fatia::fatiar(&c, &inicio, &fim, &passo));
                     self.pilha.push(r);
                 }

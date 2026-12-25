@@ -2,8 +2,8 @@
 // chamadas mostra só um galho de cada vez. Aqui fica o desenho de todas elas,
 // com a de agora acesa e, do lado de cada uma, o que ela devolveu.
 import type { Acontecimento, Estado } from './acontecimentos';
-import { novo } from './arranjo';
-import { nota } from './medidas';
+import { novo, type Atores } from './arranjo';
+import { larguraDe, nota } from './medidas';
 import { cortar, VAO } from './acontecimentos';
 import type { Bloco } from './planta';
 import { ehRef, recursaoEm, type Montao, type Passo, type Valor } from './rastro';
@@ -21,9 +21,21 @@ interface Chamada {
   nasce: number;
   acaba: number;
   valor?: string;
+  /** As variáveis simples de quem chamou, na hora da chamada. */
+  deQuem: Map<string, string>;
+  /** A variável que guarda o que ela devolve: `var com = melhor(…)`. */
+  guardaEm?: string;
 }
 export interface ArvoreDeChamadas {
   raizes: Chamada[];
+  /** As que entram no desenho. */
+  dela: Set<Chamada>;
+  /** O desenho com todas cabe num quadro. Sem isso, só existe o do caminho aberto. */
+  inteira: boolean;
+  /** Por que nome sai cada galho, quando quem chamou guarda cada resposta numa variável diferente. */
+  galho: (c: Chamada) => string | undefined;
+  /** O desenho só do caminho aberto: de cada andar, as irmãs que já responderam. */
+  caminho: { w: number; h: number; passo: number; lado: number; linhas: number; beira: number };
   titulo: string;
   escrito: (c: Chamada, acabou: boolean) => string;
   /** O que ela devolveu fica escrito nela mesma, e não do lado. */
@@ -34,6 +46,8 @@ export interface ArvoreDeChamadas {
   lugares: Map<Chamada, { x: number; y: number }>;
   w: number;
   h: number;
+  /** As raízes estão todas no mesmo desenho, lado a lado. */
+  juntas: boolean;
 }
 
 /** O que um estado mostra da árvore: em que momento ele está e qual chamada está rodando. */
@@ -45,6 +59,8 @@ const ALTO = 50;
 const DESCE = 88;
 /** Mais chamadas do que isso não se leem num desenho pequeno. */
 const MUITAS = { total: 34, folhas: 12, andares: 7 };
+/** No desenho do caminho aberto: as irmãs lado a lado e os andares, os últimos quando há mais. */
+const NO_CAMINHO = { irmas: 5, linhas: 6, desce: 80 };
 
 /** `8 3 5`: o que há num vetor pequeno, sem os colchetes. */
 function emCasas(v: Valor, montao: Montao): string | null {
@@ -109,10 +125,11 @@ export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
 }
 
 /** Acha as chamadas nos acontecimentos do trecho inteiro. */
-export function anotarRecursao(passos: Passo[], evs: Acontecimento[]) {
+export function anotarRecursao(passos: Passo[], evs: Acontecimento[], linhaDo: (p: Passo) => string) {
   const todas: Chamada[] = [];
   const pilha: Chamada[] = [];
   let agora = 0;
+  const doLaco = new Set(passos.flatMap((p) => /^\s*para\s+(?:cada\s+)?([\p{L}_][\p{L}\d_]*)\s+(?:em|de)\b/u.exec(linhaDo(p))?.[1] ?? []));
   const estados = new Map<Estado, { agora: number; aberta: Chamada[] }>();
   for (const ev of evs) {
     if (!estados.has(ev.de)) estados.set(ev.de, { agora, aberta: pilha.slice() });
@@ -130,6 +147,8 @@ export function anotarRecursao(passos: Passo[], evs: Acontecimento[]) {
           const texto = emCasas(v.valor, montao);
           return texto === null ? [] : [[v.nome, { ref: v.valor.ref!, texto }]];
         })),
+        deQuem: new Map([...(ev.para.passo.quadros[n - 1]?.variaveis ?? []), ...(n === 1 ? ev.para.passo.globais : [])].filter((v) => !ehRef(v.valor) && v.valor.tipo !== 'nulo').map((v) => [v.nome, v.valor.texto ?? ''])),
+        guardaEm: quemGuarda(linhaDo(ev.de.passo), ev.para.andares[n]?.funcao ?? ''),
         comObjeto: (q?.variaveis ?? []).some((v) => ehRef(v.valor) && !!montao[String(v.valor.ref)]?.classe),
       };
       c.pai?.filhas.push(c);
@@ -146,14 +165,38 @@ export function anotarRecursao(passos: Passo[], evs: Acontecimento[]) {
     estados.set(ev.para, { agora, aberta: pilha.slice() });
   }
   medirPilha(passos, evs);
-  const a = montar(todas);
+  const a = montar(todas, doLaco);
   if (!a) return;
   doTrecho.set(passos[0], a);
-  for (const [e, { agora, aberta }] of estados) quando.set(e, { agora, aberta: aberta.findLast((c) => a.lugares.has(c)) ?? null });
+  for (const [e, { agora, aberta }] of estados) quando.set(e, { agora, aberta: aberta.findLast((c) => a.dela.has(c)) ?? null });
+}
+/** O nome que recebe a resposta, quando a linha faz uma chamada só: `var com = melhor(…)`. */
+function quemGuarda(linha: string, funcao: string): string | undefined {
+  const nome = funcao.split('.').pop()!;
+  const antes = /^\s*(?:var|const)?\s*([\p{L}_][\p{L}\d_]*)\s*(?::[^=]+)?=(?!=)(.*)$/u.exec(linha);
+  return antes && antes[2].split(`${nome}(`).length === 2 ? antes[1] : undefined;
+}
+
+/**
+ * Irmãs que receberam a mesma coisa não se distinguem. Se uma variável de quem
+ * chamou tem um valor diferente em cada uma, e só cresce, é ela que diz qual é
+ * qual: a casa que o laço está experimentando.
+ */
+function deQualVolta(dela: Chamada[], irmas: Chamada[][], mostra: string[], doLaco: Set<string>): string | undefined {
+  const igual = (c: Chamada) => mostra.map((n) => c.recebeu.get(n)).join();
+  const grupos = irmas.filter((xs) => xs.length > 1);
+  if (!grupos.some((xs) => new Set(xs.map(igual)).size < xs.length)) return undefined;
+  const cresce = (n: string) => grupos.every((xs) => xs.every((c, i) => /^-?\d+$/.test(c.deQuem.get(n) ?? '') && (!i || Number(c.deQuem.get(n)) > Number(xs[i - 1].deQuem.get(n)))));
+  // a primeira de todas pode ter saído de fora do laço
+  const filhas = dela.filter((c) => c.pai?.funcao === c.funcao);
+  const nomes = [...(filhas[0]?.deQuem.keys() ?? [])].filter((n) => !mostra.includes(n) && filhas.every((c) => (c.deQuem.get(n)?.length ?? 9) < 5) && cresce(n));
+  // um contador também só cresce: na dúvida, vale a variável do laço
+  const certos = nomes.length > 1 ? nomes.filter((n) => doLaco.has(n)) : nomes;
+  return certos.length === 1 ? certos[0] : undefined;
 }
 
 /** A função que mais se divide, quando as chamadas dela cabem num desenho. */
-function montar(todas: Chamada[]): ArvoreDeChamadas | null {
+function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null {
   const divide = new Map<string, number>();
   for (const c of todas) if (c.filhas.filter((f) => f.funcao === c.funcao).length > 1) divide.set(c.funcao, (divide.get(c.funcao) ?? 0) + 1);
   const funcao = [...divide].sort((x, y) => y[1] - x[1])[0]?.[0];
@@ -171,50 +214,94 @@ function montar(todas: Chamada[]): ArvoreDeChamadas | null {
   const mostra = pedaco ? [pedaco] : [variam, variam.slice(0, 2), variam.slice(0, 1)].find(cabe);
   if (!mostra || (!pedaco && new Set(dela.map((c) => mostra.map((n) => c.recebeu.get(n)).join())).size < 2)) return null;
   const devolveu = (c: Chamada) => (pedaco && /^\[/.test(c.valor ?? '') ? semColchetes(c.valor!) : undefined);
-  const escrito = (c: Chamada, acabou: boolean) => (pedaco ? (acabou ? devolveu(c) : undefined) ?? c.vetores.get(pedaco)!.texto : mostra.map((n) => c.recebeu.get(n) ?? '').join(', '));
   const raizes = dela.filter((c) => c.pai?.funcao !== funcao);
+  // `[5, 10]` do lado de uma chamada é `5 10`: o vazio continua com os colchetes
+  if (!pedaco) for (const c of dela) if (/^\[/.test(c.valor ?? '')) c.valor = semColchetes(c.valor!) || '[]';
+  const filhasDe = (c: Chamada) => c.filhas.filter((f) => f.funcao === funcao);
+  const irmas = [raizes.every((r) => !r.pai) ? raizes : [], ...dela.map(filhasDe)];
+  const volta = pedaco ? undefined : deQualVolta(dela, irmas, mostra, doLaco);
+  const escreve = volta ? [volta, ...mostra] : mostra;
+  const grupos = irmas.slice(1).filter((xs) => xs.length > 1);
+  const comNome = grupos.every((xs) => new Set(xs.map((c) => c.guardaEm)).size === xs.length && xs.every((c) => c.guardaEm && c.guardaEm.length > 1));
+  const escrito = (c: Chamada, acabou: boolean) => (pedaco ? (acabou ? devolveu(c) : undefined) ?? c.vetores.get(pedaco)!.texto : escreve.flatMap((n) => (n === volta ? (c.deQuem.get(n) ?? []) : [c.recebeu.get(n) ?? ''])).join(', '));
   const letrasDe = (c: Chamada) => Math.max(escrito(c, false).length, escrito(c, true).length);
   const letras = Math.max(...dela.map(letrasDe));
   const largura = (c: Chamada) => Math.max(50, (pedaco ? letrasDe(c) : letras) * 24 * 0.6 + 24);
   const valor = Math.max(0, ...dela.map((c) => (devolveu(c) === undefined ? (c.valor ?? '').length : 0)));
-  if (valor > 8 || letras > 31) return null;
+  if (valor > 11 || letras > 31) return null;
   const aoLado = (valor ? valor * 22 * 0.6 + 14 : 0) + 20;
   const lugares: ArvoreDeChamadas['lugares'] = new Map();
-  let [w, h] = [0, 0];
-  for (const r of raizes) {
-    let [folhas, total, andares] = [0, 0, 0];
-    const mede = (c: Chamada, d: number): number => {
-      total++;
-      andares = Math.max(andares, d + 1);
-      const fs = c.filhas.filter((f) => f.funcao === funcao);
-      if (!fs.length) folhas++;
-      const toda = Math.max(largura(c) + aoLado, fs.reduce((t, f) => t + mede(f, d + 1), 0));
-      vaos.set(c, toda);
-      return toda;
-    };
-    const vaos = new Map<Chamada, number>();
-    const larga = mede(r, 0);
-    if (total > MUITAS.total || folhas > MUITAS.folhas || andares > MUITAS.andares) return null;
-    const por = (c: Chamada, d: number, x0: number): number => {
-      const fs = c.filhas.filter((f) => f.funcao === funcao);
-      let x = x0 + (vaos.get(c)! - fs.reduce((t, f) => t + vaos.get(f)!, 0)) / 2;
-      const xs = fs.map((f) => {
-        const meio = por(f, d + 1, x);
-        x += vaos.get(f)!;
-        return meio;
-      });
-      const [de, ate] = [x0 + largura(c) / 2, x0 + vaos.get(c)! - aoLado - largura(c) / 2];
-      const meio = xs.length ? Math.max(de, Math.min(ate, (xs[0] + xs[xs.length - 1]) / 2)) : de;
-      lugares.set(c, { x: meio, y: d * DESCE });
+  let [w, h, folhas, total, andares, inteira] = [0, 0, 0, 0, 0, valor <= 8];
+  const vaos = new Map<Chamada, number>();
+  const mede = (c: Chamada, d: number): number => {
+    total++;
+    andares = Math.max(andares, d + 1);
+    const fs = filhasDe(c);
+    if (!fs.length) folhas++;
+    const toda = Math.max(largura(c) + aoLado, fs.reduce((t, f) => t + mede(f, d + 1), 0));
+    vaos.set(c, toda);
+    return toda;
+  };
+  const por = (c: Chamada, d: number, x0: number): number => {
+    const fs = filhasDe(c);
+    let x = x0 + (vaos.get(c)! - fs.reduce((t, f) => t + vaos.get(f)!, 0)) / 2;
+    const xs = fs.map((f) => {
+      const meio = por(f, d + 1, x);
+      x += vaos.get(f)!;
       return meio;
-    };
-    por(r, 0, 0);
-    [w, h] = [Math.max(w, larga - 20), Math.max(h, (andares - 1) * DESCE + ALTO)];
+    });
+    const [de, ate] = [x0 + largura(c) / 2, x0 + vaos.get(c)! - aoLado - largura(c) / 2];
+    const meio = xs.length ? Math.max(de, Math.min(ate, (xs[0] + xs[xs.length - 1]) / 2)) : de;
+    lugares.set(c, { x: meio, y: d * DESCE });
+    return meio;
+  };
+  const cabeInteira = () => total <= MUITAS.total && folhas <= MUITAS.folhas && andares <= MUITAS.andares;
+  // as que o programa principal fez ficam lado a lado, quando todas cabem juntas
+  for (const r of raizes) mede(r, 0);
+  const juntas = raizes.length > 1 && raizes.length < 5 && cabeInteira();
+  for (const r of raizes) {
+    [folhas, total] = [0, 0];
+    const larga = mede(r, 0);
+    inteira &&= cabeInteira();
+    por(r, 0, juntas ? w : 0);
+    w = juntas ? w + larga + 26 : Math.max(w, larga - 20);
   }
+  if (juntas) w -= 46;
+  h = (andares - 1) * DESCE + ALTO;
+  const lado = Math.min(NO_CAMINHO.irmas, Math.max(...irmas.map((xs) => xs.length)));
+  // o nome do galho cabe do lado de fora da linha dele, dos dois lados
+  const nomeDoGalho = comNome && grupos.length ? Math.max(...grupos.flat().map((c) => c.guardaEm!.length)) * 19 * 0.6 + 14 : 0;
+  const larga = Math.max(...dela.map(largura));
+  const passo = Math.max(larga + aoLado, larga / 2 + nomeDoGalho) + 8;
+  const beira = Math.max(0, nomeDoGalho - Math.min(...dela.map(largura)) / 2);
+  const linhas = Math.min(NO_CAMINHO.linhas, andares);
   const simples = funcao.split('.').pop()!;
-  return { raizes, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44, titulo: mostra.length === (pedaco ? dela[0].vetores.size + nomes.length : nomes.length) ? `chamadas de ${simples}(${mostra.join(', ')})` : `chamadas de ${simples}: ${mostra.join(', ')}` };
+  const titulo = !volta && mostra.length === (pedaco ? dela[0].vetores.size + nomes.length : nomes.length) ? `chamadas de ${simples}(${mostra.join(', ')})` : `chamadas de ${simples}: ${escreve.join(', ')}`;
+  return {
+    raizes, dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
+    galho: (c) => (comNome && grupos.length && (c.pai?.funcao === funcao) ? c.guardaEm : undefined),
+    caminho: { passo, lado, linhas, beira, w: Math.max(beira + lado * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : 0), 20)), h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
+    titulo,
+  };
 }
 const todasAcima = (c: Chamada): Chamada[] => (c.pai ? [c.pai, ...todasAcima(c.pai)] : []);
+
+/** O cartão de uma chamada, o que ela devolveu e a linha até quem a chamou. */
+function porChamada(m: Atores, a: ArvoreDeChamadas, c: Chamada, q: { agora: number; aberta: Chamada | null }, [x, y]: [number, number], pai?: [number, number], pertoDela = false) {
+  const k = c.nasce;
+  const acesa = c === q.aberta;
+  const acabou = c.acaba > 0 && c.acaba <= q.agora;
+  m.set(`chamada:${k}`, novo({ x, y, w: a.largura(c), h: ALTO, esp: 18, r: 6, texto: a.escrito(c, acabou), tam: 24, uso: acesa ? 0.85 : 0, usado: acabou && !acesa ? 1 : 0, apagado: 0 }));
+  if (acabou && c.valor !== undefined && !a.dentro(c)) m.set(`devolveu:${k}`, novo({ forma: 'texto', x: x + a.largura(c) / 2 + 8, y, anc: 'e', texto: c.valor, tam: 22, peso: 650, verde: 1, camada: 2 }));
+  if (!pai) return;
+  const [de, ate]: [number, number][] = [[pai[0], pai[1] + ALTO / 2], [x, y - ALTO / 2]];
+  const meio: [number, number] = [(de[0] + ate[0]) / 2, (de[1] + ate[1]) / 2];
+  m.set(`liga:chamada:${k}`, novo({ forma: 'aresta', pontos: [de, meio, ate], x: de[0], y: de[1], w: 2.4, apagado: acesa ? 0.1 : 0.5, camada: -1 }));
+  const nome = a.galho(c);
+  // no desenho do caminho as linhas se inclinam muito: o nome fica junto da chamada, do lado de fora da linha
+  if (nome && pertoDela) m.set(`galho:chamada:${k}`, novo({ forma: 'texto', x: x + (ate[0] < de[0] - 8 ? -10 : 10), y: ate[1] - 13, anc: ate[0] < de[0] - 8 ? 'd' : 'e', texto: nome, tam: 19, apagado: 0.35, camada: 2 }));
+  else if (nome) m.set(`galho:chamada:${k}`, novo({ forma: 'texto', x: meio[0] + (ate[0] < de[0] ? -10 : 10), y: meio[1], anc: ate[0] < de[0] ? 'd' : 'e', texto: nome, tam: 19, apagado: 0.35, camada: 2 }));
+}
 
 /** O desenho das chamadas já feitas num estado. Nada antes da primeira. */
 export function blocoDasChamadas(a: ArvoreDeChamadas, e: Estado): Bloco | null {
@@ -227,23 +314,44 @@ export function blocoDasChamadas(a: ArvoreDeChamadas, e: Estado): Bloco | null {
     letra: 0.8,
     por(m, x, y) {
       // cada árvore no meio do lugar da maior
-      const dentro = [...a.lugares].filter(([c]) => c === raiz || todasAcima(c).includes(raiz));
+      const dentro = [...a.lugares].filter(([c]) => a.juntas || c === raiz || todasAcima(c).includes(raiz));
       const larga = Math.max(...dentro.map(([c, l]) => l.x + a.largura(c) / 2));
       const [x0, y0] = [x - larga / 2, y - a.h / 2 + 44 + ALTO / 2];
       nota(m, 'chamadas', a.titulo, x, y - a.h / 2 + 10);
       dentro.forEach(([c, l]) => {
         if (c.nasce > q.agora) return;
-        const k = c.nasce;
-        const acesa = c === q.aberta;
-        const acabou = c.acaba > 0 && c.acaba <= q.agora;
-        m.set(`chamada:${k}`, novo({ x: x0 + l.x, y: y0 + l.y, w: a.largura(c), h: ALTO, esp: 18, r: 6, texto: a.escrito(c, acabou), tam: 24, uso: acesa ? 0.85 : 0, usado: acabou && !acesa ? 1 : 0, apagado: 0 }));
-        if (acabou && c.valor !== undefined && !a.dentro(c)) m.set(`devolveu:${k}`, novo({ forma: 'texto', x: x0 + l.x + a.largura(c) / 2 + 8, y: y0 + l.y, anc: 'e', texto: c.valor, tam: 22, peso: 650, verde: 1, camada: 2 }));
-        const pai = c !== raiz && c.pai && a.lugares.get(c.pai);
-        if (pai) {
-          const [de, ate]: [number, number][] = [[x0 + pai.x, y0 + pai.y + ALTO / 2], [x0 + l.x, y0 + l.y - ALTO / 2]];
-          m.set(`liga:chamada:${k}`, novo({ forma: 'aresta', pontos: [de, [(de[0] + ate[0]) / 2, (de[1] + ate[1]) / 2], ate], x: de[0], y: de[1], w: 2.4, apagado: acesa ? 0.1 : 0.5, camada: -1 }));
-        }
+        const pai = a.raizes.includes(c) ? undefined : c.pai && a.lugares.get(c.pai);
+        porChamada(m, a, c, q, [x0 + l.x, y0 + l.y], pai ? [x0 + pai.x, y0 + pai.y] : undefined);
       });
+    },
+  };
+}
+
+/** Só o caminho aberto: de cada andar, a chamada que espera e as irmãs que já responderam, cada uma com o que devolveu. */
+export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado): Bloco | null {
+  const q = quando.get(e);
+  const raiz = q && a.raizes.findLast((r) => r.nasce <= q.agora);
+  if (!raiz) return null;
+  const { w, h, passo, lado, linhas, beira } = a.caminho;
+  return {
+    w,
+    h,
+    letra: 0.8,
+    por(m, x, y) {
+      const fim = q.aberta ?? raiz;
+      const caminho = [...todasAcima(fim).filter((c) => a.dela.has(c)).reverse(), fim];
+      const feitas = (xs: Chamada[]) => xs.filter((c) => a.dela.has(c) && c.nasce <= q.agora);
+      const andares = [feitas(a.raizes), ...caminho.map((c) => feitas(c.filhas))].filter((xs) => xs.length);
+      const pula = Math.max(0, andares.length - linhas);
+      const y0 = y - h / 2 + 44 + ALTO / 2;
+      nota(m, 'chamadas', pula ? `${a.titulo}, com mais ${pula} em cima` : a.titulo, x - w / 2 + beira, y - h / 2 + 10, 'e');
+      const onde = new Map<Chamada, [number, number]>();
+      andares.slice(pula).forEach((xs, i) => {
+        // a que está no caminho não sai do quadro quando há mais irmãs do que lugares
+        const ultimas = xs.slice(-lado);
+        ultimas.forEach((c, j) => onde.set(c, [x - w / 2 + beira + a.largura(c) / 2 + j * passo, y0 + i * NO_CAMINHO.desce]));
+      });
+      for (const [c, em] of onde) porChamada(m, a, c, q, em, a.raizes.includes(c) ? undefined : onde.get(c.pai!), true);
     },
   };
 }
