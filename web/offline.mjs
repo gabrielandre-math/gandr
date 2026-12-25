@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const aqui = dirname(fileURLToPath(import.meta.url));
 const dist = process.argv[2] || join(aqui, 'dist');
 // a plataforma de turmas só funciona com o servidor dela, a vitrine das peças é de quem mexe na interface, e estes dois são da própria troca de versão
-const DE_FORA = /^(imersivo\.|painel\.|turmas\.|pecas\.|assets\/painel-|offline\.js$|versao\.json$)/;
+const DE_FORA = /^(imersivo\.|mascotes\.js$|painel\.|turmas\.|pecas\.|assets\/painel-|offline\.js$|versao\.json$)/;
 // letras de outros alfabetos e o formato antigo das fontes: quem precisar baixa na hora, com internet
 const SO_COM_REDE = /-(cyrillic|greek|vietnamese)(-ext)?-[^/]*\.woff2$|\.woff$/;
 

@@ -262,12 +262,12 @@ export class Mascote {
     const fl = o.k * z * (pequeno ? 1.2 : 1), ab = Math.abs(fl), R = ab > 0.004 && c > 0.01 ? (c * c + ab * ab) / (2 * ab) : 0, meia = R ? 2 * Math.atan2(ab, c) : 0, sg = Math.sign(fl) || 1;
     // o meio do traço e a direção dele, de -1 a 1
     const espinha = (s: number) => (R ? [Math.sin(s * meia) * R, sg * (Math.cos(s * meia) * R - R + ab * 0.5), -sg * Math.sin(s * meia), Math.cos(s * meia)] : [s * c, 0, 0, 1]);
-    const altura = v.fecha * v.abre;
+    const altura = v.fecha * v.abre, redondo = entre(Math.round((g * escala) / 4), 12, 64); // olho grande na tela pede mais pontos na ponta
     const por = (x: number, y: number) => pts.push([ca * x - sa * y + o.x * afasta, (sa * x + ca * y) * altura + o.y]);
     for (const lado of [1, -1]) {
       for (let i = 0; i <= n; i++) { const [x, y, dy, dx] = espinha(lado * mix(-1, 1, i / n)); por(x - dy * g * lado, y + dx * g * lado); }
       const [x, y, dy, dx] = espinha(lado), a0 = Math.atan2(dy, dx) + (lado * Math.PI) / 2;
-      for (let i = 1; i < 12; i++) { const a = a0 - (i / 12) * Math.PI; por(x + Math.cos(a) * g, y + Math.sin(a) * g); }
+      for (let i = 1; i < redondo; i++) { const a = a0 - (i / redondo) * Math.PI; por(x + Math.cos(a) * g, y + Math.sin(a) * g); }
     }
     let frente = false;
     ctx.beginPath();
