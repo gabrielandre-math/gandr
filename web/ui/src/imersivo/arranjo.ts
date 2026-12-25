@@ -931,7 +931,8 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
   // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
   const raiz = arvoreSozinha(passos);
   if (raiz !== null) return arranjoDaArvore(estreita, passos, raiz);
-  if (!estruturas.size && !objetos && recursao) return arranjoDosAndares(estreita, passos);
+  // um texto que as chamadas leem com um índice fica à vista, com ele embaixo; a pilha vai do lado
+  if (!estruturas.size && !objetos && recursao && !passos.some((p) => p.quadros.length > 1 && p.letras?.some((x) => x.apontados.length))) return arranjoDosAndares(estreita, passos);
   return arranjoGeral(vista, passos);
 }
 

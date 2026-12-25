@@ -564,7 +564,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const lugar = formasDasChamadas(chamadas);
       if (recursao || plantaDe([...ms, lugar], ordemDaCena, true).menor >= 0.36) ms.push(lugar);
     }
-    if (pilha) ms.push(formasDasChamadas(blocoDaPilha(pilha, e)));
+    if (pilha && !e.fim) ms.push(formasDasChamadas(blocoDaPilha(pilha, e)));
     const planta = plantaDe(ms, ordemDaCena, true);
     const melhor = { W: planta.w, H: planta.h };
     const m: Atores = new Map();
