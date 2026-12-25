@@ -13,7 +13,8 @@ import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emB
 import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
 import { comNomesDeQuemVoltou } from './nomes';
-import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
+import { comOsNomesDe } from './quemAponta';
+import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
 
@@ -462,6 +463,8 @@ function contaDe(c: Conta, p: Passo, pecas: Record<string, number[]>) {
 /** Os valores de um vetor do montão. */
 const itens = (p: Passo, id: number) => p.montao[String(id)]?.itens;
 
+const variavelViva = (p: Passo, nome: string) => variaveisVivas(p).find((x) => x.nome === nome)?.valor;
+
 /**
  * Três passos seguidos que formam uma troca: `x = v[p]`, `v[p] = v[q]`,
  * `v[q] = x`. Quem diz são as leituras e escritas gravadas e os valores.
@@ -479,7 +482,7 @@ function trocaEm(ps: Passo[], k: number): Troca | null {
     if (p === null || q === null || p === q || uma(m2?.escritas) !== p || uma(m3?.escritas) !== q) continue;
     const [v0, v3] = [itens(a, g.id), itens(d, g.id)];
     if (!v0 || !v3 || !mesmo(v0[p], v3[q]) || !mesmo(v0[q], v3[p])) continue;
-    const novo = variaveisDe(b).find((x) => mesmo(x.valor, v0[p]) && !mesmo(variavel(a, x.nome), x.valor));
+    const novo = variaveisDe(b).find((x) => mesmo(x.valor, v0[p]) && !mesmo(variavelViva(a, x.nome), x.valor));
     if (novo) return { id: g.id, p, q, nome: novo.nome, fase: 1 };
   }
   return null;
@@ -510,7 +513,7 @@ function trocaParada(ps: Passo[], k: number): { id: number; p: number } | null {
     if (g.forma !== 'vetor' || g.marcas?.escritas.length) continue;
     const p = umaCasa(g.marcas?.lidas);
     const [m2, m3] = [c, d].map((x) => x.desenhos.find((y) => y.id === g.id)?.marcas);
-    if (p !== null && umaCasa(m2?.lidas) === p && umaCasa(m2?.escritas) === p && umaCasa(m3?.escritas) === p && variaveisDe(b).some((x) => mesmo(x.valor, itens(a, g.id)?.[p]) && !mesmo(variavel(a, x.nome), x.valor))) return { id: g.id, p };
+    if (p !== null && umaCasa(m2?.lidas) === p && umaCasa(m2?.escritas) === p && umaCasa(m3?.escritas) === p && variaveisDe(b).some((x) => mesmo(x.valor, itens(a, g.id)?.[p]) && !mesmo(variavelViva(a, x.nome), x.valor))) return { id: g.id, p };
   }
   return null;
 }
@@ -1068,7 +1071,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           feitas.add(daLinha);
         }
         prontos.add(fazendo);
-        por(k, 'nasce', em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
+        por(k, 'nasce', quem && B < A - 1 ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b, fazendo) : b, a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
           alvo: { objeto: fazendo, pecas: [`no:${fazendo}`] },
           marco: 'criação',
           ...(quem ? { linha: quem.linha, trecho: [0, 999] as [number, number] } : {}),
@@ -1158,7 +1161,15 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // a linha que saiu inteira da tabela (`para cada [a, b] em pares`) acende inteira
     const inteiras = (d: Desenho) => (d.forma === 'matriz' && !d.letreiro && d.marcas?.linhas.length === 1 && !d.marcas.lidas.length ? d.marcas.linhas : []).map((l) => [l, 0, (b.montao[String(d.grade![l])]?.itens?.length ?? 0) - 1]);
     const lidas = (espera: boolean) => b.desenhos.filter((d) => (espera || !d.espera) && d.grade).flatMap((d) => pecasDos(d, b, pecas, [...(d.marcas?.lidas ?? []), ...inteiras(d)]));
-    const usa = [...lidas(false), ...(b.letras ?? []).flatMap((x) => x.marcas.lidas.flatMap(([de, ate]) => Array.from({ length: Math.min(20, ate - de + 1) }, (_, i) => `letra:${x.nome}:${de + i}`)))];
+    // a chave que a linha usou e a que ela achou com `s em placar`
+    const chavesDitas = a.desenhos.flatMap((d) => {
+      if (d.espera || !a.montao[String(d.id)]?.entradas) return [];
+      const m = b.desenhos.find((x) => x.id === d.id)?.marcas;
+      const usou = (k: number) => [...(m?.lidas ?? []), ...(m?.escritas ?? [])].some(([de, ate]) => k >= de && k <= ate);
+      const procurou = (nome: string) => d.nomes.some((n) => trecho.includes(`${nome} em ${n}`) || trecho.includes(`${n}.contem(${nome})`));
+      return (d.apontados ?? []).filter((x) => x.valor >= 0 && a.daLinha?.includes(x.nome) && (usou(x.valor) || procurou(x.nome))).map((x) => `chave:${chaveDaCasa(d, a, pecas, 0, x.valor)}`);
+    });
+    const usa = [...lidas(false), ...new Set(chavesDitas), ...(b.letras ?? []).flatMap((x) => x.marcas.lidas.flatMap(([de, ate]) => Array.from({ length: Math.min(20, ate - de + 1) }, (_, i) => `letra:${x.nome}:${de + i}`)))];
     const feitos = new Set<number>();
     // o que mapear e filtrar juntaram já encheu item por item
     const juntou = ps[k].pronta?.resultado?.id;
@@ -1379,7 +1390,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${encurtar(v, 22)}`];
         const aberto = deCima.inteiro ?? deCima.texto;
         const cheio = aberto.includes(VAO) ? aberto.replace(VAO, encurtar((v ?? '').replace(/^(?:a|uma) função\b.*$/, 'função'), 22)) : aberto;
-        const antigo = deVoltaA(a, d, porAltura[d]);
+        const antigo = deVoltaA(devolve || falhou !== null ? a : jaMudou(a, b), d, porAltura[d]);
         const daVolta = c && contaDe(c, antigo, pecas);
         const conta = daVolta && !daVolta.compara && !/ operador |^operador /.test(` ${saiu.funcao}`) ? daVolta.conta : undefined;
         const ultima = d === ate && !emenda;
@@ -1551,7 +1562,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // `var p` dentro de uma função é outra variável, mesmo quando fora dela existe uma com esse nome
     const minhas = (p: Passo) => new Set(B > 1 ? p.quadros[B - 1]?.variaveis.map((v) => v.nome) : []);
     const [antesDela, depoisDela] = [minhas(a), minhas(b)];
-    const va = variaveisDe(B < A ? { ...a, quadros: a.quadros.slice(0, B) } : a).filter((v) => antesDela.has(v.nome) || !depoisDela.has(v.nome));
+    const va = variaveisDe(B < A ? { ...a, quadros: a.quadros.slice(0, B) } : a).filter((v) => B < A || !a.saindo?.includes(v.nome)).filter((v) => antesDela.has(v.nome) || !depoisDela.has(v.nome));
     // num `escolha`, a máquina guarda lugar para os nomes de todos os casos: `cena` traz só os do caso que entrou
     let mudaram = variaveisDe(b).filter((x) => {
       const velha = va.find((v) => v.nome === x.nome);
@@ -1760,9 +1771,36 @@ function semOsNomes(p: Passo, nomes: Set<string>, antes: { nome: string; valor: 
 function aindaDentro(a: Passo, b: Passo): Passo {
   const desenhos = b.desenhos.map((d) => {
     const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return antes ? { ...d, nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
+    return antes ? { ...comOsNomesDe(d, antes), nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
   return { ...b, quadros: a.quadros, desenhos, letras: a.letras, reta: a.reta, molde: a };
+}
+
+/** A função que criou o objeto também acabou na mesma linha: as variáveis dela, que a linha usou, ainda estão à vista. */
+function comQuemCriou(b: Passo, a: Passo, fundo: number, quem: Passo | undefined): Passo {
+  if (!quem || fundo < 2) return b;
+  const desenhos = b.desenhos.map((d) => {
+    const antes = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
+    return antes ? comOsNomesDe(d, antes) : d;
+  });
+  return { ...b, quadros: a.quadros.slice(0, fundo), desenhos, molde: b };
+}
+
+/** `versoes.adicionar(poe(...))`: enquanto a função só criou o objeto, o vetor de quem chamou ainda não o tem. */
+function semQuemRecebe(a: Passo, b: Passo, novo: number): Passo {
+  const cedo = Object.keys(b.montao).filter((id) => b.montao[id].itens?.some((v) => ehRef(v) && v.ref === novo) && a.montao[id]?.itens);
+  if (!cedo.length) return b;
+  const desenhos = b.desenhos.map((d) => (cedo.includes(String(d.id)) && a.desenhos.find((x) => x.id === d.id && x.forma === d.forma)) || d);
+  return { ...b, montao: { ...b.montao, ...Object.fromEntries(cedo.map((id) => [id, a.montao[id]])) }, desenhos };
+}
+
+/** Uma função que não devolve nada termina com a última linha dela feita: o que essa linha mudou já aparece mudado. */
+function jaMudou(a: Passo, b: Passo): Passo {
+  const desenhos = a.desenhos.map((d) => {
+    const novo = b.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
+    return novo ? { ...comOsNomesDe(novo, d), nomes: d.nomes, espera: d.espera, apontados: d.apontados, trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
+  });
+  return { ...a, montao: { ...a.montao, ...b.montao }, globais: b.globais, desenhos };
 }
 
 /** Uma chamada acabou e quem esperava recebe o valor: a memória é a de agora, e os índices e o trecho são os de quem voltou a rodar. */

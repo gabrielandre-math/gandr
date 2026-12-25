@@ -223,9 +223,20 @@ pub struct Retrato {
     pub classes: Rc<crate::desenho::reconhecer::Classes>,
     /// Os campos que são da classe, e não de cada objeto (idem).
     pub estaticos: Estaticos,
+    /// As variáveis do bloco que a linha de antes fechou (idem).
+    pub saindo: Saindo,
     /// Em que ordem os objetos de classe foram criados, por identificador: o
     /// identificador só diz a ordem em que cada um foi visto.
     pub idades: Vec<(u64, u64)>,
+}
+
+/// As variáveis que deixaram de existir com a última linha do bloco delas, com
+/// o valor que tinham, e as caixas do montão a que só elas levam.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Saindo {
+    pub variaveis: Vec<(Txt, Visto)>,
+    pub montao: Vec<(u64, Rc<Caixa>)>,
+    pub funcoes: HashMap<u64, FuncaoVista>,
 }
 
 /// `Conta.abertas`, `Config.unica`: o nome com o da classe, o valor e as
@@ -252,6 +263,23 @@ impl Retrato {
             self.montao.extend(e.montao);
             self.montao.sort_by_key(|(id, _)| *id);
         }
+    }
+
+    /// Põe de volta, na função que está rodando, as variáveis que a linha de
+    /// antes ainda via. Devolve os nomes delas.
+    pub fn com_saindo(&mut self) -> Vec<Txt> {
+        let s = std::mem::take(&mut self.saindo);
+        let nomes: Vec<Txt> = s.variaveis.iter().map(|(n, _)| n.clone()).collect();
+        let Some(q) = self.quadros.last_mut().filter(|_| !nomes.is_empty()) else {
+            return Vec::new();
+        };
+        q.variaveis.extend(s.variaveis);
+        self.funcoes.extend(s.funcoes);
+        if !s.montao.is_empty() {
+            self.montao.extend(s.montao);
+            self.montao.sort_by_key(|(id, _)| *id);
+        }
+        nomes
     }
 
     /// A caixa do montão com este número.
@@ -305,6 +333,12 @@ pub struct DaCena {
     pub campos: Vec<(u64, Txt)>,
     /// Os que só guardam uma posição por onde outra variável passou.
     pub guardados: Vec<(u64, Txt)>,
+    /// Os de fora da função que está rodando, que ela não usa.
+    pub longe: Vec<(u64, Txt)>,
+    /// Os campos que agora falam de outro vetor, e não do que o objeto guarda.
+    pub de_outro: Vec<Txt>,
+    /// As casas vazias de cada fila que dá a volta num vetor.
+    pub vagas: HashMap<u64, Vec<usize>>,
     /// Os que não indexam nada: só limitam quem indexa.
     pub fracos: Vec<(u64, Txt)>,
     /// Com que índices o programa lê cada vetor, cada um pelo número dele.
@@ -320,6 +354,8 @@ pub struct DaCena {
     /// As casas que a volta de agora já percorreu (ou que uma recursão que
     /// volta atrás escolheu e ainda não desfez), de cada vetor.
     pub passadas: HashMap<u64, Vec<usize>>,
+    /// O item em que está o `para cada` que percorre cada estrutura.
+    pub da_vez: HashMap<u64, usize>,
     /// O trecho em uso de cada vetor (0) e das colunas de cada matriz (1);
     /// vazio quando o começo passou do fim.
     pub trechos: HashMap<(u64, u8), (i64, i64)>,
@@ -365,6 +401,8 @@ pub struct LetrasVistas {
     pub marcas: Marcas<usize>,
     pub apontados: Vec<(Txt, i64)>,
     pub guardados: Vec<Txt>,
+    /// Os de quem chamou, que lê o mesmo texto.
+    pub longe: Vec<Txt>,
     pub trecho: Option<(i64, i64)>,
 }
 
@@ -664,50 +702,7 @@ impl Vm {
             r.globais.push((nome.clone(), visto));
         }
         if self.vistas {
-            // o que uma função guarda também tem caixa no montão
-            let mut k = 0;
-            let mut vistas = std::collections::HashSet::new();
-            // a que está rodando sem estar guardada em lugar nenhum, `compor(f, g)(10)`,
-            // não tem caixa, mas o que ela lembra continua valendo
-            for q in &self.quadros {
-                if &*q.closure.proto.nome != "anônima" || q.closure.capturas.is_empty() {
-                    continue;
-                }
-                let v = Valor::Funcao(q.closure.clone());
-                let id = numeracao.id(endereco(&q.closure), &v, None);
-                if vistas.insert(id) {
-                    let vista = self.funcao_vista(&q.closure, numeracao, &mut pendentes);
-                    r.funcoes.insert(id, vista);
-                }
-            }
-            while k < pendentes.len() {
-                let (id, v) = pendentes[k].clone();
-                k += 1;
-                // e as que moram numa lista, num dicionário ou num campo
-                let mut guardadas: Vec<Valor> = Vec::new();
-                let mut olhar = |e: &Valor| {
-                    if closure_de(e).is_some() {
-                        guardadas.push(e.clone());
-                    }
-                };
-                match &v {
-                    Valor::Vetor(x) => x.borrow().iter().take(FUNCOES).for_each(&mut olhar),
-                    Valor::Dicionario(x) => {
-                        let d = x.borrow();
-                        d.entradas.iter().take(FUNCOES).for_each(|(_, e)| olhar(e));
-                    }
-                    Valor::Objeto(x) => x.campos.borrow().iter().for_each(&mut olhar),
-                    _ => {}
-                }
-                for e in &guardadas {
-                    self.ver(e, numeracao, &mut pendentes);
-                }
-                let Some(f) = closure_de(&v) else { continue };
-                if vistas.insert(id) {
-                    let vista = self.funcao_vista(&f, numeracao, &mut pendentes);
-                    r.funcoes.insert(id, vista);
-                }
-            }
+            self.funcoes_vistas(&mut pendentes, numeracao, &mut r.funcoes);
         }
         r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
         let objetos = r.montao.iter();
@@ -722,6 +717,113 @@ impl Vm {
             r.estaticos = self.estaticos(&classes, &r.montao, numeracao, &mut r.visualizar);
         }
         r
+    }
+
+    /// O que uma função guarda também tem caixa no montão.
+    fn funcoes_vistas(
+        &self,
+        pendentes: &mut Vec<(u64, Valor)>,
+        numeracao: &mut Numeracao,
+        funcoes: &mut HashMap<u64, FuncaoVista>,
+    ) {
+        let mut k = 0;
+        let mut vistas = std::collections::HashSet::new();
+        // a que está rodando sem estar guardada em lugar nenhum, `compor(f, g)(10)`,
+        // não tem caixa, mas o que ela lembra continua valendo
+        for q in &self.quadros {
+            if &*q.closure.proto.nome != "anônima" || q.closure.capturas.is_empty() {
+                continue;
+            }
+            let v = Valor::Funcao(q.closure.clone());
+            let id = numeracao.id(endereco(&q.closure), &v, None);
+            if vistas.insert(id) {
+                let vista = self.funcao_vista(&q.closure, numeracao, pendentes);
+                funcoes.insert(id, vista);
+            }
+        }
+        while k < pendentes.len() {
+            let (id, v) = pendentes[k].clone();
+            k += 1;
+            // e as que moram numa lista, num dicionário ou num campo
+            let mut guardadas: Vec<Valor> = Vec::new();
+            let mut olhar = |e: &Valor| {
+                if closure_de(e).is_some() {
+                    guardadas.push(e.clone());
+                }
+            };
+            match &v {
+                Valor::Vetor(x) => x.borrow().iter().take(FUNCOES).for_each(&mut olhar),
+                Valor::Dicionario(x) => {
+                    let d = x.borrow();
+                    d.entradas.iter().take(FUNCOES).for_each(|(_, e)| olhar(e));
+                }
+                Valor::Objeto(x) => x.campos.borrow().iter().for_each(&mut olhar),
+                _ => {}
+            }
+            for e in &guardadas {
+                self.ver(e, numeracao, pendentes);
+            }
+            let Some(f) = closure_de(&v) else { continue };
+            if vistas.insert(id) {
+                let vista = self.funcao_vista(&f, numeracao, pendentes);
+                funcoes.insert(id, vista);
+            }
+        }
+    }
+
+    /// A instrução em que a função que está rodando parou.
+    pub fn instrucao(&self) -> u32 {
+        self.quadros.last().map_or(0, |q| q.ip as u32)
+    }
+
+    /// As variáveis da função que está rodando que existiam na instrução
+    /// `antes` e já não existem, do bloco de fora para o de dentro. O lugar
+    /// delas na pilha só é usado de novo quando o bloco recomeça.
+    pub fn saindo(&self, antes: u32) -> Vec<(Txt, Valor)> {
+        let Some(q) = self.quadros.last() else {
+            return Vec::new();
+        };
+        let p = &q.closure.proto;
+        let agora = q.ip as u32;
+        let vive = |slot: usize, pos: u32| {
+            let (ini, fim) = p.vida.get(slot).copied().unwrap_or((u32::MAX, u32::MAX));
+            ini != u32::MAX && pos >= ini && pos < fim
+        };
+        let mut saem: Vec<(Txt, Valor)> = Vec::new();
+        for (slot, nome) in p.nomes_locais.iter().enumerate() {
+            if nome.is_empty() || nome.starts_with('(') || !vive(slot, antes) || vive(slot, agora) {
+                continue;
+            }
+            // uma variável de fora com o mesmo nome voltou a valer
+            let outra = |(k, n): (usize, &Txt)| n == nome && vive(k, agora);
+            if p.nomes_locais.iter().enumerate().any(outra) {
+                continue;
+            }
+            match self.pilha.get(q.base + slot).map(desembrulhar) {
+                None | Some(Valor::Ausente) => {}
+                Some(v) => {
+                    saem.retain(|(n, _)| n != nome);
+                    saem.push((nome.clone(), v));
+                }
+            }
+        }
+        saem
+    }
+
+    /// Guarda no retrato as variáveis de [`Vm::saindo`].
+    pub fn com_as_que_saem(
+        &self,
+        saem: &[(Txt, Valor)],
+        r: &mut Retrato,
+        numeracao: &mut Numeracao,
+    ) {
+        let mut pendentes = Vec::new();
+        let ver = |(n, v): &(Txt, Valor)| (n.clone(), self.ver(v, numeracao, &mut pendentes));
+        r.saindo.variaveis = saem.iter().map(ver).collect();
+        self.funcoes_vistas(&mut pendentes, numeracao, &mut r.saindo.funcoes);
+        let mut novas = self.caixas(pendentes, numeracao, &mut r.visualizar);
+        novas.retain(|(id, _)| r.montao.binary_search_by_key(id, |(x, _)| *x).is_err());
+        r.saindo.montao = novas;
     }
 
     fn estaticos(

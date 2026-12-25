@@ -4,7 +4,7 @@ import { indicesNaCena, novo } from './arranjo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 import { emCasa, emTexto } from './nome';
 import type { Bloco } from './planta';
-import { emLetras, escritaDe, janela, larguraDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
+import { emLetras, escritaDe, janela, larguraDe, moldeDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
 
 /** Quantas variáveis soltas cabem com letra legível. */
 export const MAXIMO_DE_CAIXAS = { pc: 24, telefone: 18 };
@@ -24,7 +24,10 @@ export interface CaixaDeVariavel {
 export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>): CaixaDeVariavel[] {
   const indices = nomesNaCena ?? new Set([...indicesNaCena(p), ...emLetras(p).flatMap((x) => [x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)])]);
   const esperam = new Set<Variavel>(variaveisEmEspera(p));
-  return [...variaveisDe(p), ...esperam]
+  const isto = variaveisDe(p).find((v) => v.nome === 'isto')?.valor;
+  const seus = ehRef(isto) ? p.montao[String(isto.ref)]?.campos : undefined;
+  const semLugar = (moldeDe(p).semLugar ?? []).flatMap((c) => (seus?.[c] ? [{ nome: `isto.${c}`, valor: seus[c] }] : []));
+  return [...variaveisDe(p), ...semLugar, ...esperam]
     // `_` diz que o valor não interessa
     .filter((v) => v.nome !== '_')
     .sort((a, b) => (ordem?.get(a.nome) ?? 0) - (ordem?.get(b.nome) ?? 0))
@@ -35,6 +38,8 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       const temDesenho = (id: number) => p.desenhos.some((d) => !d.espera && d.id === id);
       const o = p.montao[String(v.valor.ref)];
       if (!o || temDesenho(v.valor.ref) || mostrado(v.valor.ref)) return false;
+      // no meio de `para cada (letra, pagina) em d`, o vetor novo já está à vista com este nome
+      if (p.desenhos.some((d) => !d.espera && d.nomes.includes(v.nome))) return false;
       // um vetor de tabelas, cada uma no desenho dela
       if (o.itens?.length && o.itens.every((x) => ehRef(x) && temDesenho(x.ref))) return false;
       return !(p.cobertas || []).includes(v.valor.ref) || !!p.internos?.has(v.valor.ref);
@@ -193,7 +198,7 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
   const p = e.passo;
   const o = p.montao[String(d.id)];
   const letras = estreita ? 30 : 38;
-  const nome = d.rotulo ?? (d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+  const nome = d.rotulo ?? (d.deFora ? cortar(d.deFora, 18) : d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
   if (viraTira(d, p)) {
     const xs = o.itens ?? o.entradas!.map((x) => x[1]);
     const escrita = escritaDe(p, t.pelaClasse.has(d.id));
@@ -202,8 +207,8 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
     const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
     const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
     // sem nada em uso, o fim: é ali que o programa costuma pôr
-    const [de, ate] = janela(d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: Math.min(xs.length - 1, d.marcas?.passadas.at(-1)?.[1] ?? Infinity) }] }, 0, xs.length, n);
-    const usada = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
+    const [de, ate] = janela((d.daVez ?? d.naVolta) !== undefined || d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: Math.min(xs.length - 1, d.marcas?.passadas.at(-1)?.[1] ?? Infinity) }] }, 0, xs.length, n);
+    const usada = (k: number) => (d.daVez !== undefined ? k <= d.daVez : !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b));
     const casas = xs.slice(de, ate).map((v, i) => ({ chave: chaveDaCasa(d, p, e.pecas, 0, de + i), texto: cortar(escrita(v), cabe), par: o.entradas ? cortar(emCasa(o.entradas[de + i][0], p), Math.floor((par - 12) / 13.2)) : undefined, usado: usada(de + i) ? 1 : 0, apagado: v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0 }));
     return { id: d.id, nome, texto: '', tira: { casas, de, total: xs.length, w, par, n, vazia: `vazio:${d.id}` } };
   }

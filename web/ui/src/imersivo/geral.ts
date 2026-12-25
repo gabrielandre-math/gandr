@@ -94,7 +94,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const classeDe = classesDeFuncao(passos);
   /** O espaço das variáveis em cada largura é o do passo que tem mais: a cena não se mexe quando uma aparece. */
   const espacos = new Map<string, { w: number; h: number }[]>();
-  /** Uma função que passa um bom tempo sem nenhuma caixa não guarda o lugar delas: a estrutura fica no meio da tela. */
+  /** Uma função que passa a maior parte do tempo sem nenhuma caixa não guarda o lugar delas: a estrutura fica no meio da tela. */
   const semCaixas = new Set<Passo>();
   const ordem = new Map<string, number>();
   /** As que já se leem inteiras no grafo ou na árvore delas: a mesma informação duas vezes só cabe numa cena folgada, e quem sai é a tabela, não o desenho. */
@@ -128,7 +128,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const feitas = new Set<string>();
     const grupos = new Map<string, CaixaDeVariavel[][]>();
     const larguras = new Map<string, Map<string, number>>();
-    const vazios = new Map<string, { passos: Passo[]; vezes: number; vazio: boolean | null }>();
+    const vazios = new Map<string, { passos: Passo[]; vezes: number; vazio: boolean | null; total: number }>();
     for (const p of passos) {
       for (const v of variaveisDe(p)) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
       const noVertice = nosVertices(p);
@@ -136,8 +136,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const naFicha = nasFichas(p, fichas);
       const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
       const classe = classeDe(p);
-      const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null };
+      const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null, total: 0 };
       vazios.set(classe, v);
+      v.total++;
       if (v.vazio !== !cs.length) [v.vazio, v.vezes] = [!cs.length, v.vezes + 1];
       if (!cs.length) v.passos.push(p);
       const l = larguras.get(classe) ?? larguras.set(classe, new Map()).get(classe)!;
@@ -153,7 +154,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const vizinhas = new Map<string, Set<string>>();
       for (const g of gs) for (const c of g) for (const o of g) if (o !== c) (vizinhas.get(c.nome) ?? vizinhas.set(c.nome, new Set()).get(c.nome)!).add(o.nome);
       const vagas: { nomes: string[]; w: number }[] = [];
-      for (const nome of [...largura.keys()].sort((a, b) => ordem.get(a)! - ordem.get(b)!)) {
+      for (const nome of [...largura.keys()].sort((a, b) => (ordem.get(a) ?? 1e6) - (ordem.get(b) ?? 1e6))) {
         const w = largura.get(nome)!;
         const v = vagas.find((x) => x.nomes.every((n) => !vizinhas.get(nome)?.has(n)));
         if (v) [v.nomes, v.w] = [[...v.nomes, nome], Math.max(v.w, w)];
@@ -164,7 +165,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       espacos.set(classe, LARGS.map((m) => (vagas.length <= MAXIMO ? emLinhas(molde, m) : gs.map((g) => emLinhas(g, m)).reduce((a, b) => ({ w: Math.max(a.w, b.w), h: Math.max(a.h, b.h) }), { w: 0, h: 0 }))));
     }
     // só quando as caixas não vão e voltam a toda hora
-    for (const v of vazios.values()) if (v.vezes <= 5) for (const p of v.passos) semCaixas.add(p);
+    for (const v of vazios.values()) if (v.vezes <= 5 && v.passos.length * 3 > v.total * 2) for (const p of v.passos) semCaixas.add(p);
   }
   const espacoEm = (p: Passo) => (semCaixas.has(moldeDe(p)) ? [] : (espacos.get(classeDe(p)) ?? []));
   /** Em que passo cada variável mudou por último, para um programa com mais variáveis do que cabem. */
@@ -333,7 +334,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...noRecorte(blocoDeObjetos(e, o, ultimo, soltos), e.passo, i), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) }));
   /** As caixas e as estruturas recolhidas, cada uma em mais de uma largura. */
   const formasDasCaixas = (cs: CaixaDeVariavel[], p: Passo, escondidas: number): Bloco[] => {
-    const e = espacoEm(p);
+    // uma variável que só ganha caixa quando a estrutura dela vira uma linha também precisa do lugar inteiro
+    const e = cs.length ? (espacos.get(classeDe(p)) ?? []) : espacoEm(p);
     return LARGS.map((m, i) => {
       const { w, h } = emLinhas(cs, m);
       return blocoDeVariaveis(cs, m, { w: Math.max(e[i]?.w ?? 0, w), h: Math.max(e[i]?.h ?? 0, h) }, escondidas, vagasDasCaixas.get(classeDe(p)));

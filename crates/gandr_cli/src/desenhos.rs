@@ -538,7 +538,7 @@ fn apontados_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
     let mut da_roda: Vec<Txt> = Vec::new();
     if let ("vetor", true, Some(Caixa::Vetor(xs))) = (g.forma, cena, r.caixa(g.id)) {
         for (nome, valor) in comecos_da_roda(r, g.id, xs.len()) {
-            if !v.iter().any(|(n, ..)| *n == nome) {
+            if !v.iter().any(|(n, ..)| *n == nome) && !r.usos.cena.de_outro.contains(&nome) {
                 v.push((nome.clone(), 0, valor));
                 da_roda.push(nome);
             }
@@ -558,6 +558,9 @@ fn apontados_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
                 }
                 if cena && r.usos.cena.guardados.contains(&(g.id, nome.clone())) {
                     j.inserir("guarda", true);
+                }
+                if cena && r.usos.cena.longe.contains(&(g.id, nome.clone())) {
+                    j.inserir("longe", true);
                 }
                 if cena && r.usos.cena.fracos.contains(&(g.id, nome.clone())) {
                     j.inserir("limite", true);
@@ -746,6 +749,9 @@ pub fn letras_da_cena_json(r: &Retrato) -> Option<Json> {
             if t.guardados.contains(n) {
                 j.inserir("guarda", true);
             }
+            if t.longe.contains(n) {
+                j.inserir("longe", true);
+            }
             j
         });
         let mut j = Json::objeto()
@@ -847,6 +853,10 @@ fn da_grade_na_cena(r: &Retrato, g: &Grade, j: &mut Json) {
             Json::Lista(xs.iter().map(|&n| Json::from(n)).collect()),
         );
     }
+    if let Some(xs) = r.usos.cena.vagas.get(&g.id) {
+        let xs = xs.iter().map(|&n| Json::from(n));
+        j.inserir("vagas", Json::Lista(xs.collect()));
+    }
     if let Some(&k) = r.usos.cena.dobras.get(&g.id) {
         j.inserir("dobra", k);
     }
@@ -901,6 +911,15 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                     if !g.rotulos.is_empty() {
                         let rs = g.rotulos.iter().map(|t| Json::from(t.as_str()));
                         j.inserir("rotulos", Json::Lista(rs.collect()));
+                    }
+                    if let Some(n) = r.usos.cena.da_vez.get(&g.id).filter(|_| cena) {
+                        // num vetor as casas já lidas dizem onde o laço está
+                        let nome = if matches!(g.forma, "dicionário" | "conjunto") {
+                            "daVez"
+                        } else {
+                            "naVolta"
+                        };
+                        j.inserir(nome, *n);
                     }
                     if matches!(g.forma, "dicionário" | "conjunto") {
                         extras_das_chaves(r, g, &mut j);

@@ -432,6 +432,46 @@ function foraDoHeap(passos: Passo[]) {
     });
 }
 
+/** A fila que dá a volta continua com as mesmas casas vazias enquanto uma função mexe nela, menos as que ela acabou de escrever. */
+function vagasDosAneis(passos: Passo[]) {
+  const antes = new Map<number, number[]>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (d.vagas) antes.set(d.id, d.vagas);
+      const vs = d.vagas ?? antes.get(d.id);
+      if (!vs || d.vagas) return d;
+      const ficam = vs.filter((k) => !d.marcas?.escritas.some(([de, ate]) => k >= de && k <= ate));
+      antes.set(d.id, ficam);
+      return { ...d, vagas: ficam };
+    });
+}
+
+/**
+ * Onde as letras de um texto ficam na borda da tabela que o programa enche com
+ * elas: `m[i][j]` escrito junto de `a[i - 1]` põe a primeira letra na linha 1,
+ * e junto de `a[i]`, na linha 0.
+ */
+function bordasDe(codigos: string[]): Record<string, number> {
+  const m: Record<string, number> = Object.create(null);
+  const conta = (t: string): [string, number] | null => {
+    const x = /^\s*([\p{L}_][\p{L}\d_]*)\s*(?:([+-])\s*(\d+))?\s*$/u.exec(t);
+    return x ? [x[1], x[3] ? (x[2] === '-' ? -1 : 1) * Number(x[3]) : 0] : null;
+  };
+  for (const t of codigos) {
+    const lidas = [...t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\](?!\s*\[)/gu)].flatMap((x) => {
+      const c = t[x.index! - 1] === ']' ? null : conta(x[2]);
+      return c ? [{ texto: x[1], nome: c[0], k: c[1], onde: x.index! }] : [];
+    });
+    for (const w of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]\[([^[\]]+)\]\s*=(?!=)/gu))
+      [w[2], w[3]].forEach((i, eixo) => {
+        const c = conta(i);
+        // as letras lidas mais perto da escrita, com o mesmo índice
+        for (const l of c ? lidas.filter((x) => x.nome === c[0] && x.texto !== w[1]).sort((a, b) => Math.abs(a.onde - w.index!) - Math.abs(b.onde - w.index!)) : []) m[`${w[1]}/${l.texto}/${eixo}`] ??= c![1] - l.k;
+      });
+  }
+  return m;
+}
+
 /** Com que variáveis o código mexe em cada nome: `g.vizinhos(x)`, `m[x][y]`, `para v em g.vizinhos(x)`. */
 function usosDe(codigos: string[]): Record<string, string[]> {
   const m: Record<string, string[]> = Object.create(null);
@@ -467,6 +507,7 @@ function comRespostas(saida: string, onde: number[]): string {
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>, responder?: (linha: string) => Promise<Fonte | null>): Fonte {
   const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+(?:abstrata\s+)?([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
+  const casam = bordasDe([codigo, ...Object.values(arquivos || {})]);
   // `(ax, ay)` e `(x, y)`: o mesmo nome com x e com y
   const planos = [...new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\(\s*([\p{L}\d_]*?)x([\d_]*)\s*,\s*([\p{L}\d_]*?)y([\d_]*)\s*\)\s*(?:=|em)\s*(?:isto\.)?([\p{L}_][\p{L}\d_]*)/giu)].filter(([, a, b, c, d]) => a === c && b === d).map((x) => x[5])))];
   const linhas = linhasDe({ codigo, arquivos });
@@ -503,6 +544,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
             resto = [];
           }
           p.usos = usos;
+          p.casam = casam;
           p.planos = planos;
           p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
@@ -522,6 +564,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       escolherFormas(todos, doAluno);
       soNaArvore(todos);
       foraDoHeap(todos);
+      vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);
       fixarGrafos(todos);

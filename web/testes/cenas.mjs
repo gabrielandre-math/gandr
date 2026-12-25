@@ -1262,7 +1262,7 @@ enquanto baixo < alto {
 escreva(baixo);
 `)) {
     const x = (c, n) => [...c.atores].find(([k, a]) => /^(nome|reta:nome):/.test(k) && a.texto === n)?.[1].x;
-    const nela = cenas.filter((c) => linha(c) === 6 && x(c, 'palpite') !== undefined);
+    const nela = cenas.filter((c) => linha(c) === 6 && c.ev.tipo === 'compara' && x(c, 'palpite') !== undefined);
     confere(nela.length > 4 && nela.every((c) => x(c, 'baixo') <= x(c, 'palpite') && x(c, 'palpite') <= x(c, 'alto')), `reta da busca (${onde}): o meio fica entre os limites`, nela.length);
   }
 
@@ -1493,6 +1493,102 @@ escreva(conta(4));
 `)) confere(!cenas.some((c) => [...c.atores.keys()].some((k) => k.startsWith('chamada:'))), `chamadas (${onde}): uma fila de chamadas já se lê nos andares`);
 }
 
+// numa recursão, o que a chamada guarda fica escrito no cartão dela, também enquanto ela espera
+{
+  for (const { onde, cenas } of await cenasDe(`funcao peca(largura: inteiro): inteiro {
+    se largura < 2 { retorna 1; }
+    var metade = largura / 2;
+    var sobra = largura % 2;
+    retorna peca(metade) + sobra;
+}
+escreva(peca(13));
+`)) {
+    const comConta = cenas.filter((c) => c.atores.has('var:metade') && c.atores.has('var:sobra'));
+    confere(comConta.length > 2, `guardadas (${onde}): metade e sobra no cartão`, comConta.length);
+    const espera = cenas.find((c) => c.atores.get('var:1:metade')?.texto === '6' && c.atores.get('var:1:sobra')?.texto === '1');
+    confere(espera, `guardadas (${onde}): quem espera continua mostrando 6 e 1`);
+    // o que a chamada recebeu já está no título
+    confere(!cenas.some((c) => c.atores.has('var:largura')), `guardadas (${onde}): o parâmetro não aparece duas vezes`);
+  }
+  for (const { onde, cenas } of await cenasDe(`funcao riscos(n: inteiro): texto {
+    retorna se n == 0 { "." } senao { riscos(n - 1) + "|" };
+}
+escreva(riscos(3));
+`)) confere(cenas.some((c) => c.atores.get('texto:1')?.texto === '\u25a2 + "|"'), `ramo (${onde}): quem espera mostra a conta do senao`, cenas.map((c) => c.atores.get('texto:1')?.texto).join(' / '));
+}
+
+// o campo que o desenho do objeto não mostra ganha uma caixa enquanto o método o usa
+{
+  for (const { onde, cenas } of await cenasDe(`classe Vagao {
+    carga: texto;
+    atras: Vagao?;
+    construtor(carga: texto, atras: Vagao?) { isto.carga = carga; isto.atras = atras; }
+}
+classe Trem {
+    frente: Vagao? = nulo;
+    engatados: inteiro = 0;
+    engata(carga: texto) {
+        isto.frente = novo Vagao(carga, isto.frente);
+        isto.engatados += 1;
+    }
+}
+var trem = novo Trem();
+trem.engata("milho");
+trem.engata("soja");
+trem.engata("areia");
+`)) {
+    const valores = [...new Set(cenas.flatMap((c) => c.atores.get('var:isto.engatados')?.texto ?? []))];
+    confere(valores.join() === '0,1,2,3', `campo solto (${onde}): engatados aparece e muda`, valores);
+  }
+}
+
+// o índice do vetor que virou grafo marca o vértice
+{
+  for (const { onde, cenas } of await cenasDe(`var acima = [0, 0, 0, 1, 1, 3];
+var degraus = vetor(6, 0);
+para x em 1..6 { degraus[x] = degraus[acima[x]] + 1; }
+funcao sobe(p: inteiro): inteiro {
+    var aqui = p;
+    enquanto degraus[aqui] > 1 { aqui = acima[aqui]; }
+    retorna aqui;
+}
+escreva(sobe(5));
+`)) {
+    const marcas = [...new Set(cenas.flatMap((c) => [...c.atores.keys()].filter((k) => k.startsWith('vertice:') && k.endsWith(':aqui'))))];
+    confere(marcas.length > 0, `grafo de um vetor (${onde}): aqui aparece no vértice`, marcas);
+  }
+  // o valor da casa não é um vértice, mesmo parecendo
+  for (const { onde, cenas } of await cenasDe(`var estrada = [[0, 1, 1], [1, 0, 0], [1, 0, 0]];
+funcao saidas(casa: inteiro): inteiro {
+    var total = 0;
+    para cada ha em estrada[casa] { total += ha; }
+    retorna total;
+}
+funcao anda(de: inteiro, foi: logico[]) {
+    foi[de] = verdadeiro;
+    para vai em 0..3 { se estrada[de][vai] == 1 e nao foi[vai] { anda(vai, foi); } }
+}
+anda(0, [falso, falso, falso]);
+escreva(saidas(0), saidas(1));
+`)) confere(!cenas.some((c) => [...c.atores.keys()].some((k) => k.startsWith('vertice:') && k.endsWith(':ha'))), `grafo de uma matriz (${onde}): o valor lido não marca vértice`);
+}
+
+// o texto de fora que a função não lê continua uma caixa
+{
+  for (const { onde, cenas } of await cenasDe(`var bilhete = "volto logo";
+funcao vogais(t: texto): inteiro {
+    var n = 0;
+    para i em 0..tamanho(t) { se t[i] == \`o\` { n += 1; } }
+    retorna n;
+}
+var antes = vogais(bilhete);
+var depois = vogais("boa noite");
+escreva(antes, depois);
+`)) {
+    const segunda = cenas.filter((c) => [...c.atores.keys()].some((k) => k.startsWith('letra:t:')));
+    confere(segunda.length > 4 && !segunda.some((c) => [...c.atores.keys()].some((k) => k.startsWith('letra:bilhete:'))), `texto de fora (${onde}): não abre em letras`, segunda.length);
+  }
+}
 // a forma dos dados: o que o programa guarda decide o desenho, e nada aparece duas vezes
 {
   // dividir e juntar: cada chamada mostra o pedaço que recebeu e, no fim, o que devolveu

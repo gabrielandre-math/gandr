@@ -76,7 +76,7 @@ impl Reexecucao {
 /// Reexecuta o programa do início e devolve o trecho e o retrato de cada
 /// passo de `de` até `ate` (inclusive). A execução para logo depois de `ate`.
 pub fn retratos_entre(p: &Projeto, r: &Reexecucao, de: usize, ate: usize) -> Vec<(Span, Retrato)> {
-    retratos_numerados(p, r, de, ate, Numeracao::default(), None).0
+    retratos_numerados(p, r, de, ate, Numeracao::default(), Vec::new()).0
 }
 
 /// As caixas iguais às do retrato anterior passam a ser as mesmas: uma janela
@@ -98,23 +98,23 @@ const ANTES_DA_JANELA: usize = 8;
 
 /// Como [`retratos_entre`], continuando a numeração dos objetos de
 /// `numeracao`; devolve também a numeração ao fim, para a próxima, e a
-/// memória depois da última linha, quando o programa chegou ao fim. `igual` é
-/// o retrato de um passo na execução anterior: dele em diante, cada valor
-/// continua com o número que tinha.
+/// memória depois da última linha, quando o programa chegou ao fim. `iguais`
+/// são retratos de passos na execução anterior, em ordem: de cada um em
+/// diante, os valores que já existiam continuam com o número que tinham.
 fn retratos_numerados(
     p: &Projeto,
     r: &Reexecucao,
     de: usize,
     ate: usize,
     numeracao: Numeracao,
-    igual: Option<(usize, Retrato)>,
+    iguais: Vec<(usize, Retrato)>,
 ) -> (Vec<(Span, Retrato)>, Numeracao, Option<Retrato>) {
     struct Janela {
         k: usize,
         de: usize,
         ate: usize,
         numeracao: Rc<RefCell<Numeracao>>,
-        igual: Option<(usize, Retrato)>,
+        iguais: std::iter::Peekable<std::vec::IntoIter<(usize, Retrato)>>,
         retratos: Rc<RefCell<Vec<(Span, Retrato)>>>,
         alteracoes: Vec<(usize, Alteracao)>,
         usos: Acompanha,
@@ -129,8 +129,7 @@ fn retratos_numerados(
             if k > self.ate {
                 return Controle::Parar;
             }
-            if self.igual.as_ref().is_some_and(|(i, _)| *i == k) {
-                let (_, antes) = self.igual.take().expect("acabou de ser visto");
+            if let Some((_, antes)) = self.iguais.next_if(|(i, _)| *i == k) {
                 vm.renumerar(&antes, &mut self.numeracao.borrow_mut());
             }
             self.usos.passo(vm, trecho);
@@ -143,6 +142,7 @@ fn retratos_numerados(
                 let mut numeracao = self.numeracao.borrow_mut();
                 let mut retrato = vm.retrato(&mut numeracao);
                 retrato.classes = self.usos.classes();
+                self.usos.saindo(vm, &mut retrato, &mut numeracao);
                 retrato.usos = self.usos.vistos(vm, &retrato, &numeracao);
                 let mut retratos = self.retratos.borrow_mut();
                 if let Some((_, antes)) = retratos.last() {
@@ -167,7 +167,7 @@ fn retratos_numerados(
         de,
         ate,
         numeracao: numeracao.clone(),
-        igual,
+        iguais: iguais.into_iter().peekable(),
         retratos: retratos.clone(),
         alteracoes: r.alteracoes.clone(),
         usos,
@@ -659,12 +659,17 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         // Quem anda para a frente ganha a janela à frente; nos outros casos,
         // a janela tem mais passos para trás, porque quem volta no tempo
         // costuma continuar voltando.
-        let atras = match ultimo {
-            Some(u) if u + 1 == k || u == k => 1,
-            _ => self.janela * 3 / 4,
-        };
-        self.reexecutar(k.saturating_sub(atras), k);
+        self.reexecutar(k.saturating_sub(self.passos_atras(ultimo, k)), k);
         self.da_janela(k)
+    }
+
+    /// Quem anda para a frente pula os passos de dentro da biblioteca. A janela
+    /// começa no último passo pedido: quem compara os dois acha ambos nela.
+    fn passos_atras(&self, ultimo: Option<usize>, k: usize) -> usize {
+        match ultimo {
+            Some(u) if u <= k && k - u <= self.janela / 2 => (k - u).max(1),
+            _ => self.janela * 3 / 4,
+        }
     }
 
     /// Como [`Viagem::retrato`], com o que o passo leu e escreveu nas
@@ -673,11 +678,7 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
     pub fn retrato_com_usos(&self, k: usize) -> Option<Retrato> {
         if !self.na_janela(k) && self.retratos.contains_key(&k) {
             let ultimo = self.ultimo.replace(Some(k));
-            let atras = match ultimo {
-                Some(u) if u + 1 == k || u == k => 1,
-                _ => self.janela * 3 / 4,
-            };
-            self.reexecutar(k.saturating_sub(atras), k);
+            self.reexecutar(k.saturating_sub(self.passos_atras(ultimo, k)), k);
         }
         self.retrato(k)
     }
@@ -779,14 +780,15 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         let ate = (de + self.janela - 1).max(k).min(self.marcos.len() - 1);
         let numeracao = self.numeracao.borrow().continuar();
         // dali em diante, cada valor continua com o número que já tinha
-        let igual = {
+        let iguais = {
             let velhos = self.ancoras.borrow();
-            let v = velhos.range(..=de).next_back();
-            v.or_else(|| velhos.range(..=ate).next())
-                .map(|(k, r)| (*k, r.clone()))
+            let antes = velhos.range(..=de).next_back();
+            let resto = velhos.range(de + 1..=ate.max(de + 1));
+            let v = antes.into_iter().chain(resto);
+            v.map(|(k, r)| (*k, r.clone())).collect()
         };
         let (rs, numeracao, fim) =
-            retratos_numerados(&self.projeto, &self.reexecucao, de, ate, numeracao, igual);
+            retratos_numerados(&self.projeto, &self.reexecucao, de, ate, numeracao, iguais);
         *self.numeracao.borrow_mut() = numeracao;
         *self.fim.borrow_mut() = fim;
         self.reexecucoes.set(self.reexecucoes.get() + 1);
