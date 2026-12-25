@@ -1079,7 +1079,7 @@ const simplesCabem = (passos: Passo[], n: number) =>
 
 /** A raiz da árvore de nós que é a única coisa na cena. */
 function arvoreSozinha(passos: Passo[]): number | null {
-  if (!passos.every((p) => p.desenhos.every((d) => d.forma === 'árvore' && d.inferida))) return null;
+  if (!passos.every((p) => p.desenhos.every((d) => d.forma === 'árvore' && d.inferida && !d.irmaos))) return null;
   const raiz = raizDe(passos);
   return raiz !== null && soArvore(passos, raiz) ? raiz : null;
 }

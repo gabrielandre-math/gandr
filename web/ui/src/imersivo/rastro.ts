@@ -226,6 +226,8 @@ export interface Desenho {
   /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
   chavesDasLinhas?: string[];
   chavesDasColunas?: string[];
+  /** Numa árvore, o nó aponta para o primeiro filho, e cada filho para o irmão seguinte. */
+  irmaos?: boolean;
   /** Quem é cada linha e cada coluna de uma tabela, quando um vetor de textos do programa diz: `times[i]` ao lado de `gols[i][j]`. */
   nomesDasLinhas?: string[];
   nomesDasColunas?: string[];

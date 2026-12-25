@@ -1063,7 +1063,9 @@ impl<'a> Ctx<'a> {
                 fim: None,
                 passeio: Some(Passeio::default()),
             },
-            FormaDosNos::Binaria { .. } | FormaDosNos::Arvore => Corpo::Arvore(Arvore::default()),
+            FormaDosNos::Binaria { .. } | FormaDosNos::Arvore | FormaDosNos::Irmaos { .. } => {
+                Corpo::Arvore(Arvore::default())
+            }
             _ => Corpo::Grafo {
                 vertices: Vec::new(),
                 arestas: Vec::new(),
@@ -1275,7 +1277,7 @@ impl<'a> Ctx<'a> {
             (FormaDosNos::Binaria { esquerda, direita }, true) => {
                 self.apelidos(nos, &papeis, &todas, Some((esquerda, direita)))
             }
-            (FormaDosNos::Arvore, true) if chaves.is_empty() => {
+            (FormaDosNos::Arvore | FormaDosNos::Irmaos { .. }, true) if chaves.is_empty() => {
                 self.apelidos(nos, &papeis, &todas, None)
             }
             _ => HashMap::new(),
@@ -1321,10 +1323,20 @@ impl<'a> Ctx<'a> {
                 &entradas,
             ),
             FormaDosNos::Arvore => self.arvore_do_passo(nos, &g, None, entrada("raiz"), &entradas),
+            FormaDosNos::Irmaos { irmao, .. } => {
+                let mut corpo = self.arvore_do_passo(nos, &g, None, entrada("raiz"), &entradas);
+                if let Corpo::Arvore(a) = &mut corpo {
+                    a.irmao = Some(irmao.clone());
+                }
+                corpo
+            }
             FormaDosNos::Grafo => self.nos_ligados(nos, &g, false),
             FormaDosNos::Ligados => self.nos_ligados(nos, &g, true),
         };
-        if matches!(forma, FormaDosNos::Binaria { .. } | FormaDosNos::Arvore) {
+        if matches!(
+            forma,
+            FormaDosNos::Binaria { .. } | FormaDosNos::Arvore | FormaDosNos::Irmaos { .. }
+        ) {
             if let Some(c) = self.campo_do_rotulo(nos[0], &papeis[&nos[0]]) {
                 let sep = if porque.is_empty() { "" } else { ", " };
                 porque.push_str(&format!("{sep}`{c}` ao lado do nó"));
@@ -1401,6 +1413,14 @@ impl<'a> Ctx<'a> {
             return None;
         };
         let ind = &self.classes.indicios;
+        if let Some((filho, irmao)) = ind.irmaos(classe) {
+            if p.eh_ligacao(filho) && p.eh_ligacao(irmao) {
+                return Some(FormaDosNos::Irmaos {
+                    filho: filho.clone(),
+                    irmao: irmao.clone(),
+                });
+            }
+        }
         if let ([f], true) = (p.filhos.as_slice(), p.outras.is_empty()) {
             if ind.em_andares(classe, f) {
                 return Some(FormaDosNos::Andares {
@@ -1863,10 +1883,28 @@ impl<'a> Ctx<'a> {
                 })
                 .collect();
         }
-        let Some(Caixa::Objeto { campos, .. }) = self.montao.get(&id).copied() else {
+        let Some(Caixa::Objeto { campos, classe }) = self.montao.get(&id).copied() else {
             return Vec::new();
         };
         let p = &g.papeis[&id];
+        if let Some((filho, irmao)) = self.classes.indicios.irmaos(classe).filter(|_| self.cena) {
+            // os irmãos em fila são todos filhos dele, cada um com o uso da
+            // ligação que leva até ele
+            let mut r: Vec<Filho> = Vec::new();
+            let mut vistos = HashSet::from([id]);
+            let mut agora = (id, filho);
+            while let Some(x) = self.seguir(agora.0, agora.1) {
+                if !vistos.insert(x) {
+                    break;
+                }
+                r.push(Filho {
+                    no: Some(x),
+                    uso: self.uso_da_ligacao(agora.0, agora.1),
+                });
+                agora = (x, irmao);
+            }
+            return r;
+        }
         let no = |v: &Visto| match v {
             Visto::Ref(x) if matches!(self.montao.get(x), Some(Caixa::Objeto { .. })) => Some(*x),
             _ => None,
@@ -2110,6 +2148,19 @@ impl<'a> Ctx<'a> {
                     lugares.push(Some(a.nos.len() - 1));
                 }
                 a.nos[i].filhos = lugares;
+            }
+        }
+        // quem ainda não é filho de ninguém já pode apontar para um irmão
+        if self.cena {
+            for &r in &a.raizes {
+                let Some(id) = a.nos[r].el.id else { continue };
+                let classe = self.montao.get(&id).map_or("", |c| classe_de(c));
+                let Some((_, irmao)) = self.classes.indicios.irmaos(classe) else {
+                    continue;
+                };
+                if let Some(x) = self.seguir(id, irmao) {
+                    voltas.push((r, x, self.uso_da_ligacao(id, irmao)));
+                }
             }
         }
         for (de, no, uso) in voltas {
@@ -2524,7 +2575,9 @@ impl FormaDosNos {
         match self {
             FormaDosNos::Lista { .. } | FormaDosNos::Andares { .. } => "lista",
             FormaDosNos::ListaDupla { .. } => "lista_dupla",
-            FormaDosNos::Binaria { .. } | FormaDosNos::Arvore => "árvore",
+            FormaDosNos::Binaria { .. } | FormaDosNos::Arvore | FormaDosNos::Irmaos { .. } => {
+                "árvore"
+            }
             FormaDosNos::Grafo => "grafo",
             FormaDosNos::Ligados => "nós ligados",
         }
