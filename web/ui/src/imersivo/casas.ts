@@ -178,7 +178,7 @@ function abrirDicionarios(passos: Passo[]) {
         const todos = [...daChave, ...apontados.filter((a) => a.eixo || !daChave.some((b) => b.nome === a.nome))];
         // `baldes[b][i]`: com a linha sabida, o outro índice diz a casa dela
         const naLinha = daChave.length === 1 ? (p.montao[String(grade[daChave[0].valor])]?.itens?.length ?? -1) : -1;
-        const daqui = new Set((d.nomes[0] && p.usos?.[d.nomes[0].split('.').pop()!]) || []);
+        const daqui = new Set((d.nomes[0] && p.usos?.[`${d.nomes[0].split('.').pop()}[][]`]) || []);
         for (const v of naLinha < 0 ? [] : variaveisDe(p)) {
           const n = v.valor.tipo === 'inteiro' ? Number(v.valor.texto) : -1;
           if (n >= 0 && n <= naLinha && daqui.has(v.nome) && !todos.some((a) => a.nome === v.nome)) todos.push({ nome: v.nome, eixo: 1, valor: n });

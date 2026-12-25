@@ -294,7 +294,7 @@ export interface Passo {
   daLinha?: string[];
   /** Em que linha (ou coluna) de cada tabela a primeira letra de um texto fica, quando o código diz: `len[i][j]` com `a[i]` é 0. */
   casam?: Record<string, number>;
-  /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
+  /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`; em `m[][]`, só o segundo índice. */
   usos?: Record<string, string[]>;
 }
 /** Um trecho da execução: ela inteira, quando cabe. */
