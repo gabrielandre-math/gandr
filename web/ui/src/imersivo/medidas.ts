@@ -157,7 +157,7 @@ function paresInteiros(d: Desenho, p: Passo): Map<string, string> | null {
     vezes.set(corte, n + 1);
     if (corte === t) continue;
     // o que passa do lugar sai do primeiro valor, nunca do que decide
-    const sobra = letras.length - 24;
+    const sobra = letras.length - 28;
     const curto = sobra > 0 && vs.length > 1 ? `(${[cortar(vs[0], Math.max(4, vs[0].length - sobra)), ...vs.slice(1)].join(', ')})` : t;
     for (const k of ['hv', 'hvv']) m.set(`${k}${corte}#${n}`, curto);
   }
@@ -173,7 +173,7 @@ export function comPares(d: Desenho, p: Passo): Desenho {
   const inteiros = paresInteiros(d, p);
   if (inteiros?.size) {
     const pecas = d.cena.pecas.map((q) => (inteiros.has(q.chave ?? '') ? { ...q, texto: inteiros.get(q.chave!) } : q));
-    const k = Math.min(1.7, Math.max(1, ...pecas.map((q, i) => (q !== d.cena!.pecas[i] && q.largura ? (q.texto!.length * 0.6 * 21) / (q.largura * CRESCE * 0.86) : 1))));
+    const k = Math.min(1.9, Math.max(1, ...pecas.map((q, i) => (q !== d.cena!.pecas[i] && q.largura ? (q.texto!.length * 0.6 * 21) / (q.largura * CRESCE * 0.86) : 1))));
     const mais = <T,>(x: T) => (typeof x === 'number' ? x * k : x);
     r = { ...d, cena: { ...d.cena, largura: d.cena.largura * k, pecas: k === 1 ? pecas : pecas.map((q) => ({ ...q, x: mais(q.x), cx: mais(q.cx), pontos: q.pontos?.map(([x, y]) => [x * k, y] as [number, number]), ...(q.tipo === 'caixa' ? { largura: mais(q.largura) } : {}) })) } };
   }

@@ -2542,6 +2542,138 @@ escreva(g!.n);
   confere(primeiro >= 0 && primeiro < cenas.length / 2 && quantos.at(-2) === 5, `em construção (${onde}): os pedaços aparecem enquanto a árvore cresce`, quantos);
 }
 
+// ----- tamanho, janela e lugar -----
+/** Em que ponto da tela está o ator, de 0 a 1. */
+const pontoDe = (c, tela, a) => { const v = m.vistaDe(tela); const z = Math.min(v.w / c.camera.w, v.h / c.camera.h); return [0.5 + ((a.x - c.camera.x) * z) / v.w, 0.5 + ((a.y - c.camera.y) * z) / v.h, z]; };
+const acharNome = (c, texto) => [...c.atores].find(([k, a]) => /^(bloco|recolhida):/.test(k) && a.texto === texto)?.[1];
+
+// duas variáveis que se revezam: o lugar é de cada nome, e não do vetor que ele tem na mão
+for (const { onde, tela, cenas } of await cenasDe(`var linha = [1, 0, 1, 1, 0];
+var proxima: inteiro[] = [];
+para volta em 0..3 {
+    proxima = [0, 0, 0, 0, 0];
+    para i em 0..4 { proxima[i] = (linha[i] + linha[i + 1]) % 2; }
+    linha = proxima;
+}
+escreva(linha);
+`)) {
+  const lugares = ['linha', 'proxima'].map((n) => cenas.filter((c) => !c.ev.para.fim).flatMap((c) => { const a = acharNome(c, n); return a ? [pontoDe(c, tela, a)] : []; }));
+  const andou = lugares.map((ps) => Math.max(0, ...ps.map((p) => Math.max(Math.abs(p[0] - ps[0][0]), Math.abs(p[1] - ps[0][1])))));
+  confere(lugares.every((x) => x.length > 5) && andou.every((n) => n < 0.22), `variáveis que se revezam (${onde}): cada nome fica no lugar dele`, andou);
+}
+
+// vetores lidos na mesma linha, casa a casa, ficam um embaixo do outro
+for (const { onde, cenas } of await cenasDe(`funcao junta(esq: inteiro[], dir: inteiro[]): inteiro[] {
+    var pronto: inteiro[] = [];
+    var i = 0;
+    var j = 0;
+    enquanto i < tamanho(esq) e j < tamanho(dir) {
+        se esq[i] <= dir[j] { pronto.adicionar(esq[i]); i++; } senao { pronto.adicionar(dir[j]); j++; }
+    }
+    enquanto i < tamanho(esq) { pronto.adicionar(esq[i]); i++; }
+    enquanto j < tamanho(dir) { pronto.adicionar(dir[j]); j++; }
+    retorna pronto;
+}
+var filaA = [150, 162, 171, 180];
+var filaB = [148, 165, 168, 190];
+escreva(junta(filaA, filaB));
+`)) {
+  const c = cenas.filter((x) => x.ev.para.passo.quadros.length > 1).at(-4);
+  const [a, b, d] = ['esq e filaA', 'dir e filaB', 'pronto'].map((n) => acharNome(c, n));
+  confere(a && b && d && Math.abs(a.x - b.x) < 9 && Math.abs(b.x - d.x) < 9 && new Set([a, b, d].map((x) => Math.round(x.y))).size === 3, `vetores comparados (${onde}): ficam empilhados`, [a, b, d].map((x) => x && [x.texto, x.x, x.y]));
+}
+
+// na fila de prioridade, a tupla de dentro também abre, e o número que decide está à vista
+for (const { onde, cenas } of await cenasDe(`importar { FilaDePrioridade } de estruturas;
+var obras = novo FilaDePrioridade<(texto, texto, inteiro)>();
+obras.enfileirar(("Cais", "Largo", 6), 6.0);
+obras.enfileirar(("Largo", "Horto", 2), 2.0);
+obras.enfileirar(("Cais", "Horto", 9), 9.0);
+enquanto nao obras.vazio() { escreva(obras.desenfileirar()); }
+`)) {
+  const textos = cenas.flatMap((c) => [...c.atores.values()].map((a) => a.texto ?? ''));
+  confere(!textos.some((t) => t.includes('(…')) && textos.some((t) => t.includes('"Largo", "Horto"') && t.includes('2.0')), `fila de prioridade (${onde}): a tupla de dentro aparece aberta`, [...new Set(textos.filter((t) => t.includes('Horto')))].slice(0, 4));
+}
+
+// um caminho cortado guarda o começo e o fim, e uma tupla cortada guarda os números
+confere(m.cortar('["Porto", "Centro", "Lapa", "Horto"]', 24) === '["Porto", …, "Horto"]', 'corte: o fim do caminho fica', m.cortar('["Porto", "Centro", "Lapa", "Horto"]', 24));
+confere(/^\("b.*…", 5, 25\)$/.test(m.cortar('("biblioteca", 5, 25)', 17)), 'corte: a tupla perde letras do nome, e não os números', m.cortar('("biblioteca", 5, 25)', 17));
+
+// no fim, o resultado que está num vetor continua à vista, junto com a saída
+for (const { onde, tela, cenas } of await cenasDe(`var medidas = [12, 7, 30, 18];
+var passou: inteiro[] = [];
+para cada x em medidas { se x > 10 { passou.adicionar(x); } }
+escreva("passaram", tamanho(passou));
+`)) {
+  const [antes, fim] = [cenas.at(-2), cenas.at(-1)];
+  const [a, b] = [acharNome(antes, 'passou'), acharNome(fim, 'passou')];
+  confere(a && b && fim.atores.has('saida'), `fim (${onde}): o resultado e a saída estão na última cena`, [!!a, !!b, fim.atores.has('saida')]);
+  const [p, q] = [a && pontoDe(antes, tela, a), b && pontoDe(fim, tela, b)];
+  confere(p && q && q[2] > p[2] * 0.75, `fim (${onde}): a cena não encolhe para a saída caber`, [p, q]);
+}
+
+// o valor do vértice não fica em cima da ligação que sai dele por baixo, nem tapa a ponta de uma seta
+for (const { onde, cenas } of await cenasDe(`var pontes = [(0, 1, 5), (1, 2, 7), (2, 3, 4)];
+var gasto = [0, 90, 90, 90];
+para cada (sai, chega, w) em pontes {
+    se gasto[sai] + w < gasto[chega] { gasto[chega] = gasto[sai] + w; }
+}
+escreva(gasto);
+`)) {
+  const c = cenas.at(-3);
+  const linhas = [...c.atores.values()].filter((a) => a.forma === 'aresta' && a.pontos?.length);
+  const notas = [...c.atores].filter(([k, a]) => /^cena:.*\.r\d*$/.test(k) && a.texto);
+  const caixa = (a) => { const w = a.texto.length * a.tam * 0.6; const x = a.anc === 'e' ? a.x : a.anc === 'd' ? a.x - w : a.x - w / 2; return [x, x + w, a.y - a.tam * 0.4, a.y + a.tam * 0.4]; };
+  const tapadas = notas.filter(([, a]) => { const [x0, x1, y0, y1] = caixa(a); return linhas.some((l) => l.pontos.slice(1).some((q, i) => Array.from({ length: 21 }, (_, k) => [l.pontos[i][0] + ((q[0] - l.pontos[i][0]) * k) / 20, l.pontos[i][1] + ((q[1] - l.pontos[i][1]) * k) / 20]).some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1))); });
+  confere(notas.length >= 4 && !tapadas.length, `valor do vértice (${onde}): fora da linha da ligação`, tapadas.map(([k, a]) => [k, a.texto]));
+}
+
+// uma lista de palavras que se renova não vira um quadro de letras, e a letra dela não encolhe na vaga de outra
+for (const { onde, tela, cenas } of await cenasDe(`var fila = [["mesa"]];
+var palavras = ["meta", "mata", "pata"];
+var achado: texto[] = [];
+para cada p em palavras {
+    var rota = fila.remover(0);
+    var maior = rota.copiar();
+    maior.adicionar(p);
+    fila.adicionar(maior);
+    achado = maior;
+}
+escreva(achado);
+`)) {
+  const px = cenas.flatMap((c) => c.ev.para.passo.desenhos.filter((d) => d.nomes?.includes('maior') && !d.cena && d.forma === 'vetor').flatMap((d) => [...c.atores].filter(([k, a]) => k.startsWith(`peca:${d.id}:`) && a.texto).map(([, a]) => a.tam * pontoDe(c, tela, a)[2])));
+  confere(px.length > 5 && Math.min(...px) >= (onde === 'telefone' ? 9 : 13), `lista de palavras (${onde}): a letra não encolhe`, Math.min(...px));
+}
+
+// um vetor que cresce fica deitado, ou em pé, do começo ao fim
+for (const { onde, cenas } of await cenasDe(`var visitas: texto[] = [];
+var pilha = ["portaria"];
+var ruas = { "portaria": ["jardim", "garagem"], "jardim": ["piscina"], "garagem": ["oficina"], "piscina": ["quadra"], "oficina": ["horta"], "quadra": ["horta"], "horta": ["horta"] };
+enquanto tamanho(pilha) > 0 {
+    var aqui = pilha.remover(tamanho(pilha) - 1);
+    visitas.adicionar(aqui);
+    para cada p em ruas[aqui] { se nao visitas.contem(p) e nao pilha.contem(p) { pilha.adicionar(p); } }
+}
+escreva(visitas);
+`)) {
+  const jeitos = new Set(cenas.flatMap((c) => c.ev.para.passo.desenhos.filter((d) => d.nomes?.includes('visitas') && !d.cena).flatMap((d) => { const xs = [...c.atores].filter(([k]) => k.startsWith(`peca:${d.id}:`)).map(([, a]) => a); return xs.length > 1 && !c.ev.troca ? [Math.abs(xs[0].x - xs[1].x) < 2 ? 'em pé' : 'deitado'] : []; })));
+  confere(jeitos.size === 1, `deitado ou em pé (${onde}): do mesmo jeito até o fim`, [...jeitos]);
+}
+
+// a seta que repete o que a casa já diz não passa por dentro de outra estrutura
+for (const { onde, cenas } of await cenasDe(`classe Barco { nome: texto; lugares: inteiro; construtor(nome: texto, lugares: inteiro) { isto.nome = nome; isto.lugares = lugares; } }
+var cais = [novo Barco("Lua", 4), novo Barco("Sol", 0), novo Barco("Mar", 7)];
+var livres = cais.filtrar(b => b.lugares > 0);
+para cada b em livres { escreva(b.nome); }
+`)) {
+  const ruins = cenas.flatMap((c, i) => [...c.atores].filter(([k, a]) => k.startsWith('liga:peca:') && a.pontos).flatMap(([k, a]) => {
+    const dona = k.slice(5);
+    const alvo = a.pontos.at(-1);
+    return [...c.atores].filter(([q, b]) => q.startsWith('peca:') && q !== dona && b.forma === 'bloco' && !(Math.abs(alvo[0] - b.x) < b.w / 2 + 4 && Math.abs(alvo[1] - b.y) < b.h / 2 + 4) && a.pontos.slice(1).some((q2, j) => Array.from({ length: 21 }, (_, n) => [a.pontos[j][0] + ((q2[0] - a.pontos[j][0]) * n) / 20, a.pontos[j][1] + ((q2[1] - a.pontos[j][1]) * n) / 20]).some(([x, y]) => Math.abs(x - b.x) < b.w / 2 - 6 && Math.abs(y - b.y) < b.h / 2 - 6))).map(([q]) => [i, k, q]);
+  }));
+  confere(!ruins.length, `seta repetida (${onde}): não atravessa outra casa`, ruins.slice(0, 3));
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
