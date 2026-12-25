@@ -13,7 +13,7 @@ use gandr_vm::{
 };
 
 use super::{Acesso, Acompanha, Caminho, Fontes, Tipo, MAXIMO_PASSADAS};
-use crate::ponteiros::{Conta, Dobra, Escopo, Lugar, Rotulo, Trecho};
+use crate::ponteiros::{Conta, Dobra, Escopo, Lugar, Ponto, Rotulo, Trecho};
 
 type Montao<'a> = HashMap<u64, &'a Caixa>;
 
@@ -78,6 +78,8 @@ struct Olhar<'a, 'm> {
     saindo: &'m [(Txt, Valor)],
     r: &'a Retrato,
     montao: &'m Montao<'a>,
+    /// Onde cada nome é o de um bloco de dentro.
+    de_dentro: &'m HashMap<String, Vec<(u32, u32)>>,
 }
 
 impl<'a> Olhar<'a, '_> {
@@ -96,6 +98,17 @@ impl<'a> Olhar<'a, '_> {
     /// A linha está dentro do bloco que declara a variável: em outro laço, um
     /// `i` é outro `i`.
     fn existe(&self, l: &Lugar) -> bool {
+        let daqui = self.de_dentro.get(&l.caminho[0]).into_iter().flatten();
+        let mut daqui =
+            daqui.filter(|(de, ate)| self.linha.is_some_and(|s| s.inicio >= *de && s.fim <= *ate));
+        // e o `i` de dentro de um laço esconde o de fora
+        let menor = |(de, ate): &(u32, u32)| match l.onde {
+            Some((a, b)) => *de >= a && *ate <= b && (*de, *ate) != (a, b),
+            None => true,
+        };
+        if !matches!(l.escopo, Escopo::Classe(_)) && daqui.any(menor) {
+            return false;
+        }
         let Some((de, ate)) = l.onde else { return true };
         let em = |s: Option<Span>| s.is_some_and(|s| s.inicio >= de && s.fim <= ate);
         let saiu = || self.saindo.iter().any(|(n, _)| **n == *l.caminho[0]);
@@ -160,6 +173,7 @@ impl Acompanha {
         self.aneis_da_cena(r, montao, u);
         self.passadas_da_cena(r, numeracao, montao, u);
         self.voltas_da_cena(r, montao, u);
+        self.dentro_da_cena(numeracao, montao, u);
         self.letras_da_cena(vm, r, montao, u);
         self.listas_da_cena(vm, numeracao, montao, u);
         self.retas_da_cena(r, montao, u);
@@ -170,6 +184,7 @@ impl Acompanha {
             k,
             linha: self.quadros[k].linha,
             antes: self.quadros[k].antes,
+            de_dentro: &self.leituras.ponteiros.de_dentro,
             saindo: if k + 1 == self.quadros.len() {
                 &self.quadros[k].saindo
             } else {
@@ -293,6 +308,9 @@ impl Acompanha {
                 if !p.so_em.is_empty() && !o.linha.is_some_and(entrou) {
                     continue;
                 }
+                if !self.vive(&o, f, p) {
+                    continue;
+                }
                 let nome = nome_de(&p.var);
                 if p.guardada {
                     u.cena.guardados.push((id, nome.clone()));
@@ -360,6 +378,26 @@ impl Acompanha {
                 break;
             }
         }
+    }
+
+    /// A variável, na vida em que está, é a que indexa a estrutura: num segundo
+    /// `para (i = 0; ...)`, o `i` já não aponta para o vetor do primeiro.
+    fn vive(&self, o: &Olhar, f: usize, p: &Ponto) -> bool {
+        let Some(v) = &p.vida else { return true };
+        let q = &self.quadros[o.k];
+        let daqui = |k: &&usize| self.leituras.lacos[**k].funcao == f;
+        let aberta = q.lacos.iter().rev().map(|(l, _)| l);
+        let mut aberta = aberta.filter(|l| v.lacos.contains(l));
+        let ultima = || {
+            v.lacos
+                .iter()
+                .filter(daqui)
+                .max_by_key(|l| (q.comecos.get(l), std::cmp::Reverse(**l)))
+        };
+        aberta
+            .next()
+            .or_else(ultima)
+            .is_none_or(|l| v.com.contains(l))
     }
 
     /// `predio[a][c][s]`: a tabela do andar `a` é a que `c` e `s` percorrem.
@@ -1122,6 +1160,35 @@ impl Acompanha {
         }
     }
 
+    /// `para cada x em d[k]` e `para cada x em g.vizinhos(k)`: o que a volta
+    /// já percorreu do vetor que a estrutura guarda.
+    fn dentro_da_cena(&self, numeracao: &Numeracao, montao: &Montao, u: &mut UsosVistos) {
+        for q in &self.quadros {
+            for (laco, desde) in &q.lacos {
+                let l = &self.leituras;
+                if !l
+                    .voltas
+                    .iter()
+                    .any(|v| v.laco == *laco && v.chave.is_some())
+                {
+                    continue;
+                }
+                let Some((e, onde)) = self.usos.vetor_da_volta(*desde) else {
+                    continue;
+                };
+                let Some(id) = numeracao.numero(e) else {
+                    continue;
+                };
+                if matches!(montao.get(&id), Some(Caixa::Vetor(xs)) if onde < xs.len()) {
+                    u.cena
+                        .passadas
+                        .entry(id)
+                        .or_insert_with(|| (0..=onde).collect());
+                }
+            }
+        }
+    }
+
     fn letras_da_cena<'a>(
         &'a self,
         vm: &Vm,
@@ -1220,7 +1287,7 @@ impl Acompanha {
                 let sombra = p.var.escopo == Escopo::Global
                     && k > 0
                     && o.da_chamada(&p.var.caminho[0]).is_some();
-                if sombra {
+                if sombra || !self.vive(&o, funcao, p) {
                     continue;
                 }
                 if let Some(v) = self.posicao(&o, funcao, &p.var) {

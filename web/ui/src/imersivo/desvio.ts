@@ -45,6 +45,30 @@ function colado(ps: Ponto[], tracos: Ponto[][]): number {
       }
   return n;
 }
+/** Quanto do caminho, em comprimento, corre junto de outro já feito, e quantas vezes ele corta algum. */
+function comOutros(ps: Ponto[], tracos: Ponto[][]): [number, number] {
+  let [junto, corta] = [0, 0];
+  for (const t of tracos)
+    for (let i = 1; i < ps.length; i++) {
+      const [[ax, ay], [bx, by]] = [ps[i - 1], ps[i]];
+      const d = Math.hypot(bx - ax, by - ay) || 1;
+      for (let j = 1; j < t.length; j++) {
+        const [[cx, cy], [ex, ey]] = [t[j - 1], t[j]];
+        const lado = (x: number, y: number) => ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / d;
+        const [p, q] = [lado(cx, cy), lado(ex, ey)];
+        const f = Math.hypot(ex - cx, ey - cy) || 1;
+        const [r, s] = [[ax, ay], [bx, by]].map(([x, y]) => ((ex - cx) * (y - cy) - (ey - cy) * (x - cx)) / f);
+        if (p * q < 0 && r * s < 0) corta++;
+        // quase na mesma reta: o pedaço em que um está do lado do outro
+        if (Math.abs(p) > 9 || Math.abs(q) > 9) continue;
+        const [u, v] = [[cx, cy], [ex, ey]].map(([x, y]) => ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / d);
+        junto += Math.max(0, Math.min(d, Math.max(u, v)) - Math.max(0, Math.min(u, v)));
+      }
+    }
+  return [junto, corta];
+}
+/** Um caminho corta o outro. */
+export const cruzam = (a: Ponto[], b: Ponto[]) => comOutros(a, [b])[1] > 0;
 /** Onde a reta do centro de `o` até (x, y) sai dele. */
 export function beira(o: Peso, [x, y]: Ponto, folga = 0): Ponto {
   const [dx, dy] = [x - o.x, y - o.y];
@@ -185,7 +209,7 @@ export function aoLongo(ps: Ponto[], t: number): Ponto {
 }
 const comprido = (ps: Ponto[]) => ps.slice(1).reduce((n, p, k) => n + Math.hypot(p[0] - ps[k][0], p[1] - ps[k][1]), 0);
 /** Cada canto do caminho em três pontos, para ele dobrar macio. */
-function cantosMacios(ps: Ponto[]): Ponto[] {
+export function cantosMacios(ps: Ponto[]): Ponto[] {
   return ps.flatMap((p, i): Ponto[] => {
     if (!i || i === ps.length - 1) return [p];
     const perto = (q: Ponto): Ponto => {
@@ -203,20 +227,80 @@ function cantosMacios(ps: Ponto[]): Ponto[] {
  * lado, anda por um corredor e entra pelo lado livre do outro. `sai` é o ponto
  * de onde a seta parte, quando ela é de uma casa que está dentro do cartão.
  */
-export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = [], sai?: number): Ponto[] {
+export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = [], sai?: number, faixas = [18, 28]): Ponto[] {
+  // de um passo para o outro os cartões quase nunca saem do lugar: o mesmo caminho serve
+  const n = (x: number) => Math.round(x);
+  const chave = `${[a, b, ...outros].map((o) => `${n(o.x)} ${n(o.y)} ${n(o.w)} ${n(o.h)} ${o.vale ?? 1}`).join()}|${tracos.map((t) => t.map(([x, y]) => `${n(x)} ${n(y)}`).join()).join('/')}|${sai === undefined ? '' : n(sai)}|${faixas.length}`;
+  const ja = caminhos.get(chave);
+  if (ja) return ja.map(([x, y]) => [x, y]);
+  const r = procurarVao(a, b, outros, tracos, sai, faixas);
+  if (caminhos.size > 3000) caminhos.clear();
+  caminhos.set(chave, r);
+  return r.map(([x, y]) => [x, y]);
+}
+const caminhos = new Map<string, Ponto[]>();
+
+/** Quanto custa andar por um trecho reto, em pé ou deitado: o que ele atravessa, o que encosta e o que corta. */
+function custoDosTrechos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][]) {
+  const linhas = tracos.flatMap((t) => t.slice(1).map((q, i) => [t[i][0], t[i][1], q[0], q[1]] as const));
+  /** O comprimento do trecho dentro da peça. */
+  const nela = (o: Peso, x0: number, y0: number, x1: number, y1: number, folga: number) => {
+    const [w, h] = [o.w / 2 + folga, o.h / 2 + folga];
+    const [dx, dy] = [Math.min(x1, o.x + w) - Math.max(x0, o.x - w), Math.min(y1, o.y + h) - Math.max(y0, o.y - h)];
+    return dx < 0 || dy < 0 || (x0 === x1 ? dx <= 0 && Math.abs(x0 - o.x) >= w : dy <= 0 && Math.abs(y0 - o.y) >= h) ? 0 : x0 === x1 ? dy : dx;
+  };
+  // milhares de caminhos dividem as mesmas poucas centenas de trechos
+  const guardados = [new Map<number, number>(), new Map<number, number>()];
+  const inteiro = (v: number) => Math.min(8191, Math.max(0, Math.round(v) + 4096));
+  return (p: Ponto, q: Ponto, noMeio: boolean): number => {
+    const [x0, x1] = p[0] < q[0] ? [p[0], q[0]] : [q[0], p[0]];
+    const [y0, y1] = p[1] < q[1] ? [p[1], q[1]] : [q[1], p[1]];
+    const k = ((inteiro(x0) * 8192 + inteiro(y0)) * 8192 + inteiro(x1)) * 8192 + inteiro(y1);
+    const deles = guardados[noMeio ? 1 : 0];
+    const ja = deles.get(k);
+    if (ja !== undefined) return ja;
+    let c = 0;
+    for (const o of outros) {
+      const perto = nela(o, x0, y0, x1, y1, 11);
+      if (perto) c += (perto * 5 + nela(o, x0, y0, x1, y1, 4) * 40) * (o.vale ?? 1);
+    }
+    if (noMeio) c += (nela(b, x0, y0, x1, y1, 0) + nela(a, x0, y0, x1, y1, 6)) * 40;
+    const emPe = x0 === x1;
+    for (const [cx, cy, ex, ey] of linhas) {
+      if (Math.max(cx, ex) < x0 - 9 || Math.min(cx, ex) > x1 + 9 || Math.max(cy, ey) < y0 - 9 || Math.min(cy, ey) > y1 + 9) continue;
+      // de que lado do trecho cada ponta da outra está, e onde as duas retas se encontram
+      const [f, g] = emPe ? [cx - x0, ex - x0] : [cy - y0, ey - y0];
+      const [u, v] = emPe ? [cy, ey] : [cx, ex];
+      const [m0, m1] = emPe ? [y0, y1] : [x0, x1];
+      if (f * g < 0) {
+        const em = u + ((v - u) * f) / (f - g);
+        if (em > m0 && em < m1) c += 700;
+      }
+      if (Math.abs(f) <= 9 && Math.abs(g) <= 9) c += Math.max(0, Math.min(m1, Math.max(u, v)) - Math.max(m0, Math.min(u, v))) * 5;
+    }
+    deles.set(k, c);
+    return c;
+  };
+}
+
+function procurarVao(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][], sai: number | undefined, faixas: number[]): Ponto[] {
   const F = 5;
   // o último trecho cabe a ponta
   const ENTRA = [24, 36, 13];
   const [ae, ad, ac, ab] = [a.x - a.w / 2, a.x + a.w / 2, a.y - a.h / 2, a.y + a.h / 2];
   const [be, bd, bc, bb] = [b.x - b.w / 2, b.x + b.w / 2, b.y - b.h / 2, b.y + b.h / 2];
   const todos = [a, b, ...outros];
-  const colunas = [...new Set(todos.flatMap((o) => [18, 32].flatMap((f) => [o.x - o.w / 2 - f, o.x + o.w / 2 + f])).map(Math.round))];
-  const fileiras = [...new Set(todos.flatMap((o) => [18, 32].flatMap((f) => [o.y - o.h / 2 - f, o.y + o.h / 2 + f])).map(Math.round))];
+  // dois corredores quase no mesmo lugar são um só
+  const semVizinhos = (xs: number[]) => xs.map(Math.round).sort((x, y) => x - y).filter((x, i, v) => !i || x - v[i - 1] > 2);
+  const colunas = semVizinhos(todos.flatMap((o) => faixas.flatMap((f) => [o.x - o.w / 2 - f, o.x + o.w / 2 + f])));
+  const fileiras = semVizinhos(todos.flatMap((o) => [18, 28].flatMap((f) => [o.y - o.h / 2 - f, o.y + o.h / 2 + f])));
   const x0 = sai ?? a.x;
   const xb = Math.max(be + Math.min(20, b.w / 3), Math.min(bd - Math.min(20, b.w / 3), x0));
   const candidatos: Ponto[][] = [];
   const porCima: [Ponto, number][] = [[[x0, ab + F], 1], [[x0, ac - F], -1]];
-  const chegaEm: [Ponto, number][] = [[[b.x, bc - F], -1], [[xb, bc - F], -1], [[b.x, bb + F], 1]];
+  // a um quarto da largura, quando do meio dele já sai ou chega outra
+  const quarto = Math.max(be + 14, b.x - b.w * 0.27);
+  const chegaEm: [Ponto, number][] = [[[b.x, bc - F], -1], [[xb, bc - F], -1], [[b.x, bb + F], 1], [[quarto, bb + F], 1]];
   const ladosDeA: [Ponto, number][] = sai === undefined ? [[[ad + F, a.y], 1], [[ae - F, a.y], -1]] : [];
   const ladosDeB: [Ponto, number][] = [[[bd + F, b.y], 1], [[be - F, b.y], -1]];
   for (const [p, s] of porCima)
@@ -229,22 +313,26 @@ export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = 
     }
   for (const x of colunas) {
     for (const [q, e] of ladosDeB) {
-      if ((x - q[0]) * e <= 0) continue;
+      // o último trecho cabe a ponta
+      if ((x - q[0]) * e < 20) continue;
       for (const [p, s] of ladosDeA) if ((x - p[0]) * s > 0) candidatos.push([p, [x, p[1]], [x, q[1]], q]);
       for (const [p, s] of porCima) {
         for (const y of [p[1] + 13 * s, p[1] + 27 * s]) candidatos.push([p, [p[0], y], [x, y], [x, q[1]], q]);
-        if (Math.abs(p[0] - x) < 1) candidatos.push([p, [x, q[1]], q]);
+        // reto de verdade: a conta de cada trecho é de quem anda em pé ou deitado
+        if (Math.abs(p[0] - x) < 1) candidatos.push([p, [p[0], q[1]], q]);
       }
     }
     for (const [p, s] of ladosDeA) if ((x - p[0]) * s > 0) for (const [q, e] of chegaEm) for (const z of ENTRA) candidatos.push([p, [x, p[1]], [x, q[1] + z * e], [q[0], q[1] + z * e], q]);
   }
   let melhor: { nota: number; ps: Ponto[] } | null = null;
   const pesados = candidatos.map((ps) => ({ ps, base: comprido(ps) + ps.length * 26 })).sort((x, y) => x.base - y.base);
+  const custo = custoDosTrechos(a, b, outros, tracos);
   for (const { ps, base } of pesados) {
     if (melhor && base >= melhor.nota) break;
-    const limpo = ps.filter((p, i) => !i || Math.hypot(p[0] - ps[i - 1][0], p[1] - ps[i - 1][1]) > 0.5);
-    const nota = base + atras(limpo, outros, 4) * 40 + atras(limpo.slice(1, -1), [a, b], 0) * 40 + colado(limpo.flatMap((p, i) => (i ? [0.25, 0.5, 0.75, 1].map((t): Ponto => [limpo[i - 1][0] + (p[0] - limpo[i - 1][0]) * t, limpo[i - 1][1] + (p[1] - limpo[i - 1][1]) * t]) : [p])), tracos) * 45;
-    if (!melhor || nota < melhor.nota) melhor = { nota, ps: limpo };
+    let nota = base;
+    for (let i = 1; i < ps.length && (!melhor || nota < melhor.nota); i++) nota += custo(ps[i - 1], ps[i], i > 1 && i < ps.length - 1);
+    if (!melhor || nota < melhor.nota) melhor = { nota, ps };
   }
+  if (melhor) melhor.ps = melhor.ps.filter((p, i, v) => !i || Math.hypot(p[0] - v[i - 1][0], p[1] - v[i - 1][1]) > 0.5);
   return melhor ? cantosMacios(melhor.ps) : [[a.x, a.y], [b.x, b.y]];
 }

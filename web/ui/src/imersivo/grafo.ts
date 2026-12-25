@@ -184,7 +184,10 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const apontam = d.pintura?.apontam && new Map(d.pintura.apontam);
       // o grafo que sai de um vetor: o índice dele marca o vértice, sem contar como visita
       // (o valor lido de uma casa, `para cada r em m[p]`, pode ser só um número parecido)
-      const indexam = new Set(p.desenhos.flatMap((x) => (x.apontados ?? []).map((a) => a.nome)));
+      // só vale o índice de quem tem uma casa para cada vértice: a linha de um mapa não é vértice nenhum
+      const quantos = d.pintura?.chaves.length || new Set(peca.values()).size;
+      const casas = (x: Desenho, eixo: number) => (eixo && x.grade?.length ? p.montao[String(x.grade[0])]?.itens : (x.grade?.length ? x.grade : (p.montao[String(x.id)]?.itens ?? p.montao[String(x.id)]?.entradas)))?.length;
+      const indexam = new Set(p.desenhos.flatMap((x) => (x.apontados ?? []).filter((a) => x.id % 1e9 === d.id % 1e9 || casas(x, a.eixo) === quantos).map((a) => a.nome)));
       const marcam = new Map((d.apontam ?? []).filter(([nome]) => indexam.has(nome)));
       const soMarcam = new Set<string>();
       let base = -1;

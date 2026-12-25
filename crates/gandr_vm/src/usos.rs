@@ -138,6 +138,9 @@ pub struct Usos {
     limpar_em: Cell<usize>,
 }
 
+/// Os itens de um `para cada`, a posição do de agora e o endereço do vetor.
+pub type ListaPercorrida = (Vec<Valor>, usize, Option<usize>);
+
 impl Usos {
     /// O número do último uso: o que vier depois é maior que ele.
     pub fn agora(&self) -> u32 {
@@ -278,7 +281,7 @@ impl Usos {
         desde: u32,
         altura: usize,
         limite: usize,
-    ) -> Option<(Vec<Valor>, usize, Option<usize>)> {
+    ) -> Option<ListaPercorrida> {
         let m = self.percorridos.borrow();
         // o de uma chamada feita no cabeçalho do laço já acabou, ou é de outra altura
         let deste =
@@ -294,6 +297,20 @@ impl Usos {
             Iterador::Lista(xs, i) if *i > 0 => {
                 Some((xs.iter().take(limite).cloned().collect(), *i - 1, None))
             }
+            _ => None,
+        }
+    }
+
+    /// O endereço do vetor que esse `para cada` percorre e a posição do item
+    /// de agora: também o de `d[k]` e o de `g.vizinhos(x)`.
+    pub fn vetor_da_volta(&self, desde: u32) -> Option<(usize, usize)> {
+        let m = self.percorridos.borrow();
+        let vivos = m.values().filter(|p| p.quem.strong_count() > 0);
+        let p = vivos.filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        let it = p.quem.upgrade()?;
+        let it = it.borrow();
+        match &*it {
+            Iterador::Vetor(v, i) if *i > 0 => Some((endereco(&Valor::Vetor(v.clone()))?, *i - 1)),
             _ => None,
         }
     }

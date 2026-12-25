@@ -92,7 +92,11 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     /** O canto da parte em que a linha `l` está, e a posição dela ali. */
     const lugarDa = (l: number): [number, number] => [Math.floor((l - l0) / porParte) * (inteira + 24), (l - l0) % porParte];
     const parte = l1 - l0 < linhasDela.length || c1 - c0 < colunas;
-    const [W, H] = [inteira * partes + 24 * (partes - 1), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
+    const largura = inteira * partes + 24 * (partes - 1);
+    // dois nomes compridos em cima de uma tabela estreita vêm um embaixo do outro
+    const letras = t.titulo.get(d.id) ?? 0;
+    const emDois = larguraDe(letras, 25) > largura - margem + 60;
+    const [W, H] = [Math.max(largura, margem + larguraDe(emDois ? letras / 2 + 3 : letras, 25) - 60), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
     const [is, js] = [0, 1].map((eixo) => (d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
     return {
       id: `${partes}${junta ? 'j' : ''}`,
@@ -103,6 +107,12 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
       nomes: new Set([...[...is, ...js].filter((a) => !a.campo).map((a) => a.nome), ...[daLinha, daColuna].flatMap((x) => (x ? [x.nome] : []))]),
       por(m, x, y) {
         titulo(m, d, x - W / 2 + margem, y - H / 2 + 12);
+        const nome = m.get(`bloco:${d.id}`)!;
+        const corte = nome.texto.indexOf(' e ');
+        if (emDois && corte > 0) {
+          m.set(`titulo2:${d.id}`, novo({ ...nome, y: nome.y + 27, texto: nome.texto.slice(corte + 3) }));
+          nome.texto = nome.texto.slice(0, corte + 2);
+        }
         const primeira = x - W / 2 + margem + w / 2;
         const y0 = y - H / 2 + cabeca + alto / 2;
         const emCima = y0 - alto / 2 - 26 - (daColuna ? LADO : 0);
@@ -117,10 +127,12 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
           const aqui = deles.length > 0;
           m.set(`num:${d.id}:0:${l}`, novo({ forma: 'texto', x: d.chavesDasLinhas ? doLado + 13 : doLado, y: cy, texto: nomeDaLinha(l), tam: aqui || d.chavesDasLinhas ? 25 : 20, apagado: aqui ? 0 : d.chavesDasLinhas ? 0.25 : 0.6, ...(d.chavesDasLinhas ? { anc: 'd' as const } : {}) }));
           let ox = doLado - 20 - daChave;
-          for (const a of deles) {
-            m.set(`indice:${d.id}:0:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto: a.nome, tam: 26, peso: 700, camada: 3 }));
-            ox -= larguraDe(a.nome.length + 1, 26);
-          }
+          // com um espaço só entre eles, `l + desce` e `desce` se leriam como uma conta
+          deles.forEach((a, i) => {
+            const texto = i ? `${a.nome},` : a.nome;
+            m.set(`indice:${d.id}:0:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto, tam: 26, peso: 700, camada: 3 }));
+            ox -= larguraDe(texto.length + 1, 26);
+          });
           for (let c = c0; c < Math.min(c1, linhasDela[l].length); c++) {
             const fora = foraDoTrecho(d.trecho, l, is) || foraDoTrecho(d.trechoColunas, c, js);
             const texto = chao ? letraDoMapa(linhasDela[l][c]).trim() : emCasa(linhasDela[l][c], p);

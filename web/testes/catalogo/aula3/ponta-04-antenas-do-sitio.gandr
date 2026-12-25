@@ -1,0 +1,28 @@
+// O sinal sai da casa e passa de antena em antena: distancia guarda a volta mais curta.
+var antenas = 6;
+var fios = [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 5), (2, 4, 8), (3, 4, 1), (4, 5, 3)];
+var vizinhos: (inteiro, inteiro)[][] = [];
+para i em 0..antenas {
+    vizinhos.adicionar([]);
+}
+para cada (de, fim, metros) em fios {
+    vizinhos[de].adicionar((fim, metros));
+    vizinhos[fim].adicionar((de, metros));
+}
+var distanciaDaCasa: inteiro[] = [0, 99, 99, 99, 99, 99];
+var visitada = [falso, falso, falso, falso, falso, falso];
+para vez em 0..antenas {
+    var atual = -1;
+    para a em 0..antenas {
+        se nao visitada[a] e (atual == -1 ou distanciaDaCasa[a] < distanciaDaCasa[atual]) {
+            atual = a;
+        }
+    }
+    visitada[atual] = verdadeiro;
+    para cada (fim, metros) em vizinhos[atual] {
+        se distanciaDaCasa[atual] + metros < distanciaDaCasa[fim] {
+            distanciaDaCasa[fim] = distanciaDaCasa[atual] + metros;
+        }
+    }
+}
+escreva(distanciaDaCasa);

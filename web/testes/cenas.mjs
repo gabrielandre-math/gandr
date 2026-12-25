@@ -15,7 +15,7 @@ const web = join(import.meta.dirname, '..');
 const pedir = createRequire(join(web, 'ui/package.json'));
 const pasta = mkdtempSync(join(tmpdir(), 'cenas-'));
 await pedir('esbuild').build({
-  stdin: { contents: ['acontecimentos', 'arranjo', 'cena', 'gravar', 'letras', 'rastro'].map((n) => `export * from './${n}';`).join('') + `export { resumo } from '../paineis/usosDaGrade';`, resolveDir: join(web, 'ui/src/imersivo'), loader: 'ts' },
+  stdin: { contents: ['acontecimentos', 'arranjo', 'cena', 'gravar', 'letras', 'rastro'].map((n) => `export * from './${n}';`).join('') + `export { atras, pelosVaos } from './desvio'; export { resumo } from '../paineis/usosDaGrade';`, resolveDir: join(web, 'ui/src/imersivo'), loader: 'ts' },
   bundle: true, format: 'esm', outfile: join(pasta, 'motor.mjs'), logLevel: 'error',
 });
 const m = await import(pathToFileURL(join(pasta, 'motor.mjs')).href);
@@ -1114,7 +1114,7 @@ escreva(achados);
 
 // quem já saiu do heap fica fora da árvore até o fim, e o par comparado acende nela
 {
-  for (const { onde, cenas } of await cenasDe(`funcao afunda(v: inteiro[], i: inteiro, fim: inteiro) {
+  for (const { onde, tela, arranjo, cenas } of await cenasDe(`funcao afunda(v: inteiro[], i: inteiro, fim: inteiro) {
     var p = i;
     enquanto 2 * p + 1 < fim {
         var c = 2 * p + 1;
@@ -1134,7 +1134,10 @@ escreva(gols);
     const discos = (c) => [...c.atores.values()].filter((a) => a.forma === 'disco');
     const fim = discos(cenas.at(-1));
     confere(fim.length === 5 && fim.filter((a) => a.oco).length === 4, `heap (${onde}): no fim só a raiz ainda está nele`, fim.map((a) => [a.texto, a.oco]));
-    confere(cenas.some((c) => /v\[c \+ 1\]|v\[p\] >=/.test(c.ev.codigo ?? '') || discos(c).filter((a) => a.uso === 1).length === 2), `heap (${onde}): os dois comparados acendem na árvore`);
+    // no próprio passo da comparação, e não no seguinte
+    const brancos = (c) => m.quadro(arranjo, c.ev, 0.3, '', { tema: m.TEMAS.escuro, tela, medir, semLegenda: true }).filter((t) => t.o === 'cir' && t.b === m.TEMAS.escuro.tinta && t.c === m.TEMAS.escuro.tinta).length;
+    const pares = cenas.filter((c) => c.ev.tipo === 'compara' && c.ev.usa?.length === 2 && c.ev.usa.every((k) => k.startsWith('peca:')));
+    confere(pares.length > 2 && pares.every((c) => brancos(c) === 2), `heap (${onde}): os dois comparados acendem na árvore`, pares.map(brancos));
   }
 }
 
@@ -2113,6 +2116,125 @@ escreva(junta([31, 8, 54, 12]));
     return a && b ? [`${Math.sign(Math.round(a.x - b.x))} ${Math.sign(Math.round(a.y - b.y))}`] : [];
   });
   confere(lados.length > 10 && new Set(lados).size === 1, `metades (${onde}): cada uma no lugar dela em todas as chamadas`, [...new Set(lados)]);
+}
+
+// a seta sai da casa quase embaixo de um corredor: com um cartão no meio, ela dá a volta
+for (const sai of [39.3, 40, 40.4]) {
+  const cartao = ([x, y, w, h]) => ({ x, y, w, h });
+  const [de, ate, ...noMeio] = [[96, -437, 692, 453], [431, 604, 213, 96], [335, 15, 689, 283], [335, 318, 367, 156], [-298, 634, 620, 156], [-273, -11, 427, 232], [-112, 356, 427, 232]].map(cartao);
+  const n = m.atras(m.pelosVaos(de, ate, noMeio, [], sai), noMeio, -2);
+  confere(n < 1, `setas: a que sai de ${sai} não passa por dentro do cartão`, n);
+}
+
+// o mesmo nome em dois laços: o índice aponta só para o vetor que a volta de agora percorre
+for (const { onde, cenas } of await cenasDe(`var copos = [4, 1, 7];
+var pratos = [2, 9];
+var mesa: inteiro[] = [];
+var i = 0;
+enquanto i < tamanho(copos) { mesa.adicionar(copos[i]); i += 1; }
+para i em 0..tamanho(mesa) { escreva(mesa[i]); }
+para (i = 0; i < tamanho(pratos); i += 1) { escreva(pratos[i]); }
+`)) {
+  const donos = (c) => {
+    const p = c.ev.para.passo;
+    return p.desenhos.filter((d) => c.atores.has(`indice:${d.id}:i`) && c.atores.get(`indice:${d.id}:i`).alfa > 0.3).flatMap((d) => d.nomes).join();
+  };
+  const na = (l) => [...new Set(cenas.filter((c) => c.ev.linha === l && c.ev.tipo === 'escreve').map(donos))].join('|');
+  confere(na(6) === 'mesa' && na(7) === 'pratos', `índice (${onde}): o mesmo nome em outro laço aponta só para o vetor dele`, [na(6), na(7)]);
+}
+
+// no telefone, vetores do mesmo índice com casas de larguras diferentes ficam lado a lado, linha com linha
+for (const { onde, cenas } of await cenasDe(`var pecas = ["parafuso", "porca", "arruela", "rebite", "chaveta", "mola"];
+var estoque = [12, 0, 7, 3, 9, 1];
+var pedir = [falso, falso, falso, falso, falso, falso];
+para k em 0..tamanho(pecas) {
+    se estoque[k] < 5 { pedir[k] = verdadeiro; escreva(pecas[k]); }
+}
+`)) {
+  const c = cenas.at(-3);
+  const deles = c.ev.para.passo.desenhos.map((d) => [...c.atores].filter(([k, a]) => k.startsWith(`peca:${d.id}:`) && a.alfa > 0.3).map(([, a]) => a));
+  const eixo = onde === 'telefone' ? 'y' : 'x';
+  const alinhadas = deles.length === 3 && deles.every((xs) => xs.length === 6 && xs.every((a, i) => perto(a[eixo], deles[0][i][eixo])));
+  confere(alinhadas, `paralelos (${onde}): as casas da mesma posição ficam alinhadas`, deles.map((xs) => xs.map((a) => [Math.round(a.x), Math.round(a.y)])));
+}
+
+// no heap que vem sem o vetor, cada nó diz a posição dele, e o par comparado acende
+for (const { onde, tela, arranjo, cenas } of await cenasDe(`var pesos = [30, 12, 25, 40, 8, 19, 33];
+funcao desce(v: inteiro[], n: inteiro, k: inteiro) {
+    var dono = k;
+    enquanto 2 * dono + 1 < n {
+        var menor = 2 * dono + 1;
+        se menor + 1 < n e v[menor + 1] < v[menor] { menor += 1; }
+        se v[dono] <= v[menor] { retorna; }
+        var guarda = v[dono];
+        v[dono] = v[menor];
+        v[menor] = guarda;
+        dono = menor;
+    }
+}
+para k de 2 ate 0 passo -1 { desce(pesos, 7, k); }
+escreva(pesos);
+`)) {
+  const c = cenas.filter((x) => x.ev.tipo === 'compara' && x.ev.usa?.length === 2)[1];
+  const nos = [...c.atores].filter(([k, a]) => a.forma === 'disco' && k.startsWith('cena:'));
+  const numeros = [...c.atores].filter(([k, a]) => k.startsWith('num:') && a.alfa > 0.3);
+  confere(nos.length === 7 && numeros.length === 7, `posições do heap (${onde}): cada casa diz a posição uma vez`, [nos.length, numeros.map(([k]) => k)]);
+  const bola = (x) => m.quadro(arranjo, c.ev, x, '', { tema: m.TEMAS.escuro, tela, medir, semLegenda: true }).filter((t) => t.o === 'cir' && t.c === m.TEMAS.escuro.tinta).length;
+  confere(bola(0.3) === 2, `posições do heap (${onde}): os dois que a linha compara acendem`, bola(0.3));
+}
+
+// objeto que aponta para si mesmo, e setas em pé que não riscam os nomes
+for (const { onde, cenas } of await cenasDe(`classe Barco { nome: texto; carga: inteiro = 0; segue: Barco? = nulo; construtor(nome: texto) { isto.nome = nome; } }
+var garca = novo Barco("Garca");
+var pinta = novo Barco("Pinta");
+var norte = novo Barco("Norte");
+garca.segue = pinta;
+pinta.segue = pinta;
+norte.segue = garca;
+var frota = [garca, pinta, norte];
+para cada b em frota { b.carga += 5; }
+escreva(pinta.carga);
+`)) {
+  const c = cenas.at(-3);
+  const dono = (n) => c.ev.para.passo.globais.find((v) => v.nome === n)?.valor.ref;
+  const volta = c.atores.get(`liga:${dono('pinta')}:segue`)?.pontos ?? [];
+  const cartao = c.atores.get(`no:${dono('pinta')}`);
+  confere(cartao && volta.some(([x, y]) => Math.abs(x - cartao.x) > cartao.w / 2 + 15 || Math.abs(y - cartao.y) > cartao.h / 2 + 15), `setas (${onde}): quem aponta para si mesmo tem a volta por fora do cartão`, volta);
+  const nomes = [...c.atores].filter(([k, a]) => k.startsWith('nome:') && a.alfa > 0.3).map(([k, a]) => {
+    const w = a.texto.length * a.tam * 0.6;
+    const x0 = a.x - (a.anc === 'c' ? w / 2 : a.anc === 'd' ? w : 0);
+    return { k, x0, x1: x0 + w, y0: a.y - a.tam * 0.35, y1: a.y + a.tam * 0.35 };
+  });
+  const riscados = [...c.atores].filter(([k]) => k.startsWith('liga:')).flatMap(([k, a]) => nomes.filter((n) => a.pontos.slice(1).some((q, i) => Array.from({ length: 20 }, (_, j) => a.pontos[i].map((v, e) => v + ((q[e] - v) * j) / 19)).some(([x, y]) => x > n.x0 && x < n.x1 && y > n.y0 && y < n.y1))).map((n) => `${k} em ${n.k}`));
+  confere(!riscados.length, `setas (${onde}): nenhuma passa por cima de um nome`, riscados);
+}
+
+// dois objetos da mesma classe: o campo solto diz de quem é
+for (const { onde, cenas } of await cenasDe(`classe Elo { cor: texto; preso: Elo?; construtor(cor: texto, preso: Elo?) { isto.cor = cor; isto.preso = preso; } }
+classe Corrente { ponta: Elo? = nulo; elos: inteiro = 0; prende(cor: texto) { isto.ponta = novo Elo(cor, isto.ponta); isto.elos += 1; } }
+var ouro = novo Corrente();
+var prata = novo Corrente();
+ouro.prende("sol");
+prata.prende("lua");
+prata.prende("gelo");
+escreva(ouro.elos, prata.elos);
+`)) {
+  const rotulos = new Set(cenas.flatMap((c) => [...c.atores].filter(([k]) => k === 'nome:isto.elos').map(([, a]) => a.texto)));
+  confere(rotulos.has('ouro.elos') && rotulos.has('prata.elos') && !rotulos.has('isto.elos'), `dono do campo (${onde}): com dois objetos da classe, o nome diz de qual é`, [...rotulos]);
+}
+
+// uma lista comprida que cresce mostra o fim, também nas linhas que não mexem nela
+for (const { onde, cenas } of await cenasDe(`var visitas: texto[] = [];
+var dia = 0;
+enquanto dia < 60 {
+    visitas.adicionar("dia " + texto(dia * 7));
+    dia += 1;
+}
+escreva(tamanho(visitas));
+`)) {
+  const depois = cenas.filter((c) => c.ev.linha === 5).slice(-3);
+  const ultima = depois.map((c) => [...c.atores].some(([k, a]) => k.startsWith('peca:') && a.alfa > 0.3 && semAspas(a.texto) === `dia ${(c.ev.para.passo.globais.find((v) => v.nome === 'dia').valor.texto - 1) * 7}`));
+  confere(ultima.every(Boolean), `lista comprida (${onde}): a janela continua no fim, onde o programa mexeu`, ultima);
 }
 
 // ----- a cena e a frase só dizem o que é verdade naquele momento -----

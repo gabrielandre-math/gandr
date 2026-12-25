@@ -304,6 +304,29 @@ try {
     await nav.foto('erro-claro');
   });
 
+  await cenario('o programa que não cabe num trecho segue sozinho até o fim, sem ninguém tocar em Próximo', async () => {
+    await abrir('var caixas: inteiro[] = [];\npara i em 0..450 {\n    caixas.adicionar((i * 37) % 451);\n}\nvar maior = 0;\npara i em 0..450 {\n    se caixas[i] > maior {\n        maior = caixas[i];\n    }\n}\nescreva(maior);\n');
+    await assistir();
+    // quem olha a página vê o aviso entre um trecho e outro
+    await no(`(j, d) => { j.avisos = []; const e = d.querySelector('.palco-espera'); new j.MutationObserver(() => e.hidden || j.avisos.push(e.textContent)).observe(e, { attributes: true, childList: true }); }`);
+    const quais = () => no(`(j, d) => d.querySelector('.palco-quais').textContent`);
+    const vistos = [await quais()];
+    for (let n = 0; n < 6 && !(await no(`(j, d) => d.querySelector('.palco-depois').disabled`)); n++) {
+      await levar(0.999);
+      if (!(await no(`(j, d) => /[Pp]ausar/.test(d.querySelector('.palco-tocar')?.getAttribute('aria-label') ?? '')`))) await tecla(' ');
+      await ate(`(j, d, t) => d.querySelector('.palco-quais').textContent !== t`, 'o trecho seguinte entrar sozinho', 20000, vistos[vistos.length - 1]);
+      vistos.push(await quais());
+    }
+    confere(vistos.length > 1, 'o programa tem mais de um trecho', vistos);
+    confere((await no(`(j) => j.avisos`)).filter((x) => x === 'Preparando o próximo trecho...').length >= vistos.length - 1, 'entre os trechos a tela diz que está preparando', await no(`(j) => j.avisos`));
+    // cada trecho começa onde o outro acabou
+    const lados = vistos.map((x) => x.match(/[\d.]+/g).slice(0, 2).map((n) => Number(n.replace('.', ''))));
+    confere(lados.every(([a], i) => !i || a <= lados[i - 1][1] + 1), 'nenhum passo fica de fora', vistos);
+    await levar(0.999);
+    await tecla(' ');
+    await ate(`(j, d) => /Fim do programa/.test(d.querySelector('.palco-fala').textContent)`, 'o fim do programa', 20000);
+  });
+
   await cenario('o programa comprido vai em trechos, e diz qual é', async () => {
     await abrir(programa('21-goteira-da-noite'));
     await assistir();
