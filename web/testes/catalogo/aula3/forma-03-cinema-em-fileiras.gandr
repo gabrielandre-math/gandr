@@ -1,0 +1,22 @@
+// as cadeiras moram num vetor so: fileira = p / 6, cadeira = p % 6
+const POR_FILA = 6;
+var cadeiras = [0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0];
+
+funcao procurar(juntas: inteiro): inteiro {
+    var seguidas = 0;
+    para p em 0..tamanho(cadeiras) {
+        se p % POR_FILA == 0 { seguidas = 0; }
+        se cadeiras[p] == 0 { seguidas += 1; } senao { seguidas = 0; }
+        se seguidas == juntas { retorna p - juntas + 1; }
+    }
+    retorna -1;
+}
+
+para cada grupo em [2, 3] {
+    var p = procurar(grupo);
+    escreva("grupo de", grupo, "na fileira", p / POR_FILA, "a partir da cadeira", p % POR_FILA);
+    para k em p..p + grupo {
+        cadeiras[k] = 1;
+    }
+}
+escreva(cadeiras);

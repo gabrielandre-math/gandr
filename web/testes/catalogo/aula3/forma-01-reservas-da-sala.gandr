@@ -1,0 +1,20 @@
+// cada dia guarda uma lista de reservas com texto e hora
+var reservas = {"seg": [("coral", 8), ("xadrez", 10)], "qua": [("robotica", 9)], "sex": []};
+
+funcao reservar(dia: texto, nome: texto, hora: inteiro): logico {
+    para cada (quem, quando_) em reservas[dia] {
+        se quando_ == hora {
+            escreva(nome, "bateu com", quem);
+            retorna falso;
+        }
+    }
+    reservas[dia].adicionar((nome, hora));
+    retorna verdadeiro;
+}
+
+reservar("qua", "danca", 9);
+reservar("sex", "teatro", 14);
+reservar("seg", "yoga", 11);
+para cada dia em ["seg", "qua", "sex"] {
+    escreva(dia, tamanho(reservas[dia]), "reservas");
+}

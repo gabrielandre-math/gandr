@@ -3,7 +3,7 @@
 // com a de agora acesa e, do lado de cada uma, o que ela devolveu.
 import type { Acontecimento, Estado } from './acontecimentos';
 import { novo, type Atores } from './arranjo';
-import { nota } from './medidas';
+import { larguraDe, nota } from './medidas';
 import { cortar, VAO } from './acontecimentos';
 import type { Bloco } from './planta';
 import { ehRef, recursaoEm, type Montao, type Passo, type Valor } from './rastro';
@@ -35,7 +35,7 @@ export interface ArvoreDeChamadas {
   /** Por que nome sai cada galho, quando quem chamou guarda cada resposta numa variável diferente. */
   galho: (c: Chamada) => string | undefined;
   /** O desenho só do caminho aberto: de cada andar, as irmãs que já responderam. */
-  caminho: { w: number; h: number; passo: number; lado: number; linhas: number };
+  caminho: { w: number; h: number; passo: number; lado: number; linhas: number; beira: number };
   titulo: string;
   escrito: (c: Chamada, acabou: boolean) => string;
   /** O que ela devolveu fica escrito nela mesma, e não do lado. */
@@ -264,20 +264,25 @@ function montar(todas: Chamada[]): ArvoreDeChamadas | null {
   if (juntas) w -= 46;
   h = (andares - 1) * DESCE + ALTO;
   const lado = Math.min(NO_CAMINHO.irmas, Math.max(...irmas.map((xs) => xs.length)));
-  const passo = Math.max(...dela.map(largura)) + aoLado + 8;
+  // o nome do galho cabe do lado de fora da linha dele, dos dois lados
+  const nomeDoGalho = comNome && grupos.length ? Math.max(...grupos.flat().map((c) => c.guardaEm!.length)) * 19 * 0.6 + 14 : 0;
+  const larga = Math.max(...dela.map(largura));
+  const passo = Math.max(larga + aoLado, larga / 2 + nomeDoGalho) + 8;
+  const beira = Math.max(0, nomeDoGalho - Math.min(...dela.map(largura)) / 2);
   const linhas = Math.min(NO_CAMINHO.linhas, andares);
   const simples = funcao.split('.').pop()!;
+  const titulo = !volta && mostra.length === (pedaco ? dela[0].vetores.size + nomes.length : nomes.length) ? `chamadas de ${simples}(${mostra.join(', ')})` : `chamadas de ${simples}: ${escreve.join(', ')}`;
   return {
     raizes, dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
     galho: (c) => (comNome && grupos.length && (c.pai?.funcao === funcao) ? c.guardaEm : undefined),
-    caminho: { passo, lado, linhas, w: lado * passo - 28, h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
-    titulo: !volta && mostra.length === (pedaco ? dela[0].vetores.size + nomes.length : nomes.length) ? `chamadas de ${simples}(${mostra.join(', ')})` : `chamadas de ${simples}: ${escreve.join(', ')}`,
+    caminho: { passo, lado, linhas, beira, w: Math.max(beira + lado * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : 0), 20)), h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
+    titulo,
   };
 }
 const todasAcima = (c: Chamada): Chamada[] => (c.pai ? [c.pai, ...todasAcima(c.pai)] : []);
 
 /** O cartão de uma chamada, o que ela devolveu e a linha até quem a chamou. */
-function porChamada(m: Atores, a: ArvoreDeChamadas, c: Chamada, q: { agora: number; aberta: Chamada | null }, [x, y]: [number, number], pai?: [number, number]) {
+function porChamada(m: Atores, a: ArvoreDeChamadas, c: Chamada, q: { agora: number; aberta: Chamada | null }, [x, y]: [number, number], pai?: [number, number], pertoDela = false) {
   const k = c.nasce;
   const acesa = c === q.aberta;
   const acabou = c.acaba > 0 && c.acaba <= q.agora;
@@ -288,7 +293,9 @@ function porChamada(m: Atores, a: ArvoreDeChamadas, c: Chamada, q: { agora: numb
   const meio: [number, number] = [(de[0] + ate[0]) / 2, (de[1] + ate[1]) / 2];
   m.set(`liga:chamada:${k}`, novo({ forma: 'aresta', pontos: [de, meio, ate], x: de[0], y: de[1], w: 2.4, apagado: acesa ? 0.1 : 0.5, camada: -1 }));
   const nome = a.galho(c);
-  if (nome) m.set(`galho:chamada:${k}`, novo({ forma: 'texto', x: meio[0] + (ate[0] < de[0] ? -10 : 10), y: meio[1], anc: ate[0] < de[0] ? 'd' : 'e', texto: nome, tam: 19, apagado: 0.35, camada: 2 }));
+  // no desenho do caminho as linhas se inclinam muito: o nome fica junto da chamada, do lado de fora da linha
+  if (nome && pertoDela) m.set(`galho:chamada:${k}`, novo({ forma: 'texto', x: x + (ate[0] < de[0] - 8 ? -10 : 10), y: ate[1] - 13, anc: ate[0] < de[0] - 8 ? 'd' : 'e', texto: nome, tam: 19, apagado: 0.35, camada: 2 }));
+  else if (nome) m.set(`galho:chamada:${k}`, novo({ forma: 'texto', x: meio[0] + (ate[0] < de[0] ? -10 : 10), y: meio[1], anc: ate[0] < de[0] ? 'd' : 'e', texto: nome, tam: 19, apagado: 0.35, camada: 2 }));
 }
 
 /** O desenho das chamadas já feitas num estado. Nada antes da primeira. */
@@ -320,7 +327,7 @@ export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado): Bloco | null {
   const q = quando.get(e);
   const raiz = q && a.raizes.findLast((r) => r.nasce <= q.agora);
   if (!raiz) return null;
-  const { w, h, passo, lado, linhas } = a.caminho;
+  const { w, h, passo, lado, linhas, beira } = a.caminho;
   return {
     w,
     h,
@@ -332,14 +339,14 @@ export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado): Bloco | null {
       const andares = [feitas(a.raizes), ...caminho.map((c) => feitas(c.filhas))].filter((xs) => xs.length);
       const pula = Math.max(0, andares.length - linhas);
       const y0 = y - h / 2 + 44 + ALTO / 2;
-      nota(m, 'chamadas', pula ? `${a.titulo}, com mais ${pula} em cima` : a.titulo, x, y - h / 2 + 10);
+      nota(m, 'chamadas', pula ? `${a.titulo}, com mais ${pula} em cima` : a.titulo, x - w / 2 + beira, y - h / 2 + 10, 'e');
       const onde = new Map<Chamada, [number, number]>();
       andares.slice(pula).forEach((xs, i) => {
         // a que está no caminho não sai do quadro quando há mais irmãs do que lugares
         const ultimas = xs.slice(-lado);
-        ultimas.forEach((c, j) => onde.set(c, [x - w / 2 + a.largura(c) / 2 + j * passo, y0 + i * NO_CAMINHO.desce]));
+        ultimas.forEach((c, j) => onde.set(c, [x - w / 2 + beira + a.largura(c) / 2 + j * passo, y0 + i * NO_CAMINHO.desce]));
       });
-      for (const [c, em] of onde) porChamada(m, a, c, q, em, a.raizes.includes(c) ? undefined : onde.get(c.pai!));
+      for (const [c, em] of onde) porChamada(m, a, c, q, em, a.raizes.includes(c) ? undefined : onde.get(c.pai!), true);
     },
   };
 }

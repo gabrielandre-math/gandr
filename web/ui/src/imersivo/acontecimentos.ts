@@ -1109,7 +1109,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           feitas.add(daLinha);
         }
         prontos.add(fazendo);
-        por(k, 'nasce', quem && B < A - 1 ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b.cena ?? b, fazendo) : (b.cena ?? b), a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b.cena ?? b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
+        por(k, 'nasce', quem && (B < A - 1 || (A > 2 && b.quadros[A - 2]?.funcao !== a.quadros[A - 2].funcao)) ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b.cena ?? b, fazendo) : (b.cena ?? b), a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b.cena ?? b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
           alvo: { objeto: fazendo, pecas: [`no:${fazendo}`] },
           marco: 'criação',
           ...(quem ? { linha: quem.linha, trecho: [0, 999] as [number, number] } : {}),

@@ -1956,7 +1956,17 @@ impl<'a> Analise<'a> {
                 // `0..ciclos`, com um número que não muda, é quantas voltas dar
                 let parado = |l: &Lugar| self.mudam.get(l).is_none_or(|ms| ms.len() < 2);
                 let conta_voltas = v.aberto && numero(v.inicio) == Some(0);
-                for q in &self.posicoes(v.em, v.fim) {
+                // em `p..p + quantos`, o que se soma ao começo é um tamanho
+                let fim = match &sem_desembrulhar(v.fim).tipo {
+                    ExprK::Binaria(OpBin::Soma, a, _)
+                        if self.lugar(v.em, a).is_some()
+                            && self.lugar(v.em, a) == self.lugar(v.em, v.inicio) =>
+                    {
+                        a
+                    }
+                    _ => v.fim,
+                };
+                for q in &self.posicoes(v.em, fim) {
                     if conta_voltas && parado(q) {
                         continue;
                     }
@@ -2088,7 +2098,7 @@ impl<'a> Analise<'a> {
     }
 
     /// As tabelas guardadas numa fileira só.
-    fn dobras(&self) -> Vec<(usize, Lugar, Conta)> {
+    fn dobras(&self, c: &Conclusoes) -> Vec<(usize, Lugar, Conta)> {
         let mut v: Vec<(usize, Lugar, Conta)> = Vec::new();
         for x in self.indices.iter().filter(|x| x.eixo == 0) {
             // também quando a conta foi guardada antes: `var pos = l * 5 + c`
@@ -2108,7 +2118,28 @@ impl<'a> Analise<'a> {
                 let k = &dela(false, None)?.2;
                 dela(true, Some(k)).map(|q| q.2.clone())
             };
-            if let Some(k) = self.larga(x.em, x.expr).or(guardada).or_else(partida) {
+            // a posição pode ter saído de uma função e se partir só em quem a
+            // chamou: aí o `5` é um número escrito ou uma constante de todos
+            let noutra = || {
+                let vale = |k: &Conta| match k {
+                    Conta::Numero(_) => true,
+                    Conta::Var(l) => l.escopo == Escopo::Global && self.constantes.contains(l),
+                    _ => false,
+                };
+                let dela = |resto: bool, k: Option<&Conta>| {
+                    let mut qs = self.quocientes.iter();
+                    qs.find(|q| {
+                        q.3 == resto
+                            && k.is_none_or(|k| q.2 == *k)
+                            && vale(&q.2)
+                            && c.de(&q.1).contains(&(x.base.clone(), 0))
+                    })
+                };
+                let k = &dela(false, None)?.2;
+                dela(true, Some(k)).map(|q| q.2.clone())
+            };
+            let achada = self.larga(x.em, x.expr).or(guardada);
+            if let Some(k) = achada.or_else(partida).or_else(noutra) {
                 let y = (self.funcao(x.em), x.base.clone(), k);
                 if !v.contains(&y) {
                     v.push(y);
@@ -2809,7 +2840,7 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
     r.indices = an.indices_de_cada(&r.rotulos);
     r.fora = an.campos_de_outra(&c);
     r.retas = an.retas(&c);
-    r.dobras = an.dobras();
+    r.dobras = an.dobras(&c);
     r.aneis = an.aneis();
     r.leem = std::mem::take(&mut an.leem);
     for x in an.indices.iter().filter(|x| x.eixo == 1) {
