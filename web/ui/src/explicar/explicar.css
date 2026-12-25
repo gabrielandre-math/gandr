@@ -93,8 +93,6 @@
 .explicar-pergunta { width: fit-content; max-width: 84%; margin-left: auto !important; padding: 9px 15px !important; border-radius: 19px 19px 6px 19px; background: var(--suave); font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .explicar-dele { display: flex; gap: 11px; margin-top: 16px; }
 .explicar-dele > div { flex: 1; min-width: 0; }
-.mascote { display: block; position: relative; }
-.mascote canvas { position: absolute; bottom: 0; display: block; pointer-events: none; }
 .mascote-rosto { flex: none; width: 34px; height: 34px; margin-top: -4px; }
 .explicar-nome { display: block; font-size: 14.5px; font-weight: 620; line-height: 26px; }
 .explicar-texto { font-size: 16px; line-height: 1.6; }

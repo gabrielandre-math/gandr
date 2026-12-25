@@ -1,10 +1,11 @@
-import { Component, useEffect, useRef, type ReactNode } from 'react';
+import { cloneElement, Component, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { CircleAlert, Lightbulb } from 'lucide-react';
 import { definir, useEstado, type CaixaDeErro, type Diagnostico } from '../estado';
 import * as c from '../controle';
 import { GD, type Trecho } from '../legado';
 import { BotaoIa } from './RespostaIa';
+import { MascoteAqui } from '../explicar/mascotes/Aqui';
 
 export function LinkLinha({ linha, coluna, arquivo, children }: { linha: number; coluna?: number; arquivo?: string; children?: ReactNode }) {
   const n = useEstado((s) => s.arquivos.length);
@@ -16,10 +17,11 @@ export function LinkLinha({ linha, coluna, arquivo, children }: { linha: number;
   );
 }
 
-export function Vazio({ icone, titulo, children }: { icone: ReactNode; titulo: string; children?: ReactNode }) {
+export function Vazio({ icone, titulo, children, mascote }: { icone: ReactNode; titulo: string; children?: ReactNode; /** Entra no lugar do ícone. */ mascote?: ReactElement<{ reserva?: ReactNode }> }) {
+  const desenho = <span className="vazio-icone" aria-hidden>{icone}</span>;
   return (
     <motion.div className="vazio" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, type: 'spring', stiffness: 300, damping: 30 }}>
-      <span className="vazio-icone" aria-hidden>{icone}</span>
+      {mascote ? cloneElement(mascote, { reserva: desenho }) : desenho}
       <strong>{titulo}</strong>
       {children}
     </motion.div>
@@ -63,7 +65,8 @@ export function CaixaErro({ caixa }: { caixa: CaixaDeErro }) {
   const e = caixa.erro;
   const d: Diagnostico | undefined = caixa.diagnosticos.find((x) => x.severidade === 'erro' && x.codigo === e.codigo);
   return (
-    <motion.div className="caixa-erro" role="alert" initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 30 }}>
+    <motion.div className="caixa-erro com-mascote" role="alert" initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 30 }}>
+      <MascoteAqui lado={64} gesto="surpreso" humor="preocupado" vez={e} />
       <div className="titulo-erro">
         <CircleAlert size={15} />
         <span><ComCodigo texto={caixa.titulo || `erro ${e.codigo}: ${e.mensagem}`} /></span>

@@ -1,3 +1,4 @@
+import { MascoteAqui } from '../explicar/mascotes/Aqui';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, ChevronUp, Download, Eraser, Search, Send, Terminal, X } from 'lucide-react';
@@ -340,6 +341,10 @@ export async function salvarSaida() {
   }
 }
 
+/** Ele cumprimenta uma vez por visita. Depois, só está ali. */
+let cumprimentou = 0;
+const jaCumprimentou = () => !!cumprimentou && Date.now() - cumprimentou > 4000;
+
 export function Saida() {
   useEstado((s) => s.saidaVersao);
   const caixa = useEstado((s) => s.caixaErro);
@@ -351,6 +356,7 @@ export function Saida() {
   const [buscando, setBuscando] = useState(false);
   const [achado, setAchado] = useState<{ linha: number; vez: number; busca: string } | null>(null);
   const buffer = c.saidaDoPrograma;
+  useEffect(() => { cumprimentou ||= Date.now(); }, []);
 
   useEffect(() => setAchado(null), [id]);
 
@@ -402,7 +408,7 @@ export function Saida() {
               </div>
             ) : (
               <div className="rolagem">
-                <Vazio icone={<Terminal size={22} />} titulo="Nenhuma saída ainda">
+                <Vazio icone={<Terminal size={22} />} titulo="Nenhuma saída ainda" mascote={<MascoteAqui lado={92} gesto={jaCumprimentou() ? undefined : 'cumprimenta'} comNome />}>
                   <p>
                     {semTeclado() ? <>Toque em Executar para rodar o programa.</> : <>Rode o programa com <kbd>{teclaCtrl}</kbd> <kbd>Enter</kbd>.</>} O que ele escrever aparece aqui. As respostas do <code>leia()</code> também são digitadas aqui.
                   </p>

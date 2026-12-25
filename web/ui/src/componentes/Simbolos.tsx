@@ -1,6 +1,7 @@
 // Ir para símbolo: a estrutura do arquivo aberto (Ctrl+F12) e os símbolos de
 // todo o projeto (Shift duas vezes), como no Rider. As listas vêm do servidor
 // de linguagem (documentSymbol e workspace/symbol).
+import { MascoteAqui } from '../explicar/mascotes/Aqui';
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
 import { Search } from 'lucide-react';
@@ -160,7 +161,7 @@ export function Simbolos() {
               </button>
             </div>
             <Command.List className="paleta-lista">
-              <Command.Empty className="paleta-vazio">{vazio}</Command.Empty>
+              <Command.Empty className="paleta-vazio">{!carregando && <MascoteAqui lado={76} gesto="confuso" />}{vazio}</Command.Empty>
               {lista.map((s) => {
                 const e = ESPECIE[s.especie] || { nome: 'símbolo', classe: 'var' };
                 return (

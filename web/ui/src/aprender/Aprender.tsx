@@ -1,6 +1,7 @@
 // Aprender gandr.: os tópicos da linguagem num leitor de tela cheia, por cima do editor. Índice das
 // partes à esquerda, o texto no meio, "Nesta página" à direita em telas largas. Busca sem acento com
 // "/". Cada programa roda ali mesmo ou abre no editor. O livro inteiro também abre aqui.
+import { MascoteAqui } from '../explicar/mascotes/Aqui';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ChevronRight, Search, BookOpen } from 'lucide-react';
@@ -205,7 +206,7 @@ function Busca({ topicos, campo }: { topicos: Topico[]; campo: React.RefObject<H
             transition={{ duration: 0.14 }}
           >
             {achados.length === 0 ? (
-              <p className="ap-achados-vazio">Nenhum resultado para "{consulta.trim()}". Tente outra palavra ou o código do erro.</p>
+              <p className="ap-achados-vazio"><MascoteAqui lado={76} gesto="confuso" />Nenhum resultado para "{consulta.trim()}". Tente outra palavra ou o código do erro.</p>
             ) : (
               achados.map((a, i) => (
                 <button
@@ -293,12 +294,17 @@ function Inicio({ aoAbrirLivro }: { aoAbrirLivro: () => void }) {
   const programas = useMemo(() => TOPICOS.reduce((n, t) => n + t.blocos.filter((b) => b.tipo === 'trecho').length, 0), []);
   return (
     <article className="ap-artigo ap-inicio">
+      <div className="ap-inicio-topo">
+      <div>
       <h1>
         Aprender <Logo />
       </h1>
       <p className="ap-lead">
         {TOPICOS.length} tópicos curtos, do primeiro <code className="ap-cod">escreva</code> até classes, árvores e testes. Os {programas} programas de exemplo rodam aqui na página, e você pode abrir qualquer um no editor para mudar.
       </p>
+      </div>
+      <MascoteAqui lado={132} gesto="cumprimenta" comNome />
+      </div>
       <div className="ap-sumario">
         {grupos.map((g) => (
           <section key={g.parte} className="ap-sumario-parte">
@@ -355,6 +361,13 @@ function Artigo({ topico, lista, livro }: { topico: Topico; lista: Topico[]; liv
           </button>
         </p>
       )}
+      <div className="ap-fim">
+        <MascoteAqui lado={104} gesto="orgulhoso" vez={topico.id} />
+        <p>
+          <strong>{/^livro\/\d/.test(topico.id) ? 'Fim do capítulo' : 'Fim do tópico'}</strong>
+          {proximo ? `Depois vem ${proximo.titulo.replace(/^\d+\.\s*/, '')}.` : 'Era o último.'}
+        </p>
+      </div>
       <nav className="ap-vizinhos" aria-label="Tópico anterior e próximo">
         {anterior ? (
           <button type="button" className="ap-vizinho" onClick={() => irPara(anterior.id)}>
