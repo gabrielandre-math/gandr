@@ -228,14 +228,72 @@ export function cantosMacios(ps: Ponto[]): Ponto[] {
  * de onde a seta parte, quando ela é de uma casa que está dentro do cartão.
  */
 export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = [], sai?: number, faixas = [18, 28]): Ponto[] {
+  // de um passo para o outro os cartões quase nunca saem do lugar: o mesmo caminho serve
+  const n = (x: number) => Math.round(x);
+  const chave = `${[a, b, ...outros].map((o) => `${n(o.x)} ${n(o.y)} ${n(o.w)} ${n(o.h)} ${o.vale ?? 1}`).join()}|${tracos.map((t) => t.map(([x, y]) => `${n(x)} ${n(y)}`).join()).join('/')}|${sai === undefined ? '' : n(sai)}|${faixas.length}`;
+  const ja = caminhos.get(chave);
+  if (ja) return ja.map(([x, y]) => [x, y]);
+  const r = procurarVao(a, b, outros, tracos, sai, faixas);
+  if (caminhos.size > 3000) caminhos.clear();
+  caminhos.set(chave, r);
+  return r.map(([x, y]) => [x, y]);
+}
+const caminhos = new Map<string, Ponto[]>();
+
+/** Quanto custa andar por um trecho reto, em pé ou deitado: o que ele atravessa, o que encosta e o que corta. */
+function custoDosTrechos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][]) {
+  const linhas = tracos.flatMap((t) => t.slice(1).map((q, i) => [t[i][0], t[i][1], q[0], q[1]] as const));
+  /** O comprimento do trecho dentro da peça. */
+  const nela = (o: Peso, x0: number, y0: number, x1: number, y1: number, folga: number) => {
+    const [w, h] = [o.w / 2 + folga, o.h / 2 + folga];
+    const [dx, dy] = [Math.min(x1, o.x + w) - Math.max(x0, o.x - w), Math.min(y1, o.y + h) - Math.max(y0, o.y - h)];
+    return dx < 0 || dy < 0 || (x0 === x1 ? dx <= 0 && Math.abs(x0 - o.x) >= w : dy <= 0 && Math.abs(y0 - o.y) >= h) ? 0 : x0 === x1 ? dy : dx;
+  };
+  // milhares de caminhos dividem as mesmas poucas centenas de trechos
+  const guardados = [new Map<number, number>(), new Map<number, number>()];
+  const inteiro = (v: number) => Math.min(8191, Math.max(0, Math.round(v) + 4096));
+  return (p: Ponto, q: Ponto, noMeio: boolean): number => {
+    const [x0, x1] = p[0] < q[0] ? [p[0], q[0]] : [q[0], p[0]];
+    const [y0, y1] = p[1] < q[1] ? [p[1], q[1]] : [q[1], p[1]];
+    const k = ((inteiro(x0) * 8192 + inteiro(y0)) * 8192 + inteiro(x1)) * 8192 + inteiro(y1);
+    const deles = guardados[noMeio ? 1 : 0];
+    const ja = deles.get(k);
+    if (ja !== undefined) return ja;
+    let c = 0;
+    for (const o of outros) {
+      const perto = nela(o, x0, y0, x1, y1, 11);
+      if (perto) c += (perto * 5 + nela(o, x0, y0, x1, y1, 4) * 40) * (o.vale ?? 1);
+    }
+    if (noMeio) c += (nela(b, x0, y0, x1, y1, 0) + nela(a, x0, y0, x1, y1, 6)) * 40;
+    const emPe = x0 === x1;
+    for (const [cx, cy, ex, ey] of linhas) {
+      if (Math.max(cx, ex) < x0 - 9 || Math.min(cx, ex) > x1 + 9 || Math.max(cy, ey) < y0 - 9 || Math.min(cy, ey) > y1 + 9) continue;
+      // de que lado do trecho cada ponta da outra está, e onde as duas retas se encontram
+      const [f, g] = emPe ? [cx - x0, ex - x0] : [cy - y0, ey - y0];
+      const [u, v] = emPe ? [cy, ey] : [cx, ex];
+      const [m0, m1] = emPe ? [y0, y1] : [x0, x1];
+      if (f * g < 0) {
+        const em = u + ((v - u) * f) / (f - g);
+        if (em > m0 && em < m1) c += 700;
+      }
+      if (Math.abs(f) <= 9 && Math.abs(g) <= 9) c += Math.max(0, Math.min(m1, Math.max(u, v)) - Math.max(m0, Math.min(u, v))) * 5;
+    }
+    deles.set(k, c);
+    return c;
+  };
+}
+
+function procurarVao(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][], sai: number | undefined, faixas: number[]): Ponto[] {
   const F = 5;
   // o último trecho cabe a ponta
   const ENTRA = [24, 36, 13];
   const [ae, ad, ac, ab] = [a.x - a.w / 2, a.x + a.w / 2, a.y - a.h / 2, a.y + a.h / 2];
   const [be, bd, bc, bb] = [b.x - b.w / 2, b.x + b.w / 2, b.y - b.h / 2, b.y + b.h / 2];
   const todos = [a, b, ...outros];
-  const colunas = [...new Set(todos.flatMap((o) => faixas.flatMap((f) => [o.x - o.w / 2 - f, o.x + o.w / 2 + f])).map(Math.round))];
-  const fileiras = [...new Set(todos.flatMap((o) => [18, 28].flatMap((f) => [o.y - o.h / 2 - f, o.y + o.h / 2 + f])).map(Math.round))];
+  // dois corredores quase no mesmo lugar são um só
+  const semVizinhos = (xs: number[]) => xs.map(Math.round).sort((x, y) => x - y).filter((x, i, v) => !i || x - v[i - 1] > 2);
+  const colunas = semVizinhos(todos.flatMap((o) => faixas.flatMap((f) => [o.x - o.w / 2 - f, o.x + o.w / 2 + f])));
+  const fileiras = semVizinhos(todos.flatMap((o) => [18, 28].flatMap((f) => [o.y - o.h / 2 - f, o.y + o.h / 2 + f])));
   const x0 = sai ?? a.x;
   const xb = Math.max(be + Math.min(20, b.w / 3), Math.min(bd - Math.min(20, b.w / 3), x0));
   const candidatos: Ponto[][] = [];
@@ -267,15 +325,13 @@ export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = 
   }
   let melhor: { nota: number; ps: Ponto[] } | null = null;
   const pesados = candidatos.map((ps) => ({ ps, base: comprido(ps) + ps.length * 26 })).sort((x, y) => x.base - y.base);
+  const custo = custoDosTrechos(a, b, outros, tracos);
   for (const { ps, base } of pesados) {
     if (melhor && base >= melhor.nota) break;
-    const limpo = ps.filter((p, i) => !i || Math.hypot(p[0] - ps[i - 1][0], p[1] - ps[i - 1][1]) > 0.5);
-    let nota = base + atras(limpo, outros, 4) * 40 + (atras(limpo.slice(1, -1), [b], 0) + atras(limpo.slice(1, -1), [a], 6)) * 40;
-    if (melhor && nota >= melhor.nota) continue;
-    // rente a um cartão ele parece sair dele, e junto de outro caminho os dois se leem como um só
-    const [junto, corta] = comOutros(limpo, tracos);
-    nota += atras(limpo, outros, 11) * 5 + junto * 5 + corta * 700;
-    if (!melhor || nota < melhor.nota) melhor = { nota, ps: limpo };
+    let nota = base;
+    for (let i = 1; i < ps.length && (!melhor || nota < melhor.nota); i++) nota += custo(ps[i - 1], ps[i], i > 1 && i < ps.length - 1);
+    if (!melhor || nota < melhor.nota) melhor = { nota, ps };
   }
+  if (melhor) melhor.ps = melhor.ps.filter((p, i, v) => !i || Math.hypot(p[0] - v[i - 1][0], p[1] - v[i - 1][1]) > 0.5);
   return melhor ? cantosMacios(melhor.ps) : [[a.x, a.y], [b.x, b.y]];
 }

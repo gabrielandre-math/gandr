@@ -553,7 +553,7 @@ export function curva(a: Lugar, b: Lugar, curvar: number): [number, number][] {
 /** O cartão que aponta para si mesmo: a seta sai de um lado, dá a volta por fora e entra por baixo. */
 function alca(a: Lugar): [number, number][] {
   const [dx, dy] = [a.x + a.w / 2, a.y + a.h / 2];
-  const [fora, entra, sai] = [dx + 26, a.x + a.w * 0.24, dy - Math.min(26, a.h * 0.3)];
+  const [fora, entra, sai] = [dx + 16, a.x + a.w * 0.24, dy - Math.min(26, a.h * 0.3)];
   return cantosMacios([[dx + 5, sai], [fora, sai], [fora, dy + 36], [entra, dy + 36], [entra, dy + 9]]);
 }
 /** Da casa que guarda o objeto, em `x`, até ele, numa reta que sai por baixo ou por cima do cartão. */
@@ -640,7 +640,9 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           if (o.emPe) for (const [x, ns] of nomes) {
             const n = o.onde.get(x)!;
             const w = larguraDe(Math.max(...ns.map((t) => t.length)), 25);
-            outras.push({ ...n, x: x0 + n.x - n.w / 2 - 14 - w / 2, y: y0 + n.y, w: w + 8, h: ns.length * 29, no: true });
+            // com o vetor deles do lado esquerdo, o vão é das setas que vêm dele
+            const vao = o.doVetor.size ? 90 : 8;
+            outras.push({ ...n, x: x0 + n.x - n.w / 2 - 14 - (w + vao) / 2 + 4, y: y0 + n.y, w: w + vao, h: ns.length * 29, no: true });
           }
           const casa = casaDe.get(`${id}.${campo}`);
           const deOutros = feitas.flatMap((f) => (f.de === id ? [] : [f.pontos]));

@@ -638,6 +638,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       return a && b ? [{ chave, a, b }] : [];
     });
     const outras = [...m].flatMap(([k, a]) => (a.forma === 'aresta' || a.forma === 'moldura' || /^(num|indice|nome|classe|valor|campo|rotulo):/.test(k) ? [] : [{ x: a.x, y: a.y, w: Math.max(a.w, a.texto.length * a.tam * 0.5), h: Math.max(a.h, a.tam) }]));
+    // um nome que já tem o lugar certo, ao lado do cartão dele, também não se risca
+    for (const [k, x] of m) if (k.startsWith('nome:') && !x.lugares && x.anc === 'd') outras.push({ x: x.x - (x.texto.length * x.tam * 0.3), y: x.y, w: x.texto.length * x.tam * 0.6, h: x.tam });
     // os números das posições e os nomes dos índices, em volta das casas: a seta sai depois deles
     const escritos = [...m].flatMap(([k, a]) => {
       if (!/^(num|indice):/.test(k) || !k.startsWith(`num:${d.id}:0:`) && !k.startsWith('indice:') || a.alfa < 0.1) return [];
@@ -675,7 +677,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const temSetas = (id: number): boolean => {
     if (!decididas) {
       const conta = new Map<number, [number, number]>();
-      const pulo = Math.max(1, Math.floor(passos.length / 24));
+      const pulo = Math.max(1, Math.floor(passos.length / 16));
       for (let i = 0; i < passos.length; i += pulo) {
         const e = { passo: passos[i], pecas: {} } as Estado;
         const { m, ds, tem } = porPecas(e);
@@ -796,6 +798,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return null;
   };
   const pontos = new WeakMap<Estado, { x: number; y: number; z: number }>();
+  // a amostra das setas é tirada ao abrir, e não no meio do primeiro gesto
+  if (passos.some(temObjetos)) temSetas(-1);
   return {
     cenario: 'geral',
     vies: 0.3,
