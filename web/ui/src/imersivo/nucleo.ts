@@ -1,7 +1,7 @@
 // As estruturas que o núcleo já desenha (pilha, fila, lista, árvore, grafo): as mesmas peças, maiores.
 import { cortar, filhosDe } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
-import { deLado, emDuasColunas, grafoEmPe } from './emPe';
+import { arvoresEmPe, deLado, emDuasColunas, grafoEmPe } from './emPe';
 import { noGrafo, type NoGrafo } from './grafo';
 import { ehRef, type Desenho, type Passo, type Peca } from './rastro';
 import { emTexto } from './nome';
@@ -99,6 +99,20 @@ export function soArvore(c: CenaDoNucleo): CenaDoNucleo | null {
   return { largura, altura: Math.min(...ys) - 30, pecas: pecas.map(andar) };
 }
 
+/** O que o programa anota num nó vem com o nome do campo cortado: `salario 15.0` era `salarioBase`. Aqui ele volta inteiro. */
+function comNomesInteiros(c: CenaDoNucleo, p: Passo): CenaDoNucleo {
+  let mudou = false;
+  const pecas = c.pecas.map((q) => {
+    const m = q.tipo === 'texto' ? /^o(\d+)\.r\d*$/.exec(q.chave ?? '') : null;
+    const [, nome, valor] = m ? (/^([\p{L}\d_]+)…? (.*)$/u.exec(q.texto ?? '') ?? []) : [];
+    const campos = Object.keys((m && nome && p.montao[m[1]]?.campos) || {});
+    const inteiro = nome && !campos.includes(nome) ? campos.find((x) => x.startsWith(nome)) : undefined;
+    if (!inteiro) return q;
+    mudou = true;
+    return { ...q, texto: `${cortar(inteiro, 16)} ${valor}` };
+  });
+  return mudou ? { ...c, pecas } : c;
+}
 /** Numa fileira de baldes, o nome de quem segura um deles (`balde`) fica no fim da linha dele, do começo ao fim do laço. */
 function comBaldeNaMao(c: CenaDoNucleo, d: Desenho, p: Passo): CenaDoNucleo {
   const linhas = p.montao[String(d.id)]?.itens;
@@ -117,7 +131,7 @@ function comBaldeNaMao(c: CenaDoNucleo, d: Desenho, p: Passo): CenaDoNucleo {
 }
 
 export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
-  const inteira = comBaldeNaMao(naTela(d, estreita), d, p);
+  const inteira = comNomesInteiros(comBaldeNaMao(naTela(d, estreita), d, p), p);
   const c = cenasDe(t, p);
   const maior = c.cena.get(d.id) ?? [0, 0];
   const cheia: [number, number] = [Math.max(maior[0], inteira.largura), Math.max(maior[1], inteira.altura)];
@@ -129,13 +143,15 @@ export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolea
   if (lugarSo) formas.push({ ...blocoDaCena(d, so ?? d.cena!, lugarSo, t, g, paresInteiros(d, p), daChamada.get(p)), perde: 0.12 });
   // uma árvore larga demais para a tela em pé: os filhos embaixo do pai, recuados
   const recuada = c.recuada.get(d.id);
-  const lista = recuada && recuada.contra < recuada.vezes * 0.4 && cheia[0] > 420 ? deLado(d) : null;
-  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p)), perde: 0.2 });
+  // com um filho sozinho o lado dele se perde: só quando de outro jeito a letra não se leria
+  const seguro = !!recuada && recuada.contra < recuada.vezes * 0.4;
+  const lista = recuada && (seguro ? cheia[0] > 420 : cheia[0] > 620) ? deLado(d) : null;
+  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, g, null, daChamada.get(p)), perde: seguro ? 0.2 : 0.6 });
   c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, g, null, daChamada.get(p)), perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   const menores = (b: Bloco) => (b.w > (estreita ? 560 : 1200) || b.h > (estreita ? 800 : 560) ? [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), k })) : []);
   const lugarVirado = c.virados.get(d.id);
-  const virado = lugarVirado ? (estreita ? grafoEmPe(d) : (emDuasColunas(d) ?? inteira)) : null;
+  const virado = lugarVirado ? (estreita ? (d.forma === 'árvore' ? (arvoresEmPe(d) ?? inteira) : grafoEmPe(d)) : (emDuasColunas(d) ?? inteira)) : null;
   const outro = virado ? blocoDaCena(d, virado, lugarVirado!, t, g, null, daChamada.get(p)) : null;
   return [...formas, ...(outro ? [outro] : []), ...menores(formas[0]), ...(outro ? menores(outro) : [])];
 }

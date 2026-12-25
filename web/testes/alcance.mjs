@@ -74,7 +74,7 @@ async function olhar(p) {
       const aqui = `acontecimento ${i + 1}, ${e.frase[0]}`;
       const atores = arranjo.atores(e.para);
       if (!atores.size) falhou(`${onde}, tela vazia`)(aqui);
-      if (onde === 'computador' && arranjo.camera(e.para).passeia) falhou(`${onde}, a cena não cabe`)(aqui);
+      if (arranjo.camera(e.para).passeia) falhou(`${onde}, a cena não cabe`)(aqui);
       if (quebrado(m.quadro(arranjo, e, 0.7, linhas(e.arquivo)[e.linha - 1] ?? '', { tema: m.TEMAS.escuro, tela, medir }))) falhou(`${onde}, posição sem número`)(aqui);
     }
   }

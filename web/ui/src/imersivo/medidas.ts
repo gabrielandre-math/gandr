@@ -2,7 +2,7 @@
 // o título, a nota, a janela de uma estrutura enorme e os textos lidos letra por letra.
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
-import { apertar, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
+import { apertar, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
 import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor } from './rastro';
 import { emCasa, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
@@ -50,6 +50,8 @@ export interface Tamanhos {
   tabela: Map<number, [number, number]>;
   /** As variáveis que já apontaram para uma linha e para uma coluna de cada tabela. */
   eixos: Map<number, [Set<string>, Set<string>]>;
+  /** Os vetores de textos do mesmo tamanho que formam um desenho, com uma linha embaixo da outra (`#..#`), e quantas letras cada linha tem. */
+  figuras: Map<number, number>;
   /** As estruturas que têm um desenho do núcleo em algum passo. */
   desenhadas: Set<number>;
   /** O trecho em fases, e o tamanho dos desenhos em cada uma: montar solto e usar ligado pedem lugares diferentes. */
@@ -172,7 +174,65 @@ export function anotarEspera(passos: Passo[]) {
   }
 }
 
-export const separar = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
+export const deValores = (o: Passo['montao'][string] | undefined): o is Passo['montao'][string] & { itens: Valor[] } => !!o?.itens && o.tipo !== 'tupla' && o.itens.every((x) => !ehRef(x));
+/** Os textos das casas de um desenho, na ordem. */
+const escritosEm = (d: Desenho, comeco = '') => d.cena!.pecas.filter((q) => (q.tipo === 'caixa' || q.tipo === 'circulo') && (!q.papel || q.papel === 'valor') && q.texto && (q.chave ?? '').startsWith(comeco)).map((q) => q.texto!);
+
+/**
+ * O desenho de um objeto mostra um dos vetores dele, e o de uma árvore, o valor
+ * de cada nó. O que o objeto guarda e ninguém mostra ganha o vetor dele: a
+ * segunda pilha de uma pilha com mínimo, as vendas que o método do nó percorre.
+ */
+export function anotarEsquecidos(passos: Passo[]) {
+  /** De cada campo, se ele é o que o desenho mostra em todos os passos. */
+  const mostra = new Map<string, boolean>();
+  const usam = new Map<string, Set<string>>();
+  const vistos = new Set<unknown>();
+  for (const p of passos) {
+    const q = p.quadros[p.quadros.length - 1];
+    if (q) for (const n of p.daLinha ?? []) (usam.get(q.funcao) ?? usam.set(q.funcao, new Set()).get(q.funcao)!).add(n);
+    for (const d of p.desenhos) {
+      const o = d.cena && d.forma !== 'grafo' && d.forma !== 'árvore' ? p.montao[String(d.id)] : undefined;
+      if (!o?.campos || vistos.has(d.cena)) continue;
+      vistos.add(d.cena);
+      const escritos = escritosEm(d).slice().sort().join();
+      for (const [campo, v] of Object.entries(o.campos)) {
+        const c = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+        if (!deValores(c)) continue;
+        const k = `${d.id}.${campo}`;
+        mostra.set(k, mostra.get(k) !== false && c.itens.map((x) => x.texto ?? '').sort().join() === escritos);
+      }
+    }
+  }
+  const novo = (id: number, nome: string, antes: Passo | undefined, p: Passo): Desenho => {
+    const [a, b] = [antes, p].map((x) => x?.montao[String(id)]?.itens ?? []);
+    const escritas = b.flatMap((v, k) => (antes?.montao[String(id)] && a[k]?.texto !== v.texto ? [[k, k]] : []));
+    return { id, forma: 'vetor', nomes: [nome], marcas: { lidas: [], escritas, passadas: [], linhas: [] } };
+  };
+  passos.forEach((p, i) => {
+    for (const d of [...p.desenhos]) {
+      const o = d.cena ? p.montao[String(d.id)] : undefined;
+      for (const [campo, v] of Object.entries(o?.campos ?? {})) {
+        if (!ehRef(v) || mostra.get(`${d.id}.${campo}`) !== false || p.desenhos.some((x) => x.id === v.ref)) continue;
+        // só quando se sabe qual é o que o desenho mostra
+        if ([...mostra].some(([k, sim]) => sim && k.startsWith(`${d.id}.`))) p.desenhos.push({ ...novo(v.ref, `${d.nomes[0] ? `${d.nomes[0]}.` : ''}${campo}`, passos[i - 1], p), espera: d.espera });
+      }
+    }
+    const q = p.quadros[p.quadros.length - 1];
+    const isto = q?.variaveis.find((v) => v.nome === 'isto')?.valor;
+    if (!ehRef(isto) || q.funcao === 'construtor' || !p.cobertas?.includes(isto.ref)) return;
+    const no = p.desenhos.find((d) => d.cena?.pecas.some((x) => x.chave === `o${isto.ref}`));
+    if (!no) return;
+    for (const [campo, v] of Object.entries(p.montao[String(isto.ref)]?.campos ?? {})) {
+      const c = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+      if (!deValores(c) || !c.itens.length || !usam.get(q.funcao)?.has(campo) || p.desenhos.some((x) => x.id === v.ref)) continue;
+      const escritos = escritosEm(no, `o${isto.ref}`).join(' ');
+      if (!c.itens.every((x) => escritos.includes(x.texto ?? ''))) p.desenhos.push(novo(v.ref!, `isto.${campo}`, undefined, p));
+    }
+  });
+}
+
+const separar = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
 export const separados = new Map<string, string[]>();
 /** As letras de um texto, como o programa as conta. */
 export function letrasDe(t: string): string[] {
@@ -294,7 +354,7 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
         if (r) [m.w, m.h] = [Math.max(m.w, r.largura), Math.max(m.h, r.altura)];
         t.recuada.set(d.id, m);
       }
-      const colunas = estreita ? null : emDuasColunas(d);
+      const colunas = estreita ? arvoresEmPe(d) : emDuasColunas(d);
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
       const so = soArvore(d.cena);
       if (so) t.soArvore.set(d.id, [Math.max(t.soArvore.get(d.id)?.[0] ?? 0, so.largura), Math.max(t.soArvore.get(d.id)?.[1] ?? 0, so.altura)]);
@@ -304,14 +364,13 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
       emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
     }
   // enquanto as listas são só uma ou duas, elas continuam como estão
-  if (!estreita)
-    for (const p of passos)
-      for (const d of p.desenhos) {
-        const [w, h] = t.virados.get(d.id) ?? [0, 0];
-        if (!w || !d.cena || emDuasColunas(d)) continue;
-        const c = apertar(d);
-        t.virados.set(d.id, [Math.max(w, c.largura), Math.max(h, c.altura)]);
-      }
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      const [w, h] = t.virados.get(d.id) ?? [0, 0];
+      if (!w || !d.cena || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : emDuasColunas(d))) continue;
+      const c = naTela(d, estreita);
+      t.virados.set(d.id, [Math.max(w, c.largura), Math.max(h, c.altura)]);
+    }
   for (const [id, n] of emFila) if (n > 3) t.dobradas.set(id, [2, 3, 4].filter((k) => n / k >= 1.5).map((k) => ({ porLinha: Math.ceil(n / k), w: 0, h: 0 })));
   for (const p of passos)
     for (const d of p.desenhos)
@@ -325,8 +384,18 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
   return t;
 }
 
+/** Quantas letras tem cada linha, quando os textos têm todos o mesmo tamanho e são feitos de poucos sinais; 0 quando não. */
+function figuraDe(xs: Valor[], antes?: number): number {
+  const ts = xs.map((x) => (x.tipo === 'texto' ? (x.texto ?? '').replace(/^"([\s\S]*)"$/, '$1') : ''));
+  const n = ts[0].length;
+  if (n < 4 || (antes !== undefined && antes !== n) || ts.some((t) => t.length !== n)) return 0;
+  const sinais = new Set(ts.join(''));
+  // palavras têm letras variadas; um desenho repete meia dúzia de sinais
+  return sinais.size <= 8 && [...sinais].some((c) => !/[\p{L}\d]/u.test(c)) ? n : 0;
+}
+
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), antes: new Set(), depois: new Set() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   for (const p of passos) {
@@ -368,11 +437,13 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         maior(t.itens, d.id, xs.length);
         if (pelaClasse(xs, p)) t.pelaClasse.add(d.id);
         const escrita = escritaDe(p, t.pelaClasse.has(d.id));
+        if (d.forma === 'vetor' && o.itens?.length) t.figuras.set(d.id, t.figuras.get(d.id) === 0 ? 0 : figuraDe(o.itens, t.figuras.get(d.id)));
         for (const x of xs.slice(0, 300)) maior(t.letras, d.id, escrita(x).length);
         for (const e of (o.entradas || []).slice(0, 300)) maior(t.chaves, d.id, resumo(e[0], p.montao).length);
       }
     }
   }
+  for (const [id, n] of [...t.figuras]) if (!n || (t.itens.get(id) ?? 0) < 3) t.figuras.delete(id);
   // com o tamanho das casas decidido, quantas fileiras de nomes cabem embaixo delas
   const quantas = (xs: { nome: string; valor: number }[], passoX: number) => 1 + Math.max(-1, ...fileirasEm(xs, 1e6, passoX));
   for (const p of passos) {
