@@ -7,7 +7,7 @@ import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor
 import { letrasDe } from './casas';
 import { emCasa, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
-import { dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
+import { achatar, dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
 
 export const CASA = 78;
 export const VAO = 7;
@@ -103,6 +103,8 @@ export interface Cenas {
   dobradas: Map<number, { porLinha: number; w: number; h: number }[]>;
   /** O tamanho da árvore de um heap sem o vetor dele embaixo. */
   soArvore: Map<number, [number, number]>;
+  /** O tamanho da árvore de muitos andares com eles mais juntos. */
+  achatada: Map<number, [number, number]>;
   /** As árvores que podem virar uma lista recuada, e o maior que ela fica assim. */
   recuada: Map<number, { w: number; h: number; vezes: number; contra: number }>;
   /** Os grafos deitados que também podem ficar em pé, no telefone, e as listas que cabem duas por linha, no computador: o tamanho assim. */
@@ -369,7 +371,7 @@ function emFases(passos: Passo[], estreita: boolean): Passo[][] {
 
 /** O tamanho dos desenhos do núcleo nos passos de uma fase. */
 function medirCenas(passos: Passo[], estreita: boolean): Cenas {
-  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), recuada: new Map(), virados: new Map() };
+  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), recuada: new Map(), virados: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
   const vistos = new Set<unknown>();
@@ -398,6 +400,8 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
       }
       const colunas = estreita ? arvoresEmPe(d) : emDuasColunas(d);
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
+      const baixa = d.forma === 'árvore' ? achatar(agora) : null;
+      if (baixa) t.achatada.set(d.id, [Math.max(t.achatada.get(d.id)?.[0] ?? 0, baixa.largura), Math.max(t.achatada.get(d.id)?.[1] ?? 0, baixa.altura)]);
       const so = soArvore(d.cena);
       if (so) t.soArvore.set(d.id, [Math.max(t.soArvore.get(d.id)?.[0] ?? 0, so.largura), Math.max(t.soArvore.get(d.id)?.[1] ?? 0, so.altura)]);
       // o que é sempre uma fila, com no máximo um ou outro nó solto, pode dobrar

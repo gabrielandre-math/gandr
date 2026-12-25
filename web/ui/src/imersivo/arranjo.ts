@@ -2,7 +2,7 @@
 // medidas: x para a direita, y para baixo e z para o fundo. O mesmo estado dá
 // sempre o mesmo arranjo, e a peça leva a chave dela de um estado para o outro:
 // é isso que deixa a cena andar para a frente e para trás.
-import { alcance, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
+import { alcance, cortar, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
 import { soltosDe } from './cartoes';
 import { arranjoGeral } from './geral';
 import { emEscala } from './planta';
@@ -149,10 +149,12 @@ const CASA = 88;
 const VAO_CASA = 8;
 
 /** Uma caixa de variável: o nome em cima, o valor dentro. */
-function caixaDeVariavel(m: Atores, nome: string, texto: string, x: number, y: number, mais: Partial<Ator> = {}) {
-  const w = Math.max(96, texto.length * 26 + 36);
-  m.set(`var:${nome}`, novo({ x, y, w, h: 88, esp: 34, texto, tam: 42, ...mais }));
-  m.set(`nome:${nome}`, novo({ forma: 'texto', x, y: y - 64, texto: nome, tam: 24, apagado: 0.4, ...mais }));
+function caixaDeVariavel(m: Atores, nome: string, texto: string, x: number, y: number, larga = Infinity, mais: Partial<Ator> = {}) {
+  // um valor comprido vem em letra menor, para não cobrir a caixa do lado
+  const tam = Math.min(42, (larga - 34) / (texto.length * 0.6));
+  const w = Math.max(96, texto.length * tam * 0.62 + 34);
+  m.set(`var:${nome}`, novo({ x, y, w, h: 88, esp: 34, texto, tam, ...mais }));
+  m.set(`nome:${nome}`, novo({ forma: 'texto', x, y: y - 64, texto: cortar(nome, Math.floor(larga / 14.4)), tam: 24, apagado: 0.4, ...mais }));
 }
 
 /** Uma linha da saída em pedaços de até `n` letras, cortada entre palavras quando dá. O resto entra recuado. */
@@ -203,6 +205,16 @@ function saidaDoPrograma(m: Atores, e: Estado, x: number, y: number, larg: numbe
   if (e.fim && s.linhas.length) m.set('saida', novo({ forma: 'texto', x: x0, y: base - s.salto, texto: s.titulo, tam: 20, mono: false, apagado: 0.45, anc: 'e' }));
 }
 
+/** O lugar da bolinha do lado do nome ou da caixa da variável que o acontecimento mudou. */
+function nomeEmFoco(e: Estado, m: Atores): { x: number; y: number; z: number } | null {
+  const nome = e.foco[0]?.startsWith('var:') ? e.foco[0].slice(4) : null;
+  if (!nome) return null;
+  const a = [...m].find(([k]) => k === `var:${nome}` || (k.startsWith('indice:') && k.endsWith(`:${nome}`)))?.[1];
+  if (!a) return null;
+  const [x, y] = cantoLivre(m, a);
+  return { x, y, z: a.z - 30 };
+}
+
 function arranjoDaMatriz(estreita: boolean, ultimo: Passo, passos: Passo[]): Arranjo {
   const g = gradeDe(ultimo)!;
   const linhas = g.grade!.length;
@@ -220,7 +232,7 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo, passos: Passo[]): Arr
   /** O lugar da conta. No fim ele é da saída, que numa tela em pé empurra as caixas para baixo. */
   const daConta = (e: Estado) => (e.fim && estreita ? 290 : (estreita ? 112 : 124) + aMaisNaFaixa(e, estreita));
   const tudo = (e: Estado) => daConta(e) + filas * FILA + (linhasDaSaida ? linhasDaSaida * 40 + 26 : 0);
-  const topoDoLado = (e: Estado) => (estreita ? lh / 2 + 46 : -tudo(e) / 2);
+  const topoDoLado = (e: Estado) => (estreita ? lh / 2 + 66 : -tudo(e) / 2);
   const ladoX = estreita ? 0 : lw / 2 + 250;
   const caixa = (e: Estado, i: number) => {
     const l = Math.floor(i / porFila);
@@ -255,17 +267,21 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo, passos: Passo[]): Arr
         const f = fileiras(js.map((a) => ({ nome: a.nome, x: cx(a.valor) })), 32);
         js.forEach((a, k) => m.set(`indice:1:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: -lh / 2 - 90 - f[k] * 36, texto: a.nome, tam: 32, peso: 700 })));
       }
-      soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(e, n).x, caixa(e, n).y));
+      if (d?.nomes.length) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: lh / 2 + (estreita ? 34 : 40), texto: cortar(d.nomes.join(' e '), 30), tam: 25, peso: 600, apagado: 0.2 }));
+      soltas(e).forEach((v, n) => caixaDeVariavel(m, v.nome, v.valor.texto!, caixa(e, n).x, caixa(e, n).y, LARGA - 22));
       // no fim não há mais conta: a saída cresce para o lugar dela
       if (e.fim) saidaDoPrograma(m, e, ladoX, topoDoLado(e) + (estreita ? 56 : daConta(e) - 6 * 40 + 20), estreita ? lw : 440, { linhas: 6, sobe: !estreita });
       else if (linhasDaSaida) saidaDoPrograma(m, e, ladoX, topoDoLado(e) + daConta(e) + filas * FILA + 44, estreita ? lw : 440, { linhas: linhasDaSaida });
       return m;
     },
     camera(e) {
-      if (estreita) return { x: -30, y: tudo(e) / 2 - 32, z: 0, w: lw + 130, h: lh + tudo(e) + 176 };
+      if (estreita) return { x: -30, y: tudo(e) / 2 - 22, z: 0, w: lw + 130, h: lh + tudo(e) + 196 };
       return { x: ladoX / 2 - 30, y: -20, z: 0, w: lw + 430, h: Math.max(lh + 170, tudo(e) + 70) };
     },
     ponto(e) {
+      // a variável que mudou agora: a bolinha vai para o nome dela
+      const quem = nomeEmFoco(e, this.atores(e));
+      if (quem) return quem;
       const [i, j] = [apontado(e, 0), apontado(e, 1)];
       if (i && j) return { x: cx(j.valor) + CASA / 2 - 14, y: cy(i.valor) - CASA / 2 + 14, z: -30 };
       if (i) return { x: -lw / 2 - 84, y: cy(i.valor) - 34, z: -30 };
@@ -294,6 +310,8 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   const menor = piso ?? Math.min(0, ...nums);
   const [larg, passo] = estreita ? [104, 124] : [120, 146];
   const alto = estreita ? 380 : 310;
+  // erguida para a comparação, a barra chega mais perto: os algarismos da vizinha têm de caber longe da beira
+  const LETRA_DA_BARRA = Math.min(44, (larg - 34) / (Math.max(1, ...nums.map((x) => String(x).length)) * 0.6));
   const altura = (t: string) => 74 + ((Number(t) - menor) / (maior - menor || 1)) * (alto - 74);
   const cx = (k: number) => (k - (n - 1) / 2) * passo;
   const teto = -alto - 172;
@@ -343,7 +361,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
           const h = altura(texto);
           const ergue = fora ? altura(v[t!.fase === 1 ? t!.q : t!.p].texto!) + 26 : 0;
           const longe = !fora && foraDe(d.trecho, onde, d.apontados);
-          m.set(`peca:${d.id}:${pecas[k]}`, novo({ x: cx(onde), y: -h / 2 - ergue, z: fora ? -50 : 0, w: larg, h, esp: 60, r: 5, texto, tam: 44, alto: 1, uso: fora ? 1 : 0, apagado: longe ? 0.72 : 0, usado: !fora && !longe && dentro(d.marcas?.passadas, 0, onde) ? 1 : 0, camada: fora ? 2 : 0 }));
+          m.set(`peca:${d.id}:${pecas[k]}`, novo({ x: cx(onde), y: -h / 2 - ergue, z: fora ? -50 : 0, w: larg, h, esp: 60, r: 5, texto, tam: LETRA_DA_BARRA, alto: 1, uso: fora ? 1 : 0, apagado: longe ? 0.72 : 0, usado: !fora && !longe && dentro(d.marcas?.passadas, 0, onde) ? 1 : 0, camada: fora ? 2 : 0 }));
           if (fora) m.set('guardado', novo({ forma: 'texto', x: cx(onde), y: -h - ergue - 30, z: -50, texto: t!.nome, tam: 26, peso: 600, camada: 3 }));
         });
         if (t) {
@@ -376,7 +394,11 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && simples.length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
-      else saidaDoPrograma(m, e, 0, legenda + 58, n * passo + 40, { linhas: 1 });
+      else if (e.saida.trim()) {
+        // com o nome dela, para não parecer o valor do vetor
+        m.set('saida', novo({ forma: 'texto', x: 0, y: legenda + 40, texto: 'última linha escrita', tam: 20, mono: false, apagado: 0.5 }));
+        saidaDoPrograma(m, e, 0, legenda + 72, n * passo + 40, { linhas: 1 });
+      }
       return m;
     },
     camera(e) {
@@ -394,6 +416,8 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       return { x: estreita ? 0 : k * 0.04 + meio, y: (EMBAIXO + base - cima) / 2, z: 0, w: larga, h: cima + EMBAIXO + base };
     },
     ponto(e) {
+      const quem = nomeEmFoco(e, this.atores(e));
+      if (quem) return quem;
       const js = gradeDe(e.passo)?.apontados?.filter((x) => x.valor >= 0 && x.valor < n) ?? [];
       if (!js.length) return { x: -(n * passo) / 2, y: 82, z: 0 };
       // embaixo do último nome da coluna, sem tapar nenhum

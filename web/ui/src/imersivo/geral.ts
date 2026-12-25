@@ -25,7 +25,7 @@ import { blocosDeCasas, blocosDeLetras } from './vetor';
 
 const OBJETOS = -1;
 /** O peso de quem não é estrutura do programa. */
-const PESOS: Record<string, number> = { caixas: 0.3, recolhidas: 0.2, chamadas: 0.55, plano: 0.75, reta: 0.8, anonima: 0.4, letras: 0.6 };
+const PESOS: Record<string, number> = { caixas: 0.3, recolhidas: 0.2, chamadas: 0.55, plano: 0.75, reta: 0.8, anonima: 0.4, letras: 0 };
 
 export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const { estreita } = vista;
@@ -261,7 +261,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // a tabela de objetos também pode ficar em cima dos cartões que não são linha dela
     const ficha = ms[k].ids?.some((id) => fichas.has(id));
     const juntas = formas.flatMap((o, i) => (ficha ? [{ ...doLado(emPe, o), id: `l${i}` }, { ...emCimaDe(emPe, o), id: `c${i}` }] : emColuna[i] ? [{ ...doLado(emPe, o), id: `l${i}` }] : deitados.slice(0, 3).map((v, j) => ({ ...emCimaDe(v, o), id: `c${i}/${j}` }))));
-    ms[k] = { papel: ms[k].papel, formas: juntas, peso: Math.max(ms[k].peso ?? 0, pesoDe(OBJETOS)), ids: [...ms[k].ids!, OBJETOS] };
+    ms[k] = { papel: 'objetos', formas: juntas, peso: Math.max(ms[k].peso ?? 0, pesoDe(OBJETOS)), ids: [...ms[k].ids!, OBJETOS] };
   };
   /** Que fichas existem, e se há algum objeto passageiro: quem virou linha de uma tabela ou ainda não nasceu não guarda o lugar do cartão. */
   const faseDe = (p: Passo) => [...fichas.keys()].filter((id) => p.montao[String(id)]).join() + (raros.size && soltos(p).some((id) => raros.has(id)) ? '!' : '');
@@ -331,6 +331,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return { ms: comPapeis(ms), ds, tem, repetidas, cs, escondidas: soltas.length - cs.length };
   };
 
+  /** O quanto o programa usa o que está numa vaga, de 0 a 1. */
+  const pesoDoPapel = (papel: string, ids: Set<number>, usos: Map<string, number>, mais: number) =>
+    (ids.size ? Math.max(...[...ids].map((id) => (usos.get(papelDe(id)) ?? 0) / mais)) : usos.has(papel) ? usos.get(papel)! / mais : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6));
+
   // ----- os pedaços do trecho, cada um com o lugar de cada estrutura -----
   const planosDe = new Map<Passo, Plano>();
   {
@@ -339,7 +343,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // onde uma estrutura nasce, some ou deixa de ser usada, a cena pode mudar
     const [nasce, some, usa] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()];
     const papeisEm = passos.map((p) => new Set(idsDe(p).map(papelDe)));
-    const usadosEm = daLinhaDe.map((s) => new Set([...s].map(papelDe)));
+    const usadosEm = daLinhaDe.map((s, i) => {
+      const nomes = new Set(passos[i].daLinha);
+      return new Set([...[...s].map(papelDe), ...emLetras(passos[i]).flatMap((x) => (nomes.has(x.nome.split('.').pop()!) || x.indices.some((a) => nomes.has(a.nome)) ? [`letras:${x.nome}`] : []))]);
+    });
     papeisEm.forEach((s, i) => s.forEach((x) => {
       if (!nasce.has(x)) nasce.set(x, i);
       some.set(x, i + 1);
@@ -349,7 +356,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const [m, vale] of [[nasce, 2], [some, 2], [usa, 1]] as const) for (const i of m.values()) if (i > 0 && i < N) quando.set(i, (quando.get(i) ?? 0) + vale);
     passos.forEach((p, i) => i && t.faseDe.get(p) !== t.faseDe.get(passos[i - 1]) && quando.set(i, (quando.get(i) ?? 0) + 3));
     const cortes: number[] = [0, N];
-    for (const [i] of [...quando].sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (cortes.length < 14 && cortes.every((c) => Math.abs(c - i) >= Math.max(3, N * 0.03))) cortes.push(i);
+    for (const [i] of [...quando].sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (cortes.length < 11 && cortes.every((c) => Math.abs(c - i) >= Math.max(3, N * 0.03))) cortes.push(i);
     cortes.sort((a, b) => a - b);
     interface Amostra {
       passos: Passo[];
@@ -396,7 +403,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const usos = new Map<string, number>();
       for (const x of xs) for (const [k, n] of x.usos) usos.set(k, (usos.get(k) ?? 0) + n);
       const mais = Math.max(1, ...usos.values());
-      const pesos = (vs: Vagas) => new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map((id) => (usos.get(papelDe(id)) ?? 0) / mais)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)]));
+      const pesos = (vs: Vagas) => new Map([...vs].map(([papel, v]) => [papel, pesoDoPapel(papel, v.ids, usos, mais)]));
       const planoCom = (fora: Set<string>) => {
         const vs = unir(xs.map((x) => vagasDe(x, fora)));
         return { ...planejar(vs, pesos(vs), vista, folgas, false), fora };
@@ -411,13 +418,17 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const { menor } = plano.planta;
         if (menor >= BOM || doPedaco.size - plano.fora.size < 2) break;
         // o que a linha usa só vira uma linha de texto em último caso
-        if (parte > 0 && (menor >= MINIMO * (parte < 0.06 ? 1 : 0.72) || usos.get(x)! >= mais * 0.5)) break;
+        if (parte > 0 && (menor >= MINIMO * (parte < 0.06 ? 1 : parte < 0.15 ? 0.86 : 0.72) || usos.get(x)! >= mais * 0.5)) break;
         const sem = planoCom(new Set([...plano.fora, x]));
         if (sem.planta.menor < menor * 1.08) continue;
         plano = sem;
         perdido += 0.06 + parte * 2;
       }
-      const r = { plano, custo: (perdido - plano.planta.nota) * quantos, quantos };
+      // o lugar guardado para quem só aparece em outra parte deste pedaço é um buraco na cena
+      const area = (papel: string) => plano.vs.get(papel)?.maior.area ?? 0;
+      const tudo = [...plano.vs.keys()].reduce((n, x) => n + area(x), 0) || 1;
+      const buraco = xs.reduce((n, x) => n + x.quantos * (1 - [...vagasDe(x, plano.fora).keys()].reduce((k, y) => k + area(y), 0) / tudo), 0);
+      const r = { plano, custo: (perdido - plano.planta.nota) * quantos + buraco * 0.6, quantos };
       feitos.set(chave, r);
       return r;
     };
@@ -458,7 +469,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const usos = new Map<string, number>();
       for (let i = de; i < ate; i++) for (const x of usadosEm[i]) usos.set(x, (usos.get(x) ?? 0) + 1);
       const mais = Math.max(1, ...usos.values());
-      return new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map((id) => (usos.get(papelDe(id)) ?? 0) / mais)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)]));
+      return new Map([...vs].map(([papel, v]) => [papel, pesoDoPapel(papel, v.ids, usos, mais)]));
     };
     for (const x of pedacos) {
       const final = (y: Plano) => {
