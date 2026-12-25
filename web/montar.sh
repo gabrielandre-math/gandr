@@ -66,7 +66,7 @@ while IFS= read -r ex; do
     printf '%s\t%s\n' "$ex" "$nivel" >> "$dist/exemplos/indice.txt"
 done
 cp "$aqui/fontes/"* "$dist/fontes/"
-cp "$raiz/assets/marca.png" "$dist/imagens/marca.png"
+cp "$raiz/assets/icone.svg" "$raiz/assets/icone.png" "$dist/imagens/"
 
 # os avisos das bibliotecas de outros autores que o editor leva
 node "$raiz/licencas/gerar.mjs" web - "$dist/licencas.txt"

@@ -8,7 +8,8 @@
   <title>gandr. editor</title>
   <meta name="claude:search" content="Editor da linguagem de programação Gandr no navegador. Escreve-se o código com realce e diagnósticos, roda-se o programa, vê-se a memória passo a passo com setas entre variáveis e objetos, desenham-se diagramas e resolvem-se exercícios. Visual claro ou escuro de ferramenta de código, parecido com um IDE leve.">
   <meta name="description" content="Editor do Gandr no navegador: escreva, rode, veja a memória passo a passo e resolva exercícios.">
-  <link rel="icon" type="image/png" href="imagens/marca.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="imagens/icone.png">
+  <link rel="icon" type="image/svg+xml" href="imagens/icone.svg">
   <script>
     // Tema escolhido antes de desenhar a página (evita piscar no tema errado).
     try {
@@ -59,7 +60,7 @@
     })();
   </script>
   <script>
-    // O mascote da abertura. Só entra se o editor demorar, e some quando ele aparece.
+    // O Broto na logo da abertura. Só entra se o editor demorar, e some quando ele aparece.
     (function () {
       var p = {};
       try { p = JSON.parse(localStorage.getItem('gandr.preferencias') || '{}') || {}; } catch (_) { p = {}; }
@@ -68,19 +69,27 @@
         var lugar = document.querySelector('#raiz .partida');
         if (!lugar || !window.Mascotes) return;
         var tela = lugar.querySelector('canvas');
+        var falhou = lugar.getAttribute('role') === 'alert';
         if (!tela) {
           tela = document.createElement('canvas');
           tela.className = 'partida-mascote';
           tela.setAttribute('aria-hidden', 'true');
-          lugar.insertBefore(tela, lugar.firstChild);
+          // carregando, o ponto da logo acorda e vira o Broto; na falha, quem avisa é o mascote da pessoa
+          if (falhou) lugar.insertBefore(tela, lugar.firstChild);
+          else { lugar.classList.add('acordada'); lugar.querySelector('.ponto').appendChild(tela); }
         }
         if (p.reduzirAnimacoes) Mascotes.parar(true);
-        Mascotes.criar(tela, { quem: p.mascote in Mascotes.FICHAS ? p.mascote : 'broto', estado: estado, seguir: false, sobra: [0.22, 0.4] });
+        if (falhou) Mascotes.criar(tela, { quem: p.mascote in Mascotes.FICHAS ? p.mascote : 'broto', estado: estado, seguir: false, sobra: [0.22, 0.4] });
+        else {
+          // no escuro ele tem o verde claro do ponto da logo
+          if (document.documentElement.dataset.tema === 'escuro') Mascotes.FICHAS['broto-da-logo'] = Object.assign({}, Mascotes.FICHAS.broto, { tinta: [52, 194, 127] });
+          Mascotes.criar(tela, { quem: document.documentElement.dataset.tema === 'escuro' ? 'broto-da-logo' : 'broto', seguir: false, sombra: false, folga: 1.6 }).estado(estado).estado('acorda');
+        }
       };
       window.gandrMascoteChegou = function () { setTimeout(function () { window.gandrMascote(document.querySelector('.partida[role=alert]') ? 'preocupado' : 'pensando'); }, Math.max(0, 350 - performance.now())); };
     })();
   </script>
-  <script src="mascotes.js" async onload="window.gandrMascoteChegou && window.gandrMascoteChegou()"></script>
+  <link rel="preload" as="script" href="mascotes.js">
   <!-- módulos de apoio, os mesmos que os testes no Node carregam -->
   <script src="chamadas.js"></script>
   <script src="projeto.js"></script>
@@ -96,6 +105,8 @@
       <span class="partida-texto">carregando o editor</span>
     </div>
   </div>
+  <!-- aqui embaixo e sem async: no Safari o async às vezes só rodava depois do app.js, e a logo não acordava -->
+  <script src="mascotes.js" onload="window.gandrMascoteChegou && window.gandrMascoteChegou()"></script>
   <noscript>O editor do Gandr precisa de JavaScript.</noscript>
   <script type="module" src="/src/main.tsx" onerror="window.gandrSemRede()"></script>
 </body>

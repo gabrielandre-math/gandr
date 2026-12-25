@@ -56,7 +56,7 @@ const wasm = await arquivoDoSite('gandr.wasm');
 if (base) confere(/application\/wasm/.test(wasm.tipo), `o servidor manda gandr.wasm como application/wasm (veio ${wasm.tipo})`);
 for (const f of ['index.html', 'estilo.css', 'app.js', 'desenhos.js', 'markdown.js', 'realce.js', 'chamadas.js', 'nucleo.js', 'trabalhador.js', 'projeto.js', 'compartilhar.js', 'exemplos.js',
   'exemplos/indice.txt', 'exemplos/poo/escola/modelos/pessoa.gandr',
-  'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/marca.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
+  'fontes/Onest-wght.ttf', 'fontes/OFL.txt', 'imagens/icone.svg', 'imagens/icone.png', 'exemplos/soma.json', 'exemplos/ola.gandr']) {
   try {
     const a = await arquivoDoSite(f);
     confere(a.bytes.length > 0, `${f} existe e não está vazio`);
