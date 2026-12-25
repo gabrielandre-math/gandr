@@ -2628,7 +2628,7 @@ var s = 0;
 para cada d em dobros(pares()) { se d > 12 { sustar; } s += d; }
 escreva(s);
 `)) {
-  const semEle = doAto(cenas, /^Soma \d+ em s\b/).filter((c) => !chavesDe(c, /^peca:\d+:\d+$/).length);
+  const semEle = doAto(cenas, /^(Soma \d+ em s\b|Adiciona \d+ no fim de idos)/).filter((c) => !chavesDe(c, /^peca:\d+:\d+$/).length);
   confere(!semEle.length, `função pausada (${onde}): o vetor dela continua à vista`, semEle.map((c) => c.ev.frase[0]));
 }
 // o que ainda não nasceu não aparece, nem num momento do meio da linha
