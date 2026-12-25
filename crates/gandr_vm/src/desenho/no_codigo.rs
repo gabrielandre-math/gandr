@@ -596,10 +596,7 @@ impl<'a> Ctx<'a> {
         todos: &Papeis<'_>,
     ) -> Option<Desenho> {
         let papeis = todos.get(&id)?;
-        if papeis
-            .iter()
-            .any(|p| p.ponta.is_some_and(|p| !p.chegada))
-        {
+        if papeis.iter().any(|p| p.ponta.is_some_and(|p| !p.chegada)) {
             return self.rede_das_pontas(r, id, xs, todos);
         }
         let papel = papeis.iter().find(|p| p.rede.is_some())?;
@@ -615,12 +612,11 @@ impl<'a> Ctx<'a> {
         let mut rede = match papel.rede.as_ref()? {
             RedeNoCodigo::DoisLados => return None,
             RedeNoCodigo::Matriz => self.rede_da_matriz(id, xs)?,
-            RedeNoCodigo::Vizinhos(p) => {
-                self.rede_dos_vizinhos(id, xs, p, papel.zero_e_ninguem)?
-            }
+            RedeNoCodigo::Vizinhos(p) => self.rede_dos_vizinhos(id, xs, p, papel.zero_e_ninguem)?,
             RedeNoCodigo::Estados => self.rede_dos_estados(id, xs, papel.zero_e_ninguem)?,
             RedeNoCodigo::Arestas { de, para, dirigida } => {
-                let mut rede = self.rede_das_ligacoes(r, id, xs, (de, para), (com.casas, papel.do_zero))?;
+                let mut rede =
+                    self.rede_das_ligacoes(r, id, xs, (de, para), (com.casas, papel.do_zero))?;
                 rede.dirigida = Some(*dirigida);
                 rede
             }
@@ -687,8 +683,7 @@ impl<'a> Ctx<'a> {
                 }
                 let peso = self.peso_do_item(y, &[ponta]).map(|p| self.resumo(p));
                 let para = self.vertice_da_rede(quem, &mut rede);
-                rede.arestas
-                    .push((de, para, peso, self.uso_da_casa(*l, i)));
+                rede.arestas.push((de, para, peso, self.uso_da_casa(*l, i)));
             }
         }
         if rede.arestas.is_empty()

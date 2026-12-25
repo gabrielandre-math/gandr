@@ -97,8 +97,8 @@ export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
         const em = d === abertas.length - 1;
         const cy = y0 + 40 + k * alto + LINHA_DA_PILHA / 2;
         m.set(`pilha:${d}`, novo({ x, y: cy, w, h: LINHA_DA_PILHA, esp: em ? 26 : 14, r: 6, apagado: em ? 0 : 0.3 }));
-        m.set(`pilha:nome:${d}`, novo({ forma: 'texto', x: x - w / 2 + 20, y: cy, anc: 'e', texto: cortar(c.titulo, 30), tam: 24, peso: em ? 600 : 400, apagado: em ? 0 : 0.3, camada: 2 }));
-        if (textoDaChamada(c.texto)) m.set(`pilha:texto:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto: textoDaChamada(c.texto), tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
+        m.set(`titulo:pilha:${d}`, novo({ forma: 'texto', x: x - w / 2 + 20, y: cy, anc: 'e', texto: cortar(c.titulo, 30), tam: 24, peso: em ? 600 : 400, apagado: em ? 0 : 0.3, camada: 2 }));
+        if (textoDaChamada(c.texto)) m.set(`texto:pilha:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto: textoDaChamada(c.texto), tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
       });
     },
   };

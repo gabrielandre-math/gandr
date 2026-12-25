@@ -53,9 +53,10 @@ impl Grupo<'_> {
     /// novo tem.
     fn usada(&self, i: usize) -> bool {
         let vale = |v: &Visto| match v {
-            Visto::Simples { texto, .. } => {
-                !matches!(texto.as_str(), "0" | "0.0" | "-1" | "\"\"" | "nulo" | "falso")
-            }
+            Visto::Simples { texto, .. } => !matches!(
+                texto.as_str(),
+                "0" | "0.0" | "-1" | "\"\"" | "nulo" | "falso"
+            ),
             Visto::Ref(_) => true,
         };
         let todos = self.ligacoes.iter().chain(&self.dados);

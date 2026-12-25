@@ -311,9 +311,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
 
   let ordemDaCena: 'altas' | 'dada' = 'dada';
   /** Quem já tem um desenho por onde a recursão anda não precisa de outro. */
-  let recursao = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.forma === 'árvore' || d.forma === 'grafo' || d.forma === 'lista')) ? undefined : arvoreDeChamadas(passos);
+  const andaPorNos = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
+  let recursao = andaPorNos ? undefined : arvoreDeChamadas(passos);
   let noFim: typeof recursao;
-  const pilha = recursao || passos.some((p) => temObjetos(p)) ? undefined : pilhaDe(passos);
+  const pilha = recursao || andaPorNos ? undefined : pilhaDe(passos);
   const formasDasChamadas = (b: Bloco): Montavel => ({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
   /** De cada passo, as estruturas que ficam grandes. As outras viram uma linha com o nome e os valores. */
   const grandes = new Map<number, Set<number>>();
