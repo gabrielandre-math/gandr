@@ -95,7 +95,7 @@ const MUDANCA: Partial<Record<Acontecimento['tipo'], [number, number]>> = {
   anda: [0.08, 0.72], chama: [0.32, 0.9], devolve: [0.1, 0.6], volta: [0.02, 0.5], escreve: [0.05, 0.6], fim: [0, 0.6],
 };
 
-const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'x2', 'y2', 'seta', 'setaInicio', 'camada'] as const;
+const NUMEROS = ['x', 'y', 'z', 'w', 'h', 'esp', 'r', 'tam', 'alto', 'alfa', 'uso', 'verde', 'usado', 'apagado', 'oco', 'raso', 'x2', 'y2', 'seta', 'setaInicio', 'camada'] as const;
 
 function misturaDeAtores(a: Atores, b: Atores, u: number, parado: boolean): Atores {
   const m: Atores = new Map();
@@ -1264,7 +1264,7 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   }
   const s = f.s;
   const cheio = a.cartao ? 0.22 : 1;
-  const frente = misturar(misturar(misturar(a.cor || t.bloco, t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
+  const frente = misturar(misturar(misturar(misturar(a.cor || t.bloco, t.fundo, 0.72 * a.raso), t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
   const tinta = a.oco > 0.5 || contraste(frente, t.tinta) >= contraste(frente, t.noTinta) ? t.tinta : t.noTinta;
   const borda = misturar(misturar(t.borda, t.verde, Math.max(a.usado, a.verde)), t.tinta, a.uso);
   if (a.forma === 'disco') {

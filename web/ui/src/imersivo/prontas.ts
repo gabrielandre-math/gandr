@@ -202,9 +202,10 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
         b.desenhos = b.desenhos.some((d) => d.id === id) ? b.desenhos.map((d) => (d.id === id ? limpo : d)) : [...b.desenhos, limpo];
       }
   }
+  const semNome = todos.filter((e) => JUNTA.test(e.nome) && e.itens.length && !e.resultado);
   for (const e of todos) {
     if (!JUNTA.test(e.nome) || !e.itens.length || e.itens.length > MAIOR) continue;
-    const r = e.resultado ?? { id: 3e9 + e.de, nome: 'resultado', quantos: 0 };
+    const r = e.resultado ?? { id: 3e9 + e.de, nome: semNome.some((x) => x.nome !== e.nome && passos[x.de].linha === passos[e.de].linha) ? `resultado de ${e.nome}` : 'resultado', quantos: 0 };
     for (const [k, n] of e.prontos) {
       if (k >= e.ate) continue;
       const p = passos[k];

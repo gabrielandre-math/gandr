@@ -152,7 +152,8 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       let ligacao: string | null = null;
       // numa lista de ligações, quem está em jogo é a que o programa tem na mão
       const { daLista, anotados } = d.pintura ?? {};
-      const grupos = d.pintura?.grupos ?? (daLista ? gruposDe(d) : undefined);
+      // com direção, a ligação não junta grupos: o número de cada vértice é outra coisa
+      const grupos = d.pintura?.grupos ?? (daLista && ![...ligadas.values()].includes(true) ? gruposDe(d) : undefined);
       for (const o of daLista ? [] : outras) {
         const [ida, volta] = [`${o.em}>${ultima.em}`, `${ultima.em}>${o.em}`];
         ligacao = ligadas.has(ida) ? ida : ligadas.get(volta) === false ? volta : null;

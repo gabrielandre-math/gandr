@@ -225,6 +225,9 @@ pub struct Retrato {
     pub estaticos: Estaticos,
     /// As variáveis do bloco que a linha de antes fechou (idem).
     pub saindo: Saindo,
+    /// Em que ordem os objetos de classe foram criados, por identificador: o
+    /// identificador só diz a ordem em que cada um foi visto.
+    pub idades: Vec<(u64, u64)>,
 }
 
 /// As variáveis que deixaram de existir com a última linha do bloco delas, com
@@ -702,6 +705,10 @@ impl Vm {
             self.funcoes_vistas(&mut pendentes, numeracao, &mut r.funcoes);
         }
         r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
+        let objetos = r.montao.iter();
+        let objetos = objetos.filter(|(_, c)| matches!(**c, Caixa::Objeto { .. }));
+        let com_idade = objetos.filter_map(|(id, _)| Some((*id, numeracao.lugar(*id)?)));
+        r.idades = com_idade.collect();
         for (visto, q) in r.quadros.iter_mut().zip(&self.quadros) {
             visto.valor = numeracao.numero(endereco(&q.closure));
         }

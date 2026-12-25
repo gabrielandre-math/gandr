@@ -20,7 +20,16 @@ export function emPe(d: Desenho): Cena {
 function virar(c: Cena, apontam: [string, string][]): Cena {
   // os andares de uma lista de saltos só se entendem deitados
   if (c.pecas.some((q) => /\.p\d+$/.test(q.chave ?? ''))) return c;
-  const nos = c.pecas.filter((q) => q.tipo === 'caixa' && q.papel !== 'ponteiro' && !!q.chave);
+  // um bloco com várias casas anda como um nó só
+  const doBloco = (q: Peca) => /^(o\d+):./.exec(q.chave ?? '')?.[1];
+  const blocos = new Map<string, Peca>();
+  for (const q of c.pecas) {
+    const dono = q.tipo === 'caixa' ? doBloco(q) : undefined;
+    if (!dono) continue;
+    const b = blocos.get(dono);
+    blocos.set(dono, b ? { ...b, x: Math.min(b.x!, q.x!), largura: Math.max(b.x! + b.largura!, q.x! + q.largura!) - Math.min(b.x!, q.x!) } : { ...q, chave: dono });
+  }
+  const nos = [...c.pecas.filter((q) => q.tipo === 'caixa' && q.papel !== 'ponteiro' && !!q.chave && !doBloco(q)), ...blocos.values()];
   if (!nos.length) return c;
   const alto = Math.min(...nos.map((q) => q.y!));
   const daFila = nos.filter((q) => q.y! < alto + 4).sort((a, b) => a.x! - b.x!);
@@ -85,6 +94,13 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
   }
   for (const q of c.pecas) {
     const k = q.chave ?? '';
+    const bloco = doBloco(q);
+    if (bloco && q.tipo === 'caixa') {
+      const [b, em] = [blocos.get(bloco)!, onde.get(bloco)!];
+      pecas.push({ ...q, x: em.x - em.w / 2 + q.x! - b.x!, y: em.y - altura / 2 });
+      direita = Math.max(direita, em.x + em.w / 2);
+      continue;
+    }
     const o = onde.get(k);
     if (o) {
       pecas.push({ ...q, x: o.x - o.w / 2, y: o.y - altura / 2 });
@@ -107,6 +123,15 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
     }
   }
   for (const [chave, quais] of nomes) {
+    // o índice de uma casa do bloco fica embaixo dela
+    const daCasa = blocos.size ? pecas.find((q) => q.chave === chave && doBloco(q)) : undefined;
+    if (daCasa) {
+      quais.forEach((nome, i) => {
+        const q = c.pecas.find((x) => x.tipo === 'texto' && x.chave === `nome:${nome}`);
+        if (q) pecas.push({ ...q, x: daCasa.x! + daCasa.largura! / 2, y: daCasa.y! + altura + 12 + i * 15.5, ancora: 'middle' });
+      });
+      continue;
+    }
     const o = onde.get(chave);
     if (!o) continue;
     quais.forEach((nome, i) => {

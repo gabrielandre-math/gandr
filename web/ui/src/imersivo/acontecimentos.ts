@@ -92,6 +92,8 @@ export interface Acontecimento {
   alvo?: { variavel?: string; objeto?: number; pecas?: string[]; era?: string; /** O lugar que mudou, como a frase o chama: `dist[3]`, `a.prox`. */ onde?: string };
   /** O que a chamada devolveu, na saída e na chegada. */
   valor?: string;
+  /** O mesmo valor, sem cortar. */
+  todo?: string;
   /** As peças que a linha leu. */
   usa?: string[];
   /** Em português: a parte que vem antes do resultado e a que vem com ele. */
@@ -1050,9 +1052,13 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
             const [t0, t1] = [d.marcas!.escritas[0], n];
             const [linha, c] = t0.length === 3 ? [t0[0], t0[1]] : [-1, t0[0]];
             const doMontao = (p: Passo, o: typeof m): Valor | undefined => (o?.entradas ? o.entradas.find(([x]) => mesmoValor(x, t1!.entradas![c]?.[0]))?.[1] : linha < 0 ? o?.itens?.[c] : p.montao[String(o?.itens?.[linha]?.ref)]?.itens?.[c]);
-            const [v0, v1] = [doMontao(a, m), doMontao(b, n)];
+            const daTabela = (p: Passo, z: Desenho | undefined) => p.montao[String(z?.grade?.[linha])]?.itens?.[c];
+            const daqui = d.chavesDasLinhas && linha >= 0;
+            const antes = daqui ? daTabela(a, velho) : undefined;
+            const [v0, v1] = daqui ? [antes?.tipo === 'vazio' ? undefined : antes, daTabela(b, d)] : [doMontao(a, m), doMontao(b, n)];
             if (v1 && !ehRef(v1)) {
-              const nome = n.entradas ? `${d.nomes[0]}[${resumo(n.entradas[c][0], b.montao)}]` : `${d.nomes[0]}${linha < 0 ? '' : `[${linha}]`}[${c}]`;
+              const chave = (xs: string[] | undefined, i: number) => (xs?.[i] === undefined ? String(i) : /^-?\d/.test(xs[i]) ? xs[i] : `"${xs[i]}"`);
+              const nome = daqui ? `${d.nomes[0]}[${chave(d.chavesDasLinhas, linha)}][${chave(d.chavesDasColunas, c)}]` : n.entradas ? `${d.nomes[0]}[${resumo(n.entradas[c][0], b.montao)}]` : `${d.nomes[0]}${linha < 0 ? '' : `[${linha}]`}[${c}]`;
               guardar(nome, v0, v1, { pecas: escritas }, {});
               continue;
             }
@@ -1065,7 +1071,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
             const ponta = trecho.includes(`${v}.removerUltimo(`) ? 'do fim' : trecho.includes(`${v}.removerPrimeiro(`) ? 'do começo' : '';
             return ponta ? f.replace(/^(Remove .*) de (\S+)\.$/, (x, y, z) => (z === v && !/ (fim|começo)$/.test(y) ? `${y} ${ponta} de ${v}.` : x)) : f;
           };
-          const frase = pelaLinha(fraseDoPasso(d as DesenhoDeGrade, b.montao, a.montao, !!b.comparou, true));
+          const frase = pelaLinha(fraseDoPasso((d.chavesDasLinhas ? d.inteiro : d) as DesenhoDeGrade, b.montao, a.montao, !!b.comparou, true));
           const entraram = pecasNovas(d, a, b, pecas, pecasAntes);
           por(k, 'muda', agora(), 1000, [frase || `${d.nomes[0] ?? d.titulo ?? d.forma} mudou.`, ''], { alvo: { onde: d.nomes[0], pecas: escritas.length && !(entraram.length && tam(n) > tam(m)) ? escritas : entraram }, usa, marco: 'mudança' });
         } else if (velho?.cena && d.cena) {
@@ -1142,7 +1148,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const curto = encurtar(v, 22);
           andares = [...andares.slice(0, -1), { ...saiu, texto: curto }];
           // `(x) => x + n`: a conta acabou de dizer quanto deu
-          if (!item && !(seta && (minha?.calculos?.length || minha?.perguntas?.length))) por(k, 'devolve', { ...estado, andares }, 900, [`${saiu.titulo} devolve ${encurtar(v, 60)}.`, ''], { marco: 'retorno', valor: curto });
+          if (!item && !(seta && (minha?.calculos?.length || minha?.perguntas?.length))) por(k, 'devolve', { ...estado, andares }, 900, [`${saiu.titulo} devolve ${encurtar(v, 60)}.`, ''], { marco: 'retorno', valor: curto, todo: v });
         }
         const deCima = andares[andares.length - 2];
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${encurtar(v, 22)}`];
@@ -1170,7 +1176,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         } else if (item && d === A - 1) por(k, 'volta', para, 1100, fraseDoItem(item, a, v), { valor: v === undefined ? undefined : encurtar(v, 22), marco: 'retorno', ...lugar });
         else if (a.pronta && d === A - 1 && v !== undefined) {
           const [diz, fim] = fraseDoItem(a.pronta, a, v);
-          por(k, 'volta', para, 1300, [comparaDois(a.pronta.nome) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), marco: 'retorno', ...lugar });
+          por(k, 'volta', para, 1300, [comparaDois(a.pronta.nome) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), todo: v, marco: 'retorno', ...lugar });
         } else if (falhou !== null) por(k, 'volta', para, 1300, d === A - 1 ? [`${saiu.titulo} falhou${falhou.diz ? `: ${falhou.diz}` : ''}. `, d === ate ? falhou.pegue : ''] : [`${saiu.titulo} também termina por causa do erro. `, d === ate ? falhou.pegue : ''], { marco: 'retorno', ...lugar });
         else if (v === undefined && d === A - 1 && geradora(a, a.quadros[A - 1].funcao)) {
           const oque = /^\s*produzir\s+(.*?)\s*;?$/.exec(trecho)?.[1];
@@ -1182,7 +1188,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           por(k, 'volta', para, 1500, conta
             ? [`${principal ? 'O programa principal' : quem} recebe o resultado ${encurtar(v, 22)}. `, fraseDaConta(conta)]
             : [`${pronta ?? (principal ? 'O programa principal' : quem)} recebe ${/^(a|uma) função\b/.test(v) ? '' : 'o resultado '}${encurtar(v, 60)}${guardado ? ` e guarda em ${guardado}` : ''}.`, ''],
-          { conta, valor: encurtar(v, 22), ...lugar, marco: 'retorno', pergunta: alt ? { texto: `Quanto dá ${conta!.esq.valor} ${comoSeDiz(conta!.op)} ${conta!.dir.valor}?`, ...alt } : undefined });
+          { conta, valor: encurtar(v, 22), todo: v, ...lugar, marco: 'retorno', pergunta: alt ? { texto: `Quanto dá ${conta!.esq.valor} ${comoSeDiz(conta!.op)} ${conta!.dir.valor}?`, ...alt } : undefined });
         // `se f(a) * f(b) <= 0`: com o valor em mãos, a pergunta. Só `se ehPrimo(n)` a volta já respondeu
         const so = c?.perguntas?.length === 1 && !!c.perguntas[0].chama && !c.perguntas[0].nega;
         if (c?.perguntas?.length && !so && v !== undefined) perguntar(k, c, antigo, { ...para, andares }, lugar);

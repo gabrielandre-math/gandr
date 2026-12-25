@@ -159,7 +159,7 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
   const p = e.passo;
   const o = p.montao[String(d.id)];
   const letras = estreita ? 30 : 38;
-  const nome = d.rotulo ?? (d.dito ? cortar(d.dito, 18) : d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+  const nome = d.rotulo ?? (d.deFora ? cortar(d.deFora, 18) : d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
   if (viraTira(d, p)) {
     const xs = o.itens ?? o.entradas!.map((x) => x[1]);
     const escrita = escritaDe(p, t.pelaClasse.has(d.id));
