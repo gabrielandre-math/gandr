@@ -375,7 +375,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         m.set(c, x);
         x.quantos++;
         for (const u of usadosEm[i]) x.usos.set(u, (x.usos.get(u) ?? 0) + 1);
-        const chave = `${t.faseDe.get(p)}/${c}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta ? 1 : 0}`;
+        const chave = `${t.faseDe.get(p)}/${c}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${temObjetos(p) ? 'o' : ''}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta && retas.has(p.reta) ? 1 : 0}/${planos.map((x) => (blocoDoPlano(x, p) ? 1 : 0))}`;
         if (vistos.has(chave)) continue;
         vistos.add(chave);
         x.passos.push(p);
@@ -484,6 +484,18 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     }
   }
 
+  const abertos = new Map<Plano, Map<string, Plano>>();
+  const comMais = (plano: Plano, ms: Montavel[]): Plano => {
+    const chave = ms.filter((x) => !plano.lugares.has(x.papel)).map((x) => x.papel).join();
+    const deles = abertos.get(plano) ?? abertos.set(plano, new Map()).get(plano)!;
+    let r = deles.get(chave);
+    if (!r) {
+      const vs = unir([plano.vs]);
+      juntar(vs, ms);
+      deles.set(chave, (r = { ...planejar(vs, new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)])), vista, folgas, true), fora: plano.fora }));
+    }
+    return r;
+  };
   const planosPorNumero = new Map(passos.map((p) => [p.passo, planosDe.get(p)!]));
   const prontos = new WeakMap<Estado, { m: Atores; w: number; h: number }>();
   /** As setas das casas de `d` até os cartões dos objetos, e se todas chegam livres, sem passar por dentro de outra peça nem cruzar outra. */
@@ -523,8 +535,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** As peças do passo no lugar delas, sem as setas das casas e sem a saída do fim. */
   const porPecas = (e: Estado) => {
     const p = e.passo;
-    const plano = planosDe.get(moldeDe(p)) ?? planosPorNumero.get(p.passo) ?? planosDe.get(ultimo)!;
-    const { ms, ds, tem, repetidas, cs, escondidas } = pecasDe(e, plano.fora);
+    const doPedaco = planosDe.get(moldeDe(p)) ?? planosPorNumero.get(p.passo) ?? planosDe.get(ultimo)!;
+    const { ms, ds, tem, repetidas, cs, escondidas } = pecasDe(e, doPedaco.fora);
+    // uma peça que nenhum passo da amostra mostrou: a cena abre lugar para ela
+    const plano = ms.every((x) => doPedaco.lugares.has(x.papel)) ? doPedaco : comMais(doPedaco, ms);
     const melhor = { W: plano.planta.w, H: plano.planta.h };
     const m: Atores = new Map();
     for (const x of ms) {

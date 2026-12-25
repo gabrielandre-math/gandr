@@ -103,5 +103,8 @@ export function emTexto(v: Valor | undefined, p: Olhar, nivel = 0): string {
 export function emCasa(v: Valor, p: Olhar): string {
   if (v.tipo === 'lógico') return v.texto === 'verdadeiro' ? 'V' : 'F';
   if (v.tipo === 'caractere') return (v.texto ?? '').replace(/^`([^])`$/u, '$1').replace(' ', '␣');
+  const o = v.ref === undefined || v.ref === null ? undefined : p.montao[String(v.ref)];
+  // numa tupla, `verdadeiro` por extenso empurra os outros valores para fora da casa
+  if (o?.tipo === 'tupla' && o.itens?.some((x) => x.tipo === 'lógico')) return `(${o.itens.map((x) => emCasa(x, p)).join(', ')})`;
   return emTexto(v, p);
 }

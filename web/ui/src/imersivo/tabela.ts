@@ -71,8 +71,10 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     // muitas colunas ou linhas: casas menores, com a mesma letra
     const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30);
     const alto = junta ? 48 : 64;
-    const cabemL = (estreita ? 16 : 14) * partes;
-    const cabemC = Math.max(3, Math.floor((estreita ? 860 : 1500) / (w + VAO)));
+    // por uma ou duas linhas a mais, a tabela inteira um pouco menor vale mais do que uma parte dela
+    const comFolga = (tudo: number, cabem: number) => (tudo <= Math.ceil(cabem * 1.18) ? Math.max(tudo, cabem) : cabem);
+    const cabemL = comFolga(maisLinhas, (estreita ? 16 : 14) * partes);
+    const cabemC = comFolga(maisColunas, Math.max(3, Math.floor((estreita ? 860 : 1500) / (w + VAO))));
     const [l0, l1] = janela(d, 0, linhasDela.length, cabemL);
     const [c0, c1] = janela(d, 1, colunas, cabemC);
     const [passoX, passoY] = [w + VAO, alto + VAO];
