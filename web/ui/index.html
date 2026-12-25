@@ -41,6 +41,7 @@
         raiz.querySelector('strong').textContent = titulo;
         raiz.querySelector('.partida-texto').textContent = texto;
         raiz.querySelector('button').onclick = function () { location.reload(); };
+        if (window.gandrMascote) window.gandrMascote('preocupado');
       }
       function velho() {
         avisar('Este navegador é antigo para o editor', 'Atualize o navegador ou abra este endereço em outro: Chrome ou Edge 96, Firefox 79, Safari 15 (iPhone com iOS 15), ou mais novo.');
@@ -57,6 +58,29 @@
       });
     })();
   </script>
+  <script>
+    // O mascote da abertura. Só entra se o editor demorar, e some quando ele aparece.
+    (function () {
+      var p = {};
+      try { p = JSON.parse(localStorage.getItem('gandr.preferencias') || '{}') || {}; } catch (_) { p = {}; }
+      if (p.mascoteNoEditor === false) return;
+      window.gandrMascote = function (estado) {
+        var lugar = document.querySelector('#raiz .partida');
+        if (!lugar || !window.Mascotes) return;
+        var tela = lugar.querySelector('canvas');
+        if (!tela) {
+          tela = document.createElement('canvas');
+          tela.className = 'partida-mascote';
+          tela.setAttribute('aria-hidden', 'true');
+          lugar.insertBefore(tela, lugar.firstChild);
+        }
+        if (p.reduzirAnimacoes) Mascotes.parar(true);
+        Mascotes.criar(tela, { quem: p.mascote in Mascotes.FICHAS ? p.mascote : 'broto', estado: estado, seguir: false, sobra: [0.22, 0.4] });
+      };
+      window.gandrMascoteChegou = function () { setTimeout(function () { window.gandrMascote(document.querySelector('.partida[role=alert]') ? 'preocupado' : 'pensando'); }, Math.max(0, 350 - performance.now())); };
+    })();
+  </script>
+  <script src="mascotes.js" async onload="window.gandrMascoteChegou && window.gandrMascoteChegou()"></script>
   <!-- módulos de apoio, os mesmos que os testes no Node carregam -->
   <script src="chamadas.js"></script>
   <script src="projeto.js"></script>

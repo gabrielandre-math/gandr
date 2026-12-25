@@ -1,5 +1,6 @@
 // A faixa da prova de uma atividade da turma: o relógio até o fim, as questões na ordem sorteada para este
 // aluno (com as já entregues marcadas) e o botão de terminar.
+import { MascoteAqui } from '../explicar/mascotes/Aqui';
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
@@ -43,6 +44,7 @@ export function FaixaProva() {
 
   return (
     <motion.section className={`faixa-prova ${prova.situacao}`} aria-label="Prova" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+      {prova.situacao === 'terminou' && <MascoteAqui lado={64} gesto="orgulhoso" depoisDaProva />}
       <div className="faixa-prova-titulo">
         <strong>{prova.titulo}</strong>
         {prova.situacao === 'espera' && (

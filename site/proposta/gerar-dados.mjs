@@ -66,8 +66,14 @@ const dados = {
   idadeCerta: ler('idade-certa.gandr').trimEnd(),
   idadeSaida: roda('idade-certa.gandr').trim(),
 };
+// o programa da cena dos mascotes: rodando até o fim e com o `ate` um a mais
+const ponderada = ler('ponderada.gandr').trimEnd(), passou = path.join(os.tmpdir(), 'ponderada.gandr');
+fs.writeFileSync(passou, `${ponderada.replace('0 ate 2', '0 ate 3')}\n`);
+const mascotes = { codigo: ponderada.split('\n'), saida: roda('ponderada.gandr').trim(), erro: /erro\[E3007\]: (.+)/.exec(roda(passou))?.[1], soma: [] };
+for (const l of roda('rastrear', 'ponderada.gandr').split('\n')) { const m = /^\d+\. linha 7: .*`soma` passou de (\S+) para (\S+)$/.exec(l.trim()); if (m) mascotes.soma.push(m[2]); }
+if (mascotes.saida !== 'Média: 6.6' || mascotes.soma.join() !== '7.0,25.0,33.0' || !/posição 3 fora dos limites/.test(mascotes.erro)) throw new Error(`a cena dos mascotes não bate com o Gandr: ${JSON.stringify(mascotes)}`);
 const diagonal = JSON.stringify({ codigo: base.split('\n'), m: valores, casos });
-fs.writeFileSync(path.join(aqui, 'dados.js'), `// Gerado por gerar-dados.mjs: respostas do próprio Gandr.\nwindow.DADOS = ${JSON.stringify(dados, null, 2)};\nwindow.DADOS.diagonal = ${diagonal};\n`);
+fs.writeFileSync(path.join(aqui, 'dados.js'), `// Gerado por gerar-dados.mjs: respostas do próprio Gandr.\nwindow.DADOS = ${JSON.stringify(dados, null, 2)};\nwindow.DADOS.diagonal = ${diagonal};\nwindow.DADOS.mascotes = ${JSON.stringify(mascotes)};\n`);
 console.log(casos.map((c) => `${c.cond}: ${c.passos.at(-1)[3]}, ${c.passos.filter((p) => p[4]).length} casas, ${c.passos.length} passos`).join('; '));
 
 // os programas da parte de assistir: exemplos.js leva o código, e cada .json, a execução gravada pelo motor do editor

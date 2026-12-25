@@ -119,7 +119,11 @@ const carregou = () =>
   });
 
 export function ligarSemInternet() {
-  const rede = () => definir({ semInternet: !navigator.onLine });
+  const rede = () => {
+    const caiu = !navigator.onLine;
+    if (caiu === ler().semInternet) return;
+    definir({ semInternet: caiu });
+  };
   addEventListener('online', rede);
   addEventListener('offline', rede);
   rede();

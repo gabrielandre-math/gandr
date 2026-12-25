@@ -22,6 +22,7 @@ import { fatosDe, textoDoPasso, textoDosMarcos, valoresNoPedaco, type Fatos } fr
 import { marcoDe, marcosDe, type Marco } from './marcos';
 import type { Mascote } from './mascotes/motor';
 import { escolhido, nomeDe, pessoaDe } from './mascotes/turma';
+import { Firme } from './mascotes/frente';
 import { MascoteVivo, Rosto } from './mascotes/Vivo';
 import { perguntasDo } from './perguntas';
 import { destravarVoz, lerEmVozAlta, pararLeitura, useLendo, vozEmPortugues } from './voz';
@@ -683,6 +684,7 @@ function Pe({ cena, evs, i, deLado, respostas, trocar, lugar, m, digitando, avis
       <div className="explicar-mascote">
         <button type="button" className="explicar-bicho" id="btTrocarMascote" aria-label={`Trocar o mascote ou o nome. Agora é ${nome}.`} onClick={trocar}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') m.current?.gesto('cumprimenta'); }}>
+          <Firme />
           <MascoteVivo quem={quem} alca={m} seguir cochila sombra={deLado} folga={deLado ? 1.26 : 1.08} />
           {deLado && <span><b>{nome}</b><ChevronDown size={15} aria-hidden /></span>}
         </button>

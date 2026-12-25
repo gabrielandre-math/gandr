@@ -1,4 +1,5 @@
 // Paleta de comandos (Ctrl/Cmd+K): ações, arquivos, painéis e exemplos.
+import { MascoteAqui } from '../explicar/mascotes/Aqui';
 import { Command } from 'cmdk';
 import * as D from '@radix-ui/react-dialog';
 import { Play, Footprints, MonitorPlay, CircleDot, Wand2, Share2, Languages, FilePlus, FolderPlus, FolderOpen, Download, Upload, FileText, SunMoon, SlidersHorizontal, PanelBottom, BookOpen, FlaskConical, Search, GraduationCap, FolderInput, Palette, Rows3, PanelTop, Compass, MessageCircleQuestion, Keyboard, Volume2, ListTree, Crosshair, Lightbulb, Type, Brackets, Replace, Plus, PenLine, GitFork, Network, TextSearch, History, ListChecks, MessageSquareWarning } from 'lucide-react';
@@ -77,7 +78,7 @@ export function Paleta() {
               <kbd>Esc</kbd>
             </div>
             <Command.List className="paleta-lista">
-              <Command.Empty className="paleta-vazio">Nada encontrado.</Command.Empty>
+              <Command.Empty className="paleta-vazio"><MascoteAqui lado={76} gesto="confuso" />Nada encontrado.</Command.Empty>
               <Command.Group heading="Programa">
                 <Item valor="executar rodar" icone={<Play size={15} />} teclas={[ctrl, 'Enter']} onSelect={fazer(c.executar)}>Executar</Item>
                 <Item valor="passo a passo memória" icone={<Footprints size={15} />} teclas={[ctrl, 'Shift', 'Enter']} onSelect={fazer(c.passoAPasso)}>Passo a passo</Item>

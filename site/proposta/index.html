@@ -197,6 +197,41 @@
   </div>
 </section>
 
+<!-- Os mascotes que explicam o código: cada um sai de um pedaço deste programa. Quem desenha é o mascotes.js do editor -->
+<section class="cena" id="mascotes" data-tom="papel" data-tempo="11" style="--telas: 9">
+  <div class="quadra">
+    <div class="mundo"><div class="masc-codigo" aria-label="Programa que calcula uma média com pesos"></div></div>
+    <canvas class="masc-cor" aria-hidden="true"></canvas>
+    <div class="masc-turma"></div>
+    <div class="masc-falas">
+      <h2 class="fala" data-fala="m0">Essa vírgula é o Broto.</h2>
+      <h2 class="fala" data-fala="m1">Esse programa tem mais nove mascotes.</h2>
+      <h2 class="fala" data-fala="m2">Cada um pula quando a parte dele roda.</h2>
+      <h2 class="fala" data-fala="m3">Escolha um e dê um nome a ele.</h2>
+    </div>
+    <div class="masc-nome">
+      <input type="text" maxlength="12" value="" aria-label="Nome do mascote" autocomplete="off" autocapitalize="words" spellcheck="false" />
+      <div class="masc-ideias" role="group" aria-label="Sugestões de nome"></div>
+    </div>
+    <div class="masc-conversa">
+      <p class="masc-linha" data-linha="conta"></p>
+      <p class="masc-linha" data-linha="laco"></p>
+      <div class="masc-ditos">
+        <p class="fala" data-fala="d0">Agora o <code>i</code> vale 1, então a nota é 9.0 e o peso dela é 2.</p>
+        <p class="fala" data-fala="d1">9.0 vezes 2 dá 18.0. A soma estava em 7.0 e foi para 25.0.</p>
+        <p class="fala" data-fala="d2">Se você trocar o 2 por 3, o programa para. As notas ficam nas posições 0, 1 e 2. A posição 3 não existe.</p>
+        <p class="fala" data-fala="d3">Com o 2 de volta, ele roda até o fim. A média deu 6.6.</p>
+      </div>
+      <button type="button" class="botao masc-ouvir" hidden>Ouvir</button>
+    </div>
+    <div class="masc-fim">
+      <h2>No editor, ele explica o seu programa linha por linha. Se quiser, ele lê em voz alta.</h2>
+      <p>As respostas usam a sua conta do ChatGPT ou do Claude.</p>
+      <a class="botao" href="https://gabrielandre-math.github.io/gandr/editor/">Abrir o editor</a>
+    </div>
+  </div>
+</section>
+
 <!-- Objetos -->
 <section class="cena" id="objetos" data-tom="papel" data-tempo="3.7" style="--telas: 3">
   <div class="quadra">
@@ -424,6 +459,7 @@
 <script src="uso.js"></script>
 <script src="turma.js"></script>
 <script src="ponto.js"></script>
+<script src="companhia.js"></script>
 <script src="exemplos.js"></script>
 <script src="baixar.js"></script>
 <script src="cenas.js"></script>

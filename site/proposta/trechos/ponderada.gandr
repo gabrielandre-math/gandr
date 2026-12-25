@@ -1,0 +1,10 @@
+#nivel algoritmos1
+var notas = [7.0, 9.0, 4.0];
+var pesos = [1, 2, 2];
+var soma = 0.0;
+para i de 0 ate 2 {
+    se notas[i] >= 0 e notas[i] <= 10 {
+        soma = soma + notas[i] * pesos[i];
+    }
+}
+escreva("Média: ${soma / 5}");

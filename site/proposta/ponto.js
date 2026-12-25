@@ -28,5 +28,5 @@ window.PONTO = (() => {
     const nova = alvo?.cor ?? cor;
     if (nova !== cor) el.style.backgroundColor = cor = nova;
   }
-  return { andar };
+  return { andar, p };
 })();
