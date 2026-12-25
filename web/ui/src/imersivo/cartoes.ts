@@ -508,7 +508,23 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
       continue;
     }
     let [x, y, alto] = [0, base, 0];
-    for (const col of cols) {
+    // uma coluna bem mais alta do que a tela continua ao lado, os de cada classe juntos
+    const altoDe = (col: number[]) => col.reduce((s, id) => s + tam.get(id)!.h + 66, 0);
+    const limite = Math.max(maximo / 2.4, ...fila.map((id) => tam.get(id)!.h + 67));
+    const classeDe = (id: number) => depois.get(id)?.montao[String(id)]?.classe ?? '';
+    const emPartes = umPorLinha || descendo ? cols : cols.flatMap((col) => {
+      if (altoDe(col) <= limite * 1.15) return [col];
+      const classes = [...new Set(col.map(classeDe))];
+      const partes: number[][] = [];
+      for (const c of classes)
+        for (const [i, id] of col.filter((x) => classeDe(x) === c).entries()) {
+          const u = partes[partes.length - 1];
+          if (!u || !i || altoDe([...u, id]) > limite) partes.push([id]);
+          else u.push(id);
+        }
+      return partes;
+    });
+    for (const col of emPartes) {
       const w = Math.max(...col.map((id) => tam.get(id)!.w));
       const h = col.reduce((s, id) => s + tam.get(id)!.h + 66, 0);
       if (x && x + w > maximo) [x, y, alto] = [0, y + alto + 20, 0];
