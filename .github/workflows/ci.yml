@@ -93,6 +93,8 @@ jobs:
           TAB=1 node web/testes/programas.mjs web/testes/digitar
           MEIO=8 node web/testes/programas.mjs web/testes/digitar
           LISTA=1 node web/testes/programas.mjs web/testes/digitar
+      - name: Colar e formatar programas inteiros e pedaços
+        run: node web/testes/colar.mjs
       - name: Teclas ao acaso no editor
         run: node web/testes/acaso.mjs 150
       - name: Contraste das cores

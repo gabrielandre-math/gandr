@@ -131,6 +131,8 @@ function TopoDaTurma({ t }: { t: DetalhesDaTurma }) {
   const sub = useTransform(scrollY, [0, faixa * 0.5], [1, 0], { clamp: true });
   const subAltura = useTransform(scrollY, [0, faixa * 0.5], [20, 0], { clamp: true });
   const logo = useTransform(scrollY, [0, faixa], [1, 0.7], { clamp: true });
+  // na capa presa e baixa, a logo sai antes de chegar no nome
+  const logoVisivel = useTransform(scrollY, [0, faixa * 0.55], [1, 0], { clamp: true });
   // gruda logo abaixo da barra do topo, que muda de altura no celular
   const [topo, setTopo] = useState(64);
   useLayoutEffect(() => {
@@ -157,7 +159,7 @@ function TopoDaTurma({ t }: { t: DetalhesDaTurma }) {
         </motion.p>
       </CapaDaTurma>
       {ap?.logo && (
-        <motion.div className="tm-turma-logo" style={reduzido ? undefined : { scale: logo }}>
+        <motion.div className="tm-turma-logo" style={reduzido ? undefined : { scale: logo, opacity: logoVisivel }}>
           <LogoDaTurma aparencia={ap} altura={34} />
         </motion.div>
       )}
@@ -208,7 +210,7 @@ function DoProfessor({ t, recarregar, voltar }: { t: DetalhesDaTurma; recarregar
       {!arquivada && <CodigoDeEntrada id={t.id} codigo={t.codigo ?? null} />}
       <Alunos chamar={chamar} alunos={alunos} arquivada={arquivada} recarregar={recarregar} fotos={t.fotos} />
       {(t.convites?.length ?? 0) > 0 && (
-        <Secao titulo="Convites abertos" texto="Quem ainda não abriu o link. Um convite novo para o mesmo e-mail troca o anterior.">
+        <Secao titulo="Convites abertos" texto="Convites que ainda não foram abertos.">
           <div className="pn-tabela-rolagem">
             <table className="tm-tabela">
               <thead>
@@ -265,7 +267,7 @@ export function CodigoDeEntrada({ id, codigo: inicial }: { id: string; codigo: C
       await pedir('codigo/ativo', { ativo });
       if (!desfazendo)
         avisar({
-          texto: ativo ? 'O código voltou a aceitar entradas' : 'Ninguém mais entra pelo código',
+          texto: ativo ? 'Código da turma ativado' : 'Código da turma desativado',
           tipo: 'certo',
           desfazer: () => void mudarAtivo(!ativo, true),
         });
@@ -277,8 +279,8 @@ export function CodigoDeEntrada({ id, codigo: inicial }: { id: string; codigo: C
   };
   return (
     <Secao
-      titulo="Código de entrada"
-      texto="Os alunos entram pelo link ou digitando o código na página de turmas. Quem entra pelo código vira aluno; ninguém vira professor por ele."
+      titulo="Código da turma"
+      texto="Os alunos entram na turma pelo link ou pelo código."
     >
       {codigo && (
         <motion.div layout className={`tm-codigo-turma${valendo ? '' : ' desligado'}`}>
@@ -290,7 +292,7 @@ export function CodigoDeEntrada({ id, codigo: inicial }: { id: string; codigo: C
             ))}
           </strong>
           <div className="tm-codigo-info">
-            <span>{!codigo.ativo ? 'Desligado: ninguém entra com ele.' : vencido ? `Venceu em ${dataHora(codigo.expira)}.` : `Vale até ${dataHora(codigo.expira)}.`}</span>
+            <span>{!codigo.ativo ? 'Desativado.' : vencido ? `Expirou em ${dataHora(codigo.expira)}.` : `Válido até ${dataHora(codigo.expira)}.`}</span>
             <code>{codigo.link}</code>
           </div>
           <div className="tm-linha">
@@ -302,27 +304,27 @@ export function CodigoDeEntrada({ id, codigo: inicial }: { id: string; codigo: C
       <div className="tm-codigo-acoes">
         {codigo && (
           <Chave ligada={codigo.ativo} aoMudar={(v) => void mudarAtivo(v)} desligada={mudandoAtivo}>
-            Aceitar entradas pelo código
+            Código ativo
           </Chave>
         )}
         <div className="tm-codigo-gerar">
           <Selecao rotulo="Validade do próximo código" tamanho="p" valor={String(dias)} aoMudar={(v) => setDias(Number(v))} opcoes={DIAS.map((d) => ({ valor: String(d), rotulo: `Vale ${d} dias` }))} />
           <Botao tamanho="p" icone={estado === 'parado' || estado === 'erro' ? <RefreshCw size={14} /> : undefined} disabled={estado === 'andando'} onClick={() => (valendo ? setConfirmar(true) : void gerar())}>
             <TextoDaAcao estado={estado} certo="Gerado">
-              {codigo ? 'Gerar outro código' : 'Gerar código'}
+              {codigo ? 'Gerar novo código' : 'Gerar código'}
             </TextoDaAcao>
           </Botao>
         </div>
       </div>
-      <p className="tm-dica">Gerar outro código derruba o anterior na hora. Quem já entrou continua na turma.</p>
+      
       <Erro texto={erro} />
       <Janela
         aberta={confirmar}
         aoFechar={() => setConfirmar(false)}
-        titulo="Gerar outro código?"
+        titulo="Gerar novo código?"
         descricao={
           <>
-            O código <strong className="tm-mono">{codigo?.codigo}</strong> para de valer na hora. Quem já entrou continua na turma. O novo vale {dias} dias.
+            O código <strong className="tm-mono">{codigo?.codigo}</strong> deixa de funcionar. Quem já entrou continua na turma. O novo vale por {dias} dias.
           </>
         }
         acoes={
@@ -332,7 +334,7 @@ export function CodigoDeEntrada({ id, codigo: inicial }: { id: string; codigo: C
             </Botao>
             <Botao variante="primario" disabled={estado === 'andando'} onClick={() => void gerar()}>
               <TextoDaAcao estado={estado} certo="Gerado">
-                Gerar outro
+                Gerar novo código
               </TextoDaAcao>
             </Botao>
           </>
@@ -361,7 +363,7 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
     chamar<{ nome: string; link: string; expira: number; enviado?: boolean }>('POST', 'alunos/senha', { conta: m.conta, enviar: !!servidor?.email }).then(
       (l) => {
         setLink(l);
-        avisar({ texto: l.enviado ? `Link de senha nova de ${primeiroNome(m.nome)} mandado por e-mail` : `Link de senha nova de ${primeiroNome(m.nome)} pronto`, tipo: 'certo' });
+        avisar({ texto: l.enviado ? `Link para trocar a senha enviado para ${primeiroNome(m.nome)}` : `Link para trocar a senha de ${primeiroNome(m.nome)} gerado`, tipo: 'certo' });
       },
       (e: Error) => setErro(e.message),
     );
@@ -372,7 +374,7 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
     void confirmando.rodar(async () => {
       if (tipo === 'remover') await chamar('POST', 'alunos/remover', { conta: m.conta });
       else await chamar('POST', 'alunos/foto/apagar', { conta: m.conta });
-      avisar({ texto: tipo === 'remover' ? `${m.nome} saiu da turma` : `Foto de ${primeiroNome(m.nome)} tirada`, tipo: 'certo' });
+      avisar({ texto: tipo === 'remover' ? `${m.nome} não está mais na turma` : `Foto de ${primeiroNome(m.nome)} removida`, tipo: 'certo' });
       setConfirmar(null);
       recarregar();
     });
@@ -387,8 +389,8 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
       titulo="Alunos"
       texto={
         servidor?.email
-          ? 'Matrícula, último acesso e o link de senha nova para quem esqueceu, que também vai para o e-mail do aluno. O link vale uma hora e só serve para aquele aluno.'
-          : 'Matrícula, último acesso e o link de senha nova para quem esqueceu. O link vale uma hora e só serve para aquele aluno.'
+          ? 'Para quem esqueceu a senha, gere um link para trocar. Ele também vai por e-mail e vale por uma hora.'
+          : 'Para quem esqueceu a senha, gere um link para trocar. O link vale por uma hora.'
       }
       acao={alunos.length > 0 ? botaoImportar : undefined}
     >
@@ -405,8 +407,8 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
             </div>
             <p className="pn-texto-3">
               {link.enviado
-                ? `Link de senha nova de ${link.nome}, até ${dataHora(link.expira)}. Já foi para o e-mail do aluno; se não chegar, copie e mande você.`
-                : `Link de senha nova de ${link.nome}, até ${dataHora(link.expira)}. Mande só para o aluno; quem abrir escolhe a senha da conta.`}
+                ? `Link para ${link.nome} trocar a senha, válido até ${dataHora(link.expira)}. Já foi enviado por e-mail.`
+                : `Link para ${link.nome} trocar a senha, válido até ${dataHora(link.expira)}. Envie só para o aluno.`}
             </p>
           </motion.div>
         )}
@@ -414,7 +416,7 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
       <Erro texto={erro} />
       {alunos.length === 0 ? (
         <Vazio titulo="Nenhum aluno ainda" acao={importar ? undefined : botaoImportar}>
-          Passe o código de entrada ou importe a lista da secretaria, com nome, e-mail e matrícula.
+          Envie o código da turma aos alunos ou importe a lista da secretaria.
         </Vazio>
       ) : (
         <>
@@ -456,14 +458,14 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
           </div>
           {termo && lista.length === 0 && (
             <Vazio
-              titulo={`Ninguém com "${busca.trim()}"`}
+              titulo={`Nenhum aluno com "${busca.trim()}"`}
               acao={
                 <Botao variante="fantasma" tamanho="p" onClick={() => setBusca('')}>
                   Limpar a busca
                 </Botao>
               }
             >
-              A busca olha o nome, o e-mail e a matrícula.
+              Procure pelo nome, e-mail ou matrícula.
             </Vazio>
           )}
         </>
@@ -471,11 +473,11 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
       <Janela
         aberta={!!confirmar}
         aoFechar={() => setConfirmar(null)}
-        titulo={confirmar?.tipo === 'remover' ? `Tirar ${confirmar.m.nome} da turma?` : `Tirar a foto de ${confirmar?.m.nome ?? ''}?`}
+        titulo={confirmar?.tipo === 'remover' ? `Remover ${confirmar.m.nome} da turma?` : `Remover a foto de ${confirmar?.m.nome ?? ''}?`}
         descricao={
           confirmar?.tipo === 'remover'
-            ? 'A pessoa sai da lista e não abre mais as atividades. As entregas e as notas dela continuam guardadas. Para voltar, ela entra de novo pelo código ou por um convite.'
-            : 'A foto sai da conta do aluno em todas as turmas e no lugar aparecem as iniciais. O aluno pode enviar outra quando quiser.'
+            ? 'O aluno perde o acesso às atividades. As entregas e as notas continuam salvas.'
+            : 'A foto é removida de todas as turmas do aluno. Ele pode enviar outra depois.'
         }
         acoes={
           <>
@@ -484,7 +486,7 @@ export function Alunos({ chamar, alunos, arquivada, recarregar, fotos }: { chama
             </Botao>
             <Botao variante="perigo" disabled={confirmando.andando} onClick={confirmado}>
               <TextoDaAcao estado={confirmando.estado} certo="Feito">
-                {confirmar?.tipo === 'remover' ? 'Tirar da turma' : 'Tirar a foto'}
+                {confirmar?.tipo === 'remover' ? 'Remover da turma' : 'Remover a foto'}
               </TextoDaAcao>
             </Botao>
           </>
@@ -563,7 +565,7 @@ function LinhaDoAluno({ chamar, m, foto, arquivada, senha, remover, tirarFoto }:
           disabled={arquivada}
         />
       </td>
-      <td className="pn-texto-2">{m.visto ? quando(m.visto) : 'Ainda não entrou'}</td>
+      <td className="pn-texto-2">{m.visto ? quando(m.visto) : 'Nunca acessou'}</td>
       <td className="tm-acoes-linha">
         <MenuRaiz>
           <Dica texto="Mais ações">
@@ -573,7 +575,7 @@ function LinhaDoAluno({ chamar, m, foto, arquivada, senha, remover, tirarFoto }:
           </Dica>
           <MenuConteudo alinhar="end">
             <MenuItem icone={<KeyRound size={14} />} aoEscolher={senha}>
-              Link de senha nova
+              Link para trocar a senha
             </MenuItem>
             {foto && (
               <MenuItem icone={<ImageOff size={14} />} aoEscolher={tirarFoto}>
@@ -584,7 +586,7 @@ function LinhaDoAluno({ chamar, m, foto, arquivada, senha, remover, tirarFoto }:
               <>
                 <MenuSeparador />
                 <MenuItem perigo icone={<UserMinus size={14} />} aoEscolher={remover}>
-                  Tirar da turma
+                  Remover da turma
                 </MenuItem>
               </>
             )}
@@ -597,7 +599,7 @@ function LinhaDoAluno({ chamar, m, foto, arquivada, senha, remover, tirarFoto }:
 
 const SITUACAO: Record<Importacao['pessoas'][number]['situacao'], string> = {
   convite: 'Convite criado',
-  entrou: 'Já tinha conta e entrou',
+  entrou: 'Já tinha conta e entrou na turma',
   ja_estava: 'Já estava na turma',
 };
 
@@ -613,7 +615,7 @@ function ImportarLista({ chamar, alunos, importou }: { chamar: ChamarTurma; alun
   const ler = (f: File | undefined) => {
     if (!f) return;
     if (f.size > 1_000_000) {
-      setErro('A planilha passa de 1 MB. Exporte só as colunas de nome, e-mail e matrícula.');
+      setErro('A planilha tem mais de 1 MB. Exporte só as colunas de nome, e-mail e matrícula.');
       return;
     }
     f.text().then((texto) => {
@@ -643,7 +645,7 @@ function ImportarLista({ chamar, alunos, importou }: { chamar: ChamarTurma; alun
             >
               <h3 className="tm-h3">Lista da secretaria</h3>
               <p className="pn-texto-2 tm-explica">
-                Cole a lista ou escolha o CSV exportado da secretaria, com nome, e-mail e matrícula (a matrícula é opcional), separados por vírgula ou ponto e vírgula. A primeira linha pode ser o cabeçalho. Até 500 linhas.
+                Cole a lista ou escolha o CSV da secretaria, com nome, e-mail e matrícula (opcional). Até 500 linhas.
               </p>
               <AreaDeTexto
                 className="tm-csv tm-mono"
@@ -660,7 +662,7 @@ function ImportarLista({ chamar, alunos, importou }: { chamar: ChamarTurma; alun
               />
               {servidor?.email && (
                 <Chave ligada={porEmail} aoMudar={setPorEmail}>
-                  Mandar por e-mail o convite de quem não tem conta e o aviso de quem já tinha e entrou
+                  Avisar os alunos por e-mail
                 </Chave>
               )}
               <Erro texto={erro} />
@@ -693,7 +695,7 @@ function ImportarLista({ chamar, alunos, importou }: { chamar: ChamarTurma; alun
                 </strong>{' '}
                 {r.pessoas.length === 1 ? 'pessoa importada' : 'pessoas importadas'}
                 {r.erros.length > 0 && `, ${r.erros.length} ${r.erros.length === 1 ? 'linha recusada' : 'linhas recusadas'}`}.
-                {convites.length > 0 && ' Cada convite vale 30 dias, uma vez, só para o e-mail da lista.'}
+                {convites.length > 0 && ' Cada convite vale por 30 dias.'}
                 {r.pessoas.some((p) => p.enviado) && ` ${r.pessoas.filter((p) => p.enviado).length} e-mail(s) na fila de envio.`}
               </p>
               {r.pessoas.length > 0 && (
@@ -719,7 +721,7 @@ function ImportarLista({ chamar, alunos, importou }: { chamar: ChamarTurma; alun
                           </td>
                           <td>
                             {SITUACAO[p.situacao]}
-                            {p.enviado ? ', e-mail mandado' : ''}
+                            {p.enviado ? ', e-mail enviado' : ''}
                           </td>
                           <td className="tm-acoes-linha">{p.link && <BotaoCopiar texto={p.link} rotulo="Copiar convite" />}</td>
                         </motion.tr>
@@ -749,7 +751,7 @@ function ImportarLista({ chamar, alunos, importou }: { chamar: ChamarTurma; alun
                   Importar outra lista
                 </Botao>
               </div>
-              {convites.length > 0 && <p className="tm-dica">Os convites copiados vêm um por linha, com nome, e-mail e link separados por tabulação, prontos para colar numa planilha ou numa mala direta.</p>}
+              {convites.length > 0 && <p className="tm-dica">Os convites são copiados um por linha, prontos para colar numa planilha.</p>}
             </motion.div>
           )}
         </AnimatePresence>
@@ -805,7 +807,7 @@ function FotosPelaMatricula({ chamar, alunos, importou }: { chamar: ChamarTurma;
     }
     if (a.entraram.length) importou();
     avisar({
-      texto: a.entraram.length ? `${a.entraram.length} ${a.entraram.length === 1 ? 'foto entrou' : 'fotos entraram'}` : 'Nenhuma foto bateu com uma matrícula',
+      texto: a.entraram.length ? `${a.entraram.length} ${a.entraram.length === 1 ? 'foto importada' : 'fotos importadas'}` : 'Nenhuma foto corresponde a uma matrícula',
       tipo: a.entraram.length ? 'certo' : 'erro',
     });
   };
@@ -827,7 +829,7 @@ function FotosPelaMatricula({ chamar, alunos, importou }: { chamar: ChamarTurma;
         <div>
           <h3 className="tm-h3">Fotos pela matrícula</h3>
           <p className="pn-texto-2 tm-explica">
-            Escolha várias fotos de uma vez, cada uma com o nome igual à matrícula do aluno, como <span className="tm-mono">2026021001.jpg</span>. Cada foto é recortada no centro, em quadrado. {comMatricula === alunos.length ? 'Todos os alunos têm matrícula.' : `${comMatricula} de ${alunos.length} alunos têm matrícula.`}
+            O nome de cada arquivo deve ser a matrícula do aluno, como <span className="tm-mono">2026021001.jpg</span>. {comMatricula === alunos.length ? 'Todos os alunos têm matrícula.' : `${comMatricula} de ${alunos.length} alunos têm matrícula.`}
           </p>
         </div>
         <Botao icone={<Images size={14} />} disabled={indo || comMatricula === 0} onClick={() => entrada.current?.click()}>
@@ -855,7 +857,7 @@ function FotosPelaMatricula({ chamar, alunos, importou }: { chamar: ChamarTurma;
                 maximo={andamento.total}
                 pedacos={[
                   { valor: andamento.entraram.length, tom: 'verde', rotulo: 'Entraram' },
-                  { valor: andamento.semMatricula.length + andamento.falhas.length, tom: 'aviso', rotulo: 'Não entraram' },
+                  { valor: andamento.semMatricula.length + andamento.falhas.length, tom: 'aviso', rotulo: 'Não importadas' },
                 ]}
               />
               <span className="pn-texto-3" aria-live="polite">
@@ -866,13 +868,13 @@ function FotosPelaMatricula({ chamar, alunos, importou }: { chamar: ChamarTurma;
               <strong>
                 <Numero valor={andamento.entraram.length} />
               </strong>{' '}
-              {andamento.entraram.length === 1 ? 'foto entrou' : 'fotos entraram'}
+              {andamento.entraram.length === 1 ? 'foto importada' : 'fotos importadas'}
               {andamento.semMatricula.length > 0 && `, ${andamento.semMatricula.length} sem matrícula que bata`}
               {andamento.falhas.length > 0 && `, ${andamento.falhas.length} com erro`}.
             </p>
             {andamento.semMatricula.length > 0 && (
               <div className="tm-fotos-sobra">
-                <span className="pn-texto-3">Não bateram com matrícula nenhuma:</span>
+                <span className="pn-texto-3">Sem matrícula correspondente:</span>
                 <ul>
                   {andamento.semMatricula.map((n) => (
                     <motion.li key={n} className="tm-mono" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
@@ -907,7 +909,7 @@ export function Professores({ id, professores, arquivada, recarregar, fotos }: {
   return (
     <Secao
       titulo="Professores"
-      texto="Todos os professores da turma veem e mudam tudo nesta página. Para chamar mais um, gere um convite: ele entra como professor desta turma, com conta nova ou com a que já tem."
+      texto="Todos os professores da turma podem editar tudo nesta página."
       acao={
         !arquivada && (
           <form
@@ -916,7 +918,7 @@ export function Professores({ id, professores, arquivada, recarregar, fotos }: {
               const l = await conta<{ link: string; expira: number; enviado?: boolean }>('POST', `turmas/${id}/convite-professor`, servidor?.email && email.trim() ? { email } : {});
               setLink(l);
               setEmail('');
-              avisar({ texto: l.enviado ? 'Convite de professor mandado por e-mail' : 'Convite de professor pronto', tipo: 'certo' });
+              avisar({ texto: l.enviado ? 'Convite enviado por e-mail' : 'Convite gerado', tipo: 'certo' });
               recarregar();
             })}
           >
@@ -937,7 +939,7 @@ export function Professores({ id, professores, arquivada, recarregar, fotos }: {
             <code>{link.link}</code>
             <BotaoCopiar texto={link.link} primario />
             <p className="pn-texto-3">
-              Vale uma vez, até {data(link.expira)}. Quem abrir entra como professor desta turma.{link.enviado ? ' O convite também foi por e-mail.' : ''}
+              Válido até {data(link.expira)}.{link.enviado ? ' Também enviado por e-mail.' : ''}
             </p>
           </motion.div>
         )}
@@ -964,7 +966,7 @@ export function ChavesDoApp({ id, chaves, recarregar }: { id: string; chaves: Ch
   return (
     <Secao
       titulo="Chave do app"
-      texto="Liga o app do Gandr no seu computador a esta turma, para montar listas e provas e ver o painel de lá. A chave aparece uma vez só; guarde no app e apague aqui se perder o computador."
+      texto="Para usar o painel da turma no Gandr do seu computador."
       acao={
         <form
           onSubmit={enviar(async () => {
@@ -988,17 +990,17 @@ export function ChavesDoApp({ id, chaves, recarregar }: { id: string; chaves: Ch
             <div className="tm-linha">
               <BotaoCopiar texto={nova.chave} primario aviso="Chave copiada" />
               <Botao variante="fantasma" tamanho="p" onClick={() => setNova(null)}>
-                Já guardei
+                Fechar
               </Botao>
             </div>
             <p className="pn-texto-3">
-              No app, em Turmas, cole o endereço <span className="tm-mono">{nova.endereco}</span> e esta chave. Depois de fechar este aviso, ela não aparece de novo.
+              No Gandr, em Turmas, cole o endereço <span className="tm-mono">{nova.endereco}</span> e esta chave. A chave só aparece agora.
             </p>
           </motion.div>
         )}
       </AnimatePresence>
       {chaves.length === 0 ? (
-        <p className="tm-vazio-curto">Nenhuma chave ligada.</p>
+        <p className="tm-vazio-curto">Nenhuma chave.</p>
       ) : (
         <div className="pn-tabela-rolagem">
           <table className="tm-tabela">
@@ -1033,7 +1035,7 @@ export function ChavesDoApp({ id, chaves, recarregar }: { id: string; chaves: Ch
         titulo="Apagar a chave?"
         descricao={
           <>
-            O app que usa a chave <span className="tm-mono">{apagando}...</span> perde o acesso a esta turma na hora. Para ligar de novo, gere outra chave.
+            O Gandr que usa a chave <span className="tm-mono">{apagando}...</span> perde o acesso a esta turma.
           </>
         }
         acoes={
@@ -1113,8 +1115,8 @@ export function DadosDaTurma({ t, recarregar, voltar }: { t: DetalhesDaTurma; re
           <strong>{t.arquivada ? 'Turma arquivada' : 'Arquivar a turma'}</strong>
           <p className="pn-texto-2">
             {t.arquivada
-              ? 'Ninguém entra, o código e as chaves do app param. Alunos, matrículas e notas continuam guardados.'
-              : 'No fim do período: o código e as chaves do app param e ninguém mais entra. Nada é apagado, e dá para desarquivar.'}
+              ? 'Ninguém entra mais na turma. Alunos e notas continuam salvos.'
+              : 'Use no fim do período. Nada é apagado e dá para desarquivar.'}
           </p>
         </div>
         {t.arquivada ? (
@@ -1134,7 +1136,7 @@ export function DadosDaTurma({ t, recarregar, voltar }: { t: DetalhesDaTurma; re
         aberta={confirmar}
         aoFechar={() => setConfirmar(false)}
         titulo={`Arquivar ${t.titulo}?`}
-        descricao="O código e as chaves do app param e ninguém mais entra. Alunos, matrículas e notas continuam guardados, e dá para desarquivar depois."
+        descricao="Ninguém entra mais na turma. Alunos e notas continuam salvos, e dá para desarquivar depois."
         acoes={
           <>
             <Botao variante="fantasma" onClick={() => setConfirmar(false)}>

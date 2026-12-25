@@ -20,6 +20,8 @@ import { OndeTrava } from './OndeTrava';
 import { ConfiguracoesDaTurma } from './Configuracoes';
 import { AlunoDaTurma } from './AlunoDaTurma';
 import { LogoDaTurma } from '../turmas/Capa';
+import { AbaMensagens } from './Mensagens';
+import { Sino } from '../turmas/Notificacoes';
 
 export type Parte =
   | 'visao'
@@ -31,6 +33,7 @@ export type Parte =
   | 'exercicios'
   | 'notas'
   | 'registro'
+  | 'mensagens'
   | 'turma';
 
 /** Para onde ir, com o que abrir lá (uma atividade, um aluno, um exercício). */
@@ -39,13 +42,16 @@ export interface Destino {
   atividade?: number;
   conta?: number;
   exercicio?: string;
+  /** Na parte de mensagens: a mensagem aberta; -1 é uma nova. */
+  mensagem?: number;
 }
 
 const PARTES: { id: Parte; rotulo: string; grupo: string; atalho?: string }[] = [
   { id: 'visao', rotulo: 'Visão geral', grupo: 'Acompanhar', atalho: 'G V' },
   { id: 'corrigir', rotulo: 'Corrigir', grupo: 'Acompanhar', atalho: 'G C' },
   { id: 'trava', rotulo: 'Erros da turma', grupo: 'Acompanhar', atalho: 'G T' },
-  { id: 'notas', rotulo: 'Notas', grupo: 'Acompanhar', atalho: 'G N' },
+  { id: 'notas', rotulo: 'Notas', grupo: 'Acompanhar', atalho: 'G O' },
+  { id: 'mensagens', rotulo: 'Mensagens', grupo: 'Acompanhar', atalho: 'G M' },
   { id: 'atividades', rotulo: 'Atividades', grupo: 'Preparar', atalho: 'G A' },
   { id: 'provas', rotulo: 'Provas', grupo: 'Preparar', atalho: 'G P' },
   { id: 'exercicios', rotulo: 'Exercícios', grupo: 'Preparar', atalho: 'G E' },
@@ -64,6 +70,7 @@ const TITULO: Record<Parte, string> = {
   exercicios: 'Exercícios',
   notas: 'Notas',
   registro: 'Registro',
+  mensagens: 'Mensagens',
   turma: 'Configurações da turma',
 };
 
@@ -73,7 +80,7 @@ function lerDestino(): Destino {
   const parte = (h.get('parte') as Parte) || (ABRIR.startsWith('prova:') ? 'provas' : ABRIR ? 'trava' : 'visao');
   const ok = PARTES.some((p) => p.id === parte) ? parte : 'visao';
   const n = (k: string) => (h.get(k) ? Number(h.get(k)) : undefined);
-  return { parte: ok, atividade: n('atividade'), conta: n('conta'), exercicio: h.get('exercicio') || undefined };
+  return { parte: ok, atividade: n('atividade'), conta: n('conta'), exercicio: h.get('exercicio') || undefined, mensagem: n('mensagem') };
 }
 
 function escreverDestino(d: Destino) {
@@ -82,6 +89,7 @@ function escreverDestino(d: Destino) {
   if (d.atividade) h.set('atividade', String(d.atividade));
   if (d.conta) h.set('conta', String(d.conta));
   if (d.exercicio) h.set('exercicio', d.exercicio);
+  if (d.mensagem) h.set('mensagem', String(d.mensagem));
   history.pushState(null, '', `#${h}`);
 }
 
@@ -140,6 +148,12 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
         return;
       }
       if (Date.now() - g < 1200) {
+        if (e.key.toUpperCase() === 'N' && TURMA) {
+          e.preventDefault();
+          location.assign('turmas.html#notificacoes');
+          g = 0;
+          return;
+        }
         const p = PARTES.find((x) => x.atalho?.endsWith(` ${e.key.toUpperCase()}`));
         if (p) {
           e.preventDefault();
@@ -213,6 +227,7 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
             <span>Ir para</span>
             <Atalho teclas={[TECLA_CMD, 'K']} />
           </button>
+          {TURMA && <Sino verTudo={() => location.assign('turmas.html#notificacoes')} />}
         </div>
         <div className="ms-turma">
           <LogoDaTurma aparencia={m?.aparencia} altura={26} className="ms-turma-logo" />
@@ -247,6 +262,7 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
         <button type="button" className="ms-busca-lado" onClick={() => setBusca(true)} aria-label="Ir para">
           <Search size={15} aria-hidden />
         </button>
+        {TURMA && <Sino verTudo={() => location.assign('turmas.html#notificacoes')} compacto />}
       </div>
       <main className="ms-principal" ref={principal}>
         <Situacao carregando={mesa.carregando && !m} erro={mesa.erro}>
@@ -257,7 +273,18 @@ export function MesaDoProfessor({ inicio, recarregarInicio, rodape }: { inicio: 
                 {destino.parte === 'corrigir' && <Corrigir mesa={m} destino={destino} ir={ir} mudou={mesa.recarregar} />}
                 {destino.parte === 'trava' && <OndeTrava mesa={m} inicio={inicio} ir={ir} exercicio={destino.exercicio} />}
                 {destino.parte === 'alunos' && destino.conta && <AlunoDaTurma mesa={m} conta={destino.conta} ir={ir} mudou={mesa.recarregar} />}
-                {destino.parte !== 'visao' && destino.parte !== 'corrigir' && destino.parte !== 'trava' && !(destino.parte === 'alunos' && destino.conta) && (
+                {destino.parte === 'mensagens' && (
+                  <section className="ms-parte">
+                    <div className="ms-cabeca">
+                      <div>
+                        <h1>Mensagens</h1>
+                        <p className="pn-texto-2">Os alunos recebem no Gandr e por e-mail.</p>
+                      </div>
+                    </div>
+                    <AbaMensagens mesa={m} inicio={inicio} destino={destino} ir={ir} />
+                  </section>
+                )}
+                {destino.parte !== 'visao' && destino.parte !== 'corrigir' && destino.parte !== 'trava' && destino.parte !== 'mensagens' && !(destino.parte === 'alunos' && destino.conta) && (
                   <section className="ms-parte">
                     <header className="ms-cabeca">
                       <div>
@@ -290,6 +317,7 @@ interface Item {
   id: string;
   texto: string;
   detalhe: string;
+  teclas?: string[];
   destino: Destino;
 }
 
@@ -302,7 +330,8 @@ function Busca({ mesa, fechar, ir }: { mesa: DadosDaMesa; fechar: () => void; ir
     const partes: Item[] = PARTES.filter((p) => p.id !== 'turma' || TURMA).map((p) => ({
       id: `p:${p.id}`,
       texto: p.rotulo,
-      detalhe: p.atalho ? `parte, ${p.atalho}` : 'parte',
+      detalhe: '',
+      teclas: p.atalho?.split(' '),
       destino: { parte: p.id },
     }));
     const alunos: Item[] = mesa.alunos.map((a) => ({
@@ -362,8 +391,8 @@ function Busca({ mesa, fechar, ir }: { mesa: DadosDaMesa; fechar: () => void; ir
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Parte, aluno ou atividade"
-            aria-label="Parte, aluno ou atividade"
+            placeholder="Buscar página, aluno ou atividade"
+            aria-label="Buscar página, aluno ou atividade"
             onKeyDown={(e) => {
               if (e.key === 'Escape') fechar();
               else if (e.key === 'ArrowDown') (e.preventDefault(), setSel((s) => Math.min(itens.length - 1, s + 1)));
@@ -382,7 +411,7 @@ function Busca({ mesa, fechar, ir }: { mesa: DadosDaMesa; fechar: () => void; ir
                   {i.id.startsWith('a:') && <Pessoa nome={i.texto} chave={Number(i.id.slice(2))} foto={mesa.fotos?.[i.id.slice(2)]} tamanho={22} />}
                   {i.texto}
                 </span>
-                <span className="ms-mudo ms-busca-detalhe">{i.detalhe}</span>
+                {i.teclas ? <Atalho teclas={i.teclas} /> : <span className="ms-mudo ms-busca-detalhe">{i.detalhe}</span>}
               </button>
             </li>
           ))}

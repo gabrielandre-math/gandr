@@ -253,6 +253,123 @@ CREATE TABLE IF NOT EXISTS comentario_guardado (
     usado INTEGER
 );
 CREATE INDEX IF NOT EXISTS comentario_por_conta ON comentario_guardado (conta, usado);
+CREATE TABLE IF NOT EXISTS notificacao (
+    id INTEGER PRIMARY KEY,
+    conta INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    turma TEXT,
+    titulo TEXT NOT NULL,
+    texto TEXT NOT NULL DEFAULT '',
+    link TEXT NOT NULL DEFAULT '',
+    grupo TEXT,
+    autor TEXT,
+    criada INTEGER NOT NULL,
+    lida INTEGER,
+    arquivada INTEGER,
+    quantos INTEGER NOT NULL DEFAULT 1,
+    essencial INTEGER NOT NULL DEFAULT 0,
+    precisa INTEGER NOT NULL DEFAULT 0,
+    resumo INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS notificacao_da_conta ON notificacao (conta, arquivada, criada);
+CREATE TABLE IF NOT EXISTS preferencia (
+    conta INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    turma TEXT NOT NULL DEFAULT '',
+    canal TEXT NOT NULL,
+    PRIMARY KEY (conta, tipo, turma)
+);
+CREATE TABLE IF NOT EXISTS preferencia_geral (
+    conta INTEGER PRIMARY KEY,
+    descanso_de INTEGER NOT NULL,
+    descanso_ate INTEGER NOT NULL,
+    descanso_ligado INTEGER NOT NULL,
+    resumo_hora INTEGER NOT NULL,
+    email_sempre INTEGER NOT NULL,
+    silenciadas TEXT NOT NULL DEFAULT '',
+    ultimo_resumo INTEGER NOT NULL DEFAULT 0,
+    token TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mensagem (
+    id INTEGER PRIMARY KEY,
+    turma TEXT NOT NULL,
+    autor INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    assunto TEXT NOT NULL,
+    pre TEXT NOT NULL DEFAULT '',
+    corpo TEXT NOT NULL,
+    destino TEXT NOT NULL,
+    atividade INTEGER,
+    estado TEXT NOT NULL,
+    sai INTEGER,
+    criada INTEGER NOT NULL,
+    atualizada INTEGER NOT NULL,
+    enviada INTEGER,
+    fixada INTEGER NOT NULL DEFAULT 0,
+    entrega INTEGER,
+    nota_no_email INTEGER NOT NULL DEFAULT 0,
+    responder INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS mensagem_da_turma ON mensagem (turma, estado);
+CREATE TABLE IF NOT EXISTS mensagem_para (
+    mensagem INTEGER NOT NULL,
+    conta INTEGER NOT NULL,
+    notificacao INTEGER,
+    email INTEGER,
+    falta TEXT,
+    lida INTEGER,
+    PRIMARY KEY (mensagem, conta)
+);
+CREATE INDEX IF NOT EXISTS mensagem_para_conta ON mensagem_para (conta);
+CREATE TABLE IF NOT EXISTS resposta (
+    id INTEGER PRIMARY KEY,
+    mensagem INTEGER NOT NULL,
+    aluno INTEGER NOT NULL,
+    autor INTEGER NOT NULL,
+    texto TEXT NOT NULL,
+    criada INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS resposta_da_mensagem ON resposta (mensagem, aluno);
+CREATE TABLE IF NOT EXISTS modelo (
+    id INTEGER PRIMARY KEY,
+    dono INTEGER,
+    turma TEXT,
+    nome TEXT NOT NULL,
+    assunto TEXT NOT NULL,
+    corpo TEXT NOT NULL,
+    criado INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS regra (
+    turma TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    ligada INTEGER NOT NULL DEFAULT 0,
+    assunto TEXT,
+    corpo TEXT,
+    desde INTEGER NOT NULL,
+    PRIMARY KEY (turma, tipo)
+);
+CREATE TABLE IF NOT EXISTS regra_envio (
+    turma TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    conta INTEGER NOT NULL,
+    atividade INTEGER NOT NULL,
+    quando INTEGER NOT NULL,
+    PRIMARY KEY (turma, tipo, conta, atividade)
+);
+CREATE TABLE IF NOT EXISTS email_tela (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    modo TEXT NOT NULL,
+    servidor TEXT,
+    porta INTEGER,
+    seguranca TEXT,
+    usuario TEXT,
+    remetente TEXT NOT NULL,
+    responder_para TEXT,
+    ritmo INTEGER NOT NULL DEFAULT 20,
+    senha_quando INTEGER,
+    atualizado INTEGER NOT NULL,
+    por TEXT NOT NULL
+);
 "#;
 
 /// Uma entrega para gravar.
@@ -350,6 +467,15 @@ const COLUNAS_NOVAS: &[(&str, &str, &str)] = &[
     ("turma", "fotos_colegas", "INTEGER"),
     ("conta", "foto_colegas", "INTEGER"),
     ("instituicao", "cor", "TEXT"),
+    ("email", "html", "TEXT"),
+    ("email", "responder_para", "TEXT"),
+    ("email", "descadastro", "TEXT"),
+    ("email", "nome_remetente", "TEXT"),
+    ("email", "notificacao", "INTEGER"),
+    ("email", "mensagem", "INTEGER"),
+    ("email", "conta", "INTEGER"),
+    ("email", "pulado", "INTEGER"),
+    ("email", "avisado", "INTEGER"),
 ];
 
 /// Colunas que saíram: a `enviada` da entrega dizia se a nota tinha ido ao

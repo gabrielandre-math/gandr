@@ -305,7 +305,10 @@ impl Servidor {
             ("POST", "chave-app") => json(self.p_chave_app(prof)?),
             ("GET", "notas") => json(self.n_notas(self.banco(), &prof.turma)),
             ("POST", "nota") => {
-                json(self.n_dar_nota(self.banco(), &prof.turma, &prof.nome, &corpo_json(p)?)?)
+                let j = corpo_json(p)?;
+                let r = self.n_dar_nota(self.banco(), &prof.turma, &prof.nome, &j)?;
+                self.depois_da_nota(&prof.turma, &prof.usuario, &j);
+                json(r)
             }
             ("GET", "notas.csv") => Ok(self.n_exportar(self.banco(), &prof.turma, "csv")),
             ("GET", "notas.xlsx") => Ok(self.n_exportar(self.banco(), &prof.turma, "xlsx")),
@@ -568,6 +571,7 @@ impl Servidor {
             "dica: {} mandou uma dica em {ex} para {n} aluno(s)",
             prof.nome
         ));
+        self.avisar_dica(&prof.turma, &prof.nome, ex, &usuarios, texto);
         Ok(Json::objeto().com("enviadas", n as i64))
     }
 

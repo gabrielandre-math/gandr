@@ -5,8 +5,22 @@ name: Site e editor na web
 # Só roda à mão, pela aba Actions: nenhum envio para a main publica nada.
 # Antes da primeira vez, em Settings > Pages, escolha "GitHub Actions" em Source.
 
+#
+# A landing e o editor podem sair de commits diferentes: para publicar só um
+# deles, escreva no campo do outro o commit que já está no ar. As gravações do
+# Assistir na landing usam o motor do editor, então confira os dois juntos.
+
 on:
   workflow_dispatch:
+    inputs:
+      landing:
+        description: Commit ou branch da landing (hash completo; vazio, usa o escolhido acima)
+        required: false
+        default: ""
+      editor:
+        description: Commit ou branch do editor (hash completo; vazio, usa o escolhido acima)
+        required: false
+        default: ""
 
 env:
   CARGO_TERM_COLOR: always
@@ -28,7 +42,16 @@ jobs:
       name: github-pages
       url: ${{ steps.publicacao.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Código da landing
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.landing || github.sha }}
+          path: landing
+      - name: Código do editor
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.editor || github.sha }}
+          path: editor
       - name: Rust estável com o alvo wasm32
         run: |
           rustup update stable
@@ -39,11 +62,15 @@ jobs:
         with:
           node-version: 22
       - name: Montar o editor
+        working-directory: editor
         run: sh web/montar.sh
       - name: Testar o .wasm no Node
+        working-directory: editor
         run: node web/testes/testar.mjs
       - name: Montar a pasta publicada
-        run: sh web/pagina.sh pagina
+        run: |
+          mv editor/web/dist landing/web/dist
+          sh landing/web/pagina.sh pagina
       - uses: actions/upload-pages-artifact@v3
         with:
           path: pagina

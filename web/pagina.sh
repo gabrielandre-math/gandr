@@ -18,8 +18,9 @@ if [ -e "$destino" ]; then
 fi
 mkdir -p "$destino/editor"
 cp -R "$aqui/dist/." "$destino/editor/"
-# as páginas da plataforma de turmas só funcionam com o servidor dela
-rm -f "$destino/editor/painel.html" "$destino/editor/turmas.html"
+# as páginas da plataforma de turmas só funcionam com o servidor dela, e a
+# vitrine das peças é só para quem mexe na interface
+rm -f "$destino/editor/painel.html" "$destino/editor/turmas.html" "$destino/editor/pecas.html" "$destino/editor/pecas.js"
 # o GitHub Pages não deve tratar os arquivos com o Jekyll
 : > "$destino/.nojekyll"
 # a landing usa o motor do Assistir e o .wasm de editor/; os arquivos que só
