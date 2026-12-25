@@ -9,6 +9,7 @@
 //! Se nada disso é certo, sobra o desenho neutro: os objetos e as ligações,
 //! cada uma com o nome do campo.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use gandr_diagnosticos::sem_acentos;
@@ -38,9 +39,24 @@ pub struct Classes {
     variantes: HashSet<String>,
     /// O que o código faz com cada estrutura.
     pub indicios: super::indicios::Indicios,
+    /// A forma que os nós de cada classe têm na maior parte da execução.
+    pub formas: RefCell<FormasDasClasses>,
+    /// Enquanto se aprende: quantas vezes cada forma apareceu.
+    pub votos: RefCell<Option<HashMap<String, Vec<(FormaDosNos, usize)>>>>,
 }
 
+pub type FormasDasClasses = HashMap<String, FormaDosNos>;
+
 impl Classes {
+    /// A forma mais votada de cada classe.
+    pub fn apurar(&self) -> FormasDasClasses {
+        let votos = self.votos.borrow_mut().take().unwrap_or_default();
+        votos
+            .into_iter()
+            .filter_map(|(c, v)| Some((c, v.into_iter().max_by_key(|(_, n)| *n)?.0)))
+            .collect()
+    }
+
     pub fn declarar(&mut self, nome: &str, acima: Vec<String>, campos: Vec<(String, TipoCampo)>) {
         self.campos.insert(nome.to_string(), campos);
         self.acima.insert(nome.to_string(), acima);
@@ -511,7 +527,7 @@ fn decidir(papeis: &[&Papeis], ligas: &[Liga]) -> FormaDosNos {
         .iter()
         .filter(|x| x.is_some())
         .count();
-    if pai.is_none() && nomeadas + outras.len() + colecoes.len() > 2 {
+    if pai.is_none() && nomeadas + outras.len() + 2 * colecoes.len() > 2 {
         // um campo que sempre volta para quem aponta para o nó
         // (de todos os campos, é o que mais nós usam)
         let usam = |c: &str| ligas.iter().filter(|l| l.campo == c).count();
@@ -655,11 +671,16 @@ fn para_frente<'a>(a: &'a String, b: &'a String, ligas: &[Liga]) -> (&'a String,
 fn volta_ao_pai(campo: &str, ligas: &[Liga]) -> bool {
     let mut algum = false;
     for l in ligas.iter().filter(|l| l.campo == campo) {
-        algum = true;
-        if !ligas
+        let mut chegam = ligas
             .iter()
-            .any(|x| x.campo != campo && x.de == l.para && x.para == l.de)
-        {
+            .filter(|x| x.campo != campo && x.para == l.de)
+            .peekable();
+        // o nó novo já sabe quem é o pai, que ainda não o guardou
+        if chegam.peek().is_none() {
+            continue;
+        }
+        algum = true;
+        if !chegam.any(|x| x.de == l.para) {
             return false;
         }
     }

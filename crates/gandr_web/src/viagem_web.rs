@@ -9,9 +9,11 @@
 //! reexecução determinística. No navegador, a gravação vive no trabalhador de
 //! execução; no app de computador, no canal de execução.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 
+use gandr_vm::desenho::painel::formas_do_programa;
+use gandr_vm::desenho::reconhecer::FormasDasClasses;
 use gandr_vm::{Caixa, Retrato};
 use std::rc::Rc;
 
@@ -46,6 +48,28 @@ pub(crate) struct Sessao {
     contador: RefCell<Contador>,
     /// As funções do quadro, na ordem em que a execução entra nelas.
     ordem: RefCell<Option<Vec<String>>>,
+    /// A forma dos nós de cada classe, para o modo de assistir.
+    formas: OnceCell<FormasDasClasses>,
+}
+
+/// Retratos olhados para saber a forma de cada estrutura.
+const AMOSTRA: usize = 48;
+
+impl Sessao {
+    /// As formas valem para a execução inteira: um passo no meio de uma troca
+    /// não faz a árvore virar outra coisa.
+    pub(crate) fn com_formas(&self, r: &Retrato) {
+        let formas = self.formas.get_or_init(|| {
+            let mut amostra = self.viagem.amostra(AMOSTRA);
+            for a in &mut amostra {
+                a.classes = r.classes.clone();
+            }
+            formas_do_programa(&r.classes, amostra.iter())
+        });
+        if r.classes.formas.borrow().is_empty() {
+            r.classes.formas.borrow_mut().clone_from(formas);
+        }
+    }
 }
 
 thread_local! {
@@ -140,6 +164,7 @@ pub fn viagem_gravar(p: &ProjetoWeb, entrada: &str, max_passos: usize) -> Json {
             fluxos: RefCell::new(Fluxos::default()),
             contador: RefCell::new(Contador::default()),
             ordem: RefCell::new(None),
+            formas: OnceCell::new(),
         })
     });
     j

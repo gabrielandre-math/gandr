@@ -315,6 +315,35 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
             Vec::new(),
         );
     }
+    // quem aponta para um nó que já está em outro lugar: uma seta até ele, em
+    // arco, para não correr por cima das ligações da árvore
+    for (de, para, uso) in &a.voltas {
+        let (c0, c1) = (centro(*de), centro(*para));
+        let (dx, dy) = (c1.0 - c0.0, c1.1 - c0.1);
+        if p.pai[*para] == Some(*de) {
+            continue;
+        }
+        // para o lado de fora: longe do meio da árvore
+        let lado = if (c0.0 - centro(0).0) * dy >= 0.0 { -1.0 } else { 1.0 };
+        let meio = (
+            (c0.0 + c1.0) / 2.0 - dy * 0.22 * lado,
+            (c0.1 + c1.1) / 2.0 + dx * 0.22 * lado,
+        );
+        let ini = formas[*de].borda(c0, (meio.0 - c0.0, meio.1 - c0.1));
+        let fim = formas[*para].borda(c1, (meio.0 - c1.0, meio.1 - c1.1));
+        let arco = (0..=8)
+            .map(|k| {
+                let t = f64::from(k) / 8.0;
+                let em = |a: f64, b: f64, c: f64| {
+                    (1.0 - t) * (1.0 - t) * a + 2.0 * t * (1.0 - t) * b + t * t * c
+                };
+                (em(ini.0, meio.0, fim.0), em(ini.1, meio.1, fim.1))
+            })
+            .collect();
+        m.u(*uso);
+        m.k(format!("{}>{}", chaves[*de], chaves[*para]))
+            .linha(arco, true, false, Vec::new());
+    }
     let raiz = a.raizes.first().copied();
     for &i in &vivos {
         let ((cx, cy), f, el) = (centro(i), &formas[i], &a.nos[i].el);

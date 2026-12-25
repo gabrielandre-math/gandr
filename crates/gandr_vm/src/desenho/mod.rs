@@ -165,6 +165,8 @@ pub struct Arvore {
     pub binaria: bool,
     /// Desenhada no passo a passo: com lugar para os nomes das variáveis.
     pub do_passo: bool,
+    /// Ligações para um nó que já tem o lugar dele: de quem, para quem e o uso.
+    pub voltas: Vec<(usize, usize, Usado)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -201,6 +203,7 @@ impl Arvore {
             raizes: if n > 0 { vec![0] } else { Vec::new() },
             binaria: true,
             do_passo: false,
+            voltas: Vec::new(),
         }
     }
 
@@ -265,6 +268,7 @@ impl Arvore {
             nos,
             binaria: true,
             do_passo: true,
+            voltas: Vec::new(),
         }
     }
 
@@ -322,6 +326,7 @@ impl Arvore {
             raizes,
             binaria: false,
             do_passo: false,
+            voltas: Vec::new(),
         }
     }
 }

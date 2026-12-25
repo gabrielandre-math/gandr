@@ -883,7 +883,8 @@ impl<'a> Ctx<'a> {
         e.texto = valor.map_or_else(|| classe.to_string(), |(_, v)| sem_aspas(&self.resumo(v)));
         if self.cena && self.classes.conhece(classe) {
             if let Some(c) = self.montao.get(&id) {
-                self.etiquetar(&mut e, c, valor.map(|(c, _)| &**c), true);
+                let fora: Vec<&str> = valor.iter().map(|(c, _)| &**c).collect();
+                self.etiquetar(&mut e, c, &fora, true);
             }
         }
         let Some(u) = self.usos else { return e };
