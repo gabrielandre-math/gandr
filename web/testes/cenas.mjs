@@ -465,6 +465,26 @@ escreva("(".tamanho() + tracos(1).tamanho());
     confere(curtos.some((c) => c === '(a, b) => { var d = a - b; retorna d * d; }'), 'frases: a função guardada mostra o corpo inteiro', [...new Set(curtos)]);
   }
   {
+    // o nó que só guarda uma lista se diz por ela, e o dicionário de vetores continua dicionário na frase
+    const { frases } = await contar(`classe Trecho { nums: inteiro[] = []; depois: Trecho? = nulo; }
+var cabeca = novo Trecho();
+cabeca.nums.adicionar(4);
+var outro = novo Trecho();
+outro.nums.adicionar(9);
+cabeca.depois = outro;
+var t: Trecho? = cabeca;
+enquanto t != nulo { t = t!.depois; }
+var turmas: dicionario<texto, inteiro[]> = {};
+turmas["sala A"] = [];
+var s = turmas["sala A"];
+s.adicionar(7);
+turmas["sala B"] = [1, 2];
+`);
+    tem(frases, 't apontava para Trecho [4] e agora aponta para Trecho [9].');
+    tem(frases, 'turmas é um dicionário vazio.');
+    nao(frases, /um objeto Trecho|vetores vazios|aponta para \[\]/, 'o nó de lista e o dicionário de vetores não perdem o nome');
+  }
+  {
     // `escolha` com dados diz o valor, e o número enorme não perde o expoente
     const { frases } = await contar(`enumeracao Sinal { Pisca(vezes: inteiro), Apaga }
 var s = Sinal.Pisca(3);

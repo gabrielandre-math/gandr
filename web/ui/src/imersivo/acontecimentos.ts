@@ -5,7 +5,7 @@
 // mostram isso, e não por causa do nome do programa.
 import { anotarRecursao } from './recursao';
 import { fraseDaCena } from '../paineis/frasesDaCena';
-import { mudancasDaMemoria } from '../paineis/frasesDaMemoria';
+import { mudancasDaMemoria, valoresDoNo } from '../paineis/frasesDaMemoria';
 import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { varianteSemDados } from '../paineis/valores';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
@@ -161,9 +161,9 @@ function escritoNo(p: Passo, id: number): string | undefined {
     escritos.set(p, (m = new Map()));
     for (const d of p.desenhos) {
       // numa árvore em que a letra está em quem aponta, só a raiz não tem nenhuma
-      const vazios = d.cobre && d.forma === 'árvore' ? d.cena!.pecas.filter((q) => q.tipo === 'circulo' && !q.texto && /^o\d+$/.test(q.chave ?? '')) : [];
+      const vazios = d.cobre && d.forma === 'árvore' ? d.cena!.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' ? !q.texto : q.tipo === 'caixa' && q.texto === semDono(p.montao[q.chave!.slice(1)]?.classe))) : [];
       if (vazios.length === 1) m.set(Number(vazios[0].chave!.slice(1)), RAIZ);
-      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.papel !== 'livre' && !q.texto.includes(': ')) m.set(Number(q.chave!.slice(1)), q.texto);
+      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.papel !== 'livre' && !q.texto.includes(': ') && !vazios.includes(q)) m.set(Number(q.chave!.slice(1)), q.texto);
     }
   }
   return m.get(id);
@@ -182,6 +182,9 @@ const literal = (v: Valor | undefined, p: Passo): string => {
     return campo?.texto ?? (noDesenho === RAIZ || /^(-?[\d.]+|\(.*\)|\d+ a \d+)$/.test(noDesenho) || noDesenho === semDono(c!.classe ?? '') || c!.campos![noDesenho] !== undefined ? noDesenho : `"${seu}"`);
   }
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
+  // um nó que só guarda uma lista de valores se diz por ela
+  const guarda = noDesenho || !filhosDe(p, v.ref!).length ? undefined : valoresDoNo(v.ref!, p.montao);
+  if (guarda) return cortar(guarda, 34);
   // um nó se chama pelo valor que guarda; os outros objetos, pelo que identifica cada um
   const campo = filhosDe(p, v.ref!).length ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico') : undefined;
   return campo ? campo.texto! : nomeNaFrase(p, v.ref!);
@@ -226,6 +229,7 @@ const falar = (v: Valor, p: Passo): string => {
   if (quem === RAIZ && !comTexto) return 'a raiz';
   if (quem === '""' || quem === RAIZ) return semTexto(v.ref!, p);
   if (ehOpcao(p, v.ref!)) return curta;
+  if (quem === '[]' && filhosDe(p, v.ref!).length) return `${curta} vazio`;
   // um número solto não diz o que é: vai com o nome do campo
   const campo = /^-?[\d.]+$/.test(quem!) && !p.desenhos.some((d) => d.cobre?.includes(v.ref!)) ? Object.entries(p.montao[String(v.ref)]!.campos!).find(([, x]) => x.texto === quem)?.[0] : undefined;
   if (campo && !/^(valor|chave|id|num|numero|n|v|x|dado|info|codigo|cod)_?$/i.test(campo)) return (/,/.test(pelosCampos(v.ref!, p) ?? '') && pelosCampos(v.ref!, p)) || `${curta} com ${campo} ${quem}`;
@@ -241,7 +245,7 @@ const oValor = (v: Valor, p: Passo): string => {
 /** Um nó: `o 9`, `Letra "c"`, `Galho sem simbolo`. */
 const oNo = (v: Valor, p: Passo) => {
   const quem = literal(v, p);
-  return quem === '"[]"' ? 'um nó vazio' : quem[0] === '"' ? falar(v, p) : `o ${quem}`;
+  return /^"?\[\]"?$/.test(quem) ? 'um nó vazio' : /^["[]/.test(quem) ? falar(v, p) : `o ${quem}`;
 };
 /** Outro nome do mesmo objeto, na função que está rodando: uma variável ou um campo de `isto`. */
 const outroNome = (id: number, p: Passo, menos: string): string | null => {
@@ -1577,7 +1581,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const outro = ehRef(x.valor) ? variaveisDe(daqui).find((z) => z.nome !== x.nome && mesmo(z.valor, x.valor))?.nome : undefined;
         const [nomeDela, nomeDele] = [deLa === null ? '' : literal({ ref: deLa }, b.montao[String(deLa)] ? b : a), indo === null ? '' : literal(x.valor, b)];
         // `it` passa por um vetor de objetos: cada um é o próximo, e não um lugar de onde se sai
-        if (!obj || (doLaco && !arvore && indo !== null && deLa !== null)) por(k, 'anda', agora(), 900, [ehFuncao(x.valor) ? `${x.nome} guarda a função ${resumo(x.valor, b.montao).replace(/^função\s*/, '')}.` : doLaco ? `${x.nome} recebe o ${primeira() ? 'primeiro' : 'próximo'} item: ${encurtar(emTexto(x.valor, b), 40)}.` : outro ? `${x.nome} aponta para ${MESMO[b.montao[String(x.valor.ref)]?.tipo ?? ''] ?? 'o mesmo valor'} que ${outro}.` : `${x.nome} ${voltou ? 'recebe' : 'aponta para'} ${encurtar(emTexto(x.valor, b), 40)}.`, ''], { alvo, usa, volta: doLaco });
+        if (!obj || (doLaco && !arvore && indo !== null && deLa !== null)) por(k, 'anda', agora(), 900, [ehFuncao(x.valor) ? `${x.nome} guarda a função ${resumo(x.valor, b.montao).replace(/^função\s*/, '')}.` : doLaco ? `${x.nome} recebe o ${primeira() ? 'primeiro' : 'próximo'} item: ${encurtar(emTexto(x.valor, b), 40)}.` : outro ? `${x.nome} aponta para ${MESMO[b.montao[String(x.valor.ref)]?.tipo ?? ''] ?? 'o mesmo valor'} que ${outro}.` : `${x.nome} ${voltou ? 'recebe' : 'aponta para'} ${{ '[]': 'um vetor vazio', '{}': 'um dicionário vazio' }[emTexto(x.valor, b)] ?? encurtar(emTexto(x.valor, b), 40)}.`, ''], { alvo, usa, volta: doLaco });
         // uma cor, um dia da semana: é um valor, e não um lugar aonde se vai
         else if (varianteSemDados(b.montao[String(indo)])) por(k, 'anda', agora(), 900, [deLa === null ? `${x.nome} começa com o valor ${nomeDele}.` : `${x.nome} era ${nomeDela} e agora é ${nomeDele}.`, ''], { alvo, usa });
         else if (deLa === null) {
@@ -1671,6 +1675,8 @@ function dizer(d: Desenho, p: Passo): string {
   const o = p.montao[String(d.id)];
   const n = (o?.itens || o?.entradas || []).length;
   if (d.forma === 'matriz') {
+    // cada linha da tabela é uma chave: para o programa, ele é um dicionário
+    if (d.chavesDasLinhas) return dizer({ ...d, forma: 'dicionário', chavesDasLinhas: undefined }, p);
     const cols = d.grade!.map((l) => p.montao[String(l)]?.itens?.length ?? 0);
     const col = Math.max(0, ...cols);
     if (!col) return n === 1 ? 'é um vetor com um vetor vazio.' : `é um vetor com ${n.toLocaleString('pt-BR')} vetores vazios.`;
