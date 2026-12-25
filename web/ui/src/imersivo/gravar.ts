@@ -338,20 +338,20 @@ const nomeDaRede = (d: Desenho) => {
 };
 
 /**
- * O vetor que é um campo do objeto se chama `altos.v` o programa inteiro, também
- * dentro do método, onde o código escreve `isto.v`: com dois objetos da mesma
- * classe, o nome de dentro serviria aos dois.
+ * O vetor que é um campo do objeto se chama `altos.v`, também dentro do
+ * método, onde o código escreve `isto.v`: com dois objetos da mesma classe, o
+ * nome de dentro serviria aos dois. Quem dá o nome é quem guarda a estrutura
+ * naquele passo: dois campos podem trocar de vetor no meio do programa.
  */
 function nomesDeFora(passos: Passo[]) {
-  const nomes = new Map<number, string>();
   for (const p of passos)
     for (const d of p.desenhos) {
-      if (nomes.has(d.id) || !d.nomes.length || !d.nomes.every((n) => /^isto\.[^.]+$/.test(n))) continue;
-      const campo = d.nomes[0].slice(5);
+      const campo = d.nomes.map((n) => /^isto\.([^.]+)$/.exec(n)?.[1]).find(Boolean);
+      if (!campo) continue;
       const dono = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].find((v) => v.nome !== 'isto' && ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id);
-      if (dono) nomes.set(d.id, `${dono.nome}.${campo}`);
+      const nome = dono && `${dono.nome}.${campo}`;
+      if (nome && d.nomes.every((n) => n.startsWith('isto.') || n === nome)) d.deFora = nome;
     }
-  if (nomes.size) for (const p of passos) for (const d of p.desenhos) if (nomes.has(d.id) && d.nomes.every((n) => n.startsWith('isto.') || n === nomes.get(d.id))) d.deFora = nomes.get(d.id);
 }
 
 /** Os objetos de um vetor que já é uma árvore estão nos nós dela, com o nome e o campo que decide a ordem: o cartão de cada um seria a mesma coisa de novo. */
