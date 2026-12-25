@@ -4,7 +4,7 @@ import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
-type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos' | 'semNome' | 'comClasse'>>;
+type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos' | 'semNome' | 'comClasse' | 'comDois'>>;
 
 /** Uma opção de enumeração sem dados é um valor, e não um objeto. */
 export const ehOpcao = (p: Olhar, id: number) => {
@@ -104,11 +104,17 @@ export function nomeDeObjeto(p: Olhar, id: number): string {
   const nome = nomeSemClasse(p, id, o, classe);
   return p.comClasse?.has(o.classe ?? '') && nome !== classe && !nome.startsWith(`${classe} `) ? `${classe} ${nome}` : nome;
 }
+/** Os dois primeiros textos de um objeto: a estrada de BH a SP é `BH - SP`. */
+function osDois(campos: Valor[]): string | undefined {
+  const ts = campos.filter((v) => v.tipo === 'texto' && v.texto !== '""').map((v) => v.texto!.replace(/^"|"$/g, ''));
+  return ts.length > 1 ? `${ts[0]} - ${ts[1]}` : undefined;
+}
 function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe: string): string {
   const serve = (c: Passo['montao'][string]) => Object.entries(c.campos!).flatMap(([n, v]) => (p.semNome?.has(`${c.classe}.${n}`) ? [] : [v]));
   const campos = serve(o);
   const textoDe = (cs: Valor[]) => cs.find((v) => v.tipo === 'texto' && v.texto !== '""')?.texto;
   const seu = textoDe(campos);
+  if (seu && p.comDois?.has(o.classe ?? '')) return osDois(campos) ?? seu;
   if (seu) return seu;
   const levados = campos.flatMap((v) => {
     const dentro = ehRef(v) ? p.montao[String(v.ref)] : undefined;
@@ -135,7 +141,9 @@ function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe:
 /**
  * Os campos que não dizem quem o objeto é, porque são preenchidos ou trocados
  * depois que ele nasceu (o cliente que está no caixa), e as classes que só com
- * o nome se reconhecem, porque uma lista mistura objetos sem nenhum texto.
+ * o nome se reconhecem, porque uma lista mistura objetos sem nenhum texto. E
+ * as classes em que o primeiro texto se repete: duas estradas que saem de BH só
+ * se distinguem pela outra ponta.
  */
 export function anotarNomes(passos: Passo[]) {
   const semNome = new Set<string>();
@@ -166,6 +174,16 @@ export function anotarNomes(passos: Passo[]) {
     if (m && Object.entries(o.campos!).some(([n, v]) => !m.has(n) && v.tipo === 'inteiro' && /^(numero|num|id|codigo|cod|chave|conta)_?$/i.test(n))) for (const n of m) semNome.add(`${o.classe}.${n}`);
   }
   if (semNome.size) for (const p of passos) p.semNome = semNome;
+  const comDois = new Set<string>();
+  const segundos = new Map<string, string>();
+  for (const o of antes.values()) {
+    const [um, dois] = Object.entries(o.campos!).flatMap(([n, v]) => (v.tipo === 'texto' && v.texto !== '""' && !semNome.has(`${o.classe}.${n}`) ? [v.texto!] : []));
+    if (!um || !dois) continue;
+    const k = `${o.classe}/${um}`;
+    if ((segundos.get(k) ?? dois) !== dois) comDois.add(o.classe ?? '');
+    segundos.set(k, dois);
+  }
+  if (comDois.size) for (const p of passos) p.comDois = comDois;
   const vistos = new Set<unknown>();
   for (const p of passos)
     for (const o of Object.values(p.montao)) {
