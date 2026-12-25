@@ -597,11 +597,15 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
     }
     return null;
   };
+  /** A caixa de uma variável do lado do nó: a mesma para todas, larga o bastante para o maior valor do programa. */
+  const CAIXA = Math.max(78, Math.max(0, ...passos.flatMap((p) => (p.quadros.length > 1 ? soltas({ passo: p }).map((x) => (x.valor.texto ?? '').length) : []))) * 34 * 0.6 + 24);
   /** O lado de um lugar da árvore em que `n` caixas não cobrem nenhum nó. À esquerda pode já ter um nome, de largura `nome`. */
   const ladoLivre = (e: Estado, o: { x: number; y: number }, n: number, nome = 0): 1 | -1 | 0 => {
     const outros = [...em(e).m.values()].filter((q) => q !== o && Math.abs(q.y - o.y) < R + 40);
     for (const s of [1, -1] as const) {
-      const larg = R + 20 + n * 90 + (s < 0 ? nome : 0);
+      const larg = R + 20 + n * (CAIXA + 12) + (s < 0 ? nome : 0);
+      // no telefone a árvore já ocupa a largura toda: do lado de um nó da beira elas sairiam da tela
+      if (estreita && Math.abs(o.x + s * larg) > em(e).w / 2 + 40) continue;
       if (!outros.some((q) => (q.x - o.x) * s > 0 && (q.x - o.x) * s < larg + R)) return s;
     }
     return 0;
@@ -645,10 +649,10 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
       const nome = v && l && nomeCabe(e, l, v.nome) ? v.nome.length * 15.6 + 14 : 0;
       const lado = principal ? 0 : dono ? ladoLivre(e, dono, alvo.length, nome) : 1;
       // sem lado livre, elas vão para baixo da árvore: do lado de outro nó pareceriam ser dele
-      const a = !lado ? { x: -R - 58 - ((alvo.length - 1) * 90) / 2, y: h / 2 + (v && l && !nome ? 66 : 34) } : dono ? { x: dono.x - (lado < 0 ? nome : 0), y: dono.y } : { x: 0, y: 0 };
+      const a = !lado ? { x: -R - 19 - CAIXA / 2 - ((alvo.length - 1) * (CAIXA + 12)) / 2, y: h / 2 + (v && l && !nome ? 66 : 34) } : dono ? { x: dono.x - (lado < 0 ? nome : 0), y: dono.y } : { x: 0, y: 0 };
       alvo.forEach((x, k) => {
-        const [ax, ay] = [a.x + (lado < 0 ? -(R + 58 + (alvo.length - 1 - k) * 90) : R + 58 + k * 90), a.y];
-        m.set(`var:${x.nome}`, novo({ x: ax, y: ay, z: -40, w: 78, h: 62, esp: 18, texto: x.valor.texto!, tam: 34, camada: 2 }));
+        const [ax, ay] = [a.x + (lado < 0 ? -(R + 19 + CAIXA / 2 + (alvo.length - 1 - k) * (CAIXA + 12)) : R + 19 + CAIXA / 2 + k * (CAIXA + 12)), a.y];
+        m.set(`var:${x.nome}`, novo({ x: ax, y: ay, z: -40, w: CAIXA, h: 62, esp: 18, texto: x.valor.texto!, tam: 34, camada: 2 }));
         m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: ax, y: ay + 52, z: -40, texto: x.nome, tam: 21, apagado: 0.35, camada: 2 }));
       });
       // antes do primeiro nó, a árvore é só uma variável que ainda não aponta para nada

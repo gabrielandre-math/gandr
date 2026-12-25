@@ -3,7 +3,7 @@
 // com as mesmas chaves, mudam de lugar.
 import { desviar } from './desvio';
 import { nomesDosNos } from './nomes';
-import type { Cena, Desenho, Peca } from './rastro';
+import { ehRef, type Cena, type Desenho, type Passo, type Peca } from './rastro';
 
 const VAO = 24;
 /** Uma letra de um nome, no tamanho em que o núcleo o mede. */
@@ -152,26 +152,26 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
   return { ...c, largura: direita + 10, altura: fundo + 12, pecas };
 }
 
-/** `deUm`: algum filho sozinho fica de um lado do pai. */
-type Recuada = Cena & { deUm?: boolean };
+/** `deUm`: algum filho sozinho fica de um lado do pai. `poucos`: com menos de quatro nós, ela só é lista se mais tarde for. */
+type Recuada = Cena & { deUm?: boolean; deDois?: boolean; poucos?: boolean };
 const deLadoProntas = new WeakMap<Cena, Recuada | null>();
 /**
  * Uma árvore larga, numa tela em pé, vira uma lista recuada, como as pastas de
  * um computador: cada nó numa linha, os filhos embaixo dele e mais para dentro,
  * o que ele guarda e quem aponta para ele à direita.
  */
-export function deLado(d: Desenho): Recuada | null {
+export function deLado(d: Desenho, p?: Pick<Passo, 'montao'>): Recuada | null {
   const c = d.cena!;
   let r = deLadoProntas.get(c);
-  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [])));
+  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [], (pai, filho) => Object.entries(p?.montao[pai.slice(1)]?.campos ?? {}).find(([, v]) => ehRef(v) && `o${v.ref}` === filho)?.[0])));
   return r;
 }
 /** Quanto cada geração entra para a direita. */
 const RECUO = 34;
 
-function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
+function recuar(c: Cena, apontam: [string, string][], campoDe: (pai: string, filho: string) => string | undefined): Recuada | null {
   const nos = new Map(c.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
-  if (nos.size < 4) return null;
+  if (!nos.size) return null;
   const meio = (q: Peca) => (q.tipo === 'circulo' ? q.cx! : q.x! + q.largura! / 2);
   const filhos = new Map<string, string[]>();
   const temPai = new Set<string>();
@@ -200,6 +200,10 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
     notas.set(dono, [...(notas.get(dono) ?? []), q]);
   }
   const daEsquerda = (xs: string[]) => xs.sort((a, b) => meio(nos.get(a)!) - meio(nos.get(b)!));
+  // dois filhos no máximo: um é o da esquerda e o outro o da direita, e na lista quem diz isso é o nome do campo
+  const deDois = [...filhos.values()].every((fs) => fs.length < 3);
+  const campos = new Map(deDois ? [...filhos].flatMap(([pai, fs]) => fs.flatMap((f) => { const nome = campoDe(pai, f); return nome && nome.length < 9 ? [[f, nome] as const] : []; })) : []);
+  const recuo = Math.max(RECUO, 24 + Math.max(0, ...[...campos.values()].map((n) => n.length)) * 5.6);
   const pecas: Peca[] = [];
   const altura = Math.max(...[...nos.values()].map((q) => (q.tipo === 'circulo' ? q.r! * 2 : q.altura!)));
   let [y, largura, feitos] = [24, 0, 0];
@@ -209,6 +213,9 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
     const cy = y + altura / 2;
     pecas.push(q.tipo === 'circulo' ? { ...q, cx: x + w / 2, cy } : { ...q, x, y: cy - q.altura! / 2 });
     let dir = x + w + 7;
+    // em cima da ligação que chega nele
+    const campo = campos.get(k);
+    if (campo) pecas.push({ tipo: 'texto', x: x - 5, y: cy - 3, texto: campo, ancora: 'end', pequeno: true, chave: `campo:${k}` });
     // as notas primeiro: os nomes vão e vêm, e elas ficam no lugar
     for (const n of (notas.get(k) ?? []).sort((a, b) => Number(!!a.ativo) - Number(!!b.ativo))) {
       pecas.push({ ...n, x: dir, y: cy + 4, ancora: 'start' });
@@ -221,8 +228,8 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
     const desce = x + Math.min(16, w / 2);
     for (const f of daEsquerda(filhos.get(k) ?? [])) {
       const alvo = y + altura / 2;
-      pecas.push({ ...linhas.get(f)!, pontos: [[desce, cy + altura / 2], [desce, alvo], [x + RECUO, alvo]] });
-      por(f, x + RECUO);
+      pecas.push({ ...linhas.get(f)!, pontos: [[desce, cy + altura / 2], [desce, alvo], [x + recuo, alvo]] });
+      por(f, x + recuo);
     }
   };
   for (const r of daEsquerda([...nos.keys()].filter((k) => !temPai.has(k)))) por(r, 10);
@@ -234,7 +241,7 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
   }
   // um filho sozinho e de lado: a posição dele quer dizer alguma coisa
   const deUm = [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
-  return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}) } : null;
+  return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}), ...(deDois ? { deDois } : {}), ...(nos.size < 4 ? { poucos: true } : {}) } : null;
 }
 
 const florestas = new WeakMap<Cena, Cena | null>();
