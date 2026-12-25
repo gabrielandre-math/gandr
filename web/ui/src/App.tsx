@@ -10,6 +10,7 @@ import { useEstado, ler, definir } from './estado';
 import * as c from './controle';
 import { iaDisponivel } from './ia';
 import { MascoteAqui } from './explicar/mascotes/Aqui';
+import { temFirme } from './explicar/mascotes/frente';
 import { Topo } from './componentes/Topo';
 import { Botao } from './componentes/ui';
 import { AreaEditor } from './componentes/AreaEditor';
@@ -179,7 +180,7 @@ function useAvisoSemInternet() {
       id: 'sem-internet',
       className: 'torrada torrada-mascote',
       description: 'O editor continua funcionando, menos a ajuda da IA e as turmas.',
-      icon: <MascoteAqui lado={54} humor="preocupado" />,
+      icon: temFirme() ? undefined : <MascoteAqui lado={54} humor="preocupado" />,
       duration: 9000,
     });
     return () => void toast.dismiss('sem-internet');

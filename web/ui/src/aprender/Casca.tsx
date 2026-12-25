@@ -17,6 +17,12 @@ export function CascaAprender() {
     document.documentElement.toggleAttribute('data-aprender', aberto);
   }, [aberto]);
   useEffect(() => {
+    const caixa = document.body.appendChild(document.createElement('div'));
+    caixa.style.cssText = 'position:absolute;visibility:hidden;width:50px;height:50px;overflow:scroll';
+    document.documentElement.toggleAttribute('data-barra-por-cima', caixa.offsetWidth === caixa.clientWidth);
+    caixa.remove();
+  }, []);
+  useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();

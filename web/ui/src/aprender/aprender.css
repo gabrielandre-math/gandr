@@ -737,6 +737,12 @@ button.ap-arquivo:hover {
 :root[data-aprender] .app :is(.cm-scroller, [data-panel] *) {
   overflow: hidden !important;
 }
+/* e as que ainda estavam apagando: no Linux elas levam um segundo e passam por cima de tudo. Só onde a
+ * barra não ocupa lugar, para o texto não mudar de largura atrás da janela. */
+:root[data-barra-por-cima][data-aprender] .app *,
+:root[data-barra-por-cima] body[data-scroll-locked] .app * {
+  scrollbar-width: none !important;
+}
 .ap-pagina-exercicios {
   max-width: 760px;
   margin: 0 auto;
