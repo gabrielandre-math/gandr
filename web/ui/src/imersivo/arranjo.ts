@@ -8,6 +8,7 @@ import { arranjoGeral } from './geral';
 import { emEscala } from './planta';
 import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, variaveisEmEspera } from './medidas';
+import { emCasa } from './nome';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 
 export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
@@ -171,7 +172,9 @@ function dobrar(l: string, n: number): string[] {
  * últimas inteiras e o título diz de quantas.
  */
 export function saidaNoEspaco(saida: string, larg: number, alto: number, tam = 28): { linhas: string[]; tam: number; salto: number; titulo: string; larg: number } {
-  const ls = saida.trimEnd().split('\n').filter((l) => l.trim());
+  // a linha em branco também é saída, e a tabulação leva até a próxima coluna
+  const ls = saida.trimEnd().split('\n').map((l) => l.replace(/([^\t]*)\t/g, (_, x: string) => x.padEnd(Math.floor(x.length / 8 + 1) * 8)));
+  if (ls.length === 1 && !ls[0]) ls.pop();
   let melhor = { linhas: [] as string[], tam, salto: 0, titulo: '', larg: 0 };
   for (const t of [1, 0.9, 0.8, 0.72].map((x) => x * tam)) {
     const letras = Math.max(8, Math.floor(larg / (t * 0.6)));
@@ -225,8 +228,10 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo, passos: Passo[]): Arr
   const cy = (l: number) => (l - (linhas - 1) / 2) * passo;
   // ao lado da tabela (numa tela em pé, embaixo) cada coisa tem o lugar dela, sem dividir com outra: a conta, as caixas e a saída
   const quantas = Math.max(0, ...passos.map((p) => soltas({ passo: p }).length));
-  const porFila = estreita ? 3 : quantas > 2 ? 2 : 1;
-  const [FILA, LARGA] = [estreita ? 136 : 150, estreita ? Math.min(230, lw / 3) : 200];
+  // um valor comprido (`verdadeiro`) pede caixas mais largas
+  const longo = Math.max(0, ...passos.flatMap((p) => soltas({ passo: p }).map((v) => (v.valor.texto ?? '').length)));
+  const porFila = estreita ? (longo > 6 ? 2 : 3) : quantas > 2 ? 2 : 1;
+  const [FILA, LARGA] = [estreita ? 136 : 150, estreita ? Math.min(230, (lw + 60) / porFila) : 200];
   const filas = Math.ceil(quantas / porFila);
   const linhasDaSaida = passos.slice(0, -1).some((p) => p.saida.trim()) ? (estreita ? 2 : 3) : 0;
   /** O lugar da conta. No fim ele é da saída, que numa tela em pé empurra as caixas para baixo. */
@@ -257,7 +262,8 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo, passos: Passo[]): Arr
             const usada = d.marcas?.passadas.length ? dentro(d.marcas.passadas, l, c) : e.juntadas.has(`${d.id}:${l}:${c}`);
             const cruz = is.length === 1 && js.length === 1 && is[0].valor === l && js[0].valor === c;
             const fora = foraDe(d.trecho, l, is) || foraDe(d.trechoColunas, c, js);
-            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, esp: 34, texto: v[c].texto || '', tam: 38, usado: usada && !fora ? 1 : 0, apagado: fora ? 0.72 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
+            const texto = emCasa(v[c], e.passo);
+            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, esp: 34, texto: texto === '␣' ? '' : texto, tam: 38, usado: usada && !fora ? 1 : 0, apagado: fora ? 0.72 : texto === '␣' ? 0.6 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
           }
         }
         for (let l = 0; l < linhas; l++) m.set(`num:0:${l}`, novo({ forma: 'texto', x: -lw / 2 - 34, y: cy(l), texto: String(l), tam: nesta(is, l) ? 30 : 22, apagado: nesta(is, l) ? 0 : 0.62 }));
@@ -642,7 +648,7 @@ function arranjoDaArvore(estreita: boolean, passos: Passo[], raiz: number): Arra
         m.set(`nome:${x.nome}`, novo({ forma: 'texto', x: ax, y: ay + 52, z: -40, texto: x.nome, tam: 21, apagado: 0.35, camada: 2 }));
       });
       // antes do primeiro nó, a árvore é só uma variável que ainda não aponta para nada
-      if (!nascidos.length && !v) variaveisDe(p).filter((x) => x.valor.tipo === 'nulo').slice(0, 3).forEach((x, k, xs) => caixaDeVariavel(m, x.nome, 'nulo', (k - (xs.length - 1) / 2) * 190, 0, { oco: 1, esp: 0, apagado: 0.3 }));
+      if (!nascidos.length && !v) variaveisDe(p).filter((x) => x.valor.tipo === 'nulo').slice(0, 3).forEach((x, k, xs) => caixaDeVariavel(m, x.nome, 'nulo', (k - (xs.length - 1) / 2) * 190, 0, Infinity, { oco: 1, esp: 0, apagado: 0.3 }));
       const n = e.saida.trimEnd().split('\n').filter(Boolean).length;
       if (n && p.quadros.length < 2) saidaDoPrograma(m, e, 0, h / 2 + (e.fim ? 64 : alvo.length ? 134 : 34), Math.max(em(e).w, 420), { noFim: 7 });
       return m;
