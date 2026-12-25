@@ -23,6 +23,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
     const W = colunas * passoX - 40;
     const H = 44 + linhas * passoY + (maximo > cabem ? 34 : 0);
     return {
+      id: `${colunas}`,
       w: Math.max(W, larguraDe(t.titulo.get(d.id) ?? 0, 25), 180),
       h: H,
       letra: (Math.min(wc.tam - 1, wv.tam) - 1) / 30,
@@ -87,6 +88,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const [W, H] = [inteira * partes + 24 * (partes - 1), cabeca + porParte * passoY + (cabemL < maisLinhas || cabemC < maisColunas ? 34 : 0) + (daLinha ? 30 : 0)];
     const [is, js] = [0, 1].map((eixo) => (d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= (eixo ? c0 : l0) && a.valor < (eixo ? c1 : l1)));
     return {
+      id: `${partes}${junta ? 'j' : ''}`,
       w: W,
       h: H,
       letra: (tam - 2) / 30,

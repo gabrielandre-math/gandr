@@ -58,6 +58,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const topoDoTitulo = doLado ? (fina ? 14 : 0) : fina ? 36 : 44;
     const H = topoDoTitulo + linhas * passoY + (linhas - 1) * (doLado ? 12 : junto ? 40 : 0) + (cortada ? 34 : 0);
     return {
+      id: `${linhas}${doLado ? 'l' : ''}${fina ? 'f' : ''}`,
       w: W,
       h: H,
       letra: tam / 30,
@@ -114,6 +115,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const [passo, margem] = [alto + (figura ? 2 : VAO), 44 + larguraDe(t.maisNome.get(d.id) ?? 0, 26) + 16];
     const [W, H] = [Math.max(w, larguraDe(letrasDoTitulo, 25)) + margem, 44 + (antes ? 44 : 0) + cabem * passo + (depois ? 44 : 0) + (cortada ? 34 : 0)];
     return {
+      id: 'p',
       w: W,
       h: H,
       letra: tam / 30,
@@ -165,6 +167,7 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
     const linhas = Math.ceil(maximo / naLinha);
     const [W, H] = [naLinha * (w + VAO) - VAO, 44 + linhas * passoY + (cortado ? 30 : 0)];
     return {
+      id: `${linhas}`,
       w: Math.max(W, 180) + antes + depois,
       h: H,
       perde: linhas < 2 ? 0 : maximo <= CURTO[estreita ? 'telefone' : 'pc'] ? 0.34 + 0.08 * linhas : 0.04 * linhas,

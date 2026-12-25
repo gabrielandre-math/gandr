@@ -5,6 +5,8 @@
 import { novo, type Atores, type Vista } from './arranjo';
 
 export interface Bloco {
+  /** O nome desta forma, o mesmo em todos os passos. */
+  id?: string;
   w: number;
   h: number;
   /** O tamanho da letra nesta forma, quando ela não é a de sempre (1). */
