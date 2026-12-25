@@ -1,6 +1,7 @@
 // No telefone, uma lista ligada desce a tela: cada nó embaixo do anterior, com
 // os nomes à esquerda. O núcleo desenha a lista deitada; aqui as mesmas peças,
 // com as mesmas chaves, mudam de lugar.
+import { comPesosLivres } from './desvio';
 import type { Cena, Desenho, Peca } from './rastro';
 
 const VAO = 24;
@@ -272,7 +273,10 @@ export function grafoEmPe(d: Desenho): Cena | null {
   if (d.roda) return null;
   const c = d.cena!;
   let r = grafosProntos.get(c);
-  if (r === undefined) grafosProntos.set(c, (r = c.largura > c.altura * 1.15 ? virarGrafo(c) : null));
+  if (r === undefined) {
+    const virado = c.largura > c.altura * 1.15 ? virarGrafo(c) : null;
+    grafosProntos.set(c, (r = virado && comPesosLivres(virado)));
+  }
   return r;
 }
 
@@ -292,7 +296,11 @@ function virarGrafo(c: Cena): Cena | null {
   }
   if (nos.size < 3) return null;
   // o que fica escrito embaixo de um vértice também precisa de lugar
-  const fundo = c.pecas.some((q) => q.tipo === 'texto' && /\.r\d*$/.test(q.chave ?? '')) ? 20 : 0;
+  const linhas = Math.max(0, ...c.pecas.map((q) => {
+    const m = q.tipo === 'texto' ? /\.r(\d*)$/.exec(q.chave ?? '') : null;
+    return m ? Number(m[1] || 0) + 1 : 0;
+  }));
+  const fundo = linhas ? 7 + 13 * linhas : 0;
   const xs = [...nos.values()];
   const pares = xs.flatMap((a, i) => xs.slice(i + 1).map((b) => ({ dx: Math.abs(a.y - b.y), dy: Math.abs(a.x - b.x), w: (a.w + b.w) / 2, h: (a.h + b.h) / 2 + fundo })));
   let [kx, ky] = [0.5, 0.62];
@@ -301,7 +309,8 @@ function virarGrafo(c: Cena): Cena | null {
   if (kx > 3 || ky > 3) return null;
   const vira = (o: { x: number; y: number }) => ({ x: o.y * kx, y: o.x * ky });
   const novos = new Map([...nos].map(([k, o]) => [k, { ...o, ...vira(o) }]));
-  const esq = Math.min(...[...novos.values()].map((o) => o.x - o.w / 2)) - 26;
+  // o que passava por cima, virado, passa pela esquerda
+  const esq = Math.min(...[...novos.values()].map((o) => o.x - o.w / 2)) - Math.max(26, (c.arcos?.[0] ?? 0) * Math.max(1, kx) + 8);
   const cima = Math.min(...[...novos.values()].map((o) => o.y - o.h / 2)) - 30;
   for (const o of novos.values()) [o.x, o.y] = [o.x - esq, o.y - cima];
   const pontasDe = (chave = '') => {
@@ -351,7 +360,7 @@ function virarGrafo(c: Cena): Cena | null {
     } else return null;
   }
   const todos = [...novos.values()];
-  return { largura: Math.max(...todos.map((o) => o.x + o.w / 2)) + 26, altura: Math.max(...todos.map((o) => o.y + o.h / 2)) + 24 + fundo, pecas };
+  return { largura: Math.max(...todos.map((o) => o.x + o.w / 2)) + Math.max(26, (c.arcos?.[1] ?? 0) * Math.max(1, kx) + 8), altura: Math.max(...todos.map((o) => o.y + o.h / 2)) + 24 + fundo, pecas };
 }
 
 /** O vão entre um nó e o próximo: cabe a seta. */

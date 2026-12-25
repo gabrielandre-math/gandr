@@ -835,19 +835,39 @@ export function acomodarNomes(m: Atores) {
     if (a.lugares) soltos.push(a);
     else if (a.forma !== 'aresta' && a.forma !== 'chao' && a.forma !== 'moldura') ocupado.push(caixa(a));
   }
+  const tracos = [...m.values()].flatMap((a) => (a.forma === 'aresta' && a.pontos && a.alfa > 0.1 ? [a.pontos] : []));
+  /** Quanto dos traços o texto taparia. */
+  const tapa = (x0: number, x1: number, y0: number, y1: number) => {
+    let n = 0;
+    for (const ps of tracos)
+      for (let i = 1; i < ps.length; i++) {
+        const [[ax, ay], [bx, by]] = [ps[i - 1], ps[i]];
+        if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(ay, by) < y0 || Math.min(ay, by) > y1) continue;
+        const d = Math.hypot(bx - ax, by - ay);
+        const k = Math.max(1, Math.ceil(d / 6));
+        for (let j = 0; j < k; j++) {
+          const [x, y] = [ax + ((bx - ax) * (j + 0.5)) / k, ay + ((by - ay) * (j + 0.5)) / k];
+          if (x > x0 && x < x1 && y > y0 && y < y1) n += d / k;
+        }
+      }
+    return n;
+  };
   // primeiro os nomes das variáveis, depois os das ligações
   for (const a of soltos.sort((a, b) => b.peso - a.peso)) {
     let melhor = Infinity;
     let onde = a.lugares![0];
-    for (const l of a.lugares!) {
+    let bate = 0;
+    a.lugares!.forEach((l, i) => {
+      if (!melhor) return;
       const [x0, x1, y0, y1] = caixa({ ...a, x: l[0], y: l[1], anc: l[2] }, 4);
       const pior = ocupado.reduce((s, q) => s + Math.max(0, Math.min(x1, q[1]) - Math.max(x0, q[0])) * Math.max(0, Math.min(y1, q[3]) - Math.max(y0, q[2])), 0);
-      if (pior < melhor - 1) [melhor, onde] = [pior, l];
-      if (!pior) break;
-    }
+      // por cima de uma seta ele esconde para onde ela vai, mas o lugar de sempre vale um cruzamento
+      const nota = pior + Math.max(0, tapa(x0 + 3, x1 - 3, y0, y1) * 4 - (i ? 0 : 60));
+      if (nota < melhor - 1) [melhor, onde, bate] = [nota, l, pior];
+    });
     [a.x, a.y, a.anc] = onde;
     // o nome de uma ligação que não acha lugar livre sai; a seta continua
-    if (melhor > 12 && a.peso < 700) {
+    if (bate > 12 && a.peso < 700) {
       a.alfa = 0;
       continue;
     }

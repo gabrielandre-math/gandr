@@ -2,6 +2,7 @@
 // o título, a nota, a janela de uma estrutura enorme e os textos lidos letra por letra.
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
+import { desviar } from './desvio';
 import { apertar, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
 import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
@@ -109,7 +110,7 @@ export interface Cenas {
   virados: Map<number, [number, number]>;
 }
 /** O desenho como ele cabe na tela: a lista desce, no telefone, e fica com as setas curtas, no computador. */
-export const naTela = (d: Desenho, estreita: boolean) => (estreita ? emPeNaTela(d) : apertar(d));
+export const naTela = (d: Desenho, estreita: boolean) => desviar(estreita ? emPeNaTela(d) : apertar(d));
 export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(moldeDe(p)) ?? 0];
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
