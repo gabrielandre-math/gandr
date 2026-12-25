@@ -218,7 +218,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   // ----- o quanto cada estrutura é usada, e quando -----
   /** O papel de cada estrutura: a que nasce de novo em outra chamada, com o mesmo nome, é a mesma peça da cena. */
   const papeis = new Map<number, string>([[OBJETOS, 'objetos']]);
-  for (const p of passos) for (const d of p.desenhos) if (!papeis.get(d.id)?.includes(':') && (d.rotulo || d.nomes[0])) papeis.set(d.id, `${d.cena ? 'd' : d.forma === 'matriz' ? 'm' : 'v'}:${d.rotulo ?? d.nomes[0].split('.').pop()}`);
+  // enquanto uma função pronta o enche, ele é só `resultado`: o papel é o da variável que o guarda depois
+  for (const vez of [false, true]) for (const p of passos) for (const d of p.desenhos) if (!papeis.has(d.id) && (d.rotulo || d.nomes[0]) && (vez || !d.enche)) papeis.set(d.id, `${d.cena ? 'd' : d.forma === 'matriz' ? 'm' : 'v'}:${d.rotulo ?? d.nomes[0].split('.').pop()}`);
   const papelDe = (id: number) => papeis.get(id) ?? 'v:';
   const usadas = (p: Passo) => {
     const nomes = new Set(p.daLinha);

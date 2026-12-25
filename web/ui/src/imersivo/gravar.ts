@@ -2,7 +2,7 @@
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
 import { anotarVertices } from './anotar';
-import { indicesNosBaldes } from './nomes';
+import { indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
@@ -403,7 +403,9 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
+        // o núcleo ainda escreve na árvore o índice que saiu com a linha de antes
+        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (p.saindo?.includes(n) && !d.apontados?.some((a) => a.nome === n) ? [n] : [])));
+        const ao = { ...(saiu.size ? semNomesNosNos(d.rede, saiu, () => undefined) : d.rede), id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];

@@ -176,6 +176,11 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
   const doVetor = [...nasce.keys()].filter((id) => ordem.has(id)).sort((a, b) => ordem.get(a)! - ordem.get(b)!);
   const ids = [...doVetor, ...[...doRef, ...[...nasce.keys()].filter((id) => !doRef.has(id))].filter((id) => !ordem.has(id))];
   const lugarDe = new Map<number, number>();
+  /** Quem saiu até este passo já não está à vista quando o objeto nasce: o que uma chamada devolve ainda encontra o velho, até a linha guardar o novo. */
+  const jaSaiu = (ate: number, id: number) => {
+    const i = nasce.get(id)!;
+    return ate < i - (i && passos[i].quadros.length < passos[i - 1].quadros.length ? 1 : 0);
+  };
   const extras = new Map<number, number[]>();
   const noCampo = new Map<string, { id: number; ate: number }[]>();
   for (const id of [...nasce.keys()]) {
@@ -183,7 +188,7 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
     if (!k) continue;
     const lugares = noCampo.get(k) ?? [];
     noCampo.set(k, lugares);
-    const vago = lugares.find((l) => l.ate < nasce.get(id)!);
+    const vago = lugares.find((l) => jaSaiu(l.ate, id));
     if (vago) {
       lugarDe.set(id, vago.id);
       vago.ate = morre.get(id)!;
@@ -203,7 +208,7 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
     const classe = depois.get(id)!.montao[String(id)].classe ?? '';
     if (deNos.has(classe)) continue;
     const vs = vagas.get(classe) ?? vagas.set(classe, []).get(classe)!;
-    const vaga = vs.find((l) => l.ate < nasce.get(id)!);
+    const vaga = vs.find((l) => jaSaiu(l.ate, id));
     if (!vaga) vs.push({ id, ate: morre.get(id)! });
     else {
       lugarDe.set(id, vaga.id);

@@ -1722,6 +1722,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         u.para = { ...u.para, andares };
       }
     }
+    // `t = fila.tira()`: quando a variável recebe o valor, ele já saiu da fila
+    const daVariavel = ditos.find((x) => x.nomes.length)?.em ?? Infinity;
+    for (const x of ditos) if (x.ids.length) x.em = Math.min(x.em, daVariavel);
     const vistos = new Map<Passo, Passo>();
     for (let i = antesDaqui; i < saida.length - 1 && ditos.length; i++) {
       const { para } = saida[i];
@@ -1842,6 +1845,26 @@ function falhaDe(a: Passo, b: Passo, trecho: string): { diz: string; pegue: stri
 }
 
 /**
+ * Põe em `p` os objetos que umas variáveis ainda guardam e que a memória de
+ * depois da linha já não tem. Responde os desenhos deles, como em `antes`.
+ */
+function comOQueGuardam(p: Passo, antes: Passo, vs: Variavel[]): Desenho[] {
+  const fila = vs.flatMap((v) => (ehRef(v.valor) ? [v.valor.ref] : []));
+  const faltam = new Set<number>();
+  for (const id of fila) {
+    const o = p.montao[String(id)] ? undefined : antes.montao[String(id)];
+    if (!o) continue;
+    p.montao = { ...p.montao, [id]: o };
+    faltam.add(id);
+    fila.push(...[...Object.values(o.campos ?? {}), ...(o.itens ?? []), ...(o.entradas ?? []).flat()].flatMap((v) => (ehRef(v) ? [v.ref] : [])));
+  }
+  if (!faltam.size) return [];
+  const [cobertas, internos] = [antes.cobertas ?? [], [...(antes.internos ?? [])]].map((xs) => xs.filter((id) => faltam.has(id)));
+  [p.cobertas, p.internos] = [[...(p.cobertas ?? []), ...cobertas], new Set([...(p.internos ?? []), ...internos])];
+  return antes.desenhos.filter((d) => faltam.has(d.id % 1e9) && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: d.marcas && { ...d.marcas, lidas: [], escritas: [] } }));
+}
+
+/**
  * A memória de um momento que vem antes de a linha mudar umas coisas: as
  * variáveis `nomes`, do quadro `fundo`, e os objetos `ids` como em `antes`.
  */
@@ -1851,7 +1874,7 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
   const onde = (x: Passo, n: string) => (doQuadro.has(n) ? (x.quadros[fundo - 1]?.variaveis ?? []) : x.globais).filter((v) => v.nome === n && !(doQuadro.has(n) && x === antes && antes.quadros.length === fundo && antes.saindo?.includes(n)));
   const velhas = [...nomes].flatMap((n) => onde(antes, n));
   const mudou = [...nomes].some((n) => onde(p, n).some((v) => !velhas.some((x) => x.nome === n && mesmo(x.valor, v.valor))));
-  const voltam = [...ids].filter((id) => antes.montao[String(id)] && p.montao[String(id)] && antes.montao[String(id)] !== p.montao[String(id)]);
+  const voltam = [...ids].filter((id) => antes.montao[String(id)] && p.montao[String(id)] && antes.montao[String(id)] !== p.montao[String(id)] && !p.desenhos.some((d) => d.id === id && antes.desenhos.some((x) => x.id === id && x.forma !== d.forma)));
   if (!mudou && !voltam.length) return p;
   const como = (vs: Variavel[], quais: (n: string) => boolean) => vs.flatMap((v) => (nomes.has(v.nome) && quais(v.nome) ? velhas.filter((x) => x.nome === v.nome) : [v]));
   const r: Passo = {
@@ -1861,9 +1884,10 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
     montao: voltam.length ? { ...p.montao, ...Object.fromEntries(voltam.map((id) => [id, antes.montao[String(id)]])) } : p.montao,
     molde: p.molde ?? p,
   };
+  const deles = comOQueGuardam(r, antes, velhas);
   const aponta = (nome: string) => velhas.find((v) => v.nome === nome)?.valor;
-  r.desenhos = p.desenhos.map((d) => {
-    const [dono, era] = [d.id % 1e9, antes.desenhos.find((x) => x.id === d.id && x.forma === d.forma)];
+  r.desenhos = [...p.desenhos, ...deles].map((d) => {
+    const [dono, era] = [d.id % 1e9, antes.desenhos.find((x) => x.id === d.id)];
     const muda = [dono, ...(d.grade ?? []), ...(d.cobre ?? [])].some((id) => voltam.includes(id));
     let x: Desenho = muda && era ? { ...comNomesDeQuemVoltou(era, d, r), nomes: d.nomes, deFora: d.deFora, espera: d.espera, apontados: d.apontados, marcas: era.marcas && { ...era.marcas, lidas: [], escritas: [] } } : d;
     if (voltam.length) x = { ...x, apontados: indicesDe(r, x, x.apontados) };
@@ -1874,12 +1898,12 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
     if (seus.join() !== x.nomes.join()) x = { ...x, nomes: seus };
     if (x.deFora && nomes.has(raiz(x.deFora)) && era?.deFora !== x.deFora) x = { ...x, deFora: era?.deFora };
     if (x.apontados?.some((y) => nomes.has(y.nome))) {
-      const deles = x.apontados.flatMap((y) => {
+      const juntos = x.apontados.flatMap((y) => {
         const v = nomes.has(y.nome) ? aponta(y.nome) : undefined;
         const la = era?.apontados?.find((z) => z.nome === y.nome && z.eixo === y.eixo);
         return !nomes.has(y.nome) ? [y] : la ? [la] : v?.tipo === 'inteiro' && x.grade ? [{ ...y, valor: Number(v.texto) }] : [];
       });
-      x = { ...x, apontados: deles };
+      x = { ...x, apontados: juntos };
     }
     if (x.apontam?.some(([n]) => nomes.has(n))) x = semNomesNosNos(x, nomes, aponta);
     return x;
@@ -1901,7 +1925,8 @@ function aindaDentro(a: Passo, b: Passo): Passo {
     const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     return antes ? { ...comOsNomesDe(d, antes, dizPosicao(p, d)), nomes: antes.nomes, apontados: indicesDe(p, antes, antes.apontados), trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
-  return { ...p, desenhos, letras: a.letras, reta: a.reta, molde: a };
+  const deles = comOQueGuardam(p, a, a.quadros[a.quadros.length - 1]?.variaveis ?? []);
+  return { ...p, desenhos: [...desenhos, ...deles], letras: a.letras, reta: a.reta, molde: a };
 }
 
 /** A função que criou o objeto também acabou na mesma linha: as variáveis dela, que a linha usou, ainda estão à vista. */
@@ -1911,7 +1936,9 @@ function comQuemCriou(b: Passo, a: Passo, fundo: number, quem: Passo | undefined
     const antes = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     return antes ? comOsNomesDe(d, antes) : d;
   });
-  return { ...b, quadros: a.quadros.slice(0, fundo), desenhos, molde: b };
+  const p: Passo = { ...b, quadros: a.quadros.slice(0, fundo) };
+  const deles = comOQueGuardam(p, a, p.quadros[fundo - 1]?.variaveis ?? []);
+  return { ...p, desenhos: [...desenhos, ...deles], molde: b };
 }
 
 /** `versoes.adicionar(poe(...))`: enquanto a função só criou o objeto, o vetor de quem chamou ainda não o tem. */
