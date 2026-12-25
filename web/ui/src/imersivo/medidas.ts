@@ -19,6 +19,7 @@ export const LARGA = 210;
 
 /** Num vetor com objetos de classes diferentes e sem nome, a classe diz mais do que os números. Quem está desenhado ao lado já se reconhece pelo valor. */
 export const pelaClasse = (xs: Valor[], p: Passo) => {
+  if (!ehRef(xs[0]) && !xs.slice(0, 60).some(ehRef)) return false;
   const os = xs.slice(0, 60).flatMap((x) => (ehRef(x) && p.montao[String(x.ref)]?.campos ? [x.ref] : []));
   if (new Set(os.map((id) => p.montao[String(id)].classe)).size < 2) return false;
   const aoLado = new Set(p.desenhos.flatMap((d) => (d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : [])).filter((q) => q.texto).map((q) => q.chave));
@@ -474,6 +475,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
+  const ultimos = new Map<number, Valor[]>();
   const quadros = new Map<number, Quadro>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
@@ -525,7 +527,16 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
           quadros.set(d.id, q);
           if (q.serve) verQuadro(q, o.itens);
         }
-        for (const x of xs.slice(0, 300)) maior(t.letras, d.id, escrita(x).length);
+        // num vetor que muda uma casa por passo, só a casa nova ainda não foi medida
+        let maisComprido = 0;
+        const antes = ultimos.get(id);
+        if (ids.length === 1) ultimos.set(id, xs);
+        for (let i = 0; i < xs.length && i < 300; i++) {
+          const x = xs[i];
+          if (antes && antes[i] === x && x.texto !== undefined) continue;
+          maisComprido = Math.max(maisComprido, escrita(x).length);
+        }
+        maior(t.letras, d.id, maisComprido);
         for (const e of (o.entradas || []).slice(0, 300)) maior(t.chaves, d.id, resumo(e[0], p.montao).length);
       }
     }
