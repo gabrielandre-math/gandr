@@ -1,0 +1,21 @@
+const ALFABETO = "abcdefghijklmnopqrstuvwxyz";
+
+funcao cifra(claro: texto, chave: texto, sentido: inteiro): texto {
+    var saida: texto[] = [];
+    var j = 0;
+    para i em 0..tamanho(claro) {
+        var pos = ALFABETO.encontrar(texto(claro[i]));
+        se pos == nulo {
+            saida.adicionar(texto(claro[i]));
+        } senao {
+            var anda = ALFABETO.encontrar(texto(chave[j % tamanho(chave)]))!;
+            saida.adicionar(texto(ALFABETO[(pos + sentido * anda + 26) % 26]));
+            j += 1;
+        }
+    }
+    retorna saida.juntar("");
+}
+
+var secreta = cifra("prova na sexta", "zona", 1);
+escreva(secreta);
+escreva(cifra(secreta, "zona", -1));

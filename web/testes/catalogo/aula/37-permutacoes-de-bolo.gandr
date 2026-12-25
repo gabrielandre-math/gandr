@@ -1,0 +1,22 @@
+// sem repetir sabor: marca os usados
+var sabores = ["coco", "limao", "nata"];
+var usado = [falso, falso, falso];
+var camadas = ["", "", ""];
+var total = 0;
+
+funcao monta(andar: inteiro) {
+    se andar == 3 {
+        total++;
+        escreva(total, camadas.juntar(" / "));
+        retorna;
+    }
+    para s em 0..3 {
+        se nao usado[s] {
+            usado[s] = verdadeiro;
+            camadas[andar] = sabores[s];
+            monta(andar + 1);
+            usado[s] = falso;
+        }
+    }
+}
+monta(0);

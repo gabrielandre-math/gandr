@@ -1,0 +1,20 @@
+// guarda os primos achados e so testa por eles
+var achados = vetor(10, 0);
+var qtd = 0;
+var c = 2;
+enquanto qtd < 10 faca
+    var k = 0;
+    var serve = verdadeiro;
+    enquanto k < qtd e serve faca
+        se c % achados[k] == 0 entao
+            serve = falso;
+        fimse
+        k++;
+    fimenquanto
+    se serve entao
+        achados[qtd] = c;
+        qtd++;
+    fimse
+    c++;
+fimenquanto
+escreva(achados);

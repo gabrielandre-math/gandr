@@ -1,0 +1,36 @@
+var estacoes = ["Gloria", "Catete", "Centro", "Lapa", "Praia", "Horto"];
+var trilho = [
+    [0, 1, 0, 0, 1, 0],
+    [1, 0, 1, 0, 0, 0],
+    [0, 1, 0, 1, 0, 0],
+    [0, 0, 1, 0, 1, 1],
+    [1, 0, 0, 1, 0, 0],
+    [0, 0, 0, 1, 0, 0],
+];
+var paradas = vetor(6, -1);
+var veioDe = vetor(6, -1);
+var espera = vetor(6, 0);
+var comeco, final1 = 0, 1;
+paradas[0] = 0;
+
+enquanto comeco < final1 faca
+    var aqui = espera[comeco];
+    comeco++;
+    para j de 0 ate 5 faca
+        se trilho[aqui][j] == 1 e paradas[j] < 0 entao
+            paradas[j] = paradas[aqui] + 1;
+            veioDe[j] = aqui;
+            espera[final1] = j;
+            final1++;
+        fimse
+    fimpara
+fimenquanto
+
+escreva(paradas);
+var rota = estacoes[5];
+var p = 5;
+enquanto veioDe[p] != -1 {
+    p = veioDe[p];
+    rota = estacoes[p] + " > " + rota;
+}
+escreva(rota);

@@ -1,0 +1,16 @@
+// cada pino e uma lista de discos; o ultimo e o de cima
+var pinos: inteiro[][] = [[4, 3, 2, 1], [], []];
+var jogadas = 0;
+
+funcao leva(quantos: inteiro, sai: inteiro, entra: inteiro) {
+    se quantos == 0 { retorna; }
+    var livre = 3 - sai - entra;
+    leva(quantos - 1, sai, livre);
+    pinos[entra].adicionar(pinos[sai].removerUltimo());
+    jogadas += 1;
+    se quantos == 4 { escreva("disco grande andou na jogada", jogadas, pinos); }
+    leva(quantos - 1, livre, entra);
+}
+
+leva(4, 0, 2);
+escreva(pinos, jogadas);

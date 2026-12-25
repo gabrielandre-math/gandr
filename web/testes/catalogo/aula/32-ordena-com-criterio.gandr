@@ -1,0 +1,20 @@
+// a mesma ordenacao serve para qualquer tipo; quem decide e a funcao
+funcao arruma<T>(coisas: T[], vemAntes: funcao(T, T): logico): T[] {
+    var saida: T[] = [];
+    para cada coisa em coisas {
+        var lugar = 0;
+        enquanto lugar < saida.tamanho() e nao vemAntes(coisa, saida[lugar]) {
+            lugar += 1;
+        }
+        saida.inserir(lugar, coisa);
+    }
+    retorna saida;
+}
+
+registro Atleta { nome: texto; ouros: inteiro; pratas: inteiro; }
+
+var quadro = [Atleta("Lia", 2, 1), Atleta("Rui", 3, 0), Atleta("Eva", 2, 4), Atleta("Ivo", 0, 7)];
+var classificado = arruma(quadro, (a: Atleta, b: Atleta) =>
+    a.ouros > b.ouros ou a.ouros == b.ouros e a.pratas > b.pratas);
+para cada at em classificado { escreva(at.nome, at.ouros, at.pratas); }
+escreva(arruma(["kiwi", "abacaxi", "uva", "manga"], (a: texto, b: texto) => tamanho(a) < tamanho(b)));

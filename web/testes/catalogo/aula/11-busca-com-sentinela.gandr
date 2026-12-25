@@ -1,0 +1,19 @@
+// o procurado vai para o fim do vetor, entao o laco nao testa o limite
+funcao acha(linhas: inteiro[], x: inteiro): inteiro {
+    var n = tamanho(linhas);
+    linhas.adicionar(x);
+    var i = 0;
+    enquanto linhas[i] != x { i++; }
+    linhas.removerUltimo();
+    retorna se i < n { i } senao { -1 };
+}
+
+var onibus = [474, 583, 107, 422, 238, 570, 409];
+para cada linha em [422, 999, 409] {
+    var ponto = acha(onibus, linha);
+    se ponto == -1 {
+        escreva("linha", linha, "nao passa aqui");
+    } senao {
+        escreva("linha", linha, "e a de numero", ponto + 1);
+    }
+}

@@ -1,0 +1,28 @@
+classe Reserva {
+    grupo: texto;
+    comeca: inteiro;
+    termina: inteiro;
+    construtor(grupo: texto, comeca: inteiro, termina: inteiro) {
+        isto.grupo = grupo;
+        isto.comeca = comeca;
+        isto.termina = termina;
+    }
+}
+
+var pedidos = [
+    novo Reserva("xadrez", 8, 12), novo Reserva("coral", 9, 10), novo Reserva("robotica", 10, 13),
+    novo Reserva("teatro", 11, 12), novo Reserva("ingles", 12, 15), novo Reserva("libras", 13, 14),
+];
+pedidos.ordenarPor((r: Reserva) => r.termina);
+var livreAs = 0;
+var aceitos = 0;
+para cada r em pedidos {
+    se r.comeca >= livreAs {
+        escreva("${r.comeca}h-${r.termina}h", r.grupo);
+        livreAs = r.termina;
+        aceitos += 1;
+    } senao {
+        escreva("  recusado", r.grupo);
+    }
+}
+escreva(aceitos, "reunioes");

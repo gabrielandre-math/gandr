@@ -1,0 +1,9 @@
+funcao gcd(big: inteiro, small: inteiro, depth: inteiro): inteiro {
+    escreva(" ".repetir(depth) + "gcd(${big}, ${small})");
+    se big == small { retorna big; }
+    se big < small { retorna gcd(small, big, depth + 1); }
+    retorna gcd(big - small, small, depth + 1);
+}
+
+var g = gcd(54, 24, 0);
+escreva("mdc", g, "mmc", 54 / g * 24);

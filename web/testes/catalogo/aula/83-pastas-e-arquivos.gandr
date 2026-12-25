@@ -1,0 +1,43 @@
+// uma pasta contem itens, que podem ser outras pastas
+classe abstrata Item {
+    nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+    abstrato tamanhoEmKb(): inteiro;
+    lista(recuo: inteiro) {
+        escreva("  ".repetir(recuo) + isto.nome, isto.tamanhoEmKb());
+    }
+}
+
+classe Documento herda Item {
+    kb: inteiro;
+    construtor(nome: texto, kb: inteiro) {
+        super.construtor(nome);
+        isto.kb = kb;
+    }
+    @sobrescreve
+    tamanhoEmKb(): inteiro { retorna isto.kb; }
+}
+
+classe Pasta herda Item {
+    dentro: Item[] = [];
+    guarda(i: Item): Pasta {
+        isto.dentro.adicionar(i);
+        retorna isto;
+    }
+    @sobrescreve
+    tamanhoEmKb(): inteiro {
+        var t = 0;
+        para cada i em isto.dentro { t += i.tamanhoEmKb(); }
+        retorna t;
+    }
+    @sobrescreve
+    lista(recuo: inteiro) {
+        super.lista(recuo);
+        para cada i em isto.dentro { i.lista(recuo + 1); }
+    }
+}
+
+var uerj = novo Pasta("uerj");
+var calculo = novo Pasta("calculo").guarda(novo Documento("p1.pdf", 340)).guarda(novo Documento("lista.pdf", 95));
+uerj.guarda(novo Documento("horario.txt", 2)).guarda(calculo).guarda(novo Pasta("vazia"));
+uerj.lista(0);

@@ -1,0 +1,35 @@
+classe Conta {
+    dono: texto;
+    protegido saldo: real;
+    construtor(dono: texto, saldo: real) { isto.dono = dono; isto.saldo = saldo; }
+    limite(): real { retorna 0.0; }
+    saca(v: real): logico {
+        se v > isto.saldo + isto.limite() { retorna falso; }
+        isto.saldo -= v;
+        retorna verdadeiro;
+    }
+    viraMes() { }
+    extrato(): texto { retorna "${isto.dono}: ${isto.saldo:.2}"; }
+}
+
+classe Especial herda Conta {
+    construtor(dono: texto) { super.construtor(dono, 100.0); }
+    @sobrescreve
+    limite(): real { retorna 200.0; }
+    @sobrescreve
+    viraMes() { se isto.saldo < 0 { isto.saldo *= 1.1; } }
+}
+
+classe Poupanca herda Conta {
+    @sobrescreve
+    viraMes() { isto.saldo += isto.saldo * 0.005; }
+    @sobrescreve
+    extrato(): texto { retorna super.extrato() + " (poupanca)"; }
+}
+
+var agencia: Conta[] = [novo Conta("Joel", 50.0), novo Especial("Lucia"), novo Poupanca("Mirna", 1000.0)];
+para cada c em agencia {
+    escreva(c.dono, "sacou 250?", c.saca(250.0));
+    c.viraMes();
+}
+para cada c em agencia { escreva(c.extrato()); }
