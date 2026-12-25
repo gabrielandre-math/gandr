@@ -512,6 +512,25 @@ para cada (p, q) em pares(6) { s += p * q; }
     confere(textos.includes('para cada (p, q) em \u25a2') && !textos.some((t) => /^para (?:i|cada \(\d)/.test(t)), 'frases: o nome do item não é trocado pelo valor', textos);
   }
   {
+    // o método que outra classe também escreve leva a classe, mesmo chamado de dentro do próprio objeto
+    const { frases } = await contar(`classe abstrata Lanche {
+    monta() { isto.junta(); se isto.temMolho() { escreva("molho"); } }
+    junta() { escreva("junta"); }
+    temMolho(): logico { retorna verdadeiro; }
+}
+classe Tapioca herda Lanche { }
+classe Misto herda Lanche {
+    @sobrescreve
+    temMolho(): logico { retorna falso; }
+}
+var ls: Lanche[] = [novo Tapioca(), novo Misto()];
+para i em 0..2 { ls[i].monta(); }
+`);
+    tem(frases, 'Lanche.monta() chama Lanche.temMolho().');
+    tem(frases, 'Lanche.monta() chama Misto.temMolho().');
+    tem(frases, 'Lanche.monta() chama junta().');
+  }
+  {
     // `escolha` com dados diz o valor, e o número enorme não perde o expoente
     const { frases } = await contar(`enumeracao Sinal { Pisca(vezes: inteiro), Apaga }
 var s = Sinal.Pisca(3);
