@@ -1,0 +1,32 @@
+// ir[no][letra] = proximo no; alfabeto pequeno: a b c d
+var ir: inteiro[][] = [[0, 0, 0, 0]];
+var acaba = [falso];
+
+funcao codigo(ch: caractere): inteiro { retorna ch.codigo() - `a`.codigo(); }
+
+funcao grava(p: texto) {
+    var no = 0;
+    para i em 0..tamanho(p) {
+        var k = codigo(p[i]);
+        se ir[no][k] == 0 {
+            ir.adicionar(vetor(4, 0));
+            acaba.adicionar(falso);
+            ir[no][k] = tamanho(ir) - 1;
+        }
+        no = ir[no][k];
+    }
+    acaba[no] = verdadeiro;
+}
+
+funcao existe(p: texto): logico {
+    var no = 0;
+    para cada ch em p {
+        no = ir[no][codigo(ch)];
+        se no == 0 { retorna falso; }
+    }
+    retorna acaba[no];
+}
+
+para cada p em ["dada", "cada", "da", "caba"] { grava(p); }
+para cada linha em ir { escreva(linha); }
+escreva(existe("cada"), existe("dad"), existe("da"), existe("bab"));

@@ -1,0 +1,20 @@
+var v = [6, 2, 9, 1, 7, 3, 8];
+var pendentes: (inteiro, inteiro)[] = [(0, 6)];
+var trabalhos = 0;
+enquanto tamanho(pendentes) > 0 {
+    var (l, r) = pendentes.removerUltimo();
+    se l >= r { continua; }
+    trabalhos += 1;
+    var pivo = v[r];
+    var parede = l;
+    para cada i em l..r {
+        se v[i] < pivo {
+            v[i], v[parede] = v[parede], v[i];
+            parede += 1;
+        }
+    }
+    v[r] = v[parede];
+    v[parede] = pivo;
+    pendentes.adicionar((l, parede - 1), (parede + 1, r));
+}
+escreva(v, "em", trabalhos, "particoes");

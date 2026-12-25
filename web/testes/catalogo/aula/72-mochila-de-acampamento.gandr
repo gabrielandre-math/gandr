@@ -1,0 +1,21 @@
+var itens = ["barraca", "fogareiro", "lanterna", "corda"];
+var quilos = [4, 3, 1, 2];
+var utilidade = [10, 8, 3, 4];
+const LIMITE = 6;
+var t = [vetor(LIMITE + 1, 0) para cada i em 0..=4];
+para i de 1 ate 4 {
+    para q de 1 ate LIMITE {
+        t[i][q] = t[i - 1][q];
+        se quilos[i - 1] <= q {
+            t[i][q] = maximo(t[i][q], utilidade[i - 1] + t[i - 1][q - quilos[i - 1]]);
+        }
+    }
+}
+escreva("melhor utilidade:", t[4][LIMITE]);
+var sobra = LIMITE;
+para i de 4 ate 1 passo -1 {
+    se t[i][sobra] != t[i - 1][sobra] {
+        escreva("leva", itens[i - 1]);
+        sobra -= quilos[i - 1];
+    }
+}

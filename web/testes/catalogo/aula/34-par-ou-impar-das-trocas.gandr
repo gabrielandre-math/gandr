@@ -1,0 +1,15 @@
+// so compara vizinhos (0,1)(2,3)... e depois (1,2)(3,4)...
+var fila = ["m", "c", "x", "a", "q", "f"];
+funcao rodada(comeco: inteiro): inteiro {
+    var trocas = 0;
+    var i = comeco;
+    enquanto i + 1 < fila.tamanho() {
+        se fila[i] > fila[i + 1] {
+            fila[i], fila[i + 1] = fila[i + 1], fila[i];
+            trocas++;
+        }
+        i += 2;
+    }
+    retorna trocas;
+}
+enquanto rodada(0) + rodada(1) > 0 { escreva(fila.juntar("")); }

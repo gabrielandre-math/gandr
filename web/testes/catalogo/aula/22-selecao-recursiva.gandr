@@ -1,0 +1,17 @@
+// leva o maior para o fim e resolve o resto
+funcao indexOfLargest(a: inteiro[], last: inteiro): inteiro {
+    se last == 0 { retorna 0; }
+    var best = indexOfLargest(a, last - 1);
+    retorna se a[last] > a[best] { last } senao { best };
+}
+
+funcao sortUpTo(a: inteiro[], last: inteiro) {
+    se last <= 0 { retorna; }
+    var big = indexOfLargest(a, last);
+    a[big], a[last] = a[last], a[big];
+    sortUpTo(a, last - 1);
+}
+
+var scores = [31, -4, 77, 15, 0, 62];
+sortUpTo(scores, tamanho(scores) - 1);
+escreva(scores);

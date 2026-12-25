@@ -1,0 +1,21 @@
+funcao digito(cep: inteiro, casa: inteiro): inteiro {
+    retorna (cep / casa) % 10;
+}
+
+funcao umaPassada(ceps: inteiro[], casa: inteiro): inteiro[] {
+    var escaninhos: inteiro[][] = [[] para cada d em 0..10];
+    para cada cep em ceps { escaninhos[digito(cep, casa)].adicionar(cep); }
+    var juntos: inteiro[] = [];
+    para cada caixa em escaninhos {
+        para cada cep em caixa { juntos.adicionar(cep); }
+    }
+    retorna juntos;
+}
+
+var ceps = [329, 457, 657, 839, 436, 720, 355];
+var casa = 1;
+enquanto casa <= 100 {
+    ceps = umaPassada(ceps, casa);
+    escreva("casa", casa, ceps);
+    casa *= 10;
+}

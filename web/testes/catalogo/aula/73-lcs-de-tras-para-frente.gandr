@@ -1,0 +1,31 @@
+funcao commonest(a: texto, b: texto): texto {
+    var n, m = tamanho(a), tamanho(b);
+    var len: inteiro[][] = [];
+    para i em 0..=n { len.adicionar(vetor(m + 1, 0)); }
+    para i de n - 1 ate 0 passo -1 {
+        para j de m - 1 ate 0 passo -1 {
+            len[i][j] = se a[i] == b[j] {
+                1 + len[i + 1][j + 1]
+            } senao {
+                maximo(len[i + 1][j], len[i][j + 1])
+            };
+        }
+    }
+    var out = "";
+    var i, j = 0, 0;
+    enquanto i < n e j < m {
+        se a[i] == b[j] {
+            out += texto(a[i]);
+            i++;
+            j++;
+        } senao se len[i + 1][j] >= len[i][j + 1] {
+            i++;
+        } senao {
+            j++;
+        }
+    }
+    retorna out;
+}
+
+var s = commonest("caderno", "caneta");
+escreva(s, tamanho(s));

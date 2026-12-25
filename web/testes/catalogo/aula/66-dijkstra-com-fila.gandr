@@ -1,0 +1,35 @@
+registro Voo { para1: texto; preco: inteiro; }
+
+var voos: dicionario<texto, Voo[]> = {
+    "RIO": [Voo("SAO", 200), Voo("BSB", 450), Voo("SSA", 700)],
+    "SAO": [Voo("BSB", 180), Voo("POA", 300)],
+    "BSB": [Voo("SSA", 150), Voo("BEL", 520)],
+    "SSA": [Voo("BEL", 260)],
+    "POA": [],
+    "BEL": [],
+};
+var melhor: dicionario<texto, inteiro> = {"RIO": 0};
+var via: dicionario<texto, texto> = {};
+var fila = [(0, "RIO")];
+
+enquanto nao fila.vazio() {
+    // tira o mais barato
+    var k = 0;
+    para i em 1..tamanho(fila) {
+        se fila[i].0 < fila[k].0 { k = i; }
+    }
+    var (gasto, cidade) = fila.remover(k);
+    se gasto > melhor[cidade] { continua; }
+    para cada v em voos[cidade] {
+        var soma = gasto + v.preco;
+        se nao melhor.contem(v.para1) ou soma < melhor[v.para1] {
+            melhor[v.para1] = soma;
+            via[v.para1] = cidade;
+            fila.adicionar((soma, v.para1));
+        }
+    }
+}
+escreva(melhor);
+var caminho = ["BEL"];
+enquanto caminho[0] em via { caminho.inserir(0, via[caminho[0]]); }
+escreva(caminho.juntar(" -> "));
