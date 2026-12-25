@@ -1,5 +1,6 @@
 //! Vetor, pilha, fila, fila circular e lista ligada.
 
+use super::arvores::{largura_da_chave, paginas};
 use super::*;
 
 /// Células lado a lado; devolve a altura usada. `chaves` tem uma por item;
@@ -780,8 +781,13 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
     let elementos: Vec<Elemento> = nos.iter().map(|n| n.el.clone()).collect();
     let chaves = chaves_do_passo("l", &elementos);
     let proxima = |i: usize| p.setas.iter().find(|s| s.de == i && !s.anterior);
+    // um bloco que guarda vários valores tem uma casa para cada
+    let do_valor = |i: usize| match nos[i].el.celulas.len() {
+        0 => largura_celula(&[&nos[i].el.texto]),
+        n => n as f64 * (largura_da_chave(&nos[i].el) + EMENDA) - EMENDA,
+    };
     let largura = |i: usize| {
-        let w = largura_celula(&[&nos[i].el.texto]);
+        let w = do_valor(i);
         let partes = if nos[i].el.resto {
             0.0
         } else if dupla {
@@ -792,7 +798,7 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
         w + partes
     };
     let por = |i: usize, x0: f64, topo: f64| -> Posto {
-        let w = largura_celula(&[&nos[i].el.texto]);
+        let w = do_valor(i);
         let x1 = x0 + largura(i);
         let pontas = !nos[i].el.resto;
         let antes = if pontas && (dupla || nos[i].virado) {
@@ -971,8 +977,12 @@ pub(super) fn lista_do_passo(m: &mut Montagem, x: f64, y: f64, dupla: bool, p: &
     nomes_na_fila(m, &em_cima, topo, true, "nome");
     for (i, n) in nos.iter().enumerate() {
         let (q, c) = (postos[i], &chaves[i]);
-        m.k(c.clone());
-        casa(m, q.xv, q.topo, q.w, &n.el);
+        if n.el.celulas.is_empty() {
+            m.k(c.clone());
+            casa(m, q.xv, q.topo, q.w, &n.el);
+        } else {
+            paginas(m, q.xv, q.topo, &n.el, c);
+        }
         if n.el.resto {
             continue;
         }

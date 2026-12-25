@@ -472,6 +472,37 @@ fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
     }
 }
 
+/// O dicionário em que cada chave guarda um vetor é uma lista de listas com a
+/// chave no lugar do número da linha: as linhas, o que a linha do código leu
+/// nelas e as variáveis que dizem uma casa.
+fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
+    let Some(Caixa::Dicionario(xs)) = r.caixa(g.id) else {
+        return None;
+    };
+    let simples = |v: &Visto| matches!(v, Visto::Simples { .. });
+    let linhas = xs.iter().map(|(_, v)| match v {
+        Visto::Ref(id) => match r.caixa(*id) {
+            Some(Caixa::Vetor(ys)) if ys.iter().all(simples) => Some(*id),
+            _ => None,
+        },
+        Visto::Simples { .. } => None,
+    });
+    let g = Grade {
+        id: g.id,
+        forma: "matriz",
+        linhas: linhas.collect::<Option<_>>()?,
+        rede: None,
+        rotulos: Vec::new(),
+    };
+    let grade = g.linhas.iter().map(|&l| Json::from(l)).collect();
+    Some(
+        Json::objeto()
+            .com("grade", Json::Lista(grade))
+            .com("marcas", marcas_da_grade(r, &g, true))
+            .com("apontados", apontados_da_grade(r, &g, true)),
+    )
+}
+
 /// As variáveis que dizem uma posição da grade: `{"nome", "eixo", "valor"}`,
 /// com o eixo 0 para a posição (ou a linha) e 1 para a coluna.
 fn apontados_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
@@ -873,6 +904,10 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                     }
                     if matches!(g.forma, "dicionário" | "conjunto") {
                         extras_das_chaves(r, g, &mut j);
+                    }
+                    if let (true, "dicionário", Some(x)) = (cena, g.forma, dicionario_aberto(r, g))
+                    {
+                        j.inserir("abre", x);
                     }
                     j
                 }

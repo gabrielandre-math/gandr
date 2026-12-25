@@ -3,6 +3,7 @@
 // passo de fora.
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
+import { comRegua, porCima } from './regua';
 import { prepararCasas } from './casas';
 import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
@@ -287,6 +288,48 @@ function fixarGrafos(passos: Passo[]) {
     });
 }
 
+/** `grafo de m`, `árvore de heap` e, quando os vetores é que fazem os nós, `lista em prox`. */
+const nomeDaRede = (d: Desenho) => {
+  const { forma, titulo } = d.rede!;
+  if (forma === 'árvore' && titulo === 'árvore no vetor') return `árvore de ${d.deFora ?? d.nomes[0] ?? ''}`;
+  return forma === 'grafo' ? `grafo de ${/ e /.test(titulo ?? '') ? titulo : (d.deFora ?? d.nomes[0] ?? '')}` : `${forma === 'árvore' ? 'árvore' : 'lista'} em ${titulo ?? ''}`;
+};
+
+/**
+ * O vetor que é um campo do objeto se chama `altos.v` o programa inteiro, também
+ * dentro do método, onde o código escreve `isto.v`: com dois objetos da mesma
+ * classe, o nome de dentro serviria aos dois.
+ */
+function nomesDeFora(passos: Passo[]) {
+  const nomes = new Map<number, string>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (nomes.has(d.id) || !d.nomes.length || !d.nomes.every((n) => /^isto\.[^.]+$/.test(n))) continue;
+      const campo = d.nomes[0].slice(5);
+      const dono = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].find((v) => v.nome !== 'isto' && ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id);
+      if (dono) nomes.set(d.id, `${dono.nome}.${campo}`);
+    }
+  if (nomes.size) for (const p of passos) for (const d of p.desenhos) if (nomes.has(d.id) && d.nomes.every((n) => n.startsWith('isto.') || n === nomes.get(d.id))) d.deFora = nomes.get(d.id);
+}
+
+/** Os objetos de um vetor que já é uma árvore estão nos nós dela, com o nome e o campo que decide a ordem: o cartão de cada um seria a mesma coisa de novo. */
+function soNaArvore(passos: Passo[]) {
+  const dela = new Set<number>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.id < 1e9 || d.forma !== 'árvore' || !d.nomes.some((n) => n.includes('.'))) continue;
+      for (const v of p.montao[String(d.id - 1e9)]?.itens ?? []) {
+        const cs = ehRef(v) ? Object.values(p.montao[String(v.ref)]?.campos ?? {}) : [];
+        if (cs.length && cs.length <= 3 && !cs.some(ehRef)) dela.add(v.ref!);
+      }
+    }
+  if (!dela.size) return;
+  for (const p of passos) {
+    const aqui = [...dela].filter((id) => p.montao[String(id)] && !p.cobertas?.includes(id));
+    if (aqui.length) [p.cobertas, p.internos] = [[...(p.cobertas ?? []), ...aqui], new Set([...(p.internos ?? []), ...aqui])];
+  }
+}
+
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
@@ -318,7 +361,7 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `${d.rede.forma === 'grafo' ? 'grafo' : 'árvore'} de ${d.nomes[0] ?? ''}` };
+        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
@@ -380,7 +423,7 @@ function comRespostas(saida: string, onde: number[]): string {
 
 /** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>, responder?: (linha: string) => Promise<Fonte | null>): Fonte {
-  const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
+  const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+(?:abstrata\s+)?([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
   // `(ax, ay)` e `(x, y)`: o mesmo nome com x e com y
   const planos = [...new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\(\s*([\p{L}\d_]*?)x([\d_]*)\s*,\s*([\p{L}\d_]*?)y([\d_]*)\s*\)\s*(?:=|em)\s*(?:isto\.)?([\p{L}_][\p{L}\d_]*)/giu)].filter(([, a, b, c, d]) => a === c && b === d).map((x) => x[5])))];
@@ -433,12 +476,16 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       if (depois) depois.contas = resto;
       const restos = new Set<string>();
       prepararCasas(todos);
+      nomesDeFora(todos);
       escolherFormas(todos, doAluno);
+      soNaArvore(todos);
       foraDoHeap(todos);
       casasDosBits(todos);
       fixarGrafos(todos);
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
+      comRegua(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
+      porCima(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
       semSobras(todos);
