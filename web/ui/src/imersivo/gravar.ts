@@ -172,6 +172,24 @@ function mostrarFuncoes(p: Passo & { funcoes?: Record<string, { codigo?: string;
   });
 }
 
+/**
+ * Quem é quem nos nomes embaixo das casas. Em `para cada x em v`, `x` está na
+ * casa do item da vez, e não na posição que ele vale. E o índice de quem
+ * chamou só vai para o texto que a função recebeu quando é ele que está na
+ * chamada: `pal(pedaco)` não lê o `resto` de quem chamou, mesmo com as mesmas letras.
+ */
+function donosDosIndices(p: Passo, linhas: (arquivo?: string) => string[]) {
+  const abertas = [p.globais, ...p.quadros.map((q) => q.variaveis)];
+  for (const d of p.desenhos)
+    for (const x of d.apontados ?? []) {
+      const vs = x.campo ? [] : abertas.flatMap((q) => q.filter((y) => y.nome === x.nome && y.valor.tipo === 'inteiro'));
+      if (vs.length && !vs.some((v) => Number(v.valor.texto) === x.valor)) x.item = true;
+    }
+  if (p.quadros.length < 2 || !p.letras?.some((x) => x.apontados?.some((a) => a.longe))) return;
+  const nomes = new Set((linhas(p.arquivo)[p.quadros[p.quadros.length - 2].linha - 1] ?? '').replace(/"[^"]*"/g, '').match(/[\p{L}_][\p{L}\d_]*/gu) ?? []);
+  p.letras = p.letras.map((x) => ({ ...x, apontados: x.apontados.filter((a) => !a.longe || Object.entries(p.usos ?? {}).some(([base, usam]) => nomes.has(base) && usam.includes(a.nome))) }));
+}
+
 /** O campo que só a máquina entende (`estado: <gerador>`) não diz nada na ficha do objeto. */
 function semPorDentro(p: Passo) {
   for (const o of Object.values(p.montao))
@@ -625,6 +643,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
           p.casam = casam;
           p.planos = planos;
           p.daLinha = nomesDaLinha(p);
+          donosDosIndices(p, linhas);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
           if (p !== depois) passos.push(p);

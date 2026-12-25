@@ -2185,11 +2185,12 @@ function jaMudou(a: Passo, b: Passo, so?: Set<number>): Passo {
  * o que a linha acabou de mudar já aponta para o lugar novo. Num dicionário e
  * num conjunto, a posição não é o valor da variável.
  */
-function indicesDe<T extends { nome: string; valor: number }>(p: Passo, d: Desenho | undefined, xs: T[] | undefined): T[] | undefined {
+function indicesDe<T extends { nome: string; valor: number; item?: boolean }>(p: Passo, d: Desenho | undefined, xs: T[] | undefined): T[] | undefined {
   if (!xs?.length || (d && !/^(vetor|matriz|tupla)$/.test(d.forma)) || (d && p.montao[String(d.id)]?.entradas)) return xs;
   const isto = variavel(p, 'isto');
   const campos = ehRef(isto) ? p.montao[String(isto.ref)]?.campos : undefined;
   return xs.map((x) => {
+    if (x.item) return x;
     const v = variavel(p, x.nome) ?? campos?.[x.nome.replace(/^isto\./, '')];
     return v?.tipo === 'inteiro' && x.valor >= 0 && Number(v.texto) !== x.valor ? { ...x, valor: Number(v.texto) } : x;
   });
