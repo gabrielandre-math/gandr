@@ -230,13 +230,20 @@ function empilhar(c: Cena, apontam: [string, string][]): Cena | null {
   }
   if (grupos.size < 2) return null;
   const gs = [...grupos.values()].sort((a, b) => a.x0 - b.x0);
-  const largura = Math.max(...gs.map((g) => g.x1 - g.x0)) + 20;
+  // quatro ou mais já não cabem numa coluna só: duas por linha
+  const porLinha = gs.length > 3 ? 2 : 1;
+  const coluna = Math.max(...gs.map((g) => g.x1 - g.x0)) + 20;
   let y = 12;
-  const pecas = gs.flatMap((g) => {
-    const [dx, dy] = [(largura - g.x1 - g.x0) / 2, y - g.y0];
-    y += g.y1 - g.y0 + 20;
-    return g.pecas.map((q): Peca => ({ ...q, ...(q.cx === undefined ? {} : { cx: q.cx + dx, cy: q.cy! + dy }), ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([a, b]): [number, number] => [a + dx, b + dy]) }));
-  });
+  const pecas: Peca[] = [];
+  for (let l = 0; l < gs.length; l += porLinha) {
+    const fila = gs.slice(l, l + porLinha);
+    fila.forEach((g, k) => {
+      const [dx, dy] = [coluna * (k + 0.5 + (porLinha - fila.length) / 2) - (g.x1 + g.x0) / 2, y - g.y0];
+      for (const q of g.pecas) pecas.push({ ...q, ...(q.cx === undefined ? {} : { cx: q.cx + dx, cy: q.cy! + dy }), ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([a, b]): [number, number] => [a + dx, b + dy]) });
+    });
+    y += Math.max(...fila.map((g) => g.y1 - g.y0)) + 20;
+  }
+  const largura = coluna * porLinha;
   return { ...c, largura, altura: y, pecas };
 }
 

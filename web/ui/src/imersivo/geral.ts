@@ -15,7 +15,8 @@ import { arrumarObjetos, atravessa, blocoDeObjetos, curva, type Objetos, reunirO
 import { acharGuardados } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
-import { anotarEspera, anotarEsquecidos, daEspera, emLetras, linhasNaMao, medir, nota, tabelaInteira } from './medidas';
+import { acharRetas, blocoDaReta } from './reta';
+import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras } from './vetor';
@@ -26,6 +27,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const { estreita } = vista;
   anotarEsquecidos(passos);
   anotarEspera(passos);
+  anotarParadas(passos);
   anotarChamadas(passos);
   const t = medir(passos, estreita);
   let fichas = acharFichas(passos, estreita);
@@ -84,6 +86,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
   const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])));
   {
+    for (const p of passos) for (const v of daEspera.get(p)?.variaveis ?? []) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
     const feitas = new Set<string>();
     const vazios = new Map<string, { passos: Passo[]; vezes: number; vazio: boolean | null }>();
     for (const p of passos) {
@@ -110,7 +113,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // só quando as caixas não vão e voltam a toda hora
     for (const v of vazios.values()) if (v.vezes <= 5) for (const p of v.passos) semCaixas.add(p);
   }
-  const espacoEm = (p: Passo) => (semCaixas.has(p) ? [] : (espacos.get(classeDe(p)) ?? []));
+  const espacoEm = (p: Passo) => (semCaixas.has(moldeDe(p)) ? [] : (espacos.get(classeDe(p)) ?? []));
   /** Em que passo cada variável mudou por último, para um programa com mais variáveis do que cabem. */
   const mudou = new Map<Passo, Map<string, number>>();
   if (ordem.size > MAXIMO) {
@@ -147,7 +150,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   }
   /** De cada vetor que é linha de uma tabela grande na tela, a tabela e a linha: ele não aparece de novo à parte. */
   const naTabela = (p: Passo, quais?: Set<number>) => new Map(aVista(p).filter((d) => d.forma === 'matriz' && (!quais || quais.has(d.id))).flatMap((d) => linhasNaMao(d, p).map(({ linha, l }) => [linha.id, { tabela: d, l }] as const)));
-  const aVista = (p: Passo) => desenhosDe.get(p) ?? p.desenhos.filter((d) => !d.espera && !guardados.has(d.id));
+  const aVista = (p: Passo) => {
+    const ds = p.molde && desenhosDe.get(p.molde);
+    // quem volta a falar pode ter acabado de receber a primeira estrutura dele
+    if (!ds?.length) return desenhosDe.get(p) ?? p.desenhos.filter((d) => !d.espera && !guardados.has(d.id));
+    // entre dois passos: as mesmas estruturas de quem está falando, com o conteúdo de agora
+    return ds.map((d) => tabelaInteira(p.desenhos.find((x) => x.id === d.id && x.forma === d.forma) ?? d, p)).filter((d) => p.montao[String(d.id % 1e9)] || d.cena);
+  };
   const temObjetos = (p: Passo) => !!comLugar && soltos(p).some((id) => comLugar.has(id));
 
   // ----- o quanto cada estrutura é usada, e quando -----
@@ -181,6 +190,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   });
 
   const planos = acharPlanos(passos, paralelos);
+  const retas = acharRetas(passos);
 
   // ----- as peças de um passo -----
   type Montagem = Pick<Estado, 'passo' | 'pecas'>;
@@ -212,6 +222,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const x of planos) {
       const b = blocoDoPlano(x, p);
       if (b) ms.push({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.75 });
+    }
+    const reta = p.reta && retas.get(p.reta);
+    if (reta) {
+      const b = blocoDaReta(reta, p, estreita);
+      ms.push({ formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.8 });
     }
     for (const x of letras) if (!comTabela.has(x.nome)) ms.push({ formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
     return ms;
@@ -462,7 +477,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** As peças do passo no lugar delas, sem as setas das casas e sem a saída do fim. */
   const porPecas = (e: Estado) => {
     const p = e.passo;
-    const quais = grandes.get(p.passo);
+    const quais = grandes.get(moldeDe(p).passo);
     const repetidas = naTabela(p, quais);
     const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
     const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id)).map((d) => recolher(d, e, t, estreita));

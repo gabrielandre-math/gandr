@@ -648,8 +648,10 @@ impl<'a> Ctx<'a> {
         match f.forma.nome {
             "pilha" => {
                 let topo = campo_inteiro(TOPO);
+                // `itens[topo] = x; topo++`: o topo é a próxima casa livre
+                let livre = topo.is_some_and(|(nome, _)| self.classes.comeca_em_zero(classe, nome));
                 let ultimo = match (topo, conta) {
-                    (Some((_, t)), _) => t,
+                    (Some((_, t)), _) => t - i64::from(livre),
                     (None, Some(q)) if fixo => q - 1,
                     _ => n as i64 - 1,
                 };
@@ -667,6 +669,14 @@ impl<'a> Ctx<'a> {
                 self.vagar(&mut itens, |i| i as i64 > ultimo);
                 if let Some((nome, t)) = topo {
                     nomear(&mut itens, nome, t);
+                    // a pilha cheia: a próxima casa livre já fica de fora
+                    if livre && t >= n as i64 && itens.last().is_some_and(|e| !e.resto) {
+                        itens.push(Elemento {
+                            livre: true,
+                            nomes: vec![nome.clone()],
+                            ..Default::default()
+                        });
+                    }
                     if t < 0 {
                         itens.insert(
                             0,

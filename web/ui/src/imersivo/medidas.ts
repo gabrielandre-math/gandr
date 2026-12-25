@@ -3,7 +3,8 @@
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
 import { apertar, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoEmPe } from './emPe';
-import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor } from './rastro';
+import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
+import { letrasDe } from './casas';
 import { emCasa, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
 import { dobrar, ehNo, fileirasDeNos, soArvore } from './nucleo';
@@ -48,6 +49,8 @@ export interface Tamanhos {
   titulo: Map<number, number>;
   /** O mais de linhas e de colunas que cada tabela chega a ter. */
   tabela: Map<number, [number, number]>;
+  /** Os vetores que guardam uma tabela, com o tanto de casas de cada linha dela. */
+  dobra: Map<number, number>;
   /** As tabelas em que cada linha tem o seu tamanho: uma lista de listas. */
   desiguais: Set<number>;
   /** Os dicionários que guardam coleções. */
@@ -105,7 +108,7 @@ export interface Cenas {
 }
 /** O desenho como ele cabe na tela: a lista desce, no telefone, e fica com as setas curtas, no computador. */
 export const naTela = (d: Desenho, estreita: boolean) => (estreita ? emPeNaTela(d) : apertar(d));
-export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(p) ?? 0];
+export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(moldeDe(p)) ?? 0];
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
 export const fileirasEm = (xs: { nome: string; valor: number }[], naLinha: number, passoX: number, total = Infinity) =>
@@ -136,14 +139,19 @@ export interface EmLetras {
   de: number;
   /** Quantas letras o texto inteiro tem. */
   total: number;
-  indices: { nome: string; valor: number; campo?: boolean }[];
+  indices: { nome: string; valor: number; campo?: boolean; guarda?: boolean }[];
   passadas: number[][];
   trecho?: [number, number];
 }
 /** O que quem chamou a função de agora deixou à vista enquanto espera por ela. */
-export const daEspera = new WeakMap<Passo, { letras: EmLetras[]; desenhos: Set<number> }>();
-/** Os textos que a função de agora lê letra por letra, e os de quem espera por ela. */
-export const emLetras = (p: Passo): EmLetras[] => [...letrasDaFuncao(p), ...(daEspera.get(p)?.letras ?? [])];
+export const moldeDe = (p: Passo) => p.molde ?? p;
+export const daEspera = new WeakMap<Passo, { letras: EmLetras[]; desenhos: Set<number>; variaveis: Variavel[] }>();
+/** As variáveis de quem chamou a função de agora que a linha que espera ainda vai usar. */
+export const variaveisEmEspera = (p: Passo): Variavel[] => daEspera.get(moldeDe(p))?.variaveis ?? [];
+/** Os textos que já apareceram abertos em letras e que a função de agora ainda segura, sem ler nenhuma. */
+const paradas = new WeakMap<Passo, EmLetras[]>();
+/** Os textos que a função de agora lê letra por letra, os de quem espera por ela e os que só continuam abertos. */
+export const emLetras = (p: Passo): EmLetras[] => [...letrasDaFuncao(p), ...(daEspera.get(moldeDe(p))?.letras ?? []), ...(paradas.get(moldeDe(p)) ?? [])];
 
 /**
  * Numa função que só faz uma conta, a tabela e os textos de quem espera o
@@ -151,30 +159,68 @@ export const emLetras = (p: Passo): EmLetras[] => [...letrasDaFuncao(p), ...(daE
  * chamada de agora, senão as metades de cada andar se amontoam.
  */
 export function anotarEspera(passos: Passo[]) {
-  const viam: { letras: EmLetras[]; desenhos: Map<number, Desenho> }[] = [];
+  const viam: { letras: EmLetras[]; desenhos: Map<number, Desenho>; daLinha: string[]; recebidos: Set<string | undefined> }[] = [];
   for (const p of passos) {
     const n = p.quadros.length;
     viam.length = Math.min(viam.length, n);
-    viam[n - 1] = { letras: letrasDaFuncao(p), desenhos: new Map(p.desenhos.filter((d) => !d.espera).map((d) => [d.id, d])) };
+    // o que chegou inteiro num parâmetro já está na tela com o nome dele
+    const entrou = !viam[n - 1];
+    const recebidos = entrou ? new Set(p.quadros[n - 1]?.variaveis.map((v) => v.valor.texto)) : viam[n - 1].recebidos;
+    viam[n - 1] = { letras: letrasDaFuncao(p), desenhos: new Map(p.desenhos.filter((d) => !d.espera).map((d) => [d.id, d])), daLinha: p.daLinha ?? [], recebidos };
     if (n < 2) continue;
-    const nomes = new Set(variaveisDe(p).map((v) => v.nome));
+    const nomes = new Set(p.quadros[n - 1].variaveis.map((v) => v.nome));
+    const [daqui, globais] = [new Set(nomes), new Set(p.globais.map((v) => v.nome))];
     const funcoes = new Set([p.quadros[n - 1].funcao]);
-    const [letras, quais]: [EmLetras[], Map<number, Desenho>] = [[], new Map()];
+    const [letras, quais, variaveis]: [EmLetras[], Map<number, Desenho>, Variavel[]] = [[], new Map(), []];
     for (let k = n - 2; k >= 0; k--) {
       if (funcoes.has(p.quadros[k].funcao)) continue;
       funcoes.add(p.quadros[k].funcao);
       for (const x of viam[k]?.letras ?? [])
-        if (!nomes.has(x.nome)) {
+        if (!nomes.has(x.nome) && !viam[n - 1].letras.some((y) => y.nome === x.nome)) {
           letras.push({ ...x, indices: x.indices.filter((i) => !nomes.has(i.nome)) });
           nomes.add(x.nome);
         }
       for (const [id, d] of viam[k]?.desenhos ?? []) if (!quais.has(id)) quais.set(id, d);
+      // as contas de quem chamou: a linha que espera ainda vai usar estas variáveis
+      for (const v of p.quadros[k].variaveis)
+        if (viam[k]?.daLinha.includes(v.nome) && !viam[k + 1]?.recebidos.has(v.valor.texto) && !ehRef(v.valor) && v.valor.tipo !== 'nulo' && !daqui.has(v.nome) && !globais.has(v.nome)) {
+          daqui.add(v.nome);
+          variaveis.push(v);
+        }
     }
     for (const [i, d] of p.desenhos.entries()) {
       const antes = d.espera ? quais.get(d.id) : undefined;
       if (antes && !d.apontados?.length) p.desenhos[i] = { ...d, apontados: antes.apontados?.filter((a) => !nomes.has(a.nome)) };
     }
-    daEspera.set(p, { letras, desenhos: new Set(quais.keys()) });
+    daEspera.set(p, { letras, desenhos: new Set(quais.keys()), variaveis });
+  }
+}
+
+/** Um texto que o programa já abriu em letras continua aberto, no lugar dele, enquanto alguma variável à vista o segura. */
+export function anotarParadas(passos: Passo[]) {
+  const [abertos, nomes] = [new Set<string>(), new Set<string>()];
+  const abertosEm = (p: Passo) => (p.letras ?? []).flatMap((x) => (x.total > 1 ? [[x.nome, textoDe(p, x.nome) ?? '']] : [])).filter(([, t]) => t);
+  for (const p of passos) for (const [nome, t] of abertosEm(p)) [abertos.add(t), nomes.add(nome)];
+  if (!abertos.size) return;
+  const jaAbriram = new Set<string>();
+  for (const p of passos) {
+    for (const [, t] of abertosEm(p)) jaAbriram.add(t);
+    const ja = new Set([...letrasDaFuncao(p), ...(daEspera.get(p)?.letras ?? [])].map((x) => x.nome));
+    const dentro = new Set([...ja].map((n) => textoDe(p, n)));
+    // o de quem espera pode não ter mais nome aqui: vale o que está escrito nele
+    for (const x of daEspera.get(p)?.letras ?? []) if (x.letras.length === x.total) dentro.add(x.letras.join(''));
+    const isto = variaveisDe(p).find((v) => v.nome === 'isto')?.valor;
+    const campos = ehRef(isto) ? Object.keys(p.montao[String(isto.ref)]?.campos ?? {}).map((c) => `isto.${c}`) : [];
+    const mais: EmLetras[] = [];
+    for (const nome of [...variaveisDe(p).map((v) => v.nome), ...campos]) {
+      const t = ja.has(nome) ? null : textoDe(p, nome);
+      // com o mesmo nome, já desde o começo; com outro (o parâmetro que o recebeu), depois de abrir
+      if (!t || !(jaAbriram.has(t) || (abertos.has(t) && nomes.has(nome))) || dentro.has(t)) continue;
+      dentro.add(t);
+      const todas = letrasDe(t);
+      mais.push({ nome, letras: todas.slice(0, LETRAS), de: 0, total: todas.length, indices: [], passadas: [] });
+    }
+    if (mais.length) paradas.set(p, mais);
   }
 }
 
@@ -236,18 +282,6 @@ export function anotarEsquecidos(passos: Passo[]) {
   });
 }
 
-const separar = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
-export const separados = new Map<string, string[]>();
-/** As letras de um texto, como o programa as conta. */
-export function letrasDe(t: string): string[] {
-  let xs = separados.get(t);
-  if (!xs) {
-    if (separados.size > 500) separados.clear();
-    // eslint-disable-next-line no-control-regex
-    separados.set(t, (xs = /^[\x20-\x7e]*$/.test(t) ? [...t] : [...separar.segment(t)].map((x) => x.segment)));
-  }
-  return xs;
-}
 /** O texto que `nome` guarda no passo: `t`, `isto.frase`. */
 export function textoDe(p: Passo, nome: string): string | null {
   const [raiz, ...campos] = nome.split('.');
@@ -270,7 +304,7 @@ export function letrasDaFuncao(p: Passo): EmLetras[] {
 /** Um índice à vista: em cima de uma casa ou uma antes da primeira ou depois da última. */
 export const cabeNoVetor = (a: Apontado, n: number) => a.eixo === 0 && a.valor >= -1 && a.valor <= n;
 /** Está fora do trecho em que a função trabalha? A posição que uma variável aponta (o pivô, no fim do trecho) está em jogo. */
-export const foraDoTrecho = (t: [number, number] | undefined, k: number, apontados: Pick<Apontado, 'valor'>[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k);
+export const foraDoTrecho = (t: [number, number] | undefined, k: number, apontados: Pick<Apontado, 'valor' | 'guarda'>[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k && !a.guarda);
 export const FORA = 0.72;
 
 /**
@@ -399,7 +433,7 @@ function figuraDe(xs: Valor[], antes?: number): number {
 }
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   for (const p of passos) {
@@ -411,6 +445,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
     for (const doNucleo of p.desenhos) {
       const d = tabelaInteira(doNucleo, p);
       if (!t.ordem.has(d.id)) t.ordem.set(d.id, t.ordem.size);
+      if (d.dobra) t.dobra.set(d.id, d.dobra);
       maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
         t.desenhadas.add(d.id);

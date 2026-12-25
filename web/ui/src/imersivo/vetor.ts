@@ -136,6 +136,9 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     };
   };
   if (figura && !junto) return [deCima()];
+  // `v[l * 5 + c]`: cada linha da tabela é uma linha de casas
+  const daTabela = junto ? undefined : t.dobra.get(ds[0].id);
+  if (daTabela && maximo <= cabem && cabem % daTabela === 0) return [forma(daTabela, cabem / daTabela, false), forma(daTabela, cabem / daTabela, false, true)].map((b, i) => ({ ...b, perde: i * 0.03 }));
   if (emPe && !junto) return [deCima(), ...divisoes(cabem).map((n) => forma(n, Math.ceil(cabem / n), false))];
   return divisoes(cabem).flatMap((n) => {
     const linhas = Math.ceil(cabem / n);

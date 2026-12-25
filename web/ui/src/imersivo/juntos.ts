@@ -4,7 +4,8 @@ import type { Fichas } from './ficha';
 
 /** Os vetores do mesmo tamanho que o programa lê com o mesmo índice: um do lado do outro, eles são uma tabela. */
 export function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
-  const nomes = new Map<number, Set<string>>();
+  /** As variáveis que andam nele, cada uma pelo número da declaração. */
+  const indices = new Map<number, Set<number>>();
   const visto = new Map<number, { itens: number; antes: Passo['montao'][string] | null }>();
   const juntos = new Map<string, [number, number]>();
   const naoServe = new Set<number>();
@@ -39,7 +40,7 @@ export function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
       if (d.cena || d.forma !== 'vetor') naoServe.add(d.id);
       const o = p.montao[String(d.id)];
       if (naoServe.has(d.id) || fichas.has(d.id) || !o?.itens) continue;
-      for (const n of d.nomes) (nomes.get(d.id) ?? nomes.set(d.id, new Set()).get(d.id)!).add(n.split('.').pop()!);
+      for (const n of d.indices ?? []) (indices.get(d.id) ?? indices.set(d.id, new Set()).get(d.id)!).add(n);
       vs.push([d.id, o.itens.length]);
       if (visto.get(d.id)?.antes !== o) mudou = true;
       visto.set(d.id, { itens: Math.max(visto.get(d.id)?.itens ?? 0, o.itens.length), antes: o });
@@ -53,8 +54,6 @@ export function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
         juntos.set(k, [sim + (na === nb ? 1 : 0), total + 1]);
       }
   }
-  const usos = passos[0]?.usos ?? {};
-  const indicesDe = (id: number) => new Set([...(nomes.get(id) ?? [])].flatMap((n) => usos[n] ?? []).filter((x) => !['tamanho', 'inteiro', 'texto', 'real'].includes(x)));
   const grupoDe = new Map<number, number[]>();
   for (const [k, [sim, total]] of juntos) {
     const [a, b] = k.split('/').map(Number);
@@ -62,8 +61,7 @@ export function acharParalelos(passos: Passo[], fichas: Fichas): number[][] {
     // tamanhos diferentes também casam as colunas quando a mesma variável anda nos dois quase o tempo todo
     const andam = (apontam.get(k) ?? 0) > 7 && apontam.get(k)! >= 0.7 * Math.min(apontados.get(a)!, apontados.get(b)!);
     if ((visto.get(a)!.itens !== visto.get(b)!.itens || sim < total * 0.6) && !andam) continue;
-    const [ia, ib] = [indicesDe(a), indicesDe(b)];
-    if (![...ia].some((x) => ib.has(x)) || !apontam.has(k)) continue;
+    if (![...(indices.get(a) ?? [])].some((x) => indices.get(b)?.has(x)) || !apontam.has(k)) continue;
     // quem já tem par traz o grupo inteiro
     const g = [...new Set([...(grupoDe.get(a) ?? [a]), ...(grupoDe.get(b) ?? [b])])];
     for (const x of g) grupoDe.set(x, g);
