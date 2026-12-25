@@ -310,7 +310,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 
 /* --------------------------------------------------------------- baixar */
 .baixar { position: relative; z-index: 14; background: var(--papel); color: var(--f); padding: clamp(90px, 15vh, 160px) var(--lado) clamp(90px, 15vh, 160px); }
-.baixar h2 { font-size: clamp(30px, 4.4vw, 72px); line-height: 1; max-width: 11em; }
+.baixar h2 { font-size: clamp(30px, 4.4vw, 72px); line-height: 1; max-width: 11em; } html:not(.simples) .baixar { padding-bottom: clamp(140px, 24vh, 250px); overflow: clip; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sistemas { border: 0; margin: clamp(34px, 6vh, 64px) 0 0; padding: 0; display: flex; gap: clamp(28px, 4.6vw, 76px); border-bottom: 1px solid var(--linha); }
 .sistemas label { position: relative; cursor: pointer; } .sistemas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -359,7 +359,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .masc-saida { position: absolute; top: calc(100% + var(--ml) * 0.35); left: 0; font-weight: 700; color: var(--verde); opacity: 0; transition: opacity 0.2s; } .masc-saida.saiu { opacity: 1; }
 .masc-turma { position: absolute; inset: 0; z-index: 3; pointer-events: none; } .masc-turma canvas { position: absolute; left: 0; top: 0; }
 .ator { position: absolute; left: 0; top: 0; z-index: 7; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: auto; }
-.masc-cor { position: absolute; z-index: 2; left: -100px; top: -100px; width: 200px; height: 200px; border-radius: 50%; background: var(--mc); transform: scale(0); }
+.masc-cor { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .masc-falas { position: absolute; z-index: 5; left: var(--lado); right: var(--lado); top: clamp(84px, 13vh, 150px); pointer-events: none; } .masc-falas .fala { max-width: 9.5em; } .masc-falas [data-fala='m0'], .masc-falas [data-fala='m3'] { left: 0; right: 0; max-width: none; text-align: center; }
 .masc-ditos .tampa { background: var(--mc); } .masc-falas .tampa { background: var(--papel); } .colorida .masc-falas .tampa { display: none; }
 .masc-nome { position: absolute; z-index: 6; left: 0; right: 0; top: 64%; display: grid; justify-items: center; gap: 10px; opacity: 0; }
@@ -452,7 +452,7 @@ body > .palco.aberto { opacity: 1; transition: none; animation: abre-cena 0.42s 
 .simples .cena { height: auto; } .simples .quadra { position: relative; height: auto; overflow: visible; padding: 90px var(--lado); }
 .simples #tomada .quadra { min-height: 100svh; padding-top: calc(100svh + 40px); } .simples .filme { inset: 0 0 auto; height: 100svh; } .simples .cena-filmada { width: 100%; height: 100%; } .simples .cena-filmada img { object-fit: cover; }
 .simples #tomada .quadra { --mw: min(700px, 88vw); } .simples .heroi { inset: 0 var(--lado) auto; width: auto; height: 100svh; justify-content: flex-end; padding-bottom: 50px; }
-.simples :is(.tela, .veu, .apaga, .lugar, .trecho, .noitinha, .assiste-cena, .sua-cena, .codigo, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, #mesa, .sobra) { display: none; }
+.simples :is(.acompanha, .tela, .veu, .apaga, .lugar, .trecho, .noitinha, .assiste-cena, .sua-cena, .codigo, .lembra, #ponto, #casa, #pontos, .erro-pe, .erro-codigo, .objetos-grade, #uso, #mesa, .sobra) { display: none; }
 .simples :is(.assiste, .assiste-fala, .sua) { position: static; display: block; height: auto; padding: 0; opacity: 1; visibility: visible; transform: none; clip-path: none; } .simples .assiste h2 { position: static; width: auto; max-width: 13em; } .simples :is(.assiste-linha, .assiste-frase, .assiste-codigo, .sua-nomes, .sua-codigo, .sua-rodar, .sua-palco, .abre) { display: none; } .simples .sua-pe { margin-top: 28px; }
 .simples #mascotes :is(.masc-codigo, .masc-cor, .masc-turma, .masc-falas, .masc-nome, .masc-conversa) { display: none; } .simples .masc-fim { position: static; opacity: 1; }
 .simples .uso-parada { display: block; width: 100%; height: auto; }
