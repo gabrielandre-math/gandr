@@ -62,11 +62,17 @@ export interface Tamanhos {
   eixos: Map<number, [Set<string>, Set<string>]>;
   /** Os vetores de textos do mesmo tamanho que formam um quadro, com uma linha embaixo da outra (`#..#`), e quantas letras cada linha tem. */
   figuras: Map<number, number>;
+  /** Destes quadros, os que são palavras do mesmo tamanho: também podem ser lidos como um vetor comum. */
+  dePalavras: Set<number>;
   /** As estruturas que têm um desenho do núcleo em algum passo. */
   desenhadas: Set<number>;
   /** O trecho em fases, e o tamanho dos desenhos em cada uma: montar solto e usar ligado pedem lugares diferentes. */
   fases: Cenas[];
   faseDe: Map<Passo, number>;
+  /** De cada estrutura que pode não caber inteira, o que tem de ficar à vista em cada passo: as linhas e as colunas, da mais importante para a menos. */
+  alvos: Map<number, { passo: number; alvos: [number[], number[]]; n: [number, number] }[]>;
+  /** Onde a parte à vista começa em cada passo, para cada tamanho dela. */
+  janelas: Map<string, Map<number, number>>;
 }
 /** As linhas da tabela `d` que o programa também tem na mão com um nome: `balde = baldes[i]`. */
 export const linhasNaMao = (d: Desenho, p: Passo): { linha: Desenho; l: number }[] => {
@@ -134,7 +140,11 @@ export function medidaDaCasa(t: Tamanhos, id: number, estreita: boolean) {
 /** Em quantas casas por linha `n` casas podem ser divididas: numa linha só, em duas, em três... */
 export const divisoes = (n: number, linhas = 6) => [...new Set(Array.from({ length: Math.min(linhas, Math.ceil(n / 2)) || 1 }, (_, i) => Math.ceil(Math.max(1, n) / (i + 1))))];
 /** Um vetor com mais casas do que isto mostra uma parte de cada vez: menos quando as casas são largas. */
-export const casasAVista = (estreita: boolean, w: number) => Math.max(16, Math.floor((estreita ? 2700 : 4300) / (w + VAO)));
+export const casasAVista = (estreita: boolean, w: number, total = Infinity) => {
+  const cabem = Math.max(16, Math.floor((estreita ? 2700 : 4300) / (w + VAO)));
+  // por poucas casas a mais, o vetor inteiro um pouco menor vale mais do que uma parte dele
+  return total <= cabem * 1.3 ? Math.max(cabem, total) : cabem;
+};
 /** Até este tanto de casas, o vetor fica numa linha só enquanto der para ler. */
 export const CURTO = { pc: 16, telefone: 10 };
 
@@ -471,7 +481,7 @@ function verQuadro(q: Quadro, xs: Valor[]) {
 const ehQuadro = (q: Quadro, itens: number) => q.serve && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), dePalavras: new Set(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set(), alvos: alvosDasJanelas(passos), janelas: new Map() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const quadros = new Map<number, Quadro>();
@@ -530,7 +540,10 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       }
     }
   }
-  for (const [id, q] of quadros) if ((t.itens.get(id) ?? 0) > 2 && ehQuadro(q, t.itens.get(id)!)) t.figuras.set(id, Math.max(...q.tamanhos) + (q.quase ? 1 : 0));
+  for (const [id, q] of quadros) if ((t.itens.get(id) ?? 0) > 2 && ehQuadro(q, t.itens.get(id)!)) {
+    t.figuras.set(id, Math.max(...q.tamanhos) + (q.quase ? 1 : 0));
+    if (!q.sinais && !q.quase && t.itens.get(id)! > 8) t.dePalavras.add(id);
+  }
   // com o tamanho das casas decidido, quantas fileiras de nomes cabem embaixo delas
   const quantas = (xs: { nome: string; valor: number }[], passoX: number) => 1 + Math.max(-1, ...fileirasEm(xs, 1e6, passoX));
   for (const p of passos) {
@@ -564,6 +577,27 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   return t;
 }
 
+/**
+ * A estrutura que o programa cria de novo a cada volta, com o mesmo nome
+ * (`grupos = grupos.ordenadoPor(...)`), é a mesma na cena: o tamanho e as
+ * formas dela são os da maior.
+ */
+export function igualar(t: Tamanhos, papeis: Map<number, string>) {
+  const grupos = new Map<string, number[]>();
+  for (const id of t.ordem.keys()) {
+    const papel = papeis.get(id);
+    if (papel?.startsWith('v:') && papel.length > 2 && !t.desenhadas.has(id)) (grupos.get(papel) ?? grupos.set(papel, []).get(papel)!).push(id);
+  }
+  for (const ids of grupos.values()) {
+    if (ids.length < 2) continue;
+    for (const m of [t.itens, t.letras, t.chaves, t.nomes, t.linha, t.maisNome, t.titulo]) {
+      const maior = Math.max(...ids.map((id) => m.get(id) ?? 0));
+      if (maior) for (const id of ids) m.set(id, maior);
+    }
+    for (const s of [t.antes, t.depois]) if (ids.some((id) => s.has(id))) for (const id of ids) s.add(id);
+  }
+}
+
 export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30, larga = LARGA + 120) => {
   // um texto comprido vem em letra um pouco menor, e a casa cresce até um limite
   const tam = letras > 10 ? 24 : 30;
@@ -571,16 +605,97 @@ export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30, larga = L
   return { w, tam, cabe: Math.floor((w - Math.min(18, folga - 2)) / (tam * 0.6)) };
 };
 
-/** Em que parte de uma estrutura enorme a linha está mexendo. */
-export function janela(d: Pick<Desenho, 'marcas' | 'apontados' | 'daVez' | 'naVolta'> & { forma?: string }, eixo: 0 | 1, total: number, cabem: number): [number, number] {
-  if (total <= cabem) return [0, total];
-  const m = d.marcas;
-  const t = [...(m?.escritas || []), ...(m?.lidas || [])][0];
-  const doTrecho = t && (d.forma === 'matriz' ? t[eixo] : t[0]);
-  const alvo = (eixo ? undefined : (d.daVez ?? d.naVolta)) ?? doTrecho ?? d.apontados?.find((a) => a.eixo === eixo && a.valor >= 0 && a.valor < total)?.valor ?? 0;
+/**
+ * O que a parte à vista de uma estrutura enorme não pode deixar de fora: a casa
+ * lida ou escrita, o item que acabou de entrar, o objeto que uma variável
+ * segura e os índices, primeiro os que andam. Um índice parado (`metade`) não
+ * prende a janela.
+ */
+function alvosDasJanelas(passos: Passo[]): Tamanhos['alvos'] {
+  const r: Tamanhos['alvos'] = new Map();
+  const MUITAS = 7;
+  const grandes = new Set<number>();
+  const valores = new Map<string, Set<number>>();
+  const tamanhoDe = (p: Passo, d: Desenho) => (d.forma === 'matriz' ? Math.max(d.grade!.length, ...d.grade!.slice(0, 3).map((l) => p.montao[String(l)]?.itens?.length ?? 0)) : ((p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas)?.length ?? 0));
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.cena) continue;
+      if (!grandes.has(d.id) && tamanhoDe(p, d) > MUITAS) grandes.add(d.id);
+      for (const a of d.apontados ?? []) {
+        const k = `${d.id}/${a.eixo}/${a.nome}`;
+        (valores.get(k) ?? valores.set(k, new Set()).get(k)!).add(a.valor);
+      }
+    }
+  if (!grandes.size) return r;
+  const antes = new Map<number, { itens: Valor[]; entradas: number; indices: Map<string, number>; alvos: [number[], number[]] }>();
+  for (const p of passos)
+    for (const doNucleo of p.desenhos) {
+      if (doNucleo.cena || !grandes.has(doNucleo.id)) continue;
+      const d = tabelaInteira(doNucleo, p);
+      const o = p.montao[String(d.id)];
+      const u = antes.get(d.id);
+      const itens = d.forma === 'matriz' ? d.grade!.map((l): Valor => ({ tipo: 'ref', ref: l })) : (o?.itens ?? []);
+      const entradas = o?.entradas?.length ?? 0;
+      const indices = new Map((d.apontados ?? []).map((a) => [`${a.eixo}/${a.nome}`, a.valor]));
+      const [m, vez] = [d.marcas, d.daVez ?? d.naVolta];
+      const alvos = ([0, 1] as const).map((eixo) => {
+        const casas = (ts: number[][] | undefined) => (ts ?? []).slice(0, 6).flatMap((t) => (d.forma === 'matriz' ? (eixo ? [t[1], ...(t[2] - t[1] < 4 ? [t[2]] : [])] : [t[0]]) : eixo ? [] : [t[0]]));
+        const agora = [...(eixo || vez === undefined ? [] : [vez]), ...casas(m?.escritas), ...casas(m?.lidas)];
+        if (!eixo && !agora.length) {
+          const cresceu = u && (itens.length > u.itens.length || entradas > u.entradas);
+          if (cresceu) agora.push(entradas > u.entradas ? entradas - 1 : itens.length > u.itens.length + 1 ? itens.length - 1 : Math.max(0, itens.findIndex((v, k) => u.itens[k] === undefined || (v.ref ?? v.texto) !== (u.itens[k].ref ?? u.itens[k].texto))));
+        }
+        const js = (d.apontados ?? []).filter((a) => a.eixo === eixo).sort((a, b) => valores.get(`${d.id}/${eixo}/${b.nome}`)!.size - valores.get(`${d.id}/${eixo}/${a.nome}`)!.size);
+        agora.push(...js.filter((a) => u && u.indices.get(`${eixo}/${a.nome}`) !== a.valor).map((a) => a.valor));
+        if (!eixo && itens.some((v) => ehRef(v)) && d.forma !== 'matriz') {
+          const daLinha = new Set(p.daLinha);
+          const mexidos = new Set([...(p.objetos?.escritas ?? []), ...(p.objetos?.lidas ?? []), ...variaveisDe(p).filter((v) => ehRef(v.valor) && (daLinha.has(v.nome) || !js.length)).map((v) => v.valor.ref!)]);
+          if (mexidos.size) itens.forEach((v, k) => ehRef(v) && mexidos.has(v.ref) && agora.length < 8 && agora.push(k));
+        }
+        // sem nada acontecendo nela, a parte à vista continua onde estava
+        return [...new Set([...agora, ...(agora.length ? [] : (u?.alvos[eixo].slice(0, 3) ?? [])), ...js.map((a) => a.valor)])].slice(0, 8);
+      }) as [number[], number[]];
+      antes.set(d.id, { itens, entradas, indices, alvos });
+      (r.get(d.id) ?? r.set(d.id, []).get(d.id)!).push({ passo: p.passo, alvos, n: [Math.max(itens.length, entradas), d.forma === 'matriz' ? Math.max(0, ...d.grade!.map((l) => p.montao[String(l)]?.itens?.length ?? 0)) : 0] });
+    }
+  return r;
+}
+
+/** Onde começa a parte de `cabem` casas que mostra mais dos `alvos`: o primeiro sempre, e os outros se der. */
+function melhorComeco(alvos: number[], total: number, cabem: number, antes: number | undefined): number {
+  const xs = alvos.map((x) => Math.min(total - 1, Math.max(0, x)));
+  if (!xs.length) return Math.min(antes ?? 0, total - cabem);
+  const vale = (de: number) => xs.reduce((s, x, i) => s + (x >= de && x < de + cabem ? (i ? 1 / (i + 1) : 10) : 0), 0);
   // anda aos pulos, para a cena não deslizar a cada passo
   const pulo = Math.max(1, Math.floor(cabem / 2));
-  const de = Math.min(total - cabem, Math.max(0, Math.floor(alvo / pulo) * pulo - Math.floor(pulo / 2)));
+  const certo = Math.min(total - cabem, Math.max(0, Math.floor(xs[0] / pulo) * pulo - Math.floor(pulo / 2)));
+  const comecos = [...(antes === undefined ? [] : [Math.min(antes, total - cabem)]), certo, ...xs.flatMap((x) => [x - cabem + 1, x])].map((k) => Math.min(total - cabem, Math.max(0, k)));
+  return comecos.reduce((a, b) => (vale(b) > vale(a) + 1e-9 ? b : a));
+}
+
+/** Em que parte de uma estrutura enorme a linha está mexendo. */
+export function janela(d: Pick<Desenho, 'marcas' | 'apontados' | 'daVez' | 'naVolta'> & { forma?: string; id?: number }, eixo: 0 | 1, total: number, cabem: number, t?: Tamanhos, p?: Passo): [number, number] {
+  if (total <= cabem) return [0, total];
+  const sabidos = d.id === undefined ? undefined : t?.alvos.get(d.id);
+  if (sabidos && p) {
+    const chave = `${d.id}/${eixo}/${cabem}`;
+    let js = t!.janelas.get(chave);
+    if (!js) {
+      t!.janelas.set(chave, (js = new Map()));
+      // numa lista que ainda vai crescer, a parte à vista já deixa o lugar dos próximos
+      const vaiTer = sabidos.map((x) => x.n[eixo]);
+      for (let i = vaiTer.length - 2; i >= 0; i--) vaiTer[i] = Math.max(vaiTer[i], vaiTer[i + 1]);
+      let de: number | undefined;
+      sabidos.forEach((x, i) => js!.set(x.passo, (de = melhorComeco(x.alvos[eixo], Math.max(cabem, vaiTer[i]), cabem, de))));
+    }
+    const de = js.get(moldeDe(p).passo) ?? js.get(p.passo);
+    if (de !== undefined) return [Math.min(de, total - 1), Math.min(total, de + cabem)];
+  }
+  const m = d.marcas;
+  const doTrecho = [...(m?.escritas || []), ...(m?.lidas || [])].map((x) => (d.forma === 'matriz' ? x[eixo] : x[0]));
+  const vez = eixo ? undefined : (d.daVez ?? d.naVolta);
+  const alvos = [...(vez === undefined ? [] : [vez]), ...doTrecho, ...(d.apontados ?? []).filter((a) => a.eixo === eixo && a.valor >= 0 && a.valor < total).map((a) => a.valor)];
+  const de = melhorComeco(alvos, total, cabem, undefined);
   return [de, de + cabem];
 }
 

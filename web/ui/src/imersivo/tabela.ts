@@ -17,7 +17,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
   const [wc, wv] = [tamanhoDaCasa(t.chaves.get(d.id) || 1), tamanhoDaCasa(t.letras.get(d.id) || 1, CASA, 30, t.comColecao.has(d.id) ? 560 : undefined)];
   const w = wc.w + 5 + wv.w;
   const cabem = Math.min(Math.max(1, maximo), estreita ? 20 : 30);
-  const [de, ate] = janela(d, 0, xs.length, cabem);
+  const [de, ate] = janela(d, 0, xs.length, cabem, t, p);
   return [1, 2, 3, 4].filter((c) => c === 1 || Math.ceil(cabem / c) > 1).map((colunas) => {
     const linhas = Math.ceil(cabem / colunas);
     const [passoX, passoY, h] = [w + 40, 70, 62];
@@ -76,8 +76,8 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
     const comFolga = (tudo: number, cabem: number, folga: number) => (tudo <= Math.ceil(cabem * folga) ? Math.max(tudo, cabem) : cabem);
     const cabemL = comFolga(maisLinhas, (estreita ? 16 : 14) * partes, 1.18);
     const cabemC = comFolga(maisColunas, Math.max(3, Math.floor((estreita ? 860 : 1500) / (w + VAO))), 1.36);
-    const [l0, l1] = janela(d, 0, linhasDela.length, cabemL);
-    const [c0, c1] = janela(d, 1, colunas, cabemC);
+    const [l0, l1] = janela(d, 0, linhasDela.length, cabemL, t, p);
+    const [c0, c1] = janela(d, 1, colunas, cabemC, t, p);
     const [passoX, passoY] = [w + VAO, alto + VAO];
     // a chave de cada linha, quando a tabela vem de um dicionário, e a de cada coluna
     const nomeDaLinha = (l: number) => (d.chavesDasLinhas ? cortar(d.chavesDasLinhas[l] ?? '', 16) : String(l));
