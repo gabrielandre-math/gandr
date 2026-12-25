@@ -603,3 +603,49 @@ escreva(r.primeiro());
     );
     assert_eq!(apontam(codigo, "antigos", 10)[1], "(ini + k) % 3=0");
 }
+
+#[test]
+fn a_volta_de_fora_apaga_o_que_a_de_antes_percorreu() {
+    let codigo = "var notas = [5, 3, 8, 1];
+para p em 0..2 {
+    var menor = notas[p];
+    var k = 3;
+    enquanto k > p {
+        se notas[k] < menor { menor = notas[k]; }
+        k--;
+    }
+    escreva(menor);
+}
+";
+    let v = vistas(codigo, "notas");
+    let em = |linha: i64| -> Vec<String> {
+        let da_linha = v.iter().filter(|(l, _)| *l == linha);
+        da_linha.map(|(_, d)| marca(d, "passadas")).collect()
+    };
+    // no `para`, a segunda volta começa limpa; depois do laço de dentro, o que
+    // ele olhou continua à vista
+    assert!(em(3).iter().all(|m| m == "[]"), "{:?}", em(3));
+    assert_eq!(em(9), ["[[1,3]]", "[[2,3]]"]);
+}
+
+#[test]
+fn indice_que_so_anda_para_a_frente_nao_recomeca_a_passada() {
+    let codigo = "var fila = [1, 2, 9, 3, 9, 4];
+var i = 0;
+var grupos = 0;
+enquanto i < 6 {
+    enquanto i < 6 e fila[i] < 9 { i++; }
+    grupos++;
+    i++;
+}
+";
+    let v = vistas(codigo, "fila");
+    let ultima = v.iter().rfind(|(l, _)| *l == 6).unwrap();
+    assert_eq!(marca(&ultima.1, "passadas"), "[[0,5]]");
+    let mut antes = 0;
+    for (_, d) in &v[..v.len() - 1] {
+        let agora = marca(d, "passadas").len();
+        assert!(agora >= antes, "o verde sumiu no meio: {}", d.escrever());
+        antes = agora.min(7);
+    }
+}

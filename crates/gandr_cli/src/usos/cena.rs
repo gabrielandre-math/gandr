@@ -369,6 +369,9 @@ impl Acompanha {
     fn em_uso(&self, o: &Olhar, r: &Rotulo) -> bool {
         let abertos = &self.quadros[o.k].lacos;
         let dentro = r.lacos.iter().all(|l| abertos.iter().any(|(x, _)| x == l));
+        if r.vizinha && !self.na_linha(o, r) {
+            return false;
+        }
         dentro && (r.lacos.last() == abertos.last().map(|(l, _)| l) || self.na_linha(o, r))
     }
 
@@ -728,7 +731,7 @@ impl Acompanha {
     /// Desde quando contar o que o laço `l`, aberto na chamada `k`, percorreu.
     fn comeco(&self, k: usize, l: usize) -> Option<u32> {
         let q = &self.quadros[k];
-        let este = q.lacos.iter().find(|(x, _)| *x == l)?.1;
+        let este = *q.comecos.get(&l)?;
         let antes = self.leituras.continua.get(&l).into_iter().flatten();
         Some(
             antes
@@ -738,16 +741,37 @@ impl Acompanha {
     }
 
     /// O começo da passada mais de dentro entre os acessos a uma estrutura.
-    fn passada(&self, k: usize, acessos: &[&Acesso]) -> Option<u32> {
-        let fundo = |l: usize| self.leituras.lacos[l].dentro_de.len();
-        acessos
-            .iter()
-            .filter_map(|a| {
-                let l = a.passada?;
-                Some((fundo(l), self.comeco(k, l)?))
+    /// A que terminou nesta volta do laço de fora continua à vista; quando a
+    /// volta seguinte começa, o que ela percorreu se apaga.
+    /// Sem nenhuma, quem decide é a função inteira.
+    fn passada(&self, k: usize, acessos: &[&Acesso]) -> Option<Option<u32>> {
+        let q = &self.quadros[k];
+        let lacos = &self.leituras.lacos;
+        let aberto = |l: usize| q.lacos.iter().find(|(x, _)| *x == l).map(|(_, v)| *v);
+        let das = || acessos.iter().filter_map(|a| a.passada);
+        let deste = das()
+            .filter(|&l| aberto(l).is_some())
+            .max_by_key(|&l| (lacos[l].dentro_de.len(), self.comeco(k, l)));
+        // os laços de dentro deste que já fecharam
+        let desde = deste.and_then(aberto).unwrap_or(0);
+        let de_dentro = || {
+            das().filter(|&l| {
+                aberto(l).is_none()
+                    && deste.is_none_or(|x| lacos[l].dentro_de.contains(&x))
+                    && lacos[l].dentro_de.iter().any(|&x| aberto(x).is_some())
+                    && q.comecos.get(&l).is_some_and(|&c| c >= desde)
             })
-            .max()
-            .map(|(_, v)| v)
+        };
+        let desta_volta = de_dentro()
+            .filter(|&l| {
+                let fora = lacos[l].dentro_de.iter().rfind(|&&x| aberto(x).is_some());
+                fora.and_then(|x| q.voltas.get(x)) <= q.comecos.get(&l)
+            })
+            .max_by_key(|l| q.comecos.get(l));
+        if desta_volta.is_none() && de_dentro().next().is_some() {
+            return Some(None);
+        }
+        Some(self.comeco(k, desta_volta.or(deste)?))
     }
 
     fn passadas_da_cena<'a>(
@@ -832,7 +856,7 @@ impl Acompanha {
             }
             for (id, acessos) in por_id {
                 if let Some(desde) = self.passada(o.k, &acessos) {
-                    marcar(id, Some((desde, De::Chamada(o.k))));
+                    marcar(id, desde.map(|v| (v, De::Chamada(o.k))));
                 }
             }
         }
@@ -892,6 +916,30 @@ impl Acompanha {
                 }
             }
         }
+        // `isto.fonte`, lido com `isto.i`: aberto em qualquer método da classe
+        let classe = match o.da_chamada("isto") {
+            Some(Visto::Ref(id)) => match montao.get(id) {
+                Some(Caixa::Objeto { classe, .. }) => Some(classe.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        for p in l.ponteiros.pontos.iter().filter(|p| p.eixo == 0) {
+            let (Escopo::Classe(_), Escopo::Classe(c)) = (&p.var.escopo, &p.base.escopo) else {
+                continue;
+            };
+            let base = Caminho {
+                raiz: "isto".to_string(),
+                campos: p.base.caminho.clone(),
+            };
+            let nome = base.nome();
+            let desta = classe.as_ref().is_some_and(|x| l.vem_de(x, c));
+            if desta && textos.iter().all(|x| x.0 != nome) {
+                if let Some(Valor::Texto(t)) = base.valor(vm) {
+                    textos.push((nome, t, Vec::new()));
+                }
+            }
+        }
         if textos.is_empty() {
             return;
         }
@@ -911,7 +959,7 @@ impl Acompanha {
                     }
                 }
             }
-            if let Some(desde) = self.passada(k, &acessos) {
+            if let Some(desde) = self.passada(k, &acessos).flatten() {
                 x.marcas.passadas = self.usos.casas_na_altura(e, desde, k + 1);
                 x.marcas.passadas.truncate(MAXIMO_PASSADAS);
             }

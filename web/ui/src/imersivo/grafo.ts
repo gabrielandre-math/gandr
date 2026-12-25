@@ -31,7 +31,8 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
   /** Onde está cada vértice: pelo que está escrito nele e, num grafo de números com nomes, pelo número. */
   const pecasDe = (d: Desenho): Map<string, string> => {
     const m = new Map(d.cena!.pecas.flatMap((q) => (vertice(q) ? deQuem(q).map((x) => [x, q.chave!] as const) : [])));
-    d.pintura?.chaves.forEach((c, i) => m.has(String(i)) || m.set(String(i), c));
+    // com os vértices já escritos em números, o que não está entre eles não é nenhum: `pai = 0`
+    if (![...m.keys()].every((x) => /^-?\d+$/.test(x))) d.pintura?.chaves.forEach((c, i) => m.has(String(i)) || m.set(String(i), c));
     return m;
   };
   /** As variáveis que o núcleo sabe que dizem um vértice deste grafo. */

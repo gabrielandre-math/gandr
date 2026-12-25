@@ -104,6 +104,8 @@ interface EmLetras {
 /** O que quem chamou a função de agora deixou à vista enquanto espera por ela. */
 const moldeDe = (p: Passo) => p.molde ?? p;
 const daEspera = new WeakMap<Passo, { letras: EmLetras[]; desenhos: Set<number>; variaveis: Variavel[] }>();
+/** As variáveis de quem chamou a função de agora que a linha que espera ainda vai usar. */
+export const variaveisEmEspera = (p: Passo): Variavel[] => daEspera.get(moldeDe(p))?.variaveis ?? [];
 /** Os textos que já apareceram abertos em letras e que a função de agora ainda segura, sem ler nenhuma. */
 const paradas = new WeakMap<Passo, EmLetras[]>();
 /** Os textos que a função de agora lê letra por letra, os de quem espera por ela e os que só continuam abertos. */
@@ -114,7 +116,7 @@ const emLetras = (p: Passo): EmLetras[] => [...letrasDaFuncao(p), ...(daEspera.g
  * resultado continuam na tela, com os índices no lugar. Numa recursão vale só a
  * chamada de agora, senão as metades de cada andar se amontoam.
  */
-function anotarEspera(passos: Passo[]) {
+export function anotarEspera(passos: Passo[]) {
   const viam: { letras: EmLetras[]; desenhos: Map<number, Desenho>; daLinha: string[]; recebidos: Set<string | undefined> }[] = [];
   for (const p of passos) {
     const n = p.quadros.length;
@@ -132,7 +134,7 @@ function anotarEspera(passos: Passo[]) {
       if (funcoes.has(p.quadros[k].funcao)) continue;
       funcoes.add(p.quadros[k].funcao);
       for (const x of viam[k]?.letras ?? [])
-        if (!nomes.has(x.nome)) {
+        if (!nomes.has(x.nome) && !viam[n - 1].letras.some((y) => y.nome === x.nome)) {
           letras.push({ ...x, indices: x.indices.filter((i) => !nomes.has(i.nome)) });
           nomes.add(x.nome);
         }
@@ -154,11 +156,13 @@ function anotarEspera(passos: Passo[]) {
 
 /** Um texto que o programa já abriu em letras continua aberto, no lugar dele, enquanto alguma variável à vista o segura. */
 function anotarParadas(passos: Passo[]) {
-  const abertos = new Set<string>();
-  for (const p of passos) for (const x of p.letras ?? []) if (x.total > 1) abertos.add(textoDe(p, x.nome) ?? '');
-  abertos.delete('');
+  const [abertos, nomes] = [new Set<string>(), new Set<string>()];
+  const abertosEm = (p: Passo) => (p.letras ?? []).flatMap((x) => (x.total > 1 ? [[x.nome, textoDe(p, x.nome) ?? '']] : [])).filter(([, t]) => t);
+  for (const p of passos) for (const [nome, t] of abertosEm(p)) [abertos.add(t), nomes.add(nome)];
   if (!abertos.size) return;
+  const jaAbriram = new Set<string>();
   for (const p of passos) {
+    for (const [, t] of abertosEm(p)) jaAbriram.add(t);
     const ja = new Set([...letrasDaFuncao(p), ...(daEspera.get(p)?.letras ?? [])].map((x) => x.nome));
     const dentro = new Set([...ja].map((n) => textoDe(p, n)));
     // o de quem espera pode não ter mais nome aqui: vale o que está escrito nele
@@ -168,7 +172,8 @@ function anotarParadas(passos: Passo[]) {
     const mais: EmLetras[] = [];
     for (const nome of [...variaveisDe(p).map((v) => v.nome), ...campos]) {
       const t = ja.has(nome) ? null : textoDe(p, nome);
-      if (!t || !abertos.has(t) || dentro.has(t)) continue;
+      // com o mesmo nome, já desde o começo; com outro (o parâmetro que o recebeu), depois de abrir
+      if (!t || !(jaAbriram.has(t) || (abertos.has(t) && nomes.has(nome))) || dentro.has(t)) continue;
       dentro.add(t);
       const todas = letrasDe(t);
       mais.push({ nome, letras: todas.slice(0, LETRAS), de: 0, total: todas.length, indices: [], passadas: [] });
@@ -1534,7 +1539,7 @@ interface CaixaDeVariavel {
 /** As variáveis da função que está rodando que não aparecem em nenhum bloco. */
 function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: boolean, ordem?: Map<string, number>, nomesNaCena?: Set<string>): CaixaDeVariavel[] {
   const indices = nomesNaCena ?? new Set([...indicesNaCena(p), ...emLetras(p).flatMap((x) => [x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)])]);
-  const esperam = new Set<Variavel>(daEspera.get(moldeDe(p))?.variaveis);
+  const esperam = new Set<Variavel>(variaveisEmEspera(p));
   return [...variaveisDe(p), ...esperam]
     // `_` diz que o valor não interessa
     .filter((v) => v.nome !== '_')

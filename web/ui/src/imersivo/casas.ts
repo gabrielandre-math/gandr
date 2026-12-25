@@ -27,7 +27,7 @@ function linhasDoQuadro(o: Caixa | undefined): string[] | null {
   const ts = (o?.itens ?? []).map((v) => (v.tipo === 'texto' ? /^"([^"\\]*)"$/.exec(v.texto ?? '')?.[1] : undefined));
   if (!ts.length || ts.some((t) => t === undefined)) return null;
   const n = letrasDe(ts[0]!).length;
-  return n > 1 && ts.every((t) => letrasDe(t!).length === n) ? (ts as string[]) : null;
+  return n > 1 && ts.length <= 60 && ts.every((t) => letrasDe(t!).length === n) ? (ts as string[]) : null;
 }
 
 /** Um vetor de textos lido como linha e coluna é um quadro de letras do começo ao fim, com as linhas uma embaixo da outra. */
@@ -50,8 +50,10 @@ function abrirQuadros(passos: Passo[]) {
         return id;
       });
       const inteiras = (xs: number[][] | undefined) => (xs ?? []).flatMap(([de, ate]) => Array.from({ length: ate - de + 1 }, (_, i) => [de + i, 0, letrasDe(ts[de + i] ?? '').length - 1]));
-      const lidas = d.letreiro?.lidas.length ? d.letreiro.lidas : [];
-      return { ...d, forma: 'matriz', grade, trecho: undefined, marcas: { lidas, escritas: inteiras(d.marcas?.escritas), passadas: d.letreiro?.passadas ?? [], linhas: [] } };
+      // a linha comparada inteira acende inteira; a de que se leu uma letra, só na letra
+      const letras = d.letreiro?.lidas ?? [];
+      const lidas = [...letras, ...inteiras(d.marcas?.lidas).filter(([l]) => !letras.some((x) => x[0] === l))];
+      return { ...d, forma: 'matriz', grade, trecho: undefined, marcas: { lidas, escritas: inteiras(d.marcas?.escritas), passadas: d.letreiro?.passadas ?? [], linhas: [] }, letreiro: d.letreiro ?? { lidas: [], passadas: [] } };
     });
 }
 
@@ -87,8 +89,32 @@ function soQuemCabe(passos: Passo[]) {
   if (longe.size) for (const p of passos) p.desenhos = p.desenhos.map((d) => (d.apontados?.some((a) => longe.has(`${d.id}/${a.nome}`)) ? { ...d, apontados: d.apontados.filter((a) => !longe.has(`${d.id}/${a.nome}`)) } : d));
 }
 
+/** `acima = tab[k]`: a linha da tabela que já está à vista, com os mesmos índices, não aparece outra vez como um vetor solto. */
+function soUmaVez(passos: Passo[]) {
+  for (const p of passos) {
+    const tabelas = p.desenhos.filter((d) => d.forma === 'matriz' && !d.espera && !d.letreiro);
+    if (!tabelas.length) continue;
+    const some = new Set<number>();
+    for (const m of tabelas) {
+      const linhas = p.desenhos.filter((d) => {
+        const l = d.forma === 'vetor' && !d.lista && !d.trecho ? m.grade!.indexOf(d.id) : -1;
+        return l >= 0 && m.apontados?.some((a) => a.eixo === 0 && a.valor === l && d.nomes.includes(a.nome)) && (d.apontados ?? []).every((a) => m.apontados!.some((b) => b.eixo === 1 && b.nome === a.nome && b.valor === a.valor));
+      });
+      // duas linhas com um índice cada uma (`a[i]` e `b[j]`): em cima da tabela não se vê de quem é cada um, e eles ficam só nos vetores
+      const quem = new Set(linhas.map((d) => (d.apontados ?? []).map((a) => a.nome).sort().join()));
+      if (quem.size === 1) for (const d of linhas) some.add(d.id);
+      if (quem.size > 1) {
+        const deles = new Set(linhas.flatMap((d) => (d.apontados ?? []).map((a) => a.nome)));
+        p.desenhos[p.desenhos.indexOf(m)] = { ...m, apontados: m.apontados!.filter((a) => a.eixo === 0 || !deles.has(a.nome)) };
+      }
+    }
+    if (some.size) p.desenhos = p.desenhos.filter((d) => !some.has(d.id));
+  }
+}
+
 export function prepararCasas(passos: Passo[]) {
   abrirQuadros(passos);
+  soUmaVez(passos);
   abrirListas(passos);
   soQuemCabe(passos);
 }
