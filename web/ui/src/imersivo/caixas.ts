@@ -222,7 +222,7 @@ export function osQueCabem(xs: string[], letras: number): string {
 }
 export function recolher(desenho: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Recolhida {
   const p = e.passo;
-  const d = comPares(desenho, p);
+  const d = comPares(desenho, p, estreita);
   const o = p.montao[String(d.id)];
   const letras = estreita ? 30 : 38;
   const nome = d.rotulo ?? (d.deFora ? cortar(d.deFora, 18) : d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));

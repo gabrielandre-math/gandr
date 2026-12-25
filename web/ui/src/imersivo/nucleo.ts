@@ -330,7 +330,7 @@ function umAvisoSo(d: Desenho): Desenho {
 }
 
 export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
-  const d = umAvisoSo(comPares(desenho, p));
+  const d = umAvisoSo(comPares(desenho, p, estreita));
   const todas = comNomesInteiros(comBaldeNaMao(naTela(d, estreita), d, p), p);
   // muitos nós que já saíram, cada um ainda ligado a quem ficou, cobririam de setas a estrutura em uso
   const soltas = (p.sairam?.size ?? 0) > 1 && !p.soPassou ? new Set(todas.pecas.flatMap((q) => (q.tipo === 'linha' && p.sairam!.has(/^(o\d+)[<>]/.exec(q.chave ?? '')?.[1] ?? '') ? [q] : []))) : null;

@@ -142,7 +142,7 @@ function umAvisoSo(c: Cena): Cena {
   return r;
 }
 /** Um par numa fila de prioridade chega cortado bem antes do número que decide: aqui ele volta inteiro. */
-function paresInteiros(d: Desenho, p: Passo): Map<string, string> | null {
+function paresInteiros(d: Desenho, p: Passo, cabem: number): Map<string, string> | null {
   if (!d.cena?.pecas.some((q) => q.texto?.startsWith('(') && q.texto.includes('…'))) return null;
   const o = p.montao[String(d.id)];
   const itens = o?.itens ?? Object.values(o?.campos ?? {}).flatMap((v) => (ehRef(v) ? [p.montao[String(v.ref)]?.itens ?? []] : [])).find((xs) => xs.length) ?? [];
@@ -159,27 +159,28 @@ function paresInteiros(d: Desenho, p: Passo): Map<string, string> | null {
     vezes.set(corte, n + 1);
     if (corte === t) continue;
     // o que passa do lugar sai do primeiro valor, nunca do que decide
-    const sobra = letras.length - 28;
+    const sobra = letras.length - cabem;
     const curto = sobra > 0 && vs.length > 1 ? `(${[cortar(vs[0], Math.max(4, vs[0].length - sobra)), ...vs.slice(1)].join(', ')})` : t;
     for (const k of ['hv', 'hvv']) m.set(`${k}${corte}#${n}`, curto);
   }
   return m;
 }
-const alargados = new WeakMap<Desenho, Desenho>();
-/** O desenho com os pares inteiros: as casas e os vãos ficam mais largos na medida do texto, para a letra não diminuir. */
-export function comPares(d: Desenho, p: Passo): Desenho {
+const alargados = [new WeakMap<Desenho, Desenho>(), new WeakMap<Desenho, Desenho>()];
+/** O desenho com os pares inteiros: as casas e os vãos ficam mais largos na medida do texto, para a letra não diminuir. Na tela em pé cabe menos do texto de cada um. */
+export function comPares(d: Desenho, p: Passo, estreita: boolean): Desenho {
   if (!d.cena) return d;
-  let r = alargados.get(d);
+  const prontos = alargados[estreita ? 1 : 0];
+  let r = prontos.get(d);
   if (r) return r;
   r = d;
-  const inteiros = paresInteiros(d, p);
+  const inteiros = paresInteiros(d, p, estreita ? 23 : 28);
   if (inteiros?.size) {
     const pecas = d.cena.pecas.map((q) => (inteiros.has(q.chave ?? '') ? { ...q, texto: inteiros.get(q.chave!) } : q));
-    const k = Math.min(1.9, Math.max(1, ...pecas.map((q, i) => (q !== d.cena!.pecas[i] && q.largura ? (q.texto!.length * 0.6 * 21) / (q.largura * CRESCE * 0.86) : 1))));
+    const k = Math.min(estreita ? 1.55 : 1.9, Math.max(1, ...pecas.map((q, i) => (q !== d.cena!.pecas[i] && q.largura ? (q.texto!.length * 0.6 * 21) / (q.largura * CRESCE * 0.86) : 1))));
     const mais = <T,>(x: T) => (typeof x === 'number' ? x * k : x);
     r = { ...d, cena: { ...d.cena, largura: d.cena.largura * k, pecas: k === 1 ? pecas : pecas.map((q) => ({ ...q, x: mais(q.x), cx: mais(q.cx), pontos: q.pontos?.map(([x, y]) => [x * k, y] as [number, number]), ...(q.tipo === 'caixa' ? { largura: mais(q.largura) } : {}) })) } };
   }
-  alargados.set(d, r);
+  prontos.set(d, r);
   return r;
 }
 export const naTela = (d: Desenho, estreita: boolean) => desviar(umAvisoSo(estreita ? emPeNaTela(d) : apertar(d)));
@@ -545,7 +546,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
   const vistos = new Set<unknown>();
   for (const p of passos)
     for (const desenho of p.desenhos) {
-      const d = comPares(desenho, p);
+      const d = comPares(desenho, p, estreita);
       if (!d.cena) continue;
       const c = t.cena.get(d.id) || [0, 0];
       const agora = naTela(d, estreita);
@@ -583,7 +584,7 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
   // enquanto as listas são só uma ou duas, elas continuam como estão
   for (const p of passos)
     for (const desenho of p.desenhos) {
-      const d = comPares(desenho, p);
+      const d = comPares(desenho, p, estreita);
       const [w, h] = t.virados.get(d.id) ?? [0, 0];
       if (!w || !d.cena || d.forma === 'grafo' || (estreita ? d.forma !== 'árvore' || arvoresEmPe(d) : fundas.has(d.id) ? arvoreDeitada(d) : emDuasColunas(d))) continue;
       const c = naTela(d, estreita);
@@ -650,7 +651,7 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       maior(t.titulo, d.id, textoDoTitulo(d).length);
       if (d.cena) {
         t.desenhadas.add(d.id);
-        const casas = casasDoDesenho(comPares(d, p));
+        const casas = casasDoDesenho(comPares(d, p, estreita));
         if (casas) t.fileiras.set(d.id, [Math.max(t.fileiras.get(d.id)?.[0] ?? 0, casas.length), Math.max(t.fileiras.get(d.id)?.[1] ?? 0, ...casas.map((q) => q.texto?.length ?? 0))]);
         continue;
       }
@@ -787,7 +788,7 @@ function acharProntas(t: Tamanhos, passos: Passo[], estreita: boolean) {
   passos.forEach((p, i) => {
     for (const d of p.desenhos) {
       if (!d.cena || d.forma === 'grafo') continue;
-      const c = naTela(comPares(d, p), estreita);
+      const c = naTela(comPares(d, p, estreita), estreita);
       const v = vidas.get(d.id) ?? vidas.set(d.id, []).get(d.id)!;
       const u = v[v.length - 1];
       if (!u || u.w !== c.largura || u.h !== c.altura) v.push({ passo: p.passo, i, w: c.largura, h: c.altura });

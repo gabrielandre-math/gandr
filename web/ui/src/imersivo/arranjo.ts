@@ -978,7 +978,7 @@ export function acomodarNomes(m: Atores) {
       const aqui = caixa({ ...a, x: l[0], y: l[1], anc: l[2] });
       const perto = dele ? ate(aqui, dele) : 0;
       const duvida = dele && perto < 60 && nos.some((q) => q !== dele && ate(aqui, q) < perto + 12) ? 500 : 0;
-      const ponta = pontas.some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1 + 6) ? 160 : 0;
+      const ponta = pontas.some(([x, y]) => x > x0 - 6 && x < x1 + 6 && y > y0 - 16 && y < y1 + 16) ? 160 : 0;
       const nota = pior + ponta + Math.max(0, tapa(x0 + 3, x1 - 3, y0, y1) * 4 - (i ? 0 : 60)) + duvida;
       if (nota < melhor - 1) [melhor, onde, bate] = [nota, l, pior];
     });

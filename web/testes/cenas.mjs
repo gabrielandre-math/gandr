@@ -2592,7 +2592,7 @@ obras.enfileirar(("Cais", "Horto", 9), 9.0);
 enquanto nao obras.vazio() { escreva(obras.desenfileirar()); }
 `)) {
   const textos = cenas.flatMap((c) => [...c.atores.values()].map((a) => a.texto ?? ''));
-  confere(!textos.some((t) => t.includes('(…')) && textos.some((t) => t.includes('"Largo", "Horto"') && t.includes('2.0')), `fila de prioridade (${onde}): a tupla de dentro aparece aberta`, [...new Set(textos.filter((t) => t.includes('Horto')))].slice(0, 4));
+  confere(!textos.some((t) => t.includes('(…')) && textos.some((t) => (onde === 'telefone' ? /^\(\("L[^"]*", "H[^"]*", 2\), 2\.0\)$/ : /^\(\("Largo", "Horto", 2\), 2\.0\)$/).test(t)), `fila de prioridade (${onde}): a tupla de dentro aparece aberta`, [...new Set(textos.filter((t) => t.includes('Horto')))].slice(0, 4));
 }
 
 // um caminho cortado guarda o começo e o fim, e uma tupla cortada guarda os números
