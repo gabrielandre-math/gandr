@@ -97,6 +97,15 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
     return { vistos: new Set(abertas), andadas: new Set(andadas) };
   };
   const naRecursao = new Set<number>();
+  /** Um número por vértice que começa diferente em cada um diz os grupos: quando dois ficam iguais, eles se juntaram. */
+  const porGrupo = new Set<number>();
+  const gruposDe = (d: Desenho): number | undefined => {
+    const notas = d.cena!.pecas.filter((q) => q.tipo === 'texto' && /\.r0?$/.test(q.chave ?? '')).map((q) => q.texto!);
+    if (notas.length < 3 || notas.length !== d.cena!.pecas.filter(vertice).length) return undefined;
+    const n = new Set(notas).size;
+    if (n === notas.length) porGrupo.add(d.id);
+    return porGrupo.has(d.id) ? n : undefined;
+  };
   const estados = new Map<number, Andamento>();
   passos.forEach((p, i) => {
     const m = new Map<number, NoGrafo>();
@@ -137,7 +146,8 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const [ultima, ...outras] = agora;
       let ligacao: string | null = null;
       // numa lista de ligações, quem está em jogo é a que o programa tem na mão
-      const { daLista, anotados, grupos } = d.pintura ?? {};
+      const { daLista, anotados } = d.pintura ?? {};
+      const grupos = d.pintura?.grupos ?? (daLista ? gruposDe(d) : undefined);
       for (const o of daLista ? [] : outras) {
         const [ida, volta] = [`${o.em}>${ultima.em}`, `${ultima.em}>${o.em}`];
         ligacao = ligadas.has(ida) ? ida : ligadas.get(volta) === false ? volta : null;
