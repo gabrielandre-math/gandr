@@ -228,6 +228,8 @@ export interface Desenho {
   chavesDasColunas?: string[];
   /** Uma função pronta ainda está enchendo este vetor: nenhuma variável o guarda. */
   enche?: boolean;
+  /** Num grafo, de quem é o valor escrito embaixo de cada vértice, quando o nome é comprido demais para se repetir em todos. Vazio: agora não há nenhum. */
+  embaixo?: string;
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }

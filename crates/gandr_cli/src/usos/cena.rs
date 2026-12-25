@@ -13,7 +13,7 @@ use gandr_vm::{
 };
 
 use super::{Acesso, Acompanha, Caminho, Fontes, Tipo, MAXIMO_PASSADAS};
-use crate::ponteiros::{Conta, Escopo, Lugar, Rotulo, Trecho};
+use crate::ponteiros::{Conta, Dobra, Escopo, Lugar, Rotulo, Trecho};
 
 type Montao<'a> = HashMap<u64, &'a Caixa>;
 
@@ -409,7 +409,10 @@ impl Acompanha {
     /// mexe nela, a conta ainda não fecha.
     fn aneis_da_cena<'a>(&'a self, r: &'a Retrato, montao: &Montao<'a>, u: &mut UsosVistos) {
         for x in &self.leituras.ponteiros.aneis {
-            let mexe = |q: &super::Quadro| q.funcao.is_some_and(|f| x.mudam.contains(&f));
+            // antes da primeira linha dela, a função ainda não mudou nada
+            let mexe = |q: &super::Quadro| {
+                q.funcao.is_some_and(|f| x.mudam.contains(&f)) && q.antes.is_some()
+            };
             if self.quadros.iter().any(mexe) {
                 continue;
             }
@@ -659,8 +662,10 @@ impl Acompanha {
             }
         }
         for (o, f) in self.chamadas(r, montao) {
-            for (_, base, k) in self.leituras.ponteiros.dobras.iter().filter(|x| x.0 == f) {
-                let (Some(Visto::Ref(id)), Some(k)) = (o.valor(f, base), self.fazer(&o, f, k))
+            let dela = |x: &&Dobra| x.funcao == f;
+            for d in self.leituras.ponteiros.dobras.iter().filter(dela) {
+                let (Some(Visto::Ref(id)), Some(k)) =
+                    (o.valor(f, &d.base), self.fazer(&o, f, &d.larg))
                 else {
                     continue;
                 };
@@ -668,7 +673,8 @@ impl Acompanha {
                     continue;
                 };
                 let k = usize::try_from(k).unwrap_or(0);
-                if (2..=16).contains(&k) && xs.len() > k && xs.len() % k == 0 {
+                let minimo = if d.partida { 2 * k } else { k };
+                if (2..=16).contains(&k) && xs.len() > minimo && xs.len() % k == 0 {
                     u.cena.dobras.insert(*id, k);
                 }
             }

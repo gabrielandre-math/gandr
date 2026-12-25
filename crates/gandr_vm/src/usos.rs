@@ -336,6 +336,16 @@ impl Usos {
         }
     }
 
+    /// Um pedaço de um vetor ou de um texto foi copiado: `v[i:j]`.
+    pub(crate) fn fatia(&self, v: &Valor, posicoes: impl Iterator<Item = usize>) {
+        for k in posicoes.take(MAXIMO_DO_PASSO / 2) {
+            match v {
+                Valor::Texto(t) => self.letra(t, k),
+                _ => self.casa(v, k, false),
+            }
+        }
+    }
+
     /// Uma letra de um texto foi lida.
     fn letra(&self, t: &Txt, casa: usize) {
         let texto = Txt::endereco(t);
@@ -523,6 +533,13 @@ impl Usos {
     /// Um método da linguagem vai rodar sobre o vetor ou o dicionário `args[0]`.
     pub(crate) fn metodo(&self, nome: &str, args: &[Valor]) {
         let Some(alvo) = args.first() else { return };
+        // `v.fatiar(i, j)` lê as mesmas casas que `v[i:j]`
+        if nome == "fatiar" && matches!(alvo, Valor::Vetor(_) | Valor::Texto(_)) {
+            let nulo = Valor::Nulo;
+            let (i, j) = (args.get(1).unwrap_or(&nulo), args.get(2).unwrap_or(&nulo));
+            let casas = crate::fatia::lidas(alvo, i, j, &nulo);
+            return self.fatia(alvo, casas.into_iter());
+        }
         match alvo {
             Valor::Vetor(v) => {
                 let n = v.borrow().len();

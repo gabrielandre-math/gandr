@@ -1,13 +1,14 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import { anotarVertices } from './anotar';
+import { anotarVertices, nomeNaLegenda } from './anotar';
 import { indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
 import { anotarNomes, semClasseNosNos } from './nome';
 import { comRegua, porCima } from './regua';
+import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
 import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
@@ -128,11 +129,6 @@ function arredondarReais(p: Passo, feitas: Set<object>, restos: Set<string>, ant
     if (c.campos) Object.values(c.campos).forEach(um);
   }
   for (const d of p.desenhos) for (const x of [d, d.rede]) for (const q of x?.cena?.pecas ?? []) if (q.texto) q.texto = curtos(q.texto);
-}
-
-/** O heap se desenha em árvore e em vetor: vazio, um aviso só basta. */
-function umAvisoDeVazio(passos: Passo[]) {
-  for (const p of passos) for (const d of p.desenhos) if (d.cena?.pecas.some((q) => q.chave === 'vazio~1')) d.cena.pecas = d.cena.pecas.filter((q) => !/^vazio~\d+$/.test(q.chave ?? ''));
 }
 
 /** O último de uma corrente de classes diferentes pode não ter o campo que liga: ele não ganha a casa da seta nem o nulo. */
@@ -599,15 +595,16 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);
+      nomeNaLegenda(todos);
       fixarGrafos(todos);
       indicesNosBaldes(todos);
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       comRegua(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       porCima(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
+      porPosicoes(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
-      umAvisoDeVazio(todos);
       semSetaDeQuemNaoLiga(todos);
       semSobras(todos);
       abrirConstrutores(todos, linhas);
