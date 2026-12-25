@@ -854,7 +854,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   const planosPorNumero = new Map(passos.map((p) => [p.passo, planosDe.get(p)!]));
   const quadrosPorNumero = new Map(passos.map((p) => [p.passo, quadros.get(p)]));
-  const prontos = new WeakMap<Estado, { m: Atores; w: number; h: number; x: number; y: number }>();
+  const prontos = new WeakMap<Estado, { m: Atores; w: number; h: number; x: number; y: number; alto: number }>();
   /** As setas das casas de `d` até os cartões dos objetos, e se todas chegam livres, sem passar por dentro de outra peça nem cruzar outra. */
   const setasDe = (m: Atores, d: Desenho, { passo: p, pecas }: Montagem) => {
     const pares = (p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas?.map((x) => x[1]) ?? []).slice(0, 300).flatMap((v, k) => {
@@ -964,37 +964,71 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         s.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -s.larg / 2, y: (i - (s.linhas.length - 1) / 2) * s.salto, anc: 'e', texto: l, tam: s.tam, peso: 500 })));
         nota(m, 'saida', s.titulo, 0, (-(s.linhas.length - 1) / 2) * s.salto - 58);
       } else nota(m, 'saida', variaveisDe(e.passo).length ? 'nenhuma saída ainda' : 'nenhuma variável ainda', 0, 0);
-    } else if (e.fim && !m.has('saida')) {
+    } else if (e.fim && !m.has('saida') && !saidaViva?.inteira) {
       // no fim, o que o programa escreveu
-      const s = saidaDoFim(e, melhor.W, melhor.H);
-      const n = s.linhas.length;
-      s.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -s.larg / 2, y: -melhor.H / 2 - 34 - (n - i) * s.salto, anc: 'e', texto: l, tam: s.tam, peso: 500 })));
-      if (n) m.set('saida', novo({ forma: 'texto', x: 0, y: -melhor.H / 2 - 38 - (n + 1) * s.salto, texto: s.titulo, tam: Math.max(20, s.tam * 0.72), mono: false, apagado: 0.45 }));
+      const f = cenaDoFim(e, plano, melhor.doPedaco ? ms.map((x) => x.papel) : null);
+      const n = f.linhas.length;
+      f.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: f.x0, y: f.y0 + i * f.salto, anc: 'e', texto: l, tam: f.tam, peso: 500 })));
+      if (n) {
+        m.set('saida', novo({ forma: 'texto', x: f.doLado ? f.x0 : f.x0 + f.larg / 2, y: f.y0 - f.salto - 4, anc: f.doLado ? 'e' : 'c', texto: f.titulo, tam: Math.max(20, f.tam * 0.72), mono: false, apagado: 0.45 }));
+        acomodarNomes(m);
+        prontos.set(e, (g = { m, w: f.w, h: f.h, x: f.x, y: f.y, alto: f.alto }));
+        return g;
+      }
     }
     acomodarNomes(m);
     const q = e.fim ? (saidaViva?.inteira ? cercoDe(plano, ms.map((x) => x.papel)) : undefined) : quadros.get(moldeDe(e.passo)) ?? quadrosPorNumero.get(e.passo.passo);
-    prontos.set(e, (g = q && melhor.doPedaco ? { m, w: q.w, h: q.h, x: q.x, y: q.y } : { m, w: melhor.W, h: melhor.H, x: 0, y: 0 }));
+    prontos.set(e, (g = q && melhor.doPedaco ? { m, w: q.w, h: q.h, x: q.x, y: q.y, alto: e.fim ? MESA : daFaixa(e) } : { m, w: melhor.W, h: melhor.H, x: 0, y: 0, alto: e.fim ? MESA : daFaixa(e) }));
     return g;
   };
-  /** A saída no fim: o alto que sobra na tela depois de a cena ocupar a largura, com lugar para pelo menos quatro linhas. */
-  const saidaDoFim = (e: Estado, w: number, h: number) => {
-    if (saidaViva?.inteira) return saidaNoEspaco('', 0, 0);
-    const larg = Math.max(w + (estreita ? 36 : 110), estreita ? 400 : 700);
+  /** A cena do fim: a parte das estruturas, a saída em cima ou do lado dela e o alto que a saída toma. */
+  interface CenaDoFim extends Enquadre, ReturnType<typeof saidaNoEspaco> { doLado: boolean; alto: number; x0: number; y0: number }
+  const zoomDe = (w: number, h: number) => Math.min(vista.w / Math.max(w + (estreita ? 36 : 110), estreita ? 400 : 700), vista.h / Math.max(h + 16, estreita ? 520 : 430));
+  /** Com a saída do lado ou num vão, a cena não encolhe para ela caber em cima. Vale a que deixa a letra maior sem tirar as estruturas de onde elas estavam. `papeis`: os que ficaram na cena. */
+  const cenaDoFim = (e: Estado, plano: Plano, papeis: string[] | null): CenaDoFim => {
+    const toda: Enquadre = { x: 0, y: 0, w: plano.planta.w, h: plano.planta.h };
+    const antes = quadros.get(moldeDe(e.passo)) ?? quadrosPorNumero.get(e.passo.passo) ?? toda;
+    const zoomAntes = zoomDe(antes.w, antes.h + MESA);
     // numa cena grande, vista de longe, a letra da saída cresce para continuar legível
-    const k = Math.max(1, Math.min(1.7, 0.46 / Math.min(vista.w / larg, vista.h / (h + 260))));
-    const sobra = (vista.h * larg) / vista.w - h - 150;
+    const letra = (zoom: number) => Math.max(1, Math.min(1.7, 0.46 / zoom));
     // uma saída de poucas linhas (um desenho, uma tabela) aparece inteira
-    const linhas = e.saida.trimEnd().split('\n').length;
-    const inteira = linhas <= 14 ? linhas * 33 : 0;
-    return saidaNoEspaco(e.saida, larg - 30, Math.max((estreita ? 200 : 162) * k, Math.min((estreita ? 560 : 400) * k, Math.max(sobra, inteira))), 28 * k);
+    const escritas = e.saida.trimEnd().split('\n').length;
+    const inteira = escritas <= 14 ? escritas * 33 : 0;
+    let [melhor, nota]: [CenaDoFim | null, number] = [null, -1];
+    // só com o que ficou, ou também com o lugar guardado para quem já saiu
+    for (const c of papeis ? [cercoDe(plano, papeis), toda] : [toda]) {
+      const larg = Math.max(c.w + (estreita ? 36 : 110), estreita ? 400 : 700);
+      const k = letra(Math.min(vista.w / larg, vista.h / (c.h + 260)));
+      const s = saidaNoEspaco(e.saida, larg - 30, Math.max((estreita ? 200 : 162) * k, Math.min((estreita ? 560 : 400) * k, Math.max((vista.h * larg) / vista.w - c.h - 150, inteira))), 28 * k);
+      const n = s.linhas.length;
+      const opcoes: CenaDoFim[] = [{ ...s, ...c, doLado: false, alto: Math.max(MESA, 90 + (n + 1) * s.salto), x0: c.x - s.larg / 2, y0: c.y - c.h / 2 - 34 - n * s.salto }];
+      // do lado, ou num vão entre as estruturas em que ela caiba sem encostar em nenhuma
+      const cheias = (papeis ?? []).flatMap((x) => { const l = plano.lugares.get(x); return l ? [{ x: l.x, y: l.y, w: l.w * l.escala, h: l.h * l.escala }] : []; });
+      const kLado = letra(estreita ? zoomAntes : zoomDe(c.w + 500, c.h + MESA));
+      for (const [maximo, cabem] of estreita ? [[c.w * 0.6, 330], [c.w * 0.95, 330], [c.w * 0.95, 200]] : [[640 * kLado, 330], [420 * kLado, 330], [420 * kLado, 200]]) {
+        const s = saidaNoEspaco(e.saida, Math.max(300, Math.min(maximo, c.w * 0.95)), cabem < 330 ? cabem : Math.max(c.h - 40, 330), 28 * kLado);
+        const n = s.linhas.length;
+        const [w, h, vao] = [Math.max(s.larg, s.titulo.length * Math.max(20, s.tam * 0.72) * 0.54), (n + 1) * s.salto + 24, estreita ? 50 : 80];
+        const onde = [c, ...cheias].flatMap((q) => [...[1, -1].flatMap((d) => [q.y, q.y - q.h / 2 + h / 2, q.y + q.h / 2 - h / 2].map((y) => [q.x + d * (q.w / 2 + vao + w / 2), y])), ...[1, -1].flatMap((d) => [q.x, q.x - q.w / 2 + w / 2, q.x + q.w / 2 - w / 2].map((x) => [x, q.y + d * (q.h / 2 + vao * 0.6 + h / 2)]))]);
+        for (const [x, y] of onde) {
+          if (!n || cheias.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + vao * 0.7 && Math.abs(q.y - y) < (q.h + h) / 2 + vao * 0.4)) continue;
+          const [x0, x1, y0, y1] = [Math.min(c.x - c.w / 2, x - w / 2), Math.max(c.x + c.w / 2, x + w / 2), Math.min(c.y - c.h / 2, y - h / 2), Math.max(c.y + c.h / 2, y + h / 2)];
+          opcoes.push({ ...s, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, doLado: true, alto: MESA, x0: x - w / 2, y0: y - h / 2 + s.salto * 1.5 + 12 });
+        }
+      }
+      for (const f of opcoes) {
+        const zoom = zoomDe(f.w, f.h + f.alto);
+        const anda = Math.max(0, ...(papeis ?? []).flatMap((x) => {
+          const l = plano.lugares.get(x);
+          return l ? [Math.abs((l.x - f.x) * zoom - (l.x - antes.x) * zoomAntes) / vista.w, Math.abs((l.y - f.y + f.alto / 2) * zoom - (l.y - antes.y + MESA / 2) * zoomAntes) / vista.h] : [];
+        }));
+        const vale = Math.min(zoom, zoomAntes * 1.15) * (anda > 0.24 ? 0.8 : 1) * (f.doLado ? 0.94 : 1) * (f.doLado && f.x0 < antes.x - antes.w / 4 ? 0.95 : 1) * (/^as? últimas?/.test(f.titulo) ? 0.92 : 1);
+        if (vale > nota + 1e-6) [melhor, nota] = [f, vale];
+      }
+    }
+    return melhor!;
   };
   const daFaixa = (e: Estado) => MESA + aMaisNaFaixa(e, estreita);
-  /** O alto que fica livre: para a conta e, no fim, para as linhas da saída. */
-  const alto = (e: Estado, w: number, h: number) => {
-    if (!e.fim) return daFaixa(e);
-    const s = saidaDoFim(e, w, h);
-    return Math.max(MESA, 90 + (s.linhas.length + 1) * s.salto);
-  };
   const focoDe = (e: Estado) => {
     const { m } = montar(e);
     for (const q of e.foco) {
@@ -1036,8 +1070,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     atores: (e) => montar(e).m,
     camera(e): Camera {
       const g = montar(e);
-      const [w, h] = [Math.max(g.w + (estreita ? 36 : 110), estreita ? 400 : 700), Math.max(g.h + alto(e, g.w, g.h) + 16, estreita ? 520 : 430)];
-      const y = g.y - alto(e, g.w, g.h) / 2;
+      const [w, h] = [Math.max(g.w + (estreita ? 36 : 110), estreita ? 400 : 700), Math.max(g.h + g.alto + 16, estreita ? 520 : 430)];
+      const y = g.y - g.alto / 2;
       const zoom = Math.min(vista.w / w, vista.h / h);
       const legivel = estreita ? 0.25 : 0.27;
       // sem nada em uso numa cena grande, a câmera mostra o começo dela
