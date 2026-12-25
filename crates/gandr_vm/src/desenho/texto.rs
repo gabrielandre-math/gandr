@@ -746,6 +746,7 @@ mod testes {
     #[test]
     fn arvore_com_ramos() {
         let a = Arvore {
+            voltas: Vec::new(),
             nos: vec![
                 No {
                     uso_ligacao: Default::default(),
