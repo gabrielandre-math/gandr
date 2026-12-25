@@ -3,13 +3,17 @@
 //! os dados do painel de memória mais as contas de todas as linhas que
 //! terminaram ali e os objetos que a linha leu e escreveu.
 
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use gandr_cli::desenhos::{
     letras_da_cena_json, listas_da_cena_json, painel_da_cena_json, retas_da_cena_json,
 };
 use gandr_cli::json::Json;
+use gandr_cli::leitura::funcoes_json;
 use gandr_cli::mesa::Biblioteca;
 use gandr_cli::rastreio::{passo_json, passo_json_sem};
-use gandr_cli::viagem::ContaFeita;
+use gandr_cli::viagem::{ContaFeita, Viagem};
 use gandr_cli::Projeto;
 use gandr_diagnosticos::Span;
 use gandr_vm::{Marcas, Retrato};
@@ -27,34 +31,6 @@ fn campos_das_classes(p: &Projeto, b: &Biblioteca) -> Vec<String> {
     meus.flat_map(|m| m.campos_estaticos()).collect()
 }
 
-/// `<No #4>` com o número que o objeto tem na memória do passo, que não é o de
-/// criação: é por ele que a frase acha o nome. Um objeto que nenhum passo
-/// mostrou fica com o zero, que não é de ninguém.
-fn renumerar(j: &mut Json, numero: &dyn Fn(u64) -> Option<u64>) {
-    match j {
-        Json::Texto(t) if t.contains(" #") => {
-            let mut r = String::with_capacity(t.len());
-            let mut resto = t.as_str();
-            while let Some(i) = resto.find(" #") {
-                let depois = &resto[i + 2..];
-                let n = depois.bytes().take_while(u8::is_ascii_digit).count();
-                let dele = depois[n..].starts_with('>') && resto[..i].contains('<');
-                r.push_str(&resto[..i + 2]);
-                match depois[..n].parse::<u64>() {
-                    Ok(x) if dele => r.push_str(&numero(x).unwrap_or(0).to_string()),
-                    _ => r.push_str(&depois[..n]),
-                }
-                resto = &depois[n..];
-            }
-            r.push_str(resto);
-            *t = r;
-        }
-        Json::Lista(xs) => xs.iter_mut().for_each(|x| renumerar(x, numero)),
-        Json::Objeto(xs) => xs.iter_mut().for_each(|(_, x)| renumerar(x, numero)),
-        _ => {}
-    }
-}
-
 fn conta_json(mapa: &Mapa, c: &ContaFeita) -> Json {
     let partes = c.conta.partes.iter().map(|p| {
         Json::objeto()
@@ -69,6 +45,34 @@ fn conta_json(mapa: &Mapa, c: &ContaFeita) -> Json {
         .com("partes", Json::Lista(partes.collect()));
     c.leitura.em_json(&mut j);
     j
+}
+
+/// `<No #4>` das contas, com o número que os retratos dão ao mesmo objeto
+/// (`#0`: nenhum retrato o viu).
+fn com_os_numeros(v: &Viagem<Rc<Projeto>>, j: &mut Json) {
+    match j {
+        Json::Texto(t) if t.contains(" #") => {
+            let mut r = String::with_capacity(t.len());
+            let mut resto = t.as_str();
+            while let Some(i) = resto.find(" #") {
+                let (antes, depois) = resto.split_at(i + 2);
+                let fim = depois.bytes().take_while(u8::is_ascii_digit).count();
+                r += antes;
+                match depois[..fim].parse() {
+                    Ok(n) if depois[fim..].starts_with('>') => {
+                        r += &v.numero_do_objeto(n).unwrap_or(0).to_string();
+                    }
+                    _ => r += &depois[..fim],
+                }
+                resto = &depois[fim..];
+            }
+            r += resto;
+            *t = r;
+        }
+        Json::Lista(xs) => xs.iter_mut().for_each(|x| com_os_numeros(v, x)),
+        Json::Objeto(cs) => cs.iter_mut().for_each(|(_, x)| com_os_numeros(v, x)),
+        _ => {}
+    }
 }
 
 fn objetos_json(m: &Marcas<u64>) -> Json {
@@ -105,6 +109,7 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
         let mut da_biblioteca = Vec::new();
         let mut anterior = v.vizinho_do_aluno(&b, de, true);
         let mut antes: Option<Retrato> = None;
+        let mut corpos = HashMap::new();
         let mut passos = Vec::new();
         for k in de..ate {
             while let Some(c) = contas.next_if(|c| c.passo <= k) {
@@ -117,6 +122,8 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
                 continue;
             };
             r.com_estaticos(&das_classes);
+            // depois do retrato: é ele que numera os objetos
+            da_biblioteca.iter_mut().for_each(|c| com_os_numeros(v, c));
             // a pilha vai pela diferença: `mesmos` quadros são os do passo de antes
             let mesmos = antes.as_ref().map_or(0, |a| {
                 let pares = a.quadros.iter().zip(&r.quadros);
@@ -139,9 +146,17 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             j.inserir("desenhos", desenhos);
             j.inserir("cobertas", cobertas);
             j.inserir("objetos", objetos_json(&r.usos.objetos));
-            let mut feitas = Json::Lista(std::mem::take(&mut da_biblioteca));
-            renumerar(&mut feitas, &|n| v.numero_do_objeto(n));
-            j.inserir("contas", feitas);
+            j.inserir("contas", Json::Lista(std::mem::take(&mut da_biblioteca)));
+            if let Some(f) = funcoes_json(p, &r, &mut corpos) {
+                j.inserir("funcoes", f);
+            }
+            if r.quadros.iter().any(|q| q.valor.is_some()) {
+                let quem = r
+                    .quadros
+                    .iter()
+                    .map(|q| q.valor.map_or(Json::Nulo, Json::from));
+                j.inserir("valores", Json::Lista(quem.collect()));
+            }
             if r.usos.comparou {
                 j.inserir("comparou", true);
             }
@@ -167,9 +182,8 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
         // seguem no pedaço seguinte
         if acabou {
             da_biblioteca.extend(contas.map(|c| conta_json(&mapa, &c)));
-            let mut feitas = Json::Lista(da_biblioteca);
-            renumerar(&mut feitas, &|n| v.numero_do_objeto(n));
-            j.inserir("fim", feitas);
+            da_biblioteca.iter_mut().for_each(|c| com_os_numeros(v, c));
+            j.inserir("fim", Json::Lista(da_biblioteca));
             if let (Some(k), Some(mut r)) = (anterior, v.retrato_do_fim()) {
                 r.com_estaticos(&das_classes);
                 let trecho = v.marcos[k].trecho;
@@ -178,12 +192,14 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
                 let (desenhos, cobertas) = painel_da_cena_json(&r);
                 f.inserir("desenhos", desenhos);
                 f.inserir("cobertas", cobertas);
+                if let Some(fs) = funcoes_json(p, &r, &mut corpos) {
+                    f.inserir("funcoes", fs);
+                }
                 j.inserir("depois", f);
             }
         } else {
-            let mut feitas = Json::Lista(da_biblioteca);
-            renumerar(&mut feitas, &|n| v.numero_do_objeto(n));
-            j.inserir("resto", feitas);
+            da_biblioteca.iter_mut().for_each(|c| com_os_numeros(v, c));
+            j.inserir("resto", Json::Lista(da_biblioteca));
         }
         j
     })

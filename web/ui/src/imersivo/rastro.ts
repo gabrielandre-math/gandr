@@ -1,6 +1,7 @@
 // O rastro que o editor já grava, visto pelo modo imersivo: cada passo com a
 // pilha, as globais, o montão, o que a linha leu e escreveu e as contas dela.
 // Nada aqui sabe o nome do algoritmo.
+import type { Pronta } from './prontas';
 
 export interface Valor {
   tipo?: string;
@@ -22,6 +23,8 @@ export interface Caixa {
   /** Dicionário: cada chave com o valor dela. */
   entradas?: [Valor, Valor][];
   campos?: Record<string, Valor>;
+  /** O que se escreve no lugar dele: o corpo de uma função sem nome, com o que ela guarda. */
+  curto?: string;
 }
 export type Montao = Record<string, Caixa>;
 export interface Parte {
@@ -38,6 +41,13 @@ export interface OperandoLido {
   /** Quando o valor é um objeto, o que diz qual é: `Lia`, `Ponto(2, 3)`. */
   quem?: string;
   conta?: { esq: OperandoLido; op: string; dir: OperandoLido };
+  /** Quando ele sai de uma função pronta de número: o nome dela e o que ela recebeu. */
+  pronta?: string;
+  args?: OperandoLido[];
+  /** As contas que ficaram dentro dele: `q % base` em `DIGITOS[q % base]`. */
+  dentro?: OperandoLido[];
+  /** O valor com todas as casas, quando `valor` foi arredondado para a tela. */
+  exato?: string;
 }
 /** Uma pergunta que a condição fez: uma comparação, uma chamada ou um lógico guardado. */
 export interface PerguntaLida {
@@ -75,6 +85,8 @@ export interface Conta {
   calculos?: OperandoLido[];
   /** Quantas comparações a linha fez. */
   comparacoes?: number;
+  /** O valor inteiro do lado direito ou do `retorna`. */
+  deu?: string;
   /** Num `escolha`, o que foi olhado e o caso em que entrou (vazio: nenhum). */
   olhado?: OperandoLido;
   caso?: string;
@@ -193,6 +205,15 @@ export interface Desenho {
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }
+export interface Quadro {
+  funcao: string;
+  linha: number;
+  variaveis: Variavel[];
+  /** Quantas das variáveis são dela: as outras são de quem escreveu a função ali no meio. */
+  proprias?: number;
+  /** Quantas das próprias ela não recebeu: lembra de quando foi criada. */
+  lembra?: number;
+}
 export interface Passo {
   /** O número do passo na execução inteira. */
   passo: number;
@@ -201,7 +222,7 @@ export interface Passo {
   arquivo?: string;
   explicacao: string;
   saida: string;
-  quadros: { funcao: string; linha: number; variaveis: Variavel[] }[];
+  quadros: Quadro[];
   globais: Variavel[];
   montao: Montao;
   desenhos: Desenho[];
@@ -213,6 +234,12 @@ export interface Passo {
   contas: Conta[];
   objetos?: { lidas: number[]; escritas: number[]; passadas: number[] };
   comparou?: boolean;
+  /** O número da função que roda em cada quadro, quando ela é um valor guardado. */
+  valores?: (number | null)[];
+  /** A chamada é de uma função pronta: `mapear`, `ordenar`. */
+  pronta?: Pronta;
+  /** Durante um construtor, o que a cena mostra: sem o objeto pela metade, com os que já ficaram prontos. */
+  cena?: Passo;
   /** Os textos que a função de agora lê letra por letra. */
   letras?: TextoLido[];
   listas?: ListaEscrita[];
@@ -263,16 +290,17 @@ const comIndices = (fim: Passo, u: Passo): Desenho[] =>
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
 export function passosComFim(r: Rastro): Passo[] {
   let ps = comFim.get(r);
-  if (!ps) comFim.set(r, (ps = juntarFim(r)));
+  if (!ps) comFim.set(r, (ps = passosCrus(r).map((p) => p.cena ?? p)));
   return ps;
 }
 const comFim = new WeakMap<Rastro, Passo[]>();
-function juntarFim(r: Rastro): Passo[] {
+/** Como [`passosComFim`], com as chamadas dos construtores. */
+export function passosCrus(r: Rastro): Passo[] {
   const u = r.passos[r.passos.length - 1];
   if (!u || !r.acaba || r.erro) return r.passos;
   // cada passo mostra a memória antes da linha dele: o que a última linha mudou só aparece em `depois`
   const memoria = r.depois ? { ...r.depois, desenhos: comIndices(r.depois, u), quadros: u.quadros.slice(0, 1).map((q) => ({ ...q, variaveis: [] })) } : { quadros: u.quadros.slice(0, 1), desenhos: u.desenhos.filter((d) => !d.espera) };
-  const fim: Passo = { ...u, ...memoria, passo: u.passo + 1, saida: r.saida, contas: r.fim, objetos: { lidas: [], escritas: [], passadas: [] } };
+  const fim: Passo = { ...u, cena: undefined, pronta: undefined, valores: undefined, ...memoria, passo: u.passo + 1, saida: r.saida, contas: r.fim, objetos: { lidas: [], escritas: [], passadas: [] } };
   return [...r.passos, fim];
 }
 
@@ -298,6 +326,8 @@ export function variaveisDe(p: Passo): Variavel[] {
   const daqui = q ? q.variaveis : [];
   return [...daqui, ...p.globais.filter((g) => !daqui.some((v) => v.nome === g.nome))];
 }
+/** O que a chamada recebeu, sem o que a função já lembrava. */
+export const recebidas = (q: Quadro): Variavel[] => q.variaveis.slice(0, (q.proprias ?? q.variaveis.length) - (q.lembra ?? 0));
 export const variavel = (p: Passo, nome: string) => variaveisDe(p).find((v) => v.nome === nome)?.valor;
 
 /** O passo está no corpo de uma função anônima de uma expressão só, `(x) => x + 1`: cada passo ali é uma chamada nova. */

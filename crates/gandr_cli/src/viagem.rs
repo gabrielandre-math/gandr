@@ -637,12 +637,6 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
         v
     }
 
-    /// O número que os retratos dão ao objeto de classe com este número de
-    /// criação (o que o programa escreve em `<No #4>`).
-    pub fn numero_do_objeto(&self, criacao: u64) -> Option<u64> {
-        self.numeracao.borrow().do_objeto(criacao)
-    }
-
     /// A saída até o passo `k` (antes de ele executar).
     pub fn saida_ate(&self, k: usize) -> &str {
         let n = self.marcos.get(k).map(|m| m.saida).unwrap_or(0);
@@ -738,8 +732,10 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
                 let m = crate::partes::montagem(&self.projeto, trecho, &t.linha.valores)?;
                 let depois = self.marcos.get(t.em).map(|m| m.trecho);
                 let leitura = leitura::ler(&self.projeto, trecho, &m, depois);
-                let nada =
-                    m.partes.is_empty() && leitura.perguntas.is_empty() && leitura.caso.is_none();
+                let nada = m.partes.is_empty()
+                    && leitura.perguntas.is_empty()
+                    && leitura.caso.is_none()
+                    && (leitura.papel != leitura::Papel::Retorna || leitura.deu.is_none());
                 (!nada).then_some(ContaFeita {
                     passo: t.em,
                     comecou: t.linha.passo,
@@ -752,6 +748,12 @@ impl<P: Deref<Target = Projeto>> Viagem<P> {
                 })
             })
             .collect()
+    }
+
+    /// O número que os retratos dão ao objeto de classe com este número de
+    /// criação, o que a conta escreve em `<No #4>`.
+    pub fn numero_do_objeto(&self, criacao: u64) -> Option<u64> {
+        self.numeracao.borrow().do_objeto(criacao)
     }
 
     fn conta_do_passo(&self, j: usize, k: usize) -> Option<Conta> {
