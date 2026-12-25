@@ -2,7 +2,7 @@
 // conjunto: "Visitou C", "Olhou a ligação de A para D, peso 3", "7 caiu no
 // balde 2, que já tinha 12", "3 e 1 agora estão no mesmo grupo". Sai das
 // marcas que o núcleo põe nas peças e do desenho do passo anterior.
-import { ehRef, mesmoValor, resumo, type DesenhoDeGrade, type Montao, type Valor } from './usosDaGrade';
+import { ehRef, mesmoValor, resumo as emPoucas, type DesenhoDeGrade, type Dizer, type Montao, type Valor } from './usosDaGrade';
 
 interface Peca {
   tipo: string;
@@ -227,7 +227,7 @@ function daFloresta(d: any, antes: any | null): string {
 // ----- dicionário e conjunto -----
 
 /** A frase de um dicionário ou conjunto; vazia quando a de sempre serve. */
-export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, naCena = false): string {
+export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, naCena = false, resumo: Dizer = emPoucas): string {
   const nome = d.nomes[0];
   const [em, dela] = nome ? [` em ${nome}`, ` de ${nome}`] : ['', ''];
   const obj = montao[String(d.id)];
@@ -246,8 +246,8 @@ export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao |
   if (escritas.length === 1) {
     const [k, v] = dic ? obj.entradas[escritas[0]] : [obj.itens[escritas[0]], null];
     const t = resumo(k, montao);
-    if (naCena && !tinha(k)) return dic ? `Adiciona a chave ${t}${em}, com ${ehRef(v) ? '' : 'o valor '}${valorEmPalavras(v, montao)}.` : `Adiciona ${t}${em}.`;
-    if (!tinha(k)) return dic ? `Entrou a chave ${t}, com ${valorEmPalavras(v, montao)}.` : `Entrou ${t}.`;
+    if (naCena && !tinha(k)) return dic ? `Adiciona a chave ${t}${em}, com ${ehRef(v) ? '' : 'o valor '}${valorEmPalavras(v, montao, resumo)}.` : `Adiciona ${t}${em}.`;
+    if (!tinha(k)) return dic ? `Entrou a chave ${t}, com ${valorEmPalavras(v, montao, resumo)}.` : `Entrou ${t}.`;
     if (!dic) return naCena && nome ? `${t} já estava${em}, então nada muda.` : `${t} já estava aqui, então nada mudou.`;
     return '';
   }
@@ -270,7 +270,7 @@ export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao |
   return '';
 }
 
-function valorEmPalavras(v: Valor, montao: Montao): string {
+function valorEmPalavras(v: Valor, montao: Montao, resumo: Dizer): string {
   if (!ehRef(v)) return resumo(v, montao);
   const o = montao[String(v.ref)];
   const xs = o?.itens || o?.entradas;

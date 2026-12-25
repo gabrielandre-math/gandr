@@ -103,5 +103,8 @@ export function emTexto(v: Valor | undefined, p: Olhar, nivel = 0): string {
 export function emCasa(v: Valor, p: Olhar): string {
   if (v.tipo === 'lógico') return v.texto === 'verdadeiro' ? 'V' : 'F';
   if (v.tipo === 'caractere') return (v.texto ?? '').replace(/^`([^])`$/u, '$1').replace(' ', '␣');
+  // numa casa a função cabe quando é curta; o corpo inteiro fica na caixa da variável
+  const curto = ehRef(v) ? (p.montao[String(v.ref)] as { curto?: string } | undefined)?.curto : undefined;
+  if (curto && curto.length > 34) return `${curto.slice(0, 33)}…`;
   return emTexto(v, p);
 }

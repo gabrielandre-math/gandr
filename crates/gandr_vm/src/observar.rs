@@ -664,6 +664,19 @@ impl Vm {
             // o que uma função guarda também tem caixa no montão
             let mut k = 0;
             let mut vistas = std::collections::HashSet::new();
+            // a que está rodando sem estar guardada em lugar nenhum, `compor(f, g)(10)`,
+            // não tem caixa, mas o que ela lembra continua valendo
+            for q in &self.quadros {
+                if &*q.closure.proto.nome != "anônima" || q.closure.capturas.is_empty() {
+                    continue;
+                }
+                let v = Valor::Funcao(q.closure.clone());
+                let id = numeracao.id(endereco(&q.closure), &v, None);
+                if vistas.insert(id) {
+                    let vista = self.funcao_vista(&q.closure, numeracao, &mut pendentes);
+                    r.funcoes.insert(id, vista);
+                }
+            }
             while k < pendentes.len() {
                 let (id, v) = pendentes[k].clone();
                 k += 1;
