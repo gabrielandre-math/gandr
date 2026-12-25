@@ -216,6 +216,8 @@ async function olhar(p) {
         const v = s.montao[s.desenhos.find((d) => d.id === Number(id))?.grade?.[resto[0]]]?.itens?.[resto[1]];
         if (v && texto && !escrito(texto, v)) falhou('casa', `a casa ${resto} do ${id} mostra ${texto} e guarda ${v.texto}`);
       } else if (tipo === 'cena' && /^o\d+>o\d+(\.\d+)?$/.test(resto[0] ?? '') && resto.length === 1) {
+        // a tracejada é a que a chamada ainda vai fazer
+        if (ator.oco) continue;
         const [, x, y] = /^o(\d+)>o(\d+)/.exec(resto[0]);
         const o = s.montao[x];
         // a ligação pode passar por um vetor e por um objeto que a representa, e a de um monte vem da posição no vetor
