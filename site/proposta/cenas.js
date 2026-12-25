@@ -867,7 +867,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     a.letra = `letra-${a.q}`;
     // a letra sai com a cor que tem no código e pega a do mascote no caminho
     const noCodigo = a.marca && !a.n && a.q !== 'broto' ? (getComputedStyle(a.marca.querySelector('*') ?? a.marca).color.match(/\d+/g) ?? TINTA).slice(0, 3).map(Number) : TINTA;
-    Mascotes.registrar(a.letra, { ...dele, tinta: a.n ? dele.tinta : noCodigo, pontos: ps, chao: Math.min(...ys), alto: Math.max(...ys), largo: Math.max(...ps.map((p) => Math.abs(p[0]))), pe: [0, 0.3], mira: [0, 0], olhos: dele.olhos.map((o) => ({ ...o, c: 0, g: 0, k: 0 })) });
+    Mascotes.registrar(a.letra, { ...dele, pedacos: undefined, tinta: a.n ? dele.tinta : noCodigo, pontos: ps, chao: Math.min(...ys), alto: Math.max(...ys), largo: Math.max(...ps.map((p) => Math.abs(p[0]))), pe: [0, 0.3], mira: [0, 0], olhos: dele.olhos.map((o) => ({ ...o, c: 0, g: 0, k: 0 })) });
   }
 
   /* ---- a turma na página */
@@ -1047,7 +1047,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     if (t < CONTA + 0.86) return ['explica', 'falando'];
     if (t < ERRO + 0.04) return ['certo', 'falando', 'aceno'];
     if (t < ARRUMA + 0.05) return ['erro', 'preocupado'];
-    return ['arrumou', 'falando', 'orgulhoso']; // aqui o rosto enche a janela: no comemora os olhos dão a volta e somem na borda
+    return ['arrumou', 'falando', 'aceno']; // aqui o rosto enche a janela: num gesto que vira ou levanta muito a cabeça, os olhos sairiam dela
   }
   function reger(a, t, agora) {
     const [nome, humor, gesto] = papelDe(a, t);
@@ -1178,7 +1178,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
         }
         if (v0 > 420 && s.vy < v0 * 0.55) { s.da += 0.95 * Math.min(1.25, a.peso); if (a.peso > 1.2) tremer(a, v0); }
       }
-      a.m.op.salto = t < PAROU || t > VOLTA ? 1 : a !== escolhido ? 0.3 : t > ENTRA ? 0.14 : 0.12; // aqui há texto em cima deles
+      a.m.op.salto = t < PAROU || t > VOLTA + 0.4 ? 1 : a !== escolhido || t > VOLTA ? 0.3 : t > ENTRA ? 0.14 : 0.12; // aqui há texto em cima deles
       reger(a, t, agora);
       if (!calmo || trocouAto) {
         const p = mira(a, t, agora);
