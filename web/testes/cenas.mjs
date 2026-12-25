@@ -994,6 +994,24 @@ escreva((luzes & (1 << 3)) != 0);
   }
 }
 
+// a ligação que junta dois grupos fica acesa; a que o programa só olhou, não
+{
+  for (const { onde, cenas } of await cenasDe(`var canos = [(0, 1, 2), (1, 2, 3), (0, 2, 9)];
+var bairro = [0, 1, 2];
+para i em 0..3 {
+    var (a, b, metros) = canos[i];
+    se bairro[a] != bairro[b] {
+        var sai = bairro[b];
+        para x em 0..3 { se bairro[x] == sai { bairro[x] = bairro[a]; } }
+    }
+}
+escreva(bairro);
+`)) {
+    const verdes = [...cenas.at(-1).atores].filter(([, a]) => a.forma === 'aresta' && a.verde).map(([k]) => k.replace(/^cena:\d+:/, '').replace(/gv(\d+)#0/g, '$1')).sort();
+    confere(verdes.join() === '0>1,1>2', `juntar (${onde}): só as duas que juntaram bairros ficam acesas`, verdes);
+  }
+}
+
 // `x = f(x)`: os valores formam um caminho, e o que se repete fecha a volta
 {
   for (const { onde, cenas } of await cenasDe(`funcao pula(n: inteiro): inteiro {

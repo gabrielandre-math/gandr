@@ -171,6 +171,9 @@ struct Leitor<'a> {
     /// Variáveis que subiram por um vetor até a raiz.
     raizes: BTreeSet<usize>,
     trocadas: Vec<(usize, usize)>,
+    /// `v[i] = v[j]`: só é meia troca quando `v[j]` também recebe um valor.
+    copiadas: Vec<(usize, usize, usize)>,
+    casas_escritas: BTreeSet<usize>,
     /// Vetores em que o programa troca dois itens de lugar.
     trocam: BTreeSet<usize>,
     /// Coleções a que o programa pergunta se um item está lá.
@@ -1145,13 +1148,14 @@ impl<'a> Leitor<'a> {
                 // `pai[a] = b`, com `a` e `b` achados pela subida
                 let (i, o) = (self.ler(i), self.ler(o).no);
                 self.casas_postas.insert(o);
+                self.casas_escritas.extend(i.var);
                 if self.eh_raiz(&i) && self.eh_raiz(&v) {
                     self.unidas.insert(o);
                 }
                 if let ExprK::Indice(m, j) = &sem_desembrulhar(valor).tipo {
                     let (m, j) = (self.ler(m).no, self.ler(j));
                     if self.achar(m) == self.achar(o) && i.var.is_some() && j.var.is_some() {
-                        self.trocadas.push((i.no, j.no));
+                        self.copiadas.extend(j.var.map(|k| (k, i.no, j.no)));
                         self.trocam.insert(o);
                     }
                 }
@@ -1933,6 +1937,11 @@ impl<'a> Leitor<'a> {
                 self.unir(self.vars[*p].no, *no);
             } else {
                 links.push((self.vars[*p].no, *no));
+            }
+        }
+        for (k, i, j) in std::mem::take(&mut self.copiadas) {
+            if self.casas_escritas.contains(&k) {
+                self.trocadas.push((i, j));
             }
         }
         // numa matriz que é um grafo, as linhas e as colunas são os mesmos
