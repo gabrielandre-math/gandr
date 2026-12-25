@@ -109,7 +109,7 @@ impl<'a> Ctx<'a> {
         let vetor = |id: &u64| match self.montao.get(id).copied() {
             Some(Caixa::Vetor(xs)) => {
                 let simples = xs.iter().all(|x| matches!(x, Visto::Simples { .. }));
-                Some((*id, self.nome_dela(r, *id)?, xs.as_slice())).filter(|_| simples)
+                simples.then_some((*id, self.nome_dela(r, *id)?, xs.as_slice()))
             }
             _ => None,
         };
