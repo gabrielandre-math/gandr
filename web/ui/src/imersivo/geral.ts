@@ -50,11 +50,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     }
     return ids;
   };
+  let jaNasLinhas = new WeakMap<Passo, Set<number>>();
+  const nasLinhas = (p: Passo) => jaNasLinhas.get(p) ?? jaNasLinhas.set(p, nasFichas(p, fichas)).get(p)!;
   let guardados = acharGuardados(passos, soltos, fichas);
   /** As arrumações dos cartões, da mais larga para a mais estreita. */
   let raros = new Set<number>();
   const arrumacoes = (): Objetos[] => {
-    const elenco = reunirObjetos(passos, soltos, guardados);
+    const elenco = reunirObjetos(passos, soltos, guardados, nasLinhas);
     raros = new Set(elenco && elenco.usados.length > elenco.raros.size ? [...elenco.raros, ...[...elenco.lugarDe].flatMap(([a, b]) => (elenco.raros.has(b) ? [a] : []))] : []);
     const os: Objetos[] = [];
     if (!elenco) return os;
@@ -78,6 +80,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (mais.size > fichas.size) {
       fichas = mais;
       jaSoltos = new WeakMap();
+      jaNasLinhas = new WeakMap();
       guardados = acharGuardados(passos, soltos, fichas);
       objetos = arrumacoes();
     }
@@ -247,7 +250,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   // ----- o quanto cada estrutura é usada, e quando -----
   /** O papel de cada estrutura: a que nasce de novo em outra chamada, com o mesmo nome, é a mesma peça da cena. */
   const papeis = new Map<number, string>([[OBJETOS, 'objetos']]);
-  for (const p of passos) for (const d of p.desenhos) if (!papeis.get(d.id)?.includes(':') && (d.rotulo || d.nomes[0])) papeis.set(d.id, `${d.cena ? 'd' : d.forma === 'matriz' ? 'm' : 'v'}:${d.rotulo ?? d.nomes[0].split('.').pop()}`);
+  // enquanto uma função pronta o enche, ele é só `resultado`: o papel é o da variável que o guarda depois
+  for (const vez of [false, true]) for (const p of passos) for (const d of p.desenhos) if (!papeis.has(d.id) && (d.rotulo || d.nomes[0]) && (vez || !d.enche)) papeis.set(d.id, `${d.cena ? 'd' : d.forma === 'matriz' ? 'm' : 'v'}:${d.rotulo ?? d.nomes[0].split('.').pop()}`);
   const papelDe = (id: number) => papeis.get(id) ?? 'v:';
   const usadas = (p: Passo) => {
     const nomes = new Set(p.daLinha);
@@ -377,7 +381,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const MESA = estreita ? 132 : 146;
   const folgas = { lados: estreita ? 36 : 110, alto: MESA + 16, maximo: estreita ? 0.95 : 1 };
   /** Quem já tem um desenho por onde a recursão anda não precisa de outro. */
-  const andaPorNos = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
+  // um objeto só, que é o `isto` de todas as chamadas, não diz nada de quem espera: no telefone, onde a trilha não cabe, elas vêm num quadro
+  const oMesmo = new Set(passos.flatMap((p) => (p.quadros.length > 1 ? soltos(p) : [])));
+  const soIsto = estreita && oMesmo.size > 0 && passos.every((p) => p.quadros.length < 2 || (soltos(p).length <= 1 && p.quadros.slice(1).every((q) => { const v = q.variaveis.find((x) => x.nome === 'isto')?.valor; return !!v && ehRef(v) && soltos(p).includes(v.ref); })));
+  const andaPorNos = passos.some((p) => (!soIsto && temObjetos(p)) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
   const recursao = andaPorNos ? undefined : arvoreDeChamadas(passos);
   /** Como as chamadas aparecem: todas, só o caminho aberto, todas mas só no fim, ou nada. */
   let chamadasEm: 'todas' | 'caminho' | 'no fim' | null = null;
@@ -679,7 +686,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const conta = new Map<number, [number, number]>();
       const pulo = Math.max(1, Math.floor(passos.length / 16));
       for (let i = 0; i < passos.length; i += pulo) {
-        const e = { passo: passos[i], pecas: {} } as Estado;
+        const e = { passo: passos[i], pecas: {}, andares: [] as Estado['andares'] } as Estado;
         const { m, ds, tem } = porPecas(e);
         if (!tem) continue;
         for (const d of ds) {

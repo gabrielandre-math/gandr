@@ -79,10 +79,40 @@ function ramosDe(d: Desenho, c: CenaDoNucleo, p: Passo): Map<string, string> | n
  * De cada passo, os nós que já saíram da estrutura: só se chega neles por uma
  * variável do programa que nenhuma linha usa mais, e eles ainda apontam para
  * quem ficou (a raiz tirada de um monte). Eles continuam na cena, apagados.
+ * Percorrer não tira ninguém: a estrutura que acaba com as mesmas ligações que
+ * tinha na última vez em que a variável dela foi usada continua inteira.
  */
 export function anotarForaDeUso(passos: Passo[]) {
   const ultima = new Map<string, number>();
-  passos.forEach((p, i) => p.daLinha?.forEach((n) => ultima.set(n, i)));
+  // a linha que espera por uma chamada ainda está usando as variáveis dela
+  const linhas: (string[] | undefined)[] = [];
+  passos.forEach((p, i) => {
+    linhas.length = Math.min(linhas.length, p.quadros.length + 1);
+    linhas[p.quadros.length] = p.daLinha;
+    // de uma pilha enorme, bastam as de baixo e a de cima
+    for (const ns of linhas.length > 40 ? [...linhas.slice(0, 4), p.daLinha] : linhas) ns?.forEach((n) => ultima.set(n, i));
+  });
+  const chegar = (p: Passo, de: number[]) => {
+    const vistos = new Set(de);
+    for (const id of vistos) {
+      const o = p.montao[String(id)];
+      for (const v of [...Object.values(o?.campos ?? {}), ...(o?.itens ?? []), ...(o?.entradas ?? []).flat()]) if (ehRef(v)) vistos.add(v.ref);
+    }
+    return vistos;
+  };
+  const fim = passos[passos.length - 1];
+  const inteiras = new Map<string, boolean>();
+  /** O que a variável guarda acaba o programa ligado como estava na última vez em que ela foi usada. */
+  const soPercorreram = (nome: string) => {
+    let r = inteiras.get(nome);
+    if (r === undefined) {
+      const p = passos[ultima.get(nome) ?? 0];
+      const v = p.globais.find((x) => x.nome === nome)?.valor;
+      const liga = (q: Passo, id: number) => Object.entries(q.montao[String(id)]?.campos ?? {}).map(([n, x]) => (ehRef(x) || x.tipo === 'nulo' ? `${n}>${x.ref ?? ''}` : '')).join();
+      inteiras.set(nome, (r = ehRef(v) && [...chegar(p, [v.ref])].every((id) => !!fim.montao[String(id)] && liga(p, id) === liga(fim, id))));
+    }
+    return r;
+  };
   /** As que já guardaram um objeto: a estrutura do programa é uma delas. */
   const deObjeto = new Set(passos.flatMap((p) => p.globais.flatMap((v) => (ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos ? [v.nome] : []))));
   const fora = new Set<number>();
@@ -92,24 +122,16 @@ export function anotarForaDeUso(passos: Passo[]) {
     const comObjeto = p.globais.filter((v) => ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos);
     // no fim, vale o que se sabia na última vez em que uma delas foi usada
     const ate = Math.min(i, Math.max(-1, ...p.globais.flatMap((v) => (deObjeto.has(v.nome) ? [ultima.get(v.nome) ?? -1] : []))));
-    const mortas = comObjeto.filter((v) => (ultima.get(v.nome) ?? -1) < ate);
+    const mortas = comObjeto.filter((v) => (ultima.get(v.nome) ?? -1) < ate && !soPercorreram(v.nome));
     if (!mortas.length || Object.keys(p.montao).length > 300) return;
-    const chegar = (de: number[]) => {
-      const vistos = new Set(de);
-      for (const id of vistos) {
-        const o = p.montao[String(id)];
-        for (const v of [...Object.values(o?.campos ?? {}), ...(o?.itens ?? []), ...(o?.entradas ?? []).flat()]) if (ehRef(v)) vistos.add(v.ref);
-      }
-      return vistos;
-    };
     const refs = (vs: typeof comObjeto) => vs.flatMap((v) => (ehRef(v.valor) ? [v.valor.ref] : []));
-    const vivos = chegar([...refs(p.globais.filter((v) => !mortas.includes(v))), ...p.quadros.flatMap((q) => refs(q.variaveis))]);
+    const vivos = chegar(p, [...refs(p.globais.filter((v) => !mortas.includes(v))), ...p.quadros.flatMap((q) => refs(q.variaveis))]);
     // o laço chegou ao fim e ninguém segura mais nada: a corrente continua como estava
     if (!vivos.size) {
       if (guardado) p.sairam = guardado;
       return;
     }
-    const sos = [...chegar(refs(mortas))].filter((id) => !vivos.has(id));
+    const sos = [...chegar(p, refs(mortas))].filter((id) => !vivos.has(id));
     for (const id of [...fora]) if (!sos.includes(id)) fora.delete(id);
     for (let mudou = true; mudou; ) {
       mudou = false;
@@ -296,7 +318,10 @@ function umAvisoSo(d: Desenho): Desenho {
 
 export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
   const d = umAvisoSo(desenho);
-  const inteira = comNomesInteiros(comBaldeNaMao(naTela(d, estreita), d, p), p);
+  const todas = comNomesInteiros(comBaldeNaMao(naTela(d, estreita), d, p), p);
+  // muitos nós que já saíram, cada um ainda ligado a quem ficou, cobririam de setas a estrutura em uso
+  const soltas = (p.sairam?.size ?? 0) > 1 ? new Set(todas.pecas.flatMap((q) => (q.tipo === 'linha' && p.sairam!.has(/^(o\d+)[<>]/.exec(q.chave ?? '')?.[1] ?? '') ? [q] : []))) : null;
+  const inteira = soltas?.size ? { ...todas, pecas: todas.pecas.filter((q) => !soltas.has(q)) } : todas;
   const deFora = nomesDeFora(d, p);
   const apagadas = deFora.length ? new Set([...(p.sairam ?? []), ...deFora]) : p.sairam;
   const c = cenasDe(t, p);
