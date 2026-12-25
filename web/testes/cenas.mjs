@@ -2542,6 +2542,141 @@ escreva(g!.n);
   confere(primeiro >= 0 && primeiro < cenas.length / 2 && quantos.at(-2) === 5, `em construção (${onde}): os pedaços aparecem enquanto a árvore cresce`, quantos);
 }
 
+/** O que está escrito numa cena, sem os cantos quase apagados. */
+const escritos = (c) => [...c.atores].filter(([, a]) => a.texto && a.alfa > 0.3).map(([, a]) => a.texto);
+const temGrafo = (c) => c.atores.size && [...c.atores.values()].some((a) => a.forma === 'aresta' || a.forma === 'linha');
+
+// a tabela cruzada com um vetor de nomes leva os nomes na borda, e comparar pares não faz dela um grafo
+for (const { onde, cenas } of await cenasDe(`var times = ["Azul", "Coral", "Verde"];
+var placar = [[0, 2, 1], [1, 0, 3], [0, 2, 0]];
+var pontos = vetor(3, 0);
+para a em 0..3 {
+    para b em 0..3 {
+        se a != b e placar[a][b] > placar[b][a] { pontos[a] += 3; }
+    }
+}
+para t em 0..3 { escreva(times[t], pontos[t]); }
+`)) {
+  const bordas = chavesDe(cenas.at(-3), /^num:\d+:[01]:\d$/).map(([, a]) => a.texto);
+  confere(!cenas.some(temGrafo), `placar (${onde}): é tabela, não grafo`);
+  for (const t of ['Azul', 'Coral', 'Verde']) confere(bordas.filter((x) => x.includes(t)).length === 2, `placar (${onde}): ${t} na linha e na coluna`, bordas);
+}
+
+// três vetores de sai, chega e tempo são um grafo com os nomes nos vértices, e o índice da ligação não marca vértice
+for (const { onde, cenas } of await cenasDe(`var ilha = ["Paqueta", "Fundao", "Boa", "Rasa"];
+var parte = [0, 1, 0];
+var chega = [1, 2, 3];
+var horas = [4, 6, 9];
+var melhor = vetor(4, 999);
+melhor[0] = 0;
+para volta em 0..3 {
+    para q em 0..3 {
+        se melhor[parte[q]] + horas[q] < melhor[chega[q]] { melhor[chega[q]] = melhor[parte[q]] + horas[q]; }
+    }
+}
+para i em 0..4 { escreva(ilha[i], melhor[i]); }
+`)) {
+  const c = cenas.at(-3);
+  confere(cenas.some(temGrafo) && ['Paqueta', 'Fundao', 'Boa', 'Rasa'].every((t) => escritos(c).includes(t)), `barcas (${onde}): grafo com os nomes das ilhas`, escritos(c));
+  confere(!cenas.some((x) => chavesDe(x, /^cena:.*:q$|^vertice:.*:q$/).length), `barcas (${onde}): q não aparece em cima de vértice`);
+}
+
+// altura vira altura: cada peça cresce com o valor, em cima da mesma linha, e a área medida ganha um retângulo
+for (const { onde, cenas } of await cenasDe(`var predios = [2, 5, 4, 6, 1];
+var melhor = 0;
+para c em 0..tamanho(predios) {
+    var menor = predios[c];
+    para f em c..tamanho(predios) {
+        se predios[f] < menor { menor = predios[f]; }
+        var area = menor * (f - c + 1);
+        se area > melhor { melhor = area; }
+    }
+}
+escreva(melhor);
+`)) {
+  const pecas = chavesDe(cenas.at(-3), /^peca:\d+:\d$/).map(([, a]) => a);
+  const [menor, maior] = [pecas.find((a) => a.texto === '1'), pecas.find((a) => a.texto === '6')];
+  confere(pecas.length === 5 && maior.h > menor.h * 2, `prédios (${onde}): a peça cresce com o valor`, pecas.map((a) => a.h));
+  confere(pecas.every((a) => perto(a.y + a.h / 2, pecas[0].y + pecas[0].h / 2)), `prédios (${onde}): todas no mesmo chão`);
+  confere(cenas.some((c) => chavesDe(c, /^retangulo:/).length), `prédios (${onde}): o retângulo medido aparece`);
+}
+
+// primeiro filho e próximo irmão: os irmãos ficam na mesma linha no computador, e recuados iguais no telefone
+for (const { onde, cenas } of await cenasDe(`classe Pasta { nome: texto; dentro: Pasta?; aoLado: Pasta?; construtor(nome: texto) { isto.nome = nome; isto.dentro = nulo; isto.aoLado = nulo; } }
+funcao guarda(mae: Pasta, nova: Pasta) {
+    se mae.dentro == nulo { mae.dentro = nova; retorna; }
+    var p = mae.dentro!;
+    enquanto p.aoLado != nulo { p = p.aoLado!; }
+    p.aoLado = nova;
+}
+funcao conta(p: Pasta?): inteiro {
+    se p == nulo { retorna 0; }
+    retorna 1 + conta(p!.dentro) + conta(p!.aoLado);
+}
+var topo = novo Pasta("casa");
+var fotos = novo Pasta("fotos");
+guarda(topo, fotos);
+guarda(topo, novo Pasta("notas"));
+guarda(topo, novo Pasta("jogos"));
+guarda(fotos, novo Pasta("praia"));
+escreva(conta(topo));
+`)) {
+  const de = Object.fromEntries(chavesDe(cenas.at(-3), /^cena:\d+:o\d+$/).map(([, a]) => [semAspas(a.texto), a]));
+  // sem largura para a fila, os irmãos descem um embaixo do outro, com o mesmo recuo
+  const emFila = de.fotos && de.notas && perto(de.fotos.y, de.notas.y);
+  const eixo = emFila ? 'y' : 'x';
+  const borda = (a) => (emFila ? a.y : a.x - a.w / 2);
+  confere(['fotos', 'notas', 'jogos'].every((n) => de[n] && Math.abs(borda(de[n]) - borda(de.fotos)) < 20), `pastas (${onde}): irmãs alinhadas`, de);
+  confere(de.praia?.[eixo] > de.fotos?.[eixo] && de.fotos?.[eixo] > de.casa?.[eixo], `pastas (${onde}): cada geração um passo adiante`);
+}
+
+// numa busca com volta, as casas das chamadas abertas formam o caminho, e a que voltou se apaga
+for (const { onde, cenas } of await cenasDe(`var horta: texto[][] = [["a", ".", "#"], ["#", ".", "."], [".", ".", "f"]];
+var foi = [[falso, falso, falso], [falso, falso, falso], [falso, falso, falso]];
+funcao anda(l: inteiro, c: inteiro): logico {
+    se l < 0 ou c < 0 ou l > 2 ou c > 2 { retorna falso; }
+    se horta[l][c] == "#" ou foi[l][c] { retorna falso; }
+    foi[l][c] = verdadeiro;
+    se horta[l][c] == "f" { retorna verdadeiro; }
+    retorna anda(l + 1, c) ou anda(l, c + 1);
+}
+escreva(anda(0, 0));
+`)) {
+  const abertas = (c) => (c.ev ? chavesDe(c, /^chamada:\d+$/).filter(([, a]) => !a.usado).map(([, a]) => a.texto.replace(', ', ':')).filter((k) => /^[012]:[012]$/.test(k)) : []);
+  const acesas = (c) => { const [k] = chavesDe(c, /^casa:\d+:0:0$/)[0] ?? ['']; return new Set(chavesDe(c, new RegExp(`^${k.split(':').slice(0, 2).join(':')}:`)).filter(([, a]) => a.usado || a.verde || a.uso).map(([x]) => x.split(':').slice(2).join(':'))); };
+  const meio = cenas.filter((c) => abertas(c).length > 2);
+  confere(meio.length > 3 && meio.every((c) => abertas(c).every((k) => acesas(c).has(k))), `horta (${onde}): toda chamada aberta tem a casa acesa`, meio.map((c) => [abertas(c), [...acesas(c)]]).find(([a, b]) => !a.every((k) => b.includes(k))));
+}
+
+// a posição guardada num objeto acende a casa onde ele está
+for (const { onde, cenas } of await cenasDe(`classe Robo { linha: inteiro; coluna: inteiro; construtor() { isto.linha = 0; isto.coluna = 0; } }
+var piso: caractere[][] = [[\`d\`, \`b\`, \`x\`], [\`x\`, \`d\`, \`b\`], [\`x\`, \`x\`, \`x\`]];
+var r = novo Robo();
+enquanto piso[r.linha][r.coluna] != \`x\` {
+    se piso[r.linha][r.coluna] == \`d\` { r.coluna += 1; } senao { r.linha += 1; }
+}
+escreva(r.linha, r.coluna);
+`)) {
+  const casas = chavesDe(cenas.at(-2), /^casa:\d+:\d:\d$/);
+  const acesas = casas.filter(([, a]) => a.usado || a.verde || a.uso).map(([k]) => k.split(':').slice(2).join(':'));
+  confere(acesas.join() === '2:2', `robô (${onde}): só a casa dele acesa no fim`, acesas);
+}
+
+// um dicionário de listas de objetos vira uma fileira por chave, com o que cada ficha guarda
+for (const { onde, cenas } of await cenasDe(`classe Aula { sala: texto; hora: inteiro; construtor(sala: texto, hora: inteiro) { isto.sala = sala; isto.hora = hora; } }
+var semana: dicionario<texto, Aula[]> = {};
+funcao marca(dia: texto, a: Aula) { semana.definirSeAusente(dia, []); semana[dia].adicionar(a); }
+marca("seg", novo Aula("B2", 8));
+marca("ter", novo Aula("C1", 10));
+marca("seg", novo Aula("A4", 14));
+para cada (dia, aulas) em semana { para cada a em aulas { escreva(dia, a.sala, a.hora); } }
+`)) {
+  const c = cenas.at(-3);
+  const casas = chavesDe(c, /^casa:\d+:\d+:\d+$/).map(([k, a]) => [k.split(':').slice(2).join(':'), a.texto]);
+  const chaves = chavesDe(c, /^num:\d+:0:\d$/).map(([, a]) => a.texto);
+  confere(chaves.join() === 'seg,ter' && casas.length === 3 && casas.some(([k, t]) => k === '0:1' && t.includes('A4') && t.includes('14')), `semana (${onde}): uma fileira por dia, com sala e hora`, [chaves, casas]);
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
