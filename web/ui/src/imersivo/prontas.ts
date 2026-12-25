@@ -213,10 +213,11 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
         b.desenhos = b.desenhos.some((d) => d.id === id) ? b.desenhos.map((d) => (d.id === id ? limpo : d)) : [...b.desenhos, limpo];
       }
   }
-  const semNome = todos.filter((e) => JUNTA.test(e.nome) && e.itens.length && !e.resultado);
+  const juntam = todos.filter((e) => JUNTA.test(e.nome) && e.itens.length);
   for (const e of todos) {
     if (!JUNTA.test(e.nome) || !e.itens.length || e.itens.length > MAIOR) continue;
-    const r = e.resultado ?? { id: 3e9 + e.de, nome: semNome.some((x) => x.nome !== e.nome && passos[x.de].linha === passos[e.de].linha) ? `resultado de ${e.nome}` : 'resultado', quantos: 0 };
+    const nome = juntam.some((x) => x.nome !== e.nome && passos[x.de].linha === passos[e.de].linha) ? `resultado de ${e.nome}` : 'resultado';
+    const r = { id: e.resultado?.id ?? 3e9 + e.de, nome, quantos: 0 };
     for (const [k, n] of e.prontos) {
       if (k >= e.ate) continue;
       const p = passos[k];
@@ -248,17 +249,15 @@ function novo(onde: { abre: number; nome: string }, base: number, k: number, a: 
   return { nome: onde.nome, vez: 0, recebe: [], fonte: caixa?.itens ? v!.ref! : undefined, casas: [], base, abre: onde.abre, de: k, ate: Infinity, itens: [], porVez: [], prontos: new Map(), guardados };
 }
 
-/** O vetor novo que tem exatamente o que uma delas juntou é o resultado dela: ele enche já com o nome e no lugar dele. */
+/** O vetor novo que tem exatamente o que uma delas juntou é o resultado dela: ele enche já no lugar dele. */
 function nomear(es: Episodio[], passos: Passo[], k: number) {
   const b = passos[k];
   for (const e of es) {
     if (!JUNTA.test(e.nome) || !e.itens.length) continue;
     const antes = passos[e.de - 1];
     const id = Object.keys(b.montao).find((x) => !antes.montao[x] && b.montao[x].tipo === 'vetor' && b.montao[x].itens!.length === e.itens.length && b.montao[x].itens!.every((v, i) => igual(v, e.itens[i]) || (e.itens[i].tipo === 'composto' && porExtenso(v, b) === e.itens[i].texto)));
-    const vs = [...(b.quadros[b.quadros.length - 1]?.variaveis ?? []), ...b.globais];
-    const nome = id && vs.find((v) => v.valor.ref === Number(id))?.nome;
-    // com o nome já em uso por outro vetor, os dois ficariam na tela com o mesmo nome
-    if (id && nome) e.resultado = { id: Number(id), nome: [...(antes.quadros[antes.quadros.length - 1]?.variaveis ?? []), ...antes.globais].some((v) => v.nome === nome) ? 'resultado' : nome, quantos: 0 };
+    // enquanto enche, nenhuma variável o guarda: o nome dela só aparece depois
+    if (id && [...(b.quadros[b.quadros.length - 1]?.variaveis ?? []), ...b.globais].some((v) => v.valor.ref === Number(id))) e.resultado = { id: Number(id), nome: 'resultado', quantos: 0 };
   }
 }
 
@@ -270,9 +269,12 @@ export function semSobras(passos: Passo[]) {
     const i = b.quadros.length - 1;
     if (!c || c.caso === undefined || i < 0 || a.quadros.length - 1 !== i) continue;
     const nomes = new Set(c.caso.match(/[\p{L}_][\p{L}\d_]*/gu) ?? []);
-    const sobra = new Map(b.quadros[i].variaveis.filter((v) => !nomes.has(v.nome) && !a.quadros[i].variaveis.some((x) => x.nome === v.nome)).map((v) => [v.nome, v.valor]));
-    if (!sobra.size) continue;
-    const eSobra = (v: { nome: string; valor: Valor }) => sobra.has(v.nome) && igual(sobra.get(v.nome), v.valor);
+    const novas = b.quadros[i].variaveis.filter((v) => !a.quadros[i].variaveis.some((x) => x.nome === v.nome));
+    // dois casos com o mesmo nome (`v` em cada um): vale o lugar que recebeu valor
+    const vazia = (v: { nome: string; valor: Valor }) => v.valor.tipo === 'nulo' && novas.some((x) => x !== v && x.nome === v.nome && x.valor.tipo !== 'nulo');
+    const sobra = novas.filter((v) => !nomes.has(v.nome) || vazia(v));
+    if (!sobra.length) continue;
+    const eSobra = (v: { nome: string; valor: Valor }) => sobra.some((x) => x.nome === v.nome && igual(x.valor, v.valor));
     for (let j = k; j < passos.length; j++) {
       const p = passos[j];
       if (!p.quadros[i]?.variaveis.some(eSobra)) break;

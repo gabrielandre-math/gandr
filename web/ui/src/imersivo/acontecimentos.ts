@@ -1112,7 +1112,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           feitas.add(daLinha);
         }
         prontos.add(fazendo);
-        por(k, 'nasce', quem && B < A - 1 ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b, fazendo) : b, a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
+        por(k, 'nasce', quem && quem.funcao !== 'construtor' && (B < A - 1 || acabou) ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b, fazendo) : b, a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
           alvo: { objeto: fazendo, pecas: [`no:${fazendo}`] },
           marco: 'criação',
           ...(quem ? { linha: quem.linha, trecho: [0, 999] as [number, number] } : {}),
@@ -1225,7 +1225,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     let porVir = new Set<string>();
     const agora = (): Estado => {
       const e = voltando ? { ...em(k + 1), passo: aindaDentro(a, b), saida: a.saida } : em(k + 1);
-      return porVir.size ? { ...e, passo: semOsNomes(e.passo, porVir, variaveisDe(daqui)) } : e;
+      return porVir.size ? { ...e, passo: aindaSem(e.passo, porVir, new Set(), a.cena ?? a, B) } : e;
     };
     // o que a linha guardou: numa variável, numa casa ou num campo
     let operador: string | undefined;
@@ -1841,29 +1841,23 @@ function falhaDe(a: Passo, b: Passo, trecho: string): { diz: string; pegue: stri
   return { diz: cortar(diz.replace(/\.$/, ''), 90), pegue: pego ? 'O programa continua no pegue.' : '' };
 }
 
-/** A memória em que uns nomes ainda não mudaram: os novos não aparecem, e os outros valem o que valiam. */
-function semOsNomes(p: Passo, nomes: Set<string>, antes: { nome: string; valor: Valor }[]): Passo {
-  const um = (vs: Passo['globais']) => vs.flatMap((v) => (nomes.has(v.nome) ? antes.filter((x) => x.nome === v.nome) : [v]));
-  const quadros = p.quadros.map((q, i) => (i === p.quadros.length - 1 ? { ...q, variaveis: um(q.variaveis) } : q));
-  const desenhos = p.desenhos.map((d) => (d.apontados?.some((x) => nomes.has(x.nome)) ? { ...d, apontados: d.apontados.filter((x) => !nomes.has(x.nome)) } : d));
-  return { ...p, quadros, globais: p.quadros.length > 1 ? p.globais : um(p.globais), desenhos };
-}
-
 /**
  * A memória de um momento que vem antes de a linha mudar umas coisas: as
  * variáveis `nomes`, do quadro `fundo`, e os objetos `ids` como em `antes`.
  */
 function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, fundo: number): Passo {
-  const vs = (x: Passo) => (fundo > 1 ? (x.quadros[fundo - 1]?.variaveis ?? []) : x.globais);
-  const velhas = vs(antes).filter((v) => nomes.has(v.nome));
-  const mudou = vs(p).some((v) => nomes.has(v.nome) && !velhas.some((x) => x.nome === v.nome && mesmo(x.valor, v.valor)));
+  // `topo = no` dentro de uma função muda a variável de fora, que não é do quadro dela
+  const doQuadro = new Set((p.quadros[fundo - 1]?.variaveis ?? []).flatMap((v) => (nomes.has(v.nome) ? [v.nome] : [])));
+  const onde = (x: Passo, n: string) => (doQuadro.has(n) ? (x.quadros[fundo - 1]?.variaveis ?? []) : x.globais).filter((v) => v.nome === n && !(doQuadro.has(n) && x === antes && antes.quadros.length === fundo && antes.saindo?.includes(n)));
+  const velhas = [...nomes].flatMap((n) => onde(antes, n));
+  const mudou = [...nomes].some((n) => onde(p, n).some((v) => !velhas.some((x) => x.nome === n && mesmo(x.valor, v.valor))));
   const voltam = [...ids].filter((id) => antes.montao[String(id)] && p.montao[String(id)] && antes.montao[String(id)] !== p.montao[String(id)]);
   if (!mudou && !voltam.length) return p;
-  const como = vs(p).flatMap((v) => (nomes.has(v.nome) ? velhas.filter((x) => x.nome === v.nome) : [v]));
+  const como = (vs: Variavel[], quais: (n: string) => boolean) => vs.flatMap((v) => (nomes.has(v.nome) && quais(v.nome) ? velhas.filter((x) => x.nome === v.nome) : [v]));
   const r: Passo = {
     ...p,
-    globais: mudou && fundo <= 1 ? como : p.globais,
-    quadros: mudou && fundo > 1 ? p.quadros.map((q, i) => (i === fundo - 1 ? { ...q, variaveis: como } : q)) : p.quadros,
+    globais: mudou ? como(p.globais, (n) => !doQuadro.has(n)) : p.globais,
+    quadros: mudou && doQuadro.size ? p.quadros.map((q, i) => (i === fundo - 1 ? { ...q, variaveis: como(q.variaveis, () => true) } : q)) : p.quadros,
     montao: voltam.length ? { ...p.montao, ...Object.fromEntries(voltam.map((id) => [id, antes.montao[String(id)]])) } : p.montao,
     molde: p.molde ?? p,
   };
@@ -1872,10 +1866,13 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
     const [dono, era] = [d.id % 1e9, antes.desenhos.find((x) => x.id === d.id && x.forma === d.forma)];
     const muda = [dono, ...(d.grade ?? []), ...(d.cobre ?? [])].some((id) => voltam.includes(id));
     let x: Desenho = muda && era ? { ...comNomesDeQuemVoltou(era, d, r), nomes: d.nomes, deFora: d.deFora, espera: d.espera, apontados: d.apontados, marcas: era.marcas && { ...era.marcas, lidas: [], escritas: [] } } : d;
+    if (voltam.length) x = { ...x, apontados: indicesDe(r, x, x.apontados) };
     if (!mudou) return x;
-    // o nome fica com quem ainda é o dono dele
-    const seus = [...x.nomes.filter((n) => !nomes.has(n)), ...velhas.filter((v) => v.valor.ref === dono && !x.nomes.includes(v.nome)).map((v) => v.nome), ...x.nomes.filter((n) => nomes.has(n) && aponta(n)?.ref === dono)];
+    // o nome fica com quem ainda é o dono dele, e `s.itens` espera por `s`
+    const raiz = (n: string) => /^[\p{L}_][\p{L}\d_]*/u.exec(n)?.[0] ?? n;
+    const seus = [...x.nomes.filter((n) => !nomes.has(raiz(n)) || (nomes.has(n) && aponta(n)?.ref === dono) || era?.nomes.includes(n)), ...velhas.filter((v) => v.valor.ref === dono && !x.nomes.includes(v.nome)).map((v) => v.nome)];
     if (seus.join() !== x.nomes.join()) x = { ...x, nomes: seus };
+    if (x.deFora && nomes.has(raiz(x.deFora)) && era?.deFora !== x.deFora) x = { ...x, deFora: era?.deFora };
     if (x.apontados?.some((y) => nomes.has(y.nome))) {
       const deles = x.apontados.flatMap((y) => {
         const v = nomes.has(y.nome) ? aponta(y.nome) : undefined;
@@ -1890,13 +1887,21 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
   return r;
 }
 
+/** O nó da árvore de um vetor em que está a posição que a variável diz. */
+const dizPosicao = (p: Passo, d: Desenho) => (nome: string) => {
+  const v = variavel(p, nome);
+  const item = v?.tipo === 'inteiro' ? itens(p, d.id - 1e9)?.[Number(v.texto)] : undefined;
+  return v?.tipo !== 'inteiro' ? null : ehRef(item) ? `o${item.ref}` : '';
+};
+
 /** A última linha de uma função já mudou a memória, mas quem apontava lá dentro ainda está no lugar. */
 function aindaDentro(a: Passo, b: Passo): Passo {
+  const p: Passo = { ...b, quadros: a.quadros };
   const desenhos = b.desenhos.map((d) => {
     const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return antes ? { ...comOsNomesDe(d, antes), nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
+    return antes ? { ...comOsNomesDe(d, antes, dizPosicao(p, d)), nomes: antes.nomes, apontados: indicesDe(p, antes, antes.apontados), trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
-  return { ...b, quadros: a.quadros, desenhos, letras: a.letras, reta: a.reta, molde: a };
+  return { ...p, desenhos, letras: a.letras, reta: a.reta, molde: a };
 }
 
 /** A função que criou o objeto também acabou na mesma linha: as variáveis dela, que a linha usou, ainda estão à vista. */
@@ -1919,31 +1924,39 @@ function semQuemRecebe(a: Passo, b: Passo, novo: number): Passo {
 
 /** Uma função que não devolve nada termina com a última linha dela feita: o que essa linha mudou já aparece mudado. */
 function jaMudou(a: Passo, b: Passo): Passo {
+  const p: Passo = { ...a, montao: { ...a.montao, ...b.montao }, globais: b.globais };
   const desenhos = a.desenhos.map((d) => {
     const novo = b.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return novo ? { ...comOsNomesDe(novo, d), nomes: d.nomes, espera: d.espera, apontados: d.apontados, trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
+    return novo ? { ...comOsNomesDe(novo, d, dizPosicao(p, d)), nomes: d.nomes, espera: d.espera, apontados: indicesDe(p, d, d.apontados), trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
   });
-  return { ...a, montao: { ...a.montao, ...b.montao }, globais: b.globais, desenhos };
+  return { ...p, desenhos };
+}
+
+/**
+ * Os índices de um desenho com o valor que a variável ou o campo tem em `p`:
+ * o que a linha acabou de mudar já aponta para o lugar novo. Num dicionário e
+ * num conjunto, a posição não é o valor da variável.
+ */
+function indicesDe<T extends { nome: string; valor: number }>(p: Passo, d: Desenho | undefined, xs: T[] | undefined): T[] | undefined {
+  if (!xs?.length || (d && !/^(vetor|matriz|tupla)$/.test(d.forma)) || (d && p.montao[String(d.id)]?.entradas)) return xs;
+  const isto = variavel(p, 'isto');
+  const campos = ehRef(isto) ? p.montao[String(isto.ref)]?.campos : undefined;
+  return xs.map((x) => {
+    const v = variavel(p, x.nome) ?? campos?.[x.nome.replace(/^isto\./, '')];
+    return v?.tipo === 'inteiro' && x.valor >= 0 && Number(v.texto) !== x.valor ? { ...x, valor: Number(v.texto) } : x;
+  });
 }
 
 /** Uma chamada acabou e quem esperava recebe o valor: a memória é a de agora, e os índices e o trecho são os de quem voltou a rodar. */
 function deVoltaA(a: Passo, fundo: number, quem: Passo | undefined): Passo {
   const p: Passo = { ...a, quadros: a.quadros.slice(0, fundo) };
   if (!quem) return p;
-  // o campo ou a variável de fora que a chamada mudou já aponta para o lugar novo
-  const isto = variavel(p, 'isto');
-  const campos = ehRef(isto) ? a.montao[String(isto.ref)]?.campos : undefined;
-  const agora = <T extends { nome: string; valor: number }>(xs: T[] | undefined): T[] | undefined =>
-    xs?.map((x) => {
-      const v = variavel(p, x.nome) ?? campos?.[x.nome.replace(/^isto\./, '')];
-      return v?.tipo === 'inteiro' && Number(v.texto) !== x.valor ? { ...x, valor: Number(v.texto) } : x;
-    });
   const desenhos = a.desenhos.map((d) => {
     const dele = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     if (!dele) return d.espera ? d : { ...d, espera: true, apontados: [], trecho: undefined, trechoColunas: undefined };
-    return { ...comNomesDeQuemVoltou(d, dele, p), nomes: dele.nomes, espera: dele.espera, apontados: agora(dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
+    return { ...comNomesDeQuemVoltou(d, dele, p), nomes: dele.nomes, espera: dele.espera, apontados: indicesDe(p, dele, dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
   });
-  return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: agora(x.apontados)! })), reta: quem.reta, molde: quem };
+  return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: indicesDe(p, undefined, x.apontados)! })), reta: quem.reta, molde: quem };
 }
 
 /** O que a resposta quer dizer, quando os passos seguintes mostram. */

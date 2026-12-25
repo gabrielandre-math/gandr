@@ -3,7 +3,7 @@
 // cada nome em cima de uma estrutura é o de quem guarda aquela referência, e cada valor de
 // variável, campo e casa é o da memória daquele passo.
 //   sh web/montar.sh && node web/testes/verdade.mjs [familia ou pedaço do nome]
-//   --quais=nome      todos os programas com esse defeito
+//   --quais=titulo    todos os programas com esse defeito (ou --quais=todas)
 //   --todos           todos os momentos, também na cena arrumada (sem isso, até 90 de cada programa)
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -57,7 +57,7 @@ if (isMainThread) {
     if (!com.length) continue;
     ruins += com.length;
     console.error(`FALHOU ${diz}: ${com.length} programas, ${com.reduce((s, r) => s + r.falhas[regra][0], 0)} momentos`);
-    for (const r of com.slice(0, opcao('quais') === regra ? Infinity : 5)) console.error(`   ${r.p}: ${r.falhas[regra][0]}x, ${r.falhas[regra][1]}`);
+    for (const r of com.slice(0, [regra, 'todas'].includes(opcao('quais')) ? Infinity : 5)) console.error(`   ${r.p}: ${r.falhas[regra][0]}x, ${r.falhas[regra][1]}`);
   }
   console.log(`${total} programas, ${dos.reduce((s, r) => s + (r.momentos ?? 0), 0)} momentos conferidos com a memória gravada`);
   process.exit(ruins ? 1 : 0);
@@ -131,40 +131,19 @@ async function olhar(p) {
       f[0]++;
     };
     const s = e.para.passo;
-    const [a, b] = [ps[e.k], ps[e.k + 1]].map((x) => x?.cena ?? x);
+    const crus = [ps[e.k], ps[e.k + 1]].filter(Boolean);
+    const [a, b] = crus.map((x) => x.cena ?? x);
     if (!b) return;
-    for (const d of s.desenhos) {
-      const id = d.id >= 1e9 ? d.id - 1e9 : d.id;
-      const nomes = d.deFora ? [d.deFora] : d.rotulo ? [] : d.nomes;
-      for (const n of nomes) {
-        const vs = caminho(s, n);
-        if (vs && !vs.some((v) => v.ref === id)) falhou('titulo', `${n} em cima do ${id}, e ${n} é ${vs.map((v) => v.ref ?? v.texto).join(' ou ') || 'ninguém'}`);
-      }
-      // na lista escrita no próprio laço, o nome diz o item da vez
-      for (const x of d.lista ? [] : (d.apontados ?? [])) {
-        if (x.valor < 0 || s.montao[id]?.entradas) continue;
-        if (s.montao[id]?.itens?.[x.valor] && daqui(s).some((v) => v.nome === x.nome && igual(v.valor, s.montao[id].itens[x.valor])) && !d.grade) continue;
-        const v = daqui(s).find((y) => y.nome === x.nome)?.valor;
-        const vs = v && !d.espera && !x.campo ? [v] : valoresDe(s, x.nome.replace(/^isto\./, ''));
-        const inteiros = vs.filter((y) => y.tipo === 'inteiro');
-        if (inteiros.length && !inteiros.some((y) => Number(y.texto) === x.valor)) falhou('indice', `${x.nome} na posição ${x.valor}, e vale ${inteiros.map((y) => y.texto).join(' ou ')}`);
-      }
-      for (const [n, chave] of d.apontam ?? []) {
-        const alvo = /^o(\d+)$/.exec(chave)?.[1];
-        // (o nó de uma lista feita com vetores não é um objeto)
-        if (!alvo || !s.montao[alvo]) continue;
-        const refs = valoresDe(s, n.replace(/^isto\./, '')).filter((v) => ehRef(v) || v.tipo === 'nulo');
-        const campos = Object.values(s.montao).flatMap((o) => o.campos?.[n] ?? []);
-        if (![...refs, ...campos].some((v) => v.ref === Number(alvo))) falhou('aponta', `${n} no nó ${alvo}, e ${n} é ${refs.map((v) => v.ref ?? 'nulo').join(' ou ') || 'ninguém'}`);
-      }
-    }
+    // a cena esconde o construtor que está rodando: o que ele guarda se confere na memória inteira
+    const obra = crus.filter((x) => x.cena);
     // a memória do momento é a de antes ou a de depois da linha
     for (const v of daqui(s)) {
       const antes = valoresDe(a, v.nome);
       const depois = valoresDe(b, v.nome);
       if ((antes.length || depois.length) && ![...antes, ...depois].some((x) => igual(x, v.valor))) falhou('veio', `${v.nome} vale ${v.valor.texto ?? `#${v.valor.ref}`}`);
     }
-    const ultimo = evs[i + 1]?.k !== e.k;
+    // (a função que acaba junto com um construtor ainda está à vista)
+    const ultimo = evs[i + 1]?.k !== e.k && s.quadros.length === b.quadros.length;
     if (ultimo) for (const v of daqui(b)) {
       const x = daqui(s).find((y) => y.nome === v.nome)?.valor;
       if (!x || !igual(x, v.valor)) falhou('estado', `${v.nome} é ${v.valor.texto ?? `#${v.valor.ref}`} e a cena tem ${x ? (x.texto ?? `#${x.ref}`) : 'nada'}`);
@@ -183,14 +162,41 @@ async function olhar(p) {
     }
     if (i % salto && i !== evs.length - 1) return;
     const atores = arranjo.atores(e.para);
+    const aVista = new Set([...atores.keys()].flatMap((c) => /^(?:bloco|cena|peca|casa):(\d+)/.exec(c)?.slice(1, 2).map(Number) ?? []));
+    for (const d of s.desenhos) {
+      const id = d.id >= 1e9 ? d.id - 1e9 : d.id;
+      // (o que a função pronta está juntando ainda não é de ninguém)
+      if (!aVista.has(d.id) || id >= 2e9) continue;
+      // na lista escrita no próprio laço, o nome diz o item da vez
+      for (const x of d.lista || d.forma === 'conjunto' ? [] : (d.apontados ?? [])) {
+        if (x.valor < 0 || s.montao[id]?.entradas) continue;
+        if (s.montao[id]?.itens?.[x.valor] && daqui(s).some((v) => v.nome === x.nome && igual(v.valor, s.montao[id].itens[x.valor])) && !d.grade) continue;
+        const v = daqui(s).find((y) => y.nome === x.nome)?.valor;
+        const vs = v && !d.espera && !x.campo ? [v] : valoresDe(s, x.nome.replace(/^isto\./, ''));
+        const inteiros = [...vs, ...obra.flatMap((y) => valoresDe(y, x.nome))].filter((y) => y.tipo === 'inteiro');
+        if (inteiros.length && !inteiros.some((y) => Number(y.texto) === x.valor)) falhou('indice', `${x.nome} na posição ${x.valor}, e vale ${inteiros.map((y) => y.texto).join(' ou ')}`);
+      }
+      for (const [n, chave] of d.apontam ?? []) {
+        if (!atores.has(`cena:${d.id}:nome:${n}`)) continue;
+        const alvo = /^o(\d+)$/.exec(chave)?.[1];
+        // (o nó de uma lista feita com vetores não é um objeto)
+        if (!alvo || !s.montao[alvo]) continue;
+        const refs = valoresDe(s, n.replace(/^isto\./, '')).filter((v) => ehRef(v) || v.tipo === 'nulo');
+        const campos = Object.values(s.montao).flatMap((o) => o.campos?.[n] ?? []);
+        const naObra = obra.flatMap((x) => valoresDe(x, n.replace(/^isto\./, '')));
+        // num monte, a variável diz a posição, e o nó é o item que está nela
+        const peloLugar = valoresDe(s, n).some((v) => v.tipo === 'inteiro' && s.montao[id]?.itens?.[Number(v.texto)]?.ref === Number(alvo));
+        if (!peloLugar && ![...refs, ...campos, ...naObra].some((v) => v.ref === Number(alvo))) falhou('aponta', `${n} no nó ${alvo}, e ${n} é ${refs.map((v) => v.ref ?? 'nulo').join(' ou ') || 'ninguém'}`);
+      }
+    }
     for (const [chave, ator] of atores) {
       const [tipo, id, ...resto] = chave.split(':');
       const texto = ator.texto ?? '';
-      if (tipo === 'bloco' && s.montao[Number(id) % 1e9] && Number(id) < 1e9) {
+      if (tipo === 'bloco' && s.montao[id] && Number(id) < 2e9) {
         for (const n of texto.replace(/, com as barras.*/, '').split(' e ')) {
           if (!/^[\p{L}_][\p{L}\d_]*([.[].*)?$/u.test(n)) continue;
-          const vs = caminho(s, n);
-          const conhecido = /[.[]/.test(n) || s.desenhos.some((d) => d.id === Number(id) && d.nomes.includes(n));
+          const vs = caminho(s, n) && [s, ...obra].flatMap((x) => caminho(x, n) ?? []);
+          const conhecido = !n.startsWith('resultado') && (/[.[]/.test(n) || s.desenhos.some((d) => d.id === Number(id) && d.nomes.includes(n)));
           if (vs && conhecido && !vs.some((v) => v.ref === Number(id))) falhou('titulo', `escrito ${n} em cima do ${id}, e ${n} é ${vs.map((v) => v.ref ?? v.texto).join(' ou ') || 'ninguém'}`);
         }
       } else if (tipo === 'var' && resto.length === 0 && texto) {
@@ -210,10 +216,10 @@ async function olhar(p) {
       } else if (tipo === 'cena' && /^o\d+>o\d+(\.\d+)?$/.test(resto[0] ?? '') && resto.length === 1) {
         const [, x, y] = /^o(\d+)>o(\d+)/.exec(resto[0]);
         const o = s.montao[x];
-        const dentro = (v, n) => ehRef(v) && (v.ref === Number(y) || (n < 3 && [...(s.montao[v.ref]?.itens ?? []), ...(s.montao[v.ref]?.entradas ?? []).flat()].some((z) => dentro(z, n + 1))));
-        // um objeto que guarda os dois também é uma ligação entre eles
+        // a ligação pode passar por um vetor e por um objeto que a representa, e a de um monte vem da posição no vetor
+        const alcanca = (id, n) => id === y || (n < 4 && !!s.montao[id] && [...Object.values(s.montao[id].campos ?? {}), ...(s.montao[id].itens ?? []), ...(s.montao[id].entradas ?? []).flat()].some((v) => ehRef(v) && alcanca(String(v.ref), n + 1)));
         const liga = (z) => [x, y].every((n) => Object.values(z.campos ?? {}).some((v) => v.ref === Number(n)));
-        if (o && ![...Object.values(o.campos ?? {}), ...(o.itens ?? [])].some((v) => dentro(v, 0) || (ehRef(v) && Object.values(s.montao[v.ref]?.campos ?? {}).some((z) => dentro(z, 1)))) && !Object.values(s.montao).some(liga)) falhou('seta', `do ${x} para o ${y}`);
+        if (o && !(Number(id) >= 1e9 && s.montao[Number(id) - 1e9]?.itens) && !alcanca(x, 0) && !Object.values(s.montao).some(liga)) falhou('seta', `do ${x} para o ${y}`);
       } else if (tipo === 'liga' && s.montao[id]?.campos && resto.length === 1) {
         if (!/^\d+$/.test(resto[0]) && !ehRef(s.montao[id].campos[resto[0]])) falhou('seta', `${resto[0]} do ${id} não leva a ninguém`);
       }
