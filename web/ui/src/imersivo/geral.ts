@@ -998,6 +998,16 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         arrumados.add(y);
         anterior = finais.get(y)!;
       }
+    // a que passa da metade no meio de um pedaço: se as formas de antes não cabem bem na vaga, ela já começa na que vai ter
+    for (const [id, m] of t.metade) {
+      const i = passos.findIndex((p) => p.passo >= m.ate) - 1;
+      const x = pedacos.find((q) => q.de <= i && i < q.ate);
+      if (!x) continue;
+      const plano = finais.get(doPasso(x, i))!;
+      const peca = pecasDe({ passo: passos[i], pecas: {} }, plano.fora, true).ms.find((q) => q.ids?.includes(id));
+      const vaga = peca && plano.lugares.get(peca.papel);
+      if (vaga && !peca.formas.some((b) => b.id === vaga.id) && naVaga(peca, vaga).k < 0.85) t.metade.delete(id);
+    }
     for (const x of pedacos) {
       const deCada = (classe: string) => finais.get(x.planos.get(classe) ?? x.junta.plano)!;
       for (let i = x.de; i < x.ate; i++) {
@@ -1290,7 +1300,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const legivel = estreita ? 0.25 : 0.27;
       // sem nada em uso numa cena grande, a câmera mostra o começo dela
       const a = focoDe(e) ?? [...g.m.values()].find((x) => x.forma !== 'aresta' && x.forma !== 'moldura');
-      if (zoom >= legivel || !a || e.fim) return { x: g.x, y, z: 0, w, h };
+      // o que conta é a letra: uma cena em que todas as estruturas cresceram é maior sem ficar menos legível
+      const cresceu = Math.max(1, Math.min(...[...planoDoMomento(e.passo).lugares.values()].map((l) => l.escala)));
+      if (zoom * cresceu >= legivel || !a || e.fim) return { x: g.x, y, z: 0, w, h };
       // não cabe com letra legível: a câmera chega no que está em uso
       const [vw, vh] = [vista.w / legivel, vista.h / legivel];
       const meio = (alvo: number, tudo: number, ve: number) => (ve >= tudo ? 0 : Math.max(-(tudo - ve) / 2, Math.min((tudo - ve) / 2, alvo)));

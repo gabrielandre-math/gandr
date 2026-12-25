@@ -303,7 +303,9 @@ function comLegenda(c: CenaDoNucleo): { cena: CenaDoNucleo; legenda: string } | 
     const larga = meia * 2 > 34 * 2.6;
     // conta como se todos já tivessem a nota: ela chega aos poucos
     const donos = c.pecas.filter((q) => q.tipo === 'circulo' && q.chave);
-    const batem = donos.map((q) => ({ x: q.cx!, y: q.cy! + q.r! + 13, dono: q })).some((q) =>
+    // a que já foi para um lado livre do nó não bate em nada
+    const aoLado = new Set(notas.filter((q) => { const o = donos.find((x) => x.chave === q.chave!.replace(/\.r\d*$/, '')); return o && (q.ancora !== 'middle' || q.y! < o.cy!); }).map((q) => q.chave!.replace(/\.r\d*$/, '')));
+    const batem = donos.filter((q) => !aoLado.has(q.chave!)).map((q) => ({ x: q.cx!, y: q.cy! + q.r! + 13, dono: q })).some((q) =>
       [...c.pecas.filter((o) => !ehNota(o)), ...donos.map((o): Peca => ({ tipo: 'texto', chave: '.r0', x: o.cx!, y: o.cy! + o.r! + 13 }))].some((o) => {
         const peso = o.papel === 'etiqueta';
         if (o === q.dono || (ehNota(o) && o.x === q.x && o.y === q.y) || /^nome:/.test(o.chave ?? '') || !(peso || o.tipo === 'texto' || o.tipo === 'circulo')) return false;
