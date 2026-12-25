@@ -262,8 +262,10 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const { daLista, anotados } = d.pintura ?? {};
       // com direção, a ligação não junta grupos: o número de cada vértice é outra coisa
       const grupos = d.pintura?.grupos ?? (daLista && ![...ligadas.values()].includes(true) ? gruposDe(d) : undefined);
-      // `se m[p][q] == 1`: o par é o que a linha usa. Fora disso, uma variável de fora da função não faz par com a de dentro
-      const naLinha = ultima && p.daLinha?.includes(ultima.nome) ? outras.filter((o) => p.daLinha!.includes(o.nome)) : [];
+      // `se m[p][q] == 1`, `para cada w em g[v]`: o par é o que a linha usa quando ela lê o grafo.
+      // Fora disso, uma variável de fora da função não faz par com a de dentro
+      const leem = [p.daLinha, ultima?.i === i ? passos[i - 1]?.daLinha : undefined].find((ns) => ultima && ns?.includes(ultima.nome) && d.nomes.some((n) => ns.includes(n.split('.').pop()!)));
+      const naLinha = leem ? outras.filter((o) => o.em !== ultima.em && leem.includes(o.nome)) : [];
       const daqui = ultima?.daqui && topo > 0 ? outras.filter((o) => o.daqui) : [];
       const pares = naLinha.length ? naLinha : daqui.length ? daqui : outras;
       for (const de of daLista || !ultima ? [] : [...(ultima.veio && ultima.veio !== ultima.em ? [ultima.veio] : []), ...pares.map((o) => o.em)]) {
