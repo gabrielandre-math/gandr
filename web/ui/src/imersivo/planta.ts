@@ -46,6 +46,8 @@ export interface Planta {
   menor: number;
   /** O quanto a planta agrada: letra grande no que o programa mais usa, sem quebrar nem apertar. */
   nota: number;
+  /** As mais altas vieram primeiro, fora da ordem dada. */
+  altas?: boolean;
 }
 
 /** O bloco inteiro maior ou menor. */
@@ -200,7 +202,7 @@ const LEGIVEL = { pc: 0.36, telefone: 0.335 };
 const MAIOR = 1.75;
 
 /** A planta em que as letras ficam maiores, com peso para o que o programa mais usa. `crescer`: o espaço que sobra vai para elas. */
-export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: 'melhor' | 'altas' | 'dada' = 'melhor', crescer = false): Planta {
+export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, qual: 'melhor' | 'altas' | 'na ordem' | 'dada' = 'melhor', crescer = false): Planta {
   if (!pecas.length) return { lugares: [], w: 0, h: 0, menor: folga.maximo, nota: 0 };
   const porFileira = vista.emPe ? 1 : 9;
   const legivel = LEGIVEL[vista.estreita ? 'telefone' : 'pc'];
@@ -237,7 +239,7 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
   const depressa = qual === 'dada';
   const escalas = [(_: number) => 1, ...[fraco, deLado].flatMap((quem, j) => (quem.some(Boolean) && quem.some((x) => !x) && (!j || quem.some((x, i) => x !== fraco[i])) ? (depressa ? [0.7] : [0.8, 0.66, ...(j ? [0.54] : [])]).map((k) => (i: number) => (quem[i] ? k : 1)) : []))];
   const ordens = [pecas.map((_, i) => i)];
-  if (!vista.emPe && pecas.length > 2 && qual !== 'dada') {
+  if (!vista.emPe && pecas.length > 2 && qual !== 'dada' && qual !== 'na ordem') {
     // outra ordem (as altas juntas) só quando a cena fica bem maior
     const altas = [...ordens[0]].sort((a, b) => medidas[b][0].h - medidas[a][0].h);
     if (qual === 'altas') ordens[0] = altas;
@@ -299,5 +301,5 @@ export function fazerPlanta(pecas: Peca<Medida>[], vista: Vista, folga: Folgas, 
     }
     y += f.h + vy;
   }
-  return { lugares, w: W, h: H, menor, nota: melhor.nota };
+  return { lugares, w: W, h: H, menor, nota: melhor.nota, altas: ordem.some((x, i) => x !== i) };
 }

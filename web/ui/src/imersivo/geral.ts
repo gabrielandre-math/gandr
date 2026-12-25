@@ -10,11 +10,11 @@ import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, type Bloco } from './planta';
-import { comPapeis, dividir, type Enquadre, enquadrar, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
+import { comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, recolher, type Recolhida } from './caixas';
 import { atras, pelosVaos } from './desvio';
 import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObjetos, soltosDe } from './cartoes';
-import { acharGuardados } from './guardados';
+import { acharGuardados, medidaDoGuardado } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
 import { acharParalelos, classesDeFuncao } from './juntos';
 import { blocoDaRegua } from './regua';
@@ -26,6 +26,10 @@ import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras } from './vetor';
 
 const OBJETOS = -1;
+/** O quanto a planta pode piorar para uma estrutura não mudar de forma no meio do programa. */
+const PERDA_PELA_FORMA = 0.3;
+/** O que vem depois das estruturas, na ordem em que fica na cena. */
+const NO_FIM = ['plano', 'reta', 'regua', 'letras', 'objetos', 'anonima', 'recolhidas', 'caixas', 'chamadas'];
 /** O peso de quem não é estrutura do programa. */
 const PESOS: Record<string, number> = { caixas: 0.3, recolhidas: 0.2, chamadas: 0.55, plano: 0.75, reta: 0.8, regua: 0.75, anonima: 0.4, letras: 0 };
 
@@ -257,8 +261,33 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return aVista(p).filter((d) => d.cena && (seguros.has(d.id) || temObjeto(d, seguros))).map((d) => d.id);
   };
   /** Os papéis que em algum momento são um desenho ou uma tabela: recolhidos, eles perdem a forma. */
-  const comForma = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.cena || d.forma === 'matriz' ? [papelDe(d.id)] : []))));
+  const comForma = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.cena || d.forma === 'matriz' || fichas.has(d.id) ? [papelDe(d.id)] : []))));
+  // um vetor que se renova a cada volta fica sempre do mesmo jeito: ele só se alinha com outro quando os de mesmo nome também se alinham
+  {
+    const porPapel = new Map<string, number[]>();
+    for (const [id, papel] of papeis) porPapel.set(papel, [...(porPapel.get(papel) ?? []), id]);
+    const parceiros = (id: number) => new Set((paralelos.get(id) ?? []).filter((x) => x !== id).map((x) => papeis.get(x)));
+    const saem = [...paralelos.keys()].filter((id) => {
+      const iguais = porPapel.get(papeis.get(id) ?? '') ?? [];
+      const meus = [...parceiros(id)];
+      return iguais.length > 2 && iguais.filter((x) => { const s = parceiros(x); return meus.some((q) => s.has(q)); }).length * 2 < iguais.length;
+    });
+    for (const id of saem) {
+      const g = paralelos.get(id)!;
+      paralelos.delete(id);
+      const ficam = g.filter((x) => x !== id);
+      for (const x of ficam) if (ficam.length > 1) paralelos.set(x, ficam); else paralelos.delete(x);
+    }
+  }
   igualar(t, papeis);
+  /** A ordem das estruturas na cena, a mesma no programa inteiro: a de quando cada uma apareceu, e por fim as variáveis. */
+  const ordemDosPapeis = new Map<string, number>();
+  for (const [id, papel] of papeis) ordemDosPapeis.set(papel, Math.min(ordemDosPapeis.get(papel) ?? Infinity, t.ordem.get(id) ?? Infinity));
+  const lugarDoPapel = (papel: string) => {
+    const k = NO_FIM.indexOf(papel.replace(/[:+].*$/, ''));
+    if (k >= 0) return 1e9 + k;
+    return Math.min(...papel.replace(/^v:(?=[vmd]:)/, '').replace(/\++$/, '').split(',').map((x) => ordemDosPapeis.get(x) ?? 1e8));
+  };
   const usadas = (p: Passo) => {
     const nomes = new Set(p.daLinha);
     const s = new Set<number>();
@@ -373,7 +402,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const r = recortes.get(`${faseDe(p)}/${i}`);
     return r ? { ...b, w: Math.max(200, r.w), h: r.h + (b.h - objetos[i].h), por: (m, x, y) => b.por(m, x - r.x, y - r.y) } : b;
   };
-  const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...noRecorte(blocoDeObjetos(e, o, ultimo, soltos), e.passo, i), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) }));
+  const formasDosObjetos = (e: Montagem) => objetos.map((o, i) => ({ ...noRecorte(blocoDeObjetos(e, o, ultimo, soltos), e.passo, i), perde: (i ? 0.03 : 0) + (o.curtos ? 0.12 : 0) + ([...o.guardados.values()].flat().some((g) => g.n <= 8 && medidaDoGuardado(g, o.largo).linhas > 1) ? 0.3 : 0) }));
   /** As caixas e as estruturas recolhidas, cada uma em mais de uma largura. */
   const formasDasCaixas = (cs: CaixaDeVariavel[], p: Passo, escondidas: number): Bloco[] => {
     // uma variável que só ganha caixa quando a estrutura dela vira uma linha também precisa do lugar inteiro
@@ -508,7 +537,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const pesos = (vs: Vagas) => new Map([...vs].map(([papel, v]) => [papel, pesoDoPapel(papel, v.ids, usos, mais)]));
       const planoCom = (fora: Set<string>) => {
         const vs = unir(xs.map((x) => vagasDe(x, fora)));
-        return { ...planejar(vs, pesos(vs), vista, folgas, false), fora };
+        return { ...planejar(vs, pesos(vs), vista, folgas, false, lugarDoPapel), fora };
       };
       let plano = planoCom(new Set());
       const { menor: comTudo } = plano.planta;
@@ -558,15 +587,20 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     };
     /** Quantas vezes, de um corte a outro, uma função passa a vez para a outra. */
     const trocas = cortes.slice(1).map((ate, j) => passos.slice(cortes[j], ate).reduce((n, p, i) => n + (i && classeDe(p) !== classeDe(passos[cortes[j] + i - 1]) ? 1 : 0), 0));
-    const preco = Math.max(6, N * 0.12);
+    const preco = Math.max(6, N * 0.16);
     /** Uma cena só para todas as funções, ou uma para cada uma quando elas quase não se alternam. */
+    const doPrograma = (papel: string) => !['caixas', 'recolhidas', 'chamadas', 'anonima'].includes(papel.replace(/\++$/, ''));
     const melhorDe = (a: number, b: number) => {
       const junta = planoDe(a, b);
       const classes = [...new Set(amostra.slice(a, b).flatMap((m) => [...m.keys()]))];
       const vezes = trocas.slice(a, b).reduce((x, y) => x + y, 0) * Math.max(2, N * 0.03);
       if (classes.length < 2 || classes.length > 6 || vezes > junta.custo) return { custo: junta.custo, planos: new Map<string, Plano>(), junta };
       const cada = classes.map((c) => [c, planoDe(a, b, c)] as const);
-      const custo = cada.reduce((n, [, x]) => n + x.custo, vezes);
+      // a mesma estrutura em outra forma a cada chamada confunde mais do que a letra um pouco menor
+      const formas = new Map<string, Set<string>>();
+      for (const [, x] of cada) for (const [papel, l] of x.plano.lugares) if (doPrograma(papel)) (formas.get(papel) ?? formas.set(papel, new Set()).get(papel)!).add(l.id);
+      const trocam = [...formas.values()].filter((s) => s.size > 1).length;
+      const custo = cada.reduce((n, [, x]) => n + x.custo, vezes + trocam * N * 0.1);
       return custo < junta.custo ? { custo, planos: new Map(cada.map(([c, x]) => [c, x.plano])), junta } : { custo: junta.custo, planos: new Map<string, Plano>(), junta };
     };
     const ks = dividir(cortes, (a, b) => melhorDe(a, b).custo, preco);
@@ -583,14 +617,14 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const usam = pedacos.flatMap((x) => (x.planos.size ? [...x.planos.values()] : [x.junta.plano]));
       const novas = usam.map((x) => ({ x, ...com(x) }));
       const cabem = novas.every(({ x, vs, pesos }) => {
-        const { menor } = planejar(vs, pesos, vista, folgas, false).planta;
+        const { menor } = planejar(vs, pesos, vista, folgas, false, lugarDoPapel).planta;
         return menor >= (estreita ? 0.33 : 0.5) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
       });
       if (!cabem) {
         // numa tela em pé que não a comporta, ela fica para o fim, quando as estruturas de dentro já saíram
         if (estreita) noFim = recursao;
         recursao = undefined;
-      } else for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true), fora: x.fora });
+      } else for (const { x, vs, pesos } of novas) finais.set(x, { ...planejar(vs, pesos, vista, folgas, true, lugarDoPapel), fora: x.fora });
     }
     const pesosDe = (de: number, ate: number, vs: Vagas) => {
       const usos = new Map<string, number>();
@@ -598,16 +632,31 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const mais = Math.max(1, ...usos.values());
       return new Map([...vs].map(([papel, v]) => [papel, pesoDoPapel(papel, v.ids, usos, mais)]));
     };
-    for (const x of pedacos) {
-      const final = (y: Plano) => {
-        let r = finais.get(y);
-        if (!r) {
-          const { vs } = y;
-          finais.set(y, (r = { ...planejar(vs, pesosDe(x.de, x.ate, vs), vista, folgas, true), fora: y.fora }));
+    const doPasso = (x: (typeof pedacos)[number], i: number) => x.planos.get(classeDe(passos[i])) ?? x.junta.plano;
+    // a mesma estrutura fica na mesma forma do começo ao fim: a da maior parte dos passos, onde a letra não perde com isso
+    const formasDe = new Map<string, Map<string, number>>();
+    let comAltas = 0;
+    for (const x of pedacos)
+      for (let i = x.de; i < x.ate; i++) {
+        const y = doPasso(x, i);
+        if (!finais.has(y)) finais.set(y, { ...planejar(y.vs, pesosDe(x.de, x.ate, y.vs), vista, folgas, true, lugarDoPapel), fora: y.fora });
+        comAltas += finais.get(y)!.planta.altas ? 1 : -1;
+        for (const [papel, l] of finais.get(y)!.lugares) {
+          const deles = formasDe.get(papel) ?? formasDe.set(papel, new Map()).get(papel)!;
+          deles.set(l.id, (deles.get(l.id) ?? 0) + (papeisEm[i].has(papel) ? 1 : 0.1));
         }
-        return r;
-      };
-      for (let i = x.de; i < x.ate; i++) planosDe.set(passos[i], final(x.planos.get(classeDe(passos[i])) ?? x.junta.plano));
+      }
+    const fixas: Fixas = { formas: new Map([...formasDe].map(([papel, deles]) => [papel, [...deles].reduce((a, b) => (b[1] > a[1] ? b : a))[0]])), altas: comAltas > 0 };
+    for (const x of pedacos)
+      for (const y of new Set(x.planos.size ? [...x.planos.values()] : [x.junta.plano])) {
+        const antes = finais.get(y);
+        if (!antes || (!!antes.planta.altas === fixas.altas && ![...antes.lugares].some(([papel, l]) => fixas.formas.get(papel) !== l.id))) continue;
+        const depois = planejar(y.vs, pesosDe(x.de, x.ate, y.vs), vista, folgas, true, lugarDoPapel, fixas);
+        const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + 0.2);
+        if (!quebrou && depois.planta.nota > antes.planta.nota - PERDA_PELA_FORMA) finais.set(y, { ...depois, fora: y.fora });
+      }
+    for (const x of pedacos) {
+      for (let i = x.de; i < x.ate; i++) planosDe.set(passos[i], finais.get(doPasso(x, i))!);
       // o lugar guardado para quem só aparece bem antes ou bem depois não precisa estar na tela: a câmera enquadra o que está em cena
       const papeis = new Map<string, string[]>();
       const deles = passos.slice(x.de, x.ate).map((p) => {
@@ -629,7 +678,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (!r) {
       const vs = unir([plano.vs]);
       juntar(vs, ms);
-      deles.set(chave, (r = { ...planejar(vs, new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)])), vista, folgas, true), fora: plano.fora }));
+      deles.set(chave, (r = { ...planejar(vs, new Map([...vs].map(([papel, v]) => [papel, v.ids.size ? Math.max(...[...v.ids].map(pesoDe)) : (PESOS[papel.replace(/[:+].*$/, '')] ?? 0.6)])), vista, folgas, true, lugarDoPapel), fora: plano.fora }));
     }
     return r;
   };
