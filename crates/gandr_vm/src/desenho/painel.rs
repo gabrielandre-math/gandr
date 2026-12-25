@@ -570,6 +570,9 @@ impl<'a> Montador<'a> {
             .or_else(|| self.ctx.caminho_do_papel(self.r, id, c, &self.papeis))
             .or_else(|| {
                 let papeis = self.papeis.get(&id)?;
+                if let Some(d) = self.arvore_do_pedaco(id, xs) {
+                    return Some(d);
+                }
                 let (base, ramos) = papeis.iter().find_map(|p| Some((p.arvore?, p.ramos?)))?;
                 let troca = papeis.iter().any(|p| p.troca);
                 // só vale o fim que a função de agora conhece
@@ -592,6 +595,43 @@ impl<'a> Montador<'a> {
                 });
                 self.ctx.arvore_do_papel(id, xs, (base, ramos), troca, fim)
             })
+    }
+
+    /// A árvore que mora num pedaço do vetor, enquanto a função que cuida dele
+    /// (ou quem a chamou) está aberta.
+    fn arvore_do_pedaco(&self, id: u64, xs: &'a [Visto]) -> Option<Desenho> {
+        let pedacos: Vec<_> = self.papeis[&id].iter().flat_map(|p| &p.pedacos).collect();
+        let mut achados: Vec<(usize, usize)> = Vec::new();
+        for q in self.r.quadros.iter().skip(1).rev() {
+            let funcao = nome_da_funcao(&q.funcao);
+            let valor = |nome: &str| {
+                let v = q.variaveis.iter().find(|(n, _)| **n == *nome)?;
+                match &v.1 {
+                    Visto::Simples { texto, .. } => texto.parse::<usize>().ok(),
+                    Visto::Ref(_) => None,
+                }
+            };
+            let daqui = pedacos.iter().filter(|(f, ..)| f == funcao);
+            let mut daqui: Vec<(usize, usize)> = daqui
+                .filter_map(|(_, ini, n, inclui)| {
+                    let ini = valor(ini)?;
+                    Some((ini, ini + valor(n)? + usize::from(*inclui)))
+                })
+                .collect();
+            daqui.sort_unstable();
+            achados.extend(daqui);
+        }
+        // o fim de agora é o da chamada de cima; o pedaço inteiro, o maior
+        let (ini, fim) = *achados.first()?;
+        let ate = achados.iter().filter(|x| x.0 == ini).map(|x| x.1).max()?;
+        if ate > xs.len() || ate < ini + 2 {
+            return None;
+        }
+        let mut d = self
+            .ctx
+            .arvore_do_papel(id, &xs[..ate], (ini, 2), true, Some(fim))?;
+        d.porque = "os filhos da casa ini + p estão em ini + 2p + 1 e ini + 2p + 2".into();
+        Some(d)
     }
 
     /// Um objeto sem desenho próprio (nem nó, nem estrutura, nem variante sem

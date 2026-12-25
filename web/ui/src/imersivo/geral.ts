@@ -92,8 +92,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const semCaixas = new Set<Passo>();
   const ordem = new Map<string, number>();
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
-  // na lista e na árvore guardadas em vetores, o nome já está em cima do nó
-  const nosEmVetores = (p: Passo, quais?: Set<number>) => p.desenhos.flatMap((d) => (d.id > 1e9 && d.id < 2e9 && !d.pintura && d.cena && (!quais || quais.has(d.id)) ? (d.apontam ?? []).map(([nome]) => nome) : []));
+  // na lista e na árvore guardadas em vetores, e nas casas de um nó, o nome já está no lugar que ele diz
+  const nosEmVetores = (p: Passo, quais?: Set<number>) => p.desenhos.flatMap((d) => (!d.pintura && d.cena && (!quais || quais.has(d.id)) ? (d.apontam ?? []).flatMap(([nome, em]) => (/^o\d+:/.test(em) || (d.id > 1e9 && d.id < 2e9) ? [nome] : [])) : []));
   const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
   {
     for (const p of passos) for (const v of daEspera.get(p)?.variaveis ?? []) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);

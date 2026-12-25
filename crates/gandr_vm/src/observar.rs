@@ -223,6 +223,9 @@ pub struct Retrato {
     pub classes: Rc<crate::desenho::reconhecer::Classes>,
     /// Os campos que são da classe, e não de cada objeto (idem).
     pub estaticos: Estaticos,
+    /// Em que ordem os objetos de classe foram criados, por identificador: o
+    /// identificador só diz a ordem em que cada um foi visto.
+    pub idades: Vec<(u64, u64)>,
 }
 
 /// `Conta.abertas`, `Config.unica`: o nome com o da classe, o valor e as
@@ -694,6 +697,10 @@ impl Vm {
             }
         }
         r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
+        let objetos = r.montao.iter();
+        let objetos = objetos.filter(|(_, c)| matches!(**c, Caixa::Objeto { .. }));
+        let com_idade = objetos.filter_map(|(id, _)| Some((*id, numeracao.lugar(*id)?)));
+        r.idades = com_idade.collect();
         for (visto, q) in r.quadros.iter_mut().zip(&self.quadros) {
             visto.valor = numeracao.numero(endereco(&q.closure));
         }

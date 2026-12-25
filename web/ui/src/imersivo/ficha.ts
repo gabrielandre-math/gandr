@@ -163,6 +163,8 @@ export function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: 
         m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: x0 + 24, y: cy, texto: num(k), tam: 24 }));
         aqui.forEach((a, i) => m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: x0 - 26 - larguraDe(aqui.slice(0, i).reduce((s, b) => s + b.nome.length + 1, 0), 25), y: cy, anc: 'd', texto: a.nome, tam: 25, peso: 700, camada: 3 })));
       }
+      // sem nenhum objeto, o lugar deles, como num vetor vazio
+      if (!xs.length && !fora.length) m.set(`vazio:${d.id}`, novo({ x: x0 + 60 + larga / 2, y: altura(0), w: larga, h: LINHA, oco: 1, apagado: 0.4 }));
       fora.forEach((id, i) => linha(id, altura(cabem + i) + 14 + (t.depois.has(d.id) ? 30 : 0), ''));
       if (ate - de < xs.length) nota(m, `faixa:${d.id}`, `posições ${num(de)} a ${num(ate - 1)} de ${num(xs.length)}`, x, y + H / 2 - 12);
     },
