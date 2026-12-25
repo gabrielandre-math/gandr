@@ -91,6 +91,8 @@ export interface Preferencias {
   /** O mascote que explica no Assistir ('' enquanto ninguém escolheu) e os nomes que o aluno deu. */
   mascote: string;
   mascoteNomes: Record<string, string>;
+  /** Ele aparece nas outras telas do editor (tela vazia, exercício, Aprender). */
+  mascoteNoEditor: boolean;
   /** Lê a explicação em voz alta assim que ela chega. */
   lerExplicacao: boolean;
   /** Trechos do usuário: o gatilho aparece no autocompletar e expande o corpo com campos. */
@@ -562,6 +564,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   iaAvisados: [],
   mascote: '',
   mascoteNomes: {},
+  mascoteNoEditor: true,
   lerExplicacao: false, // a voz começa desligada: a aula pode estar em silêncio
   trechos: [
     { gatilho: 'leia', corpo: 'var ${1:nome} = leia("${2:Digite}: ");\n$0', descricao: 'ler um valor' },

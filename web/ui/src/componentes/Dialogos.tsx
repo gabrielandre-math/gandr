@@ -1,6 +1,6 @@
 // Todas as janelas do editor sobre Radix Dialog. As animações de entrada e
 // saída ficam no CSS ([data-state]); o Radix espera a saída terminar.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, lazy, Suspense } from 'react';
 import * as D from '@radix-ui/react-dialog';
 import * as A from '@radix-ui/react-alert-dialog';
 import * as Slider from '@radix-ui/react-slider';
@@ -8,7 +8,7 @@ import * as Switch from '@radix-ui/react-switch';
 import * as Radio from '@radix-ui/react-radio-group';
 import * as Select from '@radix-ui/react-select';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion, ArrowUp, ArrowDown, Plus, Download } from 'lucide-react';
+import { Smile, X, Copy, Check, ChevronDown, FolderOpen, Trash2, Palette, SquareCode, Braces, Keyboard, MessageCircleQuestion, ArrowUp, ArrowDown, Plus, Download } from 'lucide-react';
 import { useEstado, definir, ler, type Dialogo, type ProvedorIa, type ContasIa, type TimbreDigitacao } from '../estado';
 import * as c from '../controle';
 import { nomeDeArquivo } from '../util';
@@ -151,6 +151,8 @@ function DialogoConfirmar() {
     </A.Root>
   );
 }
+
+const EscolherMascote = lazy(() => import('../explicar/mascotes/Preferencia'));
 
 // ----- projetos ---------------------------------------------------------------------------
 
@@ -694,6 +696,7 @@ function GrupoIa() {
 const SECOES_PREF = [
   { id: 'secaoAparencia', nome: 'Aparência', icone: <Palette size={15} /> },
   { id: 'secaoEditor', nome: 'Editor', icone: <SquareCode size={15} /> },
+  { id: 'secaoMascote', nome: 'Mascote', icone: <Smile size={15} /> },
   { id: 'secaoTrechos', nome: 'Trechos de código', icone: <Braces size={15} /> },
   { id: 'secaoDigitar', nome: 'Digitação', icone: <Keyboard size={15} /> },
   { id: 'secaoIa', nome: 'Ajuda da IA', icone: <MessageCircleQuestion size={15} /> },
@@ -864,6 +867,17 @@ function DialogoPreferencias() {
           Reduzir animações
         </Chave>
       </div>
+      </Secao>
+      <Secao id="secaoMascote" titulo="Mascote" resumo="Escolha quem aparece no editor e como ele se chama.">
+        <div className="grupo-pref">
+          <Suspense fallback={<div style={{ minHeight: 250 }} />}><EscolherMascote /></Suspense>
+        </div>
+        <div className="grupo-pref grupo-chaves">
+          <Chave id="prefMascoteNoEditor" marcado={p.mascoteNoEditor} aoMudar={(v) => c.mudarPreferencias({ mascoteNoEditor: v })}>
+            Mostrar o mascote nas telas do editor
+          </Chave>
+          <p className="nota nota-pref">Ele aparece quando a tela está vazia, no Aprender, nos exercícios e quando o programa para com erro. Não aparece na área do código nem durante a prova.</p>
+        </div>
       </Secao>
       <Secao id="secaoTrechos" titulo="Trechos de código" resumo="Crie atalhos para os códigos que você mais usa.">
         <GrupoTrechos />

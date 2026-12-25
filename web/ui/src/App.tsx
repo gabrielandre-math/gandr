@@ -4,11 +4,13 @@ import { BarraTelefone, GRUPOS } from './componentes/BarraTelefone';
 import { TeclasDeCodigo } from './componentes/TeclasDeCodigo';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { useEstado, ler, definir } from './estado';
 import * as c from './controle';
 import { iaDisponivel } from './ia';
+import { MascoteAqui } from './explicar/mascotes/Aqui';
+import { temFirme } from './explicar/mascotes/frente';
 import { Topo } from './componentes/Topo';
 import { Botao } from './componentes/ui';
 import { AreaEditor } from './componentes/AreaEditor';
@@ -168,6 +170,23 @@ function useAbertura() {
   }, []);
 }
 
+/** Caiu a internet com o editor aberto: diz o que continua funcionando. Durante a prova fica só o aviso do rodapé. */
+function useAvisoSemInternet() {
+  const sem = useEstado((s) => s.semInternet) && !c.noApp;
+  useEffect(() => {
+    const p = ler();
+    if (!sem || p.exercicio?.modo_prova || (p.prova && p.prova.situacao !== 'terminou')) return;
+    toast('Você está sem internet', {
+      id: 'sem-internet',
+      className: 'torrada torrada-mascote',
+      description: 'O editor continua funcionando, menos a ajuda da IA e as turmas.',
+      icon: temFirme() ? undefined : <MascoteAqui lado={54} humor="preocupado" />,
+      duration: 9000,
+    });
+    return () => void toast.dismiss('sem-internet');
+  }, [sem]);
+}
+
 const ESTREITA = window.matchMedia('(max-width: 860px)');
 
 function useLargura() {
@@ -184,6 +203,7 @@ function useLargura() {
 export function App() {
   useAtalhos();
   useAbertura();
+  useAvisoSemInternet();
   const tema = useEstado((s) => s.tema);
   const carga = useEstado((s) => s.carga);
   const erroCarga = useEstado((s) => s.erroCarga);

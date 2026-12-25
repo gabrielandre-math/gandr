@@ -23,4 +23,13 @@ if [ "$(grep -o "'\(\./\)\{0,1\}motor/[a-z.]*'" "$pagina/cenas.js" | wc -l)" -ne
     echo "a landing não aponta para motor/ nos quatro lugares; confira o cenas.js" >&2
     exit 1
 fi
+# os mascotes da landing também são os do commit dela
+if [ -f "$pagina/companhia.js" ]; then
+    cp "$motor/mascotes.js" "$pagina/motor/"
+    sed -i "s#'./editor/mascotes.js'#'./motor/mascotes.js'#" "$pagina/companhia.js"
+    if ! grep -q "'./motor/mascotes.js'" "$pagina/companhia.js"; then
+        echo "a landing não aponta para motor/mascotes.js; confira o companhia.js" >&2
+        exit 1
+    fi
+fi
 echo "pronto: a landing usa $pagina/motor"

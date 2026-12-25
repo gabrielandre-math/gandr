@@ -1,0 +1,54 @@
+.mascote { display: block; position: relative; }
+.mascote canvas { position: absolute; bottom: 0; display: block; pointer-events: none; }
+.mascote-aqui { flex: none; display: inline-flex; flex-direction: column; align-items: center; user-select: none; -webkit-user-select: none; }
+.mascote-aqui { transition: opacity 0.2s; }
+.mascote-aqui.atras { opacity: 0; pointer-events: none; }
+.mascote-aqui > span:first-child, .mascote-aqui .mascote { display: block; width: 100%; }
+.mascote-aqui .mascote { height: 100%; }
+.mascote-aqui-nome { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 560; line-height: 1.5; color: var(--texto-3); }
+
+/* onde ele entra */
+.vazio .mascote-aqui { margin: 26px 0 4px; }
+.caixa-erro.com-mascote { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; }
+.caixa-erro.com-mascote > * { grid-column: 1; }
+.caixa-erro.com-mascote > .mascote-aqui { grid-column: 2; grid-row: 1 / span 9; align-self: start; margin-top: 8px; }
+.exercicio-resolvido > .mascote-aqui { margin: 6px 4px 0 0; }
+.resumo-testes.com-mascote { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+/* quando ele cede o lugar, o texto ao lado ocupa o espaço */
+.exercicio-resolvido > .mascote-aqui, .resumo-testes > .mascote-aqui { transition: opacity 0.2s, width 0.3s, margin 0.3s; }
+.exercicio-resolvido > .mascote-aqui.atras { width: 0 !important; margin-right: -8px; }
+.resumo-testes > .mascote-aqui.atras { width: 0 !important; margin-right: -12px; }
+.paleta-vazio .mascote-aqui, .ap-achados-vazio .mascote-aqui { display: flex; margin: 18px auto 10px; }
+.ap-achados-vazio:has(.mascote-aqui) { padding-bottom: 20px; text-align: center; text-wrap: balance; }
+.ap-inicio-topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; }
+.ap-inicio-topo > .mascote-aqui { margin: 34px 8px 26px 0; }
+.ap-fim { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 72px 0 40px; font-size: 15px; color: var(--texto-2); text-align: center; }
+.ap-fim p { margin: 0; }
+.ap-fim strong { display: block; font-size: 17px; font-weight: 640; color: var(--texto); }
+.faixa-prova > .mascote-aqui { margin: 14px 2px 2px 0; }
+/* o aviso com mascote: ele tem a coluna dele */
+[data-sonner-toaster] .torrada-mascote[data-styled='true'] { gap: 14px; padding: 14px 16px 12px 14px; }
+[data-sonner-toaster] .torrada-mascote[data-styled='true'] [data-icon] { flex: none; width: 54px; height: 54px; margin: 0; }
+[data-sonner-toaster] .torrada-mascote[data-styled='true'] [data-icon]:empty { display: none; }
+[data-sonner-toaster] .torrada-mascote[data-styled='true'] [data-title] { font-size: 13.5px; font-weight: 640; }
+[data-sonner-toaster] .torrada-mascote[data-styled='true'] [data-description] { margin-top: 2px; color: var(--texto-2); line-height: 1.45; }
+@media (max-width: 700px) {
+  .ap-inicio-topo { display: block; position: relative; padding-top: 34px; }
+  .ap-inicio-topo > .mascote-aqui { position: absolute; top: -14px; right: 0; margin: 0; transform: scale(0.6); transform-origin: 100% 0; }
+  .ap-inicio-topo .mascote-aqui-nome { display: none; }
+}
+
+/* nas Preferências */
+.mascotes-pref { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 0 -6px 12px; }
+.mascotes-pref button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 14px 4px 8px; border: 0; border-radius: 5px 14px 14px 14px; background: none; color: var(--texto-2); font: inherit; font-size: 13px; font-weight: 520; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.mascotes-pref button > span:first-child { width: 100%; max-width: 72px; height: 66px; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.mascotes-pref .mascote { width: 100%; height: 100%; }
+.mascotes-pref button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; }
+.mascotes-pref [aria-checked='true'] { background: var(--superficie-3); color: var(--texto); font-weight: 640; }
+.mascotes-pref button:focus-visible { outline: 2px solid var(--verde); outline-offset: -2px; }
+.mascotes-pref button:active > span:first-child { transform: scale(0.94); }
+@media (hover: hover) {
+  .mascotes-pref button:hover { color: var(--texto); }
+  .mascotes-pref button:not([aria-checked='true']):hover { background: var(--superficie-2); }
+  .mascotes-pref button:hover > span:first-child { transform: translateY(-3px); }
+}
