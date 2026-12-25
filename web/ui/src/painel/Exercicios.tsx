@@ -34,10 +34,10 @@ const NIVEIS: { valor: string; rotulo: string }[] = [
 
 /** Até onde a IA do editor vai em cada nível (o mesmo texto das preferências do editor). */
 const NIVEL_EXPLICADO: Record<string, string> = {
-  nada: 'A ajuda da IA fica desligada neste exercício.',
-  pistas: 'No máximo perguntas e pistas, sem código.',
-  medio: 'No máximo a explicação e o caminho, com uma linha de código.',
-  completo: 'Até a explicação inteira, com o trecho corrigido quando ajudar.',
+  nada: 'Sem ajuda da IA neste exercício.',
+  pistas: 'Só perguntas e dicas, sem código.',
+  medio: 'Explica o caminho e mostra até uma linha de código.',
+  completo: 'Explica tudo e pode mostrar o trecho corrigido.',
 };
 
 type Modo = 'novo' | 'variacao' | 'testes';
@@ -105,7 +105,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
     conferindo.rodar(async () => {
       const v = await api<Validacao>('POST', 'exercicio/validar', rascunho());
       conferido(v);
-      if (!v.ok) throw new Error(v.erro || 'O gabarito ainda não passa em todos os testes.');
+      if (!v.ok) throw new Error(v.erro || 'O gabarito não passou em todos os testes.');
     });
 
   const salvar = async () => {
@@ -117,7 +117,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
         id: form.editavel ? sel : undefined,
       });
       conferido(r.validacao);
-      if (!r.salvo || !r.id) throw new Error('Não salvei: o gabarito precisa passar em todos os testes.');
+      if (!r.salvo || !r.id) throw new Error('Não foi salvo: o gabarito precisa passar em todos os testes.');
       return r;
     });
     if (!r?.id) return;
@@ -125,7 +125,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
     setSel(r.id);
     setForm(novo);
     setGuardado(JSON.stringify(novo));
-    avisar({ tipo: 'certo', texto: `Salvo no banco da turma como ${r.id}. Ele já aparece ao criar uma atividade.` });
+    avisar({ tipo: 'certo', texto: `Exercício salvo no banco da turma.` });
     recarregar();
   };
 
@@ -135,7 +135,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
     const onde = testes.findIndex((x) => x.chave === t.chave);
     setTestes((l) => l.filter((x) => x.chave !== t.chave));
     avisar({
-      texto: `Teste "${t.nome || 'sem nome'}" tirado`,
+      texto: `Teste "${t.nome || 'sem nome'}" removido`,
       desfazer: () => setTestes((l) => [...l.slice(0, onde), t, ...l.slice(onde)]),
     });
   };
@@ -159,18 +159,18 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
           itens={daTurma.map((e) => ({ id: e.id, titulo: e.titulo }))}
           escolhido={sel}
           aoEscolher={(id) => void abrir(id)}
-          vazio={busca.termo ? 'Nenhum com esse nome.' : 'Nenhum ainda. Os que você salvar aparecem aqui.'}
+          vazio={busca.termo ? 'Nenhum com esse nome.' : 'Nenhum exercício salvo.'}
         />
         <h2 className="pt-lado-titulo">
           Do servidor <span>{doServidor.length}</span>
         </h2>
-        <p className="pt-lado-nota">Editar um destes salva uma cópia na turma.</p>
+        <p className="pt-lado-nota">Ao editar, uma cópia é salva na turma.</p>
         <ListaDeEscolha
           rotulo="Exercícios do servidor"
           itens={doServidor.map((e) => ({ id: e.id, titulo: e.titulo }))}
           escolhido={sel}
           aoEscolher={(id) => void abrir(id)}
-          vazio={busca.termo ? 'Nenhum com esse nome.' : 'O servidor não tem exercícios próprios.'}
+          vazio={busca.termo ? 'Nenhum com esse nome.' : 'Nenhum exercício no servidor.'}
         />
       </aside>
 
@@ -197,7 +197,6 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
               <section className="pt-secao">
                 <header>
                   <h2>Enunciado</h2>
-                  <p>O que o aluno lê antes de começar.</p>
                 </header>
                 <div className="pt-secao-corpo">
                   <Campo rotulo="Título" value={form.titulo} erro={erroTitulo} onChange={(e) => mudar('titulo', e.target.value)} />
@@ -208,13 +207,12 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
               <section className="pt-secao">
                 <header>
                   <h2>Código</h2>
-                  <p>O começo que o aluno recebe e a sua solução.</p>
+                  <p>O código inicial do aluno e o gabarito.</p>
                 </header>
                 <div className="pt-secao-corpo pt-colunas">
                   <AreaDeTexto
                     rotulo="Código inicial"
-                    ajuda="O aluno começa com ele no editor."
-                    className="pt-mono"
+                                        className="pt-mono"
                     linhas={8}
                     spellCheck={false}
                     value={form.arquivo_inicial}
@@ -222,7 +220,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
                   />
                   <AreaDeTexto
                     rotulo="Gabarito"
-                    ajuda="Só você vê. Precisa passar em todos os testes."
+                    ajuda="Os alunos não veem."
                     className="pt-mono"
                     linhas={8}
                     spellCheck={false}
@@ -236,8 +234,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
                 <header>
                   <h2>Testes</h2>
                   <p>
-                    {testes.length === 1 ? '1 teste' : `${testes.length} testes`}, {ocultos === 1 ? '1 oculto' : `${ocultos} ocultos`}. O aluno vê a entrada e a saída só
-                    dos visíveis.
+                    {testes.length === 1 ? '1 teste' : `${testes.length} testes`}, {ocultos === 1 ? '1 oculto' : `${ocultos} ocultos`}. O aluno só vê os testes que não estão ocultos.
                   </p>
                 </header>
                 <div className="pt-secao-corpo">
@@ -263,7 +260,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
                               <Marcar marcado={t.oculto} aoMudar={(v) => mudarTeste(t.chave, { oculto: v })}>
                                 Oculto
                               </Marcar>
-                              <BotaoIcone rotulo={`Tirar o teste ${i + 1}`} icone={<Trash2 size={15} />} className="perigo" onClick={() => tirarTeste(t)} />
+                              <BotaoIcone rotulo={`Remover o teste ${i + 1}`} icone={<Trash2 size={15} />} className="perigo" onClick={() => tirarTeste(t)} />
                             </div>
                           </div>
                         </motion.li>
@@ -276,11 +273,11 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
                     className="pt-mais"
                     onClick={() => setTestes((l) => [...l, comChave({ nome: `teste ${l.length + 1}`, entrada: '', saida: '', oculto: true })])}
                   >
-                    Mais um teste
+                    Adicionar teste
                   </Botao>
                   <AreaDeTexto
                     rotulo="Testes em Gandr"
-                    ajuda="Opcional: funções de teste que chamam o código do aluno."
+                    ajuda="Opcional."
                     className="pt-mono"
                     linhas={3}
                     spellCheck={false}
@@ -293,7 +290,7 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
               <section className="pt-secao">
                 <header>
                   <h2>Regras</h2>
-                  <p>Limites do corretor e o que o aluno pode usar.</p>
+                  <p>Limites da correção automática e da ajuda da IA.</p>
                 </header>
                 <div className="pt-secao-corpo">
                   <div className="pt-colunas pt-colunas-3">
@@ -358,8 +355,8 @@ export function AbaExercicios({ inicio, recarregar }: { inicio: Inicio; recarreg
                   )}
                 </AnimatePresence>
                 <Botao disabled={ocupado} onClick={() => void conferir()}>
-                  <TextoDaAcao estado={conferindo.estado} certo="Passou em tudo">
-                    Conferir no corretor
+                  <TextoDaAcao estado={conferindo.estado} certo="Passou em todos">
+                    Testar o gabarito
                   </TextoDaAcao>
                 </Botao>
                 <Botao type="submit" variante="primario" disabled={ocupado}>
@@ -409,7 +406,7 @@ function ResultadoDaConferencia({ v, vez }: { v: Validacao; vez: number }) {
           <h3>
             {v.ok
               ? `O gabarito passou nos ${casos.length} testes${v.nota !== undefined ? `, nota ${num(v.nota)} de ${num(v.maximo || 10)}` : ''}.`
-              : v.erro || (casos.length ? `O gabarito passou em ${passaram} de ${casos.length} testes.` : 'O gabarito ainda não passa em tudo.')}
+              : v.erro || (casos.length ? `O gabarito passou em ${passaram} de ${casos.length} testes.` : 'O gabarito não passou em todos os testes.')}
           </h3>
           {casos.length > 0 && (
             <Progresso
@@ -469,7 +466,7 @@ function ResultadoDaConferencia({ v, vez }: { v: Validacao; vez: number }) {
 
 const PLANO = [
   { valor: 'chatgpt', rotulo: 'ChatGPT pela sua conta' },
-  { valor: 'claude-plano', rotulo: 'Claude pelo Claude Code' },
+  { valor: 'claude-plano', rotulo: 'Claude pela sua conta' },
 ];
 
 function preferenciasDoEditor() {
@@ -503,11 +500,11 @@ function ComIa({ inicio, base, receber }: { inicio: Inicio; base: Rascunho | nul
     : [{ valor: 'novo', rotulo: 'Exercício novo' }];
   const falta = modo === 'novo' && !descricao.trim();
 
-  const pronto = (tentativas: number, v: Validacao) => {
+  const pronto = (_tentativas: number, v: Validacao) => {
     avisar(
       v.ok
-        ? { tipo: 'certo', texto: `Rascunho pronto em ${tentativas === 1 ? '1 tentativa' : `${tentativas} tentativas`}. O gabarito passou nos testes; revise antes de salvar.` }
-        : { tipo: 'erro', texto: 'A IA não acertou o gabarito em 3 tentativas. O rascunho está no formulário com o que falhou.' },
+        ? { tipo: 'certo', texto: `Rascunho pronto. O gabarito passou nos testes. Revise antes de salvar.` }
+        : { tipo: 'erro', texto: 'O gabarito da IA falhou 3 vezes. O rascunho ficou no formulário para você corrigir.' },
     );
   };
 
@@ -516,7 +513,7 @@ function ComIa({ inicio, base, receber }: { inicio: Inicio; base: Rascunho | nul
       try {
         const baseJson = modo !== 'novo' && base ? base : undefined;
         if (!PELO_APP) {
-          setAndamento('A IA do servidor está escrevendo. O corretor confere o gabarito a cada tentativa.');
+          setAndamento('Gerando o exercício...');
           const r = await api<{ rascunho: Rascunho; validacao: Validacao; tentativas: number }>('POST', 'ia/exercicio', { modo, descricao, base: baseJson });
           receber(r.rascunho, r.validacao, modo);
           pronto(r.tentativas, r.validacao);
@@ -525,7 +522,7 @@ function ComIa({ inicio, base, receber }: { inicio: Inicio; base: Rascunho | nul
         let anterior: Rascunho | undefined;
         let problemas: string[] | undefined;
         for (let t = 1; t <= 3; t++) {
-          setAndamento(t === 1 ? 'Pedindo o rascunho à IA da sua conta.' : `O gabarito falhou. Pedindo a correção, tentativa ${t} de 3.`);
+          setAndamento(t === 1 ? 'Gerando o exercício...' : `O gabarito falhou. Tentando de novo (${t} de 3)...`);
           const r = await iaDoApp({
             tipo: 'exercicio',
             nivel: 'completo',
@@ -550,34 +547,33 @@ function ComIa({ inicio, base, receber }: { inicio: Inicio; base: Rascunho | nul
 
   return (
     <Recolhivel
-      titulo="Escrever com IA"
+      titulo="Gerar com IA"
       sub={
         PELO_APP
-          ? 'Pela sua conta do ChatGPT ou do Claude, neste computador.'
+          ? 'Usa a sua conta do ChatGPT ou do Claude.'
           : inicio.ia
             ? `${inicio.ia.nome}${inicio.ia.modelo ? `, ${inicio.ia.modelo}` : ''}, configurada no servidor.`
-            : 'Desligada neste servidor.'
+            : 'IA desligada neste servidor.'
       }
       aberto={aberto}
       aoMudar={setAberto}
     >
       {!disponivel ? (
         <p className="pt-texto">
-          Para usar a sua conta do ChatGPT ou do Claude, abra este painel no app do Gandr no seu computador. No servidor, a TI liga a IA na parte [ia] do turmas.toml, com
-          uma chave de API ou um Ollama da faculdade.
+          Para usar a sua conta do ChatGPT ou do Claude, abra este painel no Gandr do seu computador. Para ligar a IA no servidor, fale com a TI da faculdade.
         </p>
       ) : (
         <div className="pt-ia">
           {(PELO_APP || modos.length > 1) && (
             <div className="pt-ia-escolhas">
               {PELO_APP && <Segmento rotulo="Conta da IA" valor={provedor} opcoes={PLANO} aoMudar={setProvedor} />}
-              {modos.length > 1 && <Segmento rotulo="O que pedir" valor={modo} opcoes={modos} aoMudar={setModo} />}
+              {modos.length > 1 && <Segmento rotulo="Gerar" valor={modo} opcoes={modos} aoMudar={setModo} />}
             </div>
           )}
           <AreaDeTexto
-            rotulo={modo === 'testes' ? 'Que casos faltam' : modo === 'variacao' ? 'O que muda na variação' : 'O que o exercício treina'}
-            ajuda={modo === 'novo' ? 'Uma frase basta: o assunto e o tipo de entrada.' : 'Opcional.'}
-            erro={tentou && falta ? 'Diga o que o exercício treina.' : null}
+            rotulo={modo === 'testes' ? 'Casos que faltam' : modo === 'variacao' ? 'O que muda na variação' : 'Assunto do exercício'}
+            ajuda={modo === 'novo' ? 'Exemplo: média de notas lidas do teclado.' : 'Opcional.'}
+            erro={tentou && falta ? 'Escreva o assunto do exercício.' : null}
             linhas={3}
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
@@ -591,7 +587,7 @@ function ComIa({ inicio, base, receber }: { inicio: Inicio; base: Rascunho | nul
               }}
             >
               <TextoDaAcao estado={gerando.estado} certo="Rascunho pronto">
-                {gerando.andando ? 'Escrevendo' : 'Gerar rascunho'}
+                {gerando.andando ? 'Gerando' : 'Gerar rascunho'}
               </TextoDaAcao>
             </Botao>
             <AnimatePresence mode="wait">
@@ -607,8 +603,7 @@ function ComIa({ inicio, base, receber }: { inicio: Inicio; base: Rascunho | nul
             </AnimatePresence>
           </div>
           <p className="pt-mudo pt-nota">
-            A IA escreve o enunciado, o código inicial, os testes e o gabarito. O corretor roda o gabarito antes de o rascunho chegar aqui; se falhar, a IA tenta de novo, até 3
-            vezes. Nada é salvo sem você revisar.
+            A IA gera o enunciado, o código inicial, os testes e o gabarito. Nada é salvo antes de você revisar.
           </p>
         </div>
       )}

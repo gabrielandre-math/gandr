@@ -52,7 +52,7 @@ function SemTurma() {
       <main className="pn-conteudo pn-sem-turma">
         <h1>Abra o painel pela turma</h1>
         <p>
-          Na tela de turmas, entre na turma e use Painel da turma. O painel mostra só as turmas em que você é professor.
+          Entre na turma e clique em Painel da turma. Só aparecem as turmas em que você é professor.
         </p>
         <a className="bt bt-primario" href="turmas.html">
           Ir para as turmas
@@ -158,7 +158,7 @@ function Conectado({ sair }: { sair?: () => void }) {
             ) : (
               chave && (
                 <>
-                  <p>No app do Gandr no seu computador, abra o painel do professor e cole estes dois campos. A chave aparece só agora; guarde no app, não em mensagens.</p>
+                  <p>No Gandr do seu computador, abra o painel do professor e cole os dois campos. A chave só aparece agora.</p>
                   <dl>
                     <dt>Servidor</dt>
                     <dd>
@@ -197,8 +197,7 @@ function LigarOApp({ ligou }: { ligou: () => void }) {
       <main className="pn-conteudo pn-ligar">
         <h1>Ligar ao servidor da turma</h1>
         <p className="pn-texto-2">
-          O painel do app fala com o mesmo servidor das turmas da faculdade. No navegador, abra a turma, gere a chave em Chave do app (ou no painel da turma,
-          em Ligar o app do computador) e cole aqui o endereço e a chave. A chave fica no cofre do sistema.
+          No navegador, abra o painel da turma, clique em Ligar o app do computador e cole aqui o endereço e a chave.
         </p>
         <form
           onSubmit={async (e) => {

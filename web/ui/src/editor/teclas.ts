@@ -427,12 +427,14 @@ const recuarColado = EditorState.transactionFilter.of((tr) => {
   let de = -1;
   let ate = -1;
   let linhas = 0;
+  let vazio = true;
   tr.changes.iterChanges((_a, _b, c, d, ins) => {
     de = c;
     ate = d;
     linhas = ins.lines;
+    vazio = !ins.toString().trim();
   });
-  if (linhas < 2 || linhas > 3000) return tr;
+  if (vazio || linhas > 3000) return tr;
   const st = tr.state;
   const primeira = st.doc.lineAt(de);
   if (situacaoEm(tr.startState, tr.startState.selection.main.from).em !== 'codigo') return tr;

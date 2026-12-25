@@ -4,3 +4,7 @@
 /web/pagina
 /pacotes/*/alvo
 /web/ui/node_modules
+
+# servidor de turmas rodado na raiz: configuração e banco com contas de alunos
+turmas.toml
+dados/

@@ -290,7 +290,9 @@
 }
 /* nos campos do design system a moldura já mostra o foco: sem segunda borda por dentro */
 .ms .pc-entrada input:focus-visible,
-.ms .pc-entrada textarea:focus-visible {
+.ms .pc-entrada textarea:focus-visible,
+.ms .ms-busca-campo input:focus-visible,
+.ed-area:focus-visible {
   outline: none;
 }
 .ms-frase {
@@ -1550,6 +1552,14 @@
   .ms-ferramentas .pc-campo, .ms-ferramentas-dir {
     width: 100%;
   }
+  .ms-ferramentas-dir > .bt {
+    flex: none;
+  }
+  .ms-ferramentas-dir > .pc-campo {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
   .ms-agora {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -1650,7 +1660,8 @@
   background: var(--superficie-3);
 }
 .ms-busca-texto,
-.ms-busca-detalhe {
+.ms-busca-detalhe,
+.ms-busca-lista .atalho {
   position: relative;
   display: inline-flex;
   align-items: center;

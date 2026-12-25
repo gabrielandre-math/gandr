@@ -30,7 +30,7 @@ function situacaoDaAtividade(a: Atividade): string {
     case 'no_prazo':
       return a.prazo ? `Aberta até ${dataHora(a.prazo)}` : 'Aberta, sem prazo';
     case 'atrasada':
-      return a.desconto > 0 ? `Prazo passou, aceita com ${a.desconto}% a menos` : 'Prazo passou, ainda aceita';
+      return a.desconto > 0 ? `Prazo encerrado, aceita atraso com ${a.desconto}% de desconto` : 'Prazo encerrado, aceita atraso';
     case 'encerrada':
       return a.prazo ? `Encerrada em ${dataHora(a.prazo)}` : 'Encerrada';
   }
@@ -38,7 +38,9 @@ function situacaoDaAtividade(a: Atividade): string {
 
 function oQue(a: Atividade): string {
   if (a.tipo === 'prova') return `Prova, ${a.questoes ?? 0} ${a.questoes === 1 ? 'questão' : 'questões'}`;
-  return a.titulo_do_exercicio && a.titulo_do_exercicio !== a.titulo ? `Exercício ${a.titulo_do_exercicio}` : 'Exercício';
+  // sem título no catálogo, o servidor manda o caminho interno (turma-.../notas): esse não aparece
+  const titulo = a.titulo_do_exercicio && !/[/\\]|^turma-/.test(a.titulo_do_exercicio) ? a.titulo_do_exercicio : '';
+  return titulo && titulo !== a.titulo ? `Exercício ${titulo}` : 'Exercício';
 }
 
 // ----- aluno ---------------------------------------------------------------------------------
@@ -46,9 +48,9 @@ function oQue(a: Atividade): string {
 export function AtividadesDoAluno({ t }: { t: DetalhesDaTurma }) {
   const atividades = t.atividades ?? [];
   return (
-    <Secao titulo="Atividades" texto="Abra a atividade no editor, escreva o código e entregue. A nota sai na hora, pelos testes do professor.">
+    <Secao titulo="Atividades" texto="Abra a atividade no editor e entregue. A nota sai na hora.">
       {atividades.length === 0 ? (
-        <Vazio titulo="Nenhuma atividade publicada">Quando o professor publicar um exercício ou uma prova, ele aparece aqui com o prazo e a nota.</Vazio>
+        <Vazio titulo="Nenhuma atividade publicada">As atividades que o professor publicar aparecem aqui.</Vazio>
       ) : (
         <div className="pn-tabela-rolagem">
           <table className="tm-tabela tm-atividades">
@@ -142,7 +144,7 @@ export function AtividadesDoProfessor({
   return (
     <Secao
       titulo={linkDoPainel ? 'Atividades' : `${atividades.length} ${atividades.length === 1 ? 'publicada' : 'publicadas'}`}
-      texto="Exercício com prazo, nota e tentativas, ou prova com questões do banco da turma. O aluno abre no editor e a nota sai pelos testes ocultos."
+      texto="Exercícios e provas da turma."
       acao={
         <div className="tm-linha">
           {linkDoPainel && (
@@ -184,7 +186,7 @@ export function AtividadesDoProfessor({
             ) : undefined
           }
         >
-          Escolha um exercício do banco da turma, dê um prazo e a nota máxima. Os alunos veem na hora.
+          Escolha um exercício do banco, defina o prazo e a nota máxima.
         </Vazio>
       ) : (
         <div className="pn-tabela-rolagem">
@@ -212,7 +214,7 @@ export function AtividadesDoProfessor({
                     </td>
                     <td>{a.tipo === 'prova' ? 'Uma' : a.tentativas === 0 ? 'Sem limite' : a.tentativas}</td>
                     <td className="tm-acoes-linha">
-                      <Dica texto="Abre como o aluno vê. O que você entregar não conta nota.">
+                      <Dica texto="Sua entrega não conta nota.">
                         <a className="bt bt-fantasma bt-p" href={enderecoNoEditor(a)}>
                           <ExternalLink size={14} />
                           <span className="bt-texto">Abrir como aluno</span>
@@ -240,7 +242,7 @@ export function AtividadesDoProfessor({
         aberta={!!apagando}
         aoFechar={() => setApagando(null)}
         titulo={`Apagar ${apagando?.titulo ?? ''}?`}
-        descricao="Saem a atividade, as entregas feitas por ela e as notas. Não dá para desfazer."
+        descricao="As entregas e as notas desta atividade também serão apagadas. Não dá para desfazer."
         acoes={
           <>
             <Botao variante="fantasma" onClick={() => setApagando(null)}>
@@ -260,7 +262,7 @@ export function AtividadesDoProfessor({
               }
             >
               <TextoDaAcao estado={apagar.estado} certo="Apagada">
-                Apagar com as entregas
+                Apagar atividade
               </TextoDaAcao>
             </Botao>
           </>
@@ -356,11 +358,11 @@ export function FormularioDaAtividade({
   const ds = Number(desconto);
   const erros = {
     titulo: prova && !titulo.trim() ? 'A prova precisa de um título.' : null,
-    abre: prova && !abre ? 'Diga quando a prova começa.' : null,
-    prazo: prova && !prazo ? 'Diga quando a prova termina.' : abre && prazo && doCampo(prazo)! <= doCampo(abre)! ? 'O fim precisa vir depois da abertura.' : null,
+    abre: prova && !abre ? 'Informe quando a prova começa.' : null,
+    prazo: prova && !prazo ? 'Informe quando a prova termina.' : abre && prazo && doCampo(prazo)! <= doCampo(abre)! ? 'O fim precisa ser depois do início.' : null,
     nota: !(nm > 0) ? 'Use um número maior que zero, como 10 ou 7,5.' : null,
     peso: !(ps >= 0) || Number.isNaN(ps) ? 'Use 0 ou um número positivo, como 1 ou 2,5.' : null,
-    tentativas: !prova && (!Number.isInteger(tt) || tt < 0 || tt > 100) ? 'De 0 a 100. O 0 deixa sem limite.' : null,
+    tentativas: !prova && (!Number.isInteger(tt) || tt < 0 || tt > 100) ? 'De 0 a 100. Use 0 para sem limite.' : null,
     desconto: !prova && atraso && (!Number.isFinite(ds) || ds < 0 || ds > 100) ? 'De 0 a 100.' : null,
   };
   const temErro = Object.values(erros).some(Boolean);
@@ -464,10 +466,10 @@ export function FormularioDaAtividade({
 
       <div className="tm-atv-grade">
         <div className="tm-largo">
-          <Campo larga rotulo="Título que o aluno vê" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder={prova ? 'Prova 1' : 'O nome do exercício, se ficar vazio'} erro={mostrar(erros.titulo)} />
+          <Campo larga rotulo="Título que o aluno vê" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder={prova ? 'Prova 1' : 'Em branco, usa o nome do exercício'} erro={mostrar(erros.titulo)} />
         </div>
         <div className="tm-data">
-          <Campo larga rotulo={prova ? 'Início' : 'Abre em'} type="datetime-local" value={abre} onChange={(e) => setAbre(e.target.value)} erro={mostrar(erros.abre)} ajuda={!prova && !abre ? 'Vazio abre agora.' : undefined} />
+          <Campo larga rotulo={prova ? 'Início' : 'Abre em'} type="datetime-local" value={abre} onChange={(e) => setAbre(e.target.value)} erro={mostrar(erros.abre)} ajuda={!prova && !abre ? 'Em branco, abre agora.' : undefined} />
         </div>
         <div className="tm-data">
           <Campo larga rotulo={prova ? 'Fim' : 'Prazo'} type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} erro={mostrar(erros.prazo)} />
@@ -476,11 +478,11 @@ export function FormularioDaAtividade({
           <Campo larga rotulo="Nota máxima" inputMode="decimal" value={notaMaxima} onChange={(e) => setNotaMaxima(e.target.value)} erro={mostrar(erros.nota)} />
         </div>
         <div>
-          <Campo larga rotulo="Peso na média" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} erro={mostrar(erros.peso)} ajuda="0 deixa fora da média." />
+          <Campo larga rotulo="Peso na média" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} erro={mostrar(erros.peso)} ajuda="Use 0 para não contar na média." />
         </div>
         {!prova && (
           <div>
-            <Campo larga rotulo="Tentativas" type="number" min={0} max={100} value={tentativas} onChange={(e) => setTentativas(e.target.value)} erro={mostrar(erros.tentativas)} ajuda="0 deixa sem limite." />
+            <Campo larga rotulo="Tentativas" type="number" min={0} max={100} value={tentativas} onChange={(e) => setTentativas(e.target.value)} erro={mostrar(erros.tentativas)} ajuda="Use 0 para sem limite." />
           </div>
         )}
       </div>
@@ -488,7 +490,7 @@ export function FormularioDaAtividade({
       {!prova && (
         <div className="tm-atv-atraso">
           <Chave ligada={atraso} aoMudar={setAtraso}>
-            Aceitar entrega depois do prazo
+            Aceitar entrega com atraso
           </Chave>
           <AnimatePresence initial={false}>
             {atraso && (
@@ -509,8 +511,8 @@ export function FormularioDaAtividade({
           </Chave>
         </div>
       )}
-      {prova && editar && <p className="tm-dica">As questões, a ordem e o bloqueio de colar mudam na aba Provas do painel da turma.</p>}
-      {!prova && !prazo && <p className="tm-dica">Sem prazo, a atividade fica aberta até você apagar.</p>}
+      {prova && editar && <p className="tm-dica">Para mudar as questões e a ordem, use Provas no painel da turma.</p>}
+      {!prova && !prazo && <p className="tm-dica">Sem prazo, a atividade fica aberta.</p>}
 
       <Erro texto={erro} />
       <div className="tm-linha">

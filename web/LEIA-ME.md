@@ -148,6 +148,9 @@ sh web/pagina.sh
 python3 web/servir.py 8000 web/pagina
 ```
 
+Os campos `landing` e `editor` do fluxo aceitam um commit cada um. Para publicar
+só a landing, escreva em `editor` o commit do editor que já está no ar.
+
 ## Testes
 
 ```sh
@@ -490,7 +493,12 @@ O código está em `web/ui/src/editor/`: `teclas.ts`, `lexico.ts`, o recuo em
 - `web/testes/programas.mjs`: escreve os programas de `exemplos/`, `exercicios/` e
   `web/testes/digitar/` tecla por tecla e exige o texto do formatador, sem nenhuma
   tecla gasta com espaço.
+- `web/testes/colar.mjs`: cola programas e pedaços deles vindos de oito jeitos (sem
+  recuo, com tabulação, de uma página) e formata código bagunçado, com o cursor e o
+  Ctrl+Z conferidos.
 - `web/testes/acaso.mjs`: teclas ao acaso, com as regras que nunca podem falhar.
+- `web/testes/sugestoes.mjs`: em que posição a palavra certa aparece, com os nomes do
+  programa e as palavras da linguagem à parte. A ordem sai de `ordem.ts`.
 
 ## Exercícios
 

@@ -155,8 +155,8 @@ const BASE = 'http://localhost:8080/editor/turmas.html';
 // ----- link vencido ----------------------------------------------------------------------
 {
   const { w } = await abrir(`${BASE}#senha=${VENCIDO}`);
-  await ate(w, () => titulo(w) === 'Este link não vale mais');
-  confere(titulo(w) === 'Este link não vale mais', 'link vencido avisa em vez de mostrar a entrada', titulo(w));
+  await ate(w, () => titulo(w) === 'Link expirado');
+  confere(titulo(w) === 'Link expirado', 'link vencido avisa em vez de mostrar a entrada', titulo(w));
 }
 
 // ----- o registro do painel em palavras ---------------------------------------------------------

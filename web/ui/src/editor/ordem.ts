@@ -434,11 +434,283 @@ interface Uso {
   nova: boolean;
 }
 
-const NOVA = 2.5;
 const DECLARAM = new Set(['var', 'const', 'cada', 'para']);
 
 /** Quantos pedaços para trás ainda contam. */
 const MEMORIA = 1600;
+
+/** Quanto vale cada sinal de que é este o nome que vem agora. */
+export const SINAIS = {
+  /** Por pedaço igual antes dele, numa frase parecida já escrita: `dy = centros[i].1 - ` depois de `dx = ...`. */
+  frase: 2.4,
+  /** O próprio nome que recebe o valor: `menor = minimo(menor, `, `isto.nome = nome`. */
+  recebe: 1.3,
+  mesmoCampo: 12,
+  /** O nome do parâmetro daquele lugar: `novo Parada(km, altura`. */
+  parametro: 8,
+  /** Já apareceu nesta conta, e quase nunca se repete: `prova1 + prova2`. */
+  repetido: 0.45,
+  /** Declarado logo depois do último que apareceu na conta. */
+  seguinte: 3,
+  /** O texto ao lado fala dele: `escreva("total:", total)`. */
+  falado: 5,
+  /** Dentro do laço, a variável que o espera do lado de fora: `var soma = 0;`. */
+  acumula: 3,
+  /** Função declarada e ainda não chamada, no programa principal. */
+  semUso: 5,
+  /** Atributo ou método que ninguém usou, depois do ponto. */
+  membroSemUso: 1.7,
+  /** No construtor, o atributo com o nome de um parâmetro; e o que já recebeu valor. */
+  doConstrutor: 3,
+  jaRecebeu: 0.04,
+  /** Recebeu valor na instrução de cima: quase sempre é usado logo. */
+  acabouDeReceber: 1.5,
+  /** Está na condição do bloco de agora: `se x < menor {` pede `menor = x`. */
+  daCondicao: 3,
+  /** O mesmo, no valor. */
+  daCondicaoNoValor: 2,
+  /** Declarada e ainda não usada. */
+  nova: 2.5,
+  /** Quanto pesa o que está a poucos pedaços, a uma tela, e em qualquer lugar. */
+  colado: 0.7,
+  perto: 0.5,
+  longe: 0.02,
+  /** Quantos pedaços são "colado". */
+  alcance: 35,
+  /** O mesmo lugar da frase vale mais. */
+  mesmoLugar: 4,
+  /** Quanto o que já foi escrito decide, contra o que costuma vir. */
+  escrito: 0.72,
+  /** Os nomes do programa no começo de uma instrução e no meio de uma conta. */
+  nomesNoInicio: 40,
+  nomesNoValor: 55,
+};
+
+/** Até onde uma frase parecida é comparada. */
+const FRASE = 8;
+
+/** Quantos pedaços antes de `i` são iguais aos últimos escritos (um número vale por outro). */
+function frasesIguais(v: Pedaco[], i: number, fim: Pedaco[]) {
+  let n = 0;
+  while (n < FRASE && i - 1 - n >= 0 && fim.length - 1 - n >= 0) {
+    const a = v[i - 1 - n];
+    const b = fim[fim.length - 1 - n];
+    if (a.tipo !== b.tipo || (a.tipo !== 'v' && a.p !== b.p)) break;
+    n++;
+  }
+  return n;
+}
+
+/** Os nomes que a instrução do cursor torna mais prováveis, ou menos, e por quanto. */
+function daInstrucao(v: Pedaco[], cx: Contexto): Map<string, number> {
+  const m = new Map<string, number>();
+  const vezes = (nome: string, x: number) => m.set(nome, (m.get(nome) ?? 1) * x);
+  if (cx.lugar === 'inicio') {
+    for (const n of daCondicao(v, true)) vezes(n, SINAIS.daCondicao);
+    if (cx.blocos.includes('laco')) for (const n of acumuladores(v)) vezes(n, SINAIS.acumula);
+  } else if (cx.lugar === 'membro' && cx.antes === 'isto.' && cx.funcao === 'construtor') doConstrutor(v, vezes);
+  if ((cx.lugar === 'inicio' || cx.lugar === 'valor') && !cx.blocos.includes('funcao'))
+    for (const n of semUso(v)) vezes(n, SINAIS.semUso);
+  if (cx.lugar === 'membro') for (const n of membrosSemUso(v)) vezes(n, SINAIS.membroSemUso);
+  if (cx.lugar !== 'valor') return m;
+  for (const n of daCondicao(v, false)) vezes(n, SINAIS.daCondicaoNoValor);
+  const recebeu = daInstrucaoDeCima(v);
+  if (recebeu) vezes(recebeu, SINAIS.acabouDeReceber);
+  // o começo da instrução, e o `(` mais de dentro ainda aberto
+  let i = v.length - 1;
+  let fundo = 0;
+  let chamada = -1;
+  let argumento = 0;
+  for (; i >= 0; i--) {
+    const c = v[i];
+    if (c.t === ')' || c.t === ']' || c.t === '}') fundo++;
+    else if (c.t === '(' || c.t === '[' || c.t === '{') {
+      if (fundo === 0 && c.t === '{') break;
+      if (fundo === 0 && chamada < 0) chamada = c.t === '(' ? i : -2;
+      if (fundo > 0) fundo--;
+    } else if (c.t === ';' && fundo === 0) break;
+    else if (c.t === ',' && fundo === 0 && chamada === -1) argumento++;
+    if (c.linha && fundo === 0 && chamada === -1) {
+      i--;
+      break;
+    }
+  }
+  const inicio = i + 1;
+  const frase = v.slice(inicio);
+  const igual = frase.findIndex((c) => /^(?:[-+*/%]|\*\*)?=$/.test(c.t));
+  const simples = (k: number) => frase[k]?.tipo === 'n' && frase[k - 1]?.t !== '.' && frase[k + 1]?.t !== '.' && frase[k + 1]?.t !== '(';
+  if (igual > 0 && frase[igual].t === '=') {
+    const alvo = frase[igual - 1];
+    if (frase[igual - 2]?.t === '.' && frase[igual - 3]?.p === 'isto') {
+      if (igual === frase.length - 1) vezes(alvo.t, SINAIS.mesmoCampo);
+    } else if (igual === 1) vezes(alvo.t, SINAIS.recebe);
+  }
+  // o parâmetro que está sendo preenchido
+  if (chamada > 0 && v[chamada - 1].tipo === 'n') {
+    const nome = v[chamada - 1].t;
+    for (let k = v.length - 1; k > 0; k--) {
+      if (v[k].t !== '(' || k === chamada) continue;
+      const eh = (v[k - 1].t === nome && v[k - 2]?.p === 'funcao') || (v[k - 1].p === 'construtor' && classeEmVolta(v, k) === nome) || (v[k - 1].t === nome && v[k - 1].linha && v[chamada - 2]?.t === '.');
+      if (!eh) continue;
+      let n = 0;
+      let dentro = 0;
+      for (let j = k + 1; j < v.length; j++) {
+        const t = v[j].t;
+        if (dentro === 0 && n === argumento && v[j].tipo === 'n') {
+          vezes(v[j].t, SINAIS.parametro);
+          break;
+        }
+        if (/^[([{<]$/.test(t)) dentro++;
+        else if (t === ')' && dentro === 0) break;
+        else if (/^[)\]}>]$/.test(t)) dentro--;
+        else if (t === ',' && dentro === 0) n++;
+      }
+      break;
+    }
+  }
+  // o que já entrou na conta sai da frente, e entra o declarado logo depois dele
+  const conta = frase.slice(igual > 0 ? igual + 1 : 0);
+  let ultimo = '';
+  conta.forEach((_, k) => {
+    if (simples(k + (igual > 0 ? igual + 1 : 0)) && !RESERVADAS.has(conta[k].p)) {
+      if (conta[k].t !== ultimo) vezes(conta[k].t, m.has(conta[k].t) ? 1 : SINAIS.repetido);
+      ultimo = conta[k].t;
+    }
+  });
+  if (ultimo) {
+    // só se os dois nasceram do mesmo jeito: `var a = 1; var b = 2;`, `(x: real, y: real)`
+    const jeito = (k: number) => `${v[k + 1]?.t} ${v[k + 2]?.tipo === 'v' ? '1' : v[k + 2]?.t}`;
+    const declarados = v.map((_, k) => k).filter((k) => v[k].tipo === 'n' && ehDeclarado(v, k));
+    const k = declarados.findLastIndex((d) => v[d].t === ultimo);
+    const [este, outro] = [declarados[k], declarados[k + 1]];
+    if (k >= 0 && outro !== undefined && v[outro].t !== ultimo && jeito(este) === jeito(outro)) vezes(v[outro].t, SINAIS.seguinte);
+  }
+  return m;
+}
+
+/** O nome de `var x`, `var a, b`, `para cada x` ou de um parâmetro `x: tipo`. */
+function ehDeclarado(v: Pedaco[], k: number) {
+  const a = v[k - 1];
+  if (!a) return false;
+  if (DECLARAM.has(a.p) && a.tipo === 'n' && !RESERVADAS.has(v[k].p)) return true;
+  return (a.t === '(' || a.t === ',') && v[k + 1]?.t === ':';
+}
+
+/**
+ * Os nomes da condição do `se` ou `enquanto` de agora. Só na primeira instrução do `se`; no
+ * `enquanto`, até o bloco dar um valor novo a eles (é o que faz o laço terminar).
+ */
+function daCondicao(v: Pedaco[], noInicio: boolean) {
+  let fundo = 0;
+  let i = v.length - 1;
+  let instrucoes = 0;
+  for (; i >= 0; i--) {
+    if (v[i].t === '}') fundo++;
+    else if (v[i].t === '{' && fundo-- === 0) break;
+    else if (v[i].t === ';' && fundo === 0) instrucoes++;
+  }
+  let j = i - 1;
+  while (j >= 0 && v[j].p !== 'se' && v[j].p !== 'enquanto' && !/^[;{}]$/.test(v[j].t)) j--;
+  const laco = v[j]?.p === 'enquanto';
+  if (j < 0 || (v[j].p !== 'se' && !laco) || (instrucoes > 0 && !(laco && noInicio))) return [];
+  const nomes = new Set<string>();
+  for (let k = j + 1; k < i; k++) if (v[k].tipo === 'n' && v[k - 1].t !== '.' && v[k + 1].t !== '(' && !RESERVADAS.has(v[k].p)) nomes.add(v[k].t);
+  for (let k = i; k < v.length - 1; k++) if (/^[-+*/%]?=$/.test(v[k + 1].t)) nomes.delete(v[k].t);
+  return nomes;
+}
+
+/** `total` depois de `total = total + x;` ou de `var total = 0;`. */
+function daInstrucaoDeCima(v: Pedaco[]) {
+  let i = v.length - 1;
+  while (i >= 0 && !/^[;{}]$/.test(v[i].t)) i--;
+  if (v[i]?.t !== ';') return '';
+  let j = i - 1;
+  while (j > 0 && !/^[;{}]$/.test(v[j - 1].t)) j--;
+  if (v[j]?.p === 'var' || v[j]?.p === 'const') j++;
+  return v[j]?.tipo === 'n' && /^(?:[-+*/%]|\*\*)?=$/.test(v[j + 1]?.t ?? '') ? v[j].t : '';
+}
+
+/** Declaradas com `var` antes do laço de agora e sem receber valor dentro dele. */
+function acumuladores(v: Pedaco[]) {
+  let fundo = 0;
+  let abre = -1;
+  for (let i = v.length - 1; i >= 0 && abre < 0; i--) {
+    if (v[i].t === '}') fundo++;
+    else if (v[i].t === '{') {
+      if (fundo > 0) fundo--;
+      else for (let j = i - 1; j >= 0 && !/^[;{}]$/.test(v[j].t) && abre < 0; j--) if (v[j].p === 'para' || v[j].p === 'enquanto' || v[j].p === 'repita') abre = j;
+    }
+  }
+  if (abre < 0) return [];
+  const nomes = new Set<string>();
+  for (let i = Math.max(1, abre - 200); i < abre; i++) if (v[i - 1].p === 'var' && v[i].tipo === 'n') nomes.add(v[i].t);
+  for (let i = abre; i < v.length; i++) if (v[i].linha) nomes.delete(v[i].t);
+  return nomes;
+}
+
+/** Funções declaradas que ninguém chamou ainda. */
+function semUso(v: Pedaco[]) {
+  const nomes = new Set<string>();
+  for (let i = 1; i < v.length; i++) {
+    if (v[i].tipo !== 'n') continue;
+    if (v[i - 1].p === 'funcao') nomes.add(v[i].t);
+    else if (v[i + 1]?.t === '(') nomes.delete(v[i].t);
+  }
+  return nomes;
+}
+
+/** Métodos e atributos escritos no corpo de uma classe que ainda não vieram depois de um ponto. */
+function membrosSemUso(v: Pedaco[]) {
+  const nomes = new Set<string>();
+  const usados = new Set<string>();
+  for (let i = 1; i < v.length; i++) {
+    if (v[i].tipo !== 'n') continue;
+    if (v[i - 1].t === '.') usados.add(v[i].t);
+    else if ((v[i].linha || /^(?:privado|publico|protegido|estatico)$/.test(v[i - 1].p)) && /^[:(]$/.test(v[i + 1]?.t ?? '') && !RESERVADAS.has(v[i].p)) nomes.add(v[i].t);
+  }
+  for (const n of usados) nomes.delete(n);
+  return nomes;
+}
+
+/** `isto.` no construtor: primeiro os atributos dos parâmetros que faltam guardar. */
+function doConstrutor(v: Pedaco[], vezes: (nome: string, x: number) => void) {
+  let i = v.length - 1;
+  while (i > 0 && v[i].p !== 'construtor') i--;
+  let j = i + 2;
+  for (; j < v.length && v[j].t !== '{'; j++) if (v[j].tipo === 'n' && /^[(,]$/.test(v[j - 1].t)) vezes(v[j].t, SINAIS.doConstrutor);
+  for (; j + 3 < v.length; j++) if (v[j].p === 'isto' && v[j + 1].t === '.' && v[j + 3].t === '=') vezes(v[j + 2].t, SINAIS.jaRecebeu);
+}
+
+/** As palavras dos textos entre aspas da linha do cursor, sem as que ligam uma frase. */
+function falados(texto: string): string[] {
+  const linha = texto.slice(texto.lastIndexOf('\n') + 1);
+  if (!/["']/.test(linha)) return [];
+  const ditas = [...linha.matchAll(/"([^"]*)(?:"|$)|'([^']*)'/g)].map((m) => m[1] ?? m[2]).join(' ');
+  return (semAcento(ditas.replace(/\$\{[^}]*\}?/g, ' ')).match(/[a-z0-9]{3,}/g) ?? []).slice(-12);
+}
+
+/** `precoFinal` fala de `preco final`: quantas partes do nome aparecem nas palavras ditas. */
+function falaDe(nome: string, ditas: string[]) {
+  const partes = nome.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[ _]+/).map(semAcento).filter((x) => x.length > 2);
+  if (!partes.length) return 0;
+  // o plural e o singular contam: `notas` e `nota`
+  const sim = (x: string) => ditas.some((d) => d === x || (Math.abs(d.length - x.length) <= 2 && (d.startsWith(x) || x.startsWith(d))));
+  return partes.filter(sim).length / partes.length;
+}
+
+function classeEmVolta(v: Pedaco[], k: number) {
+  let fundo = 0;
+  for (let i = k; i > 0; i--) {
+    if (v[i].t === '}') fundo++;
+    else if (v[i].t === '{' && fundo-- === 0) {
+      for (let j = i - 1; j >= 0 && !v[j].linha; j--) if (CORPOS.has(v[j].p)) return v[j + 1]?.t;
+      if (CORPOS.has(v[i - 2]?.p)) return v[i - 1].t;
+      for (let j = i - 1; j >= Math.max(0, i - 12); j--) if (CORPOS.has(v[j].p)) return v[j + 1]?.t;
+      return undefined;
+    }
+  }
+  return undefined;
+}
 
 /** O que o programa já escreveu, com mais peso para o que está perto e no mesmo lugar da frase. */
 function usosDe(v: Pedaco[], depois: Pedaco[], cx: Contexto): { usos: Map<string, Uso>; soma: number } {
@@ -456,7 +728,8 @@ function usosDe(v: Pedaco[], depois: Pedaco[], cx: Contexto): { usos: Map<string
     const comeco = !a || /^[;{}]$/.test(a.t) || c.linha;
     if (cx.lugar === 'inicio' && !comeco && RESERVADAS.has(c.p)) return;
     const mesmo = cx.lugar === 'inicio' ? comeco : antes === cx.antes;
-    const w = fator * (Math.exp(-d / 25) + 0.35 * Math.exp(-d / 200) + 0.04) * (mesmo ? 3 : cx.lugar === 'inicio' ? 0.5 : 1);
+    const iguais = mesmo && fator === 1 ? frasesIguais(lista, i, v) : 0;
+    const w = fator * (SINAIS.colado * Math.exp(-d / SINAIS.alcance) + SINAIS.perto * Math.exp(-d / 200) + SINAIS.longe) * (mesmo ? SINAIS.mesmoLugar : cx.lugar === 'inicio' ? 0.5 : 1) * (1 + SINAIS.frase * Math.max(0, iguais - 1));
     const u = usos.get(c.t);
     if (u) {
       u.perto += w;
@@ -487,9 +760,11 @@ export function pesador(texto: string, seguinte: string, sugerido: string): { cx
   const novaLinha = /(?:^|\n)[ \t]*$/.test(texto);
   const cx = contextoDe(v, sugerido, novaLinha, texto);
   const { usos, soma } = usosDe(v, pedacos(seguinte), cx);
+  const instrucao = daInstrucao(v, cx);
+  const ditas = cx.lugar === 'valor' || cx.lugar === 'membro' ? falados(texto) : [];
   const nomes = DOS_NOMES[cx.lugar];
   // num programa que mal começou, o que costuma vir conta mais do que o que já veio
-  const fe = (0.72 * soma) / (soma + 5);
+  const fe = (SINAIS.escrito * soma) / (soma + 5);
   const peso = (c: Candidato) => {
     const palavra = c.tipo === 'keyword' || (c.tipo === 'constant' && PALAVRAS_DE_VALOR.has(semAcento(c.rotulo)));
     const chave = semAcento(c.rotulo.split(' ')[0]);
@@ -519,7 +794,9 @@ export function pesador(texto: string, seguinte: string, sugerido: string): { cx
     // o tipo que se espera ali: numa condição quase sempre vem uma comparação, então pesa menos
     const condicao = ['se', 'enquanto', 'e', 'ou', 'nao', 'ate'].includes(cx.antes);
     if (cx.lugar === 'valor' || cx.lugar === 'membro') p *= c.grupo === 0 ? (condicao ? 1.6 : 3) : c.grupo === 1 ? (condicao ? 1.2 : 1.7) : 1;
-    if (u?.nova && !palavra) p *= NOVA;
+    if (u?.nova && !palavra) p *= SINAIS.nova;
+    if (!palavra) p *= instrucao.get(c.rotulo) ?? 1;
+    if (ditas.length && !palavra && c.grupo < 4) p *= 1 + (SINAIS.falado - 1) * falaDe(c.rotulo, ditas);
     // `super.` quase sempre chama o método que está sendo sobrescrito
     if (cx.antes === 'super.' && c.rotulo === cx.funcao) p *= 20;
     return p * (DO_TRECHO[c.rotulo] ?? 1);
@@ -527,4 +804,4 @@ export function pesador(texto: string, seguinte: string, sugerido: string): { cx
   return { cx, peso };
 }
 
-const nomesOuPalavras = (cx: Contexto, nomes: number) => (cx.lugar === 'depois' ? 12 : cx.lugar === 'corpo' ? 6 : nomes + 40);
+const nomesOuPalavras = (cx: Contexto, nomes: number) => (cx.lugar === 'depois' ? 12 : cx.lugar === 'corpo' ? 6 : cx.lugar === 'inicio' ? SINAIS.nomesNoInicio : cx.lugar === 'valor' ? SINAIS.nomesNoValor : nomes + 40);
