@@ -325,7 +325,7 @@ impl Config {
                 conferir_chaves(b, "backup", &["pasta", "hora_utc", "manter"])?;
                 Some(BackupConfig {
                     pasta: texto(b, "backup", "pasta")?
-                        .map(&caminho)
+                        .map(caminho)
                         .unwrap_or_else(|| dados.join("backups")),
                     hora_utc: inteiro(b, "backup", "hora_utc", 0, 23)?.unwrap_or(6),
                     manter: inteiro(b, "backup", "manter", 1, 3650)?.unwrap_or(14) as usize,
@@ -361,8 +361,8 @@ impl Config {
                 "privacidade",
                 &["termos", "politica", "contato", "versao"],
             )?;
-            privacidade.termos = texto(pv, "privacidade", "termos")?.map(&caminho);
-            privacidade.politica = texto(pv, "privacidade", "politica")?.map(&caminho);
+            privacidade.termos = texto(pv, "privacidade", "termos")?.map(caminho);
+            privacidade.politica = texto(pv, "privacidade", "politica")?.map(caminho);
             privacidade.contato = texto(pv, "privacidade", "contato")?
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty());
