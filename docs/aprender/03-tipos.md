@@ -120,7 +120,7 @@ erro[E2003]: tipo incompatível na atribuição
   |            |
   |            a variável é inteiro
   |
-  = explicação: real não vira inteiro sozinho, porque perderia a parte fracionária
+  = explicação: real não é convertido para inteiro automaticamente, porque perderia a parte fracionária
   = sugestão: para descartar a fração use inteiro(valor); para arredondar use inteiro(arredondar(valor))
   = saiba mais: gandr explicar E2003
 

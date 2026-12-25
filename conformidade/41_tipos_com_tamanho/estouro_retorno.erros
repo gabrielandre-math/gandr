@@ -7,7 +7,7 @@ erro[E3026]: estouro: 4000000000 não cabe em int (-2147483648 a 2147483647)
   = pilha de chamadas (a mais recente primeiro):
       em dobro (estouro_retorno.gandr:2:13)
       em principal (estouro_retorno.gandr:5:9)
-  = explicação: int é um inteiro de 32 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria -294967296 em silêncio
+  = explicação: int é um inteiro de 32 bits; o Gandr para em vez de guardar um valor errado, como o C# num bloco `checked`. Sem `checked`, o C# guardaria -294967296 sem avisar
   = sugestão: use um tipo maior (long ou inteiro) ou confira o valor antes de guardar
   = saiba mais: gandr explicar E3026
 

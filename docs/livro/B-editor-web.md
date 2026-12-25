@@ -107,9 +107,9 @@ fixos, sem conversa livre.
 - **Pedir uma dica**, no painel do exercício: o próximo passo, sem a
   resposta.
 
-Em Preferências, na parte **Ajuda da IA**, escolha o provedor e quanto a IA
-pode mostrar. Assim que o provedor está pronto (chave guardada, conta
-conectada ou Ollama aberto), a lista de modelos vem sozinha e o recomendado
+Em Preferências, na parte **Ajuda da IA**, escolha o provedor e o nível de
+ajuda. Assim que o provedor está pronto (chave guardada, conta
+conectada ou Ollama aberto), a lista de modelos é carregada automaticamente e o recomendado
 fica escolhido; se nenhum modelo foi escolhido ainda, o primeiro pedido faz o
 mesmo, sem passar por Preferências. Na lista, **Outro modelo...** abre um
 campo para digitar o nome. Nos modelos que pensam antes de responder (a linha

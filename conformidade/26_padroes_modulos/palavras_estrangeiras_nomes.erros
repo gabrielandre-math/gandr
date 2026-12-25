@@ -13,7 +13,7 @@ erro[E2101]: `quebrar` não foi definido
 9 |         quebrar;
   |         ^^^^^^^ nome desconhecido
   |
-  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina sozinho
+  = sugestão: em Gandr o laço é interrompido com `sustar`; no `escolha`, cada `caso` já termina automaticamente
   = saiba mais: gandr explicar E2101
 
 erro[E2101]: `print` não foi definido
