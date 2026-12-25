@@ -167,7 +167,7 @@ export function laco(c: Caixa, lado: 1 | -1): Ponto[] {
 }
 
 /** Desenha um passo, com o centro da primeira roda em (0, 0). */
-function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, ms: Medida[]): Peca[] {
+function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, ms: Medida[], jaForam: Set<string>): Peca[] {
   const caixas = new Map<string, Caixa>();
   const m = ms[0];
   const [mx, my] = [ms[0].rx + ms[1].rx, ms[0].ry + ms[1].ry];
@@ -190,7 +190,17 @@ function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, ms: Medida[]): Pe
       const x = fx + ultima.rx + m.w + 70;
       while ([...caixas.values()].some((c) => Math.abs(c.x - x) < m.w && Math.abs(c.y - y) < m.h + 30)) y += 12;
       caber(k, [x, y]);
-    } else caber(k, [(i - (fora.length - 1) / 2) * (m.w + 24), fy + ultima.ry + m.h + 58]);
+    } else {
+      // de quem ele aponta para o lado de fora, para a seta não cortar a roda
+      const alvo = caixas.get(l.prox.get(k) ?? '');
+      // quem ainda vai entrar espera embaixo: só quem já esteve nela sobe para o lado do alvo
+      const emCima = !!alvo && jaForam.has(k) && usadas < 2 && alvo.y < fy - ultima.ry * 0.45;
+      let x = !alvo ? (i - (fora.length - 1) / 2) * (m.w + 24) : emCima ? alvo.x + Math.min(m.w + 40, Math.max(ultima.rx, 90)) : alvo.x;
+      const y = emCima ? fy - ultima.ry - m.h - 46 : fy + ultima.ry + m.h + 58;
+      const lado = x > 0 ? -1 : 1;
+      while ([...caixas.values()].some((c) => Math.abs(c.x - x) < (c.w + l.nos.get(k)!.largura!) / 2 + 16 && Math.abs(c.y - y) < m.h + 20)) x += 12 * lado;
+      caber(k, [x, y]);
+    }
   });
 
   const pecas: Peca[] = [];
@@ -323,10 +333,13 @@ export function emRodas(passos: Passo[]): void {
     const w = Math.max(...xs.flatMap(({ l }) => [...l.nos.values()].map((q) => q.largura!)));
     const h = [...xs[0].l.nos.values()][0].altura!;
     let e: Estado = { onde: new Map() };
+    let antes = new Set<string>();
     const quadros = xs.map(({ d, l }) => {
       const vs = emVolta(l, e);
+      const jaForam = [...e.onde.keys()].every((k) => antes.has(k)) ? antes : new Set([...antes, ...e.onde.keys()]);
+      antes = jaForam;
       e = porNaRoda(vs, e);
-      return { d, l, vs, e };
+      return { d, l, vs, e, jaForam };
     });
     // cada roda tem o tamanho que ela pede no trecho
     const cabem = [1, 1];
@@ -336,7 +349,7 @@ export function emRodas(passos: Passo[]): void {
     }
     for (const deLado of [true, false]) {
       const ms = cabem.map((n) => medir(n, w, h, deLado));
-      const feitos = quadros.map((q) => desenhar(q.d, q.l, q.vs, q.e, ms));
+      const feitos = quadros.map((q) => desenhar(q.d, q.l, q.vs, q.e, ms, q.jaForam));
       const ps = feitos.flatMap((f) => f.flatMap(cantos));
       const borda = (i: 0 | 1, f: (a: number, b: number) => number) => ps.reduce((s, p) => f(s, p[i]), i === 0 ? ps[0][0] : ps[0][1]);
       const [x0, y0] = [borda(0, Math.min) - 10, borda(1, Math.min) - 8];

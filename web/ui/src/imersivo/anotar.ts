@@ -1,0 +1,157 @@
+// O que o programa sabe de cada vértice de um grafo, escrito embaixo dele: o
+// dicionário que tem os vértices como chaves (`cor["RJ"]`), o vetor de sim e
+// não com uma casa por vértice (`critico[v]`) e, num grafo de números, a medida
+// que cada um tem (`altura[i]`).
+import { ehRef, type Desenho, type Passo, type Peca, type Valor } from './rastro';
+
+const LINHAS = 3;
+const ALTO = 13;
+const limpo = (v: Valor | undefined) => (v?.texto ?? '').replace(/^["`]([\s\S]*)["`]$/, '$1');
+const ehVertice = (q: Peca) => !!q.chave && (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && !/^o\d+$/.test(q.chave);
+const ehNota = (q: Peca) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '');
+
+/** As coleções que a função de agora alcança por um nome: as variáveis dela, as do programa e os campos dos objetos na mão. */
+function colecoes(p: Passo): Map<number, string> {
+  const m = new Map<number, string>();
+  // de dois com o mesmo nome, vale o da chamada de agora
+  const usados = new Set<string>();
+  const por = (id: number, nome: string) => {
+    if (m.has(id) || usados.has(nome)) return;
+    usados.add(nome);
+    m.set(id, nome);
+  };
+  const vs = [...(p.quadros[p.quadros.length - 1]?.variaveis ?? []), ...p.globais];
+  for (const { nome, valor } of vs) {
+    if (!ehRef(valor)) continue;
+    const c = p.montao[String(valor.ref)];
+    if (c?.itens || c?.entradas) por(valor.ref, nome);
+    else for (const [campo, v] of Object.entries(c?.campos ?? {})) if (ehRef(v)) por(v.ref, campo);
+  }
+  return m;
+}
+
+/** O que a coleção diz de cada vértice, pela chave da peça dele. Nada quando ela não fala dos vértices. */
+function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Peca[], ponteiros: Set<string>): { tipo: 'sim' | 'medida'; de: Map<string, string>; cheio: boolean } | null {
+  const c = p.montao[String(id)];
+  if (c?.entradas?.length) {
+    const porTexto = new Map(vertices.map((q) => [q.texto!, q.chave!]));
+    const de = new Map<string, string>();
+    let sins = 0;
+    for (const [k, v] of c.entradas) {
+      const onde = porTexto.get(limpo(k));
+      const t = limpo(v);
+      // o que leva a outro vértice é uma ligação, e ela já está desenhada
+      if (!onde || ehRef(v) || !v.texto || (v.tipo !== 'lógico' && t.length > 8) || porTexto.has(t)) return null;
+      de.set(onde, t);
+      if (v.tipo === 'lógico') sins++;
+    }
+    return { tipo: sins === c.entradas.length ? 'sim' : 'medida', de, cheio: de.size === vertices.length && [...de.values()].every((t) => t === 'verdadeiro') };
+  }
+  const xs = c?.itens;
+  if (!xs || xs.length !== vertices.length || xs.length < 3 || !d.pintura?.chaves.length) return null;
+  if (!p.usos?.[nome]?.some((x) => ponteiros.has(x))) return null;
+  const sim = xs.every((v) => v.tipo === 'lógico');
+  // com nomes nos vértices, só o sim e não: o número de cada um o núcleo já escreve quando ele muda
+  if (!sim && !(xs.every((v) => v.tipo === 'inteiro') && vertices.every((q) => /^\d+$/.test(q.texto ?? '')))) return null;
+  // `pai[v]`: o número é o de outro vértice, e isso é uma ligação
+  if (!sim && xs.every((v) => Number(v.texto) >= -1 && Number(v.texto) < xs.length)) return null;
+  return { tipo: sim ? 'sim' : 'medida', de: new Map(xs.map((v, i) => [d.pintura!.chaves[i], limpo(v)])), cheio: sim && xs.every((v) => v.texto === 'verdadeiro') };
+}
+
+/** Escreve embaixo dos vértices o que as coleções do programa dizem deles, com o mesmo conteúdo do começo ao fim. */
+export function anotarVertices(passos: Passo[]): void {
+  /** De cada grafo, as coleções que falam dos vértices dele em todo passo em que têm alguma coisa. */
+  const servem = new Map<number, Map<number, { nome: string; tipo: 'sim' | 'medida'; variam: Set<string>; muda: boolean; cheio: boolean; antes?: unknown }>>();
+  const recusadas = new Set<string>();
+  /** As variáveis que em algum passo dizem um vértice de cada grafo. */
+  const ponteiros = new Map<number, Set<string>>();
+  /** Os grafos em que o núcleo já sabe quem foi visitado. */
+  const comVistos = new Set<number>();
+  for (const p of passos)
+    for (const d of p.desenhos)
+      if (d.forma === 'grafo' && d.cena) {
+        const s = ponteiros.get(d.id) ?? ponteiros.set(d.id, new Set()).get(d.id)!;
+        for (const n of d.pintura?.ponteiros ?? []) s.add(n);
+        if (d.pintura?.vistos) comVistos.add(d.id);
+      }
+  const doPasso = new Map<Passo, Map<number, string>>();
+  for (const p of passos) {
+    const grafos = p.desenhos.filter((d) => d.forma === 'grafo' && d.cena);
+    if (!grafos.length) continue;
+    const nomes = colecoes(p);
+    doPasso.set(p, nomes);
+    for (const d of grafos) {
+      const vertices = d.cena!.pecas.filter(ehVertice);
+      if (vertices.length < 3 || vertices.length > 24) continue;
+      for (const [id, nome] of nomes) {
+        const k = `${d.id}/${nome}`;
+        if (id === d.id || id + 1e9 === d.id || recusadas.has(k)) continue;
+        const c = p.montao[String(id)];
+        if (!c || !(c.itens?.length || c.entradas?.length)) continue;
+        // o que o núcleo já escreveu
+        if (d.cena!.pecas.some((q) => ehNota(q) && q.texto!.startsWith(`${nome} `))) {
+          recusadas.add(k);
+          continue;
+        }
+        const m = servem.get(d.id) ?? servem.set(d.id, new Map()).get(d.id)!;
+        const ja = m.get(id);
+        if (ja && ja.antes === c) continue;
+        const x = doVertice(p, d, id, nome, vertices, ponteiros.get(d.id)!);
+        if (!x) {
+          if (c.entradas || c.itens!.length === vertices.length) recusadas.add(k);
+          continue;
+        }
+        const r = ja ?? { nome, tipo: x.tipo, variam: new Set<string>(), muda: false, cheio: false };
+        if (ja && ja.antes !== c) r.muda = true;
+        r.antes = c;
+        r.cheio ||= x.cheio;
+        for (const v of x.de.values()) r.variam.add(v);
+        m.set(id, r);
+      }
+    }
+  }
+  if (!servem.size) return;
+  const feitos = new Map<unknown, Map<string, Desenho>>();
+  for (const p of passos) {
+    const nomes = doPasso.get(p);
+    if (!nomes) continue;
+    p.desenhos = p.desenhos.map((original) => {
+      let d = original;
+      const m = servem.get(d.id);
+      if (d.forma !== 'grafo' || !d.cena || !m) return d;
+      const vertices = d.cena.pecas.filter(ehVertice);
+      const linhas = new Map<string, number>();
+      for (const q of d.cena.pecas) if (ehNota(q)) linhas.set(q.chave!.replace(/\.r\d+$/, ''), Math.max(linhas.get(q.chave!.replace(/\.r\d+$/, '')) ?? 0, Number(/\d+$/.exec(q.chave!)![0]) + 1));
+      const jaTem = Math.max(0, ...linhas.values());
+      // quem já foi visitado é a cor do vértice: um sim que chega a todos não separa ninguém
+      const quais = [...m].filter(([id, x]) => nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`) && (x.tipo === 'sim' ? x.variam.has('verdadeiro') && !x.cheio : x.variam.size > 1 || x.muda));
+      const notas: Peca[] = [];
+      let k = jaTem;
+      for (const [id, x] of quais.sort((a, b) => Number(b[1].muda) - Number(a[1].muda) || a[0] - b[0])) {
+        // uma medida que nunca muda só entra quando o vértice ainda não diz mais nada
+        if (k >= LINHAS || (x.tipo === 'medida' && !x.muda && k > 1)) continue;
+        const r = doVertice(p, d, id, x.nome, vertices, ponteiros.get(d.id)!);
+        if (!r) continue;
+        for (const q of vertices) {
+          const t = r.de.get(q.chave!);
+          if (t === undefined || (x.tipo === 'sim' && t !== 'verdadeiro')) continue;
+          const [cx, fundo] = q.tipo === 'circulo' ? [q.cx!, q.cy! + q.r!] : [q.x! + q.largura! / 2, q.y! + q.altura!];
+          notas.push({ tipo: 'texto', chave: `${q.chave}.r${k}`, x: cx, y: fundo + 13 + k * ALTO, texto: x.tipo === 'sim' ? x.nome : `${x.nome} ${t}`, ancora: 'middle', pequeno: true } as Peca);
+        }
+        k++;
+      }
+      if (!comVistos.has(d.id)) {
+        // o sim que o programa anota em cada um diz quem já foi visitado
+        const marca = [...m].find(([id, x]) => x.tipo === 'sim' && x.cheio && nomes.has(id) && !recusadas.has(`${d.id}/${x.nome}`));
+        const r = marca && doVertice(p, d, marca[0], marca[1].nome, vertices, ponteiros.get(d.id)!);
+        if (r) d = { ...d, pintura: { chaves: [], ponteiros: [], andam: [], ...d.pintura, vistos: [...r.de].filter(([, t]) => t === 'verdadeiro').map(([c]) => c) } };
+      }
+      if (!notas.length) return d;
+      const chave = notas.map((q) => `${q.chave}=${q.texto}`).join('|');
+      const doDesenho = feitos.get(original.cena) ?? feitos.set(original.cena, new Map()).get(original.cena)!;
+      let r = doDesenho.get(chave);
+      if (!r || r.pintura !== d.pintura || r.apontam !== d.apontam) doDesenho.set(chave, (r = { ...d, cena: { ...original.cena!, altura: original.cena!.altura + (k - jaTem) * ALTO + (jaTem ? 0 : 6), pecas: [...original.cena!.pecas, ...notas] } }));
+      return r;
+    });
+  }
+}

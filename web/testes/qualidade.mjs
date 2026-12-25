@@ -139,6 +139,18 @@ function foraDaTela(ts, tela) {
   return null;
 }
 
+/** Uma ponta de seta com outra peça desenhada em cima do meio dela. */
+function pontaTapada(ts) {
+  for (const [i, t] of ts.entries()) {
+    if (t.o !== 'pol' || t.p.length !== 3 || t.a < 0.5) continue;
+    // o meio da ponta, que é o que se vê dela
+    const [x, y] = [0, 1].map((e) => t.p[0][e] * 0.5 + (t.p[1][e] + t.p[2][e]) * 0.25);
+    const quem = ts.slice(i + 1).find((o) => o.a > 0.5 && o.c && (o.o === 'ret' ? x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h : o.o === 'cir' ? Math.hypot(x - o.x, y - o.y) < o.r : false));
+    if (quem) return `em ${Math.round(x)},${Math.round(y)}`;
+  }
+  return null;
+}
+
 /** O pedaço do segmento que passa por dentro do cerco. */
 function porDentro([ax, ay], [bx, by], [x0, x1, y0, y1]) {
   let [de, ate] = [0, 1];
@@ -199,19 +211,6 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
       const dentro = ps.slice(1).reduce((n, r, i) => n + porDentro(ps[i], r, [cerco[0] + 5, cerco[1] - 5, cerco[2] + 5, cerco[3] - 5]), 0);
       if (dentro > Math.min(24, b.w * 0.3)) {
         achou('seta', `${k} por dentro de ${c} "${b.texto}"`);
-        break;
-      }
-    }
-    if (k.startsWith('volta:')) continue;
-    for (const [tem, [x, y], de] of [[a.seta, q, ps[ps.length - 2]], [a.setaInicio, p, ps[1]]]) {
-      if (!(tem > 0.5)) continue;
-      const d = Math.hypot(x - de[0], y - de[1]) || 1;
-      // o meio da ponta, que é o que se vê dela
-      const meio = [x + ((de[0] - x) / d) * 8, y + ((de[1] - y) / d) * 8];
-      // a lateral de baixo de um bloco também tapa
-      const quem = pecas.find(([, b, c]) => b.camada > a.camada && b.oco < 0.5 && (b.forma === 'disco' ? Math.hypot(meio[0] - b.x, meio[1] - b.y - (meio[1] > b.y ? b.esp * 0.3 : 0)) < b.w / 2 - 3 : meio[0] > c[0] + 3 && meio[0] < c[1] - 3 && meio[1] > c[2] + 3 && meio[1] < c[3] - 3 + b.esp * 0.45)) ?? textos.find(([t, b, c]) => b.tapa && b.camada > a.camada && !t.startsWith('rotulo:') && perto(meio, c, b.tam * 0.2));
-      if (quem) {
-        achou('ponta', `${k} embaixo de ${quem[0]} "${quem[1].texto}"`);
         break;
       }
     }
@@ -313,6 +312,8 @@ async function olhar(p) {
         ja.add(k);
         (deles[k] ??= [0, `${i + 1}/${evs.length}: ${o}`])[0]++;
       });
+      const tapada = pontaTapada(m.quadro(arranjo, e, 1, '', { tema: m.TEMAS.escuro, tela, medir, semLegenda: true }));
+      if (tapada) (deles.ponta ??= [0, `${i + 1}/${evs.length}: ${tapada}`])[0]++;
       if (n % 3 !== 1 || arranjo.camera(e.para).passeia) continue;
       for (const u of [0.35, 0.62]) {
         const o = foraDaTela(m.quadro(arranjo, e, u, '', { tema: m.TEMAS.escuro, tela, medir, semLegenda: true }), tela);

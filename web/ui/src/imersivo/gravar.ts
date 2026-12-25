@@ -1,6 +1,9 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
+import { anotarVertices } from './anotar';
+import { indicesNosBaldes } from './nomes';
+import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
 import { comRegua, porCima } from './regua';
@@ -185,11 +188,20 @@ function fixarGrafos(passos: Passo[]) {
   const vertices = (d: Desenho) => d.cena!.pecas.filter(eVertice);
   const deles = new Map<number, { modelo: Desenho; nota: number; todos: Set<string> }>();
   const vistos = new Map<unknown, Desenho>();
+  // entre dois passos com tantas ligações, vale a forma em que o trecho fica mais tempo
+  const formaDe = new Map<unknown, string>();
+  const tempo = new Map<string, number>();
+  const forma = (d: Desenho) => {
+    let f = formaDe.get(d.cena);
+    if (f === undefined) formaDe.set(d.cena, (f = `${d.id}/${d.cena!.pecas.flatMap((q) => (q.tipo === 'linha' ? [q.chave] : [])).sort().join()}`));
+    return f;
+  };
+  for (const p of passos) for (const d of p.desenhos) if (d.forma === 'grafo' && d.cena) tempo.set(forma(d), (tempo.get(forma(d)) ?? 0) + 1);
   for (const p of passos)
     for (const d of p.desenhos) {
       if (d.forma !== 'grafo' || !d.cena) continue;
       const vs = vertices(d);
-      const nota = vs.length * 1e6 + linhas(d);
+      const nota = vs.length * 1e6 + linhas(d) + tempo.get(forma(d))! / (passos.length + 1);
       const g = deles.get(d.id);
       if (!g) deles.set(d.id, { modelo: d, nota, todos: new Set(vs.map((q) => q.chave!)) });
       else {
@@ -197,12 +209,12 @@ function fixarGrafos(passos: Passo[]) {
         if (nota > g.nota) [g.modelo, g.nota] = [d, nota];
       }
     }
-  const moldes = new Map<number, { onde: Map<string, Peca>; tracos: Map<string, Peca>; cena: NonNullable<Desenho['cena']> }>();
+  const moldes = new Map<number, { onde: Map<string, Peca>; tracos: Map<string, Peca>; cena: NonNullable<Desenho['cena']>; arcos: Map<string, [number, number][]> }>();
   for (const [id, { modelo, todos }] of deles) {
     const onde = new Map(vertices(modelo).map((q) => [q.chave!, q]));
     // um grafo que troca de vértices, ou que mostra um trecho por vez, segue o núcleo
     if ([...todos].some((k) => !onde.has(k)) || modelo.cena!.pecas.some((q) => q.chave === 'sobra')) continue;
-    moldes.set(id, { onde, tracos: new Map(modelo.cena!.pecas.filter((q) => q.chave && !eVertice(q)).map((q) => [q.chave!, q])), cena: modelo.cena! });
+    moldes.set(id, { onde, tracos: new Map(modelo.cena!.pecas.filter((q) => q.chave && !eVertice(q)).map((q) => [q.chave!, q])), cena: modelo.cena!, arcos: new Map() });
   }
   // dois grafos dos mesmos vértices ficam iguais: o de menos ligações usa o lugar do outro
   const notas = (id: number) => deles.get(id)!.modelo.cena!.pecas.filter((q) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '')).length;
@@ -249,6 +261,13 @@ function fixarGrafos(passos: Passo[]) {
           const [ux, uy] = [(bx - ax) / dist, (by - ay) / dist];
           const [i, f, lado] = [beira(va, ux, uy), beira(vb, ux, uy), outra ? 6 : 0];
           pontos = [[ax + ux * i - uy * lado, ay + uy * i + ux * lado], [bx - ux * f - uy * lado, by - uy * f + ux * lado]];
+          // por cima de outro vértice, ela passa por fora, sempre pelo mesmo lado
+          const doMolde = [...m.onde.values(), ...m.tracos.values()];
+          if (atras(pontos, noCaminho([...m.onde.values()], a, b), -2) >= 8) {
+            const jaFeito = m.arcos.get(q.chave!);
+            pontos = jaFeito ?? arco(pesoDe(va), pesoDe(vb), noCaminho(doMolde, a, b), [...m.arcos.values()]);
+            m.arcos.set(q.chave!, pontos);
+          }
         }
         novas.set(q.chave!, pontos);
         return { ...q, pontos };
@@ -286,6 +305,29 @@ function fixarGrafos(passos: Passo[]) {
       if (!r) vistos.set(d, (r = mudar(d)));
       return r;
     });
+  // os arcos que passam por fora pedem lugar em todo passo, para os vértices não se mexerem quando um aparece
+  const maiores = new Map([...moldes].flatMap(([id, m]) => {
+    const ps = [...m.arcos.values()].flat();
+    if (!ps.length) return [];
+    const [xs, ys] = [0, 1].map((i) => ps.map((p) => p[i]));
+    const vs = [...m.onde.values()].map(pesoDe);
+    const arcos: [number, number] = [Math.max(0, Math.min(...vs.map((v) => v.y - v.h / 2)) - Math.min(...ys)), Math.max(0, Math.max(...ys) - Math.max(...vs.map((v) => v.y + v.h / 2)))];
+    return [[id, { arcos, dx: Math.max(0, 5 - Math.min(...xs)), dy: Math.max(0, 5 - Math.min(...ys)), w: Math.max(...xs) + 6, h: Math.max(...ys) + 6 }] as const];
+  }));
+  const feitos = new Map<unknown, Desenho>();
+  if (maiores.size)
+    for (const p of passos)
+      p.desenhos = p.desenhos.map((d) => {
+        const x = d.forma === 'grafo' ? maiores.get(d.id) : undefined;
+        if (!x) return d;
+        let r = feitos.get(d);
+        if (!r) {
+          const { cena: c } = d;
+          const pecas = c!.pecas.map((q): Peca => ({ ...q, ...(q.x === undefined ? {} : { x: q.x + x.dx, y: q.y! + x.dy }), ...(q.cx === undefined ? {} : { cx: q.cx + x.dx, cy: q.cy! + x.dy }), pontos: q.pontos?.map(([a, b]): [number, number] => [a + x.dx, b + x.dy]) }));
+          feitos.set(d, (r = { ...d, cena: { ...c!, arcos: x.arcos, largura: Math.max(c!.largura, x.w) + x.dx, altura: Math.max(c!.altura, x.h) + x.dy, pecas } }));
+        }
+        return r;
+      });
 }
 
 /** `grafo de m`, `árvore de heap` e, quando os vetores é que fazem os nós, `lista em prox`. */
@@ -481,7 +523,9 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       soNaArvore(todos);
       foraDoHeap(todos);
       casasDosBits(todos);
+      anotarVertices(todos);
       fixarGrafos(todos);
+      indicesNosBaldes(todos);
       emRodas(todos);
       porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       comRegua(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));

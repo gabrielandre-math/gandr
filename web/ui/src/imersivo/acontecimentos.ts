@@ -12,12 +12,13 @@ import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade }
 import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, ultimasQueCabem, type Feita, type Linha } from './contas';
 import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
+import { comNomesDeQuemVoltou } from './nomes';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
 
 /** De onde sai um valor que voa para a conta. */
-export type Origem = { indice: string } | { casa: [number, number, number] } | { objeto: number } | { variavel: string } | { peca: string } | null;
+export type Origem = { indice: string } | { casa: [number, number, number] } | { objeto: number } | { no: number } | { variavel: string } | { peca: string } | null;
 export interface Operando {
   valor: string;
   /** Como está escrito no código: `v[j + 1]`. */
@@ -311,6 +312,13 @@ function pecasDos(d: Desenho, p: Passo, pecas: Record<string, number[]>, trechos
 
 /** De onde vem o operando `texto` da conta: índice, casa, campo de objeto ou variável. */
 function origem(texto: string, p: Passo, partes: Conta['partes'], pecas: Record<string, number[]>): Origem {
+  // `no`, `cauda!.prox`: o que se compara é o objeto para onde ele leva, não o de onde o campo foi lido
+  if (/^[\p{L}_][\p{L}\d_]*[!?]?(\.[\p{L}_][\p{L}\d_]*[!?]?)*$/u.test(texto)) {
+    const [raiz, ...campos] = texto.replace(/[!?]/g, '').split('.');
+    let v = variavel(p, raiz);
+    for (const c of campos) v = ehRef(v) ? p.montao[String(v.ref)]?.campos?.[c] : undefined;
+    if (ehRef(v) && p.montao[String(v.ref)]?.campos) return { no: v.ref };
+  }
   if (/^[\p{L}_][\p{L}\d_]*$/u.test(texto)) {
     const v = variavel(p, texto);
     if (!v) return null;
@@ -1769,7 +1777,7 @@ function deVoltaA(a: Passo, fundo: number, quem: Passo | undefined): Passo {
   const desenhos = a.desenhos.map((d) => {
     const dele = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     if (!dele) return d.espera ? d : { ...d, espera: true, apontados: [], trecho: undefined, trechoColunas: undefined };
-    return { ...d, nomes: dele.nomes, espera: dele.espera, apontados: agora(dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
+    return { ...comNomesDeQuemVoltou(d, dele, p), nomes: dele.nomes, espera: dele.espera, apontados: agora(dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
   });
   return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: agora(x.apontados)! })), reta: quem.reta, molde: quem };
 }

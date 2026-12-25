@@ -121,6 +121,8 @@ export interface Cena {
   largura: number;
   altura: number;
   pecas: Peca[];
+  /** Num grafo que não muda de lugar, o quanto os arcos dele chegam a subir acima dos vértices e a descer abaixo deles. */
+  arcos?: [number, number];
 }
 /** Uma variável que diz uma posição: 0 é a posição (ou a linha), 1 é a coluna. */
 export interface Apontado {
@@ -262,6 +264,8 @@ export interface Passo {
   regua?: Regua;
   /** Num momento entre dois passos, o passo de quem está falando: é dele que a cena copia o que fica à vista. */
   molde?: Passo;
+  /** Os nós que já saíram da estrutura: ninguém mais chega neles, e eles ainda apontam para quem ficou. */
+  sairam?: Set<string>;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
   /** Os nomes que a linha de agora usa. */
@@ -314,11 +318,16 @@ const comFim = new WeakMap<Rastro, Passo[]>();
 export function passosCrus(r: Rastro): Passo[] {
   const u = r.passos[r.passos.length - 1];
   if (!u || !r.acaba || r.erro) return r.passos;
+  // o passo do fim é um só: o que a cena anota nele vale para quem o lê depois
+  const pronto = fins.get(r);
+  if (pronto) return [...r.passos, pronto];
   // cada passo mostra a memória antes da linha dele: o que a última linha mudou só aparece em `depois`
   const memoria = r.depois ? { ...r.depois, desenhos: comIndices(r.depois, u), quadros: u.quadros.slice(0, 1).map((q) => ({ ...q, variaveis: [] })) } : { quadros: u.quadros.slice(0, 1), desenhos: u.desenhos.filter((d) => !d.espera) };
   const fim: Passo = { ...u, cena: undefined, pronta: undefined, valores: undefined, ...memoria, passo: u.passo + 1, saida: r.saida, contas: r.fim, objetos: { lidas: [], escritas: [], passadas: [] } };
+  fins.set(r, fim);
   return [...r.passos, fim];
 }
+const fins = new WeakMap<Rastro, Passo>();
 
 /** As linhas do arquivo em que o passo está. */
 export function linhasDe(r: Pick<Rastro, 'codigo' | 'arquivos'>): (arquivo?: string) => string[] {
