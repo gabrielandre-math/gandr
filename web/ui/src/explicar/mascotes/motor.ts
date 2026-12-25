@@ -3,19 +3,24 @@
 // encurvam e afinam perto da borda, e o mascote olha para aquele lado.
 // Só anima o que está na tela, com a página à vista, e dormindo desenha menos.
 import { fichaDe, PONTOS, type Ficha, type Olho, type Ponto, type Quem } from './formas';
-import { DURACAO, ehGesto, encenar, NEUTRA, proprio, VOLTA, type Bolinha, type Expressao, type Gesto, type Humor, type Mania, type Pose } from './jeitos';
+import { ATUA, DURA_MANIA, DURACAO, ehGesto, encenar, NEUTRA, proprio, VOLTA, type Bolinha, type Expressao, type Gesto, type Humor, type Mania, type Pose, type Solta } from './jeitos';
+import { dobra, PARTES, pesosDe } from './partes';
 
 const TAU = Math.PI * 2;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const entre = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+/** O maior dos dois, com o encontro arredondado. */
+const maior = (a: number, b: number, r: number) => { const h = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + h * h * r * 0.25; };
 /** Força e freio da mola de cada parte da pose. */
-const MOLAS: Record<keyof Pose, [number, number]> = { y: [520, 27], amassa: [460, 15], gira: [210, 15], vira: [260, 25], sobe: [260, 25], fecha: [1500, 64], abre: [620, 27], murcha: [90, 14], proprio: [230, 14], giro: [150, 15] };
+const MOLAS: Record<keyof Pose, [number, number]> = { x: [190, 19], y: [1500, 66], amassa: [460, 15], gira: [210, 15], vira: [260, 25], sobe: [260, 25], fecha: [1500, 64], abre: [620, 27], murcha: [90, 14], proprio: [230, 14], giro: [250, 27] };
 const CAMPOS = Object.keys(NEUTRA) as (keyof Pose)[];
-const DO_OLHO = ['x', 'y', 'c', 'g', 'a', 'k'] as const;
+const DO_OLHO = ['x', 'y', 'c', 'g', 'a', 'k', 'baixo', 'cima', 'cai'] as const;
 const SONO = 45; // segundos quieto até dormir
 
 interface Corpo { ps: Ponto[]; tinta: number[]; bola: number[]; chao: number; alto: number; largo: number; pe: number[] }
 const corpoDe = (f: Ficha): Corpo => ({ ps: f.pontos, tinta: f.tinta, bola: f.bola, chao: f.chao, alto: f.alto, largo: f.largo, pe: f.pe });
+
+const soltasDe = (q: Quem) => (PARTES[q] ?? []).map(() => ({ v: { a: 0, x: 0, y: 0 }, d: { a: 0, x: 0, y: 0 } }));
 
 export interface Opcoes {
   quem: Quem;
@@ -56,7 +61,6 @@ export class Mascote {
   private dm = 0;
   private topo = 0;
   private dt = 0;
-  private volta = 0;
   private olho: [number, number] = [0, 0];
   private alvo: [number, number] = [0, 0];
   private preso = false;
@@ -68,6 +72,12 @@ export class Mascote {
   private proxima: number;
   private mexeu: number;
   private bolinhas: Bolinha[] = [];
+  /** As partes soltas: onde estão e com que velocidade. */
+  private soltas: { v: Solta; d: Solta }[] = [];
+  /** A volta em que o corpo está: os giros contam a partir dela. */
+  private voltas = 0;
+  /** O último quadro, em pontos da tela, para quem confere a animação. */
+  quadro: { corpo: Ponto[]; olhos: Ponto[][]; sombra: number[] } = { corpo: [], olhos: [], sombra: [] };
   private semente: number;
   private ctx: CanvasRenderingContext2D | null;
   quem: Quem;
@@ -85,6 +95,7 @@ export class Mascote {
     this.v = { ...NEUTRA, vira: this.f.mira[0], sobe: this.f.mira[1] };
     this.os = [{ ...this.f.olhos[0] }, { ...this.f.olhos[1] }];
     this.corpo = corpoDe(this.f);
+    this.soltas = soltasDe(op.quem);
     this.ctx = canvas.getContext('2d');
     vivos.set(canvas, this);
     olheiro?.observe(canvas);
@@ -108,7 +119,6 @@ export class Mascote {
     this.gestoAtual = g;
     this.mexeu = relogio;
     if (this.humorAtual === 'dormindo') this.humorAtual = 'parado';
-    if (g === 'comemora') this.volta = 1;
     this.virar();
     return this;
   }
@@ -116,14 +126,14 @@ export class Mascote {
     this.desde = relogio;
     this.mania = null;
     this.piscando = Math.max(this.piscando, 0.07); // pisca na troca: a cara nova já aparece pronta
-    const n = VOLTA[this.quem];
-    if (n) this.v.giro -= Math.round(this.v.giro);
+    this.voltas = this.paraOnde();
     this.sujo = true;
     acordar();
   }
   trocar(q: Quem) {
     if (q === this.quem) return this;
-    this.de = this.corpo; this.quem = q; this.f = fichaDe(q); this.muda = 0; this.dm = 0; this.sujo = true; this.v.giro = 0;
+    this.de = this.comoEsta(); // parte da forma como ela está agora, com as partes fora do lugar
+    this.quem = q; this.f = fichaDe(q); this.muda = 0; this.dm = 0; this.sujo = true; this.voltas = this.v.giro = this.d.giro = 0; this.v.proprio = this.d.proprio = 0; this.soltas = soltasDe(q);
     acordar();
     return this;
   }
@@ -160,35 +170,49 @@ export class Mascote {
   destruir() { vivos.delete(this.canvas); olheiro?.unobserve(this.canvas); }
 
   andar(dt: number) {
-    const { f } = this, p: Pose = { ...NEUTRA }, os: [Olho, Olho] = [{ ...f.olhos[0] }, { ...f.olhos[1] }];
+    const { f } = this, p: Pose = { ...NEUTRA }, os: [Olho, Olho] = [{ ...f.olhos[0] }, { ...f.olhos[1] }], ps: Solta[] = this.soltas.map(() => ({ a: 0, x: 0, y: 0 }));
     this.olho = this.olho.map((q, i) => q + (this.alvo[i] - q) * Math.min(1, dt * 14)) as [number, number];
-    if (this.gestoAtual && (relogio - this.desde) * f.pressa > DURACAO[this.gestoAtual]) { this.gestoAtual = null; this.desde = relogio; }
+    if (this.gestoAtual && (relogio - this.desde) * f.pressa > DURACAO[this.gestoAtual]) { this.gestoAtual = null; this.desde = relogio; this.voltas = this.paraOnde(); }
     if (this.op.cochila && this.humorAtual === 'parado' && !this.gestoAtual && relogio - this.mexeu > SONO) this.humor('dormindo');
     const e = this.expressao;
     if (e !== 'parado') { this.mania = null; this.proxima = relogio + 2.5; }
-    else if (this.mania && relogio - this.mania.desde > 1.8) { this.mania = null; this.proxima = relogio + 2.5 + Math.random() * 4.5; }
+    else if (this.mania && relogio - this.mania.desde > DURA_MANIA / f.pressa) { this.mania = null; this.proxima = relogio + 3.5 + Math.random() * 6; this.voltas = this.paraOnde(); }
     else if (!this.mania && relogio > this.proxima) {
-      const ms: Mania[] = ['olha', 'proprio', 'inclina', 'olha', 'pisca', 'estica', 'proprio'];
+      const ms: Mania[] = ['olha', 'pisca', 'inclina', 'olha', 'pisca', 'propria'];
       this.mania = { nome: ms[Math.floor(Math.random() * ms.length)], desde: relogio };
       if (this.mania.nome === 'pisca') this.pisca = 0;
     }
     this.bolinhas = [];
-    encenar(e, { t: (relogio - this.desde) * f.pressa, relogio, semente: this.semente, f, quem: this.quem, olhar: this.olho, solto: this.solto, voz: this.voz, mania: this.mania && { nome: this.mania.nome, t: (relogio - this.mania.desde) * f.pressa }, p, os, bolinhas: this.bolinhas });
-
-    if (VOLTA[this.quem] && e === 'comemora') p.proprio = 0; // nesses, quem gira é a volta
+    encenar(e, { t: (relogio - this.desde) * f.pressa, relogio, semente: this.semente, f, quem: this.quem, olhar: this.olho, solto: this.solto, voz: this.voz, mania: this.mania && { nome: this.mania.nome, t: (relogio - this.mania.desde) * f.pressa }, p, os, ps, bolinhas: this.bolinhas });
+    p.giro += this.voltas;
 
     p.vira *= f.alcance[0]; p.sobe *= p.sobe > 0 ? f.alcance[1] : f.alcance[2];
     this.pisca -= dt;
-    if (this.pisca < 0) { this.piscando = 0.1; this.pisca = Math.random() < 0.22 || this.mania?.nome === 'pisca' ? 0.25 : 2 + Math.random() * 3.4; }
+    if (this.pisca < 0 && this.gestoAtual) this.pisca = 0.2; // no meio de um gesto, quem fecha os olhos é o gesto
+    if (this.pisca < 0) { this.piscando = 0.1; const [a, b] = ATUA[this.quem]?.pisca ?? [2, 5]; this.pisca = Math.random() < 0.2 || this.mania?.nome === 'pisca' ? 0.24 : a + Math.random() * (b - a); if (this.mania?.nome === 'pisca') this.mania = null; }
     if (this.piscando > 0) { this.piscando -= dt; if (e !== 'dormindo') p.fecha = Math.min(p.fecha, 0.07); }
-    if (this.volta > 0) this.volta = Math.max(0, this.volta - dt / 0.75);
     const n = Math.max(1, Math.ceil(dt / 0.007)), h = dt / n;
     for (let i = 0; i < n; i++) {
+      const antes = { gira: this.d.gira ?? 0, x: this.d.x ?? 0, y: this.d.y ?? 0 };
       for (const k of CAMPOS) {
         const [r, a] = MOLAS[k], q = f.pressa, b = k === 'fecha' ? 1 : f.molejo;
         const v = (this.d[k] ?? 0) + ((p[k] - this.v[k]) * r * q - (this.d[k] ?? 0) * a * b) * h;
         this.d[k] = v; this.v[k] += v * h;
       }
+      if (this.v.y < 0) { // bateu no chão: o peso vira achatamento
+        const cai = Math.max(0, -(this.d.y ?? 0));
+        this.v.y = 0; this.d.y = 0; this.d.amassa = (this.d.amassa ?? 0) + cai * 0.55;
+        for (const q of this.soltas) q.d.y -= cai * 0.16;
+      }
+      this.soltas.forEach((q, j) => {
+        const { mola: [r, a], sente: [g, l, c] } = PARTES[this.quem][j], alvo = ps[j], b = f.molejo;
+        // o que o corpo acelerou neste passo empurra a parte para o lado contrário
+        const mg = (this.d.gira ?? 0) - antes.gira, mx = (this.d.x ?? 0) - antes.x, my = (this.d.y ?? 0) - antes.y;
+        q.d.a += (alvo.a - q.v.a) * r * h - q.d.a * a * b * h - mg * g - mx * l * 0.6;
+        q.d.x += (alvo.x - q.v.x) * r * h - q.d.x * a * b * h + mg * g * 0.4 - mx * l * 0.35;
+        q.d.y += (alvo.y - q.v.y) * r * h - q.d.y * a * b * h - my * c * 0.4;
+        q.v.a = entre(q.v.a + q.d.a * h, -1.2, 1.2); q.v.x = entre(q.v.x + q.d.x * h, -0.5, 0.5); q.v.y = entre(q.v.y + q.d.y * h, -0.3, 0.55);
+      });
       os.forEach((alvo, j) => { const o = this.os[j], d = this.dos[j]; for (const k of DO_OLHO) { const v = (d[k] ?? 0) + ((alvo[k] - o[k]) * 430 - (d[k] ?? 0) * 25) * h; d[k] = v; o[k] += v * h; } });
       // a parte de cima atrasa um pouco em relação ao resto
       this.dt += ((entre(-(this.d.gira ?? 0) * 0.13 - (this.d.vira ?? 0) * 0.035, -0.24, 0.24) - this.topo) * 150 - this.dt * 9) * h; this.topo += this.dt * h;
@@ -201,55 +225,92 @@ export class Mascote {
     };
   }
 
+  /** Um ponto do contorno (ou do rosto, que é o último) com as partes soltas no lugar em que estão. */
+  private mexe(x: number, y: number, i: number, quanto: number): Ponto {
+    const w = pesosDe(this.quem), pr = this.proprioAgora * quanto;
+    if (Math.abs(pr) > 0.002) [x, y] = proprio(this.quem, pr, x, y, this.f);
+    let dx = 0, dy = 0;
+    for (let j = 0; j < this.soltas.length; j++) {
+      const p = (w[j]?.[i] ?? 0) * quanto;
+      if (p < 0.002) continue;
+      const { x: tx, y: ty } = this.soltas[j].v, parte = PARTES[this.quem][j], a = dobra(parte, this.soltas[j].v.a), [ex, ey] = parte.em, c = Math.cos(a * p), s = Math.sin(a * p), rx = x - ex, ry = y - ey;
+      dx += rx * c - ry * s - rx + tx * p; dy += rx * s + ry * c - ry + ty * p;
+    }
+    return [x + dx, y + dy];
+  }
+  /** A volta inteira mais perto, contando o embalo: quem é interrompido girando termina para o lado em que ia. */
+  private paraOnde() { return Math.round(this.v.giro + (this.d.giro ?? 0) * 0.05); }
+  /** O zero só afina em pé: no meio de uma volta, o rosto ficaria para fora. */
+  private get proprioAgora() { const g = this.v.giro; return this.quem === 'zero' ? this.v.proprio * Math.max(0, 1 - Math.abs(g - Math.round(g)) * 5) : this.v.proprio; }
+  private get novo() { return this.de ? 1 - entre(this.muda, 0, 1) : 0; }
+  private gira(): [number, number] { const n = VOLTA[this.quem], g = n ? (-this.v.giro * TAU) / n : 0; return [Math.sin(-g), Math.cos(-g)]; }
+  /** O contorno do jeito que está agora, para servir de partida para outro mascote. */
+  private comoEsta(): Corpo {
+    const b = this.corpo, q = 1 - this.novo, [s, c] = this.gira();
+    return { ...b, ps: b.ps.map(([x, y], i) => { const [u, v] = this.mexe(x, y, i, q); return [c * u - s * v, s * u + c * v]; }) };
+  }
+
   desenhar() {
     const { canvas: cv, ctx, v, corpo: b, f, quem } = this;
     if (!ctx) return;
-    const { folga = 1.24, sombra = true, sobra: [lados, cima] = [0, 0], salto = 1 } = this.op, vy = v.y * salto;
+    const { folga = 1.24, sombra = true, sobra: [lados, cima] = [0, 0], salto = 1 } = this.op, vy = v.y * salto, am = v.amassa * (0.35 + 0.65 * salto);
     const dpr = Math.min(devicePixelRatio || 1, 3), W = Math.round((cv.clientWidth || 100) * dpr), H = Math.round((cv.clientHeight || 100) * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     ctx.clearRect(0, 0, W, H);
     // o chão fica sempre na mesma altura do quadro; e = pontos da tela por unidade do corpo
     const L = W / (1 + 2 * lados), A = H / (1 + cima); // a caixa
     const e = Math.min((A * 0.5) / (1.05 * folga), (L * 0.5) / (1.1 * Math.min(folga, 1.2))), alto = b.alto - b.chao;
-    const chaoY = H - A + A * (sombra ? 0.9 : 0.5 + (0.5 * alto * e) / A), cx = W / 2;
-    const sn = Math.sin(v.gira), cs = Math.cos(v.gira), mu = v.murcha, semente = this.semente, novo = this.de ? 1 - entre(this.muda, 0, 1) : 0, pr = v.proprio * (1 - novo);
+    const chaoY = H - A + A * (sombra ? 0.9 : 0.5 + (0.5 * alto * e) / A), cx = W / 2 + v.x * salto * e;
+    const sn = Math.sin(v.gira), cs = Math.cos(v.gira), mu = v.murcha, semente = this.semente, quanto = 1 - this.novo, pr = this.proprioAgora * quanto;
     let sobra = 0; // levanta o corpo inclinado até ele só encostar no chão
-    const mexido = (x: number, y: number): Ponto => (pr > 0.002 || pr < -0.002 ? proprio(quem, pr, x, y, f, relogio) : [x, y]);
     const lugar = (x: number, y: number): Ponto => {
       let h = (y - b.chao) / alto;
       const u = entre(h, 0, 1.2);
       x *= 1 + mu * (0.13 * (1 - u) * (1 - u) - 0.09 * u); h -= mu * 0.17 * h * (0.4 + 0.6 * u) + mu * 0.018 * u * Math.cos(x * 2.6);
       y = h * alto; x += this.topo * u * u * 0.9 + 0.006 * Math.sin(relogio * 2.2 + y * 3 + semente);
-      x *= 1 + v.amassa * 0.75; y *= 1 - v.amassa;
+      x *= 1 + am * 0.75; y *= 1 - am;
       return [cx + (cs * x - sn * y) * e, chaoY - (sn * x + cs * y + vy) * e - sobra];
     };
-    if (sombra) {
-      const s = 1 - entre(v.y, 0, 1) * 0.75;
-      ctx.fillStyle = `rgba(0,0,0,${0.2 * s})`; ctx.beginPath(); ctx.ellipse(cx + b.pe[0] * e, chaoY - e * 0.01, Math.max(1, (b.pe[1] + 0.05) * e * s * (1 + v.amassa * 0.6 + mu * 0.1)), e * 0.075 * s, 0, 0, TAU); ctx.fill();
-    }
     const cor = `rgb(${b.tinta.join()})`;
     // o corpo, que pode girar por baixo do rosto
-    const passos = VOLTA[quem], giro = passos ? ((v.giro + v.proprio) * TAU) / passos : 0, [gs, gc] = [Math.sin(-giro), Math.cos(-giro)];
-    const ps = b.ps.map(([x, y]) => lugar(...mexido(gc * x - gs * y, gs * x + gc * y)));
-    let baixo = -Infinity;
-    for (const q of ps) if (q[1] > baixo) baixo = q[1];
+    const [gs, gc] = this.gira(), ps = b.ps.map(([x, y], i) => { const [u, w] = this.mexe(x, y, i, quanto); return lugar(gc * u - gs * w, gs * u + gc * w); });
+    let baixo = -Infinity, cabeca = Infinity;
+    for (const q of ps) { if (q[1] > baixo) baixo = q[1]; if (q[1] < cabeca) cabeca = q[1]; }
     sobra = baixo - (chaoY - vy * e);
     for (const q of ps) q[1] -= sobra;
+    baixo -= sobra; cabeca -= sobra;
+    if (sombra) { // fica embaixo do que está mais perto do chão, e some conforme ele sobe
+      let n = 0, m = 0, dd = 0; const perto = e * (0.1 + entre(v.y, 0, 0.6) * 1.1);
+      for (const q of ps) { const w = Math.exp((q[1] - baixo) / perto); n += w; m += w * q[0]; }
+      m /= n;
+      for (const q of ps) { const w = Math.exp((q[1] - baixo) / perto); dd += w * (q[0] - m) ** 2; }
+      const s = 1 - entre(v.y * 1.5, 0, 1) * 0.6, larga = (Math.sqrt(dd / n) * 1.55 + e * 0.12) * s;
+      ctx.fillStyle = `rgba(0,0,0,${0.2 * s})`; ctx.beginPath(); ctx.ellipse(m, chaoY - e * 0.01, Math.max(1, larga), e * 0.075 * s, 0, 0, TAU); ctx.fill();
+      this.quadro.sombra = [m, larga];
+    }
+    const folha = quem === 'pasta' && pr > 0.02 ? ([[-0.62, 0.2], [-0.62, 0.5], [0.5, 0.42], [0.5, 0.2]] as Ponto[]).map(([x, y], i) => lugar(...proprio(quem, pr, x, y + (i === 1 || i === 2 ? Math.min(1.1, pr) * 0.52 : 0), f))) : null;
+    if (folha) for (const q of folha) cabeca = Math.min(cabeca, q[1] - e * 0.06);
     for (const q of this.bolinhas) if (q.r > 0.004 && q.o > 0.01) { // atrás do corpo, para não cobrir os olhos
-      const [x, y] = q.presa ? lugar(q.x, q.y) : [cx + q.x * e, chaoY - (q.y - b.chao) * e];
+      const [x, y] = q.presa ? [lugar(q.x, q.y)[0], cabeca - (q.y - b.alto) * e] : [cx + q.x * e, chaoY - (q.y - b.chao) * e];
       ctx.globalAlpha = entre(q.o, 0, 1); ctx.fillStyle = cor; ctx.beginPath(); ctx.arc(x, y, q.r * e, 0, TAU); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    if (quem === 'pasta' && pr > 0.02) { // a folha sai de trás da pasta
-      const s = Math.min(1.1, pr) * 0.52, q = ([[-0.62, 0.2], [-0.62, 0.5 + s], [0.5, 0.42 + s], [0.5, 0.2]] as Ponto[]).map(([x, y]) => lugar(...mexido(x, y)));
-      ctx.fillStyle = '#d3ecff'; ctx.strokeStyle = '#d3ecff'; ctx.lineJoin = 'round'; ctx.lineWidth = e * 0.12; ctx.beginPath(); q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (folha) { // a folha sai de trás da pasta
+      ctx.fillStyle = '#d3ecff'; ctx.strokeStyle = '#d3ecff'; ctx.lineJoin = 'round'; ctx.lineWidth = e * 0.12; ctx.beginPath(); folha.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.beginPath(); ctx.moveTo((ps[PONTOS - 1][0] + ps[0][0]) / 2, (ps[PONTOS - 1][1] + ps[0][1]) / 2);
     for (let i = 0; i < PONTOS; i++) { const q = ps[i], r = ps[(i + 1) % PONTOS]; ctx.quadraticCurveTo(q[0], q[1], (q[0] + r[0]) / 2, (q[1] + r[1]) / 2); }
-    ctx.closePath(); ctx.fillStyle = cor; ctx.fill();
+    ctx.closePath();
+    if (f.pedacos && !this.de) { // os discos se soltam de verdade
+      ctx.beginPath();
+      f.pedacos.forEach((c, j) => { const { a, x: tx, y: ty } = this.soltas[j].v, [ex, ey] = PARTES[quem][j].em, sa = Math.sin(a), ca = Math.cos(a); c.forEach(([x, y], i) => { const [u, w] = lugar(ex + (x - ex) * ca - (y - ey) * sa + tx, ey + (x - ex) * sa + (y - ey) * ca + ty); if (i) ctx.lineTo(u, w); else ctx.moveTo(u, w); }); ctx.closePath(); });
+    }
+    ctx.fillStyle = cor; ctx.fill();
     ctx.save(); ctx.clip(); ctx.fillStyle = '#fff';
     // o rosto vai junto com o corpo sem entortar; no zero, ele aperta com o corpo
-    const [mx, my] = mexido(b.bola[0], b.bola[1]), noOlho = quem === 'zero' ? (x: number, y: number) => lugar(...mexido(x, y)) : (x: number, y: number) => lugar(x + mx - b.bola[0], y + my - b.bola[1]);
+    const [bx, by] = [b.bola[0], b.bola[1]], [mx, my] = this.mexe(bx, by, PONTOS, quanto);
+    const noOlho = quem === 'zero' ? (x: number, y: number) => { const [u, w] = proprio(quem, pr, x, y, f), [c, d] = proprio(quem, pr, bx, by, f); return lugar(u + mx - c, w + my - d); } : (x: number, y: number) => lugar(x + mx - bx, y + my - by);
+    this.quadro.corpo = ps; this.quadro.olhos = [];
     for (const o of this.os) this.olhoEm(ctx, o, noOlho, e / dpr);
     ctx.restore();
   }
@@ -257,37 +318,48 @@ export class Mascote {
   /** Um olho: um traço de ponta redonda desenhado sobre a bola e projetado na tela. */
   private olhoEm(ctx: CanvasRenderingContext2D, o: Olho, lugar: (x: number, y: number) => Ponto, escala: number) {
     if (o.g < 0.03 && o.c < 0.03) return; // a forma sem olhos, de onde um mascote nasce
-    const { v, corpo: b, volta: q } = this;
+    const { v, corpo: b } = this;
     const pequeno = escala < 24, z = pequeno ? 1.44 : escala < 36 ? 1.34 : 1.28, afasta = pequeno ? 1.26 : 1.16;
-    const inteira = q > 0 ? TAU * (1 - (1 - q) * (1 - q) * (3 - 2 * (1 - q))) : 0, vira = entre(v.vira, -1.05, 1.05) + inteira, sobe = entre(v.sobe, -0.8, 0.8);
+    const vira = entre(v.vira, -1.05, 1.05), sobe = entre(v.sobe, -0.8, 0.8);
     const sy = Math.sin(vira), cy = Math.cos(vira), sx = Math.sin(sobe), cx = Math.cos(sobe);
     const g = Math.max(0.02, o.g) * z * 0.5, c = Math.max(0, o.c) * z * 0.5, an = (o.a * Math.PI) / 180, ca = Math.cos(an), sa = Math.sin(an), pts: Ponto[] = [], n = 13;
-    const fl = o.k * z * (pequeno ? 1.2 : 1), ab = Math.abs(fl), R = ab > 0.004 && c > 0.01 ? (c * c + ab * ab) / (2 * ab) : 0, meia = R ? 2 * Math.atan2(ab, c) : 0, sg = Math.sign(fl) || 1;
+    // olho gordo não faz curva, e a curva nunca fecha mais que a grossura do traço: o lado de dentro embolaria
+    const fl = o.k * z * (pequeno ? 1.2 : 1) * entre((c / g - 0.9) / 0.35, 0, 1), Rm = g * 1.25, ab = Math.min(Math.abs(fl), c < Rm ? Rm - Math.sqrt(Rm * Rm - c * c) : Infinity), R = ab > 0.004 && c > 0.01 ? (c * c + ab * ab) / (2 * ab) : 0, meia = R ? 2 * Math.atan2(ab, c) : 0, sg = Math.sign(fl) || 1;
     // o meio do traço e a direção dele, de -1 a 1
     const espinha = (s: number) => (R ? [Math.sin(s * meia) * R, sg * (Math.cos(s * meia) * R - R + ab * 0.5), -sg * Math.sin(s * meia), Math.cos(s * meia)] : [s * c, 0, 0, 1]);
-    const altura = v.fecha * v.abre, redondo = entre(Math.round((g * escala) / 4), 12, 64); // olho grande na tela pede mais pontos na ponta
-    const por = (x: number, y: number) => pts.push([ca * x - sa * y + o.x * afasta, (sa * x + ca * y) * altura + o.y]);
+    const altura = Math.max(v.fecha * v.abre, 0.045 / (Math.abs(sa) * c + g)), redondo = entre(Math.round((g * escala) / 4), 12, 64); // olho grande na tela pede mais pontos na ponta
+    const hx = Math.abs(ca) * c + g, hy = Math.abs(sa) * c + g + ab * 0.5, baixo = entre(o.baixo, 0, 0.9), cima = entre(o.cima, 0, 0.9);
+    const por = (x: number, y: number) => {
+      const X = ca * x - sa * y, q = X / hx;
+      let Y = sa * x + ca * y;
+      if (baixo > 0.01) Y = maior(Y, hy * (-1.15 + 2.1 * baixo + 0.5 * baixo * (1 - q * q)), hy * 0.22);
+      if (cima > 0.01) Y = -maior(-Y, -hy * (1.15 - 2.1 * cima + o.cai * q), hy * 0.22);
+      pts.push([X + o.x * afasta, Y * altura + o.y]);
+    };
     for (const lado of [1, -1]) {
       for (let i = 0; i <= n; i++) { const [x, y, dy, dx] = espinha(lado * mix(-1, 1, i / n)); por(x - dy * g * lado, y + dx * g * lado); }
       const [x, y, dy, dx] = espinha(lado), a0 = Math.atan2(dy, dx) + (lado * Math.PI) / 2;
       for (let i = 1; i < redondo; i++) { const a = a0 - (i / redondo) * Math.PI; por(x + Math.cos(a) * g, y + Math.sin(a) * g); }
     }
     let frente = false;
+    const tela: Ponto[] = [];
     ctx.beginPath();
     pts.forEach(([x, y], i) => {
       const X = Math.sin(x) * Math.cos(y), Y0 = Math.sin(y), Z0 = Math.cos(x) * Math.cos(y), Z1 = Z0 * cx - Y0 * sx;
       let xx = X * cy + Z1 * sy, yy = Y0 * cx + Z0 * sx;
       if (Z1 * cy - X * sy < 0) { const r = Math.hypot(xx, yy) || 1; xx = (xx / r) * 1.02; yy = (yy / r) * 1.02; } else frente = true;
       const [px, py] = lugar(b.bola[0] + xx * b.bola[2], b.bola[1] + yy * b.bola[3]);
+      tela.push([px, py]);
       if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
     });
+    this.quadro.olhos.push(tela);
     if (frente) { ctx.closePath(); ctx.fill(); }
   }
 
   /** Vai direto para o quadro em que a expressão está mais clara, sem animar. */
   posar(e: Expressao, t = (POSE_FIXA[e] ?? 1) / this.f.pressa) {
     if (ehGesto(e)) this.gestoAtual = e; else { this.gestoAtual = null; this.humorAtual = e; }
-    this.desde = relogio; this.volta = 0;
+    this.desde = relogio; this.voltas = this.paraOnde();
     for (let q = 0; q < t; q += 1 / 60) { relogio += 1 / 60; this.pisca = 9; this.piscando = 0; this.proxima = relogio + 9; this.andar(1 / 60); }
     this.desenhar();
   }
