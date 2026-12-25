@@ -317,6 +317,96 @@ e-mail como um arquivo `.eml` nessa pasta.
 "Esqueci a senha" responde sempre a mesma coisa, exista a conta ou não. São
 no máximo 3 pedidos por e-mail e 20 por endereço de rede em 15 minutos.
 
+`senha_arquivo = "/caminho/smtp.senha"` no lugar de `senha_ambiente` lê a senha
+de um arquivo que só o usuário do servidor lê.
+
+### E-mail pela tela
+
+Sem `[email]` no `turmas.toml`, um professor configura o e-mail em
+**E-mail do servidor**, na página de turmas: escolhe Google, Microsoft 365 ou
+o servidor da instituição (cada um com o que pedir à TI), preenche, salva e usa
+**Testar a conexão** (conecta, confere a conexão segura, o usuário e a senha e
+sai sem mandar nada) e **Mandar teste** para um endereço. Os erros do servidor
+de e-mail aparecem em português, com o texto original entre parênteses.
+**Modo de teste** grava cada e-mail como `.eml` em `dados/emails-de-teste` e
+não manda nada a ninguém. Com `[email]` no arquivo, a tela só mostra e testa.
+
+Como a senha fica guardada: em `dados/segredos/smtp.senha`, com permissão 0600
+numa pasta 0700, gravada num arquivo temporário e trocada de uma vez. Ela não
+entra no banco, no registro de ações, nas cópias de segurança nem em nenhuma
+resposta da API; a tela mostra só a data em que foi guardada. Trocar os outros
+campos sem digitar a senha mantém a atual, e **Apagar a configuração** apaga o
+arquivo. Na hora de mandar, o `curl` recebe a senha num arquivo de configuração
+temporário (0600), nunca na linha de comando. O padrão é de 20 e-mails por
+minuto, ajustável na tela.
+
+A Microsoft anunciou o fim do usuário e senha no SMTP do Microsoft 365 no fim
+de janeiro de 2027; depois disso, use o servidor da instituição.
+
+## Mensagens
+
+Em **Mensagens**, na mesa do professor:
+
+- **Aviso** (sem resposta) ou **mensagem que aceita resposta**. A resposta do
+  aluno chega só para os professores da turma, aqui e no e-mail deles.
+- **Para**: a turma toda ou quem está numa situação (não entregou a atividade,
+  entregou atrasado, ainda sem nota, nota abaixo ou acima de um valor, não abriu
+  a atividade, usou todas as tentativas, não abre o Gandr há N dias) ou alunos
+  escolhidos. Os nomes aparecem antes de mandar, cada um com um X para tirar.
+- **Campos** trocam pelo dado de cada aluno: primeiro nome, nome, turma,
+  atividade, prazo, link da atividade, professor, dias sem abrir, último erro,
+  tentativas e nota. No assunto, entre chaves (`{atividade}`). A nota só vai no
+  e-mail com **Mostrar a nota no e-mail** ligado. Se falta o dado de um aluno e
+  o campo não tem texto de reserva, ele não recebe, e a prévia avisa antes.
+- **Modelos**: dez prontos do Gandr (lembrete de prazo, não entregou, prazo
+  prorrogado, nota publicada e outros) e os do professor, desta turma ou de
+  todas. Depois de mexer num modelo, **Voltar ao original** desfaz.
+- **Prévia** como o e-mail chega, no computador e no celular, claro e escuro,
+  só o texto e a linha da caixa de entrada, aluno por aluno, e **Mandar um
+  teste para mim**.
+- O rascunho salva sozinho. **Enviar** mostra quantos recebem e dá 10 segundos
+  para desfazer; **Agendar** sugere hoje às 18h, amanhã e segunda às 8h ou
+  outra hora, e dá para cancelar até lá.
+- Cada aluno recebe a sua cópia, só com o próprio endereço. O acompanhamento
+  mostra, aluno por aluno, quem leu no Gandr, o e-mail entregue ao servidor,
+  na fila, falhou (com o motivo em português) ou ficou sem dado, e **Reenviar
+  para quem falhou**. O Gandr não põe rastreador de abertura no e-mail.
+- **Automáticas** (começam desligadas): lembrete 24 horas antes do prazo, prazo
+  que passou sem entrega, aluno sem abrir o Gandr há 7 dias e boas-vindas a
+  quem entra. **Ensaiar** mostra quem receberia agora sem mandar nada. Cada
+  aluno recebe no máximo 2 automáticas por dia.
+
+O aluno vê os avisos e as mensagens na página da turma, responde onde é
+permitido e abre uma conversa em **Falar com o professor**. O retorno que o
+professor escreve ao dar a nota vira uma conversa na entrega.
+
+## Notificações
+
+O sino, na página de turmas e na coluna da mesa, mostra quantas há sem ler e
+chega sozinho (a página espera a próxima novidade). O painel do sino e a página
+**Notificações** (atalho `G N` na mesa) têm Tudo, **Precisa de você** e
+Arquivadas, filtros por turma e por tipo, grupos de hoje, ontem, da semana e
+antes, ler e arquivar com desfazer e as teclas `J` `K` `Enter` `E` `U` e
+`Shift U`. Várias do mesmo tipo juntam numa só ("5 entregas na Lista 2"), e o
+clique leva ao lugar exato. Durante uma prova, o aluno só vê o que é da prova.
+
+Do professor: mensagem ou resposta de aluno, entrega, entrega para avaliar à
+mão, erro de muitos, alerta de prova, aluno que entrou, envio agendado que
+saiu, envio que falhou e automática que rodou. Do aluno: aviso, mensagem,
+retorno, dica, atividade nova, prazo chegando, prazo que mudou, comprovante de
+entrega e prova.
+
+Em **Preferências**, cada tipo vai para o Gandr e o e-mail, só o Gandr, o
+resumo do dia ou nada, e cada turma pode ter as suas escolhas ou ficar em
+silêncio. O e-mail sai se a notificação ficar 10 minutos sem ler (ou na hora,
+se a pessoa preferir), espera o fim do horário de descanso (22h às 7h por
+padrão), menos prazo e prova. O resumo do dia sai na hora escolhida e só se
+houver algo. Mensagem de prova, prazo que mudou, comprovante de entrega e
+falha de envio não desligam. O aviso do navegador só liga quando a pessoa pede.
+Cada e-mail tem um link para mudar o que recebe e o cabeçalho para sair com um
+clique. As notificações ficam 90 dias e entram em "Meus dados" e na exclusão
+da conta.
+
 ## Instituições
 
 Um servidor pode atender mais de uma faculdade. Cada professor pertence a uma

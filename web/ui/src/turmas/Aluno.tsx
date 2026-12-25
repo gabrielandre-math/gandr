@@ -7,6 +7,7 @@ import { ChevronDown, PlayCircle } from 'lucide-react';
 import { Botao, ErroDeCarga, Esqueleto, Numero, Progresso, useAvisos, Vazio } from '../componentes/ui';
 import { conta, dataHora, type Conta, type DetalhesDaTurma, type EntregaComCodigo, type MinhaEntrega, type MinhasNotas } from './api';
 import { MinhaFoto, MOLA, Secao } from './comum';
+import { MensagensDoAluno } from './MensagensDoAluno';
 import { linkDoTesteDeMesa } from '../painel/comum';
 
 const nota = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
@@ -43,6 +44,7 @@ export function AreaDoAluno({ t, eu }: { t: DetalhesDaTurma; eu: Conta }) {
         </div>
       ) : (
         <>
+          <MensagensDoAluno turma={id} eu={eu} />
           <MinhasNotasDaTurma d={d} />
           <MinhasEntregas id={id} entregas={d.entregas} />
           {d.dicas.length > 0 && (

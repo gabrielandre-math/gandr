@@ -3,7 +3,7 @@
 // senha nova) e a página da conta, com as turmas.
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Download, KeyRound, Link2, LogOut, Plus, Trash2, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Download, KeyRound, Link2, LogOut, Mail, Plus, Trash2, UserRound } from 'lucide-react';
 import { Abas, Botao, Campo, ErroDeCarga, Esqueleto, Janela, Marcar, Numero, Pessoa, RaizDasPecas, TextoDaAcao, useAcao, useAvisos, Vazio } from '../componentes/ui';
 import {
   codigoDoLink,
@@ -25,6 +25,9 @@ import {
 import { AceiteDosTermos, BotaoCopiar, BotaoTema, CampoSenha, Erro, LinkDeTexto, MinhaFoto, MOLA, SENHA_MINIMA, useEnvio, useServidor } from './comum';
 import { CapaDaTurma, estiloDaCor, LogoDaTurma } from './Capa';
 import { PaginaDaTurma } from './Turma';
+import { CentralDeNotificacoes, Sino } from './Notificacoes';
+import { Preferencias } from './Preferencias';
+import { EmailDoServidor } from './EmailDoServidor';
 import { quando } from '../painel/comum';
 
 type Tela =
@@ -540,11 +543,40 @@ function LinkVencido({ mensagem, voltar }: { mensagem: string; voltar: () => voi
 
 // ----- dentro da conta --------------------------------------------------------------------
 
+type Vista = 'turmas' | 'notificacoes' | 'preferencias' | 'email';
+
+function lerVista(): { vista: Vista; turma: string | null } {
+  const h = location.hash.slice(1);
+  if (h === 'notificacoes' || h === 'preferencias' || h === 'email') return { vista: h, turma: null };
+  const turma = new URLSearchParams(h).get('abrir');
+  return { vista: 'turmas', turma };
+}
+
 function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?: string; saiu: (aviso?: string) => void }) {
   const [dados, setDados] = useState(false);
   const [senha, setSenha] = useState(false);
-  const [turma, setTurma] = useState<string | null>(turmaInicial ?? null);
+  const [turma, setTurmaJa] = useState<string | null>(turmaInicial ?? lerVista().turma);
+  const [vista, setVista] = useState<Vista>(lerVista().vista);
   const [sessao, setSessao] = useState<Sessao | null>(null);
+  // o endereço guarda onde a pessoa está: #notificacoes, #preferencias, #email ou #abrir=TURMA
+  useEffect(() => {
+    const mudou = () => {
+      const v = lerVista();
+      setVista(v.vista);
+      if (v.turma) setTurmaJa(v.turma);
+    };
+    addEventListener('hashchange', mudou);
+    return () => removeEventListener('hashchange', mudou);
+  }, []);
+  const setTurma = (id: string | null) => {
+    setTurmaJa(id);
+    history.replaceState(null, '', id ? `#abrir=${encodeURIComponent(id)}` : location.pathname + location.search);
+  };
+  const irPara = (v: Vista) => {
+    if (v === 'turmas') history.pushState(null, '', turma ? `#abrir=${encodeURIComponent(turma)}` : location.pathname + location.search);
+    else location.hash = v;
+    setVista(v);
+  };
   const sair = useAcao();
   useEffect(() => {
     conta<Sessao>('GET', 'eu').then(setSessao, () => {});
@@ -571,6 +603,11 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
           <Botao variante="fantasma" tamanho="p" icone={<KeyRound size={14} />} onClick={() => setSenha(true)}>
             Trocar a senha
           </Botao>
+          {eu.papel === 'professor' && (
+            <Botao variante="fantasma" tamanho="p" icone={<Mail size={14} />} className={vista === 'email' ? 'tm-ativo' : ''} onClick={() => irPara('email')}>
+              E-mail do servidor
+            </Botao>
+          )}
           <Botao variante="fantasma" tamanho="p" icone={<UserRound size={14} />} aria-expanded={dados} className={dados ? 'tm-ativo' : ''} onClick={() => setDados((d) => !d)}>
             Meus dados
           </Botao>
@@ -594,6 +631,7 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
             Sair
           </Botao>
           <BotaoTema />
+          <Sino verTudo={() => irPara('notificacoes')} compacto />
         </div>
       </header>
       <main className="pn-conteudo tm-dentro">
@@ -601,8 +639,14 @@ function Dentro({ conta: eu, turmaInicial, saiu }: { conta: Conta; turmaInicial?
         <TrocarSenha aberta={senha} email={eu.email} fechar={() => setSenha(false)} />
         <AnimatePresence initial={false}>{dados && <MeusDados eu={eu} sessao={sessao} mudouFoto={mudouFoto} fechar={() => setDados(false)} saiu={saiu} />}</AnimatePresence>
         <AnimatePresence mode="wait">
-          <motion.div key={turma ?? 'lista'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }}>
-            {turma ? (
+          <motion.div key={vista !== 'turmas' ? vista : turma ?? 'lista'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }}>
+            {vista === 'notificacoes' ? (
+              <CentralDeNotificacoes voltar={() => irPara('turmas')} />
+            ) : vista === 'preferencias' ? (
+              <Preferencias voltar={() => irPara('turmas')} />
+            ) : vista === 'email' && eu.papel === 'professor' ? (
+              <EmailDoServidor eu={eu} voltar={() => irPara('turmas')} />
+            ) : turma ? (
               <PaginaDaTurma id={turma} eu={eu} voltar={() => setTurma(null)} />
             ) : (
               <>

@@ -290,7 +290,8 @@
 }
 /* nos campos do design system a moldura já mostra o foco: sem segunda borda por dentro */
 .ms .pc-entrada input:focus-visible,
-.ms .pc-entrada textarea:focus-visible {
+.ms .pc-entrada textarea:focus-visible,
+.ed-area:focus-visible {
   outline: none;
 }
 .ms-frase {
