@@ -404,7 +404,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const nomes = [...at.values()].filter((n) => n.camada >= 5 && n.camada < 6 && n.forma === 'texto');
     const vem = nomes.filter((n) => Math.abs(n.x - a.x) < a.w / 2 + 30 && Math.abs(n.y - a.y) < a.h / 2 + 60);
     // um nome em cima do outro: a pilha vem inteira
-    for (const n of vem) for (const o of nomes) if (!vem.includes(o) && Math.abs(o.x - n.x) < 90 && Math.abs(Math.abs(o.y - n.y) - 22) < 14) vem.push(o);
+    for (const n of vem) for (const o of nomes) if (!vem.includes(o) && Math.abs(o.x - n.x) < 90 && Math.abs(o.y - n.y) > 8 && Math.abs(o.y - n.y) < Math.max(36, n.tam * 1.5)) vem.push(o);
     // o nome da estrutura, logo em cima da casa, sobe junto e continua à vista
     for (const [k, n] of at) if (/^(bloco|nome):/.test(k) && n.camada < 5 && n.y < a.y && a.y - a.h / 2 - n.y < 46 && a.forma === 'bloco') {
       const [e, d] = espacoDe(n);

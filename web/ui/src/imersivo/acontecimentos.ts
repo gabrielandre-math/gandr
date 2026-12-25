@@ -146,6 +146,14 @@ function semOMeio(s: string, n: number): string | null {
   }
   if (fundo || itens.length < 2 || itens.some((x) => !x)) return null;
   const [primeiro, ultimo] = [itens[0], itens[itens.length - 1]];
+  // numa tupla cada lugar tem um significado: quem perde letras são os textos compridos, e os números ficam
+  if (fecha === ')') {
+    const curto = (x: string, k: number) => (x.length > k ? `${x.slice(0, k - 2)}…"` : x);
+    for (let k = Math.max(...itens.map((x) => x.length)) - 1; k > 5; k--) {
+      const t = `(${itens.map((x) => (/^"[^"]*"$/.test(x) ? curto(x, k) : x)).join(', ')})`;
+      if (t.length <= n) return t;
+    }
+  }
   // quantos do fim cabem, sempre com o primeiro
   for (let k = 2; k < itens.length; k++) {
     const t = `${s[0]}${primeiro}, …, ${itens.slice(k).join(', ')}${fecha}`;
