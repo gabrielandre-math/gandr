@@ -17,7 +17,7 @@ import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, re
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
 
 /** De onde sai um valor que voa para a conta. */
-export type Origem = { indice: string } | { casa: [number, number, number] } | { objeto: number } | { variavel: string } | { peca: string } | null;
+export type Origem = { indice: string } | { casa: [number, number, number] } | { objeto: number } | { no: number } | { variavel: string } | { peca: string } | null;
 export interface Operando {
   valor: string;
   /** Como está escrito no código: `v[j + 1]`. */
@@ -259,6 +259,13 @@ function pecasDos(d: Desenho, p: Passo, pecas: Record<string, number[]>, trechos
 
 /** De onde vem o operando `texto` da conta: índice, casa, campo de objeto ou variável. */
 function origem(texto: string, p: Passo, partes: Conta['partes'], pecas: Record<string, number[]>): Origem {
+  // `no`, `cauda!.prox`: o que se compara é o objeto para onde ele leva, não o de onde o campo foi lido
+  if (/^[\p{L}_][\p{L}\d_]*[!?]?(\.[\p{L}_][\p{L}\d_]*[!?]?)*$/u.test(texto)) {
+    const [raiz, ...campos] = texto.replace(/[!?]/g, '').split('.');
+    let v = variavel(p, raiz);
+    for (const c of campos) v = ehRef(v) ? p.montao[String(v.ref)]?.campos?.[c] : undefined;
+    if (ehRef(v) && p.montao[String(v.ref)]?.campos) return { no: v.ref };
+  }
   if (/^[\p{L}_][\p{L}\d_]*$/u.test(texto)) {
     const v = variavel(p, texto);
     if (!v) return null;
