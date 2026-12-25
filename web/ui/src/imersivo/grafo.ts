@@ -52,6 +52,18 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       for (const n of d.nomes) nomes.get(d.id)!.add(n.split('.').pop()!);
     }
   if (!vertices.size) return saida;
+  // de cada grafo, as coleções em que o programa entra com um vértice: `ordem[p]` tem uma casa para
+  // cada um, mas `p` é a vez dele na ordem, e o vértice é o que está guardado ali
+  const porVertice = new Map<number, Set<string>>();
+  const chamam = (x: Desenho) => [`#${x.id}`, ...x.nomes.map((n) => n.split('.').pop()!)];
+  for (const p of passos)
+    for (const d of grafosDe(p)) {
+      const daqui = ponteiros.get(d.id);
+      if (!daqui) continue;
+      const s = porVertice.get(d.id) ?? porVertice.set(d.id, new Set()).get(d.id)!;
+      const f = p.quadros[p.quadros.length - 1]?.funcao ?? '';
+      for (const x of p.desenhos) if (x.apontados?.some((a) => daqui.has(`${f}/${a.nome}`))) for (const n of chamam(x)) s.add(n);
+    }
 
   // que variáveis só guardam vértices, e quantos vértices diferentes
   const doPasso = (p: Passo) => [...p.quadros.map((q, i) => ({ fundo: i, funcao: q.funcao, vs: q.variaveis })), { fundo: 0, funcao: p.quadros[0]?.funcao ?? '', vs: p.globais }];
@@ -187,7 +199,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       // só vale o índice de quem tem uma casa para cada vértice: a linha de um mapa não é vértice nenhum
       const quantos = d.pintura?.chaves.length || new Set(peca.values()).size;
       const casas = (x: Desenho, eixo: number) => (eixo && x.grade?.length ? p.montao[String(x.grade[0])]?.itens : (x.grade?.length ? x.grade : (p.montao[String(x.id)]?.itens ?? p.montao[String(x.id)]?.entradas)))?.length;
-      const indexam = new Set(p.desenhos.flatMap((x) => (x.apontados ?? []).filter((a) => x.id % 1e9 === d.id % 1e9 || casas(x, a.eixo) === quantos).map((a) => a.nome)));
+      const indexam = new Set(p.desenhos.flatMap((x) => (x.apontados ?? []).filter((a) => x.id % 1e9 === d.id % 1e9 || (casas(x, a.eixo) === quantos && (!porVertice.has(d.id) || chamam(x).some((n) => porVertice.get(d.id)!.has(n))))).map((a) => a.nome)));
       const marcam = new Map((d.apontam ?? []).filter(([nome]) => indexam.has(nome)));
       const soMarcam = new Set<string>();
       let base = -1;
