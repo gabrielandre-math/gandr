@@ -273,6 +273,8 @@ impl<'a> Ctx<'a> {
             // o número que o programa compara para achar o lugar dele
             if let Some(n) = self.campo_que_decide(no, c) {
                 el.texto = format!("{n}: {}", el.texto);
+            } else if let Some(v) = self.outro_dado(no, p, c) {
+                el.texto = format!("{}: {}", el.texto, self.resumo(v));
             }
         }
         if self.cena && valor.is_none() {
@@ -375,7 +377,7 @@ impl<'a> Ctx<'a> {
 
     /// O campo que diz quem o nó é. Numa árvore em que se desce comparando o
     /// `cpf`, é o cpf, e não o nome; e um sinal de sim ou não nunca é.
-    fn campo_que_nomeia(&self, no: &Caixa, p: &Papeis, lista: bool) -> Option<String> {
+    pub(super) fn campo_que_nomeia(&self, no: &Caixa, p: &Papeis, lista: bool) -> Option<String> {
         let Caixa::Objeto { classe, campos } = no else {
             return None;
         };
@@ -435,6 +437,32 @@ impl<'a> Ctx<'a> {
             }
             _ => None,
         })
+    }
+
+    /// O que o nó guarda além de `nome`: o único outro número ou texto dele
+    /// ou, com mais de um, o que muda enquanto o programa roda.
+    pub(super) fn outro_dado(&self, no: &'a Caixa, p: &Papeis, nome: &str) -> Option<&'a Visto> {
+        let Caixa::Objeto { classe, campos } = no else {
+            return None;
+        };
+        if !self.classes.conhece(classe) {
+            return None;
+        }
+        let dados: Vec<&(Txt, Visto)> = campos
+            .iter()
+            .filter(|(c, v)| {
+                **c != *nome
+                    && !p.eh_ligacao(c)
+                    && matches!(v, Visto::Simples { tipo, .. } if !matches!(*tipo, "nulo" | "lógico"))
+            })
+            .collect();
+        match dados.as_slice() {
+            [(_, v)] => Some(v),
+            _ => dados
+                .iter()
+                .find(|(c, _)| self.classes.indicios.muda(classe, c))
+                .map(|(_, v)| v),
+        }
     }
 
     /// Quando um campo só não diz qual nó é: o trecho que ele cobre (`0 a 7`,
@@ -1229,7 +1257,11 @@ impl<'a> Ctx<'a> {
             ligas: &todas,
             de_fora: comecos_de_fora(&daqui),
             guardados: if self.cena {
-                let sem_nome = daqui.iter().filter(|s| s.nome.is_empty());
+                let solto = |no| {
+                    self.no_ar
+                        .is_some_and(|x| x.soltos.iter().any(|(id, _)| *id == no))
+                };
+                let sem_nome = daqui.iter().filter(|s| s.nome.is_empty() && !solto(s.no));
                 sem_nome.map(|s| s.no).collect()
             } else {
                 Vec::new()
@@ -1893,7 +1925,7 @@ impl<'a> Ctx<'a> {
         raiz: Option<u64>,
         entradas: &[u64],
     ) -> Corpo {
-        let filhos: HashMap<u64, Vec<Filho>> = nos
+        let mut filhos: HashMap<u64, Vec<Filho>> = nos
             .iter()
             .map(|n| (*n, self.filhos_de(*n, g, lados)))
             .collect();
@@ -1902,6 +1934,34 @@ impl<'a> Ctx<'a> {
             for f in filhos[n].iter().filter_map(|f| f.no) {
                 pai.entry(f).or_insert(*n);
             }
+        }
+        // o nó que uma chamada aberta monta para um campo já fica no lugar dele
+        for (de, campo, para) in self.no_ar.map_or(&[][..], |x| &x.prometidos) {
+            let acima = std::iter::successors(Some(*de), |x| pai.get(x).copied());
+            if pai.contains_key(para)
+                || !filhos.contains_key(para)
+                || acima.take(nos.len() + 1).any(|x| x == *para)
+            {
+                continue;
+            }
+            let Some(fs) = filhos.get_mut(de) else {
+                continue;
+            };
+            let f = Filho {
+                no: Some(*para),
+                uso: Usado::Espera,
+            };
+            match lados {
+                Some((e, _)) => {
+                    let lugar = &mut fs[usize::from(**e != **campo)];
+                    if lugar.no.is_some() {
+                        continue;
+                    }
+                    *lugar = f;
+                }
+                None => fs.push(f),
+            }
+            pai.insert(*para, *de);
         }
         // no meio de uma rotação, a raiz guardada já desceu: o desenho começa
         // no nó mais alto, e o nome mostra onde a raiz ainda aponta
@@ -1965,7 +2025,8 @@ impl<'a> Ctx<'a> {
                         continue;
                     };
                     let mut uso = f.uso;
-                    if g.esperam.contains(&id)
+                    if uso != Usado::Espera
+                        && g.esperam.contains(&id)
                         && (g.esperam.contains(&no) || g.nomes.contains_key(&no))
                     {
                         // a chamada deste nó espera a do filho: é o caminho

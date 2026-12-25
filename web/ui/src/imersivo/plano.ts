@@ -21,6 +21,8 @@ interface Ponto {
   /** De uma segunda lista, ou o ponto procurado: um quadrado. */
   quadrado?: boolean;
   apagado?: number;
+  /** O que se lê dentro da marca: o número do centro, ou o do grupo do ponto. */
+  numero?: string;
 }
 interface Traco {
   k: string;
@@ -37,12 +39,16 @@ export interface Plano {
   limites: [number, number, number, number];
   /** Linhas crescem para baixo; num plano, y cresce para cima. */
   paraBaixo: boolean;
+  /** O ponto a que os que têm nome se ligam agora: a conta mede a distância até ele. */
+  liga?(p: Passo): string | null;
   /** Um tabuleiro: cada posição é uma casa. */
   casas?: boolean;
-  /** Os nomes que uma conta usa juntos, um menos o outro, nas duas medidas: `a/b`. */
-  pares: Set<string>;
+  /** Os nomes que uma conta usa juntos, um menos o outro, nas duas medidas (`a/b`), e em que passos. */
+  pares: Map<string, number[]>;
+  /** O número de cada passo no trecho. */
+  quando: Map<Passo, number>;
 }
-type Candidato = Omit<Plano, 'limites' | 'pares'> & { cantos?: [number, number][]; minimo?: number };
+type Candidato = Omit<Plano, 'limites' | 'pares' | 'quando'> & { cantos?: [number, number][]; minimo?: number };
 
 const PARES = [['x', 'y'], ['px', 'py'], ['posx', 'posy'], ['linha', 'coluna'], ['lin', 'col']];
 const numero = (v: Valor | undefined) => (v && (v.tipo === 'inteiro' || v.tipo === 'real') ? Number(v.texto) : NaN);
@@ -67,11 +73,24 @@ const vezes = (t: string, a: string, b: string) => {
   return !!m && m[1] === a && m[3] === b && m[2] === m[4];
 };
 
+/** O texto de cada conta feita, com o passo em que ela terminou. */
+const contasDe = (passos: Passo[]) => passos.map((p, i) => [i, p.contas.flatMap((c) => c.partes.map((x) => x.texto))] as const);
+/** O passo está perto de um destes: a conta está sendo feita, ou acabou de dar o valor que a linha usa. */
+const perto = (i: number, feitas: number[]) => {
+  let [a, b] = [0, feitas.length];
+  while (a < b) {
+    const m = (a + b) >> 1;
+    if (feitas[m] < i - 4) a = m + 1;
+    else b = m;
+  }
+  return a < feitas.length && feitas[a] <= i + 6;
+};
+
 /**
  * Os pontos que o programa liga: `a.x - b.x` e `a.y - b.y`, ou `bx - ax` quando
  * `bx` saiu de `pts[b]`. Uma medida só (`xs[i] - xs[j]`) não liga dois pontos.
  */
-function paresDaConta(passos: Passo[], todas: string[], vetores: Map<string, Desenho>): Set<string> {
+function paresDaConta(passos: Passo[], todas: string[], vetores: Map<string, Desenho>): Map<string, number[]> {
   // `var (bx, by) = pts[b]`: de que índice saiu cada nome
   const saiu = new Map<string, string>();
   for (const p of passos) {
@@ -81,6 +100,7 @@ function paresDaConta(passos: Passo[], todas: string[], vetores: Map<string, Des
     for (const n of da.slice(0, v)) if (n !== 'var' && n !== 'const') saiu.set(n, da[v + 1]);
   }
   const medidas = new Map<string, Set<string>>();
+  const daConta = new Map<string, string[]>();
   for (const t of todas) {
     const m = /^([^-+*/]+) - ([^-+*/]+)$/.exec(t);
     if (!m) continue;
@@ -90,9 +110,12 @@ function paresDaConta(passos: Passo[], todas: string[], vetores: Map<string, Des
       if (x === y) continue;
       const k = [x, y].sort().join('/');
       (medidas.get(k) ?? medidas.set(k, new Set()).get(k)!).add(saiu.has(a) ? a : m[1].replace(a, '#'));
+      daConta.set(t, [...(daConta.get(t) ?? []), k]);
     }
   }
-  return new Set([...medidas].filter(([, s]) => s.size > 1).map(([k]) => k));
+  const r = new Map<string, number[]>([...medidas].filter(([, s]) => s.size > 1).map(([k]) => [k, []]));
+  for (const [i, ts] of contasDe(passos)) for (const t of ts) for (const k of daConta.get(t) ?? []) r.get(k)?.push(i);
+  return r;
 }
 
 /** Os planos do trecho. Com uma tabela na tela, linha e coluna já têm onde aparecer. `juntos`: os vetores lidos com o mesmo índice. */
@@ -116,6 +139,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     }
   }
   const todas = [...contas];
+  const quando = new Map(passos.map((p, i) => [p, i]));
   const vetorEm = (nome: string, p: Passo) => p.desenhos.find((x) => x.id === vetores.get(nome)!.id);
 
   // ----- objetos -----
@@ -153,6 +177,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
       const r = new RegExp(`^(${NOME})\\.(${NOME})\\.${c.replace(/[[\]]/g, '\\$&')} \\+ (${NOME})\\.(${NOME})$`, 'u');
       return todas.map((t) => r.exec(t)).find((m) => m && m[1] === m[3]);
     });
+    const comAlvo = alvo ? contasDe(passos).flatMap(([i, ts]) => (ts.some((t) => alvo.some((n) => t.endsWith(`- ${n}`) || t.includes(`- ${n})`))) ? [i] : [])) : [];
     const quadro = lados[0] && lados[1] && lados[0][2] === lados[1][2] ? { canto: lados[0][2], w: lados[0][4], h: lados[1][4] } : null;
     candidatos.push({
       id: -10 - candidatos.length, titulo: `${classe} no plano`, paraBaixo: deLinha,
@@ -173,6 +198,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
         }
         return ps;
       },
+      liga: alvo ? (p) => (perto(quando.get(p) ?? -99, comAlvo) ? 'alvo' : null) : undefined,
       tracos: quadro
         ? (p) => Object.entries(p.montao).flatMap(([id, o]) => {
             const canto = o.campos?.[quadro.canto];
@@ -209,7 +235,6 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     }));
     return onde;
   };
-  const quando = new Map(passos.map((p, i) => [p, i]));
   // `pontos[i].0 - centros[c].0`
   const pares = new Map<string, string[]>();
   for (const t of todas) {
@@ -219,14 +244,20 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
   for (const [a, [, b]] of pares) {
     const donos = b ? [...(juntos.get(vetores.get(a)!.id) ?? [])].filter((id) => id !== vetores.get(a)!.id) : [];
     const caminhos = b ? rastros(b) : null;
+    // o vetor do lado que diz de qual centro cada ponto é
+    const donoEm = (p: Passo, xs: Ponto[], ys: Ponto[]) => donos.map((id) => p.montao[String(id)]?.itens).find((v) => v?.length === xs.length && v.every((x) => x.tipo === 'inteiro' && Number(x.texto) >= -1 && Number(x.texto) < ys.length));
     candidatos.push({
       id: vetores.get(a)!.id, titulo: `${a}${b ? ` e ${b}` : ''} no plano`, paraBaixo: false,
-      pontos: (p) => [...lista(a, p), ...(b ? lista(b, p, true, 'b') : [])],
+      pontos: (p) => {
+        const [xs, ys] = [lista(a, p), b ? lista(b, p, true, 'b') : []];
+        const dono = donoEm(p, xs, ys);
+        return [...xs.map((q, k) => ({ ...q, numero: dono && Number(dono[k].texto) >= 0 ? dono[k].texto : undefined })), ...ys.map((q, k) => ({ ...q, numero: ys.length > 1 ? String(k) : undefined }))];
+      },
       tracos: b
         ? (p) => {
             const [xs, ys] = [lista(a, p), lista(b, p)];
             // de cada ponto até o centro que o vetor do lado diz que é o dele
-            const donoDe = donos.map((id) => p.montao[String(id)]?.itens).find((v) => v?.length === xs.length && v.every((x) => x.tipo === 'inteiro' && Number(x.texto) >= -1 && Number(x.texto) < ys.length));
+            const donoDe = donoEm(p, xs, ys);
             const i = quando.get(p) ?? Infinity;
             return [
               ...(donoDe ?? []).flatMap((v, k): Traco[] => (ys[Number(v.texto)] ? [{ k: `dono${k}`, pontos: [[xs[k].x, xs[k].y], [ys[Number(v.texto)].x, ys[Number(v.texto)].y]], apagado: 0.55 }] : [])),
@@ -234,7 +265,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
                 const ate = ps.filter((x) => x.i <= i).map((x) => x.ponto);
                 // de onde ele acabou de vir, mais fraco do que a ligação em uso, e só por um tempo
                 const u = ps.filter((x) => x.i <= i).pop();
-                return ate.length > 1 && i - u!.i < 30 ? [{ k: `rastro${k}`, pontos: ate.slice(-2), apagado: 0.45 }] : [];
+                return ate.length > 1 && i - u!.i < 4 ? [{ k: `rastro${k}`, pontos: ate.slice(-2), apagado: 0.45 }] : [];
               }),
             ];
           }
@@ -257,16 +288,39 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
       pontos: (p) => {
         const [xs, ys] = [p.montao[String(dx.id)]?.itens ?? [], p.montao[String(dy.id)]?.itens ?? []];
         const ds = [dx, dy].map((d) => p.desenhos.find((x) => x.id === d.id));
-        return xs.slice(0, ys.length).map((v, k) => ({ k: `${k}`, x: numero(v), y: numero(ys[k]), nomes: [...new Set(ds.flatMap((d) => indicesEm(d, k)))], usado: false }));
+        return xs.slice(0, ys.length).map((v, k): Ponto => ({ k: `${k}`, x: numero(v), y: numero(ys[k]), nomes: [...new Set(ds.flatMap((d) => indicesEm(d, k)))], usado: false }));
       },
     });
+  };
+  /** `xs[i] * ys[prox]`: de que ponto a que ponto vai cada lado que a conta usa, e quando. */
+  const ladosDaConta = (nx: string, ny: string) => {
+    const cruz = new RegExp(`^(${nx}|${ny})\\[(${NOME})\\] \\* (${nx}|${ny})\\[(${NOME})\\]$`, 'u');
+    const r: { i: number; a: number; b: number }[] = [];
+    for (const [i, ts] of contasDe(passos))
+      for (const t of ts) {
+        const m = cruz.exec(t);
+        if (!m || m[1] === m[3] || m[2] === m[4]) continue;
+        const [a, b] = [m[2], m[4]].map((n) => numero(variaveisDe(passos[i - 1] ?? passos[i]).find((v) => v.nome === n)?.valor)).sort((x, y) => x - y);
+        if (Number.isInteger(a) && Number.isInteger(b) && !(r[r.length - 1]?.a === a && r[r.length - 1]?.b === b && i - r[r.length - 1].i < 3)) r.push({ i, a, b });
+      }
+    return r;
   };
   for (const [nome, dx] of vetores) {
     // `xs[i]` com `ys[i]`
     const par = /^(.*)x(s?)$/i.exec(nome);
     const outro = par && nome.replace(/x(s?)$/i, (t) => (t[0] === 'x' ? 'y' : 'Y') + t.slice(1));
     const dy = outro ? vetores.get(outro) : undefined;
-    if (dy && naMesma(dx, dy)) deDois(nome, outro!);
+    if (dy && naMesma(dx, dy)) {
+      const lados = ladosDaConta(nome, outro!);
+      deDois(nome, outro!, lados.length ? (p) => {
+        const i = quando.get(p) ?? Infinity;
+        const xs = [dx, dy].map((d) => p.montao[String(d.id)]?.itens ?? []);
+        const em = (k: number): [number, number] => [numero(xs[0][k]), numero(xs[1][k])];
+        // o lado da conta de agora, e os que já entraram nela mais fracos: no fim fica a figura
+        const feitos = lados.filter((l) => l.i - 3 <= i);
+        return feitos.filter((l, n) => feitos.findIndex((o) => o.a === l.a && o.b === l.b) === n).map((l): Traco => ({ k: `lado${l.a}:${l.b}`, pontos: [em(l.a), em(l.b)], apagado: feitos.some((o) => o.a === l.a && o.b === l.b && i <= o.i + 1) ? 0 : 0.35 }));
+      } : undefined);
+    }
     // `horas[i] * notas[i]` e `horas[i] ** 2`: a conta da reta que passa perto dos pontos
     for (const [b, d] of vetores) {
       if (b === outro || !naMesma(dx, d) || !contas.has(`${nome}[i] ** 2`) && !todas.some((t) => new RegExp(`^${nome}\\[.+\\] \\*\\* 2$`, 'u').test(t) || vezes(t, nome, nome))) continue;
@@ -328,7 +382,9 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
           const [x, y] = [nx, ny].map((n) => numero(variaveisDe(p).find((v) => v.nome === n)?.valor));
           const u = feitos[feitos.length - 1];
           const agora = Number.isFinite(x) && Number.isFinite(y) && !(u && u.x === x && u.y === y);
-          return [...feitos.map((q, k): Ponto => ({ k: `${k}`, x: q.x, y: q.y, nomes: [], usado: q.x * q.x + q.y * q.y <= raio * raio, rotulo: '' })), ...(agora ? [{ k: `${feitos.length}`, x, y, nomes: [`${nx}, ${ny}`], usado: false }] : [])];
+          // no passo da pergunta, o dardo ainda tem o nome, e a cor dele só vem com a resposta
+          const testa = !agora && !!u && u.x === x && u.y === y;
+          return [...feitos.map((q, k): Ponto => ({ k: `${k}`, x: q.x, y: q.y, nomes: testa && q === u ? [`${nx}, ${ny}`] : [], usado: q.i < i && q.x * q.x + q.y * q.y <= raio * raio, rotulo: '' })), ...(agora ? [{ k: `${feitos.length}`, x, y, nomes: [`${nx}, ${ny}`], usado: false }] : [])];
         },
         tracos: () => [{ k: 'arco', pontos: Array.from({ length: negativo ? 49 : 25 }, (_, k) => (k * Math.PI) / (negativo ? 24 : 48)).map((a): [number, number] => [raio * Math.cos(a), raio * Math.sin(a)]), apagado: 0.2 }],
       });
@@ -348,6 +404,21 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     }
     return cresce && mais > 2;
   });
+  /** De cada lista, as variáveis que tinham cada valor dela quando ele entrou: `atual`. */
+  const geram = new Map(ordens.map(([, d]) => {
+    let nomes: string[] | null = null;
+    let antes = 0;
+    let ultimo = 0;
+    passos.forEach((p, i) => {
+      const xs = p.montao[String(d.id)]?.itens ?? [];
+      if (xs.length === antes) return;
+      const novo = xs[xs.length - 1]?.texto;
+      [antes, ultimo] = [xs.length, i];
+      const daqui = variaveisDe(passos[i - 1] ?? p).filter((v) => !ehRef(v.valor) && v.valor.texto === novo).map((v) => v.nome);
+      nomes = nomes ? nomes.filter((n) => daqui.includes(n)) : daqui;
+    });
+    return [d.id, { nomes: nomes ?? [], ultimo }] as const;
+  }));
   const comCaminho = (c: Candidato): Candidato => {
     const usam = ordens.filter(([nome, d]) => vetores.get(nome) === d && !juntos.get(c.id)?.includes(d.id) && passos[0]?.usos && Object.values(vetores.get(c.titulo.split(' ')[0])?.nomes ?? []).some((n) => passos[0].usos![n]?.length));
     if (c.casas || c.id < 0 || !usam.length) return c;
@@ -358,7 +429,11 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
         const ps = c.pontos(p);
         return [...(antes?.(p) ?? []), ...usam.flatMap(([, d]): Traco[] => {
           const ks = (p.montao[String(d.id)]?.itens ?? []).map((x) => Number(x.texto));
-          return ks.length > 1 && ks.every((k) => ps[k]) && new Set(ks).size === ks.length ? [{ k: `caminho${d.id}`, pontos: ks.map((k): [number, number] => [ps[k].x, ps[k].y]), verde: 0.8 }] : [];
+          if (ks.length < 2 || ks.some((k) => !ps[k]) || new Set(ks).size < ks.length) return [];
+          // quem enche a lista voltou ao primeiro dela, e ela não cresce mais: a figura fecha
+          const g = geram.get(d.id)!;
+          const fecha = ks.length > 2 && (quando.get(p) ?? 0) > g.ultimo && g.nomes.some((n) => variaveisDe(p).find((v) => v.nome === n)?.valor.texto === String(ks[0]));
+          return [{ k: `caminho${d.id}`, pontos: (fecha ? [...ks, ks[0]] : ks).map((k): [number, number] => [ps[k].x, ps[k].y]), verde: 0.8 }];
         })];
       },
     };
@@ -388,7 +463,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     }
     if (mais < (c.minimo ?? POUCOS) || !(lim[1] > lim[0] || lim[3] > lim[2])) return [];
     feitos.add(q.id);
-    return [{ ...c, limites: lim, pares: comPar }];
+    return [{ ...c, limites: lim, pares: comPar, quando }];
   });
 }
 
@@ -463,19 +538,25 @@ function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
       // o caminho entre os pontos que a função de agora tem na mão, quando uma conta tira um do outro
       const daqui = p.quadros[p.quadros.length - 1]?.variaveis.map((v) => v.nome) ?? [];
       const naMao = daqui.flatMap((n) => ps.find((q) => q.nomes.includes(n)) ?? []).filter((q, i, xs) => xs.indexOf(q) === i);
-      const comTracos = !!plano.tracos?.(p).length;
-      const ligados = naMao.length > 4 ? [] : naMao.flatMap((a, i) => naMao.slice(i + 1).map((b) => [a, b] as const)).filter(([a, b]) => a.nomes.some((x) => b.nomes.some((y) => plano.pares.has(`${x}/${y}`) || plano.pares.has(`${y}/${x}`))));
+      const i = plano.quando.get(p.molde ?? p) ?? plano.quando.get(p) ?? -99;
+      const fazConta = (x: string, y: string) => perto(i, plano.pares.get(`${x}/${y}`) ?? plano.pares.get(`${y}/${x}`) ?? []);
+      const alvo = plano.liga?.(p.molde ?? p) ?? null;
+      const doAlvo = ps.find((q) => q.k === alvo);
+      const ligados = naMao.length > 4 ? [] : [
+        ...naMao.flatMap((a, k) => naMao.slice(k + 1).map((b) => [a, b] as const)).filter(([a, b]) => a.nomes.some((x) => b.nomes.some((y) => fazConta(x, y)))),
+        ...(doAlvo ? naMao.map((a) => [a, doAlvo] as const) : []),
+      ];
       ligados.forEach(([q, r], i) => {
         const [a, b] = [em(q), em(r)];
-        // com o resultado já desenhado em verde, o par que está sendo testado vem em cinza
-        m.set(`${c}:par:${i + 1}`, novo({ forma: 'aresta', pontos: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], x: a[0], y: a[1], w: comTracos ? 2.6 : 3.4, verde: comTracos ? 0 : 0.8, camada: -1 }));
+        // o que está sendo testado vem fino e em cinza: verde é só o que o programa guardou
+        m.set(`${c}:par:${i + 1}`, novo({ forma: 'aresta', pontos: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], x: a[0], y: a[1], w: 2.6, camada: -1 }));
       });
       const meio = [ps.reduce((s, q) => s + em(q)[0], 0) / Math.max(1, ps.length), 0][0];
       for (const q of ps) {
         const [px, py] = em(q);
         const usa = q.nomes.length > 0;
-        const lado = muitos ? 18 : 28;
-        m.set(`${c}:${q.k}`, novo({ forma: q.quadrado ? 'bloco' : 'disco', x: px, y: py, w: lado, h: lado, esp: 10, r: 5, usado: usa ? 1 : q.usado ? 0.7 : 0, camada: q.quadrado ? 1 : 0 }));
+        const lado = q.quadrado && q.numero ? 40 : muitos ? 18 : 28;
+        m.set(`${c}:${q.k}`, novo({ forma: q.quadrado ? 'bloco' : 'disco', x: px, y: py, w: lado, h: lado, esp: 10, r: 5, usado: usa ? 1 : q.usado ? 0.7 : 0, camada: q.quadrado ? 1 : 0, ...(q.numero && lado > 18 ? { texto: q.numero, tam: q.quadrado ? 26 : 24 } : {}) }));
         if (muitos && !usa) continue;
         // o nome fica do lado de fora do desenho primeiro, longe das ligações
         const s = px >= meio ? 1 : -1;

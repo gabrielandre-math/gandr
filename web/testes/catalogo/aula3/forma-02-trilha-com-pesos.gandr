@@ -1,0 +1,45 @@
+// estradas como objetos; escolhe a mais curta que sai de cada posto
+classe Posto {
+    nome: texto;
+    agua: inteiro;
+    construtor(nome: texto, agua: inteiro) {
+        isto.nome = nome;
+        isto.agua = agua;
+    }
+}
+classe Trilha {
+    sai: Posto;
+    chega: Posto;
+    km: inteiro;
+    construtor(sai: Posto, chega: Posto, km: inteiro) {
+        isto.sai = sai;
+        isto.chega = chega;
+        isto.km = km;
+    }
+}
+var a = novo Posto("Pico", 2);
+var b = novo Posto("Lago", 9);
+var c = novo Posto("Gruta", 5);
+var trilhas = [novo Trilha(a, b, 7), novo Trilha(a, c, 3), novo Trilha(c, b, 2)];
+
+funcao maisCurta(sai: Posto): Trilha? {
+    var melhor: Trilha? = nulo;
+    para cada t em trilhas {
+        se t.sai == sai e (melhor == nulo ou t.km < melhor!.km) {
+            melhor = t;
+        }
+    }
+    retorna melhor;
+}
+
+var onde = a;
+var total = 0;
+para vez em 0..2 {
+    var t = maisCurta(onde);
+    se t != nulo {
+        total += t!.km;
+        onde = t!.chega;
+        escreva("vai para", onde.nome, "agua", onde.agua);
+    }
+}
+escreva("andou", total);

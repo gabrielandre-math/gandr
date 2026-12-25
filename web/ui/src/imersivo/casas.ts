@@ -213,6 +213,19 @@ function abrirDicionarios(passos: Passo[]) {
   }
 }
 
+/** As partes de uma tupla, com as de outra que estiver dentro dela no lugar: `("seg", (9, 10))` tem três. */
+function partesDe(p: Passo, x: Valor): Valor[] | null {
+  const o = ehRef(x) ? p.montao[String(x.ref)] : undefined;
+  if (o?.tipo !== 'tupla') return null;
+  const r: Valor[] = [];
+  for (const y of o.itens!) {
+    const dentro = ehRef(y) ? p.montao[String(y.ref)] : undefined;
+    if (!ehRef(y)) r.push(y);
+    else if (dentro?.tipo === 'tupla' && dentro.itens!.every((z) => !ehRef(z))) r.push(...dentro.itens!);
+    else return null;
+  }
+  return r;
+}
 /** Um vetor de tuplas compridas, todas com as mesmas partes, é uma tabela: uma linha para cada uma. */
 function abrirTuplas(passos: Passo[]) {
   const tamanhos = new Map<number, number>();
@@ -221,18 +234,24 @@ function abrirTuplas(passos: Passo[]) {
     for (const d of p.desenhos) {
       const xs = d.forma === 'vetor' && !d.cena && !d.lista && !d.dobra ? p.montao[String(d.id)]?.itens : undefined;
       if (!xs?.length || tamanhos.get(d.id) === 0) continue;
-      const n = tamanhos.get(d.id) ?? p.montao[String(xs[0].ref)]?.itens?.length ?? 0;
-      const partes = xs.map((x) => (ehRef(x) && p.montao[String(x.ref)]?.tipo === 'tupla' ? p.montao[String(x.ref)].itens! : []));
-      const serve = n > 2 && n <= COLUNAS && xs.length <= LINHAS && !d.rede && partes.every((ys) => ys.length === n && ys.every((y) => !ehRef(y)));
+      const partes = xs.map((x) => partesDe(p, x));
+      const n = tamanhos.get(d.id) ?? partes[0]?.length ?? 0;
+      const serve = n > 2 && n <= COLUNAS && xs.length <= LINHAS && !d.rede && partes.every((ys) => ys?.length === n);
       tamanhos.set(d.id, serve ? n : 0);
-      if (serve && partes.some((ys) => ys.map((y) => y.texto).join(', ').length > 14)) compridas.add(d.id);
+      if (serve && partes.some((ys) => ys!.map((y) => y.texto).join(', ').length > 14)) compridas.add(d.id);
     }
   for (const p of passos)
     p.desenhos = p.desenhos.map((d): Desenho => {
       if (d.forma !== 'vetor' || !tamanhos.get(d.id) || !compridas.has(d.id)) return d;
       const itens = p.montao[String(d.id)]?.itens ?? [];
       const largas = (xs: number[][] | undefined) => cadaUma(xs).map((l) => [l, 0, tamanhos.get(d.id)! - 1]);
-      return { ...d, forma: 'matriz', inteiro: d, grade: itens.map((x) => x.ref!), marcas: { lidas: [], escritas: largas(d.marcas?.escritas), passadas: largas(d.marcas?.passadas), linhas: cadaUma(d.marcas?.lidas) } };
+      const grade = itens.map((x, l) => {
+        if (p.montao[String(x.ref)].itens!.every((y) => !ehRef(y))) return x.ref!;
+        const id = DOS_REGISTROS + d.id * 100 + l;
+        p.montao[String(id)] = { tipo: 'vetor', itens: partesDe(p, x)! } as Caixa;
+        return id;
+      });
+      return { ...d, forma: 'matriz', inteiro: d, grade, marcas: { lidas: [], escritas: largas(d.marcas?.escritas), passadas: largas(d.marcas?.passadas), linhas: cadaUma(d.marcas?.lidas) } };
     });
 }
 
