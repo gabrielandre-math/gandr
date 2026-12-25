@@ -214,6 +214,8 @@ export interface Desenho {
   notas?: string[];
   /** O iterador que anda por esta lista, enquanto um método dele roda. */
   anda?: number;
+  /** O mesmo, também entre um método e outro: os campos dele que apontam para um nó têm nome no desenho. */
+  iterador?: number;
   /** Numa tabela, as casas em que uma lista de casas do programa está agora. */
   porCima?: number[][];
   /** O nome no alto do bloco, quando não é o da variável. */

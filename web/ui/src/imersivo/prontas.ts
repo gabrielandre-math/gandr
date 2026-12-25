@@ -422,10 +422,10 @@ export function vetoresDasPausadas(passos: Passo[]) {
     for (const d of p.desenhos) if (d.forma === 'vetor' && d.grade) vistos.set(d.id, d);
     if (!vistos.size) continue;
     const daqui = new Set([...p.desenhos.map((d) => d.id), ...p.desenhos.flatMap((d) => d.cobre ?? [])]);
-    const faltam = Object.values(p.montao).flatMap((o) => (o.campos && o.classe?.endsWith('()') ? Object.values(o.campos).filter((v) => ehRef(v) && vistos.has(v.ref) && !daqui.has(v.ref)).map((v) => v.ref!) : []));
+    const faltam = Object.values(p.montao).flatMap((o) => (o.campos && o.classe?.endsWith('()') ? Object.entries(o.campos).flatMap(([n, v]) => (ehRef(v) && vistos.has(v.ref) && !daqui.has(v.ref) ? [[v.ref, `${n} de ${o.classe}`] as [number, string]] : [])) : []));
     if (!faltam.length) continue;
-    p.desenhos = [...p.desenhos, ...[...new Set(faltam)].map((id) => ({ ...vistos.get(id)!, apontados: [], marcas: { lidas: [], escritas: [], passadas: [], linhas: [] } }))];
-    p.cobertas = [...new Set([...(p.cobertas ?? []), ...faltam])];
+    p.desenhos = [...p.desenhos, ...[...new Map(faltam)].map(([id, rotulo]) => ({ ...vistos.get(id)!, nomes: [], deFora: undefined, rotulo, apontados: [], marcas: { lidas: [], escritas: [], passadas: [], linhas: [] } }))];
+    p.cobertas = [...new Set([...(p.cobertas ?? []), ...faltam.map(([id]) => id)])];
   }
 }
 
