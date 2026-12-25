@@ -480,9 +480,13 @@ fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
         return None;
     };
     let simples = |v: &Visto| matches!(v, Visto::Simples { .. });
+    let tupla = |v: &Visto| match v {
+        Visto::Ref(id) => matches!(r.caixa(*id), Some(Caixa::Tupla(ys)) if ys.iter().all(simples)),
+        Visto::Simples { .. } => false,
+    };
     let linhas = xs.iter().map(|(_, v)| match v {
         Visto::Ref(id) => match r.caixa(*id) {
-            Some(Caixa::Vetor(ys)) if ys.iter().all(simples) => Some(*id),
+            Some(Caixa::Vetor(ys)) if ys.iter().all(|y| simples(y) || tupla(y)) => Some(*id),
             _ => None,
         },
         Visto::Simples { .. } => None,

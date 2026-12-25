@@ -96,6 +96,8 @@ pub struct Elemento {
 pub enum Usado {
     #[default]
     Nao,
+    /// A ligação ainda não existe: a chamada que vai fazê-la não terminou.
+    Espera,
     /// Usada desde que o laço (ou a primeira chamada da função) começou.
     Passada,
     /// Lida pela linha que acabou de rodar.
@@ -109,6 +111,7 @@ impl Usado {
     pub fn nome(self) -> &'static str {
         match self {
             Usado::Nao => "",
+            Usado::Espera => "espera",
             Usado::Passada => "passada",
             Usado::Lida => "lida",
             Usado::Escrita => "escrita",

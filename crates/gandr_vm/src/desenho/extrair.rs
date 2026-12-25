@@ -56,6 +56,7 @@ impl<'a> Ctx<'a> {
             formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
             classes: &r.classes,
             usos: None,
+            no_ar: None,
             cena: false,
             papeis_da_classe: Default::default(),
             campos_chave: Default::default(),
@@ -177,6 +178,8 @@ pub(super) struct Ctx<'a> {
     pub(super) classes: &'a Classes,
     /// O que o passo leu e escreveu, só no painel do passo a passo.
     pub(super) usos: Option<&'a UsosVistos>,
+    /// Os nós que nenhuma variável segura ainda, no Assistir.
+    pub(super) no_ar: Option<&'a crate::NoAr>,
     /// Para o modo de assistir, que mostra no nó o que o programa decide por ele.
     pub(super) cena: bool,
     /// Os papéis dos campos, um por classe (numa lista de 50 mil nós, a conta
