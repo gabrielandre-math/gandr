@@ -43,12 +43,16 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
   const vao = eram.flatMap((x) => {
     const campo = x.nome.replace(/^isto\./, '');
     const v = variavel(p, x.nome) ?? campos.map((c) => c[campo]).find(Boolean);
+    // a pilha ficou vazia durante a chamada: `topo` não aponta para mais ninguém
+    if (/^o\d+$/.test(x.no) && v?.tipo === 'nulo') return [];
     const no = /^o\d+$/.test(x.no) && ehRef(v) && !eram.some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
     return nos.has(no) ? [{ ...x, no, era: x.no }] : [];
   });
+  // o campo que era nulo e que a chamada preencheu já tem o nome dele no desenho dela
+  const daChamada = nomesDosNos(d).filter((x) => !eram.some((o) => o.nome === x.nome) && !variavel(p, x.nome) && p.montao[String(d.id)]?.campos?.[x.nome]?.ref === Number(x.no.slice(1)));
   const assim = (xs: { nome: string; no: string }[]) => xs.map((x) => `${x.nome}>${x.no}`).sort().join();
-  if (assim(vao) === assim(nomesDosNos(d))) return d;
-  const deNomes = new Set(nomesDosNos(d).flatMap((x) => [x.texto, x.linha]));
+  if (assim([...vao, ...daChamada]) === assim(nomesDosNos(d))) return d;
+  const deNomes = new Set(nomesDosNos(d).filter((x) => !daChamada.some((o) => o.texto === x.texto)).flatMap((x) => [x.texto, x.linha]));
   const pecas = d.cena.pecas.filter((q) => !deNomes.has(q.chave ?? ''));
   /** Quantos nomes cada nó já tem, para o próximo ficar em cima. */
   const postos = new Map<string, number>();
@@ -66,7 +70,7 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
     const linha = antigos.get(x.linha);
     if (linha && !n) pecas.push(levar(linha, x1 - x0, y1 - y0));
   }
-  return { ...d, apontam: vao.map((x): [string, string] => [x.nome, x.no]), cena: { ...d.cena, pecas } };
+  return { ...d, apontam: [...vao, ...daChamada].map((x): [string, string] => [x.nome, x.no]), cena: { ...d.cena, pecas } };
 }
 
 /** O desenho sem uns nomes nos nós, ou com cada um no nó em que `onde` diz que ele ainda está. */

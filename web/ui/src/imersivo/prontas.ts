@@ -3,7 +3,7 @@
 // só vê a do programa rodando. Aqui cada chamada ganha o item que a função
 // pronta pegou, o que ela já juntou e o vetor como ele estava antes.
 import { nomeDaChamada } from './nome';
-import { ehRef, type Caixa, type Conta, type Desenho, type Passo, type Valor } from './rastro';
+import { ehRef, recebidas, type Caixa, type Conta, type Desenho, type Passo, type Valor } from './rastro';
 
 /** Uma chamada feita por uma função pronta, no passo em que ela começa e nos seguintes. */
 export interface Pronta {
@@ -24,7 +24,8 @@ export interface Pronta {
 const JUNTA = /^(mapear|transformar|filtrar|filtrarPor|pegarEnquanto)$/;
 const COMPARA = /^(ordenar|ordenado|ordenada)$/;
 const PRONTAS = new Set(['mapear', 'filtrar', 'filtrarPor', 'reduzir', 'ordenar', 'ordenado', 'algum', 'todos', 'ordenarPor', 'ordenadoPor', 'ordenadoPorDecrescente', 'agrupar', 'agruparPor', 'distintosPor', 'pegarEnquanto', 'pularEnquanto', 'maximoPor', 'máximoPor', 'minimoPor', 'mínimoPor', 'contarQuando', 'mapearEAchatar', 'paraDicionario', 'paraDicionário', 'encontrar', 'encontrarIndice', 'encontrarÍndice', 'encontrarUltimo', 'encontrarÚltimo', 'encontrarUltimoIndice', 'encontrarÚltimoÍndice', 'paraCada']);
-export const compara = (nome: string) => COMPARA.test(nome);
+/** Dois itens por vez. Com `chave: (c) => c.preco` ela pega um só, e pede a chave dele. */
+export const compara = (x: Pick<Pronta, 'nome' | 'recebe'>) => COMPARA.test(x.nome) && x.recebe.length > 1;
 /** Um resultado maior que isto não cabe inteiro na cena enquanto enche. */
 const MAIOR = 60;
 /** Uma lista sem nome maior que isto tomaria a cena. */
@@ -171,11 +172,11 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
           todos.push(e);
           daLinha.push(e);
         } else e.vez++;
-        const params = b.quadros[B - 1].variaveis;
-        e.recebe = params.slice(0, compara(e.nome) || e.nome === 'reduzir' ? 2 : 1).map((v) => v.nome);
+        const params = recebidas(b.quadros[B - 1]);
+        e.recebe = params.slice(0, COMPARA.test(e.nome) || e.nome === 'reduzir' ? 2 : 1).map((v) => v.nome);
         const itens = e.fonte === undefined ? undefined : (e.guardados.get(e.fonte)?.caixa ?? b.montao[String(e.fonte)])?.itens;
         e.casas = [];
-        if (itens && compara(e.nome)) {
+        if (itens && compara(e)) {
           const i = itens.findIndex((x) => igual(x, params[0]?.valor));
           const j = itens.findIndex((x, n) => n !== i && igual(x, params[1]?.valor));
           e.casas = [i, j].filter((n) => n >= 0);

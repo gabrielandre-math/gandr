@@ -994,7 +994,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       return v ? cortar(falar(v, p), 24) : '';
     });
     const v = encurtar(deu ?? '', 40);
-    if (comparaDois(x.nome)) {
+    if (comparaDois(x)) {
       const n = Number(v);
       return [`${v}. `, n < 0 ? `Menor que zero: ${um} vem antes de ${dois}.` : n > 0 ? `Maior que zero: ${dois} vem antes de ${um}.` : `Zero: ${um} e ${dois} empatam.`];
     }
@@ -1007,7 +1007,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     if (x.nome === 'contarQuando') return [`${um} atende à condição? `, sim ? 'Sim, a contagem aumenta 1.' : 'Não.'];
     if (/Enquanto$/.test(x.nome)) return [`${um} atende à condição? `, sim ? 'Sim, a função continua.' : 'Não, a função para aqui.'];
     if (x.nome === 'reduzir') return [`Com ${um} e ${dois}, o resultado é ${v}. `, ''];
-    if (/Por|^agrupar|^paraDicion/.test(x.nome)) return [`A chave de ${um} é ${v}. `, ''];
+    if (/Por|^agrupar|^paraDicion|^ordena/.test(x.nome)) return [`A chave de ${um} é ${v}. `, ''];
     return [v ? `Com ${um}, o resultado é ${v}. ` : `A função terminou com ${um}. `, ''];
   };
   /** A função pronta pega o próximo item da estrutura dela. */
@@ -1020,7 +1020,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     });
     const d = x.fonte === undefined ? undefined : b.desenhos.find((y) => y.id === x.fonte);
     const usa = d ? x.casas.map((c) => chaveDaCasa(d, b, pecas, 0, c)) : [];
-    const frase = comparaDois(x.nome) ? `${x.nome} compara ${um} com ${dois}.` : x.nome === 'reduzir' ? `reduzir usa o ${x.vez ? 'próximo' : 'primeiro'} item: ${x.recebe[1]} é ${dois} e ${x.recebe[0]} é ${um}.` : `${x.nome} usa o ${x.vez ? 'próximo' : 'primeiro'} item: ${um}.`;
+    const frase = comparaDois(x) ? `${x.nome} compara ${um} com ${dois}.` : x.nome === 'reduzir' ? `reduzir usa o ${x.vez ? 'próximo' : 'primeiro'} item: ${x.recebe[1]} é ${dois} e ${x.recebe[0]} é ${um}.` : `${x.nome} usa o ${x.vez ? 'próximo' : 'primeiro'} item: ${um}.`;
     contagem.chama++;
     caminho = [];
     por(k, 'indice', em(k + 1), 900, [frase, ''], { alvo: { variavel: x.recebe[x.nome === 'reduzir' ? 1 : 0] }, usa, marco: 'volta' });
@@ -1517,7 +1517,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         } else if (item && d === A - 1) por(k, 'volta', para, 1100, fraseDoItem(item, a, v), { valor: v === undefined ? undefined : encurtar(v, 22), marco: 'retorno', ...lugar });
         else if (a.pronta && d === A - 1 && v !== undefined) {
           const [diz, fim] = fraseDoItem(a.pronta, a, v);
-          por(k, 'volta', para, 1300, [comparaDois(a.pronta.nome) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), todo: v, marco: 'retorno', ...lugar });
+          por(k, 'volta', para, 1300, [comparaDois(a.pronta) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), todo: v, marco: 'retorno', ...lugar });
         } else if (falhou !== null) por(k, 'volta', para, 1300, d === A - 1 ? [`${saiu.titulo} falhou${falhou.diz ? `: ${falhou.diz}` : ''}. `, d === ate ? falhou.pegue : ''] : [`${saiu.titulo} também termina por causa do erro. `, d === ate ? falhou.pegue : ''], { marco: 'retorno', ...lugar });
         else if (v === undefined && d === A - 1 && geradora(a, a.quadros[A - 1].funcao)) {
           const oque = /^\s*produzir\s+(.*?)\s*;?$/.exec(trecho)?.[1];
@@ -1930,7 +1930,7 @@ function comOQueGuardam(p: Passo, antes: Passo, vs: Variavel[]): Desenho[] {
   if (!faltam.size) return [];
   const [cobertas, internos] = [antes.cobertas ?? [], [...(antes.internos ?? [])]].map((xs) => xs.filter((id) => faltam.has(id)));
   [p.cobertas, p.internos] = [[...(p.cobertas ?? []), ...cobertas], new Set([...(p.internos ?? []), ...internos])];
-  return antes.desenhos.filter((d) => faltam.has(d.id % 1e9) && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: d.marcas && { ...d.marcas, lidas: [], escritas: [] } }));
+  return antes.desenhos.filter((d) => faltam.has(d.id % 1e9) && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, apontados: indicesDe(p, d, d.apontados), marcas: d.marcas && { ...d.marcas, lidas: [], escritas: [] } }));
 }
 
 /**
@@ -2012,11 +2012,12 @@ function aindaDentro(a: Passo, b: Passo): Passo {
 /** A função que criou o objeto também acabou na mesma linha: as variáveis dela, que a linha usou, ainda estão à vista. */
 function comQuemCriou(b: Passo, a: Passo, fundo: number, quem: Passo | undefined): Passo {
   if (!quem || fundo < 2) return b;
+  const p: Passo = { ...b, quadros: a.quadros.slice(0, fundo) };
   const desenhos = b.desenhos.map((d) => {
     const antes = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return antes ? comOsNomesDe(d, antes) : d;
+    // `retorna novo N(v[m], monta(v, i, m - 1), …)`: `b` já é a chamada seguinte, e os índices são os de quem criou
+    return !antes ? d : d.grade ? { ...d, nomes: antes.nomes, espera: antes.espera, apontados: indicesDe(p, antes, antes.apontados), trecho: antes.trecho, trechoColunas: antes.trechoColunas } : comOsNomesDe(d, antes);
   });
-  const p: Passo = { ...b, quadros: a.quadros.slice(0, fundo) };
   const deles = comOQueGuardam(p, a, p.quadros[fundo - 1]?.variaveis ?? []);
   return { ...p, desenhos: [...desenhos, ...deles], molde: b };
 }
