@@ -1032,6 +1032,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     return fim;
   };
 
+  /** A conta de cada linha pelo passo que a começou: a de uma linha que chama só fica pronta depois da volta. */
+  const daqueleComeco = new Map(ps.flatMap((p) => p.contas.map((c): [number, Conta] => [c.passo, c])));
+  /** As perguntas que já apareceram antes de a linha chamar. */
+  const perguntadas = new Set<Conta>();
   /** O último passo de cada chamada aberta, pela altura dela na pilha. */
   const porAltura: Passo[] = [];
   for (let k = 0; k + 1 < ps.length; k++) {
@@ -1481,7 +1485,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           { conta, valor: encurtar(v, 22), todo: v, ...lugar, marco: 'retorno', pergunta: alt ? { texto: `Quanto dá ${conta!.esq.valor} ${comoSeDiz(conta!.op)} ${conta!.dir.valor}?`, ...alt } : undefined });
         // `se f(a) * f(b) <= 0`: com o valor em mãos, a pergunta. Só `se ehPrimo(n)` a volta já respondeu
         const so = c?.perguntas?.length === 1 && !!c.perguntas[0].chama && !c.perguntas[0].nega;
-        if (c?.perguntas?.length && !so && v !== undefined) perguntar(k, c, antigo, { ...para, andares }, lugar);
+        if (c?.perguntas?.length && !so && v !== undefined && !perguntadas.has(c)) perguntar(k, c, antigo, { ...para, andares }, lugar);
         if (ultima) [minha, feita, daqui, mostrada, recebe] = [c, daVolta && !daVolta.compara ? daVolta : null, antigo, !!conta && !(calado && d === A - 1), lugar.linha ? (lugar as { linha: number; trecho: [number, number] }) : null];
         // o que o quadro de cima devolve, se a linha dele era `retorna`
         valor = /\bretorna\b/.test(doQuadro(d)) || deSeta(d) ? (valorDito(c?.deu, '', antigo, b) ?? c?.partes[c.partes.length - 1]?.valor ?? v) : undefined;
@@ -1507,6 +1511,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           break;
         }
         const titulo = tituloDe(b, i, recebidas(novo));
+        const semVao = andares;
         const deCima = andares[andares.length - 1];
         const nomeDela = nomeDaChamada(b, i);
         const deQual = nomeDela.replace(/^.*\./, '');
@@ -1526,6 +1531,16 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const recursiva = q?.funcao === novo.funcao && deCima.titulo !== 'programa principal' && novo.funcao !== 'anônima';
         const naLinha = (q && q.linha ? de(a.arquivo)[q.linha - 1] : l) || '';
         const pronta = b.pronta?.nome ?? prontaEmVolta(b, de) ?? funcaoPronta(naLinha, novo.funcao);
+        // `se n < 2 { … } senao { f(n / 2) }`: a pergunta que levou à chamada vem antes dela
+        const linhaDela = daqueleComeco.get((emenda ? porAltura[i] : a)?.passo ?? -1);
+        const escolhe = /(?:^retorna|[=(,+*/[-])\s*se\s/.exec(emenda ? doQuadro(i) : trecho)?.index;
+        const chama = (emenda ? doQuadro(i) : trecho).search(new RegExp(`(?:^|[^\\p{L}\\d_])${literalmente(deQual)}\\(`, 'u'));
+        if (linhaDela?.perguntas?.length && escolhe !== undefined && (chama < 0 || escolhe < chama) && linhaDela.fundo === i && !perguntadas.has(linhaDela) && !JSON.stringify(linhaDela.perguntas).includes(`${deQual}(`)) {
+          perguntadas.add(linhaDela);
+          const deFora = emenda ? (porAltura[i] ?? fora) : a;
+          nomearObjetos(linhaDela, deFora);
+          perguntar(k, linhaDela, deFora, { ...estado, andares: semVao }, emenda ? linhaDaConta(linhaDela, a) : {});
+        }
         const verbo = !titulo.endsWith(')') && ehPropriedade(naLinha, novo.funcao) ? 'lê' : /^operador /.test(novo.funcao) ? 'calcula' : 'chama';
         const com = lista(simples.slice(0, 4).map((v) => `${v.nome} = ${cortar(v.valor.texto!, 18)}`));
         const aosPoucos = !!geradora(b, novo.funcao);
