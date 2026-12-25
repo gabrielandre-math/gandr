@@ -54,6 +54,9 @@ const NOMES: Record<string, [string, string]> = {
 /** Estes só entram na lista quando o programa tem algum. */
 const RAROS = ['troca', 'descida'];
 
+/** O que um acontecimento é para a lista de saltos: a pergunta do `enquanto` é comparação e também começo de volta. */
+const marcosDe = (e: Acontecimento): string[] => [...(e.marco ? [e.marco] : []), ...(e.volta && e.marco !== 'volta' ? ['volta'] : [])];
+
 export class Palco {
   raiz: HTMLElement;
   private fonte: Fonte;
@@ -244,7 +247,7 @@ export class Palco {
       this.total += e.dura;
     }
     this.escolherPerguntas();
-    for (const e of this.evs) if (e.marco && NOMES[e.marco]) this.marcos.add(e.marco);
+    for (const e of this.evs) for (const m of marcosDe(e)) if (NOMES[m]) this.marcos.add(m);
     if (!this.marcos.has(this.marco)) this.marco = Object.keys(NOMES).find((m) => this.marcos.has(m)) || 'comparação';
     (this.pecas.pular as HTMLButtonElement).disabled = (this.pecas.qual as HTMLButtonElement).disabled = !this.marcos.size;
     // a largura do botão é a do nome mais comprido entre os que este programa usa
@@ -515,7 +518,7 @@ export class Palco {
     const { i } = this.onde(v);
     for (let k = Math.max(0, i - 3); k <= Math.min(this.evs.length - 1, i + 3); k++) {
       const d = Math.abs(this.descanso(k) - v);
-      if (this.evs[k].marco === this.marco && d < perto) [melhor, perto] = [this.descanso(k), d];
+      if (marcosDe(this.evs[k]).includes(this.marco) && d < perto) [melhor, perto] = [this.descanso(k), d];
     }
     return melhor;
   }
@@ -624,7 +627,7 @@ export class Palco {
     if (!this.evs.length) return;
     const { i } = this.onde();
     const daqui = this.t < this.descanso(i) - 1 ? i : i + 1;
-    let j = this.evs.findIndex((e, k) => k >= daqui && k > (this.t > 0 ? i : -1) && e.marco === this.marco);
+    let j = this.evs.findIndex((e, k) => k >= daqui && k > (this.t > 0 ? i : -1) && marcosDe(e).includes(this.marco));
     // neste trecho não tem mais: procura no seguinte
     if (j < 0 && this.trecho && !this.trecho.acaba) return void this.abrirTrecho(this.trecho.ate, () => this.pular());
     if (j < 0) j = this.evs.length - 1;
@@ -684,7 +687,7 @@ export class Palco {
 
   private saltos() {
     const vezes = new Map<string, number>();
-    for (const e of this.evs) if (e.marco) vezes.set(e.marco, (vezes.get(e.marco) ?? 0) + 1);
+    for (const e of this.evs) for (const m of marcosDe(e)) vezes.set(m, (vezes.get(m) ?? 0) + 1);
     return Object.entries(NOMES)
       .filter(([m]) => this.marcos.has(m) || !RAROS.includes(m))
       .map(([valor, [, rotulo]]) => ({ valor, rotulo, nota: (vezes.get(valor) ?? 0).toLocaleString('pt-BR'), desligado: !this.marcos.has(valor) }));
@@ -698,7 +701,7 @@ export class Palco {
   }
   /** Onde estão na barra os momentos daquele tipo. */
   private marcar(m: string) {
-    this.barra.marcar(this.evs.flatMap((e, i) => (e.marco === m ? [this.descanso(i)] : [])));
+    this.barra.marcar(this.evs.flatMap((e, i) => (marcosDe(e).includes(m) ? [this.descanso(i)] : [])));
   }
 
   private ligarPerguntas() {

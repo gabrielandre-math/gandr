@@ -1,0 +1,27 @@
+// pode dizer sim errado, nunca diz nao errado
+var bits = vetor(16, 0);
+
+funcao posicoes(palavra: texto): inteiro[] {
+    var a, b = 3, 11;
+    para cada c em palavra {
+        a = (a * 5 + c.codigo()) % 16;
+        b = (b * 7 + c.codigo()) % 16;
+    }
+    retorna [a, b];
+}
+
+para cada nome em ["pix", "boleto", "cartao"] {
+    para cada p em posicoes(nome) {
+        bits[p] = 1;
+    }
+    escreva(nome, posicoes(nome), bits.juntar(""));
+}
+para cada nome em ["pix", "cheque", "vale", "dinheiro"] {
+    var talvez = verdadeiro;
+    para cada p em posicoes(nome) {
+        se bits[p] == 0 {
+            talvez = falso;
+        }
+    }
+    escreva(nome, se talvez { "talvez" } senao { "com certeza nao" });
+}

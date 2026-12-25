@@ -1,0 +1,32 @@
+classe Hora {
+    h: inteiro;
+    m: inteiro;
+    construtor(h: inteiro, m: inteiro) {
+        isto.h = h;
+        isto.m = m;
+    }
+    somar(minutos: inteiro): inteiro {
+        var tudo = isto.h * 60 + isto.m + minutos;
+        var diasPassados = 0;
+        enquanto tudo >= 1440 {
+            tudo -= 1440;
+            diasPassados++;
+        }
+        enquanto tudo < 0 {
+            tudo += 1440;
+            diasPassados--;
+        }
+        isto.h = tudo / 60;
+        isto.m = tudo % 60;
+        retorna diasPassados;
+    }
+    mostra(): texto {
+        retorna texto(isto.h).preencherEsquerda(2, "0") + ":" + texto(isto.m).preencherEsquerda(2, "0");
+    }
+}
+
+var onibus = novo Hora(21, 50);
+para cada trecho em [95, 40, 180, -400, 1500] {
+    var virou = onibus.somar(trecho);
+    escreva(trecho, "min ->", onibus.mostra(), "mudou", virou, "dia(s)");
+}

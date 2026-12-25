@@ -1,0 +1,20 @@
+var pedidos = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3];
+var memo: inteiro[] = [];      // a menos usada fica na frente
+var faltas = 0;
+para cada pag em pedidos {
+    var onde = memo.indice(pag);
+    se onde != nulo {
+        memo.remover(onde);
+        memo.adicionar(pag);
+        escreva(pag, "ja estava", memo);
+    } senao {
+        faltas++;
+        var saiu = "";
+        se tamanho(memo) == 3 {
+            saiu = "sai " + texto(memo.remover(0));
+        }
+        memo.adicionar(pag);
+        escreva(pag, "falta", memo, saiu);
+    }
+}
+escreva("faltas:", faltas);

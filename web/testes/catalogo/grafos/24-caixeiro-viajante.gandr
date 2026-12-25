@@ -1,0 +1,38 @@
+var cidades = ["Recife", "Natal", "Maceio", "Aracaju"];
+var km = [
+    [0, 30, 26, 50],
+    [30, 0, 55, 78],
+    [26, 55, 0, 28],
+    [50, 78, 28, 0]
+];
+var melhorCusto = 9999;
+var melhorRota: inteiro[] = [];
+
+funcao viajar(rota: inteiro[], foi: logico[], custo: inteiro) {
+    var ultima = rota[tamanho(rota) - 1];
+    se tamanho(rota) == 4 {
+        var total = custo + km[ultima][0];
+        escreva(rota, total);
+        se total < melhorCusto {
+            melhorCusto = total;
+            melhorRota = rota.copiar();
+        }
+        retorna;
+    }
+    para c em 1..4 {
+        se nao foi[c] {
+            foi[c] = verdadeiro;
+            rota.adicionar(c);
+            viajar(rota, foi, custo + km[ultima][c]);
+            rota.removerUltimo();
+            foi[c] = falso;
+        }
+    }
+}
+
+viajar([0], [verdadeiro, falso, falso, falso], 0);
+escreva("melhor volta:", melhorCusto);
+para cada c em melhorRota {
+    escreva(cidades[c], fim: " ");
+}
+escreva(cidades[0]);

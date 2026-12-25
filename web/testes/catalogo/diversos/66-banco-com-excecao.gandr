@@ -1,0 +1,69 @@
+classe SaldoInsuficiente herda Erro {
+    falta: real;
+    construtor(titular: texto, falta: real) {
+        super.construtor("saldo de ${titular} nao cobre, falta ${falta:.2}");
+        isto.falta = falta;
+    }
+}
+
+classe Conta {
+    titular: texto;
+    privado saldo: real;
+    extrato: texto[] = [];
+
+    construtor(titular: texto, saldo: real) {
+        isto.titular = titular;
+        isto.saldo = saldo;
+    }
+
+    sacar(valor: real) {
+        se valor > isto.saldo {
+            falhar novo SaldoInsuficiente(isto.titular, valor - isto.saldo);
+        }
+        isto.saldo -= valor;
+        isto.extrato.adicionar("-${valor:.2}");
+    }
+
+    depositar(valor: real) {
+        isto.saldo += valor;
+        isto.extrato.adicionar("+${valor:.2}");
+    }
+
+    quanto(): real { retorna isto.saldo; }
+}
+
+classe Banco {
+    contas: dicionario<inteiro, Conta> = {};
+    proxNumero: inteiro = 101;
+
+    abrir(titular: texto, inicial: real): inteiro {
+        var num = isto.proxNumero;
+        isto.contas[num] = novo Conta(titular, inicial);
+        isto.proxNumero += 1;
+        retorna num;
+    }
+
+    transferir(de1: inteiro, para1: inteiro, valor: real) {
+        isto.contas[de1].sacar(valor);
+        isto.contas[para1].depositar(valor);
+    }
+}
+
+var bc = novo Banco();
+var a = bc.abrir("Iara", 500);
+var b = bc.abrir("Davi", 80);
+var ordens = [(a, b, 200.0), (b, a, 300.0), (b, a, 50.0)];
+var recusadas = 0;
+para cada (origem, destino, valor) em ordens {
+    tente {
+        bc.transferir(origem, destino, valor);
+        escreva("ok", origem, "->", destino, valor);
+    } pegue (erro: SaldoInsuficiente) {
+        recusadas += 1;
+        escreva("recusada:", erro.mensagem);
+    } finalmente {
+        escreva("  saldos", bc.contas[a].quanto(), bc.contas[b].quanto());
+    }
+}
+escreva("recusadas:", recusadas);
+escreva("extrato da Iara:", bc.contas[a].extrato);

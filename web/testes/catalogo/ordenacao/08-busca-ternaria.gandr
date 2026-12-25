@@ -1,0 +1,22 @@
+// divide em tres partes em vez de duas
+funcao ternaria(letras: texto[], quero: texto, de1: inteiro, ate1: inteiro): inteiro {
+    se de1 > ate1 {
+        retorna -1;
+    }
+    var terco = (ate1 - de1) / 3;
+    var m1 = de1 + terco;
+    var m2 = ate1 - terco;
+    se letras[m1] == quero { retorna m1; }
+    se letras[m2] == quero { retorna m2; }
+    se quero < letras[m1] {
+        retorna ternaria(letras, quero, de1, m1 - 1);
+    } senao se quero > letras[m2] {
+        retorna ternaria(letras, quero, m2 + 1, ate1);
+    }
+    retorna ternaria(letras, quero, m1 + 1, m2 - 1);
+}
+
+var frutas = ["abacate", "banana", "caju", "figo", "goiaba", "kiwi", "manga", "pera", "uva"];
+escreva("kiwi:", ternaria(frutas, "kiwi", 0, tamanho(frutas) - 1));
+escreva("figo:", ternaria(frutas, "figo", 0, tamanho(frutas) - 1));
+escreva("melao:", ternaria(frutas, "melao", 0, tamanho(frutas) - 1));

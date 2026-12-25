@@ -1,0 +1,20 @@
+// a cartela de 1 a 30, seis por linha
+var cartela = [[6 * l + c + 1 para cada c em 0..6] para cada l em 0..5];
+cartela[0][0] = 0;
+para d em [2, 3, 5] {
+    para l em 0..5 {
+        para c em 0..6 {
+            var x = cartela[l][c];
+            se x > d e x % d == 0 {
+                cartela[l][c] = 0;
+            }
+        }
+    }
+}
+para cada fila em cartela {
+    var s = "";
+    para cada x em fila {
+        s += se x == 0 { "  ." } senao { "{:>3}".formatar(x) };
+    }
+    escreva(s);
+}

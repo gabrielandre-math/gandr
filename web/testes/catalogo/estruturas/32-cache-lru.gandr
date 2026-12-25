@@ -1,0 +1,95 @@
+// cache que joga fora o menos usado ha mais tempo
+classe Entrada {
+    chave: texto;
+    valor: inteiro;
+    maisNova: Entrada? = nulo;
+    maisVelha: Entrada? = nulo;
+
+    construtor(chave: texto, valor: inteiro) {
+        isto.chave = chave;
+        isto.valor = valor;
+    }
+}
+
+classe CacheLRU {
+    limite: inteiro;
+    mapa: dicionario<texto, Entrada> = {};
+    recente: Entrada? = nulo;
+    antiga: Entrada? = nulo;
+
+    construtor(limite: inteiro) {
+        isto.limite = limite;
+    }
+
+    privado desligar(x: Entrada) {
+        se x.maisNova == nulo {
+            isto.recente = x.maisVelha;
+        } senao {
+            x.maisNova!.maisVelha = x.maisVelha;
+        }
+        se x.maisVelha == nulo {
+            isto.antiga = x.maisNova;
+        } senao {
+            x.maisVelha!.maisNova = x.maisNova;
+        }
+    }
+
+    privado porNaFrente(x: Entrada) {
+        x.maisNova = nulo;
+        x.maisVelha = isto.recente;
+        se isto.recente == nulo {
+            isto.antiga = x;
+        } senao {
+            isto.recente!.maisNova = x;
+        }
+        isto.recente = x;
+    }
+
+    ler_(chave: texto): inteiro {
+        se nao isto.mapa.contem(chave) {
+            retorna -1;
+        }
+        var x = isto.mapa[chave];
+        isto.desligar(x);
+        isto.porNaFrente(x);
+        retorna x.valor;
+    }
+
+    gravar(chave: texto, valor: inteiro) {
+        se isto.mapa.contem(chave) {
+            isto.desligar(isto.mapa[chave]);
+        } senao se tamanho(isto.mapa) == isto.limite {
+            var sai = isto.antiga!;
+            escreva("  sem espaco, sai", sai.chave);
+            isto.desligar(sai);
+            isto.mapa.remover(sai.chave);
+        }
+        var x = novo Entrada(chave, valor);
+        isto.mapa[chave] = x;
+        isto.porNaFrente(x);
+    }
+
+    ordem(): texto {
+        var s = "";
+        var x = isto.recente;
+        enquanto x != nulo {
+            s += x!.chave + " ";
+            x = x!.maisVelha;
+        }
+        retorna s;
+    }
+}
+
+var cache = novo CacheLRU(3);
+cache.gravar("foto", 10);
+cache.gravar("video", 20);
+cache.gravar("musica", 30);
+escreva("ordem:", cache.ordem());
+escreva("le foto:", cache.ler_("foto"));
+escreva("ordem:", cache.ordem());
+cache.gravar("mapa", 40);
+escreva("ordem:", cache.ordem());
+escreva("le video:", cache.ler_("video"));
+cache.gravar("musica", 35);
+cache.gravar("texto", 50);
+escreva("ordem:", cache.ordem());

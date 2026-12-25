@@ -1,0 +1,15 @@
+// Lista 3 - questao 1: ordenar as notas da turma
+var notas = [7, 2, 9, 4, 1, 6];
+
+para i de 1 ate tamanho(notas) - 1 {
+    var j = i;
+    // vai trazendo o numero para tras trocando com o vizinho
+    enquanto j > 0 e notas[j - 1] > notas[j] {
+        var aux = notas[j];
+        notas[j] = notas[j - 1];
+        notas[j - 1] = aux;
+        j = j - 1;
+    }
+}
+
+escreva("notas em ordem:", notas);

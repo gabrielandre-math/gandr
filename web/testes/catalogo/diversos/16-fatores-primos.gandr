@@ -1,0 +1,24 @@
+var numero = 1260;
+var resto = numero;
+var expoentes: dicionario<inteiro, inteiro> = {};
+var p = 2;
+enquanto p * p <= resto {
+    enquanto resto % p == 0 {
+        se expoentes.contem(p) {
+            expoentes[p] += 1;
+        } senao {
+            expoentes[p] = 1;
+        }
+        resto = resto / p;
+    }
+    p += 1;
+}
+se resto > 1 {
+    expoentes[resto] = 1;
+}
+
+var partes: texto[] = [];
+para cada (primo, vezes) em expoentes {
+    partes.adicionar("${primo}^${vezes}");
+}
+escreva(numero, "=", partes.juntar(" x "));

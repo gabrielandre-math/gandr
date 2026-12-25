@@ -1,0 +1,54 @@
+// cada casa tem um custo; reconstroi a rota pintando o mapa
+var terreno = [
+    [1, 3, 1, 1],
+    [1, 9, 9, 1],
+    [1, 2, 1, 1],
+    [9, 9, 9, 1]
+];
+var n = 4;
+var custo = [vetor(n, 999) para cada i em 0..n];
+var pronto = [vetor(n, falso) para cada i em 0..n];
+var veio: dicionario<(inteiro, inteiro), (inteiro, inteiro)> = {};
+custo[0][0] = terreno[0][0];
+var abertas = [(0, 0)];
+
+enquanto nao abertas.vazio() {
+    var m = 0;
+    para i em 1..tamanho(abertas) {
+        se custo[abertas[i].0][abertas[i].1] < custo[abertas[m].0][abertas[m].1] {
+            m = i;
+        }
+    }
+    var (l, c) = abertas.remover(m);
+    se pronto[l][c] {
+        continua;
+    }
+    pronto[l][c] = verdadeiro;
+    se l == n - 1 e c == n - 1 {
+        sustar;
+    }
+    para cada (dl, dc) em [(0, 1), (1, 0), (0, -1), (-1, 0)] {
+        var nl = l + dl;
+        var nc = c + dc;
+        se nl >= 0 e nl < n e nc >= 0 e nc < n {
+            var t = custo[l][c] + terreno[nl][nc];
+            se t < custo[nl][nc] {
+                custo[nl][nc] = t;
+                veio[(nl, nc)] = (l, c);
+                abertas.adicionar((nl, nc));
+            }
+        }
+    }
+}
+
+var mapa = [vetor(n, ".") para cada i em 0..n];
+var onde = (n - 1, n - 1);
+mapa[onde.0][onde.1] = "*";
+enquanto veio.contem(onde) {
+    onde = veio[onde];
+    mapa[onde.0][onde.1] = "*";
+}
+para cada linha em mapa {
+    escreva(linha.juntar(" "));
+}
+escreva("custo:", custo[n - 1][n - 1]);

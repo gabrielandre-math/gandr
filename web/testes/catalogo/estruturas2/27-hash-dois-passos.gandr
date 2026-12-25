@@ -1,0 +1,32 @@
+// a segunda conta da o tamanho do pulo
+const TAM = 7;
+var casas = vetor(TAM, -1);
+
+funcao colocar(ra: inteiro): inteiro {
+    var i = ra % TAM;
+    var pulo = 5 - ra % 5;
+    var batidas = 0;
+    enquanto casas[i] != -1 {
+        batidas++;
+        i = (i + pulo) % TAM;
+    }
+    casas[i] = ra;
+    retorna batidas;
+}
+
+funcao procurar(ra: inteiro): inteiro {
+    var i = ra % TAM;
+    var pulo = 5 - ra % 5;
+    para vez em 0..TAM {
+        se casas[i] == ra { retorna i; }
+        se casas[i] == -1 { retorna -1; }
+        i = (i + pulo) % TAM;
+    }
+    retorna -1;
+}
+
+para cada ra em [14, 21, 10, 28, 35] {
+    escreva(ra, "bateu", colocar(ra), "vez(es)", casas);
+}
+escreva("28 na casa", procurar(28));
+escreva("42 na casa", procurar(42));

@@ -1,0 +1,42 @@
+classe Consulta {
+    tabela: texto;
+    campos: texto[] = [];
+    filtros: texto[] = [];
+    limite: inteiro = 0;
+
+    construtor(tabela: texto) { isto.tabela = tabela; }
+
+    traz(campo: texto): Consulta {
+        isto.campos.adicionar(campo);
+        retorna isto;
+    }
+    onde(f: texto): Consulta {
+        isto.filtros.adicionar(f);
+        retorna isto;
+    }
+    ateN(n: inteiro): Consulta {
+        isto.limite = n;
+        retorna isto;
+    }
+    monta(): texto {
+        var s = "SELECT ";
+        s += se isto.campos.vazio() { "*" } senao { isto.campos.juntar(", ") };
+        s += " FROM " + isto.tabela;
+        se nao isto.filtros.vazio() {
+            s += " WHERE " + isto.filtros.juntar(" AND ");
+        }
+        se isto.limite > 0 {
+            s += " LIMIT " + texto(isto.limite);
+        }
+        retorna s;
+    }
+}
+
+escreva(novo Consulta("alunos").monta());
+var q = novo Consulta("notas")
+    .traz("nome")
+    .traz("media")
+    .onde("media >= 7")
+    .onde("turma = 'B'")
+    .ateN(5);
+escreva(q.monta());

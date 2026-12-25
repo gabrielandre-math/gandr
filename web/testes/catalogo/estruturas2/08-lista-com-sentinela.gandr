@@ -1,0 +1,47 @@
+// o no de guarda evita os casos de lista vazia
+classe Celula {
+    v: inteiro;
+    prox: Celula? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+}
+
+var guarda = novo Celula(0);
+
+funcao inserirEmOrdem(v: inteiro) {
+    var ant = guarda;
+    enquanto ant.prox != nulo e ant.prox!.v < v {
+        ant = ant.prox!;
+    }
+    var c = novo Celula(v);
+    c.prox = ant.prox;
+    ant.prox = c;
+}
+
+funcao apagar(v: inteiro): logico {
+    var ant = guarda;
+    enquanto ant.prox != nulo {
+        se ant.prox!.v == v {
+            ant.prox = ant.prox!.prox;
+            retorna verdadeiro;
+        }
+        ant = ant.prox!;
+    }
+    retorna falso;
+}
+
+funcao mostra() {
+    var s = "guarda";
+    var c = guarda.prox;
+    enquanto c != nulo {
+        s += " -> " + texto(c!.v);
+        c = c!.prox;
+    }
+    escreva(s);
+}
+
+para cada x em [40, 10, 30, 20] { inserirEmOrdem(x); }
+mostra();
+escreva("apagou 10?", apagar(10));
+escreva("apagou 99?", apagar(99));
+escreva("apagou 40?", apagar(40));
+mostra();

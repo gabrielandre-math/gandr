@@ -1,0 +1,16 @@
+var linhas = 6;
+var tri: inteiro[][] = [];
+para l em 0..linhas {
+    var nova = vetor(l + 1, 1);
+    para c em 1..l {
+        nova[c] = tri[l - 1][c - 1] + tri[l - 1][c];
+    }
+    tri.adicionar(nova);
+}
+para l em 0..linhas {
+    escreva(" ".repetir((linhas - l) * 2), fim: "");
+    para cada v em tri[l] {
+        escreva("{:>4}".formatar(v), fim: "");
+    }
+    escreva();
+}

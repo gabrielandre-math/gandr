@@ -72,7 +72,7 @@ async function ver(ponto, inteira) {
   if (inteira) await esperar(500);
   return { execucao, ...(await no(`(j, d) => {
     const estilo = (e) => { const s = j.getComputedStyle(e), r = e.getBoundingClientRect(); return [e.className?.baseVal ?? e.className, r.x, r.y, r.width, r.height, s.color, s.backgroundColor, s.fontFamily, s.fontSize, s.fontWeight, s.letterSpacing, s.lineHeight, s.borderRadius, s.opacity].join(' '); };
-    return { imagem: d.querySelector('.palco-cena').toDataURL(), barra: [...d.querySelectorAll('.palco header *, .palco .palco-controles *')].filter((e) => !e.matches('.palco-nome')).map(estilo) };
+    return { imagem: d.querySelector('.palco-cena').toDataURL(), barra: [...d.querySelectorAll('.palco header *, .palco .palco-controles *')].filter((e) => !e.matches('.palco-nome') && !e.closest('.explicar-entrada')).map(estilo) };
   }`)) };
 }
 const trocarTema = () => no(`(j, d) => [...d.querySelectorAll('.palco-texto')].find((b) => /Tema/.test(b.textContent)).click()`);
@@ -94,6 +94,8 @@ try {
         await ate(`(j, d) => !!d.querySelector('#btAssistir:not([disabled])')`, 'o editor abrir');
         await esperar(200);
         await no(`(j, d) => { const b = d.querySelector('#btAssistir'); b.focus(); b.click(); }`);
+        // o botão Explicar é só do editor: precisa da conta ou da chave do aluno
+        await no(`(j, d) => { const e = d.createElement('style'); e.textContent = '.explicar-entrada { display: none !important; }'; d.head.append(e); }`);
         vistas.editor = [await ver(PONTO[e.arq] ?? 0.5, true)];
         await nav.foto(`${e.arq}-${onde}-escuro-editor`);
         await trocarTema();

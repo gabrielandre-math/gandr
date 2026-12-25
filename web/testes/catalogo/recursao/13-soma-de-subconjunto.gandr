@@ -1,0 +1,30 @@
+var pesos = [8, 6, 7, 5, 3];
+var alvo = 15;
+var usa = vetor(tamanho(pesos), falso);
+var achadas = 0;
+
+funcao mostra() {
+    var partes: texto[] = [];
+    para i em 0..tamanho(pesos) {
+        se usa[i] { partes.adicionar(texto(pesos[i])); }
+    }
+    escreva(partes.juntar(" + "), "=", alvo);
+}
+
+funcao tenta(i: inteiro, falta: inteiro) {
+    se falta == 0 {
+        achadas += 1;
+        mostra();
+        retorna;
+    }
+    se i == tamanho(pesos) ou falta < 0 {
+        retorna;
+    }
+    usa[i] = verdadeiro;
+    tenta(i + 1, falta - pesos[i]);
+    usa[i] = falso;
+    tenta(i + 1, falta);
+}
+
+tenta(0, alvo);
+escreva("solucoes:", achadas);

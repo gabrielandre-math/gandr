@@ -1,0 +1,42 @@
+classe Rede {
+    viz: dicionario<texto, texto[]> = {};
+
+    ligar(a: texto, b: texto) {
+        se nao isto.viz.contem(a) { isto.viz[a] = []; }
+        se nao isto.viz.contem(b) { isto.viz[b] = []; }
+        isto.viz[a].adicionar(b);
+        isto.viz[b].adicionar(a);
+    }
+
+    cortar(a: texto, b: texto) {
+        isto.viz[a] = [x para cada x em isto.viz[a] se x != b];
+        isto.viz[b] = [x para cada x em isto.viz[b] se x != a];
+    }
+
+    sair(a: texto) {
+        para cada v em isto.viz[a] {
+            isto.viz[v] = [x para cada x em isto.viz[v] se x != a];
+        }
+        isto.viz.remover(a);
+    }
+
+    mostrar() {
+        para cada (v, lista) em isto.viz {
+            escreva(v, "-", lista.juntar(" "));
+        }
+    }
+}
+
+var r = novo Rede();
+r.ligar("rio", "niteroi");
+r.ligar("rio", "itaguai");
+r.ligar("rio", "marica");
+r.ligar("niteroi", "marica");
+r.ligar("itaguai", "paraty");
+r.mostrar();
+r.cortar("rio", "marica");
+escreva("sem a ponte rio-marica");
+r.mostrar();
+r.sair("itaguai");
+escreva("sem itaguai");
+r.mostrar();

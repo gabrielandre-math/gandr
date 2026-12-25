@@ -1,0 +1,19 @@
+var chamadas = 0;
+
+funcao ack(m: inteiro, n: inteiro): inteiro {
+    chamadas++;
+    se m == 0 entao
+        retorna n + 1;
+    fimse
+    se n == 0 entao
+        retorna ack(m - 1, 1);
+    fimse
+    var dentro = ack(m, n - 1);
+    retorna ack(m - 1, dentro);
+}
+
+var a = 2;
+var b = 2;
+var res = ack(a, b);
+escreva("A(", a, ",", b, ") =", res);
+escreva("chamadas:", chamadas);

@@ -1,0 +1,81 @@
+// Funcionario (abstrata) -> Gerente -> Diretor
+classe abstrata Funcionario {
+    nome: texto;
+    protegido salario: real;
+
+    construtor(nome: texto, salario: real) {
+        isto.nome = nome;
+        isto.salario = salario;
+    }
+
+    abstrato cargo(): texto;
+
+    pagamento(): real {
+        retorna isto.salario;
+    }
+
+    descrever(): texto {
+        retorna "${isto.nome} (${isto.cargo()}) recebe ${isto.pagamento():.2}";
+    }
+}
+
+classe Atendente herda Funcionario {
+    construtor(nome: texto) {
+        super.construtor(nome, 1800);
+    }
+
+    @sobrescreve
+    cargo(): texto {
+        retorna "atendente";
+    }
+}
+
+classe Gerente herda Funcionario {
+    equipe: inteiro;
+
+    construtor(nome: texto, salario: real, equipe: inteiro) {
+        super.construtor(nome, salario);
+        isto.equipe = equipe;
+    }
+
+    @sobrescreve
+    cargo(): texto {
+        retorna "gerente";
+    }
+
+    @sobrescreve
+    pagamento(): real {
+        retorna super.pagamento() + isto.equipe * 100;
+    }
+}
+
+classe Diretor herda Gerente {
+    bonus: real;
+
+    construtor(nome: texto, salario: real, equipe: inteiro, bonus: real) {
+        super.construtor(nome, salario, equipe);
+        isto.bonus = bonus;
+    }
+
+    @sobrescreve
+    cargo(): texto {
+        retorna "diretor";
+    }
+
+    @sobrescreve
+    pagamento(): real {
+        retorna super.pagamento() + isto.bonus;
+    }
+}
+
+var equipe: Funcionario[] = [
+    novo Atendente("Ana"),
+    novo Gerente("Bruno", 4000, 6),
+    novo Diretor("Carla", 9000, 20, 1500.5),
+];
+var folha = 0.0;
+para cada f em equipe {
+    escreva(f.descrever());
+    folha += f.pagamento();
+}
+escreva("folha:", formatar(folha, casas: 2));

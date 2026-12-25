@@ -1,0 +1,42 @@
+// desenhar a casinha sem tirar o lapis do papel (Hierholzer)
+var riscos = [
+    [0, 1, 1, 1, 0],
+    [1, 0, 1, 1, 0],
+    [1, 1, 0, 1, 1],
+    [1, 1, 1, 0, 1],
+    [0, 0, 1, 1, 0]
+];
+
+funcao grau(p: inteiro): inteiro {
+    var s = 0;
+    para cada r em riscos[p] { s += r; }
+    retorna s;
+}
+
+var comeco = 0;
+var impares = 0;
+para p em 0..5 {
+    se grau(p) % 2 == 1 {
+        impares++;
+        comeco = p;
+    }
+}
+
+se impares > 2 {
+    escreva("nao da para desenhar");
+} senao {
+    var mao = [comeco];
+    var desenho: inteiro[] = [];
+    enquanto tamanho(mao) > 0 {
+        var p = mao.ultimo();
+        var q = riscos[p].indice(1);
+        se q == nulo {
+            desenho.adicionar(mao.removerUltimo());
+        } senao {
+            riscos[p][q] = 0;
+            riscos[q][p] = 0;
+            mao.adicionar(q);
+        }
+    }
+    escreva("tracado:", desenho.juntar("-"));
+}

@@ -240,6 +240,21 @@ para _ em 0..2 { fio.prender("d"); }
   confere(!falsas.length, 'fio: nenhuma frase sobre o desenho', falsas);
 }
 
+// cada volta de um laço é um lugar para onde se pode pular, em qualquer tipo de laço
+{
+  const codigo = `var n = 5;
+enquanto n > 2 { n = n - 1; }
+para i em 0..3 { n += i; }
+repita { n = n - 1; } ate n < 3;
+para cada x em [4, 5] { n += x; }
+`;
+  const r = gandr.viagemGravar({ arquivos: { 'programa.gandr': codigo }, principal: 'programa.gandr' }, '', 0, 7);
+  const evs = m.acontecimentos(await m.fonteDe((a, b) => gandr.viagemCenas(a, b), r, codigo).pedir(0));
+  const porLinha = [2, 3, 4, 5].map((l) => evs.filter((e) => e.volta && e.linha === l).length);
+  // a primeira volta do `repita` não tem pergunta antes dela
+  confere(porLinha.join() === '3,3,2,2', 'as voltas de cada laço são contadas', porLinha);
+}
+
 // quem aponta para uma casa, o trecho que ainda conta e as letras lidas
 {
   const atoresDe = async (codigo, quem, onde = 'computador') => {

@@ -1,0 +1,32 @@
+// sobe de 1, 2 e 4 em 4 para achar o chefe em comum
+var pai = [0, 0, 0, 1, 1, 2, 4, 6];
+var fundo = vetor(8, 0);
+var sobe = [pai.copiar()];
+para v em 1..8 { fundo[v] = fundo[pai[v]] + 1; }
+para k em 1..3 {
+    var linha = vetor(8, 0);
+    para v em 0..8 { linha[v] = sobe[k - 1][sobe[k - 1][v]]; }
+    sobe.adicionar(linha);
+}
+para cada l em sobe { escreva(l); }
+
+funcao comum(a: inteiro, b: inteiro): inteiro {
+    var x = a;
+    var y = b;
+    se fundo[x] < fundo[y] { x, y = y, x; }
+    para k de 2 ate 0 passo -1 {
+        se fundo[x] - (1 << k) >= fundo[y] { x = sobe[k][x]; }
+    }
+    se x == y { retorna x; }
+    para k de 2 ate 0 passo -1 {
+        se sobe[k][x] != sobe[k][y] {
+            x = sobe[k][x];
+            y = sobe[k][y];
+        }
+    }
+    retorna pai[x];
+}
+
+escreva("7 e 3:", comum(7, 3));
+escreva("5 e 7:", comum(5, 7));
+escreva("6 e 4:", comum(6, 4));

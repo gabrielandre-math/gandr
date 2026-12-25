@@ -1,0 +1,50 @@
+classe abstrata Transporte {
+    placa: texto;
+    construtor(placa: texto) {
+        isto.placa = placa;
+    }
+    abstrato capacidade(): inteiro;
+}
+
+classe Moto herda Transporte {
+    construtor(placa: texto) { super.construtor(placa); }
+    @sobrescreve
+    capacidade(): inteiro { retorna 20; }
+}
+
+classe Van herda Transporte {
+    construtor(placa: texto) { super.construtor(placa); }
+    @sobrescreve
+    capacidade(): inteiro { retorna 500; }
+}
+
+classe Caminhao herda Transporte {
+    construtor(placa: texto) { super.construtor(placa); }
+    @sobrescreve
+    capacidade(): inteiro { retorna 8000; }
+}
+
+classe Garagem {
+    criados: inteiro = 0;
+
+    paraCarga(kg: inteiro): Transporte {
+        isto.criados += 1;
+        var placa = "FROTA-${isto.criados}";
+        se kg <= 20 {
+            retorna novo Moto(placa);
+        }
+        se kg <= 500 {
+            retorna novo Van(placa);
+        }
+        retorna novo Caminhao(placa);
+    }
+}
+
+var garagem = novo Garagem();
+var frota: Transporte[] = [];
+para cada peso em [3, 1200, 350] {
+    var t = garagem.paraCarga(peso);
+    frota.adicionar(t);
+    escreva(peso, "kg vai de", tipo de t, t.placa, "que leva ate", t.capacidade());
+}
+escreva("veiculos na rua:", tamanho(frota));

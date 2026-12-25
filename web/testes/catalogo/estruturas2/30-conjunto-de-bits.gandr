@@ -1,0 +1,34 @@
+// numeros de 0 a 15 dentro de um inteiro so
+classe ConjuntoBits {
+    bits: inteiro = 0;
+
+    por(x: inteiro) { isto.bits = isto.bits | (1 << x); }
+    tirar(x: inteiro) { isto.bits = isto.bits & ~(1 << x); }
+    tem(x: inteiro): logico { retorna (isto.bits >> x & 1) == 1; }
+
+    lista(): inteiro[] {
+        var r: inteiro[] = [];
+        var b = isto.bits;
+        var x = 0;
+        enquanto b > 0 {
+            se b % 2 == 1 { r.adicionar(x); }
+            b = b >> 1;
+            x++;
+        }
+        retorna r;
+    }
+}
+
+var pares = novo ConjuntoBits();
+var primos = novo ConjuntoBits();
+para cada x em [0, 2, 4, 6, 8] { pares.por(x); }
+para cada x em [2, 3, 5, 7] { primos.por(x); }
+escreva("pares", pares.bits, "primos", primos.bits);
+var ambos = novo ConjuntoBits();
+ambos.bits = pares.bits & primos.bits;
+escreva("nos dois:", ambos.lista());
+var algum1 = novo ConjuntoBits();
+algum1.bits = pares.bits | primos.bits;
+algum1.tirar(4);
+escreva("em algum, sem o 4:", algum1.lista());
+escreva("tem 4?", algum1.tem(4), "tem 7?", algum1.tem(7));

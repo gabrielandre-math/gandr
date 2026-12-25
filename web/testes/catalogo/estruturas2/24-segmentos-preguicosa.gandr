@@ -1,0 +1,55 @@
+// soma num trecho inteiro sem descer ate as folhas
+var base = [1, 5, 2, 4, 3, 6];
+var n = tamanho(base);
+var soma = vetor(4 * n, 0);
+var pend = vetor(4 * n, 0);
+
+funcao montar(p: inteiro, a: inteiro, b: inteiro) {
+    se a == b {
+        soma[p] = base[a];
+        retorna;
+    }
+    var m = (a + b) / 2;
+    montar(2 * p, a, m);
+    montar(2 * p + 1, m + 1, b);
+    soma[p] = soma[2 * p] + soma[2 * p + 1];
+}
+
+funcao empurrar(p: inteiro, a: inteiro, b: inteiro) {
+    se pend[p] == 0 { retorna; }
+    var m = (a + b) / 2;
+    soma[2 * p] += pend[p] * (m - a + 1);
+    soma[2 * p + 1] += pend[p] * (b - m);
+    pend[2 * p] += pend[p];
+    pend[2 * p + 1] += pend[p];
+    pend[p] = 0;
+}
+
+funcao aumentar(p: inteiro, a: inteiro, b: inteiro, l: inteiro, r: inteiro, x: inteiro) {
+    se r < a ou b < l { retorna; }
+    se l <= a e b <= r {
+        soma[p] += x * (b - a + 1);
+        pend[p] += x;
+        retorna;
+    }
+    empurrar(p, a, b);
+    var m = (a + b) / 2;
+    aumentar(2 * p, a, m, l, r, x);
+    aumentar(2 * p + 1, m + 1, b, l, r, x);
+    soma[p] = soma[2 * p] + soma[2 * p + 1];
+}
+
+funcao quanto(p: inteiro, a: inteiro, b: inteiro, l: inteiro, r: inteiro): inteiro {
+    se r < a ou b < l { retorna 0; }
+    se l <= a e b <= r { retorna soma[p]; }
+    empurrar(p, a, b);
+    var m = (a + b) / 2;
+    retorna quanto(2 * p, a, m, l, r) + quanto(2 * p + 1, m + 1, b, l, r);
+}
+
+montar(1, 0, n - 1);
+aumentar(1, 0, n - 1, 0, 3, 10);
+escreva("soma de tudo:", soma[1]);
+escreva("pendencias:", pend.fatiar(1, 8));
+escreva("so a casa 1:", quanto(1, 0, n - 1, 1, 1));
+escreva("casas 2 a 4:", quanto(1, 0, n - 1, 2, 4));

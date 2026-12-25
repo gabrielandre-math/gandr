@@ -1,0 +1,40 @@
+// cada valor vai direto para o lugar dele, com o minimo de escritas
+funcao posicaoCerta(v: inteiro[], item: inteiro, inicio: inteiro): inteiro {
+    var pos = inicio;
+    para i em (inicio + 1)..tamanho(v) {
+        se v[i] < item {
+            pos++;
+        }
+    }
+    retorna pos;
+}
+
+var cadeiras = [5, 2, 6, 1, 4, 2, 3];
+var escritas = 0;
+para inicio em 0..tamanho(cadeiras) - 1 {
+    var item = cadeiras[inicio];
+    var pos = posicaoCerta(cadeiras, item, inicio);
+    se pos == inicio {
+        continua;
+    }
+    enquanto cadeiras[pos] == item {
+        pos++;
+    }
+    var expulso = cadeiras[pos];
+    cadeiras[pos] = item;
+    item = expulso;
+    escritas++;
+    // segue o ciclo ate voltar para o inicio
+    enquanto pos != inicio {
+        pos = posicaoCerta(cadeiras, item, inicio);
+        enquanto cadeiras[pos] == item {
+            pos++;
+        }
+        expulso = cadeiras[pos];
+        cadeiras[pos] = item;
+        item = expulso;
+        escritas++;
+    }
+}
+escreva(cadeiras);
+escreva("escritas:", escritas);

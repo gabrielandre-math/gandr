@@ -1,0 +1,43 @@
+// semaforo com enumeracao e pagamento com dados dentro da variante
+enumeracao Cor { Vermelho, Amarelo, Verde }
+
+enumeracao Pagamento {
+    Dinheiro(valor: real),
+    Cartao(valor: real, parcelas: inteiro),
+    Cortesia
+}
+
+funcao proxima(cor: Cor): Cor {
+    escolha cor {
+        caso Cor.Vermelho: retorna Cor.Verde;
+        caso Cor.Verde: retorna Cor.Amarelo;
+        caso Cor.Amarelo: retorna Cor.Vermelho;
+    }
+}
+
+funcao recibo(p: Pagamento): texto {
+    escolha p {
+        caso Pagamento.Dinheiro(v): retorna "dinheiro ${v:.2}";
+        caso Pagamento.Cartao(v, n): retorna "${n}x de ${v / n:.2}";
+        caso Pagamento.Cortesia: retorna "de graca";
+    }
+}
+
+var sinal = Cor.Vermelho;
+para volta de 1 ate 5 {
+    escreva("volta", volta, sinal);
+    sinal = proxima(sinal);
+}
+
+var pagamentos = [Pagamento.Dinheiro(20), Pagamento.Cartao(90, 3), Pagamento.Cortesia];
+para cada p em pagamentos {
+    escreva(recibo(p));
+}
+
+para dia de 0 ate 4 {
+    escolha dia {
+        caso 1, 7: escreva(dia, "fim de semana");
+        caso 2..=6: escreva(dia, "dia util");
+        padrao: escreva(dia, "nao existe");
+    }
+}

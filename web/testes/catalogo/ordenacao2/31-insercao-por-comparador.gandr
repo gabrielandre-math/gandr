@@ -1,0 +1,14 @@
+funcao ordenaCom(v: texto[], antes: funcao(texto, texto): logico): texto[] {
+    var r: texto[] = [];
+    para cada x em v {
+        var i = 0;
+        enquanto i < tamanho(r) e nao antes(x, r[i]) { i++; }
+        r.inserir(i, x);
+    }
+    retorna r;
+}
+
+var frutas = ["pera", "abacaxi", "uva", "manga", "kiwi"];
+escreva(ordenaCom(frutas, (a, b) => a < b));
+escreva(ordenaCom(frutas, (a, b) => tamanho(a) < tamanho(b)));
+escreva(ordenaCom(frutas, (a, b) => a[tamanho(a) - 1] < b[tamanho(b) - 1]));

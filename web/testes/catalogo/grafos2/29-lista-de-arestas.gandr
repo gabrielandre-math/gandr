@@ -1,0 +1,40 @@
+// o grafo e so uma lista; o resto se calcula
+registro Aresta {
+    a: texto;
+    b: texto;
+    km: inteiro;
+}
+
+var mapa = [
+    Aresta(a: "SP", b: "RJ", km: 430),
+    Aresta(a: "RJ", b: "BH", km: 440),
+    Aresta(a: "BH", b: "SP", km: 586),
+    Aresta(a: "BH", b: "BSB", km: 735)
+];
+
+funcao vizinhosDe(v: texto): texto[] {
+    var r: texto[] = [];
+    para cada ar em mapa {
+        se ar.a == v {
+            r.adicionar(ar.b);
+        } senao se ar.b == v {
+            r.adicionar(ar.a);
+        }
+    }
+    retorna r;
+}
+
+var pontos: texto[] = [];
+var kmTotal = 0;
+para cada ar em mapa {
+    kmTotal += ar.km;
+    para cada p em [ar.a, ar.b] {
+        se nao pontos.inclui(p) {
+            pontos.adicionar(p);
+        }
+    }
+}
+para cada p em pontos {
+    escreva(p, "->", vizinhosDe(p));
+}
+escreva(tamanho(pontos), "cidades,", tamanho(mapa), "estradas,", kmTotal, "km");

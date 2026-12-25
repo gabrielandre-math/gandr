@@ -1,0 +1,36 @@
+var fila = vetor(4, "");
+var frente = 0;
+var quantos = 0;
+
+funcao entra(nome: texto): logico {
+    se quantos == tamanho(fila) {
+        escreva("fila cheia,", nome, "volta depois");
+        retorna falso;
+    }
+    var fundo = (frente + quantos) % tamanho(fila);
+    fila[fundo] = nome;
+    quantos++;
+    retorna verdadeiro;
+}
+
+funcao sai(): texto {
+    var quem = fila[frente];
+    fila[frente] = "";
+    frente = (frente + 1) % tamanho(fila);
+    quantos--;
+    retorna quem;
+}
+
+entra("Lia");
+entra("Caio");
+entra("Bento");
+entra("Nina");
+entra("Otto");
+escreva("atendeu", sai());
+escreva("atendeu", sai());
+entra("Otto");
+entra("Rute");
+escreva("vetor:", fila, "frente em", frente);
+enquanto quantos > 0 {
+    escreva("atendeu", sai());
+}

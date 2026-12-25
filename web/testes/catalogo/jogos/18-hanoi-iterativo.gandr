@@ -1,0 +1,16 @@
+// sem recursao: reveza os tres pares de pinos
+var a = [4, 3, 2, 1];
+var b: inteiro[] = [];
+var c: inteiro[] = [];
+var pares = [(a, b), (a, c), (b, c)];      // com 4 discos o primeiro par e A-B
+var lances = 0;
+enquanto tamanho(c) < 4 {
+    var (x, y) = pares[lances % 3];
+    se y.vazio() ou (nao x.vazio() e x.ultimo() < y.ultimo()) {
+        y.adicionar(x.removerUltimo());
+    } senao {
+        x.adicionar(y.removerUltimo());
+    }
+    lances += 1;
+    escreva(lances, a, b, c);
+}

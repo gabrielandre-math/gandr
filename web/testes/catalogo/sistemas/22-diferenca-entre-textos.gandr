@@ -1,0 +1,29 @@
+var antes = ["pao", "leite", "ovos", "cafe"];
+var depois = ["pao", "ovos", "manteiga", "cafe"];
+var n = tamanho(antes);
+var m = tamanho(depois);
+var comum = [vetor(m + 1, 0) para cada i em 0..n + 1];
+para i de n - 1 ate 0 passo -1 {
+    para j de m - 1 ate 0 passo -1 {
+        se antes[i] == depois[j] {
+            comum[i][j] = comum[i + 1][j + 1] + 1;
+        } senao {
+            comum[i][j] = maximo(comum[i + 1][j], comum[i][j + 1]);
+        }
+    }
+}
+var i = 0;
+var j = 0;
+enquanto i < n ou j < m {
+    se i < n e j < m e antes[i] == depois[j] {
+        escreva(" ", antes[i]);
+        i += 1;
+        j += 1;
+    } senao se j == m ou (i < n e comum[i + 1][j] >= comum[i][j + 1]) {
+        escreva("-", antes[i]);
+        i += 1;
+    } senao {
+        escreva("+", depois[j]);
+        j += 1;
+    }
+}

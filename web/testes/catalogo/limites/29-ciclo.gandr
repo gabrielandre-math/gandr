@@ -1,0 +1,36 @@
+// professor aponta para a disciplina e a disciplina aponta de volta
+classe Professor {
+    nome: texto;
+    disciplina: Disciplina? = nulo;
+
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+
+    assumir(d: Disciplina) {
+        isto.disciplina = d;
+        d.professor = isto;
+    }
+}
+
+classe Disciplina {
+    titulo: texto;
+    professor: Professor? = nulo;
+
+    construtor(titulo: texto) {
+        isto.titulo = titulo;
+    }
+}
+
+var maria = novo Professor("Maria");
+var algoritmos = novo Disciplina("Algoritmos");
+maria.assumir(algoritmos);
+
+escreva(maria.nome, "ensina", maria.disciplina?.titulo);
+escreva(algoritmos.titulo, "e de", algoritmos.professor?.nome);
+escreva("volta ao comeco?", maria.disciplina?.professor?.nome);
+
+var joao = novo Professor("Joao");
+joao.assumir(algoritmos);
+escreva("agora", algoritmos.titulo, "e de", algoritmos.professor?.nome);
+escreva(maria.nome, "ainda aponta para", maria.disciplina?.titulo);

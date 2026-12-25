@@ -1,0 +1,22 @@
+funcao peneira(h: inteiro[], i: inteiro, n: inteiro) {
+    var p = i;
+    enquanto verdadeiro {
+        var maior = p;
+        para f de 3 * p + 1 ate 3 * p + 3 {
+            se f < n e h[f] > h[maior] { maior = f; }
+        }
+        se maior == p { retorna; }
+        h[p], h[maior] = h[maior], h[p];
+        p = maior;
+    }
+}
+
+var pesos = [12, 4, 9, 20, 7, 15, 1, 18, 3];
+var n = tamanho(pesos);
+para i de (n - 2) / 3 ate 0 passo -1 { peneira(pesos, i, n); }
+escreva("heap:", pesos);
+para fim de n - 1 ate 1 passo -1 {
+    pesos[0], pesos[fim] = pesos[fim], pesos[0];
+    peneira(pesos, 0, fim);
+}
+escreva(pesos);

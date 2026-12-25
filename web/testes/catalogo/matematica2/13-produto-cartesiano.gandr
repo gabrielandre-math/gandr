@@ -1,0 +1,15 @@
+var roda = [["P", "M"], ["azul", "preta"], ["lisa", "listrada"]];
+var parciais: texto[] = [""];
+para cada opcoes em roda {
+    var novas: texto[] = [];
+    para cada inicio1 em parciais {
+        para cada op em opcoes {
+            novas.adicionar(inicio1 + "/" + op);
+        }
+    }
+    parciais = novas;
+    escreva(tamanho(parciais), "combinacoes");
+}
+para cada camisa em parciais {
+    escreva(camisa);
+}

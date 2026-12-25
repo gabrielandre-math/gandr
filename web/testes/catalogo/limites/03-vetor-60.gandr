@@ -1,0 +1,26 @@
+// preenche um vetor de 60 posicoes, acha o maior e inverte
+var v = vetor(60, 0);
+para i em 0..tamanho(v) {
+    v[i] = (i * 37 + 11) % 100;
+}
+
+var maior = v[0];
+var posicao = 0;
+para i em 1..tamanho(v) {
+    se v[i] > maior {
+        maior = v[i];
+        posicao = i;
+    }
+}
+escreva("maior:", maior, "na posicao", posicao);
+
+var inicio = 0;
+var fim = tamanho(v) - 1;
+enquanto inicio < fim {
+    var aux = v[inicio];
+    v[inicio] = v[fim];
+    v[fim] = aux;
+    inicio += 1;
+    fim -= 1;
+}
+escreva("primeiro:", v[0], "ultimo:", v[59]);

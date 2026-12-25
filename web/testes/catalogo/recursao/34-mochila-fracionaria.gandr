@@ -1,0 +1,50 @@
+classe Saco {
+    produto: texto;
+    quilos: real;
+    preco: real;
+
+    construtor(produto: texto, quilos: real, preco: real) {
+        isto.produto = produto;
+        isto.quilos = quilos;
+        isto.preco = preco;
+    }
+
+    porQuilo(): real {
+        retorna isto.preco / isto.quilos;
+    }
+}
+
+var sacos = [
+    novo Saco("arroz", 10.0, 60.0),
+    novo Saco("cafe", 4.0, 100.0),
+    novo Saco("feijao", 5.0, 45.0),
+    novo Saco("castanha", 2.0, 90.0),
+    novo Saco("acucar", 8.0, 32.0)
+];
+
+// bolha pelo preco do quilo, do mais caro para o mais barato
+para volta em 0..tamanho(sacos) - 1 {
+    para k em 0..tamanho(sacos) - 1 - volta {
+        se sacos[k].porQuilo() < sacos[k + 1].porQuilo() {
+            sacos[k], sacos[k + 1] = sacos[k + 1], sacos[k];
+        }
+    }
+}
+
+var espaco = 14.0;
+var levado = 0.0;
+var pos = 0;
+enquanto espaco > 0 e pos < tamanho(sacos) {
+    var s = sacos[pos];
+    se s.quilos <= espaco {
+        levado += s.preco;
+        espaco -= s.quilos;
+        escreva("todo o saco de", s.produto);
+    } senao {
+        levado += s.porQuilo() * espaco;
+        escreva("so", espaco, "kg de", s.produto);
+        espaco = 0;
+    }
+    pos++;
+}
+escreva("valor levado:", levado);

@@ -1,0 +1,15 @@
+var n = leia.inteiro("comeco: ");
+escreva();
+var trajeto = [n];
+var pico = n;
+enquanto n != 1 {
+    se n % 2 == 0 {
+        n = n / 2;
+    } senao {
+        n = 3 * n + 1;
+    }
+    trajeto.adicionar(n);
+    se n > pico { pico = n; }
+}
+escreva(trajeto);
+escreva("passos:", tamanho(trajeto) - 1, "ponto mais alto:", pico);

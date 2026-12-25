@@ -1,0 +1,33 @@
+// diz se o ano e bissexto e classifica um triangulo
+var ano = 2028;
+se ano % 400 == 0 {
+    escreva(ano, "e bissexto");
+} senao se ano % 100 == 0 {
+    escreva(ano, "nao e bissexto");
+} senao se ano % 4 == 0 {
+    escreva(ano, "e bissexto");
+} senao {
+    escreva(ano, "nao e bissexto");
+}
+
+var a = 5;
+var b = 5;
+var c = 8;
+se a + b <= c ou a + c <= b ou b + c <= a {
+    escreva("nao forma triangulo");
+} senao {
+    se a == b e b == c {
+        escreva("equilatero");
+    } senao {
+        se a == b ou b == c ou a == c {
+            escreva("isosceles");
+        } senao {
+            escreva("escaleno");
+        }
+    }
+}
+var perimetro = a + b + c;
+var maiorQueQuinze = perimetro > 15;
+se maiorQueQuinze e nao (perimetro % 2 == 1) {
+    escreva("perimetro par e maior que quinze:", perimetro);
+}

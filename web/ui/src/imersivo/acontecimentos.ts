@@ -98,6 +98,8 @@ export interface Acontecimento {
   dura: number;
   /** A volta do laço de dentro, a troca, a chamada: para pular até a próxima. */
   marco: string | null;
+  /** Aqui começa mais uma volta de um laço. */
+  volta?: boolean;
   /** A comparação leva direto a uma troca: as duas peças continuam em destaque. */
   segue?: boolean;
 }
@@ -422,6 +424,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   seguirPecas(null, ps[0]);
   let estado: Estado = { passo: ps[0], andares, troca: null, pecas, juntadas, saida: r.comeca ? '' : ps[0].saida, devolvidos: [], caminho: [], foco: [] };
 
+  /** O laço continuou sem parar para mostrar a pergunta: a volta começa no acontecimento seguinte. */
+  let novaVolta = false;
   const por = (k: number, tipo: Tipo, para: Estado, base: number, frase: [string, string], extra: Partial<Acontecimento> = {}) => {
     frase = [limpar(frase[0]), limpar(frase[1])];
     const p = ps[k];
@@ -434,7 +438,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     if (!novas.length && extra.alvo?.variavel) novas.push(`var:${extra.alvo.variavel}`);
     if (novas.length) para = { ...para, foco: (foco = novas.slice(0, 12)) };
     const ler = Math.min(4200, (frase[0].length + frase[1].length) * 34 + 500);
-    saida.push({ k, tipo, linha: p.linha, arquivo: p.arquivo, trecho, de: estado, para, frase, dura: Math.max(Math.max(base, ler) * 0.8 ** n, base * 0.45), marco: null, ...recebe, ...extra });
+    saida.push({ k, tipo, linha: p.linha, arquivo: p.arquivo, trecho, de: estado, para, frase, dura: Math.max(Math.max(base, ler) * 0.8 ** n, base * 0.45), marco: null, ...recebe, ...extra, ...(novaVolta || extra.marco === 'volta' || extra.volta ? { volta: true } : {}) });
+    novaVolta = false;
     estado = para;
   };
   const em = (k: number, mais: Partial<Estado> = {}): Estado => {
@@ -447,11 +452,16 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const q = perguntado(c, (t) => origem(t, p, c.partes, pecas));
     if (!q) return false;
     const certa = q.sim ? 0 : 1;
+    // no `enquanto`, o sim já é a volta; no fim de um `repita`, ela começa na linha de cima
+    if (c.papel === 'enquanto' && q.sim) extra = { ...extra, volta: true };
     const f = c.perguntas!.length === 1 && c.perguntas![0].op && !q.composta ? contaDe(c, p, pecas) : null;
     const nulo = !!f && [f.conta.esq, f.conta.dir].some((x) => x.valor === 'nulo');
     if (nulo) {
       // `enquanto atual != nulo` com objeto: só vale parar para olhar quando acaba
-      if (q.sim === (f!.conta.op === '!=')) return false;
+      if (q.sim === (f!.conta.op === '!=')) {
+        novaVolta ||= !!extra.volta;
+        return false;
+      }
       const acabou = c.papel === 'enquanto';
       por(k, 'compara', para, 1500, acabou ? ['Ainda tem para onde ir? ', 'Não. O caminho acabou.'] : [`${q.ultima} `, `${q.sim ? 'Sim' : 'Não'}.`], { conta: f!.conta, marco: 'comparação', ...extra });
       return true;
@@ -463,6 +473,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const depois = q.depois || (extra.linha === undefined ? depoisDaComparacao(ps, k, q.sim, conta, de) : '');
       por(k, 'compara', para, 1500, [`${q.ultima} `, `${q.sim ? 'Sim' : 'Não'}.${depois}`], { conta, marco: 'comparação', pergunta: { texto: q.ultima, opcoes: ['Sim', 'Não'], certa }, ...extra });
     } else por(k, 'decide', para, 1200 + 450 * (q.linhas.length - 1), q.frase, { linhas: q.linhas, vale: q.sim, marco: 'comparação', pergunta: { texto: q.ultima, opcoes: ['Sim', 'Não'], certa }, ...extra });
+    if (c.papel === 'faz' ? q.sim : c.papel === 'ate' && !q.sim) novaVolta = true;
     return true;
   };
   /** As contas de uma linha abertas com os números, de dentro para fora. */
@@ -873,7 +884,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const outro = ehRef(x.valor) ? variaveisDe(daqui).find((z) => z.nome !== x.nome && mesmo(z.valor, x.valor))?.nome : undefined;
         const [nomeDela, nomeDele] = [deLa === null ? '' : literal({ ref: deLa }, b.montao[String(deLa)] ? b : a), indo === null ? '' : literal(x.valor, b)];
         // `it` passa por um vetor de objetos: cada um é o próximo, e não um lugar de onde se sai
-        if (!obj || (doLaco && !arvore && indo !== null && deLa !== null)) por(k, 'anda', em(k + 1), 900, [doLaco ? `${x.nome} pega o próximo: ${cortar(resumo(x.valor, b.montao), 40)}.` : outro ? `${x.nome} aponta para o mesmo que ${outro}.` : `${x.nome} ${voltou ? 'recebe' : 'aponta para'} ${cortar(resumo(x.valor, b.montao), 40)}.`, ''], { alvo, usa });
+        if (!obj || (doLaco && !arvore && indo !== null && deLa !== null)) por(k, 'anda', em(k + 1), 900, [doLaco ? `${x.nome} pega o próximo: ${cortar(resumo(x.valor, b.montao), 40)}.` : outro ? `${x.nome} aponta para o mesmo que ${outro}.` : `${x.nome} ${voltou ? 'recebe' : 'aponta para'} ${cortar(resumo(x.valor, b.montao), 40)}.`, ''], { alvo, usa, volta: doLaco });
         // uma cor, um dia da semana: é um valor, e não um lugar aonde se vai
         else if (varianteSemDados(b.montao[String(indo)])) por(k, 'anda', em(k + 1), 900, [deLa === null ? `${x.nome} começa em ${nomeDele}.` : `${x.nome} era ${nomeDela} e agora é ${nomeDele}.`, ''], { alvo, usa });
         else if (deLa === null) {

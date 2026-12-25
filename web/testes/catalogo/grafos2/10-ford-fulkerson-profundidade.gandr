@@ -1,0 +1,36 @@
+var resta = [
+    [0, 8, 6, 0, 0],
+    [0, 0, 3, 5, 0],
+    [0, 0, 0, 4, 3],
+    [0, 0, 0, 0, 9],
+    [0, 0, 0, 0, 0]
+];
+var visto = vetor(5, falso);
+
+funcao empurra(u: inteiro, quanto: inteiro): inteiro {
+    se u == 4 {
+        retorna quanto;
+    }
+    visto[u] = verdadeiro;
+    para v em 0..5 {
+        se nao visto[v] e resta[u][v] > 0 {
+            var passou = empurra(v, minimo(quanto, resta[u][v]));
+            se passou > 0 {
+                resta[u][v] -= passou;
+                resta[v][u] += passou;
+                retorna passou;
+            }
+        }
+    }
+    retorna 0;
+}
+
+var total = 0;
+var q = empurra(0, 999);
+enquanto q > 0 {
+    total += q;
+    escreva("mais", q, "total", total);
+    visto = vetor(5, falso);
+    q = empurra(0, 999);
+}
+escreva("fluxo maximo:", total);

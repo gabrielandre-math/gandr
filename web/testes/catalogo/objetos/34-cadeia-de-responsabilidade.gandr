@@ -1,0 +1,27 @@
+classe Aprovador {
+    cargo: texto;
+    teto: real;
+    acima: Aprovador?;
+    construtor(cargo: texto, teto: real, acima: Aprovador?) {
+        isto.cargo = cargo;
+        isto.teto = teto;
+        isto.acima = acima;
+    }
+    avalia(valor: real): texto {
+        se valor <= isto.teto {
+            retorna isto.cargo + " aprova";
+        }
+        se isto.acima != nulo {
+            escreva("  ", isto.cargo, "passa adiante");
+            retorna isto.acima!.avalia(valor);
+        }
+        retorna "ninguem pode aprovar";
+    }
+}
+
+var diretora = novo Aprovador("diretora", 10000, nulo);
+var gerente = novo Aprovador("gerente", 2000, diretora);
+var chefe = novo Aprovador("chefe", 300, gerente);
+para cada v em [120.0, 1500.0, 8000.0, 50000.0] {
+    escreva(v, chefe.avalia(v));
+}

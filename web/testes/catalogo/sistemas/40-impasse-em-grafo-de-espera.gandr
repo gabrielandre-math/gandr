@@ -1,0 +1,25 @@
+// quem espera por quem; ciclo quer dizer impasse
+var esperaPor = {"P1": "P2", "P2": "P3", "P3": "P5", "P4": "P1", "P5": "P2"};
+var limpo = conjunto(["-"]);
+var achado = falso;
+para cada comeco em esperaPor.chaves() {
+    se achado {
+        sustar;
+    }
+    var trilha: texto[] = [];
+    var p = comeco;
+    enquanto esperaPor.contem(p) e nao trilha.inclui(p) e nao limpo.contem(p) {
+        trilha.adicionar(p);
+        p = esperaPor[p];
+    }
+    se trilha.inclui(p) {
+        var volta = trilha.fatiar(trilha.indice(p)!, tamanho(trilha));
+        escreva("impasse:", volta.juntar(" -> "), "->", p);
+        escreva("derruba", volta.maximo());
+        achado = verdadeiro;
+    } senao {
+        para cada x em trilha {
+            limpo.adicionar(x);
+        }
+    }
+}

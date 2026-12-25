@@ -1,0 +1,36 @@
+// servidores num anel de 0 a 99; a chave vai para o proximo do anel
+var anel = [(12, "norte"), (40, "sul"), (75, "leste")];
+
+funcao lugar(chave: texto): inteiro {
+    var h = 7;
+    para cada c em chave {
+        h = (h * 31 + c.codigo()) % 100;
+    }
+    retorna h;
+}
+
+funcao dono(p: inteiro): texto {
+    para cada (pos, nome) em anel {
+        se p <= pos {
+            retorna nome;
+        }
+    }
+    retorna anel[0].1;
+}
+
+var chaves = ["ana", "bob", "cris", "duda", "edu"];
+var antes: dicionario<texto, texto> = {};
+para cada c em chaves {
+    antes[c] = dono(lugar(c));
+    escreva(c, lugar(c), antes[c]);
+}
+anel.inserir(2, (60, "oeste"));
+var mudaram = 0;
+para cada c em chaves {
+    var agora = dono(lugar(c));
+    se agora != antes[c] {
+        escreva(c, "mudou de", antes[c], "para", agora);
+        mudaram += 1;
+    }
+}
+escreva("mudaram", mudaram, "de", tamanho(chaves));

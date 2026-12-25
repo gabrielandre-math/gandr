@@ -1,0 +1,67 @@
+classe Pessoa {
+    nome: texto;
+    prox: Pessoa? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Roda {
+    inicio: Pessoa? = nulo;
+
+    entrar(nome: texto) {
+        var nova = novo Pessoa(nome);
+        se isto.inicio == nulo {
+            nova.prox = nova;
+            isto.inicio = nova;
+            retorna;
+        }
+        var ult = isto.inicio!;
+        enquanto ult.prox != isto.inicio {
+            ult = ult.prox!;
+        }
+        ult.prox = nova;
+        nova.prox = isto.inicio;
+    }
+
+    sair(nome: texto) {
+        se isto.inicio == nulo { retorna; }
+        var ant = isto.inicio!;
+        enquanto ant.prox != isto.inicio e ant.prox!.nome != nome {
+            ant = ant.prox!;
+        }
+        var alvo = ant.prox!;
+        se alvo.nome != nome {
+            escreva(nome, "nao estava na roda");
+            retorna;
+        }
+        se alvo == ant {
+            isto.inicio = nulo;
+            retorna;
+        }
+        ant.prox = alvo.prox;
+        se alvo == isto.inicio {
+            isto.inicio = alvo.prox;
+        }
+    }
+
+    volta(): texto {
+        se isto.inicio == nulo { retorna "vazia"; }
+        var s = "";
+        var p = isto.inicio!;
+        faca {
+            s += p.nome + " -> ";
+            p = p.prox!;
+        } enquanto p != isto.inicio;
+        retorna s + "(" + p.nome + ")";
+    }
+}
+
+var ciranda = novo Roda();
+para cada n em ["Ana", "Bia", "Caio", "Duda"] {
+    ciranda.entrar(n);
+}
+escreva(ciranda.volta());
+ciranda.sair("Caio");
+escreva(ciranda.volta());
+ciranda.sair("Ana");
+ciranda.sair("Zeca");
+escreva(ciranda.volta());

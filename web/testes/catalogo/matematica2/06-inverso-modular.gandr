@@ -1,0 +1,23 @@
+funcao inverso(a: inteiro, m: inteiro): inteiro {
+    var r0, r1 = m, a % m;
+    var t0, t1 = 0, 1;
+    enquanto r1 > 0 {
+        var quoc = r0 / r1;
+        r0, r1 = r1, r0 - quoc * r1;
+        t0, t1 = t1, t0 - quoc * t1;
+    }
+    se r0 != 1 {
+        retorna -1;
+    }
+    retorna (t0 % m + m) % m;
+}
+
+var m = 26;
+para cada a em [3, 7, 8, 11, 25] {
+    var inv = inverso(a, m);
+    se inv < 0 {
+        escreva(a, "nao tem inverso mod", m);
+    } senao {
+        escreva(a, "*", inv, "=", a * inv, "que da", a * inv % m, "mod", m);
+    }
+}

@@ -1,0 +1,62 @@
+// so guarda o ultimo: o primeiro e cauda.prox
+classe Elo {
+    x: inteiro;
+    prox: Elo?;
+    construtor(x: inteiro, prox: Elo?) {
+        isto.x = x;
+        isto.prox = prox;
+    }
+}
+
+var cauda: Elo? = nulo;
+
+funcao noComeco(x: inteiro) {
+    se cauda == nulo {
+        cauda = novo Elo(x, nulo);
+        cauda!.prox = cauda;
+    } senao {
+        cauda!.prox = novo Elo(x, cauda!.prox);
+    }
+}
+
+funcao noFim(x: inteiro) {
+    noComeco(x);
+    cauda = cauda!.prox;
+}
+
+funcao tiraComeco(): inteiro {
+    var primeiro = cauda!.prox!;
+    se primeiro == cauda {
+        cauda = nulo;
+    } senao {
+        cauda!.prox = primeiro.prox;
+    }
+    retorna primeiro.x;
+}
+
+funcao mostra() {
+    se cauda == nulo {
+        escreva("vazia");
+        retorna;
+    }
+    var s = "";
+    var no = cauda!.prox;
+    repita {
+        s += texto(no!.x) + " ";
+        no = no!.prox;
+    } ate no == cauda!.prox;
+    escreva(s);
+}
+
+noFim(3);
+noFim(4);
+noComeco(2);
+noFim(5);
+noComeco(1);
+mostra();
+escreva("tirou", tiraComeco());
+escreva("tirou", tiraComeco());
+mostra();
+cauda = cauda!.prox;
+escreva("girou uma casa");
+mostra();

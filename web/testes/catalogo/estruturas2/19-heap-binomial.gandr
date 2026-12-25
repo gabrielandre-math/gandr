@@ -1,0 +1,54 @@
+classe Arv {
+    chave: inteiro;
+    filhos: Arv[] = [];
+    construtor(chave: inteiro) { isto.chave = chave; }
+}
+
+// uma arvore por tamanho, como os bits de um numero
+var floresta: (Arv?)[] = vetor(4, nulo);
+
+funcao ligar(a: Arv, b: Arv): Arv {
+    se b.chave < a.chave { retorna ligar(b, a); }
+    a.filhos.adicionar(b);
+    retorna a;
+}
+
+funcao encaixar(t: Arv, ordem: inteiro) {
+    var vai = t;
+    var g = ordem;
+    enquanto floresta[g] != nulo {
+        vai = ligar(vai, floresta[g]!);
+        floresta[g] = nulo;
+        g++;
+    }
+    floresta[g] = vai;
+}
+
+funcao tirarMenor(): inteiro {
+    var onde = -1;
+    para i em 0..4 {
+        se floresta[i] != nulo e (onde == -1 ou floresta[i]!.chave < floresta[onde]!.chave) {
+            onde = i;
+        }
+    }
+    var t = floresta[onde]!;
+    floresta[onde] = nulo;
+    para j em 0..tamanho(t.filhos) {
+        encaixar(t.filhos[j], j);
+    }
+    retorna t.chave;
+}
+
+funcao tamanhos(): texto {
+    var s = "";
+    para i de 3 ate 0 passo -1 {
+        s += se floresta[i] == nulo { "0" } senao { "1" };
+    }
+    retorna s;
+}
+
+para cada x em [12, 5, 9, 20, 3, 7, 15] { encaixar(novo Arv(x), 0); }
+escreva("arvores:", tamanhos());
+para k em 0..4 {
+    escreva("menor", tirarMenor(), "arvores:", tamanhos());
+}

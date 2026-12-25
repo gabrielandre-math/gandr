@@ -1,0 +1,57 @@
+// arvore da fofoca: cada vertice sabe quem sao os vizinhos
+classe Vertice {
+    rotulo: caractere;
+    vizinhos: Vertice[] = [];
+    nivel: inteiro = -1;
+    veioDe: Vertice? = nulo;
+
+    construtor(rotulo: caractere) {
+        isto.rotulo = rotulo;
+    }
+}
+
+classe Rede {
+    vertices: Vertice[] = [];
+
+    novoVertice(r: caractere): Vertice {
+        var v = novo Vertice(r);
+        isto.vertices.adicionar(v);
+        retorna v;
+    }
+
+    ligar(a: Vertice, b: Vertice) {
+        a.vizinhos.adicionar(b);
+        b.vizinhos.adicionar(a);
+    }
+
+    espalhar(origem: Vertice) {
+        origem.nivel = 0;
+        var fila = [origem];
+        enquanto nao fila.vazio() {
+            var v = fila.removerPrimeiro();
+            para cada w em v.vizinhos {
+                se w.nivel < 0 {
+                    w.nivel = v.nivel + 1;
+                    w.veioDe = v;
+                    fila.adicionar(w);
+                }
+            }
+        }
+    }
+}
+
+var rede = novo Rede();
+var a = rede.novoVertice(`A`);
+var b = rede.novoVertice(`B`);
+var c = rede.novoVertice(`C`);
+var d = rede.novoVertice(`D`);
+var ee = rede.novoVertice(`E`);
+rede.ligar(a, b);
+rede.ligar(a, c);
+rede.ligar(b, d);
+rede.ligar(c, d);
+rede.ligar(d, ee);
+rede.espalhar(a);
+para cada v em rede.vertices {
+    escreva(v.rotulo, "soube no dia", v.nivel);
+}

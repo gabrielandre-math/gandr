@@ -1,0 +1,47 @@
+// maior xor entre dois numeros de 5 bits
+classe Bif {
+    zero: Bif? = nulo;
+    um: Bif? = nulo;
+}
+
+var raizT = novo Bif();
+
+funcao inserir(x: inteiro) {
+    var b = raizT;
+    para casa de 4 ate 0 passo -1 {
+        se (x >> casa & 1) == 1 {
+            se b.um == nulo { b.um = novo Bif(); }
+            b = b.um!;
+        } senao {
+            se b.zero == nulo { b.zero = novo Bif(); }
+            b = b.zero!;
+        }
+    }
+}
+
+// tenta sempre ir para o lado contrario do bit
+funcao melhorPar(x: inteiro): inteiro {
+    var b = raizT;
+    var xor = 0;
+    para casa de 4 ate 0 passo -1 {
+        var bitUm = (x >> casa & 1) == 1;
+        var contrario = se bitUm { b.zero } senao { b.um };
+        se contrario != nulo {
+            xor += 1 << casa;
+            b = contrario!;
+        } senao {
+            b = se bitUm { b.um! } senao { b.zero! };
+        }
+    }
+    retorna xor;
+}
+
+var nums = [3, 10, 5, 25, 2];
+para cada x em nums { inserir(x); }
+var recorde = 0;
+para cada x em nums {
+    var m = melhorPar(x);
+    escreva(x, "^", x ^ m, "=", m);
+    recorde = maximo(recorde, m);
+}
+escreva("maior xor:", recorde);

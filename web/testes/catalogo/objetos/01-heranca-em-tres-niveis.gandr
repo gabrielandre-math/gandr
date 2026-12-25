@@ -1,0 +1,38 @@
+classe Pessoa {
+    nome: texto;
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+    descreve(): texto {
+        retorna isto.nome;
+    }
+}
+
+classe Aluno herda Pessoa {
+    matricula: inteiro;
+    construtor(nome: texto, matricula: inteiro) {
+        super.construtor(nome);
+        isto.matricula = matricula;
+    }
+    @sobrescreve
+    descreve(): texto {
+        retorna super.descreve() + ", matricula " + texto(isto.matricula);
+    }
+}
+
+classe Monitor herda Aluno {
+    materia: texto;
+    construtor(nome: texto, matricula: inteiro, materia: texto) {
+        super.construtor(nome, matricula);
+        isto.materia = materia;
+    }
+    @sobrescreve
+    descreve(): texto {
+        retorna super.descreve() + ", monitora " + isto.materia;
+    }
+}
+
+var gente = [novo Pessoa("Rui"), novo Aluno("Lia", 2041), novo Monitor("Teo", 1987, "Calculo")];
+para cada g em gente {
+    escreva(tipo de g, "-", g.descreve());
+}

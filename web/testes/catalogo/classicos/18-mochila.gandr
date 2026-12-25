@@ -1,0 +1,33 @@
+var pesos = [2, 3, 4];
+var valores = [3, 4, 6];
+var capacidade = 6;
+var qtdItens = tamanho(pesos);
+
+// tabela[i][c] = melhor valor usando os i primeiros itens com capacidade c
+var tabela = [vetor(capacidade + 1, 0) para cada i em 0..=qtdItens];
+
+para i de 1 ate qtdItens {
+    para c de 1 ate capacidade {
+        var semItem = tabela[i - 1][c];
+        tabela[i][c] = semItem;
+        se pesos[i - 1] <= c {
+            var comItem = tabela[i - 1][c - pesos[i - 1]] + valores[i - 1];
+            se comItem > semItem {
+                tabela[i][c] = comItem;
+            }
+        }
+    }
+}
+
+escreva("melhor valor:", tabela[qtdItens][capacidade]);
+
+// volta na tabela para descobrir o que foi levado
+var sobra = capacidade;
+var levou: inteiro[] = [];
+para i de qtdItens ate 1 passo -1 {
+    se tabela[i][sobra] != tabela[i - 1][sobra] {
+        levou.adicionar(i);
+        sobra -= pesos[i - 1];
+    }
+}
+escreva("itens levados:", levou);

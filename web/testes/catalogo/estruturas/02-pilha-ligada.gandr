@@ -1,0 +1,53 @@
+// historico do navegador: a pagina de cima e a atual
+classe Pagina {
+    endereco: texto;
+    anterior: Pagina?;
+
+    construtor(endereco: texto, anterior: Pagina?) {
+        isto.endereco = endereco;
+        isto.anterior = anterior;
+    }
+}
+
+classe Historico {
+    atual: Pagina? = nulo;
+    total: inteiro = 0;
+
+    visitar(endereco: texto) {
+        isto.atual = novo Pagina(endereco, isto.atual);
+        isto.total += 1;
+    }
+
+    voltar(): texto {
+        se isto.atual == nulo {
+            retorna "nada para voltar";
+        }
+        var saiu = isto.atual!;
+        isto.atual = saiu.anterior;
+        isto.total -= 1;
+        retorna saiu.endereco;
+    }
+
+    listar() {
+        var p = isto.atual;
+        enquanto p != nulo {
+            escreva("  |", p!.endereco);
+            p = p!.anterior;
+        }
+    }
+}
+
+var h = novo Historico();
+h.visitar("inicio");
+h.visitar("noticias");
+h.visitar("esportes");
+h.visitar("tabela");
+h.listar();
+escreva("fechou", h.voltar());
+escreva("fechou", h.voltar());
+h.visitar("receitas");
+h.listar();
+enquanto h.total > 0 {
+    escreva("fechou", h.voltar());
+}
+escreva(h.voltar());

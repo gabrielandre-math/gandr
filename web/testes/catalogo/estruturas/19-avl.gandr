@@ -1,0 +1,80 @@
+classe NoAvl {
+    chave: inteiro;
+    alt: inteiro = 1;
+    esq: NoAvl? = nulo;
+    dir: NoAvl? = nulo;
+
+    construtor(chave: inteiro) {
+        isto.chave = chave;
+    }
+}
+
+funcao alt(n: NoAvl?): inteiro {
+    retorna se n == nulo { 0 } senao { n!.alt };
+}
+
+funcao acerta(n: NoAvl) {
+    var he = alt(n.esq);
+    var hd = alt(n.dir);
+    n.alt = 1 + (se he > hd { he } senao { hd });
+}
+
+funcao giraDireita(y: NoAvl): NoAvl {
+    escreva("  gira", y.chave, "para a direita");
+    var x = y.esq!;
+    y.esq = x.dir;
+    x.dir = y;
+    acerta(y);
+    acerta(x);
+    retorna x;
+}
+
+funcao giraEsquerda(x: NoAvl): NoAvl {
+    escreva("  gira", x.chave, "para a esquerda");
+    var y = x.dir!;
+    x.dir = y.esq;
+    y.esq = x;
+    acerta(x);
+    acerta(y);
+    retorna y;
+}
+
+funcao inserir(n: NoAvl?, k: inteiro): NoAvl {
+    se n == nulo {
+        retorna novo NoAvl(k);
+    }
+    var no = n!;
+    se k < no.chave {
+        no.esq = inserir(no.esq, k);
+    } senao {
+        no.dir = inserir(no.dir, k);
+    }
+    acerta(no);
+    var fator = alt(no.esq) - alt(no.dir);
+    se fator > 1 {
+        se k > no.esq!.chave {
+            no.esq = giraEsquerda(no.esq!);
+        }
+        retorna giraDireita(no);
+    }
+    se fator < -1 {
+        se k < no.dir!.chave {
+            no.dir = giraDireita(no.dir!);
+        }
+        retorna giraEsquerda(no);
+    }
+    retorna no;
+}
+
+funcao desenho(n: NoAvl?): texto {
+    se n == nulo { retorna ""; }
+    se n!.alt == 1 { retorna texto(n!.chave); }
+    retorna "[" + desenho(n!.esq) + " " + texto(n!.chave) + " " + desenho(n!.dir) + "]";
+}
+
+var raizAvl: NoAvl? = nulo;
+para cada k em [10, 20, 30, 50, 40, 5, 7] {
+    escreva("insere", k);
+    raizAvl = inserir(raizAvl, k);
+}
+escreva(desenho(raizAvl), "altura", alt(raizAvl));

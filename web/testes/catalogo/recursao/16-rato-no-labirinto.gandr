@@ -1,0 +1,42 @@
+// 0 livre, 1 parede, 2 caminho, 3 beco sem saida
+var casa = [
+    [0, 0, 0, 0, 1],
+    [1, 0, 1, 0, 1],
+    [0, 0, 1, 0, 0],
+    [0, 1, 1, 1, 0],
+    [0, 0, 0, 1, 0]
+];
+var dl = [1, 0, -1, 0];
+var dc = [0, 1, 0, -1];
+var fimL = 4;
+var fimC = 4;
+
+funcao procura(l: inteiro, c: inteiro): logico {
+    se l < 0 ou c < 0 ou l > 4 ou c > 4 { retorna falso; }
+    se casa[l][c] != 0 { retorna falso; }
+    casa[l][c] = 2;
+    se l == fimL e c == fimC { retorna verdadeiro; }
+    para d em 0..4 {
+        se procura(l + dl[d], c + dc[d]) { retorna verdadeiro; }
+    }
+    casa[l][c] = 3;
+    retorna falso;
+}
+
+var saiu = procura(0, 0);
+escreva("saiu?", saiu);
+var passos = 0;
+para i em 0..5 {
+    var desenho = "";
+    para j em 0..5 {
+        escolha casa[i][j] {
+            caso 1: desenho += "#";
+            caso 2: desenho += "*";
+            caso 3: desenho += "x";
+            padrao: desenho += " ";
+        }
+        se casa[i][j] == 2 { passos++; }
+    }
+    escreva(desenho);
+}
+escreva("casas no caminho:", passos);

@@ -1,0 +1,57 @@
+interface Assinante {
+    receber(temperatura: real);
+}
+
+classe Painel implementa Assinante {
+    ultima: real = 0;
+    receber(temperatura: real) {
+        isto.ultima = temperatura;
+        escreva("painel mostra", temperatura);
+    }
+}
+
+classe Alarme implementa Assinante {
+    limite: real;
+    disparos: inteiro = 0;
+    construtor(limite: real) {
+        isto.limite = limite;
+    }
+    receber(temperatura: real) {
+        se temperatura > isto.limite {
+            isto.disparos += 1;
+            escreva("ALARME!", temperatura, "passou de", isto.limite);
+        }
+    }
+}
+
+classe Sensor {
+    privado assinantes: Assinante[] = [];
+
+    assinar(a: Assinante) {
+        isto.assinantes.adicionar(a);
+    }
+
+    cancelar(a: Assinante) {
+        var pos = isto.assinantes.indice(a);
+        se pos != nulo {
+            isto.assinantes.remover(pos!);
+        }
+    }
+
+    medir(valor: real) {
+        para cada a em isto.assinantes {
+            a.receber(valor);
+        }
+    }
+}
+
+var estufa = novo Sensor();
+var visor = novo Painel();
+var sirene = novo Alarme(30);
+estufa.assinar(visor);
+estufa.assinar(sirene);
+estufa.medir(25.5);
+estufa.medir(31.2);
+estufa.cancelar(visor);
+estufa.medir(33.0);
+escreva("visor parou em", visor.ultima, "e a sirene tocou", sirene.disparos, "vezes");

@@ -1,0 +1,26 @@
+classe Ponto {
+    x: inteiro;
+    y: inteiro;
+
+    construtor(x: inteiro, y: inteiro) {
+        isto.x = x;
+        isto.y = y;
+    }
+}
+
+funcao orientacao(a: Ponto, b: Ponto, c: Ponto): texto {
+    var prod = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    se prod > 0 {
+        retorna "vira para a esquerda";
+    } senao se prod < 0 {
+        retorna "vira para a direita";
+    }
+    retorna "segue reto";
+}
+
+var p = novo Ponto(0, 0);
+var q = novo Ponto(4, 2);
+var destinos = [novo Ponto(5, 6), novo Ponto(8, 4), novo Ponto(7, 1)];
+para cada d em destinos {
+    escreva("ate (${d.x}, ${d.y}):", orientacao(p, q, d));
+}

@@ -1,0 +1,45 @@
+// sobe[k][v] = quem esta 2^k degraus acima de v
+var pai = [0, 0, 1, 2, 3, 4, 2, 6];
+var n = tamanho(pai);
+var prof = vetor(n, 0);
+para v em 1..n {
+    prof[v] = prof[pai[v]] + 1;
+}
+
+var sobe = [pai.copiar()];
+para k em 1..3 {
+    var linha = vetor(n, 0);
+    para v em 0..n {
+        linha[v] = sobe[k - 1][sobe[k - 1][v]];
+    }
+    sobe.adicionar(linha);
+}
+para cada linha em sobe {
+    escreva(linha);
+}
+
+funcao lca(a: inteiro, b: inteiro): inteiro {
+    var u, v = a, b;
+    se prof[u] < prof[v] {
+        u, v = v, u;
+    }
+    para k de 2 ate 0 passo -1 {
+        se prof[u] - (1 << k) >= prof[v] {
+            u = sobe[k][u];
+        }
+    }
+    se u == v {
+        retorna u;
+    }
+    para k de 2 ate 0 passo -1 {
+        se sobe[k][u] != sobe[k][v] {
+            u = sobe[k][u];
+            v = sobe[k][v];
+        }
+    }
+    retorna pai[u];
+}
+
+escreva("5 e 7:", lca(5, 7));
+escreva("4 e 5:", lca(4, 5));
+escreva("7 e 1:", lca(7, 1));

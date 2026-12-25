@@ -1,0 +1,44 @@
+var h = [16, 14, 10, 8, 7, 9, 3];
+
+funcao sobe(i: inteiro) {
+    var f = i;
+    enquanto f > 0 e h[(f - 1) / 2] < h[f] {
+        var p = (f - 1) / 2;
+        h[f], h[p] = h[p], h[f];
+        escreva("  sobe para a casa", p, h);
+        f = p;
+    }
+}
+
+funcao desce(i: inteiro) {
+    var maior = i;
+    var a = 2 * i + 1;
+    var b = 2 * i + 2;
+    se a < tamanho(h) e h[a] > h[maior] { maior = a; }
+    se b < tamanho(h) e h[b] > h[maior] { maior = b; }
+    se maior != i {
+        h[i], h[maior] = h[maior], h[i];
+        desce(maior);
+    }
+}
+
+funcao aumentar(i: inteiro, novoValor: inteiro) {
+    escreva("casa", i, "vai de", h[i], "para", novoValor);
+    h[i] = novoValor;
+    sobe(i);
+}
+
+funcao tirarMaior(): inteiro {
+    var topo = h[0];
+    var fim = h.removerUltimo();
+    se tamanho(h) > 0 {
+        h[0] = fim;
+        desce(0);
+    }
+    retorna topo;
+}
+
+aumentar(3, 15);
+aumentar(6, 20);
+escreva("maior:", tirarMaior(), h);
+escreva("maior:", tirarMaior(), h);

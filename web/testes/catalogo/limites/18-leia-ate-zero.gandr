@@ -1,0 +1,20 @@
+// le numeros ate digitar 0
+var soma = 0;
+var quantos = 0;
+var maior = 0;
+var n = leia.inteiro("numero (0 para sair): ");
+enquanto n != 0 {
+    soma += n;
+    quantos += 1;
+    se quantos == 1 ou n > maior {
+        maior = n;
+    }
+    n = leia.inteiro("numero (0 para sair): ");
+}
+escreva();
+se quantos > 0 {
+    escreva("quantos:", quantos, "soma:", soma, "maior:", maior);
+    escreva("media:", formatar(soma * 1.0 / quantos, casas: 2));
+} senao {
+    escreva("nenhum numero digitado");
+}

@@ -1,0 +1,29 @@
+// matriz k tem dims[k] linhas e dims[k + 1] colunas
+var dims = [10, 5, 20, 4, 8];
+var n = tamanho(dims) - 1;
+var m = [vetor(n, 0) para cada i em 0..n];
+var s = [vetor(n, 0) para cada i em 0..n];
+
+para larg de 2 ate n {
+    para i de 0 ate n - larg {
+        var j = i + larg - 1;
+        m[i][j] = 1000000;
+        para k de i ate j - 1 {
+            var q = m[i][k] + m[k + 1][j] + dims[i] * dims[k + 1] * dims[j + 1];
+            se q < m[i][j] {
+                m[i][j] = q;
+                s[i][j] = k;
+            }
+        }
+    }
+}
+
+funcao parenteses(i: inteiro, j: inteiro): texto {
+    se i == j {
+        retorna ["A", "B", "C", "D"][i];
+    }
+    retorna "(" + parenteses(i, s[i][j]) + parenteses(s[i][j] + 1, j) + ")";
+}
+
+escreva("multiplicacoes:", m[0][n - 1]);
+escreva("ordem:", parenteses(0, n - 1));

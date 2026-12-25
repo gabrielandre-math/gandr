@@ -1,0 +1,17 @@
+importar aleatorio;
+
+aleatorio.semente(11);
+var barras = vetor(6, 0);
+para jogada de 1 ate 24 {
+    var face = aleatorio.inteiro(1, 6);
+    barras[face - 1] += 1;
+}
+var maisAlta = maximo(barras);
+para andar de maisAlta ate 1 passo -1 {
+    var linha = "";
+    para cada b em barras {
+        linha += se b >= andar { " # " } senao { "   " };
+    }
+    escreva(linha);
+}
+escreva(" 1  2  3  4  5  6 ");

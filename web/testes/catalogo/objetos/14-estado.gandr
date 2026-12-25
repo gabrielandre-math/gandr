@@ -1,0 +1,44 @@
+interface Modo {
+    apertar(p: Player): Modo;
+    rotulo(): texto;
+}
+
+classe Parado implementa Modo {
+    apertar(p: Player): Modo {
+        p.faixa = 1;
+        retorna novo Tocando();
+    }
+    rotulo(): texto { retorna "parado"; }
+}
+
+classe Tocando implementa Modo {
+    apertar(p: Player): Modo { retorna novo Pausado(); }
+    rotulo(): texto { retorna "tocando"; }
+}
+
+classe Pausado implementa Modo {
+    apertar(p: Player): Modo {
+        se p.faixa == 2 {
+            p.faixa = 0;
+            retorna novo Parado();
+        }
+        p.faixa += 1;
+        retorna novo Tocando();
+    }
+    rotulo(): texto { retorna "pausado"; }
+}
+
+classe Player {
+    faixa: inteiro = 0;
+    modo: Modo = novo Parado();
+    botao() {
+        var antes = isto.modo.rotulo();
+        isto.modo = isto.modo.apertar(isto);
+        escreva(antes, "->", isto.modo.rotulo(), "faixa", isto.faixa);
+    }
+}
+
+var p = novo Player();
+para vez em 0..6 {
+    p.botao();
+}

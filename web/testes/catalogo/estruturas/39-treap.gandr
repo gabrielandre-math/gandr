@@ -1,0 +1,63 @@
+// treap: a chave fica em ordem de busca, a sorte fica em ordem de heap
+classe NoT {
+    chave: inteiro;
+    sorte: inteiro;
+    l: NoT? = nulo;
+    r: NoT? = nulo;
+
+    construtor(chave: inteiro, sorte: inteiro) {
+        isto.chave = chave;
+        isto.sorte = sorte;
+    }
+}
+
+// menores que k para um lado, os outros para o outro
+funcao cortar(t: NoT?, k: inteiro): (NoT?, NoT?) {
+    se t == nulo {
+        retorna (nulo, nulo);
+    }
+    var no = t!;
+    se no.chave < k {
+        var (a, b) = cortar(no.r, k);
+        no.r = a;
+        retorna (no, b);
+    }
+    var (a, b) = cortar(no.l, k);
+    no.l = b;
+    retorna (a, no);
+}
+
+funcao colar(a: NoT?, b: NoT?): NoT? {
+    se a == nulo { retorna b; }
+    se b == nulo { retorna a; }
+    se a!.sorte > b!.sorte {
+        a!.r = colar(a!.r, b);
+        retorna a;
+    }
+    b!.l = colar(a, b!.l);
+    retorna b;
+}
+
+funcao imprimir(t: NoT?, nivel: inteiro) {
+    se t != nulo {
+        imprimir(t!.r, nivel + 1);
+        escreva("     ".repetir(nivel) + texto(t!.chave) + ":" + texto(t!.sorte));
+        imprimir(t!.l, nivel + 1);
+    }
+}
+
+var raizT: NoT? = nulo;
+var sortes = [40, 15, 90, 60, 75, 20];
+var chaves = [5, 2, 8, 3, 7, 9];
+para i em 0..tamanho(chaves) {
+    var (esq, dir) = cortar(raizT, chaves[i]);
+    raizT = colar(colar(esq, novo NoT(chaves[i], sortes[i])), dir);
+}
+imprimir(raizT, 0);
+
+// tira o 8: corta dos dois lados dele
+var (menores, resto) = cortar(raizT, 8);
+var (tirado, maiores) = cortar(resto, 9);
+raizT = colar(menores, maiores);
+escreva("tirou", tirado!.chave);
+imprimir(raizT, 0);

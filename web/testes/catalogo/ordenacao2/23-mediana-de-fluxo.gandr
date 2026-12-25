@@ -1,0 +1,47 @@
+// metade de baixo num heap de maximo, metade de cima num heap de minimo
+classe Heap {
+    v: inteiro[] = [];
+    sinal: inteiro;
+    construtor(sinal: inteiro) { isto.sinal = sinal; }
+
+    qt(): inteiro { retorna tamanho(isto.v); }
+    topo(): inteiro { retorna isto.v[0] * isto.sinal; }
+
+    por(x: inteiro) {
+        isto.v.adicionar(x * isto.sinal);
+        var i = isto.qt() - 1;
+        enquanto i > 0 e isto.v[i] < isto.v[(i - 1) / 2] {
+            isto.v.trocar(i, (i - 1) / 2);
+            i = (i - 1) / 2;
+        }
+    }
+
+    tirar(): inteiro {
+        var t = isto.topo();
+        var fim = isto.v.removerUltimo();
+        se isto.qt() == 0 { retorna t; }
+        isto.v[0] = fim;
+        var i = 0;
+        enquanto 2 * i + 1 < isto.qt() {
+            var f = 2 * i + 1;
+            se f + 1 < isto.qt() e isto.v[f + 1] < isto.v[f] { f++; }
+            se isto.v[i] <= isto.v[f] { sustar; }
+            isto.v.trocar(i, f);
+            i = f;
+        }
+        retorna t;
+    }
+}
+
+var baixos = novo Heap(-1);
+var altos = novo Heap(1);
+para cada x em [5, 15, 1, 3, 8, 7] {
+    se baixos.qt() == 0 ou x <= baixos.topo() { baixos.por(x); } senao { altos.por(x); }
+    se baixos.qt() > altos.qt() + 1 {
+        altos.por(baixos.tirar());
+    } senao se altos.qt() > baixos.qt() {
+        baixos.por(altos.tirar());
+    }
+    var med = se baixos.qt() > altos.qt() { baixos.topo() * 1.0 } senao { (baixos.topo() + altos.topo()) / 2.0 };
+    escreva("chegou", x, "mediana", med);
+}

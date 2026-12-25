@@ -1,0 +1,34 @@
+// registros, tuplas e desestruturacao
+registro Ponto { x: real, y: real; }
+
+funcao menorEMaior(v: inteiro[]): (inteiro, inteiro) {
+    var menor, maior = v[0], v[0];
+    para cada n em v {
+        se n < menor { menor = n; }
+        se n > maior { maior = n; }
+    }
+    retorna (menor, maior);
+}
+
+var a = Ponto(x: 0, y: 3);
+var b = Ponto(x: 4, y: 0);
+var {x, y} = b;
+var distancia = raiz((a.x - x) * (a.x - x) + (a.y - y) * (a.y - y));
+escreva(a, b, "distancia", distancia);
+escreva("iguais?", a == Ponto(x: 0, y: 3));
+
+var (menor, maior) = menorEMaior([8, 3, 15, 6]);
+escreva("menor", menor, "maior", maior);
+
+var [primeiro, segundo, ...resto] = [10, 20, 30, 40];
+escreva(primeiro, segundo, resto);
+
+var aluno = ("Ana", 19, 8.5);
+var (nome, idade, nota) = aluno;
+escreva(nome, idade, nota, aluno.0);
+
+para cada (letra, posicao) em [("a", 1), ("b", 2)] {
+    escreva(letra, posicao);
+}
+primeiro, segundo = segundo, primeiro;
+escreva("trocados:", primeiro, segundo);

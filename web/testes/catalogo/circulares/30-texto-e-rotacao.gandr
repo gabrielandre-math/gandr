@@ -1,0 +1,31 @@
+// b e rotacao de a se aparece dentro de a + a
+funcao casaEm(a: texto, b: texto, desloca: inteiro): logico {
+    para i em 0..tamanho(b) {
+        se a[(i + desloca) % tamanho(a)] != b[i] {
+            retorna falso;
+        }
+    }
+    retorna verdadeiro;
+}
+
+funcao rotacao(a: texto, b: texto): inteiro {
+    se tamanho(a) != tamanho(b) { retorna -1; }
+    para d em 0..tamanho(a) {
+        se casaEm(a, b, d) { retorna d; }
+    }
+    retorna -1;
+}
+
+escreva("tomate / mateto:", rotacao("tomate", "mateto"));
+escreva("roma / amor:", rotacao("roma", "amor"));
+escreva("lua / sol:", rotacao("lua", "sol"));
+
+// menor rotacao em ordem alfabetica
+var palavra = "banana";
+var menor = palavra;
+var girada = palavra;
+para i em 1..tamanho(palavra) {
+    girada = girada.fatiar(1, tamanho(girada)) + texto(girada[0]);
+    se girada < menor { menor = girada; }
+}
+escreva("menor rotacao de", palavra, "e", menor);

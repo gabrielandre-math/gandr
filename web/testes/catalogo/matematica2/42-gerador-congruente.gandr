@@ -1,0 +1,16 @@
+// x = (a*x + c) mod m; quando repete, o ciclo fechou
+var a = 5;
+var c = 3;
+var m = 16;
+var x = 7;
+var saiu: dicionario<inteiro, inteiro> = {};
+var sequencia: inteiro[] = [];
+var i = 0;
+enquanto nao saiu.contem(x) {
+    saiu[x] = i;
+    sequencia.adicionar(x);
+    x = (a * x + c) % m;
+    i += 1;
+}
+escreva(sequencia);
+escreva("voltou ao", x, "periodo", i - saiu[x]);

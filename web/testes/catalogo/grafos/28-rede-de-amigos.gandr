@@ -1,0 +1,46 @@
+classe Pessoa {
+    nome: texto;
+    idade: inteiro;
+    amigos: Pessoa[] = [];
+
+    construtor(nome: texto, idade: inteiro) {
+        isto.nome = nome;
+        isto.idade = idade;
+    }
+
+    ficarAmigoDe(outra: Pessoa) {
+        se nao isto.amigos.inclui(outra) {
+            isto.amigos.adicionar(outra);
+            outra.amigos.adicionar(isto);
+        }
+    }
+
+    // amigos dos meus amigos que ainda nao conheco
+    sugestoes(): texto[] {
+        var lista: texto[] = [];
+        para cada amigo em isto.amigos {
+            para cada dele em amigo.amigos {
+                se dele != isto e nao isto.amigos.inclui(dele) e nao lista.inclui(dele.nome) {
+                    lista.adicionar(dele.nome);
+                }
+            }
+        }
+        retorna lista;
+    }
+}
+
+var lia = novo Pessoa("Lia", 19);
+var rui = novo Pessoa("Rui", 21);
+var teo = novo Pessoa("Teo", 20);
+var nina = novo Pessoa("Nina", 22);
+var gabi = novo Pessoa("Gabi", 18);
+
+lia.ficarAmigoDe(rui);
+rui.ficarAmigoDe(teo);
+rui.ficarAmigoDe(nina);
+teo.ficarAmigoDe(nina);
+nina.ficarAmigoDe(gabi);
+
+para cada p em [lia, rui, teo, nina, gabi] {
+    escreva(p.nome, "tem", tamanho(p.amigos), "amigos; sugestoes:", p.sugestoes());
+}

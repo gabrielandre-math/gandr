@@ -1,0 +1,28 @@
+// de onde sair para dar a volta sem ficar sem combustivel
+var gasolina = [4, 6, 3, 7, 2];
+var custo = [6, 5, 5, 3, 3];
+var n = tamanho(gasolina);
+var saida = 0;
+var tanque = 0;
+var saldo = 0;
+para posto em 0..n {
+    var sobra = gasolina[posto] - custo[posto];
+    saldo += sobra;
+    tanque += sobra;
+    se tanque < 0 {
+        escreva("secou depois do posto", posto);
+        saida = posto + 1;
+        tanque = 0;
+    }
+}
+se saldo < 0 {
+    escreva("nao da para fechar a volta");
+} senao {
+    escreva("sair do posto", saida);
+    tanque = 0;
+    para k em 0..n {
+        var p = (saida + k) % n;
+        tanque += gasolina[p] - custo[p];
+        escreva("posto", p, "tanque", tanque);
+    }
+}

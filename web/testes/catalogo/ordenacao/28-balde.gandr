@@ -1,0 +1,32 @@
+// espalha em 5 baldes, ordena cada um e junta
+var medidas = [42, 7, 29, 95, 38, 71, 3, 66, 25];
+var baldes: inteiro[][] = [];
+para b em 0..5 {
+    baldes.adicionar([]);
+}
+
+para cada m em medidas {
+    baldes[m / 20].adicionar(m);
+}
+escreva("baldes:", baldes);
+
+para cada balde em baldes {
+    para i em 1..tamanho(balde) {
+        var x = balde[i];
+        var j = i - 1;
+        enquanto j >= 0 e balde[j] > x {
+            balde[j + 1] = balde[j];
+            j--;
+        }
+        balde[j + 1] = x;
+    }
+}
+
+var pos = 0;
+para b em 0..tamanho(baldes) {
+    para cada valor em baldes[b] {
+        medidas[pos] = valor;
+        pos++;
+    }
+}
+escreva("final:", medidas);

@@ -1,0 +1,64 @@
+// lista ligada que fica sempre em ordem crescente
+classe Celula {
+    dado: inteiro;
+    prox: Celula? = nulo;
+
+    construtor(dado: inteiro) {
+        isto.dado = dado;
+    }
+}
+
+var cabeca: Celula? = nulo;
+
+funcao insereOrdenado(x: inteiro) {
+    var nova = novo Celula(x);
+    se cabeca == nulo ou x < cabeca!.dado {
+        nova.prox = cabeca;
+        cabeca = nova;
+    } senao {
+        var p = cabeca!;
+        enquanto p.prox != nulo e p.prox!.dado < x {
+            p = p.prox!;
+        }
+        nova.prox = p.prox;
+        p.prox = nova;
+    }
+}
+
+funcao retira(x: inteiro): logico {
+    se cabeca == nulo {
+        retorna falso;
+    }
+    se cabeca!.dado == x {
+        cabeca = cabeca!.prox;
+        retorna verdadeiro;
+    }
+    var p = cabeca!;
+    enquanto p.prox != nulo {
+        se p.prox!.dado == x {
+            p.prox = p.prox!.prox;
+            retorna verdadeiro;
+        }
+        p = p.prox!;
+    }
+    retorna falso;
+}
+
+funcao imprime() {
+    var p = cabeca;
+    enquanto p != nulo {
+        escreva(p!.dado, fim: " ");
+        p = p!.prox;
+    }
+    escreva();
+}
+
+para cada n em [30, 10, 50, 20, 40, 5] {
+    insereOrdenado(n);
+}
+imprime();
+escreva("tirou o 30?", retira(30));
+escreva("tirou o 5?", retira(5));
+escreva("tirou o 99?", retira(99));
+escreva("tirou o 50?", retira(50));
+imprime();

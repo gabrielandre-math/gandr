@@ -1,0 +1,25 @@
+// quem gasta a fatia inteira desce de fila
+var fatia = [1, 2, 4];
+var filas: (texto, inteiro)[][] = [[("A", 5), ("B", 1), ("C", 3)], [], []];
+var t = 0;
+var risco = "";
+var nivel = 0;
+enquanto nivel < 3 {
+    se filas[nivel].vazio() {
+        nivel += 1;
+        continua;
+    }
+    var (nome, falta) = filas[nivel].removerPrimeiro();
+    var roda = minimo(falta, fatia[nivel]);
+    t += roda;
+    risco += nome.repetir(roda);
+    falta -= roda;
+    se falta == 0 {
+        escreva(nome, "acaba em", t);
+    } senao {
+        var desce = minimo(nivel + 1, 2);
+        filas[desce].adicionar((nome, falta));
+        escreva(nome, "desce para a fila", desce);
+    }
+}
+escreva(risco);

@@ -1,0 +1,31 @@
+// (3 + 4) * 5 e uma contagem regressiva com desvio
+var programa = ["EMP 3", "EMP 4", "SOMA", "EMP 5", "MULT", "MOSTRA", "EMP 3", "COPIA", "MOSTRA", "EMP 1", "SUB", "COPIA", "SENAOZERO 7", "FIM"];
+var pilha: inteiro[] = [];
+var pc = 0;
+var ciclos = 0;
+enquanto programa[pc] != "FIM" {
+    var partes = programa[pc].dividir(" ");
+    pc += 1;
+    ciclos += 1;
+    escolha partes[0] {
+        caso "EMP": pilha.adicionar(inteiro(partes[1]));
+        caso "COPIA": pilha.adicionar(pilha.ultimo());
+        caso "MOSTRA": escreva("saida:", pilha.removerUltimo());
+        caso "SENAOZERO": {
+            se pilha.removerUltimo() != 0 {
+                pc = inteiro(partes[1]);
+            }
+        }
+        padrao: {
+            var b = pilha.removerUltimo();
+            var a = pilha.removerUltimo();
+            escolha partes[0] {
+                caso "SOMA": pilha.adicionar(a + b);
+                caso "SUB": pilha.adicionar(a - b);
+                caso "MULT": pilha.adicionar(a * b);
+                padrao: escreva("instrucao estranha");
+            }
+        }
+    }
+}
+escreva("ciclos:", ciclos, "pilha:", pilha);

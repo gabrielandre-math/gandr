@@ -1,0 +1,61 @@
+classe Senha {
+    numero: inteiro;
+    seguinte: Senha? = nulo;
+
+    construtor(numero: inteiro) {
+        isto.numero = numero;
+    }
+}
+
+classe FilaBanco {
+    comeco: Senha? = nulo;
+    fim: Senha? = nulo;
+
+    chegar(numero: inteiro) {
+        var s = novo Senha(numero);
+        se isto.fim == nulo {
+            isto.comeco = s;
+        } senao {
+            isto.fim!.seguinte = s;
+        }
+        isto.fim = s;
+    }
+
+    atender(): inteiro {
+        se isto.comeco == nulo {
+            retorna -1;
+        }
+        var s = isto.comeco!;
+        isto.comeco = s.seguinte;
+        se isto.comeco == nulo {
+            isto.fim = nulo;
+        }
+        retorna s.numero;
+    }
+
+    mostrar() {
+        var linha = "";
+        var s = isto.comeco;
+        enquanto s != nulo {
+            linha += texto(s!.numero) + " <- ";
+            s = s!.seguinte;
+        }
+        escreva("fila:", linha);
+    }
+}
+
+var fila = novo FilaBanco();
+para senha em 101..106 {
+    fila.chegar(senha);
+}
+fila.mostrar();
+escreva("caixa chama", fila.atender());
+escreva("caixa chama", fila.atender());
+fila.chegar(200);
+fila.mostrar();
+var chamada = fila.atender();
+enquanto chamada != -1 {
+    escreva("caixa chama", chamada);
+    chamada = fila.atender();
+}
+escreva("banco vazio");

@@ -1,0 +1,17 @@
+// notas de cada aluno por materia
+var notas: dicionario<texto, dicionario<texto, real>> = {
+    "Ana": {"calculo": 7.0, "algoritmos": 9.5},
+    "Bia": {"calculo": 8.0, "algoritmos": 6.5},
+};
+notas["Caio"] = {"calculo": 5.5};
+notas["Caio"]["algoritmos"] = 7.5;
+notas["Ana"]["fisica"] = 8.0;
+
+para cada (aluno, materias) em notas {
+    var soma = 0.0;
+    para cada (materia, nota) em materias {
+        soma += nota;
+    }
+    escreva(aluno, "media", formatar(soma / tamanho(materias), casas: 2));
+}
+escreva(notas);

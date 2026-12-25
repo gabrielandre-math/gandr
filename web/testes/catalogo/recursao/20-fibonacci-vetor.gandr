@@ -1,0 +1,8 @@
+var n = 10;
+var f = vetor(n + 1, 0);
+f[1] = 1;
+para i de 2 ate n faca
+    f[i] = f[i - 1] + f[i - 2];
+fimpara
+escreva(f);
+escreva("termo", n, "=", f[n]);

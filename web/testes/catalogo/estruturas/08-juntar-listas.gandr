@@ -1,0 +1,59 @@
+// intercala duas listas ordenadas reaproveitando os nos
+classe No {
+    valor: inteiro;
+    prox: No? = nulo;
+
+    construtor(valor: inteiro) {
+        isto.valor = valor;
+    }
+}
+
+funcao deVetor(v: inteiro[]): No? {
+    var falsoNo = novo No(0);
+    var fim = falsoNo;
+    para cada x em v {
+        var n = novo No(x);
+        fim.prox = n;
+        fim = n;
+    }
+    retorna falsoNo.prox;
+}
+
+funcao juntar(a: No?, b: No?): No? {
+    var p = a;
+    var q = b;
+    var sentinela = novo No(-1);
+    var cauda = sentinela;
+    enquanto p != nulo e q != nulo {
+        se p!.valor <= q!.valor {
+            cauda.prox = p;
+            p = p!.prox;
+        } senao {
+            cauda.prox = q;
+            q = q!.prox;
+        }
+        cauda = cauda.prox!;
+    }
+    se p != nulo {
+        cauda.prox = p;
+    } senao {
+        cauda.prox = q;
+    }
+    retorna sentinela.prox;
+}
+
+funcao mostrar(nome: texto, inicio: No?) {
+    escreva(nome, fim: ": ");
+    var n = inicio;
+    enquanto n != nulo {
+        escreva(n!.valor, fim: " ");
+        n = n!.prox;
+    }
+    escreva();
+}
+
+var turmaA = deVetor([2, 7, 11, 20]);
+var turmaB = deVetor([3, 4, 12, 25, 31]);
+mostrar("A", turmaA);
+mostrar("B", turmaB);
+mostrar("juntas", juntar(turmaA, turmaB));

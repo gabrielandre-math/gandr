@@ -1,0 +1,51 @@
+classe Sudoku {
+    grade: inteiro[][];
+    voltas: inteiro = 0;
+
+    construtor(grade: inteiro[][]) {
+        isto.grade = grade;
+    }
+
+    cabe(l: inteiro, c: inteiro, num: inteiro): logico {
+        para k em 0..4 {
+            se isto.grade[l][k] == num ou isto.grade[k][c] == num {
+                retorna falso;
+            }
+            // casa k do quadrado 2x2
+            se isto.grade[l / 2 * 2 + k / 2][c / 2 * 2 + k % 2] == num {
+                retorna falso;
+            }
+        }
+        retorna verdadeiro;
+    }
+
+    resolver(casa: inteiro): logico {
+        se casa == 16 { retorna verdadeiro; }
+        var l = casa / 4;
+        var c = casa % 4;
+        se isto.grade[l][c] != 0 {
+            retorna isto.resolver(casa + 1);
+        }
+        para num de 1 ate 4 {
+            se isto.cabe(l, c, num) {
+                isto.grade[l][c] = num;
+                se isto.resolver(casa + 1) { retorna verdadeiro; }
+                isto.grade[l][c] = 0;
+                isto.voltas++;
+            }
+        }
+        retorna falso;
+    }
+}
+
+var jogo = novo Sudoku([
+    [0, 0, 0, 0],
+    [4, 0, 1, 2],
+    [0, 2, 3, 4],
+    [3, 4, 2, 0]
+]);
+escreva("resolveu?", jogo.resolver(0));
+para cada linha em jogo.grade {
+    escreva(linha.juntar(" "));
+}
+escreva("voltou atras", jogo.voltas, "vezes");

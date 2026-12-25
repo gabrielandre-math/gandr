@@ -1,0 +1,44 @@
+// percorre em ordem guardando o caminho numa pilha
+classe Folha {
+    v: inteiro;
+    a: Folha? = nulo;
+    b: Folha? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+    insere(x: inteiro) {
+        se x < isto.v {
+            se isto.a == nulo { isto.a = novo Folha(x); } senao { isto.a!.insere(x); }
+        } senao {
+            se isto.b == nulo { isto.b = novo Folha(x); } senao { isto.b!.insere(x); }
+        }
+    }
+}
+
+classe EmOrdem implementa Iterador<inteiro> {
+    pilha: Folha[] = [];
+    construtor(raiz1: Folha?) { isto.descer(raiz1); }
+    descer(f: Folha?) {
+        var atual = f;
+        enquanto atual != nulo {
+            isto.pilha.adicionar(atual!);
+            atual = atual!.a;
+        }
+    }
+    temProximo(): logico { retorna nao isto.pilha.vazio(); }
+    proximo(): inteiro {
+        var f = isto.pilha.removerUltimo();
+        isto.descer(f.b);
+        retorna f.v;
+    }
+}
+
+var arv = novo Folha(40);
+para cada x em [20, 60, 10, 30, 50] {
+    arv.insere(x);
+}
+var it = novo EmOrdem(arv);
+var ultimo = -1;
+enquanto it.temProximo() {
+    var x = it.proximo();
+    escreva(x, "pulo de", x - maximo(ultimo, 0), "na pilha", it.pilha.mapear(f => f.v));
+    ultimo = x;
+}

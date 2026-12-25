@@ -1,0 +1,48 @@
+// voltar e seguir outro caminho nao apaga o caminho antigo
+classe Pagina {
+    url: texto;
+    veioDe: Pagina?;
+    filhas: Pagina[] = [];
+    construtor(url: texto, veioDe: Pagina?) {
+        isto.url = url;
+        isto.veioDe = veioDe;
+    }
+}
+
+var inicio1 = novo Pagina("inicio", nulo);
+var aqui = inicio1;
+
+funcao visitar(url: texto) {
+    para cada f em aqui.filhas {
+        se f.url == url {
+            aqui = f;
+            retorna;
+        }
+    }
+    var p = novo Pagina(url, aqui);
+    aqui.filhas.adicionar(p);
+    aqui = p;
+}
+
+funcao voltar() {
+    se aqui.veioDe != nulo { aqui = aqui.veioDe!; }
+}
+
+funcao mapa(p: Pagina, fundo: inteiro) {
+    var marca = se p == aqui { " <- aqui" } senao { "" };
+    escreva("  ".repetir(fundo) + p.url + marca);
+    para cada f em p.filhas { mapa(f, fundo + 1); }
+}
+
+visitar("noticias");
+visitar("esporte");
+voltar();
+visitar("clima");
+visitar("chuva");
+voltar();
+voltar();
+voltar();
+visitar("mapas");
+voltar();
+visitar("noticias");
+mapa(inicio1, 0);

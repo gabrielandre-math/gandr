@@ -1,0 +1,30 @@
+var sopa = ["GATOX", "QALAM", "ZUPEI", "RLOBO", "SOLAR"];
+var rumos = [(0, 1), (1, 0), (1, 1), (-1, 1)];
+
+funcao procura(w: texto): texto {
+    para l em 0..5 {
+        para c em 0..5 {
+            se sopa[l][c] != w[0] {
+                continua;
+            }
+            para cada (dl, dc) em rumos {
+                var k = 1;
+                var y = l + dl;
+                var x = c + dc;
+                enquanto k < tamanho(w) e y >= 0 e y < 5 e x < 5 e sopa[y][x] == w[k] {
+                    k += 1;
+                    y += dl;
+                    x += dc;
+                }
+                se k == tamanho(w) {
+                    retorna "linha ${l} coluna ${c} rumo ${dl},${dc}";
+                }
+            }
+        }
+    }
+    retorna "nao achei";
+}
+
+para cada w em ["LOBO", "GAPB", "SOL", "MAR"] {
+    escreva(w, procura(w));
+}

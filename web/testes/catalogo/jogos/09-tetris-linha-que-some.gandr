@@ -1,0 +1,22 @@
+// a linha cheia some e as de cima descem uma casa
+var poco = ["......", ".#....", "######", "##..##", "######"];
+var topo = 0;
+var destino = tamanho(poco) - 1;
+var sumiram = 0;
+para origem de tamanho(poco) - 1 ate 0 passo -1 {
+    se poco[origem] == "######" {
+        sumiram += 1;
+        escreva("linha", origem, "cheia");
+    } senao {
+        poco[destino] = poco[origem];
+        destino -= 1;
+    }
+}
+enquanto destino >= topo {
+    poco[destino] = "......";
+    destino -= 1;
+}
+para cada l em poco {
+    escreva(l);
+}
+escreva("pontos:", [0, 40, 100, 300, 1200][sumiram]);

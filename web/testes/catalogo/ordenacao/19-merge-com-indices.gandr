@@ -1,0 +1,37 @@
+funcao intercala(v: inteiro[], temp: inteiro[], esq: inteiro, meio: inteiro, dir: inteiro) {
+    para k de esq ate dir {
+        temp[k] = v[k];
+    }
+    var i = esq;
+    var j = meio + 1;
+    para k de esq ate dir {
+        se i > meio {
+            v[k] = temp[j];
+            j++;
+        } senao se j > dir {
+            v[k] = temp[i];
+            i++;
+        } senao se temp[j] < temp[i] {
+            v[k] = temp[j];
+            j++;
+        } senao {
+            v[k] = temp[i];
+            i++;
+        }
+    }
+}
+
+funcao divide(v: inteiro[], temp: inteiro[], esq: inteiro, dir: inteiro) {
+    se esq >= dir {
+        retorna;
+    }
+    var meio = (esq + dir) / 2;
+    divide(v, temp, esq, meio);
+    divide(v, temp, meio + 1, dir);
+    intercala(v, temp, esq, meio, dir);
+}
+
+var pontos = [38, 27, 43, 3, 9, 82, 10];
+var rascunho = vetor(tamanho(pontos), 0);
+divide(pontos, rascunho, 0, tamanho(pontos) - 1);
+escreva(pontos);

@@ -1,0 +1,44 @@
+classe Ponto {
+    x: real;
+    y: real;
+    construtor(x: real, y: real) {
+        isto.x = x;
+        isto.y = y;
+    }
+}
+
+classe Retangulo {
+    canto: Ponto;
+    largura: real;
+    altura: real;
+
+    construtor(canto: Ponto, largura: real, altura: real) {
+        isto.canto = canto;
+        isto.largura = largura;
+        isto.altura = altura;
+    }
+
+    contem(p: Ponto): logico {
+        se p.x < isto.canto.x ou p.x > isto.canto.x + isto.largura {
+            retorna falso;
+        }
+        retorna p.y >= isto.canto.y e p.y <= isto.canto.y + isto.altura;
+    }
+
+    area(): real {
+        retorna isto.largura * isto.altura;
+    }
+}
+
+var piscina = novo Retangulo(novo Ponto(2, 1), 5, 3);
+var banhistas = [novo Ponto(3, 2), novo Ponto(8, 2), novo Ponto(7, 4), novo Ponto(4, 5.5)];
+var molhados = 0;
+para cada b em banhistas {
+    se piscina.contem(b) {
+        molhados += 1;
+        escreva("(${b.x}, ${b.y}) esta na agua");
+    } senao {
+        escreva("(${b.x}, ${b.y}) esta fora");
+    }
+}
+escreva(molhados, "na piscina de", piscina.area(), "m2");

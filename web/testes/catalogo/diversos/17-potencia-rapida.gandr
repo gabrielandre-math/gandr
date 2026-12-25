@@ -1,0 +1,13 @@
+var b = 3;
+var e2 = 13;
+var acumulado = 1;
+var quadrado = b;
+var exp = e2;
+enquanto exp > 0 {
+    se exp % 2 == 1 {
+        acumulado = acumulado * quadrado;
+    }
+    quadrado = quadrado * quadrado;
+    exp = exp / 2;
+}
+escreva(b, "elevado a", e2, "=", acumulado);

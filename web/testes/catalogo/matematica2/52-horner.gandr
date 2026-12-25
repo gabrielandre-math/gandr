@@ -1,0 +1,9 @@
+// polinomio 2x^3 - 6x^2 + 2x - 1 em x = 3
+var coef = [2, -6, 2, -1];
+var x = 3;
+var v = 0;
+para cada c em coef {
+    v = v * x + c;
+    escreva("desce", c, "fica", v);
+}
+escreva("p(3) =", v);

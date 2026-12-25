@@ -1,0 +1,12 @@
+// formula do cadarco
+var xs = [0, 6, 7, 3, 1];
+var ys = [0, 0, 3, 6, 4];
+var qtd = tamanho(xs);
+var dobro = 0;
+para i em 0..qtd {
+    var prox = (i + 1) % qtd;
+    var cruz = xs[i] * ys[prox] - xs[prox] * ys[i];
+    dobro += cruz;
+    escreva("lado", i, "->", prox, "parcela", cruz);
+}
+escreva("area:", absoluto(dobro) / 2.0);

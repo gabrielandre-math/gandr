@@ -1,0 +1,54 @@
+interface Estado {
+    moeda(c: Catraca);
+    empurrar(c: Catraca);
+    nome(): texto;
+}
+
+classe Catraca {
+    estado: Estado;
+    moedas: inteiro = 0;
+    entradas: inteiro = 0;
+
+    construtor() {
+        isto.estado = novo Travada();
+    }
+
+    mudar(outro: Estado) {
+        escreva("  ", isto.estado.nome(), "->", outro.nome());
+        isto.estado = outro;
+    }
+}
+
+classe Travada implementa Estado {
+    moeda(c: Catraca) {
+        c.moedas += 1;
+        c.mudar(novo Liberada());
+    }
+    empurrar(c: Catraca) {
+        escreva("   nao passa sem pagar");
+    }
+    nome(): texto { retorna "travada"; }
+}
+
+classe Liberada implementa Estado {
+    moeda(c: Catraca) {
+        escreva("   moeda devolvida");
+    }
+    empurrar(c: Catraca) {
+        c.entradas += 1;
+        c.mudar(novo Travada());
+    }
+    nome(): texto { retorna "liberada"; }
+}
+
+var catraca = novo Catraca();
+para cada acao em "EMMEEME" {
+    se acao == `M` {
+        escreva("moeda");
+        catraca.estado.moeda(catraca);
+    } senao {
+        escreva("empurrao");
+        catraca.estado.empurrar(catraca);
+    }
+}
+escreva("entradas:", catraca.entradas, "moedas:", catraca.moedas);

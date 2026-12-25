@@ -1,0 +1,29 @@
+// duas filas ja em ordem viram uma so
+var filaA = [3, 8, 12, 20];
+var filaB = [1, 9, 10, 25, 31];
+var unica = vetor(tamanho(filaA) + tamanho(filaB), 0);
+var a = 0;
+var b = 0;
+var pos = 0;
+
+enquanto a < tamanho(filaA) e b < tamanho(filaB) {
+    se filaA[a] <= filaB[b] {
+        unica[pos] = filaA[a];
+        a++;
+    } senao {
+        unica[pos] = filaB[b];
+        b++;
+    }
+    pos++;
+}
+enquanto a < tamanho(filaA) {
+    unica[pos] = filaA[a];
+    a++;
+    pos++;
+}
+enquanto b < tamanho(filaB) {
+    unica[pos] = filaB[b];
+    b++;
+    pos++;
+}
+escreva(unica);

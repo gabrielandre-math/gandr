@@ -1,0 +1,23 @@
+// separa pela primeira letra, depois pela segunda, e assim vai
+funcao separar(ps: texto[], k: inteiro): texto[] {
+    se tamanho(ps) <= 1 { retorna ps; }
+    var curtas: texto[] = [];
+    var grupos: dicionario<caractere, texto[]> = {};
+    para cada p em ps {
+        se k >= tamanho(p) {
+            curtas.adicionar(p);
+        } senao {
+            se nao grupos.contem(p[k]) { grupos[p[k]] = []; }
+            grupos[p[k]].adicionar(p);
+        }
+    }
+    escreva("letra", k, grupos);
+    var letras = grupos.chaves();
+    letras.ordenar();
+    para cada c em letras {
+        para cada p em separar(grupos[c], k + 1) { curtas.adicionar(p); }
+    }
+    retorna curtas;
+}
+
+escreva(separar(["pato", "gato", "pa", "galo", "pata", "rato"], 0));

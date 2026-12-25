@@ -1,0 +1,52 @@
+// cada no sabe quantos tem embaixo: acha o k-esimo sem percorrer tudo
+classe NoTam {
+    k: inteiro;
+    qt: inteiro = 1;
+    e1: NoTam? = nulo;
+    d1: NoTam? = nulo;
+    construtor(k: inteiro) { isto.k = k; }
+}
+
+funcao qtd(n: NoTam?): inteiro { retorna se n == nulo { 0 } senao { n!.qt }; }
+
+funcao inserir(n: NoTam?, k: inteiro): NoTam {
+    se n == nulo { retorna novo NoTam(k); }
+    var a = n!;
+    se k < a.k { a.e1 = inserir(a.e1, k); } senao { a.d1 = inserir(a.d1, k); }
+    a.qt = qtd(a.e1) + qtd(a.d1) + 1;
+    retorna a;
+}
+
+funcao kesimo(raiz: NoTam, k: inteiro): inteiro {
+    var a = raiz;
+    var falta = k;
+    enquanto falta != qtd(a.e1) + 1 {
+        se falta <= qtd(a.e1) {
+            a = a.e1!;
+        } senao {
+            falta -= qtd(a.e1) + 1;
+            a = a.d1!;
+        }
+    }
+    retorna a.k;
+}
+
+funcao colocacao(raiz: NoTam?, x: inteiro): inteiro {
+    var antes = 0;
+    var a = raiz;
+    enquanto a != nulo {
+        se x <= a!.k {
+            a = a!.e1;
+        } senao {
+            antes += qtd(a!.e1) + 1;
+            a = a!.d1;
+        }
+    }
+    retorna antes + 1;
+}
+
+var notas: NoTam? = nulo;
+para cada x em [60, 25, 80, 10, 40, 95, 30] { notas = inserir(notas, x); }
+escreva("terceira menor:", kesimo(notas!, 3));
+escreva("sexta menor:", kesimo(notas!, 6));
+escreva("80 esta na posicao", colocacao(notas, 80));

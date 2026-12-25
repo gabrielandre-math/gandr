@@ -1,0 +1,13 @@
+var morro = [120, 180, 260, 410, 530, 490, 300, 150];
+var esq = 0;
+var dir = tamanho(morro) - 1;
+enquanto esq < dir {
+    var m = (esq + dir) / 2;
+    escreva("olha", m, morro[m], "e", morro[m + 1]);
+    se morro[m] < morro[m + 1] {
+        esq = m + 1;
+    } senao {
+        dir = m;
+    }
+}
+escreva("pico na casa", esq, "com", morro[esq]);

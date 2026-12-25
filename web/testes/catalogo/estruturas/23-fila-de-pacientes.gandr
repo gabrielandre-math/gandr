@@ -1,0 +1,78 @@
+// pronto-socorro: gravidade maior sai antes, empate vai por chegada
+classe Paciente {
+    nome: texto;
+    gravidade: inteiro;
+    chegada: inteiro;
+
+    construtor(nome: texto, gravidade: inteiro, chegada: inteiro) {
+        isto.nome = nome;
+        isto.gravidade = gravidade;
+        isto.chegada = chegada;
+    }
+
+    passaNaFrente(outro: Paciente): logico {
+        se isto.gravidade != outro.gravidade {
+            retorna isto.gravidade > outro.gravidade;
+        }
+        retorna isto.chegada < outro.chegada;
+    }
+}
+
+classe Triagem {
+    espera: Paciente[] = [];
+    relogio: inteiro = 0;
+
+    chegar(nome: texto, gravidade: inteiro) {
+        isto.relogio += 1;
+        isto.espera.adicionar(novo Paciente(nome, gravidade, isto.relogio));
+        var f = tamanho(isto.espera) - 1;
+        enquanto f > 0 e isto.espera[f].passaNaFrente(isto.espera[(f - 1) / 2]) {
+            isto.trocar(f, (f - 1) / 2);
+            f = (f - 1) / 2;
+        }
+    }
+
+    chamar(): Paciente {
+        var urgente = isto.espera[0];
+        var resto = isto.espera.removerUltimo();
+        se tamanho(isto.espera) == 0 {
+            retorna urgente;
+        }
+        isto.espera[0] = resto;
+        var p = 0;
+        var mudou = falso;
+        repita {
+            var troca = p;
+            para cada filho em [2 * p + 1, 2 * p + 2] {
+                se filho < tamanho(isto.espera) e isto.espera[filho].passaNaFrente(isto.espera[troca]) {
+                    troca = filho;
+                }
+            }
+            mudou = troca != p;
+            se mudou {
+                isto.trocar(p, troca);
+                p = troca;
+            }
+        } ate nao mudou;
+        retorna urgente;
+    }
+
+    trocar(i: inteiro, j: inteiro) {
+        var aux = isto.espera[i];
+        isto.espera[i] = isto.espera[j];
+        isto.espera[j] = aux;
+    }
+}
+
+var ps = novo Triagem();
+ps.chegar("Tiago", 2);
+ps.chegar("Alice", 5);
+ps.chegar("Bruno", 2);
+ps.chegar("Marta", 9);
+ps.chegar("Paulo", 5);
+ps.chegar("Sofia", 7);
+
+enquanto tamanho(ps.espera) > 0 {
+    var p = ps.chamar();
+    escreva(p.nome, "gravidade", p.gravidade);
+}

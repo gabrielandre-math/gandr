@@ -1,0 +1,30 @@
+// uma ligacao e ponte se tirar ela separa o grafo
+var g: dicionario<inteiro, inteiro[]> = {
+    1: [2, 3], 2: [1, 3], 3: [1, 2, 4], 4: [3, 5, 6], 5: [4, 6], 6: [4, 5, 7], 7: [6]
+};
+var tempo = 0;
+var chegada: dicionario<inteiro, inteiro> = {};
+var alcance: dicionario<inteiro, inteiro> = {};
+var pontes: (inteiro, inteiro)[] = [];
+
+funcao procurar(v: inteiro, pai: inteiro) {
+    tempo++;
+    chegada[v] = tempo;
+    alcance[v] = tempo;
+    para cada w em g[v] {
+        se w == pai { continua; }
+        se chegada.contem(w) {
+            alcance[v] = minimo(alcance[v], chegada[w]);
+        } senao {
+            procurar(w, v);
+            alcance[v] = minimo(alcance[v], alcance[w]);
+            se alcance[w] > chegada[v] {
+                pontes.adicionar((v, w));
+            }
+        }
+    }
+}
+
+procurar(1, 0);
+escreva("pontes:", pontes);
+escreva("alcance:", alcance);

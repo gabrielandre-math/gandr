@@ -1,0 +1,20 @@
+// cada termo calculado fica anotado para nao ser refeito
+var caderno: dicionario<inteiro, inteiro> = {};
+var reaproveitou = 0;
+
+funcao fib(n: inteiro): inteiro {
+    se n < 2 {
+        retorna n;
+    }
+    se caderno.contem(n) {
+        reaproveitou += 1;
+        retorna caderno[n];
+    }
+    var r = fib(n - 1) + fib(n - 2);
+    caderno[n] = r;
+    retorna r;
+}
+
+escreva("fib(9) =", fib(9));
+escreva(caderno);
+escreva("contas reaproveitadas:", reaproveitou);

@@ -1,0 +1,40 @@
+const INF = 9999;
+// 0 quer dizer que nao tem estrada
+var estradas = [
+    [0, 4, 1, 0, 0],
+    [4, 0, 2, 5, 0],
+    [1, 2, 0, 8, 10],
+    [0, 5, 8, 0, 2],
+    [0, 0, 10, 2, 0]
+];
+var n = tamanho(estradas);
+var dist = vetor(n, INF);
+var veioDe = vetor(n, -1);
+var fechado = vetor(n, falso);
+dist[0] = 0;
+
+para rodada de 1 ate n {
+    // escolhe a cidade aberta mais perto
+    var u = -1;
+    para i em 0..n {
+        se nao fechado[i] e (u == -1 ou dist[i] < dist[u]) {
+            u = i;
+        }
+    }
+    fechado[u] = verdadeiro;
+    para v em 0..n {
+        se estradas[u][v] > 0 e dist[u] + estradas[u][v] < dist[v] {
+            dist[v] = dist[u] + estradas[u][v];
+            veioDe[v] = u;
+        }
+    }
+}
+
+escreva("distancias:", dist);
+var caminho: inteiro[] = [];
+var cidade = 4;
+enquanto cidade != -1 {
+    caminho.inserir(0, cidade);
+    cidade = veioDe[cidade];
+}
+escreva("caminho ate a 4:", caminho);

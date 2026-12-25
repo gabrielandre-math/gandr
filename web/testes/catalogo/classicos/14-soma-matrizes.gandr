@@ -1,0 +1,16 @@
+var vendasJan = [[5, 3, 2], [1, 4, 6]];
+var vendasFev = [[2, 2, 8], [7, 0, 1]];
+var totalVendas = [[0, 0, 0], [0, 0, 0]];
+var geral = 0;
+
+para loja em 0..2 {
+    para produto em 0..3 {
+        totalVendas[loja][produto] = vendasJan[loja][produto] + vendasFev[loja][produto];
+        geral += totalVendas[loja][produto];
+    }
+}
+
+para loja em 0..2 {
+    escreva("loja", loja + 1, totalVendas[loja]);
+}
+escreva("vendeu no total", geral);

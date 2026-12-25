@@ -1,0 +1,54 @@
+classe Contato {
+    nome: texto;
+    fones: texto[] = [];
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Agenda {
+    paginas: dicionario<texto, Contato[]> = {};
+
+    anota(nome: texto, fone: texto) {
+        var letra = texto(nome[0]);
+        isto.paginas.definirSeAusente(letra, []);
+        var pagina = isto.paginas[letra];
+        para cada c em pagina {
+            se c.nome == nome {
+                c.fones.adicionar(fone);
+                retorna;
+            }
+        }
+        var c = novo Contato(nome);
+        c.fones.adicionar(fone);
+        var i = 0;
+        enquanto i < tamanho(pagina) e pagina[i].nome < nome {
+            i += 1;
+        }
+        pagina.inserir(i, c);
+    }
+
+    procura(pedaco: texto): Contato[] {
+        var r: Contato[] = [];
+        para cada (letra, pagina) em isto.paginas {
+            para cada c em pagina {
+                se c.nome.minusculo().contem(pedaco) {
+                    r.adicionar(c);
+                }
+            }
+        }
+        retorna r;
+    }
+}
+
+var ag = novo Agenda();
+var linha = leia();
+enquanto linha != "fim" {
+    var partes = linha.dividir(" ");
+    ag.anota(partes[0], partes[1]);
+    linha = leia();
+}
+para cada letra em ordenado(ag.paginas.chaves()) {
+    escreva(letra, ag.paginas[letra].mapear(c => c.nome));
+}
+para cada c em ag.procura("ar") {
+    escreva(c.nome, c.fones);
+}

@@ -1,0 +1,23 @@
+var frutas = ["uva", "kiwi", "pera", "figo", "caju"];
+var k = 3;
+var cesta: texto[] = [];
+var quantas = 0;
+
+funcao combina(inicio: inteiro) {
+    se tamanho(cesta) == k {
+        quantas++;
+        escreva(quantas, cesta.juntar(" + "));
+        retorna;
+    }
+    para i em inicio..tamanho(frutas) {
+        // para quando o que sobra nao enche a cesta
+        se tamanho(frutas) - i < k - tamanho(cesta) {
+            sustar;
+        }
+        cesta.adicionar(frutas[i]);
+        combina(i + 1);
+        cesta.removerUltimo();
+    }
+}
+
+combina(0);

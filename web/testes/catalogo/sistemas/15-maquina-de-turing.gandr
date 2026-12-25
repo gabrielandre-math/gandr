@@ -1,0 +1,22 @@
+// soma 1 a um numero binario
+var fita = ["_", "1", "0", "1", "1", "_"];
+var regras = {
+    "vai 0": ("0", 1, "vai"),
+    "vai 1": ("1", 1, "vai"),
+    "vai _": ("_", -1, "soma"),
+    "soma 1": ("0", -1, "soma"),
+    "soma 0": ("1", 0, "pronto"),
+    "soma _": ("1", 0, "pronto")
+};
+var cabecote = 1;
+var estado = "vai";
+enquanto estado != "pronto" {
+    var marca = " ".repetir(cabecote) + "v";
+    escreva(marca);
+    escreva(fita.juntar(""), estado);
+    var (grava, anda, depois) = regras[estado + " " + fita[cabecote]];
+    fita[cabecote] = grava;
+    cabecote += anda;
+    estado = depois;
+}
+escreva(fita.juntar(""), estado);

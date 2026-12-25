@@ -1,0 +1,19 @@
+var pares = 3;
+var respostas: texto[] = [];
+
+funcao monta(parcial: texto, abertos: inteiro, fechados: inteiro) {
+    se fechados == pares {
+        respostas.adicionar(parcial);
+        retorna;
+    }
+    se abertos < pares {
+        monta(parcial + "(", abertos + 1, fechados);
+    }
+    se fechados < abertos {
+        monta(parcial + ")", abertos, fechados + 1);
+    }
+}
+
+monta("", 0, 0);
+para cada r em respostas { escreva(r); }
+escreva(tamanho(respostas), "jeitos");

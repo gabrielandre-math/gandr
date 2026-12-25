@@ -1,0 +1,20 @@
+// cada ponto: quantas voltas ate fugir
+var tela: texto[] = [];
+para linha em 0..5 {
+    var ci = -1.0 + linha * 0.5;
+    var s = "";
+    para col em 0..8 {
+        var cr = -2.0 + col * 0.35;
+        var x, y = 0.0, 0.0;
+        var k = 0;
+        enquanto k < 3 e x * x + y * y <= 4 {
+            x, y = x * x - y * y + cr, 2 * x * y + ci;
+            k += 1;
+        }
+        s += se k == 3 { "#" } senao { "." };
+    }
+    tela.adicionar(s);
+}
+para cada s em tela {
+    escreva(s);
+}

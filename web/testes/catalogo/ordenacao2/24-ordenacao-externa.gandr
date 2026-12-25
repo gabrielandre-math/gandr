@@ -1,0 +1,28 @@
+// so cabem 3 numeros na memoria; o resto fica no "disco"
+var disco = [27, 5, 91, 14, 63, 8, 40, 77, 2];
+var MEM = 3;
+var arquivos: inteiro[][] = [];
+var pos = 0;
+enquanto pos < tamanho(disco) {
+    var mem = disco.fatiar(pos, minimo(pos + MEM, tamanho(disco)));
+    mem.ordenar();
+    arquivos.adicionar(mem);
+    escreva("gravou bloco", mem);
+    pos += MEM;
+}
+
+var lidos = vetor(tamanho(arquivos), 0);
+var final1: inteiro[] = [];
+enquanto tamanho(final1) < tamanho(disco) {
+    var de1 = -1;
+    para a em 0..tamanho(arquivos) {
+        se lidos[a] < tamanho(arquivos[a]) {
+            se de1 == -1 ou arquivos[a][lidos[a]] < arquivos[de1][lidos[de1]] {
+                de1 = a;
+            }
+        }
+    }
+    final1.adicionar(arquivos[de1][lidos[de1]]);
+    lidos[de1] += 1;
+}
+escreva("juntou:", final1);

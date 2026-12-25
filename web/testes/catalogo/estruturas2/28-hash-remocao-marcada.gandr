@@ -1,0 +1,42 @@
+enumeracao Estado { LIVRE, OCUPADA, APAGADA }
+
+var chaves = vetor(7, "");
+var estado = vetor(7, Estado.LIVRE);
+
+funcao conta(s: texto): inteiro {
+    var t = 0;
+    para cada c em s { t += c.codigo(); }
+    retorna t % 7;
+}
+
+funcao inserir(s: texto) {
+    var i = conta(s);
+    enquanto estado[i] == Estado.OCUPADA { i = (i + 1) % 7; }
+    chaves[i] = s;
+    estado[i] = Estado.OCUPADA;
+    escreva("+", s, "casa", i);
+}
+
+funcao onde(s: texto): inteiro {
+    var i = conta(s);
+    var olhadas = 0;
+    enquanto estado[i] != Estado.LIVRE e olhadas < 7 {
+        se estado[i] == Estado.OCUPADA e chaves[i] == s { retorna i; }
+        i = (i + 1) % 7;
+        olhadas++;
+    }
+    retorna -1;
+}
+
+inserir("amor");
+inserir("roma");
+inserir("mora");
+inserir("paz");
+var i = onde("roma");
+estado[i] = Estado.APAGADA;
+chaves[i] = "x";
+escreva("- roma", chaves);
+escreva("mora ainda na casa", onde("mora"));
+escreva("roma na casa", onde("roma"));
+inserir("ramo");
+escreva(chaves);

@@ -1,0 +1,16 @@
+var fila = [98, 183, 37, 122, 14, 65];
+var braco = 53;
+var total = 0;
+enquanto tamanho(fila) > 0 {
+    var perto = 0;
+    para i em 1..tamanho(fila) {
+        se absoluto(fila[i] - braco) < absoluto(fila[perto] - braco) {
+            perto = i;
+        }
+    }
+    var alvo = fila.remover(perto);
+    total += absoluto(alvo - braco);
+    braco = alvo;
+    escreva("atende", alvo, "faltam", fila);
+}
+escreva("trilhas andadas:", total);

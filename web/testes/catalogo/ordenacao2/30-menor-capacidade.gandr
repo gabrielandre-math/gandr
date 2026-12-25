@@ -1,0 +1,30 @@
+// menor peso por viagem para levar tudo, na ordem, em 3 dias
+var caixas = [3, 2, 2, 4, 1, 4, 5];
+var dias = 3;
+
+funcao precisa(cap: inteiro): inteiro {
+    var d = 1;
+    var carga = 0;
+    para cada c em caixas {
+        se carga + c > cap {
+            d++;
+            carga = 0;
+        }
+        carga += c;
+    }
+    retorna d;
+}
+
+var lo = 0;
+var hi = 0;
+para cada c em caixas {
+    lo = maximo(lo, c);
+    hi += c;
+}
+enquanto lo < hi {
+    var cap = (lo + hi) / 2;
+    var d = precisa(cap);
+    escreva("capacidade", cap, "gasta", d, "dias");
+    se d <= dias { hi = cap; } senao { lo = cap + 1; }
+}
+escreva("menor capacidade:", lo);

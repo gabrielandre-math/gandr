@@ -1,0 +1,26 @@
+var limite = 30;
+var ehPrimo = vetor(limite + 1, verdadeiro);
+ehPrimo[0] = falso;
+ehPrimo[1] = falso;
+
+var n = 2;
+enquanto n * n <= limite {
+    se ehPrimo[n] {
+        var mult = n * n;
+        enquanto mult <= limite {
+            ehPrimo[mult] = falso;
+            mult += n;
+        }
+    }
+    n += 1;
+}
+
+var quantos = 0;
+para i de 2 ate limite {
+    se ehPrimo[i] {
+        escreva(i, fim: " ");
+        quantos += 1;
+    }
+}
+escreva();
+escreva("total de primos:", quantos);

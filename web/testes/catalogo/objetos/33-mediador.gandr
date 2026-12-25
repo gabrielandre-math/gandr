@@ -1,0 +1,40 @@
+// ninguem fala direto com ninguem: tudo passa pela sala
+classe Pessoa {
+    nome: texto;
+    sala: Sala;
+    recados: texto[] = [];
+    construtor(nome: texto, sala: Sala) {
+        isto.nome = nome;
+        isto.sala = sala;
+        sala.gente.adicionar(isto);
+    }
+    diz(oque: texto) { isto.sala.repassa(isto, oque); }
+}
+
+classe Sala {
+    gente: Pessoa[] = [];
+    mudos: texto[] = [];
+    repassa(autor: Pessoa, oque: texto) {
+        se isto.mudos.inclui(autor.nome) {
+            escreva(autor.nome, "esta sem microfone");
+            retorna;
+        }
+        para cada p em isto.gente {
+            se nao mesmo(p, autor) {
+                p.recados.adicionar(autor.nome + ": " + oque);
+            }
+        }
+    }
+}
+
+var sala = novo Sala();
+var ana = novo Pessoa("Ana", sala);
+var rui = novo Pessoa("Rui", sala);
+var eva = novo Pessoa("Eva", sala);
+ana.diz("bom dia");
+sala.mudos.adicionar("Rui");
+rui.diz("me ouvem?");
+eva.diz("oi Ana");
+para cada p em sala.gente {
+    escreva(p.nome, p.recados);
+}

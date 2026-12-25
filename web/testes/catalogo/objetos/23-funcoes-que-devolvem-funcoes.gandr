@@ -1,0 +1,31 @@
+funcao somador(n: inteiro): funcao(inteiro): inteiro {
+    retorna (x: inteiro) => x + n;
+}
+
+funcao compor(f: funcao(inteiro): inteiro, g: funcao(inteiro): inteiro): funcao(inteiro): inteiro {
+    retorna (x: inteiro) => g(f(x));
+}
+
+funcao contador(): funcao(): inteiro {
+    var n = 0;
+    retorna funcao(): inteiro {
+        n += 1;
+        retorna n;
+    };
+}
+
+var mais3 = somador(3);
+var dobro = (x: inteiro) => x * 2;
+escreva(mais3(10), compor(mais3, dobro)(10), compor(dobro, mais3)(10));
+
+var linha: (funcao(inteiro): inteiro)[] = [somador(1), dobro, somador(-4)];
+var x = 7;
+para cada etapa em linha {
+    x = etapa(x);
+    escreva("passou, agora", x);
+}
+var a = contador();
+var b = contador();
+a();
+a();
+escreva("a conta", a(), "b conta", b());

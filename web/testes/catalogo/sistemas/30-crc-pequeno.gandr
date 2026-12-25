@@ -1,0 +1,22 @@
+// divisao de bits com xor; o resto vai junto com a mensagem
+var gerador = "1011";
+
+funcao restoCrc(bits: texto): texto {
+    var v = [inteiro(b) para cada b em bits];
+    para i em 0..tamanho(v) - 3 {
+        se v[i] == 1 {
+            para j em 0..4 {
+                v[i + j] = v[i + j] ^ inteiro(gerador[j]);
+            }
+        }
+    }
+    retorna v.fatiar(tamanho(v) - 3, tamanho(v)).juntar("");
+}
+
+var mensagem = "11010011";
+var crc = restoCrc(mensagem + "000");
+escreva("crc:", crc);
+var enviado = mensagem + crc;
+escreva("chegou certo:", restoCrc(enviado));
+var estragado = enviado.fatiar(0, 4) + "1" + enviado.fatiar(5, tamanho(enviado));
+escreva("chegou torto:", restoCrc(estragado));

@@ -1,0 +1,33 @@
+// ordem topologica primeiro, depois cada aresta uma vez so
+var saidas = [[(1, 5), (2, 3)], [(3, 6), (2, 2)], [(3, 7), (4, 4)], [(4, -1), (5, 1)], [(5, -2)], []];
+var feito = vetor(6, falso);
+var ordem: inteiro[] = [];
+
+funcao poe(v: inteiro) {
+    feito[v] = verdadeiro;
+    para cada (w, peso) em saidas[v] {
+        se nao feito[w] {
+            poe(w);
+        }
+    }
+    ordem.inserir(0, v);
+}
+
+para v em 0..6 {
+    se nao feito[v] {
+        poe(v);
+    }
+}
+escreva("ordem:", ordem);
+
+const LONGE = 1000;
+var d = vetor(6, LONGE);
+d[0] = 0;
+para cada u em ordem {
+    para cada (w, peso) em saidas[u] {
+        se d[u] + peso < d[w] {
+            d[w] = d[u] + peso;
+        }
+    }
+}
+escreva("distancias:", d);

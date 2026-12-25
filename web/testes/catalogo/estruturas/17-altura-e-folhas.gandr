@@ -1,0 +1,43 @@
+classe Galho {
+    x: inteiro;
+    a: Galho? = nulo;
+    b: Galho? = nulo;
+
+    construtor(x: inteiro) {
+        isto.x = x;
+    }
+
+    poe(x: inteiro) {
+        se x < isto.x {
+            se isto.a == nulo { isto.a = novo Galho(x); } senao { isto.a!.poe(x); }
+        } senao {
+            se isto.b == nulo { isto.b = novo Galho(x); } senao { isto.b!.poe(x); }
+        }
+    }
+}
+
+funcao altura(g: Galho?): inteiro {
+    se g == nulo {
+        retorna -1;
+    }
+    var ha = altura(g!.a);
+    var hb = altura(g!.b);
+    retorna 1 + (se ha > hb { ha } senao { hb });
+}
+
+funcao folhas(g: Galho?): inteiro {
+    se g == nulo {
+        retorna 0;
+    }
+    se g!.a == nulo e g!.b == nulo {
+        retorna 1;
+    }
+    retorna folhas(g!.a) + folhas(g!.b);
+}
+
+var g = novo Galho(8);
+para cada x em [3, 12, 1, 6, 5, 14] {
+    g.poe(x);
+}
+escreva("altura:", altura(g));
+escreva("folhas:", folhas(g));

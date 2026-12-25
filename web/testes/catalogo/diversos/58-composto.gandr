@@ -1,0 +1,57 @@
+classe abstrata Item {
+    nome: texto;
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+    abstrato tamanhoKb(): inteiro;
+    abstrato listar(recuo: inteiro);
+}
+
+classe Arquivo herda Item {
+    kb: inteiro;
+    construtor(nome: texto, kb: inteiro) {
+        super.construtor(nome);
+        isto.kb = kb;
+    }
+    @sobrescreve
+    tamanhoKb(): inteiro { retorna isto.kb; }
+    @sobrescreve
+    listar(recuo: inteiro) {
+        escreva("  ".repetir(recuo) + isto.nome, isto.kb, "KB");
+    }
+}
+
+classe Pasta herda Item {
+    dentro: Item[] = [];
+    construtor(nome: texto) {
+        super.construtor(nome);
+    }
+    guardar(it: Item): Pasta {
+        isto.dentro.adicionar(it);
+        retorna isto;
+    }
+    @sobrescreve
+    tamanhoKb(): inteiro {
+        var soma = 0;
+        para cada it em isto.dentro {
+            soma += it.tamanhoKb();
+        }
+        retorna soma;
+    }
+    @sobrescreve
+    listar(recuo: inteiro) {
+        escreva("  ".repetir(recuo) + isto.nome + "/");
+        para cada it em isto.dentro {
+            it.listar(recuo + 1);
+        }
+    }
+}
+
+var fotos = novo Pasta("fotos");
+fotos.guardar(novo Arquivo("praia.png", 300)).guardar(novo Arquivo("gato.png", 120));
+var raizDisco = novo Pasta("casa");
+raizDisco.guardar(novo Arquivo("notas.txt", 4));
+raizDisco.guardar(fotos);
+raizDisco.guardar(novo Pasta("vazia"));
+raizDisco.listar(0);
+escreva("ocupa", raizDisco.tamanhoKb(), "KB");

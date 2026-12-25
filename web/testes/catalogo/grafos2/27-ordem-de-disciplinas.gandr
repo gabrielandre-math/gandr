@@ -1,0 +1,39 @@
+classe Disciplina {
+    nome: texto;
+    requisitos: inteiro = 0;
+    libera: Disciplina[] = [];
+    construtor(nome: texto) { isto.nome = nome; }
+    abre(outra: Disciplina) {
+        isto.libera.adicionar(outra);
+        outra.requisitos += 1;
+    }
+}
+
+var calculo1 = novo Disciplina("Calculo 1");
+var calculo2 = novo Disciplina("Calculo 2");
+var alg1 = novo Disciplina("Algoritmos 1");
+var alg2 = novo Disciplina("Algoritmos 2");
+var poo = novo Disciplina("POO");
+var estr = novo Disciplina("Estruturas");
+calculo1.abre(calculo2);
+alg1.abre(alg2);
+alg1.abre(poo);
+alg2.abre(estr);
+poo.abre(estr);
+
+var livres = [d para cada d em [estr, poo, calculo2, alg1, alg2, calculo1] se d.requisitos == 0];
+var periodo = 1;
+enquanto nao livres.vazio() {
+    escreva("periodo", periodo, livres.mapear(d => d.nome));
+    var seguinte: Disciplina[] = [];
+    para cada d em livres {
+        para cada x em d.libera {
+            x.requisitos -= 1;
+            se x.requisitos == 0 {
+                seguinte.adicionar(x);
+            }
+        }
+    }
+    livres = seguinte;
+    periodo++;
+}

@@ -1,0 +1,35 @@
+// percurso em ordem sem recursao
+classe Vertice {
+    v: caractere;
+    l: Vertice?;
+    r: Vertice?;
+
+    construtor(v: caractere, l: Vertice?, r: Vertice?) {
+        isto.v = v;
+        isto.l = l;
+        isto.r = r;
+    }
+}
+
+funcao folha(v: caractere): Vertice {
+    retorna novo Vertice(v, nulo, nulo);
+}
+
+var topo = novo Vertice(`N`,
+    novo Vertice(`D`, folha(`A`), folha(`G`)),
+    novo Vertice(`S`, folha(`R`), nulo));
+
+var pendentes: Vertice[] = [];
+var aqui: Vertice? = topo;
+var saiu = "";
+
+enquanto aqui != nulo ou tamanho(pendentes) > 0 {
+    enquanto aqui != nulo {
+        pendentes.adicionar(aqui!);
+        aqui = aqui!.l;
+    }
+    var visto = pendentes.removerUltimo();
+    saiu += texto(visto.v);
+    aqui = visto.r;
+}
+escreva("em ordem:", saiu);

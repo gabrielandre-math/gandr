@@ -1,0 +1,22 @@
+importar aleatorio;
+aleatorio.semente(4);
+
+// cara passa a bola para a direita, coroa para a esquerda; ganha o ultimo a ser tocado
+var n = 6;
+var tocado = vetor(n, falso);
+var bola = 0;
+var faltam = n - 1;
+var lances = 0;
+tocado[0] = verdadeiro;
+
+enquanto faltam > 0 {
+    var cara = aleatorio.inteiro(0, 1) == 1;
+    bola = se cara { (bola + 1) % n } senao { (bola + n - 1) % n };
+    lances++;
+    escreva("lance", lances, se cara { "cara " } senao { "coroa" }, "bola em", bola);
+    se nao tocado[bola] {
+        tocado[bola] = verdadeiro;
+        faltam--;
+    }
+}
+escreva("ultimo a receber:", bola);

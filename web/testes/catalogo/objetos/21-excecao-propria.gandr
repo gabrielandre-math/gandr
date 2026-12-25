@@ -1,0 +1,40 @@
+classe ErroDePedido herda Erro {
+    codigo: inteiro;
+    construtor(mensagem: texto, codigo: inteiro) {
+        super.construtor(mensagem);
+        isto.codigo = codigo;
+    }
+}
+
+classe SemEstoque herda ErroDePedido {
+    construtor(item: texto) {
+        super.construtor("acabou " + item, 10);
+    }
+}
+
+var estoque = {"pastel": 2, "caldo": 1};
+
+funcao pedir(item: texto, mesa: inteiro) {
+    se mesa > 12 {
+        falhar novo ErroDePedido("mesa ${mesa} nao existe", 20);
+    }
+    se estoque.obter(item, 0) == 0 {
+        falhar novo SemEstoque(item);
+    }
+    estoque[item] -= 1;
+    escreva("mesa", mesa, "recebe", item);
+}
+
+var tentados = 0;
+para cada (item, mesa) em [("caldo", 3), ("caldo", 4), ("pastel", 15), ("pastel", 1)] {
+    tente {
+        pedir(item, mesa);
+    } pegue (e1: SemEstoque) {
+        escreva("cozinha avisa:", e1.mensagem);
+    } pegue (e2: ErroDePedido) {
+        escreva("erro", e2.codigo, e2.mensagem);
+    } finalmente {
+        tentados += 1;
+    }
+}
+escreva(tentados, "pedidos", estoque);

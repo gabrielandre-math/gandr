@@ -1,0 +1,14 @@
+// mantem os k melhores em ordem num vetor pequeno
+var pontos = [320, 150, 480, 410, 90, 500, 430, 200];
+var podio = vetor(3, 0);
+para cada p em pontos {
+    var i = tamanho(podio) - 1;
+    se p <= podio[i] { continua; }
+    enquanto i > 0 e podio[i - 1] < p {
+        podio[i] = podio[i - 1];
+        i--;
+    }
+    podio[i] = p;
+    escreva(p, "entra em", i + 1, podio);
+}
+escreva("podio:", podio);

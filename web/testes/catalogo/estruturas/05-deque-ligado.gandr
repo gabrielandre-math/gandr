@@ -1,0 +1,84 @@
+classe Vagao {
+    carga: texto;
+    frente: Vagao? = nulo;
+    tras: Vagao? = nulo;
+
+    construtor(carga: texto) {
+        isto.carga = carga;
+    }
+}
+
+classe Trem {
+    primeiro: Vagao? = nulo;
+    ultimo: Vagao? = nulo;
+
+    engatarNaFrente(carga: texto) {
+        var v = novo Vagao(carga);
+        se isto.primeiro == nulo {
+            isto.primeiro = v;
+            isto.ultimo = v;
+        } senao {
+            v.tras = isto.primeiro;
+            isto.primeiro!.frente = v;
+            isto.primeiro = v;
+        }
+    }
+
+    engatarAtras(carga: texto) {
+        var v = novo Vagao(carga);
+        se isto.ultimo == nulo {
+            isto.primeiro = v;
+            isto.ultimo = v;
+        } senao {
+            v.frente = isto.ultimo;
+            isto.ultimo!.tras = v;
+            isto.ultimo = v;
+        }
+    }
+
+    soltarDaFrente(): texto {
+        var v = isto.primeiro!;
+        isto.primeiro = v.tras;
+        se isto.primeiro == nulo {
+            isto.ultimo = nulo;
+        } senao {
+            isto.primeiro!.frente = nulo;
+        }
+        retorna v.carga;
+    }
+
+    soltarDeTras(): texto {
+        var v = isto.ultimo!;
+        isto.ultimo = v.frente;
+        se isto.ultimo == nulo {
+            isto.primeiro = nulo;
+        } senao {
+            isto.ultimo!.tras = nulo;
+        }
+        retorna v.carga;
+    }
+
+    mostrar() {
+        var v = isto.primeiro;
+        enquanto v != nulo {
+            escreva("[" + v!.carga + "]", fim: "");
+            v = v!.tras;
+        }
+        escreva();
+    }
+}
+
+var t = novo Trem();
+t.engatarAtras("soja");
+t.engatarAtras("milho");
+t.engatarNaFrente("ferro");
+t.engatarNaFrente("carvao");
+t.engatarAtras("cafe");
+t.mostrar();
+escreva("soltou da frente:", t.soltarDaFrente());
+escreva("soltou de tras:", t.soltarDeTras());
+t.mostrar();
+escreva("soltou de tras:", t.soltarDeTras());
+escreva("soltou de tras:", t.soltarDeTras());
+escreva("soltou da frente:", t.soltarDaFrente());
+escreva("trem vazio?", t.primeiro == nulo);

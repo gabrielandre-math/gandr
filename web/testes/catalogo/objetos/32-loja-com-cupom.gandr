@@ -1,0 +1,56 @@
+interface Cupom {
+    aplica(total: real, itens: inteiro): real;
+}
+
+classe Porcento implementa Cupom {
+    p: real;
+    construtor(p: real) { isto.p = p; }
+    aplica(total: real, itens: inteiro): real { retorna total * (1 - isto.p / 100); }
+}
+
+classe Fixo1 implementa Cupom {
+    valor: real;
+    aPartir: real;
+    construtor(valor: real, aPartir: real) {
+        isto.valor = valor;
+        isto.aPartir = aPartir;
+    }
+    aplica(total: real, itens: inteiro): real {
+        retorna se total >= isto.aPartir { total - isto.valor } senao { total };
+    }
+}
+
+classe Sacola {
+    itens: (texto, real, inteiro)[] = [];
+    poe(nome: texto, preco: real, qtd: inteiro): Sacola {
+        isto.itens.adicionar((nome, preco, qtd));
+        retorna isto;
+    }
+    soma(): real {
+        var t = 0.0;
+        para cada (nome, preco, qtd) em isto.itens {
+            t += preco * qtd;
+        }
+        retorna t;
+    }
+    fecha(cupons: dicionario<texto, Cupom>): real {
+        var melhor = isto.soma();
+        var usado = "nenhum";
+        para cada (codigo, cup) em cupons {
+            var t = cup.aplica(isto.soma(), tamanho(isto.itens));
+            escreva("  com", codigo, formatar(t, casas: 2));
+            se t < melhor {
+                melhor = t;
+                usado = codigo;
+            }
+        }
+        escreva("cupom usado:", usado);
+        retorna melhor;
+    }
+}
+
+var cupons: dicionario<texto, Cupom> = {"DEZ": novo Porcento(10), "MENOS20": novo Fixo1(20, 150)};
+var s1 = novo Sacola().poe("camiseta", 45, 2).poe("bone", 30, 1);
+var s2 = novo Sacola().poe("tenis", 160, 1);
+escreva("sacola 1:", formatar(s1.fecha(cupons), casas: 2));
+escreva("sacola 2:", formatar(s2.fecha(cupons), casas: 2));

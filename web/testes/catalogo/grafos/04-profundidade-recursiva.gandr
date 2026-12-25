@@ -1,0 +1,17 @@
+var cavernas: inteiro[][] = [[1, 4], [0, 2, 3], [1], [1, 5], [0, 5], [3, 4, 6], [5]];
+var entrou = vetor(7, falso);
+var saiu: inteiro[] = [];
+
+funcao explorar(sala: inteiro) {
+    entrou[sala] = verdadeiro;
+    escreva("entrei na", sala);
+    para cada tunel em cavernas[sala] {
+        se nao entrou[tunel] {
+            explorar(tunel);
+        }
+    }
+    saiu.adicionar(sala);
+}
+
+explorar(0);
+escreva("ordem de saida:", saiu);

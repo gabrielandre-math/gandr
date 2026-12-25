@@ -1,0 +1,24 @@
+var palavra = "banana$";
+var n = tamanho(palavra);
+var giros = [palavra.fatiar(i, n) + palavra.fatiar(0, i) para cada i em 0..n];
+giros.ordenar();
+var ultima = "";
+para cada g em giros {
+    ultima += texto(g[n - 1]);
+    escreva(g);
+}
+escreva("transformado:", ultima);
+
+// volta: cola a coluna na frente e ordena, n vezes
+var tabela = vetor(n, "");
+para volta em 0..n {
+    para i em 0..n {
+        tabela[i] = texto(ultima[i]) + tabela[i];
+    }
+    tabela.ordenar();
+}
+para cada linha em tabela {
+    se linha.terminaCom("$") {
+        escreva("de volta:", linha);
+    }
+}

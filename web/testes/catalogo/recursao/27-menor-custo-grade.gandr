@@ -1,0 +1,40 @@
+var pedagio = [
+    [1, 3, 1, 5],
+    [2, 8, 1, 2],
+    [4, 2, 9, 1],
+    [1, 6, 2, 3]
+];
+var n = 4;
+var soma = [vetor(n, 0) para cada i em 0..n];
+soma[0][0] = pedagio[0][0];
+para k em 1..n {
+    soma[0][k] = soma[0][k - 1] + pedagio[0][k];
+    soma[k][0] = soma[k - 1][0] + pedagio[k][0];
+}
+para i em 1..n {
+    para j em 1..n {
+        var cima = soma[i - 1][j];
+        var lado = soma[i][j - 1];
+        soma[i][j] = pedagio[i][j] + (cima < lado ? cima : lado);
+    }
+}
+
+var rota: texto[] = [];
+var l = n - 1;
+var c = n - 1;
+enquanto l > 0 ou c > 0 {
+    rota.adicionar("(${l},${c})");
+    se l == 0 {
+        c--;
+    } senao se c == 0 {
+        l--;
+    } senao se soma[l - 1][c] < soma[l][c - 1] {
+        l--;
+    } senao {
+        c--;
+    }
+}
+rota.adicionar("(0,0)");
+rota = rota.inverter();
+escreva("custo:", soma[n - 1][n - 1]);
+escreva(rota.juntar(" "));

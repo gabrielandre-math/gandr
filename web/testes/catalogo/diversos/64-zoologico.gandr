@@ -1,0 +1,57 @@
+interface Barulhento {
+    som(): texto;
+}
+
+interface Voador {
+    altura(): inteiro;
+}
+
+classe Animal {
+    nome: texto;
+    fome: inteiro = 2;
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+    comer() {
+        se isto.fome > 0 { isto.fome -= 1; }
+    }
+}
+
+classe Onca herda Animal implementa Barulhento {
+    construtor(nome: texto) { super.construtor(nome); isto.fome = 3; }
+    som(): texto { retorna "esturro"; }
+}
+
+classe Arara herda Animal implementa Barulhento, Voador {
+    construtor(nome: texto) { super.construtor(nome); }
+    som(): texto { retorna "arara!"; }
+    altura(): inteiro { retorna 60; }
+}
+
+classe Tartaruga herda Animal {
+    construtor(nome: texto) { super.construtor(nome); isto.fome = 1; }
+}
+
+var jaulas: Animal[] = [novo Onca("Pintada"), novo Arara("Blu"), novo Tartaruga("Lenta")];
+para cada bicho em jaulas {
+    escreva(bicho.nome);
+    se bicho é Barulhento {
+        escreva("  faz", bicho.som());
+    } senao {
+        escreva("  fica quieta");
+    }
+}
+
+var baldes = 0;
+var comFome = verdadeiro;
+enquanto comFome {
+    comFome = falso;
+    para cada bicho em jaulas {
+        se bicho.fome > 0 {
+            bicho.comer();
+            baldes += 1;
+            comFome = verdadeiro;
+        }
+    }
+}
+escreva("gastou", baldes, "baldes de comida");

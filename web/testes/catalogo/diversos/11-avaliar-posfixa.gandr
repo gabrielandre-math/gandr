@@ -1,0 +1,18 @@
+var fichas = "5 1 2 + 4 * + 3 -".dividir(" ");
+var mem: inteiro[] = [];
+
+para cada f em fichas {
+    se f.eNumero() {
+        mem.adicionar(inteiro(f));
+        continua;
+    }
+    var b = mem.removerUltimo();
+    var a = mem.removerUltimo();
+    escolha f {
+        caso "+": mem.adicionar(a + b);
+        caso "-": mem.adicionar(a - b);
+        caso "*": mem.adicionar(a * b);
+        padrao: mem.adicionar(a / b);
+    }
+}
+escreva("resultado:", mem[0]);

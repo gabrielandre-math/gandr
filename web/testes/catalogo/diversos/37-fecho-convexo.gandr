@@ -1,0 +1,38 @@
+// marcha de Jarvis: abraca os pontos como um papel de presente
+var pts = [(0, 3), (2, 2), (1, 1), (3, 0), (0, 0), (4, 4), (2, 3)];
+var n = tamanho(pts);
+
+funcao lado(a: inteiro, b: inteiro, c: inteiro): inteiro {
+    var (ax, ay) = pts[a];
+    var (bx, by) = pts[b];
+    var (cx, cy) = pts[c];
+    retorna (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+var comeco = 0;
+para i em 1..n {
+    var (x, y) = pts[i];
+    var (mx, my) = pts[comeco];
+    se x < mx ou (x == mx e y < my) {
+        comeco = i;
+    }
+}
+
+var fecho: inteiro[] = [];
+var atual = comeco;
+fazer {
+    fecho.adicionar(atual);
+    var candidato = (atual + 1) % n;
+    para k em 0..n {
+        se lado(atual, candidato, k) < 0 {
+            candidato = k;
+        }
+    }
+    atual = candidato;
+} enquanto atual != comeco;
+
+para cada i em fecho {
+    escreva(pts[i], fim: " ");
+}
+escreva();
+escreva(tamanho(fecho), "pontos no fecho");

@@ -1,0 +1,28 @@
+var chave = [2, 0, 3, 1];      // ordem de leitura das colunas
+var claro = "ATACARAOMEIODIA";
+enquanto tamanho(claro) % 4 != 0 {
+    claro += "X";
+}
+var grade: texto[] = [];
+para i de 0 ate tamanho(claro) - 1 passo 4 {
+    grade.adicionar(claro.fatiar(i, i + 4));
+}
+escreva(grade);
+var cifra = "";
+para cada col em chave {
+    para cada lin em grade {
+        cifra += texto(lin[col]);
+    }
+}
+escreva("cifrado:", cifra);
+
+var altura = tamanho(cifra) / 4;
+var volta = [vetor(4, ` `) para cada i em 0..altura];
+var k = 0;
+para cada col em chave {
+    para i em 0..altura {
+        volta[i][col] = cifra[k];
+        k += 1;
+    }
+}
+escreva("aberto:", volta.mapear(l => l.juntar("")).juntar(""));

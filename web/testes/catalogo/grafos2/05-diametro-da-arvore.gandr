@@ -1,0 +1,29 @@
+// duas larguras: a ponta mais longe de qualquer lugar e ponta do diametro
+var estradas: inteiro[][] = [[] para cada i em 0..7];
+para cada (a, b) em [(0, 1), (1, 2), (1, 3), (3, 4), (4, 5), (3, 6)] {
+    estradas[a].adicionar(b);
+    estradas[b].adicionar(a);
+}
+
+funcao maisLonge(origem: inteiro): (inteiro, inteiro[]) {
+    var dist = vetor(7, -1);
+    dist[origem] = 0;
+    var fila = [origem];
+    var ultimo = origem;
+    enquanto nao fila.vazio() {
+        ultimo = fila.remover(0);
+        para cada viz em estradas[ultimo] {
+            se dist[viz] < 0 {
+                dist[viz] = dist[ultimo] + 1;
+                fila.adicionar(viz);
+            }
+        }
+    }
+    retorna (ultimo, dist);
+}
+
+var (ponta1, d0) = maisLonge(3);
+escreva("saindo de 3:", d0, "ponta", ponta1);
+var (ponta2, d1) = maisLonge(ponta1);
+escreva("saindo de", ponta1, ":", d1, "ponta", ponta2);
+escreva("diametro:", d1[ponta2]);
