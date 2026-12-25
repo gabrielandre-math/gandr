@@ -636,7 +636,7 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           }
         }
       }
-      if (o.fora) nota(m, 'objetosFora', `mais ${num(o.fora)} objetos que não cabem aqui`, x, y + H / 2 - 12);
+      if (o.fora) nota(m, 'objetosFora', `mais ${num(o.fora)} objetos fora da tela`, x, y + H / 2 - 12);
     },
   };
 }

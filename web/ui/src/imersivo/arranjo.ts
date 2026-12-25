@@ -707,7 +707,7 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
       });
       if (n - 1 > ANDARES) {
         const { y, z } = solo(n - 1 - ANDARES, n);
-        m.set('maisAndares', novo({ forma: 'texto', x: 0, y: y - hb / 2 - 38, z, texto: `mais ${n - 1 - ANDARES} ${n - 1 - ANDARES === 1 ? 'chamada espera' : 'chamadas esperam'} em cima`, mono: false, tam: 44, apagado: 0.4 }));
+        m.set('maisAndares', novo({ forma: 'texto', x: 0, y: y - hb / 2 - 38, z, texto: `mais ${n - 1 - ANDARES} ${n - 1 - ANDARES === 1 ? 'chamada aberta' : 'chamadas abertas'}`, mono: false, tam: 44, apagado: 0.4 }));
       }
       const { y, z } = solo(n - 1, n);
       const fora = e.passo.globais.filter((g) => contam.has(g.nome)).slice(-4);
@@ -735,7 +735,7 @@ function arranjoDosAndares(estreita: boolean, passos: Passo[]): Arranjo {
       if (e.fim && e.devolvidos.length && !chamadas) {
         const n = Math.min(8, e.devolvidos.length);
         const [x, yy] = estreita ? [-w / 2 + 40, y + h / 2 + 140 + desce + (ls.length - 1) * sai.salto] : [w / 2 + 70, y - ((n - 1) / 2) * 50 - 58];
-        m.set('devolvidos', novo({ forma: 'texto', x, y: yy, z, anc: 'e', texto: e.devolvidos.length > 8 ? 'O que as últimas 8 chamadas devolveram' : 'O que cada chamada devolveu', mono: false, tam: 24, apagado: 0.35 }));
+        m.set('devolvidos', novo({ forma: 'texto', x, y: yy, z, anc: 'e', texto: e.devolvidos.length > 8 ? 'Valores devolvidos pelas últimas 8 chamadas' : 'Valor devolvido por cada chamada', mono: false, tam: 24, apagado: 0.35 }));
         e.devolvidos.slice(-8).forEach((t, i, xs) => {
           const dy = estreita ? yy + 48 + i * 40 : y + (i - (xs.length - 1) / 2) * 50;
           m.set(`devolvido:${i}`, novo({ forma: 'texto', x, y: dy, z, anc: 'e', texto: t, tam: 30, apagado: 0.15 }));

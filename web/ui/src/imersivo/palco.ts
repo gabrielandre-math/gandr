@@ -44,7 +44,7 @@ const NOMES: Record<string, [string, string]> = {
   comparação: ['Próxima comparação', 'Comparação'],
   troca: ['Próxima troca', 'Troca'],
   mudança: ['Próxima mudança de valor', 'Mudança de valor'],
-  descida: ['Próxima descida', 'Descida'],
+  descida: ['Próxima mudança de nó', 'Mudança de nó'],
   chamada: ['Próxima chamada', 'Chamada'],
   retorno: ['Próximo retorno', 'Retorno'],
   volta: ['Próxima volta do laço', 'Volta do laço'],
@@ -130,7 +130,7 @@ export class Palco {
     const barra = el('div', 'palco-controles');
     const b = (chave: string, classe: string, icone: string, rotulo: string, tecla: string) => (this.pecas[chave] = el('button', classe, icone, { type: 'button', 'aria-label': rotulo, 'aria-keyshortcuts': tecla }));
     const botoes = el('div', 'palco-botoes');
-    botoes.append(b('voltar', 'palco-botao palco-voltar', ICONES.voltar, 'Voltar um acontecimento', 'ArrowLeft'), b('tocar', 'palco-tocar', '', 'Pausar', 'Space'), b('avancar', 'palco-botao palco-avancar', ICONES.avancar, 'Avançar um acontecimento', 'ArrowRight'));
+    botoes.append(b('voltar', 'palco-botao palco-voltar', ICONES.voltar, 'Voltar um passo', 'ArrowLeft'), b('tocar', 'palco-tocar', '', 'Pausar', 'Space'), b('avancar', 'palco-botao palco-avancar', ICONES.avancar, 'Avançar um passo', 'ArrowRight'));
     this.desenhoTocar = new DesenhoDeTocar(this.pecas.tocar);
     this.barra = new Barra({
       classe: '',
@@ -167,7 +167,7 @@ export class Palco {
     this.pecas.depois = el('button', 'palco-texto palco-depois', `<span>Próximo trecho</span>${ICONES.direita}`, { type: 'button', 'aria-label': 'Próximo trecho' });
     this.pecas.ultimo = el('button', 'palco-texto palco-ultimo', fonte.acaba === 'erro' ? 'Ver o erro' : 'Ver o fim', { type: 'button' });
     this.pecas.trechos.append(this.pecas.antes, this.barraTrechos.raiz, this.pecas.quais, this.pecas.depois, this.pecas.ultimo);
-    this.pecas.espera = el('p', 'palco-espera', 'Preparando a cena...', { role: 'status' });
+    this.pecas.espera = el('p', 'palco-espera', 'Preparando a animação...', { role: 'status' });
     this.pecas.pergunta = el('div', 'palco-pergunta', '', { hidden: '' });
     this.pecas.fala = el('p', 'palco-fala', '', { 'aria-live': 'polite' });
     this.pecas.aviso = el('p', 'palco-fala palco-aviso', '', { role: 'status' });
@@ -218,14 +218,14 @@ export class Palco {
       clearTimeout(espera);
       if (vez !== this.carregando) return;
       this.pecas.espera.hidden = false;
-      this.pecas.espera.textContent = `A cena não abriu: ${(e as Error).message}`;
+      this.pecas.espera.textContent = `Não foi possível abrir a animação: ${(e as Error).message}`;
       return;
     }
     clearTimeout(espera);
     if (vez !== this.carregando) return;
     if (!t.passos.length) {
       this.pecas.espera.hidden = false;
-      this.pecas.espera.textContent = 'Nenhuma linha do programa rodou, então não há cena para mostrar.';
+      this.pecas.espera.textContent = 'O programa não executou nenhuma linha, então não há animação para mostrar.';
       return;
     }
     this.pecas.espera.hidden = true;
@@ -274,7 +274,7 @@ export class Palco {
     const n = (x: number) => Math.round(x).toLocaleString('pt-BR');
     const outro = Math.round(de) !== t.de;
     const quais = outro ? `A partir do passo ${n(de + 1)}` : `Passos ${n(t.de + 1)} a ${n(t.ate)}`;
-    this.pecas.quais.textContent = this.fonte.acaba === 'sem parar' ? (outro ? quais : `${quais}. O programa não para sozinho.`) : `${quais} de ${n(this.fonte.total)}`;
+    this.pecas.quais.textContent = this.fonte.acaba === 'sem parar' ? (outro ? quais : `${quais}. O programa não termina.`) : `${quais} de ${n(this.fonte.total)}`;
     this.pecas.onde.setAttribute('aria-valuetext', this.pecas.quais.textContent);
     this.barraTrechos.medir();
     this.barraTrechos.por(de, de, Math.min(this.fonte.total, de + t.ate - t.de));
@@ -382,7 +382,7 @@ export class Palco {
     this.limpar.push(() => this.listas.forEach((l) => l.fechar()));
     this.dicas = new Dicas(this.raiz);
     this.dicas.por(p.sair, () => ['Voltar ao código', 'Esc']);
-    this.dicas.por(p.perguntas, () => ['A cena para e pergunta o que vem', 'Q']);
+    this.dicas.por(p.perguntas, () => ['Pausar e perguntar o próximo resultado', 'Q']);
     this.dicas.por(p.voltar, () => ['Voltar', '←']);
     this.dicas.por(p.tocar, () => [p.tocar.getAttribute('aria-label')!, 'Espaço']);
     this.dicas.por(p.avancar, () => ['Avançar', '→']);
@@ -740,7 +740,7 @@ export class Palco {
           x.classList.add(n === p.certa ? 'certa' : 'errada');
           x.insertAdjacentHTML('afterbegin', n === p.certa ? ICONES.certo : ICONES.errado);
         });
-        texto.textContent = certa ? 'Certo.' : `Era ${p.opcoes[p.certa]}. Veja por quê.`;
+        texto.textContent = certa ? 'Certo.' : `A resposta certa é ${p.opcoes[p.certa]}.`;
         setTimeout(() => {
           if (this.pergunta !== i) return;
           this.fecharPergunta();
@@ -764,7 +764,7 @@ export class Palco {
     caixa.hidden = false;
     caixa.innerHTML = '';
     const texto = el('p', '');
-    texto.textContent = this.evs[i].frase[1] || 'O que o programa vai ler?';
+    texto.textContent = this.evs[i].frase[1] || 'Digite a entrada do programa.';
     caixa.append(this.linhaDaPergunta(i));
     const f = el('form', 'palco-resposta');
     const campo = el('input', '', '', { type: 'text', 'aria-label': `Resposta: ${texto.textContent}`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' });
@@ -1002,7 +1002,7 @@ export class Palco {
     });
     const abertas = ev.para.andares.slice(1).map((a) => a.titulo);
     if (abertas.length) vs.unshift(`Dentro de ${abertas[abertas.length - 1]}`);
-    return `Cena da execução. ${vs.filter(Boolean).join('. ')}.`;
+    return `Animação da execução. ${vs.filter(Boolean).join('. ')}.`;
   }
 
   /** O que o painel de explicar vê da cena e pode pedir a ela. */

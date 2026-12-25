@@ -144,7 +144,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
     const paginas = mudou.filter((m) => m.ganhou || m.perdeu);
     for (const m of paginas) {
       const subiu = m.perdeu?.find((c) => paginas.concat(novos.map((no) => ({ no, ganhou: chavesDe(agora, no) }) as Mudou)).some((o) => o.no !== m.no && o.ganhou?.includes(c) && paiDe(agora, m.no) === o.no));
-      if (subiu && !frases.length) frases.push(`O nó encheu e se dividiu: ${subiu} subiu`);
+      if (subiu && !frases.length) frases.push(`O nó ficou cheio e foi dividido: ${subiu} subiu`);
     }
     if (paginas.length && !frases.length) {
       const [m] = paginas;
@@ -184,12 +184,12 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
       else if (novas.length && novas.length <= 2 && !giros.length) frases.push(juntar(novas.map(([a, b]) => `${texto(b)} ficou ${deLado(a, b)}`)));
       else if (entraram.length === 1 && !frases.length && !paginas.length) frases.push(agora.ordem.length === 1 ? `${texto(entraram[0])} virou a raiz` : `Entrou ${texto(entraram[0])}`);
     } else if (lista && eram.size > 1 && agora.ordem.length === eram.size && [...velho.ordem].reverse().every((k, i) => agora.ordem[i] === k)) {
-      frases.push(`A lista virou ao contrário: agora começa em ${texto(agora.ordem[0])}`);
+      frases.push(`A lista foi invertida e agora começa em ${texto(agora.ordem[0])}`);
       mudou.length = 0;
     } else {
       for (const [a, b] of ligou.slice(0, 1)) {
         const virou = velho.ligas.has(`${b}>${a}`) && !agora.ligas.has(`${b}>${a}`);
-        frases.push(virou ? `A ligação virou: agora ${texto(a)} aponta para ${texto(b)}` : `${texto(a)} agora aponta para ${a === b ? 'o próprio nó' : texto(b)}`);
+        frases.push(virou ? `A ligação foi invertida: agora ${texto(a)} aponta para ${texto(b)}` : `${texto(a)} agora aponta para ${a === b ? 'o próprio nó' : texto(b)}`);
       }
       if (lista) {
         const comeco = [...agora.nomes].find(([n, k]) => k === agora.ordem[0] && velho.nomes.get(n) !== k && velho.ordem[0] === velho.nomes.get(n));
@@ -215,7 +215,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
       if (aqui.length === foram.length && lista) frases.push(mais ? `${foram.length} nós ficaram fora da ${como}` : `${juntar(foram.map(texto))} ${foram.length > 1 ? 'ficaram' : 'ficou'} fora da ${como}`);
       else if (!aqui.length) frases.push(mais ? `Saíram ${foram.length} nós` : `${foram.length > 1 ? 'Saíram' : 'Saiu'} ${juntar(foram.map(texto))}`);
     } else if (sairam.length && !frases.length) {
-      frases.push(sairam.length > 3 ? `Ninguém mais aponta para ${sairam.length} nós` : `Ninguém mais aponta para ${juntar(sairam.map(texto))}`);
+      frases.push(sairam.length > 3 ? `Nada mais aponta para ${sairam.length} nós` : `Nada mais aponta para ${juntar(sairam.map(texto))}`);
     }
     // altura, cor e outros campos simples do nó
     const simples = mudou.filter((m) => !m.liga && !m.valor && !m.ganhou && !novos.includes(m.no));
@@ -240,7 +240,7 @@ function fraseDosNos(d: any, antes: any | null, comparou: boolean, criada: boole
   const [da, db] = [ant?.montao?.[String(d.id)]?.campos || {}, p?.montao?.[String(d.id)]?.campos || {}];
   const dela: string[] = [];
   for (const c of Object.keys(db)) {
-    if (!velho || frases.length + dela.length >= 2 || da[c] === undefined || mesmoValor(da[c], db[c]) || frases.some((f) => f.startsWith(`${c} `) || f.startsWith('A lista virou'))) continue;
+    if (!velho || frases.length + dela.length >= 2 || da[c] === undefined || mesmoValor(da[c], db[c]) || frases.some((f) => f.startsWith(`${c} `) || f.startsWith('A lista foi invertida'))) continue;
     const alvo = ehRef(db[c]) ? `o${db[c].ref}` : '';
     if (alvo && frases.some((f) => f.startsWith(`Entrou ${texto(alvo)},`))) continue;
     if (alvo ? agora.nos.has(alvo) : db[c]?.tipo === 'nulo' && ehRef(da[c])) dela.push(`${c} agora é ${alvo ? texto(alvo) : 'nulo'}`);
@@ -406,7 +406,7 @@ function fraseDoVetor(d: any, comparou: boolean, p: any, ant: any): string | nul
     if (ini !== undefined && ka !== undefined && kb !== undefined && nb) {
       if (kb === ka + 1) {
         const i = (ini + kb - 1) % nb;
-        return `Entrou ${eh(i)} na posição ${i}${i < ini ? ', depois de dar a volta' : ''}.`;
+        return `Entrou ${eh(i)} na posição ${i}${i < ini ? ', de volta ao começo do vetor' : ''}.`;
       }
       if (kb === ka - 1) {
         const i = a.inteiros.get('inicio')!;
@@ -417,7 +417,7 @@ function fraseDoVetor(d: any, comparou: boolean, p: any, ant: any): string | nul
 
   if (nb === na + 1 && !diferentes.length && posicoes(d).size && d.forma !== 'heap') {
     // o construtor enche o vetor: são lugares, ainda não são itens
-    frases.push(`O vetor ganhou um lugar, a posição ${na}`);
+    frases.push(`O vetor agora tem a posição ${na}`);
   } else if (nb === na + 1 && !diferentes.length) {
     if (heap) frases.push(`Entrou ${eh(na)} no fim, na posição ${na}`);
     else frases.push(`Entrou ${eh(na)} no ${d.forma === 'pilha' ? 'topo' : 'fim'}`);
@@ -457,12 +457,12 @@ function fraseDoVetor(d: any, comparou: boolean, p: any, ant: any): string | nul
     const v0 = a.inteiros.get(n);
     if (v0 === undefined || v0 === v || frases.length >= 2) continue;
     const pontas = /^(topo|top|inicio|fim|frente|tras|cauda|head|tail|front|rear)$/i.test(n);
-    if (pontas && v0 === nb - 1 && v === 0 && nb > 2 && d.forma !== 'pilha') frases.push(`${n} deu a volta: foi de ${v0} para 0`);
+    if (pontas && v0 === nb - 1 && v === 0 && nb > 2 && d.forma !== 'pilha') frases.push(`${n} voltou ao começo: foi de ${v0} para 0`);
     else if (d.forma === 'pilha' && /^top/i.test(n) && v === v0 - 1) {
       // quem saiu é o do topo de antes ou, quando o topo é a próxima casa livre, o que está nela agora
       const vago = (i: number) => d.cena?.pecas.some((q: { chave?: string; papel?: string }) => q.chave === `c${i}` && q.papel === 'livre');
       const i = vago(v) ? v : v0;
-      frases.push(b.itens[i] && vago(i) ? `${n} desceu para ${v}: ${eh(i)} saiu da pilha, mas continua guardado na posição ${i}` : `${n} foi de ${v0} para ${v}`);
+      frases.push(b.itens[i] && vago(i) ? `${n} foi de ${v0} para ${v}: ${eh(i)} saiu da pilha, mas continua no vetor, na posição ${i}` : `${n} foi de ${v0} para ${v}`);
     }
     else frases.push(`${n} foi de ${v0} para ${v}`);
   }

@@ -60,7 +60,7 @@ function deMentira() {
   window.pedidos = [];
   const responder = (usuario) => {
     if (window.modo === 'errada') return respostas.errada;
-    if (/Explique os marcos/.test(usuario)) return respostas.marcos((usuario.match(/^\[\d+\] /gm) || []).length);
+    if (/Explique as etapas/.test(usuario)) return respostas.marcos((usuario.match(/^\[\d+\] /gm) || []).length);
     return /de outro jeito/.test(usuario) ? respostas.outro : respostas.passo;
   };
   const deVerdade = window.fetch;
@@ -194,7 +194,7 @@ try {
     confere((await quantosPedidos()) === 0, 'nada é enviado sem pedir');
     await clicar('#aba-marcos');
     const ms = await marcos();
-    confere(ms.length >= 3 && ms.length <= 9 && ms.some(([t]) => /já est(á|ão) no lugar/.test(t)) && /^Fim/.test(ms.at(-1)[0]), 'de 3 a 9 marcos, tirados da execução', ms);
+    confere(ms.length >= 3 && ms.length <= 9 && ms.some(([t]) => /já est(á|ão) na posição final/.test(t)) && /^Fim/.test(ms.at(-1)[0]), 'de 3 a 9 marcos, tirados da execução', ms);
     await irAoMarco(1);
     await irAoMarco(3);
     await irAoMarco(2);
@@ -217,14 +217,14 @@ try {
     await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação chegar');
     const p = await no(`(j) => j.pedidos[0]`);
     confere(/Linha 4: se notas\[j\] > notas\[j \+ 1\]/.test(p.usuario) && /Valores antes: .*notas = \[/.test(p.usuario) && /  4 \| /.test(p.usuario), 'o pedido leva a linha, os valores e o código', p.usuario.slice(0, 900));
-    confere(/Nunca invente um valor/.test(p.sistema) && /começando a programar/.test(p.sistema), 'a instrução manda não inventar e falar simples');
-    confere(/existem na execução.*pode errar/.test(await texto('.explicar-conferido')) && /Ollama, qwen2.5-coder:7b, nível Médio/.test(await texto('.explicar-conferido')), 'diz o que foi conferido e quem respondeu', await texto('.explicar-conferido'));
+    confere(/Nunca invente um valor/.test(p.sistema) && /aluno iniciante/.test(p.sistema), 'a instrução manda não inventar e falar simples');
+    confere(/aparecem na execução.*pode ter erros/.test(await texto('.explicar-conferido')) && /Ollama, qwen2.5-coder:7b, nível Médio/.test(await texto('.explicar-conferido')), 'diz o que foi conferido e quem respondeu', await texto('.explicar-conferido'));
     await esperar(400);
     await nav.foto('explicar-computador-resposta');
     // de outro jeito
     await no(`(j, d) => [...d.querySelectorAll('.explicar-sugestoes button')].find((b) => /outro jeito/.test(b.textContent)).click()`);
     await ate(`(j, d) => d.querySelectorAll('.explicar-fala .explicar-texto').length === 2`, 'a segunda explicação');
-    confere(/O que a pessoa já leu/.test(await no(`(j) => j.pedidos[1].usuario`)), 'o segundo pedido leva o que já foi lido');
+    confere(/O que o aluno já leu/.test(await no(`(j) => j.pedidos[1].usuario`)), 'o segundo pedido leva o que já foi lido');
     // pergunta escrita: as letras não mexem na cena
     const passo = await texto('.explicar-onde span');
     await escrever('#campoExplicar', 'por que não');
@@ -233,7 +233,7 @@ try {
     confere((await texto('.explicar-onde span')) === passo && (await tem('.explicar.aberto')), 'quem escreve não aperta atalho');
     await tecla('Enter');
     await ate(`(j, d) => d.querySelectorAll('.explicar-fala .explicar-texto').length === 3`, 'a resposta da pergunta');
-    confere(/A pessoa pergunta: por que não/.test(await no(`(j) => j.pedidos[2].usuario`)), 'a pergunta do aluno vai no pedido');
+    confere(/O aluno pergunta: por que não/.test(await no(`(j) => j.pedidos[2].usuario`)), 'a pergunta do aluno vai no pedido');
     // as respostas ficam no passo delas
     await no(`(j, d) => d.querySelector('.palco-tempo:not(.palco-onde)').focus()`);
     await tecla('ArrowRight');
@@ -274,7 +274,7 @@ try {
     await modo('errada');
     await clicar('#btPedirExplicacao');
     await ate(`(j, d) => !!d.querySelector('.explicar-conferido')`, 'a resposta');
-    confere(/Não achei na execução/.test(await texto('.explicar-conferido')) && (await no(`(j, d) => [...d.querySelectorAll('.duvida')].map((x) => x.textContent).join()`)) === '77,contador', 'aponta o que não existe na execução', [await texto('.explicar-conferido'), await no(`(j, d) => d.querySelector('.explicar-texto').innerHTML`)]);
+    confere(/A explicação cita .* que não aparecem na execução/.test(await texto('.explicar-conferido')) && (await no(`(j, d) => [...d.querySelectorAll('.duvida')].map((x) => x.textContent).join()`)) === '77,contador', 'aponta o que não existe na execução', [await texto('.explicar-conferido'), await no(`(j, d) => d.querySelector('.explicar-texto').innerHTML`)]);
     await nav.foto('explicar-escuro-conferido');
     const passar = async (m) => {
       await modo(m);
@@ -283,13 +283,13 @@ try {
       await clicar('#btPedirExplicacao');
     };
     await passar('limite');
-    await ate(`(j, d) => /limite da sua conta/i.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que o limite acabou');
+    await ate(`(j, d) => /limite de uso da conta/i.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que o limite acabou');
     confere(await no(`(j, d) => d.querySelector('.explicar-falha').getAttribute('role') === 'alert'`), 'o erro é anunciado');
     await modo('ok');
     await no(`(j, d) => d.querySelector('.explicar-falha button').click()`);
     await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'tentar de novo funcionar');
     await passar('cai');
-    await ate(`(j, d) => /não chegou/.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que não chegou');
+    await ate(`(j, d) => /não foi enviada/.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que não foi enviada');
     await passar('lento');
     await ate(`(j, d) => !!d.querySelector('.explicar-espera')`, 'esperar');
     await no(`(j, d) => d.querySelector('.explicar-espera button').click()`);
@@ -305,7 +305,7 @@ try {
     await clicar('#aba-passo');
     await esperar(300);
     const t = await texto('.explicar-conteudo');
-    confere(/só dá certo no app de computador/.test(t) && /some quando a página recarrega/.test(t) && !/Entrar$/.test(t), 'diz com clareza o que o navegador não faz', t);
+    confere(/funciona no app de computador/.test(t) && /é apagada quando você recarrega a página/.test(t) && !/Entrar$/.test(t), 'diz com clareza o que o navegador não faz', t);
     confere(!(await tem('#btPedirExplicacao')) && (await tem('.explicar-frase')), 'o que o Gandr sabe continua ali');
     await nav.foto('explicar-navegador-sem-ia');
     await clicar('#btExplicarChave');
@@ -343,7 +343,7 @@ try {
     await esperar(300);
     await nav.foto('explicar-app-sem-ia');
     await clicar('#btExplicarChatGpt');
-    await ate(`(j, d) => /Esperando você entrar/.test(d.querySelector('.explicar-contas').textContent)`, 'esperar a entrada');
+    await ate(`(j, d) => /Esperando o login/.test(d.querySelector('.explicar-contas').textContent)`, 'esperar a entrada');
     await no(`(j) => j.entrou()`);
     await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'conectar e seguir de onde parou');
     confere(await tem('.palco'), 'a cena não fechou');

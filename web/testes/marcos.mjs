@@ -164,12 +164,12 @@ const tem = (nome, ...exprs) => {
 };
 tem('busca', /^Primeira volta: de foi de 0 para 4$/, /achei foi de -1 para 5/);
 tem('maior', /achou um valor maior: 171/, /achou um valor maior: 188/);
-tem('ordena', /^Primeira volta: 1 e 7 já estão no lugar$/, /^Segunda volta: 3 e 4 já estão no lugar$/, /^Escreveu \[1, 3, 4, 7\]$/);
-tem('recursao', /^Foi chamando até chegar em degraus\(0\)$/, /^degraus\(0\) devolveu 0 sem chamar de novo$/, /^Os resultados voltaram até degraus\(6\)$/);
+tem('ordena', /^Primeira volta: 1 e 7 já estão na posição final$/, /^Segunda volta: 3 e 4 já estão na posição final$/, /^Escreveu \[1, 3, 4, 7\]$/);
+tem('recursao', /^Chamadas até chegar em degraus\(0\)$/, /^Caso base: degraus\(0\) devolveu 0$/, /^Retornos até degraus\(6\)$/);
 tem('divide', /soma\(v, 0, 1\) devolveu 7/, /soma\(v, 2, 3\) devolveu 13/);
 tem('grafo', /^Primeira volta: /);
 tem('classe', /c\.tirar\(100\) devolveu falso/, /valor foi de 0 para 50/);
-tem('palavras', /fat foi de 1 para 120$/, /^n andou de 5 até -1$|n foi de/);
+tem('palavras', /fat foi de 1 para 120$/, /^n foi de 5 para -1$|n foi de/);
 tem('repete', /^(Primeira|Segunda) volta: agua foi de/);
 tem('comprido', /^Voltas \d+ a \d+: pilha foi de \d+ para \d+$/);
 tem('erro', /Parou com um erro na linha 2/);
@@ -181,12 +181,12 @@ tem('erro', /Parou com um erro na linha 2/);
   const igual = (r) => r.marcos.map((x) => [x.de, x.em, x.ate, x.nome.replace(/\b(xyz|fichas)\b/g, 'V')]);
   confere(JSON.stringify(igual(outro)) === JSON.stringify(igual(feitos.ordena)), 'outros nomes, os mesmos marcos', [igual(outro), igual(feitos.ordena)]);
 }
-// "já está no lugar" é verdade: dali até o fim, o valor não sai mais da posição
+// "já está na posição final" é verdade: dali até o fim, o valor não sai mais da posição
 {
   const { evs, marcos } = feitos.ordena;
   const vetor = (e) => m.variavel(e.para.passo, 'fichas');
   for (const x of marcos) {
-    const n = /(\d+) (?:e (\d+) )?já est(?:á|ão) no lugar/.exec(x.nome)?.[1];
+    const n = /(\d+) (?:e (\d+) )?já est(?:á|ão) na posição final/.exec(x.nome)?.[1];
     if (!n) continue;
     const onde = (e) => e.para.passo.montao[vetor(e).ref].itens.findIndex((v) => v.texto === n);
     confere(evs.slice(x.ate).every((e) => onde(e) === onde(evs.at(-1))), `o ${n} não sai mais do lugar`);
@@ -215,14 +215,14 @@ for (const f of readdirSync(join(web, 'testes/imersivo')).filter((x) => x.endsWi
   const f = m.fatosDe(evs[i], linhas);
   confere(f.linha === 4 && f.mudou.length === 1 && f.mudou[0].nome === 'alta' && f.mudou[0].antes === '150' && f.mudou[0].depois === '171', 'o antes e o depois', f);
   const texto = m.textoDoPasso(evs, i, marcos, m.marcoDe(marcos, i), linhas);
-  confere(/alta era 150 e ficou 171/.test(texto) && /Valores antes: .*alta = 150/.test(texto) && /Logo antes, na linha 4: 171 é maior que 150\? Sim/.test(texto), 'o texto do pedido', texto);
+  confere(/alta era 150 e agora é 171/.test(texto) && /Valores antes: .*alta = 150/.test(texto) && /Logo antes, na linha 4: 171 é maior que 150\? Sim/.test(texto), 'o texto do pedido', texto);
   const troca = feitos.ordena.evs.findIndex((e) => e.tipo === 'troca' && e.para.troca?.fase === 2);
   const g = m.fatosDe(feitos.ordena.evs[troca], feitos.ordena.linhas);
   confere(g.mudou.length === 1 && g.mudou[0].nome === 'fichas[0]' && g.mudou[0].antes === '4' && g.mudou[0].depois === '1', 'num vetor, só a casa que mudou', g);
   const chama = feitos.recursao.evs.findIndex((e) => e.tipo === 'chama');
   confere(m.fatosDe(feitos.recursao.evs[chama], feitos.recursao.linhas).mudou.some((x) => x.nome === 'n' && x.antes === undefined && x.depois === '6'), 'numa chamada, o que ela recebeu');
   confere(m.textoDosMarcos(evs, marcos, linhas).match(/^\[\d+\] /gm).length === marcos.length, 'um bloco por marco');
-  confere(m.perguntasDo(feitos.ordena.evs, feitos.ordena.evs.findIndex((e) => e.tipo === 'compara' && e.conta.valor === 'falso')).includes('Por que não trocou?'), 'a pergunta pronta de quem não trocou');
+  confere(m.perguntasDo(feitos.ordena.evs, feitos.ordena.evs.findIndex((e) => e.tipo === 'compara' && e.conta.valor === 'falso')).includes('Por que os valores não trocaram?'), 'a pergunta pronta de quem não trocou');
 }
 
 // ===== a conferência ============================================================================

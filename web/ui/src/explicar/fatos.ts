@@ -95,7 +95,7 @@ export function fatosDe(e: Acontecimento, linhas: (arquivo?: string) => string[]
 }
 
 const valoresDe = (p: Passo) => variaveisDe(p).slice(0, 16).map((v) => `${v.nome} = ${porExtenso(v.valor, p)}`).join('; ') || 'nenhuma variável ainda';
-const dizMudanca = (m: Mudanca) => (m.antes === undefined ? `${m.nome} nasceu com ${m.depois}` : `${m.nome} era ${m.antes} e ficou ${m.depois}`);
+const dizMudanca = (m: Mudanca) => (m.antes === undefined ? `${m.nome} começou com o valor ${m.depois}` : `${m.nome} era ${m.antes} e agora é ${m.depois}`);
 
 /** As contas do passo com os números, como a faixa do alto mostra. */
 function contasDe(e: Acontecimento): string {
@@ -113,16 +113,16 @@ export function textoDoPasso(evs: Acontecimento[], i: number, marcos: Marco[], m
   const xs = [
     `Passo ${i + 1} de ${evs.length} da cena.`,
     f.linha ? `Linha ${f.linha}${f.arquivo ? ` do arquivo ${f.arquivo}` : ''}: ${f.codigo}` : 'O programa acabou.',
-    f.dentroDe && `Dentro da chamada ${f.dentroDe}${e.para.andares.length > 2 ? `, com ${e.para.andares.length - 2} chamadas esperando antes dela` : ''}.`,
+    f.dentroDe && `Dentro da chamada ${f.dentroDe}${e.para.andares.length > 2 ? `, com ${e.para.andares.length - 2} ${e.para.andares.length === 3 ? 'chamada aberta' : 'chamadas abertas'} antes dela` : ''}.`,
     `O que a tela diz deste passo: ${f.frase}`,
-    contas && `Conta ou pergunta: ${contas}`,
-    /^(compara|decide)$/.test(e.tipo) ? 'Este passo só fez uma pergunta: nenhum valor mudou.' : f.mudou.length ? `O que mudou: ${f.mudou.slice(0, 8).map(dizMudanca).join('; ')}.` : 'Nenhum valor mudou neste passo.',
+    contas && `${/^(compara|decide)$/.test(e.tipo) ? 'Condição' : 'Conta'}: ${contas}`,
+    /^(compara|decide)$/.test(e.tipo) ? 'Este passo testa uma condição. Nenhum valor mudou.' : f.mudou.length ? `O que mudou: ${f.mudou.slice(0, 8).map(dizMudanca).join('; ')}.` : 'Nenhum valor mudou neste passo.',
     f.escreveu.trim() && `Escreveu na tela: ${f.escreveu.trim()}`,
     `Valores antes: ${valoresDe(e.de.passo)}`,
     f.mudou.length && `Valores depois: ${valoresDe(e.para.passo)}`,
     i > 0 && `Logo antes, na linha ${evs[i - 1].linha}: ${evs[i - 1].frase.join('').trim()}`,
     i + 1 < evs.length && `Logo depois: ${evs[i + 1].frase.join('').trim()}`,
-    marcos[marco] && `Parte da execução: ${marcos[marco].nome} (parte ${marco + 1} de ${marcos.length}).`,
+    marcos[marco] && `Etapa ${marco + 1} de ${marcos.length}: ${marcos[marco].nome}.`,
   ];
   return xs.filter(Boolean).join('\n');
 }
@@ -138,8 +138,8 @@ export function textoDosMarcos(evs: Acontecimento[], marcos: Marco[], linhas: (a
     for (let i = m.de; i <= m.ate && frases.length < 6; i += salto) frases.push(`linha ${evs[i].linha}: ${evs[i].frase.join('').trim()}`);
     return [
       `[${n + 1}] ${m.nome}. Passos ${m.de + 1} a ${m.ate + 1} da cena.`,
-      f.linha ? `  Momento principal, linha ${f.linha} (${f.codigo}): ${f.frase}` : `  ${f.frase}`,
-      `  Alguns passos dali: ${frases.join(' | ')}`,
+      f.linha ? `  Passo principal, linha ${f.linha} (${f.codigo}): ${f.frase}` : `  ${f.frase}`,
+      `  Alguns passos da etapa: ${frases.join(' | ')}`,
       `  Valores no fim: ${valoresDe(evs[m.ate].para.passo)}`,
     ].join('\n');
   }).join('\n');

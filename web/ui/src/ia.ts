@@ -356,10 +356,10 @@ const contaDePlano = (s: ReturnType<typeof ler>) => !!s.iaProvedores.find((p) =>
 export async function perguntarDaExecucao(tipo: 'passo' | 'marcos', contexto: Record<string, unknown>, sinal: AbortSignal): Promise<{ texto: string; origem: string; nivel: NivelIa }> {
   const p = provedorAtual();
   if (!iaDisponivel() || !p) throw { erro: { codigo: 'sem_provedor', mensagem: 'Conecte uma IA para pedir a explicação.' } };
-  if (!navigator.onLine && !p.local) throw { erro: { codigo: 'sem_internet', mensagem: 'Você está sem internet. O pedido não saiu.' } };
+  if (!navigator.onLine && !p.local) throw { erro: { codigo: 'sem_internet', mensagem: 'Você está sem internet. O pedido não foi enviado.' } };
   if (!(await garantirModelo())) {
     const motivo = ler().iaModelos.erro;
-    throw { erro: { codigo: 'sem_modelo', mensagem: motivo ? `Não consegui a lista de modelos do ${p.nome}: ${motivo}` : `O ${p.nome} não listou nenhum modelo. Escolha um em Preferências.` } };
+    throw { erro: { codigo: 'sem_modelo', mensagem: motivo ? `Não foi possível carregar a lista de modelos do ${p.nome}: ${motivo}` : `O ${p.nome} não listou nenhum modelo. Escolha um em Preferências.` } };
   }
   if (sinal.aborted || !(await avisarDestino(confirmarComTela)) || sinal.aborted) throw CANCELADO;
   const nivel = nivelIa();

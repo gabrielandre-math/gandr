@@ -30,7 +30,7 @@ export interface Pedido {
   valores: Map<string, Set<string>>;
 }
 
-export const DE_OUTRO_JEITO = 'Explica de outro jeito';
+export const DE_OUTRO_JEITO = 'Explicar de outro jeito';
 const NENHUMA: Fala[] = [];
 /** Conversas guardadas, no máximo: as mais antigas saem. */
 const GUARDA = 300;

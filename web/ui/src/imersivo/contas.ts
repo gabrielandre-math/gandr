@@ -38,8 +38,8 @@ const VEZES: Record<string, string> = { '*': 'vezes', '+': 'mais', '-': 'menos',
 const PRONTAS: Record<string, (xs: string[], r: string) => string> = {
   maximo: (xs, r) => (xs.length > 1 ? `O maior entre ${lista(xs)} é ${r}.` : `O maior é ${r}.`),
   minimo: (xs, r) => (xs.length > 1 ? `O menor entre ${lista(xs)} é ${r}.` : `O menor é ${r}.`),
-  absoluto: ([x], r) => `${x} sem o sinal é ${r}.`,
-  raiz: ([x], r) => `A raiz de ${x} é ${r}.`,
+  absoluto: ([x], r) => `O valor absoluto de ${x} é ${r}.`,
+  raiz: ([x], r) => `A raiz quadrada de ${x} é ${r}.`,
   piso: ([x], r) => `${x} arredondado para baixo é ${r}.`,
   teto: ([x], r) => `${x} arredondado para cima é ${r}.`,
   arredondar: ([x, casas], r) => `${x} arredondado${casas ? `, com ${casas} ${casas === '1' ? 'casa' : 'casas'},` : ''} é ${r}.`,
@@ -49,9 +49,9 @@ const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1
 /** `O maior entre 7 e 9 é 9.` */
 export const fraseDaPronta = (nome: string, args: string[], r: string) => PRONTAS[nome](args, r);
 const DOS_BITS: Record<string, string> = {
-  '&': 'fica 1 só onde os dois têm 1',
-  '|': 'fica 1 onde pelo menos um tem 1',
-  '^': 'fica 1 onde os dois são diferentes',
+  '&': 'o bit fica 1 quando os dois são 1',
+  '|': 'o bit fica 1 quando pelo menos um é 1',
+  '^': 'o bit fica 1 quando os dois são diferentes',
 };
 const LETRAS = 26;
 
@@ -74,6 +74,7 @@ export function fraseDaConta(c: { esq: { valor: string }; op: string; dir: { val
   if (c.op === '%') return `${a} dividido por ${b} deixa resto ${r}.`;
   if (DOS_BITS[c.op]) return `${a} ${c.op} ${b} dá ${r}: ${DOS_BITS[c.op]}.`;
   if (c.op === '<<' || c.op === '>>') return `${a} ${c.op} ${b} dá ${r}${b === '0' ? '' : `: os bits andam ${b} ${b === '1' ? 'casa' : 'casas'} para a ${c.op === '<<' ? 'esquerda' : 'direita'}`}.`;
+  if (c.op === '+' && r[0] === '"') return `${a} mais ${b} forma ${r}.`;
   // a divisão de inteiros joga fora o que sobra
   const sobra = /^[/\\]$/.test(c.op) && [a, b, r].every((x) => /^\d+$/.test(x)) ? Number(a) - Number(b) * Number(r) : 0;
   return `${a} ${VEZES[c.op] ?? c.op} ${b} dá ${r}${sobra > 0 ? `, e ${sobra === 1 ? 'sobra' : 'sobram'} ${sobra}` : ''}.`;
@@ -185,6 +186,8 @@ export const contaDaLinha = (l: Linha) => ({ esq: l.esq ?? l.chama!.args[0], op:
 /** `i + 1`: conta de passar de casa em casa, que não precisa ser aberta. */
 export const facil = (o: OperandoLido) => !o.pronta && !o.dentro?.length && (!o.conta || (/^[+-]$/.test(o.conta.op) && !o.conta.esq.conta && !o.conta.dir.conta && (/^\d+$/.test(o.conta.dir.texto) || /^\d+$/.test(o.conta.esq.texto))));
 
+/** `n!.esq` se lê `n.esq`. */
+const semSinal = (t: string) => t.replace(/([\p{L}\d_\])])[!?](?=\.)/gu, '$1');
 const PERTENCE = /^(contem|contém|inclui|contemChave|contémChave|temChave|contemValor|contémValor)$/;
 const VAZIO = /^(vazi[oa]|estaVazi[oa]|estáVazi[oa]|ehVazi[oa])$/;
 
@@ -216,27 +219,27 @@ function pergunta(q: PerguntaLida, de: De): { antes: Feita; linha: Linha; frase:
     if (nulo && (dir.texto === 'nulo' || esq.texto === 'nulo') && /^[!=]=$/.test(q.op)) {
       const quem = dir.texto === 'nulo' ? esq : dir;
       [linha.esq, linha.dir] = [{ ...(quem === esq ? a : b), valor: cortar(quem.texto, LETRAS) }, { valor: 'nulo', nome: 'nulo', de: null }];
-      frase = q.op === '==' ? `${quem.texto} é nulo?` : `${quem.texto} guarda alguma coisa?`;
+      frase = q.op === '==' ? `${semSinal(quem.texto)} é nulo?` : `${semSinal(quem.texto)} é diferente de nulo?`;
     } else if (resto) frase = `${mostrar(resto.esq)} dividido por ${mostrar(resto.dir)} deixa resto ${q.op === '==' ? '' : `${EM_PALAVRAS[q.op].replace(/^é /, '')} `}${b.valor}?`;
-    else if (/^(verdadeiro|falso)$/.test(dir.texto) && q.op === '==') frase = `${esq.com ?? esq.texto} é ${dir.texto}?`;
+    else if (/^(verdadeiro|falso)$/.test(dir.texto) && q.op === '==') frase = `${semSinal(esq.com ?? esq.texto)} é ${dir.texto}?`;
     else frase = `${a.valor} ${EM_PALAVRAS[q.op]} ${b.valor}?`;
     return { ...nada, linha, frase };
   }
   if (q.vale) {
     const t = q.vale.com ?? q.vale.texto;
-    return { ...nada, linha: { ...fecho(q.sim), texto: t, esq: { valor: t, nome: t, de: de(q.vale.texto) } }, frase: `${t}?` };
+    return { ...nada, linha: { ...fecho(q.sim), texto: t, esq: { valor: t, nome: t, de: de(q.vale.texto) } }, frase: /^(verdadeiro|falso)$/.test(t) ? `A condição é ${t}?` : `${semSinal(t)} é verdadeiro?` };
   }
   const args = (q.args ?? []).map(mostrar);
   const valor = q.valor ?? null;
   const dono = valor !== null && valor.length <= 16 ? valor : (q.dono ?? '');
   const chamada = `${dono ? `${dono}.` : ''}${q.chama}(${args.join(', ')})`;
-  if (dono && PERTENCE.test(q.chama!) && args.length === 1) return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${args[0]} ${valor === null ? 'já está em' : 'aparece em'} ${dono}?` };
+  if (dono && PERTENCE.test(q.chama!) && args.length === 1) return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${args[0]} ${valor === null ? 'está em' : 'aparece em'} ${dono}?` };
   if (dono && VAZIO.test(q.chama!) && !args.length) {
     // `nao fila.vazio()` já se pergunta do lado certo
     const sim = q.sim !== !!q.nega;
-    return { ...nada, sim, nega: false, linha: { ...fecho(sim), texto: q.nega ? `nao ${chamada}` : chamada }, frase: q.nega ? `Ainda tem alguma coisa em ${dono}?` : `${dono} está sem nada?` };
+    return { ...nada, sim, nega: false, linha: { ...fecho(sim), texto: q.nega ? `nao ${chamada}` : chamada }, frase: q.nega ? `${semSinal(dono)} tem algum item?` : `${semSinal(dono)} está ${/a$/.test(q.chama!) ? 'vazia' : 'vazio'}?` };
   }
-  return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${chamada}?` };
+  return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${semSinal(chamada)} devolve verdadeiro?` };
 }
 
 /** O que a resposta faz, quando ela não é óbvia: mais de uma pergunta, um `nao` na frente ou um laço que olha no fim. */
@@ -244,9 +247,9 @@ function entao(c: Conta): string {
   const v = c.vale;
   if (v === undefined) return '';
   if (c.papel === 'se') return v ? ' Então entra no se.' : c.senao ? ' Então vai para o senao.' : ' Então não entra no se.';
-  if (c.papel === 'enquanto') return v ? ' Então dá mais uma volta.' : ' Então o laço termina.';
-  if (c.papel === 'faz') return v ? ' Então repete.' : ' Então o laço termina.';
-  if (c.papel === 'ate') return v ? ' Então o laço termina.' : ' Então repete.';
+  if (c.papel === 'enquanto') return v ? ' Então o laço continua.' : ' Então o laço termina.';
+  if (c.papel === 'faz') return v ? ' Então o laço continua.' : ' Então o laço termina.';
+  if (c.papel === 'ate') return v ? ' Então o laço termina.' : ' Então o laço continua.';
   return '';
 }
 
@@ -270,19 +273,19 @@ export function perguntado(c: Conta, de: De): (Perguntado & { frase: [string, st
   const linhas = ps.flatMap((p) => (abre(p) ? [...p.antes.linhas.slice(-3), p.linha] : [p.linha]));
   const composta = ps.length > 1 || u.nega || linhas.length > 1;
   const fim = c.papel === 'ate' || c.papel === 'faz' || ps.length > 1 || u.nega ? entao(c) : '';
-  const resto = c.pulou ? ' O resto nem precisa ser olhado.' : '';
+  const resto = c.pulou ? ' O resto da condição não é testado.' : '';
   // de muitas perguntas, a frase conta as últimas: a faixa mostra as outras
   const ditas = ps.slice(ps.length > 3 ? -1 : -3);
   const diz = (p: (typeof ps)[number], i: number) => {
     const n = ps.length - ditas.length + i;
     const j = c.perguntas![n].junta;
     const contas = abre(p) ? p.antes.frases.slice(-3).map(([x]) => `${x} `).join('') : '';
-    return n && j ? `${contas}${maiuscula(j)} ${p.frase.replace(/^(Ainda|Não)\b/u, (x) => x.toLowerCase())}` : `${contas}${p.frase}`;
+    return n && j ? `${contas}${maiuscula(j)} ${p.frase}` : `${contas}${p.frase}`;
   };
   // muitas perguntas com a mesma resposta: a faixa mostra cada uma, e a frase diz a conta delas
   const outras = ps.slice(0, -1);
   const iguais = ps.length > 3 && outras.every((p) => p.sim === outras[0].sim);
-  const resumo = ps.length > 3 ? `${iguais ? `As ${outras.length} primeiras perguntas dão ${outras[0].sim ? 'Sim' : 'Não'}` : outras.map((p) => (p.sim ? 'Sim' : 'Não')).join(', ')}. ` : '';
+  const resumo = ps.length > 3 ? `As ${outras.length} primeiras ${iguais && !outras.some((p) => p.nega) ? `condições são ${outras[0].sim ? 'verdadeiras' : 'falsas'}` : `respostas são ${iguais ? (outras[0].sim ? 'Sim' : 'Não') : lista(outras.map((p) => (p.sim ? 'Sim' : 'Não')))}`}. ` : '';
   const cedo = resumo + ditas.slice(0, -1).map((p, i) => `${diz(p, i)} ${p.sim ? 'Sim' : 'Não'}. `).join('');
   let depois = `${resto}${fim}`;
   const antes = `${cedo}${diz(u, ditas.length - 1)} `;
