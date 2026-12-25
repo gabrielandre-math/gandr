@@ -1,0 +1,12 @@
+var dia = 3;
+escolha dia {
+    caso 1: escreva("domingo");
+    caso 2:
+        var x = 2;
+        escreva(x);
+    caso 3: {
+        escreva("bloco");
+    }
+    padrao:
+        escreva("outro");
+}

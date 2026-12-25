@@ -1,0 +1,7 @@
+var soma = 0;
+para i de 1 ate 10 faca
+    se i % 2 == 0 entao
+        soma += i;
+    fimse
+fimpara
+escreva(soma);

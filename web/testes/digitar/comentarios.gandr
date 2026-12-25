@@ -1,0 +1,10 @@
+// programa de teste
+/* bloco
+   de comentario */
+funcao f() {
+    // dentro
+    escreva("a"); // no fim
+    /* curto */
+    escreva("b");
+}
+f();

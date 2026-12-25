@@ -1,0 +1,7 @@
+/**
+ * Soma dois numeros.
+ */
+funcao soma(a: inteiro, b: inteiro): inteiro {
+    retorna a + b;
+}
+escreva(soma(1, 2));

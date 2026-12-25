@@ -1,0 +1,7 @@
+tente {
+    falhar "x";
+} pegue (erro) {
+    escreva("e");
+} finalmente {
+    escreva("f");
+}

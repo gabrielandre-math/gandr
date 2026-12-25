@@ -1,0 +1,17 @@
+interface Falante {
+    falar(): texto;
+}
+enumeracao Cor {
+    Vermelho,
+    Verde,
+    Azul
+}
+registro Ponto {
+    x: real;
+    y: real;
+}
+classe Pessoa implementa Falante {
+    falar(): texto {
+        retorna "oi";
+    }
+}

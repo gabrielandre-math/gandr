@@ -1,0 +1,8 @@
+funcao f(n: inteiro) {
+    para i de 1 ate n faca
+        se i > 1 {
+            escreva(i);
+        }
+    fimpara
+}
+f(3);

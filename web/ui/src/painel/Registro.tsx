@@ -1,8 +1,13 @@
 // A aba Registro do painel: quem mudou o quê na turma, do mais novo para o
 // mais antigo. O servidor guarda as últimas mudanças dos professores, sem
-// senhas, códigos, links nem listas de alunos.
+// senhas, códigos, links nem listas de alunos. Dá para filtrar pelo tipo de
+// mudança e procurar por nome ou detalhe.
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Search } from 'lucide-react';
+import { Campo, Pessoa, Segmento, Vazio } from '../componentes/ui';
 import { api } from './api';
-import { quando, Situacao, useDados } from './comum';
+import { EsqueletoDeTabela, Link, quando, Situacao, useBusca, useDados } from './comum';
 
 interface Acao {
   quando: number;
@@ -82,38 +87,99 @@ function nomeDaAcao(acao: string) {
   return NOMES.find(([r]) => r.test(acao))?.[1] ?? acao;
 }
 
+type Tipo = 'tudo' | 'notas' | 'atividades' | 'alunos' | 'turma';
+
+function tipoDaAcao(acao: string): Exclude<Tipo, 'tudo'> {
+  if (/^(nota|dica)$/.test(acao)) return 'notas';
+  if (/^(atividades|prova$|exercicio\/)/.test(acao)) return 'atividades';
+  if (/^alunos\//.test(acao)) return 'alunos';
+  return 'turma';
+}
+
+const TIPOS: { valor: Tipo; rotulo: string }[] = [
+  { valor: 'tudo', rotulo: 'Tudo' },
+  { valor: 'notas', rotulo: 'Notas e dicas' },
+  { valor: 'atividades', rotulo: 'Atividades e provas' },
+  { valor: 'alunos', rotulo: 'Alunos' },
+  { valor: 'turma', rotulo: 'Turma' },
+];
+
 export function AbaRegistro() {
   const r = useDados(() => api<Registro>('GET', 'registro'), []);
-  const acoes = r.dados?.acoes ?? [];
+  const [tipo, setTipo] = useState<Tipo>('tudo');
+  const busca = useBusca();
+  const acoes = useMemo(() => (r.dados?.acoes ?? []).map((a, i) => ({ a, i, tipo: tipoDaAcao(a.acao), detalhe: r.dados ? textoDoDetalhe(a, r.dados) : '' })), [r.dados]);
+  const conta = useMemo(() => {
+    const c: Record<Tipo, number> = { tudo: acoes.length, notas: 0, atividades: 0, alunos: 0, turma: 0 };
+    for (const x of acoes) c[x.tipo]++;
+    return c;
+  }, [acoes]);
+  const linhas = acoes.filter((x) => (tipo === 'tudo' || x.tipo === tipo) && busca.bate(x.a.nome, nomeDaAcao(x.a.acao), x.detalhe));
   return (
-    <Situacao carregando={r.carregando && !r.dados} erro={r.erro} vazio={!!r.dados && acoes.length === 0 && 'Nenhuma mudança registrada ainda. Publicar, editar, importar alunos e dar nota aparecem aqui.'}>
-      <section className="pn-registro">
-        <p className="pn-texto-2">{acoes.length === 1 ? 'A última mudança feita' : `As últimas ${acoes.length} mudanças feitas`} pelos professores nesta turma. Senhas, códigos, links e listas de alunos ficam de fora.</p>
-        <div className="pn-tabela-rolagem">
-          <table className="tm-tabela">
-            <thead>
-              <tr>
-                <th>Quando</th>
-                <th>Quem</th>
-                <th>O que</th>
-                <th>Detalhe</th>
-              </tr>
-            </thead>
-            <tbody>
-              {acoes.map((a, i) => (
-                <tr key={i}>
-                  <td className="pn-texto-2" title={new Date(a.quando * 1000).toLocaleString('pt-BR')}>
-                    {quando(a.quando)}
-                  </td>
-                  <td>{a.nome}</td>
-                  <td>{nomeDaAcao(a.acao)}</td>
-                  <td className="pn-registro-detalhe pn-texto-2">{r.dados && textoDoDetalhe(a, r.dados)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </Situacao>
+    <div className="pt">
+      <Situacao carregando={r.carregando && !r.dados} erro={r.erro} tentar={r.recarregar} esqueleto={<EsqueletoDeTabela colunas={4} linhas={8} />}>
+        {r.dados &&
+          (acoes.length === 0 ? (
+            <Vazio titulo="Nenhuma mudança registrada ainda">Publicar, editar, importar alunos e dar nota aparecem aqui, com quem fez e quando.</Vazio>
+          ) : (
+            <>
+              <p className="pt-texto">
+                {acoes.length === 1 ? 'A última mudança feita' : `As últimas ${acoes.length} mudanças feitas`} pelos professores nesta turma. Senhas, códigos, links e listas de
+                alunos ficam de fora.
+              </p>
+              <div className="pt-ferramentas">
+                <Segmento rotulo="Que mudanças mostrar" valor={tipo} aoMudar={setTipo} opcoes={TIPOS.filter((t) => t.valor === 'tudo' || conta[t.valor]).map((t) => ({ ...t, conta: conta[t.valor] }))} />
+                <Campo antes={<Search size={14} />} value={busca.termo} onChange={(e) => busca.setTermo(e.target.value)} placeholder="Procurar no registro" aria-label="Procurar no registro" />
+              </div>
+              <div className="pt-grade-rolagem">
+                <table className="pt-grade">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="pt-col-quando">
+                        Quando
+                      </th>
+                      <th scope="col">Quem</th>
+                      <th scope="col">O que</th>
+                      <th scope="col">Detalhe</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <AnimatePresence initial={false}>
+                      {linhas.map(({ a, i, detalhe }) => (
+                        <motion.tr key={i} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.18 }}>
+                          <td className="pt-col-quando pt-mudo pt-sem-quebra" title={new Date(a.quando * 1000).toLocaleString('pt-BR')}>
+                            {quando(a.quando)}
+                          </td>
+                          <td>
+                            <span className="pt-aluno">
+                              <Pessoa nome={a.nome} tamanho={22} />
+                              <span>{a.nome}</span>
+                            </span>
+                          </td>
+                          <td className="pt-sem-quebra">{nomeDaAcao(a.acao)}</td>
+                          <td className="pt-texto-longo pt-mudo">{detalhe}</td>
+                        </motion.tr>
+                      ))}
+                    </AnimatePresence>
+                  </tbody>
+                </table>
+                {!linhas.length && (
+                  <p className="pt-vazio-curto">
+                    Nada neste filtro.{' '}
+                    <Link
+                      aoClicar={() => {
+                        setTipo('tudo');
+                        busca.setTermo('');
+                      }}
+                    >
+                      Mostrar tudo
+                    </Link>
+                  </p>
+                )}
+              </div>
+            </>
+          ))}
+      </Situacao>
+    </div>
   );
 }

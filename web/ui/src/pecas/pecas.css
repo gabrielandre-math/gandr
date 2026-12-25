@@ -1,0 +1,121 @@
+/* Vitrine das peças (pecas.html). */
+.vt {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 28px 80px;
+  font-family: var(--fonte);
+  color: var(--texto);
+}
+.vt-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 36px;
+}
+.vt-topo h1 {
+  margin: 14px 0 6px;
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.vt-topo p {
+  margin: 0;
+  max-width: 620px;
+  color: var(--texto-2);
+  line-height: 1.55;
+}
+.vt-peca {
+  padding: 28px 0;
+  border-top: 1px solid var(--borda);
+}
+.vt-peca > header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.vt-peca h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+.vt-peca > header p {
+  margin: 0;
+  color: var(--texto-3);
+  font-size: 13.5px;
+}
+.vt-estados {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+}
+.vt-estado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-superficie);
+  background: var(--superficie);
+  min-width: 0;
+}
+.vt-estado.largo {
+  grid-column: span 2;
+}
+.vt-rotulo {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--texto-3);
+}
+.vt-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.vt-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vt-grande {
+  font-size: 30px;
+  font-weight: 650;
+}
+.vt-erro {
+  margin: 8px 0 0;
+}
+.vt-capa-titulo {
+  font-size: 18px;
+  font-weight: 650;
+}
+@media (max-width: 700px) {
+  .vt-estado.largo {
+    grid-column: auto;
+  }
+  .vt-topo {
+    flex-direction: column;
+  }
+}
+.vt-agora {
+  margin: 0;
+}
+.vt-grade {
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--superficie);
+}
+.vt-grade td {
+  min-width: 128px;
+  border-right: 1px solid var(--borda);
+}
+.vt-grade td:last-child {
+  border-right: 0;
+}
+.vt-grade tr + tr td {
+  border-top: 1px solid var(--borda);
+}

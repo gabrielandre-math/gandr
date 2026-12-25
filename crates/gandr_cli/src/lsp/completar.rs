@@ -9,12 +9,14 @@ use std::path::{Path, PathBuf};
 
 use gandr_diagnosticos::sem_acentos;
 use gandr_semantica::nativas::MODULOS_PADRAO;
+use gandr_semantica::Receptor;
 use gandr_semantica::{Tipo, NATIVAS};
-use gandr_sintaxe::ast::{TipoClasse, Visibilidade};
+use gandr_sintaxe::ast::{Nivel, TipoClasse, Visibilidade};
 
-use super::indice::{classe_por_nome, modulo_padrao, Especie};
+use super::indice::{classe_por_nome, modulo_padrao, receptor_de, Especie};
 use super::recursos::{
     arquivos_vizinhos, assinatura, eh_letra, inicio_da_palavra, item, numa_linha, pilha_aberta,
+    tipo_da_expressao,
 };
 use super::{Documento, Estado, Idioma, Servidor};
 use crate::json::Json;
@@ -50,6 +52,10 @@ pub fn ordenado(mut j: Json, cat: u8, dist: usize) -> Json {
         .to_string();
     j.inserir("sortText", chave(cat, dist, &r));
     j
+}
+
+fn txt_de(j: &Json, k: &str) -> String {
+    j.obter(k).and_then(Json::texto).unwrap_or("").to_string()
 }
 
 fn categoria(j: &Json) -> u8 {
@@ -477,6 +483,437 @@ pub fn pelo_tipo(itens: &mut [Json], esperado: Option<&str>) {
     }
 }
 
+// ----- programa pela metade ----------------------------------------------------------------
+
+/// Acima disto (umas 2.500 linhas) o texto não é analisado de novo só para completar: a
+/// resposta demoraria mais do que a próxima tecla.
+const TEXTO_GRANDE: usize = 60_000;
+
+/// Nome de mentira posto no lugar da palavra: a expressão pela metade vira uma inteira.
+const NOME_DE_MENTIRA: &str = "__completar";
+
+/// Um erro de sintaxe que atrapalha a leitura do resto (faltar `;` não atrapalha).
+fn atrapalha(d: &gandr_diagnosticos::Diagnostico) -> bool {
+    d.codigo.starts_with("E1") && d.codigo != "E1011"
+}
+
+/// Troca a linha por espaços, sem mudar o tamanho dela. A chave que ela abre ou fecha
+/// fica, para os blocos em volta continuarem os mesmos.
+fn apagar_linha(t: &mut [u8], ini: usize, fim: usize) {
+    let linha = &t[ini..fim];
+    let conta = |c: u8| linha.iter().filter(|x| **x == c).count();
+    let (abre, fecha) = (conta(b'{'), conta(b'}'));
+    let fica = match abre.cmp(&fecha) {
+        std::cmp::Ordering::Greater => linha.iter().rposition(|c| *c == b'{'),
+        std::cmp::Ordering::Less => linha.iter().position(|c| *c == b'}'),
+        std::cmp::Ordering::Equal => None,
+    };
+    for (k, c) in t[ini..fim].iter_mut().enumerate() {
+        if Some(k) != fica {
+            *c = b' ';
+        }
+    }
+}
+
+/// A análise do texto como ele ficaria com a palavra do cursor escrita, sem as linhas
+/// com erro de sintaxe e com os blocos abertos fechados. Só quando o texto tem erro que
+/// atrapalha: é o que mantém as variáveis e os membros na lista enquanto o programa está
+/// pela metade.
+pub fn analise_consertada(
+    s: &Servidor,
+    doc: &Documento,
+    palavra: usize,
+    pos: usize,
+) -> Option<Estado> {
+    let texto = &doc.texto;
+    let est = doc.estado.as_deref()?;
+    if texto.len() > TEXTO_GRANDE || !est.an.erros_sintaxe {
+        return None;
+    }
+    let ini_linha = texto[..palavra].rfind('\n').map_or(0, |i| i + 1);
+    let antes = texto[ini_linha..palavra].trim();
+    let no_corpo_da_classe = antes.is_empty() && classe_ao_redor(texto, palavra).is_some();
+    let depois_de_valor = texto[ini_linha..palavra].ends_with(' ')
+        && antes.ends_with(|c: char| eh_letra(c) || matches!(c, ')' | ']' | '"'))
+        && !PEDEM_VALOR.iter().any(|p| termina_com_palavra(antes, p));
+    let mentira = if no_corpo_da_classe || depois_de_valor {
+        ""
+    } else {
+        NOME_DE_MENTIRA
+    };
+    let mut t = format!("{}{mentira}{}", &texto[..palavra], &texto[pos..]).into_bytes();
+    let mut nova: Option<Estado> = None;
+    for volta in 0..2 {
+        let erros: Vec<usize> = nova
+            .as_ref()
+            .unwrap_or(est)
+            .an
+            .diagnosticos
+            .iter()
+            .filter(|d| atrapalha(d))
+            .filter_map(|d| d.rotulos.first().map(|r| r.span.inicio as usize))
+            .map(|i| match nova {
+                // os erros da primeira análise estão nas posições do texto do editor
+                None if i >= pos => i + mentira.len() - (pos - palavra),
+                _ => i,
+            })
+            .filter(|i| *i <= t.len())
+            .collect();
+        if erros.is_empty() {
+            break;
+        }
+        for i in erros {
+            let ini = t[..i]
+                .iter()
+                .rposition(|c| *c == b'\n')
+                .map_or(0, |k| k + 1);
+            // o erro no começo da linha costuma ser da linha de cima, que ficou pela metade
+            let mut alvo = ini;
+            if t[ini..i].iter().all(u8::is_ascii_whitespace) {
+                let mut fim = ini;
+                while fim > 0 {
+                    let l = t[..fim - 1]
+                        .iter()
+                        .rposition(|c| *c == b'\n')
+                        .map_or(0, |k| k + 1);
+                    if let Some(c) = t[l..fim - 1].iter().rfind(|c| !c.is_ascii_whitespace()) {
+                        if !matches!(c, b';' | b'{' | b'}') {
+                            alvo = l;
+                        }
+                        break;
+                    }
+                    fim = l;
+                }
+            }
+            let fim = t[alvo..]
+                .iter()
+                .position(|c| *c == b'\n')
+                .map_or(t.len(), |k| alvo + k);
+            // a linha do cursor só some se, com o nome de mentira, ela ainda atrapalha
+            if alvo != ini_linha || volta > 0 {
+                apagar_linha(&mut t, alvo, fim);
+            }
+        }
+        let limpo = String::from_utf8(t.clone()).ok()?;
+        let mut inteiro = limpo.clone();
+        for (c, _, _) in pilha_aberta(&limpo, limpo.len()).into_iter().rev() {
+            inteiro.push_str(match c {
+                b'(' => ")",
+                b'[' => "]",
+                _ => "\n}",
+            });
+        }
+        nova = Some(s.analisar_texto(doc, &inteiro));
+    }
+    let mut nova = nova?;
+    // as posições até a palavra são as do editor: `no_estado` compara com este texto
+    nova.texto = format!("{}{}", &texto[..palavra], &nova.texto[palavra..]);
+    Some(nova)
+}
+
+/// Depois destas palavras vem um valor.
+const PEDEM_VALOR: &[&str] = &[
+    "se", "enquanto", "ate", "até", "de", "em", "passo", "e", "ou", "nao", "não", "retorna",
+    "retornar", "novo", "escolha", "falhar", "produzir", "contem", "contém", "senao", "senão",
+    "faca", "faça", "entao", "então", "caso", "é", "tendo", "aguardar",
+];
+
+// ----- onde cabe um tipo ---------------------------------------------------------------------
+
+/// Entre o nome declarado e a posição só há o `=` e o começo do valor?
+pub fn no_proprio_valor(est: &Estado, fim_do_nome: usize, pos: usize) -> bool {
+    est.texto
+        .get(fim_do_nome..pos)
+        .is_some_and(|t| t.contains('=') && !t.contains([';', '\n', '{']))
+}
+
+/// O cabeçalho do que abriu em `abre`: o texto da instrução até ali.
+fn cabecalho_de(texto: &str, abre: usize) -> &str {
+    let ini = texto[..abre]
+        .rfind(['\n', ';', '{', '}'])
+        .map_or(0, |i| i + 1);
+    texto[ini..abre].trim()
+}
+
+fn tem_palavra(t: &str, palavras: &[&str]) -> bool {
+    t.split(|c: char| !eh_letra(c))
+        .any(|p| palavras.contains(&p))
+}
+
+const CORPO_DE_CLASSE: &[&str] = &[
+    "classe",
+    "interface",
+    "registro",
+    "enumeracao",
+    "enumeração",
+    "extensao",
+    "extensão",
+    "mescla",
+];
+
+/// A classe do método em que a posição está, pelas chaves ainda abertas.
+pub fn classe_do_metodo(texto: &str, pos: usize) -> Option<String> {
+    pilha_aberta(texto, pos)
+        .iter()
+        .rev()
+        .filter(|(c, _, _)| *c == b'{')
+        .find_map(|(_, abre, _)| {
+            let mut ps = cabecalho_de(texto, *abre)
+                .split(|c: char| !eh_letra(c))
+                .filter(|p| !p.is_empty());
+            ps.find(|p| CORPO_DE_CLASSE.contains(p))?;
+            ps.find(|p| !matches!(*p, "abstrata" | "abstrato" | "final"))
+                .map(str::to_string)
+        })
+}
+
+/// Depois do `:` de uma variável, de um parâmetro, de um campo ou de um retorno vem um
+/// tipo; depois do `:` de um `caso`, de um argumento nomeado ou de um dicionário, não.
+pub fn lugar_de_tipo(texto: &str, palavra: usize) -> bool {
+    let ini = texto[..palavra].rfind('\n').map_or(0, |i| i + 1);
+    let linha = texto[ini..palavra].trim();
+    let Some(antes) = linha.strip_suffix(':') else {
+        return depois_do_generico(linha);
+    };
+    let comeca = linha.split(|c: char| !eh_letra(c)).next().unwrap_or("");
+    if matches!(comeca, "caso" | "padrao" | "padrão" | "outrocaso") {
+        return false;
+    }
+    // não depende do que ficou aberto nas linhas de cima
+    let declara = matches!(
+        comeca,
+        "var" | "variavel" | "variável" | "const" | "constante" | "fixo"
+    ) && !antes.contains(['=', '(', '[', '{']);
+    let retorno = antes.ends_with(')') && tem_palavra(antes, &["funcao", "função"]);
+    if declara || retorno {
+        return true;
+    }
+    let pilha = pilha_aberta(texto, palavra);
+    let no_corpo = |k: Option<&(u8, usize, usize)>| {
+        k.is_some_and(|(c, abre, _)| {
+            *c == b'{' && tem_palavra(cabecalho_de(texto, *abre), CORPO_DE_CLASSE)
+        })
+    };
+    match pilha.last() {
+        Some((b'(', abre, _)) => {
+            let cab = cabecalho_de(texto, *abre);
+            tem_palavra(
+                cab,
+                &[
+                    "funcao",
+                    "função",
+                    "construtor",
+                    "pegue",
+                    "pegar",
+                    "registro",
+                ],
+            ) || cab.is_empty()
+                || cab.ends_with(['(', ',', '='])
+                || no_corpo(pilha.iter().rev().nth(1)) && !cab.contains('=')
+        }
+        Some((b'[', _, _)) => false,
+        topo => no_corpo(topo),
+    }
+}
+
+/// Dentro do `<` de `Pilha<` ou de `dicionario<texto, `.
+fn depois_do_generico(linha: &str) -> bool {
+    let Some(i) = linha.rfind('<') else {
+        return false;
+    };
+    let dentro = linha[i + 1..].trim();
+    if !(dentro.is_empty() || dentro.ends_with(',')) || dentro.contains(['>', '(', ')', ';']) {
+        return false;
+    }
+    let nome = &linha[inicio_da_palavra(linha, i)..i];
+    nome.starts_with(char::is_uppercase) || matches!(nome, "dicionario" | "dicionário" | "conjunto")
+}
+
+// ----- enumeração no `caso` --------------------------------------------------------------------
+
+/// Em `caso |`, as variantes da enumeração do `escolha` que ainda não têm um caso.
+pub fn variantes_no_caso(doc: &Documento, est: Option<&Estado>, palavra: usize) -> Vec<Json> {
+    let texto = &doc.texto;
+    let ini_linha = texto[..palavra].rfind('\n').map_or(0, |i| i + 1);
+    let antes = texto[ini_linha..palavra].trim();
+    if antes != "caso" && !(antes.starts_with("caso ") && antes.ends_with([',', '|'])) {
+        return Vec::new();
+    }
+    let (Some(est), Some((b'{', abre, _))) = (est, pilha_aberta(texto, palavra).last().copied())
+    else {
+        return Vec::new();
+    };
+    let ini = texto[..abre].rfind('\n').map_or(0, |i| i + 1);
+    let Some(k) = texto[ini..abre].find("escolha ") else {
+        return Vec::new();
+    };
+    let ini = ini + k + "escolha ".len();
+    let fim = ini + texto[ini..abre].trim_end().len();
+    let t = match tipo_da_expressao(est, texto, ini, fim) {
+        Some(Tipo::Opcional(t)) => *t,
+        Some(t) => t,
+        None => return Vec::new(),
+    };
+    let Tipo::Objeto(rc) = t else {
+        return Vec::new();
+    };
+    let Some(info) = est.an.ctx.classes.get(rc.id as usize) else {
+        return Vec::new();
+    };
+    // os casos desta `escolha`, sem a linha do cursor
+    let fim_linha = texto[palavra..]
+        .find('\n')
+        .map_or(texto.len(), |i| palavra + i);
+    let ate = texto[fim_linha..]
+        .find("\n}")
+        .map_or(texto.len(), |i| fim_linha + i);
+    let casos: Vec<&str> = [&texto[abre..palavra], &texto[fim_linha..ate]]
+        .iter()
+        .flat_map(|t| t.lines())
+        .map(str::trim)
+        // a linha do cursor é só `caso`
+        .filter(|l| l.starts_with("caso "))
+        .collect();
+    let usada = |nome: &str| {
+        casos.iter().any(|l| {
+            l.match_indices(nome).any(|(i, _)| {
+                !l[i + nome.len()..].starts_with(eh_letra) && !l[..i].ends_with(eh_letra)
+            })
+        })
+    };
+    // `caso Verde` ou `caso Cor.Verde`: segue o jeito dos casos que já estão escritos
+    let com_dono = casos.is_empty() || casos.iter().any(|l| l.contains(&format!("{}.", info.nome)));
+    info.variantes
+        .iter()
+        .filter(|v| !usada(&v.nome))
+        .map(|v| {
+            let n = if com_dono {
+                format!("{}.{}", info.nome, v.nome)
+            } else {
+                v.nome.clone()
+            };
+            (n, v)
+        })
+        .enumerate()
+        .map(|(i, (n, v))| {
+            let j = item(&n, 20, Some(format!("variante de {}", info.nome)), None);
+            let j = if v.campos.is_empty() {
+                j
+            } else {
+                let c: Vec<&str> = v.campos.iter().map(|(n, _)| n.as_str()).collect();
+                j.com("insertText", format!("{n}({})", c.join(", ")))
+            };
+            ordenado(j, TIPO_EXATO, i)
+        })
+        .collect()
+}
+
+// ----- o nível do programa ----------------------------------------------------------------------
+
+/// O nível que o arquivo declara com `#nivel`, ou o da configuração.
+pub fn nivel_de(est: Option<&Estado>) -> Option<Nivel> {
+    let an = &est?.an;
+    let n = an.modulos.get(an.principal())?.arvore.nivel.as_ref()?.0;
+    (n < Nivel::Completo).then_some(n)
+}
+
+/// De onde vêm os itens: nomes soltos ou membros de um valor.
+#[derive(Clone, Copy)]
+pub enum Onde<'a> {
+    Nome,
+    Membro(Option<&'a Tipo>),
+}
+
+/// O primeiro nível em que o item pode ser usado.
+fn nivel_do_item(j: &Json, onde: Onde) -> Nivel {
+    let rotulo = j.obter("label").and_then(Json::texto).unwrap_or("");
+    let detalhe = j.obter("detail").and_then(Json::texto).unwrap_or("");
+    let tipo = j.obter("kind").and_then(Json::inteiro).unwrap_or(0);
+    if let Onde::Membro(t) = onde {
+        let r = t.and_then(receptor_de);
+        let avancado = r == Some(Receptor::Texto)
+            && tipo == 2
+            && !gandr_semantica::metodo_de_texto_basico(rotulo);
+        return if avancado || r.is_some() && detalhe.contains(": funcao(") {
+            Nivel::Algoritmos2
+        } else {
+            Nivel::Algoritmos1
+        };
+    }
+    match (tipo, rotulo) {
+        (
+            14,
+            "classe" | "interface" | "registro" | "enumeracao" | "extensao" | "mescla" | "novo"
+            | "isto" | "super" | "herda" | "implementa" | "construtor" | "publico" | "privado"
+            | "protegido" | "estatico" | "abstrata" | "abstrato" | "final" | "operador" | "obter"
+            | "definir" | "tente" | "pegue" | "finalmente" | "falhar" | "tendo" | "produzir" | "é"
+            | "exportar",
+        )
+        | (3, "refletir") => Nivel::Poo,
+        (14, "tarefa" | "aguardar" | "paralelo") | (25, "qualquer") => Nivel::Completo,
+        (14, "importar" | "modulo")
+        | (3 | 25, "conjunto" | "dicionario" | "tupla" | "enumerar" | "zipar")
+        | (9, _) => match rotulo {
+            "leia" | "inteiro" | "real" | "texto" => Nivel::Algoritmos1,
+            _ => Nivel::Algoritmos2,
+        },
+        (7 | 8, _) if matches!(detalhe, "classe embutida" | "erro da linguagem") => Nivel::Poo,
+        (3, _) if detalhe.contains(": funcao(") && !detalhe.contains("= nulo") => {
+            Nivel::Algoritmos2
+        }
+        _ if j.obter("additionalTextEdits").is_some() => {
+            if gandr_padrao_gandr::MODULOS
+                .iter()
+                .any(|m| detalhe.strip_prefix("de ") == Some(m.nome))
+            {
+                Nivel::Estruturas
+            } else if detalhe.contains('.') {
+                Nivel::Algoritmos2
+            } else {
+                Nivel::Algoritmos1
+            }
+        }
+        _ => Nivel::Algoritmos1,
+    }
+}
+
+/// As palavras e as funções soltas que o nível ainda não permite: o editor tem trechos e
+/// equivalentes de outras linguagens que não passam pela lista daqui.
+pub fn nomes_fora_do_nivel(nivel: Nivel, palavras: &[&str]) -> Vec<Json> {
+    let palavras = palavras.iter().map(|p| item(p, 14, None, None));
+    let funcoes = NATIVAS
+        .iter()
+        .filter(|n| !n.nome.contains('.'))
+        .map(|n| item(n.nome, 3, Some(format!("{}{}", n.nome, n.assinatura)), None));
+    palavras
+        .chain(funcoes)
+        .filter(|j| nivel_do_item(j, Onde::Nome) > nivel)
+        .map(|j| Json::Texto(txt_de(&j, "label")))
+        .collect()
+}
+
+/// O que o nível do programa ainda não permite vai para o fim da lista e diz de que
+/// disciplina é.
+pub fn fora_do_nivel(itens: &mut [Json], nivel: Option<Nivel>, onde: Onde) {
+    let Some(n) = nivel else {
+        return;
+    };
+    for j in itens.iter_mut() {
+        let minimo = nivel_do_item(j, onde);
+        if minimo <= n {
+            continue;
+        }
+        let ordem = j
+            .obter("sortText")
+            .and_then(Json::texto)
+            .unwrap_or("")
+            .to_string();
+        j.inserir("sortText", format!("9{ordem}"));
+        j.inserir("preselect", false);
+        j.inserir("gandr", Json::objeto().com("nivel", minimo.disciplina()));
+    }
+}
+
 // ----- argumentos nomeados ---------------------------------------------------------------
 
 /// `frete:` para cada parâmetro ainda não passado, no começo de um argumento.
@@ -497,11 +934,22 @@ pub fn argumentos_nomeados(s: &Servidor, doc: &Documento, p: &Json, palavra: usi
     if params.len() < 2 {
         return Vec::new();
     }
-    let (posicionais, nomes) = argumentos_escritos(texto, paren, palavra);
+    let (mut posicionais, nomes) = argumentos_escritos(texto, paren, palavra);
+    // `escreva(a, b, separador: "")`: o primeiro parâmetro leva todos os valores soltos
+    let chamada = &texto[inicio_da_palavra(texto, paren)..paren];
+    let variadica = NATIVAS
+        .iter()
+        .find(|n| n.nome == sem_acentos(chamada))
+        .and_then(|n| n.variadico);
+    if let Some(k) = variadica {
+        posicionais = posicionais.min(k + 1);
+    }
     params
         .iter()
         .enumerate()
-        .filter(|(i, (n, _))| *i >= posicionais && !nomes.contains(n) && !n.is_empty())
+        .filter(|(i, (n, _))| {
+            *i >= posicionais && variadica != Some(*i) && !nomes.contains(n) && !n.is_empty()
+        })
         .map(|(i, (n, t))| {
             let r = format!("{n}:");
             let j = item(
@@ -859,6 +1307,20 @@ pub fn importaveis(
         }
     }
 
+    // estruturas e algoritmos prontos
+    for m in gandr_padrao_gandr::MODULOS {
+        for (nome, k) in nomes_embutidos(m.nome) {
+            if vistos.contains(nome) || !comeca_parecido(nome, digitado) || !ja.insert(nome.clone())
+            {
+                continue;
+            }
+            let edicao = edicao_de_importar(doc, &importacoes, ponto, m.nome, Some(nome));
+            let j = item(nome, *k, Some(format!("de {}", m.nome)), None)
+                .com("additionalTextEdits", Json::Lista(vec![edicao]));
+            v.push(ordenado(j, IMPORTAR, 1));
+        }
+    }
+
     // módulos da biblioteca padrão
     for m in MODULOS_PADRAO {
         let prefixo = format!("{m}.");
@@ -913,6 +1375,80 @@ pub fn importaveis(
                     v.push(ordenado(j, IMPORTAR, 1));
                 }
             }
+        }
+    }
+    v
+}
+
+/// O que um módulo embutido (`estruturas`, `algoritmos`) exporta.
+pub fn exportacoes_embutidas(m: &gandr_padrao_gandr::ModuloEmbutido) -> Vec<Json> {
+    nomes_embutidos(m.nome)
+        .iter()
+        .map(|(n, k)| item(n, *k, Some(format!("de {}", m.nome)), None))
+        .collect()
+}
+
+/// Nome e espécie do que cada módulo embutido exporta, lidos uma vez só.
+fn nomes_embutidos(modulo: &str) -> &'static [(String, i64)] {
+    type Nomes = Vec<(&'static str, Vec<(String, i64)>)>;
+    static NOMES: std::sync::OnceLock<Nomes> = std::sync::OnceLock::new();
+    let todos = NOMES.get_or_init(|| {
+        gandr_padrao_gandr::MODULOS
+            .iter()
+            .map(|m| {
+                let v = exportacoes(m.codigo);
+                (m.nome, v.into_iter().map(|(n, k, _)| (n, k)).collect())
+            })
+            .collect()
+    });
+    todos
+        .iter()
+        .find(|(n, _)| *n == modulo)
+        .map_or(&[], |(_, v)| v)
+}
+
+/// Os nomes que o arquivo já trouxe com `importar { ... } de modulo`.
+pub fn importados(est: &Estado, so_tipos: bool) -> Vec<Json> {
+    use gandr_sintaxe::ast::{FormaImportacao, InstrK};
+    let ctx = &est.an.ctx;
+    let modulo = &est.an.modulos[est.an.principal()];
+    let mut v = Vec::new();
+    for i in &modulo.arvore.instrucoes {
+        let InstrK::Importar(imp) = &i.tipo else {
+            continue;
+        };
+        let FormaImportacao::Nomes(nomes) = &imp.forma else {
+            continue;
+        };
+        let Some(exportados) = modulo
+            .resolucao
+            .get(&imp.modulo)
+            .and_then(|c| ctx.modulos.get(c))
+        else {
+            continue;
+        };
+        for (n, _, d) in nomes {
+            let Some((_, g)) = exportados.iter().find(|(e, _)| e == n) else {
+                continue;
+            };
+            let Some(info) = ctx.globais.get(*g as usize) else {
+                continue;
+            };
+            let t = ctx.resolver(&info.tipo);
+            let k = match &t {
+                Tipo::Classe(rc) => match ctx.classes.get(rc.id as usize).map(|c| c.tipo) {
+                    Some(TipoClasse::Interface) => 8,
+                    Some(TipoClasse::Enumeracao) => 13,
+                    Some(TipoClasse::Registro) => 22,
+                    _ => 7,
+                },
+                Tipo::Funcao(..) => 3,
+                _ => 6,
+            };
+            if so_tipos && matches!(k, 3 | 6) {
+                continue;
+            }
+            v.push(item(&d.nome, k, Some(t.to_string()), None));
         }
     }
     v
@@ -1119,6 +1655,13 @@ pub fn inicio_da_expressao(texto: &str, fim: usize) -> usize {
     let b = texto.as_bytes();
     let mut i = fim;
     loop {
+        // `x!.nome`
+        if i > 1
+            && b[i - 1] == b'!'
+            && (eh_letra(b[i - 2] as char) || matches!(b[i - 2], b')' | b']'))
+        {
+            i -= 1;
+        }
         let antes = i;
         // fecha parênteses e colchetes
         while i > 0 && matches!(b[i - 1], b')' | b']') {

@@ -37,7 +37,8 @@ function confere(cond, mensagem, detalhe) {
  * acabou de nascer pode voltar ao vazio: só conta quando o texto fica. */
 const escrever = (rotulo, valor) => nav.ate(`async (rotulo, valor) => {
   const l = [...document.querySelectorAll('label')].find((x) => x.textContent.trim().startsWith(rotulo));
-  const i = l && l.querySelector('input');
+  // o rótulo pode ter o campo dentro ou apontar para ele pelo for
+  const i = l && (l.querySelector('input') || (l.htmlFor && document.getElementById(l.htmlFor)));
   if (!i) return false;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, valor);
   i.dispatchEvent(new Event('input', { bubbles: true }));
@@ -65,20 +66,21 @@ try {
   const codigo = await nav.ate(`() => (document.querySelector('.tm-codigo-turma strong')?.textContent.match(/[A-Z0-9]{6}/) || [])[0]`, 'o código da turma');
   await nav.foto('professor-turma');
   confere(true, `professor entrou e criou a turma, código ${codigo}`);
+  // a turma nova abre no painel, nas configurações, com o código à vista
+  await nav.clicar('.tm-codigo-turma .bt-primario');
+  await ver('Copiado').then(() => confere(true, 'o botão de copiar funciona sem HTTPS'), (e) => confere(false, 'copiar sem HTTPS', e.message));
 
+  await apertar('Atividades');
   await apertar('Nova atividade');
-  await escrever('Exercício', 'soma');
-  await nav.ate(`() => document.querySelector('.tm-atv-lista input[type=radio]')`, 'os exercícios do banco');
-  const quantos = await nav.rodar(`() => document.querySelectorAll('.tm-atv-lista input').length`);
-  await nav.rodar(`() => document.querySelector('.tm-atv-lista input[type=radio]').click()`);
-  const titulo = await nav.rodar(`() => document.querySelector('.tm-atv-lista .marcado span')?.textContent ?? document.querySelector('.tm-atv-lista span').textContent`);
+  await nav.ate(`() => document.querySelector('.tm-atv-lista [role=radio]')`, 'os exercícios do banco');
+  const quantos = await nav.rodar(`() => document.querySelectorAll('.tm-atv-lista [role=radio]').length`);
+  await nav.rodar(`() => document.querySelector('.tm-atv-lista [role=radio]').click()`);
+  const titulo = await nav.rodar(`() => document.querySelector('.tm-atv-lista .marcado .tm-escolha-titulo')?.textContent ?? document.querySelector('.tm-atv-lista .tm-escolha-titulo').textContent`);
   await nav.foto('professor-atividade');
   await apertar('Publicar');
   await nav.ate(`() => !document.querySelector('.tm-atv-lista')`, 'a atividade ser publicada');
   confere(quantos > 0, `professor publicou ${titulo}`);
 
-  await nav.clicar('.tm-codigo-turma .bt-primario');
-  await ver('Copiado').then(() => confere(true, 'o botão de copiar funciona sem HTTPS'), (e) => confere(false, 'copiar sem HTTPS', e.message));
   await nav.limparCookies();
 
   await nav.abrir('/editor/exemplos.js');

@@ -1,0 +1,11 @@
+var i = 0;
+enquanto i < 3 {
+    i++;
+}
+repita {
+    i--;
+} ate i == 0;
+faca {
+    i++;
+} enquanto i < 3;
+escreva(i);

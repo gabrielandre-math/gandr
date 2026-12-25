@@ -83,8 +83,18 @@ jobs:
         run: node web/testes/codigo.mjs
       - name: Autocompletar no nível do Rider
         run: node web/testes/completar.mjs
+      - name: Sugestões de código medidas nos programas do repositório
+        run: node web/testes/sugestoes.mjs
       - name: Teclas do editor (Enter, Tab, fechos e sugestões)
         run: node web/testes/teclas.mjs
+      - name: Programas escritos tecla por tecla, sem acertar espaço à mão
+        run: |
+          node web/testes/programas.mjs web/testes/digitar
+          TAB=1 node web/testes/programas.mjs web/testes/digitar
+          MEIO=8 node web/testes/programas.mjs web/testes/digitar
+          LISTA=1 node web/testes/programas.mjs web/testes/digitar
+      - name: Teclas ao acaso no editor
+        run: node web/testes/acaso.mjs 150
       - name: Contraste das cores
         run: node web/testes/contraste.mjs
       - name: Refatorações no editor

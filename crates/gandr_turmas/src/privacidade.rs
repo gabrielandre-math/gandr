@@ -101,8 +101,18 @@ impl Banco {
             ],
         )?;
         let conta_json = contas.into_iter().next().ok_or("conta não encontrada")?;
+        let foto = self.endereco_da_imagem(
+            &crate::imagens::Dono::Conta(conta),
+            crate::imagens::Uso::Foto,
+        );
         Ok(Json::objeto()
             .com("conta", conta_json)
+            .com(
+                "foto",
+                Json::objeto()
+                    .com("endereco", foto.map(|e| Json::from(e.as_str())).unwrap_or(Json::Nulo))
+                    .com("colegas_veem", self.foto_colegas_da_conta(conta)),
+            )
             .com(
                 "turmas",
                 um(
@@ -201,6 +211,8 @@ impl Banco {
             "DELETE FROM link_senha WHERE conta = ?1",
             "DELETE FROM convite WHERE criado_por = ?1",
             "DELETE FROM acao WHERE conta = ?1",
+            "DELETE FROM comentario_guardado WHERE conta = ?1",
+            "DELETE FROM imagem WHERE dono_tipo = 'conta' AND dono = CAST(?1 AS TEXT)",
         ] {
             t.execute(sql, [conta]).map_err(erro)?;
         }
