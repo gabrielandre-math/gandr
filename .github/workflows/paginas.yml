@@ -14,11 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       landing:
-        description: Commit ou branch da landing (vazio, usa o escolhido acima)
+        description: Commit ou branch da landing (hash completo; vazio, usa o escolhido acima)
         required: false
         default: ""
       editor:
-        description: Commit ou branch do editor (vazio, usa o escolhido acima)
+        description: Commit ou branch do editor (hash completo; vazio, usa o escolhido acima)
         required: false
         default: ""
 
