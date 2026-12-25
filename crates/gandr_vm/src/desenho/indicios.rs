@@ -57,6 +57,9 @@ pub struct Papel {
     /// Até onde a árvore vai agora: a função, a variável que diz e se a casa
     /// com esse número ainda conta (`2 * i + 1 < limite`).
     pub fins: Vec<(String, String, bool)>,
+    /// A árvore ocupa só um pedaço do vetor, `v[ini + 2 * p + 1]`: a função, a
+    /// variável que diz onde ele começa e a que diz quantas casas ele tem.
+    pub pedacos: Vec<(String, String, String, bool)>,
     /// A casa `i` guarda quem está acima de `i`, e o programa sobe até a raiz.
     pub sobe: bool,
     /// De que família são as posições e os valores: duas estruturas com o
@@ -319,6 +322,7 @@ impl Indicios {
         self.papeis.iter().all(|p| {
             p.rede.is_none()
                 && p.arvore.is_none()
+                && p.pedacos.is_empty()
                 && !p.sobe
                 && !p.correntes
                 && !p.anda

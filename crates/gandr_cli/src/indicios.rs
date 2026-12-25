@@ -32,6 +32,9 @@ struct Val {
     no: usize,
     /// A conta de árvore e a variável de onde ela sai.
     conta: Option<(Conta, usize)>,
+    /// Uma conta dessas somada a uma variável: `ini + 2 * p + 1`, com `ini`
+    /// na frente.
+    desde: Option<(usize, Conta, usize)>,
     /// A coleção de onde o valor foi lido, e em que parte do item.
     origem: Option<(usize, Parte)>,
     /// A variável, quando a expressão é só ela.
@@ -142,6 +145,11 @@ struct Leitor<'a> {
     /// O que se fez com cada parte: para saber se as duas pontas são iguais.
     tratos: BTreeMap<(usize, Parte), BTreeSet<String>>,
     contas: Vec<(usize, Conta, usize)>,
+    /// O mesmo num pedaço do vetor, com a variável que diz onde ele começa.
+    deslocadas: Vec<(usize, Conta, usize, usize)>,
+    /// Que variável cada chamada passa em cada parâmetro: a função que chama,
+    /// a variável, e o parâmetro.
+    passadas: Vec<(usize, usize, usize)>,
     /// `i = 2 * i + 1`.
     andadas: Vec<(usize, Conta)>,
     /// `2 * i + 1 < limite`: a posição de onde a conta sai, a variável do
@@ -1289,6 +1297,7 @@ impl<'a> Leitor<'a> {
                 let x = &self.vars[k];
                 Val {
                     no: x.no,
+                    desde: None,
                     conta: x.conta,
                     origem: x.origem.clone(),
                     var: Some(k),
@@ -1548,6 +1557,9 @@ impl<'a> Leitor<'a> {
         for (c, de) in i.conta.into_iter().chain(fim) {
             self.contas.push((o.no, c, de));
         }
+        if let Some((k, c, de)) = i.desde {
+            self.deslocadas.push((o.no, c, de, k));
+        }
         if self.eh_raiz(&i) {
             self.de_grupo.insert(o.no);
         }
@@ -1601,6 +1613,15 @@ impl<'a> Leitor<'a> {
             },
             _ => None,
         };
+        // `ini + f`, com `f` que já saiu de um dobro, e `ini + f + 1`
+        let desde = match (op, x.conta, y.conta, x.desde) {
+            (OpBin::Soma, None, Some((c, de)), None) => x.var.map(|k| (k, c, de)),
+            (OpBin::Soma, Some((c, de)), None, _) => y.var.map(|k| (k, c, de)),
+            (OpBin::Soma, _, _, Some((k, c, de))) => numero(b)
+                .and_then(|n| mais(Some((c, de)), n))
+                .map(|(c, de)| (k, c, de)),
+            _ => None,
+        };
         let da_volta = match op {
             OpBin::Resto => da_volta(a),
             // `(i + 1) % n + base` continua dando a volta; `(i + 1) % n - x`
@@ -1610,6 +1631,7 @@ impl<'a> Leitor<'a> {
         Val {
             no: self.novo(),
             conta,
+            desde,
             calculado: true,
             da_volta,
             resto_de: x.var.filter(|_| op == OpBin::Resto),
@@ -1959,6 +1981,7 @@ impl<'a> Leitor<'a> {
                     continue;
                 }
                 self.unir(self.vars[p].no, a.no);
+                self.passadas.extend(a.var.map(|v| (self.funcao, v, p)));
                 // a mesma função de novo, com `2 * no` ou com `pai[x]`
                 if k == self.funcao {
                     self.anotar_andada(&args[i].valor);
@@ -2055,11 +2078,16 @@ impl<'a> Leitor<'a> {
                 let daqui = |de: &usize| Some(self.achar(self.vars[*de].no)) == p.posicoes;
                 let fins = self.limites.iter().filter(|(de, ..)| daqui(de));
                 p.fins = fins
-                    .map(|(_, k, inclui)| {
+                    .map(|(de, k, _)| {
+                        // `filho <= n` diz que a casa `n` conta; o `filho < n`
+                        // ao lado dele só pergunta pelo irmão
+                        let inclui = self.limites.contains(&(*de, *k, true));
                         let v = &self.vars[*k];
-                        (self.funcoes[v.funcao].nome.clone(), v.nome.clone(), *inclui)
+                        (self.funcoes[v.funcao].nome.clone(), v.nome.clone(), inclui)
                     })
                     .collect();
+            } else {
+                p.pedacos = self.pedacos_em_arvore(n);
             }
             p.troca = na_raiz(&self, &self.trocam, n);
             p.consulta = na_raiz(&self, &self.consultadas, n);
@@ -2427,6 +2455,44 @@ impl<'a> Leitor<'a> {
                 })
                 .map(|k| (0, k as usize))
         }
+    }
+
+    /// `v[ini + 2 * p + 1]` e `v[ini + 2 * p + 2]`: a árvore de um pedaço do
+    /// vetor. Vale na função que desce por ela e em quem a chama com uma
+    /// variável no lugar do começo e outra no do tamanho.
+    fn pedacos_em_arvore(&self, n: usize) -> Vec<(String, String, String, bool)> {
+        let daqui = |c: i64| {
+            let ds = self.deslocadas.iter();
+            ds.filter(move |(o, x, ..)| self.achar(*o) == n && *x == Conta::Dobro(c))
+        };
+        let mut r = Vec::new();
+        for (_, _, de, ini) in daqui(1) {
+            if !daqui(2).any(|(_, _, d, i)| d == de && i == ini) {
+                continue;
+            }
+            for (d, k, _) in &self.limites {
+                if d != de || k == ini {
+                    continue;
+                }
+                let inclui = self.limites.contains(&(*d, *k, true));
+                let nome = |v: usize| self.vars[v].nome.clone();
+                let mut por = |f: usize, a: usize, b: usize| {
+                    let x = (self.funcoes[f].nome.clone(), nome(a), nome(b), inclui);
+                    if !r.contains(&x) {
+                        r.push(x);
+                    }
+                };
+                por(self.vars[*ini].funcao, *ini, *k);
+                for (f, a, p) in &self.passadas {
+                    if p == ini && *f != self.vars[*ini].funcao {
+                        let tamanhos = self.passadas.iter();
+                        let tamanhos = tamanhos.filter(|(g, _, q)| g == f && q == k);
+                        tamanhos.for_each(|(_, b, _)| por(*f, *a, *b));
+                    }
+                }
+            }
+        }
+        r
     }
 
     fn calculada(&self, n: usize) -> bool {

@@ -1184,7 +1184,7 @@ impl<'a> Ctx<'a> {
             return None;
         }
         let n = xs.len() - base;
-        let mut itens = if n <= NOS || base == 1 {
+        let mut itens = if n <= NOS || base > 0 {
             let mut v: Vec<Elemento> = xs
                 .iter()
                 .enumerate()

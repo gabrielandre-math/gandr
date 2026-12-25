@@ -534,7 +534,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       let dentro: { nome: string; fundo: number } | null = null;
       cs = de(arquivo).map((l) => {
         const t = l.replace(/"[^"]*"|\/\/.*$/g, '');
-        const nome = /\bclasse\s+([\p{L}_][\p{L}\d_]*)/u.exec(t)?.[1];
+        const nome = /\bclasse\s+(?:abstrata\s+)?([\p{L}_][\p{L}\d_]*)/u.exec(t)?.[1];
         if (nome && !dentro) dentro = { nome, fundo };
         const daqui = dentro?.nome;
         fundo += (t.match(/\{/g)?.length ?? 0) - (t.match(/\}/g)?.length ?? 0);
@@ -1025,9 +1025,13 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
             const [t0, t1] = [d.marcas!.escritas[0], n];
             const [linha, c] = t0.length === 3 ? [t0[0], t0[1]] : [-1, t0[0]];
             const doMontao = (p: Passo, o: typeof m): Valor | undefined => (o?.entradas ? o.entradas.find(([x]) => mesmoValor(x, t1!.entradas![c]?.[0]))?.[1] : linha < 0 ? o?.itens?.[c] : p.montao[String(o?.itens?.[linha]?.ref)]?.itens?.[c]);
-            const [v0, v1] = [doMontao(a, m), doMontao(b, n)];
+            const daTabela = (p: Passo, z: Desenho | undefined) => p.montao[String(z?.grade?.[linha])]?.itens?.[c];
+            const daqui = d.chavesDasLinhas && linha >= 0;
+            const antes = daqui ? daTabela(a, velho) : undefined;
+            const [v0, v1] = daqui ? [antes?.tipo === 'vazio' ? undefined : antes, daTabela(b, d)] : [doMontao(a, m), doMontao(b, n)];
             if (v1 && !ehRef(v1)) {
-              const nome = n.entradas ? `${d.nomes[0]}[${resumo(n.entradas[c][0], b.montao)}]` : `${d.nomes[0]}${linha < 0 ? '' : `[${linha}]`}[${c}]`;
+              const chave = (xs: string[] | undefined, i: number) => (xs?.[i] === undefined ? String(i) : /^-?\d/.test(xs[i]) ? xs[i] : `"${xs[i]}"`);
+              const nome = daqui ? `${d.nomes[0]}[${chave(d.chavesDasLinhas, linha)}][${chave(d.chavesDasColunas, c)}]` : n.entradas ? `${d.nomes[0]}[${resumo(n.entradas[c][0], b.montao)}]` : `${d.nomes[0]}${linha < 0 ? '' : `[${linha}]`}[${c}]`;
               guardar(nome, v0, v1, { pecas: escritas }, {});
               continue;
             }
@@ -1040,7 +1044,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
             const ponta = trecho.includes(`${v}.removerUltimo(`) ? 'do fim' : trecho.includes(`${v}.removerPrimeiro(`) ? 'do começo' : '';
             return ponta ? f.replace(/^(Remove .*) de (\S+)\.$/, (x, y, z) => (z === v && !/ (fim|começo)$/.test(y) ? `${y} ${ponta} de ${v}.` : x)) : f;
           };
-          const frase = pelaLinha(fraseDoPasso(d as DesenhoDeGrade, b.montao, a.montao, !!b.comparou, true));
+          const frase = pelaLinha(fraseDoPasso((d.chavesDasLinhas ? d.inteiro : d) as DesenhoDeGrade, b.montao, a.montao, !!b.comparou, true));
           const entraram = pecasNovas(d, a, b, pecas, pecasAntes);
           por(k, 'muda', agora(), 1000, [frase || `${d.nomes[0] ?? d.titulo ?? d.forma} mudou.`, ''], { alvo: { onde: d.nomes[0], pecas: escritas.length && !(entraram.length && tam(n) > tam(m)) ? escritas : entraram }, usa, marco: 'mudança' });
         } else if (velho?.cena && d.cena) {

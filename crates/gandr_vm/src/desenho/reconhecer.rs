@@ -487,6 +487,8 @@ pub enum FormaDosNos {
 pub struct Liga {
     pub de: u64,
     pub para: u64,
+    /// Quem ela aponta foi criado depois de quem a tem.
+    pub para_mais_novo: bool,
     pub campo: String,
 }
 
@@ -668,12 +670,16 @@ fn inversos(a: &str, b: &str, ligas: &[Liga]) -> bool {
 
 /// Dos dois campos de uma lista dupla, qual anda para a frente: o que leva do
 /// nó mais antigo ao mais novo na maior parte das ligações.
-fn para_frente<'a>(a: &'a String, b: &'a String, ligas: &[Liga]) -> (&'a String, &'a String) {
+pub(super) fn para_frente<'a>(
+    a: &'a String,
+    b: &'a String,
+    ligas: &[Liga],
+) -> (&'a String, &'a String) {
     let sobe = |c: &str| {
         ligas
             .iter()
             .filter(|l| l.campo == c)
-            .map(|l| if l.para > l.de { 1i64 } else { -1 })
+            .map(|l| if l.para_mais_novo { 1i64 } else { -1 })
             .sum::<i64>()
     };
     if sobe(b) > sobe(a) {
@@ -711,6 +717,7 @@ mod testes {
         Liga {
             de,
             para,
+            para_mais_novo: para > de,
             campo: campo.into(),
         }
     }

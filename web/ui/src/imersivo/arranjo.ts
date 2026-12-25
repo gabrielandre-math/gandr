@@ -5,6 +5,8 @@
 import { alcance, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
 import { soltosDe } from './cartoes';
 import { arranjoGeral } from './geral';
+import { chaoDe, letraDoMapa } from './casas';
+import { emCasa } from './nome';
 import { emEscala } from './planta';
 import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, variaveisEmEspera } from './medidas';
@@ -36,6 +38,8 @@ export interface Ator {
   apagado: number;
   /** Só o contorno, tracejado. */
   oco: number;
+  /** O chão de um mapa: quase da cor do fundo e sem altura. */
+  raso: number;
   /** A outra ponta de uma aresta. */
   x2: number;
   y2: number;
@@ -99,7 +103,7 @@ export interface Arranjo {
   mesa(e: Estado, ev: Acontecimento): { x: number; y: number; z: number };
 }
 
-const BASE: Ator = { forma: 'bloco', x: 0, y: 0, z: 0, w: 0, h: 0, esp: 0, r: 4, texto: '', tam: 28, alto: 0, peso: 500, mono: true, anc: 'c', alfa: 1, uso: 0, verde: 0, usado: 0, apagado: 0, oco: 0, x2: 0, y2: 0, pontos: null, seta: 0, setaInicio: 0, cor: '', abre: '', entra: null, sai: null, camada: 0, tapa: 0, cartao: 0 };
+const BASE: Ator = { forma: 'bloco', x: 0, y: 0, z: 0, w: 0, h: 0, esp: 0, r: 4, texto: '', tam: 28, alto: 0, peso: 500, mono: true, anc: 'c', alfa: 1, uso: 0, verde: 0, usado: 0, apagado: 0, oco: 0, raso: 0, x2: 0, y2: 0, pontos: null, seta: 0, setaInicio: 0, cor: '', abre: '', entra: null, sai: null, camada: 0, tapa: 0, cartao: 0 };
 export const novo = (a: Partial<Ator>): Ator => ({ ...BASE, ...a });
 
 const dentro = (trechos: number[][] | undefined, l: number, c: number) =>
@@ -239,13 +243,14 @@ function arranjoDaMatriz(estreita: boolean, ultimo: Passo, passos: Passo[]): Arr
       const [is, js] = [apontados(e, 0), apontados(e, 1)];
       const nesta = (xs: typeof is, k: number) => xs.some((a) => a.valor === k);
       if (d) {
+        const chao = chaoDe(d, e.passo);
         for (let l = 0; l < linhas; l++) {
           const v = e.passo.montao[String(d.grade![l])]?.itens || [];
           for (let c = 0; c < v.length; c++) {
             const usada = d.marcas?.passadas.length ? dentro(d.marcas.passadas, l, c) : e.juntadas.has(`${d.id}:${l}:${c}`);
             const cruz = is.length === 1 && js.length === 1 && is[0].valor === l && js[0].valor === c;
             const fora = foraDe(d.trecho, l, is) || foraDe(d.trechoColunas, c, js);
-            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, esp: 34, texto: v[c].texto || '', tam: 38, usado: usada && !fora ? 1 : 0, apagado: fora ? 0.72 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
+            m.set(`casa:${d.id}:${l}:${c}`, novo({ x: cx(c), y: cy(l), w: CASA, h: CASA, ...(chao?.has(letraDoMapa(v[c])) ? { esp: 0, raso: 1 } : { esp: 34 }), texto: chao ? letraDoMapa(v[c]).trim() : emCasa(v[c], e.passo), tam: 38, usado: usada && !fora ? 1 : 0, apagado: fora ? 0.72 : 0, uso: cruz && !usada ? 0.12 : 0, z: cruz ? -14 : 0 }));
           }
         }
         for (let l = 0; l < linhas; l++) m.set(`num:0:${l}`, novo({ forma: 'texto', x: -lw / 2 - 34, y: cy(l), texto: String(l), tam: nesta(is, l) ? 30 : 22, apagado: nesta(is, l) ? 0 : 0.62 }));

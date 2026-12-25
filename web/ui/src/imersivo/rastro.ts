@@ -202,6 +202,13 @@ export interface Desenho {
   dobra?: number;
   /** O vetor de textos é um quadro de letras: `[linha, de, até]` do que a linha leu e do que já foi visitado. */
   letreiro?: { lidas: number[][]; passadas: number[][] };
+  /** Um dicionário em que cada chave guarda um vetor: as linhas dele como uma tabela, com o que a linha do código fez em cada uma. */
+  abre?: { grade: number[]; marcas: NonNullable<Desenho['marcas']>; apontados: Apontado[] };
+  /** O que o passo fez dentro dos valores de um dicionário, pelo número de cada um. */
+  dentro?: [number, NonNullable<Desenho['marcas']>][];
+  /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
+  chavesDasLinhas?: string[];
+  chavesDasColunas?: string[];
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
   lista?: boolean;
 }

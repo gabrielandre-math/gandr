@@ -471,6 +471,8 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         const deCada = d.grade!.map((x) => p.montao[String(x)]?.itens?.length ?? 0);
         t.tabela.set(d.id, [Math.max(l, deCada.length), Math.max(c, ...deCada)]);
         if (new Set(deCada).size > 1) t.desiguais.add(d.id);
+        for (const c of d.chavesDasLinhas ?? []) maior(t.chaves, d.id, c.length);
+        for (const c of d.chavesDasColunas ?? []) maior(t.letras, d.id, Math.min(12, c.length));
       }
       const ids = d.forma === 'matriz' ? d.grade! : [d.id];
       for (const id of ids) {
