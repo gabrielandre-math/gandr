@@ -146,6 +146,8 @@ const CRU: Record<Quem, Cru> = {
 export const QUEM = Object.keys(CRU) as Quem[];
 
 const prontas = new Map<Quem, Ficha>();
+/** Uma forma de fora da turma, para a página que transforma um símbolo num mascote. */
+export const porForma = (nome: string, f: Ficha) => void prontas.set(nome as Quem, f);
 /** A ficha de um mascote. O contorno é calculado uma vez, na primeira vez em que ele aparece. */
 export function fichaDe(q: Quem): Ficha {
   let f = prontas.get(q);
