@@ -34,6 +34,7 @@ const MEDIDAS = {
   janela: 'casa lida ou escrita fora da parte à vista',
   miuda: 'letra miúda na estrutura que a linha usa',
   pulsa: 'estrutura que muda de tamanho sem crescer',
+  menor: 'estrutura principal com letra menor que as outras e lugar vazio',
 };
 
 if (isMainThread) {
@@ -95,6 +96,9 @@ const m = await import(pathToFileURL(workerData.motor).href);
 const { criarGandr } = createRequire(import.meta.url)(join(web, 'nucleo.js'));
 const gandr = criarGandr(await WebAssembly.compile(readFileSync(join(web, 'dist/gandr.wasm'))));
 const TELAS = { computador: [m.telaDoPalco(1440, 860), 13], telefone: [m.telaDoPalco(390, 780), 9] };
+
+/** A letra que já se lê sem esforço em cada tela, pela menor que se aceita nela. */
+const FOLGADA = { 13: 18, 9: 12 };
 
 const medir = (s, t) => s.length * t * 0.55;
 const temLetra = (a) => a.texto && a.alfa > 0.3;
@@ -190,7 +194,8 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
   const letras = pecas.filter(([k, a]) => temLetra(a) && !k.startsWith('var:') && !k.startsWith('chamada')).map(([k, a]) => [a.tam * px, k, a.texto]);
   for (const [k, a] of textos) if (k.startsWith('valor:')) letras.push([a.tam * px, k, a.texto]);
   const menor = letras.sort((a, b) => a[0] - b[0])[0];
-  if (menor && menor[0] < minimo) {
+  let livre = 0;
+  {
     // o que as estruturas, as caixas e os nomes cercam, numa malha; o alto é da conta
     const [N, M] = [32, 24];
     const cheia = new Uint8Array(N * M);
@@ -200,8 +205,8 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
       for (let j = Math.max(0, Math.floor(((c - y0) / h) * M)); j < Math.min(M, Math.ceil(((d - y0) / h) * M)); j++)
         for (let i = Math.max(0, Math.floor(((a - x0) / w) * N)); i < Math.min(N, Math.ceil(((b - x0) / w) * N)); i++) cheia[j * N + i] = 1;
     const doAlto = Math.round((130 / h) * M);
-    const livre = 1 - cheia.subarray(doAlto * N).reduce((a, b) => a + b, 0) / (N * (M - doAlto));
-    if (livre > 0.35) achou('letra', `${menor[0].toFixed(1)} px em ${menor[1]} "${menor[2]}", ${Math.round(livre * 100)}% livre`);
+    livre = 1 - cheia.subarray(doAlto * N).reduce((a, b) => a + b, 0) / (N * (M - doAlto));
+    if (livre > 0.35 && menor?.[0] < minimo) achou('letra', `${menor[0].toFixed(1)} px em ${menor[1]} "${menor[2]}", ${Math.round(livre * 100)}% livre`);
   }
 
   // o que a linha usa está na tela, grande e com a casa da vez à vista
@@ -222,6 +227,9 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
       if (linha) achou('texto', `${d.nomes[0] ?? d.forma} "${linha.texto}"`);
       const z = Math.min(...[d.id, d.id + 1e9].map((id) => tamanhoDe.get(String(id)) ?? Infinity));
       if (z < minimo) achou('miuda', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}`);
+      // a que a linha usa não é a menor da tela enquanto sobra lugar
+      const outra = Math.max(...[...tamanhoDe].map(([id, t]) => (Number(id) % 1e9 === d.id % 1e9 ? 0 : t)), ...pecas.map(([k, a]) => (k.startsWith('var:') && a.texto ? a.tam * px : 0)));
+      if (z < FOLGADA[minimo] && z < outra * 0.85 && livre > 0.5) achou('menor', `${z.toFixed(1)} px em ${d.nomes[0] ?? d.forma}, e ${outra.toFixed(1)} em outra, ${Math.round(livre * 100)}% livre`);
       if (d.cena || linha || !estruturas.has(String(d.id)) || p.montao[String(d.id)]?.entradas) continue;
       const some = casas.find((t) => (d.forma === 'matriz' ? t[0] < d.grade.length && t[1] < (p.montao[String(d.grade[t[0]])]?.itens?.length ?? 0) && !at.has(`casa:${d.id}:${t[0]}:${t[1]}`) : t[0] < (p.montao[String(d.id)]?.itens?.length ?? 0) && !at.has(m.chaveDaCasa(d, p, e.para.pecas, 0, t[0]))));
       if (some) achou('janela', `${d.nomes[0] ?? d.forma}[${some.slice(0, -1)}]`);
