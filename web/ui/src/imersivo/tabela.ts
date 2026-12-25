@@ -70,7 +70,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
   const quebras = t.desiguais.has(d.id) && !daLinha && !daColuna ? [2, 3, 4].filter((k) => maisLinhas / k >= 3 && maisLinhas > 6) : [];
   return [1, ...quebras].flatMap((partes) => [false, true].map((junta) => {
     // muitas colunas ou linhas: casas menores, com a mesma letra
-    const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30);
+    const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, junta ? 46 : 64, junta ? 14 : 30, d.fichas ? 384 : undefined);
     const alto = junta ? 48 : 64;
     // por poucas linhas ou colunas a mais, a tabela inteira um pouco menor vale mais do que uma parte dela
     const comFolga = (tudo: number, cabem: number, folga: number) => (tudo <= Math.ceil(cabem * folga) ? Math.max(tudo, cabem) : cabem);

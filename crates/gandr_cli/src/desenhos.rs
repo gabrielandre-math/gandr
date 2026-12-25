@@ -487,9 +487,22 @@ fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
         Visto::Ref(id) => matches!(r.caixa(*id), Some(Caixa::Tupla(ys)) if ys.iter().all(simples)),
         Visto::Simples { .. } => false,
     };
+    // um contato com o nome e os telefones cabe numa casa
+    let lista_curta = |v: &Visto| match v {
+        Visto::Ref(id) => matches!(r.caixa(*id), Some(Caixa::Vetor(ys)) if ys.iter().all(simples)),
+        Visto::Simples { .. } => true,
+    };
+    let ficha = |v: &Visto| match v {
+        Visto::Ref(id) => {
+            matches!(r.caixa(*id), Some(Caixa::Objeto { campos, .. }) if campos.len() < 5 && campos.iter().all(|(_, x)| lista_curta(x)))
+        }
+        Visto::Simples { .. } => false,
+    };
     let linhas = xs.iter().map(|(_, v)| match v {
         Visto::Ref(id) => match r.caixa(*id) {
-            Some(Caixa::Vetor(ys)) if ys.iter().all(|y| simples(y) || tupla(y)) => Some(*id),
+            Some(Caixa::Vetor(ys)) if ys.iter().all(|y| simples(y) || tupla(y) || ficha(y)) => {
+                Some(*id)
+            }
             _ => None,
         },
         Visto::Simples { .. } => None,

@@ -354,7 +354,7 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   // vale a maior largura do programa inteiro: a árvore não pode ter esta forma só em uma parte dele
   const larga = recuada ? Math.max(...t.fases.map((f) => f.cena.get(d.id)?.[0] ?? 0)) : 0;
   const lista = recuada && larga > (seguro ? 420 : 620) ? deLado(d) : null;
-  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, p, g, null, daChamada.get(p), apagadas), id: 'recuada', perde: seguro ? 0.2 : 0.6 });
+  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, p, g, null, daChamada.get(p), apagadas), id: 'recuada', perde: d.irmaos ? 0.05 : seguro ? 0.2 : 0.6 });
   c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, p, g, null, daChamada.get(p), apagadas), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   const menores = (b: Bloco) => [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), id: `${b.id ?? 0}/${k}`, k }));

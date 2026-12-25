@@ -148,10 +148,19 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const daRepetida = new Set(passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : [])))));
   /** De cada função, as vagas das variáveis e a largura que a caixa de cada uma tem do começo ao fim. */
   const vagasDasCaixas = new Map<string, VagasDasCaixas>();
+  // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
+  const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
+  // e o dos pares que o programa só junta em grupos: a floresta já mostra quem está com quem, e com muitos nós os dois ficam miúdos
+  if (estreita && passos.some((p) => p.desenhos.some((d) => /^(floresta|união_busca)$/.test(d.forma))))
+    for (const p of passos)
+      for (const d of p.desenhos) {
+        const lista = p.montao[String(d.id - 1e9)]?.itens;
+        if (d.forma === 'grafo' && lista?.length && lista.every((v) => ehRef(v) && p.montao[String(v.ref)]?.itens?.length === 2) && (d.cena?.pecas ?? []).filter((q) => q.papel === 'valor').length > 6) naoCabem.add(d.id);
+      }
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
   // na lista e na árvore guardadas em vetores, e nas casas de um nó, o nome já está no lugar que ele diz
   const nosEmVetores = (p: Passo, quais?: Set<number>) => p.desenhos.flatMap((d) => (!d.pintura && d.cena && (!quais || quais.has(d.id)) ? (d.apontam ?? []).flatMap(([nome, em]) => (/^o\d+:/.test(em) || (d.id > 1e9 && d.id < 2e9) ? [nome] : [])) : []));
-  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => (!quais || quais.has(id) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
+  const nosVertices = (p: Passo, quais?: Set<number>) => new Set([...[...(grafos.get(p.passo) ?? [])].flatMap(([id, g]) => ((!quais || quais.has(id)) && !naoCabem.has(id) ? g.agora.map((a) => a.nome) : [])), ...nosEmVetores(p, quais)]);
   {
     for (const p of passos) for (const v of daEspera.get(p)?.variaveis ?? []) if (!ordem.has(v.nome)) ordem.set(v.nome, ordem.size);
     const feitas = new Set<string>();
@@ -222,15 +231,6 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   /** O que a função de agora vê e o que ficou de quem espera por ela, mais as fichas dos objetos com que ela trabalha. */
   const desenhosDe = new Map<Passo, Desenho[]>();
-  // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
-  const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
-  // e o dos pares que o programa só junta em grupos: a floresta já mostra quem está com quem, e com muitos nós os dois ficam miúdos
-  if (estreita && passos.some((p) => p.desenhos.some((d) => /^(floresta|união_busca)$/.test(d.forma))))
-    for (const p of passos)
-      for (const d of p.desenhos) {
-        const lista = p.montao[String(d.id - 1e9)]?.itens;
-        if (d.forma === 'grafo' && lista?.length && lista.every((v) => ehRef(v) && p.montao[String(v.ref)]?.itens?.length === 2) && (d.cena?.pecas ?? []).filter((q) => q.papel === 'valor').length > 6) naoCabem.add(d.id);
-      }
   /** Os nomes que cada função cria para si: enquanto ela roda, o vetor de fora com o mesmo nome não é o que o código diz. */
   const proprios = new Map<string, Set<string>>();
   for (const p of passos) {
@@ -728,7 +728,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         const novas = usam.map((x) => ({ x, ...com(x, como === 'todas' ? recursao : recursao.caminho) }));
         const cabem = novas.every(({ x, vs, pesos }) => {
           const { menor } = planejar(vs, pesos, vista, folgas, false, lugarDoPapel).planta;
-          return menor >= (estreita ? 0.33 : como === 'todas' ? 0.5 : 0.46) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
+          return menor >= (estreita ? 0.33 : como === 'todas' ? 0.5 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
         });
         if (!cabem) continue;
         chamadasEm = como;
