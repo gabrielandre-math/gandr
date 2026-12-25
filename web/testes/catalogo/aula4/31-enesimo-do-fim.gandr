@@ -1,0 +1,47 @@
+classe Celula {
+    info: texto = "";
+    prox: Celula? = nulo;
+}
+
+funcao cria(nomes: texto[]): Celula? {
+    var ini: Celula? = nulo;
+    para i de tamanho(nomes) - 1 ate 0 passo -1 {
+        var c = novo Celula();
+        c.info = nomes[i];
+        c.prox = ini;
+        ini = c;
+    }
+    retorna ini;
+}
+
+funcao imprime(l: Celula?) {
+    var c = l;
+    enquanto c != nulo {
+        escreva(c.info, fim: " ");
+        c = c.prox;
+    }
+    escreva();
+}
+
+// remove o n-esimo contando do fim, passando pela lista uma vez so
+funcao tira(l: Celula?, n: inteiro): Celula? {
+    var frente = l;
+    para i de 1 ate n { frente = frente!.prox; }
+    se frente == nulo { retorna l!.prox; }
+    var tras = l;
+    enquanto frente!.prox != nulo {
+        frente = frente!.prox;
+        tras = tras!.prox;
+    }
+    tras!.prox = tras!.prox!.prox;
+    retorna l;
+}
+
+var lst = cria(["seg", "ter", "qua", "qui", "sex", "sab"]);
+imprime(lst);
+lst = tira(lst, 2);
+imprime(lst);
+lst = tira(lst, 5);
+imprime(lst);
+lst = tira(lst, 1);
+imprime(lst);

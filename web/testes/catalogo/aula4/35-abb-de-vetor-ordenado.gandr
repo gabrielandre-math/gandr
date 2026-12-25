@@ -1,0 +1,35 @@
+// questao 4: a partir do vetor ordenado montar a ABB mais baixa possivel
+classe N {
+    k: inteiro;
+    l: N?;
+    r: N?;
+    construtor(k: inteiro, l: N?, r: N?) {
+        isto.k = k;
+        isto.l = l;
+        isto.r = r;
+    }
+}
+
+funcao monta(v: inteiro[], i: inteiro, f: inteiro): N? {
+    se i > f { retorna nulo; }
+    var m = (i + f) / 2;
+    retorna novo N(v[m], monta(v, i, m - 1), monta(v, m + 1, f));
+}
+
+funcao h(x: N?): inteiro {
+    se x == nulo { retorna 0; }
+    var a = h(x!.l);
+    var b = h(x!.r);
+    se a > b { retorna a + 1; }
+    retorna b + 1;
+}
+
+funcao pre(x: N?): texto {
+    se x == nulo { retorna "."; }
+    retorna "(" + texto(x!.k) + pre(x!.l) + pre(x!.r) + ")";
+}
+
+var v = [3, 8, 12, 17, 21, 30, 44, 59];
+var r = monta(v, 0, tamanho(v) - 1);
+escreva(pre(r));
+escreva("altura", h(r), "com", tamanho(v), "nos");

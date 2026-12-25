@@ -1,0 +1,19 @@
+// maior sequencia de medidas iguais seguidas (plato)
+var medidas = [3, 3, 5, 5, 5, 2, 2, 2, 2, 7];
+var atual = 1;
+var melhor = 1;
+var onde = 0;
+var inicio = 0;
+para p em 1..tamanho(medidas) {
+    se medidas[p] == medidas[p - 1] {
+        atual++;
+    } senao {
+        atual = 1;
+        inicio = p;
+    }
+    se atual > melhor {
+        melhor = atual;
+        onde = inicio;
+    }
+}
+escreva("valor", medidas[onde], "repetiu", melhor, "vezes a partir da posicao", onde);

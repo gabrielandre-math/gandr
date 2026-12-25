@@ -1,0 +1,31 @@
+// dois jogadores tiram moeda de uma das pontas. quanto o primeiro garante a mais?
+var mesa = [5, 3, 7, 10, 2, 8];
+var memo: dicionario<(inteiro, inteiro), inteiro> = {};
+
+funcao dif(a: inteiro, b: inteiro): inteiro {
+    se a > b { retorna 0; }
+    se (a, b) em memo { retorna memo[(a, b)]; }
+    var pegaA = mesa[a] - dif(a + 1, b);
+    var pegaB = mesa[b] - dif(a, b - 1);
+    var r = se pegaA >= pegaB { pegaA } senao { pegaB };
+    memo[(a, b)] = r;
+    retorna r;
+}
+
+var d = dif(0, 5);
+var total = somar(mesa);
+escreva("primeiro fica com", (total + d) / 2, "e o segundo com", (total - d) / 2);
+// joga a partida
+var a = 0;
+var b = 5;
+var jogada = "";
+enquanto a <= b {
+    se mesa[a] - dif(a + 1, b) >= mesa[b] - dif(a, b - 1) {
+        jogada += " E" + texto(mesa[a]);
+        a++;
+    } senao {
+        jogada += " D" + texto(mesa[b]);
+        b--;
+    }
+}
+escreva("partida:" + jogada);

@@ -1,0 +1,51 @@
+// cada no guarda quantos nos tem embaixo dele (contando ele)
+classe Aluno {
+    nota: inteiro;
+    esq: Aluno? = nulo;
+    dir: Aluno? = nulo;
+    qtd: inteiro = 1;
+    construtor(nota: inteiro) { isto.nota = nota; }
+}
+
+var turma: Aluno? = nulo;
+
+funcao poe(nota: inteiro) {
+    var novoAluno = novo Aluno(nota);
+    se turma == nulo {
+        turma = novoAluno;
+        retorna;
+    }
+    var p = turma!;
+    enquanto verdadeiro {
+        p.qtd += 1;
+        se nota < p.nota {
+            se p.esq == nulo { p.esq = novoAluno; sustar; }
+            p = p.esq!;
+        } senao {
+            se p.dir == nulo { p.dir = novoAluno; sustar; }
+            p = p.dir!;
+        }
+    }
+}
+
+funcao kesimo(k: inteiro): inteiro {
+    var falta = k;
+    var p = turma;
+    enquanto p != nulo {
+        var naEsq = p!.esq?.qtd ?? 0;
+        se falta == naEsq + 1 { retorna p!.nota; }
+        se falta <= naEsq {
+            p = p!.esq;
+        } senao {
+            falta -= naEsq + 1;
+            p = p!.dir;
+        }
+    }
+    retorna -1;
+}
+
+para cada x em [64, 32, 81, 50, 95, 27, 70, 45] { poe(x); }
+escreva("menor:", kesimo(1));
+escreva("terceira:", kesimo(3));
+escreva("mediana (baixa):", kesimo(4));
+escreva("nona:", kesimo(9));

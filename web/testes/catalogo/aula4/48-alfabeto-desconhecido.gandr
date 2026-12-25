@@ -1,0 +1,38 @@
+// as palavras estao em ordem num alfabeto que ninguem conhece. qual e a ordem das letras?
+var lista = ["tola", "tala", "lata", "lama", "mola", "mato", "atol"];
+var letras: caractere[] = [];
+para cada w em lista {
+    para cada c em w {
+        se nao letras.inclui(c) { letras.adicionar(c); }
+    }
+}
+var n = tamanho(letras);
+var antes = vetor(n, vetor(n, 0));
+para i de 1 ate tamanho(lista) - 1 {
+    var a = lista[i - 1];
+    var b = lista[i];
+    para j de 0 ate minimo(tamanho(a), tamanho(b)) - 1 {
+        se a[j] != b[j] {
+            antes[letras.indice(a[j])!][letras.indice(b[j])!] = 1;
+            escreva(a[j], "vem antes de", b[j]);
+            sustar;
+        }
+    }
+}
+var usado = vetor(n, falso);
+var ordem = "";
+enquanto tamanho(ordem) < n {
+    var escolhida = -1;
+    para c em 0..n {
+        se usado[c] { continua; }
+        var livre = verdadeiro;
+        para k em 0..n {
+            se nao usado[k] e antes[k][c] == 1 { livre = falso; }
+        }
+        se livre { escolhida = c; sustar; }
+    }
+    se escolhida == -1 { escreva("contradicao"); sustar; }
+    usado[escolhida] = verdadeiro;
+    ordem += texto(letras[escolhida]);
+}
+escreva("ordem:", ordem);

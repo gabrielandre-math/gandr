@@ -1,0 +1,23 @@
+// cada linha: hora inicial, minuto inicial, hora final, minuto final
+// o jogo pode passar da meia-noite
+var n = leia.inteiro();
+var total = 0;
+var maisLongo = 0;
+para k de 1 ate n faca
+    var p = leia.inteiros();
+    var ini = p[0] * 60 + p[1];
+    var fimJogo = p[2] * 60 + p[3];
+    var dur = fimJogo - ini;
+    se dur <= 0 entao
+        dur = dur + 1440;
+    fimse
+    var h = dur / 60;
+    var m = dur % 60;
+    escreva("JOGO", k, "DUROU", h, "HORA(S) E", m, "MINUTO(S)");
+    total = total + dur;
+    se dur > maisLongo entao
+        maisLongo = dur;
+    fimse
+fimpara
+escreva("media em minutos:", total / n);
+escreva("mais longo:", maisLongo);

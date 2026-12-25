@@ -1,0 +1,40 @@
+// gols[i][j] = gols que o time i fez em casa contra o time j ... e fora[i][j] = os que levou
+var times = ["Bangu", "Olaria", "Madureira", "Portuguesa"];
+var gols = [
+    [0, 2, 1, 0],
+    [1, 0, 3, 2],
+    [0, 0, 0, 1],
+    [2, 2, 4, 0],
+];
+var levou = [
+    [0, 1, 1, 0],
+    [0, 0, 2, 2],
+    [2, 0, 0, 0],
+    [1, 3, 0, 0],
+];
+var pontos = vetor(4, 0);
+var saldo = vetor(4, 0);
+para i de 0 ate 3 {
+    para j de 0 ate 3 {
+        se i != j {
+            se gols[i][j] > levou[i][j] {
+                pontos[i] = pontos[i] + 3;
+            } senao se gols[i][j] == levou[i][j] {
+                pontos[i] = pontos[i] + 1;
+                pontos[j] = pontos[j] + 1;
+            } senao {
+                pontos[j] = pontos[j] + 3;
+            }
+            saldo[i] = saldo[i] + gols[i][j] - levou[i][j];
+            saldo[j] = saldo[j] + levou[i][j] - gols[i][j];
+        }
+    }
+}
+var campeao = 0;
+para i de 1 ate 3 {
+    se pontos[i] > pontos[campeao] ou (pontos[i] == pontos[campeao] e saldo[i] > saldo[campeao]) {
+        campeao = i;
+    }
+}
+para i de 0 ate 3 { escreva("{:<12}{:>4}{:>4}".formatar(times[i], pontos[i], saldo[i])); }
+escreva("campeao:", times[campeao]);

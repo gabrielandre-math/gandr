@@ -1,0 +1,21 @@
+var teclas = {`2`: "abc", `3`: "def", `4`: "ghi", `7`: "pqrs"};
+
+funcao combina(num: texto): texto[] {
+    se tamanho(num) == 0 { retorna [""]; }
+    var menores = combina(num.fatiar(1, tamanho(num)));
+    var r: texto[] = [];
+    para cada letra em teclas[num[0]] {
+        para cada m em menores {
+            r.adicionar(texto(letra) + m);
+        }
+    }
+    retorna r;
+}
+
+var tudo = combina("274");
+escreva(tamanho(tudo), "combinacoes");
+escreva(tudo.fatiar(0, 9));
+var dic = ["bri", "cri", "asa", "bsh"];
+para cada d em dic {
+    escreva(d, se tudo.inclui(d) { "da para digitar" } senao { "nao da" });
+}

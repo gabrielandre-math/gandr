@@ -1,0 +1,23 @@
+var nums = [12, 3, 4, 1, 6, 9, 5];
+var alvo = 15;
+nums.ordenar();
+var trincas: (inteiro, inteiro, inteiro)[] = [];
+para i de 0 ate tamanho(nums) - 3 {
+    var esq = i + 1;
+    var dir = tamanho(nums) - 1;
+    enquanto esq < dir {
+        var s = nums[i] + nums[esq] + nums[dir];
+        se s == alvo {
+            trincas.adicionar((nums[i], nums[esq], nums[dir]));
+            esq += 1;
+            dir -= 1;
+        } senao se s < alvo {
+            esq += 1;
+        } senao {
+            dir -= 1;
+        }
+    }
+}
+escreva(nums);
+escreva(tamanho(trincas), "trincas com soma", alvo);
+para cada (a, b, c) em trincas { escreva(a, "+", b, "+", c); }

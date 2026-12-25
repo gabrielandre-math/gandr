@@ -1,0 +1,61 @@
+classe LanceRecusado herda Erro {
+    construtor(motivo: texto) { super.construtor("recusado: " + motivo); }
+}
+
+classe Pessoa {
+    nome: texto;
+    dinheiro: inteiro;
+    construtor(nome: texto, dinheiro: inteiro) {
+        isto.nome = nome;
+        isto.dinheiro = dinheiro;
+    }
+}
+
+classe Lote {
+    titulo: texto;
+    privado lances: (Pessoa, inteiro)[] = [];
+    privado minimoInicial: inteiro;
+    privado aberto: logico = verdadeiro;
+
+    construtor(titulo: texto, m: inteiro) {
+        isto.titulo = titulo;
+        isto.minimoInicial = m;
+    }
+
+    lance(p: Pessoa, valor: inteiro) {
+        se nao isto.aberto { falhar novo LanceRecusado("leilao encerrado"); }
+        se valor > p.dinheiro { falhar novo LanceRecusado(p.nome + " nao tem tudo isso"); }
+        se tamanho(isto.lances) == 0 {
+            se valor < isto.minimoInicial { falhar novo LanceRecusado("abaixo do minimo"); }
+        } senao {
+            var (quem, maior) = isto.lances[tamanho(isto.lances) - 1];
+            se mesmo(quem, p) { falhar novo LanceRecusado(p.nome + " ja esta ganhando"); }
+            se valor <= maior { falhar novo LanceRecusado("tem que passar de " + texto(maior)); }
+        }
+        isto.lances.adicionar((p, valor));
+        escreva(p.nome, "ofereceu", valor);
+    }
+
+    bater() {
+        isto.aberto = falso;
+        se isto.lances.vazio() { escreva(isto.titulo, "sem comprador"); retorna; }
+        var (g, v) = isto.lances[tamanho(isto.lances) - 1];
+        g.dinheiro -= v;
+        escreva("vendido", isto.titulo, "para", g.nome, "por", v);
+    }
+}
+
+var ze = novo Pessoa("Ze", 500);
+var lu = novo Pessoa("Lu", 800);
+var violao = novo Lote("violao", 100);
+var tentativas = [(ze, 50), (ze, 120), (ze, 200), (lu, 120), (lu, 300), (ze, 600), (ze, 450), (lu, 700)];
+para cada (quem, quanto) em tentativas {
+    tente {
+        violao.lance(quem, quanto);
+    } pegue (er: LanceRecusado) {
+        escreva("  ", er.mensagem);
+    }
+}
+violao.bater();
+tente { violao.lance(ze, 480); } pegue (er) { escreva("  ", er.mensagem); }
+escreva("Lu ficou com", lu.dinheiro);

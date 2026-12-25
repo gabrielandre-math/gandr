@@ -1,0 +1,23 @@
+// # apaga o ultimo caractere digitado. os dois textos ficam iguais?
+funcao digita(teclas: texto): texto {
+    var buf = vetor(20, ` `);
+    var tp = 0;
+    para cada t em teclas {
+        se t == `#` {
+            se tp > 0 { tp = tp - 1; }
+        } senao {
+            buf[tp] = t;
+            tp = tp + 1;
+        }
+    }
+    var s = "";
+    para i em 0..tp { s = s + texto(buf[i]); }
+    retorna s;
+}
+
+var testes = [("abc##d", "ax#d"), ("pra#ova", "pr#rova"), ("##oi", "oi#")];
+para cada (x, y) em testes {
+    var a = digita(x);
+    var b = digita(y);
+    escreva(x, "=>", a, "|", y, "=>", b, "|", se a == b { "iguais" } senao { "diferentes" });
+}

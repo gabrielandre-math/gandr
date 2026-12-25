@@ -1,0 +1,18 @@
+// marcas de uma regua: a do meio e a maior, e cada metade repete a ideia
+var marcas = vetor(17, 0);
+
+funcao marcar(ini: inteiro, d: inteiro, alt: inteiro) {
+    se alt > 0 {
+        var meio = (ini + d) / 2;
+        marcas[meio] = alt;
+        marcar(ini, meio, alt - 1);
+        marcar(meio, d, alt - 1);
+    }
+}
+
+marcas[0] = 5;
+marcas[16] = 5;
+marcar(0, 16, 4);
+para i de 0 ate 16 {
+    escreva("-".repetir(marcas[i]));
+}

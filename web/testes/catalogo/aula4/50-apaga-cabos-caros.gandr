@@ -1,0 +1,46 @@
+// arvore geradora ao contrario: tira o cabo mais caro enquanto a rede continuar ligada
+registro Cabo {
+    u: inteiro;
+    v: inteiro;
+    preco: inteiro;
+}
+
+var cabos = [
+    Cabo(u: 0, v: 1, preco: 4),
+    Cabo(u: 0, v: 2, preco: 1),
+    Cabo(u: 1, v: 2, preco: 7),
+    Cabo(u: 1, v: 3, preco: 2),
+    Cabo(u: 2, v: 3, preco: 9),
+    Cabo(u: 3, v: 4, preco: 5),
+];
+
+funcao ligada(cs: Cabo[], n: inteiro): logico {
+    var visto = conjunto([0]);
+    var cresceu = verdadeiro;
+    enquanto cresceu {
+        cresceu = falso;
+        para cada c em cs {
+            se visto.contem(c.u) != visto.contem(c.v) {
+                visto.adicionar(c.u);
+                visto.adicionar(c.v);
+                cresceu = verdadeiro;
+            }
+        }
+    }
+    retorna tamanho(visto) == n;
+}
+
+cabos = ordenado(cabos, chave: (c: Cabo) => -c.preco);
+var i = 0;
+enquanto i < tamanho(cabos) {
+    var tirado = cabos.remover(i);
+    se ligada(cabos, 5) {
+        escreva("fora", tirado.u, "-", tirado.v, "preco", tirado.preco);
+    } senao {
+        cabos.inserir(i, tirado);
+        i += 1;
+    }
+}
+var soma = 0;
+para cada c em cabos { soma += c.preco; }
+escreva("ficaram", tamanho(cabos), "cabos custando", soma);
