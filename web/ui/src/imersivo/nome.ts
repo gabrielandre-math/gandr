@@ -1,6 +1,6 @@
 // Como a cena chama um valor quando só cabe uma palavra ou duas. O mesmo
 // objeto tem o mesmo nome numa casa, numa ficha, num cartão e numa frase.
-import { ehRef, type Passo, type Valor } from './rastro';
+import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
@@ -11,6 +11,29 @@ export const ehOpcao = (p: Olhar, id: number) => {
   const o = p.montao[String(id)];
   return !!o?.classe?.includes('.') && !!o.campos && !Object.keys(o.campos).length;
 };
+
+/** Por que nome a função de um quadro foi chamada: a que foi guardada numa variável atende pelo nome da variável. */
+export function nomeDaChamada(p: Passo, i: number): string {
+  const q = p.quadros[i];
+  if (q.funcao !== 'anônima') return q.funcao;
+  const id = p.valores?.[i];
+  if (id === null || id === undefined) return 'função';
+  const fora = { ...p, quadros: p.quadros.slice(0, i) };
+  const vs = variaveisDe(fora);
+  const eEla = (v: Valor) => ehRef(v) && v.ref === id;
+  const direto = vs.find((v) => eEla(v.valor))?.nome;
+  if (direto) return direto;
+  for (const v of vs) {
+    const c = ehRef(v.valor) ? p.montao[String(v.valor.ref)] : undefined;
+    const campo = Object.entries(c?.campos ?? {}).find(([, x]) => eEla(x))?.[0];
+    if (campo) return `${v.nome}.${campo}`;
+    const k = c?.itens?.findIndex(eEla) ?? -1;
+    if (k >= 0) return `${v.nome}[${k}]`;
+    const par = c?.entradas?.find(([, x]) => eEla(x));
+    if (par) return `${v.nome}[${par[0].texto ?? ''}]`;
+  }
+  return 'função';
+}
 
 /** Um número com muitas casas mostra as quatro primeiras e avisa que tem mais. */
 export function numeroCurto(t: string): string {

@@ -12,6 +12,8 @@ export interface Linha {
   op?: string;
   dir?: Operando;
   texto?: string;
+  /** `maximo(7, 9)`: a função pronta e o que ela recebeu. */
+  chama?: { nome: string; args: Operando[] };
   fecho: string;
   bom: boolean;
   /** Numa conta de bits, os três números em binário, com o mesmo tanto de casas. */
@@ -32,6 +34,20 @@ export const EM_PALAVRAS: Record<string, string> = {
   '>=': 'é maior ou igual a',
 };
 const VEZES: Record<string, string> = { '*': 'vezes', '+': 'mais', '-': 'menos', '/': 'dividido por', '\\': 'dividido por', '**': 'elevado a' };
+/** O que cada função pronta de número faz, dito com os números dela. */
+const PRONTAS: Record<string, (xs: string[], r: string) => string> = {
+  maximo: (xs, r) => (xs.length > 1 ? `O maior entre ${lista(xs)} é ${r}.` : `O maior é ${r}.`),
+  minimo: (xs, r) => (xs.length > 1 ? `O menor entre ${lista(xs)} é ${r}.` : `O menor é ${r}.`),
+  absoluto: ([x], r) => `${x} sem o sinal é ${r}.`,
+  raiz: ([x], r) => `A raiz de ${x} é ${r}.`,
+  piso: ([x], r) => `${x} arredondado para baixo é ${r}.`,
+  teto: ([x], r) => `${x} arredondado para cima é ${r}.`,
+  arredondar: ([x, casas], r) => `${x} arredondado${casas ? `, com ${casas} ${casas === '1' ? 'casa' : 'casas'},` : ''} é ${r}.`,
+  potencia: ([x, n], r) => `${x} elevado a ${n} é ${r}.`,
+};
+const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
+/** `O maior entre 7 e 9 é 9.` */
+export const fraseDaPronta = (nome: string, args: string[], r: string) => PRONTAS[nome](args, r);
 const DOS_BITS: Record<string, string> = {
   '&': 'fica 1 só onde os dois têm 1',
   '|': 'fica 1 onde pelo menos um tem 1',
@@ -70,18 +86,63 @@ export function emBits(op: string, a: string, b: string, r: string): [string, st
 
 type De = (texto: string) => Origem;
 
+/** Um real com até `casas` casas, sem zeros sobrando. */
+function comCasas(t: string, casas: number): string {
+  const n = Number(t);
+  if (!/\.\d{5,}|e-/.test(t) || !Number.isFinite(n)) return t;
+  const r = Math.abs(n) >= 0.001 ? n.toFixed(casas) : n.toPrecision(Math.max(2, casas - 2));
+  return /e/.test(r) ? r : r.replace(/0+$/, '').replace(/\.$/, '.0');
+}
+const FAZ: Record<string, (a: number, b: number) => number> = { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => a / b, '**': (a, b) => a ** b };
+/** Quem refizer a conta com os números da tela chega no resultado da tela? */
+function fecha(op: string, a: string, b: string, r: string): boolean {
+  const certo = FAZ[op]?.(Number(a), Number(b));
+  if (certo === undefined || !Number.isFinite(certo)) return true;
+  const [, casas = '', e = '0'] = /\.(\d+)(?:e([+-]?\d+))?$/.exec(r) ?? [];
+  return Math.abs(certo - Number(r)) <= 0.51 * 10 ** (Number(e) - casas.length);
+}
+/** Com quantas casas os reais de uma conta aparecem para ela fechar no papel: quatro, quando dá. */
+function casasQueFecham(o: OperandoLido): number {
+  const contas: [string, OperandoLido, OperandoLido, OperandoLido][] = [];
+  const ir = (x: OperandoLido) => {
+    if (!x.conta) return;
+    contas.push([x.conta.op, x.conta.esq, x.conta.dir, x]);
+    ir(x.conta.esq);
+    ir(x.conta.dir);
+  };
+  ir(o);
+  if (!contas.some((c) => c.slice(1).some((x) => (x as OperandoLido).exato))) return 4;
+  const como = (x: OperandoLido, casas: number) => (x === o || x.valor === '0.0' ? x.valor : comCasas(x.exato ?? x.valor, casas));
+  for (let casas = 4; casas <= 8; casas++) if (contas.every(([op, a, b, r]) => fecha(op, como(a, casas), como(b, casas), como(r, casas)))) return casas;
+  return 4;
+}
+
 /** As contas de dentro para fora: `(a + b) / 2` é `3 + 4 = 7` e depois `7 / 2 = 3`. */
 export function contasDe(o: OperandoLido, de: De): Feita {
   const f: Feita = { linhas: [], frases: [] };
+  const casas = casasQueFecham(o);
+  const como = (x: OperandoLido) => (casas > 4 && x !== o && x.exato && x.valor !== '0.0' ? comCasas(x.exato, casas) : mostrar(x));
+  const feito = (x: OperandoLido) => !!x.conta || !!x.pronta;
   const ir = (x: OperandoLido) => {
+    x.dentro?.forEach(ir);
+    if (x.pronta && x.args) {
+      x.args.forEach(ir);
+      // `arredondar(5.0)`: nada mudou, então não há o que mostrar
+      if (x.args.length === 1 && Number(x.args[0].valor) === Number(x.valor)) return;
+      const args = x.args.map((q): Operando => ({ valor: como(q), nome: feito(q) ? como(q) : q.texto, de: feito(q) ? null : de(q.texto) }));
+      const r = cortar(como(x), LETRAS);
+      f.linhas.push({ chama: { nome: x.pronta, args }, fecho: `= ${r}`, bom: true });
+      f.frases.push([PRONTAS[x.pronta](args.map((q) => q.valor), r), '']);
+      return;
+    }
     if (!x.conta) return;
     const { esq, op, dir } = x.conta;
     ir(esq);
     ir(dir);
     // o que a linha de cima acabou de calcular não precisa de nome
     const deBits = !!emBits(op, esq.valor, dir.valor, x.valor);
-    const lado = (q: OperandoLido): Operando => ({ valor: mostrar(q), nome: q.conta && !deBits ? mostrar(q) : q.texto, de: q.conta ? null : de(q.texto) });
-    const [a, b, r] = [lado(esq), lado(dir), cortar(x.valor, LETRAS)];
+    const lado = (q: OperandoLido): Operando => ({ valor: como(q), nome: feito(q) && !deBits ? como(q) : q.texto, de: feito(q) ? null : de(q.texto) });
+    const [a, b, r] = [lado(esq), lado(dir), cortar(como(x), LETRAS)];
     f.linhas.push({ esq: a, op, dir: b, fecho: `= ${r}`, bom: true, bits: emBits(op, a.valor, b.valor, r) });
     f.frases.push([fraseDaConta({ esq: a, op, dir: b, valor: r }), '']);
   };
@@ -89,13 +150,35 @@ export function contasDe(o: OperandoLido, de: De): Feita {
   // os números em binário só na última conta de bits: as de antes dela dizem de onde veio cada um
   const u = f.linhas.findLastIndex((l) => l.bits);
   f.linhas.forEach((l, i) => i !== u && delete l.bits);
-  // em cima dela sobra pouco lugar
-  if (u > 0) for (const xs of [f.linhas, f.frases]) xs.splice(0, u);
   return f;
 }
 
+/** Quantas linhas a faixa do alto mostra de uma vez. */
+export const LINHAS = 4;
+/** As contas de uma linha em pedaços que cabem na faixa, na ordem em que foram feitas: a conta nunca começa pela metade. */
+export function emEtapas(fs: Feita[]): Feita[] {
+  const saem: Feita[] = [];
+  const altura = (l: Linha) => (l.bits ? LINHAS : 1);
+  for (const f of fs)
+    f.linhas.forEach((l, i) => {
+      const u = saem[saem.length - 1];
+      const cheia = u ? u.linhas.reduce((n, x) => n + altura(x), 0) : LINHAS;
+      // uma conta nova só divide a faixa com a de antes se couber inteira
+      const falta = i ? altura(l) : Math.min(LINHAS, f.linhas.reduce((n, x) => n + altura(x), 0));
+      if (cheia + falta > LINHAS) saem.push({ linhas: [l], frases: [f.frases[i]] });
+      else {
+        u.linhas.push(l);
+        u.frases.push(f.frases[i]);
+      }
+    });
+  return saem;
+}
+
+/** Os dois lados e o resultado de uma linha da faixa, para o que voa dela. */
+export const contaDaLinha = (l: Linha) => ({ esq: l.esq ?? l.chama!.args[0], op: l.op ?? ',', dir: l.dir ?? l.chama!.args[l.chama!.args.length - 1], valor: l.fecho.slice(2) });
+
 /** `i + 1`: conta de passar de casa em casa, que não precisa ser aberta. */
-export const facil = (o: OperandoLido) => !o.conta || (/^[+-]$/.test(o.conta.op) && !o.conta.esq.conta && !o.conta.dir.conta && (/^\d+$/.test(o.conta.dir.texto) || /^\d+$/.test(o.conta.esq.texto)));
+export const facil = (o: OperandoLido) => !o.pronta && !o.dentro?.length && (!o.conta || (/^[+-]$/.test(o.conta.op) && !o.conta.esq.conta && !o.conta.dir.conta && (/^\d+$/.test(o.conta.dir.texto) || /^\d+$/.test(o.conta.esq.texto))));
 
 const PERTENCE = /^(contem|contém|inclui|contemChave|contémChave|temChave|contemValor|contémValor)$/;
 const VAZIO = /^(vazi[oa]|estaVazi[oa]|estáVazi[oa]|ehVazi[oa])$/;
@@ -113,8 +196,11 @@ function pergunta(q: PerguntaLida, de: De): { antes: Feita; linha: Linha; frase:
     const [a, b] = [lado(esq), lado(dir)];
     if (resto) a.valor = `${mostrar(resto.esq)} % ${mostrar(resto.dir)}`;
     for (const o of [esq, dir])
-      if (!(resto && o === esq) && !facil(o) && numero(o.valor)) {
+      if (!(resto && o === esq) && (o.conta || o.pronta) && !facil(o) && numero(o.valor)) {
         const f = contasDe(o, de);
+        // em cima de uma conta de bits sobra pouco lugar
+        const u = f.linhas.findIndex((l) => l.bits);
+        if (u > 0) for (const xs of [f.linhas, f.frases]) xs.splice(0, u);
         antes.linhas.push(...f.linhas);
         antes.frases.push(...f.frases);
         (o === esq ? a : b).nome = o.valor;
@@ -143,7 +229,7 @@ function pergunta(q: PerguntaLida, de: De): { antes: Feita; linha: Linha; frase:
   if (dono && VAZIO.test(q.chama!) && !args.length) {
     // `nao fila.vazio()` já se pergunta do lado certo
     const sim = q.sim !== !!q.nega;
-    return { ...nada, sim, nega: false, linha: { ...fecho(sim), texto: q.nega ? `nao ${chamada}` : chamada }, frase: q.nega ? `Ainda tem alguma coisa em ${dono}?` : `Não tem nada em ${dono}?` };
+    return { ...nada, sim, nega: false, linha: { ...fecho(sim), texto: q.nega ? `nao ${chamada}` : chamada }, frase: q.nega ? `Ainda tem alguma coisa em ${dono}?` : `${dono} está sem nada?` };
   }
   return { ...nada, linha: { ...fecho(q.sim), texto: chamada }, frase: `${chamada}?` };
 }
@@ -175,19 +261,24 @@ export function perguntado(c: Conta, de: De): (Perguntado & { frase: [string, st
   const ps = c.perguntas.map((q) => pergunta(q, de));
   const u = ps[ps.length - 1];
   // com mais de uma pergunta, só abre a conta que não se faz de cabeça
-  const abre = (p: (typeof ps)[number]) => ps.length === 1 || (ps.length < 3 && p.antes.linhas.length === 1 && !/^[+-]$/.test(p.antes.linhas[0].op!));
+  const abre = (p: (typeof ps)[number]) => ps.length === 1 || (ps.length < 3 && p.antes.linhas.length === 1 && !/^[+-]$/.test(p.antes.linhas[0].op ?? ''));
   const linhas = ps.flatMap((p) => (abre(p) ? [...p.antes.linhas.slice(-3), p.linha] : [p.linha]));
   const composta = ps.length > 1 || u.nega || linhas.length > 1;
   const fim = c.papel === 'ate' || c.papel === 'faz' || ps.length > 1 || u.nega ? entao(c) : '';
   const resto = c.pulou ? ' O resto nem precisa ser olhado.' : '';
   // de muitas perguntas, a frase conta as últimas: a faixa mostra as outras
-  const ditas = ps.slice(-3);
+  const ditas = ps.slice(ps.length > 3 ? -1 : -3);
   const diz = (p: (typeof ps)[number], i: number) => {
-    const j = c.perguntas![ps.length - ditas.length + i].junta;
+    const n = ps.length - ditas.length + i;
+    const j = c.perguntas![n].junta;
     const contas = abre(p) ? p.antes.frases.slice(-3).map(([x]) => `${x} `).join('') : '';
-    return i && j ? `${contas}${maiuscula(j)} ${p.frase.replace(/^(Ainda|Não)\b/u, (x) => x.toLowerCase())}` : `${contas}${p.frase}`;
+    return n && j ? `${contas}${maiuscula(j)} ${p.frase.replace(/^(Ainda|Não)\b/u, (x) => x.toLowerCase())}` : `${contas}${p.frase}`;
   };
-  const cedo = ditas.slice(0, -1).map((p, i) => `${diz(p, i)} ${p.sim ? 'Sim' : 'Não'}. `).join('');
+  // muitas perguntas com a mesma resposta: a faixa mostra cada uma, e a frase diz a conta delas
+  const outras = ps.slice(0, -1);
+  const iguais = ps.length > 3 && outras.every((p) => p.sim === outras[0].sim);
+  const resumo = ps.length > 3 ? `${iguais ? `As ${outras.length} primeiras perguntas dão ${outras[0].sim ? 'Sim' : 'Não'}` : outras.map((p) => (p.sim ? 'Sim' : 'Não')).join(', ')}. ` : '';
+  const cedo = resumo + ditas.slice(0, -1).map((p, i) => `${diz(p, i)} ${p.sim ? 'Sim' : 'Não'}. `).join('');
   let depois = `${resto}${fim}`;
   const antes = `${cedo}${diz(u, ditas.length - 1)} `;
   if (antes.length + depois.length > 165) depois = fim || resto;
