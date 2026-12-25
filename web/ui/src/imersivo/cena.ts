@@ -50,6 +50,7 @@ export interface Opcoes {
   semLegenda?: boolean;
 }
 
+const semAspas = (t: string) => t.replace(/^["`]|["`]$/g, '');
 const F = 1150;
 /** Quantas letras o vão ocupa na conta que espera. */
 const LARGURA_DO_VAO = 2.4;
@@ -290,6 +291,14 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     if (!k.startsWith('no:')) return null;
     // um objeto que o núcleo desenhou: `o7` numa das estruturas
     for (const c of m.keys()) if (c.startsWith('cena:') && c.endsWith(`:o${k.slice(3)}`)) return c;
+    return null;
+  };
+  /** O campo de um nó que o núcleo desenhou está escrito do lado dele (`alt 2`): é ali que ele muda. */
+  const campoDoAlvo = /\.([\p{L}_][\p{L}\d_]*)$/u.exec(ev.alvo?.onde ?? '')?.[1] ?? /^([\p{L}_][\p{L}\d_]*) de /u.exec(ev.alvo?.onde ?? '')?.[1];
+  const notaDoCampo = (m: Atores, k: string): string | null => {
+    const no = /^(?:cena:\d+:o|valor:|no:)(\d+)(?::.*)?$/.exec(k)?.[1];
+    if (!no || !campoDoAlvo) return null;
+    for (const [c, a] of m) if (c.startsWith('cena:') && c.includes(`:o${no}.r`) && a.texto.startsWith(`${campoDoAlvo} `)) return c;
     return null;
   };
   /** `m[l / 2][c + k]`: quando a posição é uma conta, a casa é a que a linha leu, se foi uma só daquela estrutura. */
@@ -721,7 +730,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const chave = doOperando(ev.conta!.dir.de, ev.conta!.dir.nome);
     const casa = chave ? g.a.get(chave) : null;
     const doAlvo = ev.alvo?.variavel ? [`var:${ev.alvo.variavel}`] : ev.alvo?.pecas || [];
-    const chaveAlvo = doAlvo.map((k) => chaveEm(g!.b, k)).find(Boolean) ?? null;
+    const chaveAlvo = doAlvo.map((k) => notaDoCampo(g!.b, k) ?? chaveEm(g!.b, k)).find(Boolean) ?? null;
     // a caixa que já existe só se ajeita depois de o valor pousar: ele voa para onde ela está agora
     const cenaDoVoo = chaveAlvo && !nova && g.a.has(chaveAlvo) ? g.a : g.b;
     const caixa = chaveAlvo ? { ...cenaDoVoo.get(chaveAlvo)!, texto: g.b.get(chaveAlvo)!.texto } : undefined;
@@ -749,7 +758,10 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       }
       const b = at.get(chaveAlvo!);
       if (b) {
-        b.texto = u >= 0.85 ? caixa.texto : b.forma === 'texto' ? (g.a.get(chaveAlvo!)?.texto ?? '') : (ev.alvo?.era ?? '');
+        const antes = g.a.get(chaveAlvo!)?.texto;
+        // o valor de um campo que o nó não mostra nunca entra no lugar do nome dele
+        const semLugar = !!campoDoAlvo && /^cena:\d+:o\d+$/.test(chaveAlvo!) && caixa.forma !== 'texto' && semAspas(antes ?? '') !== semAspas(ev.alvo?.era ?? '');
+        b.texto = u >= 0.85 || semLugar ? caixa.texto : b.forma === 'texto' ? (antes ?? '') : (ev.alvo?.era ?? '');
         if (!g.a.has(chaveAlvo!)) b.alfa = parte(u, 0.6, 0.72);
         b.verde = parte(u, 0.83, 0.87) * (1 - 0.85 * parte(u, 0.93, 1));
         if (chaveAlvo !== chave) b.uso *= 1 - parte(u, 0.4, 0.5);
@@ -1301,19 +1313,21 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   }
   const s = f.s;
   const cheio = a.cartao ? 0.22 : 1;
-  const frente = misturar(misturar(misturar(a.cor || t.bloco, t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
+  // a cor que é um dado (rubro ou negro) não muda com a marca: quem acende é só o contorno
+  const frente = a.cor || misturar(misturar(misturar(t.bloco, t.verde, 0.26 * a.usado), t.tinta, a.uso * cheio), t.verde, Math.min(1, a.verde) * cheio);
+  const marcado = a.cor ? Math.max(a.uso, Math.min(1, a.verde), a.usado * 0.4) : 0;
   const tinta = a.oco > 0.5 || contraste(frente, t.tinta) >= contraste(frente, t.noTinta) ? t.tinta : t.noTinta;
   const borda = misturar(misturar(t.borda, t.verde, Math.max(a.usado, a.verde)), t.tinta, a.uso);
   if (a.forma === 'disco') {
     const r = (a.w / 2) * s;
     if (a.oco > 0.5) saida.push({ o: 'cir', x: f.x, y: f.y, r, c: null, a: a.alfa, b: misturar(longe(t.fraca), t.tinta, a.uso), bw: 1.6, tr: true });
     else {
-      const lado = longe(misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
+      const lado = longe(a.cor ? misturar(a.cor, t.fundo, 0.55) : misturar(misturar(t.lado, t.verde, 0.2 * a.usado), t.fraca, a.uso * 0.7));
       for (let i = 5; i > 0; i--) {
         const q = proj.ver({ ...a, z: a.z + (a.esp * i) / 5 });
         saida.push({ o: 'cir', x: q.x, y: q.y, r: (a.w / 2) * q.s, c: lado, a: a.alfa });
       }
-      saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado) * s) });
+      saida.push({ o: 'cir', x: f.x, y: f.y, r, c: longe(frente), a: a.alfa, b: longe(borda), bw: Math.max(1, (1.5 + a.usado + 4 * marcado) * s) });
     }
   } else {
     const [w, h] = [a.w * s, a.h * s];

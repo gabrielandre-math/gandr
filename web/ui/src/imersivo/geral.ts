@@ -19,7 +19,7 @@ import { acharParalelos, classesDeFuncao } from './juntos';
 import { acharRetas, blocoDaReta } from './reta';
 import { arvoreDeChamadas, blocoDasChamadas } from './recursao';
 import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
-import { anotarChamadas, blocosDaCena } from './nucleo';
+import { anotarChamadas, anotarForaDeUso, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras } from './vetor';
 
@@ -31,6 +31,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   anotarEspera(passos);
   anotarParadas(passos);
   anotarChamadas(passos);
+  anotarForaDeUso(passos);
   const t = medir(passos, estreita);
   let fichas = acharFichas(passos, estreita);
   let jaSoltos = new WeakMap<Passo, number[]>();
