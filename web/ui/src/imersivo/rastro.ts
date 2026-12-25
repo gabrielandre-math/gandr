@@ -2,6 +2,7 @@
 // pilha, as globais, o montão, o que a linha leu e escreveu e as contas dela.
 // Nada aqui sabe o nome do algoritmo.
 import type { Pronta } from './prontas';
+import type { Regua } from './regua';
 
 export interface Valor {
   tipo?: string;
@@ -253,6 +254,8 @@ export interface Passo {
   letras?: TextoLido[];
   listas?: ListaEscrita[];
   reta?: Intervalo;
+  /** Um número entre os de uma lista, ou andando até eles. */
+  regua?: Regua;
   /** Num momento entre dois passos, o passo de quem está falando: é dele que a cena copia o que fica à vista. */
   molde?: Passo;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
