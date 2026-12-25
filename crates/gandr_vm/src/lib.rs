@@ -45,9 +45,9 @@ use gandr_bytecode::rapido::{Ins, Rapido};
 use gandr_bytecode::{Constante, Op, Proto, ESPALHADA};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
-    Alteracao, Apontado, Caixa, Contadores, Controle, DaCena, FuncaoVista, LetrasVistas, Marcas,
-    NativoVisto, Nomeada, Numeracao, Observador, QuadroVisto, Retrato, TextoVisto, UsosVistos,
-    Visto, Volta,
+    Alteracao, Apontado, Caixa, Contadores, Controle, DaCena, FuncaoVista, LetrasVistas, Letreiro,
+    ListaDaVolta, Marcas, NativoVisto, Nomeada, Numeracao, Observador, QuadroVisto, Reta, Retrato,
+    TextoVisto, UsosVistos, Visto, Volta,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;

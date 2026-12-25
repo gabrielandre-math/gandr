@@ -137,7 +137,7 @@ export function fileiras(nomes: { nome: string; x: number }[], tam: number): num
 }
 
 /** Está fora do trecho em que a função trabalha? */
-const foraDe = (t: [number, number] | undefined, k: number, apontados: { valor: number }[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k);
+const foraDe = (t: [number, number] | undefined, k: number, apontados: { valor: number; guarda?: boolean }[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k && !a.guarda);
 
 const CASA = 88;
 const VAO_CASA = 8;
@@ -845,6 +845,8 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
   }
   // um texto lido letra por letra também é uma estrutura: ele aparece aberto em casas
   const comLetras = passos.some((p) => p.letras?.length);
+  // a lista de um laço e a reta de uma busca só o cenário geral põe na tela
+  if (passos.some((p) => p.reta || p.desenhos.some((d) => d.lista))) return arranjoGeral(vista, passos);
   const uma = estruturas.size === 1 && !objetos && !comLetras ? [...estruturas.values()][0] : null;
   if (uma?.forma === 'matriz' && !passos.some((p) => p.desenhos.some((d) => d.espera))) {
     const p = passos[passos.length - 1];
