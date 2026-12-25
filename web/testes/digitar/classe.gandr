@@ -1,0 +1,17 @@
+classe Conta {
+    privado saldo: real = 0.0;
+    construtor(inicial: real) {
+        isto.saldo = inicial;
+    }
+    depositar(valor: real) {
+        se valor <= 0 {
+            falhar "valor invalido";
+        }
+        isto.saldo += valor;
+    }
+    obter total(): real {
+        retorna isto.saldo;
+    }
+}
+var c = novo Conta(10.0);
+c.depositar(5.0);

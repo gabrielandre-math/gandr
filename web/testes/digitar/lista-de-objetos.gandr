@@ -1,0 +1,11 @@
+classe Aluno {
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+    nome: texto;
+}
+var alunos = [
+    novo Aluno("Ana"),
+    novo Aluno("Bia")
+];
+para cada a em alunos { escreva(a.nome); }

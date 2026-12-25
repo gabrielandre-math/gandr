@@ -3,73 +3,10 @@
 // tecla no editor de web/ui (jsdom), com o servidor de linguagem de verdade.
 //
 //   node web/testes/teclas.mjs      (depois de sh web/montar.sh)
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { montar } from './editor-de-teste.mjs';
 
-const web = join(dirname(fileURLToPath(import.meta.url)), '..');
-const require = createRequire(import.meta.url);
-const requireUi = createRequire(join(web, 'ui', 'package.json'));
-const { build } = requireUi('esbuild');
-const { JSDOM } = requireUi('jsdom');
-const { criarGandr } = require(join(web, 'nucleo.js'));
-const g = criarGandr(new WebAssembly.Module(readFileSync(join(web, 'dist', 'gandr.wasm'))));
+const { T, v, w, tecla, por, ver, espera } = await montar({ servidor: true });
 
-const pacote = await build({
-  stdin: {
-    contents: `
-      import { montarEditor, editor, ligarSemantica } from './editor/editor';
-      import { limparColado } from './editor/teclas';
-      import { quaseIgual } from './editor/semantica';
-      import { EditorView } from '@codemirror/view';
-      import { undo } from '@codemirror/commands';
-      import { completionStatus, currentCompletions, closeCompletion } from '@codemirror/autocomplete';
-      window.__t = { montarEditor, editor, ligarSemantica, limparColado, quaseIgual, EditorView, undo, completionStatus, currentCompletions, closeCompletion };
-    `,
-    resolveDir: join(web, 'ui', 'src'),
-    loader: 'ts',
-  },
-  bundle: true,
-  format: 'iife',
-  write: false,
-  absWorkingDir: join(web, 'ui'),
-  logLevel: 'silent',
-});
-const dom = new JSDOM('<!doctype html><html><body><div id="ed"></div></body></html>', { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' });
-const w = dom.window;
-w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
-w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
-w.document.createRange = () => {
-  const r = new w.Range();
-  r.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
-  r.getClientRects = () => [];
-  return r;
-};
-w.eval(pacote.outputFiles[0].text);
-const T = w.__t;
-T.ligarSemantica({
-  consultar: async (metodo, params, texto) => g.lsp({ principal: 'p.gandr', arquivos: { 'p.gandr': texto } }, 'p.gandr', metodo, params)?.resultado ?? null,
-  ativo: () => 'p.gandr',
-  abrirEm() {},
-  editarArquivo() {},
-  textoDe: () => null,
-});
-T.montarEditor(w.document.getElementById('ed'), { aoMudar() {}, aoMoverCursor() {}, explicar() {} });
-const v = T.editor();
-const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
-
-const CODIGO = { Enter: 13, Tab: 9, Backspace: 8, Escape: 27, '.': 190 };
-/** Uma tecla, como o navegador faz: primeiro os atalhos; se ninguém pegou, a letra entra no texto. */
-function tecla(k, mods = {}) {
-  const e = new w.KeyboardEvent('keydown', { key: k, keyCode: CODIGO[k] || k.toUpperCase().charCodeAt(0), bubbles: true, cancelable: true, ...mods });
-  v.contentDOM.dispatchEvent(e);
-  if (e.defaultPrevented || k.length > 1 || mods.ctrlKey) return;
-  const { from, to } = v.state.selection.main;
-  if (v.state.facet(T.EditorView.inputHandler).some((f) => f(v, from, to, k, () => v.state.update({})))) return;
-  v.dispatch({ ...v.state.replaceSelection(k), userEvent: 'input.type', scrollIntoView: false });
-}
 /** `{Tab}`, `{Enter}`, `{...}`: teclas; `{lista}`: espera as sugestões; o resto, letra por letra. */
 async function digitar(t) {
   for (const m of t.matchAll(/\{(Enter|Tab|STab|Backspace|Escape|lista|desfazer)\}|([\s\S])/g)) {
@@ -81,19 +18,6 @@ async function digitar(t) {
     else tecla(m[1] || (m[2] === '\n' ? 'Enter' : m[2]));
   }
 }
-function por(t) {
-  T.closeCompletion(v);
-  const a = t.indexOf('‸');
-  const b = t.lastIndexOf('‸');
-  const doc = t.replaceAll('‸', '');
-  v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: doc }, selection: { anchor: a < 0 ? doc.length : a, head: a < 0 ? doc.length : b > a ? b - 1 : a } });
-}
-function ver() {
-  const { from, to } = v.state.selection.main;
-  const d = v.state.doc.toString();
-  return from === to ? `${d.slice(0, from)}‸${d.slice(from)}` : `${d.slice(0, from)}‸${d.slice(from, to)}‸${d.slice(to)}`;
-}
-
 let falhas = 0;
 let total = 0;
 function confere(ok, nome, detalhe) {
@@ -146,7 +70,30 @@ await caso('envolver a seleção', 'x = ‸a + b‸;', '(', 'x = (‸a + b‸);'
 
 // ----- Tab ---------------------------------------------------------------------------------------
 await caso('Tab vai para o recuo do bloco', 'se a {\n    se b {\n‸\n    }\n}', '{Tab}', 'se a {\n    se b {\n        ‸\n    }\n}');
-await caso('Tab no meio da linha anda até a coluna', 'x‸y', '{Tab}', 'x   ‸y');
+await caso('Tab no recuo certo não sai do lugar', 'se a {\n    ‸\n}', '{Tab}', 'se a {\n    ‸\n}');
+await caso('outro Tab passa um nível', 'se a {\n‸\n}', '{Tab}{Tab}', 'se a {\n        ‸\n}');
+await caso('e Shift+Tab desfaz esse nível', 'se a {\n‸\n}', '{Tab}{Tab}{STab}', 'se a {\n    ‸\n}');
+await caso('Tab traz de volta a linha longe demais', 'se a {\n            ‸b();\n}', '{Tab}', 'se a {\n    ‸b();\n}');
+await caso('Tab numa escolha alterna entre o caso e o código dele', 'escolha x {\n    caso 1: a();\n    ‸\n}', '{Tab}', 'escolha x {\n    caso 1: a();\n        ‸\n}');
+await caso('Tab no meio da linha põe um espaço', 'x‸y', '{Tab}', 'x ‸y');
+await caso('outro Tab anda até a próxima coluna', 'x‸y', '{Tab}{Tab}', 'x   ‸y');
+await caso('o espaço de quem digita não dobra o do Tab', '', 'retorna{lista}{Tab} x', 'retorna x‸');
+await caso('o ; fica no lugar do espaço do Tab', '', 'retorna{lista}{Tab};', 'retorna;‸');
+await caso('Tab numa variável inteira só fecha a lista', 'var nota = 1;\n‸', 'nota{lista}{Tab}', 'var nota = 1;\nnota‸');
+await caso('Shift+Tab de uma coluna quebrada volta para a certa', '      x‸', '{STab}', '    x‸');
+await caso('Tab com a seleção no recuo não a embaralha', 'a {\n ‸  ‸     b\n}', '{Tab}c', 'a {\n     c‸     b\n}');
+
+// ----- recuo com código pela metade ------------------------------------------------------------------
+await caso('um ( esquecido não empurra a linha de baixo', 'f(1;‸', '\na', 'f(1;\na‸');
+await caso('duas aberturas na mesma linha são um nível', 'v.mapear(‸);', 'funcao(x) {\nretorna x;\n}', 'v.mapear(funcao(x) {\n    retorna x;\n}‸);');
+await caso('senao na própria linha fica com o seu se', 'para i de 1 ate 3 {\n    se a { b(); }‸\n}', '\nsenao {\nc();', 'para i de 1 ate 3 {\n    se a { b(); }\n    senao {\n        c();‸\n    }\n}');
+await caso('fechar com ) na linha de baixo', '', 'f(\n1,\n2\n);', 'f(\n    1,\n    2\n);‸');
+await caso('fechar com ] na linha de baixo', '', 'var v = [\n[1, 2],\n[3]\n];', 'var v = [\n    [1, 2],\n    [3]\n];‸');
+await caso('a cadeia de métodos continua no recuo dela', 'var r = v\n    .filtrar(f)‸', '\n.somar();\nx', 'var r = v\n    .filtrar(f)\n    .somar();\nx‸');
+await caso('o ( entre crases é um caractere', 'se c == ‸ {\n}', '`(`', 'se c == `(`‸ {\n}');
+await caso('texto de três aspas não atravessa o recuo', '', 'se a {\nvar t = """\n<b> (1\n""";\nx', 'se a {\n    var t = """\n    <b> (1\n    """;\n    x‸\n}');
+await caso('parêntese num texto ou comentário não ganha par', '', '// :( {\na', '// :( {\na‸');
+await caso('/ fecha o comentário de documentação', '', '/**\nSoma.\n/\nx', '/**\n * Soma.\n */\nx‸');
 await caso('Tab sai dos parênteses', 'f(1‸);', '{Tab}', 'f(1)‸;');
 await caso('Tab sai do texto', 'f("a‸");', '{Tab}', 'f("a"‸);');
 await caso('Tab com seleção recua as linhas', '‸a;\nb;‸', '{Tab}', '    ‸a;\n    b;‸');
@@ -198,6 +145,30 @@ for (const [nome, antes, teclas] of [
 await caso('função como valor entra sem parênteses', 'funcao dobro(x: inteiro): inteiro { retorna x * 2; }\n‸', 'mapear([1], dob{lista}{Tab}', 'funcao dobro(x: inteiro): inteiro { retorna x * 2; }\nmapear([1], dobro‸)');
 await caso('função sem parâmetros deixa o cursor depois', 'funcao oi() { escreva(1); }\n‸', 'oi{lista}{Tab}', 'funcao oi() { escreva(1); }\noi()‸');
 confere(T.quaseIgual('equanto', 'enquanto') && T.quaseIgual('escreav', 'escreva') && !T.quaseIgual('conta', 'escreva'), 'erro de digitação de uma letra');
+
+// ----- formatar e erros na linha que ainda se escreve ------------------------------------------------
+{
+  por('se 1<2 {\nescreva(  "a" ,1‸ )\n     }\n// fim\n');
+  const antes = ver();
+  T.aplicarFormato('se 1 < 2 {\n    escreva("a", 1);\n}\n// fim\n');
+  confere(ver() === 'se 1 < 2 {\n    escreva("a", 1‸);\n}\n// fim\n', 'formatar deixa o cursor onde estava', ver());
+  T.undo(v);
+  confere(ver() === antes, 'desfazer a formatação volta tudo de uma vez', ver());
+  const erro = (linha) => ({ severidade: 'erro', codigo: 'E1001', mensagem: 'faltou um valor', linha, coluna: 1 });
+  const vermelhas = () => v.dom.querySelectorAll('.cm-lintRange-error').length;
+  por('var a = 1;\n‸\nescreva(a);');
+  await digitar('var b = ');
+  T.mostrarDiagnosticos([erro(2), erro(3)]);
+  confere(vermelhas() === 0, 'a linha pela metade não fica vermelha enquanto se escreve', vermelhas());
+  v.dispatch({ selection: { anchor: 0 } });
+  await espera(10);
+  confere(vermelhas() === 2, 'sair da linha mostra os erros dela', vermelhas());
+  por('‸');
+  await digitar('var b = ;');
+  T.mostrarDiagnosticos([erro(1)]);
+  confere(vermelhas() === 1, 'a linha terminada mostra o erro na hora', vermelhas());
+  T.mostrarDiagnosticos([]);
+}
 
 // ----- colar e desfazer ---------------------------------------------------------------------------
 {

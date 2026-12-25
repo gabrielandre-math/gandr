@@ -1,0 +1,10 @@
+var nomes = [
+    "Ana",
+    "Bia",
+    "Caio",
+];
+var matriz = [
+    [1, 2],
+    [3, 4],
+];
+escreva(nomes, matriz);

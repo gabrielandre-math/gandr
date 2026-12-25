@@ -1,0 +1,13 @@
+funcao nome(d: inteiro): texto {
+    escolha d {
+        caso 1:
+            se d > 0 {
+                retorna "um";
+            }
+            retorna "zero";
+        caso 2: retorna "dois";
+        padrao:
+            retorna "?";
+    }
+}
+escreva(nome(1));
