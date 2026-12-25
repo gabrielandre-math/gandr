@@ -341,6 +341,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     if ('peca' in de) return chaveEm(g!.a, de.peca);
     if ('variavel' in de) return chaveEm(g!.a, `var:${de.variavel}`);
+    if ('no' in de) return chaveEm(g!.a, `no:${de.no}`) ?? (/^[\p{L}_][\p{L}\d_]*$/u.test(nome) ? chaveEm(g!.a, `var:${nome}`) : null);
     if ('objeto' in de) return chaveEm(g!.a, `valor:${de.objeto}:${nome.replace(/^.*\./, '')}`) ?? chaveEm(g!.a, `no:${de.objeto}`);
     const [id, l, c] = de.casa;
     return arranjo.cenario === 'matriz' ? `casa:${id}:${l}:${c}` : (chaveEm(g!.a, `peca:${id}:${ev.de.pecas[id]?.[c] ?? c}`) ?? chaveEm(g!.a, `casa:${id}:${l}:${c}`));
