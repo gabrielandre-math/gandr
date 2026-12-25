@@ -21,6 +21,7 @@ mod extrair;
 pub mod indicios;
 mod ligados;
 mod no_codigo;
+mod nos_em_vetores;
 pub mod painel;
 pub mod reconhecer;
 mod redes;
