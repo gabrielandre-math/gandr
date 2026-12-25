@@ -789,6 +789,357 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   escolher(atual);
 }
 
+/* =============================================================== mascotes
+   Os dez mascotes do Explicar. Quem desenha é o mascotes.js do editor; aqui fica só o que eles fazem na cena. Cada um
+   nasce de um pedaço do programa: o contorno da letra vira uma forma a mais do motor, e ele mesmo faz a passagem para o
+   corpo do mascote. A rolagem diz onde cada um deve estar, e uma mola leva cada um até lá. */
+{
+  const sec = $('#mascotes'), quadra = $('.quadra', sec), bloco = $('.masc-codigo', sec), mundo = $('.mundo', sec), turma = $('.masc-turma', sec), mancha = $('.masc-cor', sec);
+  const conversa = $('.masc-conversa', sec), caixaNome = $('.masc-nome', sec), campo = $('input', caixaNome), ideias = $('.masc-ideias', sec), ouvir = $('.masc-ouvir', sec), final = $('.masc-fim', sec);
+  const { codigo, soma, saida } = DADOS.mascotes;
+  const PASTA = 'M2 4.6Q2 3 3.6 3H8.4L10.8 5.6H20.4Q22 5.6 22 7.2V18.4Q22 20 20.4 20H3.6Q2 20 2 18.4Z', PONTEIRO = 'M4 2V19.6L8.6 15.4L11.6 22L15 20.4L12 14H18.2Z';
+  bloco.innerHTML = `<div class="masc-aba"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PASTA}"/></svg>media.gandr</div><i class="masc-faixa"></i>${codigo.map(() => '<div class="masc-l"></div>').join('')}<div class="masc-saida">${esc(saida)}</div><svg class="masc-ponteiro" viewBox="0 0 24 24" aria-hidden="true"><path d="${PONTEIRO}"/></svg>`;
+  const faixa = $('.masc-faixa', bloco), dita = $('.masc-saida', bloco), aba = $('.masc-aba svg', bloco), ponteiro = $('.masc-ponteiro', bloco);
+
+  // contornos das letras da JetBrains Mono, em milésimos do corpo, com a linha de base em 0
+  const LETRA = {
+    ',': 'M158 160 238 -151H382L252 160Z',
+    '*': 'M186 -90 104 -148 151 -216Q165 -236 185 -256Q205 -276 226 -293Q246 -311 262 -323L259 -329Q239 -330 213 -332Q186 -335 159 -340Q132 -345 110 -353L33 -381L67 -476L144 -448Q167 -440 191 -426Q215 -412 237 -396Q260 -381 275 -368L280 -372Q275 -392 267 -418Q260 -445 255 -473Q250 -502 250 -527V-610H350V-527Q350 -502 345 -473Q340 -445 333 -418Q326 -392 319 -372L324 -368Q340 -381 362 -397Q384 -412 408 -426Q432 -440 455 -448L533 -476L567 -381L489 -353Q468 -345 441 -340Q414 -335 388 -332Q361 -330 341 -329L338 -322Q354 -310 374 -293Q395 -275 415 -255Q435 -236 448 -216L496 -148L414 -90L365 -159Q352 -178 340 -204Q328 -230 318 -255Q309 -281 303 -300H296Q291 -281 281 -255Q271 -230 259 -204Q247 -178 233 -159Z',
+    '0': 'M300 10Q231 10 180 -17Q130 -44 102 -92Q74 -141 74 -206V-524Q74 -590 102 -638Q129 -686 180 -713Q231 -740 300 -740Q370 -740 420 -713Q471 -686 498 -638Q526 -590 526 -524V-206Q526 -141 498 -92Q470 -44 420 -17Q369 10 300 10Z',
+    '+': 'M247 -94V-281H62V-379H247V-566H353V-379H538V-281H353V-94Z',
+    e: 'M300 10Q233 10 183 -16Q132 -43 105 -91Q78 -139 78 -203V-347Q78 -412 105 -459Q132 -507 183 -534Q233 -560 300 -560Q368 -560 418 -534Q468 -507 495 -459Q522 -412 522 -347V-249H182V-203Q182 -142 213 -110Q243 -78 301 -78Q348 -78 377 -94Q406 -111 413 -143H520Q508 -73 448 -32Q388 10 300 10Z',
+  };
+  const trecho = (n) => `M60 -820H${n * 600 - 60}Q${n * 600} -820 ${n * 600} -760V200Q${n * 600} 260 ${n * 600 - 60} 260H60Q0 260 0 200V-760Q0 -820 60 -820Z`;
+  const onde = (y, t, mais = 0) => ({ y, x: codigo[y].indexOf(t) + mais });
+  const conta = codigo.findIndex((l) => l.includes('soma = soma')), laco = codigo.findIndex((l) => l.startsWith('para')), se = conta - 1, fala = codigo.length - 1;
+  const texto = (y, de, ate) => { const x = codigo[y].indexOf(de), n = codigo[y].lastIndexOf(ate) - x + 1; return { y, x, n, d: trecho(n) }; };
+  // de onde cada um sai e o lugar dele no código: [coluna, linha em que pisa, altura em linhas], ou na beira da janela: { x, h }; no fim, [x, altura, na frente], e no celular [x, chão, altura, na frente]
+  const TURMA = [
+    { q: 'broto', ...onde(1, ','), d: LETRA[','], nomes: ['Kiwi', 'Tico', 'Limão'], banco: [20.5, 0.96, 2.5], celular: [23, 0.96, 2.6], grupo: [0.5, 0.35, 5], grupoCel: [0.5, 0.955, 0.17, 5] },
+    { q: 'astro', ...onde(conta, '*'), d: LETRA['*'], nomes: ['Pimenta', 'Lola', 'Cereja'], banco: [27.5, laco + 1, 2.3], celular: [27, laco + 1, 2.3], grupo: [0.385, 0.2, 4], grupoCel: [0.71, 1.03, 0.1, 6] },
+    { q: 'zero', ...onde(laco, '0'), d: LETRA['0'], nomes: ['Beto', 'Amora', 'Bit'], banco: [35, laco + 1, 2.8], celular: [34.6, laco + 1, 2.7], grupo: [0.69, 0.37, 3], grupoCel: [0.53, 0.79, 0.15, 3] },
+    { q: 'mais', ...onde(conta, '+'), d: LETRA['+'], nomes: ['Anil', 'Zeca', 'Cruzeta'], banco: [12.5, fala, 1.9], celular: [12, fala, 1.9], grupo: [0.225, 0.17, 4], grupoCel: [0.29, 1.02, 0.085, 6] },
+    { q: 'gomo', ...onde(se, ' e ', 1), d: LETRA.e, nomes: ['Chiclete', 'Rosita', 'Pudim'], banco: [21.5, fala, 1.7], celular: [22, fala, 1.7], grupo: [0.785, 0.15, 4], grupoCel: [0.92, 1.03, 0.075, 6] },
+    { q: 'degrau', y: conta, x: 0, n: 7, d: trecho(7.4), nomes: ['Tuca', 'Jade', 'Bloco'], banco: [48.5, conta + 1, 2.3], celular: [32, fala, 1.8], grupo: [0.315, 0.35, 3], grupoCel: [0.2, 0.8, 0.13, 3] },
+    { q: 'pilha', ...texto(2, '[', ']'), nomes: ['Milho', 'Panqueca', 'Duda'], banco: { x: 0.12, h: 0.33 }, celular: { x: 0.2, h: 0.19 }, grupo: [0.12, 0.31, 3], grupoCel: [0.13, 0.92, 0.125, 4] },
+    { q: 'balao', ...texto(fala, '"', '"'), nomes: ['Caju', 'Nina', 'Abóbora'], banco: [35.5, fala + 1.15, 2.7], celular: [34.5, fala + 2.75, 2.6], grupo: [0.89, 0.3, 3], grupoCel: [0.84, 0.81, 0.12, 3] },
+    { q: 'pasta', el: aba, d: PASTA, nomes: ['Céu', 'Nico', 'Dora'], banco: { x: 0.885, h: 0.27 }, celular: { x: 0.8, h: 0.16 }, grupo: [0.62, 0.18, 4], grupoCel: [0.87, 0.94, 0.11, 4] },
+    { q: 'seta', el: ponteiro, d: PONTEIRO, nomes: ['Uva', 'Pipa', 'Zuca'], banco: [44, 1.4, 2.7], celular: { x: 0.52, h: 0.12 }, grupo: [0.055, 0.2, 4], grupoCel: [0.08, 1.02, 0.1, 5] },
+  ];
+  // o pedaço de cada um fica com a cor dele depois que ele sai
+  $$('.masc-l', bloco).forEach((el, y) => {
+    const donos = TURMA.filter((a) => a.y === y && !a.el).sort((a, b) => a.x - b.x);
+    let i = 0, h = '';
+    for (const a of donos) { h += `${colorirGandr(codigo[y].slice(i, a.x))}<span class="masc-marca${a.n ? ' larga' : ''}" data-q="${a.q}">${colorirGandr(codigo[y].slice(a.x, a.x + (a.n ?? 1)))}</span>`; i = a.x + (a.n ?? 1); }
+    el.innerHTML = h + colorirGandr(codigo[y].slice(i)) + (y === 3 ? '<em class="masc-soma"></em>' : '');
+    for (const a of donos) a.marca = $(`[data-q="${a.q}"]`, el);
+  });
+  const valor = $('.masc-soma', bloco);
+  // a hora de cada coisa
+  const NASCE = 0.5, SAI = 1.2, OUTROS = 1.95, RODA = 3.15, PAROU = 4.65, NOME = 4.7, ENTRA = 5.95, CONTA = 6.45, ERRO = 7.65, ARRUMA = 8.45, VOLTA = 9.05;
+  TURMA.forEach((a, i) => { a.nasce = i ? OUTROS + (i - 1) * 0.1 : NASCE; });
+
+  /* ---- os passos do programa: a linha e quem é dono do pedaço que roda */
+  const PASSOS = [[1, ['broto']], [2, ['pilha']], [3, []], [laco, ['zero']], [se, ['gomo']], [conta, ['degrau', 'astro', 'mais'], soma[0]], [laco, []], [se, ['gomo']], [conta, ['astro', 'mais'], soma[1]], [laco, []], [se, ['gomo']], [conta, ['astro', 'mais'], soma[2]], [fala, ['balao'], soma[2]]];
+  const passoEm = (t) => (t < RODA || t >= PAROU ? -1 : Math.min(PASSOS.length - 1, Math.floor(((t - RODA) / (PAROU - 0.22 - RODA)) * PASSOS.length)));
+
+  /* ---- os contornos viram formas do motor */
+  const medida = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  function contorno(d) {
+    medida.setAttribute('d', d);
+    const l = medida.getTotalLength(), n = 240;
+    let ps = Array.from({ length: n }, (_, i) => { const p = medida.getPointAtLength((l * i) / n); return [p.x, -p.y]; });
+    const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, u = Math.max(Math.max(...xs) - cx, Math.max(...ys) - cy);
+    let area = 0;
+    ps.forEach(([a, b], i) => { const [c, e] = ps[(i + 1) % n]; area += a * e - c * b; });
+    if (area > 0) ps.reverse();
+    ps = ps.map(([x, y]) => [(x - cx) / u, (y - cy) / u]);
+    let k = 0;
+    ps.forEach((p, i) => { if (p[1] - Math.abs(p[0]) * 0.25 > ps[k][1] - Math.abs(ps[k][0]) * 0.25) k = i; });
+    return { ps: [...ps.slice(k), ...ps.slice(0, k)], cx, cy: -cy, u };
+  }
+  const TINTA = [22, 22, 20];
+  function registrar(a) {
+    const F = Mascotes.FICHAS, dele = F[a.q], { ps } = a.forma, ys = ps.map((p) => p[1]);
+    a.letra = `letra-${a.q}`;
+    F[a.letra] = { ...dele, cor: '#161614', tinta: a.d.startsWith('M60') ? dele.tinta : TINTA, pontos: ps, chao: Math.min(...ys), alto: Math.max(...ys), largo: Math.max(...ps.map((p) => Math.abs(p[0]))), pe: [0, 0.3], mira: [0, 0], olhos: dele.olhos.map((o) => ({ ...o, c: 0, g: 0, k: 0 })) };
+  }
+
+  /* ---- a turma na página */
+  let W = 0, H = 0, fs = 20, lh = 38, cx0 = 0, cy0 = 0, z0 = 14, escolhido = TURMA[0], meuNome = null, motorPronto = false, pedido = false, ratoEm = -1e9, rx = 0, ry = 0;
+  for (const a of TURMA) {
+    a.forma = contorno(a.d);
+    a.el2 = document.createElement('button');
+    a.el2.type = 'button'; a.el2.className = 'ator'; a.el2.tabIndex = -1;
+    a.el2.setAttribute('aria-label', `Escolher ${{ balao: 'Balão' }[a.q] ?? a.q[0].toUpperCase() + a.q.slice(1)}`);
+    a.cv = document.createElement('canvas');
+    turma.append(a.cv, a.el2);
+    a.s = { x: 0, y: 0, e: 0, vx: 0, vy: 0, ve: 0, am: 0, da: 0, solto: false };
+    a.pulou = 0;
+    a.el2.addEventListener('click', () => { a.pulou = performance.now(); if (tl.time() > PAROU && tl.time() < ENTRA) escolher(a); });
+    a.el2.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') a.pulou = performance.now(); });
+  }
+  const claro = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  function escolher(a) {
+    escolhido = a;
+    const cor = motorPronto ? Mascotes.FICHAS[a.q].cor : '#17a566';
+    quadra.style.setProperty('--mc', cor);
+    quadra.style.setProperty('--mt', claro(cor) > 0.19 ? '#161614' : '#ffffff');
+    ideias.innerHTML = a.nomes.map((n) => `<button type="button">${n}</button>`).join('');
+    $$('button', ideias).forEach((b) => b.addEventListener('click', () => { meuNome = b.textContent; a.pulou = performance.now(); nomear(); }));
+    meuNome = null; nomear();
+    if (motorPronto) medir();
+  }
+  function nomear() {
+    const n = meuNome ?? escolhido.nomes[0], t = tl?.time() ?? 0, letras = calmo ? n.length : Math.round(n.length * suave(NOME + 0.42, NOME + 0.8, t));
+    const mostra = meuNome === null ? n.slice(0, letras) : meuNome;
+    if (document.activeElement !== campo && campo.value !== mostra) campo.value = mostra;
+    campo.style.width = `${Math.max(2, (campo.value || '').length + 1)}ch`;
+    $('.masc-quem', conversa).textContent = (meuNome ?? n).trim() || escolhido.nomes[0];
+  }
+  campo.addEventListener('input', () => { meuNome = campo.value; nomear(); });
+  campo.addEventListener('blur', () => { if (!campo.value.trim()) meuNome = null; nomear(); });
+  campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') campo.blur(); });
+
+  /* ---- a conversa: a linha explicada, com os valores daquela volta */
+  const linhaConta = $('[data-linha="conta"]', sec), linhaLaco = $('[data-linha="laco"]', sec);
+  const peca = (t, v) => `<span class="masc-p">${esc(t)}<b>${v}</b></span>`;
+  linhaConta.innerHTML = `${peca('soma', soma[1])} = ${peca('soma', soma[0])} + ${peca('notas[i]', '9.0')} * ${peca('pesos[i]', '2')};`;
+  linhaLaco.innerHTML = `${esc(codigo[laco].replace('2 {', ''))}<span class="masc-troca"><b>3</b><b>2</b></span> {`;
+  conversa.insertAdjacentHTML('afterbegin', '<p class="masc-quem"></p>');
+  const [pNova, pSoma, pNota, pPeso] = $$('.masc-p', linhaConta), [tres, dois] = $$('.masc-troca b', linhaLaco);
+
+  const f = (n) => $(`[data-fala="${n}"]`, sec);
+  let tl = null;
+  // o WebKit deixa na tela restos do texto que saiu: a tampa, quase transparente, faz ele pintar o lugar de novo
+  const tampas = [$('.masc-ditos', sec), $('.masc-falas', sec)].map((el) => { const i = document.createElement('i'); i.className = 'tampa'; el.prepend(i); return i; });
+  let vez = 0;
+  tl = linhaDoTempo(sec, () => { vez = 1 - vez; for (const i of tampas) i.style.opacity = vez ? 0.01 : 0.02; });
+  const some = (el, de, ate) => { el.some = true; el.ini = { o: 0 }; mover(tl, el, de, 0.18, { o: 1 }); if (ate) mover(tl, el, ate - 0.14, 0.14, { o: 0 }); };
+  falar(tl, f('m0'), NASCE + 0.12, SAI + 0.2);
+  falar(tl, f('m1'), OUTROS - 0.08, RODA - 0.02);
+  falar(tl, f('m2'), RODA + 0.02, PAROU);
+  falar(tl, f('m3'), NOME + 0.12, ENTRA);
+  some(caixaNome, NOME + 0.3, ENTRA - 0.02);
+  some(conversa, CONTA - 0.05, VOLTA);
+  some(linhaConta, CONTA - 0.05, ERRO); some(linhaLaco, ERRO, VOLTA);
+  for (const [el, t] of [[pNota, CONTA + 0.25], [pPeso, CONTA + 0.36], [pSoma, CONTA + 0.68], [pNova, CONTA + 0.86]]) { const v = $('b', el); v.ini = { o: 0, y: 0 }; mover(tl, v, t, 0.14, { o: 1, y: 0 }, { o: 0, y: calmo ? 0 : -0.5 }, 'sai'); }
+  tres.ini = { o: 1, y: 0 }; dois.ini = { o: 0, y: 0 };
+  mover(tl, tres, ARRUMA, 0.12, { o: 0, y: calmo ? 0 : -0.7 }, null, 'entra'); mover(tl, dois, ARRUMA + 0.06, 0.16, { o: 1, y: 0 }, { o: 0, y: calmo ? 0 : 0.7 }, 'sai');
+  falar(tl, f('d0'), CONTA + 0.12, CONTA + 0.66); falar(tl, f('d1'), CONTA + 0.66, ERRO); falar(tl, f('d2'), ERRO + 0.1, ARRUMA + 0.08); falar(tl, f('d3'), ARRUMA + 0.12, VOLTA);
+  some(final, VOLTA + 0.42);
+  if (calmo) f('m2').textContent = 'Cada um saiu de uma parte do programa.';
+  escolher(TURMA[0]);
+
+  /* ---- onde cada um deve estar */
+  const altura = (a) => { const F = Mascotes.FICHAS[a.q]; return F.alto - F.chao; };
+  const lugar = (col, linha) => [cx0 + col * fs * 0.6, cy0 + linha * lh];
+  function medir() {
+    W = quadra.clientWidth; H = quadra.clientHeight;
+    const em = estreita(), lado = parseFloat(getComputedStyle($('.topo')).paddingLeft);
+    fs = em ? Math.min((W - 2 * lado) / 26, H * 0.0205) : Math.min(W * 0.0172, H * 0.0285);
+    lh = fs * (em ? 2.45 : 1.95);
+    cx0 = em ? lado - fs * 0.2 : W * 0.4; cy0 = em ? H * 0.275 : Math.max(H * 0.2, (H - codigo.length * lh) * 0.42);
+    z0 = (em ? W * 0.5 : W * 0.4) / (fs * 0.6 * 3); // na abertura, cabem uns poucos números na janela
+    bloco.style.cssText = `left:${cx0}px;top:${cy0}px;--mf:${fs}px;--ml:${lh}px`;
+    const p = ponteiro.style; p.left = `${fs * 0.6 * (em ? 20 : 41)}px`; p.top = `${-lh * (em ? 0.2 : 0.7)}px`;
+    for (const a of TURMA) {
+      const base = a.el ? (() => { const l = lugarEm2(a.el); return { x: l.x, y: l.y, u: l.w / 24 }; })() : { x: cx0 + a.x * fs * 0.6, y: cy0 + a.y * lh + (lh - fs * 1.32) / 2 + fs * 1.02, u: fs / 1000 };
+      a.origem = { x: base.x + a.forma.cx * base.u, y: base.y + a.forma.cy * base.u, e: a.forma.u * base.u };
+      if (!motorPronto) continue;
+      const b = em ? a.celular : a.banco, [bx, by] = b.x ? [b.x * W, H * 1.03] : lugar(b[0], b[1]), hb = b.x ? b.h * H : b[2] * lh;
+      a.banco2 = { x: bx, y: by - hb / 2, e: hb / altura(a) };
+      // o escolhido fica no meio do grupo, no lugar do Broto
+      const g = a === escolhido ? TURMA[0] : a === TURMA[0] ? escolhido : a, [gx, chao, gh, gz] = em ? g.grupoCel : [g.grupo[0], 1.035, g.grupo[1], g.grupo[2]], hg = gh * H;
+      a.grupo2 = { x: gx * W, y: H * chao - hg / 2, e: hg / altura(a), z: gz };
+      a.C = Math.ceil(Math.max(a.banco2.e, a.grupo2.e, ((a === TURMA[0] ? 0.42 : 0.2) * H) / altura(a)) / 0.2976);
+      a.modo = null;
+    }
+    if (motorPronto) fila(TURMA.filter((a) => a !== escolhido));
+  }
+  // svg não tem offsetLeft: o lugar dele sai do elemento html em volta
+  const lugarEm2 = (svg) => { const r = svg.getBoundingClientRect(), b = bloco.getBoundingClientRect(), k = b.width / bloco.offsetWidth || 1; return { x: cx0 + (r.left - b.left) / k, y: cy0 + (r.top - b.top) / k, w: r.width / k }; };
+  function fila(fora) {
+    const em = estreita();
+    fora.forEach((a, i) => {
+      const linha2 = em && i > 4, n = em ? (linha2 ? 4 : 5) : 9, j = linha2 ? i - 5 : i, h = em ? W * 0.155 : H * 0.17;
+      a.fila = { x: em ? W * ((j + 0.5 + (linha2 ? 0.5 : 0)) / 5) : W * (0.5 + ((j - (n - 1) / 2) / n) * 0.92), y: em ? H * (linha2 ? 0.945 : 0.845) : H * 0.955 - Math.abs(j - 4) * -H * 0.004, e: h / altura(a) };
+    });
+  }
+  const camera = (t) => {
+    const o = TURMA[0].origem, k = calmo ? +(t > SAI) : suave(SAI, OUTROS - 0.05, t), z = z0 ** (1 - k), l = k === 1 ? 1 : (z - z0) / (1 - z0), some = suave(PAROU - 0.02, PAROU + 0.14, t);
+    const x0 = W * 0.5 - o.x * z0, y0 = H * (estreita() ? 0.5 : 0.53) - o.y * z0, solta = calmo ? 0 : k * (1 - some);
+    return { z, x: entre(x0, 0, l) - rato.x * 7 * solta, y: entre(y0, 0, l) - rato.y * 5 * solta, some };
+  };
+  const pela = (c, p) => ({ x: p.x * c.z + c.x, y: p.y * c.z + c.y, e: p.e * c.z });
+  const meio = (a, b, k) => ({ x: entre(a.x, b.x, k), y: entre(a.y, b.y, k), e: a.e * (b.e / a.e) ** k });
+  function destino(a, t, c) {
+    const vaza = calmo ? 0 : a.banco2.e / (H * 0.07); // quem está mais perto da câmera anda mais com o rato
+    const sentado = { x: a.banco2.x - rato.x * 9 * vaza, y: a.banco2.y - rato.y * 6 * vaza, e: a.banco2.e };
+    if (t < PAROU) {
+      const letra = pela(c, a.origem);
+      if (t < a.nasce) return { ...letra, preso: true };
+      if (a === TURMA[0]) {
+        const cheio = { x: W * 0.5, y: H * (estreita() ? 0.5 : 0.56), e: ((estreita() ? 0.25 : 0.4) * H) / altura(a) }, k = suave(SAI + 0.1, OUTROS, t);
+        const p = meio(meio(letra, cheio, suave(NASCE, NASCE + 0.3, t)), sentado, k);
+        p.y -= Math.sin(Math.PI * k) * H * 0.1; return p;
+      }
+      const k = suave(a.nasce, a.nasce + 0.42, t), p = meio(letra, sentado, k);
+      p.y -= Math.sin(Math.PI * k) * Math.min(H * 0.2, letra.y * 0.4); p.e = a.n || a.q === 'pasta' ? entre(entre(letra.e, Math.min(letra.e, lh * 0.75), suave(0, 0.25, k)), sentado.e, suave(0.4, 1, k)) : p.e * (1 + Math.sin(Math.PI * k) * 0.35); // quem sai de um trecho largo encolhe primeiro, para não cobrir o código
+      return p;
+    }
+    const em = estreita(), h = altura(a), dele = a === escolhido;
+    const centro = { x: W * 0.5, y: H * (em ? 0.385 : 0.46), e: ((em ? 0.22 : 0.33) * H) / h };
+    const k = suave(PAROU, PAROU + 0.35, t);
+    let p = meio(sentado, dele ? centro : a.fila, k);
+    if (t > ENTRA) {
+      const j = suave(ENTRA, CONTA, t), rosto = { x: W * 0.5, y: H * (em ? 0.27 : 0.25), e: (em ? Math.min(H * 0.24, W * 0.5) : H * 0.42) };
+      p = dele ? meio(p, rosto, j) : { ...p, y: entre(p.y, H * 1.3, suave(ENTRA, ENTRA + 0.25, t)) };
+    }
+    if (t > VOLTA) p = meio(p, a.grupo2, suave(VOLTA + (dele ? 0 : 0.06 + a.grupo[0] * 0.16), VOLTA + (dele ? 0.4 : 0.36 + a.grupo[0] * 0.16), t));
+    return p;
+  }
+  /* ---- o que cada um faz e para onde olha */
+  function estado(a, t, agora) {
+    if (agora - a.pulou < 760) return 'comemorando';
+    if (t < a.nasce) return 'parado';
+    if (a !== TURMA[0] && t < a.nasce + 0.36) return 'comemorando';
+    const n = passoEm(t);
+    if (n >= 0) return 'parado';
+    if (t > VOLTA) return t > VOLTA + 0.35 && t < VOLTA + 0.62 ? 'comemorando' : 'parado';
+    if (a !== escolhido) return t > PAROU ? 'ouvindo' : 'parado';
+    if (t > NOME + 0.86 && t < NOME + 1.05) return 'comemorando';
+    if (falando) return 'falando';
+    if (t > ERRO + 0.06 && t < ARRUMA + 0.06) return 'erro';
+    if (t > ARRUMA && t < VOLTA) return 'comemorando';
+    return 'parado';
+  }
+  const meioDe = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  function mira(a, t, agora) {
+    if (a === TURMA[0] && t < SAI) { const v = (t - NASCE) / (SAI - NASCE); return v < 0.42 ? [a.s.x, a.s.y] : v < 0.62 ? [a.s.x - W * 0.4, a.s.y] : v < 0.82 ? [a.s.x + W * 0.4, a.s.y] : [a.s.x, a.s.y]; }
+    if (t > CONTA && t < VOLTA && a === escolhido) return meioDe(t > ERRO ? $('.masc-troca', linhaLaco) : t < CONTA + 0.3 ? linhaConta : t < CONTA + 0.6 ? (t < CONTA + 0.4 ? pNota : pPeso) : t < CONTA + 0.86 ? pSoma : pNova);
+    if (agora - ratoEm < 1400) return [rx, ry];
+    const n = passoEm(t);
+    if (n >= 0) return lugar(codigo[PASSOS[n][0]].length * 0.55, PASSOS[n][0] + 0.5);
+    if (t > PAROU && t < ENTRA) return a === escolhido ? (t > NOME + 0.35 && t < NOME + 0.86 ? meioDe(campo) : null) : [escolhido.s.x, escolhido.s.y];
+    return null;
+  }
+
+  /* ---- desenhar */
+  function vestir(a, inteiro) {
+    if (a.modo === inteiro) return;
+    a.modo = inteiro;
+    const w = inteiro ? W : a.C, h = inteiro ? H : a.C;
+    a.cv.style.width = `${w}px`; a.cv.style.height = `${h}px`;
+    a.w = w; a.h = h;
+  }
+  function por(a, opaco) {
+    const { x, y, e, am } = a.s, inteiro = a === escolhido && tl.time() >= PAROU;
+    const mudou = a.modo !== inteiro;
+    vestir(a, inteiro);
+    // o motor desenha já no tamanho certo, e a página só leva o desenho para o lugar
+    a.m.folga = inteiro && H / (2.1 * e) <= 1.2 ? Math.min(H / 2.1, W / 2.2) / e : a.h / (2.1 * e);
+    if (mudou || (calmo && a.ultimo !== e)) Mascotes.foto(a.m, a.m.nome, calmo ? 0.6 : 0);
+    a.ultimo = e;
+    a.cv.style.transform = `translate(${(x - a.w / 2).toFixed(2)}px,${(y - a.h / 2).toFixed(2)}px) scale(${(1 + am).toFixed(4)},${(1 - am).toFixed(4)})`;
+    if (a.op !== opaco) { a.op = opaco; a.cv.style.opacity = opaco; a.cv.style.visibility = opaco ? 'visible' : 'hidden'; }
+    const r = e * 1.7;
+    a.el2.style.transform = `translate(${(x - r / 2).toFixed(1)}px,${(y - r / 2).toFixed(1)}px)`; a.el2.style.width = a.el2.style.height = `${r.toFixed(1)}px`;
+  }
+  // com menos movimento, cada parte da cena é uma pose parada, e só o texto e a linha acesa mudam
+  const pose = (t) => (t < NASCE ? 0 : t < SAI ? SAI - 0.05 : t < RODA ? RODA - 0.01 : t < PAROU ? t : t < ENTRA ? ENTRA - 0.05 : t < VOLTA ? Math.max(t, CONTA) : tl.duration());
+  let antes = 0, atoAntes = -1, somaDita = '', linhaDita = -1, longe = true;
+  function quadro() {
+    const fora = quadra.classList.contains('longe');
+    if (!pedido) { if (sec.getBoundingClientRect().top < innerHeight * 2.4 && scrollY > innerHeight * 0.4) pedir(); }
+    if (fora !== longe) { longe = fora; turma.style.display = fora ? 'none' : ''; if (!fora && motorPronto) medir(); if (fora) calar(); }
+    if (fora || !W || sec.classList.contains('sem-turma')) return;
+    const agora = performance.now(), dt = Math.min(0.05, (agora - antes) / 1000 || 0.016), t = calmo ? pose(tl.time()) : tl.time(), c = camera(t);
+    antes = agora;
+    mundo.style.transform = `translate(${c.x.toFixed(2)}px,${c.y.toFixed(2)}px) scale(${c.z.toFixed(4)})`;
+    mundo.style.opacity = 1 - c.some; mundo.style.visibility = c.some === 1 ? 'hidden' : 'visible';
+    bloco.classList.toggle('de-perto', c.z > 3);
+    const n = passoEm(t);
+    if (n !== linhaDita) {
+      linhaDita = n; faixa.style.opacity = n < 0 ? 0 : 1;
+      if (n >= 0 && !calmo) for (const a of TURMA) if (PASSOS[n][1].includes(a.q)) { a.pulou = agora; a.reto = true; }
+      if (n >= 0) faixa.style.transform = `translateY(${PASSOS[n][0] * lh}px)`;
+      const v = PASSOS.slice(0, n + 1).findLast((p) => p[2])?.[2] ?? '';
+      if (v !== somaDita) { valor.textContent = somaDita = v; valor.classList.remove('mudou'); void valor.offsetWidth; valor.classList.add('mudou'); }
+      dita.classList.toggle('saiu', n === PASSOS.length - 1);
+    }
+    nomear();
+    const nomeando = t > NOME && t < ENTRA;
+    if (nomeando !== turma.nomeando) { turma.nomeando = nomeando; for (const a of TURMA) a.el2.tabIndex = nomeando ? 0 : -1; }
+    if (!motorPronto) return;
+    bloco.classList.toggle('sem-virgula', t >= NASCE && t < OUTROS);
+    aba.style.opacity = t >= TURMA[8].nasce ? 0 : 1; ponteiro.style.opacity = t >= TURMA[9].nasce ? 0 : 1;
+    if (turma.dono !== escolhido) { turma.dono = escolhido; fila(TURMA.filter((a) => a !== escolhido)); }
+    const ato = [NASCE, SAI, OUTROS, RODA, PAROU, NOME + 0.5, ENTRA, CONTA, ERRO, ARRUMA, VOLTA].findLastIndex((x) => t >= x), trocouAto = ato !== atoAntes;
+    atoAntes = ato;
+    for (const a of TURMA) {
+      const d = destino(a, t, c), s = a.s, nasceu = t >= a.nasce;
+      a.m.trocar(nasceu ? a.q : a.letra);
+      if (d.preso || calmo || !s.solto) { Object.assign(s, { x: d.x, y: d.y, e: d.e, vx: 0, vy: 0, ve: 0, am: 0, da: 0, solto: !d.preso }); }
+      else {
+        const v0 = s.vy, passos = Math.max(1, Math.ceil(dt / 0.008)), q = dt / passos;
+        for (let i = 0; i < passos; i++) {
+          s.vx += ((d.x - s.x) * 230 - s.vx * 21) * q; s.vy += ((d.y - s.y) * 230 - s.vy * 21) * q; s.ve += (Math.log(d.e / s.e) * 210 - s.ve * 20) * q;
+          s.x += s.vx * q; s.y += s.vy * q; s.e *= Math.exp(s.ve * q);
+          s.da += ((-Math.min(0.16, Math.abs(s.vy) / 9000) - s.am) * 340 - s.da * 15) * q; s.am = Math.max(-0.2, Math.min(0.22, s.am + s.da * q)); // estica no caminho e amassa quando chega
+        }
+        if (Math.abs(v0) > 500 && Math.abs(s.vy) < Math.abs(v0) * 0.5) s.da += 1.2;
+      }
+      a.m.estado(estado(a, t, agora));
+      if (a.reto) { a.m.volta = 0; a.reto = false; }
+      if (!calmo || trocouAto) {
+        const p = mira(a, t, agora);
+        if (p) a.m.olhar(Math.max(-0.52, Math.min(0.52, (p[0] - s.x) / (W * (a === escolhido && t > ENTRA ? 0.62 : 0.24)))), Math.max(a === escolhido && t > ENTRA ? -0.3 : -0.42, Math.min(0.7, (s.y - p[1]) / (H * 0.36)))); else if (a.m.preso) a.m.olhar();
+      }
+      // a letra de verdade fica no texto até a hora de nascer; um trecho inteiro acende antes de pular
+      por(a, nasceu ? 1 : 0);
+      if (a.marca && a.pintou !== nasceu) { a.pintou = nasceu; a.marca.classList.toggle('saiu', nasceu); }
+      a.cv.style.zIndex = a === escolhido && t > PAROU ? 6 : nasceu && t < a.nasce + 0.4 ? 5 : t > VOLTA ? a.grupo2.z : a.banco2.e > H * 0.075 ? 4 : 3;
+    }
+    // a cor do escolhido enche a janela, e depois volta para dentro dele
+    const k = suave(ENTRA, CONTA, t) * (1 - suave(VOLTA, VOLTA + 0.34, t)), s = escolhido.s;
+    const raio = k <= 0 ? 0 : entre(s.e * 0.4, Math.hypot(Math.max(s.x, W - s.x), Math.max(s.y, H - s.y)) + 20, k ** 1.7);
+    mancha.style.transform = `translate(${s.x}px,${s.y}px) scale(${raio / 100})`;
+    sec.cheia = k > 0.9;
+    quadra.classList.toggle('colorida', k > 0);
+  }
+  gsap.ticker.add(quadro);
+  sec.tomDaCena = () => (sec.cheia ? (quadra.style.getPropertyValue('--mt') === '#ffffff' ? 'noite' : 'verde') : 'papel');
+  sec.pontoDaCena = () => (motorPronto ? { x: escolhido.s.x, y: escolhido.s.y, d: 14 } : null);
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { ratoEm = performance.now(); rx = e.clientX; ry = e.clientY; } }, { passive: true });
+  ScrollTrigger.addEventListener('refresh', medir);
+
+  function pedir() {
+    pedido = true;
+    new Promise((ok, erro) => { if (window.Mascotes) ok(); else document.head.append(Object.assign(document.createElement('script'), { src: 'editor/mascotes.js', onload: ok, onerror: erro })); }).then(() => window.Mascotes.prontos).then(() => {
+      for (const a of TURMA) { registrar(a); a.m = Mascotes.criar(a.cv, { quem: a.letra, seguir: false, sombra: false, folga: 1.6 }); }
+      for (const a of TURMA) a.marca?.style.setProperty('--d', Mascotes.FICHAS[a.q].cor);
+      motorPronto = true; escolher(escolhido); medir();
+    }).catch(() => sec.classList.add('sem-turma'));
+  }
+
+  /* ---- em voz alta, com a voz do aparelho e só quando a pessoa toca */
+  let falando = false, boca = 0;
+  const voz = () => speechSynthesis.getVoices().filter((v) => /^pt/i.test(v.lang)).sort((a, b) => /br/i.test(b.lang) - /br/i.test(a.lang))[0];
+  const calar = () => { if (falando) speechSynthesis.cancel(); falando = false; clearInterval(boca); ouvir.textContent = 'Ouvir'; };
+  if ('speechSynthesis' in window) {
+    const ver = () => { ouvir.hidden = !voz(); };
+    ver(); speechSynthesis.addEventListener?.('voiceschanged', ver);
+    ouvir.addEventListener('click', () => {
+      if (falando) { calar(); return; }
+      const t = tl.time(), texto = f(t < CONTA + 0.66 ? 'd0' : t < ERRO ? 'd1' : t < ARRUMA + 0.1 ? 'd2' : 'd3').textContent.replace(/(\d)\.(\d)/g, '$1,$2');
+      const u = new SpeechSynthesisUtterance(texto); u.voice = voz(); u.lang = u.voice.lang; u.onend = u.onerror = calar;
+      speechSynthesis.cancel(); speechSynthesis.speak(u); falando = true; ouvir.textContent = 'Parar';
+      boca = setInterval(() => { const s = performance.now() / 1000, a = Math.max(0, Math.sin(s * 9) * Math.sin(s * 3.1)); escolhido.m?.falar(a * 0.27, 0.15, a > 0.6); }, 60);
+    });
+  }
+}
+
 /* ================================================================= objetos */
 {
   const sec = $('#objetos'), quadra = $('.mundo', sec), pre = $('#codigo-aluno'), uml = $('#uml');
@@ -1213,7 +1564,7 @@ gsap.ticker.add(() => {
   const cena = presa ? alvos[presa.id] : null;
   PONTO.andar(cena ? cena() : null, agora, cena?.origem);
   const cima = faixas.findLast((f) => S >= f.de - (cenas.includes(f.s) ? H * 0.3 : 34))?.s ?? secoes[0];
-  const tom = abre > 0.93 ? 'verde' : cima.dataset.tom, 
+  const tom = abre > 0.93 ? 'verde' : cima.tomDaCena?.() ?? cima.dataset.tom, 
     naLista = ['quem', 'baixar'].includes(cima.id) && $('h2', cima).getBoundingClientRect().top < 76 && cima.getBoundingClientRect().bottom > 120; // a lista passa por baixo do topo
   if (topo.dataset.tom !== tom) topo.dataset.tom = tom;
   topo.classList.toggle('fora', !!cima.semTopo?.() || (passando && quanto > 0.04 && quanto < 0.8) || (casaP > 0.04 && (casaP < 1 || tomada.monitorNoTopo())) || (abre > 0.05 && abre < 0.95) || naLista);
