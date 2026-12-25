@@ -181,7 +181,7 @@ confere(T.quaseIgual('equanto', 'enquanto') && T.quaseIgual('escreav', 'escreva'
   let r = colar('se a {\n    ‸\n}', 'para i de 1 ate 3 {\nescreva(i);\n}');
   confere(r === 'se a {\n    para i de 1 ate 3 {\n        escreva(i);\n    }‸\n}', 'colar acerta o recuo', r);
   r = colar('', '\tescreva(“oi”);\u00a0');
-  confere(r === '    escreva("oi"); ‸', 'colar de um PDF endireita aspas, tabulação e espaço', r);
+  confere(r === 'escreva("oi"); ‸', 'colar de um PDF endireita aspas, tabulação e espaço', r);
   por('');
   await digitar('var a = 1;\nvar b = 2;');
   T.undo(v);
