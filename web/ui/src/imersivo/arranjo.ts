@@ -5,7 +5,7 @@
 import { alcance, filhosDe, valorDoObjeto, type Acontecimento, type Estado } from './acontecimentos';
 import { soltosDe } from './cartoes';
 import { arranjoGeral } from './geral';
-import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
+import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
 
 export type Forma = 'bloco' | 'disco' | 'texto' | 'aresta' | 'chao' | 'moldura';
 export interface Ator {
@@ -56,6 +56,8 @@ export interface Ator {
   lugares?: [number, number, Ator['anc']][];
 }
 export type Atores = Map<string, Ator>;
+/** Peças que estão na cena com outro nome: a casa de um vetor que é uma linha de tabela é a casa da tabela. */
+export const apelidos = new WeakMap<Atores, Map<string, string>>();
 export interface Camera {
   x: number;
   y: number;
@@ -287,8 +289,12 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   /** A letra das variáveis simples. */
   const LETRA = estreita ? 34 : 38;
   // o lugar das variáveis, do lado esquerdo
-  const letras = estreita ? 0 : Math.max(0, ...passos.map((p) => soltas({ passo: p }).reduce((s, v) => Math.max(s, v.nome.length + 3 + (v.valor.texto ?? '').length), 0)));
-  const lado = letras ? letras * LETRA * 0.6 + 80 : 60;
+  /** A caixa de cada variável, com o nome do lado esquerdo. */
+  const NOME = 26;
+  const larguraDaCaixa = (v: Variavel) => Math.max(66, (v.valor.texto ?? '').length * LETRA * 0.6 + 34);
+  const doNome = (v: Variavel) => v.nome.length * NOME * 0.6 + 14;
+  const larg0 = estreita ? 0 : Math.max(0, ...passos.flatMap((p) => soltas({ passo: p }).map((v) => larguraDaCaixa(v) + doNome(v))));
+  const lado = larg0 ? larg0 + 70 : 60;
   const meio = estreita ? 0 : (60 - lado) / 2;
   /** Do chão até embaixo da última linha escrita. */
   const EMBAIXO = 245;
@@ -332,12 +338,21 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       }
       // as variáveis simples: o valor procurado, a volta do laço de fora
       const simples = soltas(e);
-      const largas = simples.map((v) => (v.nome.length + 3 + v.valor.texto!.length) * 0.6);
-      const tam = estreita ? Math.min(LETRA, (Math.max(n * passo, 420) - 34 * simples.length) / Math.max(1, largas.reduce((a, b) => a + b, 0))) : LETRA;
+      const largas = simples.map((v) => doNome(v) + larguraDaCaixa(v));
+      const k0 = estreita ? Math.min(1, (Math.max(n * passo, 420) - 26 * simples.length) / Math.max(1, largas.reduce((a, b) => a + b, 0))) : 1;
       // a coluna erguida na troca sobe até perto delas, com o nome de quem a segura em cima
       const xs = e.passo.montao[String(g.id)]?.itens;
       const emCima = e.troca && xs ? Math.min(teto - 34, -altura(xs[e.troca.p].texto!) - altura(xs[e.troca.q].texto!) - 130) : teto - 34;
-      simples.forEach((v, k) => m.set(`var:${v.nome}`, novo({ forma: 'texto', ...(estreita ? { x: -Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, w) => s + w * tam + 34, 0), y: e.fim ? -alto - 40 : emCima } : { x: -(n * passo) / 2 - lado + 20, y: -28 - (simples.length - 1 - k) * 58 }), anc: 'e', texto: `${v.nome} = ${v.valor.texto}`, tam, peso: 600, apagado: 0.12 })));
+      const larga1 = Math.max(0, ...simples.map(larguraDaCaixa));
+      simples.forEach((v, k) => {
+        const w = larguraDaCaixa(v) * k0;
+        // no computador, uma embaixo da outra, com os nomes alinhados na caixa; no telefone, lado a lado em cima
+        const [x, y] = estreita
+          ? [-Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, l) => s + l * k0 + 26, 0) + doNome(v) * k0 + w / 2, e.fim ? -alto - 40 : emCima - 6]
+          : [-(n * passo) / 2 - 40 - larga1 / 2, -34 - (simples.length - 1 - k) * 78];
+        m.set(`var:${v.nome}`, novo({ x, y, w: estreita ? w : larga1, h: 62 * (estreita ? Math.max(0.8, k0) : 1), esp: 20, texto: v.valor.texto ?? '', tam: LETRA * k0 * 0.94 }));
+        m.set(`nome:${v.nome}`, novo({ forma: 'texto', x: x - (estreita ? w : larga1) / 2 - 10, y, anc: 'd', texto: v.nome, tam: NOME * k0, apagado: 0.3 }));
+      });
       if (d) m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: 0, y: legenda, texto: (d.nomes[0] ?? nome) + (piso === null ? '' : `, com as barras a partir de ${piso}`), mono: piso === null, tam: 27, peso: 600, apagado: 0.2 }));
       // no fim, o lugar da conta fica livre para as últimas linhas da saída
       if (e.fim) saidaDoPrograma(m, e, 0, -alto - 158 - (estreita && simples.length ? 20 : 0), Math.max(420, n * passo + 40), { noFim: 8, sobe: true });
@@ -858,7 +873,7 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
     const n = vs[0]?.length ?? 0;
     const numeros = vs.every((v) => v.length === n && v.every((x) => (x.tipo === 'inteiro' || x.tipo === 'real') && Math.abs(Number(x.texto)) < 1e6 && x.texto!.length <= 5));
     const parado = passos.every((p) => p.desenhos.every((d) => !d.espera));
-    if (numeros && parado && n > 1 && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
+    if (numeros && parado && n > 1 && saoGrandezas(passos, uma, vs) && n <= (estreita ? 7 : 12) && gradeDe(passos[passos.length - 1]) && simplesCabem(passos, estreita ? 2 : 4)) return arranjoDasColunas(estreita, passos);
   }
   // o núcleo também desenha a árvore feita de nós; quando ela é a única coisa na cena, este cenário mostra melhor o caminho
   if ([...estruturas.values()].every((d) => d.forma === 'árvore' && d.inferida)) {
@@ -867,6 +882,24 @@ function escolher(passos: Passo[], vista: Vista): Arranjo {
   }
   if (!estruturas.size && !objetos && recursao) return arranjoDosAndares(estreita, passos);
   return arranjoGeral(vista, passos);
+}
+
+/**
+ * As barras dizem que um valor é maior do que o outro. Elas só servem quando o
+ * programa compara os valores do vetor pela ordem; um código, um algarismo ou o
+ * resultado de uma conta fica em casas, e um número negativo também.
+ */
+function saoGrandezas(passos: Passo[], d: Desenho, vs: Valor[][]): boolean {
+  if (vs.some((v) => v.some((x) => Number(x.texto) < 0))) return false;
+  const nomes = new Set(passos.flatMap((p) => p.desenhos.flatMap((x) => (x.id === d.id ? x.nomes.map((n) => n.split('.').pop()!) : []))));
+  const usos = passos[0]?.usos ?? {};
+  /** `v[j]`, `isto.v[0]`, ou uma variável que já guardou um valor do vetor. */
+  const guardam = new Set<string>();
+  const valores = new Set(vs.flatMap((v) => v.map((x) => x.texto)));
+  const indices = new Set(passos.flatMap((p) => p.desenhos.flatMap((x) => (x.apontados ?? []).map((a) => a.nome))));
+  for (const p of passos) for (const v of variaveisDe(p)) if (!indices.has(v.nome) && !ehRef(v.valor) && valores.has(v.valor.texto)) guardam.add(v.nome);
+  const doVetor = (t: string) => [...nomes].some((n) => new RegExp(`(^|\\.)${n}\\[`).test(t)) || (guardam.has(t) && ([...nomes].some((n) => usos[n]?.includes(t)) || passos.some((p) => p.contas.some((c) => c.partes.some((x) => x.texto.includes('[') && [...nomes].some((n) => x.texto.startsWith(`${n}[`)))))));
+  return passos.some((p) => p.contas.some((c) => c.perguntas?.some((q) => q.op && /[<>]/.test(q.op) && q.esq && q.dir && (doVetor(q.esq.texto) || doVetor(q.dir.texto)))));
 }
 
 /** As variáveis simples cabem ao lado da estrutura, sem cobrir nada. */

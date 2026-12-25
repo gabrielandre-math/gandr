@@ -5,7 +5,7 @@ import { cortar, VAO, type Acontecimento, type Operando, type Origem } from './a
 import type { Linha } from './contas';
 import { letrasDaCena } from './letras';
 import { variavel } from './rastro';
-import { aMaisNaFaixa, espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { apelidos, aMaisNaFaixa, espacoDe, novo, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import type { Medir, Traco } from './pintor';
 
 export interface Tema {
@@ -227,6 +227,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   /** A chave de uma peça, do jeito que este cenário a conhece. */
   const chaveEm = (m: Atores, k: string): string | null => {
     if (m.has(k)) return k;
+    const outro = apelidos.get(g!.a)?.get(k) ?? apelidos.get(g!.b)?.get(k);
+    if (outro && m.has(outro)) return outro;
     // a variável que está escrita num vértice do grafo
     if (k.startsWith('var:')) for (const c of m.keys()) if (c.startsWith('vertice:') && c.endsWith(`:${k.slice(4)}`)) return c;
     if (!k.startsWith('no:')) return null;
@@ -680,7 +682,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
   if (ev.tipo === 'troca') {
     const t = ev.para.troca || ev.de.troca!;
     // branco: a que saiu do lugar; verde: a que está sendo escrita no lugar novo
-    const [p, q] = [t.p, t.q].map((c) => at.get(`peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`));
+    const [p, q] = [t.p, t.q].map((c) => at.get(chaveEm(at, `peca:${t.id}:${ev.de.pecas[t.id]?.[c] ?? c}`) ?? ''));
     if (!p || !q) {
       // uma das casas está fora da parte visível de um vetor enorme
     } else if (!ev.de.troca) {
