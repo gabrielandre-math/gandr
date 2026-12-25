@@ -1,7 +1,7 @@
 // A conta e as perguntas de uma linha, do jeito que a faixa do alto mostra e a
 // frase conta: os valores no lugar dos nomes, uma parte por vez, só até onde o
 // programa olhou. Quem diz o que foi olhado é o núcleo, pela execução.
-import type { Origem, Operando } from './acontecimentos';
+import { encurtar, type Origem, type Operando } from './acontecimentos';
 import type { Conta, OperandoLido, PerguntaLida } from './rastro';
 
 /** Uma linha da faixa: `5 > 3 Sim`, `1 + 2 = 3` ou `visitado[4] Não`. */
@@ -130,7 +130,8 @@ function casasQueFecham(o: OperandoLido): number {
 export function contasDe(o: OperandoLido, de: De): Feita {
   const f: Feita = { linhas: [], frases: [] };
   const casas = casasQueFecham(o);
-  const como = (x: OperandoLido) => (casas > 4 && x !== o && x.exato && x.valor !== '0.0' ? comCasas(x.exato, casas) : mostrar(x));
+  // juntar dois vetores é uma conta com os valores deles, e não com os nomes
+  const como = (x: OperandoLido) => (/^\[/.test(x.valor) ? encurtar(x.valor, LETRAS) : casas > 4 && x !== o && x.exato && x.valor !== '0.0' ? comCasas(x.exato, casas) : mostrar(x));
   const feito = (x: OperandoLido) => !!x.conta || !!x.pronta;
   const ir = (x: OperandoLido) => {
     x.dentro?.forEach(ir);
@@ -151,7 +152,7 @@ export function contasDe(o: OperandoLido, de: De): Feita {
     // o que a linha de cima acabou de calcular não precisa de nome
     const deBits = !!emBits(op, esq.valor, dir.valor, x.valor);
     const lado = (q: OperandoLido): Operando => ({ valor: como(q), nome: feito(q) && !deBits ? como(q) : q.texto, de: feito(q) ? null : de(q.texto) });
-    const [a, b, r] = [lado(esq), lado(dir), cortar(como(x), LETRAS)];
+    const [a, b, r] = [lado(esq), lado(dir), /^\[/.test(x.valor) ? como(x) : cortar(como(x), LETRAS)];
     f.linhas.push({ esq: a, op, dir: b, fecho: `= ${r}`, bom: true, bits: emBits(op, a.valor, b.valor, r) });
     f.frases.push([fraseDaConta({ esq: a, op, dir: b, valor: r }), '']);
   };
@@ -168,18 +169,22 @@ export const LINHAS = 4;
 export function emEtapas(fs: Feita[]): Feita[] {
   const saem: Feita[] = [];
   const altura = (l: Linha) => (l.bits ? LINHAS : 1);
-  for (const f of fs)
+  for (const f of fs) {
+    // uma conta de cinco partes vem em três e duas: a última sozinha não diria de onde o número saiu
+    const n = f.linhas.length;
+    const porVez = n > LINHAS ? Math.ceil(n / Math.ceil(n / LINHAS)) : n;
     f.linhas.forEach((l, i) => {
       const u = saem[saem.length - 1];
       const cheia = u ? u.linhas.reduce((n, x) => n + altura(x), 0) : LINHAS;
       // uma conta nova só divide a faixa com a de antes se couber inteira
       const falta = i ? altura(l) : Math.min(LINHAS, f.linhas.reduce((n, x) => n + altura(x), 0));
-      if (cheia + falta > LINHAS) saem.push({ linhas: [l], frases: [f.frases[i]] });
+      if (cheia + falta > LINHAS || (i && i % porVez === 0)) saem.push({ linhas: [l], frases: [f.frases[i]] });
       else {
         u.linhas.push(l);
         u.frases.push(f.frases[i]);
       }
     });
+  }
   return saem;
 }
 

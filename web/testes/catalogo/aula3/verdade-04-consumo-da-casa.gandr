@@ -1,0 +1,29 @@
+// o construtor ja faz as contas do mes, e as semanas se juntam num vetor so
+classe Consumo {
+    publico leituras: inteiro[];
+    publico total: inteiro = 0;
+    publico maior: inteiro = 0;
+
+    construtor(leituras: inteiro[]) {
+        isto.leituras = leituras;
+        para cada x em leituras {
+            isto.total += x;
+            se x > isto.maior { isto.maior = x; }
+        }
+    }
+
+    publico media(): real { retorna isto.total / real(isto.leituras.tamanho()); }
+}
+
+var primeira = [7, 9, 4];
+var segunda = [8, 12, 6, 5];
+var mes = primeira + segunda[1:];
+
+var acumulado = [0, 0, 0, 0, 0, 0, 0];
+para k de 0 ate mes.tamanho() - 1 {
+    acumulado[k + 1] = acumulado[k] + mes[k];
+}
+
+var casa = novo Consumo(mes);
+escreva(casa.total, casa.maior, casa.media());
+escreva("das leituras 2 a 4:", acumulado[5] - acumulado[2]);

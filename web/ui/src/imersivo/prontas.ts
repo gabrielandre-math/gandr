@@ -233,15 +233,16 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
       p.cobertas = [...(p.cobertas ?? []), id];
     }
   }
-  const semNome = todos.filter((e) => JUNTA.test(e.nome) && e.itens.length && !e.resultado);
+  const juntam = todos.filter((e) => JUNTA.test(e.nome) && e.itens.length);
   for (const e of todos) {
     if (!JUNTA.test(e.nome) || !e.itens.length || e.itens.length > MAIOR) continue;
-    const r = e.resultado ?? { id: 3e9 + e.de, nome: semNome.some((x) => x.nome !== e.nome && passos[x.de].linha === passos[e.de].linha) ? `resultado de ${e.nome}` : 'resultado', quantos: 0 };
+    const nome = juntam.some((x) => x.nome !== e.nome && passos[x.de].linha === passos[e.de].linha) ? `resultado de ${e.nome}` : 'resultado';
+    const r = { id: e.resultado?.id ?? 3e9 + e.de, nome, quantos: 0 };
     for (const [k, n] of e.prontos) {
       if (k >= e.ate) continue;
       const p = passos[k];
       p.montao[String(r.id)] = { tipo: 'vetor', itens: e.itens.slice(0, n) };
-      p.desenhos = [...p.desenhos.filter((d) => d.id !== r.id), { id: r.id, forma: 'vetor', grade: [], nomes: [r.nome], marcas: { lidas: [], escritas: [], passadas: [], linhas: [] }, apontados: [] }];
+      p.desenhos = [...p.desenhos.filter((d) => d.id !== r.id), { id: r.id, forma: 'vetor', grade: [], nomes: [r.nome], enche: true, marcas: { lidas: [], escritas: [], passadas: [], linhas: [] }, apontados: [] }];
       p.cobertas = [...(p.cobertas ?? []), r.id];
       if (p.pronta && p.pronta.nome === e.nome) [p.pronta.resultado, p.pronta.depois] = [{ ...r, quantos: n }, e.itens.slice(0, e.porVez[p.pronta.vez] ?? n)];
     }
@@ -268,17 +269,15 @@ function novo(onde: { abre: number; nome: string }, base: number, k: number, a: 
   return { nome: onde.nome, vez: 0, recebe: [], fonte: caixa?.itens ? v!.ref! : undefined, casas: [], base, abre: onde.abre, de: k, ate: Infinity, itens: [], porVez: [], prontos: new Map(), guardados, args: [], vezEm: new Map() };
 }
 
-/** O vetor novo que tem exatamente o que uma delas juntou é o resultado dela: ele enche já com o nome e no lugar dele. */
+/** O vetor novo que tem exatamente o que uma delas juntou é o resultado dela: ele enche já no lugar dele. */
 function nomear(es: Episodio[], passos: Passo[], k: number) {
   const b = passos[k];
   for (const e of es) {
     if (!JUNTA.test(e.nome) || !e.itens.length) continue;
     const antes = passos[e.de - 1];
     const id = Object.keys(b.montao).find((x) => !antes.montao[x] && b.montao[x].tipo === 'vetor' && b.montao[x].itens!.length === e.itens.length && b.montao[x].itens!.every((v, i) => igual(v, e.itens[i]) || (e.itens[i].tipo === 'composto' && porExtenso(v, b) === e.itens[i].texto)));
-    const vs = [...(b.quadros[b.quadros.length - 1]?.variaveis ?? []), ...b.globais];
-    const nome = id && vs.find((v) => v.valor.ref === Number(id))?.nome;
-    // com o nome já em uso por outro vetor, os dois ficariam na tela com o mesmo nome
-    if (id && nome) e.resultado = { id: Number(id), nome: [...(antes.quadros[antes.quadros.length - 1]?.variaveis ?? []), ...antes.globais].some((v) => v.nome === nome) ? 'resultado' : nome, quantos: 0 };
+    // enquanto enche, nenhuma variável o guarda: o nome dela só aparece depois
+    if (id && [...(b.quadros[b.quadros.length - 1]?.variaveis ?? []), ...b.globais].some((v) => v.valor.ref === Number(id))) e.resultado = { id: Number(id), nome: 'resultado', quantos: 0 };
   }
 }
 
@@ -290,14 +289,87 @@ export function semSobras(passos: Passo[]) {
     const i = b.quadros.length - 1;
     if (!c || c.caso === undefined || i < 0 || a.quadros.length - 1 !== i) continue;
     const nomes = new Set(c.caso.match(/[\p{L}_][\p{L}\d_]*/gu) ?? []);
-    const sobra = new Map(b.quadros[i].variaveis.filter((v) => !nomes.has(v.nome) && !a.quadros[i].variaveis.some((x) => x.nome === v.nome)).map((v) => [v.nome, v.valor]));
-    if (!sobra.size) continue;
-    const eSobra = (v: { nome: string; valor: Valor }) => sobra.has(v.nome) && igual(sobra.get(v.nome), v.valor);
+    const novas = b.quadros[i].variaveis.filter((v) => !a.quadros[i].variaveis.some((x) => x.nome === v.nome));
+    // dois casos com o mesmo nome (`v` em cada um): vale o lugar que recebeu valor
+    const vazia = (v: { nome: string; valor: Valor }) => v.valor.tipo === 'nulo' && novas.some((x) => x !== v && x.nome === v.nome && x.valor.tipo !== 'nulo');
+    const sobra = novas.filter((v) => !nomes.has(v.nome) || vazia(v));
+    if (!sobra.length) continue;
+    const eSobra = (v: { nome: string; valor: Valor }) => sobra.some((x) => x.nome === v.nome && igual(x.valor, v.valor));
     for (let j = k; j < passos.length; j++) {
       const p = passos[j];
       if (!p.quadros[i]?.variaveis.some(eSobra)) break;
       p.quadros = p.quadros.map((q, n) => (n === i ? { ...q, variaveis: q.variaveis.filter((v) => !eSobra(v)) } : q));
     }
+  }
+}
+
+/** Um construtor, fechado ou passo a passo. */
+export const ehConstrutor = (funcao: string | undefined) => funcao === 'construtor' || /^novo /.test(funcao ?? '');
+/** Quantos objetos de cada classe se vê montar por dentro. */
+const [MONTADOS, CONTADOS] = [3, 6];
+/**
+ * O construtor que só guarda o que recebeu é um momento só: o objeto aparece
+ * pronto. O que decide quanto rodar, faz conta ou muda algo que não é do
+ * objeto tem o que mostrar: alguns rodam linha por linha, como uma função
+ * chamada `novo Fr`.
+ */
+export function abrirConstrutores(passos: Passo[], linhas: (arquivo?: string) => string[]) {
+  const de = new Map<string | undefined, { classe: string; ini: number; fim: number; quantos: number }[]>();
+  const abertos = (arquivo?: string) => {
+    let xs = de.get(arquivo);
+    if (xs) return xs;
+    de.set(arquivo, (xs = []));
+    const t = linhas(arquivo).map((l) => l.replace(/"[^"]*"/g, (x) => '"'.repeat(x.length)).replace(/\/\/.*$/, '')).join('\n');
+    const linhaDe = (i: number) => t.slice(0, i).split('\n').length;
+    for (const m of t.matchAll(/\bconstrutor\s*\(/g)) {
+      const classe = [...t.slice(0, m.index).matchAll(/\bclasse\s+(?:(?:abstrata|selada|final)\s+)?([\p{L}_][\p{L}\d_]*)/gu)].at(-1)?.[1];
+      const abre = t.indexOf('{', m.index);
+      if (!classe || abre < 0) continue;
+      let [fundo, i] = [0, abre];
+      do fundo += t[i] === '{' ? 1 : t[i] === '}' ? -1 : 0;
+      while (fundo && ++i < t.length);
+      const corpo = t.slice(abre + 1, i);
+      // quem monta outros por dentro (os nós de uma árvore) já aparece pelos objetos que nascem
+      if (/\bnovo\s/.test(corpo)) continue;
+      const seus = new Set(['isto', ...[...corpo.matchAll(/\b(?:var|const)\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])]);
+      const escreve = [...corpo.matchAll(/(?:^|[;{}\n])\s*([\p{L}_][\p{L}\d_]*)[\p{L}\d_.[\]!]*\s*(?:[-+*/%]|\*\*)?=(?![=>])/gu)].some((x) => !seus.has(x[1]));
+      const decide = /\b(?:enquanto|repita|fazer)\b/.test(corpo);
+      // `isto.total += x`, ou a soma numa variável dele, é uma conta em cada volta
+      const conta = /[\p{L}\d_\]]\s*(?:[-+*/%]|\*\*)=(?!=)/u.test(corpo) || /\bisto\.[\p{L}_][\p{L}\d_]*\s*=(?!=)[^;\n]*[\p{L}\d_)\]]\s*[-+*/%]\s*[\p{L}\d_(]/u.test(corpo.replace(/\([^()]*\)/g, '()'));
+      if (escreve || decide || conta) xs.push({ classe, ini: linhaDe(m.index), fim: linhaDe(i), quantos: escreve ? CONTADOS : MONTADOS });
+    }
+    return xs;
+  };
+  /** De cada classe, os objetos na ordem em que nasceram, e quantos passos cada um levou. */
+  const vistos = new Map<string, Map<number, number>>();
+  const deQuem = (p: Passo, q: Passo['quadros'][number]) => {
+    const x = abertos(p.arquivo).find((y) => q.linha >= y.ini && q.linha <= y.fim);
+    const id = q.variaveis.find((v) => v.nome === 'isto')?.valor.ref;
+    return x && id !== undefined && id !== null && p.montao[String(id)]?.classe === x.classe ? { x, id } : null;
+  };
+  for (const p of passos)
+    for (const q of p.quadros) {
+      const y = q.funcao === 'construtor' ? deQuem(p, q) : null;
+      if (!y) continue;
+      const ids = vistos.get(y.x.classe) ?? vistos.set(y.x.classe, new Map()).get(y.x.classe)!;
+      ids.set(y.id, (ids.get(y.id) ?? 0) + 1);
+    }
+  /** Os que se vê montar: os primeiros, e o que mais deu trabalho no lugar do último deles. */
+  const escolhidos = new Map([...vistos].map(([classe, ids]) => {
+    const quantos = [...de.values()].flat().find((x) => x.classe === classe)!.quantos;
+    const maior = [...ids].reduce((m, y) => (y[1] > m[1] ? y : m));
+    return [classe, new Set(ids.size <= quantos ? ids.keys() : [...[...ids.keys()].slice(0, quantos - 1), maior[0]])] as const;
+  }));
+  if (!escolhidos.size) return;
+  for (const p of passos) {
+    if (!p.quadros.some((q) => q.funcao === 'construtor')) continue;
+    let fechado = false;
+    p.quadros = p.quadros.map((q) => {
+      if (q.funcao !== 'construtor') return q;
+      const y = fechado ? null : deQuem(p, q);
+      fechado ||= !y || !escolhidos.get(y.x.classe)?.has(y.id);
+      return fechado ? q : { ...q, funcao: `novo ${y!.x.classe}` };
+    });
   }
 }
 
@@ -313,15 +385,17 @@ export function semConstrutores(passos: Passo[]) {
     if (k) {
       const a = passos[k - 1];
       const u = a.quadros.length;
-      const deste = u > 1 && a.quadros[u - 1].funcao === 'construtor' ? a.quadros[u - 1].variaveis.find((v) => v.nome === 'isto')?.valor.ref : undefined;
+      const deste = u > 1 && ehConstrutor(a.quadros[u - 1].funcao) ? a.quadros[u - 1].variaveis.find((v) => v.nome === 'isto')?.valor.ref : undefined;
       const agora = p.quadros[p.quadros.length - 1]?.variaveis.find((v) => v.nome === 'isto')?.valor.ref;
       if (deste !== undefined && deste !== null && agora !== deste && p.quadros.length <= u) {
         if (!prontos.length) {
           base = u;
-          while (base > 1 && a.quadros[base - 1].funcao === 'construtor') base--;
+          while (base > 1 && ehConstrutor(a.quadros[base - 1].funcao)) base--;
         }
         const id = String(deste);
         const onde = [p, ...passos.slice(k + 1, k + 40), passos[passos.length - 1], a].find((x) => x.montao[id]) ?? a;
+        // o que se viu montar continua na memória, para a última linha dele aparecer
+        if (!p.montao[id] && onde.montao[id] && a.quadros[u - 1].funcao !== 'construtor') p.montao = { ...p.montao, [id]: onde.montao[id] };
         // o que vai morar no desenho de uma lista ou de uma árvore já nasce lá
         if (onde.montao[id] && !(onde.cobertas ?? []).includes(deste)) prontos.push({ id, caixa: onde.montao[id] });
       }
