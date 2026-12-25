@@ -653,7 +653,7 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
             const mais = longe ? 74 : volta ? 15 : 0;
             pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa);
             // sem corredor livre rente aos cartões, um mais para fora
-            if (o.emPe && (!livre(pontos) || deOutros.some((f) => cruzam(pontos!, f)))) pontos = pelosVaos(la, lb, outras, deOutros, casa, [18, 28, 44]);
+            if (o.emPe && (!livre(pontos) || deOutros.some((f) => cruzam(pontos!, f)))) pontos = pelosVaos(la, lb, outras, deOutros, casa, [18, 28, 38]);
           }
           feitas.push({ de: id, pontos });
           // muitas setas ao mesmo tempo não se seguem com os olhos: as de quem a linha não usa ficam ao fundo
