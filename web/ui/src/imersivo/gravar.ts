@@ -190,6 +190,25 @@ function donosDosIndices(p: Passo, linhas: (arquivo?: string) => string[]) {
   p.letras = p.letras.map((x) => ({ ...x, apontados: x.apontados.filter((a) => !a.longe || Object.entries(p.usos ?? {}).some(([base, usam]) => nomes.has(base) && usam.includes(a.nome))) }));
 }
 
+/**
+ * O que o programa lê de fora de um objeto, `fichas.quantos`, continua escrito
+ * do lado do nome dele quando ele é uma lista ou uma árvore, que não tem
+ * cartão: sem isso o número só existiria enquanto um método dele roda.
+ */
+function camposDeFora(passos: Passo[], codigos: string[]) {
+  const lidos = new Set(codigos.flatMap((t) => [...t.replace(/"[^"\n]*"/g, '""').matchAll(/(?<![\p{L}\d_.])(?!isto\b)[\p{L}_][\p{L}\d_]*[!?]?(?:\[[^\]\n]*\][!?]?)?\.([\p{L}_][\p{L}\d_]*)(?![\p{L}\d_]|\s*\()/gu)].map((x) => x[1])));
+  if (!lidos.size) return;
+  // o campo que aponta para um nó é uma seta do desenho, também quando ele é nulo
+  const setas = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => Object.entries((d.cena && p.montao[String(d.id)]?.campos) || {}).flatMap(([n, v]) => (ehRef(v) || v.tipo === 'nulo' ? [n] : [])))));
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      const o = d.cena && d.cobre?.includes(d.id) ? p.montao[String(d.id)] : undefined;
+      if (!o?.campos || d.cena!.pecas.some((q) => q.chave === `o${d.id}`)) continue;
+      const cs = Object.entries(o.campos).filter(([n, v]) => lidos.has(n) && !setas.has(n) && !ehRef(v) && !d.apontam?.some(([x]) => x.replace(/^isto\./, '') === n));
+      if (cs.length) d.notas = cs.slice(0, 3).map(([n]) => n);
+    }
+}
+
 /** O campo que só a máquina entende (`estado: <gerador>`) não diz nada na ficha do objeto. */
 function semPorDentro(p: Passo) {
   for (const o of Object.values(p.montao))
@@ -661,6 +680,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       umaLeituraSo(todos);
       prepararCasas(todos);
       nomesDeFora(todos);
+      camposDeFora(todos, [codigo, ...Object.values(arquivos || {})]);
       comIterador(todos, linhas);
       escolherFormas(todos, doAluno);
       soNaArvore(todos);
