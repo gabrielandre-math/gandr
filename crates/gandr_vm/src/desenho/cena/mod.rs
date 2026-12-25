@@ -1003,6 +1003,7 @@ mod testes {
             filhos,
         };
         let svg = desenho(Corpo::Arvore(Arvore {
+            voltas: Vec::new(),
             nos: vec![
                 no("Maria Aparecida da Silva", vec![Some(1), None]),
                 no("Maria Aparecida de Souza", vec![None, None]),
