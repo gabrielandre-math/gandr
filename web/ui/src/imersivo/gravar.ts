@@ -6,6 +6,7 @@ import { indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
+import { anotarNomes } from './nome';
 import { comRegua, porCima } from './regua';
 import { prepararCasas } from './casas';
 import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores } from './prontas';
@@ -585,6 +586,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       semSobras(todos);
       abrirConstrutores(todos, linhas);
       dentroDasProntas(todos, linhas);
+      anotarNomes(todos);
       semConstrutores(todos);
       if (!depois && resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set(), restos);
       respondidos.sort((a, b) => a - b);

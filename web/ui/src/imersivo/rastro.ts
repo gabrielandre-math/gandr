@@ -278,6 +278,9 @@ export interface Passo {
   molde?: Passo;
   /** Os nós que já saíram da estrutura: ninguém mais chega neles, e eles ainda apontam para quem ficou. */
   sairam?: Set<string>;
+  /** Os campos (`Caixa.cliente`) que não dizem quem o objeto é, e as classes que vão junto do nome. */
+  semNome?: Set<string>;
+  comClasse?: Set<string>;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
   /** As variáveis do bloco que a linha de antes fechou: a cena ainda mostra, mas a linha de agora já não vê. */

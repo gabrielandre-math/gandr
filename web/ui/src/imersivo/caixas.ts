@@ -2,7 +2,7 @@
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { indicesNaCena, novo } from './arranjo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor, type Variavel } from './rastro';
-import { emCasa, emTexto } from './nome';
+import { emCasa, emTexto, nomeDeObjeto } from './nome';
 import type { Bloco } from './planta';
 import { emLetras, escritaDe, janela, larguraDe, moldeDe, nota, tamanhoDaCasa, type Tamanhos, variaveisEmEspera } from './medidas';
 
@@ -42,7 +42,9 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       if (p.desenhos.some((d) => !d.espera && d.nomes.includes(v.nome))) return false;
       // um vetor de tabelas, cada uma no desenho dela
       if (o.itens?.length && o.itens.every((x) => ehRef(x) && temDesenho(x.ref))) return false;
-      return !(p.cobertas || []).includes(v.valor.ref) || !!p.internos?.has(v.valor.ref);
+      // a ligação de um grafo é um traço, sem lugar para o nome de quem a segura
+      const temPeca = p.desenhos.some((d) => d.cena?.pecas.some((q) => q.chave === `o${v.valor.ref}`));
+      return !(p.cobertas || []).includes(v.valor.ref) || !!p.internos?.has(v.valor.ref) || (!!o.campos && !temPeca && / - /.test(nomeDeObjeto(p, v.valor.ref)));
     })
     .map((v) => {
       const curto = ehRef(v.valor) ? p.montao[String(v.valor.ref)]?.curto : undefined;

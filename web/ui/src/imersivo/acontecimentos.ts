@@ -165,7 +165,7 @@ function escritoNo(p: Passo, id: number): string | undefined {
       // numa árvore em que a letra está em quem aponta, só a raiz não tem nenhuma
       const vazios = d.cobre && d.forma === 'árvore' ? d.cena!.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' ? !q.texto : q.tipo === 'caixa' && q.texto === semDono(p.montao[q.chave!.slice(1)]?.classe))) : [];
       if (vazios.length === 1) m.set(Number(vazios[0].chave!.slice(1)), RAIZ);
-      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.papel !== 'livre' && !q.texto.includes(': ') && !vazios.includes(q)) m.set(Number(q.chave!.slice(1)), q.texto);
+      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.texto !== 'nulo' && q.papel !== 'livre' && !q.texto.includes(': ') && !vazios.includes(q)) m.set(Number(q.chave!.slice(1)), q.texto);
     }
   }
   return m.get(id);
@@ -236,7 +236,7 @@ const falar = (v: Valor, p: Passo): string => {
   const campo = /^-?[\d.]+$/.test(quem!) && !p.desenhos.some((d) => d.cobre?.includes(v.ref!)) ? Object.entries(p.montao[String(v.ref)]!.campos!).find(([, x]) => x.texto === quem)?.[0] : undefined;
   if (campo && !/^(valor|chave|id|num|numero|n|v|x|dado|info|codigo|cod)_?$/i.test(campo)) return (/,/.test(pelosCampos(v.ref!, p) ?? '') && pelosCampos(v.ref!, p)) || `${curta} com ${campo} ${quem}`;
   if (quem === curta) return pelosCampos(v.ref!, p) ?? curta;
-  return quem!.startsWith('(') ? `${curta}${quem}` : `${curta} ${quem}`;
+  return quem!.startsWith('(') ? `${curta}${quem}` : quem!.startsWith(`${curta} `) ? quem! : `${curta} ${quem}`;
 };
 /** `o 9`, `Leitor "Iara"`, `Ponto(2, 3)`: um número sozinho leva artigo, e um objeto leva a classe dele. */
 const oValor = (v: Valor, p: Passo): string => {
@@ -831,6 +831,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const escrita = ehRef(isto) ? classeNaLinha(p.arquivo, q.linha) : undefined;
     const mesmoDono = ehRef(isto) && deCima?.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === isto.ref);
     // num método que passa de um objeto para outro, o nome da variável seria o mesmo em todas as chamadas
+    const doSuper = mesmoDono && deCima?.funcao === nome && !!escrita && new RegExp(`\\bsuper\\.${literalmente(nome)}\\s*\\(`, 'u').test(de(p.arquivo)[deCima.linha - 1] || '');
+    if (doSuper) return `${escrita}.${nome}(${params ? args.join(', ') : '…'})`;
     const deQuem = !ehRef(isto) ? null : porOutro ? identidade(isto.ref, p) : dono || mesmoDono ? null : entreVarios(isto.ref, p, escrita);
     const quem = deQuem ?? (dono && dono !== 'isto' ? dono : mesmoDono && deCima?.funcao !== nome && !emVarias(p.arquivo, nome) && (!deCima!.linha || classeNaLinha(p.arquivo, deCima!.linha) === escrita) ? '' : (escrita ?? ''));
     const lida = !args.length && ehRef(isto) && deCima && ehPropriedade(de(p.arquivo)[deCima.linha - 1] || '', nome);
@@ -1578,7 +1580,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const diz = (t: string) => (longa && /"/.test(t) ? soONome(t) : t);
         por(k, 'chama', em(k + 1), 1500, [
           `${pronta ?? (deCima.titulo === 'programa principal' ? 'O programa' : diz(deCima.titulo))} ${aosPoucos ? `pede ${segue ? 'o próximo' : 'o primeiro'} valor de` : verbo} ${diz(titulo)}. `,
-          segue ? 'A função continua de onde parou.' : recursiva ? `Quando terminar, volta para ${diz(deCima.titulo)}.` : com ? `${simples.length > 1 ? 'Parâmetros' : 'Parâmetro'}: ${com}.` : '',
+          segue ? 'A função continua de onde parou.' : recursiva && new RegExp(`\\bsuper\\.${literalmente(novo.funcao)}\\s*\\(`, 'u').test(naLinha) ? `Esse método está escrito na classe ${classeNaLinha(b.arquivo, b.linha) ?? 'mãe'}.` : recursiva ? `Quando terminar, volta para ${diz(deCima.titulo)}.` : com ? `${simples.length > 1 ? 'Parâmetros' : 'Parâmetro'}: ${com}.` : '',
         ], { marco: 'chamada', usa: emenda ? undefined : lidas(true), ...((emenda || a !== ps[k]) && q ? { linha: q.linha, trecho: [0, 999] as [number, number] } : {}) });
       }
       continue;

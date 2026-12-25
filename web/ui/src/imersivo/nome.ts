@@ -4,7 +4,7 @@ import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
-type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos'>>;
+type Olhar = Pick<Passo, 'montao'> & Partial<Pick<Passo, 'desenhos' | 'semNome' | 'comClasse'>>;
 
 /** Uma opção de enumeração sem dados é um valor, e não um objeto. */
 export const ehOpcao = (p: Olhar, id: number) => {
@@ -55,28 +55,79 @@ function escritoNoNo(id: number, p: Olhar): string | undefined {
 /** Mais letras do que isso os valores de um objeto não dizem quem ele é. */
 const CURTO = 16;
 /**
- * O que identifica um objeto: o texto que ele guarda; sem texto, o do objeto
- * que ele leva; senão, os valores simples (`3, 4`, `1 Paus`). Sem nada disso, o que o
- * desenho escreve nele, ou a classe.
+ * O que identifica um objeto: o texto que ele guarda; sem texto, os dois que ele
+ * liga (`Sala - Lab: 4`) ou o do objeto que ele leva; senão, os valores simples
+ * (`3, 4`, `1 Paus`). Sem nada disso, o que o desenho escreve nele, ou a classe.
+ * Um campo que é preenchido depois não serve: o objeto mudaria de nome.
  */
 export function nomeDeObjeto(p: Olhar, id: number): string {
   const o = p.montao[String(id)];
   if (!o?.campos) return '';
   const classe = semDono(o.classe);
-  const campos = Object.values(o.campos);
+  const nome = nomeSemClasse(p, id, o, classe);
+  return p.comClasse?.has(o.classe ?? '') && nome !== classe && !nome.startsWith(`${classe} `) ? `${classe} ${nome}` : nome;
+}
+function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe: string): string {
+  const serve = (c: Passo['montao'][string]) => Object.entries(c.campos!).flatMap(([n, v]) => (p.semNome?.has(`${c.classe}.${n}`) ? [] : [v]));
+  const campos = serve(o);
   const textoDe = (cs: Valor[]) => cs.find((v) => v.tipo === 'texto' && v.texto !== '""')?.texto;
   const seu = textoDe(campos);
   if (seu) return seu;
-  for (const v of campos) {
+  const levados = campos.flatMap((v) => {
     const dentro = ehRef(v) ? p.montao[String(v.ref)] : undefined;
-    const t = dentro?.campos && dentro.classe !== o.classe ? textoDe(Object.values(dentro.campos)) : undefined;
-    if (t) return t;
+    const t = dentro?.campos && dentro.classe !== o.classe ? textoDe(serve(dentro)) : undefined;
+    return t ? [{ t, classe: dentro!.classe, ref: v.ref }] : [];
+  });
+  const simples = Object.values(o.campos!).filter((v) => !ehRef(v) && ['inteiro', 'real', 'caractere'].includes(v.tipo ?? '')).map((v) => numeroCurto(v.texto ?? '').replace(/^`([^`])`$/u, '$1'));
+  // dois campos que levam a objetos da mesma classe: ele é a ligação entre os dois
+  if (levados.length === 2 && levados[0].classe === levados[1].classe && levados[0].ref !== levados[1].ref) {
+    const limpo = (t: string) => t.replace(/^["`]|["`]$/gu, '');
+    return `${limpo(levados[0].t)} - ${limpo(levados[1].t)}${simples.length === 1 ? `: ${simples[0]}` : ''}`;
   }
-  const simples = campos.filter((v) => !ehRef(v) && ['inteiro', 'real', 'caractere'].includes(v.tipo ?? '')).map((v) => numeroCurto(v.texto ?? '').replace(/^`([^`])`$/u, '$1'));
+  if (levados.length) return levados[0].t;
   const opcoes = campos.flatMap((v) => (ehRef(v) && ehOpcao(p, v.ref) ? [semDono(p.montao[String(v.ref)].classe!)] : []));
   const junto = [simples.join(', '), ...opcoes].filter(Boolean).join(' ');
   if (junto && junto.length <= CURTO) return junto;
-  return [simples[0], opcoes[0]].filter(Boolean).join(' ') || (escritoNoNo(id, p) ?? classe);
+  const noNo = escritoNoNo(id, p);
+  return [simples[0], opcoes[0]].filter(Boolean).join(' ') || (noNo && noNo !== 'nulo' ? noNo : classe);
+}
+
+/**
+ * Os campos que não dizem quem o objeto é, porque são preenchidos ou trocados
+ * depois que ele nasceu (o cliente que está no caixa), e as classes que só com
+ * o nome se reconhecem, porque uma lista mistura objetos sem nenhum texto.
+ */
+export function anotarNomes(passos: Passo[]) {
+  const semNome = new Set<string>();
+  const comClasse = new Set<string>();
+  const antes = new Map<string, Passo['montao'][string]>();
+  const vazio = (v: Valor) => !ehRef(v) && (v.tipo === 'nulo' || v.texto === '""');
+  for (const p of passos) {
+    if (Object.keys(p.montao).length > 400) break;
+    const obra = new Set(p.quadros.flatMap((q) => (q.funcao === 'construtor' || /^novo /.test(q.funcao) ? q.variaveis.flatMap((v) => (v.nome === 'isto' && ehRef(v.valor) ? [String(v.valor.ref)] : [])) : [])));
+    for (const [id, o] of Object.entries(p.montao)) {
+      if (!o.campos || obra.has(id)) continue;
+      const velha = antes.get(id);
+      antes.set(id, o);
+      if (!velha?.campos || velha === o) continue;
+      for (const [n, v] of Object.entries(o.campos)) {
+        const x = velha.campos[n];
+        if (!x || semNome.has(`${o.classe}.${n}`)) continue;
+        if (ehRef(v) || ehRef(x) ? v.ref !== x.ref && p.montao[String(v.ref ?? x.ref)]?.classe !== o.classe : v.tipo === 'texto' && vazio(x) && !vazio(v)) semNome.add(`${o.classe}.${n}`);
+      }
+    }
+  }
+  if (semNome.size) for (const p of passos) p.semNome = semNome;
+  const vistos = new Set<unknown>();
+  for (const p of passos)
+    for (const o of Object.values(p.montao)) {
+      if (!o.itens || o.itens.length > 60 || vistos.has(o)) continue;
+      vistos.add(o);
+      const os = o.itens.flatMap((v) => (ehRef(v) && p.montao[String(v.ref)]?.campos && !ehOpcao(p, v.ref) ? [v.ref] : []));
+      const classes = new Set(os.map((id) => p.montao[String(id)].classe ?? ''));
+      if (classes.size > 1 && os.some((id) => nomeDeObjeto(p, id) === semDono(p.montao[String(id)].classe)) && os.some((id) => /^["`]/.test(nomeDeObjeto(p, id)))) for (const c of classes) comClasse.add(c);
+    }
+  if (comClasse.size) for (const p of passos) p.comClasse = comClasse;
 }
 
 /** O mesmo nome dentro de uma frase: dois números juntos vêm entre parênteses, para não parecerem dois valores soltos. */
