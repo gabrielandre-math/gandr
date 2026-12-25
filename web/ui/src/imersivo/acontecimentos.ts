@@ -1128,7 +1128,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         // `retorna novo No(3)`: com o objeto pronto, a função que o criou também acabou
         const acabou = B <= A - 1 && quem && /^\s*retorna\b/.test((de(a.arquivo)[quem.linha - 1] || '').replace(/^.*?\b(?=retorna\b)/, '')) && andares.length >= A - 1;
         if (!acabou) andares = andares.slice(0, Math.max(1, Math.min(andares.length, B)));
-        const guardou = B < A && !acabou ? nomeDe(b, { ref: fazendo }) : undefined;
+        // `ult.seg = novo No(3)`: quem passa a apontar para ele é o campo escrito na linha
+        const noCampo = quem ? /^\s*(?:se\b.*\{\s*)?((?:[\p{L}_][\p{L}\d_]*!?\.)+[\p{L}_][\p{L}\d_]*)\s*=\s*novo\s/u.exec(de(a.arquivo)[quem.linha - 1] || '')?.[1].replaceAll('!', '').split('.') : undefined;
+        const chega = noCampo?.slice(1).reduce<Valor | undefined>((v, campo) => (ehRef(v) ? b.montao[String(v.ref)]?.campos?.[campo] : undefined), quem!.variaveis.find((v) => v.nome === noCampo[0])?.valor ?? a.globais.find((v) => v.nome === noCampo[0])?.valor);
+        const guardou = B < A && !acabou ? (nomeDe(b, { ref: fazendo }) ?? (chega?.ref === fazendo ? noCampo!.filter((n) => n !== 'isto').join('.') : undefined)) : undefined;
         // `novo Fr(a * d, b * d)`: a conta do que o construtor recebeu vem antes do objeto
         const daLinha = b.contas.find((x) => x.fundo === A - 1 && x.passo !== a.passo && x.papel !== 'se' && x.papel !== 'enquanto');
         const antesDele = quem ? { ...a, quadros: a.quadros.slice(0, A - 1) } : a;
@@ -1981,12 +1984,19 @@ const dizPosicao = (p: Passo, d: Desenho) => (nome: string) => {
   return v?.tipo !== 'inteiro' ? null : ehRef(item) ? `o${item.ref}` : '';
 };
 
+/** Os nomes de uma estrutura na última linha da função: o campo que a guarda agora e as variáveis da função que ainda apontam para ela. */
+const comAsDela = (novo: Desenho, antes: Desenho, p: Passo) => {
+  if (!novo.deFora) return novo.deFora;
+  const dela = antes.nomes.filter((n) => variavel(p, n)?.ref === novo.id);
+  return [...new Set([...novo.deFora.split(' e '), ...dela])].join(' e ');
+};
+
 /** A última linha de uma função já mudou a memória, mas quem apontava lá dentro ainda está no lugar. */
 function aindaDentro(a: Passo, b: Passo): Passo {
   const p: Passo = { ...b, quadros: a.quadros };
   const desenhos = b.desenhos.map((d) => {
     const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return antes ? { ...comOsNomesDe(d, antes, dizPosicao(p, d)), nomes: antes.nomes, apontados: indicesDe(p, antes, antes.apontados), trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
+    return antes ? { ...comOsNomesDe(d, antes, dizPosicao(p, d)), nomes: antes.nomes, deFora: comAsDela(d, antes, p), apontados: indicesDe(p, antes, antes.apontados), trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
   const deles = comOQueGuardam(p, a, a.quadros[a.quadros.length - 1]?.variaveis ?? []);
   return { ...p, desenhos: [...desenhos, ...deles], letras: a.letras, reta: a.reta, molde: a };
@@ -2017,7 +2027,7 @@ function jaMudou(a: Passo, b: Passo): Passo {
   const p: Passo = { ...a, montao: { ...a.montao, ...b.montao }, globais: b.globais };
   const desenhos = a.desenhos.map((d) => {
     const novo = b.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return novo ? { ...comOsNomesDe(novo, d, dizPosicao(p, d)), nomes: d.nomes, espera: d.espera, apontados: indicesDe(p, d, d.apontados), trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
+    return novo ? { ...comOsNomesDe(novo, d, dizPosicao(p, d)), nomes: d.nomes, deFora: comAsDela(novo, d, p), espera: d.espera, apontados: indicesDe(p, d, d.apontados), trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
   });
   return { ...p, desenhos };
 }

@@ -66,7 +66,14 @@ export function semClasseNosNos(passos: Passo[]) {
         if (!o?.campos || !/^\p{Lu}/u.test(q.texto!)) continue;
         const v = Object.values(o.campos).find((x) => ehRef(x) && p.montao[String(x.ref)]?.campos && p.montao[String(x.ref)].classe !== o.classe && q.texto!.startsWith(`${semDono(p.montao[String(x.ref)].classe)} `));
         const nome = v && ehRef(v) ? nomeDeObjeto(p, v.ref) : '';
-        if (nome.startsWith('"')) q.texto = nome.length > 17 ? `${nome.slice(0, 16)}…` : nome;
+        if (!nome.startsWith('"')) continue;
+        const texto = nome.length > 17 ? `${nome.slice(0, 16)}…` : nome;
+        // a caixa acompanha o texto, em volta do mesmo meio: as ligações continuam chegando nela
+        if (q.tipo === 'caixa' && q.largura && texto.length < q.texto!.length) {
+          const larga = (q.largura * texto.length) / q.texto!.length;
+          [q.x, q.largura] = [q.x! + (q.largura - larga) / 2, larga];
+        }
+        q.texto = texto;
       }
 }
 
@@ -189,5 +196,7 @@ export function emCasa(v: Valor, p: Olhar): string {
   const o = v.ref === undefined || v.ref === null ? undefined : p.montao[String(v.ref)];
   // numa tupla, `verdadeiro` por extenso empurra os outros valores para fora da casa
   if (o?.tipo === 'tupla' && o.itens?.some((x) => x.tipo === 'lógico')) return `(${o.itens.map((x) => emCasa(x, p)).join(', ')})`;
-  return emTexto(v, p);
+  const t = emTexto(v, p);
+  // `Biblioteca - Secretaria: 2` não cabe: os dois lados encurtam, e o número continua à vista
+  return t.length > 20 && ehRef(v) && o?.campos && ehLigacao(p, v.ref) ? t.replace(/\p{L}{9,}/gu, (x) => `${x.slice(0, 6)}.`) : t;
 }

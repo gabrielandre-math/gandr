@@ -16,13 +16,13 @@ var frases: texto[] = [];
 
 funcao atender(chamado: texto, urgencia: inteiro): Aviso {
     se urgencia == 1 { retorna Aviso.Resolvido(urgencia * 15); }
-    se urgencia == 2 { retorna Aviso.Adiado("sem \"tecnico\""); }
+    se urgencia == 2 { retorna Aviso.Adiado("falta \"cabo\""); }
     retorna Aviso.Nenhum;
 }
 
-fila.enfileirar("tela azul", 2);
-fila.enfileirar("sem rede", 1);
-fila.enfileirar("trocar mouse", 3);
+fila.enfileirar("tela", 2);
+fila.enfileirar("rede", 1);
+fila.enfileirar("mouse", 3);
 
 enquanto nao fila.vazio() {
     var urgencia = inteiro(fila.prioridadeDaFrente());

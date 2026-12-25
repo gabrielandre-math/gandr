@@ -6,7 +6,6 @@ classe Parada {
 
 classe Motorista {
     publico nome: texto;
-    publico horas: inteiro = 0;
     construtor(nome: texto) { isto.nome = nome; }
 }
 
@@ -43,22 +42,12 @@ var meier = novo Parada("Meier");
 
 var viagens: Viagem[] = [
     novo Viagem(lapa, penha, 50),
-    novo Expressa(penha, meier, 25),
-    novo Viagem(meier, lapa, 40)
+    novo Expressa(penha, meier, 65)
 ];
-var equipe = [novo Motorista("Rita"), novo Motorista("Joel")];
-
-var vez = 0;
-para cada v em viagens {
-    var livre = equipe[vez % 2];
-    v.motorista = livre;
-    livre.horas += v.minutos;
-    vez += 1;
-}
 
 var maior = viagens[0];
 para cada v em viagens {
     se v.minutos > maior.minutos { maior = v; }
-    escreva(v.mostrar(), "com", v.motorista!.nome);
 }
-escreva("mais longa:", maior.mostrar());
+maior.motorista = novo Motorista("Rita");
+escreva("mais longa:", maior.mostrar(), "com", maior.motorista!.nome);
