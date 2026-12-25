@@ -20,6 +20,8 @@ const noBloco = (x: number, nome: string, meio: number, W: number) => {
   return nome.length < 8 ? x : sobra <= 0 ? meio : Math.min(meio + sobra, Math.max(meio - sobra, x));
 };
 const sozinho = <T,>(xs: T[], fileira: number[], a: T) => xs.every((o, i) => o === a || fileira[i] !== fileira[xs.indexOf(a)]);
+/** Vetores paralelos com mais posições do que isto não ficam em pé. */
+export const EM_COLUNAS = 12;
 /** A altura de uma casa quando falta lugar. */
 const BAIXA = 50;
 
@@ -156,6 +158,57 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
       },
     };
   };
+  /** Vetores paralelos em pé: cada um é uma coluna da largura dele, e a posição é a da linha. */
+  const emColunas = (): Bloco => {
+    const cada = ds.map((d) => {
+      const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, 56, 24);
+      const nome = textoDoTitulo(d);
+      return { w: Math.max(w, Math.min(150, larguraDe(nome.length, 22) + 6)), cabe, tam, nome };
+    });
+    const alto = 56;
+    const passo = alto + VAO;
+    const margem = 44 + larguraDe(Math.max(0, ...ds.map((d) => t.maisNome.get(d.id) ?? 0)), 26) + 16;
+    const [cima, baixo] = [44 + (antes ? 40 : 0), depois ? 40 : 0];
+    const W = margem + cada.reduce((n, c) => n + c.w + 14, -14);
+    const H = cima + maximo * passo + baixo;
+    return {
+      id: 'c',
+      w: W,
+      h: H,
+      letra: Math.min(...cada.map((c) => c.tam)) / 30,
+      nomes: escritos,
+      por(m, x, y) {
+        const topo = y - H / 2 + cima + alto / 2;
+        let esq = x - W / 2 + margem;
+        ds.forEach((d, i) => {
+          const c = cada[i];
+          const cx = esq + c.w / 2;
+          esq += c.w + 14;
+          m.set(`bloco:${d.id}`, novo({ forma: 'texto', x: cx, y: y - H / 2 + 12, texto: cortar(c.nome, Math.floor((c.w + 8) / 13.2)), tam: 22, peso: 600, apagado: 0.2 }));
+          vs[i].forEach((v, k) => {
+            const fora = foraDoTrecho(d.trecho, k, indices);
+            const passada = !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
+            m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: cx, y: topo + k * passo, w: c.w, h: alto, esp: 20, texto: cortar(escritas[i](v), c.cabe), tam: c.tam, apagado: fora ? FORA : v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0, usado: passada && !fora ? 1 : 0, entra: [0, 60], sai: [0, 60] }));
+          });
+          if (!vs[i].length) m.set(`vazio:${d.id}`, novo({ x: cx, y: topo, w: c.w, h: alto, oco: 1, apagado: 0.4 }));
+        });
+        const nx = x - W / 2 + margem - 22;
+        for (let k = -1; k <= tamanho; k++) {
+          const aqui = indices.filter((a) => a.valor === k);
+          const casa = k >= 0 && k < tamanho;
+          if (!casa && !aqui.length) continue;
+          const cy = topo + k * passo;
+          ds.forEach((d, i) => m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: nx, y: cy, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6, alfa: i ? 0 : 1 })));
+          let ox = nx - 20;
+          aqui.forEach((a, i) => {
+            const texto = i ? `${a.nome},` : a.nome;
+            m.set(`indice:${ds[0].id}:${a.nome}`, novo({ forma: 'texto', x: ox, y: cy, anc: 'd', texto, tam: 26, peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 }));
+            ox -= larguraDe(texto.length + 1, 26);
+          });
+        }
+      },
+    };
+  };
   if (figura && !junto) return [deCima()];
   // `v[l * 5 + c]`: cada linha da tabela é uma linha de casas
   const daTabela = junto ? undefined : t.dobra.get(ds[0].id);
@@ -168,7 +221,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const linhas = Math.ceil(cabem / n);
     const normais = junto ? [forma(n, linhas, true), forma(n, linhas, false)] : [forma(n, linhas, false)];
     return [...normais, forma(n, linhas, true, true), forma(n, linhas, false, true)];
-  }).concat(lista);
+  }).concat(lista, estreita && junto && maximo > 2 && maximo <= EM_COLUNAS ? [{ ...emColunas(), perde: 0.05 }] : []);
 }
 
 /** Um texto que o programa lê letra por letra: uma casa para cada letra. */

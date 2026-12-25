@@ -398,12 +398,24 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     }
     for (const n of vem) vir(n, -quanto);
   };
+  /** Numa grade, com outra casa ou um número logo em cima, ela sobe só um pouco: mais do que isso taparia a de cima. */
+  const altura = (a: Ator) => {
+    if (a.forma !== 'bloco' || a.cartao) return 42;
+    const topo = a.y - a.h / 2;
+    for (const [k, n] of at) {
+      if (n === a || n.alfa < 0.3 || Math.abs(n.x - a.x) > (n.w + a.w) / 2 - 4) continue;
+      const fundo = n.forma === 'bloco' ? n.y + n.h / 2 : /^(num|indice):/.test(k) ? n.y + n.tam * 0.5 : Infinity;
+      if (fundo <= topo + 2 && fundo > topo - 13) return 15;
+    }
+    return 42;
+  };
   /** Traz uma peça para a frente; a coluna vem sem sair do chão. */
   const trazer = (a: Ator, quanto: number) => {
     const sobe = chega(quanto);
-    comNomes(a, 42 * sobe);
+    const alto = arranjo.cenario === 'geral' ? altura(a) : 42;
+    comNomes(a, alto * sobe);
     // a mesma peça nos dois lados da conta sobe uma vez só
-    const z = -(arranjo.cenario === 'matriz' || arranjo.cenario === 'geral' ? 42 : 80) * sobe;
+    const z = -(arranjo.cenario === 'matriz' || arranjo.cenario === 'geral' ? alto : 80) * sobe;
     if (a.z <= z) return;
     aproximar(a, z);
     if (arranjo.cenario === 'colunas') a.y -= (30 + a.h * 0.036) * sobe;
@@ -703,8 +715,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     for (const a of pecasDo(usa)) {
       const acende = Math.min(parte(u, 0.02, 0.16), 1 - parte(u, 0.7, 0.92));
       a.uso = Math.max(a.uso, acende);
-      if (a.forma !== 'texto') comNomes(a, 30 * chega(acende));
-      aproximar(a, a.z - 30 * chega(acende));
+      const alto = Math.min(30, arranjo.cenario === 'geral' ? altura(a) : 30);
+      if (a.forma !== 'texto') comNomes(a, alto * chega(acende));
+      aproximar(a, a.z - alto * chega(acende));
     }
   else if (usa?.length && ev.conta && !parado) {
     // numa conta, as outras casas que a linha leu acendem sem sair do lugar

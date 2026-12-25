@@ -113,8 +113,7 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
   const parado = (p: Passo, d: Desenho): boolean => {
     const le = (x: Desenho) => x.nomes.some((n) => usa.get(funcaoDe(p))?.has(n.split('.').pop()!));
     if (p.quadros.length < 2 || le(d)) return false;
-    const vs = (x: Desenho) => x.cena!.pecas.filter(vertice).map((q) => q.texto).sort().join('|');
-    return grafosDe(p).some((o) => o !== d && le(o) && vs(o) === vs(d));
+    return grafosDe(p).some((o) => o !== d && le(o));
   };
   const estados = new Map<number, Andamento>();
   passos.forEach((p, i) => {
