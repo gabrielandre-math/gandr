@@ -57,8 +57,8 @@ use crate::imagens::{self, Dono, Uso};
 use crate::turmas::{self as t, Importado, Turma};
 
 const FALHAS_DE_CODIGO: usize = 30;
-const CODIGO_RUIM: &str = "código inválido, vencido ou desligado; confira com o professor";
-const ARQUIVADA: &str = "a turma está arquivada; desarquive para mudar";
+const CODIGO_RUIM: &str = "código inválido ou expirado. Confira com o professor";
+const ARQUIVADA: &str = "a turma está arquivada. Desarquive para alterar";
 
 fn opcional(j: &Json, nome: &str, max: usize, rotulo: &str) -> Result<Option<String>, Falha> {
     t::texto_opcional(&campo(j, nome), max, rotulo).map_err(|e| falha(400, e))
@@ -281,7 +281,7 @@ impl Servidor {
                 if conta.professor() {
                     return Err(falha(
                         403,
-                        "o código é para alunos; peça a um professor da turma um convite de professor",
+                        "este código é para alunos. Para entrar como professor, peça um convite",
                     ));
                 }
                 let novo = b
@@ -309,7 +309,7 @@ impl Servidor {
                 if b.conta_por_email(&email).is_some() {
                     return Err(falha(
                         409,
-                        "este e-mail já tem conta; entre com ele e use o código de novo",
+                        "este e-mail já tem conta. Entre com ele e use o código de novo",
                     ));
                 }
                 let phc = contas::cifrar_senha(&senha).map_err(|e| falha(500, e))?;
@@ -400,7 +400,7 @@ impl Servidor {
         if self.bloqueado(&chaves) {
             return Err(falha(
                 429,
-                "muitos códigos errados; espere 15 minutos e confira o código com o professor",
+                "muitas tentativas erradas. Espere 15 minutos e confira o código com o professor",
             ));
         }
         if codigo.len() == t::TAMANHO_DO_CODIGO {
@@ -507,7 +507,12 @@ impl Servidor {
         agora: i64,
     ) -> Result<Json, Falha> {
         let r = self.fazer_acao_do_professor(b, turma, conta, acao, j, agora);
-        if r.is_ok() {
+        // consultas e o salvamento do rascunho não mudam a turma: fora do registro
+        let so_consulta = matches!(
+            acao,
+            "mensagens/salvar" | "mensagens/previa" | "mensagens/destinatarios" | "regras/ensaiar"
+        );
+        if r.is_ok() && !so_consulta {
             self.anotar_acao(conta, Some(&turma.id), acao, j);
         }
         r
@@ -758,9 +763,9 @@ impl Servidor {
                 let enviado = j.obter("enviar").and_then(Json::logico) == Some(true)
                     && self.mandar_email(
                         &aluno.email,
-                        "Senha nova",
+                        "Troca de senha",
                         &format!(
-                            "Olá, {}.\n\n{}, da turma {}, gerou um link para você escolher uma senha nova. Ele vale por 1 hora e funciona uma vez só:\n\n{link}",
+                            "Olá, {}.\n\n{}, da turma {}, gerou um link para você trocar a senha. Ele vale por 1 hora:\n\n{link}",
                             super::super::hospedagem::primeiro_nome(&aluno.nome),
                             conta.nome,
                             turma.titulo
@@ -941,7 +946,7 @@ impl Servidor {
             ),
         };
         if prova.fim <= prova.inicio {
-            return Err(falha(400, "o fim da prova precisa vir depois do início"));
+            return Err(falha(400, "o fim da prova precisa ser depois do início"));
         }
         if prova.exercicios.is_empty() {
             return Err(falha(400, "escolha ao menos uma questão"));
@@ -1076,7 +1081,7 @@ impl Servidor {
         if let Some((existente, _)) = b.conta_por_email(&l.email) {
             if existente.professor() {
                 return Err(format!(
-                    "{} é de uma conta de professor; use o convite de professor",
+                    "{} é uma conta de professor. Use o convite de professor",
                     l.email
                 ));
             }
@@ -1127,7 +1132,7 @@ impl Servidor {
                 &l.email,
                 &format!("Convite para a turma {}", turma.titulo),
                 &format!(
-                    "Olá, {ola}.\n\n{} pôs você na lista da turma {}. Para criar a sua conta e entrar na turma, abra o link abaixo. Ele vale por 30 dias:\n\n{link}",
+                    "Olá, {ola}.\n\n{} adicionou você à turma {}. Para criar a sua conta e entrar na turma, abra o link abaixo. Ele vale por 30 dias:\n\n{link}",
                     professor.nome, turma.titulo
                 ),
                 "convite",
@@ -1136,7 +1141,7 @@ impl Servidor {
                 &l.email,
                 &format!("Você entrou na turma {}", turma.titulo),
                 &format!(
-                    "Olá, {ola}.\n\n{} pôs você na turma {}. Ela já aparece quando você entra com a sua conta em {endereco}/editor/turmas.html.",
+                    "Olá, {ola}.\n\n{} adicionou você à turma {}. Para ver a turma, entre com a sua conta em {endereco}/editor/turmas.html.",
                     professor.nome, turma.titulo
                 ),
                 "turma",

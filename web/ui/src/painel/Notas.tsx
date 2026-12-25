@@ -27,7 +27,7 @@ import { CelulaClicavel, EsqueletoDeTabela, irParaParte, Link, linkDoTesteDeMesa
 const MOMENTO: Record<AtividadeDoLivro['momento'], string> = {
   antes: 'ainda fechada',
   no_prazo: 'aberta',
-  atrasada: 'prazo passou',
+  atrasada: 'prazo encerrado, aceita atraso',
   encerrada: 'encerrada',
 };
 
@@ -87,7 +87,7 @@ export function AbaNotas({ inicio }: { inicio: Inicio }) {
                   { valor: d.media, casas: 2, rotulo: 'média da turma, de 0 a 10' },
                   { valor: d.alunos.length, rotulo: d.alunos.length === 1 ? 'aluno' : 'alunos' },
                   { valor: naMedia, rotulo: `de ${d.atividades.length} atividades entram na média` },
-                  { valor: d.alteracoes.length, rotulo: d.alteracoes.length === 1 ? 'nota mudada à mão' : 'notas mudadas à mão' },
+                  { valor: d.alteracoes.length, rotulo: d.alteracoes.length === 1 ? 'nota alterada pelo professor' : 'notas alteradas pelo professor' },
                 ]}
               />
               <MenuRaiz>
@@ -131,17 +131,17 @@ export function AbaNotas({ inicio }: { inicio: Inicio }) {
                 titulo="A turma ainda não tem alunos"
                 acao={
                   <Botao variante="primario" tamanho="p" onClick={() => irParaParte('alunos')}>
-                    Pôr alunos na turma
+                    Adicionar alunos
                   </Botao>
                 }
               >
-                Passe o código de entrada ou importe a lista da secretaria.
+                Envie o código da turma aos alunos ou importe a lista da secretaria.
               </Vazio>
             ) : (
               <>
                 <div className="pt-ferramentas">
                   <Campo antes={<Search size={14} />} value={busca.termo} onChange={(e) => busca.setTermo(e.target.value)} placeholder="Procurar aluno ou matrícula" aria-label="Procurar aluno ou matrícula" />
-                  <span className="pt-mudo">Clique numa nota para mudar à mão. O asterisco marca nota mudada à mão.</span>
+                  <span className="pt-mudo">Clique numa nota para alterar. O asterisco marca nota alterada pelo professor.</span>
                 </div>
                 <div className="pt-grade-rolagem">
                   <table className="pt-grade pt-grade-notas">
@@ -190,7 +190,7 @@ export function AbaNotas({ inicio }: { inicio: Inicio }) {
                                   <strong>
                                     {c.nota == null ? (x.momento === 'encerrada' && x.peso > 0 ? 'sem entrega, 0' : 'sem nota') : nota(c.nota)}
                                     {c.manual && (
-                                      <span className="pt-asterisco" title="nota dada à mão">
+                                      <span className="pt-asterisco" title="nota alterada pelo professor">
                                         *
                                       </span>
                                     )}
@@ -230,10 +230,10 @@ export function AbaNotas({ inicio }: { inicio: Inicio }) {
             )}
 
             <h2 className="pt-h2">
-              Notas mudadas à mão <span>{d.alteracoes.length}</span>
+              Notas alteradas pelo professor <span>{d.alteracoes.length}</span>
             </h2>
             {d.alteracoes.length === 0 ? (
-              <p className="pt-texto">Nenhuma ainda. Cada mudança fica aqui com a nota de antes, a nova, o motivo e quem mudou, e vai junto na planilha e no backup.</p>
+              <p className="pt-texto">Nenhuma nota alterada.</p>
             ) : (
               <div className="pt-grade-rolagem">
                 <table className="pt-grade">
@@ -260,7 +260,7 @@ export function AbaNotas({ inicio }: { inicio: Inicio }) {
                         </th>
                         <td>{x.titulo}</td>
                         <td className="pt-num pt-sem-quebra">
-                          {x.antes == null ? 'sem nota' : nota(x.antes)} para <strong>{x.depois == null ? 'a do corretor' : nota(x.depois)}</strong>
+                          {x.antes == null ? 'sem nota' : nota(x.antes)} para <strong>{x.depois == null ? 'a automática' : nota(x.depois)}</strong>
                         </td>
                         <td className="pt-texto-longo">{x.motivo}</td>
                         <td>{x.autor}</td>
@@ -333,7 +333,7 @@ function MudarNota({
       'nota',
       antes
         ? { atividade: atividade.id, conta: aluno.conta, nota: antes.nota, motivo: antes.motivo }
-        : { atividade: atividade.id, conta: aluno.conta, nota: null, motivo: 'Desfeito: voltou para a nota do corretor.' },
+        : { atividade: atividade.id, conta: aluno.conta, nota: null, motivo: 'Desfeito: voltou para a nota automática.' },
     );
     avisar({ texto: `A nota de ${primeiro} voltou a ser a de antes.` });
     desfeito();
@@ -352,7 +352,7 @@ function MudarNota({
       tipo: 'certo',
       texto:
         n === null ? (
-          `${primeiro} voltou para a nota do corretor em ${atividade.titulo}`
+          `${primeiro} voltou para a nota automática em ${atividade.titulo}`
         ) : (
           <>
             Nota <b>{num(n, 2)}</b> salva para {primeiro} em {atividade.titulo}
@@ -368,12 +368,12 @@ function MudarNota({
       if (celula.entrega == null) return;
       const e = await api<EntregaDoLivro>('GET', `entrega?id=${celula.entrega}`);
       const link = await linkDoTesteDeMesa(e.codigo, '', `Entrega de ${aluno.nome}`);
-      if (!link) throw new Error('O módulo do link do editor não carregou. Recarregue a página.');
+      if (!link) throw new Error('Não foi possível abrir o editor. Recarregue a página.');
       window.open(link, '_blank', 'noopener');
     });
 
   const erroNota = tentou && !valido ? `Use um número de 0 a ${num(atividade.nota_maxima, 2)}.` : null;
-  const erroMotivo = tentou && !motivoOk ? 'Escreva o motivo, com pelo menos 3 letras.' : null;
+  const erroMotivo = tentou && !motivoOk ? 'Escreva o motivo.' : null;
   const ocupado = salvando.andando || voltando.andando;
 
   return (
@@ -383,7 +383,7 @@ function MudarNota({
       titulo={`${aluno.nome}, ${atividade.titulo}`}
       descricao={
         <>
-          {celula.calculada == null ? 'O corretor ainda não deu nota' : `Nota do corretor: ${nota(celula.calculada)} de ${num(atividade.nota_maxima, 2)}`}
+          {celula.calculada == null ? 'Ainda sem correção automática' : `Correção automática: ${nota(celula.calculada)} de ${num(atividade.nota_maxima, 2)}`}
           {celula.tentativas > 0 && `, ${celula.tentativas === 1 ? '1 tentativa' : `${celula.tentativas} tentativas`}`}
           {celula.ultima ? `, última ${quando(celula.ultima, agora)}` : ''}.
         </>
@@ -398,7 +398,7 @@ function MudarNota({
           {celula.manual && (
             <Botao disabled={ocupado} onClick={() => void enviar(null)}>
               <TextoDaAcao estado={voltando.estado} certo="Feito">
-                Voltar à nota do corretor
+                Voltar à nota automática
               </TextoDaAcao>
             </Botao>
           )}
@@ -420,13 +420,13 @@ function MudarNota({
       >
         {celula.manual && (
           <p className="pt-janela-nota">
-            Mudada à mão para <strong>{nota(celula.manual.nota)}</strong> por {celula.manual.autor}, {quando(celula.manual.quando, agora)}: {celula.manual.motivo}
+            Alterada para <strong>{nota(celula.manual.nota)}</strong> por {celula.manual.autor}, {quando(celula.manual.quando, agora)}: {celula.manual.motivo}
           </p>
         )}
         <Campo rotulo="Nota nova" inputMode="decimal" depois={`de ${num(atividade.nota_maxima, 2)}`} value={valor} erro={erroNota} onChange={(e) => setValor(e.target.value)} autoFocus />
         <AreaDeTexto
           rotulo="Motivo"
-          ajuda="O aluno também vê. Fica no histórico com a nota de antes e a nova."
+          ajuda="O aluno vê o motivo."
           erro={erroMotivo}
           value={motivo}
           maxLength={300}

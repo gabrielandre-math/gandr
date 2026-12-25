@@ -28,7 +28,7 @@ export function OndeTrava({ mesa, inicio, ir, exercicio }: { mesa: Mesa; inicio:
               Erros da turma
             </button>
             <h1>Erros por linha</h1>
-            <p className="ms-sub">Os erros, os testes ocultos que mais falham e as linhas com mais erro num exercício.</p>
+            
           </div>
         </header>
         <div className="ms-antiga">
@@ -43,7 +43,7 @@ export function OndeTrava({ mesa, inicio, ir, exercicio }: { mesa: Mesa; inicio:
       <header className="ms-cabeca">
         <div>
           <h1>Erros da turma</h1>
-          <p className="ms-sub">Os erros ao rodar ou entregar, do que mais alunos tiveram para o que menos.</p>
+          
         </div>
         {atividadesComErro.length > 1 && (
           <Selecao
@@ -57,7 +57,7 @@ export function OndeTrava({ mesa, inicio, ir, exercicio }: { mesa: Mesa; inicio:
       <Estado carregando={erros.carregando && !d} erro={erros.erro} tentar={erros.recarregar}>
         {d &&
           (!grupos.length ? (
-            <Vazio titulo="Nenhum erro registrado">Os erros aparecem aqui quando os alunos rodam ou entregam um programa que não compila ou para no meio.</Vazio>
+            <Vazio titulo="Nenhum erro registrado">Os erros dos alunos ao rodar ou entregar aparecem aqui.</Vazio>
           ) : (
             <ol className="ms-erros">
               {grupos.map((g) => (
@@ -85,7 +85,7 @@ function Grupo({ g, total, agora, aberto, abrir, ir, mandou }: { g: GrupoDeErro;
         for (const o of a.onde.filter((x) => !x.resolveu)) porExercicio.set(o.exercicio, [...(porExercicio.get(o.exercicio) ?? []), a.usuario]);
       }
       for (const [exercicio, usuarios] of porExercicio) await api('POST', 'dica', { exercicio, texto, usuarios });
-      avisar({ tipo: 'certo', texto: marcados.size === 1 ? 'Dica enviada para 1 aluno. Ela aparece no editor, junto do exercício.' : `Dica enviada para ${marcados.size} alunos. Ela aparece no editor, junto do exercício.` });
+      avisar({ tipo: 'certo', texto: marcados.size === 1 ? 'Dica enviada para 1 aluno.' : `Dica enviada para ${marcados.size} alunos.` });
       setTexto('');
       mandou();
     });
@@ -105,13 +105,13 @@ function Grupo({ g, total, agora, aberto, abrir, ir, mandou }: { g: GrupoDeErro;
             fina
             maximo={total}
             pedacos={[
-              { valor: presos.length, tom: 'erro', rotulo: 'sem resolver' },
+              { valor: presos.length, tom: 'erro', rotulo: 'ainda com erro' },
               { valor: g.alunos.length - presos.length, tom: 'verde', rotulo: 'resolveram' },
             ]}
           />
           <span>
             <b>{g.alunos.length}</b> de {total} alunos,{' '}
-            <b className={presos.length ? 'ms-t-travou' : 'ms-t-completa'}>{presos.length ? `${presos.length} sem resolver` : 'todos resolveram'}</b>
+            <b className={presos.length ? 'ms-t-travou' : 'ms-t-completa'}>{presos.length ? `${presos.length} ainda com erro` : 'todos corrigiram'}</b>
           </span>
         </span>
       </div>
@@ -127,9 +127,9 @@ function Grupo({ g, total, agora, aberto, abrir, ir, mandou }: { g: GrupoDeErro;
           if (marcados.size) void enviar();
           }}
         >
-          <input name="dica" value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder={`Dica para ${nomesCurtos(presos.filter((a) => marcados.has(a.usuario))) || 'ninguém marcado'}`} aria-label="Texto da dica" />
+          <input name="dica" value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder={`Dica para ${nomesCurtos(presos.filter((a) => marcados.has(a.usuario))) || 'nenhum aluno marcado'}`} aria-label="Texto da dica" />
           <Botao type="submit" tamanho="p" carregando={indo} disabled={!marcados.size}>
-            {marcados.size === 1 ? 'Mandar para 1' : `Mandar para ${marcados.size}`}
+            {marcados.size === 1 ? 'Enviar para 1' : `Enviar para ${marcados.size}`}
           </Botao>
           <button type="button" className="ms-link" onClick={abrir} aria-expanded={aberto}>
             {aberto ? 'Fechar' : 'Escolher alunos'}
@@ -141,7 +141,7 @@ function Grupo({ g, total, agora, aberto, abrir, ir, mandou }: { g: GrupoDeErro;
         <div className="ms-erro-corpo">
           {presos.length > 0 && (
             <div>
-              <span className="ms-mudo">Sem resolver, recebem a dica</span>
+              <span className="ms-mudo">Recebem a dica</span>
               <div className="ms-marcar-alunos">
                 {presos.map((a) => (
                   <Marcar

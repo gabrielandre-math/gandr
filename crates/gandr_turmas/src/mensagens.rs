@@ -26,7 +26,7 @@ pub const CAMPOS: &[(&str, &str)] = &[
     ("prazo", "Prazo"),
     ("link", "Link da atividade"),
     ("professor", "Professor"),
-    ("dias_sem_abrir", "Dias sem abrir"),
+    ("dias_sem_abrir", "Dias sem acessar"),
     ("ultimo_erro", "Último erro"),
     ("tentativas", "Tentativas usadas"),
     ("nota", "Nota"),
@@ -38,13 +38,13 @@ pub const SITUACOES: &[(&str, &str, bool)] = &[
     ("turma", "Turma toda", false),
     ("nao_entregou", "Não entregou", true),
     ("atrasado", "Entregou atrasado", true),
-    ("sem_nota", "Ainda sem nota", true),
+    ("sem_nota", "Sem nota", true),
     ("nota_abaixo", "Nota abaixo de", true),
     ("nota_acima", "Nota acima de", true),
     ("nao_abriu", "Não abriu a atividade", true),
     ("tentativas", "Usou todas as tentativas", true),
-    ("erro", "Teve um erro", false),
-    ("sem_abrir", "Não abre o Gandr há", false),
+    ("erro", "Teve erro ao rodar", false),
+    ("sem_abrir", "Sem acessar há", false),
     ("escolhidos", "Alunos escolhidos", false),
 ];
 
@@ -176,11 +176,9 @@ pub fn escapar(s: &str) -> String {
 /// Confere a lista de blocos que veio da tela: só os tipos conhecidos, com
 /// limites de tamanho, e links só http(s) e mailto.
 pub fn validar_corpo(j: &Json) -> Result<Json, String> {
-    let blocos = j
-        .lista()
-        .ok_or("o texto da mensagem veio num formato desconhecido")?;
+    let blocos = j.lista().ok_or("formato de mensagem desconhecido")?;
     if blocos.len() > 200 {
-        return Err("a mensagem passou de 200 blocos".into());
+        return Err("a mensagem tem mais de 200 blocos".into());
     }
     let pedacos = |l: Option<&Json>| -> Result<Json, String> {
         let mut saida = Vec::new();
@@ -714,16 +712,16 @@ pub struct EmailDaTela {
 /// Os modelos que vêm com o Gandr: (id, nome, assunto, texto com campos entre
 /// chaves). `{primeiro_nome}` vira peça de campo ao abrir na tela.
 pub const MODELOS_PRONTOS: &[(&str, &str, &str, &str)] = &[
-    ("lembrete", "Lembrete de prazo", "{atividade} fecha {prazo}", "Olá, {primeiro_nome}.\n\nA {atividade} fecha {prazo}. Ainda dá tempo: abra pelo link e entregue.\n\n{link}"),
-    ("nao_entregou", "Não entregou", "{atividade}: ainda sem a sua entrega", "Olá, {primeiro_nome}.\n\nAinda não recebi a sua entrega da {atividade}. Se travou em alguma parte, me escreva por aqui que eu ajudo.\n\n{link}"),
+    ("lembrete", "Lembrete de prazo", "Prazo da {atividade}", "Olá, {primeiro_nome}.\n\nO prazo da {atividade} termina {prazo}. Se você ainda não entregou, abra a atividade e entregue até lá.\n\n{link}"),
+    ("nao_entregou", "Não entregou", "{atividade}: entrega pendente", "Olá, {primeiro_nome}.\n\nNão encontrei a sua entrega da {atividade}. Se tiver alguma dúvida, me escreva.\n\n{link}"),
     ("prorrogado", "Prazo prorrogado", "Novo prazo da {atividade}", "Olá, {primeiro_nome}.\n\nO prazo da {atividade} mudou para {prazo}.\n\n{link}"),
-    ("nota", "Nota publicada", "Sua nota da {atividade} saiu", "Olá, {primeiro_nome}.\n\nA nota da {atividade} já está no Gandr, com o retorno de cada teste."),
-    ("comentario", "Comentário na entrega", "Um retorno sobre a sua {atividade}", "Olá, {primeiro_nome}.\n\nDeixei um comentário na sua entrega da {atividade}. Você pode responder por lá."),
-    ("boas_vindas", "Boas-vindas à turma", "Boas-vindas à {turma}", "Olá, {primeiro_nome}.\n\nBoas-vindas à {turma}. As atividades aparecem no Gandr com o prazo e a nota sai na hora, pelos testes. Qualquer dúvida, me escreva por aqui."),
-    ("sumido", "Faz tempo que você não aparece", "Sentimos sua falta na {turma}", "Olá, {primeiro_nome}.\n\nFaz {dias_sem_abrir} dias que você não abre o Gandr. Se algo estiver atrapalhando, me conte. Dá para recuperar."),
-    ("prova_marcada", "Prova marcada", "Prova da {turma} marcada", "Olá, {primeiro_nome}.\n\nA {atividade} está marcada para {prazo}. Ela abre no editor, no horário, e a nota sai pelos testes."),
-    ("prova_amanha", "Prova amanhã", "A {atividade} é amanhã", "Olá, {primeiro_nome}.\n\nLembrete: a {atividade} é {prazo}. Chegue alguns minutos antes para abrir o editor com calma."),
-    ("dica", "Dica do professor", "Uma dica para a {atividade}", "Olá, {primeiro_nome}.\n\nVi que muita gente parou no mesmo ponto da {atividade}. Uma dica: "),
+    ("nota", "Nota publicada", "Nota da {atividade}", "Olá, {primeiro_nome}.\n\nA nota da {atividade} já está no Gandr."),
+    ("comentario", "Comentário na entrega", "Comentário na sua {atividade}", "Olá, {primeiro_nome}.\n\nDeixei um comentário na sua entrega da {atividade}. Você pode responder pelo Gandr."),
+    ("boas_vindas", "Boas-vindas à turma", "Boas-vindas à {turma}", "Olá, {primeiro_nome}.\n\nBoas-vindas à {turma}. As atividades e as notas ficam no Gandr. Qualquer dúvida, é só me escrever."),
+    ("sumido", "Aluno sem acessar", "Tudo bem, {primeiro_nome}?", "Olá, {primeiro_nome}.\n\nVi que você não acessa o Gandr há {dias_sem_abrir} dias. Se estiver com alguma dificuldade, me avise."),
+    ("prova_marcada", "Prova marcada", "Prova marcada: {atividade}", "Olá, {primeiro_nome}.\n\nA {atividade} está marcada para {prazo}. Ela abre no editor do Gandr no horário."),
+    ("prova_amanha", "Prova amanhã", "A {atividade} é amanhã", "Olá, {primeiro_nome}.\n\nLembrete: a {atividade} é {prazo}. Entre no Gandr alguns minutos antes."),
+    ("dica", "Dica do professor", "Uma dica para a {atividade}", "Olá, {primeiro_nome}.\n\nMuita gente teve dificuldade no mesmo ponto da {atividade}. Uma dica: "),
 ];
 
 /// Um texto com `{campo}` vira a lista de blocos (cada linha em branco
@@ -766,19 +764,19 @@ pub const REGRAS: &[(&str, &str, &str, &str)] = &[
     (
         "lembrete",
         "Lembrete antes do prazo",
-        "24 horas antes do prazo, para quem ainda não entregou",
+        "24 horas antes do prazo, para quem não entregou",
         "lembrete",
     ),
     (
         "prazo_passou",
-        "Passou do prazo, ainda aceita",
-        "quando o prazo passa e a atividade ainda aceita entrega atrasada",
+        "Prazo encerrado, aceita atraso",
+        "quando o prazo termina e a atividade aceita entrega com atraso",
         "nao_entregou",
     ),
     (
         "sumido",
-        "Sumiu da turma",
-        "quando o aluno passa 7 dias sem abrir o Gandr",
+        "Aluno sem acessar",
+        "quando o aluno fica 7 dias sem acessar o Gandr",
         "sumido",
     ),
     (
@@ -848,7 +846,7 @@ impl Banco {
                     .map_err(erro)?;
                 if n == 0 {
                     return Err(
-                        "esta mensagem já saiu ou está agendada; cancele o envio para editar"
+                        "esta mensagem já foi enviada ou está agendada. Cancele o envio para editar"
                             .into(),
                     );
                 }
@@ -937,7 +935,7 @@ impl Banco {
             )
             .map_err(erro)?;
         if n == 0 {
-            return Err("esta mensagem já saiu".into());
+            return Err("esta mensagem já foi enviada".into());
         }
         Ok(())
     }
@@ -952,7 +950,7 @@ impl Banco {
             )
             .map_err(erro)?;
         if n == 0 {
-            return Err("tarde demais: a mensagem já saiu".into());
+            return Err("a mensagem já foi enviada".into());
         }
         Ok(())
     }
@@ -967,7 +965,7 @@ impl Banco {
             )
             .map_err(erro)?;
         if n == 0 {
-            return Err("só rascunho pode ser apagado; as enviadas ficam no registro".into());
+            return Err("só é possível apagar rascunhos".into());
         }
         Ok(())
     }
@@ -1109,7 +1107,7 @@ impl Banco {
             return Err("escreva a resposta".into());
         }
         if texto.chars().count() > 5000 {
-            return Err("a resposta passou de 5.000 caracteres".into());
+            return Err("a resposta tem mais de 5.000 caracteres".into());
         }
         let c = self.c();
         c.execute(

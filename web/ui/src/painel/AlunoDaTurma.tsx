@@ -47,7 +47,7 @@ export function AlunoDaTurma({ mesa, conta, ir, mudou }: { mesa: Mesa; conta: nu
   const erros = eventos.filter((e) => e.erro);
   const linhaDoTempo = [
     ...entregas.map((e) => ({ quando: e.quando, tipo: 'entrega' as const, texto: `Entregou ${titulos.get(e.exercicio) ?? e.exercicio}`, detalhe: `${num(e.nota)} de ${num(e.maximo)}. ${e.resumo}` })),
-    ...erros.map((e) => ({ quando: e.quando, tipo: 'erro' as const, texto: `Rodou ${titulos.get(e.exercicio) ?? e.exercicio} com erro ${e.erro}`, detalhe: e.linha ? `na linha ${e.linha}` : '' })),
+    ...erros.map((e) => ({ quando: e.quando, tipo: 'erro' as const, texto: `Erro ${e.erro} ao rodar ${titulos.get(e.exercicio) ?? e.exercicio}`, detalhe: e.linha ? `na linha ${e.linha}` : '' })),
   ]
     .sort((x, y) => y.quando - x.quando)
     .slice(0, 30);
@@ -68,7 +68,7 @@ export function AlunoDaTurma({ mesa, conta, ir, mudou }: { mesa: Mesa; conta: nu
           <div className="ms-aluno-foto">
             <EnviarImagem
               formato="foto"
-              rotulo={fotoAgora ? 'Trocar a foto' : 'Pôr uma foto'}
+              rotulo={fotoAgora ? 'Trocar a foto' : 'Adicionar foto'}
               enviar={async (e) => {
                 await fotoDoAluno(e.dados);
                 avisar({ tipo: 'certo', texto: `Foto de ${a.nome.split(' ')[0]} salva` });
@@ -128,8 +128,8 @@ export function AlunoDaTurma({ mesa, conta, ir, mudou }: { mesa: Mesa; conta: nu
                     {c?.nota !== null && c?.nota !== undefined ? (
                       <span>
                         <b>{num(c.nota)}</b> de {num(at.nota_maxima)}
-                        {c.manual ? ', à mão' : ''}
-                        {e?.estado === 'avaliar' ? ', avaliar à mão' : ''}
+                        {c.manual ? ', alterada' : ''}
+                        {e?.estado === 'avaliar' ? ', falta corrigir' : ''}
                       </span>
                     ) : (
                       <span>{e ? NOME_DO_ESTADO[e.estado] : ''}</span>
@@ -146,7 +146,7 @@ export function AlunoDaTurma({ mesa, conta, ir, mudou }: { mesa: Mesa; conta: nu
           </ul>
           {celulas.some((c) => c.manual) && (
             <>
-              <h2 className="ms-h2">Retornos dados</h2>
+              <h2 className="ms-h2">Comentários do professor</h2>
               <ul className="ms-lista-linhas">
                 {mesa.atividades.map((at, k) =>
                   celulas[k]?.manual ? (
@@ -166,11 +166,11 @@ export function AlunoDaTurma({ mesa, conta, ir, mudou }: { mesa: Mesa; conta: nu
           )}
         </div>
         <div>
-          <h2 className="ms-h2">O que fez por último</h2>
+          <h2 className="ms-h2">Atividade recente</h2>
           {atividade.carregando && !atividade.dados ? (
             <p className="ms-mudo">Carregando...</p>
           ) : !linhaDoTempo.length ? (
-            <p className="ms-mudo">Ainda não rodou nem entregou nada nesta turma.</p>
+            <p className="ms-mudo">Nenhuma atividade ainda.</p>
           ) : (
             <ol className="ms-tempo">
               {linhaDoTempo.map((l, k) => (

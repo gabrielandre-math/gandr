@@ -196,7 +196,7 @@ function Entrar({ aviso, entrou }: { aviso?: string; entrou: (s: Sessao) => void
   const { estado, erro, enviar } = useEnvio();
   if (esqueci) return <EsqueciASenha emailInicial={email} voltar={() => setEsqueci(false)} />;
   return (
-    <Fora titulo="Entrar" texto="Suas turmas, os exercícios e o painel do professor, com o e-mail e a senha da sua conta no Gandr.">
+    <Fora titulo="Entrar" texto="Entre com o e-mail e a senha da sua conta no Gandr.">
       {aviso && (
         <motion.p className="tm-aviso" role="status" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
           {aviso}
@@ -211,11 +211,11 @@ function Entrar({ aviso, entrou }: { aviso?: string; entrou: (s: Sessao) => void
       </form>
       {servidor?.email ? (
         <p className="tm-ajuda">
-          <LinkDeTexto onClick={() => setEsqueci(true)}>Esqueci a senha</LinkDeTexto>. Para entrar numa turma, use o link ou o código de 6 letras que o professor passou.
+          <LinkDeTexto onClick={() => setEsqueci(true)}>Esqueci a senha</LinkDeTexto>. Para entrar numa turma, use o link ou o código que o professor passou.
         </p>
       ) : (
         <p className="tm-ajuda">
-          Esqueceu a senha? Alunos pedem ao professor da turma um link de senha nova; professores, a quem cuida do servidor da faculdade. Para entrar numa turma, use o link ou o código de 6 letras que o professor passou.
+          Esqueceu a senha? Alunos pedem ao professor da turma; professores, à TI da faculdade.
         </p>
       )}
     </Fora>
@@ -229,12 +229,12 @@ function EsqueciASenha({ emailInicial, voltar }: { emailInicial: string; voltar:
   const [pedido, setPedido] = useState(false);
   const { estado, erro, enviar } = useEnvio();
   return (
-    <Fora titulo="Senha nova" texto="Diga o e-mail da conta. Mandamos para ele um link que vale 1 hora para você escolher outra senha.">
+    <Fora titulo="Senha nova" texto="Informe o e-mail da conta para receber um link de troca de senha.">
       <AnimatePresence mode="wait" initial={false}>
         {pedido ? (
           <motion.div key="pedido" className="tm-pilha" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, ease: MOLA }}>
             <p className="tm-quem">
-              Se <strong>{email.trim()}</strong> tiver conta aqui, o link chega em alguns minutos. Confira também a caixa de spam.
+              Se <strong>{email.trim()}</strong> tiver conta, o link chega em alguns minutos. Confira também o spam.
             </p>
             <Botao className="tm-enviar" icone={<ArrowLeft size={15} />} onClick={voltar}>
               Voltar para a entrada
@@ -252,8 +252,8 @@ function EsqueciASenha({ emailInicial, voltar }: { emailInicial: string; voltar:
           >
             <Campo rotulo="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" inputMode="email" required autoFocus />
             <Erro texto={erro} />
-            <Enviar estado={estado} certo="Pedido feito">
-              Mandar o link
+            <Enviar estado={estado} certo="Enviado">
+              Enviar o link
             </Enviar>
             <p className="tm-ajuda">
               <LinkDeTexto onClick={voltar}>Voltar para a entrada</LinkDeTexto>
@@ -324,7 +324,7 @@ function SenhaPeloLink({ codigo, link, entrou }: { codigo: string; link: LinkDeS
       texto={
         <>
           {primeiro ? 'Escolha a senha da conta ' : 'Escolha a nova senha da conta '}
-          <strong>{link.email}</strong>. O link vale uma vez, até {dataHora(link.expira)}.
+          <strong>{link.email}</strong>. O link vale até {dataHora(link.expira)}.
         </>
       }
     >
@@ -333,7 +333,7 @@ function SenhaPeloLink({ codigo, link, entrou }: { codigo: string; link: LinkDeS
         onSubmit={(e) => {
           if (senha !== repetida) {
             e.preventDefault();
-            setDiferentes('As duas senhas não são iguais.');
+            setDiferentes('As senhas não conferem.');
             return;
           }
           return enviar(async () => entrou(await conta<Sessao>('POST', 'senha/link', { codigo, senha })))(e);
@@ -344,7 +344,7 @@ function SenhaPeloLink({ codigo, link, entrou }: { codigo: string; link: LinkDeS
         <CampoSenha id="nova" rotulo={`Senha, com ${SENHA_MINIMA} caracteres ou mais`} valor={senha} mudar={setSenha} nova foco />
         <CampoSenha
           id="repetida"
-          rotulo="Senha de novo"
+          rotulo="Confirme a senha"
           valor={repetida}
           mudar={(v) => {
             setRepetida(v);
@@ -353,11 +353,11 @@ function SenhaPeloLink({ codigo, link, entrou }: { codigo: string; link: LinkDeS
           erro={diferentes}
         />
         <Erro texto={erro} />
-        <Enviar estado={estado} certo="Senha gravada">
+        <Enviar estado={estado} certo="Senha salva">
           {primeiro ? 'Criar a senha e entrar' : 'Trocar a senha e entrar'}
         </Enviar>
       </form>
-      {!primeiro && <p className="tm-ajuda">Trocar a senha por aqui fecha a conta em todos os aparelhos onde ela estava aberta.</p>}
+      {!primeiro && <p className="tm-ajuda">A conta sai de todos os outros aparelhos.</p>}
     </Fora>
   );
 }
@@ -385,7 +385,7 @@ function AceitarConvite({ codigo, convite, eu, entrou }: { codigo: string; convi
           para a turma <strong>{convite.turma_titulo}</strong>
         </>
       ) : null}
-      . O convite vale uma vez, até {data(convite.expira)}
+      . O convite vale até {data(convite.expira)}
       {convite.email ? (
         <>
           , e é para o e-mail <strong>{convite.email}</strong>
@@ -482,7 +482,7 @@ function EntrarPeloCodigo({ codigo, info, entrou }: { codigo: string; info: Turm
           Você está na conta <strong>{info.conta.email}</strong>.
         </p>
         {professor ? (
-          <p className="tm-ajuda">O código é para alunos. Para dar aula nesta turma, peça a {info.professor} um convite de professor.</p>
+          <p className="tm-ajuda">Este código é para alunos. Para entrar como professor, peça um convite a {info.professor}.</p>
         ) : (
           <form className="tm-pilha" onSubmit={enviar(entrarComSessao)}>
             <Erro texto={erro} />
@@ -507,7 +507,7 @@ function EntrarPeloCodigo({ codigo, info, entrou }: { codigo: string; info: Turm
             <AceiteDosTermos aceito={aceito} mudar={setAceito} />
             <Erro texto={erro} />
             <Enviar estado={estado} certo="Conta criada">
-              Criar a conta de aluno e entrar
+              Criar a conta e entrar
             </Enviar>
           </form>
         ) : (
@@ -533,7 +533,7 @@ function EntrarPeloCodigo({ codigo, info, entrou }: { codigo: string; info: Turm
 function LinkVencido({ mensagem, voltar }: { mensagem: string; voltar: () => void }) {
   const texto = mensagem.charAt(0).toUpperCase() + mensagem.slice(1);
   return (
-    <Fora titulo="Este link não vale mais" texto={`${texto}${texto.endsWith('.') ? '' : '.'}`}>
+    <Fora titulo="Link expirado" texto={`${texto}${texto.endsWith('.') ? '' : '.'}`}>
       <Botao className="tm-enviar" icone={<ArrowLeft size={15} />} onClick={voltar}>
         Ir para a entrada
       </Botao>
@@ -722,9 +722,9 @@ function MeusDados({ eu, sessao, mudouFoto, fechar, saiu }: { eu: Conta; sessao:
             <Esqueleto linhas={3} />
           </div>
         )}
-        <h3 className="tm-h3">Tudo o que o servidor guarda</h3>
+        <h3 className="tm-h3">Seus dados</h3>
         <p className="pn-texto-2 tm-explica">
-          O arquivo traz a conta, as turmas, as entregas com o código, as notas, as dicas e os acessos, em JSON. A senha não vai: o servidor guarda só um resumo dela.
+          Baixe um arquivo com a sua conta, turmas, entregas e notas.
         </p>
         <div className="tm-linha">
           <a className="bt bt-secundario bt-p" href="/conta/api/dados" download="meus-dados.json">
@@ -737,7 +737,7 @@ function MeusDados({ eu, sessao, mudouFoto, fechar, saiu }: { eu: Conta; sessao:
             </Botao>
           )}
         </div>
-        {professor && <p className="tm-dica">Contas de professor são excluídas por quem cuida do servidor, com gandr turmas conta excluir, para as turmas não ficarem sem dono.</p>}
+        {professor && <p className="tm-dica">Para excluir uma conta de professor, fale com a TI da faculdade.</p>}
         {!professor && <ExcluirConta aberta={excluir} eu={eu} fechar={() => setExcluir(false)} saiu={saiu} />}
       </div>
     </motion.section>
@@ -755,7 +755,7 @@ function ExcluirConta({ aberta, eu, fechar, saiu }: { aberta: boolean; eu: Conta
       titulo="Excluir a conta"
       descricao={
         <>
-          Saem a conta de <strong>{eu.email}</strong>, as matrículas, as entregas, as notas e as respostas guardadas. Não dá para desfazer.
+          A conta <strong>{eu.email}</strong> e todas as entregas e notas serão apagadas. Não dá para desfazer.
         </>
       }
       acoes={
@@ -765,7 +765,7 @@ function ExcluirConta({ aberta, eu, fechar, saiu }: { aberta: boolean; eu: Conta
           </Botao>
           <Botao type="submit" form="tm-excluir" variante="perigo" disabled={estado === 'andando' || !certeza || !senha}>
             <TextoDaAcao estado={estado} certo="Excluída">
-              Excluir de vez
+              Excluir conta
             </TextoDaAcao>
           </Botao>
         </>
@@ -777,13 +777,13 @@ function ExcluirConta({ aberta, eu, fechar, saiu }: { aberta: boolean; eu: Conta
         onSubmit={enviar(async () => {
           await conta('POST', 'excluir', { senha });
           esquecerSessao();
-          saiu('Sua conta foi excluída, com as entregas e as notas.');
+          saiu('Sua conta foi excluída.');
         })}
       >
         <input type="email" value={eu.email} autoComplete="username" readOnly hidden />
         <CampoSenha id="excluir" rotulo="Senha da conta" valor={senha} mudar={setSenha} foco />
         <Marcar marcado={certeza} aoMudar={setCerteza}>
-          Entendo que a conta e tudo o que ela entregou somem de vez.
+          Entendo que não dá para recuperar a conta.
         </Marcar>
         <Erro texto={erro} />
       </form>
@@ -807,7 +807,7 @@ function TrocarSenha({ aberta, email, fechar }: { aberta: boolean; email: string
       aberta={aberta}
       aoFechar={sair}
       titulo="Trocar a senha"
-      descricao="As outras sessões desta conta são fechadas. Esta continua aberta."
+      descricao="A conta sai dos outros aparelhos."
       acoes={
         <>
           <Botao variante="fantasma" onClick={sair}>
@@ -826,7 +826,7 @@ function TrocarSenha({ aberta, email, fechar }: { aberta: boolean; email: string
         className="tm-pilha"
         onSubmit={enviar(async () => {
           await conta('POST', 'senha', { atual, nova });
-          avisar({ texto: 'Senha trocada. As outras sessões desta conta foram fechadas.', tipo: 'certo' });
+          avisar({ texto: 'Senha trocada.', tipo: 'certo' });
           setTimeout(sair, 500);
         })}
       >
@@ -899,8 +899,8 @@ function MinhasTurmas({ professor, abrir }: { professor: boolean; abrir: (id: st
           }
         >
           {professor
-            ? 'Crie a primeira com o nome da disciplina e o período. Ela já sai com um código de 6 letras para os alunos entrarem.'
-            : 'Digite acima o código de 6 letras que o professor passou, ou abra o link da turma.'}
+            ? 'Crie uma turma com o nome da disciplina e o período.'
+            : 'Digite acima o código que o professor passou ou abra o link da turma.'}
         </Vazio>
       ) : (
         <>
@@ -968,8 +968,8 @@ function ProximosPrazos() {
                         : 'Ainda fechada'
                       : a.momento === 'atrasada'
                         ? a.desconto > 0
-                          ? `Passou, vale ${100 - a.desconto}%`
-                          : 'Passou, ainda aceita'
+                          ? `Prazo encerrado, vale ${100 - a.desconto}%`
+                          : 'Prazo encerrado, aceita atraso'
                         : a.prazo
                           ? `Até ${dataHora(a.prazo)}`
                           : 'Sem prazo'}
@@ -1057,7 +1057,7 @@ function NovaTurma({ aberta, criou, fechar }: { aberta: boolean; criou: (id: str
       aberta={aberta}
       aoFechar={fechar}
       titulo="Nova turma"
-      descricao="Ela já sai com um código de 6 letras para os alunos entrarem. A capa, a logo e a cor você escolhe depois, no painel."
+      descricao="A capa, a logo e a cor ficam para depois, no painel."
       acoes={
         <>
           <Botao variante="fantasma" onClick={fechar}>
@@ -1102,7 +1102,7 @@ function EntrarComCodigo({ abrir }: { abrir: (id: string) => void }) {
       className="tm-entrar-codigo"
       noValidate
       onSubmit={enviar(async () => {
-        if (codigo.length < 6) throw new Error('O código tem 6 letras e números, como o que o professor passou.');
+        if (codigo.length < 6) throw new Error('O código tem 6 caracteres.');
         const r = await conta<{ turma: { id: string; titulo?: string } }>('POST', 'turma/entrar', { codigo });
         avisar({ texto: r.turma.titulo ? `Você entrou em ${r.turma.titulo}` : 'Você entrou na turma', tipo: 'certo' });
         setTimeout(() => abrir(r.turma.id), 450);
@@ -1154,7 +1154,7 @@ function Convites() {
       <div className="tm-cabeca">
         <div>
           <h2 className="tm-h2">Convidar professores para o servidor</h2>
-          <p className="pn-texto-2">O link cria uma conta de professor sem turma. Para dar aula junto numa turma, use o convite de professor dentro dela. Vale uma vez, por 7 dias.</p>
+          <p className="pn-texto-2">O link cria uma conta de professor. Vale por 7 dias.</p>
         </div>
         <form
           onSubmit={enviar(async () => {
@@ -1175,7 +1175,7 @@ function Convites() {
           <motion.div key={novo.link} className="tm-link" initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 32 }}>
             <code>{novo.link}</code>
             <BotaoCopiar texto={novo.link} primario aviso="Link de convite copiado" />
-            <p className="pn-texto-3">Mande por um canal seu, para uma pessoa só. Quem abrir primeiro cria a conta. Vale até {dataHora(novo.expira)}.</p>
+            <p className="pn-texto-3">Envie para uma pessoa só. Vale até {dataHora(novo.expira)}.</p>
           </motion.div>
         )}
       </AnimatePresence>

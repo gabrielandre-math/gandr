@@ -62,7 +62,7 @@ export function EnviarImagem({ formato, enviar, children, rotulo }: { formato: F
         <Botao tamanho="p" icone={<ImagePlus size={14} />} onClick={() => entrada.current?.click()}>
           {rotulo ?? 'Escolher imagem'}
         </Botao>
-        <span className="env-dica">ou arraste e solte, ou cole aqui</span>
+        <span className="env-dica">ou arraste a imagem para cá</span>
       </div>
       {erro && <p className="ms-erro env-erro">{erro}</p>}
       <input
@@ -118,7 +118,7 @@ function AjusteDoRecorte({ formato, img, fechar, enviar, acao }: { formato: 'fot
   const qh = (qw * h) / w;
   const escala = Math.max(qw / lw, qh / lh) * e.zoom;
   return (
-    <Janela aberta aoFechar={fechar} titulo={formato === 'foto' ? 'Ajustar a foto' : 'Ajustar a capa'} descricao="Arraste a imagem para posicionar e use o zoom." larga={formato === 'capa'} acoes={
+    <Janela aberta aoFechar={fechar} titulo={formato === 'foto' ? 'Ajustar a foto' : 'Ajustar a capa'} larga={formato === 'capa'} acoes={
       <>
         <Botao variante="fantasma" onClick={fechar}>
           Cancelar
@@ -190,12 +190,12 @@ function AjusteDaLogo({ img, fechar, enviar }: { img: HTMLImageElement; fechar: 
     acao.rodar(async () => {
       if (!pronta) return;
       const { dados, tamanho } = await paraEnviar(pronta.canvas, 'image/png');
-      if (tamanho > 700 * 1024) throw new Error('A logo ficou grande demais (mais de 700 KB). Tente uma versão mais simples.');
+      if (tamanho > 700 * 1024) throw new Error('A logo tem mais de 700 KB. Envie uma versão menor.');
       await enviar({ dados, cor: pronta.cor, someNoEscuro: pronta.some });
       setTimeout(fechar, 500);
     });
   return (
-    <Janela aberta aoFechar={fechar} larga titulo="Conferir a logo" descricao="A margem em volta sai sozinha. Veja como ela fica nos dois temas." acoes={
+    <Janela aberta aoFechar={fechar} larga titulo="Conferir a logo" acoes={
       <>
         <Botao variante="fantasma" onClick={fechar}>
           Cancelar
@@ -217,7 +217,7 @@ function AjusteDaLogo({ img, fechar, enviar }: { img: HTMLImageElement; fechar: 
           </div>
         </motion.div>
       )}
-      {pronta?.some && <p className="ms-aviso-linha">No tema escuro esta logo quase some. Depois de salvar, envie uma versão clara para o escuro.</p>}
+      {pronta?.some && <p className="ms-aviso-linha">No tema escuro esta logo fica difícil de ver. Depois de salvar, envie uma versão clara.</p>}
       {acao.erro && <p className="ms-erro">{acao.erro}</p>}
     </Janela>
   );

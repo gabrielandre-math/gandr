@@ -1,7 +1,7 @@
 // Corrigir: a fila de uma atividade, aluno por aluno. À esquerda quem
 // entregou, no meio o programa (com as tentativas, os testes e o Assistir do
 // editor), à direita a nota e o retorno, com os comentários guardados. J e K
-// passam de aluno; Ctrl+Enter (Command+Enter no Mac) salva e vai para o próximo.
+// trocam de aluno; Ctrl+Enter (Command+Enter no Mac) salva e vai para o próximo.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, Play, Rows3 } from 'lucide-react';
@@ -33,7 +33,7 @@ export function Corrigir({ mesa, destino, ir, mudou }: { mesa: Mesa; destino: De
             </Botao>
           }
         >
-          Quando a turma tiver uma atividade com entregas, a fila aparece aqui, aluno por aluno.
+          As entregas aparecem aqui quando a turma tiver uma atividade publicada.
         </Vazio>
       </section>
     );
@@ -43,13 +43,13 @@ export function Corrigir({ mesa, destino, ir, mudou }: { mesa: Mesa; destino: De
       <header className="ms-cabeca">
         <div>
           <h1>Corrigir</h1>
-          <p className="ms-sub">Confira a nota do corretor, mude se precisar e escreva o retorno.</p>
+          
         </div>
         <Selecao
           rotulo="Atividade"
           valor={String(atividade.id)}
           aoMudar={(v) => ir({ parte: 'corrigir', atividade: Number(v) })}
-          opcoes={mesa.atividades.map((a) => ({ valor: String(a.id), rotulo: a.titulo, nota: contaAvaliar(a.id) ? `${contaAvaliar(a.id)} para avaliar` : undefined }))}
+          opcoes={mesa.atividades.map((a) => ({ valor: String(a.id), rotulo: a.titulo, nota: contaAvaliar(a.id) ? `${contaAvaliar(a.id)} para corrigir` : undefined }))}
         />
       </header>
       <Fila key={atividade.id} fotos={mesa.fotos ?? {}} atividadeId={atividade.id} maximo={atividade.nota_maxima} tipo={atividade.tipo} contaInicial={destino.conta} agora={mesa.agora} mudou={mudou} />
@@ -59,9 +59,9 @@ export function Corrigir({ mesa, destino, ir, mudou }: { mesa: Mesa; destino: De
 
 function situacaoNaFila(a: AlunoNaFila, maximo: number) {
   if (!a.entregas.length) return { texto: 'sem entrega', cls: 'ms-t-nao_abriu' };
-  if (a.falta_avaliar) return { texto: 'avaliar à mão', cls: 'ms-t-avaliar' };
+  if (a.falta_avaliar) return { texto: 'falta corrigir', cls: 'ms-t-avaliar' };
   const n = a.manual?.nota ?? a.calculada;
-  if (a.manual) return { texto: `${num(n ?? 0)} de ${num(maximo)}, à mão`, cls: '' };
+  if (a.manual) return { texto: `${num(n ?? 0)} de ${num(maximo)}, alterada`, cls: '' };
   return { texto: n === null ? 'sem nota' : `${num(n)} de ${num(maximo)}`, cls: n !== null && n >= maximo ? 'ms-t-completa' : '' };
 }
 
@@ -117,7 +117,7 @@ function Fila({ fotos, atividadeId, maximo, tipo, contaInicial, agora, mudou }: 
         <div className="ms-correcao">
           <aside className="ms-quem">
             <Segmento
-              rotulo="Quem mostrar"
+              rotulo="Mostrar"
               tamanho="p"
               valor={quem}
               aoMudar={(v) => {
@@ -153,7 +153,7 @@ function Fila({ fotos, atividadeId, maximo, tipo, contaInicial, agora, mudou }: 
               </AnimatePresence>
             </ol>
             <p className="ms-mudo ms-quem-teclas">
-              <Atalho teclas={['J']} /> <Atalho teclas={['K']} /> passam de aluno
+              <Atalho teclas={['J']} /> <Atalho teclas={['K']} /> trocam de aluno
             </p>
           </aside>
           {atual ? (
@@ -190,7 +190,7 @@ function Fila({ fotos, atividadeId, maximo, tipo, contaInicial, agora, mudou }: 
               </motion.div>
             </AnimatePresence>
           ) : (
-            <Vazio titulo="Ninguém entregou ainda">As entregas aparecem aqui assim que os alunos entregam pelo editor.</Vazio>
+            <Vazio titulo="Ninguém entregou ainda">As entregas aparecem aqui quando os alunos entregarem.</Vazio>
           )}
         </div>
       )}
@@ -242,12 +242,12 @@ function UmAluno({ foto, a, atividadeId, maximo, tipo, agora, posicao, proximo, 
               opcoes={a.entregas
                 .slice()
                 .reverse()
-                .map((x, i) => ({ valor: String(x.id), rotulo: `${tipo === 'prova' ? 'Questão' : 'Tentativa'} ${i + 1}${x.id === a.melhor && tipo !== 'prova' ? ', vale' : ''}` }))}
+                .map((x, i) => ({ valor: String(x.id), rotulo: `${tipo === 'prova' ? 'Questão' : 'Tentativa'} ${i + 1}${x.id === a.melhor && tipo !== 'prova' ? ', a que vale' : ''}` }))}
             />
           )}
         </div>
         {!a.entregas.length ? (
-          <Vazio titulo={`${a.nome.split(' ')[0]} não entregou`}>Não há programa para corrigir nesta atividade.</Vazio>
+          <Vazio titulo={`${a.nome.split(' ')[0]} não entregou`}>Não há entrega para corrigir.</Vazio>
         ) : (
           <Estado carregando={e.carregando && !ent} erro={e.erro} tentar={e.recarregar} esqueleto={<Esqueleto linhas={12} alto={13} />}>
             {ent && <Programa key={ent.id} ent={ent} nome={a.nome} agora={agora} tentativa={a.entregas.length - indice} />}
@@ -282,13 +282,13 @@ function Programa({ ent, nome, agora, tentativa }: { ent: EntregaParaCorrigir; n
           Entregue {quando(ent.quando, agora)}
           {ent.nota !== null && (
             <>
-              , corretor deu <b>{num(ent.nota)}</b> de {num(ent.maximo ?? 10)}
+              , correção automática: <b>{num(ent.nota)}</b> de {num(ent.maximo ?? 10)}
             </>
           )}
-          {ent.nota_final !== null && ent.nota !== null && ent.nota_final < ent.nota - 1e-9 && <>, vale {num(ent.nota_final)} com o desconto do atraso</>}
+          {ent.nota_final !== null && ent.nota !== null && ent.nota_final < ent.nota - 1e-9 && <>, {num(ent.nota_final)} com o desconto por atraso</>}
         </span>
         <span className="ms-acoes">
-          <Botao tamanho="p" icone={<Play size={13} fill="currentColor" />} carregando={abrindo === 'assistir'} onClick={() => void abrir('assistir')} title="Abre o programa no editor, já tocando no Assistir">
+          <Botao tamanho="p" icone={<Play size={13} fill="currentColor" />} carregando={abrindo === 'assistir'} onClick={() => void abrir('assistir')} title="Ver o programa do aluno rodando no editor">
             Assistir
           </Botao>
           <Botao tamanho="p" variante="fantasma" icone={<Rows3 size={13} />} carregando={abrindo === 'mesa'} onClick={() => void abrir('mesa')}>
@@ -296,7 +296,7 @@ function Programa({ ent, nome, agora, tentativa }: { ent: EntregaParaCorrigir; n
           </Botao>
         </span>
       </div>
-      {falta && <p className="ms-aviso-linha">Falta avaliar à mão: {falta.replace('falta avaliar à mão: ', '')}.</p>}
+      {falta && <p className="ms-aviso-linha">Falta corrigir: {falta.replace('falta avaliar à mão: ', '')}.</p>}
       <pre className="ms-codigo" aria-label={`Programa de ${nome}`}>
         {linhas.map((l, i) => (
           <div key={i} className={linhasComErro.has(i + 1) ? 'erro' : ''}>
@@ -388,7 +388,6 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
   const valor = Number(nota.replace(',', '.'));
   const notaValida = nota.trim() !== '' && Number.isFinite(valor) && valor >= 0 && valor <= maximo;
   const retornoValido = retorno.trim().length >= 3;
-  const muda = a.manual ? valor !== a.manual.nota : a.calculada === null || Math.abs(valor - a.calculada) > 1e-9;
   const termo = retorno.trim().toLowerCase();
   const sugestoes = (comentarios.dados?.comentarios ?? []).filter((c) => !termo || c.texto.toLowerCase().includes(termo.split(/\s+/).pop() || '')).slice(0, 5);
   const primeiro = a.nome.split(' ')[0];
@@ -412,7 +411,7 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
         </>
       ),
       desfazer: async () => {
-        await api('POST', 'nota', antes ? { atividade: atividadeId, conta: a.conta, nota: antes.nota, motivo: antes.motivo } : { atividade: atividadeId, conta: a.conta, nota: null, motivo: 'Desfeito: voltou para a nota do corretor.' });
+        await api('POST', 'nota', antes ? { atividade: atividadeId, conta: a.conta, nota: antes.nota, motivo: antes.motivo } : { atividade: atividadeId, conta: a.conta, nota: null, motivo: 'Desfeito: voltou para a nota automática.' });
         avisar({ texto: `A nota de ${primeiro} voltou a ser a de antes.` });
         salvou();
       },
@@ -422,9 +421,9 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
   };
   const voltar = () =>
     voltando.rodar(async () => {
-      await api('POST', 'nota', { atividade: atividadeId, conta: a.conta, nota: null, motivo: retorno.trim().length >= 3 ? retorno.trim() : 'Voltei para a nota do corretor.' });
+      await api('POST', 'nota', { atividade: atividadeId, conta: a.conta, nota: null, motivo: retorno.trim().length >= 3 ? retorno.trim() : 'Voltei para a nota automática.' });
       salvou();
-      avisar({ tipo: 'certo', texto: `${primeiro} voltou para a nota do corretor` });
+      avisar({ tipo: 'certo', texto: `${primeiro} voltou para a nota automática` });
     });
   const usar = (c: ComentarioGuardado) => {
     setRetorno((r) => (r.trim() ? `${r.trim()} ${c.texto}` : c.texto));
@@ -435,18 +434,18 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
   return (
     <aside className="ms-nota">
       <div className="ms-nota-corretor">
-        <span className="ms-mudo">Pelo corretor</span>
+        <span className="ms-mudo">Correção automática</span>
         <strong>{a.calculada === null ? 'sem nota' : `${num(a.calculada)} de ${num(maximo)}`}</strong>
       </div>
       <AnimatePresence initial={false}>
         {a.manual && (
           <motion.div className="ms-nota-manual" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.22, ease: MOLA }}>
             <span className="ms-mudo">
-              Valendo, à mão: <b>{num(a.manual.nota)}</b>, por {a.manual.autor} {quando(a.manual.quando, agora)}
+              Nota alterada para <b>{num(a.manual.nota)}</b>, por {a.manual.autor} {quando(a.manual.quando, agora)}
             </span>
             <p>{a.manual.motivo}</p>
             <button type="button" className="ms-link" onClick={() => void voltar()} disabled={voltando.andando}>
-              {voltando.andando ? 'Voltando...' : 'Voltar para a nota do corretor'}
+              {voltando.andando ? 'Voltando...' : 'Voltar para a nota automática'}
             </button>
           </motion.div>
         )}
@@ -475,20 +474,19 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
         />
         <AreaDeTexto
           ref={campo}
-          rotulo="Retorno para o aluno"
+          rotulo="Comentário para o aluno"
           linhas={4}
           maxLength={300}
           contador
           value={retorno}
           onChange={(ev) => setRetorno(ev.target.value)}
           disabled={!temEntrega}
-          placeholder="O que está bom, o que mudar e onde olhar no código"
-          erro={tentou && !retornoValido ? `Escreva o retorno para ${primeiro}: ele aparece junto com a nota.` : null}
-          ajuda="O aluno lê nas notas dele."
+          placeholder="O que está bom e o que pode melhorar"
+          erro={tentou && !retornoValido ? `Escreva um comentário para ${primeiro}.` : null}
         />
         {sugestoes.length > 0 && temEntrega && (
           <div className="ms-guardados">
-            <span className="ms-mudo">Comentários guardados</span>
+            <span className="ms-mudo">Comentários salvos</span>
             <ul>
               {sugestoes.map((c) => (
                 <li key={c.id}>
@@ -502,7 +500,7 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
           </div>
         )}
         <Marcar marcado={guardar} aoMudar={setGuardar} desligado={!temEntrega}>
-          Guardar este retorno para outros alunos
+          Salvar este comentário para usar de novo
         </Marcar>
         <div className="ms-nota-botoes">
           <Botao type="submit" variante="primario" disabled={!temEntrega || acao.andando} className={acao.estado === 'certo' ? 'certo' : ''}>
@@ -517,7 +515,7 @@ function Nota({ a, atividadeId, maximo, agora, proximo, salvou, temEntrega }: { 
         {acao.erro && <p className="ms-erro">{acao.erro}</p>}
         <p className="ms-mudo ms-dica-tecla">
           <Atalho teclas={[TECLA_CMD, 'Enter']} />
-          <span>salva e passa{!muda && notaValida ? '. A nota é a mesma do corretor.' : ''}</span>
+          <span>salva e vai para o próximo</span>
         </p>
       </form>
     </aside>

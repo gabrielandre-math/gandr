@@ -65,8 +65,8 @@ const T = encodeURIComponent(TURMA);
 export function AbaMensagens({ mesa, inicio, destino, ir }: { mesa: Mesa; inicio: Inicio; destino: Destino; ir: (d: Destino) => void }) {
   if (!TURMA)
     return (
-      <Vazio titulo="Mensagens ficam na versão pelo navegador">
-        Abra a turma pela página de turmas do servidor para mandar avisos e mensagens aos alunos.
+      <Vazio titulo="Mensagens só no navegador">
+        Abra a turma no navegador para enviar mensagens aos alunos.
       </Vazio>
     );
   if (destino.mensagem === -1) return <Compositor key="nova" mesa={mesa} inicio={inicio} ir={ir} atividade={destino.atividade} contas={destino.conta ? [destino.conta] : undefined} />;
@@ -118,7 +118,7 @@ function ListaDeMensagens({ ir, mesa }: { ir: (d: Destino) => void; mesa: Mesa }
     <div className="mg">
       <div className="mg-topo">
         <Abas
-          rotulo="Quais mensagens"
+          rotulo="Mostrar"
           valor={aba}
           aoMudar={setAba}
           abas={[
@@ -174,7 +174,7 @@ function EstadoDaLinha({ m }: { m: Mensagem }) {
   else if (m.estado === 'agendada' || m.estado === 'enviando')
     leitura = (
       <span className="mg-agendada">
-        <Clock size={12} aria-hidden /> {m.sai ? haQuantoFuturo(m.sai) : 'saindo'}
+        <Clock size={12} aria-hidden /> {m.sai ? haQuantoFuturo(m.sai) : 'enviando'}
       </span>
     );
   else if (m.tipo === 'conversa') {
@@ -190,7 +190,7 @@ function EstadoDaLinha({ m }: { m: Mensagem }) {
     );
     extra =
       (m.falhas ?? 0) > 0 ? (
-        <span className="mg-falhas">{m.falhas} sem e-mail</span>
+        <span className="mg-falhas">{m.falhas} e-mails não chegaram</span>
       ) : (m.respostas ?? 0) > 0 ? (
         <span className="mg-respostas">
           {m.respostas} {m.respostas === 1 ? 'resposta' : 'respostas'}
@@ -257,19 +257,19 @@ function haQuantoFuturo(s: number) {
   const d = new Date(s * 1000);
   const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const hoje = new Date();
-  if (d.toDateString() === hoje.toDateString()) return `sai hoje às ${hora}`;
+  if (d.toDateString() === hoje.toDateString()) return `envio hoje às ${hora}`;
   const amanha = new Date(hoje);
   amanha.setDate(hoje.getDate() + 1);
-  if (d.toDateString() === amanha.toDateString()) return `sai amanhã às ${hora}`;
-  return `sai ${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} às ${hora}`;
+  if (d.toDateString() === amanha.toDateString()) return `envio amanhã às ${hora}`;
+  return `envio ${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} às ${hora}`;
 }
 
 function VazioDaLista({ aba, nova }: { aba: Lista; nova: () => void }) {
   const t: Record<Lista, [string, string]> = {
-    enviadas: ['Nenhuma mensagem enviada', 'Avisos para a turma toda ou para quem está numa situação, como quem não entregou a Lista 2. Cada aluno recebe a sua, com o próprio nome.'],
-    agendadas: ['Nada agendado', 'Ao enviar, escolha Agendar para mandar amanhã cedo, na segunda ou na hora que quiser.'],
-    rascunhos: ['Nenhum rascunho', 'O que você começa a escrever fica guardado aqui sozinho.'],
-    conversas: ['Nenhuma conversa', 'Quando um aluno usar Falar com o professor, a conversa aparece aqui e no sino.'],
+    enviadas: ['Nenhuma mensagem enviada', 'Envie avisos para a turma toda ou só para quem não entregou uma atividade.'],
+    agendadas: ['Nada agendado', 'Ao enviar, use Agendar para escolher dia e hora.'],
+    rascunhos: ['Nenhum rascunho', 'As mensagens que você começar a escrever ficam aqui.'],
+    conversas: ['Nenhuma conversa', 'As mensagens que os alunos enviarem para você aparecem aqui.'],
     automaticas: ['', ''],
   };
   return (
@@ -310,14 +310,14 @@ function AbrirMensagem({ id, mesa, inicio, ir }: { id: number; mesa: Mesa; inici
 }
 
 const ESTADO: Record<Acompanhado['estado'], { rotulo: string; tom: string }> = {
-  enviado: { rotulo: 'E-mail entregue ao servidor', tom: 'ok' },
-  lido_antes: { rotulo: 'Leu no Gandr antes do e-mail', tom: 'ok' },
-  so_plataforma: { rotulo: 'Só no Gandr, pela escolha do aluno', tom: 'neutro' },
-  sem_email: { rotulo: 'Sem e-mail cadastrado, só no Gandr', tom: 'neutro' },
-  na_fila: { rotulo: 'Na fila para sair', tom: 'andando' },
-  nova_tentativa: { rotulo: 'Tentando de novo', tom: 'andando' },
-  falhou: { rotulo: 'O e-mail falhou', tom: 'erro' },
-  faltou_dado: { rotulo: 'Não recebeu: faltou dado', tom: 'erro' },
+  enviado: { rotulo: 'E-mail enviado', tom: 'ok' },
+  lido_antes: { rotulo: 'Leu no Gandr', tom: 'ok' },
+  so_plataforma: { rotulo: 'Pediu para receber só no Gandr', tom: 'neutro' },
+  sem_email: { rotulo: 'Sem e-mail cadastrado', tom: 'neutro' },
+  na_fila: { rotulo: 'Aguardando envio', tom: 'andando' },
+  nova_tentativa: { rotulo: 'Reenviando', tom: 'andando' },
+  falhou: { rotulo: 'E-mail não chegou', tom: 'erro' },
+  faltou_dado: { rotulo: 'Não recebeu: falta um dado do aluno', tom: 'erro' },
 };
 
 function Acompanhamento({ d, mesa, ir, recarregar }: { d: Detalhe; mesa: Mesa; ir: (x: Destino) => void; recarregar: () => void }) {
@@ -382,7 +382,7 @@ function Acompanhamento({ d, mesa, ir, recarregar }: { d: Detalhe; mesa: Mesa; i
           </div>
           <div className={falhas ? 'erro' : ''}>
             <strong>{falhas}</strong>
-            <span>e-mails falharam</span>
+            <span>e-mails não chegaram</span>
           </div>
           <div>
             <strong>{d.fios.length}</strong>
@@ -418,7 +418,7 @@ function Acompanhamento({ d, mesa, ir, recarregar }: { d: Detalhe; mesa: Mesa; i
           <aside className="mg-quem">
             <div className="mg-quem-topo">
               <Segmento
-                rotulo="Quais alunos"
+                rotulo="Mostrar"
                 tamanho="p"
                 valor={filtro}
                 aoMudar={setFiltro}
@@ -426,7 +426,7 @@ function Acompanhamento({ d, mesa, ir, recarregar }: { d: Detalhe; mesa: Mesa; i
                   { valor: 'todos', rotulo: 'Todos' },
                   { valor: 'lidos', rotulo: 'Leram' },
                   { valor: 'nao', rotulo: 'Não leram' },
-                  { valor: 'problema', rotulo: 'Com problema' },
+                  { valor: 'problema', rotulo: 'Não receberam' },
                 ]}
               />
               {falhas > 0 && (
@@ -442,7 +442,7 @@ function Acompanhamento({ d, mesa, ir, recarregar }: { d: Detalhe; mesa: Mesa; i
                     })
                   }
                 >
-                  Reenviar para quem falhou
+                  Reenviar para quem não recebeu
                 </Botao>
               )}
             </div>
@@ -462,7 +462,7 @@ function Acompanhamento({ d, mesa, ir, recarregar }: { d: Detalhe; mesa: Mesa; i
                 </li>
               ))}
             </ul>
-            <p className="pn-texto-3 mg-quem-nota">Lida conta quando o aluno abre no Gandr. O Gandr não põe rastreador no e-mail.</p>
+            <p className="pn-texto-3 mg-quem-nota">Só conta como lida quando o aluno abre no Gandr.</p>
           </aside>
         )}
       </div>
@@ -617,7 +617,7 @@ function Compositor({
               <Save size={12} aria-hidden /> Rascunho salvo às {new Date(salvo * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
             </>
           ) : (
-            'O rascunho salva sozinho'
+            'Rascunho'
           )}
         </span>
       </div>
@@ -641,10 +641,10 @@ function Compositor({
               onChange={(e) => (mudar({ assunto: e.target.value }), setFalta((f) => ({ ...f, assunto: false })))}
               placeholder="A Lista 2 fecha sexta às 23h"
               aria-invalid={falta.assunto || undefined}
-              ajuda={<span className={r.assunto.length > 60 ? 'mg-longo' : ''}>{r.assunto.length > 60 ? `${r.assunto.length} de 140. No celular, a caixa de entrada mostra uns 40.` : `${r.assunto.length} de 140. Campos entram entre chaves, como {atividade}.`}</span>}
+              ajuda={<span className={r.assunto.length > 60 ? 'mg-longo' : ''}>{r.assunto.length > 60 ? `${r.assunto.length} de 140. No celular aparecem uns 40.` : `${r.assunto.length} de 140`}</span>}
             />
           </div>
-          <Campo rotulo="Linha de apoio (opcional)" value={r.pre} maxLength={140} onChange={(e) => mudar({ pre: e.target.value })} ajuda="Aparece ao lado do assunto na caixa de entrada. Sem ela, vai o começo do texto." />
+          <Campo rotulo="Texto de prévia (opcional)" value={r.pre} maxLength={140} onChange={(e) => mudar({ pre: e.target.value })} ajuda="Aparece depois do assunto na caixa de entrada." />
           <div className="mg-texto">
             <div className="mg-texto-topo">
               <span className="pc-rotulo">Texto</span>
@@ -681,7 +681,7 @@ function Compositor({
                           {m.nome}
                         </MenuItem>
                       ))}
-                    <MenuRotulo>Prontos do Gandr</MenuRotulo>
+                    <MenuRotulo>Modelos do Gandr</MenuRotulo>
                     {modelos
                       .filter((m) => m.pronto)
                       .map((m) => (
@@ -700,11 +700,11 @@ function Compositor({
             <EditorDeTexto ref={editor} inicial={r.corpo} rotulo="Texto da mensagem" falta={falta.corpo} aoMudar={(c) => (mudar({ corpo: c }), setFalta((f) => ({ ...f, corpo: false })))} />
           </div>
           <div className="mg-opcoes">
-            <Chave ligada={r.nota_no_email} aoMudar={(v) => mudar({ nota_no_email: v })} nota="Sem isso, o campo Nota fica de fora do e-mail e o aluno vê a nota só no Gandr.">
+            <Chave ligada={r.nota_no_email} aoMudar={(v) => mudar({ nota_no_email: v })} nota="Desligado, o aluno vê a nota só no Gandr.">
               Mostrar a nota no e-mail
             </Chave>
             {r.tipo === 'aviso' && (
-              <Chave ligada={r.responder} aoMudar={(v) => mudar({ responder: v })} nota="A resposta chega só para você, aqui e no seu e-mail.">
+              <Chave ligada={r.responder} aoMudar={(v) => mudar({ responder: v })} nota="Só você vê as respostas.">
                 Alunos podem responder
               </Chave>
             )}
@@ -804,12 +804,12 @@ function Destinatarios({ r, mudar, mesa, situacao, atividades }: { r: Rascunho; 
         {!lista ? (
           <Esqueleto linhas={1} alto={28} />
         ) : lista.length === 0 ? (
-          <span className="mg-para-ninguem">Ninguém está nessa situação agora{situacao.atividade && !r.atividade ? ': escolha a atividade' : ''}.</span>
+          <span className="mg-para-ninguem">{situacao.atividade && !r.atividade ? 'Escolha a atividade.' : 'Nenhum aluno nessa situação agora.'}</span>
         ) : (
           <>
             <span className="mg-para-conta">
               <strong>{lista.length}</strong> {lista.length === 1 ? 'recebe' : 'recebem'}
-              {semEmail ? `, ${semEmail} só no Gandr (sem e-mail)` : ''}
+              {semEmail ? `, ${semEmail} sem e-mail cadastrado` : ''}
             </span>
             <ul>
               <AnimatePresence initial={false}>
@@ -832,7 +832,7 @@ function Destinatarios({ r, mudar, mesa, situacao, atividades }: { r: Rascunho; 
           </>
         )}
       </div>
-      <Janela aberta={escolher} aoFechar={() => setEscolher(false)} titulo="Escolher alunos" descricao="Cada um recebe a sua mensagem, sem ver quem mais recebeu." acoes={<Botao variante="primario" onClick={() => setEscolher(false)}>Pronto</Botao>}>
+      <Janela aberta={escolher} aoFechar={() => setEscolher(false)} titulo="Escolher alunos" descricao="Nenhum aluno vê quem mais recebeu." acoes={<Botao variante="primario" onClick={() => setEscolher(false)}>Pronto</Botao>}>
         <ul className="mg-escolher">
           {mesa.alunos.map((a) => {
             const marcado = (r.destino.contas ?? []).includes(a.conta);
@@ -894,7 +894,7 @@ function PreviaDaMensagem({ r, inicio }: { r: Rascunho; inicio: Inicio }) {
     <aside className="mg-previa">
       <div className="mg-previa-topo">
         <Segmento
-          rotulo="Como ver"
+          rotulo="Prévia"
           tamanho="p"
           valor={vista}
           aoMudar={setVista}
@@ -912,7 +912,7 @@ function PreviaDaMensagem({ r, inicio }: { r: Rascunho; inicio: Inicio }) {
       <div className="mg-previa-aluno">
         <BotaoIcone rotulo="Aluno anterior" tamanho="p" disabled={lista.length < 2} onClick={() => andar(-1)} icone={<ChevronLeft size={14} />} />
         <span>
-          Como chega para <strong>{p?.aluno.nome ?? 'o aluno'}</strong>
+          Prévia para <strong>{p?.aluno.nome ?? 'o aluno'}</strong>
           {lista.length > 1 && i >= 0 && <span className="pn-texto-3"> ({i + 1} de {lista.length})</span>}
         </span>
         <BotaoIcone rotulo="Próximo aluno" tamanho="p" disabled={lista.length < 2} onClick={() => andar(1)} icone={<ChevronRight size={14} />} />
@@ -976,11 +976,11 @@ function PreviaDaMensagem({ r, inicio }: { r: Rascunho; inicio: Inicio }) {
           onClick={() =>
             void teste.rodar(async () => {
               const x = await acaoDaTurma<{ para: string }>(TURMA, 'mensagens/teste', { ...r, conta: aluno });
-              avisar({ texto: `Teste mandado para ${x.para}, como se fosse para ${p?.aluno.nome ?? 'o aluno'}`, tipo: 'certo' });
+              avisar({ texto: `Teste enviado para ${x.para}`, tipo: 'certo' });
             })
           }
         >
-          Mandar um teste para mim
+          Enviar um teste para mim
         </Botao>
         {teste.erro && <span className="em-erro">{teste.erro}</span>}
       </div>
@@ -1050,13 +1050,13 @@ function BarraDeEnvio({
       if (quando) avisar({ texto: `Agendada para ${res.para} ${res.para === 1 ? 'aluno' : 'alunos'}, ${haQuantoFuturo(res.sai)}`, tipo: 'certo' });
       else
         avisar({
-          texto: `Saindo para ${res.para} ${res.para === 1 ? 'aluno' : 'alunos'} em 10 segundos`,
+          texto: `Enviando para ${res.para} ${res.para === 1 ? 'aluno' : 'alunos'} em 10 segundos`,
           tipo: 'andamento',
           tempo: 10,
           desfazer: () => {
             acaoDaTurma(TURMA, 'mensagens/cancelar', { id }).then(
               () => {
-                avisar({ texto: 'Não saiu. A mensagem voltou para os rascunhos.', tipo: 'certo' });
+                avisar({ texto: 'Envio cancelado. A mensagem voltou para os rascunhos.', tipo: 'certo' });
                 ir({ parte: 'mensagens', mensagem: id });
               },
               (e: Error) => avisar({ texto: e.message, tipo: 'erro' }),
@@ -1080,8 +1080,8 @@ function BarraDeEnvio({
       <Janela
         aberta={agendar}
         aoFechar={() => setAgendar(false)}
-        titulo="Quando mandar?"
-        descricao="A mensagem fica em Agendadas e dá para cancelar até a hora."
+        titulo="Agendar envio"
+        descricao="Dá para cancelar em Agendadas até a hora do envio."
         acoes={
           <>
             <Botao variante="fantasma" onClick={() => setAgendar(false)}>
@@ -1098,7 +1098,7 @@ function BarraDeEnvio({
                 void abrirConfirmacao(d);
               }}
             >
-              Agendar nessa hora
+              Agendar
             </Botao>
           </>
         }
@@ -1116,11 +1116,11 @@ function BarraDeEnvio({
       <Janela
         aberta={confirmar}
         aoFechar={() => setConfirmar(false)}
-        titulo={quando ? 'Agendar a mensagem?' : 'Mandar agora?'}
+        titulo={quando ? 'Agendar a mensagem?' : 'Enviar agora?'}
         descricao={
           quantos
-            ? `${quantos.total} ${quantos.total === 1 ? 'aluno recebe' : 'alunos recebem'}, cada um com o próprio nome e sem ver os outros${quantos.semEmail ? `. ${quantos.semEmail} sem e-mail cadastrado ${quantos.semEmail === 1 ? 'vê' : 'veem'} só no Gandr` : ''}.`
-            : 'Cada aluno recebe a sua mensagem.'
+            ? `${quantos.total} ${quantos.total === 1 ? 'aluno recebe' : 'alunos recebem'}${quantos.semEmail ? `. ${quantos.semEmail} sem e-mail cadastrado ${quantos.semEmail === 1 ? 'recebe' : 'recebem'} só no Gandr` : ''}.`
+            : ''
         }
         acoes={
           <>
@@ -1128,7 +1128,7 @@ function BarraDeEnvio({
               Voltar
             </Botao>
             <Botao variante="primario" icone={<Mail size={14} />} carregando={enviar.andando} disabled={enviar.andando} onClick={mandar}>
-              {quando ? `Agendar para ${quantos?.total ?? ''}` : `Mandar para ${quantos?.total ?? ''}`}
+              {quando ? `Agendar para ${quantos?.total ?? ''}` : `Enviar para ${quantos?.total ?? ''}`}
             </Botao>
           </>
         }
@@ -1137,7 +1137,7 @@ function BarraDeEnvio({
           <p>
             <strong>{assuntoLegivel(r.assunto)}</strong>
           </p>
-          <p className="pn-texto-2">Para: {paraQuem(r.destino, mesa, r.atividade)}{quando ? `, ${haQuantoFuturo(Math.floor(quando.getTime() / 1000))}` : ', com 10 segundos para desfazer'}</p>
+          <p className="pn-texto-2">Para: {paraQuem(r.destino, mesa, r.atividade)}{quando ? `, ${haQuantoFuturo(Math.floor(quando.getTime() / 1000))}` : ', dá para desfazer por 10 segundos'}</p>
           {enviar.erro && <p className="em-erro">{enviar.erro}</p>}
         </div>
       </Janela>
@@ -1145,7 +1145,7 @@ function BarraDeEnvio({
         aberta={apagarAberto}
         aoFechar={() => setApagarAberto(false)}
         titulo="Descartar o rascunho?"
-        descricao="O texto some e não dá para recuperar."
+        descricao="Não dá para recuperar depois."
         acoes={
           <>
             <Botao variante="fantasma" onClick={() => setApagarAberto(false)}>
@@ -1171,7 +1171,7 @@ function SalvarModelo({ aberta, fechar, r, salvou }: { aberta: boolean; fechar: 
       aberta={aberta}
       aoFechar={fechar}
       titulo="Salvar como modelo"
-      descricao="O assunto e o texto, com os campos. Para usar de novo em Usar modelo."
+      descricao="Depois, ele aparece em Usar modelo."
       acoes={
         <>
           <Botao variante="fantasma" onClick={fechar}>
@@ -1196,7 +1196,7 @@ function SalvarModelo({ aberta, fechar, r, salvou }: { aberta: boolean; fechar: 
     >
       <div className="ma-nova">
         <Campo rotulo="Nome do modelo" value={nome} onChange={(e) => setNome(e.target.value)} placeholder={r.assunto || 'Lembrete da lista'} />
-        <Chave ligada={!daTurma} aoMudar={(v) => setDaTurma(!v)} nota="Ligado, o modelo aparece em todas as suas turmas; desligado, só nesta.">
+        <Chave ligada={!daTurma} aoMudar={(v) => setDaTurma(!v)} nota="Desligado, aparece só nesta turma.">
           Usar em todas as minhas turmas
         </Chave>
         {acao.erro && <span className="em-erro">{acao.erro}</span>}
@@ -1240,7 +1240,7 @@ function Automaticas({ mesa }: { mesa: Mesa }) {
   if (!d) return <Esqueleto linhas={4} alto={56} />;
   return (
     <div className="mg-regras">
-      <p className="pn-texto-2 mg-regras-nota">Começam desligadas. Cada aluno recebe no máximo {d.teto} automáticas por dia, e nenhuma sai no horário de descanso dele.</p>
+      <p className="pn-texto-2 mg-regras-nota">Cada aluno recebe no máximo {d.teto} mensagens automáticas por dia, fora do horário de descanso dele.</p>
       <ul>
         {d.regras.map((g) => (
           <li key={g.id} className={`mg-regra ${g.ligada ? 'ligada' : ''}`}>
@@ -1252,7 +1252,7 @@ function Automaticas({ mesa }: { mesa: Mesa }) {
               </div>
               <div className="mg-regra-acoes">
                 <Botao variante="fantasma" tamanho="p" onClick={() => void ensaiar(g)}>
-                  Ensaiar
+                  Ver quem receberia
                 </Botao>
                 <Botao variante="fantasma" tamanho="p" icone={<PenLine size={13} />} aria-expanded={aberta === g.id} onClick={() => setAberta(aberta === g.id ? null : g.id)}>
                   Editar texto
@@ -1276,12 +1276,12 @@ function Automaticas({ mesa }: { mesa: Mesa }) {
         aberta={!!ensaio}
         aoFechar={() => setEnsaio(null)}
         titulo={ensaio ? `${ensaio.regra}: quem receberia agora` : ''}
-        descricao="Ensaio: nada é mandado."
+        descricao="Nada é enviado."
         acoes={<Botao onClick={() => setEnsaio(null)}>Fechar</Botao>}
       >
         {ensaio && (
           <ul className="mg-ensaio">
-            {ensaio.lista.length === 0 && <li className="pn-texto-2">Ninguém, agora.</li>}
+            {ensaio.lista.length === 0 && <li className="pn-texto-2">Nenhum aluno agora.</li>}
             {ensaio.lista.map((x) => (
               <li key={`${x.conta}-${x.atividade}`}>
                 <Pessoa nome={x.nome} foto={(mesa.fotos ?? {})[String(x.conta)]} chave={x.conta} tamanho={22} />

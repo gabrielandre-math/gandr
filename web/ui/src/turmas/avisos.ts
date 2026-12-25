@@ -64,10 +64,10 @@ export interface Preferencias {
 }
 
 export const CANAIS: { id: string; rotulo: string; nota: string }[] = [
-  { id: 'tudo', rotulo: 'Gandr e e-mail', nota: 'Aparece aqui e, se ficar sem ler por 10 minutos, vai por e-mail.' },
-  { id: 'plataforma', rotulo: 'Só no Gandr', nota: 'Aparece no sino, sem e-mail.' },
-  { id: 'resumo', rotulo: 'Resumo do dia', nota: 'Um e-mail só, no horário do resumo, com tudo junto.' },
-  { id: 'nada', rotulo: 'Não avisar', nota: 'Não aparece em lugar nenhum.' },
+  { id: 'tudo', rotulo: 'Gandr e e-mail', nota: 'Se não for lido em 10 minutos, chega também por e-mail.' },
+  { id: 'plataforma', rotulo: 'Só no Gandr', nota: 'Sem e-mail.' },
+  { id: 'resumo', rotulo: 'Resumo do dia', nota: 'Um e-mail por dia, com tudo junto.' },
+  { id: 'nada', rotulo: 'Não avisar', nota: '' },
 ];
 
 // ----- mensagens --------------------------------------------------------------------------
@@ -179,12 +179,12 @@ export const SITUACOES: { id: string; rotulo: string; atividade: boolean; valor?
   { id: 'turma', rotulo: 'Turma toda', atividade: false },
   { id: 'nao_entregou', rotulo: 'Não entregou', atividade: true },
   { id: 'atrasado', rotulo: 'Entregou atrasado', atividade: true },
-  { id: 'sem_nota', rotulo: 'Ainda sem nota', atividade: true },
+  { id: 'sem_nota', rotulo: 'Sem nota', atividade: true },
   { id: 'nota_abaixo', rotulo: 'Nota abaixo de', atividade: true, valor: 'nota' },
   { id: 'nota_acima', rotulo: 'Nota acima de', atividade: true, valor: 'nota' },
   { id: 'nao_abriu', rotulo: 'Não abriu a atividade', atividade: true },
   { id: 'tentativas', rotulo: 'Usou todas as tentativas', atividade: true },
-  { id: 'sem_abrir', rotulo: 'Não abre o Gandr há', atividade: false, valor: 'dias' },
+  { id: 'sem_abrir', rotulo: 'Sem acessar há', atividade: false, valor: 'dias' },
   { id: 'escolhidos', rotulo: 'Alunos escolhidos', atividade: false },
 ];
 
@@ -196,7 +196,7 @@ export const CAMPOS: { id: string; nome: string; exemplo: string }[] = [
   { id: 'prazo', nome: 'Prazo', exemplo: 'sexta, 28/12 às 22:49' },
   { id: 'link', nome: 'Link da atividade', exemplo: 'link' },
   { id: 'professor', nome: 'Professor', exemplo: 'Gabriel André' },
-  { id: 'dias_sem_abrir', nome: 'Dias sem abrir', exemplo: '9' },
+  { id: 'dias_sem_abrir', nome: 'Dias sem acessar', exemplo: '9' },
   { id: 'ultimo_erro', nome: 'Último erro', exemplo: 'E3002' },
   { id: 'tentativas', nome: 'Tentativas usadas', exemplo: '3' },
   { id: 'nota', nome: 'Nota', exemplo: '8,5' },

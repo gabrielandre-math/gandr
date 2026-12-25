@@ -207,8 +207,8 @@ const AJUDA: &str = "\
 Uso: gandr turmas demonstracao --config turmas.toml --professor EMAIL [--exercicios PASTA] [--apagar]
 
 Monta uma turma de demonstração com 16 alunos fictícios, uma lista
-encerrada, uma prova e uma lista aberta, com entregas corrigidas pelo
-corretor, notas à mão com histórico e dicas. O dono é o professor de
+encerrada, uma prova e uma lista aberta, com entregas já corrigidas,
+notas alteradas pelo professor e dicas. O dono é o professor de
 --professor, que já precisa ter conta. Os exercícios vêm de
 exemplos/exercicios (procurados na pasta atual e na do turmas.toml, ou em
 --exercicios). Rodar de novo troca a demonstração anterior por uma nova;
@@ -659,7 +659,7 @@ fn montar(
         &lista1,
         &alunos[BRENO],
         None,
-        "Voltei para a nota do corretor: o erro de execução era da resposta mesmo.",
+        "Voltei para a nota automática: o erro de execução era da resposta mesmo.",
         prazo1 + 3 * DIA + 5 * HORA,
     )?;
     notas_a_mao += 5;
@@ -740,21 +740,21 @@ fn montar(
         &prova1,
         &alunos[ANA],
         Some(10.0),
-        "Critério de legibilidade e nomes avaliado: nomes claros e laço simples.",
+        "Legibilidade e nomes: nomes claros e laço simples.",
         fim + DIA,
     )?;
     m.nota(
         &prova1,
         &alunos[BRUNO],
         Some(10.0),
-        "Critério de legibilidade e nomes avaliado: bons nomes e comentários na medida.",
+        "Legibilidade e nomes: bons nomes e comentários na medida certa.",
         fim + DIA + 10 * 60,
     )?;
     m.nota(
         &prova1,
         &alunos[CARLA],
         Some(9.0),
-        "Critério de legibilidade: nomes bons, mas o enquanto podia ser um para.",
+        "Legibilidade: bons nomes, mas o enquanto podia ser um para.",
         fim + DIA + 20 * 60,
     )?;
     notas_a_mao += 3;
@@ -943,7 +943,7 @@ fn mostrar(config: &Config, professor: &Conta, r: &Montado, apagado: &demonstrac
     }
     println!("turma de demonstração pronta: {}", r.turma);
     println!(
-        "  {} alunos, {} atividades, {} entregas corrigidas ({} com a nota cheia), {} mudanças de nota à mão e {} dicas",
+        "  {} alunos, {} atividades, {} entregas corrigidas ({} com a nota cheia), {} notas alteradas pelo professor e {} dicas",
         r.alunos.len(),
         r.atividades,
         r.entregas,
@@ -1022,7 +1022,7 @@ fn mensagens_da_demonstracao(
             .com("assunto", "A Prova 1 vai ser no laboratório 3")
             .com(
                 "corpo",
-                corpo_de_texto("Olá, {primeiro_nome}.\n\nA Prova 1 mudou de sala: vai ser no laboratório 3, no mesmo horário. Chegue uns minutos antes para abrir o editor com calma.\n\nAté lá."),
+                corpo_de_texto("Olá, {primeiro_nome}.\n\nA Prova 1 mudou de sala: vai ser no laboratório 3, no mesmo horário.\n\nAté lá."),
             )
             .com("destino", Json::objeto().com("tipo", "turma")),
         enviado - 600,
@@ -1060,10 +1060,10 @@ fn mensagens_da_demonstracao(
         professor.id,
         &Json::objeto()
             .com("tipo", "mensagem")
-            .com("assunto", "{atividade}: ainda sem a sua entrega")
+            .com("assunto", "{atividade}: entrega pendente")
             .com(
                 "corpo",
-                corpo_de_texto("Olá, {primeiro_nome}.\n\nAinda não recebi a sua entrega da {atividade}, que fecha {prazo}. Se travou em alguma parte, me responda por aqui que eu ajudo.\n\n{link}"),
+                corpo_de_texto("Olá, {primeiro_nome}.\n\nNão encontrei a sua entrega da {atividade}. O prazo termina {prazo}. Se tiver alguma dúvida, me escreva.\n\n{link}"),
             )
             .com("destino", destino)
             .com("atividade", lista2.0)
@@ -1075,9 +1075,9 @@ fn mensagens_da_demonstracao(
         let (n, _) = nota(
             d.conta,
             "mensagem",
-            format!("{}: ainda sem a sua entrega", lista2.1),
+            format!("{}: entrega pendente", lista2.1),
             format!(
-                "Olá, {}. Ainda não recebi a sua entrega da {}.",
+                "Olá, {}. Não encontrei a sua entrega da {}.",
                 d.nome.split(' ').next().unwrap_or(""),
                 lista2.1
             ),
@@ -1119,7 +1119,7 @@ fn mensagens_da_demonstracao(
         professor.id,
         &Json::objeto()
             .com("tipo", "aviso")
-            .com("assunto", "Lista 3 no ar na segunda")
+            .com("assunto", "Lista 3 abre na segunda")
             .com("corpo", corpo_de_texto("Olá, {primeiro_nome}.\n\nA Lista 3, de pilhas e filas, abre na segunda às 8h. Ela vale o dobro da Lista 2."))
             .com("destino", Json::objeto().com("tipo", "turma")),
         agora - 2 * HORA,
@@ -1134,7 +1134,7 @@ fn mensagens_da_demonstracao(
         &Json::objeto()
             .com("tipo", "aviso")
             .com("assunto", "Uma dica para a Lista 2")
-            .com("corpo", corpo_de_texto("Olá, {primeiro_nome}.\n\nVi que muita gente parou no mesmo ponto da {atividade}: a contagem dos que ficaram acima da média. Uma dica: calcule a média antes de começar a contar."))
+            .com("corpo", corpo_de_texto("Olá, {primeiro_nome}.\n\nMuita gente teve dificuldade no mesmo ponto da {atividade}: contar quem ficou acima da média. Uma dica: calcule a média antes de começar a contar."))
             .com("destino", Json::objeto().com("tipo", "nao_entregou"))
             .com("atividade", lista2.0),
         agora - 40 * 60,
@@ -1193,8 +1193,8 @@ fn mensagens_da_demonstracao(
     nota(
         professor.id,
         "avaliar",
-        "12 entregas da Prova 1 para avaliar à mão".into(),
-        "Os testes já deram a nota; falta o seu olhar no código.".into(),
+        "12 entregas da Prova 1 para corrigir".into(),
+        "A correção automática já deu a nota. Falta conferir a legibilidade.".into(),
         format!("/editor/painel.html?turma={turma}#parte=corrigir&atividade={prova1}"),
         Some(format!("avaliar:{prova1}")),
         None,
@@ -1204,7 +1204,7 @@ fn mensagens_da_demonstracao(
         professor.id,
         "aluno_entrou",
         format!("{} entrou na turma", alunos[BRENO].0.nome),
-        "Pelo código de entrada.".into(),
+        "Entrou pelo código da turma.".into(),
         format!("/editor/painel.html?turma={turma}#parte=alunos"),
         None,
         None,

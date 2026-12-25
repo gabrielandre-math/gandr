@@ -86,7 +86,7 @@ pub const TIPOS: &[Tipo] = &[
     t(
         "avaliar",
         "professor",
-        "Entrega para avaliar à mão",
+        "Entrega para corrigir",
         "plataforma",
         false,
         false,
@@ -106,7 +106,7 @@ pub const TIPOS: &[Tipo] = &[
     t(
         "prova_alerta",
         "professor",
-        "Durante a prova: saiu da janela ou colou",
+        "Prova: aluno saiu da janela ou colou texto",
         "plataforma",
         false,
         true,
@@ -126,7 +126,7 @@ pub const TIPOS: &[Tipo] = &[
     t(
         "envio",
         "professor",
-        "Envio agendado saiu",
+        "Mensagem agendada enviada",
         "plataforma",
         false,
         false,
@@ -136,17 +136,17 @@ pub const TIPOS: &[Tipo] = &[
     t(
         "envio_falhou",
         "professor",
-        "Envio falhou para algum aluno",
+        "E-mail que não chegou ao aluno",
         "tudo",
         true,
         true,
         true,
-        "Sem esse aviso, o aluno fica sem a mensagem e ninguém percebe.",
+        "Assim você sabe quem não recebeu o e-mail.",
     ),
     t(
         "regra",
         "professor",
-        "Mensagem automática rodou",
+        "Mensagem automática enviada",
         "resumo",
         false,
         false,
@@ -167,17 +167,17 @@ pub const TIPOS: &[Tipo] = &[
     t(
         "mensagem",
         "aluno",
-        "Mensagem do professor só para você",
+        "Mensagem do professor para você",
         "tudo",
         true,
         true,
         true,
-        "É o professor falando com você; pode custar nota se passar.",
+        "É uma mensagem direta do professor.",
     ),
     t(
         "retorno",
         "aluno",
-        "Retorno e nota dada à mão",
+        "Comentário e nota alterada pelo professor",
         "tudo",
         false,
         false,
@@ -207,7 +207,7 @@ pub const TIPOS: &[Tipo] = &[
     t(
         "prazo",
         "aluno",
-        "Prazo chegando, sem entrega sua",
+        "Prazo perto do fim, sem entrega",
         "tudo",
         false,
         true,
@@ -222,7 +222,7 @@ pub const TIPOS: &[Tipo] = &[
         true,
         true,
         false,
-        "Um prazo antecipado pode custar a nota.",
+        "Se o prazo for antecipado, você fica sabendo.",
     ),
     t(
         "comprovante",
@@ -232,7 +232,7 @@ pub const TIPOS: &[Tipo] = &[
         true,
         false,
         false,
-        "É a prova de que a entrega chegou, com data e hora.",
+        "Confirma que a sua entrega chegou, com data e hora.",
     ),
     t(
         "prova",
@@ -242,7 +242,7 @@ pub const TIPOS: &[Tipo] = &[
         true,
         true,
         false,
-        "Perder a hora da prova custa a nota.",
+        "Para você não perder o horário da prova.",
     ),
 ];
 
@@ -520,10 +520,7 @@ impl Banco {
                     return Err("canal: tudo, plataforma, resumo ou nada".into());
                 }
                 if t.essencial && canal == "nada" {
-                    return Err(format!(
-                        "{} é essencial e não desliga. {}",
-                        t.nome, t.porque
-                    ));
+                    return Err(format!("{} não pode ser desligado. {}", t.nome, t.porque));
                 }
                 c.execute(
                     "INSERT INTO preferencia (conta, tipo, turma, canal) VALUES (?1, ?2, ?3, ?4)
@@ -593,10 +590,7 @@ impl Banco {
             .ok_or("link inválido")?;
         let t = self::tipo(tipo).ok_or("link inválido")?;
         if t.essencial {
-            return Err(format!(
-                "{} é essencial e continua chegando. {}",
-                t.nome, t.porque
-            ));
+            return Err(format!("{} não pode ser desligado. {}", t.nome, t.porque));
         }
         self.mudar_canal(conta, t.id, "", Some("plataforma"))?;
         Ok(t.nome)
