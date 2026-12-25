@@ -1312,7 +1312,12 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const BROTO = estreita() ? 0 : 34; // no celular a margem é estreita, e ele fica ponto
   alvos.objetos = () => {
     if (!atual || atual.copia.style.opacity === '0' || tl.time() < t0) {
-      if (!atual) return null;
+      if (!atual) {
+        // diagrama pronto: o Broto fica do lado da última caixa
+        if (!BROTO || tl.time() < 1) return null;
+        const u = itens.at(-1).el.closest('.classe').getBoundingClientRect();
+        return { x: u.left - BROTO, y: u.bottom - BROTO * 0.55, d: 11, cor: VERDE_ESCURO, broto: BROTO * 1.5, humor: 'parado comemora', olha: { x: u.left + u.width / 2, y: u.top } };
+      }
       const r = atual.el.getBoundingClientRect();
       return { x: r.left + (atual.caixa || BROTO ? 14 : -14) - BROTO * 0.6, y: r.top + r.height / 2, d: 11, cor: VERDE_ESCURO, broto: BROTO, olha: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
     }
