@@ -3,14 +3,18 @@
 //! onde o `e` e o `ou` precisaram olhar, e as contas que valem ser vistas
 //! abertas. É daqui que o modo de assistir tira a faixa do alto e a frase.
 
+use std::collections::HashMap;
+
 use gandr_diagnosticos::Span;
 use gandr_sintaxe::ast::{
-    Expr, ExprK, InstrK, OpBin, OpCmp, OpLogico, OpUn, PadraoCaso, ParteInterp,
+    Expr, ExprK, Instr, InstrK, OpBin, OpCmp, OpLogico, OpUn, PadraoCaso, ParteInterp,
 };
+use gandr_vm::{Caixa, Retrato};
 
 use crate::json::Json;
 use crate::lsp::acoes::{percorrer, No};
 use crate::partes::Montagem;
+use crate::rastreio::visto_json;
 use crate::Projeto;
 
 /// Mais perguntas e contas que isto numa linha não cabem na tela.
@@ -61,6 +65,12 @@ pub struct Operando {
     pub valor: String,
     /// Quando ele mesmo é uma conta: `a + b`.
     pub conta: Option<Box<Calculo>>,
+    /// Quando ele sai de uma função pronta de número, `maximo(a, b + 1)`: o
+    /// nome dela e os valores que recebeu.
+    pub pronta: Option<(String, Vec<Operando>)>,
+    /// As contas que ficaram dentro dele e só dizem qual casa, `q % base` em
+    /// `DIGITOS[q % base]`.
+    pub dentro: Vec<Operando>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +121,33 @@ pub struct Leitura {
     pub comparacoes: usize,
     /// Num `escolha`: o que foi olhado e o caso em que entrou (vazio: nenhum).
     pub caso: Option<(Operando, String)>,
+    /// O valor inteiro do lado direito ou do `retorna`: `(2, 0, 1)`.
+    pub deu: Option<String>,
+}
+
+/// As funções prontas em que ver o que entrou explica o que saiu.
+const PRONTAS: [&str; 8] = [
+    "maximo",
+    "minimo",
+    "absoluto",
+    "raiz",
+    "piso",
+    "teto",
+    "arredondar",
+    "potencia",
+];
+
+/// O nome sem acento, como em [`PRONTAS`].
+fn sem_acento(t: &str) -> String {
+    t.chars()
+        .map(|c| match c {
+            'á' | 'ã' | 'â' => 'a',
+            'í' => 'i',
+            'ê' | 'é' => 'e',
+            'ó' | 'õ' => 'o',
+            c => c,
+        })
+        .collect()
 }
 
 /// Lê a linha de `trecho`. `depois` é o passo que veio em seguida, no mesmo
@@ -124,7 +161,22 @@ pub(crate) fn ler(p: &Projeto, trecho: Span, m: &Montagem, depois: Option<Span>)
         return l;
     };
     let e_a = |s: Span| s.inicio == trecho.inicio && s.fim == trecho.fim;
-    let mut leitor = Leitor { m, l: &mut l };
+    // uma função do aluno com o nome de uma pronta é uma chamada como as outras
+    let mut do_aluno = std::collections::HashSet::new();
+    percorrer(&modulo.arvore.instrucoes, &mut |no| {
+        if let No::Instr(Instr {
+            tipo: InstrK::Funcao(f),
+            ..
+        }) = no
+        {
+            do_aluno.extend(f.nome.as_ref().map(|d| d.nome.clone()));
+        }
+    });
+    let mut leitor = Leitor {
+        m,
+        l: &mut l,
+        do_aluno: &do_aluno,
+    };
     percorrer(&modulo.arvore.instrucoes, &mut |no| {
         let No::Instr(i) = no else { return };
         // o fim do laço se olha num passo só dele: a condição, e não a instrução
@@ -204,7 +256,12 @@ pub(crate) fn ler(p: &Projeto, trecho: Span, m: &Montagem, depois: Option<Span>)
             }
         });
         if let Some(e) = corpo {
-            Leitor { m, l: &mut l }.valor(Papel::Retorna, e);
+            let mut leitor = Leitor {
+                m,
+                l: &mut l,
+                do_aluno: &do_aluno,
+            };
+            leitor.valor(Papel::Retorna, e);
         }
     }
     l
@@ -213,6 +270,7 @@ pub(crate) fn ler(p: &Projeto, trecho: Span, m: &Montagem, depois: Option<Span>)
 struct Leitor<'a, 'm> {
     m: &'a Montagem<'m>,
     l: &'a mut Leitura,
+    do_aluno: &'a std::collections::HashSet<String>,
 }
 
 /// `(e)` e `nao nao e`: a expressão de dentro e se sobrou um `nao`.
@@ -248,6 +306,9 @@ impl Leitor<'_, '_> {
 
     fn valor(&mut self, papel: Papel, e: &Expr) {
         self.l.papel = papel;
+        if papel != Papel::Chama {
+            self.l.deu = self.m.valor(e).map(String::from);
+        }
         let (dentro, _) = sem_nao(e);
         if matches!(dentro.tipo, ExprK::Logica(..) | ExprK::Comparacao(..)) {
             self.l.vale = self.m.valor(e).and_then(logico);
@@ -370,7 +431,10 @@ impl Leitor<'_, '_> {
         match &e.tipo {
             ExprK::Binaria(_, a, b) => match self.operando(e) {
                 // juntar textos não é conta de número: o que importa está dentro
-                Some(o) if !o.valor.starts_with(['"', '`', '\'']) => self.l.contas.push(o),
+                Some(o) if !o.valor.starts_with(['"', '`', '\'']) => {
+                    self.escolhas(e);
+                    self.l.contas.push(o);
+                }
                 _ => {
                     self.recolher(a);
                     self.recolher(b);
@@ -381,6 +445,10 @@ impl Leitor<'_, '_> {
                 self.perguntar(c, false, None);
                 self.recolher(a);
                 self.recolher(b);
+            }
+            ExprK::Chamada { funcao, args } if self.pronta(funcao, args).is_some() => {
+                self.escolhas(e);
+                self.l.contas.extend(self.operando(e));
             }
             ExprK::Chamada { funcao, args } => {
                 if let ExprK::Membro { objeto, .. } = &funcao.tipo {
@@ -411,6 +479,7 @@ impl Leitor<'_, '_> {
                     }
                 }
             }
+            ExprK::Novo { args, .. } => args.iter().for_each(|a| self.recolher(&a.valor)),
             ExprK::Vetor(xs) | ExprK::Tupla(xs) => xs.iter().for_each(|x| self.recolher(x)),
             ExprK::Unaria(_, x) | ExprK::Desembrulhar(x) => self.recolher(x),
             ExprK::Coalescencia(a, b) => {
@@ -421,7 +490,52 @@ impl Leitor<'_, '_> {
         }
     }
 
+    /// As perguntas de cada `se c { a } senao { b }` de dentro de uma conta.
+    fn escolhas(&mut self, e: &Expr) {
+        if let ExprK::Ternario(c, a, b) = &e.tipo {
+            self.perguntar(c, false, None);
+            self.escolhas(a);
+            self.escolhas(b);
+            return;
+        }
+        let mut dentro = Vec::new();
+        crate::lsp::refatorar::filhos(e, &mut dentro);
+        for x in dentro {
+            if !matches!(x.tipo, ExprK::Lambda(_)) && self.m.valor(x).is_some() {
+                self.escolhas(x);
+            }
+        }
+    }
+
+    /// `maximo(a, b)`: o nome da função pronta e o que ela recebeu.
+    fn pronta(
+        &self,
+        funcao: &Expr,
+        args: &[gandr_sintaxe::ast::Arg],
+    ) -> Option<(String, Vec<Operando>)> {
+        let ExprK::Nome(nome) = &funcao.tipo else {
+            return None;
+        };
+        let simples = sem_acento(nome);
+        if !PRONTAS.contains(&simples.as_str()) || self.do_aluno.contains(nome) {
+            return None;
+        }
+        let args: Option<Vec<_>> = args.iter().map(|a| self.operando(&a.valor)).collect();
+        let args = args.filter(|xs| {
+            !xs.is_empty()
+                && xs.iter().all(|x| {
+                    x.valor
+                        .starts_with(|c: char| c == '-' || c.is_ascii_digit())
+                })
+        })?;
+        Some((simples, args))
+    }
+
     fn operando(&self, e: &Expr) -> Option<Operando> {
+        // do `se c { a } senao { b }` só um lado foi calculado: é ele que entra na conta
+        if let ExprK::Ternario(_, a, b) = &e.tipo {
+            return self.operando(a).or_else(|| self.operando(b));
+        }
         let valor = self.m.valor(e)?.to_string();
         let texto = self.m.codigo(e.span);
         let conta = match &e.tipo {
@@ -432,13 +546,125 @@ impl Leitor<'_, '_> {
             })),
             _ => None,
         };
+        let pronta = match &e.tipo {
+            ExprK::Chamada { funcao, args } => self.pronta(funcao, args),
+            _ => None,
+        };
+        let mut dentro = Vec::new();
+        match &e.tipo {
+            ExprK::Indice(_, i) => {
+                let mut i = &**i;
+                while let ExprK::Unaria(_, x) = &i.tipo {
+                    i = x;
+                }
+                if matches!(
+                    i.tipo,
+                    ExprK::Binaria(OpBin::Resto | OpBin::Div | OpBin::DivInt, ..)
+                ) {
+                    dentro.extend(self.operando(i));
+                }
+            }
+            ExprK::Unaria(_, x) => dentro.extend(
+                self.operando(x)
+                    .filter(|o| o.conta.is_some() || o.pronta.is_some()),
+            ),
+            _ => {}
+        }
         Some(Operando {
             com: self.m.com_indices(e).filter(|c| *c != texto),
             texto,
             valor,
             conta,
+            pronta,
+            dentro,
         })
     }
+}
+
+/// Mais letras do que isto o corpo de uma função não cabe numa casa.
+const CORPO: usize = 34;
+
+/// As funções sem nome que o programa guardou: o corpo delas, quando é curto,
+/// e as variáveis de fora que cada uma lembra.
+pub fn funcoes_json(
+    p: &Projeto,
+    r: &Retrato,
+    corpos: &mut HashMap<(u32, u32), Option<String>>,
+) -> Option<Json> {
+    if r.funcoes.is_empty() {
+        return None;
+    }
+    let mut j = Json::objeto();
+    let mut ids: Vec<_> = r.funcoes.iter().collect();
+    ids.sort_by_key(|(id, _)| **id);
+    for (id, f) in ids {
+        if !matches!(r.caixa(*id), Some(Caixa::Funcao(n)) if &**n == "anônima") {
+            continue;
+        }
+        let guarda = f
+            .guarda
+            .iter()
+            .map(|(n, v)| Json::Lista(vec![Json::from(&**n), visto_json(v)]));
+        let mut uma = Json::objeto().com("guarda", Json::Lista(guarda.collect()));
+        let corpo = corpos
+            .entry((f.onde.inicio, f.onde.fim))
+            .or_insert_with(|| corpo_da_funcao(p, f.onde));
+        if let Some(c) = corpo {
+            uma.inserir("codigo", c.as_str());
+        }
+        j.inserir(&id.to_string(), uma);
+    }
+    Some(j)
+}
+
+/// `x => x + n`, do código em volta de um trecho do corpo dela.
+fn corpo_da_funcao(p: &Projeto, onde: Span) -> Option<String> {
+    let m = p.modulos.iter().rfind(|m| m.base <= onde.inicio)?;
+    let mut achada: Option<Span> = None;
+    percorrer(&m.arvore.instrucoes, &mut |no| {
+        if let No::Expr(e) = no {
+            let dentro = e.span.inicio <= onde.inicio && onde.fim <= e.span.fim;
+            if dentro && matches!(e.tipo, ExprK::Lambda(_)) {
+                achada = Some(e.span);
+            }
+        }
+    });
+    let s = achada?;
+    let t = m
+        .fonte
+        .texto
+        .get((s.inicio - m.base) as usize..(s.fim - m.base) as usize)?;
+    // `funcao(x) { retorna x * 2; }` é o mesmo que `x => x * 2`
+    let (antes, corpo) = match t.strip_prefix("funcao").or(t.strip_prefix("função")) {
+        Some(resto) => {
+            let (antes, corpo) = resto.split_once('{')?;
+            let corpo = corpo.trim_end().strip_suffix('}')?.trim();
+            let so = corpo
+                .strip_prefix("retorna ")
+                .and_then(|c| c.strip_suffix(';'))
+                .filter(|c| !c.contains([';', '{']));
+            (antes, so.unwrap_or("{"))
+        }
+        None => t.split_once("=>")?,
+    };
+    // os tipos dos parâmetros ficam no código: aqui interessa a conta
+    let dentro = antes.trim().trim_start_matches('(').split(')').next()?;
+    let nomes: Vec<&str> = dentro
+        .split(',')
+        .map(|n| n.split(':').next().unwrap_or("").trim())
+        .filter(|n| !n.is_empty())
+        .collect();
+    let corpo = corpo.split_whitespace().collect::<Vec<_>>().join(" ");
+    let recebe = match nomes[..] {
+        [um] => um.to_string(),
+        _ => format!("({})", nomes.join(", ")),
+    };
+    let t = format!("{recebe} => {corpo}");
+    Some(if corpo.starts_with('{') || t.chars().count() > CORPO {
+        format!("funcao({})", nomes.join(", "))
+    } else {
+        t
+    })
 }
 
 fn operando_json(o: &Operando) -> Json {
@@ -450,6 +676,14 @@ fn operando_json(o: &Operando) -> Json {
     }
     if let Some(c) = &o.conta {
         j.inserir("conta", calculo_json(c));
+    }
+    let lista = |xs: &[Operando]| Json::Lista(xs.iter().map(operando_json).collect());
+    if let Some((nome, args)) = &o.pronta {
+        j.inserir("pronta", nome.as_str());
+        j.inserir("args", lista(args));
+    }
+    if !o.dentro.is_empty() {
+        j.inserir("dentro", lista(&o.dentro));
     }
     j
 }
@@ -512,6 +746,9 @@ impl Leitura {
         }
         if self.comparacoes > 0 {
             j.inserir("comparacoes", self.comparacoes);
+        }
+        if let Some(v) = &self.deu {
+            j.inserir("deu", v.as_str());
         }
         if let Some((o, nome)) = &self.caso {
             j.inserir("olhado", operando_json(o));

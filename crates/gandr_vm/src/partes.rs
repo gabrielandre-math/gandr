@@ -196,6 +196,7 @@ fn deixa_valor(op: &Op) -> bool {
             | CampoTupla(_)
             | CampoObjeto(_)
             | ObtemNome(_)
+            | Closure(_)
             | Chama(_)
             | ChamaMetodo(..)
             | ChamaMetodoNome(..)
