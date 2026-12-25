@@ -318,7 +318,8 @@ function procurarVao(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][], sai: n
       for (const [p, s] of ladosDeA) if ((x - p[0]) * s > 0) candidatos.push([p, [x, p[1]], [x, q[1]], q]);
       for (const [p, s] of porCima) {
         for (const y of [p[1] + 13 * s, p[1] + 27 * s]) candidatos.push([p, [p[0], y], [x, y], [x, q[1]], q]);
-        if (Math.abs(p[0] - x) < 1) candidatos.push([p, [x, q[1]], q]);
+        // reto de verdade: a conta de cada trecho é de quem anda em pé ou deitado
+        if (Math.abs(p[0] - x) < 1) candidatos.push([p, [p[0], q[1]], q]);
       }
     }
     for (const [p, s] of ladosDeA) if ((x - p[0]) * s > 0) for (const [q, e] of chegaEm) for (const z of ENTRA) candidatos.push([p, [x, p[1]], [x, q[1] + z * e], [q[0], q[1] + z * e], q]);
