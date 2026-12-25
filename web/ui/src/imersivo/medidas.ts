@@ -68,11 +68,15 @@ export interface Tamanhos {
   faseDe: Map<Passo, number>;
 }
 /** As linhas da tabela `d` que o programa também tem na mão com um nome: `balde = baldes[i]`. */
-export const linhasNaMao = (d: Desenho, p: Passo): { linha: Desenho; l: number }[] =>
-  d.forma !== 'matriz' ? [] : p.desenhos.flatMap((x) => {
+export const linhasNaMao = (d: Desenho, p: Passo): { linha: Desenho; l: number }[] => {
+  const ls = d.forma !== 'matriz' ? [] : p.desenhos.flatMap((x) => {
     const l = x.id === d.id || x.cena || x.forma !== 'vetor' ? -1 : d.grade!.indexOf(x.id);
     return l < 0 ? [] : [{ linha: x, l }];
   });
+  // duas linhas, cada uma com o seu índice: em cima das colunas não se vê de quem é cada um, e elas ficam à parte
+  const quem = new Set(ls.map(({ linha }) => (linha.apontados ?? []).map((a) => a.nome).sort().join()).filter(Boolean));
+  return quem.size > 1 ? [] : ls;
+};
 const comLinhas = new WeakMap<Desenho, Desenho>();
 /** A tabela com o que se sabe das linhas dela que têm nome: o nome do lado da linha e os índices em cima das colunas. A linha não se repete à parte. */
 export function tabelaInteira(d: Desenho, p: Passo): Desenho {
@@ -141,7 +145,7 @@ export interface EmLetras {
   de: number;
   /** Quantas letras o texto inteiro tem. */
   total: number;
-  indices: { nome: string; valor: number; campo?: boolean; guarda?: boolean }[];
+  indices: { nome: string; valor: number; campo?: boolean; guarda?: boolean; longe?: boolean }[];
   passadas: number[][];
   trecho?: [number, number];
   circular?: boolean;
@@ -216,10 +220,13 @@ export function anotarParadas(passos: Passo[]) {
     const isto = variaveisDe(p).find((v) => v.nome === 'isto')?.valor;
     const campos = ehRef(isto) ? Object.keys(p.montao[String(isto.ref)]?.campos ?? {}).map((c) => `isto.${c}`) : [];
     const mais: EmLetras[] = [];
+    // dentro de uma chamada, o texto de fora que ela não recebeu nem lê é só mais uma variável
+    const dela = new Set((p.quadros.length > 1 ? p.quadros[p.quadros.length - 1] : undefined)?.variaveis.map((v) => v.nome));
+    const deFora = (nome: string) => p.quadros.length > 1 && !dela.has(nome) && !nome.startsWith('isto.') && !(p.letras ?? []).some((x) => x.nome === nome);
     for (const nome of [...variaveisDe(p).map((v) => v.nome), ...campos]) {
       const t = ja.has(nome) ? null : textoDe(p, nome);
       // com o mesmo nome, já desde o começo; com outro (o parâmetro que o recebeu), depois de abrir
-      if (!t || !(jaAbriram.has(t) || (abertos.has(t) && nomes.has(nome))) || dentro.has(t)) continue;
+      if (!t || !(jaAbriram.has(t) || (abertos.has(t) && nomes.has(nome))) || dentro.has(t) || deFora(nome)) continue;
       dentro.add(t);
       const todas = letrasDe(t);
       mais.push({ nome, letras: todas.slice(0, LETRAS), de: 0, total: todas.length, indices: [], passadas: [] });
@@ -263,6 +270,15 @@ export function anotarEsquecidos(passos: Passo[]) {
     const escritas = b.flatMap((v, k) => (antes?.montao[String(id)] && a[k]?.texto !== v.texto ? [[k, k]] : []));
     return { id, forma: 'vetor', nomes: [nome], marcas: { lidas: [], escritas, passadas: [], linhas: [] } };
   };
+  // `isto.inicio` que já aponta para uma casa tem o lugar dele
+  const apontam = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => [...(d.apontam ?? []).map(([n]) => n), ...(d.apontados ?? []).map((a) => a.nome)].map((n) => `${d.id}.${n.replace(/^.*\./, '')}`))));
+  for (const p of passos) {
+    const q = p.quadros[p.quadros.length - 1];
+    const isto = q?.variaveis.find((v) => v.nome === 'isto')?.valor;
+    if (!ehRef(isto) || q.funcao === 'construtor' || !p.desenhos.some((d) => d.id === isto.ref && d.cena)) continue;
+    const campos = Object.entries(p.montao[String(isto.ref)]?.campos ?? {}).filter(([c, v]) => !ehRef(v) && v.tipo !== 'nulo' && usam.get(q.funcao)?.has(c) && !apontam.has(`${isto.ref}.${c}`));
+    if (campos.length) p.semLugar = campos.map(([c]) => c);
+  }
   passos.forEach((p, i) => {
     for (const d of [...p.desenhos]) {
       const o = d.cena ? p.montao[String(d.id)] : undefined;
@@ -308,7 +324,7 @@ export function letrasDaFuncao(p: Passo): EmLetras[] {
 /** Um índice à vista: em cima de uma casa ou uma antes da primeira ou depois da última. */
 export const cabeNoVetor = (a: Apontado, n: number) => a.eixo === 0 && a.valor >= -1 && a.valor <= n;
 /** Está fora do trecho em que a função trabalha? A posição que uma variável aponta (o pivô, no fim do trecho) está em jogo. */
-export const foraDoTrecho = (t: [number, number] | undefined, k: number, apontados: Pick<Apontado, 'valor' | 'guarda'>[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k && !a.guarda);
+export const foraDoTrecho = (t: [number, number] | undefined, k: number, apontados: Pick<Apontado, 'valor' | 'guarda' | 'longe'>[] = []) => !!t && (k < t[0] || k > t[1]) && !apontados.some((a) => a.valor === k && !a.guarda && !a.longe);
 export const FORA = 0.72;
 
 /**
@@ -545,7 +561,7 @@ export function janela(d: Pick<Desenho, 'marcas' | 'apontados' | 'daVez' | 'naVo
 
 export const nota = (m: Atores, chave: string, texto: string, x: number, y: number, anc: Ator['anc'] = 'c') => m.set(chave, novo({ forma: 'texto', x, y, texto, tam: 20, mono: false, apagado: 0.45, anc }));
 
-export const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+export const textoDoTitulo = (d: Desenho) => (d.rotulo || d.dito ? cortar(d.rotulo ?? d.dito!, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
 /** O nome da estrutura, como está no código. `W` é a largura do que fica embaixo: um nome mais largo do que isso fica no meio. */
 export function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 'e', W = Infinity) {
   const t = textoDoTitulo(d);

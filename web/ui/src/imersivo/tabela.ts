@@ -133,7 +133,9 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
         for (const [eixo, q] of [daLinha, daColuna].entries()) {
           if (!q) continue;
           const letras = q.letras;
-          const sobra = (eixo ? colunas : linhasDela.length) - letras.length;
+          const folga = (eixo ? colunas : linhasDela.length) - letras.length;
+          const dito = d.nomes.map((n) => p.casam?.[`${n.split('.').pop()}/${q.nome}/${eixo}`]).find((x) => x === 0 || x === 1);
+          const sobra = folga === 1 ? (dito ?? 1) : folga;
           const [de, ate, aqui] = eixo ? [c0, c1, js] : [l0, l1, is];
           letras.forEach((l, k) => {
             const n = k + sobra;

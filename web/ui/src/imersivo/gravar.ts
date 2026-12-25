@@ -316,11 +316,21 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `${d.rede.forma === 'grafo' ? 'grafo' : 'árvore'} de ${d.nomes[0] ?? ''}` };
+        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: `${d.rede.forma === 'grafo' ? 'grafo' : 'árvore'} de ${d.dito ?? d.nomes[0] ?? ''}` };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
     });
+  }
+}
+
+/** Dentro de um método, `isto.v` é o `v` de alguém: a estrutura continua com o nome que tem fora dele. */
+function nomesDoDono(passos: Passo[]) {
+  for (const p of passos) {
+    const isto = p.quadros[p.quadros.length - 1]?.variaveis.find((v) => v.nome === 'isto')?.valor;
+    if (!ehRef(isto)) continue;
+    const quem = [...p.quadros.slice(0, -1).reverse().flatMap((q) => q.variaveis), ...p.globais].find((v) => v.nome !== 'isto' && ehRef(v.valor) && v.valor.ref === isto.ref)?.nome;
+    if (quem) p.desenhos = p.desenhos.map((d) => (d.nomes.length && d.nomes.every((n) => n.startsWith('isto.')) ? { ...d, dito: `${quem}.${d.nomes[0].slice(5)}` } : d));
   }
 }
 
@@ -343,6 +353,46 @@ function foraDoHeap(passos: Passo[]) {
       if (d.fim !== undefined || !dele?.size) return d;
       return { ...d, cena: { ...d.cena, pecas: d.cena.pecas.map((q) => (dele.has(q.chave!) ? { ...q, papel: 'livre' } : q)) } };
     });
+}
+
+/** A fila que dá a volta continua com as mesmas casas vazias enquanto uma função mexe nela, menos as que ela acabou de escrever. */
+function vagasDosAneis(passos: Passo[]) {
+  const antes = new Map<number, number[]>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (d.vagas) antes.set(d.id, d.vagas);
+      const vs = d.vagas ?? antes.get(d.id);
+      if (!vs || d.vagas) return d;
+      const ficam = vs.filter((k) => !d.marcas?.escritas.some(([de, ate]) => k >= de && k <= ate));
+      antes.set(d.id, ficam);
+      return { ...d, vagas: ficam };
+    });
+}
+
+/**
+ * Onde as letras de um texto ficam na borda da tabela que o programa enche com
+ * elas: `m[i][j]` escrito junto de `a[i - 1]` põe a primeira letra na linha 1,
+ * e junto de `a[i]`, na linha 0.
+ */
+function bordasDe(codigos: string[]): Record<string, number> {
+  const m: Record<string, number> = Object.create(null);
+  const conta = (t: string): [string, number] | null => {
+    const x = /^\s*([\p{L}_][\p{L}\d_]*)\s*(?:([+-])\s*(\d+))?\s*$/u.exec(t);
+    return x ? [x[1], x[3] ? (x[2] === '-' ? -1 : 1) * Number(x[3]) : 0] : null;
+  };
+  for (const t of codigos) {
+    const lidas = [...t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\](?!\s*\[)/gu)].flatMap((x) => {
+      const c = t[x.index! - 1] === ']' ? null : conta(x[2]);
+      return c ? [{ texto: x[1], nome: c[0], k: c[1], onde: x.index! }] : [];
+    });
+    for (const w of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]\[([^[\]]+)\]\s*=(?!=)/gu))
+      [w[2], w[3]].forEach((i, eixo) => {
+        const c = conta(i);
+        // as letras lidas mais perto da escrita, com o mesmo índice
+        for (const l of c ? lidas.filter((x) => x.nome === c[0] && x.texto !== w[1]).sort((a, b) => Math.abs(a.onde - w.index!) - Math.abs(b.onde - w.index!)) : []) m[`${w[1]}/${l.texto}/${eixo}`] ??= c![1] - l.k;
+      });
+  }
+  return m;
 }
 
 /** Com que variáveis o código mexe em cada nome: `g.vizinhos(x)`, `m[x][y]`, `para v em g.vizinhos(x)`. */
@@ -378,8 +428,9 @@ function comRespostas(saida: string, onde: number[]): string {
 
 /** Os trechos de uma gravação. `pedir` é o `viagemCenas` do núcleo. */
 export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | any, g: Gravado, codigo: string, arquivos?: Record<string, string>, responder?: (linha: string) => Promise<Fonte | null>): Fonte {
-  const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
+  const doAluno = new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\bclasse\s+(?:abstrata\s+)?([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])));
   const usos = usosDe([codigo, ...Object.values(arquivos || {})]);
+  const casam = bordasDe([codigo, ...Object.values(arquivos || {})]);
   // `(ax, ay)` e `(x, y)`: o mesmo nome com x e com y
   const planos = [...new Set([codigo, ...Object.values(arquivos || {})].flatMap((t) => [...t.matchAll(/\(\s*([\p{L}\d_]*?)x([\d_]*)\s*,\s*([\p{L}\d_]*?)y([\d_]*)\s*\)\s*(?:=|em)\s*(?:isto\.)?([\p{L}_][\p{L}\d_]*)/giu)].filter(([, a, b, c, d]) => a === c && b === d).map((x) => x[5])))];
   const linhas = linhasDe({ codigo, arquivos });
@@ -416,6 +467,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
             resto = [];
           }
           p.usos = usos;
+          p.casam = casam;
           p.planos = planos;
           p.daLinha = nomesDaLinha(p);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
@@ -431,8 +483,10 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       if (depois) depois.contas = resto;
       const restos = new Set<string>();
       prepararCasas(todos);
+      nomesDoDono(todos);
       escolherFormas(todos, doAluno);
       foraDoHeap(todos);
+      vagasDosAneis(todos);
       casasDosBits(todos);
       fixarGrafos(todos);
       emRodas(todos);
