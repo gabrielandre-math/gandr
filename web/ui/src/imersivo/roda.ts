@@ -167,27 +167,30 @@ export function laco(c: Caixa, lado: 1 | -1): Ponto[] {
 }
 
 /** Desenha um passo, com o centro da primeira roda em (0, 0). */
-function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, m: Medida): Peca[] {
+function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, ms: Medida[]): Peca[] {
   const caixas = new Map<string, Caixa>();
-  const centro = (roda: number): Ponto => (m.deLado ? [roda * (2 * m.rx + m.w + 90), 0] : [0, roda * (2 * m.ry + m.h + 100)]);
+  const m = ms[0];
+  const [mx, my] = [ms[0].rx + ms[1].rx, ms[0].ry + ms[1].ry];
+  const centro = (roda: number): Ponto => (m.deLado ? [roda * (mx + m.w + 90), 0] : [0, roda * (my + m.h + 100)]);
   const caber = (k: string, [x, y]: Ponto) => caixas.set(k, { x, y, w: l.nos.get(k)!.largura!, h: m.h });
   for (const [k, { t, roda }] of e.onde) {
     if (!l.nos.has(k)) continue;
-    const [[cx, cy], [x, y]] = [centro(roda), noArco(m, t)];
+    const [[cx, cy], [x, y]] = [centro(roda), noArco(ms[roda], t)];
     caber(k, [cx + x, cy + y]);
   }
   // quem está fora da roda fica do lado dela (na tela em pé, embaixo), perto de quem ele aponta
   const fora = l.ordem.filter((k) => !e.onde.has(k));
   const usadas = new Set([...e.onde.values()].map((o) => o.roda)).size;
+  const ultima = ms[Math.max(0, usadas - 1)];
   const [fx, fy] = centro(Math.max(0, usadas - 1));
   fora.forEach((k, i) => {
     if (m.deLado) {
       const alvo = caixas.get(l.prox.get(k) ?? '');
-      let y = alvo ? Math.max(-m.ry, Math.min(m.ry, alvo.y)) : (i - (fora.length - 1) / 2) * (m.h + 40);
-      const x = fx + m.rx + m.w + 70;
+      let y = alvo ? Math.max(-ultima.ry, Math.min(ultima.ry, alvo.y)) : (i - (fora.length - 1) / 2) * (m.h + 40);
+      const x = fx + ultima.rx + m.w + 70;
       while ([...caixas.values()].some((c) => Math.abs(c.x - x) < m.w && Math.abs(c.y - y) < m.h + 30)) y += 12;
       caber(k, [x, y]);
-    } else caber(k, [(i - (fora.length - 1) / 2) * (m.w + 24), fy + m.ry + m.h + 58]);
+    } else caber(k, [(i - (fora.length - 1) / 2) * (m.w + 24), fy + ultima.ry + m.h + 58]);
   });
 
   const pecas: Peca[] = [];
@@ -204,7 +207,7 @@ function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, m: Medida): Peca[
     const [cx, cy] = centro(oa!.roda);
     const dentro = l.ant.size ? (volta ? 5 : -5) : 0;
     const f = (k: number): Ponto => {
-      const [x, y] = noArco(m, oa!.t + ((volta ? -1 : 1) * k) / n, dentro);
+      const [x, y] = noArco(ms[oa!.roda], oa!.t + ((volta ? -1 : 1) * k) / n, dentro);
       return [cx + x, cy + y];
     };
     return aparar(f, ca, cb);
@@ -222,8 +225,9 @@ function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, m: Medida): Peca[
   const lado = (k: string): 'cima' | 'baixo' | 'direita' | 'esquerda' => {
     const o = e.onde.get(k);
     if (!o) return m.deLado ? 'direita' : 'baixo';
-    const [x, y] = noArco(m, o.t);
-    return y < -m.ry * 0.45 ? 'cima' : y > m.ry * 0.45 ? 'baixo' : x > 0 ? 'direita' : 'esquerda';
+    const [x, y] = noArco(ms[o.roda], o.t);
+    const { ry } = ms[o.roda];
+    return y < -ry * 0.45 ? 'cima' : y > ry * 0.45 ? 'baixo' : x > 0 ? 'direita' : 'esquerda';
   };
   const dupla = d.forma === 'lista_dupla';
   for (const [k, c] of caixas) {
@@ -324,10 +328,15 @@ export function emRodas(passos: Passo[]): void {
       e = porNaRoda(vs, e);
       return { d, l, vs, e };
     });
-    const maior = Math.max(...quadros.flatMap((q) => q.vs.map((v) => v.nos.length)), 1);
+    // cada roda tem o tamanho que ela pede no trecho
+    const cabem = [1, 1];
+    for (const q of quadros) for (const v of q.vs) {
+      const roda = q.e.onde.get(v.nos[0])?.roda ?? 0;
+      cabem[roda] = Math.max(cabem[roda], v.nos.length);
+    }
     for (const deLado of [true, false]) {
-      const m = medir(maior, w, h, deLado);
-      const feitos = quadros.map((q) => desenhar(q.d, q.l, q.vs, q.e, m));
+      const ms = cabem.map((n) => medir(n, w, h, deLado));
+      const feitos = quadros.map((q) => desenhar(q.d, q.l, q.vs, q.e, ms));
       const ps = feitos.flatMap((f) => f.flatMap(cantos));
       const borda = (i: 0 | 1, f: (a: number, b: number) => number) => ps.reduce((s, p) => f(s, p[i]), i === 0 ? ps[0][0] : ps[0][1]);
       const [x0, y0] = [borda(0, Math.min) - 10, borda(1, Math.min) - 8];

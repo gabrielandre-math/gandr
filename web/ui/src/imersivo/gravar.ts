@@ -4,7 +4,7 @@
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
 import { prepararCasas } from './casas';
-import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
+import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -234,6 +234,22 @@ function fixarGrafos(passos: Passo[]) {
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   const outras = new Set(passos.flatMap((p) => p.desenhos.filter((d) => d.cobre && (!doAluno.has(d.titulo ?? '') || d.forma !== 'nós ligados')).map((d) => d.titulo)));
+  // listas que se juntam (cada nó com um valor e uma seta só): o núcleo põe cada uma na sua linha, e o que é das duas aparece uma vez
+  const setas = (d: Desenho) => (d.cena?.pecas ?? []).flatMap((q) => {
+    const m = q.tipo === 'linha' ? /^(o\d+)>(o\d+)$/.exec(q.chave ?? '') : null;
+    return m ? [[m[1], m[2]]] : [];
+  });
+  const repete = (xs: string[]) => new Set(xs).size < xs.length;
+  const umValor = (p: Passo, d: Desenho) => d.cobre!.every((id) => Object.values(p.montao[String(id)]?.campos ?? {}).filter((v) => !ehRef(v) && v.tipo !== 'nulo').length <= 1);
+  const [juntam, outros] = [new Set<string | undefined>(), new Set<string | undefined>()];
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (!d.cobre || outras.has(d.titulo) || outros.has(d.titulo)) continue;
+      const xs = setas(d);
+      if (repete(xs.map(([de]) => de)) || !umValor(p, d)) outros.add(d.titulo);
+      else if (repete(xs.map(([, para]) => para))) juntam.add(d.titulo);
+    }
+  for (const t of juntam) if (!outros.has(t)) outras.add(t);
   for (const p of passos) {
     const saem = p.desenhos.filter((d) => d.cobre && !outras.has(d.titulo));
     if (saem.length) {
