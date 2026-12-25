@@ -256,6 +256,7 @@ export class Mascote {
 
   /** Um olho: um traço de ponta redonda desenhado sobre a bola e projetado na tela. */
   private olhoEm(ctx: CanvasRenderingContext2D, o: Olho, lugar: (x: number, y: number) => Ponto, escala: number) {
+    if (o.g < 0.03 && o.c < 0.03) return; // a forma sem olhos, de onde um mascote nasce
     const { v, corpo: b, volta: q } = this;
     const pequeno = escala < 24, z = pequeno ? 1.44 : escala < 36 ? 1.34 : 1.28, afasta = pequeno ? 1.26 : 1.16;
     const inteira = q > 0 ? TAU * (1 - (1 - q) * (1 - q) * (3 - 2 * (1 - q))) : 0, vira = entre(v.vira, -1.05, 1.05) + inteira, sobe = entre(v.sobe, -0.8, 0.8);
