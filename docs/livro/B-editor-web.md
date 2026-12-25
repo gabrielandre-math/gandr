@@ -155,9 +155,19 @@ paga vem primeiro, sem chave:
   o login que você fez nele (`claude` e depois `/login`). O app não vê nem
   guarda o token do Claude; o uso conta no limite do seu plano.
 
-No navegador, dá para usar a chave de API e o Ollama. O login com o plano só
-funciona no app, e o botão **Abrir no app** leva o programa que está na tela
-para lá. O app abre o código e pergunta antes de rodar.
+No navegador, dá para usar a chave de API, o Ollama e também o plano, desde que
+o app do Gandr esteja aberto no mesmo computador:
+
+1. Abra o app do Gandr.
+2. No editor do navegador, clique em **Conectar**. Se o navegador perguntar se
+   a página pode acessar este computador, permita.
+3. A página mostra um código de quatro números. Confira se é o mesmo na janela
+   do app e clique em **Permitir**.
+
+Depois disso, a página usa as contas do app, sem receber a sua senha nem o
+token delas. Funciona no Chrome, no Edge e no Firefox. O Safari não deixa a página
+falar com o app; nele, o botão **Abrir no app** leva o programa que está na
+tela para lá. O app abre o código e pergunta antes de rodar.
 
 Num exercício com `modo_prova = true` (apêndice F), a ajuda não existe: os
 botões não são montados, o app recusa qualquer envio antes de abrir conexão e

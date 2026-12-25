@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { avisoDeParada } from './avisoDeParada';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, baixando, type ErroParado } from './nucleo';
-import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
+import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, aoPedirParaLigar, responderNavegador, type PastaAberta } from './nativo';
 import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type ComparacaoBigO, type CartaoFluxo } from './estado';
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml, ler as lerUml, gravar as gravarUml, juntarAuto, chaveDoNo, type Diagrama } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
@@ -1668,6 +1668,26 @@ export async function passoAPasso() {
 export const prepararAssistir = () => void Promise.all([import('./imersivo/abrir'), import('./explicar/abrir')]).catch(() => {});
 
 /** Grava a execução e mostra o algoritmo acontecendo, em tela cheia. */
+let perguntaDoNavegador = '';
+
+/** Mostra na janela o pedido de um editor aberto no navegador, com o código que aparece lá. */
+async function perguntarDoNavegador(p: { pergunta: string; codigo: string; origem: string }) {
+  if (!p.codigo) {
+    if (perguntaDoNavegador === p.pergunta) definir({ confirmacao: null });
+    return;
+  }
+  ler().confirmacao?.resolver(false);
+  perguntaDoNavegador = p.pergunta;
+  const permitir = await confirmar(
+    `Permitir o navegador? Código ${p.codigo}`,
+    `O editor aberto no navegador, em ${p.origem.replace(/^https?:\/\//, '')}, pediu para usar as suas contas do ChatGPT e do Claude por este Gandr. Permita só se o mesmo código estiver na página. A sua senha não vai para lá.`,
+    'Permitir', false, 'Não permitir',
+  );
+  perguntaDoNavegador = '';
+  if (!(await responderNavegador(p.pergunta, permitir)) && permitir) aviso('O pedido expirou. Clique em Conectar de novo no navegador.', 5000);
+  else if (permitir) aviso('Navegador conectado. Para desfazer, abra Preferências, Ajuda da IA.', 5000);
+}
+
 /** Fecha a cena do Assistir que está aberta. */
 let fecharCena: (() => void) | null = null;
 
@@ -3239,6 +3259,7 @@ export async function comecar() {
   if (NATIVO) {
     void abrirDoSistema();
     void aoAbrirDoSistema(() => void abrirDoSistema());
+    void aoPedirParaLigar(perguntarDoNavegador);
     setTimeout(() => void procurarVersaoNova(), 5000);
   }
 }

@@ -3,6 +3,7 @@
 //
 //   sh web/montar.sh
 //   node web/testes/explicar.mjs [pasta-das-capturas]
+import { createServer } from 'node:http';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { abrirNavegador, esperar } from './navegador-webkit.mjs';
@@ -66,7 +67,7 @@ function deMentira() {
   const deVerdade = window.fetch;
   window.fetch = async (url, o = {}) => {
     const u = String(url?.url || url);
-    if (!/^https?:/.test(u) || u.startsWith(location.origin)) return deVerdade(url, o);
+    if (!/^https?:/.test(u) || u.startsWith(location.origin) || /^http:\/\/127\.0\.0\.1:4782\d\//.test(u)) return deVerdade(url, o);
     const sai = (j, status = 200) => new Response(JSON.stringify(j), { status });
     if (/\/(api\/tags|models)/.test(u)) return sai({ models: [{ name: 'qwen2.5-coder:7b' }], data: [{ id: 'qwen2.5-coder:7b' }] });
     const corpo = JSON.parse(o.body);
@@ -172,6 +173,37 @@ const irAoMarco = async (n) => {
   await ate(`(j, d, n) => d.querySelectorAll('.explicar-marcos li')[n].className === 'aqui'`, `a cena chegar ao marco ${n + 1}`, 8000, n);
   await quieta();
 };
+/** O serviço que o app abre em 127.0.0.1 (desktop/src-tauri/src/navegador.rs), de mentira. */
+async function gandrDeMentira() {
+  const g = { pedidos: [], perguntas: 0, semChave: 0, conectado: false, permitido: false, permitir: () => (g.permitido = true) };
+  const chave = 'chave-deste-navegador';
+  const s = createServer((req, res) => {
+    let corpo = '';
+    req.on('data', (x) => (corpo += x));
+    req.on('end', async () => {
+      const cors = { 'access-control-allow-origin': req.headers.origin || '', 'access-control-allow-headers': 'authorization, content-type', 'cross-origin-resource-policy': 'cross-origin' };
+      if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
+      const sai = (j, status = 200) => res.writeHead(status, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(j));
+      const ligado = req.headers.authorization === `Bearer ${chave}`;
+      if (req.url === '/gandr') return sai({ gandr: '1.0.0', ligado });
+      if (req.url === '/ligar') return (g.perguntas++, sai({ pergunta: 'p1', codigo: '0482' }));
+      if (req.url === '/ligar/p1') {
+        await esperar(150);
+        return sai(g.permitido ? { estado: 'permitido', chave } : { estado: 'esperando' });
+      }
+      if (!ligado) return (g.semChave++, sai({ erro: { codigo: 'sem_permissao', mensagem: 'sem permissão' } }, 401));
+      if (req.url === '/chatgpt') return sai({ conectado: g.conectado, email: g.conectado ? 'aluna@exemplo.edu.br' : '', plano: g.conectado });
+      if (req.url === '/chatgpt/entrar') return ((g.conectado = true), sai({ resultado: 'ok' }));
+      if (req.url === '/claude') return sai({ instalado: true, pronto: false, nota: 'O Claude Code está instalado, mas sem login. Abra o terminal, rode claude e entre com /login.' });
+      if (req.url === '/modelos') return sai({ modelos: ['gpt-5.2'], sugerido: 'gpt-5.2' });
+      if (req.url === '/pedir') return (g.pedidos.push(JSON.parse(corpo)), sai({ texto: 'O Gandr respondeu pela conta.' }));
+      sai({}, 404);
+    });
+  });
+  await new Promise((ok, nao) => s.on('error', nao).listen(47821, '127.0.0.1', ok));
+  g.fechar = () => new Promise((ok) => (s.closeAllConnections(), s.close(ok)));
+  return g;
+}
 /** Espera a cena parar de andar. */
 const quieta = async () => {
   for (let v = -1, u = -2; v !== u; await esperar(160)) [u, v] = [v, await no(`(j, d) => Number(d.querySelector('.palco-tempo:not(.palco-onde)').value)`)];
@@ -311,9 +343,9 @@ try {
     await clicar('#aba-passo');
     await esperar(300);
     const t = await texto('.explicar-conteudo');
-    confere(/Plano do ChatGPT/.test(t) && /Plano do Claude/.test(t) && /funciona no app de computador/.test(t) && /apagada quando você recarrega/.test(t), 'mostra os planos, onde o login funciona e a chave', t);
+    confere(/Plano do ChatGPT/.test(t) && /Plano do Claude/.test(t) && /Esta página não recebe a sua senha/.test(t) && /apagada quando você recarrega/.test(t), 'mostra os planos, onde o login funciona e a chave', t);
     await ate(`(j, d) => !!d.querySelector('#btExplicarApp:not(:disabled)')`, 'o link do app ficar pronto');
-    confere((await no(`(j, d) => d.querySelectorAll('.plano-app button').length`)) === 1 && (await no(`(j, d) => d.querySelectorAll('.plano-app li svg').length`)) === 2, 'um botão só, com as duas marcas');
+    confere((await no(`(j, d) => [...d.querySelectorAll('.plano-app button')].map((b) => b.textContent).join()`)) === 'Conectar,Abrir este programa no app' && (await no(`(j, d) => d.querySelectorAll('.plano-app li svg').length`)) === 2, 'as duas marcas, Conectar e o caminho do app');
     confere(!(await tem('#btPedirExplicacao')) && (await tem('.explicar-frase')), 'o que o Gandr sabe continua ali');
     await nav.foto('explicar-navegador-sem-ia');
     // o clique que chamaria o app fica aqui: sem o Gandr instalado, este navegador trocaria a página por um erro
@@ -370,6 +402,47 @@ try {
     await ate(`(j, d) => !!d.querySelector('.explicar-fala .explicar-texto')`, 'a explicação pelo app');
     const p = await no(`(j) => j.pedidos[0]`);
     confere(p.tipo === 'passo' && p.provedor === 'chatgpt' && p.fatos.includes('Valores antes'), 'o app recebe os fatos', { ...p, codigo: '' });
+  });
+
+  await cenario('a conta do plano no navegador, pelo Gandr aberto no computador', async () => {
+    await abrir({ pref: {} });
+    await clicar('#btExplicarCena');
+    await clicar('#btExplicarAppConectar');
+    await ate(`(j, d) => /O Gandr não está aberto/.test(d.querySelector('.plano-app').textContent) && d.querySelector('#btExplicarAppConectar').textContent === 'Tentar de novo'`, 'dizer que o Gandr não está aberto');
+    await esperar(400);
+    await nav.foto('ponte-fechado');
+    const g = await gandrDeMentira();
+    try {
+      await clicar('#btExplicarAppConectar');
+      await ate(`(j, d) => d.querySelector('.plano-app-codigo output')?.textContent === '0482'`, 'mostrar o código');
+      confere(!(await tem('.explicar-contas')) && !(await no(`(j) => j.localStorage['gandr.computador']`)), 'antes de permitir, nada da conta aparece');
+      await esperar(300);
+      await nav.foto('ponte-codigo');
+      g.permitir();
+      await ate(`(j, d) => /O login é feito na página da OpenAI/.test(d.querySelector('.explicar-contas')?.textContent || '') && /sem login/.test(d.querySelector('.explicar-contas').textContent)`, 'o estado de cada conta');
+      await esperar(300);
+      await nav.foto('ponte-contas');
+      await clicar('#btExplicarChatGpt');
+      await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'entrar e seguir de onde parou');
+      await clicar('#btPedirExplicacao');
+      await ate(`(j, d) => !!d.querySelector('.janela-alerta')`, 'perguntar antes do primeiro envio');
+      await no(`(j, d) => [...d.querySelectorAll('.janela-alerta button')].pop().click()`);
+      await ate(`(j, d) => /O Gandr respondeu/.test(d.querySelector('.explicar-fala .explicar-texto')?.textContent || '')`, 'a explicação pela conta');
+      confere(g.pedidos.length === 1 && g.pedidos[0].provedor === 'chatgpt' && (await quantosPedidos()) === 0, 'o pedido sai pelo Gandr, e a página não fala com a OpenAI', g.pedidos.length);
+      confere(g.semChave === 0, 'cada chamada à conta leva a chave deste navegador', g.semChave);
+      await no(`(j, d) => { j.antiga = true; j.location.reload(); }`);
+      await ate(`(j, d) => !j.antiga && !!d.querySelector('#btAssistir:not([disabled])')`, 'o editor abrir de novo', 30000);
+      const antes = g.perguntas;
+      await no(`(j, d) => d.querySelector('#btAssistir').click()`);
+      await ate(`(j, d) => d.querySelector('.palco.aberto') && d.querySelector('.palco-espera').hidden`, 'a cena abrir', 30000);
+      await clicar('#btExplicarCena');
+      await ate(`(j, d) => !!d.querySelector('#btPedirExplicacao')`, 'lembrar da ligação ao abrir de novo');
+      confere(g.perguntas === antes, 'sem perguntar outra vez');
+    } finally {
+      await g.fechar();
+    }
+    await clicar('#btPedirExplicacao');
+    await ate(`(j, d) => /O Gandr não está aberto/.test(d.querySelector('.explicar-falha')?.textContent || '')`, 'dizer que o Gandr fechou');
   });
 
   await cenario('sem IA, no telefone: leva o link para o computador', async () => {

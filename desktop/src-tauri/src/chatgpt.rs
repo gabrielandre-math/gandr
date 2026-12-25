@@ -558,7 +558,7 @@ fn bytes_aleatorios<const N: usize>() -> [u8; N] {
     b
 }
 
-fn aleatorio() -> String {
+pub(crate) fn aleatorio() -> String {
     base64url(&bytes_aleatorios::<32>())
 }
 

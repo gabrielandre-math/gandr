@@ -10,8 +10,7 @@ import type { Acontecimento } from '../imersivo/acontecimentos';
 import type { CenaAberta } from '../imersivo/porta';
 import { linhasDe } from '../imersivo/rastro';
 import { useEstado } from '../estado';
-import { abrirPreferenciasDaIa, abrirUsoDoChatGpt, iaConectada, NIVEIS_IA } from '../ia';
-import { NATIVO } from '../nativo';
+import { abrirPreferenciasDaIa, abrirUsoDoChatGpt, iaConectada, NIVEIS_IA, temContas } from '../ia';
 import { TextoIa } from '../paineis/RespostaIa';
 import { Conectar } from './Conectar';
 import { porMarco } from './conferir';
@@ -441,7 +440,7 @@ function Erro({ f, deNovo }: { f: Fala; deNovo: () => void }) {
       <p>{f.texto}</p>
       <div className="explicar-fila">
         {ajustes ? <button type="button" className="explicar-botao forte" onClick={abrirPreferenciasDaIa}>Abrir Preferências</button> : <button type="button" className="explicar-botao" onClick={deNovo}>Tentar de novo</button>}
-        {f.codigo === 'limite' && NATIVO && provedor === 'chatgpt' && <button type="button" className="explicar-botao" onClick={abrirUsoDoChatGpt}>Ver o uso da conta</button>}
+        {f.codigo === 'limite' && temContas() && provedor === 'chatgpt' && <button type="button" className="explicar-botao" onClick={abrirUsoDoChatGpt}>Ver o uso da conta</button>}
       </div>
     </div>
   );
