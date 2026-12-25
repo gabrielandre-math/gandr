@@ -1332,7 +1332,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   const [l1, l2] = DADOS.idade.split('\n'), certa = DADOS.idadeCerta.split('\n')[1];
   const m = /^(escreva\()("[^"]*")( )(\+)( )(\w+)(\);)$/.exec(l2);
   const isto = [...DADOS.idadeErro.matchAll(/isto é \w+/g)].map((x) => x[0]); // na ordem em que o Gandr escreve: o da direita, o da esquerda
-  cx.innerHTML = `<div class="erro-linha" data-l="1"><b>1</b>${colorir(l1)}</div><div class="erro-linha" data-l="2"><b>2</b><span class="errada">${colorir(m[1])}<span class="trecho">${colorir(m[2])}<i class="risco"></i><i class="rotulo">${isto[1]}</i></span> <span class="mais">+</span> <span class="trecho">${esc(m[6])}<i class="risco"></i><i class="rotulo">${isto[0]}</i></span>${esc(m[7])}</span></div><div class="erro-certa">${colorir(certa)}</div>`;
+  cx.innerHTML = `<div class="erro-linha" data-l="1"><b>1</b>${colorir(l1)}</div><div class="erro-linha" data-l="2"><b>2</b><span class="errada">${colorir(m[1])}<span class="pedaco">${colorir(m[2])}<i class="risco"></i><i class="rotulo">${isto[1]}</i></span> <span class="mais">+</span> <span class="pedaco">${esc(m[6])}<i class="risco"></i><i class="rotulo">${isto[0]}</i></span>${esc(m[7])}</span></div><div class="erro-certa">${colorir(certa)}</div>`;
   $$('.rotulo, .risco', cx).forEach((e) => { e.style.fontStyle = 'normal'; });
   const p = (n) => $(`[data-erro="${n}"]`, sec);
   p('msg').innerHTML = `${crases(/erro\[E2001\]: (.+)/.exec(DADOS.idadeErro)[1]).replace(/^o/, 'O')}. O programa não foi executado.`;
@@ -1350,14 +1350,14 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     const t = tl.time(), r = cx.getBoundingClientRect(), fs = parseFloat(getComputedStyle(cx).fontSize), d = estreita() ? 11 : 16;
     if (t > 2.1) { const s = p('saida').getBoundingClientRect(); return { x: s.left + Math.min(s.width, p('saida').textContent.length * 0.6 * parseFloat(getComputedStyle(p('saida')).fontSize)) + d * 1.6, y: s.top + s.height / 2, d, cor: VERDE }; }
     if (t > 0.5 && t < 0.72) { const a = mais.getBoundingClientRect(); return { x: a.left + a.width / 2, y: a.top + a.height * (estreita() ? 0.02 : 0.16), d, cor: t > 0.68 ? CORAL : VERDE }; }
-    return { x: r.left - (estreita() ? 11 : 26), y: r.top + r.height * (t < 0.25 ? 0.25 : 0.75), d, cor: VERDE };
+    return { x: r.left - (estreita() ? 6.5 : 26), y: r.top + r.height * (t < 0.25 ? 0.25 : 0.75), d: estreita() ? 8 : d, cor: VERDE };
   };
 }
 
 /* o sinal de + é quem não funciona ali: o Mais sai dele, olha para o texto e para o número, e só sossega com o conserto */
 {
   const sec = $('#erro'), quadra = $('.quadra', sec), cx = $('#erro-codigo'), lente = quadra.lente, tl = ScrollTrigger.getAll().find((s) => s.trigger === sec).animation, quem = COMPANHIA.ator(lente, 'mais', { z: 6 });
-  const sinal = $('.mais', cx), pedacos = $$('.trecho', cx), saida = $('[data-erro="saida"]', sec);
+  const sinal = $('.mais', cx), pedacos = $$('.pedaco', cx), saida = $('[data-erro="saida"]', sec);
   gsap.ticker.add(() => {
     const t = tl.time(), agora = performance.now();
     if (quadra.classList.contains('longe')) { if (quem.dentro) quem.andar(null, agora); return; }

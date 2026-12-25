@@ -170,7 +170,7 @@ export class Mascote {
   destruir() { vivos.delete(this.canvas); olheiro?.unobserve(this.canvas); }
 
   andar(dt: number) {
-    const { f } = this, p: Pose = { ...NEUTRA }, os: [Olho, Olho] = [{ ...f.olhos[0] }, { ...f.olhos[1] }], ps: Solta[] = this.soltas.map(() => ({ a: 0, x: 0, y: 0 }));
+    const { f } = this, p: Pose = { ...NEUTRA }, os: [Olho, Olho] = [{ ...f.olhos[0] }, { ...f.olhos[1] }], ps: Solta[] = (PARTES[this.quem] ?? PARTES.broto).map(() => ({ a: 0, x: 0, y: 0 })); // uma forma registrada por fora se mexe como o Broto, sem partes soltas
     this.olho = this.olho.map((q, i) => q + (this.alvo[i] - q) * Math.min(1, dt * 14)) as [number, number];
     if (this.gestoAtual && (relogio - this.desde) * f.pressa > DURACAO[this.gestoAtual]) { this.gestoAtual = null; this.desde = relogio; this.voltas = this.paraOnde(); }
     if (this.op.cochila && this.humorAtual === 'parado' && !this.gestoAtual && relogio - this.mexeu > SONO) this.humor('dormindo');
