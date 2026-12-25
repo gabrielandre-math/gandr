@@ -35,7 +35,8 @@ const DE_NOME = /^(nome|rotulo|titulo|valor|dado|info|chave|item|letra|id|cidade
 /** Como um objeto se chama na frase: o que o desenho escreve nele, ou o texto ou número que ele guarda. */
 export function quemE(id: number, m: Montao, noDesenho: Map<number, string>): string {
   const escrito = noDesenho.get(id);
-  if (escrito) return aVista(escrito);
+  // o par `5: "corte"` que o desenho escreve no nó: quem diz qual ele é é o texto
+  if (escrito) return aVista(/^[^"]+: ("[^"]+")$/.exec(escrito)?.[1] ?? escrito);
   const o = m[String(id)];
   if (!o?.campos) return o ? resumo({ ref: id } as Valor, m) : '';
   const cs = Object.entries(o.campos as Record<string, Valor>).filter(([, v]) => simples(v) && v.tipo !== 'lógico');
@@ -70,6 +71,9 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
   const numero = (t: string) => /^-?[\d.,]+$/.test(t);
   const para = (v: Valor, m: Montao) => {
     const t = valor(v, m);
+    const o = ehRef(v) ? m[String(v.ref)] : undefined;
+    // um objeto de nome próprio vem com a classe, como nas outras frases: `Pedido "corte"`
+    if (o?.classe && Object.values(o.campos as Record<string, Valor>).some((x) => x.tipo === 'texto' && x.texto === `"${t}"`)) return `${o.classe.split('.').pop()} "${t}"`;
     return t === (m[String((v as any).ref)]?.classe ?? '\0') ? `outro ${t}` : numero(t) ? `o ${t}` : t;
   };
 
