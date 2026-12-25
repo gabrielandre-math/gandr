@@ -69,7 +69,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   let objetos = arrumacoes();
   // cartões demais para a tela: os que estão num vetor viram uma tabela
-  if (objetos.length && objetos[0].onde.size > 8 && Math.max(...objetos.map((o) => Math.min(vista.w / (o.w + 60), vista.h / (o.h + 160)))) < (estreita ? 0.42 : 0.5)) {
+  const comLugarNele = (id: number) => !!objetos[0]?.onde.has(id);
+  // (com outras estruturas do lado, os cartões não têm a tela inteira para eles)
+  const dividem = !estreita && passos.some((p) => p.desenhos.filter((d) => d.nomes.length && !p.montao[String(d.id)]?.itens?.some((x) => ehRef(x) && comLugarNele(x.ref))).length > 1) ? 0.7 : 1;
+  if (objetos.length && objetos[0].onde.size > 8 && dividem * Math.max(...objetos.map((o) => Math.min(vista.w / (o.w + 60), vista.h / (o.h + 160)))) < (estreita ? 0.42 : 0.5)) {
     const mais = acharFichas(passos, estreita, true);
     if (mais.size > fichas.size) {
       fichas = mais;

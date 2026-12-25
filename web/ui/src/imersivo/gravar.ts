@@ -1,7 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import { anotarVertices } from './anotar';
+import { anotarVertices, nomeNaLegenda } from './anotar';
 import { indicesNosBaldes } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
@@ -568,6 +568,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);
+      nomeNaLegenda(todos);
       fixarGrafos(todos);
       indicesNosBaldes(todos);
       emRodas(todos);

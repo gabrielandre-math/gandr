@@ -88,9 +88,46 @@ function acharPares(partes: Map<string, { params: string[]; corpo: string }>): P
 /** Os objetos que guardam uma casa: `grade[atual.l][atual.c]`. */
 const comCampos = (codigo: string) => [...codigo.matchAll(new RegExp(`(${NOME})\\[(${NOME})[!?]?\\.(${NOME})\\]\\[(${NOME})[!?]?\\.(${NOME})\\]`, 'gu'))].filter((m) => m[2] === m[4]).map((m) => ({ tabela: m[1], de: m[2], l: m[3], c: m[5] }));
 
+/**
+ * O vetor lido por uma conta de dois números, `v[casa(i, j)]`: cada casa já
+ * usada fica com o par dela escrito embaixo. Vale o par da última chamada, a
+ * que fez a conta: `casa(0, 2)` que chama `casa(2, 0)` fala da casa 2,0.
+ */
+function porContaDeDois(passos: Passo[], codigo: string, partes: Map<string, { params: string[]; corpo: string }>) {
+  const usos = [...codigo.matchAll(new RegExp(`(${NOME})\\[(${NOME})\\(([^()[\\]]*,[^()[\\]]*)\\)\\]`, 'gu'))].filter((m) => partes.get(m[2])?.params.length === 2);
+  if (!usos.length) return;
+  const pares = new Map<number, Map<number, string>>();
+  let feita: { funcao: string; par: string } | null = null;
+  for (const p of passos) {
+    const topo = p.quadros[p.quadros.length - 1];
+    const nome = p.quadros.length > 1 ? topo.funcao.split('.').pop()! : '';
+    const params = usos.some((m) => m[2] === nome) ? partes.get(nome)!.params : null;
+    if (params) {
+      const ns = params.map((x) => inteiro(topo.variaveis.find((v) => v.nome === x)?.valor));
+      feita = ns.every(Number.isInteger) ? { funcao: nome, par: ns.join(',') } : null;
+    }
+    p.desenhos = p.desenhos.map((d) => {
+      if (d.forma !== 'vetor') return d;
+      const uso = usos.find((m) => doCodigo(d, m[1]) && m[2] === feita?.funcao);
+      const casas = [...(d.marcas?.lidas ?? []), ...(d.marcas?.escritas ?? [])];
+      if (uso && !params && casas.length === 1 && casas[0][0] === casas[0][1]) (pares.get(d.id) ?? pares.set(d.id, new Map()).get(d.id)!).set(casas[0][0], feita!.par);
+      const ps = pares.get(d.id);
+      const n = p.montao[String(d.id)]?.itens?.length ?? 0;
+      if (!ps) return d;
+      const ja = d.apontados ?? [];
+      const novos = [...ps].filter(([k, par]) => k < n && !ja.some((a) => a.nome.endsWith(`(${par.replace(',', ', ')})`)));
+      return { ...d, apontados: [...ja, ...novos.map(([k, par]): Apontado => ({ nome: par, eixo: 0, valor: k, longe: true }))] };
+    });
+    // a leitura gasta a conta: a próxima casa é de outro par
+    if (!params && p.desenhos.some((d) => usos.some((m) => doCodigo(d, m[1])) && (d.marcas?.lidas.length || d.marcas?.escritas.length))) feita = null;
+  }
+}
+
 export function porPosicoes(passos: Passo[], codigo: string) {
+  const semTextos = codigo.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/gm, '');
+  if (/\[[^[\]]*\([^()]*,[^()]*\)\]/.test(semTextos)) porContaDeDois(passos, semTextos, pedacos(semTextos));
   if (!passos.some((p) => p.desenhos.some((d) => d.forma === 'matriz' && d.grade))) return;
-  const limpo = codigo.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/gm, '');
+  const limpo = semTextos;
   const partes = pedacos(limpo);
   const pares = acharPares(partes).filter((p) => p.leva);
   const objetos = comCampos(limpo);
@@ -134,7 +171,8 @@ export function porPosicoes(passos: Passo[], codigo: string) {
           const x = o?.campos && com.find((y) => y.l in o.campos! && y.c in o.campos!);
           if (!x) continue;
           const [l, c] = [inteiro(o!.campos![x.l]), inteiro(o!.campos![x.c])];
-          por(v.nome, v.nome, l, c);
+          // `atual.l` já está na borda: `atual` diria a mesma coisa outra vez
+          if (!d.apontados?.some((a) => a.nome.startsWith(`${v.nome}.`))) por(v.nome, v.nome, l, c);
           // quem volta pelas ligações (`x = x.pai`) deixa o caminho aceso
           if (!andam.has(v.nome) || !cabe(l, c)) continue;
           const k = `${d.id}/${v.nome}`;

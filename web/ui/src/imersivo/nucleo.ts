@@ -253,7 +253,14 @@ function comBaldeNaMao(c: CenaDoNucleo, d: Desenho, p: Passo): CenaDoNucleo {
   return mais.length ? { ...c, pecas: [...c.pecas, ...mais] } : c;
 }
 
-export function blocosDaCena(d: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
+/** O heap vazio avisa duas vezes, na árvore e no vetor em que ela mora: basta uma. */
+function umAvisoSo(d: Desenho): Desenho {
+  const ps = d.cena!.pecas;
+  return ps.length > 1 && ps.every((q) => q.tipo === 'texto' && /^\(.*vazi[ao]\)$/.test(q.texto ?? '')) ? { ...d, cena: { ...d.cena!, pecas: [{ ...ps[0], texto: '(vazio)' }] } } : d;
+}
+
+export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: boolean, g?: NoGrafo): Bloco[] {
+  const d = umAvisoSo(desenho);
   const inteira = comNomesInteiros(comBaldeNaMao(naTela(d, estreita), d, p), p);
   const deFora = nomesDeFora(d, p);
   const apagadas = deFora.length ? new Set([...(p.sairam ?? []), ...deFora]) : p.sairam;
@@ -302,7 +309,7 @@ export function paresInteiros(d: Desenho, p: Passo): Map<string, string> | null 
     if (corte === t) continue;
     // o que passa do lugar sai do primeiro valor, nunca do que decide
     const vs = p.montao[String(x.ref)]?.itens?.map((v) => emTexto(v, p)) ?? [t];
-    const sobra = letras.length - 20;
+    const sobra = letras.length - 24;
     const curto = sobra > 0 && vs.length > 1 ? `(${[cortar(vs[0], Math.max(4, vs[0].length - sobra)), ...vs.slice(1)].join(', ')})` : t;
     for (const k of ['hv', 'hvv']) m.set(`${k}${corte}#${n}`, curto);
   }
@@ -334,9 +341,9 @@ export const letraDaCena = (c: CenaDoNucleo) => {
 
 export function blocoDaCena(d: Desenho, c: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, passo: Passo, g?: NoGrafo, inteiros?: Map<string, string> | null, chamada?: number, saiu?: Set<string>): Bloco {
   const K = CRESCE;
-  const legenda = dosNos.get(passo)?.legenda.get(d.id);
+  const legenda = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
   // a legenda dos nós tem uma linha só dela, embaixo do nome
-  const alto = legenda ? 60 : 34;
+  const alto = legenda !== undefined ? 60 : 34;
   const [w, h] = [lw * K, lh * K];
   const ramos = ramosDe(d, c, passo);
   const pilha = c.pecas.some((p) => p.tipo === 'moldura' && p.abertura === 'cima');

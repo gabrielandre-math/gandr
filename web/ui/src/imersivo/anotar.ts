@@ -5,6 +5,8 @@
 import { ehRef, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 const LINHAS = 3;
+/** Um nome destes embaixo de cada vértice encosta no do vizinho: ele vai uma vez só para a legenda. */
+const COMPRIDO = 8;
 const ALTO = 13;
 const limpo = (v: Valor | undefined) => (v?.texto ?? '').replace(/^["`]([\s\S]*)["`]$/, '$1');
 const ehVertice = (q: Peca) => !!q.chave && (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && !/^o\d+$/.test(q.chave);
@@ -163,4 +165,33 @@ export function anotarVertices(passos: Passo[]): void {
       return r;
     });
   }
+}
+
+/** Quando a única nota dos vértices tem um nome comprido, o nome sai de baixo de cada um e vai para a legenda do grafo; embaixo fica só o valor. */
+export function nomeNaLegenda(passos: Passo[]): void {
+  const parte = (q: Peca) => /^([\p{L}_][\p{L}\d_]*) (.+)$/u.exec(q.texto ?? '');
+  const notasDe = (d: Desenho) => d.cena!.pecas.filter((q) => ehNota(q) && !/^o\d/.test(q.chave!));
+  const servem = new Map<number, boolean>();
+  const vistas = new Map<unknown, string | null>();
+  const grafos = (p: Passo) => p.desenhos.filter((d) => d.forma === 'grafo' && d.cena);
+  for (const p of passos)
+    for (const d of grafos(p)) {
+      if (servem.get(d.id) === false || vistas.has(d.cena)) continue;
+      const nomes = new Set(notasDe(d).map((q) => (/\.r0$/.test(q.chave!) ? parte(q)?.[1] : undefined)));
+      const [nome] = nomes;
+      vistas.set(d.cena, nome ?? null);
+      if (nomes.size) servem.set(d.id, nomes.size === 1 && !!nome && (servem.get(d.id) || nome.length >= COMPRIDO));
+    }
+  if (![...servem.values()].some(Boolean)) return;
+  const feitos = new Map<unknown, Desenho['cena']>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (!servem.get(d.id) || d.forma !== 'grafo' || !d.cena) return d;
+      // o lugar da legenda fica guardado do começo ao fim
+      const embaixo = vistas.get(d.cena) ?? '';
+      if (!embaixo) return { ...d, embaixo };
+      const cena = feitos.get(d.cena) ?? { ...d.cena, pecas: d.cena.pecas.map((q) => (ehNota(q) ? { ...q, texto: parte(q)![2] } : q)) };
+      feitos.set(d.cena, cena);
+      return { ...d, embaixo, cena };
+    });
 }
