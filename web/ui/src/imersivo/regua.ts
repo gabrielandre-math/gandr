@@ -43,9 +43,12 @@ function pelosPares(codigo: string, passos: Passo[]): Achada | undefined {
     const em = new Map<Passo, Omit<Regua, 'toda'>>();
     let certos = true;
     let maior = 0;
+    let qual: string | undefined;
     for (const p of passos) {
       const d = p.desenhos.find((d) => d.nomes.some((n) => n === lista || n.endsWith(`.${lista}`)) && p.montao[String(d.id)]?.itens);
-      const itens = (d ? p.montao[String(d.id)].itens! : []).map((v) => (ehRef(v) ? (p.montao[String(v.ref)]?.itens ?? []) : []));
+      // num passo que não mexe nele o desenho pode faltar, e a reta continua
+      if (d) qual = String(d.id);
+      const itens = ((qual && p.montao[qual]?.itens) || []).map((v) => (ehRef(v) ? (p.montao[String(v.ref)]?.itens ?? []) : []));
       if (!itens.length) continue;
       const ns = itens.map((ps) => numero(ps[0]));
       if (ns.some((n, i) => !Number.isFinite(n) || (i && n <= ns[i - 1])) || itens.some((ps) => ps.length !== 2 || ehRef(ps[1]))) {
@@ -122,7 +125,12 @@ export function blocoDaRegua(r: Regua, estreita: boolean): Bloco {
       const risco = (chave: string, pontos: [number, number][], mais = {}) => m.set(chave, novo({ forma: 'aresta', pontos, x: pontos[0][0], y: pontos[0][1], w: 2.4, apagado: 0.6, camada: -2, ...mais }));
       const [e, d] = [x - largo / 2 - 30, x + largo / 2 + 30];
       m.set('regua:titulo', novo({ forma: 'texto', x: e, y: y - H / 2 + 12, anc: 'e', texto: `${t.lista} na reta`, tam: 25, peso: 600, apagado: 0.2 }));
-      risco('regua:toda', [[e, cy], [x, cy], [d, cy]]);
+      // a reta para na beira de cada ponto e continua do outro lado
+      const pontos = [...new Set(r.itens.map((i) => i.n))].map(em);
+      [e - 11, ...pontos].forEach((de, k) => {
+        const [de1, ate1] = [de + 11, (pontos[k] ?? d + 11) - 11];
+        if (ate1 > de1) risco(`regua:toda:${k}`, [[de1, cy], [(de1 + ate1) / 2, cy], [ate1, cy]]);
+      });
       // o nome de um item que encostaria no do vizinho desce um degrau
       const fim = Array(andares).fill(-Infinity);
       for (const { n, texto } of r.itens) {

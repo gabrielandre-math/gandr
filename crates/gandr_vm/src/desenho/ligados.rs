@@ -12,7 +12,7 @@ use std::rc::Rc;
 use gandr_diagnosticos::visualizar::Visualizar;
 
 use super::extrair::{normal, sem_aspas, Ctx};
-use super::reconhecer::{forma_dos_nos, para_frente, papeis, FormaDosNos, Liga, Papeis, TipoCampo};
+use super::reconhecer::{forma_dos_nos, papeis, para_frente, FormaDosNos, Liga, Papeis, TipoCampo};
 use super::{Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No, NoDeLista, Passeio, Seta, Usado};
 use crate::{Caixa, Txt, Visto};
 
