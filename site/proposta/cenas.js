@@ -921,7 +921,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
   let vez = 0;
   tl = linhaDoTempo(sec, () => { vez = 1 - vez; for (const i of tampas) i.style.opacity = vez ? 0.01 : 0.02; });
   const some = (el, de, ate) => { el.some = true; el.ini = { o: 0 }; mover(tl, el, de, 0.18, { o: 1 }); if (ate) mover(tl, el, ate - 0.14, 0.14, { o: 0 }); };
-  falar(tl, f('m0'), NASCE + 0.12, SAI + 0.2);
+  falar(tl, f('m0'), NASCE + 0.12, calmo ? SAI - 0.12 : SAI + 0.2);
   falar(tl, f('m1'), OUTROS - 0.08, RODA - 0.02);
   falar(tl, f('m2'), RODA + 0.02, PAROU);
   falar(tl, f('m3'), NOME + 0.12, ENTRA);
