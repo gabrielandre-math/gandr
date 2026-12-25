@@ -1366,7 +1366,7 @@ gsap.ticker.add(() => { for (const f of cenasDoMotor) f(); });
     if (t < 0.7) { quem.andar(null, agora); return; }
     const b = lente.getBoundingClientRect(), k = b.width / lente.offsetWidth || 1, r = sinal.getBoundingClientRect(), z = r.height / (sinal.offsetHeight || 1) / k, fs = parseFloat(getComputedStyle(cx).fontSize) * z;
     const x = (r.left + r.width / 2 - b.left) / k, y = (r.top - b.top) / k, h = r.height / k;
-    quem.andar({ x, chao: y - fs * 0.2, h: fs * 1.36 }, agora, { x, y: y + h * 0.72, h: fs * 0.5 });
+    quem.andar({ x, chao: y - fs * (estreita() ? 0.42 : 0.2), h: fs * 1.36 }, agora, { x, y: y + h * 0.72, h: fs * 0.5 });
     if (t < 0.86) quem.papel('sai', 'preocupado', 'surpreso');
     else if (t < 1.68) quem.papel('erro', 'preocupado');
     else if (t < 2.14) quem.papel('certo', 'parado', 'comemora');
