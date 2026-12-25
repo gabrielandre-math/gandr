@@ -288,9 +288,26 @@ function fixarGrafos(passos: Passo[]) {
 /** `grafo de m`, `árvore de heap` e, quando os vetores é que fazem os nós, `lista em prox`. */
 const nomeDaRede = (d: Desenho) => {
   const { forma, titulo } = d.rede!;
-  if (forma === 'árvore' && titulo === 'árvore no vetor') return `árvore de ${d.nomes[0] ?? ''}`;
-  return forma === 'grafo' ? `grafo de ${/ e /.test(titulo ?? '') ? titulo : (d.nomes[0] ?? '')}` : `${forma === 'árvore' ? 'árvore' : 'lista'} em ${titulo ?? ''}`;
+  if (forma === 'árvore' && titulo === 'árvore no vetor') return `árvore de ${d.deFora ?? d.nomes[0] ?? ''}`;
+  return forma === 'grafo' ? `grafo de ${/ e /.test(titulo ?? '') ? titulo : (d.deFora ?? d.nomes[0] ?? '')}` : `${forma === 'árvore' ? 'árvore' : 'lista'} em ${titulo ?? ''}`;
 };
+
+/**
+ * O vetor que é um campo do objeto se chama `altos.v` o programa inteiro, também
+ * dentro do método, onde o código escreve `isto.v`: com dois objetos da mesma
+ * classe, o nome de dentro serviria aos dois.
+ */
+function nomesDeFora(passos: Passo[]) {
+  const nomes = new Map<number, string>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (nomes.has(d.id) || !d.nomes.length || !d.nomes.every((n) => /^isto\.[^.]+$/.test(n))) continue;
+      const campo = d.nomes[0].slice(5);
+      const dono = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].find((v) => v.nome !== 'isto' && ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id);
+      if (dono) nomes.set(d.id, `${dono.nome}.${campo}`);
+    }
+  if (nomes.size) for (const p of passos) for (const d of p.desenhos) if (nomes.has(d.id) && d.nomes.every((n) => n.startsWith('isto.') || n === nomes.get(d.id))) d.deFora = nomes.get(d.id);
+}
 
 /** Os objetos ligados sem forma conhecida a cena desenha ela mesma, com os campos; as listas, árvores e grafos vêm do núcleo. */
 function escolherFormas(passos: Passo[], doAluno: Set<string>) {
@@ -323,7 +340,7 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, espera: d.espera, rotulo: nomeDaRede(d) };
+        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
@@ -438,6 +455,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       if (depois) depois.contas = resto;
       const restos = new Set<string>();
       prepararCasas(todos);
+      nomesDeFora(todos);
       escolherFormas(todos, doAluno);
       foraDoHeap(todos);
       casasDosBits(todos);

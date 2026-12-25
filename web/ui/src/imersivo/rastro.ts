@@ -192,6 +192,8 @@ export interface Desenho {
   doPrograma?: boolean;
   /** O desenho como o núcleo mandou, para a frase do passo. */
   inteiro?: Desenho;
+  /** O nome dele visto de fora do método: `altos.v` no lugar de `isto.v`. */
+  deFora?: string;
   /** O nome no alto do bloco, quando não é o da variável. */
   rotulo?: string;
   /** Uma lista que dá a volta, em roda: a da tela deitada e a da tela em pé. */
@@ -434,3 +436,6 @@ export function pedaco(linha: string, coluna: number): [number, number] {
   });
   return [de, ate];
 }
+
+/** Uma função aberta duas vezes ao mesmo tempo: ela chama a si mesma, direto ou por outra que a chama de volta. */
+export const recursaoEm = (p: Passo) => new Set(p.quadros.slice(1).map((q) => q.funcao)).size < p.quadros.length - 1;

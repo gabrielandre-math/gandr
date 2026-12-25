@@ -91,6 +91,8 @@ export interface Acontecimento {
   alvo?: { variavel?: string; objeto?: number; pecas?: string[]; era?: string; /** O lugar que mudou, como a frase o chama: `dist[3]`, `a.prox`. */ onde?: string };
   /** O que a chamada devolveu, na saída e na chegada. */
   valor?: string;
+  /** O mesmo valor, sem cortar. */
+  todo?: string;
   /** As peças que a linha leu. */
   usa?: string[];
   /** Em português: a parte que vem antes do resultado e a que vem com ele. */
@@ -1121,7 +1123,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const curto = encurtar(v, 22);
           andares = [...andares.slice(0, -1), { ...saiu, texto: curto }];
           // `(x) => x + n`: a conta acabou de dizer quanto deu
-          if (!item && !(seta && (minha?.calculos?.length || minha?.perguntas?.length))) por(k, 'devolve', { ...estado, andares }, 900, [`${saiu.titulo} devolve ${encurtar(v, 60)}.`, ''], { marco: 'retorno', valor: curto });
+          if (!item && !(seta && (minha?.calculos?.length || minha?.perguntas?.length))) por(k, 'devolve', { ...estado, andares }, 900, [`${saiu.titulo} devolve ${encurtar(v, 60)}.`, ''], { marco: 'retorno', valor: curto, todo: v });
         }
         const deCima = andares[andares.length - 2];
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${encurtar(v, 22)}`];
@@ -1149,7 +1151,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         } else if (item && d === A - 1) por(k, 'volta', para, 1100, fraseDoItem(item, a, v), { valor: v === undefined ? undefined : encurtar(v, 22), marco: 'retorno', ...lugar });
         else if (a.pronta && d === A - 1 && v !== undefined) {
           const [diz, fim] = fraseDoItem(a.pronta, a, v);
-          por(k, 'volta', para, 1300, [comparaDois(a.pronta.nome) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), marco: 'retorno', ...lugar });
+          por(k, 'volta', para, 1300, [comparaDois(a.pronta.nome) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), todo: v, marco: 'retorno', ...lugar });
         } else if (falhou !== null) por(k, 'volta', para, 1300, d === A - 1 ? [`${saiu.titulo} falhou${falhou.diz ? `: ${falhou.diz}` : ''}. `, d === ate ? falhou.pegue : ''] : [`${saiu.titulo} também termina por causa do erro. `, d === ate ? falhou.pegue : ''], { marco: 'retorno', ...lugar });
         else if (v === undefined && d === A - 1 && geradora(a, a.quadros[A - 1].funcao)) {
           const oque = /^\s*produzir\s+(.*?)\s*;?$/.exec(trecho)?.[1];
@@ -1161,7 +1163,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           por(k, 'volta', para, 1500, conta
             ? [`${principal ? 'O programa principal' : quem} recebe o resultado ${encurtar(v, 22)}. `, fraseDaConta(conta)]
             : [`${pronta ?? (principal ? 'O programa principal' : quem)} recebe ${/^(a|uma) função\b/.test(v) ? '' : 'o resultado '}${encurtar(v, 60)}${guardado ? ` e guarda em ${guardado}` : ''}.`, ''],
-          { conta, valor: encurtar(v, 22), ...lugar, marco: 'retorno', pergunta: alt ? { texto: `Quanto dá ${conta!.esq.valor} ${comoSeDiz(conta!.op)} ${conta!.dir.valor}?`, ...alt } : undefined });
+          { conta, valor: encurtar(v, 22), todo: v, ...lugar, marco: 'retorno', pergunta: alt ? { texto: `Quanto dá ${conta!.esq.valor} ${comoSeDiz(conta!.op)} ${conta!.dir.valor}?`, ...alt } : undefined });
         // `se f(a) * f(b) <= 0`: com o valor em mãos, a pergunta. Só `se ehPrimo(n)` a volta já respondeu
         const so = c?.perguntas?.length === 1 && !!c.perguntas[0].chama && !c.perguntas[0].nega;
         if (c?.perguntas?.length && !so && v !== undefined) perguntar(k, c, antigo, { ...para, andares }, lugar);

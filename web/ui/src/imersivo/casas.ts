@@ -3,7 +3,7 @@
 // `para cada`, que nenhuma variável segura.
 import { soltosDe } from './cartoes';
 import { resumo } from '../paineis/usosDaGrade';
-import { ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor } from './rastro';
+import { recursaoEm, ehRef, variaveisDe, type Apontado, type Desenho, type Passo, type Valor } from './rastro';
 
 const separar = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
 const separados = new Map<string, string[]>();
@@ -65,7 +65,7 @@ function abrirQuadros(passos: Passo[]) {
 function abrirListas(passos: Passo[]) {
   if (!passos.some((p) => p.listas)) return;
   // numa recursão sem mais nada na tela, quem conta a história são os andares das chamadas
-  const recursao = passos.some((p) => p.quadros.some((q, i) => i > 1 && q.funcao === p.quadros[i - 1].funcao));
+  const recursao = passos.some(recursaoEm);
   if (recursao && !passos.some((p) => p.desenhos.length || soltosDe(p).length)) return;
   const topo = (p: Passo) => p.quadros[p.quadros.length - 1];
   // enquanto espera por uma função que tem as próprias estruturas, a lista de quem chamou só tomaria o lugar delas
