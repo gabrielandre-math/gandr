@@ -12,6 +12,7 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 
 ### Para estudar sozinho
 
+- **Explicar em conversa, com um mascote.** No Assistir, a explicação vira uma conversa ao lado da cena. Com a IA conectada, o Gandr pergunta uma vez qual dos dez mascotes vai explicar e como ele vai se chamar. Cada um explica de um jeito: direto, devagar, com uma pergunta, com um teste ou com mais detalhes. Ele olha para o que a pessoa escreve, acompanha a cena e reage ao erro e ao fim do programa. O botão Ouvir lê a resposta com a voz em português do aparelho e marca a palavra lida. Com o movimento reduzido, os mascotes ficam parados.
 - **O plano no navegador.** Com o app aberto no mesmo computador, o editor do navegador usa a conta do ChatGPT e o Claude Code de lá, sem chave de API. O app pergunta antes de permitir, e a senha não passa pela página. Funciona no Chrome, no Edge e no Firefox.
 - **Abrir no app.** No editor web, o botão leva o programa aberto para o app instalado, já no Assistir, para usar a IA com o plano do ChatGPT ou do Claude. O app pergunta antes de rodar o que veio do link.
 - **Exercícios no editor.** O botão Exercícios abre os 123 exercícios na ordem do livro, com enunciado, correção na hora, casos extras e o andamento por capítulo. Nenhum usa assunto de um capítulo que ainda não chegou, e um teste confere isso.
