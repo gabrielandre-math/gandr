@@ -1207,7 +1207,8 @@ kbd,
   caret-color: var(--verde);
 }
 .cm-line {
-  padding: 0 14px 0 6px;
+  --margem: 6px;
+  padding: 0 14px 0 var(--margem);
 }
 .cm-cursor {
   border-left: 2px solid var(--verde) !important;
@@ -1265,6 +1266,19 @@ kbd,
 }
 .cm-activeLine {
   background: var(--linha-atual);
+}
+/* Os traços dos blocos (editor/guias.ts): um fio a cada quatro colunas, atrás do código. */
+.cm-line.cm-guias {
+  --fio: color-mix(in srgb, var(--texto-3) 24%, transparent);
+  background-image: repeating-linear-gradient(to right, var(--fio) 0 1px, transparent 1px 4ch);
+  background-position: var(--margem) 0;
+  background-size: calc(var(--guias) * 4ch - 1ch) 100%;
+  background-repeat: no-repeat;
+}
+.cm-line.cm-guia-ativa {
+  background-image: linear-gradient(color-mix(in srgb, var(--texto-3) 75%, transparent) 0 0), repeating-linear-gradient(to right, var(--fio) 0 1px, transparent 1px 4ch);
+  background-position: calc(var(--margem) + var(--guia-ativa) * 4ch) 0, var(--margem) 0;
+  background-size: 1px 100%, calc(var(--guias) * 4ch - 1ch) 100%;
 }
 .cm-selectionBackground,
 .cm-focused .cm-selectionBackground,
@@ -8769,7 +8783,8 @@ button.ir-teste:hover {
     padding: 0 4px 0 0;
   }
   .cm-line {
-    padding: 0 6px 0 4px;
+    --margem: 4px;
+    padding: 0 6px 0 var(--margem);
   }
   .cm-scroller {
     padding-right: 0;
