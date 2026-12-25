@@ -75,8 +75,7 @@ jobs:
         run: node web/testes/testar.mjs
       - name: Montar o motor da landing, quando ela é de outro commit
         if: inputs.landing != inputs.editor
-        env:
-          CARGO_TARGET_DIR: ${{ github.workspace }}/editor/target
+        # sem dividir a pasta target com o editor: o cargo reaproveitaria o .wasm dele
         run: |
           sh landing/web/montar.sh
           mv landing/web/dist motor
