@@ -145,7 +145,7 @@ export type Quem = keyof typeof FORMAS;
 
 type Cru = { cor: string; olhos: number[][]; bola: Ficha['bola']; mira: Ficha['mira']; alcance: Ficha['alcance']; pressa: number; molejo: number; salto: number };
 const CRU: Record<Quem, Cru> = {
-  broto: { cor: '#17a566', olhos: [[-0.27, 0, 0.1, 0.3, 90, 0], [0.27, 0, 0.1, 0.3, 90, 0]], bola: [0.07, -0.02, 0.86, 0.82], mira: [0.56, 0.3], alcance: [1, 1, 0.45], pressa: 1.05, molejo: 1, salto: 1 },
+  broto: { cor: '#1f9e66', olhos: [[-0.27, 0, 0.1, 0.3, 90, 0], [0.27, 0, 0.1, 0.3, 90, 0]], bola: [0.07, -0.02, 0.86, 0.82], mira: [0.56, 0.3], alcance: [1, 1, 0.45], pressa: 1.05, molejo: 1, salto: 1 },
   balao: { cor: '#ff6a13', olhos: [[-0.26, 0, 0.36, 0.17, 90, 0.13], [0.26, 0, 0.36, 0.17, 90, -0.13]], bola: [0, 0.13, 1, 0.74], mira: [-0.5, 0.12], alcance: [0.95, 0.9, 0.7], pressa: 0.82, molejo: 0.85, salto: 0.95 },
   astro: { cor: '#ee3a34', olhos: [[-0.28, 0.05, 0.42, 0.25, 90, 0], [0.29, -0.06, 0.2, 0.25, 90, 0]], bola: [0, 0.04, 0.68, 0.66], mira: [-0.24, 0.16], alcance: [0.72, 0.8, 0.8], pressa: 1.12, molejo: 0.95, salto: 1.1 },
   seta: { cor: '#7446f5', olhos: [[-0.22, 0, 0.3, 0.18, 52, 0], [0.24, 0, 0.3, 0.18, 52, 0]], bola: [-0.1, 0.2, 0.74, 0.66], mira: [0.16, 0.12], alcance: [0.42, 0.3, 0.6], pressa: 1.3, molejo: 1.1, salto: 1.05 },
