@@ -229,11 +229,19 @@ function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, m: Medida): Peca[
   for (const [k, c] of caixas) {
     const nulos: [boolean, string][] = [...(l.prox.has(k) ? [] : [[false, `${k}.nulo`] as [boolean, string]]), ...(dupla && !l.ant.has(k) ? [[true, `${k}.antes`] as [boolean, string]] : [])];
     for (const [antes, chave] of nulos) {
-      const s = antes ? -1 : 1;
-      // na roda aberta, por onde a seta sairia
+      // do lado de onde a seta sairia, se não houver outro nó ali
+      const tapado = (s: number) => outras(k, k).some((o) => cobre(o, [c.x + s * (c.w / 2 + 28), c.y], 24));
+      const s = antes ? -1 : !dupla && tapado(1) && !tapado(-1) ? -1 : 1;
+      if (tapado(s)) {
+        // entre dois nós, para cima, onde não fica nome nenhum da fila de baixo
+        const y = c.y - c.h / 2 - 3;
+        pecas.push({ tipo: 'linha', chave: `${chave}.l`, pontos: [[c.x, y], [c.x, y - 12]], seta: true } as Peca);
+        pecas.push({ tipo: 'texto', chave, x: c.x, y: y - 17, texto: 'nulo', ancora: 'middle', pequeno: true } as Peca);
+        continue;
+      }
       const x = c.x + (s * c.w) / 2 + s * 3;
       pecas.push({ tipo: 'linha', chave: `${chave}.l`, pontos: [[x, c.y], [x + s * 16, c.y]], seta: true } as Peca);
-      pecas.push({ tipo: 'texto', chave, x: x + s * 20, y: c.y + 4, texto: 'nulo', ancora: antes ? 'end' : 'start', pequeno: true } as Peca);
+      pecas.push({ tipo: 'texto', chave, x: x + s * 20, y: c.y + 4, texto: 'nulo', ancora: s < 0 ? 'end' : 'start', pequeno: true } as Peca);
     }
   }
   const nomes = new Map<string, string[]>();

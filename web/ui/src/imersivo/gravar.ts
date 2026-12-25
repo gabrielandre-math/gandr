@@ -145,6 +145,22 @@ function fixarGrafos(passos: Passo[]) {
     if ([...todos].some((k) => !onde.has(k)) || modelo.cena!.pecas.some((q) => q.chave === 'sobra')) continue;
     moldes.set(id, { onde, tracos: new Map(modelo.cena!.pecas.filter((q) => q.chave && !eVertice(q)).map((q) => [q.chave!, q])), cena: modelo.cena! });
   }
+  // dois grafos dos mesmos vértices ficam iguais: o de menos ligações usa o lugar do outro
+  const notas = (id: number) => deles.get(id)!.modelo.cena!.pecas.filter((q) => q.tipo === 'texto' && /\.r\d+$/.test(q.chave ?? '')).length;
+  const pares = (m: { tracos: Map<string, Peca> }) => new Set([...m.tracos].flatMap(([k, q]) => (q.tipo === 'linha' ? [k.split('>').sort().join('>')] : [])));
+  const porTamanho = [...moldes.keys()].sort((a, b) => deles.get(b)!.nota - deles.get(a)!.nota);
+  porTamanho.forEach((id, i) => {
+    const m = moldes.get(id)!;
+    const daqui = pares(m);
+    const igual = porTamanho.slice(0, i).find((outro) => {
+      const o = moldes.get(outro)!;
+      if (o.onde.size !== m.onde.size || notas(outro) < notas(id)) return false;
+      if ([...m.onde].some(([k, q]) => o.onde.get(k)?.texto !== q.texto || o.onde.get(k)?.tipo !== q.tipo)) return false;
+      const la = pares(o);
+      return [...daqui].every((k) => la.has(k));
+    });
+    if (igual !== undefined) moldes.set(id, moldes.get(igual)!);
+  });
   const centro = (q: Peca): [number, number] => (q.tipo === 'circulo' ? [q.cx!, q.cy!] : [q.x! + q.largura! / 2, q.y! + q.altura! / 2]);
   /** Do centro de um vértice até a beira dele, para o lado do outro. */
   const beira = (q: Peca, dx: number, dy: number) => (q.tipo === 'circulo' ? q.r! : Math.min(q.largura! / 2 / Math.max(1e-6, Math.abs(dx)), q.altura! / 2 / Math.max(1e-6, Math.abs(dy))));

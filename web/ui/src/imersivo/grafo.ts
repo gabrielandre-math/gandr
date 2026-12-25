@@ -82,6 +82,20 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
   };
 
   interface Andamento { vistos: Set<string>; andadas: Set<string>; quando: Map<string, [string, number]>; base: number; acabou: boolean; anotados?: Set<string>; escolhidas?: Set<string>; ligacoes: Set<string>; aceitas: Set<string>; grupos?: number; naMao: string | null }
+  /** As funções que se chamam de novo antes de terminar. */
+  const recursivas = new Set<string>();
+  for (const p of passos) p.quadros.forEach((q, i) => p.quadros.findIndex((o) => o.funcao === q.funcao) < i && recursivas.add(q.funcao));
+  /** Numa recursão que não anota quem já visitou, o caminho são as chamadas abertas: ele encolhe quando uma volta. */
+  const caminhoAberto = (p: Passo, id: number, peca: Map<string, string>, ligadas: Map<string, boolean>) => {
+    const abertas = p.quadros.flatMap((q) => {
+      if (!recursivas.has(q.funcao)) return [];
+      const quem = q.variaveis.find((v) => peca.has(texto(v.valor) ?? '') && andaEm(id, q.funcao, v.nome, p.usos));
+      return quem ? [peca.get(texto(quem.valor)!)!] : [];
+    });
+    const andadas = abertas.slice(1).flatMap((b, i) => [`${abertas[i]}>${b}`, `${b}>${abertas[i]}`].filter((k, volta) => (volta ? ligadas.get(k) === false : ligadas.has(k))));
+    return { vistos: new Set(abertas), andadas: new Set(andadas) };
+  };
+  const naRecursao = new Set<number>();
   const estados = new Map<number, Andamento>();
   passos.forEach((p, i) => {
     const m = new Map<number, NoGrafo>();
@@ -149,6 +163,11 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       if (vistos) s.anotados = new Set(vistos);
       if (escolhidas) s.escolhidas = new Set(escolhidas);
       // com um número por vértice à vista, a cor de quem já passou se leria como o número dele
+      if (!s.anotados && !anotados && !daLista && !apontam) {
+        const aberto = caminhoAberto(p, d.id, peca, ligadas);
+        if (aberto.vistos.size) naRecursao.add(d.id);
+        if (naRecursao.has(d.id)) [s.vistos, s.andadas] = [aberto.vistos, aberto.andadas];
+      }
       const vistosAgora = s.anotados ?? (anotados ? new Set<string>() : s.vistos);
       const andadas = s.escolhidas ?? (daLista ? s.aceitas : s.anotados || anotados || apontam ? new Set<string>() : s.andadas);
       m.set(d.id, { agora: agora.map(({ nome, em }) => ({ nome, em })), ligacao, vistos: vistosAgora, andadas });

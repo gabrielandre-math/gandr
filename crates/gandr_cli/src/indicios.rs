@@ -2229,7 +2229,7 @@ impl<'a> Leitor<'a> {
         }
         // o valor lido da linha de `a` vira a próxima linha
         if na_lista(self, &self.passeios) && linhas.is_none_or(|l| l == item) {
-            return Some((RedeNoCodigo::Vizinhos(Parte::Inteiro), item));
+            return Some((RedeNoCodigo::Estados, item));
         }
         if self.calculada(n) {
             return None;
