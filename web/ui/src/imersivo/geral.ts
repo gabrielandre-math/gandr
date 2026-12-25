@@ -307,7 +307,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** Duas variáveis que se revezam (`nota = nova`, e `nova` nasce de novo): o lugar é de cada nome, e não do vetor que ele tem na mão. */
   const lugarDoNome = new Map<string, string>();
   {
-    const vetores = (p: Passo) => { const ids = new Set(p.desenhos.flatMap((d) => (d.cena || d.forma !== 'vetor' ? [] : [d.id]))); return new Map(variaveisDe(p).flatMap((v) => (ehRef(v.valor) && ids.has(v.valor.ref) ? [[v.nome, v.valor.ref] as const] : []))); };
+    const vetores = (p: Passo) => { const ids = new Set(p.desenhos.flatMap((d) => (d.cena || d.forma !== 'vetor' ? [] : [d.id]))); return new Map([...p.desenhos.flatMap((d) => (ids.has(d.id) && !d.espera ? d.nomes.filter((n) => n.includes('.')).map((n) => [n, d.id] as const) : [])), ...variaveisDe(p).flatMap((v) => (ehRef(v.valor) && ids.has(v.valor.ref) ? [[v.nome, v.valor.ref] as const] : []))]); };
     let antes = new Map<string, number>();
     passos.forEach((p, i) => {
       const agora = vetores(p);
@@ -332,12 +332,19 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         for (const x of ficam) if (ficam.length > 1) paralelos.set(x, ficam); else paralelos.delete(x);
       }
   }
-  /** O papel do desenho neste passo. */
-  const papelEm = (d: Desenho, p: Passo) => {
+  /** Os nomes que passam por vários vetores, como o de um laço e os parâmetros de quem compara. */
+  const porNome = new Map<string, Set<number>>();
+  for (const p of passos) for (const d of p.desenhos) if (!d.cena && d.forma !== 'matriz' && d.nomes.length === 1 && !d.espera && !paralelos.has(d.id)) (porNome.get(d.nomes[0]) ?? porNome.set(d.nomes[0], new Set()).get(d.nomes[0])!).add(d.id);
+  const passam = new Set([...porNome].filter(([, ids]) => ids.size > 2 && new Set([...ids].map(papelDe)).size > 1).map(([nome]) => nome));
+  const doNome = (d: Desenho): string | undefined => {
     // com os dois nomes ao mesmo tempo, logo depois de `nota = nova`, vale o de quem recebeu
     const nome = lugarDoNome.size ? [...lugarDoNome.keys()].find((n) => d.nomes.includes(n)) : undefined;
-    const papel = nome === undefined ? undefined : lugarDoNome.get(nome);
-    return papel === undefined || p.desenhos.some((x) => x.id !== d.id && papelDe(x.id) === papel && !x.nomes.some((n) => lugarDoNome.has(n))) ? papelDe(d.id) : papel;
+    return nome !== undefined ? lugarDoNome.get(nome) : !d.cena && d.forma !== 'matriz' && d.nomes.length === 1 && !d.espera && passam.has(d.nomes[0]) ? `v:${d.nomes[0].split('.').pop()}` : undefined;
+  };
+  /** O papel do desenho neste passo. */
+  const papelEm = (d: Desenho, p: Passo) => {
+    const papel = doNome(d);
+    return papel === undefined || p.desenhos.some((x) => x.id !== d.id && (doNome(x) ?? papelDe(x.id)) === papel) ? papelDe(d.id) : papel;
   };
   /** Os objetos que são nós de cada desenho: as casas de um nó com vários valores levam o número dele na chave. */
   const nosDe = new WeakMap<object, Set<number>>();

@@ -949,17 +949,27 @@ export function acomodarNomes(m: Atores) {
       }
     return n;
   };
+  const nos = [...m].flatMap(([k, a]) => ((a.forma === 'bloco' || a.forma === 'disco') && /^(no|cena):/.test(k) && a.alfa > 0.1 && a.texto !== '•' ? [caixa(a)] : []));
+  const ate = (a: [number, number, number, number], b: [number, number, number, number]) => Math.hypot(Math.max(0, a[0] - b[1], b[0] - a[1]), Math.max(0, a[2] - b[3], b[2] - a[3]));
   // primeiro os nomes das variáveis, depois os das ligações
   for (const a of soltos.sort((a, b) => b.peso - a.peso)) {
     let melhor = Infinity;
     let onde = a.lugares![0];
     let bate = 0;
+    const [px, py, panc] = a.lugares![0];
+    const primeira = caixa({ ...a, x: px, y: py, anc: panc });
+    // só o nome de quem aponta para um nó: `dele` é o nó que o primeiro lugar encosta
+    const dele = a.peso >= 700 && nos.length > 1 ? nos.reduce((x, y) => (ate(primeira, y) + (y[2] > primeira[2] ? 0 : 6) < ate(primeira, x) + (x[2] > primeira[2] ? 0 : 6) ? y : x)) : null;
     a.lugares!.forEach((l, i) => {
       if (!melhor) return;
       const [x0, x1, y0, y1] = caixa({ ...a, x: l[0], y: l[1], anc: l[2] }, 4);
       const pior = ocupado.reduce((s, q) => s + Math.max(0, Math.min(x1, q[1]) - Math.max(x0, q[0])) * Math.max(0, Math.min(y1, q[3]) - Math.max(y0, q[2])), 0);
       // por cima de uma seta ele esconde para onde ela vai, mas o lugar de sempre vale um cruzamento
-      const nota = pior + Math.max(0, tapa(x0 + 3, x1 - 3, y0, y1) * 4 - (i ? 0 : 60));
+      // entre dois nós, à mesma distância dos dois, não se sabe de qual ele é
+      const aqui = caixa({ ...a, x: l[0], y: l[1], anc: l[2] });
+      const perto = dele ? ate(aqui, dele) : 0;
+      const duvida = dele && perto < 60 && nos.some((q) => q !== dele && ate(aqui, q) < perto + 12) ? 500 : 0;
+      const nota = pior + Math.max(0, tapa(x0 + 3, x1 - 3, y0, y1) * 4 - (i ? 0 : 60)) + duvida;
       if (nota < melhor - 1) [melhor, onde, bate] = [nota, l, pior];
     });
     [a.x, a.y, a.anc] = onde;

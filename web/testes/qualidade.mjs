@@ -269,7 +269,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
 
   // a mesma estrutura, do mesmo tamanho, arrumada de outro jeito
   // o lugar é da variável: quando o nome passa para outra estrutura, é o lugar do nome que não pode mudar
-  const nomeDela = new Map(e.para.passo.desenhos.flatMap((d) => (!d.cena && d.nomes?.length ? [[d.id, d.nomes.join()]] : [])));
+  const nomeDela = new Map(e.para.passo.desenhos.flatMap((d) => (!d.cena && d.nomes?.length ? [[String(d.id), d.nomes.join()]] : [])));
   const agora = { estruturas, zoom, cam, px, nomes: nomeDela };
   if (antes) {
     const naTela = (c, x) => [(((x[0] + x[1]) / 2 - c.cam.x) * c.zoom) / vista.w, (((x[2] + x[3]) / 2 - c.cam.y) * c.zoom) / vista.h];

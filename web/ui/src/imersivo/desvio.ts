@@ -172,6 +172,8 @@ function notasLivres(c: Cena): Cena {
     const notas = c.pecas.filter((q) => q.tipo === 'texto' && /\.r\d*$/.test(q.chave ?? '') && q.chave!.replace(/\.r\d*$/, '') === no.chave);
     const o = pesoDe(no);
     if (!notas.length || notas.some((q) => q.ancora !== 'middle' || Math.abs(q.x! - o.x) > 3 || q.y! < o.y + o.h / 2)) continue;
+    // com uma ligação que volta para ele mesmo, em cima e dos lados já não há lugar para o nome de quem aponta
+    if (linhas.some((q) => q.chave === `${no.chave}>${no.chave}`)) { postos.push(...notas.map(daNota)); continue; }
     // para que lado cada ligação sai dele
     const saem = linhas.flatMap((q) => { const m = /^([^<>]+)[<>]([^<>]+)$/.exec(q.chave ?? ''); const ps = q.pontos!; return m?.[1] === no.chave ? [ps[1]] : m?.[2] === no.chave ? [ps[ps.length - 2]] : []; }).map(([x, y]) => Math.atan2(y - o.y, x - o.x));
     // com lugar para um número crescer, o desenho não anda quando 9 vira 10
@@ -180,16 +182,17 @@ function notasLivres(c: Cena): Cena {
     const livre = (p: Peso, angulo: number, abre: number) => {
       const perto = Math.min(Math.PI, ...saem.map((a) => Math.abs(Math.atan2(Math.sin(a - angulo), Math.cos(a - angulo)))));
       const bate = [...nos.filter((x) => x !== no).map(pesoDe), ...postos].some((x) => Math.abs(x.x - p.x) < (x.w + p.w) / 2 + 3 && Math.abs(x.y - p.y) < (x.h + p.h) / 2 + 2);
-      return (perto > abre ? 1 : perto / abre) - (bate ? 1 : 0) - Math.min(0.6, linhas.reduce((n, q) => n + atras(q.pontos!, [p], 0), 0) / 40);
+      return (perto > abre ? 1 : perto / abre) - (bate ? 5 : 0) - Math.min(0.6, linhas.reduce((n, q) => n + atras(q.pontos!, [p], 0), 0) / 40);
     };
     const embaixo: Peso = { x: o.x, y: o.y + o.h / 2 + 5 + h / 2, w, h };
     const lugares: [Peso, number, number, 'middle' | 'start' | 'end'][] = [
-      [embaixo, Math.PI / 2, 0.75, 'middle'],
+      [embaixo, Math.PI / 2, 0.95, 'middle'],
       [{ x: o.x + o.w / 2 + 5 + w / 2, y: o.y, w, h }, 0, 0.5, 'start'],
       [{ x: o.x - o.w / 2 - 5 - w / 2, y: o.y, w, h }, Math.PI, 0.5, 'end'],
-      [{ x: o.x, y: o.y - o.h / 2 - 5 - h / 2, w, h }, -Math.PI / 2, 0.75, 'middle'],
+      [{ x: o.x, y: o.y - o.h / 2 - 5 - h / 2, w, h }, -Math.PI / 2, 0.95, 'middle'],
     ];
-    const notasDe = lugares.map(([p, a, abre]) => livre(p, a, abre));
+    // um texto comprido na beira alarga o desenho, e a letra de tudo diminui: ali ele só vai quando embaixo não dá mesmo
+    const notasDe = lugares.map(([p, a, abre], i) => livre(p, a, abre) - (i && notas.some((q) => q.texto!.length > 5) && (p.x - w / 2 < 0 || p.x + w / 2 > c.largura) ? 0.45 : 0));
     // embaixo é o de sempre: outro lado só quando ali a ligação atrapalha de verdade
     let k = 0;
     if (notasDe[0] < 0.9) for (let i = 1; i < 4; i++) if (notasDe[i] > notasDe[k] + 0.25) k = i;
@@ -214,6 +217,8 @@ export function comPesosLivres(c: Cena): Cena {
   if (!pesos.length || pesos.length > 80) return c;
   const fixos = c.pecas.flatMap((q) => (ehNo(q) ? [pesoDe(q)] : q.tipo === 'texto' && /\.r\d*$/.test(q.chave ?? '') ? [daNota(q)] : []));
   const linhas = new Map(c.pecas.flatMap((q) => (q.tipo === 'linha' && q.pontos ? [[q.chave, q.pontos] as const] : [])));
+  // a ponta de cada seta também conta: tapada, não se sabe para que lado a ligação vai
+  for (const q of c.pecas) if (q.tipo === 'linha' && q.seta && q.pontos?.length) { const [x, y] = q.pontos[q.pontos.length - 1]; fixos.push({ x, y, w: 9, h: 9 }); }
   const postos = pesos.map(pesoDe);
   const bate = (p: Peso, i: number) => {
     const n = (o: Peso) => Math.max(0, (p.w + o.w) / 2 + 1 - Math.abs(p.x - o.x)) * Math.max(0, (p.h + o.h) / 2 - 1 - Math.abs(p.y - o.y));
