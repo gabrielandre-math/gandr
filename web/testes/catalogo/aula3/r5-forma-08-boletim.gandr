@@ -1,0 +1,15 @@
+// tres alunos e tres provas: o quadrado de notas nao liga ninguem a ninguem
+var alunos = ["Bia", "Caio", "Duda"];
+var provas = ["mat", "his", "geo"];
+var notas = [[8, 6, 9], [5, 7, 4], [10, 9, 8]];
+var daProva = vetor(3, 0);
+para a em 0..3 {
+    var soma = 0;
+    para p em 0..3 {
+        soma += notas[a][p];
+        daProva[p] += notas[a][p];
+        se notas[a][p] < 5 { escreva(alunos[a], "ficou em", provas[p]); }
+    }
+    escreva(alunos[a], soma / 3);
+}
+para p em 0..3 { escreva(provas[p], daProva[p]); }
