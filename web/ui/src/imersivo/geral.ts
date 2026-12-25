@@ -5,7 +5,7 @@
 // objetos que ninguém desenha viram cartões ligados por setas.
 import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { nosDasCasas } from './acesos';
-import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, novo, saidaNoEspaco, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
+import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, espacoDe, novo, saidaNoEspaco, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
@@ -13,7 +13,7 @@ import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, type Bloco } from './planta';
 import { comPapeis, dividir, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, recolher, type Recolhida } from './caixas';
-import { atras, pelosVaos } from './desvio';
+import { atras, cruzam, pelosVaos } from './desvio';
 import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObjetos, soltosDe } from './cartoes';
 import { acharGuardados } from './guardados';
 import { acharFichas, blocoDeFicha, nasFichas } from './ficha';
@@ -24,7 +24,7 @@ import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, pilhaDe } from './rec
 import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
 import { anotarChamadas, anotarForaDeUso, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
-import { blocosDeCasas, blocosDeLetras } from './vetor';
+import { blocosDeCasas, blocosDeLetras, EM_COLUNAS } from './vetor';
 
 const OBJETOS = -1;
 /** O peso de quem não é estrutura do programa. */
@@ -83,7 +83,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const separados = acharParalelos(passos, fichas).flatMap((g) => {
     const fina = Math.min(...g.map(casaDe));
     const largos = g.filter((id) => casaDe(id) > fina * 2.4 && (t.itens.get(id) ?? 0) > 5);
-    return largos.length ? [g.filter((id) => !largos.includes(id)), largos] : [g];
+    // no telefone, em pé, cada um tem a largura dele: eles continuam juntos, com as mesmas linhas
+    const emPe = estreita && largos.length === 1 && g.length < 6 && g.every((id) => (t.itens.get(id) ?? 0) <= EM_COLUNAS) && g.reduce((n, id) => n + casaDe(id) + 14, 0) < 620;
+    return largos.length && !emPe ? [g.filter((id) => !largos.includes(id)), largos] : [g];
   });
   const paralelos = new Map(separados.flatMap((g) => g.map((id) => [id, g] as const)));
   const comLugar = objetos[0]?.onde;
@@ -597,20 +599,32 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       return a && b ? [{ chave, a, b }] : [];
     });
     const outras = [...m].flatMap(([k, a]) => (a.forma === 'aresta' || a.forma === 'moldura' || /^(num|indice|nome|classe|valor|campo|rotulo):/.test(k) ? [] : [{ x: a.x, y: a.y, w: Math.max(a.w, a.texto.length * a.tam * 0.5), h: Math.max(a.h, a.tam) }]));
+    // os números das posições e os nomes dos índices, em volta das casas: a seta sai depois deles
+    const escritos = [...m].flatMap(([k, a]) => {
+      if (!/^(num|indice):/.test(k) || !k.startsWith(`num:${d.id}:0:`) && !k.startsWith('indice:') || a.alfa < 0.1) return [];
+      const [e, r, t, b] = espacoDe(a);
+      return [{ x: a.x + (r - e) / 2, y: a.y + (b - t) / 2, w: e + r, h: t + b, nome: k.startsWith('indice:') }];
+    });
     const feitos: [number, number][][] = [];
     const setas = pares.map(({ chave, a, b }) => {
-      const de = { ...a, no: true };
-      const nela = outras.filter((c) => (c.x !== b.x || c.y !== b.y) && (c.x !== a.x || c.y !== a.y));
-      // embaixo da casa ficam os números e os nomes dos índices
-      const desce = b.y - b.h / 2 >= a.y + a.h / 2 + 30;
-      const reta = desce ? daCasa({ ...de, h: a.h + 38 }, { ...b, no: true }, a.x) : curva(de, { ...b, no: true }, 0);
-      const pontos = atras(reta.slice(1, -1), nela, 4) ? pelosVaos({ ...a, y: a.y + 19, h: a.h + 38 }, b, nela, feitos) : reta;
+      // a casa com o que está escrito embaixo dela, ou do lado
+      const embaixo = escritos.filter((x) => Math.abs(x.x - a.x) < a.w / 2 + 4 && x.y > a.y && x.y - a.y < a.h / 2 + 100);
+      const doLadoDela = escritos.filter((x) => Math.abs(x.y - a.y) < a.h / 2 && x.x < a.x && a.x - x.x < a.w / 2 + 130);
+      const dela = [...embaixo, ...doLadoDela];
+      const [x0, y1] = [Math.min(a.x - a.w / 2, ...doLadoDela.map((x) => x.x - x.w / 2)), Math.max(a.y + a.h / 2, ...embaixo.map((x) => x.y + x.h / 2))];
+      const casa = { ...a, x: (x0 + a.x + a.w / 2) / 2, w: a.x + a.w / 2 - x0, y: (a.y - a.h / 2 + y1) / 2, h: y1 - a.y + a.h / 2, no: true };
+      const nela = [...outras.filter((c) => (c.x !== b.x || c.y !== b.y) && (c.x !== a.x || c.y !== a.y)), ...escritos.filter((x) => !dela.includes(x)).map((x) => ({ ...x, vale: x.nome ? 1 : 0.25 }))];
+      const desce = b.y - b.h / 2 >= casa.y + casa.h / 2 + 12;
+      const reta = desce ? daCasa(casa, { ...b, no: true }, a.x) : curva(casa, { ...b, no: true }, 0);
+      const duras = nela.filter((c) => !('nome' in c));
+      const ruim = atras(reta.slice(1, -1), nela, 4) > 6 || feitos.some((f) => cruzam(reta, f));
+      const pontos = ruim ? pelosVaos(casa, b, nela, feitos) : reta;
       feitos.push(pontos);
-      return { chave, a, b, pontos, presa: atras(pontos.slice(1, -1), nela, 0) > 8 };
+      return { chave, a, b, pontos, presa: atras(pontos.slice(1, -1), duras, 0) > 8 };
     });
     // muitas setas que se cruzam não dizem mais de quem é cada uma
-    const cruzam = setas.length > 7 ? setas.filter(({ a, b }, i) => setas.slice(0, i).some((o) => (Math.abs(a.y - o.a.y) < 4 ? (o.a.x - a.x) * (o.b.x - b.x) : (o.a.y - a.y) * (o.b.y - b.y)) < 0)).length : 0;
-    const presas = setas.some((x) => x.presa) || cruzam > 2;
+    const cruzadas = setas.length > 7 ? setas.filter(({ a, b }, i) => setas.slice(0, i).some((o) => (Math.abs(a.y - o.a.y) < 4 ? (o.a.x - a.x) * (o.b.x - b.x) : (o.a.y - a.y) * (o.b.y - b.y)) < 0)).length : 0;
+    const presas = setas.some((x) => x.presa) || cruzadas > 2;
     return { setas, livres: !presas };
   };
   let decididas: Map<number, boolean> | null = null;
