@@ -1585,7 +1585,7 @@ impl<'a> Analise<'a> {
                 continue;
             };
             let acha = ["indice", "encontrar", "encontrarUltimo"].contains(&nome.as_str());
-            if let Some(base) = self.lugar(*f, &objeto).filter(|_| acha) {
+            if let Some(base) = self.lugar(*f, objeto).filter(|_| acha) {
                 c.por(l, &base, 0);
                 c.diretos.insert(l.clone());
             }
