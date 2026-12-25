@@ -7840,6 +7840,95 @@ div.variaveis {
 }
 /* Ao passar o mouse, a marca se mexe do jeito dela e volta ao desenho original: o sol do Claude
    gira um quarto, o nó da OpenAI dá um passo de 60 graus, as outras sobem um pixel. */
+/* o plano, visto do navegador: no Explicar e nas Preferências */
+.plano-app {
+  color: var(--texto);
+}
+.grupo-plano-no-app {
+  margin-bottom: 18px;
+}
+.plano-app ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plano-app li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--borda);
+}
+.plano-app li:last-child {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+.plano-app .marca-ia {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.plano-app .marca-ia svg {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s var(--mola, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.plano-app strong,
+.plano-app small {
+  display: block;
+}
+.plano-app strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.plano-app small {
+  margin-top: 1px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--texto-2);
+}
+.plano-app-botao {
+  width: 100%;
+  height: 42px;
+  margin-top: 14px;
+  justify-content: center;
+  font-size: 14px;
+}
+.plano-app-nota {
+  margin: 9px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--texto-2);
+}
+.plano-app-saida {
+  overflow: hidden;
+}
+.plano-app-saida p {
+  margin: 14px 0 0;
+  padding-top: 13px;
+  border-top: 1px solid var(--borda);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.plano-app-saida div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 2px 2px;
+}
+@media (hover: hover) {
+  .plano-app:has(.plano-app-botao:hover:enabled) [data-provedor='chatgpt'] svg {
+    transform: rotate(60deg);
+  }
+  .plano-app:has(.plano-app-botao:hover:enabled) [data-provedor='claude-plano'] svg {
+    transform: rotate(90deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plano-app .marca-ia svg {
+    transition: none;
+  }
+}
 .provedor .marca-ia svg {
   transition: transform 0.5s var(--mola);
 }
