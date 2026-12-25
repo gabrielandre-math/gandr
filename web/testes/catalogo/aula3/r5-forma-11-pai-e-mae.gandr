@@ -1,0 +1,28 @@
+// a arvore de quem veio antes: cada pessoa aponta para o pai e para a mae
+classe Gente {
+    nome: texto;
+    pai: Gente? = nulo;
+    mae: Gente? = nulo;
+    construtor(nome: texto, pai: Gente?, mae: Gente?) {
+        isto.nome = nome;
+        isto.pai = pai;
+        isto.mae = mae;
+    }
+}
+
+funcao geracoes(g: Gente?): inteiro {
+    se g == nulo { retorna 0; }
+    retorna 1 + maximo(geracoes(g!.pai), geracoes(g!.mae));
+}
+
+var ana = novo Gente("Ana", nulo, nulo);
+var beto = novo Gente("Beto", nulo, nulo);
+var clara = novo Gente("Clara", beto, ana);
+var davi = novo Gente("Davi", nulo, nulo);
+var eva = novo Gente("Eva", davi, clara);
+escreva("geracoes:", geracoes(eva));
+var quem: Gente? = eva;
+enquanto quem != nulo {
+    escreva(quem!.nome);
+    quem = quem!.mae;
+}

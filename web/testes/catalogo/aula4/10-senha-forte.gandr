@@ -1,0 +1,29 @@
+var senhas = ["gato", "Gandr2026", "SENHA#99", "aB3$xyz9", "12345678"];
+var fortes = 0;
+
+para i em 0..tamanho(senhas) {
+    var s = senhas[i];
+    var temMin = falso;
+    var temMai = falso;
+    var temNum = falso;
+    var temEsp = falso;
+    para cada ch em s {
+        se ch >= `a` e ch <= `z` { temMin = verdadeiro; }
+        senao se ch >= `A` e ch <= `Z` { temMai = verdadeiro; }
+        senao se ch >= `0` e ch <= `9` { temNum = verdadeiro; }
+        senao { temEsp = verdadeiro; }
+    }
+    var falta: texto[] = [];
+    se tamanho(s) < 8 { falta.adicionar("tamanho"); }
+    se temMin == falso { falta.adicionar("minuscula"); }
+    se temMai == falso { falta.adicionar("maiuscula"); }
+    se temNum == falso { falta.adicionar("numero"); }
+    se temEsp == falso { falta.adicionar("simbolo"); }
+    se tamanho(falta) == 0 {
+        fortes++;
+        escreva(s, "-> forte");
+    } senao {
+        escreva(s, "-> falta", falta.juntar(", "));
+    }
+}
+escreva(fortes, "senha(s) forte(s)");

@@ -1,0 +1,55 @@
+// robo aspirador: anda reto; se bate, vira para a direita. para quando a bateria acaba
+classe Sala {
+    piso: caractere[][] = [];
+    construtor(linhas: texto[]) {
+        para cada l em linhas { isto.piso.adicionar([c para cada c em l]); }
+    }
+    livre(l: inteiro, c: inteiro): logico {
+        se l < 0 ou c < 0 ou l >= tamanho(isto.piso) ou c >= tamanho(isto.piso[0]) { retorna falso; }
+        retorna isto.piso[l][c] != `X`;
+    }
+    desenho() {
+        para cada fileira em isto.piso { escreva(fileira.juntar("")); }
+    }
+}
+
+classe Aspirador {
+    sala: Sala;
+    lin: inteiro = 0;
+    col: inteiro = 0;
+    rumo: inteiro = 1;      // 0 cima, 1 direita, 2 baixo, 3 esquerda
+    bateria: inteiro;
+    sujeira: inteiro = 0;
+
+    construtor(sala: Sala, bateria: inteiro) {
+        isto.sala = sala;
+        isto.bateria = bateria;
+    }
+
+    limpa() {
+        se isto.sala.piso[isto.lin][isto.col] == `*` { isto.sujeira += 1; }
+        isto.sala.piso[isto.lin][isto.col] = `_`;
+    }
+
+    anda() {
+        var dl = [-1, 0, 1, 0];
+        var dc = [0, 1, 0, -1];
+        var nl = isto.lin + dl[isto.rumo];
+        var nc = isto.col + dc[isto.rumo];
+        isto.bateria -= 1;
+        se isto.sala.livre(nl, nc) {
+            isto.lin = nl;
+            isto.col = nc;
+            isto.limpa();
+        } senao {
+            isto.rumo = (isto.rumo + 1) % 4;
+        }
+    }
+}
+
+var sala = novo Sala(["..*.", ".X.*", "*...", ".*X."]);
+var robo = novo Aspirador(sala, 16);
+robo.limpa();
+enquanto robo.bateria > 0 { robo.anda(); }
+sala.desenho();
+escreva("sujeiras:", robo.sujeira, "parou em", robo.lin, robo.col);

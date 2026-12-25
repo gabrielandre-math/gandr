@@ -1,0 +1,42 @@
+// arvore geral: primeiro filho e proximo irmao
+classe Func {
+    nome: texto;
+    salario: inteiro;
+    filho: Func? = nulo;
+    irmao: Func? = nulo;
+
+    construtor(nome: texto, salario: inteiro) {
+        isto.nome = nome;
+        isto.salario = salario;
+    }
+
+    contrata(outro: Func): Func {
+        // entra na frente dos irmaos
+        outro.irmao = isto.filho;
+        isto.filho = outro;
+        retorna outro;
+    }
+}
+
+funcao imprime(f: Func?, nivel: inteiro) {
+    se f == nulo { retorna; }
+    escreva("  ".repetir(nivel) + f!.nome);
+    imprime(f!.filho, nivel + 1);
+    imprime(f!.irmao, nivel);
+}
+
+funcao folha(f: Func?): inteiro {
+    se f == nulo { retorna 0; }
+    retorna f!.salario + folha(f!.filho) + folha(f!.irmao);
+}
+
+var chefe = novo Func("Celia", 9000);
+var ti = chefe.contrata(novo Func("Heitor", 6000));
+var rh = chefe.contrata(novo Func("Marta", 5500));
+ti.contrata(novo Func("Yuri", 3000));
+var dev = ti.contrata(novo Func("Paula", 4000));
+dev.contrata(novo Func("Estagiario", 900));
+rh.contrata(novo Func("Nando", 2800));
+imprime(chefe, 0);
+escreva("folha total:", folha(chefe));
+escreva("folha da TI:", ti.salario + folha(ti.filho));

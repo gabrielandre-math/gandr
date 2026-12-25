@@ -2,7 +2,7 @@
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
 import { anotarVertices, nomeNaLegenda } from './anotar';
-import { indicesNosBaldes, semNomesNosNos } from './nomes';
+import { comIterador, indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
@@ -10,7 +10,7 @@ import { anotarNomes, semClasseNosNos } from './nome';
 import { comRegua, porCima } from './regua';
 import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
-import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores } from './prontas';
+import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores, voltamDaPausa, vetoresDasPausadas } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -170,6 +170,43 @@ function mostrarFuncoes(p: Passo & { funcoes?: Record<string, { codigo?: string;
     const lembra = (p.funcoes?.[String(id)]?.guarda ?? []).filter(([n]) => !q?.variaveis.some((v) => v.nome === n) && !p.globais.some((g) => g.nome === n));
     if (q && lembra.length) p.quadros = p.quadros.map((x, n) => (n === i ? { ...q, lembra: lembra.length, variaveis: [...q.variaveis, ...lembra.map(([nome, v]) => ({ nome, valor: { ...v } }))] } : x));
   });
+}
+
+/**
+ * Quem é quem nos nomes embaixo das casas. Em `para cada x em v`, `x` está na
+ * casa do item da vez, e não na posição que ele vale. E o índice de quem
+ * chamou só vai para o texto que a função recebeu quando é ele que está na
+ * chamada: `pal(pedaco)` não lê o `resto` de quem chamou, mesmo com as mesmas letras.
+ */
+function donosDosIndices(p: Passo, linhas: (arquivo?: string) => string[]) {
+  const abertas = [p.globais, ...p.quadros.map((q) => q.variaveis)];
+  for (const d of p.desenhos)
+    for (const x of d.apontados ?? []) {
+      const vs = x.campo ? [] : abertas.flatMap((q) => q.filter((y) => y.nome === x.nome && y.valor.tipo === 'inteiro'));
+      if (vs.length && !vs.some((v) => Number(v.valor.texto) === x.valor)) x.item = true;
+    }
+  if (p.quadros.length < 2 || !p.letras?.some((x) => x.apontados?.some((a) => a.longe))) return;
+  const nomes = new Set((linhas(p.arquivo)[p.quadros[p.quadros.length - 2].linha - 1] ?? '').replace(/"[^"]*"/g, '').match(/[\p{L}_][\p{L}\d_]*/gu) ?? []);
+  p.letras = p.letras.map((x) => ({ ...x, apontados: x.apontados.filter((a) => !a.longe || Object.entries(p.usos ?? {}).some(([base, usam]) => nomes.has(base) && usam.includes(a.nome))) }));
+}
+
+/**
+ * O que o programa lê de fora de um objeto, `fichas.quantos`, continua escrito
+ * do lado do nome dele quando ele é uma lista ou uma árvore, que não tem
+ * cartão: sem isso o número só existiria enquanto um método dele roda.
+ */
+function camposDeFora(passos: Passo[], codigos: string[]) {
+  const lidos = new Set(codigos.flatMap((t) => [...t.replace(/"[^"\n]*"/g, '""').matchAll(/(?<![\p{L}\d_.])(?!isto\b)[\p{L}_][\p{L}\d_]*[!?]?(?:\[[^\]\n]*\][!?]?)?\.([\p{L}_][\p{L}\d_]*)(?![\p{L}\d_]|\s*\()/gu)].map((x) => x[1])));
+  if (!lidos.size) return;
+  // o campo que aponta para um nó é uma seta do desenho, também quando ele é nulo
+  const setas = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => Object.entries((d.cena && p.montao[String(d.id)]?.campos) || {}).flatMap(([n, v]) => (ehRef(v) || v.tipo === 'nulo' ? [n] : [])))));
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      const o = d.cena && d.cobre?.includes(d.id) ? p.montao[String(d.id)] : undefined;
+      if (!o?.campos || d.cena!.pecas.some((q) => q.chave === `o${d.id}`)) continue;
+      const cs = Object.entries(o.campos).filter(([n, v]) => lidos.has(n) && !setas.has(n) && !ehRef(v) && !d.apontam?.some(([x]) => x.replace(/^isto\./, '') === n));
+      if (cs.length) d.notas = cs.slice(0, 3).map(([n]) => n);
+    }
 }
 
 /** O campo que só a máquina entende (`estado: <gerador>`) não diz nada na ficha do objeto. */
@@ -457,6 +494,11 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
     p.desenhos = p.desenhos.flatMap((d) => {
       const daClasse = (q: Peca) => /^o\d+$/.test(q.chave ?? '') && doAluno.has(p.montao[q.chave!.slice(1)]?.classe ?? '');
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
+      if (d.topo !== undefined) d.trecho ??= [0, d.topo];
+      if (d.pontas?.length) {
+        const tem = new Set(d.apontados?.map((a) => a.nome));
+        d.apontados = [...(d.apontados ?? []), ...d.pontas.filter(([n]) => !tem.has(n)).map(([nome, valor]) => ({ nome, eixo: 0, valor }))];
+      }
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
         // o núcleo ainda escreve na árvore o índice de um bloco que já fechou
@@ -542,6 +584,8 @@ function usosDe(codigos: string[]): Record<string, string[]> {
       por(nome, [a, b, c].join(' '));
       if (campo) por(campo.slice(1), [a, b, c].join(' '));
     }
+    // só o segundo índice, que é o que anda pelas colunas: em `grupos[p[k]]`, o `k` é a letra de `p`
+    for (const [, nome, x] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[(?:[^[\]]|\[[^[\]]*\])*\]\[([^[\]]*)\]/gu)) por(`${nome}[][]`, x);
     // `v[k]` dentro dos parênteses de uma chamada: `escreva(v[k], w[k])`
     for (const [, nome, x] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]/gu)) por(nome, x);
     for (const [, x, nome] of t.matchAll(/\bpara\s+(?:cada\s+)?(\([^)]*\)|[\p{L}_][\p{L}\d_]*)\s+em\s+(?:isto\.)?([\p{L}_][\p{L}\d_]*)/gu)) por(nome, x);
@@ -625,6 +669,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
           p.casam = casam;
           p.planos = planos;
           p.daLinha = nomesDaLinha(p);
+          donosDosIndices(p, linhas);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
           if (p !== depois) passos.push(p);
@@ -640,6 +685,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       umaLeituraSo(todos);
       prepararCasas(todos);
       nomesDeFora(todos);
+      camposDeFora(todos, [codigo, ...Object.values(arquivos || {})]);
+      comIterador(todos, linhas);
       escolherFormas(todos, doAluno);
       soNaArvore(todos);
       foraDoHeap(todos);
@@ -658,6 +705,8 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       todos.forEach(semPorDentro);
       semSetaDeQuemNaoLiga(todos);
       semSobras(todos);
+      voltamDaPausa(todos);
+      vetoresDasPausadas(todos);
       abrirConstrutores(todos, linhas);
       dentroDasProntas(todos, linhas);
       semClasseNosNos(todos);

@@ -1,0 +1,34 @@
+// os fretes separados pela inicial do destino, e os que saem da mesma cidade
+registro Frete {
+    origem: texto;
+    destino: texto;
+    valor: inteiro;
+}
+
+var fretes = [
+    Frete(origem: "Manaus", destino: "Belem", valor: 90),
+    Frete(origem: "Manaus", destino: "Boa Vista", valor: 70),
+    Frete(origem: "Natal", destino: "Recife", valor: 30),
+    Frete(origem: "Natal", destino: "Belem", valor: 80)
+];
+
+funcao separa(quais: Frete[], k: inteiro): dicionario<caractere, inteiro[]> {
+    var pilhas: dicionario<caractere, inteiro[]> = {};
+    para cada f em quais {
+        var d = f.destino;
+        se nao pilhas.contem(d[k]) { pilhas[d[k]] = []; }
+        pilhas[d[k]].adicionar(f.valor);
+    }
+    retorna pilhas;
+}
+
+var pilhas = separa(fretes, 0);
+var maior = fretes[0];
+para cada f em fretes {
+    se f.valor > maior.valor { maior = f; }
+}
+var soma = 0;
+para cada n em [3, 1, 0, 2] {
+    soma += fretes[n].valor;
+}
+escreva(maior.origem, maior.destino, soma, pilhas);

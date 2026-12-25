@@ -1,0 +1,34 @@
+// existe alguem de quem o recado chega em todos? (vertice raiz)
+const N = 6;
+var passa = [
+    [0, 1, 0, 0, 0, 0],
+    [0, 0, 1, 0, 0, 0],
+    [1, 0, 0, 0, 0, 0],
+    [0, 0, 1, 0, 1, 0],
+    [0, 0, 0, 0, 0, 1],
+    [0, 0, 0, 1, 0, 0],
+];
+var nomes = ["Ari", "Bel", "Cau", "Duda", "Eli", "Fabi"];
+
+funcao recado(p: inteiro, sabe: logico[]) {
+    sabe[p] = verdadeiro;
+    para q em 0..N {
+        se passa[p][q] == 1 e nao sabe[q] { recado(q, sabe); }
+    }
+}
+
+// o ultimo que precisou comecar uma busca e o unico candidato
+var sabe = vetor(N, falso);
+var cand = 0;
+para p em 0..N {
+    se nao sabe[p] {
+        recado(p, sabe);
+        cand = p;
+    }
+}
+var teste = vetor(N, falso);
+recado(cand, teste);
+var chegou = verdadeiro;
+para cada t em teste { se nao t { chegou = falso; } }
+se chegou { escreva(nomes[cand], "consegue avisar todo mundo"); }
+senao { escreva("ninguem consegue; o melhor candidato era", nomes[cand]); }

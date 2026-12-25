@@ -571,7 +571,7 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     type Fila = { pedacos: Pedaco[]; l: Linha; i: number; fecha: boolean; nomes: boolean; w: number; bits?: string; nome?: string; r?: boolean };
     const filas: Fila[] = [];
     ls.forEach((l, i) => {
-      const junta: Pedaco[] = l.junta && i ? [{ s: l.junta, w: l.junta.length * 0.6, fraco: true }] : [];
+      const junta: Pedaco[] = [i ? l.junta : '', l.nega ? 'nao' : ''].flatMap((s) => (s ? [{ s, w: s.length * 0.6, fraco: true }] : []));
       const por = (pedacos: Pedaco[], fecha: boolean, mais: Partial<Fila> = {}) =>
         filas.push({ pedacos, l, i, fecha, nomes: pedacos.some((p) => p.q && p.q.nome !== p.q.valor), w: pedacos.reduce((n, p) => n + p.w, 0) + Math.max(0, pedacos.length - 1) * 0.4 + (fecha && l.fecho ? 0.55 + larguraDoFecho(l.fecho) * 0.92 : 0), ...mais });
       if (l.bits) {
@@ -794,7 +794,9 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       // no fim do gesto, o índice que andou já saiu da casa antiga
       const c = at.get(chave!);
       if (c && (arranjo.cenario === 'matriz' || arranjo.cenario === 'colunas')) c.usado = Math.max(c.usado, parte(u, 0.4, 0.6));
-      if (c) c.uso *= 1 - parte(u, 0.45, 0.62);
+      // duas casas na mesma conta, `minimo(v[a], v[b])`: as duas ficam acesas até o resultado
+      const outra = doOperando(ev.conta!.esq.de, ev.conta!.esq.nome);
+      if (c && !(outra && outra !== chave && /^(peca|casa|cena|par):/.test(outra))) c.uso *= 1 - parte(u, 0.45, 0.62);
     }
     if (caixa) {
       const t = anda(parte(u, 0.7, 0.86));
@@ -1229,7 +1231,9 @@ export function cortarChamada(titulo: string, n: number): string {
   const args = m[2].match(/(?:"[^"]*"?|`[^`]*`?|\([^()]*\)|\[[^\]]*\]|[^,])+/g)?.map((x) => x.trim()) ?? [];
   const junto = () => `${m[1]}(${args.join(', ')})`;
   const ehNome = (x: string) => /^[\p{L}_][\p{L}\d_.]*…?$/u.test(x) && !/^(verdadeiro|falso|nulo)$/.test(x);
-  for (const [serve, fica] of [[ehNome, 3], [ehNome, 0], [(x: string) => /^["`(\[]/.test(x) || / /.test(x), 5]] as [(x: string) => boolean, number][])
+  const comprido = (x: string) => /^["`(\[]/.test(x) || / /.test(x);
+  // `casa(…, 5, …, 4)`: numa recursão são os números que dizem qual chamada é
+  for (const [serve, fica] of [[ehNome, 3], [ehNome, 0], [comprido, 5], [(x: string) => comprido(x) || ehNome(x), 0]] as [(x: string) => boolean, number][])
     for (;;) {
       const sobra = junto().length - n;
       if (sobra <= 0) return junto();
@@ -1239,6 +1243,8 @@ export function cortarChamada(titulo: string, n: number): string {
       // uma lista cortada continua fechada: `[3, 5…]`
       const fim = { '[': ']', '(': ')' }[x[0]] ?? '';
       args[quem[1]] = `${x.replace(/…?[\])]$/, fim ? '' : '$&').slice(0, Math.max(fica, x.length - sobra - 1 - fim.length))}…${fim}`;
+      // só a aspa de abrir não diz nada
+      args[quem[1]] = args[quem[1]].replace(/^["`(\[]…[\])]?$/, '…');
       if (args[quem[1]].length >= quem[0]) break;
     }
   // um número pela metade diria outro valor: sem lugar para eles, fica só o nome

@@ -1,0 +1,28 @@
+// elemento que aparece em mais da metade do vetor, por divisao e conquista
+funcao conta(v: inteiro[], x: inteiro, a: inteiro, b: inteiro): inteiro {
+    var q = 0;
+    para i de a ate b { se v[i] == x { q++; } }
+    retorna q;
+}
+
+funcao major(v: inteiro[], a: inteiro, b: inteiro): inteiro? {
+    se a == b { retorna v[a]; }
+    var m = (a + b) / 2;
+    var esq = major(v, a, m);
+    var dir = major(v, m + 1, b);
+    se esq == dir { retorna esq; }
+    var metade = (b - a + 1) / 2;
+    se esq != nulo {
+        se conta(v, esq!, a, b) > metade { retorna esq; }
+    }
+    se dir != nulo {
+        se conta(v, dir!, a, b) > metade { retorna dir; }
+    }
+    retorna nulo;
+}
+
+var votos = [2, 7, 2, 2, 5, 2, 2, 7];
+var r = major(votos, 0, 7);
+se r == nulo { escreva("ninguem"); } senao { escreva("maioria:", r!); }
+escreva("so os tres ultimos:", major(votos, 5, 7) ?? -1);
+escreva("so os dois primeiros:", major(votos, 0, 1) ?? -1);

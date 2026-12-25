@@ -1,0 +1,24 @@
+// predios lado a lado; maior retangulo que cabe neles
+var alturas = [2, 4, 5, 3, 1, 4, 4, 0];   // o 0 no fim esvazia a pilha
+var pilhaPos = vetor(8, 0);
+var topo = -1;
+var melhorArea = 0;
+var melhorIni, melhorFim = 0, 0;
+
+para i de 0 ate 7 {
+    enquanto topo >= 0 e alturas[pilhaPos[topo]] >= alturas[i] {
+        var alt = alturas[pilhaPos[topo]];
+        topo--;
+        var ini = 0;
+        se topo >= 0 { ini = pilhaPos[topo] + 1; }
+        var area = alt * (i - ini);
+        se area > melhorArea {
+            melhorArea = area;
+            melhorIni = ini;
+            melhorFim = i - 1;
+        }
+    }
+    topo++;
+    pilhaPos[topo] = i;
+}
+escreva("area", melhorArea, "do predio", melhorIni, "ao", melhorFim);

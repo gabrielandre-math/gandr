@@ -66,6 +66,7 @@ export interface PerguntaLida {
   args?: OperandoLido[];
 }
 export interface Conta {
+  arquivo?: string;
   linha: number;
   coluna: number;
   /** O passo que começou a linha. */
@@ -131,6 +132,8 @@ export interface Apontado {
   nome: string;
   eixo: number;
   valor: number;
+  /** Em `para cada x em v`, a casa do item que ela recebeu: o valor dela não é a posição. */
+  item?: boolean;
   /** É um campo do objeto (`topo`), e não uma variável da função. */
   campo?: boolean;
   /** Só guarda uma posição por onde outra passou (`melhor = i`). */
@@ -209,6 +212,12 @@ export interface Desenho {
   inteiro?: Desenho;
   /** O nome dele visto de fora do método: `altos.v` no lugar de `isto.v`. */
   deFora?: string;
+  /** Os campos simples do objeto desenhado que o programa lê de fora dele: `quantos`. O valor vem da memória do momento. */
+  notas?: string[];
+  /** O iterador que anda por esta lista, enquanto um método dele roda. */
+  anda?: number;
+  /** O mesmo, também entre um método e outro: os campos dele que apontam para um nó têm nome no desenho. */
+  iterador?: number;
   /** Numa tabela, as casas em que uma lista de casas do programa está agora. */
   porCima?: number[][];
   /** O nome no alto do bloco, quando não é o da variável. */
@@ -228,6 +237,21 @@ export interface Desenho {
   /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
   chavesDasLinhas?: string[];
   chavesDasColunas?: string[];
+  /** Numa árvore, o nó aponta para o primeiro filho, e cada filho para o irmão seguinte. */
+  irmaos?: boolean;
+  /** Numa tabela, as casas em que um objeto do programa está agora: `sala[robo.lin][robo.col]`. */
+  ocupadas?: [number, number][];
+  /** Uma tabela em que cada casa tem o que um objeto guarda: os vetores que são as linhas dela. */
+  fichas?: number[];
+  /** Quem é cada linha e cada coluna de uma tabela, quando um vetor de textos do programa diz: `times[i]` ao lado de `gols[i][j]`. */
+  nomesDasLinhas?: string[];
+  nomesDasColunas?: string[];
+  /** O vetor é de alturas, e o programa mede retângulos nele: os de agora, com o nome e o valor da maior área que ele já achou. */
+  barras?: { de: number; ate: number; altura: number; entre: boolean; area?: string }[];
+  /** A última casa ocupada de uma pilha escrita num vetor: o que sobrou depois dela não vale mais. */
+  topo?: number;
+  /** As variáveis que dizem onde eles começam e acabam. */
+  pontas?: [string, number][];
   /** Uma função pronta ainda está enchendo este vetor: nenhuma variável o guarda. */
   enche?: boolean;
   /** Num grafo, de quem é o valor escrito embaixo de cada vértice, quando o nome é comprido demais para se repetir em todos. Vazio: agora não há nenhum. */
@@ -287,6 +311,8 @@ export interface Passo {
   /** Os campos (`Caixa.cliente`) que não dizem quem o objeto é, e as classes que vão junto do nome. */
   semNome?: Set<string>;
   comClasse?: Set<string>;
+  /** As classes em que o primeiro texto se repete: o nome leva os dois primeiros. */
+  comDois?: Set<string>;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
   /** As variáveis do bloco que a linha de antes fechou: a cena ainda mostra, mas a linha de agora já não vê. */
@@ -295,7 +321,7 @@ export interface Passo {
   daLinha?: string[];
   /** Em que linha (ou coluna) de cada tabela a primeira letra de um texto fica, quando o código diz: `len[i][j]` com `a[i]` é 0. */
   casam?: Record<string, number>;
-  /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
+  /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`; em `m[][]`, só o segundo índice. */
   usos?: Record<string, string[]>;
 }
 /** Um trecho da execução: ela inteira, quando cabe. */
@@ -331,6 +357,17 @@ const comIndices = (fim: Passo, u: Passo): Desenho[] =>
     });
     return { ...d, apontados: [...ja, ...apontados] };
   });
+
+/**
+ * O lugar de um passo na execução. Um momento do meio da linha tem uma memória
+ * feita só para ele: o lugar é o do passo de onde ela saiu, e nada que vem
+ * depois aparece nele.
+ */
+export function ordemDe(passos: Passo[]): { get(p: Passo): number | undefined } {
+  const [deles, porNumero] = [new Map(passos.map((p, i) => [p, i])), new Map<number, number>()];
+  passos.forEach((p, i) => porNumero.has(p.passo) || porNumero.set(p.passo, i));
+  return { get: (p) => deles.get(p) ?? porNumero.get(p.passo) };
+}
 
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
 export function passosComFim(r: Rastro): Passo[] {

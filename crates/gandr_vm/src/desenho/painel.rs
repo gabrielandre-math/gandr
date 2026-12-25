@@ -47,6 +47,34 @@ pub struct Grade {
     pub rede: Option<Box<Desenho>>,
     /// O nome de cada linha e coluna (os vértices), no lugar dos números.
     pub rotulos: Vec<String>,
+    /// Na cena, o nome de cada linha e o de cada coluna, quando um vetor de
+    /// textos do programa os guarda.
+    pub nomes: [Vec<String>; 2],
+    /// Na cena, um vetor de alturas: os retângulos que o programa mede.
+    pub barras: Option<Alturas>,
+    /// Na cena, a última casa ocupada de uma pilha escrita num vetor (`-1`:
+    /// está vazia).
+    pub topo: Option<i64>,
+}
+
+/// O que o programa mede num vetor de alturas agora: os retângulos, e as
+/// variáveis que dizem onde eles começam e acabam.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Alturas {
+    pub retangulos: Vec<Retangulo>,
+    pub pontas: Vec<(String, usize)>,
+}
+
+/// Um retângulo por cima das barras `de` até `ate`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Retangulo {
+    pub de: usize,
+    pub ate: usize,
+    pub altura: f64,
+    /// Vai de uma parede à outra, e não por cima das barras todas.
+    pub entre: bool,
+    /// A variável que guarda a área dele, se é o maior até agora.
+    pub area: Option<(String, String)>,
 }
 
 /// Objetos com os mesmos campos dentro de um vetor (ou de um dicionário,
@@ -359,6 +387,9 @@ impl<'a> Montador<'a> {
                 linhas,
                 rede,
                 rotulos: Vec::new(),
+                nomes: Default::default(),
+                barras: None,
+                topo: None,
             })
         };
         match c {
@@ -497,6 +528,9 @@ impl<'a> Montador<'a> {
                 linhas,
                 rede,
                 rotulos: Vec::new(),
+                nomes: Default::default(),
+                barras: None,
+                topo: None,
             })
         };
         let forma = match c {
@@ -516,7 +550,12 @@ impl<'a> Montador<'a> {
                     .filter_map(|x| self.caixa(x).map(|(i, _)| i))
                     .collect();
                 self.p.cobertas.extend(&linhas);
-                self.por(id, nome, espera, grade("matriz", linhas));
+                let nomes = self.nomes_da_matriz(id, xs);
+                let mut g = grade("matriz", linhas);
+                if let Conteudo::Grade(g) = &mut g {
+                    g.nomes = nomes;
+                }
+                self.por(id, nome, espera, g);
                 return;
             }
             Caixa::Vetor(_) => "vetor",
@@ -564,7 +603,11 @@ impl<'a> Montador<'a> {
             }
             Caixa::Funcao(_) | Caixa::Nativo(_) => return,
         };
-        let grade = grade(forma, Vec::new());
+        let mut grade = grade(forma, Vec::new());
+        if let (Conteudo::Grade(g), Caixa::Vetor(xs)) = (&mut grade, c) {
+            g.barras = self.retangulos(id, xs);
+            g.topo = self.topo_do_vetor(id).filter(|k| *k < xs.len() as i64);
+        }
         self.por(id, nome, espera, grade);
         self.nos_guardados(c, espera);
     }
@@ -595,6 +638,131 @@ impl<'a> Montador<'a> {
                 _ => {}
             }
         }
+    }
+
+    /// Quem é cada linha e cada coluna: `times[i]` ao lado de `gols[i][j]`.
+    fn nomes_da_matriz(&self, id: u64, xs: &[Visto]) -> [Vec<String>; 2] {
+        let largura = |x: &Visto| match self.caixa(x) {
+            Some((_, Caixa::Vetor(ys))) => ys.len(),
+            _ => 0,
+        };
+        let papeis = self.papeis.get(&id).into_iter().flatten();
+        let (mut linhas, mut colunas) = (Vec::new(), Vec::new());
+        for p in papeis.clone() {
+            linhas.extend(&p.linhas);
+            colunas.extend(&p.colunas);
+        }
+        let colunas_dela = xs.first().map_or(0, largura);
+        let dois_lados = papeis
+            .clone()
+            .any(|p| p.rede == Some(super::indicios::RedeNoCodigo::DoisLados));
+        let certa = xs.iter().all(|x| largura(x) == colunas_dela);
+        let nomes = |fs: &[usize], n: usize| {
+            let achados = self.ctx.nomes_das_posicoes(fs, n, &self.papeis);
+            achados.filter(|_| certa).unwrap_or_default()
+        };
+        let r = [nomes(&linhas, xs.len()), nomes(&colunas, colunas_dela)];
+        // numa tabela quadrada os dois lados costumam ser as mesmas coisas: um
+        // só com nome parece engano
+        match r.iter().filter(|n| !n.is_empty()).count() {
+            1 if xs.len() == colunas_dela && !dois_lados => Default::default(),
+            _ => r,
+        }
+    }
+
+    fn topo_do_vetor(&self, id: u64) -> Option<i64> {
+        let (funcao, nome) = self.papeis.get(&id)?.iter().find_map(|p| p.topo.as_ref())?;
+        let eh = |(i, q): &(usize, &crate::QuadroVisto)| {
+            let dela = if *i == 0 {
+                ""
+            } else {
+                nome_da_funcao(&q.funcao)
+            };
+            dela == funcao
+        };
+        let quadro = self.r.quadros.iter().enumerate().rev().find(eh);
+        let fora = self.r.globais.iter().filter(|_| funcao.is_empty());
+        let mut todas = quadro
+            .into_iter()
+            .flat_map(|(_, q)| &q.variaveis)
+            .chain(fora);
+        match &todas.find(|(n, _)| **n == **nome)?.1 {
+            Visto::Simples { texto, .. } => texto.parse().ok(),
+            Visto::Ref(_) => None,
+        }
+    }
+
+    /// Os retângulos medidos agora, num vetor de alturas. Nulo: os itens dele
+    /// não são alturas.
+    fn retangulos(&self, id: u64, xs: &[Visto]) -> Option<Alturas> {
+        let papel = self.papeis.get(&id)?.iter().find(|p| p.barras)?;
+        let numero = |v: &Visto| match v {
+            Visto::Simples { texto, tipo } if matches!(*tipo, "inteiro" | "real") => {
+                texto.parse::<f64>().ok()
+            }
+            _ => None,
+        };
+        let alturas: Vec<f64> = xs.iter().map(numero).collect::<Option<_>>()?;
+        if alturas.len() < 2 || alturas.iter().any(|x| *x < 0.0) {
+            return None;
+        }
+        let q = self.r.quadros.last();
+        let raso = self.r.quadros.len() < 2;
+        let funcao = q.map_or("", |q| if raso { "" } else { nome_da_funcao(&q.funcao) });
+        let valor = |nome: &str| {
+            let fora = self.r.globais.iter().filter(|_| raso);
+            let mut todas = q.into_iter().flat_map(|q| &q.variaveis).chain(fora);
+            let v = todas.find(|(n, _)| **n == *nome)?;
+            Some((numero(&v.1)?, &v.1))
+        };
+        let medir = |f: &super::indicios::Faixa| {
+            let ini = valor(&f.ini)?.0 as i64;
+            // `b - a` é o vão entre as paredes `a` e `b`, sem faltar nenhuma
+            let falta = f.falta + i64::from(f.entre);
+            let fim = valor(&f.fim)?.0 as i64 + falta;
+            let (de, ate) = (usize::try_from(ini).ok()?, usize::try_from(fim).ok()?);
+            let trecho = alturas.get(de..=ate)?;
+            let menor = match f.entre {
+                true => trecho.first()?.min(*trecho.last()?),
+                false => trecho.iter().copied().reduce(f64::min)?,
+            };
+            let largura = trecho.len() - usize::from(f.entre);
+            if largura == 0 {
+                return None;
+            }
+            if let Some(h) = &f.altura {
+                let altura = valor(h)?.0;
+                // a altura pode ser ainda a do trecho de antes
+                return (altura == menor && altura > 0.0).then_some(Retangulo {
+                    de,
+                    ate,
+                    altura,
+                    entre: f.entre,
+                    area: None,
+                });
+            }
+            let nome = f.area.as_ref()?;
+            let (area, v) = valor(nome)?;
+            (area > 0.0 && area == menor * largura as f64).then(|| Retangulo {
+                de,
+                ate,
+                altura: menor,
+                entre: f.entre,
+                area: Some((nome.clone(), self.ctx.resumo(v))),
+            })
+        };
+        let daqui = || papel.faixas.iter().filter(|f| f.funcao == funcao);
+        let mut r = Alturas {
+            retangulos: daqui().filter_map(medir).collect(),
+            ..Default::default()
+        };
+        for nome in daqui().flat_map(|f| [&f.ini, &f.fim]) {
+            let onde = valor(nome).and_then(|(x, _)| usize::try_from(x as i64).ok());
+            if let Some(k) = onde.filter(|_| r.pontas.iter().all(|(n, _)| n != nome)) {
+                r.pontas.push((nome.clone(), k));
+            }
+        }
+        Some(r)
     }
 
     /// O grafo ou a árvore que o código revela numa coleção que o nome não diz.
@@ -836,6 +1004,9 @@ impl<'a> Montador<'a> {
                         linhas: Vec::new(),
                         rede: None,
                         rotulos: Vec::new(),
+                        nomes: Default::default(),
+                        barras: None,
+                        topo: None,
                     }),
                 );
                 return true;
@@ -1386,6 +1557,9 @@ impl<'a> Montador<'a> {
                 id: dados,
                 forma: "matriz",
                 rotulos: self.ctx.rotulos_de(id, linhas.len()).unwrap_or_default(),
+                nomes: Default::default(),
+                barras: None,
+                topo: None,
                 linhas,
                 rede: Some(Box::new(d)),
             })

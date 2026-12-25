@@ -1,0 +1,25 @@
+// cada assunto tem a sua fileira de livros
+classe Livro {
+    titulo: texto;
+    paginas: inteiro;
+    construtor(titulo: texto, paginas: inteiro) {
+        isto.titulo = titulo;
+        isto.paginas = paginas;
+    }
+}
+
+var estante: dicionario<texto, Livro[]> = {};
+funcao guarda(assunto: texto, livro: Livro) {
+    estante.definirSeAusente(assunto, []);
+    estante[assunto].adicionar(livro);
+}
+guarda("mar", novo Livro("Ondas", 120));
+guarda("ceu", novo Livro("Cometas", 200));
+guarda("mar", novo Livro("Baleias", 90));
+guarda("ceu", novo Livro("Nuvens", 60));
+guarda("mar", novo Livro("Ilhas", 150));
+para cada (assunto, livros) em estante {
+    var total = 0;
+    para cada l em livros { total += l.paginas; }
+    escreva(assunto, total);
+}

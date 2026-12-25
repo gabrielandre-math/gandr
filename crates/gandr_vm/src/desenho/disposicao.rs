@@ -350,6 +350,7 @@ mod testes {
         // 8 com filhos 3 e 10; 3 com 1 e 6; 10 só com a direita 14.
         let arv = Arvore {
             voltas: Vec::new(),
+            irmao: None,
             nos: vec![
                 no("8", vec![Some(1), Some(2)]),
                 no("3", vec![Some(3), Some(4)]),
@@ -384,6 +385,7 @@ mod testes {
     fn floresta_lado_a_lado() {
         let arv = Arvore {
             voltas: Vec::new(),
+            irmao: None,
             nos: vec![no("0", vec![Some(1)]), no("1", vec![]), no("2", vec![])],
             raizes: vec![0, 2],
             binaria: false,

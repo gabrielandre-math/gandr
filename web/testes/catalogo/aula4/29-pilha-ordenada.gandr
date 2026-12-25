@@ -1,0 +1,52 @@
+// ordenar uma pilha usando so outra pilha (nada de vetor)
+classe Prato {
+    peso: inteiro;
+    baixo: Prato?;
+    construtor(peso: inteiro, baixo: Prato?) {
+        isto.peso = peso;
+        isto.baixo = baixo;
+    }
+}
+
+classe PilhaDePratos {
+    topo: Prato? = nulo;
+
+    push(p: inteiro) {
+        isto.topo = novo Prato(p, isto.topo);
+    }
+
+    pop(): inteiro {
+        var sai = isto.topo!;
+        isto.topo = sai.baixo;
+        retorna sai.peso;
+    }
+
+    vazia(): logico { retorna isto.topo == nulo; }
+
+    mostra() {
+        var x = isto.topo;
+        var s = "topo";
+        enquanto x != nulo {
+            s = s + " " + texto(x.peso);
+            x = x.baixo;
+        }
+        escreva(s);
+    }
+}
+
+var pia = novo PilhaDePratos();
+para cada w em [30, 10, 50, 20, 40] { pia.push(w); }
+pia.mostra();
+
+var aux = novo PilhaDePratos();
+enquanto nao pia.vazia() {
+    var mao = pia.pop();
+    enquanto nao aux.vazia() e aux.topo!.peso > mao {
+        pia.push(aux.pop());
+    }
+    aux.push(mao);
+}
+enquanto nao aux.vazia() {
+    pia.push(aux.pop());
+}
+pia.mostra();

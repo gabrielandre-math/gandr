@@ -1,0 +1,26 @@
+algoritmo_teste();
+
+funcao algoritmo_teste() {
+    var M1 = [[1, 7, 3], [7, 4, 5], [3, 5, 6]];
+    var M2 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    var M3 = [[2, 1, 3], [0, 5, 4], [0, 0, 9]];
+    analisa("M1", M1);
+    analisa("M2", M2);
+    analisa("M3", M3);
+}
+
+funcao analisa(nome: texto, M: inteiro[][]) {
+    var n = tamanho(M);
+    var sim = verdadeiro;
+    var ident = verdadeiro;
+    var triSup = verdadeiro;
+    para i em 0..n {
+        para j em 0..n {
+            se M[i][j] != M[j][i] { sim = falso; }
+            se i == j e M[i][j] != 1 { ident = falso; }
+            se i != j e M[i][j] != 0 { ident = falso; }
+            se i > j e M[i][j] != 0 { triSup = falso; }
+        }
+    }
+    escreva(nome, "simetrica:", sim, "identidade:", ident, "triangular superior:", triSup);
+}

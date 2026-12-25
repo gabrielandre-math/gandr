@@ -1,0 +1,60 @@
+// hash com sondagem linear; quando passa de 70% dobra o tamanho e espalha de novo
+registro Par {
+    chave: texto;
+    valor: inteiro;
+}
+
+classe Tabela {
+    privado casas: (Par?)[] = vetor(4, nulo);
+    privado usados: inteiro = 0;
+
+    privado h(s: texto): inteiro {
+        var t = 0;
+        para cada c em s { t = t + c.codigo(); }
+        retorna t % tamanho(isto.casas);
+    }
+
+    privado coloca(p: Par) {
+        var i = isto.h(p.chave);
+        enquanto isto.casas[i] != nulo {
+            se isto.casas[i]!.chave == p.chave {
+                isto.casas[i] = p;
+                retorna;
+            }
+            i = (i + 1) % tamanho(isto.casas);
+        }
+        isto.casas[i] = p;
+        isto.usados += 1;
+    }
+
+    guardar(chave: texto, valor: inteiro) {
+        se (isto.usados + 1) * 10 > tamanho(isto.casas) * 7 {
+            var velha = isto.casas;
+            isto.casas = vetor(tamanho(velha) * 2, nulo);
+            isto.usados = 0;
+            para cada p em velha {
+                se p != nulo { isto.coloca(p!); }
+            }
+            escreva("cresceu para", tamanho(isto.casas));
+        }
+        isto.coloca(Par(chave: chave, valor: valor));
+    }
+
+    busca(chave: texto): inteiro? {
+        var i = isto.h(chave);
+        enquanto isto.casas[i] != nulo {
+            se isto.casas[i]!.chave == chave { retorna isto.casas[i]!.valor; }
+            i = (i + 1) % tamanho(isto.casas);
+        }
+        retorna nulo;
+    }
+}
+
+var ramal = novo Tabela();
+ramal.guardar("rh", 210);
+ramal.guardar("ti", 305);
+ramal.guardar("sala", 118);
+ramal.guardar("copa", 102);
+ramal.guardar("ti", 306);
+ramal.guardar("loja", 440);
+escreva("ti:", ramal.busca("ti"), "copa:", ramal.busca("copa"), "xx:", ramal.busca("xx"));

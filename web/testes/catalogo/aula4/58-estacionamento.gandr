@@ -1,0 +1,73 @@
+enumeracao Tipo { Moto, Carro, Caminhonete }
+
+classe Ticket {
+    placa: texto;
+    tipo: Tipo;
+    entrou: inteiro;
+    vaga: inteiro;
+    construtor(placa: texto, tipo: Tipo, entrou: inteiro, vaga: inteiro) {
+        isto.placa = placa;
+        isto.tipo = tipo;
+        isto.entrou = entrou;
+        isto.vaga = vaga;
+    }
+}
+
+classe Patio {
+    vagas: (Ticket?)[];
+    recebido: inteiro = 0;
+
+    construtor(n: inteiro) { isto.vagas = vetor(n, nulo); }
+
+    entra(placa: texto, tipo: Tipo, hora: inteiro) {
+        para i em 0..tamanho(isto.vagas) {
+            se isto.vagas[i] == nulo {
+                isto.vagas[i] = novo Ticket(placa, tipo, hora, i);
+                escreva(hora, "h:", placa, "na vaga", i);
+                retorna;
+            }
+        }
+        escreva(hora, "h: lotado,", placa, "foi embora");
+    }
+
+    preco(t: Tipo): inteiro {
+        escolha t {
+            caso Tipo.Moto: retorna 3;
+            caso Tipo.Carro: retorna 6;
+            caso Tipo.Caminhonete: retorna 9;
+        }
+    }
+
+    sai(placa: texto, hora: inteiro) {
+        para cada t em isto.vagas {
+            se var tk = t {
+                se tk.placa == placa {
+                    var conta = (hora - tk.entrou) * isto.preco(tk.tipo);
+                    isto.recebido += conta;
+                    isto.vagas[tk.vaga] = nulo;
+                    escreva(hora, "h:", placa, "pagou", conta);
+                    retorna;
+                }
+            }
+        }
+        escreva(placa, "nao esta aqui");
+    }
+
+    mapa(): texto {
+        var s = "";
+        para cada t em isto.vagas { s += se t == nulo { "[ ]" } senao { "[" + t!.placa + "]" }; }
+        retorna s;
+    }
+}
+
+var p = novo Patio(3);
+p.entra("KZP", Tipo.Carro, 8);
+p.entra("MOT", Tipo.Moto, 8);
+p.entra("HIL", Tipo.Caminhonete, 9);
+p.entra("FUS", Tipo.Carro, 10);
+escreva(p.mapa());
+p.sai("MOT", 11);
+p.entra("FUS", Tipo.Carro, 11);
+p.sai("GOL", 12);
+p.sai("KZP", 13);
+escreva(p.mapa(), "recebido:", p.recebido);
