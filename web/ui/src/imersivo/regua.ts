@@ -22,12 +22,15 @@ export interface Regua {
 export interface DoTrecho {
   nome: string;
   lista: string;
+  /** A lista, quando tudo o que ela guarda está escrito na reta. */
+  id?: number;
   de: number;
   ate: number;
 }
 interface Achada {
   nome: string;
   lista: string;
+  id?: number;
   em: Map<Passo, Omit<Regua, 'toda'>>;
 }
 
@@ -60,7 +63,7 @@ function pelosPares(codigo: string, passos: Passo[]): Achada | undefined {
       const vez = numero(daqui(p, a));
       em.set(p, { itens: ns.map((n, i) => ({ n, texto: cortar((itens[i][1].texto ?? '').replace(/^"(.*)"$/, '$1'), 12) })), ...(Number.isFinite(agora) && { agora }), ...(Number.isFinite(agora) && Number.isFinite(vez) && { vez }) });
     }
-    if (certos && maior > 2 && [...em.values()].some((r) => r.agora !== undefined)) return { nome: x, lista, em };
+    if (certos && maior > 2 && [...em.values()].some((r) => r.agora !== undefined)) return { nome: x, lista, id: [...em.values()].some((r) => r.itens.some((i) => i.texto.endsWith('…'))) ? undefined : Number(qual), em };
   }
 }
 
@@ -103,7 +106,7 @@ export function comRegua(passos: Passo[], codigo: string) {
   const r = pelosPares(limpo, passos) ?? peloCaminho(limpo, passos);
   if (!r) return;
   const ns = [...r.em.values()].flatMap((x) => [...x.itens.map((i) => i.n), ...(x.agora === undefined ? [] : [x.agora])]);
-  const toda: DoTrecho = { nome: r.nome, lista: r.lista, de: ns.reduce((a, b) => Math.min(a, b)), ate: ns.reduce((a, b) => Math.max(a, b)) };
+  const toda: DoTrecho = { nome: r.nome, lista: r.lista, id: r.id, de: ns.reduce((a, b) => Math.min(a, b)), ate: ns.reduce((a, b) => Math.max(a, b)) };
   // com um número muito longe dos outros, todos os outros ficariam no mesmo ponto
   const unicos = [...new Set(ns)].sort((a, b) => a - b);
   const vaos = unicos.slice(1).map((n, i) => n - unicos[i]).sort((a, b) => a - b);

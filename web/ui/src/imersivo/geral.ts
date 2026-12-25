@@ -95,6 +95,26 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** Uma função que passa um bom tempo sem nenhuma caixa não guarda o lugar delas: a estrutura fica no meio da tela. */
   const semCaixas = new Set<Passo>();
   const ordem = new Map<string, number>();
+  /** As que já se leem inteiras no grafo ou na árvore delas: a mesma informação duas vezes só cabe numa cena folgada, e quem sai é a tabela, não o desenho. */
+  const repetem = new Set<number>();
+  /** Um vetor curto ainda ensina onde cada nó mora: ele só sai quando a cena ganha com isso. */
+  let comVetorCurto = false;
+  {
+    const comDesenho = new Map<number, [number, number]>();
+    for (const p of passos) {
+      const ids = new Set(p.desenhos.map((d) => d.id));
+      for (const d of p.desenhos) {
+        if (d.id >= 1e9 || d.forma === 'matriz') continue;
+        const [n, k] = comDesenho.get(d.id) ?? [0, 0];
+        comDesenho.set(d.id, [n + 1, k + (ids.has(d.id + 1e9) ? 1 : 0)]);
+      }
+    }
+    for (const [id, [n, k]] of comDesenho) if (k > n * 0.6) repetem.add(id);
+    comVetorCurto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.has(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12));
+    for (const p of passos) if (p.regua?.toda.id !== undefined) repetem.add(p.regua.toda.id);
+  }
+  /** O que uma tabela dessas guarda: com ela fora da cena, a variável que aponta para lá ganha uma caixa. */
+  const daRepetida = new Set(passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : [])))));
   /** De cada função, as vagas das variáveis e a largura que a caixa de cada uma tem do começo ao fim. */
   const vagasDasCaixas = new Map<string, VagasDasCaixas>();
   /** As variáveis que já estão escritas num vértice à vista: não repetem o valor numa caixa. */
@@ -112,7 +132,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const noVertice = nosVertices(p);
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
-      const cs = caixasDe(p, (id) => naFicha.has(id) || guardados.has(id) || !!comLugar?.has(id), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
+      const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
       const classe = classeDe(p);
       const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null };
       vazios.set(classe, v);
@@ -327,23 +347,6 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   let noFim: typeof recursao;
   const pilha = recursao || andaPorNos ? undefined : pilhaDe(passos);
   const formasDasChamadas = (b: Bloco): Montavel => ({ papel: 'chamadas', formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
-  /** As que já se leem inteiras no grafo ou na árvore delas: a mesma informação duas vezes só cabe numa cena folgada, e quem sai é a tabela, não o desenho. */
-  const repetem = new Set<number>();
-  /** Um vetor curto ainda ensina onde cada nó mora: ele só sai quando a cena ganha com isso. */
-  let comVetorCurto = false;
-  {
-    const comDesenho = new Map<number, [number, number]>();
-    for (const p of passos) {
-      const ids = new Set(p.desenhos.map((d) => d.id));
-      for (const d of p.desenhos) {
-        if (d.id >= 1e9 || d.forma === 'matriz') continue;
-        const [n, k] = comDesenho.get(d.id) ?? [0, 0];
-        comDesenho.set(d.id, [n + 1, k + (ids.has(d.id + 1e9) ? 1 : 0)]);
-      }
-    }
-    for (const [id, [n, k]] of comDesenho) if (k > n * 0.6) repetem.add(id);
-    comVetorCurto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.has(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12));
-  }
   const idsDe = (p: Passo) => [...aVista(p).map((d) => d.id), ...(temObjetos(p) ? [OBJETOS] : [])];
   /** As peças de um passo, as que ficam grandes e as que viram uma linha. `soLugar`: só interessa o tamanho. */
   const pecasDe = (e: Montagem, fora: Set<string> | undefined, soLugar = false) => {
@@ -351,7 +354,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const quais = fora?.size ? new Set(idsDe(p).filter((id) => !fora.has(papelDe(id)))) : undefined;
     const repetidas = naTabela(p, quais);
     const ds = aVista(p).filter((d) => (!quais || quais.has(d.id)) && !repetidas.has(d.id));
-    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id) && !(repetem.has(d.id) && ds.some((x) => x.id === d.id + 1e9))).map((d) => recolher(d, e, t, estreita));
+    const recolhidas = aVista(p).filter((d) => !ds.includes(d) && !repetidas.has(d.id) && !(repetem.has(d.id) && (p.regua?.toda.id === d.id || ds.some((x) => x.id === d.id + 1e9)))).map((d) => recolher(d, e, t, estreita));
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));
