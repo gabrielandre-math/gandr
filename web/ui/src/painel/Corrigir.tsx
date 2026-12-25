@@ -74,7 +74,9 @@ function Fila({ fotos, atividadeId, maximo, tipo, contaInicial, agora, mudou }: 
   const [ficam, setFicam] = useState<Set<number>>(new Set());
   const d = fila.dados;
   const lista = useMemo(() => {
-    const todos = (d?.alunos ?? []).slice().sort((a, b) => Number(b.falta_avaliar) - Number(a.falta_avaliar) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    // quem acabou de ser avaliado segue no mesmo lugar: a posição só anda para a frente
+    const pesa = (a: AlunoNaFila) => Number(a.falta_avaliar || (quem === 'avaliar' && ficam.has(a.conta)));
+    const todos = (d?.alunos ?? []).slice().sort((a, b) => pesa(b) - pesa(a) || a.nome.localeCompare(b.nome, 'pt-BR'));
     if (quem === 'avaliar') {
       const so = todos.filter((a) => a.falta_avaliar || ficam.has(a.conta));
       return so.length ? so : todos.filter((a) => a.entregas.length);
