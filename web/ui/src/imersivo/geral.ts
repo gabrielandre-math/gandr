@@ -7,7 +7,7 @@ import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, novo, saidaNoEspaco, type Arranjo, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
-import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
+import { ehRef, recebidas, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, type Bloco } from './planta';
 import { comPapeis, dividir, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
@@ -21,7 +21,7 @@ import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
 import { arvoreDeChamadas, blocoDaPilha, blocoDasChamadas, pilhaDe } from './recursao';
 import { anotarEspera, anotarEsquecidos, anotarParadas, daEspera, moldeDe, emLetras, linhasNaMao, medidaDaCasa, medir, nota, tabelaInteira } from './medidas';
-import { anotarChamadas, anotarForaDeUso, blocosDaCena } from './nucleo';
+import { anotarChamadas, anotarForaDeUso, anotarNos, blocosDaCena } from './nucleo';
 import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras } from './vetor';
 
@@ -36,6 +36,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   anotarParadas(passos);
   anotarChamadas(passos);
   anotarForaDeUso(passos);
+  anotarNos(passos);
   const t = medir(passos, estreita);
   let fichas = acharFichas(passos, estreita);
   let jaSoltos = new WeakMap<Passo, number[]>();
@@ -79,7 +80,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   }
   // casas bem mais largas do que as dos outros esticariam todas: esses ficam à parte
   const casaDe = (id: number) => medidaDaCasa(t, id, estreita).w;
-  const separados = acharParalelos(passos, fichas).flatMap((g) => {
+  const andamJuntos = acharParalelos(passos, fichas);
+  const separados = andamJuntos.flatMap((g) => {
     const fina = Math.min(...g.map(casaDe));
     const largos = g.filter((id) => casaDe(id) > fina * 2.4 && (t.itens.get(id) ?? 0) > 5);
     return largos.length ? [g.filter((id) => !largos.includes(id)), largos] : [g];
@@ -103,6 +105,12 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   let comVetorCurto = false;
   {
     const comDesenho = new Map<number, [number, number]>();
+    // `ligacoes[barata[g]]`: outro vetor guarda posições dela, e o grafo sozinho não diz que número é o de cada ligação
+    const porPosicao = new Set<number>();
+    for (const p of passos)
+      for (const d of p.desenhos) {
+        if (d.forma === 'vetor' && d.rede && d.apontados?.some((a) => /^[^[]+\[/.test(a.nome))) porPosicao.add(d.id);
+      }
     for (const p of passos) {
       const ids = new Set(p.desenhos.map((d) => d.id));
       for (const d of p.desenhos) {
@@ -111,7 +119,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         comDesenho.set(d.id, [n + 1, k + (ids.has(d.id + 1e9) ? 1 : 0)]);
       }
     }
-    for (const [id, [n, k]] of comDesenho) if (k > n * 0.6) repetem.add(id);
+    for (const [id, [n, k]] of comDesenho) if (k > n * 0.6 && !porPosicao.has(id)) repetem.add(id);
     comVetorCurto = passos.some((p) => p.desenhos.some((d) => d.forma === 'vetor' && repetem.has(d.id) && (p.montao[String(d.id)]?.itens?.length ?? 0) <= 12));
     for (const p of passos) if (p.regua?.toda.id !== undefined) repetem.add(p.regua.toda.id);
   }
@@ -194,6 +202,19 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const desenhosDe = new Map<Passo, Desenho[]>();
   // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
   const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
+  /** Os nomes que cada função cria para si: enquanto ela roda, o vetor de fora com o mesmo nome não é o que o código diz. */
+  const proprios = new Map<string, Set<string>>();
+  for (const p of passos) {
+    const q = p.quadros[p.quadros.length - 1];
+    if (p.quadros.length < 2) continue;
+    const s = proprios.get(q.funcao) ?? proprios.set(q.funcao, new Set()).get(q.funcao)!;
+    for (const v of recebidas(q)) s.add(v.nome);
+  }
+  const homonimo = (d: Desenho, p: Passo) => {
+    const q = p.quadros[p.quadros.length - 1];
+    const s = p.quadros.length > 1 ? proprios.get(q.funcao) : undefined;
+    return !!s && d.nomes.length > 0 && d.nomes.every((n) => s.has(n)) && !q.variaveis.some((v) => ehRef(v.valor) && v.valor.ref === d.id % 1e9);
+  };
   {
     const ultimos = new Map<number, Desenho>();
     for (const p of passos) {
@@ -201,7 +222,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       for (const d of p.desenhos) if (fichas.has(d.id)) ultimos.set(d.id, d);
       const faltam = [...ultimos.values()].filter((d) => p.montao[String(d.id)] && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: undefined, apontados: undefined, trecho: undefined }));
       // `_` diz que o valor não interessa
-      desenhosDe.set(p, [...p.desenhos.filter((d) => !naoCabem.has(d.id) && !guardados.has(d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => !d.espera || valem?.has(d.id) || fichas.has(d.id)), ...faltam].map((d) => tabelaInteira(d, p)).sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
+      desenhosDe.set(p, [...p.desenhos.filter((d) => !naoCabem.has(d.id) && !guardados.has(d.id) && !(d.nomes.length && d.nomes.every((n) => n === '_'))).filter((d) => (!d.espera || valem?.has(d.id) || fichas.has(d.id)) && !homonimo(d, p)), ...faltam].map((d) => tabelaInteira(d, p)).sort((a, b) => t.ordem.get(a.id)! - t.ordem.get(b.id)!));
     }
   }
   /** De cada vetor que é linha de uma tabela grande na tela, a tabela e a linha: ele não aparece de novo à parte. */
@@ -247,7 +268,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return new Set(ys).size === ys.length;
   });
 
-  const planos = acharPlanos(passos, paralelos);
+  const planos = acharPlanos(passos, new Map(andamJuntos.flatMap((g) => g.map((id) => [id, g] as const))));
   const retas = acharRetas(passos);
 
   // ----- as peças de um passo -----
