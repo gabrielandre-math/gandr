@@ -1,0 +1,33 @@
+// o menor vira raiz e a ordem do vetor continua sendo a em-ordem
+classe Galho {
+    v: inteiro;
+    esq: Galho? = nulo;
+    dir: Galho? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+}
+
+funcao montar(nums: inteiro[]): Galho {
+    var pilha: Galho[] = [];
+    para cada x em nums {
+        var g = novo Galho(x);
+        var ultimo: Galho? = nulo;
+        enquanto tamanho(pilha) > 0 e pilha.ultimo()!.v > x {
+            ultimo = pilha.removerUltimo();
+        }
+        g.esq = ultimo;
+        se tamanho(pilha) > 0 {
+            pilha.ultimo()!.dir = g;
+        }
+        pilha.adicionar(g);
+    }
+    retorna pilha[0];
+}
+
+funcao mostrar(g: Galho?, nivel: inteiro) {
+    se g == nulo { retorna; }
+    mostrar(g!.dir, nivel + 1);
+    escreva("    ".repetir(nivel) + texto(g!.v));
+    mostrar(g!.esq, nivel + 1);
+}
+
+mostrar(montar([9, 3, 7, 1, 8, 12, 10]), 0);

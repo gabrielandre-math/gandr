@@ -1,0 +1,103 @@
+// sistema de biblioteca com 4 classes
+classe Livro {
+    codigo: inteiro;
+    titulo: texto;
+    autores: texto[];
+    disponivel: logico = verdadeiro;
+
+    construtor(codigo: inteiro, titulo: texto, autores: texto[]) {
+        isto.codigo = codigo;
+        isto.titulo = titulo;
+        isto.autores = autores;
+    }
+}
+
+classe Leitor {
+    nome: texto;
+    historico: texto[] = [];
+
+    construtor(nome: texto) {
+        isto.nome = nome;
+    }
+}
+
+classe Emprestimo {
+    livro: Livro;
+    leitor: Leitor;
+    dias: inteiro;
+
+    construtor(livro: Livro, leitor: Leitor, dias: inteiro) {
+        isto.livro = livro;
+        isto.leitor = leitor;
+        isto.dias = dias;
+    }
+
+    multa(): real {
+        se isto.dias <= 7 {
+            retorna 0;
+        }
+        retorna (isto.dias - 7) * 0.5;
+    }
+}
+
+classe Biblioteca {
+    acervo: dicionario<inteiro, Livro> = {};
+    leitores: dicionario<texto, Leitor> = {};
+    emprestimos: Emprestimo[] = [];
+    vezes: dicionario<texto, inteiro> = {};
+
+    cadastrarLivro(livro: Livro) {
+        isto.acervo[livro.codigo] = livro;
+    }
+
+    cadastrarLeitor(nome: texto) {
+        isto.leitores[nome] = novo Leitor(nome);
+    }
+
+    emprestar(codigo: inteiro, nome: texto, dias: inteiro) {
+        var livro = isto.acervo[codigo];
+        var leitor = isto.leitores[nome];
+        se nao livro.disponivel {
+            escreva(livro.titulo, "ja esta emprestado");
+            retorna;
+        }
+        livro.disponivel = falso;
+        leitor.historico.adicionar(livro.titulo);
+        isto.emprestimos.adicionar(novo Emprestimo(livro, leitor, dias));
+        isto.vezes[livro.titulo] = isto.vezes.obter(livro.titulo, 0) + 1;
+        escreva(nome, "levou", livro.titulo);
+    }
+
+    devolver(codigo: inteiro) {
+        para i em 0..tamanho(isto.emprestimos) {
+            var atual = isto.emprestimos[i];
+            se atual.livro.codigo == codigo {
+                atual.livro.disponivel = verdadeiro;
+                isto.emprestimos.remover(i);
+                escreva(atual.leitor.nome, "devolveu, multa", formatar(atual.multa(), casas: 2));
+                retorna;
+            }
+        }
+        escreva("esse livro nao estava emprestado");
+    }
+}
+
+var b = novo Biblioteca();
+b.cadastrarLivro(novo Livro(1, "Dom Casmurro", ["Machado de Assis"]));
+b.cadastrarLivro(novo Livro(2, "Algoritmos", ["Cormen", "Leiserson", "Rivest", "Stein"]));
+b.cadastrarLivro(novo Livro(3, "Vidas Secas", ["Graciliano Ramos"]));
+b.cadastrarLeitor("Ana");
+b.cadastrarLeitor("Bia");
+
+b.emprestar(2, "Ana", 10);
+b.emprestar(2, "Bia", 3);
+b.emprestar(1, "Bia", 5);
+b.devolver(2);
+b.emprestar(2, "Bia", 7);
+b.devolver(3);
+
+para cada (nome, leitor) em b.leitores {
+    escreva(nome, "ja leu", leitor.historico);
+}
+escreva(b.vezes);
+escreva("emprestados agora:", tamanho(b.emprestimos));

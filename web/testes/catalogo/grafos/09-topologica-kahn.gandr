@@ -1,0 +1,33 @@
+var materias = ["Calculo 1", "Algoritmos", "Calculo 2", "Estruturas", "Grafos", "IHC"];
+var requisito = [(0, 2), (1, 3), (3, 4), (2, 4), (1, 5)];
+
+var entrada = vetor(6, 0);
+para cada r em requisito {
+    entrada[r.1] += 1;
+}
+
+var livres: inteiro[] = [];
+para i em 0..6 {
+    se entrada[i] == 0 {
+        livres.adicionar(i);
+    }
+}
+
+var plano: texto[] = [];
+enquanto nao livres.vazio() {
+    var m = livres.remover(0);
+    plano.adicionar(materias[m]);
+    para cada (antes, depois) em requisito {
+        se antes == m {
+            entrada[depois] -= 1;
+            se entrada[depois] == 0 {
+                livres.adicionar(depois);
+            }
+        }
+    }
+}
+se tamanho(plano) < tamanho(materias) {
+    escreva("tem ciclo nos requisitos");
+} senao {
+    escreva(plano.juntar(", "));
+}

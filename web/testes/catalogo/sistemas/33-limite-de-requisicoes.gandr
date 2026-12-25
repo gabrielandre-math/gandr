@@ -1,0 +1,19 @@
+// no maximo 3 pedidos por usuario a cada 10 segundos
+var log = [(1, "ana"), (2, "ana"), (4, "bob"), (5, "ana"), (8, "ana"), (12, "ana"), (13, "bob"), (13, "ana")];
+var janela: dicionario<texto, inteiro[]> = {};
+var barrados = 0;
+para cada (seg, quem) em log {
+    janela.definirSeAusente(quem, []);
+    var fila = janela[quem];
+    enquanto nao fila.vazio() e fila[0] <= seg - 10 {
+        fila.removerPrimeiro();
+    }
+    se tamanho(fila) < 3 {
+        fila.adicionar(seg);
+        escreva("${seg}s", quem, "passa", fila);
+    } senao {
+        barrados += 1;
+        escreva("${seg}s", quem, "BARRADO", fila);
+    }
+}
+escreva("barrados:", barrados);

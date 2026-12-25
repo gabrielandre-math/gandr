@@ -1,0 +1,42 @@
+var pontos = [(1.0, 1.0), (2.0, 1.0), (1.0, 2.0), (8.0, 8.0), (9.0, 8.0), (8.0, 9.0)];
+var centros = [(1.0, 1.0), (2.0, 1.0)];
+var turma = vetor(tamanho(pontos), -1);
+var mudou = verdadeiro;
+var rodada = 0;
+enquanto mudou {
+    mudou = falso;
+    rodada += 1;
+    para i em 0..tamanho(pontos) {
+        var perto = 0;
+        var menor = 1000.0;
+        para c em 0..tamanho(centros) {
+            var dx = pontos[i].0 - centros[c].0;
+            var dy = pontos[i].1 - centros[c].1;
+            var d = dx * dx + dy * dy;
+            se d < menor {
+                menor = d;
+                perto = c;
+            }
+        }
+        se turma[i] != perto {
+            turma[i] = perto;
+            mudou = verdadeiro;
+        }
+    }
+    para c em 0..tamanho(centros) {
+        var sx = 0.0;
+        var sy = 0.0;
+        var q = 0;
+        para i em 0..tamanho(pontos) {
+            se turma[i] == c {
+                sx += pontos[i].0;
+                sy += pontos[i].1;
+                q += 1;
+            }
+        }
+        se q > 0 {
+            centros[c] = (arredondar(sx / q, 2), arredondar(sy / q, 2));
+        }
+    }
+    escreva("rodada", rodada, turma, centros);
+}

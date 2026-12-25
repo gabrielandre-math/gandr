@@ -1,0 +1,37 @@
+// falha[i] = maior comeco do molde que tambem termina em i
+funcao montarFalha(molde: texto): inteiro[] {
+    var falha = vetor(tamanho(molde), 0);
+    var k = 0;
+    para i em 1..tamanho(molde) {
+        enquanto k > 0 e molde[i] != molde[k] {
+            k = falha[k - 1];
+        }
+        se molde[i] == molde[k] {
+            k += 1;
+        }
+        falha[i] = k;
+    }
+    retorna falha;
+}
+
+funcao kmp(txt: texto, molde: texto): inteiro[] {
+    var falha = montarFalha(molde);
+    var achados: inteiro[] = [];
+    var q = 0;
+    para i em 0..tamanho(txt) {
+        enquanto q > 0 e txt[i] != molde[q] {
+            q = falha[q - 1];
+        }
+        se txt[i] == molde[q] {
+            q += 1;
+        }
+        se q == tamanho(molde) {
+            achados.adicionar(i - q + 1);
+            q = falha[q - 1];
+        }
+    }
+    retorna achados;
+}
+
+escreva("falha:", montarFalha("abaab"));
+escreva("achou em:", kmp("abaabaabcab", "abaab"));

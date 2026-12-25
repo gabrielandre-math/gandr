@@ -1,0 +1,52 @@
+classe Livro {
+    titulo: texto;
+    leitor: Leitor? = nulo;
+    espera: Leitor[] = [];
+    construtor(titulo: texto) { isto.titulo = titulo; }
+}
+
+classe Leitor {
+    nome: texto;
+    livros: Livro[] = [];
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Biblioteca {
+    empresta(l: Livro, p: Leitor) {
+        se l.leitor != nulo {
+            l.espera.adicionar(p);
+            escreva(p.nome, "entra na fila de", l.titulo);
+        } senao se tamanho(p.livros) >= 2 {
+            escreva(p.nome, "ja tem dois livros");
+        } senao {
+            l.leitor = p;
+            p.livros.adicionar(l);
+            escreva(p.nome, "leva", l.titulo);
+        }
+    }
+
+    devolve(l: Livro) {
+        var p = l.leitor!;
+        p.livros = p.livros.filtrar(x => nao mesmo(x, l));
+        l.leitor = nulo;
+        escreva(p.nome, "devolve", l.titulo);
+        se nao l.espera.vazio() {
+            isto.empresta(l, l.espera.removerPrimeiro());
+        }
+    }
+}
+
+var b = novo Biblioteca();
+var dom = novo Livro("Dom Casmurro");
+var vidas = novo Livro("Vidas Secas");
+var hora = novo Livro("A Hora da Estrela");
+var iara = novo Leitor("Iara");
+var joao = novo Leitor("Joao");
+b.empresta(dom, iara);
+b.empresta(vidas, iara);
+b.empresta(hora, iara);
+b.empresta(dom, joao);
+b.devolve(dom);
+b.empresta(hora, iara);
+escreva("Iara:", iara.livros.mapear(l => l.titulo));
+escreva("Joao:", joao.livros.mapear(l => l.titulo));

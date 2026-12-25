@@ -1,0 +1,47 @@
+classe Quadro {
+    x: inteiro;
+    y: inteiro;
+    lado: inteiro;
+    pontos: (inteiro, inteiro)[] = [];
+    partes: Quadro[] = [];
+
+    construtor(x: inteiro, y: inteiro, lado: inteiro) {
+        isto.x = x;
+        isto.y = y;
+        isto.lado = lado;
+    }
+
+    por(p: (inteiro, inteiro)) {
+        se tamanho(isto.partes) > 0 {
+            isto.parteDe(p).por(p);
+            retorna;
+        }
+        isto.pontos.adicionar(p);
+        se tamanho(isto.pontos) > 2 e isto.lado > 1 {
+            var m = isto.lado / 2;
+            isto.partes = [novo Quadro(isto.x, isto.y, m), novo Quadro(isto.x + m, isto.y, m), novo Quadro(isto.x, isto.y + m, m), novo Quadro(isto.x + m, isto.y + m, m)];
+            var antigos = isto.pontos;
+            isto.pontos = [];
+            para cada a em antigos { isto.parteDe(a).por(a); }
+        }
+    }
+
+    parteDe(p: (inteiro, inteiro)): Quadro {
+        var m = isto.lado / 2;
+        var q = 0;
+        se p.0 >= isto.x + m { q += 1; }
+        se p.1 >= isto.y + m { q += 2; }
+        retorna isto.partes[q];
+    }
+
+    mostra(nivel: inteiro) {
+        escreva("  ".repetir(nivel) + "quadro", isto.x, isto.y, "lado", isto.lado, isto.pontos);
+        para cada f em isto.partes { f.mostra(nivel + 1); }
+    }
+}
+
+var mapa = novo Quadro(0, 0, 8);
+para cada p em [(1, 1), (6, 2), (2, 5), (7, 7), (1, 3), (0, 0), (5, 6)] {
+    mapa.por(p);
+}
+mapa.mostra(0);

@@ -1,0 +1,32 @@
+// ilhas ligadas por pontes; pontes guardadas como tuplas
+var pontes = [(0, 1), (1, 2), (3, 4), (5, 6), (6, 7), (5, 7)];
+var qtdIlhas = 9;
+var viz: inteiro[][] = [];
+para i em 0..qtdIlhas {
+    viz.adicionar([]);
+}
+para cada (a, b) em pontes {
+    viz[a].adicionar(b);
+    viz[b].adicionar(a);
+}
+
+var grupo = vetor(qtdIlhas, 0);
+
+funcao pintar(ilha: inteiro, cor: inteiro) {
+    grupo[ilha] = cor;
+    para cada outra em viz[ilha] {
+        se grupo[outra] == 0 {
+            pintar(outra, cor);
+        }
+    }
+}
+
+var total = 0;
+para i em 0..qtdIlhas {
+    se grupo[i] == 0 {
+        total++;
+        pintar(i, total);
+    }
+}
+escreva("arquipelagos:", total);
+escreva("grupo de cada ilha:", grupo);

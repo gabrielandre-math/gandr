@@ -1,0 +1,28 @@
+var destino = [2, 0, 5, 3, 6, 1, 4];
+var vista = vetor(tamanho(destino), falso);
+var ciclos: inteiro[][] = [];
+
+para i em 0..tamanho(destino) {
+    se vista[i] { continua; }
+    var c: inteiro[] = [];
+    var j = i;
+    enquanto nao vista[j] {
+        vista[j] = verdadeiro;
+        c.adicionar(j);
+        j = destino[j];
+    }
+    ciclos.adicionar(c);
+    escreva("ciclo", c);
+}
+
+funcao mdc(a: inteiro, b: inteiro): inteiro {
+    enquanto b != 0 { a, b = b, a % b; }
+    retorna a;
+}
+
+var ordem = 1;
+para cada c em ciclos {
+    ordem = ordem / mdc(ordem, tamanho(c)) * tamanho(c);
+}
+escreva("volta ao comeco depois de", ordem, "aplicacoes");
+escreva("trocas para arrumar:", tamanho(destino) - tamanho(ciclos));

@@ -1,0 +1,8 @@
+var n = 0;
+repita
+    n += 1;
+    se n == 3 entao
+        escreva("tres");
+    fimse
+ate n >= 5;
+escreva(n);

@@ -1,0 +1,44 @@
+classe Navio {
+    nome: texto;
+    casas: texto[];
+    construtor(nome: texto, casas: texto[]) {
+        isto.nome = nome;
+        isto.casas = casas;
+    }
+    acerta(tiro: texto): logico {
+        var i = isto.casas.indice(tiro);
+        se i == nulo {
+            retorna falso;
+        }
+        isto.casas.remover(i!);
+        retorna verdadeiro;
+    }
+}
+
+var esquadra = [novo Navio("lancha", ["B2"]), novo Navio("fragata", ["D1", "D2", "D3"])];
+var mar = [vetor(4, "~") para cada i em 0..4];
+var tiros = 0;
+para cada tiro em ["A1", "D2", "D1", "B2", "C4", "D3"] {
+    var col = tiro[0].codigo() - `A`.codigo();
+    var lin = inteiro(tiro[1]) - 1;
+    tiros += 1;
+    var marca = "o";
+    para cada n em esquadra {
+        se n.acerta(tiro) {
+            marca = "X";
+            se n.casas.vazio() {
+                escreva("afundou", n.nome);
+            }
+        }
+    }
+    mar[lin][col] = marca;
+    escreva(tiro, se marca == "X" { "fogo" } senao { "agua" });
+    esquadra = esquadra.filtrar(n => nao n.casas.vazio());
+    se esquadra.vazio() {
+        sustar;
+    }
+}
+para cada l em mar {
+    escreva(l.juntar(" "));
+}
+escreva("venceu com", tiros, "tiros");

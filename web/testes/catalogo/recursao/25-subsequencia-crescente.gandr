@@ -1,0 +1,27 @@
+var alturas = [5, 2, 8, 6, 3, 6, 9, 7];
+var qtd = tamanho(alturas);
+var comp = vetor(qtd, 1);
+var veioDe = vetor(qtd, -1);
+
+para i em 1..qtd {
+    para j em 0..i {
+        se alturas[j] < alturas[i] e comp[j] + 1 > comp[i] {
+            comp[i] = comp[j] + 1;
+            veioDe[i] = j;
+        }
+    }
+}
+
+var fim = 0;
+para i em 1..qtd {
+    se comp[i] > comp[fim] { fim = i; }
+}
+
+var seq: inteiro[] = [];
+var p = fim;
+enquanto p != -1 {
+    seq.inserir(0, alturas[p]);
+    p = veioDe[p];
+}
+escreva("comprimento:", comp[fim]);
+escreva("sequencia:", seq);

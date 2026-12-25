@@ -1,0 +1,33 @@
+// 2x3 com largura; o estado inteiro e um texto
+var comeco = "413025";
+var alvo = "123450";
+var vizinhas = [[1, 3], [0, 2, 4], [1, 5], [0, 4], [1, 3, 5], [2, 4]];
+var veio = {comeco: ""};
+var fila = [comeco];
+var abertos = 0;
+enquanto nao fila.vazio() e nao veio.contem(alvo) e abertos < 60 {
+    var s = fila.remover(0);
+    abertos += 1;
+    var vazio1 = s.encontrar("0")!;
+    para cada v em vizinhas[vazio1] {
+        var pecas = [texto(c) para cada c em s];
+        pecas[vazio1], pecas[v] = pecas[v], pecas[vazio1];
+        var novo1 = pecas.juntar("");
+        se nao veio.contem(novo1) {
+            veio[novo1] = s;
+            fila.adicionar(novo1);
+        }
+    }
+}
+var volta: texto[] = [];
+var e1 = alvo;
+enquanto e1 != "" {
+    volta.inserir(0, e1);
+    e1 = veio[e1];
+}
+para cada s em volta {
+    escreva(s.fatiar(0, 3));
+    escreva(s.fatiar(3, 6));
+    escreva("---");
+}
+escreva("movimentos:", tamanho(volta) - 1, "estados abertos:", abertos);

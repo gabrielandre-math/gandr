@@ -1,0 +1,28 @@
+// arranca as folhas em rodadas ate sobrar o meio
+var liga = [[1], [0, 2], [1, 3, 5], [2, 4], [3], [2, 6], [5, 7], [6]];
+var grau = [tamanho(x) para cada x em liga];
+var folhas: inteiro[] = [];
+para i em 0..tamanho(liga) {
+    se grau[i] == 1 {
+        folhas.adicionar(i);
+    }
+}
+var restam = tamanho(liga);
+enquanto restam > 2 {
+    escreva("tirando", folhas);
+    restam -= tamanho(folhas);
+    var novas: inteiro[] = [];
+    para cada f em folhas {
+        grau[f] = 0;
+        para cada v em liga[f] {
+            se grau[v] > 0 {
+                grau[v] -= 1;
+                se grau[v] == 1 {
+                    novas.adicionar(v);
+                }
+            }
+        }
+    }
+    folhas = novas;
+}
+escreva("centro:", folhas);

@@ -1,0 +1,34 @@
+// cada estagiario numa vaga: troca quem ja estava se for preciso
+var nomes = ["Ana", "Beto", "Cris", "Duda"];
+var serve = [[0, 1], [0], [1, 2], [2, 3]];
+var dono = vetor(4, -1);
+var olhada = vetor(4, falso);
+
+funcao tenta(quem: inteiro): logico {
+    para cada vaga em serve[quem] {
+        se olhada[vaga] {
+            continua;
+        }
+        olhada[vaga] = verdadeiro;
+        se dono[vaga] == -1 ou tenta(dono[vaga]) {
+            dono[vaga] = quem;
+            retorna verdadeiro;
+        }
+    }
+    retorna falso;
+}
+
+var pares = 0;
+para q em 0..4 {
+    olhada = vetor(4, falso);
+    se tenta(q) {
+        pares += 1;
+    }
+    escreva("depois de", nomes[q], dono);
+}
+para vaga em 0..4 {
+    se dono[vaga] >= 0 {
+        escreva("vaga", vaga, "->", nomes[dono[vaga]]);
+    }
+}
+escreva("pares:", pares);

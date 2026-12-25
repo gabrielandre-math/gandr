@@ -1,0 +1,21 @@
+var candidatos = [153, 154, 370, 1634, 9475];
+para cada num em candidatos {
+    var casas = 0;
+    var t = num;
+    enquanto t > 0 {
+        casas += 1;
+        t = t / 10;
+    }
+    var soma = 0;
+    t = num;
+    enquanto t > 0 {
+        var alg = t % 10;
+        soma += alg ** casas;
+        t = t / 10;
+    }
+    se soma == num {
+        escreva(num, "e numero de Armstrong");
+    } senao {
+        escreva(num, "nao e, a soma deu", soma);
+    }
+}

@@ -18,6 +18,7 @@
 mod atividade;
 mod conta;
 mod hospedagem;
+mod mensageria;
 mod notas;
 mod painel;
 
@@ -106,6 +107,8 @@ struct Estado {
     ultimos_avisos: i64,
     /// O erro da última cópia de segurança, se ela falhou.
     erro_do_backup: Option<String>,
+    /// Quando saiu cada e-mail do último minuto (o ritmo de envio).
+    enviados: Vec<i64>,
 }
 
 impl Estado {

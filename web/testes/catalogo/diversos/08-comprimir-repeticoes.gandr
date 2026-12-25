@@ -1,0 +1,26 @@
+funcao comprimir(original: texto): texto {
+    var res = "";
+    var i = 0;
+    enquanto i < tamanho(original) {
+        var letra = original[i];
+        var qtd = 0;
+        enquanto i < tamanho(original) e original[i] == letra {
+            qtd += 1;
+            i += 1;
+        }
+        res += texto(letra) + texto(qtd);
+    }
+    retorna res;
+}
+
+funcao expandir(comp: texto): texto {
+    var res = "";
+    para j de 0 ate tamanho(comp) - 2 passo 2 {
+        res += texto(comp[j]).repetir(inteiro(comp[j + 1]));
+    }
+    retorna res;
+}
+
+var pequeno = comprimir("aaabbccccd");
+escreva(pequeno);
+escreva(expandir(pequeno));

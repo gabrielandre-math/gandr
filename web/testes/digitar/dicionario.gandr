@@ -1,0 +1,11 @@
+var notas = {
+    "Ana": 9.5,
+    "Bia": [
+        7,
+        8
+    ],
+    "Caio": {
+        "p1": 1
+    }
+};
+escreva(notas);

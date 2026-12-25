@@ -1,0 +1,48 @@
+// uniao por tamanho e busca com compressao de caminho
+classe Grupos {
+    chefe: inteiro[];
+    qtos: inteiro[];
+    total: inteiro;
+
+    construtor(n: inteiro) {
+        isto.chefe = [i para cada i em 0..n];
+        isto.qtos = vetor(n, 1);
+        isto.total = n;
+    }
+
+    achar(x: inteiro): inteiro {
+        se isto.chefe[x] != x {
+            isto.chefe[x] = isto.achar(isto.chefe[x]);
+        }
+        retorna isto.chefe[x];
+    }
+
+    unir(x: inteiro, y: inteiro): logico {
+        var cx = isto.achar(x);
+        var cy = isto.achar(y);
+        se cx == cy {
+            retorna falso;
+        }
+        se isto.qtos[cx] < isto.qtos[cy] {
+            cx, cy = cy, cx;
+        }
+        isto.chefe[cy] = cx;
+        isto.qtos[cx] += isto.qtos[cy];
+        isto.total--;
+        retorna verdadeiro;
+    }
+}
+
+var g = novo Grupos(8);
+var amizades = [(0, 1), (2, 3), (1, 3), (4, 5), (5, 6), (6, 4), (3, 6)];
+para cada (a, b) em amizades {
+    se g.unir(a, b) {
+        escreva(a, "com", b, "->", g.chefe);
+    } senao {
+        escreva(a, "e", b, "ja eram do mesmo grupo");
+    }
+}
+escreva("antes da busca: ", g.chefe);
+escreva("chefe do 6:", g.achar(6));
+escreva("depois da busca:", g.chefe);
+escreva("grupos:", g.total);

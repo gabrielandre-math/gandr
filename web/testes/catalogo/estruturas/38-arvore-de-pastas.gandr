@@ -1,0 +1,47 @@
+classe Pasta {
+    nome: texto;
+    kb: inteiro;
+    dentro: Pasta[] = [];
+
+    construtor(nome: texto, kb: inteiro = 0) {
+        isto.nome = nome;
+        isto.kb = kb;
+    }
+
+    criar(nome: texto, kb: inteiro = 0): Pasta {
+        var nova = novo Pasta(nome, kb);
+        isto.dentro.adicionar(nova);
+        retorna nova;
+    }
+
+    peso(): inteiro {
+        var t = isto.kb;
+        para cada item em isto.dentro {
+            t += item.peso();
+        }
+        retorna t;
+    }
+}
+
+funcao listar(p: Pasta, recuo: texto) {
+    se tamanho(p.dentro) == 0 {
+        escreva(recuo + p.nome, p.kb);
+    } senao {
+        escreva(recuo + p.nome + "/", p.peso());
+    }
+    para cada item em p.dentro {
+        listar(item, recuo + "   ");
+    }
+}
+
+var casa = novo Pasta("faculdade");
+var prog = casa.criar("programacao");
+prog.criar("trabalho1.gandr", 4);
+prog.criar("trabalho2.gandr", 7);
+casa.criar("notas.txt", 1);
+var calc = casa.criar("calculo");
+calc.criar("lista.pdf", 80);
+var provas = calc.criar("provas");
+provas.criar("p1.pdf", 35);
+
+listar(casa, "");

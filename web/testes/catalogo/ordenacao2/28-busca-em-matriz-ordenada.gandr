@@ -1,0 +1,26 @@
+// linhas e colunas crescem: comeca no canto de cima da direita
+var precos = [
+    [2, 5, 9, 14, 20],
+    [4, 7, 11, 17, 25],
+    [8, 10, 16, 22, 30],
+    [12, 18, 23, 26, 34]
+];
+
+funcao achar(x: inteiro) {
+    var l = 0;
+    var c = tamanho(precos[0]) - 1;
+    var olhadas = 0;
+    enquanto l < tamanho(precos) e c >= 0 {
+        olhadas++;
+        se precos[l][c] == x {
+            escreva(x, "na linha", l, "coluna", c, "olhadas", olhadas);
+            retorna;
+        }
+        se precos[l][c] > x { c--; } senao { l++; }
+    }
+    escreva(x, "nao tem, olhadas", olhadas);
+}
+
+achar(16);
+achar(12);
+achar(19);

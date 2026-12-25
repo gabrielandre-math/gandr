@@ -1,0 +1,21 @@
+var n = 4;
+var lances = [vetor(n, -1) para cada i em 0..n];
+var pulos = [(1, 2), (2, 1), (-1, 2), (-2, 1), (1, -2), (2, -1), (-1, -2), (-2, -1)];
+lances[0][0] = 0;
+var fila = [(0, 0)];
+var alvo = (3, 3);
+enquanto nao fila.vazio() e lances[alvo.0][alvo.1] < 0 {
+    var (x, y) = fila.remover(0);
+    para cada (a, b) em pulos {
+        var nx = x + a;
+        var ny = y + b;
+        se nx >= 0 e ny >= 0 e nx < n e ny < n e lances[nx][ny] < 0 {
+            lances[nx][ny] = lances[x][y] + 1;
+            fila.adicionar((nx, ny));
+        }
+    }
+}
+para cada linha em lances {
+    escreva(linha);
+}
+escreva("do canto ao outro canto:", lances[alvo.0][alvo.1], "lances");

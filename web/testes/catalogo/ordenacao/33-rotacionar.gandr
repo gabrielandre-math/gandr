@@ -1,0 +1,26 @@
+// gira o vetor k casas para a direita com tres inversoes
+funcao inverte(dias: texto[], a: inteiro, b: inteiro) {
+    enquanto a < b {
+        var guardado = dias[a];
+        dias[a] = dias[b];
+        dias[b] = guardado;
+        a++;
+        b--;
+    }
+}
+
+var semana = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
+var k = 3;
+var n = tamanho(semana);
+inverte(semana, 0, n - 1);
+inverte(semana, 0, k - 1);
+inverte(semana, k, n - 1);
+escreva("girou", k, "->", semana);
+
+// uma casa para a esquerda, do jeito simples
+var sai = semana[0];
+para i em 0..n - 1 {
+    semana[i] = semana[i + 1];
+}
+semana[n - 1] = sai;
+escreva("voltou 1 ->", semana);

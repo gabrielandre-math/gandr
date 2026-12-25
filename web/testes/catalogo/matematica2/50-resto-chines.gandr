@@ -1,0 +1,13 @@
+// x mod 3 = 2, x mod 5 = 3, x mod 7 = 2
+var restos = [2, 3, 2];
+var modulos = [3, 5, 7];
+var x = restos[0];
+var salto = modulos[0];
+para i em 1..tamanho(modulos) {
+    enquanto x % modulos[i] != restos[i] {
+        x += salto;
+    }
+    salto *= modulos[i];
+    escreva("ate o mod", modulos[i], "serve", x, "de", salto, "em", salto);
+}
+escreva("menor numero:", x);

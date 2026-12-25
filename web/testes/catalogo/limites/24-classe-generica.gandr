@@ -1,0 +1,51 @@
+// pilha generica feita com nos ligados
+classe No<T> {
+    valor: T;
+    abaixo: No<T>?;
+
+    construtor(valor: T, abaixo: No<T>?) {
+        isto.valor = valor;
+        isto.abaixo = abaixo;
+    }
+}
+
+classe Pilha<T> {
+    privado topo: No<T>? = nulo;
+    privado quantos: inteiro = 0;
+
+    empilhar(x: T) {
+        isto.topo = novo No<T>(x, isto.topo);
+        isto.quantos += 1;
+    }
+
+    desempilhar(): T {
+        se isto.vazia() {
+            falhar ErroDeValor("pilha vazia");
+        }
+        var no = isto.topo!;
+        isto.topo = no.abaixo;
+        isto.quantos -= 1;
+        retorna no.valor;
+    }
+
+    vazia(): logico {
+        retorna isto.quantos == 0;
+    }
+}
+
+var numeros = novo Pilha<inteiro>();
+para i de 1 ate 5 {
+    numeros.empilhar(i * 10);
+}
+var letras = novo Pilha<texto>();
+para cada palavra em ["gato", "casa", "sol"] {
+    letras.empilhar(palavra);
+}
+enquanto nao numeros.vazia() {
+    escreva(numeros.desempilhar(), fim: " ");
+}
+escreva();
+enquanto nao letras.vazia() {
+    escreva(letras.desempilhar(), fim: " ");
+}
+escreva();

@@ -1,0 +1,53 @@
+// folhas guardam tudo e ficam ligadas; dentro ficam so os guias
+classe Folha {
+    ks: inteiro[] = [];
+    vizinha: Folha? = nulo;
+}
+
+classe Indice {
+    guias: inteiro[] = [];
+    folhas: Folha[] = [novo Folha()];
+
+    achaFolha(x: inteiro): inteiro {
+        var i = 0;
+        enquanto i < tamanho(isto.guias) e x >= isto.guias[i] { i++; }
+        retorna i;
+    }
+
+    inserir(x: inteiro) {
+        var i = isto.achaFolha(x);
+        var f = isto.folhas[i];
+        var j = 0;
+        enquanto j < tamanho(f.ks) e f.ks[j] < x { j++; }
+        f.ks.inserir(j, x);
+        se tamanho(f.ks) > 3 {
+            var nova = novo Folha();
+            nova.ks = f.ks.fatiar(2, 4);
+            f.ks = f.ks.fatiar(0, 2);
+            nova.vizinha = f.vizinha;
+            f.vizinha = nova;
+            isto.guias.inserir(i, nova.ks[0]);
+            isto.folhas.inserir(i + 1, nova);
+        }
+    }
+
+    // desce uma vez e depois so anda de folha em folha
+    faixa(a: inteiro, b: inteiro): inteiro[] {
+        var r: inteiro[] = [];
+        var f: Folha? = isto.folhas[isto.achaFolha(a)];
+        enquanto f != nulo {
+            para cada k em f!.ks {
+                se k > b { retorna r; }
+                se k >= a { r.adicionar(k); }
+            }
+            f = f!.vizinha;
+        }
+        retorna r;
+    }
+}
+
+var idx = novo Indice();
+para cada x em [15, 40, 5, 25, 30, 50, 10, 35] { idx.inserir(x); }
+escreva("guias:", idx.guias);
+para cada f em idx.folhas { escreva("folha", f.ks); }
+escreva("de 10 a 35:", idx.faixa(10, 35));

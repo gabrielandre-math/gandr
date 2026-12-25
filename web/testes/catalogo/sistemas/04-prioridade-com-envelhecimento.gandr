@@ -1,0 +1,35 @@
+// quem espera ganha prioridade para ninguem ficar esquecido
+classe Trabalho {
+    nome: texto;
+    pri: inteiro;
+    fatias: inteiro;
+    construtor(nome: texto, pri: inteiro, fatias: inteiro) {
+        isto.nome = nome;
+        isto.pri = pri;
+        isto.fatias = fatias;
+    }
+}
+
+var prontos = [novo Trabalho("video", 8, 4), novo Trabalho("planilha", 5, 2), novo Trabalho("limpeza", 2, 2)];
+var relogio = 0;
+enquanto nao prontos.vazio() {
+    var topo = prontos[0];
+    para cada t em prontos {
+        se t.pri > topo.pri {
+            topo = t;
+        }
+    }
+    topo.fatias -= 1;
+    topo.pri -= 1;
+    relogio += 1;
+    escreva(relogio, topo.nome, "|", prontos.mapear(t => "${t.nome}:${t.pri}").juntar(" "));
+    para cada t em prontos {
+        se nao mesmo(t, topo) {
+            t.pri += 1;
+        }
+    }
+    se topo.fatias == 0 {
+        prontos = prontos.filtrar(t => t.fatias > 0);
+        escreva("   fim de", topo.nome);
+    }
+}

@@ -1,0 +1,15 @@
+// Fisher-Yates: sorteia quem vai para o fim e diminui o monte
+importar aleatorio;
+aleatorio.semente(2024);
+
+var baralho = ["A", "2", "3", "4", "5", "J", "Q", "K"];
+var resto = tamanho(baralho) - 1;
+enquanto resto > 0 {
+    var sorteado = aleatorio.inteiro(0, resto);
+    var carta = baralho[resto];
+    baralho[resto] = baralho[sorteado];
+    baralho[sorteado] = carta;
+    resto--;
+}
+
+escreva("embaralhado:", baralho.juntar(" "));

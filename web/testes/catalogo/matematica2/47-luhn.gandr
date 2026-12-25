@@ -1,0 +1,20 @@
+funcao valido(numero: texto): logico {
+    var soma = 0;
+    var dobra = falso;
+    para i de tamanho(numero) - 1 ate 0 passo -1 {
+        var d = inteiro(numero[i]);
+        se dobra {
+            d *= 2;
+            se d > 9 {
+                d -= 9;
+            }
+        }
+        soma += d;
+        dobra = nao dobra;
+    }
+    escreva("soma", soma);
+    retorna soma % 10 == 0;
+}
+
+escreva(valido("79927398713"));
+escreva(valido("79927398710"));

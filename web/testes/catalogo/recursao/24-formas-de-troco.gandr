@@ -1,0 +1,15 @@
+funcao contarFormas(total: inteiro, moedas: inteiro[]): inteiro {
+    var jeitos = vetor(total + 1, 0);
+    jeitos[0] = 1;
+    para cada moeda em moedas {
+        var s = moeda;
+        enquanto s <= total {
+            jeitos[s] += jeitos[s - moeda];
+            s++;
+        }
+        escreva("com moeda de ${moeda}:", jeitos);
+    }
+    retorna jeitos[total];
+}
+
+escreva("formas de pagar 12:", contarFormas(12, [1, 2, 5, 10]));

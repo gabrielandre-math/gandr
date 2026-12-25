@@ -1,0 +1,23 @@
+// uma funcao chama a outra ate chegar em zero
+funcao ePar(n: inteiro): logico {
+    se n == 0 {
+        retorna verdadeiro;
+    }
+    retorna eImpar(n - 1);
+}
+
+funcao eImpar(n: inteiro): logico {
+    se n == 0 {
+        retorna falso;
+    }
+    retorna ePar(n - 1);
+}
+
+var numeros = [7, 10, 0, 13];
+para cada x em numeros {
+    se ePar(x) {
+        escreva(x, "e par");
+    } senao {
+        escreva(x, "e impar");
+    }
+}

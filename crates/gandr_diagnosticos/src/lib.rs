@@ -187,6 +187,10 @@ pub fn mesmo_nome(a: &str, b: &str) -> bool {
 
 /// Remove acentos de letras latinas comuns, para comparar `media` com `média`.
 pub fn sem_acentos(texto: &str) -> String {
+    // quase todo nome já vem sem acento
+    if texto.is_ascii() {
+        return texto.to_string();
+    }
     texto
         .chars()
         .map(|c| match c {

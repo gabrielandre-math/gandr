@@ -1,0 +1,43 @@
+classe Fruta {
+    peso: real;
+    doce: real;
+    rotulo: texto;
+    construtor(peso: real, doce: real, rotulo: texto) {
+        isto.peso = peso;
+        isto.doce = doce;
+        isto.rotulo = rotulo;
+    }
+}
+
+var base = [
+    novo Fruta(1, 9, "uva"), novo Fruta(2, 8, "uva"), novo Fruta(1, 7, "uva"),
+    novo Fruta(7, 2, "limao"), novo Fruta(6, 1, "limao"), novo Fruta(8, 3, "limao")
+];
+
+funcao classifica(peso: real, doce: real, k: inteiro): texto {
+    var perto: (real, texto)[] = [];
+    para cada f em base {
+        var d = raiz((f.peso - peso) ** 2 + (f.doce - doce) ** 2);
+        var pos = 0;
+        enquanto pos < tamanho(perto) e perto[pos].0 < d {
+            pos += 1;
+        }
+        perto.inserir(pos, (d, f.rotulo));
+        se tamanho(perto) > k {
+            perto.removerUltimo();
+        }
+    }
+    var votos: dicionario<texto, inteiro> = {};
+    var melhor = perto[0].1;
+    para cada (d, r) em perto {
+        votos[r] = votos.obter(r, 0) + 1;
+        se votos[r] > votos[melhor] {
+            melhor = r;
+        }
+    }
+    escreva("votos", votos);
+    retorna melhor;
+}
+
+escreva("(2, 6) parece", classifica(2, 6, 3));
+escreva("(5, 4) parece", classifica(5, 4, 3));

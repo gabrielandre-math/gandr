@@ -1,0 +1,31 @@
+// (volta, tamanho, proxima letra)
+var original = "abracadabra";
+var blocos: (inteiro, inteiro, texto)[] = [];
+var p = 0;
+enquanto p < tamanho(original) {
+    var melhorVolta = 0;
+    var melhorTam = 0;
+    para volta de 1 ate minimo(p, 8) {
+        var t = 0;
+        enquanto p + t < tamanho(original) - 1 e original[p - volta + t] == original[p + t] {
+            t += 1;
+        }
+        se t > melhorTam {
+            melhorTam = t;
+            melhorVolta = volta;
+        }
+    }
+    blocos.adicionar((melhorVolta, melhorTam, texto(original[p + melhorTam])));
+    p += melhorTam + 1;
+}
+para cada b em blocos {
+    escreva(b);
+}
+var refeito = "";
+para cada (volta, tam, letra) em blocos {
+    para i em 0..tam {
+        refeito += texto(refeito[tamanho(refeito) - volta]);
+    }
+    refeito += letra;
+}
+escreva(refeito, refeito == original);

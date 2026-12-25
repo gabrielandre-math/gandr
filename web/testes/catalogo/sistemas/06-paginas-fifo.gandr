@@ -1,0 +1,21 @@
+var pedidos = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3];
+var molduras = vetor(3, -1);
+var ponteiro = 0;
+var faltas = 0;
+para cada pag em pedidos {
+    var achou = falso;
+    para cada m em molduras {
+        se m == pag {
+            achou = verdadeiro;
+        }
+    }
+    se achou {
+        escreva(pag, molduras);
+    } senao {
+        molduras[ponteiro] = pag;
+        ponteiro = (ponteiro + 1) % 3;
+        faltas += 1;
+        escreva(pag, molduras, "falta");
+    }
+}
+escreva("faltas:", faltas);

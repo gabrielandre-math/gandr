@@ -1,0 +1,28 @@
+var frase = "abacabacaxi";
+var padrao1 = "abacax";
+var n = tamanho(frase);
+var m = tamanho(padrao1);
+var onde = -1;
+var comparou = 0;
+
+para i em 0..n - m + 1 {
+    var j = 0;
+    enquanto j < m {
+        comparou += 1;
+        se frase[i + j] != padrao1[j] {
+            sustar;
+        }
+        j += 1;
+    }
+    se j == m {
+        onde = i;
+        sustar;
+    }
+}
+
+se onde >= 0 {
+    escreva("achei na posicao", onde);
+} senao {
+    escreva("nao tem");
+}
+escreva("comparacoes:", comparou);

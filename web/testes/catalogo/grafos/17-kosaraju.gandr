@@ -1,0 +1,41 @@
+var ida: inteiro[][] = [[1], [2, 3], [0], [4], [5], [3]];
+var volta: inteiro[][] = [[], [], [], [], [], []];
+para u em 0..tamanho(ida) {
+    para cada v em ida[u] {
+        volta[v].adicionar(u);
+    }
+}
+
+var visto = vetor(6, falso);
+var pilha: inteiro[] = [];
+
+funcao primeira(u: inteiro) {
+    visto[u] = verdadeiro;
+    para cada v em ida[u] {
+        se nao visto[v] { primeira(v); }
+    }
+    pilha.adicionar(u);
+}
+
+funcao segunda(u: inteiro, turma: inteiro[]) {
+    visto[u] = verdadeiro;
+    turma.adicionar(u);
+    para cada v em volta[u] {
+        se nao visto[v] { segunda(v, turma); }
+    }
+}
+
+para u em 0..6 {
+    se nao visto[u] { primeira(u); }
+}
+escreva("ordem de termino:", pilha);
+
+visto = vetor(6, falso);
+enquanto nao pilha.vazio() {
+    var u = pilha.removerUltimo();
+    se nao visto[u] {
+        var turma: inteiro[] = [];
+        segunda(u, turma);
+        escreva("componente forte:", turma);
+    }
+}

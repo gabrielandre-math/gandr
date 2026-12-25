@@ -1,0 +1,31 @@
+classe Moldura {
+    pagina: inteiro = -1;
+    usada: logico = falso;
+}
+
+var relogio = [novo Moldura(), novo Moldura(), novo Moldura()];
+var mao = 0;
+var faltas = 0;
+
+funcao pede(p: inteiro) {
+    para cada m em relogio {
+        se m.pagina == p {
+            m.usada = verdadeiro;
+            retorna;
+        }
+    }
+    faltas += 1;
+    enquanto relogio[mao].usada {
+        relogio[mao].usada = falso;
+        mao = (mao + 1) % 3;
+    }
+    relogio[mao].pagina = p;
+    relogio[mao].usada = verdadeiro;
+    mao = (mao + 1) % 3;
+}
+
+para cada p em [2, 3, 2, 1, 5, 2, 4, 5] {
+    pede(p);
+    escreva(p, relogio.mapear(m => "${m.pagina}" + (se m.usada { "*" } senao { "" })), "mao em", mao);
+}
+escreva("faltas:", faltas);

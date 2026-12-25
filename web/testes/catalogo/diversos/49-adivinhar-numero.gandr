@@ -1,0 +1,21 @@
+var segredo = 37;
+var menor = 1;
+var maior = 100;
+var tentativas = 0;
+var palpite = 0;
+fazer {
+    palpite = leia.inteiro("palpite entre ${menor} e ${maior}: ");
+    tentativas += 1;
+    se palpite < segredo {
+        escreva("mais alto");
+        menor = palpite + 1;
+    } senao se palpite > segredo {
+        escreva("mais baixo");
+        maior = palpite - 1;
+    }
+} enquanto palpite != segredo e tentativas < 7;
+se palpite == segredo {
+    escreva("acertou em", tentativas, "tentativas");
+} senao {
+    escreva("acabaram as chances");
+}

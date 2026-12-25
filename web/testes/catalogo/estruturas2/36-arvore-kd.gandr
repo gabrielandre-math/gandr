@@ -1,0 +1,50 @@
+// divide por x num nivel e por y no outro
+classe Lugar {
+    nome: texto;
+    c: inteiro[];
+    esq: Lugar? = nulo;
+    dir: Lugar? = nulo;
+    construtor(nome: texto, x: inteiro, y: inteiro) {
+        isto.nome = nome;
+        isto.c = [x, y];
+    }
+}
+
+funcao inserir(r: Lugar?, l: Lugar, eixo: inteiro): Lugar {
+    se r == nulo { retorna l; }
+    var a = r!;
+    se l.c[eixo] < a.c[eixo] {
+        a.esq = inserir(a.esq, l, 1 - eixo);
+    } senao {
+        a.dir = inserir(a.dir, l, 1 - eixo);
+    }
+    retorna a;
+}
+
+var perto = "";
+var menorD = 1000000;
+var visitas = 0;
+
+funcao vizinho(r: Lugar?, x: inteiro, y: inteiro, eixo: inteiro) {
+    se r == nulo { retorna; }
+    var a = r!;
+    visitas++;
+    var d = (a.c[0] - x) * (a.c[0] - x) + (a.c[1] - y) * (a.c[1] - y);
+    se d < menorD {
+        menorD = d;
+        perto = a.nome;
+        escreva("melhor ate agora:", perto, "d2 =", d);
+    }
+    var dif = [x, y][eixo] - a.c[eixo];
+    vizinho(se dif < 0 { a.esq } senao { a.dir }, x, y, 1 - eixo);
+    se dif * dif < menorD {
+        vizinho(se dif < 0 { a.dir } senao { a.esq }, x, y, 1 - eixo);
+    }
+}
+
+var raizKd: Lugar? = nulo;
+para cada (nome, x, y) em [("praca", 30, 40), ("escola", 5, 25), ("feira", 70, 70), ("rio", 10, 12), ("mercado", 50, 30), ("posto", 35, 45), ("igreja", 20, 60)] {
+    raizKd = inserir(raizKd, novo Lugar(nome, x, y), 0);
+}
+vizinho(raizKd, 48, 38, 0);
+escreva("mais perto de (48, 38):", perto, "olhando", visitas, "de 7");

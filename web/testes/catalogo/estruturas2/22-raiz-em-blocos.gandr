@@ -1,0 +1,33 @@
+var pagos = [4, 2, 7, 1, 9, 3, 5, 8, 6];
+var larg = 3;
+var somaBloco = vetor(3, 0);
+para i em 0..tamanho(pagos) {
+    somaBloco[i / larg] += pagos[i];
+}
+escreva("blocos:", somaBloco);
+
+funcao trocar1(i: inteiro, x: inteiro) {
+    somaBloco[i / larg] += x - pagos[i];
+    pagos[i] = x;
+}
+
+funcao somar1(a: inteiro, b: inteiro): inteiro {
+    var s = 0;
+    var i = a;
+    enquanto i <= b {
+        se i % larg == 0 e i + larg - 1 <= b {
+            s += somaBloco[i / larg];
+            i += larg;
+        } senao {
+            s += pagos[i];
+            i++;
+        }
+    }
+    retorna s;
+}
+
+escreva("soma de 1 a 7:", somar1(1, 7));
+trocar1(4, 0);
+escreva("blocos:", somaBloco);
+escreva("soma de 1 a 7:", somar1(1, 7));
+escreva("soma de 3 a 5:", somar1(3, 5));

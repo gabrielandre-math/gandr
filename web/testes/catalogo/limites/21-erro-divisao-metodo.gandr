@@ -1,0 +1,27 @@
+// erro de proposito: divisao por zero numa funcao chamada por um metodo
+funcao dividir(a: inteiro, b: inteiro): inteiro {
+    var resultado = a / b;
+    retorna resultado;
+}
+
+classe Turma {
+    nome: texto;
+    pontos: inteiro;
+    alunos: inteiro;
+
+    construtor(nome: texto, pontos: inteiro, alunos: inteiro) {
+        isto.nome = nome;
+        isto.pontos = pontos;
+        isto.alunos = alunos;
+    }
+
+    media(): inteiro {
+        retorna dividir(isto.pontos, isto.alunos);
+    }
+}
+
+var turmas = [novo Turma("A", 180, 20), novo Turma("B", 150, 25), novo Turma("C", 0, 0)];
+para cada t em turmas {
+    escreva("turma", t.nome, "media", t.media());
+}
+escreva("fim");

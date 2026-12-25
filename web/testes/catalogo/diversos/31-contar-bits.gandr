@@ -1,0 +1,23 @@
+funcao bitsLigados(valor: inteiro): inteiro {
+    var n = valor;
+    var qtd = 0;
+    enquanto n != 0 {
+        n = n & (n - 1);
+        qtd += 1;
+    }
+    retorna qtd;
+}
+
+funcao umPorUm(valor: inteiro): inteiro {
+    var n = valor;
+    var qtd = 0;
+    enquanto n > 0 {
+        se (n & 1) == 1 { qtd += 1; }
+        n = n >> 1;
+    }
+    retorna qtd;
+}
+
+para cada v em [0, 7, 44, 128, 255] {
+    escreva(v, v.paraBinario(), "tem", bitsLigados(v), "bits ligados, conferindo:", umPorUm(v));
+}

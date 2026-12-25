@@ -401,6 +401,7 @@ impl Servidor {
             "entrega: {} em {id} (atividade {}), nota {} de {}",
             s.nome, a.id, nota.nota, nota.maximo
         ));
+        self.avisar_entrega(a, &s.usuario, &s.nome, final_, agora, atrasada, &detalhes);
         Ok(j.com("guardada", true).com("mensagem", mensagem))
     }
 

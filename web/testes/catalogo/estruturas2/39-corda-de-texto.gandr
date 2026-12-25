@@ -1,0 +1,56 @@
+// texto grande em pedacos: cada no guarda o tamanho da parte da esquerda
+classe Corda {
+    pedaco: texto = "";
+    peso: inteiro = 0;
+    esq: Corda? = nulo;
+    dir: Corda? = nulo;
+}
+
+funcao folha(t: texto): Corda {
+    var c = novo Corda();
+    c.pedaco = t;
+    c.peso = tamanho(t);
+    retorna c;
+}
+
+funcao compr(c: Corda?): inteiro {
+    se c == nulo { retorna 0; }
+    retorna c!.peso + compr(c!.dir);
+}
+
+funcao emendar(a: Corda, b: Corda): Corda {
+    var c = novo Corda();
+    c.esq = a;
+    c.dir = b;
+    c.peso = compr(a);
+    retorna c;
+}
+
+funcao letra(c: Corda, i: inteiro): caractere {
+    se c.esq == nulo { retorna c.pedaco[i]; }
+    retorna se i < c.peso { letra(c.esq!, i) } senao { letra(c.dir!, i - c.peso) };
+}
+
+funcao cortar(c: Corda, i: inteiro): (Corda, Corda) {
+    se c.esq == nulo {
+        retorna (folha(c.pedaco.fatiar(0, i)), folha(c.pedaco.fatiar(i, tamanho(c.pedaco))));
+    }
+    se i <= c.peso {
+        var (a, b) = cortar(c.esq!, i);
+        retorna (a, emendar(b, c.dir!));
+    }
+    var (a, b) = cortar(c.dir!, i - c.peso);
+    retorna (emendar(c.esq!, a), b);
+}
+
+funcao inteira(c: Corda?): texto {
+    se c == nulo { retorna ""; }
+    retorna c!.pedaco + inteira(c!.esq) + inteira(c!.dir);
+}
+
+var frase = emendar(emendar(folha("era "), folha("uma ")), folha("vez"));
+escreva(inteira(frase), "| letra 5:", letra(frase, 5));
+var (antes, depois) = cortar(frase, 6);
+escreva("[" + inteira(antes) + "] [" + inteira(depois) + "]");
+frase = emendar(emendar(antes, folha("mm")), depois);
+escreva(inteira(frase), "| letras:", compr(frase));

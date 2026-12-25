@@ -1,0 +1,43 @@
+funcao ordenaPouco(g: inteiro[]) {
+    para i em 1..tamanho(g) {
+        var j = i;
+        enquanto j > 0 e g[j - 1] > g[j] {
+            g[j - 1], g[j] = g[j], g[j - 1];
+            j--;
+        }
+    }
+}
+
+funcao escolher1(v: inteiro[], k: inteiro): inteiro {
+    se tamanho(v) <= 5 {
+        var c = v.copiar();
+        ordenaPouco(c);
+        retorna c[k];
+    }
+    var meds: inteiro[] = [];
+    para i em 0..tamanho(v) passo 5 {
+        var g = v.fatiar(i, minimo(i + 5, tamanho(v)));
+        ordenaPouco(g);
+        meds.adicionar(g[tamanho(g) / 2]);
+    }
+    var pivo = escolher1(meds, tamanho(meds) / 2);
+    var menores: inteiro[] = [];
+    var iguais = 0;
+    var maiores: inteiro[] = [];
+    para cada x em v {
+        se x < pivo {
+            menores.adicionar(x);
+        } senao se x > pivo {
+            maiores.adicionar(x);
+        } senao {
+            iguais++;
+        }
+    }
+    escreva("medianas", meds, "pivo", pivo, menores, maiores);
+    se k < tamanho(menores) { retorna escolher1(menores, k); }
+    se k < tamanho(menores) + iguais { retorna pivo; }
+    retorna escolher1(maiores, k - tamanho(menores) - iguais);
+}
+
+var alturas = [12, 3, 5, 7, 4, 19, 26, 8, 1, 15, 22];
+escreva("quarto menor:", escolher1(alturas, 3));

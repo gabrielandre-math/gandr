@@ -1,0 +1,34 @@
+classe Vert {
+    id: inteiro;
+    viz: Vert[] = [];
+    construtor(id: inteiro) { isto.id = id; }
+}
+
+var copias: dicionario<inteiro, Vert> = {};
+
+funcao clone(v: Vert): Vert {
+    se copias.contem(v.id) {
+        retorna copias[v.id];
+    }
+    var c = novo Vert(v.id);
+    copias[v.id] = c;
+    para cada w em v.viz {
+        c.viz.adicionar(clone(w));
+    }
+    retorna c;
+}
+
+var a = novo Vert(1);
+var b = novo Vert(2);
+var c = novo Vert(3);
+var d = novo Vert(4);
+a.viz = [b, d];
+b.viz = [a, c];
+c.viz = [b, d];
+d.viz = [a, c];
+
+var outro = clone(a);
+a.viz.removerUltimo();
+escreva("original 1:", a.viz.mapear(x => x.id));
+escreva("copia 1:   ", outro.viz.mapear(x => x.id));
+escreva("mesmo objeto?", mesmo(a, outro));

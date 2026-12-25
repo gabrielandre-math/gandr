@@ -1,0 +1,51 @@
+// 0 branco (nao vi), 1 cinza (estou nele), 2 preto (terminei)
+classe Grafo {
+    adj: inteiro[][] = [];
+    cor: inteiro[] = [];
+
+    construtor(n: inteiro) {
+        para i em 0..n {
+            isto.adj.adicionar([]);
+            isto.cor.adicionar(0);
+        }
+    }
+
+    liga(de: inteiro, para_: inteiro) {
+        isto.adj[de].adicionar(para_);
+    }
+
+    temCicloEm(v: inteiro): logico {
+        isto.cor[v] = 1;
+        para cada w em isto.adj[v] {
+            se isto.cor[w] == 1 {
+                escreva("volta de", v, "para", w);
+                retorna verdadeiro;
+            }
+            se isto.cor[w] == 0 e isto.temCicloEm(w) {
+                retorna verdadeiro;
+            }
+        }
+        isto.cor[v] = 2;
+        retorna falso;
+    }
+
+    temCiclo(): logico {
+        para v em 0..tamanho(isto.adj) {
+            se isto.cor[v] == 0 e isto.temCicloEm(v) {
+                retorna verdadeiro;
+            }
+        }
+        retorna falso;
+    }
+}
+
+var g = novo Grafo(6);
+g.liga(0, 1);
+g.liga(0, 2);
+g.liga(1, 3);
+g.liga(2, 3);
+g.liga(2, 4);
+g.liga(4, 5);
+g.liga(5, 2);
+escreva("tem ciclo?", g.temCiclo());
+escreva("cores:", g.cor);

@@ -1,0 +1,39 @@
+var lado = 5;
+var cobra = [(2, 1), (2, 0)];
+var comidas = [(2, 3), (4, 3), (4, 1)];
+var teclas = "DDDSSAAWW";
+var rumo = {"D": (0, 1), "A": (0, -1), "W": (-1, 0), "S": (1, 0)};
+var viva = verdadeiro;
+
+funcao desenha() {
+    var tela = [vetor(lado, ".") para cada i em 0..lado];
+    se nao comidas.vazio() {
+        tela[comidas[0].0][comidas[0].1] = "*";
+    }
+    para cada (l, c) em cobra {
+        tela[l][c] = "o";
+    }
+    tela[cobra[0].0][cobra[0].1] = "@";
+    para cada linha em tela {
+        escreva(linha.juntar(""));
+    }
+}
+
+para cada t em teclas {
+    var (dl, dc) = rumo[texto(t)];
+    var nova = (cobra[0].0 + dl, cobra[0].1 + dc);
+    se nova.0 < 0 ou nova.1 < 0 ou nova.0 >= lado ou nova.1 >= lado ou cobra.inclui(nova) {
+        viva = falso;
+        escreva("bateu em", nova);
+        sustar;
+    }
+    cobra.inserir(0, nova);
+    se nao comidas.vazio() e nova == comidas[0] {
+        comidas.remover(0);
+        escreva("comeu! tamanho", tamanho(cobra));
+    } senao {
+        cobra.removerUltimo();
+    }
+}
+desenha();
+escreva(se viva { "ainda viva" } senao { "fim de jogo" }, "tamanho", tamanho(cobra));

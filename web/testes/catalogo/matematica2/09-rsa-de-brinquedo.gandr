@@ -1,0 +1,38 @@
+var p = 11;
+var q = 17;
+var n = p * q;
+var phi = (p - 1) * (q - 1);
+var publica = 3;
+enquanto phi % publica == 0 {
+    publica += 2;
+}
+var secreta = 1;
+enquanto secreta * publica % phi != 1 {
+    secreta += 1;
+}
+escreva("n", n, "phi", phi, "publica", publica, "secreta", secreta);
+
+funcao elevar(b: inteiro, ex: inteiro): inteiro {
+    var r = 1;
+    var quad = b;
+    enquanto ex > 0 {
+        se ex % 2 == 1 {
+            r = r * quad % n;
+        }
+        quad = quad * quad % n;
+        ex = ex / 2;
+    }
+    retorna r;
+}
+
+var mensagem = "OLA";
+var cifrado: inteiro[] = [];
+para cada letra em mensagem {
+    cifrado.adicionar(elevar(letra.codigo(), publica));
+}
+escreva("cifrado:", cifrado);
+var aberto = "";
+para cada c em cifrado {
+    aberto += texto(caractere(elevar(c, secreta)));
+}
+escreva("aberto:", aberto);

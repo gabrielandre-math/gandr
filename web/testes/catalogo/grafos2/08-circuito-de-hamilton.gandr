@@ -1,0 +1,34 @@
+// passa por todos os bares uma vez e volta ao primeiro
+var perto = [
+    [0, 1, 0, 1, 0],
+    [1, 0, 1, 1, 1],
+    [0, 1, 0, 0, 1],
+    [1, 1, 0, 0, 1],
+    [0, 1, 1, 1, 0]
+];
+var caminho = [0, -1, -1, -1, -1];
+var tentativas = 0;
+
+funcao encaixa(pos: inteiro): logico {
+    se pos == 5 {
+        retorna perto[caminho[4]][caminho[0]] == 1;
+    }
+    para bar em 1..5 {
+        se perto[caminho[pos - 1]][bar] == 1 e nao caminho.inclui(bar) {
+            caminho[pos] = bar;
+            tentativas++;
+            se encaixa(pos + 1) {
+                retorna verdadeiro;
+            }
+            caminho[pos] = -1;
+        }
+    }
+    retorna falso;
+}
+
+se encaixa(1) {
+    escreva("roteiro:", caminho, "e volta ao", caminho[0]);
+} senao {
+    escreva("nao tem roteiro");
+}
+escreva("encaixes feitos:", tentativas);

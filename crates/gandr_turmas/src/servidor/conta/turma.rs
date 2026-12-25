@@ -139,6 +139,117 @@ impl Servidor {
                     .com("exercicios", self.exercicios_visiveis(&turma.id))
                     .com("pasta", pasta_da_turma(&turma.id)))
             }
+            ("GET", ["turmas", id, "mensagens"]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let (_, papel) = self.turma_de(b, &conta, id)?;
+                if papel == "professor" {
+                    ok(b.mensagens_da_turma(id))
+                } else {
+                    ok(self.mensagens_para_o_aluno(b, id, conta.id))
+                }
+            }
+            ("GET", ["turmas", id, "mensagens", n]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                let turma = self.turma_do_professor(b, &conta, id)?;
+                let msg = n
+                    .parse::<i64>()
+                    .ok()
+                    .and_then(|x| b.mensagem(x))
+                    .filter(|m| m.turma == turma.id)
+                    .ok_or_else(|| falha(404, "mensagem não encontrada"))?;
+                let acompanhamento = b.acompanhamento(msg.id);
+                let fios: Vec<Json> = acompanhamento
+                    .lista()
+                    .unwrap_or(&[])
+                    .iter()
+                    .filter(|d| d.obter("respostas").and_then(Json::inteiro).unwrap_or(0) > 0)
+                    .map(|d| {
+                        let aluno = d.obter("conta").and_then(Json::inteiro).unwrap_or(0);
+                        Json::objeto()
+                            .com("aluno", aluno)
+                            .com("nome", d.obter("nome").cloned().unwrap_or(Json::Nulo))
+                            .com("fio", b.fio(msg.id, aluno))
+                    })
+                    .collect();
+                // a conversa aberta pelo aluno: o fio é o dele
+                let fios = if msg.tipo == "conversa" && fios.is_empty() {
+                    let autor = b.conta(msg.autor);
+                    vec![Json::objeto()
+                        .com("aluno", msg.autor)
+                        .com("nome", autor.map(|a| a.nome).unwrap_or_default())
+                        .com("fio", b.fio(msg.id, msg.autor))]
+                } else {
+                    fios
+                };
+                ok(msg
+                    .json()
+                    .com("destinatarios", acompanhamento)
+                    .com("fios", Json::Lista(fios)))
+            }
+            ("GET", ["turmas", id, "modelos"]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.turma_do_professor(b, &conta, id)?;
+                ok(b.modelos(id, conta.id).com(
+                    "campos",
+                    Json::Lista(
+                        crate::mensagens::CAMPOS
+                            .iter()
+                            .map(|(c, n)| Json::objeto().com("id", *c).com("nome", *n))
+                            .collect(),
+                    ),
+                ))
+            }
+            ("GET", ["turmas", id, "regras"]) => {
+                let (_, conta) = self.exigir_sessao(p)?;
+                self.turma_do_professor(b, &conta, id)?;
+                ok(b.regras(id))
+            }
+            ("POST", ["turmas", id, "conversa"]) => {
+                // o aluno abre uma conversa com os professores da turma
+                let (_, conta) = self.exigir_sessao(p)?;
+                let (turma, papel) = self.turma_de(b, &conta, id)?;
+                if papel != "aluno" {
+                    return Err(falha(403, "a conversa com o professor é para alunos"));
+                }
+                let j = corpo(p)?;
+                let texto = campo(&j, "texto").trim().to_string();
+                if texto.len() < 2 {
+                    return Err(falha(400, "escreva a mensagem"));
+                }
+                let assunto = Some(campo(&j, "assunto").trim().to_string())
+                    .filter(|a| !a.is_empty())
+                    .unwrap_or_else(|| format!("Conversa com {}", conta.nome));
+                let destino = Json::objeto().com("tipo", "professores");
+                let m = Json::objeto()
+                    .com("tipo", "conversa")
+                    .com("assunto", assunto.as_str())
+                    .com("corpo", Json::Lista(vec![]))
+                    .com("destino", destino);
+                let mid = b
+                    .salvar_mensagem(None, id, conta.id, &m, agora)
+                    .map_err(|e| falha(400, e))?;
+                b.mensagem_enviada(mid, agora);
+                b.responder(mid, conta.id, conta.id, &texto, agora)
+                    .map_err(|e| falha(400, e))?;
+                for prof in b.membros(id).into_iter().filter(|x| x.papel == "professor") {
+                    b.anotar_destinatario(mid, prof.conta.id, None, None, None);
+                }
+                let resumo: String = texto.chars().take(200).collect();
+                self.notificar_professores(b, id, None, |p| crate::avisos::Nova {
+                    conta: p,
+                    tipo: "mensagem_aluno",
+                    turma: Some(turma.id.clone()),
+                    titulo: format!("{}: {assunto}", conta.nome),
+                    texto: resumo.clone(),
+                    link: format!(
+                        "/editor/painel.html?turma={}#parte=mensagens&mensagem={mid}&aluno={}",
+                        turma.id, conta.id
+                    ),
+                    autor: Some(conta.nome.clone()),
+                    ..Default::default()
+                });
+                ok(Json::objeto().com("mensagem", mid))
+            }
             ("POST", ["turmas", id, resto @ ..]) => {
                 let (_, conta) = self.exigir_sessao(p)?;
                 let turma = self.turma_do_professor(b, &conta, id)?;
@@ -176,6 +287,9 @@ impl Servidor {
                 let novo = b
                     .entrar_na_turma(&turma.id, &conta, "aluno", None, agora)
                     .map_err(|e| falha(500, e))?;
+                if novo {
+                    self.aluno_entrou(&turma.id, &conta);
+                }
                 ok(Json::objeto()
                     .com("turma", turma.json())
                     .com("ja_estava", !novo))
@@ -207,6 +321,7 @@ impl Servidor {
                 let conta = b.conta(id).ok_or_else(|| falha(500, "conta sumiu"))?;
                 b.entrar_na_turma(&turma.id, &conta, "aluno", None, agora)
                     .map_err(|e| falha(500, e))?;
+                self.aluno_entrou(&turma.id, &conta);
                 self.abrir_sessao_de(&conta)
             }
             ("POST", ["convite", "usar"]) => {
@@ -416,6 +531,9 @@ impl Servidor {
         };
         let endereco = &self.interno.config.endereco;
         let feito = || Ok(Json::objeto().com("ok", true));
+        if let Some(r) = self.acao_de_mensagem(b, turma, conta, acao, j, agora) {
+            return r;
+        }
         match acao {
             "imagem" => {
                 let uso = Uso::de(&campo(j, "uso"))
@@ -909,6 +1027,7 @@ impl Servidor {
         let criada = b
             .atividade(id)
             .ok_or_else(|| falha(500, "atividade sumiu"))?;
+        self.avisar_atividade_nova(b, turma, conta, &criada);
         Ok(criada.json())
     }
 
@@ -938,6 +1057,9 @@ impl Servidor {
         let nova = b
             .atividade(a.id)
             .ok_or_else(|| falha(500, "atividade sumiu"))?;
+        if nova.prazo != antiga.prazo {
+            self.avisar_prazo_mudou(b, turma, &nova);
+        }
         Ok(nova.json())
     }
 

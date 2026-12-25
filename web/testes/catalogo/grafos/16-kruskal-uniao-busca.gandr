@@ -1,0 +1,51 @@
+classe Estrada {
+    a: inteiro;
+    b: inteiro;
+    custo: inteiro;
+    construtor(a: inteiro, b: inteiro, custo: inteiro) {
+        isto.a = a;
+        isto.b = b;
+        isto.custo = custo;
+    }
+}
+
+var estradas = [
+    novo Estrada(0, 1, 6), novo Estrada(0, 2, 1), novo Estrada(1, 2, 2),
+    novo Estrada(1, 3, 5), novo Estrada(2, 3, 8), novo Estrada(3, 4, 3),
+    novo Estrada(4, 5, 4), novo Estrada(3, 5, 7)
+];
+var chefe = [0, 1, 2, 3, 4, 5];
+
+funcao achar(v: inteiro): inteiro {
+    enquanto chefe[v] != v {
+        v = chefe[v];
+    }
+    retorna v;
+}
+
+// ordena por custo (insercao)
+para i em 1..tamanho(estradas) {
+    var atual = estradas[i];
+    var j = i - 1;
+    enquanto j >= 0 e estradas[j].custo > atual.custo {
+        estradas[j + 1] = estradas[j];
+        j--;
+    }
+    estradas[j + 1] = atual;
+}
+
+var soma = 0;
+var usadas = 0;
+para cada e_ em estradas {
+    var x = achar(e_.a);
+    var y = achar(e_.b);
+    se x != y {
+        chefe[y] = x;
+        soma += e_.custo;
+        usadas++;
+        escreva("uso", e_.a, "-", e_.b);
+    } senao {
+        escreva("fecha ciclo", e_.a, "-", e_.b);
+    }
+}
+escreva(usadas, "estradas, custo", soma);

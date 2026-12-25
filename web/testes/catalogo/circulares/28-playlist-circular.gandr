@@ -1,0 +1,59 @@
+classe Musica {
+    nome: texto;
+    seg: Musica;
+    ant: Musica;
+    construtor(nome: texto) {
+        isto.nome = nome;
+        isto.seg = isto;
+        isto.ant = isto;
+    }
+}
+
+classe Tocador {
+    tocando: Musica? = nulo;
+    qtd: inteiro = 0;
+
+    colocar(nome: texto) {
+        var m = novo Musica(nome);
+        isto.qtd++;
+        se isto.tocando == nulo {
+            isto.tocando = m;
+            retorna;
+        }
+        var t = isto.tocando!;
+        m.ant = t.ant;
+        m.seg = t;
+        t.ant.seg = m;
+        t.ant = m;
+    }
+
+    avancar(passos: inteiro) {
+        para i em 0..passos { isto.tocando = isto.tocando!.seg; }
+        escreva("tocando", isto.tocando!.nome);
+    }
+
+    voltar(passos: inteiro) {
+        para i em 0..passos { isto.tocando = isto.tocando!.ant; }
+        escreva("tocando", isto.tocando!.nome);
+    }
+
+    tirarAtual() {
+        var t = isto.tocando!;
+        t.ant.seg = t.seg;
+        t.seg.ant = t.ant;
+        isto.tocando = t.seg;
+        isto.qtd--;
+        escreva("tirou", t.nome, "entra", t.seg.nome);
+    }
+}
+
+var radio = novo Tocador();
+para cada nome em ["Aquarela", "Garota", "Asa Branca", "Sampa", "Trem Azul"] {
+    radio.colocar(nome);
+}
+radio.avancar(2);
+radio.voltar(4);
+radio.tirarAtual();
+radio.avancar(1);
+radio.voltar(1);
+escreva("restam", radio.qtd);

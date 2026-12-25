@@ -1,0 +1,21 @@
+// tabuada numa matriz 12 por 12
+var n = 12;
+var tabuada = [vetor(n, 0) para cada i em 0..n];
+para i em 0..n {
+    para j em 0..n {
+        tabuada[i][j] = (i + 1) * (j + 1);
+    }
+}
+
+var diagonal = 0;
+para i em 0..n {
+    diagonal += tabuada[i][i];
+}
+
+para cada linha em tabuada {
+    para cada x em linha {
+        escreva("{:>4}".formatar(x), fim: "");
+    }
+    escreva();
+}
+escreva("soma da diagonal:", diagonal);

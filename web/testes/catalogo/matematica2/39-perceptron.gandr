@@ -1,0 +1,23 @@
+// aprende a porta E ajustando dois pesos e um vies
+var exemplos = [([0, 0], 0), ([0, 1], 0), ([1, 0], 0), ([1, 1], 1)];
+var w = [0.0, 0.0];
+var vies = 0.0;
+var taxa = 0.5;
+var epoca = 0;
+var erros = 1;
+enquanto erros > 0 e epoca < 20 {
+    erros = 0;
+    epoca += 1;
+    para cada (entrada, certo) em exemplos {
+        var soma = w[0] * entrada[0] + w[1] * entrada[1] + vies;
+        var saiu = se soma > 0 { 1 } senao { 0 };
+        var dif = certo - saiu;
+        se dif != 0 {
+            erros += 1;
+            w[0] += taxa * dif * entrada[0];
+            w[1] += taxa * dif * entrada[1];
+            vies += taxa * dif;
+        }
+    }
+    escreva("epoca", epoca, "pesos", w, "vies", vies, "erros", erros);
+}

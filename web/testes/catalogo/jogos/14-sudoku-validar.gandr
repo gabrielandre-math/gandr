@@ -1,0 +1,29 @@
+var jogo = [
+    [1, 2, 3, 4],
+    [3, 4, 1, 2],
+    [2, 1, 4, 3],
+    [4, 3, 1, 2]
+];
+var problemas: texto[] = [];
+para k em 0..4 {
+    var linha = vetor(5, 0);
+    var coluna = vetor(5, 0);
+    var bloco = vetor(5, 0);
+    para m em 0..4 {
+        linha[jogo[k][m]] += 1;
+        coluna[jogo[m][k]] += 1;
+        bloco[jogo[k / 2 * 2 + m / 2][k % 2 * 2 + m % 2]] += 1;
+    }
+    para d de 1 ate 4 {
+        se linha[d] > 1 { problemas.adicionar("linha ${k} repete ${d}"); }
+        se coluna[d] > 1 { problemas.adicionar("coluna ${k} repete ${d}"); }
+        se bloco[d] > 1 { problemas.adicionar("bloco ${k} repete ${d}"); }
+    }
+}
+se problemas.vazio() {
+    escreva("valido");
+} senao {
+    para cada p em problemas {
+        escreva(p);
+    }
+}

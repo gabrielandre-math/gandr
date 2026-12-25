@@ -1,0 +1,30 @@
+classe Ramo {
+    v: inteiro;
+    vezes: inteiro = 1;
+    a: Ramo? = nulo;
+    b: Ramo? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+
+    por(x: inteiro) {
+        se x == isto.v {
+            isto.vezes++;
+        } senao se x < isto.v {
+            se isto.a == nulo { isto.a = novo Ramo(x); } senao { isto.a!.por(x); }
+        } senao {
+            se isto.b == nulo { isto.b = novo Ramo(x); } senao { isto.b!.por(x); }
+        }
+    }
+
+    despejar(saida: inteiro[]) {
+        se isto.a != nulo { isto.a!.despejar(saida); }
+        para i em 0..isto.vezes { saida.adicionar(isto.v); }
+        se isto.b != nulo { isto.b!.despejar(saida); }
+    }
+}
+
+var idades = [23, 18, 31, 18, 27, 40, 20, 35];
+var tronco = novo Ramo(idades[0]);
+para i em 1..tamanho(idades) { tronco.por(idades[i]); }
+var ordenadas: inteiro[] = [];
+tronco.despejar(ordenadas);
+escreva(ordenadas);

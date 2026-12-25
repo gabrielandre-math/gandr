@@ -1,0 +1,23 @@
+var altura = 6.0;
+var y = altura;
+var vel = 0.0;
+var quiques = 0;
+var rastro: inteiro[] = [];
+enquanto quiques < 3 {
+    vel -= 1.0;
+    y += vel;
+    se y <= 0 {
+        y = -y * 0.7;
+        vel = -vel * 0.7;
+        quiques += 1;
+        escreva("quique", quiques, "velocidade", formatar(vel, casas: 2));
+    }
+    rastro.adicionar(inteiro(arredondar(y)));
+}
+para nivel de 6 ate 0 passo -1 {
+    var linha = "";
+    para cada h em rastro {
+        linha += se h == nivel { "o" } senao { " " };
+    }
+    escreva("|" + linha);
+}

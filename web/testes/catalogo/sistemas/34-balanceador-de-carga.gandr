@@ -1,0 +1,34 @@
+classe Servidor {
+    nome: texto;
+    carga: inteiro = 0;
+    atendidos: inteiro = 0;
+    vivo: logico = verdadeiro;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+var frota = [novo Servidor("s1"), novo Servidor("s2"), novo Servidor("s3")];
+
+funcao menosOcupado(): Servidor {
+    var bom: Servidor? = nulo;
+    para cada s em frota {
+        se s.vivo e (bom == nulo ou s.carga < bom!.carga) {
+            bom = s;
+        }
+    }
+    retorna bom!;
+}
+
+var pesos = [5, 2, 4, 1, 3, 6, 2, 1];
+para i em 0..tamanho(pesos) {
+    se i == 5 {
+        frota[1].vivo = falso;
+        escreva("s2 caiu");
+    }
+    var s = menosOcupado();
+    s.carga += pesos[i];
+    s.atendidos += 1;
+    escreva("pedido", i, "peso", pesos[i], "->", s.nome, frota.mapear(x => x.carga));
+}
+para cada s em frota {
+    escreva(s.nome, s.atendidos, "pedidos");
+}

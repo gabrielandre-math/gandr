@@ -1,0 +1,28 @@
+var chegada: texto[] = [];
+var saida: texto[] = [];
+
+funcao enfileirar(x: texto) {
+    chegada.adicionar(x);
+}
+
+funcao atender(): texto {
+    se tamanho(saida) == 0 {
+        // vira a pilha de chegada de cabeca para baixo
+        enquanto tamanho(chegada) > 0 {
+            saida.adicionar(chegada.removerUltimo());
+        }
+        escreva("  virou:", saida);
+    }
+    retorna saida.removerUltimo();
+}
+
+enfileirar("a1");
+enfileirar("a2");
+enfileirar("a3");
+escreva(atender());
+enfileirar("a4");
+enfileirar("a5");
+escreva(atender());
+escreva(atender());
+escreva(atender());
+escreva(atender());

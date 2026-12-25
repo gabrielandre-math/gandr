@@ -1,0 +1,20 @@
+// aceita textos que terminam em 01, andando em varios estados de uma vez
+var delta: dicionario<texto, texto[]> = {
+    "A0": ["A", "B"],
+    "A1": ["A"],
+    "B1": ["C"]
+};
+var atuais = conjunto(["A"]);
+var entrada = "100101";
+para cada s em entrada {
+    var novos = conjunto(["A"]);
+    novos.remover("A");
+    para cada q em atuais {
+        para cada destino em delta.obter(q + texto(s), []) {
+            novos.adicionar(destino);
+        }
+    }
+    atuais = novos;
+    escreva("leu", s, "esta em", atuais);
+}
+escreva(entrada, se atuais.contem("C") { "aceita" } senao { "recusa" });

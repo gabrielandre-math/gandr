@@ -1,0 +1,14 @@
+funcao casa(t: texto, i: inteiro, p: texto, j: inteiro): logico {
+    se j == tamanho(p) {
+        retorna i == tamanho(t);
+    }
+    var bate = i < tamanho(t) e (p[j] == t[i] ou p[j] == `.`);
+    se j + 1 < tamanho(p) e p[j + 1] == `*` {
+        retorna casa(t, i, p, j + 2) ou (bate e casa(t, i + 1, p, j));
+    }
+    retorna bate e casa(t, i + 1, p, j + 1);
+}
+
+para cada (t, p) em [("aab", "c*a*b"), ("casaco", "ca.*o"), ("gol", "go*"), ("gooool", "go*l")] {
+    escreva(t, p, casa(t, 0, p, 0));
+}

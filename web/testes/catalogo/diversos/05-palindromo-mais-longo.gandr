@@ -1,0 +1,22 @@
+var palavra = "bananarama";
+var inicio = 0;
+var compr = 1;
+
+funcao abrir(a: inteiro, b: inteiro) {
+    var l = a;
+    var r = b;
+    enquanto l >= 0 e r < tamanho(palavra) e palavra[l] == palavra[r] {
+        l -= 1;
+        r += 1;
+    }
+    se r - l - 1 > compr {
+        compr = r - l - 1;
+        inicio = l + 1;
+    }
+}
+
+para meio em 0..tamanho(palavra) {
+    abrir(meio, meio);
+    abrir(meio, meio + 1);
+}
+escreva("maior palindromo de", palavra, "e", palavra.fatiar(inicio, inicio + compr));

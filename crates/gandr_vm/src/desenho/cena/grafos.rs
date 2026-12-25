@@ -47,6 +47,27 @@ pub(super) fn grafo(
             redondo,
         }
     };
+    // embaixo de cada vértice, o que o programa anota nele (`nivel 2`)
+    let linhas_de = |v: &Elemento| -> Vec<String> {
+        let t = v
+            .rotulo
+            .as_deref()
+            .filter(|_| v.anotado)
+            .unwrap_or_default();
+        t.lines().map(str::to_string).collect()
+    };
+    let anotado = vertices.iter().map(|v| linhas_de(v).len()).max();
+    let anotado = anotado.unwrap_or(0) as f64 * 13.0;
+    let largo = vertices
+        .iter()
+        .flat_map(linhas_de)
+        .map(|l| largura_texto(&l, 14.0) / 2.0)
+        .fold(0.0, f64::max);
+    let com_rotulo = Forma {
+        rx: forma.rx.max(largo),
+        ry: forma.ry + anotado / 2.0,
+        redondo: forma.redondo && anotado == 0.0,
+    };
     let pesos = arestas
         .iter()
         .filter_map(|a| a.peso.as_ref())
@@ -56,13 +77,13 @@ pub(super) fn grafo(
     // em cima fica o espaço do nome de uma variável, com ou sem nome agora:
     // o desenho não muda de tamanho quando ela aparece
     let topo = y + 14.0;
-    let pontos: Vec<Ponto> = dispor(vertices.len(), &ligacoes, dirigido, forma, pesos)
+    let pontos: Vec<Ponto> = dispor(vertices.len(), &ligacoes, dirigido, com_rotulo, pesos)
         .into_iter()
-        .map(|p| (x + p.0, topo + p.1))
+        .map(|p| (x + p.0, topo + p.1 - anotado / 2.0))
         .collect();
-    let direita = pontos.iter().map(|p| p.0).fold(0.0, f64::max) + forma.rx;
+    let direita = pontos.iter().map(|p| p.0).fold(0.0, f64::max) + com_rotulo.rx;
     let fundo = pontos.iter().map(|p| p.1).fold(0.0, f64::max) + forma.ry;
-    m.ocupar(direita, fundo + 16.0);
+    m.ocupar(direita, fundo + anotado + 16.0);
 
     let mut linhas: Vec<Vec<Ponto>> = Vec::with_capacity(arestas.len());
     for a in arestas {
@@ -101,6 +122,14 @@ pub(super) fn grafo(
             m.circulo(cx, cy, forma.rx, v);
         } else {
             m.caixa(cx - forma.rx, cy - forma.ry, 2.0 * forma.rx, ALTURA, v);
+        }
+    }
+    for (i, v) in vertices.iter().enumerate() {
+        for (k, linha) in linhas_de(v).iter().enumerate() {
+            let em = (pontos[i].0, pontos[i].1 + forma.ry + 13.0 + k as f64 * 13.0);
+            ocupados.push(((em.0, em.1 - 4.0), largura_texto(linha, 14.0) / 2.0));
+            m.k(format!("{}.r{k}", chaves[i]))
+                .texto(em.0, em.1, linha, "middle", true);
         }
     }
     for (i, v) in vertices.iter().enumerate() {

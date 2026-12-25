@@ -1,0 +1,22 @@
+// mmc por decomposicao, como na escola
+var x = 12;
+var y = 18;
+var z = 30;
+var divisor = 2;
+var resultado = 1;
+var usados: inteiro[] = [];
+
+enquanto x > 1 ou y > 1 ou z > 1 {
+    var serviu = falso;
+    se x % divisor == 0 { x = x / divisor; serviu = verdadeiro; }
+    se y % divisor == 0 { y = y / divisor; serviu = verdadeiro; }
+    se z % divisor == 0 { z = z / divisor; serviu = verdadeiro; }
+    se serviu {
+        resultado *= divisor;
+        usados.adicionar(divisor);
+    } senao {
+        divisor += 1;
+    }
+}
+escreva("fatores usados:", usados);
+escreva("mmc de 12, 18 e 30 =", resultado);

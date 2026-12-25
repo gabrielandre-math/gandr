@@ -1,0 +1,23 @@
+classe Senha {
+    estatico emitidas: inteiro = 0;
+    estatico ultima: texto = "";
+    codigo: texto;
+
+    construtor(setor: texto) {
+        Senha.emitidas += 1;
+        isto.codigo = setor + texto(Senha.emitidas);
+        Senha.ultima = isto.codigo;
+    }
+
+    estatico resumo(): texto {
+        retorna "${Senha.emitidas} senhas, ultima ${Senha.ultima}";
+    }
+}
+
+escreva(Senha.resumo());
+var fila: Senha[] = [];
+para cada setor em ["A", "B", "A", "C"] {
+    fila.adicionar(novo Senha(setor));
+}
+escreva(fila.mapear(s => s.codigo));
+escreva(Senha.resumo());

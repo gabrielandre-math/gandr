@@ -1,0 +1,31 @@
+#nivel estruturas
+importar { Fila } de estruturas;
+
+// metro da cidade: em que ordem o boato se espalha pelas estacoes
+var linhas: dicionario<texto, texto[]> = {
+    "Se": ["Luz", "Liberdade"],
+    "Luz": ["Se", "Tiete", "Barra"],
+    "Liberdade": ["Se", "Paraiso"],
+    "Tiete": ["Luz"],
+    "Barra": ["Luz", "Paraiso"],
+    "Paraiso": ["Liberdade", "Barra", "Jabaquara"],
+    "Jabaquara": ["Paraiso"]
+};
+
+var fila = novo Fila<texto>();
+var vistos: conjunto<texto> = conjunto([]);
+var ordem: texto[] = [];
+
+fila.enfileirar("Se");
+vistos.adicionar("Se");
+enquanto nao fila.vazio() {
+    var estacao = fila.desenfileirar();
+    ordem.adicionar(estacao);
+    para cada prox em linhas[estacao] {
+        se nao vistos.contem(prox) {
+            vistos.adicionar(prox);
+            fila.enfileirar(prox);
+        }
+    }
+}
+escreva("ordem da visita:", ordem.juntar(" > "));

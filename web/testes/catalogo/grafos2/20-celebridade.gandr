@@ -1,0 +1,30 @@
+// todos conhecem a celebridade, ela nao conhece ninguem
+var conhece = [
+    [0, 1, 1, 0, 0],
+    [0, 0, 1, 0, 1],
+    [0, 0, 0, 0, 0],
+    [1, 0, 1, 0, 0],
+    [0, 0, 1, 1, 0]
+];
+var a = 0;
+var b = 4;
+enquanto a < b {
+    se conhece[a][b] == 1 {
+        escreva(a, "conhece", b, "entao", a, "sai");
+        a += 1;
+    } senao {
+        escreva(a, "nao conhece", b, "entao", b, "sai");
+        b -= 1;
+    }
+}
+var entra = 0;
+var sai = 0;
+para i em 0..5 {
+    entra += conhece[i][a];
+    sai += conhece[a][i];
+}
+se entra == 4 e sai == 0 {
+    escreva("celebridade:", a);
+} senao {
+    escreva("nao tem celebridade");
+}

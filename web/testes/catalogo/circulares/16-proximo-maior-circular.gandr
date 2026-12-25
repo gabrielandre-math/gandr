@@ -1,0 +1,19 @@
+var alturas = [5, 2, 8, 3, 6, 1, 4];
+var n = tamanho(alturas);
+var resp = vetor(n, -1);
+var pilha: inteiro[] = [];
+
+// passa duas vezes para enxergar quem esta depois da volta
+para passada em 0..2 * n {
+    var i = passada % n;
+    enquanto tamanho(pilha) > 0 e alturas[pilha.ultimo()!] < alturas[i] {
+        var j = pilha.removerUltimo();
+        resp[j] = alturas[i];
+    }
+    se passada < n {
+        pilha.adicionar(i);
+    }
+}
+para i em 0..n {
+    escreva(alturas[i], "->", resp[i]);
+}

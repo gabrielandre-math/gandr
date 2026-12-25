@@ -1,0 +1,14 @@
+// acha x e y com a*x + b*y = mdc
+funcao estendido(a: inteiro, b: inteiro): (inteiro, inteiro, inteiro) {
+    se b == 0 {
+        retorna (a, 1, 0);
+    }
+    var (g, x, y) = estendido(b, a % b);
+    retorna (g, y, x - a / b * y);
+}
+
+para cada (a, b) em [(240, 46), (99, 78), (35, 12)] {
+    var (g, x, y) = estendido(a, b);
+    escreva("${a}*(${x}) + ${b}*(${y}) = ${g}");
+    assercao a * x + b * y == g;
+}

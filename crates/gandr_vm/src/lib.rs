@@ -45,8 +45,9 @@ use gandr_bytecode::rapido::{Ins, Rapido};
 use gandr_bytecode::{Constante, Op, Proto, ESPALHADA};
 use gandr_diagnosticos::{sem_acentos, Diagnostico, Quadro as QuadroDiag, Span};
 pub use observar::{
-    Alteracao, Apontado, Caixa, Contadores, Controle, FuncaoVista, Marcas, NativoVisto, Nomeada,
-    Numeracao, Observador, QuadroVisto, Retrato, TextoVisto, UsosVistos, Visto, Volta,
+    Alteracao, Apontado, Caixa, Contadores, Controle, DaCena, FuncaoVista, LetrasVistas, Marcas,
+    NativoVisto, Nomeada, Numeracao, Observador, QuadroVisto, Retrato, TextoVisto, UsosVistos,
+    Visto, Volta,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -2382,6 +2383,7 @@ impl Vm {
                     let i = self.pop();
                     let c = self.pop();
                     if let Some(u) = &self.usos {
+                        u.na_altura(self.quadros.len(), false);
                         u.indice(&c, &i, false);
                     }
                     // caso comum: vetor e posição válida
@@ -2422,7 +2424,8 @@ impl Vm {
                     let i = self.pop();
                     let c = self.pop();
                     if let Some(u) = &self.usos {
-                        u.indice(&c, &i, true);
+                        u.na_altura(self.quadros.len(), false);
+                        u.guardar(&c, &i, &v);
                     }
                     // caso comum: vetor e posição válida
                     if let (Valor::Vetor(vet), Valor::Inteiro(k)) = (&c, &i) {
@@ -2556,6 +2559,7 @@ impl Vm {
                         }
                     }
                     if let Some(u) = &self.usos {
+                        u.na_altura(self.quadros.len(), false);
                         u.metodo(self.metodos[idx].nome, &self.pilha[inicio..]);
                     }
                     let g = self.metodos[idx].f;
@@ -2739,6 +2743,7 @@ impl Vm {
                 }
                 Op::IterProximo(slot, d) => {
                     if let Some(u) = &self.usos {
+                        u.na_altura(self.quadros.len(), false);
                         u.iterador(&self.pilha[base + slot as usize]);
                     }
                     let prox = match &self.pilha[base + slot as usize] {

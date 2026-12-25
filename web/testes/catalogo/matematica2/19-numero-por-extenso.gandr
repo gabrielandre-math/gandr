@@ -1,0 +1,32 @@
+var ateDezenove = ["zero", "um", "dois", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez",
+    "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+var dezenas = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+var centenas = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+
+funcao extenso(n: inteiro): texto {
+    se n < 20 {
+        retorna ateDezenove[n];
+    }
+    se n < 100 {
+        retorna dezenas[n / 10] + (se n % 10 == 0 { "" } senao { " e " + ateDezenove[n % 10] });
+    }
+    se n == 100 {
+        retorna "cem";
+    }
+    se n < 1000 {
+        var resto = n % 100;
+        retorna centenas[n / 100] + (se resto == 0 { "" } senao { " e " + extenso(resto) });
+    }
+    var milhar = n / 1000;
+    var resto = n % 1000;
+    var frase = se milhar == 1 { "mil" } senao { extenso(milhar) + " mil" };
+    se resto == 0 {
+        retorna frase;
+    }
+    var liga = se resto < 100 ou resto % 100 == 0 { " e " } senao { " " };
+    retorna frase + liga + extenso(resto);
+}
+
+para cada x em [7, 45, 100, 238, 1050, 2026, 31415] {
+    escreva(x, "=", extenso(x));
+}

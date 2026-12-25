@@ -1,0 +1,22 @@
+// interrompe quem esta rodando se chegar um mais curto
+var chega = {"A": 0, "B": 1, "C": 2, "D": 4};
+var resta = {"A": 5, "B": 3, "C": 4, "D": 1};
+var faixa = "";
+var tempo = 0;
+enquanto somar(resta.valores()) > 0 {
+    var vez = "";
+    para cada (p, r) em resta {
+        se chega[p] <= tempo e r > 0 e (vez == "" ou r < resta[vez]) {
+            vez = p;
+        }
+    }
+    se vez != "" {
+        resta[vez] -= 1;
+        faixa += vez;
+        se resta[vez] == 0 {
+            escreva(vez, "terminou em", tempo + 1);
+        }
+    }
+    tempo += 1;
+}
+escreva(faixa);

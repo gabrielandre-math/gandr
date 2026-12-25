@@ -1,0 +1,28 @@
+classe Caneta {
+    traco: texto = "";
+    risca() { isto.risca(1); }
+    risca(n: inteiro) { isto.traco += "-".repetir(n); }
+    risca(palavra: texto) { isto.traco += "<" + palavra + ">"; }
+    risca(palavra: texto, vezes: inteiro) {
+        para i em 0..vezes {
+            isto.risca(palavra);
+        }
+    }
+}
+
+var c = novo Caneta();
+c.risca();
+c.risca(4);
+c.risca("oi");
+c.risca("la", 3);
+escreva(c.traco);
+
+// numa funcao comum, valores padrao fazem o mesmo papel
+funcao saudacao(nome: texto, titulo: texto = "", vezes: inteiro = 1): texto {
+    var s = "ola " + titulo + nome;
+    retorna ((s + "! ").repetir(vezes)).aparar();
+}
+
+escreva(saudacao("Bia"));
+escreva(saudacao("Rosa", "dona "));
+escreva(saudacao("Leo", vezes: 2));

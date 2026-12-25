@@ -1,0 +1,31 @@
+funcao contarInversoes(v: inteiro[], aux: inteiro[], lo: inteiro, hi: inteiro): inteiro {
+    se lo >= hi { retorna 0; }
+    var mid = lo + (hi - lo) / 2;
+    var total = contarInversoes(v, aux, lo, mid);
+    total += contarInversoes(v, aux, mid + 1, hi);
+
+    var p = lo;
+    var q = mid + 1;
+    para k de lo ate hi {
+        se q > hi ou (p <= mid e v[p] <= v[q]) {
+            aux[k] = v[p];
+            p++;
+        } senao {
+            // v[q] passa na frente de todos que sobraram na esquerda
+            total += mid - p + 1;
+            aux[k] = v[q];
+            q++;
+        }
+    }
+    para k de lo ate hi {
+        v[k] = aux[k];
+    }
+    retorna total;
+}
+
+var ranking = [4, 1, 6, 3, 8, 2, 7];
+var espaco = vetor(tamanho(ranking), 0);
+escreva("antes:", ranking);
+var inv = contarInversoes(ranking, espaco, 0, tamanho(ranking) - 1);
+escreva("inversoes:", inv);
+escreva("depois:", ranking);

@@ -3,10 +3,10 @@
 //! os dados do painel de memória mais as contas de todas as linhas que
 //! terminaram ali e os objetos que a linha leu e escreveu.
 
-use gandr_cli::desenhos::painel_da_cena_json;
+use gandr_cli::desenhos::{letras_da_cena_json, painel_da_cena_json};
 use gandr_cli::json::Json;
 use gandr_cli::mesa::Biblioteca;
-use gandr_cli::rastreio::passo_json;
+use gandr_cli::rastreio::{passo_json, passo_json_sem};
 use gandr_cli::viagem::ContaFeita;
 use gandr_vm::{Marcas, Retrato};
 
@@ -23,10 +23,13 @@ fn conta_json(mapa: &Mapa, c: &ContaFeita) -> Json {
             .com("com", p.com.clone())
             .com("valor", p.valor.as_str())
     });
-    mapa.local_json(c.conta.trecho.inicio)
+    let mut j = mapa
+        .local_json(c.conta.trecho.inicio)
         .com("passo", c.comecou)
         .com("fundo", c.fundo)
-        .com("partes", Json::Lista(partes.collect()))
+        .com("partes", Json::Lista(partes.collect()));
+    c.leitura.em_json(&mut j);
+    j
 }
 
 fn objetos_json(m: &Marcas<u64>) -> Json {
@@ -73,14 +76,23 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             let Some(r) = v.retrato_com_usos(k) else {
                 continue;
             };
-            let mut j = passo_json(
+            // a pilha vai pela diferença: `mesmos` quadros são os do passo de antes
+            let mesmos = antes.as_ref().map_or(0, |a| {
+                let pares = a.quadros.iter().zip(&r.quadros);
+                pares.take_while(|(x, y)| x == y).count()
+            });
+            let mut j = passo_json_sem(
                 p,
                 v.marcos[k].trecho,
                 v.saida_ate(k),
                 v.explicar_ao_aluno(&b, k, anterior),
                 &r,
                 antes.as_ref(),
+                mesmos,
             );
+            if mesmos > 0 {
+                j.inserir("mesmos", mesmos);
+            }
             let (desenhos, cobertas) = painel_da_cena_json(&r);
             j.inserir("desenhos", desenhos);
             j.inserir("cobertas", cobertas);
@@ -88,6 +100,9 @@ pub fn viagem_cenas(de: usize, quantos: usize) -> Json {
             j.inserir("contas", Json::Lista(std::mem::take(&mut da_biblioteca)));
             if r.usos.comparou {
                 j.inserir("comparou", true);
+            }
+            if let Some(ls) = letras_da_cena_json(&r) {
+                j.inserir("letras", ls);
             }
             j.inserir("passo", k);
             passos.push(j);

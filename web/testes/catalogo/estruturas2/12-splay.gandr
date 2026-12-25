@@ -1,0 +1,80 @@
+// quem foi procurado por ultimo sobe para a raiz
+classe Nodo {
+    chave: inteiro;
+    esq: Nodo? = nulo;
+    dir: Nodo? = nulo;
+    construtor(chave: inteiro) { isto.chave = chave; }
+}
+
+funcao sobeEsq(p: Nodo): Nodo {
+    var f = p.esq!;
+    p.esq = f.dir;
+    f.dir = p;
+    retorna f;
+}
+
+funcao sobeDir(p: Nodo): Nodo {
+    var f = p.dir!;
+    p.dir = f.esq;
+    f.esq = p;
+    retorna f;
+}
+
+funcao abrirCaminho(r: Nodo, x: inteiro): Nodo {
+    var t = r;
+    se x < t.chave {
+        se t.esq == nulo { retorna t; }
+        var f = t.esq!;
+        se x < f.chave e f.esq != nulo {
+            f.esq = abrirCaminho(f.esq!, x);
+            t = sobeEsq(t);
+        } senao se x > f.chave e f.dir != nulo {
+            f.dir = abrirCaminho(f.dir!, x);
+            t.esq = sobeDir(f);
+        }
+        retorna se t.esq == nulo { t } senao { sobeEsq(t) };
+    }
+    se x > t.chave {
+        se t.dir == nulo { retorna t; }
+        var f = t.dir!;
+        se x > f.chave e f.dir != nulo {
+            f.dir = abrirCaminho(f.dir!, x);
+            t = sobeDir(t);
+        } senao se x < f.chave e f.esq != nulo {
+            f.esq = abrirCaminho(f.esq!, x);
+            t.dir = sobeEsq(f);
+        }
+        retorna se t.dir == nulo { t } senao { sobeDir(t) };
+    }
+    retorna t;
+}
+
+funcao poe(r: Nodo?, x: inteiro): Nodo {
+    var nv = novo Nodo(x);
+    se r == nulo { retorna nv; }
+    var t = abrirCaminho(r!, x);
+    se x < t.chave {
+        nv.dir = t;
+        nv.esq = t.esq;
+        t.esq = nulo;
+    } senao {
+        nv.esq = t;
+        nv.dir = t.dir;
+        t.dir = nulo;
+    }
+    retorna nv;
+}
+
+funcao desenho(n: Nodo?): texto {
+    se n == nulo { retorna "."; }
+    se n!.esq == nulo e n!.dir == nulo { retorna texto(n!.chave); }
+    retorna "(" + desenho(n!.esq) + " " + texto(n!.chave) + " " + desenho(n!.dir) + ")";
+}
+
+var r: Nodo? = nulo;
+para cada x em [40, 20, 60, 10, 30] { r = poe(r, x); }
+escreva(desenho(r));
+para cada x em [60, 10, 40] {
+    r = abrirCaminho(r!, x);
+    escreva("procurou", x, desenho(r));
+}

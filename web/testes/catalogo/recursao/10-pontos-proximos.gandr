@@ -1,0 +1,66 @@
+classe Ponto {
+    x: inteiro;
+    y: inteiro;
+
+    construtor(x: inteiro, y: inteiro) {
+        isto.x = x;
+        isto.y = y;
+    }
+
+    // distancia ao quadrado, sem raiz
+    distancia2(outro: Ponto): inteiro {
+        var dx = isto.x - outro.x;
+        var dy = isto.y - outro.y;
+        retorna dx * dx + dy * dy;
+    }
+}
+
+// ja em ordem de x
+var pontos = [
+    novo Ponto(1, 9), novo Ponto(2, 3), novo Ponto(5, 6), novo Ponto(7, 1),
+    novo Ponto(8, 2), novo Ponto(11, 8), novo Ponto(12, 4)
+];
+var melhor = 1000000;
+var parA = pontos[0];
+var parB = pontos[0];
+
+funcao tenta(a: Ponto, b: Ponto) {
+    var d = a.distancia2(b);
+    se d < melhor {
+        melhor = d;
+        parA = a;
+        parB = b;
+    }
+}
+
+funcao procura(ini: inteiro, fim: inteiro) {
+    se fim - ini <= 2 {
+        para i de ini ate fim - 1 {
+            para j de i + 1 ate fim {
+                tenta(pontos[i], pontos[j]);
+            }
+        }
+        retorna;
+    }
+    var meio = (ini + fim) / 2;
+    procura(ini, meio);
+    procura(meio + 1, fim);
+
+    var corte = pontos[meio].x;
+    var faixa: Ponto[] = [];
+    para i de ini ate fim {
+        var dx = pontos[i].x - corte;
+        se dx * dx < melhor {
+            faixa.adicionar(pontos[i]);
+        }
+    }
+    para i em 0..tamanho(faixa) {
+        para j em (i + 1)..tamanho(faixa) {
+            tenta(faixa[i], faixa[j]);
+        }
+    }
+}
+
+procura(0, tamanho(pontos) - 1);
+escreva("(${parA.x},${parA.y}) e (${parB.x},${parB.y})");
+escreva("distancia ao quadrado:", melhor);

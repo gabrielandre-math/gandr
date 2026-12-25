@@ -1,0 +1,48 @@
+// arvore de segmentos guardada num vetor, soma de um trecho
+var vendas = [5, 8, 6, 3, 2, 7];
+var n = tamanho(vendas);
+var soma = vetor(4 * n, 0);
+
+funcao construir(no: inteiro, l: inteiro, r: inteiro) {
+    se l == r {
+        soma[no] = vendas[l];
+        retorna;
+    }
+    var m = (l + r) / 2;
+    construir(2 * no, l, m);
+    construir(2 * no + 1, m + 1, r);
+    soma[no] = soma[2 * no] + soma[2 * no + 1];
+}
+
+funcao consultar(no: inteiro, l: inteiro, r: inteiro, a: inteiro, b: inteiro): inteiro {
+    se b < l ou r < a {
+        retorna 0;
+    }
+    se a <= l e r <= b {
+        retorna soma[no];
+    }
+    var m = (l + r) / 2;
+    retorna consultar(2 * no, l, m, a, b) + consultar(2 * no + 1, m + 1, r, a, b);
+}
+
+funcao mudar(no: inteiro, l: inteiro, r: inteiro, pos: inteiro, valor: inteiro) {
+    se l == r {
+        soma[no] = valor;
+        retorna;
+    }
+    var m = (l + r) / 2;
+    se pos <= m {
+        mudar(2 * no, l, m, pos, valor);
+    } senao {
+        mudar(2 * no + 1, m + 1, r, pos, valor);
+    }
+    soma[no] = soma[2 * no] + soma[2 * no + 1];
+}
+
+construir(1, 0, n - 1);
+escreva("arvore:", soma);
+escreva("soma de 1 a 4:", consultar(1, 0, n - 1, 1, 4));
+mudar(1, 0, n - 1, 3, 10);
+escreva("mudei o dia 3 para 10");
+escreva("soma de 1 a 4:", consultar(1, 0, n - 1, 1, 4));
+escreva("soma de tudo:", soma[1]);

@@ -1,0 +1,27 @@
+// acha o lugar com busca binaria e empurra o resto
+funcao acharLugar(fila: inteiro[], ate1: inteiro, valor: inteiro): inteiro {
+    var a = 0;
+    var b = ate1;
+    enquanto a < b {
+        var m = (a + b) / 2;
+        se valor < fila[m] {
+            b = m;
+        } senao {
+            a = m + 1;
+        }
+    }
+    retorna a;
+}
+
+var fila = [15, 9, 21, 4, 12, 30, 7];
+para atual em 1..tamanho(fila) {
+    var pessoa = fila[atual];
+    var lugar = acharLugar(fila, atual, pessoa);
+    var q = atual;
+    enquanto q > lugar {
+        fila[q] = fila[q - 1];
+        q--;
+    }
+    fila[lugar] = pessoa;
+}
+escreva(fila);

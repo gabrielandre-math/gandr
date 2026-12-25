@@ -1,0 +1,40 @@
+// tudo sem classe: vetor, inicio e quantidade
+const MAX = 5;
+var buffer = vetor(MAX, "-");
+var ini = 0;
+var qtde = 0;
+
+funcao entra(musica: texto): logico {
+    se qtde == MAX {
+        retorna falso;
+    }
+    var livre = (ini + qtde) % MAX;
+    buffer[livre] = musica;
+    qtde += 1;
+    retorna verdadeiro;
+}
+
+funcao sai(): texto {
+    var musica = buffer[ini];
+    buffer[ini] = "-";
+    ini = (ini + 1) % MAX;
+    qtde -= 1;
+    retorna musica;
+}
+
+entra("samba");
+entra("forro");
+entra("bossa");
+entra("frevo");
+escreva(buffer, "inicio", ini);
+escreva("tocou", sai());
+escreva("tocou", sai());
+entra("choro");
+entra("axe");
+entra("funk");
+escreva(buffer, "inicio", ini);
+escreva("coube o pagode?", entra("pagode"));
+enquanto qtde > 0 {
+    escreva("tocou", sai());
+}
+escreva(buffer, "inicio", ini);

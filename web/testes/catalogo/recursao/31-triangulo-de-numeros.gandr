@@ -1,0 +1,24 @@
+var tri = [
+    [7],
+    [3, 8],
+    [8, 1, 0],
+    [2, 7, 4, 4],
+    [4, 5, 2, 6, 5]
+];
+
+// sobe da base somando sempre o maior filho
+var andar = tamanho(tri) - 2;
+enquanto andar >= 0 {
+    para x em 0..tamanho(tri[andar]) {
+        var esq = tri[andar + 1][x];
+        var dir = tri[andar + 1][x + 1];
+        se esq > dir {
+            tri[andar][x] += esq;
+        } senao {
+            tri[andar][x] += dir;
+        }
+    }
+    andar -= 1;
+}
+para cada linha em tri { escreva(linha); }
+escreva("maior soma do topo ate a base:", tri[0][0]);

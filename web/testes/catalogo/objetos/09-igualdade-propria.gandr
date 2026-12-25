@@ -1,0 +1,23 @@
+classe Data {
+    dia: inteiro;
+    mes: inteiro;
+    construtor(dia: inteiro, mes: inteiro) {
+        isto.dia = dia;
+        isto.mes = mes;
+    }
+    operador ==(o: Data): logico {
+        retorna isto.dia == o.dia e isto.mes == o.mes;
+    }
+    operador <(o: Data): logico {
+        retorna isto.mes * 100 + isto.dia < o.mes * 100 + o.dia;
+    }
+    paraTexto(): texto { retorna "${isto.dia}/${isto.mes}"; }
+}
+
+var a = novo Data(7, 9);
+var b = novo Data(7, 9);
+var c = a;
+escreva("iguais:", a == b, "mesmo objeto:", mesmo(a, b), mesmo(a, c));
+var feriados = [novo Data(25, 12), novo Data(21, 4), novo Data(7, 9), novo Data(1, 5)];
+escreva("7/9 e feriado?", feriados.contem(b));
+escreva("em ordem:", ordenado(feriados));

@@ -1,0 +1,28 @@
+var sinal = [6, 3, 8, 1, 7, 2, 5, 4];
+
+funcao comparaTroca(i: inteiro, j: inteiro, subindo: logico) {
+    se (sinal[i] > sinal[j]) == subindo {
+        sinal[i], sinal[j] = sinal[j], sinal[i];
+    }
+}
+
+funcao juntarB(ini: inteiro, qt: inteiro, subindo: logico) {
+    se qt == 1 { retorna; }
+    var m = qt / 2;
+    para i em ini..(ini + m) {
+        comparaTroca(i, i + m, subindo);
+    }
+    juntarB(ini, m, subindo);
+    juntarB(ini + m, m, subindo);
+}
+
+funcao bitonica(ini: inteiro, qt: inteiro, subindo: logico) {
+    se qt == 1 { retorna; }
+    var m = qt / 2;
+    bitonica(ini, m, verdadeiro);
+    bitonica(ini + m, m, falso);
+    juntarB(ini, qt, subindo);
+}
+
+bitonica(0, 8, verdadeiro);
+escreva(sinal);

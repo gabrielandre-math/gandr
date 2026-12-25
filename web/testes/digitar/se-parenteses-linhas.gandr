@@ -1,0 +1,8 @@
+var a = 1;
+var b = 2;
+se (
+    a > 0 e
+        b > 0
+) {
+    escreva("ok");
+}

@@ -1,0 +1,50 @@
+classe Trilhas {
+    vizinhos: dicionario<texto, texto[]> = {};
+    marcado: dicionario<texto, logico> = {};
+
+    ligar(a: texto, b: texto) {
+        para cada x em [a, b] {
+            se nao isto.vizinhos.contem(x) {
+                isto.vizinhos[x] = [];
+            }
+        }
+        isto.vizinhos[a].adicionar(b);
+        isto.vizinhos[b].adicionar(a);
+    }
+
+    procura(aqui: texto, antes: texto): logico {
+        isto.marcado[aqui] = verdadeiro;
+        para cada outro em isto.vizinhos[aqui] {
+            se outro == antes {
+                continua;
+            }
+            se isto.marcado.contem(outro) {
+                escreva("volta fechada em", outro, "vindo de", aqui);
+                retorna verdadeiro;
+            }
+            se isto.procura(outro, aqui) {
+                retorna verdadeiro;
+            }
+        }
+        retorna falso;
+    }
+
+    temCiclo(): logico {
+        isto.marcado = {};
+        para cada local em isto.vizinhos.chaves() {
+            se nao isto.marcado.contem(local) e isto.procura(local, "") {
+                retorna verdadeiro;
+            }
+        }
+        retorna falso;
+    }
+}
+
+var t = novo Trilhas();
+t.ligar("mirante", "lago");
+t.ligar("lago", "gruta");
+t.ligar("lago", "ponte");
+t.ligar("ponte", "camping");
+escreva("tem ciclo?", t.temCiclo());
+t.ligar("camping", "gruta");
+escreva("tem ciclo?", t.temCiclo());

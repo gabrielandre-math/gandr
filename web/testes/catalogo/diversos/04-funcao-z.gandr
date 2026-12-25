@@ -1,0 +1,20 @@
+var s = "aabxaabxc";
+var n = tamanho(s);
+var z = vetor(n, 0);
+var esq = 0;
+var dir = 0;
+
+para i em 1..n {
+    se i < dir {
+        z[i] = minimo(dir - i, z[i - esq]);
+    }
+    enquanto i + z[i] < n e s[z[i]] == s[i + z[i]] {
+        z[i] += 1;
+    }
+    se i + z[i] > dir {
+        esq = i;
+        dir = i + z[i];
+    }
+}
+escreva(s);
+escreva("z =", z);

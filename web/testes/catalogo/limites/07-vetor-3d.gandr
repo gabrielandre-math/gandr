@@ -1,0 +1,22 @@
+// predio com 3 andares, 4 corredores e 5 salas por corredor
+var andares, corredores, salas = 3, 4, 5;
+var predio = [[vetor(salas, 0) para cada c em 0..corredores] para cada a em 0..andares];
+
+para a em 0..andares {
+    para c em 0..corredores {
+        para s em 0..salas {
+            predio[a][c][s] = a * 100 + c * 10 + s;
+        }
+    }
+}
+
+para a em 0..andares {
+    var soma = 0;
+    para c em 0..corredores {
+        para s em 0..salas {
+            soma += predio[a][c][s];
+        }
+    }
+    escreva("andar", a, "soma", soma);
+}
+escreva("ultima sala:", predio[2][3][4]);

@@ -1,0 +1,27 @@
+funcao troca(v: inteiro[], a: inteiro, b: inteiro) {
+    var aux = v[a];
+    v[a] = v[b];
+    v[b] = aux;
+}
+
+// pivo no meio, dois indices andando um para o outro
+funcao quick(v: inteiro[], ini: inteiro, fim: inteiro) {
+    var i = ini;
+    var j = fim;
+    var pivo = v[(ini + fim) / 2];
+    enquanto i <= j {
+        enquanto v[i] < pivo { i++; }
+        enquanto v[j] > pivo { j--; }
+        se i <= j {
+            troca(v, i, j);
+            i++;
+            j--;
+        }
+    }
+    se ini < j { quick(v, ini, j); }
+    se i < fim { quick(v, i, fim); }
+}
+
+var vet = [10, 7, 15, 3, 8, 1, 12];
+quick(vet, 0, tamanho(vet) - 1);
+escreva(vet);

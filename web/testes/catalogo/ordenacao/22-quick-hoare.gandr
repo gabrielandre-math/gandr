@@ -1,0 +1,29 @@
+// particao de Hoare: devolve onde os dois indices se cruzam
+funcao separar(gols: inteiro[], ini: inteiro, fin: inteiro): inteiro {
+    var ref1 = gols[ini];
+    var sobe = ini - 1;
+    var desce = fin + 1;
+    enquanto verdadeiro {
+        repita {
+            sobe++;
+        } ate gols[sobe] >= ref1;
+        repita {
+            desce--;
+        } ate gols[desce] <= ref1;
+        se sobe >= desce {
+            retorna desce;
+        }
+        gols[sobe], gols[desce] = gols[desce], gols[sobe];
+    }
+}
+
+funcao rapida(gols: inteiro[], ini: inteiro, fin: inteiro) {
+    se ini >= fin { retorna; }
+    var corte = separar(gols, ini, fin);
+    rapida(gols, ini, corte);
+    rapida(gols, corte + 1, fin);
+}
+
+var gols = [5, 2, 9, 1, 5, 6, 3, 8];
+rapida(gols, 0, tamanho(gols) - 1);
+escreva(gols);

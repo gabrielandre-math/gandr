@@ -1,0 +1,56 @@
+classe Produto {
+    nome: texto;
+    qtd: inteiro;
+    minima: inteiro;
+    construtor(nome: texto, qtd: inteiro, minima: inteiro) {
+        isto.nome = nome;
+        isto.qtd = qtd;
+        isto.minima = minima;
+    }
+    emFalta(): logico {
+        retorna isto.qtd < isto.minima;
+    }
+}
+
+classe Estoque {
+    produtos: dicionario<texto, Produto> = {};
+
+    entrada(cod: texto, nome: texto, qtd: inteiro) {
+        se isto.produtos.contem(cod) {
+            isto.produtos[cod].qtd += qtd;
+        } senao {
+            isto.produtos[cod] = novo Produto(nome, qtd, 5);
+        }
+    }
+
+    saida(cod: texto, qtd: inteiro): logico {
+        se nao isto.produtos.contem(cod) {
+            escreva("codigo", cod, "nao existe");
+            retorna falso;
+        }
+        var p = isto.produtos[cod];
+        se p.qtd < qtd {
+            escreva("so tem", p.qtd, "de", p.nome);
+            retorna falso;
+        }
+        p.qtd -= qtd;
+        retorna verdadeiro;
+    }
+
+    relatorio() {
+        para cada (cod, p) em isto.produtos {
+            var aviso = se p.emFalta() { "comprar!" } senao { "" };
+            escreva(cod, p.nome, p.qtd, aviso);
+        }
+    }
+}
+
+var deposito = novo Estoque();
+deposito.entrada("P1", "parafuso", 40);
+deposito.entrada("M7", "martelo", 6);
+deposito.entrada("P1", "parafuso", 10);
+deposito.saida("M7", 3);
+deposito.saida("M7", 9);
+deposito.saida("X0", 1);
+deposito.saida("P1", 25);
+deposito.relatorio();

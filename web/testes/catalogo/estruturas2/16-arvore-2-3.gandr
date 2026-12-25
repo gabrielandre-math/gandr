@@ -1,0 +1,50 @@
+classe No23 {
+    ks: inteiro[];
+    fs: No23[] = [];
+    construtor(ks: inteiro[]) { isto.ks = ks; }
+}
+
+// devolve o no novo da direita e a chave que sobe, quando divide
+funcao poe(n: No23, x: inteiro): (inteiro, No23)? {
+    var i = 0;
+    enquanto i < tamanho(n.ks) e x > n.ks[i] { i++; }
+    se tamanho(n.fs) == 0 {
+        n.ks.inserir(i, x);
+    } senao {
+        var subiu = poe(n.fs[i], x);
+        se subiu != nulo {
+            n.ks.inserir(i, subiu!.0);
+            n.fs.inserir(i + 1, subiu!.1);
+        }
+    }
+    se tamanho(n.ks) < 3 { retorna nulo; }
+    var meio = n.ks[1];
+    var dir = novo No23([n.ks[2]]);
+    se tamanho(n.fs) > 0 {
+        dir.fs = [n.fs[2], n.fs[3]];
+        n.fs = [n.fs[0], n.fs[1]];
+    }
+    n.ks = [n.ks[0]];
+    retorna (meio, dir);
+}
+
+funcao desenho(n: No23): texto {
+    var s = "";
+    para i em 0..tamanho(n.ks) {
+        se tamanho(n.fs) > 0 { s += desenho(n.fs[i]); }
+        s += " " + texto(n.ks[i]) + " ";
+    }
+    se tamanho(n.fs) > 0 { s += desenho(n.fs[tamanho(n.fs) - 1]); }
+    retorna "[" + s + "]";
+}
+
+var topo = novo No23([50]);
+para cada x em [20, 70, 30, 10, 60, 80, 90] {
+    var r = poe(topo, x);
+    se r != nulo {
+        var alta = novo No23([r!.0]);
+        alta.fs = [topo, r!.1];
+        topo = alta;
+    }
+    escreva("+", x, desenho(topo));
+}

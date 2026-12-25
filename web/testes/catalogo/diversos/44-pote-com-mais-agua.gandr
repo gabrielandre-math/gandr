@@ -1,0 +1,21 @@
+funcao maiorPote(alturas: inteiro[]): (inteiro, inteiro, inteiro) {
+    var a = 0;
+    var b = tamanho(alturas) - 1;
+    var resposta = (0, 0, 0);
+    enquanto a < b {
+        var nivel = minimo(alturas[a], alturas[b]);
+        var cabe = nivel * (b - a);
+        se cabe > resposta.0 {
+            resposta = (cabe, a, b);
+        }
+        se alturas[a] < alturas[b] {
+            a += 1;
+        } senao {
+            b -= 1;
+        }
+    }
+    retorna resposta;
+}
+
+var (litros, p1, p2) = maiorPote([1, 8, 6, 2, 5, 4, 8, 3, 7]);
+escreva("paredes", p1, "e", p2, "guardam", litros);

@@ -1,0 +1,33 @@
+// duas tabelas: quem chega ocupa e o expulso vai para a outra
+var t1 = vetor(5, 0);
+var t2 = vetor(5, 0);
+
+funcao inserir(x: inteiro) {
+    var vai = x;
+    para tentativa em 0..10 {
+        var c1 = vai % 5;
+        var fora = t1[c1];
+        t1[c1] = vai;
+        se fora == 0 { retorna; }
+        escreva("  ", vai, "expulsa", fora, "da tabela 1");
+        vai = fora;
+        var c2 = vai / 5 % 5;
+        fora = t2[c2];
+        t2[c2] = vai;
+        se fora == 0 { retorna; }
+        escreva("  ", vai, "expulsa", fora, "da tabela 2");
+        vai = fora;
+    }
+    escreva("precisa refazer as tabelas");
+}
+
+funcao tem(x: inteiro): logico {
+    retorna t1[x % 5] == x ou t2[x / 5 % 5] == x;
+}
+
+para cada x em [20, 50, 53, 75, 67, 105] {
+    escreva("insere", x);
+    inserir(x);
+}
+escreva(t1, t2);
+escreva("tem 50?", tem(50), "tem 33?", tem(33));

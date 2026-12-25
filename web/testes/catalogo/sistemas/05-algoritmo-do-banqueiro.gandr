@@ -1,0 +1,36 @@
+var livre = [3, 3, 2];
+var alocado = [[0, 1, 0], [2, 0, 0], [3, 0, 2], [2, 1, 1], [0, 0, 2]];
+var teto = [[7, 5, 3], [3, 2, 2], [9, 0, 2], [2, 2, 2], [4, 3, 3]];
+var terminou = vetor(5, falso);
+var ordemSegura: texto[] = [];
+var andou = verdadeiro;
+enquanto andou {
+    andou = falso;
+    para p em 0..5 {
+        se terminou[p] {
+            continua;
+        }
+        var cabe = verdadeiro;
+        para r em 0..3 {
+            se teto[p][r] - alocado[p][r] > livre[r] {
+                cabe = falso;
+                sustar;
+            }
+        }
+        se cabe {
+            para r em 0..3 {
+                livre[r] += alocado[p][r];
+                alocado[p][r] = 0;
+            }
+            terminou[p] = verdadeiro;
+            ordemSegura.adicionar("P" + texto(p));
+            andou = verdadeiro;
+            escreva("P${p} termina e devolve, livre =", livre);
+        }
+    }
+}
+se tamanho(ordemSegura) == 5 {
+    escreva("estado seguro:", ordemSegura.juntar(" "));
+} senao {
+    escreva("risco de impasse");
+}

@@ -1,0 +1,18 @@
+// quantas trocas quaisquer e quantas so de vizinhos
+var livros = [4, 3, 1, 5, 2];
+var vizinhas = 0;
+para i em 0..tamanho(livros) {
+    para j em (i + 1)..tamanho(livros) {
+        se livros[i] > livros[j] { vizinhas++; }
+    }
+}
+var trocas = 0;
+para i em 0..tamanho(livros) {
+    enquanto livros[i] != i + 1 {
+        var destino = livros[i] - 1;
+        livros[i], livros[destino] = livros[destino], livros[i];
+        trocas++;
+        escreva("troca", i, "com", destino, livros);
+    }
+}
+escreva("trocas livres:", trocas, "trocas de vizinhos:", vizinhas);

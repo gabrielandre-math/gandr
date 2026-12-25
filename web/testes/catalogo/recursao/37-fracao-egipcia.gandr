@@ -1,0 +1,24 @@
+var num = 7;
+var den = 15;
+var partes: texto[] = [];
+escreva("fracao ${num}/${den}");
+
+enquanto num > 0 {
+    // menor x com 1/x <= num/den
+    var x = (den + num - 1) / num;
+    partes.adicionar("1/" + texto(x));
+    num = num * x - den;
+    den = den * x;
+
+    var a = den;
+    var b = num;
+    enquanto b != 0 {
+        var r = a % b;
+        a = b;
+        b = r;
+    }
+    num = num / a;
+    den = den / a;
+    escreva("sobra ${num}/${den}");
+}
+escreva(partes.juntar(" + "));

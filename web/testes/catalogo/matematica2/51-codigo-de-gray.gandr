@@ -1,0 +1,12 @@
+var bits = 3;
+var lista = ["0", "1"];
+para b de 2 ate bits {
+    var espelho = lista.inverter();
+    lista = lista.mapear(s => "0" + s).concatenar(espelho.mapear(s => "1" + s));
+    escreva(b, "bits:", lista);
+}
+// confere pela conta n xor n/2
+para n em 0..8 {
+    var g = n ^ n >> 1;
+    escreva(n, "->", g, lista[n]);
+}

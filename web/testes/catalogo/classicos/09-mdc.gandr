@@ -1,0 +1,30 @@
+// mdc por subtracoes sucessivas e pelo resto, para comparar
+funcao mdcSubtraindo(a: inteiro, b: inteiro): inteiro {
+    enquanto a != b {
+        se a > b {
+            a = a - b;
+        } senao {
+            b = b - a;
+        }
+    }
+    retorna a;
+}
+
+funcao mdcResto(a: inteiro, b: inteiro): inteiro {
+    var resto = a % b;
+    enquanto resto != 0 {
+        a = b;
+        b = resto;
+        resto = a % b;
+    }
+    retorna b;
+}
+
+var x = 48;
+var y = 18;
+var d1 = mdcSubtraindo(x, y);
+var d2 = mdcResto(x, y);
+escreva("mdc de", x, "e", y);
+escreva("subtraindo:", d1);
+escreva("pelo resto:", d2);
+escreva("mmc:", x * y / d2);

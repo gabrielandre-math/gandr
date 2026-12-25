@@ -1,0 +1,42 @@
+var saldos = {"ana": 100, "bia": 50, "caio": 0};
+var diario: (texto, inteiro)[] = [];
+var pontos: inteiro[] = [];
+
+funcao comeca() {
+    pontos.adicionar(tamanho(diario));
+}
+
+funcao muda(conta: texto, valor: inteiro) {
+    diario.adicionar((conta, saldos[conta]));
+    saldos[conta] += valor;
+}
+
+funcao desfaz() {
+    var marca = pontos.removerUltimo();
+    enquanto tamanho(diario) > marca {
+        var (conta, antigo) = diario.removerUltimo();
+        saldos[conta] = antigo;
+    }
+    escreva("  desfeito", saldos);
+}
+
+funcao confirma() {
+    pontos.removerUltimo();
+    escreva("  confirmado", saldos);
+}
+
+funcao transfere(a: texto, b: texto, valor: inteiro) {
+    escreva(a, "->", b, valor);
+    comeca();
+    muda(b, valor);
+    muda(a, -valor);
+    se saldos[a] < 0 {
+        desfaz();
+    } senao {
+        confirma();
+    }
+}
+
+transfere("ana", "bia", 30);
+transfere("caio", "ana", 10);
+transfere("bia", "caio", 80);

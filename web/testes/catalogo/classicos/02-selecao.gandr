@@ -1,0 +1,29 @@
+funcao achaMenor(vet: inteiro[], comeco: inteiro): inteiro {
+    var posMenor = comeco;
+    var k = comeco + 1;
+    enquanto k < tamanho(vet) {
+        se vet[k] < vet[posMenor] {
+            posMenor = k;
+        }
+        k++;
+    }
+    retorna posMenor;
+}
+
+funcao selecao(vet: inteiro[]) {
+    para (var i = 0; i < tamanho(vet) - 1; i++) {
+        var p = achaMenor(vet, i);
+        se p != i {
+            var temp = vet[i];
+            vet[i] = vet[p];
+            vet[p] = temp;
+        }
+    }
+}
+
+var idades = [31, 18, 25, 47, 12, 20];
+selecao(idades);
+para cada x em idades {
+    escreva(x, fim: " ");
+}
+escreva();

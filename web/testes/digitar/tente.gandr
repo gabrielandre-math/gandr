@@ -1,0 +1,7 @@
+tente {
+    escreva(1 / 0);
+} pegue (erro) {
+    escreva(erro.mensagem);
+} finalmente {
+    escreva("fim");
+}

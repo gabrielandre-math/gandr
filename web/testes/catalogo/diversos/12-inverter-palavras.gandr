@@ -1,0 +1,23 @@
+var frase = "quem tem boca vai a roma";
+var pedacos: texto[] = [];
+var atual = "";
+para cada c em frase {
+    se c == ` ` {
+        pedacos.adicionar(atual);
+        atual = "";
+    } senao {
+        atual += texto(c);
+    }
+}
+pedacos.adicionar(atual);
+
+var ini = 0;
+var fim = tamanho(pedacos) - 1;
+enquanto ini < fim {
+    var aux = pedacos[ini];
+    pedacos[ini] = pedacos[fim];
+    pedacos[fim] = aux;
+    ini += 1;
+    fim -= 1;
+}
+escreva(pedacos.juntar(" "));

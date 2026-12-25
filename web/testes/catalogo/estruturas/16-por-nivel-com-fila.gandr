@@ -1,0 +1,42 @@
+// organograma da empresa, um andar de cada vez
+classe Cargo {
+    quem: texto;
+    esquerda: Cargo? = nulo;
+    direita: Cargo? = nulo;
+
+    construtor(quem: texto) {
+        isto.quem = quem;
+    }
+}
+
+var dona = novo Cargo("Vera");
+var a = novo Cargo("Otto");
+var b = novo Cargo("Iris");
+dona.esquerda = a;
+dona.direita = b;
+a.esquerda = novo Cargo("Leo");
+a.direita = novo Cargo("Mel");
+b.direita = novo Cargo("Rui");
+b.direita!.esquerda = novo Cargo("Bel");
+
+funcao porNivel(raiz_: Cargo): texto[][] {
+    var niveis: texto[][] = [];
+    var fila = [raiz_];
+    enquanto nao fila.vazio() {
+        var quantos = tamanho(fila);
+        var andar: texto[] = [];
+        para i em 0..quantos {
+            var c = fila.remover(0);
+            andar.adicionar(c.quem);
+            se c.esquerda != nulo { fila.adicionar(c.esquerda!); }
+            se c.direita != nulo { fila.adicionar(c.direita!); }
+        }
+        niveis.adicionar(andar);
+    }
+    retorna niveis;
+}
+
+var niveis = porNivel(dona);
+para i em 0..tamanho(niveis) {
+    escreva("nivel", i, niveis[i]);
+}

@@ -1,0 +1,27 @@
+classe Termostato {
+    privado graus: inteiro = 20;
+
+    obter temperatura: inteiro {
+        retorna isto.graus;
+    }
+
+    ajustar(g: inteiro) {
+        se g < 10 ou g > 30 {
+            falhar ErroDeValor("fora da faixa: ${g}");
+        }
+        isto.graus = g;
+    }
+}
+
+var sala = novo Termostato();
+var avisos = 0;
+para cada g em [23, 45, 18, -2] {
+    tente {
+        sala.ajustar(g);
+        escreva("agora", sala.temperatura);
+    } pegue (erro: ErroDeValor) {
+        avisos++;
+        escreva("recusado,", erro.mensagem, "e segue em", sala.temperatura);
+    }
+}
+escreva("avisos:", avisos);

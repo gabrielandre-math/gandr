@@ -1,0 +1,27 @@
+// distancia entre cidades: guarda so abaixo da diagonal
+var n = 5;
+var dados = vetor(n * (n - 1) / 2, 0);
+
+funcao casa(i: inteiro, j: inteiro): inteiro {
+    se i < j { retorna casa(j, i); }
+    retorna i * (i - 1) / 2 + j;
+}
+
+funcao dist(i: inteiro, j: inteiro): inteiro {
+    retorna se i == j { 0 } senao { dados[casa(i, j)] };
+}
+
+dados[casa(1, 0)] = 12;
+dados[casa(0, 2)] = 7;
+dados[casa(2, 1)] = 9;
+dados[casa(3, 0)] = 20;
+dados[casa(1, 3)] = 4;
+dados[casa(4, 3)] = 6;
+escreva("guardado:", dados);
+para i em 0..n {
+    var linha = "";
+    para j em 0..n {
+        linha += texto(dist(i, j)).preencherEsquerda(4);
+    }
+    escreva(linha);
+}

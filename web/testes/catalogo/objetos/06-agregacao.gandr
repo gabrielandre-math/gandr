@@ -1,0 +1,45 @@
+// o mesmo jogador existe fora do time e pode mudar de time
+classe Jogador {
+    apelido: texto;
+    gols: inteiro;
+    construtor(apelido: texto, gols: inteiro) {
+        isto.apelido = apelido;
+        isto.gols = gols;
+    }
+}
+
+classe Time {
+    nome: texto;
+    elenco: Jogador[] = [];
+    construtor(nome: texto) { isto.nome = nome; }
+    contrata(j: Jogador) { isto.elenco.adicionar(j); }
+    dispensa(apelido: texto): Jogador? {
+        para i em 0..tamanho(isto.elenco) {
+            se isto.elenco[i].apelido == apelido {
+                retorna isto.elenco.remover(i);
+            }
+        }
+        retorna nulo;
+    }
+    gols(): inteiro {
+        var s = 0;
+        para cada j em isto.elenco {
+            s += j.gols;
+        }
+        retorna s;
+    }
+}
+
+var tico = novo Jogador("Tico", 12);
+var bola = novo Time("Bola Murcha");
+var furia = novo Time("Furia");
+bola.contrata(tico);
+bola.contrata(novo Jogador("Neco", 3));
+furia.contrata(novo Jogador("Lu", 7));
+escreva(bola.nome, bola.gols(), "|", furia.nome, furia.gols());
+var livre = bola.dispensa("Tico");
+se livre != nulo {
+    furia.contrata(livre!);
+}
+tico.gols += 1;
+escreva(bola.nome, bola.gols(), "|", furia.nome, furia.gols());

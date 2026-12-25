@@ -1,0 +1,18 @@
+var voos = [("GIG", "GRU"), ("GRU", "BSB"), ("GRU", "POA"), ("BSB", "REC"), ("GRU", "REC"), ("GIG", "BSB"), ("REC", "FOR")];
+var grau: dicionario<texto, inteiro> = {};
+
+para cada (x, y) em voos {
+    grau[x] = grau.obter(x, 0) + 1;
+    grau[y] = grau.obter(y, 0) + 1;
+}
+
+var campeao = "";
+var recorde = 0;
+para cada (aeroporto, g) em grau {
+    escreva(aeroporto, "tem grau", g);
+    se g > recorde {
+        recorde = g;
+        campeao = aeroporto;
+    }
+}
+escreva("mais ligado:", campeao);

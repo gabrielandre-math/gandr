@@ -1,0 +1,42 @@
+var folha = "";
+var paraDesfazer: texto[] = [];
+var paraRefazer: texto[] = [];
+
+funcao digitar(t: texto) {
+    paraDesfazer.adicionar(folha);
+    paraRefazer.limpar();
+    folha += t;
+}
+
+funcao apagar(n: inteiro) {
+    paraDesfazer.adicionar(folha);
+    paraRefazer.limpar();
+    folha = folha.fatiar(0, tamanho(folha) - n);
+}
+
+funcao desfazer() {
+    se tamanho(paraDesfazer) == 0 { retorna; }
+    paraRefazer.adicionar(folha);
+    folha = paraDesfazer.removerUltimo();
+}
+
+funcao refazer() {
+    se tamanho(paraRefazer) == 0 { retorna; }
+    paraDesfazer.adicionar(folha);
+    folha = paraRefazer.removerUltimo();
+}
+
+digitar("bom ");
+digitar("dia");
+apagar(3);
+digitar("tarde");
+escreva("'${folha}'");
+desfazer();
+desfazer();
+escreva("'${folha}'", "para refazer:", paraRefazer);
+refazer();
+escreva("'${folha}'");
+digitar("noite");
+refazer();
+escreva("'${folha}'");
+escreva("para desfazer:", paraDesfazer);

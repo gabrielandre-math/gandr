@@ -1,0 +1,21 @@
+// parabola que passa por tres pontos
+var xs = [1.0, 2.0, 4.0];
+var ys = [1.0, 4.0, 16.0];
+
+funcao estima(x: real): real {
+    var total = 0.0;
+    para i em 0..tamanho(xs) {
+        var termo = ys[i];
+        para j em 0..tamanho(xs) {
+            se j != i {
+                termo *= (x - xs[j]) / (xs[i] - xs[j]);
+            }
+        }
+        total += termo;
+    }
+    retorna total;
+}
+
+para cada x em [1.0, 3.0, 5.0] {
+    escreva("f(", x, ") =", formatar(estima(x), casas: 2));
+}

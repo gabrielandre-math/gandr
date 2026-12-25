@@ -5,6 +5,8 @@
 export interface Valor {
   tipo?: string;
   texto?: string;
+  /** O real inteiro, quando `texto` foi arredondado para a tela. */
+  exato?: string;
   ref?: number;
 }
 export interface Variavel {
@@ -27,6 +29,31 @@ export interface Parte {
   com?: string | null;
   valor: string;
 }
+/** Um valor da conta, como está no código e quanto valia. `conta`: ele mesmo é uma conta. */
+export interface OperandoLido {
+  texto: string;
+  /** Com os valores nos índices: `v[3]`. */
+  com?: string;
+  valor: string;
+  /** Quando o valor é um objeto, o que diz qual é: `Lia`, `Ponto(2, 3)`. */
+  quem?: string;
+  conta?: { esq: OperandoLido; op: string; dir: OperandoLido };
+}
+/** Uma pergunta que a condição fez: uma comparação, uma chamada ou um lógico guardado. */
+export interface PerguntaLida {
+  junta?: string;
+  nega?: boolean;
+  sim: boolean;
+  esq?: OperandoLido;
+  op?: string;
+  dir?: OperandoLido;
+  vale?: OperandoLido;
+  dono?: string | null;
+  /** O valor do dono, quando ele não guarda itens: o texto de `letra.eNumero()`. */
+  valor?: string | null;
+  chama?: string;
+  args?: OperandoLido[];
+}
 export interface Conta {
   linha: number;
   coluna: number;
@@ -35,6 +62,22 @@ export interface Conta {
   /** Em que altura da pilha está a linha (1: programa principal). */
   fundo: number;
   partes: Parte[];
+  /** O que a linha é: `se`, `enquanto`, `ate`, `faz`, `escolha`, `retorna`, `guarda`, `chama`. */
+  papel?: string;
+  /** O `se` tem um `senao`. */
+  senao?: boolean;
+  /** As perguntas respondidas, na ordem: o que o `e` e o `ou` pularam não vem. */
+  perguntas?: PerguntaLida[];
+  /** Quanto deu a condição inteira. */
+  vale?: boolean;
+  pulou?: boolean;
+  /** As contas da linha que não estão numa pergunta. */
+  calculos?: OperandoLido[];
+  /** Quantas comparações a linha fez. */
+  comparacoes?: number;
+  /** Num `escolha`, o que foi olhado e o caso em que entrou (vazio: nenhum). */
+  olhado?: OperandoLido;
+  caso?: string;
 }
 /** Uma peça que o núcleo já desenhou e posicionou: a mesma chave é a mesma coisa de um passo para o outro. */
 export interface Peca {
@@ -64,6 +107,24 @@ export interface Cena {
   altura: number;
   pecas: Peca[];
 }
+/** Uma variável que diz uma posição: 0 é a posição (ou a linha), 1 é a coluna. */
+export interface Apontado {
+  nome: string;
+  eixo: number;
+  valor: number;
+  /** É um campo do objeto (`topo`), e não uma variável da função. */
+  campo?: boolean;
+}
+/** Um texto que a função de agora lê letra por letra. */
+export interface TextoLido {
+  nome: string;
+  /** Quantas letras ele tem. */
+  total: number;
+  /** `lidas`, na ordem em que a linha leu. */
+  marcas: { lidas: number[][]; passadas: number[][] };
+  apontados: Apontado[];
+  trecho?: [number, number];
+}
 export interface Desenho {
   id: number;
   forma: string;
@@ -74,14 +135,23 @@ export interface Desenho {
   /** Vetor, matriz, tupla, conjunto e dicionário. */
   grade?: number[];
   marcas?: { lidas: number[][]; escritas: number[][]; passadas: number[][]; linhas: number[] };
-  apontados?: { nome: string; eixo: number; valor: number }[];
+  apontados?: Apontado[];
+  /** O trecho em que a função trabalha, do primeiro ao último: o resto fica apagado. */
+  trecho?: [number, number];
+  trechoColunas?: [number, number];
   /** As outras estruturas. */
   cena?: Cena;
   /** O grafo que uma matriz ou uma lista de arestas guarda. */
   rede?: Desenho;
   /** As caixas de uma lista ou árvore de nós feita no programa. */
   cobre?: number[];
+  /** Que nome aponta para que peça do desenho. */
+  apontam?: [string, string][];
   inferida?: boolean;
+  /** Num grafo, o que as outras estruturas do programa dizem dele: a chave de cada vértice, quem já foi visitado, a ligação escolhida e as variáveis que dizem um vértice. */
+  pintura?: { chaves: string[]; ponteiros: string[]; andam: string[]; vistos?: string[]; escolhidas?: string[] };
+  /** Feito das classes e das coleções do programa, e não das da biblioteca: a frase sai da memória. */
+  doPrograma?: boolean;
   /** O desenho como o núcleo mandou, para a frase do passo. */
   inteiro?: Desenho;
   /** O nome no alto do bloco, quando não é o da variável. */
@@ -107,8 +177,10 @@ export interface Passo {
   contas: Conta[];
   objetos?: { lidas: number[]; escritas: number[]; passadas: number[] };
   comparou?: boolean;
-  /** Os textos que o programa lê letra por letra, com os índices que ele usa em cada um. */
-  letras?: Record<string, string[]>;
+  /** Os textos que a função de agora lê letra por letra. */
+  letras?: TextoLido[];
+  /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
+  planos?: string[];
   /** Os nomes que a linha de agora usa. */
   daLinha?: string[];
   /** O que o código passa a cada nome, em `g.vizinhos(x)`, `m[x][y]` e `para x em g...`. */
@@ -129,6 +201,8 @@ export interface Rastro {
   comeca: boolean;
   acaba: boolean;
   erro?: { linha: number; mensagem: string } | null;
+  /** O programa parou para ler, e quem assiste pode responder. */
+  pede?: boolean;
   /** A gravação parou antes do fim do programa. */
   truncado?: boolean;
 }
@@ -137,12 +211,13 @@ export interface Rastro {
 const comIndices = (fim: Passo, u: Passo): Desenho[] =>
   fim.desenhos.map((d) => {
     const antes = u.desenhos.find((x) => x.id === d.id)?.apontados;
-    if (d.apontados?.length || !antes) return d;
-    const apontados = antes.flatMap((a) => {
+    if (!antes) return d;
+    const ja = d.apontados ?? [];
+    const apontados = antes.filter((a) => !ja.some((b) => b.nome === a.nome && b.eixo === a.eixo)).flatMap((a) => {
       const v = fim.globais.find((g) => g.nome === a.nome)?.valor;
       return v?.tipo === 'inteiro' ? [{ ...a, valor: Number(v.texto) }] : [];
     });
-    return { ...d, apontados };
+    return { ...d, apontados: [...ja, ...apontados] };
   });
 
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
@@ -169,7 +244,7 @@ export function linhasDe(r: Pick<Rastro, 'codigo' | 'arquivos'>): (arquivo?: str
 }
 
 export const ehRef = (v: Valor | undefined): v is Valor & { ref: number } => !!v && v.ref !== undefined && v.ref !== null;
-export const mesmo = (a?: Valor, b?: Valor) => !!a && !!b && (ehRef(a) || ehRef(b) ? a.ref === b.ref : a.texto === b.texto);
+export const mesmo = (a?: Valor, b?: Valor) => !!a && !!b && (ehRef(a) || ehRef(b) ? a.ref === b.ref : (a.exato ?? a.texto) === (b.exato ?? b.texto));
 
 /** As variáveis que a função que está rodando enxerga, as dela primeiro. */
 export function variaveisDe(p: Passo): Variavel[] {

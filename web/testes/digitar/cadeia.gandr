@@ -1,0 +1,7 @@
+var r = [1, 2, 3, 4]
+    .filtrar(funcao(x) { retorna x > 1; })
+    .mapear(funcao(x) {
+        retorna x * 2;
+    })
+    .somar();
+escreva(r);

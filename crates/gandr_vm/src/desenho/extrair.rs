@@ -55,7 +55,9 @@ impl<'a> Ctx<'a> {
             formas: r.visualizar.iter().map(|(n, f)| (&**n, &**f)).collect(),
             classes: &r.classes,
             usos: None,
+            cena: false,
             papeis_da_classe: Default::default(),
+            campos_chave: Default::default(),
             legenda: Vec::new(),
             destaques: Vec::new(),
         }
@@ -160,6 +162,7 @@ impl<'a> Ctx<'a> {
             legenda: ctx.legenda.clone(),
             porque: String::new(),
             campos: Vec::new(),
+            pintura: Default::default(),
         })
     }
 }
@@ -170,9 +173,14 @@ pub(super) struct Ctx<'a> {
     pub(super) classes: &'a Classes,
     /// O que o passo leu e escreveu, só no painel do passo a passo.
     pub(super) usos: Option<&'a UsosVistos>,
+    /// Para o modo de assistir, que mostra no nó o que o programa decide por ele.
+    pub(super) cena: bool,
     /// Os papéis dos campos, um por classe (numa lista de 50 mil nós, a conta
     /// é a mesma para todos).
     pub(super) papeis_da_classe: super::ligados::PapeisDaClasse<'a>,
+    /// Por classe, o campo que repete a chave do dicionário que guarda o
+    /// objeto: `mapa[chave] = novo Entrada(chave, valor)`.
+    pub(super) campos_chave: std::cell::OnceCell<HashMap<&'a str, &'a str>>,
     pub(super) legenda: Vec<Txt>,
     /// Valores destacados (vetores já abertos), com o índice do rótulo.
     destaques: Vec<(usize, Visto)>,
@@ -584,7 +592,11 @@ impl<'a> Ctx<'a> {
                         ..Default::default()
                     })
                     .collect();
-                Corpo::UniaoBusca { pai, itens }
+                Corpo::UniaoBusca {
+                    pai,
+                    itens,
+                    nome: "pai".into(),
+                }
             }
             "matriz" => match campo("dados").and_then(|v| self.caixa(v)) {
                 Some(Caixa::Vetor(xs)) => Corpo::Matriz(self.linhas(xs)),
@@ -823,7 +835,7 @@ impl<'a> Ctx<'a> {
 
     /// As posições do vetor que o passo usou ou que uma variável diz; se
     /// forem muitas, as das pontas.
-    fn em_uso(&self, id: u64) -> Vec<usize> {
+    pub(super) fn em_uso(&self, id: u64) -> Vec<usize> {
         let Some(u) = self.usos else {
             return Vec::new();
         };
@@ -850,7 +862,7 @@ impl<'a> Ctx<'a> {
     /// Os itens de um vetor para o painel, com a posição de cada um. Até
     /// `cabem`, todos; acima disso, os `trechos` e a volta das posições em
     /// uso, e no lugar do que falta, quantos são.
-    fn itens_do_passo(
+    pub(super) fn itens_do_passo(
         &self,
         id: u64,
         xs: &[Visto],

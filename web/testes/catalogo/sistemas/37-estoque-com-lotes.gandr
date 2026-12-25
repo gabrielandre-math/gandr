@@ -1,0 +1,47 @@
+// vende primeiro o lote que vence antes
+classe Lote {
+    validade: inteiro;
+    qtd: inteiro;
+    construtor(validade: inteiro, qtd: inteiro) {
+        isto.validade = validade;
+        isto.qtd = qtd;
+    }
+    paraTexto(): texto { retorna "${isto.qtd}un(v${isto.validade})"; }
+}
+
+classe Prateleira {
+    lotes: Lote[] = [];
+
+    recebe(validade: inteiro, qtd: inteiro) {
+        var i = 0;
+        enquanto i < tamanho(isto.lotes) e isto.lotes[i].validade < validade {
+            i += 1;
+        }
+        isto.lotes.inserir(i, novo Lote(validade, qtd));
+    }
+
+    vende(qtd: inteiro): logico {
+        se isto.lotes.mapear(l => l.qtd).somar() < qtd {
+            retorna falso;
+        }
+        enquanto qtd > 0 {
+            var l = isto.lotes[0];
+            var tira = minimo(l.qtd, qtd);
+            l.qtd -= tira;
+            qtd -= tira;
+            se l.qtd == 0 {
+                isto.lotes.removerPrimeiro();
+            }
+        }
+        retorna verdadeiro;
+    }
+}
+
+var iogurte = novo Prateleira();
+iogurte.recebe(30, 10);
+iogurte.recebe(12, 4);
+iogurte.recebe(20, 6);
+escreva(iogurte.lotes);
+para cada pedido em [3, 5, 20, 8] {
+    escreva("vende", pedido, iogurte.vende(pedido), iogurte.lotes);
+}

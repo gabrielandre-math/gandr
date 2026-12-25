@@ -1,0 +1,35 @@
+var repr = [0, 1, 2, 3, 4, 5, 6, 7];
+var tam = vetor(8, 1);
+
+funcao acha(x: inteiro): inteiro {
+    enquanto repr[x] != x {
+        repr[x] = repr[repr[x]];
+        x = repr[x];
+    }
+    retorna x;
+}
+
+funcao junta(x: inteiro, y: inteiro): logico {
+    var rx = acha(x);
+    var ry = acha(y);
+    se rx == ry {
+        retorna falso;
+    }
+    se tam[rx] < tam[ry] {
+        rx, ry = ry, rx;
+    }
+    repr[ry] = rx;
+    tam[rx] += tam[ry];
+    retorna verdadeiro;
+}
+
+var grupos = 8;
+para cada (p, q) em [(0, 1), (2, 3), (1, 3), (4, 5), (0, 2), (6, 5)] {
+    se junta(p, q) {
+        grupos -= 1;
+        escreva("uniu", p, q, repr);
+    } senao {
+        escreva(p, "e", q, "ja estavam juntos");
+    }
+}
+escreva("componentes:", grupos);

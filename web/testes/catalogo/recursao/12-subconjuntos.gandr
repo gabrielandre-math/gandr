@@ -1,0 +1,19 @@
+funcao gera(itens: inteiro[], pos: inteiro, escolhidos: inteiro[], saida: inteiro[][]) {
+    se pos == tamanho(itens) {
+        saida.adicionar(escolhidos.copiar());
+        retorna;
+    }
+    // sem o item
+    gera(itens, pos + 1, escolhidos, saida);
+    // com o item
+    escolhidos.adicionar(itens[pos]);
+    gera(itens, pos + 1, escolhidos, saida);
+    escolhidos.removerUltimo();
+}
+
+var lista: inteiro[][] = [];
+gera([1, 2, 3, 4], 0, [], lista);
+para cada s em lista {
+    escreva(s);
+}
+escreva("sao", tamanho(lista), "subconjuntos");

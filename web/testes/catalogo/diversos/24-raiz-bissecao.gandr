@@ -1,0 +1,19 @@
+// zero de f(x) = x^3 - x - 2 entre 1 e 2
+funcao f(x: real): real {
+    retorna x * x * x - x - 2;
+}
+
+var a = 1.0;
+var b = 2.0;
+var meio = 0.0;
+var it = 0;
+enquanto b - a > 0.001 {
+    meio = (a + b) / 2;
+    se f(a) * f(meio) <= 0 {
+        b = meio;
+    } senao {
+        a = meio;
+    }
+    it += 1;
+}
+escreva("zero perto de", formatar(meio, casas: 3), "depois de", it, "cortes");

@@ -1,0 +1,25 @@
+// entrada e saida de cada vertice; subarvore vira um trecho
+var filhos = [[1, 2], [3, 4], [5], [], [], []];
+var tin = vetor(6, 0);
+var tout = vetor(6, 0);
+var ordem: inteiro[] = [];
+
+funcao anda(no: inteiro) {
+    tin[no] = tamanho(ordem);
+    ordem.adicionar(no);
+    para cada f em filhos[no] {
+        anda(f);
+    }
+    tout[no] = tamanho(ordem) - 1;
+}
+
+anda(0);
+escreva("ordem:", ordem);
+var gasto = [3, 5, 2, 8, 1, 4];
+para i em 0..6 {
+    var soma = 0;
+    para p de tin[i] ate tout[i] {
+        soma += gasto[ordem[p]];
+    }
+    escreva("setor", i, "trecho", tin[i], "a", tout[i], "gasta", soma);
+}

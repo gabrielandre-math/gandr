@@ -1,0 +1,20 @@
+funcao ehPotenciaDeDois(n: inteiro): logico {
+    retorna n > 0 e (n & (n - 1)) == 0;
+}
+
+funcao proximaPotencia(n: inteiro): inteiro {
+    var p = 1;
+    enquanto p < n {
+        p = p << 1;
+    }
+    retorna p;
+}
+
+var numeros = [1, 6, 16, 100, 1024];
+para cada num em numeros {
+    se ehPotenciaDeDois(num) {
+        escreva(num, "sim");
+    } senao {
+        escreva(num, "nao, a proxima e", proximaPotencia(num));
+    }
+}

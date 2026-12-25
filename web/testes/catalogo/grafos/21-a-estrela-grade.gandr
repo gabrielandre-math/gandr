@@ -1,0 +1,59 @@
+var grade = [
+    "I.#..",
+    "..#..",
+    "...#.",
+    "#....",
+    "...#F"
+];
+classe Casa {
+    l: inteiro;
+    c: inteiro;
+    g: inteiro;
+    f: inteiro;
+    pai: Casa?;
+
+    construtor(l: inteiro, c: inteiro, g: inteiro, pai: Casa?) {
+        isto.l = l;
+        isto.c = c;
+        isto.g = g;
+        // custo ate aqui + quanto falta em linha reta
+        isto.f = g + absoluto(4 - l) + absoluto(4 - c);
+        isto.pai = pai;
+    }
+}
+
+var abertas = [novo Casa(0, 0, 0, nulo)];
+var fechado = vetor(5, vetor(5, falso));
+var chegou: Casa? = nulo;
+
+enquanto nao abertas.vazio() e chegou == nulo {
+    var melhor = 0;
+    para i em 1..tamanho(abertas) {
+        se abertas[i].f <= abertas[melhor].f { melhor = i; }
+    }
+    var atual = abertas.remover(melhor);
+    se fechado[atual.l][atual.c] { continua; }
+    fechado[atual.l][atual.c] = verdadeiro;
+    se grade[atual.l][atual.c] == `F` {
+        chegou = atual;
+    } senao {
+        para cada (dl, dc) em [(0, 1), (1, 0), (0, -1), (-1, 0)] {
+            var l = atual.l + dl;
+            var c = atual.c + dc;
+            se l >= 0 e l < 5 e c >= 0 e c < 5 {
+                se grade[l][c] != `#` e nao fechado[l][c] {
+                    abertas.adicionar(novo Casa(l, c, atual.g + 1, atual));
+                }
+            }
+        }
+    }
+}
+
+var rota: texto[] = [];
+var x = chegou;
+enquanto x != nulo {
+    rota.inserir(0, "(" + texto(x!.l) + "," + texto(x!.c) + ")");
+    x = x!.pai;
+}
+escreva("passos:", tamanho(rota) - 1);
+escreva(rota.juntar(" "));

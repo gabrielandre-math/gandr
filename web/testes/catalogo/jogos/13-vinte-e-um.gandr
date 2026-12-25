@@ -1,0 +1,44 @@
+var monte = ["K", "7", "A", "5", "9", "3", "Q"];
+
+funcao pontos(mao: texto[]): inteiro {
+    var soma = 0;
+    var ases = 0;
+    para cada c em mao {
+        se c == "A" {
+            ases += 1;
+            soma += 11;
+        } senao se c == "K" ou c == "Q" ou c == "J" {
+            soma += 10;
+        } senao {
+            soma += inteiro(c);
+        }
+    }
+    enquanto soma > 21 e ases > 0 {
+        soma -= 10;
+        ases -= 1;
+    }
+    retorna soma;
+}
+
+var jogador = [monte.remover(0), monte.remover(0)];
+var banca = [monte.remover(0), monte.remover(0)];
+escreva("jogador", jogador, pontos(jogador));
+escreva("banca", banca, pontos(banca));
+enquanto pontos(jogador) < 17 {
+    jogador.adicionar(monte.remover(0));
+}
+enquanto pontos(banca) < 17 {
+    banca.adicionar(monte.remover(0));
+    escreva("banca pede", banca, pontos(banca));
+}
+var pj = pontos(jogador);
+var pb = pontos(banca);
+se pj > 21 {
+    escreva("jogador estourou");
+} senao se pb > 21 ou pj > pb {
+    escreva("jogador ganha", pj, "a", pb);
+} senao se pj == pb {
+    escreva("empate");
+} senao {
+    escreva("banca ganha", pb, "a", pj);
+}

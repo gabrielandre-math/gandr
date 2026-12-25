@@ -1,0 +1,41 @@
+#nivel estruturas
+importar { Grafo, FilaDePrioridade } de estruturas;
+
+var mapa = novo Grafo<texto>();
+mapa.adicionarAresta("Rio", "Niteroi", 2);
+mapa.adicionarAresta("Rio", "Petropolis", 7);
+mapa.adicionarAresta("Niteroi", "Marica", 4);
+mapa.adicionarAresta("Niteroi", "Petropolis", 3);
+mapa.adicionarAresta("Marica", "Cabo Frio", 9);
+mapa.adicionarAresta("Petropolis", "Cabo Frio", 6);
+
+var melhor: dicionario<texto, real> = {"Rio": 0.0};
+var anterior: dicionario<texto, texto> = {};
+var abertos = novo FilaDePrioridade<texto>();
+var fechados: texto[] = [];
+abertos.enfileirar("Rio", 0);
+
+enquanto nao abertos.vazio() {
+    var cidade = abertos.desenfileirar();
+    se fechados.inclui(cidade) {
+        continua;
+    }
+    fechados.adicionar(cidade);
+    para cada (outra, km) em mapa.arestasDe(cidade) {
+        var total = melhor[cidade] + km;
+        se nao melhor.contem(outra) ou total < melhor[outra] {
+            melhor[outra] = total;
+            anterior[outra] = cidade;
+            abertos.enfileirar(outra, total);
+        }
+    }
+}
+
+var c = "Cabo Frio";
+var volta = c;
+enquanto anterior.contem(c) {
+    c = anterior[c];
+    volta = c + " > " + volta;
+}
+escreva(volta, "=", melhor["Cabo Frio"]);
+escreva(melhor);

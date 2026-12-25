@@ -1,0 +1,24 @@
+var v = [6, 2, 8, 4, 9, 1, 7, 3];
+var pendentes = [(0, tamanho(v) - 1)];
+enquanto tamanho(pendentes) > 0 {
+    var (a, b) = pendentes.removerUltimo();
+    se a >= b { continua; }
+    var pivo = v[(a + b) / 2];
+    var i = a;
+    var j = b;
+    enquanto i <= j {
+        enquanto v[i] < pivo { i++; }
+        enquanto v[j] > pivo { j--; }
+        se i <= j {
+            var t = v[i];
+            v[i] = v[j];
+            v[j] = t;
+            i++;
+            j--;
+        }
+    }
+    escreva("de", a, "a", b, "pivo", pivo, v);
+    pendentes.adicionar((i, b));
+    pendentes.adicionar((a, j));
+}
+escreva(v);

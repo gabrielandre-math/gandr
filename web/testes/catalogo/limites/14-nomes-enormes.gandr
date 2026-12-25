@@ -1,0 +1,19 @@
+// variaveis com nomes que nao cabem em lugar nenhum
+var quantidadeTotalDeAlunosMatriculadosNaDisciplinaDeAlgoritmosNoPrimeiroSemestre = 45;
+var quantidadeTotalDeAlunosAprovadosNaDisciplinaDeAlgoritmosNoPrimeiroSemestre = 31;
+var listaComAsNotasFinaisDeTodosOsAlunosDaTurmaDaNoiteDepoisDaProvaSubstitutiva = [7.5, 8.0, 3.5, 9.0];
+var a = 1;
+
+funcao calcularPercentualDeAprovacaoArredondadoParaDuasCasas(quantidadeDeAprovadosInformadaPelaSecretaria: inteiro, quantidadeDeMatriculadosInformadaPelaSecretaria: inteiro): real {
+    var percentualAindaSemArredondamentoNenhum = quantidadeDeAprovadosInformadaPelaSecretaria * 100.0 / quantidadeDeMatriculadosInformadaPelaSecretaria;
+    retorna percentualAindaSemArredondamentoNenhum;
+}
+
+var percentualDeAprovacaoDaTurmaInteiraNoPrimeiroSemestre = calcularPercentualDeAprovacaoArredondadoParaDuasCasas(quantidadeTotalDeAlunosAprovadosNaDisciplinaDeAlgoritmosNoPrimeiroSemestre, quantidadeTotalDeAlunosMatriculadosNaDisciplinaDeAlgoritmosNoPrimeiroSemestre);
+var somaDasNotasFinaisDeTodosOsAlunosDaTurmaDaNoite = 0.0;
+para cada notaFinalDoAlunoQueEstaSendoSomadaAgora em listaComAsNotasFinaisDeTodosOsAlunosDaTurmaDaNoiteDepoisDaProvaSubstitutiva {
+    somaDasNotasFinaisDeTodosOsAlunosDaTurmaDaNoite += notaFinalDoAlunoQueEstaSendoSomadaAgora;
+    a += 1;
+}
+escreva("aprovacao:", formatar(percentualDeAprovacaoDaTurmaInteiraNoPrimeiroSemestre, casas: 2));
+escreva("soma:", somaDasNotasFinaisDeTodosOsAlunosDaTurmaDaNoite, "a:", a);

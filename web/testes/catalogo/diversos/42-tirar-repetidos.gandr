@@ -1,0 +1,18 @@
+funcao tirarRepetidos(v: inteiro[]): inteiro {
+    se tamanho(v) == 0 { retorna 0; }
+    var escrita = 0;
+    para leitura em 1..tamanho(v) {
+        se v[leitura] != v[escrita] {
+            escrita += 1;
+            v[escrita] = v[leitura];
+        }
+    }
+    retorna escrita + 1;
+}
+
+var chamada = [1, 1, 2, 3, 3, 3, 5, 8, 8];
+var novoTam = tirarRepetidos(chamada);
+enquanto tamanho(chamada) > novoTam {
+    chamada.removerUltimo();
+}
+escreva("sobraram", novoTam, ":", chamada);

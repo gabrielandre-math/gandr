@@ -1,0 +1,32 @@
+// gruda a identidade do lado e zera tudo (Gauss-Jordan)
+var a = [[2.0, 1.0, 1.0], [1.0, 3.0, 2.0], [1.0, 0.0, 0.0]];
+var dupla: real[][] = [];
+para i em 0..3 {
+    var linha = a[i].copiar();
+    para j em 0..3 {
+        linha.adicionar(se i == j { 1.0 } senao { 0.0 });
+    }
+    dupla.adicionar(linha);
+}
+para c em 0..3 {
+    var p = c;
+    enquanto dupla[p][c] == 0 {
+        p += 1;
+    }
+    dupla[c], dupla[p] = dupla[p], dupla[c];
+    var pivo = dupla[c][c];
+    para j em 0..6 {
+        dupla[c][j] = dupla[c][j] / pivo;
+    }
+    para i em 0..3 {
+        se i != c {
+            var f = dupla[i][c];
+            para j em 0..6 {
+                dupla[i][j] -= f * dupla[c][j];
+            }
+        }
+    }
+}
+para cada linha em dupla {
+    escreva(linha.fatiar(3, 6).mapear(v => arredondar(v, 2)));
+}

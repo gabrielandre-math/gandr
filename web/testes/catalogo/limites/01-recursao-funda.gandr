@@ -1,0 +1,12 @@
+// soma de 1 ate n usando recursao, com 60 niveis de chamada
+funcao somaAte(n: inteiro): inteiro {
+    se n == 0 {
+        retorna 0;
+    }
+    var resto = somaAte(n - 1);
+    var total = n + resto;
+    retorna total;
+}
+
+var resultado = somaAte(60);
+escreva("soma de 1 ate 60:", resultado);

@@ -1,0 +1,59 @@
+classe DequeCircular {
+    casas: inteiro[];
+    esq: inteiro = 0;
+    n: inteiro = 0;
+
+    construtor(cap: inteiro) {
+        isto.casas = vetor(cap, 0);
+    }
+
+    poeNaFrente(v: inteiro) {
+        se isto.n == tamanho(isto.casas) { isto.cresce(); }
+        isto.esq = (isto.esq - 1 + tamanho(isto.casas)) % tamanho(isto.casas);
+        isto.casas[isto.esq] = v;
+        isto.n += 1;
+    }
+
+    poeAtras(v: inteiro) {
+        se isto.n == tamanho(isto.casas) { isto.cresce(); }
+        isto.casas[(isto.esq + isto.n) % tamanho(isto.casas)] = v;
+        isto.n += 1;
+    }
+
+    tiraDaFrente(): inteiro {
+        var v = isto.casas[isto.esq];
+        isto.esq = (isto.esq + 1) % tamanho(isto.casas);
+        isto.n -= 1;
+        retorna v;
+    }
+
+    tiraDeTras(): inteiro {
+        isto.n -= 1;
+        retorna isto.casas[(isto.esq + isto.n) % tamanho(isto.casas)];
+    }
+
+    // dobra o espaco e desenrola o anel a partir da casa 0
+    privado cresce() {
+        var velhas = isto.casas;
+        var cap = tamanho(velhas);
+        isto.casas = vetor(cap * 2, 0);
+        para i em 0..cap {
+            isto.casas[i] = velhas[(isto.esq + i) % cap];
+        }
+        isto.esq = 0;
+        escreva("cresceu para", cap * 2);
+    }
+}
+
+var dq = novo DequeCircular(4);
+dq.poeAtras(10);
+dq.poeAtras(20);
+dq.poeNaFrente(5);
+dq.poeNaFrente(1);
+escreva(dq.casas, "comeca em", dq.esq);
+dq.poeAtras(30);
+escreva(dq.casas, "comeca em", dq.esq);
+escreva("frente:", dq.tiraDaFrente(), "tras:", dq.tiraDeTras());
+dq.poeNaFrente(7);
+dq.poeNaFrente(8);
+escreva(dq.casas, "comeca em", dq.esq, "com", dq.n);

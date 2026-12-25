@@ -1,0 +1,36 @@
+// 4 rainhas: mostra todas as solucoes, sem parar na primeira
+var n = 4;
+var tabuleiro = [vetor(n, `.`) para cada i em 0..n];
+var colunaOcupada = vetor(n, falso);
+var diagSobe = vetor(2 * n, falso);
+var diagDesce = vetor(2 * n, falso);
+var solucoes = 0;
+
+funcao coloca(lin: inteiro) {
+    se lin == n {
+        solucoes++;
+        escreva("solucao", solucoes);
+        para cada fila em tabuleiro {
+            escreva(fila.juntar(" "));
+        }
+        retorna;
+    }
+    para c em 0..n {
+        var s = lin + c;
+        var d = lin - c + n;
+        se nao colunaOcupada[c] e nao diagSobe[s] e nao diagDesce[d] {
+            tabuleiro[lin][c] = `R`;
+            colunaOcupada[c] = verdadeiro;
+            diagSobe[s] = verdadeiro;
+            diagDesce[d] = verdadeiro;
+            coloca(lin + 1);
+            tabuleiro[lin][c] = `.`;
+            colunaOcupada[c] = falso;
+            diagSobe[s] = falso;
+            diagDesce[d] = falso;
+        }
+    }
+}
+
+coloca(0);
+escreva("total:", solucoes);

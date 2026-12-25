@@ -18,7 +18,9 @@ pub mod cartoes;
 pub mod cena;
 mod disposicao;
 mod extrair;
+pub mod indicios;
 mod ligados;
+mod no_codigo;
 pub mod painel;
 pub mod reconhecer;
 mod redes;
@@ -61,6 +63,9 @@ pub struct Elemento {
     pub texto: String,
     /// Texto extra do nó (o `rotulo` da árvore, como a altura na AVL).
     pub rotulo: Option<String>,
+    /// O rótulo diz campos do nó (`nivel 2`), um por linha, e aparece também
+    /// num vértice de grafo (só no modo de assistir).
+    pub anotado: bool,
     /// Cor própria do nó: o rótulo `cor` da rubro-negra (`"vermelho"`, `"preto"`).
     pub cor: Option<CorNo>,
     /// Índices dos rótulos de destaque que pintam o elemento.
@@ -364,6 +369,9 @@ pub struct Seta {
 pub struct Passeio {
     pub nos: Vec<NoDeLista>,
     pub setas: Vec<Seta>,
+    /// Numa lista de saltos, as ligações de cada nó, do andar 0 para cima
+    /// (vazio nas outras listas).
+    pub torres: Vec<Vec<Seta>>,
 }
 
 /// Um balde da tabela hash, como o painel do passo a passo o mostra.
@@ -441,6 +449,8 @@ pub enum Corpo {
     UniaoBusca {
         pai: Vec<i64>,
         itens: Vec<Elemento>,
+        /// Como o programa chama o vetor.
+        nome: String,
     },
     Matriz(Vec<Vec<Elemento>>),
     /// Dicionário: pares chave e valor.
@@ -468,6 +478,24 @@ pub struct Desenho {
     pub porque: String,
     /// Campos simples da estrutura que o desenho não mostra (`tamanho`).
     pub campos: Vec<(Txt, String)>,
+    pub pintura: Pintura,
+}
+
+/// O que o modo de assistir pinta num grafo, tirado das outras estruturas do
+/// programa: quem o vetor `visto` diz que foi visitado, a ligação que o vetor
+/// `veio` guarda.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Pintura {
+    /// As chaves dos vértices visitados (nenhuma estrutura diz: `None`).
+    pub vistos: Option<Vec<String>>,
+    /// As chaves das ligações escolhidas.
+    pub escolhidas: Option<Vec<String>>,
+    /// As variáveis de agora que dizem um vértice.
+    pub ponteiros: Vec<Txt>,
+    /// Dessas, as que andam por ele.
+    pub andam: Vec<Txt>,
+    /// A chave de cada vértice, na ordem do número dele.
+    pub chaves: Vec<String>,
 }
 
 /// Os lugares ocupados de uma fila circular com `capacidade` lugares.

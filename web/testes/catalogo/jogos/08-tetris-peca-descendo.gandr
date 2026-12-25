@@ -1,0 +1,41 @@
+var campo = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [1, 0, 0, 0, 1],
+    [1, 1, 0, 1, 1]
+];
+var peca = [(0, 1), (0, 2), (0, 3), (1, 2)];     // um T de cabeca para baixo
+
+funcao livre(desce: inteiro): logico {
+    para cada (l, c) em peca {
+        se l + desce >= 5 ou campo[l + desce][c] == 1 {
+            retorna falso;
+        }
+    }
+    retorna verdadeiro;
+}
+
+var y = 0;
+enquanto livre(y + 1) {
+    y += 1;
+    escreva("caiu para a linha", y);
+}
+para cada (l, c) em peca {
+    campo[l + y][c] = 1;
+}
+var apagadas = 0;
+var lin = 4;
+enquanto lin >= 0 {
+    se somar(campo[lin]) == 5 {
+        campo.remover(lin);
+        campo.inserir(0, vetor(5, 0));
+        apagadas += 1;
+    } senao {
+        lin -= 1;
+    }
+}
+escreva("linhas apagadas:", apagadas);
+para cada linha em campo {
+    escreva(linha.juntar(" "));
+}

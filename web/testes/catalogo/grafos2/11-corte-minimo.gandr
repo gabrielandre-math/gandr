@@ -1,0 +1,57 @@
+// que cabos cortar para separar o servidor (0) do cliente (5) gastando menos
+var original = [
+    [0, 7, 4, 0, 0, 0],
+    [0, 0, 0, 3, 2, 0],
+    [0, 0, 0, 0, 5, 0],
+    [0, 0, 0, 0, 0, 6],
+    [0, 0, 0, 0, 0, 4],
+    [0, 0, 0, 0, 0, 0]
+];
+var res = [linha.copiar() para cada linha em original];
+
+funcao alcanca(): inteiro[] {
+    var veio = vetor(6, -1);
+    veio[0] = 0;
+    var pilha = [0];
+    enquanto nao pilha.vazio() {
+        var u = pilha.removerUltimo();
+        para v em 0..6 {
+            se res[u][v] > 0 e veio[v] < 0 {
+                veio[v] = u;
+                pilha.adicionar(v);
+            }
+        }
+    }
+    retorna veio;
+}
+
+var fluxo = 0;
+var veio = alcanca();
+enquanto veio[5] >= 0 {
+    var f = 99;
+    var x = 5;
+    enquanto x != 0 {
+        f = minimo(f, res[veio[x]][x]);
+        x = veio[x];
+    }
+    x = 5;
+    enquanto x != 0 {
+        res[veio[x]][x] -= f;
+        res[x][veio[x]] += f;
+        x = veio[x];
+    }
+    fluxo += f;
+    veio = alcanca();
+}
+
+escreva("fluxo:", fluxo);
+var custo = 0;
+para i em 0..6 {
+    para j em 0..6 {
+        se original[i][j] > 0 e veio[i] >= 0 e veio[j] < 0 {
+            escreva("corta o cabo", i, "->", j, "custa", original[i][j]);
+            custo += original[i][j];
+        }
+    }
+}
+escreva("custo do corte:", custo);

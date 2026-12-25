@@ -3,7 +3,7 @@
 // no botão de ajuda ao lado da busca.
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, CircleHelp, Search } from 'lucide-react';
+import { ArrowRight, CircleHelp, Plus, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CapaDaTurma, LogoDaTurma } from '../turmas/Capa';
 import { Botao, Campo, MenuConteudo, MenuGatilho, MenuRaiz, Numero, Pessoa, Progresso, Segmento, Vazio } from '../componentes/ui';
@@ -132,7 +132,7 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
         )}
         {pendencias.prazos.map((p) => (
           <Pendencia key={`z${p.atividade}`} numero={p.sem_entrega} titulo="ainda sem entregar" acao="Ver quem falta" onClick={() => setFiltro('sem_entrega')}>
-            {tituloDa(p.atividade)}, o prazo acaba em {duracao(p.prazo - agora)} ({dataCurta(p.prazo)})
+            O prazo acaba em {duracao(p.prazo - agora)}, no dia {dataCurta(p.prazo)}, na {tituloDa(p.atividade)}
           </Pendencia>
         ))}
         {atrasados > 0 && (
@@ -145,6 +145,9 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
       <div className="ms-ferramentas">
         <Segmento rotulo="Quais alunos mostrar" valor={filtro} aoMudar={setFiltro} opcoes={FILTROS.map((f) => ({ valor: f.id, rotulo: f.rotulo, conta: contagem[f.id] }))} />
         <div className="ms-ferramentas-dir">
+          <Botao tamanho="p" icone={<Plus size={14} />} onClick={() => ir({ parte: 'atividades' })}>
+            Nova atividade
+          </Botao>
           <Campo className="ms-procurar" antes={<Search size={14} />} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar aluno ou matrícula" aria-label="Procurar aluno ou matrícula" />
           <MenuRaiz>
             <MenuGatilho asChild>

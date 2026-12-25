@@ -1,0 +1,61 @@
+// quick ate cansar, heap se a recursao ficar funda, insercao nos pequenos
+var dados = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+
+funcao desceNo(ini: inteiro, i: inteiro, qt: inteiro) {
+    var p = i;
+    enquanto 2 * p + 1 < qt {
+        var f = 2 * p + 1;
+        se f + 1 < qt e dados[ini + f + 1] > dados[ini + f] { f++; }
+        se dados[ini + p] >= dados[ini + f] { retorna; }
+        dados[ini + p], dados[ini + f] = dados[ini + f], dados[ini + p];
+        p = f;
+    }
+}
+
+funcao porHeap(a: inteiro, b: inteiro) {
+    var qt = b - a + 1;
+    para i de qt / 2 - 1 ate 0 passo -1 { desceNo(a, i, qt); }
+    para f de qt - 1 ate 1 passo -1 {
+        dados[a], dados[a + f] = dados[a + f], dados[a];
+        desceNo(a, 0, f);
+    }
+}
+
+funcao porInsercao(a: inteiro, b: inteiro) {
+    para i de a + 1 ate b {
+        var x = dados[i];
+        var j = i;
+        enquanto j > a e dados[j - 1] > x {
+            dados[j] = dados[j - 1];
+            j--;
+        }
+        dados[j] = x;
+    }
+}
+
+funcao intro(a: inteiro, b: inteiro, folego: inteiro) {
+    se b - a < 3 {
+        porInsercao(a, b);
+        retorna;
+    }
+    se folego == 0 {
+        escreva("cansou: heap de", a, "a", b);
+        porHeap(a, b);
+        retorna;
+    }
+    var pivo = dados[b];
+    var i = a;
+    para j em a..b {
+        se dados[j] < pivo {
+            dados[i], dados[j] = dados[j], dados[i];
+            i++;
+        }
+    }
+    dados[i], dados[b] = dados[b], dados[i];
+    escreva("pivo", pivo, "na casa", i);
+    intro(a, i - 1, folego - 1);
+    intro(i + 1, b, folego - 1);
+}
+
+intro(0, 9, 2);
+escreva(dados);

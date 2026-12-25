@@ -1,0 +1,30 @@
+// estacoes numa linha de metro circular
+var trechos = [3, 5, 2, 4, 6];
+var nomes = ["Centro", "Porto", "Praia", "Feira", "Campus"];
+
+funcao indiceDe(nome: texto): inteiro {
+    var i = 0;
+    enquanto nomes[i] != nome { i++; }
+    retorna i;
+}
+
+funcao menorCaminho(de1: texto, ate1: texto): inteiro {
+    var a = indiceDe(de1);
+    var b = indiceDe(ate1);
+    var ida = 0;
+    var total = 0;
+    para j em 0..tamanho(trechos) {
+        total += trechos[j];
+    }
+    enquanto a != b {
+        ida += trechos[a];
+        a = (a + 1) % tamanho(trechos);
+    }
+    var volta = total - ida;
+    escreva(de1, "->", ate1, "horario", ida, "anti-horario", volta);
+    retorna se ida <= volta { ida } senao { volta };
+}
+
+escreva("menor:", menorCaminho("Porto", "Feira"));
+escreva("menor:", menorCaminho("Centro", "Campus"));
+escreva("menor:", menorCaminho("Feira", "Porto"));

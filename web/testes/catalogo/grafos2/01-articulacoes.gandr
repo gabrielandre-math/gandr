@@ -1,0 +1,41 @@
+// cruzamentos que, fechados, separam o bairro
+var ruas = [[1, 2], [0, 2], [0, 1, 3], [2, 4], [3, 5, 6], [4, 6], [4, 5]];
+var n = tamanho(ruas);
+var entrada = vetor(n, 0);
+var baixo = vetor(n, 0);
+var critico = vetor(n, falso);
+var relogio = 0;
+
+funcao visita(u: inteiro, veioDe: inteiro) {
+    relogio += 1;
+    entrada[u] = relogio;
+    baixo[u] = relogio;
+    var filhos = 0;
+    para cada v em ruas[u] {
+        se v == veioDe {
+            continua;
+        }
+        se entrada[v] > 0 {
+            baixo[u] = minimo(baixo[u], entrada[v]);
+        } senao {
+            filhos += 1;
+            visita(v, u);
+            baixo[u] = minimo(baixo[u], baixo[v]);
+            se veioDe != -1 e baixo[v] >= entrada[u] {
+                critico[u] = verdadeiro;
+            }
+        }
+    }
+    se veioDe == -1 e filhos > 1 {
+        critico[u] = verdadeiro;
+    }
+}
+
+visita(0, -1);
+escreva("entrada:", entrada);
+escreva("baixo:  ", baixo);
+para i em 0..n {
+    se critico[i] {
+        escreva("cruzamento", i, "e critico");
+    }
+}

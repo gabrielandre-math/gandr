@@ -1,0 +1,30 @@
+// bolha que vai e volta
+var copos = [6, 2, 8, 5, 9, 4, 1];
+var comeco = 0;
+var final = tamanho(copos) - 1;
+var mexeu = verdadeiro;
+
+enquanto mexeu {
+    mexeu = falso;
+    // indo: o maior vai para a direita
+    para (var i = comeco; i < final; i++) {
+        se copos[i] > copos[i + 1] {
+            copos[i], copos[i + 1] = copos[i + 1], copos[i];
+            mexeu = verdadeiro;
+        }
+    }
+    final--;
+    se nao mexeu {
+        sustar;
+    }
+    mexeu = falso;
+    // voltando: o menor vai para a esquerda
+    para (var i = final; i > comeco; i--) {
+        se copos[i - 1] > copos[i] {
+            copos[i - 1], copos[i] = copos[i], copos[i - 1];
+            mexeu = verdadeiro;
+        }
+    }
+    comeco++;
+}
+escreva("copos:", copos);

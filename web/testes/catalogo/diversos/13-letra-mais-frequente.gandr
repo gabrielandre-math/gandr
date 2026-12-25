@@ -1,0 +1,18 @@
+var trecho = "a arara rara";
+var mapa: dicionario<caractere, inteiro> = {};
+var campea = ` `;
+var recorde = 0;
+
+para cada letra em trecho {
+    se letra == ` ` { continua; }
+    se nao mapa.contem(letra) {
+        mapa[letra] = 0;
+    }
+    mapa[letra] += 1;
+    se mapa[letra] > recorde {
+        recorde = mapa[letra];
+        campea = letra;
+    }
+}
+escreva("contagem:", mapa);
+escreva("a letra", campea, "apareceu", recorde, "vezes");

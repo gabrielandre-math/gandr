@@ -1,0 +1,36 @@
+// guarda so o que nao e zero
+var grande = [
+    [0, 0, 3, 0, 0],
+    [0, 0, 0, 0, 0],
+    [7, 0, 0, 0, 2],
+    [0, 4, 0, 0, 0]
+];
+var lin = tamanho(grande);
+var col = tamanho(grande[0]);
+
+var esparsa: dicionario<(inteiro, inteiro), inteiro> = {};
+para i em 0..lin {
+    para j em 0..col {
+        se grande[i][j] != 0 {
+            esparsa[(i, j)] = grande[i][j];
+        }
+    }
+}
+escreva("guardei", tamanho(esparsa), "de", lin * col, "casas");
+escreva("casa (2, 4):", esparsa.obter((2, 4), 0));
+escreva("casa (1, 1):", esparsa.obter((1, 1), 0));
+
+// vezes um vetor: so passa pelas casas guardadas
+var x = [1, 2, 3, 4, 5];
+var y = vetor(lin, 0);
+para cada (casa, valor) em esparsa {
+    var (i, j) = casa;
+    y[i] += valor * x[j];
+}
+escreva("matriz vezes vetor:", y);
+
+var virada: dicionario<(inteiro, inteiro), inteiro> = {};
+para cada (casa, valor) em esparsa {
+    virada[(casa.1, casa.0)] = valor;
+}
+escreva("transposta:", virada);

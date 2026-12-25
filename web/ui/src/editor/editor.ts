@@ -9,7 +9,7 @@ import {
   EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
   rectangularSelection, crosshairCursor, highlightActiveLine, Decoration, WidgetType, ViewPlugin, gutter, GutterMarker, showPanel, runScopeHandlers, tooltips, type Panel, type ViewUpdate, type DecorationSet,
 } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, undo } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, isolateHistory, undo } from '@codemirror/commands';
 import { indentOnInput, bracketMatching, foldGutter, foldKeymap, indentUnit } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { autocompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
@@ -17,6 +17,7 @@ import { setDiagnostics, lintGutter, lintKeymap, type Diagnostic as DiagCM } fro
 import { gandr } from './gandr';
 import { completarSemantico, paraLsp, semantica } from './semantica';
 import { digitacao } from './digitacao';
+import { guias } from './guias';
 import { teclas } from './teclas';
 import { acoesDoEditor, aplicarEdicao, calhaDasCorrecoes, recursos, trocasDaEdicao, type ModoAcoes } from './recursos';
 import { acoesDoProjeto, projeto, type ModoHierarquia } from './projeto';
@@ -433,6 +434,7 @@ function extensoes(): Extension[] {
     rectangularSelection(),
     crosshairCursor(),
     highlightActiveLine(),
+    guias,
     highlightSelectionMatches(),
     // Ctrl+Enter executa e F8 anda entre as paradas (App.tsx): aqui a tecla só
     // não pode fazer também a ação do CodeMirror (abrir linha, ir ao próximo erro)
@@ -475,6 +477,8 @@ function avisarMudancas(): Extension {
   return EditorView.updateListener.of((u) => {
     if (!ganchos) return;
     if (u.docChanged) ganchos.aoMudar(u.state.doc.toString());
+    if (u.transactions.some((t) => t.docChanged && (t.isUserEvent('input') || t.isUserEvent('delete')))) ultimaTecla = Date.now();
+    if (u.selectionSet || u.docChanged) soltarErros(u);
     if (u.startState.field(campoParadas, false) !== u.state.field(campoParadas, false)) ganchos.aoMudarParadas?.();
     if (u.focusChanged) definir({ noCodigo: u.view.hasFocus });
     if (u.docChanged || u.selectionSet || u.focusChanged) {
@@ -569,6 +573,60 @@ export function substituirTexto(novo: string, cursor?: number) {
   });
 }
 
+/**
+ * As trocas que levam o texto ao formatado, uma por pedaço que muda: assim o cursor, as
+ * paradas, as dobras e a rolagem ficam com o código deles. `null`: os textos são outros.
+ */
+export function trocasDoFormato(velho: string, novo: string): { from: number; to: number; insert: string }[] | null {
+  const trocas: { from: number; to: number; insert: string }[] = [];
+  const branco = /\s/;
+  let i = 0;
+  let j = 0;
+  while (i < velho.length || j < novo.length) {
+    if (velho[i] === novo[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    // os dois recomeçam do espaço em branco: o que difere entre dois sinais é uma troca só
+    let de = i;
+    let dj = j;
+    while (de > 0 && dj > 0 && branco.test(velho[de - 1]) && branco.test(novo[dj - 1])) de--, dj--;
+    while (i < velho.length && branco.test(velho[i])) i++;
+    while (j < novo.length && branco.test(novo[j])) j++;
+    if (velho[i] !== novo[j]) {
+      // um `;` ou uma vírgula que o formatador pôs ou tirou
+      if (novo[j] && /[;,]/.test(novo[j])) for (j++; j < novo.length && branco.test(novo[j]); ) j++;
+      else if (velho[i] && /[;,]/.test(velho[i])) for (i++; i < velho.length && branco.test(velho[i]); ) i++;
+      if (velho[i] !== novo[j]) return null;
+    }
+    // o que os dois pedaços têm igual nas pontas não precisa mudar
+    let ate = i;
+    let aj = j;
+    while (de < ate && dj < aj && velho[de] === novo[dj]) de++, dj++;
+    while (de < ate && dj < aj && velho[ate - 1] === novo[aj - 1]) ate--, aj--;
+    trocas.push({ from: de, to: ate, insert: novo.slice(dj, aj) });
+  }
+  return trocas;
+}
+
+/** O texto que saiu do formatador: um passo só do desfazer. */
+export function aplicarFormato(novo: string) {
+  if (!view) return;
+  const st = view.state;
+  const trocas = trocasDoFormato(st.doc.toString(), novo);
+  const cs = trocas && st.changes(trocas);
+  if (!cs || cs.apply(st.doc).toString() !== novo) {
+    // conta o que não é espaço até o cursor, que o formatador quase nunca muda
+    let falta = st.sliceDoc(0, st.selection.main.head).replace(/\s+/g, '').length;
+    let pos = 0;
+    while (falta > 0 && pos < novo.length) if (/\S/.test(novo[pos++])) falta--;
+    view.dispatch({ changes: { from: 0, to: st.doc.length, insert: novo }, selection: { anchor: pos }, scrollIntoView: true, annotations: isolateHistory.of('full') });
+    return;
+  }
+  view.dispatch({ changes: cs, selection: st.selection.map(cs, 1), annotations: isolateHistory.of('full'), userEvent: 'format' });
+}
+
 export function irPara(linha: number, coluna?: number, fim?: { linha: number; coluna: number }) {
   if (!view) return;
   const doc = view.state.doc;
@@ -655,8 +713,49 @@ function corpoDiagnostico(d: Diagnostico): HTMLElement {
   return raiz;
 }
 
+// A linha que ainda está sendo escrita não é um erro: `var x = ` só fica vermelha se a
+// pessoa parar nela, terminar com `;` ou sair dali.
+const PAUSA_NA_LINHA = 1500;
+let ultimaTecla = 0;
+let seguros: { ds: Diagnostico[]; linha: number; relogio: ReturnType<typeof setTimeout> } | null = null;
+
+function aindaEscrevendo(d: Diagnostico) {
+  if (!view || Date.now() - ultimaTecla >= PAUSA_NA_LINHA) return false;
+  const { doc, selection } = view.state;
+  const l = doc.lineAt(selection.main.head);
+  if (doc.sliceString(selection.main.head, l.to).replace(/[)\]};\s]/g, '') || /[;{}]\s*$/.test(doc.sliceString(l.from, selection.main.head))) return false;
+  if (d.linha === l.number) return true;
+  // o que falta nesta linha às vezes só é notado na de baixo
+  let n = l.number + 1;
+  while (n < doc.lines && !doc.line(n).text.trim()) n++;
+  return d.linha === n && /^E1/.test(d.codigo);
+}
+
+function soltarErros(u: { docChanged: boolean; state: EditorState }) {
+  if (!seguros || (!u.docChanged && u.state.doc.lineAt(u.state.selection.main.head).number === seguros.linha)) return;
+  const { ds, relogio } = seguros;
+  clearTimeout(relogio);
+  seguros = null;
+  // com o texto mudado, a próxima verificação já vem
+  if (!u.docChanged) queueMicrotask(() => marcarDiagnosticos(ds));
+}
+
 /** Mostra no editor os diagnósticos do arquivo aberto. */
 export function mostrarDiagnosticos(ds: Diagnostico[]) {
+  if (seguros) clearTimeout(seguros.relogio);
+  seguros = null;
+  if (!view) return;
+  const agora = ds.filter((d) => !aindaEscrevendo(d));
+  marcarDiagnosticos(agora);
+  if (agora.length === ds.length) return;
+  const relogio = setTimeout(() => {
+    seguros = null;
+    marcarDiagnosticos(ds);
+  }, ultimaTecla + PAUSA_NA_LINHA - Date.now());
+  seguros = { ds, linha: view.state.doc.lineAt(view.state.selection.main.head).number, relogio };
+}
+
+function marcarDiagnosticos(ds: Diagnostico[]) {
   if (!view) return;
   const doc = view.state.doc;
   const cm: DiagCM[] = [];

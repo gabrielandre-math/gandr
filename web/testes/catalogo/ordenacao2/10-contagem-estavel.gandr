@@ -1,0 +1,16 @@
+// ordena alunos pela nota sem trocar a ordem de quem empatou
+var nomes = ["Ana", "Beto", "Cida", "Davi", "Eli", "Fabi", "Gil"];
+var notas = [3, 1, 3, 0, 2, 1, 3];
+var quantos = vetor(4, 0);
+para cada x em notas { quantos[x]++; }
+escreva("contagem:", quantos);
+var comeca = vetor(4, 0);
+para k em 1..4 { comeca[k] = comeca[k - 1] + quantos[k - 1]; }
+escreva("comeca em:", comeca);
+var saida = vetor(tamanho(nomes), "");
+para i em 0..tamanho(nomes) {
+    var lugar = comeca[notas[i]];
+    saida[lugar] = nomes[i] + ":" + texto(notas[i]);
+    comeca[notas[i]]++;
+}
+escreva(saida);
