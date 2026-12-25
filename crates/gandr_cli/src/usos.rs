@@ -310,6 +310,18 @@ fn nomes_da_volta(a: &Alvo) -> Vec<(Option<usize>, String)> {
     }
 }
 
+/// A lista que só o laço segura: escrita nele, `[3, 1, 2]`, ou feita ali de um
+/// texto, `conta.dividir(" ")`.
+fn feita_ali(e: &Expr) -> bool {
+    match &e.tipo {
+        ExprK::Vetor(..) | ExprK::Texto(..) => true,
+        ExprK::Chamada { funcao, .. } => {
+            matches!(&funcao.tipo, ExprK::Membro { nome, .. } if matches!(nome.as_str(), "dividir" | "linhas" | "palavras"))
+        }
+        _ => false,
+    }
+}
+
 /// O que o `para cada` percorre: `v`, `d[k]`, `g.vizinhos(k)`, também com
 /// `.enumerar()`, `.itens()` ou `.chaves()` no fim.
 fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
@@ -320,7 +332,7 @@ fn volta_lida(laco: usize, alvo: &Alvo, iteravel: &Expr) -> VoltaLida {
         nomes: Vec::new(),
         base: None,
         chave: None,
-        escrita: matches!(e.tipo, ExprK::Vetor(..) | ExprK::Texto(..)),
+        escrita: feita_ali(e),
         fontes: fontes_da_volta(iteravel),
     };
     loop {
