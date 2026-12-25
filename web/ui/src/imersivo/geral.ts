@@ -375,7 +375,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         m.set(c, x);
         x.quantos++;
         for (const u of usadosEm[i]) x.usos.set(u, (x.usos.get(u) ?? 0) + 1);
-        const chave = `${t.faseDe.get(p)}/${c}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${idsDe(p)}/${emLetras(p).map((l) => l.nome)}/${p.reta ? 1 : 0}`;
+        const chave = `${t.faseDe.get(p)}/${c}${semCaixas.has(p) ? '-' : ''}/${faseDe(p)}/${aVista(p).map((d) => `${d.id}${d.forma}${d.cena ? 'c' : ''}`)}/${emLetras(p).map((l) => l.nome)}/${p.reta ? 1 : 0}`;
         if (vistos.has(chave)) continue;
         vistos.add(chave);
         x.passos.push(p);
@@ -556,7 +556,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
           for (const { chave, a, pontos } of setasDe(m, d, e).setas) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
     // sem variável nem estrutura, o que aparece é a saída
     if (!m.size) {
-      const s = saidaNoEspaco(e.saida, estreita ? 370 : 900, estreita ? 480 : 340, estreita ? 28 : 34);
+      const s = saidaNoEspaco(e.saida, estreita ? 370 : 900, estreita ? 480 : 365, estreita ? 28 : 34);
       if (s.linhas.length) {
         s.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -s.larg / 2, y: (i - (s.linhas.length - 1) / 2) * s.salto, anc: 'e', texto: l, tam: s.tam, peso: 500 })));
         nota(m, 'saida', s.titulo, 0, (-(s.linhas.length - 1) / 2) * s.salto - 58);
@@ -578,7 +578,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // numa cena grande, vista de longe, a letra da saída cresce para continuar legível
     const k = Math.max(1, Math.min(1.7, 0.46 / Math.min(vista.w / larg, vista.h / (h + 260))));
     const sobra = (vista.h * larg) / vista.w - h - 150;
-    return saidaNoEspaco(e.saida, larg - 30, Math.max((estreita ? 200 : 162) * k, Math.min((estreita ? 560 : 400) * k, sobra)), 28 * k);
+    // uma saída de poucas linhas (um desenho, uma tabela) aparece inteira
+    const linhas = e.saida.trimEnd().split('\n').length;
+    const inteira = linhas <= 14 ? linhas * 33 : 0;
+    return saidaNoEspaco(e.saida, larg - 30, Math.max((estreita ? 200 : 162) * k, Math.min((estreita ? 560 : 400) * k, Math.max(sobra, inteira))), 28 * k);
   };
   const daFaixa = (e: Estado) => MESA + aMaisNaFaixa(e, estreita);
   /** O alto que fica livre: para a conta e, no fim, para as linhas da saída. */
@@ -626,8 +629,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (p) return p;
       const g = montar(e);
       const a = focoDe(e);
+      // só com a saída na tela, a bolinha fica do lado da última linha
+      const escrita = !g.w && [...g.m].filter(([k]) => k.startsWith('saida:')).pop()?.[1];
       // em cima de um objeto ficam os nomes de quem aponta para ele
-      const onde = a ? cantoLivre(g.m, a, (e.foco[0] ?? '').startsWith('no:') && a.forma === 'bloco') : [-g.w / 2, -g.h / 2 - 20];
+      const onde = a ? cantoLivre(g.m, a, (e.foco[0] ?? '').startsWith('no:') && a.forma === 'bloco') : escrita ? [escrita.x - 24, escrita.y] : [-g.w / 2, -g.h / 2 - 20];
       pontos.set(e, (p = { x: onde[0], y: onde[1], z: a ? -30 : -20 }));
       return p;
     },
