@@ -95,10 +95,15 @@ struct Escolha {
     antes: Option<Valor>,
 }
 
+/// Letras que uma busca por um pedaço de texto acende.
+const MAXIMO_DE_LETRAS_ACHADAS: usize = 60;
+
 /// Um `para cada` que percorre um texto.
 #[derive(Debug)]
 struct Percorrido {
-    texto: Txt,
+    /// O texto, quando é um; as outras coleções dizem elas mesmas onde estão.
+    texto: Option<Txt>,
+    quem: std::rc::Weak<RefCell<Iterador>>,
     /// Quando começou.
     vez: u32,
     /// A letra da volta de agora.
@@ -239,9 +244,28 @@ impl Usos {
         self.percorridos
             .borrow()
             .values()
-            .filter(|p| p.vez > desde && Txt::endereco(&p.texto) == e)
+            .filter(|p| p.vez > desde && p.texto.as_ref().map(Txt::endereco) == Some(e))
             .min_by_key(|p| p.vez)?
             .letra
+    }
+
+    /// O que percorre o `para cada` que começou logo depois da vez `desde`, com
+    /// a posição do item de agora: é como se vê uma lista escrita no próprio
+    /// laço, que nenhuma variável segura. Vêm no máximo `limite` itens.
+    pub fn lista_da_volta(&self, desde: u32, limite: usize) -> Option<(Vec<Valor>, usize)> {
+        let m = self.percorridos.borrow();
+        let p = m.values().filter(|p| p.vez > desde).min_by_key(|p| p.vez)?;
+        let it = p.quem.upgrade()?;
+        let it = it.borrow();
+        match &*it {
+            Iterador::Vetor(v, i) if *i > 0 => {
+                Some((v.borrow().iter().take(limite).cloned().collect(), *i - 1))
+            }
+            Iterador::Lista(xs, i) if *i > 0 => {
+                Some((xs.iter().take(limite).cloned().collect(), *i - 1))
+            }
+            _ => None,
+        }
     }
 
     /// Uma casa passa de `antes` para `novo`: é uma escolha, ou a volta atrás.
@@ -444,15 +468,20 @@ impl Usos {
         let e = Rc::as_ptr(it) as *const u8 as usize;
         let vez = self.proxima();
         let mut m = self.percorridos.borrow_mut();
-        match texto {
-            Some(texto) => {
-                let letra = None;
-                m.insert(e, Percorrido { texto, vez, letra });
-            }
-            None => {
-                m.remove(&e);
-            }
+        // os laços que já acabaram
+        if m.len() >= 64 {
+            m.retain(|_, p| p.quem.strong_count() > 0);
         }
+        let (quem, letra) = (Rc::downgrade(it), None);
+        m.insert(
+            e,
+            Percorrido {
+                texto,
+                quem,
+                vez,
+                letra,
+            },
+        );
     }
 
     /// O laço `para cada` vai entregar o próximo item de um vetor ou a
@@ -467,7 +496,9 @@ impl Usos {
                 let e = Rc::as_ptr(it) as *const u8 as usize;
                 if let Some(p) = self.percorridos.borrow_mut().get_mut(&e) {
                     p.letra = Some(*i);
-                    self.letra(&p.texto, *i);
+                    if let Some(t) = &p.texto {
+                        self.letra(t, *i);
+                    }
                 }
             }
             _ => {}
@@ -513,6 +544,28 @@ impl Usos {
                         _ => return,
                     };
                     self.chave(alvo, k, escrita);
+                }
+            }
+            // `digitos.encontrar(c)`: as letras achadas
+            Valor::Texto(t)
+                if matches!(nome, "encontrar" | "encontrarUltimo" | "contem" | "inclui") =>
+            {
+                let parte = match args.get(1) {
+                    Some(Valor::Texto(p)) => p.to_string(),
+                    Some(Valor::Caractere(c)) => c.to_string(),
+                    _ => return,
+                };
+                let onde = if nome == "encontrarUltimo" {
+                    t.rfind(&parte)
+                } else {
+                    t.find(&parte)
+                };
+                let contar = gandr_diagnosticos::grafemas::contar;
+                if let Some(onde) = onde.filter(|_| !parte.is_empty()) {
+                    let de = contar(&t[..onde]);
+                    for k in de..de + contar(&parte).min(MAXIMO_DE_LETRAS_ACHADAS) {
+                        self.letra(t, k);
+                    }
                 }
             }
             _ => {}

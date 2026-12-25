@@ -40,6 +40,9 @@ pub struct Classes {
     registros: HashSet<String>,
     /// As variantes das enumerações, com o nome inteiro (`Forma.Circulo`).
     variantes: HashSet<String>,
+    /// Os campos inteiros que começam em 0, por classe: numa pilha vazia, um
+    /// topo assim é a próxima casa livre, e não o último item.
+    comecam_em_zero: HashSet<(String, String)>,
     /// O que o código faz com cada estrutura.
     pub indicios: super::indicios::Indicios,
     /// A forma que os nós de cada classe têm na maior parte da execução.
@@ -63,6 +66,16 @@ impl Classes {
     pub fn declarar(&mut self, nome: &str, acima: Vec<String>, campos: Vec<(String, TipoCampo)>) {
         self.campos.insert(nome.to_string(), campos);
         self.acima.insert(nome.to_string(), acima);
+    }
+
+    pub fn marcar_zero(&mut self, classe: &str, campo: &str) {
+        let k = (classe.to_string(), campo.to_string());
+        self.comecam_em_zero.insert(k);
+    }
+
+    pub(super) fn comeca_em_zero(&self, classe: &str, campo: &str) -> bool {
+        self.comecam_em_zero
+            .contains(&(classe.to_string(), campo.to_string()))
     }
 
     /// A classe foi declarada com `registro`.

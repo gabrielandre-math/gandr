@@ -458,7 +458,12 @@ function fraseDoVetor(d: any, comparou: boolean, p: any, ant: any): string | nul
     if (v0 === undefined || v0 === v || frases.length >= 2) continue;
     const pontas = /^(topo|top|inicio|fim|frente|tras|cauda|head|tail|front|rear)$/i.test(n);
     if (pontas && v0 === nb - 1 && v === 0 && nb > 2 && d.forma !== 'pilha') frases.push(`${n} deu a volta: foi de ${v0} para 0`);
-    else if (d.forma === 'pilha' && /^top/i.test(n) && v === v0 - 1 && b.itens[v0]) frases.push(`${n} desceu para ${v}: ${eh(v0)} saiu da pilha, mas continua guardado na posição ${v0}`);
+    else if (d.forma === 'pilha' && /^top/i.test(n) && v === v0 - 1) {
+      // quem saiu é o do topo de antes ou, quando o topo é a próxima casa livre, o que está nela agora
+      const vago = (i: number) => d.cena?.pecas.some((q: { chave?: string; papel?: string }) => q.chave === `c${i}` && q.papel === 'livre');
+      const i = vago(v) ? v : v0;
+      frases.push(b.itens[i] && vago(i) ? `${n} desceu para ${v}: ${eh(i)} saiu da pilha, mas continua guardado na posição ${i}` : `${n} foi de ${v0} para ${v}`);
+    }
     else frases.push(`${n} foi de ${v0} para ${v}`);
   }
   if (frases.length) return fechar(frases);

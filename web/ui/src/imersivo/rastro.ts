@@ -114,6 +114,24 @@ export interface Apontado {
   valor: number;
   /** É um campo do objeto (`topo`), e não uma variável da função. */
   campo?: boolean;
+  /** Só guarda uma posição por onde outra passou (`melhor = i`). */
+  guarda?: boolean;
+  /** Não indexa nada: só limita quem indexa. */
+  limite?: boolean;
+}
+/** A lista escrita num `para cada` aberto, e em que item ele está. */
+export interface ListaEscrita {
+  laco: number;
+  nome: string;
+  itens: Valor[];
+  onde: number;
+  espera?: boolean;
+}
+/** Os limites de uma busca pela metade que não é num vetor, e o meio deles. */
+export interface Intervalo {
+  nomes: [string, string, string];
+  valores: [Valor, Valor, Valor | null];
+  espera?: boolean;
 }
 /** Um texto que a função de agora lê letra por letra. */
 export interface TextoLido {
@@ -166,6 +184,14 @@ export interface Desenho {
   rotulo?: string;
   /** Uma lista que dá a volta, em roda: a da tela deitada e a da tela em pé. */
   roda?: { deitada: Cena; emPe: Cena };
+  /** Com que índices o programa lê o vetor, cada um pelo número dele. */
+  indices?: number[];
+  /** O programa lê o vetor como uma tabela, `v[l * 5 + c]`: quantas casas tem cada linha. */
+  dobra?: number;
+  /** O vetor de textos é um quadro de letras: `[linha, de, até]` do que a linha leu e do que já foi visitado. */
+  letreiro?: { lidas: number[][]; passadas: number[][] };
+  /** A lista escrita no próprio laço, que nenhuma variável segura. */
+  lista?: boolean;
 }
 export interface Passo {
   /** O número do passo na execução inteira. */
@@ -189,6 +215,10 @@ export interface Passo {
   comparou?: boolean;
   /** Os textos que a função de agora lê letra por letra. */
   letras?: TextoLido[];
+  listas?: ListaEscrita[];
+  reta?: Intervalo;
+  /** Num momento entre dois passos, o passo de quem está falando: é dele que a cena copia o que fica à vista. */
+  molde?: Passo;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
   /** Os nomes que a linha de agora usa. */
@@ -232,6 +262,12 @@ const comIndices = (fim: Passo, u: Passo): Desenho[] =>
 
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
 export function passosComFim(r: Rastro): Passo[] {
+  let ps = comFim.get(r);
+  if (!ps) comFim.set(r, (ps = juntarFim(r)));
+  return ps;
+}
+const comFim = new WeakMap<Rastro, Passo[]>();
+function juntarFim(r: Rastro): Passo[] {
   const u = r.passos[r.passos.length - 1];
   if (!u || !r.acaba || r.erro) return r.passos;
   // cada passo mostra a memória antes da linha dele: o que a última linha mudou só aparece em `depois`
