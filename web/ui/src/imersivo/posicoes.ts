@@ -8,7 +8,7 @@ import { ehRef, recebidas, variaveisDe, type Apontado, type Desenho, type Operan
 const NOME = '[\\p{L}_][\\p{L}\\d_]*';
 const inteiro = (v: Valor | undefined) => (v?.tipo === 'inteiro' ? Number(v.texto) : NaN);
 /** Cada casa é uma letra só, ou um lógico: um lugar por onde se passa. */
-const ehMapa = (d: Desenho, p: Passo) => d.grade!.every((id) => (p.montao[String(id)]?.itens ?? []).every((v) => v.tipo === 'lógico' || v.tipo === 'caractere' || (v.tipo === 'texto' && [...(v.texto ?? '')].length < 4)));
+const ehMapa = (d: Desenho, p: Passo, logico = false) => d.grade!.every((id) => (p.montao[String(id)]?.itens ?? []).every((v) => (logico && v.tipo === 'lógico') || v.tipo === 'caractere' || (v.tipo === 'texto' && [...(v.texto ?? '')].length < 4)));
 const variavelSolta = (vs: { nome: string }[], nome: string) => vs.some((v) => v.nome === nome);
 const doCodigo = (d: Desenho, nome: string) => d.nomes.some((n) => n === nome || n.endsWith(`.${nome}`));
 
@@ -187,9 +187,10 @@ export function porPosicoes(passos: Passo[], codigo: string) {
           if (!x) continue;
           const [l, c] = [inteiro(o!.campos![x.l]), inteiro(o!.campos![x.c])];
           // `isto` e os campos dele são outros nomes de quem já está ali
-          if (cabe(l, c) && !d.apontados?.some((a) => a.nome.startsWith(`${v.nome}.`))) {
-            const antes = ocupam.get(v.valor.ref!);
-            if (!antes || antes.nome === 'isto') ocupam.set(v.valor.ref!, { nome: v.nome, l, c });
+          // `barco.y` já está na borda: `barco` diria a mesma coisa outra vez, e só a casa acende
+          if (cabe(l, c) && d.apontados?.some((a) => a.nome.startsWith(`${v.nome}.`))) ocupam.set(v.valor.ref!, { nome: '', l, c });
+          else if (cabe(l, c) && (ocupam.get(v.valor.ref!)?.nome ?? 'isto') === 'isto') {
+            ocupam.set(v.valor.ref!, { nome: v.nome, l, c });
             const dele = (a: Apontado) => a.nome === (a.eixo ? x.c : x.l) && a.valor === (a.eixo ? c : l) && !variavelSolta(vs, a.nome);
             ditos = ditos.filter((a) => a.nome !== 'isto' && !dele(a));
           }
@@ -202,14 +203,16 @@ export function porPosicoes(passos: Passo[], codigo: string) {
           rota.antes = v.valor.ref!;
         }
       // o caminho das chamadas abertas, num mapa: numa tabela de contas a casa acesa quer dizer que já tem valor
-      const desce = p.quadros.length > 2 && !passadas.length ? descem.find((x) => doCodigo(d, x.tabela) && p.quadros.filter((q) => q.funcao.split('.').pop() === x.funcao).length > 1) : undefined;
-      if (desce && ehMapa(d, p))
+      const aberta = (x: Desenho) => descem.find((y) => doCodigo(x, y.tabela) && p.quadros.some((q) => q.funcao.split('.').pop() === y.funcao));
+      const serve = ehMapa(d, p) || (ehMapa(d, p, true) && !p.desenhos.some((x) => x.forma === 'matriz' && x.grade && ehMapa(x, p) && aberta(x)));
+      const desce = !passadas.length && serve ? aberta(d) : undefined;
+      if (desce)
         for (const q of p.quadros) {
           if (q.funcao.split('.').pop() !== desce.funcao) continue;
           const [l, c] = [desce.l, desce.c].map((n) => inteiro(q.variaveis.find((v) => v.nome === n)?.valor));
           if (cabe(l, c)) passadas.push([l, c, c]);
         }
-      for (const { nome, l, c } of ocupam.values()) por(nome, nome, l, c);
+      for (const { nome, l, c } of ocupam.values()) if (nome) por(nome, nome, l, c);
       for (const [k, rota] of rotas) if (k.startsWith(`${d.id}/`) && rota.casas.length > 1) passadas.push(...rota.casas.map(([l, c]) => [l, c, c]));
       // as casas que o programa guarda como um número só: as que já viu e, no fim, as do caminho
       const larg = linhas[0];
@@ -231,7 +234,9 @@ export function porPosicoes(passos: Passo[], codigo: string) {
       const achadas = palavraEm(p, anterior, d, letras);
       for (const [l, c] of achadas) passadas.push([l, c, c]);
       if (!apontados.length && !passadas.length && !ocupam.size) return d;
-      const marcas = d.marcas ?? { lidas: [], escritas: [], passadas: [], linhas: [] };
+      const daLinha = d.marcas ?? { lidas: [], escritas: [], passadas: [], linhas: [] };
+      // com o caminho na tela, uma casa só olhada pareceria parte dele
+      const marcas = desce ? { ...daLinha, passadas: [] } : daLinha;
       return { ...d, ...(ocupam.size ? { ocupadas: [...ocupam.values()].map(({ l, c }): [number, number] => [l, c]) } : {}), ...(apontados.length || ditos !== d.apontados ? { apontados: [...ditos, ...apontados] } : {}), ...(passadas.length ? { marcas: { ...marcas, passadas: [...marcas.passadas, ...passadas] } } : {}) };
     });
     anterior = p;

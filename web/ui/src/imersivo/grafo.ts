@@ -188,7 +188,8 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const quantos = d.pintura?.chaves.length || new Set(peca.values()).size;
       const casas = (x: Desenho, eixo: number) => (eixo && x.grade?.length ? p.montao[String(x.grade[0])]?.itens : (x.grade?.length ? x.grade : (p.montao[String(x.id)]?.itens ?? p.montao[String(x.id)]?.entradas)))?.length;
       const indexam = new Set(p.desenhos.flatMap((x) => (x.apontados ?? []).filter((a) => x.id % 1e9 === d.id % 1e9 || casas(x, a.eixo) === quantos).map((a) => a.nome)));
-      const marcam = new Map((d.apontam ?? []).filter(([nome]) => indexam.has(nome)));
+      // numa lista de ligações o índice dela diz uma ligação: `k` = 1 não está no vértice 1
+      const marcam = new Map((d.pintura?.daLista ? [] : (d.apontam ?? [])).filter(([nome]) => indexam.has(nome)));
       const soMarcam = new Set<string>();
       let base = -1;
       for (const q of doPasso(p))
