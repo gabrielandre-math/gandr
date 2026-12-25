@@ -12,7 +12,7 @@ use std::rc::Rc;
 use gandr_diagnosticos::visualizar::Visualizar;
 
 use super::extrair::{normal, sem_aspas, Ctx};
-use super::reconhecer::{forma_dos_nos, papeis, FormaDosNos, Liga, Papeis, TipoCampo};
+use super::reconhecer::{forma_dos_nos, papeis, para_frente, FormaDosNos, Liga, Papeis, TipoCampo};
 use super::{Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No, NoDeLista, Passeio, Seta, Usado};
 use crate::{Caixa, Txt, Visto};
 
@@ -173,6 +173,10 @@ impl<'a> Ctx<'a> {
         let Some(Caixa::Objeto { campos, .. }) = self.montao.get(&id).copied() else {
             return Vec::new();
         };
+        let idade = |x: u64| {
+            let i = self.idades.binary_search_by_key(&x, |(id, _)| *id);
+            i.map_or(x, |i| self.idades[i].1)
+        };
         let mut r = Vec::new();
         let mut por = |v: &Visto, campo: &Txt| {
             if let Visto::Ref(para) = v {
@@ -180,6 +184,7 @@ impl<'a> Ctx<'a> {
                     r.push(Liga {
                         de: id,
                         para: *para,
+                        para_mais_novo: idade(*para) > idade(id),
                         campo: campo.to_string(),
                     });
                 }
@@ -276,18 +281,27 @@ impl<'a> Ctx<'a> {
             el.texto = match g.chaves.get(&id) {
                 Some(t) => t.clone(),
                 None if !g.chaves.is_empty() => String::new(),
-                None if g.mistura || g.lista => {
-                    let c = classe_de(no);
-                    c.rsplit('.').next().unwrap_or(c).to_string()
-                }
+                None if g.mistura || g.lista => nome_curto_da_classe(no),
                 None => {
                     let chega = g.ligas.iter().find(|l| l.para == id);
-                    chega.map(|l| l.campo.clone()).unwrap_or_default()
+                    let sozinho = || match g.papeis.len() {
+                        1 => nome_curto_da_classe(no),
+                        _ => String::new(),
+                    };
+                    chega.map_or_else(sozinho, |l| l.campo.clone())
                 }
             };
         } else if valor.is_none() {
             if let Caixa::Objeto { classe, .. } = no {
                 el.texto = self.nome_no_no(id, classe);
+            }
+        }
+        // o bloco de uma lista que guarda vários valores: uma casa para cada
+        if let (true, true, Some(Visto::Ref(v))) = (g.lista, self.cena, valor) {
+            if let Some(Caixa::Vetor(xs)) = self.montao.get(v).copied() {
+                if xs.len() <= CHAVES_NO_NO {
+                    self.por_casas(&mut el, *v, xs);
+                }
             }
         }
         if !g.lista {
@@ -300,19 +314,7 @@ impl<'a> Ctx<'a> {
             if let Some(Visto::Ref(v)) = valor {
                 if let Some(Caixa::Vetor(xs)) = self.montao.get(v).copied() {
                     if xs.len() <= CHAVES_NO_NO {
-                        el.celulas = xs
-                            .iter()
-                            .enumerate()
-                            .map(|(i, x)| Elemento {
-                                indice: Some(i),
-                                ..self.item(i, x, true)
-                            })
-                            .collect();
-                        self.vestir_por_posicao(*v, &mut el.celulas);
-                        if xs.is_empty() {
-                            el.livre = true;
-                            el.texto.clear();
-                        }
+                        self.por_casas(&mut el, *v, xs);
                     }
                 }
             }
@@ -336,6 +338,15 @@ impl<'a> Ctx<'a> {
                         self.etiquetar(&mut el, no, &fora, em_grafo);
                     }
                 }
+                // `Ze` e `Lu` são os dois um nome: só a classe diz o que cada um faz
+                if g.com_classe && valor.is_some() {
+                    let classe = nome_curto_da_classe(no);
+                    el.rotulo = Some(match el.rotulo.take() {
+                        Some(r) => format!("{classe}\n{r}"),
+                        None => classe,
+                    });
+                    el.anotado = true;
+                }
             } else {
                 self.anotar_rotulo(&mut el, no, p);
             }
@@ -343,6 +354,23 @@ impl<'a> Ctx<'a> {
         el.uso = self.uso_do_no(id, p);
         el.nomes = g.nomes.get(&id).cloned().unwrap_or_default();
         el
+    }
+
+    /// Uma casa para cada valor do vetor que o nó guarda.
+    fn por_casas(&self, el: &mut Elemento, vetor: u64, xs: &'a [Visto]) {
+        el.celulas = xs
+            .iter()
+            .enumerate()
+            .map(|(i, x)| Elemento {
+                indice: Some(i),
+                ..self.item(i, x, true)
+            })
+            .collect();
+        self.vestir_por_posicao(vetor, &mut el.celulas);
+        if xs.is_empty() {
+            el.livre = true;
+            el.texto.clear();
+        }
     }
 
     /// O campo que diz quem o nó é. Numa árvore em que se desce comparando o
@@ -626,7 +654,11 @@ impl<'a> Ctx<'a> {
             }
             let inteiro: Vec<String> = xs.iter().map(|x| self.resumo(x)).collect();
             let inteiro = inteiro.join(" ");
-            let texto = match inteiro.chars().count() <= 18 && !inteiro.contains('…') {
+            let nome = nome_curto(c);
+            let cabe = inteiro.chars().count() <= 18 && !inteiro.contains('…');
+            // ao lado de outros campos, os números soltos não dizem de quem são
+            let texto = match cabe {
+                true if !linhas.is_empty() => format!("{nome} {inteiro}"),
                 true => inteiro,
                 false => format!("{} {}", nome_curto(c), xs.len()),
             };
@@ -1176,6 +1208,7 @@ impl<'a> Ctx<'a> {
         let g = Grupo {
             apelidos: HashMap::new(),
             mistura: false,
+            com_classe: false,
             chaves: &chaves,
             papeis: &papeis,
             nomes: &nomes,
@@ -1207,9 +1240,22 @@ impl<'a> Ctx<'a> {
             }
             _ => HashMap::new(),
         };
+        // dois nós de classes diferentes com o mesmo campo no lugar do nome
+        let mut do_nome: HashMap<String, &str> = HashMap::new();
+        let com_classe = mistura
+            && self.cena
+            && nos.iter().any(|n| {
+                let Some(no) = self.montao.get(n).copied() else {
+                    return false;
+                };
+                let campo = self.campo_que_nomeia(no, &papeis[n], g.lista);
+                let c = classe_de(no);
+                campo.is_some_and(|f| *do_nome.entry(f).or_insert(c) != c)
+            });
         let g = Grupo {
             apelidos,
             mistura,
+            com_classe,
             ..g
         };
         let corpo = match &forma {
@@ -1350,16 +1396,20 @@ impl<'a> Ctx<'a> {
         if ind.em_par(classe, a) && ind.em_par(classe, b) {
             // o começo é o primeiro campo que a dona declara, e a lista anda
             // por onde o programa a segue a partir dele
-            let de_tras = dona
+            let pela_ponta = dona
                 .and_then(|d| Some((d, self.montao.get(&d.id)?)))
                 .and_then(|(d, c)| {
                     let campos = d.entradas.iter();
                     campos
                         .filter_map(|(f, _)| ind.ponta(classe_de(c), f))
                         .next()
-                })
-                .is_some_and(|liga| liga == b);
-            let (a, b) = if de_tras { (b, a) } else { (a, b) };
+                });
+            let (a, b) = match pela_ponta {
+                Some(liga) if liga == b => (b, a),
+                Some(_) => (a, b),
+                // sem uma ponta que diga, do nó mais antigo para o mais novo
+                None => para_frente(a, b, ligas),
+            };
             return Some(FormaDosNos::ListaDupla {
                 proximo: a.clone(),
                 anterior: b.clone(),
@@ -1502,7 +1552,20 @@ impl<'a> Ctx<'a> {
         // cabeça sozinha e o resto da lista solto, é a inversão: a parte
         // pronta aponta para a esquerda e o resto continua à direita.
         let sozinha = sequencia.len() == 1 && volta.is_none();
-        let prefixo = outras.iter().position(|(_, alvo)| *alvo == Some(cabeca));
+        // numa lista dupla, quem saiu continua apontando para ela, e na frente
+        // pareceria ligado: a roda não tem frente, e fora dela quem entrou agora
+        // ainda não tem ninguém antes
+        let saiu = |v: &[u64]| {
+            self.cena
+                && anterior.is_some_and(|a| {
+                    volta.is_some()
+                        || v.iter()
+                            .any(|n| self.seguir(*n, a).is_some_and(|x| lugar.contains_key(&x)))
+                })
+        };
+        let prefixo = outras
+            .iter()
+            .position(|(v, alvo)| *alvo == Some(cabeca) && !saiu(v));
         let resto = outras
             .iter()
             .position(|(v, alvo)| alvo.is_none() && (prefixo.is_some() || v.len() > 1));
@@ -2209,6 +2272,12 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// A classe do nó, sem o nome da enumeração de que ela é uma variante.
+fn nome_curto_da_classe(no: &Caixa) -> String {
+    let c = classe_de(no);
+    c.rsplit('.').next().unwrap_or(c).to_string()
+}
+
 fn classe_de(c: &Caixa) -> &str {
     match c {
         Caixa::Objeto { classe, .. } => classe,
@@ -2309,6 +2378,8 @@ struct Grupo<'g> {
     apelidos: HashMap<u64, Apelido>,
     /// Há nós de classes diferentes.
     mistura: bool,
+    /// O que está escrito no nó não diz de que classe ele é.
+    com_classe: bool,
     /// A letra de cada nó de uma trie (só no modo de assistir).
     chaves: &'g HashMap<u64, String>,
     papeis: &'g HashMap<u64, Rc<Papeis>>,

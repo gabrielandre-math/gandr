@@ -135,7 +135,7 @@ fn linhas_de_nomes(el: &Elemento) -> Vec<Vec<&Txt>> {
     v
 }
 
-fn largura_da_chave(el: &Elemento) -> f64 {
+pub(super) fn largura_da_chave(el: &Elemento) -> f64 {
     let textos: Vec<&str> = el.celulas.iter().map(|c| c.texto.as_str()).collect();
     largura_celula(&textos)
 }
@@ -419,7 +419,7 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
 
 /// Um nó que guarda várias chaves (a página de uma árvore B): uma casa para
 /// cada uma, com o índice da variável que a percorre embaixo.
-fn paginas(m: &mut Montagem, x: f64, y: f64, el: &Elemento, chave: &str) {
+pub(super) fn paginas(m: &mut Montagem, x: f64, y: f64, el: &Elemento, chave: &str) {
     let w = largura_da_chave(el);
     for (i, (c, k)) in el
         .celulas

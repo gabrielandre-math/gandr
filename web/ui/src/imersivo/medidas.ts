@@ -489,6 +489,8 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
         const deCada = d.grade!.map((x) => p.montao[String(x)]?.itens?.length ?? 0);
         t.tabela.set(d.id, [Math.max(l, deCada.length), Math.max(c, ...deCada)]);
         if (new Set(deCada).size > 1) t.desiguais.add(d.id);
+        for (const c of d.chavesDasLinhas ?? []) maior(t.chaves, d.id, c.length);
+        for (const c of d.chavesDasColunas ?? []) maior(t.letras, d.id, Math.min(12, c.length));
       }
       const ids = d.forma === 'matriz' ? d.grade! : [d.id];
       for (const id of ids) {
@@ -567,7 +569,7 @@ export function janela(d: Pick<Desenho, 'marcas' | 'apontados'> & { forma?: stri
 
 export const nota = (m: Atores, chave: string, texto: string, x: number, y: number, anc: Ator['anc'] = 'c') => m.set(chave, novo({ forma: 'texto', x, y, texto, tam: 20, mono: false, apagado: 0.45, anc }));
 
-export const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+export const textoDoTitulo = (d: Desenho) => (d.rotulo ? cortar(d.rotulo, 30) : d.deFora ? cortar(d.deFora, 30) : d.nomes.length ? cortar(d.nomes.join(' e '), 30) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
 /** O nome da estrutura, como está no código. `W` é a largura do que fica embaixo: um nome mais largo do que isso fica no meio. */
 export function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['anc'] = 'e', W = Infinity) {
   const t = textoDoTitulo(d);
