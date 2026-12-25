@@ -41,22 +41,31 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
     const m = q.tipo === 'linha' ? /^([^<>]+)([<>])([^<>]+)$/.exec(q.chave ?? '') : null;
     return m ? [{ q, de: m[2] === '>' ? m[1] : m[3], para: m[2] === '>' ? m[3] : m[1], volta: m[2] === '<' }] : [];
   });
-  // onde uma lista acaba e outra começa logo embaixo, o `nulo` tem o lugar dele
+  // cada `nulo`: de quem é e para que lado ele fica. Uma lista virada, que sobe, acaba em cima
+  const nulos = c.pecas.flatMap((q) => {
+    const linha = q.tipo === 'texto' && q.texto === 'nulo' ? c.pecas.find((x) => x.chave === `${q.chave}.l` || x.chave === (q.chave ?? '').replace(/(~\d+)$/, '.l$1')) : undefined;
+    const [ini, fim] = [linha?.pontos?.[0], linha?.pontos?.at(-1)];
+    if (!linha || !ini || !fim) return [];
+    const dono = nos.find((n) => ini[1] > n.y! - 2 && ini[1] < n.y! + n.altura! + 2 && ini[0] > n.x! - 24 && ini[0] < n.x! + n.largura! + 24);
+    return dono ? [{ q, linha, dono: dono.chave!, s: fim[0] < ini[0] - 1 || /antes/.test(q.chave ?? '') ? -1 : 1 }] : [];
+  });
+  const ligados = (a: string, b: string) => ligas.some((l) => (l.de === a && l.para === b) || (l.para === a && l.de === b));
+  /** O vão até o de baixo: sem ligação, cabem nele os `nulo` dos dois. */
+  const vaoAte = (a: string, b: string) => (ligados(a, b) ? passo : passo + 8 + 14 * nulos.filter((n) => (n.dono === a && n.s > 0) || (n.dono === b && n.s < 0)).length);
   let desce = 26 + altura / 2;
   daFila.forEach((q, i) => {
     onde.set(q.chave!, { x: centro, y: desce, w: q.largura!, coluna: 0, i });
-    const outro = daFila[i + 1]?.chave;
-    desce += passo + (outro && !ligas.some((l) => (l.de === q.chave && l.para === outro) || (l.para === q.chave && l.de === outro)) ? 14 : 0);
+    if (daFila[i + 1]) desce += vaoAte(q.chave!, daFila[i + 1].chave!);
   });
   // quem não está na fila fica ao lado, na altura de quem ele aponta
   const lado = centro + largura + 46;
   let livre = 26 + altura / 2;
-  for (const q of soltos) {
+  soltos.forEach((q, i) => {
     const alvo = ligas.find((l) => l.de === q.chave && onde.has(l.para) && onde.get(l.para)!.coluna === 0);
     const y = Math.max(livre, alvo ? onde.get(alvo.para)!.y : 0);
-    onde.set(q.chave!, { x: lado, y, w: q.largura!, coluna: 1, i: Math.round(y) });
-    livre = y + passo;
-  }
+    onde.set(q.chave!, { x: lado, y, w: q.largura!, coluna: 1, i });
+    livre = y + (soltos[i + 1] ? vaoAte(q.chave!, soltos[i + 1].chave!) : passo);
+  });
 
   const dupla = ligas.some((l) => l.volta) || c.pecas.some((q) => /\.a$/.test(q.chave ?? ''));
   const pecas: Peca[] = [];
@@ -70,7 +79,7 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
     const deDois = !dupla && ligas.some((l) => l.de === para && l.para === de);
     const dx = dupla ? (volta ? 8 : -8) : 0;
     let pontos: [number, number][];
-    if (a.coluna === b.coluna && Math.abs(a.y - b.y) <= passo + 15 && a !== b && !(deDois && b.y < a.y)) {
+    if (a.coluna === b.coluna && Math.abs(a.i - b.i) === 1 && Math.abs(a.y - b.y) <= passo + 15 && !(deDois && b.y < a.y)) {
       const desce = Math.sign(b.y - a.y);
       pontos = [[a.x + dx, a.y + (desce * altura) / 2], [b.x + dx, b.y - (desce * altura) / 2]];
     } else if (a.coluna !== b.coluna) {
@@ -90,22 +99,17 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
     if (o) {
       pecas.push({ ...q, x: o.x - o.w / 2, y: o.y - altura / 2 });
       direita = Math.max(direita, o.x + o.w / 2);
-    } else if (q.tipo === 'texto' && q.texto === 'nulo') {
-      // o fim da fila, embaixo; o começo de uma lista dupla, em cima; o de um solto, do lado dele
-      const antes = /antes$/.test(k);
-      const dono = k === 'nulo-depois' ? daFila.at(-1)! : k === 'nulo-antes' ? daFila[0] : nos.find((n) => k.startsWith(`${n.chave}.`));
-      const p = dono && onde.get(dono.chave!);
-      const linha = c.pecas.find((x) => x.chave === `${k}.l`);
-      if (!p || !linha) continue;
-      // o próximo de um nó no meio da fila é nulo: a seta para no vão
-      const s = antes ? -1 : 1;
-      const x = p.x + (dupla ? (antes ? 8 : -8) : 0);
-      const y = p.y + (s * altura) / 2;
-      const seguinte = [...onde.values()].some((z) => z !== p && z.coluna === p.coluna && Math.sign(z.y - p.y) === s && Math.abs(z.y - p.y) < passo + 15);
-      pecas.push({ ...linha, pontos: [[x, y], [x, y + s * (seguinte ? 7 : 12)]] });
-      pecas.push({ ...q, x: seguinte ? x + (antes ? 12 : -12) : p.x, y: seguinte ? y + s * 17 + 4 : y + s * 20 + 4, ancora: seguinte ? (antes ? 'start' : 'end') : 'middle' });
-      if (!antes) fundo = Math.max(fundo, y + 26);
     }
+  }
+  for (const { q, linha, dono, s } of nulos) {
+    const p = onde.get(dono)!;
+    // o próximo de um nó no meio da fila é nulo: a seta para no vão
+    const x = p.x + (dupla ? 8 * -s : 0);
+    const y = p.y + (s * altura) / 2;
+    const aoLado = [...onde].some(([k, z]) => z.coluna === p.coluna && z.i === p.i + s && ligados(k, dono));
+    pecas.push({ ...linha, pontos: [[x, y], [x, y + s * (aoLado ? 7 : 12)]] });
+    pecas.push({ ...q, x: aoLado ? x - s * 12 : p.x, y: aoLado ? y + s * 17 + 4 : y + s * 20 + 4, ancora: aoLado ? (s < 0 ? 'start' : 'end') : 'middle' });
+    if (s > 0) fundo = Math.max(fundo, y + 26);
   }
   for (const [chave, quais] of nomes) {
     const o = onde.get(chave);
@@ -379,9 +383,12 @@ function semVaos(c: Cena): Cena {
   const caixas = c.pecas.filter((q) => q.tipo === 'caixa' && q.papel !== 'etiqueta').map((q): [number, number] => [q.x!, q.x! + q.largura!]).sort((a, b) => a[0] - b[0]);
   /** Cada vão largo: onde começa, onde acaba e quanto sai dele. */
   const vaos: [number, number, number][] = [];
+  // com um `nulo` no meio, o vão tem lugar para ele inteiro
+  const comNulo = (a: number, b: number) => c.pecas.some((q) => q.tipo === 'texto' && q.texto === 'nulo' && q.x! > a && q.x! < b);
   let fim = caixas[0]?.[1] ?? 0;
   for (const [a, b] of caixas) {
-    if (a - fim > SETA + 2) vaos.push([fim, a, a - fim - SETA]);
+    const cabe = comNulo(fim, a) ? SETA + 40 : SETA;
+    if (a - fim > cabe + 2) vaos.push([fim, a, a - fim - cabe]);
     fim = Math.max(fim, b);
   }
   // a seta do último nó até o `nulo` também encurta
