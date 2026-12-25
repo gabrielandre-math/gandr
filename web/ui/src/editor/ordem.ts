@@ -39,15 +39,16 @@ export function pedacos(texto: string): Pedaco[] {
     const c = texto[i];
     const topo = pilha[pilha.length - 1];
     if (c === '\n') {
-      pilha.length = 0;
+      // só o texto de três aspas atravessa a linha
+      pilha.length = pilha[0]?.aspa.length === 3 ? 1 : 0;
       linha = true;
       i++;
     } else if (topo && topo.aspa !== '$') {
       if (c === '\\') i += 2;
-      else if (c === topo.aspa) {
+      else if (texto.startsWith(topo.aspa, i)) {
         pilha.pop();
-        i++;
-      } else if (c === '$' && texto[i + 1] === '{') {
+        i += topo.aspa.length;
+      } else if (c === '$' && texto[i + 1] === '{' && topo.aspa !== '`') {
         pilha.push({ aspa: '$', chaves: 0 });
         v.push({ t: '${', p: '${', tipo: 'o', de: i, linha: false });
         i += 2;
@@ -63,11 +64,12 @@ export function pedacos(texto: string): Pedaco[] {
         else if (texto.startsWith('*/', i)) (n--, (i += 2));
         else i++;
       } while (n > 0 && i < texto.length);
-    } else if (c === '"' || c === "'") {
+    } else if (c === '"' || c === "'" || c === '`') {
+      const aspa = c !== '`' && texto.startsWith(c + c + c, i) ? c + c + c : c;
       v.push({ t: c, p: c, tipo: 'v', de: i, linha });
       linha = false;
-      pilha.push({ aspa: c, chaves: 0 });
-      i++;
+      pilha.push({ aspa, chaves: 0 });
+      i += aspa.length;
     } else if (topo && c === '}' && topo.chaves === 0) {
       pilha.pop();
       v.push({ t: '}$', p: '}$', tipo: 'v', de: i, linha: false });
