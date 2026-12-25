@@ -4,7 +4,7 @@
 // nenhum nó mudar de lugar à toa.
 import type { Cena, Desenho, Passo, Peca } from './rastro';
 
-type Ponto = [number, number];
+export type Ponto = [number, number];
 /** Uma roda maior do que isto não cabe com a letra legível: continua em fila. */
 const NA_RODA = 12;
 /** Uma letra de um nome, no tamanho em que o núcleo o mede. */
@@ -125,7 +125,7 @@ interface Medida {
   deLado: boolean;
 }
 const noArco = (m: Medida, t: number, dentro = 0): Ponto => [(m.rx - dentro) * Math.sin(2 * Math.PI * t), -(m.ry - dentro) * Math.cos(2 * Math.PI * t)];
-interface Caixa {
+export interface Caixa {
   x: number;
   y: number;
   w: number;
@@ -133,12 +133,12 @@ interface Caixa {
 }
 const cobre = (c: Caixa, [x, y]: Ponto, folga = 3) => Math.abs(x - c.x) < c.w / 2 + folga && Math.abs(y - c.y) < c.h / 2 + folga;
 
-/** `PONTOS` pontos de um caminho, só com o trecho fora das duas caixas. */
-function aparar(f: (k: number) => Ponto, a: Caixa, b: Caixa): Ponto[] {
+/** Os pontos de um caminho, só com o trecho fora das duas caixas. */
+export function aparar(f: (k: number) => Ponto, a: Caixa, b: Caixa, quantos = PONTOS): Ponto[] {
   let [de, ate] = [0, 1];
   while (de < 0.45 && cobre(a, f(de))) de += 0.01;
   while (ate > 0.55 && cobre(b, f(ate))) ate -= 0.01;
-  return Array.from({ length: PONTOS }, (_, i) => f(de + ((ate - de) * i) / (PONTOS - 1)));
+  return Array.from({ length: quantos }, (_, i) => f(de + ((ate - de) * i) / (quantos - 1)));
 }
 
 /** De uma caixa a outra, desviando das que estão no caminho. */
@@ -157,7 +157,7 @@ function rota(a: Caixa, b: Caixa, outras: Caixa[]): Ponto[] {
 }
 
 /** O laço de um nó que aponta para si mesmo: sai de um lado e volta por baixo. */
-function laco(c: Caixa, lado: 1 | -1): Ponto[] {
+export function laco(c: Caixa, lado: 1 | -1): Ponto[] {
   const [p0, p1, p2, p3]: Ponto[] = [[c.w / 2 + 3, 0], [c.w / 2 + 40, 4], [c.w / 5 + 14, c.h / 2 + 42], [c.w / 5, c.h / 2 + 4]];
   return Array.from({ length: PONTOS }, (_, i) => {
     const k = i / (PONTOS - 1);
@@ -278,8 +278,9 @@ function medir(n: number, w: number, h: number, deLado: boolean): Medida {
   }
 }
 
-const cantos = (q: Peca): Ponto[] => {
+export const cantos = (q: Peca): Ponto[] => {
   if (q.tipo === 'linha') return q.pontos as Ponto[];
+  if (q.tipo === 'circulo') return [[q.cx! - q.r!, q.cy! - q.r!], [q.cx! + q.r!, q.cy! + q.r!]];
   if (q.tipo === 'caixa') return [[q.x!, q.y!], [q.x! + q.largura!, q.y! + q.altura!]];
   const w = (q.texto?.length ?? 0) * LETRA;
   const x = q.ancora === 'middle' ? q.x! - w / 2 : q.ancora === 'end' ? q.x! - w : q.x!;

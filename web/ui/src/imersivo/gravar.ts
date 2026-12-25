@@ -2,6 +2,7 @@
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
 import { emRodas } from './roda';
+import { porCaminhos } from './caminho';
 import { linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -362,6 +363,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       casasDosBits(todos);
       fixarGrafos(todos);
       emRodas(todos);
+      porCaminhos(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       respondidos.sort((a, b) => a - b);
       const feitas = new Set<object>();
       for (const p of todos) {

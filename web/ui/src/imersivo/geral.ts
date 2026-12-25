@@ -20,10 +20,12 @@ const CRESCE = 2.15;
 /** O mais que uma casa cresce para caber o valor. */
 const LARGA = 210;
 
-/** Num vetor com objetos de classes diferentes e sem nome, a classe diz mais do que os números. */
+/** Num vetor com objetos de classes diferentes e sem nome, a classe diz mais do que os números. Quem está desenhado ao lado já se reconhece pelo valor. */
 const pelaClasse = (xs: Valor[], p: Passo) => {
   const os = xs.slice(0, 60).flatMap((x) => (ehRef(x) && p.montao[String(x.ref)]?.campos ? [x.ref] : []));
-  return new Set(os.map((id) => p.montao[String(id)].classe)).size > 1 && os.some((id) => /^[-\d]/.test(nomeDeObjeto(p, id)));
+  if (os.length && new Set(os.map((id) => p.montao[String(id)].classe)).size < 2) return false;
+  const aoLado = new Set(p.desenhos.flatMap((d) => (d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : [])).filter((q) => q.texto).map((q) => q.chave));
+  return os.length > 0 && !os.every((id) => aoLado.has(`o${id}`)) && os.some((id) => /^[-\d]/.test(nomeDeObjeto(p, id)));
 };
 /** Como cada casa se escreve. */
 const escritaDe = (p: Passo, porClasse: boolean) => (v: Valor) => (porClasse && ehRef(v) ? (p.montao[String(v.ref)]?.classe ?? emCasa(v, p)) : emCasa(v, p));

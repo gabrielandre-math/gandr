@@ -835,6 +835,47 @@ escreva((luzes & (1 << 3)) != 0);
   }
 }
 
+// `x = f(x)`: os valores formam um caminho, e o que se repete fecha a volta
+{
+  for (const { onde, cenas } of await cenasDe(`funcao pula(n: inteiro): inteiro {
+    retorna (n * 3) % 10;
+}
+var sapo = 2;
+para k em 0..6 { sapo = pula(sapo); }
+escreva(sapo);
+var conta = 1;
+para k em 0..3 { conta = conta + 1; }
+`)) {
+    const fim = [...cenas.at(-1).atores];
+    const bolas = fim.filter(([, a]) => a.forma === 'disco');
+    confere(bolas.map(([, a]) => a.texto).sort().join() === '2,4,6,8', `sequência (${onde}): cada valor aparece uma vez`, bolas.map(([, a]) => a.texto));
+    confere(fim.filter(([k, a]) => a.forma === 'aresta' && /t\d>t\d$/.test(k)).length === 4 && fim.some(([k]) => /:t4>t2$/.test(k)), `sequência (${onde}): a volta fecha no 2`);
+    confere(fim.some(([k]) => /^vertice:\d+:sapo$/.test(k)) && !fim.some(([k]) => /^vertice:\d+:conta$/.test(k)), `sequência (${onde}): só quem anda por ela fica em cima dela`);
+  }
+  // sem repetir valor, ou andando para mais de um lado, não há roda
+  for (const { onde, cenas } of await cenasDe(`funcao metade(n: inteiro): inteiro { retorna n / 2; }
+var x = 40;
+para k em 0..3 { x = metade(x); }
+escreva(x);
+`)) confere(!cenas.some((c) => [...c.atores.values()].some((a) => a.forma === 'disco')), `sequência (${onde}): sem repetição não vira roda`);
+}
+
+// a posição que soma um e volta ao zero anda em volta das chaves do dicionário
+{
+  for (const { onde, cenas } of await cenasDe(`var paradas = {3: "praca", 9: "escola"};
+funcao proxima(h: inteiro): texto {
+    enquanto nao paradas.contem(h) { h = (h + 1) % 12; }
+    retorna paradas[h];
+}
+escreva(proxima(10));
+`)) {
+    const bolas = cenas.map((c) => [...c.atores.values()].filter((a) => a.forma === 'disco'));
+    const [tres, nove] = ['3', '9'].map((t) => bolas.find((b) => b.length)?.find((a) => a.texto === t));
+    confere(tres && nove && Math.abs(tres.y - nove.y) < 1 && tres.x > nove.x, `em volta (${onde}): o 3 fica à direita e o 9 à esquerda, como num relógio`);
+    confere(['10', '11', '0', '1', '2'].every((t) => bolas.some((b) => b.some((a) => a.texto === t))), `em volta (${onde}): a posição passa pelo zero`);
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
