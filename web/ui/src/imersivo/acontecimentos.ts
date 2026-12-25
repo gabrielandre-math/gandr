@@ -330,7 +330,8 @@ function origem(texto: string, p: Passo, partes: Conta['partes'], pecas: Record<
     const v = variavel(p, campo[1]);
     return ehRef(v) ? { objeto: v.ref } : null;
   }
-  const casa = /^([\p{L}\d_]+)\[/u.exec(texto);
+  // `a[i:]` é um pedaço, e não uma casa
+  const casa = /\[[^\]]*:[^\]]*\]$/.test(texto.replace(/"[^"]*"/g, '')) ? null : /^([\p{L}\d_]+)\[/u.exec(texto);
   if (casa) {
     const v = variavel(p, casa[1]);
     if (!ehRef(v)) return null;
@@ -1246,7 +1247,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const guardar = (nome: string, velho: Valor | undefined, valor: Valor, alvo: NonNullable<Acontecimento['alvo']>, extra: Partial<Acontecimento>): void => {
       const novo = valor.texto ?? 'nulo';
       const era = velho && !ehRef(velho) ? velho.texto : undefined;
-      let conta = operador || mostrada ? undefined : feita && !feita.compara && feita.conta.valor === novo ? feita.conta : undefined;
+      // em `v[j + 1] = x`, a conta diz a casa, e não o valor guardado
+      const ultima = minha?.partes[minha.partes.length - 1]?.texto ?? '';
+      const ehDela = fonte.includes(ultima) || !trecho.slice(0, trecho.lastIndexOf(fonte)).includes(ultima);
+      let conta = operador || mostrada ? undefined : feita && !feita.compara && ehDela && feita.conta.valor === novo ? feita.conta : undefined;
       let linhas: Linha[] = [];
       const raiz = minha?.calculos?.find((x) => x.texto === fonte || x.texto === fonte.replace(/^\((.*)\)$/, '$1'));
       const abrir = (o: OperandoLido) => contasDe(o, (t) => origem(t, daqui, minha?.partes ?? [], pecas)).linhas;
