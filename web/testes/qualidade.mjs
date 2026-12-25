@@ -268,7 +268,9 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
   }
 
   // a mesma estrutura, do mesmo tamanho, arrumada de outro jeito
-  const agora = { estruturas, zoom, cam, px };
+  // o lugar é da variável: quando o nome passa para outra estrutura, é o lugar do nome que não pode mudar
+  const nomeDela = new Map(e.para.passo.desenhos.flatMap((d) => (!d.cena && d.nomes?.length ? [[d.id, d.nomes.join()]] : [])));
+  const agora = { estruturas, zoom, cam, px, nomes: nomeDela };
   if (antes) {
     const naTela = (c, x) => [(((x[0] + x[1]) / 2 - c.cam.x) * c.zoom) / vista.w, (((x[2] + x[3]) / 2 - c.cam.y) * c.zoom) / vista.h];
     for (const [id, x] of estruturas) {
@@ -283,7 +285,16 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
       if (vezes < 0.8 || vezes > 1.25) achou('pulsa', `${id}: letra de ${(y.letra * antes.px).toFixed(1)} px para ${(x.letra * px).toFixed(1)}`);
       if (cam.passeia || antes.cam.passeia) continue;
       const [p, q] = [naTela(agora, x.cerco), naTela(antes, y.cerco)];
+      if (nomeDela.get(id) !== antes.nomes.get(id)) continue;
       if (Math.abs(p[0] - q[0]) > 0.25 || Math.abs(p[1] - q[1]) > 0.25) achou('lugar', `${id}: de ${q.map((n) => n.toFixed(2))} para ${p.map((n) => n.toFixed(2))}`);
+    }
+    // o que só tem um nome, dos dois lados: com dois nomes ao mesmo tempo ela já está no lugar do outro
+    for (const [id, nome] of nomeDela) {
+      const era = [...antes.nomes].find(([, n]) => n === nome)?.[0];
+      const [x, y] = [estruturas.get(id), antes.estruturas.get(era)];
+      if (era === undefined || era === id || !x || !y || x.tipo !== y.tipo || x.n !== y.n || cam.passeia || antes.cam.passeia) continue;
+      const [p, q] = [naTela(agora, x.cerco), naTela(antes, y.cerco)];
+      if (Math.abs(p[0] - q[0]) > 0.25 || Math.abs(p[1] - q[1]) > 0.25) achou('lugar', `${nome}: de ${q.map((n) => n.toFixed(2))} para ${p.map((n) => n.toFixed(2))}`);
     }
   }
 

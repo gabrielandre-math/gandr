@@ -127,7 +127,7 @@ export interface Cenas {
   /** O tamanho da árvore de muitos andares com eles mais juntos. */
   achatada: Map<number, [number, number]>;
   /** As árvores que podem virar uma lista recuada, e o maior que ela fica assim. */
-  recuada: Map<number, { w: number; h: number; vezes: number; contra: number }>;
+  recuada: Map<number, { w: number; h: number; vezes: number; contra: number; varios: boolean; serve: boolean }>;
   /** Os grafos deitados que também podem ficar em pé, no telefone, e as listas que cabem duas por linha, no computador: o tamanho assim. */
   virados: Map<number, [number, number]>;
 }
@@ -513,11 +513,13 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
         maisCheio.set(d.id, Math.max(cheio, maisCheio.get(d.id) ?? 0));
       } else t.cena.set(d.id, [Math.max(c[0], agora.largura), Math.max(c[1], agora.altura)]);
       if (estreita && d.forma === 'árvore') {
-        const r = deLado(d);
-        const m = t.recuada.get(d.id) ?? { w: 0, h: 0, vezes: 0, contra: 0 };
+        const r = deLado(d, p);
+        const m = t.recuada.get(d.id) ?? { w: 0, h: 0, vezes: 0, contra: 0, varios: false, serve: false };
         m.vezes++;
         // um filho sozinho, de um lado do pai, diz se é o esquerdo ou o direito: só passa enquanto a árvore é montada
-        if (!r || r.deUm) m.contra++;
+        if (!r || r.deUm || r.poucos) m.contra++;
+        if (r && !r.deDois) m.varios = true;
+        if (r && !r.poucos) m.serve = true;
         if (r) [m.w, m.h] = [Math.max(m.w, r.largura), Math.max(m.h, r.altura)];
         t.recuada.set(d.id, m);
       }
@@ -697,9 +699,9 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
   });
   acharProntas(t, passos, estreita);
   // se a árvore pode vir recuada, isso vale do começo ao fim
-  const recuos = new Map<number, [number, number]>();
-  for (const f of t.fases) for (const [id, m] of f.recuada) recuos.set(id, [(recuos.get(id)?.[0] ?? 0) + m.vezes, (recuos.get(id)?.[1] ?? 0) + m.contra]);
-  for (const f of t.fases) for (const [id, m] of f.recuada) [m.vezes, m.contra] = recuos.get(id)!;
+  const recuos = new Map<number, { vezes: number; contra: number; varios: boolean; serve: boolean }>();
+  for (const f of t.fases) for (const [id, m] of f.recuada) { const r = recuos.get(id) ?? { vezes: 0, contra: 0, varios: false, serve: false }; recuos.set(id, { vezes: r.vezes + m.vezes, contra: r.contra + m.contra, varios: r.varios || m.varios, serve: r.serve || m.serve }); }
+  for (const f of t.fases) for (const [id, m] of f.recuada) Object.assign(m, recuos.get(id));
   return t;
 }
 

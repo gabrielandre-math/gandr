@@ -17,7 +17,7 @@ import { atras, cruzam, pelosVaos } from './desvio';
 import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObjetos, soltosDe } from './cartoes';
 import { acharGuardados, medidaDoGuardado, nosGuardados, repartir } from './guardados';
 import { acharFichas, blocosDeFicha, nasFichas } from './ficha';
-import { acharParalelos, classesDeFuncao } from './juntos';
+import { acharComparados, acharParalelos, classesDeFuncao } from './juntos';
 import { blocoDaRegua } from './regua';
 import { acharRetas, blocoDaReta } from './reta';
 import { acharSaidaViva, blocoDaSaida, lugarDaSaida, type SaidaViva } from './saida';
@@ -304,6 +304,41 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     }
   }
   const papelDe = (id: number) => papeis.get(id) ?? 'v:';
+  /** Duas variáveis que se revezam (`nota = nova`, e `nova` nasce de novo): o lugar é de cada nome, e não do vetor que ele tem na mão. */
+  const lugarDoNome = new Map<string, string>();
+  {
+    const vetores = (p: Passo) => { const ids = new Set(p.desenhos.flatMap((d) => (d.cena || d.forma !== 'vetor' ? [] : [d.id]))); return new Map(variaveisDe(p).flatMap((v) => (ehRef(v.valor) && ids.has(v.valor.ref) ? [[v.nome, v.valor.ref] as const] : []))); };
+    let antes = new Map<string, number>();
+    passos.forEach((p, i) => {
+      const agora = vetores(p);
+      // só numa atribuição, dentro da mesma função: numa chamada, o vetor muda de nome mas não de lugar
+      if (i && p.quadros.length === passos[i - 1].quadros.length && p.quadros[p.quadros.length - 1]?.funcao === passos[i - 1].quadros[p.quadros.length - 1]?.funcao)
+        for (const [nome, id] of agora) {
+          const outro = antes.get(nome);
+          if (outro === undefined || outro === id || lugarDoNome.has(nome)) continue;
+          const era = [...antes].find(([n, x]) => x === id && n !== nome)?.[0];
+          if (!era || lugarDoNome.has(era) || papelDe(outro) === papelDe(id) || (t.itens.get(outro) ?? 0) !== (t.itens.get(id) ?? 0)) continue;
+          lugarDoNome.set(nome, papelDe(outro)).set(era, papelDe(id));
+        }
+      antes = agora;
+    });
+    // e eles só se alinham com outro vetor quando isso vale para a maior parte dos que passam por esses nomes
+    const deles = new Set(lugarDoNome.size ? passos.flatMap((p) => p.desenhos.flatMap((d) => (d.nomes.some((n) => lugarDoNome.has(n)) ? [d.id] : []))) : []);
+    const alinhados = [...deles].filter((id) => paralelos.has(id));
+    if (alinhados.length * 2 < deles.size)
+      for (const id of alinhados) {
+        const ficam = paralelos.get(id)!.filter((x) => x !== id);
+        paralelos.delete(id);
+        for (const x of ficam) if (ficam.length > 1) paralelos.set(x, ficam); else paralelos.delete(x);
+      }
+  }
+  /** O papel do desenho neste passo. */
+  const papelEm = (d: Desenho, p: Passo) => {
+    // com os dois nomes ao mesmo tempo, logo depois de `nota = nova`, vale o de quem recebeu
+    const nome = lugarDoNome.size ? [...lugarDoNome.keys()].find((n) => d.nomes.includes(n)) : undefined;
+    const papel = nome === undefined ? undefined : lugarDoNome.get(nome);
+    return papel === undefined || p.desenhos.some((x) => x.id !== d.id && papelDe(x.id) === papel && !x.nomes.some((n) => lugarDoNome.has(n))) ? papelDe(d.id) : papel;
+  };
   /** Os objetos que são nós de cada desenho: as casas de um nó com vários valores levam o número dele na chave. */
   const nosDe = new WeakMap<object, Set<number>>();
   const temObjeto = (d: Desenho, quais: Set<number>) => {
@@ -382,6 +417,61 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
 
   // ----- as peças de um passo -----
   type Montagem = Pick<Estado, 'passo' | 'pecas'>;
+  /** Os vetores que a mesma linha compara ficam um embaixo do outro, e o que recebe as casas deles logo abaixo, cada um sempre no seu lugar. */
+  const comparados = acharComparados(passos, (id) => !paralelos.has(id) && !guardam.has(id) && !fichas.has(id) && !lugarDoNome.size && (t.itens.get(id) ?? 99) <= (estreita ? 9 : 14));
+  const membrosDe = (p: Passo) => {
+    const q = p.quadros[p.quadros.length - 1];
+    const nomes = q && comparados.get(q.funcao);
+    if (!nomes) return null;
+    const ids = nomes.map((n) => { const v = q.variaveis.find((x) => x.nome === n)?.valor; return ehRef(v) ? v.ref : -1; });
+    return { chave: `${q.funcao}:${nomes}`, nomes, ids };
+  };
+  /** De cada grupo, o maior que cada vetor dele fica, em cada forma. */
+  const lugaresJuntos = new Map<string, Map<string, [number, number]>[]>();
+  if (comparados.size) {
+    const deles = new Map<string, Map<number, number>>();
+    for (const p of passos) { const g = membrosDe(p); g?.ids.forEach((id, i) => id >= 0 && (deles.get(g.chave) ?? deles.set(g.chave, new Map()).get(g.chave)!).set(id, i)); }
+    for (const [, ids] of deles) for (const m of [t.titulo, t.letras]) { const maior = Math.max(...[...ids.keys()].map((id) => m.get(id) ?? 0)); if (maior) for (const id of ids.keys()) m.set(id, maior); }
+    const feitos = new Set<string>();
+    for (const p of passos) {
+      const g = membrosDe(p);
+      for (const [i, id] of g?.ids.entries() ?? []) {
+        const d = p.desenhos.find((x) => x.id === id && x.forma === 'vetor' && !x.cena);
+        if (!d || feitos.has(`${g!.chave}/${i}/${id}`)) continue;
+        feitos.add(`${g!.chave}/${i}/${id}`);
+        const deCada = lugaresJuntos.get(g!.chave) ?? lugaresJuntos.set(g!.chave, g!.nomes.map(() => new Map())).get(g!.chave)!;
+        for (const b of blocosDeCasas([d], { passo: p, pecas: {} }, t, estreita)) { const x = deCada[i].get(b.id!) ?? [0, 0]; deCada[i].set(b.id!, [Math.max(x[0], b.w), Math.max(x[1], b.h)]); }
+      }
+    }
+  }
+  const juntarComparados = (ms: Montavel[], p: Passo) => {
+    const g = membrosDe(p);
+    const lugares = g && lugaresJuntos.get(g.chave);
+    if (!g || !lugares) return;
+    const quais = g.ids.map((id) => ms.find((m) => m.ids?.length === 1 && m.ids[0] === id));
+    if (!quais.some(Boolean)) return;
+    const VAO_DELES = 24;
+    const formas: Bloco[] = [];
+    for (const id of ['1', '1l', '1f', '1lf']) {
+      if (!lugares.every((x) => !x.size || x.has(id))) continue;
+      const tams = lugares.map((x) => x.get(id) ?? ([0, 0] as [number, number]));
+      const bs = quais.map((m) => m?.formas.find((b) => b.id === id));
+      if (quais.some((m, i) => m && !bs[i])) continue;
+      const [w, h] = [Math.max(...tams.map((x) => x[0])), tams.reduce((n, x) => n + x[1] + VAO_DELES, -VAO_DELES)];
+      const um = bs.find(Boolean)!;
+      formas.push({
+        id: `j${id}`, w, h, letra: um.letra, perde: um.perde, nomes: new Set(bs.flatMap((b) => [...(b?.nomes ?? [])])),
+        por(m, x, y) {
+          let topo = y - h / 2;
+          bs.forEach((b, i) => { b?.por(m, x - w / 2 + b.w / 2, topo + b.h / 2); topo += tams[i][1] + VAO_DELES; });
+        },
+      });
+    }
+    if (!formas.length) return;
+    const nela = quais.filter((m) => !!m) as Montavel[];
+    ms.splice(ms.indexOf(nela[0]), 1, { papel: `j:${g.chave}`, formas, peso: Math.max(...nela.map((m) => m.peso ?? 0)), ids: nela.flatMap((m) => m.ids ?? []) });
+    for (const m of nela) if (ms.includes(m)) ms.splice(ms.indexOf(m), 1);
+  };
   /** As estruturas do passo que ficam grandes, cada uma com as formas que pode ter. */
   const montagens = (e: Montagem, quais: Set<number> | undefined): Montavel[] => {
     const p = e.passo;
@@ -405,7 +495,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         for (const x of lados) if (x) comTabela.add(x.nome);
         formas = blocosDeTabela(d, e, t, estreita, lados);
       } else formas = p.montao[String(d.id)]?.entradas ? blocosDePares(d, e, t, estreita) : blocosDeCasas(juntos, e, t, estreita, guardam.has(d.id), paralelos.get(d.id));
-      ms.push({ papel: paralelos.has(d.id) ? `v:${paralelos.get(d.id)!.map(papelDe).join()}` : papelDe(d.id), formas, peso, ids: juntos.map((x) => x.id) });
+      ms.push({ papel: paralelos.has(d.id) ? `v:${paralelos.get(d.id)!.map(papelDe).join()}` : papelEm(d, p), formas, peso, ids: juntos.map((x) => x.id) });
     }
     for (const x of planos) {
       const b = blocoDoPlano(x, p);
@@ -419,6 +509,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const naReta = p.regua && blocoDaRegua(p.regua, estreita);
     if (naReta) ms.push({ papel: 'regua', formas: [naReta, ...[0.8, 0.64].map((k) => ({ ...emEscala(naReta, k), k }))], peso: 0.75 });
     for (const x of letras) if (!comTabela.has(x.nome)) ms.push({ papel: `letras:${x.nome}`, formas: blocosDeLetras(x, t, estreita), peso: 0.6 });
+    juntarComparados(ms, p);
     return ms;
   };
   /**
@@ -432,6 +523,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       ms.push({ papel: 'objetos', formas, peso: pesoDe(OBJETOS), ids: [OBJETOS] });
       return;
     }
+    // outro vetor que também guarda objetos fica deitado, como o que está em cima dos cartões: em pé ele pareceria outra coisa
+    ms.forEach((m, i) => { if (i !== k && m.formas.length > 1 && m.formas[0].id === 'p' && m.ids?.some((id) => guardam.has(id) && !fichas.has(id))) m.formas = [...m.formas.slice(1), { ...m.formas[0], perde: (m.formas[0].perde ?? 0) + 0.4 }]; });
     const [emPe, ...deitados] = ms[k].formas;
     // a tabela de objetos também pode ficar em cima dos cartões que não são linha dela
     const ficha = ms[k].ids?.some((id) => fichas.has(id));
@@ -813,14 +906,33 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
           deles.set(l.id, (deles.get(l.id) ?? 0) + (papeisEm[i].has(papel) ? 1 : 0.1));
         }
       }
+    // uma árvore não vira lista recuada no meio do programa: ou é uma do começo ao fim, ou é a outra, a que deixa a cena melhor no conjunto
+    const recuam = [...formasDe].filter(([, deles]) => deles.has('recuada')).map(([papel]) => papel);
+    for (const papel of recuam) {
+      const usam = pedacos.flatMap((x) => [...new Set(x.planos.size ? [...x.planos.values()] : [x.junta.plano])].flatMap((y) => { const f = finais.get(y); return f?.vs.has(papel) ? [{ x, f, y }] : []; }));
+      const jeitos = [true, false].map((lista) => usam.map(({ x, f, y }) => {
+        const v = f.vs.get(papel)!;
+        const formas = new Map([...v.formas].filter(([id]) => (id === 'recuada') === lista));
+        if (!formas.size) return { y, z: f, nota: (f.planta.nota - 0.6) * (x.ate - x.de) };
+        const vs: Vagas = new Map(f.vs).set(papel, { ...v, formas, maior: { ...v.maior, formas: new Set(formas.keys()) } });
+        const z = { ...planejar(vs, pesosDe(x.de, x.ate, vs), vista, folgas, true, lugarDoPapel), fora: f.fora };
+        return { y, z, nota: z.planta.nota * (x.ate - x.de) };
+      }));
+      const [lista, arvore] = jeitos.map((xs) => xs.reduce((n, x) => n + x.nota, 0));
+      for (const { y, z } of jeitos[lista > arvore ? 0 : 1]) finais.set(y, z);
+      const deles = formasDe.get(papel)!;
+      if (lista > arvore) deles.set('recuada', Infinity); else deles.delete('recuada');
+    }
     const fixas: Fixas = { formas: new Map([...formasDe].map(([papel, deles]) => [papel, [...deles].reduce((a, b) => (b[1] > a[1] ? b : a))[0]])), ordem: [...ordens].reduce((a, b) => (b[1] > a[1] ? b : a))[0] };
     for (const x of pedacos)
       for (const y of new Set(x.planos.size ? [...x.planos.values()] : [x.junta.plano])) {
         const antes = finais.get(y);
         if (!antes || (antes.planta.ordem === fixas.ordem && ![...antes.lugares].some(([papel, l]) => fixas.formas.get(papel) !== l.id))) continue;
         const depois = planejar(antes.vs, pesosDe(x.de, x.ate, antes.vs), vista, folgas, true, lugarDoPapel, fixas);
-        const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + 0.2);
-        if (!quebrou && depois.planta.nota > antes.planta.nota - PERDA_PELA_FORMA) finais.set(y, { ...depois, fora: y.fora });
+        // deitado ou em pé é o que mais muda a cara de um vetor ou de uma tabela: para isso a letra cede mais
+        const virou = [...depois.lugares].some(([papel, l]) => /^p/.test(l.id) !== /^p/.test(antes.lugares.get(papel)?.id ?? ''));
+        const quebrou = [...depois.lugares].some(([papel, l]) => (y.vs.get(papel)?.formas.get(l.id)?.perde ?? 0) > (y.vs.get(papel)?.formas.get(antes.lugares.get(papel)?.id ?? '')?.perde ?? 9) + (virou ? 0.4 : 0.2));
+        if (!quebrou && depois.planta.nota > antes.planta.nota - (virou ? 0.8 : PERDA_PELA_FORMA)) finais.set(y, { ...depois, fora: y.fora });
       }
     // de uma cena para a seguinte, cada estrutura fica onde estava sempre que a letra quase não perde com isso
     const arrumados = new Set<Plano>();
@@ -891,7 +1003,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const pares = (p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas?.map((x) => x[1]) ?? []).slice(0, 300).flatMap((v, k) => {
       const chave = chaveDaCasa(d, p, pecas, 0, k);
       const [a, b] = [m.get(chave), ehRef(v) ? m.get(`no:${v.ref}`) : undefined];
-      return a && b ? [{ chave, a, b }] : [];
+      return a && b ? [{ chave, a, b, k, para: v.ref! }] : [];
     });
     const outras = [...m].flatMap(([k, a]) => (a.forma === 'aresta' || a.forma === 'moldura' || /^(num|indice|nome|classe|valor|campo|rotulo):/.test(k) ? [] : [{ x: a.x, y: a.y, w: Math.max(a.w, a.texto.length * a.tam * 0.5), h: Math.max(a.h, a.tam) }]));
     // um nome que já tem o lugar certo, ao lado do cartão dele, também não se risca
@@ -904,7 +1016,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     });
     // as ligações entre os cartões já estão desenhadas: esta não passa por cima delas quando há outro caminho
     const feitos: [number, number][][] = [...m].flatMap(([k, a]) => (a.forma === 'aresta' && a.pontos && k.startsWith('liga:') && !k.startsWith('liga:peca:') && !k.startsWith('liga:casa:') ? [a.pontos] : []));
-    const setas = pares.map(({ chave, a, b }) => {
+    const setas = pares.map(({ chave, a, b, k, para }) => {
       // a casa com o que está escrito embaixo dela, ou do lado
       const embaixo = escritos.filter((x) => Math.abs(x.x - a.x) < a.w / 2 + 4 && x.y > a.y && x.y - a.y < a.h / 2 + 100);
       const doLadoDela = escritos.filter((x) => Math.abs(x.y - a.y) < a.h / 2 && x.x < a.x && a.x - x.x < a.w / 2 + 130);
@@ -921,7 +1033,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       let pontos = tapada || quantas ? pelosVaos(casa, b, nela, feitos, undefined, pares.length < 9 ? [18, 28, 40] : undefined) : reta;
       if (!tapada && quantas && cruzes(pontos) >= quantas) pontos = reta;
       feitos.push(pontos);
-      return { chave, a, b, pontos, presa: atras(pontos.slice(1, -1), duras, 0) > 8 };
+      return { chave, a, b, k, para, pontos, presa: atras(pontos.slice(1, -1), duras, 0) > 8 };
     });
     // muitas setas que se cruzam não dizem mais de quem é cada uma
     const cruzadas = setas.length > 7 ? setas.filter(({ a, b }, i) => setas.slice(0, i).some((o) => (Math.abs(a.y - o.a.y) < 4 ? (o.a.x - a.x) * (o.b.x - b.x) : (o.a.y - a.y) * (o.b.y - b.y)) < 0)).length : 0;
@@ -930,6 +1042,21 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   let decididas: Map<number, boolean> | null = null;
   /** As setas de uma coleção estão lá do começo ao fim, ou não estão: quem decide é uma amostra do trecho. */
+  /**
+   * Quando a casa já traz escrito o que só um cartão tem e alguma seta teria de
+   * dar a volta, as que repetem o que está escrito saem: fica a da casa em uso.
+   */
+  const semAsDitas = (m: Atores, d: Desenho, setas: ReturnType<typeof setasDe>['setas']) => {
+    const rodeia = (ps: [number, number][]) => {
+      const andou = ps.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - ps[i][0], q[1] - ps[i][1]), 0);
+      return andou > 1.18 * Math.hypot(ps[ps.length - 1][0] - ps[0][0], ps[ps.length - 1][1] - ps[0][1]);
+    };
+    const donos = new Map<string, Set<string>>();
+    for (const [q, x] of m) if (q.startsWith('valor:')) (donos.get(x.texto) ?? donos.set(x.texto, new Set()).get(x.texto)!).add(q.split(':')[1]);
+    const usadas = new Set([...(d.marcas?.lidas ?? []), ...(d.marcas?.escritas ?? [])].map((x) => x[x.length - 1]));
+    const dita = ({ a, k, para }: (typeof setas)[number]) => !usadas.has(k) && donos.get(a.texto)?.size === 1 && donos.get(a.texto)!.has(String(para));
+    return setas.some((x) => dita(x) && rodeia(x.pontos)) ? setas.filter((x) => !dita(x)) : setas;
+  };
   const temSetas = (id: number): boolean => {
     if (!decididas) {
       const conta = new Map<number, [number, number]>();
@@ -994,7 +1121,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (tem)
       for (const d of ds)
         if (!d.cena && !fichas.has(d.id) && temSetas(d.id))
-          for (const { chave, a, pontos } of setasDe(m, d, e).setas) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
+          for (const { chave, a, pontos } of semAsDitas(m, d, setasDe(m, d, e).setas)) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
     indicesNosNos(m, ds, e);
     // sem variável nem estrutura, o que aparece é a saída
     if (!m.size) {

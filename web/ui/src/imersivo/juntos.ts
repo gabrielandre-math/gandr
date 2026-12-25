@@ -98,3 +98,39 @@ export function classesDeFuncao(passos: Passo[]): (p: Passo) => string {
   }
   return (p) => raiz(funcao(p));
 }
+
+/** De cada função, os nomes dos vetores que ela compara casa a casa e, por último, o que recebe as casas deles. */
+export function acharComparados(passos: Passo[], serve: (id: number) => boolean): Map<string, string[]> {
+  const pares = new Map<string, Map<string, number>>();
+  const recebe = new Map<string, Map<string, number>>();
+  /** Por que nome cada função chamou cada vetor. */
+  const chamou = new Map<string, Map<number, string>>();
+  const trocam = new Set<string>();
+  const somar = (m: Map<string, Map<string, number>>, f: string, k: string) => { const x = m.get(f) ?? m.set(f, new Map()).get(f)!; x.set(k, (x.get(k) ?? 0) + 1); };
+  for (const [i, p] of passos.entries()) {
+    const q = p.quadros[p.quadros.length - 1];
+    if (!q) continue;
+    const nome = new Map(q.variaveis.flatMap((v) => (v.valor && v.valor.ref !== undefined && v.valor.ref !== null ? [[v.valor.ref, v.nome] as const] : [])));
+    const deles = chamou.get(q.funcao) ?? chamou.set(q.funcao, new Map()).get(q.funcao)!;
+    for (const [id, n] of nome) if (serve(id)) { if (deles.has(id) && deles.get(id) !== n) trocam.add(`${q.funcao}:${deles.get(id)},${n}`); deles.set(id, n); }
+    const lidos = p.desenhos.filter((d) => d.forma === 'vetor' && !d.cena && d.marcas?.lidas.length && nome.has(d.id) && serve(d.id));
+    if (!lidos.length || lidos.length > 3) continue;
+    for (const a of lidos) for (const b of lidos) if (a.id < b.id) somar(pares, q.funcao, [nome.get(a.id)!, nome.get(b.id)!].sort((x, y) => q.variaveis.findIndex((v) => v.nome === x) - q.variaveis.findIndex((v) => v.nome === y)).join());
+    const depois = passos[i + 1];
+    if (depois?.quadros.length !== p.quadros.length) continue;
+    for (const [id, n] of nome) {
+      const [antes, agora] = [p, depois].map((x) => x.montao[String(id)]?.itens?.length ?? -1);
+      if (antes >= 0 && agora === antes + 1 && serve(id)) for (const a of lidos) if (a.id !== id) somar(recebe, q.funcao, `${nome.get(a.id)},${n}`);
+    }
+  }
+  const r = new Map<string, string[]>();
+  for (const [f, deles] of pares) {
+    const [melhor, vezes] = [...deles].reduce((a, b) => (b[1] > a[1] ? b : a));
+    // o mesmo vetor é `de` numa chamada e `para` na outra (os pinos da torre): o lugar dele não pode mudar com o nome
+    if (vezes < 3 || trocam.has(`${f}:${melhor}`) || trocam.has(`${f}:${melhor.split(',').reverse()}`)) continue;
+    const g = melhor.split(',');
+    const alvo = [...(recebe.get(f) ?? [])].filter(([k, n]) => n > 1 && g.includes(k.split(',')[0]) && !g.includes(k.split(',')[1])).map(([k]) => k.split(',')[1]);
+    r.set(f, [...g, ...new Set(alvo)].slice(0, 3));
+  }
+  return r;
+}

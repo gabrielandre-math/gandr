@@ -122,7 +122,7 @@ const prontas = new WeakMap<Cena, Cena>();
 /** A mesma cena, com as ligações que passariam por trás de um nó por fora dele. */
 export function desviar(c: Cena): Cena {
   let r = prontas.get(c);
-  if (!r) prontas.set(c, (r = comPesosLivres(comDesvios(c))));
+  if (!r) prontas.set(c, (r = comPesosLivres(notasLivres(comDesvios(c)))));
   prontas.set(r, r);
   return r;
 }
@@ -153,6 +153,59 @@ function comDesvios(c: Cena): Cena {
     return { ...q, pontos };
   });
   return mudou ? { ...c, largura, altura, pecas } : c;
+}
+
+const LETRA = 7.2;
+const LINHA = 13;
+/**
+ * O que está escrito embaixo de um vértice, quando dali sai uma ligação com peso
+ * ou com ponta: os dois números ficariam empilhados, e a ponta coberta. Ele vai
+ * para o lado do vértice em que não há ligação.
+ */
+function notasLivres(c: Cena): Cena {
+  const nos = c.pecas.filter(ehNo);
+  if (nos.length < 3 || nos.length > 60 || !c.pecas.some((q) => q.tipo === 'linha' && (q.seta || c.pecas.some((o) => o.chave === `${q.chave}.w`)))) return c;
+  const linhas = c.pecas.filter((q) => q.tipo === 'linha' && q.pontos && q.pontos.length > 1);
+  const novos = new Map<Peca, Peca>();
+  const postos: Peso[] = [];
+  for (const no of nos) {
+    const notas = c.pecas.filter((q) => q.tipo === 'texto' && /\.r\d*$/.test(q.chave ?? '') && q.chave!.replace(/\.r\d*$/, '') === no.chave);
+    const o = pesoDe(no);
+    if (!notas.length || notas.some((q) => q.ancora !== 'middle' || Math.abs(q.x! - o.x) > 3 || q.y! < o.y + o.h / 2)) continue;
+    // para que lado cada ligação sai dele
+    const saem = linhas.flatMap((q) => { const m = /^([^<>]+)[<>]([^<>]+)$/.exec(q.chave ?? ''); const ps = q.pontos!; return m?.[1] === no.chave ? [ps[1]] : m?.[2] === no.chave ? [ps[ps.length - 2]] : []; }).map(([x, y]) => Math.atan2(y - o.y, x - o.x));
+    // com lugar para um número crescer, o desenho não anda quando 9 vira 10
+    const [w, h] = [Math.max(4, ...notas.map((q) => q.texto!.length)) * LETRA, notas.length * LINHA];
+    /** O quanto o lugar está livre: longe das ligações dele, e sem encostar em outro nó, em outra nota nem no traço de ninguém. */
+    const livre = (p: Peso, angulo: number, abre: number) => {
+      const perto = Math.min(Math.PI, ...saem.map((a) => Math.abs(Math.atan2(Math.sin(a - angulo), Math.cos(a - angulo)))));
+      const bate = [...nos.filter((x) => x !== no).map(pesoDe), ...postos].some((x) => Math.abs(x.x - p.x) < (x.w + p.w) / 2 + 3 && Math.abs(x.y - p.y) < (x.h + p.h) / 2 + 2);
+      return (perto > abre ? 1 : perto / abre) - (bate ? 1 : 0) - Math.min(0.6, linhas.reduce((n, q) => n + atras(q.pontos!, [p], 0), 0) / 40);
+    };
+    const embaixo: Peso = { x: o.x, y: o.y + o.h / 2 + 5 + h / 2, w, h };
+    const lugares: [Peso, number, number, 'middle' | 'start' | 'end'][] = [
+      [embaixo, Math.PI / 2, 0.75, 'middle'],
+      [{ x: o.x + o.w / 2 + 5 + w / 2, y: o.y, w, h }, 0, 0.5, 'start'],
+      [{ x: o.x - o.w / 2 - 5 - w / 2, y: o.y, w, h }, Math.PI, 0.5, 'end'],
+      [{ x: o.x, y: o.y - o.h / 2 - 5 - h / 2, w, h }, -Math.PI / 2, 0.75, 'middle'],
+    ];
+    const notasDe = lugares.map(([p, a, abre]) => livre(p, a, abre));
+    // embaixo é o de sempre: outro lado só quando ali a ligação atrapalha de verdade
+    let k = 0;
+    if (notasDe[0] < 0.9) for (let i = 1; i < 4; i++) if (notasDe[i] > notasDe[k] + 0.25) k = i;
+    const [p, , , ancora] = lugares[k];
+    postos.push(p);
+    if (!k) continue;
+    notas.sort((a, b) => a.y! - b.y!).forEach((q, i) => novos.set(q, { ...q, x: ancora === 'middle' ? p.x : ancora === 'start' ? p.x - w / 2 : p.x + w / 2, y: p.y - h / 2 + i * LINHA + 10, ancora }));
+  }
+  if (!novos.size) return c;
+  const pecas = c.pecas.map((q) => novos.get(q) ?? q);
+  // um nome do lado do vértice da beira alarga a cena
+  const lados = [...novos.values()].map((q) => { const w = Math.max(4, q.texto!.length) * LETRA; return q.ancora === 'start' ? [q.x!, q.x! + w] : q.ancora === 'end' ? [q.x! - w, q.x!] : [q.x! - w / 2, q.x! + w / 2]; });
+  const [dx, dy] = [Math.max(0, 4 - Math.min(...lados.map((x) => x[0]))), Math.max(0, 14 - Math.min(...[...novos.values()].map((q) => q.y!)))];
+  const largura = Math.max(c.largura, ...lados.map((x) => x[1] + 4)) + dx;
+  const anda = (q: Peca): Peca => ({ ...q, ...(q.x === undefined ? {} : { x: q.x + dx }), ...(q.cx === undefined ? {} : { cx: q.cx + dx }), ...(q.y === undefined ? {} : { y: q.y + dy }), ...(q.cy === undefined ? {} : { cy: q.cy + dy }), ...(q.pontos ? { pontos: q.pontos.map(([x, y]): Ponto => [x + dx, y + dy]) } : {}) });
+  return { ...c, largura, altura: c.altura + dy, pecas: dx || dy ? pecas.map(anda) : pecas, aoLado: true };
 }
 
 /** O peso de cada ligação num ponto dela em que não fica em cima de um nó, do que está escrito embaixo dele nem de outro peso. */

@@ -346,13 +346,14 @@ export function blocosDaCena(desenho: Desenho, p: Passo, t: Tamanhos, estreita: 
   const lugarBaixo = c.achatada.get(d.id);
   if (lugarBaixo) formas.push({ ...blocoDaCena(d, achatar(inteira) ?? inteira, lugarBaixo, t, p, g, daChamada.get(p), apagadas), id: 'achatada', perde: 0.05 });
   // uma árvore larga demais para a tela em pé: os filhos embaixo do pai, recuados
-  const recuada = c.recuada.get(d.id);
+  const daFase = c.recuada.get(d.id);
+  const recuada = daFase?.serve ? daFase : undefined;
   // com um filho sozinho o lado dele se perde: só quando de outro jeito a letra não se leria
   const seguro = !!recuada && recuada.contra < recuada.vezes * 0.4;
   // vale a maior largura do programa inteiro: a árvore não pode ter esta forma só em uma parte dele
   const larga = recuada ? Math.max(...t.fases.map((f) => f.cena.get(d.id)?.[0] ?? 0)) : 0;
-  const lista = recuada && larga > (seguro ? 420 : 620) ? deLado(d) : null;
-  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, p, g, daChamada.get(p), apagadas), id: 'recuada', perde: seguro ? 0.2 : 0.6 });
+  const lista = recuada && larga > (seguro ? 420 : 620) ? deLado(d, p) : null;
+  if (lista) formas.push({ ...blocoDaCena(d, lista, [recuada!.w, recuada!.h], t, p, g, daChamada.get(p), apagadas), id: 'recuada', perde: !seguro ? 0.6 : recuada!.varios ? 0.2 : 0.4 });
   c.dobradas.get(d.id)?.forEach(({ porLinha, w, h }, i) => formas.push({ ...blocoDaCena(d, dobrar(naTela(d, false), porLinha), [w, h], t, p, g, daChamada.get(p), apagadas), id: `dobra${i}`, perde: 0.05 * (i + 1) }));
   // a que não se quebra pode vir com a letra menor, para as outras não encolherem junto
   const menores = (b: Bloco) => [0.8, 0.64, 0.5].map((k) => ({ ...emEscala(b, k), id: `${b.id ?? 0}/${k}`, k }));
@@ -388,7 +389,8 @@ export const letraDaCena = (c: CenaDoNucleo) => {
 
 export function blocoDaCena(d: Desenho, inteira: NonNullable<Desenho['cena']>, [lw, lh]: [number, number], t: Tamanhos, passo: Passo, g?: NoGrafo, chamada?: number, saiu?: Set<string>): Bloco {
   const K = CRESCE;
-  const jaDita = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
+  const embaixo = dosNos.get(passo)?.legenda.get(d.id) ?? (d.embaixo ? `embaixo: ${d.embaixo}` : d.embaixo);
+  const jaDita = inteira.aoLado ? embaixo?.replace(/^embaixo/, 'junto do nó') : embaixo;
   const enxuta = d.forma === 'grafo' && jaDita === undefined ? comLegenda(inteira) : null;
   const c = enxuta?.cena ?? inteira;
   const legenda = jaDita ?? enxuta?.legenda;
