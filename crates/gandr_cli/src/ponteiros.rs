@@ -97,6 +97,18 @@ pub struct Trecho {
     pub laco: Option<usize>,
     /// A posição `ate` já fica de fora.
     pub aberto: bool,
+    /// Onde a casa que sai da janela é descontada: `soma -= v[fim - k]`.
+    pub desconta: Option<Span>,
+}
+
+/// Uma fila que dá a volta num vetor: `v[(inicio + quantos) % n]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Anel {
+    pub base: Lugar,
+    pub inicio: Lugar,
+    pub quantos: Lugar,
+    /// As funções que mudam algum deles: no meio delas a conta ainda não fecha.
+    pub mudam: Vec<usize>,
 }
 
 #[derive(Debug, Default)]
@@ -116,6 +128,9 @@ pub struct Ponteiros {
     pub fora: HashSet<(usize, Lugar)>,
     /// As estruturas lidas com linha e coluna.
     pub com_coluna: Vec<Lugar>,
+    pub aneis: Vec<Anel>,
+    /// As variáveis de fora que cada função lê.
+    pub leem: HashSet<(usize, Lugar)>,
 }
 
 /// `de` e `ate` fecham em volta do que se procura, sempre pelo `meio`.
@@ -128,7 +143,7 @@ pub struct Reta {
 }
 
 /// As letras do rótulo mais comprido que cabe embaixo de uma casa.
-const MAXIMO_DO_ROTULO: usize = 15;
+const MAXIMO_DO_ROTULO: usize = 20;
 
 /// O que se sabe de uma variável pelo que ela recebe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -220,6 +235,7 @@ struct Par {
     tamanho: Option<Lugar>,
     laco: Option<usize>,
     aberto: bool,
+    desconta: Option<Span>,
 }
 
 type Fatos = Vec<(Lugar, u8)>;
@@ -262,6 +278,12 @@ struct Analise<'a> {
     andam: HashSet<(Lugar, Lugar)>,
     /// Quantas vezes o código lê cada variável.
     vezes: HashMap<Lugar, usize>,
+    /// As variáveis de fora que cada função lê.
+    leem: HashSet<(usize, Lugar)>,
+    /// Em que funções cada lugar muda.
+    mudam_em: HashSet<(usize, Lugar)>,
+    /// O que se tira de uma soma: o `v[d - k]` de `soma -= v[d - k]`.
+    descontam: Vec<Span>,
     /// O bloco que acaba em `retorna` em volta do nó de agora.
     so_em: Option<(u32, u32)>,
 }
@@ -273,6 +295,10 @@ pub struct Numeros<'a> {
     pub funcoes: &'a HashMap<(u32, u32), usize>,
     pub lacos: &'a HashMap<(u32, u32), usize>,
     pub quantas: usize,
+}
+
+fn dentro(s: Span, de: Span) -> bool {
+    s.inicio >= de.inicio && s.fim <= de.fim
 }
 
 fn chave(s: Span) -> (u32, u32) {
@@ -873,6 +899,9 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
         indexam: HashSet::new(),
         andam: HashSet::new(),
         vezes: HashMap::new(),
+        leem: HashSet::new(),
+        mudam_em: HashSet::new(),
+        descontam: Vec::new(),
         so_em: None,
     };
     // primeiro, de quem é cada nome
@@ -962,6 +991,10 @@ fn coletar<'a>(p: &'a Projeto, n: &Numeros) -> Analise<'a> {
                         .then(|| an.lugar(em, e))
                         .flatten()
                     {
+                        if l.escopo == Escopo::Global {
+                            let k = an.funcao(em);
+                            an.leem.insert((k, l.clone()));
+                        }
                         *an.vezes.entry(l).or_default() += 1;
                     }
                     an.expressao(e, antes.last(), em, lacos)
@@ -1100,6 +1133,13 @@ impl<'a> Analise<'a> {
         self.defs.entry(l).or_default().push(d);
     }
 
+    fn mudou_em(&mut self, em: usize, l: &Option<Lugar>) {
+        if let Some(l) = l {
+            let k = self.funcao(em);
+            self.mudam_em.insert((k, l.clone()));
+        }
+    }
+
     fn do_nome(&self, em: usize, nome: &str) -> Option<Lugar> {
         self.resolver(em, &[nome.to_string()])
     }
@@ -1227,8 +1267,14 @@ impl<'a> Analise<'a> {
                     (ExprK::Tupla(xs), _) => xs.iter().map(|x| (x, None)).collect(),
                     _ => vec![(alvo, Some(valor))],
                 };
+                match (op, &sem_desembrulhar(valor).tipo) {
+                    (Some(OpBin::Sub), _) => self.descontam.push(valor.span),
+                    (None, ExprK::Binaria(OpBin::Sub, _, b)) => self.descontam.push(b.span),
+                    _ => {}
+                }
                 for (a, v) in pares {
                     let l = self.lugar(em, a);
+                    self.mudou_em(em, &l);
                     let d = match (op, v) {
                         (None, Some(v)) => Def::Expr(v, em),
                         (Some(OpBin::Soma | OpBin::Sub), Some(v)) => Def::Soma(v, em),
@@ -1244,6 +1290,7 @@ impl<'a> Analise<'a> {
             }
             InstrK::Incremento { alvo, .. } => {
                 let l = self.lugar(em, alvo);
+                self.mudou_em(em, &l);
                 self.definir(l, Def::Anda, &lacos);
             }
             InstrK::ParaNumerico {
@@ -1531,7 +1578,8 @@ impl<'a> Analise<'a> {
 
     /// Passa para `l` o que se sabe de `de`, se `l` pode ser uma posição.
     fn passar(&self, c: &mut Conclusoes, de: &Lugar, para: &Lugar, mesmo_fixo: bool) {
-        if c.diretos.contains(para) {
+        // `vaga -= h`: o `h` é o tanto que se anda, e não uma posição
+        if c.diretos.contains(para) || self.andam.iter().any(|(_, h)| h == para) {
             return;
         }
         match self.tipo(para) {
@@ -1551,6 +1599,7 @@ impl<'a> Analise<'a> {
         if self.tipo(para) != Tipo::Dado
             || c.diretos.contains(para)
             || self.constantes.contains(para)
+            || self.andam.iter().any(|(_, h)| h == para)
         {
             return;
         }
@@ -1870,6 +1919,11 @@ impl<'a> Analise<'a> {
                 let (a, b) = (self.que_andam(x.em, x.esq), self.que_andam(x.em, x.dir));
                 if let ([a], [b]) = (a.as_slice(), b.as_slice()) {
                     for (a, b) in [(a, b), (b, a)] {
+                        // `se i == j`, com cada um na sua volta: um não anda por onde o outro anda
+                        let igual = matches!(x.op, OpCmp::Igual | OpCmp::Diferente);
+                        if igual && self.voltas.iter().any(|v| v.var == *b) {
+                            continue;
+                        }
                         if c.diretos.contains(a) {
                             self.passar(&mut c, a, b, false);
                         }
@@ -1946,6 +2000,17 @@ impl<'a> Analise<'a> {
         for &k in &x.alvos {
             for (p, a) in self.funcoes[k].params.iter().zip(&x.args) {
                 let p = do_param(k, p);
+                // `mover(de, para)` dentro de uma função que os recebeu como números
+                if self.tipo_de(x.em, a) == Tipo::Fixo && c.diretos.contains(&p) {
+                    if let Some(q) = self.lugar(x.em, a).filter(|q| self.eh_param(q)) {
+                        for (base, eixo) in c.de(&p) {
+                            if let Some(b) = self.para_quem_chamou(x, k, &base) {
+                                c.por(&q, &b, eixo);
+                                c.diretos.insert(q.clone());
+                            }
+                        }
+                    }
+                }
                 if self.tipo_de(x.em, a) != Tipo::Livre {
                     continue;
                 }
@@ -2110,7 +2175,9 @@ impl<'a> Analise<'a> {
                     continue;
                 }
                 let k = (self.funcao(x.em), l.clone());
-                if c.de(l).iter().any(|(b, _)| *b == x.base) {
+                // o vetor de uma variável daqui (`velhas`) não é do objeto
+                let do_objeto = matches!(x.base.escopo, Escopo::Classe(_));
+                if do_objeto && c.de(l).iter().any(|(b, _)| *b == x.base) {
                     na_deles.insert(k);
                 } else {
                     em_outra.insert(k);
@@ -2150,7 +2217,7 @@ impl<'a> Analise<'a> {
     }
 
     /// `melhor = i`: a variável só guarda por onde outra passou.
-    fn so_guarda(&self, c: &Conclusoes, l: &Lugar) -> bool {
+    fn so_guarda(&self, c: &Conclusoes, limites: &HashSet<Lugar>, l: &Lugar) -> bool {
         // (um pedaço tirado no fim, `v.fatiar(melhor, melhor + k)`, não conta)
         let indexa = |x: &Indexado<'a>| !x.fatia && self.lugar(x.em, x.expr).as_ref() == Some(l);
         if self.indices.iter().any(indexa) || self.eh_param(l) {
@@ -2161,7 +2228,7 @@ impl<'a> Analise<'a> {
             && ds.iter().any(|d| match d {
                 Def::Expr(e, em) => {
                     let mut ls = self.posicoes(*em, e).into_iter();
-                    ls.any(|q| c.diretos.contains(&q))
+                    ls.any(|q| c.diretos.contains(&q) || limites.contains(&q) && q != *l)
                 }
                 _ => false,
             })
@@ -2281,6 +2348,7 @@ impl<'a> Analise<'a> {
                         ate,
                         tamanho: None,
                         aberto: v.aberto && simples && !v.desce,
+                        desconta: None,
                     });
                 }
             }
@@ -2299,6 +2367,7 @@ impl<'a> Analise<'a> {
                         ate,
                         tamanho: None,
                         aberto: false,
+                        desconta: None,
                     });
                 }
             }
@@ -2312,6 +2381,7 @@ impl<'a> Analise<'a> {
                     ate,
                     tamanho: None,
                     aberto: false,
+                    desconta: None,
                 });
             }
         }
@@ -2350,6 +2420,7 @@ impl<'a> Analise<'a> {
                     laco: None,
                     tamanho: None,
                     aberto: false,
+                    desconta: None,
                 });
                 continue;
             }
@@ -2367,6 +2438,7 @@ impl<'a> Analise<'a> {
                     laco: x.do_laco,
                     tamanho: None,
                     aberto: false,
+                    desconta: None,
                 });
             }
             // `var i = ini; enquanto i <= fim`: o trecho começa em `ini`
@@ -2406,6 +2478,7 @@ impl<'a> Analise<'a> {
                         },
                         tamanho: None,
                         aberto: false,
+                        desconta: None,
                     });
                 }
             }
@@ -2449,6 +2522,7 @@ impl<'a> Analise<'a> {
                                 tamanho: None,
                                 laco: None,
                                 aberto: false,
+                                desconta: None,
                             });
                         }
                     }
@@ -2460,6 +2534,58 @@ impl<'a> Analise<'a> {
             pares.extend(novos);
         }
         pares
+    }
+
+    /// As filas que dão a volta num vetor do objeto: o campo do começo também
+    /// indexa sozinho, ou volta ao começo por uma conta, e o outro só conta.
+    fn aneis(&self) -> Vec<Anel> {
+        let campo = |l: &Lugar| matches!(l.escopo, Escopo::Classe(_));
+        let da_volta = |l: &Lugar| {
+            let ds = self.defs.get(l).into_iter().flatten();
+            let resto =
+                |e: &Expr| matches!(sem_desembrulhar(e).tipo, ExprK::Binaria(OpBin::Resto, ..));
+            ds.clone().any(|d| matches!(d, Def::Expr(e, _) if resto(e)))
+        };
+        let conta = |l: &Lugar| {
+            let ds = self.defs.get(l).map_or(&[][..], Vec::as_slice);
+            ds.iter().any(|d| matches!(d, Def::Soma(..) | Def::Anda)) && !da_volta(l)
+        };
+        let mut v: Vec<Anel> = Vec::new();
+        for x in self
+            .indices
+            .iter()
+            .filter(|x| x.eixo == 0 && campo(&x.base))
+        {
+            let ExprK::Binaria(OpBin::Resto, ..) = &sem_desembrulhar(x.expr).tipo else {
+                continue;
+            };
+            let Some((a, b)) = self.soma_de_dois(x.em, x.expr) else {
+                continue;
+            };
+            for (inicio, quantos) in [(&a, &b), (&b, &a)] {
+                if !campo(inicio) || !campo(quantos) || !da_volta(inicio) || !conta(quantos) {
+                    continue;
+                }
+                if v.iter().any(|y| y.base == x.base) {
+                    continue;
+                }
+                let deles = [&x.base, inicio, quantos];
+                let mudam = self.mudam_em.iter();
+                let mut mudam: Vec<usize> = mudam
+                    .filter(|(_, l)| deles.contains(&l))
+                    .map(|(k, _)| *k)
+                    .collect();
+                mudam.sort_unstable();
+                mudam.dedup();
+                v.push(Anel {
+                    base: x.base.clone(),
+                    inicio: inicio.clone(),
+                    quantos: quantos.clone(),
+                    mudam,
+                });
+            }
+        }
+        v
     }
 
     /// `para (var i = ini; ...)`: o começo do laço, que não é uma mudança dele.
@@ -2522,6 +2648,10 @@ impl<'a> Analise<'a> {
                 tamanho: Some(k),
                 laco: x.lacos.last().copied(),
                 aberto: false,
+                desconta: (*op == OpBin::Sub)
+                    .then(|| self.descontam.iter().find(|s| dentro(x.expr.span, **s)))
+                    .flatten()
+                    .copied(),
             });
         }
     }
@@ -2588,6 +2718,7 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
                 tamanho: par.tamanho.clone(),
                 laco: par.laco,
                 aberto: par.aberto,
+                desconta: par.desconta,
             };
             if !r.trechos.contains(&t) {
                 r.trechos.push(t);
@@ -2607,7 +2738,7 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
                 sem_lugar: an.sem_lugar.contains(var),
                 fraca: !direta && !limites.contains(var),
                 guardada: c.pedidos.contains(var)
-                    || !limites.contains(var) && an.so_guarda(&c, var),
+                    || !limites.contains(var) && an.so_guarda(&c, &limites, var),
                 so_em: if limites.contains(var) {
                     Vec::new()
                 } else {
@@ -2621,6 +2752,8 @@ pub fn analisar(p: &Projeto, n: &Numeros) -> Ponteiros {
     r.fora = an.campos_de_outra(&c);
     r.retas = an.retas(&c);
     r.dobras = an.dobras();
+    r.aneis = an.aneis();
+    r.leem = std::mem::take(&mut an.leem);
     for x in an.indices.iter().filter(|x| x.eixo == 1) {
         if !r.com_coluna.contains(&x.base) {
             r.com_coluna.push(x.base.clone());

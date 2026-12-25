@@ -330,6 +330,12 @@ pub struct DaCena {
     pub campos: Vec<(u64, Txt)>,
     /// Os que só guardam uma posição por onde outra variável passou.
     pub guardados: Vec<(u64, Txt)>,
+    /// Os de fora da função que está rodando, que ela não usa.
+    pub longe: Vec<(u64, Txt)>,
+    /// Os campos que agora falam de outro vetor, e não do que o objeto guarda.
+    pub de_outro: Vec<Txt>,
+    /// As casas vazias de cada fila que dá a volta num vetor.
+    pub vagas: HashMap<u64, Vec<usize>>,
     /// Os que não indexam nada: só limitam quem indexa.
     pub fracos: Vec<(u64, Txt)>,
     /// Com que índices o programa lê cada vetor, cada um pelo número dele.
@@ -392,6 +398,8 @@ pub struct LetrasVistas {
     pub marcas: Marcas<usize>,
     pub apontados: Vec<(Txt, i64)>,
     pub guardados: Vec<Txt>,
+    /// Os de quem chamou, que lê o mesmo texto.
+    pub longe: Vec<Txt>,
     pub trecho: Option<(i64, i64)>,
 }
 

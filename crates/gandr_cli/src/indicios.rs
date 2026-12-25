@@ -1982,6 +1982,10 @@ impl<'a> Leitor<'a> {
                         (self.funcoes[v.funcao].nome.clone(), v.nome.clone(), *inclui)
                     })
                     .collect();
+                // `f <= n` diz que a casa `n` conta; `f < n e v[f + 1] > v[f]` só olha a irmã
+                let contam: Vec<_> = p.fins.iter().filter(|x| x.2).cloned().collect();
+                let conta = |f: &String, v: &String| contam.iter().any(|x| x.0 == *f && x.1 == *v);
+                p.fins.retain(|(f, v, inclui)| *inclui || !conta(f, v));
             }
             p.troca = na_raiz(&self, &self.trocam, n);
             p.consulta = na_raiz(&self, &self.consultadas, n);
