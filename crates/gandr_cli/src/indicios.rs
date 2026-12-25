@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use gandr_sintaxe::ast::*;
-use gandr_vm::desenho::indicios::{Indicios, Papel, Parte, Ponta, RedeNoCodigo};
+use gandr_vm::desenho::indicios::{Faixa, Indicios, Papel, Parte, Ponta, RedeNoCodigo};
 
 use crate::mesa::Biblioteca;
 use crate::Projeto;
@@ -49,6 +49,32 @@ struct Val {
     resto_de: Option<usize>,
     /// O campo de onde veio, com a classe que o declara.
     campo: Option<(String, String)>,
+    medida: Medida,
+}
+
+/// O que uma conta de área olha: `altura * (fim - ini)`.
+#[derive(Debug, Clone, Copy, Default)]
+struct Medida {
+    /// O vetor de onde a altura saiu, ou o menor de dois itens dele.
+    altura: Option<usize>,
+    /// `fim - ini`: a variável do começo, se é uma, a do fim e quanto falta
+    /// dela até a última casa.
+    largura: Option<(Option<usize>, usize, i64)>,
+    /// Saiu do menor de dois itens: é um nível entre duas paredes.
+    entre: bool,
+    /// O produto das duas: o número da conta em `areas`.
+    area: Option<usize>,
+}
+
+/// `altura * (fim - ini)` no código.
+struct Area {
+    vetor: usize,
+    /// A variável que segura a altura.
+    altura: Option<usize>,
+    ini: Option<usize>,
+    fim: usize,
+    falta: i64,
+    entre: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -84,6 +110,12 @@ struct Var {
     nada: Option<bool>,
     /// Recebe outro valor depois de criada.
     muda: bool,
+    medida: Medida,
+    /// Nasce em `-1`, sobe e desce de um em um: diz qual é o último lugar
+    /// ocupado de um vetor.
+    vazia: bool,
+    sobe: bool,
+    desce: bool,
 }
 
 #[derive(Debug, Default)]
@@ -155,6 +187,10 @@ struct Leitor<'a> {
     /// `d[b] = d[a] + p`, com `a` e `b` do mesmo item: a coleção dos itens e
     /// os dois vetores.
     leva: Vec<(usize, usize, usize)>,
+    areas: Vec<Area>,
+    /// `melhor = area`, `de = ini` e `ate = i - 1`: a variável, de quem ela
+    /// recebe e quanto se soma.
+    guardadas: Vec<(usize, usize, i64)>,
     /// Funções que chamam a si mesmas.
     recursivas: BTreeSet<usize>,
     /// Estruturas de duas dimensões com índice calculado ou com valor que sai
@@ -808,6 +844,14 @@ impl<'a> Leitor<'a> {
                     let k = self.achar_var(&d.nome);
                     self.vars[k].nada = nada;
                 }
+                let um = |x: &Expr| matches!(x.tipo, ExprK::Inteiro(1));
+                let vazia = valor
+                    .as_ref()
+                    .is_some_and(|e| matches!(&e.tipo, ExprK::Unaria(OpUn::Neg, x) if um(x)));
+                if let (true, Alvo::Nome(d)) = (vazia, alvo) {
+                    let k = self.achar_var(&d.nome);
+                    self.vars[k].vazia = true;
+                }
             }
             InstrK::Funcao(f) => {
                 let k = self.assinada(f);
@@ -829,11 +873,13 @@ impl<'a> Leitor<'a> {
                 }
                 _ => self.atribuir(alvo, op.is_some(), valor),
             },
-            InstrK::Incremento { alvo, .. } => {
+            InstrK::Incremento { alvo, delta } => {
                 self.anotar_mudanca(alvo, None);
                 if let ExprK::Nome(n) = &alvo.tipo {
                     let k = self.achar_var(n);
                     self.vars[k].conta_um = true;
+                    self.vars[k].sobe |= *delta > 0;
+                    self.vars[k].desce |= *delta < 0;
                 }
                 if let ExprK::Indice(o, _) = &sem_desembrulhar(alvo).tipo {
                     let o = self.ler(o).no;
@@ -1044,6 +1090,7 @@ impl<'a> Leitor<'a> {
                     (v.conta, v.origem, v.chamada, v.calculado);
                 x.da_volta |= v.da_volta;
                 x.resto_de = v.resto_de;
+                x.medida = v.medida;
             }
             Alvo::Tupla(xs, _) => {
                 for (k, x) in xs.iter().enumerate() {
@@ -1163,7 +1210,23 @@ impl<'a> Leitor<'a> {
                 }
                 // `onde = chega`: andou até a outra ponta
                 self.usar(&v, format!("vai para {k}"));
+                let (de, soma) = match &sem_desembrulhar(valor).tipo {
+                    ExprK::Binaria(op @ (OpBin::Soma | OpBin::Sub), a, n) => match n.tipo {
+                        ExprK::Inteiro(n) if *op == OpBin::Soma => (self.ler(a).var, n),
+                        ExprK::Inteiro(n) => (self.ler(a).var, -n),
+                        _ => (None, 0),
+                    },
+                    _ => (v.var, 0),
+                };
+                if de == Some(k) {
+                    self.vars[k].sobe |= soma == 1;
+                    self.vars[k].desce |= soma == -1;
+                }
+                self.guardadas.extend(de.map(|de| (k, de, soma)));
                 let x = &mut self.vars[k];
+                if x.medida.altura.or(x.medida.area).is_none() && x.medida.largura.is_none() {
+                    x.medida = v.medida;
+                }
                 if x.origem.is_none() {
                     x.origem = v.origem;
                 }
@@ -1375,6 +1438,7 @@ impl<'a> Leitor<'a> {
                     da_volta: x.da_volta,
                     resto_de: x.resto_de,
                     campo: None,
+                    medida: x.medida,
                 }
             }
             ExprK::Desembrulhar(x) => self.ler(x),
@@ -1641,6 +1705,42 @@ impl<'a> Leitor<'a> {
         Val {
             no,
             origem: Some((o.no, Parte::Inteiro)),
+            medida: Medida {
+                altura: Some(o.no),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    /// `i - ini`, `i - ini + 1`, `altura * largura`.
+    fn medir(&mut self, op: OpBin, x: &Val, y: &Val, n: Option<i64>) -> Medida {
+        let largura = match (op, x.medida.largura, n) {
+            (OpBin::Soma, Some((a, b, k)), Some(n)) => Some((a, b, k + n)),
+            (OpBin::Sub, Some((a, b, k)), Some(n)) => Some((a, b, k - n)),
+            (OpBin::Sub, None, None) => x.var.map(|fim| (y.var, fim, -1)),
+            _ => None,
+        };
+        let mut area = None;
+        if op == OpBin::Mul {
+            for (h, l) in [(x, y), (y, x)] {
+                if let (Some(vetor), Some((ini, fim, falta))) = (h.medida.altura, l.medida.largura)
+                {
+                    area = Some(self.areas.len());
+                    self.areas.push(Area {
+                        vetor,
+                        altura: h.var,
+                        ini,
+                        fim,
+                        falta,
+                        entre: h.medida.entre,
+                    });
+                }
+            }
+        }
+        Medida {
+            largura,
+            area,
             ..Default::default()
         }
     }
@@ -1705,8 +1805,10 @@ impl<'a> Leitor<'a> {
             // é outra conta
             _ => false,
         };
+        let medida = self.medir(op, &x, &y, numero(b));
         Val {
             no: self.novo(),
+            medida,
             conta,
             desde,
             calculado: true,
@@ -1949,8 +2051,16 @@ impl<'a> Leitor<'a> {
                     self.unir(i, x.no);
                 }
             }
+            // `minimo(v[a], v[b])` ainda é uma altura do vetor
+            let altura = lidos.first().and_then(|x| x.medida.altura);
+            let altura = altura.filter(|_| matches!(n.as_str(), "minimo" | "mínimo"));
             return Val {
                 calculado: lidos.iter().any(|x| x.calculado),
+                medida: Medida {
+                    altura,
+                    entre: altura.is_some(),
+                    ..Default::default()
+                },
                 ..v
             };
         }
@@ -2256,6 +2366,8 @@ impl<'a> Leitor<'a> {
                         Posicao::Campo(c) => self.campos_da_volta.contains(c),
                     }
             });
+            p.topo = self.topo_do_vetor(n);
+            (p.barras, p.faixas) = self.barras(n, p.posicoes);
             p.correntes = na_raiz(&self, &self.casas_postas, n)
                 && self.nos[n]
                     .item
@@ -2577,6 +2689,75 @@ impl<'a> Leitor<'a> {
                 }
             }
         }
+    }
+
+    /// A variável que diz a última casa ocupada: o programa só escreve no
+    /// vetor por ela, que nasce em `-1`, sobe quando entra alguém e desce
+    /// quando sai.
+    fn topo_do_vetor(&self, n: usize) -> Option<(String, String)> {
+        let eh_topo = |k: usize| {
+            let v = &self.vars[k];
+            v.vazia && v.sobe && v.desce
+        };
+        let mut achado = None;
+        for (_, de) in self.posicoes.iter().filter(|(o, _)| self.achar(*o) == n) {
+            match de {
+                Posicao::Var(k) if eh_topo(*k) && achado.is_none_or(|a| a == *k) => {
+                    achado = Some(*k);
+                }
+                Posicao::Var(k) if self.vars[*k].contador => {}
+                _ => return None,
+            }
+        }
+        let v = &self.vars[achado.filter(|_| {
+            let escreve = |x: &usize| self.achar(*x) == n;
+            self.escritas.iter().any(escreve) && !self.somadas.iter().any(escreve)
+        })?];
+        Some((self.funcoes[v.funcao].nome.clone(), v.nome.clone()))
+    }
+
+    /// O programa multiplica um item do vetor pela distância entre duas
+    /// posições dele: os itens são alturas, e o trecho é um retângulo.
+    fn barras(&self, n: usize, posicoes: Option<usize>) -> (bool, Vec<Faixa>) {
+        let da_familia = |k: usize| Some(self.achar(self.vars[k].no)) == posicoes;
+        let mut faixas: Vec<Faixa> = Vec::new();
+        let mut tem = false;
+        for (k, a) in self.areas.iter().enumerate() {
+            if self.achar(a.vetor) != n || !da_familia(a.fim) {
+                continue;
+            }
+            tem = true;
+            let Some(ini) = a.ini else { continue };
+            let nome = |v: usize| self.vars[v].nome.clone();
+            let funcao = &self.funcoes[self.vars[ini].funcao].nome;
+            let mut por = |ini, fim, falta, altura: Option<usize>, area: Option<usize>| {
+                let f = Faixa {
+                    funcao: funcao.clone(),
+                    ini: nome(ini),
+                    fim: nome(fim),
+                    falta,
+                    altura: altura.map(nome),
+                    area: area.map(nome),
+                    entre: a.entre,
+                };
+                if !faixas.contains(&f) {
+                    faixas.push(f);
+                }
+            };
+            if a.altura.is_some() {
+                por(ini, a.fim, a.falta, a.altura, None);
+            }
+            // o melhor até agora, com o começo e o fim dele
+            let area = |v: usize| self.vars[v].medida.area == Some(k);
+            let recebe = |de: usize| self.guardadas.iter().filter(move |g| g.1 == de);
+            let guarda = self.guardadas.iter().find(|g| area(g.1) && g.2 == 0);
+            if let (Some((area, ..)), Some((i, _, 0)), Some((f, _, soma))) =
+                (guarda, recebe(ini).next(), recebe(a.fim).next())
+            {
+                por(*i, *f, a.falta - soma, None, Some(*area));
+            }
+        }
+        (tem, faixas)
     }
 
     /// As variáveis e os campos que guardam uma coleção.

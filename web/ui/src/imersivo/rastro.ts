@@ -229,6 +229,12 @@ export interface Desenho {
   /** Quem é cada linha e cada coluna de uma tabela, quando um vetor de textos do programa diz: `times[i]` ao lado de `gols[i][j]`. */
   nomesDasLinhas?: string[];
   nomesDasColunas?: string[];
+  /** O vetor é de alturas, e o programa mede retângulos nele: os de agora, com o nome e o valor da maior área que ele já achou. */
+  barras?: { de: number; ate: number; altura: number; entre: boolean; area?: string }[];
+  /** A última casa ocupada de uma pilha escrita num vetor: o que sobrou depois dela não vale mais. */
+  topo?: number;
+  /** As variáveis que dizem onde eles começam e acabam. */
+  pontas?: [string, number][];
   /** Uma função pronta ainda está enchendo este vetor: nenhuma variável o guarda. */
   enche?: boolean;
   /** Num grafo, de quem é o valor escrito embaixo de cada vértice, quando o nome é comprido demais para se repetir em todos. Vazio: agora não há nenhum. */

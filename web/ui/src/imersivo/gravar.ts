@@ -457,6 +457,11 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
     p.desenhos = p.desenhos.flatMap((d) => {
       const daClasse = (q: Peca) => /^o\d+$/.test(q.chave ?? '') && doAluno.has(p.montao[q.chave!.slice(1)]?.classe ?? '');
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
+      if (d.topo !== undefined) d.trecho ??= [0, d.topo];
+      if (d.pontas?.length) {
+        const tem = new Set(d.apontados?.map((a) => a.nome));
+        d.apontados = [...(d.apontados ?? []), ...d.pontas.filter(([n]) => !tem.has(n)).map(([nome, valor]) => ({ nome, eixo: 0, valor }))];
+      }
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
         // o núcleo ainda escreve na árvore o índice de um bloco que já fechou

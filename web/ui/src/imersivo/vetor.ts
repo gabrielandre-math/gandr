@@ -205,6 +205,52 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
       },
     };
   };
+  /** Um vetor de alturas em que o programa mede retângulos: barras no mesmo chão, e os retângulos por cima. */
+  const emBarras = (): Bloco => {
+    const [d, xs] = [ds[0], vs[0]];
+    const { w, cabe, tam } = tamanhoDaCasa(t.letras.get(d.id) || 1, estreita ? 66 : CASA, estreita ? 20 : 30);
+    const maior = Math.max(1, ...xs.map((x) => Number(x.texto)));
+    const [PE, SOBE] = [62, 180];
+    const altura = (n: number) => PE + (n / maior) * SOBE;
+    const [fa, fd] = [antes, depois].map((q) => (q ? 60 : 0));
+    const passo = w + VAO;
+    const W = Math.max(maximo * passo - VAO, larguraDe(letrasDoTitulo, 25), 180) + fa + fd;
+    const H = 44 + 34 + PE + SOBE + 40 + nomes * 32;
+    return {
+      id: 'b',
+      w: W,
+      h: H,
+      letra: tam / 30,
+      nomes: escritos,
+      por(m, x, y) {
+        const esq = x - W / 2 + fa;
+        const chao = y - H / 2 + 78 + PE + SOBE;
+        const emX = (k: number) => esq + w / 2 + k * passo;
+        titulo(m, d, esq, y - H / 2 + 12, 'e', W);
+        xs.forEach((v, k) => {
+          const h = altura(Number(v.texto));
+          const fora = foraDoTrecho(d.trecho, k, indices);
+          const usada = !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
+          m.set(chaveDaCasa(d, p, e.pecas, 0, k), novo({ x: emX(k), y: chao - h / 2, w, h, esp: 26, alto: 1, texto: cortar(escritas[0](v), cabe), tam, apagado: fora ? FORA : 0, usado: usada && !fora ? 1 : 0, entra: [0, -70], sai: [0, -70] }));
+        });
+        (d.barras ?? []).forEach((r) => {
+          const h = altura(r.altura);
+          const cx = (emX(r.de) + emX(r.ate)) / 2;
+          const qual = r.area ? 'maior' : 'agora';
+          m.set(`retangulo:${d.id}:${qual}`, novo({ x: cx, y: chao - h / 2, w: (r.ate - r.de) * passo + (r.entre ? 0 : w + 8), h: h + 8, r: 6, esp: 0, oco: 1, camada: 2, uso: r.area ? 0 : 1 }));
+          if (r.area) m.set(`area:${d.id}`, novo({ forma: 'texto', x: noBloco(cx, r.area, x, W), y: chao - PE - SOBE - 22, texto: r.area, tam: 24, peso: 600, camada: 3 }));
+        });
+        const f = fileirasEm(indices, maximo, passo, tamanho);
+        for (let k = -1; k <= xs.length; k++) {
+          const aqui = indices.filter((a) => a.valor === k);
+          if (!xs[k] && !aqui.length) continue;
+          m.set(`num:${d.id}:0:${k}`, novo({ forma: 'texto', x: emX(k), y: chao + 24, texto: num(k), tam: aqui.length ? 25 : 20, apagado: aqui.length ? 0 : 0.6 }));
+          for (const a of aqui) m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: sozinho(indices, f, a) ? noBloco(emX(k), a.nome, x, W) : emX(k), y: chao + 54 + f[indices.indexOf(a)] * 32, texto: a.nome, tam: 26, peso: 700, apagado: a.longe ? 0.55 : 0, camada: 3 }));
+        }
+      },
+    };
+  };
+  if (!junto && ds[0].barras && maximo > 1 && maximo <= (estreita ? 10 : 18)) return [emBarras()];
   if (figura && !junto && !t.dePalavras.has(ds[0].id)) return [deCima()];
   // `v[l * 5 + c]`: cada linha da tabela é uma linha de casas
   const daTabela = junto ? undefined : t.dobra.get(ds[0].id);

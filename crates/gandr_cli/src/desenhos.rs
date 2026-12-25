@@ -461,6 +461,8 @@ fn extras_das_chaves(r: &Retrato, g: &Grade, j: &mut Json) {
                 rede: None,
                 rotulos: Vec::new(),
                 nomes: Default::default(),
+                barras: None,
+                topo: None,
             };
             dentro.push(Json::Lista(vec![
                 Json::from(*id),
@@ -499,6 +501,8 @@ fn dicionario_aberto(r: &Retrato, g: &Grade) -> Option<Json> {
         rede: None,
         rotulos: Vec::new(),
         nomes: Default::default(),
+        barras: None,
+        topo: None,
     };
     let grade = g.linhas.iter().map(|&l| Json::from(l)).collect();
     Some(
@@ -918,6 +922,27 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         let rs = g.rotulos.iter().map(|t| Json::from(t.as_str()));
                         j.inserir("rotulos", Json::Lista(rs.collect()));
                     }
+                    if let Some(k) = g.topo {
+                        j.inserir("topo", k);
+                    }
+                    if let Some(a) = &g.barras {
+                        let rs = a.retangulos.iter().map(|x| {
+                            let mut j = Json::objeto()
+                                .com("de", x.de)
+                                .com("ate", x.ate)
+                                .com("altura", x.altura)
+                                .com("entre", x.entre);
+                            if let Some((n, v)) = &x.area {
+                                j.inserir("area", format!("{n} {v}"));
+                            }
+                            j
+                        });
+                        j.inserir("barras", Json::Lista(rs.collect()));
+                        let ps = a.pontas.iter().map(|(n, k)| {
+                            Json::Lista(vec![Json::from(n.as_str()), Json::from(*k)])
+                        });
+                        j.inserir("pontas", Json::Lista(ps.collect()));
+                    }
                     for (qual, ns) in ["nomesDasLinhas", "nomesDasColunas"].iter().zip(&g.nomes) {
                         if !ns.is_empty() {
                             let ns = ns.iter().map(|t| Json::from(t.as_str()));
@@ -950,6 +975,8 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         rede: None,
                         rotulos: Vec::new(),
                         nomes: Default::default(),
+                        barras: None,
+                        topo: None,
                     };
                     let mut j = Json::objeto()
                         .com("id", t.id)

@@ -224,6 +224,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const desenhosDe = new Map<Passo, Desenho[]>();
   // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
   const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
+  // e o dos pares que o programa só junta em grupos: a floresta já mostra quem está com quem, e com muitos nós os dois ficam miúdos
+  if (estreita && passos.some((p) => p.desenhos.some((d) => /^(floresta|união_busca)$/.test(d.forma))))
+    for (const p of passos)
+      for (const d of p.desenhos) {
+        const lista = p.montao[String(d.id - 1e9)]?.itens;
+        if (d.forma === 'grafo' && lista?.length && lista.every((v) => ehRef(v) && p.montao[String(v.ref)]?.itens?.length === 2) && (d.cena?.pecas ?? []).filter((q) => q.papel === 'valor').length > 6) naoCabem.add(d.id);
+      }
   /** Os nomes que cada função cria para si: enquanto ela roda, o vetor de fora com o mesmo nome não é o que o código diz. */
   const proprios = new Map<string, Set<string>>();
   for (const p of passos) {
