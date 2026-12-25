@@ -776,6 +776,7 @@ fn montar(
         criada: abre2 - HORA,
     };
     lista2.id = b.criar_atividade(&lista2, professor.id, abre2 - HORA)?;
+    let lista2_da_mensagem = (lista2.id, lista2.titulo.clone());
     m.acao(
         abre2 - HORA,
         "atividades",
@@ -910,6 +911,16 @@ fn montar(
         )?;
     }
 
+    mensagens_da_demonstracao(
+        b,
+        &turma.id,
+        professor,
+        &alunos,
+        &lista2_da_mensagem,
+        prova1.id,
+        agora,
+    )?;
+
     let entregas = m.entregas;
     Ok(Montado {
         turma: turma.titulo,
@@ -957,4 +968,255 @@ fn mostrar(config: &Config, professor: &Conta, r: &Montado, apagado: &demonstrac
         "se o servidor já estava rodando, pare e suba de novo para ele ler os exercícios da turma"
     );
     println!("para apagar a demonstração: gandr turmas demonstracao --config turmas.toml --apagar");
+}
+
+/// Mensagens, conversas e notificações da demonstração: um aviso lido pela
+/// maioria, uma mensagem para quem não entregou a Lista 2 com duas respostas,
+/// uma agendada, um rascunho, uma conversa aberta por uma aluna e a regra do
+/// lembrete ligada. Nada sai por e-mail: as contas são @demonstracao.invalid.
+fn mensagens_da_demonstracao(
+    b: &Banco,
+    turma: &str,
+    professor: &Conta,
+    alunos: &[(Conta, String)],
+    lista2: &(i64, String),
+    prova1: i64,
+    agora: i64,
+) -> Result<(), String> {
+    use gandr_turmas::avisos::Nova;
+    use gandr_turmas::mensagens::corpo_de_texto;
+    let link_turma = format!("/editor/turmas.html#abrir={turma}");
+    let nota = |conta: i64,
+                tipo: &'static str,
+                titulo: String,
+                texto: String,
+                link: String,
+                grupo: Option<String>,
+                autor: Option<String>,
+                quando: i64| {
+        b.guardar_notificacao(
+            &Nova {
+                conta,
+                tipo,
+                turma: Some(turma.to_string()),
+                titulo,
+                titulo_varios: None,
+                texto,
+                link,
+                grupo,
+                autor,
+            },
+            false,
+            quando,
+        )
+    };
+
+    // 1. aviso para a turma toda, há dois dias; 12 dos 16 já leram
+    let enviado = agora - 2 * DIA - 3 * HORA;
+    let aviso = b.salvar_mensagem(
+        None,
+        turma,
+        professor.id,
+        &Json::objeto()
+            .com("tipo", "aviso")
+            .com("assunto", "A Prova 1 vai ser no laboratório 3")
+            .com(
+                "corpo",
+                corpo_de_texto("Olá, {primeiro_nome}.\n\nA Prova 1 mudou de sala: vai ser no laboratório 3, no mesmo horário. Chegue uns minutos antes para abrir o editor com calma.\n\nAté lá."),
+            )
+            .com("destino", Json::objeto().com("tipo", "turma")),
+        enviado - 600,
+    )?;
+    b.mensagem_enviada(aviso, enviado);
+    for (i, (c, _)) in alunos.iter().enumerate() {
+        let (n, _) = nota(
+            c.id,
+            "aviso",
+            "A Prova 1 vai ser no laboratório 3".into(),
+            format!(
+                "Olá, {}. A Prova 1 mudou de sala: vai ser no laboratório 3, no mesmo horário.",
+                c.nome.split(' ').next().unwrap_or("")
+            ),
+            format!("{link_turma}&mensagem={aviso}"),
+            None,
+            Some(professor.nome.clone()),
+            enviado,
+        )?;
+        b.anotar_destinatario(aviso, c.id, Some(n), None, None);
+        if i % 4 != 3 {
+            let quando = enviado + (i as i64 + 1) * 47 * 60;
+            b.ler_mensagem(aviso, c.id, quando);
+            b.ler_notificacoes(c.id, &[n], true, quando)?;
+        }
+    }
+
+    // 2. para quem ainda não entregou a Lista 2, ontem, aceitando resposta
+    let ontem = agora - DIA + 2 * HORA;
+    let destino = Json::objeto().com("tipo", "nao_entregou");
+    let faltam = b.destinatarios(turma, &destino, Some(lista2.0), agora);
+    let cobranca = b.salvar_mensagem(
+        None,
+        turma,
+        professor.id,
+        &Json::objeto()
+            .com("tipo", "mensagem")
+            .com("assunto", "{atividade}: ainda sem a sua entrega")
+            .com(
+                "corpo",
+                corpo_de_texto("Olá, {primeiro_nome}.\n\nAinda não recebi a sua entrega da {atividade}, que fecha {prazo}. Se travou em alguma parte, me responda por aqui que eu ajudo.\n\n{link}"),
+            )
+            .com("destino", destino)
+            .com("atividade", lista2.0)
+            .com("responder", true),
+        ontem - 900,
+    )?;
+    b.mensagem_enviada(cobranca, ontem);
+    for (k, d) in faltam.iter().enumerate() {
+        let (n, _) = nota(
+            d.conta,
+            "mensagem",
+            format!("{}: ainda sem a sua entrega", lista2.1),
+            format!(
+                "Olá, {}. Ainda não recebi a sua entrega da {}.",
+                d.nome.split(' ').next().unwrap_or(""),
+                lista2.1
+            ),
+            format!("{link_turma}&mensagem={cobranca}"),
+            None,
+            Some(professor.nome.clone()),
+            ontem,
+        )?;
+        b.anotar_destinatario(cobranca, d.conta, Some(n), None, None);
+        if k % 3 != 2 {
+            b.ler_mensagem(cobranca, d.conta, ontem + (k as i64 + 1) * 31 * 60);
+        }
+    }
+    let respostas = [
+        "Professor, travei no acima da média: a média dá certo mas a contagem sai sempre zero.",
+        "Vou entregar hoje à noite, estava sem computador.",
+    ];
+    for (k, d) in faltam.iter().take(2).enumerate() {
+        let quando = ontem + (3 + k as i64 * 2) * HORA;
+        b.ler_mensagem(cobranca, d.conta, quando - 600);
+        b.responder(cobranca, d.conta, d.conta, respostas[k], quando)?;
+        nota(
+            professor.id,
+            "mensagem_aluno",
+            format!("{} respondeu: {}", d.nome, lista2.1),
+            respostas[k].into(),
+            format!("/editor/painel.html?turma={turma}#parte=mensagens&mensagem={cobranca}"),
+            Some(format!("resposta:{cobranca}:{}", d.conta)),
+            Some(d.nome.clone()),
+            quando,
+        )?;
+    }
+
+    // 3. agendada para amanhã às 8h
+    let amanha = (agora / DIA + 1) * DIA + 11 * HORA;
+    let agendada = b.salvar_mensagem(
+        None,
+        turma,
+        professor.id,
+        &Json::objeto()
+            .com("tipo", "aviso")
+            .com("assunto", "Lista 3 no ar na segunda")
+            .com("corpo", corpo_de_texto("Olá, {primeiro_nome}.\n\nA Lista 3, de pilhas e filas, abre na segunda às 8h. Ela vale o dobro da Lista 2."))
+            .com("destino", Json::objeto().com("tipo", "turma")),
+        agora - 2 * HORA,
+    )?;
+    b.agendar_mensagem(agendada, turma, amanha, agora - HORA)?;
+
+    // 4. rascunho começado
+    b.salvar_mensagem(
+        None,
+        turma,
+        professor.id,
+        &Json::objeto()
+            .com("tipo", "aviso")
+            .com("assunto", "Uma dica para a Lista 2")
+            .com("corpo", corpo_de_texto("Olá, {primeiro_nome}.\n\nVi que muita gente parou no mesmo ponto da {atividade}: a contagem dos que ficaram acima da média. Uma dica: calcule a média antes de começar a contar."))
+            .com("destino", Json::objeto().com("tipo", "nao_entregou"))
+            .com("atividade", lista2.0),
+        agora - 40 * 60,
+    )?;
+
+    // 5. conversa aberta pela Carla, sem resposta ainda
+    let carla = &alunos[CARLA].0;
+    let quando = agora - 3 * HORA;
+    let conversa = b.salvar_mensagem(
+        None,
+        turma,
+        carla.id,
+        &Json::objeto()
+            .com("tipo", "conversa")
+            .com("assunto", "Posso refazer a Prova 1?")
+            .com("corpo", Json::Lista(vec![]))
+            .com("destino", Json::objeto().com("tipo", "professores")),
+        quando,
+    )?;
+    b.mensagem_enviada(conversa, quando);
+    let texto = "Professor, no dia da Prova 1 eu estava com febre e fui mal. Tem alguma chance de fazer uma segunda chamada?";
+    b.responder(conversa, carla.id, carla.id, texto, quando)?;
+    b.anotar_destinatario(conversa, professor.id, None, None, None);
+    nota(
+        professor.id,
+        "mensagem_aluno",
+        format!("{} escreveu: Posso refazer a Prova 1?", carla.nome),
+        texto.into(),
+        format!("/editor/painel.html?turma={turma}#parte=mensagens&mensagem={conversa}"),
+        Some(format!("conversa:{conversa}")),
+        Some(carla.nome.clone()),
+        quando,
+    )?;
+
+    // notificações do professor: entregas juntas, prova para avaliar
+    for (k, (c, _)) in alunos.iter().take(5).enumerate() {
+        b.guardar_notificacao(
+            &Nova {
+                conta: professor.id,
+                tipo: "entrega",
+                turma: Some(turma.to_string()),
+                titulo: format!("{} entregou a {}", c.nome, lista2.1),
+                titulo_varios: Some(format!("{{n}} entregas na {}", lista2.1)),
+                texto: format!("{}, nota 10 de 10", c.nome),
+                link: format!(
+                    "/editor/painel.html?turma={turma}#parte=corrigir&atividade={}",
+                    lista2.0
+                ),
+                grupo: Some(format!("entrega:{}", lista2.0)),
+                autor: Some(c.nome.clone()),
+            },
+            false,
+            agora - (5 - k as i64) * 40 * 60,
+        )?;
+    }
+    nota(
+        professor.id,
+        "avaliar",
+        "12 entregas da Prova 1 para avaliar à mão".into(),
+        "Os testes já deram a nota; falta o seu olhar no código.".into(),
+        format!("/editor/painel.html?turma={turma}#parte=corrigir&atividade={prova1}"),
+        Some(format!("avaliar:{prova1}")),
+        None,
+        agora - 6 * HORA,
+    )?;
+    nota(
+        professor.id,
+        "aluno_entrou",
+        format!("{} entrou na turma", alunos[BRENO].0.nome),
+        "Pelo código de entrada.".into(),
+        format!("/editor/painel.html?turma={turma}#parte=alunos"),
+        None,
+        None,
+        agora - 4 * DIA,
+    )?;
+
+    // a regra do lembrete, ligada
+    b.salvar_regra(
+        turma,
+        "lembrete",
+        &Json::objeto().com("ligada", true),
+        agora - 3 * DIA,
+    )?;
+    Ok(())
 }

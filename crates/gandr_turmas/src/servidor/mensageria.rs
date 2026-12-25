@@ -1116,6 +1116,41 @@ impl Servidor {
 }
 
 impl Servidor {
+    /// As mensagens que o aluno recebeu, cada uma com os valores dos campos
+    /// dele (o nome, a nota, o prazo), para a tela montar o texto.
+    pub(super) fn mensagens_para_o_aluno(&self, b: &Banco, turma: &str, conta: i64) -> Json {
+        let agora = tempo::agora();
+        let lista = b.mensagens_do_aluno(turma, conta);
+        let itens: Vec<Json> = lista
+            .obter("mensagens")
+            .and_then(Json::lista)
+            .unwrap_or(&[])
+            .iter()
+            .map(|msg| {
+                let atividade = msg.obter("atividade").and_then(Json::inteiro);
+                let autor = msg.obter("autor_nome").and_then(Json::texto).unwrap_or("");
+                let nota = msg
+                    .obter("nota_no_email")
+                    .and_then(Json::logico)
+                    .unwrap_or(false);
+                let ctx = self.contexto(b, turma, autor, atividade, nota);
+                let d = b
+                    .alunos_para_mensagem(turma, atividade, agora)
+                    .into_iter()
+                    .map(|(d, _)| d)
+                    .find(|d| d.conta == conta);
+                let mut campos = Json::objeto();
+                if let Some(d) = d {
+                    for (k, v) in m::dados_de(&d, &ctx, agora) {
+                        campos.inserir(k, v);
+                    }
+                }
+                msg.clone().com("campos", campos)
+            })
+            .collect();
+        Json::objeto().com("mensagens", Json::Lista(itens))
+    }
+
     /// Atividade nova: os alunos ficam sabendo (a prova, como prova marcada).
     pub(super) fn avisar_atividade_nova(
         &self,

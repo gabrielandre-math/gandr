@@ -418,6 +418,7 @@ fn ler_email(e: &Toml, caminho: &dyn Fn(String) -> PathBuf) -> Result<EmailConfi
             "seguranca",
             "usuario",
             "senha_ambiente",
+            "senha_arquivo",
             "remetente",
             "pasta",
             "aviso_de_prazo_horas",
@@ -459,7 +460,9 @@ fn ler_email(e: &Toml, caminho: &dyn Fn(String) -> PathBuf) -> Result<EmailConfi
                 usuario: texto(e, "email", "usuario")?.filter(|s| !s.trim().is_empty()),
                 senha_ambiente: texto(e, "email", "senha_ambiente")?
                     .filter(|s| !s.trim().is_empty()),
-                senha_arquivo: None,
+                senha_arquivo: texto(e, "email", "senha_arquivo")?
+                    .filter(|s| !s.trim().is_empty())
+                    .map(caminho),
             }
         }
         "arquivo" => ModoEmail::Arquivo(caminho(obrigatorio(e, "email", "pasta")?)),

@@ -145,7 +145,7 @@ impl Servidor {
                 if papel == "professor" {
                     ok(b.mensagens_da_turma(id))
                 } else {
-                    ok(b.mensagens_do_aluno(id, conta.id))
+                    ok(self.mensagens_para_o_aluno(b, id, conta.id))
                 }
             }
             ("GET", ["turmas", id, "mensagens", n]) => {
