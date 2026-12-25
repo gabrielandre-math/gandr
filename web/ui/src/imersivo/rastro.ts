@@ -335,6 +335,17 @@ const comIndices = (fim: Passo, u: Passo): Desenho[] =>
     return { ...d, apontados: [...ja, ...apontados] };
   });
 
+/**
+ * O lugar de um passo na execução. Um momento do meio da linha tem uma memória
+ * feita só para ele: o lugar é o do passo de onde ela saiu, e nada que vem
+ * depois aparece nele.
+ */
+export function ordemDe(passos: Passo[]): { get(p: Passo): number | undefined } {
+  const [deles, porNumero] = [new Map(passos.map((p, i) => [p, i])), new Map<number, number>()];
+  passos.forEach((p, i) => porNumero.has(p.passo) || porNumero.set(p.passo, i));
+  return { get: (p) => deles.get(p) ?? porNumero.get(p.passo) };
+}
+
 /** Os passos com o fim do programa como um passo a mais, quando o trecho chega lá. */
 export function passosComFim(r: Rastro): Passo[] {
   let ps = comFim.get(r);
