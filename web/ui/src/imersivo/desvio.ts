@@ -172,3 +172,79 @@ export function comPesosLivres(c: Cena): Cena {
   });
   return novos.size ? { ...c, pecas: c.pecas.map((q) => novos.get(q) ?? q) } : c;
 }
+
+/** O ponto que fica a uma fração do caminho. */
+export function aoLongo(ps: Ponto[], t: number): Ponto {
+  const cada = ps.slice(1).map((p, k) => Math.hypot(p[0] - ps[k][0], p[1] - ps[k][1]));
+  let falta = cada.reduce((a, b) => a + b, 0) * t;
+  for (let k = 0; k < cada.length; k++) {
+    if (falta <= cada[k] || k === cada.length - 1) return [ps[k][0] + ((ps[k + 1][0] - ps[k][0]) * falta) / (cada[k] || 1), ps[k][1] + ((ps[k + 1][1] - ps[k][1]) * falta) / (cada[k] || 1)];
+    falta -= cada[k];
+  }
+  return ps[0];
+}
+const comprido = (ps: Ponto[]) => ps.slice(1).reduce((n, p, k) => n + Math.hypot(p[0] - ps[k][0], p[1] - ps[k][1]), 0);
+/** Cada canto do caminho em três pontos, para ele dobrar macio. */
+function cantosMacios(ps: Ponto[]): Ponto[] {
+  return ps.flatMap((p, i): Ponto[] => {
+    if (!i || i === ps.length - 1) return [p];
+    const perto = (q: Ponto): Ponto => {
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const k = Math.min(14, d / 2) / d;
+      return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    };
+    const [a, b] = [perto(ps[i - 1]), perto(ps[i + 1])];
+    return [a, [(a[0] + b[0]) / 4 + p[0] / 2, (a[1] + b[1]) / 4 + p[1] / 2], b];
+  });
+}
+
+/**
+ * De um cartão a outro pelos vãos entre os que estão no caminho: sai de um
+ * lado, anda por um corredor e entra pelo lado livre do outro. `sai` é o ponto
+ * de onde a seta parte, quando ela é de uma casa que está dentro do cartão.
+ */
+export function pelosVaos(a: Peso, b: Peso, outros: Peso[], tracos: Ponto[][] = [], sai?: number): Ponto[] {
+  const F = 5;
+  // o último trecho cabe a ponta
+  const ENTRA = [24, 36, 13];
+  const [ae, ad, ac, ab] = [a.x - a.w / 2, a.x + a.w / 2, a.y - a.h / 2, a.y + a.h / 2];
+  const [be, bd, bc, bb] = [b.x - b.w / 2, b.x + b.w / 2, b.y - b.h / 2, b.y + b.h / 2];
+  const todos = [a, b, ...outros];
+  const colunas = [...new Set(todos.flatMap((o) => [18, 32].flatMap((f) => [o.x - o.w / 2 - f, o.x + o.w / 2 + f])).map(Math.round))];
+  const fileiras = [...new Set(todos.flatMap((o) => [18, 32].flatMap((f) => [o.y - o.h / 2 - f, o.y + o.h / 2 + f])).map(Math.round))];
+  const x0 = sai ?? a.x;
+  const xb = Math.max(be + Math.min(20, b.w / 3), Math.min(bd - Math.min(20, b.w / 3), x0));
+  const candidatos: Ponto[][] = [];
+  const porCima: [Ponto, number][] = [[[x0, ab + F], 1], [[x0, ac - F], -1]];
+  const chegaEm: [Ponto, number][] = [[[b.x, bc - F], -1], [[xb, bc - F], -1], [[b.x, bb + F], 1]];
+  const ladosDeA: [Ponto, number][] = sai === undefined ? [[[ad + F, a.y], 1], [[ae - F, a.y], -1]] : [];
+  const ladosDeB: [Ponto, number][] = [[[bd + F, b.y], 1], [[be - F, b.y], -1]];
+  for (const [p, s] of porCima)
+    for (const [q, e] of chegaEm) {
+      // direto, quando um está na frente do outro
+      if (s === -e && Math.abs(p[0] - q[0]) < 1 && (q[1] - p[1]) * s > 0) candidatos.push([p, q]);
+      for (const y of fileiras) if ((y - p[1]) * s > 0 && (y - q[1]) * e > 0) candidatos.push([p, [p[0], y], [q[0], y], q]);
+      for (const y of [p[1] + 13 * s, p[1] + 27 * s])
+        for (const x of colunas) for (const z of ENTRA) candidatos.push([p, [p[0], y], [x, y], [x, q[1] + z * e], [q[0], q[1] + z * e], q]);
+    }
+  for (const x of colunas) {
+    for (const [q, e] of ladosDeB) {
+      if ((x - q[0]) * e <= 0) continue;
+      for (const [p, s] of ladosDeA) if ((x - p[0]) * s > 0) candidatos.push([p, [x, p[1]], [x, q[1]], q]);
+      for (const [p, s] of porCima) {
+        for (const y of [p[1] + 13 * s, p[1] + 27 * s]) candidatos.push([p, [p[0], y], [x, y], [x, q[1]], q]);
+        if (Math.abs(p[0] - x) < 1) candidatos.push([p, [x, q[1]], q]);
+      }
+    }
+    for (const [p, s] of ladosDeA) if ((x - p[0]) * s > 0) for (const [q, e] of chegaEm) for (const z of ENTRA) candidatos.push([p, [x, p[1]], [x, q[1] + z * e], [q[0], q[1] + z * e], q]);
+  }
+  let melhor: { nota: number; ps: Ponto[] } | null = null;
+  const pesados = candidatos.map((ps) => ({ ps, base: comprido(ps) + ps.length * 26 })).sort((x, y) => x.base - y.base);
+  for (const { ps, base } of pesados) {
+    if (melhor && base >= melhor.nota) break;
+    const limpo = ps.filter((p, i) => !i || Math.hypot(p[0] - ps[i - 1][0], p[1] - ps[i - 1][1]) > 0.5);
+    const nota = base + atras(limpo, outros, 4) * 40 + atras(limpo.slice(1, -1), [a, b], 0) * 40 + colado(limpo.flatMap((p, i) => (i ? [0.25, 0.5, 0.75, 1].map((t): Ponto => [limpo[i - 1][0] + (p[0] - limpo[i - 1][0]) * t, limpo[i - 1][1] + (p[1] - limpo[i - 1][1]) * t]) : [p])), tracos) * 45;
+    if (!melhor || nota < melhor.nota) melhor = { nota, ps: limpo };
+  }
+  return melhor ? cantosMacios(melhor.ps) : [[a.x, a.y], [b.x, b.y]];
+}

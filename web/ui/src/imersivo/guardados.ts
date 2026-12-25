@@ -130,12 +130,13 @@ const apontadosEm = (g: Guardado, d: Desenho | undefined) => (d?.apontados ?? []
 /** As variáveis que aparecem embaixo de uma casa dela. */
 export const nomesNoGuardado = (g: Guardado, p: Passo) => apontadosEm(g, p.desenhos.find((d) => d.id === colecaoDe(g, p))).filter((a) => !a.campo).map((a) => a.nome);
 
-/** As casas da coleção, a partir do canto (`x0`, `y0`) do lugar dela no cartão. */
-export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, 'passo' | 'pecas'>, x0: number, y0: number): void {
+/** As casas da coleção, a partir do canto (`x0`, `y0`) do lugar dela no cartão. Responde onde está a casa de cada objeto que ela guarda. */
+export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, 'passo' | 'pecas'>, x0: number, y0: number): Map<number, { x: number; k: number }> {
+  const casas = new Map<number, { x: number; k: number }>();
   const p = e.passo;
   const id = colecaoDe(g, p);
   const o = p.montao[String(id)];
-  if (!o) return;
+  if (!o) return casas;
   const escrita = escritaDe(p, g.porClasse);
   const d: Desenho = p.desenhos.find((x) => x.id === id) ?? { id, forma: o.entradas ? 'dicionário' : (o.tipo ?? 'vetor'), nomes: [] };
   const xs = itensDe(o);
@@ -146,6 +147,7 @@ export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, '
   const usada = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
   xs.slice(0, g.n).forEach((v, k) => {
     const [x, y] = em(k);
+    if (ehRef(v) && !casas.has(v.ref)) casas.set(v.ref, { x, k });
     const chave = chaveDaCasa(d, p, e.pecas, 0, k);
     const fora = foraDoTrecho(d.trecho, k, apontados);
     if (o.entradas) m.set(`chave:${chave}`, novo({ x: x - t.casa / 2 - 3 - t.chave / 2, y, z: -3, w: t.chave, h: ALTO, esp: 10, texto: chaveEscrita(o.entradas[k][0], p), tam: LETRA, apagado: 0.3, camada: 1 }));
@@ -155,4 +157,5 @@ export function porGuardado(m: Atores, g: Guardado, t: Medida, e: Pick<Estado, '
   const porCasa = new Map<number, string[]>();
   for (const a of apontados) porCasa.set(a.valor, [...(porCasa.get(a.valor) ?? []), a.nome]);
   for (const [k, ns] of porCasa) ns.forEach((n, i) => m.set(`indice:${id}:${n}`, novo({ forma: 'texto', x: em(k)[0] + (i - (ns.length - 1) / 2) * larguraDe(n.length + 1, 22), y: em(k)[1] + ALTO / 2 + 16, z: -3, texto: n, tam: 22, peso: 700, camada: 3 })));
+  return casas;
 }
