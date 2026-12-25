@@ -10,7 +10,7 @@ use super::extrair::{sem_aspas, Ctx};
 use super::indicios::{nome_da_funcao, Papel, Parte, RedeNoCodigo};
 use super::redes::{liga, normal, Rede, NOME_DO_VERTICE, PESO};
 use super::{Arvore, Corpo, Desenho, Elemento, No, Pintura, Usado};
-use crate::{Caixa, Retrato, Txt, Visto};
+use crate::{Caixa, QuadroVisto, Retrato, Txt, Visto};
 
 /// Mais do que isto vira um novelo que ninguém segue.
 const VERTICES: usize = 26;
@@ -26,7 +26,7 @@ pub(super) type Papeis<'p> = HashMap<u64, Vec<&'p Papel>>;
 /// As estruturas que falam dos mesmos vértices.
 #[derive(Default)]
 struct Companheiras {
-    nomes: Option<Vec<String>>,
+    nomes: Option<(u64, Vec<String>)>,
     /// Quem já foi visitado, pelo número ou pelo texto.
     vistos: Option<HashSet<String>>,
     /// De onde o programa chegou em cada vértice.
@@ -167,9 +167,13 @@ impl<'a> Ctx<'a> {
         }
         // quem é filho de quem já é a ligação acesa
         let de_pai = papeis.iter().any(|p| p.posicoes == p.valores);
-        if !de_pai && sabe(|p| p.escrita) && r.notas.len() < NOTAS {
+        if !de_pai && sabe(|p| p.escrita) {
             let textos = pares.iter().map(|(k, v)| {
-                let t = match ainda_nao(v) {
+                // um número negativo só quer dizer "ainda não" quando o
+                // programa pergunta por ele
+                let vale = !sabe(|p| p.espera_negativo)
+                    && matches!(v, Visto::Simples { tipo, texto } if *tipo != "nulo" && !texto.contains("infinit"));
+                let t = match ainda_nao(v) && !vale {
                     true => "?".to_string(),
                     false => self.resumo(v),
                 };
@@ -181,6 +185,7 @@ impl<'a> Ctx<'a> {
 
     fn companheiras(
         &self,
+        topo: Option<&QuadroVisto>,
         id: u64,
         familias: &[usize],
         n: usize,
@@ -195,7 +200,17 @@ impl<'a> Ctx<'a> {
             })
             .and_then(|p| p.valores);
         let mut ids: Vec<&u64> = todos.keys().filter(|x| **x != id).collect();
-        ids.sort_unstable();
+        // de dois vetores que dizem o mesmo (o `pai` desta busca e o da
+        // anterior), vale o que a função de agora tem na mão, ou o mais novo
+        let na_mao: HashSet<u64> = topo
+            .into_iter()
+            .flat_map(|q| &q.variaveis)
+            .filter_map(|(_, v)| match v {
+                Visto::Ref(id) => Some(*id),
+                _ => None,
+            })
+            .collect();
+        ids.sort_by_key(|x| (!na_mao.contains(x), std::cmp::Reverse(**x)));
         let daqui = |f: Option<usize>| f.is_some_and(|f| familias.contains(&f));
         for x in ids {
             let papeis = &todos[x];
@@ -221,7 +236,10 @@ impl<'a> Ctx<'a> {
                             ys.iter().map(|y| sem_aspas(&self.resumo(y))).collect();
                         let sem_repetir: HashSet<&String> = nomes.iter().collect();
                         if sem_repetir.len() == nomes.len() {
-                            r.nomes.get_or_insert(nomes);
+                            // os nomes não mudam no meio: os do vetor mais antigo
+                            if r.nomes.as_ref().is_none_or(|(outro, _)| x < outro) {
+                                r.nomes = Some((*x, nomes));
+                            }
                         }
                     } else if ys.iter().all(|y| eh_tipo(y, "lógico")) {
                         let vistos = r.vistos.get_or_insert_with(HashSet::new);
@@ -285,6 +303,8 @@ impl<'a> Ctx<'a> {
         if r.vistos.is_none() {
             r.vistos = r.pelo_numero.take();
         }
+        r.notas.sort_by_key(|n| n.0);
+        r.notas.truncate(NOTAS);
         r
     }
 
@@ -383,7 +403,7 @@ impl<'a> Ctx<'a> {
                 if xs.len() < 3 || xs.len() > VERTICES || !xs.iter().all(numero_ou_nada) {
                     return None;
                 }
-                com = self.companheiras(id, &familias, xs.len(), todos);
+                com = self.companheiras(r.quadros.last(), id, &familias, xs.len(), todos);
                 self.numerados(id, xs.len(), &mut rede);
                 for (i, x) in xs.iter().enumerate() {
                     if let Some(p) = posicao(x, xs.len()) {
@@ -399,7 +419,7 @@ impl<'a> Ctx<'a> {
                 {
                     return None;
                 }
-                com = self.companheiras(id, &familias, 0, todos);
+                com = self.companheiras(r.quadros.last(), id, &familias, 0, todos);
                 for (k, _) in xs {
                     self.vertice_da_rede(k, &mut rede);
                 }
@@ -422,7 +442,7 @@ impl<'a> Ctx<'a> {
         if rede.vertices.len() < 3 && ida.iter().all(|(a, b)| ida.contains(&(*b, *a))) {
             return None;
         }
-        if let (true, Some(nomes)) = (rede.por_numero, &com.nomes) {
+        if let (true, Some((_, nomes))) = (rede.por_numero, &com.nomes) {
             for (v, n) in rede.vertices.iter_mut().zip(nomes) {
                 v.texto = n.clone();
             }
@@ -580,11 +600,12 @@ impl<'a> Ctx<'a> {
         if papel.rede == Some(RedeNoCodigo::DoisLados) {
             return self.dois_lados(r, id, xs, papel, todos);
         }
-        let com = self.companheiras(id, &familias, quantos, todos);
+        let com = self.companheiras(r.quadros.last(), id, &familias, quantos, todos);
         let mut rede = match papel.rede.as_ref()? {
             RedeNoCodigo::DoisLados => return None,
             RedeNoCodigo::Matriz => self.rede_da_matriz(id, xs)?,
             RedeNoCodigo::Vizinhos(p) => self.rede_dos_vizinhos(id, xs, p)?,
+            RedeNoCodigo::Estados => self.rede_dos_estados(id, xs)?,
             RedeNoCodigo::Arestas { de, para, dirigida } => {
                 let mut rede = self.rede_das_ligacoes(r, id, xs, (de, para), com.casas)?;
                 rede.dirigida = Some(*dirigida);
@@ -597,7 +618,7 @@ impl<'a> Ctx<'a> {
         if rede.vertices.len() > VERTICES || rede.arestas.len() > LIGACOES {
             return None;
         }
-        if let (true, Some(nomes)) = (rede.por_numero, &com.nomes) {
+        if let (true, Some((_, nomes))) = (rede.por_numero, &com.nomes) {
             for (v, n) in rede.vertices.iter_mut().zip(nomes) {
                 v.texto = n.clone();
             }
@@ -666,7 +687,7 @@ impl<'a> Ctx<'a> {
             Some(Caixa::Vetor(xs)) => xs.len(),
             _ => 0,
         };
-        let com = self.companheiras(id, &familias, n, todos);
+        let com = self.companheiras(r.quadros.last(), id, &familias, n, todos);
         let p = self.pintar(r, d, &com, &familias, false);
         self.notas_nos_vertices(r, &com, d, false);
         p
@@ -759,6 +780,39 @@ impl<'a> Ctx<'a> {
             self.vertice_da_rede(&numero(i), rede);
             rede.vertices[i].uso = self.uso_da_casa(id, i);
         }
+    }
+
+    /// `estado = m[estado][entrada]`: uma seta de cada linha para a que a casa
+    /// guarda, com a coluna escrita nela quando toda linha tem as mesmas.
+    fn rede_dos_estados(&self, id: u64, xs: &'a [Visto]) -> Option<Rede> {
+        let mut rede = self.rede_dos_vizinhos(id, xs, &Parte::Inteiro)?;
+        let linha = |x: &Visto| match self.caixa(x) {
+            Some(Caixa::Vetor(ys)) => Some(ys.len()),
+            _ => None,
+        };
+        // a chave de um dicionário já está escrita na ligação
+        let Some(colunas) = linha(xs.first()?) else {
+            return Some(rede);
+        };
+        if !xs.iter().all(|x| linha(x) == Some(colunas)) {
+            return Some(rede);
+        }
+        rede.dirigida = Some(true);
+        rede.porque = "a casa da linha i diz para onde ir de i".into();
+        let mut na_linha = vec![0; xs.len()];
+        for x in xs {
+            let Some(Caixa::Vetor(ys)) = self.caixa(x) else {
+                return None;
+            };
+            if ys.iter().any(ainda_nao) {
+                return Some(rede);
+            }
+        }
+        for (de, _, peso, _) in &mut rede.arestas {
+            *peso = Some(na_linha[*de].to_string());
+            na_linha[*de] += 1;
+        }
+        Some(rede)
     }
 
     fn rede_da_matriz(&self, id: u64, xs: &'a [Visto]) -> Option<Rede> {

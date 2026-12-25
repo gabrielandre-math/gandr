@@ -728,6 +728,113 @@ separa(notas, 0, 4);
   }
 }
 
+// uma lista que dá a volta é uma roda: cada nó tem o lugar dele e quem anda é o ponteiro
+{
+  for (const { onde, cenas } of await cenasDe(`classe Mesa { quem: texto; vizinha: Mesa? = nulo; construtor(quem: texto) { isto.quem = quem; } }
+var m1 = novo Mesa("Lia");
+var m2 = novo Mesa("Otto");
+var m3 = novo Mesa("Rute");
+m1.vizinha = m2;
+m2.vizinha = m3;
+m3.vizinha = m1;
+var vez = m1;
+para k em 0..4 { vez = vez.vizinha!; }
+escreva(vez.quem);
+`)) {
+    const fechada = cenas.filter((c) => c.ev.para.passo.quadros.at(-1).variaveis.concat(c.ev.para.passo.globais).some((v) => v.nome === 'vez'));
+    const lugar = (c, t) => [...c.atores.values()].find((a) => a.texto === `"${t}"` && (a.forma ?? 'caixa') !== 'texto');
+    for (const t of ['Lia', 'Otto', 'Rute']) {
+      const ls = new Set(fechada.map((c) => lugar(c, t)).filter(Boolean).map((a) => `${Math.round(a.x)} ${Math.round(a.y)}`));
+      confere(fechada.length > 5 && ls.size === 1, `roda (${onde}): ${t} não muda de lugar`, [...ls].slice(0, 3));
+    }
+    const ys = fechada.length ? ['Lia', 'Otto', 'Rute'].map((t) => Math.round(lugar(fechada.at(-1), t)?.y ?? 0)) : [];
+    confere(new Set(ys).size > 1, `roda (${onde}): os três não ficam numa fila`, ys);
+  }
+}
+
+// o vetor em que o programa dá a volta tem a seta do fim ao começo; o que só guarda baldes, não
+{
+  const comVolta = async (codigo) => (await cenasDe(codigo)).map(({ cenas }) => cenas.some((c) => [...c.atores.keys()].some((k) => k.startsWith('volta:'))));
+  confere((await comVolta(`var turma = ["Bia", "Leo", "Nei"];
+var i = 0;
+para k em 0..5 { escreva(turma[i]); i = (i + 1) % tamanho(turma); }
+`)).every(Boolean), 'volta: o vetor circular mostra que dá a volta');
+  confere(!(await comVolta(`var conta = [0, 0, 0];
+para cada x em [5, 9, 13] { conta[x % 3] += 1; }
+escreva(conta);
+`)).some(Boolean), 'volta: a casa escolhida pelo resto de um valor não é uma volta');
+}
+
+// numa recursão que desfaz o caminho, o verde do grafo volta atrás com ela
+{
+  for (const { onde, cenas } of await cenasDe(`var trilhas = [[1, 2], [3], [3], []];
+var achados = 0;
+funcao segue(lugar: inteiro) {
+    se lugar == 3 { achados += 1; retorna; }
+    para cada perto em trilhas[lugar] { segue(perto); }
+}
+segue(0);
+escreva(achados);
+`)) {
+    const marcados = (c) => [...c.atores.values()].filter((a) => a.forma === 'disco' && (a.usado || a.verde === 1)).map((a) => a.texto).sort().join('');
+    const pelo2 = cenas.filter((c) => c.ev.para.passo.quadros.length === 4 && c.ev.para.passo.quadros[2].variaveis.some((v) => v.nome === 'lugar' && v.valor.texto === '2'));
+    confere(pelo2.length > 0 && pelo2.every((c) => !marcados(c).includes('1')), `caminho (${onde}): ao entrar pelo 2, o 1 já não está marcado`, pelo2.map(marcados).slice(0, 3));
+  }
+}
+
+// quem já saiu do heap fica fora da árvore até o fim, e o par comparado acende nela
+{
+  for (const { onde, cenas } of await cenasDe(`funcao afunda(v: inteiro[], i: inteiro, fim: inteiro) {
+    var p = i;
+    enquanto 2 * p + 1 < fim {
+        var c = 2 * p + 1;
+        se c + 1 < fim e v[c + 1] > v[c] { c += 1; }
+        se v[p] >= v[c] { retorna; }
+        v[p], v[c] = v[c], v[p];
+        p = c;
+    }
+}
+var gols = [9, 7, 8, 2, 4];
+para f de 4 ate 1 passo -1 {
+    gols[0], gols[f] = gols[f], gols[0];
+    afunda(gols, 0, f);
+}
+escreva(gols);
+`)) {
+    const discos = (c) => [...c.atores.values()].filter((a) => a.forma === 'disco');
+    const fim = discos(cenas.at(-1));
+    confere(fim.length === 5 && fim.filter((a) => a.oco).length === 4, `heap (${onde}): no fim só a raiz ainda está nele`, fim.map((a) => [a.texto, a.oco]));
+    confere(cenas.some((c) => /v\[c \+ 1\]|v\[p\] >=/.test(c.ev.codigo ?? '') || discos(c).filter((a) => a.uso === 1).length === 2), `heap (${onde}): os dois comparados acendem na árvore`);
+  }
+}
+
+// um número negativo de verdade aparece embaixo do vértice; o que ainda não tem valor é que é `?`
+{
+  for (const { onde, cenas } of await cenasDe(`var ruas = [(0, 1, -4), (1, 2, 3)];
+var custo = [0, 99, 99];
+para volta em 0..2 {
+    para cada (de, ate_, w) em ruas {
+        se custo[de] + w < custo[ate_] { custo[ate_] = custo[de] + w; }
+    }
+}
+escreva(custo);
+`)) {
+    const textos = [...cenas.at(-1).atores.values()].map((a) => a.texto);
+    confere(textos.includes('custo -4') && !textos.some((t) => t === 'custo ?'), `custo (${onde}): o negativo aparece como ele é`, textos.filter((t) => /custo/.test(t ?? '')));
+  }
+}
+
+// um inteiro usado como conjunto tem uma casa por bit, sempre as mesmas
+{
+  for (const { onde, cenas } of await cenasDe(`var luzes = 0;
+para cada k em [1, 4, 0] { luzes = luzes | (1 << k); }
+escreva((luzes & (1 << 3)) != 0);
+`)) {
+    const casas = (c) => [...c.atores].filter(([k]) => /^letra:luzes:\d+$/.test(k)).map(([, a]) => a.texto).join('');
+    confere(casas(cenas.at(-1)) === '11001' && new Set(cenas.map((c) => casas(c).length).filter(Boolean)).size === 1, `bits (${onde}): as casas dizem quem está dentro`, casas(cenas.at(-1)));
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');

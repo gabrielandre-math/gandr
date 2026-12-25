@@ -25,6 +25,8 @@ pub enum RedeNoCodigo {
     Matriz,
     /// `viz[a]` é a lista de quem `a` alcança, e `Parte` diz onde no item.
     Vizinhos(Parte),
+    /// `x = m[x][k]`: quem está em `x` passa para o que a casa diz.
+    Estados,
     /// Cada item é uma ligação.
     Arestas {
         de: Parte,
