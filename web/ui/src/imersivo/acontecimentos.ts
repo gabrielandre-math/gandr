@@ -842,7 +842,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       pegarItem(k, b);
       continue;
     }
-    const emenda = B > 1 && ((anonima && B <= A) || (A === B ? !!devolve : B < A && (/\bretorna\b/.test(doQuadro(B)) || (!!a.quadros[B - 1] && b.valores?.[B - 1] !== a.valores?.[B - 1]))));
+    const emenda = B > 1 && ((anonima && B <= A) || (A === B ? !!devolve : B < A && (/\bretorna\b/.test(doQuadro(B)) || (!!a.quadros[B - 1] && (b.valores?.[B - 1] ?? null) !== (a.valores?.[B - 1] ?? null)))));
     const voltou = B < A || emenda;
     const chamou = B > A || emenda;
     // a conta da linha que terminou: a daqui e, depois de uma volta, a de quem recebeu o valor

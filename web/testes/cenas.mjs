@@ -440,6 +440,18 @@ palpite = leia.inteiro("quanto? ");
     confere(p >= 0 && q === p + 1 && evs[p].para.passo.globais.concat(evs[p].para.passo.quadros[0].variaveis).find((v) => v.nome === 'palpite').valor.texto === '0', 'frases: o leia pergunta antes de receber', frases);
   }
   {
+    // a volta de uma função guardada não faz a de quem chamou começar de novo
+    const { frases } = await contar(`funcao separar(v: inteiro[], serve: funcao(inteiro): logico): inteiro[] {
+    var r: inteiro[] = [];
+    para cada x em v { se serve(x) { r.adicionar(x); } }
+    retorna r;
+}
+var grandes = separar([4, 12, 30], n => n > 9);
+`);
+    confere(frases.filter((f) => /^O programa chama separar/.test(f)).length === 1 && frases.filter((f) => /chama serve\(/.test(f)).length === 3, 'frases: cada chamada é contada uma vez', frases);
+    confere(!frases.some((f) => /, \[\]\)/.test(f)), 'frases: a variável de dentro não vira argumento', frases);
+  }
+  {
     const { frases } = await contar(`var dobro = (x: inteiro) => x * 2;
 var saltos = [3, 5];
 var maiores = saltos.mapear(s => s + 10);

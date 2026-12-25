@@ -716,7 +716,13 @@ impl Vm {
                     (n, self.ver(&v, numeracao, pendentes))
                 })
                 .collect(),
-            onde: p.spans.first().copied().unwrap_or_default(),
+            // (o corpo que começa num `se` abre com instruções sem lugar no código)
+            onde: p
+                .spans
+                .iter()
+                .find(|s| s.fim > s.inicio)
+                .copied()
+                .unwrap_or_default(),
         }
     }
 
