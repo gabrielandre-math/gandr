@@ -1,0 +1,20 @@
+funcao organiza(precos: inteiro[], esq: inteiro, dir: inteiro) {
+    var i, j = esq, dir;
+    var meioDaFeira = precos[(esq + dir) / 2];
+    repita {
+        enquanto precos[i] > meioDaFeira { i++; }
+        enquanto precos[j] < meioDaFeira { j--; }
+        se i <= j {
+            precos[i], precos[j] = precos[j], precos[i];
+            i++;
+            j--;
+        }
+    } ate i > j;
+    se esq < j { organiza(precos, esq, j); }
+    se i < dir { organiza(precos, i, dir); }
+}
+
+// do mais caro para o mais barato
+var tomates = [7, 4, 12, 9, 4, 15, 6, 10];
+organiza(tomates, 0, 7);
+escreva(tomates.juntar(" >= "));

@@ -1,0 +1,22 @@
+funcao power(base: real, exp: inteiro): real {
+    se exp < 0 { retorna 1 / power(base, -exp); }
+    se exp == 0 { retorna 1; }
+    var half = power(base, exp / 2);
+    retorna se exp % 2 == 1 { half * half * base } senao { half * half };
+}
+
+// a mesma conta sem recursao, lendo os bits do expoente
+funcao powerLoop(base: inteiro, exp: inteiro): inteiro {
+    var result = 1;
+    var square = base;
+    var bits = exp;
+    enquanto bits > 0 {
+        se bits % 2 == 1 { result *= square; }
+        bits /= 2;
+        se bits > 0 { square *= square; }
+    }
+    retorna result;
+}
+
+escreva(power(2, 13), power(2, -3), power(-1.5, 3));
+escreva(powerLoop(3, 11));

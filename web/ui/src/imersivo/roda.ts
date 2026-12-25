@@ -190,7 +190,16 @@ function desenhar(d: Desenho, l: Lido, vs: Volta[], e: Estado, ms: Medida[]): Pe
       const x = fx + ultima.rx + m.w + 70;
       while ([...caixas.values()].some((c) => Math.abs(c.x - x) < m.w && Math.abs(c.y - y) < m.h + 30)) y += 12;
       caber(k, [x, y]);
-    } else caber(k, [(i - (fora.length - 1) / 2) * (m.w + 24), fy + ultima.ry + m.h + 58]);
+    } else {
+      // de quem ele aponta para o lado de fora, para a seta não cortar a roda
+      const alvo = caixas.get(l.prox.get(k) ?? '');
+      const emCima = !!alvo && usadas < 2 && alvo.y < fy - ultima.ry * 0.45;
+      let x = !alvo ? (i - (fora.length - 1) / 2) * (m.w + 24) : emCima ? alvo.x + m.w + 40 : alvo.x;
+      const y = emCima ? fy - ultima.ry - m.h - 46 : fy + ultima.ry + m.h + 58;
+      const lado = x > 0 ? -1 : 1;
+      while ([...caixas.values()].some((c) => Math.abs(c.x - x) < (c.w + l.nos.get(k)!.largura!) / 2 + 16 && Math.abs(c.y - y) < m.h + 20)) x += 12 * lado;
+      caber(k, [x, y]);
+    }
   });
 
   const pecas: Peca[] = [];

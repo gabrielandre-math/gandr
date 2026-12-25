@@ -1,0 +1,27 @@
+classe Prato {
+    n: inteiro;
+    embaixo: Prato?;
+    construtor(n: inteiro, embaixo: Prato?) { isto.n = n; isto.embaixo = embaixo; }
+}
+
+var topo: Prato? = nulo;
+funcao poe(n: inteiro) { topo = novo Prato(n, topo); }
+funcao tira(): inteiro {
+    var p = topo!;
+    topo = p.embaixo;
+    retorna p.n;
+}
+
+var conta = "7 2 3 * - 4 5 + *";       // (7 - 2 * 3) * (4 + 5)
+para cada parte em conta.dividir(" ") {
+    se parte.eNumero() {
+        poe(inteiro(parte));
+    } senao {
+        var direita = tira();
+        var esquerda = tira();
+        se parte == "+" { poe(esquerda + direita); }
+        senao se parte == "-" { poe(esquerda - direita); }
+        senao se parte == "*" { poe(esquerda * direita); }
+    }
+}
+escreva(conta, "=", tira(), "sobrou?", topo != nulo);

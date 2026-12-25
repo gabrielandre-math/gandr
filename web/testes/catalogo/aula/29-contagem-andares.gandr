@@ -1,0 +1,13 @@
+// andares do elevador, com garagem negativa
+var chamadas = [3, -2, 0, 5, 3, -1, 0, 3, -2];
+var maisBaixo = minimo(chamadas);
+var quantos = vetor(maximo(chamadas) - maisBaixo + 1, 0);
+para cada andar em chamadas { quantos[andar - maisBaixo] += 1; }
+para k em 1..quantos.tamanho() { quantos[k] += quantos[k - 1]; }
+var ordem = vetor(tamanho(chamadas), 0);
+para (var i = tamanho(chamadas) - 1; i >= 0; i--) {
+    var casa = chamadas[i] - maisBaixo;
+    quantos[casa]--;
+    ordem[quantos[casa]] = chamadas[i];
+}
+escreva(ordem);
