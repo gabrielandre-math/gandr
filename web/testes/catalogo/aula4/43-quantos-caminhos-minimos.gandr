@@ -1,0 +1,30 @@
+// quantos caminhos mais curtos existem entre duas estacoes (BFS contando)
+var rede = {
+    "Lapa": ["Gloria", "Centro"],
+    "Gloria": ["Lapa", "Catete"],
+    "Centro": ["Lapa", "Catete", "Praca"],
+    "Catete": ["Gloria", "Centro", "Flamengo"],
+    "Praca": ["Centro", "Flamengo"],
+    "Flamengo": ["Catete", "Praca", "Botafogo"],
+    "Botafogo": ["Flamengo"],
+};
+var dist: dicionario<texto, inteiro> = {};
+var vezes: dicionario<texto, inteiro> = {};
+var fila = ["Lapa"];
+dist["Lapa"] = 0;
+vezes["Lapa"] = 1;
+enquanto tamanho(fila) > 0 {
+    var u = fila.remover(0);
+    para cada v em rede[u] {
+        se nao (v em dist) {
+            dist[v] = dist[u] + 1;
+            vezes[v] = vezes[u];
+            fila.adicionar(v);
+        } senao se dist[v] == dist[u] + 1 {
+            vezes[v] = vezes[v] + vezes[u];
+        }
+    }
+}
+para cada est em rede.chaves() {
+    escreva(est, "a", dist[est], "paradas,", vezes[est], "caminho(s)");
+}

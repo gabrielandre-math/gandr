@@ -1,0 +1,49 @@
+// custo de emendar duas cordas = soma dos tamanhos. gastar o minimo (heap no vetor)
+var heap: inteiro[] = [];
+
+funcao sobe(k: inteiro) {
+    var i = k;
+    enquanto i > 0 {
+        var pai = (i - 1) / 2;
+        se heap[pai] <= heap[i] { retorna; }
+        heap[pai], heap[i] = heap[i], heap[pai];
+        i = pai;
+    }
+}
+
+funcao desce(k: inteiro) {
+    var i = k;
+    enquanto 2 * i + 1 < tamanho(heap) {
+        var f = 2 * i + 1;
+        se f + 1 < tamanho(heap) e heap[f + 1] < heap[f] { f = f + 1; }
+        se heap[i] <= heap[f] { retorna; }
+        heap[f], heap[i] = heap[i], heap[f];
+        i = f;
+    }
+}
+
+funcao poe(x: inteiro) {
+    heap.adicionar(x);
+    sobe(tamanho(heap) - 1);
+}
+
+funcao tira(): inteiro {
+    var menor = heap[0];
+    var ultimo = heap.removerUltimo();
+    se tamanho(heap) > 0 {
+        heap[0] = ultimo;
+        desce(0);
+    }
+    retorna menor;
+}
+
+para cada c em [8, 4, 6, 12, 3] { poe(c); }
+var custo = 0;
+enquanto tamanho(heap) > 1 {
+    var a = tira();
+    var b = tira();
+    escreva("emenda", a, "com", b);
+    custo += a + b;
+    poe(a + b);
+}
+escreva("custo total:", custo);

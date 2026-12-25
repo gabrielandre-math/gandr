@@ -1,0 +1,21 @@
+// busca binaria na resposta: menor velocidade para comer tudo em H horas
+const H = 8;
+var pencas = [3, 6, 7, 11, 5];
+
+funcao horas(vel) {
+    var t = 0;
+    para cada q em pencas {
+        t += (q + vel - 1) / vel;   // teto da divisao
+    }
+    retorna t;
+}
+
+var lo = 1;
+var hi = maximo(pencas);
+enquanto lo < hi {
+    var m = lo + (hi - lo) / 2;
+    var gasto = horas(m);
+    escreva("tenta", m, "por hora: gasta", gasto, "h");
+    se gasto <= H { hi = m; } senao { lo = m + 1; }
+}
+escreva("resposta:", lo);

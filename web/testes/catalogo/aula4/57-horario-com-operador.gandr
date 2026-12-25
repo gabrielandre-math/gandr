@@ -1,0 +1,48 @@
+/* TAD Horario: soma, diferenca e comparacao com os operadores da linguagem */
+classe Horario {
+    privado seg: inteiro;
+
+    construtor(h: inteiro, m: inteiro, s: inteiro = 0) {
+        se m > 59 ou s > 59 ou h < 0 { falhar ErroDeValor("horario invalido"); }
+        isto.seg = h * 3600 + m * 60 + s;
+    }
+
+    estatico deSegundos(t: inteiro): Horario {
+        retorna novo Horario(t / 3600, t % 3600 / 60, t % 60);
+    }
+
+    operador +(o: Horario): Horario {
+        retorna Horario.deSegundos((isto.seg + o.seg) % 86400);
+    }
+
+    operador -(o: Horario): Horario {
+        var dif = isto.seg - o.seg;
+        se dif < 0 { dif += 86400; }
+        retorna Horario.deSegundos(dif);
+    }
+
+    operador ==(o: Horario): logico { retorna isto.seg == o.seg; }
+    operador <(o: Horario): logico { retorna isto.seg < o.seg; }
+
+    privado dois(x: inteiro): texto {
+        retorna se x < 10 { "0" + texto(x) } senao { texto(x) };
+    }
+
+    paraTexto(): texto {
+        retorna isto.dois(isto.seg / 3600) + ":" + isto.dois(isto.seg % 3600 / 60) + ":" + isto.dois(isto.seg % 60);
+    }
+}
+
+var entrada = novo Horario(22, 15);
+var turno = novo Horario(6, 50, 30);
+var saida = entrada + turno;
+escreva("entrou", entrada, "saiu", saida);
+escreva("ficou", saida - entrada);
+escreva("saiu antes de entrar no relogio?", saida < entrada);
+var faixas = [saida, entrada, turno, novo Horario(12, 0)];
+escreva("primeiro do dia:", minimo(faixas));
+tente {
+    escreva(novo Horario(10, 75));
+} pegue (x: ErroDeValor) {
+    escreva("erro:", x.mensagem);
+}

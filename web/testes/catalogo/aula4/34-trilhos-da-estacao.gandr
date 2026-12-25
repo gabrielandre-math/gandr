@@ -1,0 +1,27 @@
+// vagoes chegam 1..n. da para sair na ordem pedida usando so um trilho sem saida?
+funcao possivel(ordem: inteiro[]): logico {
+    var trilho: inteiro[] = [];
+    var proximo = 1;
+    var log = "";
+    para cada quero em ordem {
+        enquanto proximo <= tamanho(ordem) e (trilho.vazio() ou trilho[tamanho(trilho) - 1] != quero) {
+            trilho.adicionar(proximo);
+            proximo += 1;
+            log += "E";
+        }
+        se trilho[tamanho(trilho) - 1] != quero {
+            escreva(ordem, "nao da, travou no", quero);
+            retorna falso;
+        }
+        trilho.removerUltimo();
+        log += "S";
+    }
+    escreva(ordem, "da:", log);
+    retorna verdadeiro;
+}
+
+var q = 0;
+se possivel([3, 2, 5, 4, 1]) { q++; }
+se possivel([4, 5, 1, 2, 3]) { q++; }
+se possivel([1, 2, 3, 4, 5]) { q++; }
+escreva(q, "ordens possiveis");
