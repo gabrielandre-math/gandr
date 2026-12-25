@@ -307,7 +307,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /** Duas variáveis que se revezam (`nota = nova`, e `nova` nasce de novo): o lugar é de cada nome, e não do vetor que ele tem na mão. */
   const lugarDoNome = new Map<string, string>();
   {
-    const vetores = (p: Passo) => { const ids = new Set(p.desenhos.flatMap((d) => (d.cena || d.forma !== 'vetor' ? [] : [d.id]))); return new Map([...p.desenhos.flatMap((d) => (ids.has(d.id) && !d.espera ? d.nomes.filter((n) => n.includes('.')).map((n) => [n, d.id] as const) : [])), ...variaveisDe(p).flatMap((v) => (ehRef(v.valor) && ids.has(v.valor.ref) ? [[v.nome, v.valor.ref] as const] : []))]); };
+    const vetores = (p: Passo) => { const ids = new Set(p.desenhos.flatMap((d) => (d.cena || !/^(vetor|matriz)$/.test(d.forma) ? [] : [d.id]))); return new Map([...p.desenhos.flatMap((d) => (ids.has(d.id) && !d.espera ? d.nomes.filter((n) => n.includes('.')).map((n) => [n, d.id] as const) : [])), ...variaveisDe(p).flatMap((v) => (ehRef(v.valor) && ids.has(v.valor.ref) ? [[v.nome, v.valor.ref] as const] : []))]); };
+    const tamanhoDele = (id: number) => t.tabela.get(id)?.join('x') ?? `${t.itens.get(id) ?? 0}`;
     let antes = new Map<string, number>();
     passos.forEach((p, i) => {
       const agora = vetores(p);
@@ -317,7 +318,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
           const outro = antes.get(nome);
           if (outro === undefined || outro === id || lugarDoNome.has(nome)) continue;
           const era = [...antes].find(([n, x]) => x === id && n !== nome)?.[0];
-          if (!era || lugarDoNome.has(era) || papelDe(outro) === papelDe(id) || (t.itens.get(outro) ?? 0) !== (t.itens.get(id) ?? 0)) continue;
+          if (!era || lugarDoNome.has(era) || papelDe(outro) === papelDe(id) || tamanhoDele(outro) !== tamanhoDele(id)) continue;
           lugarDoNome.set(nome, papelDe(outro)).set(era, papelDe(id));
         }
       antes = agora;

@@ -1,0 +1,19 @@
+// Os reparos mais urgentes saem primeiro. O número menor é o mais urgente.
+importar { FilaDePrioridade } de estruturas;
+var pedidos = novo FilaDePrioridade<(texto, texto)>();
+var porAndar: dicionario<texto, inteiro> = {};
+funcao pede(andar: texto, oque: texto, urgencia: inteiro) {
+    pedidos.enfileirar((andar, oque), urgencia);
+    se nao porAndar.contem(andar) { porAndar[andar] = 0; }
+    porAndar[andar] += 1;
+}
+pede("3 andar", "goteira", 4);
+pede("terreo", "elevador", 1);
+pede("5 andar", "interfone", 7);
+pede("3 andar", "tomada", 2);
+pede("terreo", "portao", 3);
+enquanto nao pedidos.vazio() {
+    var (andar, oque) = pedidos.desenfileirar();
+    porAndar[andar] -= 1;
+    escreva("${oque} (${andar}), faltam ${porAndar[andar]}");
+}
