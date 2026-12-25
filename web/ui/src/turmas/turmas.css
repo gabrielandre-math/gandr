@@ -1063,10 +1063,6 @@ a.bt {
   height: 38px;
   font-size: 14.5px;
 }
-.pc-entrada .tm-ver {
-  margin-right: -6px;
-  height: 26px;
-}
 .tm-erro {
   margin: 0;
   color: var(--erro);
@@ -1750,7 +1746,7 @@ a.bt {
   :is(.tm-conta, .tm-fora) .pc-entrada {
     min-height: 42px;
   }
-  :is(.tm-conta, .tm-fora) .pc-entrada .tm-ver {
+  :is(.tm-conta, .tm-fora) .pc-entrada .pc-ver {
     min-height: 32px;
   }
   :is(.tm-conta, .tm-fora) .pc-selecao {
