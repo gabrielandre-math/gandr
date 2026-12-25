@@ -273,6 +273,20 @@ pub struct DaCena {
     pub apontados: Vec<Apontado>,
     /// Desses, os que são campo de um objeto (`topo`), e não variável.
     pub campos: Vec<(u64, Txt)>,
+    /// Os que só guardam uma posição por onde outra variável passou.
+    pub guardados: Vec<(u64, Txt)>,
+    /// Os que não indexam nada: só limitam quem indexa.
+    pub fracos: Vec<(u64, Txt)>,
+    /// Com que índices o programa lê cada vetor, cada um pelo número dele.
+    pub indices: HashMap<u64, Vec<usize>>,
+    /// Os vetores que guardam uma tabela, com as casas de cada linha dela.
+    pub dobras: HashMap<u64, usize>,
+    /// Os vetores de textos do mesmo tamanho lidos como linha e coluna.
+    pub letreiros: HashMap<u64, Letreiro>,
+    /// As listas escritas no próprio `para cada`, que nenhuma variável segura.
+    pub listas: Vec<ListaDaVolta>,
+    /// Os limites de uma busca que não é num vetor: `a`, `b` e o meio deles.
+    pub retas: Vec<Reta>,
     /// As casas que a volta de agora já percorreu (ou que uma recursão que
     /// volta atrás escolheu e ainda não desfez), de cada vetor.
     pub passadas: HashMap<u64, Vec<usize>>,
@@ -280,6 +294,35 @@ pub struct DaCena {
     /// vazio quando o começo passou do fim.
     pub trechos: HashMap<(u64, u8), (i64, i64)>,
     pub letras: Vec<LetrasVistas>,
+}
+
+/// Uma grade em que cada linha é um texto: um mapa, um labirinto, um desenho.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Letreiro {
+    pub lidas: Vec<(usize, usize)>,
+    /// As casas que uma tabela paralela diz que já foram visitadas.
+    pub passadas: Vec<(usize, usize)>,
+}
+
+/// A lista de `para cada x em [3, 1, 2]`, enquanto o laço roda.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListaDaVolta {
+    /// O número do laço no programa.
+    pub laco: usize,
+    pub nome: Txt,
+    pub itens: Vec<Visto>,
+    pub onde: usize,
+    /// A função do laço espera por outra.
+    pub espera: bool,
+}
+
+/// Um intervalo de números que encolhe pela metade: os nomes e os valores do
+/// começo, do fim e do meio.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reta {
+    pub nomes: [Txt; 3],
+    pub valores: [Option<Visto>; 3],
+    pub espera: bool,
 }
 
 /// Um texto que a função de agora lê letra por letra.
@@ -291,6 +334,7 @@ pub struct LetrasVistas {
     pub total: usize,
     pub marcas: Marcas<usize>,
     pub apontados: Vec<(Txt, i64)>,
+    pub guardados: Vec<Txt>,
     pub trecho: Option<(i64, i64)>,
 }
 

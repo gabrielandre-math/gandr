@@ -12,12 +12,12 @@ use gandr_vm::desenho::painel::{self, Conteudo, Grade, Tabela};
 use gandr_vm::desenho::{self, CorNo, Desenho};
 use gandr_vm::nativo::Vista;
 use gandr_vm::{
-    Caixa, Captura, Controle, ErroExec, LetrasVistas, Marcas, NativoVisto, Numeracao, Observador,
-    Retrato, Txt, Visto, Vm,
+    Caixa, Captura, Controle, ErroExec, LetrasVistas, ListaDaVolta, Marcas, NativoVisto, Numeracao,
+    Observador, Retrato, Txt, Visto, Vm,
 };
 
 use crate::json::Json;
-use crate::rastreio::localizar;
+use crate::rastreio::{localizar, visto_json};
 use crate::{nova_vm, Projeto};
 
 fn numeros(xs: &[usize]) -> Json {
@@ -512,6 +512,12 @@ fn apontados_da_grade(r: &Retrato, g: &Grade, cena: bool) -> Json {
                 if campo {
                     j.inserir("campo", true);
                 }
+                if cena && r.usos.cena.guardados.contains(&(g.id, nome.clone())) {
+                    j.inserir("guarda", true);
+                }
+                if cena && r.usos.cena.fracos.contains(&(g.id, nome.clone())) {
+                    j.inserir("limite", true);
+                }
                 j
             })
             .collect(),
@@ -595,15 +601,56 @@ pub fn painel_da_cena_json(r: &Retrato) -> (Json, Json) {
     itens_json(r, painel::painel_da_cena(r), true)
 }
 
+/// As listas escritas nos laços abertos, para a cena.
+pub fn listas_da_cena_json(r: &Retrato) -> Option<Json> {
+    let um = |l: &ListaDaVolta| {
+        let itens = l.itens.iter().map(visto_json);
+        let mut j = Json::objeto()
+            .com("laco", l.laco)
+            .com("nome", &*l.nome)
+            .com("itens", Json::Lista(itens.collect()))
+            .com("onde", l.onde);
+        if l.espera {
+            j.inserir("espera", true);
+        }
+        j
+    };
+    let ls = &r.usos.cena.listas;
+    (!ls.is_empty()).then(|| Json::Lista(ls.iter().map(um).collect()))
+}
+
+/// O intervalo de uma busca pela metade, para a cena.
+pub fn retas_da_cena_json(r: &Retrato) -> Option<Json> {
+    let x = r.usos.cena.retas.first()?;
+    let valores = x
+        .valores
+        .iter()
+        .map(|v| v.as_ref().map_or(Json::Nulo, visto_json));
+    let mut j = Json::objeto()
+        .com(
+            "nomes",
+            Json::Lista(x.nomes.iter().map(|n| Json::from(&**n)).collect()),
+        )
+        .com("valores", Json::Lista(valores.collect()));
+    if x.espera {
+        j.inserir("espera", true);
+    }
+    Some(j)
+}
+
 /// Os textos que a função de agora lê letra por letra, para a cena.
 pub fn letras_da_cena_json(r: &Retrato) -> Option<Json> {
     let ls = &r.usos.cena.letras;
     let um = |t: &LetrasVistas| {
         let apontados = t.apontados.iter().map(|(n, v)| {
-            Json::objeto()
+            let mut j = Json::objeto()
                 .com("nome", &**n)
                 .com("eixo", 0usize)
-                .com("valor", *v)
+                .com("valor", *v);
+            if t.guardados.contains(n) {
+                j.inserir("guarda", true);
+            }
+            j
         });
         let mut j = Json::objeto()
             .com("nome", t.nome.as_str())
@@ -616,6 +663,35 @@ pub fn letras_da_cena_json(r: &Retrato) -> Option<Json> {
         j
     };
     (!ls.is_empty()).then(|| Json::Lista(ls.iter().map(um).collect()))
+}
+
+/// Com que índices o programa lê a grade e, num vetor de textos que é um
+/// quadro de letras, as casas dele em uso.
+fn da_grade_na_cena(r: &Retrato, g: &Grade, j: &mut Json) {
+    if g.forma != "vetor" {
+        return;
+    }
+    if let Some(xs) = r.usos.cena.indices.get(&g.id) {
+        j.inserir(
+            "indices",
+            Json::Lista(xs.iter().map(|&n| Json::from(n)).collect()),
+        );
+    }
+    if let Some(&k) = r.usos.cena.dobras.get(&g.id) {
+        j.inserir("dobra", k);
+    }
+    if let Some(l) = r.usos.cena.letreiros.get(&g.id) {
+        let casas = |xs: &[(usize, usize)]| {
+            let uma = |&(a, b): &(usize, usize)| {
+                Json::Lista(vec![Json::from(a), Json::from(b), Json::from(b)])
+            };
+            Json::Lista(xs.iter().map(uma).collect())
+        };
+        let x = Json::objeto()
+            .com("lidas", casas(&l.lidas))
+            .com("passadas", casas(&l.passadas));
+        j.inserir("letreiro", x);
+    }
 }
 
 fn trecho_json((de, ate): (i64, i64)) -> Json {
@@ -708,6 +784,9 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                 j.inserir("espera", true);
             }
             let vetor = !matches!(i.conteudo, Conteudo::Cena(_));
+            if let (true, Conteudo::Grade(g)) = (cena, &i.conteudo) {
+                da_grade_na_cena(r, g, &mut j);
+            }
             for (eixo, campo) in [(0, "trecho"), (1, "trechoColunas")] {
                 if let (true, true, Some(t)) = (cena, vetor, r.usos.cena.trechos.get(&(i.id, eixo)))
                 {
