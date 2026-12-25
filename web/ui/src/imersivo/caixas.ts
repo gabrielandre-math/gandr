@@ -1,10 +1,10 @@
 // As variáveis em caixas e as estruturas que não cabem grandes.
-import { cortar } from './acontecimentos';
+import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { indicesNaCena, novo } from './arranjo';
 import { ehRef, variaveisDe, type Desenho, type Passo, type Valor } from './rastro';
-import { emTexto } from './nome';
+import { emCasa, emTexto } from './nome';
 import type { Bloco } from './planta';
-import { emLetras, larguraDe, nota } from './medidas';
+import { emLetras, escritaDe, janela, larguraDe, nota, tamanhoDaCasa, type Tamanhos } from './medidas';
 
 /** Quantas variáveis soltas cabem com letra legível. */
 export const MAXIMO_DE_CAIXAS = { pc: 24, telefone: 18 };
@@ -101,12 +101,6 @@ export function blocoDaAnonima(cs: CaixaDeVariavel[], maximo: number): Bloco {
   };
 }
 
-/** Uma estrutura que a linha de agora não usa, quando nem tudo cabe: o nome e os valores, numa linha só. */
-export interface Recolhida {
-  id: number | string;
-  nome: string;
-  texto: string;
-}
 /** Uma lista que não cabe em `n` letras mostra o primeiro e os últimos: é no fim que o programa costuma pôr. */
 export function semOMeio(itens: Valor[], p: Passo, n: number, conjunto: boolean): string {
   const [abre, fecha] = conjunto ? ['{', '}'] : ['[', ']'];
@@ -119,43 +113,91 @@ export function semOMeio(itens: Valor[], p: Passo, n: number, conjunto: boolean)
   }
   return cortar(inteiro, n);
 }
-export function recolher(d: Desenho, p: Passo, estreita: boolean): Recolhida {
+/** Uma coleção que não cabe grande vira uma tira de casas; o resto, o nome e os valores numa linha só. */
+export interface Recolhida {
+  id: number | string;
+  nome: string;
+  texto: string;
+  /** As casas da tira, com o mesmo lugar do começo ao fim. */
+  tira?: { casas: { chave: string; texto: string; par?: string; usado: number; apagado: number }[]; de: number; total: number; w: number; par: number; n: number; vazia: string };
+}
+/** O alto de uma casa da tira, e o vão entre duas. */
+const TIRA = 46;
+const VAO_DA_TIRA = 5;
+/** O que pode virar tira: vetor, tupla, conjunto e dicionário. */
+export const viraTira = (d: Desenho, p: Passo) => !d.cena && d.forma !== 'matriz' && !!(p.montao[String(d.id)]?.itens || p.montao[String(d.id)]?.entradas);
+export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Recolhida {
+  const p = e.passo;
   const o = p.montao[String(d.id)];
   const letras = estreita ? 30 : 38;
+  const nome = d.rotulo ?? (d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, ''));
+  if (viraTira(d, p)) {
+    const xs = o.itens ?? o.entradas!.map((x) => x[1]);
+    const escrita = escritaDe(p, t.pelaClasse.has(d.id));
+    const { w, cabe } = tamanhoDaCasa(Math.min(16, t.letras.get(d.id) || 1), TIRA, 18);
+    const par = o.entradas ? Math.min(150, Math.max(TIRA, larguraDe(t.chaves.get(d.id) || 1, 22) + 16)) : 0;
+    const maximo = Math.max(1, t.itens.get(d.id) ?? xs.length);
+    const n = Math.min(maximo, Math.max(2, Math.floor(((estreita ? 780 : 1100) - larguraDe(nome.length + 1, 25)) / (w + par + VAO_DA_TIRA))));
+    // sem nada em uso, o fim: é ali que o programa costuma pôr
+    const [de, ate] = janela(d.marcas?.lidas.length || d.marcas?.escritas.length || d.apontados?.length ? d : { apontados: [{ nome: '', eixo: 0, valor: xs.length - 1 }] }, 0, xs.length, n);
+    const usada = (k: number) => !!d.marcas?.passadas.some(([a, b]) => k >= a && k <= b);
+    const casas = xs.slice(de, ate).map((v, i) => ({ chave: chaveDaCasa(d, p, e.pecas, 0, de + i), texto: cortar(escrita(v), cabe), par: o.entradas ? cortar(emCasa(o.entradas[de + i][0], p), Math.floor((par - 12) / 13.2)) : undefined, usado: usada(de + i) ? 1 : 0, apagado: v.texto === 'falso' && v.tipo === 'lógico' ? 0.5 : 0 }));
+    return { id: d.id, nome, texto: '', tira: { casas, de, total: xs.length, w, par, n, vazia: `vazio:${d.id}` } };
+  }
   const pecas = d.cena?.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && (!q.papel || q.papel === 'valor'))) && q.texto).map((q) => q.texto!) ?? [];
   const texto = d.forma === 'matriz' ? `${d.grade!.length} linhas` : d.cena && !o?.itens ? [...new Set(pecas)].join(', ') || 'sem itens' : o?.itens && o.tipo !== 'tupla' ? semOMeio(o.itens, p, letras, o.tipo === 'conjunto') : o ? emTexto({ ref: d.id }, p) : '';
-  return { id: d.id, nome: d.rotulo ?? (d.nomes[0] ? cortar(d.nomes[0], 18) : (d.titulo || d.forma).replace(/\s*#\d+$/, '')), texto: cortar(texto, letras) };
+  return { id: d.id, nome, texto: cortar(texto, letras) };
 }
 /** Quantas ficam à vista recolhidas; das outras fica a conta. */
-export const RECOLHIDAS = 10;
+const RECOLHIDAS = 10;
 export function blocoDeRecolhidas(rs: Recolhida[], maximo: number, tam: number): Bloco {
-  const linhas: { r: Recolhida; x: number }[][] = [];
+  const linhas: { rs: { r: Recolhida; x: number }[]; h: number }[] = [];
   let x = 0;
   let larga = 0;
+  const larguraDaTira = (t: NonNullable<Recolhida['tira']>) => t.n * (t.w + t.par + VAO_DA_TIRA) - VAO_DA_TIRA + (t.n < t.total ? 44 : 0);
+  // o lugar de cada uma é sempre o mesmo, com muitos ou poucos itens
   for (const r of rs.slice(0, RECOLHIDAS)) {
-    const w = larguraDe(r.nome.length + 1 + r.texto.length, tam);
+    const w = larguraDe(r.nome.length + 1, tam) + (r.tira ? larguraDaTira(r.tira) : larguraDe(r.texto.length, tam));
     if (!linhas.length || x + w > maximo) {
-      linhas.push([]);
+      linhas.push({ rs: [], h: 42 });
       x = 0;
     }
-    linhas[linhas.length - 1].push({ r, x });
+    const l = linhas[linhas.length - 1];
+    l.rs.push({ r, x });
+    if (r.tira) l.h = TIRA + 14;
     x += w + 48;
     larga = Math.max(larga, x - 48);
   }
-  const H = linhas.length * 42 + (rs.length > RECOLHIDAS ? 34 : 0) + 16;
+  const H = linhas.reduce((s, l) => s + l.h, 0) + (rs.length > RECOLHIDAS ? 34 : 0) + 12;
   return {
     w: larga,
     h: H,
+    letra: tam < 28 ? tam / 30 : 0.8,
     por(m, cx, cy) {
-      linhas.forEach((l, i) => {
-        const y = cy - H / 2 + 21 + i * 42;
-        for (const { r, x } of l) {
+      let topo = cy - H / 2;
+      for (const l of linhas) {
+        const y = topo + l.h / 2;
+        topo += l.h;
+        for (const { r, x } of l.rs) {
           const x0 = cx - larga / 2 + x;
-          m.set(`recolhida:${r.id}:nome`, novo({ forma: 'texto', x: x0, y, anc: 'e', texto: r.nome, tam, peso: 600, apagado: 0.2 }));
-          m.set(`recolhida:${r.id}`, novo({ forma: 'texto', x: x0 + larguraDe(r.nome.length + 1, tam), y, anc: 'e', texto: r.texto, tam, apagado: 0.45 }));
+          m.set(`recolhida:${r.id}:nome`, novo({ forma: 'texto', x: x0, y, anc: 'e', texto: r.nome, tam: r.tira ? Math.min(tam, 26) : tam, peso: 600, apagado: 0.2 }));
+          let x1 = x0 + larguraDe(r.nome.length + 1, tam);
+          if (!r.tira) {
+            m.set(`recolhida:${r.id}`, novo({ forma: 'texto', x: x1, y, anc: 'e', texto: r.texto, tam, apagado: 0.45 }));
+            continue;
+          }
+          const t = r.tira;
+          if (t.de > 0) m.set(`recolhida:${r.id}:antes`, novo({ forma: 'texto', x: x1 - 6, y, anc: 'd', texto: '…', tam: 24, apagado: 0.4 }));
+          for (const c of t.casas) {
+            if (c.par !== undefined) m.set(`chave:${c.chave}`, novo({ x: x1 + t.par / 2, y, w: t.par - 3, h: TIRA, esp: 12, texto: c.par, tam: 22, apagado: 0.3 }));
+            m.set(c.chave, novo({ x: x1 + t.par + t.w / 2, y, w: t.w, h: TIRA, esp: 16, texto: c.texto, tam: 24, usado: c.usado, apagado: c.apagado, entra: [30, 0], sai: [-30, 0] }));
+            x1 += t.w + t.par + VAO_DA_TIRA;
+          }
+          if (!t.casas.length) m.set(t.vazia, novo({ x: x1 + t.w / 2, y, w: t.w, h: TIRA, oco: 1, apagado: 0.4 }));
+          if (t.de + t.casas.length < t.total) m.set(`recolhida:${r.id}:depois`, novo({ forma: 'texto', x: x1 + 4, y, anc: 'e', texto: '…', tam: 24, apagado: 0.4 }));
         }
-      });
-      if (rs.length > RECOLHIDAS) nota(m, 'maisRecolhidas', `mais ${rs.length - RECOLHIDAS} estruturas`, cx, cy + H / 2 - 28);
+      }
+      if (rs.length > RECOLHIDAS) nota(m, 'maisRecolhidas', `mais ${rs.length - RECOLHIDAS} estruturas`, cx, cy + H / 2 - 20);
     },
   };
 }
