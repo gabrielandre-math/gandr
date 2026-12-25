@@ -1,0 +1,10 @@
+funcao bits(n: inteiro): texto {
+    retorna se n < 2 { texto(n) } senao { bits(n / 2) + texto(n % 2) };
+}
+funcao valor(b: texto, i: inteiro, acumulado: inteiro): inteiro {
+    retorna se i == tamanho(b) { acumulado } senao { valor(b, i + 1, 2 * acumulado + inteiro(texto(b[i]))) };
+}
+para cada n em [0, 5, 18, 100] {
+    var b = bits(n);
+    escreva(n, "=", b, "->", valor(b, 0, 0));
+}

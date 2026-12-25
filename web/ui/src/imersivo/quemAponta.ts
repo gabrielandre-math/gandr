@@ -24,12 +24,17 @@ export function comOsNomesDe(d: Desenho, antes: Desenho): Desenho {
     if (!la || !aqui || !texto) continue;
     const [[x0, y0], [x1, y1]] = [centro(la), centro(aqui)];
     const novo = andar(texto, x1 - x0, y1 - y0);
-    // no lugar dele nasceu uma peça: escrito em cima dela, ninguém o leria
-    if (pecas.some((q) => q.tipo === 'caixa' && Math.abs(q.x! + q.largura! / 2 - novo.x!) < q.largura! / 2 + 4 + novo.texto!.length * 7 && Math.abs(q.y! + q.altura! / 2 - novo.y!) < q.altura! / 2)) continue;
-    // outro nome já está ali: um em cima do outro, sem mais uma seta
-    const ja = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < 40 && Math.abs(q.y! - novo.y!) < 14);
-    const emCima = novo.y! < y1;
-    pecas = ja.length ? [...pecas, { ...novo, y: emCima ? Math.min(...ja.map((q) => q.y!)) - 15 : Math.max(...ja.map((q) => q.y!)) + 15 }] : [...pecas, novo, ...mais.filter((q) => q !== texto).map((q) => andar(q, x1 - x0, y1 - y0))];
+    // no lugar dele há uma peça: escrito em cima dela, ninguém o leria
+    const meia = novo.texto!.length * 3.8;
+    const [cx, cy] = [novo.x! + (novo.ancora === 'start' ? meia : novo.ancora === 'end' ? -meia : 0), novo.y!];
+    const tapa = (q: Peca) => (q.tipo === 'caixa' ? [q.largura! / 2, q.altura! / 2] : q.tipo === 'circulo' ? [q.r!, q.r!] : [0, 0]);
+    if (pecas.some((q) => tapa(q)[0] && Math.abs(centro(q)[0] - cx) < tapa(q)[0] + meia && Math.abs(centro(q)[1] - cy) < tapa(q)[1] + 2)) continue;
+    // outros nomes já estão ali: vai para fora da fila deles, sem mais uma seta
+    const nomes = pecas.filter((q) => q.tipo === 'texto' && q.chave?.startsWith('nome:') && Math.abs(q.x! - novo.x!) < Math.max(40, (q.texto!.length + novo.texto!.length) * 3.8 + 4));
+    const sentido = novo.y! < y1 ? -1 : 1;
+    let y = novo.y!;
+    for (let ja = nomes.find((q) => Math.abs(q.y! - y) < 14); ja; ja = nomes.find((q) => Math.abs(q.y! - y) < 14)) y = ja.y! + 15 * sentido;
+    pecas = y !== novo.y ? [...pecas, { ...novo, y }] : [...pecas, novo, ...mais.filter((q) => q !== texto).map((q) => andar(q, x1 - x0, y1 - y0))];
     ficam.push([nome, chave]);
   }
   if (!ficam.length) return d;

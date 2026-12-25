@@ -1,0 +1,26 @@
+// sem recursao: blocos de 1, 2, 4... entre dois vetores que trocam de papel
+var fonte = [14, 3, 29, 8, 21, 1, 17];
+var destino = vetor(7, 0);
+var bloco = 1;
+enquanto bloco < 7 {
+    var ini = 0;
+    enquanto ini < 7 {
+        var meio = minimo(ini + bloco, 7);
+        var fim = minimo(ini + 2 * bloco, 7);
+        var a = ini;
+        var b = meio;
+        para k em ini..fim {
+            se a < meio e (b >= fim ou fonte[a] <= fonte[b]) {
+                destino[k] = fonte[a];
+                a += 1;
+            } senao {
+                destino[k] = fonte[b];
+                b += 1;
+            }
+        }
+        ini += 2 * bloco;
+    }
+    fonte, destino = destino, fonte;
+    escreva("blocos de", bloco * 2, fonte);
+    bloco *= 2;
+}

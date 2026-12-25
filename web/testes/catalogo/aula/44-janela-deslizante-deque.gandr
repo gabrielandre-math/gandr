@@ -1,0 +1,15 @@
+// maior preco em cada 3 dias seguidos; o deque mora num vetor de indices com dois ponteiros
+var preco = [5, 3, 8, 7, 2, 6, 1, 9];
+const JANELA = 3;
+var dq = vetor(8, -1);
+var L = 0;
+var R = -1;
+var maiores: inteiro[] = [];
+para dia em 0..tamanho(preco) {
+    enquanto L <= R e preco[dq[R]] <= preco[dia] { R -= 1; }
+    R += 1;
+    dq[R] = dia;
+    se dq[L] <= dia - JANELA { L += 1; }
+    se dia >= JANELA - 1 { maiores.adicionar(preco[dq[L]]); }
+}
+escreva(maiores);

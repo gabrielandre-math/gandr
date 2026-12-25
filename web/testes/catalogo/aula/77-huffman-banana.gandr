@@ -1,0 +1,39 @@
+classe Broto {
+    letra: texto;
+    vezes: inteiro;
+    zero: Broto? = nulo;
+    um: Broto? = nulo;
+    construtor(letra: texto, vezes: inteiro) { isto.letra = letra; isto.vezes = vezes; }
+}
+
+funcao tiraMenor(mato: Broto[]): Broto {
+    var m = 0;
+    para i em 1..tamanho(mato) { se mato[i].vezes < mato[m].vezes { m = i; } }
+    retorna mato.remover(m);
+}
+
+funcao anotaCodigos(b: Broto, codigo: texto, tabela: dicionario<texto, texto>) {
+    se b.zero == nulo { tabela[b.letra] = codigo; retorna; }
+    anotaCodigos(b.zero!, codigo + "0", tabela);
+    anotaCodigos(b.um!, codigo + "1", tabela);
+}
+
+const PALAVRA = "bananada";
+var vezes: dicionario<texto, inteiro> = {};
+para cada c em PALAVRA { vezes[texto(c)] = vezes.obter(texto(c), 0) + 1; }
+var mato: Broto[] = [];
+para cada (l, v) em vezes { mato.adicionar(novo Broto(l, v)); }
+enquanto tamanho(mato) > 1 {
+    var a = tiraMenor(mato);
+    var b = tiraMenor(mato);
+    var junto = novo Broto(a.letra + b.letra, a.vezes + b.vezes);
+    junto.zero = a;
+    junto.um = b;
+    mato.adicionar(junto);
+}
+var tabela: dicionario<texto, texto> = {};
+anotaCodigos(mato[0], "", tabela);
+escreva(tabela);
+var bits = "";
+para cada c em PALAVRA { bits += tabela[texto(c)]; }
+escreva(bits, tamanho(bits), "bits em vez de", 8 * tamanho(PALAVRA));

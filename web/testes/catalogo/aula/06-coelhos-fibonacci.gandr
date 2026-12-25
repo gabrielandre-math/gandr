@@ -1,0 +1,13 @@
+// posicao 0 fica vazia: mes 1, mes 2, ...
+var casais: inteiro[] = vetor(13, 0);
+casais[1] = 1;
+casais[2] = 1;
+para mes de 3 ate 12 {
+    casais[mes] = casais[mes - 1] + casais[mes - 2];
+}
+var primeiroMesCheio = 0;
+para mes de 12 ate 1 passo -1 {
+    se casais[mes] >= 50 { primeiroMesCheio = mes; }
+}
+escreva("casais por mes:", casais.fatiar(1, 13));
+escreva("passa de 50 no mes", primeiroMesCheio);

@@ -1,0 +1,26 @@
+var segue: dicionario<texto, texto[]> = {
+    "u": ["v", "x"], "v": ["y"], "x": ["v"], "y": ["x"], "w": ["y", "z"], "z": ["z"],
+};
+var chegou: dicionario<texto, inteiro> = {};
+var saiu: dicionario<texto, inteiro> = {};
+var relogio = 0;
+
+funcao mergulha(vert: texto) {
+    relogio += 1;
+    chegou[vert] = relogio;
+    para cada viz em segue[vert] {
+        se viz em saiu { continua; }
+        se viz em chegou {
+            escreva("ciclo pela aresta", vert, viz);
+        } senao {
+            mergulha(viz);
+        }
+    }
+    relogio += 1;
+    saiu[vert] = relogio;
+}
+
+para cada vert em segue.chaves() {
+    se nao chegou.contem(vert) { mergulha(vert); }
+}
+para cada (vert, t) em chegou { escreva(vert, "${t}/${saiu[vert]}"); }
