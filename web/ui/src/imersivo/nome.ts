@@ -150,6 +150,8 @@ export function anotarNomes(passos: Passo[]) {
   const comClasse = new Set<string>();
   /** De cada classe, os números que mudam depois que o objeto nasceu. */
   const mudam = new Map<string, Set<string>>();
+  /** As classes com um campo que começa nulo e depois leva a um objeto de outra classe: a lista, e não o nó. */
+  const donas = new Set<string>();
   const antes = new Map<string, Passo['montao'][string]>();
   const vazio = (v: Valor) => !ehRef(v) && (v.tipo === 'nulo' || v.texto === '""');
   for (const p of passos) {
@@ -162,6 +164,8 @@ export function anotarNomes(passos: Passo[]) {
       if (!velha?.campos || velha === o) continue;
       for (const [n, v] of Object.entries(o.campos)) {
         const x = velha.campos[n];
+        const outra = x?.tipo === 'nulo' && ehRef(v) ? p.montao[String(v.ref)]?.classe : undefined;
+        if (outra && outra !== o.classe) donas.add(o.classe ?? '');
         if (!x || semNome.has(`${o.classe}.${n}`)) continue;
         if (!ehRef(v) && !ehRef(x) && v.texto !== x.texto && v.tipo !== 'texto') (mudam.get(o.classe ?? '') ?? mudam.set(o.classe ?? '', new Set()).get(o.classe ?? '')!).add(n);
         if (ehRef(v) || ehRef(x) ? v.ref !== x.ref && p.montao[String(v.ref ?? x.ref)]?.classe !== o.classe : v.tipo === 'texto' && vazio(x) && !vazio(v)) semNome.add(`${o.classe}.${n}`);
@@ -171,6 +175,9 @@ export function anotarNomes(passos: Passo[]) {
   // o caixa 2 é o caixa 2 com qualquer saldo: quem tem um número que o identifica se chama só por ele
   for (const o of antes.values()) {
     const m = mudam.get(o.classe ?? '');
+    // um contador não é o nome de quem conta: a lista com `total = 0` não é "o 0"
+    const seus = Object.entries(o.campos!).filter(([, v]) => !ehRef(v) && v.tipo !== 'nulo');
+    if (m && donas.has(o.classe ?? '') && seus.length === 1 && m.has(seus[0][0])) semNome.add(`${o.classe}.${seus[0][0]}`);
     if (m && Object.entries(o.campos!).some(([n, v]) => !m.has(n) && v.tipo === 'inteiro' && /^(numero|num|id|codigo|cod|chave|conta)_?$/i.test(n))) for (const n of m) semNome.add(`${o.classe}.${n}`);
   }
   if (semNome.size) for (const p of passos) p.semNome = semNome;
