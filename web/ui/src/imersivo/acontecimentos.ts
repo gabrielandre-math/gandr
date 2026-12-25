@@ -10,7 +10,7 @@ import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { varianteSemDados } from '../paineis/valores';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, ultimasQueCabem, type Feita, type Linha } from './contas';
-import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
+import { ehLigacao, ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
 import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
 import { comOsNomesDe } from './quemAponta';
@@ -186,10 +186,11 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   }
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
   // um nó que só guarda uma lista de valores se diz por ela
-  const guarda = noDesenho || !filhosDe(p, v.ref!).length ? undefined : valoresDoNo(v.ref!, p.montao);
+  const eNo = filhosDe(p, v.ref!).length > 0 && !ehLigacao(p, v.ref!);
+  const guarda = noDesenho || !eNo ? undefined : valoresDoNo(v.ref!, p.montao);
   if (guarda) return cortar(guarda, 34);
   // um nó se chama pelo valor que guarda; os outros objetos, pelo que identifica cada um
-  const campo = filhosDe(p, v.ref!).length ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico') : undefined;
+  const campo = eNo ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico') : undefined;
   return campo ? campo.texto! : nomeNaFrase(p, v.ref!);
 };
 /** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
@@ -851,6 +852,13 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   let devolvidos: string[] = [];
   let troca = null as Troca | null;
   const repetiu = new Map<string, number>();
+  const jaNasceCom = new Map<string, boolean>();
+  /** `maior: inteiro = 0;` numa classe do arquivo. */
+  const nasceCom = (arquivo: string | undefined, campo: string) => {
+    const k = `${arquivo ?? ''}|${campo}`;
+    if (!jaNasceCom.has(k)) jaNasceCom.set(k, de(arquivo).some((l) => new RegExp(`(?:^|\\s)${literalmente(campo)}\\s*:[^;=(){}]*=`, 'u').test(l) && !/^\s*(?:var|const)\b/.test(l)));
+    return jaNasceCom.get(k)!;
+  };
   const contagem = { compara: 0, troca: 0, chama: 0 };
   /** A última troca: em que vetores ela aconteceu, com quais posições e em que momento terminou. */
   let ultimaTroca = { ids: new Set<number>(), par: '', fim: -1 };
@@ -1412,8 +1420,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const nome = quem && quem !== 'isto' ? quem : o.classe && valorDoObjeto(a, Number(id)) !== o.classe ? `${o.classe} ${valorDoObjeto(a, Number(id))}` : (o.classe ?? 'objeto');
         const dele = (campo: string) => (quem && quem !== 'isto' ? `${quem}.${campo}` : quem ? campo : `${campo} de ${nome}`);
         for (const [campo, x] of Object.entries(o.campos)) {
-          // no construtor, `isto.x = x` é a primeira vez que o campo recebe alguma coisa
-          const primeiro = obra === Number(id) && /^(nulo|0|0\.0|falso|"")$/.test(v.campos[campo]?.texto ?? 'nulo') && !ehRef(v.campos[campo]) && new RegExp(`^isto\\.${literalmente(campo)}\\s*=(?!=)`).test(trecho.trim());
+          // no construtor, `isto.x = x` é a primeira vez que o campo recebe alguma coisa, a não ser que a classe já diga com quanto ele nasce
+          const primeiro = !nasceCom(b.arquivo, campo) && obra === Number(id) && /^(nulo|0|0\.0|falso|"")$/.test(v.campos[campo]?.texto ?? 'nulo') && !ehRef(v.campos[campo]) && new RegExp(`^isto\\.${literalmente(campo)}\\s*=(?!=)`).test(trecho.trim());
           const antes = primeiro ? undefined : v.campos[campo];
           if (mesmo(antes, x) || (!ehRef(x) && !ehRef(antes) && antes?.texto === x.texto)) continue;
           const alvo = { objeto: Number(id), pecas: [`valor:${id}:${campo}`, `no:${id}`], onde: dele(campo) };

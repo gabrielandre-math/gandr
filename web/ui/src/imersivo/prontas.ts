@@ -314,7 +314,8 @@ export function abrirConstrutores(passos: Passo[], linhas: (arquivo?: string) =>
       const seus = new Set(['isto', ...[...corpo.matchAll(/\b(?:var|const)\s+([\p{L}_][\p{L}\d_]*)/gu)].map((x) => x[1])]);
       const escreve = [...corpo.matchAll(/(?:^|[;{}\n])\s*([\p{L}_][\p{L}\d_]*)[\p{L}\d_.[\]!]*\s*(?:[-+*/%]|\*\*)?=(?![=>])/gu)].some((x) => !seus.has(x[1]));
       const decide = /\b(?:enquanto|repita|fazer)\b/.test(corpo);
-      const conta = /\bisto\.[\p{L}_][\p{L}\d_]*\s*=(?!=)[^;\n]*[\p{L}\d_)\]]\s*[-+*/%]\s*[\p{L}\d_(]/u.test(corpo.replace(/\([^()]*\)/g, '()'));
+      // `isto.total += x`, ou a soma numa variável dele, é uma conta em cada volta
+      const conta = /[\p{L}\d_\]]\s*(?:[-+*/%]|\*\*)=(?!=)/u.test(corpo) || /\bisto\.[\p{L}_][\p{L}\d_]*\s*=(?!=)[^;\n]*[\p{L}\d_)\]]\s*[-+*/%]\s*[\p{L}\d_(]/u.test(corpo.replace(/\([^()]*\)/g, '()'));
       if (escreve || decide || conta) xs.push({ classe, ini: linhaDe(m.index), fim: linhaDe(i), quantos: escreve ? CONTADOS : MONTADOS });
     }
     return xs;

@@ -1,0 +1,64 @@
+// cada viagem liga duas paradas; o motorista so e escolhido depois
+classe Parada {
+    publico nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Motorista {
+    publico nome: texto;
+    publico horas: inteiro = 0;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Viagem {
+    publico saida: Parada;
+    publico chegada: Parada;
+    publico minutos: inteiro;
+    publico motorista: Motorista? = nulo;
+
+    construtor(saida: Parada, chegada: Parada, minutos: inteiro) {
+        isto.saida = saida;
+        isto.chegada = chegada;
+        isto.minutos = minutos;
+    }
+
+    publico mostrar(): texto {
+        retorna "${isto.saida.nome} a ${isto.chegada.nome}";
+    }
+}
+
+classe Expressa herda Viagem {
+    construtor(saida: Parada, chegada: Parada, minutos: inteiro) {
+        super.construtor(saida, chegada, minutos);
+    }
+    @sobrescreve
+    publico mostrar(): texto {
+        retorna super.mostrar() + " sem parar";
+    }
+}
+
+var lapa = novo Parada("Lapa");
+var penha = novo Parada("Penha");
+var meier = novo Parada("Meier");
+
+var viagens: Viagem[] = [
+    novo Viagem(lapa, penha, 50),
+    novo Expressa(penha, meier, 25),
+    novo Viagem(meier, lapa, 40)
+];
+var equipe = [novo Motorista("Rita"), novo Motorista("Joel")];
+
+var vez = 0;
+para cada v em viagens {
+    var livre = equipe[vez % 2];
+    v.motorista = livre;
+    livre.horas += v.minutos;
+    vez += 1;
+}
+
+var maior = viagens[0];
+para cada v em viagens {
+    se v.minutos > maior.minutos { maior = v; }
+    escreva(v.mostrar(), "com", v.motorista!.nome);
+}
+escreva("mais longa:", maior.mostrar());
