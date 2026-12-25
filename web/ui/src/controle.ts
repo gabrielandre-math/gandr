@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { avisoDeParada } from './avisoDeParada';
 import { flushSync } from 'react-dom';
 import { Trabalhador, ENTRADA_BLOQUEANTE, baixando, type ErroParado } from './nucleo';
-import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, type PastaAberta } from './nativo';
+import { NATIVO, abrirPasta, lerPasta, gravarPasta, arquivosIniciais, aoAbrirDoSistema, aoPedirParaLigar, responderNavegador, type PastaAberta } from './nativo';
 import { definir, ler, PREFERENCIAS_PADRAO, TIMBRES_DIGITACAO, ABAS, VELOCIDADES, type Aba, type Diagnostico, type Preferencias, type DadosExercicio, type CaixaDeErro, type LinhaTerminal, type FuncaoBigO, type MedidaBigO, type ComparacaoBigO, type CartaoFluxo } from './estado';
 import { TIPOS as TIPOS_UML, tipoDe as tipoUml, ler as lerUml, gravar as gravarUml, juntarAuto, chaveDoNo, type Diagrama } from './uml/modelo';
 import { GP, GE, GC, GD, type Projeto, type Arquivo, type Exemplo, type Trecho } from './legado';
@@ -175,9 +175,9 @@ export function pedirTexto(o: { titulo: string; rotulo: string; valor: string; b
   });
 }
 
-export function confirmar(titulo: string, texto: string, botao: string, perigo = true) {
+export function confirmar(titulo: string, texto: string, botao: string, perigo = true, cancelar?: string) {
   return new Promise<boolean>((resolver) => {
-    definir({ confirmacao: { titulo, texto, botao, perigo, resolver: (sim) => { definir({ confirmacao: null }); resolver(sim); } } });
+    definir({ confirmacao: { titulo, texto, botao, perigo, cancelar, resolver: (sim) => { definir({ confirmacao: null }); resolver(sim); } } });
   });
 }
 
@@ -1668,6 +1668,29 @@ export async function passoAPasso() {
 export const prepararAssistir = () => void Promise.all([import('./imersivo/abrir'), import('./explicar/abrir')]).catch(() => {});
 
 /** Grava a execução e mostra o algoritmo acontecendo, em tela cheia. */
+let perguntaDoNavegador = '';
+
+/** Mostra na janela o pedido de um editor aberto no navegador, com o código que aparece lá. */
+async function perguntarDoNavegador(p: { pergunta: string; codigo: string; origem: string }) {
+  if (!p.codigo) {
+    if (perguntaDoNavegador === p.pergunta) definir({ confirmacao: null });
+    return;
+  }
+  ler().confirmacao?.resolver(false);
+  perguntaDoNavegador = p.pergunta;
+  const permitir = await confirmar(
+    `Permitir o navegador? Código ${p.codigo}`,
+    `O editor aberto no navegador, em ${p.origem.replace(/^https?:\/\//, '')}, pediu para usar as suas contas do ChatGPT e do Claude por este Gandr. Permita só se o mesmo código estiver na página. A sua senha não vai para lá.`,
+    'Permitir', false, 'Não permitir',
+  );
+  perguntaDoNavegador = '';
+  if (!(await responderNavegador(p.pergunta, permitir)) && permitir) aviso('O pedido expirou. Clique em Conectar de novo no navegador.', 5000);
+  else if (permitir) aviso('Navegador conectado. Para desfazer, abra Preferências, Ajuda da IA.', 5000);
+}
+
+/** Fecha a cena do Assistir que está aberta. */
+let fecharCena: (() => void) | null = null;
+
 export async function assistir() {
   if (ler().rodando || ler().assistindo) return;
   const p = atual();
@@ -1693,19 +1716,21 @@ export async function assistir() {
   // na prova, e quando o professor não deixa, a cena abre sem o painel de explicar
   const explicar = ler().iaProva || ler().exercicio?.ia === 'nada' ? undefined : m.explicar(contextoDoExercicio);
   definir({ assistindo: true });
-  m.abrirPalco(document.body, p.nome, fonte(r, ler().entrada), {
+  const cena = m.abrirPalco(document.body, p.nome, fonte(r, ler().entrada), {
     tema: ler().tema,
     menosMovimento: ler().preferencias.reduzirAnimacoes,
     explicar,
     origens: (linha, arquivo) => (!arquivo || arquivo === atual().ativo ? ed.lugaresDosValores(linha) : []),
     aoSair: ({ passo, fim }) => {
       definir({ assistindo: false });
+      fecharCena = null;
       // o editor fica na linha em que a cena parou
       const r = ler().rastro;
       if (r?.id === id) irParaPasso(fim ? r.gravados : passo);
       voltarPara?.focus?.({ preventScroll: true });
     },
   });
+  fecharCena = () => cena.fechar();
 }
 
 export function irParaPasso(i: number) {
@@ -2431,6 +2456,7 @@ async function abrirDoSistema() {
     try {
       if (i.tipo === 'pasta') abrirPastaLida(i.pasta);
       else if (i.tipo === 'arquivo') await abrirComoProjeto(i.nome, i.texto);
+      else if (i.tipo === 'link') await abrirLinkNoApp(i.fragmento, i.assistir);
       else aviso(`Não foi possível abrir ${i.caminho}: ${i.mensagem}`, 7000);
     } catch (e) {
       aviso(`Não foi possível abrir: ${(e as Error).message}`);
@@ -2534,6 +2560,63 @@ export function abrirRelato(endereco: string) {
   else window.open(endereco, '_blank', 'noopener');
 }
 
+/** O projeto que vem dentro de um link, como projeto novo. `null` quando o link não traz um. */
+async function projetoDoFragmento(fragmento: string): Promise<Projeto | null> {
+  const d = await GC().projetoDoFragmento(fragmento);
+  if (!d) return null;
+  const arquivos: Arquivo[] = [];
+  for (const a of d.arquivos) {
+    const v = GP().validarNomeArquivo(a.nome, arquivos.map((x) => x.nome));
+    if (!v.erro && v.nome) arquivos.push({ nome: v.nome, texto: a.texto });
+  }
+  if (!arquivos.length) throw new Error('o link não tem arquivos válidos');
+  const p = GP().novoProjeto(d.nome, arquivos, d.principal) as Projeto;
+  p.temporario = true;
+  p.entrada = d.entrada;
+  return p;
+}
+
+// O Chrome e o Firefox no Windows só passam para outro programa links de até 2.048 letras.
+const MAIOR_LINK_DO_APP = /Win/.test(navigator.platform) ? 2000 : 60_000;
+
+/** O link que abre o projeto de agora no app, já para o Assistir. `null` quando o projeto não cabe num link. */
+export async function linkDoApp(): Promise<string | null> {
+  const frag = await GC().fragmentoDoProjeto(atual(), { arquivo: null, entrada: ler().entrada });
+  const link = `gandr://abrir?${frag}&assistir=1`;
+  return link.length <= MAIOR_LINK_DO_APP ? link : null;
+}
+
+/** Chama o app do Gandr. O navegador pergunta antes de abrir, e não conta à página se o app existe. */
+export function chamarApp(link: string) {
+  // o Firefox troca a página por um erro quando ninguém atende o link; numa moldura escondida, a página fica
+  if (/Firefox\//.test(navigator.userAgent)) {
+    const moldura = document.createElement('iframe');
+    moldura.hidden = true;
+    moldura.src = link;
+    document.body.append(moldura);
+    setTimeout(() => moldura.remove(), 5000);
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = link;
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+/** Um link do editor web chegou ao app: o código é de terceiro, então abre à parte e espera a pessoa mandar rodar. */
+async function abrirLinkNoApp(fragmento: string, querAssistir: boolean) {
+  if (ler().iaProva || ler().exercicio?.modo_prova) return aviso('Termine a prova antes de abrir um programa por link.', 6000);
+  const p = await projetoDoFragmento(fragmento);
+  if (!p) throw new Error('o link não tem um programa');
+  fecharCena?.();
+  trocarProjeto(p);
+  if (!querAssistir) return aviso(`Programa aberto pelo link: ${p.nome}.`, 5000);
+  const sim = await confirmar('Programa aberto pelo link', `"${p.nome}" veio do editor web. Se outra pessoa mandou o link, leia o código antes de rodar.`, 'Assistir', false, 'Ver o código');
+  if (sim && projeto === p) void assistir();
+}
+
 async function projetoDoLink() {
   if (!/(^#|&)p=/.test(location.hash)) return false;
   // o painel do professor abre uma entrega com "&aba=Mesa" para repeti-la no teste de mesa
@@ -2541,17 +2624,8 @@ async function projetoDoLink() {
   // e com "&assistir=1" para abrir a entrega já tocando no modo de assistir
   const tocar = /(?:^#|&)assistir=1(?:&|$)/.test(location.hash);
   try {
-    const d = await GC().projetoDoFragmento(location.hash);
-    if (!d) return false;
-    const arquivos: Arquivo[] = [];
-    for (const a of d.arquivos) {
-      const v = GP().validarNomeArquivo(a.nome, arquivos.map((x) => x.nome));
-      if (!v.erro && v.nome) arquivos.push({ nome: v.nome, texto: a.texto });
-    }
-    if (!arquivos.length) throw new Error('o link não tem arquivos válidos');
-    const p = GP().novoProjeto(d.nome, arquivos, d.principal);
-    p.temporario = true;
-    p.entrada = d.entrada;
+    const p = await projetoDoFragmento(location.hash);
+    if (!p) return false;
     trocarProjeto(p);
     if (aba && (ABAS as readonly string[]).includes(aba)) mostrarAba(aba);
     if (tocar) setTimeout(() => void assistir(), 0);
@@ -3185,6 +3259,7 @@ export async function comecar() {
   if (NATIVO) {
     void abrirDoSistema();
     void aoAbrirDoSistema(() => void abrirDoSistema());
+    void aoPedirParaLigar(perguntarDoNavegador);
     setTimeout(() => void procurarVersaoNova(), 5000);
   }
 }

@@ -12,6 +12,8 @@ A primeira geração da 1.0.0, em 17 de dezembro, parou nos testes do macOS e do
 
 ### Para estudar sozinho
 
+- **O plano no navegador.** Com o app aberto no mesmo computador, o editor do navegador usa a conta do ChatGPT e o Claude Code de lá, sem chave de API. O app pergunta antes de permitir, e a senha não passa pela página. Funciona no Chrome, no Edge e no Firefox.
+- **Abrir no app.** No editor web, o botão leva o programa aberto para o app instalado, já no Assistir, para usar a IA com o plano do ChatGPT ou do Claude. O app pergunta antes de rodar o que veio do link.
 - **Exercícios no editor.** O botão Exercícios abre os 123 exercícios na ordem do livro, com enunciado, correção na hora, casos extras e o andamento por capítulo. Nenhum usa assunto de um capítulo que ainda não chegou, e um teste confere isso.
 - **Todo código inicial compila.** Seis exercícios abriam com erro; agora um teste compila os 123.
 - **Sorteio e arquivos no livro e no Aprender**: o jogo de adivinhação (seção 5.6) e ler e gravar arquivos (seção 9.6).

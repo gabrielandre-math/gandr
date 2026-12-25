@@ -179,7 +179,7 @@ function ConferirLimpo([string]$onde, $antes) {
   Conferir "$onde`: PATH igual ao de antes" (("$($p.valor)".TrimEnd(";") -ceq "$($antes.valor)".TrimEnd(";")) -and ($p.tipo -eq $antes.tipo)) "$("$($p.valor)".Length) e $("$($antes.valor)".Length) caracteres"
   Conferir "$onde`: atalhos saíram" (-not (Test-Path $menu) -and -not (Test-Path $mesa))
   Conferir "$onde`: sem registro do programa" (-not (Test-Path $chaveApp))
-  $sobra = @(Get-ChildItem HKCU:\Software\Classes | Where-Object PSChildName -match '^(Gandr\.|\.gandr$|\.por$)') + @(Get-ChildItem HKCU:\Software | Where-Object PSChildName -match 'Gabriel|Gandr')
+  $sobra = @(Get-ChildItem HKCU:\Software\Classes | Where-Object PSChildName -match '^(Gandr\.|gandr$|\.gandr$|\.por$)') + @(Get-ChildItem HKCU:\Software | Where-Object PSChildName -match 'Gabriel|Gandr')
   Conferir "$onde`: sem tipo de arquivo nem chave sobrando" ($sobra.Count -eq 0) "$sobra"
 }
 
@@ -204,6 +204,15 @@ try {
   Etapa "Dois cliques num .gandr"
   Start-Process "$temp\ola.gandr"
   JanelaDoApp "10-dois-cliques-no-arquivo" "ola.gandr"
+
+  Etapa "Link do editor web, com o app aberto"
+  Conferir "o link gandr:// chama o Gandr" ("$(Classe "gandr\shell\open\command")".Contains("gandr-ide.exe")) "$(Classe "gandr\shell\open\command")"
+  Start-Process "gandr://abrir?p=dZcnBCkBAEAbgV5n-EzUpSmnk5i2sw4S00diW9iLvrlxdv-9GgpQMg6A_aPe2gREgCNHb5IPuxao2RzAUcv9YkDSSHZee1NFQM1VMzdg6W84pLkmz7_LWGZ7nBQ&assistir=1"
+  # com a pergunta aberta, o leitor de tela só vê ela
+  $j = Esperar { $a = JanelaPrincipal; if ($a -and (TemNaJanela $a "Programa aberto pelo link")) { $a } } 30
+  Conferir "o app pergunta antes de rodar o programa do link" ([bool]$j) "$(NomesNaJanela (JanelaPrincipal))"
+  if ($j) { Start-Sleep 1; Fotografar $j "11-programa-do-link" }
+  Conferir "o link abre na janela que já existia" (@(Get-Process gandr-ide).Count -eq 1) "$(@(Get-Process gandr-ide).Count) processos"
   FecharApp
   Conferir "o app guardou dados na conta" (Test-Path $dados)
 
