@@ -68,6 +68,8 @@ export interface Tamanhos {
   /** O trecho em fases, e o tamanho dos desenhos em cada uma: montar solto e usar ligado pedem lugares diferentes. */
   fases: Cenas[];
   faseDe: Map<Passo, number>;
+  /** De um vetor comprido em que a linha não mexe: a última posição em que o programa mexeu. */
+  parou: WeakMap<Passo, Map<number, number>>;
 }
 /** As linhas da tabela `d` que o programa também tem na mão com um nome: `balde = baldes[i]`. */
 export const linhasNaMao = (d: Desenho, p: Passo): { linha: Desenho; l: number }[] => {
@@ -450,7 +452,7 @@ function medirCenas(passos: Passo[], estreita: boolean): Cenas {
 }
 
 /** De cada vetor de textos: se ele continua podendo ser um quadro, com uma linha embaixo da outra, e os tamanhos que as linhas já tiveram. */
-type Quadro = { serve: boolean; tamanhos: Set<number>; quase: boolean; sinais: boolean };
+type Quadro = { serve: boolean; tamanhos: Set<number>; quase: boolean; sinais: boolean; itens?: number; cresce?: boolean; palavras?: boolean };
 /**
  * Textos todos do mesmo tamanho são as linhas de um quadro: um desenho feito de
  * poucos sinais (`#..#`), ou a grade de uma cifra. Um quadro em que o programa
@@ -467,15 +469,21 @@ function verQuadro(q: Quadro, xs: Valor[]) {
   else if (ts.length > 2 || q.tamanhos.size) q.tamanhos.add(a);
   // palavras têm letras variadas; um desenho repete meia dúzia de sinais
   const sinais = new Set(ts.join(''));
+  // uma lista que vai ganhando palavras de letras, todas do mesmo tamanho, é uma lista de palavras
+  if (q.itens !== undefined && q.itens !== xs.length) q.cresce = true;
+  q.itens = xs.length;
+  q.palavras = (q.palavras ?? true) && [...sinais].every((c) => /\p{L}/u.test(c));
   q.sinais &&= sinais.size <= 8 && [...sinais].some((c) => !/[\p{L}\d]/u.test(c));
 }
-const ehQuadro = (q: Quadro, itens: number) => q.serve && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
+const ehQuadro = (q: Quadro, itens: number) => q.serve && !(q.cresce && q.palavras) && Math.max(0, ...q.tamanhos) >= 4 && (q.quase ? q.tamanhos.size > 2 : itens > 3 || q.sinais) && (q.quase || q.tamanhos.size === 1 || q.sinais);
 
 export function medir(passos: Passo[], estreita: boolean): Tamanhos {
-  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
+  const t: Tamanhos = { itens: new Map(), letras: new Map(), chaves: new Map(), figuras: new Map(), desenhadas: new Set(), fases: [], faseDe: new Map(), parou: new WeakMap(), ordem: new Map(), nomes: new Map(), textos: new Map(), linha: new Map(), maisNome: new Map(), pelaClasse: new Set(), titulo: new Map(), eixos: new Map(), tabela: new Map(), dobra: new Map(), desiguais: new Set(), comColecao: new Set(), antes: new Set(), depois: new Set() };
   const maior = (m: Map<number, number>, id: number, n: number) => m.set(id, Math.max(m.get(id) ?? 0, n));
   const medidos = new Map<number, Set<unknown>>();
   const ultimos = new Map<number, Valor[]>();
+  const mexeu = new Map<number, number>();
+  const compridos = new Map<number, number>();
   const quadros = new Map<number, Quadro>();
   for (const p of passos) {
     for (const x of emLetras(p)) {
@@ -497,6 +505,14 @@ export function medir(passos: Passo[], estreita: boolean): Tamanhos {
       for (const n of naLinha.values()) maior(t.linha, d.id, n);
       if (d.forma !== 'matriz') {
         const n = p.montao[String(d.id)]?.itens?.length ?? 0;
+        if (n > 8) {
+          const agora = alvoDaJanela(d, 0, n);
+          // quem acabou de crescer mostra o item que chegou no fim
+          if (n > (compridos.get(d.id) ?? n)) mexeu.set(d.id, n - 1);
+          compridos.set(d.id, n);
+          if (agora !== undefined) mexeu.set(d.id, agora);
+          else if (mexeu.has(d.id)) (t.parou.get(p) ?? t.parou.set(p, new Map()).get(p)!).set(d.id, mexeu.get(d.id)!);
+        }
         for (const a of d.apontados ?? []) if (cabeNoVetor(a, n) && (a.valor < 0 || a.valor >= n)) (a.valor < 0 ? t.antes : t.depois).add(d.id);
       } else {
         const eixos = t.eixos.get(d.id) ?? [new Set(), new Set()];
@@ -582,13 +598,17 @@ export const tamanhoDaCasa = (letras: number, casa = CASA, folga = 30, larga = L
   return { w, tam, cabe: Math.floor((w - Math.min(18, folga - 2)) / (tam * 0.6)) };
 };
 
-/** Em que parte de uma estrutura enorme a linha está mexendo. */
-export function janela(d: Pick<Desenho, 'marcas' | 'apontados' | 'daVez' | 'naVolta'> & { forma?: string }, eixo: 0 | 1, total: number, cabem: number): [number, number] {
-  if (total <= cabem) return [0, total];
-  const m = d.marcas;
-  const t = [...(m?.escritas || []), ...(m?.lidas || [])][0];
+type Mexido = Pick<Desenho, 'marcas' | 'apontados' | 'daVez' | 'naVolta'> & { forma?: string };
+/** A posição em que a linha está mexendo, se ela mexe nesta estrutura. */
+function alvoDaJanela(d: Mexido, eixo: 0 | 1, total: number): number | undefined {
+  const t = d.marcas?.escritas?.[0] ?? d.marcas?.lidas?.[0];
   const doTrecho = t && (d.forma === 'matriz' ? t[eixo] : t[0]);
-  const alvo = (eixo ? undefined : (d.daVez ?? d.naVolta)) ?? doTrecho ?? d.apontados?.find((a) => a.eixo === eixo && a.valor >= 0 && a.valor < total)?.valor ?? 0;
+  return (eixo ? undefined : (d.daVez ?? d.naVolta)) ?? doTrecho ?? d.apontados?.find((a) => a.eixo === eixo && a.valor >= 0 && a.valor < total)?.valor;
+}
+/** Em que parte de uma estrutura enorme a linha está mexendo. Numa linha que não mexe nela, a janela fica onde `parou`. */
+export function janela(d: Mexido, eixo: 0 | 1, total: number, cabem: number, parou = 0): [number, number] {
+  if (total <= cabem) return [0, total];
+  const alvo = alvoDaJanela(d, eixo, total) ?? parou;
   // anda aos pulos, para a cena não deslizar a cada passo
   const pulo = Math.max(1, Math.floor(cabem / 2));
   const de = Math.min(total - cabem, Math.max(0, Math.floor(alvo / pulo) * pulo - Math.floor(pulo / 2)));

@@ -42,7 +42,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
   const comPosicao = ds[0].forma !== 'conjunto';
   const cabem = Math.min(maximo, casasAVista(estreita, larga));
   const quem = ds.find((d) => d.marcas?.escritas.length || d.marcas?.lidas.length) ?? ds.find((d) => d.apontados?.length) ?? ds[0];
-  const [de, ate] = janela(quem, 0, tamanho, cabem);
+  const [de, ate] = janela(quem, 0, tamanho, cabem, t.parou.get(p)?.get(quem.id));
   const nomes = comPosicao ? Math.max(...ds.map((d) => t.nomes.get(d.id) || 0)) : 0;
   const indices: Apontado[] = [];
   if (comPosicao) for (const d of ds) for (const a of d.apontados || []) if (cabeNoVetor(a, tamanho) && (a.valor >= de || !de) && (a.valor < ate || ate === tamanho) && !indices.some((i) => i.nome === a.nome)) indices.push(a);
@@ -221,7 +221,7 @@ export function blocosDeCasas(ds: Desenho[], e: Pick<Estado, 'passo' | 'pecas'>,
     const linhas = Math.ceil(cabem / n);
     const normais = junto ? [forma(n, linhas, true), forma(n, linhas, false)] : [forma(n, linhas, false)];
     return [...normais, forma(n, linhas, true, true), forma(n, linhas, false, true)];
-  }).concat(lista, estreita && junto && maximo > 2 && maximo <= EM_COLUNAS ? [{ ...emColunas(), perde: 0.05 }] : []);
+  }).concat(lista, estreita && junto && maximo > 2 && maximo <= EM_COLUNAS && ds.some((d) => medidaDaCasa(t, d.id, true).w > 96) ? [{ ...emColunas(), perde: 0.05 }] : []);
 }
 
 /** Um texto que o programa lê letra por letra: uma casa para cada letra. */
