@@ -10,7 +10,7 @@ import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { varianteSemDados } from '../paineis/valores';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, ultimasQueCabem, type Feita, type Linha } from './contas';
-import { ehLigacao, ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
+import { asPontas, ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
 import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
 import { comOsNomesDe } from './quemAponta';
@@ -186,7 +186,7 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   }
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
   // um nó que só guarda uma lista de valores se diz por ela
-  const eNo = filhosDe(p, v.ref!).length > 0 && !ehLigacao(p, v.ref!);
+  const eNo = filhosDe(p, v.ref!).length > 0 && !asPontas(p, v.ref!);
   const guarda = noDesenho || !eNo ? undefined : valoresDoNo(v.ref!, p.montao);
   if (guarda) return cortar(guarda, 34);
   // um nó se chama pelo valor que guarda; os outros objetos, pelo que identifica cada um
@@ -1141,7 +1141,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           feitas.add(daLinha);
         }
         prontos.add(fazendo);
-        por(k, 'nasce', quem && quem.funcao !== 'construtor' && (B < A - 1 || acabou) ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b, fazendo) : b, a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
+        por(k, 'nasce', quem && quem.funcao !== 'construtor' && (B < A - 1 || acabou) ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b.cena ?? b, fazendo) : (b.cena ?? b), a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b.cena ?? b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
           alvo: { objeto: fazendo, pecas: [`no:${fazendo}`] },
           marco: 'criação',
           ...(quem ? { linha: quem.linha, trecho: [0, 999] as [number, number] } : {}),
@@ -1491,7 +1491,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         if (v !== undefined) devolvidos = [...devolvidos.slice(-40), `${saiu.titulo} = ${encurtar(v, 22)}`];
         const aberto = deCima.inteiro ?? deCima.texto;
         const cheio = aberto.includes(VAO) ? aberto.replace(VAO, encurtar((v ?? '').replace(/^(?:a|uma) função\b.*$/, 'função'), 22)) : aberto;
-        const antigo = deVoltaA(devolve || falhou !== null ? a : jaMudou(a, b), d, porAltura[d]);
+        const antigo = comOsPedacos(deVoltaA(devolve || falhou !== null ? a : jaMudou(a, b), d, porAltura[d]), d === ate ? b : a);
         const daVolta = c && contaDe(c, antigo, pecas);
         const conta = daVolta && !daVolta.compara && !/ operador |^operador /.test(` ${saiu.funcao}`) ? daVolta.conta : undefined;
         const ultima = d === ate && !emenda;
@@ -1839,7 +1839,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   if (placa[1] > 1) for (const e of saida) [e.de.placa, e.para.placa] = [placa, placa];
   if (!saida.length) por(u, 'guarda', em(u), 1200, [ps[u].explicacao ? `${maiuscula(ps[u].explicacao)}.` : `O programa está na linha ${ps[u].linha}.`, '']);
   // com o trecho inteiro na mão, as chamadas de uma recursão que se divide
-  if (r.comeca && r.acaba) anotarRecursao(ps, saida);
+  if (r.comeca && r.acaba) anotarRecursao(ps, saida, (p) => de(p.arquivo)[p.linha - 1] ?? '');
   return saida;
 }
 
@@ -2059,6 +2059,22 @@ function deVoltaA(a: Passo, fundo: number, quem: Passo | undefined): Passo {
     return { ...comNomesDeQuemVoltou(d, dele, p), nomes: dele.nomes, espera: dele.espera, apontados: indicesDe(p, dele, dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
   });
   return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: indicesDe(p, undefined, x.apontados)! })), reta: quem.reta, molde: quem };
+}
+
+/** Os nós já prontos que esperam a linha de quem chamou não têm nome: o que a chamada acabou de devolver entra no meio deles. */
+function comOsPedacos(p: Passo, b: Passo): Passo {
+  const tinha = new Set(p.desenhos.flatMap((d) => d.cobre ?? []));
+  const soltos = b.desenhos.filter((d) => d.cobre?.some((id) => !tinha.has(id)) && !d.nomes.length && !d.espera);
+  if (!soltos.length) return p;
+  const desenhos = [...p.desenhos.filter((d) => !soltos.some((x) => x.id === d.id)), ...soltos.map((d) => semNomesDe(d, p))];
+  const montao = { ...p.montao, ...Object.fromEntries(soltos.flatMap((d) => d.cobre!).flatMap((id) => (b.montao[String(id)] ? [[String(id), b.montao[String(id)]]] : []))) };
+  return { ...p, montao, desenhos, cobertas: [...new Set([...(p.cobertas ?? []), ...soltos.flatMap((d) => d.cobre!)])] };
+}
+/** O desenho sem os nomes de variáveis que o passo `p` não vê. */
+function semNomesDe(d: Desenho, p: Passo): Desenho {
+  const ha = new Set(variaveisDe(p).map((v) => v.nome));
+  const saem = (d.apontam ?? []).filter(([nome]) => !nome.includes('.') && !ha.has(nome)).map(([nome]) => `nome:${nome}`);
+  return saem.length ? { ...d, apontam: d.apontam!.filter(([nome]) => !saem.includes(`nome:${nome}`)), cena: { ...d.cena!, pecas: d.cena!.pecas.filter((q) => !saem.includes(q.chave ?? '')) } } : d;
 }
 
 /** O que a resposta quer dizer, quando os passos seguintes mostram. */

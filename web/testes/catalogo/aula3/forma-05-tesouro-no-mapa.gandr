@@ -1,0 +1,20 @@
+// segue as setas do mapa ate o tesouro
+var mapa = ["d.db", ".b..", "ddb.", "..dt"];
+var visto: texto[] = [];
+
+funcao anda(l: inteiro, c: inteiro, passos: inteiro): inteiro {
+    var novaL = l;
+    var novaC = c;
+    var seta = mapa[l][c];
+    se seta == `d` { novaC = c + 1; }
+    se seta == `b` { novaL = l + 1; }
+    se novaL >= 4 ou novaC >= 4 ou passos > 9 { retorna -1; }
+    visto.adicionar(texto(novaL) + texto(novaC));
+    se mapa[novaL][novaC] == `t` { retorna passos + 1; }
+    se mapa[novaL][novaC] == `.` { retorna -1; }
+    retorna anda(novaL, novaC, passos + 1);
+}
+
+escreva("de (2,0):", anda(2, 0, 0));
+escreva("de (0,2):", anda(0, 2, 0));
+escreva(visto);

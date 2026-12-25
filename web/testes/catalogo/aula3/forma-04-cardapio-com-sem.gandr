@@ -1,0 +1,13 @@
+// com ou sem cada prato: qual o maior sabor que cabe no dinheiro?
+var precos = [6, 4, 5];
+var sabores = [9, 5, 8];
+
+funcao gosto(k: inteiro, dinheiro: inteiro): inteiro {
+    se k == tamanho(precos) { retorna 0; }
+    var pula = gosto(k + 1, dinheiro);
+    se precos[k] > dinheiro { retorna pula; }
+    var pega = sabores[k] + gosto(k + 1, dinheiro - precos[k]);
+    retorna maximo(pula, pega);
+}
+
+escreva("com 10:", gosto(0, 10));
