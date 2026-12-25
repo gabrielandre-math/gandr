@@ -1,0 +1,53 @@
+// cada viagem liga duas paradas; o motorista so e escolhido depois
+classe Parada {
+    publico nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Motorista {
+    publico nome: texto;
+    construtor(nome: texto) { isto.nome = nome; }
+}
+
+classe Viagem {
+    publico saida: Parada;
+    publico chegada: Parada;
+    publico minutos: inteiro;
+    publico motorista: Motorista? = nulo;
+
+    construtor(saida: Parada, chegada: Parada, minutos: inteiro) {
+        isto.saida = saida;
+        isto.chegada = chegada;
+        isto.minutos = minutos;
+    }
+
+    publico mostrar(): texto {
+        retorna "${isto.saida.nome} a ${isto.chegada.nome}";
+    }
+}
+
+classe Expressa herda Viagem {
+    construtor(saida: Parada, chegada: Parada, minutos: inteiro) {
+        super.construtor(saida, chegada, minutos);
+    }
+    @sobrescreve
+    publico mostrar(): texto {
+        retorna super.mostrar() + " sem parar";
+    }
+}
+
+var lapa = novo Parada("Lapa");
+var penha = novo Parada("Penha");
+var meier = novo Parada("Meier");
+
+var viagens: Viagem[] = [
+    novo Viagem(lapa, penha, 50),
+    novo Expressa(penha, meier, 65)
+];
+
+var maior = viagens[0];
+para cada v em viagens {
+    se v.minutos > maior.minutos { maior = v; }
+}
+maior.motorista = novo Motorista("Rita");
+escreva("mais longa:", maior.mostrar(), "com", maior.motorista!.nome);

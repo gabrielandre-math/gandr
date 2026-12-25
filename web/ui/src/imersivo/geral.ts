@@ -54,13 +54,15 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     }
     return ids;
   };
+  let jaNasLinhas = new WeakMap<Passo, Set<number>>();
+  const nasLinhas = (p: Passo) => jaNasLinhas.get(p) ?? jaNasLinhas.set(p, nasFichas(p, fichas)).get(p)!;
   let guardados = acharGuardados(passos, soltos, fichas);
   /** A coleção que aparece dentro do cartão do objeto que a guarda. Quando o objeto vira uma lista ou uma árvore, não há mais cartão, e ela tem o bloco dela; num grafo, ela já está nas ligações. */
   const noCartao = (p: Passo, id: number) => guardados.has(id) && !p.desenhos.some((d) => !!d.cena && d.forma !== 'grafo' && d.id === guardados.get(id)!.dono);
   /** As arrumações dos cartões, da mais larga para a mais estreita. */
   let raros = new Set<number>();
   const arrumacoes = (): Objetos[] => {
-    const elenco = reunirObjetos(passos, soltos, guardados);
+    const elenco = reunirObjetos(passos, soltos, guardados, nasLinhas);
     raros = new Set(elenco && elenco.usados.length > elenco.raros.size ? [...elenco.raros, ...[...elenco.lugarDe].flatMap(([a, b]) => (elenco.raros.has(b) ? [a] : []))] : []);
     const os: Objetos[] = [];
     if (!elenco) return os;
@@ -84,6 +86,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (mais.size > fichas.size) {
       fichas = mais;
       jaSoltos = new WeakMap();
+      jaNasLinhas = new WeakMap();
       guardados = acharGuardados(passos, soltos, fichas);
       objetos = arrumacoes();
     }
@@ -258,11 +261,13 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const vezes = new Map<number, Map<string, number>>();
     for (const p of passos)
       for (const d of p.desenhos) {
-        if (!d.rotulo && !d.nomes[0]) continue;
+        // enquanto uma função pronta o enche, ele é só `resultado`: o papel é o da variável que o guarda depois
+        if ((!d.rotulo && !d.nomes[0]) || d.enche) continue;
         const papel = `${d.cena ? 'd' : d.forma === 'matriz' ? 'm' : 'v'}:${d.rotulo ?? d.nomes[0].split('.').pop()}`;
         const deles = vezes.get(d.id) ?? vezes.set(d.id, new Map()).get(d.id)!;
         deles.set(papel, (deles.get(papel) ?? 0) + 1);
       }
+    for (const p of passos) for (const d of p.desenhos) if (d.enche && !vezes.has(d.id)) papeis.set(d.id, `v:${d.rotulo ?? d.nomes[0] ?? ''}`);
     for (const [id, deles] of vezes) papeis.set(id, [...deles].reduce((a, b) => (b[1] > a[1] ? b : a))[0]);
   }
   // um desenho sem nome de variável é o dos objetos de uma classe
@@ -456,7 +461,10 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const MESA = estreita ? 132 : 146;
   const folgas = { lados: estreita ? 36 : 110, alto: MESA + 16, maximo: estreita ? 0.95 : 1 };
   /** Quem já tem um desenho por onde a recursão anda não precisa de outro. */
-  const andaPorNos = passos.some((p) => temObjetos(p) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
+  // um objeto só, que é o `isto` de todas as chamadas, não diz nada de quem espera: no telefone, onde a trilha não cabe, elas vêm num quadro
+  const oMesmo = new Set(passos.flatMap((p) => (p.quadros.length > 1 ? soltos(p) : [])));
+  const soIsto = estreita && oMesmo.size > 0 && passos.every((p) => p.quadros.length < 2 || (soltos(p).length <= 1 && p.quadros.slice(1).every((q) => { const v = q.variaveis.find((x) => x.nome === 'isto')?.valor; return !!v && ehRef(v) && soltos(p).includes(v.ref); })));
+  const andaPorNos = passos.some((p) => (!soIsto && temObjetos(p)) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
   const recursao = andaPorNos ? undefined : arvoreDeChamadas(passos);
   /** Como as chamadas aparecem: todas, só o caminho aberto, todas mas só no fim, ou nada. */
   let chamadasEm: 'todas' | 'caminho' | 'no fim' | null = null;

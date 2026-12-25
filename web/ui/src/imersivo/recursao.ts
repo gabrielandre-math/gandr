@@ -92,12 +92,12 @@ function medirPilha(passos: Passo[], evs: Acontecimento[]) {
     for (const [i, a] of para.andares.entries()) {
       if (!i) continue;
       r.linhas = Math.max(r.linhas, Math.min(i, NA_PILHA));
-      [r.titulo, r.texto] = [Math.max(r.titulo, Math.min(a.titulo.length, 30)), Math.max(r.texto, Math.min(a.texto.length, 24))];
+      [r.titulo, r.texto] = [Math.max(r.titulo, Math.min(a.titulo.length, 30)), Math.max(r.texto, Math.min(textoDaChamada(a.texto, true, a.tem).length, 24))];
     }
   if (r.linhas > 2) pilhas.set(passos[0], r);
 }
 /** `t = "aab"  i = 0  p = …`: o que a chamada recebeu já está no nome dela. */
-const textoDaChamada = (t: string, devolve: boolean) => (t === VAO || t === `devolve ${VAO}` ? 'espera' : (t.length > 24 && / = /.test(t)) || (!devolve && !/ = /.test(t)) ? '' : cortar(t, 24));
+const textoDaChamada = (t: string, devolve: boolean, tem?: string) => (tem && t.endsWith(` = ${VAO}`) ? cortar(tem, 24) : t === VAO || t === `devolve ${VAO}` ? 'espera' : (t.length > 24 && / = /.test(t)) || (!devolve && !/ = /.test(t)) ? '' : cortar(t, 24));
 export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
   const w = (a.titulo + a.texto) * 24 * 0.6 + 72;
   const alto = LINHA_DA_PILHA + 6;
@@ -117,7 +117,9 @@ export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
         const cy = y0 + 40 + k * alto + LINHA_DA_PILHA / 2;
         m.set(`pilha:${d}`, novo({ x, y: cy, w, h: LINHA_DA_PILHA, esp: em ? 26 : 14, r: 6, apagado: em ? 0 : 0.3 }));
         m.set(`titulo:pilha:${d}`, novo({ forma: 'texto', x: x - w / 2 + 20, y: cy, anc: 'e', texto: cortar(c.titulo, 30), tam: 24, peso: em ? 600 : 400, apagado: em ? 0 : 0.3, camada: 2 }));
-        const texto = textoDaChamada(c.texto, a.devolvem.has(c.funcao));
+        // a conta que espera fica no que sobra da linha, e nunca em cima do fim da chamada
+        const sobra = Math.floor((w - 60) / (24 * 0.6 * 1.12)) - Math.min(c.titulo.length, 30) - 1;
+        const texto = sobra < 4 ? '' : cortar(textoDaChamada(c.texto, a.devolvem.has(c.funcao), em ? undefined : c.tem), sobra);
         if (texto) m.set(`texto:pilha:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto, tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
       });
     },

@@ -1,0 +1,38 @@
+// uma fileira de celulas: cada geracao e escrita na outra fileira, e as duas trocam de papel
+classe Fileira {
+    privado atual: inteiro[];
+    privado seguinte: inteiro[];
+    publico geracoes: inteiro = 0;
+
+    construtor(inicio: inteiro[]) {
+        isto.atual = inicio;
+        isto.seguinte = [0, 0, 0, 0, 0, 0, 0];
+    }
+
+    privado vizinhas(i: inteiro): inteiro {
+        var total = 0;
+        se i > 0 { total += isto.atual[i - 1]; }
+        se i < 6 { total += isto.atual[i + 1]; }
+        retorna total;
+    }
+
+    privado inverter() {
+        var guardada = isto.atual;
+        isto.atual = isto.seguinte;
+        isto.seguinte = guardada;
+    }
+
+    publico passar() {
+        para i de 0 ate 6 {
+            isto.seguinte[i] = se isto.vizinhas(i) == 1 { 1 } senao { 0 };
+        }
+        isto.inverter();
+        isto.geracoes += 1;
+        escreva(isto.geracoes, isto.atual);
+    }
+}
+
+var f = novo Fileira([0, 0, 0, 1, 0, 0, 0]);
+f.passar();
+f.passar();
+f.passar();
