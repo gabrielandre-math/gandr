@@ -13,7 +13,7 @@ import { MOLA, Secao } from './comum';
 
 type MensagemDoAluno = Mensagem & { lida: number | null; fio: Resposta[]; campos: Record<string, string> };
 
-const ROTULO: Record<string, string> = { aviso: 'Aviso', mensagem: 'Mensagem', retorno: 'Retorno da entrega', conversa: 'Conversa' };
+const ROTULO: Record<string, string> = { aviso: 'Aviso', mensagem: 'Mensagem', retorno: 'Comentário do professor', conversa: 'Conversa' };
 
 export function MensagensDoAluno({ turma, eu }: { turma: string; eu: Conta }) {
   const [lista, setLista] = useState<MensagemDoAluno[] | null>(null);
@@ -48,7 +48,7 @@ export function MensagensDoAluno({ turma, eu }: { turma: string; eu: Conta }) {
   return (
     <Secao
       titulo="Avisos e mensagens"
-      texto={naoLidas ? `${naoLidas} sem ler. As respostas vão só para o professor.` : 'O que o professor mandou para a turma e para você. As respostas vão só para o professor.'}
+      texto={naoLidas ? `${naoLidas} não lidas` : ''}
       acao={
         <Botao tamanho="p" icone={<MessageSquarePlus size={14} />} onClick={() => setNova(true)}>
           Falar com o professor
@@ -60,7 +60,7 @@ export function MensagensDoAluno({ turma, eu }: { turma: string; eu: Conta }) {
       ) : !lista ? (
         <Esqueleto linhas={3} alto={40} />
       ) : lista.length === 0 ? (
-        <p className="ma-vazio pn-texto-2">Nada por aqui ainda. Quando o professor mandar um aviso, ele aparece aqui e no sino.</p>
+        <p className="ma-vazio pn-texto-2">Nenhuma mensagem do professor.</p>
       ) : (
         <ul className="ma-lista">
           {lista.map((m, i) => {
@@ -117,7 +117,7 @@ function NovaConversa({ aberta, turma, fechar, criou }: { aberta: boolean; turma
       aberta={aberta}
       aoFechar={fechar}
       titulo="Falar com o professor"
-      descricao="Só o professor da turma lê. Ele recebe aqui no Gandr e, se quiser, por e-mail."
+      descricao="Só o professor da turma lê."
       acoes={
         <>
           <Botao variante="fantasma" onClick={fechar}>
@@ -149,7 +149,7 @@ function NovaConversa({ aberta, turma, fechar, criou }: { aberta: boolean; turma
       <div className="ma-nova">
         <Campo rotulo="Assunto (opcional)" value={assunto} onChange={(e) => setAssunto(e.target.value)} maxLength={140} placeholder="Dúvida na Lista 2" />
         <AreaDeTexto rotulo="Mensagem" linhas={5} value={texto} onChange={(e) => (setTexto(e.target.value), setFalta(false))} maxLength={4000} />
-        {(falta || enviar.erro) && <span className="em-erro">{falta ? 'Escreva a mensagem antes de enviar.' : enviar.erro}</span>}
+        {(falta || enviar.erro) && <span className="em-erro">{falta ? 'Escreva a mensagem.' : enviar.erro}</span>}
       </div>
     </Janela>
   );

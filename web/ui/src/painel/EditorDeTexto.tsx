@@ -230,7 +230,7 @@ export const EditorDeTexto = forwardRef<ControleDoEditor, { inicial: Bloco[]; ao
             </Botao>
           </MenuGatilho>
           <MenuConteudo>
-            <MenuRotulo>Troca pelo dado de cada aluno</MenuRotulo>
+            <MenuRotulo>Preenchido para cada aluno</MenuRotulo>
             {CAMPOS.map((c) => (
               <MenuItem key={c.id} aoEscolher={() => inserirCampo(c.id)}>
                 <span className="ed-menu-campo">
@@ -243,13 +243,13 @@ export const EditorDeTexto = forwardRef<ControleDoEditor, { inicial: Bloco[]; ao
         </MenuRaiz>
       </div>
       <div className="ed-area-moldura">
-        {vazio && <span className="ed-vazio">Escreva a mensagem. Use Inserir campo para pôr o nome de cada aluno, o prazo ou a nota.</span>}
+        {vazio && <span className="ed-vazio">Escreva a mensagem</span>}
         <div ref={area} className="ed-area" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={rotulo} onInput={mudou} onPaste={colar} onKeyDown={tecla} spellCheck />
       </div>
       <Janela
         aberta={!!link}
         aoFechar={() => setLink(null)}
-        titulo="Pôr um link"
+        titulo="Inserir link"
         acoes={
           <>
             <Botao variante="fantasma" onClick={() => setLink(null)}>
@@ -268,7 +268,7 @@ export const EditorDeTexto = forwardRef<ControleDoEditor, { inicial: Bloco[]; ao
                 mudou();
               }}
             >
-              Pôr o link
+              Inserir
             </Botao>
           </>
         }
@@ -276,7 +276,7 @@ export const EditorDeTexto = forwardRef<ControleDoEditor, { inicial: Bloco[]; ao
         {link && (
           <div className="ed-link">
             <Campo rotulo="Texto" value={link.texto} onChange={(e) => setLink({ ...link, texto: e.target.value })} />
-            <Campo rotulo="Endereço" value={link.href} onChange={(e) => setLink({ ...link, href: e.target.value })} spellCheck={false} ajuda="Começa com https://" autoFocus />
+            <Campo rotulo="Endereço" value={link.href} onChange={(e) => setLink({ ...link, href: e.target.value })} spellCheck={false} autoFocus />
           </div>
         )}
       </Janela>

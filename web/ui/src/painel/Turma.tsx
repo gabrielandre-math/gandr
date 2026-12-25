@@ -54,7 +54,7 @@ export function AbaTurma({ inicio }: { inicio: Inicio }) {
               ]}
             />
             {d.alunos.length === 0 ? (
-              <Vazio titulo="Ninguém abriu uma atividade ainda">Os alunos aparecem aqui quando abrem um exercício do Gandr pela plataforma.</Vazio>
+              <Vazio titulo="Ninguém abriu uma atividade ainda">Os alunos aparecem aqui quando abrirem um exercício.</Vazio>
             ) : (
               <>
                 <div className="pt-ferramentas">
@@ -165,7 +165,7 @@ function DetalheDoAluno({ usuario, titulos, agora, fechar }: { usuario: string; 
               <BotaoIcone rotulo="Fechar" icone={<X size={16} />} onClick={fechar} />
             </header>
             {entregas.length === 0 ? (
-              <Vazio titulo="Nenhuma entrega ainda">As entregas aparecem aqui assim que o aluno entrega pelo editor.</Vazio>
+              <Vazio titulo="Nenhuma entrega ainda">As entregas do aluno aparecem aqui.</Vazio>
             ) : (
               <div className="pt-detalhe-corpo">
                 <ListaDeEscolha
@@ -214,7 +214,7 @@ function UmaEntrega({ e, nome }: { e: Entrega; nome: string }) {
   const abrir = (entrada: string) =>
     abrindo.rodar(async () => {
       const link = await linkDoTesteDeMesa(e.codigo, entrada, `Entrega de ${nome}`);
-      if (!link) throw new Error('O módulo do link do editor não carregou. Recarregue a página.');
+      if (!link) throw new Error('Não foi possível abrir o editor. Recarregue a página.');
       window.open(link, '_blank', 'noopener');
     });
   return (
@@ -240,7 +240,7 @@ function UmaEntrega({ e, nome }: { e: Entrega; nome: string }) {
                 <th scope="col">Teste</th>
                 <th scope="col">Entrada</th>
                 <th scope="col">Esperado</th>
-                <th scope="col">Saiu</th>
+                <th scope="col">Obtido</th>
               </tr>
             </thead>
             <tbody>

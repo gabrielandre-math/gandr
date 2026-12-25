@@ -143,7 +143,7 @@ impl Servidor {
         };
         if tipo.essencial {
             format!(
-                "{base} Este aviso é essencial e chega mesmo com os outros desligados: {}",
+                "{base} Este aviso não pode ser desligado: {}",
                 m::escapar(tipo.porque)
             )
         } else {
@@ -424,12 +424,12 @@ impl Servidor {
                 conta: msg.autor,
                 tipo: "envio",
                 turma: Some(msg.turma.clone()),
-                titulo: format!("Saiu a mensagem agendada \"{}\"", msg.assunto),
+                titulo: format!("Mensagem agendada enviada: \"{}\"", msg.assunto),
                 texto: format!(
                     "{foram} {} receberam{}.",
                     if foram == 1 { "aluno" } else { "alunos" },
                     if faltaram > 0 {
-                        format!("; {faltaram} ficaram de fora por falta de dado")
+                        format!(". {faltaram} não receberam por falta de um dado do aluno")
                     } else {
                         String::new()
                     }
@@ -523,7 +523,7 @@ impl Servidor {
             turma,
             autor,
             conta,
-            &format!("Retorno da {}", a.titulo),
+            &format!("Comentário na {}", a.titulo),
             corpo,
             Some(atividade),
             Some(entrega),
@@ -710,9 +710,16 @@ impl Servidor {
                 conta: msg.autor,
                 tipo: "envio_falhou",
                 turma: Some(msg.turma.clone()),
-                titulo: format!("O e-mail de \"{}\" falhou para {n} {}", msg.assunto, if n == 1 { "aluno" } else { "alunos" }),
-                texto: "Eles continuam vendo a mensagem no Gandr. Dá para reenviar só para quem falhou.".into(),
-                link: format!("/editor/painel.html?turma={}#parte=mensagens&mensagem={mensagem}", msg.turma),
+                titulo: format!(
+                    "O e-mail \"{}\" não chegou para {n} {}",
+                    msg.assunto,
+                    if n == 1 { "aluno" } else { "alunos" }
+                ),
+                texto: "Eles veem a mensagem no Gandr. Dá para reenviar só para eles.".into(),
+                link: format!(
+                    "/editor/painel.html?turma={}#parte=mensagens&mensagem={mensagem}",
+                    msg.turma
+                ),
                 grupo: Some(format!("falhou:{mensagem}")),
                 ..Default::default()
             });
@@ -739,7 +746,7 @@ impl Servidor {
                 ..Default::default()
             };
             let titulo = format!(
-                "Seu resumo do dia: {} {}",
+                "Resumo do dia: {} {}",
                 itens.len(),
                 if itens.len() == 1 {
                     "novidade"
@@ -763,7 +770,10 @@ impl Servidor {
             miolo += "</ul>";
             let link = self.link_absoluto("/editor/turmas.html#notificacoes");
             let prefs = self.link_absoluto("/editor/turmas.html#preferencias");
-            let rodape = format!("O resumo sai uma vez por dia, só quando há novidade. <a href=\"{}\" style=\"color:inherit\">Mudar o que recebo por e-mail</a>.", m::escapar(&prefs));
+            let rodape = format!(
+                "<a href=\"{}\" style=\"color:inherit\">Mudar o que recebo por e-mail</a>.",
+                m::escapar(&prefs)
+            );
             let html = m::pagina_html(
                 &ctx,
                 &titulo,
@@ -905,7 +915,9 @@ impl Servidor {
             })(),
             "mensagens/teste" => (|| {
                 let msg = self.mensagem_do_pedido(b, &turma.id, conta, j, agora)?;
-                let (e, _) = self.email_efetivo().ok_or_else(|| falha(409, "o servidor ainda não manda e-mail; configure na tela de e-mail do servidor"))?;
+                let (e, _) = self
+                    .email_efetivo()
+                    .ok_or_else(|| falha(409, "o e-mail do servidor não está configurado"))?;
                 let ctx =
                     self.contexto(b, &turma.id, &conta.nome, msg.atividade, msg.nota_no_email);
                 let alunos = b.destinatarios(&turma.id, &msg.destino, msg.atividade, agora);
@@ -949,7 +961,7 @@ impl Servidor {
                 if lista.is_empty() {
                     return Err(falha(
                         400,
-                        "ninguém recebe com essa escolha; mude a situação ou escolha alunos",
+                        "nenhum aluno nessa situação. Mude a situação ou escolha os alunos",
                     ));
                 }
                 let sai = match j.obter("quando").and_then(Json::inteiro) {
@@ -1177,7 +1189,7 @@ impl Servidor {
             },
             titulo_varios: None,
             texto: match (prova, &inicio, &quando) {
-                (true, Some(i), _) => format!("Abre {i}, no editor. A nota sai pelos testes."),
+                (true, Some(i), _) => format!("Abre {i}."),
                 (false, _, Some(q)) => format!("O prazo é {q}."),
                 _ => "Sem prazo.".into(),
             },
@@ -1283,12 +1295,12 @@ impl Servidor {
             tipo: if falta_avaliar { "avaliar" } else { "entrega" },
             turma: Some(a.turma.clone()),
             titulo: if falta_avaliar {
-                format!("{nome} entregou a {}: falta avaliar à mão", a.titulo)
+                format!("{nome} entregou a {}: falta corrigir", a.titulo)
             } else {
                 format!("{nome} entregou a {}", a.titulo)
             },
             titulo_varios: Some(if falta_avaliar {
-                format!("{{n}} entregas da {} para avaliar à mão", a.titulo)
+                format!("{{n}} entregas da {} para corrigir", a.titulo)
             } else {
                 format!("{{n}} entregas na {}", a.titulo)
             }),
@@ -1321,7 +1333,7 @@ impl Servidor {
                 n(nota),
                 n(a.nota_maxima),
                 if atrasada {
-                    ", com o desconto do atraso"
+                    ", com desconto por atraso"
                 } else {
                     ""
                 }
@@ -1365,7 +1377,7 @@ fn texto_do_rodape(ctx: &Contexto, tipo: &avisos::Tipo, prefs: &str) -> String {
         )
     };
     if tipo.essencial {
-        format!("{base} Este aviso é essencial: {}", tipo.porque)
+        format!("{base} Este aviso não pode ser desligado: {}", tipo.porque)
     } else {
         format!("{base} Mudar o que recebo por e-mail: {prefs}")
     }

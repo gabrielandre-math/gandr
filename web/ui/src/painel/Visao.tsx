@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { CapaDaTurma, LogoDaTurma } from '../turmas/Capa';
 import { Botao, Campo, MenuConteudo, MenuGatilho, MenuRaiz, Numero, Pessoa, Progresso, Segmento, Vazio } from '../componentes/ui';
 import type { Inicio } from './api';
-import { duracao, num, quando } from './comum';
+import { num, quando } from './comum';
 import type { Destino } from './Mesa';
 import { NOME_DO_ESTADO, type AtividadeDaMesa, type Estado, type EstadoDaCelula, type Mesa } from './mesaApi';
 
@@ -17,8 +17,8 @@ type Filtro = 'todos' | 'atencao' | 'avaliar' | 'travou' | 'sem_entrega';
 const FILTROS: { id: Filtro; rotulo: string }[] = [
   { id: 'todos', rotulo: 'Todos' },
   { id: 'atencao', rotulo: 'Precisam de atenção' },
-  { id: 'avaliar', rotulo: 'Avaliar à mão' },
-  { id: 'travou', rotulo: 'Com erro' },
+  { id: 'avaliar', rotulo: 'Para corrigir' },
+  { id: 'travou', rotulo: 'Não conseguiram entregar' },
   { id: 'sem_entrega', rotulo: 'Sem entrega' },
 ];
 
@@ -34,7 +34,7 @@ export function prazoDaAtividade(a: AtividadeDaMesa, agora: number) {
   if (a.momento === 'antes' && a.abre) return `abre em ${dataCurta(a.abre)}`;
   if (!a.prazo) return 'sem prazo';
   if (a.prazo > agora) return `até ${dataCurta(a.prazo)}, ${hora(a.prazo)}`;
-  return a.momento === 'atrasada' ? `prazo passou em ${dataCurta(a.prazo)}, aceita atraso` : `encerrada em ${dataCurta(a.prazo)}`;
+  return a.momento === 'atrasada' ? `prazo encerrado em ${dataCurta(a.prazo)}, aceita atraso` : `encerrada em ${dataCurta(a.prazo)}`;
 }
 
 /** "; E2101 em 2 deles" quando um código se repete. */
@@ -113,31 +113,31 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
       </CapaDaTurma>
 
       <div className="ms-agora" aria-label="Pendências">
-        {semAtencao && <p className="ms-tudo-em-dia">Nenhuma pendência agora. Entregas para avaliar à mão e alunos com erro aparecem aqui.</p>}
+        {semAtencao && <p className="ms-tudo-em-dia">Nada pendente por enquanto.</p>}
         {pendencias.provas.map((p) => (
           <Pendencia key={`p${p.prova}`} tom="ao-vivo" numero={p.comecaram - p.terminaram} titulo="fazendo a prova agora" acao="Acompanhar" onClick={() => ir({ parte: 'provas' })}>
             {tituloDa(p.atividade)}: {p.terminaram} de {p.comecaram} terminaram, acaba às {hora(p.fim)}
           </Pendencia>
         ))}
         {pendencias.avaliar.length > 0 && (
-          <Pendencia tom="avaliar" numero={pendencias.avaliar.length} titulo="para avaliar à mão" acao="Corrigir" onClick={() => ir({ parte: 'corrigir', atividade: pendencias.avaliar[0].atividade })}>
-            {avaliarTitulos}, a mais antiga {quando(pendencias.avaliar[0].quando, agora)}
+          <Pendencia tom="avaliar" numero={pendencias.avaliar.length} titulo="para corrigir" acao="Corrigir" onClick={() => ir({ parte: 'corrigir', atividade: pendencias.avaliar[0].atividade })}>
+            {avaliarTitulos}, a mais antiga entregue {quando(pendencias.avaliar[0].quando, agora)}
           </Pendencia>
         )}
         {pendencias.travados.length > 0 && (
-          <Pendencia tom="travou" numero={pendencias.travados.length} titulo="com erro e sem entrega" acao="Ver os erros" onClick={() => ir({ parte: 'trava' })}>
+          <Pendencia tom="travou" numero={pendencias.travados.length} titulo="não conseguiram entregar" acao="Ver os erros" onClick={() => ir({ parte: 'trava' })}>
             {nomesTravados}
             {maisComum(pendencias.travados.map((t) => t.erro?.codigo).filter(Boolean) as string[])}
           </Pendencia>
         )}
         {pendencias.prazos.map((p) => (
-          <Pendencia key={`z${p.atividade}`} numero={p.sem_entrega} titulo="ainda sem entregar" acao="Ver quem falta" onClick={() => setFiltro('sem_entrega')}>
-            O prazo acaba em {duracao(p.prazo - agora)}, no dia {dataCurta(p.prazo)}, na {tituloDa(p.atividade)}
+          <Pendencia key={`z${p.atividade}`} numero={p.sem_entrega} titulo="não entregaram" acao="Ver quem falta" onClick={() => setFiltro('sem_entrega')}>
+            {tituloDa(p.atividade)}, prazo até {dataCurta(p.prazo)}
           </Pendencia>
         ))}
         {atrasados > 0 && (
           <Pendencia tom="atrasou" numero={atrasados} titulo={atrasados === 1 ? 'entrega atrasada' : 'entregas atrasadas'} acao="Ver na grade" onClick={() => setFiltro('atencao')}>
-            Já com o desconto que a atividade dá por atraso
+            Com o desconto por atraso já aplicado
           </Pendencia>
         )}
       </div>
@@ -151,7 +151,7 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
           <Campo className="ms-procurar" antes={<Search size={14} />} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar aluno ou matrícula" aria-label="Procurar aluno ou matrícula" />
           <MenuRaiz>
             <MenuGatilho asChild>
-              <button type="button" className="bt bt-fantasma bt-icone" aria-label="O que cada marca quer dizer">
+              <button type="button" className="bt bt-fantasma bt-icone" aria-label="Legenda">
                 <CircleHelp size={16} />
               </button>
             </MenuGatilho>
@@ -167,11 +167,11 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
           titulo="A turma ainda não tem alunos"
           acao={
             <Botao variante="primario" tamanho="p" onClick={() => ir({ parte: 'alunos' })}>
-              Pôr alunos na turma
+              Adicionar alunos
             </Botao>
           }
         >
-          Mande o código de entrada ou importe a lista da secretaria. Cada aluno aparece aqui com a situação em cada atividade.
+          Envie o código da turma aos alunos ou importe a lista da secretaria.
         </Vazio>
       ) : !atividades.length ? (
         <Vazio
@@ -182,7 +182,7 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
             </Botao>
           }
         >
-          Publique um exercício com prazo ou uma prova. A grade mostra quem abriu, quem errou e quem entregou.
+          Publique um exercício ou uma prova para acompanhar as entregas aqui.
         </Vazio>
       ) : (
         <div className="ms-grade-rolagem">
@@ -194,7 +194,7 @@ export function VisaoDaTurma({ mesa, inicio, ir }: { mesa: Mesa; inicio: Inicio;
                 </th>
                 {atividades.map((a, k) => (
                   <th key={a.id} scope="col">
-                    <button type="button" className="ms-th" onClick={() => ir({ parte: 'corrigir', atividade: a.id })} title="Abrir a correção desta atividade">
+                    <button type="button" className="ms-th" onClick={() => ir({ parte: 'corrigir', atividade: a.id })} title="Corrigir esta atividade">
                       <span className="ms-th-titulo">{a.titulo}</span>
                       <span className="ms-th-meta">
                         {prazoDaAtividade(a, agora)}
@@ -270,7 +270,7 @@ export function Celula({ e, nota, manual, maximo, tentativas, abrir }: { e?: Est
   // A segunda linha só aparece quando foge do normal: falta avaliar, deu erro,
   // chegou atrasado ou o aluno colou e saiu da prova.
   const extras: string[] = [];
-  if (e.estado === 'avaliar') extras.push('avaliar à mão');
+  if (e.estado === 'avaliar') extras.push('falta corrigir');
   if (e.estado === 'travou') extras.push(e.erro?.codigo ? `erro ${e.erro.codigo}` : 'erro');
   if (e.atrasada && (e.estado === 'parcial' || e.estado === 'completa')) extras.push('atrasada');
   if (e.erro?.colagens) extras.push(`colou ${e.erro.colagens}x`);
@@ -286,7 +286,7 @@ export function Celula({ e, nota, manual, maximo, tentativas, abrir }: { e?: Est
           <>
             <strong>{num(nota!)}</strong>
             <span className="ms-mudo"> de {num(maximo)}</span>
-            {manual && <span className="ms-mao" title="Nota dada à mão pelo professor">à mão</span>}
+            {manual && <span className="ms-mao" title="Nota alterada pelo professor">alterada</span>}
           </>
         ) : (
           <span className={`ms-cel-estado ms-t-${e.estado}`}>{e.estado === 'travou' ? 'sem entrega' : NOME_DO_ESTADO[e.estado]}</span>

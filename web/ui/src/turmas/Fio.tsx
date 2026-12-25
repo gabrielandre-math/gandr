@@ -59,7 +59,7 @@ export function Fio({ mensagem, aluno, fio: inicial, eu, podeResponder = true, m
             <span className="pn-texto-3">
               <Atalho teclas={[TECLA_CMD, 'Enter']} /> envia
             </span>
-            {(enviar.erro || falta) && <span className="em-erro">{falta ? 'Escreva a resposta antes de enviar.' : enviar.erro}</span>}
+            {(enviar.erro || falta) && <span className="em-erro">{falta ? 'Escreva a resposta.' : enviar.erro}</span>}
             <Botao tamanho="p" variante="primario" icone={<Send size={14} />} carregando={enviar.andando} disabled={enviar.andando} onClick={responder}>
               {enviar.estado === 'certo' ? 'Enviada' : 'Responder'}
             </Botao>

@@ -24,7 +24,7 @@ export function AbaTravas({ inicio, inicial: pedido }: { inicio: Inicio; inicial
             </Botao>
           }
         >
-          Os erros de cada exercício aparecem aqui quando os alunos rodam e entregam.
+          Os erros dos alunos em cada exercício aparecem aqui.
         </Vazio>
       </div>
     );
@@ -82,7 +82,7 @@ function DoExercicio({ id, agora }: { id: string; agora: number }) {
     <Situacao carregando={t.carregando && !d} erro={t.erro} tentar={t.recarregar} esqueleto={<EsqueletoDasTravas />}>
       {d &&
         (nada ? (
-          <Vazio titulo="Ninguém errou neste exercício ainda">Ou ninguém rodou o código. Os erros aparecem aqui quando os alunos rodam e entregam.</Vazio>
+          <Vazio titulo="Nenhum erro neste exercício" />
         ) : (
           <>
             <div className="pt-duas">
@@ -113,7 +113,7 @@ function DoExercicio({ id, agora }: { id: string; agora: number }) {
                     }))}
                   />
                 )}
-                <h2 className="pt-h2">Testes ocultos que mais falham</h2>
+                <h2 className="pt-h2">Testes ocultos com mais falhas</h2>
                 {d.ocultos.length === 0 ? (
                   <p className="pt-texto">Sem testes ocultos nas últimas entregas.</p>
                 ) : (
@@ -131,15 +131,15 @@ function DoExercicio({ id, agora }: { id: string; agora: number }) {
                 )}
               </section>
               <section className="pt-pilha">
-                <h2 className="pt-h2">Linhas onde mais se erra</h2>
+                <h2 className="pt-h2">Linhas com mais erros</h2>
                 {usarModelo ? (
                   <>
-                    <p className="pt-mudo">As linhas são contadas no código de cada aluno, por cima do código inicial do exercício.</p>
+                    <p className="pt-mudo">As linhas são marcadas sobre o código inicial do exercício.</p>
                     <Codigo texto={d.codigo} calor={calor} />
                   </>
                 ) : d.linhas.length ? (
                   <>
-                    <p className="pt-mudo">Linha do código de cada aluno onde o Gandr apontou um erro ao rodar.</p>
+                    
                     <ul className="pt-barras">
                       {[...d.linhas]
                         .sort((a, b) => b.alunos - a.alunos || a.linha - b.linha)
@@ -169,7 +169,6 @@ function MandarDica({
   exercicio,
   travados,
   codigo,
-  titulo,
   enviadas,
   agora,
   mandou,
@@ -194,7 +193,7 @@ function MandarDica({
     if (!texto.trim() || marcados.size === 0) return;
     const r = await enviando.rodar(() => api<{ enviadas: number }>('POST', 'dica', { exercicio, texto, usuarios: [...marcados] }));
     if (!r) return;
-    avisar({ tipo: 'certo', texto: r.enviadas === 1 ? 'Dica enviada para 1 aluno. Ela aparece no editor, junto do exercício.' : `Dica enviada para ${r.enviadas} alunos. Ela aparece no editor, junto do exercício.` });
+    avisar({ tipo: 'certo', texto: r.enviadas === 1 ? 'Dica enviada para 1 aluno.' : `Dica enviada para ${r.enviadas} alunos.` });
     setTexto('');
     setTentou(false);
     mandou();
@@ -202,13 +201,13 @@ function MandarDica({
   return (
     <section className="pt-dica">
       <header>
-        <h2 className="pt-h2">Dica para quem travou{codigo ? ` em ${codigo}` : ''}</h2>
+        <h2 className="pt-h2">Enviar dica{codigo ? ` sobre ${codigo}` : ''}</h2>
         <p className="pt-mudo">
-          Aparece no editor de cada aluno marcado. Aponte onde olhar sem dar a resposta{titulo ? `; o erro deles é "${titulo}"` : ''}.
+          A dica aparece no editor dos alunos marcados.
         </p>
       </header>
       {travados.length === 0 ? (
-        <p className="pt-texto">Ninguém está travado neste erro: todos que erraram já têm a nota máxima.</p>
+        <p className="pt-texto">Todos que tiveram este erro já estão com a nota máxima.</p>
       ) : (
         <form
           className="pt-dica-form"
@@ -247,13 +246,13 @@ function MandarDica({
             maxLength={600}
             contador
             linhas={3}
-            erro={tentou && !texto.trim() ? 'Escreva a dica antes de mandar.' : tentou && marcados.size === 0 ? 'Marque pelo menos um aluno.' : null}
+            erro={tentou && !texto.trim() ? 'Escreva a dica.' : tentou && marcados.size === 0 ? 'Marque pelo menos um aluno.' : null}
             onChange={(e) => setTexto(e.target.value)}
           />
           <div className="pt-barra-acoes pt-barra-acoes-solta">
             <Botao type="submit" variante="primario" disabled={enviando.andando}>
               <TextoDaAcao estado={enviando.estado} certo="Enviada">
-                {marcados.size === 1 ? 'Mandar para 1 aluno' : `Mandar para ${marcados.size} alunos`}
+                {marcados.size === 1 ? 'Enviar para 1 aluno' : `Enviar para ${marcados.size} alunos`}
               </TextoDaAcao>
             </Botao>
           </div>

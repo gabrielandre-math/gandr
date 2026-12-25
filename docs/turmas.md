@@ -13,7 +13,7 @@ está pronto:
 | 1 | contas, entrar e sair, senha, convites e a tela de entrada | pronta |
 | 2 | turmas, alunos, código de entrada e importação da lista | pronta |
 | 3 | atividades e entregas, painel aberto pela turma; o LTI saiu | pronta |
-| 4 | livro de notas com pesos, nota à mão, exportação, backup e área do aluno | pronta |
+| 4 | livro de notas com pesos, nota alterada pelo professor, exportação, backup e área do aluno | pronta |
 | 5 | e-mail, instituições, cópia diária, saúde do servidor, correção em processo à parte e LGPD | pronta |
 
 ## Começar pelo pacote pronto
@@ -120,8 +120,8 @@ turma. Rode o comando da raiz do repositório ou diga a pasta em
 - **Lista 2, média da turma:** aberta, com algumas entregas e alunos travados
   no mesmo erro.
 
-As entregas passam pelo mesmo corretor do servidor. Também ficam notas dadas
-à mão com o histórico, dicas e o registro da turma.
+As entregas passam pela mesma correção automática do servidor. Também ficam
+notas alteradas pelo professor, com o histórico, dicas e o registro da turma.
 
 Os alunos entram com os e-mails `@demonstracao.invalid` que o comando mostra
 e com uma senha que ele sorteia e imprime só nesse modo; o domínio
@@ -178,7 +178,7 @@ Na seção Atividades da turma, o professor publica:
 
 O título, as datas, a nota, o peso, as tentativas e o atraso mudam depois de
 publicada; trocar o exercício pede outra atividade. Apagar a atividade apaga
-as entregas dela e as notas dadas à mão nela, com o histórico. Abrir como aluno mostra a atividade como o aluno vê; o que
+as entregas dela e as notas alteradas nela, com o histórico. Abrir como aluno mostra a atividade como o aluno vê; o que
 o professor entrega ali corrige, mas não fica guardado.
 
 O aluno vê as atividades na página da turma, com a situação (abre em, aberta
@@ -200,20 +200,20 @@ casas. Uma atividade conta quando o aluno já tem nota nela ou quando ela
 encerrou; encerrada sem entrega conta zero. Atividade aberta e ainda sem
 entrega não puxa a média para baixo.
 
-O professor muda uma nota à mão na aba Notas do painel, com um motivo de 3
-a 300 caracteres. A nota à mão vale no lugar da do corretor até ele voltar à
-nota do corretor (também com motivo). Cada mudança fica no histórico com a
+O professor altera uma nota na aba Notas do painel, com um motivo de 3 a 300
+caracteres. A nota alterada vale no lugar da nota automática até ele voltar à
+nota automática (também com motivo). Cada mudança fica no histórico com a
 nota de antes, a nova, o motivo, quem mudou e quando. O aluno vê a nota que
 vale e o motivo.
 
 Da aba Notas saem:
 
-- **Planilha do Excel** (`.xlsx`), com a aba Notas e a aba Notas mudadas à mão.
+- **Planilha do Excel** (`.xlsx`), com a aba Notas e a aba Notas alteradas pelo professor.
 - **CSV** com ponto e vírgula e vírgula decimal, que o Excel em português abre
   direto: uma linha por aluno, uma coluna por atividade com o peso e a nota
   máxima no cabeçalho, a média no fim e a média da turma na última linha.
 - **PDF** em A4 deitado, para imprimir e assinar; o asterisco marca a nota
-  mudada à mão.
+  alterada pelo professor.
 - **Backup da turma**: um `.zip` com `turma.json` (turma, membros,
   atividades, provas, notas, histórico, dicas), `entregas.json` com o código
   de cada entrega, as notas em CSV e na planilha, os exercícios da turma e um
@@ -251,8 +251,8 @@ feitos de estruturas de verdade: árvore de busca, ordenação, busca em largura
 pilha de chamadas, tabela da programação dinâmica e fila circular) ou envia
 uma imagem e ajusta a posição, e define a cor de destaque, que pode vir da
 logo. A prévia mostra a tela de entrada, o cartão na lista de turmas e o menu
-do professor, no claro e no escuro. As cores de situação (erro, nota cheia,
-avaliar à mão) não mudam. A logo e a capa aparecem na entrada pelo código, na
+do professor, no claro e no escuro. As cores de situação (erro, nota máxima,
+falta corrigir) não mudam. A logo e a capa aparecem na entrada pelo código, na
 lista de turmas, no topo da turma e no menu do professor.
 
 Cada conta pode ter uma foto, opcional; sem foto aparecem as iniciais. O aluno
@@ -289,7 +289,7 @@ de convites abertos fica na página da conta.
 Com a seção `[email]` em `turmas.toml`, o servidor manda por e-mail:
 
 - o convite de cada pessoa da lista importada (ou o aviso de que ela entrou,
-  quando já tinha conta), se o professor deixar ligado "Mandar por e-mail";
+  quando já tinha conta), se o professor deixar ligado "Avisar os alunos por e-mail";
 - o link de senha nova que o professor gera para um aluno;
 - o convite de professor da turma, quando o professor escreve o e-mail;
 - o link de senha nova pedido em "Esqueci a senha" na tela de entrar;
@@ -325,18 +325,18 @@ de um arquivo que só o usuário do servidor lê.
 Sem `[email]` no `turmas.toml`, um professor configura o e-mail em
 **E-mail do servidor**, na página de turmas: escolhe Google, Microsoft 365 ou
 o servidor da instituição (cada um com o que pedir à TI), preenche, salva e usa
-**Testar a conexão** (conecta, confere a conexão segura, o usuário e a senha e
-sai sem mandar nada) e **Mandar teste** para um endereço. Os erros do servidor
+**Testar a conexão** (confere o servidor, o usuário e a senha, sem enviar
+e-mail) e **Enviar teste** para um endereço. Os erros do servidor
 de e-mail aparecem em português, com o texto original entre parênteses.
 **Modo de teste** grava cada e-mail como `.eml` em `dados/emails-de-teste` e
-não manda nada a ninguém. Com `[email]` no arquivo, a tela só mostra e testa.
+não envia nada. Com `[email]` no arquivo, a tela só mostra e testa.
 
 Como a senha fica guardada: em `dados/segredos/smtp.senha`, com permissão 0600
 numa pasta 0700, gravada num arquivo temporário e trocada de uma vez. Ela não
 entra no banco, no registro de ações, nas cópias de segurança nem em nenhuma
 resposta da API; a tela mostra só a data em que foi guardada. Trocar os outros
 campos sem digitar a senha mantém a atual, e **Apagar a configuração** apaga o
-arquivo. Na hora de mandar, o `curl` recebe a senha num arquivo de configuração
+arquivo. Na hora de enviar, o `curl` recebe a senha num arquivo de configuração
 temporário (0600), nunca na linha de comando. O padrão é de 20 e-mails por
 minuto, ajustável na tela.
 
@@ -350,11 +350,11 @@ Em **Mensagens**, na mesa do professor:
 - **Aviso** (sem resposta) ou **mensagem que aceita resposta**. A resposta do
   aluno chega só para os professores da turma, aqui e no e-mail deles.
 - **Para**: a turma toda ou quem está numa situação (não entregou a atividade,
-  entregou atrasado, ainda sem nota, nota abaixo ou acima de um valor, não abriu
-  a atividade, usou todas as tentativas, não abre o Gandr há N dias) ou alunos
-  escolhidos. Os nomes aparecem antes de mandar, cada um com um X para tirar.
+  entregou atrasado, sem nota, nota abaixo ou acima de um valor, não abriu a
+  atividade, usou todas as tentativas, sem acessar há N dias) ou alunos
+  escolhidos. Os nomes aparecem antes de enviar, cada um com um X para tirar.
 - **Campos** trocam pelo dado de cada aluno: primeiro nome, nome, turma,
-  atividade, prazo, link da atividade, professor, dias sem abrir, último erro,
+  atividade, prazo, link da atividade, professor, dias sem acessar, último erro,
   tentativas e nota. No assunto, entre chaves (`{atividade}`). A nota só vai no
   e-mail com **Mostrar a nota no e-mail** ligado. Se falta o dado de um aluno e
   o campo não tem texto de reserva, ele não recebe, e a prévia avisa antes.
@@ -362,43 +362,43 @@ Em **Mensagens**, na mesa do professor:
   prorrogado, nota publicada e outros) e os do professor, desta turma ou de
   todas. Depois de mexer num modelo, **Voltar ao original** desfaz.
 - **Prévia** como o e-mail chega, no computador e no celular, claro e escuro,
-  só o texto e a linha da caixa de entrada, aluno por aluno, e **Mandar um
+  só o texto e a linha da caixa de entrada, aluno por aluno, e **Enviar um
   teste para mim**.
-- O rascunho salva sozinho. **Enviar** mostra quantos recebem e dá 10 segundos
+- O rascunho é salvo automaticamente. **Enviar** mostra quantos recebem e dá 10 segundos
   para desfazer; **Agendar** sugere hoje às 18h, amanhã e segunda às 8h ou
   outra hora, e dá para cancelar até lá.
 - Cada aluno recebe a sua cópia, só com o próprio endereço. O acompanhamento
-  mostra, aluno por aluno, quem leu no Gandr, o e-mail entregue ao servidor,
-  na fila, falhou (com o motivo em português) ou ficou sem dado, e **Reenviar
-  para quem falhou**. O Gandr não põe rastreador de abertura no e-mail.
+  mostra, aluno por aluno, quem leu no Gandr, o e-mail enviado, aguardando
+  envio, não chegou (com o motivo em português) ou ficou sem dado, e **Reenviar
+  para quem não recebeu**. Só conta como lida quando o aluno abre no Gandr.
 - **Automáticas** (começam desligadas): lembrete 24 horas antes do prazo, prazo
-  que passou sem entrega, aluno sem abrir o Gandr há 7 dias e boas-vindas a
-  quem entra. **Ensaiar** mostra quem receberia agora sem mandar nada. Cada
+  encerrado que aceita atraso, aluno sem acessar o Gandr há 7 dias e boas-vindas
+  a quem entra. **Ver quem receberia** mostra a lista sem enviar nada. Cada
   aluno recebe no máximo 2 automáticas por dia.
 
 O aluno vê os avisos e as mensagens na página da turma, responde onde é
-permitido e abre uma conversa em **Falar com o professor**. O retorno que o
+permitido e abre uma conversa em **Falar com o professor**. O comentário que o
 professor escreve ao dar a nota vira uma conversa na entrega.
 
 ## Notificações
 
 O sino, na página de turmas e na coluna da mesa, mostra quantas há sem ler e
-chega sozinho (a página espera a próxima novidade). O painel do sino e a página
+atualiza na hora (a página espera a próxima novidade). O painel do sino e a página
 **Notificações** (atalho `G N` na mesa) têm Tudo, **Precisa de você** e
 Arquivadas, filtros por turma e por tipo, grupos de hoje, ontem, da semana e
 antes, ler e arquivar com desfazer e as teclas `J` `K` `Enter` `E` `U` e
 `Shift U`. Várias do mesmo tipo juntam numa só ("5 entregas na Lista 2"), e o
 clique leva ao lugar exato. Durante uma prova, o aluno só vê o que é da prova.
 
-Do professor: mensagem ou resposta de aluno, entrega, entrega para avaliar à
-mão, erro de muitos, alerta de prova, aluno que entrou, envio agendado que
-saiu, envio que falhou e automática que rodou. Do aluno: aviso, mensagem,
-retorno, dica, atividade nova, prazo chegando, prazo que mudou, comprovante de
+Do professor: mensagem ou resposta de aluno, entrega, entrega para corrigir,
+erro de muitos, alerta de prova, aluno que entrou, mensagem agendada enviada,
+e-mail que não chegou e mensagem automática enviada. Do aluno: aviso, mensagem,
+comentário do professor, dica, atividade nova, prazo perto do fim, prazo que mudou, comprovante de
 entrega e prova.
 
 Em **Preferências**, cada tipo vai para o Gandr e o e-mail, só o Gandr, o
-resumo do dia ou nada, e cada turma pode ter as suas escolhas ou ficar em
-silêncio. O e-mail sai se a notificação ficar 10 minutos sem ler (ou na hora,
+resumo do dia ou nada, e cada turma pode ter as suas escolhas ou ficar
+silenciada. O e-mail sai se a notificação ficar 10 minutos sem ler (ou na hora,
 se a pessoa preferir), espera o fim do horário de descanso (22h às 7h por
 padrão), menos prazo e prova. O resumo do dia sai na hora escolhida e só se
 houver algo. Mensagem de prova, prazo que mudou, comprovante de entrega e
@@ -512,7 +512,7 @@ gandr turmas conta excluir --config turmas.toml --email ana@faculdade.br
 
 A aba Registro do painel mostra quem mudou o que na turma e quando: atividades
 publicadas, mudadas ou apagadas, alunos importados ou tirados, código novo,
-chave do app, notas à mão e arquivamento. A lista guarda as 300 ações mais
+chave do app, notas alteradas e arquivamento. A lista guarda as 300 ações mais
 recentes.
 
 ## Segurança

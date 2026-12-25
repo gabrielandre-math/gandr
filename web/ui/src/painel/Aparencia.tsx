@@ -52,12 +52,12 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
     <section className="ap">
       <div className="ap-campos">
         <h2 className="ms-h2">Aparência</h2>
-        <p className="ms-sub">A logo, a capa e a cor aparecem para os alunos na entrada da turma, na lista de turmas e na área do aluno. As cores de situação (erro, nota cheia, avaliar) não mudam.</p>
+        <p className="ms-sub">Os alunos veem a logo, a capa e a cor ao entrar na turma.</p>
 
         <div className="ap-bloco">
           <div className="ap-bloco-topo">
             <strong>Logo da escola ou da faculdade</strong>
-            {ap.logo_de === 'instituicao' && <span className="ms-mudo">vem da instituição; a da turma vale no lugar</span>}
+            {ap.logo_de === 'instituicao' && <span className="ms-mudo">logo da instituição. Se enviar outra, a da turma passa a valer</span>}
           </div>
           <EnviarImagem
             formato="logo"
@@ -81,18 +81,18 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
           </EnviarImagem>
           {ap.logo && (
             <div className="ap-linha">
-              <EnviarImagem formato="logo" rotulo={ap.logo_escuro ? 'Trocar a versão do escuro' : 'Enviar versão para o escuro'} enviar={async (e) => {
+              <EnviarImagem formato="logo" rotulo={ap.logo_escuro ? 'Trocar a logo do tema escuro' : 'Enviar logo para o tema escuro'} enviar={async (e) => {
                 await enviar('logo_escuro', e.dados);
                 avisar({ tipo: 'certo', texto: 'Logo do tema escuro salva' });
               }} />
               {ap.logo_escuro && (
-                <Botao tamanho="p" variante="fantasma" icone={<X size={13} />} onClick={() => void apagar('logo_escuro', 'O tema escuro volta a usar a logo principal')}>
-                  Tirar a versão do escuro
+                <Botao tamanho="p" variante="fantasma" icone={<X size={13} />} onClick={() => void apagar('logo_escuro', 'O tema escuro voltou a usar a logo principal')}>
+                  Remover a logo do tema escuro
                 </Botao>
               )}
               {ap.logo_de === 'turma' && (
                 <Botao tamanho="p" variante="fantasma" className="ap-tirar" icone={<Trash2 size={13} />} onClick={() => void apagar('logo', 'Logo removida')}>
-                  Tirar a logo
+                  Remover a logo
                 </Botao>
               )}
             </div>
@@ -104,7 +104,7 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
             <motion.div className="ap-sugestao" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
               <span className="ap-amostra" style={{ background: sugerida }} />
               <span>
-                <b>Usar a cor da logo?</b> <span className="ms-mudo">{sugerida}, já escurecida para ler bem sobre o fundo claro</span>
+                <b>Usar a cor da logo?</b> <span className="ms-mudo">{sugerida}, ajustada para ficar legível no fundo claro</span>
               </span>
               <Botao
                 tamanho="p"
@@ -143,7 +143,7 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
         <div className="ap-bloco">
           <div className="ap-bloco-topo">
             <strong>Capa</strong>
-            <span className="ms-mudo">desenhos feitos de estruturas de verdade, na cor da turma</span>
+            
           </div>
           <div className="ap-galeria">
             {GALERIA.map((g) => {
@@ -160,7 +160,7 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
           </div>
           <EnviarImagem
             formato="capa"
-            rotulo={ap.capa_imagem ? 'Trocar a imagem da capa' : 'Usar uma imagem minha'}
+            rotulo={ap.capa_imagem ? 'Trocar a imagem da capa' : 'Enviar imagem'}
             enviar={async (e) => {
               await enviar('capa', e.dados);
               if (e.y !== undefined) await aparencia({ galeria: null, capa_y: e.y });
@@ -180,14 +180,14 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
             aoMudar={async (v) => {
               try {
                 aplicar(await conta<{ aparencia: Aparencia }>('POST', rota('fotos-colegas'), { ligada: v }));
-                avisar({ tipo: 'certo', texto: v ? 'Os colegas veem a foto de quem quiser mostrar' : 'Só você vê as fotos dos alunos' });
+                avisar({ tipo: 'certo', texto: v ? 'Os alunos podem ver as fotos dos colegas' : 'Só os professores veem as fotos dos alunos' });
               } catch (e) {
                 avisar({ tipo: 'erro', texto: (e as Error).message });
               }
             }}
-            nota="Desligado, só os professores da turma veem as fotos. Ligado, cada aluno ainda escolhe se mostra a sua. Em turma com menores de idade, deixe desligado."
+            nota="Cada aluno escolhe se mostra a sua. Em turma com menores de idade, deixe desligado."
           >
-            Colegas podem ver as fotos
+            Alunos veem as fotos dos colegas
           </Chave>
         </div>
       </div>
@@ -198,7 +198,7 @@ export function AparenciaDaTurma({ t, mudou }: { t: DetalhesDaTurma; mudou: () =
           <Segmento rotulo="Tema da prévia" tamanho="p" valor={tema} aoMudar={setTema} opcoes={[{ valor: 'claro', rotulo: 'Claro' }, { valor: 'escuro', rotulo: 'Escuro' }]} />
         </div>
         <motion.div key={`${tema}-${ap.cor}-${ap.capa?.tipo}`} className="ap-previa-corpo" initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-          <span className="ap-previa-rotulo">Entrada da turma, pelo código</span>
+          <span className="ap-previa-rotulo">Entrada da turma</span>
           <div className="ap-entrada">
             <CapaDaTurma aparencia={ap} altura={110} />
             <div className="ap-entrada-corpo">
