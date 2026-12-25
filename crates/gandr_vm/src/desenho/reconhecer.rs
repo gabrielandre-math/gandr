@@ -28,6 +28,9 @@ pub enum TipoCampo {
     Outro,
 }
 
+/// Em cada classe, quantas vezes os retratos do programa mostraram cada forma.
+pub type Votos = HashMap<String, Vec<(FormaDosNos, usize)>>;
+
 /// O que o código declara: os campos de cada classe e de quem ela herda.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Classes {
@@ -42,7 +45,7 @@ pub struct Classes {
     /// A forma que os nós de cada classe têm na maior parte da execução.
     pub formas: RefCell<FormasDasClasses>,
     /// Enquanto se aprende: quantas vezes cada forma apareceu.
-    pub votos: RefCell<Option<HashMap<String, Vec<(FormaDosNos, usize)>>>>,
+    pub votos: RefCell<Option<Votos>>,
 }
 
 pub type FormasDasClasses = HashMap<String, FormaDosNos>;
