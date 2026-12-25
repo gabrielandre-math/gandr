@@ -33,12 +33,18 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
   const centro = margem + largura / 2;
   const passo = altura + VAO;
   const onde = new Map<string, { x: number; y: number; w: number; coluna: number; i: number }>();
-  daFila.forEach((q, i) => onde.set(q.chave!, { x: centro, y: 26 + altura / 2 + i * passo, w: q.largura!, coluna: 0, i }));
 
   // ligações: `a>b` é o próximo de a, e `b<a` o anterior de a
   const ligas = c.pecas.flatMap((q) => {
     const m = q.tipo === 'linha' ? /^([^<>]+)([<>])([^<>]+)$/.exec(q.chave ?? '') : null;
     return m ? [{ q, de: m[2] === '>' ? m[1] : m[3], para: m[2] === '>' ? m[3] : m[1], volta: m[2] === '<' }] : [];
+  });
+  // onde uma lista acaba e outra começa logo embaixo, o `nulo` tem o lugar dele
+  let desce = 26 + altura / 2;
+  daFila.forEach((q, i) => {
+    onde.set(q.chave!, { x: centro, y: desce, w: q.largura!, coluna: 0, i });
+    const outro = daFila[i + 1]?.chave;
+    desce += passo + (outro && !ligas.some((l) => (l.de === q.chave && l.para === outro) || (l.para === q.chave && l.de === outro)) ? 14 : 0);
   });
   // quem não está na fila fica ao lado, na altura de quem ele aponta
   const lado = centro + largura + 46;
@@ -62,7 +68,7 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
     const deDois = !dupla && ligas.some((l) => l.de === para && l.para === de);
     const dx = dupla ? (volta ? 8 : -8) : 0;
     let pontos: [number, number][];
-    if (a.coluna === b.coluna && Math.abs(a.y - b.y) <= passo + 1 && a !== b && !(deDois && b.y < a.y)) {
+    if (a.coluna === b.coluna && Math.abs(a.y - b.y) <= passo + 15 && a !== b && !(deDois && b.y < a.y)) {
       const desce = Math.sign(b.y - a.y);
       pontos = [[a.x + dx, a.y + (desce * altura) / 2], [b.x + dx, b.y - (desce * altura) / 2]];
     } else if (a.coluna !== b.coluna) {
@@ -93,9 +99,9 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
       const s = antes ? -1 : 1;
       const x = p.x + (dupla ? (antes ? 8 : -8) : 0);
       const y = p.y + (s * altura) / 2;
-      const seguinte = [...onde.values()].some((z) => z !== p && z.coluna === p.coluna && Math.sign(z.y - p.y) === s && Math.abs(z.y - p.y) < passo + 1);
+      const seguinte = [...onde.values()].some((z) => z !== p && z.coluna === p.coluna && Math.sign(z.y - p.y) === s && Math.abs(z.y - p.y) < passo + 15);
       pecas.push({ ...linha, pontos: [[x, y], [x, y + s * (seguinte ? 7 : 12)]] });
-      pecas.push({ ...q, x: seguinte ? x + (antes ? 12 : -12) : p.x, y: seguinte ? y + s * 12 + 4 : y + s * 20 + 4, ancora: seguinte ? (antes ? 'start' : 'end') : 'middle' });
+      pecas.push({ ...q, x: seguinte ? x + (antes ? 12 : -12) : p.x, y: seguinte ? y + s * 17 + 4 : y + s * 20 + 4, ancora: seguinte ? (antes ? 'start' : 'end') : 'middle' });
       if (!antes) fundo = Math.max(fundo, y + 26);
     }
   }
@@ -181,4 +187,223 @@ function recuar(c: Cena, apontam: [string, string][]): Recuada | null {
   // um filho sozinho e de lado: a posição dele quer dizer alguma coisa
   const deUm = [...filhos].some(([a, fs]) => fs.length === 1 && Math.abs(meio(nos.get(a)!) - meio(nos.get(fs[0])!)) > 6);
   return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}) } : null;
+}
+
+const florestas = new WeakMap<Cena, Cena | null>();
+/** Várias árvores lado a lado, numa tela em pé: uma embaixo da outra. Nada quando a árvore é uma só. */
+export function arvoresEmPe(d: Desenho): Cena | null {
+  const c = d.cena!;
+  let r = florestas.get(c);
+  if (r === undefined) florestas.set(c, (r = d.forma === 'árvore' ? empilhar(c, d.apontam ?? []) : null));
+  return r;
+}
+function empilhar(c: Cena, apontam: [string, string][]): Cena | null {
+  const nos = c.pecas.filter((q) => q.chave && (q.tipo === 'circulo' || q.tipo === 'caixa'));
+  const chefe = new Map(nos.map((q) => [q.chave!, q.chave!]));
+  const raiz = (k: string): string => (chefe.get(k) === k ? k : raiz(chefe.get(k)!));
+  const donoDe = (q: Peca): string | undefined => {
+    const k = q.chave ?? '';
+    if (chefe.has(k)) return k;
+    if (q.tipo === 'linha') return [...chefe.keys()].find((n) => k.startsWith(`${n}>`));
+    const dono = /^(o\d+)\.r\d*$/.exec(k)?.[1] ?? apontam.find(([nome]) => k === `nome:${nome}`)?.[1];
+    return dono && chefe.has(dono) ? dono : undefined;
+  };
+  for (const q of c.pecas) {
+    const a = donoDe(q);
+    if (!a) return null;
+    if (q.tipo !== 'linha') continue;
+    const b = q.chave!.slice(a.length + 1);
+    if (!chefe.has(b)) return null;
+    chefe.set(raiz(b), raiz(a));
+  }
+  const grupos = new Map<string, { pecas: Peca[]; x0: number; x1: number; y0: number; y1: number }>();
+  for (const q of c.pecas) {
+    const k = raiz(donoDe(q)!);
+    const g = grupos.get(k) ?? { pecas: [], x0: Infinity, x1: 0, y0: Infinity, y1: 0 };
+    grupos.set(k, g);
+    g.pecas.push(q);
+    const letras = (q.texto ?? '').length * LETRA;
+    const [x, y, w, h] = q.tipo === 'circulo' ? [q.cx! - q.r!, q.cy! - q.r!, q.r! * 2, q.r! * 2]
+      : q.tipo === 'texto' ? [q.x! - (q.ancora === 'end' ? letras : q.ancora === 'middle' ? letras / 2 : 0), q.y! - 12, letras, 16]
+        : q.tipo === 'caixa' ? [q.x!, q.y!, q.largura!, q.altura!] : [q.pontos![0][0], q.pontos![0][1], 0, 0];
+    [g.x0, g.x1, g.y0, g.y1] = [Math.min(g.x0, x), Math.max(g.x1, x + w), Math.min(g.y0, y), Math.max(g.y1, y + h)];
+  }
+  if (grupos.size < 2) return null;
+  const gs = [...grupos.values()].sort((a, b) => a.x0 - b.x0);
+  // quatro ou mais já não cabem numa coluna só: duas por linha
+  const porLinha = gs.length > 3 ? 2 : 1;
+  const coluna = Math.max(...gs.map((g) => g.x1 - g.x0)) + 20;
+  let y = 12;
+  const pecas: Peca[] = [];
+  for (let l = 0; l < gs.length; l += porLinha) {
+    const fila = gs.slice(l, l + porLinha);
+    fila.forEach((g, k) => {
+      const [dx, dy] = [coluna * (k + 0.5 + (porLinha - fila.length) / 2) - (g.x1 + g.x0) / 2, y - g.y0];
+      for (const q of g.pecas) pecas.push({ ...q, ...(q.cx === undefined ? {} : { cx: q.cx + dx, cy: q.cy! + dy }), ...(q.x === undefined ? {} : { x: q.x + dx, y: q.y! + dy }), pontos: q.pontos?.map(([a, b]): [number, number] => [a + dx, b + dy]) });
+    });
+    y += Math.max(...fila.map((g) => g.y1 - g.y0)) + 20;
+  }
+  const largura = coluna * porLinha;
+  return { ...c, largura, altura: y, pecas };
+}
+
+const grafosProntos = new WeakMap<Cena, Cena | null>();
+/**
+ * Um grafo deitado, numa tela em pé: as linhas de vértices viram colunas, com
+ * os textos em pé como estavam. Nada quando ele já não é largo.
+ */
+export function grafoEmPe(d: Desenho): Cena | null {
+  const c = d.cena!;
+  let r = grafosProntos.get(c);
+  if (r === undefined) grafosProntos.set(c, (r = c.largura > c.altura * 1.15 ? virarGrafo(c) : null));
+  return r;
+}
+
+interface No {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  redondo: boolean;
+}
+function virarGrafo(c: Cena): Cena | null {
+  const nos = new Map<string, No>();
+  for (const q of c.pecas) {
+    if (!q.chave || q.papel === 'etiqueta') continue;
+    if (q.tipo === 'circulo') nos.set(q.chave, { x: q.cx!, y: q.cy!, w: q.r! * 2, h: q.r! * 2, redondo: true });
+    else if (q.tipo === 'caixa') nos.set(q.chave, { x: q.x! + q.largura! / 2, y: q.y! + q.altura! / 2, w: q.largura!, h: q.altura!, redondo: false });
+  }
+  if (nos.size < 3) return null;
+  // o que fica escrito embaixo de um vértice também precisa de lugar
+  const fundo = c.pecas.some((q) => q.tipo === 'texto' && /\.r\d*$/.test(q.chave ?? '')) ? 20 : 0;
+  const xs = [...nos.values()];
+  const pares = xs.flatMap((a, i) => xs.slice(i + 1).map((b) => ({ dx: Math.abs(a.y - b.y), dy: Math.abs(a.x - b.x), w: (a.w + b.w) / 2, h: (a.h + b.h) / 2 + fundo })));
+  let [kx, ky] = [0.5, 0.62];
+  for (const p of pares) if (p.dy * ky < p.h + 18 && p.dx > 4) kx = Math.max(kx, (p.w + 30) / p.dx);
+  for (const p of pares) if (p.dx * kx < p.w + 14) ky = Math.max(ky, (p.h + 34) / Math.max(1, p.dy));
+  if (kx > 3 || ky > 3) return null;
+  const vira = (o: { x: number; y: number }) => ({ x: o.y * kx, y: o.x * ky });
+  const novos = new Map([...nos].map(([k, o]) => [k, { ...o, ...vira(o) }]));
+  const esq = Math.min(...[...novos.values()].map((o) => o.x - o.w / 2)) - 26;
+  const cima = Math.min(...[...novos.values()].map((o) => o.y - o.h / 2)) - 30;
+  for (const o of novos.values()) [o.x, o.y] = [o.x - esq, o.y - cima];
+  const pontasDe = (chave = '') => {
+    const m = /^([^<>]+)[<>-]+([^<>.]+)/.exec(chave.replace(/\.w$/, ''));
+    return m && nos.has(m[1]) && nos.has(m[2]) && m[1] !== m[2] ? [m[1], m[2]] : null;
+  };
+  /** Um ponto perto da reta entre dois vértices, na mesma altura dela e do mesmo lado. */
+  const naReta = ([x, y]: [number, number], [ka, kb]: string[]): [number, number] => {
+    const [a, b, na, nb] = [nos.get(ka)!, nos.get(kb)!, novos.get(ka)!, novos.get(kb)!];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const l2 = dx * dx + dy * dy || 1;
+    const t = ((x - a.x) * dx + (y - a.y) * dy) / l2;
+    const s = ((x - a.x) * dy - (y - a.y) * dx) / Math.sqrt(l2);
+    const [ex, ey] = [nb.x - na.x, nb.y - na.y];
+    const l = Math.hypot(ex, ey) || 1;
+    // virado, o lado se inverte
+    return [na.x + ex * t - (ey / l) * s, na.y + ey * t + (ex / l) * s];
+  };
+  /** Onde a reta que chega em `o` por (x, y) toca a beira dele. */
+  const beira = (o: No, [x, y]: [number, number], folga: number): [number, number] => {
+    const [dx, dy] = [x - o.x, y - o.y];
+    const l = Math.hypot(dx, dy) || 1;
+    const k = o.redondo ? o.w / 2 / l : Math.min(dx ? o.w / 2 / Math.abs(dx) : Infinity, dy ? o.h / 2 / Math.abs(dy) : Infinity);
+    return [o.x + dx * (k + folga / l), o.y + dy * (k + folga / l)];
+  };
+  const pecas: Peca[] = [];
+  for (const q of c.pecas) {
+    const o = q.chave ? novos.get(q.chave) : undefined;
+    if (o && q.papel !== 'etiqueta') {
+      pecas.push(q.tipo === 'circulo' ? { ...q, cx: o.x, cy: o.y } : { ...q, x: o.x - o.w / 2, y: o.y - o.h / 2 });
+      continue;
+    }
+    const pontas = pontasDe(q.chave);
+    if (q.tipo === 'linha') {
+      if (!pontas || !q.pontos?.length) return null;
+      const meio = q.pontos.map((p) => naReta(p, pontas));
+      const [a, b] = pontas.map((k) => novos.get(k)!);
+      const ps = q.pontos.length > 2 ? meio.slice(1, -1) : [];
+      const alvoA: [number, number] = ps[0] ?? [b.x + meio[0][0] - naReta([nos.get(pontas[0])!.x, nos.get(pontas[0])!.y], pontas)[0], b.y];
+      pecas.push({ ...q, pontos: [beira(a, alvoA, 1), ...ps, beira(b, ps[ps.length - 1] ?? [a.x, a.y], 1)] });
+    } else if (q.papel === 'etiqueta' && pontas) {
+      const [x, y] = naReta([q.x! + q.largura! / 2, q.y! + q.altura! / 2], pontas);
+      pecas.push({ ...q, x: x - q.largura! / 2, y: y - q.altura! / 2 });
+    } else if (q.tipo === 'texto') {
+      const dono = [...nos].map(([k, n]) => [k, Math.hypot(n.x - q.x!, n.y - q.y!)] as const).sort((a, b) => a[1] - b[1])[0][0];
+      pecas.push({ ...q, x: novos.get(dono)!.x + q.x! - nos.get(dono)!.x, y: novos.get(dono)!.y + q.y! - nos.get(dono)!.y });
+    } else return null;
+  }
+  const todos = [...novos.values()];
+  return { largura: Math.max(...todos.map((o) => o.x + o.w / 2)) + 26, altura: Math.max(...todos.map((o) => o.y + o.h / 2)) + 24 + fundo, pecas };
+}
+
+/** O vão entre um nó e o próximo: cabe a seta. */
+const SETA = 24;
+const apertadas = new WeakMap<Cena, Cena>();
+/** Uma lista deitada, com o vão entre os nós do tamanho da seta. O resto continua igual. */
+export function apertar(d: Desenho): Cena {
+  const c = d.cena!;
+  if (d.forma !== 'lista' && d.forma !== 'lista_dupla') return c;
+  let r = apertadas.get(c);
+  if (!r) apertadas.set(c, (r = semVaos(c)));
+  return r;
+}
+function semVaos(c: Cena): Cena {
+  const caixas = c.pecas.filter((q) => q.tipo === 'caixa' && q.papel !== 'etiqueta').map((q): [number, number] => [q.x!, q.x! + q.largura!]).sort((a, b) => a[0] - b[0]);
+  /** Cada vão largo: onde começa, onde acaba e quanto sai dele. */
+  const vaos: [number, number, number][] = [];
+  let fim = caixas[0]?.[1] ?? 0;
+  for (const [a, b] of caixas) {
+    if (a - fim > SETA + 2) vaos.push([fim, a, a - fim - SETA]);
+    fim = Math.max(fim, b);
+  }
+  // a seta do último nó até o `nulo` também encurta
+  const nulos = c.pecas.filter((q) => q.tipo === 'texto' && q.texto === 'nulo' && q.x! > fim);
+  if (nulos.length) {
+    const x = Math.min(...nulos.map((q) => q.x!));
+    if (x - fim > SETA + 2) vaos.push([fim, x, x - fim - SETA]);
+  }
+  if (!vaos.length) return c;
+  const em = (x: number) => vaos.reduce((s, [a, b, sai]) => s - (x >= b ? sai : x > a ? (sai * (x - a)) / (b - a) : 0), x);
+  return { ...c, largura: em(c.largura), pecas: c.pecas.map((q) => ({ ...q, ...(q.x === undefined ? {} : { x: em(q.x) }), pontos: q.pontos?.map(([x, y]): [number, number] => [em(x), y]) })) };
+}
+
+const colunasProntas = new WeakMap<Cena, Cena | null>();
+/** Várias listas curtas, uma embaixo da outra, numa tela deitada: duas por linha. Nada quando são menos de três. */
+export function emDuasColunas(d: Desenho): Cena | null {
+  const c = apertar(d);
+  let r = colunasProntas.get(c);
+  if (r === undefined) colunasProntas.set(c, (r = d.forma === 'lista' ? lado(c) : null));
+  return r;
+}
+function lado(c: Cena): Cena | null {
+  const nos = c.pecas.filter((q) => q.tipo === 'caixa' && /^o\d+$/.test(q.chave ?? ''));
+  const ys = [...new Set(nos.map((q) => Math.round(q.y! + q.altura! / 2)))].sort((a, b) => a - b);
+  if (ys.length < 3) return null;
+  /** Onde cada lista começa e acaba, com os nomes dela. */
+  const faixas = ys.map((y, i): [number, number] => [i ? (ys[i - 1] + y) / 2 : 0, i < ys.length - 1 ? (y + ys[i + 1]) / 2 : c.altura]);
+  const qual = (y: number) => Math.max(0, faixas.findIndex(([, b]) => y <= b));
+  const larguras = [0, 0];
+  for (const q of c.pecas) {
+    const x = q.tipo === 'texto' ? q.x! + (q.texto ?? '').length * (q.ancora === 'middle' ? 3.7 : 7.4) : Math.max(q.x! + (q.largura ?? 0) || 0, ...(q.pontos ?? []).map((p) => p[0]));
+    const k = qual(q.y ?? q.pontos?.[0][1] ?? 0) % 2;
+    larguras[k] = Math.max(larguras[k], x);
+  }
+  // os nós das duas listas de uma linha ficam na mesma altura
+  const [acima, abaixo] = [0, 1].map((k) => Array.from({ length: Math.ceil(ys.length / 2) }, (_, l) => Math.max(...ys.slice(l * 2, l * 2 + 2).map((y, i) => Math.abs(faixas[l * 2 + i][k] - y)))));
+  const linhas = acima.map((a, l) => a + abaixo[l]);
+  const cima = (r: number) => linhas.slice(0, Math.floor(r / 2)).reduce((a, b) => a + b, 0);
+  const vai = ([x, y]: [number, number], r = qual(y)): [number, number] => [x + (r % 2 ? larguras[0] + 26 : 0), cima(r) + acima[Math.floor(r / 2)] + y - ys[r]];
+  const pecas = c.pecas.map((q): Peca => {
+    if (q.pontos?.length) {
+      const [a, b] = [q.pontos[0], q.pontos[q.pontos.length - 1]];
+      const [ra, rb] = [qual(a[1]), qual(b[1])];
+      return { ...q, pontos: ra === rb ? q.pontos.map((p) => vai(p, ra)) : [vai(a, ra), vai(b, rb)] };
+    }
+    if (q.x === undefined || q.y === undefined) return q;
+    const r = qual(q.y + (q.altura ?? 0) / 2);
+    const [x, y] = vai([q.x, q.y], r);
+    return { ...q, x, y };
+  });
+  return { largura: larguras[0] + 26 + larguras[1] + 8, altura: linhas.reduce((a, b) => a + b, 0), pecas };
 }
