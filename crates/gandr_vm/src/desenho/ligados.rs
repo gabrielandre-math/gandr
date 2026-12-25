@@ -566,13 +566,7 @@ impl<'a> Ctx<'a> {
     /// enquanto o programa roda (`cor`, `nivel`, `altura`) e, quando são
     /// poucos, os outros. Uma cor pinta o nó; um sinal só aparece ligado.
     /// Num grafo, o sinal de visitado já é a cor do vértice.
-    pub(super) fn etiquetar(
-        &self,
-        el: &mut Elemento,
-        no: &Caixa,
-        fora: &[&str],
-        em_grafo: bool,
-    ) {
+    pub(super) fn etiquetar(&self, el: &mut Elemento, no: &Caixa, fora: &[&str], em_grafo: bool) {
         let Caixa::Objeto { classe, campos } = no else {
             return;
         };
@@ -1319,7 +1313,9 @@ impl<'a> Ctx<'a> {
         }
         // só um dos dois tem um nome conhecido (`seg` e `ant`)
         let sem_lados = p.filhos.is_empty()
-            && [&p.esquerda, &p.direita, &p.pai].iter().all(|x| x.is_none());
+            && [&p.esquerda, &p.direita, &p.pai]
+                .iter()
+                .all(|x| x.is_none());
         let par = |a: &String, b: &String| {
             (sem_lados && ind.em_par(classe, a) && ind.em_par(classe, b)).then(|| {
                 FormaDosNos::ListaDupla {

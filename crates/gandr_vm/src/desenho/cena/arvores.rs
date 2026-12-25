@@ -324,7 +324,11 @@ fn arvore_do_passo(m: &mut Montagem, x: f64, y: f64, a: &Arvore, chaves: &[Strin
             continue;
         }
         // para o lado de fora: longe do meio da árvore
-        let lado = if (c0.0 - centro(0).0) * dy >= 0.0 { -1.0 } else { 1.0 };
+        let lado = if (c0.0 - centro(0).0) * dy >= 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
         let meio = (
             (c0.0 + c1.0) / 2.0 - dy * 0.22 * lado,
             (c0.1 + c1.1) / 2.0 + dx * 0.22 * lado,

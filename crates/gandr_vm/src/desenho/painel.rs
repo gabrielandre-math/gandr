@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::cartoes::{Cartoes, Comum};
 use super::extrair::Ctx;
-use super::indicios::RedeNoCodigo;
+use super::indicios::{nome_da_funcao, RedeNoCodigo};
 use super::ligados::{Dona, Solto};
 use super::no_codigo::Papeis;
 use super::reconhecer::FormasDasClasses;
@@ -186,7 +186,10 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
         }
     }
     let mut p = m.p;
-    let da_volta = m.papeis.iter().filter(|(_, ps)| ps.iter().any(|p| p.circular));
+    let da_volta = m
+        .papeis
+        .iter()
+        .filter(|(_, ps)| ps.iter().any(|p| p.circular));
     p.circulares = da_volta.map(|(id, _)| *id).collect();
     // sempre na mesma ordem, a de criação: o desenho não pula de lugar
     // quando uma função começa ou termina
@@ -541,14 +544,35 @@ impl<'a> Montador<'a> {
 
     /// O grafo ou a árvore que o código revela numa coleção que o nome não diz.
     fn rede_pelo_uso(&self, id: u64, c: &'a Caixa) -> Option<Desenho> {
-        let Caixa::Vetor(xs) = c else { return None };
+        let Caixa::Vetor(xs) = c else {
+            return self.ctx.caminho_do_papel(self.r, id, c, &self.papeis);
+        };
         self.ctx
             .rede_do_papel(self.r, id, xs, &self.papeis)
+            .or_else(|| self.ctx.caminho_do_papel(self.r, id, c, &self.papeis))
             .or_else(|| {
                 let papeis = self.papeis.get(&id)?;
-                let base = papeis.iter().find_map(|p| p.arvore)?;
+                let (base, ramos) = papeis.iter().find_map(|p| Some((p.arvore?, p.ramos?)))?;
                 let troca = papeis.iter().any(|p| p.troca);
-                self.ctx.arvore_do_papel(id, xs, base, troca)
+                // só vale o fim que a função de agora conhece
+                let raso = self.r.quadros.len() < 2;
+                let fim = self.r.quadros.last().and_then(|q| {
+                    let funcao = if raso { "" } else { nome_da_funcao(&q.funcao) };
+                    papeis
+                        .iter()
+                        .flat_map(|p| &p.fins)
+                        .find_map(|(f, v, inclui)| {
+                            let dele = q.variaveis.iter().find(|(n, _)| **n == **v)?;
+                            match &dele.1 {
+                                Visto::Simples { texto, .. } if funcao == f => {
+                                    let n: usize = texto.parse().ok()?;
+                                    Some(n + usize::from(*inclui))
+                                }
+                                _ => None,
+                            }
+                        })
+                });
+                self.ctx.arvore_do_papel(id, xs, (base, ramos), troca, fim)
             })
     }
 

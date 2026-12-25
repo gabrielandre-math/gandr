@@ -236,6 +236,19 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
   }
 }
 
+/** Quem saiu do heap continua fora dele quando a função que sabe onde ele acaba termina. */
+function foraDoHeap(passos: Passo[]) {
+  const fora = new Map<number, Set<string>>();
+  for (const p of passos)
+    p.desenhos = p.desenhos.map((d) => {
+      if (d.id < 1e9 || d.forma !== 'árvore' || !d.cena) return d;
+      if (d.fim !== undefined) fora.set(d.id, new Set(d.cena.pecas.filter((q) => q.papel === 'livre').map((q) => q.chave!)));
+      const dele = fora.get(d.id);
+      if (d.fim !== undefined || !dele?.size) return d;
+      return { ...d, cena: { ...d.cena, pecas: d.cena.pecas.map((q) => (dele.has(q.chave!) ? { ...q, papel: 'livre' } : q)) } };
+    });
+}
+
 /** Com que variáveis o código mexe em cada nome: `g.vizinhos(x)`, `m[x][y]`, `para v em g.vizinhos(x)`. */
 function usosDe(codigos: string[]): Record<string, string[]> {
   const m: Record<string, string[]> = Object.create(null);
@@ -321,6 +334,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       const todos = depois ? [...passos, depois] : passos;
       if (resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set());
       escolherFormas(todos, doAluno);
+      foraDoHeap(todos);
       fixarGrafos(todos);
       emRodas(todos);
       respondidos.sort((a, b) => a - b);

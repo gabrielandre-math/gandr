@@ -609,15 +609,18 @@ impl<'a> Ctx<'a> {
         // com as listas ainda vazias, quem decide é a classe: uma ligação não
         // guarda uma lista nem um nome, e não troca de destino
         let de_ligacao = || {
-            self.classes.campos_vazios(item).iter().all(|(c, _)| {
-                match self.classes.tipo(item, c) {
+            self.classes
+                .campos_vazios(item)
+                .iter()
+                .all(|(c, _)| match self.classes.tipo(item, c) {
                     Some(TipoCampo::Vetor(_) | TipoCampo::Dicionario(_)) => false,
                     Some(TipoCampo::Classe(t)) if self.classes.aparentadas(vertice, t) => {
                         !self.classes.indicios.muda(item, c)
                     }
-                    _ => !NOME_DO_VERTICE[..1].contains(&normal(c).as_str()) && normal(c) != "titulo",
-                }
-            })
+                    _ => {
+                        !NOME_DO_VERTICE[..1].contains(&normal(c).as_str()) && normal(c) != "titulo"
+                    }
+                })
         };
         let r = segue || !volta && de_ligacao();
         self.associacoes.borrow_mut().insert(chave, r);

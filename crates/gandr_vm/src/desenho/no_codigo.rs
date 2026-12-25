@@ -189,7 +189,10 @@ impl<'a> Ctx<'a> {
         let mut r = Companheiras::default();
         let ligacoes: Option<usize> = todos
             .get(&id)
-            .and_then(|ps| ps.iter().find(|p| matches!(p.rede, Some(RedeNoCodigo::Arestas { .. }))))
+            .and_then(|ps| {
+                ps.iter()
+                    .find(|p| matches!(p.rede, Some(RedeNoCodigo::Arestas { .. })))
+            })
             .and_then(|p| p.valores);
         let mut ids: Vec<&u64> = todos.keys().filter(|x| **x != id).collect();
         ids.sort_unstable();
@@ -228,7 +231,9 @@ impl<'a> Ctx<'a> {
                             }
                         }
                     } else if por_valor
-                        && papeis.iter().all(|p| p.rede.is_none() && !p.sobe && !p.so_ganha)
+                        && papeis
+                            .iter()
+                            .all(|p| p.rede.is_none() && !p.sobe && !p.so_ganha)
                     {
                         let pais = ys.iter().enumerate().filter_map(|(i, y)| {
                             posicao(y, ys.len())
@@ -238,8 +243,11 @@ impl<'a> Ctx<'a> {
                         r.pais.get_or_insert(pais.collect());
                     }
                     if papeis.iter().all(|p| p.rede.is_none() && !p.so_ganha) {
-                        let pares: Vec<(String, &Visto)> =
-                            ys.iter().enumerate().map(|(i, y)| (i.to_string(), y)).collect();
+                        let pares: Vec<(String, &Visto)> = ys
+                            .iter()
+                            .enumerate()
+                            .map(|(i, y)| (i.to_string(), y))
+                            .collect();
                         self.anotar_companheira(&mut r, *x, papeis, &pares);
                     }
                 }
@@ -301,7 +309,13 @@ impl<'a> Ctx<'a> {
 
     /// Embaixo de cada vértice, o número que os outros vetores guardam para
     /// ele: `dist 4`.
-    fn notas_nos_vertices(&self, r: &Retrato, com: &Companheiras, d: &mut Desenho, pelo_numero: bool) {
+    fn notas_nos_vertices(
+        &self,
+        r: &Retrato,
+        com: &Companheiras,
+        d: &mut Desenho,
+        pelo_numero: bool,
+    ) {
         let Corpo::Grafo { vertices, .. } = &mut d.corpo else {
             return;
         };
@@ -325,6 +339,98 @@ impl<'a> Ctx<'a> {
                 v.anotado = true;
             }
         }
+    }
+
+    /// Cada casa diz qual é a próxima, e o programa anda por elas: `c =
+    /// prox[c]`, `x = chefe[x]`. O desenho é o do caminho: uma seta de cada
+    /// uma para a que ela guarda. Se as casas já são os vértices de um grafo do
+    /// programa, é nele que o caminho aparece.
+    pub(super) fn caminho_do_papel(
+        &self,
+        r: &Retrato,
+        id: u64,
+        c: &'a Caixa,
+        todos: &Papeis<'_>,
+    ) -> Option<Desenho> {
+        let papeis = todos.get(&id)?;
+        let papel = papeis.iter().find(|p| p.anda)?;
+        if papel.sobe || papel.arvore.is_some() || papel.rede.is_some() {
+            return None;
+        }
+        let familia = papel.posicoes?;
+        // um caminho só por família: o de quem veio primeiro
+        let antes = |(outro, ps): (&u64, &Vec<&Papel>)| {
+            *outro < id && ps.iter().any(|p| p.anda && p.posicoes == Some(familia))
+        };
+        if todos.iter().any(antes) {
+            return None;
+        }
+        let de_rede =
+            |p: &&Papel| p.vertices == Some(familia) || p.sobe && p.posicoes == Some(familia);
+        if todos.values().flatten().any(de_rede) {
+            return None;
+        }
+        let mut rede = Rede {
+            porque: "cada casa diz qual é a próxima".into(),
+            dirigida: Some(true),
+            ..Default::default()
+        };
+        let familias = [familia];
+        let com;
+        match c {
+            Caixa::Vetor(xs) => {
+                if xs.len() < 3 || xs.len() > VERTICES || !xs.iter().all(numero_ou_nada) {
+                    return None;
+                }
+                com = self.companheiras(id, &familias, xs.len(), todos);
+                self.numerados(id, xs.len(), &mut rede);
+                for (i, x) in xs.iter().enumerate() {
+                    if let Some(p) = posicao(x, xs.len()) {
+                        rede.arestas.push((i, p, None, self.uso_da_casa(id, i)));
+                    }
+                }
+            }
+            Caixa::Dicionario(xs) => {
+                let simples = |v: &Visto| matches!(v, Visto::Simples { .. });
+                if xs.len() < 2
+                    || xs.len() >= VERTICES
+                    || !xs.iter().all(|(k, v)| simples(k) && simples(v))
+                {
+                    return None;
+                }
+                com = self.companheiras(id, &familias, 0, todos);
+                for (k, _) in xs {
+                    self.vertice_da_rede(k, &mut rede);
+                }
+                for (k, v) in xs {
+                    if ainda_nao(v) || matches!(v, Visto::Simples { texto, .. } if texto == "\"\"")
+                    {
+                        continue;
+                    }
+                    let (de, para) = (
+                        self.vertice_da_rede(k, &mut rede),
+                        self.vertice_da_rede(v, &mut rede),
+                    );
+                    rede.arestas.push((de, para, None, Usado::Nao));
+                }
+            }
+            _ => return None,
+        }
+        if rede.arestas.is_empty() {
+            return None;
+        }
+        if let (true, Some(nomes)) = (rede.por_numero, &com.nomes) {
+            for (v, n) in rede.vertices.iter_mut().zip(nomes) {
+                v.texto = n.clone();
+            }
+        }
+        let pelo_numero = rede.por_numero;
+        let mut d = self.desenho_da_rede(id, rede, None);
+        d.pintura = self.pintar(r, &d, &com, &familias, pelo_numero);
+        // as ligações já são as do vetor: nenhuma foi escolhida
+        d.pintura.escolhidas = None;
+        self.notas_nos_vertices(r, &com, &mut d, pelo_numero);
+        Some(d)
     }
 
     /// O grafo que o código diz que `id` guarda.
@@ -511,6 +617,7 @@ impl<'a> Ctx<'a> {
             grupos: com.grupos,
             anotados: !com.notas.is_empty(),
             da_lista: false,
+            fim: None,
         }
     }
 
@@ -729,8 +836,9 @@ impl<'a> Ctx<'a> {
         &self,
         id: u64,
         xs: &'a [Visto],
-        base: usize,
+        (base, ramos): (usize, usize),
         troca: bool,
+        fim: Option<usize>,
     ) -> Option<Desenho> {
         if xs.len() <= base {
             return None;
@@ -765,7 +873,19 @@ impl<'a> Ctx<'a> {
             }
             e.indice = Some(i - base);
         }
-        let mut a = Arvore::de_heap(&itens);
+        // o que ficou depois do fim que o programa usa agora já saiu da árvore:
+        // o lugar fica, tracejado
+        let fim = fim.filter(|_| troca && self.cena);
+        if let Some(fim) = fim {
+            for e in itens.iter_mut().filter(|e| !e.resto) {
+                e.livre = e.indice.is_some_and(|i| i + base >= fim);
+            }
+        }
+        let mut a = if ramos == 2 {
+            Arvore::de_heap(&itens)
+        } else {
+            de_ramos(&itens, ramos)
+        };
         podar(&mut a, xs, base);
         Some(Desenho {
             forma: "árvore",
@@ -774,14 +894,16 @@ impl<'a> Ctx<'a> {
             inferida: true,
             corpo: Corpo::Arvore(a),
             legenda: Vec::new(),
-            porque: if base == 0 {
-                "os filhos da casa i estão em 2i + 1 e 2i + 2"
-            } else {
-                "os filhos da casa i estão em 2i e 2i + 1"
-            }
-            .into(),
+            porque: match (base, ramos) {
+                (0, 2) => "os filhos da casa i estão em 2i + 1 e 2i + 2".into(),
+                (_, 2) => "os filhos da casa i estão em 2i e 2i + 1".into(),
+                _ => format!("os filhos da casa i vão de {ramos}i + 1 a {ramos}i + {ramos}"),
+            },
             campos: Vec::new(),
-            pintura: Pintura::default(),
+            pintura: Pintura {
+                fim,
+                ..Default::default()
+            },
         })
     }
 
@@ -839,6 +961,35 @@ fn sem_caminho<'t>(textos: impl Iterator<Item = &'t str>) -> Option<&'t str> {
 
 /// Um vetor feito maior do que a árvore tem casas que ninguém preencheu: a
 /// folha que ainda vale zero (ou nulo) só fica se a irmã dela tem valor.
+/// A árvore de um vetor em que cada casa tem `ramos` filhos.
+fn de_ramos(itens: &[Elemento], ramos: usize) -> Arvore {
+    let postos: Vec<&Elemento> = itens.iter().take_while(|e| !e.resto).collect();
+    let n = postos.len();
+    let mut nos: Vec<No> = postos
+        .into_iter()
+        .map(|e| No {
+            el: e.clone(),
+            ..Default::default()
+        })
+        .collect();
+    for i in 0..n {
+        let filhos = ramos * i + 1..=ramos * i + ramos;
+        nos[i].filhos = filhos.filter(|f| *f < n).map(Some).collect();
+        for f in nos[i].filhos.clone().into_iter().flatten() {
+            let juntos = nos[i].el.uso.min(nos[f].el.uso);
+            if juntos >= Usado::Lida {
+                nos[f].uso_ligacao = juntos;
+            }
+        }
+    }
+    Arvore {
+        raizes: if n > 0 { vec![0] } else { Vec::new() },
+        nos,
+        do_passo: true,
+        ..Default::default()
+    }
+}
+
 fn podar(a: &mut Arvore, xs: &[Visto], base: usize) {
     let vazia = |v: &Visto| match v {
         Visto::Simples { texto, .. } => {

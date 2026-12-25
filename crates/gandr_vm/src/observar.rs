@@ -216,9 +216,36 @@ pub struct Retrato {
     pub funcoes: HashMap<u64, FuncaoVista>,
     /// As classes como o código as declara (idem).
     pub classes: Rc<crate::desenho::reconhecer::Classes>,
+    /// Os campos que são da classe, e não de cada objeto (idem).
+    pub estaticos: Estaticos,
+}
+
+/// `Conta.abertas`, `Config.unica`: o nome com o da classe, o valor e as
+/// caixas do montão a que só eles levam.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Estaticos {
+    pub campos: Vec<(Txt, Visto)>,
+    pub montao: Vec<(u64, Rc<Caixa>)>,
 }
 
 impl Retrato {
+    /// Põe à vista, ao lado das variáveis de fora das funções, os campos das
+    /// classes que `quais` diz (`Conta.abertas`), nessa ordem.
+    pub fn com_estaticos(&mut self, quais: &[String]) {
+        let e = std::mem::take(&mut self.estaticos);
+        let mut algum = false;
+        for q in quais {
+            if let Some(x) = e.campos.iter().find(|(n, _)| **n == **q) {
+                algum |= matches!(x.1, Visto::Ref(_));
+                self.globais.push(x.clone());
+            }
+        }
+        if algum {
+            self.montao.extend(e.montao);
+            self.montao.sort_by_key(|(id, _)| *id);
+        }
+    }
+
     /// A caixa do montão com este número.
     pub fn caixa(&self, id: u64) -> Option<&Caixa> {
         let i = self.montao.binary_search_by_key(&id, |(x, _)| *x).ok()?;
@@ -516,6 +543,7 @@ impl Vm {
     pub fn retrato(&self, numeracao: &mut Numeracao) -> Retrato {
         let mut r = Retrato::default();
         let mut pendentes: Vec<(u64, Valor)> = Vec::new();
+        let mut classes: Vec<Rc<crate::valor::ClasseRt>> = Vec::new();
         let total = self.quadros.len();
         for (k, q) in self.quadros.iter().enumerate() {
             let p = &q.closure.proto;
@@ -566,6 +594,9 @@ impl Vm {
                 continue;
             };
             let v = desembrulhar(v);
+            if let (true, Valor::Classe(c)) = (self.vistas, &v) {
+                classes.push(c.clone());
+            }
             // as funções e classes que o programa declara não são variáveis;
             // as que ele guardou numa (`var f = dobro`), sim
             if matches!(v, Valor::Funcao(_) | Valor::Classe(_) | Valor::Nativa(_))
@@ -595,7 +626,39 @@ impl Vm {
         }
         r.montao = self.caixas(pendentes, numeracao, &mut r.visualizar);
         r.destaques = self.destaques_vistos(numeracao);
+        if classes.iter().any(|c| !c.estaticos.borrow().is_empty()) {
+            r.estaticos = self.estaticos(&classes, &r.montao, numeracao, &mut r.visualizar);
+        }
         r
+    }
+
+    fn estaticos(
+        &self,
+        classes: &[Rc<crate::valor::ClasseRt>],
+        montao: &[(u64, Rc<Caixa>)],
+        numeracao: &mut Numeracao,
+        visualizar: &mut Vec<(Txt, Rc<Visualizar>)>,
+    ) -> Estaticos {
+        let mut pendentes = Vec::new();
+        let mut campos = Vec::new();
+        for c in classes {
+            let valores = c.estaticos.borrow();
+            let mut nomes: Vec<&Txt> = valores.keys().collect();
+            nomes.sort_unstable();
+            for n in nomes {
+                let v = desembrulhar(&valores[n]);
+                if !matches!(v, Valor::Ausente | Valor::Funcao(_) | Valor::Nativa(_)) {
+                    let visto = self.ver(&v, numeracao, &mut pendentes);
+                    campos.push((Txt::from(format!("{}.{n}", c.nome)), visto));
+                }
+            }
+        }
+        let mut novas = self.caixas(pendentes, numeracao, visualizar);
+        novas.retain(|(id, _)| montao.binary_search_by_key(id, |(x, _)| *x).is_err());
+        Estaticos {
+            campos,
+            montao: novas,
+        }
     }
 
     /// Dá a cada valor o número que ele tinha em `antes`, o retrato deste

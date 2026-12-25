@@ -152,6 +152,8 @@ export interface Desenho {
   /** Que nome aponta para que peça do desenho. */
   apontam?: [string, string][];
   inferida?: boolean;
+  /** Numa árvore dentro de um vetor, quantas casas ainda são dela, quando a função de agora diz. */
+  fim?: number;
   /** Num grafo, o que as outras estruturas do programa dizem dele: a chave de cada vértice, quem já foi visitado, a ligação escolhida e as variáveis que dizem um vértice. */
   pintura?: { chaves: string[]; ponteiros: string[]; andam: string[]; vistos?: string[]; escolhidas?: string[]; daLista?: boolean; anotados?: boolean; grupos?: number };
   /** Feito das classes e das coleções do programa, e não das da biblioteca: a frase sai da memória. */
