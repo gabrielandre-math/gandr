@@ -636,6 +636,12 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           // pelo lado livre: a primeira curva que não passa por dentro de outra caixa
           const daLista = o.emFilas && p.montao[String(id)]?.classe === p.montao[String(v.ref)]?.classe && Math.abs(l.y - b.y) > 10;
           const outras = [...vivos].filter((x) => x !== id && x !== v.ref).map((x) => ({ ...o.onde.get(x)!, x: x0 + o.onde.get(x)!.x, y: y0 + o.onde.get(x)!.y }));
+          // em pé, os nomes ficam do lado esquerdo dos cartões: uma seta que passasse ali riscaria todos
+          if (o.emPe) for (const [x, ns] of nomes) {
+            const n = o.onde.get(x)!;
+            const w = larguraDe(Math.max(...ns.map((t) => t.length)), 25);
+            outras.push({ ...n, x: x0 + n.x - n.w / 2 - 14 - w / 2, y: y0 + n.y, w: w + 8, h: ns.length * 29, no: true });
+          }
           const casa = casaDe.get(`${id}.${campo}`);
           const deOutros = feitas.flatMap((f) => (f.de === id ? [] : [f.pontos]));
           const livre = (ps: [number, number][]) => !atravessa(ps, outras);
@@ -645,7 +651,7 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           if (!pontos && casa !== undefined && Math.abs(la.y - lb.y) > (la.h + lb.h) / 2 + 16) pontos = daCasa(la, lb, casa);
           if (!pontos || !livre(pontos)) {
             const mais = longe ? 74 : volta ? 15 : 0;
-            pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa);
+            pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa, o.emPe ? [18, 28, 44] : undefined);
           }
           feitas.push({ de: id, pontos });
           // muitas setas ao mesmo tempo não se seguem com os olhos: as de quem a linha não usa ficam ao fundo

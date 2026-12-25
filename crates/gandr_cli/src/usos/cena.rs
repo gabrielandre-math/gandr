@@ -78,6 +78,8 @@ struct Olhar<'a, 'm> {
     saindo: &'m [(Txt, Valor)],
     r: &'a Retrato,
     montao: &'m Montao<'a>,
+    /// Onde cada nome é o de um bloco de dentro.
+    de_dentro: &'m HashMap<String, Vec<(u32, u32)>>,
 }
 
 impl<'a> Olhar<'a, '_> {
@@ -96,6 +98,17 @@ impl<'a> Olhar<'a, '_> {
     /// A linha está dentro do bloco que declara a variável: em outro laço, um
     /// `i` é outro `i`.
     fn existe(&self, l: &Lugar) -> bool {
+        let daqui = self.de_dentro.get(&l.caminho[0]).into_iter().flatten();
+        let mut daqui =
+            daqui.filter(|(de, ate)| self.linha.is_some_and(|s| s.inicio >= *de && s.fim <= *ate));
+        // e o `i` de dentro de um laço esconde o de fora
+        let menor = |(de, ate): &(u32, u32)| match l.onde {
+            Some((a, b)) => *de >= a && *ate <= b && (*de, *ate) != (a, b),
+            None => true,
+        };
+        if !matches!(l.escopo, Escopo::Classe(_)) && daqui.any(menor) {
+            return false;
+        }
         let Some((de, ate)) = l.onde else { return true };
         let em = |s: Option<Span>| s.is_some_and(|s| s.inicio >= de && s.fim <= ate);
         let saiu = || self.saindo.iter().any(|(n, _)| **n == *l.caminho[0]);
@@ -171,6 +184,7 @@ impl Acompanha {
             k,
             linha: self.quadros[k].linha,
             antes: self.quadros[k].antes,
+            de_dentro: &self.leituras.ponteiros.de_dentro,
             saindo: if k + 1 == self.quadros.len() {
                 &self.quadros[k].saindo
             } else {
@@ -1129,7 +1143,11 @@ impl Acompanha {
         for q in &self.quadros {
             for (laco, desde) in &q.lacos {
                 let l = &self.leituras;
-                if !l.voltas.iter().any(|v| v.laco == *laco && v.chave.is_some()) {
+                if !l
+                    .voltas
+                    .iter()
+                    .any(|v| v.laco == *laco && v.chave.is_some())
+                {
                     continue;
                 }
                 let Some((e, onde)) = self.usos.vetor_da_volta(*desde) else {
