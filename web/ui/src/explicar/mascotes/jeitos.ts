@@ -78,19 +78,21 @@ const OLHOS: Record<Quem, Olhar> = {
   broto: { feliz: par(0.35, { c: 0.32, k: 0.13, g: 0.16 }), calmo: par(0.29, { c: 0.3, k: -0.11, g: 0.14 }), sono: par(0.29, { c: 0.28, k: -0.03, g: 0.09 }), medo: par(0.27, { c: 0.16, g: 0.23, k: 0, a: 52 }, { c: 0.16, g: 0.23, k: 0, a: -52 }) },
   balao: { feliz: par(0.39, { c: 0.38, k: 0.18, g: 0.16 }), calmo: par(0.38, { c: 0.38, k: -0.16, g: 0.14 }), sono: par(0.32, { c: 0.4, k: -0.08, g: 0.1 }), medo: par(0.35, { c: 0.32, g: 0.16, k: 0.08, a: 34 }, { c: 0.32, g: 0.16, k: 0.08, a: -34 }) },
   astro: { feliz: par(0.33, { c: 0.38, k: 0.15, g: 0.18, y: 0.03 }, { c: 0.2, k: 0.08, g: 0.16, y: -0.03 }), calmo: par(0.3, { c: 0.4, k: -0.12, g: 0.17, y: 0.02 }, { c: 0.2, k: -0.07, g: 0.16, y: -0.05 }), sono: par(0.3, { c: 0.38, k: -0.03, g: 0.11 }, { c: 0.18, k: -0.02, g: 0.11, y: -0.04 }), medo: par(0.28, { c: 0.32, g: 0.2, k: 0, a: 42 }, { c: 0.14, g: 0.2, k: 0, a: -42, y: -0.04 }) },
-  seta: { feliz: par(0.3, { c: 0.28, k: 0.11, g: 0.15, a: 14 }), calmo: par(0.25, { c: 0.32, k: 0, g: 0.12, a: 14 }), sono: par(0.25, { c: 0.3, k: 0, g: 0.085, a: 5 }), medo: par(0.24, { c: 0.26, g: 0.15, k: 0, a: 38 }, { c: 0.26, g: 0.15, k: 0, a: -30 }) },
+  seta: { feliz: par(0.3, { c: 0.28, k: 0.11, g: 0.15, a: 14 }), calmo: par(0.29, { c: 0.28, k: -0.1, g: 0.13, a: 14 }), sono: par(0.25, { c: 0.3, k: 0, g: 0.085, a: 5 }), medo: par(0.24, { c: 0.26, g: 0.15, k: 0, a: 38 }, { c: 0.26, g: 0.15, k: 0, a: -30 }) },
   zero: { feliz: par(0.32, { baixo: 0.52, g: 0.41 }), calmo: par(0.31, { cima: 0.56 }), sono: par(0.31, { c: 0.2, k: -0.02, g: 0.11 }), medo: par(0.33, { g: 0.31, cima: 0.34, cai: 0.6 }, { g: 0.31, cima: 0.34, cai: -0.6 }) },
   pilha: { feliz: par(0.37, { c: 0.32, k: 0.1, g: 0.16 }), calmo: par(0.34, { c: 0.3, k: -0.05, g: 0.12 }), sono: par(0.34, { c: 0.3, k: 0, g: 0.08 }), medo: par(0.31, { c: 0.24, g: 0.16, k: 0, a: 28 }, { c: 0.24, g: 0.16, k: 0, a: -28 }) },
   mais: { feliz: par(0.33, { baixo: 0.5, g: 0.42 }, { c: 0.3, k: 0.12, g: 0.17 }), calmo: par(0.31, { cima: 0.55 }, { c: 0.28, k: -0.08, g: 0.15 }), sono: par(0.31, { c: 0.18, k: 0, g: 0.13 }, { c: 0.28, k: 0, g: 0.1 }), medo: par(0.31, { g: 0.32, cima: 0.34, cai: 0.6 }, { c: 0.24, g: 0.17, k: 0, a: -32 }) },
   degrau: { feliz: par(0.36, { c: 0.28, k: 0.12, g: 0.19, y: 0.13 }, { c: 0.28, k: 0.12, g: 0.19, y: -0.13 }), calmo: par(0.35, { c: 0.28, k: -0.09, g: 0.15, y: 0.13 }, { c: 0.28, k: -0.09, g: 0.15, y: -0.13 }), sono: par(0.35, { c: 0.26, k: 0, g: 0.1, y: 0.1 }, { c: 0.26, k: 0, g: 0.1, y: -0.16 }), medo: par(0.33, { c: 0.24, g: 0.2, k: 0, a: 46, y: 0.1 }, { c: 0.24, g: 0.2, k: 0, a: -46, y: -0.12 }) },
-  gomo: { feliz: par(0.38, { c: 0.38, k: -0.21, g: 0.17 }), calmo: par(0.33, { c: 0.34, k: 0.03, g: 0.12, a: -8 }, { c: 0.34, k: 0.03, g: 0.12, a: 8 }), sono: par(0.32, { c: 0.32, k: -0.03, g: 0.09 }), medo: par(0.3, { c: 0.28, g: 0.15, k: 0.07, a: 26 }, { c: 0.28, g: 0.15, k: 0.07, a: -26 }) },
+  gomo: { feliz: par(0.38, { c: 0.38, k: -0.21, g: 0.17 }), calmo: par(0.34, { c: 0.34, k: 0.13, g: 0.14 }), sono: par(0.32, { c: 0.32, k: -0.03, g: 0.09 }), medo: par(0.3, { c: 0.28, g: 0.15, k: 0.07, a: 26 }, { c: 0.28, g: 0.15, k: 0.07, a: -26 }) },
   pasta: { feliz: par(0.39, { c: 0.3, k: 0.12, g: 0.19 }), calmo: par(0.38, { c: 0.26, k: -0.09, g: 0.15 }), sono: par(0.38, { c: 0.26, k: 0, g: 0.095 }), medo: par(0.36, { c: 0.18, g: 0.2, k: 0, a: 54 }, { c: 0.18, g: 0.2, k: 0, a: -54 }) },
 };
 const pinta = (s: Instante, qual: keyof Olhar) => (OLHOS[s.quem] ?? OLHOS.broto)[qual].forEach((m, i) => Object.assign(s.os[i], m));
 /** Arregala o olho que ele tem. `k` de 0 a 1. */
-const arregala = (s: Instante, k = 1) => s.os.forEach((o) => {
+const arregala = (s: Instante, quanto = 1) => s.os.forEach((o) => {
+  let k = quanto;
   const fundo = s.quem === 'gomo'; // o olho em ‿ abre e fica redondo
-  o.g += (0.09 + o.g * 0.28) * k; o.c *= fundo ? 1 - 0.55 * k : 1 + 0.12 * k; o.k *= 1 - (fundo ? 0.9 : 0.35) * k; o.x *= 1 + (Math.abs(o.a) > 30 && Math.abs(o.a) < 60 ? 0.42 : s.quem === 'mais' ? 0.32 : 0.15) * k;
+  if (fundo) k = Math.min(1.1, k * 1.6); else if (s.quem === 'zero') k *= 0.7; // o do zero já é grande
+  o.g += (fundo ? 0.2 : 0.09 + o.g * 0.28) * k; o.c *= fundo ? 1 - 0.85 * k : 1 + 0.12 * k; o.k *= 1 - (fundo ? 0.9 : 0.35) * k; o.x *= 1 + (Math.abs(o.a) > 30 && Math.abs(o.a) < 60 ? 0.42 : s.quem === 'mais' ? 0.32 : 0.15) * k;
 });
 /** Aperta um olho: a pílula em pé vira uma bolinha, o redondo encolhe e desce a pálpebra e o traço afina. */
 const aperta = (o: Olho, k: number) => { if (o.c < 0.08) { o.g *= 1 - 0.2 * k; o.cima = 0.28 * k; } else if (Math.abs(o.a) > 60 && !o.k) { o.c *= 1 - 0.72 * k; o.g *= 1 - 0.1 * k; } else { o.g *= 1 - 0.3 * k; o.c *= 1 - 0.18 * k; } };
@@ -156,7 +158,7 @@ export const ATUA: Record<Quem, Atuacao> = {
       const { p, ps, bolinhas, f } = s;
       p.proprio = vai(t, 0, 0.55) * 0.9 - vai(t, 0.62, 0.8) * 1.05 + vai(t, 1.2, 1.7) * 0.15; p.amassa = em(t, [0, -0.02], [0.62, 0.08], [0.95, 0]);
       p.gira = t > 0.62 ? balanca(t - 0.62, 1.05, 0.9) * 0.2 : -0.05; ps[0].a = t > 0.62 ? balanca(t - 0.8, 1.05, 0.7) * 0.6 : 0.2;
-      for (let i = 0; i < 3; i++) { const u = (t - 0.66 - i * 0.17) / 0.95; if (u > 0 && u < 1) bolinhas.push({ x: -0.98 - u * 0.42 - i * 0.05, y: f.chao + 0.25 + u * (0.55 + i * 0.24), r: (0.06 + i * 0.022) * Math.min(1, u * 7) * Math.min(1, (1 - u) * 3), o: 1 }); }
+      for (let i = 0; i < 3; i++) { const u = (t - 0.62 - i * 0.3) / 0.95; if (u > 0 && u < 1) bolinhas.push({ x: -0.98 - u * 0.42 - i * 0.05, y: f.chao + 0.25 + u * (1.02 - i * 0.24), r: (0.06 + i * 0.022) * Math.min(1, u * 7) * Math.min(1, (1 - u) * 3), o: 1 }); }
     },
     ideia(s, t) { // enche até sair do chão
       const { p, ps } = s;
@@ -236,18 +238,18 @@ export const ATUA: Record<Quem, Atuacao> = {
   zero: {
     folego: [0.26, 1.2], pisca: [2.6, 5.4],
     oi(s, t) { const { p, ps } = s, r = vai(t, 0.12, 0.45) - vai(t, 0.72, 1.02) + (vai(t, 1.2, 1.4) - vai(t, 1.55, 1.8)) * 0.5; ps[0].a = r * 0.46; p.gira = r * 0.16; p.x = -r * 0.08; p.sobe = r > 0.3 ? -0.3 : 0.12; p.amassa = -0.03 + r * 0.06; }, // faz uma reverência
-    ideia(s, t) { const { p } = s; p.proprio = em(t, [0, -0.35], [0.36, 1.1], [1.6, 0]); p.amassa = em(t, [0, 0.25], [0.36, -0.12], [0.8, 0]); p.y = pulo(t, 0.36, 0.42) * 0.36; }, // vira um 1
-    susto(s, t) { const { p, ps } = s; p.amassa = em(t, [0, 0.2], [0.09, -0.24], [0.85, 0]); p.proprio = em(t, [0, 0], [0.09, 0.4], [0.85, 0]); if (t > 0.1 && t < 0.85) { p.x = seno(t * 55) * 0.022; ps[0].x = seno(t * 55 + 2) * 0.03; } },
+    ideia(s, t) { const { p } = s; p.proprio = em(t, [0, -0.35], [0.36, 0.55], [1.6, 0]); p.amassa = em(t, [0, 0.22], [0.36, -0.1], [0.8, 0]); p.y = pulo(t, 0.36, 0.42) * 0.36; }, // vira um 1
+    susto(s, t) { const { p, ps } = s; p.amassa = em(t, [0, 0.2], [0.09, -0.2], [0.85, 0]); p.proprio = em(t, [0, 0], [0.09, 0.15], [0.85, 0]); if (t > 0.1 && t < 0.85) { p.x = seno(t * 55) * 0.022; ps[0].x = seno(t * 55 + 2) * 0.03; } },
     festa(s, t) { // rola para um lado e volta
       const { p, ps } = s, v = vai(t, 0.18, 1.2) - vai(t, 1.4, 2.35);
       p.x = t < 0.16 ? -0.16 : t > 2.45 ? 0 : -0.26 + v * 0.54; p.giro = -v; p.amassa = t < 0.16 ? 0.14 : 0; ps[0].a = t > 2.4 ? balanca(t - 2.4, 2, 3) * 0.3 : 0; p.y = pulo(t, 2.38, 0.3) * 0.14;
     },
-    orgulho(s, t) { const { p, ps } = s; p.proprio = vai(t, 0.1, 0.4) * 0.8 * (1 - vai(t, 2.8, 3.1)); ps[0].a = -0.13; p.gira = -0.04 + seno(t * 1.6) * 0.03; },
+    orgulho(s, t) { const { p, ps } = s; p.proprio = vai(t, 0.1, 0.4) * 0.5 * (1 - vai(t, 2.8, 3.1)); ps[0].a = -0.13; p.gira = -0.04 + seno(t * 1.6) * 0.03; },
     duvida(s, t) { const { p, ps } = s; p.gira = t < 0.12 ? 0.05 : -Math.cos((t - 0.12) * 5.2) * 0.34 * Math.exp(-(t - 0.12) * 0.85); ps[0].a = p.gira * 0.7; p.x = -p.gira * 0.2; }, // bamboleia como um pino
-    pensa(s, t) { s.p.proprio = Math.floor(t / 1.45) % 4 === 1 ? 0.8 : 0; s.ps[0].a = seno(t * 1.4) * 0.09; },
+    pensa(s, t) { s.p.proprio = Math.floor(t / 1.45) % 4 === 1 ? 0.5 : 0; s.ps[0].a = seno(t * 1.4) * 0.09; },
     medo(s, t) { s.p.proprio = -0.35; s.ps[0].a = 0.1 + seno(t * 36) * 0.015; s.ps[1].x = 0.05; },
     sono(s, t) { const d = t % 6.2; s.ps[0].a = d < 5 ? 0.42 * vai(d, 0, 5) : -0.08; },
-    mania(s, t) { const { p } = s; p.proprio = em(t, [0, -0.25], [0.24, 1.05], [1.5, -0.15], [1.7, 0]); p.amassa = em(t, [0, 0.14], [0.24, -0.05], [1.5, 0.08], [1.7, 0]); if (t > 0.6 && t < 1.4) p.sobe = 0.35; },
+    mania(s, t) { const { p } = s; p.proprio = em(t, [0, -0.25], [0.24, 0.55], [1.5, -0.15], [1.7, 0]); p.amassa = em(t, [0, 0.14], [0.24, -0.05], [1.5, 0.08], [1.7, 0]); if (t > 0.6 && t < 1.4) p.sobe = 0.35; },
   },
   // três discos que nunca ficam quietos juntos
   pilha: {
@@ -311,7 +313,7 @@ export const ATUA: Record<Quem, Atuacao> = {
     oi(s, t) { const { p, ps } = s; ps[0].x = t < 0.18 ? 0.12 : em(t, [0.18, -0.3], [0.52, 0.3], [0.9, -0.24], [1.28, 0.16], [1.66, 0]); p.amassa = t < 0.18 ? 0.12 : -0.05 + seno(t * 16) * 0.03; ps[1].x = -ps[0].x * 0.3; },
     ideia(s, t) { const { p, ps } = s; p.amassa = em(t, [0, 0.32], [0.4, -0.29], [0.78, 0.12], [1, -0.06], [1.3, 0]); p.y = pulo(t, 0.42, 0.4) * 0.28; ps[1].x = t > 0.8 ? balanca(t - 0.8, 4, 3) * 0.12 : 0; }, // achata e dispara
     susto(s, t) { const { p, ps } = s, on = Math.exp(-t * 2.2); p.amassa = em(t, [0, 0.16], [0.08, -0.22], [0.4, 0]); ps[0].x = seno(t * 44) * 0.09 * on; ps[1].x = seno(t * 44 + 1.8) * 0.11 * on; ps[1].y = seno(t * 31) * 0.05 * on; }, // treme inteiro
-    festa(s, t) { const { p, ps } = s, n = Math.min(3, Math.floor(t / 0.62)), c = t - n * 0.62, on = n < 4 && t < 2.45; p.amassa = !on ? 0 : c < 0.15 ? 0.27 : c < 0.32 ? -0.28 : c < 0.5 ? -0.05 : 0.14; p.y = on ? pulo(c, 0.15, 0.4) * [0.16, 0.28, 0.4, 0.2][n] : 0; ps[0].x = on ? (n % 2 ? 0.14 : -0.14) : 0; },
+    festa(s, t) { const { p, ps } = s, n = Math.min(3, Math.floor(t / 0.62)), c = t - n * 0.62, on = n < 4 && t < 2.45; p.amassa = !on ? 0 : c < 0.15 ? 0.25 : c < 0.32 ? -0.17 : c < 0.5 ? -0.05 : 0.14; p.y = on ? pulo(c, 0.15, 0.4) * [0.16, 0.28, 0.4, 0.2][n] : 0; ps[0].x = on ? (n % 2 ? 0.14 : -0.14) : 0; },
     orgulho(s, t) { const { p, ps } = s; p.amassa = -0.24 * vai(t, 0.1, 0.9) * (1 - vai(t, 2.7, 3.1)); ps[0].x = 0.05 * seno(t * 2); ps[1].x = 0.03 * seno(t * 2 + 2); },
     duvida(s, t) { const { p, ps } = s; ps[0].x = em(t, [0, -0.38], [1.1, 0.34], [2, 0]); p.x = em(t, [0, 0.06], [1.1, -0.06], [2, 0]); ps[1].x = em(t, [0, 0.08], [1.1, -0.08], [2, 0]); }, // escorre para um lado
     pensa(s, t) { s.ps[0].x = seno(t * 1.9) * 0.12; s.ps[1].x = seno(t * 1.9 + 1.4) * 0.05; },
@@ -447,7 +449,6 @@ const JEITOS: Record<Expressao, (s: Instante) => void> = {
     const { p, t, bolinhas, f } = s;
     p.sobe = 0.12; p.vira = s.solto ? 0 : s.olhar[0] * 0.4;
     ATOR(s).festa(s, t); if (t < 2.6) pinta(s, 'feliz');
-    if (s.quem === 'broto' && t < 1.9) s.os.forEach((o) => { o.x *= 0.8; o.y = 0.05; }); // a reentrância do rabo passa por perto
     for (let n = 0; n < 2; n++) { // duas rodadas de confete, cada bolinha com a direção dela
       const u = (t - 0.3 - n * 1.15) / 0.8;
       if (u > 0 && u < 1) for (let i = 0; i < 7; i++) {
