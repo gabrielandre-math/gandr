@@ -306,7 +306,7 @@ function virarGrafo(c: Cena): Cena | null {
     const m = q.tipo === 'texto' ? /\.r(\d*)$/.exec(q.chave ?? '') : null;
     return m ? Number(m[1] || 0) + 1 : 0;
   }));
-  const fundo = linhas ? Math.max(20, 13 * linhas - 6) : 0;
+  const fundo = linhas ? Math.min(26, 12 * linhas - 4) : 0;
   const xs = [...nos.values()];
   const pares = xs.flatMap((a, i) => xs.slice(i + 1).map((b) => ({ dx: Math.abs(a.y - b.y), dy: Math.abs(a.x - b.x), w: (a.w + b.w) / 2, h: (a.h + b.h) / 2 + fundo })));
   let [kx, ky] = [0.5, 0.62];
