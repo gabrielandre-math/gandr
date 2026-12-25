@@ -550,7 +550,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if (s.linhas.length) {
         s.linhas.forEach((l, i) => m.set(`saida:${i}`, novo({ forma: 'texto', x: -s.larg / 2, y: (i - (s.linhas.length - 1) / 2) * s.salto, anc: 'e', texto: l, tam: s.tam, peso: 500 })));
         nota(m, 'saida', s.titulo, 0, (-(s.linhas.length - 1) / 2) * s.salto - 58);
-      } else nota(m, 'saida', variaveisDe(e.passo).length ? 'nada escrito por enquanto' : 'nenhuma variável por enquanto', 0, 0);
+      } else nota(m, 'saida', variaveisDe(e.passo).length ? 'nenhuma saída ainda' : 'nenhuma variável ainda', 0, 0);
     } else if (e.fim) {
       // no fim, o que o programa escreveu
       const s = saidaDoFim(e, melhor.W, melhor.H);

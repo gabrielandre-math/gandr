@@ -15,11 +15,19 @@ export interface Mudanca {
   no: number;
   /** Quando foi um valor só, o lugar e o que ele era e é: `num de blog`, 0 e 1. */
   onde?: string;
+  /** O lugar, também quando mudou mais do que um valor simples. */
+  lugar?: string;
   era?: Valor;
   eh?: Valor;
 }
 
-const semAspas = (t: string) => t.replace(/^"([^"]+)"(: .+)?$/, '$1').replace(/^`([^`])`$/, '$1');
+const semAspas = (t: string) => t.replace(/^"([^"\s](?:[^"]*[^"\s])?)"(: .+)?$/, '$1').replace(/^`([^`])`$/, '$1');
+/** Um texto vazio ou com espaço na ponta fica entre aspas, para dar para ver onde ele acaba. */
+const aVista = (t: string) => (!t || /^\s|\s$/.test(t) ? `"${t}"` : semAspas(t).replace(/^"([^"]*…)$/, '$1'));
+/** `a.viz` e `viz de 2`: o segundo pede o nome do que ele é. */
+const noCampo = (onde: string) => (/^\S+ de /.test(onde) ? `o campo ${onde}` : '');
+const em = (onde: string) => (noCampo(onde) ? `n${noCampo(onde)}` : `em ${onde}`);
+const dele = (onde: string) => (noCampo(onde) ? `d${noCampo(onde)}` : `de ${onde}`);
 const simples = (v: Valor) => !ehRef(v) && v.tipo !== 'nulo';
 /** Os campos que costumam dizer quem o objeto é, antes dos outros. */
 const DE_NOME = /^(nome|rotulo|titulo|valor|dado|info|chave|item|letra|id|cidade|numero)$/i;
@@ -27,14 +35,14 @@ const DE_NOME = /^(nome|rotulo|titulo|valor|dado|info|chave|item|letra|id|cidade
 /** Como um objeto se chama na frase: o que o desenho escreve nele, ou o texto ou número que ele guarda. */
 export function quemE(id: number, m: Montao, noDesenho: Map<number, string>): string {
   const escrito = noDesenho.get(id);
-  if (escrito) return semAspas(escrito);
+  if (escrito) return aVista(escrito);
   const o = m[String(id)];
   if (!o?.campos) return o ? resumo({ ref: id } as Valor, m) : '';
   const cs = Object.entries(o.campos as Record<string, Valor>).filter(([, v]) => simples(v) && v.tipo !== 'lógico');
   const c = cs.find(([n]) => DE_NOME.test(n)) ?? cs.find(([, v]) => v.tipo === 'texto') ?? cs[0];
   // um objeto que liga dois outros se chama pelo que alcança: `Ligacao para trem, peso 4`
   const alcanca = Object.values(o.campos as Record<string, Valor>).find((v) => ehRef(v) && noDesenho.has(v.ref));
-  if (alcanca && ehRef(alcanca)) return [`${o.classe} para ${semAspas(noDesenho.get(alcanca.ref)!)}`, ...cs.slice(0, 1).map(([n, v]) => `${n} ${semAspas(v.texto ?? '')}`)].join(', ');
+  if (alcanca && ehRef(alcanca)) return [`${o.classe} para ${aVista(noDesenho.get(alcanca.ref)!)}`, ...cs.slice(0, 1).map(([n, v]) => `${n} ${semAspas(v.texto ?? '')}`)].join(', ');
   return c ? semAspas(c[1].texto ?? '') : (o.classe ?? 'objeto');
 }
 
@@ -64,20 +72,23 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
     if (!x || !y || (mesmoValor(x, y) && !ehRef(y))) return;
     const [ox, oy] = [ehRef(x) ? a.montao[String(x.ref)] : undefined, ehRef(y) ? b.montao[String(y.ref)] : undefined];
     if (ehRef(y) && oy?.campos) {
-      if (!ehRef(x) || x.ref !== y.ref) saida.push({ frase: `${onde} agora aponta para ${ehRef(y) && y.ref === no ? 'ele mesmo' : para(y, b.montao)}`, no });
+      if (!ehRef(x) || x.ref !== y.ref) saida.push({ lugar: onde, frase: `${onde} agora aponta para ${ehRef(y) && y.ref === no ? 'ele mesmo' : para(y, b.montao)}`, no });
       return;
     }
     if (y.tipo === 'nulo' && ox?.campos) {
-      saida.push({ frase: `${onde} agora é nulo`, no });
+      saida.push({ lugar: onde, frase: `${onde} agora é nulo`, no });
       return;
     }
     if (oy && ox && (oy.itens || oy.entradas) && (ox.itens || ox.entradas)) {
-      colecao(onde, ox, oy, no, fundo);
+      // `a.viz = [b, d]`: o campo recebeu outra coleção, e ninguém adicionou um item na antiga
+      const inteira = fundo === 0 && ehRef(x) && ehRef(y) && x.ref !== y.ref && (ox.itens ?? ox.entradas).length !== (oy.itens ?? oy.entradas).length ? resumo(y, b.montao) : '';
+      if (inteira && inteira.length <= 44 && !inteira.includes('…')) saida.push({ lugar: onde, frase: `${onde} agora é ${inteira === '[]' ? 'um vetor vazio' : inteira === '{}' ? 'um dicionário vazio' : inteira}`, no });
+      else colecao(onde, ox, oy, no, fundo);
       return;
     }
     const [tx, ty] = [valor(x, a.montao), valor(y, b.montao)];
     if (tx === ty) return;
-    saida.push({ frase: x.tipo === 'nulo' || y.tipo === 'nulo' || y.tipo === 'lógico' ? `${onde} agora é ${ty}` : `${onde} era ${tx} e agora é ${ty}`, no, ...(ehRef(x) || ehRef(y) ? {} : { onde, era: x, eh: y }) });
+    saida.push({ lugar: onde, frase: x.tipo === 'nulo' || y.tipo === 'nulo' || y.tipo === 'lógico' ? `${onde} agora é ${ty}` : `${onde} era ${tx} e agora é ${ty}`, no, ...(ehRef(x) || ehRef(y) ? {} : { onde, era: x, eh: y }) });
   };
 
   const colecao = (onde: string, ox: any, oy: any, no: number, fundo: number): void => {
@@ -92,16 +103,16 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
         const dita = ehRef(e[0]) ? valor(e[0], b.montao) : resumo(e[0], b.montao);
         const era = velhas.get(k);
         if (era) comparar(`${onde}[${dita}]`, era, e[1], no, fundo + 1);
-        else saida.push({ frase: `${onde} ganhou a chave ${dita}`, no });
+        else saida.push({ lugar: onde, frase: `Adiciona a chave ${dita} ${em(onde)}`, no });
       }
-      for (const [k, v] of velhas) if (!novas.has(k)) saida.push({ frase: `${onde} perdeu a chave ${k[0] === '#' ? valor(v, a.montao) : k}`, no });
+      for (const [k, v] of velhas) if (!novas.has(k)) saida.push({ lugar: onde, frase: `Remove a chave ${k[0] === '#' ? valor(v, a.montao) : k} ${dele(onde)}`, no });
       return;
     }
     const [xs, ys]: [Valor[], Valor[]] = [ox.itens ?? [], oy.itens ?? []];
     const igual = (x: Valor, y: Valor) => mesmoValor(x, y) || (ehRef(x) && ehRef(y) && !a.montao[String(x.ref)]?.campos && resumo(x, a.montao) === resumo(y, b.montao));
     if (ys.length === xs.length) {
       const difere = ys.flatMap((y, i) => (igual(xs[i], y) && !(ehRef(y) && b.montao[String(y.ref)]?.itens) ? [] : [i]));
-      if (difere.length === 2 && igual(xs[difere[0]], ys[difere[1]]) && igual(xs[difere[1]], ys[difere[0]])) saida.push({ frase: `${onde}: ${valor(ys[difere[0]], b.montao)} e ${valor(ys[difere[1]], b.montao)} trocaram de lugar`, no });
+      if (difere.length === 2 && igual(xs[difere[0]], ys[difere[1]]) && igual(xs[difere[1]], ys[difere[0]])) saida.push({ lugar: onde, frase: `${em(onde).replace(/^./, (x) => x.toUpperCase())}, ${valor(ys[difere[0]], b.montao)} e ${valor(ys[difere[1]], b.montao)} trocam de lugar`, no });
       else if (oy.tipo !== 'conjunto') for (const i of difere.slice(0, 40)) comparar(`${onde}[${i}]`, xs[i], ys[i], no, fundo + 1);
       return;
     }
@@ -117,7 +128,7 @@ export function mudancasDaMemoria(quais: Iterable<number>, raiz: { id: number; n
     }
     const quem = sobram.length === mais.length - menos.length && sobram.length <= 3 ? sobram.map((x) => valor(x, m)) : null;
     const dito = quem ? (quem.length > 1 ? `${quem.slice(0, -1).join(', ')} e ${quem.at(-1)}` : quem[0]) : `${Math.abs(ys.length - xs.length)} ${Math.abs(ys.length - xs.length) === 1 ? 'item' : 'itens'}`;
-    saida.push({ frase: `${onde} ${cresceu ? 'ganhou' : 'perdeu'} ${dito}`, no });
+    saida.push({ lugar: onde, frase: `${cresceu ? 'Adiciona' : 'Remove'} ${dito} ${cresceu ? em(onde) : dele(onde)}`, no });
   };
 
   for (const id of quais) {

@@ -44,7 +44,7 @@ function nucleo(base: string) {
       falhou(e);
       for (const [, erro] of esperam.values()) erro(e);
     };
-    w.onerror = () => cair('não consegui carregar o Gandr');
+    w.onerror = () => cair('não foi possível carregar o Gandr');
     w.onmessage = ({ data: m }) => {
       if (m.tipo === 'falhou') cair(m.erro);
       else if (m.tipo === 'pronto')
@@ -78,7 +78,7 @@ export async function assistir(onde: HTMLElement, codigo: string, o: OpcoesDaPag
     const d = (r.diagnosticos || []).find((x: any) => x.severidade === 'erro');
     throw new Error(d ? `Linha ${d.linha}: ${d.mensagem}` : 'O programa tem erros.');
   }
-  if (!r.total) throw new Error('O programa não tem nenhuma linha para rodar.');
+  if (!r.total) throw new Error('O programa não tem nenhuma linha para executar.');
   const fonte = (g: any, entrada: string): Fonte =>
     fonteDe((de, quantos) => chamar('viagemCenas', de, quantos), g, codigo, undefined, async (linha) => {
       const mais = `${entrada && !entrada.endsWith('\n') ? `${entrada}\n` : entrada}${linha}\n`;

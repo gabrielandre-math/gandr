@@ -252,7 +252,7 @@ const valorCurto = (v: Valor | undefined, p: Passo): string => {
 };
 const cortar = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 /** Um nome do código fica como está escrito: só as palavras começam com maiúscula. */
-const maiuscula = (s: string) => (/^(trocou|achou|foi|andou|criou|usou|escreveu|chamou|nasceu|nada|todos|o|a|os|as|saiu|entrou|desceu|subiu|pulou) /.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
+const maiuscula = (s: string) => (/^(trocou|achou|foi|criou|escreveu|chamou|guardou|somou|acrescentou|adicionou|removeu|nada|todos|o|a|os|as|em|saiu|entrou|pulou) (?!(foi|ficou|era|é|agora|passou|começou|continuou|devolveu) )/.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
 const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
 /** Um vetor inteiro, quando ele cabe num nome. */
 const porInteiro = (v: Valor, montao: Passo['montao']): string => {
@@ -264,7 +264,11 @@ const porInteiro = (v: Valor, montao: Passo['montao']): string => {
 /** A frase até o primeiro ponto que fecha uma oração. */
 const oracao = (s: string) => /^(.*?[.!?])(?:\s|$)/.exec(s.trim())?.[1]?.replace(/\.$/, '') ?? s.trim();
 
-const donoDaFrase = (e: Acontecimento) => (e.alvo?.variavel ? '' : (/^(?:Pega o .+ e junta em |(?:Faz a conta|.*) e guarda em )?([\p{L}_][\p{L}\d_]*)(?=[[:.]| ganhou)/u.exec(e.frase[0])?.[1] ?? ''));
+const donoDaFrase = (e: Acontecimento) => (e.alvo?.variavel ? '' : (/^([\p{L}_][\p{L}\d_]*)(?=[[.]|$)/u.exec(e.alvo?.onde ?? '')?.[1] ?? ''));
+
+/** As frases da cena que começam com o verbo, ditas no passado: `Adiciona 3 em v` vira `adicionou 3 em v`. */
+const NO_PASSADO: Record<string, string> = { Cria: 'criou', Adiciona: 'adicionou', Remove: 'removeu', Acrescenta: 'acrescentou', Soma: 'somou', Guarda: 'guardou', Troca: 'trocou', Escreve: 'escreveu', Em: 'em' };
+const passado = (s: string) => s.replace(/^\p{Lu}\p{L}*(?= )/u, (p) => NO_PASSADO[p] ?? p).replace(/^Os valores de (\S+) mudam/, 'os valores de $1 mudaram').replace(/^([^\s"]+) (passa a|recebe o|começa com) /, (_, x: string, v: string) => `${x} ${v === 'passa a' ? 'passou a' : v === 'recebe o' ? 'recebeu o' : 'começou com'} `);
 
 /** O que cada acontecimento conta de novo para a história, de 0 a 10. */
 class Peso {
@@ -308,7 +312,7 @@ class Peso {
       case 'muda': return 7 + raro / 2 + (this.nomes.has(this.dono(i)) ? 1 : 0);
       case 'conta': case 'guarda': case 'anda': case 'volta': {
         if (e.tipo === 'volta' || (e.tipo === 'conta' && !e.alvo)) return e.tipo === 'volta' && e.valor && !/^(falso|nulo)$/.test(e.valor) ? 4.5 : 2;
-        if (e.alvo?.era !== undefined && / continua /.test(e.frase[0])) return 0.5;
+        if (e.alvo?.era !== undefined && / continua[ ,]/.test(e.frase[0])) return 0.5;
         // uma casa ou um campo de objeto
         if (!e.alvo?.variavel) return 7 + raro / 2 + (this.nomes.has(this.dono(i)) ? 1 : 0);
         const v = e.alvo.variavel;
@@ -364,9 +368,9 @@ export function dizerAcontecimento(evs: Acontecimento[], i: number): string {
     }
     case 'conta': case 'guarda': {
       if (!e.alvo) return cortar(oracao(e.frase[1] || frase), 60);
-      const nome = v ?? /^A conta de (.+?): /.exec(frase)?.[1] ?? /^(?:Pega o .+ e junta em |Faz a conta e guarda em )(.+?)\. /.exec(frase)?.[1] ?? /^(.+?) (?:era|agora é|começa em|continua) /.exec(frase)?.[1];
-      const novo = v ? variaveisDe(e.para.passo).find((x) => x.nome === v)?.valor.texto : (e.conta?.valor ?? /(?:agora é|começa em|continua) (.+)\.$/.exec(frase)?.[1]);
-      if (!nome || novo === undefined) return cortar(oracao(frase), 60);
+      const nome = v ?? e.alvo.onde;
+      const novo = v ? variaveisDe(e.para.passo).find((x) => x.nome === v)?.valor.texto : (e.conta?.valor ?? /(?:agora é|começa com o valor|continua(?: com o valor)?) (.+)\.$/.exec(frase)?.[1]);
+      if (!nome || novo === undefined) return cortar(passado(oracao(frase)), 60);
       // `se v[i] > maior { maior = v[i]; }`: quem veio passou no teste contra o que estava guardado
       const c = evs[i - 1]?.conta;
       if (v && c && evs[i - 1].tipo === 'compara' && c.valor === 'verdadeiro' && /^[<>]=?$/.test(c.op)) {
@@ -376,9 +380,9 @@ export function dizerAcontecimento(evs: Acontecimento[], i: number): string {
       const era = e.alvo.era;
       // um texto que cresce: só o que entrou
       const [dentro, fora] = [novo, era ?? ''].map((x) => /^"(.*)"$/.exec(x)?.[1]);
-      if (fora && dentro && dentro.length > fora.length && dentro.startsWith(fora)) return `${nome} ganhou "${cortar(dentro.slice(fora.length), 24)}" no fim`;
+      if (fora && dentro && dentro.length > fora.length && dentro.startsWith(fora)) return `acrescentou "${cortar(dentro.slice(fora.length), 24)}" no fim de ${cortar(nome, 32)}`;
       const tinha = !!v && variaveisDe(e.de.passo).some((x) => x.nome === v);
-      return era === undefined ? `${cortar(nome, 32)} ${tinha || !v ? 'ficou em' : 'começou em'} ${cortar(novo, 28)}` : era === novo ? `${cortar(nome, 32)} continuou em ${cortar(novo, 28)}` : `${cortar(nome, 32)} foi de ${cortar(era, 18)} para ${cortar(novo, 18)}`;
+      return era === undefined ? `${cortar(nome, 32)} ${tinha || !v ? 'ficou com o valor' : 'começou com o valor'} ${cortar(novo, 28)}` : era === novo ? `${cortar(nome, 32)} continuou com o valor ${cortar(novo, 28)}` : `${cortar(nome, 32)} foi de ${cortar(era, 18)} para ${cortar(novo, 18)}`;
     }
     case 'escreve': return `escreveu ${cortar(frase.replace(/^O programa (escreve:?|pula) /, ''), 40)}`;
     case 'volta': case 'devolve': {
@@ -387,12 +391,11 @@ export function dizerAcontecimento(evs: Acontecimento[], i: number): string {
     }
     case 'chama': return `chamou ${cortar(e.para.andares[e.para.andares.length - 1]?.titulo ?? '', 40)}`;
     case 'compara': case 'decide': return cortar(`${e.pergunta?.texto ?? oracao(frase)} ${e.vale || e.conta?.valor === 'verdadeiro' ? 'Sim' : 'Não'}`, 60);
-    // `Vai pela dir do 30, até o 40. 2 nós...`
-    case 'anda': return cortar(oracao(frase).replace(/^Vai (pel\S+ .+?), até /, 'foi $1 até ').replace(/^Anda, até /, 'andou até ').replace(/^Vai (pel\S+ .+?), e lá não tem ninguém/, 'foi $1 e não achou ninguém'), 60);
-    case 'nasce': return cortar(oracao(frase).replace(/^Nasce /, 'nasceu '), 60);
-    // `isto: topo desceu para 1: "(" saiu da pilha, mas...`: a primeira parte já diz
-    case 'muda': return cortar(oracao(frase).replace(/^isto(:\s|\.)/, '').replace(/, (mas|e continua) .*$/, ''), 60);
-    default: return cortar(oracao(frase), 60);
+    // `p apontava para o 3 e agora aponta para o 4`: o fim já diz
+    case 'anda': return cortar(oracao(frase).replace(/^(\S+) apontava para .+ e agora aponta para /, '$1 passou a apontar para ').replace(/^(\S+) vai para a (esquerda|direita) e agora aponta para /, '$1 foi para a $2, até ').replace(/^(\S+) (?:agora )?aponta para /, '$1 passou a apontar para ').replace(/^(Pelo campo \S+ )?(\S+) agora aponta para /, '$2 passou a apontar para '), 60);
+    // `Em isto, topo foi de 2 para 1: "(" saiu da pilha, mas...`: a primeira parte já diz
+    case 'muda': return cortar(passado(oracao(frase)).replace(/^em isto, |^isto\./, '').replace(/, (mas|e continua) .*$/, ''), 60);
+    default: return cortar(passado(oracao(frase)), 60);
   }
 }
 
@@ -622,7 +625,7 @@ export function marcosDe(evs: Acontecimento[], passos: Passo[], r: Pick<Rastro, 
         const [antes, depois] = [evs[primeiro(x)].de.passo.montao[chegaram.id]?.itens, evs[ultimo(x)].para.passo.montao[chegaram.id]?.itens];
         const mudou = !antes || !depois || antes.some((v, i) => !mesmo(v, depois[i]));
         const quais = novos.slice(0, 4).map((t) => cortar(t, 14));
-        const diz = !mudou ? 'nada mudou de lugar' : z === voltas.length - 1 ? 'todos estão no lugar' : !novos.length ? '' : novos.length === 1 ? `o ${quais[0]} já está no lugar` : novos.length <= 4 ? `${lista(quais)} já estão no lugar` : `${novos.length} valores já estão no lugar`;
+        const diz = !mudou ? 'nenhum valor mudou de posição' : z === voltas.length - 1 ? 'todos estão na posição final' : !novos.length ? '' : novos.length === 1 ? `o ${quais[0]} já está na posição final` : novos.length <= 4 ? `${lista(quais)} já estão na posição final` : `${novos.length} valores já estão na posição final`;
         if (diz) nomesProntos.set(x, diz);
       }
       return x;
@@ -710,22 +713,22 @@ export function marcosDe(evs: Acontecimento[], passos: Passo[], r: Pick<Rastro, 
     if (forte && !/^(fim|erro|pede)$/.test(evs[destaque(n)[0]].tipo)) return nomearSo(forte);
     const [em, nota] = destaque(n);
     const e = evs[em];
-    if (e.tipo === 'fim' || e.tipo === 'erro' || e.tipo === 'pede') return [e.tipo === 'fim' ? (/não para/.test(e.frase[0]) ? 'O programa não para sozinho' : /gravação/.test(e.frase[0]) ? 'A gravação acaba aqui' : evs[ultimo(n)].para.saida.length > evs[primeiro(n)].de.saida.length + 1 ? `Fim: ${escrito(n)}` : 'Fim do programa') : e.tipo === 'erro' ? `Parou com um erro na linha ${e.linha}` : 'O programa espera uma resposta', em];
-    if (n.tipo === 'desce') return [`Foi chamando até chegar em ${cortar(n.titulo!, 30)}`, ultimo(n)];
+    if (e.tipo === 'fim' || e.tipo === 'erro' || e.tipo === 'pede') return [e.tipo === 'fim' ? (/não termina/.test(e.frase[0]) ? 'O programa não termina' : /gravação/.test(e.frase[0]) ? 'A gravação termina aqui' : evs[ultimo(n)].para.saida.length > evs[primeiro(n)].de.saida.length + 1 ? `Fim: ${escrito(n)}` : 'Fim do programa') : e.tipo === 'erro' ? `Parou com um erro na linha ${e.linha}` : 'O programa espera uma resposta', em];
+    if (n.tipo === 'desce') return [`Chamadas até chegar em ${cortar(n.titulo!, 30)}`, ultimo(n)];
     if (n.tipo === 'base') {
       const d = devolvido(n);
-      return [`${cortar(n.titulo!, 30)} ${d !== undefined && evs[d].valor ? `devolveu ${cortar(evs[d].valor!, 16)}` : 'terminou'} sem chamar de novo`, d ?? em];
+      return [`Caso base: ${cortar(n.titulo!, 30)} ${d !== undefined && evs[d].valor ? `devolveu ${cortar(evs[d].valor!, 16)}` : 'terminou'}`, d ?? em];
     }
-    if (n.tipo === 'sobe') return [`Os resultados voltaram até ${cortar(n.titulo!, 30)}`, em];
+    if (n.tipo === 'sobe') return [`Retornos até ${cortar(n.titulo!, 30)}`, em];
     if (n.tipo === 'chamada') {
       if (e.tipo === 'nasce') return [maiuscula(dizer(n, em)), em];
       const d = devolvido(n);
       if (d !== undefined && evs[d].valor) return [`${cortar(n.titulo!, 34)} devolveu ${cortar(evs[d].valor!, 20)}`, d];
-      return [`${cortar(n.titulo!, 30)}${nota >= 3.5 && e.tipo !== 'chama' ? `: ${dizer(n, em)}` : ' fez a parte dela'}`, em];
+      return [nota >= 3.5 && e.tipo !== 'chama' ? `${cortar(n.titulo!, 30)}: ${dizer(n, em)}` : `Chamou ${cortar(n.titulo!, 40)}`, em];
     }
     if (n.tipo === 'volta') {
       const quantas = (n.laco!.itens as No[]).length;
-      const diz = nomesProntos.get(n) ?? (nota >= 2.5 || quantas === 1 ? dizer(n, em) : 'nada mudou');
+      const diz = nomesProntos.get(n) ?? (nota >= 2.5 || quantas === 1 ? dizer(n, em) : 'nenhum valor mudou');
       return [quantas === 1 || n.dentroDe ? maiuscula(diz) : `${qualVolta(n)}: ${diz}`, em];
     }
     // um pedaço solto: chamadas repetidas da mesma função, ou os dados do começo
@@ -733,7 +736,7 @@ export function marcosDe(evs: Acontecimento[], passos: Passo[], r: Pick<Rastro, 
     const vezes = new Map<string, number>();
     for (const x of chamadas) vezes.set(x.funcao!, (vezes.get(x.funcao!) ?? 0) + 1);
     const [f, quantas] = [...vezes].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
-    if (quantas > 1 && quantas >= chamadas.length * 0.6) return [f === 'anônima' ? `Usou a função sem nome ${quantas} vezes` : `Chamou ${cortar(f, 28)} ${quantas} vezes`, em];
+    if (quantas > 1 && quantas >= chamadas.length * 0.6) return [f === 'anônima' ? `Chamou a função anônima ${quantas} vezes` : `Chamou ${cortar(f, 28)} ${quantas} vezes`, em];
     if (e.tipo === 'nasce') {
       const classes = n.itens.flatMap((x) => (typeof x === 'number' && evs[x].tipo === 'nasce' ? [/objeto ([^\s.]+)/.exec(evs[x].frase[0])?.[1] ?? ''] : []));
       if (classes.length > 1) return [`Criou ${classes.length} objetos${classes.every((x) => x === classes[0]) ? ` ${classes[0]}` : ''}`, em];
@@ -750,13 +753,13 @@ export function marcosDe(evs: Acontecimento[], passos: Passo[], r: Pick<Rastro, 
       });
       const v = [...andou].sort((a, b) => b[1] - a[1])[0]?.[0];
       const [a, z] = v ? [evs[primeiro(n)].de.passo, evs[ultimo(n)].para.passo].map((p) => variaveisDe(p).find((x) => x.nome === v)?.valor.texto) : [];
-      if (v && a && z && a !== z) return [`${v} andou de ${a} até ${z}`, em];
+      if (v && a && z && a !== z) return [`${v} foi de ${a} para ${z}`, em];
     }
     if (n.tipo === 'trecho' && nota < 3 && n.itens.every((x) => typeof x === 'number')) {
       const nomes = [...new Set(n.itens.map((x) => peso.nomeDe(x as number) ?? '').map((x) => (x.startsWith('#') ? '' : x)))].filter(Boolean);
       const feitas = [...new Set(n.itens.flatMap((x) => (evs[x as number].tipo === 'cria' ? [/^\S+/.exec(evs[x as number].frase[0])?.[0] ?? ''] : [])))].filter(Boolean);
       const todos = [...new Set([...feitas, ...nomes])].map((x) => cortar(x, 28));
-      if (todos.length) return [todos.length === 1 && n.itens.length === 1 ? maiuscula(dizer(n, em)) : `Preparou ${lista(todos.length > 3 ? [...todos.slice(0, 2), `mais ${todos.length - 2}`] : todos)}`, em];
+      if (todos.length) return [todos.length === 1 && n.itens.length === 1 ? maiuscula(dizer(n, em)) : `Definiu ${lista(todos.length > 3 ? [...todos.slice(0, 2), `mais ${todos.length - 2} variáveis`] : todos)}`, em];
     }
     return [maiuscula(dizer(n, em)), em];
   };

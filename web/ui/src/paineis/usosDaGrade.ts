@@ -103,9 +103,11 @@ const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1
 export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, comparou: boolean, naCena = false): string {
   const nome = d.nomes[0];
   if (d.forma === 'dicionário' || d.forma === 'conjunto') {
-    const f = fraseDeChaves(d, montao, antes);
+    const f = fraseDeChaves(d, montao, antes, naCena);
     if (f) return f;
   }
+  // na cena a frase vem sozinha, sem o título do painel: ela mesma diz em que estrutura foi
+  const [em, dela, fimDe] = nome ? [` em ${nome}`, ` de ${nome}`, ` no fim de ${nome}`] : ['', '', ''];
   const obj = montao[String(d.id)] || {};
   const velho = antes?.[String(d.id)];
   const matriz = d.forma === 'matriz';
@@ -118,54 +120,84 @@ export function fraseDoPasso(d: DesenhoDeGrade, montao: Montao, antes: Montao | 
   const valer = ([l, k]: [number, number]) => resumo(dic ? obj.entradas[k]?.[1] : itensDe(montao, l)?.[k], montao);
   const escritas = casas(d.marcas.escritas, 3);
   const nEscritas = quantas(d.marcas.escritas);
+  if (nEscritas > 3 && naCena) return `Escreve em ${nEscritas.toLocaleString('pt-BR')} posições${dela}.`;
   if (nEscritas > 3) return `Escreveu em ${nEscritas.toLocaleString('pt-BR')} casas.`;
   if (escritas.length) {
-    if (d.forma === 'conjunto') return `Entrou ${lista(escritas.map(chamar))}.`;
+    if (d.forma === 'conjunto') return naCena ? `Adiciona ${lista(escritas.map(chamar))}${em}.` : `Entrou ${lista(escritas.map(chamar))}.`;
     const antigo = ([l, k]: [number, number]) => (dic ? velho?.entradas?.find(([c]: [Valor]) => mesmoValor(c, obj.entradas[k]?.[0]))?.[1] : itensDe(antes, l)?.[k]);
     if (escritas.length === 2 && !dic) {
       const [a, b] = escritas;
       const [va, vb] = [antigo(a), antigo(b)];
       const [na, nb] = [itensDe(montao, a[0])?.[a[1]], itensDe(montao, b[0])?.[b[1]]];
-      if (va && vb && mesmoValor(va, nb) && mesmoValor(vb, na)) return `Trocou ${chamar(a)} e ${chamar(b)}: agora ${valer(a)} e ${valer(b)}.`;
+      if (va && vb && mesmoValor(va, nb) && mesmoValor(vb, na)) return naCena ? `Troca ${chamar(a)} com ${chamar(b)}. Agora ${chamar(a)} é ${valer(a)} e ${chamar(b)} é ${valer(b)}.` : `Trocou ${chamar(a)} e ${chamar(b)}: agora ${valer(a)} e ${valer(b)}.`;
     }
     return `${escritas
       .map((c) => {
         const v = antigo(c);
-        if (!v) return `${chamar(c)} recebeu ${valer(c)}`;
+        if (!v) return `${chamar(c)} ${naCena ? 'recebe' : 'recebeu'} ${valer(c)}`;
         const novo = dic ? obj.entradas[c[1]]?.[1] : itensDe(montao, c[0])?.[c[1]];
         // um objeto não vira outro: a casa é que passa a guardar outro
         if (naCena && ehRef(novo) && montao[String(novo.ref)]?.campos) return `${chamar(c)} agora guarda ${mesmoValor(v, novo) ? 'o mesmo ' : ''}${dizerObjeto(novo, montao)}`;
         const t = resumo(v, antes || {});
+        if (naCena) return t === valer(c) ? `${chamar(c)} continua com ${t}` : `${chamar(c)} era ${t} e agora é ${valer(c)}`;
         return t === valer(c) ? `${chamar(c)} continuou ${t}` : `${chamar(c)} foi de ${t} para ${valer(c)}`;
       })
       .join('; ')
       .replace(/^/, '')}.`;
   }
-  const nLidas = quantas(d.marcas.lidas);
+  // na cena, o que a linha mudou vem antes do que ela leu
+  const mudouDeTamanho = naCena && velho && (obj.itens || obj.entradas || []).length !== (velho.itens || velho.entradas || []).length;
+  const nLidas = mudouDeTamanho ? 0 : quantas(d.marcas.lidas);
   if (nLidas > 3) return `Leu ${nLidas.toLocaleString('pt-BR')} casas.`;
-  const lidas = casas(d.marcas.lidas, 3);
+  const lidas = mudouDeTamanho ? [] : casas(d.marcas.lidas, 3);
   if (lidas.length) {
     if (d.forma === 'conjunto') return `Procurou ${lista(lidas.map(chamar))}.`;
     const verbo = comparou ? 'Comparou' : 'Leu';
     if (lidas.length === 1) return `${verbo} ${chamar(lidas[0])}, que vale ${valer(lidas[0])}.`;
     return `${verbo} ${lista(lidas.map(chamar))}: ${lista(lidas.map(valer))}.`;
   }
-  if (matriz && d.marcas.linhas.length === 1) return `Pegou a linha ${d.marcas.linhas[0]}.`;
+  if (matriz && d.marcas.linhas.length === 1 && !mudouDeTamanho) return `Pegou a linha ${d.marcas.linhas[0]}.`;
   // sem leitura nem escrita anotada: um método da linguagem pode ter mudado o tamanho
   const n = (obj.itens || obj.entradas || []).length;
   const eram = velho && (velho.itens || velho.entradas || []).length;
   if (antes && !velho) return 'Criada neste passo.';
+  if (velho && n !== eram && naCena) {
+    const dif = Math.abs(n - eram);
+    const [mais, menos]: [Valor[], Valor[]] = n > eram ? [obj.itens ?? [], velho.itens ?? []] : [velho.itens ?? [], obj.itens ?? []];
+    const verbo = n > eram ? 'Adiciona' : 'Remove';
+    const onde = n > eram ? em : dela;
+    let i = 0;
+    while (i < menos.length && mesmoValor(mais[i], menos[i])) i++;
+    // os de antes e os de depois do pedaço são os mesmos: foi um pedaço só, ali
+    const inteiro = mais.length === menos.length + dif && menos.slice(i).every((x, k) => mesmoValor(x, mais[i + dif + k]));
+    if (!inteiro || dif > 3) return `${verbo} ${dif === 1 ? 'um item' : `${dif} itens`}${onde}.`;
+    const texto = (x: Valor) => {
+      const t = resumo(x, n > eram ? montao : antes!);
+      return t === '[]' ? 'um vetor vazio' : t === '{}' ? 'um dicionário vazio' : matriz ? `a linha ${t}` : t;
+    };
+    const quais = lista(mais.slice(i, i + dif).map(texto));
+    // com um valor igual ao lado, não dá para saber qual dos dois saiu ou entrou
+    if (!nome || (i > 0 && mesmoValor(mais[i - 1], mais[i + dif - 1]))) return `${verbo} ${quais}${onde}.`;
+    if (!menos.length && n < eram) return `${verbo} ${quais}${onde}.`;
+    if (i === menos.length) return n > eram ? `${verbo} ${quais}${fimDe}.` : `${verbo} ${quais} do fim${dela}.`;
+    if (i === 0) return `${verbo} ${quais} ${n > eram ? 'no' : 'do'} começo${dela}.`;
+    return `${verbo} ${quais}${onde}, ${n > eram ? 'na' : 'da'} posição ${i}.`;
+  }
   if (velho && n !== eram) {
-    if (!obj.itens || !velho.itens || (matriz && !naCena)) return n > eram ? `Entrou ${n - eram === 1 ? 'um item' : `${n - eram} itens`}.` : `Saiu ${eram - n === 1 ? 'um item' : `${eram - n} itens`}.`;
+    if (!obj.itens || !velho.itens || matriz) return n > eram ? `Entrou ${n - eram === 1 ? 'um item' : `${n - eram} itens`}.` : `Saiu ${eram - n === 1 ? 'um item' : `${eram - n} itens`}.`;
     let i = 0;
     while (i < Math.min(n, eram) && mesmoValor(obj.itens[i], velho.itens[i])) i++;
     const dif = Math.abs(n - eram);
     const quem = n > eram ? obj.itens.slice(i, i + dif) : velho.itens.slice(i, i + dif);
     if (dif > 3) return n > eram ? `Entraram ${dif} itens.` : `Saíram ${dif} itens.`;
-    const textos = lista(quem.map((x: Valor) => resumo(x, n > eram ? montao : antes!)).map((t: string) => (naCena && t === '[]' ? 'um vetor vazio' : naCena && t === '{}' ? 'um dicionário vazio' : t)));
+    const textos = lista(quem.map((x: Valor) => resumo(x, n > eram ? montao : antes!)));
     return `${n > eram ? (dif > 1 ? 'Entraram' : 'Entrou') : dif > 1 ? 'Saíram' : 'Saiu'} ${textos}.`;
   }
-  if (velho && obj.itens && !matriz && velho.itens.some((x: Valor, i: number) => !mesmoValor(x, obj.itens[i]))) return 'Os valores mudaram de lugar.';
+  if (velho && obj.itens && !matriz && velho.itens.some((x: Valor, i: number) => !mesmoValor(x, obj.itens[i]))) {
+    if (!naCena) return 'Os valores mudaram de lugar.';
+    const textos = (xs: Valor[], m: Montao) => xs.map((x) => resumo(x, m)).sort().join('\n');
+    return `Os valores${dela} mudam${textos(velho.itens, antes!) === textos(obj.itens, montao) ? ' de posição' : ''}.`;
+  }
   return '';
 }
 

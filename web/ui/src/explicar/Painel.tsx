@@ -201,7 +201,7 @@ function Recolhido({ deLado, marcos, marco, abrir, ir }: { deLado: boolean; marc
   return (
     <motion.div className="explicar-trilho" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
       <button type="button" data-abrir className="explicar-acao" aria-label="Abrir a explicação" onClick={abrir}><PanelRightOpen size={20} aria-hidden /></button>
-      <ol aria-label="Marcos do algoritmo">
+      <ol aria-label="Etapas do algoritmo">
         {marcos.map((m, n) => (
           <li key={n}>
             <button type="button" aria-current={n === marco ? 'step' : undefined} aria-label={`${n + 1}. ${m.nome}`} onClick={() => ir(n)}>
@@ -253,7 +253,7 @@ interface PropsAberto {
 function Aberto(p: PropsAberto) {
   const { cena, evs, i, marcos, marco, linhas, aba, setAba, deLado, exercicio, recolher, fechar } = p;
   const rolo = useRef<HTMLDivElement>(null);
-  const abas: [Aba, string][] = [['passo', 'Este passo'], ['marcos', 'Marcos do algoritmo']];
+  const abas: [Aba, string][] = [['passo', 'Este passo'], ['marcos', 'Etapas']];
   useEffect(() => {
     if (aba === 'passo') rolo.current?.scrollTo?.({ top: 0 });
   }, [aba, i]);
@@ -324,13 +324,13 @@ function Passo({ evs, i, marcos, marco, linhas, exercicio, cena, deLado }: Pick<
       {f.codigo && <pre className="explicar-linha"><code>{f.codigo}</code></pre>}
       <p className="explicar-frase">{f.frase}</p>
       <Mudou f={f} pergunta={e.tipo === 'compara' || e.tipo === 'decide'} />
-      <Conversa pedido={pedido} exercicio={exercicio} chamada="Explicar este passo" sugestoes={perguntasDo(evs, i)} campo="Pergunte sobre este passo" vai="Vão junto o código e os valores deste passo." />
+      <Conversa pedido={pedido} exercicio={exercicio} chamada="Explicar este passo" sugestoes={perguntasDo(evs, i)} campo="Pergunte sobre este passo" vai="O código e os valores deste passo são enviados para a IA." />
     </>
   );
 }
 
 function Mudou({ f, pergunta }: { f: Fatos; pergunta: boolean }) {
-  if (!f.mudou.length) return pergunta ? <p className="explicar-nada">Nenhum valor mudou. Esta linha só fez uma pergunta.</p> : null;
+  if (!f.mudou.length) return pergunta ? <p className="explicar-nada">Nenhum valor mudou neste passo.</p> : null;
   return (
     <table className="explicar-mudou">
       <caption>O que mudou</caption>
@@ -367,10 +367,10 @@ function Marcos({ evs, marcos, marco, linhas, exercicio, cena, rolo }: Pick<Prop
     const [a, b] = [r.getBoundingClientRect(), li.getBoundingClientRect()];
     if (b.top < a.top + 8 || b.bottom > a.bottom - 8) r.scrollBy?.({ top: b.top - a.top - a.height / 3, behavior: 'smooth' });
   }, [marco]);
-  if (!marcos.length) return <p className="explicar-nada">Os marcos aparecem quando o programa tiver andado um pouco.</p>;
+  if (!marcos.length) return <p className="explicar-nada">O programa ainda não tem passos suficientes para ser dividido em etapas.</p>;
   return (
     <>
-      {comprido && <p className="explicar-nada">O programa é comprido. Estes são os marcos do trecho que está na cena.</p>}
+      {comprido && <p className="explicar-nada">O programa é longo. Estas são as etapas do trecho que está na tela.</p>}
       <ol className="explicar-marcos" ref={lista}>
         {marcos.map((m, n) => {
           const aqui = n === marco;
@@ -391,7 +391,7 @@ function Marcos({ evs, marcos, marco, linhas, exercicio, cena, rolo }: Pick<Prop
           );
         })}
       </ol>
-      <Conversa pedido={pedido} exercicio={exercicio} chamada="Explicar os marcos" sugestoes={['Para que serve este programa?', 'Qual marco é o mais importante?']} campo="Pergunte sobre o programa" vai="Vão junto o código e os valores dos marcos." naLista={textos.length ? (ultima ?? primeira)?.id : undefined} />
+      <Conversa pedido={pedido} exercicio={exercicio} chamada="Explicar as etapas" sugestoes={['O que este programa faz?', 'Qual é a etapa mais importante?']} campo="Pergunte sobre o programa" vai="O código e os valores das etapas são enviados para a IA." naLista={textos.length ? (ultima ?? primeira)?.id : undefined} />
     </>
   );
 }
@@ -405,10 +405,10 @@ function Conferido({ f }: { f: Fala }) {
   const c = f.conferencia!;
   const cod = (xs: string[]) => xs.map((x, k) => <span key={k}>{k ? (k === xs.length - 1 ? ' e ' : ', ') : ''}<code>{x}</code></span>);
   let diz: ReactNode;
-  if (c.trocados.length) diz = <>Confira na cena: a explicação diz que {c.trocados.slice(0, 2).map((t, k) => <span key={t.nome}>{k ? ' e que ' : ''}<code>{t.nome}</code> vale <code>{t.disse}</code></span>)}, e aqui vale {cod(c.trocados[0].vale)}. A IA errou nessa parte.</>;
-  else if (c.estranhos.length) diz = <>Não achei na execução: {cod(c.estranhos.slice(0, 4))}. É explicação da IA e pode estar errada. Confira na cena.</>;
-  else if (c.achados) diz = 'Os números e os nomes citados existem na execução. O resto é explicação da IA e pode errar.';
-  else diz = 'Não deu para conferir esta resposta com a execução. É explicação da IA e pode errar.';
+  if (c.trocados.length) diz = <>A IA errou. A explicação diz que {c.trocados.slice(0, 2).map((t, k) => <span key={t.nome}>{k ? ' e que ' : ''}<code>{t.nome}</code> vale <code>{t.disse}</code> (na execução, vale {cod(t.vale)})</span>)}.</>;
+  else if (c.estranhos.length) diz = <>A explicação cita {cod(c.estranhos.slice(0, 4))}, que não {c.estranhos.length > 1 ? 'aparecem' : 'aparece'} na execução. O texto foi escrito pela IA e pode ter erros.</>;
+  else if (c.achados) diz = 'Os números e os nomes citados aparecem na execução. O resto foi escrito pela IA e pode ter erros.';
+  else diz = 'Não foi possível comparar esta resposta com a execução. Ela foi escrita pela IA e pode ter erros.';
   return (
     <p className={`explicar-conferido${c.trocados.length || c.estranhos.length ? ' duvidoso' : ''}`}>
       {diz} <span className="explicar-origem">{f.origem}{f.nivel ? `, nível ${NOME_NIVEL[f.nivel]}` : ''}.</span>
@@ -425,7 +425,7 @@ function Espera({ desde }: { desde: number }) {
   return (
     <div className="explicar-espera">
       <span className="explicar-pontos" aria-hidden><i /><i /><i /></span>
-      <p>{s < 20 ? 'Esperando a resposta' : 'Ainda esperando. Alguns modelos demoram'}<span aria-hidden>{s >= 3 ? `, ${s} s` : ''}</span></p>
+      <p>{s < 20 ? 'Esperando a resposta' : 'Esperando a resposta. Alguns modelos demoram mais'}<span aria-hidden>{s >= 3 ? `, ${s} s` : ''}</span></p>
       <button type="button" className="explicar-solto" onClick={desistir}>Cancelar</button>
     </div>
   );
@@ -433,14 +433,14 @@ function Espera({ desde }: { desde: number }) {
 
 function Erro({ f, deNovo }: { f: Fala; deNovo: () => void }) {
   const provedor = useEstado((s) => s.preferencias.iaProvedor);
-  const titulo = f.codigo === 'limite' ? 'O limite da sua conta acabou por agora' : f.codigo === 'sem_internet' || f.codigo === 'desconectado' ? 'A pergunta não chegou' : f.codigo === 'demorou' ? 'A resposta não veio a tempo' : 'Não veio resposta';
+  const titulo = f.codigo === 'limite' ? 'Limite de uso da conta atingido' : f.codigo === 'sem_internet' || f.codigo === 'desconectado' ? 'A pergunta não foi enviada' : f.codigo === 'demorou' ? 'A resposta demorou demais' : 'A IA não respondeu';
   const ajustes = /^(sem_chave|chave_recusada|entrar_de_novo|sem_plano|modelo_ausente|sem_modelo|sem_provedor|sem_endereco|endereco_invalido|cofre)$/.test(f.codigo ?? '');
   return (
     <div className="explicar-falha" role="alert">
       <h4>{titulo}</h4>
       <p>{f.texto}</p>
       <div className="explicar-fila">
-        {ajustes ? <button type="button" className="explicar-botao forte" onClick={abrirPreferenciasDaIa}>Arrumar em Preferências</button> : <button type="button" className="explicar-botao" onClick={deNovo}>Tentar de novo</button>}
+        {ajustes ? <button type="button" className="explicar-botao forte" onClick={abrirPreferenciasDaIa}>Abrir Preferências</button> : <button type="button" className="explicar-botao" onClick={deNovo}>Tentar de novo</button>}
         {f.codigo === 'limite' && NATIVO && provedor === 'chatgpt' && <button type="button" className="explicar-botao" onClick={abrirUsoDoChatGpt}>Ver o uso da conta</button>}
       </div>
     </div>
@@ -473,7 +473,7 @@ function Conversa({ pedido, exercicio, chamada, sugestoes, campo, vai, naLista }
             {f.pergunta && <h4>{f.pergunta}</h4>}
             {f.estado === 'pensando' ? <Espera desde={f.desde} /> : f.estado === 'erro' ? <Erro f={f} deNovo={() => pedir(f.pergunta)} /> : (
               <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
-                {f.id === naLista ? <p className="explicar-nada">A explicação está em cada marco, ali em cima. Escolha um deles ou deixe a cena tocar.</p> : <div className="explicar-texto"><TextoIa texto={f.texto} duvidas={duvidasDe(f)} /></div>}
+                {f.id === naLista ? <p className="explicar-nada">A explicação de cada etapa está na lista acima. Escolha uma etapa para ler.</p> : <div className="explicar-texto"><TextoIa texto={f.texto} duvidas={duvidasDe(f)} /></div>}
                 <Conferido f={f} />
               </motion.div>
             )}
@@ -487,7 +487,7 @@ function Conversa({ pedido, exercicio, chamada, sugestoes, campo, vai, naLista }
           {!falas.length && (
             <div className="explicar-pedir">
               <button type="button" id="btPedirExplicacao" className="explicar-botao forte grande" disabled={!!esperando} onClick={() => pedir()}>{chamada}</button>
-              <p className="explicar-miudo">{esperando ? <>Outra resposta ainda está chegando. <button type="button" className="explicar-solto" onClick={desistir}>Cancelar a outra</button></> : vai}</p>
+              <p className="explicar-miudo">{esperando ? <>Espere a resposta da pergunta anterior. <button type="button" className="explicar-solto" onClick={desistir}>Cancelar pergunta anterior</button></> : vai}</p>
             </div>
           )}
           {tem && !aqui && (
@@ -496,7 +496,7 @@ function Conversa({ pedido, exercicio, chamada, sugestoes, campo, vai, naLista }
             </div>
           )}
           <form className="explicar-campo" onSubmit={(ev) => { ev.preventDefault(); const q = texto.trim(); if (!q || esperando) return; setTexto(''); pedir(q); }}>
-            <input type="text" id="campoExplicar" aria-label={campo} placeholder="Escreva a pergunta" value={texto} maxLength={400} autoComplete="off" enterKeyHint="send" onChange={(ev) => setTexto(ev.target.value)} />
+            <input type="text" id="campoExplicar" aria-label={campo} placeholder="Digite sua pergunta" value={texto} maxLength={400} autoComplete="off" enterKeyHint="send" onChange={(ev) => setTexto(ev.target.value)} />
             <button type="submit" className="explicar-botao" disabled={!texto.trim() || !!esperando}>Perguntar</button>
           </form>
         </>

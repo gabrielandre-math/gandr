@@ -85,8 +85,8 @@ function doGrafo(d: any, antes: any | null, criada: boolean, emGrade: boolean): 
     // um grafo grande mostra outro trecho: nada entrou nem saiu
     const outroTrecho = entraram.length > 3 && sairam.length > 3;
     if (!outroTrecho) {
-      if (novas.length === 1) partes.push(`ligou ${dizer(novas[0])}${comPeso(novas[0])}`);
-      else if (novas.length) partes.push(novas.length > 2 ? `entraram ${novas.length} ligações` : `ligou ${juntar(novas.map(dizer))}`);
+      if (novas.length === 1) partes.push(`entrou a ligação de ${dizer(novas[0])}${comPeso(novas[0])}`);
+      else if (novas.length) partes.push(novas.length > 2 ? `entraram ${novas.length} ligações` : `entraram as ligações de ${juntar(novas.map(dizer))}`);
       const sos = entraram.filter((k) => !novas.some((a) => a.de === k || a.para === k));
       if (sos.length) partes.push(`${sos.length > 1 ? 'entraram' : 'entrou'} ${poucos(sos.map(nome), 'vértices')}`);
       if (sairam.length) partes.push(`${sairam.length > 1 ? 'saíram' : 'saiu'} ${poucos(sairam.map(nome), 'vértices')}`);
@@ -158,7 +158,7 @@ function daTabela(d: any, antes: any | null): string {
   if (velho) {
     const [n, eram] = [agora.baldes.size, velho.baldes.size];
     if (eram && n !== eram && !agora.entradas.size) return `Agora são ${n} ${agora.aberta ? 'casas' : 'baldes'}, todos vazios.`.replace('casas, todos vazios', 'casas, todas vazias');
-    if (eram && n !== eram) return `A tabela foi de ${eram} para ${n} ${agora.aberta ? 'casas' : 'baldes'}, e cada entrada ganhou um lugar novo.`;
+    if (eram && n !== eram) return `A tabela foi de ${eram} para ${n} ${agora.aberta ? 'casas' : 'baldes'}, e as entradas foram distribuídas de novo.`;
     const novas = [...agora.entradas].filter(([k]) => !velho.entradas.has(k)).map(([, e]) => e);
     const sairam = [...velho.entradas].filter(([k]) => !agora.entradas.has(k)).map(([, e]) => e);
     if (novas.length === 1 && sairam.length === 1 && novas[0].balde === sairam[0].balde) return `${sairam[0].texto} virou ${novas[0].texto} ${na} ${novas[0].balde}.`;
@@ -167,7 +167,7 @@ function daTabela(d: any, antes: any | null): string {
       const primeira = [...agora.notas].find(([, t]) => t.includes('1ª'))?.[0];
       if (agora.aberta) return primeira && primeira !== e.balde ? `${e.texto} foi para a casa ${e.balde}: a ${primeira} já estava ocupada.` : `${e.texto} entrou na casa ${e.balde}.`;
       const la = dentro(velho, e.balde);
-      return `${e.texto} caiu no balde ${e.balde}, que ${la.length ? `já tinha ${poucos(la, 'entradas')}` : 'estava vazio'}.`;
+      return `${e.texto} entrou no balde ${e.balde}, que ${la.length ? `já tinha ${poucos(la, 'entradas')}` : 'estava vazio'}.`;
     }
     if (novas.length) return `Entraram ${novas.length} entradas.`;
     if (sairam.length) return sairam.length > 2 ? `Saíram ${sairam.length} entradas.` : `Saiu ${juntar(sairam.map((e) => `${e.texto} ${da} ${e.balde}`))}.`;
@@ -208,7 +208,7 @@ function daFloresta(d: any, antes: any | null): string {
     return x;
   };
   const mudaram = [...pais].filter(([k, p]) => velhos.has(k) && velhos.get(k)!.texto !== p.texto);
-  if (velhos.size && pais.size > velhos.size) return pais.size - velhos.size === 1 ? `Entrou ${[...pais.keys()].pop()}, sozinho.` : `Entraram ${pais.size - velhos.size} itens, cada um sozinho.`;
+  if (velhos.size && pais.size > velhos.size) return pais.size - velhos.size === 1 ? `Entrou ${[...pais.keys()].pop()}, em um grupo só dele.` : `Entraram ${pais.size - velhos.size} itens, cada um em um grupo.`;
   const partes: string[] = [];
   for (const [k, p] of mudaram.filter(([k]) => raiz(k, velhos) && !raiz(k, pais)).slice(0, 2)) partes.push(`${k} e ${p.texto} agora estão no mesmo grupo: ${k} aponta para ${p.texto}`);
   const encurtaram = mudaram.filter(([k]) => !raiz(k, velhos)).map(([k]) => k);
@@ -227,8 +227,9 @@ function daFloresta(d: any, antes: any | null): string {
 // ----- dicionário e conjunto -----
 
 /** A frase de um dicionário ou conjunto; vazia quando a de sempre serve. */
-export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao | null): string {
+export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao | null, naCena = false): string {
   const nome = d.nomes[0];
+  const [em, dela] = nome ? [` em ${nome}`, ` de ${nome}`] : ['', ''];
   const obj = montao[String(d.id)];
   const velho = antes?.[String(d.id)];
   if (!obj) return '';
@@ -239,13 +240,15 @@ export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao |
   if (velho) {
     const agora = new Set(chaves(obj).map((k) => resumo(k, montao)));
     const sairam = chaves(velho).map((k) => resumo(k, antes!)).filter((t) => !agora.has(t));
+    if (sairam.length && naCena) return `Remove ${poucos(sairam, 'itens')}${dela}${agora.size ? '' : nome ? `, e ${nome} fica vazio` : ', que fica vazio'}.`;
     if (sairam.length) return agora.size ? `${sairam.length > 1 ? 'Saíram' : 'Saiu'} ${poucos(sairam, 'itens')}.` : `Ficou vazio: ${sairam.length > 1 ? 'saíram' : 'saiu'} ${poucos(sairam, 'itens')}.`;
   }
   if (escritas.length === 1) {
     const [k, v] = dic ? obj.entradas[escritas[0]] : [obj.itens[escritas[0]], null];
     const t = resumo(k, montao);
+    if (naCena && !tinha(k)) return dic ? `Adiciona a chave ${t}${em}, com ${ehRef(v) ? '' : 'o valor '}${valorEmPalavras(v, montao)}.` : `Adiciona ${t}${em}.`;
     if (!tinha(k)) return dic ? `Entrou a chave ${t}, com ${valorEmPalavras(v, montao)}.` : `Entrou ${t}.`;
-    if (!dic) return `${t} já estava aqui: nada mudou.`;
+    if (!dic) return naCena && nome ? `${t} já estava${em}, então nada muda.` : `${t} já estava aqui, então nada mudou.`;
     return '';
   }
   // um valor de dentro cresceu: `turmas["A"].adicionar(x)`
@@ -256,6 +259,7 @@ export function fraseDeChaves(d: DesenhoDeGrade, montao: Montao, antes: Montao |
       if (!novo || !era || novo.length === era.length) continue;
       const mudou = novo.length > era.length ? novo.slice(era.length) : era.slice(novo.length);
       const quem = poucos(mudou.map((x: Valor) => resumo(x, novo.length > era.length ? montao : antes)), 'itens');
+      if (naCena) return `${novo.length > era.length ? 'Adiciona' : 'Remove'} ${quem} ${novo.length > era.length ? 'em' : 'de'} ${nome}[${resumo(k, montao)}].`;
       return novo.length > era.length ? `${nome}[${resumo(k, montao)}] ganhou ${quem}.` : `Saiu um item de ${nome}[${resumo(k, montao)}].`;
     }
   }

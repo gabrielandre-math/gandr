@@ -27,13 +27,13 @@ function NoApp() {
   }, []);
   return (
     <>
-      <p className="explicar-chamada">Conecte a sua conta e peça a explicação deste passo.</p>
+      <p className="explicar-chamada">Conecte uma conta para pedir explicações à IA.</p>
       <ul className="explicar-contas">
         <li>
           <Marca id="chatgpt" />
           <div>
             <strong>Plano do ChatGPT</strong>
-            <p>{entrando ? 'Esperando você entrar no navegador.' : chatgpt?.conectado && !chatgpt.plano ? 'A conta entrou, mas falta liberar o uso do plano. Entre de novo e aceite.' : chatgpt?.conectado ? `Entrou como ${chatgpt.email || 'a sua conta'}.` : 'A entrada abre a página da OpenAI no navegador.'}</p>
+            <p>{entrando ? 'Esperando o login no navegador.' : chatgpt?.conectado && !chatgpt.plano ? 'O login funcionou, mas o uso do plano não foi autorizado. Entre de novo e aceite o uso do plano.' : chatgpt?.conectado ? (chatgpt.email ? `Conta conectada: ${chatgpt.email}.` : 'Conta conectada.') : 'O login é feito na página da OpenAI, no navegador.'}</p>
           </div>
           {entrando ? (
             <button type="button" className="explicar-botao" onClick={cancelarEntrada}>Cancelar</button>
@@ -47,18 +47,18 @@ function NoApp() {
           <Marca id="claude-plano" />
           <div>
             <strong>Plano do Claude</strong>
-            <p>{!claude ? 'Conferindo o Claude Code deste computador.' : claude.pronto ? 'Pelo Claude Code deste computador.' : claude.nota}</p>
+            <p>{!claude ? 'Procurando o Claude Code neste computador.' : claude.pronto ? 'Usa o Claude Code deste computador.' : claude.nota}</p>
           </div>
           {claude?.pronto ? (
             <button type="button" id="btExplicarClaude" className="explicar-botao forte" onClick={() => escolher('claude-plano')}>Usar</button>
           ) : (
-            <button type="button" className="explicar-botao" disabled={!claude} onClick={() => void conferirClaudeCode()}>Conferir de novo</button>
+            <button type="button" className="explicar-botao" disabled={!claude} onClick={() => void conferirClaudeCode()}>Procurar de novo</button>
           )}
         </li>
       </ul>
       {nota && <p className="explicar-erro" role="alert">{nota}</p>}
-      <p className="explicar-miudo">O uso conta no limite do plano que você já tem.</p>
-      <button type="button" id="btExplicarOutras" className="explicar-solto" onClick={outrasFormas}>Usar uma chave ou um modelo neste computador</button>
+      <p className="explicar-miudo">O uso conta no limite do seu plano.</p>
+      <button type="button" id="btExplicarOutras" className="explicar-solto" onClick={outrasFormas}>Usar uma chave ou um modelo deste computador</button>
     </>
   );
 }
@@ -66,19 +66,19 @@ function NoApp() {
 function NoNavegador() {
   return (
     <>
-      <p className="explicar-chamada">Para uma IA explicar este passo, conecte a sua.</p>
+      <p className="explicar-chamada">Conecte uma IA para pedir explicações.</p>
       <div className="explicar-caminho">
-        <h4>Com a conta do seu plano</h4>
-        <p>Entrar com o plano do ChatGPT ou do Claude só dá certo no app de computador. Aqui no navegador, não.</p>
-        <p>Baixe este projeto, importe no app e aperte <strong>Assistir</strong> lá.</p>
+        <h4>Com o seu plano do ChatGPT ou do Claude</h4>
+        <p>O login com o seu plano funciona no app de computador.</p>
+        <p>Baixe este projeto, importe no app e clique em <strong>Assistir</strong>.</p>
         <div className="explicar-fila">
-          <button type="button" id="btExplicarApp" className="explicar-botao forte" onClick={() => window.open(PAGINA_DO_APP, '_blank', 'noopener')}>Ver a página do app</button>
+          <button type="button" id="btExplicarApp" className="explicar-botao forte" onClick={() => window.open(PAGINA_DO_APP, '_blank', 'noopener')}>Abrir a página do app</button>
           <button type="button" id="btExplicarBaixar" className="explicar-botao" onClick={() => c.exportarProjeto('zip')}>Baixar este projeto</button>
         </div>
       </div>
       <div className="explicar-caminho">
-        <h4>Com uma chave, aqui mesmo</h4>
-        <p>A chave se cria na página do provedor, que cobra pelo uso. Ela fica só nesta aba e some quando a página recarrega.</p>
+        <h4>Com uma chave</h4>
+        <p>Crie a chave no site do provedor, que cobra pelo uso. Ela vale só para esta aba e é apagada quando você recarrega a página.</p>
         <button type="button" id="btExplicarChave" className="explicar-botao" onClick={outrasFormas}>Escolher o provedor e colar a chave</button>
       </div>
     </>

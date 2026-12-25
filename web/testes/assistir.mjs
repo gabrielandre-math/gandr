@@ -300,7 +300,7 @@ try {
     await abrir(programa('20-pulo-do-sapo'), { tema: 'claro' });
     await assistir();
     await levar(1);
-    await ate(`(j, d) => /parou na linha/.test(d.querySelector('.palco-fala').textContent)`, 'a cena contar o erro');
+    await ate(`(j, d) => /parou com um erro na linha/.test(d.querySelector('.palco-fala').textContent)`, 'a cena contar o erro');
     await nav.foto('erro-claro');
   });
 
