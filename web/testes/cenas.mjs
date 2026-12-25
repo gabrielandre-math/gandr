@@ -728,6 +728,167 @@ separa(notas, 0, 4);
   }
 }
 
+// a coleção que é campo fica dentro do cartão do dono, na ordem dela, com uma seta para cada objeto guardado
+{
+  for (const { onde, cenas } of await cenasDe(`classe Musica {
+    nome: texto;
+    segundos: inteiro;
+    construtor(nome: texto, segundos: inteiro) { isto.nome = nome; isto.segundos = segundos; }
+}
+classe Disco {
+    titulo: texto;
+    faixas: Musica[] = [];
+    notas: inteiro[] = [];
+    construtor(titulo: texto) { isto.titulo = titulo; }
+    por(f: Musica) { isto.faixas.adicionar(f); isto.notas.adicionar(f.segundos / 60); }
+}
+var d = novo Disco("Verao");
+d.por(novo Musica("Mar", 180));
+d.por(novo Musica("Sol", 240));
+escreva(tamanho(d.faixas));
+`)) {
+    const at = [...cenas.at(-2).atores];
+    const dono = at.find(([k, a]) => /^no:\d+$/.test(k) && at.some(([q, b]) => q === `valor:${k.slice(3)}:titulo` && b.texto.includes('Verao')))?.[1];
+    const casas = at.filter(([k]) => /^peca:\d+:\d+$/.test(k)).map(([, a]) => a);
+    const dentro = casas.filter((a) => dono && Math.abs(a.x - dono.x) < dono.w / 2 && Math.abs(a.y - dono.y) < dono.h / 2);
+    confere(dono && casas.length === 4 && dentro.length === 4, `coleção do dono (${onde}): as duas ficam dentro do cartão`, [casas.length, dentro.length]);
+    const setas = at.filter(([k, a]) => a.forma === 'aresta' && /^liga:/.test(k));
+    confere(setas.length === 2, `coleção do dono (${onde}): uma seta para cada objeto guardado`, setas.map(([k]) => k));
+  }
+}
+
+// dois vetores só dividem a régua quando a mesma variável anda nos dois; a ordem de visita não é um deles
+{
+  for (const { onde, cenas } of await cenasDe(`var custo = [4, 2, 7, 1, 5];
+var livre = [0, 0, 0, 0, 0];
+var saida: inteiro[] = [];
+para rodada em 0..5 {
+    var qual = -1;
+    para k em 0..5 { se livre[k] == 0 e (qual < 0 ou custo[k] < custo[qual]) { qual = k; } }
+    livre[qual] = 1;
+    saida.adicionar(qual);
+}
+escreva(saida);
+`)) {
+    const { atores } = cenas.at(-2);
+    const nome = (x) => [...atores].find(([k, a]) => k.startsWith('bloco:') && a.texto === x);
+    const id = nome('saida')?.[0].slice(6);
+    confere(id && [...atores.keys()].some((k) => k.startsWith(`num:${id}:0:`)), `régua (${onde}): a ordem de saída tem as posições dela`, [...atores.keys()].filter((k) => k.startsWith('num:')).slice(0, 12));
+  }
+}
+
+// números que não são coordenadas não viram pontos no plano; o que a conta trata como lugar, sim
+{
+  const noPlano = (cenas) => cenas.some(({ atores }) => [...atores.values()].some((a) => /no plano$/.test(a.texto)));
+  for (const { onde, cenas } of await cenasDe(`var ruas = [(0, 1), (1, 3), (0, 2), (2, 3)];
+var grau = [0, 0, 0, 0];
+para cada (a, b) em ruas { grau[a] += 1; grau[b] += 1; }
+escreva(grau);
+`)) confere(!noPlano(cenas), `plano (${onde}): pares de vértices não são pontos`);
+  for (const { onde, cenas } of await cenasDe(`classe Praca {
+    x: inteiro;
+    y: inteiro;
+    construtor(x: inteiro, y: inteiro) { isto.x = x; isto.y = y; }
+    longe(o: Praca): inteiro { retorna (isto.x - o.x) * (isto.x - o.x) + (isto.y - o.y) * (isto.y - o.y); }
+}
+var a = novo Praca(1, 2);
+var b = novo Praca(5, 5);
+escreva(a.longe(b));
+`)) confere(noPlano(cenas), `plano (${onde}): os dois pontos de uma distância aparecem nele`);
+}
+
+// barras são para grandezas: com um número negativo, ou sem comparação de ordem, ficam as casas
+{
+  for (const [codigo, porque] of [
+    [`var saldo = [12, -5, 30, -8];\nvar menor = saldo[0];\npara k em 1..4 { se saldo[k] < menor { menor = saldo[k]; } }\nescreva(menor);\n`, 'com negativo'],
+    [`var letra = [1, 0, 2, 1];\nvar uns = 0;\npara k em 0..4 { se letra[k] == 1 { uns += 1; } }\nescreva(uns);\n`, 'códigos'],
+  ]) for (const { onde, arranjo } of await cenasDe(codigo)) confere(arranjo.cenario !== 'colunas', `barras (${onde}): ${porque} fica em casas`, arranjo.cenario);
+}
+
+// linhas de texto do mesmo tamanho são um desenho: uma embaixo da outra, em letra igual
+{
+  for (const { onde, cenas } of await cenasDe(`var quadro: texto[] = [];
+para l em 0..4 {
+    var linha = "";
+    para c em 0..6 { linha += se (l + c) % 2 == 0 { "#" } senao { "." }; }
+    quadro.adicionar(linha);
+}
+para cada q em quadro { escreva(q); }
+`)) {
+    const ls = [...cenas.at(-2).atores].filter(([k, a]) => /^peca:|^casa:/.test(k) && /^"?[#.]{6}"?$/.test(a.texto)).map(([, a]) => a);
+    confere(ls.length === 4 && ls.every((a) => perto(a.x, ls[0].x)) && new Set(ls.map((a) => Math.round(a.y))).size === 4, `desenho em texto (${onde}): uma linha embaixo da outra`, ls.map((a) => [a.texto, Math.round(a.x), Math.round(a.y)]));
+  }
+}
+
+// uma lista de listas comprida segue ao lado, inteira, em vez de encolher ou perder as últimas linhas
+{
+  for (const { onde, cenas } of await cenasDe(`var times: texto[][] = [];
+var gente = ["Lia", "Rui", "Bia", "Caio"];
+para m em 0..16 {
+    var time: texto[] = [];
+    para b em 0..4 { se m & (1 << b) != 0 { time.adicionar(gente[b]); } }
+    times.adicionar(time);
+}
+escreva(tamanho(times));
+`)) {
+    const linhas = new Set([...cenas.at(-2).atores.keys()].flatMap((k) => /^(?:casa|vazia):\d+:(\d+)(?::\d+)?$/.exec(k)?.[1] ?? []));
+    confere(linhas.size === 16, `lista de listas (${onde}): as 16 linhas à vista`, linhas.size);
+  }
+}
+
+// o segundo vetor de um objeto que o passo a passo desenha com forma própria também aparece quando o programa mexe nele
+{
+  for (const { onde, cenas } of await cenasDe(`classe PilhaDoMaior {
+    dados: inteiro[] = [];
+    maiores: inteiro[] = [];
+    empilhar(x: inteiro) {
+        isto.dados.adicionar(x);
+        se tamanho(isto.maiores) == 0 ou x >= isto.maiores[tamanho(isto.maiores) - 1] { isto.maiores.adicionar(x); }
+    }
+    desempilhar(): inteiro {
+        var x = isto.dados.removerUltimo();
+        se x == isto.maiores[tamanho(isto.maiores) - 1] { isto.maiores.removerUltimo(); }
+        retorna x;
+    }
+}
+var g = novo PilhaDoMaior();
+para cada x em [4, 9, 2, 9] { g.empilhar(x); }
+escreva(g.desempilhar(), g.desempilhar());
+`)) confere(cenas.slice(8).filter(({ atores }) => [...atores.values()].some((a) => /maiores/.test(a.texto))).length > cenas.length / 2, `segundo vetor (${onde}): maiores à vista`);
+}
+
+// no telefone, várias árvores ao mesmo tempo ficam uma embaixo da outra, e a cena cabe na tela
+{
+  const [, { cenas, onde }] = await cenasDe(`classe Galho {
+    v: inteiro;
+    a: Galho? = nulo;
+    b: Galho? = nulo;
+    construtor(v: inteiro) { isto.v = v; }
+}
+funcao copa(v: inteiro): Galho { var g = novo Galho(v); g.a = novo Galho(v - 1); g.b = novo Galho(v + 1); retorna g; }
+var um = copa(20);
+var dois = copa(40);
+var tres = copa(60);
+var soma = um.v + dois.v + tres.v;
+escreva(soma);
+`);
+  const { atores, camera } = cenas.at(-2);
+  const y = (v) => [...atores.values()].find((a) => a.texto === String(v) && a.forma !== 'texto')?.y;
+  confere(y(20) < y(40) && y(40) < y(60), `árvores (${onde}): uma embaixo da outra`, [y(20), y(40), y(60)]);
+  confere(!cenas.some((c) => c.camera.passeia) && camera.w > 0, `árvores (${onde}): a cena cabe`);
+}
+
+// um texto que não cabe perde o meio: o fim, onde ele cresce, continua à vista
+{
+  for (const { onde, cenas } of await cenasDe(`var frase = "comeco";
+para k em 0..12 { frase += " parte" + texto(k); }
+escreva(tamanho(frase));
+`)) {
+    const a = cenas.at(-2).atores.get('var:frase');
+    confere(/^"comeco/.test(a?.texto) && /parte11"$/.test(a?.texto), `texto comprido (${onde}): o começo e o fim`, a?.texto);
+  }
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');
