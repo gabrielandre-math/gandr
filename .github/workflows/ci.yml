@@ -108,6 +108,7 @@ jobs:
           node web/testes/cenas.mjs
           node web/testes/marcos.mjs
           node web/testes/alcance.mjs
+          node web/testes/verdade.mjs
           node web/testes/qualidade.mjs
       - name: Guardar o site como artefato
         uses: actions/upload-artifact@v4

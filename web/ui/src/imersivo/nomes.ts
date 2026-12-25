@@ -1,6 +1,6 @@
 // Os nomes das variáveis em cima dos nós de um desenho do núcleo: qual é o da
 // chamada de agora, e para onde cada um volta quando uma chamada acaba.
-import { ehRef, variavel, type Desenho, type Passo, type Peca } from './rastro';
+import { ehRef, variavel, type Desenho, type Passo, type Peca, type Valor } from './rastro';
 
 /** De cada nome que aponta para um nó: o nome, o nó e a chave do texto dele. O segundo `p` da cena é `nome:p~1`. */
 export function nomesDosNos(d: Pick<Desenho, 'apontam'>): { nome: string; no: string; texto: string; linha: string }[] {
@@ -36,9 +36,14 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
   if (!d.cena || !dele.cena || d.cena === dele.cena || (!d.apontam && !dele.apontam)) return d;
   const nos = new Map(d.cena.pecas.filter((q) => q.chave && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
   const antigos = new Map(dele.cena.pecas.filter((q) => q.chave).map((q) => [q.chave!, q]));
-  const vao = nomesDosNos(dele).flatMap((x) => {
-    const v = variavel(p, x.nome);
-    const no = /^o\d+$/.test(x.no) && ehRef(v) && !nomesDosNos(dele).some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
+  // `inicio` e `isto.inicio` são o campo do objeto de quem voltou, ou do que está desenhado
+  const isto = variavel(p, 'isto');
+  const campos = [ehRef(isto) ? isto.ref : undefined, d.id].flatMap((id): Record<string, Valor>[] => (p.montao[String(id)]?.campos ? [p.montao[String(id)].campos!] : []));
+  const eram = nomesDosNos(dele);
+  const vao = eram.flatMap((x) => {
+    const campo = x.nome.replace(/^isto\./, '');
+    const v = variavel(p, x.nome) ?? campos.map((c) => c[campo]).find(Boolean);
+    const no = /^o\d+$/.test(x.no) && ehRef(v) && !eram.some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
     return nos.has(no) ? [{ ...x, no, era: x.no }] : [];
   });
   const assim = (xs: { nome: string; no: string }[]) => xs.map((x) => `${x.nome}>${x.no}`).sort().join();
@@ -62,6 +67,35 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
     if (linha && !n) pecas.push(levar(linha, x1 - x0, y1 - y0));
   }
   return { ...d, apontam: vao.map((x): [string, string] => [x.nome, x.no]), cena: { ...d.cena, pecas } };
+}
+
+/** O desenho sem uns nomes nos nós, ou com cada um no nó em que `onde` diz que ele ainda está. */
+export function semNomesNosNos(d: Desenho, nomes: Set<string>, onde: (nome: string) => Valor | undefined): Desenho {
+  const todos = nomesDosNos(d);
+  const nos = new Map((d.cena?.pecas ?? []).filter((q) => q.chave && (q.tipo === 'circulo' || q.tipo === 'caixa')).map((q) => [q.chave!, q]));
+  const vai = new Map(todos.flatMap((x): [string, { de: Peca; para?: Peca }][] => {
+    const v = nomes.has(x.nome) ? onde(x.nome) : undefined;
+    const de = nos.get(x.no);
+    if (!nomes.has(x.nome) || !de || (ehRef(v) && x.no === `o${v.ref}`)) return [];
+    const para = ehRef(v) ? nos.get(`o${v.ref}`) : undefined;
+    return [[x.texto, { de, para }], [x.linha, { de, para }]];
+  }));
+  if (!d.cena || !vai.size) return d;
+  const pecas = d.cena.pecas.flatMap((q) => {
+    const x = vai.get(q.chave ?? '');
+    if (!x) return [q];
+    if (!x.para) return [];
+    const [[x0, y0], [x1, y1]] = [meio(x.de), meio(x.para)];
+    const novo = levar(q, x1 - x0, y1 - y0);
+    if (q.tipo !== 'texto') return [novo];
+    const ja = d.cena!.pecas.filter((o) => o !== q && o.tipo === 'texto' && o.chave?.startsWith('nome:') && Math.abs(o.x! - novo.x!) < 40 && Math.abs(o.y! - novo.y!) < 13);
+    return [ja.length ? { ...novo, y: novo.y! < y1 ? Math.min(...ja.map((o) => o.y!)) - 14 : Math.max(...ja.map((o) => o.y!)) + 14 } : novo];
+  });
+  const apontam = todos.flatMap((x): [string, string][] => {
+    const m = vai.get(x.texto);
+    return !m ? [[x.nome, x.no]] : m.para ? [[x.nome, m.para.chave!]] : [];
+  });
+  return { ...d, apontam, cena: { ...d.cena, pecas } };
 }
 
 /**

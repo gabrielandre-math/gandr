@@ -1,0 +1,41 @@
+// le uma conta com parenteses: a soma chama o produto, o produto chama o valor,
+// e o valor chama a soma de novo quando acha um parentese
+classe Calculadora {
+    privado conta: texto;
+    privado pos: inteiro = 0;
+
+    construtor(conta: texto) { isto.conta = conta; }
+
+    publico soma(): inteiro {
+        var a = isto.produto();
+        enquanto isto.pos < tamanho(isto.conta) e isto.conta[isto.pos] == `+` {
+            isto.pos += 1;
+            var b = isto.produto();
+            a = a + b;
+        }
+        retorna a;
+    }
+
+    privado produto(): inteiro {
+        var a = isto.valor();
+        enquanto isto.pos < tamanho(isto.conta) e isto.conta[isto.pos] == `x` {
+            isto.pos += 1;
+            var b = isto.valor();
+            a = a * b;
+        }
+        retorna a;
+    }
+
+    privado valor(): inteiro {
+        var c = isto.conta[isto.pos];
+        isto.pos += 1;
+        se c == `(` {
+            var dentro = isto.soma();
+            isto.pos += 1;
+            retorna dentro;
+        }
+        retorna inteiro(c);
+    }
+}
+
+escreva(novo Calculadora("2x(3+4)+1").soma());

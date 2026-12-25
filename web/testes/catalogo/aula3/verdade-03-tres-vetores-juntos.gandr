@@ -1,0 +1,23 @@
+// produto, preco e estoque ficam em tres vetores, e a mesma posicao fala do mesmo produto
+var produtos = ["lapis", "caderno", "borracha", "regua", "mochila"];
+var precos = [2, 18, 3, 5, 90];
+var estoque = [40, 12, 25, 9, 3];
+var trocas = 0;
+
+para i de 0 ate 3 {
+    var maior = i;
+    para j de i + 1 ate 4 {
+        se precos[j] > precos[maior] { maior = j; }
+    }
+    se maior != i {
+        precos[i], precos[maior] = precos[maior], precos[i];
+        produtos[i], produtos[maior] = produtos[maior], produtos[i];
+        estoque[i], estoque[maior] = estoque[maior], estoque[i];
+        trocas += 1;
+    }
+}
+
+para cada (p, q) em [("caro", 0), ("barato", 4)] {
+    escreva(p, produtos[q], precos[q], estoque[q]);
+}
+escreva("trocas:", trocas);

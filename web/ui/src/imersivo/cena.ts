@@ -1217,8 +1217,12 @@ function trilhaDeChamadas(ev: Acontecimento, v: number, o: Opcoes, saida: Traco[
 
 /** O nome de uma chamada em até `n` letras: encurta primeiro o nome comprido de um argumento, e só depois os valores. */
 export function cortarChamada(titulo: string, n: number): string {
+  if (titulo.length <= n) return titulo;
+  // `Trecho(3, 3, 16).pergunta(1, 5)`: saem primeiro os dados do objeto, e o nome do método fica
+  const [, dono, metodo] = /^([\p{L}_][\p{L}\d_.]*)\([^()]*\)\.([\p{L}_][\p{L}\d_]*\(.*\))$/u.exec(titulo) ?? [];
+  if (metodo) return dono.length + metodo.length + 4 <= n ? `${dono}(…).${metodo}` : cortarChamada(metodo, n);
   const m = /^(.*?)\((.*)\)$/.exec(titulo);
-  if (titulo.length <= n || !m) return cortar(titulo, n);
+  if (!m) return cortar(titulo, n);
   // `Galho "Vila Isabel".altura()`: o nome do objeto e o do método dizem mais do que a classe
   if (soONome(titulo) !== titulo) return cortarChamada(soONome(titulo), n);
   // vírgula dentro de aspas ou de outro valor não separa argumentos

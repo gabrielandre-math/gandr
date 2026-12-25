@@ -2,14 +2,15 @@
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
 import { anotarVertices, nomeNaLegenda } from './anotar';
-import { indicesNosBaldes } from './nomes';
+import { indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
 import { porCaminhos } from './caminho';
+import { anotarNomes, semClasseNosNos } from './nome';
 import { comRegua, porCima } from './regua';
 import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
-import { dentroDasProntas, semSobras, semConstrutores } from './prontas';
+import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores } from './prontas';
 import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
@@ -74,7 +75,9 @@ function arredondar(t: string): string {
   return /e/.test(r) ? r : r.replace(/0+$/, '').replace(/\.$/, '.0');
 }
 const LONGO = /-?\d+\.\d{5,}(?:e-?\d+)?/g;
-const curtos = (t: string) => (/["`]/.test(t) ? t : t.replace(LONGO, arredondar));
+/** `"[\"corda\"]"`: a barra é só do jeito de escrever o texto no programa, e não faz parte dele. */
+const semBarras = (t: string) => (t.includes('\\"') ? t.replaceAll('\\"', '"') : t);
+const curtos = (t: string) => (/["`]/.test(t) ? semBarras(t) : t.replace(LONGO, arredondar));
 
 /**
  * `0.6 + 0.6 - 1.2` dá `-2.2e-16` no computador: perto do que entrou na conta,
@@ -112,6 +115,7 @@ function arredondarReais(p: Passo, feitas: Set<object>, restos: Set<string>, ant
     }
   }
   const um = (v: Valor | undefined) => {
+    if (v?.tipo === 'texto') v.texto = semBarras(v.texto!);
     if (v?.tipo === 'real' && v.exato === undefined && v.texto!.length > 6) {
       const curto = restos.has(v.texto!) ? '0.0' : v.texto!.replace(LONGO, arredondar);
       if (curto !== v.texto) [v.exato, v.texto] = [v.texto, curto];
@@ -127,6 +131,22 @@ function arredondarReais(p: Passo, feitas: Set<object>, restos: Set<string>, ant
     if (c.campos) Object.values(c.campos).forEach(um);
   }
   for (const d of p.desenhos) for (const x of [d, d.rede]) for (const q of x?.cena?.pecas ?? []) if (q.texto) q.texto = curtos(q.texto);
+}
+
+/** O último de uma corrente de classes diferentes pode não ter o campo que liga: ele não ganha a casa da seta nem o nulo. */
+function semSetaDeQuemNaoLiga(passos: Passo[]) {
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (!/^lista/.test(d.forma) || !d.cena?.pecas.some((q) => q.chave === 'nulo-depois')) continue;
+      const nos = new Set(d.cena.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [q.chave!.slice(1)] : [])));
+      const naoLigam = [...nos].filter((id) => {
+        const cs = Object.values(p.montao[id]?.campos ?? { falta: { tipo: 'nulo' } as Valor });
+        return !cs.some((v) => (ehRef(v) ? nos.has(String(v.ref)) : v.tipo === 'nulo'));
+      });
+      if (!naoLigam.length) continue;
+      const fora = new Set(naoLigam.map((id) => `o${id}.p`));
+      d.cena.pecas = d.cena.pecas.filter((q) => !fora.has(q.chave ?? '') && !/^nulo-depois/.test(q.chave ?? ''));
+    }
 }
 
 /** Uma função sem nome aparece pelo que faz: `x => x + n (n = 3)`. */
@@ -341,20 +361,24 @@ const nomeDaRede = (d: Desenho) => {
 };
 
 /**
- * O vetor que é um campo do objeto se chama `altos.v` o programa inteiro, também
- * dentro do método, onde o código escreve `isto.v`: com dois objetos da mesma
- * classe, o nome de dentro serviria aos dois.
+ * O vetor que é um campo do objeto se chama `altos.v`, também dentro do
+ * método, onde o código escreve `isto.v`: com dois objetos da mesma classe, o
+ * nome de dentro serviria aos dois. Quem dá o nome é quem guarda a estrutura
+ * naquele passo: dois campos podem trocar de vetor no meio do programa.
  */
 function nomesDeFora(passos: Passo[]) {
-  const nomes = new Map<number, string>();
   for (const p of passos)
     for (const d of p.desenhos) {
-      if (nomes.has(d.id) || !d.nomes.length || !d.nomes.every((n) => /^isto\.[^.]+$/.test(n))) continue;
-      const campo = d.nomes[0].slice(5);
-      const dono = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].find((v) => v.nome !== 'isto' && ehRef(v.valor) && p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id);
-      if (dono) nomes.set(d.id, `${dono.nome}.${campo}`);
+      if (!d.nomes.some((n) => n.startsWith('isto.'))) continue;
+      const vs = [...p.globais, ...p.quadros.slice(0, -1).flatMap((q) => q.variaveis)].filter((v) => v.nome !== 'isto' && ehRef(v.valor));
+      const deQuem = (campo: string) => vs.find((v) => p.montao[String(v.valor.ref)]?.campos?.[campo]?.ref === d.id)?.nome;
+      const nomes = d.nomes.map((n) => {
+        const campo = /^isto\.([^.]+)$/.exec(n)?.[1];
+        const dono = campo && deQuem(campo);
+        return dono ? `${dono}.${campo}` : n;
+      });
+      if (nomes.join() !== d.nomes.join()) d.deFora = [...new Set(nomes)].join(' e ');
     }
-  if (nomes.size) for (const p of passos) for (const d of p.desenhos) if (nomes.has(d.id) && d.nomes.every((n) => n.startsWith('isto.') || n === nomes.get(d.id))) d.deFora = nomes.get(d.id);
 }
 
 /** Os objetos de um vetor que já é uma árvore estão nos nós dela, com o nome e o campo que decide a ordem: o cartão de cada um seria a mesma coisa de novo. */
@@ -406,7 +430,10 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (/^(lista|lista_dupla|árvore|grafo|nós ligados)$/.test(d.forma) && (d.titulo === 'grafo' || doAluno.has(d.titulo ?? '') || d.cena?.pecas.some(daClasse))) d.doPrograma = true;
       // a matriz de adjacência e a lista de arestas aparecem com o grafo delas; o vetor de um heap, com a árvore
       if (d.rede?.cena) {
-        const ao = { ...d.rede, id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
+        // o núcleo ainda escreve na árvore o índice de um bloco que já fechou
+        const existe = (n: string) => [p.globais, ...p.quadros.map((q) => q.variaveis)].some((vs) => vs.some((v) => v.nome === n || (v.nome === 'isto' && ehRef(v.valor) && !!p.montao[String(v.valor.ref)]?.campos?.[n.replace(/^isto\./, '')])));
+        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (existe(n) ? [] : [n])));
+        const ao = { ...(saiu.size ? semNomesNosNos(d.rede, saiu, () => undefined) : d.rede), id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
       return [d.cena && d.forma === 'grafo' ? semNomes(d) : d];
@@ -599,8 +626,12 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       porPosicoes(todos, [codigo, ...Object.values(arquivos || {})].join('\n'));
       todos.forEach((p, i) => mostrarFuncoes(p, todos[i - 1]));
       todos.forEach(semPorDentro);
+      semSetaDeQuemNaoLiga(todos);
       semSobras(todos);
+      abrirConstrutores(todos, linhas);
       dentroDasProntas(todos, linhas);
+      semClasseNosNos(todos);
+      anotarNomes(todos);
       semConstrutores(todos);
       if (!depois && resto.length) arredondarReais({ globais: [], quadros: [], montao: {}, desenhos: [], contas: resto } as unknown as Passo, new Set(), restos);
       respondidos.sort((a, b) => a - b);

@@ -226,6 +226,8 @@ export interface Desenho {
   /** Numa tabela que vem de um dicionário, a chave de cada linha e, se houver, a de cada coluna. */
   chavesDasLinhas?: string[];
   chavesDasColunas?: string[];
+  /** Uma função pronta ainda está enchendo este vetor: nenhuma variável o guarda. */
+  enche?: boolean;
   /** Num grafo, de quem é o valor escrito embaixo de cada vértice, quando o nome é comprido demais para se repetir em todos. Vazio: agora não há nenhum. */
   embaixo?: string;
   /** A lista escrita no próprio laço, que nenhuma variável segura. */
@@ -278,6 +280,9 @@ export interface Passo {
   molde?: Passo;
   /** Os nós que já saíram da estrutura: ninguém mais chega neles, e eles ainda apontam para quem ficou. */
   sairam?: Set<string>;
+  /** Os campos (`Caixa.cliente`) que não dizem quem o objeto é, e as classes que vão junto do nome. */
+  semNome?: Set<string>;
+  comClasse?: Set<string>;
   /** Os vetores de pares que o código abre como coordenadas: `var (ax, ay) = pts[a]`. */
   planos?: string[];
   /** As variáveis do bloco que a linha de antes fechou: a cena ainda mostra, mas a linha de agora já não vê. */

@@ -10,11 +10,11 @@ import { mudancasDaCena } from '../paineis/mudancasDaCena';
 import { varianteSemDados } from '../paineis/valores';
 import { chavesDasCasas, fraseDoPasso, mesmoValor, resumo, type DesenhoDeGrade } from '../paineis/usosDaGrade';
 import { comoSeDiz, comoVariante, contaDaLinha, contasDe, ehDados, ehObjeto, emBits, emEtapas, facil, fraseDaConta, fraseDaPronta, mostrar, perguntado, ultimasQueCabem, type Feita, type Linha } from './contas';
-import { ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono } from './nome';
+import { asPontas, ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDepois } from './nome';
 import { compara as comparaDois, prontaEmVolta } from './prontas';
-import { comNomesDeQuemVoltou } from './nomes';
+import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
 import { comOsNomesDe } from './quemAponta';
-import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Apontado, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
+import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
 
 export type Tipo = 'cria' | 'nasce' | 'indice' | 'compara' | 'decide' | 'conta' | 'guarda' | 'muda' | 'troca' | 'permuta' | 'anda' | 'chama' | 'devolve' | 'volta' | 'escreve' | 'pede' | 'erro' | 'fim';
 
@@ -165,7 +165,7 @@ function escritoNo(p: Passo, id: number): string | undefined {
       // numa árvore em que a letra está em quem aponta, só a raiz não tem nenhuma
       const vazios = d.cobre && d.forma === 'árvore' ? d.cena!.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' ? !q.texto : q.tipo === 'caixa' && q.texto === semDono(p.montao[q.chave!.slice(1)]?.classe))) : [];
       if (vazios.length === 1) m.set(Number(vazios[0].chave!.slice(1)), RAIZ);
-      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.papel !== 'livre' && !q.texto.includes(': ') && !vazios.includes(q)) m.set(Number(q.chave!.slice(1)), q.texto);
+      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.texto !== 'nulo' && q.papel !== 'livre' && !q.texto.includes(': ') && !vazios.includes(q)) m.set(Number(q.chave!.slice(1)), q.texto);
     }
   }
   return m.get(id);
@@ -176,7 +176,8 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   if (!v) return '';
   if (!ehRef(v)) return v.texto ?? 'nulo';
   const c = p.montao[String(v.ref)];
-  const noDesenho = c?.campos ? escritoNo(p, v.ref!) : undefined;
+  const escrito = c?.campos ? escritoNo(p, v.ref!) : undefined;
+  const noDesenho = escrito && !veioDepois(p, v.ref!, escrito) ? escrito : undefined;
   if (noDesenho && filhosDe(p, v.ref!).length + Object.values(c!.campos!).filter((x) => ehRef(x)).length) {
     // o mesmo texto que o campo guarda sai como o programa o escreve, com as aspas
     const [seu, corte] = [noDesenho.replace(/^["`]|["`]$/gu, ''), /…["`]?$/u.test(noDesenho)];
@@ -185,10 +186,11 @@ const literal = (v: Valor | undefined, p: Passo): string => {
   }
   if (!c?.campos) return cortar(resumo(v, p.montao), 24);
   // um nó que só guarda uma lista de valores se diz por ela
-  const guarda = noDesenho || !filhosDe(p, v.ref!).length ? undefined : valoresDoNo(v.ref!, p.montao);
+  const eNo = filhosDe(p, v.ref!).length > 0 && !asPontas(p, v.ref!);
+  const guarda = noDesenho || !eNo ? undefined : valoresDoNo(v.ref!, p.montao);
   if (guarda) return cortar(guarda, 34);
   // um nó se chama pelo valor que guarda; os outros objetos, pelo que identifica cada um
-  const campo = filhosDe(p, v.ref!).length ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico') : undefined;
+  const campo = eNo ? Object.values(c.campos).find((x) => !ehRef(x) && x.tipo !== 'nulo' && x.tipo !== 'lógico') : undefined;
   return campo ? campo.texto! : nomeNaFrase(p, v.ref!);
 };
 /** O objeto que uma conta escreve como `<No #4>`: o número é só do programa, então fica a classe. */
@@ -203,7 +205,7 @@ const limpar = (t: string) => dito(t).replace(/<função anônima>/g, 'uma funç
 /** Um objeto sem nenhum texto que diga qual é se apresenta pelos valores: `Ponto(2, 3)`. */
 const pelosCampos = (id: number, p: Passo): string | null => {
   const c = p.montao[String(id)];
-  const simples = Object.values(c?.campos ?? {}).filter((v) => !ehRef(v) && v.tipo !== 'nulo' && !/^(verdadeiro|falso|<.*>)$/.test(v.texto ?? '')).slice(0, 3);
+  const simples = Object.entries(c?.campos ?? {}).flatMap(([n, v]) => (p.semNome?.has(`${c!.classe}.${n}`) ? [] : [v])).filter((v) => !ehRef(v) && v.tipo !== 'nulo' && !/^(verdadeiro|falso|<.*>)$/.test(v.texto ?? '')).slice(0, 3);
   return c?.classe && simples.length ? `${c.classe}(${simples.map((v) => cortar(v.texto!, 12)).join(', ')})` : null;
 };
 /** Um nó cujo texto está vazio se diz por outro campo: `Corda com peso 8`, `Galho sem simbolo`. */
@@ -236,7 +238,7 @@ const falar = (v: Valor, p: Passo): string => {
   const campo = /^-?[\d.]+$/.test(quem!) && !p.desenhos.some((d) => d.cobre?.includes(v.ref!)) ? Object.entries(p.montao[String(v.ref)]!.campos!).find(([, x]) => x.texto === quem)?.[0] : undefined;
   if (campo && !/^(valor|chave|id|num|numero|n|v|x|dado|info|codigo|cod)_?$/i.test(campo)) return (/,/.test(pelosCampos(v.ref!, p) ?? '') && pelosCampos(v.ref!, p)) || `${curta} com ${campo} ${quem}`;
   if (quem === curta) return pelosCampos(v.ref!, p) ?? curta;
-  return quem!.startsWith('(') ? `${curta}${quem}` : `${curta} ${quem}`;
+  return quem!.startsWith('(') ? `${curta}${quem}` : quem!.startsWith(`${curta} `) ? quem! : `${curta} ${quem}`;
 };
 /** `o 9`, `Leitor "Iara"`, `Ponto(2, 3)`: um número sozinho leva artigo, e um objeto leva a classe dele. */
 const oValor = (v: Valor, p: Passo): string => {
@@ -247,7 +249,7 @@ const oValor = (v: Valor, p: Passo): string => {
 /** Um nó: `o 9`, `Letra "c"`, `Galho sem simbolo`. */
 const oNo = (v: Valor, p: Passo) => {
   const quem = literal(v, p);
-  return /^"?\[\]"?$/.test(quem) ? 'um nó vazio' : /^["[]/.test(quem) ? falar(v, p) : `o ${quem}`;
+  return /^"?\[\]"?$/.test(quem) ? 'um nó vazio' : /^["[]| - /.test(quem) ? falar(v, p) : `o ${quem}`;
 };
 /** Outro nome do mesmo objeto, na função que está rodando: uma variável ou um campo de `isto`. */
 const outroNome = (id: number, p: Passo, menos: string): string | null => {
@@ -330,7 +332,8 @@ function origem(texto: string, p: Passo, partes: Conta['partes'], pecas: Record<
     const v = variavel(p, campo[1]);
     return ehRef(v) ? { objeto: v.ref } : null;
   }
-  const casa = /^([\p{L}\d_]+)\[/u.exec(texto);
+  // `a[i:]` é um pedaço, e não uma casa
+  const casa = /\[[^\]]*:[^\]]*\]$/.test(texto.replace(/"[^"]*"/g, '')) ? null : /^([\p{L}\d_]+)\[/u.exec(texto);
   if (casa) {
     const v = variavel(p, casa[1]);
     if (!ehRef(v)) return null;
@@ -822,6 +825,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const escrito = chamadas.length && chamadas.every((c) => c.args[n] === chamadas[0].args[n]) ? chamadas[0].args[n] : undefined;
       return argumento(v, fora, p, sozinha, escrito);
     });
+    if (/^novo /.test(nome)) return `${nome}(${params ? args.join(', ') : '…'})`;
     const operador = /^operador\s*(\S+)$/.exec(nome)?.[1];
     if (operador && params) {
       const dele = dono && dono !== 'isto' ? dono : ehRef(isto) ? falar(isto, p) : (dono ?? '');
@@ -831,6 +835,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const escrita = ehRef(isto) ? classeNaLinha(p.arquivo, q.linha) : undefined;
     const mesmoDono = ehRef(isto) && deCima?.variaveis.some((v) => v.nome === 'isto' && v.valor.ref === isto.ref);
     // num método que passa de um objeto para outro, o nome da variável seria o mesmo em todas as chamadas
+    const doSuper = mesmoDono && deCima?.funcao === nome && !!escrita && new RegExp(`\\bsuper\\.${literalmente(nome)}\\s*\\(`, 'u').test(de(p.arquivo)[deCima.linha - 1] || '');
+    if (doSuper) return `${escrita}.${nome}(${params ? args.join(', ') : '…'})`;
     const deQuem = !ehRef(isto) ? null : porOutro ? identidade(isto.ref, p) : dono || mesmoDono ? null : entreVarios(isto.ref, p, escrita);
     const quem = deQuem ?? (dono && dono !== 'isto' ? dono : mesmoDono && deCima?.funcao !== nome && !emVarias(p.arquivo, nome) && (!deCima!.linha || classeNaLinha(p.arquivo, deCima!.linha) === escrita) ? '' : (escrita ?? ''));
     const lida = !args.length && ehRef(isto) && deCima && ehPropriedade(de(p.arquivo)[deCima.linha - 1] || '', nome);
@@ -848,7 +854,23 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
   let devolvidos: string[] = [];
   let troca = null as Troca | null;
   const repetiu = new Map<string, number>();
+  const jaNasceCom = new Map<string, boolean>();
+  /** `maior: inteiro = 0;` numa classe do arquivo. */
+  const nasceCom = (arquivo: string | undefined, campo: string) => {
+    const k = `${arquivo ?? ''}|${campo}`;
+    if (!jaNasceCom.has(k)) jaNasceCom.set(k, de(arquivo).some((l) => new RegExp(`(?:^|\\s)${literalmente(campo)}\\s*:[^;=(){}]*=`, 'u').test(l) && !/^\s*(?:var|const)\b/.test(l)));
+    return jaNasceCom.get(k)!;
+  };
   const contagem = { compara: 0, troca: 0, chama: 0 };
+  /** A última troca: em que vetores ela aconteceu, com quais posições e em que momento terminou. */
+  let ultimaTroca = { ids: new Set<number>(), par: '', fim: -1 };
+  /** `alturas` e `nomes` trocados nas mesmas duas posições, um logo depois do outro, são uma troca só. */
+  const contarTroca = ({ id, p, q }: { id: number; p: number; q: number }) => {
+    const par = [Math.min(p, q), Math.max(p, q)].join();
+    const mesma = ultimaTroca.par === par && !ultimaTroca.ids.has(id) && saida.slice(ultimaTroca.fim).every((e) => e.tipo === 'troca');
+    if (!mesma) contagem.troca++;
+    ultimaTroca = { ids: new Set([...(mesma ? ultimaTroca.ids : []), id]), par, fim: saida.length };
+  };
   /** Das comparações, as que usaram um valor guardado numa estrutura: são as que o algoritmo costuma contar. */
   const dosDados = new Map<string, number>();
   const contarComparacoes = (cs: Conta[]) => {
@@ -1034,6 +1056,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     return fim;
   };
 
+  /** A conta de cada linha pelo passo que a começou: a de uma linha que chama só fica pronta depois da volta. */
+  const daqueleComeco = new Map(ps.flatMap((p) => p.contas.map((c): [number, Conta] => [c.passo, c])));
+  /** As perguntas que já apareceram antes de a linha chamar. */
+  const perguntadas = new Set<Conta>();
   /** O último passo de cada chamada aberta, pela altura dela na pilha. */
   const porAltura: Passo[] = [];
   for (let k = 0; k + 1 < ps.length; k++) {
@@ -1056,6 +1082,9 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     anteriores.length = a.quadros.length;
     anteriores[a.quadros.length] = ondeEsta;
     const antesDaqui = saida.length;
+    /** O que a linha mudou, com o último acontecimento que diz isso: nos de antes, cada coisa ainda vale o que valia. */
+    const ditos: { em: number; nomes: string[]; ids: number[] }[] = [];
+    const disse = (nomes: string[], ids: number[] = []) => ditos.push({ em: saida.length - 1, nomes, ids });
     /** As contas que já apareceram nesta passagem, e os objetos que acabaram de ser montados. */
     const feitas = new Set<Conta>();
     const prontos = new Set<number>();
@@ -1101,7 +1130,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         // `retorna novo No(3)`: com o objeto pronto, a função que o criou também acabou
         const acabou = B <= A - 1 && quem && /^\s*retorna\b/.test((de(a.arquivo)[quem.linha - 1] || '').replace(/^.*?\b(?=retorna\b)/, '')) && andares.length >= A - 1;
         if (!acabou) andares = andares.slice(0, Math.max(1, Math.min(andares.length, B)));
-        const guardou = B < A && !acabou ? nomeDe(b, { ref: fazendo }) : undefined;
+        // `ult.seg = novo No(3)`: quem passa a apontar para ele é o campo escrito na linha
+        const noCampo = quem ? /^\s*(?:se\b.*\{\s*)?((?:[\p{L}_][\p{L}\d_]*!?\.)+[\p{L}_][\p{L}\d_]*)\s*=\s*novo\s/u.exec(de(a.arquivo)[quem.linha - 1] || '')?.[1].replaceAll('!', '').split('.') : undefined;
+        const chega = noCampo?.slice(1).reduce<Valor | undefined>((v, campo) => (ehRef(v) ? b.montao[String(v.ref)]?.campos?.[campo] : undefined), quem!.variaveis.find((v) => v.nome === noCampo[0])?.valor ?? a.globais.find((v) => v.nome === noCampo[0])?.valor);
+        const guardou = B < A && !acabou ? (nomeDe(b, { ref: fazendo }) ?? (chega?.ref === fazendo ? noCampo!.filter((n) => n !== 'isto').join('.') : undefined)) : undefined;
         // `novo Fr(a * d, b * d)`: a conta do que o construtor recebeu vem antes do objeto
         const daLinha = b.contas.find((x) => x.fundo === A - 1 && x.passo !== a.passo && x.papel !== 'se' && x.papel !== 'enquanto');
         const antesDele = quem ? { ...a, quadros: a.quadros.slice(0, A - 1) } : a;
@@ -1111,7 +1143,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           feitas.add(daLinha);
         }
         prontos.add(fazendo);
-        por(k, 'nasce', quem && (B < A - 1 || (A > 2 && b.quadros[A - 2]?.funcao !== a.quadros[A - 2].funcao)) ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b.cena ?? b, fazendo) : (b.cena ?? b), a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b.cena ?? b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
+        por(k, 'nasce', quem && quem.funcao !== 'construtor' && (B < A - 1 || acabou) ? em(k + 1, { passo: comQuemCriou(acabou ? semQuemRecebe(a, b.cena ?? b, fazendo) : (b.cena ?? b), a, A - 1, porAltura[A - 1]) }) : acabou ? em(k + 1, { passo: semQuemRecebe(a, b.cena ?? b, fazendo) }) : em(k + 1), 620, [`Cria um objeto ${c}${valor ? ` com ${valor}` : ''}${ligado.length ? `, ligado ao ${lista(ligado).replace(' e ', ' e ao ')}` : ''}. `, guardou && guardou !== 'isto' ? `${guardou} aponta para ele.` : ''], {
           alvo: { objeto: fazendo, pecas: [`no:${fazendo}`] },
           marco: 'criação',
           ...(quem ? { linha: quem.linha, trecho: [0, 999] as [number, number] } : {}),
@@ -1184,7 +1216,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const c = a.quadros[d - 1]?.funcao === 'anônima' ? b.contas.find((x) => x.fundo === d && x.passo !== a.passo) : undefined;
       return !!c && /=>\s*$/.test((de(a.arquivo)[c.linha - 1] || '').slice(0, c.coluna - 1));
     };
-    const emenda = B > 1 && ((anonima && B <= A) || (A === B ? !!devolve : B < A && (/\bretorna\b/.test(doQuadro(B)) || (!!a.quadros[B - 1] && (a.quadros[B - 1].funcao !== b.quadros[B - 1].funcao || (b.valores?.[B - 1] ?? null) !== (a.valores?.[B - 1] ?? null))))));
+    // `[novo Fr(1, 2), novo Fr(1, 3)]`, `x * novo Fr(2, 1)`: o construtor acabou, e o que vem na mesma linha já começou
+    const obra = /^novo /.test(dentro?.funcao ?? '') ? isto(dentro) : undefined;
+    const outraObra = obra !== undefined && (topo?.funcao !== dentro.funcao || isto(topo) !== obra);
+    const emenda = B > 1 && ((anonima && B <= A) || (A === B ? !!devolve || outraObra : B < A && (/\bretorna\b/.test(doQuadro(B)) || (!!a.quadros[B - 1] && (a.quadros[B - 1].funcao !== b.quadros[B - 1].funcao || (b.valores?.[B - 1] ?? null) !== (a.valores?.[B - 1] ?? null))))));
     const voltou = B < A || emenda;
     const chamou = B > A || emenda;
     // a conta da linha que terminou: a daqui e, depois de uma volta, a de quem recebeu o valor
@@ -1224,7 +1259,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     let porVir = new Set<string>();
     const agora = (): Estado => {
       const e = voltando ? { ...em(k + 1), passo: aindaDentro(a, b), saida: a.saida } : em(k + 1);
-      return porVir.size ? { ...e, passo: semOsNomes(e.passo, porVir, variaveisDe(daqui)) } : e;
+      return porVir.size ? { ...e, passo: aindaSem(e.passo, porVir, new Set(), a.cena ?? a, B) } : e;
     };
     // o que a linha guardou: numa variável, numa casa ou num campo
     let operador: string | undefined;
@@ -1237,7 +1272,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const guardar = (nome: string, velho: Valor | undefined, valor: Valor, alvo: NonNullable<Acontecimento['alvo']>, extra: Partial<Acontecimento>): void => {
       const novo = valor.texto ?? 'nulo';
       const era = velho && !ehRef(velho) ? velho.texto : undefined;
-      let conta = operador || mostrada ? undefined : feita && !feita.compara && feita.conta.valor === novo ? feita.conta : undefined;
+      // em `v[j + 1] = x`, a conta diz a casa, e não o valor guardado
+      const ultima = minha?.partes[minha.partes.length - 1]?.texto ?? '';
+      const ehDela = fonte.includes(ultima) || !trecho.slice(0, trecho.lastIndexOf(fonte)).includes(ultima);
+      let conta = operador || mostrada ? undefined : feita && !feita.compara && ehDela && feita.conta.valor === novo ? feita.conta : undefined;
       let linhas: Linha[] = [];
       const raiz = minha?.calculos?.find((x) => x.texto === fonte || x.texto === fonte.replace(/^\((.*)\)$/, '$1'));
       const abrir = (o: OperandoLido) => contasDe(o, (t) => origem(t, daqui, minha?.partes ?? [], pecas)).linhas;
@@ -1282,11 +1320,22 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     };
 
     /** As estruturas e os objetos que mudaram por dentro. */
-    const porDentro = () => {
+    const porDentro = (serve: (id: number) => boolean = () => true) => {
       const velhos = new Map(a.desenhos.map((d) => [d.id, d]));
-      for (const d of b.desenhos) {
+      let ate = saida.length;
+      let de: number[] = [];
+      const contou = (ids: number[]) => {
+        if (saida.length > ate) disse([], de);
+        [ate, de] = [saida.length, ids];
+      };
+      // quem perdeu um item vem antes de quem ganhou: ele sai de um e entra no outro
+      const cheio = (p: Passo, d: Desenho | undefined) => (d?.grade ? (p.montao[String(d.id)]?.itens ?? p.montao[String(d.id)]?.entradas ?? []).length : (d?.cena?.pecas ?? []).filter((q) => q.texto && (q.tipo === 'caixa' || q.tipo === 'circulo')).length);
+      const cresceu = new Map(b.desenhos.map((d) => [d, velhos.has(d.id) ? Math.sign(cheio(b, d) - cheio(a, velhos.get(d.id))) : 0]));
+      const emOrdem = ![...cresceu.values()].includes(-1) ? b.desenhos : [...b.desenhos].sort((x, y) => Math.min(0, cresceu.get(x)!) - Math.min(0, cresceu.get(y)!));
+      for (const d of emOrdem) {
+        contou([d.id, ...(d.grade ?? []), ...(d.cobre ?? [])]);
         // o grafo de uma matriz e a árvore de um vetor mudam com eles: quem fala é a matriz, é o vetor
-        if (d.espera || d.rotulo || feitos.has(d.id)) continue;
+        if (d.espera || d.rotulo || feitos.has(d.id) || !serve(d.id)) continue;
         const velho = velhos.get(d.id);
         if (d.grade) {
           if (!a.montao[String(d.id)]) continue;
@@ -1343,7 +1392,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const mexidas = d.cena.pecas.filter((q) => q.chave && !q.chave.startsWith('nome:') && (x.novas.has(q.chave) || (x.mudaram.has(q.chave) && textos.get(q.chave) !== q.texto) || q.uso === 'escrita')).map((q) => q.chave!);
           if (d.doPrograma) {
             const doNo = (z: Desenho) => z.cena!.pecas.flatMap((q) => (/^o\d+$/.test(q.chave ?? '') ? [[Number(q.chave!.slice(1)), q.texto ?? ''] as [number, string]] : []));
-            const escritos = new Map([...doNo(velho), ...doNo(d)]);
+            const escritos = new Map([...doNo(velho), ...doNo(d)].filter(([n, t]) => t !== 'nulo' && !veioDepois(b, n, t)));
             const ms = mudancasDaMemoria([...escritos.keys(), ...(velho.cobre ?? []), ...(d.cobre ?? []), d.id], { id: d.id, nome: d.nomes[0] ?? d.titulo ?? '' }, b, prontos.size ? { ...a, montao: { ...a.montao, ...Object.fromEntries([...prontos].flatMap((id) => (b.montao[String(id)] ? [[String(id), b.montao[String(id)]]] : []))) }, ...(voltou && recebe ? { quadros: b.quadros } : {}) } : voltou && recebe ? { ...a, quadros: b.quadros } : a, trecho, escritos, new Set(b.desenhos.filter((z) => z.id !== d.id && a.desenhos.some((y) => y.id === z.id)).map((z) => z.id)));
             const alvo = { onde: ms[0]?.lugar, pecas: [...new Set([...ms.map((m) => `cena:${d.id}:o${m.no}`), ...mexidas.map((c) => `cena:${d.id}:${c}`)])] };
             if (ms.length === 1 && ms[0].onde && ms[0].eh) guardar(ms[0].onde, ms[0].era, ms[0].eh, alvo, {});
@@ -1368,21 +1417,24 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       // os objetos que nenhum desenho mostra: o campo que mudou
       const cobertas = new Set([...(a.cobertas || []), ...(b.cobertas || [])]);
       for (const [id, o] of Object.entries(b.montao)) {
+        contou([Number(id)]);
         const v = a.montao[id];
-        if (!o.campos || !v?.campos || v === o || cobertas.has(Number(id)) || prontos.has(Number(id))) continue;
+        if (!o.campos || !v?.campos || (v === o && obra !== Number(id)) || cobertas.has(Number(id)) || prontos.has(Number(id)) || !serve(Number(id))) continue;
         const escrito = /^([\p{L}\d_]+)[!?]?\./u.exec(trecho)?.[1];
         const quem = escrito && variavel(agora().passo, escrito)?.ref === Number(id) ? escrito : nomeDe(agora().passo, { ref: Number(id) });
         const nome = quem && quem !== 'isto' ? quem : o.classe && valorDoObjeto(a, Number(id)) !== o.classe ? `${o.classe} ${valorDoObjeto(a, Number(id))}` : (o.classe ?? 'objeto');
         const dele = (campo: string) => (quem && quem !== 'isto' ? `${quem}.${campo}` : quem ? campo : `${campo} de ${nome}`);
         for (const [campo, x] of Object.entries(o.campos)) {
-          const antes = v.campos[campo];
+          // no construtor, `isto.x = x` é a primeira vez que o campo recebe alguma coisa, a não ser que a classe já diga com quanto ele nasce
+          const primeiro = !nasceCom(b.arquivo, campo) && obra === Number(id) && /^(nulo|0|0\.0|falso|"")$/.test(v.campos[campo]?.texto ?? 'nulo') && !ehRef(v.campos[campo]) && new RegExp(`^isto\\.${literalmente(campo)}\\s*=(?!=)`).test(trecho.trim());
+          const antes = primeiro ? undefined : v.campos[campo];
           if (mesmo(antes, x) || (!ehRef(x) && !ehRef(antes) && antes?.texto === x.texto)) continue;
           const alvo = { objeto: Number(id), pecas: [`valor:${id}:${campo}`, `no:${id}`], onde: dele(campo) };
-          if (ehRef(x) || (ehRef(antes) && x.tipo === 'nulo')) por(k, 'muda', agora(), 1200, [`${dele(campo)} agora ${!ehRef(x) ? 'é nulo' : b.montao[String(x.ref)]?.tipo === 'função' || /^função/.test(literal(x, b)) ? 'guarda uma função' : `aponta para ${paraOnde(x as Valor & { ref: number }, b, dele(campo))}`}.`, ''], { alvo, marco: 'mudança' });
+          if (ehRef(x) || (ehRef(antes) && x.tipo === 'nulo')) por(k, 'muda', agora(), 1200, [`${dele(campo)} agora ${!ehRef(x) ? 'é nulo' : b.montao[String(x.ref)]?.tipo === 'função' || /^função/.test(literal(x, b)) ? 'guarda uma função' : `aponta para ${paraOnde(x as Valor & { ref: number }, agora().passo, dele(campo))}`}.`, ''], { alvo, marco: 'mudança' });
           else guardar(dele(campo), antes, x, alvo, {});
         }
       }
-
+      contou([]);
     };
     const escrever = (para: Estado, dela = false) => {
       const veio = b.saida.slice(a.saida.length);
@@ -1393,8 +1445,19 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     };
     /** A função escreveu na última linha dela: isso aparece antes de ela voltar. */
     let jaEscreveu = false;
+    /** As variáveis de fora que a última linha da função mudou. */
+    const deFora = new Set<string>();
     if (noFim) {
-      porDentro();
+      // o construtor não devolve nada, e o que muda fora do objeto é da linha que o recebe: `fila.adicionar(novo Senha(x))`
+      porDentro(obra === undefined ? undefined : (id) => id === obra);
+      for (const g of b.globais) {
+        const velha = a.globais.find((v) => v.nome === g.nome);
+        const escrita = new RegExp(`^${literalmente(g.nome)}\\s*(?:[-+*/%]|\\*\\*)?=(?!=)`).test(trecho.trim());
+        if (!escrita || !velha || ehRef(g.valor) || ehRef(velha.valor) || mesmo(velha.valor, g.valor)) continue;
+        guardar(g.nome, velha.valor, g.valor, { variavel: g.nome }, {});
+        disse([g.nome]);
+        deFora.add(g.nome);
+      }
       voltando = false;
       if (b.saida.length > a.saida.length && !caiu && /^escreva\w*\(/i.test(trecho.trim())) {
         escrever({ ...estado, andares, saida: b.saida }, true);
@@ -1460,6 +1523,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const partes = oque?.replace(/^\((.*)\)$/, '$1').split(/\s*,\s*/).map((x) => variavel(a, x)?.texto ?? (/^-?[\d.]+$|^"[^"]*"$/.test(x) ? x : undefined)) ?? [];
           const vale = partes.length && partes.every((x) => x !== undefined) ? (oque![0] === '(' ? `(${partes.join(', ')})` : partes[0]!) : null;
           por(k, 'volta', para, 1300, oque ? [`${saiu.titulo} produz ${vale === null ? 'mais um valor' : encurtar(vale, 40)}. `, 'A função para neste ponto e continua na próxima chamada.'] : [`${saiu.titulo} terminou e não produz mais valores.`, ''], { marco: 'retorno', ...lugar });
+        } else if (v === undefined && /^novo /.test(saiu.funcao) && ehRef(variavel({ ...a, quadros: a.quadros.slice(0, d + 1) }, 'isto'))) {
+          const novo = variavel({ ...a, quadros: a.quadros.slice(0, d + 1) }, 'isto')!;
+          prontos.add(novo.ref!);
+          por(k, 'volta', para, 900, [`O objeto ${falar(novo, para.passo.montao[String(novo.ref)] ? para.passo : jaMudou(a, b))} está pronto. Volta para ${quem}.`, ''], { alvo: { objeto: novo.ref!, pecas: [`no:${novo.ref}`] }, marco: 'retorno', ...lugar });
         } else if (v === undefined) por(k, 'volta', para, 620, [`${saiu.titulo} terminou. Volta para ${quem}.`, ''], { marco: 'retorno', ...lugar });
         else
           por(k, 'volta', para, 1500, conta
@@ -1468,7 +1535,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           { conta, valor: encurtar(v, 22), todo: v, ...lugar, marco: 'retorno', pergunta: alt ? { texto: `Quanto dá ${conta!.esq.valor} ${comoSeDiz(conta!.op)} ${conta!.dir.valor}?`, ...alt } : undefined });
         // `se f(a) * f(b) <= 0`: com o valor em mãos, a pergunta. Só `se ehPrimo(n)` a volta já respondeu
         const so = c?.perguntas?.length === 1 && !!c.perguntas[0].chama && !c.perguntas[0].nega;
-        if (c?.perguntas?.length && !so && v !== undefined) perguntar(k, c, antigo, { ...para, andares }, lugar);
+        if (c?.perguntas?.length && !so && v !== undefined && !perguntadas.has(c)) perguntar(k, c, antigo, { ...para, andares }, lugar);
         if (ultima) [minha, feita, daqui, mostrada, recebe] = [c, daVolta && !daVolta.compara ? daVolta : null, antigo, !!conta && !(calado && d === A - 1), lugar.linha ? (lugar as { linha: number; trecho: [number, number] }) : null];
         // o que o quadro de cima devolve, se a linha dele era `retorna`
         valor = /\bretorna\b/.test(doQuadro(d)) || deSeta(d) ? (valorDito(c?.deu, '', antigo, b) ?? c?.partes[c.partes.length - 1]?.valor ?? v) : undefined;
@@ -1494,6 +1561,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           break;
         }
         const titulo = tituloDe(b, i, recebidas(novo));
+        const semVao = andares;
         const deCima = andares[andares.length - 1];
         const nomeDela = nomeDaChamada(b, i);
         const deQual = nomeDela.replace(/^.*\./, '');
@@ -1513,19 +1581,29 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const recursiva = q?.funcao === novo.funcao && deCima.titulo !== 'programa principal' && novo.funcao !== 'anônima';
         const naLinha = (q && q.linha ? de(a.arquivo)[q.linha - 1] : l) || '';
         const pronta = b.pronta?.nome ?? prontaEmVolta(b, de) ?? funcaoPronta(naLinha, novo.funcao);
-        const verbo = !titulo.endsWith(')') && ehPropriedade(naLinha, novo.funcao) ? 'lê' : /^operador /.test(novo.funcao) ? 'calcula' : 'chama';
+        // `se n < 2 { … } senao { f(n / 2) }`: a pergunta que levou à chamada vem antes dela
+        const linhaDela = daqueleComeco.get((emenda ? porAltura[i] : a)?.passo ?? -1);
+        const escolhe = /(?:^retorna|[=(,+*/[-])\s*se\s/.exec(emenda ? doQuadro(i) : trecho)?.index;
+        const chama = (emenda ? doQuadro(i) : trecho).search(new RegExp(`(?:^|[^\\p{L}\\d_])${literalmente(deQual)}\\(`, 'u'));
+        if (linhaDela?.perguntas?.length && escolhe !== undefined && (chama < 0 || escolhe < chama) && linhaDela.fundo === i && !perguntadas.has(linhaDela) && !JSON.stringify(linhaDela.perguntas).includes(`${deQual}(`)) {
+          perguntadas.add(linhaDela);
+          const deFora = emenda ? (porAltura[i] ?? fora) : a;
+          nomearObjetos(linhaDela, deFora);
+          perguntar(k, linhaDela, deFora, { ...estado, andares: semVao }, emenda ? linhaDaConta(linhaDela, a) : {});
+        }
+        const verbo = !titulo.endsWith(')') && ehPropriedade(naLinha, novo.funcao) ? 'lê' : /^operador /.test(novo.funcao) ? 'calcula' : /^novo /.test(novo.funcao) ? 'cria um objeto com' : 'chama';
         const com = lista(simples.slice(0, 4).map((v) => `${v.nome} = ${cortar(v.valor.texto!, 18)}`));
         const aosPoucos = !!geradora(b, novo.funcao);
         // quem entrega aos poucos já rodou um pedaço quando tem mais variáveis do que recebeu
         const segue = aosPoucos && recebidas(novo).some((v) => v.nome !== 'isto' && !geradora(b, novo.funcao)!.includes(v.nome));
-        if (!segue) contagem.chama++;
+        if (!segue && !/^novo /.test(novo.funcao)) contagem.chama++;
         caminho = [];
         // numa recursão de nomes compridos a frase cita três chamadas: a classe já está na cena
         const longa = recursiva && deCima.titulo.length * 2 + titulo.length > 72;
         const diz = (t: string) => (longa && /"/.test(t) ? soONome(t) : t);
         por(k, 'chama', em(k + 1), 1500, [
           `${pronta ?? (deCima.titulo === 'programa principal' ? 'O programa' : diz(deCima.titulo))} ${aosPoucos ? `pede ${segue ? 'o próximo' : 'o primeiro'} valor de` : verbo} ${diz(titulo)}. `,
-          segue ? 'A função continua de onde parou.' : recursiva ? `Quando terminar, volta para ${diz(deCima.titulo)}.` : com ? `${simples.length > 1 ? 'Parâmetros' : 'Parâmetro'}: ${com}.` : '',
+          segue ? 'A função continua de onde parou.' : recursiva && new RegExp(`\\bsuper\\.${literalmente(novo.funcao)}\\s*\\(`, 'u').test(naLinha) ? `Esse método está escrito na classe ${classeNaLinha(b.arquivo, b.linha) ?? 'mãe'}.` : recursiva ? `Quando terminar, volta para ${diz(deCima.titulo)}.` : com ? `${simples.length > 1 ? 'Parâmetros' : 'Parâmetro'}: ${com}.` : '',
         ], { marco: 'chamada', usa: emenda ? undefined : lidas(true), ...((emenda || a !== ps[k]) && q ? { linha: q.linha, trecho: [0, 999] as [number, number] } : {}) });
       }
       continue;
@@ -1561,17 +1639,17 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       }
       const t2 = trocaGuardada(ps, k, de(b.arquivo)[b.linha - 1] || '');
       if (t2) {
+        contarTroca(t2);
         troca = t2;
         por(k, 'troca', { ...estado, troca }, 700, [`${maiuscula(oValor(itens(a, t2.id)![t2.p], a))} da posição ${t2.p} já está guardado em ${t2.nome}.`, ''], { marco: 'troca' });
-        contagem.troca++;
       }
     }
     if (!troca) {
       const t = trocaEm(ps, k);
       if (t) {
+        contarTroca(t);
         troca = t;
         por(k, 'troca', em(k + 1), 800, [`Guarda em ${t.nome} ${oValor(itens(a, t.id)![t.p], a)} da posição ${t.p}.`, ''], { marco: 'troca' });
-        contagem.troca++;
         continue;
       }
     } else {
@@ -1586,6 +1664,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         pecas = { ...pecas, [t.id]: atual };
         troca = null;
         por(k, 'troca', em(k + 1), 900, [`A posição ${t.q} recebe ${oValor(v[t.q], b)} que estava em ${t.nome}. A troca terminou.`, '']);
+        ultimaTroca.fim = saida.length;
       }
       continue;
     }
@@ -1594,9 +1673,10 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const v = itens(b, permuta.id)!;
       const [x, y] = [oValor(v[permuta.q], b), oValor(v[permuta.p], b)];
       const d = b.desenhos.find((z) => z.id === permuta.id)!;
-      contagem.troca++;
+      contarTroca(permuta);
       feitos.add(permuta.id);
       por(k, 'permuta', em(k + 1), 1200, [`${maiuscula(x)} e ${y} trocam de lugar. `, `Agora ${y} está na posição ${permuta.p} e ${x} na ${permuta.q}.`], { alvo: { pecas: [chaveDaCasa(d, b, pecas, 0, permuta.p), chaveDaCasa(d, b, pecas, 0, permuta.q)] }, marco: 'troca' });
+      ultimaTroca.fim = saida.length;
     }
 
     // `var p` dentro de uma função é outra variável, mesmo quando fora dela existe uma com esse nome
@@ -1607,7 +1687,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     let mudaram = variaveisDe(b).filter((x) => {
       const velha = va.find((v) => v.nome === x.nome);
       // `para _ em 0..3`: o nome diz que o valor não interessa
-      return !((velha && mesmo(velha.valor, x.valor)) || /^_+$/.test(x.nome) || x.nome === jaGuardou);
+      return !((velha && mesmo(velha.valor, x.valor)) || /^_+$/.test(x.nome) || x.nome === jaGuardou || deFora.has(x.nome));
     });
     const eraDe = (nome: string) => va.find((v) => v.nome === nome)?.valor;
     // o `leia` pergunta antes de receber: a variável só muda depois
@@ -1621,9 +1701,23 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       const agoraSao = lista(mudaram.slice(0, 4).map((v) => `${v.nome} ${ehRef(v.valor) ? 'aponta para' : 'vale'} ${diz(v.valor)}`));
       por(k, 'guarda', em(k + 1), 1200, trocaram ? [`${x.nome} e ${y.nome} trocam de valor. `, `Agora ${agoraSao}.`] : [`As ${mudaram.length === 2 ? 'duas' : mudaram.length} variáveis mudam ao mesmo tempo. `, `Agora ${agoraSao}.`], { alvo: { pecas: mudaram.map((v) => (ehRef(v.valor) ? `no:${v.valor.ref}` : `var:${v.nome}`)) }, marco: 'mudança' });
       for (const v of mudaram) if (ehRef(v.valor)) feitos.add(v.valor.ref);
+      disse(mudaram.map((v) => v.nome));
       mudaram = [];
     }
     const desmonta = mudaram.length > 1 && /^(var|const|para(\s+cada)?)\s*\(/.test(trecho);
+    // as partes de um par que já tinham valor mudam juntas: uma nova ao lado de uma velha seria um par que não existe
+    if (desmonta && (/^para\b/.test(trecho) || mudaram.some((x) => variavel(a, x.nome)))) {
+      const nomes = mudaram.map((v) => v.nome);
+      const valores = lista(mudaram.map((v) => encurtar(falar(v.valor, b), mudaram.length > 2 ? 18 : 28)));
+      const vez = /^para\b/.test(trecho) ? ` ${primeira() ? 'os primeiros' : 'os próximos'} valores:` : '';
+      const alvo = { pecas: mudaram.flatMap((v) => (ehRef(v.valor) ? [`no:${v.valor.ref}`, `bloco:${v.valor.ref}`] : [`var:${v.nome}`])) };
+      por(k, vez ? 'indice' : 'guarda', em(k + 1), 1200, [`${lista(nomes)} recebem${vez} ${valores}.`, ''], { alvo, usa, marco: vez ? 'volta' : 'mudança' });
+      for (const v of mudaram) if (ehRef(v.valor)) feitos.add(v.valor.ref);
+      disse(nomes);
+      deram.add(laco);
+      dadas.set(laco, voltaDe() + 1);
+      mudaram = [];
+    }
     for (const [indiceDela, x] of mudaram.entries()) {
       const velha = va.find((v) => v.nome === x.nome);
       porVir = new Set(desmonta ? mudaram.slice(indiceDela + 1).map((v) => v.nome) : []);
@@ -1676,6 +1770,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const saiu = deOndeSai(trecho, voltaDe(), a, pecas);
         por(k, 'indice', agora(), 900, [`${x.nome} recebe o ${primeira() ? 'primeiro' : 'próximo'} valor${saiu ? ` de ${encurtar(saiu.de, 24)}` : ''}: ${cortar(x.valor.texto!, 40)}.`, ''], { alvo: { variavel: x.nome }, usa: saiu?.pecas.length ? saiu.pecas : usa, marco: 'volta' });
       } else guardar(x.nome, velha?.valor, x.valor, { variavel: x.nome }, {});
+      disse([x.nome]);
     }
 
     porVir = new Set();
@@ -1684,6 +1779,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       dadas.set(laco, voltaDe() + 1);
     }
     if (!noFim) porDentro();
+    else if (obra !== undefined) porDentro((id) => id !== obra);
 
     if (b.saida.length > a.saida.length && !perguntou && !jaEscreveu) escrever(em(k + 1));
     if (B > 1 && andares.length === B && saida.length > antesDaqui && !voltou) {
@@ -1693,6 +1789,23 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const u = saida[saida.length - 1];
         u.para = { ...u.para, andares };
       }
+    }
+    // `t = fila.tira()`: quando a variável recebe o valor, ele já saiu da fila
+    const daVariavel = ditos.find((x) => x.nomes.length)?.em ?? Infinity;
+    for (const x of ditos) if (x.ids.length) x.em = Math.min(x.em, daVariavel);
+    const vistos = new Map<Passo, Passo>();
+    for (let i = antesDaqui; i < saida.length - 1 && ditos.length; i++) {
+      const { para } = saida[i];
+      const faltam = ditos.filter((x) => x.em > i);
+      const [nomes, ids] = [new Set(faltam.flatMap((x) => x.nomes)), new Set(faltam.flatMap((x) => x.ids))];
+      if (!nomes.size && !ids.size) continue;
+      const chave = para.passo;
+      let passo = vistos.get(chave);
+      if (!passo) vistos.set(chave, (passo = aindaSem(chave, nomes, ids, a.cena ?? a, B)));
+      if (passo === chave) continue;
+      // cada valor continua na peça em que estava
+      const voltam = [...ids].filter((id) => pecasAntes[id] && passo!.montao[String(id)] !== chave.montao[String(id)]);
+      [para.passo, para.pecas] = [passo, voltam.length ? { ...para.pecas, ...Object.fromEntries(voltam.map((id) => [id, pecasAntes[id]])) } : para.pecas];
     }
     if (saida.length === antesDaqui) estado = em(k + 1);
     else estado = { ...saida[saida.length - 1].para, passo: b, andares, troca, pecas, juntadas, saida: b.saida, devolvidos };
@@ -1799,31 +1912,100 @@ function falhaDe(a: Passo, b: Passo, trecho: string): { diz: string; pegue: stri
   return { diz: cortar(diz.replace(/\.$/, ''), 90), pegue: pego ? 'O programa continua no pegue.' : '' };
 }
 
-/** A memória em que uns nomes ainda não mudaram: os novos não aparecem, e os outros valem o que valiam. */
-function semOsNomes(p: Passo, nomes: Set<string>, antes: { nome: string; valor: Valor }[]): Passo {
-  const um = (vs: Passo['globais']) => vs.flatMap((v) => (nomes.has(v.nome) ? antes.filter((x) => x.nome === v.nome) : [v]));
-  const quadros = p.quadros.map((q, i) => (i === p.quadros.length - 1 ? { ...q, variaveis: um(q.variaveis) } : q));
-  // o índice que ainda não andou continua na casa em que estava
-  const onde = <D extends { apontados?: Apontado[] }>(d: D): D =>
-    d.apontados?.some((x) => nomes.has(x.nome))
-      ? { ...d, apontados: d.apontados.flatMap((x) => {
-          if (!nomes.has(x.nome)) return [x];
-          // na lista do próprio laço ele diz em que item a volta está, e não quanto vale
-          if ('lista' in d && d.lista) return x.valor > 0 ? [{ ...x, valor: x.valor - 1 }] : [];
-          const v = antes.find((y) => y.nome === x.nome)?.valor;
-          return v?.tipo === 'inteiro' ? [{ ...x, valor: Number(v.texto) }] : [];
-        }) }
-      : d;
-  return { ...p, quadros, globais: p.quadros.length > 1 ? p.globais : um(p.globais), desenhos: p.desenhos.map(onde), letras: p.letras?.map(onde) };
+/**
+ * Põe em `p` os objetos que umas variáveis ainda guardam e que a memória de
+ * depois da linha já não tem. Responde os desenhos deles, como em `antes`.
+ */
+function comOQueGuardam(p: Passo, antes: Passo, vs: Variavel[]): Desenho[] {
+  const fila = vs.flatMap((v) => (ehRef(v.valor) ? [v.valor.ref] : []));
+  const faltam = new Set<number>();
+  for (const id of fila) {
+    const o = p.montao[String(id)] ? undefined : antes.montao[String(id)];
+    if (!o) continue;
+    p.montao = { ...p.montao, [id]: o };
+    faltam.add(id);
+    fila.push(...[...Object.values(o.campos ?? {}), ...(o.itens ?? []), ...(o.entradas ?? []).flat()].flatMap((v) => (ehRef(v) ? [v.ref] : [])));
+  }
+  if (!faltam.size) return [];
+  const [cobertas, internos] = [antes.cobertas ?? [], [...(antes.internos ?? [])]].map((xs) => xs.filter((id) => faltam.has(id)));
+  [p.cobertas, p.internos] = [[...(p.cobertas ?? []), ...cobertas], new Set([...(p.internos ?? []), ...internos])];
+  return antes.desenhos.filter((d) => faltam.has(d.id % 1e9) && !p.desenhos.some((x) => x.id === d.id)).map((d) => ({ ...d, marcas: d.marcas && { ...d.marcas, lidas: [], escritas: [] } }));
 }
+
+/**
+ * A memória de um momento que vem antes de a linha mudar umas coisas: as
+ * variáveis `nomes`, do quadro `fundo`, e os objetos `ids` como em `antes`.
+ */
+function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, fundo: number): Passo {
+  // `topo = no` dentro de uma função muda a variável de fora, que não é do quadro dela
+  const doQuadro = new Set((p.quadros[fundo - 1]?.variaveis ?? []).flatMap((v) => (nomes.has(v.nome) ? [v.nome] : [])));
+  const onde = (x: Passo, n: string) => (doQuadro.has(n) ? (x.quadros[fundo - 1]?.variaveis ?? []) : x.globais).filter((v) => v.nome === n && !(doQuadro.has(n) && x === antes && antes.quadros.length === fundo && antes.saindo?.includes(n)));
+  const velhas = [...nomes].flatMap((n) => onde(antes, n));
+  const mudou = [...nomes].some((n) => onde(p, n).some((v) => !velhas.some((x) => x.nome === n && mesmo(x.valor, v.valor))));
+  const voltam = [...ids].filter((id) => antes.montao[String(id)] && p.montao[String(id)] && antes.montao[String(id)] !== p.montao[String(id)] && !p.desenhos.some((d) => d.id === id && antes.desenhos.some((x) => x.id === id && x.forma !== d.forma)));
+  if (!mudou && !voltam.length) return p;
+  const como = (vs: Variavel[], quais: (n: string) => boolean) => vs.flatMap((v) => (nomes.has(v.nome) && quais(v.nome) ? velhas.filter((x) => x.nome === v.nome) : [v]));
+  const r: Passo = {
+    ...p,
+    globais: mudou ? como(p.globais, (n) => !doQuadro.has(n)) : p.globais,
+    quadros: mudou && doQuadro.size ? p.quadros.map((q, i) => (i === fundo - 1 ? { ...q, variaveis: como(q.variaveis, () => true) } : q)) : p.quadros,
+    montao: voltam.length ? { ...p.montao, ...Object.fromEntries(voltam.map((id) => [id, antes.montao[String(id)]])) } : p.montao,
+    molde: p.molde ?? p,
+  };
+  // o índice que ainda não andou continua na letra em que estava
+  if (mudou && p.letras?.some((l) => l.apontados?.some((y) => nomes.has(y.nome)))) r.letras = p.letras.map((l) => ({ ...l, apontados: l.apontados?.flatMap((y) => (nomes.has(y.nome) ? (antes.letras?.find((x) => x.nome === l.nome)?.apontados?.filter((z) => z.nome === y.nome) ?? []) : [y])) }));
+  const deles = comOQueGuardam(r, antes, velhas);
+  const aponta = (nome: string) => velhas.find((v) => v.nome === nome)?.valor;
+  r.desenhos = [...p.desenhos, ...deles].map((d) => {
+    const [dono, era] = [d.id % 1e9, antes.desenhos.find((x) => x.id === d.id)];
+    const muda = [dono, ...(d.grade ?? []), ...(d.cobre ?? [])].some((id) => voltam.includes(id));
+    let x: Desenho = muda && era ? { ...comNomesDeQuemVoltou(era, d, r), nomes: d.nomes, deFora: d.deFora, espera: d.espera, apontados: d.apontados, marcas: era.marcas && { ...era.marcas, lidas: [], escritas: [] } } : d;
+    if (voltam.length) x = { ...x, apontados: indicesDe(r, x, x.apontados) };
+    if (!mudou) return x;
+    // o nome fica com quem ainda é o dono dele, e `s.itens` espera por `s`
+    const raiz = (n: string) => /^[\p{L}_][\p{L}\d_]*/u.exec(n)?.[0] ?? n;
+    const seus = [...x.nomes.filter((n) => !nomes.has(raiz(n)) || (nomes.has(n) && aponta(n)?.ref === dono) || era?.nomes.includes(n)), ...velhas.filter((v) => v.valor.ref === dono && !x.nomes.includes(v.nome)).map((v) => v.nome)];
+    if (seus.join() !== x.nomes.join()) x = { ...x, nomes: seus };
+    if (x.deFora && era?.deFora !== x.deFora && x.deFora.split(' e ').some((n) => nomes.has(raiz(n)))) x = { ...x, deFora: x.deFora.split(' e ').filter((n) => !nomes.has(raiz(n))).join(' e ') || era?.deFora };
+    if (x.apontados?.some((y) => nomes.has(y.nome))) {
+      const juntos = x.apontados.flatMap((y) => {
+        const v = nomes.has(y.nome) ? aponta(y.nome) : undefined;
+        const la = era?.apontados?.find((z) => z.nome === y.nome && z.eixo === y.eixo);
+        return !nomes.has(y.nome) ? [y] : la ? [la] : v?.tipo === 'inteiro' && x.grade ? [{ ...y, valor: Number(v.texto) }] : [];
+      });
+      x = { ...x, apontados: juntos };
+    }
+    if (x.apontam?.some(([n]) => nomes.has(n))) x = semNomesNosNos(x, nomes, aponta);
+    return x;
+  });
+  return r;
+}
+
+/** O nó da árvore de um vetor em que está a posição que a variável diz. */
+const dizPosicao = (p: Passo, d: Desenho) => (nome: string) => {
+  const v = variavel(p, nome);
+  const item = v?.tipo === 'inteiro' ? itens(p, d.id - 1e9)?.[Number(v.texto)] : undefined;
+  return v?.tipo !== 'inteiro' ? null : ehRef(item) ? `o${item.ref}` : '';
+};
+
+/** Os nomes de uma estrutura na última linha da função: o campo que a guarda agora e as variáveis da função que ainda apontam para ela. */
+const comAsDela = (novo: Desenho, antes: Desenho, p: Passo) => {
+  const isto = variavel(p, 'isto')?.ref;
+  // de volta a quem chamou, `mesa.dentro` já é o nome que ela tem: vale o mesmo aqui, onde `mesa` é o `isto`
+  const doCampo = novo.deFora?.split(' e ') ?? (isto === undefined ? [] : novo.nomes.filter((n) => n.includes('.') && !n.startsWith('isto.') && p.globais.concat(...p.quadros.map((q) => q.variaveis)).some((v) => v.nome === n.split('.')[0] && v.valor.ref === isto)));
+  if (!doCampo.length) return novo.deFora;
+  return [...new Set([...doCampo, ...antes.nomes.filter((n) => variavel(p, n)?.ref === novo.id)])].join(' e ');
+};
 
 /** A última linha de uma função já mudou a memória, mas quem apontava lá dentro ainda está no lugar. */
 function aindaDentro(a: Passo, b: Passo): Passo {
+  const p: Passo = { ...b, quadros: a.quadros };
   const desenhos = b.desenhos.map((d) => {
     const antes = a.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return antes ? { ...comOsNomesDe(d, antes), nomes: antes.nomes, apontados: antes.apontados, trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
+    return antes ? { ...comOsNomesDe(d, antes, dizPosicao(p, d)), nomes: antes.nomes, deFora: comAsDela(d, antes, p), apontados: indicesDe(p, antes, antes.apontados), trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
-  return { ...b, quadros: a.quadros, desenhos, letras: a.letras, reta: a.reta, molde: a };
+  const deles = comOQueGuardam(p, a, a.quadros[a.quadros.length - 1]?.variaveis ?? []);
+  return { ...p, desenhos: [...desenhos, ...deles], letras: a.letras, reta: a.reta, molde: a };
 }
 
 /** A função que criou o objeto também acabou na mesma linha: as variáveis dela, que a linha usou, ainda estão à vista. */
@@ -1833,7 +2015,9 @@ function comQuemCriou(b: Passo, a: Passo, fundo: number, quem: Passo | undefined
     const antes = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     return antes ? comOsNomesDe(d, antes) : d;
   });
-  return { ...b, quadros: a.quadros.slice(0, fundo), desenhos, molde: b };
+  const p: Passo = { ...b, quadros: a.quadros.slice(0, fundo) };
+  const deles = comOQueGuardam(p, a, p.quadros[fundo - 1]?.variaveis ?? []);
+  return { ...p, desenhos: [...desenhos, ...deles], molde: b };
 }
 
 /** `versoes.adicionar(poe(...))`: enquanto a função só criou o objeto, o vetor de quem chamou ainda não o tem. */
@@ -1846,31 +2030,39 @@ function semQuemRecebe(a: Passo, b: Passo, novo: number): Passo {
 
 /** Uma função que não devolve nada termina com a última linha dela feita: o que essa linha mudou já aparece mudado. */
 function jaMudou(a: Passo, b: Passo): Passo {
+  const p: Passo = { ...a, montao: { ...a.montao, ...b.montao }, globais: b.globais };
   const desenhos = a.desenhos.map((d) => {
     const novo = b.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
-    return novo ? { ...comOsNomesDe(novo, d), nomes: d.nomes, espera: d.espera, apontados: d.apontados, trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
+    return novo ? { ...comOsNomesDe(novo, d, dizPosicao(p, d)), nomes: d.nomes, deFora: comAsDela(novo, d, p), espera: d.espera, apontados: indicesDe(p, d, d.apontados), trecho: d.trecho, trechoColunas: d.trechoColunas } : d;
   });
-  return { ...a, montao: { ...a.montao, ...b.montao }, globais: b.globais, desenhos };
+  return { ...p, desenhos };
+}
+
+/**
+ * Os índices de um desenho com o valor que a variável ou o campo tem em `p`:
+ * o que a linha acabou de mudar já aponta para o lugar novo. Num dicionário e
+ * num conjunto, a posição não é o valor da variável.
+ */
+function indicesDe<T extends { nome: string; valor: number }>(p: Passo, d: Desenho | undefined, xs: T[] | undefined): T[] | undefined {
+  if (!xs?.length || (d && !/^(vetor|matriz|tupla)$/.test(d.forma)) || (d && p.montao[String(d.id)]?.entradas)) return xs;
+  const isto = variavel(p, 'isto');
+  const campos = ehRef(isto) ? p.montao[String(isto.ref)]?.campos : undefined;
+  return xs.map((x) => {
+    const v = variavel(p, x.nome) ?? campos?.[x.nome.replace(/^isto\./, '')];
+    return v?.tipo === 'inteiro' && x.valor >= 0 && Number(v.texto) !== x.valor ? { ...x, valor: Number(v.texto) } : x;
+  });
 }
 
 /** Uma chamada acabou e quem esperava recebe o valor: a memória é a de agora, e os índices e o trecho são os de quem voltou a rodar. */
 function deVoltaA(a: Passo, fundo: number, quem: Passo | undefined): Passo {
   const p: Passo = { ...a, quadros: a.quadros.slice(0, fundo) };
   if (!quem) return p;
-  // o campo ou a variável de fora que a chamada mudou já aponta para o lugar novo
-  const isto = variavel(p, 'isto');
-  const campos = ehRef(isto) ? a.montao[String(isto.ref)]?.campos : undefined;
-  const agora = <T extends { nome: string; valor: number }>(xs: T[] | undefined): T[] | undefined =>
-    xs?.map((x) => {
-      const v = variavel(p, x.nome) ?? campos?.[x.nome.replace(/^isto\./, '')];
-      return v?.tipo === 'inteiro' && Number(v.texto) !== x.valor ? { ...x, valor: Number(v.texto) } : x;
-    });
   const desenhos = a.desenhos.map((d) => {
     const dele = quem.desenhos.find((x) => x.id === d.id && x.forma === d.forma);
     if (!dele) return d.espera ? d : { ...d, espera: true, apontados: [], trecho: undefined, trechoColunas: undefined };
-    return { ...comNomesDeQuemVoltou(d, dele, p), nomes: dele.nomes, espera: dele.espera, apontados: agora(dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
+    return { ...comNomesDeQuemVoltou(d, dele, p), nomes: dele.nomes, espera: dele.espera, apontados: indicesDe(p, dele, dele.apontados), trecho: dele.trecho, trechoColunas: dele.trechoColunas, marcas: d.marcas && { ...d.marcas, passadas: dele.marcas?.passadas ?? [] } };
   });
-  return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: agora(x.apontados)! })), reta: quem.reta, molde: quem };
+  return { ...p, desenhos, letras: quem.letras?.map((x) => ({ ...x, apontados: indicesDe(p, undefined, x.apontados)! })), reta: quem.reta, molde: quem };
 }
 
 /** Os nós já prontos que esperam a linha de quem chamou não têm nome: o que a chamada acabou de devolver entra no meio deles. */

@@ -11,14 +11,22 @@ const andar = (q: Peca, dx: number, dy: number): Peca => ({
   ...(q.pontos ? { pontos: q.pontos.map(([x, y]): [number, number] => [x + dx, y + dy]) } : {}),
 });
 
-/** O desenho `d` com os nomes que `antes` tinha e ele já não tem, cada um do mesmo lado da peça a que aponta. */
-export function comOsNomesDe(d: Desenho, antes: Desenho): Desenho {
+/**
+ * O desenho `d` com os nomes que `antes` tinha e ele já não tem, cada um do
+ * mesmo lado da peça a que aponta. Os que dizem uma posição (`j` na árvore de
+ * um vetor) ficam no lugar, mesmo quando é outro o valor que está nele:
+ * `posicao` diz a chave de quem está lá, ou vazio quando só o lugar se sabe.
+ */
+export function comOsNomesDe(d: Desenho, antes: Desenho, posicao: (nome: string) => string | null = () => null): Desenho {
   const faltam = (antes.apontam ?? []).filter(([nome]) => !d.apontam?.some(([n]) => n === nome));
   if (!d.cena || !antes.cena || !faltam.length || d.cena === antes.cena) return d;
   let pecas = d.cena.pecas;
   const ficam: [string, string][] = [];
   for (const [nome, chave] of faltam) {
-    const [la, aqui] = [antes.cena.pecas, pecas].map((ps) => ps.find((q) => q.chave === chave));
+    const la = antes.cena.pecas.find((q) => q.chave === chave);
+    const lugar = posicao(nome);
+    const noLugar = pecas.find((q) => lugar && q.chave === lugar) ?? (la && lugar !== null ? pecas.find((q) => q.tipo === la.tipo && q.chave && Math.hypot(centro(q)[0] - centro(la)[0], centro(q)[1] - centro(la)[1]) < 1) : undefined);
+    const aqui = noLugar ?? pecas.find((q) => q.chave === chave);
     const mais = antes.cena.pecas.filter(doNome(nome));
     const texto = mais.find((q) => q.tipo === 'texto');
     if (!la || !aqui || !texto) continue;
@@ -35,7 +43,7 @@ export function comOsNomesDe(d: Desenho, antes: Desenho): Desenho {
     let y = novo.y!;
     for (let ja = nomes.find((q) => Math.abs(q.y! - y) < 14); ja; ja = nomes.find((q) => Math.abs(q.y! - y) < 14)) y = ja.y! + 15 * sentido;
     pecas = y !== novo.y ? [...pecas, { ...novo, y }] : [...pecas, novo, ...mais.filter((q) => q !== texto).map((q) => andar(q, x1 - x0, y1 - y0))];
-    ficam.push([nome, chave]);
+    ficam.push([nome, aqui.chave!]);
   }
   if (!ficam.length) return d;
   const ys = pecas.flatMap((q) => (q.tipo === 'texto' && q.chave?.startsWith('nome:') ? [q.y!] : []));
