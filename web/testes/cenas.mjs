@@ -2677,6 +2677,23 @@ para cada (dia, aulas) em semana { para cada a em aulas { escreva(dia, a.sala, a
   confere(chaves.join() === 'seg,ter' && casas.length === 3 && casas.some(([k, t]) => k === '0:1' && t.includes('A4') && t.includes('14')), `semana (${onde}): uma fileira por dia, com sala e hora`, [chaves, casas]);
 }
 
+// numa árvore de nomes, o nome cabe na peça e a variável que aponta para ela aparece
+for (const { onde, cenas } of await cenasDe(`classe Bicho { nome: texto; pai: Bicho?; mae: Bicho?; construtor(nome: texto, pai: Bicho?, mae: Bicho?) { isto.nome = nome; isto.pai = pai; isto.mae = mae; } }
+var trovao = novo Bicho("Trovao", nulo, nulo);
+var nuvem = novo Bicho("Nuvem", nulo, nulo);
+var faisca = novo Bicho("Faisca", trovao, nuvem);
+funcao quantos(b: Bicho?): inteiro {
+    se b == nulo { retorna 0; }
+    retorna 1 + quantos(b!.pai) + quantos(b!.mae);
+}
+escreva(quantos(faisca));
+`)) {
+  const c = cenas.at(-3);
+  const nos = [...c.atores.values()].filter((a) => /^"?(Trovao|Nuvem|Faisca)"?$/.test(a.texto ?? ''));
+  confere(nos.length === 3 && nos.every((a) => a.texto.length * a.tam * 0.6 <= a.w), `bichos (${onde}): o nome cabe no nó`, nos.map((a) => [a.texto, a.tam, a.w]));
+  confere(['trovao', 'nuvem', 'faisca'].every((n) => escritos(c).includes(n)), `bichos (${onde}): as variáveis aparecem`, escritos(c));
+}
+
 // um nó que guarda várias chaves atende por elas: a frase diz as chaves, e não o nome da classe
 for (const { onde, cenas } of await cenasDe(`classe Gaveta {
     chaves: inteiro[];
