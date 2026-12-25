@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use gandr_diagnosticos::Span;
 use gandr_vm::desenho::cena::{self, Cena, Peca};
+use gandr_vm::desenho::indicios::nome_da_funcao;
 use gandr_vm::desenho::painel::{self, Conteudo, Grade, Tabela};
 use gandr_vm::desenho::{self, CorNo, Desenho};
 use gandr_vm::nativo::Vista;
@@ -622,6 +623,14 @@ pub fn letras_da_cena_json(r: &Retrato) -> Option<Json> {
         if let Some(t) = t.trecho {
             j.inserir("trecho", trecho_json(t));
         }
+        let da_volta = |f: &str| {
+            let papeis = r.classes.indicios.de(f, &t.nome);
+            papeis.iter().any(|p| p.circular)
+        };
+        let funcao = r.quadros.last().map_or("", |q| nome_da_funcao(&q.funcao));
+        if da_volta(funcao) || da_volta("") {
+            j.inserir("circular", true);
+        }
         j
     };
     (!ls.is_empty()).then(|| Json::Lista(ls.iter().map(um).collect()))
@@ -655,6 +664,9 @@ fn itens_json(r: &Retrato, p: painel::Painel, cena: bool) -> (Json, Json) {
                         )
                         .com("marcas", marcas_da_grade(r, g, cena))
                         .com("apontados", apontados_da_grade(r, g, cena));
+                    if g.forma == "vetor" && p.circulares.contains(&g.id) {
+                        j.inserir("circular", true);
+                    }
                     if let Some(d) = &g.rede {
                         j.inserir("rede", cena_do_painel(d));
                     }

@@ -39,6 +39,8 @@ struct Val {
     calculado: bool,
     /// Saiu de uma conta que dá a volta: `(i + 1) % n`.
     da_volta: bool,
+    /// O resto de uma variável só: `v[i % n]` dá a volta quando `i` conta.
+    resto_de: Option<usize>,
     /// O campo de onde veio, com a classe que o declara.
     campo: Option<(String, String)>,
 }
@@ -65,6 +67,9 @@ struct Var {
     chamada: Option<usize>,
     calculado: bool,
     da_volta: bool,
+    resto_de: Option<usize>,
+    /// O programa soma um nela, a cada volta.
+    conta_um: bool,
 }
 
 #[derive(Debug, Default)]
@@ -83,6 +88,8 @@ type Costura = (usize, String, String, String, String, String, bool);
 /// Quem disse a posição lida.
 enum Posicao {
     DaVolta,
+    /// O resto da divisão desta variável.
+    Resto(usize),
     Var(usize),
     Campo((String, String)),
 }
@@ -751,6 +758,10 @@ impl<'a> Leitor<'a> {
             },
             InstrK::Incremento { alvo, .. } => {
                 self.anotar_mudanca(alvo, None);
+                if let ExprK::Nome(n) = &alvo.tipo {
+                    let k = self.achar_var(n);
+                    self.vars[k].conta_um = true;
+                }
                 if let ExprK::Indice(o, _) = &sem_desembrulhar(alvo).tipo {
                     let o = self.ler(o).no;
                     self.escritas.insert(o);
@@ -956,6 +967,7 @@ impl<'a> Leitor<'a> {
                 (x.conta, x.origem, x.chamada, x.calculado) =
                     (v.conta, v.origem, v.chamada, v.calculado);
                 x.da_volta |= v.da_volta;
+                x.resto_de = v.resto_de;
             }
             Alvo::Tupla(xs, _) => {
                 for (k, x) in xs.iter().enumerate() {
@@ -1025,9 +1037,11 @@ impl<'a> Leitor<'a> {
             ExprK::Nome(n) => {
                 let k = self.achar_var(n);
                 if soma {
+                    self.vars[k].conta_um |= matches!(valor.tipo, ExprK::Inteiro(1));
                     return;
                 }
-                self.vars[k].da_volta |= v.da_volta;
+                self.vars[k].da_volta |= v.da_volta || da_volta_de(valor, n);
+                self.vars[k].resto_de = self.vars[k].resto_de.or(v.resto_de);
                 // `x = x.prox`
                 if let ExprK::Membro { objeto, .. } = &sem_desembrulhar(valor).tipo {
                     if gasto(objeto) == *n {
@@ -1206,6 +1220,7 @@ impl<'a> Leitor<'a> {
                     chamada: x.chamada,
                     calculado: x.calculado,
                     da_volta: x.da_volta,
+                    resto_de: x.resto_de,
                     campo: None,
                 }
             }
@@ -1443,6 +1458,7 @@ impl<'a> Leitor<'a> {
         self.unir(d, i.no);
         let de_onde = match (i.da_volta && i.var.is_none(), i.var, i.campo.clone()) {
             (true, ..) => Some(Posicao::DaVolta),
+            (_, None, _) if i.resto_de.is_some() => i.resto_de.map(Posicao::Resto),
             (_, Some(k), _) => Some(Posicao::Var(k)),
             (_, _, Some(c)) => Some(Posicao::Campo(c)),
             _ => None,
@@ -1505,6 +1521,7 @@ impl<'a> Leitor<'a> {
             conta,
             calculado: true,
             da_volta,
+            resto_de: x.var.filter(|_| op == OpBin::Resto),
             ..Default::default()
         }
     }
@@ -1862,11 +1879,16 @@ impl<'a> Leitor<'a> {
             p.so_ganha = na_raiz(&self, &self.crescem, n)
                 && !na_raiz(&self, &self.mexidas, n)
                 && !p.escrita;
+            let conta = |k: &usize| self.vars[*k].contador || self.vars[*k].conta_um;
             p.circular = self.posicoes.iter().any(|(o, de)| {
                 self.achar(*o) == n
                     && match de {
                         Posicao::DaVolta => true,
-                        Posicao::Var(k) => self.vars[*k].da_volta,
+                        Posicao::Resto(k) => conta(k),
+                        Posicao::Var(k) => {
+                            let v = &self.vars[*k];
+                            v.da_volta || v.resto_de.as_ref().is_some_and(conta)
+                        }
                         Posicao::Campo(c) => self.campos_da_volta.contains(c),
                     }
             });
@@ -2211,11 +2233,41 @@ fn da_volta(e: &Expr) -> bool {
             ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) => so_soma(a) && so_soma(b),
             ExprK::Binaria(OpBin::Resto, a, _) => so_soma(a),
             ExprK::Binaria(..) => false,
-            ExprK::Chamada { args, .. } => args.len() <= 1,
+            // o código de uma letra é um espalhamento; o tamanho, uma volta
+            ExprK::Chamada { funcao, args } => {
+                args.is_empty()
+                    || matches!(&funcao.tipo, ExprK::Nome(n) if n == "tamanho" || n == "comprimento")
+            }
             _ => true,
         }
     }
     matches!(&tirar(e).tipo, ExprK::Binaria(OpBin::Soma | OpBin::Sub, ..)) && so_soma(e)
+}
+
+/// `vez = (vez + sentido * passo) % n`: a variável anda a partir dela mesma.
+fn da_volta_de(e: &Expr, nome: &str) -> bool {
+    fn soma_com(e: &Expr, nome: &str) -> bool {
+        match &tirar(e).tipo {
+            ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) => {
+                soma_com(a, nome) || soma_com(b, nome)
+            }
+            ExprK::Nome(n) => n == nome,
+            _ => false,
+        }
+    }
+    matches!(&tirar(e).tipo, ExprK::Binaria(OpBin::Resto, a, _)
+        if matches!(tirar(a).tipo, ExprK::Binaria(..)) && soma_com(a, nome) && !cita_codigo(a))
+}
+
+/// A conta usa o código de uma letra?
+fn cita_codigo(e: &Expr) -> bool {
+    match &tirar(e).tipo {
+        ExprK::Binaria(_, a, b) => cita_codigo(a) || cita_codigo(b),
+        ExprK::Chamada { funcao, args } => {
+            !args.is_empty() && !matches!(&funcao.tipo, ExprK::Nome(n) if n == "tamanho")
+        }
+        _ => false,
+    }
 }
 
 /// `conta + n`, quando a conta é um dobro.
