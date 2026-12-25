@@ -1,0 +1,46 @@
+// o trem conta os vagoes, e um conferente feito a mao anda de um em um
+classe Vagao {
+    carga: texto;
+    peso: inteiro;
+    atras: Vagao? = nulo;
+    construtor(carga: texto, peso: inteiro) {
+        isto.carga = carga;
+        isto.peso = peso;
+    }
+}
+
+classe Conferente implementa Iterador<Vagao> {
+    daVez: Vagao?;
+    construtor(daVez: Vagao?) { isto.daVez = daVez; }
+    temProximo(): logico { retorna isto.daVez != nulo; }
+    proximo(): Vagao {
+        var este = isto.daVez!;
+        isto.daVez = este.atras;
+        retorna este;
+    }
+}
+
+classe Trem implementa Iteravel<Vagao> {
+    frente: Vagao? = nulo;
+    cauda: Vagao? = nulo;
+    total: inteiro = 0;
+
+    engata(carga: texto, peso: inteiro) {
+        var v = novo Vagao(carga, peso);
+        se isto.cauda == nulo { isto.frente = v; } senao { isto.cauda!.atras = v; }
+        isto.cauda = v;
+        isto.total += 1;
+    }
+
+    iterador(): Iterador<Vagao> { retorna novo Conferente(isto.frente); }
+}
+
+var trem = novo Trem();
+trem.engata("soja", 40);
+trem.engata("milho", 35);
+trem.engata("ferro", 90);
+var pesado = 0;
+para cada v em trem {
+    se nao (v.peso < 50) { pesado += v.peso; }
+}
+escreva(trem.total, "vagoes, carga pesada", pesado);
