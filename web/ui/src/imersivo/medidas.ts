@@ -241,6 +241,8 @@ function ultimoUso(passos: Passo[]): (i: number, k: number, nome: string) => boo
  */
 export function anotarEspera(passos: Passo[]) {
   const usa = ultimoUso(passos);
+  // numa recursão, o que cada andar guardou já está na linha das chamadas, em cima
+  const recursivas = new Set(passos.flatMap((p) => { const f = p.quadros[p.quadros.length - 1]?.funcao; return p.quadros.slice(0, -1).some((q) => q.funcao === f) ? [f] : []; }));
   const viam: { letras: EmLetras[]; desenhos: Map<number, Desenho>; daLinha: string[]; recebidos: Set<string | undefined> }[] = [];
   for (const [agora, p] of passos.entries()) {
     const n = p.quadros.length;
@@ -265,7 +267,7 @@ export function anotarEspera(passos: Passo[]) {
       for (const [id, d] of viam[k]?.desenhos ?? []) if (!quais.has(id)) quais.set(id, d);
       // as contas de quem chamou: a linha que espera, ou uma depois dela, ainda vai usar estas variáveis
       for (const v of p.quadros[k].variaveis)
-        if ((viam[k]?.daLinha.includes(v.nome) ? !viam[k + 1]?.recebidos.has(v.valor.texto) : usa(agora, k, v.nome)) && !ehRef(v.valor) && v.valor.tipo !== 'nulo' && !daqui.has(v.nome) && !globais.has(v.nome)) {
+        if ((viam[k]?.daLinha.includes(v.nome) ? !viam[k + 1]?.recebidos.has(v.valor.texto) : !recursivas.has(p.quadros[k].funcao) && usa(agora, k, v.nome)) && !ehRef(v.valor) && v.valor.tipo !== 'nulo' && !daqui.has(v.nome) && !globais.has(v.nome)) {
           daqui.add(v.nome);
           variaveis.push(v);
         }
