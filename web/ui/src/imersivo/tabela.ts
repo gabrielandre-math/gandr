@@ -6,7 +6,7 @@ import { chaoDe, letraDoMapa } from './casas';
 import { emCasa } from './nome';
 import type { Bloco } from './planta';
 import { resumo } from '../paineis/usosDaGrade';
-import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, nota, num, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
+import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, noBloco, nota, num, sozinho, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
 
 /** Dicionário: a chave e o valor, um par ao lado do outro. */
 export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Bloco[] {
@@ -138,7 +138,7 @@ export function blocosDeTabela(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t
         for (let c = c0; c < c1 && linhasDela.length; c++) {
           const aqui = js.some((a) => a.valor === c);
           m.set(`num:${d.id}:1:${c}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima, texto: nomeDaColuna(c), tam: aqui ? 25 : 20, apagado: aqui ? 0 : d.chavesDasColunas ? 0.25 : 0.6 }));
-          js.forEach((a, i) => a.valor === c && m.set(`indice:${d.id}:1:${a.nome}`, novo({ forma: 'texto', x: x0 + (c - c0) * passoX, y: emCima - 32 - f[i] * 30, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
+          js.forEach((a, i) => a.valor === c && m.set(`indice:${d.id}:1:${a.nome}`, novo({ forma: 'texto', x: sozinho(js, f, a) ? noBloco(x0 + (c - c0) * passoX, a.nome, x, W) : x0 + (c - c0) * passoX, y: emCima - 32 - f[i] * 30, texto: a.nome, tam: 26, peso: 700, camada: 3 })));
         }
         if (!linhasDela.length) m.set(`vazio:${d.id}`, novo({ x: primeira, y: y0, w, h: alto, oco: 1, apagado: 0.4 }));
         for (const [eixo, q] of [daLinha, daColuna].entries()) {

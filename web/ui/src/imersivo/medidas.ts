@@ -714,3 +714,10 @@ export function titulo(m: Atores, d: Desenho, x: number, y: number, anc: Ator['a
   if (larguraDe(t.length, 25) > W) [x, anc] = [x + W / 2, 'c'];
   m.set(`bloco:${d.id}`, novo({ forma: 'texto', x, y, anc, texto: t, tam: 25, peso: 600, apagado: 0.2 }));
 }
+/** Um nome comprido na primeira ou na última casa, `j % tamanho(chave)`, chega para dentro do vetor em vez de invadir o vizinho. */
+export const noBloco = (x: number, nome: string, meio: number, W: number) => {
+  const sobra = W / 2 - larguraDe(nome.length, 26) / 2;
+  return nome.length < 8 ? x : sobra <= 0 ? meio : Math.min(meio + sobra, Math.max(meio - sobra, x));
+};
+/** Nenhum outro nome na mesma fileira que `a`. */
+export const sozinho = <T,>(xs: T[], fileira: number[], a: T) => xs.every((o, i) => o === a || fileira[i] !== fileira[xs.indexOf(a)]);

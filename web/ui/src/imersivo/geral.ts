@@ -11,7 +11,7 @@ import { ehRef, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, type Bloco } from './planta';
 import { comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, unir, type Vagas } from './vagas';
-import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, recolher, type Recolhida } from './caixas';
+import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, osQueCabem, recolher, type Recolhida } from './caixas';
 import { atras, pelosVaos } from './desvio';
 import { arrumarObjetos, blocoDeObjetos, curva, daCasa, type Objetos, reunirObjetos, soltosDe } from './cartoes';
 import { acharGuardados, medidaDoGuardado } from './guardados';
@@ -433,7 +433,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const ms = montagens(e, quais);
     const tem = temObjetos(p) && (!quais || quais.has(OBJETOS));
     if (tem) comObjetos(ms, formasDosObjetos(e));
-    else if (temObjetos(p)) recolhidas.push({ id: 'objetos', nome: 'objetos', texto: cortar([...new Set(soltos(p).map((id) => nomeDeObjeto(p, id)))].join(', '), estreita ? 30 : 38) });
+    else if (temObjetos(p)) recolhidas.push({ id: 'objetos', nome: 'objetos', texto: osQueCabem([...new Set(soltos(p).map((id) => nomeDeObjeto(p, id)))], estreita ? 30 : 38) });
     const daAnonima = nomesDaAnonima(p);
     const noVertice = nosVertices(p, quais);
     // o que já tem o nome escrito em algum bloco à vista não ganha caixa

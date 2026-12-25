@@ -3,7 +3,7 @@ import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { novo } from './arranjo';
 import type { Apontado, Desenho, Valor } from './rastro';
 import type { Bloco } from './planta';
-import { cabeNoVetor, CASA, casasAVista, CURTO, divisoes, type EmLetras, emQueCasa, escritaDe, fileirasEm, FORA, foraDoTrecho, janela, larguraDe, LETRA, medidaDaCasa, nota, num, tamanhoDaCasa, type Tamanhos, textoDoTitulo, titulo, VAO } from './medidas';
+import { cabeNoVetor, CASA, casasAVista, CURTO, divisoes, type EmLetras, emQueCasa, escritaDe, fileirasEm, FORA, foraDoTrecho, janela, larguraDe, LETRA, medidaDaCasa, noBloco, nota, num, sozinho, tamanhoDaCasa, type Tamanhos, textoDoTitulo, titulo, VAO } from './medidas';
 
 /** Do fim de uma fila ao começo dela, por cima: o programa dá a volta ali. */
 const voltaDaFila = (x0: number, x1: number, yDe: number, yAte: number, topo: number) =>
@@ -14,12 +14,6 @@ const voltaDaFila = (x0: number, x1: number, yDe: number, yAte: number, topo: nu
  * só enquanto a letra continuar de um tamanho que se lê.
  */
 const cabeNumaLinha = (n: number, w: number, estreita: boolean) => (n <= 8 && w <= (estreita ? 1180 : 3000)) || (n <= CURTO[estreita ? 'telefone' : 'pc'] && w <= (estreita ? 860 : 1700));
-/** Um nome comprido na primeira ou na última casa, `j % tamanho(chave)`, chega para dentro do vetor em vez de invadir o vizinho. */
-const noBloco = (x: number, nome: string, meio: number, W: number) => {
-  const sobra = W / 2 - larguraDe(nome.length, 26) / 2;
-  return nome.length < 8 ? x : sobra <= 0 ? meio : Math.min(meio + sobra, Math.max(meio - sobra, x));
-};
-const sozinho = <T,>(xs: T[], fileira: number[], a: T) => xs.every((o, i) => o === a || fileira[i] !== fileira[xs.indexOf(a)]);
 /** A altura de uma casa quando falta lugar. */
 const BAIXA = 50;
 
@@ -187,7 +181,7 @@ export function blocosDeLetras(x: EmLetras, t: Tamanhos, estreita: boolean): Blo
       id: `${linhas}`,
       w: Math.max(W, 180) + antes + depois,
       h: H,
-      perde: linhas < 2 ? 0 : maximo <= CURTO[estreita ? 'telefone' : 'pc'] ? 0.34 + 0.08 * linhas : 0.04 * linhas,
+      perde: linhas < 2 ? 0 : maximo <= CURTO[estreita ? 'telefone' : 'pc'] ? 0.34 + 0.08 * linhas : 0.08 * (linhas - 1),
       nomes: new Set([x.nome, ...x.indices.filter((i) => !i.campo).map((i) => i.nome)]),
       por(m, cx, cy) {
         const [x0, y0] = [cx - W / 2 + (antes - depois) / 2, cy - H / 2 + 44];

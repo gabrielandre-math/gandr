@@ -194,6 +194,13 @@ const TIRA = 46;
 const VAO_DA_TIRA = 5;
 /** O que pode virar tira: vetor, tupla, conjunto e dicionário. */
 export const viraTira = (d: Desenho, p: Passo) => !d.cena && d.forma !== 'matriz' && !!(p.montao[String(d.id)]?.itens || p.montao[String(d.id)]?.entradas);
+/** Os itens que cabem inteiros, e a conta dos outros: um nome cortado no meio não diz qual é. */
+export function osQueCabem(xs: string[], letras: number): string {
+  const conta = (n: number) => (n < xs.length ? (n ? `, +${xs.length - n}` : `${xs.length} itens`) : '');
+  let n = xs.length;
+  while (n > 0 && xs.slice(0, n).join(', ').length + conta(n).length > letras) n--;
+  return n || xs.length !== 1 ? xs.slice(0, n).join(', ') + conta(n) : cortar(xs[0], letras);
+}
 export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos, estreita: boolean): Recolhida {
   const p = e.passo;
   const o = p.montao[String(d.id)];
@@ -224,7 +231,7 @@ export function recolher(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tama
     return { id: d.id, nome, texto: '', tira: { casas, de, total: linhas.length, w, par: 0, n, vazia: `vazio:${d.id}` } };
   }
   const pecas = d.cena?.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && (!q.papel || q.papel === 'valor'))) && q.texto).map((q) => q.texto!) ?? [];
-  const texto = d.cena && !o?.itens ? [...new Set(pecas)].join(', ') || 'sem itens' : o?.itens && o.tipo !== 'tupla' ? semOMeio(o.itens, p, letras, o.tipo === 'conjunto') : o ? emTexto({ ref: d.id }, p) : '';
+  const texto = d.cena && !o?.itens ? osQueCabem([...new Set(pecas)], letras) || 'sem itens' : o?.itens && o.tipo !== 'tupla' ? semOMeio(o.itens, p, letras, o.tipo === 'conjunto') : o ? emTexto({ ref: d.id }, p) : '';
   return { id: d.id, nome, texto: cortar(texto, letras) };
 }
 /** Quantas ficam à vista recolhidas; das outras fica a conta. */
