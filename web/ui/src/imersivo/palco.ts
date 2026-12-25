@@ -1014,6 +1014,7 @@ export class Palco {
       passos: () => this.passos,
       agora: () => (this.evs.length ? this.onde().i : -1),
       tocando: () => this.tocando,
+      respostas: () => ({ certas: [...this.respondidas.values()].filter(Boolean).length, total: this.respondidas.size }),
       // para com o acontecimento inteiro à vista, e não no meio dele
       pausar: () => {
         if (!this.tocando || !this.evs.length) return;
