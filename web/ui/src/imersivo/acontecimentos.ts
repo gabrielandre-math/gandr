@@ -1414,8 +1414,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const usa = [...lidas(false), ...new Set(chavesDitas), ...(b.letras ?? []).flatMap((x) => x.marcas.lidas.flatMap(([de, ate]) => Array.from({ length: Math.min(20, ate - de + 1) }, (_, i) => `letra:${x.nome}:${de + i}`)))];
     const feitos = new Set<number>();
     // o que mapear e filtrar juntaram já encheu item por item
-    const juntou = ps[k].pronta?.resultado?.id;
-    if (juntou !== undefined && b.pronta?.resultado?.id !== juntou) feitos.add(juntou);
+    const juntou = ps[k].pronta?.resultado?.id ?? ps[k].desenhos.findLast((d) => d.enche)?.id;
+    if (juntou !== undefined && b.pronta?.resultado?.id !== juntou && !b.desenhos.some((d) => d.id === juntou && d.enche)) feitos.add(juntou);
     const ehFuncao = (v: Valor) => ehRef(v) && b.montao[String(v.ref)]?.tipo === 'funcao';
     // o fim de um procedimento: o que ele mudou aparece antes de ele voltar
     const noFim = voltou && !devolve;
@@ -1823,9 +1823,13 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const nova = ultima && !conta && c?.papel === 'guarda' ? /^(?:(?:var|const)\s+)?([\p{L}_][\p{L}\d_]*)\s*(?::[^=]*)?=\s*[\p{L}\d_.!?]+\(/u.exec((de(a.arquivo)[c.linha - 1] || '').slice(c.coluna - 1))?.[1] : undefined;
         const guardado = nova && variavel(b, nova) && (variavel(b, nova)!.texto ?? falar(variavel(b, nova)!, b)) === v ? nova : undefined;
         if (guardado) jaGuardou = guardado;
-        if (calado && d === A - 1) {
+        // `filtrar((a) => combina(molde, a))`: a função escrita ali só passa a resposta adiante, e quem a usa é a pronta
+        const adiante = (n: number) => (n > 0 && a.quadros[n - 1]?.funcao === 'anônima' && a.quadros.length > n ? porAltura[n]?.pronta : undefined);
+        const doItem = !item && v !== undefined ? adiante(d + 1) : undefined;
+        if ((calado && d === A - 1) || (d === A - 1 && d > ate && v !== undefined && !etapas.length && adiante(d))) {
           // quem chamou é a função pronta, que ainda tem o que fazer com a resposta
-        } else if (item && d === A - 1) por(k, 'volta', para, 1100, fraseDoItem(item, a, v), { valor: v === undefined ? undefined : encurtar(v, 22), marco: 'retorno', ...lugar });
+        } else if (doItem) por(k, 'volta', para, 1100, fraseDoItem(doItem, porAltura[d + 1], v), { valor: encurtar(v!, 22), marco: 'retorno', ...lugar });
+        else if (item && d === A - 1) por(k, 'volta', para, 1100, fraseDoItem(item, a, v), { valor: v === undefined ? undefined : encurtar(v, 22), marco: 'retorno', ...lugar });
         else if (a.pronta && d === A - 1 && v !== undefined) {
           const [diz, fim] = fraseDoItem(a.pronta, a, v);
           por(k, 'volta', para, 1300, [comparaDois(a.pronta) ? `${a.pronta.nome} recebe ${diz}` : diz, fim], { valor: encurtar(v, 22), todo: v, marco: 'retorno', ...lugar });
@@ -2137,10 +2141,14 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     // `t = fila.tira()`: quando a variável recebe o valor, ele já saiu da fila
     const daVariavel = ditos.find((x) => x.nomes.some((n) => !deFora.has(n)))?.em ?? Infinity;
     for (const x of ditos) if (x.ids.length) x.em = Math.min(x.em, daVariavel);
-    const vistos = new Map<Passo, Passo>();
+    let vistos = new Map<Passo, Passo>();
+    let faltavam = 0;
     for (let i = antesDaqui; i < saida.length - 1 && ditos.length; i++) {
       const { para } = saida[i];
       const faltam = ditos.filter((x) => x.em > i);
+      // `caso Pergunte(q, s, n)`: cada variável aparece quando a frase dela chega
+      if (faltam.length !== faltavam) vistos = new Map();
+      faltavam = faltam.length;
       const [nomes, ids] = [new Set(faltam.flatMap((x) => x.nomes)), new Set(faltam.flatMap((x) => x.ids))];
       if (!nomes.size && !ids.size) continue;
       const chave = para.passo;

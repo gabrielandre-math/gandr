@@ -45,6 +45,11 @@ export function comNomesDeQuemVoltou(d: Desenho, dele: Desenho, p: Passo): Desen
     const v = variavel(p, x.nome) ?? campos.map((c) => c[campo]).find(Boolean);
     // a pilha ficou vazia durante a chamada: `topo` não aponta para mais ninguém
     if (/^o\d+$/.test(x.no) && v?.tipo === 'nulo') return [];
+    // `g` era de um bloco que já fechou: na volta ela não existe mais
+    if (/^o\d+$/.test(x.no) && !v && /^[\p{L}_][\p{L}\d_]*$/u.test(x.nome) && !p.quadros.some((q) => q.variaveis.some((o) => o.nome === x.nome)) && !Object.values(p.montao).some((o) => o.campos?.[x.nome])) return [];
+    // num monte, a variável diz a posição, e o nome fica no item que está nela agora
+    const naPosicao = v?.tipo === 'inteiro' ? p.montao[String(d.id % 1e9)]?.itens?.[Number(v.texto)] : undefined;
+    if (ehRef(naPosicao) && nos.has(`o${naPosicao.ref}`)) return [{ ...x, no: `o${naPosicao.ref}`, era: x.no }];
     const no = /^o\d+$/.test(x.no) && ehRef(v) && !eram.some((o) => o !== x && o.nome === x.nome) ? `o${v.ref}` : x.no;
     return nos.has(no) ? [{ ...x, no, era: x.no }] : [];
   });
