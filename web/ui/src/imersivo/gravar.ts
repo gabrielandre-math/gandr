@@ -133,6 +133,28 @@ function arredondarReais(p: Passo, feitas: Set<object>, restos: Set<string>, ant
   for (const d of p.desenhos) for (const x of [d, d.rede]) for (const q of x?.cena?.pecas ?? []) if (q.texto) q.texto = curtos(q.texto);
 }
 
+/**
+ * O objeto que comanda um `para cada` não tem nome, e entre uma volta e outra
+ * nada do programa o alcança. Ele estava lá o tempo todo: o que some depois de
+ * uma chamada dele e volta igual, na chamada seguinte, continua na cena.
+ */
+function iteradoresEmEspera(passos: Passo[]) {
+  const [saiu, deles] = [new Map<number, number>(), new Set<number>()];
+  passos.forEach((p, i) => {
+    const antes = passos[i - 1];
+    for (const id of deles) if (antes?.montao[String(id)] && !p.montao[String(id)]) saiu.set(id, i);
+    const meu = p.quadros[p.quadros.length - 1]?.variaveis.find((v) => v.nome === 'isto')?.valor.ref;
+    if (meu === undefined) return;
+    deles.add(meu);
+    const de = saiu.get(meu);
+    if (de === undefined) return;
+    saiu.delete(meu);
+    const [era, agora] = [passos[de - 1].montao[String(meu)], p.montao[String(meu)]];
+    if (era?.classe !== agora?.classe || JSON.stringify(era?.campos) !== JSON.stringify(agora?.campos)) return;
+    for (const x of passos.slice(de, i)) x.montao = { ...x.montao, [String(meu)]: era };
+  });
+}
+
 /** O último de uma corrente de classes diferentes pode não ter o campo que liga: ele não ganha a casa da seta nem o nulo. */
 function semSetaDeQuemNaoLiga(passos: Passo[]) {
   for (const p of passos)
@@ -708,6 +730,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       voltamDaPausa(todos);
       vetoresDasPausadas(todos);
       abrirConstrutores(todos, linhas);
+      iteradoresEmEspera(todos);
       dentroDasProntas(todos, linhas);
       semClasseNosNos(todos);
       anotarNomes(todos);
