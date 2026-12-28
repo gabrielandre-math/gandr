@@ -183,7 +183,9 @@ function notasLivres(c: Cena): Cena {
       const perto = Math.min(Math.PI, ...saem.map((a) => Math.abs(Math.atan2(Math.sin(a - angulo), Math.cos(a - angulo)))));
       const bate = [...nos.filter((x) => x !== no).map(pesoDe), ...postos].some((x) => Math.abs(x.x - p.x) < (x.w + p.w) / 2 + 3 && Math.abs(x.y - p.y) < (x.h + p.h) / 2 + 2);
       const ponta = linhas.some((q) => q.seta && Math.abs(q.pontos![q.pontos!.length - 1][0] - p.x) < p.w / 2 + 3 && Math.abs(q.pontos![q.pontos!.length - 1][1] - p.y) < p.h / 2 + 6);
-      return (perto > abre ? 1 : perto / abre) - (bate ? 5 : 0) - (ponta ? 0.5 : 0) - Math.min(0.6, linhas.reduce((n, q) => n + atras(q.pontos!, [p], 0), 0) / 40);
+      // no vão entre dois nós vizinhos, não se sabe de qual dos dois ele é
+      const doVizinho = Math.abs(Math.sin(angulo)) < 0.1 && nos.some((x) => { const v = pesoDe(x); return x !== no && Math.abs(v.y - p.y) < (v.h + p.h) / 2 && Math.abs(v.x - p.x) - (v.w + p.w) / 2 < 16; });
+      return (perto > abre ? 1 : perto / abre) - (bate ? 5 : 0) - (doVizinho ? 0.45 : 0) - (ponta ? 0.5 : 0) - Math.min(0.6, linhas.reduce((n, q) => n + atras(q.pontos!, [p], 0), 0) / 40);
     };
     const embaixo: Peso = { x: o.x, y: o.y + o.h / 2 + 5 + h / 2, w, h };
     const lugares: [Peso, number, number, 'middle' | 'start' | 'end'][] = [
