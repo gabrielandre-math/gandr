@@ -387,6 +387,10 @@ pub struct Passeio {
     /// Numa lista de saltos, as ligações de cada nó, do andar 0 para cima
     /// (vazio nas outras listas).
     pub torres: Vec<Vec<Seta>>,
+    /// Em duas direções (`seguinte` e `abaixo`), a coluna de cada nó; o andar
+    /// dele é a fileira, e as setas `anterior` são as que descem (vazio nas
+    /// outras listas).
+    pub colunas: Vec<usize>,
     /// Os nós soltos dividem as linhas (no modo de assistir).
     pub lado_a_lado: bool,
 }

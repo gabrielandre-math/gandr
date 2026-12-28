@@ -484,6 +484,12 @@ pub enum FormaDosNos {
     Lista {
         proximo: String,
     },
+    /// Correntes em fileiras, com uma segunda ligação que desce de uma para a
+    /// outra: a lista de saltos feita de nós, a malha de nós.
+    Correntes {
+        proximo: String,
+        abaixo: String,
+    },
     ListaDupla {
         proximo: String,
         anterior: String,
@@ -525,6 +531,7 @@ pub fn forma_dos_nos(papeis: &[&Papeis], ligas: &[Liga]) -> (FormaDosNos, String
     match &f {
         FormaDosNos::Lista { proximo } => campos.push(proximo),
         FormaDosNos::ListaDupla { proximo, anterior } => campos.extend([&**proximo, anterior]),
+        FormaDosNos::Correntes { proximo, abaixo } => campos.extend([&**proximo, abaixo]),
         FormaDosNos::Irmaos { filho, irmao } => campos.extend([&**filho, irmao]),
         FormaDosNos::Binaria { esquerda, direita } => campos.extend([&**esquerda, direita]),
         _ => {
@@ -644,6 +651,94 @@ fn decidir(papeis: &[&Papeis], ligas: &[Liga]) -> FormaDosNos {
     }
 }
 
+/// Um nó recebe uma ligação de cada campo, e as fileiras de um continuam em
+/// ordem quando o outro desce de uma para a outra?
+pub(super) fn muda_de_corrente(a: &str, b: &str, ligas: &[Liga]) -> bool {
+    let chegam = |c: &str| -> HashSet<u64> {
+        let daqui = ligas.iter().filter(|l| l.campo == c);
+        daqui.map(|l| l.para).collect()
+    };
+    !chegam(a).is_disjoint(&chegam(b)) && em_correntes(a, b, ligas).is_some()
+}
+
+/// A fileira e a coluna de cada nó ligado: as ligações `anda` correm na
+/// fileira, e as `desce` ficam na vertical. Nada quando os nós não formam isso.
+pub(super) fn em_correntes(
+    anda: &str,
+    desce: &str,
+    ligas: &[Liga],
+) -> Option<HashMap<u64, (usize, usize)>> {
+    // cada nó recebe no máximo uma de cada campo
+    let mut vindas: HashSet<(&str, u64)> = HashSet::new();
+    let mut nos: Vec<u64> = Vec::new();
+    for l in ligas.iter().filter(|l| l.campo == anda || l.campo == desce) {
+        if l.de == l.para || !vindas.insert((&l.campo, l.para)) {
+            return None;
+        }
+        nos.extend([l.de, l.para]);
+    }
+    nos.sort_unstable();
+    nos.dedup();
+    // os nós que `junta` liga formam um grupo só, e `separa` leva de um grupo
+    // para um que vem depois: o número é o do caminho mais comprido até ele
+    let numerar = |junta: &str, separa: &str| -> Option<HashMap<u64, usize>> {
+        let mut grupo: HashMap<u64, u64> = nos.iter().map(|n| (*n, *n)).collect();
+        let vai: HashMap<u64, u64> = ligas
+            .iter()
+            .filter(|l| l.campo == junta)
+            .map(|l| (l.de, l.para))
+            .collect();
+        let chegam: HashSet<u64> = vai.values().copied().collect();
+        let mut postos = 0;
+        for n in nos.iter().filter(|n| !chegam.contains(n)) {
+            let mut x = Some(*n);
+            while let Some(id) = x {
+                grupo.insert(id, *n);
+                postos += 1;
+                x = vai.get(&id).copied();
+            }
+        }
+        if postos < nos.len() {
+            return None;
+        }
+        let passa: Vec<(u64, u64)> = ligas
+            .iter()
+            .filter(|l| l.campo == separa)
+            .map(|l| (grupo[&l.de], grupo[&l.para]))
+            .collect();
+        let mut espera: HashMap<u64, usize> = HashMap::new();
+        let mut saem: HashMap<u64, Vec<u64>> = HashMap::new();
+        for (de, para) in &passa {
+            *espera.entry(*para).or_default() += 1;
+            saem.entry(*de).or_default().push(*para);
+        }
+        let mut lugar: HashMap<u64, usize> = HashMap::new();
+        let comecos = nos
+            .iter()
+            .filter(|n| grupo[n] == **n && !espera.contains_key(n));
+        let mut fila: Vec<u64> = comecos.copied().collect();
+        let mut prontos = 0;
+        while let Some(g) = fila.pop() {
+            prontos += 1;
+            let k = *lugar.entry(g).or_default();
+            for para in saem.get(&g).into_iter().flatten() {
+                let q = lugar.entry(*para).or_default();
+                *q = (*q).max(k + 1);
+                let e = espera.get_mut(para)?;
+                *e -= 1;
+                if *e == 0 {
+                    fila.push(*para);
+                }
+            }
+        }
+        let grupos: HashSet<u64> = grupo.values().copied().collect();
+        (prontos == grupos.len()).then(|| nos.iter().map(|n| (*n, lugar[&grupo[n]])).collect())
+    };
+    let fileira = numerar(anda, desce)?;
+    let coluna = numerar(desce, anda)?;
+    Some(nos.iter().map(|n| (*n, (fileira[n], coluna[n]))).collect())
+}
+
 /// Três ou mais nós apontam para um só, ou isso acontece em mais de um lugar?
 /// Ao tirar um nó de uma lista, dois apontam para o mesmo por um instante.
 fn muitos_no_mesmo(ligas: &[&Liga]) -> bool {
@@ -681,6 +776,13 @@ fn com_dois_filhos(ligas: &[&Liga]) -> bool {
         *n.entry(l.de).or_default() += 1;
     }
     n.values().any(|&k| k >= 2)
+}
+
+/// Dois campos que o nome diz que são ida e volta, mas que os dados mostram que
+/// são os dois lados de uma árvore: ninguém volta, e alguém leva a dois.
+pub(super) fn abre_em_dois(a: &str, b: &str, ligas: &[Liga]) -> bool {
+    let todas: Vec<&Liga> = ligas.iter().collect();
+    !inversos(a, b, ligas) && arvore(&todas) && com_dois_filhos(&todas)
 }
 
 /// `a` e `b` são ida e volta: existe um par, e nenhum caso em contrário.
@@ -790,6 +892,46 @@ mod testes {
         // dois caminhos até o mesmo nó
         let (f, _) = forma_dos_nos(&[&p], &[liga(1, "a", 2), liga(1, "b", 3), liga(2, "a", 3)]);
         assert_eq!(f, FormaDosNos::Ligados);
+    }
+
+    #[test]
+    fn duas_correntes_ficam_em_fileiras_com_quem_desce_na_mesma_coluna() {
+        // 1 -> 3 em cima; 11 -> 12 -> 13 embaixo
+        let ls = [
+            liga(1, "vai", 3),
+            liga(1, "cai", 11),
+            liga(3, "cai", 13),
+            liga(11, "vai", 12),
+            liga(12, "vai", 13),
+        ];
+        assert!(muda_de_corrente("vai", "cai", &ls));
+        let p = em_correntes("vai", "cai", &ls).unwrap();
+        assert_eq!((p[&1], p[&3]), ((0, 0), (0, 2)));
+        assert_eq!((p[&11], p[&12], p[&13]), ((1, 0), (1, 1), (1, 2)));
+        // quem desce trocado de ordem não forma fileiras
+        let ls = [
+            liga(1, "vai", 3),
+            liga(1, "cai", 13),
+            liga(3, "cai", 11),
+            liga(11, "vai", 12),
+            liga(12, "vai", 13),
+        ];
+        assert!(!muda_de_corrente("vai", "cai", &ls));
+    }
+
+    #[test]
+    fn dois_lados_que_ninguem_volta_sao_uma_arvore() {
+        assert!(abre_em_dois(
+            "antes",
+            "depois",
+            &[liga(1, "antes", 2), liga(1, "depois", 3)]
+        ));
+        let volta = [
+            liga(1, "depois", 2),
+            liga(2, "antes", 1),
+            liga(2, "depois", 3),
+        ];
+        assert!(!abre_em_dois("antes", "depois", &volta));
     }
 
     #[test]

@@ -387,6 +387,7 @@ pub fn montar(d: &Desenho) -> Cena {
             passeio,
         } => match passeio {
             Some(p) if !p.torres.is_empty() => lista_de_saltos(&mut m, x, y, p),
+            Some(p) if !p.colunas.is_empty() => correntes(&mut m, x, y, p),
             Some(p) => lista_do_passo(&mut m, x, y, *dupla, p),
             None => lista(&mut m, x, y, nos, *dupla, *volta, inicio, fim.as_ref()),
         },

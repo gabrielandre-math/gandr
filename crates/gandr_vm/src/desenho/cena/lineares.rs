@@ -1128,12 +1128,27 @@ pub(super) fn lista_de_saltos(m: &mut Montagem, x: f64, y: f64, p: &Passeio) {
             let de = (bx + w / 2.0, altura(by, k));
             let ate = (tx, altura(ty, k.min(cabe)));
             m.u(s.uso);
-            m.k(format!("{chave}>{}.{k}", chaves[para])).linha(
-                vec![de, ate],
-                true,
-                false,
-                Vec::new(),
-            );
+            // um nó que ainda não está neste andar fica no meio do caminho: a
+            // seta passa por cima dele
+            let no_meio = (s.de + 1..para).map(|i| p.torres[i].len());
+            let teto = no_meio.filter(|alto| *alto > k).max();
+            let pontos = match teto.filter(|_| by == ty) {
+                Some(alto) => {
+                    let por_cima = by - ANDAR * alto as f64 - 5.0;
+                    let (sobe, desce) = (bx + w + 7.0, tx - 11.0);
+                    vec![
+                        de,
+                        (sobe, de.1),
+                        (sobe, por_cima),
+                        (desce, por_cima),
+                        (desce, ate.1),
+                        ate,
+                    ]
+                }
+                None => vec![de, ate],
+            };
+            m.k(format!("{chave}>{}.{k}", chaves[para]))
+                .linha(pontos, true, false, Vec::new());
         }
     }
     for ((n, chave), (bx, by)) in p.nos.iter().zip(&chaves).zip(&postos) {
@@ -1152,6 +1167,72 @@ pub(super) fn lista_de_saltos(m: &mut Montagem, x: f64, y: f64, p: &Passeio) {
             })
             .collect();
         nomes_na_fila(m, &quem, [topo, abaixo][a] + ALTURA, false, "nome");
+    }
+}
+
+/// Correntes de nós que uma segunda ligação une: cada corrente numa fileira, e
+/// quem desce de uma para a outra na mesma coluna. Os nomes ficam em cima na
+/// primeira fileira e embaixo nas outras.
+pub(super) fn correntes(m: &mut Montagem, x: f64, y: f64, p: &Passeio) {
+    let elementos: Vec<Elemento> = p.nos.iter().map(|n| n.el.clone()).collect();
+    let chaves = chaves_do_passo("l", &elementos);
+    let textos: Vec<&str> = elementos.iter().map(|e| e.texto.as_str()).collect();
+    let w = largura_celula(&textos).max(34.0);
+    let x = x + recuo_dos_nomes(elementos.iter(), w);
+    let desce = |i: usize| p.setas.iter().any(|s| s.anterior && s.de == i);
+    let nomes = |i: usize| p.nos[i].el.nomes.len();
+    let mais = |em_cima: bool| {
+        let daqui = (0..p.nos.len()).filter(|&i| (p.nos[i].andar == 0) == em_cima);
+        daqui.map(nomes).max().unwrap_or(0)
+    };
+    let topo = y + 22.0 + ALTURA_NOME * mais(true).max(2) as f64;
+    let entre = ALTURA + 40.0 + ALTURA_NOME * mais(false).max(1) as f64;
+    let postos: Vec<(f64, f64)> = p
+        .nos
+        .iter()
+        .zip(&p.colunas)
+        .map(|(n, c)| {
+            let passo = w + VAO_NO + 6.0;
+            (x + *c as f64 * passo, topo + n.andar as f64 * entre)
+        })
+        .collect();
+    for s in &p.setas {
+        let Some(para) = s.para else { continue };
+        let ((ax, ay), (bx, by)) = (postos[s.de], postos[para]);
+        let pontos = if s.anterior {
+            vec![(ax + w / 2.0, ay + ALTURA), (bx + w / 2.0, by)]
+        } else {
+            vec![(ax + w, ay + ALTURA / 2.0), (bx, by + ALTURA / 2.0)]
+        };
+        m.u(s.uso);
+        m.k(format!("{}>{}", chaves[s.de], chaves[para]))
+            .linha(pontos, true, false, Vec::new());
+    }
+    for ((n, chave), (bx, by)) in p.nos.iter().zip(&chaves).zip(&postos) {
+        m.k(chave.clone());
+        casa(m, *bx, *by, w, &n.el);
+        if !n.fora {
+            m.ordem.push(chave.clone());
+        }
+    }
+    let ultimo = p.nos.iter().map(|n| n.andar).max().unwrap_or(0);
+    for a in 0..=ultimo {
+        let quem: Vec<Nomeado<'_>> = (0..p.nos.len())
+            .filter(|&i| p.nos[i].andar == a && nomes(i) > 0)
+            .map(|i| {
+                // a ligação que desce já ocupa o meio
+                let largo = p.nos[i].el.nomes.iter().map(|n| largura_nome(n));
+                let lado = if a > 0 && desce(i) {
+                    largo.fold(0.0, f64::max) / 2.0 + 8.0
+                } else {
+                    0.0
+                };
+                let c = postos[i].0 + w / 2.0 + lado;
+                (c, &p.nos[i].el.nomes[..], chaves[i].as_str())
+            })
+            .collect();
+        let borda = topo + a as f64 * entre + if a == 0 { 0.0 } else { ALTURA };
+        nomes_na_fila(m, &quem, borda, a == 0, "nome");
     }
 }
 

@@ -22,6 +22,7 @@ export function emPe(d: Desenho): Cena {
 function virar(c: Cena, apontam: [string, string][]): Cena {
   // os andares de uma lista de saltos só se entendem deitados
   if (c.pecas.some((q) => /\.p\d+$/.test(q.chave ?? ''))) return c;
+  if (c.pecas.some((q) => q.tipo === 'linha' && q.pontos?.length === 2 && /^o\d+>o\d+$/.test(q.chave ?? ''))) return virarCorrentes(c, apontam);
   // um bloco com várias casas anda como um nó só
   const doBloco = (q: Peca) => /^(o\d+):./.exec(q.chave ?? '')?.[1];
   const blocos = new Map<string, Peca>();
@@ -150,6 +151,40 @@ function virar(c: Cena, apontam: [string, string][]): Cena {
     });
   }
   return { ...c, largura: direita + 10, altura: fundo + 12, pecas };
+}
+
+/** Correntes em fileiras: cada uma desce a tela na sua coluna, e quem se liga de uma para a outra fica na mesma altura. */
+function virarCorrentes(c: Cena, apontam: [string, string][]): Cena {
+  const nos = c.pecas.filter((q) => q.tipo === 'caixa' && /^o\d+$/.test(q.chave ?? ''));
+  const [w, h] = [Math.max(...nos.map((q) => q.largura!)), nos[0].altura!];
+  const [xs, ys] = [(q: Peca) => q.x!, (q: Peca) => q.y!].map((de) => [...new Set(nos.map(de))].sort((a, b) => a - b));
+  const nomes = nomesDosNos({ apontam }).map(({ no, texto }) => ({ no, nome: texto.slice(5) }));
+  const primeiros = new Set(nos.filter((q) => q.y === ys[0]).map((q) => q.chave!));
+  const largo = (em: boolean) => Math.max(0, ...nomes.filter((n) => primeiros.has(n.no) === em).map((n) => n.nome.length * LETRA + 14));
+  const margem = Math.max(24, largo(true));
+  const onde = new Map(nos.map((q) => [q.chave!, { x: margem + w / 2 + ys.indexOf(q.y!) * (w + 46), y: 26 + h / 2 + xs.indexOf(q.x!) * (h + VAO - 6) }]));
+  const pecas = c.pecas.flatMap((q): Peca[] => {
+    const o = onde.get(q.chave ?? '');
+    if (o) return [{ ...q, x: o.x - w / 2, y: o.y - h / 2, largura: w }];
+    const [, de, para] = q.tipo === 'linha' ? (/^(o\d+)>(o\d+)$/.exec(q.chave ?? '') ?? []) : [];
+    const [a, b] = [onde.get(de), onde.get(para)];
+    if (!a || !b) return [];
+    return [{ ...q, pontos: a.x === b.x ? [[a.x, a.y + h / 2], [b.x, b.y - h / 2]] : [[a.x + w / 2, a.y], [b.x - w / 2, b.y]] }];
+  });
+  const postos = new Map<string, number>();
+  for (const { no, nome } of nomes) {
+    const [o, q] = [onde.get(no), c.pecas.find((x) => x.tipo === 'texto' && x.chave === `nome:${nome}`)];
+    if (!o || !q) continue;
+    const quantos = nomes.filter((n) => n.no === no).length;
+    const i = postos.get(no) ?? 0;
+    postos.set(no, i + 1);
+    // a ligação que vai para a outra coluna já ocupa o lado do nó
+    const sai = !primeiros.has(no) && pecas.some((x) => x.tipo === 'linha' && x.chave!.startsWith(`${no}>`) && x.pontos![1][0] > o.x);
+    const y = o.y + 4 + (sai ? -12 - (quantos - 1 - i) * 15.5 : (i - (quantos - 1) / 2) * 15.5);
+    pecas.push(primeiros.has(no) ? { ...q, x: o.x - w / 2 - 8, y, ancora: 'end' } : { ...q, x: o.x + w / 2 + 8, y, ancora: 'start' });
+  }
+  const postosDosNos = [...onde.values()];
+  return { ...c, largura: Math.max(...postosDosNos.map((o) => o.x)) + w / 2 + Math.max(10, largo(false)), altura: Math.max(...postosDosNos.map((o) => o.y)) + h / 2 + 12, pecas };
 }
 
 /** `deUm`: algum filho sozinho fica de um lado do pai. `poucos`: com menos de quatro nós, ela só é lista se mais tarde for. */

@@ -12,7 +12,10 @@ use std::rc::Rc;
 use gandr_diagnosticos::visualizar::Visualizar;
 
 use super::extrair::{normal, sem_aspas, Ctx};
-use super::reconhecer::{forma_dos_nos, papeis, para_frente, FormaDosNos, Liga, Papeis, TipoCampo};
+use super::reconhecer::{
+    abre_em_dois, em_correntes, forma_dos_nos, muda_de_corrente, papeis, para_frente, FormaDosNos,
+    Liga, Papeis, TipoCampo,
+};
 use super::{Aresta, Arvore, CorNo, Corpo, Desenho, Elemento, No, NoDeLista, Passeio, Seta, Usado};
 use crate::{Caixa, Txt, Visto};
 
@@ -1255,6 +1258,7 @@ impl<'a> Ctx<'a> {
                 FormaDosNos::Lista { .. }
                     | FormaDosNos::ListaDupla { .. }
                     | FormaDosNos::Andares { .. }
+                    | FormaDosNos::Correntes { .. }
             ),
             ligas: &todas,
             de_fora: comecos_de_fora(&daqui),
@@ -1304,6 +1308,9 @@ impl<'a> Ctx<'a> {
             FormaDosNos::Andares { proximos } => self
                 .lista_de_saltos(nos, &g, proximos)
                 .unwrap_or_else(|| self.nos_ligados(nos, &g, false)),
+            FormaDosNos::Correntes { proximo, abaixo } => self
+                .correntes(nos, &g, proximo, abaixo)
+                .unwrap_or_else(|| self.nos_ligados(nos, &g, true)),
             FormaDosNos::Lista { proximo } => {
                 self.lista_do_passo(nos, &g, proximo, None, entrada("inicio"), &entradas)
             }
@@ -1428,6 +1435,9 @@ impl<'a> Ctx<'a> {
                 });
             }
         }
+        if let Some(f) = self.por_dois_campos(classe, p, ligas) {
+            return Some(f);
+        }
         // só um dos dois tem um nome conhecido (`seg` e `ant`)
         let sem_lados = p.filhos.is_empty()
             && [&p.esquerda, &p.direita, &p.pai]
@@ -1485,6 +1495,43 @@ impl<'a> Ctx<'a> {
                 direita: b.clone(),
             }
         })
+    }
+
+    /// O que duas ligações são pelo que os dados mostram, e não pelo nome delas:
+    /// fileiras que descem de uma para a outra, ou os lados de uma árvore.
+    fn por_dois_campos(&self, classe: &str, p: &Papeis, ligas: &[Liga]) -> Option<FormaDosNos> {
+        if !p.filhos.is_empty() || p.pai.is_some() || p.esquerda.is_some() && p.direita.is_some() {
+            return None;
+        }
+        let primeira = ligas.first()?.de;
+        let Some(Caixa::Objeto { campos, .. }) = self.montao.get(&primeira).copied() else {
+            return None;
+        };
+        let campos: Vec<&str> = campos.iter().map(|(n, _)| &**n).collect();
+        let campos: Vec<&str> = campos.into_iter().filter(|n| p.eh_ligacao(n)).collect();
+        let [a, b] = campos[..] else {
+            return None;
+        };
+        if muda_de_corrente(a, b, ligas) {
+            let quantas = |c: &str| ligas.iter().filter(|l| l.campo == c).count();
+            let deita = match &p.proximo {
+                Some(x) => x == b,
+                None => quantas(b) > quantas(a),
+            };
+            let (a, b) = if deita { (b, a) } else { (a, b) };
+            return Some(FormaDosNos::Correntes {
+                proximo: a.to_string(),
+                abaixo: b.to_string(),
+            });
+        }
+        let ind = &self.classes.indicios;
+        let em_par = ind.em_par(classe, a) || ind.em_par(classe, b);
+        (p.proximo.is_some() && p.anterior.is_some() && !em_par && abre_em_dois(a, b, ligas)).then(
+            || FormaDosNos::Binaria {
+                esquerda: a.to_string(),
+                direita: b.to_string(),
+            },
+        )
     }
 
     /// Os papéis que o `@visualizar` da estrutura (ou do nó) dá aos campos.
@@ -1815,21 +1862,34 @@ impl<'a> Ctx<'a> {
             }
         }
         let na_fila = ordem.len();
+        // uma ligação para trás não é de uma lista de saltos
+        let em_ordem = |ordem: &[u64]| {
+            let lugar: HashMap<u64, usize> =
+                ordem.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+            ordem.iter().all(|n| {
+                let ligas = saem.get(n).into_iter().flatten();
+                ligas
+                    .into_iter()
+                    .all(|(p, _)| p.is_none_or(|p| lugar.get(&p) > lugar.get(n)))
+            })
+        };
+        // o que ainda não entrou na fila de baixo já fica na coluna que terá:
+        // com os valores em ordem, eles dizem qual é
+        let embaixo: Vec<u64> = std::iter::successors(Some(cabeca), |n| saem.get(n)?.first()?.0)
+            .take(nos.len())
+            .collect();
+        if embaixo.len() < na_fila {
+            if let Some(o) = self.pelos_valores(&embaixo, &ordem, g) {
+                if em_ordem(&o) {
+                    ordem = o;
+                }
+            }
+        }
         ordem.extend(nos.iter().copied().filter(|n| !postos.contains(n)));
-        if ordem.len() > MAXIMO_LISTA {
+        if ordem.len() > MAXIMO_LISTA || !em_ordem(&ordem) {
             return None;
         }
         let lugar: HashMap<u64, usize> = ordem.iter().enumerate().map(|(i, n)| (*n, i)).collect();
-        // uma ligação para trás não é de uma lista de saltos
-        let em_ordem = |n: &u64| {
-            saem.get(n)
-                .into_iter()
-                .flatten()
-                .all(|(p, _)| p.is_none_or(|p| lugar[&p] > lugar[n]))
-        };
-        if !ordem.iter().all(em_ordem) {
-            return None;
-        }
         let nos: Vec<NoDeLista> = ordem
             .iter()
             .enumerate()
@@ -1870,6 +1930,94 @@ impl<'a> Ctx<'a> {
                 nos,
                 setas: Vec::new(),
                 torres,
+                colunas: Vec::new(),
+            }),
+        })
+    }
+
+    /// Os nós de `ordem` com os que não estão em `embaixo` no lugar que o valor
+    /// deles diz, quando a fila de baixo está em ordem crescente depois do
+    /// começo (que pode ser uma sentinela).
+    fn pelos_valores(&self, embaixo: &[u64], ordem: &[u64], g: &Grupo<'_>) -> Option<Vec<u64>> {
+        let valor = |n: u64| {
+            let t = self.no_do_passo(n, g).texto;
+            (t.replace(',', ".").parse::<f64>().ok(), t)
+        };
+        let antes = |a: &(Option<f64>, String), b: &(Option<f64>, String)| match (a.0, b.0) {
+            (Some(x), Some(y)) => x < y,
+            _ => a.1 < b.1,
+        };
+        let mut fila: Vec<(u64, (Option<f64>, String))> =
+            embaixo.iter().map(|n| (*n, valor(*n))).collect();
+        if fila.len() < 2 || !fila[1..].windows(2).all(|p| !antes(&p[1].1, &p[0].1)) {
+            return None;
+        }
+        for &n in ordem.iter().filter(|n| !embaixo.contains(n)) {
+            let v = valor(n);
+            let depois = fila[1..].iter().position(|(_, x)| antes(&v, x));
+            fila.insert(depois.map_or(fila.len(), |k| k + 1), (n, v));
+        }
+        Some(fila.into_iter().map(|(n, _)| n).collect())
+    }
+
+    /// As fileiras de nós que uma segunda ligação une na vertical. O nó sem
+    /// ligação nenhuma espera embaixo, depois da última coluna.
+    fn correntes(&self, nos: &[u64], g: &Grupo<'_>, anda: &str, desce: &str) -> Option<Corpo> {
+        if nos.len() > MAXIMO_LISTA {
+            return None;
+        }
+        let mut lugar = em_correntes(anda, desce, g.ligas)?;
+        let fileiras = lugar.values().map(|p| p.0 + 1).max().unwrap_or(0);
+        let mut coluna = lugar.values().map(|p| p.1 + 1).max().unwrap_or(0);
+        let soltos: Vec<u64> = nos
+            .iter()
+            .copied()
+            .filter(|n| !lugar.contains_key(n))
+            .collect();
+        for n in &soltos {
+            lugar.insert(*n, (fileiras, coluna));
+            coluna += 1;
+        }
+        // duas sequências do mesmo andar que se encontrariam: a segunda desce
+        let mut ordem: Vec<u64> = nos.to_vec();
+        ordem.sort_by_key(|n| (lugar[n], *n));
+        let mut vistos: HashSet<(usize, usize)> = HashSet::new();
+        if !ordem.iter().all(|n| vistos.insert(lugar[n])) {
+            return None;
+        }
+        let indice: HashMap<u64, usize> = ordem.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+        let lista: Vec<NoDeLista> = ordem
+            .iter()
+            .map(|n| NoDeLista {
+                el: self.no_do_passo(*n, g),
+                andar: lugar[n].0,
+                virado: false,
+                fora: soltos.contains(n),
+            })
+            .collect();
+        let setas = g
+            .ligas
+            .iter()
+            .filter(|l| l.campo == anda || l.campo == desce)
+            .map(|l| Seta {
+                de: indice[&l.de],
+                para: Some(indice[&l.para]),
+                anterior: l.campo == desce,
+                uso: self.uso_da_ligacao(l.de, &l.campo),
+            })
+            .collect();
+        Some(Corpo::Lista {
+            nos: lista.iter().map(|n| n.el.clone()).collect(),
+            dupla: false,
+            volta: None,
+            inicio: String::new(),
+            fim: None,
+            passeio: Some(Passeio {
+                lado_a_lado: true,
+                nos: lista,
+                setas,
+                torres: Vec::new(),
+                colunas: ordem.iter().map(|n| lugar[n].1).collect(),
             }),
         })
     }
@@ -2578,7 +2726,9 @@ impl FormaDosNos {
 
     pub fn nome(&self) -> &'static str {
         match self {
-            FormaDosNos::Lista { .. } | FormaDosNos::Andares { .. } => "lista",
+            FormaDosNos::Lista { .. }
+            | FormaDosNos::Andares { .. }
+            | FormaDosNos::Correntes { .. } => "lista",
             FormaDosNos::ListaDupla { .. } => "lista_dupla",
             FormaDosNos::Binaria { .. } | FormaDosNos::Arvore | FormaDosNos::Irmaos { .. } => {
                 "árvore"
