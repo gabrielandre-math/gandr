@@ -198,12 +198,34 @@ const deLadoProntas = new WeakMap<Cena, Recuada | null>();
 export function deLado(d: Desenho, p?: Pick<Passo, 'montao'>): Recuada | null {
   const c = d.cena!;
   let r = deLadoProntas.get(c);
-  if (r === undefined) deLadoProntas.set(c, (r = recuar(c, d.apontam ?? [], !!d.irmaos, (pai, filho) => Object.entries(p?.montao[pai.slice(1)]?.campos ?? {}).find(([, v]) => ehRef(v) && `o${v.ref}` === filho)?.[0])));
+  if (r === undefined) deLadoProntas.set(c, (r = semGemeos(c, d.apontam ?? [], (c, apontam) => recuar(c, apontam, !!d.irmaos, (pai, filho) => Object.entries(p?.montao[pai.slice(1)]?.campos ?? {}).find(([, v]) => ehRef(v) && `o${v.ref}` === filho)?.[0]))));
   return r;
 }
 /** A ligação de um irmão para o seguinte corre deitada, com os dois na mesma linha. */
 export const deIrmao = (q: Peca) => q.tipo === 'linha' && !q.seta && /^o\d+>o\d+$/.test(q.chave ?? '') && q.pontos?.length === 2 && Math.abs(q.pontos[0][1] - q.pontos[1][1]) < 1;
 /** Quanto cada geração entra para a direita. */
+/** No meio de uma troca o mesmo objeto está em duas casas: cada nó ganha um número só dele enquanto a árvore se arruma. */
+function semGemeos(c: Cena, apontam: [string, string][], arrumar: (c: Cena, apontam: [string, string][]) => Recuada | null): Recuada | null {
+  const repetidos = c.pecas.filter((q) => /^o\d+~\d+$/.test(q.chave ?? ''));
+  if (!repetidos.length) return arrumar(c, apontam);
+  const outro = (k: string) => k.replace(/^o(\d+)((?:\.r\d*)?)~(\d+)$/, (_, id, nota, n) => `o${id}${String(n).padStart(9, '0')}${nota}`);
+  const nos = c.pecas.filter((q) => /^o\d+(~\d+)?$/.test(q.chave ?? '')).map((q) => ({ k: outro(q.chave!), id: q.chave!.replace(/~.*/, ''), x: q.cx ?? q.x! + q.largura! / 2, y: q.cy ?? q.y! + q.altura! / 2 }));
+  const perto = (id: string, [x, y]: [number, number]) => nos.filter((n) => n.id === id).reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a)).k;
+  const eram = new Map<string, string>();
+  const pecas = c.pecas.map((q) => {
+    const liga = q.tipo === 'linha' ? /^(o\d+)>(o\d+)/.exec(q.chave ?? '') : null;
+    const sabidos = liga && nos.some((n) => n.id === liga[1]) && nos.some((n) => n.id === liga[2]);
+    const chave = sabidos ? `${perto(liga[1], q.pontos![0])}>${perto(liga[2], q.pontos!.at(-1)!)}` : outro(q.chave ?? '');
+    if (chave !== q.chave) eram.set(chave, q.chave!);
+    return chave === q.chave ? q : { ...q, chave };
+  });
+  const r = arrumar({ ...c, pecas }, apontam.map(([nome, no]) => {
+    const q = c.pecas.find((x) => x.chave === `nome:${nome}`);
+    return [nome, q && nos.some((n) => n.id === no) ? perto(no, [q.x!, q.y!]) : no];
+  }));
+  return r && { ...r, pecas: r.pecas.map((q) => (eram.has(q.chave ?? '') ? { ...q, chave: eram.get(q.chave!)! } : q)) };
+}
+
 const RECUO = 34;
 
 function recuar(c: Cena, apontam: [string, string][], irmaos: boolean, campoDe: (pai: string, filho: string) => string | undefined): Recuada | null {
