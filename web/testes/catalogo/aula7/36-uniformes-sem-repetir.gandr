@@ -1,0 +1,33 @@
+// quadrado latino: em cada linha e coluna as quatro camisas aparecem uma vez so
+var q = [
+    ["A", ".", ".", "."],
+    ["B", ".", "A", "."],
+    [".", "D", "B", "."],
+    [".", ".", ".", "B"]
+];
+var voltas = 0;
+
+funcao podePor(l: inteiro, c: inteiro, camisa: texto): logico {
+    para i em 0..4 {
+        se q[l][i] == camisa ou q[i][c] == camisa { retorna falso; }
+    }
+    retorna verdadeiro;
+}
+
+funcao preenche(casa: inteiro): logico {
+    se casa == 16 { retorna verdadeiro; }
+    var l, c = casa / 4, casa % 4;
+    se q[l][c] != "." { retorna preenche(casa + 1); }
+    para cada camisa em "ABCD" {
+        se podePor(l, c, texto(camisa)) {
+            q[l][c] = texto(camisa);
+            se preenche(casa + 1) { retorna verdadeiro; }
+            q[l][c] = ".";
+            voltas += 1;
+        }
+    }
+    retorna falso;
+}
+
+escreva(preenche(0) ? "deu certo" : "impossivel", "e voltei atras", voltas, "vezes");
+para cada linha em q { escreva(linha.juntar(" ")); }

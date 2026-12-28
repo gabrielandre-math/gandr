@@ -1,0 +1,53 @@
+// trie em que cada letra guarda so o primeiro filho e o irmao do lado
+classe Letra {
+    c: caractere;
+    filho: Letra? = nulo;
+    irmao: Letra? = nulo;
+    fecha: logico = falso;
+    construtor(c: caractere) { isto.c = c; }
+}
+
+const topo = novo Letra(`*`);
+
+funcao acha(pai: Letra, c: caractere, cria: logico): Letra? {
+    var f = pai.filho;
+    enquanto f != nulo {
+        se f.c == c { retorna f; }
+        f = f.irmao;
+    }
+    se nao cria { retorna nulo; }
+    var nova = novo Letra(c);
+    nova.irmao = pai.filho;
+    pai.filho = nova;
+    retorna nova;
+}
+
+funcao aprende(palavra: texto) {
+    var onde = topo;
+    para cada c em palavra { onde = acha(onde, c, verdadeiro)!; }
+    onde.fecha = verdadeiro;
+}
+
+funcao junta(l: Letra, escrito: texto, saida: texto[]) {
+    se l.fecha { saida.adicionar(escrito); }
+    var f = l.filho;
+    enquanto f != nulo {
+        junta(f, escrito + texto(f.c), saida);
+        f = f.irmao;
+    }
+}
+
+funcao completa(inicio: texto): texto[] {
+    var onde = topo;
+    para cada c em inicio {
+        se var prox = acha(onde, c, falso) { onde = prox; } senao { retorna []; }
+    }
+    var saida: texto[] = [];
+    junta(onde, inicio, saida);
+    retorna saida;
+}
+
+para cada p em ["cama", "casa", "casal", "caso", "bola", "bolo"] { aprende(p); }
+escreva("cas", completa("cas"));
+escreva("bo", completa("bo"));
+escreva("ce", completa("ce"));

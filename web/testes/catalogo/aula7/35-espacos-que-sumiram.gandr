@@ -1,0 +1,26 @@
+// a frase veio sem espaco; tenta separar com as palavras conhecidas
+const conhecidas = #{"o", "os", "sol", "da", "dado", "do", "gato", "gatos", "sono"};
+var lembrete: dicionario<inteiro, texto?> = {:};
+var frase = "";
+
+funcao separa(de_: inteiro): texto? {
+    se de_ == frase.tamanho() { retorna ""; }
+    se lembrete.contem(de_) { retorna lembrete[de_]; }
+    para ate_ em (de_ + 1)..=frase.tamanho() {
+        var pedaco = frase[de_:ate_];
+        se pedaco nao em conhecidas { continua; }
+        var resto = separa(ate_);
+        se resto != nulo {
+            lembrete[de_] = (pedaco + " " + resto).aparar();
+            retorna lembrete[de_];
+        }
+    }
+    lembrete[de_] = nulo;
+    retorna nulo;
+}
+
+para cada tentativa em ["osoldasono", "ogatosdados", "dadodogatososol"] {
+    frase = tentativa;
+    lembrete = {:};
+    escreva(frase, "=>", separa(0) ?? "nao deu");
+}

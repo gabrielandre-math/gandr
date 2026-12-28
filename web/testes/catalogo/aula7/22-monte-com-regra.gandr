@@ -1,0 +1,50 @@
+// o heap nao sabe comparar: recebe a regra de quem manda
+classe Monte<T> {
+    privado c: T[] = [];
+    privado manda: funcao(T, T): logico;
+
+    construtor(manda: funcao(T, T): logico) { isto.manda = manda; }
+
+    tem(): logico { retorna nao isto.c.vazio(); }
+
+    joga(x: T) {
+        isto.c.adicionar(x);
+        var i = isto.c.tamanho() - 1;
+        enquanto i > 0 {
+            var p = (i - 1) / 2;
+            se nao isto.manda(isto.c[i], isto.c[p]) { sustar; }
+            isto.c.trocar(i, p);
+            i = p;
+        }
+    }
+
+    puxa(): T {
+        var topo = isto.c[0];
+        var ult = isto.c.removerUltimo();
+        se isto.c.vazio() { retorna topo; }
+        isto.c[0] = ult;
+        var i = 0;
+        enquanto verdadeiro {
+            var eleito = i;
+            para f de 2 * i + 1 ate 2 * i + 2 {
+                se f < isto.c.tamanho() e isto.manda(isto.c[f], isto.c[eleito]) { eleito = f; }
+            }
+            se eleito == i { sustar; }
+            isto.c.trocar(i, eleito);
+            i = eleito;
+        }
+        retorna topo;
+    }
+}
+
+var curtas = novo Monte<texto>((a, b) => a.tamanho() < b.tamanho());
+para cada p em ["melancia", "uva", "abacaxi", "kiwi", "manga", "figada"] { curtas.joga(p); }
+enquanto curtas.tem() { escreva(curtas.puxa(), fim: " "); }
+escreva();
+
+var pesadas = novo Monte<(texto, inteiro)>((a, b) => a.1 > b.1);
+pesadas.joga(("sofa", 60));
+pesadas.joga(("mesa", 35));
+pesadas.joga(("geladeira", 90));
+pesadas.joga(("cadeira", 6));
+escreva("carregue primeiro", pesadas.puxa().0, "e depois", pesadas.puxa().0);

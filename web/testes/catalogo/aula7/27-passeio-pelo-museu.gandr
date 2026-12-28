@@ -1,0 +1,41 @@
+// profundidade sem recursao: guarda a sala e a proxima porta a tentar
+enumeracao Cor { Branca, Cinza, Preta }
+
+const portas = [[1, 2], [3], [3, 4], [5], [5, 0], []];
+var cor = [Cor.Branca para cada _p em portas];
+var entrada = vetor(6, 0);
+var saida = vetor(6, 0);
+var relogio = 0;
+var volta: (inteiro, inteiro)[] = [];
+
+registro Pausa {
+    sala: inteiro;
+    porta: inteiro;
+}
+
+funcao entra(sala: inteiro): Pausa {
+    relogio += 1;
+    entrada[sala] = relogio;
+    cor[sala] = Cor.Cinza;
+    retorna Pausa(sala, 0);
+}
+
+var trilha = [entra(0)];
+enquanto trilha.tamanho() > 0 {
+    var p = trilha.removerUltimo();
+    se p.porta == portas[p.sala].tamanho() {
+        cor[p.sala] = Cor.Preta;
+        relogio += 1;
+        saida[p.sala] = relogio;
+        continua;
+    }
+    trilha.adicionar(p.com(porta: p.porta + 1));
+    var destino = portas[p.sala][p.porta];
+    se cor[destino] == Cor.Branca {
+        trilha.adicionar(entra(destino));
+    } senao se cor[destino] == Cor.Cinza {
+        volta.adicionar((p.sala, destino));
+    }
+}
+para sala em 0..6 { escreva("sala ${sala}: entrou ${entrada[sala]}, saiu ${saida[sala]}"); }
+escreva("portas que fazem ciclo:", volta);

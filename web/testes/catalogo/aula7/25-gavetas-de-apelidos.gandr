@@ -1,0 +1,72 @@
+// tabela de dispersao: cada gaveta e uma lista ligada de cartoes
+classe Cartao {
+    apelido: texto;
+    fone: inteiro;
+    resto: Cartao?;
+    construtor(apelido: texto, fone: inteiro, resto: Cartao?) {
+        isto.apelido = apelido;
+        isto.fone = fone;
+        isto.resto = resto;
+    }
+}
+
+const GAVETAS = 5;
+var armario: (Cartao?)[] = vetor(GAVETAS, nulo);
+
+funcao gaveta(apelido: texto): inteiro {
+    var s = 0;
+    para cada c em apelido { s = s + c.codigo() - 96; }
+    retorna s % GAVETAS;
+}
+
+funcao anota(apelido: texto, fone: inteiro) {
+    var g = gaveta(apelido);
+    var c = armario[g];
+    enquanto c != nulo {
+        se c.apelido == apelido {
+            c.fone = fone;
+            retorna;
+        }
+        c = c.resto;
+    }
+    armario[g] = novo Cartao(apelido, fone, armario[g]);
+}
+
+funcao rasga(apelido: texto) {
+    var g = gaveta(apelido);
+    var c = armario[g];
+    var ant: Cartao? = nulo;
+    enquanto c != nulo {
+        se c.apelido == apelido {
+            se ant == nulo { armario[g] = c.resto; } senao { ant.resto = c.resto; }
+            retorna;
+        }
+        ant = c;
+        c = c.resto;
+    }
+}
+
+funcao mostra() {
+    para g em 0..GAVETAS {
+        var linha = "${g}:";
+        var c = armario[g];
+        enquanto c != nulo {
+            linha += " ${c.apelido}=${c.fone}";
+            c = c.resto;
+        }
+        escreva(linha);
+    }
+}
+
+anota("teco", 101);
+anota("nina", 102);
+anota("bidu", 103);
+anota("zeca", 104);
+anota("duda", 105);
+anota("tuca", 106);
+anota("bidu", 999);
+mostra();
+rasga("nina");
+rasga("rex");
+escreva("depois de rasgar");
+mostra();

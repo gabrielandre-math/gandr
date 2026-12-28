@@ -1,0 +1,69 @@
+// deque feito com nos duplos
+classe Vagao<T> {
+    carga: T;
+    esq: Vagao<T>? = nulo;
+    dir: Vagao<T>? = nulo;
+    construtor(carga: T) { isto.carga = carga; }
+}
+
+classe Trem<T> {
+    privado cabine: Vagao<T>? = nulo;
+    privado cauda: Vagao<T>? = nulo;
+
+    engataNaFrente(carga: T) {
+        var v = novo Vagao<T>(carga);
+        v.dir = isto.cabine;
+        se isto.cabine == nulo { isto.cauda = v; } senao { isto.cabine!.esq = v; }
+        isto.cabine = v;
+    }
+
+    engataAtras(carga: T) {
+        var v = novo Vagao<T>(carga);
+        v.esq = isto.cauda;
+        se isto.cauda == nulo { isto.cabine = v; } senao { isto.cauda!.dir = v; }
+        isto.cauda = v;
+    }
+
+    soltaDaFrente(): T? {
+        se var v = isto.cabine {
+            isto.cabine = v.dir;
+            se isto.cabine == nulo { isto.cauda = nulo; } senao { isto.cabine!.esq = nulo; }
+            retorna v.carga;
+        }
+        retorna nulo;
+    }
+
+    soltaDeTras(): T? {
+        se var v = isto.cauda {
+            isto.cauda = v.esq;
+            se isto.cauda == nulo { isto.cabine = nulo; } senao { isto.cauda!.dir = nulo; }
+            retorna v.carga;
+        }
+        retorna nulo;
+    }
+
+    paraTexto(): texto {
+        var s = "[";
+        var v = isto.cabine;
+        enquanto v != nulo {
+            s += " " + texto(v.carga);
+            v = v.dir;
+        }
+        retorna s + " ]";
+    }
+}
+
+var trem = novo Trem<texto>();
+trem.engataAtras("milho");
+trem.engataAtras("soja");
+trem.engataNaFrente("ferro");
+trem.engataAtras("areia");
+trem.engataNaFrente("carvao");
+escreva(trem);
+escreva("soltou", trem.soltaDaFrente() ?? "nada");
+escreva("soltou", trem.soltaDeTras() ?? "nada");
+escreva(trem);
+trem.soltaDeTras();
+trem.soltaDaFrente();
+trem.soltaDaFrente();
+escreva("soltou", trem.soltaDaFrente() ?? "nada", trem);

@@ -1,0 +1,31 @@
+// liga os postes pelo fio mais barato; quem ja esta ligado tem a mesma cor
+registro Fio {
+    a: inteiro;
+    b: inteiro;
+    preco: inteiro;
+}
+
+var fios = [
+    Fio(0, 1, 6), Fio(0, 2, 1), Fio(1, 2, 5), Fio(1, 3, 3), Fio(2, 3, 5),
+    Fio(2, 4, 4), Fio(3, 5, 2), Fio(4, 5, 6), Fio(1, 5, 4)
+];
+var cor = [0, 1, 2, 3, 4, 5];
+var gasto = 0;
+var usados = 0;
+
+para cada fio em ordenado(fios, chave: (f) => f.preco) {
+    se usados == cor.tamanho() - 1 { sustar; }
+    var velha = cor[fio.b];
+    var nova = cor[fio.a];
+    se velha == nova {
+        escreva("fio ${fio.a}-${fio.b} fecharia um circulo");
+        continua;
+    }
+    para p em 0..cor.tamanho() {
+        se cor[p] == velha { cor[p] = nova; }
+    }
+    gasto += fio.preco;
+    usados += 1;
+    escreva("fio ${fio.a}-${fio.b} por ${fio.preco}, cores", cor);
+}
+escreva("gasto total", gasto);

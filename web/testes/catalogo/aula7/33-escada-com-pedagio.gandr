@@ -1,0 +1,30 @@
+// cada degrau cobra; da para subir um, dois ou tres de cada vez
+funcao subirBarato(cobra: inteiro[]): (inteiro, inteiro[]) {
+    const n = cobra.tamanho();
+    var pago = vetor(n + 1, inteiro.maximo);
+    var veio = vetor(n + 1, -1);
+    pago[0] = 0;
+    para degrau em 1..=n {
+        var taxa = degrau < n ? cobra[degrau] : 0;
+        para pulo em 1..=3 {
+            se degrau - pulo < 0 { sustar; }
+            var conta = pago[degrau - pulo] + taxa;
+            se conta < pago[degrau] {
+                pago[degrau] = conta;
+                veio[degrau] = degrau - pulo;
+            }
+        }
+    }
+    var pisados: inteiro[] = [];
+    var d = veio[n];
+    enquanto d > 0 {
+        pisados.inserir(0, d);
+        d = veio[d];
+    }
+    retorna (pago[n], pisados);
+}
+
+var (reais, degraus) = subirBarato([0, 5, 9, 2, 8, 7, 1, 6]);
+escreva("paga", reais, "pisando em", degraus);
+var (outro, onde) = subirBarato([0, 1, 1, 4]);
+escreva("paga", outro, "pisando em", onde);

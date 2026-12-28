@@ -1,0 +1,34 @@
+funcao abrirDicionarioNoMeio(palavras: texto[], procurada: texto): inteiro {
+    var primeiraPaginaPossivel = 0;
+    var ultimaPaginaPossivel = palavras.tamanho() - 1;
+    var quantasVezesAbri = 0;
+    enquanto verdadeiro {
+        se primeiraPaginaPossivel > ultimaPaginaPossivel { sustar; }
+        var paginaAberta = (primeiraPaginaPossivel + ultimaPaginaPossivel) / 2;
+        var palavraDaPagina = palavras[paginaAberta];
+        quantasVezesAbri += 1;
+        se palavraDaPagina == procurada {
+            escreva("abri", quantasVezesAbri, "vezes");
+            retorna paginaAberta;
+        }
+        se procurada < palavraDaPagina {
+            ultimaPaginaPossivel = paginaAberta - 1;
+        } senao {
+            primeiraPaginaPossivel = paginaAberta + 1;
+        }
+    }
+    escreva("abri", quantasVezesAbri, "vezes e nada");
+    retorna -1;
+}
+
+var dicionarioDeBolso = [
+    "abelha", "bule", "caju", "dado", "ema", "figo", "gaita", "horta", "ilha", "jaca", "lupa"
+];
+para cada palavra em ["jaca", "bule", "foca"] {
+    var pagina = abrirDicionarioNoMeio(dicionarioDeBolso, palavra);
+    se pagina >= 0 {
+        escreva("  ${palavra} esta na pagina ${pagina + 1}");
+    } senao {
+        escreva("  ${palavra} nao esta no dicionario");
+    }
+}

@@ -1,0 +1,55 @@
+// historico do navegador: duas pilhas ligadas de paginas
+classe Pagina {
+    url: texto;
+    abaixo: Pagina?;
+    construtor(url: texto, abaixo: Pagina?) {
+        isto.url = url;
+        isto.abaixo = abaixo;
+    }
+}
+
+var passado: Pagina? = nulo;
+var futuro: Pagina? = nulo;
+var tela = "inicio";
+
+funcao visitar(url: texto) {
+    passado = novo Pagina(tela, passado);
+    futuro = nulo;
+    tela = url;
+}
+
+funcao voltar() {
+    se var p = passado {
+        futuro = novo Pagina(tela, futuro);
+        tela = p.url;
+        passado = p.abaixo;
+    } senao {
+        escreva("nao da para voltar");
+    }
+}
+
+funcao avancar() {
+    se var p = futuro {
+        passado = novo Pagina(tela, passado);
+        tela = p.url;
+        futuro = p.abaixo;
+    } senao {
+        escreva("nao da para avancar");
+    }
+}
+
+visitar("noticias");
+visitar("esporte");
+visitar("tabela");
+voltar();
+voltar();
+escreva("estou em", tela);
+avancar();
+escreva("estou em", tela);
+visitar("receitas");
+avancar();
+voltar();
+voltar();
+voltar();
+voltar();
+escreva("estou em", tela);

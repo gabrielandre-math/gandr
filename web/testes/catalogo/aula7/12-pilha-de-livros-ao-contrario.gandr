@@ -1,0 +1,28 @@
+// vira a pilha de ponta cabeca so com recursao, sem outro vetor
+funcao colocaEmbaixo(livros: texto[], livro: texto) {
+    se livros.vazio() {
+        livros.empilhar(livro);
+    } senao {
+        var segura = livros.removerUltimo();
+        colocaEmbaixo(livros, livro);
+        livros.empilhar(segura);
+    }
+}
+
+funcao vira(livros: texto[]) {
+    se livros.vazio() { retorna; }
+    var topo = livros.removerUltimo();
+    vira(livros);
+    colocaEmbaixo(livros, topo);
+}
+
+var mesa: texto[] = [];
+mesa.empilhar("calculo");
+mesa.empilhar("fisica");
+mesa.empilhar("poesia");
+mesa.empilhar("quimica");
+mesa.empilhar("mapas");
+escreva("topo antes:", mesa.ultimo());
+vira(mesa);
+escreva("topo depois:", mesa.ultimo());
+escreva(mesa);

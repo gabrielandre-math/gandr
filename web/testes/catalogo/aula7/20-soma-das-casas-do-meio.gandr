@@ -1,0 +1,50 @@
+// arvore binaria de busca que so entra no lado que interessa
+classe Node {
+    key: inteiro;
+    left: Node?;
+    right: Node?;
+    construtor(key: inteiro) { isto.key = key; }
+}
+
+classe Tree {
+    privado top: Node?;
+    visited: inteiro = 0;
+
+    add(key: inteiro) {
+        var n = novo Node(key);
+        var p = isto.top;
+        se p == nulo {
+            isto.top = n;
+            retorna;
+        }
+        var cur = isto.top!;
+        enquanto verdadeiro {
+            var next = se key < cur.key { cur.left } senao { cur.right };
+            se next == nulo {
+                se key < cur.key { cur.left = n; } senao { cur.right = n; }
+                sustar;
+            }
+            cur = next!;
+        }
+    }
+
+    sumBetween(lo: inteiro, hi: inteiro): inteiro { retorna isto.walk(isto.top, lo, hi); }
+
+    privado walk(n: Node?, lo: inteiro, hi: inteiro): inteiro {
+        se n == nulo {
+            retorna 0;
+        } senao {
+            isto.visited += 1;
+            var total = 0;
+            se n.key > lo { total += isto.walk(n.left, lo, hi); }
+            se lo <= n.key <= hi { total += n.key; }
+            se n.key < hi { total += isto.walk(n.right, lo, hi); }
+            retorna total;
+        }
+    }
+}
+
+var houses = novo Tree();
+para cada number em [100, 40, 160, 20, 60, 130, 190, 50, 70] { houses.add(number); }
+escreva("de 50 a 130:", houses.sumBetween(50, 130));
+escreva("visitou", houses.visited, "de 9");

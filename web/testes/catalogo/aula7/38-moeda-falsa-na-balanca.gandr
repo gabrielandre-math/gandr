@@ -1,0 +1,24 @@
+// uma das nove moedas e mais leve; a balanca compara dois montes de cada vez
+var moedas = [10, 10, 10, 10, 10, 9, 10, 10, 10];
+var pesagens = 0;
+
+funcao peso(i: inteiro, qtd: inteiro): inteiro {
+    var s = 0;
+    para k em i..(i + qtd) { s += moedas[k]; }
+    retorna s;
+}
+
+funcao falsa(i: inteiro, qtd: inteiro): inteiro {
+    se qtd == 1 { retorna i; }
+    var terco = qtd / 3;
+    var esq = peso(i, terco);
+    var dir = peso(i + terco, terco);
+    pesagens += 1;
+    var sinal = esq < dir ? "<" : esq > dir ? ">" : "=";
+    escreva("moedas ${i} a ${i + terco - 1} ${sinal} moedas ${i + terco} a ${i + 2 * terco - 1}");
+    se esq < dir { retorna falsa(i, terco); }
+    se dir < esq { retorna falsa(i + terco, terco); }
+    retorna falsa(i + 2 * terco, terco);
+}
+
+escreva("a falsa e a moeda", falsa(0, moedas.tamanho()), "em", pesagens, "pesagens");

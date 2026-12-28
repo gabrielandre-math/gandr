@@ -1,0 +1,31 @@
+// largura por camadas: cada volta do laco e mais uma travessia
+var balsas = {
+    "Mel": ["Sol", "Garca"],
+    "Sol": ["Mel", "Coral", "Farol"],
+    "Garca": ["Mel", "Farol"],
+    "Coral": ["Sol", "Areia"],
+    "Farol": ["Sol", "Garca", "Areia"],
+    "Areia": ["Coral", "Farol"],
+    "Perdida": ["Perdida"]
+};
+
+var ja = #{"Mel"};
+var agora = ["Mel"];
+var travessias = 0;
+enquanto nao agora.vazio() {
+    escreva("com", travessias, "travessias:", agora.juntar(", "));
+    var amanha: texto[] = [];
+    para cada ilha em agora {
+        para cada outra em balsas[ilha] {
+            se outra nao em ja {
+                ja.adicionar(outra);
+                amanha.adicionar(outra);
+            }
+        }
+    }
+    agora = amanha;
+    travessias += 1;
+}
+para cada ilha em balsas.chaves() {
+    se nao ja.contem(ilha) { escreva("ninguem chega em", ilha); }
+}

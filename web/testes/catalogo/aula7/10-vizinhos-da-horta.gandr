@@ -1,0 +1,40 @@
+/* Cada canteiro recebe a soma da agua dos vizinhos de cima, de baixo e dos lados */
+classe Horta {
+    agua: inteiro[][];
+    recebe: inteiro[][] = [];
+
+    construtor(agua: inteiro[][]) { isto.agua = agua; }
+
+    dentro(i: inteiro, j: inteiro): logico {
+        retorna 0 <= i < isto.agua.tamanho() e 0 <= j < isto.agua[0].tamanho();
+    }
+
+    calcula(): Horta {
+        const lados = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+        isto.recebe = [vetor(isto.agua[0].tamanho(), 0) para cada _x em isto.agua];
+        para i em 0..isto.agua.tamanho() {
+            para j em 0..isto.agua[i].tamanho() {
+                para cada (di, dj) em lados {
+                    se isto.dentro(i + di, j + dj) {
+                        isto.recebe[i][j] += isto.agua[i + di][j + dj];
+                    }
+                }
+            }
+        }
+        retorna isto;
+    }
+
+    maisMolhado(): (inteiro, inteiro) {
+        var onde = (0, 0);
+        para i em 0..isto.recebe.tamanho() {
+            para j em 0..isto.recebe[i].tamanho() {
+                se isto.recebe[i][j] > isto.recebe[onde.0][onde.1] { onde = (i, j); }
+            }
+        }
+        retorna onde;
+    }
+}
+
+var h = novo Horta([[2, 0, 5], [1, 4, 0], [0, 3, 6]]).calcula();
+para cada linha em h.recebe { escreva(linha.juntar("\t")); }
+escreva("mais molhado:", h.maisMolhado());

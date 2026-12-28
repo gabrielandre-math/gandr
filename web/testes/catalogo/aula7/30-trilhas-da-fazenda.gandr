@@ -1,0 +1,36 @@
+// arvore geradora que cresce a partir da sede: dois conjuntos, dentro e fora
+funcao distancia(p: (inteiro, inteiro), q: (inteiro, inteiro)): inteiro {
+    var dx, dy = p.0 - q.0, p.1 - q.1;
+    retorna (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+}
+
+const lugares = {
+    "sede": (0, 0),
+    "curral": (2, 1),
+    "poco": (1, 4),
+    "pomar": (5, 1),
+    "represa": (6, 5),
+    "horta": (3, 3)
+};
+
+var dentro = ["sede"];
+var fora = lugares.chaves().filtrar((n) => n != "sede");
+var total = 0;
+enquanto nao fora.vazio() {
+    var (de_, para_, custo) = ("", "", 100);
+    para cada d em dentro {
+        para cada f em fora {
+            var c = distancia(lugares[d], lugares[f]);
+            se c < custo {
+                de_ = d;
+                para_ = f;
+                custo = c;
+            }
+        }
+    }
+    dentro.adicionar(para_);
+    fora.remover(fora.indice(para_)!);
+    total += custo;
+    escreva("trilha", de_, "ate", para_, "com", custo);
+}
+escreva("total de trilha:", total);

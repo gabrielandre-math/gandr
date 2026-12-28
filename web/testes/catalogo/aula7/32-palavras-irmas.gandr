@@ -1,0 +1,36 @@
+// sinonimos: cada palavra aponta para uma chefe, e o caminho encurta a cada pergunta
+var chefe: dicionario<texto, texto> = {:};
+var turma: dicionario<texto, inteiro> = {:};
+
+funcao quemManda(p: texto): texto {
+    se nao chefe.contem(p) {
+        chefe[p] = p;
+        turma[p] = 1;
+    }
+    se chefe[p] != p { chefe[p] = quemManda(chefe[p]); }
+    retorna chefe[p];
+}
+
+funcao saoIrmas(p: texto, q: texto) {
+    var a = quemManda(p);
+    var b = quemManda(q);
+    se a == b { retorna; }
+    se turma[a] < turma[b] {
+        chefe[a] = b;
+        turma[b] += turma[a];
+    } senao {
+        chefe[b] = a;
+        turma[a] += turma[b];
+    }
+}
+
+saoIrmas("feliz", "alegre");
+saoIrmas("contente", "radiante");
+saoIrmas("alegre", "radiante");
+saoIrmas("triste", "abatido");
+saoIrmas("magoado", "triste");
+escreva(chefe);
+para cada (p, q) em [("feliz", "radiante"), ("triste", "alegre"), ("magoado", "abatido")] {
+    escreva(p, quemManda(p) == quemManda(q) ? "=" : "x", q);
+}
+escreva(chefe);
