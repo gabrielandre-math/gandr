@@ -21,6 +21,8 @@ interface Ponto {
   /** De uma segunda lista, ou o ponto procurado: um quadrado. */
   quadrado?: boolean;
   apagado?: number;
+  /** O nome dele é o que o programa usa para achar o par: fica à vista também quando uma variável o aponta. */
+  comRotulo?: boolean;
   /** Só aparece aqui: o nome vem com as coordenadas. */
   sozinho?: boolean;
   /** O que se lê dentro da marca: o número do centro, ou o do grupo do ponto. */
@@ -166,12 +168,14 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
   const candidatos: Candidato[] = [];
   const temTabela = passos.some((p) => p.desenhos.some((d) => d.forma === 'matriz'));
   const vetores = new Map<string, Desenho>();
+  const dicionarios = new Map<string, Desenho>();
   const classes = new Map<string, [string, string]>();
   /** Tudo o que o programa calculou, como está no código. */
   const contas = new Set<string>();
   for (const p of passos) {
     for (const c of p.contas) for (const x of c.partes) contas.add(x.texto);
     for (const d of p.desenhos) if (d.forma === 'vetor' && !d.cena) for (const n of d.nomes) if (!vetores.has(n)) vetores.set(n, d);
+    for (const d of p.desenhos) if (!d.cena && p.montao[String(d.id)]?.entradas?.length) for (const n of d.nomes) if (!dicionarios.has(n)) dicionarios.set(n, d);
     for (const o of Object.values(p.montao)) {
       if (!o.campos || !o.classe || classes.has(o.classe)) continue;
       const cs = Object.keys(o.campos);
@@ -259,6 +263,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
   }
 
   // ----- listas de pares -----
+  const subtrai = todas.some((t) => new RegExp(`^${NOME} - ${NOME}$`, 'u').test(t));
   const lista = (nome: string, p: Passo, quadrado = false, chave = ''): Ponto[] => {
     const v = vetores.get(nome)!;
     const d = vetorEm(nome, p);
@@ -318,8 +323,29 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
         : undefined,
     });
   }
+  // ----- um par para cada nome: `lugares["sede"]` é `(0, 0)` -----
+  for (const [nome, d] of dicionarios) {
+    const entradas = (p: Passo) => p.montao[String(d.id)]?.entradas ?? [];
+    const [de, ate] = [new RegExp(`^(${NOME})(\\[.+?\\])?\\.0 - (${NOME})(?:\\[.+?\\])?\\.0$`, 'u'), (a: string, b: string) => todas.some((t) => t.includes('.1 - ') && t.startsWith(a) && t.includes(` - ${b}`))];
+    const medidos = todas.flatMap((t) => { const m = de.exec(t); return m && ate(m[1], m[3]) ? [m] : []; });
+    const seus = new Set(passos.flatMap((p) => entradas(p).map(([, v]) => v.ref)));
+    const guarda = (n: string) => n === nome || passos.some((p) => variaveisDe(p).some((v) => v.nome === n && ehRef(v.valor) && seus.has(v.valor.ref)));
+    // é a conta que diz que são coordenadas: um par menos o outro, nas duas medidas
+    if (!medidos.some((m) => guarda(m[1]) && guarda(m[3])) && !(passos[0]?.planos?.includes(nome) && subtrai)) continue;
+    if (!passos.every((p) => entradas(p).every(([k, v]) => k.tipo === 'texto' && parDe(v, p).every(Number.isFinite)))) continue;
+    candidatos.push({
+      id: d.id, titulo: `${nome} no plano`, paraBaixo: false,
+      pontos: (p) => {
+        const daqui = p.quadros[p.quadros.length - 1]?.variaveis ?? [];
+        const vs = daqui.some((v) => ehRef(v.valor) && seus.has(v.valor.ref)) ? daqui : variaveisDe(p);
+        return entradas(p).map(([k, v], i): Ponto => {
+          const [x, y] = parDe(v, p);
+          return { k: `${i}`, x, y, nomes: vs.filter((o) => (ehRef(o.valor) ? o.valor.ref === v.ref : o.valor.tipo === 'texto' && o.valor.texto === k.texto)).map((o) => o.nome), usado: false, rotulo: (k.texto ?? '').replace(/^"|"$/g, ''), comRotulo: true };
+        });
+      },
+    });
+  }
   // `var (ax, ay) = pts[a]`, com a diferença de dois deles numa conta
-  const subtrai = todas.some((t) => new RegExp(`^${NOME} - ${NOME}$`, 'u').test(t));
   for (const nome of passos[0]?.planos ?? []) {
     if (!vetores.has(nome) || !subtrai || pares.has(nome)) continue;
     candidatos.push({ id: vetores.get(nome)!.id, titulo: `${nome} no plano`, paraBaixo: false, pontos: (p) => lista(nome, p).map((q) => ({ ...q, usado: false })) });
@@ -485,7 +511,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     };
   };
 
-  const comPar = paresDaConta(passos, todas, vetores);
+  const comPar = paresDaConta(passos, todas, new Map([...dicionarios, ...vetores]));
   const feitos = new Set<number>();
   return candidatos.flatMap((q) => {
     if (feitos.has(q.id)) return [];
@@ -609,7 +635,7 @@ function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
         const [e, d]: [Ator['anc'], Ator['anc']] = s > 0 ? ['e', 'd'] : ['d', 'e'];
         const lugares: [number, number, Ator['anc']][] = [[px + s * 24, py - 15, e], [px + s * 24, py + 17, e], [px, py - 34, 'c'], [px, py + 36, 'c'], [px - s * 24, py - 15, d], [px - s * 24, py + 17, d], [px + s * 24, py - 40, e], [px - s * 24, py + 42, d]];
         const coordenadas = `(${numeroCurto(String(plano.paraBaixo ? q.y : q.x))}, ${numeroCurto(String(plano.paraBaixo ? q.x : q.y))})`;
-        const dito = usa ? q.nomes.slice(0, 2).join(', ') : (q.rotulo ?? coordenadas);
+        const dito = usa ? `${q.nomes.slice(0, 2).join(', ')}${q.comRotulo && q.rotulo ? `: ${q.rotulo}` : ''}` : (q.rotulo ?? coordenadas);
         const nome = q.sozinho && dito !== coordenadas ? `${dito} ${coordenadas}` : dito;
         if (nome) m.set(`${c}:${q.k}:${usa ? 'nome' : 'valor'}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: nome, tam: usa ? 26 : 22, peso: usa ? 700 : 500, apagado: usa ? 0 : 0.35, camada: usa ? 5 : 1, tapa: 1, lugares }));
       }
