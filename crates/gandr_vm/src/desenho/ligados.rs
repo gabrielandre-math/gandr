@@ -1997,15 +1997,14 @@ impl<'a> Ctx<'a> {
         }
         let mut lugar = em_correntes(anda, desce, g.ligas)?;
         let fileiras = lugar.values().map(|p| p.0 + 1).max().unwrap_or(0);
-        let mut coluna = lugar.values().map(|p| p.1 + 1).max().unwrap_or(0);
+        let depois = lugar.values().map(|p| p.1 + 1).max().unwrap_or(0);
         let soltos: Vec<u64> = nos
             .iter()
             .copied()
             .filter(|n| !lugar.contains_key(n))
             .collect();
-        for n in &soltos {
+        for (coluna, n) in (depois..).zip(&soltos) {
             lugar.insert(*n, (fileiras, coluna));
-            coluna += 1;
         }
         // duas sequências do mesmo andar que se encontrariam: a segunda desce
         let mut ordem: Vec<u64> = nos.to_vec();
