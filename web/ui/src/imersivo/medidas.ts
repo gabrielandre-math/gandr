@@ -891,6 +891,13 @@ function alvosDasJanelas(passos: Passo[]): Tamanhos['alvos'] {
           const cresceu = u && (itens.length > u.itens.length || entradas > u.entradas);
           if (cresceu) agora.push(entradas > u.entradas ? entradas - 1 : itens.length > u.itens.length + 1 ? itens.length - 1 : Math.max(0, itens.findIndex((v, k) => u.itens[k] === undefined || (v.ref ?? v.texto) !== (u.itens[k].ref ?? u.itens[k].texto))));
         }
+        // a casa que vai sair já está à vista no passo de antes, e a ponta de onde ela saiu continua
+        if (!eixo && d.forma === 'vetor' && u && itens.length === u.itens.length - 1 && itens.length) {
+          const saiu = u.itens.findIndex((v, k) => !itens[k] || (v.ref ?? v.texto) !== (itens[k].ref ?? itens[k].texto));
+          const la = r.get(d.id)?.at(-1);
+          if (la && !la.alvos[0].includes(saiu)) la.alvos[0].unshift(saiu);
+          if (!agora.length) agora.push(Math.min(saiu, itens.length - 1));
+        }
         const js = (d.apontados ?? []).filter((a) => a.eixo === eixo).sort((a, b) => valores.get(`${d.id}/${eixo}/${b.nome}`)!.size - valores.get(`${d.id}/${eixo}/${a.nome}`)!.size);
         agora.push(...js.filter((a) => u && u.indices.get(`${eixo}/${a.nome}`) !== a.valor).map((a) => a.valor));
         if (!eixo && itens.some((v) => ehRef(v)) && d.forma !== 'matriz') {
