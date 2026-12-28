@@ -62,6 +62,13 @@ export function caixasDe(p: Passo, mostrado: (id: number) => boolean, estreita: 
       const tam = linhas === curtas ? 25 : linhas.length > 2 ? 21 : 23;
       return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
     }
+    // uma frase quebra em linhas antes de a letra diminuir ou de o meio sumir
+    const frase = v.valor.tipo === 'texto' ? emTexto(v.valor, p) : '';
+    if (frase.length > (estreita ? 32 : 46)) {
+      const linhas = emAteTres(frase, estreita ? 30 : 36);
+      const tam = linhas.length > 2 ? 21 : 23;
+      if (!linhas.some((l) => l.endsWith('…'))) return { nome: v.nome, texto: '', linhas, tam, nulo: false, espera: esperam.has(v), w: Math.max(92, larguraDe(Math.max(...linhas.map((l) => l.length)), tam) + 30, larguraDe(Math.min(v.nome.length, estreita ? 26 : 40), 23) + 10) };
+    }
     const texto = pelasPontas(emTexto(v.valor, p), estreita ? 46 : 70);
     // um texto comprido vem em letra menor, para caber inteiro
     const tam = texto.length > (estreita ? 32 : 46) ? 20 : texto.length > 20 ? 25 : 34;
