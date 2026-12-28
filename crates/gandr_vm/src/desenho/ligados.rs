@@ -1303,6 +1303,9 @@ impl<'a> Ctx<'a> {
                 Vec::new()
             },
             esperam: daqui.iter().filter(|s| s.espera).map(|s| s.no).collect(),
+            duas_casas: self.cena
+                && forma == FormaDosNos::Arvore
+                && nos.iter().all(|n| self.duas_casas(*n, &papeis[n]).is_some()),
         };
         let mistura = nos
             .iter()
@@ -1640,11 +1643,17 @@ impl<'a> Ctx<'a> {
             .filter(|l| l.campo == proximo && l.de != l.para)
             .map(|l| l.para)
             .collect();
-        let livres: Vec<u64> = nos
+        let mut livres: Vec<u64> = nos
             .iter()
             .copied()
             .filter(|n| !chegam.contains(n))
             .collect();
+        // `cabeca[0]` e `cabeca[1]`: as listas ficam na ordem das casas
+        let casa = |n: &u64| {
+            let nomes = g.nomes.get(n).into_iter().flatten();
+            nomes.filter(|t| t.ends_with(']')).min().cloned()
+        };
+        livres.sort_by_cached_key(casa);
         // o começo: o campo da estrutura; sem ela, a variável que guarda a
         // lista fora desta função; na falta dela, o nó em que ninguém chega
         // que leva à sequência mais comprida
@@ -2054,9 +2063,44 @@ impl<'a> Ctx<'a> {
 
     // ----- árvore --------------------------------------------------------------------
 
+    /// O vetor de duas casas em que o nó guarda os filhos, e quem está em cada
+    /// uma: a 0 é o lado esquerdo e a 1, o direito.
+    fn duas_casas(&self, id: u64, p: &Papeis) -> Option<(u64, [Option<u64>; 2])> {
+        let ([campo], None) = (p.filhos.as_slice(), p.ligacoes().find(|c| p.pai.as_ref() != Some(c)))
+        else {
+            return None;
+        };
+        let v = self.campo(self.montao.get(&id).copied()?, campo)?;
+        let (Visto::Ref(vetor), Some(Caixa::Vetor(xs))) = (v, self.caixa(v)) else {
+            return None;
+        };
+        let no = |x: &Visto| match x {
+            Visto::Ref(x) if self.ninguem.contains(x) => Some(None),
+            Visto::Ref(x) => Some(Some(*x)),
+            Visto::Simples { tipo, .. } if *tipo == "nulo" => Some(None),
+            Visto::Simples { .. } => None,
+        };
+        match xs.as_slice() {
+            [e, d] => Some((*vetor, [no(e)?, no(d)?])),
+            _ => None,
+        }
+    }
+
     /// Os filhos do nó, na ordem do desenho: numa binária, o da esquerda e o
     /// da direita, mesmo nulos.
     fn filhos_de(&self, id: u64, g: &Grupo<'_>, lados: Option<(&String, &String)>) -> Vec<Filho> {
+        if let (true, Some(casas)) = (g.duas_casas, self.duas_casas(id, &g.papeis[&id])) {
+            let uso = |i: usize| {
+                let m = self.usos.and_then(|u| u.casas.get(&casas.0));
+                match m {
+                    Some(m) if m.escritas.contains(&i) => Usado::Escrita,
+                    Some(m) if m.lidas.contains(&i) => Usado::Lida,
+                    _ => Usado::Nao,
+                }
+            };
+            let dois = casas.1.into_iter().enumerate();
+            return dois.map(|(i, no)| Filho { no, uso: uso(i) }).collect();
+        }
         if let Some((e, d)) = lados {
             return [e, d]
                 .into_iter()
@@ -2220,7 +2264,7 @@ impl<'a> Ctx<'a> {
             .then(|| self.recorte_da_arvore(nos, g, &filhos, &pai, &comecos));
 
         let mut a = Arvore {
-            binaria: lados.is_some(),
+            binaria: lados.is_some() || g.duas_casas,
             do_passo: true,
             ..Default::default()
         };
@@ -2697,6 +2741,8 @@ struct Grupo<'g> {
     guardados: Vec<u64>,
     /// Nós das chamadas que esperam: o caminho da recursão.
     esperam: HashSet<u64>,
+    /// Todo nó guarda os filhos num vetor de duas casas.
+    duas_casas: bool,
 }
 
 /// Os nós que as variáveis de fora da função apontam, com os de nome de

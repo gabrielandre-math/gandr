@@ -263,6 +263,15 @@ struct Leitor<'a> {
     /// `grupos[a].adicionar(x)`, com `x` tirado de uma lista: a lista que
     /// ganha e aquela de onde ele saiu.
     passados_adiante: Vec<(usize, usize)>,
+    /// `v[i] = x`: a função, o vetor, e como a posição e o valor estão
+    /// escritos.
+    postas: Vec<(usize, usize, String, String)>,
+    /// `prox[k] = cabeca[qual]`: a função, o vetor que recebe, `k`, aquele de
+    /// onde veio e `qual`.
+    casas_passadas: Vec<(usize, usize, String, usize, String)>,
+    /// `pinta(l + 1, c)` e `fila.adicionar((l + 1, c))`: quem recebe a posição
+    /// do lado.
+    laterais: Vec<usize>,
     /// As variáveis que entram em cada tupla ou objeto, e em que parte dele.
     feitas: Vec<(usize, Parte, usize)>,
     /// Pares feitos com contadores de laço.
@@ -1328,15 +1337,22 @@ impl<'a> Leitor<'a> {
                 if soma {
                     return;
                 }
+                let onde_escrito = gasto(i);
                 // `pai[a] = b`, com `a` e `b` achados pela subida
                 let (i, o) = (self.ler(i), self.ler(o).no);
                 self.casas_postas.insert(o);
+                self.postas
+                    .push((self.funcao, o, onde_escrito.clone(), gasto(valor)));
                 self.casas_escritas.extend(i.var);
                 if self.eh_raiz(&i) && self.eh_raiz(&v) {
                     self.unidas.insert(o);
                 }
                 if let ExprK::Indice(m, j) = &sem_desembrulhar(valor).tipo {
                     let (m, j) = (self.ler(m).no, self.ler(j));
+                    if let ExprK::Indice(_, de) = &sem_desembrulhar(valor).tipo {
+                        let (k, qual) = (onde_escrito.clone(), gasto(de));
+                        self.casas_passadas.push((self.funcao, o, k, m, qual));
+                    }
                     if self.achar(m) == self.achar(o) {
                         self.religadas.insert(o);
                     }
@@ -1524,6 +1540,9 @@ impl<'a> Leitor<'a> {
                         contadores += 2;
                     }
                     self.unir(i, x.no);
+                    if do_lado(&xs[k]) {
+                        self.laterais.push(i);
+                    }
                 }
                 if contadores > 1 {
                     self.contados.insert(v.no);
@@ -2352,6 +2371,9 @@ impl<'a> Leitor<'a> {
                     continue;
                 }
                 self.unir(self.vars[p].no, a.no);
+                if do_lado(&args[i].valor) {
+                    self.laterais.push(self.vars[p].no);
+                }
                 self.passadas.extend(a.var.map(|v| (self.funcao, v, p)));
                 // a mesma função de novo, com `2 * no` ou com `pai[x]`
                 if k == self.funcao {
@@ -2803,8 +2825,24 @@ impl<'a> Leitor<'a> {
                 let mut daqui = self.com_nada.iter().filter(|(x, _)| self.achar(*x) == f);
                 daqui.any(|(_, zero)| *zero == qual)
             };
+            // `prox[k] = cabeca[qual]` com `cabeca[qual] = k`: entra na frente
+            let guarda_comecos = |h: &usize| {
+                let p = &papeis[&self.achar(*h)];
+                p.valores == Some(f) && p.posicoes != Some(f) && p.escrita
+            };
+            let empilha = self
+                .casas_passadas
+                .iter()
+                .filter(|(_, n, _, h, _)| ns.contains(&self.achar(*n)) && guarda_comecos(h))
+                .any(|(f, _, k, h, qual)| {
+                    self.postas.iter().any(|(g, v, onde, valor)| {
+                        g == f && self.achar(*v) == self.achar(*h) && onde == qual && valor == k
+                    }) && !k.is_empty()
+                        && !qual.is_empty()
+                });
             let (negativo, zero) = (com(false), com(true));
-            if papeis.values().any(outra) || !(negativo || zero) || !(andam > 1 || religa) {
+            let e_lista = andam > 1 || religa || empilha;
+            if papeis.values().any(outra) || !(negativo || zero) || !e_lista {
                 continue;
             }
             for n in ns {
@@ -3179,6 +3217,27 @@ impl<'a> Leitor<'a> {
         };
         let em = |xs: &BTreeSet<usize>, c: usize| xs.iter().any(|x| self.achar(*x) == c);
         let casas = || self.casas.iter().filter(|c| self.achar(c.estrutura) == n);
+        // `m[l][c]` com `(l, c)` tirado de uma lista de posições: os dois
+        // números dizem a casa juntos, ninguém foi de um para o outro
+        let de_um_par = |c: &Casa| match (&c.linha.origem, &c.coluna.origem) {
+            (Some((x, p)), Some((y, q))) => {
+                p != q
+                    && *p != Parte::Inteiro
+                    && *q != Parte::Inteiro
+                    && self.achar(*x) == self.achar(*y)
+            }
+            _ => false,
+        };
+        // e quem anda para a casa do lado anda num mapa
+        let dois_parametros = |c: &Casa| {
+            let params = &self.funcoes[c.funcao].params;
+            let recebida = |k: Option<usize>| k.is_some_and(|k| params.contains(&k));
+            recebida(c.linha.var) && recebida(c.coluna.var)
+        };
+        let de_lado = self.laterais.iter().any(|x| self.achar(*x) == vertices);
+        if de_lado && casas().any(|c| de_um_par(c) || dois_parametros(c)) {
+            return false;
+        }
         let fixo = |k: &Option<usize>| k.is_none_or(|k| !self.vars[k].muda);
         let pergunta = casas().any(|c| c.inteira)
             || self
@@ -3195,17 +3254,6 @@ impl<'a> Leitor<'a> {
         if pergunta && valor.is_some_and(|v| !em(&self.medidos, v)) {
             return true;
         }
-        // `m[l][c]` com `(l, c)` tirado de uma lista de posições: os dois
-        // números dizem a casa juntos, ninguém foi de um para o outro
-        let de_um_par = |c: &Casa| match (&c.linha.origem, &c.coluna.origem) {
-            (Some((x, p)), Some((y, q))) => {
-                p != q
-                    && *p != Parte::Inteiro
-                    && *q != Parte::Inteiro
-                    && self.achar(*x) == self.achar(*y)
-            }
-            _ => false,
-        };
         let anda = casas().filter(|c| !de_um_par(c)).any(|c| {
             let pontas = [(c.linha.var, c.coluna.var), (c.coluna.var, c.linha.var)];
             pontas.into_iter().any(|(k, outra)| {
@@ -3411,6 +3459,16 @@ impl<'a> Leitor<'a> {
             }
         }
         None
+    }
+}
+
+/// `l + 1`, `c - 1`: a posição do lado.
+fn do_lado(e: &Expr) -> bool {
+    match &sem_desembrulhar(e).tipo {
+        ExprK::Binaria(OpBin::Soma | OpBin::Sub, a, b) => {
+            matches!(a.tipo, ExprK::Nome(_)) && matches!(b.tipo, ExprK::Inteiro(_))
+        }
+        _ => false,
     }
 }
 

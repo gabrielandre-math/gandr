@@ -17,6 +17,9 @@ use crate::{Caixa, Retrato, Txt, Visto};
 
 /// Mais do que isto não cabe na tela de um jeito que dê para seguir.
 const NOS: usize = 40;
+/// Mais do que isto, o vetor é o dos baldes de uma tabela, ou o das saídas de
+/// cada vértice.
+const COMECOS: usize = 6;
 /// O número de cada nó, longe dos números dos objetos.
 const DOS_NOS: u64 = 1 << 43;
 
@@ -88,7 +91,7 @@ impl<'a> Ctx<'a> {
                 continue;
             };
             // sem uma forma certa, cada vetor segue o caminho dele
-            if let Some(desenho) = self.desenho_do_grupo(r, &g) {
+            if let Some(desenho) = self.desenho_do_grupo(r, &g, todos) {
                 saida.push(NosEmVetores {
                     primeiro: ids[0],
                     desenho,
@@ -146,7 +149,12 @@ impl<'a> Ctx<'a> {
 
     /// Quem o programa tem na mão: a variável, o nó e se ela é da função de
     /// agora, de uma que espera ou de fora de todas.
-    fn na_mao(&self, r: &Retrato, g: &Grupo<'_>) -> (Vec<(Solto, bool)>, bool) {
+    fn na_mao(
+        &self,
+        r: &Retrato,
+        g: &Grupo<'_>,
+        todos: &Papeis<'_>,
+    ) -> (Vec<(Solto, bool)>, bool) {
         let ind = &self.classes.indicios;
         let mut v: Vec<(Solto, bool)> = Vec::new();
         // uma variável que existe o programa inteiro guarda o começo?
@@ -178,6 +186,25 @@ impl<'a> Ctx<'a> {
                 }
             }
         }
+        let comecos = self.comecos_guardados(r, g, todos);
+        guarda |= !comecos.is_empty();
+        v.extend(comecos.into_iter().map(|s| (s, false)));
+        let mut por = |dono: &str, nome: &str, x: &Visto, espera: bool, de_fora: bool| {
+            if !ind.eh_da_familia(dono, nome, &[g.familia]) {
+                return;
+            }
+            let conta = ind.conta(dono, nome);
+            guarda |= !conta && (dono.is_empty() || dono.starts_with('.'));
+            if let Some(i) = g.no(x) {
+                let s = Solto {
+                    no: g.id(i),
+                    nome: nome.to_string(),
+                    espera,
+                    de_fora,
+                };
+                v.push((s, conta));
+            }
+        };
         for (k, q) in r.quadros.iter().enumerate().rev() {
             let funcao = if k == 0 {
                 ""
@@ -191,8 +218,53 @@ impl<'a> Ctx<'a> {
         (v, guarda)
     }
 
-    fn desenho_do_grupo(&self, r: &Retrato, g: &Grupo<'_>) -> Option<Option<Desenho>> {
-        let (na_mao, guarda) = self.na_mao(r, g);
+    /// `cabeca[qual]`: cada casa de um vetor (ou de um dicionário) guarda o
+    /// começo de uma lista. São tantas listas quantas casas.
+    fn comecos_guardados(&self, r: &Retrato, g: &Grupo<'_>, todos: &Papeis<'_>) -> Vec<Solto> {
+        let guarda = |ps: &[&Papel]| {
+            let diz_no = |p: &Papel| p.valores == Some(g.familia) && p.posicoes != p.valores;
+            ps.iter()
+                .any(|p| diz_no(p) && p.escrita && !p.em_nos && p.rede.is_none())
+        };
+        let mut ids: Vec<&u64> = todos.keys().filter(|id| guarda(&todos[id])).collect();
+        ids.sort_unstable();
+        let mut v: Vec<Solto> = Vec::new();
+        for id in ids {
+            let Some(nome) = self.nome_dela(r, *id) else {
+                continue;
+            };
+            let casas: Vec<(String, &Visto)> = match self.montao.get(id).copied() {
+                Some(Caixa::Vetor(xs)) => {
+                    let casas = xs.iter().enumerate();
+                    casas.map(|(i, x)| (i.to_string(), x)).collect()
+                }
+                Some(Caixa::Dicionario(xs)) => {
+                    xs.iter().map(|(k, x)| (self.resumo(k), x)).collect()
+                }
+                _ => continue,
+            };
+            if casas.len() > COMECOS {
+                continue;
+            }
+            v.extend(casas.into_iter().filter_map(|(casa, x)| {
+                Some(Solto {
+                    no: g.id(g.no(x)?),
+                    nome: format!("{nome}[{casa}]"),
+                    espera: false,
+                    de_fora: true,
+                })
+            }));
+        }
+        v
+    }
+
+    fn desenho_do_grupo(
+        &self,
+        r: &Retrato,
+        g: &Grupo<'_>,
+        todos: &Papeis<'_>,
+    ) -> Option<Option<Desenho>> {
+        let (na_mao, guarda) = self.na_mao(r, g, todos);
         // os nós a que se chega a partir das variáveis; sem uma que guarde o
         // começo, todas as casas já usadas
         let mut fila: Vec<usize> = match guarda {

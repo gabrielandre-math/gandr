@@ -525,7 +525,12 @@ function escolherFormas(passos: Passo[], doAluno: Set<string>) {
       if (d.rede?.cena) {
         // o núcleo ainda escreve na árvore o índice de um bloco que já fechou
         const existe = (n: string) => [p.globais, ...p.quadros.map((q) => q.variaveis)].some((vs) => vs.some((v) => v.nome === n || (v.nome === 'isto' && ehRef(v.valor) && !!p.montao[String(v.valor.ref)]?.campos?.[n.replace(/^isto\./, '')])));
-        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (existe(n) ? [] : [n])));
+        // `cabeca[1]`: a casa de um vetor (ou de um campo) que guarda o começo de uma lista
+        const deCasa = (n: string) => {
+          const dono = /^(.+?)\[.+\]$/.exec(n)?.[1];
+          return !!dono && (existe(dono) || Object.values(p.montao).some((o) => !!o.campos?.[dono]));
+        };
+        const saiu = new Set((d.rede.apontam ?? []).flatMap(([n]) => (existe(n) || deCasa(n) ? [] : [n])));
         const ao = { ...(saiu.size ? semNomesNosNos(d.rede, saiu, () => undefined) : d.rede), id: d.id + 1e9, nomes: d.nomes, deFora: d.deFora, espera: d.espera, rotulo: nomeDaRede(d) };
         return [d, d.rede.forma === 'grafo' ? semNomes(ao) : ao];
       }
