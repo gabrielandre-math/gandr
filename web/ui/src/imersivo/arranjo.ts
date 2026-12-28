@@ -325,7 +325,11 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   // erguida para a comparação, a barra chega mais perto: os algarismos da vizinha têm de caber longe da beira
   const LETRA_DA_BARRA = Math.min(44, (larg - 34) / (Math.max(1, ...nums.map((x) => String(x).length)) * 0.6));
   const altura = (t: string) => 74 + ((Number(t) - menor) / (maior - menor || 1)) * (alto - 74);
-  const cx = (k: number) => (k - (n - 1) / 2) * passo;
+  // a posição -1 não é do vetor: ela tem uma vaga só dela, fora do chão das barras
+  const temMenosUm = passos.some((p) => gradeDe(p)?.apontados?.some((a) => a.valor === -1));
+  const VAGA = estreita ? 56 : 70;
+  const cx = (k: number) => (k < 0 ? -(n * passo) / 2 - 48 - VAGA / 2 : (k - (n - 1) / 2) * passo);
+  const doMenosUm = temMenosUm ? VAGA + (estreita ? 20 : 80) : 0;
   const teto = -alto - 172;
   // os índices que param na mesma coluna ficam um embaixo do outro
   const naTela = (p: Passo) => (gradeDe(p)?.apontados ?? []).filter((a) => a.valor >= -1 && a.valor <= n);
@@ -343,11 +347,11 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
   const larguraDaCaixa = (v: Variavel) => Math.max(66, (v.valor.texto ?? '').length * LETRA * 0.6 + 34);
   const doNome = (v: Variavel) => v.nome.length * NOME * 0.6 + 14;
   const larg0 = estreita ? 0 : Math.max(0, ...passos.flatMap((p) => soltas({ passo: p }).map((v) => larguraDaCaixa(v) + doNome(v))));
-  const lado = larg0 ? larg0 + 70 : 60;
-  const meio = estreita ? 0 : (60 - lado) / 2;
+  const lado = (larg0 ? larg0 + 70 : 60) + doMenosUm;
+  const meio = estreita ? -doMenosUm / 2 : (60 - lado) / 2;
   /** Do chão até embaixo da última linha escrita. */
   const EMBAIXO = 245;
-  const larga = n * passo + (estreita ? 64 : lado + 90 + n * passo * 0.08);
+  const larga = n * passo + (estreita ? 64 + doMenosUm : lado + 90 + n * passo * 0.08);
   return {
     cenario: 'colunas',
     vies: -0.34,
@@ -388,6 +392,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         }
         const j = (d.apontados ?? []).filter((a) => a.valor >= -1 && a.valor <= v.length);
         [-1, ...v.keys(), v.length].filter((k) => v[k] || j.some((a) => a.valor === k)).forEach((k) => m.set(`num:0:${k}`, novo({ forma: 'texto', x: cx(k), y: 36, texto: String(k), tam: j.some((a) => a.valor === k) ? 30 : 23, apagado: j.some((a) => a.valor === k) ? 0 : 0.62 })));
+        if (j.some((a) => a.valor === -1)) m.set('vaga:antes', novo({ x: cx(-1), y: -46, w: VAGA, h: VAGA * 0.8, r: 5, oco: 1, apagado: 0.4, camada: -0.5 }));
         const f = naFila(j);
         j.forEach((a, i) => m.set(`indice:${d.id}:${a.nome}`, novo({ forma: 'texto', x: cx(a.valor), y: 82 + f[i] * 36, texto: a.nome, tam: 32, peso: 700, apagado: a.longe ? 0.55 : 0 })));
       }
@@ -405,7 +410,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         // no computador, uma embaixo da outra, com os nomes alinhados na caixa; no telefone, lado a lado em cima
         const [x, y] = estreita
           ? [-Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, l) => s + l * k0 + 26, 0) + doNome(v) * k0 + w / 2, e.fim ? -alto - 40 : emCima + (e.troca ? -6 : 24)]
-          : [-(n * passo) / 2 - 40 - larga1 / 2, -34 - (simples.length - 1 - k) * 78];
+          : [-(n * passo) / 2 - 40 - doMenosUm - larga1 / 2, -34 - (simples.length - 1 - k) * 78];
         m.set(`var:${v.nome}`, novo({ x, y, w: estreita ? w : larga1, h: 62 * (estreita ? Math.max(0.8, k0) : 1), esp: 20, texto: v.valor.texto ?? '', tam: LETRA * k0 * 0.94, apagado: esperam.has(v) ? 0.55 : 0 }));
         m.set(`nome:${v.nome}`, novo({ forma: 'texto', x: x - (estreita ? w : larga1) / 2 - 10, y, anc: 'd', texto: v.nome, tam: NOME * k0, apagado: esperam.has(v) ? 0.6 : 0.3 }));
       });
@@ -428,10 +433,10 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
       if (t && v) {
         const par = t.fase === 1 ? [v[t.p], v[t.q]].map((x) => altura(x.texto!)) : [altura(v[t.p].texto!), altura(variaveisDe(e.passo).find((x) => x.nome === t.nome)?.valor.texto ?? '0')];
         const cima = Math.max(-teto + (estreita ? 72 : -40), par[0] + par[1] + 100);
-        return { x: estreita ? 0 : k * 0.04 + meio, y: (EMBAIXO + base - cima) / 2, z: 0, w: larga, h: cima + EMBAIXO + base };
+        return { x: estreita ? meio : k * 0.04 + meio, y: (EMBAIXO + base - cima) / 2, z: 0, w: larga, h: cima + EMBAIXO + base };
       }
       const cima = -teto + (estreita ? 85 : 20) + aMaisNaFaixa(e, estreita);
-      return { x: estreita ? 0 : k * 0.04 + meio, y: (EMBAIXO + base - cima) / 2, z: 0, w: larga, h: cima + EMBAIXO + base };
+      return { x: estreita ? meio : k * 0.04 + meio, y: (EMBAIXO + base - cima) / 2, z: 0, w: larga, h: cima + EMBAIXO + base };
     },
     ponto(e) {
       const quem = nomeEmFoco(e, this.atores(e));

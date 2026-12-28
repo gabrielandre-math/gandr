@@ -128,6 +128,13 @@ export function desviar(c: Cena): Cena {
   prontas.set(r, r);
   return r;
 }
+/** O mesmo numa cena em que o que está escrito embaixo de cada nó já tem o lugar dele, com as ligações saindo depois dele. */
+export function desviarSoLinhas(c: Cena): Cena {
+  const r = comPesosLivres(comDesvios(c));
+  prontas.set(c, r);
+  prontas.set(r, r);
+  return r;
+}
 function comDesvios(c: Cena): Cena {
   const nos = new Map(c.pecas.filter(ehNo).map((q) => [q.chave!, q]));
   if (nos.size < 3 || nos.size > 80) return c;

@@ -1,7 +1,7 @@
 // No telefone, uma lista ligada desce a tela: cada nó embaixo do anterior, com
 // os nomes à esquerda. O núcleo desenha a lista deitada; aqui as mesmas peças,
 // com as mesmas chaves, mudam de lugar.
-import { desviar } from './desvio';
+import { desviar, desviarSoLinhas } from './desvio';
 import { nomesDosNos } from './nomes';
 import { ehRef, type Cena, type Desenho, type Passo, type Peca } from './rastro';
 
@@ -325,7 +325,7 @@ export function notasEmbaixo(d: Desenho): Cena | null {
   let r = comNotasEmbaixo.get(c);
   if (r === undefined) {
     const nova = descerNotas(c, d.apontam ?? []);
-    comNotasEmbaixo.set(c, (r = nova && desviar(nova)));
+    comNotasEmbaixo.set(c, (r = nova && desviarSoLinhas(nova)));
   }
   return r;
 }
@@ -351,6 +351,20 @@ function descerNotas(c: Cena, apontam: [string, string][]): Cena | null {
   for (const y of andares) {
     const daqui = xs.filter((o) => Math.round(o.y) === y).sort((a, b) => a.x - b.x);
     daqui.slice(1).forEach((o, i) => { k = Math.max(k, ((pede(o) + pede(daqui[i])) / 2 + 12) / Math.max(1, o.x - daqui[i].x)); });
+  }
+  // duas árvores ao mesmo tempo, no meio de uma rotação: a da direita encosta na outra, e a letra fica maior
+  const pais = new Map<string, string>();
+  for (const [, a, b] of ligas) if (!pais.has(b) && nos.get(b)!.y > nos.get(a)!.y) pais.set(b, a);
+  const raizDe = (n: string): string => (pais.has(n) ? raizDe(pais.get(n)!) : n);
+  const arvores = new Map<string, typeof xs>();
+  for (const [n, o] of nos) { const r = raizDe(n); arvores.set(r, [...(arvores.get(r) ?? []), o]); }
+  const postos: typeof xs = [];
+  for (const os of [...arvores.values()].sort((a, b) => Math.min(...a.map((o) => o.x)) - Math.min(...b.map((o) => o.x)))) {
+    if (postos.length) {
+      const sobra = Math.min(...os.map((o) => Math.min(...postos.map((q) => o.x * k - pede(o) / 2 - (q.x * k + pede(q) / 2)))));
+      if (sobra > 30) for (const o of os) o.x -= (sobra - 30) / k;
+    }
+    postos.push(...os);
   }
   const alto = Math.max(...xs.map((o) => o.h));
   const topo = 26 + 15 * Math.max(0, ...xs.map((o) => o.nomes.length));

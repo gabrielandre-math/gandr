@@ -188,6 +188,20 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
       olhados.add(o);
       for (const x of o.itens) if (ehRef(x) && nasce.has(x.ref) && !ordem.has(x.ref)) ordem.set(x.ref, ordem.size);
     }
+  // o objeto novo que entra na posição de outro fica embaixo da mesma casa: no lugar do velho, ou ao lado enquanto ele ainda está à vista
+  const raiz = new Map<number, number>();
+  const antes = new Map<string, Valor[]>();
+  for (const p of passos)
+    for (const [v, o] of Object.entries(p.montao)) {
+      const [xs, ys] = [antes.get(v), o.itens];
+      if (!ys || xs === ys) continue;
+      antes.set(v, ys);
+      if (xs?.length !== ys.length) continue;
+      const k = ys.findIndex((y, i) => y.ref !== xs[i].ref);
+      const [a, b] = [xs[k]?.ref, ys[k]?.ref];
+      if (a === undefined || b === undefined || a === b || !ordem.has(a) || !ordem.has(b) || xs.some((x) => x.ref === b) || ys.some((y) => y.ref === a) || raiz.has(b) || morre.get(a)! > nasce.get(b)! + 12 || nasce.get(b)! < nasce.get(a)!) continue;
+      raiz.set(b, raiz.get(a) ?? a);
+    }
   const doVetor = [...nasce.keys()].filter((id) => ordem.has(id)).sort((a, b) => ordem.get(a)! - ordem.get(b)!);
   const ids = [...doVetor, ...[...doRef, ...[...nasce.keys()].filter((id) => !doRef.has(id))].filter((id) => !ordem.has(id))];
   const lugarDe = new Map<number, number>();
@@ -229,6 +243,21 @@ export function reunirObjetos(passos: Passo[], soltos: (p: Passo) => number[], g
       lugarDe.set(id, vaga.id);
       vaga.ate = morre.get(id)!;
     }
+  }
+  const daCasa = new Map<number, { id: number; ate: number }[]>();
+  for (const id of nasce.keys()) {
+    const r = raiz.get(id);
+    if (r === undefined || lugarDe.has(id)) continue;
+    const vs = daCasa.get(r) ?? daCasa.set(r, [{ id: r, ate: morre.get(r)! }]).get(r)!;
+    const vaga = vs.find((l) => jaSaiu(l.ate, id));
+    if (vaga) {
+      lugarDe.set(id, vaga.id);
+      vaga.ate = morre.get(id)!;
+    } else vs.push({ id, ate: morre.get(id)! });
+  }
+  if (daCasa.size) {
+    const segundos = new Set([...daCasa.values()].flatMap((vs) => vs.slice(1).map((l) => l.id)));
+    ids.splice(0, ids.length, ...ids.flatMap((id) => (segundos.has(id) ? [] : [id, ...(daCasa.get(id)?.slice(1).map((l) => l.id) ?? [])])));
   }
   for (const [k, lugares] of noCampo) for (const { id } of lugares) if (!doRef.has(id)) extras.set(Number(k.split('.')[0]), [...(extras.get(Number(k.split('.')[0])) ?? []), id]);
   const filas = doVetor.length ? null : acharFilas(passos, soltos, ref, deNos, nasce, morre);

@@ -93,7 +93,9 @@ export function acharGuardados(passos: Passo[], soltos: (p: Passo) => number[], 
     }
   }
   // o mesmo objeto numa coleção de fora, ou a coleção com dois nomes, continua no bloco dela
-  for (const [id, [comNome, todas]] of vezes) if (comNome > todas * 0.4) naoServe.add(doCampo.get(id)!);
+  // o valor de uma enumeração não muda: o nome que o `caso` dá a ele dura só aquela linha
+  const deEnumeracao = (id: number) => doCampo.get(id)!.split('.').length > 2 && gs.get(id)!.n < 7;
+  for (const [id, [comNome, todas]] of vezes) if (comNome > todas * 0.4 && !deEnumeracao(id)) naoServe.add(doCampo.get(id)!);
   for (const [id, onde] of doCampo) if (naoServe.has(onde)) gs.delete(id);
   return gs;
 }

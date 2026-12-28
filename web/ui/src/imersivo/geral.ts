@@ -7,7 +7,7 @@ import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { nosDasPosicoes } from './acesos';
 import { aMaisNaFaixa, acomodarNomes, apelidos, cantoLivre, espacoDe, novo, saidaNoEspaco, type Arranjo, type Ator, type Atores, type Camera, type Vista } from './arranjo';
 import { andarNosGrafos } from './grafo';
-import { acharPlanos, blocoDoPlano } from './plano';
+import { acharPlanos, acharSoNoPlano, blocoDoPlano } from './plano';
 import { ehRef, recebidas, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
 import { doLado, emCimaDe, emEscala, type Bloco, type Ordem } from './planta';
@@ -48,7 +48,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   let jaSoltos = new WeakMap<Passo, number[]>();
   // `Cabo(0, 1, 4)` numa lista que já é um grafo na tela: a ligação é o objeto, e a casa dele diz os valores. O cartão e a seta repetiriam tudo
   const ligacoesDoGrafo = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'vetor' && !d.cena && p.desenhos.some((x) => x.id === d.id + 1e9 && x.forma === 'grafo') ? (p.montao[String(d.id)]?.itens ?? []).flatMap((x) => (ehRef(x) ? [x.ref] : [])) : []))));
-  const emCartao = (p: Passo) => (ligacoesDoGrafo.size ? soltosDe(p).filter((id) => !ligacoesDoGrafo.has(id)) : soltosDe(p));
+  // a pizzaria no plano com as casas da lista: ela já está desenhada ali, e um cartão só para ela sobraria
+  const soNoPlano = acharSoNoPlano(passos, fichas);
+  const emCartao = (p: Passo) => (ligacoesDoGrafo.size || soNoPlano.size ? soltosDe(p).filter((id) => !ligacoesDoGrafo.has(id) && !soNoPlano.has(id)) : soltosDe(p));
   /** Os objetos em cartões: os que nenhum desenho nem ficha mostra. */
   const soltos = (p: Passo) => {
     let ids = jaSoltos.get(p);
@@ -193,7 +195,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const noVertice = nosVertices(p);
       const daAnonima = nomesDaAnonima(p);
       const naFicha = nasFichas(p, fichas);
-      const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
+      const cs = caixasDe(p, (id) => !daRepetida.has(id) && (naFicha.has(id) || soNoPlano.has(id) || guardados.has(id) || !!comLugar?.has(id)), estreita, ordem).filter((c) => !daAnonima.has(c.nome) && !noVertice.has(c.nome) && !vista.semCaixa?.includes(c.nome)).slice(0, MAXIMO);
       nomesDasCaixas.set(p, cs.map((c) => c.nome));
       const classe = classeDe(p);
       const v = vazios.get(classe) ?? { passos: [], vezes: 0, vazio: null, total: 0 };
@@ -448,7 +450,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     return new Set(ys).size === ys.length;
   });
 
-  const planos = acharPlanos(passos, new Map(andamJuntos.flatMap((g) => g.map((id) => [id, g] as const))));
+  const planos = acharPlanos(passos, new Map(andamJuntos.flatMap((g) => g.map((id) => [id, g] as const))), soNoPlano);
   /** Com as notas embaixo dos nós a árvore fica mais alta: só quando ela é o assunto, com pouca coisa em volta. */
   const descemNotas = !planos.length && passos.every((p) => aVista(p).length <= 3);
   const retas = acharRetas(passos);
@@ -675,7 +677,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const comNo = new Set(nosDasPosicoes(p).filter((x) => x.vetor.id === d.id).map((x) => x.k));
       return (d.apontados ?? []).filter((a) => a.eixo === 0 && comNo.has(a.valor)).map((a) => a.nome);
     }));
-    const caixas = caixasDe(p, (id) => seguros.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
+    const caixas = caixasDe(p, (id) => seguros.has(id) || soNoPlano.has(id) || (tem && guardados.has(id)) || (tem && !!comLugar?.has(id)), estreita, ordem, comNome).filter((c) => !noVertice.has(c.nome) && !nosNos.has(c.nome) && !vista.semCaixa?.includes(c.nome));
     const soltas = caixas.filter((c) => !daAnonima.has(c.nome));
     const cs = asQueCabem(soltas, p);
     if (soltas.length < caixas.length) ms.push({ papel: 'anonima', formas: [blocoDaAnonima([...daAnonima].flatMap((n) => caixas.filter((c) => c.nome === n)), maximo, cortar(p.pronta?.nome ?? nomeDaChamada(p, p.quadros.length - 1), 24))] });

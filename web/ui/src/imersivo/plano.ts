@@ -21,6 +21,8 @@ interface Ponto {
   /** De uma segunda lista, ou o ponto procurado: um quadrado. */
   quadrado?: boolean;
   apagado?: number;
+  /** Só aparece aqui: o nome vem com as coordenadas. */
+  sozinho?: boolean;
   /** O que se lê dentro da marca: o número do centro, ou o do grupo do ponto. */
   numero?: string;
 }
@@ -33,6 +35,8 @@ interface Traco {
 export interface Plano {
   id: number;
   titulo: string;
+  /** Os objetos desta classe são os pontos. */
+  classe?: string;
   pontos(p: Passo): Ponto[];
   tracos?(p: Passo): Traco[];
   /** O menor x, o maior x, o menor y e o maior y do trecho inteiro. */
@@ -158,7 +162,7 @@ const rotaDe = (p: Passo, classe: string, nomes: Set<string>): number[][] => {
 };
 
 /** Os planos do trecho. Com uma tabela na tela, linha e coluna já têm onde aparecer. `juntos`: os vetores lidos com o mesmo índice. */
-export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new Map()): Plano[] {
+export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new Map(), sozinhos: Set<number> = new Set()): Plano[] {
   const candidatos: Candidato[] = [];
   const temTabela = passos.some((p) => p.desenhos.some((d) => d.forma === 'matriz'));
   const vetores = new Map<string, Desenho>();
@@ -220,7 +224,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
     const quadro = lados[0] && lados[1] && lados[0][2] === lados[1][2] ? { canto: lados[0][2], w: lados[0][4], h: lados[1][4] } : null;
     const rotas = nomesDasRotas(passos, classe);
     candidatos.push({
-      id: -10 - candidatos.length, titulo: `${classe} no plano`, paraBaixo: deLinha,
+      id: -10 - candidatos.length, titulo: `${classe} no plano`, classe, paraBaixo: deLinha,
       // a distância entre dois pontos já é uma figura
       minimo: distancia.has(`${cx}/${cy}`) ? 2 : POUCOS,
       pontos: (p) => {
@@ -230,7 +234,7 @@ export function acharPlanos(passos: Passo[], juntos: Map<number, number[]> = new
         const andou = new Set(p.objetos?.passadas ?? []);
         const ps: Ponto[] = Object.entries(p.montao).filter(([, o]) => o.classe === classe).map(([id, o]) => {
           const [a, b] = [noCampo(o, cx, p), noCampo(o, cy, p)];
-          return { k: `o${id}`, x: deLinha ? b : a, y: deLinha ? a : b, nomes: nomes.get(Number(id)) ?? [], usado: andou.has(Number(id)), rotulo: rotuloDe(o) };
+          return { k: `o${id}`, x: deLinha ? b : a, y: deLinha ? a : b, nomes: nomes.get(Number(id)) ?? [], usado: andou.has(Number(id)), rotulo: rotuloDe(o), sozinho: sozinhos.has(Number(id)) };
         });
         if (alvo) {
           const [x, y] = alvo.map((n) => numero(q?.variaveis.find((v) => v.nome === n)?.valor));
@@ -590,8 +594,8 @@ function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
       ];
       ligados.forEach(([q, r], i) => {
         const [a, b] = [em(q), em(r)];
-        // o que está sendo testado vem fino e em cinza: verde é só o que o programa guardou
-        m.set(`${c}:par:${i + 1}`, novo({ forma: 'aresta', pontos: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], x: a[0], y: a[1], w: 2.6, camada: -1 }));
+        // o que está sendo medido vem tracejado, para não parecer mais um trecho do caminho: verde é só o que o programa guardou
+        m.set(`${c}:par:${i + 1}`, novo({ forma: 'aresta', pontos: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], x: a[0], y: a[1], w: 3, oco: 1, camada: -1 }));
       });
       const meio = [ps.reduce((s, q) => s + em(q)[0], 0) / Math.max(1, ps.length), 0][0];
       for (const q of ps) {
@@ -605,9 +609,27 @@ function noPlano(plano: Plano, ps: Ponto[], p: Passo): Bloco {
         const [e, d]: [Ator['anc'], Ator['anc']] = s > 0 ? ['e', 'd'] : ['d', 'e'];
         const lugares: [number, number, Ator['anc']][] = [[px + s * 24, py - 15, e], [px + s * 24, py + 17, e], [px, py - 34, 'c'], [px, py + 36, 'c'], [px - s * 24, py - 15, d], [px - s * 24, py + 17, d], [px + s * 24, py - 40, e], [px - s * 24, py + 42, d]];
         const coordenadas = `(${numeroCurto(String(plano.paraBaixo ? q.y : q.x))}, ${numeroCurto(String(plano.paraBaixo ? q.x : q.y))})`;
-        const nome = usa ? q.nomes.slice(0, 2).join(', ') : (q.rotulo ?? coordenadas);
+        const dito = usa ? q.nomes.slice(0, 2).join(', ') : (q.rotulo ?? coordenadas);
+        const nome = q.sozinho && dito !== coordenadas ? `${dito} ${coordenadas}` : dito;
         if (nome) m.set(`${c}:${q.k}:${usa ? 'nome' : 'valor'}`, novo({ forma: 'texto', x: lugares[0][0], y: lugares[0][1], anc: lugares[0][2], texto: nome, tam: usa ? 26 : 22, peso: usa ? 700 : 500, apagado: usa ? 0 : 0.35, camada: usa ? 5 : 1, tapa: 1, lugares }));
       }
     },
   };
+}
+
+/** Os objetos que só o plano mostra: soltos, com nome, e da mesma classe dos que já são as linhas de uma tabela. */
+export function acharSoNoPlano(passos: Passo[], fichas: Map<number, { membros: Set<number>; classes: Set<string> }>): Set<number> {
+  const classes = new Set([...fichas.values()].flatMap((f) => [...f.classes]));
+  const nasLinhas = new Set([...fichas.values()].flatMap((f) => [...f.membros]));
+  const soltos = new Map<number, string>();
+  const vistos = new Set<unknown>();
+  if (classes.size)
+    for (const p of passos) for (const [id, o] of Object.entries(p.montao)) {
+      if (vistos.has(o)) continue;
+      vistos.add(o);
+      if (o.campos && classes.has(o.classe ?? '') && !nasLinhas.has(Number(id)) && Object.keys(o.campos).length < 4 && rotuloDe(o)) soltos.set(Number(id), o.classe!);
+    }
+  if (!soltos.size) return new Set();
+  const noPlano = new Set(acharPlanos(passos).map((x) => x.classe));
+  return new Set([...soltos].flatMap(([id, c]) => (noPlano.has(c) ? [id] : [])));
 }
