@@ -35,7 +35,9 @@ export interface ArvoreDeChamadas {
   /** Por que nome sai cada galho, quando quem chamou guarda cada resposta numa variável diferente. */
   galho: (c: Chamada) => string | undefined;
   /** O desenho só do caminho aberto: de cada andar, as irmãs que já responderam. */
-  caminho: { w: number; h: number; passo: number; lado: number; linhas: number; beira: number };
+  caminho: { h: number; passo: number; linhas: number; beira: number; colunas: { caminho: number; largo: number } };
+  /** A largura dele com tantas colunas. */
+  larguraDoCaminho: (colunas: number) => number;
   titulo: string;
   escrito: (c: Chamada, acabou: boolean) => string;
   /** O que ela devolveu fica escrito nela mesma, e não do lado. */
@@ -272,7 +274,12 @@ function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null 
   }
   if (juntas) w -= 46;
   h = (andares - 1) * DESCE + ALTO;
-  const lado = Math.min(NO_CAMINHO.irmas, Math.max(...irmas.map((xs) => xs.length)));
+  const maisIrmas = Math.min(NO_CAMINHO.irmas, Math.max(...irmas.map((xs) => xs.length)));
+  // com lugar, uma coluna a mais para as que saem de quem não é a primeira da fila
+  const coluna = new Map<Chamada, number>();
+  for (const xs of irmas) xs.forEach((c, j) => coluna.set(c, (coluna.get(c.pai!) ?? 0) + j));
+  const lado = maisIrmas;
+  const largo = Math.min(maisIrmas + 1, 1 + Math.max(...coluna.values()));
   // o nome do galho cabe do lado de fora da linha dele, dos dois lados
   const nomeDoGalho = comNome && grupos.length ? Math.max(...grupos.flat().map((c) => c.guardaEm!.length)) * 19 * 0.6 + 14 : 0;
   const larga = Math.max(...dela.map(largura));
@@ -284,7 +291,8 @@ function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null 
   return {
     raizes, dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
     galho: (c) => (comNome && grupos.length && (c.pai?.funcao === funcao) ? c.guardaEm : undefined),
-    caminho: { passo, lado, linhas, beira, w: Math.max(beira + lado * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : 0), 20)), h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
+    caminho: { passo, linhas, beira, colunas: { caminho: lado, largo }, h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
+    larguraDoCaminho: (colunas) => Math.max(beira + colunas * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : 0), 20)),
     titulo,
   };
 }
@@ -348,11 +356,12 @@ export function blocoDasChamadas(a: ArvoreDeChamadas, e: Estado): Bloco | null {
 }
 
 /** Só o caminho aberto: de cada andar, a chamada que espera e as irmãs que já responderam, cada uma com o que devolveu. */
-export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado): Bloco | null {
+export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado, lado: number): Bloco | null {
   const q = quando.get(e);
   const raiz = q && a.raizes.findLast((r) => r.nasce <= q.agora);
   if (!raiz) return null;
-  const { w, h, passo, lado, linhas, beira } = a.caminho;
+  const { h, passo, linhas, beira } = a.caminho;
+  const w = a.larguraDoCaminho(lado);
   return {
     w,
     h,
@@ -365,11 +374,20 @@ export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado): Bloco | null {
       const pula = Math.max(0, andares.length - linhas);
       const y0 = y - h / 2 + 44 + ALTO / 2;
       nota(m, 'chamadas', pula ? `${a.titulo}, com mais ${pula} em cima` : a.titulo, x - w / 2 + beira, y - h / 2 + 10, 'e');
+      // quem espera é a última da fila dela, e as que ela fez começam embaixo dela e seguem para a direita: nada fica embaixo de uma irmã
       const onde = new Map<Chamada, [number, number]>();
+      const coluna = new Map<Chamada, number>();
+      for (const xs of andares) {
+        const inicio = coluna.get(xs[0].pai!) ?? 0;
+        xs.forEach((c, j) => coluna.set(c, inicio + j));
+      }
+      // quando não cabe, saem as primeiras que já responderam: quem espera continua à vista, encostada na beira
+      const fora = Math.max(0, ...andares.slice(pula).map((xs) => coluna.get(xs[xs.length - 1])! + 1 - lado));
       andares.slice(pula).forEach((xs, i) => {
-        // a que está no caminho não sai do quadro quando há mais irmãs do que lugares
-        const ultimas = xs.slice(-lado);
-        ultimas.forEach((c, j) => onde.set(c, [x - w / 2 + beira + a.largura(c) / 2 + j * passo, y0 + i * NO_CAMINHO.desce]));
+        for (const c of xs) {
+          const j = coluna.get(c)! - fora;
+          if (j >= 0 || caminho.includes(c)) onde.set(c, [x - w / 2 + beira + a.largura(c) / 2 + Math.max(0, j) * passo, y0 + i * NO_CAMINHO.desce]);
+        }
       });
       for (const [c, em] of onde) porChamada(m, a, c, q, em, a.raizes.includes(c) ? undefined : onde.get(c.pai!), true);
     },

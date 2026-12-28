@@ -590,7 +590,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const andaPorNos = passos.some((p) => (!soIsto && temObjetos(p)) || p.desenhos.some((d) => d.cobre || /^(árvore|grafo|lista|lista_dupla|nós ligados)$/.test(d.forma)));
   const recursao = andaPorNos ? undefined : arvoreDeChamadas(passos);
   /** Como as chamadas aparecem: todas, só o caminho aberto, todas mas só no fim, ou nada. */
-  let chamadasEm: 'todas' | 'caminho' | 'no fim' | null = null;
+  let chamadasEm: 'todas' | 'largo' | 'caminho' | 'no fim' | null = null;
   const pilha = recursao || andaPorNos ? undefined : pilhaDe(passos);
   const formasDasChamadas = (b: Bloco, papel = 'chamadas'): Montavel => ({ papel, formas: [b, ...[0.8, 0.64].map((k) => ({ ...emEscala(b, k), k }))], peso: 0.55 });
   /** A saída que é o resultado, na cena enquanto cresce: só entra quando as estruturas continuam grandes. */
@@ -660,7 +660,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const dasCaixas = formasDasCaixas(cs, p, soltas.length - cs.length);
     if (dasCaixas[0].w) ms.push({ papel: 'caixas', formas: dasCaixas, peso: 0.6 });
     const fim = !soLugar && (e as Estado).fim;
-    const chamadas = soLugar ? null : !recursao || (chamadasEm === 'no fim' && !fim) || !chamadasEm ? null : (chamadasEm === 'caminho' && !(fim && recursao.inteira) ? blocoDoCaminho : blocoDasChamadas)(recursao, e as Estado);
+    const chamadas = soLugar ? null : !recursao || (chamadasEm === 'no fim' && !fim) || !chamadasEm ? null : (chamadasEm === 'caminho' || chamadasEm === 'largo') && !(fim && recursao.inteira) ? blocoDoCaminho(recursao, e as Estado, recursao.caminho.colunas[chamadasEm]) : blocoDasChamadas(recursao, e as Estado);
     if (chamadas) ms.push(formasDasChamadas(chamadas, fim && recursao?.inteira && chamadasEm !== 'todas' ? 'chamadas:todas' : 'chamadas'));
     if (pilha && !fim) ms.push(formasDasChamadas(blocoDaPilha(pilha, e as Estado)));
     if (saidaViva && (!fim || saidaViva.inteira) && momentoDe(t, p).passo >= saidaViva.desde) ms.push({ papel: 'saida', formas: [soLugar ? { ...lugarDaSaida(saidaViva), por() {} } : blocoDaSaida(saidaViva, e as Estado)], peso: 0.3 });
@@ -861,11 +861,18 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       };
       const usam = pedacos.flatMap((x) => (x.planos.size ? [...x.planos.values()] : [x.junta.plano]));
       // a árvore inteira ou, se ela não couber com letra de ler, só o caminho aberto
-      for (const como of ['todas', 'caminho'] as const) {
+      for (const como of ['todas', 'largo', 'caminho'] as const) {
         if (chamadasEm || (como === 'todas' && !recursao.inteira)) continue;
-        const novas = usam.map((x) => ({ x, ...com(x, como === 'todas' ? recursao : recursao.caminho) }));
+        const novas = usam.map((x) => ({ x, ...com(x, como === 'todas' ? recursao : { w: recursao.larguraDoCaminho(recursao.caminho.colunas[como]), h: recursao.caminho.h }) }));
         const cabem = novas.every(({ x, vs, pesos }) => {
           const { menor } = planejar(vs, pesos, vista, folgas, false, lugarDoPapel).planta;
+          // a coluna a mais só vale quando não tira lugar das estruturas
+          if (como === 'largo') {
+            const justo = com(x, { w: recursao.larguraDoCaminho(recursao.caminho.colunas.caminho), h: recursao.caminho.h });
+            const [la, daqui] = [planejar(justo.vs, justo.pesos, vista, folgas, true, lugarDoPapel), planejar(vs, pesos, vista, folgas, true, lugarDoPapel)];
+            const cede = [...la.lugares].some(([papel, l]) => papel !== 'chamadas' && (daqui.lugares.get(papel)?.id !== l.id || daqui.lugares.get(papel)!.escala < l.escala * 0.97));
+            if (cede) return false;
+          }
           return menor >= (estreita ? 0.33 : como === 'todas' ? 0.5 : 0.43) || menor >= Math.max(x.planta.menor * 0.85, 0.36);
         });
         if (!cabem) continue;
