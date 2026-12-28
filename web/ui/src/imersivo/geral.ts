@@ -1061,7 +1061,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const formas = new Map([...plano!.lugares].flatMap(([papel, l]) => (vs.has(papel) ? [[papel, l.id] as const] : [])));
       const [mesmas, livre] = [formas, undefined].map((f) => planejar(vs, pesos, vista, folgas, true, lugarDoPapel, f && { formas: f, ordem: 'melhor', antes: plano! }));
       const inteiro = { ...(mesmas.planta.menor >= livre.planta.menor * 0.85 ? mesmas : livre), fora };
-      if (inteiro.planta.menor < (estreita ? 0.26 : 0.3)) continue;
+      if (inteiro.planta.menor < Math.max(estreita ? 0.26 : 0.3, plano!.planta.menor * 0.8)) continue;
       planosDe.set(ultimo, inteiro);
       quadros.delete(ultimo);
       break;

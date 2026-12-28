@@ -3,7 +3,7 @@
 import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
 import { desviar } from './desvio';
-import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe } from './emPe';
+import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe, notasEmbaixo } from './emPe';
 import { ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
 import { emCasa, emTexto, nomeDeObjeto } from './nome';
@@ -132,6 +132,8 @@ export interface Cenas {
   recuada: Map<number, { w: number; h: number; vezes: number; contra: number; varios: boolean; serve: boolean }>;
   /** Os grafos deitados que também podem ficar em pé, no telefone, e as listas que cabem duas por linha, no computador: o tamanho assim. */
   virados: Map<number, [number, number]>;
+  /** No telefone, a árvore com o que está do lado de cada nó embaixo dele. */
+  comNotas: Map<number, [number, number]>;
 }
 /** O desenho como ele cabe na tela: a lista desce, no telefone, e fica com as setas curtas, no computador. */
 const semAviso = new WeakMap<Cena, Cena>();
@@ -544,9 +546,10 @@ function emFases(passos: Passo[], estreita: boolean): Passo[][] {
 const FUNDA = 7;
 /** O tamanho dos desenhos do núcleo nos passos de uma fase. */
 function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Cenas {
-  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), recuada: new Map(), virados: new Map() };
+  const t: Cenas = { cena: new Map(), dobradas: new Map(), soArvore: new Map(), achatada: new Map(), recuada: new Map(), virados: new Map(), comNotas: new Map() };
   const emFila = new Map<number, number>();
   const maisCheio = new Map<number, number>();
+  const semDescer = new Set<number>();
   const vistos = new Set<unknown>();
   for (const p of passos)
     for (const desenho of p.desenhos) {
@@ -578,6 +581,9 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       if (colunas) t.virados.set(d.id, [Math.max(t.virados.get(d.id)?.[0] ?? 0, colunas.largura), Math.max(t.virados.get(d.id)?.[1] ?? 0, colunas.altura)]);
       const baixa = d.forma === 'árvore' ? achatar(agora) : null;
       if (baixa) t.achatada.set(d.id, [Math.max(t.achatada.get(d.id)?.[0] ?? 0, baixa.largura), Math.max(t.achatada.get(d.id)?.[1] ?? 0, baixa.altura)]);
+      const [estreitada, nela] = [estreita ? notasEmbaixo(d) : null, t.comNotas.get(d.id) ?? [0, 0]];
+      if (estreitada) t.comNotas.set(d.id, [Math.max(nela[0], estreitada.largura), Math.max(nela[1], estreitada.altura)]);
+      else if (d.forma === 'árvore' && d.cena.pecas.some(ehNo)) semDescer.add(d.id);
       const so = soArvore(d.cena);
       if (so) t.soArvore.set(d.id, [Math.max(t.soArvore.get(d.id)?.[0] ?? 0, so.largura), Math.max(t.soArvore.get(d.id)?.[1] ?? 0, so.altura)]);
       // o que é sempre uma fila, com no máximo um ou outro nó solto, pode dobrar
@@ -585,6 +591,8 @@ function medirCenas(passos: Passo[], estreita: boolean, fundas: Set<number>): Ce
       const soltos = fs.reduce((n, f, i) => n + (i === m ? 0 : f.nos.length), 0);
       emFila.set(d.id, soltos > 2 || fs.length > 2 || emFila.get(d.id) === 0 ? 0 : Math.max(emFila.get(d.id) ?? 1, fs[m]?.nos.length ?? 1));
     }
+  // só quando em todos os passos dá, e a árvore fica bem mais estreita
+  for (const [id, [w]] of t.comNotas) if (semDescer.has(id) || w > (t.cena.get(id)?.[0] ?? 0) * 0.9) t.comNotas.delete(id);
   // o grafo que em algum passo não vira (as notas que chegam mudam a proporção dele) fica sempre deitado: ele não caberia no lugar do virado
   for (const p of passos)
     for (const desenho of p.desenhos) {

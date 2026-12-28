@@ -317,6 +317,58 @@ function recuar(c: Cena, apontam: [string, string][], irmaos: boolean, campoDe: 
   return feitos === nos.size ? { ...c, largura: largura + 6, altura: y + 4, pecas, ...(deUm ? { deUm } : {}), ...(deDois ? { deDois } : {}), ...(nos.size < 4 ? { poucos: true } : {}) } : null;
 }
 
+const comNotasEmbaixo = new WeakMap<Cena, Cena | null>();
+/** No telefone, o que está escrito do lado de cada nó da árvore vai para baixo dele: ela fica mais estreita, e a letra, maior. */
+export function notasEmbaixo(d: Desenho): Cena | null {
+  if (d.forma !== 'árvore' || d.irmaos) return null;
+  const c = d.cena!;
+  let r = comNotasEmbaixo.get(c);
+  if (r === undefined) comNotasEmbaixo.set(c, (r = descerNotas(c, d.apontam ?? [])));
+  return r;
+}
+function descerNotas(c: Cena, apontam: [string, string][]): Cena | null {
+  const nos = new Map<string, { q: Peca; x: number; y: number; w: number; h: number; notas: Peca[]; nomes: Peca[] }>();
+  for (const q of c.pecas) if (/^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' || q.tipo === 'caixa')) nos.set(q.chave!, { q, x: q.cx ?? q.x! + q.largura! / 2, y: q.cy ?? q.y! + q.altura! / 2, w: q.largura ?? q.r! * 2, h: q.altura ?? q.r! * 2, notas: [], nomes: [] });
+  const ligas: [Peca, string, string][] = [];
+  for (const q of c.pecas) {
+    if (nos.has(q.chave ?? '')) continue;
+    const liga = q.tipo === 'linha' ? /^(o\d+)>(o\d+)$/.exec(q.chave ?? '') : null;
+    const [nota, nome] = [/^(o\d+)\.r\d*$/.exec(q.chave ?? '')?.[1], apontam.find(([n]) => q.chave === `nome:${n}`)?.[1]];
+    if (liga && nos.has(liga[1]) && nos.has(liga[2])) ligas.push([q, liga[1], liga[2]]);
+    else if (q.tipo === 'texto' && nota && nos.has(nota)) nos.get(nota)!.notas.push(q);
+    else if (q.tipo === 'texto' && nome && nos.has(nome)) nos.get(nome)!.nomes.push(q);
+    else return null;
+  }
+  const xs = [...nos.values()];
+  const linhas = Math.max(0, ...xs.map((o) => o.notas.length));
+  if (!linhas) return null;
+  const pede = (o: (typeof xs)[number]) => Math.max(o.w, ...o.notas.map((q) => q.texto!.length * 6.8), ...o.nomes.map((q) => q.texto!.length * LETRA));
+  const andares = [...new Set(xs.map((o) => Math.round(o.y)))].sort((a, b) => a - b);
+  let k = 0.3;
+  for (const y of andares) {
+    const daqui = xs.filter((o) => Math.round(o.y) === y).sort((a, b) => a.x - b.x);
+    daqui.slice(1).forEach((o, i) => { k = Math.max(k, ((pede(o) + pede(daqui[i])) / 2 + 12) / Math.max(1, o.x - daqui[i].x)); });
+  }
+  const alto = Math.max(...xs.map((o) => o.h));
+  const topo = 26 + 15 * Math.max(0, ...xs.map((o) => o.nomes.length));
+  const passo = alto + 13 * linhas + 38;
+  const esq = Math.min(...xs.map((o) => o.x * k - pede(o) / 2)) - 8;
+  for (const o of xs) [o.x, o.y] = [o.x * k - esq, topo + alto / 2 + andares.indexOf(Math.round(o.y)) * passo];
+  const pecas: Peca[] = ligas.map(([q, a, b]) => {
+    const [de, ate] = [nos.get(a)!, nos.get(b)!];
+    // no meio de uma rotação, um nó aponta para o do lado ou para um de cima
+    if (Math.abs(ate.y - de.y) < 1) { const lado = Math.sign(ate.x - de.x); return { ...q, pontos: [[de.x + (lado * de.w) / 2, de.y], [ate.x - (lado * ate.w) / 2, ate.y]] }; }
+    if (ate.y < de.y) return { ...q, pontos: [[de.x, de.y - de.h / 2], [ate.x, ate.y + ate.h / 2 + 13 * ate.notas.length + 5]] };
+    return { ...q, pontos: [[de.x, de.y + de.h / 2 + 13 * de.notas.length + (de.notas.length ? 5 : 0)], [ate.x, ate.y - ate.h / 2]] };
+  });
+  for (const o of xs) {
+    pecas.push(o.q.tipo === 'circulo' ? { ...o.q, cx: o.x, cy: o.y } : { ...o.q, x: o.x - o.w / 2, y: o.y - o.h / 2 });
+    o.notas.sort((a, b) => a.y! - b.y!).forEach((q, i) => pecas.push({ ...q, x: o.x, y: o.y + o.h / 2 + 13 + i * 13, ancora: 'middle' }));
+    o.nomes.sort((a, b) => b.y! - a.y!).forEach((q, i) => pecas.push({ ...q, x: o.x, y: o.y - o.h / 2 - 7 - i * 15.5, ancora: 'middle' }));
+  }
+  return { ...c, largura: Math.max(...xs.map((o) => o.x + pede(o) / 2)) + 8, altura: topo + (andares.length - 1) * passo + alto + 13 * linhas + 12, pecas };
+}
+
 const florestas = new WeakMap<Cena, Cena | null>();
 /** Várias árvores lado a lado, numa tela em pé: uma embaixo da outra. Nada quando a árvore é uma só. */
 export function arvoresEmPe(d: Desenho): Cena | null {
