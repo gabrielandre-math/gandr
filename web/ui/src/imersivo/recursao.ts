@@ -12,6 +12,8 @@ interface Chamada {
   pai: Chamada | null;
   filhas: Chamada[];
   funcao: string;
+  /** Qual função guardada numa variável rodou: duas podem se chamar `r`, cada uma na vez dela. */
+  corpo?: number | null;
   /** Os parâmetros que são um valor simples, com o que cada um recebeu. */
   recebeu: Map<string, string>;
   /** Os que são um vetor pequeno de valores simples: qual vetor e o que havia nele. */
@@ -145,7 +147,7 @@ export function anotarRecursao(passos: Passo[], evs: Acontecimento[], linhaDo: (
       const vs = (q?.variaveis ?? []).filter((v) => v.nome !== 'isto');
       const montao = ev.para.passo.montao;
       const c: Chamada = {
-        pai: pilha[pilha.length - 1] ?? null, filhas: [], funcao: ev.para.andares[n]?.funcao ?? '', nasce: agora, acaba: 0,
+        pai: pilha[pilha.length - 1] ?? null, filhas: [], funcao: ev.para.andares[n]?.funcao ?? '', corpo: ev.para.passo.valores?.[n], nasce: agora, acaba: 0,
         recebeu: new Map(vs.filter((v) => !ehRef(v.valor) && v.valor.tipo !== 'nulo').map((v) => [v.nome, v.valor.texto ?? ''])),
         vetores: new Map(vs.flatMap((v) => {
           const texto = emCasas(v.valor, montao);
@@ -202,12 +204,15 @@ function deQualVolta(dela: Chamada[], irmas: Chamada[][], mostra: string[], doLa
 /** A função que mais se divide, quando as chamadas dela cabem num desenho. */
 function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null {
   const divide = new Map<string, number>();
-  for (const c of todas) if (c.filhas.filter((f) => f.funcao === c.funcao).length > 1) divide.set(c.funcao, (divide.get(c.funcao) ?? 0) + 1);
+  const chamaASi = (c: Chamada, f: Chamada) => f.funcao === c.funcao && f.corpo === c.corpo;
+  for (const c of todas) if (c.filhas.filter((f) => chamaASi(c, f)).length > 1) divide.set(c.funcao, (divide.get(c.funcao) ?? 0) + 1);
   const funcao = [...divide].sort((x, y) => y[1] - x[1])[0]?.[0];
   if (!funcao) return null;
   const dela = todas.filter((c) => c.funcao === funcao);
   // dentro de outra que também se divide, este seria só um galho do desenho
   if (funcao === 'anônima' || dela.some((c) => todasAcima(c).some((x) => x.funcao !== funcao && divide.has(x.funcao)))) return null;
+  // a regra `r` que chama outra regra, também `r`, não chama a si mesma
+  if (dela.some((c) => c.pai?.funcao === funcao && !chamaASi(c.pai, c))) return null;
   // uma função que anda por objetos já tem o desenho deles
   if (dela.some((c) => c.comObjeto || (c.pai && c.pai.funcao !== funcao && todasAcima(c).some((x) => x.funcao === funcao)))) return null;
   const nomes = [...(dela[0]?.recebeu.keys() ?? [])];
