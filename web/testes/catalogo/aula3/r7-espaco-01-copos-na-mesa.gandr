@@ -1,0 +1,19 @@
+// cada gole troca o copo da mesa por outro, com menos agua
+enumeracao Copo { Cheio(ml: inteiro), Meio(ml: inteiro, gelo: logico) }
+
+var mesa = [Copo.Cheio(300), Copo.Meio(150, falso), Copo.Cheio(280)];
+
+funcao gole(c: Copo): Copo {
+    escolha c {
+        caso Cheio(ml): retorna Copo.Meio(ml - 50, verdadeiro);
+        caso Meio(ml, g): retorna Copo.Meio(ml - 30, g);
+    }
+}
+
+para vez em 0..2 {
+    para i em 0..3 {
+        var servido = gole(mesa[i]);
+        mesa[i] = servido;
+    }
+}
+escreva(mesa);

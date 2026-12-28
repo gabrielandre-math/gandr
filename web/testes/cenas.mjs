@@ -3303,6 +3303,287 @@ para t em 0..3 {
   confere(!longe.length && cenas.some((c) => chavesDe(c, /^indice:frase:fim - recuo \+ t$/).length), `nome comprido (${onde}): dentro do bloco`, longe.map((c) => c.ev.frase[0]));
 }
 
+// ----- quem está marcado a cada passo -----
+const disco = (c, n) => [...c.atores].find(([k]) => new RegExp(`^cena:\\d+:gv${n}#0$`).test(k))?.[1];
+// na volta de uma chamada, o nome e o verde voltam para o vértice de quem chamou
+for (const { onde, cenas } of await cenasDe(`var portas = [[1, 2], [3], [4], [], []];
+var entrei = [falso, falso, falso, falso, falso];
+funcao entra(sala: inteiro) {
+    entrei[sala] = verdadeiro;
+    para cada outra em portas[sala] {
+        se nao entrei[outra] { entra(outra); }
+    }
+}
+entra(0);
+escreva(entrei);
+`)) {
+  const voltas = cenas.filter((c) => /terminou\. Volta para entra/.test(c.ev.frase.join(' ')));
+  const longe = voltas.filter((c) => {
+    const sala = c.ev.para.passo.quadros.at(-1).variaveis.find((v) => v.nome === 'sala').valor.texto;
+    const nome = chavesDe(c, /^vertice:\d+:sala$/)[0]?.[1];
+    return !nome || Math.hypot(nome.x - disco(c, sala).x, nome.y - disco(c, sala).y) > 70 || disco(c, sala).verde !== 1;
+  });
+  confere(voltas.length === 4 && !longe.length, `volta da chamada (${onde}): o vértice aceso é o de quem chamou`, longe.map((c) => c.ev.frase[0]));
+}
+// a segunda andada usa outro vetor de marcas: os vértices da primeira voltam a ser novos
+for (const { onde, cenas } of await cenasDe(`var portas = [[1, 2], [3], [4], [], []];
+funcao anda(marca: logico[], sala: inteiro) {
+    marca[sala] = verdadeiro;
+    para cada outra em portas[sala] { se nao marca[outra] { anda(marca, outra); } }
+}
+var ida = [falso, falso, falso, falso, falso];
+anda(ida, 0);
+var volta = [falso, falso, falso, falso, falso];
+anda(volta, 1);
+`)) {
+  const depois = cenas.slice(cenas.findIndex((c) => /O programa chama anda\(volta/.test(c.ev.frase.join(' '))));
+  const errados = depois.slice(0, -1).filter((c) => [0, 2, 4].some((n) => disco(c, n)?.usado || disco(c, n)?.verde));
+  const antes = cenas.filter((c) => /terminou\. Volta para anda/.test(c.ev.frase.join(' ')));
+  confere(depois.length > 5 && !errados.length && antes.some((c) => disco(c, 3).usado > 0), `segunda andada (${onde}): só as marcas do vetor de agora`, errados.map((c) => c.ev.frase[0]).slice(0, 3));
+}
+// numa volta de vetores (quem vem depois de quem), a chamada que responde devolve o nome a quem a fez
+for (const { onde, cenas } of await cenasDe(`var time = ["Gil", "Ivo", "Lia", "Rui"];
+var segue = [2, 3, 1, 0];
+funcao junta(vez: inteiro, faltam: inteiro): texto {
+    se faltam == 0 { retorna ""; }
+    retorna time[vez] + junta(segue[vez], faltam - 1);
+}
+escreva(junta(0, 5));
+`)) {
+  const voltas = cenas.filter((c) => /recebe o resultado/.test(c.ev.frase.join(' ')) && c.ev.para.passo.quadros.length > 1);
+  const longe = voltas.filter((c) => {
+    const vez = ['Gil', 'Ivo', 'Lia', 'Rui'][c.ev.para.passo.quadros.at(-1).variaveis.find((v) => v.nome === 'vez').valor.texto];
+    const nome = chavesDe(c, /^vertice:\d+:vez$/)[0]?.[1];
+    const longeDe = (t) => Math.hypot(nome.x - disco(c, t).x, nome.y - disco(c, t).y);
+    return nome && ['Gil', 'Ivo', 'Lia', 'Rui'].some((t) => longeDe(t) < longeDe(vez));
+  });
+  confere(voltas.length > 3 && !longe.length && voltas.some((c) => chavesDe(c, /^vertice:\d+:vez$/).length), `volta num grafo de vetor (${onde}): o nome está em quem recebeu`, [voltas.length, longe.map((c) => c.ev.frase[0])]);
+}
+// a segunda busca marca num vetor de números, e a primeira num de sim e não: na segunda, só contam as marcas dela
+for (const { onde, cenas } of await cenasDe(`var sai: inteiro[][] = [[1], [2], [0, 3], [4], []];
+var chega: inteiro[][] = [[2], [0], [1], [2], [3]];
+var passei = [falso, falso, falso, falso, falso];
+var cor = [-1, -1, -1, -1, -1];
+funcao vai(u: inteiro) {
+    passei[u] = verdadeiro;
+    para cada w em sai[u] { se nao passei[w] { vai(w); } }
+}
+funcao volta(u: inteiro, c: inteiro) {
+    cor[u] = c;
+    para cada w em chega[u] { se cor[w] == -1 { volta(w, c); } }
+}
+vai(0);
+volta(3, 0);
+escreva(cor);
+`)) {
+  const segunda = cenas.filter((c) => c.ev.para.passo.quadros.at(-1)?.funcao === 'volta' && c.ev.para.passo.quadros.length === 2);
+  const errados = segunda.filter((c) => {
+    const p = c.ev.para.passo;
+    const cor = p.montao[String(refDe(p, 'cor'))].itens;
+    return cor.some((v, n) => v.texto === '-1' && [...c.atores].some(([k, a]) => new RegExp(`^cena:\\d+:gv${n}#0$`).test(k) && a.usado > 0 && !a.verde));
+  });
+  confere(segunda.length > 3 && !errados.length, `segunda busca (${onde}): as marcas são as dela`, [segunda.length, errados.map((c) => c.ev.frase[0]).slice(0, 3)]);
+}
+// a escolha numa linha conta o lado que foi lido, e só ele
+{
+  const { frases } = await falas(`classe Galho { v: inteiro; a: Galho?; b: Galho?; construtor(v: inteiro, a: Galho?, b: Galho?) { isto.v = v; isto.a = a; isto.b = b; } }
+var topo: Galho? = novo Galho(5, novo Galho(2, nulo, nulo), nulo);
+var alvo = 9;
+var passos = 0;
+enquanto topo != nulo { passos++; topo = se alvo < topo.v { topo.a } senao { topo.b }; }
+escreva(passos);
+`);
+  confere(!frases.some((f) => /campo a\b/.test(f)), 'escolha numa linha: não cita o lado que não foi lido', frases.filter((f) => /campo a\b/.test(f)));
+}
+// a troca feita na última linha da função é contada uma vez, ali
+{
+  const { frases } = await falas(`funcao troca(xs: inteiro[], a: inteiro, b: inteiro) {
+    xs[a], xs[b] = xs[b], xs[a];
+}
+var notas = [7, 4, 1];
+troca(notas, 0, 2);
+escreva(notas);
+`);
+  const trocas = frases.filter((f) => /[Tt]roca/.test(f) && /7/.test(f) && /1/.test(f) && !/chama/.test(f));
+  confere(trocas.length === 1, 'troca na última linha da função: contada uma vez', trocas.length ? trocas : frases);
+}
+
+// ----- quem fica com o espaço -----
+// a posição -1 tem a vaga dela, longe da caixa de quem espera ao lado
+for (const [codigo, tem] of [[`var dado = [5, 8, 2, 9];
+funcao separa(v: inteiro[], a: inteiro, b: inteiro): inteiro {
+    var corte = v[b];
+    var i = a - 1;
+    para j em a..b { se v[j] <= corte { i++; var t = v[i]; v[i] = v[j]; v[j] = t; } }
+    retorna i + 1;
+}
+escreva(separa(dado, 0, 3));
+`, true], [`var dado = [5, 8, 2, 9];
+var menor = 0;
+para j em 1..4 { se dado[j] < dado[menor] { menor = j; } }
+escreva(dado[menor]);
+`, false]])
+  for (const { onde, cenas } of await cenasDe(codigo)) {
+    const vagas = cenas.filter((c) => c.atores.has('vaga:antes'));
+    const perto = vagas.filter((c) => { const v = c.atores.get('vaga:antes'); return chavesDe(c, /^(var|peca):/).some(([, a]) => Math.abs(a.x - v.x) < (a.w + v.w) / 2 + 20 && Math.abs(a.y - v.y) < (a.h + v.h) / 2); });
+    confere(tem ? vagas.length && !perto.length : !vagas.length, `índice -1 (${onde}): ${tem ? 'numa vaga só dele' : 'sem vaga quando ninguém passa por ali'}`, [vagas.length, perto.length]);
+  }
+// o objeto novo de uma posição fica embaixo dela: nenhuma seta cruza a de outra casa
+for (const { onde, cenas } of await cenasDe(`enumeracao Copo { Cheio(ml: inteiro), Meio(ml: inteiro, gelo: logico) }
+var mesa = [Copo.Cheio(300), Copo.Meio(150, falso), Copo.Cheio(280)];
+funcao gole(c: Copo): Copo {
+    escolha c {
+        caso Cheio(ml): retorna Copo.Meio(ml - 50, verdadeiro);
+        caso Meio(ml, g): retorna Copo.Meio(ml - 30, g);
+    }
+}
+para vez em 0..2 {
+    para i em 0..3 { var novo1 = gole(mesa[i]); mesa[i] = novo1; }
+}
+escreva(mesa);
+`)) {
+  const onde0 = (c) => { const p = c.ev.para.passo; const xs = p.montao[String(refDe(p, 'mesa'))]?.itens ?? []; return xs.map((x) => c.atores.get(`no:${x.ref}`)); };
+  const trocados = cenas.filter((c) => { const xs = onde0(c); return xs.length === 3 && xs.every(Boolean) && xs.some((a, i) => i && a.y - xs[i - 1].y < 1 && xs[i - 1].y - a.y < 1 && a.x < xs[i - 1].x); });
+  confere(cenas.some((c) => onde0(c).every(Boolean)) && !trocados.length, `objeto novo na posição do velho (${onde}): a ordem dos cartões é a da lista`, trocados.map((c) => c.ev.frase[0]).slice(0, 3));
+}
+// o ponto que está no plano não ganha um cartão só dele, e a distância que se mede é tracejada
+for (const { onde, cenas } of await cenasDe(`classe Barraca { nome: texto; x: inteiro; y: inteiro; construtor(nome: texto, x: inteiro, y: inteiro) { isto.nome = nome; isto.x = x; isto.y = y; } }
+funcao longe(a: Barraca, b: Barraca): inteiro { retorna absoluto(a.x - b.x) + absoluto(a.y - b.y); }
+var feira = [novo Barraca("Pastel", 1, 6), novo Barraca("Fruta", 4, 2), novo Barraca("Queijo", 7, 5), novo Barraca("Flor", 2, 3)];
+var portao = novo Barraca("Portao", 0, 0);
+var perto1 = feira[0];
+para cada b em feira { se longe(portao, b) < longe(portao, perto1) { perto1 = b; } }
+escreva(perto1.nome);
+`)) {
+  const com = cenas.filter((c) => chavesDe(c, /^plano:-\d+:titulo$/).length);
+  const solto = com.filter((c) => { const id = refDe(c.ev.para.passo, 'portao'); return id && [...c.atores.keys()].some((k) => new RegExp(`^no:${id}$`).test(k)) || c.atores.has('var:portao'); });
+  const pares = com.flatMap((c) => chavesDe(c, /^plano:-\d+:par:/).map(([, a]) => a));
+  confere(com.length > 10 && !solto.length, `ponto no plano (${onde}): sem cartão solto`, [com.length, solto.length]);
+  confere(pares.length && pares.every((a) => a.oco === 1), `distância no plano (${onde}): tracejada`, pares.length);
+  confere(com.some((c) => [...c.atores.values()].some((a) => /portao \(0, 0\)/.test(a.texto))), `ponto no plano (${onde}): com as coordenadas, que não estão em outro lugar`);
+}
+// o vetor de quem espera uma chamada voltar não sai do lugar
+for (const { onde, cenas } of await cenasDe(`funcao difere(a: texto, b: texto): inteiro {
+    var n = 0;
+    para i em 0..tamanho(a) { se a[i] != b[i] { n += 1; } }
+    retorna n;
+}
+var palavras = ["bola", "bota", "mola", "mota"];
+var fila = [["bola"]];
+var ditas = conjunto(["bola"]);
+enquanto nao fila.vazio() {
+    var trilha = fila.remover(0);
+    para cada p em palavras {
+        se nao ditas.contem(p) e difere(trilha.ultimo(), p) == 1 {
+            ditas.adicionar(p);
+            var maior = trilha.copiar();
+            maior.adicionar(p);
+            fila.adicionar(maior);
+        }
+    }
+}
+escreva(ditas);
+`)) {
+  let antes = null;
+  const saiu = cenas.filter((c) => {
+    const p = c.ev.para.passo;
+    const id = refDe(p, 'trilha');
+    const casa = chavesDe(c, new RegExp(`^peca:${id}:0$`))[0]?.[1];
+    const era = antes;
+    antes = casa ? { id, n: p.quadros.length, x: casa.x, y: casa.y } : null;
+    return era && antes && era.id === id && era.n !== antes.n && Math.hypot(casa.x - era.x, casa.y - era.y) > 60;
+  });
+  confere(!saiu.length, `quem espera a chamada (${onde}): o vetor fica onde estava`, saiu.map((c) => c.ev.frase[0]).slice(0, 3));
+}
+// uma roda de cartões que se ligam fica em anel, com cada seta do lado dela; a corrente que termina em nulo continua reta
+for (const fecha of [true, false])
+  for (const { onde, cenas } of await cenasDe(`classe Turno { quem: texto; horasRestantes: inteiro; proximoTurno: Turno? = nulo; construtor(quem: texto, horasRestantes: inteiro) { isto.quem = quem; isto.horasRestantes = horasRestantes; } }
+var ultimo: Turno? = nulo;
+${fecha ? '' : 'var inicio: Turno? = nulo;'}
+funcao entra(quem: texto, horasRestantes: inteiro) {
+    var novo1 = novo Turno(quem, horasRestantes);
+    ${fecha ? 'se ultimo == nulo { novo1.proximoTurno = novo1; } senao { novo1.proximoTurno = ultimo!.proximoTurno; ultimo!.proximoTurno = novo1; }' : 'se ultimo == nulo { inicio = novo1; } senao { ultimo!.proximoTurno = novo1; }'}
+    ultimo = novo1;
+}
+funcao trabalha() {
+    var soma = 0;
+    ${fecha ? `enquanto ultimo != nulo {
+        var agora = ultimo!.proximoTurno!;
+        var usa = minimo(5, agora.horasRestantes);
+        soma += usa;
+        agora.horasRestantes -= usa;
+        se agora.horasRestantes > 0 { ultimo = agora; } senao {
+            escreva(agora.quem, soma);
+            se agora.proximoTurno == agora { ultimo = nulo; } senao { ultimo!.proximoTurno = agora.proximoTurno; }
+        }
+    }` : `var agora = inicio;
+    enquanto agora != nulo { soma += agora!.horasRestantes; agora = agora!.proximoTurno; }
+    escreva(soma);`}
+}
+entra("Ana", 7);
+entra("Bia", 3);
+entra("Caio", 5);
+entra("Davi", 8);
+trabalha();
+`)) {
+    const c = cenas.findLast((x) => chavesDe(x, /^(no:|cena:\d+:o)\d+$/).length === 4);
+    const nos = chavesDe(c, /^(no:|cena:\d+:o)\d+$/).map(([, a]) => a);
+    const lados = [new Set(nos.map((a) => Math.round(a.x / 30))).size, new Set(nos.map((a) => Math.round(a.y / 30))).size];
+    confere(nos.length === 4 && (fecha ? lados[0] > 1 && lados[1] > 1 : Math.min(...lados) < 3), `cartões (${onde}): ${fecha ? 'a roda em anel' : 'a corrente reta'}`, [lados, nos.map((a) => [Math.round(a.x), Math.round(a.y)])]);
+    const setas = chavesDe(c, /^(liga:|cena:\d+:o\d+>)/).map(([, a]) => a.pontos).filter((ps) => ps?.length > 1);
+    const iguais = setas.filter((a, i) => setas.some((b, j) => j > i && a.slice(1).some(([x, y], n) => b.slice(1).some(([u, v], k) => Math.abs(x - u) < 3 && Math.abs(a[n][0] - x) < 3 && Math.abs(b[k][0] - u) < 3 && Math.min(Math.max(y, a[n][1]), Math.max(v, b[k][1])) - Math.max(Math.min(y, a[n][1]), Math.min(v, b[k][1])) > 30))));
+    confere(!iguais.length, `cartões (${onde}): duas setas nunca no mesmo traço`, iguais.length);
+  }
+// no telefone, a tabela que o programa já largou vira uma linha enquanto ele usa outra; a que ele ainda vai ler fica
+for (const largada of [true, false])
+  for (const { onde, cenas } of (await cenasDe(`var pedidos = [("seg", 14, 16, "aula"), ("ter", 9, 10, "banco"), ("seg", 9, 11, "medico"), ("qua", 12, 13, "almoco"), ("seg", 18, 19, "treino"), ("ter", 15, 17, "prova"), ("qua", 8, 9, "corrida")];
+var semana: dicionario<texto, (inteiro, inteiro, texto)[]> = {"seg": [], "ter": [], "qua": []};
+para cada (d, ini, fim, oque) em pedidos { semana[d].adicionar((ini, fim, oque)); }
+funcao livres(d: texto): inteiro {
+    var total = 10;
+    var usadas: inteiro[] = [];
+    para cada (ini, fim, _) em semana[d] { total -= fim - ini; para h em ini..fim { usadas.adicionar(h); }${largada ? '' : ' se pedidos[0].1 == ini { total += 0; }'} }
+    retorna total;
+}
+var soma = 0;
+para cada (d, coisas) em semana { soma += livres(d); }
+escreva(soma);
+`)).filter((x) => x.onde === 'telefone')) {
+    const depois = cenas.filter((c) => c.ev.para.passo.quadros.at(-1)?.funcao === 'livres');
+    const id = refDe(depois[0].ev.para.passo, 'pedidos');
+    const naLinha = depois.filter((c) => chavesDe(c, new RegExp(`^(recolhida|linha):${id}(:|$)`)).length && !chavesDe(c, new RegExp(`^casa:${id}:`)).length);
+    const daSemana = refDe(depois[0].ev.para.passo, 'semana');
+    confere(depois.length > 5 && (largada ? naLinha.length === depois.length : !naLinha.length) && depois.every((c) => !c.atores.has(`recolhida:${daSemana}`)), `tabela ${largada ? 'largada vira uma linha' : 'ainda em uso continua'} (${onde})`, [depois.length, naLinha.length, [...depois[3].atores.keys()].filter((k) => new RegExp(`:(${id}|${daSemana})(:|$)`).test(k)).slice(0, 8)]);
+  }
+// no meio de uma rotação, com o que cada nó guarda escrito embaixo dele, a ligação sai logo depois do que está escrito
+for (const { onde, cenas } of await cenasDe(`classe Ramo { n: inteiro; dono: texto; alt: inteiro = 1; esq: Ramo?; dir: Ramo?; construtor(n: inteiro, dono: texto, esq: Ramo?, dir: Ramo?) { isto.n = n; isto.dono = dono; isto.esq = esq; isto.dir = dir; } }
+funcao alto(r: Ramo?): inteiro { retorna r?.alt ?? 0; }
+funcao mede(r: Ramo) { r.alt = 1 + maximo(alto(r.esq), alto(r.dir)); }
+funcao gira(r: Ramo): Ramo {
+    var sobe = r.esq!;
+    r.esq = sobe.dir;
+    sobe.dir = r;
+    mede(r);
+    mede(sobe);
+    retorna sobe;
+}
+var tronco = novo Ramo(60, "Copa", novo Ramo(40, "Horta", novo Ramo(20, "Sala", nulo, nulo), novo Ramo(50, "Rua", nulo, nulo)), novo Ramo(80, "Patio", nulo, nulo));
+tronco = gira(tronco);
+escreva(tronco.n);
+`)) {
+  const soltas = cenas.filter((c) => {
+    const notas = chavesDe(c, /^cena:\d+:o\d+\.r\d*$/);
+    return chavesDe(c, /^cena:\d+:o\d+>o\d+$/).some(([k, a]) => {
+      const de = c.atores.get(k.split('>')[0]);
+      const [x, y] = a.pontos?.[0] ?? [];
+      if (!de || y === undefined || y < de.y) return false;
+      const dele = notas.filter(([n, q]) => n.startsWith(`${k.split('>')[0]}.`) && q.y > de.y + de.h / 2 && Math.abs(q.x - de.x) < 30).map(([, q]) => q.y + q.tam);
+      return y - Math.max(de.y + de.h / 2, ...dele) > 26 && Math.abs(x - de.x) < de.w;
+    });
+  });
+  confere(cenas.length > 20 && !soltas.length, `rotação (${onde}): nenhuma ligação solta do nó`, soltas.map((c) => c.ev.frase[0]).slice(0, 4));
+}
+
 // a landing escreve a linha e a frase em HTML: as letras têm de sair do tamanho que o Assistir desenha
 {
   const css = readFileSync(join(web, '../site/proposta/estilo.css'), 'utf8');

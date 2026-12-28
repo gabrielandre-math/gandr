@@ -1,0 +1,42 @@
+// cada vigia trabalha ate cinco horas por vez, e a roda gira ate ninguem dever horas
+classe Vigia {
+    quemTrabalha: texto;
+    horasRestantes: inteiro;
+    proximoVigia: Vigia? = nulo;
+
+    construtor(quemTrabalha: texto, horasRestantes: inteiro) {
+        isto.quemTrabalha = quemTrabalha;
+        isto.horasRestantes = horasRestantes;
+    }
+}
+
+var ultimo: Vigia? = nulo;
+
+funcao entra(quem: texto, horas: inteiro) {
+    var vigia = novo Vigia(quem, horas);
+    se ultimo == nulo { vigia.proximoVigia = vigia; }
+    senao {
+        vigia.proximoVigia = ultimo!.proximoVigia;
+        ultimo!.proximoVigia = vigia;
+    }
+    ultimo = vigia;
+}
+
+entra("Ana", 7);
+entra("Bia", 3);
+entra("Caio", 5);
+entra("Davi", 8);
+
+var soma = 0;
+enquanto ultimo != nulo {
+    var agora = ultimo!.proximoVigia!;
+    var usa = minimo(5, agora.horasRestantes);
+    soma += usa;
+    agora.horasRestantes -= usa;
+    se agora.horasRestantes > 0 { ultimo = agora; }
+    senao {
+        escreva(agora.quemTrabalha, "terminou na hora", soma);
+        se agora.proximoVigia == agora { ultimo = nulo; }
+        senao { ultimo!.proximoVigia = agora.proximoVigia; }
+    }
+}

@@ -1,0 +1,12 @@
+// quem passa o bastao para quem, em cinco trechos
+var time = ["Gil", "Ivo", "Lia", "Rui"];
+var segue = [2, 3, 1, 0];
+
+funcao junta(vez: inteiro, faltam: inteiro): texto {
+    se faltam == 0 { retorna ""; }
+    retorna time[vez] + " " + junta(segue[vez], faltam - 1);
+}
+
+escreva(junta(0, 5));
+segue[0], segue[3] = segue[3], segue[0];
+escreva(junta(1, 4));

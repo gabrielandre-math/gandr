@@ -1,0 +1,20 @@
+// quantas horas sobram em cada dia, depois dos compromissos
+var pedidos = [("seg", 14, 16, "aula"), ("ter", 9, 10, "banco"), ("seg", 9, 11, "medico"), ("qua", 12, 13, "almoco"), ("seg", 18, 19, "treino"), ("ter", 15, 17, "prova"), ("qua", 8, 9, "corrida")];
+var semana: dicionario<texto, (inteiro, inteiro, texto)[]> = {"seg": [], "ter": [], "qua": []};
+para cada (d, ini, fim, oque) em pedidos {
+    semana[d].adicionar((ini, fim, oque));
+}
+
+funcao livres(d: texto): inteiro {
+    var total = 10;
+    var usadas: inteiro[] = [];
+    para cada (ini, fim, _) em semana[d] {
+        total -= fim - ini;
+        para h em ini..fim { usadas.adicionar(h); }
+    }
+    retorna total;
+}
+
+para cada (d, coisas) em semana {
+    escreva(d, livres(d), "horas livres");
+}

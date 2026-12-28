@@ -1,0 +1,24 @@
+// qual barraca da feira fica mais perto do portao
+classe Barraca {
+    nome: texto;
+    x: inteiro;
+    y: inteiro;
+
+    construtor(nome: texto, x: inteiro, y: inteiro) {
+        isto.nome = nome;
+        isto.x = x;
+        isto.y = y;
+    }
+}
+
+funcao longe(a: Barraca, b: Barraca): inteiro {
+    retorna absoluto(a.x - b.x) + absoluto(a.y - b.y);
+}
+
+var feira = [novo Barraca("Pastel", 1, 6), novo Barraca("Fruta", 4, 2), novo Barraca("Queijo", 7, 5), novo Barraca("Flor", 2, 3)];
+var portao = novo Barraca("Portao", 0, 0);
+var perto = feira[0];
+para cada b em feira {
+    se longe(portao, b) < longe(portao, perto) { perto = b; }
+}
+escreva(perto.nome);
