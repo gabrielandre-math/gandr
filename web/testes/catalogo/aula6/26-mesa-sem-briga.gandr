@@ -1,0 +1,31 @@
+// Mesa redonda: quem brigou nao pode sentar do lado
+var conv = ["Avo", "Bel", "Ciro", "Dina", "Eva"];
+var brigas = [("Avo", "Ciro"), ("Bel", "Dina"), ("Eva", "Ciro")];
+var mesa: texto[] = ["Avo"];
+var tentativas = 0;
+var achadas = 0;
+
+funcao brigaram(p: texto, q: texto): logico {
+    retorna brigas.contem((p, q)) ou brigas.contem((q, p));
+}
+
+funcao senta() {
+    se mesa.tamanho() == conv.tamanho() {
+        se nao brigaram(mesa.ultimo(), mesa[0]) {
+            achadas++;
+            escreva(achadas, mesa.juntar(" - "));
+        }
+        retorna;
+    }
+    para cada c em conv {
+        se c em mesa ou brigaram(mesa.ultimo(), c) { continua; }
+        tentativas++;
+        mesa.adicionar(c);
+        senta();
+        mesa.removerUltimo();
+    }
+}
+
+senta();
+se achadas == 0 { escreva("so com duas mesas"); }
+escreva("cadeiras testadas:", tentativas);

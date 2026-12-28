@@ -1,0 +1,43 @@
+// Texto como uma maquina de dois estados: dentro ou fora de um grupo de vogais
+const VOGAIS = "aeiou";
+
+funcao codifica(frase: texto): texto {
+    var out = "";
+    var grupo = "";
+    para cada c em (frase + " ").caracteres() {
+        var s = texto(c);
+        se VOGAIS.contem(s) {
+            grupo += s;
+        } senao {
+            se grupo != "" { out += grupo + "p" + grupo; }
+            grupo = "";
+            out += s;
+        }
+    }
+    retorna out.aparar();
+}
+
+funcao decodifica(frase: texto): texto {
+    var out = "";
+    var i = 0;
+    enquanto i < frase.tamanho() {
+        var j = i;
+        enquanto j < frase.tamanho() e VOGAIS.contem(texto(frase[j])) { j++; }
+        se j == i {
+            out += texto(frase[i]);
+            i++;
+        } senao {
+            var grupo = frase.fatiar(i, j);
+            out += grupo;
+            i = j + 1 + grupo.tamanho();    // pula o p e a copia
+        }
+    }
+    retorna out;
+}
+
+para cada original em ["pao de queijo", "a rua do meio"] {
+    var cod = codifica(original);
+    var volta = decodifica(cod);
+    escreva(original, "=>", cod);
+    escreva(volta == original ? "voltou igual" : "estragou: " + volta);
+}

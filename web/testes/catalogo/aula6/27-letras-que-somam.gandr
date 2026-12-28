@@ -1,0 +1,46 @@
+// AI + IA = UAU: cada letra vale um digito diferente, de 1 a 9
+var parcelas = ["AI", "IA"];
+var resultado = "UAU";
+var letras: texto[] = [];
+para cada p em [resultado].concatenar(parcelas) {
+    para cada c em p.caracteres() {
+        se nao letras.contem(texto(c)) { letras.adicionar(texto(c)); }
+    }
+}
+
+var vale: dicionario<texto, inteiro> = {:};
+var usado = vetor(10, falso);
+
+funcao numero_(palavra: texto): inteiro {
+    var x = 0;
+    para cada c em palavra.caracteres() { x = x * 10 + vale[texto(c)]; }
+    retorna x;
+}
+
+funcao confere(): logico {
+    var s = 0;
+    para cada p em parcelas { s += numero_(p); }
+    retorna s == numero_(resultado);
+}
+
+funcao tenta(k: inteiro): logico {
+    se k == letras.tamanho() { retorna confere(); }
+    var letra = letras[k];
+    para d de 1 ate 9 {
+        se usado[d] { continua; }
+        usado[d] = verdadeiro;
+        vale[letra] = d;
+        se tenta(k + 1) { retorna verdadeiro; }
+        usado[d] = falso;
+    }
+    vale.remover(letra);
+    retorna falso;
+}
+
+se tenta(0) {
+    escreva(vale);
+    para cada p em parcelas { escreva("  " + p, "=", numero_(p)); }
+    escreva(" " + resultado, "=", numero_(resultado));
+} senao {
+    escreva("nao tem jeito");
+}

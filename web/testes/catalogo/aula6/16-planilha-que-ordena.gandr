@@ -1,0 +1,50 @@
+// Fabrica de comparadores: cada funcao devolve a regra pronta para usar
+tipo Linha = texto[];
+tipo Regra = funcao(Linha, Linha): inteiro;
+
+funcao porTexto(coluna: inteiro): Regra {
+    retorna (a: Linha, b: Linha) => a[coluna].comparar(b[coluna]);
+}
+
+funcao porNumero(coluna: inteiro): Regra {
+    retorna (a: Linha, b: Linha) => inteiro(a[coluna]) - inteiro(b[coluna]);
+}
+
+funcao aoContrario(r: Regra): Regra {
+    retorna (a: Linha, b: Linha) => r(b, a);
+}
+
+funcao desempate(...regras: Regra[]): Regra {
+    retorna funcao(a: Linha, b: Linha): inteiro {
+        para cada r em regras {
+            var s = r(a, b);
+            se s != 0 { retorna s; }
+        }
+        retorna 0;
+    };
+}
+
+funcao ordenaPor(dados: Linha[], r: Regra): Linha[] {
+    var saida: Linha[] = [];
+    para cada linha em dados {
+        var pos = saida.tamanho();
+        enquanto pos > 0 e r(linha, saida[pos - 1]) < 0 { pos -= 1; }
+        saida.inserir(pos, linha);
+    }
+    retorna saida;
+}
+
+funcao imprime(titulo: texto, dados: Linha[]) {
+    escreva("--", titulo);
+    para cada linha em dados { escreva(linha.juntar(" | ")); }
+}
+
+var planilha: Linha[] = [
+    ["norte", "caneta", "40"],
+    ["sul", "lapis", "15"],
+    ["norte", "borracha", "9"],
+    ["sul", "caneta", "40"],
+    ["leste", "lapis", "120"]
+];
+imprime("quantidade", ordenaPor(planilha, porNumero(2)));
+imprime("regiao e maior quantidade", ordenaPor(planilha, desempate(porTexto(0), aoContrario(porNumero(2)))));

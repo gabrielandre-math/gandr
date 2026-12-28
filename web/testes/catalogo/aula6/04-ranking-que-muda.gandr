@@ -1,0 +1,59 @@
+// Heap de maximo que sabe onde cada jogador esta, para mudar a pontuacao.
+registro Ficha {
+    jog: texto;
+    pts: inteiro;
+}
+
+var hp: Ficha[] = [];
+var onde: dicionario<texto, inteiro> = {:};
+
+funcao troca(a: inteiro, b: inteiro) {
+    var t = hp[a];
+    hp[a] = hp[b];
+    hp[b] = t;
+    onde[hp[a].jog] = a;
+    onde[hp[b].jog] = b;
+}
+
+funcao sobe(i: inteiro) {
+    se i == 0 { retorna; }
+    var p = (i - 1) / 2;
+    se hp[p].pts < hp[i].pts {
+        troca(p, i);
+        sobe(p);
+    }
+}
+
+funcao desce(i: inteiro) {
+    var m = i;
+    para cada f em [2 * i + 1, 2 * i + 2] {
+        se f < hp.tamanho() e hp[f].pts > hp[m].pts { m = f; }
+    }
+    se m != i {
+        troca(i, m);
+        desce(m);
+    }
+}
+
+funcao marca(jog: texto, ganho: inteiro) {
+    se nao onde.contem(jog) {
+        hp.adicionar(Ficha(jog, ganho));
+        onde[jog] = hp.tamanho() - 1;
+        sobe(onde[jog]);
+    } senao {
+        var i = onde[jog];
+        hp[i] = hp[i].com(pts: hp[i].pts + ganho);
+        se ganho > 0 { sobe(i); } senao { desce(i); }
+    }
+    escreva("${jog} ${ganho}: lider ${hp[0].jog} com ${hp[0].pts}");
+}
+
+marca("rita", 10);
+marca("saulo", 25);
+marca("tais", 18);
+marca("ugo", 7);
+marca("rita", 20);
+marca("ugo", 40);
+marca("ugo", -45);
+marca("saulo", -5);
+escreva(onde);

@@ -1,0 +1,59 @@
+// ABB em que o vazio e um no de verdade, chamado NADA.
+// Cada no conhece o pai, entao da para andar sem pilha.
+classe NoP {
+    ch: inteiro;
+    e_: NoP? = nulo;
+    d_: NoP? = nulo;
+    pai: NoP? = nulo;
+    construtor(ch: inteiro) { isto.ch = ch; }
+}
+
+const NADA = novo NoP(-1);
+
+funcao cria(ch: inteiro, pai: NoP): NoP {
+    var n = novo NoP(ch);
+    n.e_ = NADA;
+    n.d_ = NADA;
+    n.pai = pai;
+    retorna n;
+}
+
+funcao insere(tronco: NoP, ch: inteiro): NoP {
+    var onde = NADA;
+    var x = tronco;
+    enquanto x != NADA {
+        onde = x;
+        x = se ch < x.ch { x.e_! } senao { x.d_! };
+    }
+    var n = cria(ch, onde);
+    se onde == NADA { retorna n; }
+    se ch < onde.ch { onde.e_ = n; } senao { onde.d_ = n; }
+    retorna tronco;
+}
+
+funcao menor(x: NoP): NoP {
+    var y = x;
+    enquanto y.e_! != NADA { y = y.e_!; }
+    retorna y;
+}
+
+funcao seguinte(x: NoP): NoP {
+    se x.d_! != NADA { retorna menor(x.d_!); }
+    var filho = x;
+    var p = x.pai!;
+    enquanto p != NADA e p.d_! == filho {
+        filho = p;
+        p = p.pai!;
+    }
+    retorna p;
+}
+
+var tronco = NADA;
+para cada k em [40, 22, 63, 15, 31, 78, 27, 55] { tronco = insere(tronco, k); }
+var andando = menor(tronco);
+enquanto andando != NADA {
+    escreva(andando.ch, fim: " ");
+    andando = seguinte(andando);
+}
+escreva("");
+escreva("raiz", tronco.ch, "menor", menor(tronco).ch);

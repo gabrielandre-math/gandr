@@ -1,0 +1,42 @@
+// Cada carro escolhe a cabine com menos carros; atender leva o tempo da placa
+const CABINES = 2;
+var chegadas = [(0, "A1", 4), (1, "B2", 2), (1, "C3", 3), (2, "D4", 1), (3, "E5", 2), (9, "F6", 1)];
+var filaDe: vetor<(texto, inteiro)[]> = [[] para cada i em 0..CABINES];
+var falta = vetor(CABINES, 0);
+var entrou: dicionario<texto, inteiro> = {:};
+var esperaTotal = 0;
+var t = 0;
+var proximo_ = 0;
+
+funcao vaziasTodas(): logico {
+    retorna filaDe.todos((f) => f.vazio());
+}
+
+repita {
+    // chegam os carros deste minuto
+    enquanto proximo_ < chegadas.tamanho() e chegadas[proximo_].0 == t {
+        var (hora, placa, demora) = chegadas[proximo_];
+        var melhor = 0;
+        para c em 1..CABINES {
+            se filaDe[c].tamanho() < filaDe[melhor].tamanho() { melhor = c; }
+        }
+        filaDe[melhor].adicionar((placa, demora));
+        se filaDe[melhor].tamanho() == 1 { falta[melhor] = demora; }
+        entrou[placa] = hora;
+        proximo_ += 1;
+    }
+    // passa um minuto em cada cabine
+    para c em 0..CABINES {
+        se filaDe[c].vazio() { continua; }
+        falta[c] -= 1;
+        se falta[c] == 0 {
+            var (placa, demora) = filaDe[c].removerPrimeiro();
+            var espera = t + 1 - entrou[placa] - demora;
+            esperaTotal += espera;
+            escreva("min", t + 1, "cabine", c, "libera", placa, "esperou", espera);
+            se nao filaDe[c].vazio() { falta[c] = filaDe[c][0].1; }
+        }
+    }
+    t += 1;
+} ate proximo_ == chegadas.tamanho() e vaziasTodas();
+escreva("fechou no minuto", t, "espera somada", esperaTotal);

@@ -1,0 +1,30 @@
+// Busca binaria na resposta: maior distancia minima entre as barracas
+var pontos = [1, 2, 4, 8, 9, 14, 17];
+const BARRACAS = 4;
+
+funcao tenta(folga: inteiro): inteiro[] {
+    var escolhidos = [pontos[0]];
+    para cada p em pontos.pular(1) {
+        se p - escolhidos.ultimo() >= folga { escolhidos.adicionar(p); }
+    }
+    retorna escolhidos;
+}
+
+var lo = 1;
+var hi = pontos.ultimo() - pontos.primeiro();
+var melhor: inteiro[] = [];
+var melhorFolga = 0;
+enquanto lo <= hi {
+    var mid = lo + (hi - lo) / 2;
+    var teste = tenta(mid);
+    var cabe = teste.tamanho() >= BARRACAS;
+    escreva("folga", mid, "->", teste, cabe ? "cabe" : "nao cabe");
+    se cabe {
+        melhor = teste;
+        melhorFolga = mid;
+        lo = mid + 1;
+    } senao {
+        hi = mid - 1;
+    }
+}
+escreva("montar em", melhor.pegar(BARRACAS), "com folga", melhorFolga);

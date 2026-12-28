@@ -1,0 +1,43 @@
+// Quantos jeitos de cobrir um piso com pecas de 2 casas? Marca, tenta, desmarca.
+const LIN = 2;
+const COL = 4;
+var piso: texto[][] = [["." para cada c em 0..COL] para cada l em 0..LIN];
+var jeitos = 0;
+
+funcao cobre(letra: inteiro) {
+    var lin = -1;
+    var col = -1;
+    procura: para i em 0..LIN {
+        para j em 0..COL {
+            se piso[i][j] == "." {
+                lin = i;
+                col = j;
+                sustar procura;
+            }
+        }
+    }
+    se lin < 0 {
+        jeitos += 1;
+        escreva("jeito", jeitos);
+        para cada fila em piso { escreva("  " + fila.juntar("")); }
+        retorna;
+    }
+    var marca = "abcdefgh".fatiar(letra, letra + 1);
+    se col + 1 < COL e piso[lin][col + 1] == "." {
+        piso[lin][col] = marca;
+        piso[lin][col + 1] = marca;
+        cobre(letra + 1);
+        piso[lin][col] = ".";
+        piso[lin][col + 1] = ".";
+    }
+    se lin + 1 < LIN {
+        piso[lin][col] = marca;
+        piso[lin + 1][col] = marca;
+        cobre(letra + 1);
+        piso[lin][col] = ".";
+        piso[lin + 1][col] = ".";
+    }
+}
+
+cobre(0);
+escreva("total:", jeitos);

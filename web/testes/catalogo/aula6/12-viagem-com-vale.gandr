@@ -1,0 +1,58 @@
+// Menos paradas ate o destino, podendo usar um unico vale na estrada fechada.
+// O estado da busca e (cidade, vales que sobraram).
+registro Estado {
+    cid: inteiro;
+    vales: inteiro;
+}
+
+const FECHADA = 1;
+const ABERTA = 0;
+var nomes = ["Aco", "Bra", "Cel", "Dom", "Eco", "Fro"];
+var viz: vetor<(inteiro, inteiro)[]> = [[] para cada n em nomes];
+
+funcao estrada(a: inteiro, b: inteiro, situacao: inteiro) {
+    viz[a].adicionar((b, situacao));
+    viz[b].adicionar((a, situacao));
+}
+
+estrada(0, 1, ABERTA);
+estrada(1, 2, ABERTA);
+estrada(2, 3, ABERTA);
+estrada(3, 5, ABERTA);
+estrada(1, 4, FECHADA);
+estrada(4, 5, ABERTA);
+estrada(0, 5, FECHADA);
+
+funcao viaja(ini: inteiro, fim_: inteiro, vales: inteiro): texto {
+    var comeco = Estado(ini, vales);
+    var veioDe: dicionario<Estado, Estado> = {comeco: comeco};
+    var fronteira = [comeco];
+    enquanto nao fronteira.vazio() {
+        var proxima: Estado[] = [];
+        para cada s em fronteira {
+            se s.cid == fim_ {
+                var rota = nomes[s.cid];
+                var x = s;
+                enquanto veioDe[x] != x {
+                    x = veioDe[x];
+                    rota = nomes[x.cid] + " " + rota;
+                }
+                retorna rota;
+            }
+            para cada (c, custo) em viz[s.cid] {
+                se custo > s.vales { continua; }
+                var t = Estado(c, s.vales - custo);
+                se nao veioDe.contem(t) {
+                    veioDe[t] = s;
+                    proxima.adicionar(t);
+                }
+            }
+        }
+        fronteira = proxima;
+    }
+    retorna "nao chega";
+}
+
+escreva("sem vale:", viaja(0, 5, 0));
+escreva("com 1 vale:", viaja(0, 5, 1));
+escreva("Aco a Eco com 1:", viaja(0, 4, 1));

@@ -1,0 +1,58 @@
+// Cada grupo tem a sua fila ligada; as filas moram num dicionario.
+classe Pessoa {
+    quem: texto;
+    atras: Pessoa? = nulo;
+    construtor(quem: texto) { isto.quem = quem; }
+}
+
+classe FilaDeGente {
+    frente: Pessoa? = nulo;
+    fundo: Pessoa? = nulo;
+    total: inteiro = 0;
+
+    entra(quem: texto) {
+        var p = novo Pessoa(quem);
+        se isto.fundo == nulo { isto.frente = p; } senao { isto.fundo!.atras = p; }
+        isto.fundo = p;
+        isto.total += 1;
+    }
+
+    sai(): texto? {
+        se var p = isto.frente {
+            isto.frente = p.atras;
+            se isto.frente == nulo { isto.fundo = nulo; }
+            isto.total -= 1;
+            retorna p.quem;
+        }
+        retorna nulo;
+    }
+}
+
+var filas: dicionario<texto, FilaDeGente> = {
+    "graduacao": novo FilaDeGente(),
+    "servidor": novo FilaDeGente(),
+    "visita": novo FilaDeGente()
+};
+var chegada = [
+    ("ines", "graduacao"), ("joao", "visita"), ("kleber", "graduacao"),
+    ("lia", "servidor"), ("mauro", "graduacao"), ("nina", "graduacao")
+];
+para cada (nome, grupo) em chegada { filas[grupo].entra(nome); }
+para cada (grupo, f) em filas { escreva(grupo, f.total); }
+
+// a catraca chama um de cada fila por rodada, duas vezes da graduacao
+var ordem = ["graduacao", "servidor", "graduacao", "visita"];
+var atendidos: texto[] = [];
+var vez = 0;
+var vazias = 0;
+repita {
+    var saiu = filas[ordem[vez % 4]].sai();
+    se saiu == nulo {
+        vazias += 1;
+    } senao {
+        vazias = 0;
+        atendidos.adicionar(saiu);
+    }
+    vez += 1;
+} ate vazias == 4;
+escreva("ordem na catraca:", atendidos.juntar(" "));

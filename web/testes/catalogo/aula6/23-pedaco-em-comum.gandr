@@ -1,0 +1,26 @@
+// Longest common substring keeping only two rows of the table
+funcao longestShared(first: texto, second: texto): (texto, inteiro) {
+    var previousRow = vetor(second.tamanho() + 1, 0);
+    var bestLength = 0;
+    var bestEnd = 0;
+    para row em 0..first.tamanho() {
+        var currentRow = vetor(second.tamanho() + 1, 0);
+        para col em 0..second.tamanho() {
+            se first[row] == second[col] {
+                currentRow[col + 1] = previousRow[col] + 1;
+                se currentRow[col + 1] > bestLength {
+                    bestLength = currentRow[col + 1];
+                    bestEnd = row + 1;
+                }
+            }
+        }
+        escreva(first[row], currentRow);
+        previousRow = currentRow;
+    }
+    retorna (first.fatiar(bestEnd - bestLength, bestEnd), bestLength);
+}
+
+var (shared, size) = longestShared("tomate", "automato");
+escreva("shared piece:", shared, "size:", size);
+var (other, otherSize) = longestShared("sol", "lua");
+escreva("shared piece:", other, "size:", otherSize);

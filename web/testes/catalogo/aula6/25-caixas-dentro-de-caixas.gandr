@@ -1,0 +1,52 @@
+// Um dado que e numero ou uma lista de outros dados iguais a ele
+enumeracao Dado {
+    Num(n: inteiro),
+    Lista(itens: Dado[])
+}
+
+funcao mostra(d: Dado): texto {
+    escolha d {
+        caso Num(n): retorna texto(n);
+        caso Lista(xs): {
+            var partes: texto[] = [];
+            para cada x em xs { partes.adicionar(mostra(x)); }
+            retorna "[" + partes.juntar(" ") + "]";
+        }
+    }
+}
+
+funcao somaPesada(d: Dado, nivel: inteiro): inteiro {
+    escolha d {
+        caso Num(n): retorna n * nivel;
+        caso Lista(xs): {
+            var s = 0;
+            para cada x em xs { s += somaPesada(x, nivel + 1); }
+            retorna s;
+        }
+    }
+}
+
+funcao achata(d: Dado): inteiro[] {
+    var pilha = [d];
+    var saida: inteiro[] = [];
+    enquanto nao pilha.vazio() {
+        var atual = pilha.removerUltimo();
+        escolha atual {
+            caso Num(n): saida.adicionar(n);
+            caso Lista(xs): {
+                para k de xs.tamanho() - 1 ate 0 passo -1 { pilha.adicionar(xs[k]); }
+            }
+        }
+    }
+    retorna saida;
+}
+
+var caixa = Dado.Lista([
+    Dado.Num(4),
+    Dado.Lista([Dado.Num(1), Dado.Lista([Dado.Num(7)]), Dado.Num(2)]),
+    Dado.Lista([]),
+    Dado.Num(3)
+]);
+escreva(mostra(caixa));
+escreva("achatado:", achata(caixa));
+escreva("soma com peso do nivel:", somaPesada(caixa, 0));

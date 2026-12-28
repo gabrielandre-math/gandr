@@ -1,0 +1,45 @@
+// Eventos com hora marcada. Tratar um evento pode marcar outros.
+var horas: inteiro[] = [];
+var nomes: texto[] = [];
+var ouvintes: dicionario<texto, (funcao(inteiro): vazio)[]> = {:};
+
+funcao marca(h: inteiro, nome: texto) {
+    var p = horas.tamanho();
+    enquanto p > 0 e horas[p - 1] > h { p -= 1; }
+    horas.inserir(p, h);
+    nomes.inserir(p, nome);
+}
+
+funcao quando_(nome: texto, acao: funcao(inteiro): vazio) {
+    se nao ouvintes.contem(nome) { ouvintes[nome] = []; }
+    ouvintes[nome].adicionar(acao);
+}
+
+var armado = falso;
+var toques = 0;
+
+quando_("sair", funcao(h: inteiro) { marca(h + 2, "armar"); });
+quando_("armar", funcao(h: inteiro) { armado = verdadeiro; });
+quando_("porta", funcao(h: inteiro) {
+    se armado { marca(h + 1, "sirene"); }
+});
+quando_("sirene", funcao(h: inteiro) {
+    se armado {
+        toques += 1;
+        marca(h + 3, "sirene");
+    }
+});
+quando_("senha", funcao(h: inteiro) { armado = falso; });
+quando_("senha", funcao(h: inteiro) { escreva("   bem-vindo"); });
+
+marca(10, "porta");
+marca(1, "sair");
+marca(2, "porta");
+marca(15, "senha");
+enquanto horas.tamanho() > 0 {
+    var h = horas.removerPrimeiro();
+    var nome = nomes.removerPrimeiro();
+    escreva(h, nome, "| faltam", nomes);
+    para cada acao em ouvintes.obter(nome, []) { acao(h); }
+}
+escreva("a sirene tocou", toques, "vezes");

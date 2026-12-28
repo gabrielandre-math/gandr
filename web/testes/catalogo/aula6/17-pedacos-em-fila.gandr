@@ -1,0 +1,30 @@
+// Merge sort sem recursao: uma fila de pedacos ordenados.
+// Tira dois da frente, junta e devolve no fim, ate sobrar um.
+funcao junta(a: inteiro[], b: inteiro[]): inteiro[] {
+    var r: inteiro[] = [];
+    var i, j = 0, 0;
+    repita {
+        se j == b.tamanho() ou (i < a.tamanho() e a[i] <= b[j]) {
+            r.adicionar(a[i]);
+            i++;
+        } senao {
+            r.adicionar(b[j]);
+            j++;
+        }
+    } ate i + j == a.tamanho() + b.tamanho();
+    retorna r;
+}
+
+var valores = [38, 27, 43, 3, 9, 82, 10];
+var pedacos: inteiro[][] = [];
+para cada v em valores { pedacos.adicionar([v]); }
+
+var volta = 0;
+enquanto pedacos.tamanho() > 1 {
+    var primeiro = pedacos.removerPrimeiro();
+    var segundo = pedacos.removerPrimeiro();
+    pedacos.adicionar(junta(primeiro, segundo));
+    volta++;
+    escreva("volta", volta, pedacos);
+}
+escreva("pronto:", pedacos[0]);

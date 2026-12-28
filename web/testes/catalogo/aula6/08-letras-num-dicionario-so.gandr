@@ -1,0 +1,36 @@
+// Trie sem classe: um unico dicionario leva (estado, letra) para outro estado
+var ir: dicionario<(inteiro, texto), inteiro> = {:};
+var quantasPassam = [0];
+var fimDePalavra: conjunto<inteiro> = #{};
+
+funcao cadastra(w: texto) {
+    var est = 0;
+    para cada c em w.caracteres() {
+        var chave = (est, texto(c));
+        se nao ir.contem(chave) {
+            quantasPassam.adicionar(0);
+            ir[chave] = quantasPassam.tamanho() - 1;
+        }
+        est = ir[chave];
+        quantasPassam[est] += 1;
+    }
+    fimDePalavra.adicionar(est);
+}
+
+// menor pedaco do comeco que ja identifica a palavra
+funcao apelido(w: texto): texto {
+    var est = 0;
+    var ap = "";
+    para cada c em w.caracteres() {
+        ap += texto(c);
+        est = ir[(est, texto(c))];
+        se quantasPassam[est] == 1 { sustar; }
+    }
+    retorna ap;
+}
+
+var comandos = ["salvar", "sair", "salto", "copiar", "colar", "cor"];
+para cada w em comandos { cadastra(w); }
+para cada w em comandos { escreva(w.preencherDireita(8), apelido(w)); }
+escreva("estados criados:", quantasPassam.tamanho());
+escreva("estados finais:", fimDePalavra);

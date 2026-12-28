@@ -1,0 +1,47 @@
+// Mesma tabela, funcoes de espalhamento diferentes: qual bate menos?
+tipo Regra = funcao(texto): inteiro;
+
+funcao somaLetras(m: inteiro): Regra {
+    retorna funcao(s: texto): inteiro {
+        var t = 0;
+        para cada c em s { t += c.codigo(); }
+        retorna t % m;
+    };
+}
+
+funcao polinomio(base: inteiro, m: inteiro): Regra {
+    retorna funcao(s: texto): inteiro {
+        var t = 0;
+        para cada c em s { t = (t * base + c.codigo()) % m; }
+        retorna t;
+    };
+}
+
+funcao distribui(chaves: texto[], regra: Regra, m: inteiro): texto[][] {
+    var baldes: texto[][] = [[] para cada i em 0..m];
+    para cada k em chaves { baldes[regra(k)].adicionar(k); }
+    retorna baldes;
+}
+
+funcao batidas(baldes: texto[][]): inteiro {
+    var total = 0;
+    para cada b em baldes {
+        se b.tamanho() > 1 { total += b.tamanho() - 1; }
+    }
+    retorna total;
+}
+
+const M = 7;
+var placas = ["abc1", "bac1", "cab1", "acb1", "xyz9", "zyx9", "ddd4"];
+var regras: dicionario<texto, Regra> = {
+    "soma": somaLetras(M),
+    "polinomio 31": polinomio(31, M),
+    "polinomio 3": polinomio(3, M)
+};
+para cada (nome, regra) em regras {
+    var t = distribui(placas, regra, M);
+    escreva("==", nome, "batidas:", batidas(t));
+    para i em 0..M {
+        se nao t[i].vazio() { escreva(i, t[i].juntar(" -> ")); }
+    }
+}

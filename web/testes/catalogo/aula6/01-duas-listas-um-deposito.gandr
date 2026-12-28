@@ -1,0 +1,63 @@
+// Duas listas (presentes e faltosos) morando no mesmo par de vetores.
+// livre aponta para a primeira casa vaga; -1 quer dizer fim.
+const CAP = 8;
+var dado: texto[] = vetor(CAP, "");
+var prx: inteiro[] = [i + 1 para cada i em 0..CAP];
+prx[CAP - 1] = -1;
+var livre = 0;
+var cabeca: inteiro[] = [-1, -1];    // 0 = presentes, 1 = faltosos
+
+funcao poeNoInicio(qual: inteiro, s: texto) {
+    se livre == -1 { falhar ErroDeValor("deposito cheio"); }
+    var casa = livre;
+    livre = prx[casa];
+    dado[casa] = s;
+    prx[casa] = cabeca[qual];
+    cabeca[qual] = casa;
+}
+
+funcao muda(de_: inteiro, para_: inteiro, s: texto): logico {
+    var ant = -1;
+    var atual = cabeca[de_];
+    enquanto atual != -1 e dado[atual] != s {
+        ant = atual;
+        atual = prx[atual];
+    }
+    se atual == -1 { retorna falso; }
+    se ant == -1 { cabeca[de_] = prx[atual]; } senao { prx[ant] = prx[atual]; }
+    prx[atual] = cabeca[para_];
+    cabeca[para_] = atual;
+    retorna verdadeiro;
+}
+
+funcao esvazia(qual: inteiro) {
+    enquanto cabeca[qual] != -1 {
+        var c = cabeca[qual];
+        cabeca[qual] = prx[c];
+        dado[c] = "";
+        prx[c] = livre;
+        livre = c;
+    }
+}
+
+funcao mostra(titulo: texto, qual: inteiro) {
+    var p = cabeca[qual];
+    var linha = titulo + ":";
+    enquanto p != -1 {
+        linha += " " + dado[p];
+        p = prx[p];
+    }
+    escreva(linha);
+}
+
+para cada aluno em ["bento", "clara", "davi", "elis", "fabio"] { poeNoInicio(1, aluno); }
+para cada aluno em ["davi", "bento", "zeca", "fabio"] {
+    se nao muda(1, 0, aluno) { escreva(aluno, "nao esta na chamada"); }
+}
+mostra("presentes", 0);
+mostra("faltosos", 1);
+esvazia(1);
+poeNoInicio(0, "gil");
+mostra("presentes", 0);
+escreva(dado);
+escreva(prx, "vaga em", livre);

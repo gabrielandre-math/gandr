@@ -1,0 +1,37 @@
+// Divide os pesos em duas malas com a menor diferenca possivel.
+// pode[i][s]: da para somar s usando so os i primeiros objetos?
+var pesos = [5, 3, 8, 2, 4];
+var total = 0;
+para cada p em pesos { total += p; }
+var metade = total / 2;
+var n = pesos.tamanho();
+var pode: logico[][] = [];
+para i de 0 ate n { pode.adicionar(vetor(metade + 1, falso)); }
+pode[0][0] = verdadeiro;
+
+para i de 1 ate n {
+    para s de 0 ate metade {
+        pode[i][s] = pode[i - 1][s];
+        se s >= pesos[i - 1] e pode[i - 1][s - pesos[i - 1]] { pode[i][s] = verdadeiro; }
+    }
+}
+
+var alvo = metade;
+enquanto nao pode[n][alvo] { alvo -= 1; }
+
+var mala1: inteiro[] = [];
+var mala2: inteiro[] = [];
+var resta = alvo;
+para i de n ate 1 passo -1 {
+    se pode[i - 1][resta] {
+        mala2.adicionar(pesos[i - 1]);
+    } senao {
+        mala1.adicionar(pesos[i - 1]);
+        resta -= pesos[i - 1];
+    }
+}
+para cada linha em pode {
+    escreva(linha.mapear((b) => b ? "#" : ".").juntar(""));
+}
+escreva("mala 1:", mala1, "pesa", alvo);
+escreva("mala 2:", mala2, "pesa", total - alvo);

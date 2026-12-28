@@ -1,0 +1,35 @@
+// Caminho em que a ponte mais fraca e a mais forte possivel
+const N = 6;
+var peso: inteiro[][] = [[0 para cada j em 0..N] para cada i em 0..N];
+var pontes = [[0, 1, 12], [0, 2, 7], [1, 3, 5], [2, 3, 9], [2, 4, 6], [3, 5, 8], [4, 5, 20]];
+para cada p em pontes {
+    peso[p[0]][p[1]] = p[2];
+    peso[p[1]][p[0]] = p[2];
+}
+
+var aguenta = vetor(N, 0);
+var anterior = vetor(N, -1);
+var pronto = vetor(N, falso);
+aguenta[0] = inteiro.maximo;
+
+para rodada de 1 ate N {
+    var u = -1;
+    para i em 0..N {
+        se nao pronto[i] e (u < 0 ou aguenta[i] > aguenta[u]) { u = i; }
+    }
+    pronto[u] = verdadeiro;
+    para v em 0..N {
+        var carga = minimo(aguenta[u], peso[u][v]);
+        se nao pronto[v] e carga > aguenta[v] {
+            aguenta[v] = carga;
+            anterior[v] = u;
+        }
+    }
+}
+
+para destino de 1 ate N - 1 {
+    var volta = [destino];
+    enquanto volta.ultimo() != 0 { volta.adicionar(anterior[volta.ultimo()]); }
+    volta = volta.inverter();
+    escreva("ate", destino, "passa", aguenta[destino], "toneladas por", volta);
+}
