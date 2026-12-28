@@ -4,7 +4,7 @@ import { cortar } from './acontecimentos';
 import { fileiras, novo, type Ator, type Atores } from './arranjo';
 import { desviar } from './desvio';
 import { andaresDe, apertar, arvoreDeitada, arvoresEmPe, deLado, emDuasColunas, emPe as emPeNaTela, grafoDeitado, grafoEmPe } from './emPe';
-import { ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
+import { deOutroEixo, ehRef, variaveisDe, type Apontado, type Cena, type Desenho, type Passo, type Peca, type Valor, type Variavel } from './rastro';
 import { letrasDe } from './casas';
 import { emCasa, emTexto, nomeDeObjeto } from './nome';
 import { resumo } from '../paineis/usosDaGrade';
@@ -110,7 +110,7 @@ export function tabelaInteira(d: Desenho, p: Passo): Desenho {
     const marcas = { lidas: [...(d.marcas?.lidas ?? [])], escritas: [...(d.marcas?.escritas ?? [])], passadas: [...(d.marcas?.passadas ?? [])], linhas: d.marcas?.linhas ?? [] };
     for (const { linha: x, l } of quais) {
       for (const nome of x.nomes) if (!/[.[]/.test(nome)) juntar({ nome, eixo: 0, valor: l });
-      for (const a of x.apontados ?? []) if (a.eixo === 0) juntar({ ...a, eixo: 1 });
+      for (const a of x.apontados ?? []) if (a.eixo === 0 && !deOutroEixo(d, p, a.nome, 1)) juntar({ ...a, eixo: 1 });
       for (const k of ['lidas', 'escritas', 'passadas'] as const)
         for (const [a, b] of x.marcas?.[k] ?? []) if (!marcas[k].some((m) => m[0] === l && m[1] === a && m[2] === b)) marcas[k].push([l, a, b]);
     }
@@ -197,8 +197,17 @@ export const momentoDe = (t: Pick<Tamanhos, 'porNumero'>, p: Passo) => (p.molde 
 export const cenasDe = (t: Tamanhos, p: Passo): Cenas => t.fases[t.faseDe.get(momentoDe(t, p)) ?? 0];
 
 /** Em que fileira o nome de cada índice fica, com `naLinha` casas por linha. */
-export const fileirasEm = (xs: { nome: string; valor: number }[], naLinha: number, passoX: number, total = Infinity) =>
-  fileiras(xs.map((a) => ({ nome: a.nome, x: emQueCasa(a.valor, naLinha, total)[0] * passoX + emQueCasa(a.valor, naLinha, total)[1] * 1e5 })), 26);
+/** Quanto um nome que divide a fileira pode passar da beira sem chegar no vizinho. */
+export const SOBRA = 36;
+/** Com `bloco` (a largura dele e quanto as casas estão fora do meio), o nome comprido já conta no lugar em que `noBloco` o põe. */
+export const fileirasEm = (xs: { nome: string; valor: number }[], naLinha: number, passoX: number, total = Infinity, bloco?: [number, number]) =>
+  fileiras(
+    xs.map((a) => {
+      const [c, l] = emQueCasa(a.valor, naLinha, total);
+      return { nome: a.nome, x: (bloco ? noBloco(c * passoX, a.nome, ((naLinha - 1) * passoX) / 2 - bloco[1], bloco[0] + 2 * SOBRA) : c * passoX) + l * 1e5 };
+    }),
+    26,
+  );
 /** A coluna e a linha de uma posição. A que passa da última casa fica do lado dela, e não na linha de baixo. */
 export const emQueCasa = (k: number, naLinha: number, total: number): [number, number] =>
   k < 0 ? [k, 0] : k > 0 && k === total && k % naLinha === 0 ? [naLinha, k / naLinha - 1] : [k % naLinha, Math.floor(k / naLinha)];

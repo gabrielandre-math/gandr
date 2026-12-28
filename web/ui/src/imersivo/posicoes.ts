@@ -86,7 +86,10 @@ function acharPares(partes: Map<string, { params: string[]; corpo: string }>): P
     // um par só: com mais de um parente, não se sabe quem anda com quem
     const livre = (s: Set<string>) => [...s].filter((x) => x !== p.l && x !== p.c && x !== 'verdadeiro' && x !== 'falso' && x !== 'nulo');
     const [ls, cs] = [livre(dl), livre(dc)];
-    if (ls.length === 1 && cs.length === 1) por({ funcao: p.funcao, tabela: p.tabela, l: ls[0], c: cs[0], leva: true });
+    // `m[p][c]` com `p = c`: quem já é linha nesta tabela não vira coluna dela, nem o contrário
+    const nela = pares.filter((x) => x.tabela === p.tabela && !x.leva);
+    const trocado = (x: string, eixo: 'l' | 'c') => nela.some((o) => o[eixo === 'l' ? 'c' : 'l'] === x) && !nela.some((o) => o[eixo] === x);
+    if (ls.length === 1 && cs.length === 1 && !trocado(ls[0], 'l') && !trocado(cs[0], 'c')) por({ funcao: p.funcao, tabela: p.tabela, l: ls[0], c: cs[0], leva: true });
   }
   return pares;
 }
