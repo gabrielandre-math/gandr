@@ -38,6 +38,26 @@ const NO_FIM = ['plano', 'reta', 'regua', 'letras', 'objetos', 'anonima', 'recol
 /** O peso de quem não é estrutura do programa. */
 const PESOS: Record<string, number> = { caixas: 0.3, recolhidas: 0.2, chamadas: 0.55, plano: 0.75, reta: 0.8, regua: 0.75, anonima: 0.4, letras: 0, saida: 0.3 };
 
+/** Os casos de enumeração só com dados simples, das enumerações que uma tabela guarda. */
+function casosNaTabela(passos: Passo[]): Set<number> {
+  const deQual = (c = '') => (c.includes('.') ? c.slice(0, c.lastIndexOf('.')) : '');
+  const guardadas = new Set<string>();
+  const vistas = new Set<unknown>();
+  for (const p of passos)
+    for (const d of p.desenhos) {
+      if (d.forma !== 'matriz') continue;
+      for (const l of p.montao[String(d.id)]?.itens ?? []) {
+        const linha = ehRef(l) ? p.montao[String(l.ref)] : undefined;
+        if (!linha?.itens || vistas.has(linha)) continue;
+        vistas.add(linha);
+        for (const v of linha.itens) if (ehRef(v)) guardadas.add(deQual(p.montao[String(v.ref)]?.classe));
+      }
+    }
+  guardadas.delete('');
+  if (!guardadas.size) return new Set();
+  return new Set(passos.flatMap((p) => Object.entries(p.montao).flatMap(([id, o]) => (guardadas.has(deQual(o.classe)) && o.campos && Object.values(o.campos).every((v) => !ehRef(v)) ? [Number(id)] : []))));
+}
+
 export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   const { estreita } = vista;
   anotarEsquecidos(passos);
@@ -56,6 +76,9 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   deEstado.delete('');
   const estados = new Set(deEstado.size ? passos.flatMap((p) => Object.entries(p.montao).flatMap(([id, o]) => (deEstado.has(o.classe ?? '') && Object.values(o.campos ?? {}).every((v) => !ehRef(v)) ? [Number(id)] : []))) : []);
   for (const id of estados) ligacoesDoGrafo.add(id);
+  // `Gripado(2)` guardado numa casa de uma tabela é um valor: a casa já o escreve, e um cartão por casa encheria a cena
+  const casos = casosNaTabela(passos);
+  for (const id of casos) ligacoesDoGrafo.add(id);
   const emCartao = (p: Passo) => (ligacoesDoGrafo.size ? soltosDe(p).filter((id) => !ligacoesDoGrafo.has(id)) : soltosDe(p));
   /** Os objetos em cartões: os que nenhum desenho nem ficha mostra. */
   const soltos = (p: Passo) => {
@@ -172,7 +195,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const p of passos) if (p.regua?.toda.id !== undefined) repetem.add(p.regua.toda.id);
   }
   /** O que uma tabela dessas guarda: com ela fora da cena, a variável que aponta para lá ganha uma caixa. */
-  const daRepetida = new Set([...estados, ...passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : []))))]);
+  const daRepetida = new Set([...estados, ...casos, ...passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : []))))]);
   // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
   const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10 && (grafoEmPe(d) ?? d.cena!).largura > CABE_EM_PE).map((d) => d.id)) : []);
   // sem o grafo, a tabela dele não repete nada: ela é que conta quem leva a quem

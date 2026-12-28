@@ -120,6 +120,9 @@ function nomeSemClasse(p: Olhar, id: number, o: Passo['montao'][string], classe:
   const serve = (c: Passo['montao'][string]) => Object.entries(c.campos!).flatMap(([n, v]) => (p.semNome?.has(`${c.classe}.${n}`) ? [] : [v]));
   const campos = serve(o);
   const textoDe = (cs: Valor[]) => cs.find((v) => v.tipo === 'texto' && v.texto !== '""')?.texto;
+  // `Gripado(2)`: o caso da enumeração vem antes dos dados, que sozinhos não dizem nada
+  const dados = o.classe?.includes('.') ? campos.map((v) => (ehRef(v) ? '' : numeroCurto(v.texto ?? '').replace(/^["`](.*)["`]$/u, '$1'))) : [];
+  if (dados.length && dados.every(Boolean) && `${classe} ${dados.join(', ')}`.length <= CURTO) return `${classe} ${dados.join(', ')}`;
   const seu = textoDe(campos);
   if (seu && p.comDois?.has(o.classe ?? '')) return osDois(campos) ?? seu;
   if (seu) return seu;

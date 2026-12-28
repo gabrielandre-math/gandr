@@ -21,6 +21,11 @@ export interface Ficha {
   classes: Set<string>;
 }
 export type Fichas = Map<number, Ficha>;
+/** O nome da coluna que diz de que classe é cada um: os casos de uma enumeração levam o nome dela. */
+const nomeDaColuna = (c: string, f: Ficha) => {
+  const donos = new Set([...f.classes].map((x) => x.replace(/\.?[^.]*$/, '')));
+  return (c === 'classe' && f.classes.size > 1 && donos.size === 1 && [...donos][0]) || c;
+};
 /** Menos objetos do que isso ficam em cartões, com as setas. */
 export const POUCOS = 4;
 export const LINHA = 56;
@@ -41,6 +46,8 @@ export function acharFichas(passos: Passo[], estreita: boolean, comLigacoes = fa
   for (const p of passos) for (const d of p.desenhos) for (const q of d.cena?.pecas ?? []) if (q.chave?.startsWith('o')) nos.add(q.chave);
   const donos = new Map<number, number>();
   const maximos = new Map<number, number>();
+  // só opções de uma enumeração, sem dados: cada uma é um valor na casa dela
+  const comDados = new Set<number>();
   for (const p of passos)
     for (const d of p.desenhos) {
       const o = p.montao[String(d.id)];
@@ -51,6 +58,7 @@ export function acharFichas(passos: Passo[], estreita: boolean, comLigacoes = fa
         const c = ehRef(x) ? p.montao[String(x.ref)] : undefined;
         if (!c?.campos || nos.has(`o${x.ref}`) || (donos.get(x.ref!) ?? d.id) !== d.id) return x.tipo === 'nulo';
         donos.set(x.ref!, d.id);
+        if (!ehOpcao(p, x.ref!)) comDados.add(d.id);
         return comLigacoes || Object.values(c.campos).every((v) => !ehRef(v) || !p.montao[String(v.ref)]?.campos || ehOpcao(p, v.ref));
       });
       if (!serve) {
@@ -62,7 +70,7 @@ export function acharFichas(passos: Passo[], estreita: boolean, comLigacoes = fa
       maximos.set(d.id, Math.max(maximos.get(d.id) ?? 0, o.itens.length));
       fs.set(d.id, f);
     }
-  for (const [id, f] of fs) if (maximos.get(id)! < POUCOS || f.membros.size < POUCOS) fs.delete(id);
+  for (const [id, f] of fs) if (!comDados.has(id) || maximos.get(id)! < POUCOS || f.membros.size < POUCOS) fs.delete(id);
   if (!fs.size) return fs;
   const medidos = new Set<unknown>();
   for (const p of passos)
@@ -149,7 +157,7 @@ function blocoDeFicha(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, f: Ficha, 
       const anda = (k: number) => Math.min(partes - 1, Math.max(0, Math.floor((k - de) / porParte))) * (deCada + 24);
       const altura = (k: number) => topo + 84 + (k - de - Math.min(partes - 1, Math.max(0, Math.floor((k - de) / porParte))) * porParte + 0.5) * (LINHA + 6);
       for (let i = 0; i < partes; i++)
-        if (!i || de + i * porParte < ate) f.campos.forEach((c, k) => m.set(`coluna:${d.id}:${c}${i ? `:${i}` : ''}`, novo({ forma: 'texto', x: colunas[k] + i * (deCada + 24), y: topo + 60, anc: 'e', texto: c, tam: 21, apagado: 0.35 })));
+        if (!i || de + i * porParte < ate) f.campos.forEach((c, k) => m.set(`coluna:${d.id}:${c}${i ? `:${i}` : ''}`, novo({ forma: 'texto', x: colunas[k] + i * (deCada + 24), y: topo + 60, anc: 'e', texto: nomeDaColuna(c, f), tam: 21, apagado: 0.35 })));
       if (f.escondidos) nota(m, `campos:${d.id}`, `mais ${f.escondidos} ${f.escondidos === 1 ? 'campo' : 'campos'}`, x0 + 60 + larga, topo + 12, 'd');
       const linha = (id: number, cy: number, copia: string, dx = 0) => {
         const o = p.montao[String(id)];
