@@ -1,0 +1,37 @@
+enumeracao Planta {
+    Cacto(agua: inteiro),
+    Samambaia(agua: inteiro, sombra: logico),
+    Horta(canteiros: vetor<inteiro>)
+}
+
+// devolve a planta depois de um dia de sol
+funcao umDia(p: Planta): Planta {
+    escolha p {
+        caso Cacto(a): retorna Planta.Cacto(a - 1);
+        caso Samambaia(a, s): retorna Planta.Samambaia(a - (s ? 2 : 4), s);
+        caso Horta(c): retorna Planta.Horta([x - 3 para cada x em c]);
+    }
+}
+
+funcao regar(p: Planta): (Planta, inteiro) {
+    escolha p {
+        caso Cacto(a) se a <= 0: retorna (Planta.Cacto(6), 1);
+        caso Samambaia(a, s) se a <= 2: retorna (Planta.Samambaia(8, s), 1);
+        caso Horta(c) se c.minimo() <= 0:
+            retorna (Planta.Horta([maximo(x, 5) para cada x em c]), c.contarQuando((x: inteiro) => x < 5));
+        padrao: retorna (p, 0);
+    }
+}
+
+var varanda = [Planta.Cacto(2), Planta.Samambaia(5, verdadeiro), Planta.Horta([7, 4, 9])];
+var regadores = 0;
+para dia em 1..=4 {
+    para i em 0..varanda.tamanho() {
+        var (p, usou) = regar(umDia(varanda[i]));
+        varanda[i] = p;
+        regadores += usou;
+        se usou > 0 { escreva("dia", dia, "regou", p); }
+    }
+}
+escreva("fim:", varanda);
+escreva("regadores:", regadores);

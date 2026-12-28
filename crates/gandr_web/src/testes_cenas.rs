@@ -410,6 +410,18 @@ se f.topo > k { escreva(f.cheia()); }
     assert_eq!(dados(1, "objeto"), None);
 }
 
+#[test]
+fn o_valor_de_uma_enumeracao_nao_e_campo_de_objeto() {
+    let v = contas_de(
+        "enumeracao Sinal { Pare, Siga }
+var s = Sinal.Pare;
+se s == Sinal.Siga { escreva(1); }
+",
+    );
+    let c = v.iter().find(|c| numero(c, "linha") == 3).unwrap();
+    assert_eq!(c.obter("dosDados").map(|d| d.escrever()), None);
+}
+
 /// Um laço que chama a biblioteca passa de uma janela de reexecução para
 /// outra no meio dela: a variável continua com o mesmo valor, sem parecer nova.
 #[test]

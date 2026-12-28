@@ -1,0 +1,31 @@
+// nao pode tocar o mesmo cantor duas vezes seguidas.
+// sempre toca de quem ainda tem mais musica, menos o que acabou de tocar
+var musicas = [
+    ("Anitta", "Envolver"), ("Djavan", "Oceano"), ("Anitta", "Vai Malandra"),
+    ("Marisa", "Ainda Bem"), ("Anitta", "Bang"), ("Djavan", "Sina"), ("Anitta", "Medicina")
+];
+
+var estante: dicionario<texto, texto[]> = {:};
+para cada (cantor, m) em musicas {
+    se nao estante.contem(cantor) { estante[cantor] = []; }
+    estante[cantor].adicionar(m);
+}
+
+var tocouAgora = "";
+var ordem: texto[] = [];
+enquanto ordem.tamanho() < musicas.tamanho() {
+    var escolhido = "";
+    para cada (cantor, discos) em estante {
+        se cantor == tocouAgora ou discos.vazio() { continua; }
+        se escolhido == "" ou discos.tamanho() > estante[escolhido].tamanho() {
+            escolhido = cantor;
+        }
+    }
+    se escolhido == "" {
+        escreva("nao tem jeito de continuar");
+        sustar;
+    }
+    ordem.adicionar(escolhido + " - " + estante[escolhido].removerPrimeiro());
+    tocouAgora = escolhido;
+}
+para cada (i, m) em ordem.enumerar() { escreva("${i + 1}. ${m}"); }

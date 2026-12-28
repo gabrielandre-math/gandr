@@ -1,0 +1,53 @@
+/// Lista com dois andares: o de cima para em poucas estacoes e o de baixo para em todas.
+classe Estacao {
+    km: inteiro;
+    seguinte: Estacao? = nulo;
+    abaixo: Estacao? = nulo;
+    construtor(km: inteiro) { isto.km = km; }
+}
+
+classe LinhaExpressa {
+    privado local: Estacao;
+    privado expressa: Estacao;
+    paradas: inteiro = 0;
+
+    construtor(kms: inteiro[], salto: inteiro) {
+        isto.local = novo Estacao(kms[0]);
+        isto.expressa = novo Estacao(kms[0]);
+        isto.expressa.abaixo = isto.local;
+        var fimLocal = isto.local;
+        var fimExpressa = isto.expressa;
+        para i em 1..kms.tamanho() {
+            var nova = novo Estacao(kms[i]);
+            fimLocal.seguinte = nova;
+            fimLocal = nova;
+            se i % salto == 0 {
+                var topo = novo Estacao(kms[i]);
+                topo.abaixo = nova;
+                fimExpressa.seguinte = topo;
+                fimExpressa = topo;
+            }
+        }
+    }
+
+    procurar(km: inteiro): logico {
+        isto.paradas = 1;
+        var aqui = isto.expressa;
+        enquanto aqui.seguinte != nulo e aqui.seguinte!.km <= km {
+            aqui = aqui.seguinte!;
+            isto.paradas += 1;
+        }
+        aqui = aqui.abaixo!;
+        enquanto aqui.seguinte != nulo e aqui.seguinte!.km <= km {
+            aqui = aqui.seguinte!;
+            isto.paradas += 1;
+        }
+        retorna aqui.km == km;
+    }
+}
+
+var linha = novo LinhaExpressa([2, 5, 9, 14, 20, 23, 31, 38, 40], 3);
+para cada km em [31, 9, 22, 40] {
+    var tem = linha.procurar(km);
+    escreva("km", km, se tem { "existe" } senao { "nao existe" }, "com", linha.paradas, "paradas");
+}

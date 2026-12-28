@@ -1,0 +1,28 @@
+// ruas em volta da praca, em ordem. O caminhao enche, vai no aterro e volta de onde parou.
+#dicas desligar
+var lixo = [120, 300, 80, 250, 400, 90, 160];
+var cap = 500;
+var carga = 0; var viagens = 0; var r = 0;
+enquanto r < 7 {
+    var cabe = cap - carga;
+    se lixo[r] <= cabe {
+        carga = carga + lixo[r];
+        lixo[r] = 0;
+        r = r + 1;
+    } senao {
+        lixo[r] = lixo[r] - cabe;
+        carga = cap;
+        escreva("cheio na rua", r + 1, "ainda tem", lixo[r]);
+    }
+    se carga == cap {
+        viagens = viagens + 1;
+        carga = 0;
+        escreva("  foi no aterro, viagem", viagens);
+    }
+}
+se carga > 0 {
+    viagens = viagens + 1;
+    escreva("ultima viagem com", carga);
+}
+escreva("total de viagens:", viagens);
+escreva(lixo);

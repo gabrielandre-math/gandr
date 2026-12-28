@@ -1,0 +1,43 @@
+// componentes fortemente conexos (Kosaraju)
+// da para ir e voltar entre as esquinas do mesmo grupo
+var n = 7;
+var ruas = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 5), (5, 3), (5, 6)];
+
+var vai: inteiro[][] = [[] para cada i em 0..n];
+var volta: inteiro[][] = [[] para cada i em 0..n];
+para cada (a, b) em ruas {
+    vai[a].adicionar(b);
+    volta[b].adicionar(a);
+}
+
+var visto = [falso para cada i em 0..n];
+var ordem: inteiro[] = [];
+
+funcao primeira(u: inteiro) {
+    visto[u] = verdadeiro;
+    para cada w em vai[u] {
+        se nao visto[w] { primeira(w); }
+    }
+    ordem.adicionar(u);
+}
+
+var grupo = [-1 para cada i em 0..n];
+funcao segunda(u: inteiro, g: inteiro) {
+    grupo[u] = g;
+    para cada w em volta[u] {
+        se grupo[w] == -1 { segunda(w, g); }
+    }
+}
+
+para u em 0..n { se nao visto[u] { primeira(u); } }
+var g = 0;
+para i de n - 1 ate 0 passo -1 {
+    se grupo[ordem[i]] == -1 {
+        segunda(ordem[i], g);
+        g += 1;
+    }
+}
+escreva("ordem de saida:", ordem);
+para k em 0..g {
+    escreva("grupo", k, [u para cada u em 0..n se grupo[u] == k]);
+}

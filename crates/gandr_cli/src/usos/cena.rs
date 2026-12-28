@@ -287,7 +287,18 @@ impl Acompanha {
                 if sombra && (Olhar { k: topo, ..o }).da_chamada(nome).is_some() {
                     continue;
                 }
-                let Some(id) = o.valor(f, &p.base).and_then(|v| vetor(v, p.eixo)) else {
+                // uma função escrita dentro de outra lê o vetor dela: ele está na chamada de fora
+                let de_fora = || {
+                    let Escopo::Funcao(g) = p.base.escopo else {
+                        return None;
+                    };
+                    let k = (0..o.k)
+                        .rev()
+                        .find(|k| self.quadros[*k].funcao == Some(g))?;
+                    self.olhar(k, r, montao).valor(g, &p.base)
+                };
+                let base = o.valor(f, &p.base).or_else(de_fora);
+                let Some(id) = base.and_then(|v| vetor(v, p.eixo)) else {
                     continue;
                 };
                 if donas.contains(&id) {

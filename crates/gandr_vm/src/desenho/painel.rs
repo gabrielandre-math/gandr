@@ -223,6 +223,15 @@ fn montar(r: &Retrato, cena: bool) -> Painel {
             m.visitar(v, nome, 0, false);
         }
     }
+    // uma função escrita dentro de outra usa o vetor dela: ele é de quem está
+    // rodando, e não só de quem espera
+    let nomeada = quadros.last().filter(|q| cena && &*q.funcao != "anônima");
+    let usa = nomeada
+        .and_then(|q| r.funcoes.get(&q.valor?))
+        .map_or(&[][..], |f| &f.guarda);
+    for (nome, v) in usa {
+        m.visitar(v, nome, 0, false);
+    }
     m.global = true;
     for (nome, v) in &r.globais {
         m.visitar(v, nome, 0, false);

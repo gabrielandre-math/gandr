@@ -1,0 +1,37 @@
+// Feira do sabado: 3 barracas, cada uma com seus precos (em centavos).
+// Compro cada coisa na barraca mais barata e reparto o peso em duas sacolas.
+var barracas = {
+    "Seu Ze": {"batata": 450, "alface": 300, "manga": 700, "queijo": 2900},
+    "Dona Cida": {"batata": 390, "alface": 350, "manga": 650},
+    "Japa": {"alface": 280, "manga": 720, "queijo": 2750, "peixe": 3300}
+};
+var lista = [("batata", 2), ("alface", 1), ("manga", 3), ("queijo", 1), ("peixe", 2), ("caju", 1)];
+
+funcao reais(c: inteiro): texto {
+    var resto = c % 100;
+    retorna "R$ " + texto(c / 100) + "," + (resto < 10 ? "0" : "") + texto(resto);
+}
+
+var gasto = 0;
+var sacolaA, sacolaB = 0, 0;
+para cada (coisa, kg) em lista {
+    var ondeComprar = "";
+    var menor = 0;
+    para cada (dono, tabela) em barracas {
+        se tabela.contem(coisa) {
+            se ondeComprar == "" ou tabela[coisa] < menor {
+                menor = tabela[coisa];
+                ondeComprar = dono;
+            }
+        }
+    }
+    se ondeComprar == "" {
+        escreva("ninguem vende", coisa);
+        continua;
+    }
+    gasto += menor * kg;
+    escreva(coisa, "com", ondeComprar, "por", reais(menor * kg));
+    se sacolaA <= sacolaB { sacolaA += kg; } senao { sacolaB += kg; }
+}
+escreva("gastei", reais(gasto));
+escreva("sacolas com", sacolaA, "kg e", sacolaB, "kg");

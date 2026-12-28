@@ -1,0 +1,59 @@
+classe SemLeito herda Erro {
+    construtor(quem: texto) { super.construtor("sem leito para " + quem); }
+}
+
+classe Ala {
+    privado leitos: vetor<texto?>;
+    privado espera: texto[] = [];
+    nome: texto;
+
+    construtor(nome: texto, quantos: inteiro) {
+        isto.nome = nome;
+        isto.leitos = [nulo para cada i em 0..quantos];
+    }
+
+    internar(paciente: texto): inteiro {
+        para i em 0..isto.leitos.tamanho() {
+            se isto.leitos[i] == nulo {
+                isto.leitos[i] = paciente;
+                retorna i;
+            }
+        }
+        falhar novo SemLeito(paciente);
+    }
+
+    aguardar_(paciente: texto) { isto.espera.adicionar(paciente); }
+
+    alta(paciente: texto) {
+        para i em 0..isto.leitos.tamanho() {
+            se isto.leitos[i] == paciente {
+                isto.leitos[i] = nulo;
+                escreva("alta de", paciente);
+                se nao isto.espera.vazio() {
+                    var p = isto.espera.removerPrimeiro();
+                    escreva("  ", p, "saiu da espera para o leito", isto.internar(p));
+                }
+                retorna;
+            }
+        }
+        escreva(paciente, "nao esta internado");
+    }
+
+    quadro() { escreva(isto.nome, isto.leitos, "espera:", isto.espera); }
+}
+
+var ala = novo Ala("clinica", 3);
+para cada p em ["Neide", "Omar", "Paula", "Raul", "Sueli"] {
+    tente {
+        escreva(p, "no leito", ala.internar(p));
+    } pegue (erro: SemLeito) {
+        escreva(erro.mensagem);
+        ala.aguardar_(p);
+    }
+}
+ala.quadro();
+ala.alta("Omar");
+ala.alta("Zeca");
+ala.alta("Neide");
+ala.alta("Raul");
+ala.quadro();

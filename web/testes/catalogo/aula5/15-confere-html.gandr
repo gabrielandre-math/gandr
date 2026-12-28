@@ -1,0 +1,46 @@
+interface Colecao<T> {
+    por(x: T);
+    tirar(): T;
+    vazia(): logico;
+}
+
+classe Elo<T> {
+    dado: T;
+    baixo: Elo<T>?;
+    construtor(dado: T, baixo: Elo<T>?) { isto.dado = dado; isto.baixo = baixo; }
+}
+
+classe Pilha<T> implementa Colecao<T> {
+    privado cima: Elo<T>? = nulo;
+    por(x: T) { isto.cima = novo Elo<T>(x, isto.cima); }
+    tirar(): T {
+        var x = isto.cima!.dado;
+        isto.cima = isto.cima!.baixo;
+        retorna x;
+    }
+    vazia(): logico { retorna isto.cima == nulo; }
+}
+
+funcao confere(pagina: texto): texto {
+    var abertas = novo Pilha<texto>();
+    var resto = pagina;
+    enquanto var i = resto.encontrar("<") {
+        var f = resto.encontrar(">")!;
+        var marca = resto[i + 1:f];
+        resto = resto[f + 1:];
+        se marca.comecaCom("/") {
+            se abertas.vazia() { retorna "fechou ${marca[1:]} sem abrir"; }
+            var ultima = abertas.tirar();
+            se ultima != marca[1:] { retorna "abriu ${ultima} e fechou ${marca[1:]}"; }
+        } senao {
+            abertas.por(marca);
+        }
+    }
+    se nao abertas.vazia() { retorna "faltou fechar ${abertas.tirar()}"; }
+    retorna "tudo certo";
+}
+
+escreva(confere("<ul><li>pao</li><li>cafe</li></ul>"));
+escreva(confere("<p>oi <b>turma</p></b>"));
+escreva(confere("<h1>notas</h1></div>"));
+escreva(confere("<div><p>fim</p>"));

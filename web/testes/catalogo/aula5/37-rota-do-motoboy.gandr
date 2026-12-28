@@ -1,0 +1,53 @@
+// sai da pizzaria, vai sempre na casa mais perto e depois tenta desfazer cruzamentos
+registro Casa { nome: texto; x: inteiro; y: inteiro; }
+
+funcao dist(a: Casa, b: Casa): inteiro {
+    retorna absoluto(a.x - b.x) + absoluto(a.y - b.y);
+}
+
+funcao comprimento(rota: Casa[]): inteiro {
+    var s = 0;
+    para i em 1..rota.tamanho() { s += dist(rota[i - 1], rota[i]); }
+    retorna s;
+}
+
+funcao nomes(rota: Casa[]): texto { retorna rota.mapear((c: Casa) => c.nome).juntar(" "); }
+
+var pizzaria = Casa(nome: "P", x: 0, y: 0);
+var pedidos = [Casa("A", -5, -1), Casa("B", 2, 0), Casa("C", -1, 7), Casa("D", 1, 7), Casa("E", -1, 3)];
+
+var rota = [pizzaria];
+enquanto nao pedidos.vazio() {
+    var aqui = rota.ultimo();
+    var perto = 0;
+    para i em 1..pedidos.tamanho() {
+        se dist(aqui, pedidos[i]) < dist(aqui, pedidos[perto]) { perto = i; }
+    }
+    rota.adicionar(pedidos[perto]);
+    pedidos.trocar(perto, pedidos.tamanho() - 1);
+    pedidos.removerUltimo();
+}
+rota.adicionar(pizzaria);
+escreva("primeira ideia:", nomes(rota), "=", comprimento(rota));
+
+var ganho = 1;
+enquanto ganho > 0 {
+    ganho = 0;
+    var mi, mj = 0, 0;
+    para i em 1..rota.tamanho() - 2 {
+        para j em i + 1..rota.tamanho() - 1 {
+            var antes = dist(rota[i - 1], rota[i]) + dist(rota[j], rota[j + 1]);
+            var depois = dist(rota[i - 1], rota[j]) + dist(rota[i], rota[j + 1]);
+            se antes - depois > ganho {
+                ganho = antes - depois;
+                mi = i;
+                mj = j;
+            }
+        }
+    }
+    se ganho > 0 {
+        rota = rota[:mi] + rota[mi:mj + 1][::-1] + rota[mj + 1:];
+        escreva("virou o trecho", mi, "a", mj, "e economizou", ganho);
+    }
+}
+escreva("rota final:", nomes(rota), "=", comprimento(rota));

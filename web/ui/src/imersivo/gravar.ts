@@ -1,7 +1,7 @@
 // De onde a cena tira os passos: a gravação que o núcleo já fez, pedida aos
 // poucos. Um programa comprido vira trechos, um atrás do outro, sem nenhum
 // passo de fora.
-import { anotarVertices, nomeNaLegenda } from './anotar';
+import { anotarVertices, nomeNaLegenda, notasDeQuemUsa } from './anotar';
 import { comIterador, indicesNosBaldes, semNomesNosNos } from './nomes';
 import { arco, atras, noCaminho, pesoDe } from './desvio';
 import { emRodas } from './roda';
@@ -11,7 +11,7 @@ import { comRegua, porCima } from './regua';
 import { porPosicoes } from './posicoes';
 import { prepararCasas } from './casas';
 import { abrirConstrutores, dentroDasProntas, semSobras, semConstrutores, voltamDaPausa, vetoresDasPausadas } from './prontas';
-import { ehRef, linhasDe, pedaco, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
+import { deOutroEixo, ehRef, linhasDe, pedaco, type Apontado, type Conta, type Desenho, type OperandoLido, type Passo, type Peca, type Rastro, type Valor } from './rastro';
 
 export interface Trecho extends Rastro {
   /** O primeiro passo do trecho e o primeiro do seguinte, na execução inteira. */
@@ -608,6 +608,8 @@ function usosDe(codigos: string[]): Record<string, string[]> {
     }
     // só o segundo índice, que é o que anda pelas colunas: em `grupos[p[k]]`, o `k` é a letra de `p`
     for (const [, nome, x] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[(?:[^[\]]|\[[^[\]]*\])*\]\[([^[\]]*)\]/gu)) por(`${nome}[][]`, x);
+    // e só o primeiro, que é o da linha
+    for (const [, nome, x] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[((?:[^[\]]|\[[^[\]]*\])*)\](?=\[)/gu)) por(`${nome}[]`, x);
     // `v[k]` dentro dos parênteses de uma chamada: `escreva(v[k], w[k])`
     for (const [, nome, x] of t.matchAll(/([\p{L}_][\p{L}\d_]*)\[([^[\]]+)\]/gu)) por(nome, x);
     for (const [, x, nome] of t.matchAll(/\bpara\s+(?:cada\s+)?(\([^)]*\)|[\p{L}_][\p{L}\d_]*)\s+em\s+(?:isto\.)?([\p{L}_][\p{L}\d_]*)/gu)) por(nome, x);
@@ -694,6 +696,12 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
           donosDosIndices(p, linhas);
           // o que já vem desenhado (um grafo guardado numa matriz) não é uma tabela de casas
           for (const d of p.desenhos) if (d.forma === 'matriz' && !d.grade) d.forma = 'desenho';
+          for (const d of p.desenhos) if (d.forma === 'matriz' && d.apontados?.some((x) => deOutroEixo(d, p, x.nome, x.eixo))) d.apontados = d.apontados.filter((x) => !deOutroEixo(d, p, x.nome, x.eixo));
+          // `A[i][(d + i) % 3]` e `A[i][(d + 2 - i + 3) % 3]`: duas contas mais largas do que a coluna, uma em cima da outra, não dizem de quem são. A conta aparece quando roda, com a casa acesa
+          for (const d of p.desenhos) {
+            const larga = (x: Apontado) => x.eixo === 1 && x.nome.length > 8 && / [-+*/%] /.test(x.nome);
+            if (d.forma === 'matriz' && (d.apontados ?? []).filter(larga).length > 1) d.apontados = d.apontados!.filter((x) => !larga(x));
+          }
           if (p !== depois) passos.push(p);
         }
         resto.push(...(j.resto || []), ...(j.fim || []));
@@ -715,6 +723,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);
+      notasDeQuemUsa(todos);
       nomeNaLegenda(todos);
       fixarGrafos(todos);
       indicesNosBaldes(todos);

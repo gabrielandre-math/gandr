@@ -552,3 +552,11 @@ export function pedaco(linha: string, coluna: number): [number, number] {
 
 /** Uma função aberta duas vezes ao mesmo tempo: ela chama a si mesma, direto ou por outra que a chama de volta. */
 export const recursaoEm = (p: Passo) => new Set(p.quadros.slice(1).map((q) => q.funcao)).size < p.quadros.length - 1;
+
+/** `tri[l - 1][c]`: nesta tabela o código só usa `l` como linha, e ele nunca fica em cima de uma coluna (nem o contrário). */
+export const deOutroEixo = (d: Desenho, p: Passo, nome: string, eixo: number): boolean =>
+  d.nomes.some((n) => {
+    const base = n.split('.').pop()!;
+    const [aqui, la] = [p.usos?.[`${base}${eixo ? '[][]' : '[]'}`], p.usos?.[`${base}${eixo ? '[]' : '[][]'}`]];
+    return !!la?.includes(nome) && !aqui?.includes(nome);
+  });

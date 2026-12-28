@@ -256,8 +256,11 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       const busca = buscaDe(p, peca);
       if (busca && busca !== s.busca) [s.vistos, s.andadas] = [new Set(), new Set()];
       s.busca = busca ?? s.busca;
-      agora.sort((a, b) => b.i - a.i);
-      const [ultima, ...outras] = agora;
+      // `fim` só guarda o destino: o código compara com ele e nunca o usa no grafo, e ninguém passou por lá ainda
+      const soGuarda = (a: { nome: string; daqui?: boolean }) =>
+        !apontam && !d.pintura?.daLista && valores.get(`${a.daqui ? funcaoDe(p) : (p.quadros[0]?.funcao ?? '')}/${a.nome}`)?.size === 1 && !d.nomes.some((n) => p.usos?.[n.split('.').pop()!]?.includes(a.nome)) && d.nomes.some((n) => p.usos?.[n.split('.').pop()!]?.length);
+      agora.sort((a, b) => Number(soGuarda(a)) - Number(soGuarda(b)) || b.i - a.i);
+      const [ultima, ...outras] = agora.filter((a, i) => !i || !soGuarda(a));
       let ligacao: string | null = null;
       // numa lista de ligações, quem está em jogo é a que o programa tem na mão
       const { daLista, anotados } = d.pintura ?? {};
@@ -291,7 +294,8 @@ export function andarNosGrafos(passos: Passo[]): Map<number, Map<number, NoGrafo
       }
       if (ultima && !s.vistos.has(ultima.em) && ligacao) s.andadas = new Set([...s.andadas, ligacao]);
       // olhar um vizinho, ou todos num laço, não é estar nele
-      const anda = topo > 0 && agora.some((a) => a.daqui) ? agora.filter((a) => a.daqui) : agora;
+      const vivos = topo > 0 && agora.some((a) => a.daqui) ? agora.filter((a) => a.daqui) : agora;
+      const anda = vivos.filter((a) => !soGuarda(a));
       const estao = daLista || apontam ? [] : d.pintura?.ponteiros.length ? anda.filter((a) => d.pintura!.andam.includes(a.nome)) : anda.filter((a) => !soMarcam.has(a.nome));
       if (estao.some((a) => !s!.vistos.has(a.em))) s.vistos = new Set([...s.vistos, ...estao.map((a) => a.em)]);
       // quando o programa anota quem já visitou, vale o que ele anotou, e fica até ele começar outra vez

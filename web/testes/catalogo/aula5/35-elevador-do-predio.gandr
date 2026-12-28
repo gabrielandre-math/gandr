@@ -1,0 +1,49 @@
+enumeracao Sentido { Parado, Subindo, Descendo }
+
+classe Elevador {
+    andar: inteiro = 0;
+    sentido: Sentido = Sentido.Parado;
+    chamadas: conjunto<inteiro> = #{};
+    percorridos: inteiro = 0;
+
+    chamar_(a: inteiro) { isto.chamadas.adicionar(a); }
+
+    privado temAcima(): logico { retorna isto.chamadas.paraVetor().algum((c: inteiro) => c > isto.andar); }
+    privado temAbaixo(): logico { retorna isto.chamadas.paraVetor().algum((c: inteiro) => c < isto.andar); }
+
+    decidir() {
+        se isto.chamadas.tamanho() == 0 {
+            isto.sentido = Sentido.Parado;
+        } senao se isto.sentido == Sentido.Descendo {
+            se nao isto.temAbaixo() { isto.sentido = Sentido.Subindo; }
+        } senao {
+            isto.sentido = se isto.temAcima() { Sentido.Subindo } senao { Sentido.Descendo };
+        }
+    }
+
+    passo_() {
+        isto.decidir();
+        escolha isto.sentido {
+            caso Subindo: isto.andar += 1;
+            caso Descendo: isto.andar -= 1;
+            caso Parado: retorna;
+        }
+        isto.percorridos += 1;
+        se isto.chamadas.contem(isto.andar) {
+            isto.chamadas.remover(isto.andar);
+            escreva("abre no", isto.andar, isto.sentido);
+        }
+    }
+}
+
+var e1 = novo Elevador();
+e1.chamar_(3);
+e1.chamar_(5);
+var tempo = 0;
+enquanto tempo == 0 ou e1.sentido != Sentido.Parado {
+    se tempo == 2 { e1.chamar_(1); }
+    se tempo == 4 { e1.chamar_(6); }
+    e1.passo_();
+    tempo += 1;
+}
+escreva("andou", e1.percorridos, "andares e parou no", e1.andar);

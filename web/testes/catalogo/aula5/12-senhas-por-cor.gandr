@@ -1,0 +1,42 @@
+enumeracao Cor { Vermelha, Laranja, Verde, Azul }
+
+// uma fila para cada cor; a proxima senha sai da primeira fila que tiver alguem
+var filas: texto[][] = [[], [], [], []];
+var nomes = ["vermelha", "laranja", "verde", "azul"];
+
+funcao numeroDa(c: Cor): inteiro {
+    escolha c {
+        caso Vermelha: retorna 0;
+        caso Laranja: retorna 1;
+        caso Verde: retorna 2;
+        caso Azul: retorna 3;
+    }
+}
+
+funcao chega(quem: texto, c: Cor) {
+    filas[numeroDa(c)].adicionar(quem);
+}
+
+funcao chama() {
+    para i em 0..4 {
+        se nao filas[i].vazio() {
+            var quem = filas[i].removerPrimeiro();
+            escreva("chamando", quem, "senha", nomes[i]);
+            retorna;
+        }
+    }
+    escreva("ninguem esperando");
+}
+
+chega("Otavio", Cor.Verde);
+chega("Pilar", Cor.Azul);
+chega("Quim", Cor.Vermelha);
+chama();
+chega("Rosa", Cor.Verde);
+chega("Saulo", Cor.Laranja);
+chama();
+chama();
+chama();
+escreva("ainda faltam", filas.mapear((f: texto[]) => f.tamanho()).somar());
+chama();
+chama();

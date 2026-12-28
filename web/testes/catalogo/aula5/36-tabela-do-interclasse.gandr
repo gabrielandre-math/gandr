@@ -1,0 +1,24 @@
+// todos contra todos: o primeiro time fica fixo e os outros giram
+var times = ["1A", "1B", "2A", "2B", "3A"];
+se times.tamanho() % 2 != 0 { times.adicionar("folga"); }
+var n = times.tamanho();
+
+para rodada de 1 ate n - 1 {
+    var jogos: texto[] = [];
+    para i de 0 ate n / 2 - 1 {
+        var casa = times[i];
+        var fora = times[n - 1 - i];
+        se casa == "folga" ou fora == "folga" {
+            escreva("rodada", rodada, "descansa", casa == "folga" ? fora : casa);
+        } senao {
+            // o fixo joga uma em casa e uma fora
+            se i == 0 e rodada % 2 == 0 {
+                casa = fora;
+                fora = times[0];
+            }
+            jogos.adicionar(casa + " x " + fora);
+        }
+    }
+    escreva("   ", jogos.juntar(" | "));
+    times.inserir(1, times.removerUltimo());
+}

@@ -1,0 +1,26 @@
+// anilhas da barra: quais combinacoes dao o peso certo? pode repetir anilha
+funcao combinar(anilhas: inteiro[], alvo: inteiro): inteiro[][] {
+    var respostas: inteiro[][] = [];
+    var escolhidas: inteiro[] = [];
+
+    funcao tentarDe(i: inteiro, falta: inteiro) {
+        se falta == 0 {
+            respostas.adicionar(escolhidas.copiar());
+            retorna;
+        }
+        para k em i..anilhas.tamanho() {
+            se anilhas[k] > falta { sustar; }
+            escolhidas.empilhar(anilhas[k]);
+            tentarDe(k, falta - anilhas[k]);
+            escolhidas.removerUltimo();
+        }
+    }
+
+    tentarDe(0, alvo);
+    retorna respostas;
+}
+
+var r = combinar([4, 5, 10, 15], 20);
+para cada x em r { escreva(x); }
+var menor = r.minimoPor((x: inteiro[]) => x.tamanho());
+escreva("com menos anilhas:", menor);

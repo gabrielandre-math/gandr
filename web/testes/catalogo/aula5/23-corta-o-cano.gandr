@@ -1,0 +1,26 @@
+var preco = [0, 1, 5, 8, 9, 10, 17, 17, 20];
+// preco[t] = quanto pagam por um pedaco de t metros
+var L = 8;
+var ganho = [0];
+var corte = [0];
+
+para tam de 1 ate L {
+    var melhor = 0;
+    var onde = 0;
+    para p de 1 ate tam {
+        se preco[p] + ganho[tam - p] > melhor {
+            melhor = preco[p] + ganho[tam - p];
+            onde = p;
+        }
+    }
+    ganho.adicionar(melhor);
+    corte.adicionar(onde);
+}
+
+escreva("ganho por tamanho:", ganho);
+escreva("um cano de", L, "metros rende", ganho[L]);
+var sobra = L;
+enquanto sobra > 0 {
+    escreva("corta um pedaco de", corte[sobra], "por", preco[corte[sobra]]);
+    sobra -= corte[sobra];
+}

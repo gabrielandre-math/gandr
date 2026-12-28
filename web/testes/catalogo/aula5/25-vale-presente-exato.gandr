@@ -1,0 +1,30 @@
+// da para gastar o vale inteiro sem sobrar nada? cada produto so uma vez
+var vale = 20;
+var nome = ["meia", "caneca", "livro", "bone", "chaveiro"];
+var preco = [6, 9, 14, 11, 4];
+
+// ultimo[s] = indice do produto que fechou a soma s pela primeira vez, -1 se ninguem fechou
+var ultimo: inteiro[] = [];
+para s de 0 ate vale { ultimo.adicionar(-1); }
+ultimo[0] = 99;
+
+para p de 0 ate 4 {
+    para s de vale ate preco[p] passo -1 {
+        se ultimo[s] == -1 e ultimo[s - preco[p]] != -1 {
+            ultimo[s] = p;
+        }
+    }
+}
+
+se ultimo[vale] == -1 {
+    escreva("nao da para gastar tudo");
+} senao {
+    escreva("da para gastar os", vale, "com:");
+    var s = vale;
+    enquanto s > 0 {
+        escreva(" -", nome[ultimo[s]], preco[ultimo[s]]);
+        s -= preco[ultimo[s]];
+    }
+}
+var impossiveis = [s para cada s em 1..=vale se ultimo[s] == -1];
+escreva("valores que nao fecham:", impossiveis);

@@ -1,0 +1,50 @@
+registro Boleto {
+    conta: texto;
+    dia: inteiro;
+    mes: inteiro;
+    ano: inteiro;
+}
+
+funcao venceAntes(a: Boleto, b: Boleto): logico {
+    se a.ano != b.ano { retorna a.ano < b.ano; }
+    se a.mes != b.mes { retorna a.mes < b.mes; }
+    retorna a.dia < b.dia;
+}
+
+funcao mediana(v: Boleto[], i: inteiro, f: inteiro) {
+    // deixa no fim o do meio entre o primeiro, o central e o ultimo
+    var m = (i + f) / 2;
+    se venceAntes(v[m], v[i]) { v.trocar(m, i); }
+    se venceAntes(v[f], v[i]) { v.trocar(f, i); }
+    se venceAntes(v[m], v[f]) { v.trocar(m, f); }
+}
+
+funcao ordenaBoletos(v: Boleto[], i: inteiro, f: inteiro) {
+    se i >= f { retorna; }
+    mediana(v, i, f);
+    var pivo = v[f];
+    var fronteira = i;
+    para j em i..f {
+        se venceAntes(v[j], pivo) {
+            v.trocar(fronteira, j);
+            fronteira += 1;
+        }
+    }
+    v.trocar(fronteira, f);
+    ordenaBoletos(v, i, fronteira - 1);
+    ordenaBoletos(v, fronteira + 1, f);
+}
+
+var boletos = [
+    Boleto("luz", 10, 3, 2025),
+    Boleto("agua", 5, 3, 2025),
+    Boleto("iptu", 20, 1, 2026),
+    Boleto("internet", 28, 2, 2025),
+    Boleto("matricula", 15, 12, 2024),
+    Boleto("aluguel", 5, 4, 2025),
+    Boleto("celular", 9, 3, 2025)
+];
+ordenaBoletos(boletos, 0, boletos.tamanho() - 1);
+para cada b em boletos {
+    escreva("${b.dia}/${b.mes}/${b.ano}", b.conta);
+}

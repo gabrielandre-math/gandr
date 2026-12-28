@@ -34,6 +34,7 @@ const REGRAS = {
   mudou: 'o valor que a frase diz que uma variável tinha ou passou a ter é o da memória',
   devolve: 'o valor que a frase diz que voltou é o que a função devolveu',
   colecao: 'o item que a frase diz que entrou ou saiu entrou ou saiu daquela coleção',
+  linha: 'uma mudança aparece na linha que a fez',
   escrita: 'a frase está inteira e concorda com o número',
 };
 
@@ -260,6 +261,31 @@ function conferirFrase(e, b, falhou) {
   }
 }
 
+/** O que um valor guarda, até o fundo: dois vetores com os mesmos números são iguais para quem assiste. */
+const porDentro = (p, ref, fundo = 0) => {
+  const o = p.montao[ref];
+  const de = (v) => (v?.ref === undefined ? v?.texto : fundo > 3 ? v.ref : porDentro(p, v.ref, fundo + 1));
+  return !o || o.campos ? `#${ref}` : (o.itens ?? o.entradas ?? []).map((z) => (Array.isArray(z) ? z.map(de) : de(z)));
+};
+/** O que ficou diferente na memória de um momento para o outro, com o jeito de uma linha mudar aquilo. */
+function mudancasEntre(x, y) {
+  const r = [];
+  const RECEBE = String.raw`(?:(?:[-+*/%&|^]|\*\*|<<|>>)?=(?!=)|<-|\+\+|--)`;
+  for (const g of y.globais) {
+    const era = x.globais.find((v) => v.nome === g.nome);
+    if (era && !igual(era.valor, g.valor)) r.push([g.nome, `${g.nome} passa a ser ${g.valor.texto ?? `#${g.valor.ref}`}`, new RegExp(`(?<![\\p{L}\\d_])${g.nome.replace('.', '\\.')}(?![\\p{L}\\d_])[^=<>!]*${RECEBE}|\\bpara\\b[^{]*(?<![\\p{L}\\d_])${g.nome}(?![\\p{L}\\d_])`, 'u')]);
+  }
+  if (x.montao === y.montao) return r;
+  for (const [id, o] of Object.entries(y.montao)) {
+    const v = x.montao[id];
+    if (!v || v === o || Number(id) >= 1e9) continue;
+    for (const [n, c] of Object.entries((v.campos && o.campos) ?? {})) if (v.campos[n] && !igual(v.campos[n], c)) r.push([n, `o campo ${n} do ${id} passa a ser ${c.texto ?? `#${c.ref}`}`, new RegExp(`(?<![\\p{L}\\d_])${n}(?![\\p{L}\\d_])[^=<>!]*${RECEBE}|\\bnovo\\b`, 'u')]);
+    const [de, para] = [v.itens ?? v.entradas, o.itens ?? o.entradas];
+    if (de && para && JSON.stringify(porDentro(x, id)) !== JSON.stringify(porDentro(y, id))) r.push([id, `o ${o.tipo} ${id} muda`, new RegExp(String.raw`[\])]!?\s*${RECEBE}|\.(?:remover|adicionar|inserir|limpar|ordenar|inverter|desempilhar|desenfileirar|empilhar|enfileirar|trocar|embaralhar|unir|juntar|definir|combinar|somar|girar)[\p{L}]*\(`, 'u')]);
+  }
+  return r;
+}
+
 async function olhar(p) {
   const falhas = {};
   const arquivo = join(catalogo, `${p}.gandr`);
@@ -279,6 +305,8 @@ async function olhar(p) {
       f[0]++;
     };
     const s = e.para.passo;
+    // um objeto aparece pronto, e o que mapear e filtrar juntam aparece item por item
+    if (i && e.tipo !== 'nasce' && !e.para.passo.pronta && !ps[e.k + 1]?.pronta && !ps[e.k]?.pronta) for (const [, diz, faz] of mudancasEntre(evs[i - 1].para.passo, s)) if (!faz.test(linhas[e.linha - 1] ?? '')) falhou('linha', `${diz} na linha ${e.linha}: ${(linhas[e.linha - 1] ?? '').trim().slice(0, 50)}`);
     const crus = [ps[e.k], ps[e.k + 1]].filter(Boolean);
     const [a, b] = crus.map((x) => x.cena ?? x);
     if (!b) return;

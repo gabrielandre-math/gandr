@@ -1,0 +1,50 @@
+classe abstrata Exercicio {
+    protegido nome: texto;
+    proximo: Exercicio? = nulo;
+    construtor(nome: texto) { isto.nome = nome; }
+    abstrato evoluir();
+    abstrato resumo(): texto;
+}
+
+classe Peso herda Exercicio {
+    privado kg: inteiro;
+    privado reps: inteiro = 8;
+    construtor(nome: texto, kg: inteiro) {
+        super.construtor(nome);
+        isto.kg = kg;
+    }
+    // chegou em 12 repeticoes: sobe a carga e volta para 8
+    @sobrescreve evoluir() {
+        isto.reps += 2;
+        se isto.reps > 12 {
+            isto.reps = 8;
+            isto.kg += 5;
+        }
+    }
+    @sobrescreve resumo(): texto { retorna "${isto.nome} 3x${isto.reps} com ${isto.kg}kg"; }
+}
+
+classe Corrida herda Exercicio {
+    privado minutos: inteiro = 10;
+    construtor() { super.construtor("esteira"); }
+    @sobrescreve evoluir() { isto.minutos = minimo(isto.minutos + 4, 20); }
+    @sobrescreve resumo(): texto { retorna "${isto.nome} ${isto.minutos}min"; }
+}
+
+// circuito: depois do ultimo aparelho volta para o primeiro
+var supino = novo Peso("supino", 20);
+var agacho = novo Peso("agachamento", 40);
+var esteira = novo Corrida();
+supino.proximo = agacho;
+agacho.proximo = esteira;
+esteira.proximo = supino;
+
+var agora: Exercicio = supino;
+para treino de 1 ate 4 {
+    escreva("treino", treino);
+    para x de 1 ate 3 {
+        escreva("  ", agora.resumo());
+        agora.evoluir();
+        agora = agora.proximo!;
+    }
+}

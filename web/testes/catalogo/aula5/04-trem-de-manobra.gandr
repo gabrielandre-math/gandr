@@ -1,0 +1,62 @@
+// deque com lista dupla. comandos: EF x, ED x (entra frente / entra detras), SF, SD (sai), FIM
+classe Vagao {
+    carga: texto;
+    ant: Vagao? = nulo;
+    pro: Vagao? = nulo;
+    construtor(c: texto) { isto.carga = c; }
+}
+
+var ini: Vagao? = nulo;
+var fim_: Vagao? = nulo;
+var qtd = 0;
+
+funcao entraFrente(c: texto) {
+    var v = novo Vagao(c);
+    v.pro = ini;
+    se ini == nulo { fim_ = v; } senao { ini!.ant = v; }
+    ini = v;
+    qtd++;
+}
+funcao entraAtras(c: texto) {
+    var v = novo Vagao(c);
+    v.ant = fim_;
+    se fim_ == nulo { ini = v; } senao { fim_!.pro = v; }
+    fim_ = v;
+    qtd++;
+}
+funcao saiFrente(): texto {
+    se ini == nulo { retorna "(nada)"; }
+    var c = ini!.carga;
+    ini = ini!.pro;
+    se ini == nulo { fim_ = nulo; } senao { ini!.ant = nulo; }
+    qtd--;
+    retorna c;
+}
+funcao saiAtras(): texto {
+    se fim_ == nulo { retorna "(nada)"; }
+    var c = fim_!.carga;
+    fim_ = fim_!.ant;
+    se fim_ == nulo { ini = nulo; } senao { fim_!.pro = nulo; }
+    qtd--;
+    retorna c;
+}
+
+var linha = leia();
+enquanto linha != "FIM" {
+    var partes = linha.dividir(" ");
+    escolha partes[0] {
+        caso "EF": entraFrente(partes[1]);
+        caso "ED": entraAtras(partes[1]);
+        caso "SF": escreva("saiu da frente:", saiFrente());
+        caso "SD": escreva("saiu de tras:", saiAtras());
+        padrao: escreva("comando estranho:", linha);
+    }
+    linha = leia();
+}
+var trem = "";
+var v = ini;
+enquanto v != nulo {
+    trem += "[" + v.carga + "]";
+    v = v.pro;
+}
+escreva(trem, qtd, "vagoes");

@@ -1,0 +1,34 @@
+// pinta a regiao que tem a mesma cor do ponto clicado
+var tela = [
+    [`a`, `a`, `b`, `b`],
+    [`a`, `b`, `b`, `a`],
+    [`a`, `a`, `a`, `a`],
+    [`b`, `b`, `a`, `b`]
+];
+var pintados = 0;
+
+funcao pintar(l: inteiro, c: inteiro, velha: caractere, nova: caractere) {
+    se l < 0 ou l >= tela.tamanho() { retorna; }
+    se c < 0 ou c >= tela[l].tamanho() { retorna; }
+    se tela[l][c] != velha { retorna; }
+    tela[l][c] = nova;
+    pintados += 1;
+    pintar(l - 1, c, velha, nova);
+    pintar(l, c + 1, velha, nova);
+    pintar(l + 1, c, velha, nova);
+    pintar(l, c - 1, velha, nova);
+}
+
+funcao clicar(l: inteiro, c: inteiro, cor: caractere) {
+    pintados = 0;
+    se tela[l][c] != cor { pintar(l, c, tela[l][c], cor); }
+    escreva("clique em", (l, c), "pintou", pintados);
+}
+
+clicar(0, 1, `z`);
+clicar(0, 3, `z`);
+clicar(3, 3, `b`);
+para cada linha em tela {
+    para cada x em linha { escreva(x, fim: ""); }
+    escreva();
+}

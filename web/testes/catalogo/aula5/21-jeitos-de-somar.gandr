@@ -1,0 +1,18 @@
+// todas as formas de escrever n como soma de parcelas que nao crescem
+var total = 0;
+
+funcao partir(falta: inteiro, limite: inteiro, soma: texto) {
+    se falta == 0 {
+        total += 1;
+        escreva(soma);
+        retorna;
+    }
+    var p = minimo(falta, limite);
+    enquanto p >= 1 {
+        partir(falta - p, p, soma == "" ? texto(p) : soma + "+" + texto(p));
+        p -= 1;
+    }
+}
+
+partir(6, 6, "");
+escreva("6 pode ser somado de", total, "jeitos");
