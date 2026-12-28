@@ -138,7 +138,8 @@ export function dentroDasProntas(passos: Passo[], linhas: (arquivo?: string) => 
     // a chamada nova: um quadro a mais, ou o mesmo quadro depois de a anterior devolver
     // (`f(v).mapear(x => x + 1)`: a primeira começa no passo em que `f` devolve)
     const outra = b.quadros[B - 1].funcao === 'anônima' && a.quadros.length >= B && a.quadros[B - 1].funcao !== 'anônima';
-    const nova = B === a.quadros.length + 1 || outra || (!!e && B === e.base + 1 && a.quadros.length >= B && (a.quadros.length > B ? false : devolvido(b.contas, B) !== undefined || recomecou(a, b)));
+    // (`filtrar(x => serve(x))`: no mesmo passo `serve` devolve, a deste item também, e a do próximo começa)
+    const nova = B === a.quadros.length + 1 || outra || (!!e && B === e.base + 1 && a.quadros.length >= B && (devolvido(b.contas, B) !== undefined || recomecou(a, b)));
     if (nova) {
       const f = b.quadros[B - 1].funcao;
       const t = linhas(b.arquivo);
