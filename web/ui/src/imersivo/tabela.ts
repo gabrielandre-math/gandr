@@ -3,9 +3,8 @@ import { chaveDaCasa, cortar, type Estado } from './acontecimentos';
 import { fileiras, novo } from './arranjo';
 import type { Desenho, Passo } from './rastro';
 import { chaoDe, letraDoMapa } from './casas';
-import { emCasa } from './nome';
+import { emCasa, naChave } from './nome';
 import type { Bloco } from './planta';
-import { resumo } from '../paineis/usosDaGrade';
 import { CASA, type EmLetras, escritaDe, FORA, foraDoTrecho, janela, larguraDe, linhasComNome, naMetade, noBloco, nota, num, sozinho, tamanhoDaCasa, type Tamanhos, titulo, VAO } from './medidas';
 
 /** Dicionário: a chave e o valor, um par ao lado do outro. */
@@ -36,7 +35,7 @@ export function blocosDePares(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t:
           const chave = chaveDaCasa(d, p, e.pecas, 0, k);
           // uma chave de vários valores é o que se procura na tabela: ela se lê tão bem quanto a resposta
           const composta = xs[k][0].ref !== undefined && xs[k][0].ref !== null;
-          m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(resumo(xs[k][0], p.montao), wc.cabe), tam: composta ? Math.max(wc.tam - 2, Math.min(wv.tam - 1, (wc.w - 12) / (0.6 * (t.chaves.get(d.id) || 1)))) : wc.tam - 2, apagado: d.daVez === undefined || k > d.daVez ? (composta ? 0.08 : 0.3) : 0, uso: k === d.daVez ? 1 : 0, usado: d.daVez !== undefined && k < d.daVez ? 1 : 0, entra: [-60, 0] }));
+          m.set(`chave:${chave}`, novo({ x: x0 + wc.w / 2, y: cy, w: wc.w, h, esp: 20, texto: cortar(naChave(xs[k][0], p), wc.cabe), tam: composta ? Math.max(wc.tam - 2, Math.min(wv.tam - 1, (wc.w - 12) / (0.6 * (t.chaves.get(d.id) || 1)))) : wc.tam - 2, apagado: d.daVez === undefined || k > d.daVez ? (composta ? 0.08 : 0.3) : 0, uso: k === d.daVez ? 1 : 0, usado: d.daVez !== undefined && k < d.daVez ? 1 : 0, entra: [-60, 0] }));
           m.set(chave, novo({ x: x0 + wc.w + 5 + wv.w / 2, y: cy, w: wv.w, h, esp: 26, texto: cortar(escrita(xs[k][1]), wv.cabe), tam: wv.tam - 1, entra: [60, 0] }));
         }
         if (!xs.length) m.set(`vazio:${d.id}`, novo({ x: x - W / 2 + w / 2, y: y - H / 2 + 44 + h / 2, w, h, oco: 1, apagado: 0.4 }));

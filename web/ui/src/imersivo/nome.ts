@@ -1,7 +1,7 @@
 // Como a cena chama um valor quando só cabe uma palavra ou duas. O mesmo
 // objeto tem o mesmo nome numa casa, numa ficha, num cartão e numa frase.
 import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
-import { parCurto } from '../paineis/usosDaGrade';
+import { parCurto, resumo } from '../paineis/usosDaGrade';
 
 /** `Forma.Circulo` vira `Circulo`. */
 export const semDono = (classe = 'objeto') => classe.split('.').pop() || classe;
@@ -253,3 +253,6 @@ export function emCasa(v: Valor, p: Olhar): string {
   const pontas = ehRef(v) && o?.campos ? asPontas(p, v.ref) : null;
   return pontas && t.length > COMPRIDOS ? t.replace(/[^\s:]{7,}/gu, (x) => `${x.slice(0, 4)}.`) : t;
 }
+
+/** A chave de um dicionário: a que é um objeto se escreve como nas casas, com o que a distingue das outras. */
+export const naChave = (v: Valor, p: Olhar): string => (ehRef(v) && p.montao[String(v.ref)]?.campos ? emCasa(v, p) : resumo(v, p.montao));

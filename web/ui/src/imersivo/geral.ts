@@ -10,6 +10,7 @@ import { andarNosGrafos } from './grafo';
 import { acharPlanos, blocoDoPlano } from './plano';
 import { ehRef, recebidas, variaveisDe, type Desenho, type Passo } from './rastro';
 import { nomeDaChamada, nomeDeObjeto } from './nome';
+import { grafoEmPe } from './emPe';
 import { doLado, emCimaDe, emEscala, type Bloco, type Ordem } from './planta';
 import { cercoDe, comPapeis, dividir, type Enquadre, enquadrar, type Fixas, juntar, type Montavel, naVaga, planejar, type Plano, quantasMexem, unir, type Vagas } from './vagas';
 import { blocoDaAnonima, blocoDeRecolhidas, blocoDeVariaveis, type CaixaDeVariavel, type VagasDasCaixas, caixasDe, emLinhas, LARGURAS, MAXIMO_DE_CAIXAS, nomesDaAnonima, osQueCabem, recolher, type Recolhida } from './caixas';
@@ -28,6 +29,8 @@ import { blocosDePares, blocosDeTabela, ladosDe } from './tabela';
 import { blocosDeCasas, blocosDeLetras, EM_COLUNAS } from './vetor';
 
 const OBJETOS = -1;
+/** A largura de um grafo de blocos que ainda se lê ao lado da tabela dele, no telefone. */
+const CABE_EM_PE = 330;
 /** O quanto a planta pode piorar para uma estrutura não mudar de forma no meio do programa. */
 const PERDA_PELA_FORMA = 0.3;
 /** O que vem depois das estruturas, na ordem em que fica na cena. */
@@ -48,6 +51,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   let jaSoltos = new WeakMap<Passo, number[]>();
   // `Cabo(0, 1, 4)` numa lista que já é um grafo na tela: a ligação é o objeto, e a casa dele diz os valores. O cartão e a seta repetiriam tudo
   const ligacoesDoGrafo = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'vetor' && !d.cena && p.desenhos.some((x) => x.id === d.id + 1e9 && x.forma === 'grafo') ? (p.montao[String(d.id)]?.itens ?? []).flatMap((x) => (ehRef(x) ? [x.ref] : [])) : []))));
+  // o estado de uma busca, um registro só de valores, é um vértice do grafo de quem veio de quem: a casa que o guarda já o escreve inteiro
+  const deEstado = new Set(passos.flatMap((p) => p.desenhos.flatMap((d) => (d.forma === 'dicionário' && p.desenhos.some((x) => x.id === d.id + 1e9 && x.forma === 'grafo') ? (p.montao[String(d.id)]?.entradas ?? []).flatMap(([k]) => (ehRef(k) ? [p.montao[String(k.ref)]?.classe ?? ''] : [])) : []))));
+  deEstado.delete('');
+  const estados = new Set(deEstado.size ? passos.flatMap((p) => Object.entries(p.montao).flatMap(([id, o]) => (deEstado.has(o.classe ?? '') && Object.values(o.campos ?? {}).every((v) => !ehRef(v)) ? [Number(id)] : []))) : []);
+  for (const id of estados) ligacoesDoGrafo.add(id);
   const emCartao = (p: Passo) => (ligacoesDoGrafo.size ? soltosDe(p).filter((id) => !ligacoesDoGrafo.has(id)) : soltosDe(p));
   /** Os objetos em cartões: os que nenhum desenho nem ficha mostra. */
   const soltos = (p: Passo) => {
@@ -164,9 +172,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     for (const p of passos) if (p.regua?.toda.id !== undefined) repetem.add(p.regua.toda.id);
   }
   /** O que uma tabela dessas guarda: com ela fora da cena, a variável que aponta para lá ganha uma caixa. */
-  const daRepetida = new Set(passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : [])))));
+  const daRepetida = new Set([...estados, ...passos.flatMap((p) => [...repetem].flatMap((id) => (p.montao[String(id)]?.itens ?? []).flatMap((v) => (ehRef(v) ? [v.ref] : []))))]);
   // na tela em pé, o grafo de um dicionário com muitas chaves compridas não cabe ao lado dele: ficam os pares
-  const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10).map((d) => d.id)) : []);
+  const naoCabem = new Set(estreita ? passos.flatMap((p) => p.desenhos.filter((d) => d.id > 1e9 && d.id < 2e9 && d.forma === 'grafo' && (d.cena?.pecas ?? []).filter((q) => q.tipo === 'caixa' && q.papel === 'valor').length > 10 && (grafoEmPe(d) ?? d.cena!).largura > CABE_EM_PE).map((d) => d.id)) : []);
+  // sem o grafo, a tabela dele não repete nada: ela é que conta quem leva a quem
+  for (const id of naoCabem) repetem.delete(id - 1e9);
   /** De cada função, as vagas das variáveis e a largura que a caixa de cada uma tem do começo ao fim. */
   const vagasDasCaixas = new Map<string, VagasDasCaixas>();
   // e o dos pares que o programa só junta em grupos: a floresta já mostra quem está com quem, e com muitos nós os dois ficam miúdos
@@ -1234,7 +1244,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     // a casa que guarda um objeto aponta para o cartão dele
     if (tem)
       for (const d of ds)
-        if (!d.cena && !fichas.has(d.id) && temSetas(d.id))
+        // o dicionário que tem o grafo dele na cena já disse ali quem leva a quem
+        if (!d.cena && !fichas.has(d.id) && !(d.forma === 'dicionário' && ds.some((x) => x.id === d.id + 1e9)) && temSetas(d.id))
           for (const { chave, a, pontos } of semAsDitas(m, d, setasDe(m, d, e).setas)) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
     indicesNosNos(m, ds, e);
     // sem variável nem estrutura, o que aparece é a saída

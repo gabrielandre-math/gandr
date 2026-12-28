@@ -41,6 +41,9 @@ struct Val {
     var: Option<usize>,
     /// A função do programa que devolveu o valor.
     chamada: Option<usize>,
+    /// Em `cor[c.a]`, a coleção de onde a posição saiu e que parte do item é:
+    /// é o que o vetor diz de uma das pontas.
+    da_ponta: Option<(usize, Parte)>,
     /// Saiu de uma conta.
     calculado: bool,
     /// Saiu de uma conta que dá a volta: `(i + 1) % n`.
@@ -99,6 +102,7 @@ struct Var {
     conta: Option<(Conta, usize)>,
     origem: Option<(usize, Parte)>,
     chamada: Option<usize>,
+    da_ponta: Option<(usize, Parte)>,
     calculado: bool,
     da_volta: bool,
     resto_de: Option<usize>,
@@ -256,6 +260,11 @@ struct Leitor<'a> {
     ligadas: Vec<(usize, usize, usize)>,
     /// Coleções dentro da casa de uma raiz: `grupos[achar(x)].adicionar(x)`.
     de_grupo: BTreeSet<usize>,
+    /// `grupos[a].adicionar(x)`, com `x` tirado de uma lista: a lista que
+    /// ganha e aquela de onde ele saiu.
+    passados_adiante: Vec<(usize, usize)>,
+    /// As variáveis que entram em cada tupla ou objeto, e em que parte dele.
+    feitas: Vec<(usize, Parte, usize)>,
     /// Pares feitos com contadores de laço.
     contados: BTreeSet<usize>,
     /// Os campos que mudam fora do construtor (e se o valor é `falso`), e os
@@ -322,10 +331,15 @@ pub fn do_projeto(p: &Projeto) -> Indicios {
     for a in &arvores {
         l.instrucoes(a);
     }
-    l.concluir()
+    let ninguem = crate::ninguem::achar(&arvores, &l.classes);
+    let mut ind = l.concluir();
+    for (classe, nome) in ninguem {
+        ind.quer_dizer_ninguem(&classe, &nome);
+    }
+    ind
 }
 
-fn sem_desembrulhar(e: &Expr) -> &Expr {
+pub(crate) fn sem_desembrulhar(e: &Expr) -> &Expr {
     match &e.tipo {
         ExprK::Desembrulhar(x) => sem_desembrulhar(x),
         _ => e,
@@ -1118,6 +1132,7 @@ impl<'a> Leitor<'a> {
                 let x = &mut self.vars[k];
                 (x.conta, x.origem, x.chamada, x.calculado) =
                     (v.conta, v.origem, v.chamada, v.calculado);
+                x.da_ponta = v.da_ponta;
                 x.da_volta |= v.da_volta;
                 x.resto_de = v.resto_de;
                 x.medida = v.medida;
@@ -1479,6 +1494,7 @@ impl<'a> Leitor<'a> {
                     origem: x.origem.clone(),
                     var: Some(k),
                     chamada: x.chamada,
+                    da_ponta: x.da_ponta.clone(),
                     calculado: x.calculado,
                     da_volta: x.da_volta,
                     resto_de: x.resto_de,
@@ -1503,6 +1519,7 @@ impl<'a> Leitor<'a> {
                     let i = self.parte(v.no, k);
                     let x = self.ler(x);
                     contadores += usize::from(x.var.is_some_and(|k| self.vars[k].contador));
+                    self.entrar(v.no, Parte::Lugar(k), &x);
                     if x.calculado && k < 2 {
                         contadores += 2;
                     }
@@ -1592,31 +1609,7 @@ impl<'a> Leitor<'a> {
                 if self.classes.contains_key(classe) {
                     self.nos[v.no].classe = Some(classe.clone());
                 }
-                let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
-                if let Some(&k) = self.construtores.get(classe) {
-                    for (p, a) in self.funcoes[k].params.clone().into_iter().zip(&lidos) {
-                        self.unir(self.vars[p].no, a.no);
-                    }
-                } else if let Some(c) = self.classes.get(classe).copied() {
-                    // o registro recebe os campos na ordem
-                    let nomes: Vec<String> = c
-                        .membros
-                        .iter()
-                        .filter(|m| matches!(m.k, MembroK::Campo { .. }) && !m.estatico)
-                        .map(|m| m.nome().to_string())
-                        .collect();
-                    for (k, a) in lidos.iter().enumerate() {
-                        let nome = match &args[k].nome {
-                            Some((n, _)) => n.clone(),
-                            None => match nomes.get(k) {
-                                Some(n) => n.clone(),
-                                None => continue,
-                            },
-                        };
-                        let n = self.campo(v.no, &nome);
-                        self.unir(n, a.no);
-                    }
-                }
+                self.montar(v.no, classe, args);
                 v
             }
             ExprK::Intervalo { inicio, fim, .. } => {
@@ -1687,6 +1680,50 @@ impl<'a> Leitor<'a> {
         }
     }
 
+    /// `novo No(...)` e `Estado(...)`: o que foi dado a cada campo.
+    fn montar(&mut self, no: usize, classe: &str, args: &'a [Arg]) {
+        let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
+        if let Some(&k) = self.construtores.get(classe) {
+            for (p, a) in self.funcoes[k].params.clone().into_iter().zip(&lidos) {
+                self.unir(self.vars[p].no, a.no);
+                self.levar(a);
+            }
+        } else if let Some(c) = self.classes.get(classe).copied() {
+            // o registro recebe os campos na ordem
+            let nomes: Vec<String> = c
+                .membros
+                .iter()
+                .filter(|m| matches!(m.k, MembroK::Campo { .. }) && !m.estatico)
+                .map(|m| m.nome().to_string())
+                .collect();
+            for (k, a) in lidos.iter().enumerate() {
+                let nome = match &args[k].nome {
+                    Some((n, _)) => n.clone(),
+                    None => match nomes.get(k) {
+                        Some(n) => n.clone(),
+                        None => continue,
+                    },
+                };
+                let n = self.campo(no, &nome);
+                self.unir(n, a.no);
+                self.entrar(no, Parte::Campo(nome), a);
+            }
+        }
+    }
+
+    /// O valor foi posto dentro de uma tupla ou de um objeto: quem o guarda
+    /// ainda pode ir até ele.
+    fn levar(&mut self, v: &Val) {
+        if let (0, Some(o)) = (self.mostrando, v.origem.clone()) {
+            self.usadas.insert(o);
+        }
+    }
+
+    fn entrar(&mut self, no: usize, parte: Parte, v: &Val) {
+        self.levar(v);
+        self.feitas.extend(v.var.map(|k| (no, parte, k)));
+    }
+
     fn casa(&mut self, o: &'a Expr, i: &'a Expr) -> Val {
         let i = self.ler(i);
         if let ExprK::Indice(m, l) = &sem_desembrulhar(o).tipo {
@@ -1750,6 +1787,7 @@ impl<'a> Leitor<'a> {
         Val {
             no,
             origem: Some((o.no, Parte::Inteiro)),
+            da_ponta: i.origem.clone().filter(|(_, p)| *p != Parte::Inteiro),
             medida: Medida {
                 altura: Some(o.no),
                 ..Default::default()
@@ -1941,6 +1979,14 @@ impl<'a> Leitor<'a> {
             _ => None,
         };
         self.partes_iguais.extend(mesmo(self, x, y));
+        // `var p = cor[c.a]` e `var q = cor[c.b]`, comparados depois
+        if let (Some((c, p)), Some((d, q)), Some((o, _)), Some((m, _))) =
+            (&x.da_ponta, &y.da_ponta, &x.origem, &y.origem)
+        {
+            if x.var.is_some() && p != q && self.achar(*c) == self.achar(*d) {
+                self.leva.push((*c, *o, *m));
+            }
+        }
         let casa = |e: &'a Expr| match &sem_desembrulhar(e).tipo {
             ExprK::Indice(o, i) => Some((&**o, &**i)),
             _ => None,
@@ -2111,6 +2157,13 @@ impl<'a> Leitor<'a> {
             if let Some(ks) = self.por_nome.get(n).cloned() {
                 return self.chamar_do_programa(&ks, args);
             }
+            // um registro se faz sem o `novo`
+            if self.classes.contains_key(n) {
+                let v = self.simples();
+                self.nos[v.no].classe = Some(n.clone());
+                self.montar(v.no, n, args);
+                return v;
+            }
             let lidos: Vec<Val> = args.iter().map(|a| self.ler(&a.valor)).collect();
             let v = self.simples();
             if n == "vetor" {
@@ -2178,7 +2231,8 @@ impl<'a> Leitor<'a> {
                     .into(),
                 );
                 // numa tabela, `contem` pergunta pela chave
-                let dicionario = self.nos[self.achar(o.no)].indice.is_some()
+                let raiz = &self.nos[self.achar(o.no)];
+                let dicionario = (raiz.dicionario || raiz.indice.is_some())
                     && matches!(nome.as_str(), "contem" | "contém" | "tem");
                 let i = if dicionario {
                     self.indice(o.no)
@@ -2186,6 +2240,11 @@ impl<'a> Leitor<'a> {
                     self.item(o.no)
                 };
                 self.unir(i, x.no);
+                if let (ExprK::Indice(..), Some((c, Parte::Inteiro))) =
+                    (&sem_desembrulhar(objeto).tipo, &x.origem)
+                {
+                    self.passados_adiante.push((o.no, *c));
+                }
                 if nome.starts_with("cont") || nome == "tem" || nome == "inclui" {
                     self.consultadas.insert(o.no);
                 } else if let (ExprK::Indice(m, a), Some(b)) =
@@ -2507,7 +2566,12 @@ impl<'a> Leitor<'a> {
                     && (p.posicoes == Some(para) && p.valores == Some(de)
                         || p.posicoes == Some(de) && p.valores == Some(para))
             };
-            if de != para && livres(de) && livres(para) && papeis.values().any(par) {
+            if de != para
+                && livres(de)
+                && livres(para)
+                && papeis.values().any(par)
+                && !self.em_grupos(n, dentro)
+            {
                 if let Some(p) = papeis.get_mut(&n) {
                     (p.rede, p.vertices) = (Some(RedeNoCodigo::DoisLados), Some(para));
                     p.posicoes = Some(de);
@@ -2998,11 +3062,50 @@ impl<'a> Leitor<'a> {
         self.calculadas.iter().any(|x| self.achar(*x) == n)
     }
 
+    /// `est = ir[(est, letra)]`: o valor guardado é onde se está depois, e
+    /// volta a ser uma parte da chave do próximo passo.
+    fn passos_por_chave(
+        &self,
+        n: usize,
+        chave: usize,
+        valor: usize,
+    ) -> Option<(RedeNoCodigo, usize)> {
+        let simples = |no: usize| {
+            let no = &self.nos[self.achar(no)];
+            no.item.is_none() && no.classe.is_none() && no.partes.is_empty()
+        };
+        if !self.nos[n].dicionario || !simples(valor) {
+            return None;
+        }
+        let daqui = self.feitas.iter();
+        let mut daqui = daqui.filter(|(no, ..)| self.achar(*no) == chave);
+        let (_, parte, k) = daqui.find(|(.., k)| {
+            let de = self.vars[*k].origem.as_ref();
+            de.is_some_and(|(c, p)| *p == Parte::Inteiro && self.achar(*c) == n)
+        })?;
+        (self.achar(self.vars[*k].no) == valor)
+            .then(|| (RedeNoCodigo::Passos(parte.clone()), valor))
+    }
+
+    /// As listas trocam itens entre si, e a que deu fica sem eles: são grupos
+    /// (os de cada cor, os de cada time), e não quem cada um alcança.
+    fn em_grupos(&self, n: usize, dentro: usize) -> bool {
+        let em = |xs: &BTreeSet<usize>, c: usize| xs.iter().any(|x| self.achar(*x) == c);
+        let passam = |(ganha, deu): &(usize, usize)| {
+            self.achar(*ganha) == dentro && self.achar(*deu) == dentro
+        };
+        self.passados_adiante.iter().any(passam)
+            && (em(&self.mexidas, dentro) || em(&self.casas_postas, n))
+    }
+
     /// `viz[a]` com quem `a` alcança, ou `m[a][b]` que diz se `a` alcança `b`.
     fn vizinhanca(&self, n: usize) -> Option<(RedeNoCodigo, usize)> {
         let no = &self.nos[n];
         let linhas = no.indice.map(|i| self.achar(i));
         let dentro = self.achar(no.item?);
+        if let Some(achado) = linhas.and_then(|chave| self.passos_por_chave(n, chave, dentro)) {
+            return Some(achado);
+        }
         let item = self.achar(self.nos[dentro].item?);
         // uma coleção guardada nela mesma
         if n == dentro || dentro == item {
@@ -3010,7 +3113,8 @@ impl<'a> Leitor<'a> {
         }
         let na_lista = |l: &Self, xs: &BTreeSet<usize>| xs.iter().any(|x| l.achar(*x) == n);
         let tabela = na_lista(self, &self.escritas_em_casa);
-        let em_grupo = self.de_grupo.iter().any(|x| self.achar(*x) == n);
+        let em_grupo =
+            self.de_grupo.iter().any(|x| self.achar(*x) == n) || self.em_grupos(n, dentro);
         // o item da lista de dentro serve de posição onde `a` também serve
         for (c, parte) in &self.usadas {
             if self.achar(*c) != dentro || em_grupo || tabela {
@@ -3091,16 +3195,35 @@ impl<'a> Leitor<'a> {
         if pergunta && valor.is_some_and(|v| !em(&self.medidos, v)) {
             return true;
         }
-        let anda = casas().any(|c| {
-            [c.linha.var, c.coluna.var].into_iter().flatten().any(|k| {
+        // `m[l][c]` com `(l, c)` tirado de uma lista de posições: os dois
+        // números dizem a casa juntos, ninguém foi de um para o outro
+        let de_um_par = |c: &Casa| match (&c.linha.origem, &c.coluna.origem) {
+            (Some((x, p)), Some((y, q))) => {
+                p != q
+                    && *p != Parte::Inteiro
+                    && *q != Parte::Inteiro
+                    && self.achar(*x) == self.achar(*y)
+            }
+            _ => false,
+        };
+        let anda = casas().filter(|c| !de_um_par(c)).any(|c| {
+            let pontas = [(c.linha.var, c.coluna.var), (c.coluna.var, c.linha.var)];
+            pontas.into_iter().any(|(k, outra)| {
+                let Some(k) = k else { return false };
                 let v = &self.vars[k];
                 let sai_de = v.origem.as_ref().map(|(c, _)| self.achar(*c));
                 let muda = |c| {
                     let de_fora = [&self.crescem, &self.mexidas, &self.trocam, &self.escritas];
                     c != dentro && de_fora.iter().any(|xs| em(xs, c))
                 };
+                // `desce(vizinho)`: a outra ponta vira a posição da próxima
+                // chamada; em `pinta(l + 1, c)` nenhuma vira a outra
                 let desce = self.recursivas.contains(&c.funcao)
-                    && self.funcoes[c.funcao].params.contains(&k);
+                    && self.funcoes[c.funcao].params.contains(&k)
+                    && self
+                        .passadas
+                        .iter()
+                        .any(|(f, v, p)| *f == c.funcao && *p == k && Some(*v) == outra);
                 !v.contador && !v.conta_um && (sai_de.is_some_and(muda) || desce)
             })
         });
@@ -3359,7 +3482,7 @@ fn mais(c: Option<(Conta, usize)>, n: i64) -> Option<(Conta, usize)> {
 }
 
 /// O tipo fala da classe em algum lugar?
-fn cita(t: &TipoAst, classe: &str) -> bool {
+pub(crate) fn cita(t: &TipoAst, classe: &str) -> bool {
     match t {
         TipoAst::Vetor(t, _) | TipoAst::Opcional(t, _) => cita(t, classe),
         TipoAst::Tupla(ts, _) => ts.iter().any(|t| cita(t, classe)),

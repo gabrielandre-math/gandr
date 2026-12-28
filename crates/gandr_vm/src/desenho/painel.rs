@@ -357,6 +357,9 @@ impl<'a> Montador<'a> {
 
     fn visitar(&mut self, v: &Visto, nome: &str, fundura: usize, espera: bool) {
         let Some((id, c)) = self.caixa(v) else { return };
+        if self.ctx.ninguem.contains(&id) {
+            return;
+        }
         if let Some(&i) = self.posicao.get(&id) {
             // outro nome da mesma estrutura, na função que está rodando
             let item = &mut self.p.itens[i];
@@ -635,6 +638,7 @@ impl<'a> Montador<'a> {
         }
         for v in itens {
             match self.caixa(v) {
+                Some((no, _)) if self.ctx.ninguem.contains(&no) => {}
                 Some((no, Caixa::Objeto { .. })) if self.ctx.papeis_de(no).is_some() => {
                     self.soltos.push(Solto {
                         no,
@@ -780,7 +784,8 @@ impl<'a> Montador<'a> {
             return g.desenho.clone().filter(|_| g.primeiro == id);
         }
         let Caixa::Vetor(xs) = c else {
-            return self.ctx.caminho_do_papel(self.r, id, c, &self.papeis);
+            let passos = self.ctx.rede_dos_passos(self.r, id, c, &self.papeis);
+            return passos.or_else(|| self.ctx.caminho_do_papel(self.r, id, c, &self.papeis));
         };
         self.ctx
             .rede_do_papel(self.r, id, xs, &self.papeis)
@@ -1606,6 +1611,8 @@ impl<'a> Montador<'a> {
             .iter()
             .filter_map(|(nome, v)| {
                 let no = match v {
+                    // o nó que quer dizer "ninguém" é a estrutura vazia
+                    Visto::Ref(i) if self.ctx.ninguem.contains(i) => None,
                     Visto::Ref(i) => self.ctx.papeis_de(*i).map(|_| *i),
                     _ => None,
                 };

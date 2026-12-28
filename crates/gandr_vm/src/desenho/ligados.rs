@@ -183,7 +183,8 @@ impl<'a> Ctx<'a> {
         let mut r = Vec::new();
         let mut por = |v: &Visto, campo: &Txt| {
             if let Visto::Ref(para) = v {
-                if matches!(self.montao.get(para), Some(Caixa::Objeto { .. })) {
+                let ha = !self.ninguem.contains(para);
+                if ha && matches!(self.montao.get(para), Some(Caixa::Objeto { .. })) {
                     r.push(Liga {
                         de: id,
                         para: *para,
@@ -1596,6 +1597,7 @@ impl<'a> Ctx<'a> {
 
     fn seguir(&self, id: u64, campo: &str) -> Option<u64> {
         match self.campo(self.montao.get(&id).copied()?, campo)? {
+            Visto::Ref(x) if self.ninguem.contains(x) => None,
             Visto::Ref(x) if matches!(self.montao.get(x), Some(Caixa::Objeto { .. })) => Some(*x),
             _ => None,
         }
@@ -2087,6 +2089,7 @@ impl<'a> Ctx<'a> {
             return r;
         }
         let no = |v: &Visto| match v {
+            Visto::Ref(x) if self.ninguem.contains(x) => None,
             Visto::Ref(x) if matches!(self.montao.get(x), Some(Caixa::Objeto { .. })) => Some(*x),
             _ => None,
         };

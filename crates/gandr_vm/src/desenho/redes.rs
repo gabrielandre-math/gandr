@@ -146,6 +146,12 @@ impl<'a> Ctx<'a> {
                 let partes: Vec<String> = xs.iter().map(|x| self.texto_de_chave(x)).collect();
                 format!("({})", partes.join(", "))
             }
+            // dois registros com os mesmos valores também são a mesma chave
+            (_, Some(Caixa::Objeto { classe, campos })) if self.classes.eh_registro(classe) => {
+                let partes = campos.iter().map(|(_, x)| self.texto_de_chave(x));
+                let partes: Vec<String> = partes.collect();
+                format!("{classe}({})", partes.join(", "))
+            }
             (Visto::Ref(id), _) => format!("#{id}"),
         }
     }
@@ -168,7 +174,7 @@ impl<'a> Ctx<'a> {
 
     /// O que o passo fez com cada chave do dicionário (ou valor do conjunto)
     /// `id`, pelo texto dela.
-    fn usos_das_chaves(&self, id: u64) -> HashMap<String, Usado> {
+    pub(super) fn usos_das_chaves(&self, id: u64) -> HashMap<String, Usado> {
         let mut r: HashMap<String, Usado> = HashMap::new();
         let Some(m) = self.usos.and_then(|u| u.chaves.get(&id)) else {
             return r;
