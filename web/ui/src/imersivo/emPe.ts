@@ -504,6 +504,16 @@ function virarGrafo(c: Cena, minimo = 2): Cena | null {
       const meio = q.pontos.map((p) => naReta(p, pontas));
       const [a, b] = pontas.map((k) => novos.get(k)!);
       const ps = q.pontos.length > 2 ? meio.slice(1, -1) : [];
+      // ida e volta são duas setas, uma de cada lado do meio
+      const [m, volta] = [/^([^<>]+)>([^<>]+)$/.exec(q.chave ?? ''), c.pecas.some((x) => x.tipo === 'linha' && x.chave === `${pontas[1]}>${pontas[0]}`)];
+      if (!ps.length && m && volta) {
+        const [ex, ey] = [b.x - a.x, b.y - a.y];
+        const l = Math.hypot(ex, ey) || 1;
+        const s = Math.max(-6, Math.min(6, ((meio[0][1] - a.y) * ex - (meio[0][0] - a.x) * ey) / l));
+        const sai = ([x, y]: [number, number]): [number, number] => [x - (ey / l) * s, y + (ex / l) * s];
+        pecas.push({ ...q, pontos: [sai(beira(a, [b.x, b.y], 1)), sai(beira(b, [a.x, a.y], 1))] });
+        continue;
+      }
       const alvoA: [number, number] = ps[0] ?? [b.x + meio[0][0] - naReta([nos.get(pontas[0])!.x, nos.get(pontas[0])!.y], pontas)[0], b.y];
       pecas.push({ ...q, pontos: [beira(a, alvoA, 1), ...ps, beira(b, ps[ps.length - 1] ?? [a.x, a.y], 1)] });
     } else if (q.papel === 'etiqueta' && pontas) {
