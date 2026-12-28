@@ -3380,6 +3380,20 @@ murais["patio"].prega("leo");
   confere(['murais["sala"]', 'murais["patio"]'].every((n) => escritos.some((t) => t.includes(n))), `listas num dicionário (${onde}): cada uma com a chave dela`, escritos);
 }
 
+// o vetor de uma árvore enche de zeros antes: a raiz sozinha com zero não é uma árvore ainda
+{
+  const [{ cenas }] = await cenasDe(`var v = [3, 1, 4, 2];
+var soma: inteiro[] = [];
+para i em 0..8 { soma.adicionar(0); }
+para i em 0..4 { soma[4 + i] = v[i]; }
+para i de 3 ate 1 passo -1 { soma[i] = soma[2 * i] + soma[2 * i + 1]; }
+escreva(soma[1]);
+`);
+  const arvore = (c) => c.ev.para.passo.desenhos.some((d) => d.forma === 'árvore');
+  const crescem = cenas.filter((c) => /Adiciona 0 /.test(c.ev.frase[0]));
+  confere(crescem.length > 5 && !crescem.slice(0, -1).some(arvore) && arvore(cenas.at(-1)), 'árvore num vetor: só depois de ele crescer', crescem.map(arvore));
+}
+
 // duas regras de classes diferentes com o mesmo nome não são uma função que chama a si mesma
 {
   const [{ cenas }] = await cenasDe(`classe Zero { vale(n: inteiro): logico { retorna n > 0; } }

@@ -1400,15 +1400,6 @@ impl<'a> Ctx<'a> {
             de_ramos(&itens, ramos)
         };
         podar(&mut a, xs, base);
-        // as casas do alto se enchem por último (a árvore de segmentos): sem
-        // ninguém preenchido ainda não há árvore, só um zero sozinho
-        let so_a_raiz = a.raizes.first().is_some_and(|r| {
-            let r = &a.nos[*r];
-            r.filhos.iter().all(Option::is_none) && vazia(&xs[base])
-        });
-        if self.cena && so_a_raiz && n > 1 {
-            return None;
-        }
         Some(Desenho {
             forma: "árvore",
             titulo: "árvore no vetor".into(),

@@ -591,6 +591,17 @@ function foraDoHeap(passos: Passo[]) {
     });
 }
 
+/** `t.adicionar(0)` num laço, antes da árvore: enquanto o vetor cresce só com zeros, ela seria uma raiz sozinha que não quer dizer nada. */
+function semArvoreDeZeros(passos: Passo[]) {
+  const tamanho = new Map<number, number>();
+  const daArvore = (d: Desenho) => d.id >= 1e9 && d.forma === 'árvore';
+  const itens = (p: Passo, d: Desenho) => p.montao[String(d.id - 1e9)]?.itens ?? [];
+  for (const p of passos) for (const d of p.desenhos) if (daArvore(d)) tamanho.set(d.id, Math.max(tamanho.get(d.id) ?? 0, itens(p, d).length));
+  if (!tamanho.size) return;
+  const vazio = (v: Valor) => !ehRef(v) && /^(0|0\.0|nulo|-1|"")$/.test(v.texto ?? 'nulo');
+  for (const p of passos) if (p.desenhos.some(daArvore)) p.desenhos = p.desenhos.filter((d) => !daArvore(d) || itens(p, d).length === tamanho.get(d.id) || !itens(p, d).every(vazio));
+}
+
 /** A fila que dá a volta continua com as mesmas casas vazias enquanto uma função mexe nela, menos as que ela acabou de escrever. */
 function vagasDosAneis(passos: Passo[]) {
   const antes = new Map<number, number[]>();
@@ -757,6 +768,7 @@ export function fonteDe(pedir: (de: number, quantos: number) => Promise<any> | a
       donosEmCartao(todos, doAluno);
       soNaArvore(todos);
       foraDoHeap(todos);
+      semArvoreDeZeros(todos);
       vagasDosAneis(todos);
       casasDosBits(todos);
       anotarVertices(todos);

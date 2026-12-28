@@ -629,25 +629,3 @@ enquanto s != nulo { escreva(s!.n); s = s!.prox; }
     let ns: Vec<_> = listas.iter().flat_map(|d| nomes(d)).collect();
     assert_eq!(ns, ["guiches[0]", "guiches[1]"]);
 }
-
-/// A árvore guardada num vetor aparece quando ele tem o que mostrar, e não
-/// como uma raiz sozinha com zero.
-#[test]
-fn arvore_num_vetor_espera_o_primeiro_valor() {
-    let passos = em_cada_passo(
-        r#"var n = 4;
-var soma = vetor(2 * n, 0);
-var v = [3, 1, 4, 2];
-para i em 0..n { soma[n + i] = v[i]; }
-para i de n - 1 ate 1 passo -1 { soma[i] = soma[2 * i] + soma[2 * i + 1]; }
-escreva(soma[1]);
-"#,
-    );
-    let arvore = |ds: &Vec<Json>| {
-        ds.iter()
-            .filter_map(|d| d.obter("rede"))
-            .any(|r| texto(r, "forma") == "árvore")
-    };
-    assert!(!arvore(&passos[2]));
-    assert!(arvore(passos.last().unwrap()));
-}
