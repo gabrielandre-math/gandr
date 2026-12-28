@@ -1,7 +1,7 @@
 // Os objetos que ninguém desenha: cartões com os campos, ligados por setas.
 import { cortar, filhosDe, valorDoObjeto, type Estado } from './acontecimentos';
 import { novo, type Ator } from './arranjo';
-import { aoLongo, cantosMacios, cruzam, pelosVaos } from './desvio';
+import { aoLongo, cantosMacios, cruzam, pelosVaos, noMesmoTraco } from './desvio';
 import { ehRef, variaveisDe, type Passo, type Valor } from './rastro';
 import { ehConstrutor } from './prontas';
 import { emTexto, ehOpcao, nomeDeObjeto } from './nome';
@@ -37,6 +37,8 @@ export interface Objetos {
   doVetor: Set<number>;
   /** Cada lista ligada em linhas, na ordem dela. */
   emFilas?: boolean;
+  /** Os nós de uma lista que dá a volta, em anel: cada seta vai para o vizinho. */
+  noAnel?: Set<number>;
   /** As coleções que ficam dentro do cartão do dono, por dono, e a largura que elas podem ter. */
   guardados: Map<number, Guardado[]>;
   largo: number;
@@ -338,9 +340,27 @@ export function acharFilas(passos: Passo[], soltos: (p: Passo) => number[], ref:
   });
 }
 
+/** Os nós da lista na ordem da volta, quando em algum passo o último leva de novo ao primeiro. */
+function naVolta(f: number[], passos: Passo[]): boolean {
+  const quem = new Set(f);
+  const salto = Math.max(1, Math.floor(passos.length / 60));
+  for (let i = passos.length - 1; i >= 0; i -= salto) {
+    const p = passos[i];
+    const de = f.find((id) => p.montao[String(id)]);
+    if (de === undefined) continue;
+    const vistos: number[] = [];
+    for (let x: number | undefined = de; x !== undefined && !vistos.includes(x); ) {
+      vistos.push(x);
+      x = ligacoes(p, x, quem)[0]?.[1].ref;
+      if (x === de && vistos.length > 2) return true;
+    }
+  }
+  return false;
+}
 /** Quem guarda as listas em cima, e cada lista em linhas, da esquerda para a direita. */
-export function emFilas(filas: number[][], usados: number[], tam: Map<number, Omit<Lugar, 'x' | 'y'>>, maximo: number): Pick<Objetos, 'onde' | 'w' | 'h'> | null {
+export function emFilas(filas: number[][], usados: number[], tam: Map<number, Omit<Lugar, 'x' | 'y'>>, maximo: number, passos: Passo[] = []): Pick<Objetos, 'onde' | 'w' | 'h' | 'noAnel'> | null {
   const naFila = new Set(filas.flat());
+  const noAnel = new Set<number>();
   if (filas.flat().some((id) => !tam.has(id))) return null;
   const onde = new Map<number, Lugar>();
   const NOMES = 76;
@@ -359,6 +379,22 @@ export function emFilas(filas: number[][], usados: number[], tam: Map<number, Om
   for (const f of filas) {
     const [w, h] = [Math.max(...f.map((id) => tam.get(id)!.w)), Math.max(...f.map((id) => tam.get(id)!.h))];
     const porLinha = Math.max(2, Math.floor((maximo + 58) / (w + 58)));
+    const emCima = Math.ceil(f.length / 2);
+    if (f.length > 2 && emCima <= porLinha && naVolta(f, passos)) {
+      // uma volta: a fileira de cima vai para a direita e a de baixo volta para a esquerda
+      const VAO = w > 200 ? 74 : 58;
+      const L = emCima * (w + VAO) - VAO;
+      const embaixo = (f.length - emCima) * (w + VAO) - VAO;
+      f.forEach((id, k) => {
+        const t = tam.get(id)!;
+        const desce = k >= emCima;
+        onde.set(id, { ...t, x: desce ? (L + embaixo) / 2 - (k - emCima) * (w + VAO) - w / 2 : k * (w + VAO) + w / 2, y: y + (desce ? h + NOMES + 14 : 0) + NOMES + h / 2 });
+        noAnel.add(id);
+      });
+      largura = Math.max(largura, L);
+      y += 2 * (h + NOMES) + 24;
+      continue;
+    }
     // a última linha não fica com um nó só
     const n = f.length > porLinha ? Math.ceil(f.length / Math.ceil(f.length / porLinha)) : f.length;
     f.forEach((id, k) => {
@@ -370,7 +406,7 @@ export function emFilas(filas: number[][], usados: number[], tam: Map<number, Om
   }
   const altura = y + 4;
   for (const l of onde.values()) [l.x, l.y] = [l.x - largura / 2, l.y - altura / 2];
-  return { onde, w: largura, h: altura };
+  return { onde, w: largura, h: altura, ...(noAnel.size ? { noAnel } : {}) };
 }
 
 /** Onde cada objeto do trecho fica, do começo ao fim, numa cena com `maximo` de largura: quando uma ligação muda, só a seta se mexe. */
@@ -406,7 +442,7 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
     const [x, y] = [tam.get(b), caixa(a)];
     if (x) [x.w, x.h, x.no] = [Math.max(x.w, y.w), Math.max(x.h, y.h), x.no && y.no];
   }
-  const pronto = filas && emFilas(filas, usados, tam, maximo);
+  const pronto = filas && emFilas(filas, usados, tam, maximo, passos);
   if (pronto) {
     for (const [a, b] of lugarDe) if (pronto.onde.has(b)) pronto.onde.set(a, pronto.onde.get(b)!);
     return { ...pronto, fora, emPe: false, ligam, nasLinhas, curtos, doVetor: noVetor, emFilas: true, guardados, largo: largoDoGuardado };
@@ -547,13 +583,15 @@ export function arrumarObjetos({ ref: p, depois, letras, usados, lugarDe, extras
   return { onde, w: largura, h, fora, emPe, ligam, nasLinhas, curtos, doVetor: noVetor, guardados, largo: largoDoGuardado };
 }
 
-/** De uma fileira para a outra pelo vão entre elas: desce, anda de lado e entra por cima. Nada quando não há vão. */
-export function peloVao(a: Lugar, b: Lugar): [number, number][] | null {
+/** De uma fileira para a outra pelo vão entre elas: desce, anda de lado e entra por cima. Nada quando não há vão. `faixa`: a pista dela, quando outra seta já anda pelo meio. */
+export function peloVao(a: Lugar, b: Lugar, faixa = 0): [number, number][] | null {
   const s = Math.sign(b.y - a.y);
   const [ya, yb] = [a.y + (s * a.h) / 2, b.y - (s * b.h) / 2];
   if ((yb - ya) * s < 24) return null;
-  const meio = (ya + yb) / 2;
-  return [[a.x, ya + 5 * s], [a.x, meio], ...[0.2, 0.4, 0.6, 0.8].map((t): [number, number] => [a.x + (b.x - a.x) * t, meio]), [b.x, meio], [b.x, (meio + yb) / 2], [b.x, yb - 9 * s]];
+  const meio = (ya + yb) / 2 + faixa * 12;
+  if ((meio - ya) * s < 8 || (yb - meio) * s < 14) return null;
+  const [ax, bx] = [a.x + faixa * 18, b.x + faixa * 18];
+  return [[ax, ya + 5 * s], [ax, meio], ...[0.2, 0.4, 0.6, 0.8].map((t): [number, number] => [ax + (bx - ax) * t, meio]), [bx, meio], [bx, (meio + yb) / 2], [bx, yb - 9 * s]];
 }
 /** Quanto de um caminho passa por dentro de outras caixas. */
 export function atravessa(pontos: [number, number][], caixas: Lugar[]): number {
@@ -669,7 +707,8 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           const volta = ligacoes(p, v.ref, vivos).some(([, z]) => z.ref === id);
           const longe = Math.abs(l.y - b.y) < 4 && Math.abs(l.x - b.x) > (l.w + b.w) / 2 + 100 || (o.emPe && Math.abs(l.x - b.x) < 4 && Math.abs(l.y - b.y) > (l.h + b.h) / 2 + 100);
           // pelo lado livre: a primeira curva que não passa por dentro de outra caixa
-          const daLista = o.emFilas && p.montao[String(id)]?.classe === p.montao[String(v.ref)]?.classe && Math.abs(l.y - b.y) > 10;
+          const doAnel = !!o.noAnel?.has(id) && o.noAnel.has(v.ref);
+          const daLista = o.emFilas && !doAnel && p.montao[String(id)]?.classe === p.montao[String(v.ref)]?.classe && Math.abs(l.y - b.y) > 10;
           const outras = [...vivos].filter((x) => x !== id && x !== v.ref).map((x) => ({ ...o.onde.get(x)!, x: x0 + o.onde.get(x)!.x, y: y0 + o.onde.get(x)!.y }));
           // em pé, os nomes ficam do lado esquerdo dos cartões: uma seta que passasse ali riscaria todos
           if (o.emPe && !o.nomesEmPe) for (const [x, ns] of nomes) {
@@ -684,11 +723,14 @@ export function blocoDeObjetos(e: Pick<Estado, 'passo' | 'pecas'>, o: Objetos, u
           const livre = (ps: [number, number][]) => !atravessa(ps, outras);
           let pontos: [number, number][] | null = v.ref === id ? alca(la) : null;
           // de uma linha da lista para a outra, pelo vão entre elas
-          if (!pontos && daLista) pontos = peloVao(la, lb);
+          if (!pontos && daLista) {
+            const pistas = [0, 1, -1, 2, -2].flatMap((k) => { const ps = peloVao(la, lb, k); return ps ? [ps] : []; });
+            pontos = pistas.find((ps) => noMesmoTraco(ps, deOutros) < 8) ?? pistas[0] ?? null;
+          }
           if (!pontos && casa !== undefined && Math.abs(la.y - lb.y) > (la.h + lb.h) / 2 + 16) pontos = daCasa(la, lb, casa);
           if (!pontos || !livre(pontos)) {
             const mais = longe ? 74 : volta ? 15 : 0;
-            pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find(livre) ?? pelosVaos(la, lb, outras, deOutros, casa);
+            pontos = (casa !== undefined && pontos ? [] : [mais, mais + 40, mais - 40]).map((c) => curva(la, lb, c)).find((ps) => livre(ps) && noMesmoTraco(ps, deOutros) < 24) ?? pelosVaos(la, lb, outras, deOutros, casa);
             // sem corredor livre rente aos cartões, um mais para fora
             if (o.emPe && (!livre(pontos) || deOutros.some((f) => cruzam(pontos!, f)))) pontos = pelosVaos(la, lb, outras, deOutros, casa, [18, 28, 38]);
           }

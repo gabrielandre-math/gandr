@@ -69,6 +69,8 @@ function comOutros(ps: Ponto[], tracos: Ponto[][]): [number, number] {
 }
 /** Um caminho corta o outro. */
 export const cruzam = (a: Ponto[], b: Ponto[]) => comOutros(a, [b])[1] > 0;
+/** Quanto de um caminho corre no mesmo traço de outro: duas setas assim se leem como uma. */
+export const noMesmoTraco = (a: Ponto[], tracos: Ponto[][]) => comOutros(a, tracos)[0];
 /** Onde a reta do centro de `o` até (x, y) sai dele. */
 export function beira(o: Peso, [x, y]: Ponto, folga = 0): Ponto {
   const [dx, dy] = [x - o.x, y - o.y];

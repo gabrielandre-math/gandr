@@ -1192,7 +1192,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   /**
    * Quando a casa já traz escrito o que só um cartão tem e alguma seta teria de
    * dar a volta ou passar por dentro de outra peça, as que repetem o que está
-   * escrito saem: fica a da casa em uso, se o caminho dela for livre.
+   * escrito saem, do começo ao fim.
    */
   const semAsDitas = (m: Atores, d: Desenho, setas: ReturnType<typeof setasDe>['setas']) => {
     const rodeia = (ps: [number, number][]) => {
@@ -1202,12 +1202,15 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     const donos = new Map<string, Set<string>>();
     for (const [q, x] of m) if (q.startsWith('valor:')) (donos.get(x.texto) ?? donos.set(x.texto, new Set()).get(x.texto)!).add(q.split(':')[1]);
     const usadas = new Set([...(d.marcas?.lidas ?? []), ...(d.marcas?.escritas ?? [])].map((x) => x[x.length - 1]));
-    const dita = ({ a, k, para, corta }: (typeof setas)[number]) => (corta || !usadas.has(k)) && donos.get(a.texto)?.size === 1 && donos.get(a.texto)!.has(String(para));
-    return setas.some((x) => dita(x) && (x.corta || rodeia(x.pontos))) ? setas.filter((x) => !dita(x)) : setas;
+    // só na lista de um laço a seta anda com o item da vez: na que tem nome, ela apareceria e sumiria a cada linha
+    const dita = ({ a, k, para, corta }: (typeof setas)[number]) => (corta || !listas.has(d.id) || !usadas.has(k)) && donos.get(a.texto)?.size === 1 && donos.get(a.texto)!.has(String(para));
+    return { sobra: setas.some((x) => dita(x) && (x.corta || rodeia(x.pontos))), sem: setas.filter((x) => !dita(x)) };
   };
+  /** As coleções em que as setas repetidas sobram em boa parte dos passos, e as que só um laço segura: nelas não há seta para o que a casa já diz. */
+  const soEmUso = new Set<number>();
   const temSetas = (id: number): boolean => {
     if (!decididas) {
-      const conta = new Map<number, [number, number]>();
+      const conta = new Map<number, [number, number, number]>();
       const pulo = Math.max(1, Math.floor(passos.length / 16));
       for (let i = 0; i < passos.length; i += pulo) {
         const e = { passo: passos[i], pecas: {}, andares: [] as Estado['andares'], saida: passos[i].saida } as Estado;
@@ -1216,10 +1219,11 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         for (const d of ds) {
           if (d.cena || fichas.has(d.id)) continue;
           const { setas, livres } = setasDe(m, d, e);
-          const [n, total] = conta.get(d.id) ?? [0, 0];
-          if (setas.length) conta.set(d.id, [n + (livres ? 1 : 0), total + 1]);
+          const [n, total, k] = conta.get(d.id) ?? [0, 0, 0];
+          if (setas.length) conta.set(d.id, [n + (livres ? 1 : 0), total + 1, k + (semAsDitas(m, d, setas).sobra ? 1 : 0)]);
         }
       }
+      for (const [id, [, total, k]] of conta) if (listas.has(id) || k >= total * 0.2) soEmUso.add(id);
       decididas = new Map([...conta].map(([k, [n, total]]) => [k, n >= total * 0.8]));
     }
     return decididas.get(id) ?? false;
@@ -1269,7 +1273,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
     if (tem)
       for (const d of ds)
         if (!d.cena && !fichas.has(d.id) && temSetas(d.id))
-          for (const { chave, a, pontos } of semAsDitas(m, d, setasDe(m, d, e).setas)) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
+          for (const { chave, a, pontos } of ((setas) => (soEmUso.has(d.id) ? semAsDitas(m, d, setas).sem : setas))(setasDe(m, d, e).setas)) m.set(`liga:${chave}`, novo({ forma: 'aresta', pontos, x: a.x, y: a.y, w: 3, seta: 1, apagado: 0.45, camada: -1 }));
     indicesNosNos(m, ds, e);
     // sem variável nem estrutura, o que aparece é a saída
     if (!m.size) {
