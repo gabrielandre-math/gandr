@@ -149,8 +149,8 @@ pub(crate) fn achar(modulos: &[&Vec<Instr>], classes: &HashMap<String, &Classe>)
         // `NADA.esq = x` escreve na ligação, não segue por ela
         let mut escritos: HashSet<*const Expr> = HashSet::new();
         percorrer(std::slice::from_ref(i), &mut |x| match x {
-            No::Instr(i) => match &i.tipo {
-                InstrK::Atribuicao { alvo, valor, .. } => {
+            No::Instr(i) => {
+                if let InstrK::Atribuicao { alvo, valor, .. } = &i.tipo {
                     let novo = faz_no(valor, classes);
                     marcar(alvo, &|c| c.trocado |= !novo);
                     if let ExprK::Membro { nome, .. } = &sem_desembrulhar(alvo).tipo {
@@ -160,8 +160,7 @@ pub(crate) fn achar(modulos: &[&Vec<Instr>], classes: &HashMap<String, &Classe>)
                         }
                     }
                 }
-                _ => {}
-            },
+            }
             No::Expr(e) => match &e.tipo {
                 ExprK::Comparacao(a, resto) => {
                     let mut antes: &Expr = a;
