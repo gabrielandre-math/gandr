@@ -450,7 +450,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
     const direita = cam.x + tela.w / 2 / proj0.ver(mesa).s - w / 2 - 14;
     // a faixa está mais perto de quem olha do que o texto: os dois se medem na distância dela
     const k = proj0.ver({ x: 0, y: 0, z: 0 }).s / proj0.ver(mesa).s;
-    const [emX, emY] = [(x: number) => cam.x + (x - cam.x) * k, (y: number) => cam.y + (y - cam.y) * k];
+    const dela = proj0.ver({ x: 0, y: 0, z: mesa.z });
+    const [emX, emY] = [(x: number) => cam.x + (x - cam.x) * k, (y: number) => (proj0.ver({ x: 0, y, z: 0 }).y - dela.y) / dela.s];
     const cobre = (a: Ator) => {
       const [e, d, t, p] = espacoDe(a);
       return emX(a.x - e) < mesa.x + w / 2 && emX(a.x + d) > mesa.x - w / 2 && emY(a.y - t) < mesa.y + h / 2 + 6 && emY(a.y + p) > mesa.y - h / 2 - 6;
@@ -461,7 +462,8 @@ export function quadro(arranjo: Arranjo, ev: Acontecimento, u: number, linhaDoCo
       const ao = Math.max(...cobertos.map((a) => emX(a.x + espacoDe(a)[1]))) + 16 + w / 2;
       const acima = Math.min(...textos.map((a) => emY(a.y - espacoDe(a)[2]))) - h / 2 - 8;
       if (ao <= direita) mesa.x = ao;
-      else if (acima - h / 2 >= teto) mesa.y = acima;
+      // a caixa que a conta usa se ergue: havendo lugar, a faixa fica mais longe dela
+      else if (acima - h / 2 >= teto) mesa.y = Math.max(teto + h / 2, acima - 56);
       else for (const a of cobertos) a.alfa *= 1 - parte(u, 0.1, 0.2) + parte(u, 0.9, 1);
     }
     mesa.y = Math.max(teto + h / 2, mesa.y);

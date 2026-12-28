@@ -99,7 +99,7 @@ function medirPilha(passos: Passo[], evs: Acontecimento[]) {
 /** `t = "aab"  i = 0  p = …`: o que a chamada recebeu já está no nome dela. */
 const textoDaChamada = (t: string, devolve: boolean, tem?: string) => (tem && t.endsWith(` = ${VAO}`) ? cortar(tem, 24) : t === VAO || t === `devolve ${VAO}` ? 'espera' : (t.length > 24 && / = /.test(t)) || (!devolve && !/ = /.test(t)) ? '' : cortar(t, 24));
 export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
-  const w = (a.titulo + a.texto) * 24 * 0.6 + 72;
+  const w = (a.titulo + a.texto + 1) * 24 * 0.6 * 1.12 + 62;
   const alto = LINHA_DA_PILHA + 6;
   return {
     w,

@@ -404,7 +404,7 @@ function arranjoDasColunas(estreita: boolean, passos: Passo[]): Arranjo {
         const w = larguraDaCaixa(v) * k0;
         // no computador, uma embaixo da outra, com os nomes alinhados na caixa; no telefone, lado a lado em cima
         const [x, y] = estreita
-          ? [-Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, l) => s + l * k0 + 26, 0) + doNome(v) * k0 + w / 2, e.fim ? -alto - 40 : emCima - 6]
+          ? [-Math.max(n * passo, 420) / 2 + 10 + largas.slice(0, k).reduce((s, l) => s + l * k0 + 26, 0) + doNome(v) * k0 + w / 2, e.fim ? -alto - 40 : emCima + (e.troca ? -6 : 24)]
           : [-(n * passo) / 2 - 40 - larga1 / 2, -34 - (simples.length - 1 - k) * 78];
         m.set(`var:${v.nome}`, novo({ x, y, w: estreita ? w : larga1, h: 62 * (estreita ? Math.max(0.8, k0) : 1), esp: 20, texto: v.valor.texto ?? '', tam: LETRA * k0 * 0.94, apagado: esperam.has(v) ? 0.55 : 0 }));
         m.set(`nome:${v.nome}`, novo({ forma: 'texto', x: x - (estreita ? w : larga1) / 2 - 10, y, anc: 'd', texto: v.nome, tam: NOME * k0, apagado: esperam.has(v) ? 0.6 : 0.3 }));
