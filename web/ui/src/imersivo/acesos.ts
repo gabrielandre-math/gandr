@@ -54,7 +54,9 @@ export function nosDasPosicoes(p: Passo): NoDaCasa[] {
     if (d.id < 1e9 || d.id >= 2e9 || d.forma !== 'árvore' || !d.cena) continue;
     const vetor = p.desenhos.find((x) => x.id === d.id - 1e9 && !x.cena);
     const itens = vetor && p.montao[String(vetor.id)]?.itens;
-    const nos = d.cena.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && q.chave);
+    // com os campos do objeto em volta do nó não há lugar para o número da casa nem para o nome do índice
+    const comNotas = d.cena.pecas.some((q) => /\.r\d*$/.test(q.chave ?? ''));
+    const nos = d.cena.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor' && !comNotas)) && q.chave);
     if (!itens || !nos.length) continue;
     // o nó diz de que casa é, e a árvore pode ter só algumas delas
     const casa = nos.map((q) => Number(q.chave!.slice(1)) - DAS_CASAS - vetor!.id * 1024);

@@ -301,7 +301,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou, par
   // a mesma estrutura, do mesmo tamanho, arrumada de outro jeito
   // o lugar é da variável: quando o nome passa para outra estrutura, é o lugar do nome que não pode mudar
   const nomeDela = new Map(e.para.passo.desenhos.flatMap((d) => (!d.cena && d.nomes?.length ? [[String(d.id), d.nomes.join()]] : [])));
-  const agora = { estruturas, zoom, cam, px, nomes: nomeDela };
+  const agora = { estruturas, zoom, cam, px, nomes: nomeDela, passo: e.para.passo };
   if (antes) {
     const naTela = (c, x) => [(((x[0] + x[1]) / 2 - c.cam.x) * c.zoom) / vista.w, (((x[2] + x[3]) / 2 - c.cam.y) * c.zoom) / vista.h];
     for (const [id, x] of estruturas) {
@@ -325,6 +325,9 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou, par
       const [x, y] = [estruturas.get(id), antes.estruturas.get(era)];
       if (era === undefined || era === id || !x || !y || x.tipo !== y.tipo || x.n !== y.n || cam.passeia || antes.cam.passeia) continue;
       const [p, q] = [naTela(agora, x.cerco), naTela(antes, y.cerco)];
+      // `isto.itens` de outro objeto está no cartão dele: quem mudou foi o objeto
+      const donoDaColecao = (id, p) => nome.includes('.') && Object.keys(p.montao).find((o) => Object.values(p.montao[o].campos ?? {}).some((v) => v.ref === Number(id)));
+      if (nome.includes('.') && donoDaColecao(id, e.para.passo) !== donoDaColecao(era, antes.passo)) continue;
       if (Math.abs(p[0] - q[0]) > 0.25 || Math.abs(p[1] - q[1]) > 0.25) achou('passa', `${nome}: de ${q.map((n) => n.toFixed(2))} para ${p.map((n) => n.toFixed(2))}`);
     }
   }

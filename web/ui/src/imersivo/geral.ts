@@ -367,7 +367,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
   };
   /** O papel do desenho neste passo. */
   const papelEm = (d: Desenho, p: Passo) => {
-    const papel = doNome(d);
+    // o de quem espera uma chamada voltar continua onde estava, se ninguém mais tem esse nome agora
+    const papel = doNome(d) ?? (d.espera && !p.desenhos.some((x) => x !== d && x.nomes[0] === d.nomes[0]) ? doNome({ ...d, espera: undefined }) : undefined);
     return papel === undefined || p.desenhos.some((x) => x.id !== d.id && (doNome(x) ?? papelDe(x.id)) === papel) ? papelDe(d.id) : papel;
   };
   /** Os objetos que são nós de cada desenho: as casas de um nó com vários valores levam o número dele na chave. */
@@ -719,6 +720,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       some.set(x, i + 1);
     }));
     usadosEm.forEach((s, i) => s.forEach((x) => usa.set(x, i + 1)));
+    // perguntar quantos itens ela tem não é olhar para ela, mas ainda é falar dela: a cena não muda antes disso
+    passos.forEach((p, i) => p.soTamanho?.length && aVista(p).forEach((d) => d.nomes.some((n) => p.soTamanho!.includes(n.split('.').pop()!)) && usa.set(papelDe(d.id), Math.max(usa.get(papelDe(d.id)) ?? 0, i + 1))));
     const quando = new Map<number, number>();
     for (const [m, vale] of [[nasce, 2], [some, 2], [usa, 1]] as const) for (const i of m.values()) if (i > 0 && i < N) quando.set(i, (quando.get(i) ?? 0) + vale);
     passos.forEach((p, i) => i && t.faseDe.get(p) !== t.faseDe.get(passos[i - 1]) && quando.set(i, (quando.get(i) ?? 0) + 3));
@@ -1055,6 +1058,18 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
         }
         arrumados.add(y);
         anterior = finais.get(y)!;
+      }
+    // num pedaço curto, quem cresceu para encher a sobra encolheria logo depois: ela já começa perto do tamanho em que vai ficar
+    const zoomDe = (z: Plano) => Math.min(vista.w / z.planta.w, vista.h / z.planta.h);
+    for (const [k, x] of pedacos.entries())
+      for (const outro of x.planos.size ? [] : [pedacos[k + 1], pedacos[k - 1]]) {
+        if (!outro || outro.planos.size || outro.ate - outro.de < x.ate - x.de) continue;
+        const [aqui, la] = [finais.get(x.junta.plano)!, finais.get(outro.junta.plano)!];
+        for (const [papel, l] of aqui.lugares) {
+          const q = la.lugares.get(papel);
+          const vezes = q && q.id === l.id ? (l.escala * zoomDe(aqui)) / (q.escala * zoomDe(la)) : 1;
+          if (vezes > 1.2 && l.escala > 1) aqui.lugares.set(papel, { ...l, escala: Math.max(1, (l.escala * 1.18) / vezes) });
+        }
       }
     // a que passa da metade no meio de um pedaço: se as formas de antes não cabem bem na vaga, ela já começa na que vai ter
     for (const [id, m] of t.metade) {

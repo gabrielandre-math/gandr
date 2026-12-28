@@ -78,9 +78,9 @@ function emColunas(d: Desenho, e: Pick<Estado, 'passo' | 'pecas'>, t: Tamanhos):
   const [passoX, passoY] = [w + VAO + 8, alto + VAO];
   const is = (d.apontados ?? []).filter((a) => a.eixo === 0 && a.valor >= 0 && a.valor < listas.length);
   const js = (d.apontados ?? []).filter((a) => a.eixo === 1 && a.valor >= 0 && a.valor < maisItens);
-  // o lugar dos nomes é o mesmo do começo ao fim: dois em cima de cada lista e, à esquerda, o de quem anda dentro delas
+  // o lugar dos nomes é o mesmo do começo ao fim: três em cima de cada lista e, à esquerda, o de quem anda dentro delas
   const margem = 40 + (t.nomes.get(d.id) ? 70 : 0);
-  const cabeca = 44 + 34 + (t.linha.get(d.id) ? 60 : 0);
+  const cabeca = 44 + 34 + (t.linha.get(d.id) ? 90 : 0);
   const [W, H] = [Math.max(margem + maisListas * passoX - VAO - 8, larguraDe(t.titulo.get(d.id) ?? 0, 25)), cabeca + maisItens * passoY];
   return {
     id: 'colunas',
