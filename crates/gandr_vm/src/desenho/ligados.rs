@@ -274,7 +274,15 @@ impl<'a> Ctx<'a> {
             }
         } else if let (true, true, Some(c)) = (g.lista, self.cena, &campo_do_valor) {
             // o número que o programa compara para achar o lugar dele
-            if let Some(n) = self.campo_que_decide(no, c) {
+            // em nós de classes diferentes, o número de cada um é de um campo
+            // diferente: ele vai com o nome
+            let mudam = match g.mistura {
+                true => self.os_que_mudam(no, p, c),
+                false => Vec::new(),
+            };
+            if !mudam.is_empty() {
+                el.texto = format!("{} {}", el.texto, mudam.join(" "));
+            } else if let Some(n) = self.campo_que_decide(no, c) {
                 el.texto = format!("{n}: {}", el.texto);
             } else if let Some(v) = self.outro_dado(no, p, c) {
                 el.texto = format!("{}: {}", el.texto, self.resumo(v));
@@ -440,6 +448,24 @@ impl<'a> Ctx<'a> {
             }
             _ => None,
         })
+    }
+
+    /// Os números do nó que o programa muda, cada um com o nome do campo.
+    fn os_que_mudam(&self, no: &Caixa, p: &Papeis, nome: &str) -> Vec<String> {
+        let Caixa::Objeto { classe, campos } = no else {
+            return Vec::new();
+        };
+        let muda = |c: &str| *c != *nome && !p.eh_ligacao(c);
+        campos
+            .iter()
+            .filter(|(c, _)| muda(c) && self.classes.indicios.muda(classe, c))
+            .filter_map(|(c, v)| match v {
+                Visto::Simples { texto, tipo } if matches!(*tipo, "inteiro" | "real") => {
+                    Some(format!("{c} {texto}"))
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// O que o nó guarda além de `nome`: o único outro número ou texto dele

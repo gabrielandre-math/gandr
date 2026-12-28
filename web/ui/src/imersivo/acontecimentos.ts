@@ -200,7 +200,7 @@ function escritoNo(p: Passo, id: number): string | undefined {
       // numa árvore em que a letra está em quem aponta, só a raiz não tem nenhuma
       const vazios = d.cobre && d.forma === 'árvore' ? d.cena!.pecas.filter((q) => /^o\d+$/.test(q.chave ?? '') && (q.tipo === 'circulo' ? !q.texto : q.tipo === 'caixa' && q.texto === semDono(p.montao[q.chave!.slice(1)]?.classe))) : [];
       if (vazios.length === 1) m.set(Number(vazios[0].chave!.slice(1)), RAIZ);
-      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.texto !== 'nulo' && q.papel !== 'livre' && !q.texto.includes(': ') && !vazios.includes(q)) m.set(Number(q.chave!.slice(1)), q.texto);
+      for (const q of d.cobre || d.doPrograma ? (d.cena?.pecas ?? []) : []) if (/^o\d+$/.test(q.chave ?? '') && q.texto && q.texto !== 'nulo' && q.papel !== 'livre' && !/: |" [\p{L}_]+ -?\d/u.test(q.texto) && !vazios.includes(q)) m.set(Number(q.chave!.slice(1)), q.texto);
     }
   }
   return m.get(id);
@@ -962,8 +962,11 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
 
   /** O laço continuou sem parar para mostrar a pergunta: a volta começa no acontecimento seguinte. */
   let novaVolta = false;
+  // o nó de uma lista de classes diferentes escreve também os números dele; na frase, basta o nome
+  const comNumeros = new Map(ps.flatMap((p) => p.desenhos.flatMap((d) => (/^lista/.test(d.forma) ? (d.cena?.pecas ?? []) : []).flatMap((q) => (/^o\d+$/.test(q.chave ?? '') && /^"[^"]*" [\p{L}_]+ -?\d/u.test(q.texto ?? '') ? [[q.texto!, q.texto!.replace(/^("[^"]*").*$/u, '$1')] as const] : [])))));
+  const soONome = (t: string) => { if (t.includes('" ')) for (const [cheio, nome] of comNumeros) t = t.replaceAll(cheio, nome); return t; };
   const por = (k: number, tipo: Tipo, para: Estado, base: number, frase: [string, string], extra: Partial<Acontecimento> = {}) => {
-    frase = [limpar(frase[0]), limpar(frase[1])];
+    frase = [limpar(soONome(frase[0])), limpar(soONome(frase[1]))];
     const p = ps[k];
     const trecho = pedaco(de(p.arquivo)[p.linha - 1] || '', p.coluna);
     // a primeira vez é devagar; o que se repete igual anda mais depressa
