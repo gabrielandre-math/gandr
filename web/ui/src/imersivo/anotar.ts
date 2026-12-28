@@ -32,6 +32,19 @@ function colecoes(p: Passo): Map<number, string> {
   return m;
 }
 
+/**
+ * A chave do vértice que cada casa de um vetor paralelo ao grafo diz. Com números nos vértices quem casa os
+ * dois é o número: num dicionário o 0 pode ter entrado por último. Nada quando os números não são as casas.
+ */
+function verticeDaCasa(d: Desenho): string[] | null {
+  const chaves = d.pintura?.chaves ?? [];
+  const texto = new Map(d.cena!.pecas.flatMap((q) => (ehVertice(q) ? [[q.chave!, q.texto ?? ''] as const] : [])));
+  if (!chaves.every((c) => /^-?\d+$/.test(texto.get(c) ?? ''))) return chaves;
+  const porNumero = new Map(chaves.map((c) => [Number(texto.get(c)), c]));
+  const r = chaves.map((_, i) => porNumero.get(i));
+  return r.every((c) => c !== undefined) ? (r as string[]) : null;
+}
+
 /** O que a coleção diz de cada vértice, pela chave da peça dele. Nada quando ela não fala dos vértices. */
 function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Peca[], ponteiros: Set<string>): { tipo: 'sim' | 'medida'; de: Map<string, string>; cheio: boolean } | null {
   const c = p.montao[String(id)];
@@ -57,7 +70,9 @@ function doVertice(p: Passo, d: Desenho, id: number, nome: string, vertices: Pec
   if (!sim && !(xs.every((v) => v.tipo === 'inteiro') && vertices.every((q) => /^\d+$/.test(q.texto ?? '')))) return null;
   // `pai[v]`: o número é o de outro vértice, e isso é uma ligação
   if (!sim && xs.every((v) => Number(v.texto) >= -1 && Number(v.texto) < xs.length)) return null;
-  return { tipo: sim ? 'sim' : 'medida', de: new Map(xs.map((v, i) => [d.pintura!.chaves[i], limpo(v)])), cheio: sim && xs.every((v) => v.texto === 'verdadeiro') };
+  const casas = verticeDaCasa(d);
+  if (!casas) return null;
+  return { tipo: sim ? 'sim' : 'medida', de: new Map(xs.map((v, i) => [casas[i], limpo(v)])), cheio: sim && xs.every((v) => v.texto === 'verdadeiro') };
 }
 
 /** Escreve embaixo dos vértices o que as coleções do programa dizem deles, com o mesmo conteúdo do começo ao fim. */
@@ -281,7 +296,7 @@ export function marcasDeCadaBusca(passos: Passo[]): void {
     if (!agora || !grafos(p).length) continue;
     const vetores = [...agora].flatMap((id) => (p.montao[String(id)]?.itens ? [[id, p.montao[String(id)]!.itens!] as const] : []));
     p.desenhos = p.desenhos.map((d) => {
-      const chaves = d.pintura?.chaves;
+      const chaves = d.forma === 'grafo' && d.cena && d.pintura?.chaves.length ? verticeDaCasa(d) : null;
       const deles = vetores.filter(([, xs]) => xs.length === chaves?.length);
       if (d.forma !== 'grafo' || !chaves || d.pintura!.daLista || !deles.length) return d;
       return { ...d, pintura: { ...d.pintura!, vistos: chaves.filter((_, k) => deles.some(([id, xs]) => xs[k].texto !== vazio.get(id))) } };
