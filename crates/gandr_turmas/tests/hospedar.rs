@@ -320,6 +320,15 @@ fn cena(nome: &str, extra: &str) -> Cena {
     let turma = texto(&j, &["id"]);
     let (_, t) = ana.conta(&s, "GET", &format!("turmas/{turma}"), None);
     let entrada = texto(&t, &["codigo", "codigo"]);
+    // o resumo do dia sai numa hora certa: longe da hora em que o teste roda
+    let longe = (tempo::agora().rem_euclid(86_400) / 3600 + 12) % 24;
+    let (st, _) = ana.conta(
+        &s,
+        "POST",
+        "preferencias/geral",
+        Some(Json::objeto().com("resumo_hora", longe)),
+    );
+    assert_eq!(st, 200);
     Cena {
         s,
         pasta,
