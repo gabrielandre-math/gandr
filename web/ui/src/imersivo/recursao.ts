@@ -1,7 +1,7 @@
 // A recursão que se divide: quando cada chamada faz duas ou mais, a pilha de
 // chamadas mostra só um galho de cada vez. Aqui fica o desenho de todas elas,
 // com a de agora acesa e, do lado de cada uma, o que ela devolveu.
-import type { Acontecimento, Estado } from './acontecimentos';
+import type { Acontecimento, Andar, Estado } from './acontecimentos';
 import { novo, type Atores } from './arranjo';
 import { larguraDe, nota } from './medidas';
 import { cortar, VAO } from './acontecimentos';
@@ -96,12 +96,12 @@ function medirPilha(passos: Passo[], evs: Acontecimento[]) {
     for (const [i, a] of para.andares.entries()) {
       if (!i) continue;
       r.linhas = Math.max(r.linhas, Math.min(i, NA_PILHA));
-      [r.titulo, r.texto] = [Math.max(r.titulo, Math.min(a.titulo.length, 30)), Math.max(r.texto, Math.min(textoDaChamada(a.texto, true, a.tem).length, 24))];
+      [r.titulo, r.texto] = [Math.max(r.titulo, Math.min(a.titulo.length, 30)), Math.max(r.texto, Math.min(textoDaChamada(a.texto, true, a).length, 24))];
     }
   if (r.linhas > 2) pilhas.set(passos[0], r);
 }
 /** `t = "aab"  i = 0  p = …`: o que a chamada recebeu já está no nome dela. */
-const textoDaChamada = (t: string, devolve: boolean, tem?: string) => (tem && t.endsWith(` = ${VAO}`) ? cortar(tem, 24) : t === VAO || t === `devolve ${VAO}` ? 'espera' : (t.length > 24 && / = /.test(t)) || (!devolve && !/ = /.test(t)) ? '' : cortar(t, 24));
+const textoDaChamada = (t: string, devolve: boolean, c?: Andar) => (c && t.endsWith(` = ${VAO}`) && (c.volta || c.tem) ? cortar(c.volta || c.tem!, 24) : t === VAO || t === `devolve ${VAO}` ? cortar(c?.volta || 'espera', 24) : (t.length > 24 && / = /.test(t)) || (!devolve && !/ = /.test(t)) ? '' : cortar(t, 24));
 export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
   const w = (a.titulo + a.texto + 1) * 24 * 0.6 + 62;
   const alto = LINHA_DA_PILHA + 6;
@@ -123,7 +123,7 @@ export function blocoDaPilha(a: Pilha, e: Estado): Bloco {
         m.set(`titulo:pilha:${d}`, novo({ forma: 'texto', x: x - w / 2 + 20, y: cy, anc: 'e', texto: cortar(c.titulo, 30), tam: 24, peso: em ? 600 : 400, apagado: em ? 0 : 0.3, camada: 2 }));
         // a conta que espera fica no que sobra da linha, e nunca em cima do fim da chamada
         const sobra = Math.floor((w - 60) / (24 * 0.6)) - Math.min(c.titulo.length, 30) - 1;
-        const texto = sobra < 4 ? '' : cortar(textoDaChamada(c.texto, a.devolvem.has(c.funcao), em ? undefined : c.tem), sobra);
+        const texto = sobra < 4 ? '' : cortar(textoDaChamada(c.texto, a.devolvem.has(c.funcao), em ? undefined : c), sobra);
         if (texto) m.set(`texto:pilha:${d}`, novo({ forma: 'texto', x: x + w / 2 - 20, y: cy, anc: 'd', texto, tam: 24, peso: 600, apagado: em ? 0 : 0.3, camada: 2 }));
       });
     },
@@ -297,7 +297,7 @@ function montar(todas: Chamada[], doLaco: Set<string>): ArvoreDeChamadas | null 
     raizes, dela: new Set(dela), inteira, juntas, escrito, dentro: (c) => devolveu(c) !== undefined, largura, lugares, w, h: h + 44,
     galho: (c) => (comNome && grupos.length && (c.pai?.funcao === funcao) ? c.guardaEm : undefined),
     caminho: { passo, linhas, beira, colunas: { caminho: lado, largo }, h: (linhas - 1) * NO_CAMINHO.desce + ALTO + 44 },
-    larguraDoCaminho: (colunas) => Math.max(beira + colunas * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : 0), 20)),
+    larguraDoCaminho: (colunas) => Math.max(beira + colunas * passo - 28, larguraDe(titulo.length + (andares > linhas ? 22 : inteira ? 0 : 10), 20)),
     titulo,
   };
 }
@@ -378,7 +378,6 @@ export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado, lado: number): Bl
       const andares = [feitas(a.raizes), ...caminho.map((c) => feitas(c.filhas))].filter((xs) => xs.length);
       const pula = Math.max(0, andares.length - linhas);
       const y0 = y - h / 2 + 44 + ALTO / 2;
-      nota(m, 'chamadas', pula ? `${a.titulo}, com mais ${pula} em cima` : a.titulo, x - w / 2 + beira, y - h / 2 + 10, 'e');
       // quem espera é a última da fila dela, e as que ela fez começam embaixo dela e seguem para a direita: nada fica embaixo de uma irmã
       const onde = new Map<Chamada, [number, number]>();
       const coluna = new Map<Chamada, number>();
@@ -394,6 +393,11 @@ export function blocoDoCaminho(a: ArvoreDeChamadas, e: Estado, lado: number): Bl
           if (j >= 0 || caminho.includes(c)) onde.set(c, [x - w / 2 + beira + a.largura(c) / 2 + Math.max(0, j) * passo, y0 + i * NO_CAMINHO.desce]);
         }
       });
+      // o que ficou de fora é dito sempre: quem lê não pode achar que foram só estas
+      const faltam = [...a.dela].filter((c) => c.nasce <= q.agora).length - onde.size;
+const conta = faltam > pula ? `, e mais ${faltam}${pula ? `, ${pula} em cima` : ''}` : pula ? `, com mais ${pula} em cima` : '';
+      const feitasAntes = conta && !pula ? (faltam > 1 ? ' já feitas' : ' já feita') : '';
+      nota(m, 'chamadas', a.titulo + conta + (larguraDe((a.titulo + conta + feitasAntes).length, 20) <= w - beira ? feitasAntes : ''), x - w / 2 + beira, y - h / 2 + 10, 'e');
       for (const [c, em] of onde) porChamada(m, a, c, q, em, a.raizes.includes(c) ? undefined : onde.get(c.pai!), true);
     },
   };

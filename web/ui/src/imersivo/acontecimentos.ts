@@ -41,6 +41,8 @@ export interface Andar {
   inteiro?: string;
   /** O que ela já guardou quando chamou a de baixo: `v = 2  op = "+"`. */
   tem?: string;
+  /** Desses, os que ela ainda vai usar quando a de baixo voltar. */
+  volta?: string;
   /** Os nomes do que ela recebeu. */
   recebeu?: string[];
 }
@@ -805,6 +807,11 @@ const argumento = (v: Variavel, fora: Passo, p: Passo, seChama: boolean, escrito
   return cortar(quem ?? (escrito && escrito.length <= 14 ? escrito : (nome ?? falar(v.valor, p))), 22);
 };
 
+/** Um vetor com poucos valores simples, que cabe escrito no nome da chamada. */
+const curtoSoDela = (p: Passo, v: Valor) => {
+  const o = ehRef(v) ? p.montao[String(v.ref)] : undefined;
+  return o?.tipo === 'vetor' && !!o.itens && o.itens.length < 7 && o.itens.every((x) => !ehRef(x)) && o.itens.reduce((n, x) => n + (x.texto ?? '').length + 2, 0) <= 26;
+};
 /** `saldo 30.0`, `n = 3`: as variáveis simples de uma função, para o andar dela. */
 const resumoDoQuadro = (vs: { nome: string; valor: Valor }[]) =>
   vs.filter((v) => !ehRef(v.valor) && v.nome !== 'isto' && v.valor.tipo !== 'nulo').slice(0, 3).map((v) => `${v.nome} = ${cortar(v.valor.texto!, 12)}`).join('  ');
@@ -878,6 +885,48 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     }
     return r;
   };
+  /** O que ainda roda da função depois da linha de uma chamada: do fim dela até o fim da função, e o laço inteiro quando ela está num. */
+  const restos = new Map<string, string>();
+  const depoisDe = (arquivo: string | undefined, linha: number): string => {
+    const chave = `${arquivo}:${linha}`;
+    let r = restos.get(chave);
+    if (r === undefined) {
+      const ls = de(arquivo).map((l) => l.replace(/\/\/.*$/, ''));
+      const chavesDe = (l: string) => [...l.replace(/"[^"]*"/g, '')].filter((c) => c === '{' || c === '}');
+      const nome = /([\p{L}_][\p{L}\d_]*)\s*(?:<[^>]*>)?\([^{]*\)[^{]*\{/u;
+      const abreFuncao = (l: string) => /\bfuncao\b/.test(l) || (!!nome.exec(l) && !/^\s*(?:\}\s*)?(?:se|senao|enquanto|para|escolha|caso|faz)\b/.test(l));
+      const daqui = chavesDe(ls[linha - 1] ?? '');
+      const fecham = daqui.findIndex((c) => c === '{') < 0 ? daqui.length : daqui.indexOf('{');
+      // quantos `}` ainda procuram o `{` deles, e quantos blocos estão abertos em volta da linha
+      let [ini, falta, abertos] = [linha, fecham, 0];
+      for (let i = linha - 2; i >= 0 && !abreFuncao(ls[linha - 1] ?? ''); i--) {
+        let abriu = false;
+        for (const c of chavesDe(ls[i]).reverse()) if (c === '}') falta++; else if (falta) falta--; else abriu = !!++abertos;
+        if (!abriu) continue;
+        if (abreFuncao(ls[i])) break;
+        if (/^\s*(?:enquanto|para|faz)\b/.test(ls[i])) ini = i;
+      }
+      let fundo = abertos + fecham + daqui.reduce((n, c) => n + (c === '{' ? 1 : -1), 0);
+      const saem: string[] = [];
+      for (let i = linha; i < ls.length && fundo > 0; i++) {
+        for (const c of chavesDe(ls[i])) fundo += c === '{' ? 1 : -1;
+        saem.push(ls[i]);
+      }
+      restos.set(chave, (r = [...ls.slice(ini, linha), ...saem].join('\n')));
+    }
+    return r;
+  };
+  const usaEm = (texto: string, nome: string) => new RegExp(`(?:^|[^\\p{L}\\d_.])${literalmente(nome)}(?![\\p{L}\\d_]|\\s*=(?!=))`, 'u').test(texto);
+
+  // `ordena(a)` chama `ordena(a)`: quando cada chamada recebe um vetor pequeno só dela, o que há nele é que diz qual é qual
+  const peloQueTem = new Set<string>();
+  for (const p of ps) {
+    const [q, quem] = [p.quadros[p.quadros.length - 1], p.quadros[p.quadros.length - 2]];
+    if (p.quadros.length < 3 || q.funcao !== quem.funcao || q.funcao === 'anônima' || peloQueTem.has(q.funcao)) continue;
+    const [eu, ela] = [recebidas(q), recebidas(quem)];
+    if (eu.some((v, i) => v.nome !== 'isto' && !ehRef(v.valor) && v.valor.texto !== ela[i]?.valor.texto)) continue;
+    if (eu.some((v, i) => curtoSoDela(p, v.valor) && ehRef(ela[i]?.valor) && ela[i].valor.ref !== v.valor.ref)) peloQueTem.add(q.funcao);
+  }
   const tituloDe = (p: Passo, i: number, params?: Variavel[]) => {
     const q = p.quadros[i];
     const isto = q.variaveis.find((v) => v.nome === 'isto')?.valor;
@@ -890,6 +939,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const { sozinha, porOutro } = recursao(p, nome);
     const args = (params || []).filter((v) => v.nome !== 'isto' && (!aosPoucos || aosPoucos.includes(v.nome))).map((v, n) => {
       if (!ehRef(v.valor)) return cortar(v.valor.texto!, 14);
+      if (i > 1 && peloQueTem.has(q.funcao) && curtoSoDela(p, v.valor)) return encurtar(falar(v.valor, p), 26);
       // com duas chamadas na linha, só vale o que as duas têm igual
       const escrito = chamadas.length && chamadas.every((c) => c.args[n] === chamadas[0].args[n]) ? chamadas[0].args[n] : undefined;
       return argumento(v, fora, p, sozinha, escrito);
@@ -1961,7 +2011,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
         const simples = recebidas(novo).filter((v) => !ehRef(v.valor));
         // o que a chamada devolver é o que esta devolve
         const conta = e.vao === VAO && /^retorna\b/.test(emenda ? doQuadro(i) : trecho) ? `devolve ${VAO}` : e.vao;
-        andares = [...andares.slice(0, -1), { ...deCima, texto: comOVao(conta, 40), inteiro: conta, tem: i === fora.quadros.length && q ? resumoDoQuadro(q.variaveis.filter((v) => !deCima.recebeu?.includes(v.nome) && !new RegExp(`^${literalmente(v.nome)}\\s*=`, 'u').test(conta))) : undefined }, { funcao: nomeDela, titulo, texto: resumoDoQuadro(novo.variaveis), recebeu: recebidas(novo).map((v) => v.nome) }];
+        const guardou = q?.variaveis.filter((v) => !deCima.recebeu?.includes(v.nome) && !new RegExp(`^${literalmente(v.nome)}\\s*=`, 'u').test(conta)) ?? [];
+        andares = [...andares.slice(0, -1), { ...deCima, texto: comOVao(conta, 40), inteiro: conta, ...(i === fora.quadros.length && q && { tem: resumoDoQuadro(guardou), volta: resumoDoQuadro(guardou.filter((v) => usaEm(depoisDe(a.arquivo, q.linha), v.nome))) }) }, { funcao: nomeDela, titulo, texto: resumoDoQuadro(novo.variaveis), recebeu: recebidas(novo).map((v) => v.nome) }];
         if (i < B - 1) continue;
         const recursiva = q?.funcao === novo.funcao && deCima.titulo !== 'programa principal' && novo.funcao !== 'anônima';
         const naLinha = (q && q.linha ? de(a.arquivo)[q.linha - 1] : l) || '';
