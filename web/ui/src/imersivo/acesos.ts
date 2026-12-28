@@ -41,6 +41,8 @@ interface NoDaCasa {
   k: number;
 }
 const pares = new WeakMap<Passo, NoDaCasa[]>();
+/** De onde o núcleo conta o número dos nós que são casas de um vetor. */
+const DAS_CASAS = 2 ** 42;
 /** Cada nó de uma árvore que mora num vetor, com a casa dele. */
 export const nosDasCasas = (p: Passo, pecas: Record<string, number[]>): [string, string][] => nosDasPosicoes(p).map(({ no, vetor, k }) => [no, chaveDaCasa(vetor, p, pecas, 0, k)]);
 /** O mesmo, com a posição no lugar da peça que está nela agora. */
@@ -54,6 +56,12 @@ export function nosDasPosicoes(p: Passo): NoDaCasa[] {
     const itens = vetor && p.montao[String(vetor.id)]?.itens;
     const nos = d.cena.pecas.filter((q) => q.tipo === 'circulo' && q.chave);
     if (!itens || !nos.length) continue;
+    // o nó diz de que casa é, e a árvore pode ter só algumas delas
+    const casa = nos.map((q) => Number(q.chave!.slice(1)) - DAS_CASAS - vetor!.id * 1024);
+    if (casa.every((k) => k >= 0 && k < Math.min(1024, itens.length))) {
+      nos.forEach((q, i) => xs!.push({ no: `cena:${d.id}:${q.chave}`, vetor: vetor!, k: casa[i] }));
+      continue;
+    }
     // o núcleo dá os nós na ordem das casas; a primeira pode ficar de fora, quando a raiz é a casa 1
     const serve = (c: number) => nos.length + c <= itens.length && nos.every((q, k) => q.texto === (itens[k + c].texto ?? q.texto));
     let comeco = [0, 1].find(serve);

@@ -417,7 +417,9 @@ function comOResultado(fim: Passo, passos: Passo[]) {
   const mudou = passos.findLastIndex((p) => !!p.objetos?.escritas.length) + 1;
   const x = passos[mudou];
   const eram = x ? nosDe(comCena(x)) : ficam;
-  if (eram.size > ficam.size && [...ficam].every((k) => eram.has(k))) trocar(x, new Set([...eram].filter((k) => !ficam.has(k))));
+  // uma lista de filhos que mudou depois diz que o programa refez as ligações: vale a de agora
+  const liga = (p: Passo, id: string): string => Object.values(p.montao[id.slice(1)]?.campos ?? {}).flatMap((v) => (ehRef(v) ? [v.ref, ...(p.montao[String(v.ref)]?.itens ?? []).map((y) => y.ref ?? '')] : [])).join();
+  if (eram.size > ficam.size && [...ficam].every((k) => eram.has(k) && liga(x, k) === liga(fim, k))) trocar(x, new Set([...eram].filter((k) => !ficam.has(k))));
 }
 
 /** As linhas do arquivo em que o passo está. */
