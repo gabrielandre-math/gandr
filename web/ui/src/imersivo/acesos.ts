@@ -51,30 +51,33 @@ export function nosDasPosicoes(p: Passo): NoDaCasa[] {
   if (xs) return xs;
   xs = [];
   for (const d of p.desenhos) {
-    if (d.id < 1e9 || d.id >= 2e9 || d.forma !== 'árvore' || !d.cena) continue;
-    const vetor = p.desenhos.find((x) => x.id === d.id - 1e9 && !x.cena);
-    const itens = vetor && p.montao[String(vetor.id)]?.itens;
-    // com os campos do objeto em volta do nó não há lugar para o número da casa nem para o nome do índice
-    const comNotas = d.cena.pecas.some((q) => /\.r\d*$/.test(q.chave ?? ''));
-    const nos = d.cena.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor' && !comNotas)) && q.chave);
-    if (!itens || !nos.length) continue;
-    // o nó diz de que casa é, e a árvore pode ter só algumas delas
-    const casa = nos.map((q) => Number(q.chave!.slice(1)) - DAS_CASAS - vetor!.id * 1024);
-    if (casa.every((k) => k >= 0 && k < Math.min(1024, itens.length))) {
-      nos.forEach((q, i) => xs!.push({ no: `cena:${d.id}:${q.chave}`, vetor: vetor!, k: casa[i] }));
-      continue;
-    }
-    // o núcleo dá os nós na ordem das casas; a primeira pode ficar de fora, quando a raiz é a casa 1
-    const serve = (c: number) => nos.length + c <= itens.length && nos.every((q, k) => q.texto === (itens[k + c].texto ?? q.texto));
-    // com todos os valores iguais as duas servem: quem sabe onde está a raiz é a conta dos filhos
-    let comeco = (/2i e 2i \+ 1/.test(d.porque ?? '') ? [1, 0] : [0, 1]).find(serve);
-    if (comeco === undefined) {
-      // o heap de um pedaço do vetor, `dados[ini + p]`: vale quando só há um pedaço com estes valores
-      const outros = Array.from({ length: Math.max(0, itens.length - nos.length - 1) }, (_, i) => i + 2).filter(serve);
-      if (outros.length === 1) comeco = outros[0];
-    }
-    if (comeco !== undefined) nos.forEach((q, k) => xs!.push({ no: `cena:${d.id}:${q.chave}`, vetor: vetor!, k: k + comeco! }));
+    const vetor = d.id < 1e9 || d.id >= 2e9 ? undefined : p.desenhos.find((x) => x.id === d.id - 1e9 && !x.cena);
+    if (vetor) for (const { no, k } of posicoesDosNos(d, p)) xs.push({ no: `cena:${d.id}:${no}`, vetor, k });
   }
   pares.set(p, xs);
   return xs;
+}
+/** A chave de cada nó da árvore `d`, que mora num vetor, com a posição em que ele está. */
+export function posicoesDosNos(d: Desenho, p: Passo): { no: string; k: number }[] {
+  if (d.id < 1e9 || d.id >= 2e9 || d.forma !== 'árvore' || !d.cena) return [];
+  const itens = p.montao[String(d.id - 1e9)]?.itens;
+  const nos = d.cena.pecas.filter((q) => (q.tipo === 'circulo' || (q.tipo === 'caixa' && q.papel === 'valor')) && q.chave);
+  if (!itens || !nos.length) return [];
+  const com = (k: number[]) => nos.map((q, i) => ({ no: q.chave!, k: k[i] }));
+  // o nó de um objeto está onde o vetor o guarda, sem repetir quem está em duas casas no meio de uma troca
+  const objetos = nos.map((q) => itens.findIndex((v) => ehRef(v) && `o${v.ref}` === q.chave));
+  if (objetos.every((k) => k >= 0)) return com(objetos);
+  // o nó diz de que casa é, e a árvore pode ter só algumas delas
+  const casa = nos.map((q) => Number(q.chave!.slice(1)) - DAS_CASAS - (d.id - 1e9) * 1024);
+  if (casa.every((k) => k >= 0 && k < Math.min(1024, itens.length))) return com(casa);
+  // o núcleo dá os nós na ordem das casas; a primeira pode ficar de fora, quando a raiz é a casa 1
+  const serve = (c: number) => nos.length + c <= itens.length && nos.every((q, k) => q.texto === (itens[k + c].texto ?? q.texto));
+  // com todos os valores iguais as duas servem: quem sabe onde está a raiz é a conta dos filhos
+  let comeco = (/2i e 2i \+ 1/.test(d.porque ?? '') ? [1, 0] : [0, 1]).find(serve);
+  if (comeco === undefined) {
+    // o heap de um pedaço do vetor, `dados[ini + p]`: vale quando só há um pedaço com estes valores
+    const outros = Array.from({ length: Math.max(0, itens.length - nos.length - 1) }, (_, i) => i + 2).filter(serve);
+    if (outros.length === 1) comeco = outros[0];
+  }
+  return comeco === undefined ? [] : com(nos.map((_, k) => k + comeco!));
 }

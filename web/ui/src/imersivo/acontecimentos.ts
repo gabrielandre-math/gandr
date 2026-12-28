@@ -14,6 +14,7 @@ import { asPontas, ehOpcao, emTexto, nomeDaChamada, nomeNaFrase, semDono, veioDe
 import { compara as comparaDois, prontaEmVolta } from './prontas';
 import { comTabela, type TabelaDevolvida } from './tabelaDevolvida';
 import { comNomesDeQuemVoltou, semNomesNosNos } from './nomes';
+import { posicoesDosNos } from './acesos';
 import { comOsNomesDe } from './quemAponta';
 import { chamadaAnonima, dividir, ehRef, linhasDe, mesmo, passosCrus, pedaco, recebidas, variaveisDe, variaveisVivas, variavel, type Conta, type Desenho, type OperandoLido, type Passo, type Rastro, type Valor, type Variavel } from './rastro';
 
@@ -1242,6 +1243,8 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
     const antesDaqui = saida.length;
     /** O que a linha mudou, com o último acontecimento que diz isso: nos de antes, cada coisa ainda vale o que valia. */
     const ditos: { em: number; nomes: string[]; ids: number[] }[] = [];
+    /** Dois campos do mesmo objeto numa linha só: cada um muda no acontecimento que fala dele. */
+    const camposDitos: { em: number; id: number; campo: string; valor: Valor }[] = [];
     const disse = (nomes: string[], ids: number[] = []) => ditos.push({ em: saida.length - 1, nomes, ids });
     /** As contas que já apareceram nesta passagem, e os objetos que acabaram de ser montados. */
     const feitas = new Set<Conta>();
@@ -1656,6 +1659,7 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
           const alvo = { objeto: Number(id), pecas: [`valor:${id}:${campo}`, `no:${id}`], onde: dele(campo) };
           if (ehRef(x) || (ehRef(antes) && x.tipo === 'nulo')) por(k, 'muda', agora(), 1200, [`${dele(campo)} agora ${!ehRef(x) ? 'é nulo' : b.montao[String(x.ref)]?.tipo === 'função' || /^função/.test(literal(x, b)) ? 'guarda uma função' : `aponta para ${paraOnde(x as Valor & { ref: number }, agora().passo, dele(campo))}`}.`, ''], { alvo, marco: 'mudança' });
           else guardar(dele(campo), antes, x, alvo, {});
+          camposDitos.push({ em: saida.length - 1, id: Number(id), campo, valor: x });
         }
       }
       contou([]);
@@ -2171,6 +2175,11 @@ export function acontecimentos(r: Rastro): Acontecimento[] {
       let passo = vistos.get(chave);
       if (!passo) vistos.set(chave, (passo = aindaSem(chave, nomes, ids, comoEra ?? a.cena ?? a, B)));
       if (passo === chave) continue;
+      const jaDitos = camposDitos.filter((x) => x.em <= i && ids.has(x.id) && passo!.montao[String(x.id)]?.campos);
+      if (jaDitos.length) {
+        passo = { ...passo, montao: { ...passo.montao } };
+        for (const { id, campo, valor } of jaDitos) passo.montao[String(id)] = { ...passo.montao[String(id)], campos: { ...passo.montao[String(id)].campos, [campo]: valor } };
+      }
       // cada valor continua na peça em que estava
       const voltam = [...ids].filter((id) => pecasAntes[id] && passo!.montao[String(id)] !== chave.montao[String(id)]);
       [para.passo, para.pecas] = [passo, voltam.length ? { ...para.pecas, ...Object.fromEntries(voltam.map((id) => [id, pecasAntes[id]])) } : para.pecas];
@@ -2389,9 +2398,9 @@ function aindaSem(p: Passo, nomes: Set<string>, ids: Set<number>, antes: Passo, 
 /** O nó da árvore de um vetor em que está a posição que a variável diz. */
 const dizPosicao = (p: Passo, d: Desenho) => (nome: string) => {
   const v = variavel(p, nome);
-  const item = v?.tipo === 'inteiro' ? itens(p, d.id - 1e9)?.[Number(v.texto)] : undefined;
-  // na árvore de um vetor de números ou de textos, a ordem dos nós é a das casas
-  return v?.tipo !== 'inteiro' ? null : ehRef(item) ? `o${item.ref}` : ((d.forma === 'árvore' && d.id > 1e9 && d.ordem?.[Number(v.texto)]) || '');
+  if (v?.tipo !== 'inteiro') return null;
+  const item = itens(p, d.id - 1e9)?.[Number(v.texto)];
+  return ehRef(item) ? `o${item.ref}` : (posicoesDosNos(d, p).find((x) => x.k === Number(v.texto))?.no ?? '');
 };
 
 /** Os nomes de uma estrutura na última linha da função: o campo que a guarda agora e as variáveis da função que ainda apontam para ela. */
@@ -2411,7 +2420,7 @@ function aindaDentro(a: Passo, b: Passo): Passo {
     return antes ? { ...comOsNomesDe(d, antes, dizPosicao(p, d)), nomes: antes.nomes, deFora: comAsDela(d, antes, p), apontados: indicesDe(p, antes, antes.apontados), trecho: antes.trecho, trechoColunas: antes.trechoColunas } : d;
   });
   const deles = comOQueGuardam(p, a, a.quadros[a.quadros.length - 1]?.variaveis ?? []);
-  return { ...p, desenhos: [...desenhos, ...deles], letras: a.letras, reta: a.reta, molde: a };
+  return { ...p, desenhos: [...desenhos, ...deles], letras: a.letras?.map((x) => ({ ...x, apontados: indicesDe(p, undefined, x.apontados) ?? x.apontados })), reta: a.reta, molde: a };
 }
 
 /** A função que criou o objeto também acabou na mesma linha: as variáveis dela, que a linha usou, ainda estão à vista. */
