@@ -27,6 +27,8 @@ export interface NosGrafos {
 const texto = (v: Valor) => (ehRef(v) ? `#${v.ref}` : v.tipo === 'nulo' || v.tipo === 'lógico' ? null : (v.texto ?? '').replace(/^"([\s\S]*)"$/, '$1'));
 /** Um grafo maior do que isto não cabe na tela de um jeito que dê para seguir. */
 const PECAS = 600;
+/** As variáveis que a função de agora vê. */
+const daqui = (p: Passo) => [...(p.quadros[p.quadros.length - 1]?.variaveis ?? []), ...p.globais];
 
 export function andarNosGrafos(passos: Passo[]): NosGrafos {
   const saida = new Map<number, Map<number, NoGrafo>>();
@@ -36,8 +38,35 @@ export function andarNosGrafos(passos: Passo[]): NosGrafos {
    * está em cada vértice é da chamada que voltou, e quem já foi visitado é o que o programa anotou até aqui.
    */
   const voltas = new WeakMap<Passo, Map<number, NoGrafo>>();
+  const inteiros = new Map(passos.map((p, i) => [p.passo, i]));
+  /** No meio de uma linha (`x = fila.remover()`, e o item só saiu da fila) a variável ainda está onde estava. */
+  const meios = new WeakMap<Passo, Map<number, NoGrafo>>();
+  const noMeio = (p: Passo, agora: Map<number, NoGrafo>): Map<number, NoGrafo> => {
+    let m = meios.get(p);
+    if (m) return m;
+    const i = inteiros.get(p.passo) ?? 0;
+    const vale = (q: Passo, nome: string) => { const v = daqui(q).find((x) => x.nome === nome)?.valor; return v && texto(v); };
+    const mesma = (q: Passo, g: NoGrafo) => g.agora.every((a) => vale(p, a.nome) === undefined || vale(p, a.nome) === vale(q, a.nome));
+    m = new Map([...agora].map(([id, g]) => {
+      const d = p.desenhos.find((x) => x.id === id && x.cena);
+      if (!d || mesma(passos[i], g)) return [id, g] as const;
+      const antes = i > 0 && passos[i - 1].quadros.length === p.quadros.length ? saida.get(passos[i - 1].passo)?.get(id) : undefined;
+      if (antes && mesma(passos[i - 1], antes)) return [id, antes] as const;
+      const peca = pecasDe(d);
+      const ficam = g.agora.flatMap((a) => {
+        const t = vale(p, a.nome);
+        if (t === undefined || t === vale(passos[i], a.nome)) return [a];
+        const em = t !== null ? peca.get(t) : undefined;
+        return em ? [{ ...a, em }] : [];
+      });
+      return [id, { ...g, agora: ficam, ligacao: null }] as const;
+    }));
+    meios.set(p, m);
+    return m;
+  };
   const get = (p: Passo) => {
     const agora = saida.get(p.passo);
+    if (agora && (p.molde?.passo ?? p.passo) === p.passo && passos[inteiros.get(p.passo) ?? 0] !== p) return noMeio(p, agora);
     const antes = p.molde && p.molde.passo < p.passo ? saida.get(p.molde.passo) : undefined;
     if (!agora || !antes) return agora;
     let m = voltas.get(p);
