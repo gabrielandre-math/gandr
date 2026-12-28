@@ -6,6 +6,8 @@
 //   sh web/montar.sh && node web/testes/verdade.mjs [familia ou pedaço do nome]
 //   --quais=titulo    todos os programas com esse defeito (ou --quais=todas)
 //   --todos           todos os momentos, também na cena arrumada (sem isso, até 90 de cada programa)
+// A cena arrumada é conferida nas duas telas, pelo lugar final de cada peça: um nome vale para a casa,
+// o nó ou o cartão de que ele está mais perto, e uma nota vale para o nó dela.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { availableParallelism, tmpdir } from 'node:os';
@@ -24,6 +26,10 @@ const REGRAS = {
   campo: 'o campo de um cartão mostra o valor dele',
   casa: 'cada casa mostra o valor guardado nela',
   seta: 'uma seta existe na memória',
+  lugar: 'cada nome está desenhado junto da casa, do nó ou do cartão que a memória diz',
+  nota: 'o que está escrito junto de um nó é o valor daquele nó agora',
+  vertice: 'o vértice de uma lista de ligações continua na cena enquanto ela existe',
+  posicao: 'o número de posição de um nó é a posição dele agora',
   estado: 'depois do último momento de uma linha, a memória é a de depois dela',
   cedo: 'o valor novo só aparece no momento em que é guardado',
   veio: 'um valor é o de antes ou o de depois da linha',
@@ -76,7 +82,7 @@ if (isMainThread) {
 const m = await import(pathToFileURL(workerData.motor).href);
 const { criarGandr } = createRequire(import.meta.url)(join(web, 'nucleo.js'));
 const gandr = criarGandr(await WebAssembly.compile(readFileSync(join(web, 'dist/gandr.wasm'))));
-const VISTA = m.vistaDe(m.telaDoPalco(1440, 860));
+const VISTAS = [m.vistaDe(m.telaDoPalco(1440, 860)), m.vistaDe(m.telaDoPalco(390, 780))];
 
 const ehRef = (v) => !!v && v.ref !== undefined && v.ref !== null;
 const igual = (a, b) => (ehRef(a) || ehRef(b) ? a?.ref === b?.ref : (a?.exato ?? a?.texto) === (b?.exato ?? b?.texto));
@@ -116,8 +122,14 @@ function escrito(texto, v) {
   const [t, real] = [limpo(texto), limpo(v.texto ?? 'nulo')];
   if (t === real || (v.tipo === 'lógico' && t === (real === 'verdadeiro' ? 'V' : 'F'))) return true;
   if (t.includes('…')) {
-    const [a, b] = t.split('…');
-    return real.startsWith(a) && real.endsWith(b ?? '');
+    // cada pedaço escrito está lá, na ordem: `(tris…, aleg…)`
+    let de = 0;
+    return t.split('…').every((x, i, xs) => {
+      const k = i && i === xs.length - 1 ? real.lastIndexOf(x) : real.indexOf(x, de);
+      if (k < de || (!i && k)) return false;
+      de = k + x.length;
+      return i < xs.length - 1 || de === real.length;
+    });
   }
   const [x, y] = [Number(t), Number(real)];
   return t !== '' && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= Math.max(0.006, Math.abs(y) * 0.006);
@@ -279,11 +291,184 @@ function mudancasEntre(x, y) {
   for (const [id, o] of Object.entries(y.montao)) {
     const v = x.montao[id];
     if (!v || v === o || Number(id) >= 1e9) continue;
-    for (const [n, c] of Object.entries((v.campos && o.campos) ?? {})) if (v.campos[n] && !igual(v.campos[n], c)) r.push([n, `o campo ${n} do ${id} passa a ser ${c.texto ?? `#${c.ref}`}`, new RegExp(`(?<![\\p{L}\\d_])${n}(?![\\p{L}\\d_])[^=<>!]*${RECEBE}|\\bnovo\\b`, 'u')]);
+    for (const [n, c] of Object.entries((v.campos && o.campos) ?? {})) if (v.campos[n] && !igual(v.campos[n], c)) r.push([n, `o campo ${n} do ${id} passa a ser ${c.texto ?? `#${c.ref}`}`, new RegExp(`(?<![\\p{L}\\d_])${n}(?![\\p{L}\\d_])[^=<>!]*${RECEBE}|\\bnovo\\b|\\bsuper\\.construtor\\b`, 'u')]);
     const [de, para] = [v.itens ?? v.entradas, o.itens ?? o.entradas];
     if (de && para && JSON.stringify(porDentro(x, id)) !== JSON.stringify(porDentro(y, id))) r.push([id, `o ${o.tipo} ${id} muda`, new RegExp(String.raw`[\])]!?\s*${RECEBE}|\.(?:remover|adicionar|inserir|limpar|ordenar|inverter|desempilhar|desenfileirar|empilhar|enfileirar|trocar|embaralhar|unir|juntar|definir|combinar|somar|girar)[\p{L}]*\(`, 'u')]);
   }
   return r;
+}
+
+/** O que uma peça ocupa: esquerda, direita, cima e baixo. */
+function cerco(a) {
+  if (a.forma !== 'texto') return [a.x - a.w / 2, a.x + a.w / 2, a.y - a.h / 2, a.y + a.h / 2];
+  const w = a.texto.length * a.tam * 0.6;
+  const x = a.anc === 'e' ? a.x : a.anc === 'd' ? a.x - w : a.x - w / 2;
+  return [x, x + w, a.y - a.tam / 2, a.y + a.tam / 2];
+}
+/** O vão entre duas peças. */
+function vao(a, b) {
+  const [p, q] = [cerco(a), cerco(b)];
+  // a quina de um círculo é vazia
+  if (b.forma === 'disco') return Math.max(0, Math.hypot(Math.max(0, p[0] - b.x, b.x - p[1]), Math.max(0, p[2] - b.y, b.y - p[3])) - b.w / 2);
+  return Math.hypot(Math.max(0, p[0] - q[1], q[0] - p[1]), Math.max(0, p[2] - q[3], q[2] - p[3]));
+}
+/** A peça de que o nome está mais perto, quando não é `alvo`, o dono dele. `doDono`: os outros nomes do mesmo dono, que podem formar uma fila. */
+function quemEstaMaisPerto(rotulo, alvo, certa, todas, doDono) {
+  const deles = [alvo];
+  for (let mais = [...doDono]; mais.length; ) {
+    const k = mais.findIndex((a) => a !== rotulo && deles.some((x) => vao(a, x) < (x === alvo ? 45 : 14)));
+    if (k < 0) break;
+    deles.push(...mais.splice(k, 1));
+  }
+  // na mesma linha dele, sem ninguém no meio (a lista recuada do telefone)
+  const entre = (a) => (a.x - alvo.x) * (a.x - cerco(rotulo)[0]) < 0 && Math.abs(a.y - rotulo.y) < a.h / 2;
+  if (alvo.forma !== 'texto' && Math.abs(rotulo.y - alvo.y) < 4 && !todas.some(([, a]) => a !== alvo && entre(a))) return null;
+  // no meio de cima ou de baixo dele, encostado
+  const [e, r] = cerco(rotulo);
+  if (Math.abs((e + r) / 2 - alvo.x) < 8 && vao(rotulo, alvo) < 30 && !todas.some(([, a]) => a !== alvo && Math.abs((e + r) / 2 - a.x) < 8 && vao(rotulo, a) < vao(rotulo, alvo))) return null;
+  const d = Math.min(...deles.map((x) => vao(rotulo, x)));
+  const outra = todas.map(([k, a]) => [vao(rotulo, a), k]).sort((a, b) => a[0] - b[0])[0];
+  return outra[0] + 8 < d && outra[1].replace(/~\d+$/, '') !== certa ? outra[1] : null;
+}
+/** A casa de um vetor a que o nó de uma árvore feita com vetores corresponde. */
+const DAS_CASAS = 2 ** 42;
+/** O texto de um valor como ele aparece num nó. */
+const semAspas = (t) => (t ?? '').replace(/^["`]([\s\S]*)["`]$/, '$1');
+
+/**
+ * O lugar final de cada nome, nota e número, conferido com a memória: um nome em cima da casa vizinha
+ * diz uma coisa falsa mesmo quando o dado que chegou à cena está certo.
+ */
+function conferirLugares(e, atores, obra, falhou) {
+  const s = e.passo;
+  const perto = [...atores].filter(([, a]) => a.alfa > 0.3);
+  /**
+   * Está junto de outra peça da mesma estrutura, e não da que devia? Um nome em cima de outro do mesmo
+   * dono (`doDono`) é da fila dele, que começa no que está mais perto.
+   */
+  const junto = (nome, rotulo, certa, todas, onde, doDono = []) => {
+    // no meio de uma troca o mesmo objeto está em duas casas: vale qualquer uma
+    const alvos = todas.filter(([k]) => k.replace(/~\d+$/, '') === certa).map(([, a]) => a);
+    const outras = alvos.map((alvo) => quemEstaMaisPerto(rotulo, alvo, certa, todas, doDono));
+    if (alvos.length && outras.every(Boolean)) falhou('lugar', `${nome} é de ${certa} e está junto de ${outras[0]} (${onde})`);
+  };
+  const valor = (n) => [...valoresDe(s, n.replace(/^isto\./, '')), ...obra.flatMap((x) => valoresDe(x, n.replace(/^isto\./, '')))];
+  for (const d of s.desenhos) {
+    const vista = perto.filter(([k, a]) => k.startsWith(`cena:${d.id + 1e9}:`) && (a.forma === 'disco' || a.forma === 'bloco'));
+    // o nome de um índice e a casa em que ele está
+    for (const a of d.apontados ?? []) {
+      const nome = atores.get(`indice:${d.id}:${a.nome}`) ?? atores.get(`indice:${d.id}:${a.eixo}:${a.nome}`);
+      if (!nome || a.valor < 0 || nome.alfa < 0.3) continue;
+      // com o vetor visto como árvore, o nome fica no nó, e quem o confere é a posição dele
+      if (vista.some(([, no]) => vao(nome, no) < 45)) continue;
+      const pecas = e.pecas[d.id];
+      const casa = (k) => (pecas?.length ? pecas[k] : k);
+      if (d.grade?.length) {
+        // o nome de uma linha está na altura dela, e o de uma coluna, em cima ou embaixo dela
+        const num = atores.get(`num:${d.id}:${a.eixo}:${a.valor}`);
+        if (num && Math.abs(num.y - nome.y) > 8 && Math.abs((cerco(num)[0] + cerco(num)[1]) / 2 - nome.x) > 40) junto(a.nome, nome, `num:${d.id}:${a.eixo}:${a.valor}`, perto.filter(([k]) => k.startsWith(`num:${d.id}:${a.eixo}:`)), 'tabela');
+        continue;
+      }
+      const casas = perto.filter(([k, x]) => x.forma === 'bloco' && (k.startsWith(`peca:${d.id}:`) || k.startsWith(`par:${d.id}:`) || k.startsWith(`chave:peca:${d.id}:`)));
+      // entre a casa e o nome fica o número dela: com o vetor em várias fileiras, a de baixo está mais perto do que a certa
+      const numeros = perto.filter(([k, x]) => (k.startsWith(`num:${d.id}:0:`) && !vista.some(([, no]) => vao(x, no) < 45)) || /^num:0:-?\d+$/.test(k));
+      const aoLado = (d.apontados ?? []).filter((x) => x.valor === a.valor).flatMap((x) => atores.get(`indice:${d.id}:${x.nome}`) ?? []);
+      const numero = [`num:${d.id}:0:${a.valor}`, `num:0:${a.valor}`].find((k) => numeros.some(([x]) => x === k));
+      if (numero) junto(a.nome, nome, numero, numeros, 'vetor', aoLado);
+      else if (casas.length) junto(a.nome, nome, `peca:${d.id}:${casa(a.valor)}`, casas, 'vetor', aoLado);
+    }
+    if (!d.cena) continue;
+    const nos = perto.filter(([k, a]) => k.startsWith(`cena:${d.id}:`) && (a.forma === 'disco' || a.forma === 'bloco') && !/\.p\d*$/.test(k));
+    if (!nos.length) continue;
+    const vetor = d.id >= 1e9 && d.id < 2e9 ? d.id - 1e9 : d.id;
+    const xs = s.montao[vetor]?.itens;
+    const vezes = new Map();
+    // (o mesmo nome em dois nós, o da função e o de quem espera por ela, leva o número da vez)
+    const nomes = (d.apontam ?? []).map(([n, chave]) => {
+      const vez = vezes.get(n) ?? 0;
+      vezes.set(n, vez + 1);
+      return [n, chave, atores.get(`cena:${d.id}:nome:${n}${vez ? `~${vez}` : ''}`)];
+    });
+    for (const [n, chave, nome] of nomes) {
+      if (!nome || nome.alfa < 0.3) continue;
+      junto(n, nome, `cena:${d.id}:${chave}`, nos, d.forma, nomes.flatMap(([, c, x]) => (c === chave && x ? [x] : [])));
+      // num vetor visto como árvore, o nome diz uma posição: o nó é o que está nela
+      const no = /^av/.test(chave) && atores.get(`cena:${d.id}:${chave}`);
+      const ks = valor(n).filter((v) => v.tipo === 'inteiro').map((v) => Number(v.texto));
+      if (no && xs && ks.length && !ks.some((k) => xs[k] && escrito(no.texto, xs[k]))) falhou('lugar', `${n} vale ${ks.join(' ou ')} e está no nó ${no.texto}, e ali há ${ks.map((k) => xs[k]?.texto).join(' ou ')}`);
+    }
+    for (const [k, nome] of perto) {
+      const [tipo, id, ...resto] = k.split(':');
+      // a variável que diz um vértice está nele
+      if (tipo === 'vertice' && Number(id) === d.id) {
+        const quem = nos.map(([c, a]) => [vao(nome, a), c, a]).sort((a, b) => a[0] - b[0]);
+        const vs = valor(resto[0]).filter((v) => v.tipo !== 'nulo');
+        const ehDela = ([, c, a]) => vs.some((v) => (ehRef(v) ? c === `cena:${d.id}:o${v.ref}` : semAspas(v.texto) === a.texto || (v.tipo === 'inteiro' && (!/^-?\d+$/.test(a.texto) || d.pintura?.apontam || d.pintura?.daLista))));
+        const minha = quem.find(ehDela);
+        const fila = minha && perto.some(([c, a]) => a !== nome && c.startsWith(`vertice:${d.id}:`) && vao(a, nome) < 24 && vao(a, minha[2]) < 24);
+        if (minha && !fila && quem[0][0] + 8 < minha[0] && !ehDela(quem[0])) falhou('lugar', `${resto[0]} vale ${vs.map((v) => v.texto ?? `#${v.ref}`).join(' ou ')} e está no vértice ${quem[0][2].texto}`);
+      }
+      if (tipo !== 'cena' || Number(id) !== d.id || !/\.r\d*$/.test(k)) continue;
+      const dono = k.replace(/\.r\d*$/, '');
+      const no = atores.get(dono);
+      if (!no) continue;
+      const [, ref] = /:o(\d+)$/.exec(dono) ?? [];
+      const o = ref && s.montao[ref];
+      const legenda = atores.get(`legenda:${d.id}`)?.texto;
+      let [, n, t] = /^([\p{L}_][\p{L}\d_]*…?) (.+)$/u.exec(nome.texto) ?? [];
+      if (!n && legenda) [n, t] = [/: ([\p{L}\d_…]+)/u.exec(legenda)?.[1], nome.texto];
+      if (!n) continue;
+      // `?` é o que ainda não tem valor: -1 ou o maior inteiro
+      if (t === '?') continue;
+      const eEle = (x) => x === n || (n.endsWith('…') && x.startsWith(n.slice(0, -1)));
+      if (o?.campos) {
+        const campos = Object.entries(o.campos).filter(([c]) => eEle(c));
+        if (campos.length && !campos.some(([, v]) => ehRef(v) || escrito(t, v))) falhou('nota', `${nome.texto} no nó ${no.texto}, e ${n} é ${campos[0][1].texto}`);
+        continue;
+      }
+      const colecoes = [...daqui(s), ...s.quadros.flatMap((q) => q.variaveis), ...s.globais, ...Object.values(s.montao).flatMap((x) => Object.entries(x.campos ?? {}).map(([nome, valor]) => ({ nome, valor })))].filter((v) => eEle(v.nome) && ehRef(v.valor)).map((v) => s.montao[v.valor.ref]).filter((c) => c?.itens || c?.entradas);
+      const naCasa = ref >= DAS_CASAS ? (Number(ref) - DAS_CASAS) % 1024 : undefined;
+      const dela = colecoes.flatMap((c) => {
+        if (c.entradas) return c.entradas.filter(([q]) => semAspas(q.texto) === no.texto || escrito(no.texto, q)).map(([, v]) => v);
+        if (naCasa !== undefined) return c.itens[naCasa] ?? [];
+        if (/^\d+$/.test(no.texto)) return c.itens[Number(no.texto)] ?? [];
+        // com nome no vértice, a casa é a do nome no vetor de nomes
+        return Object.values(s.montao).flatMap((z) => (z.itens ?? []).flatMap((x, i) => (x.tipo === 'texto' && semAspas(x.texto) === no.texto && c.itens[i] ? [c.itens[i]] : [])));
+      });
+      if (dela.length && !dela.some((v) => ehRef(v) || escrito(t, v))) falhou('nota', `${nome.texto} no nó ${no.texto}, e o valor é ${[...new Set(dela.map((v) => v.texto))].join(' ou ')}`);
+    }
+    // a posição escrita no nó de um vetor visto como árvore, e os índices que ficam nele
+    if (d.id < 1e9 || d.forma !== 'árvore' || !xs) continue;
+    const casas = perto.filter(([k]) => k.startsWith(`peca:${vetor}:`));
+    const vaoDosNos = (a) => Math.min(...nos.map(([, no]) => vao(a, no)));
+    const doNo = (a) => nos.map(([c, no]) => [vao(a, no), c, no]).sort((x, y) => x[0] - y[0])[0];
+    for (const [k, a] of perto) {
+      const [tipo, dela, ...resto] = k.split(':');
+      if (Number(dela) !== vetor || !/^(num|indice)$/.test(tipo) || casas.some(([, c]) => vao(a, c) < 45) || vaoDosNos(a) > 45) continue;
+      const pos = tipo === 'num' ? Number(resto.at(-1)) : s.desenhos.find((x) => x.id === vetor)?.apontados?.find((x) => x.nome === resto.at(-1))?.valor;
+      const v = xs[pos];
+      const [, c, no] = doNo(a);
+      const id = Number(/:o(\d+)(~\d+)?$/.exec(c)?.[1]);
+      if (v && (id >= DAS_CASAS ? (id - DAS_CASAS) % 1024 !== pos : ehRef(v) ? id !== v.ref : !escrito(no.texto, v))) falhou('posicao', `${a.texto} está no nó ${no.texto}, e na posição ${pos} há ${v.texto ?? `#${v.ref}`}`);
+    }
+    const numerados = nos.filter(([, no]) => perto.some(([k, a]) => k.startsWith(`num:${vetor}:0:`) && !casas.some(([, c]) => vao(a, c) < 45) && vaoDosNos(a) < 45 && doNo(a)[2] === no)).length;
+    if (numerados && numerados < nos.length) falhou('posicao', `só ${numerados} de ${nos.length} nós com o número da posição`);
+  }
+  // o nome de um objeto, junto do cartão ou da linha dele
+  const cartoes = perto.filter(([k]) => /^no:\d+$/.test(k));
+  if (cartoes.length) for (const [k, a] of perto) {
+    if (!k.startsWith('nome:') || a.camada < 5) continue;
+    const refs = daqui(s).filter((v) => v.nome === k.slice(5) && ehRef(v.valor)).map((v) => `no:${v.valor.ref}`);
+    if (refs.length && atores.has(refs[0])) junto(k.slice(5), a, refs[0], cartoes, 'cartões', daqui(s).filter((v) => `no:${v.valor.ref}` === refs[0]).flatMap((v) => atores.get(`nome:${v.nome}`) ?? []));
+  }
+  // o índice de um texto, embaixo da letra dele
+  for (const [k, a] of perto) {
+    const [tipo, texto, nome] = k.split(':');
+    if (tipo !== 'indice' || !nome || /^\d+$/.test(texto)) continue;
+    const numeros = perto.filter(([c]) => c.startsWith(`num:${texto}:`));
+    const vs = valor(nome).filter((v) => v.tipo === 'inteiro').map((v) => `num:${texto}:${v.texto}`).filter((c) => atores.has(c));
+    if (vs.length) junto(nome, a, vs[0], numeros, 'texto', perto.flatMap(([c, x]) => (c.startsWith(`indice:${texto}:`) && Math.abs(x.x - a.x) < 40 ? [x] : [])));
+  }
 }
 
 async function olhar(p) {
@@ -297,14 +482,27 @@ async function olhar(p) {
   const evs = m.acontecimentos(trecho);
   const linhas = codigo.split('\n');
   const ps = m.passosCrus(trecho);
-  const arranjo = m.arranjar(m.passosComFim(trecho), VISTA);
+  const arranjos = VISTAS.map((v) => m.arranjar(m.passosComFim(trecho), v));
   const salto = workerData.tudo ? 1 : Math.max(1, Math.floor(evs.length / MOMENTOS));
+  /** De cada lista de ligações, os vértices que o grafo dela já mostrou. */
+  const vertices = new Map();
   evs.forEach((e, i) => {
     const falhou = (regra, diz) => {
       const f = (falhas[regra] ??= [0, `${i + 1}/${evs.length} (${e.frase.join('').slice(0, 60)}): ${diz}`]);
       f[0]++;
     };
     const s = e.para.passo;
+    for (const d of s.desenhos) {
+      if (!d.cena || !d.pintura?.daLista || !s.montao[d.id % 1e9]?.itens?.length) continue;
+      const ja = vertices.get(d.id) ?? vertices.set(d.id, new Map()).get(d.id);
+      const agora = new Set(d.cena.pecas.map((q) => q.chave));
+      const deles = d.cena.pecas.filter((q) => q.chave && q.texto && (q.tipo === 'circulo' || q.papel === 'valor'));
+      // (com um nome no lugar do número, a peça é outra, e o vértice continua lá)
+      const sumiu = deles.length < ja.size && [...ja].find(([k]) => !agora.has(k));
+      if (sumiu) falhou('vertice', `o vértice ${sumiu[1]} sumiu`);
+      if (deles.length >= ja.size) ja.clear();
+      for (const q of deles) ja.set(q.chave, q.texto);
+    }
     // um objeto aparece pronto, e o que mapear e filtrar juntam aparece item por item
     if (i && e.tipo !== 'nasce' && !e.para.passo.pronta && !ps[e.k + 1]?.pronta && !ps[e.k]?.pronta) for (const [, diz, faz] of mudancasEntre(evs[i - 1].para.passo, s)) if (!faz.test(linhas[e.linha - 1] ?? '')) falhou('linha', `${diz} na linha ${e.linha}: ${(linhas[e.linha - 1] ?? '').trim().slice(0, 50)}`);
     const crus = [ps[e.k], ps[e.k + 1]].filter(Boolean);
@@ -344,7 +542,8 @@ async function olhar(p) {
       }
     }
     if (i % salto && i !== evs.length - 1) return;
-    const atores = arranjo.atores(e.para);
+    for (const [qual, arranjo] of arranjos.entries()) conferirLugares(e.para, arranjo.atores(e.para), obra, (regra, diz) => falhou(regra, `${qual ? 'telefone' : 'computador'}, ${diz}`));
+    const atores = arranjos[0].atores(e.para);
     const aVista = new Set([...atores.keys()].flatMap((c) => /^(?:bloco|cena|peca|casa):(\d+)/.exec(c)?.slice(1, 2).map(Number) ?? []));
     for (const d of s.desenhos) {
       const id = d.id >= 1e9 ? d.id - 1e9 : d.id;
