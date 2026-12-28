@@ -304,7 +304,7 @@ function olharMomento(arranjo, e, codigo, vista, tela, minimo, antes, achou) {
   const beira = [cam.x - vista.w / zoom / 2, cam.x + vista.w / zoom / 2];
   for (const [k, a, c] of todos) {
     if (!temLetra(a)) continue;
-    const larg = a.texto.length * a.tam * (a.mono ? 0.6 : 0.52);
+    const larg = Math.max(...a.texto.split('\n').map((t) => t.length)) * a.tam * (a.mono ? 0.6 : 0.52);
     if (ehPeca(a) && larg > a.w - (a.forma === 'disco' ? a.w * 0.04 : 5)) achou('apertado', `${k} "${a.texto}"`);
     if (!a.texto.includes('…') || /^(faixa|saida)/.test(k)) continue;
     // cabem mais quatro letras de algum lado?

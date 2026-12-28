@@ -388,7 +388,7 @@ export function semRepetir(pecas: Peca[]): Peca[] {
 }
 
 /** A letra de uma peça do núcleo, para o texto caber nela. */
-export const letraDaPeca = (q: Peca) => (q.tipo === 'circulo' ? Math.min(31, ((q.r || 17) * CRESCE * 1.75) / Math.max(1, (q.texto || '').length * 0.6)) : Math.min(30, ((q.largura || 0) * CRESCE * 0.86) / Math.max(1, (q.texto || '').length * 0.6)));
+export const letraDaPeca = (q: Peca) => (q.tipo === 'circulo' ? Math.min(31, ((q.r || 17) * CRESCE * 1.75) / Math.max(1, (q.texto || '').length * 0.6)) : Math.min(30, ((q.largura || 0) * CRESCE * 0.86) / Math.max(1, Math.max(...(q.texto || '').split('\n').map((t) => t.length)) * 0.6)));
 export const letraDaCena = (c: CenaDoNucleo) => {
   const ls = c.pecas.filter((q) => q.texto && (q.tipo === 'circulo' || (q.tipo === 'caixa' && (!q.papel || q.papel === 'valor')))).map(letraDaPeca);
   return ls.length ? Math.max(0.7, Math.min(1, ls.reduce((a, b) => a + b, 0) / ls.length / 30)) : 1;

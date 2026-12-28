@@ -1075,6 +1075,8 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       if ([...formas].some(([papel, id]) => /^[vmd]:/.test(papel) && inteiro.lugares.get(papel)?.id !== id)) continue;
       if (inteiro.planta.menor < Math.max(estreita ? 0.26 : 0.44, plano!.planta.menor * 0.8)) continue;
       if (quantasMexem(plano!, inteiro) > 1) continue;
+      // um vetor curto partido em linhas não diz mais do que a linha de texto
+      if (voltam.some((x) => (inteiro.vs.get(x)?.formas.get(inteiro.lugares.get(x)?.id ?? '')?.perde ?? 0) > 0.15)) continue;
       planosDe.set(ultimo, inteiro);
       quadros.delete(ultimo);
       break;
@@ -1279,7 +1281,7 @@ export function arranjoGeral(vista: Vista, passos: Passo[]): Arranjo {
       const k = letra(Math.min(vista.w / larg, vista.h / (c.h + 260)));
       const s = saidaNoEspaco(e.saida, larg - 30, Math.max((estreita ? 200 : 162) * k, Math.min((estreita ? 560 : 400) * k, Math.max((vista.h * larg) / vista.w - c.h - 150, inteira))), 28 * k);
       const n = s.linhas.length;
-      const opcoes: CenaDoFim[] = [{ ...s, ...c, doLado: false, alto: Math.max(MESA, 90 + (n + 1) * s.salto), x0: c.x - s.larg / 2, y0: c.y - c.h / 2 - 34 - n * s.salto }];
+      const opcoes: CenaDoFim[] = [{ ...s, ...c, doLado: false, alto: Math.max(MESA, (estreita ? 90 : 74) + (n + 1) * s.salto), x0: c.x - s.larg / 2, y0: c.y - c.h / 2 - 34 - n * s.salto }];
       // do lado, ou num vão entre as estruturas em que ela caiba sem encostar em nenhuma
       const cheias = (papeis ?? []).flatMap((x) => { const l = plano.lugares.get(x); return l ? [{ x: l.x, y: l.y, w: l.w * l.escala, h: l.h * l.escala }] : []; });
       const kLado = letra(estreita ? zoomAntes : zoomDe(c.w + 500, c.h + MESA));

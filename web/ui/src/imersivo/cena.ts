@@ -1453,7 +1453,10 @@ function desenhar(a: Ator, proj: ReturnType<typeof projetor>, tema: Tema, vies: 
   if (a.texto) {
     const y = a.alto ? f.y - (a.h * s) / 2 + 40 * s : f.y;
     const inteiro = teto ? naBeira({ ...a, forma: 'texto', anc: 'c' }, { ...f, y }, tela, teto) : 1;
-    saida.push({ o: 'txt', s: a.texto, x: f.x, y: y + a.tam * s * 0.35, t: a.tam * s, f: a.mono ? 'm' : 'o', w: a.peso, c: longe(tinta), a: a.alfa * inteiro, al: 'c' });
+    // o nome do nó e, na linha de baixo, os números dele
+    const linhas = a.texto.split('\n');
+    if (linhas.length > 1) for (const [i, t] of linhas.entries()) saida.push({ o: 'txt', s: t, x: f.x, y: y + (i - (linhas.length - 1) / 2) * a.tam * s * 0.98 + a.tam * s * (i ? 0.26 : 0.32), t: a.tam * s * (i ? 0.84 : 0.96), f: a.mono ? 'm' : 'o', w: a.peso, c: longe(tinta), a: a.alfa * inteiro, al: 'c' });
+    else saida.push({ o: 'txt', s: a.texto, x: f.x, y: y + a.tam * s * 0.35, t: a.tam * s, f: a.mono ? 'm' : 'o', w: a.peso, c: longe(tinta), a: a.alfa * inteiro, al: 'c' });
   }
 }
 

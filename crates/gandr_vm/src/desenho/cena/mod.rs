@@ -170,10 +170,12 @@ pub fn largura_texto(s: &str, tamanho: f64) -> f64 {
 /// Largura de um valor: os das caixas e dos círculos saem na fonte do código, em que toda letra
 /// ocupa o mesmo espaço, até o ponto e a vírgula. Emoji e ideogramas ocupam dois.
 fn largura_valor(s: &str) -> f64 {
-    let casas: usize = s
-        .chars()
-        .map(|c| if (c as u32) >= 0x1100 { 2 } else { 1 })
-        .sum();
+    let da_linha = |s: &str| -> usize {
+        s.chars()
+            .map(|c| if (c as u32) >= 0x1100 { 2 } else { 1 })
+            .sum()
+    };
+    let casas = s.lines().map(da_linha).max().unwrap_or(0);
     casas as f64 * 0.6 * TAMANHO
 }
 

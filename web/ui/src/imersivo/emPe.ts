@@ -323,7 +323,10 @@ export function notasEmbaixo(d: Desenho): Cena | null {
   if (d.forma !== 'árvore' || d.irmaos) return null;
   const c = d.cena!;
   let r = comNotasEmbaixo.get(c);
-  if (r === undefined) comNotasEmbaixo.set(c, (r = descerNotas(c, d.apontam ?? [])));
+  if (r === undefined) {
+    const nova = descerNotas(c, d.apontam ?? []);
+    comNotasEmbaixo.set(c, (r = nova && desviar(nova)));
+  }
   return r;
 }
 function descerNotas(c: Cena, apontam: [string, string][]): Cena | null {

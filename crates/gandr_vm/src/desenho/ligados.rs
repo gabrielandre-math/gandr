@@ -275,13 +275,16 @@ impl<'a> Ctx<'a> {
         } else if let (true, true, Some(c)) = (g.lista, self.cena, &campo_do_valor) {
             // o número que o programa compara para achar o lugar dele
             // em nós de classes diferentes, o número de cada um é de um campo
-            // diferente: ele vai com o nome
-            let mudam = match g.mistura {
+            // diferente: ele vai com o nome, na linha de baixo
+            let classe = classe_de(no);
+            let de_outra = |t: String| t != classe;
+            let com_irmas = self.classes.tipo_da_ligacao(classe).is_some_and(de_outra);
+            let mudam = match g.mistura || com_irmas {
                 true => self.os_que_mudam(no, p, c),
                 false => Vec::new(),
             };
             if !mudam.is_empty() {
-                el.texto = format!("{} {}", el.texto, mudam.join(" "));
+                el.texto = format!("{}\n{}", el.texto, mudam.join(" "));
             } else if let Some(n) = self.campo_que_decide(no, c) {
                 el.texto = format!("{n}: {}", el.texto);
             } else if let Some(v) = self.outro_dado(no, p, c) {
